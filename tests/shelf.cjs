@@ -85,6 +85,13 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  shelf 
   // A recording whose rules have changed.
   const strays = await g.page.evaluate(() => { const film = dodo.shelf; return film.film('last').then(async (f) => { const { unsqueeze, wordsIn } = await import('./tape.js'); const raid = JSON.parse(await unsqueeze(f.raid)).map((p) => ({ still: p.still, words: wordsIn(p.words) })); raid[0].still = raid[0].still.replace(/"t":([\d.]+)/, (_, t) => `"t":${+t + 3}`); dodo.replay(raid); for (let i = 0; i < 4000 && !dodo.state[12]; i++) dodo.frame(1 / 60, false); return dodo.state[12]; }); });
   check(strays === 1, 'one that goes another way is put right at the next mark', strays);
+
+  // Back to a moment in a trip that is already over: played again, it is not an ordinary trip, so it must not count as one.
+  if ((await controls()).c[1503]) await hit(1503); await g.step(2);
+  await toShelf(); await hit(1601); await g.step(1); await hit(1620); await hit(1651); await g.page.waitForFunction(() => dodo.frame(1 / 60, false) || dodo.state[6] === 1, null, { timeout: 5000 }); await g.step(3);
+  await hit(600); await romp(3); await pause(); await hit(604); await hit(604); await g.step(130); await settled();
+  const twice = await g.page.evaluate(() => dodo.shelf.trips.map((t) => [t.tale.seed, t.tale.back]));
+  check(twice.length === 2 && twice[0][0] === twice[1][0] && twice[0][1] === 1, 'a trip gone back to after its end is written down as such', twice);
   check(!g.errors.length, 'no page errors', g.errors);
 
   g = await visit('guest'); ({ controls, press, hit, setOut, romp } = hands(g, how)); await setOut(); await romp(3); await pause();

@@ -3,7 +3,7 @@
 import { Rough } from './rough.js';
 import { pace, settle, FRESH } from './pace.js';
 
-const EVERY = 50, VERSION = 1, ALONE = 30000, FULL = 240, KEPT = 1200;
+const EVERY = 50, VERSION = 1, ALONE = 30000, FULL = 200, KEPT = 1200;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // nothing that looks like something else
 
 const squeeze = async (s) => btoa(String.fromCharCode(...new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())));
@@ -101,7 +101,8 @@ export class Wire {
       if (m.k === 't') {
         if (m.s === r.home && !r.again) { r.post.shift(); r.from = Math.max(r.from, m.f); this.trim(); continue; }
         const words = unpack(m.w), news = new Uint32Array(words.length + 1);
-        if (how.next[m.s] - how.ticks > FULL - 40) { return; }
+        // Let the game work through what it has before giving it more. If it got nowhere since the last picture, it is waiting for something further down the post.
+        if (how.next[m.s] - how.ticks > FULL && r.stood !== how.ticks) { r.stood = how.ticks; return; }
         news[0] = m.f; news.set(words, 1);
         if (!g.heard(m.s, news)) return this.afresh();
         how = g.shared();
