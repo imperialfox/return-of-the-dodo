@@ -12,15 +12,55 @@ What changed, why, what else was considered, and who decided. For how the game w
 - Times are UTC.
 
 ## Where it stands
-*As of 2026-12-28 13:12, after PR 32.*
+*As of 2026-12-28 13:50, after PR 40.*
 
 - **Phase 0, research and validation:** complete, apart from what is listed as untested in [TEST_PLAN.md](TEST_PLAN.md).
 - **Phase 1, playable foundation:** every feature exists and passes scripted tests in Chromium. Not signed off (D11).
 - **Phase 2, combat depth:** everything planned in D15 is in, and since then enemies that run away, locked rooms, a second boss and weather. Nobody has declared the phase finished.
 - **Also in:** a test room, controls the player can choose, a wiki, and recorded gunfire and music where a build has the files.
-- **Being built, not merged:** co-op for up to four players (D37), with other features waiting for it, and faster drawing on a Mac.
+- **Under way:** co-op for up to four players (D37). The rules can hold four dodos and two copies of a raid stay in step, but nothing in the game starts a shared raid yet. Beside it, a second place to raid, the ebony highlands (D42).
+- **Speed:** drawing is about a fifth faster on Ivan's Mac, and the private page now records how smoothly the game runs while Ivan plays (D40). No results have been read yet.
 
 ## Changes
+
+### 2026-12-28 · [PR 40](https://github.com/imperialfox/return-of-the-dodo/pull/40) · The game measures how smoothly it runs
+Merged 13:35. Commit `002c24c`.
+- **What.** While the game is played, a short summary is saved about once a minute to the private page's own database: pictures a second, stumbles and what came before them, and how hard the game was working.
+- **Why.** Ivan asked for it, so that Claude can learn from real play. Until now only drawing had been timed, never the frame rate in play, nor anything on the iPhone. See D40.
+- **Checked.** A new browser suite covers a database that works, is missing, refuses or fails for a while. Not checked before merging: the real database, and the graphics chip's own clock on a real Mac.
+
+### 2026-12-28 · [PR 39](https://github.com/imperialfox/return-of-the-dodo/pull/39) · Two copies of a raid stay in step
+Merged 13:32. Commit `9fb7484`.
+- **What.** Two copies of the game can play one raid and stay identical, and each draws the other dodo. It cannot be started from the game yet; in the test, the test passes the messages.
+- **Why.** The second stage of co-op. See D38.
+- **Checked.** 128 rule and app tests, two real pages 150 ms apart that agree at every second compared, and four scripted solo raids that play out exactly as before. Not checked: Safari, real players.
+
+### 2026-12-28 · [PR 38](https://github.com/imperialfox/return-of-the-dodo/pull/38) · Guns and their rounds share a tint
+Merged 13:25. Commit `51fc828`.
+- **What.** In menus, a gun and the rounds it takes have the same faint colour behind them: yellow for light rounds, red for shells, blue for heavy rounds.
+- **Why.** Ivan asked for a subtle way to see at a glance which rounds go with which gun. See D39.
+- **Checked.** A test that every kind of round shares its colour with exactly the guns that take it. Not checked: how the colours read for people who see colours differently. Names and descriptions still say it in words.
+
+### 2026-12-28 · [PR 37](https://github.com/imperialfox/return-of-the-dodo/pull/37) · The rules learn about several dodos
+Merged 13:24. Commit `0e96dc4`.
+- **What.** A raid can hold up to four dodos. Players see no difference, because nothing offers it yet.
+- **Why.** The first stage of co-op; everything else sits on the rules. See D38.
+- **Checked.** Four scripted solo raids give the same result as before, step for step. Ivan ran the connection test on a Mac and an iPhone, and both worked out the same raids identically.
+
+### 2026-12-28 · [PR 34](https://github.com/imperialfox/return-of-the-dodo/pull/34) · The same picture in a fifth less time
+Merged 13:15. Commit `41088ea`.
+- **What.** On Ivan's M1 Pro a picture took 7.3 to 8.4 ms to draw and now takes 5.9 to 6.6 ms. Automatic quality now aims for 120 pictures a second on a fast screen.
+- **Why.** Ivan asked for the game to run six times faster on the Mac. Even with almost nothing of the island drawn, a picture takes about 1.4 ms, so that is out of reach without giving up the picture. What it could have cost is in D41.
+- **Ruled out.** A separate shader for things without holes, and smoothing with two samples in place of four.
+- **Not checked.** The frame rate in play, Safari, an iPhone.
+
+### 2026-12-28 · [PR 36](https://github.com/imperialfox/return-of-the-dodo/pull/36) · Changelog update
+Merged 13:12. Commit `96d3948`. Logged PRs 21 to 33 and decisions D32 to D37.
+
+### 2026-12-28 · [PR 35](https://github.com/imperialfox/return-of-the-dodo/pull/35) · Fair warnings, true health bars, and mist that blinds both sides
+Merged 13:12. Commit `a09f529`. Eighth bug round.
+- **What.** Auditors could shoot out of mist the dodo could not see into. Chilli could turn the Chief Bailiff's stamp into a charge without warning, and the bailiffs he whistles for could appear in plain view. Health bars, and what happens at half health, ignored the difficulty level.
+- **Known effect.** Staff now lose their nerve slightly later on Gentle and earlier on Harsh.
 
 ### 2026-12-28 · [PR 32](https://github.com/imperialfox/return-of-the-dodo/pull/32) · A wiki, on GitHub and in the game
 Merged 13:12. Commit `48994b0`.
@@ -227,6 +267,9 @@ Ivan had asked not to be waited for. *Also offered:* approving PR 2 only, which 
 **D14. Separate threads for features, bugs and design consistency. Only the build thread publishes the page.** 2026-12-28 11:52 to 11:54.
 Ivan asked for the bug and design threads and wants both to run until told to stop. Claude agreed the split between threads: each fixes on its own branch, and one publisher means no build overwrites another. *Since then:* the bug, design and changelog threads also go round again whenever Ivan asks (12:36). Single features Ivan asks for get their own thread.
 
+**D42. New features go on beside co-op, starting with a second place to raid.** 2026-12-28 13:49. Ivan asked; the reading and the order were Claude's.
+D37 had put other features on hold while the rules changed. That part is merged, so the reason for waiting is gone. Ivan's question could be read two ways. Claude took it as a request to carry on, told Ivan so, and offered to pause again if that was wrong. The ebony highlands come first as the biggest feature left. Anything new has to work for several dodos from the start.
+
 **D15. Phase 2 starts by playing what had never been played, then throwables, then attachments.** 2026-12-28 11:50, Claude.
 The boss, boat exit and cyclone had not run in a browser, and the coverage matrix listed throwables and attachments as not started. Why throwables come before attachments is *not recorded*. Ivan's feedback from playing goes ahead of all of it.
 
@@ -248,7 +291,7 @@ The brief asks for a pinned or documented version because the language is young 
 Nothing then needs a licence except two fonts, and nothing can be copied from another game, which the brief forbids. *Also considered:* not recorded. Known cost: characters are posed from rigid parts, with no skinning. *Changed in part by D30:* gunfire may now come from recordings.
 
 **D8. The simulation is seeded, runs at a fixed 60 steps a second, and takes one `Intent` per step.** 2026-12-28, Claude.
-The same seed and inputs give the same raid. The brief wants room for multiplayer later without building networking now: a second player would be a second `Intent`. Sight, saves and the camera still assume one dodo.
+The same seed and inputs give the same raid. The brief wants room for multiplayer later without building networking now: a second player would be a second `Intent`. Sight, saves and the camera still assume one dodo. *Changed in part by D38:* the rules now know up to four.
 
 **D9. Saves are one line of checksummed text, in two slots written in turn.** 2026-12-28, Claude.
 This answers the brief's list: versioning, interrupted writes, validation, recovery, and moving a save from desktop to iPhone. *Known compromise:* the whole save is rewritten every 8 seconds in a raid, which is fine at about 30 KB. Detail: [SAVE_SYSTEM.md](SAVE_SYSTEM.md).
@@ -279,6 +322,16 @@ The pages in `wiki/` are what GitHub shows, and a script turns them into what th
 
 **D35. The wiki's search is word matching, not an AI, and a controller opens it by holding Menu.** 2026-12-28 12:46. No AI was Ivan's condition; the rest was Claude's.
 Word endings are cut, other words for things come from a list, near misses in spelling are forgiven, and rare words count for more. It runs inside the game with no network. Holding Menu was chosen because all fifteen changeable buttons already have a job. That one cannot be moved.
+
+**D38. In co-op every browser runs the whole raid, and players share only what they press.** 2026-12-28, Claude. Built in PRs 37 and 39.
+The same seed and the same presses give the same raid (D8), and Ivan's Mac and iPhone agreed exactly in the connection test. The rules still talk about one dodo at a time, and each takes its turn in that seat. Messages took about 0.15 seconds each way, so the player's own dodo moves at once on a guess, which is corrected when the others' presses arrive.
+*Ruled out:* a list of dodos everywhere, because about 630 places would change and nearly all were right already; a second set of rules for co-op, because the two would drift apart; waiting for everybody before each step, because the dodo would feel stuck; and one player's machine deciding for all, because it needs far more data and the raid would end when that player left.
+
+**D40. The game records its own speed, for Ivan's play only.** 2026-12-28 13:27, asked for by Ivan; the form was Claude's.
+The records go to the private page's own database, because that needs no other service. Only the page's owner can write or read them, so friends are never recorded. They hold speed, picture settings, browser, graphics chip and screen, and nothing from the save. The newest 80 sessions are kept, and any failure ends the measuring and leaves the game alone. There is no switch in Settings for now, because it would touch files the co-op work was changing.
+
+**D41. The picture stays sharp.** 2026-12-28 13:17, Ivan.
+After PR 34, more speed could only come from drawing less. *Also offered:* half the pixels, for about twice the speed and softer grass; or the plainest picture, for about 3.7 times. Claude recommended keeping it sharp, because the Mac can already draw a picture in the time a 120 Hz screen allows. The game still softens the picture by itself when pictures come late.
 
 ### What the game is
 
@@ -325,10 +378,16 @@ He is soft only while dazed, and only running into something solid dazes him. He
 The hatch draws a new island each time it is opened, so weather tied to the island could be redrawn by closing and opening it. This way the forecast is always true and saves need no new field. The first raid is clear, and the first five show every kind.
 
 **D37. Co-op for up to four players, built now.** 2026-12-28 13:02, Ivan.
-Ivan asked what playing with friends would take, then chose the full build. *Also offered:* only a connection test first, which was Claude's recommendation because it settles the two biggest unknowns before a large change; or keeping the plan for later. The connection test still comes first, and other features wait while the rules learn about more than one dodo. The [plan](https://claude.ai/artifact/BRqLDu4N9dUGchb5E8Ufo6) is private to the project.
+Ivan asked what playing with friends would take, then chose the full build. *Also offered:* only a connection test first, which was Claude's recommendation because it settles the two biggest unknowns before a large change; or keeping the plan for later. The connection test still comes first, and other features wait while the rules learn about more than one dodo. *Since then:* the test passed, that part is merged, and other features have resumed (D42). The [plan](https://claude.ai/artifact/BRqLDu4N9dUGchb5E8Ufo6) is private to the project.
+
+**D39. Guns and rounds that go together share a colour, behind the picture.** 2026-12-28 13:20, asked for by Ivan; the colours and place were Claude's.
+It is behind the picture because the coloured edge already says how rare a thing is. The raid screen has none, because it shows the gun and its rounds together.
+
+**D43. How dodos treat each other in a shared raid.** 2026-12-28, Claude. Each is described as easy to change.
+Animals go for the nearest dodo they can see. Bullets do not hurt friends, but powder and burning rum do. Weather and difficulty follow whoever started the raid. No panel stops the clock, and when one dodo falls or leaves, the raid goes on for the rest. Reasons for the individual choices are *not recorded*.
 
 ## Open questions
-- **How does it run on an iPhone?** The main mobile target, and never tried. No graphics speed has been measured on real hardware either ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
+- **How does it run on an iPhone?** The main mobile target. Only the co-op connection test has been tried on one. Drawing has been timed on one Mac. The frame rate in play has not been read on anything yet, which is what D40 is for ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
 - **Is it too hard?** Scripted bots win about 2 raids in 12, which says little about people. Ivan has been asked and has not said yet.
 - **What does it sound like?** Nobody has reported on it, including how the recorded guns and music sit with the rest.
 - **Which branch does GitHub show first?** Still an old working branch, not `main`. Only Ivan can change it, and has been asked.
@@ -336,4 +395,6 @@ Ivan asked what playing with friends would take, then chose the full build. *Als
 - **How often should keys drop?** Needs people playing.
 - **What do people ask the wiki?** Its search was taught with questions Claude thought of. Real ones will differ.
 - **Can the dodo's gun be seen from play distance?** [ART_DIRECTION.md](ART_DIRECTION.md) still lists it as hard to see.
-- **When does the second region come?** Planned for later. No date or design is recorded.
+- **Do the ammunition tints work for people who see colours differently?** Not tried.
+- **What will the ebony highlands be like?** Begun at 13:49 on 2026-12-28. Its design is not recorded yet.
+- **Does co-op hold up between real players?** Only test pages have shared a raid so far.
