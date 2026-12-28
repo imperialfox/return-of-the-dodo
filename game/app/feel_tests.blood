@@ -1,0 +1,28 @@
+/// The small manners of the mouse and keyboard. What they add up to is measured in `tests/feel.cjs`.
+namespace app
+
+priv fn swipes(v: [f32], held: bool) -> u32 {
+    let p = Pad.new()
+    let n: u32 = 0
+    for d in v { let (new, _rows) = p.swipe.feel(d, held, 0.016); if new { n += 1 } }
+    n
+}
+
+test "one swipe counts once, and again when the fingers come back during the glide" {
+    assert swipes([1.0, 6.0, 20.0, 38.0, 41.0, 30.0, 0.0, 24.0, 18.0, 13.0, 9.0, 6.0, 4.0, 2.0, 1.0, 1.0], false) == 1
+    assert swipes([1.0, 6.0, 20.0, 38.0, 41.0, 30.0, 24.0, 18.0, 13.0, 9.0, 6.0, 4.0, 3.0, 2.0, 22.0, 40.0, 38.0, 20.0], false) == 2
+}
+
+test "a slow click of a wheel counts, a resting finger does not, nor one that slides while pressing" {
+    assert swipes([4.0], false) == 1
+    assert swipes([1.0, 1.0, 2.0, 1.0, 1.0], false) == 0
+    assert swipes([4.0, 6.0, 5.0], true) == 0
+    assert swipes([100.0], true) == 1
+}
+
+test "a list moves a row for each click of a wheel" {
+    let p = Pad.new()
+    let n: f32 = 0.0
+    for _i in 0..5u32 { let (_new, rows) = p.swipe.feel(100.0, false, 0.05); n += rows }
+    assert n == 5.0
+}

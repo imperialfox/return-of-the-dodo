@@ -77,8 +77,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  party:
   await all[0].page.keyboard.up('w');
   await all[2].page.keyboard.press('Escape'); await pass(6); await press(all[2], 604); await pass(3); await press(all[2], 604); await pass(150);
   // Their page may even be closed or asleep: nobody has to wait for somebody who is finished.
+  const from = (await read(all[0])).shared.ticks;
   const lone = await agree(30, [all[0], all[1], all[3]]);
-  check((await read(all[2])).phase === 3 && lone.same > 4 && !lone.differs, 'one gives up and three carry on without a pause', lone);
+  lone.ticks = (await read(all[0])).shared.ticks - from;
+  check((await read(all[2])).phase === 3 && lone.ticks > 130 && lone.same > 1 && !lone.differs, 'one gives up and three carry on without a pause', lone);
   check(all.every((g) => !g.errors.length), 'no errors in any page', all.flatMap((g) => g.errors));
   await browser.close();
   console.log(bad ? `party: ${bad} FAILED` : 'party: all passed');

@@ -9,7 +9,7 @@ pub fn Sim.new(seed: u64) -> Sim {
         rng: Rng.new(seed), hour: 0, me: new_player(at), mobs: [], shots: [], caches: [], events: [], notes: [],
         focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0,
         tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, last_zone: -1, dirty: true, ticks: 0, god: false,
-        pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, foe_pot: 0.0,
+        pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, foe_pot: 0.0, scents: [],
         seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, lift_who: 0, host_level: 1, host_raids: 0,
     }
     move s
@@ -72,6 +72,7 @@ pub fn Sim.leave_remains(mut s: Sim) {
 priv fn Sim.clear_pots(mut s: Sim) {
     s.pots.clear()
     s.patches.clear()
+    s.scents.clear()
     s.toss = 0.0
     s.toss_was = false
     s.foe_pot = 20.0
@@ -157,7 +158,7 @@ pub fn Sim.fill_posts(mut s: Sim) {
         let p = s.world.posts[i]
         if !s.rng.chance(p.chance) { continue }
         for k in 0..p.n.to_u64() {
-            let kind: u32 = if p.mix == 0 { CLERK } else if p.mix == 1 { if k == 1 { AUDITOR } else { CLERK } } else if p.mix == 2 { MACAQUE } else if p.mix == 3 { BOAR } else if p.mix == 5 { AUDITOR } else { if k == 0 { FACTOR } else { CLERK } }
+            let kind: u32 = if p.mix == 0 { CLERK } else if p.mix == 1 { if k == 1 { AUDITOR } else { CLERK } } else if p.mix == 2 { MACAQUE } else if p.mix == 3 { BOAR } else if p.mix == 5 { AUDITOR } else if p.mix == 6 { TRACKER } else { if k == 0 { FACTOR } else { CLERK } }
             let at = p2(p.x, p.z)
             for _try in 0..12u64 {
                 let x = p.x + s.rng.range(-p.r, p.r) * 0.7
@@ -219,6 +220,7 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         if s.phase == .Raid { s.tally.time = s.t }
     }
     if s.any_live() {
+        s.scent_tick()
         s.anyone()
         s.mobs_tick(dt)
         s.anyone()

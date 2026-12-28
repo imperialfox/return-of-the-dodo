@@ -4,12 +4,12 @@ for (let i = 0; i < 26; i++) KEYS['Key' + String.fromCharCode(65 + i)] = i;
 for (let i = 0; i < 10; i++) KEYS['Digit' + i] = 26 + i;
 // Still heard while Ctrl is held, because Ctrl creeps. Other Ctrl shortcuts stay the browser's.
 const WALK = new Set([0, 3, 18, 22, 36, 40, 42, 43, 44, 45]);
-export const FLOATS = 16 + 10 * 4, WORDS = 12;
+export const FLOATS = 16 + 10 * 4 + 6, WORDS = 12; // the last six are the live readout's, filled in by main.js
 
 export class Input {
   constructor(canvas, wake, field) {
     this.held = [0, 0]; this.hits = [0, 0]; this.mouse = 0; this.clicks = 0; this.moved = false;
-    this.mx = -99; this.my = -99; this.wheel = 0; this.roll = 0; this.touches = new Map(); this.f = new Float32Array(FLOATS); this.w = new Uint32Array(WORDS);
+    this.mx = -99; this.my = -99; this.wheel = 0; this.roll = 0; this.touches = new Map(); this.f = new Float32Array(FLOATS); this.w = new Uint32Array(WORDS); this.seen = new Map(); this.slot = -1; this.pad = null;
     const on = (t, n, f, o) => t.addEventListener(n, f, o);
     on(window, 'keydown', (e) => {
       wake();
@@ -24,8 +24,9 @@ export class Input {
       }
       if (k === undefined || e.metaKey || e.altKey || (e.ctrlKey && k !== 41 && !WALK.has(k))) return;
       e.preventDefault();
-      if (e.repeat) return;
-      this.held[k >> 5] |= 1 << (k & 31); this.hits[k >> 5] |= 1 << (k & 31);
+      // A repeat is no new press, but the key is down: it may have been let go of here when the focus left and came back.
+      this.held[k >> 5] |= 1 << (k & 31);
+      if (!e.repeat) this.hits[k >> 5] |= 1 << (k & 31);
     });
     on(window, 'keyup', (e) => { const k = KEYS[e.code]; if (k !== undefined) this.held[k >> 5] &= ~(1 << (k & 31)); if (e.key === 'Meta') this.held = [0, 0]; });
     // A release that happened over another page or a system menu is never told, but the next move shows it.
@@ -58,12 +59,25 @@ export class Input {
   /** Let go of everything, so nothing sticks when the window loses focus. */
   release() { this.held = [0, 0]; this.mouse = 0; for (const t of this.touches.values()) t.done = true; }
 
-  read(width, height, safe, hidden, taped, scored) {
+  /** One controller can be listed twice, and an old one can stay on the list, so listen to whichever was last touched. */
+  pick() {
+    const pads = Array.from(navigator.getGamepads?.() || []).map((p, i) => [i, p]).filter(([, p]) => p && p.connected && p.buttons.length >= 10), now = new Map();
+    for (const [i, p] of pads) {
+      const state = [...p.axes, ...p.buttons.map((b) => b.value)], was = this.seen.get(i);
+      const touched = was && state.some((v, k) => Math.abs(v - (was[k] ?? 0)) > 0.2);
+      if (touched) this.slot = i;
+      now.set(i, was && !touched ? was : state);
+    }
+    this.seen = now;
+    return (pads.find(([i]) => i === this.slot) || pads[0])?.[1];
+  }
+
+  read(width, height, safe, hidden, taped, scored, inuse) {
     const { f, w } = this;
     f.fill(0); w.fill(0);
     f.set([width, height, ...safe, this.mx, this.my, this.wheel]);
     w.set([this.held[0] >>> 0, this.held[1] >>> 0, this.hits[0] >>> 0, this.hits[1] >>> 0, this.mouse, this.clicks]);
-    const pad = (navigator.getGamepads?.() || []).find((p) => p && p.connected && p.buttons.length >= 10);
+    const pad = this.pick();
     if (pad) {
       for (let i = 0; i < 4; i++) f[9 + i] = pad.axes[i] || 0;
       f[13] = pad.buttons[6]?.value || 0; f[14] = pad.buttons[7]?.value || 0;
@@ -72,6 +86,8 @@ export class Input {
       w[6] = b;
     }
     f[15] = this.roll;
+    // The controller in use has gone to sleep or lost its link: stop the raid, as when the page is hidden, until its player is back.
+    const dropped = this.pad && !pad && inuse;
     this.pad = pad || null;
     let n = 0;
     for (const [id, t] of this.touches) {
@@ -83,7 +99,7 @@ export class Input {
       t.told = true;
     }
     w[7] = n;
-    w[8] = (this.moved && !n ? 1 : 0) | (hidden ? 2 : 0) | (taped ? 4 : 0) | (scored ? 8 : 0) | (this.linked ? 16 : 0);
+    w[8] = (this.moved && !n ? 1 : 0) | (hidden || dropped ? 2 : 0) | (taped ? 4 : 0) | (scored ? 8 : 0) | (this.linked ? 16 : 0);
     this.hits = [0, 0]; this.clicks = 0; this.moved = false; this.wheel = 0; this.roll = 0;
   }
 

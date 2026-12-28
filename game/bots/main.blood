@@ -1,0 +1,143 @@
+/// The robots' command line, run by scripts/robots.mjs.
+///   dodobots play SEED HANDS PLACE TRIPS LEVEL    one dodo from its first raid on, a line of JSON per raid
+///   dodobots map PLACE                            the island as JSON, for drawing on
+/// PLACE is a map number, or 9 for the coast until two escapes and then either.
+namespace bots
+
+priv const MIXED: u32 = 9
+/// Nobody is still out by now unless something has gone wrong: the cyclone sees to that.
+priv const TOO_LONG: u64 = 60 * 1500
+
+priv fn say(text: str) needs { std.sys.Stdio } fails { std.sys.IoError } { std.sys.Stdio.write_out("${text}\n")? }
+
+priv fn r1(v: f32) -> str { let k = (v * 10.0).round() / 10.0; "$k" }
+
+pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
+    provide { std.sys.Host } {
+        let a = std.os.args()
+        if a.len() == 2 && a[0] == "map" { say(chart(std.num.parse_u64(a[1])?.to_u32()))?; return }
+        if a.len() != 6 || a[0] != "play" { say("dodobots play SEED HANDS PLACE TRIPS LEVEL, or map PLACE")?; return }
+        let seed = std.num.parse_u64(a[1])?
+        let hands = std.num.parse_u64(a[2])? % HANDS.len()
+        let place = std.num.parse_u64(a[3])?.to_u32()
+        let trips = std.num.parse_u64(a[4])?
+        let level = std.num.parse_u64(a[5])?.to_u32()
+        let s = sim.Sim.new(1)
+        s.pro.level = level
+        let luck = sim.Rng.new(seed * 7919 + 13)
+        for trip in 0..trips {
+            s.pro.place = if place != MIXED { place } else if s.pro.escapes < 2 || luck.chance(0.5) { 0 } else { sim.HIGH }
+            let begged = s.destitute()
+            ready(mut s)
+            let greed = luck.f()
+            let deep = luck.chance(0.5)
+            say(one_raid(mut s, luck.next() >> 12, hands, greed, deep, trip, begged))?
+            s.go_home()
+        }
+    }
+}
+
+/// Play one raid to its end and describe it.
+priv fn one_raid(mut s: sim.Sim, seed: u64, hands: u64, greed: f32, deep: bool, trip: u64, begged: bool) -> str {
+    s.deploy(seed)
+    let sky = s.sky()
+    let brought = carried(s)
+    let purse = s.pro.cash
+    let guns = "[${s.pro.worn[0].id},${s.pro.worn[1].id}]"
+    let armour = if s.pro.worn[2].id == 0 { 0 } else { s.defs[s.pro.worn[2].id.to_u64()].a }
+    let b = Brain.new(seed, HANDS[hands], greed, deep, s)
+    let start = sim.p2(s.me.x, s.me.z)
+    let i: u64 = 0
+    let had: u32 = 0
+    let broken = ""
+    // Where each animal was at the last look, to catch the ones walking on the spot.
+    let was: Vec<sim.P2> = []
+    let since: Vec<u32> = []
+    for m in s.mobs { was.push(sim.p2(m.x, m.z)); since.push(0) }
+    let pinned = ""
+    let pins: u32 = 0
+    while s.phase == .Raid && i < TOO_LONG {
+        i += 1
+        let w = b.play(mut s)
+        had = carried(s)
+        s.tick(w)
+        for k in 0..was.len() {
+            let m = s.mobs[k]
+            if m.mood == .Dead || !m.going || m.speed < 0.6 || sim.dist(m.x, m.z, was[k].x, was[k].z) > 0.4 {
+                if since[k] >= 240 {
+                    pins += 1
+                    if pins < 9 { pinned = "$pinned${pin(s, k, was[k], since[k], pins)}" }
+                }
+                was[k] = sim.p2(m.x, m.z)
+                since[k] = 0
+            } else { since[k] += 1 }
+        }
+        // Rules that must hold whatever happens.
+        if !(s.me.x == s.me.x && s.me.z == s.me.z && s.me.hp == s.me.hp) { broken = "position or health is not a number"; break }
+        if i % 30 == 0 {
+            if !s.world.walkable(s.me.x, s.me.z) { broken = "the dodo is somewhere nobody can walk" }
+            for m in s.mobs { if !(m.x == m.x) || m.mood != .Dead && !s.world.walkable(m.x, m.z) { broken = "an animal is somewhere nobody can walk" } }
+        }
+    }
+    // And the ones still at it when the raid ended.
+    for k in 0..was.len() {
+        if since[k] < 240 { continue }
+        pins += 1
+        if pins < 9 { pinned = "$pinned${pin(s, k, was[k], since[k], pins)}" }
+    }
+    let end = if s.phase == .Won { "won" } else if s.phase == .Lost { "lost" } else { "stalled" }
+    // What was carried and what went into the purse, against what it set out with.
+    let out: i64 = (if s.phase == .Won { had.to_i64() } else { 0 }) + s.pro.cash.to_i64() - purse.to_i64() - brought.to_i64()
+    if s.phase == .Won { out = had.to_i64() - brought.to_i64() + (if s.paid { 0 - sim.FARE.to_i64() } else { 0 }) + s.tally.cash.to_i64() }
+    let way: i32 = if s.phase == .Won { s.exit } else { -1 }
+    let left: u32 = 0
+    for m in s.mobs { if m.mood != .Dead { left += 1 } }
+    let snags = ""
+    for q in b.snags {
+        if snags.len() > 0 { snags = "$snags," }
+        snags = "$snags{\"kind\":\"${q.kind}\",\"x\":${r1(q.x)},\"z\":${r1(q.z)},\"gx\":${r1(q.gx)},\"gz\":${r1(q.gz)},\"t\":${r1(q.t)}}"
+    }
+    let held = ""
+    for q in b.held { held = "$held${if held.len() > 0 { "," } else { "" }}[${q.0},${q.1}]" }
+    "{\"trip\":$trip,\"map\":${s.world.map},\"seed\":$seed,\"hands\":\"${NAMES[hands]}\",\"greed\":${r1(greed)},\"deep\":$deep,\"sky\":$sky,\"hour\":${s.hour},\"end\":\"$end\",\"cause\":\"${s.tally.cause}\",\"why\":\"${b.why}\",\"exit\":$way,\"time\":${r1(s.t)},\"x\":${r1(s.me.x)},\"z\":${r1(s.me.z)},\"sx\":${r1(start.x)},\"sz\":${r1(start.z)},\"zone\":${s.world.zone(s.me.x, s.me.z)},\"kills\":${s.tally.kills},\"staff\":$left,\"found\":${b.found},\"opened\":${b.opened},\"bare\":${b.bare},\"hits\":${b.hurt},\"brought\":$brought,\"gain\":$out,\"cash\":${s.pro.cash},\"escapes\":${s.pro.escapes},\"begged\":$begged,\"guns\":$guns,\"armour\":$armour,\"broken\":\"$broken\",\"snags\":[$snags],\"pins\":$pins,\"pinned\":[$pinned],\"held\":[$held]}"
+}
+
+/// An animal that walked on the spot for this many ticks. `wet` when where it wanted to go is nowhere anyone can stand.
+priv fn pin(s: sim.Sim, k: u64, at: sim.P2, ticks: u32, n: u32) -> str {
+    let m = s.mobs[k]
+    "${if n > 1 { "," } else { "" }}{\"breed\":${m.kind},\"x\":${r1(at.x)},\"z\":${r1(at.z)},\"gx\":${r1(m.gx)},\"gz\":${r1(m.gz)},\"t\":${r1(s.t)},\"long\":${ticks / 60},\"wet\":${!s.world.walkable(m.gx, m.gz)}}"
+}
+
+/// Ground, walls, places and ways out.
+priv fn chart(map: u32) -> str {
+    let w = sim.world_of(map)
+    // One letter a metre: water, wall, cane, road, open.
+    let rows = ""
+    for gz in 0..128u64 {
+        let line = ""
+        for gx in 0..128u64 {
+            let x = gx.to_f32() - sim.HALF + 0.5
+            let z = gz.to_f32() - sim.HALF + 0.5
+            let c = if !w.walkable(x, z) { if w.bank(x, z) <= -0.9 { "w" } else { "x" } } else if w.nav[gz * 128 + gx] & 1 != 0 { "#" } else if w.in_cane(x, z) { "c" } else if w.off_road(x, z) < 0.0 { "r" } else { "." }
+            line = "$line$c"
+        }
+        rows = if gz == 0 { "\"$line\"" } else { "$rows,\"$line\"" }
+    }
+    let spots = ""
+    for p in w.spots { spots = "$spots${if spots.len() > 0 { "," } else { "" }}[${p.x},${p.z},${p.kind},${p.tier}]" }
+    let zones = ""
+    for z in w.zones {
+        if zones.len() > 0 { zones = "$zones," }
+        zones = "$zones{\"name\":\"${z.name}\",\"x0\":${z.area.x0},\"z0\":${z.area.z0},\"x1\":${z.area.x1},\"z1\":${z.area.z1}}"
+    }
+    let ways = ""
+    if sim.is_region(map) {
+        let p = sim.place_of(map)
+        for e in w.exits {
+            if ways.len() > 0 { ways = "$ways," }
+            ways = "$ways{\"name\":\"${p.ways[e.kind.to_u64()].0}\",\"kind\":${e.kind},\"x\":${e.x},\"z\":${e.z}}"
+        }
+    }
+    let name = if sim.is_region(map) { sim.place_of(map).name } else { "Elsewhere" }
+    "{\"map\":$map,\"name\":\"$name\",\"spots\":[$spots],\"zones\":[$zones],\"exits\":[$ways],\"rows\":[$rows]}"
+}

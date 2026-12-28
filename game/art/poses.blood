@@ -6,10 +6,48 @@ priv fn tinted(k: Look, hex: u32) -> Look { Look { r: lin(((hex >> 16) & 255).to
 priv fn untinted(k: Look) -> Look { Look { r: 1.0, g: 1.0, b: 1.0, ..k } }
 
 /// For each gun: barrel height, how far out it ends, and where its magazine sits.
-priv const MUZZLE: [(f32, f32, f32); 5] = [(0.065, 0.31, -0.02), (0.055, 0.42, 0.1), (0.06, 0.64, 0.05), (0.07, 0.64, 0.08), (0.055, 0.97, 0.05)]
+pub const MUZZLE: [(f32, f32, f32); 5] = [(0.065, 0.31, -0.02), (0.055, 0.42, 0.1), (0.06, 0.64, 0.05), (0.07, 0.64, 0.08), (0.055, 0.97, 0.05)]
 
-pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
+/// Guns are drawn larger than life and carried out to the right, clear of the beak, because the camera looks down on them.
+pub const GUN_SIZE: f32 = 1.32
+/// How far right of the middle the barrel is, from the hip.
+pub const GUN_SIDE: f32 = 0.27
+
+/// Scarves, one colour a seat. They match the names over friends, `COATS` in game/app/party.blood, deepened as dyed cloth has to be.
+pub const DYES: [u32; 4] = [0xffa51f, 0x35a4f0, 0xff6aa8, 0x86cc3c]
+
+/// What trails behind a dodo's movements: tail, crest and scarf on springs, and when it last did anything.
+@derive(Copy)
+pub struct Sway {
+    pub vx: f32, pub vz: f32
+    pub yaw: f32, pub turn: f32
+    /// Each a place and a speed: tail nod, tail wag, scarf lift, scarf swing, the scarf's outer half likewise, crest.
+    pub nod: (f32, f32), pub wag: (f32, f32)
+    pub lift: (f32, f32), pub swing: (f32, f32)
+    pub lift2: (f32, f32), pub swing2: (f32, f32)
+    pub crest: (f32, f32)
+    pub idle: f32
+    pub fresh: bool
+}
+
+pub const STILL: Sway = Sway { vx: 0.0, vz: 0.0, yaw: 0.0, turn: 0.0, nod: (0.0, 0.0), wag: (0.0, 0.0), lift: (-0.5, 0.0), swing: (0.0, 0.0), lift2: (-0.5, 0.0), swing2: (0.0, 0.0), crest: (0.0, 0.0), idle: 0.0, fresh: true }
+
+/// A damped spring from `q` towards `goal`. Steps are kept short, so a slow machine gets the same swing and never a wild one.
+pub fn spring(q: (f32, f32), goal: f32, stiff: f32, damp: f32, dt: f32) -> (f32, f32) {
+    let (x, v) = q
+    let n = (dt / 0.0085).ceil().max(1.0).min(12.0)
+    let h = sim.minf(dt, 0.1) / n
+    for _i in 0..n.to_u32() {
+        v += ((goal - x) * stiff - v * damp) * h
+        x += v * h
+    }
+    (x, v)
+}
+
+pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, dt: f32) {
     let me = s.me
+    // Turned smoothly between ticks.
+    me.yaw = c.face
     // Down and dead look alike, but the one can still kick.
     let flat = me.dead || s.down > 0.0
     let fallen = if s.down > 0.0 { sim.sat((sim.DOWN - s.down) * 2.0) } else { me.swap }
@@ -19,11 +57,47 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
     let gait = sim.sat(speed / 3.6)
     c.stride += speed * dt * (if me.sneak { 4.6 } else { 3.7 })
     let ph = c.stride
+    let (ys, yc) = (me.yaw.sin(), me.yaw.cos())
     // Velocity in the bird's own frame, so it can back-pedal and side-step.
-    let fwd = (me.vx * me.yaw.sin() + me.vz * me.yaw.cos()) / sim.maxf(speed, 0.4)
-    let side = (me.vx * me.yaw.cos() - me.vz * me.yaw.sin()) / sim.maxf(speed, 0.4)
-    let bob = ph.sin().abs() * 0.065 * gait
-    let breath = (c.time * 2.1).sin() * 0.012
+    let fwd = (me.vx * ys + me.vz * yc) / sim.maxf(speed, 0.4)
+    let side = (me.vx * yc - me.vz * ys) / sim.maxf(speed, 0.4)
+    let armed = sim.is_gun(s.held().id) && !flat
+    let busy = me.ads > 0.1 || me.reload > 0.0 || me.heal > 0.0 || me.peck > 0.0 || me.dodge > 0.0 || c.recoil > 0.0 || s.toss > 0.0 || flat
+
+    // ── what trails behind ──
+    while c.sways.len() <= seat { c.sways.push(STILL) }
+    let w = c.sways[seat]
+    if w.fresh || sim.dist(w.vx, w.vz, me.vx, me.vz) > 30.0 { w.vx = me.vx; w.vz = me.vz; w.yaw = me.yaw; w.fresh = false }
+    // How hard it is speeding up or slowing, from a velocity that follows a moment late.
+    let late = sim.ease(9.0, dt)
+    w.vx = sim.mix(w.vx, me.vx, late)
+    w.vz = sim.mix(w.vz, me.vz, late)
+    let (ax, az) = (me.vx - w.vx, me.vz - w.vz)
+    let push = sim.clampf((ax * ys + az * yc) * 0.12, -0.4, 0.4)
+    let shove = sim.clampf((ax * yc - az * ys) * 0.12, -0.4, 0.4)
+    if dt > 0.0 { w.turn = sim.mix(w.turn, sim.clampf(sim.wrap_pi(me.yaw - w.yaw) / dt, -9.0, 9.0), sim.ease(12.0, dt)) }
+    w.yaw = me.yaw
+    w.idle = if speed > 0.2 || busy { 0.0 } else { w.idle + dt }
+    let wind = if s.world.outdoors() { 0.25 + s.gale() * 0.6 + s.storm() } else { 0.0 }
+    let along = speed * fwd
+    let across = speed * side
+    let flap = (c.time * 13.0 + seat.to_f32()).sin() * (0.03 + 0.045 * gait + wind * 0.05)
+    w.nod = spring(w.nod, sim.clampf(push * -1.6 - along * 0.035, -0.6, 0.5) + c.recoil * 0.25, 130.0, 7.5, dt)
+    w.wag = spring(w.wag, sim.clampf(w.turn * 0.10 + across * 0.05, -0.8, 0.8) + ph.sin() * 0.26 * gait, 110.0, 7.0, dt)
+    w.lift = spring(w.lift, sim.clampf(-0.34 + sim.maxf(along, 0.0) * 0.10 + across.abs() * 0.05 + wind * 0.10 + c.recoil * 0.3, -0.4, 0.35), 90.0, 8.0, dt)
+    w.swing = spring(w.swing, sim.clampf(across * 0.16 + w.turn * 0.14, -1.1, 1.1), 80.0, 7.0, dt)
+    w.lift2 = spring(w.lift2, w.lift.0 - 0.26 * (1.0 - gait), 60.0, 5.5, dt)
+    w.swing2 = spring(w.swing2, w.swing.0, 55.0, 5.5, dt)
+    w.crest = spring(w.crest, sim.clampf(push * -1.3 - along * 0.06 - me.hurt * 0.5, -0.7, 0.6), 160.0, 8.0, dt)
+    c.sways[seat] = w
+
+    // Left alone, it shakes itself out now and then, as birds do.
+    let since = (w.idle - 3.5) % 8.0
+    let shake: f32 = if w.idle > 3.5 && since < 0.75 { (since / 0.75 * sim.PI).sin() } else { 0.0 }
+    let shiver = (c.time * 46.0).sin() * shake
+
+    let bob = ph.sin().abs() * 0.075 * gait
+    let breath = (c.time * 2.1).sin() * 0.014
     let crouch: f32 = if me.sneak { 0.1 } else { 0.0 }
     let root = M.at(x, y, z).yaw(me.yaw)
     let up: f32 = 0.0
@@ -44,67 +118,101 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
     let lunge = if me.peck > 0.0 { sim.sat((me.peck - 0.5 + 0.22) / 0.22) } else { 0.0 }
     let jab = (lunge * sim.PI).sin()
 
-    // Waddle: weight swings over the standing leg.
-    let sway = ph.sin() * 0.13 * gait
-    let body = root.go(0.0, 0.64 + bob - crouch, jab * 0.16).roll(sway).pitch(0.05 + gait * 0.10 * fwd + (if me.sprint { 0.22 } else { 0.0 }) + jab * 0.35 - c.recoil * 0.07)
-    let puff = body.grow(1.0 + breath, 1.0 + breath * 1.5 - c.squash * 0.1, 1.0 + breath)
+    // Waddle: weight swings over the standing leg, and the whole bird leans into a start and back from a stop.
+    let sway = ph.sin() * 0.15 * gait
+    let lean = if flat { 0.0 } else { push * 0.5 }
+    let body = root.go(ph.sin() * 0.022 * gait, 0.64 + bob - crouch, jab * 0.16).roll(sway - (if flat { 0.0 } else { shove * 0.45 }) + shiver * 0.07).yaw(shiver * 0.10).pitch(0.05 + gait * 0.10 * fwd + lean + (if me.sprint { 0.22 } else { 0.0 }) + jab * 0.35 - c.recoil * 0.09)
+    // Squash as each foot lands, stretch between.
+    let land = (ph * 2.0).cos() * 0.022 * gait
+    let fluff = breath + shake * 0.07
+    let puff = body.grow(1.0 + fluff + land, 1.0 + breath * 1.5 + shake * 0.04 - land * 1.3 - c.squash * 0.1, 1.0 + fluff + land)
     c.draw(M_DODO_BODY, puff, k, true)
 
     let worn = s.pro.worn
     if worn[2].id != 0 { c.draw(M_VEST + worn[2].id - sim.V_CANE, puff, k, true) }
     if worn[4].id != 0 { c.draw(M_PACK + worn[4].id - sim.P_SATCH, puff, k, true) }
+    // The tail comes out under a pack, and over nothing.
+    let tail = (if worn[4].id > sim.P_SATCH { puff.go(0.0, 0.0, -0.43).pitch(-1.0) } else { puff.go(0.0, 0.15, -0.37).pitch(-0.62) }).pitch(w.nod.0).yaw(w.wag.0 * 0.3).roll(w.wag.0 * 0.9 + shiver * 0.25)
+    c.draw(M_DODO_TAIL, tail, k, true)
 
-    let gun = s.held()
-    let armed = sim.is_gun(gun.id) && !flat
     for i in 0..2u32 {
         let q: f32 = if i == 0 { 1.0 } else { -1.0 }
         let swing = (ph + (if i == 0 { 0.0 } else { sim.PI })).sin()
-        let lift = sim.maxf((ph + (if i == 0 { 0.0 } else { sim.PI })).cos(), 0.0) * 0.11 * gait
+        let lift = sim.maxf((ph + (if i == 0 { 0.0 } else { sim.PI })).cos(), 0.0) * 0.13 * gait
         let idle: f32 = if flat { 0.5 } else if me.dodge > 0.0 { 1.1 } else { 0.0 }
         let kick = if flat { (c.time * 14.0 + q).sin() * 0.3 * (if s.down > 0.0 { 0.35 } else { 1.0 - sim.sat(me.swap) }) } else { 0.0 }
         let hip = root.go(q * 0.15, 0.40 + lift - crouch * 0.6 + bob * 0.4, -0.02)
         let leg = hip.pitch(0.0 - swing * 0.62 * gait * fwd - idle + kick).roll(swing * 0.4 * gait * side)
         c.draw(M_DODO_LEG, leg, k, true)
         // Wings: the right holds the grip, the left steadies the barrel.
-        let raise: f32 = if !armed { 0.15 + gait * 0.25 + (ph * 2.0).sin() * 0.12 * gait } else if q < 0.0 { 1.0 } else { 1.18 }
+        let raise: f32 = if !armed { 0.15 + gait * 0.25 + (ph * 2.0).sin() * 0.12 * gait } else if q < 0.0 { 1.12 } else { 1.28 }
         if flat { raise = 0.2 }
         if me.heal > 0.0 { raise = if q < 0.0 { 1.9 } else { 0.4 } }
         if s.toss > 0.0 && q > 0.0 && !flat { raise = 1.2 + s.toss * 1.6 }
-        let flap = if me.dodge > 0.0 { 1.1 } else { 0.18 }
-        let wing = body.go(q * 0.34, 0.14, 0.1).roll(q * flap).pitch(0.0 - raise).yaw(if armed { q * -0.35 } else { 0.0 })
-        c.draw(M_DODO_WING, wing, k, true)
+        // Held out for balance: at a run, on a hard stop, and all the way in a roll.
+        let out = if me.dodge > 0.0 { 1.1 } else { 0.20 + shake * 0.5 + (if armed && q < 0.0 { 0.0 } else { gait * 0.10 + sim.maxf(0.0 - push, 0.0) * 1.6 + (if me.sprint { 0.32 + (ph * 2.0).sin() * 0.22 } else { 0.0 }) }) }
+        let wing = body.go(q * 0.34, 0.15, 0.1).roll(q * out).pitch(0.0 - raise).yaw(if !armed { 0.0 } else if q < 0.0 { 0.12 } else { -0.62 })
+        c.draw(M_DODO_WING, wing.size(1.08), k, true)
     }
 
-    // Head: steadier than the body, as with any bird.
-    let look = (c.time * 0.7).sin() * 0.25 * (1.0 - gait) * (1.0 - me.ads) * (if armed { 0.4 } else { 1.0 })
+    // Head: steadier than the body, as with any bird. It turns first, and goes forward in steps.
+    let look = (c.time * 0.7).sin() * 0.25 * (1.0 - gait) * (1.0 - me.ads) * (if armed { 0.4 } else { 1.0 }) + sim.clampf(w.turn * 0.05, -0.35, 0.35) * (1.0 - me.ads)
     let gulp = if me.heal > 0.0 { -0.55 + (c.time * 9.0).sin() * 0.12 } else { 0.0 }
     let nod = (ph * 2.0).sin() * 0.04 * gait
-    let head = body.go(0.0, 0.20 + nod - me.ads * 0.03, 0.24 + nod).roll(0.0 - sway * 0.8 + me.ads * 0.12).yaw(look).pitch(-0.05 - gait * 0.08 * fwd + jab * 0.75 + gulp + (if flat { -0.5 } else { 0.0 }))
+    let thrust = ((ph * 2.0).sin() + (ph * 4.0).sin() * 0.3) * 0.035 * gait
+    let neck = body.go(0.0, 0.20 + nod * 0.6 - me.ads * 0.03, 0.24 + thrust)
+    let head = neck.roll(0.0 - sway * 0.85 + me.ads * 0.12).yaw(look + shiver * 0.3).pitch(-0.05 - gait * 0.08 * fwd - lean * 0.7 + jab * 0.75 + gulp + (if flat { -0.5 } else { 0.0 })).size(1.13)
     c.draw(M_DODO_HEAD, head, k, true)
-    if worn[3].id != 0 { c.draw(M_HELM + worn[3].id - sim.H_POT, head, k, true) }
+    if worn[3].id != 0 { c.draw(M_HELM + worn[3].id - sim.H_POT, head.go(0.0, 0.06, -0.035).pitch(-0.17), k, true) }
+    else { c.draw(M_DODO_CREST, head.go(0.0, 0.49, 0.0).pitch(w.crest.0 + shake * 0.6).roll(shiver * 0.2), k, true) }
+
+    // Eyes: half shut by habit, narrow down the sights, wide when hurt, shut for good when it is over.
+    let beat = (c.time + seat.to_f32() * 1.3) % 3.7
+    let blink: f32 = if beat < 0.16 { (beat / 0.16 * sim.PI).sin() } else { 0.0 }
+    let shut = if flat { if s.down > 0.0 { 0.75 } else { sim.sat(me.swap * 2.0) } } else { sim.maxf(sim.maxf(blink, shake * 0.9), sim.sat(0.20 + me.ads * 0.30 + (if me.sprint { 0.1 } else { 0.0 }) - me.hurt * 1.2)) }
+    for q in [-1.0f32, 1.0] {
+        let lid = head.go(q * EYE.0, EYE.1, EYE.2).yaw(q * 0.62).pitch(-0.42).roll(q * 0.24 * (1.0 - shut)).pitch(sim.mix(-0.85, 1.35, shut))
+        c.draw(M_DODO_LID, lid, k, true)
+    }
+
+    // The scarf, in the colour of its seat.
+    let dye = tinted(k, DYES[seat % 4])
+    let collar = body.go(0.0, 0.215, 0.20 + thrust * 0.5).pitch(0.16)
+    c.draw(M_DODO_SCARF, collar, dye, true)
+    // Over the left shoulder, and further out when there is a pack to go round.
+    let aside: f32 = if worn[4].id > sim.P_SATCH { -0.85 } else { -0.18 }
+    for i in 0..2u32 {
+        let f = i.to_f32()
+        let wave = (c.time * 13.0 + seat.to_f32() - 1.4 - f * 0.7).sin() * (0.05 + 0.10 * gait + wind * 0.07)
+        let one = collar.go(KNOT.0, KNOT.1, KNOT.2 - 0.02).yaw(w.swing.0 + aside + 0.22 - f * 0.46).pitch(w.lift.0 + 0.12 - f * 0.07 + flap)
+        c.draw(M_DODO_HEM, one, dye, true)
+        let two = one.go(0.0, 0.0, 0.0 - HEM).yaw((w.swing2.0 - w.swing.0) * 1.6).pitch((w.lift2.0 - w.lift.0) * 1.6 + wave)
+        c.draw(M_DODO_HEM + 1, two, dye, true)
+    }
 
     if armed && me.heal <= 0.0 {
+        let gun = s.held()
         let tuck = if me.reload > 0.0 { sim.smooth(0.0, 0.25, me.reload) } else { 0.0 }
         let drawn = me.swap / 0.35
         let run: f32 = if me.sprint { 0.55 } else { 0.0 }
         // Level with the ground whatever the body is doing, so barrels point where shots go.
-        let hand = root.go(sim.mix(-0.21, -0.07, me.ads), 0.66 + bob * 0.5 - crouch + me.ads * 0.05, 0.40 - c.recoil * 0.12 + me.ads * 0.04)
-        let g = hand.pitch(0.0 - c.recoil * 0.16 + run + drawn * 0.9 - tuck * 0.35 * (1.0 + (c.time * 12.0).sin() * 0.15)).roll(tuck * 0.7).yaw(run * 0.6)
-        c.draw(M_GUN + gun.id - 1, g.size(1.12), k, true)
+        let hand = root.go(sim.mix(0.0 - GUN_SIDE, -0.17, me.ads), 0.70 + bob * 0.5 - crouch + me.ads * 0.07, 0.42 - c.recoil * 0.13 + me.ads * 0.05)
+        let g = hand.pitch(0.0 - c.recoil * 0.16 + run + drawn * 0.9 - tuck * 0.35 * (1.0 + (c.time * 12.0).sin() * 0.15)).roll(tuck * 0.7).yaw(run * 0.6).size(GUN_SIZE)
+        c.draw(M_GUN + gun.id - 1, g, k, true)
         if gun.fit != 0 {
             // Where the muzzle, sight and magazine are on each gun, in its own metres.
             let i = (gun.id - 1).to_u64()
             for n in 0..3u32 {
                 let part = gun.part(n)
                 if part == 0 { continue }
-                let at = if n == 0 { g.size(1.12).go(0.0, MUZZLE[i].0, MUZZLE[i].1).pitch(1.5707964).size(0.36) } else if n == 1 { g.size(1.12).go(0.0, MUZZLE[i].0 + 0.04, 0.0).size(0.26) } else { g.size(1.12).go(0.0, -0.17, MUZZLE[i].2).size(0.28) }
+                let at = if n == 0 { g.go(0.0, MUZZLE[i].0, MUZZLE[i].1).pitch(1.5707964).size(0.36) } else if n == 1 { g.go(0.0, MUZZLE[i].0 + 0.04, 0.0).size(0.26) } else { g.go(0.0, -0.17, MUZZLE[i].2).size(0.28) }
                 c.draw(M_GOODS + part, at, k, true)
             }
         }
     }
     if s.toss > 0.0 && !flat && s.ready_pot() != 0 { c.draw(M_GOODS + s.ready_pot(), body.go(0.36, 0.1 + s.toss * 0.42, 0.18 - s.toss * 0.2).pitch(-0.3).size(0.62), k, true) }
     if me.heal > 0.0 {
-        let h = body.go(-0.14, 0.42, 0.62).pitch(-1.1)
+        let h = body.go(-0.14, 0.42, 0.66).pitch(-1.1)
         c.draw(M_GOODS + me.heal_id, h.size(0.55), k, true)
     }
 }
@@ -114,6 +222,7 @@ pub fn Scene.friends(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32) {
     if s.seats.len() == 0 { return }
     while c.mates.len() < s.seats.len() { c.mates.push(Mate { x: 999.0, z: 999.0, yaw: 0.0, recoil: 0.0, squash: 0.0, stride: 0.0 }) }
     let mine = Mate { x: 0.0, z: 0.0, yaw: 0.0, recoil: c.recoil, squash: c.squash, stride: c.stride }
+    let face = c.face
     for i in 0..s.seats.len() {
         if i == s.home || s.phase_of(i) == .Won { continue }
         s.sit(i)
@@ -123,13 +232,15 @@ pub fn Scene.friends(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32) {
         c.recoil = sim.maxf(m.recoil - dt * 7.0, 0.0)
         c.squash = sim.maxf(m.squash - dt * 4.0, 0.0)
         c.stride = m.stride
-        if c.visible(x, z, 2.0) { c.dodo(s, x, s.world.y(x, z), z, dt) }
+        c.face = s.me.yaw
+        if c.visible(x, z, 2.0) { c.dodo(s, i, x, s.world.y(x, z), z, dt) }
         c.mates[i] = Mate { x, z, yaw: s.me.yaw, recoil: c.recoil, squash: c.squash, stride: c.stride }
     }
     s.sit(s.home)
     c.recoil = mine.recoil
     c.squash = mine.squash
     c.stride = mine.stride
+    c.face = face
 }
 
 pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f32) {
@@ -147,6 +258,7 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let hop = (sim.sat(s.mobs[i].hop) * sim.PI).sin() * 0.35
     let root = M.at(x, y + hop, z).yaw(s.mobs[i].yaw)
     if kind == sim.CHIEF { c.boar(tinted(k, 0xd8c8c0), root.size(1.5), mood, gait, ph, fall, t, s.mobs[i].t, 1, s.mobs[i].stamping()); return }
+    if kind == sim.TRACKER { c.mongoose(k, root, mood, gait, ph * 1.5, fall, t, s.mobs[i].t); return }
     if kind == sim.BOAR { c.boar(k, root, mood, gait, ph, fall, t, s.mobs[i].t, 0, false); return }
 
     let size: f32 = if kind == sim.FACTOR { 1.5 } else if kind == sim.AUDITOR { 1.12 } else if kind == sim.MACAQUE { 1.08 } else { 1.05 }
@@ -213,6 +325,32 @@ priv fn Scene.boar(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: 
         let a = 0.0 - phase.sin() * 0.62 * gait
         if j == 0 { a -= paw * 0.5 }
         c.draw(M_BOAR_LEG, root.go(q * 0.21, 0.42 + sim.maxf(phase.cos(), 0.0) * 0.07 * gait, if front { 0.34 } else { -0.36 }).pitch(a), k, true)
+    }
+}
+
+/// Nose to the ground while it is working, flat to the ground when it is about to spring.
+priv fn Scene.mongoose(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32) {
+    let root = at.size(1.2)
+    if fall > 0.0 { root = root.go(0.0, fall * 0.14, 0.0).roll(fall * 1.5).go(0.0, fall * -0.14, 0.0) }
+    let crouch = if mood == .Windup { sim.smooth(0.0, 0.2, since) } else { 0.0 }
+    let leap: f32 = if mood == .Charge { 1.0 } else { 0.0 }
+    let nosing = mood == .Idle || mood == .Investigate || mood == .Search
+    let run = gait * (1.0 - leap)
+    let wag = crouch * (t * 22.0).sin() * 0.12
+    let body = root.go(0.0, 0.34 - crouch * 0.12 + ph.sin().abs() * 0.05 * run, 0.0).yaw(wag + ph.sin() * 0.06 * run).pitch((ph + 0.6).sin() * 0.10 * run + crouch * 0.12 - leap * 0.22)
+    c.draw(M_TRACK_BODY, body, k, true)
+    let sweep = if nosing { (t * 5.5).sin() * 0.38 } else { 0.0 }
+    let nod: f32 = if nosing { 0.62 + (t * 13.0).sin() * 0.05 } else if crouch > 0.0 { 0.0 - 0.1 } else { 0.04 }
+    c.draw(M_TRACK_HEAD, body.go(0.0, 0.09, 0.44).yaw(sweep * (1.0 - fall)).pitch(nod * (1.0 - fall)).size(1.22), k, true)
+    let up: f32 = if nosing { 0.75 } else if crouch > 0.0 { 0.15 } else { 0.35 }
+    c.draw(M_TRACK_TAIL, body.go(0.0, 0.03, -0.42).pitch(up * (1.0 - leap) * (1.0 - fall)).yaw((t * (if nosing { 7.0 } else { 3.0 })).sin() * 0.3 * (1.0 - fall)), k, true)
+    for j in 0..4u32 {
+        let q: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
+        let front = j < 2
+        // A bounding run: the pairs move together, a little out of step.
+        let phase = ph + (if front { 0.0 } else { 2.2 }) + (if j % 2 == 0 { 0.0 } else { 0.5 })
+        let a = 0.0 - phase.sin() * 0.75 * run - leap * (if front { 1.2 } else { -1.1 }) - crouch * (if front { 0.5 } else { -0.5 })
+        c.draw(M_TRACK_LEG, body.go(q * 0.1, -0.03 + crouch * 0.08, if front { 0.27 } else { -0.28 }).pitch(a).roll(fall * q * 0.4), k, true)
     }
 }
 

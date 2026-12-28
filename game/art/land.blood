@@ -11,7 +11,12 @@ pub fn ground(w: sim.World) -> Mesh {
     let n = (half * 2.0).to_u64()
     let row = n + 1
     let hs = Vec.with_capacity<f32>(row * row)
-    for j in 0..row { for i in 0..row { hs.push(w.y(i.to_f32() - half, j.to_f32() - half)) } }
+    for j in 0..row { for i in 0..row {
+        let x = i.to_f32() - half
+        let z = j.to_f32() - half
+        // Under planks it stays well below them, or the two fight over every pixel.
+        hs.push(if w.on_jetty(x, z) { sim.minf(w.earth(x, z), 0.24) } else { w.y(x, z) })
+    } }
     let p = pen()
     p.grain = 0.0
     p.rough = 0.95

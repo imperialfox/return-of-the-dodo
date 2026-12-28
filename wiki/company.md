@@ -17,6 +17,7 @@ These are the numbers on Fair. Gentle and Harsh change them; see [Settings and s
 | Bailiff | 165 | 2 | none | 10 m | 3.6 m a second | 0.8 s | 34 |
 | The Factor | 330 | 2 | The Dissent | 17 m | 2.4 m a second | 0.75 s | 7.5 each, 8 at once |
 | The Chief Bailiff | 380 | 2 | none | 14 m | 3.5 m a second | 0.95 s | 32 |
+| Tracker | 44 | none | none | 11 m | 5.3 m a second | 0.5 s | 15 |
 <!-- end -->
 
 ## Rat clerks

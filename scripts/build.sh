@@ -7,6 +7,10 @@ mkdir -p dist/fonts
 node scripts/wiki.mjs
 blood build app.root -o dist/dodo.wasm --cdylib --target wasm32-unknown-unknown
 cp web/*.js web/*.html web/*.webmanifest dist/
+# Reports say which commit they came from, so that a recording can be played on the same build. A plus means it had changes of its own.
+commit=$(git rev-parse --short=10 HEAD 2>/dev/null || echo unknown)
+[ -z "$(git status --porcelain -- game web 2>/dev/null)" ] || commit="$commit+"
+sed "s/__COMMIT__/$commit/" web/tape.js > dist/tape.js
 cp web/fonts/* dist/fonts/
 cp web/icons/*.png dist/ 2>/dev/null || true
 # Gun recordings are licensed for playing, not for passing on, so they stay out of this public repository.

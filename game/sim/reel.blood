@@ -1,0 +1,146 @@
+/// Playing a raid back, tick for tick.
+///
+/// A raid is decided by where it stood and by what the dodo then tried to do. A `Still` is the first: everything the
+/// rules read, down to a round in the air. The second is a list of words, one or more for each tick. From the same
+/// still and the same words the rules make the same raid, so a recording is small and leaves nothing out.
+/// A save is not enough for this: it forgets whatever is over in seconds.
+/// Only for a dodo on its own. A shared raid holds other people's things.
+namespace sim
+
+@derive(std.Json)
+pub struct Still {
+    pub map: u32, pub seed: u64, pub t: f32, pub hour: u32, pub rng: Rng, pub phase: Phase, pub ticks: u64, pub god: bool,
+    pub pro: Profile, pub me: Player, pub mobs: Vec<Mob>, pub shots: Vec<Shot>, pub caches: Vec<Cache>,
+    pub focus: Focus, pub focus_i: u64, pub open: i32, pub boat: f32, pub paid: bool, pub exit: i32, pub exit_t: f32,
+    pub tally: Tally, pub visited: Vec<bool>, pub doors: u32, pub last_zone: i32,
+    pub pots: Vec<Pot>, pub patches: Vec<Patch>, pub pot: u32, pub toss: f32, pub toss_was: bool, pub toss_x: f32, pub toss_z: f32, pub foe_pot: f32, pub scents: Vec<Scent>,
+}
+
+pub fn Sim.still_text(s: Sim) -> str {
+    std.json.encode(Still {
+        map: s.world.map, seed: s.seed, t: s.t, hour: s.hour, rng: s.rng, phase: s.phase, ticks: s.ticks, god: s.god,
+        pro: s.pro.clone(), me: s.me.clone(), mobs: s.mobs.clone(), shots: s.shots.clone(), caches: s.caches.clone(),
+        focus: s.focus, focus_i: s.focus_i, open: s.open, boat: s.boat, paid: s.paid, exit: s.exit, exit_t: s.exit_t,
+        tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, last_zone: s.last_zone,
+        pots: s.pots.clone(), patches: s.patches.clone(), pot: s.pot, toss: s.toss, toss_was: s.toss_was, toss_x: s.toss_x, toss_z: s.toss_z, foe_pot: s.foe_pot, scents: s.scents.clone(),
+    })
+}
+
+/// The raid a still was taken of, or nothing if the text makes no sense.
+pub fn from_still(text: str) -> Option<Sim> {
+    let got = std.json.decode<Still>(text) catch { _ => return .None }
+    // The parts a save has too are checked as one, so a damaged recording cannot do what a damaged save cannot.
+    if !is_region(got.map) && got.map != LAB || got.pot >= ITEM_COUNT || got.shots.len() > 2000 || got.pots.len() > 200 || got.patches.len() > 200 || got.scents.len().to_u32() > 1000 { return .None }
+    if got.open >= got.caches.len().to_i32() || got.exit >= 8 || got.focus == .Cache && got.focus_i >= got.caches.len() { return .None }
+    if !fair(got) { return .None }
+    let s = Sim.new(got.seed)
+    s.world = world_of(got.map)
+    s.pro = got.pro.clone()
+    s.t = got.t
+    s.hour = got.hour
+    s.rng = got.rng
+    s.phase = got.phase
+    s.ticks = got.ticks
+    s.god = got.god
+    s.me = got.me.clone()
+    s.mobs = got.mobs.clone()
+    s.shots = got.shots.clone()
+    s.caches = got.caches.clone()
+    s.focus = got.focus
+    s.focus_i = got.focus_i
+    s.open = got.open
+    s.boat = got.boat
+    s.paid = got.paid
+    s.exit = got.exit
+    s.exit_t = got.exit_t
+    s.tally = got.tally.clone()
+    s.visited = got.visited.clone()
+    s.last_zone = got.last_zone
+    s.pots = got.pots.clone()
+    s.patches = got.patches.clone()
+    s.pot = got.pot
+    s.toss = got.toss
+    s.toss_was = got.toss_was
+    s.toss_x = got.toss_x
+    s.toss_z = got.toss_z
+    s.foe_pot = got.foe_pot
+    s.scents = got.scents.clone()
+    for i in 0..s.world.doors.len() { if (got.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
+    s.dirty = false
+    .Some(move s)
+}
+
+priv fn fair(got: Still) -> bool {
+    if got.focus == .Station || got.focus == .Friend || got.focus == .Door && got.focus_i >= 3 { return false }
+    let map = if got.map == LAB { 0u32 } else { got.map }
+    sound(SaveBody { pro: got.pro.clone(), raid: [RaidSave {
+        map, seed: got.seed, t: got.t, hour: got.hour, rng: got.rng, me: got.me.clone(), mobs: got.mobs.clone(), caches: got.caches.clone(),
+        boat: got.boat, paid: got.paid, tally: got.tally.clone(), visited: got.visited.clone(), doors: got.doors,
+    }] })
+}
+
+/// The words of a recording. One for a tick in which nothing about the hands changed, up to five more for what did,
+/// and one for each order. Numbers are kept whole, bit for bit: rounding would make another raid.
+pub struct Reel { pub last: Intent }
+
+pub fn Reel.new() -> Reel { Reel { last: idle_intent() } }
+
+/// The next word is a full intent again. For the start of a stretch that has to be readable by itself.
+pub fn Reel.fresh(mut r: Reel) { r.last = idle_intent() }
+
+priv fn flag(on: bool, n: u32) -> u32 { if on { 1u32 << n } else { 0 } }
+
+pub fn Reel.write(mut r: Reel, w: Intent, orders: [Order], mut out: Vec<u32>) {
+    let was: [f32; 5] = [r.last.mx, r.last.mz, r.last.ax, r.last.az, r.last.assist]
+    let now: [f32; 5] = [w.mx, w.mz, w.ax, w.az, w.assist]
+    let head = flag(w.aim, 0) | flag(w.fire, 1) | flag(w.sprint, 2) | flag(w.sneak, 3) | flag(w.dodge, 4) | flag(w.reload, 5) | flag(w.act, 6) | flag(w.peck, 7)
+        | flag(w.heal, 8) | flag(w.ammo, 9) | flag(w.pot, 10) | flag(w.toss, 11) | (w.slot + 1).to_u32() << 12
+    for i in 0..5u64 { if now[i].to_bits() != was[i].to_bits() { head |= 1u32 << (14 + i.to_u32()) } }
+    let n = if orders.len() < 255 { orders.len() } else { 255u64 }
+    out.push(head | n.to_u32() << 19)
+    for i in 0..5u64 { if now[i].to_bits() != was[i].to_bits() { out.push(now[i].to_bits()) } }
+    for k in 0..n { out.push(orders[k].word()) }
+    r.last = w
+}
+
+/// Read one tick starting at `at`, which moves on. Nothing at the end, or if it makes no sense.
+pub fn Reel.read(mut r: Reel, words: [u32], mut at: u64) -> Option<Turn> {
+    if at >= words.len() { return .None }
+    let f = words[at]
+    let n = (f >> 19).to_u64()
+    let more = n
+    for i in 0..5u32 { if (f >> (14 + i)) & 1 == 1 { more += 1 } }
+    if n > 255 || at + 1 + more > words.len() { return .None }
+    at += 1
+    let w = r.last
+    let v: [f32; 5] = [w.mx, w.mz, w.ax, w.az, w.assist]
+    for i in 0..5u64 { if (f >> (14 + i.to_u32())) & 1 == 1 { v[i] = f32.from_bits(words[at]); at += 1; if !(v[i].abs() < 100000.0) { return .None } } }
+    w.mx = v[0]
+    w.mz = v[1]
+    w.ax = v[2]
+    w.az = v[3]
+    w.assist = v[4]
+    w.aim = f & 1 != 0
+    w.fire = f & 2 != 0
+    w.sprint = f & 4 != 0
+    w.sneak = f & 8 != 0
+    w.dodge = f & 16 != 0
+    w.reload = f & 32 != 0
+    w.act = f & 64 != 0
+    w.peck = f & 128 != 0
+    w.heal = f & 256 != 0
+    w.ammo = f & 512 != 0
+    w.pot = f & 1024 != 0
+    w.toss = f & 2048 != 0
+    w.slot = ((f >> 12) & 3).to_i32() - 1
+    let orders: Vec<Order> = []
+    for _k in 0..n { let .Some(o) = order_of(words[at]) else { return .None }; orders.push(o); at += 1 }
+    r.last = w
+    .Some(Turn { away: false, want: w, orders: move orders })
+}
+
+/// One recorded tick. Orders come first, as they did when it was played.
+pub fn Sim.again(mut s: Sim, t: Turn) {
+    for o in t.orders { let _ = s.obey(o) }
+    s.tick(t.want)
+}

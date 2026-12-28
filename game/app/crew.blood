@@ -18,7 +18,7 @@ pub struct Lobby { pub state: u32, pub me: u32, pub code: str, pub seats: Vec<Wa
 pub fn empty_lobby() -> Lobby { Lobby { state: 0, me: 0, code: "", seats: [] } }
 
 /// Two may pick the same name. The later one gets a number.
-pub fn apart(names: [str]) -> Vec<str> {
+pub fn told_apart(names: [str]) -> Vec<str> {
     let marks: [str; 4] = ["", " II", " III", " IV"]
     let out: Vec<str> = []
     for i in 0..names.len() {
@@ -30,7 +30,7 @@ pub fn apart(names: [str]) -> Vec<str> {
 }
 
 pub fn App.find_crew(mut a: App, back: Screen) {
-    if a.sim.phase != .Base || a.testing() { a.toasts.push(Toast { text: "Finish the trip you are on first.", t: 0.0 }); return }
+    if a.sim.phase != .Base || a.kept.len() > 0 { a.toasts.push(Toast { text: "Finish the trip you are on first.", t: 0.0 }); return }
     a.from = back
     a.lobby = empty_lobby()
     a.open(.Crew)
@@ -43,7 +43,7 @@ pub fn App.crew_panel(mut a: App) {
     let size: f32 = if small { 15.0 } else { 18.0 }
     let picked: Vec<str> = []
     for q in a.lobby.seats { picked.push(q.name.clone()) }
-    let names = apart(picked)
+    let names = told_apart(picked)
     let n = a.lobby.seats.len()
     let say = if a.lobby.state == 0 { "Connecting." } else if a.lobby.state == 2 { "No connection. Close this and try again." } else if a.lobby.state == 3 { "Somebody has another version of the game open. Reload it on both sides." } else if a.lobby.state == 4 { "The others are out already. You can go with them next time." } else if a.lobby.state == 5 { if a.lobby.code.len() > 0 { "This party is full. Four is a crowd for a dodo." } else { "Only two can go together here. Wait and you can join the next trip." } } else if n < 2 && a.lobby.code.len() > 0 { "Nobody else yet. Send up to three friends the link, and wait for them here." } else if n < 2 { "Nobody else yet. They need this same page open, and this panel." } else { "Everyone brings the dodo they have, and keeps what they carry out." }
     let y = b.y + 4.0 + a.ui.para(BODY, size, b.x, b.y + 10.0, b.w, say, CREAM, 0.95) + 14.0
@@ -63,7 +63,7 @@ pub fn App.crew_panel(mut a: App) {
     let by = b.y + b.h - bh
     let by_link = a.lobby.code.len() > 0
     let hw = if by_link { (b.w - 16.0) / 3.0 } else { (b.w - 8.0) * 0.5 }
-    if by_link && a.ui.button(1202, rect(b.x + hw + 8.0, by, hw, bh), "Copy the link", INK2, a.lobby.state == 1) { a.asks |= 512; a.toasts.push(Toast { text: "Send it to whoever is coming.", t: 0.0 }) }
+    if by_link && a.ui.button(1202, rect(b.x + hw + 8.0, by, hw, bh), "Copy the link", INK2, a.lobby.state == 1) { a.asks |= 1024; a.toasts.push(Toast { text: "Send it to whoever is coming.", t: 0.0 }) }
     if a.ui.button(1201, rect(b.x, by, hw, bh), "Another name", INK2, true) { a.handle = (a.handle + 1) % HANDLES.len(); a.asks |= 64 }
     let lead = a.lobby.me == 0
     if a.ui.button(1200, rect(b.x + b.w - hw, by, hw, bh), if lead || n < 2 { "Set out" } else { "Waiting for ${names[0]}" }, GOLD, lead && n > 1 && a.lobby.state == 1) { a.asks |= 128 }

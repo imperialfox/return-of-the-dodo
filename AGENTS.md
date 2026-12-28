@@ -42,13 +42,24 @@
 | Design promises on a phone | `node tests/design.cjs` |
 | Faults already fixed | `node tests/faults.cjs` |
 | The highlands in a browser | `node tests/highlands.cjs mouse`, `touch`, `pad` |
+| The Tracker in a browser | `node tests/tracker.cjs mouse`, `touch`, `pad` |
 | Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs` |
 | Four players and the relay | `node tests/hall.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` |
 | Before and after pictures | `node tests/spots.cjs <published commit> --expect "what you meant to change"` (no server needed, about 3 minutes) |
+| How mouse, keyboard and controller feel | `node tests/feel.cjs`, `node tests/stick.cjs` |
 | Random input | `node tests/monkey.cjs touch 3 500` |
 | Logic speed | `node tests/speed.cjs` |
 | Quality ladder | `node tests/pace.cjs` |
 | Measuring play | `node tests/gauge.cjs` |
+| Robot playtesters | `blood test game/bots`, then `node scripts/robots.mjs` (3,840 raids in about a minute; the report is `dist/robots/index.html`) |
+| Reports, play-back and the live readout | `node tests/tape.cjs mouse`, `touch`, `pad` |
+
+## Robot playtesters
+`game/bots` holds robot dodos that play raids through the same `Intent` a person's buttons make. They see only what the screen would show, react late and aim unsteadily, sell and buy between raids, and write down where they die, get stuck or find little.
+- Run them after changing loot, staff, weapons or the ground. `--before older/summary.json` lists what changed by more than luck.
+- Any raid can be played again: the summary gives the command, such as `dist/dodobots play 5 1 3 8 0`, and `trip` says which line of its output.
+- Their skill is a guess. Trust one place, start or difficulty against another, not the percentages.
+- `game/app` must never depend on them. A new item, weapon or way out may need a line in `brain.blood` or `keeper.blood` before they use it.
 
 ## The wiki
 `wiki/` is the wiki, for GitHub and for the game: `scripts/wiki.mjs` turns it into `game/app/pages.blood`, so never edit that file.

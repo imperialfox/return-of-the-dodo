@@ -299,7 +299,7 @@ priv fn App.hud(mut a: App) {
         a.vitals()
         a.gun_card()
         if a.ui.dev != .Touch { a.pot_card() }
-        if a.testing() { a.lab_sign() } else { a.timer() }
+        if a.testing() { a.lab_sign() } else if !a.watching() { a.timer() }
         if a.sim.toss <= 0.0 { a.reticle(my) }
     } else {
         // At home the purse matters more than the pulse.
@@ -336,9 +336,9 @@ priv fn App.hud(mut a: App) {
     a.exit_state()
     let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
     a.toasts_up(a.ui.t + (if raid { 54.0 } else { 20.0 }) + (if ferry { 30.0 } else { 0.0 }))
-    if raid && !small && a.ui.dev != .Touch && !a.testing() { a.tracker() }
+    if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { a.tracker() }
     if !raid && a.sim.pro.raids == 0 && a.sim.focus == .None { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, "The hatch is by the south wall. The other animals will sell, make and ask for things.", CREAM, 0.9, .Mid) }
-    if a.ui.dev == .Touch { a.touch_draw() }
+    if a.watching() { a.watch_strip() } else if a.ui.dev == .Touch { a.touch_draw() }
 }
 
 /// Signs over enemies, noises out of sight, and where hurt came from.
@@ -351,7 +351,7 @@ priv fn App.marks(mut a: App, raid: bool) {
         let mood = a.sim.mobs[i].mood
         if shown < 0.35 || mood == .Dead { continue }
         let kind = a.sim.mobs[i].kind
-        let tall: f32 = if kind == sim.FACTOR { 2.5 } else if kind == sim.CHIEF { 2.4 } else if kind == sim.BOAR { 1.6 } else { 1.95 }
+        let tall: f32 = if kind == sim.FACTOR { 2.5 } else if kind == sim.CHIEF { 2.4 } else if kind == sim.BOAR { 1.6 } else if kind == sim.TRACKER { 1.15 } else { 1.95 }
         let (x, y, _d) = a.place(a.sim.mobs[i].x, a.sim.world.y(a.sim.mobs[i].x, a.sim.mobs[i].z) + tall, a.sim.mobs[i].z)
         let full = a.sim.full_hp(kind)
         if a.sim.mobs[i].hp < full - 0.5 {
@@ -417,15 +417,32 @@ priv fn App.marks(mut a: App, raid: bool) {
     }
 }
 
+/// Where to draw the ring. The rules move the aim 60 times a second and a moving camera leaves it behind,
+/// so with a mouse the ring goes where the hand is now, thrown off by recoil exactly as the gun is.
+priv fn App.aimed(a: App, my: f32) -> sim.P2 {
+    let me = a.sim.me.clone()
+    // A recording is aimed by the one who made it, not by the hand on the mouse now.
+    if a.watching() { return sim.p2(me.aim_x, me.aim_z) }
+    // Where the dodo is drawn, between two ticks.
+    let (dx, dz) = (a.scene.frame[52], a.scene.frame[54])
+    if a.ui.dev != .Mouse {
+        let d = sim.dist(me.aim_x, me.aim_z, me.x, me.z)
+        return sim.p2(dx + a.scene.face.sin() * d, dz + a.scene.face.cos() * d)
+    }
+    let at = a.scene.pick(a.ui.px / a.ui.w * 2.0 - 1.0, 1.0 - a.ui.py / a.ui.h * 2.0, my + 0.72)
+    let d = sim.dist(at.x, at.z, dx, dz) * (1.0 + me.climb)
+    let yaw = sim.yaw_of(at.x - dx, at.z - dz) + me.kick
+    sim.p2(dx + yaw.sin() * d, dz + yaw.cos() * d)
+}
+
 priv fn App.reticle(mut a: App, my: f32) {
-    let me_x = a.sim.me.x
-    let me_z = a.sim.me.z
     let armed = sim.is_gun(a.sim.held().id)
-    let (x, y, _w) = a.place(a.sim.me.aim_x, my + 0.72, a.sim.me.aim_z)
-    if a.ui.dev != .Mouse && !(a.ui.dev == .Touch && a.pad.aim_id != NO_FINGER) && !(a.ui.dev == .Pad && (a.pad.rx != 0.0 || a.pad.ry != 0.0 || a.pad.btn(6) || a.pad.btn(7))) { return }
+    let at = a.aimed(my)
+    let (x, y, _w) = a.place(at.x, my + 0.72, at.z)
+    if !a.watching() && a.ui.dev != .Mouse && !(a.ui.dev == .Touch && a.pad.aim_id != NO_FINGER) && !(a.ui.dev == .Pad && (a.pad.rx != 0.0 || a.pad.ry != 0.0 || a.pad.btn(6) || a.pad.btn(7))) { return }
     // Spread drawn at true size: rounds land inside the ring.
-    let d = sim.dist(a.sim.me.aim_x, a.sim.me.aim_z, me_x, me_z)
-    let (ex, ey, _v) = a.place(a.sim.me.aim_x + 1.0, my + 0.72, a.sim.me.aim_z)
+    let d = sim.dist(at.x, at.z, a.sim.me.x, a.sim.me.z)
+    let (ex, ey, _v) = a.place(at.x + 1.0, my + 0.72, at.z)
     let r = sim.clampf(a.sim.spread() * d * (ex - x), 5.0, 120.0) + a.sim.me.climb * 14.0
     let hex: u32 = if a.sim.me.reload > 0.0 { DIM } else { CREAM }
     a.ui.fill(rect(x - 2.5, y - 2.5, 5.0, 5.0), 0x07100f, 0.7, 2.5)

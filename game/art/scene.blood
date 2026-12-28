@@ -44,6 +44,11 @@ pub struct Scene {
     pub strength: f32
     pub aspect: f32
     pub snap: bool
+    /// Which way the dodo is drawn facing, between the last two ticks: the rules turn it 60 times a second, screens show more.
+    pub face: f32
+    face_from: f32, face_to: f32, face_tick: u64
+    /// How far the shaking has moved the picture.
+    pub jolt_x: f32, pub jolt_z: f32
     // Animation that lives here because no rule depends on it.
     pub recoil: f32
     pub squash: f32
@@ -51,6 +56,8 @@ pub struct Scene {
     pub stride: f32
     /// The same for each of the other dodos in a shared raid, and where each is drawn.
     pub mates: Vec<Mate>
+    /// Tails and scarves, by seat.
+    pub sways: Vec<Sway>
     pub roofs: Vec<f32>
     /// How far each locked door has swung, 0 shut to 1 open.
     pub doors: Vec<f32>
@@ -74,7 +81,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, zoom: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, snap: true, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], roofs: [], doors: [], light_flash: 0.0,
+        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], sways: [], roofs: [], doors: [], light_flash: 0.0,
         rng: sim.Rng.new(77), bits: [], flashes: [],
         inst: [], runs: [], dust: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS, 99.0),
     }
@@ -96,6 +103,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     if c.map == w.map { return }
     c.map = w.map
     c.snap = true
+    c.sways.clear()
     c.bits.clear()
     c.lamps.clear()
     c.roofs = Vec.filled<f32>(w.buildings.len(), 1.0)
@@ -242,8 +250,10 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     let (sn, cs) = (PITCH.sin(), PITCH.cos())
     let d = c.back()
     let j = c.shake * c.shake * 0.35 * c.strength
-    let tx = c.cx + c.lead_x + (c.time * 91.0).sin() * j
-    let tz = c.cz + c.lead_z + (c.time * 77.0 + 1.0).sin() * j
+    c.jolt_x = (c.time * 91.0).sin() * j
+    c.jolt_z = (c.time * 77.0 + 1.0).sin() * j
+    let tx = c.cx + c.lead_x + c.jolt_x
+    let tz = c.cz + c.lead_z + c.jolt_z
     let ty = c.cy + 0.5
     let ex = tx
     let ey = ty + sn * d
@@ -312,7 +322,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
         sr * sun + bolt * 2.0, sg * sun + bolt * 2.2, sb * sun + bolt * 2.8, if home { 1.15 } else { 1.0 },
         ar * gloom + bolt, ag * gloom + bolt, ab * gloom + bolt * 1.2, wet,
         gr * gloom, gg * gloom, gb * gloom, 0.55 + storm * 2.4 + s.gale() * 1.5,
-        px, py, pz, s.me.yaw,
+        px, py, pz, c.face,
         if raid { sim.VIEW_CONE } else { 4.0 }, sim.VIEW_NEAR, if raid { 1.0 } else { 0.0 }, if home { 1.0 } else { 0.0 },
         sim.sat(s.me.hurt * 2.0), if raid { sim.sat(1.0 - hp / 0.45) } else { 0.0 }, s.me.ads, 0.004 + storm * 0.013,
         sim.mix(0.62, 0.33, storm), sim.mix(0.74, 0.29, storm), sim.mix(0.80, 0.52, storm), d,
@@ -349,6 +359,9 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     let px = sim.mix(s.me.px, s.me.x, alpha)
     let pz = sim.mix(s.me.pz, s.me.z, alpha)
     let py = s.world.y(px, pz)
+    if s.ticks != c.face_tick { c.face_from = c.face_to; c.face_to = s.me.yaw; c.face_tick = s.ticks }
+    if c.snap { c.face_from = s.me.yaw; c.face_to = s.me.yaw }
+    c.face = sim.wrap_pi(c.face_from + sim.wrap_pi(c.face_to - c.face_from) * alpha)
     c.follow(px, py, pz, lx, lz, s.me.ads, dt)
     c.lens(s, px, py, pz)
     c.sweep(s.world, px, pz, s.phase == .Raid)
@@ -397,7 +410,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         let spin = if q.down { q.x * 3.0 } else { t * 11.0 }
         c.draw(M_GOODS + sim.B_POWDER + q.what, M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.06, q.z).yaw(q.tx * 2.0 + q.tz).pitch(if q.down { 1.45 } else { spin }).size(0.72), PLAIN, true)
     }
-    c.dodo(s, px, py, pz, dt)
+    c.dodo(s, s.home, px, py, pz, dt)
     c.friends(mut s, alpha, dt)
     c.effects(s, px, py, pz, alpha, dt)
     c.shine(px, pz, !s.world.outdoors(), if !s.world.outdoors() { 1.0 } else if s.hour == 2 { 0.9 } else { 0.25 + s.storm() * 0.7 })

@@ -74,6 +74,24 @@ pub fn Turn.still(t: Turn) -> Turn {
 priv fn bit(on: bool, n: u32) -> u32 { if on { 1u32 << n } else { 0 } }
 priv fn whole(v: f32, most: f32) -> u32 { (clampf(v, -most, most) + most + 0.5).floor().to_u32() }
 
+/// An order as one word.
+pub fn Order.word(o: Order) -> u32 {
+    let d: u32 = 0
+    for q in 0..DEEDS.len() { if DEEDS[q] == o.deed { d = q.to_u32() } }
+    let a: u32 = 0
+    let b: u32 = 0
+    for q in 0..AREAS.len() { if AREAS[q] == o.a { a = q.to_u32() }; if AREAS[q] == o.b { b = q.to_u32() } }
+    d | a << 4 | b << 7 | (o.i & 255).to_u32() << 10 | (o.j & 255).to_u32() << 18
+}
+
+pub fn order_of(o: u32) -> Option<Order> {
+    let d = (o & 15).to_u64()
+    let a = ((o >> 4) & 7).to_u64()
+    let b = ((o >> 7) & 7).to_u64()
+    if d >= DEEDS.len() || a >= AREAS.len() || b >= AREAS.len() { return .None }
+    .Some(Order { deed: DEEDS[d], a: AREAS[a], i: ((o >> 10) & 255).to_u64(), b: AREAS[b], j: ((o >> 18) & 255).to_u64() })
+}
+
 /// Three words, and one more for each order.
 pub fn Turn.pack(t: Turn, mut out: Vec<u32>) {
     let w = t.want
@@ -82,15 +100,7 @@ pub fn Turn.pack(t: Turn, mut out: Vec<u32>) {
         | bit(w.heal, 8) | bit(w.ammo, 9) | bit(w.pot, 10) | bit(w.toss, 11) | (w.slot + 1).to_u32() << 12 | whole(clampf(w.assist, 0.0, 1.0) * 30.0 - 15.0, 15.0) << 14 | n.to_u32() << 19)
     out.push(whole(w.mx * 1000.0, 1000.0) | whole(w.mz * 1000.0, 1000.0) << 16)
     out.push(whole(w.ax * 256.0, 32767.0) | whole(w.az * 256.0, 32767.0) << 16)
-    for k in 0..n {
-        let o = t.orders[k]
-        let d: u32 = 0
-        for q in 0..DEEDS.len() { if DEEDS[q] == o.deed { d = q.to_u32() } }
-        let a: u32 = 0
-        let b: u32 = 0
-        for q in 0..AREAS.len() { if AREAS[q] == o.a { a = q.to_u32() }; if AREAS[q] == o.b { b = q.to_u32() } }
-        out.push(d | a << 4 | b << 7 | (o.i & 255).to_u32() << 10 | (o.j & 255).to_u32() << 18)
-    }
+    for k in 0..n { out.push(t.orders[k].word()) }
 }
 
 /// Read turns packed one after another. Nothing, if any of it makes no sense.
@@ -134,12 +144,8 @@ priv fn unpack_one(words: [u32], at: u64) -> Option<Turn> {
     w.az = ((words[at + 2] >> 16).to_f32() - 32767.0) / 256.0
     let orders: Vec<Order> = []
     for k in 0..n {
-        let o = words[at + 3 + k]
-        let d = (o & 15).to_u64()
-        let a = ((o >> 4) & 7).to_u64()
-        let b = ((o >> 7) & 7).to_u64()
-        if d >= DEEDS.len() || a >= AREAS.len() || b >= AREAS.len() { return .None }
-        orders.push(Order { deed: DEEDS[d], a: AREAS[a], i: ((o >> 10) & 255).to_u64(), b: AREAS[b], j: ((o >> 18) & 255).to_u64() })
+        let .Some(o) = order_of(words[at + 3 + k]) else { return .None }
+        orders.push(o)
     }
     .Some(Turn { away: false, want: w, orders: move orders })
 }

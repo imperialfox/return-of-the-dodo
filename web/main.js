@@ -7,13 +7,15 @@ import { Sound } from './audio.js';
 import { Post } from './post.js';
 import { Wire } from './wire.js';
 import { Gauge } from './gauge.js';
+import { Tape, Meter } from './tape.js';
 import { Store, download, pickFile } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game'), probe = $('safe');
 const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
-const WIKI = 16;
+const WIKI = 16, WRONG = 18; // the screens with a text box
+const ASKS = { [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'] };
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
@@ -39,7 +41,7 @@ class Host {
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
     this.reach();
-    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.fast = this.quick > 7; this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.ready = true;
+    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.fast = this.quick > 7; this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
   }
@@ -66,12 +68,12 @@ class Host {
     const room = await window.claude?.use?.('room').catch(() => null);
     const relay = window.dodoRelay ?? document.querySelector('meta[name=relay]')?.content;
     if (!room && !relay) return;
-    const build = await fetch(new URL('dodo.wasm', document.baseURI)).then((r) => r.arrayBuffer()).then((b) => crypto.subtle.digest('SHA-256', b)).then((d) => Array.from(new Uint8Array(d).slice(0, 4), (v) => v.toString(16).padStart(2, '0')).join(''));
+    const build = await this.g.build;
     const host = { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), show: (l) => this.give(3, JSON.stringify(l)), begin: (...a) => this.g.setOut(...a) };
     this.post = room ? new Post(room, host, build) : new Wire(relay, host, build);
     this.input.linked = true;
     this.post.find?.();
-    if (this.post.invited && this.say(6)) this.post.open();
+    if (this.post.invited && this.say(9)) this.post.open();
   }
 
   watch() {
@@ -116,19 +118,22 @@ class Host {
     if (asks & 64) this.post?.open();
     if (asks & 128) this.post?.go();
     if (asks & 256) this.post?.close();
-    if (asks & 512) navigator.clipboard?.writeText(this.post.link()).catch(() => {});
+    if (asks & 512) { const ok = await this.tape?.wrong(JSON.parse(this.take(7))); this.say(ok ? 6 : 7); }
+    if (asks & 1024) navigator.clipboard?.writeText(this.post.link()).catch(() => {});
     if (asks & 32) { this.rung = this.stuck = this.before = this.fell = 0; this.times = []; this.settled = false; this.fast = this.quick > 7; }
   }
 
   // ── the loop ──
   loop(now) {
-    if (this.g.broken) return;
+    // Broken outside the loop, by a key in a text box for one: that must not look like a game that merely stopped listening.
+    if (this.g.broken) { this.broke(new Error(this.g.why || 'The game stopped.')); return; }
     requestAnimationFrame((t) => this.loop(t));
-    const dt = Math.min((now - this.last) / 1000, 0.1);
+    const gap = now - this.last, dt = Math.min(gap / 1000, 0.1);
     this.last = now;
     if (document.hidden || this.lost) return;
     const t = performance.now();
-    try { this.frame(dt, false); } catch (e) { this.note(() => this.gauge.broke(e)); fail(e); return; }
+    try { this.frame(dt, false); } catch (e) { this.note(() => this.gauge.broke(e)); this.broke(e); return; }
+    this.meter.picture(now, gap);
     this.note(() => { const busy = performance.now() - t; this.gauge.picture(now, busy); this.gauge.after(busy); });
     this.pace(dt);
   }
@@ -136,18 +141,33 @@ class Host {
   /** Measuring is a guest here: if it ever fails, it is shown out and play goes on. */
   note(work) { if (this.gauge) try { return work(); } catch (e) { console.warn('measuring stopped', e); this.gauge = null; } }
 
+  /** The same courtesy for the recording. */
+  tell(work) { if (this.tape) try { return work(); } catch (e) { console.warn('recording stopped', e); this.tape = null; } }
+
+  /** The game cannot go on. Say so, and keep what led up to it. */
+  broke(e) {
+    if (this.stopped) return;
+    this.stopped = true;
+    fail(e);
+    this.tape?.broke(e).then((kept) => { if (kept) $('kept').textContent = 'What led up to it has been kept, so it can be looked into.'; }, () => {});
+  }
+
   frame(dt, hidden) {
     const g = this.g, w = innerWidth, h = innerHeight, s = getComputedStyle(probe);
-    this.input.read(w, h, [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat), hidden, !!this.sound.tapes, !!this.sound.tunes?.list);
+    this.input.read(w, h, [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat), hidden, !!this.sound.tapes, !!this.sound.tunes?.list, this.state?.[3] === 1);
     const f = g.buf('in', FLOATS, Float32Array), k = g.buf('wd', WORDS, Uint32Array);
+    const far = this.post?.delay?.();
+    this.input.f.set([...this.meter.show, far ?? -1, document.hasFocus() ? 1 : 0], 56);
+    if (this.tape?.can) this.input.w[8] |= 32;
     f.view.set(this.input.f); k.view.set(this.input.w);
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 11).data; this.state = Array.from(st.subarray(0, 11));
+    const st = g.words('state', 2, 12).data; this.state = Array.from(st.subarray(0, 12));
     this.r.map = this.r.maps[st[9]] || this.r.maps[0];
-    if (this.post) this.post.rough.kind = st[10];
+    if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
     if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }
-    if (st[0] === WIKI || this.asking) this.lend(dev);
+    this.tell(() => this.tape.frame());
+    if (st[0] === WIKI || st[0] === WRONG || this.asking) this.lend(dev);
     if (!hidden) {
       this.input.buzz(buzz);
       document.body.dataset.device = dev;
@@ -168,9 +188,17 @@ class Host {
       if (!on) { q.blur(); window.scrollTo(0, 0); } else if (dev === 0) q.focus({ preventScroll: true });
     }
     if (!on) { this.at = ''; return; }
-    if (rev !== this.rev) { this.rev = rev; q.value = this.take(2); }
+    if (rev !== this.rev) { this.rev = rev; q.value = this.take(2); const [hint, name] = ASKS[this.state[0]] || ASKS[WIKI]; q.placeholder = hint; q.setAttribute('aria-label', name); }
     const at = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;font-size:${size}px`;
     if (at !== this.at) { this.at = at; q.style.cssText = at; }
+  }
+
+  /** Watch a recording: stretches of `{ still, words }`, the words as Uint32Array. */
+  replay(raid) {
+    if (!raid.length || !this.give(4, raid[0].still)) return false;
+    const all = raid.flatMap((p) => [0xFFFFFFFF, ...p.words]), b = this.g.buf('watch', all.length, Uint32Array);
+    b.view.set(all);
+    return this.g.guard(() => this.g.x.dodo_watch(this.g.h, b.ptr, all.length)) === 1;
   }
 
   draw(w, h, quality) {

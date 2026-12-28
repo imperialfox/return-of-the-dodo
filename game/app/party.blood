@@ -3,18 +3,19 @@ namespace app
 
 /// Do something to the raid from a panel. Alone it happens now; in company it goes with the next tick.
 pub fn App.tell(mut a: App, o: sim.Order) {
-    if a.together() { a.orders.push(o) } else { let _ = a.sim.obey(o) }
+    if a.together() { a.orders.push(o) } else { a.tape.given.push(o); let _ = a.sim.obey(o) }
 }
 
 /// Start a raid with others, or `again` come back into one: then it stands still until everything so far has been told. Every copy gives the same seed and the same profiles; only `home` differs.
 pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], names: [str], home: u64, again: bool) {
     a.leave_lab()
+    a.tape.cut()
     a.sim.deploy_crew(seed, crew, home)
     a.party.clear()
     a.party.push(sim.new_party(a.sim.clone()))
     a.party[0].hold = again
     a.names.clear()
-    for n in apart(names) { a.names.push(n.clone()) }
+    for n in told_apart(names) { a.names.push(n.clone()) }
     a.slips.clear()
     a.orders.clear()
     a.news.clear()

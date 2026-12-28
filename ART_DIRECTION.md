@@ -2,7 +2,7 @@
 
 **Warm island, small bird, long shadows.** Chunky toy-like forms with crafted surfaces, seen from high up. Funny in shape, serious in light.
 
-1. **Silhouette first.** The dodo is a blue-grey teardrop with a white tuft and a big yellow beak. Clerks are thin and green, macaques low and quick, bailiffs wide, the Factor tall, the Chief Bailiff half as big again as a bailiff, in a top hat and a red sash with brass seals. Each must read at 40 pixels.
+1. **Silhouette first.** The dodo is a storm-blue teardrop with a cream belly, a white fountain of a tail, a bright scarf and a big yellow beak with a dark hook. Clerks are thin and green, macaques low and quick, bailiffs wide, the Factor tall, the Chief Bailiff half as big again as a bailiff, in a top hat and a red sash with brass seals. Each must read at 40 pixels.
 2. **Ground says where you can go.** Laterite red is road, green is cover-poor open land, pale is sand, striped gold is cane that hides you, black basalt is the edge of the world.
 3. **Light tells the story.** The Nest is lamplight on dark. Outside is low sun, a cool shadow, and a cyclone that turns everything violet. A shower greys the sun and wets the ground, and mist takes the sun away and closes in, but neither goes violet: that colour means leave.
 4. **What you cannot see is dark, not hidden.** You keep the ground and lose the people.
@@ -12,6 +12,10 @@
 8. **An area that does something is drawn over that area, for as long as it does it.** Chilli is a dull red haze, fire is bright gold, so the two never pass for each other.
 9. **Keys look like keys.** On the raid screen, a prompt naming a key or a controller button uses the cream cap, never plain small text. Sentences in panels may name them in words.
 10. **What goes together is washed together.** In every menu a gun and the rounds it takes share a faint wash behind the picture: yellow for light, red for shells, blue for heavy (`CAL_WASH` in `game/app/kit.blood`). The edge still tells how rare a thing is.
+11. **The dodo is built for the camera.** What shows from above is the back, crown, beak and tail, so the shape, contrast and movement go there. Feathers are dark at the root and pale at the edge, so the coat reads as scallops from far off. Eyes sit high and tilt up. What a dodo wears must show from above too: a pot has a copper bottom, and each vest has its own shoulders.
+12. **Each dodo's scarf is the colour of the name over it** (`DYES` in `game/art/poses.blood`, `COATS` in `game/app/party.blood`). A dodo playing alone wears the first, marigold.
+13. **Loose things swing.** Tail, crest and scarf hang on springs driven by how the dodo moves, turns and shoots. The gun and the body's place never do, so nothing that swings can mislead an aim.
+14. **The dodo's gun is larger than life and carried to its right**, clear of the beak. Flash and tracer leave from the end of the barrel, and the round is on its true line within five metres.
 
 ## Pipeline
 Every model is written as shapes in Blood (`game/art`) and built at load; colour and roughness are per vertex, texture detail comes from generated noise in the shader. Item icons are photographs of the item models. Sounds are synthesised in `web/audio.js`. Gunfire can also be a recording for each of the five guns; Settings has the choice, and recordings are the default where a build has them. Music works the same way: El Choclo is the theme (title and Nest), Tchaikovsky's Symphony No. 5 is the quiet island, his Piano Concerto No. 1 a fight, Swan Lake the cyclone, and the little swans a safe return. The choice of piece is `App.tune` in `game/app/state.blood`.
@@ -24,4 +28,4 @@ Every model is written as shapes in Blood (`game/art`) and built at load; colour
 There are no others in the repository. The gun recordings are bought and may not be passed on, so they are kept outside it (see AGENTS.md).
 
 ## Still wanted
-The dodo's gun is hard to see from play distance.
+The dodo's beak does not open.

@@ -157,6 +157,7 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
     match mood {
         .Idle => {
             s.lower(i, dt)
+            if s.mobs[i].kind == TRACKER && s.takes_scent(i) { return }
             if s.mobs[i].notice > 0.32 {
                 s.turn_mood(i, .Wary)
                 s.emit(.Notice, s.mobs[i].x, s.mobs[i].z, s.mobs[i].kind.to_f32(), 0.0)
@@ -190,6 +191,7 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
             }
         }
         .Investigate => {
+            if s.mobs[i].kind == TRACKER { s.nose(i, dt); return }
             s.lower(i, dt)
             if s.mobs[i].going && s.mobs[i].t < 14.0 {
                 if s.travel(i, b.walk * 1.7, dt) { s.mobs[i].going = false; s.mobs[i].t = 0.0 }
@@ -214,10 +216,11 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
             }
             if s.mobs[i].t > 13.0 { s.give_up(i) }
         }
-        .Combat => if s.mobs[i].kind == CHIEF { s.chief(i, dt) } else if s.mobs[i].kind == BOAR { s.boar(i, dt) } else { s.gunner(i, dt) },
+        .Combat => if s.mobs[i].kind == CHIEF { s.chief(i, dt) } else if s.mobs[i].kind == BOAR { s.boar(i, dt) } else if s.mobs[i].kind == TRACKER { s.tracker(i, dt) } else { s.gunner(i, dt) },
         .Windup => {
             s.halt(i, dt)
-            s.face(i, s.me.x, s.me.z, 3.0, dt)
+            s.face(i, s.me.x, s.me.z, if s.mobs[i].kind == TRACKER { 9.0 } else { 3.0 }, dt)
+            if s.mobs[i].kind == TRACKER && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.9; return }
             if s.mobs[i].t >= s.mobs[i].warning() {
                 if s.mobs[i].stamping() { s.stamp(i); return }
                 s.turn_mood(i, .Charge)
@@ -226,7 +229,7 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
                 s.mobs[i].gz = s.mobs[i].yaw.cos()
             }
         }
-        .Charge => s.charge(i, dt),
+        .Charge => if s.mobs[i].kind == TRACKER { s.pounce(i, dt) } else { s.charge(i, dt) },
         .Dazed => {
             s.halt(i, dt)
             if s.mobs[i].t > (if s.mobs[i].kind == CHIEF { 2.6 } else { 1.9 }) { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.8 }
@@ -275,7 +278,8 @@ pub fn Sim.stride(mut s: Sim, i: u64, x: f32, z: f32, speed: f32, strafe: bool, 
     let slow = if s.mobs[i].flinch > 0.0 { 0.35 } else { 1.0 }
     s.mobs[i].speed = mix(s.mobs[i].speed, speed * slow, ease(8.0, dt))
     let go = minf(s.mobs[i].speed * dt, d)
-    let q = s.world.slide(p2(s.mobs[i].x, s.mobs[i].z), dx / d * go, dz / d * go, minf(breed(s.mobs[i].kind).r, 0.42))
+    // No wider than the 0.34 m the route finder allows for, or it sends them through gaps they cannot use.
+    let q = s.world.slide(p2(s.mobs[i].x, s.mobs[i].z), dx / d * go, dz / d * go, minf(breed(s.mobs[i].kind).r, 0.33))
     let m = dist(q.x, q.z, s.mobs[i].x, s.mobs[i].z)
     s.mobs[i].x = q.x
     s.mobs[i].z = q.z
@@ -462,7 +466,8 @@ pub fn Sim.mob_fire(mut s: Sim, i: u64) {
 pub fn Sim.boar(mut s: Sim, i: u64, dt: f32) {
     let b = breed(BOAR)
     let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
-    if s.mobs[i].sees && s.mobs[i].cool <= 0.0 && d < 13.0 && d > 1.8 {
+    // Not at a dodo across the water: that only ends with a bump on the bank. Go round.
+    if s.mobs[i].sees && s.mobs[i].cool <= 0.0 && d < 13.0 && d > 1.8 && s.world.dry(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z, 0.1) {
         s.turn_mood(i, .Windup)
         s.emit(.Snort, s.mobs[i].x, s.mobs[i].z, 0.0, 0.0)
         return
@@ -581,6 +586,7 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
         n += 1
     }
     if kind == BOAR { b[n] = item(CASH, 40 + s.rng.pick(60).to_u32()); n += 1; if s.rng.chance(0.4) { b[n] = s.worn_item(V_TIN); n += 1 } }
+    if kind == TRACKER { b[n] = item(CASH, 18 + s.rng.pick(30).to_u32()); n += 1; if s.rng.chance(0.35) { b[n] = item(M_POULT, 1); n += 1 } }
     if kind == CHIEF { b[n] = item(D_PAY, 1); b[n + 1] = item(CASH, 180 + s.rng.pick(120).to_u32()); b[n + 2] = item(T_DUCAT, 2); b[n + 3] = s.worn_item(V_PLATE); b[n + 4] = item(M_RUM, 2); n += 5 }
     if kind == FACTOR { b[n] = item(Q_CERT, 1); n += 1; b[n] = item(T_DUCAT, 2); n += 1; b[n] = item(B_POWDER, 2); n += 1; b[n] = s.worn_item(H_MORION); n += 1 }
     if kind == AUDITOR && s.rng.chance(0.25) { b[n] = item(D_PAY, 1); n += 1 }
