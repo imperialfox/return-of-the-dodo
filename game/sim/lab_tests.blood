@@ -1,0 +1,95 @@
+/// The test room: nobody dies who should not, and everything in the game can be had.
+namespace sim
+
+priv fn watch(mut s: Sim, ticks: u64) { let w = idle_intent(); for _i in 0..ticks { s.tick(w) } }
+
+test "nothing in the test room can kill the dodo" {
+    let s = Sim.test_room(3)
+    for _i in 0..4u64 { let _ = s.summon(FACTOR); let _ = s.summon(BOAR) }
+    let full = s.max_hp()
+    for i in 0..s.mobs.len() { s.mobs[i].notice = 1.0; s.mobs[i].lx = s.me.x; s.mobs[i].lz = s.me.z }
+    let hurt = false
+    for _i in 0..3600u64 { s.tick(idle_intent()); if s.me.hurt > 0.0 { hurt = true } }
+    assert hurt
+    s.blast(s.me.x, s.me.z + 0.5, -1)
+    s.harm(5000.0, "Testing", 0.0, 1.0, false)
+    s.harm(5000.0, "Testing", 0.0, 0.0, true)
+    s.die("Testing")
+    assert s.phase == .Raid && s.me.hp == full && !s.me.dead && s.me.bleed == 0.0
+}
+
+test "an ordinary raid still hurts" {
+    let s = Sim.new(1)
+    s.deploy(7)
+    assert !s.god
+    s.harm(5000.0, "Testing", 0.0, 0.0, true)
+    assert s.phase == .Lost
+    assert !s.conjure(G_BOLT) && !s.use_now(G_BOLT) && !s.summon(CLERK)
+}
+
+test "every item can be spawned, and used if it has a use" {
+    for id in 1..ITEM_COUNT {
+        let s = Sim.test_room(5)
+        s.dismiss()
+        s.turn_out()
+        assert s.conjure(id)
+        assert bag_count(s.pro.pack, id) == s.defs[id.to_u64()].stack
+        if s.defs[id.to_u64()].kind == .Ammo { for g in G_PISTOL..=G_BOLT { if gun_of(g).cal == s.defs[id.to_u64()].a { assert s.use_now(g) } } }
+        let word = s.use_word(id)
+        assert s.use_now(id) == (word.len() > 0)
+        watch(mut s, 240)
+        assert good_pack(s)
+    }
+}
+
+priv fn good_pack(s: Sim) -> bool { s.pro.pack.len() == pack_slots(s.defs, s.pro.worn) }
+
+test "a full pack refuses politely" {
+    let s = Sim.test_room(5)
+    for _i in 0..40u64 { let _ = s.conjure(G_BOLT) }
+    assert !s.conjure(G_BOLT)
+    assert !s.use_now(P_SATCH) && s.pro.worn[4].id == P_FRAME
+    s.turn_out()
+    assert s.conjure(G_BOLT)
+}
+
+test "every kind of enemy arrives on open floor, up to a limit" {
+    let s = Sim.test_room(9)
+    s.dismiss()
+    assert s.mobs.len() == 0
+    for k in 0..5u32 { assert s.summon(k) }
+    for m in s.mobs { assert !s.world.blocked(m.x, m.z, 0.5) && s.world.inside(m.x, m.z) == 0 }
+    for _i in 0..40u64 { let _ = s.summon(CLERK) }
+    assert s.living() == CROWD
+    watch(mut s, 900)
+    s.dismiss()
+    watch(mut s, 60)
+    assert s.living() == 0 && s.phase == .Raid
+}
+
+test "clearing the room while a body is being searched is safe" {
+    let s = Sim.test_room(11)
+    for i in 0..s.mobs.len() { s.hit_mob(i, 5000.0, 9, false, 0.0, 1.0) }
+    assert s.living() == 0
+    s.open = (s.caches.len() - 1).to_i32()
+    s.dismiss()
+    watch(mut s, 60)
+    for c in s.caches { assert c.kind != 5 && c.kind != 7 }
+}
+
+test "no corner of the test room is cut off" {
+    let w = lab()
+    let n = Nav.new()
+    for q in [p2(12.0, -5.0), p2(-12.0, -6.0), p2(12.0, 8.0), p2(-12.0, 8.0), p2(0.0, -8.6)] { assert n.route(w, w.starts[0], q).len() > 0 }
+    for c in w.spots { assert n.route(w, w.starts[0], p2(c.x, c.z)).len() > 0 }
+}
+
+test "a part from the menu goes on the gun, and a bigger magazine is filled" {
+    let s = Sim.test_room(5)
+    let hand = s.me.slot.to_u64()
+    assert s.use_now(K_BOX)
+    assert s.pro.worn[hand].part(FIT_WORKS) == K_BOX && bag_count(s.pro.pack, K_BOX) == 0
+    assert s.use_now(plain_round(gun_of(s.pro.worn[hand].id).cal))
+    assert s.pro.worn[hand].load == fitted(s.pro.worn[hand]).mag
+    assert s.pro.worn[hand].load > gun_of(s.pro.worn[hand].id).mag
+}

@@ -118,6 +118,9 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
         // Hanging lanterns keep the cellar honest.
         for q in [sim.p2(-5.0, -2.5), sim.p2(1.0, -3.0), sim.p2(6.0, -0.4), sim.p2(-5.5, 3.4), sim.p2(6.0, 3.6)] { c.lamps.push(Lamp { x: q.x, y: 2.5, z: q.z, r: 1.0, g: 0.68, b: 0.34, reach: 7.5, life: 0.0 }) }
     }
+    if w.map == sim.LAB {
+        for q in [sim.p2(-10.0, -6.5), sim.p2(-10.0, 3.0), sim.p2(-1.5, -7.0), sim.p2(-1.5, 0.6), sim.p2(-2.0, 7.4), sim.p2(6.0, 6.0), sim.p2(10.0, -6.0), sim.p2(11.0, 2.0)] { c.lamps.push(Lamp { x: q.x, y: 2.6, z: q.z, r: 1.0, g: 0.80, b: 0.54, reach: 9.0, life: 0.0 }) }
+    }
     if w.map == 0 { c.meadow(w, mut bins) }
     c.stills.clear()
     for b in bins { for q in b { c.stills.push(q) } }
@@ -244,7 +247,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     for i in 0..16u64 { c.frame[i] = vp[i] }
 
     let storm = s.storm()
-    let home = s.world.map == 1
+    let home = s.world.map != 0
     // Morning, late afternoon, dusk; the cyclone takes the sun away whatever the hour.
     let (lx, ly, lz): (f32, f32, f32) = if home { (0.25, 0.94, 0.2) } else if s.hour == 0 { (0.52, 0.70, 0.36) } else if s.hour == 1 { (-0.62, 0.60, 0.42) } else { (-0.70, 0.42, 0.30) }
     let ll = (lx * lx + ly * ly + lz * lz).sqrt()
@@ -363,7 +366,7 @@ pub fn Scene.build(mut c: Scene, s: sim.Sim, alpha: f32, dt: f32, lx: f32, lz: f
     }
     c.dodo(s, px, py, pz, dt)
     c.effects(s, px, py, pz, alpha, dt)
-    c.shine(px, pz, s.world.map == 1, if s.world.map == 1 { 1.0 } else if s.hour == 2 { 0.9 } else { 0.25 + s.storm() * 0.7 })
+    c.shine(px, pz, s.world.map != 0, if s.world.map != 0 { 1.0 } else if s.hour == 2 { 0.9 } else { 0.25 + s.storm() * 0.7 })
 }
 
 /// Rough test against the patch of ground on screen.
