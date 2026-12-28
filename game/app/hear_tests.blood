@@ -1,0 +1,24 @@
+/// What the dodo hears follows the weather, as what the staff hear does.
+namespace app
+
+/// Does a gunshot out of sight, `dx` metres east of the dodo, show as a ring?
+priv fn rings(raid: u32, dx: f32) -> bool {
+    let a = App.new(7)
+    a.sim.pro.raids = raid - 1
+    a.sim.deploy(7)
+    a.sim.mobs.clear()
+    a.sim.me.x = 0.0
+    a.sim.me.z = 20.0
+    a.sim.me.yaw = if dx > 0.0 { 0.0 - sim.PI * 0.5 } else { sim.PI * 0.5 }
+    a.sim.events.clear()
+    a.sim.events.push(sim.Event { kind: .Shot, x: dx, z: 20.0, a: 10.0, b: 0.0 })
+    a.hear()
+    a.pings.len() > 0
+}
+
+test "wind brings the dodo sounds from the west and keeps those from the east" {
+    // The first raid is clear and the fifth is windy.
+    assert rings(1, 32.0) && rings(1, -32.0)
+    assert !rings(5, 32.0) && rings(5, -32.0)
+    assert !rings(1, -46.0) && rings(5, -46.0)
+}

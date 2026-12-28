@@ -284,7 +284,8 @@ pub fn App.hear(mut a: App) {
         a.scene.react(a.sim, e)
         let dx = e.x - a.sim.me.x
         let dz = e.z - a.sim.me.z
-        let d = (dx * dx + dz * dz).sqrt()
+        // Rain and wind do to the dodo's ears what they do to the staff's: a sound seems nearer or further than it is.
+        let d = (dx * dx + dz * dz).sqrt() / a.sim.carry(e.x, e.z, a.sim.me.x, a.sim.me.z)
         // Loud things carry; walls take the edge off.
         let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic { 24.0 } else { 15.0 }
         let gain = sim.sat(1.0 - d / carry)
