@@ -33,13 +33,18 @@ The simulation runs at a fixed 60 steps a second (`sim.TICK`), is seeded, and gi
 Immediate mode, in Blood. One "chosen control" is shared by pointer, thumb and controller, so every screen works with all three without separate layouts.
 
 ## Several dodos in one raid
-The rules handle up to four; nothing in the game offers it yet, and there is no networking.
+The rules handle up to four, and copies of the game can share one raid. Nothing in the game offers it yet, and nothing carries the messages.
 
 - Rules are written about one dodo, `s.me`. The others wait in `s.seats`, and `s.sit(i)` swaps one in before a rule about them runs. Alone there are no seats, and a raid plays out exactly as it did before. See `game/sim/crew.blood`.
 - `s.tick_all` takes one `Intent` per dodo. Every copy given the same seed, profiles and intents reaches the same raid, whichever dodo its screen follows (`s.home`). So go through seats by number, and never let a rule depend on who happens to be sitting.
 - The exception is `Mob.shown`, which is about one screen. No rule may read it in a shared raid.
 - Each animal is after one dodo at a time (`s.after`). Weather and difficulty follow whoever started the raid.
-- Still about one dodo: saves, the camera and panels, and everything done from a panel between ticks, such as moving things about in a bag. Those need to become intents before two copies can share a raid.
+- What a player does from a panel in a raid is an `Order` (`game/sim/order.blood`), given with `App.tell`. Alone it is carried out at once. In company it travels with that tick's intent.
+- A tick of one player's intent and orders is a `Turn`: three words and one more per order. Turns are all that is sent. Anything that comes from another copy is checked before use.
+- `Party` (`game/sim/party.blood`) keeps the copies in step. Its `truth` moves on once everybody's turns are in; the screen shows a guess carried on from there, so your own dodo never waits. News makes the guess again. After a second without news the raid waits, unless that player is known to have left.
+- The host side is six calls in `web/bridge.js`: `profile`, `setOut`, `news`, `heard`, `left` and `shared`. `shared().mark` must be the same number everywhere at the same tick.
+- What your own dodo did is heard at once. Everything else is heard when it is certain, so a guess that was wrong makes no noise.
+- Still to do: saving a shared raid (it is stored as if played alone), going down and being picked up, signs for friends on the screen, and coming back after losing the connection.
 
 ## Known compromises
 - The save is a full JSON text of about 30 KB in a raid, written every 8 s. Fine now, worth revisiting if the world grows.
