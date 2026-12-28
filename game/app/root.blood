@@ -222,6 +222,29 @@ pub fn dodo_release(h: u64) -> u32 {
     1
 }
 
+@export("dodo_debug_view")
+pub fn dodo_debug_view(h: u64, turn: f32, pitch: f32, glass: f32, span: f32, look: f32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    a.scene.turn = turn
+    a.scene.pitch = pitch
+    a.scene.glass = glass
+    a.scene.span = span
+    a.scene.look = look
+    a.pad.turn = turn
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
+/// Trial: straight to walking.
+@export("dodo_debug_play")
+pub fn dodo_debug_play(h: u64) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    a.sim.god = true
+    a.open(.Play)
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
 /// Put the player somewhere, for looking at things. Test builds only.
 @export("dodo_debug_warp")
 pub fn dodo_debug_warp(h: u64, x: f32, z: f32, hour: u32, t: f32) -> u32 {

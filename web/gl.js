@@ -200,6 +200,7 @@ export class Renderer {
       if (only && !r[i + 3]) continue;
       const m = this.meshes.get(r[i]);
       if (!m) continue;
+      if (this.hero !== undefined && !only) { const id = r[i]; gl.uniform1f(this.hero, (id >= 50 && id < 84) || id === 85 || (id >= 89 && id < 99) || (id >= 167 && id < 170) ? 1 : 0); }
       gl.bindVertexArray(m.vao);
       const o = r[i + 1] * 80;
       for (let k = 0; k < 5; k++) gl.vertexAttribPointer(4 + k, 4, gl.FLOAT, false, 80, o + k * 16);
@@ -250,7 +251,7 @@ export class Renderer {
     const dark = f.home;
     gl.clearColor(dark ? 0.004 : 0.02, dark ? 0.0035 : 0.09, dark ? 0.004 : 0.14, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    let u = this.use('mesh'); this.light(u, f); this.runs(f, false);
+    let u = this.use('mesh'); this.hero = u.uHero; this.light(u, f); this.runs(f, false);
     const land = this.meshes.get(f.world);
     u = this.use('ground'); this.light(u, f); this.bind(u.uSplat, 2, this.lands[f.map] || this.lands[0]);
     if (land) { gl.bindVertexArray(land.vao); gl.drawElements(gl.TRIANGLES, land.count, land.type, 0); this.stats.draws++; this.stats.tris += land.tris; }
@@ -266,7 +267,7 @@ export class Renderer {
       gl.blitFramebuffer(0, 0, rw, rh, 0, 0, rw, rh, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.multi); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     }
-    const proj = [4, 90, 1 / f.frame[0], 1 / f.frame[75]];
+    const proj = [4, 90, rw / rh / f.frame[75], 1 / f.frame[75]];
     const c = this.chain;
     if (this.quality > 1) {
       this.onto(this.ao.f, c[0].w, c[0].h);

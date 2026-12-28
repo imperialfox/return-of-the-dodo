@@ -6,7 +6,7 @@ command -v blood >/dev/null || PATH="$HOME/.local/blood:$PATH"
 mkdir -p dist/fonts
 node scripts/wiki.mjs
 blood build app.root -o dist/dodo.wasm --cdylib --target wasm32-unknown-unknown
-cp web/*.js web/*.html web/*.webmanifest dist/
+cp web/*.js web/*.html web/*.webmanifest web/trial-start.txt dist/
 # Reports say which commit they came from, so that a recording can be played on the same build. A plus means it had changes of its own.
 commit=$(git rev-parse --short=10 HEAD 2>/dev/null || echo unknown)
 [ -z "$(git status --porcelain -- game web 2>/dev/null)" ] || commit="$commit+"

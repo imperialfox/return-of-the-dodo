@@ -9,6 +9,7 @@ import { Wire } from './wire.js';
 import { Gauge } from './gauge.js';
 import { Tape, Meter } from './tape.js';
 import { Shelf } from './shelf.js';
+import { Trial } from './trial.js';
 import { Store, download, pickFile } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -42,11 +43,11 @@ class Host {
     // Tests ask for a known island; everyone else gets a new one.
     const seed = params.has('seed') ? new Uint32Array([+params.get('seed'), 0]) : crypto.getRandomValues(new Uint32Array(2));
     this.g = await Game.load(new URL('dodo.wasm', document.baseURI), seed);
-    await this.restore();
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
     this.reach();
     this.last = performance.now(); this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
+    this.trial = new Trial(this); this.trial.begin();
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
   }
@@ -112,6 +113,7 @@ class Host {
   }
 
   async obey(asks) {
+    asks &= ~(1 | 8); // a trial keeps nothing
     if (asks & 1) this.store.save(this.take(0)).then(() => { this.saved = performance.now(); }, () => { if (!this.told) { this.told = true; this.say(4); } });
     if (asks & 2) this.store.put('settings', this.take(1)).catch(() => {});
     if (asks & 4) download(this.take(0));
@@ -161,6 +163,7 @@ class Host {
   }
 
   frame(dt, hidden) {
+    this.trial?.tick(dt);
     const g = this.g, w = innerWidth, h = innerHeight, s = getComputedStyle(probe);
     this.input.read(w, h, [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat), hidden, !!this.sound.tapes, !!this.sound.tunes?.list, this.state?.[3] === 1);
     const f = g.buf('in', FLOATS, Float32Array), k = g.buf('wd', WORDS, Uint32Array);
@@ -168,7 +171,7 @@ class Host {
     const now = this.post?.delay?.(); this.far = now == null ? null : this.far == null ? now : this.far + (now - this.far) * Math.min(1, dt * 2);
     this.input.f.set([...this.meter.show, this.far ?? -1, document.hasFocus() ? 1 : 0, this.post?.rough?.kind || 0], 56);
     if (this.tape?.can) this.input.w[8] |= 32;
-    if (params.has('brief')) this.input.w[8] |= 64; // for tests that are about something else: no opening
+    this.input.w[8] |= 64; // for tests that are about something else: no opening
     f.view.set(this.input.f); k.view.set(this.input.w);
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
     const st = g.words('state', 2, 13).data; this.state = Array.from(st.subarray(0, 13));
@@ -298,4 +301,3 @@ function fail(e) {
 
 const host = window.dodo = new Host();
 host.start().catch(fail);
-if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window && !params.has('nocache')) navigator.serviceWorker.register('sw.js').catch(() => {});

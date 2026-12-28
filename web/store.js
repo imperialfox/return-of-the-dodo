@@ -1,6 +1,6 @@
 // Where the game's text is kept. Two save slots are written in turn, so one good copy always survives a write that fails.
 // The text itself is made, checked and understood only by the Blood side.
-const NAME = 'return-of-the-dodo';
+const NAME = 'dodo-view-trial'; // a trial's own drawer: never the real game's saves
 const wrap = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 
 export class Store {

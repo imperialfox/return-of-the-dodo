@@ -403,8 +403,11 @@ priv fn App.marks(mut a: App, raid: bool) {
         a.ui.label(HEAD, (if q.crit { 27.0 } else { 19.0 }) * (1.0 + 0.4 * (1.0 - sim.smooth(0.0, 0.12, q.t))), x + 16.0, y, "$n", if q.crit { GOLD } else { CREAM }, 1.0 - sim.smooth(0.45, 0.75, q.t), .Mid)
     }
     for p in a.pings {
-        let dx = p.x - mx
-        let dz = p.z - mz
+        let ox = p.x - mx
+        let oz = p.z - mz
+        let (gs, gc) = (a.pad.turn.sin(), a.pad.turn.cos())
+        let dx = ox * gc - oz * gs
+        let dz = ox * gs + oz * gc
         let d = sim.maxf((dx * dx + dz * dz).sqrt(), 0.1)
         let turn = dx.atan2(0.0 - dz) / sim.TAU
         let k = 1.0 - sim.smooth(0.2, 1.3, p.t)
@@ -413,7 +416,7 @@ priv fn App.marks(mut a: App, raid: bool) {
         a.ui.arc(cx, cy, r, if p.kind == 1 { 6.0 } else { 3.5 }, turn - arc * 0.5 + 1.0, arc, if p.kind == 1 { RED } else if p.kind == 2 { GOLD } else { CREAM }, k * 0.8)
     }
     if a.sim.me.hurt > 0.0 {
-        let t = a.sim.me.hurt_yaw
+        let t = a.sim.me.hurt_yaw - a.pad.turn
         let r: f32 = 92.0
         a.ui.arc(cx, cy, r, 9.0, (sim.PI - t) / sim.TAU - 0.06 + 1.0, 0.12, RED, sim.sat(a.sim.me.hurt * 3.0))
     }
