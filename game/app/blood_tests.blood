@@ -95,3 +95,22 @@ test "the sea keeps no blood" {
     c.react(s, event(.Kill, x, z, 0.0, 0.0))
     assert c.stains.len() == 0
 }
+
+test "no blood is left hanging where a locked door was" {
+    let s = outside()
+    let c = scene_at(mut s)
+    let d = s.world.doors[0]
+    // A miss of the door by two metres is the wall itself, which stays.
+    for (off, want) in [(0.0f32, 0u32), (0.5, 0)] {
+        c.stains.clear()
+        c.react(s, event(.HitMob, d.x + off, d.z + 0.5, 20.0, sim.PI))
+        let up: u32 = 0
+        for q in c.stains { if q.ny < 0.5 { up += 1 } }
+        assert up == want
+    }
+    c.stains.clear()
+    c.react(s, event(.HitMob, d.x + 1.9, d.z + 0.5, 20.0, sim.PI))
+    let any = false
+    for q in c.stains { if q.ny < 0.5 { any = true } }
+    assert any
+}

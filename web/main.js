@@ -183,7 +183,7 @@ class Host {
     this.tell(() => this.tape.frame());
     if (st[0] === WIKI || st[0] === WRONG || st[0] === SHELF || this.asking) this.lend(dev);
     if (!hidden) {
-      this.input.buzz(buzz, this.state[13]);
+      this.input.buzz(buzz, this.state[13], dev === 1);
       document.body.dataset.device = dev;
       this.draw(w, h, quality);
       const n = g.floats('snd', 7, 256).n, m = g.floats('air', 8, 32).n;
