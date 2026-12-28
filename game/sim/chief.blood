@@ -1,0 +1,104 @@
+/// The Chief Bailiff: a boar of rank, who minds the ground outside the pay office.
+/// He charges up to three times running, stamps on anyone who stays close, and whistles for help once.
+/// He is only soft while dazed, so the answer is to be standing in front of something solid.
+namespace sim
+
+/// How far his stamp carries.
+pub const STAMP_R: f32 = 3.6
+pub const CHARGES: u32 = 3
+
+/// Boars of any rank fight the same way at heart.
+pub fn tusked(kind: u32) -> bool { kind == BOAR || kind == CHIEF }
+pub fn is_boss(kind: u32) -> bool { kind == FACTOR || kind == CHIEF }
+
+/// Is he about to stamp? While he winds up, `aim` says which of his two tricks it is.
+pub fn Mob.stamping(m: Mob) -> bool { m.kind == CHIEF && m.mood == .Windup && m.aim > 0.0 }
+
+/// Seconds of warning. Later charges in a row come quicker.
+pub fn Mob.warning(m: Mob) -> f32 {
+    let b = breed(m.kind)
+    if m.kind != CHIEF || m.aim > 0.0 || m.burst + 1 >= CHARGES { b.raise } else { b.raise * 0.6 }
+}
+
+pub fn Sim.chief(mut s: Sim, i: u64, dt: f32) {
+    let b = breed(CHIEF)
+    let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+    if s.mobs[i].cool <= 0.0 && d < 15.0 && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) && (s.mobs[i].sees || d < STAMP_R) {
+        s.turn_mood(i, .Windup)
+        // Close by he stamps. Further off he runs.
+        s.mobs[i].aim = if d < STAMP_R * 0.75 { 1.0 } else { 0.0 }
+        s.mobs[i].burst = CHARGES - 1
+        s.emit(.Snort, s.mobs[i].x, s.mobs[i].z, 1.0, 0.0)
+        return
+    }
+    let tx = if s.mobs[i].sees { s.me.x } else { s.mobs[i].lx }
+    let tz = if s.mobs[i].sees { s.me.z } else { s.mobs[i].lz }
+    s.mobs[i].gx = tx
+    s.mobs[i].gz = tz
+    if s.travel(i, if s.mobs[i].cool > 0.0 { b.walk * 1.3 } else { b.run }, dt) && !s.mobs[i].sees { s.turn_mood(i, .Search); s.mobs[i].notice = 0.6 }
+}
+
+/// Both front feet at once. A dodge or a few steps back avoids all of it.
+pub fn Sim.stamp(mut s: Sim, i: u64) {
+    let x = s.mobs[i].x
+    let z = s.mobs[i].z
+    s.turn_mood(i, .Combat)
+    s.mobs[i].aim = 0.0
+    s.mobs[i].burst = 0
+    s.mobs[i].cool = 1.4
+    s.mobs[i].hop = 1.0
+    s.emit(.Crash, x, z, 1.0, 0.0)
+    s.noise(x, z, 16.0, false)
+    let dx = s.me.x - x
+    let dz = s.me.z - z
+    let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
+    if d < STAMP_R && s.me.dodge <= DODGE - DODGE_SAFE && s.world.sees(x, z, s.me.x, s.me.z) {
+        s.me.vx += dx / d * 8.0
+        s.me.vz += dz / d * 8.0
+        s.harm(mix(28.0, 14.0, d / STAMP_R), "The Chief Bailiff's foot", dx / d, dz / d, false)
+    }
+}
+
+/// Asked once, as he drops below half: two of his own come running.
+pub fn Sim.whistle(mut s: Sim, i: u64) {
+    let x = s.mobs[i].x
+    let z = s.mobs[i].z
+    s.say("The Chief Bailiff whistles for his bailiffs.")
+    s.emit(.Alert, x, z, CHIEF.to_f32(), 0.0)
+    s.noise(x, z, 20.0, false)
+    let came: u32 = 0
+    for _try in 0..60u64 {
+        if came >= 2 || s.mobs.len() >= 60 { break }
+        let a = s.rng.range(0.0, TAU)
+        let r = s.rng.range(9.0, 13.0)
+        let qx = x + a.sin() * r
+        let qz = z + a.cos() * r
+        if !s.world.walkable(qx, qz) || s.world.blocked(qx, qz, 0.7) || s.world.inside(qx, qz) >= 0 || dist(qx, qz, s.me.x, s.me.z) < 8.0 { continue }
+        if s.nav.route(s.world, p2(qx, qz), p2(x, z)).len() == 0 { continue }
+        let post = s.mobs[i].post
+        s.add_mob(BOAR, qx, qz, x, z, 6.0, post)
+        let k = s.mobs.len() - 1
+        s.mobs[k].lx = s.me.x
+        s.mobs[k].lz = s.me.z
+        s.mobs[k].notice = 1.0
+        s.turn_mood(k, .Combat)
+        s.mobs[k].cool = 1.2
+        came += 1
+    }
+}
+
+pub const CHIEF_AT: P2 = P2 { x: -13.0, z: -37.0 }
+
+/// He is on duty most days. His own dice, so he changes nothing else about a seed.
+pub fn Sim.post_chief(mut s: Sim) {
+    let kept = s.rng
+    s.rng = Rng.new(s.seed ^ 0xC41EF)
+    if s.rng.chance(0.65) {
+        for _try in 0..30u64 {
+            let x = CHIEF_AT.x + s.rng.range(-3.0, 3.0)
+            let z = CHIEF_AT.z + s.rng.range(-3.0, 3.0)
+            if s.world.walkable(x, z) && !s.world.blocked(x, z, 0.9) && s.world.inside(x, z) < 0 { s.add_mob(CHIEF, x, z, CHIEF_AT.x, CHIEF_AT.z, 5.0, 99); break }
+        }
+    }
+    s.rng = kept
+}

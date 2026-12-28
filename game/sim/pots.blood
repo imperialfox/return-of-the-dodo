@@ -189,7 +189,7 @@ pub fn Sim.scatter(mut s: Sim, x: f32, z: f32) {
     for i in 0..s.mobs.len() {
         let kind = s.mobs[i].kind
         let mood = s.mobs[i].mood
-        if kind == BOAR || kind == FACTOR || !(mood == .Combat || mood == .Investigate || mood == .Search || mood == .Wary) { continue }
+        if tusked(kind) || kind == FACTOR || !(mood == .Combat || mood == .Investigate || mood == .Search || mood == .Wary) { continue }
         let d = dist(x, z, s.mobs[i].x, s.mobs[i].z)
         if d > BLAST_R || !s.world.sees(x, z, s.mobs[i].x, s.mobs[i].z) || !s.rng.chance(if kind == MACAQUE { 0.8 } else { 0.5 }) { continue }
         s.flee(i, x, z, 6.0)
@@ -228,7 +228,7 @@ pub fn Sim.blast(mut s: Sim, x: f32, z: f32, owner: i32) {
         s.mobs[i].flinch = 0.9
         s.mobs[i].aim = 0.0
         s.mobs[i].burst = 0
-        if s.mobs[i].kind == BOAR { s.turn_mood(i, .Dazed) }
+        if tusked(s.mobs[i].kind) { s.turn_mood(i, .Dazed) }
     }
     let dx = s.me.x - x
     let dz = s.me.z - z
@@ -280,7 +280,7 @@ pub fn Sim.sneeze(mut s: Sim, i: u64, fresh: bool) {
     s.mobs[i].burst = 0
     s.mobs[i].flinch = 0.55
     s.mobs[i].notice = maxf(s.mobs[i].notice, 0.5)
-    if s.mobs[i].kind == BOAR && fresh && (mood == .Combat || mood == .Windup || mood == .Charge) { s.turn_mood(i, .Dazed) }
+    if tusked(s.mobs[i].kind) && fresh && (mood == .Combat || mood == .Windup || mood == .Charge) { s.turn_mood(i, .Dazed) }
     if s.rng.chance(0.4) { s.emit(.Sneeze, s.mobs[i].x, s.mobs[i].z, s.mobs[i].kind.to_f32(), 0.0) }
 }
 

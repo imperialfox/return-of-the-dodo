@@ -3,7 +3,7 @@
 namespace app
 
 pub const LAB_TALL: f32 = 660.0
-priv const STAFF: [str; 5] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor"]
+priv const STAFF: [str; 6] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor", "The Chief"]
 
 pub fn App.testing(a: App) -> bool { a.kept.len() > 0 }
 
@@ -138,16 +138,16 @@ pub fn App.lab_panel(mut a: App) {
     if a.ui.dev != .Pad && word.len() > 0 { if a.ui.button(3101, rect(f.x + f.w - bw * 2.0 - 16.0, by, bw, bh), word, LEAF, true) { a.lab_use(id); if a.screen != .Lab { return } } }
 
     // Company, and the way to be rid of it.
-    let cw = (b.w - 6.0 * 6.0) / 7.0
+    let cw = (b.w - 6.0 * 7.0) / 8.0
     let y = b.y + b.h - row
-    for k in 0..5u32 {
+    for k in 0..6u32 {
         if a.ui.button(3110 + k, rect(b.x + k.to_f32() * (cw + 6.0), y, cw, row), "+ ${STAFF[k.to_u64()]}", INK2, true) {
             a.toasts.clear()
             if a.sim.summon(k) { let c = a.sim.living(); a.report("${STAFF[k.to_u64()]} let in, $c in the room") }
         }
     }
-    if a.ui.button(3120, rect(b.x + 5.0 * (cw + 6.0), y, cw, row), "Clear room", RED, true) { a.sim.dismiss(); a.report("Room cleared") }
-    if a.ui.button(3121, rect(b.x + 6.0 * (cw + 6.0), y, cw, row), "Empty pockets", RED, true) { a.sim.turn_out(); a.report("Pockets emptied") }
+    if a.ui.button(3120, rect(b.x + 6.0 * (cw + 6.0), y, cw, row), "Clear room", RED, true) { a.sim.dismiss(); a.report("Room cleared") }
+    if a.ui.button(3121, rect(b.x + 7.0 * (cw + 6.0), y, cw, row), "Empty pockets", RED, true) { a.sim.turn_out(); a.report("Pockets emptied") }
     // The clock is stopped, so nothing else will pass these sounds on.
     a.hear()
 }

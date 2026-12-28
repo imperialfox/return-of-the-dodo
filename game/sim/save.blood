@@ -111,7 +111,7 @@ priv fn sound(d: SaveBody) -> bool {
     if d.raid.len() > 1 { return false }
     for r in d.raid {
         if r.hour > 2 || r.doors > 7 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || r.me.heal_id >= ITEM_COUNT || r.mobs.len() > 200 { return false }
-        for m in r.mobs { if m.kind > 4 || !(m.x.abs() < 70.0) || !(m.z.abs() < 70.0) || !(m.yaw.abs() < 10.0) || (m.path.len() > 0 && m.step >= m.path.len()) { return false } }
+        for m in r.mobs { if m.kind > CHIEF || !(m.x.abs() < 70.0) || !(m.z.abs() < 70.0) || !(m.yaw.abs() < 10.0) || (m.path.len() > 0 && m.step >= m.path.len()) { return false } }
         for c in r.caches { if !good_bag(c.items) || c.known.to_u64() > c.items.len() || c.kind > 7 || (c.kind == 5 && c.breed.to_u64() >= r.mobs.len()) { return false } }
     }
     true

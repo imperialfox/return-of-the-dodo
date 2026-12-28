@@ -233,6 +233,15 @@ priv fn App.throws(mut a: App, my: f32) {
         a.hoop(q.x, q.z, r, INK, 0.7 * k, 5.2)
         a.hoop(q.x, q.z, r, hex, 1.0 * k, 3.4)
     }
+    // Where the Chief Bailiff's feet are about to land.
+    for i in 0..a.sim.mobs.len() {
+        if !a.sim.mobs[i].stamping() || a.sim.mobs[i].shown < 0.3 { continue }
+        let (x, z) = (a.sim.mobs[i].x, a.sim.mobs[i].z)
+        a.hoop(x, z, sim.STAMP_R, INK, 0.7, 5.6)
+        a.hoop(x, z, sim.STAMP_R, RED, 1.0, 3.8)
+        a.hoop(x, z, sim.maxf(sim.STAMP_R * sim.sat(1.0 - a.sim.mobs[i].t / a.sim.mobs[i].warning()), 0.15), RED, 0.9, 2.6)
+        if sim.dist(x, z, mx, mz) < sim.STAMP_R { let (px, py, _w) = a.place(mx, my + 2.0, mz); a.ui.label(HEAD, 24.0, px, py, "Move!", RED, 0.7 + 0.3 * (a.ui.time * 14.0).sin(), .Mid) }
+    }
     for i in 0..a.sim.pots.len() {
         let q = a.sim.pots[i]
         if q.what != sim.POWDER { continue }
@@ -335,11 +344,11 @@ priv fn App.marks(mut a: App, raid: bool) {
         let mood = a.sim.mobs[i].mood
         if shown < 0.35 || mood == .Dead { continue }
         let kind = a.sim.mobs[i].kind
-        let tall: f32 = if kind == sim.FACTOR { 2.5 } else if kind == sim.BOAR { 1.6 } else { 1.95 }
+        let tall: f32 = if kind == sim.FACTOR { 2.5 } else if kind == sim.CHIEF { 2.4 } else if kind == sim.BOAR { 1.6 } else { 1.95 }
         let (x, y, _d) = a.place(a.sim.mobs[i].x, a.sim.world.y(a.sim.mobs[i].x, a.sim.mobs[i].z) + tall, a.sim.mobs[i].z)
         let full = sim.breed(kind).hp
         if a.sim.mobs[i].hp < full - 0.5 {
-            let bw: f32 = if kind == sim.FACTOR { 90.0 } else { 46.0 }
+            let bw: f32 = if sim.is_boss(kind) { 90.0 } else { 46.0 }
             a.ui.bar(rect(x - bw * 0.5, y + 14.0, bw, 5.0), a.sim.mobs[i].hp / full, RED, 0.0)
         }
         let n = a.sim.mobs[i].notice
