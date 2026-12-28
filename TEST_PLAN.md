@@ -1,0 +1,20 @@
+# Tests
+
+| Suite | What it proves | Last run | Result |
+|---|---|---|---|
+| `blood test game/sim` | 28 rules and property tests, including 12 scripted raids and 8 random inventories | 2026-12-28 | 28 pass |
+| `tests/raid.cjs mouse` | Title to shop, bench, errands, hatch, a kill, looting, map, pause, extraction, home and a claimed errand, by real browser events | 2026-12-28 | 22 pass |
+| `tests/raid.cjs touch` | The same at 874 × 402 with multi-touch | 2026-12-28 | 22 pass |
+| `tests/raid.cjs pad` | The same with a simulated standard controller | 2026-12-28 | 22 pass |
+| `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |
+| `tests/speed.cjs` | Logic time and memory growth | 2026-12-28 | see PERFORMANCE_REPORT.md |
+
+The browser tests step time by hand and move the dodo between places instead of walking. They run in Chromium with software graphics.
+
+## Not tested
+- **A real iPhone, or Safari at all.** This is the main target and the biggest gap. To check there: load time, frame rate after ten minutes, both thumbs with buttons, the home indicator and notch, sound after a phone call, the page after switching apps, saving after a day.
+- A physical controller. Firefox. Windows and Mac graphics drivers.
+- Sound by ear. It runs without errors; nobody has judged it.
+- The boss fight, the pirogue and the cyclone, played through in a browser. They pass simulation tests.
+- Losing the graphics context. Installing to the home screen and opening offline.
+- Whether it is fun, fair or clear to someone who did not write it.

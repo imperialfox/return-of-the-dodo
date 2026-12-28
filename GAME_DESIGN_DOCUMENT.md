@@ -1,0 +1,38 @@
+# Game design
+
+Get in, find things, get out. Die and you drop everything but what is in your gizzard.
+
+## The loop
+The Nest (sell, make, improve, take errands) → the hatch (loadout, difficulty) → Cane Coast (search, fight, avoid, decide) → one of three ways out, or not → the Nest.
+
+The decision the game is built round: **one more building, or home now?** Weight, the clock, noise, health and an unclaimed errand all pull on it.
+
+## The raid
+- The wind turns at eight minutes. By thirteen the cyclone is fully ashore and hurts anyone outdoors.
+- **Ways out.** Each asks a different price. The pirogue: ring a bell everyone hears and hold 22 seconds. The culvert: free, but only at half your load or less. The smuggler's cart: 150 rupees.
+- **Sight.** You see a cone in front of you and a small circle round you. The rest is dark, and noises there show as rings.
+- **Weight.** 26 kg. Light under 35 %, steady to 75 %, heavy to 100 %, overloaded beyond. Overload is allowed and miserable.
+- **Death** costs the kit and leaves remains. You have one trip to fetch them; dying again loses them.
+
+## Fighting
+Five guns with separate jobs: pistol, burst submachine gun, shotgun, automatic carbine, bolt rifle. Three calibres, with plain and armour-piercing rounds for two of them. Armour classes soak, wear out and can be mended. Recoil moves the reticle itself. Low cover stops shots unless you hug it. Pecking an unaware enemy from behind is decisive. Dodging has a safe window.
+
+## The Company
+| Who | Role | Tell | Answer |
+|---|---|---|---|
+| Rat clerk | Ordinary guard, pistol | Notice meter, then "!" and a raised gun | Cover, or a peck |
+| Rat auditor | Rifle at distance | A laser line for just over a second | Break the line |
+| Macaque | Fast flanker, burst gun | Chatter | Hold a wall |
+| Boar bailiff | Armoured charger | Snort and a wind-up | Dodge; it dazes itself on walls |
+| The Factor | Boss, shotgun and armour | Slow and loud | Hard rounds, distance |
+
+They patrol, notice, investigate sounds, call others, search where they last saw you and then give up. Wounded ones break for cover; none run away yet. They do not know where you are unless they saw or heard you.
+
+## Growing
+Four things to improve twice each (workbench, stash, gizzard, nest), ten recipes, sixteen goods that open up as you escape, nine errands ending at five escapes. A dodo with nothing is given a pistol once.
+
+## Difficulty
+Chosen at the hatch each trip. Gentle: 0.6 of the damage, slower notice, exits marked. Fair. Harsh: 1.3 of the damage, quicker and steadier enemies.
+
+## Not built yet
+Enemies that flee, more regions, weapon attachments, throwables, more bosses, weather variety, key-locked rooms, rebinding, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
