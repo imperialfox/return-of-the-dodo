@@ -1,0 +1,158 @@
+/// Several copies of one raid, with slow and uneven post between them.
+namespace sim
+
+/// One player's machine: the party, what is on its screen, and the letters on their way to it.
+priv struct Desk { pub p: Party, pub guess: Sim, pub post: Vec<Letter> }
+priv struct Letter { pub due: u64, pub seat: u64, pub from: u64, pub words: Vec<u32> }
+
+priv fn desks(n: u64) -> Vec<Desk> {
+    let crew: Vec<Profile> = []
+    for _i in 0..n {
+        let p = new_profile()
+        p.pack[5] = item(B_POWDER, 3)
+        crew.push(p)
+    }
+    let out: Vec<Desk> = []
+    for i in 0..n {
+        let s = Sim.new(i + 90)
+        s.deploy_crew(7, crew, i)
+        // Something to fight, the same for everyone.
+        for k in 0..5u64 { let at = s.spot(0); s.add_mob(if k == 2 { BOAR } else { CLERK }, at.x + k.to_f32() * 2.0 - 4.0, at.z - 9.0, at.x, at.z - 9.0, 3.0, 0) }
+        for k in 0..s.mobs.len() { s.mobs[k].hp = 12.0 }
+        for k in 0..n { s.sit(k); s.me.hp = 900.0 }
+        s.sit(i)
+        let g = s.clone()
+        out.push(Desk { p: new_party(move s), guess: move g, post: [] })
+    }
+    move out
+}
+
+priv fn doing(s: Sim, t: u64, seat: u64) -> Turn {
+    let w = idle_intent()
+    let a = (t / 50 + seat * 2).to_f32() * 1.1
+    w.mx = a.sin()
+    w.mz = a.cos()
+    let best: f32 = 999.0
+    for m in s.mobs { let d = dist(s.me.x, s.me.z, m.x, m.z); if m.mood != .Dead && d < best { best = d; w.ax = m.x; w.az = m.z } }
+    w.fire = (t / 20 + seat) % 3 == 0
+    w.reload = t % 200 == 0
+    w.toss = t % 240 > 200
+    w.act = t % 45 == 9
+    w.dodge = t % 130 == 70
+    let o: Vec<Order> = []
+    if t % 90 == 30 { o.push(order(.Drop, .Pack, (t / 90 + seat) % 8)) }
+    if t % 90 == 60 { o.push(simply(.TakeAll)) }
+    if t % 150 == 20 { o.push(Order { deed: .Shift, a: .Pack, i: t % 8, b: .Pack, j: seat }) }
+    Turn { want: w, orders: move o }
+}
+
+/// Play for a while. `slow` is the post in ticks, and it wavers. Turns go three to a letter.
+priv fn play(mut d: Vec<Desk>, ticks: u64, slow: u64) {
+    let n = d.len()
+    let bags: Vec<Vec<u32>> = []
+    for _i in 0..n { bags.push([]) }
+    for t in 0..ticks {
+        for i in 0..n {
+            let mine = if t + 60 < ticks { doing(d[i].guess, t, i) } else { quiet_turn() }
+            let words = d[i].p.play(mut d[i].guess, mine)
+            assert words.len() >= 3
+            for w in words { bags[i].push(w) }
+            if t % 3 == 2 {
+                for k in 0..n { if k != i { d[k].post.push(Letter { due: t + slow + (t / 3 * 7 + i) % 4, seat: i, from: t - 2, words: bags[i].clone() }) } }
+                bags[i].clear()
+            }
+        }
+        for i in 0..n { deliver(mut d[i], t) }
+    }
+    for i in 0..n { deliver(mut d[i], ticks + 1000) }
+}
+
+/// Hand over what is due, in order for each sender, as a connection does.
+priv fn deliver(mut d: Desk, now: u64) {
+    let held = Vec.filled<bool>(CREW, false)
+    let k: u64 = 0
+    while k < d.post.len() {
+        let seat = d.post[k].seat
+        if held[seat] || d.post[k].due > now { held[seat] = true; k += 1; continue }
+        let .Some(l) = d.post.try_remove(k) else { return }
+        assert d.p.hear(l.seat, l.from, l.words)
+    }
+    d.p.settle(mut d.guess)
+}
+
+test "a turn survives being sent" {
+    let w = idle_intent()
+    w.mx = -0.5
+    w.mz = 0.25
+    w.ax = -31.5
+    w.az = 12.25
+    w.fire = true
+    w.toss = true
+    w.slot = 1
+    w.assist = 1.0
+    let t = Turn { want: w, orders: [Order { deed: .Shift, a: .Cache, i: 11, b: .Worn, j: 4 }, simply(.Close)] }
+    let words: Vec<u32> = []
+    t.pack(mut words)
+    quiet_turn().pack(mut words)
+    let .Some(got) = unpack(words) else { assert false; return }
+    assert words.len() == 8 && got.len() == 2
+    let g = got[0].want
+    assert (g.mx + 0.5).abs() < 0.001 && (g.mz - 0.25).abs() < 0.001 && g.ax == -31.5 && g.az == 12.25
+    assert g.fire && g.toss && !g.act && g.slot == 1 && g.assist == 1.0
+    assert got[0].orders.len() == 2 && got[0].orders[0] == t.orders[0] && got[0].orders[1].deed == .Close
+    let q = got[1].want
+    assert q.mx == 0.0 && q.mz == 0.0 && q.slot == -1 && !q.fire && got[1].orders.len() == 0
+}
+
+test "nonsense from another machine is refused, and orders are checked" {
+    assert unpack([1, 2]) is .None
+    assert unpack([7 << 19, 0, 0]) is .None
+    assert unpack([1 << 19, 0, 0, 15]) is .None
+    let d = desks(2)
+    let s = d[0].guess.clone()
+    let was = s.print()
+    for o in [order(.Quick, .Pack, 250), order(.Drop, .Cache, 0), order(.Shift, .Stash, 0), Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: 200 }, Order { deed: .Unfit, a: .Worn, i: 0, b: .Pack, j: 77 }] { assert !s.obey(o) }
+    assert s.print() == was
+    // A gap means something was lost, and somebody else's seat is not theirs to speak for.
+    let words: Vec<u32> = []
+    quiet_turn().pack(mut words)
+    assert !d[0].p.hear(1, 5, words) && !d[0].p.hear(0, 0, words) && !d[0].p.hear(9, 0, words)
+    assert d[0].p.hear(1, 0, words) && d[0].p.hear(1, 0, words) && d[0].p.turns[1].len() == 1
+}
+
+test "two copies agree through slow post, and so do the screens in the end" {
+    let d = desks(2)
+    play(mut d, 900, 9)
+    assert d[0].p.truth.ticks == 900 && d[1].p.truth.ticks == 900
+    let a = d[0].p.truth.print()
+    assert a == d[1].p.truth.print()
+    // Once all the news is in there is nothing left to guess.
+    assert d[0].guess.print() == a && d[1].guess.print() == a
+    let killed: u32 = 0
+    let hurt = false
+    for i in 0..2u64 { d[0].guess.sit(i); killed += d[0].guess.pro.kills; if d[0].guess.me.hp < 890.0 { hurt = true } }
+    assert killed > 0 && hurt
+}
+
+test "four copies agree" {
+    let d = desks(4)
+    play(mut d, 300, 12)
+    let a = d[0].p.truth.print()
+    for i in 0..4u64 { assert d[i].p.truth.ticks == 300 && d[i].p.truth.print() == a }
+}
+
+test "your own dodo does not wait for the post" {
+    let d = desks(2)
+    let t = quiet_turn()
+    t.want.mx = 1.0
+    let from = d[0].guess.me.x
+    for _i in 0..20u64 { let _ = d[0].p.play(mut d[0].guess, t); d[0].p.settle(mut d[0].guess) }
+    assert d[0].guess.me.x > from + 0.4 && d[0].p.truth.ticks == 0
+    // But it stops when nothing has been heard for a second, and says who it is waiting for.
+    for _i in 0..60u64 { let _ = d[0].p.play(mut d[0].guess, t) }
+    assert d[0].p.waiting() && d[0].p.slowest() == 1 && d[0].guess.ticks == LEAD
+    // If they have gone, the raid carries on without them.
+    d[0].p.leave(1)
+    d[0].p.settle(mut d[0].guess)
+    assert !d[0].p.waiting() && d[0].p.truth.ticks == LEAD && d[0].guess.ticks == LEAD
+}
