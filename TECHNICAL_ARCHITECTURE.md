@@ -39,6 +39,8 @@ A raid is a pure function of where it stood and what was pressed, so a recording
 
 - `game/app/tape.blood` records raids for one and the test room, with a fresh still every 900 ticks and after anything that changes the raid outside a tick. A shared raid is not recorded: a report from one has the events and the note, and nothing a friend did.
 - `game/app/watch.blood` plays one back. `dodo.replay(raid)` in the console starts it with the `raid` of a report. It holds to the last bit only in the build that made it, so a report carries the commit.
+- `web/shelf.js` keeps whole trips, on this device only: the same words with a still a minute. Watching compares the raid with each still and starts from the still where they differ, so a recording from another build comes right again once a minute. Never let a `Still` lose or gain a field without expecting older recordings to be refused.
+- What each trip came to (`Tale` in `game/app/shelf.blood`) also goes to the database, collection `trips`, one small document each. `back` counts returns to a kept moment, so leave those out when judging balance.
 - After a trap the wasm memory is still there, so `dodo_last_tick` hands over the tape up to the tick that broke.
 - A report is kept only if the page may write `reports/owner`, which only the page's owner may.
 

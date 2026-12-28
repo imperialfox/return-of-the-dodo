@@ -25,6 +25,7 @@ pub fn App.panels(mut a: App) {
         .Wiki => a.wiki_panel()
         .Crew => a.crew_panel()
         .Wrong => a.wrong_panel()
+        .Shelf => a.shelf_panel()
         _ => {}
     }
     // Help and the wiki wait for the reader; anything said meanwhile is kept until they close.
@@ -40,6 +41,7 @@ pub fn App.panels(mut a: App) {
         a.toasts_up(a.ui.t + (a.ui.h - a.ui.t - a.ui.b - sim.minf(LAB_TALL, a.ui.h - a.ui.t - a.ui.b - 16.0)) * 0.5 + (if a.ui.small { 7.0 } else { 13.0 }))
         return
     }
+    if a.screen == .Shelf { a.toasts_up(a.ui.t + (a.ui.h - a.ui.t - a.ui.b - sim.minf(SHELF_TALL, a.ui.h - a.ui.t - a.ui.b - 16.0)) * 0.5 + (if a.ui.small { 7.0 } else { 13.0 })); return }
     let n = sim.minf(a.toasts.len().to_f32(), 3.0)
     a.toasts_up(base - n * (if a.ui.small { 35.0 } else { 38.0 }))
 }
@@ -769,7 +771,9 @@ priv fn App.pause_panel(mut a: App) {
         if a.ui.button(607, rect(b.x, b.y + (bh + 8.0) * 4.0, b.w, bh), "Leave the test room", INK2, true) { a.leave_lab() }
         return
     }
-    if a.ui.button(606, rect(b.x, b.y + (bh + 8.0) * 4.0, b.w, bh), "Test room", INK2, !a.together()) { a.enter_lab(); return }
+    let shelf = a.wrong.can
+    if a.ui.button(606, rect(b.x, b.y + (bh + 8.0) * 4.0, if shelf { hw } else { b.w }, bh), "Test room", INK2, !a.together()) { a.enter_lab(); return }
+    if shelf { if a.ui.button(610, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 4.0, hw, bh), "Trips and saves", INK2, !a.together()) { a.open_shelf(); return } }
     if raid {
         if a.ui.button(604, rect(b.x, b.y + (bh + 8.0) * 5.0, b.w, bh), if a.confirm == 1 { "Lose what you carry?" } else { "Give up this trip" }, if a.confirm == 1 { RED } else { INK2 }, true) {
             if a.confirm == 1 { a.tell(sim.simply(.Abandon)); a.open(.Play) } else { a.confirm = 1 }
@@ -892,6 +896,7 @@ pub fn App.title(mut a: App) {
     a.ui.label(HEAD, 150.0 * k, x - 4.0, y + 90.0 * k, "Dodo", GOLD, 1.0, .Left)
     a.ui.label(BODY, 23.0 * sim.maxf(k, 0.74), x + 4.0, y + 188.0 * k, "Reports of our extinction were filed by the people who ate us.", CREAM, 0.95, .Left)
     if a.confirm == 0 { if a.ui.button(907, rect(w - a.ui.r - (if small { 106.0 } else { 140.0 }), a.ui.t + (if small { 14.0 } else { 22.0 }), if small { 90.0 } else { 116.0 }, if small { 42.0 } else { 46.0 }), "Wiki", INK2, true) { a.open_wiki(); return } }
+    if a.confirm == 0 && a.wrong.can { let bw: f32 = if small { 130.0 } else { 170.0 }; if a.ui.button(909, rect(w - a.ui.r - (if small { 244.0 } else { 320.0 }) - (if a.linked { bw + 8.0 } else { 0.0 }), a.ui.t + (if small { 14.0 } else { 22.0 }), bw, if small { 42.0 } else { 46.0 }), "Trips and saves", INK2, true) { a.open_shelf(); return } }
     if a.confirm == 0 && a.linked { let bw: f32 = if small { 130.0 } else { 170.0 }; if a.ui.button(908, rect(w - a.ui.r - (if small { 244.0 } else { 320.0 }), a.ui.t + (if small { 14.0 } else { 22.0 }), bw, if small { 42.0 } else { 46.0 }), "Play together", LEAF, true) { a.find_crew(.Title); return } }
     let bw: f32 = if small { 230.0 } else { 300.0 }
     let bh: f32 = if small { 42.0 } else { 56.0 }
@@ -960,7 +965,12 @@ pub fn App.over(mut a: App) {
         a.ui.text(HEAD, 20.0, b.x + bw * 0.86, y, v, CREAM, q, .Right)
     }
     let h: f32 = if small { 46.0 } else { 58.0 }
-    if a.ui.button(950, rect(b.x + 20.0, b.y + bh - h - 18.0, bw - 40.0, h), "Back to the Nest", GOLD, true) {
+    // Only a trip made alone is recorded.
+    let film = a.wrong.can && !a.together()
+    let fw = if film { (bw - 48.0) / 3.0 } else { 0.0 }
+    if a.ui.focus == 0 { a.ui.focus = 950 }
+    if film { if a.ui.button(951, rect(b.x + 20.0, b.y + bh - h - 18.0, fw, h), "Watch it again", INK2, true) { a.fetch("watch", "last") } }
+    if a.ui.button(950, rect(b.x + 20.0 + (if film { fw + 8.0 } else { 0.0 }), b.y + bh - h - 18.0, bw - 40.0 - (if film { fw + 8.0 } else { 0.0 }), h), "Back to the Nest", GOLD, true) {
         a.sim.go_home()
         a.party.clear()
         a.scene.snap = true

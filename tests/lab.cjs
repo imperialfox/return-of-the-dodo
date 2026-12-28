@@ -72,6 +72,22 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${
   await shot('bag'); await hit(43); s = await read(); check(s.screen === S.Lab, 'the pockets lead to the menu too', s.screen);
   if (pad) await press(1); else await hit(1);
 
+  // The second page: anywhere, any weather, any speed.
+  const go = async (id) => { s = await read(); if (s.screen === S.Play) await menu(); if (!(await controls()).c[3140]) await hit(3130); await hit(id); await g.step(3); return read(); };
+  if ((await read()).screen !== S.Play) { if (pad) await press(1); else await hit(1); }
+  await menu(); await hit(3130); await shot('places');
+  const c2 = (await controls()).c, ids2 = Object.keys(c2).map(Number), off2 = ids2.filter((i) => c2[i][0] < -1 || c2[i][1] < -1 || c2[i][0] + c2[i][2] > W + 1 || c2[i][1] + c2[i][3] > H + 1), thin2 = ids2.filter((i) => Math.min(c2[i][2], c2[i][3]) < 34);
+  check(!off2.length && !thin2.length, 'the page of places fits', { off2, thin2, h: ids2.map((i) => Math.round(c2[i][3])).join() });
+  const spots = ids2.filter((i) => i >= 3150 && i < 3180); check(spots.length > 8 && !c2[3180], 'it offers places, and no weather indoors', spots);
+  s = await go(spots.at(-1)); check(s.screen === S.Play && s.phase === 1, 'and goes to the Chief Bailiff', [s.screen, s.phase]); await g.step(30); await shot('chief');
+  await go(3181); await go(3192); await menu().catch(() => {}); s = await read(); if (s.screen === S.Lab) { if (pad) await press(1); else await hit(1); } await g.step(20); await shot('showers');
+  await go(3202); if ((await read()).screen === S.Lab) { if (pad) await press(1); else await hit(1); }
+  const t1 = (await read()).t; await g.step(120); const slow = (await read()).t - t1; check(slow > 0.1 && slow < 0.35, 'a tenth of the speed is a tenth', slow);
+  await go(3203); if ((await read()).screen === S.Lab) { if (pad) await press(1); else await hit(1); }
+  const t2 = (await read()).t; await g.step(60); check((await read()).t === t2, 'stopped is stopped'); await shot('stopped');
+  await go(3200); await go(3141); s = await go(3150); check(s.phase === 1 && s.screen === S.Play, 'the highlands too', s.phase); await g.step(20); await shot('highlands');
+  s = await go(3142); check(s.mobs === 5 && Math.abs(s.z - 7) < 1, 'and back to the room', [s.mobs, s.z]);
+
   // Whatever is stored from in here is the real dodo.
   s = await read(); check(body(s.text) === body(real), 'the text to store is the real game');
   await g.page.evaluate(() => dodo.frame(0.001, true)); await settle();

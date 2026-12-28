@@ -47,11 +47,11 @@ pub fn dodo_font(h: u64, table: [f32]) -> u32 {
     1
 }
 
-/// Prepare text for the host to store: 0 the save, 1 the settings, 2 the wiki's question, 3 the titles it answers with, 4 this dodo, for sharing a raid, 5 what the player goes by, 6 a still of the raid (see `App.take_still`), 7 what the player says felt wrong. Read it with `dodo_bytes`.
+/// Prepare text for the host to store: 0 the save, 1 the settings, 2 the wiki's question, 3 the titles it answers with, 4 this dodo, for sharing a raid, 5 what the player goes by, 6 a still of the raid (see `App.take_still`), 7 what the player says felt wrong, 8 what the raid that has just ended came to, 9 what was asked of the shelf, 10 what each gun has done this raid. Read it with `dodo_bytes`.
 @export("dodo_write")
 pub fn dodo_write(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let text = if what == 0 { a.keepsake() } else if what == 2 { if a.screen == .Wrong { a.wrong.note.clone() } else { a.wiki.query.clone() } } else if what == 6 { a.take_still() } else if what == 7 { a.wrong.says() } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else if what == 5 { HANDLES[a.handle].clone() } else { std.json.encode(a.set) }
+    let text = if what == 0 { a.keepsake() } else if what == 2 { if a.screen == .Wrong { a.wrong.note.clone() } else if a.screen == .Shelf { a.shelf.note.clone() } else { a.wiki.query.clone() } } else if what == 6 { a.take_still() } else if what == 7 { a.wrong.says() } else if what == 8 { a.tale() } else if what == 9 { a.errand() } else if what == 10 { a.tools() } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else if what == 5 { HANDLES[a.handle].clone() } else { std.json.encode(a.set) }
     a.bytes.clear()
     for i in 0..text.len() { a.bytes.push(text.byte(i)) }
     let n = a.bytes.len().to_u32()
@@ -59,7 +59,7 @@ pub fn dodo_write(h: u64, what: u32) -> u32 {
     n
 }
 
-/// Take stored text back: 0 the save, 1 the settings, 2 what was typed in the text box, 3 who is waiting to play, 4 a still to watch a recording from. Answers 1 when it was sound; the game is unchanged when it was not.
+/// Take stored text back: 0 the save, 1 the settings, 2 what was typed in the text box, 3 who is waiting to play, 4 a still to watch a recording from, 5 what is on the shelf, 6 where the recording stood at this point of its words, 7 what `dodo_write(10)` gave in an earlier visit. Answers 1 when it was sound; the game is unchanged when it was not.
 @export("dodo_read")
 pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -78,10 +78,16 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
             if a.screen != .Title { a.open(if a.sim.phase == .Raid { .Pause } else { .Play }) }
         }
     } else if what == 2 {
-        if a.screen == .Wrong { a.wrong.note = text.clone() } else { a.ask(text) }
+        if a.screen == .Wrong { a.wrong.note = text.clone() } else if a.screen == .Shelf { a.shelf.note = text.clone() } else { a.ask(text) }
         ok = 1
     } else if what == 4 {
         if a.watch(text) { ok = 1 }
+    } else if what == 5 {
+        if a.stock(text) { ok = 1 }
+    } else if what == 6 {
+        if a.watch_mark(text) { ok = 1 }
+    } else if what == 7 {
+        if a.take_tools(text) { ok = 1 }
     } else if what == 3 {
         let got = std.json.decode<Lobby>(text) catch { _ => empty_lobby() }
         for i in 0..got.seats.len() { let n = tidy(got.seats[i].name); got.seats[i].name = move n }
@@ -106,15 +112,15 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
     ok
 }
 
-/// Say something to the player from outside the game: 0 no working save found, 1 an older one was used, 2 copy loaded, 3 copy refused, 4 saving failed, 5 no full screen here, 6 report kept, 7 report not kept, 8 the game broke last time and said so.
+/// Say something to the player from outside the game: 0 no working save found, 1 an older one was used, 2 copy loaded, 3 copy refused, 4 saving failed, 5 no full screen here, 6 report kept, 7 report not kept, 8 the game broke last time and said so, 9 moment kept, 10 back at a kept moment, 11 it could not be done, 12 not a recording, 13 a recording from another version, 14 no room for another moment.
 @export("dodo_say")
 pub fn dodo_say(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let lines: [str; 9] = ["The save was damaged beyond reading. A new dodo it is.", "The last save was damaged. The one before it is fine.", "Copy loaded.", "That file is not a dodo, or not a whole one.", "This browser will not let the game save. Keep a copy from the Nest.", "In Safari, use Share, then Add to Home Screen, to play full screen.", "Report kept. Carry on.", "That report could not be kept.", "The game stopped last time. What led up to it has been kept."]
+    let lines: [str; 15] = ["The save was damaged beyond reading. A new dodo it is.", "The last save was damaged. The one before it is fine.", "Copy loaded.", "That file is not a dodo, or not a whole one.", "This browser will not let the game save. Keep a copy from the Nest.", "In Safari, use Share, then Add to Home Screen, to play full screen.", "Report kept. Carry on.", "That report could not be kept.", "The game stopped last time. What led up to it has been kept.", "Kept.", "Back you go. Where you were just now has been kept too.", "That could not be done.", "That is not a recording this copy of the game can show.", "Recorded in another version of the game, so it may wander. It is put right once a minute.", "Eight is all there is room for. Throw one away first."]
     // Somebody followed an invitation. Answers 0 if they are busy.
     let ok: u32 = 1
-    if what == 9 { let back = a.screen; a.find_crew(back); if a.screen != .Crew { ok = 0 } }
-    if what < 9 { let text: str = lines[what.to_u64()].clone(); a.toasts.push(Toast { text: move text, t: 0.0 }) }
+    if what == 15 { let back = a.screen; a.find_crew(back); if a.screen != .Crew { ok = 0 } }
+    if what < 15 { let text: str = lines[what.to_u64()].clone(); a.toasts.push(Toast { text: move text, t: 0.0 }) }
     std.hot.box_put<App>(h, move a)
     ok
 }
@@ -262,7 +268,7 @@ pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
     n
 }
 
-/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer, the place on the map panel, the recording: 0 none, 1 going on, 2 the next still is due, 3 it starts afresh and needs a still; how bad the connection should pretend to be), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number, then the next tick wanted from each dodo), 5 what was recorded since last asked.
+/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer, the place on the map panel, the recording: 0 none, 1 going on, 2 the next still is due, 3 it starts afresh and needs a still, 4 one is being watched; how bad the connection should pretend to be; how often the recording being watched had to be put right), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number, then the next tick wanted from each dodo), 5 what was recorded since last asked.
 @export("dodo_words")
 pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -270,7 +276,7 @@ pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     if what == 2 {
         let dev: u32 = match a.ui.dev { .Mouse => 0u32, .Pad => 1, .Touch => 2 }
         let phase: u32 = match a.sim.phase { .Base => 0u32, .Raid => 1, .Won => 2, .Lost => 3 }
-        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32(), a.pointer(), a.charted(), a.taping(), a.rough] { state.push(v) }
+        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32(), a.pointer(), a.charted(), if a.watching() { 4u32 } else { a.taping() }, a.rough, if a.watching() { a.show[0].strays } else { 0u32 }] { state.push(v) }
     }
     if what == 3 && a.news.len() > 0 { state.push(a.news_from.to_u32()); for v in a.news { state.push(v) } }
     if what == 4 && a.together() {
@@ -298,7 +304,7 @@ priv fn App.pointer(a: App) -> u32 {
 }
 
 priv fn screen_no(s: Screen) -> u32 {
-    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18 }
+    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19 }
 }
 
 @export("dodo_bytes")

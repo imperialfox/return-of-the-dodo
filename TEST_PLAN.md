@@ -25,7 +25,7 @@
 | `tests/pointer.cjs` | The pointer shows in menus and gives way to the reticle in a raid | 2026-12-28 | all pass |
 | `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |
 | `tests/design.cjs` | At 874 × 402 by touch: every control on every panel is thumb-sized and on the screen, panels close, the map does not stop the raid, the last page fits | 2026-12-28 | all pass |
-| `tests/lab.cjs mouse`, `touch`, `pad` | The test room: in from the title and from a paused raid, every item and enemy spawned, 30 seconds under fire unhurt, and the real save unchanged | 2026-12-28 | all pass |
+| `tests/lab.cjs mouse`, `touch`, `pad` | The test room: in from the title and from a paused raid, every item and enemy spawned, 30 seconds under fire unhurt, any place, weather and speed, and the real save unchanged | 2026-12-28 | all pass |
 | `tests/faults.cjs` | One check for each fault found in the running page, so it stays fixed | 2026-12-28 | all pass |
 | `tests/foe.cjs` | A clerk who loses the dodo throws a tin after them, seen in the page | 2026-12-28 | pass |
 | `tests/together.cjs` | Two pages in one raid with 150 ms between them: they start side by side, your own dodo does not wait, panels do not stop the clock, both copies agree every second, and one leaving frees the other. The post is the script itself | 2026-12-28 | all pass |
@@ -40,6 +40,7 @@
 | `tests/gauge.cjs` | Measuring play and loss of control (stuck, deaf, frozen, keys held or going elsewhere): what is saved, its cost, one write at a time, and that no database, a failing one or a broken gauge leaves the game running | 2026-12-28 | all pass |
 | `blood test game/bots`, `scripts/robots.mjs` | Robot dodos of three skills play whole careers on both islands: no traps, nobody where nobody can stand, no raid without an end, the same seed plays the same. Balance and stuck spots go in its report | 2026-12-28 | 3,840 raids, no crashes; stuck spots reported |
 | `tests/tape.cjs` mouse, touch, pad | "That felt wrong" keeps a report that plays back identical to the last bit; a crash is reported with the wasm stack, survives a lost connection and is sent on the next visit; a guest, or a page without a database, keeps nothing; the readout agrees with the page | 2026-12-28 | all pass |
+| `tests/shelf.cjs` mouse, touch, pad | A trip with a visit to the test room, a return to a kept moment and a closed page in the middle is one recording that ends exactly where the trip did; jumping, stopping, saving to a file and watching from one; one that goes another way is put right at the next mark; a guest keeps nothing | 2026-12-28 | all pass |
 | `tests/speed.cjs` | Logic time and memory growth | 2026-12-28 | see PERFORMANCE_REPORT.md |
 
 The browser tests use a fixed island seed; set `SEED` to try another. Set `RATE=120` to draw as often as a fast screen does: at 60 nearly every picture has a tick before it, which hides faults that show between ticks. They step time by hand and move the dodo between places instead of walking. They run in Chromium with software graphics.
