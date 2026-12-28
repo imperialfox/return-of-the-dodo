@@ -276,3 +276,20 @@ test "a raid saved while someone runs away carries on the same" {
     for _i in 0..60u64 { s.tick(idle_intent()); q.tick(idle_intent()) }
     assert q.mobs[0].mood == s.mobs[0].mood && dist(q.mobs[0].x, q.mobs[0].z, s.mobs[0].x, s.mobs[0].z) < 0.05
 }
+
+test "nothing stays in reach from one place to the next" {
+    let s = Sim.new(1)
+    s.me.x = s.world.stations[4].x
+    s.me.z = s.world.stations[4].z
+    s.tick(idle_intent())
+    assert s.focus == .Station
+    s.deploy(7)
+    assert s.focus == .None
+    s.focus = .Cache
+    s.go_home()
+    assert s.focus == .None
+    let q = Sim.test_room(3)
+    q.focus = .Cache
+    q.dismiss()
+    assert q.focus == .None
+}

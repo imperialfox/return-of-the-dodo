@@ -2,7 +2,7 @@
 
 | Suite | What it proves | Last run | Result |
 |---|---|---|---|
-| `blood test game/sim` | 78 rules and property tests, including 12 scripted raids, 8 random inventories, locked rooms and the test room | 2026-12-28 | 78 pass |
+| `blood test game/sim` | 79 rules and property tests, including 12 scripted raids, 8 random inventories, locked rooms and the test room | 2026-12-28 | 79 pass |
 | `tests/raid.cjs mouse` | Title to shop, bench, errands, hatch, a kill, looting, map, pause, extraction, home and a claimed errand, by real browser events | 2026-12-28 | 22 pass |
 | `tests/raid.cjs touch` | The same at 874 × 402 with multi-touch | 2026-12-28 | 22 pass |
 | `tests/raid.cjs pad` | The same with a simulated standard controller | 2026-12-28 | 22 pass |
@@ -22,7 +22,7 @@
 | `tests/monkey.cjs mouse`, `touch`, `pad` | Random input, watching for traps, broken numbers and saves that will not load. Takes a seed and a number of rounds | 2026-12-28 | all pass |
 | `tests/speed.cjs` | Logic time and memory growth | 2026-12-28 | see PERFORMANCE_REPORT.md |
 
-The browser tests use a fixed island seed; set `SEED` to try another. They step time by hand and move the dodo between places instead of walking. They run in Chromium with software graphics.
+The browser tests use a fixed island seed; set `SEED` to try another. Set `RATE=120` to draw as often as a fast screen does: at 60 nearly every picture has a tick before it, which hides faults that show between ticks. They step time by hand and move the dodo between places instead of walking. They run in Chromium with software graphics.
 
 ## Not tested
 - **A real iPhone, or Safari at all.** This is the main target and the biggest gap. To check there: load time, frame rate after ten minutes, both thumbs with buttons, the home indicator and notch, sound after a phone call, the page after switching apps, saving after a day.

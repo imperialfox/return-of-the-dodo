@@ -19,6 +19,8 @@ pub fn blank_tally() -> Tally { Tally { kills: 0, found: 0, cash: 0, time: 0.0, 
 /// Leave the hatch. The seed decides loot, patrols, the time of day and where you surface.
 pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.world = island()
+    // What was in reach belonged to the other place, and a picture can be drawn before the next look round.
+    s.focus = .None
     s.seed = seed
     s.rng = Rng.new(seed ^ 0xD0D0)
     s.phase = .Raid
@@ -71,6 +73,7 @@ priv fn Sim.clear_pots(mut s: Sim) {
 /// Back to the Nest after a raid, whichever way it ended.
 pub fn Sim.go_home(mut s: Sim) {
     s.world = nest()
+    s.focus = .None
     s.phase = .Base
     s.me = new_player(s.world.starts[0])
     s.me.hp = s.max_hp()
