@@ -22,3 +22,24 @@ test "wind brings the dodo sounds from the west and keeps those from the east" {
     assert !rings(5, 32.0) && rings(5, -32.0)
     assert !rings(1, -46.0) && rings(5, -46.0)
 }
+
+test "in company a search that is shut stays shut until everybody has heard of it" {
+    let a = App.new(7)
+    let me = a.sim.pro.clone()
+    a.set_out(7, [me.clone(), me.clone()], ["One", "Two"], 0, false)
+    let f = Vec.filled<f32>(63, 0.0)
+    f[0] = 1280.0
+    f[1] = 720.0
+    let w = Vec.filled<u32>(12, 0)
+    a.sim.me.x = a.sim.caches[0].x
+    a.sim.me.z = a.sim.caches[0].z
+    a.sim.open = 0
+    a.frame(0.001, f, w)
+    assert a.screen == .Bag
+    a.close()
+    // A picture with no tick in it, as every other one is on a fast screen.
+    a.frame(0.001, f, w)
+    assert a.screen == .Play
+    a.frame(0.02, f, w)
+    assert a.screen == .Play && a.sim.open < 0
+}

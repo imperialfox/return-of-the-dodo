@@ -3,9 +3,9 @@ const { open } = require('./driver.cjs');
 (async () => {
   const g = await open(); let bad = 0; await g.step(2);
   // `cost` is the milliseconds a picture takes at each rung, or a function of rung and seconds; `extra` may add to a picture, and say how much was our own work.
-  const run = (cost, hz, seconds = 60, extra = '() => [0, 0]', drift = false) => g.page.evaluate(([cost, hz, seconds, extra, drift]) => {
+  const run = (cost, hz, seconds = 60, extra = '() => [0, 0]', drift = false, untouched = false) => g.page.evaluate(([cost, hz, seconds, extra, drift, untouched]) => {
     const d = window.dodo, tick = 1000 / hz, more = eval(extra), of = typeof cost === 'string' ? eval(cost) : (r) => cost[r];
-    d.state[4] = 0; d.quick = hz > 60 ? 9 : 0; d.obey(32);
+    d.state[4] = 0; d.greeted = () => !untouched; d.quick = hz > 60 ? 9 : 0; d.obey(32);
     const seen = [0], when = [0], spent = [];
     for (let i = 0, t = 0; t < seconds; i++) {
       const [add, ours] = more(i, d.rung), c = of(d.rung, t) * (0.94 + 0.12 * ((i * 7) % 10) / 10) + add; // pictures vary a little
@@ -16,7 +16,7 @@ const { open } = require('./driver.cjs');
     }
     let rung = 0; spent.forEach((v, k) => { if (v > (spent[rung] || 0)) rung = k; });
     return { rung, seen, when, end: d.rung }; // rung: where it spent most of the second half
-  }, [typeof cost === 'function' ? String(cost) : cost, hz, seconds, String(extra), drift]);
+  }, [typeof cost === 'function' ? String(cost) : cost, hz, seconds, String(extra), drift, untouched]);
   const check = (ok, name, r) => { if (!ok) bad++; console.log(ok ? 'pass ' : 'FAIL ', `pace: ${name}`, `(settles at ${r.rung}, by way of ${r.seen} at ${r.when} s)`); };
   const is = async (name, cost, hz, want) => { const r = await run(cost, hz); check(r.rung === want, name, r); };
   const quick = [6, 5.5, 5, 4.5, 4, 4, 3, 2], heavy = [40, 36, 33, 29, 26, 22, 15, 10];
@@ -35,6 +35,8 @@ const { open } = require('./driver.cjs');
   check(r.rung === 4, 'Safari on the Mac, as recorded, gets its 60', r);
   r = await run((k, t) => (t < 8 ? 30 : [26, 23, 20.5, 18.5, 16, 15, 13, 11][k]), 60, 120, undefined, true);
   check(r.rung === 4, 'a wrong first impression, made while loading, is put right', r);
+  r = await run(Array(8).fill(34.5), 60, 60, undefined, true, true);
+  check(r.seen.length === 1, 'the 30 a second Safari allows before the first tap is not held against the card', r);
   r = await run([20, 18, 15, 13, 11, 11, 9, 8], 60, 600);
   check(r.rung === 2 && r.when.length < 30 && r.when.filter((t) => t > 300).length <= 8, 'tries at sharper that fail grow rare', r);
   r = await run(quick, 60, 60, (i, k) => [k === 0 && i % 6 === 0 ? 20 : 0, 2]);
