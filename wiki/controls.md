@@ -32,6 +32,7 @@ Aim with the mouse. The left button fires, and the right button steadies your ai
 | Wiki | K | Question mark, top right |
 | Steady | Z | Right thumb |
 | That felt wrong | P | - |
+| Mark a place | N | Press the map |
 <!-- end -->
 
 ## Zoom

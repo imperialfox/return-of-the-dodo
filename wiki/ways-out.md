@@ -20,6 +20,13 @@ A drain in the cliffs to the east. It is free and quiet, but you only fit if you
 
 At Smuggler's Cut in the far north. Pay 150 rupees from your purse and wait 4 seconds under the sacks. It takes any load.
 
+## Flags and signs
+<!-- also: compass mark marker pin ping waypoint flag direction north point out way arrow lost find friend show where -->
+
+Small signs round the edge of the picture point to the ways out and to your remains. They can be turned off in Settings.
+
+Put down a flag of your own by pressing the map, or with N where you aim. On a controller hold LT and press right on the D-pad, or press A on the map to mark where you stand. The flag shows how far it is. Press the same place again to take it away. Friends on your trip see and hear it, in your colour, and each of you has one.
+
 ## The cyclone
 <!-- also: storm time timer clock how long limit wind rain hurricane violet purple light sky -->
 

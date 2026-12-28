@@ -113,6 +113,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if !whole.contains("\"kits\":") { whole = whole.trim().replace("}", ",\"kits\":[[],[],[]],\"met\":[]}") }
         // And those from before the same could be bought again.
         if !whole.contains("\"again\":") { whole = whole.trim().replace("}", ",\"again\":[],\"out\":[]}") }
+        // And those from before the compass.
+        if !whole.contains("\"compass\":") { whole = whole.trim().replace("}", ",\"compass\":1}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
         got.mend()
         a.set = got

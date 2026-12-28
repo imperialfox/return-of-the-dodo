@@ -595,6 +595,12 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
         a.ui.sym(16.0, x, y, S_EXIT, LEAF, 1.0)
     }
+    // A press puts a mark there. A controller has no pointer, so it marks where the dodo is.
+    if a.sim.phase == .Raid && !a.watching() {
+        let h = a.ui.spot(3401, m)
+        if h.click { if a.ui.dev == .Pad { let (x, z) = (a.sim.me.x, a.sim.me.z); a.mark_at(x, z) } else { a.mark_at((a.ui.px - m.x) / k - 64.0, (a.ui.py - m.y) / k - 64.0) } }
+    }
+    a.marks_on(m, k)
     if a.sim.phase == .Raid {
         for c in a.sim.caches { if c.kind == 6 { let x = m.x + (c.x + 64.0) * k; let y = m.y + (c.z + 64.0) * k; a.ui.fill(rect(x - 12.0, y - 12.0, 24.0, 24.0), INK, 0.85, 12.0); a.ui.sym(17.0, x, y, S_SKULL, RED, 1.0) } }
         let x = m.x + (a.sim.me.x + 64.0) * k
@@ -704,7 +710,7 @@ priv fn App.help_panel(mut a: App) {
     let d = a.ui.dev
     let touch = d == .Touch
     let pad = d == .Pad
-    let rows: [(str, str); 13] = [
+    let rows: [(str, str); 14] = [
         ("Move", if touch { "Left thumb. Push further to run" } else if pad { "Left stick. ${a.button_for(10)} to run" } else { "${a.key_for(22)} ${a.key_for(0)} ${a.key_for(18)} ${a.key_for(3)}. ${a.key_for(K_SHIFT)} to run" }),
         ("Aim and shoot", if touch { "Right thumb. Past the red ring fires" } else if pad { "Right stick, ${a.button_for(6)} to steady, ${a.button_for(7)} to fire" } else { "Mouse. Right button or ${a.key_for(K_STEADY)} steadies, left fires" }),
         ("Dodge", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
@@ -717,11 +723,12 @@ priv fn App.help_panel(mut a: App) {
         ("Search, use", if touch { "Gold hand button" } else { a.hint(T_ACT) }),
         ("Pockets, map", if touch { "Top right" } else { "${a.hint(T_BAG)}, ${a.hint(T_MAP)}" }),
         ("Wiki", if touch { "Question mark, top right. Ask it anything" } else { "${a.hint(T_WIKI)}. Ask it anything" }),
+        ("Put down a flag", if touch { "Press the map" } else if pad { "Hold ${a.button_for(6)}, D-pad right. Or on the map" } else { "${a.key_for(13)}, or press the map" }),
         ("Zoom", if touch { "Pinch with two fingers" } else if pad { "Hold ${a.button_for(6)}, D-pad up or down" } else { "Wheel, pinch or two-finger drag" }),
     ]
-    let rh: f32 = if small { 21.0 } else { 32.0 }
+    let rh: f32 = if small { 19.6 } else { 30.0 }
     let half = b.w * 0.56
-    for i in 0..13u64 {
+    for i in 0..14u64 {
         let (n, t) = rows[i]
         let y = b.y + 12.0 + i.to_f32() * rh
         a.ui.text(HEAD, if small { 13.0 } else { 16.0 }, b.x, y, n, GOLD, 1.0, .Left)

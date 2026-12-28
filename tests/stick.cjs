@@ -67,7 +67,7 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
     await g.shot(`${out}/stick_panel.jpg`);
     check(sc === 14 && found && now.stick < was.stick && now.zone > was.zone, 'aiming speed and dead zone can be set with the controller itself', [sc, found, was.stick, now.stick, was.zone, now.zone]);
     await page.evaluate(() => dodo.give(1, dodo.take(1).replace(/,"stick":[^}]*/, ''))); const old = await page.evaluate(() => JSON.parse(dodo.take(1)));
-    check(old.stick === 0.5 && old.keys.length === 21 && old.sfx === now.sfx, 'settings from before the sliders still load', [old.stick, old.zone, old.keys.length]);
+    check(old.stick === 0.5 && old.keys.length === 22 && old.sfx === now.sfx, 'settings from before the sliders still load', [old.stick, old.zone, old.keys.length]);
   }
   check(!g.errors.length, 'no errors', g.errors.slice(0, 3));
   await g.browser.close(); process.exit(bad ? 1 : 0);
