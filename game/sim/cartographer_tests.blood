@@ -1,0 +1,134 @@
+/// The Cartographer: his rockets can be left, sheltered from and knocked out of him, and he pays with a key.
+namespace sim
+
+/// The dodo and the Cartographer alone on open ground in the highlands, `gap` metres apart.
+priv fn survey(gap: f32) -> Sim {
+    let s = Sim.new(3)
+    s.pro.place = HIGH
+    s.deploy(3)
+    s.mobs.clear()
+    s.caches.clear()
+    s.foe_pot = 0.0
+    // On the path to the station, where nothing grows.
+    s.me.x = 32.0
+    s.me.z = -28.0
+    let (dx, dz): (f32, f32) = (-0.573, 0.819)
+    s.add_mob(CARTOGRAPHER, 32.0 + dx * gap, -28.0 + dz * gap, 32.0 + dx * gap, -28.0 + dz * gap, 4.0, 0)
+    s.mobs[0].notice = 1.0
+    s.mobs[0].yaw = yaw_of(-dx, -dz)
+    move s
+}
+
+test "he waves first, then rockets fall where the dodo stood" {
+    let s = survey(11.0)
+    let waved: f32 = 0.0
+    let most: u64 = 0
+    let first: f32 = 0.0
+    for _i in 0..360u64 {
+        s.tick(idle_intent())
+        if s.mobs[0].mood == .Windup { waved += TICK }
+        if s.pots.len() > most { most = s.pots.len(); if first == 0.0 { first = s.pots[0].fuse } }
+        if s.me.hp < 80.0 || most > 0 && s.pots.len() == 0 { break }
+    }
+    assert waved > 0.9 && most == 3 && first > 1.8
+    assert s.me.hp < 80.0 && !s.me.dead
+}
+
+test "whoever keeps walking is missed by the first rocket" {
+    // Meant for where the dodo was going: turning round is enough.
+    let s = survey(11.0)
+    for _i in 0..400u64 { s.tick(idle_intent()); if s.pots.len() > 0 { break } }
+    assert s.pots.len() == 3
+    let q = s.pots[0]
+    let far: f32 = 0.0
+    let w = idle_intent()
+    w.mx = 1.0
+    w.sprint = true
+    s.mobs.clear()
+    s.pots.truncate(1)
+    for _i in 0..200u64 { s.tick(w); if s.pots.len() == 0 { far = dist(s.me.x, s.me.z, q.tx, q.tz); break } }
+    assert far > BLAST_R && s.me.hp == 100.0
+}
+
+test "he never shells a roof, nor himself" {
+    let s = survey(11.0)
+    // In the tea house, seen through its door.
+    s.me.x = 40.0
+    s.me.z = 19.0
+    s.mobs[0].x = 40.5
+    s.mobs[0].z = 28.0
+    assert s.world.inside(s.me.x, s.me.z) >= 0
+    let seen: u32 = 0
+    for _i in 0..300u64 { s.me.hp = 100.0; s.me.x = 40.0; s.me.z = 19.0; s.tick(idle_intent()); if s.mobs[0].sees { seen += 1 }; assert s.pots.len() == 0 && s.mobs[0].mood != .Windup }
+    assert seen > 30
+    let c = survey(4.0)
+    for _i in 0..120u64 { c.me.hp = 100.0; if dist(c.me.x, c.me.z, c.mobs[0].x, c.mobs[0].z) > ROCKET_SAFE { break }; c.tick(idle_intent()); assert c.pots.len() == 0 }
+}
+
+test "a hard hit makes him lose count, a scratch does not" {
+    for hard in [true, false] {
+        let s = survey(11.0)
+        for _i in 0..300u64 { s.tick(idle_intent()); if s.mobs[0].mood == .Windup { break } }
+        assert s.mobs[0].mood == .Windup
+        s.hit_mob(0, if hard { 90.0 } else { 6.0 }, 4, false, 0.0, -1.0)
+        for _i in 0..80u64 { s.tick(idle_intent()) }
+        assert (s.pots.len() == 0) == hard
+    }
+}
+
+test "below half health he asks for more, and beaten he gives up his key" {
+    let s = survey(12.0)
+    s.mobs[0].hp = 120.0
+    let most: u64 = 0
+    for _i in 0..300u64 { s.me.hp = 100.0; s.tick(idle_intent()); if s.pots.len() > most { most = s.pots.len() } }
+    assert most > 3
+    s.hit_mob(0, 900.0, 4, false, 0.0, -1.0)
+    assert s.mobs[0].mood == .Dead
+    let keys: u32 = 0
+    for c in s.caches { for it in c.items { if it.id == D_MAPS { keys += it.n } } }
+    assert keys == 1
+}
+
+test "he is at the station most days, on open ground, and never on the coast" {
+    let days: u32 = 0
+    for seed in 0..60u64 {
+        let s = Sim.new(seed)
+        s.pro.place = HIGH
+        s.deploy(seed)
+        for m in s.mobs { if m.kind == CARTOGRAPHER { days += 1; assert s.world.inside(m.x, m.z) < 0 && !s.world.blocked(m.x, m.z, 0.5) } }
+        let c = Sim.new(seed)
+        c.deploy(seed)
+        for m in c.mobs { assert m.kind != CARTOGRAPHER }
+    }
+    assert days > 25 && days < 55
+}
+
+test "the map room can be reached, wants his key, and is never empty" {
+    let s = Sim.new(5)
+    s.pro.place = HIGH
+    s.deploy(5)
+    assert s.world.doors.len() == 1 && DOOR_NAMES[s.world.doors[0].name().to_u64()] == "Map room"
+    let d = s.world.doors[0]
+    for q in s.world.starts { assert s.nav.route(s.world, q, p2(d.x, d.z + 1.2)).len() > 0 }
+    let first = s.world.spots.len()
+    let ducats: u32 = 0
+    for v in 0..s.world.vaults.len() { for it in s.caches[first + v].items { if it.id == T_DUCAT { ducats += it.n } } }
+    assert ducats >= 3
+    s.mobs.clear()
+    s.me.x = d.x
+    s.me.z = d.z + 0.9
+    s.tick(idle_intent())
+    assert s.focus == .Door
+    s.unlock(0)
+    assert !s.is_open(0)
+    s.pro.pack[7] = item(D_MAPS, 1)
+    s.unlock(0)
+    assert s.is_open(0) && bag_count(s.pro.pack, D_MAPS) == 0 && !s.world.blocked(d.x, d.z, 0.4)
+}
+
+test "a raid with him in it is saved and played back" {
+    let s = survey(11.0)
+    let q = Sim.new(1)
+    q.load_text(s.save_text()) catch { _ => assert false }
+    assert q.mobs.len() == 1 && q.mobs[0].kind == CARTOGRAPHER
+}

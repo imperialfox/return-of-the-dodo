@@ -1,7 +1,7 @@
 # The Ebony Highlands
 <!-- also: second map second region new area highland mountain forest cloud where zone upland -->
 
-The other place the hatch can lead. A cloud forest, cut in two by a river, with cliffs behind it and a long drop in front. It is open from your first day, but it is rougher than the Cane Coast: more staff, more auditors and better loot. There is no boss and no locked room. Tall wild cane hides you here too, and it hides macaques and bailiffs. [Trackers](company.md) live only here, and follow where you have walked.
+The other place the hatch can lead. A cloud forest, cut in two by a river, with cliffs behind it and a long drop in front. It is open from your first day, but it is rougher than the Cane Coast: more staff, more auditors and better loot. The [Cartographer](company.md) commands the Signal Station, and one [locked room](places.md) stands south of it. Tall wild cane hides you here too, and it hides macaques and bailiffs. [Trackers](company.md) live only here, and follow where you have walked.
 
 ## Choosing where to go
 <!-- also: change map pick place region hatch select travel switch coast highlands -->
@@ -27,7 +27,7 @@ About every three minutes a cloud drifts through and everyone sees less far, you
 ## The Signal Station
 <!-- also: radio mast tower antenna best loot portrait auditors north east -->
 
-In the north-east, and the hardest place up here. Two auditors walk outside, clerks and another auditor wait inside, and a bailiff is often near. The strongbox in the back room always holds a portrait of you. There is one way in at the front and one round the back.
+In the north-east, and the hardest place up here. An auditor walks outside, clerks and another auditor wait inside, and a bailiff is often near. On about two trips in three the [Cartographer](company.md) inspects the path in front. The strongbox in the back room always holds a portrait of you. There is one way in at the front and one round the back.
 
 ## The Sawmill
 <!-- also: saw timber logs wood west lumber -->

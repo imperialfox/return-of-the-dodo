@@ -14,6 +14,7 @@
 | `tests/music.cjs` | Parts of a recording join without a gap, repeat, and resume; the right piece plays on the title, in the Nest, on a quiet island, in a fight, in the cyclone and after a loss; the switch works and older settings load whole; a part that will not load, or a copy without recordings, gives the game's own music; phones fit the settings and credits. Uses stand-in recordings | 2026-12-28 | all pass |
 | `tests/flee.cjs` | A clerk hurt by real clicks runs, drops its change and brings two colleagues | 2026-12-28 | all pass |
 | `tests/coast.cjs boat`, `cyclone`, `boss` | Leaving by pirogue, the full cyclone, and beating the Factor | 2026-12-28 | all pass |
+| `tests/cartographer.cjs` mouse, touch, pad | The Cartographer's flags and rockets, a roof, his end and his key | 2026-12-28 | all pass |
 | `tests/chief.cjs` mouse, touch, pad | The Chief Bailiff's stamp, charge, whistle, end and what he leaves | 2026-12-28 | all pass |
 | `tests/tracker.cjs` mouse, touch, pad | The Tracker follows a trail over the bridge, crouches, leaps, hurts and can be shot | 2026-12-28 | all pass |
 | `tests/wiki.cjs` mouse, touch, pad | Its own button on each device, asking, slips, no answer, reading, scrolling, going back, keys staying out of the text box | 2026-12-28 | all pass |
@@ -26,7 +27,7 @@
 | `tests/pointer.cjs` | The pointer shows in menus and gives way to the reticle in a raid | 2026-12-28 | all pass |
 | `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |
 | `tests/design.cjs` | At 874 × 402 by touch: every control on every panel is thumb-sized and on the screen, panels close, the map does not stop the raid, the last page fits | 2026-12-28 | all pass |
-| `tests/lab.cjs mouse`, `touch`, `pad` | The test room: in from the title and from a paused raid, every item and enemy spawned, 30 seconds under fire unhurt, any place, weather and speed, and the real save unchanged | 2026-12-28 | all pass |
+| `tests/lab.cjs mouse`, `touch`, `pad` | The test room: in from the title and from a paused raid, every item and enemy spawned, 30 seconds under fire unhurt, any place, weather and speed, unlimited ammo on and off, and the real save unchanged | 2026-12-28 | all pass |
 | `tests/faults.cjs` | One check for each fault found in the running page, so it stays fixed | 2026-12-28 | all pass |
 | `tests/foe.cjs` | A clerk who loses the dodo throws a tin after them, seen in the page | 2026-12-28 | pass |
 | `tests/together.cjs` | Two pages in one raid with 150 ms between them: they start side by side, your own dodo does not wait, panels do not stop the clock, both copies agree every second, and one leaving frees the other. The post is the script itself | 2026-12-28 | all pass |

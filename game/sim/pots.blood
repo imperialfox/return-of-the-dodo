@@ -192,7 +192,7 @@ pub fn Sim.scatter(mut s: Sim, x: f32, z: f32) {
     for i in 0..s.mobs.len() {
         let kind = s.mobs[i].kind
         let mood = s.mobs[i].mood
-        if tusked(kind) || kind == FACTOR || !(mood == .Combat || mood == .Investigate || mood == .Search || mood == .Wary) { continue }
+        if tusked(kind) || is_boss(kind) || !(mood == .Combat || mood == .Investigate || mood == .Search || mood == .Wary) { continue }
         let d = dist(x, z, s.mobs[i].x, s.mobs[i].z)
         if d > BLAST_R || !s.world.sees(x, z, s.mobs[i].x, s.mobs[i].z) || !s.rng.chance(if kind == MACAQUE { 0.8 } else { 0.5 }) { continue }
         s.flee(i, x, z, 6.0)
@@ -219,6 +219,9 @@ pub fn Sim.flee(mut s: Sim, i: u64, x: f32, z: f32, far: f32) {
 /// The bang. It does not care who threw it.
 pub fn Sim.blast(mut s: Sim, x: f32, z: f32, owner: i32) {
     s.emit(.Blast, x, z, 0.0, 0.0)
+    // The station's rockets are mostly noise and paper. One is survivable; standing about for all of them is not.
+    let rocket = s.is_rocket(owner)
+    let force: f32 = if rocket { 0.55 } else { 1.0 }
     s.noise(x, z, 44.0, false)
     for i in 0..s.mobs.len() {
         if s.mobs[i].mood == .Dead { continue }
@@ -240,7 +243,7 @@ pub fn Sim.blast(mut s: Sim, x: f32, z: f32, owner: i32) {
         let dz = s.me.z - z
         let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
         if d < BLAST_R && s.world.sees(x, z, s.me.x, s.me.z) {
-            s.harm(mix(72.0, 12.0, d / BLAST_R), if s.mine(owner) { "Your own tin of powder" } else if owner < 0 { "A friend's tin of powder" } else { "A tin of Company powder" }, dx / d, dz / d, false)
+            s.harm(mix(72.0, 12.0, d / BLAST_R) * force, if rocket { "The Cartographer's rockets" } else if s.mine(owner) { "Your own tin of powder" } else if owner < 0 { "A friend's tin of powder" } else { "A tin of Company powder" }, dx / d, dz / d, false)
             s.me.vx += dx / d * 6.0
             s.me.vz += dz / d * 6.0
         }

@@ -1,0 +1,96 @@
+/// The Cartographer, a tall rat with a theodolite where his manners should be, and what he calls down.
+namespace art
+
+priv const SURVEY_TEAL: u32 = 0x2f5f5c
+priv const PAPER: u32 = 0xeadfbe
+
+/// A cocked hat with a long feather, and a brass glass over one eye. Pivot as the head.
+pub fn Pen.survey_hat(mut p: Pen) {
+    let k = p.m
+    p.m = k.go(0.0, 0.27, 0.0).pitch(-0.08)
+    p.paint(SURVEY_TEAL, 0.85)
+    p.lathe([(0.0, 0.0), (0.15, 0.0), (0.165, 0.05), (0.15, 0.13), (0.09, 0.17), (0.0, 0.18)], 16)
+    // The brim, turned up on three sides.
+    for i in 0..3u32 {
+        p.m = k.go(0.0, 0.28, 0.0).yaw(i.to_f32() * 2.0943952 + 0.52).go(0.0, 0.0, 0.13).pitch(-1.05)
+        p.paint(SURVEY_TEAL, 0.85)
+        p.ball(0.19, 0.022, 0.12, 14, 0.0)
+        p.paint(BRASS2, 0.3)
+        p.m = p.m.go(0.0, 0.0, 0.105)
+        p.limb([(-0.13, 0.0, -0.05, 0.012), (0.0, 0.0, 0.01, 0.014), (0.13, 0.0, -0.05, 0.012)], 6)
+    }
+    p.paint(0xf2eee2, 0.9)
+    p.m = k.go(-0.12, 0.38, -0.02).roll(0.5).pitch(-0.35)
+    for i in 0..5u32 {
+        let f = i.to_f32()
+        p.m = p.m.go(0.0, 0.06, -0.012).pitch(-0.2)
+        p.ball(0.05 - f * 0.004, 0.055, 0.016, 8, 0.1)
+    }
+    p.paint(BRASS2, 0.22)
+    p.m = k.go(0.095, 0.19, 0.17).pitch(1.5707964)
+    p.tube(0.055, 0.045, 0.09, 14)
+    p.m = p.m.go(0.0, 0.08, 0.0)
+    p.tube(0.04, 0.062, 0.09, 14)
+    p.paint(0xbfe6ff, 0.05)
+    p.glow = 0.6
+    p.m = p.m.go(0.0, 0.082, 0.0)
+    p.tube(0.05, 0.05, 0.01, 12)
+    p.glow = 0.0
+    p.m = k
+}
+
+/// Worn over a rat: a sash, and a quiver of rolled maps on the back. Pivot as the body.
+pub fn Pen.survey_coat(mut p: Pen) {
+    let k = p.m
+    p.paint(0xb8742f, 0.8)
+    for i in 0..14u32 {
+        let a = i.to_f32() / 14.0 * 6.2831855
+        p.m = k.go(0.0, 0.27, 0.0).roll(0.7).yaw(a).go(0.0, 0.0, 0.235)
+        p.box(0.12, 0.07, 0.03, 0.01)
+    }
+    p.paint(0x6b4527, 0.85)
+    p.m = k.go(0.0, 0.08, -0.27).roll(0.28)
+    p.tube(0.105, 0.12, 0.34, 14)
+    p.paint(BRASS2, 0.3)
+    p.lathe([(0.112, 0.06), (0.122, 0.075), (0.115, 0.09)], 14)
+    p.lathe([(0.122, 0.28), (0.13, 0.295), (0.124, 0.31)], 14)
+    let ends: [(f32, f32, f32); 4] = [(-0.045, -0.03, 0.62), (0.05, -0.02, 0.54), (0.0, 0.05, 0.7), (-0.05, 0.045, 0.5)]
+    for (x, z, h) in ends {
+        p.m = k.go(0.0, 0.08, -0.27).roll(0.28).go(x, 0.1, z)
+        p.paint(PAPER, 0.95)
+        p.tube(0.04, 0.04, h - 0.1, 10)
+        p.paint(0xb23a30, 0.7)
+        p.lathe([(0.041, h * 0.6), (0.046, h * 0.6 + 0.02), (0.041, h * 0.6 + 0.04)], 10)
+    }
+    p.m = k
+}
+
+/// A signal flag, held at the origin, pointing up.
+pub fn Pen.signal_flag(mut p: Pen) {
+    let k = p.m
+    p.paint(0x8a6236, 0.8)
+    p.m = k.go(0.0, -0.12, 0.0)
+    p.tube(0.018, 0.014, 0.95, 8)
+    for i in 0..4u32 {
+        let f = i.to_f32()
+        p.m = k.go(0.02 + f * 0.105, 0.45, (f * 1.1).sin() * 0.025).yaw((f * 1.3).cos() * 0.22)
+        p.paint(if i < 2 { 0xc8352b } else { 0xf2eee2 }, 0.9)
+        p.slab(0.0, 0.0, -0.008, 0.112, 0.36, 0.008, 0.003)
+    }
+    p.m = k
+}
+
+/// A paper rocket, nose down.
+pub fn Pen.rocket(mut p: Pen) {
+    let k = p.m
+    p.m = k.pitch(3.1415927)
+    p.paint(0xc8352b, 0.6)
+    p.lathe([(0.0, 0.0), (0.09, 0.0), (0.095, 0.03), (0.095, 0.42), (0.12, 0.44), (0.07, 0.56), (0.0, 0.68)], 14)
+    p.paint(PAPER, 0.8)
+    p.lathe([(0.097, 0.12), (0.1, 0.13), (0.1, 0.24), (0.097, 0.25)], 14)
+    p.paint(BRASS2, 0.3)
+    p.lathe([(0.1, 0.4), (0.125, 0.42), (0.12, 0.45)], 14)
+    p.paint(0x8a6236, 0.85)
+    p.slab(0.085, -0.75, -0.014, 0.113, 0.35, 0.014, 0.004)
+    p.m = k
+}

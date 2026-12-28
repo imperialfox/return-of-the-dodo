@@ -22,7 +22,7 @@ priv fn clear_out(mut s: sim.Sim, a: sim.Area) {
         // Parts are kept for the bench, up to a point.
         if kind == .Part && s.owned(it.id) > 12 { let _ = s.sell(a, i) }
         if kind == .Fit { let _ = s.sell(a, i) }
-        if kind == .Key && it.id != sim.D_SHED && s.pro.place != 0 { let _ = s.sell(a, i) }
+        if kind == .Key && it.id != sim.D_SHED && (it.id == sim.D_MAPS) == (s.pro.place == 0) { let _ = s.sell(a, i) }
     }
 }
 
@@ -132,7 +132,7 @@ pub fn ready(mut s: sim.Sim) {
     stock(mut s, sim.M_BAND, 4)
     stock(mut s, sim.M_POULT, 2)
     stock(mut s, sim.B_POWDER, 2)
-    if s.pro.place == 0 { stock(mut s, sim.D_SHED, 1); stock(mut s, sim.D_PAY, 1); stock(mut s, sim.D_MUSEUM, 1) }
+    if s.pro.place == 0 { stock(mut s, sim.D_SHED, 1); stock(mut s, sim.D_PAY, 1); stock(mut s, sim.D_MUSEUM, 1) } else { stock(mut s, sim.D_MAPS, 1) }
     // What the chest cannot use any more.
     for i in 0..s.pro.stash.len() {
         let it = s.pro.stash[i]

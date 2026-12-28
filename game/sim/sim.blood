@@ -8,7 +8,7 @@ pub fn Sim.new(seed: u64) -> Sim {
         world: move w, defs: item_table(), nav: Nav.new(), pro: new_profile(), phase: .Base, t: 0.0, seed,
         rng: Rng.new(seed), hour: 0, me: new_player(at), mobs: [], shots: [], caches: [], events: [], notes: [],
         focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0,
-        tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, last_zone: -1, dirty: true, ticks: 0, god: false,
+        tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, last_zone: -1, dirty: true, ticks: 0, god: false, endless: false,
         pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, foe_pot: 0.0, scents: [],
         seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, lift_who: 0, host_level: 1, host_raids: 0,
     }
@@ -50,7 +50,7 @@ pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.fill_caches()
     s.fill_posts()
     s.fill_vaults()
-    if s.world.map == 0 { s.post_chief() }
+    if s.world.map == 0 { s.post_chief() } else if s.world.map == HIGH { s.post_cartographer() }
     s.leave_remains()
     s.dirty = true
 }

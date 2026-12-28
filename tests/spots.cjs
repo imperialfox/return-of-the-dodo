@@ -24,7 +24,7 @@ const place = (file, name, x, z, { hour = 0, t = 20, day = 1, doors = false } = 
 const screen = (name, load, go, phone) => [{ name: `screen ${name}`, load, go }, ...(phone ? [{ name: `phone ${name}`, load, go, phone: true }] : [])];
 const RAID = trip(COAST, 1), UP = trip(HIGH, 1);
 const at = (x, z, then = () => {}) => async (h) => { await h.warp(x, z); await h.step(20); await h.act(); await then(h); };
-const FOES = ['clerk', 'auditor', 'macaque', 'bailiff', 'factor', 'chief bailiff', 'tracker', 'seventh'];
+const FOES = ['clerk', 'auditor', 'macaque', 'bailiff', 'factor', 'chief bailiff', 'tracker', 'cartographer', 'eighth'];
 const SPOTS = [
   // The title comes first: a save read later goes straight on with the game.
   ...screen('title', '', async () => {}, true),

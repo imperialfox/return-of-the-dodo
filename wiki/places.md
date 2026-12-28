@@ -41,18 +41,19 @@ Tall cane hides you, and it hides macaques and bailiffs too. There are three fie
 ## Locked rooms
 <!-- also: locked door key vault secret shed museum pay office open unlock -->
 
-Three small buildings with no windows and one door each. The first container in each always holds what the room is known for.
+Small buildings with no windows and one door each, three on the coast and one in the highlands. The first container in each always holds what the room is known for.
 
 - **Vanilla shed**, just east of Trou Rouille: three vanilla pods, and more of the same.
 - **Pay office**, behind the depot: 220 rupees, ducats and hard rounds. [The Chief Bailiff](company.md) often walks the yard outside, and carries a key to it.
 - **Museum of the Late Dodo**, north of the Overseer's House: a portrait of you, figurines and rare gear.
+- **Map room**, south of the Signal Station in the [Ebony Highlands](highlands.md): three ducats, figurines, gun parts and hard rounds. The [Cartographer](company.md) carries the key.
 
 The map marks a door while you have its key. Once you leave the island, the doors lock again.
 
 ## Where to find keys
 <!-- also: key get keys shed paymaster curator -->
 
-The trader sells the shed key after one escape. Auditors sometimes carry the paymaster's key, the Chief Bailiff always does, and the Factor often has the curator's. Any of them can turn up in a container, and better places have better ones.
+The trader sells the shed key after one escape. Auditors sometimes carry the paymaster's key, the Chief Bailiff always does, the Cartographer always has the cartographer's, and the Factor often has the curator's. Any of them can turn up in a container, and better places have better ones.
 
 ## Containers
 <!-- also: search loot crate locker drawer cabinet strongbox chest box -->

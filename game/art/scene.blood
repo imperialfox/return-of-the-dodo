@@ -412,6 +412,11 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         if q.owner >= 0 && !s.can_see(q.x, q.z) && sim.dist(q.x, q.z, px, pz) > 6.0 { continue }
         let t = q.long - q.fuse
         let spin = if q.down { q.x * 3.0 } else { t * 11.0 }
+        if s.is_rocket(q.owner) {
+            // Nose first until it hits, then stuck in the ground, fizzing.
+            c.draw(M_ROCKET, M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.3, q.z).yaw(q.tx).pitch(if q.down { 0.3 } else { 0.0 }).size(1.5), PLAIN, true)
+            continue
+        }
         c.draw(M_GOODS + sim.B_POWDER + q.what, M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.06, q.z).yaw(q.tx * 2.0 + q.tz).pitch(if q.down { 1.45 } else { spin }).size(0.72), PLAIN, true)
     }
     c.dodo(s, s.home, px, py, pz, dt)

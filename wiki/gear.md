@@ -28,7 +28,7 @@ You have eight pockets of your own. A bag adds more, and only one fits at a time
 |---|---|---|---|---|
 | Gunny satchel | 6 | 0.6 kg | 110 | Trader from the start; any workbench: 4 Sacking, Rope; found |
 | Estate rucksack | 10 | 1.4 kg | 380 | Trader after 3 escapes; workbench level 1: 6 Sacking, 3 Rope; found |
-| Company frame pack | 16 | 2.6 kg | 1100 | Reward for the errand Dead on paper |
+| Company frame pack | 16 | 2.6 kg | 1100 | Found in locked rooms |
 <!-- end -->
 
 ## Weight
