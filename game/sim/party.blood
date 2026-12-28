@@ -8,6 +8,9 @@ namespace sim
 
 /// How far a copy may run ahead of the news before it has to stop and wait: a second.
 pub const LEAD: u64 = 60
+/// How many turns of one dodo may wait here for the others'. Every time somebody comes back their first turn is set two
+/// seconds further on, so when several do that at once the news of one can be far ahead of another's.
+const BACKLOG: u64 = 12000
 
 pub struct Party {
     pub truth: Sim
@@ -113,7 +116,7 @@ pub fn Party.hear(mut p: Party, seat: u64, from: u64, words: [u32]) -> bool {
     for turn in got {
         // Heard before: a repeat after a reconnection.
         if tick >= next {
-            if tick > next || p.turns[seat].len() >= LEAD * 4 { return false }
+            if tick > next || p.turns[seat].len() >= BACKLOG { return false }
             p.turns[seat].push(turn.clone())
             next += 1
             p.news = true
@@ -151,7 +154,8 @@ pub fn Party.release(mut p: Party, mut guess: Sim) {
 pub fn Party.settle(mut p: Party, mut guess: Sim) {
     loop {
         let ready = false
-        for i in 0..p.turns.len() { if !p.gone[i] { ready = true } }
+        // With nobody left who has a say it stands still. That is so for somebody coming back after the rest have finished, until their own first turn.
+        for i in 0..p.turns.len() { if p.needed(i) { ready = true } }
         for i in 0..p.turns.len() { if p.turns[i].len() == 0 && p.needed(i) { ready = false } }
         if !ready { break }
         let now = p.all_at(0)
