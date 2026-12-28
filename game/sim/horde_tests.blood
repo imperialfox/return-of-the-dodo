@@ -48,12 +48,12 @@ test "a shift begins, is worked, and is followed by a larger one" {
     assert s.horde[0].round == 1 && s.living() > 0
     s.me.hp = 1000000.0
     for _i in 0..4000u64 { s.tick(idle_intent()); if s.ticks % 30 == 0 { clear(mut s) }; if s.horde[0].rest > 0.0 { break } }
-    assert s.tally.kills == shift_size(1)
-    assert s.pro.cash == shift_size(1) * 50
+    assert s.tally.kills == s.shift_size(1)
+    assert s.pro.cash == s.shift_size(1) * 50
     assert s.caches.len() == 0
     pass(mut s, 60 * 12)
-    assert s.horde[0].round == 2 && shift_size(2) > shift_size(1)
-    for r in 1..60u32 { assert shift_size(r) > 4 && shift_size(r) <= 80 && toughness(TEMP, r + 1) > toughness(TEMP, r) }
+    assert s.horde[0].round == 2 && s.shift_size(2) > s.shift_size(1)
+    for r in 1..60u32 { assert s.shift_size(r) > 4 && s.shift_size(r) <= 80 && (toughness(r + 1) - toughness(r) - 0.04).abs() < 0.001 }
 }
 
 test "left alone, the night shift gets its dodo" {
@@ -261,4 +261,91 @@ test "a middling dodo lasts a few shifts, and not for ever" {
         all += s.horde[0].round
     }
     assert all >= 8 * 4 && all < 8 * 25
+}
+
+test "everyone in the mill is shown, and only those in sight are aimed at" {
+    let s = night(0)
+    pass(mut s, 60 * 6)
+    s.me.hp = 1000000.0
+    s.pack_in(6)
+    s.mobs.truncate(1)
+    s.me.x = -10.0
+    s.me.z = 5.0
+    s.me.yaw = 0.0
+    // Behind its back, and then the far side of a wall.
+    for at in [p2(-10.0, -8.0), p2(10.0, 5.0)] {
+        s.mobs[0].x = at.x
+        s.mobs[0].z = at.z
+        s.mobs[0].shown = 0.0
+        for _i in 0..30u32 { s.sight_tick(TICK) }
+        assert s.mobs[0].shown > 0.99 && !s.can_see(at.x, at.z) && !s.fair(0)
+    }
+    s.mobs[0].x = -10.0
+    s.mobs[0].z = 8.0
+    assert s.can_see(-10.0, 8.0) && s.fair(0)
+    // Out in the real game nothing has changed.
+    let t = Sim.new(7)
+    assert !t.shows(t.me.x, t.me.z + VIEW_FAR + 5.0)
+}
+
+test "a boss comes every third shift, and with the last" {
+    let s = night(10)
+    let came: Vec<u32> = []
+    for r in 1..11u32 { if s.boss_shift(r) { came.push(r) } }
+    assert came.len() == 4 && came[0] == 3 && came[1] == 6 && came[2] == 9 && came[3] == 10
+    let t = night(0)
+    assert !t.boss_shift(10) && t.boss_shift(12) && !t.boss_shift(0)
+    for (r, who) in [(3u32, CHIEF), (6, FACTOR), (9, CHIEF), (10, FACTOR)] {
+        let q = night(10)
+        q.horde[0].round = r - 1
+        q.horde[0].rest = 0.01
+        pass(mut q, 60)
+        let n: u32 = 0
+        for m in q.mobs { if m.kind == who { n += 1 } }
+        assert n == 1
+    }
+}
+
+test "now and then a hit is lucky, in the mill and nowhere else" {
+    let s = night(0)
+    let lucky: u32 = 0
+    for _i in 0..2000u32 { if s.lucky(30.0) { lucky += 1 } }
+    assert lucky > 110 && lucky < 210
+    let t = Sim.new(7)
+    for _i in 0..500u32 { assert !t.lucky(90.0) }
+    // Three times over for most, and never much to a boss.
+    s.mobs.clear()
+    s.add_mob(TEMP, 0.0, 8.0, 0.0, 8.0, 0.0, 0)
+    s.add_mob(CHIEF, 0.0, 9.0, 0.0, 9.0, 0.0, 0)
+    assert s.luck_on(0, 10.0) == 30.0 && s.luck_on(1, 90.0) <= 90.0 + s.full_hp(CHIEF) * 0.1001
+}
+
+test "few bring guns" {
+    let s = night(0)
+    s.horde[0].round = 11
+    s.horde[0].left = 1
+    let guns: u32 = 0
+    for _i in 0..2000u32 { let k = s.who_next(); if breed(k).gun > 0 { guns += 1 } }
+    assert guns > 80 && guns < 200
+    // With two of them up already, nobody else brings one.
+    s.add_mob(CLERK, 0.0, 8.0, 0.0, 8.0, 0.0, 0)
+    s.add_mob(CLERK, 1.0, 8.0, 1.0, 8.0, 0.0, 0)
+    for _i in 0..500u32 { let k = s.who_next(); assert breed(k).gun == 0 }
+}
+
+test "every fifth break in endless is long, and can be cut short" {
+    for (goal, r, rest) in [(0u32, 5u32, LONG_BREATH), (0, 4, BREATH), (10, 5, BREATH)] {
+        let s = night(goal)
+        s.horde[0].round = r
+        s.shift_over()
+        assert s.horde[0].rest == rest && !s.can_hurry()
+        let w = idle_intent()
+        pass(mut s, 60 * 3)
+        assert s.can_hurry() == (rest == LONG_BREATH)
+        w.act = true
+        s.tick(w)
+        assert (s.horde[0].rest <= 3.0) == (rest == LONG_BREATH) && s.horde[0].round == r
+        pass(mut s, 60 * 4)
+        assert (s.horde[0].round == r + 1) == (rest == LONG_BREATH)
+    }
 }

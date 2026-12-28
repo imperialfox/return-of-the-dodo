@@ -22,7 +22,7 @@ const thing = ([id, n = 1] = [0, 0]) => ({ id, n, cond: 1, load: 0, round: 0, fi
 
   // Somebody new has none, somebody who has been home before finds three.
   await page.evaluate((t) => dodo.give(0, t), data('save_v12_home.txt')); await step(3); let s = await save(); s.pro.escapes = 0; s.pro.chores = []; await give(s); await enter();
-  s = await save(); check(s.v === 13 && s.pro.chores.length === 0, 'a dodo that never came home has no small jobs', s.pro.chores);
+  s = await save(); check(s.v >= 13 && s.pro.chores.length === 0, 'a dodo that never came home has no small jobs', s.pro.chores);
   await board(); await small(); check(/Come home once/.test((await text()).replaceAll(' | ', ' ')), 'and is told how to get them', await text()); await shot('none'); await shut();
   s = await save(); delete s.pro.chores; s.v = 12; s.pro.escapes = 9; await give(s); await enter();
   s = await save(); check(s.pro.chores.length === 3 && s.pro.chores.every((c) => c.row > 0 && c.n === 0), 'an older dodo that did finds three at once', s.pro.chores);
@@ -32,11 +32,13 @@ const thing = ([id, n = 1] = [0, 0]) => ({ id, n, cond: 1, load: 0, round: 0, fi
   s.pro.stash = s.pro.stash.map((_, i) => thing([[TIN, 3]][i])); s.pro.pack = s.pro.pack.map(() => thing()); await give(s); await enter();
   await board(); check(!/Pest control/.test(await text()), 'the errands come first'); await whole('errands'); await small(); await whole('small jobs'); await shot('board');
   let t = await text(); check(/Pest control/.test(t) && /Another leak/.test(t) && /3\/5/.test(t) && /Magpie/.test(t), 'three papers, and tin counted as it is owned', t); await shut();
-  if (how === 'mouse') { // every paper there is, three at a time: nothing may run out of its own
+  if (!pad) { // every paper there is, three at a time: nothing may run out of its own. By touch, with an iPhone's margins too
+    const margins = (m) => page.evaluate((x) => { document.querySelector('#safe').style.padding = x; window.dispatchEvent(new Event('resize')); }, m);
+    if (touch) await margins('0 59px 21px 59px');
     for (let r = 1; r <= 24; r += 3) {
       const q = await save(); q.pro.chores = [r, r + 1, r + 2].map((row) => ({ row, n: 0 })); await give(q); await enter(); await board(); await small(); await shot(`all${r}`); await shut();
     }
-    await give(s); await enter();
+    if (touch) await margins(''); await give(s); await enter();
   }
 
   // Out on the island: the list says what there is to do, and the trip finishes one.

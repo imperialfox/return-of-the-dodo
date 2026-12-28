@@ -1,0 +1,51 @@
+/// Engines that open something. One stands on each island: on the coast it opens the strongroom door behind the mill,
+/// in the highlands it fills the timber flume, which is a fourth way out. Anybody can start one, and everybody hears it.
+namespace sim
+
+/// Seconds from pulling the lever to steam enough.
+pub const STEAM_UP: f32 = 14.0
+/// Nobody has touched it.
+pub const COLD: f32 = 999.0
+/// How far the first roar carries, and the banging that follows.
+const ROAR: f32 = 60.0
+const CLANK: f32 = 34.0
+
+/// Is the engine up to speed? It runs for the rest of the raid.
+pub fn Sim.steaming(s: Sim) -> bool { s.steam <= 0.0 }
+pub fn Sim.warming(s: Sim) -> bool { s.steam > 0.0 && s.steam < 900.0 }
+
+pub fn Sim.start_works(mut s: Sim) {
+    if s.steam < 900.0 || s.world.engines.len() == 0 { return }
+    let q = s.world.engines[0]
+    s.steam = STEAM_UP
+    s.say_all(if s.world.map == HIGH { "The sawmill's engine wakes up. The flume is filling, and everyone knows it." } else { "The mill's engine wakes up. So does everyone who can hear." })
+    s.emit(.Engine, q.x, q.z, 0.0, 0.0)
+    s.noise(q.x, q.z, ROAR, true)
+    s.dirty = true
+}
+
+pub fn Sim.works_tick(mut s: Sim, dt: f32) {
+    if s.steam > 900.0 || s.world.engines.len() == 0 { return }
+    let q = s.world.engines[0]
+    if s.steam <= 0.0 { if s.ticks % 50 == 0 { s.emit(.Engine, q.x, q.z, 1.0, 0.0) }; return }
+    let was = s.steam
+    s.steam = maxf(s.steam - dt, 0.0)
+    if (was / 0.75).floor() != (s.steam / 0.75).floor() { s.emit(.Engine, q.x, q.z, 1.0, 1.0 - s.steam / STEAM_UP) }
+    if (was / 3.0).floor() != (s.steam / 3.0).floor() { s.noise(q.x, q.z, CLANK, false) }
+    if s.steam > 0.0 { return }
+    s.emit(.Engine, q.x, q.z, 2.0, 0.0)
+    s.steam_does()
+    s.dirty = true
+}
+
+/// What the engine was for.
+priv fn Sim.steam_does(mut s: Sim) {
+    if s.world.map == HIGH { s.say_all("The flume is running. It goes one way."); return }
+    for i in 0..s.world.doors.len() {
+        if s.world.doors[i].key != 0 || s.is_open(i) { continue }
+        s.open_door(i)
+        s.emit(.Open, s.world.doors[i].x, s.world.doors[i].z, 1.0, 0.0)
+        s.noise(s.world.doors[i].x, s.world.doors[i].z, 14.0, false)
+        s.say_all("Behind the mill, the strongroom door swings open.")
+    }
+}

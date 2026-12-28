@@ -60,7 +60,7 @@ const longest = (a) => Math.max(0, ...a.flatMap((f) => f.fl.map((q) => q.long)))
   check(none.length === 0, 'and nothing shakes with the rumble at nought', none);
 
   // A round that meets a wall leaves a hole there, and it is still there a minute later.
-  const holes = () => g.page.evaluate(() => { const v = dodo.g.floats('look', 14, 4096), d = v.data, q = []; for (let i = 0; i + 13 < v.n; i += 14) if (d[i + 7] === 2) q.push({ x: d[i], z: d[i + 2], nx: d[i + 4], nz: d[i + 6] }); return q; });
+  const holes = () => g.page.evaluate(() => { const v = dodo.g.floats('look', 15, 4096), d = v.data, q = []; for (let i = 0; i + 13 < v.n; i += 14) if (d[i + 7] === 2) q.push({ x: d[i], z: d[i + 2], nx: d[i + 4], nz: d[i + 6] }); return q; });
   await arm(g, h, GUNS.carbine, 0); await g.page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, 21.8, -26.6, 2, 60)); await g.page.mouse.move(809, 150); await g.step(50);
   check(!(await holes()).length, 'the wall starts whole'); await fire(g, 40); await g.step(30); const made = await holes(); await g.step(60 * 30);
   check(made.length > 2 && made.every((q) => q.nz === 1 && Math.abs(q.z + 29.85) < 0.05), 'rounds leave holes in the face they hit', made); const later = await holes(); check(made.every((q) => later.some((p) => p.x === q.x && p.z === q.z)), 'and the holes stay', later);

@@ -8,8 +8,6 @@ pub fn App.chores(mut a: App, s: Stall) {
     let size: f32 = if small { 13.5 } else { 17.0 }
     let n = sim.NAILS.to_f32()
     let rw = s.half(if small { 440.0 } else { 600.0 })
-    // Words come before the view here: a job, its price and its button share a row.
-    if small { rw = sim.maxf(rw, (s.right - s.left - s.gap) * 0.62) }
     let ch = sim.minf((s.foot - s.top - s.gap * (n - 1.0)) / n, if small { 112.0 } else { 172.0 })
     let bare = true
     for k in 0..sim.NAILS { if a.sim.pro.pinned(k) >= 0 { bare = false } }
@@ -58,7 +56,9 @@ priv fn App.paper(mut a: App, s: Stall, b: Box, t: [sim.ChoreDef], k: u64) {
         a.ui.item(rect(gx, y - g * 0.5, g, g), d.gift, 1.0)
         let what = if d.gift_n > 1 { "${a.sim.defs[d.gift.to_u64()].name} x${d.gift_n}" } else { a.sim.defs[d.gift.to_u64()].name.clone() }
         let room = bx - 10.0 - gx - g - 4.0
-        a.ui.text(BODY, a.ui.snug(BODY, ts, what, room), gx + g + 4.0, y, what, CREAM, 0.95, .Left)
+        // Its picture says what it is, so where the name has no room the number is enough.
+        let say = if a.ui.width(BODY, ts, what) <= room { what } else if d.gift_n > 1 { "x${d.gift_n}" } else { "" }
+        a.ui.text(BODY, ts, gx + g + 4.0, y, say, CREAM, 0.95, .Left)
     }
     if ready {
         if a.ui.button(3450 + k.to_u32(), rect(bx, b.y + (b.h - bh) * 0.5, bw, bh), "Claim", LEAF, true) { let _ = a.sim.claim_chore(k) }

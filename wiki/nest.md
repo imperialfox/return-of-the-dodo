@@ -1,7 +1,7 @@
 # The Nest
 <!-- also: base home hideout hub cellar -->
 
-Your cellar, and what is left of your ship. Nothing can hurt you here, and time stands still outside.
+A hollow in the earth under an old cellar hatch, with what is left of your ship. Nothing can hurt you here, and time stands still outside.
 
 ## Up the hatch
 <!-- also: hatch kit kits loadout loadouts preset presets outfit set aside equip quickly prepare pack ready warnings fix trip menu -->
@@ -47,6 +47,26 @@ Three things you can make at the workbench make room. Lay one in the stash and e
 | Rounds crate | Rounds | Stencilled "Property of the Company". The stencil is out of date. | 240 | Any workbench: 5 Scrap tin, 2 Rope |
 | Medicine chest | Medicine and food | Ship's issue. Every drawer is labelled, and every label says rum. | 210 | Any workbench: 5 Sacking, 3 Scrap tin |
 | Key hooks | Keys | A plank with nails in it. Each nail is marked "Not yours". | 150 | Any workbench: 3 Brass, Rope |
+<!-- end -->
+
+## The looking-glass
+<!-- also: clothes clothing outfit outfits costume wardrobe dress dress up skin skins cosmetic cosmetics mirror look looks appearance change hat shirt coat jersey -->
+
+In the corner by the stove. Clothes change nothing but your looks: they weigh nothing, stop nothing, and are never lost, whatever happens to the rest of you. Try on anything for as long as you like. What is yours goes on when you choose it.
+
+Some are bought and some are earned with a proof of life. A helmet goes on in place of the hat, and a vest goes over the rest; "With your armour" shows how that looks. Your scarf stays as it is, so that friends know you. They see what you wear.
+
+<!-- table: clothes -->
+| Outfit | About it | How to get it |
+|---|---|---|
+| Your own feathers | Waterproof, warm and out of print. | Yours already |
+| Deckhand's jersey | Knitted for a sailor with no neck. It fits. | 220 rupees |
+| Sunday shirt | Hibiscus on the shirt, straw on the head, nothing in the diary. | 380 rupees |
+| Cyclone oilskin | The cyclone will still find you. It will find you dry. | 560 rupees |
+| Naturalist's tweed | For studying Dutchmen in their habitat, from downwind. | 900 rupees |
+| White tie | Ten times expected at the funeral. Ten times home instead. | The proof "Habitual offender": Come home ten times. |
+| Flight suit | It was under the seat all along. The hen found it. | The proof "Not the last": Bring the hen home. |
+| Governor's coat | Whoever retires the Factor ought to look the part. | The proof "Above your station": Retire the Factor. |
 <!-- end -->
 
 ## The trader
@@ -136,9 +156,9 @@ The workbench has a third page for longer work. Leave something there, go on a t
 <!-- end -->
 
 ## Improving the Nest
-<!-- also: upgrade upgrades improve level better expand -->
+<!-- also: upgrade upgrades improve level better expand hut earth dirt floor thatch palm rug rugs decorate look grander home house -->
 
-Four things can be improved, twice each.
+Four things can be improved, twice each, at the workbench. Improving the Nest itself also changes how it looks. It begins as a scrape in the ground, with ferns looking in over the banks. Level 1 turns it into a hut of driftwood, woven palm and thatch, with rugs. Level 2 adds another rug by the trader, and glass floats and shells on a line. In a shared Nest everyone sees the Nest of whoever is in charge of the party.
 
 <!-- table: upgrades -->
 | Improvement | Rupees | Materials | What you get |
@@ -154,7 +174,7 @@ Four things can be improved, twice each.
 <!-- end -->
 
 ## The ship
-<!-- also: second clutch spaceship time machine wreck repair launch hull gearbox bell story opening intro beginning came from future tale -->
+<!-- also: second clutch spaceship time machine wreck repair launch hull gearbox bell story opening intro beginning came from future tale second launch -->
 
 The Second Clutch brought you here from a long way in the future, and lies in the trader's room, under the hole she made. The game's story is mending her, to go back for the other dodos. Choose "How you got here" at the ship to hear the opening again.
 

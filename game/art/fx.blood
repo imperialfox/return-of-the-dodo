@@ -1,4 +1,4 @@
-/// Small short-lived things: smoke, sparks, feathers, tracers, rain. Purely for show; no rule reads them.
+/// Small short-lived things: smoke, sparks, feathers, tracers. Rain has a file of its own. Purely for show; no rule reads them.
 namespace art
 
 @derive(Copy, Eq)
@@ -117,7 +117,7 @@ priv fn horned(s: sim.Sim, who: u64) -> bool {
 }
 
 /// Is something at this spot in the player's view? Unseen enemies must not give themselves away by their sparks.
-pub fn in_view(s: sim.Sim, x: f32, z: f32) -> bool { s.phase != .Raid || s.can_see(x, z) }
+pub fn in_view(s: sim.Sim, x: f32, z: f32) -> bool { s.phase != .Raid || s.shows(x, z) }
 
 /// A round meets something solid at (x, z), and `yaw` is the way back to the gun. What flies off is what it is made of.
 priv fn Scene.strike(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, yaw: f32) {
@@ -173,7 +173,6 @@ priv fn Scene.rock(mut c: Scene, s: sim.Sim, x: f32, z: f32, yaw: f32, hurt: f32
     c.rocks[k] = Rock { yaw, far: sim.minf(c.rocks[k].far * 0.6 + 0.13 + hurt * 0.006, 0.5) }
 }
 
-/// Turn what just happened into something to look at.
 /// How far from a shot the birds in a tree will not put up with it, and how many seconds before others have settled there.
 const SHY: f32 = 13.0
 const SETTLE: f32 = 45.0
@@ -216,6 +215,7 @@ priv fn Scene.startle(mut c: Scene, s: sim.Sim, x: f32, z: f32) {
     }
 }
 
+/// Turn what just happened into something to look at.
 pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
     let y = s.world.y(e.x, e.z)
     let far = sim.dist(e.x, e.z, s.me.x, s.me.z)
@@ -305,6 +305,10 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             let wet = Bit { kind: .Drop, life: 0.6, size: 0.03, vx: e.b.sin() * 3.4, vz: e.b.cos() * 3.4, r: 0.34, g: 0.009, b: 0.008, drag: 0.6, fall: 11.0, ..q }
             c.burst(wet, n + sim.minf(e.a * 0.15, 8.0).to_u32(), 1.7, 2.6)
             c.burst(Bit { life: 0.26, size: 0.13, grow: 0.9, vx: e.b.sin() * 1.8, vz: e.b.cos() * 1.8, r: 0.42, g: 0.016, b: 0.013, a: 0.55, drag: 4.0, ..q }, 2, 0.5, 0.5)
+            if e.kind == .Crit && e.b > 50.0 {
+                c.spawn(Bit { kind: .Ring, life: 0.4, size: 0.4, grow: 7.0, r: 4.0, g: 2.6, b: 0.6, vx: 0.0, vz: 0.0, ..q })
+                c.burst(Bit { life: 0.7, size: 0.09, r: 4.0, g: 2.6, b: 0.6, fall: 6.0, ..q }, 14, 3.4, 4.0)
+            }
             if e.kind == .Crit { c.spawn(Bit { kind: .Ring, life: 0.22, size: 0.25, grow: 4.0, r: 2.2, g: 1.6, b: 0.7, vx: 0.0, vz: 0.0, ..q }) }
         }
         .Kill => {
@@ -342,6 +346,9 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             c.light(e.x, y + 1.4, e.z, 26.0, 14.0, 5.0, 13.0)
         }
         .Swing => {}
+        .Lit => c.burst(Bit { kind: .Streak, x: e.x, y: y + 0.9, z: e.z, life: 0.35, size: 0.035, r: 4.0, g: 2.2, b: 0.6, fall: 7.0, ..BIT }, 14, 3.2, 4.0)
+        .Twang => c.burst(Bit { kind: .Chip, x: e.x, y: y + 0.2, z: e.z, life: 0.6, size: 0.05, r: 0.74, g: 0.6, b: 0.36, fall: 8.0, ..BIT }, 8, 1.8, 2.6)
+        .Engine => if e.a == 0.0 { c.spawn(Bit { kind: .Ring, x: e.x, y: y + 1.2, z: e.z - 1.4, life: 1.2, size: 0.6, grow: 13.0, r: 1.6, g: 1.2, b: 0.7, a: 0.7, ..BIT }); c.shake = sim.maxf(c.shake, if far < 12.0 { 0.5 } else { 0.0 }) }
         .Whack => {
             if e.who == s.home { c.shake = sim.maxf(c.shake, if e.a == sim.C_OAR.to_f32() || e.a == sim.C_BAT.to_f32() { 0.55 } else { 0.35 }) }
             let q = Bit { x: e.x, y: y + 0.75, z: e.z, ..BIT }
@@ -391,7 +398,6 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
     c.roosts.retain({ q => q.t > 0.0 })
     let storm = s.storm()
     let gale = s.gale()
-    let rain = s.rain()
     let outside = s.world.outdoors() && s.world.inside(px, pz) < 0
 
     // A warm barrel smokes once it is left alone, and the hotter it was the longer it does.
@@ -478,9 +484,10 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         }
     }
     for q in s.pots {
-        if q.what == sim.PEPPER || q.owner >= 0 && !s.can_see(q.x, q.z) && sim.dist(q.x, q.z, px, pz) > 6.0 { continue }
-        c.spawn(Bit { kind: .Streak, x: q.x, y: s.world.y(q.x, q.z) + q.y + 0.35, z: q.z, life: 0.28, size: 0.028, vx: c.rng.range(-1.6, 1.6), vz: c.rng.range(-1.6, 1.6), vy: c.rng.range(0.6, 2.6), r: 4.0, g: 2.2, b: 0.6, fall: 7.0, ..BIT })
-        c.put_at(Bit { kind: .Glow, size: 0.22, r: 3.4, g: 1.7, b: 0.5, ..BIT }, q.x, s.world.y(q.x, q.z) + q.y + 0.32, q.z, 0.9)
+        if q.what == sim.PEPPER || q.what != sim.KEG && q.owner >= 0 && !s.shows(q.x, q.z) && sim.dist(q.x, q.z, px, pz) > 6.0 { continue }
+        let up: f32 = if q.what == sim.KEG { 1.0 } else { 0.35 }
+        c.spawn(Bit { kind: .Streak, x: q.x, y: s.world.y(q.x, q.z) + q.y + up, z: q.z, life: 0.28, size: 0.028, vx: c.rng.range(-1.6, 1.6), vz: c.rng.range(-1.6, 1.6), vy: c.rng.range(0.6, 2.6), r: 4.0, g: 2.2, b: 0.6, fall: 7.0, ..BIT })
+        c.put_at(Bit { kind: .Glow, size: 0.22, r: 3.4, g: 1.7, b: 0.5, ..BIT }, q.x, s.world.y(q.x, q.z) + q.y + up - 0.03, q.z, 0.9)
     }
 
     // Rounds in flight.
@@ -525,22 +532,13 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
             c.put_bit(Bit { kind: .Streak, x, y, z, size: 0.012 + hot * 0.014, r: 1.6 + hot * 2.0, g: 0.12, b: 0.08, ..BIT }, x + a.sin() * d, y, z + a.cos() * d, 0.25 + hot * 0.6)
         }
     }
-    // Rain, stateless: new streaks every frame read as falling water.
-    if outside || rain > 0.0 {
-        let n = (rain * 230.0 + (rain - storm) * 220.0).to_u32()
-        for _i in 0..n {
-            // Across and down the picture, which is turned.
-            let (ox, oz) = world_way(c.turn, c.lead_x + c.rng.range(-15.0, 15.0), c.lead_z + c.rng.range(-12.0, 9.0))
-            let x = c.cx + ox
-            let z = c.cz + oz
-            if s.world.inside(x, z) >= 0 { continue }
-            let y = c.rng.range(0.0, 7.0)
-            let slant = 0.25 + storm * 0.5
-            if y < 0.8 { c.put_bit(Bit { kind: .Ring, x, y: s.world.y(x, z) + 0.03, z, size: 0.05 + y * 0.12, r: 0.6, g: 0.7, b: 0.75, ..BIT }, x, y, z, 0.3) }
-            else { c.put_bit(Bit { kind: .Streak, x, y, z, size: 0.011, r: 0.55, g: 0.65, b: 0.72, ..BIT }, x - slant, y + 1.1, z - slant * 0.3, 0.32) }
-        }
-    }
 }
+
+/// Smoke from a chimney, a jet of steam, a bit of spray, and a line from one place to another.
+pub fn Scene.smoke(mut c: Scene, m: M, much: f32) { c.spawn(Bit { x: m.x, y: m.y, z: m.z, life: 2.6, size: 0.34 * much, grow: 0.55, vx: 0.9, vy: 1.5, vz: 0.3, r: 0.36, g: 0.34, b: 0.34, a: 0.5, spin: c.rng.range(0.0, 6.0), drag: 0.2, ..BIT }) }
+pub fn Scene.puff(mut c: Scene, m: M) { c.spawn(Bit { x: m.x, y: m.y, z: m.z, life: 0.8, size: 0.16, grow: 0.9, vx: c.rng.range(-0.3, 0.3), vy: 0.6, vz: 1.8, r: 0.95, g: 0.95, b: 0.93, a: 0.45, drag: 2.0, ..BIT }) }
+pub fn Scene.splash(mut c: Scene, x: f32, y: f32, z: f32) { c.spawn(Bit { x, y, z, life: 0.5, size: 0.13, grow: 0.3, vx: c.rng.range(-0.3, 0.3), vy: 0.7, vz: 2.6, r: 0.72, g: 0.88, b: 0.95, a: 0.55, fall: 3.0, ..BIT }) }
+pub fn Scene.line(mut c: Scene, x: f32, y: f32, z: f32, ex: f32, ey: f32, ez: f32, size: f32, r: f32, g: f32, b: f32) { c.put_bit(Bit { kind: .Streak, x, y, z, size, r, g, b, ..BIT }, ex, ey, ez, 1.0) }
 
 /// A wisp off something hot.
 pub fn Scene.steam(mut c: Scene, m: M) {

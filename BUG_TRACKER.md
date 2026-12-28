@@ -6,6 +6,7 @@
 | 1 | No verification on Safari or an iPhone | High | Not a known fault, but nothing may be claimed until checked |
 | 3 | Difficulty untuned for people | Medium | Waiting on play reports |
 | 5 | Exit markers can sit under toasts on small screens | Low | |
+| 6 | One random shared raid failed for a reason not seen | Medium | `tests/wire.mjs 2323 8` failed once in 16 raids run beside the browser tests, and the reason was cut off. 132 more of the same kind passed. The reason now stands on the line that says FAIL |
 
 ## Fixed
 | What | Cause |

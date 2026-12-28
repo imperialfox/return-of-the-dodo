@@ -83,6 +83,10 @@ pub const M_RACK: u32 = 194
 pub const M_EGG: u32 = 195
 pub const M_PAPER_HAT: u32 = 196
 pub const M_LEDGER: u32 = 197
+/// Clothes and the looking-glass are from 600: see clothes.blood.
+/// A barrel of powder, and the flume off the edge of the highlands. See yard.blood.
+pub const M_KEG: u32 = 198
+pub const M_FLUME: u32 = 199
 /// A spent case, lying along z, one unit long. White, so each shot colours its own.
 pub const M_CASE: u32 = 220
 /// World pieces: ground, sea, then three parts per building. The next place's start 50 later. Everything below 800 is free for models.
@@ -96,6 +100,7 @@ pub fn prop_id(kind: sim.PropKind) -> u32 {
     if kind == .Logs { return M_LOGS }
     if kind == .Mast { return M_MAST }
     if kind == .Wreck { return M_WRECK }
+    if kind == .Flume { return M_FLUME }
     for i in 0..47u64 { if PROPS[i] == kind { return i.to_u32() } }
     0
 }
@@ -186,6 +191,8 @@ pub fn model(id: u32) -> Mesh {
     else if id == M_EGG { p.prize_egg() }
     else if id == M_PAPER_HAT { p.paper_hat() }
     else if id == M_LEDGER { p.ledger() }
+    else if id == M_KEG { p.keg() }
+    else if id == M_FLUME { p.flume() }
     else if id == M_SURVEY_HAT { p.survey_hat() }
     else if id == M_SURVEY_COAT { p.survey_coat() }
     else if id == M_FLAG { p.signal_flag() }
@@ -197,6 +204,8 @@ pub fn model(id: u32) -> Mesh {
         p.lathe([(0.0, 0.0), (0.24, 0.0), (0.24, 0.09), (0.18, 0.13), (0.21, 0.2), (0.21, 1.0), (0.13, 0.98), (0.0, 0.7)], 7)
     }
     else if id >= M_MELEE && id < M_MELEE + 5 { p.melee(id - M_MELEE + sim.C_MACHETE) }
+    else if id >= M_CLOTHES && id < M_CLOTHES_END { p.outfit((id - M_CLOTHES) / 4, (id - M_CLOTHES) % 4) }
+    else if id == M_GLASS { p.looking_glass() }
     else if id == M_CHIEF { p.chief_sash() }
     else if id == M_DODO_TAIL { p.dodo_tail() }
     else if id == M_DODO_CREST { p.dodo_crest() }
@@ -233,10 +242,12 @@ pub fn model(id: u32) -> Mesh {
 pub fn world_mesh(w: sim.World, piece: u32) -> Mesh {
     if piece == 0 { return ground(w) }
     if piece == 1 { return sea(w) }
+    // The Nest is built three ways: see nest.blood.
+    if w.map == 1 { return if piece >= M_HOME && piece < M_HOME + STAGES { home_of(w, piece - M_HOME) } else { Mesh { v: [], i: [] } } }
     let i = ((piece - 2) / 3).to_u64()
     if i >= w.buildings.len() { return Mesh { v: [], i: [] } }
     building(w, i, (piece - 2) % 3)
 }
 
 /// People and animals, which catch a thin line of light along their far side so they stand off the ground.
-pub fn living(id: u32) -> bool { id >= M_DODO_BODY && id < M_DOOR || id == M_CHIEF || id >= M_DODO_TAIL && id <= M_TRACK_TAIL || id == M_FAMILY || id >= M_HEN && id < M_FLAG || id == M_PAPER_HAT }
+pub fn living(id: u32) -> bool { id >= M_DODO_BODY && id < M_DOOR || id == M_CHIEF || id >= M_DODO_TAIL && id <= M_TRACK_TAIL || id == M_FAMILY || id >= M_HEN && id < M_FLAG || id == M_PAPER_HAT || id >= M_CLOTHES && id < M_CLOTHES_END }

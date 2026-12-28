@@ -19,8 +19,8 @@ const unpack = (s) => new Uint32Array(Uint8Array.from(atob(s), (c) => c.charCode
 const count = (words) => { let n = 0; for (let i = 0; i < words.length; n++) i += 3 + (words[i] >>> 19); return n; };
 const stamp = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
-/** A place and a look, as `Sim.looks` gives them, from somebody else's machine. */
-export const seen = (w) => (Array.isArray(w) && w.length === 9 && w.every((v) => Number.isInteger(v) && Math.abs(v) < 1e6) ? w : []);
+/** A place and a look, as `Sim.looks` gives them (`LOOKS` numbers, in game/sim/company.blood), from somebody else's machine. */
+export const seen = (w) => (Array.isArray(w) && w.length === 10 && w.every((v) => Number.isInteger(v) && Math.abs(v) < 1e6) ? w : []);
 
 export class Post {
   /** `room` as `claude.use('room')` gives it. `host` offers `name()`, `profile()`, `pvp()`, `here()`, `show(lobby)`, `begin(seed, home, crew, pvp)`, and the game as `g`. */

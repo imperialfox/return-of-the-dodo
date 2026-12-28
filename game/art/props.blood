@@ -17,13 +17,15 @@ priv const RED: u32 = 0x9c2f2b
 pub fn Pen.go(mut p: Pen, keep: M, x: f32, y: f32, z: f32) { p.m = keep.go(x, y, z) }
 
 /// A plank with a little life in it: random shade.
-priv fn Pen.plank(mut p: Pen, mut r: sim.Rng, hex: u32, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32) {
+pub fn Pen.plank(mut p: Pen, mut r: sim.Rng, hex: u32, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32) {
     p.paint(hex, 0.86)
     let k = r.range(0.78, 1.16)
     p.r *= k
     p.g *= k
     p.b *= k
+    p.wooden((x1 - x0).abs(), y1 - y0, (z1 - z0).abs())
     p.slab(x0, y0, z0, x1, y1, z1, 0.02)
+    p.stuff = 0
 }
 
 /// Crate of planks around a dark core.
@@ -143,7 +145,7 @@ priv fn Pen.sack(mut p: Pen, k: M, x: f32, y: f32, z: f32, yaw: f32, hex: u32) {
     p.m = k
 }
 
-priv fn Pen.lantern(mut p: Pen, k: M, x: f32, y: f32, z: f32) {
+pub fn Pen.lantern(mut p: Pen, k: M, x: f32, y: f32, z: f32) {
     p.go(k, x, y, z)
     p.paint(IRON, 0.5)
     p.tube(0.10, 0.10, 0.03, 8)
@@ -808,6 +810,7 @@ pub fn Pen.prop(mut p: Pen, kind: sim.PropKind) {
             p.paint(BRASS, 0.3)
             p.ball(0.13, 0.13, 0.13, 8, 0.0)
         }
+        .Flume => p.flume()
     }
     p.m = k
 }

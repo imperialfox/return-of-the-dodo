@@ -1,0 +1,113 @@
+/// Powder barrels: scenery until something hits one. A bullet, a flame or another blast lights the powder, it hisses for
+/// a moment, and then it goes off exactly as a thrown tin does. Which ones have gone is part of the raid, and is saved with it.
+namespace sim
+
+/// A barrel of powder, and the number of the solid thing it is.
+@derive(Copy)
+pub struct Keg { pub x: f32, pub z: f32, pub solid: u64 }
+
+/// What a lit barrel is called in the list of things about to go off. The first three are thrown.
+pub const KEG: u32 = 3
+/// Seconds from the hit to the bang, and from one bang to the barrel beside it.
+pub const KEG_FUSE: f32 = 0.6
+const KEG_NEXT: f32 = 0.24
+pub const KEG_R: f32 = 0.38
+
+/// What a raid remembers about barrels, traps and engines, for a save or a recording. May be missing, from before there were any.
+@derive(std.Json)
+pub struct Rig { pub kegs: u32, pub traps: Vec<Trap>, pub steam: f32 }
+
+/// Stand a powder barrel somewhere. At most 32 to a place: there is one bit for each.
+pub fn World.keg(mut w: World, x: f32, z: f32) {
+    w.kegs.push(Keg { x, z, solid: w.solids.len() })
+    w.solids.push(Solid { x, z, hx: 0.0, hz: 0.0, r: KEG_R, h: 0.95 })
+}
+
+/// Take something solid out of the way, for walking, seeing and shooting alike.
+pub fn World.take_away(mut w: World, solid: u64) {
+    let (x, z) = (w.solids[solid].x, w.solids[solid].z)
+    if x > 900.0 { return }
+    // The index still lists it here, but nothing is ever this far out.
+    w.solids[solid].x = 999.0
+    w.solids[solid].z = 999.0
+    w.walk_anew(x, z)
+}
+
+/// Look again at which ground near here can be walked on.
+priv fn World.walk_anew(mut w: World, x: f32, z: f32) {
+    let gx = (x + HALF).to_u64()
+    let gz = (z + HALF).to_u64()
+    for cz in gz - 3..=gz + 3 { for cx in gx - 3..=gx + 3 { w.nav_cell(cx, cz) } }
+}
+
+pub fn Sim.burst(s: Sim, i: u64) -> bool { (s.kegs >> i.to_u32()) & 1 == 1 }
+
+/// Which barrels have already gone, from a save.
+pub fn Sim.set_kegs(mut s: Sim, gone: u32) {
+    s.kegs = 0
+    for i in 0..s.world.kegs.len() { if (gone >> i.to_u32()) & 1 == 1 { s.kegs |= 1u32 << i.to_u32(); s.world.take_away(s.world.kegs[i].solid) } }
+}
+
+/// Stand them all up again, in the test room.
+pub fn Sim.new_kegs(mut s: Sim) {
+    for i in 0..s.world.kegs.len() {
+        let q = s.world.kegs[i]
+        s.world.solids[q.solid].x = q.x
+        s.world.solids[q.solid].z = q.z
+        s.world.walk_anew(q.x, q.z)
+    }
+    s.kegs = 0
+}
+
+/// The barrel standing at this spot, or -1.
+priv fn Sim.keg_at(s: Sim, x: f32, z: f32) -> i32 {
+    for i in 0..s.world.kegs.len() { if !s.burst(i) && dist(s.world.kegs[i].x, s.world.kegs[i].z, x, z) < 0.05 { return i.to_i32() } }
+    -1
+}
+
+/// Set one off, unless it is already hissing.
+pub fn Sim.light_keg(mut s: Sim, i: u64, owner: i32, fuse: f32) {
+    if s.burst(i) { return }
+    let (x, z) = (s.world.kegs[i].x, s.world.kegs[i].z)
+    for q in s.pots { if q.what == KEG && dist(q.x, q.z, x, z) < 0.05 { return } }
+    s.pots.push(Pot { what: KEG, x, z, y: 0.0, vx: 0.0, vz: 0.0, vy: 0.0, fuse, long: fuse, owner, down: true, tx: x, tz: z })
+    s.emit(.Lit, x, z, 0.0, 0.0)
+}
+
+/// Something hot or loud has happened here: light every barrel it reaches.
+pub fn Sim.light_near(mut s: Sim, x: f32, z: f32, r: f32, owner: i32, fuse: f32) {
+    for i in 0..s.world.kegs.len() {
+        let q = s.world.kegs[i]
+        if !s.burst(i) && dist(x, z, q.x, q.z) < r + KEG_R && s.world.sees(x, z, q.x, q.z) { s.light_keg(i, owner, fuse) }
+    }
+}
+
+/// The fuse has burnt down: the barrel is gone, and everything beside it wishes it were.
+pub fn Sim.keg_bang(mut s: Sim, x: f32, z: f32, owner: i32) {
+    let i = s.keg_at(x, z)
+    if i >= 0 { s.kegs |= 1u32 << i.to_u32(); s.world.take_away(s.world.kegs[i.to_u64()].solid) }
+    s.bang(x, z, owner, true)
+}
+
+/// What a blast does to the furniture.
+pub fn Sim.shake_out(mut s: Sim, x: f32, z: f32, owner: i32) {
+    s.light_near(x, z, BLAST_R, owner, KEG_NEXT)
+    s.jolt_traps(x, z)
+}
+
+/// How far along its next step a round meets a powder barrel, and which. A round aimed over low cover still finds one:
+/// it is the barrel that is being aimed at. Nobody hits the one they are crouching behind.
+pub fn Sim.keg_in_way(s: Sim, b: Shot, near: f32) -> (f32, i32) {
+    let best = near + 0.01
+    let who: i32 = -1
+    for i in 0..s.world.kegs.len() {
+        if s.burst(i) { continue }
+        let (cx, cz) = (s.world.kegs[i].x - b.x, s.world.kegs[i].z - b.z)
+        let along = cx * b.dx + cz * b.dz
+        let off = cx * cx + cz * cz - along * along
+        if off > KEG_R * KEG_R { continue }
+        let t = along - (KEG_R * KEG_R - off).sqrt()
+        if t >= 0.0 && t <= best && t >= 1.4 - b.gone { best = t; who = i.to_i32() }
+    }
+    (minf(best, near), who)
+}

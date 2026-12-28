@@ -2,7 +2,7 @@
 /// the tail, so that is where the shape, the contrast and the movement are. Each part is pivoted at its joint, facing +z.
 namespace art
 
-priv const STORM: u32 = 0x435970
+const STORM: u32 = 0x435970
 priv const STORM_TIP: u32 = 0x97b1c6
 priv const INKY: u32 = 0x29374a
 priv const INKY_TIP: u32 = 0x637f99
@@ -12,10 +12,10 @@ priv const CREAMY: u32 = 0xb5a88c
 priv const CREAMY_TIP: u32 = 0xe9dfc8
 priv const BILL: u32 = 0xf6c445
 priv const BILL_TIP: u32 = 0x6e3520
-priv const SHANK: u32 = 0xf59a2a
+const SHANK: u32 = 0xf59a2a
 
 /// A blend of two colours, kept as light.
-priv fn Pen.blend(mut p: Pen, a: u32, b: u32, t: f32) {
+fn Pen.blend(mut p: Pen, a: u32, b: u32, t: f32) {
     p.ink(a)
     let (r, g, l) = (p.r, p.g, p.b)
     p.ink(b)
@@ -27,7 +27,7 @@ priv fn Pen.blend(mut p: Pen, a: u32, b: u32, t: f32) {
 /// One round-ended feather lying along +z, its root at the pen, its face towards +y. Dark at the root and pale at
 /// the edge, so that a coat of them shows as scallops even from far off.
 /// Its end is loose: below nothing, `wind` says how far it stirs (`place` in web/shaders.js).
-priv fn Pen.feather(mut p: Pen, w: f32, l: f32, lift: f32, root: u32, tip: u32) {
+fn Pen.feather(mut p: Pen, w: f32, l: f32, lift: f32, root: u32, tip: u32) {
     let rows: [(f32, f32, f32); 5] = [(0.0, 0.30, 0.0), (0.38, 0.50, 0.10), (0.72, 0.44, 0.45), (0.92, 0.24, 0.92), (1.0, 0.0, 1.0)]
     let base = p.base()
     for q in rows {
@@ -50,11 +50,11 @@ priv fn Pen.feather(mut p: Pen, w: f32, l: f32, lift: f32, root: u32, tip: u32) 
 
 /// Which feathers grow where.
 @derive(Copy)
-priv enum Patch { Body, Hood, Leg }
+enum Patch { Body, Hood, Leg }
 
 /// Rows of feathers over an ellipsoid, lying from the front pole to the back one, each row half a step round from the last.
 /// `t0..t1` is how far from the front they begin and end, in radians.
-priv fn Pen.coat(mut p: Pen, rx: f32, ry: f32, rz: f32, rows: u32, size: f32, t0: f32, t1: f32, patch: Patch) {
+fn Pen.coat(mut p: Pen, rx: f32, ry: f32, rz: f32, rows: u32, size: f32, t0: f32, t1: f32, patch: Patch) {
     let k = p.m
     let r = sim.Rng.new(rows.to_u64() * 31 + 5)
     for j in 0..rows {
@@ -224,8 +224,14 @@ pub fn Pen.dodo_wing(mut p: Pen) {
     p.blend(STORM, STORM_TIP, 0.35)
     p.m = k.go(0.0, 0.015, 0.0)
     p.ball(0.088, 0.085, 0.115, 12, 0.0)
+    p.wing_feathers(k, 4)
+    p.m = k
+}
+
+/// The lowest `rows` ranks of them, on both faces of the wing.
+pub fn Pen.wing_feathers(mut p: Pen, k: M, rows: u32) {
     for s in [-1.0f32, 1.0] {
-        for row in 0..4u32 {
+        for row in 0..rows {
             let n: u32 = if row == 0 { 5 } else { 4 }
             for i in 0..n {
                 let f = (i.to_f32() + 0.5) / n.to_f32() - 0.5

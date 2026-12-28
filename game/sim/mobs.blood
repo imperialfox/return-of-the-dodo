@@ -512,6 +512,31 @@ pub fn Sim.boar(mut s: Sim, i: u64, dt: f32) {
     if s.travel(i, if s.mobs[i].cool > 0.0 { b.walk * 1.4 } else { b.run }, dt) && !s.mobs[i].sees { s.turn_mood(i, .Search); s.mobs[i].notice = 0.6 }
 }
 
+/// How often a charge that lands stuns, for how many seconds, and for how long after that it cannot happen again,
+/// so that several bailiffs cannot hold a dodo still between them.
+pub const STUN_CHANCE: f32 = 0.4
+pub const STUN: f32 = 0.45
+pub const STUN_REST: f32 = 6.0
+
+/// Is the dodo seeing stars? Its feet will not move, but it can still aim and shoot.
+pub fn Sim.stunned(s: Sim) -> bool { s.stun > STUN_REST }
+
+/// A charge has just landed on the dodo.
+priv fn Sim.knock(mut s: Sim) {
+    if s.stun > 0.0 || s.phase != .Raid || s.down > 0.0 || s.me.dead { return }
+    if s.rng.chance(STUN_CHANCE) { s.stun = STUN_REST + STUN; s.me.sprint = false }
+}
+
+/// All a stunned dodo can do: everything that needs no feet.
+pub fn rooted(want: Intent) -> Intent {
+    let w = want
+    w.mx = 0.0
+    w.mz = 0.0
+    w.sprint = false
+    w.dodge = false
+    w
+}
+
 pub fn Sim.charge(mut s: Sim, i: u64, dt: f32) {
     let vx = s.mobs[i].gx
     let vz = s.mobs[i].gz
@@ -530,6 +555,7 @@ pub fn Sim.charge(mut s: Sim, i: u64, dt: f32) {
         s.harm(breed(s.mobs[i].kind).harm, if chief { "The Chief Bailiff at speed" } else { "A bailiff at speed" }, vx, vz, false)
         s.me.vx += vx * 9.0
         s.me.vz += vz * 9.0
+        s.knock()
         if s.phase != .Raid && s.seats.len() == 0 { return }
     }
     if along < speed * dt * 0.35 && s.mobs[i].t > 0.1 {
@@ -549,12 +575,23 @@ pub fn Sim.charge(mut s: Sim, i: u64, dt: f32) {
     }
 }
 
-pub fn Sim.hit_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, dz: f32) {
+pub fn Sim.hit_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, dz: f32) { s.strike_mob(i, dmg, pen, crit, false, dx, dz) }
+
+/// The same from the dodo's own gun, beak or bat, which in the mill is now and then lucky.
+pub fn Sim.try_luck(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, dz: f32) {
     if s.mobs[i].mood == .Dead { return }
+    let luck = s.lucky(dmg)
+    s.strike_mob(i, dmg, pen, crit, luck, dx, dz)
+}
+
+priv fn Sim.strike_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, aimed: bool, luck: bool, dx: f32, dz: f32) {
+    if s.mobs[i].mood == .Dead { return }
+    let crit = aimed || luck
     let b = breed(s.mobs[i].kind)
     // A dazed boar shows its soft side.
     let ac = if s.mobs[i].mood == .Dazed { 0u32 } else { b.armour }
-    let d = dmg * soak(ac, pen) * (if crit { 1.75 } else { 1.0 })
+    let d = dmg * soak(ac, pen) * (if aimed { 1.75 } else { 1.0 })
+    if luck { d = s.luck_on(i, d) }
     if s.sure() { d = if is_boss(s.mobs[i].kind) { d * 2.5 } else { maxf(d, s.mobs[i].hp) } }
     let was = s.mobs[i].hp
     s.mobs[i].hp -= d
@@ -563,10 +600,10 @@ pub fn Sim.hit_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, 
     let q = s.world.slide(p2(s.mobs[i].x, s.mobs[i].z), dx * minf(d * 0.006, 0.3), dz * minf(d * 0.006, 0.3), 0.35)
     s.mobs[i].x = q.x
     s.mobs[i].z = q.z
-    s.emit(if crit { .Crit } else { .HitMob }, q.x, q.z, d, yaw_of(dx, dz))
+    s.emit(if crit { .Crit } else { .HitMob }, q.x, q.z, d, yaw_of(dx, dz) + (if luck { LUCKY_TURNS } else { 0.0 }))
     if s.mobs[i].hp <= 0.0 { s.fell(i, dx, dz); return }
     let full = s.full_hp(s.mobs[i].kind)
-    if s.mobs[i].kind == CHIEF && was >= full * 0.5 && s.mobs[i].hp < full * 0.5 && s.mobs[i].hp > 0.0 { s.whistle(i) }
+    if s.mobs[i].kind == CHIEF && was >= full * 0.5 && s.mobs[i].hp < full * 0.5 && s.mobs[i].hp > 0.0 { if s.horde.len() == 0 || s.horde[0].round >= WHISTLE_FROM { s.whistle(i) } }
     let mood = s.mobs[i].mood
     if mood == .Flee { return }
     // Asked once, as the wound is taken, so nobody dithers.
@@ -768,6 +805,8 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                     if t >= 0.0 && (who < 0 || t < near) { near = t; who = i.to_i64() }
                 }
             }
+            let (to, keg) = s.keg_in_way(b, near)
+            if keg >= 0 { near = to; who = -1 }
             let hx = b.x + b.dx * near
             let hz = b.z + b.dz * near
             // Damage holds to effective range, then fades.
@@ -778,7 +817,7 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                     if friend { s.harm_friend(who.to_u64(), b.dmg * fade, "A friend's bullet", hx, hz, b.dx, b.dz); if !s.any_live() { return } }
                     // A steady shot through the middle counts double-ish: precision over volume.
                     else {
-                        s.hit_mob(who.to_u64(), b.dmg * fade, b.pen, b.steady && off < 0.13, b.dx, b.dz)
+                        s.try_luck(who.to_u64(), b.dmg * fade, b.pen, b.steady && off < 0.13, b.dx, b.dz)
                         // Killed by it: off their feet, and further from a gun that kicks.
                         let gun = s.held().id
                         s.hurl(who.to_u64(), b.dx, b.dz, 0.8 + (if is_gun(gun) { gun_of(gun).shove * 0.45 } else { 0.0 }))
@@ -796,7 +835,11 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 if b.through == 0 { b.dmg *= 0.5 }
                 continue
             }
-            if stop < len - 0.0001 {
+            if keg >= 0 {
+                done = true
+                s.emit(.Impact, hx, hz, 0.0, yaw_of(-b.dx, -b.dz))
+                s.light_keg(keg.to_u64(), b.owner, KEG_FUSE)
+            } else if stop < len - 0.0001 {
                 done = true
                 s.emit(.Impact, hx, hz, 0.0, yaw_of(-b.dx, -b.dz))
             } else if b.left <= len || b.x.abs() > 66.0 || b.z.abs() > 66.0 { done = true }

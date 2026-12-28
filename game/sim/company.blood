@@ -43,7 +43,7 @@ pub struct Guest {
 
 pub fn new_guest(seat: u64) -> Guest { Guest { seat, me: new_player(p2(0.0, 0.0)), pro: new_profile(), tx: 0.0, tz: 0.0, yaw: 0.0, fresh: true } }
 
-/// How this dodo looks to others, in whole numbers: place in centimetres, facing in hundredths, sneaking, gun, vest, hat, pack, and what has been done to the ship.
+/// How this dodo looks to others, in whole numbers: place in centimetres, facing in hundredths, sneaking, gun, vest, hat, pack, what has been done to the ship, clothes and the Nest.
 pub fn Sim.looks(s: Sim) -> Vec<i32> {
     let ship: i32 = 0
     if s.pro.fitted(R_HULL) { ship += 1 }
@@ -51,10 +51,14 @@ pub fn Sim.looks(s: Sim) -> Vec<i32> {
     if s.pro.hopped() { ship += 4 }
     if s.pro.fitted(R_PEND) { ship += 8 }
     if s.pro.been_far() { ship += 16 }
-    [(s.me.x * 100.0).round().to_i32(), (s.me.z * 100.0).round().to_i32(), (wrap_pi(s.me.yaw) * 100.0).round().to_i32(), if s.me.sneak { 1 } else { 0 }, s.held().id.to_i32(), s.pro.worn[2].id.to_i32(), s.pro.worn[3].id.to_i32(), s.pro.worn[4].id.to_i32(), ship]
+    ship += s.pro.levels[3].to_i32() * 32
+    [(s.me.x * 100.0).round().to_i32(), (s.me.z * 100.0).round().to_i32(), (wrap_pi(s.me.yaw) * 100.0).round().to_i32(), if s.me.sneak { 1 } else { 0 }, s.held().id.to_i32(), s.pro.worn[2].id.to_i32(), s.pro.worn[3].id.to_i32(), s.pro.worn[4].id.to_i32(), ship, s.pro.dressed().to_i32()]
 }
 
-pub const LOOKS: u64 = 9
+pub const LOOKS: u64 = 10
+
+/// How far a Nest has been improved, from the number that says what has been done to it. It may come from another machine, so anything odd is the last stage there is.
+pub fn home_stage(done: i32) -> u32 { let n = (done / 32) % 4; if n < 0 { 0 } else if n > 2 { 2 } else { n.to_u32() } }
 
 /// Take in what a friend's copy said. It comes from another machine, so nothing in it is believed that could not be so.
 pub fn Guest.told(mut g: Guest, v: [i32]) {
@@ -72,6 +76,8 @@ pub fn Guest.told(mut g: Guest, v: [i32]) {
     g.pro.worn[2] = if vest >= V_CANE && vest <= V_PLATE { item(vest, 1) } else { EMPTY }
     g.pro.worn[3] = if hat >= H_POT && hat <= H_MORION { item(hat, 1) } else { EMPTY }
     g.pro.worn[4] = if pack >= P_SATCH && pack <= P_FRAME { item(pack, 1) } else { EMPTY }
+    let dress = small(v[9])
+    g.pro.clothes = if dress.to_u64() < OUTFITS.len() { dress } else { O_NONE }
 }
 
 priv fn small(v: i32) -> u32 { if v > 0 && v < 1000 { v.to_u32() } else { 0 } }

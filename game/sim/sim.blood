@@ -8,9 +8,9 @@ pub fn Sim.new(seed: u64) -> Sim {
         world: move w, defs: item_table(), nav: Nav.new(), pro: new_profile(), phase: .Base, t: 0.0, seed,
         rng: Rng.new(seed), hour: 0, me: new_player(at), mobs: [], shots: [], caches: [], events: [], notes: [],
         focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0,
-        tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, last_zone: -1, dirty: true, ticks: 0, god: false, endless: false, pvp: false, past: [], seen: [],
+        tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, kegs: 0, traps: [], steam: COLD, last_zone: -1, dirty: true, ticks: 0, god: false, endless: false, pvp: false, past: [], seen: [],
         pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, swing: 0, swings: 0, span: 0.0, land: 0.0, shoves: [], foe_pot: 0.0, scents: [],
-        seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, lift_who: 0, host_level: 1, host_raids: 0, horde: [],
+        seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, stun: 0.0, lift_who: 0, host_level: 1, host_raids: 0, horde: [],
     }
     move s
 }
@@ -48,6 +48,9 @@ pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.visited = Vec.filled<bool>(16, false)
     s.last_zone = -1
     s.doors = 0
+    s.kegs = 0
+    s.traps.clear()
+    s.steam = COLD
     s.fill_caches()
     s.fill_posts()
     s.fill_vaults()
@@ -83,6 +86,7 @@ priv fn Sim.clear_pots(mut s: Sim) {
     s.swing = 0
     s.swings = 0
     s.land = 0.0
+    s.stun = 0.0
     s.shoves.clear()
     s.foe_pot = 20.0
 }
@@ -100,6 +104,9 @@ pub fn Sim.go_home(mut s: Sim) {
     s.shots.clear()
     s.clear_pots()
     s.caches.clear()
+    s.kegs = 0
+    s.traps.clear()
+    s.steam = COLD
     s.open = -1
     s.exit = -1
     s.hand_back()
@@ -188,7 +195,7 @@ pub fn Sim.fill_posts(mut s: Sim) {
 }
 
 /// What an animal starts with: a gentle raid has weaker staff, a hard one tougher. Bosses take half as much again for each extra dodo.
-pub fn Sim.full_hp(s: Sim, kind: u32) -> f32 { breed(kind).hp * (if s.horde.len() > 0 { toughness(kind, s.horde[0].round) } else { 1.0 }) * (if is_boss(kind) { 1.0 + 0.5 * (s.crew() - 1).to_f32() } else { 1.0 }) * (if s.level() == 0 { 0.8 } else if s.level() == 1 { 1.0 } else { 1.15 }) }
+pub fn Sim.full_hp(s: Sim, kind: u32) -> f32 { breed(kind).hp * (if s.horde.len() > 0 { toughness(s.horde[0].round) * (if is_boss(kind) { boss_share(s.horde[0].round) } else { 1.0 }) } else { 1.0 }) * (if is_boss(kind) { 1.0 + 0.5 * (s.crew() - 1).to_f32() } else { 1.0 }) * (if s.level() == 0 { 0.8 } else if s.level() == 1 { 1.0 } else { 1.15 }) }
 
 pub fn Sim.add_mob(mut s: Sim, kind: u32, x: f32, z: f32, hx: f32, hz: f32, hr: f32, post: u32) {
     let b = breed(kind)
@@ -232,7 +239,7 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         s.sit(i)
         if s.phase == .Won || s.phase == .Lost { continue }
         let want = if i < wants.len() { wants[i] } else { idle_intent() }
-        s.player_tick(if s.down > 0.0 { crawling(want) } else { want }, dt)
+        s.player_tick(if s.down > 0.0 { crawling(want) } else if s.stunned() { rooted(want) } else { want }, dt)
         s.lift_tick(dt)
         if s.phase == .Raid { s.tally.time = s.t }
         if s.ticks % 30 == 0 { s.weigh() }
@@ -246,7 +253,7 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         s.shoves_tick(dt)
         s.anyone()
         s.shots_tick(dt)
-        if s.any_live() { s.anyone(); s.pots_tick(dt) }
+        if s.any_live() { s.anyone(); s.traps_tick(); s.pots_tick(dt) }
         // Weather and ways out belong to the open air.
         if s.any_live() && s.world.outdoors() { s.raid_tick(dt) }
         s.sit(s.home)
@@ -261,7 +268,7 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         s.glean()
         s.find_focus()
         // Looked for again after acting, or the old offer is drawn once more: "Locked" on a door just opened.
-        if i < wants.len() && wants[i].act { s.act(); s.find_focus() }
+        if i < wants.len() && wants[i].act && !s.roping(wants[i]) { s.hurry(); s.act(); s.find_focus() }
     }
     s.sit(s.home)
 }
@@ -296,6 +303,7 @@ pub fn Sim.raid_tick(mut s: Sim, dt: f32) {
     if !s.any_live() { return }
     s.anyone()
 
+    s.works_tick(dt)
     if s.boat < 900.0 {
         let was = s.boat
         s.boat -= dt
@@ -329,6 +337,7 @@ pub fn Sim.exit_ready(s: Sim, i: i32) -> bool {
     match s.world.exits[i.to_u64()].kind {
         0 => s.boat <= 0.0,
         1 => s.burden() <= 0.5,
+        3 => s.steaming(),
         _ => s.paid,
     }
 }
@@ -433,6 +442,12 @@ pub fn Sim.find_focus(mut s: Sim) {
         let d = dist(s.me.x, s.me.z, s.world.doors[i].x, s.world.doors[i].z)
         if !s.is_open(i) && d < best + 0.2 && !s.world.walled(s.me.x, s.me.z, s.world.doors[i].x, s.world.doors[i].z, i.to_i32()) { best = d; s.focus = .Door; s.focus_i = i }
     }
+    let (d, trap) = s.trap_near(best)
+    if trap >= 0 { best = d; s.focus = .Trap; s.focus_i = trap.to_u64() }
+    for i in 0..s.world.engines.len() {
+        let d = dist(s.me.x, s.me.z, s.world.engines[i].x, s.world.engines[i].z)
+        if s.steam > 900.0 && d < best + 0.4 { best = d; s.focus = .Works; s.focus_i = i }
+    }
     if s.exit >= 0 {
         let k = s.world.exits[s.exit.to_u64()].kind
         if k == 0 && s.boat > 900.0 && best > 0.6 { s.focus = .Bell }
@@ -471,6 +486,8 @@ pub fn Sim.act(mut s: Sim) {
             }
         }
         .Door => if s.horde.len() > 0 { s.buy_gate(s.focus_i) } else { s.unlock(s.focus_i) }
+        .Trap => { s.lift_trap(s.focus_i) }
+        .Works => { s.start_works() }
         // Pressing again out of impatience does not start over.
         .Friend => if s.lift <= 0.0 || s.lift_who != s.focus_i { s.lift = 0.001; s.lift_who = s.focus_i }
         // Stations open panels, which belong to the interface. The mill's are shops with no panel.

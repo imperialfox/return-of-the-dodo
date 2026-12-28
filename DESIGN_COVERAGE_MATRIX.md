@@ -32,7 +32,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | A third boss who asks for something else again | The Cartographer: a roof, a hit at the right moment, or nerve | Tested | `tests/cartographer.cjs`, `cartographer_tests.blood`; fairness needs people |
 | A second boss who asks for something else | The Chief Bailiff: use the ground, not only bullets | Tested | `tests/chief.cjs`, `chief_tests.blood`; fairness needs people |
 | Enemies that belong to a place | The Tracker hunts by scent, in the highlands only | Tested | `tests/tracker.cjs`, `tracker_tests.blood`; fairness needs people |
-| Weather that changes how a raid is played | Clear, showers, mist, wind, with a forecast | Tested | `weather_tests.blood`, `tests/weather.cjs`; not heard by anyone |
+| Weather that changes how a raid is played | Clear, showers, mist, wind, with a forecast | Tested | `weather_tests.blood`, `tests/weather.cjs`; rain, frogs and far thunder measured for loudness, not heard by anyone |
 | Base upgrades open options | Four lines, two steps each | Tested | Sim test |
 | Quests teach the game | Fourteen errands in order | Tested in part | First claimed in browser |
 | Work that never runs out | Three small jobs at a time, from 24, on a second page of the errand board; fresh ones after each trip, no clock | Tested | Rules, and mouse, touch and controller in a browser; rewards not yet judged by a person |
@@ -40,7 +40,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Items show why to keep them | "Wanted for" and "Needed to" notes | Built | |
 | Useful friction, not busywork | Search takes time; take all, store all, sort | Tested | Browser |
 | Status always readable | Health, wind, load, clock, rounds, bleeding; health also in the heading of pockets and map, which do not stop the raid | Tested | Browser screens, `design.cjs` pictures |
-| Safe place feels different | Lamplit Nest with its own music | Built | Music unheard |
+| Safe place feels different | Lamplit Nest with its own music, which grows from a scrape in the earth to an island hut as it is improved | Built (`tests/home.cjs`) | Music unheard; level 2 only adds to the hut until there is a grander stage |
 | Difficulty as a contract | Three levels, chosen each trip | Built | Untuned |
 | Strong silhouettes, clear ground | See ART_DIRECTION.md | Built | Screens reviewed |
 | A hero who reads at once whatever it wears | The dodo's plumage, eyes, scarf, springs and gun, rules 11 to 14 | Built | Seen at play distance in five sets of gear, still, walking, running, turning, aiming, firing, dead and in all four rolls, and four in one raid |
@@ -51,6 +51,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Attachments and customisation | Six gun parts in three places, seen on the gun | Tested | `tests/parts.cjs` on three devices; balance untuned |
 | Throwables | Powder, chilli cloud, burning rum, each drawn where it acts; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
 | Achievements | Proof of life: 24 on two pages, no rewards, older saves credited | Tested | `proofs_tests.blood`, `tests/proofs.cjs` on three devices; not judged by a person |
+| Clothes | Seven outfits, four sold and three earned by proofs, looks only | Tested | `clothes_tests.blood`, `tests/glass.cjs` on three devices; not judged by a person |
 | Melee weapons | Five things to hit people with, in a place of their own, on the Peck key | Tested | `melee_tests.blood`, `tests/melee.cjs` on three devices, robots; not judged by a person |
 | Food and drink | Tea and coconuts for wind, meals for slow health, and a light penalty for neither | Tested | `food_tests.blood`, `tests/food.cjs` on three devices, robots; not judged by a person |
 | Recorded gunfire | One recording per gun by default, with a switch to the game's own in Settings | Tested | `tests/guns.cjs`; levels measured, not judged by ear |
@@ -62,6 +63,9 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Watching trips again | The last twelve, whole, with jumps; also from a file. Owner's copy only | Tested | `tests/shelf.cjs` on three devices |
 | Kept moments | Eight, and one more for where you went back from. Owner's copy only | Tested | `tests/shelf.cjs` |
 | A record of balance | How each trip ended, where, with what, and what it was worth, in the page's database and added up in the game | Tested | `tests/shelf.cjs`; no real trips in it yet |
+| Powder barrels | Red barrels on both islands that go off when shot, burnt or blasted, one lighting the next | Tested | `kegs_tests.blood`, `tests/traps.cjs` on three devices; how many and where not judged by a person |
+| Boobytraps | A rope and a tin, jar or bottle, from the hand or the pockets, taken up again if unused | Tested | `kegs_tests.blood` (staff, friends, PvP), `tests/traps.cjs` on three devices |
+| Engines | The mill's opens a strongroom, the sawmill's fills a fourth way out; loud, one per island | Tested | `kegs_tests.blood`, `tests/traps.cjs`, `tests/highlands.cjs` on three devices |
 | Horde mode | Ten shifts or endless in a mill of its own: gates, guns, an engine, teas, a bench, eggs, a new enemy | Tested | `horde_tests.blood`, `tests/horde.cjs` on three devices, a scripted player that lasts 4 to 7 shifts; one player only, not judged by a person |
 | Test room shortcuts | Every named place, both bosses, weather, light, slow and stopped time | Tested | `tests/lab.cjs` on three devices, `lab_tests.blood` |
 | Live readout | Frame rate, longest wait, device, what is held, press to picture, a friend's delay | Tested | `tests/tape.cjs`; the friend's delay waits for co-op to provide it |
