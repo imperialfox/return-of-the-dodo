@@ -123,8 +123,9 @@ priv fn Sim.blow(mut s: Sim, id: u32) {
     }
     for i in 0..(if s.pvp { s.seats.len() } else { 0u64 }) {
         if i == s.at || !s.up(i) { continue }
-        let p = s.spot(i)
-        if !s.within(m, p.x, p.z, 0.17) { continue }
+        // Where whoever swings saw them, as with a shot, and not in the safe part of a roll.
+        let p = s.seen_by(s.at, i)
+        if p.safe || !s.within(m, p.x, p.z, 0.17) { continue }
         let d = dist(s.me.x, s.me.z, p.x, p.z) - 0.17
         if m.sweep { hit.push(1000 + i) } else if d < near { near = d; hit.clear(); hit.push(1000 + i) }
     }
@@ -133,7 +134,7 @@ priv fn Sim.blow(mut s: Sim, id: u32) {
     if !s.endless { if id == C_BOTTLE { s.break_bottle() } else { s.pro.worn[LOOP].cond = maxf(it.cond - 0.006, 0.05) } }
     let me = s.mark()
     for h in hit {
-        let p = if h >= 1000 { s.spot(h - 1000) } else { p2(s.mobs[h].x, s.mobs[h].z) }
+        let p = if h >= 1000 { let was = s.seen_by(s.at, h - 1000); p2(was.x, was.z) } else { p2(s.mobs[h].x, s.mobs[h].z) }
         let d = maxf(dist(s.me.x, s.me.z, p.x, p.z), 0.05)
         // Mostly away from the dodo, partly the way it was facing.
         let yaw = yaw_of((p.x - s.me.x) / d + s.me.yaw.sin() * 0.5, (p.z - s.me.z) / d + s.me.yaw.cos() * 0.5)
@@ -145,7 +146,7 @@ priv fn Sim.blow(mut s: Sim, id: u32) {
         }
         if h >= 1000 {
             let i = h - 1000
-            s.harm_friend(i, dmg, "A friend's ${s.defs[id.to_u64()].name.lower()}", dx, dz)
+            s.harm_friend(i, dmg, "A friend's ${s.defs[id.to_u64()].name.lower()}", p.x, p.z, dx, dz)
             if !s.any_live() { return }
             // Nothing knocks back a dodo that rolled out of the way, or one on the ground.
             if s.up(i) && !s.rolling(i) { s.shoves.push(Shove { who: -1 - i.to_i32(), dx, dz, far: m.shove * 0.6 }) }
