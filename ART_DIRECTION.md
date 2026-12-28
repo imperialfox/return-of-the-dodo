@@ -4,7 +4,7 @@
 
 1. **Silhouette first.** The dodo is a storm-blue teardrop with a cream belly, a white fountain of a tail, a bright scarf and a big yellow beak with a dark hook. Clerks are thin and green, macaques low and quick, bailiffs wide, the Factor tall, the Chief Bailiff half as big again as a bailiff, in a top hat and a red sash with brass seals. Each must read at 40 pixels.
 2. **Ground says where you can go.** Laterite red is road, green is cover-poor open land, pale is sand, striped gold is cane that hides you, black basalt is the edge of the world.
-3. **Light tells the story.** The Nest is lamplight on dark. Outside is low sun, a cool shadow, and a cyclone that turns everything violet. A shower greys the sun and wets the ground, and mist takes the sun away and closes in, but neither goes violet: that colour means leave.
+3. **Light tells the story.** The Nest is lamplight on dark. Outside is low sun, a cool shadow, and a cyclone that turns everything violet. A shower greys the sun and wets the ground, and mist takes the sun away and closes in, but neither goes violet: that colour means leave. Rain is seen landing: drops fall to a spot in the world and splash there, in a crown on earth, in rings on water, in beads on a roof, and never in the room the dodo is in.
 4. **What you cannot see is dark, not hidden.** You keep the ground and lose the people.
 5. **Interface:** ink green panels, cream text, gold for choice, leaf for good, red for harm. Lilita One for titles and numbers, Barlow Semi Condensed for reading.
 6. **Health is never hidden while the raid is running.** Any panel that does not stop time (pockets, searching, the map) leaves the health corner, the clock and every warning on show (`App.live_hud`).

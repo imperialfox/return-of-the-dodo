@@ -80,3 +80,20 @@ test "the cyclone ends every other weather" {
         assert s.mist() == 0.0 && s.gale() == 0.0 && s.rain() == 1.0
     }
 }
+
+test "the ground is fresh only once a shower has passed" {
+    let s = out_in(2)
+    let best: f32 = 0.0
+    let first: f32 = -1.0
+    for i in 0..210u32 {
+        s.t = i.to_f32()
+        let f = s.rained()
+        if s.rain() > 0.1 { assert f < 0.4 }
+        if f > 0.1 && first < 0.0 { first = s.t }
+        best = maxf(best, f)
+    }
+    assert best > 0.9 && first > 100.0
+    let q = out_in(1)
+    q.t = 130.0
+    assert q.rained() == 0.0
+}

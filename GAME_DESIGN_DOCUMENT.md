@@ -109,7 +109,7 @@ Every raid has one kind of weather, told truthfully at the hatch and shown besid
 | Mist | The staff see 40 % less far, and nobody, staff or dodo, sees anyone beyond 12 m | Go round, get close, forget long shots |
 | Wind | Sounds carry half as far again to the east and half as far to the west | Come at them from the east |
 
-The first raids are clear, showers, mist, clear and wind. After that it is clear on four days in ten and each other kind on two. It follows from the number of raids, so closing and opening the hatch does not change it and saves need no new field.
+The first raids are clear, showers, mist, clear and wind. After that it is clear on four days in ten and each other kind on two. The weather follows from the number of raids, so closing and opening the hatch does not change it and saves need no new field. Frogs call for a minute or so after a shower, and thunder rolls far off during showers and from 90 seconds before the wind turns; both are only for the ear and change no rule.
 
 ## Proof of life
 Twenty-four things an extinct dodo could not have done, on a list opened from the pause and from the bed. Twelve are about getting home and twelve about the staff and the Nest. They pay nothing: a reward would make a list of chores, and would upset the prices. Each asks for something the game already has and a player might never try, such as leaving by the narrow way, finishing a trip without a fight, or letting the Cartographer hit his own people. Rules and words: `game/sim/proofs.blood`.

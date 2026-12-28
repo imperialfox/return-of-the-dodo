@@ -112,10 +112,11 @@ export class Game {
   /** Everything the renderer needs for the frame just built. */
   picture() {
     const inst = this.floats('inst', 1, 40000), dust = this.floats('dust', 2, 8000), lamps = this.floats('lamps', 4, 64), rays = this.floats('rays', 5, 1024), frame = this.floats('frame', 0, 96), runs = this.words('runs', 0, 2048);
+    this.floats('rain', 14, 12);
     const v = (n, T) => this.buf(n, 1, T).view;
     const f = v('frame', Float32Array).subarray(0, 96);
     const home = f[59] > 0.5;
-    return { inst: v('inst', Float32Array), instCount: inst.n, dust: v('dust', Float32Array), dustCount: dust.n, lamps: v('lamps', Float32Array), lampCount: Math.min(lamps.n, 64), rays: v('rays', Float32Array).subarray(0, 1024), frame: f, runs: v('runs', Uint32Array), runCount: runs.n, home, map: Math.round(f[83]), world: 200 + 50 * Math.round(f[83]) };
+    return { inst: v('inst', Float32Array), instCount: inst.n, dust: v('dust', Float32Array), dustCount: dust.n, rain: v('rain', Float32Array).subarray(0, 12), lamps: v('lamps', Float32Array), lampCount: Math.min(lamps.n, 64), rays: v('rays', Float32Array).subarray(0, 1024), frame: f, runs: v('runs', Uint32Array), runCount: runs.n, home, map: Math.round(f[83]), world: 200 + 50 * Math.round(f[83]) };
   }
 }
 
@@ -131,7 +132,7 @@ export async function furnish(game, r, note = async () => {}) {
   for (let i = 200; i < 240; i++) ids.push(i);
   for (let i = 300; i < 305; i++) ids.push(i); // the test room
   for (let i = 350; i < 376; i++) ids.push(i); // the highlands
-  const total = ids.length + 5;
+  const total = ids.length + 7;
   let done = 0;
   for (const id of ids) {
     const m = game.mesh(id);
@@ -139,8 +140,9 @@ export async function furnish(game, r, note = async () => {}) {
     await note(++done, total);
   }
   r.noise = r.image(game.paint(1), 256, 256, true); await note(++done, total);
-  r.lands = {}; r.maps = {}; // by map number
-  for (const [map, splat, chart] of [[0, 0, 2], [3, 3, 4]]) {
+  r.lands = {}; r.maps = {}; r.covers = {}; // by map number
+  for (const [map, splat, chart, cover] of [[0, 0, 2, 5], [3, 3, 4, 6]]) {
+    r.covers[map] = r.texture(256, 256, r.gl.RGBA8, r.gl.RGBA, r.gl.UNSIGNED_BYTE, r.gl.NEAREST, game.paint(cover)); await note(++done, total);
     r.lands[map] = r.image(game.paint(splat), 512, 512, false); await note(++done, total);
     r.maps[map] = r.image(game.paint(chart), 512, 512, false); await note(++done, total);
   }

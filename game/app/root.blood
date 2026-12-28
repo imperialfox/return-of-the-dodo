@@ -18,11 +18,11 @@ pub fn dodo_mesh(h: u64, id: u32) -> u32 {
     n
 }
 
-/// Build a texture's bytes: 0 the coast's ground map, 1 noise, 2 the coast's drawn map, 3 and 4 the same two for the highlands.
+/// Build a texture's bytes: 0 the coast's ground map, 1 noise, 2 the coast's drawn map, 3 and 4 the same two for the highlands, 5 and 6 what rain lands on, on the coast and in the highlands.
 @export("dodo_paint")
 pub fn dodo_paint(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    a.bytes = if what == 0 { art.splat(sim.island()) } else if what == 1 { art.noise() } else if what == 2 { art.chart(sim.island()) } else if what == 3 { art.splat(sim.highlands()) } else { art.chart(sim.highlands()) }
+    a.bytes = if what == 0 { art.splat(sim.island()) } else if what == 1 { art.noise() } else if what == 2 { art.chart(sim.island()) } else if what == 3 { art.splat(sim.highlands()) } else if what == 5 { art.cover(sim.island()) } else if what == 6 { art.cover(sim.highlands()) } else { art.chart(sim.highlands()) }
     let n = a.bytes.len().to_u32()
     std.hot.box_put<App>(h, move a)
     n
@@ -282,6 +282,7 @@ pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
         11 => pour(a.field(), mut out),
         12 => pour(a.sense(), mut out),
         13 => { let v: Vec<f32> = []; for m in a.scene.mates { v.push(m.x); v.push(m.z); v.push(m.yaw) }; pour(v, mut out) }
+        14 => pour(a.scene.rain, mut out),
         _ => 0u32,
     }
     std.hot.box_put<App>(h, move a)
