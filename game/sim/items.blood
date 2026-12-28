@@ -3,7 +3,7 @@
 namespace sim
 
 @derive(Copy, Eq)
-pub enum Kind { None, Gun, Ammo, Med, Vest, Helm, Pack, Part, Trade, Cash, Quest, Pot, Fit, Key, Food, Melee }
+pub enum Kind { None, Gun, Ammo, Med, Vest, Helm, Pack, Part, Trade, Cash, Quest, Pot, Fit, Key, Food, Melee, Case }
 
 pub struct ItemDef {
     pub name: str
@@ -14,7 +14,7 @@ pub struct ItemDef {
     pub stack: u32
     pub rarity: u8
     /// Meaning depends on `kind`: gun row, ammo calibre, armour class, pack slots, health given, thrown kind, place on a gun.
-    /// For food, health given back slowly. For melee, its row in `MELEES`.
+    /// For food, health given back slowly. For melee, its row in `MELEES`. For a case, what it is for: see cases.blood.
     pub a: u32
     /// Ammo penetration, 1 when a med stops bleeding, or seconds of easy wind from a drink.
     pub b: u32
@@ -87,7 +87,11 @@ pub const C_CUTLASS: u32 = 55
 pub const C_BAT: u32 = 56
 pub const C_OAR: u32 = 57
 pub const C_BOTTLE: u32 = 58
-pub const ITEM_COUNT: u32 = 59
+/// Things that stay in the stash and make room there: see cases.blood.
+pub const O_CRATE: u32 = 59
+pub const O_CHEST: u32 = 60
+pub const O_HOOKS: u32 = 61
+pub const ITEM_COUNT: u32 = 62
 
 pub fn item_table() -> Vec<ItemDef> {
     [
@@ -150,6 +154,9 @@ pub fn item_table() -> Vec<ItemDef> {
         row("Baseball bat", "Nobody on the island knows the rules. You know the important one.", .Melee, 1.0, 240, 1, 2, 2, 0),
         row("Ship's oar", "Half of what you need to leave by boat.", .Melee, 2.8, 130, 1, 1, 3, 0),
         row("Rum bottle", "One mouthful left, and it is not for you.", .Melee, 0.6, 18, 3, 0, 4, 0),
+        row("Rounds crate", "Stencilled \"Property of the Company\". The stencil is out of date.", .Case, 6.0, 240, 1, 1, 0, 0),
+        row("Medicine chest", "Ship's issue. Every drawer is labelled, and every label says rum.", .Case, 4.0, 210, 1, 1, 1, 0),
+        row("Key hooks", "A plank with nails in it. Each nail is marked \"Not yours\".", .Case, 1.5, 150, 1, 1, 2, 0),
     ]
 }
 
@@ -251,10 +258,11 @@ pub fn bag_take(mut b: Vec<Item>, id: u32, want: u32) -> u32 {
 }
 
 /// Stack then fill empty slots; answers what did not fit.
-pub fn bag_add(defs: [ItemDef], mut b: Vec<Item>, it: Item) -> Item {
-    if it.id == 0 { return EMPTY }
+pub fn bag_add(defs: [ItemDef], mut b: Vec<Item>, it: Item) -> Item { if it.id == 0 { EMPTY } else { bag_pile(mut b, it, defs[it.id.to_u64()].stack) } }
+
+/// The same, with so many to a slot.
+pub fn bag_pile(mut b: Vec<Item>, it: Item, cap: u32) -> Item {
     let left = it
-    let cap = defs[it.id.to_u64()].stack
     if cap > 1 {
         for i in 0..b.len() {
             if left.n > 0 && b[i].id == it.id && b[i].n < cap {
@@ -288,18 +296,6 @@ pub fn bag_fits(defs: [ItemDef], b: [Item], it: Item) -> bool {
 pub fn among(ids: [u32], id: u32) -> bool {
     for k in ids { if k == id { return true } }
     false
-}
-
-/// Sort by kind, then id, merging stacks.
-pub fn bag_sort(defs: [ItemDef], mut b: Vec<Item>, first: [u32]) {
-    let out = bag(b.len())
-    for early in [true, false] {
-        for id in 1..ITEM_COUNT {
-            if among(first, id) != early { continue }
-            for i in 0..b.len() { if b[i].id == id { let _ = bag_add(defs, mut out, b[i]) } }
-        }
-    }
-    for i in 0..b.len() { b[i] = out[i] }
 }
 
 pub fn sale_value(defs: [ItemDef], it: Item) -> u32 {
