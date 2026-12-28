@@ -617,3 +617,38 @@ test "every step the route finder allows can be walked, slants and all" {
         }
     }
 }
+
+test "a Tracker that sees the dodo across the river comes round by the bridge" {
+    for z in [-21.66f32, 7.59, 11.1] {
+        let s = over_the_river(z)
+        let m = s.mobs[0].clone()
+        s.mobs.clear()
+        s.add_mob(TRACKER, m.x, z, m.x, z, 1.0, 0)
+        s.mobs[0].yaw = m.yaw
+        s.mobs[0].mood = .Combat
+        s.mobs[0].notice = 1.0
+        s.mobs[0].lx = s.me.x
+        s.mobs[0].lz = z
+        let near: f32 = 99.0
+        for _i in 0..1800u64 { s.me.hp = 100.0; s.tick(idle_intent()); near = minf(near, dist(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z)) }
+        assert near < 2.5
+    }
+}
+
+test "two clerks who meet in a doorway get past each other" {
+    let s = Sim.new(1)
+    s.deploy(3)
+    s.mobs.clear()
+    s.add_mob(CLERK, 40.5, 18.6, 40.5, 18.6, 1.0, 0)
+    s.add_mob(CLERK, 40.5, 22.4, 40.5, 22.4, 1.0, 1)
+    s.head_for(0, 40.5, 22.4)
+    s.head_for(1, 40.5, 18.6)
+    let a = false
+    let b = false
+    for _i in 0..480u64 {
+        s.tick(idle_intent())
+        if s.mobs[0].z > 21.6 { a = true }
+        if s.mobs[1].z < 19.4 { b = true }
+    }
+    assert a && b
+}
