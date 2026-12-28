@@ -46,7 +46,7 @@ export class Post {
     if (this.raid || !this.note) return;
     const all = this.waiting(), me = all.findIndex((q) => q.id === this.me);
     const odd = [...this.peers.values()].some((q) => q.note?.p && q.note.b !== this.build);
-    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : odd ? 3 : 1, me: Math.max(0, me), seats: all.map((q) => ({ name: String(q.n).slice(0, 40) })) });
+    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : odd ? 3 : 1, me: Math.max(0, me), code: '', seats: all.map((q) => ({ name: String(q.n).slice(0, 40) })) });
   }
 
   look(peers) {

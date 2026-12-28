@@ -5,6 +5,7 @@ import { makeFont } from './font.js';
 import { Input, FLOATS, WORDS } from './input.js';
 import { Sound } from './audio.js';
 import { Post } from './post.js';
+import { Wire } from './wire.js';
 import { Gauge } from './gauge.js';
 import { Store, download, pickFile } from './store.js';
 
@@ -64,10 +65,14 @@ class Host {
   /** Can other players be reached from this page? Only then does the game offer it. */
   async reach() {
     const room = await window.claude?.use?.('room').catch(() => null);
-    if (!room) return;
+    const relay = window.dodoRelay ?? document.querySelector('meta[name=relay]')?.content;
+    if (!room && !relay) return;
     const build = await fetch(new URL('dodo.wasm', document.baseURI)).then((r) => r.arrayBuffer()).then((b) => crypto.subtle.digest('SHA-256', b)).then((d) => Array.from(new Uint8Array(d).slice(0, 4), (v) => v.toString(16).padStart(2, '0')).join(''));
-    this.post = new Post(room, { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), show: (l) => this.give(3, JSON.stringify(l)), begin: (seed, home, crew) => this.g.setOut(seed, home, crew) }, build);
+    const host = { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), show: (l) => this.give(3, JSON.stringify(l)), begin: (...a) => this.g.setOut(...a) };
+    this.post = room ? new Post(room, host, build) : new Wire(relay, host, build);
     this.input.linked = true;
+    this.post.find?.();
+    if (this.post.invited) this.say(6);
   }
 
   watch() {
@@ -112,6 +117,7 @@ class Host {
     if (asks & 64) this.post?.open();
     if (asks & 128) this.post?.go();
     if (asks & 256) this.post?.close();
+    if (asks & 512) navigator.clipboard?.writeText(this.post.link()).catch(() => {});
     if (asks & 32) { this.rung = this.stuck = this.before = this.fell = 0; this.times = []; this.settled = false; this.fast = this.quick > 7; }
   }
 

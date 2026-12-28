@@ -6,12 +6,13 @@ pub fn App.tell(mut a: App, o: sim.Order) {
     if a.together() { a.orders.push(o) } else { let _ = a.sim.obey(o) }
 }
 
-/// Start a raid with others. Every copy gives the same seed and the same profiles; only `home` differs.
-pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], names: [str], home: u64) {
+/// Start a raid with others, or `again` come back into one: then it stands still until everything so far has been told. Every copy gives the same seed and the same profiles; only `home` differs.
+pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], names: [str], home: u64, again: bool) {
     a.leave_lab()
     a.sim.deploy_crew(seed, crew, home)
     a.party.clear()
     a.party.push(sim.new_party(a.sim.clone()))
+    a.party[0].hold = again
     a.names.clear()
     for n in names { a.names.push(n.clone()) }
     a.orders.clear()
@@ -47,6 +48,8 @@ pub fn App.catch_up(mut a: App) {
     a.party[0].events.clear()
     for n in a.party[0].notes { a.sim.notes.push(n.clone()) }
     a.party[0].notes.clear()
+    // Coming back is no time to hear an hour of gunfire at once.
+    if a.party[0].hold { a.sim.events.clear(); a.sim.notes.clear(); a.orders.clear() }
     a.hear()
 }
 
@@ -87,6 +90,11 @@ pub fn App.friends(mut a: App) {
 pub fn App.crew_state(mut a: App) {
     if !a.together() { return }
     let (w, h) = (a.ui.w, a.ui.h)
+    if a.party[0].hold {
+        a.ui.fill(rect(w * 0.5 - 170.0, h * 0.42, 340.0, 44.0), INK, 0.86, 12.0)
+        a.ui.text(HEAD, 22.0, w * 0.5, h * 0.42 + 22.0, "Finding your way back", CREAM, 1.0, .Mid)
+        return
+    }
     if a.sim.down > 0.0 {
         let left = (a.sim.down + 0.99).to_u32()
         a.ui.label(HEAD, if a.ui.small { 26.0 } else { 36.0 }, w * 0.5, h * 0.28, "Down", RED, 1.0, .Mid)

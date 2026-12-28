@@ -104,6 +104,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
 pub fn dodo_say(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
     let lines: [str; 6] = ["The save was damaged beyond reading. A new dodo it is.", "The last save was damaged. The one before it is fine.", "Copy loaded.", "That file is not a dodo, or not a whole one.", "This browser will not let the game save. Keep a copy from the Nest.", "In Safari, use Share, then Add to Home Screen, to play full screen."]
+    // Somebody followed an invitation.
+    if what == 6 { let back = a.screen; a.find_crew(back) }
     if what < 6 { let text: str = lines[what.to_u64()].clone(); a.toasts.push(Toast { text: move text, t: 0.0 }) }
     std.hot.box_put<App>(h, move a)
     1
@@ -124,15 +126,15 @@ priv fn tidy(name: str) -> str {
 
 /// Start a shared raid: the seed, which dodo is this one, and everybody's name and profile as a JSON list. Answers 1 if it began.
 @export("dodo_set_out")
-pub fn dodo_set_out(h: u64, lo: u32, hi: u32, home: u32, data: [u8]) -> u32 {
+pub fn dodo_set_out(h: u64, lo: u32, hi: u32, home: u32, again: u32, data: [u8]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
     let who = std.json.decode<Vec<Guest>>(std.text.from_utf8_lossy(data)) catch { _ => [] }
     let crew: Vec<sim.Profile> = []
     let names: Vec<str> = []
     for g in who { crew.push(g.pro.clone()); names.push(tidy(g.name)) }
-    let ok = crew.len() > 1 && crew.len() <= sim.CREW && home.to_u64() < crew.len() && a.sim.phase == .Base
+    let ok = crew.len() > 1 && crew.len() <= sim.CREW && home.to_u64() < crew.len() && (again == 1 || a.sim.phase == .Base)
     for p in crew { if !p.sound() { ok = false } }
-    if ok { a.has_save = true; a.set_out((hi.to_u64() << 32) | lo.to_u64(), crew, names, home.to_u64()) }
+    if ok { a.has_save = true; a.set_out((hi.to_u64() << 32) | lo.to_u64(), crew, names, home.to_u64(), again == 1) }
     std.hot.box_put<App>(h, move a)
     if ok { 1 } else { 0 }
 }
@@ -160,6 +162,24 @@ pub fn dodo_sent(h: u64) -> u32 {
 pub fn dodo_left(h: u64, seat: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
     if a.together() { a.party[0].leave(seat.to_u64()) }
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
+/// A player who had gone is back; their next turn is for tick `at`. Answers 0 if this copy is too far on to agree.
+@export("dodo_back")
+pub fn dodo_back(h: u64, seat: u32, at: u32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let ok = a.together() && a.party[0].back(seat.to_u64(), at.to_u64())
+    std.hot.box_put<App>(h, move a)
+    if ok { 1 } else { 0 }
+}
+
+/// Everything so far has been told, so this player's dodo may move again.
+@export("dodo_release")
+pub fn dodo_release(h: u64) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    if a.together() { a.catch_up(); a.party[0].release(mut a.sim); a.scene.snap = true }
     std.hot.box_put<App>(h, move a)
     1
 }

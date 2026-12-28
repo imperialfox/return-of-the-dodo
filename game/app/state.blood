@@ -256,7 +256,8 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
 
     // Progress is written the moment it matters, and every few seconds in a raid.
     a.save_t += dt
-    if a.has_save && !a.testing() && (a.sim.dirty && a.save_t > 0.5 || a.sim.phase == .Raid && a.save_t > 8.0) { a.asks |= 1 }
+    let back = a.together() && a.party[0].hold
+    if a.has_save && !a.testing() && !back && (a.sim.dirty && a.save_t > 0.5 || a.sim.phase == .Raid && a.save_t > 8.0) { a.asks |= 1 }
     if a.asks & 1 == 1 { a.save_t = 0.0; a.sim.dirty = false }
 }
 

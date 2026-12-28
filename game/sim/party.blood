@@ -17,6 +17,8 @@ pub struct Party {
     pub last: Vec<Turn>
     /// Dodos whose player has gone. They stand still from the last turn that was heard.
     pub gone: Vec<bool>
+    /// This copy is being brought up to date and takes no turns of its own yet: even its own past comes in as news.
+    pub hold: bool
     /// Something came in that the guess was made without.
     pub news: bool
     /// What truly happened since this was last emptied.
@@ -32,7 +34,7 @@ pub fn new_party(move truth: Sim) -> Party {
     let turns: Vec<Vec<Turn>> = []
     let last: Vec<Turn> = []
     for _i in 0..n { turns.push([]); last.push(quiet_turn()) }
-    Party { truth: move truth, turns: move turns, last: move last, gone: Vec.filled<bool>(n, false), news: false, events: [], notes: [], mark: 0, mark_at: 0 }
+    Party { truth: move truth, turns: move turns, last: move last, gone: Vec.filled<bool>(n, false), hold: false, news: false, events: [], notes: [], mark: 0, mark_at: 0 }
 }
 
 /// Everyone's turn at once: orders first, in seat order, then the tick itself.
@@ -47,7 +49,7 @@ pub fn Sim.turn_all(mut s: Sim, turns: [Turn]) {
 }
 
 /// Has this copy run as far ahead as it may?
-pub fn Party.waiting(p: Party) -> bool { p.turns[p.truth.home].len() >= LEAD }
+pub fn Party.waiting(p: Party) -> bool { p.hold || p.turns[p.truth.home].len() >= LEAD }
 
 /// Which dodo is keeping everyone waiting, or -1.
 pub fn Party.slowest(p: Party) -> i32 {
@@ -86,7 +88,7 @@ pub fn Party.play(mut p: Party, mut guess: Sim, mine: Turn) -> Vec<u32> {
 
 /// Turns from somebody else, the first of them for tick `from`. False if they do not follow on from what is known.
 pub fn Party.hear(mut p: Party, seat: u64, from: u64, words: [u32]) -> bool {
-    if seat >= p.turns.len() || seat == p.truth.home || p.gone[seat] { return false }
+    if seat >= p.turns.len() || seat == p.truth.home && !p.hold || p.gone[seat] { return false }
     let next = p.truth.ticks + p.turns[seat].len()
     let tick = from
     let .Some(got) = unpack(words) else { return false }
@@ -108,11 +110,30 @@ pub fn Party.leave(mut p: Party, seat: u64) {
     if seat < p.gone.len() { p.gone[seat] = true; p.news = true }
 }
 
+/// A player who had gone is back, and their next turn is for tick `at`. Until then their dodo stands still.
+/// False if this copy is past that already, and so can no longer agree with the rest.
+pub fn Party.back(mut p: Party, seat: u64, at: u64) -> bool {
+    if seat >= p.turns.len() { return false }
+    let next = p.truth.ticks + p.turns[seat].len()
+    if !p.gone[seat] || at < next || at > next + 1000000 { return false }
+    for _i in next..at { p.turns[seat].push(quiet_turn()) }
+    p.gone[seat] = false
+    p.news = true
+    true
+}
+
+/// Up to date: from here on this player takes turns again.
+pub fn Party.release(mut p: Party, mut guess: Sim) {
+    p.hold = false
+    p.news = true
+    p.settle(mut guess)
+}
+
 /// Take in the news: move the truth on as far as everybody has been heard from, and guess again from there.
 pub fn Party.settle(mut p: Party, mut guess: Sim) {
     loop {
-        // This copy's own turns are always the furthest on.
-        let ready = p.turns[p.truth.home].len() > 0
+        let ready = false
+        for i in 0..p.turns.len() { if !p.gone[i] { ready = true } }
         for i in 0..p.turns.len() { if p.turns[i].len() == 0 && !p.gone[i] { ready = false } }
         if !ready { break }
         let now = p.all_at(0)
@@ -130,7 +151,7 @@ pub fn Party.settle(mut p: Party, mut guess: Sim) {
     p.news = false
     let heard = guess.events.clone()
     guess = p.truth.clone()
-    for k in 0..p.turns[p.truth.home].len() { guess.turn_all(p.all_at(k)) }
+    if !p.hold { for k in 0..p.turns[p.truth.home].len() { guess.turn_all(p.all_at(k)) } }
     // All of that was heard the first time.
     guess.events = move heard
     guess.notes.clear()
