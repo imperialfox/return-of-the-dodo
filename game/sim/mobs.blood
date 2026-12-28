@@ -546,7 +546,16 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
     let n: u64 = 0
     let gun = breed(kind).gun
     if gun > 0 {
-        if s.rng.chance(if kind == FACTOR { 1.0 } else { 0.5 }) { b[n] = s.worn_item(gun); n += 1 }
+        if s.rng.chance(if kind == FACTOR { 1.0 } else { 0.5 }) {
+            let it = s.worn_item(gun)
+            // The Factor's gun is always improved. An auditor looks down on people through his.
+            if kind == FACTOR { it = it.with_part(FIT_MUZZLE, K_HORN).with_part(FIT_WORKS, if s.rng.chance(0.5) { K_BOX } else { K_SPRING }) }
+            else if kind == AUDITOR && s.rng.chance(0.4) { it = it.with_part(FIT_SIGHT, K_GLASS) }
+            else if s.rng.chance(0.08) { let p = K_COB + s.rng.pick(6).to_u32(); it = it.with_part(fit_place(p), p) }
+            if it.load > gun_of(gun).mag { it.load = gun_of(gun).mag }
+            b[n] = it
+            n += 1
+        }
         b[n] = item(plain_round(gun_of(gun).cal), 4 + s.rng.pick(if gun == G_SHOT { 6 } else { 14 }).to_u32())
         n += 1
         b[n] = item(CASH, 8 + s.rng.pick(34).to_u32())

@@ -2,7 +2,7 @@
 /// The host stores the text and never looks inside it.
 namespace sim
 
-pub const SAVE_VERSION: u32 = 1
+pub const SAVE_VERSION: u32 = 2
 
 /// A raid caught mid-flight, for a tab that was closed or a phone that rang.
 @derive(std.Json)
@@ -59,7 +59,11 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     let sum = std.num.parse_u64(t[a + 1..b]) catch { _ => fail BadSave { why: "The save is damaged." } }
     let body = t[b + 1..t.len()]
     if checksum(body) != sum { fail BadSave { why: "The save is damaged or was edited." } }
-    let d = std.json.decode<SaveBody>(body) catch { _ => fail BadSave { why: "The save could not be read." } }
+    // Version 1 items had no `fit`. It is the last field and `round` the one before it, so it can be written straight in.
+    // Only ammunition is ever loaded, so no `round` was above the last ammo id.
+    let whole = body.clone()
+    if v < 2 { for n in 0..=A_HEAVY_AP { whole = whole.replace("\"round\":$n}", "\"round\":$n,\"fit\":0}") } }
+    let d = std.json.decode<SaveBody>(whole) catch { _ => fail BadSave { why: "The save could not be read." } }
     if !sound(d) { fail BadSave { why: "The save holds impossible things." } }
     s.pro = d.pro.clone()
     s.go_home()
@@ -83,7 +87,7 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
 }
 
 priv fn good_bag(b: [Item]) -> bool {
-    for it in b { if it.id >= ITEM_COUNT || it.round >= ITEM_COUNT || !(it.cond >= 0.0 && it.cond <= 1.0) || (it.id != 0 && it.n == 0) { return false } }
+    for it in b { if it.id >= ITEM_COUNT || it.round >= ITEM_COUNT || !(it.cond >= 0.0 && it.cond <= 1.0) || (it.id != 0 && it.n == 0) || !good_fit(it) { return false } }
     true
 }
 

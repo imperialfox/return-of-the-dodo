@@ -144,7 +144,7 @@ priv fn App.gun_card(mut a: App) {
         a.ui.text(HEAD, if small { 17.0 } else { 22.0 }, x + h * 1.15, y + h * 0.5, "Beak", CREAM, 1.0, .Left)
         return
     }
-    let g = sim.gun_of(it.id)
+    let g = sim.fitted(it)
     a.ui.item(rect(x + 4.0, y - h * 0.22, h * 1.4, h * 1.4), it.id, 1.0)
     let spare: u32 = 0
     for q in a.sim.pro.pack { if q.id == it.round { spare += q.n } }
@@ -248,7 +248,7 @@ priv fn App.throws(mut a: App, my: f32) {
 
 /// Is there another kind of round in the pack for this gun?
 priv fn App.other_rounds(a: App, it: sim.Item) -> bool {
-    let cal = sim.gun_of(it.id).cal
+    let cal = sim.fitted(it).cal
     for q in a.sim.pro.pack { if q.id != 0 && q.id != it.round && a.sim.defs[q.id.to_u64()].kind == .Ammo && a.sim.defs[q.id.to_u64()].a == cal { return true } }
     false
 }
@@ -414,7 +414,7 @@ priv fn App.reticle(mut a: App, my: f32) {
         }
     } else { a.ui.arc(x, y, 13.0, 2.4, 0.0, 1.0, CREAM, 0.8) }
     if a.sim.me.reload > 0.0 && armed {
-        let t = 1.0 - a.sim.me.reload / sim.gun_of(a.sim.held().id).reload
+        let t = 1.0 - a.sim.me.reload / sim.fitted(a.sim.held()).reload
         a.ui.arc(x, y, 24.0, 5.0, 0.0, 1.0, INK, 0.6)
         a.ui.arc(x, y, 24.0, 5.0, 0.0, t, GOLD, 1.0)
     }
