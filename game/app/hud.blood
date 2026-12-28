@@ -77,6 +77,13 @@ priv fn App.turn_round(mut a: App) {
     a.ui.text(BODY, 21.0, w * 0.5, h * 0.60 + 40.0, "Dodos are wider than they are tall.", DIM, 1.0, .Mid)
 }
 
+/// A name as it reads inside a sentence: "the Culvert", where a sign would say "The Culvert".
+pub fn inside(name: str) -> str {
+    if !name.starts_with("The ") { return name.clone() }
+    let rest: str = name[1..name.len()]
+    "t$rest"
+}
+
 pub fn App.toasts_up(mut a: App, y0: f32, most: u64) {
     let y = y0
     let cx = if a.stalled() && a.mid > 0.0 { a.mid } else { a.ui.w * 0.5 }
@@ -532,7 +539,7 @@ priv fn App.exit_state(mut a: App) {
     let y = h * 0.27
     if a.sim.exit_ready(a.sim.exit) {
         let t = a.sim.exit_t / sim.exit_time(e.kind)
-        a.ui.label(HEAD, 24.0, w * 0.5, y - 26.0, "Leaving by ${sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0}", LEAF, 1.0, .Mid)
+        a.ui.label(HEAD, 24.0, w * 0.5, y - 26.0, "Leaving by ${inside(sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0)}", LEAF, 1.0, .Mid)
         a.ui.bar(rect(w * 0.5 - 130.0, y, 260.0, 12.0), t, LEAF, 0.0)
         a.ui.label(HEAD, 26.0, w * 0.5, y + 32.0, tenth(sim.exit_time(e.kind) - a.sim.exit_t), CREAM, 1.0, .Mid)
     } else if e.kind == 1 { a.ui.label(HEAD, 19.0, w * 0.5, y, sim.place_of(a.sim.world.map).heavy, 0xffb09e, 1.0, .Mid) }
