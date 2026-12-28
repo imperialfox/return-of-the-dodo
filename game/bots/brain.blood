@@ -533,7 +533,7 @@ priv fn Brain.rummage(mut b: Brain, mut s: sim.Sim) -> bool {
         }
         if d == .Gun && (s.pro.worn[0].id == 0 || s.pro.worn[1].id == 0) && s.quick(.Cache, i) { b.found += v; return false }
         let w = sim.bag_weight(s.defs, [it])
-        let need = d == .Med || d == .Pot || d == .Key || d == .Cash || d == .Quest || d == .Ammo && fits_guns(s, it.id)
+        let need = d == .Med || d == .Food || d == .Pot || d == .Key || d == .Cash || d == .Quest || d == .Ammo && fits_guns(s, it.id)
         // Too heavy for what it is worth, or the last pockets are for better things.
         if !need && (s.burden() + w / sim.CARRY > 0.74 && v.to_f32() / sim.maxf(w, 0.05) < 90.0 || v < 25 && gaps < 4) { continue }
         if s.burden() + w / sim.CARRY > 0.98 { continue }
@@ -544,7 +544,7 @@ priv fn Brain.rummage(mut b: Brain, mut s: sim.Sim) -> bool {
             for k in 0..s.pro.pack.len() {
                 let q = s.pro.pack[k]
                 let qk = s.defs[q.id.to_u64()].kind
-                if q.id == 0 || qk == .Med || qk == .Ammo && fits_guns(s, q.id) || qk == .Quest { continue }
+                if q.id == 0 || qk == .Med || qk == .Food || qk == .Ammo && fits_guns(s, q.id) || qk == .Quest { continue }
                 let qv = worth(s, q)
                 if qv < worst { worst = qv; at = k.to_i64() }
             }
@@ -570,7 +570,7 @@ priv fn swallow(mut s: sim.Sim) {
         for k in 0..s.pro.pack.len() {
             let it = s.pro.pack[k]
             let kind = s.defs[it.id.to_u64()].kind
-            if it.id == 0 || kind == .Med || kind == .Ammo || kind == .Key || !s.fits(.Gizzard, g, it) { continue }
+            if it.id == 0 || kind == .Med || kind == .Food || kind == .Ammo || kind == .Key || !s.fits(.Gizzard, g, it) { continue }
             let v = worth(s, it)
             if v > best { best = v; at = k.to_i64() }
         }
@@ -661,6 +661,11 @@ pub fn Brain.play(mut b: Brain, mut s: sim.Sim) -> sim.Intent {
     if !danger {
         let hurt = s.max_hp() - s.me.hp
         if (s.me.bleed > 2.0 || hurt > 30.0) && cures(s) > 0 { w.heal = s.ticks % 20 == 0; b.face_worry(s, mut w); return w }
+        // A quiet moment is for tea. Something is put by for later, not eaten all at once.
+        if s.ticks % 60 == 0 {
+            let bite = s.snack(hurt < 8.0)
+            if bite != 0 && (s.me.peckish() || (if s.is_drink(bite) { s.me.brisk <= 0.0 } else { hurt > 8.0 && s.me.meal <= 0.0 })) { s.use_med(bite) }
+        }
     }
     let g = s.held()
     if sim.is_gun(g.id) && s.me.reload <= 0.0 && g.load * 2 < sim.fitted(g).mag + 1 && rounds(s, s.me.slot.to_u64()) > g.load { w.reload = true }

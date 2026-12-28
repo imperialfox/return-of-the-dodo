@@ -28,7 +28,7 @@ const part = (it, k) => (it.fit >> (8 * k)) & 255;
   const hit = async (id) => { if (pad) { await steer(id); await press(0); } else if (touch) await g.tap(...await at(id)); else await g.click(...await at(id)); await step(3); };
 
   await step(10);
-  for (const f of ['save_v1_home', 'save_v1_raid', 'save_v2_home', 'save_v2_raid', 'save_v3_home', 'save_v3_raid', 'save_v4_home', 'save_v4_raid']) {
+  for (const f of ['save_v1_home', 'save_v1_raid', 'save_v2_home', 'save_v2_raid', 'save_v3_home', 'save_v3_raid', 'save_v4_home', 'save_v4_raid', 'save_v5_home', 'save_v5_raid']) {
     const text = fs.readFileSync(path.join(__dirname, 'data', `${f}.txt`), 'utf8').trim(), was = JSON.parse(text.slice(text.indexOf('{')));
     const ok = await give(text), now = ok && await save();
     // What later versions added: parts on a gun, a choice of places, and five more errands.
