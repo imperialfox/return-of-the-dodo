@@ -41,7 +41,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Phone play | Twin thumbs, large buttons, safe areas | Tested in part | Not on a phone |
 | Many regions | One region | Not started | |
 | Attachments and customisation | | Not started | |
-| Throwables | Powder, chilli cloud, burning rum; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
+| Throwables | Powder, chilli cloud, burning rum, each drawn where it acts; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
 | Rebinding | | Not started | |
 | Photo mode | | Not planned | |
 
