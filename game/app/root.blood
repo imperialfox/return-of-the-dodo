@@ -119,6 +119,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if !whole.contains("\"eyes\":") { whole = whole.trim().replace("}", ",\"eyes\":0,\"print\":0,\"calm\":0,\"tally\":1}") }
         // And those from before the hotbar.
         if !whole.contains("\"bar\":") { whole = whole.trim().replace("}", ",\"bar\":[]}") }
+        // And those from before the steady button could find somebody.
+        if !whole.contains("\"seek\":") { whole = whole.trim().replace("}", ",\"seek\":true}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
         got.mend()
         a.set = got

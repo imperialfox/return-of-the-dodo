@@ -29,3 +29,47 @@ test "what trails behind settles, at any frame rate" {
         assert most < 1.9
     }
 }
+
+test "head and body come round to the aim, at any frame rate, and the neck never twists too far" {
+    for rate in [20.0f32, 60.0, 120.0] {
+        for i in 0..16u32 {
+            let w = art.STILL
+            let aim = i.to_f32() / 16.0 * sim.TAU - sim.PI
+            for _k in 0..(rate * 0.8).to_u32() {
+                w.turn(aim, 1.0, 1.0 / rate)
+                assert sim.wrap_pi(w.head.0 - w.face.0).abs() < art.NECK + 0.01
+            }
+            assert sim.wrap_pi(w.head.0 - aim).abs() < 0.02 && sim.wrap_pi(w.face.0 - aim).abs() < 0.05
+        }
+    }
+}
+
+test "a dodge rolls forwards, backwards or to its side" {
+    assert art.roll_kind(0.0) == 1 && art.roll_kind(3.1) == 2 && art.roll_kind(-3.1) == 2
+    assert art.roll_kind(1.5708) == 3 && art.roll_kind(-1.5708) == 4
+}
+
+test "a scarf trails behind a walk, hangs down the back after it, and keeps its length" {
+    for rate in [15.0f32, 60.0, 120.0] {
+        let b: Vec<art.Bead> = []
+        art.unroll(mut b, 0.15, 1.0, 0.0)
+        let z: f32 = 0.0
+        let t: f32 = 0.0
+        for leg in 0..2u32 {
+            for i in 0..(rate * 3.0).to_u32() {
+                t += 1.0 / rate
+                if leg == 0 { z += 4.0 / rate }
+                art.hang(mut b, 0, 0.15, 1.0, z, art.LINK, art.M.at(0.0, 0.64, z), false, 0.0, 0.0, t, 1.0 / rate)
+                // It starts straight down, inside the bird, and needs a moment to come out.
+                if leg == 0 && i.to_f32() < rate * 0.5 { continue }
+                for k in 1..art.BEADS {
+                    let l = ((b[k].x - b[k - 1].x) * (b[k].x - b[k - 1].x) + (b[k].y - b[k - 1].y) * (b[k].y - b[k - 1].y) + (b[k].z - b[k - 1].z) * (b[k].z - b[k - 1].z)).sqrt()
+                    assert l < art.LINK * 2.0
+                }
+            }
+            let end = b[art.BEADS - 1]
+            assert end.z < z - 0.1 && end.y < 1.1 && end.y > 0.2
+            if leg == 1 { assert (end.vx * end.vx + end.vy * end.vy + end.vz * end.vz).sqrt() < 0.3 }
+        }
+    }
+}
