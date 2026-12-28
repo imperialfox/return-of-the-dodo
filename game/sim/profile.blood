@@ -215,12 +215,19 @@ pub fn Sim.shift(mut s: Sim, fa: Area, fi: u64, ta: Area, ti: u64) -> bool {
         rest.n -= a.n
         s.set(fa, fi, if rest.n > 0 { rest } else { b })
     }
-    if fa == .Cache && a.id != 0 { s.tally.found += 1; if s.caches[s.open.to_u64()].kind == 6 { s.prove(P_REMAINS) } }
+    if fa == .Cache && ta != .Cache { s.finds(); if s.caches[s.open.to_u64()].kind == 6 { s.prove(P_REMAINS) } }
+    if ta == .Cache && fa != .Cache && s.tally.found > 0 && !s.laid_down() { s.tally.found -= 1 }
     if fa == .Worn || ta == .Worn { s.me.reload = 0.0; s.me.burst = 0 }
     s.emit(if ta == .Worn { .Equip } else { .Take }, s.me.x, s.me.z, a.id.to_f32(), 0.0)
     s.dirty = true
     true
 }
+
+/// Is the open pile one that a dodo put down itself?
+priv fn Sim.laid_down(s: Sim) -> bool { let c = s.open.to_u64(); s.caches[c].kind == 7 && s.caches[c].breed == PUT_DOWN }
+
+/// Something came out of the open container. What a dodo had put down was never lost.
+pub fn Sim.finds(mut s: Sim) { if !s.laid_down() { s.tally.found += 1 } }
 
 /// The one-tap move: loot goes to the pack, pack goes to the stash or the open container, gear goes on.
 pub fn Sim.quick(mut s: Sim, fa: Area, fi: u64) -> bool {

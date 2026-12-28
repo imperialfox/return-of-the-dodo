@@ -3,6 +3,8 @@
 ## Open
 | # | What | Severity | Notes |
 |---|---|---|---|
+| The job to find twelve things in one trip could be done with one tin, taken out of a crate and put back | Every move out of a container counted as a find, even from one square of the crate to another. Now putting a thing back takes the find away again, and a pile the dodo put down itself never counts |
+| Dying on the tenth shift of horde mode was written down as finishing it | The record held the furthest shift reached, and reaching the last one is not seeing it out. With an end it now holds the shifts finished. A ten already written down stays, because it cannot be told which it was |
 | 1 | No verification on Safari or an iPhone | High | Not a known fault, but nothing may be claimed until checked |
 | 3 | Difficulty untuned for people | Medium | Waiting on play reports |
 | 5 | Exit markers can sit under toasts on small screens | Low | |
