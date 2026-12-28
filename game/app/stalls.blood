@@ -79,7 +79,7 @@ priv fn App.whisper(mut a: App, s: Stall, t: str) {
 }
 
 /// What goes on the left at the trader and the bench: things for fighting with. The rest goes on the right.
-priv fn App.fights(a: App, id: u32) -> bool { match a.sim.defs[id.to_u64()].kind { .Gun | .Ammo | .Pot | .Fit | .Melee => true, _ => false } }
+priv fn App.fights(a: App, id: u32) -> bool { match a.sim.defs[id.to_u64()].kind { .Gun | .Ammo | .Pot | .Fit | .Melee => true, _ => id == sim.O_CRATE } }
 
 pub fn App.trade_panel(mut a: App) {
     let s = a.stall("Old Cylindraspis", "Buy", "Sell and mend")
@@ -212,6 +212,9 @@ priv fn App.counter(mut a: App, s: Stall) {
     let by = card.y + (card.h - bh) * 0.5
     let fix = a.sim.repair_cost(it)
     let mend = fix > 0 && it.cond <= 0.93
+    let asked = a.sim.defs[d].name.clone()
+    a.ask_about(it.id, rect(x - 4.0, card.y, card.x + card.w - x - 20.0 - (bw + 8.0) * (if mend { 2.0 } else { 1.0 }), card.h), x + a.ui.width(HEAD, if small { 16.0 } else { 20.0 }, asked), card.y + card.h * 0.30)
+    if a.screen == .About { return }
     let why = a.wanted(it.id)
     let _ = a.ui.para(BODY, if small { 12.5 } else { 15.0 }, x, card.y + card.h * (if small { 0.44 } else { 0.50 }), card.x + card.w - x - 24.0 - bw * (if mend { 2.0 } else { 1.0 }), if why.len() > 0 { why } else { a.stats_of(it) }, if why.len() > 0 { LEAF } else { CREAM }, 1.0)
     let worth = sim.sale_value(a.sim.defs, it)

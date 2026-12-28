@@ -17,6 +17,11 @@ Choose a thing and press "Keep" on its picture, or press the right stick on a co
 
 Anything dear has to be held for half a second before it is sold or dropped: guns with parts, rare things, whatever would fetch 150 rupees or more, and anything an errand, the Nest or the ship still wants. Treasure sells at once, since that is what it is for.
 
+## What is it for?
+<!-- also: used for uses useful info information inspect details which ammo fits crafting ingredient needed quest -->
+
+Choose a thing in your pockets, the stash or at the trader's, and press "What is it for?" beside its name, or the left trigger on a controller. The page shows which rounds and parts fit a gun, which guns a round is for, who wants the thing for an errand, the ship or a better Nest, what the workbench makes of it, and what it costs and sells for. It says how many you have of each.
+
 ## What the colours mean
 <!-- also: colour color colours colors rarity rare uncommon common border edge purple blue gold yellow grey tint background -->
 

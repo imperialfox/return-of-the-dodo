@@ -148,12 +148,15 @@ pub fn Sim.shift(mut s: Sim, fa: Area, fi: u64, ta: Area, ti: u64) -> bool {
     if fa == ta && fi == ti { return false }
     if fi >= s.area_len(fa) || ti >= s.area_len(ta) { return false }
     if (fa == .Stash || ta == .Stash) && s.phase != .Base { return false }
-    let a = s.at(fa, fi)
+    let all = s.at(fa, fi)
     let b = s.at(ta, ti)
+    let cap = if all.id == 0 { 1 } else { s.cap(ta, all.id) }
+    // A pile from a case is more than one square holds elsewhere: a squareful goes, the rest stays.
+    let a = all
+    if fa != ta && a.n > cap { a.n = cap }
     if a.id == 0 || s.hidden(ta, ti) { return false }
     if is_fit(a.id) && is_gun(b.id) { return s.mount(ta, ti, fa, fi) }
-    if !s.fits(ta, ti, a) || !s.fits(fa, fi, b) { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
-    let cap = s.defs[a.id.to_u64()].stack
+    if !s.fits(ta, ti, a) || !s.fits(fa, fi, b) || b.id != 0 && b.id != a.id && (a.n < all.n || fa != ta && b.n > s.cap(fa, b.id)) { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     // Changing bags changes how much the pack holds.
     if ta == .Worn && ti == 4 || fa == .Worn && fi == 4 {
         let pick = if ta == .Worn { a } else { b }
@@ -189,11 +192,11 @@ pub fn Sim.shift(mut s: Sim, fa: Area, fi: u64, ta: Area, ti: u64) -> bool {
         s.dirty = true
         return true
     }
-    if a.id == b.id && cap > 1 {
-        let k = if cap - b.n < a.n { cap - b.n } else { a.n }
+    if a.id == b.id && (cap > 1 || all.n > 1) {
+        let k = if b.n >= cap { 0 } else if cap - b.n < a.n { cap - b.n } else { a.n }
         if k == 0 { return false }
         if ta == .Gizzard && s.defs[a.id.to_u64()].weight * (b.n + k).to_f32() > 1.6 { return false }
-        let na = a
+        let na = all
         let nb = b
         na.n -= k
         nb.n += k
@@ -201,7 +204,9 @@ pub fn Sim.shift(mut s: Sim, fa: Area, fi: u64, ta: Area, ti: u64) -> bool {
         s.set(fa, fi, if na.n == 0 { EMPTY } else { na })
     } else {
         s.set(ta, ti, a)
-        s.set(fa, fi, b)
+        let rest = all
+        rest.n -= a.n
+        s.set(fa, fi, if rest.n > 0 { rest } else { b })
     }
     if fa == .Cache && a.id != 0 { s.tally.found += 1; if s.caches[s.open.to_u64()].kind == 6 { s.prove(P_REMAINS) } }
     if fa == .Worn || ta == .Worn { s.me.reload = 0.0; s.me.burst = 0 }
@@ -233,7 +238,7 @@ pub fn Sim.quick(mut s: Sim, fa: Area, fi: u64) -> bool {
     // Top up matching stacks first, then use a gap.
     let n = s.area_len(to)
     let moved = false
-    let cap = s.defs[it.id.to_u64()].stack
+    let cap = s.cap(to, it.id)
     if cap > 1 {
         for i in 0..n {
             let b = s.at(to, i)
@@ -305,7 +310,7 @@ pub fn Sim.store_all(mut s: Sim, keep: [u32]) {
     if s.phase != .Base { return }
     for i in 0..s.pro.pack.len() {
         if among(keep, s.pro.pack[i].id) { continue }
-        let rest = bag_add(s.defs, mut s.pro.stash, s.pro.pack[i])
+        let rest = stash_add(s.defs, mut s.pro.stash, s.pro.pack[i])
         s.pro.pack[i] = rest
     }
     s.emit(.Take, s.me.x, s.me.z, 0.0, 0.0)
@@ -314,7 +319,7 @@ pub fn Sim.store_all(mut s: Sim, keep: [u32]) {
 
 /// The kinds in `keep` come first.
 pub fn Sim.sort_stash(mut s: Sim, keep: [u32]) {
-    bag_sort(s.defs, mut s.pro.stash, keep)
+    if !stash_sort(s.defs, mut s.pro.stash, keep) { s.say("Too much to sort without the case it was piled in."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
     s.dirty = true
 }
 
@@ -328,7 +333,7 @@ pub fn Sim.spend(mut s: Sim, id: u32, n: u32) {
 
 /// Give the player something at home: stash first, then pockets.
 pub fn Sim.gift(mut s: Sim, it: Item) -> bool {
-    let rest = bag_add(s.defs, mut s.pro.stash, it)
+    let rest = stash_add(s.defs, mut s.pro.stash, it)
     if rest.id == 0 { return true }
     bag_add(s.defs, mut s.pro.pack, rest).id == 0
 }
@@ -346,7 +351,7 @@ priv fn free_slots(b: [Item]) -> u64 {
 @derive(Copy)
 pub struct Ware { pub id: u32, pub n: u32, pub after: u32 }
 
-pub const WARES: [Ware; 29] = [
+pub const WARES: [Ware; 32] = [
     Ware { id: 6, n: 30, after: 0 }, Ware { id: 11, n: 1, after: 0 }, Ware { id: 1, n: 1, after: 0 },
     Ware { id: 8, n: 8, after: 0 }, Ware { id: 14, n: 1, after: 0 }, Ware { id: 17, n: 1, after: 0 },
     Ware { id: 19, n: 1, after: 0 }, Ware { id: 12, n: 1, after: 1 }, Ware { id: 3, n: 1, after: 1 },
@@ -358,6 +363,7 @@ pub const WARES: [Ware; 29] = [
     Ware { id: 52, n: 3, after: 1 }, Ware { id: 53, n: 1, after: 2 },
     Ware { id: 54, n: 1, after: 0 }, Ware { id: 58, n: 2, after: 0 },
     Ware { id: 57, n: 1, after: 1 }, Ware { id: 56, n: 1, after: 3 },
+    Ware { id: 59, n: 1, after: 1 }, Ware { id: 60, n: 1, after: 1 }, Ware { id: 61, n: 1, after: 2 },
 ]
 
 pub fn Sim.price(s: Sim, w: Ware) -> u32 { s.defs[w.id.to_u64()].value * w.n }

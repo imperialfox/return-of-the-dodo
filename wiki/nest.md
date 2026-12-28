@@ -18,9 +18,22 @@ Whatever you may have forgotten is listed under what you are wearing, and most o
 Beside "Go up" is "Insure", with its price: about a quarter of what the trader would give for the things you wear. It is paid as you leave. If you go extinct, your guns, vest, hat and bag come back by post at 60 % of the condition they had, unloaded. Your pockets are not covered: they stay where you fell, and so do parts and rounds you were only carrying. Come home and the money is spent anyway, as with any insurance. It stays on for the next trip until you press it again.
 
 ## The stash
-<!-- also: chest storage store box keep items space -->
+<!-- also: chest storage store box keep items space fill my magazines magazine load guns -->
 
-Everything in it is safe for good. "Store pockets" empties your pockets into it. It has 30 places to begin with.
+Everything in it is safe for good. "Store pockets" empties your pockets into it. It has 30 places to begin with. "Fill guns" loads the guns you wear, from the stash first, each with the rounds already in it.
+
+## Cases
+<!-- also: case container crate box more room space ammo keys meds organise full inventory stack deeper -->
+
+The trader sells three things that make room. Lay one in the stash and everything of its kind piles five times as deep there: 300 light rounds to a square instead of 60. One of each is enough. They do nothing in your pockets, and sell one if you like: what is already piled deep stays as it is.
+
+<!-- table: cases -->
+| Case | Makes room for | About it | Price | Where |
+|---|---|---|---|---|
+| Rounds crate | Rounds | Stencilled "Property of the Company". The stencil is out of date. | 900 | Trader after 1 escape |
+| Medicine chest | Medicine and food | Ship's issue. Every drawer is labelled, and every label says rum. | 700 | Trader after 1 escape |
+| Key hooks | Keys | A plank with nails in it. Each nail is marked "Not yours". | 450 | Trader after 2 escapes |
+<!-- end -->
 
 ## The trader
 <!-- also: shop buy sell merchant vendor store tortoise cylindraspis prices -->
@@ -59,6 +72,9 @@ Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear 
 | Rum bottle | 2 | 36 | From the start |
 | Ship's oar | 1 | 130 | After 1 escape |
 | Baseball bat | 1 | 240 | After 3 escapes |
+| Rounds crate | 1 | 900 | After 1 escape |
+| Medicine chest | 1 | 700 | After 1 escape |
+| Key hooks | 1 | 450 | After 2 escapes |
 <!-- end -->
 
 ## The workbench

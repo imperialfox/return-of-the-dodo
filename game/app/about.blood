@@ -1,0 +1,130 @@
+/// What a thing is for: which guns, rounds and parts go together, what can be made of it, and who wants it. One page, opened from its card.
+namespace app
+
+/// What the page is about, and what to go back to: the screen, its page, and the square that was chosen.
+pub struct About { pub id: u32, pub from: Screen, pub tab: u32, pub sel: Pick }
+
+/// One line: a heading where `id` is 0 and `right` is empty, otherwise a thing, what it is, and a number or a word.
+priv struct Fact { id: u32, say: str, right: str, ink: u32 }
+
+pub fn App.open_about(mut a: App, id: u32) {
+    let was = About { id, from: a.screen, tab: a.tab, sel: a.sel }
+    a.open(.About)
+    a.about = was
+}
+
+pub fn App.shut_about(mut a: App) {
+    let (to, tab, sel) = (a.about.from, a.about.tab, a.about.sel)
+    a.open(to)
+    a.tab = tab
+    a.sel = sel
+    if a.ui.dev == .Pad { a.ui.focus = a.square(sel.area, sel.i) }
+}
+
+/// The words in a card, which open the page. Drawn after the name, so that it is seen to be a question that can be asked.
+pub fn App.ask_about(mut a: App, id: u32, r: Box, x: f32, cy: f32) {
+    // Walking a controller here would choose other squares on the way, so one button does it.
+    let pad = a.ui.dev == .Pad
+    let h = if pad { Hit { hot: false, click: a.ui.ask, alt: false, held: false } } else { a.ui.spot(3425, r) }
+    let size: f32 = if a.ui.small { 13.0 } else { 15.0 }
+    a.ui.text(BODY, size, x + 12.0, cy + 0.5, if pad { "What is it for? (LT)" } else { "What is it for?" }, if h.hot { 0xffffff } else { GOLD }, 1.0, .Left)
+    if h.click { a.ui.clicks.push(2); a.open_about(id) }
+}
+
+priv fn App.have(a: App, id: u32) -> str {
+    let n = a.sim.owned(id)
+    for it in a.sim.pro.worn { if it.id == id { n += 1 } }
+    for it in a.sim.pro.worn { if it.fit != 0 { for k in 0..3u32 { if it.part(k) == id { n += 1 } } } }
+    if n == 0 { "none yet" } else { "you have $n" }
+}
+
+priv fn head(s: str) -> Fact { Fact { id: 0, say: s.clone(), right: "", ink: GOLD } }
+
+priv fn App.fact(a: App, id: u32) -> Fact { Fact { id, say: a.sim.defs[id.to_u64()].name.clone(), right: a.have(id), ink: CREAM } }
+
+/// Everything there is to say about it, headings included.
+pub fn App.facts(a: App, id: u32) -> Vec<Fact> {
+    let out: Vec<Fact> = []
+    let d = id.to_u64()
+    let kind = a.sim.defs[d].kind
+    if kind == .Gun {
+        out.push(head("Rounds that fit"))
+        let cal = sim.gun_of(id).cal
+        for k in 1..sim.ITEM_COUNT { if a.sim.defs[k.to_u64()].kind == .Ammo && a.sim.defs[k.to_u64()].a == cal { out.push(a.fact(k)) } }
+        out.push(head("Parts that fit"))
+        for k in sim.K_COB..sim.K_SPRING + 1 { out.push(a.fact(k)) }
+    } else if kind == .Ammo || kind == .Fit {
+        out.push(head("Goes with"))
+        for k in 1..sim.ITEM_COUNT { if sim.is_gun(k) && (kind == .Fit || sim.gun_of(k).cal == a.sim.defs[d].a) { out.push(a.fact(k)) } }
+    }
+
+    if kind == .Case {
+        out.push(head("Piles deeper beside it"))
+        for k in 1..sim.ITEM_COUNT { if sim.case_for(a.sim.defs[k.to_u64()]) == id { out.push(Fact { id: k, say: a.sim.defs[k.to_u64()].name.clone(), right: "${a.sim.defs[k.to_u64()].stack * sim.DEEPER} a square", ink: CREAM }) } }
+    }
+
+    // Who wants it now, then what could be built later.
+    let want: Vec<Fact> = []
+    let t = sim.errand_table()
+    for i in 0..t.len() { if t[i].task == .Bring && t[i].what == id && a.sim.pro.errands[i].open && !a.sim.pro.errands[i].done { want.push(Fact { id, say: "Errand: ${t[i].name}", right: "${a.sim.owned(id)}/${t[i].n}", ink: LEAF }) } }
+    for i in 0..sim.REPAIRS.len() {
+        let r = sim.REPAIRS[i]
+        if !a.sim.pro.made(i) && (r.a == id || r.b == id) { want.push(Fact { id, say: "Ship: ${sim.REPAIR_NAMES[i].lower()}", right: "${a.sim.owned(id)}/${if r.a == id { r.an } else { r.bn }}", ink: LEAF }) }
+    }
+    for u in sim.UPGRADES {
+        if a.sim.pro.levels[u.what.to_u64()] >= u.to || u.a != id && u.b != id { continue }
+        want.push(Fact { id, say: "Better ${UP_NAMES[u.what.to_u64()]}, level ${u.to}", right: "${a.sim.owned(id)}/${if u.a == id { u.an } else { u.bn }}", ink: if a.sim.pro.levels[u.what.to_u64()] + 1 == u.to { LEAF } else { CREAM } })
+    }
+    if want.len() > 0 { out.push(head("Wanted for")); for w in want { out.push(w.clone()) } }
+
+    let makes: Vec<Fact> = []
+    for r in sim.RECIPES {
+        let n = if r.a == id { r.an } else if r.b == id { r.bn } else if r.c == id { r.cn } else { 0 }
+        if n == 0 { continue }
+        let name = a.sim.defs[r.out.to_u64()].name
+        makes.push(Fact { id: r.out, say: if r.n > 1 { "$name x${r.n}" } else { name.clone() }, right: "takes $n", ink: if r.level <= a.sim.pro.levels[0] { CREAM } else { DIM } })
+    }
+    if makes.len() > 0 { out.push(head("Goes into, at the workbench")); for m in makes { out.push(m.clone()) } }
+
+    out.push(head("Getting and selling"))
+    for r in sim.RECIPES { if r.out == id { out.push(Fact { id, say: "Made at the workbench", right: if r.level <= a.sim.pro.levels[0] { "now" } else { "level ${r.level}" }, ink: CREAM }) } }
+    for w in sim.WARES { if w.id == id { out.push(Fact { id, say: if w.n > 1 { "The trader sells ${w.n}" } else { "The trader sells it" }, right: if a.sim.pro.escapes >= w.after { "${a.sim.price(w)} rupees" } else { "in ${w.after - a.sim.pro.escapes} escapes" }, ink: CREAM }) } }
+    if kind == .Quest { out.push(Fact { id, say: "Nobody buys it. It is evidence.", right: "", ink: CREAM }) } else {
+        let ten = sim.sale_value(a.sim.defs, sim.item(id, 10))
+        out.push(Fact { id, say: "He pays, in good order", right: if a.sim.defs[d].stack > 1 { "$ten for 10" } else { "${sim.sale_value(a.sim.defs, sim.item(id, 1))} rupees" }, ink: CREAM })
+    }
+    move out
+}
+
+pub fn App.about_panel(mut a: App) {
+    let id = a.about.id
+    let small = a.ui.small
+    let list = a.facts(id)
+    let n = list.len()
+    let rh: f32 = if small { 27.0 } else { 38.0 }
+    // Two columns, of which the second begins at the heading nearest the middle.
+    let half = (n + 1) / 2
+    let cut = n
+    for i in 1..n { if list[i].right.len() == 0 && list[i].id == 0 && (if i > half { i - half } else { half - i }) < (if cut > half { cut - half } else { half - cut }) { cut = i } }
+    let deep = if cut > n - cut { cut } else { n - cut }
+    let note = a.sim.defs[id.to_u64()].note.clone()
+    let top: f32 = if small { 26.0 } else { 40.0 }
+    let b = a.sheet(a.sim.defs[id.to_u64()].name.clone(), 860.0, deep.to_f32() * rh + top + (if small { 56.0 } else { 80.0 }), false)
+    if a.screen != .About { return }
+    a.ui.text(BODY, a.ui.snug(BODY, if small { 13.5 } else { 16.0 }, note, b.w - 8.0), b.x + 4.0, b.y + top * 0.36, note, CREAM, 0.9, .Left)
+    let cw = (b.w - 20.0) * 0.5
+    let step = sim.minf(rh, (b.h - top) / deep.to_f32())
+    let size: f32 = if small { 14.0 } else { 16.0 }
+    for i in 0..n {
+        let right = i >= cut
+        let x = b.x + (if right { cw + 20.0 } else { 0.0 })
+        let y = b.y + top + ((if right { i - cut } else { i }).to_f32() + 0.5) * step
+        let f = list[i].clone()
+        if f.id == 0 { a.ui.text(HEAD, size, x + 4.0, y + 2.0, f.say, GOLD, 1.0, .Left); continue }
+        a.ui.item(rect(x + 4.0, y - step * 0.46, step * 0.92, step * 0.92), f.id, if f.ink == DIM { 0.5 } else { 1.0 })
+        let rw = a.ui.width(BODY, size, f.right)
+        let room = cw - step - 24.0 - rw
+        a.ui.text(BODY, a.ui.snug(BODY, size, f.say, room), x + step + 10.0, y, f.say, f.ink, 1.0, .Left)
+        a.ui.text(BODY, size, x + cw - 4.0, y, f.right, f.ink, 0.95, .Right)
+    }
+}
