@@ -48,6 +48,23 @@ exports.words = (page) => page.evaluate(() => {
   return out;
 });
 
+/** The first D-pad button on the shortest way from one control to another, by the same rule as Ui.end in game/app/kit.blood. */
+const route = (c, from, to) => {
+  const WAYS = [[12, 0, -1], [13, 0, 1], [14, -1, 0], [15, 1, 0]], ids = Object.keys(c).map(Number); if (!c[from]) return 13;
+  const next = (at, nx, ny) => {
+    const a = c[at]; let best = 1e6, go = at;
+    for (const i of ids) {
+      if (i === at) continue; const b = c[i], dx = b[0] + b[2] / 2 - a[0] - a[2] / 2, dy = b[1] + b[3] / 2 - a[1] - a[3] / 2, along = dx * nx + dy * ny, across = Math.abs(dx * ny) + Math.abs(dy * nx);
+      const slack = (nx ? a[3] + b[3] : a[2] + b[2]) * 0.4, clear = (nx ? a[2] + b[2] : a[3] + b[3]) * 0.25; if (along <= Math.max(clear, 3)) continue;
+      const d = along + Math.max(across - slack, 0) * 3; if (d < best) { best = d; go = i; }
+    }
+    return go;
+  };
+  const first = new Map([[from, 0]]), queue = [from];
+  while (queue.length) { const at = queue.shift(); for (const [b, x, y] of WAYS) { const go = next(at, x, y); if (first.has(go)) continue; first.set(go, first.get(at) || b); if (go === to) return first.get(go); queue.push(go); } }
+  throw new Error(`a controller cannot reach control ${to} from ${from}`);
+};
+
 /** Press a control by its number, the way this device would. */
 exports.hands = (g, how) => {
   const touch = how === 'touch', pad = how === 'pad';
@@ -56,13 +73,10 @@ exports.hands = (g, how) => {
   const press = async (i, n = 2) => { const set = (b) => g.page.evaluate((b) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b === i, value: b === i ? 1 : 0 })) }]; }, b); await set(i); await g.step(2); await set(-1); await g.step(n); };
   const hit = async (id) => {
     if (!pad) { const q = (await controls()).c[id]; if (!q) throw new Error(`no control ${id} on ${await g.page.evaluate(() => dodo.state)}`); return touch ? g.tap(...mid(q)) : g.click(...mid(q)); }
-    for (let k = 0; k < 120; k++) {
+    for (let k = 0; k < 40; k++) {
       const { focus, c } = await controls(); if (!c[id]) throw new Error(`no control ${id}`);
       if (focus === id) return press(0);
-      // Straight at it can go round and round in a corner. Then wander a little, as a person would.
-      if (k > 24 && k % 3 !== 0) { await press([12, 15, 13, 14, 15][(k * 7) % 5], 1); continue; }
-      const b = mid(c[id]), a = c[focus] ? mid(c[focus]) : [0, 0], dx = b[0] - a[0], dy = b[1] - a[1];
-      await press(Math.abs(dy) < 12 || k % 5 === 4 && Math.abs(dx) > 12 ? (dx > 0 ? 15 : 14) : dy > 0 ? 13 : 12, 1);
+      await press(route(c, focus, id), 1);
     }
     throw new Error(`could not steer to control ${id}`);
   };
