@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 exports.open = async (opts = {}) => {
   // Seed 5 has no animals near (-20, 20), where several suites leave the dodo standing. New loot or breeds change what a seed makes: if idle dodos start dying, pick another.
-  const url = opts.url || `http://localhost:8099/dist/index.html?still&seed=${opts.seed || process.env.SEED || 5}`;
+  const url = opts.url || `http://localhost:8099/dist/index.html?still${opts.opening ? "" : "&brief"}&seed=${opts.seed || process.env.SEED || 5}`;
   const browser = opts.browser || await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = opts.ctx || await browser.newContext({ viewport: opts.size || { width: 1280, height: 720 }, deviceScaleFactor: opts.dpr || 1, hasTouch: !!opts.touch, isMobile: !!opts.touch, serviceWorkers: 'block' });
   const page = await ctx.newPage(), errors = [];

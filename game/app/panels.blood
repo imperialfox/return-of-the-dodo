@@ -25,6 +25,8 @@ pub fn App.panels(mut a: App) {
         .Wiki => a.wiki_panel()
         .Crew => a.crew_panel()
         .Wrong => a.wrong_panel()
+        .Ship => a.ship_panel()
+        .Story => a.story_panel()
         _ => {}
     }
     // Help and the wiki wait for the reader; anything said meanwhile is kept until they close.
@@ -308,6 +310,7 @@ priv fn App.wanted(a: App, id: u32) -> str {
             if u.a == id || u.b == id { return "Needed to improve the ${UP_NAMES[w.to_u64()]}" }
         }
     }
+    for i in 0..sim.REPAIRS.len() { let r = sim.REPAIRS[i]; if !a.sim.pro.made(i) && (r.a == id || r.b == id) { return "Needed for the ship: ${sim.REPAIR_NAMES[i]}" } }
     ""
 }
 
@@ -456,7 +459,7 @@ priv fn App.trade_panel(mut a: App) {
 }
 
 /// An ingredient: icon and have/need. Returns where the next one goes.
-priv fn App.need(mut a: App, x: f32, cy: f32, s: f32, id: u32, n: u32) -> f32 {
+pub fn App.need(mut a: App, x: f32, cy: f32, s: f32, id: u32, n: u32) -> f32 {
     if id == 0 || n == 0 { return x }
     let have = a.sim.owned(id)
     a.ui.item(rect(x, cy - s * 0.5, s, s), id, if have >= n { 1.0 } else { 0.45 })
@@ -922,7 +925,7 @@ priv fn App.fresh(mut a: App) {
     a.scene.snap = true
     a.has_save = true
     a.asks |= 1
-    a.open(.Play)
+    if a.brief { a.open(.Play) } else { a.tell_tale(OPENING, .Play) }
 }
 
 /// How it ended.

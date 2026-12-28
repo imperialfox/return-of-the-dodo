@@ -153,6 +153,7 @@ class Host {
     const far = this.post?.delay?.();
     this.input.f.set([...this.meter.show, far ?? -1, document.hasFocus() ? 1 : 0], 56);
     if (this.tape?.can) this.input.w[8] |= 32;
+    if (params.has('brief')) this.input.w[8] |= 64; // for tests that are about something else: no opening
     f.view.set(this.input.f); k.view.set(this.input.w);
     g.guard(() => g.x.dodo_frame(g.h, dt, f.ptr, FLOATS, k.ptr, WORDS));
     const st = g.words('state', 2, 11).data; this.state = Array.from(st.subarray(0, 11));

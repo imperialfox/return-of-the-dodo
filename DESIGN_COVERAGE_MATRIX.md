@@ -33,7 +33,8 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Enemies that belong to a place | The Tracker hunts by scent, in the highlands only | Tested | `tests/tracker.cjs`, `tracker_tests.blood`; fairness needs people |
 | Weather that changes how a raid is played | Clear, showers, mist, wind, with a forecast | Tested | `weather_tests.blood`, `tests/weather.cjs`; not heard by anyone |
 | Base upgrades open options | Four lines, two steps each | Tested | Sim test |
-| Quests teach the game | Eleven errands in order | Tested in part | First claimed in browser |
+| Quests teach the game | Fourteen errands in order | Tested in part | First claimed in browser |
+| The story: mend the ship, go back for the others | Opening, wreck in the Nest, two makeshift parts, first launch, a hen who packs bandages | First launch tested with mouse, touch and controller (`tests/ship.cjs`) | Not played by a person. The later launches are not built |
 | Items show why to keep them | "Wanted for" and "Needed to" notes | Built | |
 | Useful friction, not busywork | Search takes time; take all, store all, sort | Tested | Browser |
 | Status always readable | Health, wind, load, clock, rounds, bleeding; health also in the heading of pockets and map, which do not stop the raid | Tested | Browser screens, `design.cjs` pictures |

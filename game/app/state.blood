@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Ship, Story }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -103,6 +103,11 @@ pub struct App {
     pub lab_from: Screen
     /// The item last chosen in the spawn menu.
     pub lab_pick: u32
+    /// Which of the tales in story.blood is being told, and where it leads.
+    pub tale: u64
+    pub tale_to: Screen
+    /// Asked by the page to leave the opening out.
+    pub brief: bool
     pub wiki: Wiki
     /// The raid being shared with others, if there is one, and what they have yet to be told: tick by tick, packed.
     pub party: Vec<sim.Party>
@@ -128,7 +133,7 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0,
-        danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, wiki: Wiki.new(),
+        danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         party: [], orders: [], news: [], news_from: 0, names: [], linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), show: [],
     }
 }
@@ -181,6 +186,7 @@ pub fn App.close(mut a: App) {
     if a.screen == .Wrong { let back = a.wrong.from; a.open(back); return }
     if a.screen == .Settings || a.screen == .Help { a.asks |= 2; a.open(a.from); return }
     if a.screen == .Title || a.screen == .Over { return }
+    if a.screen == .Story { let to = a.tale_to; a.open(to); return }
     if a.screen == .Crew { a.asks |= 256; a.lobby = empty_lobby(); let back = a.from; a.open(back); return }
     if a.sim.open >= 0 { a.tell(sim.simply(.Close)) }
     a.open(.Play)
@@ -201,6 +207,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.scored = w[8] & 8 == 8
     a.linked = w[8] & 16 == 16
     a.wrong.can = w[8] & 32 == 32
+    a.brief = w[8] & 64 == 64
     // Whatever is open, a hidden page may never come back: write it down now.
     if hidden && a.has_save && a.sim.phase == .Raid && !a.watching() {
         a.asks |= 1
@@ -254,7 +261,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
 
     let (lx, lz) = if a.watching() { (0.0f32, 0.0f32) } else if play { a.pad.lean(a.ui) } else if a.screen == .Title { (-1.15f32, -0.25f32) } else { (0.0f32, 0.0f32) }
     // The title sits close to the dodo and pulls back as play begins.
-    a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title { 0.52 } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
+    a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title || a.screen == .Story { 0.52 } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
     a.scene.strength = a.set.shake * 1.25
     a.scene.build(mut a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt }, lx, lz)
 
@@ -290,6 +297,8 @@ priv fn App.keys(mut a: App) {
     if a.wrong_keys() { return }
     if a.wiki_keys() { return }
     if a.screen == .Wiki { if (a.ui.back || a.pad.tap(9)) && (a.pad.tap(9) || !a.wiki_back()) { a.close() }; return }
+    // The keys that mean yes everywhere else turn the page.
+    if a.screen == .Story && a.ui.dev == .Mouse && (a.pad.hit(letter('F')) || a.pad.hit(K_SPACE) || a.pad.hit(K_ENTER)) { a.turn_page(); return }
     let bag = a.pad.hit(K_TAB) || a.pad.hit(letter('B')) || a.pad.hit(letter('I')) || a.pad.tap(8)
     let map = a.pad.hit(letter('M')) || a.screen == .Play && a.pad.tap(13)
     let menu = a.pad.tap(9)
@@ -307,7 +316,7 @@ priv fn App.keys(mut a: App) {
 priv fn App.acted(mut a: App) {
     if a.sim.phase != .Base || a.sim.focus != .Station || a.screen != .Play { return }
     let k = a.sim.world.stations[a.sim.focus_i].kind
-    if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); a.open(.Hatch) } else { a.open(.Nest) }
+    if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); a.open(.Hatch) } else if k == 6 { a.open(.Ship) } else { a.open(.Nest) }
 }
 
 // ── sound and feedback ───────────────────────────────────────────────────────────────
