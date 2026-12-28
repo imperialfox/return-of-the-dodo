@@ -176,3 +176,61 @@ test "a thrown pot never comes to rest inside something solid" {
     }
     assert inside == 0
 }
+
+/// How many of each thing there are, counting parts on guns and rounds inside them.
+priv fn stock(s: Sim) -> Vec<u32> {
+    let n = Vec.filled<u32>(ITEM_COUNT.to_u64(), 0)
+    for bag in [s.pro.pack.clone(), s.pro.worn.clone(), s.pro.stash.clone(), s.pro.gizzard.clone()] {
+        for it in bag {
+            if it.id == 0 { continue }
+            n[it.id.to_u64()] += it.n
+            n[it.round.to_u64()] += it.load
+            for k in 0..3u32 { n[it.part(k).to_u64()] += 1 }
+        }
+    }
+    n[0] = 0
+    move n
+}
+
+test "fitting, swapping and reloading never make or lose a part or a round" {
+    for seed in 1..=60u64 {
+        let r = Rng.new(seed * 7919)
+        let s = Sim.new(seed)
+        s.pro.worn[1] = loaded(1 + r.pick(5).to_u32(), 0.5)
+        s.pro.stash[5] = loaded(1 + r.pick(5).to_u32(), 0.5)
+        s.pro.stash[6] = item(P_RUCK, 1)
+        for k in 0..6u32 { s.pro.stash[8 + k.to_u64()] = item(K_COB + k, 1); s.pro.stash[14 + k.to_u64()] = item(K_COB + k, 1) }
+        s.pro.stash[20] = item(A_LIGHT_AP, 20)
+        s.pro.stash[21] = item(A_SHELL, 9)
+        s.pro.stash[22] = item(A_HEAVY, 12)
+        // Half the time the pockets are nearly full, where the awkward cases are.
+        if seed % 2 == 0 { for i in 3..7u64 { s.pro.pack[i] = item(X_GEAR, 1) } }
+        let had = stock(s)
+        let areas: [Area; 4] = [.Pack, .Worn, .Gizzard, .Stash]
+        for _step in 0..300u64 {
+            let a = areas[r.pick(4)]
+            let b = areas[r.pick(4)]
+            let i = r.pick(s.area_len(a))
+            let j = r.pick(s.area_len(b))
+            match r.pick(10) {
+                0 => { let _ = s.quick(a, i) }
+                1 => { let _ = s.unmount(a, i, r.pick(3).to_u32()) }
+                2 => { let _ = s.fit_on(a, i) }
+                3 => { let _ = s.fit_from_bag(a, i, r.pick(3).to_u32()) }
+                4 => { let k = r.pick(2); if is_gun(s.pro.worn[k].id) { s.swap_round(k) } }
+                5 => { s.finish_reload(r.pick(2)) }
+                6 => { let _ = s.split(a, i) }
+                7 => { s.sort_stash() }
+                _ => { let _ = s.shift(a, i, b, j) }
+            }
+            for area in areas {
+                for n in 0..s.area_len(area) {
+                    let it = s.at(area, n)
+                    assert good_fit(it) && s.fits(area, n, it)
+                    if is_gun(it.id) { assert it.load <= fitted(it).mag }
+                }
+            }
+        }
+        assert stock(s) == had
+    }
+}
