@@ -67,13 +67,15 @@ pub fn Sim.whistle(mut s: Sim, i: u64) {
     s.emit(.Alert, x, z, CHIEF.to_f32(), 0.0)
     s.noise(x, z, 20.0, false)
     let came: u32 = 0
-    for _try in 0..60u64 {
+    for try in 0..160u64 {
         if came >= 2 || s.mobs.len() >= 60 { break }
         let a = s.rng.range(0.0, TAU)
-        let r = s.rng.range(9.0, 13.0)
+        let r = s.rng.range(9.0, if try < 100 { 18.0 } else { 13.0 })
         let qx = x + a.sin() * r
         let qz = z + a.cos() * r
         if !s.world.walkable(qx, qz) || s.world.blocked(qx, qz, 0.7) || s.world.inside(qx, qz) >= 0 || dist(qx, qz, s.me.x, s.me.z) < 8.0 { continue }
+        // They come running from somewhere: not out of thin air before the dodo's eyes, unless there is nowhere else.
+        if try < 100 && s.can_see(qx, qz) { continue }
         if s.nav.route(s.world, p2(qx, qz), p2(x, z)).len() == 0 { continue }
         let post = s.mobs[i].post
         s.add_mob(BOAR, qx, qz, x, z, 6.0, post)
