@@ -160,8 +160,6 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     if w.map == 1 {
         // Hanging lanterns keep the cellar honest.
         for q in [sim.p2(-5.0, -2.5), sim.p2(1.0, -3.0), sim.p2(6.0, -0.4), sim.p2(-5.5, 3.4)] { c.lamps.push(Lamp { x: q.x, y: 2.5, z: q.z, r: 1.0, g: 0.68, b: 0.34, reach: 7.5, life: 0.0 }) }
-        // The little lamp on the looking-glass, paler than the lanterns, so that colours look like themselves.
-        c.lamps.push(Lamp { x: sim.GLASS.0 + 0.55, y: 1.5, z: sim.GLASS.1 + 0.6, r: 0.36, g: 0.36, b: 0.36, reach: 4.5, life: 0.0 })
         // Daylight, through the hole the ship made.
         c.lamps.push(Lamp { x: 6.3, y: 3.2, z: 3.9, r: 0.86, g: 0.95, b: 1.0, reach: 8.0, life: 0.0 })
     }
@@ -542,6 +540,13 @@ priv fn Scene.shine(mut c: Scene, px: f32, pz: f32, home: bool, power: f32) {
             let life = if c.calm { f.life * 0.25 } else { f.life }
             for v in [f.x, f.y, f.z, f.reach, f.r * life, f.g * life, f.b * life, 0.0f32] { c.lights.push(v) }
         }
+    }
+    // The little lamp on the looking-glass, paler than the lanterns, so that colours look like themselves. Only while somebody
+    // stands before it: there is light for eight lamps, and it would put out the furthest.
+    if c.mirror > 0.0 && left > 0 {
+        left -= 1
+        let on = 1.2 * c.mirror
+        for v in [sim.GLASS.0 + 0.55, 1.5f32, sim.GLASS.1 + 0.6, 4.5f32, on, on, on, 0.0f32] { c.lights.push(v) }
     }
     let near: f32 = 0.0
     for _i in 0..left {

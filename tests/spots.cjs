@@ -42,7 +42,7 @@ const SPOTS = [
   { name: 'dodo', world: true, whole: true, load: RAID, go: async (h) => { await h.warp(-37, 43.6); await h.step(45); } },
   ...screen('trader', HOME, at(6, -0.9), true), ...screen('selling', HOME, at(6, -0.9, (h) => h.hit(11)), true), ...screen('stash', HOME, at(-6.6, -3.1), true), ...screen('errands', HOME, at(1.4, -3.4), true),
   ...screen('workbench', HOME, at(-1.6, -3.2), true), ...screen('improve', HOME, at(-1.6, -3.2, (h) => h.hit(11)), true), ...screen('while out', HOME, at(-1.6, -3.2, (h) => h.hit(12)), true), ...screen('nest', HOME, at(-5, 1.4)), ...screen('hatch', HOME, at(-0.6, 3.4), true),
-  ...screen('ship', HOME, at(6.2, 2.0), true), ...screen('looking-glass', HOME, at(-7.6, -2.6), true), ...screen('late trader', LATE, at(6, -0.9), true), { name: 'phone late gear', load: LATE, go: at(6, -0.9, (h) => h.hit(12)), phone: true }, ...screen('late errands', LATE, at(1.4, -3.4), true),
+  ...screen('ship', HOME, at(6.2, 2.0), true), ...screen('late trader', LATE, at(6, -0.9), true), { name: 'phone late gear', load: LATE, go: at(6, -0.9, (h) => h.hit(12)), phone: true }, ...screen('late errands', LATE, at(1.4, -3.4), true),
   ...screen('trip', RAID, async (h) => { await h.warp(-37, 43.6); await h.step(30); }, true),
   ...screen('pockets', RAID, async (h) => { await h.step(20); await h.menu('bag'); }, true),
   ...screen('coast map', RAID, async (h) => { await h.step(20); await h.menu('map'); }, true), ...screen('highlands map', UP, async (h) => { await h.step(20); await h.menu('map'); }, true),
@@ -54,6 +54,8 @@ const SPOTS = [
   ...screen('items', RAID, async (h) => { await h.step(20); await h.menu('pause'); await h.hit(606); await h.step(10); await h.menu('map'); }),
   // One of each, side on, in front of the dodo and too new to have noticed. A kind this version has never heard of is refused with its save.
   ...FOES.map((n, k) => ({ name: `enemy ${n}`, world: true, whole: true, load: trip(COAST, 1, false, k), go: async (h) => { await h.look(640, 560); await h.warp(0, 36); await h.step(24); } })),
+  // Last, because the camera is still drawing back from it when the next one is taken.
+  ...screen('looking-glass', HOME, at(-7.6, -2.6), true),
 ].filter((s) => !only.length || only.some((o) => s.name.startsWith(o)));
 
 /** Photograph every spot in one version. A spot this version does not have is left out. */
