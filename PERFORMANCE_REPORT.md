@@ -36,7 +36,7 @@ Measured 2026-12-28 on an Apple M1 Pro in the Claude desktop app's browser (Chro
 Measured 2026-12-28 in the test room, old and new builds taking turns in the same software-drawn browser: 384.7 to 390.4 ms a picture (1.5 %), 0.14 to 0.15 ms of logic, 64 to 78 draw calls, 199,000 to 216,000 triangles. It covers about as many pixels as before and uses the same shader. Not yet measured on the Mac.
 
 ## Risks
-- **The iPhone's graphics time is unknown.** Shadows, multisampling and dense grass are the likely costs. The quality ladder should absorb a miss, but its thresholds have only been reasoned about.
+- **The iPhone's graphics time is unknown.** Shadows, multisampling and dense grass are the likely costs. The quality ladder should absorb a miss and give the picture back afterwards, but its thresholds have only been reasoned about.
 - Heat over a long session is unknown.
 
 ## Measured while playing
