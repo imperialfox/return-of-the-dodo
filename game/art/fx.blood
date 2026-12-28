@@ -47,7 +47,7 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             // A corn cob on the end swallows the flash.
             let hush: f32 = if e.a - e.a.floor() > 0.25 { 0.35 } else { 1.0 }
             let heavy: f32 = if id == 3 { 1.7 } else if id == 5 { 1.5 } else if id == 4 { 1.15 } else { 0.85 }
-            if mine { c.recoil = 1.0; c.shake = sim.maxf(c.shake, 0.24 * heavy); c.squash = 0.6 }
+            if mine && e.who != s.home { if e.who < c.mates.len() { c.mates[e.who].recoil = 1.0; c.mates[e.who].squash = 0.6 } } else if mine { c.recoil = 1.0; c.shake = sim.maxf(c.shake, 0.24 * heavy); c.squash = 0.6 }
             if !in_view(s, e.x, e.z) { return }
             let (dx, dz) = (e.b.sin(), e.b.cos())
             let q = Bit { x: e.x + dx * 0.42, y: y + 0.72, z: e.z + dz * 0.42, ..BIT }
@@ -82,7 +82,7 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
         .Hurt => {
             let q = Bit { x: e.x, y: y + 0.7, z: e.z, ..BIT }
             c.burst(Bit { kind: .Feather, life: 1.3, size: 0.13, r: 0.58, g: 0.65, b: 0.75, drag: 2.2, fall: 2.0, ..q }, 5, 1.8, 2.4)
-            c.shake = sim.maxf(c.shake, sim.minf(0.3 + e.a * 0.016, 0.9))
+            if e.who == s.home { c.shake = sim.maxf(c.shake, sim.minf(0.3 + e.a * 0.016, 0.9)) }
         }
         .Step => {
             if e.a == 5.0 { c.spawn(Bit { kind: .Ring, x: e.x, y: 0.05, z: e.z, life: 0.7, size: 0.18, grow: 1.4, r: 0.75, g: 0.9, b: 0.95, a: 0.6, ..BIT }) }
@@ -90,7 +90,7 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
         }
         .Rustle => for _i in 0..2u32 { c.spawn(Bit { kind: .Chip, x: e.x + c.rng.range(-0.4, 0.4), y: y + c.rng.range(0.6, 1.4), z: e.z + c.rng.range(-0.4, 0.4), life: 1.0, size: 0.07, vx: c.rng.range(-0.7, 0.7), vz: c.rng.range(-0.7, 0.7), vy: 0.6, r: 0.55, g: 0.6, b: 0.2, drag: 1.6, fall: 2.4, spin: c.rng.range(0.0, 6.0), ..BIT }) }
         .Dodge => c.burst(Bit { x: e.x, y: y + 0.12, z: e.z, life: 0.6, size: 0.2, grow: 0.8, r: 0.8, g: 0.68, b: 0.52, a: 0.42, drag: 3.0, ..BIT }, 6, 1.4, 0.6)
-        .PeckHit => { c.shake = sim.maxf(c.shake, 0.35); c.spawn(Bit { kind: .Ring, x: e.x, y: y + 0.8, z: e.z, life: 0.2, size: 0.2, grow: 5.0, r: 2.4, g: 2.0, b: 1.2, ..BIT }) }
+        .PeckHit => { if e.who == s.home { c.shake = sim.maxf(c.shake, 0.35) }; c.spawn(Bit { kind: .Ring, x: e.x, y: y + 0.8, z: e.z, life: 0.2, size: 0.2, grow: 5.0, r: 2.4, g: 2.0, b: 1.2, ..BIT }) }
         .Crash => { c.shake = sim.maxf(c.shake, if far < 14.0 { 0.6 } else { 0.0 }); c.burst(Bit { x: e.x, y: y + 0.3, z: e.z, life: 0.9, size: 0.34, grow: 1.0, r: 0.75, g: 0.66, b: 0.52, a: 0.5, drag: 2.4, ..BIT }, 10, 2.8, 1.4) }
         .Snort => if in_view(s, e.x, e.z) { c.burst(Bit { x: e.x, y: y + 0.55, z: e.z, life: 0.5, size: 0.14, grow: 0.8, r: 0.9, g: 0.9, b: 0.9, a: 0.4, drag: 3.0, ..BIT }, 5, 1.2, 0.5) }
         .Blast => {

@@ -47,11 +47,11 @@ pub fn dodo_font(h: u64, table: [f32]) -> u32 {
     1
 }
 
-/// Prepare text for the host to store: 0 the save, 1 the settings, 2 the wiki's question, 3 the titles it answers with. Read it with `dodo_bytes`.
+/// Prepare text for the host to store: 0 the save, 1 the settings, 2 the wiki's question, 3 the titles it answers with, 4 this dodo, for sharing a raid. Read it with `dodo_bytes`.
 @export("dodo_write")
 pub fn dodo_write(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let text = if what == 0 { a.keepsake() } else if what == 2 { a.wiki.query.clone() } else if what == 3 { a.titles() } else { std.json.encode(a.set) }
+    let text = if what == 0 { a.keepsake() } else if what == 2 { a.wiki.query.clone() } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else { std.json.encode(a.set) }
     a.bytes.clear()
     for i in 0..text.len() { a.bytes.push(text.byte(i)) }
     let n = a.bytes.len().to_u32()
@@ -105,6 +105,45 @@ pub fn dodo_say(h: u64, what: u32) -> u32 {
     1
 }
 
+/// Start a shared raid: the seed, which dodo is this one, and everybody's profile as a JSON list. Answers 1 if it began.
+@export("dodo_set_out")
+pub fn dodo_set_out(h: u64, lo: u32, hi: u32, home: u32, data: [u8]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let crew = std.json.decode<Vec<sim.Profile>>(std.text.from_utf8_lossy(data)) catch { _ => [] }
+    let ok = crew.len() > 1 && crew.len() <= sim.CREW && home.to_u64() < crew.len() && a.sim.phase == .Base
+    for p in crew { if !p.sound() { ok = false } }
+    if ok { a.set_out((hi.to_u64() << 32) | lo.to_u64(), crew, home.to_u64()) }
+    std.hot.box_put<App>(h, move a)
+    if ok { 1 } else { 0 }
+}
+
+/// Turns from another player, as their `dodo_words(3)` gave them. Answers 0 if they made no sense.
+@export("dodo_heard")
+pub fn dodo_heard(h: u64, seat: u32, from: u32, words: [u32]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let ok = a.together() && a.party[0].hear(seat.to_u64(), from.to_u64(), words)
+    std.hot.box_put<App>(h, move a)
+    if ok { 1 } else { 0 }
+}
+
+/// The host has sent what `dodo_words(3)` gave.
+@export("dodo_sent")
+pub fn dodo_sent(h: u64) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    a.news.clear()
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
+/// Another player has gone, after the last turns heard from them.
+@export("dodo_left")
+pub fn dodo_left(h: u64, seat: u32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    if a.together() { a.party[0].leave(seat.to_u64()) }
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
 /// Put the player somewhere, for looking at things. Test builds only.
 @export("dodo_debug_warp")
 pub fn dodo_debug_warp(h: u64, x: f32, z: f32, hour: u32, t: f32) -> u32 {
@@ -149,7 +188,7 @@ pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
     n
 }
 
-/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer).
+/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number).
 @export("dodo_words")
 pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -158,6 +197,11 @@ pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
         let dev: u32 = match a.ui.dev { .Mouse => 0u32, .Pad => 1, .Touch => 2 }
         let phase: u32 = match a.sim.phase { .Base => 0u32, .Raid => 1, .Won => 2, .Lost => 3 }
         for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32(), a.pointer()] { state.push(v) }
+    }
+    if what == 3 && a.news.len() > 0 { state.push(a.news_from.to_u32()); for v in a.news { state.push(v) } }
+    if what == 4 && a.together() {
+        let late = a.party[0].slowest()
+        for v in [a.sim.crew().to_u32(), a.sim.home.to_u32(), a.party[0].truth.ticks.to_u32(), if a.party[0].waiting() && late >= 0 { late.to_u32() } else { 9u32 }, a.party[0].mark_at.to_u32(), a.party[0].mark] { state.push(v) }
     }
     let all = match what { 0 => pour_words(a.scene.runs, mut out), 1 => pour_words(a.mesh.i, mut out), _ => pour_words(state, mut out) }
     std.hot.box_put<App>(h, move a)

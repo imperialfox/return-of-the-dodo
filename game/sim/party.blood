@@ -22,6 +22,9 @@ pub struct Party {
     /// What truly happened since this was last emptied.
     pub events: Vec<Event>
     pub notes: Vec<str>
+    /// A number for the whole raid at the last full second, to compare with the others'.
+    pub mark: u32
+    pub mark_at: u64
 }
 
 pub fn new_party(move truth: Sim) -> Party {
@@ -29,7 +32,7 @@ pub fn new_party(move truth: Sim) -> Party {
     let turns: Vec<Vec<Turn>> = []
     let last: Vec<Turn> = []
     for _i in 0..n { turns.push([]); last.push(quiet_turn()) }
-    Party { truth: move truth, turns: move turns, last: move last, gone: Vec.filled<bool>(n, false), news: false, events: [], notes: [] }
+    Party { truth: move truth, turns: move turns, last: move last, gone: Vec.filled<bool>(n, false), news: false, events: [], notes: [], mark: 0, mark_at: 0 }
 }
 
 /// Everyone's turn at once: orders first, in seat order, then the tick itself.
@@ -120,6 +123,7 @@ pub fn Party.settle(mut p: Party, mut guess: Sim) {
         for n in p.truth.notes { p.notes.push(n.clone()) }
         p.truth.events.clear()
         p.truth.notes.clear()
+        if p.truth.ticks % 60 == 0 { p.mark = p.truth.print(); p.mark_at = p.truth.ticks }
         for i in 0..p.truth.seats.len() { p.truth.seats[i].notes.clear() }
     }
     if !p.news { return }
@@ -151,4 +155,15 @@ pub fn Sim.print(mut s: Sim) -> u32 {
     }
     s.sit(s.home)
     stir(stir(h, s.doors), s.boat.to_bits())
+}
+
+/// Is this something the dodo `home` did by itself, so that its own screen need not wait to show it?
+pub fn Event.own(e: Event, home: u64) -> bool {
+    if e.who != home { return false }
+    match e.kind {
+        .Shot | .Step => e.a < 10.0,
+        .Reload => e.b == 0.0,
+        .Dry | .Dodge | .Loaded | .Peck | .Open | .Reveal | .Take | .Equip | .Heal | .Healed | .Coin | .Deny | .Rustle | .Swap | .Drop | .Laser => true,
+        _ => false,
+    }
 }

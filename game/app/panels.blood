@@ -115,17 +115,17 @@ priv fn App.slot(mut a: App, area: sim.Area, i: u64, b: Box, ghost: u32) {
         let far = sim.dist(a.ui.px, a.ui.py, a.ui.gx, a.ui.gy) > 9.0
         if a.ui.down && a.ui.grab == id && far && it.id != 0 && !a.drag.on && a.screen == .Bag { a.drag = Pick { on: true, area, i } }
         if a.drag.on && a.ui.release && b.has(a.ui.px, a.ui.py) {
-            let _ = a.sim.shift(a.drag.area, a.drag.i, area, i)
+            a.tell(sim.Order { deed: .Shift, a: a.drag.area, i: a.drag.i, b: area, j: i })
             a.sel = Pick { on: true, area, i }
             a.drag = NOTHING
             a.ui.grab = 0
             return
         }
-        if h.alt || h.click && a.ui.shift { if a.screen == .Trade { let _ = a.sim.sell(area, i) } else { let _ = a.sim.quick(area, i) } }
+        if h.alt || h.click && a.ui.shift { if a.screen == .Trade { let _ = a.sim.sell(area, i) } else { a.tell(sim.order(.Quick, area, i)) } }
         else if h.click {
-            if mine && it.id != 0 && a.screen == .Bag { let _ = a.sim.quick(area, i) } else { a.sel = Pick { on: true, area, i }; a.ui.clicks.push(1) }
+            if mine && it.id != 0 && a.screen == .Bag { a.tell(sim.order(.Quick, area, i)) } else { a.sel = Pick { on: true, area, i }; a.ui.clicks.push(1) }
         }
-    } else if h.click && it.id != 0 { if a.screen == .Trade { let _ = a.sim.sell(area, i) } else { let _ = a.sim.quick(area, i) } }
+    } else if h.click && it.id != 0 { if a.screen == .Trade { let _ = a.sim.sell(area, i) } else { a.tell(sim.order(.Quick, area, i)) } }
     else if h.alt && it.id != 0 { a.use_or_split(area, i) }
 }
 
@@ -151,10 +151,10 @@ priv fn App.tags(mut a: App, it: sim.Item, b: Box) {
 
 priv fn App.use_or_split(mut a: App, area: sim.Area, i: u64) {
     let it = a.sim.at(area, i)
-    if a.sim.defs[it.id.to_u64()].kind == .Med && area == .Pack && a.sim.phase == .Raid { a.sim.use_med(it.id); a.close() }
-    else if sim.is_fit(it.id) { let _ = a.sim.fit_on(area, i) }
-    else if it.fit != 0 { for k in 0..3u32 { if it.part(k) != 0 { let _ = a.sim.unmount(area, i, k); return } } }
-    else if it.n > 1 { let _ = a.sim.split(area, i) }
+    if a.sim.defs[it.id.to_u64()].kind == .Med && area == .Pack && a.sim.phase == .Raid { a.tell(sim.Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); a.close() }
+    else if sim.is_fit(it.id) { a.tell(sim.order(.Fit, area, i)) }
+    else if it.fit != 0 { for k in 0..3u32 { if it.part(k) != 0 { a.tell(sim.Order { deed: .Unfit, a: area, i, b: .Pack, j: k.to_u64() }); return } } }
+    else if it.n > 1 { a.tell(sim.order(.Split, area, i)) }
 }
 
 /// A grid that scrolls by whole rows, so every square on show can be tapped.
@@ -230,12 +230,12 @@ priv fn App.detail(mut a: App, b: Box) {
     let at = a.sel.i
     let raid = a.sim.phase == .Raid
     let label = if area == .Worn { "Take off" } else if area == .Cache || area == .Stash { if sim.worn_slot(kind) >= 0 { "Take" } else { "Take" } } else if a.sim.open >= 0 { "Put in" } else if !raid { "Store" } else if area == .Gizzard { "Cough up" } else if sim.worn_slot(kind) >= 0 { "Wear" } else { "Swallow" }
-    if a.ui.button(30, rect(bx, by, bw, bh), label, GOLD, true) { let _ = a.sim.quick(area, at); return }
+    if a.ui.button(30, rect(bx, by, bw, bh), label, GOLD, true) { a.tell(sim.order(.Quick, area, at)); return }
     bx -= bw + 8.0
-    if raid && area == .Pack && kind == .Med { if a.ui.button(31, rect(bx, by, bw, bh), "Use", LEAF, true) { a.sim.use_med(it.id); a.close(); return }; bx -= bw + 8.0 }
-    if raid && area != .Cache { if a.ui.button(32, rect(bx, by, bw, bh), "Drop", INK2, true) { let _ = a.sim.drop(area, at); return }; bx -= bw + 8.0 }
-    if kind == .Fit { if a.ui.button(34, rect(bx, by, bw, bh), "Fit", LEAF, true) { let _ = a.sim.fit_on(area, at); return } }
-    if it.n > 1 && area != .Cache { if a.ui.button(33, rect(bx, by, bw, bh), "Split", INK2, true) { let _ = a.sim.split(area, at) } }
+    if raid && area == .Pack && kind == .Med { if a.ui.button(31, rect(bx, by, bw, bh), "Use", LEAF, true) { a.tell(sim.Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); a.close(); return }; bx -= bw + 8.0 }
+    if raid && area != .Cache { if a.ui.button(32, rect(bx, by, bw, bh), "Drop", INK2, true) { a.tell(sim.order(.Drop, area, at)); return }; bx -= bw + 8.0 }
+    if kind == .Fit { if a.ui.button(34, rect(bx, by, bw, bh), "Fit", LEAF, true) { a.tell(sim.order(.Fit, area, at)); return } }
+    if it.n > 1 && area != .Cache { if a.ui.button(33, rect(bx, by, bw, bh), "Split", INK2, true) { a.tell(sim.order(.Split, area, at)) } }
     if kind == .Gun {
         // Its three places. Tap a full one to take the part off, an empty one to fill it.
         let q: f32 = if small { 40.0 } else { 58.0 }
@@ -247,7 +247,7 @@ priv fn App.detail(mut a: App, b: Box) {
             let t = if a.ui.dev == .Pad { Hit { hot: false, click: false, alt: false, held: false } } else { a.ui.spot(35 + k, r) }
             a.ui.frame(r, INK2, if part != 0 { 1.0 } else { 0.55 }, 8.0, if t.hot { 0xffffff } else if part != 0 { LEAF } else { CREAM }, if t.hot { 0.95 } else { 0.3 }, 1.4)
             a.ui.item(r.shrink(q * 0.06), if part != 0 { part } else { sim.K_COB + k * 2 }, if part != 0 { 1.0 } else { 0.14 })
-            if t.click { let _ = if part != 0 { a.sim.unmount(area, at, k) } else { a.sim.fit_from_bag(area, at, k) } }
+            if t.click { a.tell(sim.Order { deed: if part != 0 { .Unfit } else { .FitFrom }, a: area, i: at, b: .Pack, j: k.to_u64() }) }
         }
     }
 }
@@ -357,7 +357,7 @@ priv fn App.bag_panel(mut a: App) {
         let c = a.sim.open.to_u64()
         let name = CACHE_NAMES[a.sim.caches[c].kind.to_u64()]
         a.grid(.Cache, rect(x2, body.y, w2, body.h - bh - 8.0), s, name)
-        if a.ui.button(40, rect(x2, body.y + body.h - bh, w2, bh), if a.ui.dev == .Pad { "Take all (Y)" } else { "Take all" }, LEAF, true) || a.ui.extra { a.sim.take_all() }
+        if a.ui.button(40, rect(x2, body.y + body.h - bh, w2, bh), if a.ui.dev == .Pad { "Take all (Y)" } else { "Take all" }, LEAF, true) || a.ui.extra { a.tell(sim.simply(.TakeAll)) }
     } else if !raid {
         a.grid(.Stash, rect(x2, body.y, w2, body.h - bh - 8.0), if small { 43.0 } else { 58.0 }, "Stash")
         let q = (w2 - 8.0) * 0.5
@@ -385,7 +385,7 @@ priv fn App.bag_panel(mut a: App) {
         if it.id != 0 { a.ui.item(rect(a.ui.px - s * 0.6, a.ui.py - s * 0.6, s * 1.2, s * 1.2), it.id, 0.95) }
         if a.ui.release {
             // Let go over open ground: in a raid that means drop it.
-            if raid && !rect(b.x - 16.0, b.y - 60.0, b.w + 32.0, b.h + 80.0).has(a.ui.px, a.ui.py) { let _ = a.sim.drop(a.drag.area, a.drag.i) }
+            if raid && !rect(b.x - 16.0, b.y - 60.0, b.w + 32.0, b.h + 80.0).has(a.ui.px, a.ui.py) { a.tell(sim.order(.Drop, a.drag.area, a.drag.i)) }
             a.drag = NOTHING
         }
     }
@@ -737,10 +737,10 @@ priv fn App.pause_panel(mut a: App) {
         if a.ui.button(607, rect(b.x, b.y + (bh + 8.0) * 4.0, b.w, bh), "Leave the test room", INK2, true) { a.leave_lab() }
         return
     }
-    if a.ui.button(606, rect(b.x, b.y + (bh + 8.0) * 4.0, b.w, bh), "Test room", INK2, true) { a.enter_lab(); return }
+    if a.ui.button(606, rect(b.x, b.y + (bh + 8.0) * 4.0, b.w, bh), "Test room", INK2, !a.together()) { a.enter_lab(); return }
     if raid {
         if a.ui.button(604, rect(b.x, b.y + (bh + 8.0) * 5.0, b.w, bh), if a.confirm == 1 { "Lose what you carry?" } else { "Give up this trip" }, if a.confirm == 1 { RED } else { INK2 }, true) {
-            if a.confirm == 1 { a.sim.abandon(); a.open(.Play) } else { a.confirm = 1 }
+            if a.confirm == 1 { a.tell(sim.simply(.Abandon)); a.open(.Play) } else { a.confirm = 1 }
         }
     } else if a.ui.button(605, rect(b.x, b.y + (bh + 8.0) * 5.0, b.w, bh), "Title screen", INK2, true) { a.asks |= 1; a.open(.Title) }
 }
@@ -874,7 +874,7 @@ pub fn App.title(mut a: App) {
     }
     let hw = (bw - 8.0) * 0.5
     if a.ui.button(901, rect(x, by + n * (bh + 10.0), hw, bh), "New dodo", if a.has_save { INK2 } else { GOLD }, true) { if a.has_save { a.confirm = 2 } else { a.fresh() } }
-    if a.ui.button(906, rect(x + hw + 8.0, by + n * (bh + 10.0), hw, bh), "Test room", INK2, true) { a.enter_lab(); return }
+    if a.ui.button(906, rect(x + hw + 8.0, by + n * (bh + 10.0), hw, bh), "Test room", INK2, !a.together()) { a.enter_lab(); return }
     if a.ui.button(902, rect(x, by + (n + 1.0) * (bh + 10.0), hw, bh), "Settings", INK2, true) { a.from = .Title; a.open(.Settings) }
     if a.ui.button(905, rect(x + hw + 8.0, by + (n + 1.0) * (bh + 10.0), hw, bh), "Load a copy", INK2, true) { a.asks |= 8 }
     a.toasts_up(h - a.ui.b - 44.0)
@@ -927,6 +927,7 @@ pub fn App.over(mut a: App) {
     let h: f32 = if small { 46.0 } else { 58.0 }
     if a.ui.button(950, rect(b.x + 20.0, b.y + bh - h - 18.0, bw - 40.0, h), "Back to the Nest", GOLD, true) {
         a.sim.go_home()
+        a.party.clear()
         a.scene.snap = true
         a.toasts.clear()
         a.asks |= 1
