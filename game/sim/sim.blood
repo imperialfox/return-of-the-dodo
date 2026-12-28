@@ -187,7 +187,7 @@ pub fn Sim.tick(mut s: Sim, want: Intent) {
         s.mobs_tick(dt)
         s.shots_tick(dt)
         if s.phase == .Raid { s.pots_tick(dt) }
-        s.raid_tick(dt)
+        if s.phase == .Raid { s.raid_tick(dt) }
         s.sight_tick(dt)
     }
     s.search_tick(dt)
@@ -212,6 +212,8 @@ pub fn Sim.raid_tick(mut s: Sim, dt: f32) {
     if before < STORM_FULL && s.t >= STORM_FULL { s.say("The cyclone is here. Get out."); s.emit(.Thunder, s.me.x, s.me.z, 1.0, 0.0) }
     if s.storm() > 0.35 && s.rng.chance(0.0022) { s.emit(.Thunder, s.me.x + s.rng.range(-30.0, 30.0), s.me.z - 20.0, s.rng.range(0.4, 1.0), 0.0) }
     if s.t > STORM_FULL && s.world.inside(s.me.x, s.me.z) < 0 { s.harm(2.2 * dt, "The cyclone", 0.0, 0.0, true) }
+    // Dead dodos do not catch boats.
+    if s.phase != .Raid { return }
 
     if s.boat < 900.0 {
         let was = s.boat
@@ -257,6 +259,8 @@ pub fn Sim.escape(mut s: Sim) {
     // Loose rupees go straight into the purse.
     let c = bag_count(s.pro.pack, CASH)
     if c > 0 { s.pro.cash += bag_take(mut s.pro.pack, CASH, c) }
+    let g = bag_count(s.pro.gizzard, CASH)
+    if g > 0 { s.pro.cash += bag_take(mut s.pro.gizzard, CASH, g) }
     s.emit(.Extract, s.me.x, s.me.z, 0.0, 0.0)
     s.dirty = true
 }

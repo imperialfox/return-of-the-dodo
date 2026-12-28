@@ -7,10 +7,7 @@ export class Store {
   static async open() {
     const s = new Store();
     try {
-      const r = indexedDB.open(NAME, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('text');
-      s.db = await Promise.race([wrap(r), new Promise((_, no) => setTimeout(() => no(new Error('IndexedDB did not answer')), 3000))]);
-      s.db.onversionchange = () => s.db.close();
+      await s.connect();
       s.kind = 'IndexedDB';
     } catch {
       try { localStorage.setItem(NAME, '1'); s.kind = 'localStorage'; } catch { s.kind = 'none'; s.mem = new Map(); }
@@ -18,18 +15,35 @@ export class Store {
     return s;
   }
 
+  async connect() {
+    const r = indexedDB.open(NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('text');
+    const db = await Promise.race([wrap(r), new Promise((_, no) => setTimeout(() => no(new Error('IndexedDB did not answer')), 3000))]);
+    db.onversionchange = () => db.close();
+    this.db = db;
+  }
+
+  /** Safari drops the connection of a page left in the background. Connect again and repeat, once. */
+  async steady(work) {
+    try { return await work(); } catch (e) {
+      if (e?.name === 'QuotaExceededError') throw e;
+      await this.connect();
+      return work();
+    }
+  }
+
   async get(key) {
-    if (this.db) return wrap(this.db.transaction('text').objectStore('text').get(key));
+    if (this.db) return this.steady(() => wrap(this.db.transaction('text').objectStore('text').get(key)));
     const t = this.mem ? this.mem.get(key) : localStorage.getItem(`${NAME}:${key}`);
     return t ? JSON.parse(t) : undefined;
   }
 
   async put(key, value) {
-    if (this.db) {
+    if (this.db) return this.steady(() => {
       const t = this.db.transaction('text', 'readwrite', { durability: 'strict' });
       t.objectStore('text').put(value, key);
       return new Promise((ok, no) => { t.oncomplete = () => ok(); t.onabort = t.onerror = () => no(t.error); });
-    }
+    });
     if (this.mem) this.mem.set(key, JSON.stringify(value)); else localStorage.setItem(`${NAME}:${key}`, JSON.stringify(value));
   }
 

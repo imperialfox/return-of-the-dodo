@@ -1,0 +1,94 @@
+// Faults found in the running page, one check each, so that they stay fixed.
+// node tests/faults.cjs   needs: scripts/build.sh && node scripts/serve.mjs 8099
+const { open } = require('./driver.cjs');
+let bad = 0;
+const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  faults: ${what}${ok ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
+const read = (g) => g.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 512), d = v.data; return { x: d[0], z: d[1], hp: d[2], t: d[4], cash: d[5], open: d[6], screen: dodo.state[0], phase: dodo.state[6], pointer: dodo.state[8], text: dodo.take(0) }; });
+const body = (s) => JSON.parse(s.text.slice(s.text.indexOf('{')));
+const spot = (g, id) => g.page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id);
+const hit = async (g, id) => { const p = await spot(g, id); if (!p) throw new Error(`no control ${id}`); await g.click(...p); };
+const warp = async (g, x, z, t = 0) => { await g.page.evaluate(([x, z, t]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, t), [x, z, t]); await g.step(20); };
+const settle = (g) => g.page.evaluate(async () => { while (dodo.store.busy) await dodo.store.busy; });
+const begin = async () => { const g = await open(); await g.step(20); await hit(g, 901); await g.step(60); return g; };
+const raid = async (g) => { await warp(g, -0.6, 3.4); await g.key('f', 6); await hit(g, 410); if (await spot(g, 800)) await hit(g, 800); await g.step(5); };
+
+const cases = {
+  async 'the raid waits while the title is up'() {
+    let g = await begin(); await raid(g); await g.step(120);
+    await g.page.evaluate(() => dodo.frame(0.001, true)); await settle(g);
+    const n = await open({ ctx: g.ctx, browser: g.browser }); await n.step(5);
+    const a = await read(n); await n.step(300); const b = await read(n);
+    check(a.phase === 1 && a.screen === 1 && b.t === a.t, 'the raid waits while the title is up', [a.t, b.t]);
+    return n;
+  },
+  async 'copies'() {
+    const g = await begin(); const home = (await read(g)).text;
+    await raid(g); await g.step(60); const out = (await read(g)).text;
+    await g.page.evaluate((t) => dodo.give(0, t), home); await g.step(2); let s = await read(g);
+    check(s.phase === 0 && s.screen === 0, 'a copy made at home opens at home', [s.phase, s.screen]);
+    await warp(g, -5, 2.4); await g.key('f', 6); s = await read(g);
+    check(s.screen === 7, 'the nest panel opens', s.screen);
+    await g.page.evaluate((t) => dodo.give(0, t), out); await g.step(2); s = await read(g);
+    check(s.phase === 1 && s.screen === 9, 'a copy made in a raid opens paused, not behind the nest panel', [s.phase, s.screen]);
+    return g;
+  },
+  async 'hiding with the bag open'() {
+    const g = await begin(); await raid(g); await g.step(30); await g.key('Tab'); await g.step(30); await settle(g);
+    const a = await read(g); const n0 = await g.page.evaluate(() => dodo.store.n);
+    await g.page.evaluate(() => dodo.frame(0.001, true)); await settle(g); await g.step(1);
+    const n1 = await g.page.evaluate(() => dodo.store.n), b = await read(g);
+    check(a.screen === 2 && n1 > n0 && b.screen === 9, 'hiding the page with the bag open saves and pauses', [a.screen, n0, n1, b.screen]);
+    return g;
+  },
+  async 'a fault never reaches the save'() {
+    const g = await begin(); await settle(g); const n0 = await g.page.evaluate(() => dodo.store.n);
+    const n1 = await g.page.evaluate(async () => { dodo.g.broken = true; let calls = 0; const f = dodo.frame; dodo.frame = (...a) => { calls++; return f.apply(dodo, a); }; window.dispatchEvent(new Event('pagehide')); dodo.frame = f; return calls; });
+    check(n1 === 0, 'a game that has stopped is never run again to save', [n0, n1]);
+    return g;
+  },
+  async 'ctrl'() {
+    const g = await begin(); const a = await read(g);
+    await g.page.keyboard.down('Control'); await g.step(2); await g.page.keyboard.down('d'); await g.step(40); const b = await read(g);
+    await g.page.keyboard.up('d'); await g.page.keyboard.up('Control'); await g.step(2);
+    check(b.x - a.x > 0.5, 'walking works while Ctrl is held to creep', b.x - a.x);
+    return g;
+  },
+  async 'dragging at the trader'() {
+    const g = await begin(); await warp(g, 6, -1.2); await g.key('f', 6); await hit(g, 11); await g.step(2);
+    const p = await spot(g, 1600); await g.page.mouse.move(...p); await g.step(1); await g.page.mouse.down(); await g.step(1);
+    await g.page.mouse.move(p[0] + 60, p[1] + 5); await g.step(2); await g.page.mouse.move(5, 5); await g.step(1); await g.page.mouse.up(); await g.step(3);
+    const s = await read(g); check(s.screen === 3 && s.pointer !== 3, 'a drag at the trader does not leave the hand closed', [s.screen, s.pointer]);
+    return g;
+  },
+  async 'storage that hangs up'() {
+    const g = await begin(); await settle(g);
+    const r = await g.page.evaluate(async () => { const n = dodo.store.n; dodo.store.db.close(); try { await dodo.store.save(dodo.take(0)); } catch (e) { return [String(e)]; } const all = await dodo.store.saves(); return [all.length, dodo.store.n > n]; });
+    check(r[1] === true, 'saving goes on after the browser drops its storage connection', r);
+    return g;
+  },
+  async 'a click between ticks'() {
+    const g = await begin(); await raid(g); await g.page.mouse.move(900, 300); await g.step(30);
+    const load = async () => body(await read(g)).pro.worn[0].load; const a = await load(); let lost = 0;
+    for (let i = 0; i < 6; i++) { const was = await load(); await g.page.mouse.down(); await g.page.mouse.up(); await g.step(1, 1 / 240); await g.step(9, 1 / 240); if (await load() === was) lost++; await g.step(30); }
+    check(lost === 0, 'a very short click always fires on a fast screen', [a, lost]);
+    return g;
+  },
+  async 'losing the graphics card'() {
+    const g = await begin();
+    await g.page.evaluate(() => { const x = dodo.r.gl.getExtension('WEBGL_lose_context'); window.x = x; x.loseContext(); });
+    await g.page.waitForFunction(() => dodo.lost === true, null, { timeout: 5000 });
+    await g.page.evaluate(() => window.x.restoreContext());
+    await g.page.waitForFunction(() => dodo.lost === false, null, { timeout: 90000 });
+    await g.step(5); await g.shot('/tmp/restored.jpg');
+    const e = await g.page.evaluate(() => dodo.r.gl.getError()); check(e === 0, 'the picture comes back after the graphics card is lost', e);
+    return g;
+  },
+};
+(async () => {
+  const only = process.argv[2];
+  for (const [name, f] of Object.entries(cases)) {
+    if (only && !name.includes(only)) continue;
+    try { const g = await f(); check(g.errors.length === 0, `${name}: no page errors`, g.errors); await g.browser.close(); } catch (e) { check(false, name, String(e.stack || e)); }
+  }
+  console.log(bad ? `faults: ${bad} FAILED` : 'faults: all passed'); process.exit(bad ? 1 : 0);
+})();

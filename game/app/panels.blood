@@ -104,9 +104,9 @@ priv fn App.slot(mut a: App, area: sim.Area, i: u64, b: Box, ghost: u32) {
     // Pointer and thumb: tap chooses, tap again or right-click sends, drag places.
     if a.ui.dev != .Pad {
         let far = sim.dist(a.ui.px, a.ui.py, a.ui.gx, a.ui.gy) > 9.0
-        if a.ui.down && a.ui.grab == id && far && it.id != 0 && !a.drag.on { a.drag = Pick { on: true, area, i } }
+        if a.ui.down && a.ui.grab == id && far && it.id != 0 && !a.drag.on && a.screen == .Bag { a.drag = Pick { on: true, area, i } }
         if a.drag.on && a.ui.release && b.has(a.ui.px, a.ui.py) {
-            if a.screen == .Bag { let _ = a.sim.shift(a.drag.area, a.drag.i, area, i) }
+            let _ = a.sim.shift(a.drag.area, a.drag.i, area, i)
             a.sel = Pick { on: true, area, i }
             a.drag = NOTHING
             a.ui.grab = 0

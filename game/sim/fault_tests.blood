@@ -1,0 +1,159 @@
+/// One test for each fault that was found by playing or reading, so that it stays fixed.
+namespace sim
+
+/// An empty raid with a wall to stand against: the point 0.4 m south of a solid wall, and one 0.7 m north of it.
+priv fn by_wall() -> (Sim, P2, P2) {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.shots.clear()
+    let south = p2(0.0, 0.0)
+    let north = p2(0.0, 0.0)
+    let found = false
+    for b in s.world.buildings {
+        for w in b.spans {
+            if found || w.kind != 0 || w.z0 != w.z1 || w.x1 - w.x0 < 3.0 { continue }
+            let x = (w.x0 + w.x1) * 0.5
+            if !s.world.blocked(x, w.z0 + 0.55, 0.36) && !s.world.blocked(x, w.z0 - 0.75, 0.42) && s.world.walkable(x, w.z0 + 0.55) && s.world.walkable(x, w.z0 - 0.75) {
+                south = p2(x, w.z0 + 0.55)
+                north = p2(x, w.z0 - 0.75)
+                found = true
+            }
+        }
+    }
+    assert found
+    s.me.x = south.x
+    s.me.z = south.z
+    (move s, south, north)
+}
+
+test "a beak does not reach through a wall" {
+    let (s, _at, far) = by_wall()
+    s.add_mob(CLERK, far.x, far.z, far.x, far.z, 1.0, 0)
+    s.me.yaw = PI
+    let hp = s.mobs[0].hp
+    s.peck()
+    assert s.mobs[0].hp == hp
+}
+
+test "a boar does not gore through a wall" {
+    let (s, at, far) = by_wall()
+    s.add_mob(BOAR, far.x, far.z, far.x, far.z, 1.0, 0)
+    s.mobs[0].lx = at.x
+    s.mobs[0].lz = at.z
+    s.turn_mood(0, .Combat)
+    let hp = s.me.hp
+    for _i in 0..5u64 { s.boar(0, TICK) }
+    assert s.me.hp == hp
+}
+
+test "a wounded dodo that dies on the way out does not also escape" {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.paid = true
+    for e in s.world.exits { if e.kind == 2 { s.me.x = e.x; s.me.z = e.z } }
+    let w = idle_intent()
+    s.tick(w)
+    assert s.exit >= 0
+    s.t = STORM_FULL + 1.0
+    s.exit_t = 100.0
+    s.me.hp = 0.001
+    s.tick(w)
+    assert s.phase == .Lost && s.pro.escapes == 0
+}
+
+test "half-searched containers keep what is still hidden" {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.caches[0].items = bag(4)
+    s.caches[0].items[0] = item(X_TIN, 4)
+    s.caches[0].items[1] = item(T_PORTRAIT, 1)
+    s.caches[0].known = 1
+    s.open = 0
+    let _ = s.split(.Cache, 0)
+    assert s.caches[0].items[1].id == T_PORTRAIT
+    let _ = s.shift(.Pack, 0, .Cache, 1)
+    assert s.caches[0].items[1].id == T_PORTRAIT && s.pro.pack[0].id == A_LIGHT
+}
+
+test "changing bags with full pockets never loses the old bag" {
+    let s = Sim.new(1)
+    // A rucksack on, a satchel in the pack, and everything else filled to exactly what the satchel holds.
+    s.pro.worn[4] = item(P_RUCK, 1)
+    s.pro.pack = bag(18)
+    for i in 0..14u64 { s.pro.pack[i] = item(T_FIGURE, 1) }
+    s.pro.pack[14] = item(P_SATCH, 1)
+    let _ = s.shift(.Pack, 14, .Worn, 4)
+    assert bag_count(s.pro.pack, P_RUCK) + bag_count(s.pro.worn, P_RUCK) == 1
+    assert bag_count(s.pro.pack, P_SATCH) + bag_count(s.pro.worn, P_SATCH) == 1
+    assert s.pro.pack.len() == pack_slots(s.defs, s.pro.worn)
+    // The same swap, asked for from the other side.
+    s.pro.worn[4] = item(P_RUCK, 1)
+    s.pro.pack = bag(18)
+    for i in 0..14u64 { s.pro.pack[i] = item(T_FIGURE, 1) }
+    s.pro.pack[14] = item(P_SATCH, 1)
+    let _ = s.shift(.Worn, 4, .Pack, 14)
+    assert bag_count(s.pro.pack, P_RUCK) + bag_count(s.pro.worn, P_RUCK) == 1
+    assert bag_count(s.pro.pack, P_SATCH) + bag_count(s.pro.worn, P_SATCH) == 1
+    assert bag_count(s.pro.pack, T_FIGURE) == 14
+}
+
+priv fn rounds(s: Sim, id: u32) -> u32 { bag_count(s.pro.pack, id) + if s.pro.worn[0].round == id { s.pro.worn[0].load } else { 0 } }
+
+test "changing rounds with full pockets neither makes nor loses any" {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    for i in 0..8u64 { s.pro.pack[i] = item(T_FIGURE, 1) }
+    s.pro.pack[0] = item(A_LIGHT, 58)
+    s.pro.pack[1] = item(A_LIGHT_AP, 40)
+    s.pro.worn[0].load = 9
+    let had = rounds(s, A_LIGHT)
+    s.swap_round(0)
+    assert rounds(s, A_LIGHT) == had
+}
+
+test "reloading with a different round keeps the old ones" {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    for i in 0..8u64 { s.pro.pack[i] = item(T_FIGURE, 1) }
+    s.pro.pack[1] = item(A_LIGHT_AP, 40)
+    s.pro.worn[0].load = 4
+    s.finish_reload(0)
+    assert rounds(s, A_LIGHT) == 4 && rounds(s, A_LIGHT_AP) == 40
+    // With a pocket free it goes through.
+    s.pro.pack[7] = EMPTY
+    s.finish_reload(0)
+    assert s.pro.worn[0].round == A_LIGHT_AP && s.pro.worn[0].load == 9 && rounds(s, A_LIGHT) == 4 && rounds(s, A_LIGHT_AP) == 40
+}
+
+test "charity cannot be sold back for a living" {
+    let s = Sim.new(1)
+    s.pro.worn = bag(5)
+    s.pro.cash = 100
+    assert s.charity()
+    for i in 0..s.pro.stash.len() { if is_gun(s.pro.stash[i].id) { let _ = s.sell(.Stash, i) } }
+    assert !s.destitute()
+}
+
+test "rupees reach the purse from anywhere" {
+    let s = Sim.new(1)
+    let had = s.pro.cash
+    s.pro.pack[4] = item(CASH, 30)
+    let _ = s.quick(.Pack, 4)
+    assert s.pro.cash == had + 30
+    s.deploy(7)
+    s.pro.gizzard[0] = item(CASH, 20)
+    s.escape()
+    assert s.pro.cash == had + 50 && s.pro.gizzard[0].id == 0
+}
+
+test "a swallowed ledger still pays the errand" {
+    let s = Sim.new(1)
+    s.pro.errands[6].open = true
+    s.pro.gizzard[0] = item(Q_LEDGER, 1)
+    assert s.claim(6) && s.pro.gizzard[0].id == 0 && s.pro.errands[6].done
+}

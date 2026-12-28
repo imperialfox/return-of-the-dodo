@@ -225,6 +225,15 @@ pub fn bag_add(defs: [ItemDef], mut b: Vec<Item>, it: Item) -> Item {
     if left.n == 0 { EMPTY } else { left }
 }
 
+/// Would all of it go in?
+pub fn bag_fits(defs: [ItemDef], b: [Item], it: Item) -> bool {
+    if it.id == 0 { return true }
+    let cap = defs[it.id.to_u64()].stack
+    let room: u32 = 0
+    for q in b { if q.id == 0 { room += cap } else if q.id == it.id && q.n < cap { room += cap - q.n } }
+    room >= it.n
+}
+
 /// Sort by kind, then id, merging stacks.
 pub fn bag_sort(defs: [ItemDef], mut b: Vec<Item>) {
     let out = bag(b.len())

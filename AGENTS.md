@@ -26,6 +26,8 @@
 | Menu pointer | `node tests/pointer.cjs` |
 | Saves in a browser | `node tests/saves.cjs` |
 | Design promises on a phone | `node tests/design.cjs` |
+| Faults already fixed | `node tests/faults.cjs` |
+| Random input | `node tests/monkey.cjs touch 3 500` |
 | Logic speed | `node tests/speed.cjs` |
 
 ## Blood habits that save time

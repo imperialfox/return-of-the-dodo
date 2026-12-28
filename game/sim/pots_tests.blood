@@ -114,3 +114,20 @@ test "old saves load, and a save with pots in the pack comes back whole" {
     q.load_text(text)?
     assert bag_count(q.pro.pack, B_PEPPER) == 3 && q.pots.len() == 0
 }
+
+test "fire does not burn through a wall" {
+    let s = yard(B_FLAME)
+    let found = false
+    for ix in 0..240u32 {
+        for iz in 0..240u32 {
+            let x = ix.to_f32() * 0.7 - 84.0
+            let z = iz.to_f32() * 0.7 - 84.0
+            if !found && !s.world.sees(x, z, x + 1.6, z) { s.me.x = x + 1.6; s.me.z = z; found = true }
+        }
+    }
+    assert found
+    let hp = s.me.hp
+    s.patches.push(Patch { what: FLAME, x: s.me.x - 1.6, z: s.me.z, r: FIRE_R, left: 6.0, age: 1.0, beat: 0.0, owner: -1 })
+    s.patches_tick(TICK)
+    assert s.me.hp == hp
+}
