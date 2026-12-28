@@ -48,7 +48,7 @@
 | Faults already fixed | `node tests/faults.cjs` |
 | The highlands in a browser | `node tests/highlands.cjs mouse`, `touch`, `pad` |
 | The Tracker in a browser | `node tests/tracker.cjs mouse`, `touch`, `pad` |
-| Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs` |
+| Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs`, `node tests/nest.cjs` |
 | Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` |
 | Before and after pictures | `node tests/spots.cjs <published commit> --expect "what you meant to change"` (no server needed, about 3 minutes) |
 | How mouse, keyboard and controller feel | `node tests/feel.cjs`, `node tests/stick.cjs` |
