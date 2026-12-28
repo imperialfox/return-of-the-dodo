@@ -25,7 +25,7 @@ const structs = (file, name, want) => rows(file, new RegExp(`\\b${name} \\{ (\\w
 const guns = structs('sim/items', 'GunDef', 5), breeds = structs('sim/state', 'Breed', 5);
 const wares = structs('sim/profile', 'Ware', 21), recipes = structs('sim/profile', 'Recipe', 15), upgrades = structs('sim/profile', 'Upgrade', 8);
 const ids = Object.fromEntries([...src['sim/items'].matchAll(/pub const (\w+): u32 = (\d+)/g)].map((m) => [m[1], +m[2]]));
-const errands = rows('sim/profile', /\berrand\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)", \.(\w+), (\w+), (\d+), (\d+), (\w+), (\d+), (-?\d+)\)/g, 9)
+const errands = rows('sim/profile', /\berrand\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)", \.(\w+), ([^,]+), (\d+), (\d+), (\w+), (\d+), (-?\d+)\)/g, +src['sim/profile'].match(/pub const ERRANDS: u64 = (\d+)/)[1])
   .map(({ m, skip }) => ({ skip, name: text(m[1]), text: text(m[2]), cash: +m[6], gift: ids[m[7]] ?? +m[7], n: +m[8], after: +m[9] }));
 const list = (name) => { const m = src['app/bind'].match(new RegExp(`${name}: \\[[^\\]]*\\] = \\[([^\\]]*)\\]`)); if (!m) throw new Error(`no ${name}`); return JSON.parse(`[${m[1]}]`); };
 

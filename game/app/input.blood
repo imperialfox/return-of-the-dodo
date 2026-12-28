@@ -27,6 +27,9 @@ pub struct Pad {
     pub raw_was: u32
     /// Buttons still down from working a menu. They mean nothing in play until they have been let go.
     pub stale: u32
+    /// How the controller stood when the mouse or keys were last used. Until it changes, it is lying on a table.
+    pub rest_pad: u32
+    pub rest: [f32; 4]
     pub lx: f32, pub ly: f32, pub rx: f32, pub ry: f32
     // Thumb sticks: finger, centre and pull.
     pub move_id: i32
@@ -128,7 +131,7 @@ pub const NO_FINGER: i32 = -1000000
 
 pub fn Pad.new() -> Pad {
     Pad {
-        keys: 0, hits: 0, mouse: 0, mouse_hits: 0, pad: 0, pad_was: 0, raw_hits: 0, raw_pad: 0, raw_was: 0, stale: 0, lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0,
+        keys: 0, hits: 0, mouse: 0, mouse_hits: 0, pad: 0, pad_was: 0, raw_hits: 0, raw_pad: 0, raw_was: 0, stale: 0, rest_pad: 0, rest: [0.0; 4], lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0,
         move_id: NO_FINGER, move_x: 0.0, move_y: 0.0, move_dx: 0.0, move_dy: 0.0, aim_id: NO_FINGER, aim_x: 0.0, aim_y: 0.0, aim_dx: 0.0, aim_dy: 0.0,
         aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, sprint_lock: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
         last_x: 0.0, last_z: 0.0, soon_dodge: 0.0, soon_peck: 0.0, soon_reload: 0.0, soon_fire: 0.0, trigger: false, run: false, pull: false,
@@ -172,9 +175,12 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     p.raw_pad = p.pad
     p.stale &= p.pad
 
-    // Whoever was touched last is the device in use.
+    // Whoever was touched last is the device in use. A stick that never quite centres is not being touched.
+    if p.hits != 0 || p.mouse_hits != 0 { p.rest_pad = p.pad; p.rest = [lx, ly, rx, ry] }
+    let moved = p.pad != p.rest_pad || (lx - p.rest[0]).abs() > 0.1 || (ly - p.rest[1]).abs() > 0.1 || (rx - p.rest[2]).abs() > 0.1 || (ry - p.rest[3]).abs() > 0.1
+    if moved { p.rest_pad = 0; p.rest = [0.0; 4] }
     if w[7] > 0 { u.dev = .Touch }
-    else if p.pad != 0 || lx != 0.0 || ly != 0.0 || rx != 0.0 || ry != 0.0 { u.dev = .Pad }
+    else if moved && (p.pad != 0 || lx != 0.0 || ly != 0.0 || rx != 0.0 || ry != 0.0) { u.dev = .Pad }
     else if p.hits != 0 || p.mouse_hits != 0 || w[8] & 1 == 1 && u.dev != .Touch { u.dev = .Mouse }
 
     u.fingers.clear()

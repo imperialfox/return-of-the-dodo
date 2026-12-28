@@ -11,6 +11,7 @@ Everything worth knowing about Return of the Dodo. The same pages are in the gam
 - [Items](items.md): Mending, throwing, materials, valuables and keys
 - [The Company](company.md): Who is after you, and what to do about it
 - [Places](places.md): Where things are, and the locked rooms
+- [The Ebony Highlands](highlands.md): The second place to go, and how to leave it
 - [Ways out](ways-out.md): Getting home, the cyclone and dying
 - [The Nest](nest.md): Trading, making and improving
 - [Errands](errands.md): Jobs, and what they pay
