@@ -37,6 +37,8 @@ const { open } = require('./driver.cjs');
   check(r.rung === 4, 'a wrong first impression, made while loading, is put right', r);
   r = await run(Array(8).fill(34.5), 60, 60, undefined, true, true);
   check(r.seen.length === 1, 'the 30 a second Safari allows before the first tap is not held against the card', r);
+  r = await run([34, 29, 26, 23.5, 21.5, 21, 20.5, 16.5], 60, 120, undefined, true);
+  check(r.rung === 7 && r.when.length < 20, 'an iPhone, as recorded, goes past the steps that help little to the one that helps', r);
   r = await run([20, 18, 15, 13, 11, 11, 9, 8], 60, 600);
   check(r.rung === 2 && r.when.length < 30 && r.when.filter((t) => t > 300).length <= 8, 'tries at sharper that fail grow rare', r);
   r = await run(quick, 60, 60, (i, k) => [k === 0 && i % 6 === 0 ? 20 : 0, 2]);
