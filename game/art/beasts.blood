@@ -707,6 +707,83 @@ pub fn Pen.boar_leg(mut p: Pen) {
     p.m = k
 }
 
+/// The Tracker: long, low and rust brown, in a Company harness. Pivot in the middle of the back, ground 0.34 below.
+pub fn Pen.track_body(mut p: Pen) {
+    let k = p.m
+    let fur: u32 = 0x9a6a3c
+    p.paint(fur, 0.95)
+    p.limb([(0.0, -0.01, -0.44, 0.07), (0.0, 0.02, -0.32, 0.135), (0.0, 0.05, -0.1, 0.145), (0.0, 0.02, 0.14, 0.14), (0.0, 0.03, 0.34, 0.125), (0.0, 0.07, 0.46, 0.085)], 12)
+    p.m = k.go(0.0, 0.025, -0.02)
+    p.plume(0.15, 0.15, 0.46, 210, 0.085, 0x6d4526, 0xc99a5c, -0.5, 0.98, 61)
+    p.paint(0xe0c08c, 0.95)
+    p.orb(k, 0.0, -0.045, 0.2, 0.1, 0.1, 0.24, 10)
+    // Harness, and the badge that makes all this legal.
+    p.paint(RED2, 0.8)
+    for z in [0.05f32, 0.27] { p.m = k.go(0.0, 0.035, z).pitch(1.5707964); p.tube(0.172, 0.172, 0.045, 16) }
+    p.m = k
+    p.slab(-0.03, 0.185, 0.06, 0.03, 0.215, 0.3, 0.008)
+    p.paint(BRASS2, 0.3)
+    p.orb(k, 0.0, 0.215, 0.17, 0.05, 0.02, 0.05, 10)
+    p.m = k
+}
+
+/// Pivot at the neck. The hat was its own idea.
+pub fn Pen.track_head(mut p: Pen) {
+    let k = p.m
+    let fur: u32 = 0x9a6a3c
+    p.paint(fur, 0.95)
+    p.orb(k, 0.0, 0.05, 0.06, 0.125, 0.11, 0.14, 14)
+    p.limb([(0.0, 0.04, 0.12, 0.095), (0.0, 0.02, 0.22, 0.062), (0.0, 0.015, 0.29, 0.04)], 10)
+    p.paint(0xe0c08c, 0.95)
+    p.orb(k, 0.0, -0.015, 0.16, 0.07, 0.045, 0.11, 10)
+    p.paint(0x33201d, 0.4)
+    p.orb(k, 0.0, 0.028, 0.325, 0.026, 0.022, 0.02, 8)
+    p.paint(0xf3e7c8, 0.3)
+    for s in [-1.0f32, 1.0] {
+        p.m = k.go(s * 0.022, -0.012, 0.285).pitch(sim.PI)
+        p.tube(0.009, 0.001, 0.035, 6)
+        p.paint(0x6d4526, 0.9)
+        p.m = k.go(s * 0.125, 0.075, 0.0).yaw(s * 0.5)
+        p.ball(0.04, 0.05, 0.02, 10, 0.0)
+        p.eye(k, s * 0.075, 0.085, 0.165, 0.036, 0xd8451f, 0x6d4526)
+        p.paint(0xf3e7c8, 0.3)
+    }
+    // Deerstalker: a brim before and behind, flaps tied on top, one button.
+    p.paint(0x7d8f86, 0.95)
+    p.m = k.go(0.0, 0.115, 0.03).pitch(-0.06)
+    let h = p.m
+    p.lathe([(0.128, 0.0), (0.13, 0.03), (0.105, 0.085), (0.05, 0.115), (0.0, 0.12)], 16)
+    p.paint(0x52635c, 0.95)
+    p.orb(h, 0.0, 0.004, 0.125, 0.085, 0.012, 0.08, 10)
+    p.orb(h, 0.0, 0.004, -0.125, 0.085, 0.012, 0.07, 10)
+    for s in [-1.0f32, 1.0] { p.m = h.go(s * 0.075, 0.075, 0.0).roll(s * 0.85); p.slab(-0.012, -0.05, -0.045, 0.012, 0.05, 0.045, 0.006) }
+    p.paint(RED2, 0.8)
+    p.orb(h, 0.0, 0.125, 0.0, 0.035, 0.02, 0.022, 8)
+    p.m = k
+}
+
+/// Pivot at the hip, ground 0.3 below.
+pub fn Pen.track_leg(mut p: Pen) {
+    let k = p.m
+    p.paint(0x8a5c33, 0.95)
+    p.limb([(0.0, 0.04, 0.0, 0.07), (0.0, -0.1, 0.0, 0.05), (0.0, -0.25, 0.01, 0.034)], 8)
+    p.paint(0x4b2f1c, 0.85)
+    p.orb(k, 0.0, -0.27, 0.035, 0.038, 0.03, 0.062, 8)
+    p.m = k
+}
+
+/// Pivot at the root, pointing straight back.
+pub fn Pen.track_tail(mut p: Pen) {
+    let k = p.m
+    p.paint(0x9a6a3c, 0.95)
+    p.limb([(0.0, 0.0, 0.05, 0.05), (0.0, 0.03, -0.15, 0.062), (0.0, 0.05, -0.4, 0.045), (0.0, 0.1, -0.6, 0.02)], 8)
+    p.m = k.go(0.0, 0.04, -0.25)
+    p.plume(0.07, 0.07, 0.34, 90, 0.08, 0x6d4526, 0xb98a50, -0.95, 0.98, 62)
+    p.paint(0x33201d, 0.9)
+    p.orb(k, 0.0, 0.1, -0.6, 0.035, 0.035, 0.08, 8)
+    p.m = k
+}
+
 // ── the Nest ────────────────────────────────────────────────────────────────────────
 
 /// Old Cylindraspis, trader, about four hundred years old. Stands behind a counter; origin at the ground.

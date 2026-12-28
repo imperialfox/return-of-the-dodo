@@ -1,0 +1,172 @@
+/// The Tracker: that it hunts by where a dodo has been, and that there are ways to be rid of it.
+namespace sim
+
+/// A dodo and one Tracker in the highlands, on open ground, with nobody else about.
+priv fn hunt(x: f32, z: f32, tx: f32, tz: f32) -> Sim {
+    let s = Sim.new(3)
+    s.pro.place = HIGH
+    s.deploy(5)
+    s.mobs.clear()
+    s.world.solids.clear()
+    s.world.index()
+    s.me.x = x
+    s.me.z = z
+    s.add_mob(TRACKER, tx, tz, tx, tz, 0.5, 0)
+    s.mobs[0].t = 0.0
+    move s
+}
+
+priv fn walk(mut s: Sim, mx: f32, mz: f32, ticks: u64) {
+    let w = idle_intent()
+    w.mx = mx
+    w.mz = mz
+    for _i in 0..ticks { s.tick(w) }
+}
+
+priv fn marks(mut s: Sim, x0: f32, z: f32, n: u32) { for k in 0..n { s.scents.push(Scent { x: x0 + k.to_f32() * SCENT_GAP, z, t: s.t + k.to_f32() * 0.01, who: 0 }) } }
+
+test "a walk leaves marks, water keeps none, and they fade" {
+    let s = hunt(20.0, 30.0, -40.0, -40.0)
+    s.mobs[0].cool = 999.0
+    walk(mut s, 1.0, 0.0, 180)
+    let n = s.scents.len()
+    assert n >= 6 && n <= 10
+    for k in 1..n { assert s.scents[k].t >= s.scents[k - 1].t }
+    walk(mut s, 0.0, 0.0, (SCENT_LIFE * 60.0).to_u64() + 30)
+    // Only the one under its feet can be left.
+    assert s.scents.len() <= 1
+    s.mobs.clear()
+    walk(mut s, 1.0, 0.0, 60)
+    assert s.scents.len() == 0
+    let r = river_x(-8.0)
+    let b = hunt(r, -8.0, -40.0, -40.0)
+    b.tick(idle_intent())
+    assert b.world.surface(r, -8.0) == 5 && b.scents.len() == 0
+}
+
+test "rain washes a trail away" {
+    let s = hunt(20.0, 30.0, -40.0, -40.0)
+    s.mobs[0].cool = 999.0
+    s.pro.raids = 2
+    let t: f32 = 0.0
+    while t < 400.0 && s.rain() < 0.6 { t += 1.0; s.t = t }
+    assert s.rain() >= 0.6
+    marks(mut s, 20.0, 30.0, 6)
+    for _i in 0..16u32 { s.tick(idle_intent()) }
+    assert s.scents.len() == 0
+}
+
+test "it runs a trail to its end without ever seeing the dodo" {
+    let s = hunt(44.0, 46.0, 20.0, 30.0)
+    marks(mut s, 21.0, 30.0, 12)
+    s.t += 0.2
+    let seen = false
+    for _i in 0..600u32 {
+        s.tick(idle_intent())
+        if s.mobs[0].x > 35.0 { break }
+        if s.mobs[0].sees { seen = true }
+    }
+    assert !seen
+    assert s.mobs[0].x > 35.0
+    assert s.events.len() > 0
+}
+
+test "wading loses it, and a bridge does not" {
+    let z: f32 = -8.0
+    let r = river_x(z)
+    let s = hunt(50.0, 50.0, r + 9.0, z)
+    // A trail that goes into the river on one side and comes out on the other.
+    for k in 0..16u32 {
+        let x = r + 8.0 - k.to_f32()
+        if s.world.surface(x, z) != 5 { s.scents.push(Scent { x, z, t: 0.01 * k.to_f32(), who: 0 }) }
+    }
+    s.t = 0.5
+    for _i in 0..420u32 { s.tick(idle_intent()); assert s.mobs[0].x > r }
+    // It gave up, and is in no hurry to begin again.
+    assert s.mobs[0].mood == .Idle && s.mobs[0].cool > 0.0
+    let b = hunt(50.0, 50.0, 5.0, 4.0)
+    for k in 0..11u32 { b.scents.push(Scent { x: 4.0 - k.to_f32() * 1.5, z: 4.0, t: 0.01 * k.to_f32(), who: 0 }) }
+    b.t = 0.5
+    for _i in 0..420u32 { b.tick(idle_intent()) }
+    assert b.mobs[0].x < -8.0
+}
+
+test "it crouches before it leaps, a dodge beats it, and standing still does not" {
+    for dodging in [false, true] {
+        let s = hunt(20.0, 30.0, 23.0, 30.0)
+        s.mobs[0].yaw = yaw_of(-1.0, 0.0)
+        s.alarm(0)
+        let crouched: u32 = 0
+        let hp = s.me.hp
+        let leapt = false
+        for _i in 0..150u32 {
+            let w = idle_intent()
+            if dodging && s.mobs[0].mood == .Charge && !leapt { w.dodge = true; w.mz = 1.0 }
+            if s.mobs[0].mood == .Charge { leapt = true }
+            if s.mobs[0].mood == .Windup { crouched += 1 }
+            s.tick(w)
+            if leapt && s.mobs[0].mood == .Combat { break }
+        }
+        assert leapt && crouched >= 28
+        assert dodging == (s.me.hp == hp)
+    }
+}
+
+test "a good hit spoils the leap" {
+    let s = hunt(20.0, 30.0, 22.5, 30.0)
+    s.alarm(0)
+    for _i in 0..90u32 { s.tick(idle_intent()); if s.mobs[0].mood == .Windup { break } }
+    assert s.mobs[0].mood == .Windup
+    s.hit_mob(0, 9.0, 0, false, 1.0, 0.0)
+    s.tick(idle_intent())
+    assert s.mobs[0].mood == .Combat && s.mobs[0].cool > 0.5
+}
+
+test "a chilli cloud wipes out the trail under it" {
+    let s = hunt(44.0, 30.0, -40.0, -40.0)
+    s.mobs[0].cool = 999.0
+    marks(mut s, 20.0, 30.0, 8)
+    s.patches.push(Patch { what: PEPPER, x: 24.0, z: 30.0, r: CLOUD_R, left: 7.0, age: 1.0, beat: 0.0, owner: -1 })
+    for _i in 0..16u32 { s.tick(idle_intent()) }
+    for q in s.scents { assert dist(q.x, q.z, 24.0, 30.0) >= CLOUD_R }
+    assert s.scents.len() < 8
+}
+
+test "Trackers live in the highlands only, and one in a saved trip loads again" {
+    let up: u32 = 0
+    for seed in 1..9u64 {
+        for place in [0u32, HIGH] {
+            let s = Sim.new(seed)
+            s.pro.place = place
+            s.deploy(seed)
+            for m in s.mobs { if m.kind == TRACKER { if place == HIGH { up += 1 } else { assert false } } }
+        }
+    }
+    assert up >= 8
+    let s = hunt(20.0, 30.0, 30.0, 30.0)
+    let q = Sim.new(1)
+    let ok = true
+    q.load_text(s.save_text()) catch { _ => ok = false }
+    assert ok && q.mobs[0].kind == TRACKER && q.scents.len() == 0
+}
+
+test "in a shared trip it follows whoever left the freshest trail" {
+    let a = new_profile()
+    let b = new_profile()
+    a.place = HIGH
+    let s = Sim.new(9)
+    s.deploy_crew(5, [a, b], 0)
+    s.mobs.clear()
+    s.after.clear()
+    s.add_mob(TRACKER, 20.0, 30.0, 20.0, 30.0, 0.5, 0)
+    s.sit(1)
+    s.me.x = 48.0
+    s.me.z = 48.0
+    s.sit(0)
+    s.me.x = 48.0
+    s.me.z = 46.0
+    s.tick_all([idle_intent(), idle_intent()])
+    let whose: [bool; 2] = [false, false]
+    for q in s.scents { whose[q.who.to_u64()] = true }
+    assert whose[0] && whose[1]
+}
