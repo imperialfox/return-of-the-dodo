@@ -780,3 +780,81 @@ test "a dodo out of breath walks for a moment, and does not shake between a run 
     // Resting costs no running: the breath that comes back is the same.
     assert ran > 2000
 }
+
+test "insurance paid for survives a reload in the middle of the trip" {
+    let s = Sim.new(5)
+    s.pro.cash = 5000
+    s.pro.insured = WANTED
+    s.deploy(5)
+    assert s.pro.insured == COVERED
+    let q = Sim.new(6)
+    q.load_text(s.save_text()) catch { _ => { assert false } }
+    assert q.phase == .Raid && q.pro.insured == COVERED
+    q.die("A test")
+    assert is_gun(q.pro.worn[0].id)
+}
+
+/// Add what is in `b` to the count: guns with the parts on them and the rounds in them.
+priv fn count(b: [Item], mut out: Vec<u32>) {
+    for it in b {
+        if it.id == 0 { continue }
+        out[it.id.to_u64()] += it.n
+        if !is_gun(it.id) { continue }
+        for k in 0..3u32 { if it.part(k) != 0 { out[it.part(k).to_u64()] += 1 } }
+        if it.load > 0 { out[it.round.to_u64()] += it.load }
+    }
+}
+
+/// How many of everything a dodo owns, wherever it is.
+priv fn holdings(p: Profile) -> Vec<u32> {
+    let out = Vec.filled<u32>(ITEM_COUNT.to_u64(), 0)
+    for b in [p.stash.clone(), p.worn.clone(), p.pack.clone(), p.gizzard.clone()] { count(b, mut out) }
+    for q in p.aside { for b in [q.worn.clone(), q.pack.clone()] { count(b, mut out) } }
+    // Rupees go into the purse when they are picked up.
+    out[CASH.to_u64()] += p.cash
+    out
+}
+
+test "moving things about at home at random neither loses nor makes any, and always saves" {
+    for seed in 1..=12u64 {
+        let r = Rng.new(seed * 97)
+        let s = Sim.new(seed)
+        s.pro.stash = bag(42)
+        s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
+        for i in 0..30u64 {
+            let id = if i < 3 { O_CRATE + i.to_u32() } else { 1 + r.pick(ITEM_COUNT.to_u64() - 1).to_u32() }
+            s.pro.stash[i] = if is_gun(id) { loaded(id, r.range(0.2, 1.0)) } else { item(id, 1 + r.pick(s.defs[id.to_u64()].stack.to_u64()).to_u32()) }
+        }
+        let kit = s.kit_now()
+        let areas: [Area; 4] = [.Pack, .Worn, .Gizzard, .Stash]
+        for turn in 0..400u32 {
+            let had = holdings(s.pro)
+            let a = areas[r.pick(4)]
+            let b = areas[r.pick(4)]
+            let i = r.pick(s.area_len(a))
+            let j = r.pick(s.area_len(b))
+            let what = r.pick(10)
+            match what {
+                0 | 1 | 2 => { let _ = s.shift(a, i, b, j) }
+                3 | 4 => { let _ = s.quick(a, i) }
+                5 => { let _ = s.split(a, i) }
+                6 => { if r.chance(0.3) { s.store_all([M_BAND]) } else { s.sort_stash([A_LIGHT]) } }
+                8 => { let _ = s.unmount(a, i, r.pick(3).to_u32()) }
+                7 => { let _ = s.wear_kit(kit, [M_BAND]) }
+                _ => { let got = s.kit_now(); if r.chance(0.1) { kit = got } }
+            }
+            let now = holdings(s.pro)
+            for id in 1..ITEM_COUNT.to_u64() { if now[id] != had[id] { let _ = dbg("seed $seed turn $turn what $what: ${s.defs[id].name} ${had[id]} to ${now[id]}"); assert false } }
+            assert s.pro.sound() && s.pro.pack.len() == pack_slots(s.defs, s.pro.worn)
+            for it in s.pro.pack { assert it.id == 0 || it.n <= s.defs[it.id.to_u64()].stack }
+        }
+        // And out and back in lost property, whichever way it ends.
+        let own = holdings(s.pro)
+        assert s.deploy_lent(seed)
+        let q = Sim.new(1)
+        q.load_text(s.save_text()) catch { _ => { assert false } }
+        q.die("A test")
+        q.go_home()
+        assert holdings(q.pro) == own
+    }
+}

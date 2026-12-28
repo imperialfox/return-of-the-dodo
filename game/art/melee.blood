@@ -105,7 +105,7 @@ pub fn Scene.wield(mut c: Scene, s: sim.Sim, root: M, body: M, big_pack: bool, k
     // A bottle is gone the moment it lands, but the wing has not heard yet.
     let swinging = s.swing != 0 && s.me.peck > 0.0 && s.me.heal <= 0.0
     if swinging {
-        let (turn, dip) = swing_pose(s)
+        let (turn, dip) = swing_pose(s, s.me.peck + c.late)
         let flip: f32 = if s.swings % 2 == 0 { -1.0 } else { 1.0 }
         if s.swing == sim.C_BOTTLE && s.land <= 0.0 { return }
         let hand = root.go(0.0, 0.70, 0.05).yaw(turn).go(0.0, dip * 0.45, 0.42)
@@ -122,11 +122,11 @@ pub fn Scene.wield(mut c: Scene, s: sim.Sim, root: M, body: M, big_pack: bool, k
 }
 
 /// Where a swing is: how far round from straight ahead, and how high the weapon points. Back first, then through, then on past.
-pub fn swing_pose(s: sim.Sim) -> (f32, f32) {
+pub fn swing_pose(s: sim.Sim, left: f32) -> (f32, f32) {
     let m = sim.melee_of(s.swing)
     let flip: f32 = if s.swings % 2 == 0 { -1.0 } else { 1.0 }
     let long = sim.maxf(s.span, 0.01)
-    let at = (long - s.me.peck) / long
+    let at = sim.maxf(long - left, 0.0) / long
     let lead = m.lead / m.gap
     // The blow is where the arc is halfway.
     let cut = sim.minf(0.075 / long, lead * 0.6)
