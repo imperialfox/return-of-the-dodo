@@ -47,7 +47,7 @@ The map marks a door while you have its key. Once you leave the island, the door
 ## Where to find keys
 <!-- also: key get keys shed paymaster curator -->
 
-The trader sells the shed key after one escape. Auditors sometimes carry the paymaster's key and the Factor often has the curator's. Any of them can turn up in a container, and better places have better ones.
+The trader sells the shed key after one escape. Auditors sometimes carry the paymaster's key, the Chief Bailiff always does, and the Factor often has the curator's. Any of them can turn up in a container, and better places have better ones.
 
 ## Containers
 <!-- also: search loot crate locker drawer cabinet strongbox chest box -->
