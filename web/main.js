@@ -12,12 +12,14 @@ const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
-// Picture settings from best to plainest: [effects, share of the pixel budget].
-const LADDER = [[2, 1], [2, 0.75], [1, 0.7], [1, 0.5], [0, 0.45], [0, 0.3]];
+// Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
+const LADDER = [[2, 1], [2, 0.75], [2, 0.5], [1, 0.5], [0, 0.45], [0, 0.3]];
+const SIXTY = 1000 / 60, FAST = 1000 / 120, FAST_FLOOR = 2; // the last rung worth stepping down to for more than 60 a second
 
 class Host {
   async start() {
     const bar = (v) => { $('bar').style.transform = `scaleX(${v})`; };
+    this.clock();
     this.store = await Store.open();
     this.sound = new Sound();
     this.canvas = canvas;
@@ -30,9 +32,16 @@ class Host {
     await this.restore();
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
-    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.ready = true;
+    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.fast = this.quick > 7; this.ready = true;
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
+  }
+
+  /** While loading, before the game's own weight can hide it, see whether the screen refreshes faster than 60 times a second. */
+  clock() {
+    let was = 0; this.quick = 0;
+    const look = (t) => { if (was && t - was > 3 && t - was < SIXTY * 0.8) this.quick++; was = t; if (!this.ready) requestAnimationFrame(look); };
+    requestAnimationFrame(look);
   }
 
   /** Fill the graphics card. Runs again if the browser takes the card away. */
@@ -85,7 +94,7 @@ class Host {
       else if (document.fullscreenEnabled) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
       else this.say(5);
     }
-    if (asks & 32) { this.rung = 0; this.times = []; this.stuck = 0; }
+    if (asks & 32) { this.rung = this.stuck = this.before = this.fell = 0; this.times = []; this.settled = false; this.fast = this.quick > 7; }
   }
 
   // ── the loop ──
@@ -130,19 +139,29 @@ class Host {
     r.drawUi(ui.data, ui.n, w, h);
   }
 
-  /** Step the picture down when frames come late, and only try stepping up again after a long calm. */
+  /**
+   * Step the picture down when frames come late, and only try stepping up again after a long calm.
+   * A screen that has shown it can go faster than 60 is worth a few steps to keep there; 60 is worth all of them.
+   */
   pace(dt) {
     if (this.state?.[4] !== 0) return;
     this.times.push(dt);
     if (this.times.length < 75) return;
-    const mid = this.times.sort((a, b) => a - b)[45] * 1000;
+    this.times.sort((a, b) => a - b);
+    const mid = this.times[45] * 1000;
+    if (this.times[7] * 1000 < SIXTY * 0.8 && !this.settled) this.fast = true;
     this.times = []; this.mid = mid;
-    if (mid > 19.5 && this.rung < LADDER.length - 1 && !(this.stuck > 1)) {
+    const reach = this.fast && this.rung <= FAST_FLOOR, goal = reach ? FAST : SIXTY, last = reach ? FAST_FLOOR : LADDER.length - 1;
+    if (mid > goal * 1.17) {
       // A step that bought nothing means the limit is elsewhere, such as a phone saving power.
+      if (this.stuck > 1) return;
       this.stuck = this.before && this.before < mid * 1.06 ? (this.stuck || 0) + 1 : 0;
+      if (reach && (this.stuck > 1 || this.rung === last)) { // out of reach: give the picture back and be content with 60
+        this.fast = false; this.settled = true; this.rung = this.stuck = this.before = this.fell = 0; return;
+      }
       if (this.stuck > 1) { this.rung = Math.max(0, this.rung - 2); return; }
-      this.before = mid; this.rung++; this.calm = 0; this.fell = this.rung;
-    } else if (mid < 17.5) { this.before = 0; if (this.rung > 0 && ++this.calm > 40 && this.rung > (this.fell || 0)) { this.rung--; this.calm = 0; } }
+      if (this.rung < last) { this.before = mid; this.rung++; this.calm = 0; this.fell = this.rung; }
+    } else if (mid < goal * 1.05) { this.before = 0; if (this.rung > 0 && ++this.calm > 40 && this.rung > (this.fell || 0)) { this.rung--; this.calm = 0; } }
   }
 }
 

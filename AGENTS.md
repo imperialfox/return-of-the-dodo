@@ -41,6 +41,7 @@
 | Faults already fixed | `node tests/faults.cjs` |
 | Random input | `node tests/monkey.cjs touch 3 500` |
 | Logic speed | `node tests/speed.cjs` |
+| Quality ladder | `node tests/pace.cjs` |
 
 ## Blood habits that save time
 - No `use` imports: write `sim.PropKind` in full. Mutability goes before the name: `mut x: T`.
