@@ -14,6 +14,12 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   const stand = async (x, z) => { await g.page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 2, 30), [x, z]); await g.step(3); };
   const act = async () => { if (pad) await press(0, 3); else if (touch) await hit(2064); else await g.key('f', 3); };
   const pause = async () => { if (pad) await press(9); else if (touch) await hit(2512); else await g.key('Escape'); };
+  // The driver's own way of drawing is lost with the page.
+  const again = async () => {
+    await g.page.waitForTimeout(400); await g.page.reload(); await g.page.waitForFunction(() => document.body.classList.contains('ready'));
+    await g.page.evaluate(() => { const d = window.dodo; d.realDraw = d.draw; d.draw = () => {}; document.querySelector('#load').remove(); });
+    await g.step(20); if (pad) await press(0); if (touch) await g.tap(5, 5);
+  };
   const says = async (s) => (await words(g.page)).some((w) => w.s.includes(s));
   const shot = (n) => g.shot(`${out}/horde_${how}_${n}.jpg`);
   const body = (t) => t.slice(t.indexOf('{')).replace(/"latch":\w+/, '');
@@ -48,6 +54,15 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   if ((await read()).screen === S.Over) check(false, 'the dodo is still up');
   await pause(); await fits('the pause menu of a night'); await hit(612); await hit(612); s = await read();
   check(s.phase === 0 && s.screen === S.Pause && body(s.own) === own, 'leaving gives the real game back as it was', [s.phase, s.screen]);
+
+  // The page shuts in the middle of a night, as it does when the game is updated.
+  await hit(613); await hit(3461); await night(3, 4000, 1, 9); await g.step(500); s = await read(); const before = s;
+  await again();
+  await fits('the title with a night waiting'); await shot('waiting'); check(body((await read()).own) === own, 'a page that shut has the real game as it was');
+  await hit(910); await fits('the choice with a night waiting'); await shot('carry'); check(await says('Carry on with shift 3'), 'the night waits'); await hit(3464); s = await read();
+  check(s.phase === 1 && s.screen === S.Pause && s.cash >= 4000 && Math.abs(s.x - before.x) < 3, 'and goes on where it stood', [s.phase, s.screen, s.cash, s.x, before.x]);
+  await hit(612); await hit(612); await again();
+  await hit(910); check(!(await says('Carry on with')), 'a night that was ended is not offered again'); await hit(1); await hit(900); await pause();
 
   // Lost, and again, and won.
   await hit(605); await fits('the title'); await hit(910); await hit(3460); await night(9, 0, 0, 9);
