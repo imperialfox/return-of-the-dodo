@@ -26,6 +26,7 @@ priv fn Pen.blend(mut p: Pen, a: u32, b: u32, t: f32) {
 
 /// One round-ended feather lying along +z, its root at the pen, its face towards +y. Dark at the root and pale at
 /// the edge, so that a coat of them shows as scallops even from far off.
+/// Its end is loose: below nothing, `wind` says how far it stirs (`place` in web/shaders.js).
 priv fn Pen.feather(mut p: Pen, w: f32, l: f32, lift: f32, root: u32, tip: u32) {
     let rows: [(f32, f32, f32); 5] = [(0.0, 0.30, 0.0), (0.38, 0.50, 0.10), (0.72, 0.44, 0.45), (0.92, 0.24, 0.92), (1.0, 0.0, 1.0)]
     let base = p.base()
@@ -33,6 +34,7 @@ priv fn Pen.feather(mut p: Pen, w: f32, l: f32, lift: f32, root: u32, tip: u32) 
         p.blend(root, tip, q.2)
         p.ao = 0.62 + 0.38 * sim.sat(q.0 * 1.8)
         let y = lift * l * q.0 * q.0
+        p.wind = 0.0 - sim.minf(q.0 * q.0 * l * 2.6, 1.0)
         p.vert(0.0 - q.1 * w, y - 0.03 * w, q.0 * l, -0.45, 1.0, 0.12)
         p.vert(0.0, y + 0.06 * w, q.0 * l, 0.0, 1.0, 0.12)
         p.vert(q.1 * w, y - 0.03 * w, q.0 * l, 0.45, 1.0, 0.12)
@@ -43,6 +45,7 @@ priv fn Pen.feather(mut p: Pen, w: f32, l: f32, lift: f32, root: u32, tip: u32) 
         p.quad(a + 1, a + 2, a + 5, a + 4)
     }
     p.ao = 1.0
+    p.wind = 0.0
 }
 
 /// Which feathers grow where.
@@ -122,9 +125,10 @@ pub fn Pen.dodo_tail(mut p: Pen) {
             let y = long * (t - t * t * t * 0.42)
             let z = long * 0.42 * t * t * (1.0 + turn * 0.1)
             let half = 0.052 * (1.0 - (t * 1.25 - 0.45) * (t * 1.25 - 0.45)) + 0.004
-            p.blend(0xa9b5c2, 0xeae7df, sim.smooth(0.0, 0.45, t))
+            p.blend(0x9aa7b6, 0xd3d1cc, sim.smooth(0.0, 0.45, t))
             p.rough = 0.8
             p.ao = 0.5 + 0.5 * sim.smooth(0.0, 0.5, t)
+            p.wind = 0.0 - t * t
             p.vert(0.0 - half, y, z, -0.4, 0.8, -0.3)
             p.vert(0.0, y + 0.012, z - 0.008, 0.0, 0.9, -0.3)
             p.vert(half, y, z, 0.4, 0.8, -0.3)
@@ -132,6 +136,7 @@ pub fn Pen.dodo_tail(mut p: Pen) {
         for j in 0..7u32 { let b = base + j * 3; p.quad(b, b + 1, b + 4, b + 3); p.quad(b + 1, b + 2, b + 5, b + 4) }
     }
     p.ao = 1.0
+    p.wind = 0.0
     p.m = k
 }
 
@@ -307,27 +312,23 @@ pub fn Pen.dodo_scarf(mut p: Pen) {
 
 /// Where the scarf is tied, over the left shoulder.
 pub const KNOT: (f32, f32, f32) = (0.15, 0.15, -0.17)
-/// How long one length of a scarf's end is. Two make an end.
-pub const HEM: f32 = 0.21
 
-/// Half of one loose end, hinged at the pen and running along -z. The outer half is a little wider, and striped.
-pub fn Pen.dodo_hem(mut p: Pen, outer: bool) {
-    p.tint = 1.0
+/// One length of a scarf's loose end, a metre long and a metre to each side, along -z from the pen: `strip` in
+/// game/art/gait.blood fits it between two points of the cloth. The first of an end is gathered at the knot.
+pub fn Pen.dodo_hem(mut p: Pen, first: bool) {
     p.rough = 0.85
+    p.tint = 1.0
     let base = p.base()
-    for j in 0..=5u32 {
-        let t = j.to_f32() / 5.0
-        let half = if outer { 0.074 + t * 0.026 } else { 0.036 + t * 0.038 }
-        // A bold band near the hem, in cream.
-        let band = outer && (j == 3 || j == 4)
-        p.tint = if band { 0.0 } else { 1.0 }
-        for i in 0..=2u32 {
-            let f = i.to_f32() - 1.0
-            let sh: f32 = if i == 1 { 1.0 } else { 0.82 }
-            if band { p.ink(0xfff3d6) } else { p.r = sh; p.g = sh; p.b = sh }
-            p.vert(f * half, (1.0 - f.abs()) * 0.014, 0.0 - t * HEM * 1.04, f * 0.35, 1.0, 0.0)
+    for j in 0..=2u32 {
+        let t = j.to_f32() / 2.0
+        let half = if first { 0.42 + 0.58 * sim.smooth(0.0, 1.0, t) } else { 1.0 }
+        for i in 0..=4u32 {
+            let f = i.to_f32() / 2.0 - 1.0
+            let sh = 1.0 - 0.2 * f * f
+            p.r = sh; p.g = sh; p.b = sh
+            p.vert(f * half, (1.0 - f * f) * 0.016, 0.0 - t, f * 0.4, 1.0, 0.0)
         }
     }
-    for j in 0..5u32 { for i in 0..2u32 { let a = base + j * 3 + i; p.quad(a, a + 1, a + 4, a + 3) } }
+    for j in 0..2u32 { for i in 0..4u32 { let a = base + j * 5 + i; p.quad(a, a + 1, a + 6, a + 5) } }
     p.tint = 0.0
 }

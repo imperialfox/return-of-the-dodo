@@ -51,6 +51,10 @@ First records from Safari on the Mac (2026-12-28, window 1512 x 852): 39 picture
 
 The practice drawing while loading adds about 1.3 s in a browser that draws in software. It has not been timed on a graphics card.
 
+## The dodo's cloth, turning and rolls, 2026-12-28
+
+One dodo at the same spot, 1280 × 720, old build against new, middle of 12 alternating runs, software drawing in Chromium: working out a picture went from 0.19 to 0.21 ms; drawing it 498 and 475 ms, which is no difference beyond noise. Draws went from 78 to 74, triangles from 216,156 to 216,380. Feather movement adds no draw and no data. Not measured on an iPhone, nor with four dodos on a graphics card.
+
 ## If it is slow
 Set Picture quality to Low. For work on it, on the evidence of the Mac: draw fewer pixels first, then use 2 samples instead of 4 (0.3 to 0.5 ms). Grass, the shadow map and ambient occlusion each cost little there.
 

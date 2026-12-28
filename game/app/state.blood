@@ -37,9 +37,11 @@ pub struct Settings {
     pub pvp: bool
     /// What stands in places 3 to 9 of the hotbar, by item. 0 is nothing. See bar.blood.
     pub bar: Vec<u32>
+    /// Controller: does the steady button turn to the nearest animal in view? See `Stick.hold`.
+    pub seek: bool
 }
 
-pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, bar: home_bar() } }
+pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, bar: home_bar(), seek: true } }
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -176,6 +178,10 @@ pub fn App.sheet_of(mut a: App, map: u32) -> sim.World {
     sim.world_of(map)
 }
 
+/// May the steady button find somebody? Never on a trip where dodos can hurt each other, whoever is in view:
+/// turning to staff would still be an edge over a friend who plays without.
+pub fn App.seeks(a: App) -> bool { a.set.seek && !(a.sim.pvp && a.sim.seats.len() > 0) }
+
 /// Is the world standing still behind a menu?
 /// Is this raid shared? Then the clock stops for nobody.
 pub fn App.together(a: App) -> bool { a.party.len() > 0 }
@@ -294,7 +300,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
             a.pad.rest()
             a.pad.sprint_lock = run
         }
-        want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist, a.set.stick)
+        want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist, a.seeks(), a.set.stick)
     } else if a.live() { want = a.pad.stroll(a.ui, a.sim) } else { a.pad.forget() }
 
     let view = a.view_age()

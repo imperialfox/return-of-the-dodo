@@ -128,7 +128,7 @@ export class Renderer {
     for (let i = 0, a = 0, o = 0; i < n; i++, a += 14, o += stride) {
       for (let k = 0; k < 3; k++) { const q = v[a + k]; f[o / 4 + k] = q; if (q < lo[k]) lo[k] = q; if (q > hi[k]) hi[k] = q; b[o + 12 + k] = Math.round(v[a + 3 + k] * 127); u[o + 16 + k] = c8(Math.sqrt(Math.max(v[a + 6 + k], 0))); }
       b[o + 15] = Math.round(v[a + 13] * 127);
-      u[o + 19] = c8(v[a + 9]); u[o + 20] = c8(v[a + 10]); u[o + 21] = c8(v[a + 11] / 8); u[o + 22] = c8(v[a + 12]);
+      u[o + 19] = c8(v[a + 9]); u[o + 20] = c8(v[a + 10]); u[o + 21] = c8(v[a + 11] / 8); u[o + 22] = c8(v[a + 12]); u[o + 23] = c8(-v[a + 12]);
       if (sea) { f[o / 4 + 6] = v[a + 6]; f[o / 4 + 7] = v[a + 7]; }
     }
     const vao = gl.createVertexArray();

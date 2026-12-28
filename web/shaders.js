@@ -86,7 +86,7 @@ const VERTEX_IN = `
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec4 aNor;   // normal, tint share
 layout(location=2) in vec4 aCol;   // sqrt of linear colour, occlusion
-layout(location=3) in vec4 aMat;   // roughness, glow / 8, wind, -
+layout(location=3) in vec4 aMat;   // roughness, glow / 8, wind, loose
 layout(location=4) in vec4 iA;
 layout(location=5) in vec4 iB;
 layout(location=6) in vec4 iC;
@@ -109,6 +109,12 @@ vec3 place(out vec3 wn) {
     float k = smoothstep(1.0, 0.25, length(d)) * w * step(p.y - uMe.y, 2.4);
     p.xz += normalize(d + 0.001) * k * 0.34;
     p.y -= k * 0.12;
+  }
+  // The loose ends of a dodo's feathers lift and shiver, by as much as the instance says.
+  if (aMat.w > 0.0) {
+    float t = uEye.w, ph = dot(aPos, vec3(9.0, 5.0, 11.0));
+    float k = aMat.w * min(iFx.z, 1.5) * 0.05;
+    p += normalize(wn) * k * (0.55 + 0.45 * sin(t * 13.0 - ph)) + vec3(sin(t * 8.3 + ph * 1.7), 0.0, sin(t * 7.1 - ph * 1.3)) * k * 0.7;
   }
   return p;
 }`;
