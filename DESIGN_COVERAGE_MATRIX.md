@@ -40,7 +40,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Controller support | Every screen and action | Tested | Simulated controller |
 | Phone play | Twin thumbs, large buttons, safe areas | Tested in part | Not on a phone |
 | Many regions | One region | Not started | |
-| Attachments and customisation | | Not started | |
+| Attachments and customisation | Six gun parts in three places, seen on the gun | Tested | `tests/parts.cjs` on three devices; balance untuned |
 | Throwables | Powder, chilli cloud, burning rum, each drawn where it acts; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
 | Rebinding | | Not started | |
 | Photo mode | | Not planned | |

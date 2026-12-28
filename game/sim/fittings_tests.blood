@@ -1,0 +1,100 @@
+/// Gun parts: they change what they say, go back where they came from, and never make or lose a round.
+namespace sim
+
+priv fn armed(id: u32) -> Sim {
+    let s = Sim.new(1)
+    s.pro.worn[0] = loaded(id, 1.0)
+    move s
+}
+
+priv fn all_rounds(s: Sim, id: u32) -> u32 {
+    let n = bag_count(s.pro.pack, id) + bag_count(s.pro.stash, id)
+    for it in s.pro.worn { if it.round == id { n += it.load } }
+    n
+}
+
+test "each part changes the gun and nothing else changes" {
+    let g = loaded(G_SMG, 1.0)
+    let p = gun_of(G_SMG)
+    assert fitted(g).mag == p.mag && fitted(g).noise == p.noise
+    assert fitted(g.with_part(FIT_MUZZLE, K_COB)).noise < p.noise * 0.5
+    assert fitted(g.with_part(FIT_MUZZLE, K_HORN)).kick < p.kick
+    assert fitted(g.with_part(FIT_SIGHT, K_GLASS)).ads < p.ads
+    assert fitted(g.with_part(FIT_SIGHT, K_RING)).hip < p.hip
+    assert fitted(g.with_part(FIT_WORKS, K_BOX)).mag == 36
+    assert fitted(g.with_part(FIT_WORKS, K_SPRING)).reload < p.reload
+    assert fitted(loaded(G_SHOT, 1.0).with_part(FIT_WORKS, K_BOX)).mag == 3
+}
+
+test "a second part swaps with the first" {
+    let s = armed(G_PISTOL)
+    s.pro.pack[5] = item(K_COB, 1)
+    assert s.shift(.Pack, 5, .Worn, 0)
+    assert s.pro.worn[0].part(FIT_MUZZLE) == K_COB && s.pro.pack[5].id == 0
+    s.pro.pack[5] = item(K_HORN, 1)
+    assert s.mount(.Worn, 0, .Pack, 5)
+    assert s.pro.worn[0].part(FIT_MUZZLE) == K_HORN && s.pro.pack[5].id == K_COB
+}
+
+test "taking a big magazine off gives back the loose rounds" {
+    let s = armed(G_PISTOL)
+    let g = s.pro.worn[0].with_part(FIT_WORKS, K_BOX)
+    g.load = 14
+    s.pro.worn[0] = g
+    let n = all_rounds(s, A_LIGHT)
+    assert s.unmount(.Worn, 0, FIT_WORKS)
+    assert s.pro.worn[0].load == 9 && s.pro.worn[0].fit == 0
+    assert all_rounds(s, A_LIGHT) == n && bag_count(s.pro.pack, K_BOX) == 1
+}
+
+test "swapping magazines with nowhere for the rounds is refused, whole" {
+    let s = armed(G_PISTOL)
+    let g = s.pro.worn[0].with_part(FIT_WORKS, K_BOX)
+    g.load = 14
+    s.pro.worn[0] = g
+    for i in 0..s.pro.pack.len() { s.pro.pack[i] = item(X_GEAR, 1) }
+    s.pro.pack[0] = item(K_SPRING, 1)
+    assert !s.mount(.Worn, 0, .Pack, 0)
+    assert s.pro.worn[0] == g && s.pro.pack[0].id == K_SPRING
+}
+
+test "no room for the part means it stays on" {
+    let s = armed(G_PISTOL)
+    s.deploy(3)
+    s.pro.worn[0] = s.pro.worn[0].with_part(FIT_SIGHT, K_RING)
+    for i in 0..s.pro.pack.len() { s.pro.pack[i] = item(X_GEAR, 1) }
+    assert !s.unmount(.Worn, 0, FIT_SIGHT)
+    assert s.pro.worn[0].part(FIT_SIGHT) == K_RING
+}
+
+test "parts weigh, sell and travel with the gun" {
+    let s = armed(G_CARB)
+    let bare = sale_value(s.defs, s.pro.worn[0])
+    let w = s.weight()
+    s.pro.worn[0] = s.pro.worn[0].with_part(FIT_SIGHT, K_GLASS)
+    assert s.weight() > w && sale_value(s.defs, s.pro.worn[0]) > bare + 150
+    let q = Sim.new(9)
+    q.load_text(s.save_text())?
+    assert q.pro.worn[0].part(FIT_SIGHT) == K_GLASS
+}
+
+test "a part in the wrong place is not a sound save" {
+    let s = armed(G_PISTOL)
+    s.pro.worn[0].fit = K_BOX
+    let q = Sim.new(9)
+    let ok = true
+    q.load_text(s.save_text()) catch { _ => { ok = false } }
+    assert !ok
+}
+
+test "a version 1 save, written before guns had parts, still loads" {
+    let s = armed(G_SMG)
+    s.pro.cash = 777
+    s.deploy(5)
+    let text = s.save_text()
+    let at = text.find("{")?
+    let body = text[at..text.len()].clone().replace(",\"fit\":0}", "}").clone()
+    let q = Sim.new(9)
+    q.load_text("DODO 1 ${checksum(body)} $body")?
+    assert q.pro.cash == 777 && q.phase == .Raid && q.pro.worn[0].load == 24 && q.mobs.len() == s.mobs.len()
+}

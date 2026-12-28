@@ -45,7 +45,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
 
     let pace: f32 = if running { 5.9 } else if s.me.sneak { 1.9 } else { 3.9 }
     pace *= if band == 0 { 1.08 } else if band == 1 { 1.0 } else if band == 2 { 0.76 } else { 0.42 }
-    if armed { pace *= mix(1.0, gun_of(gun.id).handling * 0.62, s.me.ads) }
+    if armed { pace *= mix(1.0, fitted(gun).handling * 0.62, s.me.ads) }
     if s.me.reload > 0.0 { pace *= 0.82 }
     if busy { pace *= 0.45 }
     if s.world.surface(s.me.x, s.me.z) == 5 { pace *= 0.72 }
@@ -82,7 +82,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
         }
         yaw = wrap_pi(pull)
     }
-    let settle = if armed { gun_of(gun.id).settle } else { 9.0 }
+    let settle = if armed { fitted(gun).settle } else { 9.0 }
     s.me.kick = mix(s.me.kick, 0.0, ease(settle, dt))
     s.me.climb = mix(s.me.climb, 0.0, ease(settle, dt))
     s.me.yaw = if s.me.dodge > 0.0 { turn_to(s.me.yaw, yaw_of(s.me.ddx, s.me.ddz), dt * 22.0) } else { turn_to(s.me.yaw, wrap_pi(yaw + s.me.kick), dt * (if running { 12.0 } else { 26.0 })) }
@@ -90,7 +90,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     s.me.aim_x = s.me.x + s.me.yaw.sin() * out
     s.me.aim_z = s.me.z + s.me.yaw.cos() * out
     let steady = want.aim && armed && !running && s.me.dodge <= 0.0 && s.me.reload <= 0.0 && !busy && s.toss <= 0.0
-    s.me.ads = clampf(s.me.ads + (if steady { dt * 5.0 * (if armed { gun_of(gun.id).handling } else { 1.0 }) } else { -dt * 7.0 }), 0.0, 1.0)
+    s.me.ads = clampf(s.me.ads + (if steady { dt * 5.0 * (if armed { fitted(gun).handling } else { 1.0 }) } else { -dt * 7.0 }), 0.0, 1.0)
 
     s.toss_tick(want, dt)
     s.weapon_tick(want, dt)
@@ -137,7 +137,7 @@ pub fn Sim.weapon_tick(mut s: Sim, want: Intent, dt: f32) {
         s.me.latch = want.fire
         return
     }
-    let g = gun_of(it.id)
+    let g = fitted(it)
 
     if want.ammo && s.me.reload <= 0.0 { s.swap_round(i) }
     if s.me.reload > 0.0 {
@@ -177,7 +177,7 @@ priv fn minu(a: u32, b: u32) -> u32 { if a < b { a } else { b } }
 pub fn Sim.spread(s: Sim) -> f32 {
     let it = s.held()
     if !is_gun(it.id) { return 0.05 }
-    let g = gun_of(it.id)
+    let g = fitted(it)
     let speed = (s.me.vx * s.me.vx + s.me.vz * s.me.vz).sqrt()
     let base = mix(g.hip, g.ads, s.me.ads)
     let move_pen = 1.0 + speed * 0.14 * (1.0 - s.me.ads * 0.4)
@@ -210,20 +210,20 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (s.rng.f() - 0.5) * g.drift * 0.25
     s.me.climb = minf(s.me.climb + g.kick * ease_k, 0.6)
     s.me.shots += 1
-    s.emit(.Shot, mx, mz, it.id.to_f32(), s.me.yaw)
+    s.emit(.Shot, mx, mz, it.id.to_f32() + (if it.part(FIT_MUZZLE) == K_COB { 0.5 } else { 0.0 }), s.me.yaw)
     s.noise(s.me.x, s.me.z, g.noise, true)
     s.me.loud = g.noise
 }
 
 pub fn Sim.start_reload(mut s: Sim, i: u64) {
     let it = s.pro.worn[i]
-    let cal = gun_of(it.id).cal
+    let cal = fitted(it).cal
     if s.best_round(cal, it.round) == 0 {
         s.say("No rounds that fit.")
         s.emit(.Dry, s.me.x, s.me.z, 0.0, 0.0)
         return
     }
-    s.me.reload = gun_of(it.id).reload
+    s.me.reload = fitted(it).reload
     s.me.burst = 0
     s.emit(.Reload, s.me.x, s.me.z, it.id.to_f32(), 0.0)
 }
@@ -239,7 +239,7 @@ pub fn Sim.finish_reload(mut s: Sim, i: u64) {
     s.me.reload = 0.0
     let it = s.pro.worn[i]
     if !is_gun(it.id) { return }
-    let g = gun_of(it.id)
+    let g = fitted(it)
     let r = s.best_round(g.cal, it.round)
     if r == 0 { return }
     if r != it.round && it.load > 0 {
@@ -254,7 +254,7 @@ pub fn Sim.finish_reload(mut s: Sim, i: u64) {
         let _ = bag_add(s.defs, mut s.pro.pack, old)
         it.load = took
     } else {
-        it.load += bag_take(mut s.pro.pack, r, g.mag - it.load)
+        if it.load < g.mag { it.load += bag_take(mut s.pro.pack, r, g.mag - it.load) }
     }
     it.round = r
     s.pro.worn[i] = it
@@ -265,7 +265,7 @@ pub fn Sim.finish_reload(mut s: Sim, i: u64) {
 /// Switch to the next kind of round in the pack that fits.
 pub fn Sim.swap_round(mut s: Sim, i: u64) {
     let it = s.pro.worn[i]
-    let cal = gun_of(it.id).cal
+    let cal = fitted(it).cal
     for q in s.pro.pack {
         if q.id != 0 && q.id != it.round && s.defs[q.id.to_u64()].kind == .Ammo && s.defs[q.id.to_u64()].a == cal {
             let old = if it.load > 0 { item(it.round, it.load) } else { EMPTY }
