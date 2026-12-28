@@ -3,12 +3,15 @@ namespace app
 
 pub fn tint_of(rarity: u8) -> u32 { if rarity == 0 { 0x8d9a8c } else if rarity == 1 { 0x6fb7d8 } else if rarity == 2 { 0xc58be0 } else { 0xf0b13e } }
 
+/// The same for a name in writing, where the grey of common things could not be read.
+pub fn ink_of(rarity: u8) -> u32 { if rarity == 0 { CREAM } else { tint_of(rarity) } }
+
 priv const LEVEL_NAMES: [str; 3] = ["Gentle", "Fair", "Harsh"]
 priv const HOURS: [str; 3] = ["Morning", "Late afternoon", "Dusk"]
 
 pub fn App.panels(mut a: App) {
     // Behind these the raid goes on and the dodo walks, so nothing dims it.
-    if a.live() { a.live_hud() } else { a.ui.fill(rect(0.0, 0.0, a.ui.w, a.ui.h), 0x07100f, 0.52, 0.0) }
+    if a.live() { a.live_hud() } else { a.ui.fill(rect(0.0, 0.0, a.ui.w, a.ui.h), 0x07100f, HUSH, 0.0) }
     match a.screen {
         .Bag => a.bag_panel()
         .Trade => a.trade_panel()
@@ -34,19 +37,14 @@ pub fn App.panels(mut a: App) {
     }
     // Help and the wiki wait for the reader; anything said meanwhile is kept until they close.
     if a.screen == .Help || a.screen == .Wiki || a.screen == .Wrong { return }
-    let base = a.ui.h - a.ui.b - 26.0
-    if a.screen == .Bag {
-        // Above the strip of buttons, so a refusal never covers the thing it refuses.
-        base = a.card_box().y - 4.0
-    }
-    if a.screen == .Lab {
-        // Over the heading: everything below it is a button.
-        a.toasts_up(a.ui.t + (a.ui.h - a.ui.t - a.ui.b - sim.minf(LAB_TALL, a.ui.h - a.ui.t - a.ui.b - 16.0)) * 0.5 + (if a.ui.small { 7.0 } else { 13.0 }))
-        return
-    }
-    if a.screen == .Shelf { a.toasts_up(a.ui.t + (a.ui.h - a.ui.t - a.ui.b - sim.minf(SHELF_TALL, a.ui.h - a.ui.t - a.ui.b - 16.0)) * 0.5 + (if a.ui.small { 7.0 } else { 13.0 })); return }
+    let step: f32 = if a.ui.small { 35.0 } else { 38.0 }
     let n = sim.minf(a.toasts.len().to_f32(), 3.0)
-    a.toasts_up(base - n * (if a.ui.small { 35.0 } else { 38.0 }))
+    // Never over a control: above the strip of buttons in the pockets, under a sheet where there is room, and otherwise
+    // over its heading, where only the newest fits.
+    if a.screen == .Bag { a.toasts_up(a.card_box().y - 4.0 - n * step, 3) }
+    else if a.live() || a.screen == .Story { a.toasts_up(a.ui.h - a.ui.b - 26.0 - n * step, 3) }
+    else if a.ui.h - a.ui.b - a.foot > n * step + 8.0 { a.toasts_up(a.foot + 10.0, 3) }
+    else { a.toasts_up(a.top + (if a.ui.small { 7.0 } else { 13.0 }), 1) }
 }
 
 /// A titled panel, centred, no larger than asked. Returns the space inside.
@@ -57,6 +55,8 @@ pub fn App.sheet(mut a: App, title: str, w: f32, h: f32, purse: bool) -> Box {
     let y = a.ui.t + (a.ui.h - a.ui.t - a.ui.b - bh) * 0.5
     let b = rect(x, y, bw, bh)
     a.ui.panel(b)
+    a.top = y
+    a.foot = y + bh
     let head: f32 = if a.ui.small { 42.0 } else { 58.0 }
     a.ui.text(HEAD, if a.ui.small { 22.0 } else { 30.0 }, x + 20.0, y + head * 0.5, title, CREAM, 1.0, .Left)
     let c = rect(x + bw - head + 2.0, y + 5.0, head - 10.0, head - 10.0)
@@ -80,7 +80,7 @@ pub fn App.tabs(mut a: App, b: Box, one: str, two: str) {
         let r = rect(b.x + i.to_f32() * (b.w * 0.5), b.y, b.w * 0.5 - 6.0, b.h)
         let h = a.ui.nub(10 + i, r)
         let on = a.tab == i
-        a.ui.frame(r, if on { GOLD } else { INK2 }, 1.0, 9.0, CREAM, if h.hot { 0.8 } else { 0.12 }, 1.4)
+        a.ui.frame(r, if on { GOLD } else { INK2 }, if on { 1.0 } else { CARD }, 9.0, CREAM, if h.hot { 0.8 } else { 0.12 }, 1.4)
         a.ui.text(HEAD, 17.0, r.x + r.w * 0.5, r.y + r.h * 0.5, names[i.to_u64()], if on { INK } else { CREAM }, 1.0, .Mid)
         if h.click && !on { a.tab = i; a.row = 0; a.line = 0; a.sel = NOTHING; a.ui.clicks.push(1) }
     }
@@ -98,9 +98,8 @@ priv fn App.slot(mut a: App, area: sim.Area, i: u64, b: Box, ghost: u32) {
     if h.hot && a.ui.dev == .Pad { a.sel = Pick { on: true, area, i } }
     let edge = if mine { GOLD } else if h.hot { 0xffffff } else if it.id != 0 { tint_of(a.sim.defs[it.id.to_u64()].rarity) } else { CREAM }
     let ea: f32 = if mine || h.hot { 1.0 } else if it.id != 0 { 0.5 } else { 0.10 }
-    // In the pockets the island shows through, most of all where there is nothing.
-    let thin = a.screen == .Bag
-    a.ui.frame(b, INK2, if it.id != 0 { if thin { 0.72 } else { 1.0 } } else if thin { 0.30 } else { 0.55 }, 8.0, edge, ea, if mine { 2.4 } else { 1.4 })
+    // The island shows through, most of all where there is nothing.
+    a.ui.frame(b, INK2, if it.id != 0 { CARD } else { BARE }, 8.0, edge, ea, if mine { 2.4 } else { 1.4 })
     if hidden {
         // Still rummaging: the next slot fills as you search.
         let c = a.sim.open.to_u64()
@@ -113,7 +112,7 @@ priv fn App.slot(mut a: App, area: sim.Area, i: u64, b: Box, ghost: u32) {
     if it.id != 0 {
         a.ui.item(b.shrink(b.h * 0.03), it.id, if dragged { 0.3 } else { 1.0 })
         a.tags(it, b)
-    } else if ghost != 0 { a.ui.item(b.shrink(b.h * 0.14), ghost, if thin { 0.30 } else { 0.13 }) }
+    } else if ghost != 0 { a.ui.item(b.shrink(b.h * 0.14), ghost, 0.30) }
     // Pointer and thumb: tap chooses, tap again or right-click sends, drag places.
     if a.ui.dev != .Pad {
         let far = sim.dist(a.ui.px, a.ui.py, a.ui.gx, a.ui.gy) > 9.0
@@ -188,7 +187,7 @@ priv fn App.grid(mut a: App, area: sim.Area, b: Box, s: f32, title: str, head: f
             let can = if k == 0 { a.row > 0 } else { a.row < max }
             if can {
                 let h = a.ui.spot(20 + k, if touch { rect(r.x, r.y - 12.0, r.w, r.h + 14.0) } else { r })
-                a.ui.frame(r, INK2, 1.0, 6.0, CREAM, if h.hot { 0.9 } else { 0.25 }, 1.2)
+                a.ui.frame(r, INK2, CARD, 6.0, CREAM, if h.hot { 0.9 } else { 0.25 }, 1.2)
                 a.ui.tri(r.x + r.w * 0.5, r.y + r.h * 0.5, 7.0, if k == 0 { 0.0 } else { sim.PI }, CREAM, 1.0)
                 if h.click { if k == 0 { a.row -= 1 } else { a.row += 1 }; a.ui.clicks.push(1) }
             }
@@ -227,16 +226,18 @@ priv fn App.detail(mut a: App, b: Box) {
     if it.id == 0 {
         // Nothing chosen is no reason to cover the ground.
         let s = if a.ui.dev == .Pad { "A moves, X uses, fits or splits, Y does the obvious thing, B closes." } else if a.ui.dev == .Touch { "Tap to choose, tap again to send it across, or drag." } else { "Click to choose, click again or right-click to send it across, or drag." }
-        a.ui.label(BODY, 15.0, b.x + b.w * 0.5, b.y + b.h - 14.0, s, CREAM, 0.9, .Mid)
+        let w = a.ui.width(BODY, 15.0, s) + 28.0
+        a.ui.pane(rect(b.x + b.w * 0.5 - w * 0.5, b.y + b.h - 28.0, w, 28.0), LESSER)
+        a.ui.text(BODY, 15.0, b.x + b.w * 0.5, b.y + b.h - 14.0, s, CREAM, 1.0, .Mid)
         return
     }
-    a.ui.pane(b, 0.74)
+    a.ui.pane(b, PICKED)
     let i = it.id.to_u64()
     let kind = a.sim.defs[i].kind
     let small = a.ui.small
     a.ui.item(rect(b.x + 6.0, b.y + b.h * 0.5 - (if small { 26.0 } else { 38.0 }), if small { 52.0 } else { 76.0 }, if small { 52.0 } else { 76.0 }), it.id, 1.0)
     let x = b.x + (if small { 64.0 } else { 94.0 })
-    a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, b.y + (if small { 14.0 } else { 20.0 }), a.sim.defs[i].name, if a.sim.defs[i].rarity == 0 { CREAM } else { tint_of(a.sim.defs[i].rarity) }, 1.0, .Left)
+    a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, b.y + (if small { 14.0 } else { 20.0 }), a.sim.defs[i].name, ink_of(a.sim.defs[i].rarity), 1.0, .Left)
     let stats = a.stats_of(it)
     let why = a.wanted(it.id)
     // A phone has room for one thing to say in two short lines; elsewhere there is a line for the numbers and one for the rest.
@@ -269,7 +270,7 @@ priv fn App.detail(mut a: App, b: Box) {
             let part = it.part(k)
             // Walking a controller down here would choose other squares on the way, so there X does it from the gun itself.
             let t = if a.ui.dev == .Pad { Hit { hot: false, click: false, alt: false, held: false } } else { a.ui.spot(35 + k, r) }
-            a.ui.frame(r, INK2, if part != 0 { 1.0 } else { 0.55 }, 8.0, if t.hot { 0xffffff } else if part != 0 { LEAF } else { CREAM }, if t.hot { 0.95 } else { 0.3 }, 1.4)
+            a.ui.frame(r, INK2, if part != 0 { CARD } else { BARE }, 8.0, if t.hot { 0xffffff } else if part != 0 { LEAF } else { CREAM }, if t.hot { 0.95 } else { 0.3 }, 1.4)
             a.ui.item(r.shrink(q * 0.06), if part != 0 { part } else { sim.K_COB + k * 2 }, if part != 0 { 1.0 } else { 0.14 })
             if t.click { a.tell(sim.Order { deed: if part != 0 { .Unfit } else { .FitFrom }, a: area, i: at, b: .Pack, j: k.to_u64() }) }
         }
@@ -393,7 +394,7 @@ priv fn App.bag_panel(mut a: App) {
         let rows = (a.sim.area_len(.Cache) + cols - 1) / cols
         let b = rect(ox, top, wide, sim.minf(pad * 2.0 + head + step * rows.to_f32() - 5.0 + bh + 10.0, room))
         solid.push(b)
-        a.ui.pane(b, 0.66)
+        a.ui.pane(b, MAIN)
         a.grid(.Cache, rect(b.x + pad, b.y + pad, b.w - pad * 2.0, b.h - pad * 2.0 - bh - 10.0), s, CACHE_NAMES[a.sim.caches[c].kind.to_u64()], head)
         if a.ui.button(40, rect(b.x + pad, b.y + b.h - pad - bh, b.w - pad * 2.0, bh), if a.ui.dev == .Pad { "Take all (Y)" } else { "Take all" }, LEAF, true) || a.ui.extra { a.tell(sim.simply(.TakeAll)) }
     }
@@ -401,7 +402,7 @@ priv fn App.bag_panel(mut a: App) {
     let foot: f32 = if small { 24.0 } else { 30.0 }
     let b = rect(px, top, wide, sim.minf(pad * 2.0 + head + step * rows.to_f32() - 5.0 + foot, room))
     solid.push(b)
-    a.ui.pane(b, 0.66)
+    a.ui.pane(b, MAIN)
     a.grid(.Pack, rect(b.x + pad, b.y + pad, b.w - pad * 2.0, b.h - pad * 2.0 - foot), s, "Pockets", head)
     let k = a.sim.burden()
     let band = sim.load_band(k)
@@ -418,7 +419,7 @@ priv fn App.bag_panel(mut a: App) {
         let q = sim.minf(s, (room - pad * 2.0 - small_head + 5.0) / 4.0 - 5.0)
         let w = rect(wx, top, thin, pad * 2.0 + small_head + (q + 5.0) * 4.0 - 5.0)
         solid.push(w)
-        a.ui.pane(w, 0.52)
+        a.ui.pane(w, LESSER)
         a.ui.text(HEAD, 14.0, w.x + pad, w.y + pad + 5.0, "Worn", CREAM, 0.85, .Left)
         a.ui.text(HEAD, 11.0, w.x + thin - pad, w.y + pad + 6.0, "Gizzard", GOLD, 1.0, .Right)
         for i in 0..5u64 { a.slot(.Worn, i, rect(w.x + pad + (i / 4).to_f32() * 50.0, w.y + pad + small_head + (i % 4).to_f32() * (q + 5.0), q, q), ghosts[i]) }
@@ -433,10 +434,10 @@ priv fn App.bag_panel(mut a: App) {
         let g = rect(wx, w.y + w.h + gap, thin, pad * 2.0 + small_head + (q + 5.0) * gz.to_f32() - 5.0)
         solid.push(w)
         solid.push(g)
-        a.ui.pane(w, 0.52)
+        a.ui.pane(w, LESSER)
         a.ui.text(HEAD, 15.0, wx + thin * 0.5, w.y + pad + 6.0, "Worn", CREAM, 0.85, .Mid)
         for i in 0..5u64 { a.slot(.Worn, i, rect(wx + (thin - q) * 0.5, w.y + pad + small_head + i.to_f32() * (q + 5.0), q, q), ghosts[i]) }
-        a.ui.pane(g, 0.52)
+        a.ui.pane(g, LESSER)
         a.ui.frame(g, GOLD, 0.05, 14.0, GOLD, 0.45, 1.3)
         a.ui.text(HEAD, 15.0, wx + thin * 0.5, g.y + pad + 6.0, "Gizzard", GOLD, 1.0, .Mid)
         for i in 0..gz { a.slot(.Gizzard, i, rect(wx + (thin - q) * 0.5, g.y + pad + small_head + i.to_f32() * (q + 5.0), q, q), 0) }
@@ -449,7 +450,7 @@ priv fn App.bag_panel(mut a: App) {
         let rows = ((a.sim.area_len(.Stash).to_f32()) / most).ceil()
         let b = rect(left, top, pad * 2.0 + (q + 5.0) * most - 5.0, sim.minf(pad * 2.0 + head + (q + 5.0) * rows - 5.0 + bh + 10.0, room))
         solid.push(b)
-        a.ui.pane(b, 0.66)
+        a.ui.pane(b, MAIN)
         a.grid(.Stash, rect(b.x + pad, b.y + pad, b.w - pad * 2.0, b.h - pad * 2.0 - bh - 10.0), q, "Stash", head)
         let half = (b.w - pad * 2.0 - 8.0) * 0.5
         let y = b.y + b.h - pad - bh
@@ -459,7 +460,7 @@ priv fn App.bag_panel(mut a: App) {
         let note = "Nothing here slows you down, costs anything or goes home with you."
         let b = rect(ox, top, wide, pad * 2.0 + a.ui.para_tall(BODY, 15.0, wide - pad * 2.0, note) + 12.0 + bh)
         solid.push(b)
-        a.ui.pane(b, 0.5)
+        a.ui.pane(b, LESSER)
         let _ = a.ui.para(BODY, 15.0, b.x + pad, b.y + pad, b.w - pad * 2.0, note, CREAM, 1.0)
         if a.ui.button(43, rect(b.x + pad, b.y + b.h - pad - bh, b.w - pad * 2.0, bh), "Spawn menu", GOLD, true) { a.open(.Lab); return }
     } else if a.sim.open < 0 {
@@ -509,7 +510,7 @@ priv fn App.trade_panel(mut a: App) {
             let cost = a.sim.price(w)
             let poor = a.sim.pro.cash < cost
             let h = a.ui.spot(100 + i.to_u32(), r)
-            a.ui.frame(r, INK2, if locked { 0.4 } else { 1.0 }, 10.0, if h.hot { 0xffffff } else { tint_of(a.sim.defs[w.id.to_u64()].rarity) }, if h.hot { 0.95 } else { 0.3 }, 1.5)
+            a.ui.frame(r, INK2, if locked { BARE } else { CARD }, 10.0, if h.hot { 0xffffff } else { tint_of(a.sim.defs[w.id.to_u64()].rarity) }, if h.hot { 0.95 } else { 0.3 }, 1.5)
             let q = sim.minf(ch - 6.0, 92.0)
             a.ui.item(rect(r.x + 3.0, r.y + ch * 0.5 - q * 0.5, q, q), w.id, if locked { 0.16 } else { 1.0 })
             let tx = r.x + q + 8.0
@@ -538,11 +539,11 @@ priv fn App.trade_panel(mut a: App) {
     a.grid(.Pack, rect(b.x + ww, top, half - 12.0, h), s, "Pockets", 24.0)
     a.grid(.Stash, rect(b.x + ww + half, top, b.w - ww - half, h), s, "Stash", 24.0)
     let f = rect(b.x, b.y + b.h - foot, b.w, foot)
-    a.ui.frame(f, 0x0b1716, 0.9, 10.0, CREAM, 0.10, 1.2)
+    a.ui.frame(f, INK, BARE, 10.0, CREAM, 0.10, 1.2)
     let it = if a.sel.on { a.sim.at(a.sel.area, a.sel.i) } else { sim.EMPTY }
     if it.id == 0 { a.ui.text(BODY, 15.0, f.x + 16.0, f.y + foot * 0.5, "Choose something. He pays less than it is worth and tells you so.", DIM, 1.0, .Left); return }
     a.ui.item(rect(f.x + 6.0, f.y + 3.0, foot - 6.0, foot - 6.0), it.id, 1.0)
-    a.ui.text(HEAD, 17.0, f.x + foot + 6.0, f.y + foot * 0.34, a.sim.defs[it.id.to_u64()].name, tint_of(a.sim.defs[it.id.to_u64()].rarity), 1.0, .Left)
+    a.ui.text(HEAD, 17.0, f.x + foot + 6.0, f.y + foot * 0.34, a.sim.defs[it.id.to_u64()].name, ink_of(a.sim.defs[it.id.to_u64()].rarity), 1.0, .Left)
     let why = a.wanted(it.id)
     a.ui.text(BODY, 14.0, f.x + foot + 6.0, f.y + foot * 0.70, if why.len() > 0 { why } else { a.stats_of(it) }, if why.len() > 0 { LEAF } else { DIM }, 1.0, .Left)
     let bw: f32 = if small { 118.0 } else { 150.0 }
@@ -581,7 +582,7 @@ priv fn App.bench_panel(mut a: App) {
             let locked = a.sim.pro.levels[0] < r.level
             let can = a.sim.can_make(r)
             let t = a.ui.spot(200 + i.to_u32(), q)
-            a.ui.frame(q, INK2, if can { 1.0 } else { 0.55 }, 10.0, if t.hot { 0xffffff } else { CREAM }, if t.hot { 0.95 } else { 0.14 }, 1.5)
+            a.ui.frame(q, INK2, if can { CARD } else { BARE }, 10.0, if t.hot { 0xffffff } else { CREAM }, if t.hot { 0.95 } else { 0.14 }, 1.5)
             let s = sim.minf(ch - 4.0, if small { 44.0 } else { 84.0 })
             a.ui.item(rect(q.x + 4.0, q.y + ch * 0.5 - s * 0.5, s, s), r.out, if locked { 0.16 } else { 1.0 })
             let x = q.x + s + 10.0
@@ -600,7 +601,7 @@ priv fn App.bench_panel(mut a: App) {
     let ch = (h - 24.0) / 4.0
     for w in 0..4u32 {
         let q = rect(b.x, top + w.to_f32() * (ch + 8.0), b.w, ch)
-        a.ui.frame(q, INK2, 1.0, 10.0, CREAM, 0.14, 1.4)
+        a.ui.frame(q, INK2, CARD, 10.0, CREAM, 0.14, 1.4)
         let lv = a.sim.pro.levels[w.to_u64()]
         let titles: [str; 4] = ["Workbench", "Stash", "Gizzard", "Nest"]
         a.ui.text(HEAD, if small { 17.0 } else { 21.0 }, q.x + 18.0, q.y + ch * 0.30, titles[w.to_u64()], CREAM, 1.0, .Left)
@@ -638,7 +639,7 @@ priv fn App.board_panel(mut a: App) {
         let done = a.sim.pro.errands[i].done
         let ready = !done && a.sim.errand_have(t[i], i) >= t[i].n
         if h.click || h.hot && a.ui.dev == .Pad { a.line = k }
-        a.ui.frame(q, if a.line == k { 0x2a4642 } else { INK2 }, 1.0, 8.0, if h.hot { 0xffffff } else if ready { LEAF } else { CREAM }, if h.hot || ready { 0.9 } else { 0.12 }, 1.5)
+        a.ui.frame(q, if a.line == k { 0x2a4642 } else { INK2 }, if a.line == k { 1.0 } else { CARD }, 8.0, if h.hot { 0xffffff } else if ready { LEAF } else { CREAM }, if h.hot || ready { 0.9 } else { 0.12 }, 1.5)
         a.ui.text(HEAD, if small { 14.0 } else { 17.0 }, q.x + 14.0, q.y + q.h * 0.5, t[i].name, if done { DIM } else { CREAM }, 1.0, .Left)
         if done { a.ui.sym(16.0, q.x + q.w - 18.0, q.y + q.h * 0.5, S_CHECK, LEAF, 0.9) }
     }
@@ -682,7 +683,7 @@ priv fn App.hatch_panel(mut a: App) {
         let q = rect(b.x + i.to_f32() * (tw + 8.0), y, tw, th)
         let h = a.ui.spot(420 + i.to_u32(), q)
         let on = a.sim.pro.place == sim.REGIONS[i]
-        a.ui.frame(q, if on { 0x2f4f49 } else { INK2 }, 1.0, 10.0, if on { GOLD } else if h.hot { 0xffffff } else { CREAM }, if on || h.hot { 1.0 } else { 0.14 }, if on { 2.2 } else { 1.4 })
+        a.ui.frame(q, if on { 0x2f4f49 } else { INK2 }, if on { 1.0 } else { CARD }, 10.0, if on { GOLD } else if h.hot { 0xffffff } else { CREAM }, if on || h.hot { 1.0 } else { 0.14 }, if on { 2.2 } else { 1.4 })
         a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, q.x + tw * 0.5, q.y + th * 0.5, sim.place_of(sim.REGIONS[i]).name, if on { GOLD } else { CREAM }, 1.0, .Mid)
         if h.click { a.sim.pro.place = sim.REGIONS[i]; a.sim.dirty = true; a.ui.clicks.push(2) }
     }
@@ -697,7 +698,7 @@ priv fn App.hatch_panel(mut a: App) {
     for i in 0..5u64 {
         let q = rect(b.x + i.to_f32() * (s + 8.0), y, s, s)
         let it = a.sim.pro.worn[i]
-        a.ui.frame(q, INK2, 1.0, 9.0, CREAM, 0.16, 1.4)
+        a.ui.frame(q, INK2, CARD, 9.0, CREAM, 0.16, 1.4)
         if it.id != 0 { a.ui.item(q.shrink(2.0), it.id, 1.0); a.tags(it, q) } else { a.ui.text(BODY, 13.0, q.x + s * 0.5, q.y + s * 0.5, ["gun", "gun", "vest", "hat", "bag"][i], DIM, 0.7, .Mid) }
     }
     // Things people forget.
@@ -727,7 +728,7 @@ priv fn App.hatch_panel(mut a: App) {
         let q = rect(b.x + i.to_f32() * (cw + 8.0), y, cw, ch)
         let h = a.ui.spot(400 + i, q)
         let on = a.sim.pro.level == i
-        a.ui.frame(q, if on { 0x2f4f49 } else { INK2 }, 1.0, 10.0, if on { GOLD } else if h.hot { 0xffffff } else { CREAM }, if on || h.hot { 1.0 } else { 0.14 }, if on { 2.2 } else { 1.4 })
+        a.ui.frame(q, if on { 0x2f4f49 } else { INK2 }, if on { 1.0 } else { CARD }, 10.0, if on { GOLD } else if h.hot { 0xffffff } else { CREAM }, if on || h.hot { 1.0 } else { 0.14 }, if on { 2.2 } else { 1.4 })
         a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, q.x + 14.0, q.y + ch * 0.33, LEVEL_NAMES[i.to_u64()], if on { GOLD } else { CREAM }, 1.0, .Left)
         a.ui.text(BODY, if small { 11.5 } else { 14.0 }, q.x + 14.0, q.y + ch * 0.70, blurbs[i.to_u64()], DIM, 1.0, .Left)
         if h.click { a.sim.pro.level = i; a.sim.dirty = true; a.ui.clicks.push(2) }
@@ -797,7 +798,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
     // On a trip it is held off to the right, so that the dodo can still see where it is going.
     let m = if live { rect(a.ui.w - a.ui.r - s - (if small { 18.0 } else { 30.0 }), top + 8.0, s, s) } else { rect(b.x, b.y, s, s) }
     if live {
-        a.ui.pane(rect(m.x - 8.0, m.y - 8.0, s + 16.0, s + 16.0), 0.5)
+        a.ui.pane(rect(m.x - 8.0, m.y - 8.0, s + 16.0, s + 16.0), LESSER)
         a.ui.label(HEAD, if small { 20.0 } else { 26.0 }, m.x - 4.0, a.ui.t + (if small { 27.0 } else { 34.0 }), place.name, CREAM, 1.0, .Left)
         a.shut_button()
     }
@@ -858,7 +859,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
     if live {
         let tall: f32 = 14.0
         for k in 0..3u64 { let (_n, t) = place.ways[k]; tall += 20.0 + a.ui.para_tall(BODY, size, ww, t) + gap }
-        a.ui.pane(rect(x - 12.0, y - 10.0, ww + 24.0, tall), 0.5)
+        a.ui.pane(rect(x - 12.0, y - 10.0, ww + 24.0, tall), LESSER)
     }
     for k in 0..3u64 {
         let (n, t) = place.ways[k]
@@ -1036,7 +1037,7 @@ pub fn App.title(mut a: App) {
     if a.ui.button(906, rect(x + hw + 8.0, by + n * (bh + 10.0), hw, bh), "Test room", INK2, !a.together()) { a.enter_lab(); return }
     if a.ui.button(902, rect(x, by + (n + 1.0) * (bh + 10.0), hw, bh), "Settings", INK2, true) { a.from = .Title; a.open(.Settings) }
     if a.ui.button(905, rect(x + hw + 8.0, by + (n + 1.0) * (bh + 10.0), hw, bh), "Load a copy", INK2, true) { a.asks |= 8 }
-    a.toasts_up(h - a.ui.b - 44.0)
+    a.toasts_up(h - a.ui.b - 44.0, 3)
     if a.scored && a.set.tunes == 0 { a.ui.label(BODY, if small { 13.0 } else { 16.0 }, w - a.ui.r - 20.0, h - a.ui.b - 18.0, "El Choclo, played by Gregor Quendel. www.classicals.de, CC BY-NC 4.0", CREAM, 0.8, .Right) }
 }
 
