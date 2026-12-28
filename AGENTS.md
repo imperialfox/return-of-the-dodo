@@ -55,6 +55,7 @@
 | Chosen keys and buttons in a browser | `node tests/keys.cjs mouse`, `pad` |
 | Enemies running away | `node tests/flee.cjs` |
 | Boat, cyclone, boss | `node tests/coast.cjs boat`, `cyclone`, `boss` |
+| Horde mode | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
 | Menu pointer | `node tests/pointer.cjs` |
 | Saves in a browser | `node tests/saves.cjs` |

@@ -305,14 +305,14 @@ export class Renderer {
    * until it is first drawn, and that must not fall in the middle of a raid. Plain edges and smoothed ones are prepared apart.
    */
   rehearse() {
-    const gl = this.gl, was = [this.quality, this.scale], worlds = [200, 300, 350];
+    const gl = this.gl, was = [this.quality, this.scale], worlds = [200, 300, 350, 400];
     const apart = new Set(worlds.flatMap((w) => [w, w + 1])), ids = [...this.meshes.keys()].filter((id) => !apart.has(id));
     const frame = new Float32Array(96), lamps = new Float32Array(64);
     frame[0] = frame[75] = 1; // the lens, which is divided by
     const f = { frame, lamps, lampCount: 8, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
     this.scale = 1;
     // Every model the first time; after that one stands for all, since only the effects differ.
-    for (const [q, w, n] of [[2, 200, f.runCount], [2, 300, 4], [2, 350, 4], [0, 200, 4]]) {
+    for (const [q, w, n] of [[2, 200, f.runCount], [2, 300, 4], [2, 350, 4], [2, 400, 4], [0, 200, 4]]) {
       this.quality = q;
       this.draw({ ...f, runCount: n, world: w, map: w === 350 ? 3 : 0 }, 64, 64);
     }

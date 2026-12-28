@@ -1,0 +1,69 @@
+// Horde mode: in from the Nest and from the title, a gate, a gun, the engine and a cup of tea bought, eggs picked up, a night lost,
+// another begun, one won, and the player's own game untouched by any of it.
+// node tests/horde.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
+const { open, hands, words } = require('./driver.cjs');
+const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
+const S = { Play: 0, Title: 1, Pause: 9, Over: 12, Shift: 27 }, W = touch ? 874 : 1280, H = touch ? 402 : 720;
+let bad = 0;
+const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
+(async () => {
+  const g = await open(touch ? { touch: true, dpr: 2, size: { width: W, height: H } } : {});
+  const { hit, press, controls, romp } = hands(g, how);
+  const read = () => g.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 1024), d = Array.from(v.data.slice(0, v.n)); return { x: d[0], z: d[1], hp: d[2], cash: d[5], kills: d[8], mobs: d[11], screen: dodo.state[0], phase: dodo.state[6], own: dodo.take(0), set: JSON.parse(dodo.take(1)) }; });
+  const night = (shift, cash, on, egg) => g.page.evaluate((a) => dodo.g.x.dodo_debug_night(dodo.g.h, ...a), [shift, cash, on, egg]);
+  const stand = async (x, z) => { await g.page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 2, 30), [x, z]); await g.step(3); };
+  const act = async () => { if (pad) await press(0, 3); else if (touch) await hit(2064); else await g.key('f', 3); };
+  const pause = async () => { if (pad) await press(9); else if (touch) await hit(2512); else await g.key('Escape'); };
+  const says = async (s) => (await words(g.page)).some((w) => w.s.includes(s));
+  const shot = (n) => g.shot(`${out}/horde_${how}_${n}.jpg`);
+  const body = (t) => t.slice(t.indexOf('{')).replace(/"latch":\w+/, '');
+  const fits = async (what) => {
+    const { c } = await controls(), ids = Object.keys(c).map(Number), off = ids.filter((i) => c[i][0] < -1 || c[i][1] < -1 || c[i][0] + c[i][2] > W + 1 || c[i][1] + c[i][3] > H + 1), thin = ids.filter((i) => Math.min(c[i][2], c[i][3]) < 38);
+    check(!off.length && (!touch || !thin.length), `every control on ${what} is on the screen and big enough`, { off, thin });
+  };
+
+  await g.step(20); if (pad) await press(0); if (touch) await g.tap(5, 5);
+  await fits('the first title');
+  await hit(901); await g.step(30);
+  const own = body((await read()).own);
+  await pause(); await fits('the pause menu'); await hit(613); let s = await read();
+  check(s.screen === S.Shift, 'opens from the pause menu in the Nest', s.screen); await fits('the choice of nights'); await shot('choice');
+  await hit(1); s = await read(); check(s.screen === S.Pause, 'and shuts again', s.screen); await hit(613);
+  await hit(3461); s = await read(); check(s.phase === 1 && s.screen === S.Play && s.cash === 0, 'the night begins with nothing in the purse', [s.phase, s.screen, s.cash]);
+  await g.step(60 * 12); s = await read(); check(s.mobs > 0 && await says('Shift 1'), 'the first shift comes up', s.mobs); await shot('first');
+  if (!touch) { if (pad) await press(13); else await g.key('m'); s = await read(); check(s.screen === S.Play, 'the map stays shut: there is none', s.screen); }
+
+  // Shopping, by standing in front of things.
+  await night(0, 5000, 0, 9); await stand(-3.2, 7); check(await says('Clear the way, 500 rupees'), 'the gate says its price'); await act();
+  s = await read(); check(s.cash === 4500, 'a gate is bought', s.cash);
+  await stand(-14, -13.7); await act(); s = await read(); check(s.cash === 4000, 'a gun comes off the wall', s.cash); await shot('gun');
+  await stand(17.2, -13.7); check(await says('The urn is cold'), 'no tea before the engine runs'); await act(); check((await read()).cash === 4000, 'and none is charged for');
+  await stand(9.4, -12.1); check(await says('Start the engine'), 'the engine offers itself'); await act(); await g.step(60); check(await says('The engine is running'), 'and starts'); await shot('engine');
+  await stand(17.2, -13.7); await act(); s = await read(); check(s.cash === 3100, 'then tea is served', s.cash); await g.step(2); check(await says('Feet'), 'and shows under the wind');
+
+  // A louder night, with an egg of each kind.
+  await stand(9, 3); await night(6, 3000, 1, 0); await g.step(150); check(await says('Glass jaws'), 'the first egg makes one hit enough'); await shot('fight');
+  const k0 = (await read()).kills; await romp(8); await night(0, 3000, 1, 2); await g.step(14);
+  check(await says('EXTINCT'), 'the last egg stamps the lot of them'); await shot('extinct'); s = await read(); check(s.kills > k0, 'and they are gone', [k0, s.kills]);
+  if ((await read()).screen === S.Over) check(false, 'the dodo is still up');
+  await pause(); await fits('the pause menu of a night'); await hit(612); await hit(612); s = await read();
+  check(s.phase === 0 && s.screen === S.Pause && body(s.own) === own, 'leaving gives the real game back as it was', [s.phase, s.screen]);
+
+  // Lost, and again, and won.
+  await hit(605); await fits('the title'); await hit(910); await hit(3460); await night(9, 0, 0, 9);
+  for (let i = 0; i < 40 && (await read()).screen !== S.Over; i++) await g.step(120);
+  await g.step(150); s = await read(); check(s.phase === 3 && s.screen === S.Over && await says('9 of 10') && s.set.best[1] === 9, 'a lost night says how far it went, and it is written down', [s.phase, s.screen, s.set.best]); await fits('the last panel'); await shot('lost');
+  check(body(s.own) === own, 'the real game has still not noticed');
+  await hit(3462); s = await read(); check(s.phase === 1 && s.screen === S.Play && s.cash === 0, 'another night starts from nothing', [s.phase, s.screen]);
+  await night(10, 0, 1, 9);
+  // The boss outlives one certificate, and the rest arrive a few at a time.
+  for (let i = 0; i < 60 && (await read()).phase === 1; i++) { await night(0, 0, 1, 2); await g.step(60); await stand(i % 2 ? 9 : -12, i % 2 ? 3 : 6); }
+  await g.step(90); s = await read(); check(s.phase === 2 && await says('Clocked off') && s.set.best[1] === 10, 'the tenth shift ends it', [s.phase, s.screen, s.set.best]); await shot('won');
+  await hit(3463); s = await read(); check(s.screen === S.Title && s.phase === 0 && body(s.own) === own, 'and the title is where it was left', [s.screen, s.phase]);
+
+  // Preferences from before there was a horde mode.
+  const old = { ...s.set, sfx: 0.3 }; delete old.best;
+  const back = await g.page.evaluate((t) => { dodo.give(1, t); return JSON.parse(dodo.take(1)); }, JSON.stringify(old)); check(back.sfx === 0.3 && back.best.join() === '0,0', 'older preferences are still read', [back.sfx, back.best]);
+  check(!g.errors.length, 'no faults', g.errors);
+  await g.browser.close(); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

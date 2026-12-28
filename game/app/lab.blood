@@ -3,9 +3,9 @@
 namespace app
 
 pub const LAB_TALL: f32 = 660.0
-priv const STAFF: [str; 8] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor", "Chief Bailiff", "Tracker", "Cartographer"]
+priv const STAFF: [str; 9] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor", "Chief Bailiff", "Tracker", "Cartographer", "Temp"]
 
-pub fn App.testing(a: App) -> bool { a.kept.len() > 0 && !a.watching() }
+pub fn App.testing(a: App) -> bool { a.kept.len() > 0 && !a.watching() && !a.sim.is_horde() }
 
 /// The text to store: always the real game, even from inside the test room.
 pub fn App.keepsake(a: App) -> str { if a.kept.len() > 0 { a.kept[0].save_text() } else { a.sim.save_text() } }
@@ -254,16 +254,18 @@ pub fn App.lab_panel(mut a: App) {
     if a.ui.dev != .Pad && word.len() > 0 { if a.ui.button(3101, rect(f.x + f.w - bw * 2.0 - 16.0, by, bw, bh), word, LEAF, true) { a.lab_use(id); if a.screen != .Lab { return } } }
 
     // Company, and the way to be rid of it.
-    let cw = (b.w - 6.0 * 8.0) / 9.0
+    let cw = (b.w - 6.0 * 9.0) / 10.0
     let y = b.y + b.h - row
-    for k in 0..7u32 {
-        if a.ui.button(3110 + k, rect(b.x + k.to_f32() * (cw + 6.0), y, cw, row), "+ ${STAFF[k.to_u64()]}", INK2, true) {
+    // The Cartographer needs the open air: see the other page.
+    for n in 0..8u32 {
+        let k = if n == 7 { sim.TEMP } else { n }
+        if a.ui.button(3110 + k, rect(b.x + n.to_f32() * (cw + 6.0), y, cw, row), "+ ${STAFF[k.to_u64()]}", INK2, true) {
             a.toasts.clear()
             if a.sim.summon(k) { let c = a.sim.living(); a.report("${STAFF[k.to_u64()]} let in, $c in the room") }
         }
     }
-    if a.ui.button(3120, rect(b.x + 7.0 * (cw + 6.0), y, cw, row), "Clear room", RED, true) { a.sim.dismiss(); a.report("Room cleared") }
-    if a.ui.button(3121, rect(b.x + 8.0 * (cw + 6.0), y, cw, row), "Empty pockets", RED, true) { a.sim.turn_out(); a.report("Pockets emptied") }
+    if a.ui.button(3120, rect(b.x + 8.0 * (cw + 6.0), y, cw, row), "Clear room", RED, true) { a.sim.dismiss(); a.report("Room cleared") }
+    if a.ui.button(3121, rect(b.x + 9.0 * (cw + 6.0), y, cw, row), "Empty pockets", RED, true) { a.sim.turn_out(); a.report("Pockets emptied") }
     // The clock is stopped, so nothing else will pass these sounds on.
     a.hear()
 }

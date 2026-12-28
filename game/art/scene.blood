@@ -77,6 +77,8 @@ pub struct Scene {
     /// How far each locked door has swung, 0 shut to 1 open.
     pub doors: Vec<f32>
     pub light_flash: f32
+    /// The old mill: how bright its lamps burn, how far its wheel has turned, and how far it turns this frame.
+    pub bright: f32, pub turned: f32, pub pace: f32
     /// Lightning, gunfire and hits glow instead of flashing.
     pub calm: bool
     pub rng: sim.Rng
@@ -98,7 +100,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, calm: false,
+        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, turned: 0.0, pace: 0.0, calm: false,
         rng: sim.Rng.new(77), bits: [], flashes: [],
         inst: [], runs: [], dust: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -127,7 +129,8 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     c.cloth.clear()
     c.bits.clear()
     c.lamps.clear()
-    c.roofs = Vec.filled<f32>(w.buildings.len(), 1.0)
+    // The whole mill is one roof, and nobody ever leaves it.
+    c.roofs = Vec.filled<f32>(w.buildings.len(), if w.map == sim.MILL { 0.0 } else { 1.0 })
     c.doors = Vec.filled<f32>(w.doors.len(), 0.0)
     let bins: Vec<Vec<Still>> = []
     for _i in 0..=M_WRECK { bins.push([]) }
@@ -161,6 +164,10 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     }
     if w.map == sim.LAB {
         for q in [sim.p2(-10.0, -6.5), sim.p2(-10.0, 3.0), sim.p2(-1.5, -7.0), sim.p2(-1.5, 0.6), sim.p2(-2.0, 7.4), sim.p2(6.0, 6.0), sim.p2(10.0, -6.0), sim.p2(11.0, 2.0)] { c.lamps.push(Lamp { x: q.x, y: 2.6, z: q.z, r: 1.0, g: 0.80, b: 0.54, reach: 9.0, life: 0.0 }) }
+    }
+    if w.map == sim.MILL {
+        // What the engine lights. Until it runs there are only the oil lamps; see `shine`.
+        for q in [sim.p2(-12.0, -9.0), sim.p2(-18.0, 1.5), sim.p2(-6.0, 2.0), sim.p2(-12.0, 9.5), sim.p2(3.0, 3.0), sim.p2(16.5, 3.2), sim.p2(2.0, 11.5), sim.p2(17.0, 11.5), sim.p2(4.0, -11.0), sim.p2(11.0, -10.0), sim.p2(18.0, -10.0), sim.p2(2.5, -4.0), sim.p2(13.0, -3.5)] { c.lamps.push(Lamp { x: q.x, y: 2.9, z: q.z, r: 1.0, g: 0.84, b: 0.58, reach: 9.5, life: 1.0 }) }
     }
     if w.outdoors() { c.meadow(w, mut bins) }
     c.stills.clear()
@@ -317,7 +324,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     ly /= ll
     lz /= ll
     let (sr, sg, sb): (f32, f32, f32) = if home { (0.10, 0.09, 0.08) } else if s.hour == 0 { (3.1, 2.75, 2.15) } else if s.hour == 1 { (3.5, 2.55, 1.55) } else { (2.6, 1.35, 0.80) }
-    let (ar, ag, ab): (f32, f32, f32) = if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.50, 0.66, 0.86) } else if s.hour == 1 { (0.50, 0.58, 0.80) } else { (0.36, 0.40, 0.68) }
+    let (ar, ag, ab): (f32, f32, f32) = if s.world.map == sim.MILL { let k = 1.0 + c.bright * 0.75; (0.20 * k, 0.21 * k, 0.28 * k) } else if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.50, 0.66, 0.86) } else if s.hour == 1 { (0.50, 0.58, 0.80) } else { (0.36, 0.40, 0.68) }
     let (gr, gg, gb): (f32, f32, f32) = if home { (0.13, 0.09, 0.06) } else if s.hour == 2 { (0.30, 0.18, 0.13) } else { (0.36, 0.29, 0.18) }
     let sun = 1.0 - storm * 0.80
     let gloom = 1.0 - storm * 0.42
@@ -467,6 +474,11 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         let a = c.doors[i] * 1.5
         let k = PLAIN
         k.cut = 1.0
+        if !d.along_x {
+            c.draw(M_DOOR, M.at(d.x, y, d.z - 1.0).yaw(a - 1.5707964), k, true)
+            c.draw(M_DOOR, M.at(d.x, y, d.z + 1.0).yaw(1.5707964 - a), k, true)
+            continue
+        }
         c.draw(M_DOOR, M.at(d.x - 1.0, y, d.z).yaw(a), k, true)
         c.draw(M_DOOR, M.at(d.x + 1.0, y, d.z).yaw(sim.PI - a), k, true)
     }
@@ -477,6 +489,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
 
     c.loot(s)
     if s.world.map == 1 { c.residents(s) }
+    if s.world.map == sim.MILL { c.pace = dt * 3.4; c.works(s) }
     for i in 0..s.mobs.len() {
         let x = sim.mix(s.mobs[i].px, s.mobs[i].x, alpha)
         let z = sim.mix(s.mobs[i].pz, s.mobs[i].z, alpha)
@@ -497,6 +510,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.friends(mut s, alpha, dt)
     if s.phase == .Base { c.callers(mut s, dt) }
     c.effects(s, px, py, pz, alpha, dt)
+    c.bright = if s.lit() { sim.mix(c.bright, 1.0, sim.ease(1.6, dt)) } else { 0.0 }
     c.shine(px, pz, !s.world.outdoors(), if !s.world.outdoors() { 1.0 } else if s.hour == 2 { 0.9 } else { 0.25 + s.storm() * 0.7 })
 }
 
@@ -527,13 +541,14 @@ priv fn Scene.shine(mut c: Scene, px: f32, pz: f32, home: bool, power: f32) {
         let best: f32 = 24.0
         let who: i64 = -1
         for i in 0..c.lamps.len() {
+            if c.lamps[i].life > 0.0 && c.bright <= 0.02 { continue }
             let d = sim.dist(c.lamps[i].x, c.lamps[i].z, px, pz)
             if d > near && d < best { best = d; who = i.to_i64() }
         }
         if who < 0 { break }
         near = best
         let q = c.lamps[who.to_u64()]
-        let flick = (0.92 + 0.08 * (c.time * 9.0 + q.x * 3.0).sin() * (c.time * 5.3 + q.z).sin()) * power * (1.0 - sim.smooth(19.0, 24.0, best)) * (if home { 3.4 } else { 4.2 })
+        let flick = (0.92 + 0.08 * (c.time * 9.0 + q.x * 3.0).sin() * (c.time * 5.3 + q.z).sin()) * power * (1.0 - sim.smooth(19.0, 24.0, best)) * (if home { 3.4 } else { 4.2 }) * (if q.life > 0.0 { c.bright * 1.35 } else { 1.0 })
         for v in [q.x, q.y, q.z, q.reach, q.r * flick, q.g * flick, q.b * flick, 0.0f32] { c.lights.push(v) }
     }
 }

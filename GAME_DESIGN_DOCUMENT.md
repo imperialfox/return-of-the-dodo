@@ -86,6 +86,9 @@ Four things to improve twice each (workbench, stash, gizzard, nest), sixteen rec
 ## Difficulty
 Chosen at the hatch each trip. Gentle: enemies do 0.6 of the damage, have 0.8 of the health, notice more slowly and clerks throw nothing; exits are marked. Fair. Harsh: 1.3 of the damage, 1.15 of the health, quicker and steadier enemies.
 
+## Horde mode
+Shift after shift in an old mill, apart from the main game: its own dodo, its own purse, and nothing carried in or out. A night is ten shifts or endless. Kills pay rupees; rupees open gates, and the three gates make the mill a loop. In the last room an engine starts the lights, four tea urns (health, reloads, speed, a second life) and a bench that fits parts. Now and then somebody leaves an egg that lasts 18 seconds: one hit is enough, everything refilled, or everybody "Officially Extinct" under a large stamp. The numbers are at the top of `game/sim/horde.blood` and the room is `game/sim/mill.blood`; both are meant to be changed after playing. One player for now.
+
 ## The test room
 A separate room for trying things, opened from the title or the pause menu. Nothing there can kill the dodo or slow it, any item can be spawned or used, any enemy can be let in, and nothing leaves with you. Enemies, weapons and armour follow the ordinary rules, so what is seen there holds on the island. New rows in the item table appear in its menu by themselves.
 

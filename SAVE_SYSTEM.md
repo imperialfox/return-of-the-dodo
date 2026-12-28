@@ -8,6 +8,7 @@ One line of text: `DODO <version> <checksum> <json>`. Made, checked and understo
 - **Raids** resume where they stopped, paused.
 - **Copies.** The nest panel saves the same text as a file and loads it back.
 - **Settings** are separate, so a new game keeps them. Settings from before keys could be chosen get the usual keys, settings from before gunfire could be chosen get the recordings, the same goes for music, settings from before the hotbar get the usual one, and all keep everything else (`dodo_read` in `game/app/root.blood`). A new field needs the same care, or everyone's settings fall back to the defaults.
+- **Horde mode** is never saved either, and sets the real game aside the same way. Only the furthest shift of each kind is kept, with the settings (`Settings.best`).
 - **The test room** is never saved. The real game is set aside whole while it is open, and that is what gets written if the page is hidden or closed.
 
 ## Changing the format

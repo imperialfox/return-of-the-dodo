@@ -75,7 +75,7 @@ priv fn where_of(s: sim.Sim) -> str {
 
 /// Count a shot or a kill for the gun in hand.
 pub fn App.count(mut a: App, shot: bool) {
-    if a.watching() || a.testing() { return }
+    if a.watching() || a.testing() || a.milling() { return }
     if a.shelf.seed != a.sim.seed { a.shelf.seed = a.sim.seed; a.shelf.used.clear() }
     let it = a.sim.held()
     let gun = if it.id == 0 { "Beak" } else { a.sim.defs[it.id.to_u64()].name.clone() }
@@ -94,7 +94,7 @@ pub fn App.tale(a: App) -> str {
     let used: Vec<Used> = []
     if a.shelf.seed == a.sim.seed { for u in a.shelf.used { used.push(Used { gun: u.gun.clone(), shots: u.shots, kills: u.kills }) } }
     std.json.encode(Tale {
-        map: a.sim.world.map, seed: "${a.sim.seed}", place: where_of(a.sim), level: a.sim.pro.level, sky: a.sim.sky(), trip: a.sim.pro.raids,
+        map: a.sim.world.map, seed: if a.sim.is_horde() { "" } else { "${a.sim.seed}" }, place: where_of(a.sim), level: a.sim.pro.level, sky: a.sim.sky(), trip: a.sim.pro.raids,
         won, cause: a.sim.tally.cause.clone(), x: a.sim.me.x, z: a.sim.me.z, time: a.sim.tally.time, kills: a.sim.tally.kills, found: a.sim.tally.found, worth, guns: move used,
     })
 }
