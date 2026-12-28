@@ -10,6 +10,9 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| In a raid carried over from before the locked rooms, a clerk or dropped loot could be walled up | Only the dodo was looked for when the rooms were built round an old raid |
+| "Locked. Needs the Shed key" flashed up as the door opened, and "Ring for the pirogue" as the bell rang | What is in reach was worked out before acting and drawn after |
+| The map in a raid marked a locked door whose key was in the stash at home | It counted every key owned, not the ones brought |
 | Shelf boards and cabinet lids hung in the air behind the furniture, in every building with shelves | Each board was placed from the last thing standing on the shelf below |
 | On a phone map, the museum's name ran into the Culvert's | Both were written in the same gap; door names now sit beside their marks |
 | Damaged settings stopped the game every time Settings opened | Stored choices were not checked, only the lists of keys |
