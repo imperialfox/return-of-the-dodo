@@ -25,7 +25,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  party:
   const all = [await make(false)];
   const pass = async (n, who = all) => { for (let i = 0; i < n; i += 3) { const t = Date.now(); await Promise.all(who.map((g) => g.step(3))); await nap(Math.max(0, 50 - (Date.now() - t))); } };
   const spot = (g, id) => g.page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id);
-  const press = async (g, id) => { const c = await spot(g, id); if (!c) throw new Error(`no control ${id}`); await (g.touch ? g.tap(...c) : g.click(...c)); };
+  const press = async (g, id) => { const c = await spot(g, id); if (!c) throw new Error(`no control ${id}: ${JSON.stringify(await read(g))}`); await (g.touch ? g.tap(...c) : g.click(...c)); };
   const read = (g) => g.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 256), d = v.data; return { x: d[0], z: d[1], t: d[4], screen: dodo.state[0], phase: dodo.state[6], shared: dodo.g.shared() }; });
   const agree = async (rounds, who = all) => { const marks = new Map(); let same = 0, differs = 0; for (let i = 0; i < rounds; i++) { await pass(6, who); for (const g of who) { const s = (await read(g)).shared; if (!s?.markAt) continue; const was = marks.get(s.markAt); if (!was) marks.set(s.markAt, { mark: s.mark, by: new Set([g]) }); else if (!was.by.has(g)) { was.by.add(g); was.mark === s.mark ? same++ : differs++; } } } return { same, differs }; };
 
@@ -83,7 +83,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  party:
   check((await read(all[2])).phase === 3 && lone.ticks > 130 && lone.same > 1 && !lone.differs, 'one gives up and three carry on without a pause', lone);
 
   // Then the rest give up too. All four are in one Nest, and out again together.
-  for (const g of [all[0], all[1], all[3]]) { await g.page.keyboard.press('Escape'); await pass(6); await press(g, 604); await pass(3); await press(g, 604); await pass(150); }
+  // The staff may have finished somebody already, and then there is nothing left to give up.
+  for (const g of [all[0], all[1], all[3]]) { if ((await read(g)).phase === 3) continue; await g.page.keyboard.press('Escape'); await pass(6); await press(g, 604); await pass(3); await press(g, 604); await pass(150); }
   for (const g of all) { await press(g, 950); await pass(9); }
   await pass(60);
   const spots = [[1, 0.5], [-4.5, -1.5], [-3, 1.8], [4, 0.5]];
