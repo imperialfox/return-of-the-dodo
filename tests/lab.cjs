@@ -64,8 +64,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${
   check(!g.errors.length, 'every item spawns without a fault', g.errors);
   await hit(3121); await use(3005); await use(3016); await use(3038); await use(3043); await shot('used');
   await hit(3120); s = await read(); check(s.mobs === 0, 'clears the room', s.mobs);
-  for (let k = 0; k < 5; k++) await hit(3110 + k);
-  s = await read(); check(s.alive === 5, 'lets in one of each enemy', s.alive); await shot('company');
+  for (let k = 0; k < 6; k++) await hit(3110 + k);
+  s = await read(); check(s.alive === 6, 'lets in one of each enemy', s.alive); await shot('company');
   await use(3011); s = await read(); check(s.screen === S.Play, 'taking a bandage goes back to the room', s.screen);
   await g.step(150); await shot('back');
   if (pad) await press(8); else if (touch) await hit(2128); else await g.key('Tab');

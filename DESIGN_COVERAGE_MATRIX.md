@@ -29,6 +29,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Precise aim rewards | A steady shot through the middle does 1.75 times the damage | Built | |
 | Melee and stealth | Peck, decisive from behind | Tested | Sim test |
 | Boss with a way to read him | The Factor | Tested | `tests/coast.cjs boss`; fairness needs people |
+| A second boss who asks for something else | The Chief Bailiff: use the ground, not only bullets | Tested | `tests/chief.cjs`, `chief_tests.blood`; fairness needs people |
 | Base upgrades open options | Four lines, two steps each | Tested | Sim test |
 | Quests teach the game | Nine errands in order | Tested in part | First claimed in browser |
 | Items show why to keep them | "Wanted for" and "Needed to" notes | Built | |

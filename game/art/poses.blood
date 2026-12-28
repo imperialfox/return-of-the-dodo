@@ -3,6 +3,8 @@ namespace art
 
 priv fn tinted(k: Look, hex: u32) -> Look { Look { r: lin(((hex >> 16) & 255).to_f32() / 255.0), g: lin(((hex >> 8) & 255).to_f32() / 255.0), b: lin((hex & 255).to_f32() / 255.0), ..k } }
 
+priv fn untinted(k: Look) -> Look { Look { r: 1.0, g: 1.0, b: 1.0, ..k } }
+
 /// For each gun: barrel height, how far out it ends, and where its magazine sits.
 priv const MUZZLE: [(f32, f32, f32); 5] = [(0.065, 0.31, -0.02), (0.055, 0.42, 0.1), (0.06, 0.64, 0.05), (0.07, 0.64, 0.08), (0.055, 0.97, 0.05)]
 
@@ -112,13 +114,14 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     k.fade = s.mobs[i].shown
     let speed = s.mobs[i].speed
     let gait = if mood == .Dead { 0.0 } else { sim.sat(speed / 2.4) }
-    let ph = s.mobs[i].walked * (if kind == sim.BOAR { 3.6 } else { 4.3 })
+    let ph = s.mobs[i].walked * (if kind == sim.CHIEF { 2.5 } else if kind == sim.BOAR { 3.6 } else { 4.3 })
     let fall = sim.smooth(0.0, 1.0, s.mobs[i].fall)
     let hurt = s.mobs[i].flinch
     let t = c.time + i.to_f32() * 1.7
     let hop = (sim.sat(s.mobs[i].hop) * sim.PI).sin() * 0.35
     let root = M.at(x, y + hop, z).yaw(s.mobs[i].yaw)
-    if kind == sim.BOAR { c.boar(k, root, mood, gait, ph, fall, t, s.mobs[i].t); return }
+    if kind == sim.CHIEF { c.boar(tinted(k, 0xd8c8c0), root.size(1.5), mood, gait, ph, fall, t, s.mobs[i].t, 1, s.mobs[i].stamping()); return }
+    if kind == sim.BOAR { c.boar(k, root, mood, gait, ph, fall, t, s.mobs[i].t, 0, false); return }
 
     let size: f32 = if kind == sim.FACTOR { 1.5 } else if kind == sim.AUDITOR { 1.12 } else if kind == sim.MACAQUE { 1.08 } else { 1.05 }
     let ape = kind == sim.MACAQUE
@@ -161,18 +164,22 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     }
 }
 
-priv fn Scene.boar(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32) {
+priv fn Scene.boar(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32, rank: u32, rear: bool) {
     let root = at
     if fall > 0.0 { root = root.go(0.0, fall * 0.3, 0.0).roll(fall * 1.45).go(0.0, fall * -0.1, 0.0) }
-    let wind = mood == .Windup
+    // Up on his hind legs before a stamp.
+    if rear { root = root.go(0.0, 0.0, -0.3).pitch(-0.62 * sim.smooth(0.0, 0.5, since)).go(0.0, 0.0, 0.3) }
+    let wind = mood == .Windup && !rear
     let charge = mood == .Charge
     let paw = if wind { (since * 13.0).sin() } else { 0.0 }
     let bob = (ph * 1.0).sin() * 0.06 * gait * (if charge { 1.6 } else { 1.0 })
     let body = root.go(0.0, 0.66 + bob, 0.0).pitch((if wind { 0.16 } else { 0.0 }) + (ph + 0.8).cos() * 0.06 * gait).roll(if mood == .Dazed { (t * 5.0).sin() * 0.12 } else { 0.0 })
     c.draw(M_BOAR_BODY, body, k, true)
+    if rank > 0 { c.draw(M_CHIEF, body, untinted(k), true) }
     let droop: f32 = if wind { 0.42 } else if charge { 0.3 } else if mood == .Idle { 0.35 + (t * 0.8).sin() * 0.2 } else { 0.05 }
     let head = body.go(0.0, 0.05, 0.52).pitch(droop).yaw(if mood == .Dazed { (t * 6.0).sin() * 0.4 } else if mood == .Idle { (t * 0.6).sin() * 0.3 } else { 0.0 })
     c.draw(M_BOAR_HEAD, head, k, true)
+    if rank > 0 { c.draw(M_HAT + 1, head.go(0.0, 0.02, 0.02).size(1.15), untinted(k), true) }
     for j in 0..4u32 {
         let q: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
         let front = j < 2

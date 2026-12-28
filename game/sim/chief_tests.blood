@@ -1,0 +1,93 @@
+/// The Chief Bailiff: fair warning, a way out of everything he does, and a price for beating him.
+namespace sim
+
+/// The dodo and the Chief alone in the test room, `gap` metres apart.
+priv fn audience(gap: f32) -> Sim {
+    let s = Sim.test_room(3)
+    s.mobs.clear()
+    s.god = false
+    s.me.x = -2.0
+    s.me.z = 7.0
+    s.add_mob(CHIEF, -2.0, 7.0 - gap, -2.0, 0.0, 5.0, 0)
+    s.mobs[0].yaw = 0.0
+    s.mobs[0].notice = 1.0
+    move s
+}
+
+test "he stamps on anyone who stays close, after a warning, and misses anyone who steps back" {
+    for back in [false, true] {
+        let s = audience(2.0)
+        let warned: f32 = 0.0
+        for _i in 0..180u64 {
+            s.tick(idle_intent())
+            if s.mobs[0].stamping() { warned += TICK; if back { s.me.z = s.mobs[0].z + STAMP_R + 0.4 } } else if warned > 0.0 { break }
+        }
+        assert warned > 0.7
+        assert if back { s.me.hp == 100.0 } else { s.me.hp < 95.0 }
+    }
+}
+
+test "he charges up to three times running, with less warning each time" {
+    let s = audience(9.0)
+    let runs: u32 = 0
+    let was: Mood = .Idle
+    let since: f32 = 0.0
+    let last: f32 = 9.0
+    for _i in 0..480u64 {
+        // Always just out of the way.
+        if s.mobs[0].mood == .Charge { s.me.x = 11.0; s.me.z = -8.0 } else { s.me.x = -2.0; s.me.z = 7.0 }
+        s.tick(idle_intent())
+        let now = s.mobs[0].mood
+        if now == .Windup { since += TICK }
+        if now == .Charge && was != .Charge { runs += 1; assert runs > 2 || since < last; last = since; since = 0.0 }
+        was = now
+    }
+    assert runs == 3
+}
+
+test "something solid ends the charging and leaves him soft" {
+    let s = audience(4.0)
+    s.me.x = -11.0
+    s.mobs[0].burst = 2
+    s.turn_mood(0, .Charge)
+    s.mobs[0].gx = 1.0
+    s.mobs[0].gz = 0.0
+    let dazed: f32 = 0.0
+    for _i in 0..420u64 {
+        s.tick(idle_intent())
+        if s.mobs[0].mood == .Dazed { dazed += TICK } else if dazed > 0.0 { break }
+    }
+    assert dazed > 2.4 && s.mobs[0].burst == 0 && s.mobs[0].mood != .Windup
+}
+
+test "he whistles once, and pays his debts" {
+    let s = Sim.new(3)
+    s.deploy(3)
+    s.mobs.clear()
+    s.add_mob(CHIEF, CHIEF_AT.x, CHIEF_AT.z, CHIEF_AT.x, CHIEF_AT.z, 5.0, 0)
+    s.hit_mob(0, 120.0, 9, false, 0.0, 1.0)
+    assert s.mobs.len() == 1
+    s.hit_mob(0, 160.0, 9, false, 0.0, 1.0)
+    assert s.mobs.len() == 3 && s.mobs[1].kind == BOAR && s.mobs[2].kind == BOAR
+    s.hit_mob(0, 40.0, 9, false, 0.0, 1.0)
+    assert s.mobs.len() == 3 && s.mobs[0].mood != .Flee
+    let n = s.caches.len()
+    s.hit_mob(0, 900.0, 9, false, 0.0, 1.0)
+    assert s.mobs[0].mood == .Dead && s.caches.len() == n + 1
+    let key = false
+    for it in s.caches[n].items { if it.id == D_PAY { key = true } }
+    assert key
+    let q = Sim.new(1)
+    q.load_text(s.save_text()) catch { _ => assert false }
+    assert q.mobs.len() == 3 && q.mobs[0].kind == CHIEF
+}
+
+test "he is on duty most days, always outside and never on top of anyone" {
+    let days: u32 = 0
+    for seed in 0..40u64 {
+        let s = Sim.new(seed)
+        s.deploy(seed)
+        for m in s.mobs { if m.kind == CHIEF { days += 1; assert s.world.inside(m.x, m.z) < 0 && !s.world.blocked(m.x, m.z, 0.6) && dist(m.x, m.z, s.me.x, s.me.z) > 25.0 } }
+    }
+    assert days > 15 && days < 40
+}

@@ -2,7 +2,7 @@
 
 **Warm island, small bird, long shadows.** Chunky toy-like forms with crafted surfaces, seen from high up. Funny in shape, serious in light.
 
-1. **Silhouette first.** The dodo is a blue-grey teardrop with a white tuft and a big yellow beak. Clerks are thin and green, macaques low and quick, bailiffs wide, the Factor tall. Each must read at 40 pixels.
+1. **Silhouette first.** The dodo is a blue-grey teardrop with a white tuft and a big yellow beak. Clerks are thin and green, macaques low and quick, bailiffs wide, the Factor tall, the Chief Bailiff half as big again as a bailiff, in a top hat and a red sash with brass seals. Each must read at 40 pixels.
 2. **Ground says where you can go.** Laterite red is road, green is cover-poor open land, pale is sand, striped gold is cane that hides you, black basalt is the edge of the world.
 3. **Light tells the story.** The Nest is lamplight on dark. Outside is low sun, a cool shadow, and a cyclone that turns everything violet.
 4. **What you cannot see is dark, not hidden.** You keep the ground and lose the people.
