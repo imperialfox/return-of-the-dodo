@@ -54,6 +54,8 @@ pub struct Pad {
     pub toss_id: i32
     pub toss_x: f32, pub toss_y: f32
     pub toss_dx: f32, pub toss_dy: f32
+    /// How far the camera is turned, so that up on a stick is up on the screen. `App.frame` keeps it in step with `Scene.turn`.
+    pub turn: f32
     /// Two words from the hotbar: a number key is holding up a throw, and the throw button is busy with something that is not thrown.
     pub hurl: bool
     pub palm: bool
@@ -165,7 +167,7 @@ pub fn Pad.new() -> Pad {
     Pad {
         keys: 0, hits: 0, mouse: 0, mouse_hits: 0, pad: 0, pad_was: 0, raw_hits: 0, raw_keys: 0, raw_pad: 0, raw_was: 0, stale: 0, stale_mouse: 0, stale_stick: false, rest_pad: 0, rest: [0.0; 4], lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0,
         move_id: NO_FINGER, move_x: 0.0, move_y: 0.0, move_dx: 0.0, move_dy: 0.0, aim_id: NO_FINGER, aim_x: 0.0, aim_y: 0.0, aim_dx: 0.0, aim_dy: 0.0,
-        aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, hurl: false, palm: false, sprint_lock: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
+        aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, turn: 0.0, hurl: false, palm: false, sprint_lock: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
         last_x: 0.0, last_z: 0.0, soon_dodge: 0.0, soon_peck: 0.0, soon_reload: 0.0, soon_fire: 0.0, trigger: false, run: false, pull: false,
         stick: Stick { on: false, idle: 9.0, tilt: 0.0, lean: 0.0, yaw: 0.0, swing: false, tug: 0.0, far: 5.0, who: -1, lock: -1, grip: 0.0, gone: 0.0, steady: false, seek: 0.0, kept: false, keep: 0.0, soft: 0.0 },
         zoom_by: 0.0, cross: 0, flag: false, ways: false, pinch_a: NO_FINGER, pinch_b: NO_FINGER, pinch_d: 1.0, pinch_ay: 0.0, pinch_by: 0.0, lone: NO_FINGER, lone_t: 9.0,
@@ -373,6 +375,9 @@ pub const STICK: f32 = 58.0
 /// Past this share of the travel the aiming thumb also pulls the trigger.
 pub const TRIGGER: f32 = 0.74
 
+/// Which way in the world a stick or a thumb points.
+priv fn Pad.points(p: Pad, x: f32, y: f32) -> f32 { sim.wrap_pi(sim.yaw_of(x, y) + p.turn) }
+
 /// Follow the walking thumb.
 priv fn Pad.tow(mut p: Pad, g: Finger) {
     p.move_dx = (g.x - p.move_x) / STICK
@@ -407,11 +412,12 @@ pub fn Pad.stroll(mut p: Pad, u: Ui, s: sim.Sim) -> sim.Intent {
     e.dodge = p.held_over.dodge
     if u.dev == .Touch {
         let l = (p.move_dx * p.move_dx + p.move_dy * p.move_dy).sqrt()
-        if l > 0.14 { let k = sim.minf(l, 1.0) / l; w.mx = p.move_dx * k; w.mz = p.move_dy * k }
+        if l > 0.14 { let k = sim.minf(l, 1.0) / l; let (gx, gz) = art.world_way(p.turn, p.move_dx * k, p.move_dy * k); w.mx = gx; w.mz = gz }
         w.sprint = p.sprint_lock
     } else if u.dev == .Pad {
-        w.mx = p.lx
-        w.mz = p.ly
+        let (gx, gz) = art.world_way(p.turn, p.lx, p.ly)
+        w.mx = gx
+        w.mz = gz
         w.sprint = p.jog()
     } else {
         // The arrows choose things here, so only the letters walk.
@@ -420,7 +426,7 @@ pub fn Pad.stroll(mut p: Pad, u: Ui, s: sim.Sim) -> sim.Intent {
         p.last_x = last_x
         p.last_z = last_z
         let l = (x * x + z * z).sqrt()
-        if l > 0.0 { w.mx = x / l; w.mz = z / l }
+        if l > 0.0 { let (gx, gz) = art.world_way(p.turn, x / l, z / l); w.mx = gx; w.mz = gz }
         w.sprint = p.key(K_SHIFT)
         e.dodge = e.dodge || p.hit(K_SPACE)
     }
@@ -517,7 +523,7 @@ priv fn Pad.lob(mut p: Pad, s: sim.Sim, mut w: sim.Intent, dx: f32, dy: f32) {
     let l = (dx * dx + dy * dy).sqrt()
     w.toss = true
     if l > 0.25 {
-        p.face = sim.yaw_of(dx, dy)
+        p.face = p.points(dx, dy)
         let far = 2.0 + sim.sat((l - 0.25) / 0.9) * (sim.TOSS_FAR - 2.0)
         w.ax = s.me.x + p.face.sin() * far
         w.az = s.me.z + p.face.cos() * far
@@ -596,9 +602,9 @@ pub fn Pad.steer(mut p: Pad, s: sim.Sim, c: art.Scene, help: f32, seek: bool, sp
     q.tilt = a
     // A stick let go springs past its middle, so for a moment only a real push counts.
     let on = if q.on { a > 0.0 } else { a > (if q.idle < 0.15 { 0.4 } else { 0.03 }) }
-    q.hold(s, c, if on { a } else { 0.0 }, sim.yaw_of(p.rx, p.ry), p.face, seek, p.btn(6) && !p.btn(5), fast, dt)
+    q.hold(s, c, if on { a } else { 0.0 }, p.points(p.rx, p.ry), p.face, seek, p.btn(6) && !p.btn(5), fast, dt)
     if q.lock < 0 && on && !falling {
-        let want = sim.yaw_of(p.rx, p.ry)
+        let want = p.points(p.rx, p.ry)
         let off = sim.wrap_pi(want - q.yaw)
         if off.abs() > 0.5 { q.swing = true } else if off.abs() < 0.05 { q.swing = false }
         // The less it is pushed, the less its direction means and the finer the aim.
@@ -608,7 +614,7 @@ pub fn Pad.steer(mut p: Pad, s: sim.Sim, c: art.Scene, help: f32, seek: bool, sp
     q.idle = if on { 0.0 } else { q.idle + dt }
     // Nobody aiming: look where it walks, but not at once, so that letting go to press a button keeps the aim.
     if !on && !firing && q.idle > 0.4 && p.lx * p.lx + p.ly * p.ly > 0.04 {
-        q.yaw = sim.wrap_pi(q.yaw + sim.wrap_pi(sim.yaw_of(p.lx, p.ly) - q.yaw) * sim.ease(14.0, dt))
+        q.yaw = sim.wrap_pi(q.yaw + sim.wrap_pi(p.points(p.lx, p.ly) - q.yaw) * sim.ease(14.0, dt))
     }
     q.on = on
     q.lean = sim.mix(q.lean, if on { a } else { 0.0 }, sim.ease(6.0, dt))
@@ -662,11 +668,11 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32, seek
     let e = p.held_over
     if u.dev == .Touch {
         let l = (p.move_dx * p.move_dx + p.move_dy * p.move_dy).sqrt()
-        if l > 0.14 { let k = sim.minf(l, 1.0) / l; w.mx = p.move_dx * k; w.mz = p.move_dy * k }
+        if l > 0.14 { let k = sim.minf(l, 1.0) / l; let (gx, gz) = art.world_way(p.turn, p.move_dx * k, p.move_dy * k); w.mx = gx; w.mz = gz }
         w.sprint = p.sprint_lock
         let a = (p.aim_dx * p.aim_dx + p.aim_dy * p.aim_dy).sqrt()
         if p.aim_id != NO_FINGER && a > 0.16 {
-            p.face = sim.yaw_of(p.aim_dx, p.aim_dy)
+            p.face = p.points(p.aim_dx, p.aim_dy)
             let far = 2.5 + sim.minf(a, 1.0) * 8.0
             w.ax = mx + p.face.sin() * far
             w.az = mz + p.face.cos() * far
@@ -691,8 +697,9 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32, seek
         e.pot = e.pot || t & T_POT != 0
         if t & T_SWAP != 0 { e.slot = 2 }
     } else if u.dev == .Pad {
-        w.mx = p.lx
-        w.mz = p.ly
+        let (gx, gz) = art.world_way(p.turn, p.lx, p.ly)
+        w.mx = gx
+        w.mz = gz
         w.sprint = p.jog()
         p.steer(s, c, assist, seek, speed, u.dt)
         w.ax = mx + p.face.sin() * p.stick.far
@@ -715,7 +722,7 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32, seek
         p.last_x = last_x
         p.last_z = last_z
         let l = (x * x + z * z).sqrt()
-        if l > 0.0 { w.mx = x / l; w.mz = z / l }
+        if l > 0.0 { let (gx, gz) = art.world_way(p.turn, x / l, z / l); w.mx = gx; w.mz = gz }
         let at = c.pick(u.px / u.w * 2.0 - 1.0, 1.0 - u.py / u.h * 2.0, s.world.y(mx, mz) + 0.72)
         // A shaking picture does not shake the hand.
         w.ax = at.x - c.jolt_x
@@ -810,9 +817,10 @@ pub fn Pad.flush(mut p: Pad, s: sim.Sim, mut w: sim.Intent) {
     p.held_over = sim.idle_intent()
 }
 
-/// How far the camera should lean, -1..1 each way.
+/// How far the camera should lean on the screen, -1..1 each way.
 pub fn Pad.lean(p: Pad, u: Ui) -> (f32, f32) {
-    let (x, y): (f32, f32) = if u.dev == .Mouse { ((u.px / u.w - 0.5) * 2.0 * u.w / u.h, (u.py / u.h - 0.5) * 2.0) } else if u.dev == .Pad { (p.stick.yaw.sin() * p.stick.lean, p.stick.yaw.cos() * p.stick.lean) } else { (p.aim_dx, p.aim_dy) }
+    let look = p.stick.yaw - p.turn
+    let (x, y): (f32, f32) = if u.dev == .Mouse { ((u.px / u.w - 0.5) * 2.0 * u.w / u.h, (u.py / u.h - 0.5) * 2.0) } else if u.dev == .Pad { (look.sin() * p.stick.lean, look.cos() * p.stick.lean) } else { (p.aim_dx, p.aim_dy) }
     let l = (x * x + y * y).sqrt()
     if l > 1.0 { (x / l, y / l) } else { (x, y) }
 }

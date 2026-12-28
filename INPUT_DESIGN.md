@@ -56,6 +56,7 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 - Zoom (`Settings.zoom`) changes only the picture: what the dodo can see is decided by the rules.
 - A dodge, peck, reload or shot pressed up to 0.15 s too soon is kept until the dodo can do it. A shot clicked in mid-turn waits, at most about a tenth of a second, until the dodo faces the spot.
 - Of two opposite movement keys the later one wins.
+- Directions belong to the screen: up is up the picture, which is not north, as the camera is turned. `Pad.turn` holds the angle, and `art.world_way` and `art.screen_way` go from one to the other. A new input that gives a direction goes through `world_way` before it reaches the Intent, and anything on the glass that points at a place goes through `screen_way` or `App.place`. The Intent, `game/sim`, recordings and shared trips know only the world.
 - The right stick (`Pad.steer`): small movements are followed gently and big ones quickly; the less it is pushed the finer it is; letting go moves nothing. Near an animal the aim slows and leans to where a round would meet it, with no step at the edge. This happens before the `Intent`, so shared raids need to know nothing of it. Touch still uses the pull in `Sim.player_tick`.
 - All of this is measured by `tests/feel.cjs` and `tests/stick.cjs`.
 - Portrait phones are asked to turn sideways. A left-handed touch layout is in Settings.

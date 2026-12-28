@@ -45,7 +45,7 @@ const fingers = async (page) => { const c = await page.context().newCDPSession(p
     if (touch) await finger('touchStart', size.width - 130, size.height - 100);
     let done = false;
     for (let k = 0; k < 60 && !done; k++) {
-      const q = await look(), dx = q.mx - q.x, dz = q.mz - q.z, l = Math.hypot(dx, dz) || 1, on = k % 3 > 0;
+      const q = await look(), [dx, dz] = await g.way(q.mx - q.x, q.mz - q.z), l = Math.hypot(dx, dz) || 1, on = k % 3 > 0;
       if (touch) await finger('touchMove', size.width - 130 + dx / l * 60, size.height - 100 + dz / l * 60);
       else if (pad) await hold([0, 0, dx / l, dz / l], on ? [7] : []);
       else { await page.mouse.move((q.sx + 1) * size.width / 2, (1 - q.sy) * size.height / 2); await page.mouse[on ? 'down' : 'up'](); }
