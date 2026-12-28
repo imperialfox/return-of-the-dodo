@@ -10,7 +10,7 @@
 6. **Health is never hidden while the raid is running.** Any panel that does not stop time (pockets, searching, the map) carries the heart and its bar in its heading.
 7. **One name for one thing.** What you carry is in your *pockets*; what adds pockets is a *bag*; things on the ground are *dropped goods*. Places keep their accents: Belle Misère.
 8. **An area that does something is drawn over that area, for as long as it does it.** Chilli is a dull red haze, fire is bright gold, so the two never pass for each other.
-9. **Keys look like keys.** Any prompt naming a key or a controller button uses the cream cap, never plain small text.
+9. **Keys look like keys.** On the raid screen, a prompt naming a key or a controller button uses the cream cap, never plain small text. Sentences in panels may name them in words.
 
 ## Pipeline
 Every model is written as shapes in Blood (`game/art`) and built at load; colour and roughness are per vertex, texture detail comes from generated noise in the shader. Item icons are photographs of the item models. Sounds are synthesised in `web/audio.js`.
