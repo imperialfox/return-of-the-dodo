@@ -550,10 +550,10 @@ pub fn island() -> World {
     w.wall(47.0, 15.0, false, "###DD###")
 
     // Locked rooms, one door each. No windows: nobody should know what they are missing.
-    w.house(-23.0, 27.0, 2.6, 0, "#####", "#DD##", "####", "####")
-    w.door(-21.0, D_SHED)
-    w.vault(4, -21.9, 27.7)
-    w.vault(0, -19.0, 27.8)
+    w.house(21.0, 28.0, 2.6, 0, "#####", "#DD##", "####", "####")
+    w.door(23.0, D_SHED)
+    w.vault(4, 22.1, 28.7)
+    w.vault(0, 25.0, 28.8)
     w.house(-20.0, -46.0, 2.6, 2, "######", "##DD##", "####", "####")
     w.door(-17.0, D_PAY)
     w.vault(3, -19.2, -45.3)
@@ -564,6 +564,7 @@ pub fn island() -> World {
     w.vault(4, 45.0, 5.6)
     w.vault(3, 47.0, 5.7)
     w.vault(4, 49.0, 5.6)
+    w.put(.Rug, 47.0, 7.2, 0.0, 1.0)
 
     w.zone_add("Trou Rouille", -18.0, 23.0, 22.0, 50.0)
     w.zone_add("The Checkpoint", -10.0, -12.0, 14.0, 7.0)
@@ -719,6 +720,7 @@ pub fn island() -> World {
 priv fn World.wild(w: World, x: f32, z: f32, gap: f32) -> bool {
     for b in w.buildings { if x > b.x0 - gap && x < b.x1 + gap && z > b.z0 - gap && z < b.z1 + gap { return false } }
     for s in w.starts { if dist(x, z, s.x, s.z) < 3.0 { return false } }
+    for d in w.doors { if dist(x, z, d.x, d.z + 1.0) < 2.6 { return false } }
     for e in w.exits { if dist(x, z, e.x, e.z) < 4.0 { return false } }
     for s in w.solids { if (x - s.x).abs() < s.hx + s.r + gap && (z - s.z).abs() < s.hz + s.r + gap { return false } }
     w.off_road(x, z) > gap * 0.5
