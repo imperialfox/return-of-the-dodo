@@ -260,6 +260,8 @@ const cases = {
 };
 (async () => {
   const only = process.argv[2];
+  // A name that fits no case would check nothing and still end well.
+  if (only && !Object.keys(cases).some((n) => n.includes(only))) { console.log(`faults: no case is called ${only}. FAILED`); process.exit(1); }
   for (const [name, f] of Object.entries(cases)) {
     if (only && !name.includes(only)) continue;
     try { const g = await f(); check(g.errors.length === 0, `${name}: no page errors`, g.errors); await g.browser.close(); } catch (e) { check(false, name, String(e.stack || e)); }
