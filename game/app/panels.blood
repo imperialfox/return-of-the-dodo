@@ -157,7 +157,7 @@ priv fn App.tags(mut a: App, it: sim.Item, b: Box) {
 
 priv fn App.use_or_split(mut a: App, area: sim.Area, i: u64) {
     let it = a.sim.at(area, i)
-    if a.sim.defs[it.id.to_u64()].kind == .Med && area == .Pack && a.sim.phase == .Raid { a.tell(sim.Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); a.close() }
+    if (a.sim.defs[it.id.to_u64()].kind == .Med || a.sim.is_food(it.id)) && area == .Pack && a.sim.phase == .Raid { a.tell(sim.Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); a.close() }
     else if sim.is_fit(it.id) { a.tell(sim.order(.Fit, area, i)) }
     else if it.fit != 0 { for k in 0..3u32 { if it.part(k) != 0 { a.tell(sim.Order { deed: .Unfit, a: area, i, b: .Pack, j: k.to_u64() }); return } } }
     else if it.n > 1 { a.tell(sim.order(.Split, area, i)) }
@@ -238,7 +238,7 @@ priv fn App.detail(mut a: App, b: Box) {
     let label = if area == .Worn { "Take off" } else if area == .Cache || area == .Stash { if sim.worn_slot(kind) >= 0 { "Take" } else { "Take" } } else if a.sim.open >= 0 { "Put in" } else if !raid { "Store" } else if area == .Gizzard { "Cough up" } else if sim.worn_slot(kind) >= 0 { "Wear" } else { "Swallow" }
     if a.ui.button(30, rect(bx, by, bw, bh), label, GOLD, true) { a.tell(sim.order(.Quick, area, at)); return }
     bx -= bw + 8.0
-    if raid && area == .Pack && kind == .Med { if a.ui.button(31, rect(bx, by, bw, bh), "Use", LEAF, true) { a.tell(sim.Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); a.close(); return }; bx -= bw + 8.0 }
+    if raid && area == .Pack && (kind == .Med || kind == .Food) { if a.ui.button(31, rect(bx, by, bw, bh), if kind == .Food { a.sim.food_word(it.id) } else { "Use" }, LEAF, true) { a.tell(sim.Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); a.close(); return }; bx -= bw + 8.0 }
     if raid && area != .Cache { if a.ui.button(32, rect(bx, by, bw, bh), "Drop", INK2, true) { a.tell(sim.order(.Drop, area, at)); return }; bx -= bw + 8.0 }
     if kind == .Fit { if a.ui.button(34, rect(bx, by, bw, bh), "Fit", LEAF, true) { a.tell(sim.order(.Fit, area, at)); return } }
     if it.n > 1 && area != .Cache { if a.ui.button(33, rect(bx, by, bw, bh), "Split", INK2, true) { a.tell(sim.order(.Split, area, at)) } }
@@ -291,6 +291,7 @@ pub fn App.stats_of(a: App, it: sim.Item) -> str {
         .Vest | .Helm => "Armour class $d, ${pct}% sound, $kg kg, sells for $worth"
         .Pack => "$d more pockets, $kg kg, sells for $worth"
         .Med => "Heals $d, $kg kg, sells for $worth"
+        .Food => if a.sim.is_drink(it.id) { "Easy wind for ${a.sim.defs[i].b} s, $kg kg, sells for $worth" } else { "$d health over ${(d.to_f32() / sim.MEAL_RATE).to_u32()} s, $kg kg, sells for $worth" }
         .Ammo => "Goes through class ${a.sim.defs[i].b} armour, $kg kg"
         .Pot => "${POT_BLURBS[d.to_u64()]}, $kg kg, sells for $worth"
         .Fit => "${FIT_BLURBS[(it.id - sim.K_COB).to_u64()]}, $kg kg, sells for $worth"

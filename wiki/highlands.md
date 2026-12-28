@@ -37,7 +37,7 @@ In the west, with a yard open to the south. A strongbox, and up to five of the s
 ## The Tea House
 <!-- also: tea drying shed east plantation -->
 
-In the east, near the goat track, with a strongbox and two patrols nearby. A good last stop if you pack light.
+In the east, near the goat track, with a strongbox and two patrols nearby. Its containers keep flasks of [tea](items.md). A good last stop if you pack light.
 
 ## The Old Nesting Ground
 <!-- also: nests nest bones ancestors dodo family graves north west -->

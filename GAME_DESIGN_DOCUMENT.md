@@ -38,6 +38,17 @@ One part in each place, any part on any gun, changed at any time without tools. 
 
 Holding shows the arc and the reach. Clerks and the Factor throw tins too, at where they last saw you, with a longer 2.3 second fuse, a closing red ring and a shouted warning. Clerks never do on Gentle.
 
+### Food and drink
+A bonus for eating, hardly a penalty for not (Ivan's choice, 2026-12-28: it must never feel like a chore). There is no gauge, only a word by the wind bar when there is something to say.
+
+| What | Does |
+|---|---|
+| Flask of tea, green coconut | Easy wind for 120 or 60 s: running costs 8.5 a second instead of 13, resting gives 22 instead of 17, and 40 at once |
+| Dholl puri, chilli cakes | 30 or 12 health back at 0.4 a second, not while bleeding |
+| Peckish | After 6 minutes with neither (9 after the hen's breakfast) resting gives 14 instead of 17. Nothing worse ever follows |
+
+It serves the raid in two ways: a flask is worth most before trouble, so it rewards planning, and the peckish word arrives two minutes before the wind turns, as a nudge towards the way out. Vanilla pods can be sold, or brewed into three flasks. The Tea House always has tea.
+
 ## The Company
 | Who | Role | Tell | Answer |
 |---|---|---|---|
@@ -56,7 +67,7 @@ The Tracker, a mongoose, needs no sight of a dodo. Every step leaves a mark for 
 They patrol, notice, investigate sounds, call others, search where they last saw you and then give up. Wounded ones break for cover. Below 40 % health with no colleague fighting beside them, clerks and macaques run three times in four and auditors half the time, dropping their change under a small white flag. They make for the nearest colleagues who have not joined in and bring them back; with nobody to run to, they hide, and in time go back to work. Catch one from behind and a peck is as good as on anyone unaware. Corner one and it fights. Bailiffs and the Factor never run. They do not know where you are unless they saw or heard you.
 
 ## Growing
-Four things to improve twice each (workbench, stash, gizzard, nest), fifteen recipes, twenty-one goods that open up as you escape, fourteen errands. The main goal is the ship: mend the Second Clutch and go back for the other dodos, a few at a time. Built so far is the first of her launches, on a patched hull and a borrowed gearbox, which brings home a hen who packs a bandage for every trip (`game/sim/ship.blood`; the words are in `game/app/story.blood`). A dodo with nothing is given a pistol once.
+Four things to improve twice each (workbench, stash, gizzard, nest), sixteen recipes, twenty-four goods that open up as you escape, fourteen errands. The main goal is the ship: mend the Second Clutch and go back for the other dodos, a few at a time. Built so far is the first of her launches, on a patched hull and a borrowed gearbox, which brings home a hen who packs a bandage for every trip (`game/sim/ship.blood`; the words are in `game/app/story.blood`). A dodo with nothing is given a pistol once.
 
 ## Difficulty
 Chosen at the hatch each trip. Gentle: enemies do 0.6 of the damage, have 0.8 of the health, notice more slowly and clerks throw nothing; exits are marked. Fair. Harsh: 1.3 of the damage, 1.15 of the health, quicker and steadier enemies.

@@ -24,6 +24,26 @@ The edge of the square says how rare a thing is: grey is common, blue uncommon, 
 | Rum tonic | 8 health | 1.4 s | Fills your wind | 0.5 kg | 70 | Trader after 1 escape; found |
 <!-- end -->
 
+## Food and drink
+<!-- also: hungry hunger thirst thirsty eat eating drinking peckish meal starve starving fed easy wind -->
+
+Eating and drinking help, and you can ignore both. Choose something in your pockets on a trip and press "Eat" or "Drink", or press Mend while you are unhurt.
+
+- **A drink** makes wind easy for a while: running costs a third less, and wind comes back faster.
+- **A meal** gives health back slowly. It does not stop bleeding, and waits until the bleeding is over.
+- **Peckish**: after 6 minutes on a trip without either, your wind comes back a little slower until you have something. That is all. Nobody starves here.
+
+A second helping is refused while the first still has more than half its time to run. A rum tonic counts as a drink for being peckish. Every container at the [Tea House](highlands.md) with room in it holds a flask of tea.
+
+<!-- table: food -->
+| What | About it | Does | Weight | Price | Where |
+|---|---|---|---|---|---|
+| Flask of tea | Vanilla, two sugars. You could outrun your own obituary. | Easy wind for 120 seconds | 0.4 kg | 35 | Trader from the start; any workbench: Vanilla pods; found |
+| Green coconut | A drink that comes in its own helmet. | Easy wind for 60 seconds | 0.9 kg | 20 | Found |
+| Dholl puri | Flatbread and split peas, wrapped in a Company memo. | 30 health over 75 seconds | 0.3 kg | 40 | Trader from the start; found |
+| Chilli cakes | Fried this morning. Which morning is not recorded. | 12 health over 30 seconds | 0.1 kg | 14 | Trader after 1 escape; found |
+<!-- end -->
+
 ## Things to throw
 <!-- also: grenade grenades bomb throw threw thrown explosive smoke molotov fire -->
 

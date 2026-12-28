@@ -40,7 +40,7 @@ pub fn Sim.conjure(mut s: Sim, id: u32) -> bool {
 
 /// What using an item straight from the menu would do, or nothing when it is only worth carrying.
 pub fn Sim.use_word(s: Sim, id: u32) -> str {
-    match s.defs[id.to_u64()].kind { .Gun => "Hold", .Vest | .Helm | .Pack => "Wear", .Ammo => "Load", .Med => "Use", .Pot => "Ready", .Fit => "Fit", _ => "" }
+    match s.defs[id.to_u64()].kind { .Gun => "Hold", .Vest | .Helm | .Pack => "Wear", .Ammo => "Load", .Med => "Use", .Food => s.food_word(id), .Pot => "Ready", .Fit => "Fit", _ => "" }
 }
 
 /// Hold, wear, load, take, ready or fit an item without going through the pockets first. What it replaces is gone.
@@ -75,7 +75,7 @@ pub fn Sim.use_now(mut s: Sim, id: u32) -> bool {
             if !s.refit((POCKETS + s.defs[id.to_u64()].a).to_u64()) { s.say("Empty some pockets first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
             s.pro.worn[4] = s.fresh(id)
         }
-        .Med => {
+        .Med | .Food => {
             if bag_count(s.pro.pack, id) == 0 && !s.conjure(id) { return false }
             s.use_med(id)
             return true

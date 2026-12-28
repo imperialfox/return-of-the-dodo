@@ -185,7 +185,10 @@ export class Sound {
   reveal(v, p, a) { const o = this.out(0.24, 0), n = [72, 76, 79, 84][Math.round(a)] || 72; this.tone(o, 'triangle', hz(n), hz(n), 0.09 + a * 0.07, 0.6); if (a >= 2) this.tone(o, 'triangle', hz(n + 7), hz(n + 7), 0.3, 0.45, 0.07); if (a >= 3) this.tone(o, 'triangle', hz(n + 12), hz(n + 12), 0.5, 0.4, 0.15); }
   take() { const o = this.out(0.4, 0); this.hiss(o, 'bandpass', 1300, 2300, 1, 0.07, 0.7, 0, 0.01); this.tone(o, 'triangle', 380, 520, 0.05, 0.35); }
   equip() { const o = this.out(0.5, 0); this.hiss(o, 'bandpass', 800, 1700, 1, 0.14, 0.7, 0, 0.03); this.hiss(o, 'bandpass', 2700, 2100, 6, 0.04, 0.8, 0.13); }
-  heal() { const o = this.out(0.4, 0); for (let i = 0; i < 3; i++) this.hiss(o, 'bandpass', 1500 + i * 300, 2500, 1, 0.13, 0.5, i * 0.2, 0.05); }
+  heal(v, p, a) { const o = this.out(0.4, 0);
+    if (a === 49 || a === 50) { for (let i = 0; i < 3; i++) this.tone(o, 'sine', 260 + i * 25, 520 + i * 40, 0.09, 0.8, 0.25 + i * 0.34, 0.02); return; } // tea, coconut: gulps
+    if (a === 51 || a === 52) { for (let i = 0; i < 6; i++) this.hiss(o, 'bandpass', rnd(1500, 2600), 900, 2.5, 0.06, 0.9, i * 0.36, 0.005); return; } // puri, cakes: crunching
+    for (let i = 0; i < 3; i++) this.hiss(o, 'bandpass', 1500 + i * 300, 2500, 1, 0.13, 0.5, i * 0.2, 0.05); }
   healed() { const o = this.out(0.3, 0); [67, 71, 74].forEach((n, i) => this.tone(o, 'triangle', hz(n), hz(n), 0.28, 0.5, i * 0.07)); }
   bell(v, p) { const o = this.out(v * 0.6, p, 0.6); for (let k = 0; k < 4; k++) for (const [r, g, l] of [[1, 0.6, 1.8], [2.01, 0.4, 1.2], [2.76, 0.35, 0.9], [5.4, 0.2, 0.4]]) this.tone(o, 'sine', 620 * r, 618 * r, l, g, k * 0.42, 0.002); }
   boat(v, p) { const o = this.out(Math.max(v, 0.25) * 0.8, p, 0.6), c = this.c; for (const t of [0, 0.7]) for (const f of [174, 175.6, 262]) this.tone(o, 'sawtooth', f, f * 0.985, 0.55, 0.16, t, 0.07); }

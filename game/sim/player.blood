@@ -24,6 +24,8 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
         if s.phase != .Raid && s.phase != .Base { return }
     }
 
+    s.food_tick(dt)
+
     // Dodge first: it overrides walking.
     if want.sneak { s.me.sneak = !s.me.sneak }
     let mlen = (want.mx * want.mx + want.mz * want.mz).sqrt()
@@ -44,7 +46,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let running = want.sprint && mlen > 0.4 && s.me.wind > 1.0 && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0
     if running { s.me.sneak = false }
     s.me.sprint = running
-    s.me.wind = clampf(s.me.wind + (if running { -13.0 } else if s.me.dodge > 0.0 { 0.0 } else { 17.0 }) * dt, 0.0, 100.0)
+    s.me.wind = clampf(s.me.wind + (if running { -s.me.wind_cost() } else if s.me.dodge > 0.0 { 0.0 } else { s.me.wind_gain() }) * dt, 0.0, 100.0)
 
     let pace: f32 = if running { 5.9 } else if s.me.sneak { 1.9 } else { 3.9 }
     pace *= if band == 0 { 1.08 } else if band == 1 { 1.0 } else if band == 2 { 0.76 } else { 0.42 }
@@ -315,9 +317,10 @@ pub fn Sim.mend_tick(mut s: Sim, want: Intent, dt: f32) {
         if want.fire { s.me.heal = 0.0; return }
         if s.me.heal <= 0.0 && bag_take(mut s.pro.pack, s.me.heal_id, 1) == 1 {
             let d = s.me.heal_id.to_u64()
-            s.me.hp = minf(s.me.hp + s.defs[d].a.to_f32(), s.max_hp())
+            if !s.is_food(s.me.heal_id) { s.me.hp = minf(s.me.hp + s.defs[d].a.to_f32(), s.max_hp()) }
             if s.defs[d].b == 1 { s.me.bleed = 0.0 }
-            if s.me.heal_id == M_RUM { s.me.wind = 100.0 }
+            if s.me.heal_id == M_RUM { s.me.wind = 100.0; s.me.fed = maxf(s.me.fed, FED) }
+            if s.is_food(s.me.heal_id) { s.swallowed(s.me.heal_id) }
             s.emit(.Healed, s.me.x, s.me.z, 0.0, 0.0)
         }
         return
@@ -325,24 +328,27 @@ pub fn Sim.mend_tick(mut s: Sim, want: Intent, dt: f32) {
     if want.heal { s.use_med(0) }
 }
 
-/// Use a given med, or with 0 the one that suits: bandage a bleed, poultice a real wound.
+/// Use a given med or food, or with 0 the one that suits: bandage a bleed, poultice a real wound, and unhurt, a bite or a drink.
 pub fn Sim.use_med(mut s: Sim, id: u32) {
     let have_b = bag_count(s.pro.pack, M_BAND) > 0
     let have_p = bag_count(s.pro.pack, M_POULT) > 0
     let gap = s.max_hp() - s.me.hp
-    let pick = if id != 0 { id } else if s.me.bleed > 0.0 && have_b && gap < 45.0 { M_BAND } else if gap > 34.0 && have_p { M_POULT } else if have_b { M_BAND } else if have_p { M_POULT } else { 0u32 }
+    let fine = gap < 1.0 && s.me.bleed <= 0.0
+    let bite = if id == 0 && (fine || !have_b && !have_p) { s.snack(fine) } else { 0u32 }
+    let pick = if id != 0 { id } else if bite != 0 { bite } else if s.me.bleed > 0.0 && have_b && gap < 45.0 { M_BAND } else if gap > 34.0 && have_p { M_POULT } else if have_b { M_BAND } else if have_p { M_POULT } else { 0u32 }
     if pick == 0 { s.say("Nothing left to mend with."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
-    if !s.god && pick != M_RUM && gap < 1.0 && s.me.bleed <= 0.0 { s.say("You are fine. Mostly."); return }
+    if !s.god && s.is_food(pick) && s.full_up(pick) { s.say("You have not finished the last one."); return }
+    if !s.god && pick != M_RUM && !s.is_food(pick) && fine { s.say("You are fine. Mostly."); return }
     if s.me.dodge > 0.0 || s.me.heal > 0.0 { return }
     s.me.heal_id = pick
-    s.me.heal = if pick == M_BAND { 1.7 } else if pick == M_POULT { 3.0 } else { 1.4 }
+    s.me.heal = mend_time(pick)
     s.me.reload = 0.0
     s.me.burst = 0
     s.emit(.Heal, s.me.x, s.me.z, pick.to_f32(), 0.0)
 }
 
 /// Seconds the current treatment takes in full, for the interface.
-pub fn mend_time(id: u32) -> f32 { if id == M_BAND { 1.7 } else if id == M_POULT { 3.0 } else { 1.4 } }
+pub fn mend_time(id: u32) -> f32 { if id == M_BAND { 1.7 } else if id == M_POULT { 3.0 } else if id == F_PURI || id == F_CAKE { 2.4 } else { 1.4 } }
 
 /// How much of a hit gets through armour. Hard rounds beat soft plates; nothing makes anyone immune.
 pub fn soak(armour: u32, pen: u32) -> f32 {

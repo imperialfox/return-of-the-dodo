@@ -2,7 +2,7 @@
 /// The host stores the text and never looks inside it.
 namespace sim
 
-pub const SAVE_VERSION: u32 = 5
+pub const SAVE_VERSION: u32 = 6
 
 /// A raid caught mid-flight, for a tab that was closed or a phone that rang.
 @derive(std.Json)
@@ -71,6 +71,8 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     if v < 4 && !whole.contains("\"place\":") {
         whole = whole.replace("{\"pro\":{", "{\"pro\":{\"place\":0,").replace("\"remains\":[{", "\"remains\":[{\"map\":0,").replace("\"raid\":[{", "\"raid\":[{\"map\":0,")
     }
+    // Before version 6 nobody ate. `latch` was the last thing in a dodo, and only dodos have one.
+    if v < 6 { for on in ["true", "false"] { whole = whole.replace("\"latch\":$on}", "\"latch\":$on,\"fed\":360.0,\"meal\":0.0,\"brisk\":0.0}") } }
     let d = std.json.decode<SaveBody>(whole) catch { _ => fail BadSave { why: "The save could not be read." } }
     // New errands are added at the end, and open at once if the one they follow is finished.
     if v < SAVE_VERSION.to_u64() { d.pro.more_errands() }
@@ -126,7 +128,7 @@ fn sound(d: SaveBody) -> bool {
     if !d.pro.sound() { return false }
     if d.raid.len() > 1 { return false }
     for r in d.raid {
-        if !is_region(r.map) || r.hour > 2 || r.doors > 7 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || r.me.heal_id >= ITEM_COUNT || r.mobs.len() > 200 { return false }
+        if !is_region(r.map) || r.hour > 2 || r.doors > 7 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || r.me.heal_id >= ITEM_COUNT || !(r.me.fed >= 0.0 && r.me.fed < 10000.0) || !(r.me.meal >= 0.0 && r.me.meal < 1000.0) || !(r.me.brisk >= 0.0 && r.me.brisk < 10000.0) || r.mobs.len() > 200 { return false }
         for m in r.mobs { if m.kind > TRACKER || !(m.x.abs() < 70.0) || !(m.z.abs() < 70.0) || !(m.yaw.abs() < 10.0) || (m.path.len() > 0 && m.step >= m.path.len()) { return false } }
         for c in r.caches { if !good_bag(c.items) || c.known.to_u64() > c.items.len() || c.kind > 7 || (c.kind == 5 && c.breed.to_u64() >= r.mobs.len()) { return false } }
     }

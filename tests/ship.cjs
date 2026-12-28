@@ -72,7 +72,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   await warp(6.2, 2.0); await act(); await shot('after'); check(!(await controls()).c[850], 'she cannot go twice'); if (pad) await press(1); else if (touch) await hit(1); else await g.key('Escape');
 
   // It is all still so after a reload, and the hen sees the dodo off.
-  const kept = await page.evaluate(() => dodo.take(0)); check(kept.startsWith('DODO 5 ') && await give(kept), 'the new save loads again');
+  const kept = await page.evaluate(() => dodo.take(0)); check(/^DODO \d+ /.test(kept) && await give(kept), 'the new save loads again');
   if ((await controls()).c[900]) await hit(900);
   const count = (p) => p.pack.filter((q) => q.id === BAND).reduce((n, q) => n + q.n, 0), had = count((await save()).pro);
   await warp(-0.6, 3.4); await act(); check(await screen() === HATCH, 'the hatch', await screen()); await hit(410); if (await screen() === HELP) await hit(800);

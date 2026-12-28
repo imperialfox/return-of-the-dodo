@@ -34,6 +34,7 @@ pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.me = new_player(at)
     s.me.hp = hp
     s.me.yaw = PI
+    if s.pro.hopped() { s.me.fed = BREAKFAST }
     s.mobs.clear()
     s.shots.clear()
     s.clear_pots()
@@ -50,6 +51,7 @@ pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.fill_caches()
     s.fill_posts()
     s.fill_vaults()
+    s.lay_table()
     if s.world.map == 0 { s.post_chief() }
     s.leave_remains()
     s.dirty = true
@@ -115,6 +117,12 @@ pub fn Sim.worn_item(mut s: Sim, id: u32) -> Item {
 pub fn Sim.roll_loot(mut s: Sim, tier: u32) -> Item {
     let r = s.rng.f()
     let luck = tier.to_f32() * 0.07
+    // As many dice as a part takes, so that everything found after it stays what it was.
+    if r < 0.05 {
+        let k = s.rng.pick(6)
+        let some = s.rng.pick(3).to_u32()
+        return if k < 2 { item(F_COCO, 1) } else if k < 4 { item(F_CAKE, 2 + some) } else if k == 4 { item(F_TEA, 1) } else { item(F_PURI, 1) }
+    }
     if r < 0.30 - luck * 0.6 {
         let part = 22 + s.rng.pick(6).to_u32()
         let n = 1 + s.rng.pick(if part == X_GEAR { 1 } else { 3 }).to_u32()
