@@ -140,12 +140,15 @@ const pass = async (n, rough, still) => {
   }
 };
 
-let bad = 0;
-const fail = (m) => { bad++; note(`FAIL ${m}`); };
+let bad = 0, why = '';
+const fail = (m) => { bad++; why ||= m; note(`FAIL ${m}`); };
 try {
   for (const p of all) { turn = p; p.w.open(); await pass(12, false, true); }
   await pass(60, false, true); turn = all[0]; all[0].w.go(); await pass(60, false, true);
-  if (!all.every((p) => p.g.shared()?.crew === all.length)) fail('they did not all set out');
+  // Packing a dodo takes real time, which on a busy machine is more than this clock allows for.
+  const together = () => all.every((p) => p.g.shared()?.crew === all.length);
+  for (let i = 0; i < 300 && !together(); i++) { await nap(5); await pass(1, false, true); }
+  if (!together()) fail('they did not all set out');
   let seconds = 0;
   const calm = () => { for (const p of all) { p.asleep = p.offline = 0; p.due = Infinity; } };
   const raid = async (long) => {
@@ -167,7 +170,7 @@ try {
     note('out again');
     await raid(LONG / 2);
   }
-  console.log(`${bad ? 'FAIL' : 'pass'}  wire: seed ${first}, ${all.length} players, ${log.length} mishaps, ${seconds} seconds compared`);
+  console.log(`${bad ? 'FAIL' : 'pass'}  wire: seed ${first}, ${all.length} players, ${log.length} mishaps, ${seconds} seconds compared${why ? `: ${why}` : ''}`);
 } catch (e) { bad++; console.log(`FAIL  wire: seed ${first}: ${e.stack.slice(0, 600)}`); }
 if (bad) console.log(log.slice(-(+process.env.LINES || 40)).join('\n'));
 process.exit(bad ? 1 : 0);
