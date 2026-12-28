@@ -1,5 +1,7 @@
 // Carries a shared raid between up to four players over the relay (relay/hall.js), which puts everything in one order.
 // A line that drops is taken up again; someone away for longer is told the whole raid from the start and walks back in.
+import { pace, settle } from './pace.js';
+
 const EVERY = 50, VERSION = 1, ALONE = 30000, FULL = 240, KEPT = 1200;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // nothing that looks like something else
 
@@ -12,6 +14,7 @@ const swell = async (s) => {
 };
 const pack = (turns) => btoa(String.fromCharCode(...new Uint8Array(Uint32Array.from(turns.flatMap((t) => Array.from(t))).buffer)));
 const unpack = (s) => new Uint32Array(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer);
+const count = (words) => { let n = 0; for (let i = 0; i < words.length; n++) i += 3 + (words[i] >>> 19); return n; };
 const some = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (v) => LETTERS[v % 32]).join('');
 const SLOT = 'together';
 
@@ -74,7 +77,7 @@ export class Wire {
       const crew = await Promise.all(m.crew.map(async (q) => ({ name: String(q.n).slice(0, 40), profile: await swell(q.p) })));
       this.lost = false;
       if (!this.host.begin(m.s, m.home, crew, !!m.again)) { this.close(); return; }
-      this.raid = { home: m.home, heard: 0, post: [], mine: [], from: 0, live: !m.again, again: !!m.again, sent: 0 };
+      this.raid = { home: m.home, heard: 0, post: [], mine: [], at: [], ahead: [], from: 0, live: !m.again, again: !!m.again, sent: 0 };
       this.down = 0; this.keep(true);
       return;
     }
@@ -82,6 +85,9 @@ export class Wire {
     if (m.k === 'away') { this.call(-1); return; }
     if (m.k === 'live' && !r.again) { r.live = true; r.sent = m.next; this.down = 0; return; }
     if (m.k !== 'live') r.heard++;
+    // The relay's order shows who is ahead of whom, the same for everybody.
+    if (m.k === 't') { r.at[m.s] = m.f + count(unpack(m.w)); if (m.s === r.home) r.at.forEach((n, i) => { if (i !== r.home) r.ahead[i] = settle(r.ahead[i], r.at[r.home] - n); }); }
+    if (m.k === 'left') { delete r.at[m.s]; delete r.ahead[m.s]; }
     r.post.push(m);
   }
 
@@ -117,6 +123,9 @@ export class Wire {
     if (how) { if (r.again) this.host.g.release(); for (let i = 0; i < how.crew; i++) if (i !== r.home) this.host.g.left(i); }
     this.raid = null; this.wanted = false; this.keep(false); this.hang();
   }
+
+  /** How fast this copy should run, 1 being normal. */
+  get pace() { return this.raid?.live ? pace(Math.max(0, ...this.raid.ahead.filter((n) => n !== undefined))) : 1; }
 
   /** Once a frame. */
   tick(now) {

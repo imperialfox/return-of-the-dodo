@@ -104,6 +104,7 @@ pub struct App {
     /// The tick the first of `news` is for.
     pub news_from: u64
     /// What the players call themselves, by seat.
+    pub slips: Vec<Slip>
     pub names: Vec<str>
     /// Can this copy reach other players at all? If not, nothing about them is offered.
     pub linked: bool
@@ -118,7 +119,7 @@ pub fn App.new(seed: u64) -> App {
         set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, wiki: Wiki.new(),
-        party: [], orders: [], news: [], news_from: 0, names: [], linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(),
+        party: [], orders: [], news: [], news_from: 0, names: [], slips: [], linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(),
     }
 }
 
@@ -223,7 +224,10 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
             want.slot = -1
         }
     }
-    if a.together() { a.catch_up() }
+    if a.together() {
+        a.catch_up()
+        for i in 0..a.slips.len() { let k = 1.0 - sim.ease(6.0, dt); a.slips[i] = Slip { x: a.slips[i].x * k, z: a.slips[i].z * k, yaw: a.slips[i].yaw * k } }
+    }
     // A container opens the bag beside it; walking off or closing it shuts both.
     if a.sim.open >= 0 && a.screen == .Play { a.open(.Bag) }
     if a.screen == .Bag && a.sim.phase == .Raid && a.sim.open < 0 && a.tab == 9 { a.open(.Play) }
@@ -233,6 +237,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     // The title sits close to the dodo and pulls back as play begins.
     a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title { 0.52 } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
     a.scene.strength = a.set.shake * 1.25
+    let drawn = if a.together() { a.lean() } else { [] }
     a.scene.build(mut a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt }, lx, lz)
 
     if a.screen != .Help && a.screen != .Wiki { for i in 0..a.toasts.len() { a.toasts[i].t += dt } }
@@ -249,6 +254,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.hp_lag = if a.hp_lag < hp { hp } else { sim.maxf(a.hp_lag - dt * 0.35, hp) }
 
     a.draw()
+    a.unlean(drawn)
     a.ui.end()
     for k in a.ui.clicks { a.cue(100.0 + k.to_f32(), 0.5, 0.0, 0.0, 0.0) }
     a.ui.clicks.clear()

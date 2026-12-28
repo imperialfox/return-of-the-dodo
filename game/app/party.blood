@@ -15,6 +15,7 @@ pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], names: [str], hom
     a.party[0].hold = again
     a.names.clear()
     for n in apart(names) { a.names.push(n.clone()) }
+    a.slips.clear()
     a.orders.clear()
     a.news.clear()
     a.news_from = 0
@@ -40,9 +41,66 @@ pub fn App.share(mut a: App, want: sim.Intent) -> bool {
     true
 }
 
+/// How far something is drawn from where the rules have it, and shrinking.
+@derive(Copy)
+pub struct Slip { pub x: f32, pub z: f32, pub yaw: f32 }
+
+/// Where everything alive is: dodos first, then animals.
+priv fn App.places(a: App) -> Vec<Slip> {
+    let out: Vec<Slip> = []
+    for i in 0..a.sim.seats.len() { let m = if i == a.sim.at { a.sim.me } else { a.sim.seats[i].me }; out.push(Slip { x: m.x, z: m.z, yaw: m.yaw }) }
+    for m in a.sim.mobs { out.push(Slip { x: m.x, z: m.z, yaw: m.yaw }) }
+    move out
+}
+
+/// News can put somebody elsewhere than was guessed. They are drawn where they were, and glide over.
+priv fn App.slide(mut a: App, was: [Slip]) {
+    let now = a.places()
+    if a.slips.len() != now.len() || was.len() != now.len() { a.slips = Vec.filled<Slip>(now.len(), Slip { x: 0.0, z: 0.0, yaw: 0.0 }) }
+    if was.len() != now.len() { return }
+    for i in 0..now.len() {
+        let q = Slip { x: a.slips[i].x + was[i].x - now[i].x, z: a.slips[i].z + was[i].z - now[i].z, yaw: sim.wrap_pi(a.slips[i].yaw + was[i].yaw - now[i].yaw) }
+        // Too far to pass for walking.
+        a.slips[i] = if q.x * q.x + q.z * q.z > 16.0 { Slip { x: 0.0, z: 0.0, yaw: 0.0 } } else { q }
+    }
+}
+
+/// Put everybody where they are drawn, and answer where the rules have them: x, z, the same a tick ago, and which way they face.
+pub fn App.lean(mut a: App) -> Vec<f32> {
+    let crew = a.sim.seats.len()
+    let was: Vec<f32> = []
+    if a.slips.len() != crew + a.sim.mobs.len() { return move was }
+    for i in 0..a.slips.len() {
+        let q = a.slips[i]
+        if i < crew {
+            let m = a.sim.seats[i].me
+            for v in [m.x, m.z, m.px, m.pz, m.yaw] { was.push(v) }
+            m.x += q.x; m.px += q.x; m.z += q.z; m.pz += q.z; m.yaw += q.yaw
+            a.sim.seats[i].me = m
+        } else {
+            let j = i - crew
+            for v in [a.sim.mobs[j].x, a.sim.mobs[j].z, a.sim.mobs[j].px, a.sim.mobs[j].pz, a.sim.mobs[j].yaw] { was.push(v) }
+            a.sim.mobs[j].x += q.x; a.sim.mobs[j].px += q.x; a.sim.mobs[j].z += q.z; a.sim.mobs[j].pz += q.z; a.sim.mobs[j].yaw += q.yaw
+        }
+    }
+    move was
+}
+
+/// And exactly back again after drawing, since the rules carry on from there.
+pub fn App.unlean(mut a: App, was: [f32]) {
+    let crew = a.sim.seats.len()
+    for i in 0..was.len() / 5 {
+        let (x, z, px, pz, yaw) = (was[i * 5], was[i * 5 + 1], was[i * 5 + 2], was[i * 5 + 3], was[i * 5 + 4])
+        if i < crew { a.sim.seats[i].me.x = x; a.sim.seats[i].me.z = z; a.sim.seats[i].me.px = px; a.sim.seats[i].me.pz = pz; a.sim.seats[i].me.yaw = yaw }
+        else { let j = i - crew; a.sim.mobs[j].x = x; a.sim.mobs[j].z = z; a.sim.mobs[j].px = px; a.sim.mobs[j].pz = pz; a.sim.mobs[j].yaw = yaw }
+    }
+}
+
 /// Take in whatever arrived, and see and hear what has become certain.
 pub fn App.catch_up(mut a: App) {
+    let was = a.places()
     a.party[0].settle(mut a.sim)
+    a.slide(was)
     let home = a.sim.home
     for e in a.party[0].events { if !e.own(home) { a.sim.events.push(e) } }
     a.party[0].events.clear()

@@ -67,6 +67,20 @@ priv fn Party.turn_at(p: Party, seat: u64, ahead: u64) -> Turn {
     if n > 0 { p.turns[seat][n - 1].still() } else { p.last[seat].still() }
 }
 
+/// Everyone's turns `ahead` of the truth, for the guess. Where nothing has been heard yet a dodo keeps facing the way
+/// it does: people aim at something that moves with them, and one left aiming at a fixed spot would spin as it walked past.
+priv fn Party.guess_at(p: Party, s: Sim, ahead: u64) -> Vec<Turn> {
+    let out = p.all_at(ahead)
+    for i in 0..out.len() {
+        if i == s.home || ahead < p.turns[i].len() || i >= s.seats.len() { continue }
+        let (x, z, yaw) = (s.seats[i].me.x, s.seats[i].me.z, s.seats[i].me.yaw - s.seats[i].me.kick)
+        let far = maxf(dist(x, z, s.seats[i].me.aim_x, s.seats[i].me.aim_z), 1.0)
+        out[i].want.ax = x + yaw.sin() * far
+        out[i].want.az = z + yaw.cos() * far
+    }
+    move out
+}
+
 priv fn Party.all_at(p: Party, ahead: u64) -> Vec<Turn> {
     let out: Vec<Turn> = []
     for i in 0..p.turns.len() { out.push(p.turn_at(i, ahead)) }
@@ -82,7 +96,8 @@ pub fn Party.play(mut p: Party, mut guess: Sim, mine: Turn) -> Vec<u32> {
     let .Some(got) = unpack(words) else { return [] }
     let ahead = p.turns[p.truth.home].len()
     p.turns[p.truth.home].push(got[0].clone())
-    guess.turn_all(p.all_at(ahead))
+    let turns = p.guess_at(guess, ahead)
+    guess.turn_all(turns)
     move words
 }
 
@@ -151,7 +166,7 @@ pub fn Party.settle(mut p: Party, mut guess: Sim) {
     p.news = false
     let heard = guess.events.clone()
     guess = p.truth.clone()
-    if !p.hold { for k in 0..p.turns[p.truth.home].len() { guess.turn_all(p.all_at(k)) } }
+    if !p.hold { for k in 0..p.turns[p.truth.home].len() { let turns = p.guess_at(guess, k); guess.turn_all(turns) } }
     // All of that was heard the first time.
     guess.events = move heard
     guess.notes.clear()
