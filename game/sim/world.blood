@@ -149,16 +149,16 @@ pub fn World.y(w: World, x: f32, z: f32) -> f32 {
     if w.map == 1 { return 0.0 }
     if w.jetty.has(x, z) { return 0.42 }
     let s = shore(x, z)
-    let land = smooth(-2.0, 9.0, s)
-    let roll = (fbm(x * 0.045, z * 0.045, 5) - 0.5) * 0.9 * smooth(4.0, 16.0, s)
     let c = cliff(x, z)
-    let rise = if c < 2.0 { (2.0 - c) * (0.8 + fbm(x * 0.2, z * 0.2, 9)) } else { 0.0 }
-    let deep = if s < -2.0 { (s + 2.0) * 0.16 } else { 0.0 }
-    maxf(-0.85 + land * 0.95 + roll * w.flat(x, z) + minf(rise, 6.0) + deep, -3.0)
+    let rise = if c < 2.0 { minf((2.0 - c) * (0.8 + fbm(x * 0.2, z * 0.2, 9)), 6.0) } else { 0.0 }
+    // A shelving beach: waterline at 0.8 m, dry land by 7 m, then gentle ground.
+    if s < 0.8 { return maxf((s - 0.8) * 0.15, -3.0) + rise }
+    let roll = (fbm(x * 0.045, z * 0.045, 5) - 0.5) * 0.9 * smooth(4.0, 16.0, s)
+    0.4 * smooth(0.0, 1.0, (s - 0.8) / 8.0 + 0.0) + (s - 0.8) * 0.02 * (1.0 - smooth(0.0, 8.0, s - 0.8)) + roll * w.flat(x, z) + rise
 }
 
 /// 0 under and beside buildings so floors sit level, 1 in open country.
-priv fn World.flat(w: World, x: f32, z: f32) -> f32 {
+pub fn World.flat(w: World, x: f32, z: f32) -> f32 {
     let k: f32 = 1.0
     for b in w.buildings {
         let dx = maxf(maxf(b.x0 - x, x - b.x1), 0.0)

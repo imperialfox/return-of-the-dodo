@@ -1,0 +1,425 @@
+/// The ground, the lagoon and the buildings, generated from the same world data the rules use.
+namespace art
+
+priv const SPAN: f32 = 86.0
+/// Walls are split here so the part above can vanish when you step inside.
+pub const CUT: f32 = 1.35
+
+/// Heightfield mesh, 1 m grid, reaching past the playable edge so the camera never sees its end.
+pub fn ground(w: sim.World) -> Mesh {
+    let half: f32 = if w.map == 1 { 26.0 } else { SPAN }
+    let n = (half * 2.0).to_u64()
+    let row = n + 1
+    let hs = Vec.with_capacity<f32>(row * row)
+    for j in 0..row { for i in 0..row { hs.push(w.y(i.to_f32() - half, j.to_f32() - half)) } }
+    let p = pen()
+    p.grain = 0.0
+    p.rough = 0.95
+    for j in 0..row {
+        for i in 0..row {
+            let x = i.to_f32() - half
+            let z = j.to_f32() - half
+            let l = hs[j * row + (if i > 0 { i - 1 } else { i })]
+            let r = hs[j * row + (if i < n { i + 1 } else { i })]
+            let u = hs[(if j > 0 { j - 1 } else { j }) * row + i]
+            let d = hs[(if j < n { j + 1 } else { j }) * row + i]
+            // Red carries broad tonal drift; the shader does the rest from the splat map.
+            p.r = sim.fbm(x * 0.06, z * 0.06, 91)
+            p.g = if w.map == 1 { 1.0 } else { sim.sat((2.2 - sim.cliff(x, z)) * 0.6) }
+            p.vert(x, hs[j * row + i], z, l - r, 2.0, u - d)
+        }
+    }
+    for j in 0..n.to_u32() {
+        for i in 0..n.to_u32() {
+            let a = j * row.to_u32() + i
+            p.quad(a, a + 1, a + row.to_u32() + 1, a + row.to_u32())
+        }
+    }
+    move p.mesh
+}
+
+/// The lagoon: a flat sheet whose vertices know how deep they are (red) and how near the reef (green).
+pub fn sea(w: sim.World) -> Mesh {
+    let p = pen()
+    p.grain = 0.0
+    if w.map == 1 { return move p.mesh }
+    let n: u32 = 70
+    for j in 0..=n {
+        for i in 0..=n {
+            // West and south only: the other sides are cliffs.
+            let x = -112.0 + i.to_f32() * 2.4
+            let z = -84.0 + j.to_f32() * 2.8
+            p.r = 0.0 - w.y(x, z)
+            p.g = sim.fbm(x * 0.05, z * 0.05, 12)
+            p.b = 0.0
+            p.vert(x, 0.0, z, 0.0, 1.0, 0.0)
+        }
+    }
+    for j in 0..n { for i in 0..n { let a = j * (n + 1) + i; p.quad(a, a + 1, a + n + 2, a + n + 1) } }
+    move p.mesh
+}
+
+pub const SPLAT: u64 = 512
+
+/// RGBA over the 128 m square: dirt, sand, cane litter, and light left after nearby walls and trees shade the ground.
+pub fn splat(w: sim.World) -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(SPLAT * SPLAT * 4)
+    let shade = Vec.filled<f32>(SPLAT * SPLAT, 1.0)
+    let k = SPLAT.to_f32() / 128.0
+    for s in w.solids {
+        let soft: f32 = if s.h > 2.5 && s.hx > 0.0 { 0.9 } else { 0.55 }
+        let ex = s.hx + s.r + soft
+        let ez = s.hz + s.r + soft
+        let x0 = sim.clampf((s.x - ex + 64.0) * k, 0.0, 511.0).to_u64()
+        let x1 = sim.clampf((s.x + ex + 64.0) * k, 0.0, 511.0).to_u64()
+        let z0 = sim.clampf((s.z - ez + 64.0) * k, 0.0, 511.0).to_u64()
+        let z1 = sim.clampf((s.z + ez + 64.0) * k, 0.0, 511.0).to_u64()
+        for j in z0..=z1 {
+            for i in x0..=x1 {
+                let x = (i.to_f32() + 0.5) / k - 64.0
+                let z = (j.to_f32() + 0.5) / k - 64.0
+                let dx = sim.maxf((x - s.x).abs() - s.hx, 0.0)
+                let dz = sim.maxf((z - s.z).abs() - s.hz, 0.0)
+                let d = sim.maxf((dx * dx + dz * dz).sqrt() - s.r, 0.0)
+                let v = sim.mix(0.42, 1.0, sim.smooth(0.0, soft, d))
+                let at = j * SPLAT + i
+                if v < shade[at] { shade[at] = v }
+            }
+        }
+    }
+    for j in 0..SPLAT {
+        for i in 0..SPLAT {
+            let x = (i.to_f32() + 0.5) / k - 64.0
+            let z = (j.to_f32() + 0.5) / k - 64.0
+            let s = sim.shore(x, z)
+            let wob = (sim.fbm(x * 0.6, z * 0.6, 44) - 0.5) * 1.6
+            let dirt = 1.0 - sim.smooth(-0.5, 0.75, w.off_road(x, z) + wob)
+            // Trodden yards round the buildings.
+            let yard: f32 = 0.0
+            for b in w.buildings {
+                let dx = sim.maxf(sim.maxf(b.x0 - x, x - b.x1), 0.0)
+                let dz = sim.maxf(sim.maxf(b.z0 - z, z - b.z1), 0.0)
+                if dx < 4.0 && dz < 4.0 { yard = sim.maxf(yard, 1.0 - sim.smooth(0.4, 3.0, (dx * dx + dz * dz).sqrt() + wob)) }
+            }
+            let sand = 1.0 - sim.smooth(5.0, 9.0, s + wob * 1.4)
+            let litter: f32 = if w.in_cane(x, z) { 1.0 } else { 0.0 }
+            out.push((sim.maxf(dirt, yard * 0.85) * 255.0).to_u8())
+            out.push((sand * 255.0).to_u8())
+            out.push((litter * 255.0).to_u8())
+            out.push((shade[j * SPLAT + i] * 255.0).to_u8())
+        }
+    }
+    move out
+}
+
+// ── buildings ────────────────────────────────────────────────────────────────────────
+
+priv fn Pen.shade(mut p: Pen, hex: u32, k: f32, rough: f32) {
+    p.paint(hex, rough)
+    p.r *= k
+    p.g *= k
+    p.b *= k
+}
+
+/// Fill a piece of wall in the local frame: x runs along it, z = 0 is its centre line.
+priv fn Pen.masonry(mut p: Pen, style: u32, x0: f32, x1: f32, y0: f32, y1: f32, seed: i32) {
+    if y1 - y0 < 0.02 || x1 - x0 < 0.02 { return }
+    if style == 0 {
+        // Boards, painted by someone cheerful a long time ago.
+        let paint: [u32; 4] = [0x6fa6a0, 0x7f9f8d, 0x8a6a4c, 0x7a5a42]
+        p.shade(0x4b3529, 1.0, 0.95)
+        p.slab(x0, y0, -0.05, x1, y1, 0.05, 0.005)
+        let x = x0
+        let i: i32 = 0
+        while x < x1 - 0.01 {
+            let e = sim.minf(x + 0.25, x1)
+            let h = sim.hash2(i, seed, 7)
+            let c = if h < 0.42 { 0u64 } else if h < 0.6 { 1 } else if h < 0.85 { 2 } else { 3 }
+            p.shade(paint[c], 0.84 + sim.hash2(i, seed, 8) * 0.3, 0.88)
+            let sag = (sim.hash2(i, seed, 9) - 0.5) * 0.03
+            p.slab(x + 0.008, y0, -0.12 + sag, e - 0.008, y1, 0.12 + sag, 0.012)
+            x += 0.25
+            i += 1
+        }
+    } else if style == 1 || style == 4 {
+        let (hex, light): (u32, u32) = if style == 1 { (0x6e6764, 0x8b8177) } else { (0xa3967c, 0xc2b392) }
+        p.shade(hex, 0.62, 0.97)
+        p.slab(x0, y0, -0.12, x1, y1, 0.12, 0.005)
+        let y = y0
+        let j: i32 = (y0 * 10.0).to_i32()
+        while y < y1 - 0.02 {
+            let t = sim.minf(y + 0.34, y1)
+            let x = x0 - (if j % 2 == 0 { 0.0 } else { 0.3 })
+            let i: i32 = 0
+            while x < x1 - 0.02 {
+                let len = 0.45 + sim.hash2(i + j * 31, seed, 5) * 0.42
+                let a = sim.maxf(x, x0)
+                let e = sim.minf(x + len, x1)
+                if e - a > 0.05 {
+                    let h = sim.hash2(i * 7 + j, seed, 6)
+                    p.shade(if h > 0.72 { light } else { hex }, 0.82 + h * 0.34, 0.95)
+                    let out = 0.15 + h * 0.035
+                    p.slab(a + 0.012, y + 0.01, 0.0 - out, e - 0.012, t - 0.01, out, 0.035)
+                }
+                x += len
+                i += 1
+            }
+            y += 0.34
+            j += 1
+        }
+    } else if style == 2 {
+        // Corrugated iron on a stone footing.
+        let foot = 0.34
+        if y0 < foot { p.shade(0x8a8175, 0.9, 0.96); p.slab(x0, y0, -0.17, x1, sim.minf(foot, y1), 0.17, 0.03) }
+        let lo = sim.maxf(y0, foot)
+        if y1 > lo {
+            let x = x0
+            let i: i32 = 0
+            while x < x1 - 0.01 {
+                let e = sim.minf(x + 0.125, x1)
+                let sheet = sim.hash2(i / 7, seed, 3)
+                p.shade(if sheet < 0.26 { 0xa9654a } else if sheet < 0.62 { 0x8f3f33 } else { 0x9a4a3a }, 0.86 + sim.hash2(i, seed, 4) * 0.16, 0.6)
+                let bump = if i % 2 == 0 { 0.03 } else { 0.0 }
+                p.slab(x, lo, -0.09 - bump, e, y1, 0.09 + bump, 0.012)
+                x += 0.125
+                i += 1
+            }
+        }
+    } else {
+        // Lime plaster over stone.
+        if y0 < 0.4 { p.shade(0x7d776f, 0.95, 0.96); p.slab(x0, y0, -0.18, x1, sim.minf(0.4, y1), 0.18, 0.03) }
+        let lo = sim.maxf(y0, 0.4)
+        if y1 > lo {
+            p.grain = 0.09
+            // Short panels so the mottling has vertices to live on.
+            let x = x0
+            while x < x1 - 0.01 {
+                let e = sim.minf(x + 0.5, x1)
+                p.shade(0xeadcbd, 0.97 + sim.hash2((x * 2.0).to_i32(), seed, 2) * 0.05, 0.93)
+                p.slab(x, lo, -0.14, e, y1, 0.14, 0.0005)
+                x += 0.5
+            }
+            p.grain = 0.05
+            // Lath showing where the plaster has given up.
+            for i in 0..((x1 - x0) * 0.4).to_i32() {
+                let h = sim.hash2(i, seed, 12)
+                if h > 0.45 {
+                    let a = x0 + h * (x1 - x0 - 0.7)
+                    let b = lo + sim.hash2(i, seed, 13) * (y1 - lo) * 0.5
+                    for q in 0..3i32 {
+                        let y = b + q.to_f32() * 0.16
+                        if y + 0.13 < y1 { p.shade(0xb06b4b, 0.85 + sim.hash2(q, i, 14) * 0.3, 0.95); p.slab(a + (q % 2).to_f32() * 0.12, y, -0.148, a + 0.42 + (q % 2).to_f32() * 0.12, y + 0.13, 0.148, 0.01) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn trim_of(style: u32) -> u32 { if style == 0 { 0xe9dcc0 } else if style == 1 { 0x5a4433 } else if style == 2 { 0x4a4f57 } else if style == 3 { 0x3f86a0 } else { 0x6b5038 } }
+
+/// One span, clipped to `lo..hi` in height.
+priv fn Pen.span(mut p: Pen, b: sim.Building, s: sim.Span, y: f32, lo: f32, hi: f32, seed: i32) {
+    let keep = p.m
+    let along = s.x1 != s.x0
+    let len = if along { s.x1 - s.x0 } else { s.z1 - s.z0 }
+    p.m = if along { keep.go(s.x0, y, s.z0) } else { keep.go(s.x0, y, s.z0).yaw(-1.5707964) }
+    let trim = trim_of(b.style)
+    if s.kind == 0 {
+        p.masonry(b.style, 0.0, len, lo, hi, seed)
+    } else {
+        let sill: f32 = if s.kind == 1 { 0.95 } else { 0.0 }
+        let head: f32 = 2.2
+        if s.kind == 1 { p.masonry(b.style, 0.0, len, lo, sim.minf(sill, hi), seed) }
+        p.masonry(b.style, 0.0, len, sim.maxf(head, lo), hi, seed + 1)
+        p.shade(trim, 0.95, 0.8)
+        let a = sim.maxf(sill, lo)
+        let e = sim.minf(head, hi)
+        if e > a { for x in [0.05f32, len - 0.05] { p.slab(x - 0.06, a, -0.2, x + 0.06, e, 0.2, 0.02) } }
+        if head >= lo && head < hi { p.slab(-0.06, head - 0.07, -0.2, len + 0.06, head + 0.06, 0.2, 0.02) }
+        if s.kind == 1 {
+            if sill >= lo && sill < hi { p.slab(-0.1, sill - 0.05, -0.25, len + 0.1, sill + 0.04, 0.25, 0.02) }
+            // Shutters thrown open on both faces.
+            if e > a && b.style != 1 && b.style != 4 {
+                for f in [-1.0f32, 1.0] { for q in [-1.0f32, 1.0] {
+                    let x = if q < 0.0 { -0.3 } else { len + 0.3 }
+                    p.shade(trim, 0.88, 0.8)
+                    p.slab(x - 0.24, a, f * 0.2 - 0.025, x + 0.24, e, f * 0.2 + 0.025, 0.012)
+                } }
+            }
+        }
+    }
+    p.m = keep
+}
+
+/// The three parts of a building: 0 floor and lower walls, 1 upper walls, 2 roof.
+pub fn building(w: sim.World, i: u64, part: u32) -> Mesh {
+    let p = pen()
+    let b = w.buildings[i]
+    let y = w.y((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
+    let wx = b.x1 - b.x0
+    let wz = b.z1 - b.z0
+    let trim = trim_of(b.style)
+    if part < 2 {
+        let (lo, hi): (f32, f32) = if part == 0 { (0.0, CUT) } else { (CUT, b.h) }
+        for k in 0..b.spans.len() { p.span(b, b.spans[k], y, lo, hi, (i * 97 + k * 13).to_i32()) }
+        p.m = ID
+        // Corner posts hide where runs meet.
+        for x in [b.x0, b.x1] { for z in [b.z0, b.z1] {
+            p.shade(if b.style == 1 { 0x5b5654 } else if b.style == 4 { 0x9a8d74 } else { trim }, 0.95, 0.88)
+            p.slab(x - 0.21, y + lo, z - 0.21, x + 0.21, y + hi, z + 0.21, 0.03)
+        } }
+    }
+    if part == 0 {
+        let r = sim.Rng.new(700 + i)
+        if b.style == 1 || b.style == 4 {
+            // Flagstones.
+            let z = b.z0
+            while z < b.z1 {
+                let x = b.x0 - (if (z - b.z0).to_i32() % 2 == 0 { 0.0 } else { 0.5 })
+                while x < b.x1 {
+                    let a = sim.maxf(x, b.x0)
+                    let e = sim.minf(x + 1.0, b.x1)
+                    p.shade(if b.style == 1 { 0x847b70 } else { 0x9b8b70 }, r.range(0.78, 1.12), 0.92)
+                    if e - a > 0.05 { p.slab(a + 0.006, y - 0.08, z + 0.006, e - 0.006, y + r.range(0.0, 0.015), sim.minf(z + 1.0, b.z1) - 0.006, 0.014) }
+                    x += 1.0
+                }
+                z += 1.0
+            }
+        } else {
+            let z = b.z0
+            while z < b.z1 - 0.01 {
+                let x = b.x0
+                while x < b.x1 - 0.01 {
+                    let e = sim.minf(x + r.range(1.6, 3.4), b.x1)
+                    p.shade(if b.style == 3 { 0x9a6b45 } else { 0x86684c }, r.range(0.76, 1.12), 0.88)
+                    p.slab(x + 0.006, y - 0.08, z + 0.006, e - 0.006, y + 0.012, z + 0.244, 0.008)
+                    x = e
+                }
+                z += 0.25
+            }
+        }
+        // A shadowy underside so no seam of grass shows between boards.
+        p.shade(0x4a3d30, 1.0, 1.0)
+        p.slab(b.x0, y - 0.1, b.z0, b.x1, y - 0.03, b.z1, 0.001)
+    }
+    if part == 1 {
+        p.shade(trim, 0.9, 0.85)
+        for z in [b.z0, b.z1] { p.slab(b.x0 - 0.24, y + b.h - 0.02, z - 0.22, b.x1 + 0.24, y + b.h + 0.12, z + 0.22, 0.03) }
+        for x in [b.x0, b.x1] { p.slab(x - 0.22, y + b.h - 0.02, b.z0 - 0.24, x + 0.22, y + b.h + 0.12, b.z1 + 0.24, 0.03) }
+    }
+    if part == 2 && b.style != 4 {
+        // Gable roof, ridge along the longer side.
+        let turn = wz > wx
+        let long = (if turn { wz } else { wx }) + 0.9
+        let deep = (if turn { wx } else { wz }) * 0.5
+        let rise = deep * 0.34 + 0.25
+        let top = M.at((b.x0 + b.x1) * 0.5, y + b.h + 0.1, (b.z0 + b.z1) * 0.5)
+        if turn { top = top.yaw(1.5707964) }
+        let slope = rise.atan2(deep)
+        let run = (deep * deep + rise * rise).sqrt() + 0.5
+        let tile: f32 = if b.style == 3 { 0.3 } else { 0.34 }
+        let n = (long / tile).to_i32()
+        for side in 0..2i32 {
+            let face = top.go(0.0, rise, 0.0).yaw(side.to_f32() * sim.PI).pitch(slope)
+            for c in 0..n {
+                let x0 = c.to_f32() * tile - long * 0.5
+                let rows = if b.style == 3 { (run / 0.34).to_i32() } else { (run / 1.7).to_i32() + 1 }
+                for q in 0..rows {
+                    let a = run * q.to_f32() / rows.to_f32()
+                    let e = run * (q + 1).to_f32() / rows.to_f32() + 0.06
+                    let h = sim.hash2(c + side * 400, q + i.to_i32() * 31, 17)
+                    let big = sim.vnoise(x0 * 0.33 + side.to_f32() * 40.0, a * 0.33 + i.to_f32() * 9.0, 18)
+                    // The mill has been losing its roof for years.
+                    if b.style == 1 && big > 0.66 { continue }
+                    let lift = q.to_f32() * -0.012 + h * 0.02
+                    if b.style == 3 {
+                        p.shade(if h > 0.8 { 0x8d8378 } else { 0x6f675f }, 0.8 + h * 0.4, 0.95)
+                        p.m = face
+                        p.slab(x0 + 0.008, 0.0 + lift, a, x0 + tile - 0.008, 0.05 + lift, e, 0.01)
+                    } else {
+                        let rust = sim.smooth(0.35, 0.7, big)
+                        let base: u32 = if b.style == 2 { 0x8f463a } else if b.style == 1 { 0x8c7a6a } else { 0x93a5a3 }
+                        p.shade(if h * 0.5 + rust * 0.8 > 0.75 { 0xa7603c } else { base }, 0.84 + h * 0.26, 0.58)
+                        p.m = face
+                        p.slab(x0, lift, a, x0 + tile * 0.5, 0.03 + lift, e, 0.008)
+                        p.slab(x0 + tile * 0.5, 0.045 + lift, a, x0 + tile, 0.075 + lift, e, 0.008)
+                    }
+                }
+            }
+        }
+        p.shade(if b.style == 2 { 0x6f332a } else { 0x6a6058 }, 1.0, 0.7)
+        p.m = top.go(0.0, rise, 0.0)
+        p.slab(0.0 - long * 0.5, 0.0, -0.17, long * 0.5, 0.11, 0.17, 0.04)
+        // Gable ends.
+        for s in [-1.0f32, 1.0] {
+            for q in 0..10i32 {
+                let t = (q.to_f32() + 0.5) / 5.0 - 1.0
+                let h = rise * (1.0 - t.abs())
+                p.shade(if b.style == 2 { 0x7e382e } else if b.style == 3 { 0xe2d3b3 } else { 0x7a5a42 }, 0.9 + (q % 2).to_f32() * 0.08, 0.9)
+                p.m = top.go(s * (long * 0.5 - 0.45), 0.0, t * deep)
+                if h > 0.05 { p.slab(-0.05, 0.0, 0.0 - deep * 0.1, 0.05, h, deep * 0.1, 0.004) }
+            }
+        }
+    }
+    move p.mesh
+}
+
+pub const NOISE: u64 = 256
+
+/// Gradient noise that repeats every `n` cells, so a texture of it tiles.
+priv fn tile_noise(x: f32, y: f32, n: i32, seed: u32) -> f32 {
+    let (fx, fy) = (x.floor(), y.floor())
+    let (ix, iy) = (fx.to_i32(), fy.to_i32())
+    let tx = x - fx
+    let ty = y - fy
+    let u = tx * tx * tx * (tx * (tx * 6.0 - 15.0) + 10.0)
+    let v = ty * ty * ty * (ty * (ty * 6.0 - 15.0) + 10.0)
+    let g = [0.0f32, 0.0, 0.0, 0.0]
+    for k in 0..4i32 {
+        let a = sim.hash2((ix + k % 2) % n, (iy + k / 2) % n, seed) * sim.TAU
+        g[k.to_u64()] = a.cos() * (tx - (k % 2).to_f32()) + a.sin() * (ty - (k / 2).to_f32())
+    }
+    sim.mix(sim.mix(g[0], g[1], u), sim.mix(g[2], g[3], u), v)
+}
+
+/// 1 at the middle of scattered cells, 0 between them. Tiles every `n`.
+priv fn cells(x: f32, y: f32, n: i32, seed: u32) -> f32 {
+    let (ix, iy) = (x.floor().to_i32(), y.floor().to_i32())
+    let best: f32 = 9.0
+    for j in -1..=1i32 {
+        for i in -1..=1i32 {
+            let cx = (ix + i + n) % n
+            let cy = (iy + j + n) % n
+            let dx = (ix + i).to_f32() + 0.2 + 0.6 * sim.hash2(cx, cy, seed) - x
+            let dy = (iy + j).to_f32() + 0.2 + 0.6 * sim.hash2(cx, cy, seed + 1) - y
+            let r = 0.7 + 0.8 * sim.hash2(cx, cy, seed + 2)
+            best = sim.minf(best, (dx * dx + dy * dy).sqrt() * r)
+        }
+    }
+    1.0 - sim.sat(best)
+}
+
+/// Tiling fields, RGBA: three of soft noise and one of pebbles. Every surface detail in the renderer is built from this.
+pub fn noise() -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(NOISE * NOISE * 4)
+    for j in 0..NOISE {
+        for i in 0..NOISE {
+            let x = i.to_f32() / NOISE.to_f32()
+            let y = j.to_f32() / NOISE.to_f32()
+            for c in 0..3u32 {
+                let v: f32 = 0.0
+                let amp: f32 = 1.0
+                let n: i32 = 6
+                for _o in 0..5u32 {
+                    v += amp * tile_noise(x * n.to_f32(), y * n.to_f32(), n, 300 + c)
+                    amp *= 0.55
+                    n *= 2
+                }
+                out.push((sim.sat(v * 0.62 + 0.5) * 255.0).to_u8())
+            }
+            out.push((cells(x * 20.0, y * 20.0, 20, 400) * 255.0).to_u8())
+        }
+    }
+    move out
+}

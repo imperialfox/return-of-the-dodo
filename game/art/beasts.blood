@@ -1,0 +1,802 @@
+/// Animals, their clothes and their weapons. Each body part is its own model, pivoted at its joint,
+/// facing +z; `poses.blood` puts them together every frame.
+namespace art
+
+priv const PLUME: u32 = 0x8a8f96
+priv const PLUME_LIGHT: u32 = 0xc0c2c0
+priv const PLUME_DARK: u32 = 0x5f656f
+priv const BEAK: u32 = 0xe9c46b
+priv const BEAK_TIP: u32 = 0x8d5a32
+priv const FOOT: u32 = 0xf0b23f
+priv const FUR: u32 = 0x8c7a6b
+priv const PINK: u32 = 0xdb9a8c
+priv const BRASS2: u32 = 0xd9a441
+priv const IRON2: u32 = 0x4a4d55
+priv const RED2: u32 = 0x9c2f2b
+
+/// Overlapping feathers or tufts over an ellipsoid, all swept backwards and down.
+/// `y0..y1` limits the band covered, as fractions of the height.
+pub fn Pen.plume(mut p: Pen, rx: f32, ry: f32, rz: f32, n: u32, size: f32, a: u32, b: u32, y0: f32, y1: f32, seed: u64) {
+    let r = sim.Rng.new(seed)
+    for i in 0..n {
+        // Fibonacci spiral: even cover with no visible rows.
+        let y = y0 + (y1 - y0) * (i.to_f32() + 0.5) / n.to_f32()
+        let q = sim.maxf(1.0 - y * y, 0.0).sqrt()
+        let t = i.to_f32() * 2.39996
+        let nx = q * t.cos()
+        let nz = q * t.sin()
+        p.ink(a)
+        let (ar, ag, ab) = (p.r, p.g, p.b)
+        p.ink(b)
+        let k = r.f() * 0.7 + (if y < 0.0 { 0.3 } else { 0.0 })
+        p.r = sim.mix(ar, p.r, k)
+        p.g = sim.mix(ag, p.g, k)
+        p.b = sim.mix(ab, p.b, k)
+        // Sweep direction: tail-ward and down, made tangent to the surface.
+        let sx: f32 = 0.0
+        let sy: f32 = -0.75
+        let sz: f32 = -0.75
+        let d = sx * nx + sy * y + sz * nz
+        sx -= d * nx
+        sy -= d * y
+        sz -= d * nz
+        let l = sim.maxf((sx * sx + sy * sy + sz * sz).sqrt(), 0.05)
+        sx /= l
+        sy /= l
+        sz /= l
+        let ux = sy * nz - sz * y
+        let uy = sz * nx - sx * nz
+        let uz = sx * y - sy * nx
+        let s = size * r.range(0.8, 1.25)
+        let cx = nx * rx
+        let cy = y * ry
+        let cz = nz * rz
+        let base = p.base()
+        p.ao = 0.75
+        p.vert(cx - ux * s * 0.42, cy - uy * s * 0.42, cz - uz * s * 0.42, nx - ux * 0.3, y - uy * 0.3, nz - uz * 0.3)
+        p.vert(cx + ux * s * 0.42, cy + uy * s * 0.42, cz + uz * s * 0.42, nx + ux * 0.3, y + uy * 0.3, nz + uz * 0.3)
+        p.ao = 1.0
+        p.vert(cx + sx * s * 0.6 + ux * s * 0.3 + nx * s * 0.18, cy + sy * s * 0.6 + uy * s * 0.3 + y * s * 0.18, cz + sz * s * 0.6 + uz * s * 0.3 + nz * s * 0.18, nx + ux * 0.2, y + 0.1, nz + uz * 0.2)
+        p.vert(cx + sx * s + nx * s * 0.22, cy + sy * s + y * s * 0.22, cz + sz * s + nz * s * 0.22, nx, y + 0.2, nz)
+        p.vert(cx + sx * s * 0.6 - ux * s * 0.3 + nx * s * 0.18, cy + sy * s * 0.6 - uy * s * 0.3 + y * s * 0.18, cz + sz * s * 0.6 - uz * s * 0.3 + nz * s * 0.18, nx - ux * 0.2, y + 0.1, nz - uz * 0.2)
+        p.quad(base, base + 1, base + 2, base + 4)
+        p.tri(base + 2, base + 3, base + 4)
+    }
+}
+
+priv fn Pen.orb(mut p: Pen, k: M, x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32, seg: u32) {
+    p.m = k.go(x, y, z)
+    p.ball(rx, ry, rz, seg, 0.0)
+    p.m = k
+}
+
+/// Eye with a heavy lid. `s` is the side.
+priv fn Pen.eye(mut p: Pen, k: M, x: f32, y: f32, z: f32, r: f32, iris: u32, lid: u32) {
+    let s: f32 = if x > 0.0 { 1.0 } else { -1.0 }
+    p.m = k.go(x, y, z).yaw(s * 0.9)
+    let e = p.m
+    p.paint(0xfbf4e2, 0.2)
+    p.ball(r, r, r * 0.8, 12, 0.0)
+    p.m = e.go(0.0 - s * r * 0.22, 0.0, r * 0.36)
+    p.ink(iris)
+    p.ball(r * 0.66, r * 0.66, r * 0.55, 10, 0.0)
+    p.m = e.go(0.0 - s * r * 0.26, 0.0, r * 0.58)
+    p.paint(0x0c0c10, 0.08)
+    p.ball(r * 0.4, r * 0.42, r * 0.42, 8, 0.0)
+    p.m = e.go(0.0 - s * r * 0.45, r * 0.26, r * 0.94)
+    p.ink(0xffffff)
+    p.ball(r * 0.11, r * 0.11, r * 0.08, 6, 0.0)
+    // Lid: a cap over the top third.
+    p.m = e.go(0.0, r * 0.30, 0.0 - r * 0.04).pitch(0.25)
+    p.paint(lid, 0.7)
+    p.ball(r * 1.12, r * 0.84, r * 0.96, 12, 0.0)
+    p.m = k
+}
+
+pub fn Pen.dodo_body(mut p: Pen) {
+    let k = p.m
+    p.paint(PLUME, 0.88)
+    p.orb(k, 0.0, 0.0, 0.0, 0.38, 0.37, 0.44, 18)
+    p.orb(k, 0.0, 0.2, 0.2, 0.22, 0.26, 0.2, 12)
+    p.plume(0.385, 0.375, 0.445, 300, 0.13, PLUME_DARK, PLUME, -0.35, 0.99, 3)
+    // Pale belly.
+    p.paint(PLUME_LIGHT, 0.9)
+    p.m = k.go(0.0, -0.06, 0.07)
+    p.plume(0.36, 0.34, 0.40, 130, 0.12, 0xdcdcd4, PLUME_LIGHT, -0.98, -0.1, 4)
+    // The absurd tail: a pom-pom of curled plumes.
+    for i in 0..26u32 {
+        let a = i.to_f32() * 2.4
+        let q = i.to_f32() / 26.0
+        p.m = k.go(0.0, 0.17, -0.38).pitch(-0.75 + a.cos() * q * 0.75).roll(a.sin() * q * 0.9)
+        p.paint(if i % 3 == 0 { 0xffffff } else { 0xe9e6da }, 0.9)
+        p.wind = 0.25
+        p.blade(0.13, 0.36, -0.55, 4)
+    }
+    p.wind = 0.0
+    p.m = k
+}
+
+/// Pivot at the base of the neck.
+pub fn Pen.dodo_head(mut p: Pen) {
+    let k = p.m
+    p.paint(PLUME, 0.88)
+    p.limb([(0.0, -0.14, -0.04, 0.17), (0.0, 0.06, 0.03, 0.135), (0.0, 0.2, 0.05, 0.14)], 12)
+    p.m = k.go(0.0, 0.02, 0.0)
+    p.plume(0.15, 0.2, 0.15, 70, 0.1, PLUME, PLUME_LIGHT, -0.8, 0.7, 6)
+    p.paint(PLUME, 0.88)
+    p.orb(k, 0.0, 0.32, 0.05, 0.2, 0.2, 0.215, 16)
+    // Hood of feathers ending above a bare face.
+    p.m = k.go(0.0, 0.335, 0.02)
+    p.plume(0.2, 0.2, 0.21, 110, 0.09, PLUME_DARK, PLUME, 0.0, 0.98, 7)
+    p.paint(0xd8cdb4, 0.7)
+    p.orb(k, 0.0, 0.29, 0.12, 0.165, 0.16, 0.17, 14)
+    // Beak: long, heavy, hooked.
+    p.paint(BEAK, 0.38)
+    p.limb([(0.0, 0.30, 0.17, 0.125), (0.0, 0.31, 0.27, 0.108), (0.0, 0.295, 0.37, 0.092)], 12)
+    p.paint(BEAK_TIP, 0.32)
+    p.limb([(0.0, 0.295, 0.36, 0.093), (0.0, 0.275, 0.45, 0.092), (0.0, 0.21, 0.52, 0.066), (0.0, 0.13, 0.535, 0.022)], 12)
+    p.paint(0xc99a4c, 0.45)
+    p.limb([(0.0, 0.21, 0.15, 0.085), (0.0, 0.195, 0.3, 0.066), (0.0, 0.18, 0.43, 0.034)], 10)
+    p.paint(0x3a2a20, 0.8)
+    for s in [-1.0f32, 1.0] { p.orb(k, s * 0.075, 0.345, 0.35, 0.02, 0.014, 0.03, 6) }
+    p.eye(k, -0.145, 0.37, 0.15, 0.072, 0xe99a2c, 0x9a8d86)
+    p.eye(k, 0.145, 0.37, 0.15, 0.072, 0xe99a2c, 0x9a8d86)
+    // A crest that has seen better days.
+    for i in 0..5u32 {
+        p.m = k.go(0.0, 0.5, -0.02).yaw((i.to_f32() - 2.0) * 0.5).pitch(-0.4 - i.to_f32() * 0.06)
+        p.paint(PLUME_DARK, 0.9)
+        p.blade(0.05, 0.17, -0.6, 3)
+    }
+    p.m = k
+}
+
+/// Pivot at the shoulder; the wing hangs down and slightly forward.
+pub fn Pen.dodo_wing(mut p: Pen) {
+    let k = p.m
+    p.paint(PLUME_DARK, 0.88)
+    p.m = k.go(0.0, -0.12, 0.0)
+    p.ball(0.06, 0.17, 0.11, 10, 0.0)
+    p.plume(0.065, 0.175, 0.115, 60, 0.09, PLUME_DARK, 0x46526a, -0.6, 0.95, 9)
+    for i in 0..5u32 {
+        p.m = k.go(0.0, -0.2, -0.05 + i.to_f32() * 0.03).pitch(sim.PI - 0.5 + i.to_f32() * 0.17)
+        p.paint(if i % 2 == 0 { 0xe9e2c8 } else { 0xcfc7ab }, 0.9)
+        p.blade(0.085, 0.2, 0.2, 3)
+    }
+    p.m = k
+}
+
+/// Pivot at the hip, foot on the ground 0.36 below.
+pub fn Pen.dodo_leg(mut p: Pen) {
+    let k = p.m
+    p.paint(PLUME, 0.9)
+    p.orb(k, 0.0, -0.02, 0.0, 0.12, 0.13, 0.13, 10)
+    p.m = k.go(0.0, -0.03, 0.0)
+    p.plume(0.12, 0.13, 0.13, 40, 0.08, PLUME, PLUME_LIGHT, -0.9, 0.5, 13)
+    p.m = k
+    p.paint(FOOT, 0.55)
+    p.limb([(0.0, -0.1, 0.0, 0.05), (0.0, -0.24, -0.015, 0.042), (0.0, -0.33, 0.0, 0.05)], 8)
+    for i in 0..3u32 {
+        let a = (i.to_f32() - 1.0) * 0.6
+        p.m = k.go(0.0, -0.33, 0.0).yaw(a)
+        p.paint(FOOT, 0.55)
+        p.limb([(0.0, 0.0, 0.0, 0.045), (0.0, 0.0, 0.1, 0.04), (0.0, -0.01, 0.16, 0.026)], 7)
+        p.paint(0x4a3426, 0.4)
+        p.limb([(0.0, 0.0, 0.15, 0.026), (0.0, -0.015, 0.21, 0.006)], 6)
+    }
+    p.m = k.go(0.0, -0.33, 0.0).yaw(sim.PI)
+    p.paint(FOOT, 0.55)
+    p.limb([(0.0, 0.0, 0.0, 0.04), (0.0, 0.0, 0.08, 0.02)], 6)
+    p.m = k
+}
+
+priv fn ring(rx: f32, rz: f32) -> f32 { (rx + rz) * 0.5 }
+
+/// Armour worn over the dodo's chest: 0 woven cane, 1 biscuit tin, 2 Company plate.
+pub fn Pen.vest(mut p: Pen, kind: u32) {
+    let k = p.m
+    let (hex, rough): (u32, f32) = if kind == 0 { (0xc2a164, 0.92) } else if kind == 1 { (0x7f9a94, 0.4) } else { (0x5b616b, 0.32) }
+    p.paint(hex, rough)
+    // Front and back shells are slices of a larger ellipsoid.
+    for s in [-1.0f32, 1.0] {
+        let base = p.base()
+        for j in 0..=6u32 {
+            let y = -0.24 + j.to_f32() * 0.075
+            for i in 0..=8u32 {
+                let a = (i.to_f32() / 8.0 - 0.5) * 2.0
+                let q = sim.maxf(1.0 - (y / 0.44) * (y / 0.44), 0.05).sqrt()
+                let bump = if kind == 0 { ((i + j) % 2).to_f32() * 0.014 } else { 0.0 }
+                p.vert(a.sin() * (0.42 + bump) * q, y, s * a.cos() * (0.475 + bump) * q, a.sin() * q, y * 1.6, s * a.cos() * q)
+            }
+        }
+        for j in 0..6u32 { for i in 0..8u32 { let a = base + j * 9 + i; p.quad(a, a + 1, a + 10, a + 9) } }
+    }
+    p.paint(0x5d4030, 0.85)
+    for s in [-1.0f32, 1.0] {
+        p.limb([(s * 0.2, 0.2, 0.36, 0.03), (s * 0.24, 0.36, 0.1, 0.034), (s * 0.24, 0.35, -0.12, 0.034), (s * 0.2, 0.2, -0.36, 0.03)], 6)
+        p.limb([(s * 0.35, -0.03, 0.26, 0.022), (s * 0.41, -0.03, 0.0, 0.022), (s * 0.35, -0.03, -0.26, 0.022)], 6)
+    }
+    if kind == 1 {
+        p.paint(RED2, 0.6)
+        p.m = k.go(0.0, 0.03, 0.44).pitch(sim.PI * 0.5)
+        p.tube(0.11, 0.1, 0.03, 12)
+        p.paint(BRASS2, 0.4)
+        p.m = k.go(0.0, 0.03, 0.47).pitch(sim.PI * 0.5)
+        p.tube(0.06, 0.05, 0.015, 10)
+    }
+    if kind == 2 {
+        p.paint(BRASS2, 0.28)
+        for i in 0..5u32 { p.orb(k, 0.0, -0.18 + i.to_f32() * 0.085, 0.45 - (i.to_f32() - 2.0).abs() * 0.012, 0.024, 0.024, 0.024, 8) }
+        for s in [-1.0f32, 1.0] { p.orb(k, s * 0.33, 0.21, 0.0, 0.11, 0.07, 0.15, 10) }
+    }
+    p.m = k
+}
+
+/// 0 cooking pot, 1 morion. Pivot as the head.
+pub fn Pen.helmet(mut p: Pen, kind: u32) {
+    let k = p.m
+    p.m = k.go(0.0, 0.40, 0.02)
+    if kind == 0 {
+        p.paint(0x6d7680, 0.38)
+        p.lathe([(0.235, 0.0), (0.25, 0.015), (0.232, 0.03), (0.225, 0.14), (0.2, 0.18), (0.2, 0.18), (0.0, 0.19)], 18)
+        p.paint(IRON2, 0.5)
+        p.limb([(0.23, 0.1, 0.0, 0.018), (0.36, 0.12, 0.0, 0.018), (0.44, 0.12, 0.0, 0.026)], 7)
+    } else {
+        p.paint(0x8b939c, 0.25)
+        p.lathe([(0.23, 0.0), (0.225, 0.05), (0.19, 0.16), (0.1, 0.24), (0.0, 0.26)], 18)
+        // Brim, swept up fore and aft.
+        let base = p.base()
+        for i in 0..=20u32 {
+            let a = i.to_f32() / 20.0 * sim.TAU
+            let up = a.sin() * a.sin()
+            p.vert(a.cos() * 0.21, 0.03, a.sin() * 0.21, 0.0, 1.0, 0.0)
+            p.vert(a.cos() * 0.29, -0.015 + up * 0.05, a.sin() * (0.29 + up * 0.06), 0.0, 1.0, 0.0)
+        }
+        for i in 0..20u32 { let a = base + i * 2; p.quad(a, a + 1, a + 3, a + 2) }
+        p.paint(BRASS2, 0.3)
+        p.limb([(0.0, 0.1, 0.2, 0.012), (0.0, 0.24, 0.1, 0.022), (0.0, 0.3, 0.0, 0.026), (0.0, 0.24, -0.1, 0.022), (0.0, 0.1, -0.2, 0.012)], 6)
+        p.wind = 0.2
+        for i in 0..5u32 { p.m = k.go(0.0, 0.56, -0.16).yaw((i.to_f32() - 2.0) * 0.3).pitch(-0.6); p.paint(RED2, 0.9); p.blade(0.08, 0.34, -0.6, 4) }
+        p.wind = 0.0
+    }
+    p.m = k
+}
+
+/// Carried on the back: 0 satchel, 1 rucksack, 2 cargo frame. Pivot as the body.
+pub fn Pen.pack(mut p: Pen, kind: u32) {
+    let k = p.m
+    p.m = k.go(0.0, 0.0, -0.34).pitch(-0.12)
+    let b = p.m
+    if kind == 0 {
+        p.paint(0xa9774a, 0.85)
+        p.m = b.go(0.24, -0.14, 0.08)
+        p.box(0.16, 0.26, 0.32, 0.05)
+        p.paint(0x7a4f30, 0.8)
+        p.m = b.go(0.26, 0.02, 0.08)
+        p.box(0.16, 0.12, 0.34, 0.03)
+    } else {
+        p.paint(if kind == 1 { 0x6c7d4e } else { 0x9a7a4c }, 0.92)
+        p.m = b.go(0.0, 0.05, -0.12)
+        p.ball(0.27, if kind == 1 { 0.28 } else { 0.36 }, 0.19, 14, 0.15)
+        p.paint(0x5d4030, 0.85)
+        for s in [-1.0f32, 1.0] { p.limb([(s * 0.12, -0.2, -0.24, 0.018), (s * 0.13, 0.1, -0.33, 0.018), (s * 0.12, 0.32, -0.17, 0.018)], 5) }
+        p.paint(0xc9b182, 0.95)
+        p.m = b.go(-0.27, 0.34, -0.1).roll(-1.5707964)
+        p.tube(0.09, 0.09, 0.54, 10)
+        if kind == 2 {
+            p.paint(0x8a6544, 0.9)
+            p.m = b
+            for s in [-1.0f32, 1.0] { p.slab(s * 0.3 - 0.025, -0.3, -0.06, s * 0.3 + 0.025, 0.62, -0.01, 0.01) }
+            p.slab(-0.33, 0.5, -0.06, 0.33, 0.55, -0.01, 0.01)
+            p.lantern_small(b.go(0.33, -0.05, -0.14))
+        }
+    }
+    p.m = k
+}
+
+priv fn Pen.lantern_small(mut p: Pen, k: M) {
+    p.m = k
+    p.paint(BRASS2, 0.35)
+    p.tube(0.05, 0.05, 0.02, 8)
+    p.m = k.go(0.0, 0.13, 0.0)
+    p.tube(0.055, 0.02, 0.04, 8)
+    p.m = k.go(0.0, 0.02, 0.0)
+    p.paint(0xffc870, 0.4)
+    p.glow = 2.5
+    p.tube(0.035, 0.035, 0.11, 8)
+    p.glow = 0.0
+    p.m = k
+}
+
+/// Guns point along +z with the grip at the origin. 1 pistol to 5 long rifle.
+pub fn Pen.gun(mut p: Pen, id: u32) {
+    let k = p.m
+    let wood: u32 = 0x7d4e2e
+    if id == 1 {
+        p.paint(IRON2, 0.35)
+        p.slab(-0.025, 0.02, -0.06, 0.025, 0.09, 0.26, 0.012)
+        p.m = k.go(0.0, 0.065, 0.24)
+        p.m = p.m.pitch(1.5707964)
+        p.tube(0.02, 0.02, 0.09, 8)
+        p.m = k.go(0.0, 0.04, 0.05)
+        p.paint(BRASS2, 0.35)
+        p.m = p.m.pitch(1.5707964)
+        p.tube(0.042, 0.042, 0.09, 8)
+        p.m = k.go(0.0, 0.03, -0.03).pitch(0.35)
+        p.paint(wood, 0.7)
+        p.slab(-0.024, -0.13, -0.03, 0.024, 0.0, 0.03, 0.012)
+    } else if id == 2 {
+        // Three barrels, one trigger, no accuracy.
+        p.paint(IRON2, 0.35)
+        p.slab(-0.05, 0.0, -0.14, 0.05, 0.1, 0.2, 0.02)
+        for i in 0..3u32 {
+            let a = i.to_f32() * 2.094 + 0.5
+            p.m = k.go(a.cos() * 0.032, 0.055 + a.sin() * 0.032, 0.18).pitch(1.5707964)
+            p.tube(0.021, 0.021, 0.28, 8)
+        }
+        p.m = k.go(0.0, 0.055, 0.4).pitch(1.5707964)
+        p.paint(BRASS2, 0.35)
+        p.tube(0.062, 0.062, 0.03, 10)
+        p.m = k.go(0.0, 0.0, 0.1).pitch(-0.12)
+        p.paint(0x7d8a8a, 0.4)
+        p.slab(-0.025, -0.2, -0.035, 0.025, 0.02, 0.035, 0.01)
+        p.m = k
+        p.paint(wood, 0.7)
+        p.slab(-0.022, -0.12, -0.1, 0.022, 0.02, -0.04, 0.012)
+        p.slab(-0.03, -0.03, -0.38, 0.03, 0.08, -0.13, 0.02)
+    } else if id == 3 {
+        p.paint(IRON2, 0.35)
+        for s in [-1.0f32, 1.0] { p.m = k.go(s * 0.031, 0.06, 0.08).pitch(1.5707964); p.tube(0.032, 0.032, 0.6, 10) }
+        p.m = k
+        p.slab(-0.05, 0.0, -0.08, 0.05, 0.09, 0.12, 0.015)
+        p.paint(BRASS2, 0.35)
+        p.slab(-0.066, 0.02, 0.62, 0.066, 0.1, 0.65, 0.01)
+        p.paint(0x8f5a33, 0.6)
+        p.slab(-0.045, -0.015, 0.1, 0.045, 0.045, 0.42, 0.02)
+        p.limb([(0.0, 0.03, -0.06, 0.04), (0.0, -0.02, -0.2, 0.038), (0.0, -0.05, -0.36, 0.055), (0.0, -0.06, -0.42, 0.055)], 8)
+    } else if id == 4 {
+        p.paint(0x3d4148, 0.35)
+        p.slab(-0.035, 0.01, -0.16, 0.035, 0.11, 0.3, 0.015)
+        p.m = k.go(0.0, 0.07, 0.28).pitch(1.5707964)
+        p.tube(0.022, 0.019, 0.36, 8)
+        p.m = k.go(0.0, 0.07, 0.6).pitch(1.5707964)
+        p.tube(0.032, 0.032, 0.07, 8)
+        p.m = k
+        p.paint(0x7a2a26, 0.55)
+        p.slab(-0.042, -0.01, 0.14, 0.042, 0.075, 0.4, 0.018)
+        p.slab(-0.03, -0.07, -0.44, 0.03, 0.08, -0.15, 0.02)
+        p.slab(-0.022, -0.13, -0.1, 0.022, 0.02, -0.04, 0.012)
+        p.m = k.go(0.0, 0.01, 0.07).pitch(-0.3)
+        p.paint(0x5a6068, 0.35)
+        p.slab(-0.024, -0.2, -0.04, 0.024, 0.0, 0.04, 0.01)
+        p.m = k
+        p.paint(BRASS2, 0.3)
+        p.slab(-0.037, 0.05, -0.05, 0.037, 0.075, 0.05, 0.005)
+        p.slab(-0.01, 0.11, 0.18, 0.01, 0.15, 0.2, 0.003)
+    } else {
+        p.paint(0x3d4148, 0.3)
+        p.m = k.go(0.0, 0.055, 0.05).pitch(1.5707964)
+        p.tube(0.024, 0.018, 0.95, 8)
+        p.m = k.go(0.0, 0.125, -0.06).pitch(1.5707964)
+        p.paint(BRASS2, 0.25)
+        p.lathe([(0.0, 0.0), (0.026, 0.0), (0.026, 0.05), (0.018, 0.07), (0.018, 0.24), (0.03, 0.28), (0.03, 0.33), (0.0, 0.33)], 10)
+        p.m = k
+        p.paint(0x3d4148, 0.35)
+        p.limb([(0.03, 0.06, -0.06, 0.012), (0.09, 0.05, -0.08, 0.012), (0.1, 0.045, -0.08, 0.02)], 6)
+        p.paint(wood, 0.6)
+        p.slab(-0.03, -0.015, -0.12, 0.03, 0.05, 0.62, 0.018)
+        p.limb([(0.0, 0.02, -0.1, 0.034), (0.0, -0.03, -0.22, 0.034), (0.0, -0.05, -0.4, 0.056), (0.0, -0.06, -0.48, 0.056)], 8)
+        p.paint(0xcdb88a, 0.95)
+        for i in 0..3u32 { p.m = k.go(0.0, 0.02, 0.4 + i.to_f32() * 0.03).pitch(1.5707964); p.tube(0.045, 0.045, 0.02, 8) }
+    }
+    p.m = k
+}
+
+// ── the Company ──────────────────────────────────────────────────────────────────
+
+/// A clerk rat's body, upright. Pivot at the hips, 0.42 up. Coat takes the tint.
+pub fn Pen.rat_body(mut p: Pen, fat: f32) {
+    let k = p.m
+    p.paint(FUR, 0.95)
+    p.orb(k, 0.0, 0.12, -0.02, 0.25 * fat, 0.27, 0.23 * fat, 14)
+    p.orb(k, 0.0, 0.36, 0.02, 0.19 * fat, 0.22, 0.175 * fat, 12)
+    // Shirt front, waistcoat and coat tails.
+    p.paint(0xefe6cf, 0.95)
+    p.m = k.go(0.0, 0.32, 0.06 * fat)
+    p.ball(0.13 * fat, 0.2, 0.15 * fat, 10, 0.0)
+    p.paint(0xffffff, 0.92)
+    p.tint = 1.0
+    let base = p.base()
+    for j in 0..=7u32 {
+        let t = j.to_f32() / 7.0
+        let y = -0.14 + t * 0.66
+        let q = (0.29 - (t - 0.25) * (t - 0.25) * 0.26) * fat
+        for i in 0..=14u32 {
+            // Open at the front.
+            let a = 0.42 + i.to_f32() / 14.0 * (sim.TAU - 0.84)
+            let flare = if j == 0 { 1.12 } else { 1.0 }
+            p.ao = if i == 0 || i == 14 { 0.7 } else { 1.0 }
+            p.vert(a.sin() * q * flare, y, a.cos() * q * flare * 0.94, a.sin(), 0.15, a.cos())
+        }
+    }
+    p.ao = 1.0
+    for j in 0..7u32 { for i in 0..14u32 { let a = base + j * 15 + i; p.quad(a, a + 1, a + 16, a + 15) } }
+    for s in [-1.0f32, 1.0] { p.m = k.go(s * 0.09, -0.12, -0.22 * fat).pitch(-0.3).roll(s * 0.08); p.slab(-0.09, -0.22, -0.012, 0.09, 0.08, 0.012, 0.01) }
+    p.tint = 0.0
+    p.m = k
+    p.paint(BRASS2, 0.3)
+    for i in 0..3u32 { p.orb(k, 0.105 * fat, 0.06 + i.to_f32() * 0.11, 0.255 * fat - i.to_f32() * 0.012, 0.018, 0.018, 0.014, 6) }
+    // Belt and ammunition.
+    p.paint(0x4b3024, 0.7)
+    p.m = k.go(0.0, 0.02, 0.0)
+    p.lathe([(0.285 * fat, -0.03), (0.30 * fat, 0.0), (0.285 * fat, 0.03)], 16)
+    p.paint(RED2, 0.9)
+    p.m = k.go(0.0, 0.47, 0.13 * fat)
+    p.ball(0.06, 0.05, 0.04, 8, 0.3)
+    p.m = k
+    p.paint(PINK, 0.8)
+    p.limb([(0.0, -0.06, -0.2, 0.045), (0.0, -0.26, -0.36, 0.036), (0.05, -0.36, -0.56, 0.028), (0.16, -0.36, -0.74, 0.018), (0.22, -0.32, -0.86, 0.008)], 7)
+}
+
+/// Pivot at the neck.
+pub fn Pen.rat_head(mut p: Pen) {
+    let k = p.m
+    p.paint(FUR, 0.95)
+    p.orb(k, 0.0, 0.15, 0.02, 0.17, 0.16, 0.18, 14)
+    p.limb([(0.0, 0.13, 0.08, 0.13), (0.0, 0.10, 0.22, 0.085), (0.0, 0.085, 0.31, 0.045)], 10)
+    p.m = k.go(0.0, 0.15, 0.02)
+    p.plume(0.172, 0.162, 0.182, 70, 0.07, 0x6f6055, FUR, -0.6, 0.95, 21)
+    p.m = k
+    p.paint(PINK, 0.35)
+    p.orb(k, 0.0, 0.095, 0.345, 0.032, 0.026, 0.026, 8)
+    p.paint(0xfff8e6, 0.4)
+    for s in [-1.0f32, 1.0] {
+        p.m = k
+        p.slab(s * 0.014 - 0.012, 0.0, 0.29, s * 0.014 + 0.012, 0.055, 0.305, 0.004)
+        // Ears.
+        p.m = k.go(s * 0.15, 0.29, -0.03).yaw(s * 0.5).roll(s * -0.35)
+        p.paint(FUR, 0.9)
+        p.ball(0.095, 0.105, 0.025, 12, 0.0)
+        p.m = p.m.go(0.0, 0.0, 0.016)
+        p.paint(PINK, 0.7)
+        p.ball(0.07, 0.08, 0.02, 10, 0.0)
+        p.paint(0xe8e2d4, 0.7)
+        for i in 0..3u32 {
+            p.m = k.go(s * 0.05, 0.09, 0.28).yaw(s * (1.1 + i.to_f32() * 0.22)).pitch(-0.1 + i.to_f32() * 0.14)
+            p.slab(-0.003, 0.0, 0.0, 0.003, 0.006, 0.2, 0.001)
+        }
+        p.eye(k, s * 0.1, 0.19, 0.14, 0.042, 0xa03024, 0x6f6055)
+        p.paint(0xfff8e6, 0.4)
+    }
+    p.m = k
+}
+
+/// Hats, pivot as the head: 0 clerk's cap, 1 auditor's topper with spectacles, 2 the Factor's bicorne.
+pub fn Pen.hat(mut p: Pen, kind: u32) {
+    let k = p.m
+    p.m = k.go(0.0, 0.27, 0.0).pitch(-0.1)
+    if kind == 0 {
+        p.paint(0x5b6a5a, 0.95)
+        p.lathe([(0.0, 0.0), (0.165, 0.0), (0.18, 0.05), (0.19, 0.09), (0.12, 0.13), (0.0, 0.135)], 14)
+        p.paint(0x2e2a28, 0.4)
+        p.m = p.m.go(0.0, 0.01, 0.13).pitch(0.18)
+        p.ball(0.13, 0.012, 0.1, 12, 0.0)
+        p.m = k.go(0.0, 0.335, 0.165)
+        p.paint(BRASS2, 0.3)
+        p.ball(0.028, 0.028, 0.014, 8, 0.0)
+    } else if kind == 1 {
+        p.paint(0x23232b, 0.55)
+        p.lathe([(0.0, 0.0), (0.24, 0.0), (0.25, 0.012), (0.24, 0.024), (0.155, 0.03), (0.145, 0.03), (0.15, 0.3), (0.165, 0.36), (0.165, 0.36), (0.0, 0.365)], 18)
+        p.paint(RED2, 0.8)
+        p.m = p.m.go(0.0, 0.05, 0.0)
+        p.lathe([(0.152, 0.0), (0.155, 0.03), (0.153, 0.06)], 16)
+        p.paint(BRASS2, 0.25)
+        for s in [-1.0f32, 1.0] {
+            p.m = k.go(s * 0.095, 0.19, 0.185).yaw(s * 0.5).pitch(1.5707964)
+            p.lathe([(0.05, 0.0), (0.058, 0.006), (0.05, 0.012)], 14)
+            p.paint(0xbfe6ff, 0.05)
+            p.glow = 0.5
+            p.lathe([(0.05, 0.005), (0.0, 0.008)], 12)
+            p.glow = 0.0
+            p.paint(BRASS2, 0.25)
+        }
+    } else {
+        p.paint(0x1f2636, 0.85)
+        let base = p.base()
+        for i in 0..=16u32 {
+            let t = i.to_f32() / 8.0 - 1.0
+            let h = 0.3 * (1.0 - t * t).max(0.0).pow(0.6) + 0.02
+            for s in [-1.0f32, 1.0] {
+                p.vert(t * 0.36, 0.0, s * 0.13 * (1.0 - t * t * 0.8), t * 0.4, 0.2, s)
+                p.vert(t * 0.36, h, s * 0.03, t * 0.3, 0.6, s)
+            }
+        }
+        for i in 0..16u32 { for s in [0u32, 2] { let a = base + i * 4 + s; p.quad(a, a + 1, a + 5, a + 4) }; let a = base + i * 4; p.quad(a + 1, a + 3, a + 7, a + 5) }
+        p.paint(BRASS2, 0.3)
+        let b = p.m
+        for i in 0..12u32 { let t = (i.to_f32() + 0.5) / 6.0 - 1.0; p.orb(b, t * 0.35, 0.02, 0.135 * (1.0 - t * t * 0.8), 0.035, 0.018, 0.014, 6) }
+        p.orb(b, 0.16, 0.13, 0.095, 0.05, 0.05, 0.02, 10)
+        p.wind = 0.2
+        for i in 0..4u32 { p.m = b.go(0.0, 0.26, 0.0).yaw(i.to_f32() * 0.4 - 0.6).pitch(-0.7); p.paint(0xf5efe0, 0.9); p.blade(0.09, 0.32, -0.5, 4) }
+        p.wind = 0.0
+        // Cigar, naturally.
+        p.m = k.go(0.06, 0.06, 0.29).yaw(0.5).pitch(1.45)
+        p.paint(0x6b4026, 0.8)
+        p.tube(0.02, 0.018, 0.17, 7)
+        p.m = p.m.go(0.0, 0.17, 0.0)
+        p.paint(0xff6a20, 0.5)
+        p.glow = 6.0
+        p.tube(0.018, 0.012, 0.015, 7)
+        p.glow = 0.0
+    }
+    p.m = k
+}
+
+/// Pivot at the shoulder, hanging down 0.34. Sleeve takes the tint.
+pub fn Pen.arm(mut p: Pen, hand: u32) {
+    let k = p.m
+    p.paint(0xffffff, 0.92)
+    p.tint = 1.0
+    p.limb([(0.0, 0.03, 0.0, 0.06), (0.0, -0.12, 0.0, 0.058), (0.0, -0.25, 0.0, 0.062)], 8)
+    p.tint = 0.0
+    p.paint(0xefe6cf, 0.9)
+    p.limb([(0.0, -0.24, 0.0, 0.05), (0.0, -0.27, 0.0, 0.05)], 8)
+    p.paint(hand, 0.85)
+    p.orb(k, 0.0, -0.31, 0.0, 0.045, 0.055, 0.05, 8)
+}
+
+/// Pivot at the hip, ground 0.42 below.
+pub fn Pen.rat_leg(mut p: Pen) {
+    let k = p.m
+    p.paint(0x4a4238, 0.95)
+    p.limb([(0.0, 0.02, 0.0, 0.1), (0.0, -0.16, 0.02, 0.075), (0.0, -0.31, 0.0, 0.055)], 8)
+    p.paint(PINK, 0.8)
+    p.limb([(0.0, -0.3, 0.0, 0.035), (0.0, -0.385, 0.01, 0.034)], 6)
+    p.m = k.go(0.0, -0.39, 0.07)
+    p.ball(0.055, 0.03, 0.13, 8, 0.0)
+    p.m = k
+}
+
+pub fn Pen.monkey_body(mut p: Pen) {
+    let k = p.m
+    let fur: u32 = 0x9a8157
+    p.paint(fur, 0.95)
+    p.orb(k, 0.0, 0.1, 0.0, 0.17, 0.2, 0.15, 12)
+    p.orb(k, 0.0, 0.32, 0.03, 0.19, 0.17, 0.15, 12)
+    p.m = k.go(0.0, 0.22, 0.02)
+    p.plume(0.19, 0.3, 0.155, 130, 0.1, 0x7a633f, fur, -0.9, 0.95, 33)
+    p.paint(0xd9c39a, 0.95)
+    p.orb(k, 0.0, 0.2, 0.07, 0.12, 0.2, 0.12, 10)
+    // Bandolier and a stolen Company sash.
+    p.paint(0x4b3024, 0.7)
+    p.limb([(-0.19, 0.42, 0.06, 0.028), (-0.05, 0.28, 0.2, 0.028), (0.12, 0.1, 0.17, 0.028), (0.18, 0.02, 0.0, 0.028), (0.0, 0.2, -0.17, 0.028), (-0.19, 0.42, -0.02, 0.028)], 6)
+    p.paint(BRASS2, 0.3)
+    for i in 0..5u32 { let t = i.to_f32() / 4.0; p.orb(k, -0.13 + t * 0.24, 0.37 - t * 0.26, 0.185 + (t * (1.0 - t)) * 0.1, 0.014, 0.032, 0.014, 6) }
+    p.paint(fur, 0.95)
+    p.limb([(0.0, 0.0, -0.13, 0.04), (0.0, 0.05, -0.3, 0.034), (0.0, 0.25, -0.45, 0.032), (0.0, 0.5, -0.46, 0.032), (0.0, 0.66, -0.34, 0.034), (0.0, 0.64, -0.22, 0.03)], 7)
+    p.m = k
+}
+
+pub fn Pen.monkey_head(mut p: Pen) {
+    let k = p.m
+    let fur: u32 = 0x9a8157
+    p.paint(fur, 0.95)
+    p.orb(k, 0.0, 0.16, 0.0, 0.18, 0.17, 0.17, 14)
+    p.m = k.go(0.0, 0.16, -0.01)
+    p.plume(0.185, 0.175, 0.175, 80, 0.09, 0x7a633f, fur, -0.7, 0.95, 35)
+    p.paint(0xe2b594, 0.75)
+    p.orb(k, 0.0, 0.13, 0.08, 0.13, 0.13, 0.12, 12)
+    p.orb(k, 0.0, 0.075, 0.16, 0.085, 0.065, 0.075, 10)
+    p.paint(0x5a3428, 0.8)
+    p.m = k
+    p.slab(-0.05, 0.055, 0.225, 0.05, 0.063, 0.24, 0.002)
+    for s in [-1.0f32, 1.0] {
+        p.paint(0xd19c80, 0.8)
+        p.m = k.go(s * 0.18, 0.17, 0.0).yaw(s * 0.6)
+        p.ball(0.055, 0.065, 0.025, 10, 0.0)
+        p.eye(k, s * 0.062, 0.19, 0.16, 0.043, 0xd9862a, 0xb98a6e)
+    }
+    // Red bandana, knotted.
+    p.paint(RED2, 0.92)
+    p.m = k.go(0.0, 0.22, -0.005).pitch(-0.18)
+    p.lathe([(0.188, 0.0), (0.195, 0.03), (0.185, 0.07), (0.12, 0.13), (0.0, 0.145)], 16)
+    for s in [-1.0f32, 1.0] { p.m = k.go(s * 0.02, 0.2, -0.19).pitch(sim.PI + 0.5).roll(s * 0.4); p.blade(0.07, 0.18, 0.3, 3) }
+    p.m = k
+}
+
+/// Limbs for the macaques; pivot at the joint, 0.34 long.
+pub fn Pen.monkey_limb(mut p: Pen) {
+    let k = p.m
+    p.paint(0x9a8157, 0.95)
+    p.limb([(0.0, 0.02, 0.0, 0.055), (0.0, -0.16, 0.01, 0.045), (0.0, -0.3, 0.0, 0.036)], 8)
+    p.paint(0x5a4336, 0.85)
+    p.orb(k, 0.0, -0.33, 0.03, 0.04, 0.03, 0.065, 8)
+}
+
+pub fn Pen.boar_body(mut p: Pen) {
+    let k = p.m
+    let hide: u32 = 0x5a4840
+    p.paint(hide, 0.95)
+    p.m = k.pitch(0.06)
+    let b = p.m
+    p.ball(0.40, 0.40, 0.62, 16, 0.12)
+    p.orb(b, 0.0, 0.1, 0.32, 0.38, 0.42, 0.36, 14)
+    p.m = b
+    p.plume(0.41, 0.41, 0.63, 260, 0.13, 0x463732, 0x7a6456, -0.6, 0.98, 41)
+    // A ridge of bristles.
+    for i in 0..26u32 {
+        let t = i.to_f32() / 25.0
+        p.m = b.go((i % 3).to_f32() * 0.03 - 0.03, 0.47 - (t - 0.72) * (t - 0.72) * 0.45, -0.5 + t * 0.95).pitch(-0.55)
+        p.paint(if i % 2 == 0 { 0x2c2422 } else { 0x8d6f56 }, 0.9)
+        p.blade(0.08, 0.2, -0.4, 3)
+    }
+    // Company plate, riveted on.
+    p.paint(0x5b616b, 0.35)
+    p.m = b.go(0.0, 0.14, -0.02)
+    p.lathe([(0.46, -0.05), (0.455, 0.06), (0.41, 0.17), (0.3, 0.27), (0.29, 0.27)], 18)
+    p.paint(RED2, 0.6)
+    p.m = b.go(0.0, 0.14, -0.02)
+    p.lathe([(0.465, -0.075), (0.475, -0.05), (0.465, -0.025)], 18)
+    p.paint(BRASS2, 0.3)
+    for i in 0..10u32 { let a = i.to_f32() * 0.628; p.orb(b, a.cos() * 0.46, 0.18, a.sin() * 0.46 - 0.02, 0.022, 0.022, 0.022, 6) }
+    p.m = b
+    p.paint(hide, 0.9)
+    p.limb([(0.0, 0.16, -0.58, 0.03), (0.04, 0.2, -0.7, 0.02), (0.0, 0.28, -0.74, 0.016), (-0.03, 0.22, -0.78, 0.022)], 6)
+    p.m = k
+}
+
+pub fn Pen.boar_head(mut p: Pen) {
+    let k = p.m
+    let hide: u32 = 0x5a4840
+    p.paint(hide, 0.95)
+    p.orb(k, 0.0, 0.0, 0.1, 0.27, 0.28, 0.3, 14)
+    p.m = k.go(0.0, 0.0, 0.08)
+    p.plume(0.28, 0.29, 0.31, 100, 0.11, 0x463732, 0x7a6456, -0.6, 0.95, 43)
+    p.m = k
+    p.paint(0x6d564b, 0.9)
+    p.limb([(0.0, -0.05, 0.28, 0.2), (0.0, -0.09, 0.45, 0.145), (0.0, -0.1, 0.56, 0.125)], 12)
+    p.paint(0xb97a70, 0.5)
+    p.m = k.go(0.0, -0.1, 0.55).pitch(1.5707964)
+    p.tube(0.13, 0.12, 0.05, 14)
+    p.paint(0x33201d, 0.8)
+    for s in [-1.0f32, 1.0] {
+        p.orb(k, s * 0.045, -0.09, 0.605, 0.022, 0.035, 0.012, 8)
+        p.paint(0xf3e7c8, 0.3)
+        p.limb([(s * 0.12, -0.17, 0.42, 0.035), (s * 0.21, -0.14, 0.5, 0.032), (s * 0.24, -0.02, 0.53, 0.022), (s * 0.22, 0.09, 0.5, 0.006)], 8)
+        p.paint(hide, 0.95)
+        p.m = k.go(s * 0.2, 0.22, 0.02).roll(s * -0.6).pitch(0.35)
+        p.ball(0.075, 0.13, 0.03, 10, 0.0)
+        p.eye(k, s * 0.17, 0.08, 0.29, 0.04, 0xd8451f, 0x463732)
+        p.paint(0x33201d, 0.8)
+    }
+    // A brass nose ring: he is, technically, an employee.
+    p.paint(BRASS2, 0.25)
+    p.m = k.go(0.0, -0.17, 0.61).pitch(0.2)
+    p.limb([(-0.04, 0.02, 0.0, 0.012), (-0.045, -0.04, 0.01, 0.012), (0.0, -0.075, 0.015, 0.012), (0.045, -0.04, 0.01, 0.012), (0.04, 0.02, 0.0, 0.012)], 6)
+    p.m = k
+}
+
+pub fn Pen.boar_leg(mut p: Pen) {
+    let k = p.m
+    p.paint(0x4c3c36, 0.95)
+    p.limb([(0.0, 0.06, 0.0, 0.13), (0.0, -0.12, 0.0, 0.085), (0.0, -0.27, 0.01, 0.06)], 8)
+    p.paint(0x2a211f, 0.6)
+    p.m = k.go(0.0, -0.36, 0.01)
+    p.tube(0.075, 0.06, 0.1, 8)
+    p.m = k
+}
+
+// ── the Nest ────────────────────────────────────────────────────────────────────────
+
+/// Old Cylindraspis, trader, about four hundred years old. Stands behind a counter; origin at the ground.
+pub fn Pen.tortoise(mut p: Pen) {
+    let k = p.m
+    let skin: u32 = 0x7d8560
+    p.paint(0x5f5338, 0.8)
+    p.m = k.go(0.0, 0.62, -0.1).pitch(-1.05)
+    let s = p.m
+    p.ball(0.52, 0.36, 0.56, 18, 0.0)
+    for i in 0..13u32 {
+        let a = i.to_f32() * 2.4
+        let q = (i.to_f32() / 13.0).sqrt() * 0.86
+        let y = (1.0 - q * q).sqrt()
+        p.m = s.go(a.cos() * q * 0.5, y * 0.345, a.sin() * q * 0.54)
+        p.paint(if i % 2 == 0 { 0x8b7446 } else { 0x9c8550 }, 0.7)
+        p.ball(0.13, 0.045, 0.13, 6, 0.0)
+        p.m = p.m.go(0.0, 0.035, 0.0)
+        p.paint(0x4d4028, 0.8)
+        p.ball(0.055, 0.02, 0.055, 6, 0.0)
+    }
+    p.m = k
+    p.paint(0xc9b684, 0.8)
+    p.orb(k, 0.0, 0.62, 0.1, 0.4, 0.5, 0.2, 14)
+    p.paint(skin, 0.9)
+    p.limb([(0.0, 0.95, 0.1, 0.15), (0.0, 1.15, 0.22, 0.11), (0.0, 1.32, 0.3, 0.115)], 10)
+    p.orb(k, 0.0, 1.4, 0.36, 0.155, 0.14, 0.19, 14)
+    p.paint(0x6a7150, 0.6)
+    p.limb([(0.0, 1.38, 0.45, 0.1), (0.0, 1.36, 0.56, 0.06)], 8)
+    for q in [-1.0f32, 1.0] {
+        p.eye(k, q * 0.11, 1.44, 0.44, 0.045, 0x4a6b3a, 0x8f9570)
+        p.paint(skin, 0.9)
+        p.limb([(q * 0.36, 0.86, 0.14, 0.1), (q * 0.46, 0.76, 0.36, 0.085), (q * 0.36, 0.98, 0.6, 0.075)], 8)
+        p.paint(BRASS2, 0.25)
+        p.m = k.go(q * 0.075, 1.4, 0.565).yaw(q * 0.35).pitch(1.5707964)
+        p.lathe([(0.055, 0.0), (0.063, 0.006), (0.055, 0.012)], 14)
+    }
+    // Shopkeeper's visor and shawl.
+    p.paint(0x2f7f63, 0.35)
+    p.m = k.go(0.0, 1.5, 0.42).pitch(0.25)
+    p.ball(0.19, 0.016, 0.16, 14, 0.0)
+    p.paint(RED2, 0.95)
+    p.m = k.go(0.0, 1.0, 0.1)
+    p.lathe([(0.34, -0.1), (0.29, 0.0), (0.17, 0.08)], 14)
+    p.m = k
+}
+
+/// Madame Rale, a red rail with a ledger and a grudge.
+pub fn Pen.rail(mut p: Pen) {
+    let k = p.m
+    let red: u32 = 0xa24a2c
+    p.paint(red, 0.9)
+    p.orb(k, 0.0, 0.62, -0.02, 0.22, 0.24, 0.3, 14)
+    p.m = k.go(0.0, 0.62, -0.02)
+    p.plume(0.225, 0.245, 0.305, 200, 0.11, 0x7a3420, 0xc06a3c, -0.9, 0.98, 51)
+    p.m = k
+    p.paint(red, 0.9)
+    p.limb([(0.0, 0.75, 0.14, 0.12), (0.0, 0.95, 0.2, 0.075), (0.0, 1.1, 0.21, 0.08)], 10)
+    p.orb(k, 0.0, 1.16, 0.23, 0.115, 0.11, 0.13, 12)
+    p.paint(0x59433a, 0.4)
+    p.limb([(0.0, 1.15, 0.31, 0.05), (0.0, 1.12, 0.48, 0.034), (0.0, 1.04, 0.64, 0.01)], 8)
+    for s in [-1.0f32, 1.0] {
+        p.eye(k, s * 0.075, 1.19, 0.3, 0.036, 0xf0c040, 0x7a3420)
+        p.paint(0x6b5a4a, 0.6)
+        p.limb([(s * 0.09, 0.45, 0.0, 0.04), (s * 0.09, 0.22, -0.04, 0.026), (s * 0.09, 0.02, 0.0, 0.024)], 6)
+        for i in 0..3u32 { p.m = k.go(s * 0.09, 0.02, 0.0).yaw((i.to_f32() - 1.0) * 0.6); p.limb([(0.0, 0.0, 0.0, 0.022), (0.0, 0.0, 0.16, 0.008)], 5) }
+    }
+    p.m = k
+    // Beret and scarf.
+    p.paint(0x26364a, 0.95)
+    p.m = k.go(0.03, 1.26, 0.19).roll(-0.25)
+    p.ball(0.15, 0.05, 0.15, 14, 0.1)
+    p.paint(0xe3c25a, 0.95)
+    p.m = k.go(0.0, 0.87, 0.18)
+    p.lathe([(0.12, -0.04), (0.14, 0.0), (0.11, 0.045)], 12)
+    p.m = k.go(0.05, 0.85, 0.3).pitch(sim.PI - 0.3)
+    p.blade(0.1, 0.3, 0.2, 3)
+    p.m = k
+}
+
+/// The solitaire who runs the workbench. She does not talk about Rodrigues.
+pub fn Pen.solitaire(mut p: Pen) {
+    let k = p.m
+    let buff: u32 = 0xc9b594
+    p.paint(buff, 0.9)
+    p.orb(k, 0.0, 0.62, 0.0, 0.27, 0.27, 0.34, 14)
+    p.m = k.go(0.0, 0.62, 0.0)
+    p.plume(0.275, 0.275, 0.345, 200, 0.12, 0x9d8763, 0xe0d2b4, -0.9, 0.98, 61)
+    p.m = k
+    p.paint(buff, 0.9)
+    p.limb([(0.0, 0.76, 0.16, 0.14), (0.0, 1.0, 0.24, 0.085), (0.0, 1.24, 0.24, 0.085)], 10)
+    p.orb(k, 0.0, 1.32, 0.26, 0.12, 0.115, 0.135, 12)
+    p.paint(0x33302e, 0.5)
+    p.limb([(0.0, 1.31, 0.34, 0.065), (0.0, 1.29, 0.45, 0.045), (0.0, 1.22, 0.5, 0.012)], 8)
+    for s in [-1.0f32, 1.0] {
+        // Welding goggles.
+        p.paint(BRASS2, 0.3)
+        p.m = k.go(s * 0.065, 1.36, 0.36).yaw(s * 0.45).pitch(1.5707964)
+        p.tube(0.055, 0.05, 0.045, 12)
+        p.m = p.m.go(0.0, 0.046, 0.0)
+        p.paint(0x2f8f7a, 0.08)
+        p.tube(0.042, 0.03, 0.01, 10)
+        p.paint(0x4a4038, 0.7)
+        p.limb([(s * 0.11, 0.42, 0.0, 0.05), (s * 0.11, 0.2, -0.03, 0.036), (s * 0.11, 0.02, 0.0, 0.032)], 6)
+        for i in 0..3u32 { p.m = k.go(s * 0.11, 0.02, 0.0).yaw((i.to_f32() - 1.0) * 0.6); p.limb([(0.0, 0.0, 0.0, 0.03), (0.0, 0.0, 0.17, 0.012)], 5) }
+    }
+    p.m = k.go(0.0, 1.36, 0.24)
+    p.paint(0x3a2c24, 0.8)
+    p.lathe([(0.12, -0.02), (0.128, 0.0), (0.12, 0.02)], 14)
+    // Leather apron.
+    p.paint(0x7a4f30, 0.8)
+    p.m = k.go(0.0, 0.4, 0.33).pitch(-0.1)
+    p.slab(-0.2, -0.08, -0.02, 0.2, 0.42, 0.02, 0.02)
+    p.m = k
+}

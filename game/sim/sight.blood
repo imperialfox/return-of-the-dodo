@@ -1,0 +1,26 @@
+/// What the player can see. The same cone drives the picture, aim assist and whether an enemy is drawn at all.
+namespace sim
+
+/// Half the dodo's field of view, radians. Eyes on the sides of the head have their uses.
+pub const VIEW_CONE: f32 = 1.12
+/// Everything this close is noticed whichever way the dodo faces.
+pub const VIEW_NEAR: f32 = 4.2
+pub const VIEW_FAR: f32 = 30.0
+
+/// Is a spot in the player's view right now?
+pub fn Sim.can_see(s: Sim, x: f32, z: f32) -> bool {
+    let d = dist(x, z, s.me.x, s.me.z)
+    if d > VIEW_FAR { return false }
+    if d > VIEW_NEAR && wrap_pi(yaw_of(x - s.me.x, z - s.me.z) - s.me.yaw).abs() > VIEW_CONE { return false }
+    s.world.sees(s.me.x, s.me.z, x, z)
+}
+
+/// Fade enemies in and out as they enter and leave view. They appear quickly and linger a moment.
+pub fn Sim.sight_tick(mut s: Sim, dt: f32) {
+    for i in 0..s.mobs.len() {
+        // A body stays where it was seen to fall.
+        let seen = s.can_see(s.mobs[i].x, s.mobs[i].z)
+        let v = s.mobs[i].shown
+        s.mobs[i].shown = if seen { minf(v + dt * 8.0, 1.0) } else if s.mobs[i].mood == .Dead && v > 0.0 { v } else { maxf(v - dt * 3.0, 0.0) }
+    }
+}

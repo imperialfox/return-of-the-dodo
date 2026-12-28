@@ -1,0 +1,182 @@
+/// Small short-lived things: smoke, sparks, feathers, tracers, rain. Purely for show; no rule reads them.
+namespace art
+
+@derive(Copy, Eq)
+pub enum Puff { Smoke, Streak, Chip, Ring, Flash, Glow, Feather }
+
+@derive(Copy)
+pub struct Bit {
+    pub kind: Puff
+    pub x: f32, pub y: f32, pub z: f32
+    pub vx: f32, pub vy: f32, pub vz: f32
+    pub life: f32, pub max: f32
+    pub size: f32, pub grow: f32
+    pub r: f32, pub g: f32, pub b: f32, pub a: f32
+    pub spin: f32, pub drag: f32, pub fall: f32
+}
+
+priv const BIT: Bit = Bit { kind: .Smoke, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, life: 1.0, max: 1.0, size: 0.2, grow: 0.0, r: 1.0, g: 1.0, b: 1.0, a: 1.0, spin: 0.0, drag: 1.0, fall: 0.0 }
+
+pub const DUST: u64 = 14
+
+priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow => 5.0, .Feather => 6.0 } }
+
+priv fn Scene.spawn(mut c: Scene, b: Bit) { if c.bits.len() < 520 { c.bits.push(Bit { max: b.life, ..b }) } }
+
+priv fn Scene.burst(mut c: Scene, base: Bit, n: u32, speed: f32, up: f32) {
+    for _i in 0..n {
+        let a = c.rng.range(0.0, sim.TAU)
+        let v = speed * c.rng.range(0.3, 1.0)
+        c.spawn(Bit { vx: base.vx + a.sin() * v, vz: base.vz + a.cos() * v, vy: up * c.rng.range(0.3, 1.0), life: base.life * c.rng.range(0.6, 1.1), size: base.size * c.rng.range(0.7, 1.3), spin: c.rng.range(0.0, 6.0), ..base })
+    }
+}
+
+priv fn Scene.light(mut c: Scene, x: f32, y: f32, z: f32, r: f32, g: f32, b: f32, reach: f32) { if c.flashes.len() < 5 { c.flashes.push(Lamp { x, y, z, r, g, b, reach, life: 1.0 }) } }
+
+/// Is something at this spot in the player's view? Unseen enemies must not give themselves away by their sparks.
+priv fn in_view(s: sim.Sim, x: f32, z: f32) -> bool { s.phase != .Raid || s.can_see(x, z) }
+
+/// Turn what just happened into something to look at.
+pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
+    let y = s.world.y(e.x, e.z)
+    let far = sim.dist(e.x, e.z, s.me.x, s.me.z)
+    match e.kind {
+        .Shot => {
+            let mine = e.a < 10.0
+            let id = if mine { e.a.to_u32() } else { e.a.to_u32() - 10 }
+            let heavy: f32 = if id == 3 { 1.7 } else if id == 5 { 1.5 } else if id == 4 { 1.15 } else { 0.85 }
+            if mine { c.recoil = 1.0; c.shake = sim.maxf(c.shake, 0.24 * heavy); c.squash = 0.6 }
+            if !in_view(s, e.x, e.z) { return }
+            let (dx, dz) = (e.b.sin(), e.b.cos())
+            let q = Bit { x: e.x + dx * 0.42, y: y + 0.72, z: e.z + dz * 0.42, ..BIT }
+            c.spawn(Bit { kind: .Flash, life: 0.055, size: 0.62 * heavy, r: 3.6, g: 2.3, b: 0.9, spin: c.rng.range(0.0, 6.0), ..q })
+            c.spawn(Bit { kind: .Streak, life: 0.05, size: 0.09 * heavy, vx: dx * 26.0, vz: dz * 26.0, r: 3.0, g: 1.9, b: 0.7, ..q })
+            for _i in 0..3u32 { let j = c.rng.range(-0.3, 0.3); c.spawn(Bit { life: c.rng.range(0.35, 0.8), size: 0.16 * heavy, grow: 0.7, vx: (e.b + j).sin() * 1.6, vz: (e.b + j).cos() * 1.6, vy: 0.5, r: 0.8, g: 0.78, b: 0.74, a: 0.34, drag: 2.5, ..q }) }
+            // The spent case.
+            if mine { c.spawn(Bit { kind: .Chip, life: 0.7, size: 0.045, vx: 0.0 - dz * 1.8, vz: dx * 1.8, vy: 2.4, r: 0.9, g: 0.62, b: 0.2, fall: 9.0, spin: 3.0, ..q }) }
+            c.light(q.x, y + 1.0, q.z, 9.0, 5.6, 2.4, 6.5)
+        }
+        .Impact => if in_view(s, e.x, e.z) {
+            let soil = Bit { x: e.x, y: y + 0.6, z: e.z, ..BIT }
+            c.burst(Bit { kind: .Streak, life: 0.16, size: 0.03, vx: e.b.sin() * 3.0, vz: e.b.cos() * 3.0, r: 2.6, g: 1.7, b: 0.7, fall: 6.0, ..soil }, 6, 3.4, 2.4)
+            c.burst(Bit { life: 0.5, size: 0.13, grow: 0.6, r: 0.66, g: 0.58, b: 0.47, a: 0.5, drag: 3.0, ..soil }, 3, 0.7, 0.8)
+            c.burst(Bit { kind: .Chip, life: 0.5, size: 0.05, vx: e.b.sin() * 1.6, vz: e.b.cos() * 1.6, r: 0.42, g: 0.32, b: 0.22, fall: 9.0, ..soil }, 4, 1.4, 2.8)
+        }
+        .HitMob | .Crit => {
+            // Stuffing, not gore: tufts of fur, buttons and paperwork.
+            let q = Bit { x: e.x, y: y + 0.7, z: e.z, vx: e.b.sin() * 2.4, vz: e.b.cos() * 2.4, ..BIT }
+            let n: u32 = if e.kind == .Crit { 12 } else { 6 }
+            c.burst(Bit { kind: .Feather, life: 0.7, size: 0.085, r: 0.55, g: 0.46, b: 0.38, drag: 2.4, fall: 3.0, ..q }, n, 1.8, 2.2)
+            c.burst(Bit { kind: .Chip, life: 0.45, size: 0.05, r: 0.62, g: 0.09, b: 0.07, fall: 8.0, ..q }, n, 1.6, 2.4)
+            if e.kind == .Crit { c.spawn(Bit { kind: .Ring, life: 0.22, size: 0.25, grow: 4.0, r: 2.2, g: 1.6, b: 0.7, vx: 0.0, vz: 0.0, ..q }) }
+        }
+        .Kill => {
+            let q = Bit { x: e.x, y: y + 0.4, z: e.z, ..BIT }
+            c.burst(Bit { life: 0.7, size: 0.3, grow: 0.9, r: 0.72, g: 0.64, b: 0.52, a: 0.4, drag: 2.6, ..q }, 7, 1.8, 0.7)
+            for _i in 0..6u32 { c.spawn(Bit { kind: .Feather, life: c.rng.range(0.9, 1.7), size: 0.13, vx: c.rng.range(-1.2, 1.2), vz: c.rng.range(-1.2, 1.2), vy: c.rng.range(1.6, 3.0), r: 0.93, g: 0.89, b: 0.78, drag: 1.8, fall: 2.4, spin: c.rng.range(0.0, 6.0), ..q }) }
+            c.shake = sim.maxf(c.shake, 0.22)
+        }
+        .Hurt => {
+            let q = Bit { x: e.x, y: y + 0.7, z: e.z, ..BIT }
+            c.burst(Bit { kind: .Feather, life: 1.3, size: 0.13, r: 0.58, g: 0.65, b: 0.75, drag: 2.2, fall: 2.0, ..q }, 5, 1.8, 2.4)
+            c.shake = sim.maxf(c.shake, sim.minf(0.3 + e.a * 0.016, 0.9))
+        }
+        .Step => {
+            if e.a == 5.0 { c.spawn(Bit { kind: .Ring, x: e.x, y: 0.05, z: e.z, life: 0.7, size: 0.18, grow: 1.4, r: 0.75, g: 0.9, b: 0.95, a: 0.6, ..BIT }) }
+            else if (e.a == 1.0 || e.a == 2.0) && e.b > 0.25 { c.burst(Bit { x: e.x, y: y + 0.08, z: e.z, life: 0.55, size: 0.12, grow: 0.5, r: 0.75, g: 0.58, b: 0.42, a: 0.34, drag: 3.0, ..BIT }, 2, 0.6, 0.6) }
+        }
+        .Rustle => for _i in 0..2u32 { c.spawn(Bit { kind: .Chip, x: e.x + c.rng.range(-0.4, 0.4), y: y + c.rng.range(0.6, 1.4), z: e.z + c.rng.range(-0.4, 0.4), life: 1.0, size: 0.07, vx: c.rng.range(-0.7, 0.7), vz: c.rng.range(-0.7, 0.7), vy: 0.6, r: 0.55, g: 0.6, b: 0.2, drag: 1.6, fall: 2.4, spin: c.rng.range(0.0, 6.0), ..BIT }) }
+        .Dodge => c.burst(Bit { x: e.x, y: y + 0.12, z: e.z, life: 0.6, size: 0.2, grow: 0.8, r: 0.8, g: 0.68, b: 0.52, a: 0.42, drag: 3.0, ..BIT }, 6, 1.4, 0.6)
+        .PeckHit => { c.shake = sim.maxf(c.shake, 0.35); c.spawn(Bit { kind: .Ring, x: e.x, y: y + 0.8, z: e.z, life: 0.2, size: 0.2, grow: 5.0, r: 2.4, g: 2.0, b: 1.2, ..BIT }) }
+        .Crash => { c.shake = sim.maxf(c.shake, if far < 14.0 { 0.6 } else { 0.0 }); c.burst(Bit { x: e.x, y: y + 0.3, z: e.z, life: 0.9, size: 0.34, grow: 1.0, r: 0.75, g: 0.66, b: 0.52, a: 0.5, drag: 2.4, ..BIT }, 10, 2.8, 1.4) }
+        .Snort => if in_view(s, e.x, e.z) { c.burst(Bit { x: e.x, y: y + 0.55, z: e.z, life: 0.5, size: 0.14, grow: 0.8, r: 0.9, g: 0.9, b: 0.9, a: 0.4, drag: 3.0, ..BIT }, 5, 1.2, 0.5) }
+        .Bell => c.spawn(Bit { kind: .Ring, x: e.x, y: y + 1.4, z: e.z, life: 1.2, size: 0.4, grow: 11.0, r: 1.6, g: 1.2, b: 0.5, a: 0.7, ..BIT })
+        .Thunder => { c.light_flash = sim.maxf(c.light_flash, e.a); c.shake = sim.maxf(c.shake, e.a * 0.3) }
+        .Healed => c.burst(Bit { kind: .Glow, x: e.x, y: y + 0.5, z: e.z, life: 0.9, size: 0.09, r: 0.5, g: 1.5, b: 0.6, drag: 1.5, ..BIT }, 9, 0.7, 1.6)
+        .Build | .Quest | .Extract => c.burst(Bit { kind: .Glow, x: e.x, y: y + 0.8, z: e.z, life: 1.2, size: 0.08, r: 2.0, g: 1.4, b: 0.5, drag: 1.4, ..BIT }, 16, 1.4, 2.4)
+        _ => {}
+    }
+}
+
+priv fn Scene.put_bit(mut c: Scene, b: Bit, ex: f32, ey: f32, ez: f32, a: f32) {
+    for v in [b.x, b.y, b.z, b.size, ex, ey, ez, kind_no(b.kind), b.r, b.g, b.b, a, b.spin, 0.0f32] { c.dust.push(v) }
+}
+
+pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha: f32, dt: f32) {
+    c.dust.clear()
+    for i in 0..c.flashes.len() { c.flashes[i].life -= dt * 16.0 }
+    c.flashes.retain({ f => f.life > 0.0 })
+    c.bits.retain({ b => b.life > dt })
+    let storm = s.storm()
+    let outside = s.world.map == 0 && s.world.inside(px, pz) < 0
+
+    // Loose leaves and seed fluff drift on the wind.
+    if s.world.map == 0 && c.rng.chance(dt * (2.2 + storm * 40.0)) {
+        let x = px + c.rng.range(-16.0, 12.0)
+        let z = pz + c.rng.range(-12.0, 9.0)
+        c.spawn(Bit { kind: if storm > 0.2 { .Chip } else { .Feather }, x, y: s.world.y(x, z) + c.rng.range(0.6, 3.2), z, vx: 1.3 + storm * 9.0, vy: 0.2, vz: 0.4 + storm * 3.0, life: c.rng.range(2.0, 4.0), size: 0.07, r: 0.72, g: 0.74, b: 0.38, fall: 0.35, drag: 0.1, spin: c.rng.range(0.0, 6.0), ..BIT })
+    }
+    // The mill still smokes; so does the Factor.
+    if s.world.map == 0 && c.rng.chance(dt * 5.0) && c.visible(49.0, -40.0, 14.0) { c.spawn(Bit { x: 49.0, y: 9.6, z: -40.0, vx: 1.2 + storm * 5.0, vy: 1.4, vz: 0.5, life: 4.0, size: 0.8, grow: 0.6, r: 0.42, g: 0.40, b: 0.40, a: 0.42, spin: c.rng.range(0.0, 6.0), drag: 0.1, ..BIT }) }
+    if s.world.map == 1 && c.rng.chance(dt * 3.0) { c.spawn(Bit { kind: .Glow, x: c.rng.range(-8.0, 8.0), y: c.rng.range(0.3, 2.2), z: c.rng.range(-5.0, 5.0), vx: 0.1, vy: 0.12, life: 3.5, size: 0.022, r: 0.9, g: 0.65, b: 0.35, a: 0.7, drag: 0.0, ..BIT }) }
+    if s.boat <= 0.0 && c.rng.chance(dt * 6.0) { c.spawn(Bit { x: -57.4 + c.rng.range(-0.4, 0.4), y: 0.6, z: -14.3 + c.rng.range(-0.4, 0.4), vy: 1.8, vx: 0.4, life: 2.4, size: 0.3, grow: 0.5, r: 0.95, g: 0.5, b: 0.2, a: 0.5, spin: c.rng.range(0.0, 6.0), drag: 0.2, ..BIT }) }
+
+    for i in 0..c.bits.len() {
+        let b = c.bits[i]
+        b.life -= dt
+        let k = sim.maxf(1.0 - b.drag * dt, 0.0)
+        b.vx *= k
+        b.vz *= k
+        b.vy = b.vy * k - b.fall * dt
+        b.x += b.vx * dt
+        b.y += b.vy * dt
+        b.z += b.vz * dt
+        b.size += b.grow * dt
+        if b.kind == .Chip || b.kind == .Feather {
+            b.spin += dt * 5.0
+            let floor = s.world.y(b.x, b.z) + 0.03
+            if b.y < floor { b.y = floor; b.vx *= 0.6; b.vz *= 0.6; b.vy = 0.0 }
+        }
+        c.bits[i] = b
+        let t = b.life / b.max
+        let a = b.a * (if b.kind == .Smoke { sim.smooth(0.0, 0.75, t) } else { sim.smooth(0.0, 0.35, t) })
+        let l: f32 = if b.kind == .Streak { 0.035 } else { 0.0 }
+        c.put_bit(b, b.x - b.vx * l, b.y - b.vy * l, b.z - b.vz * l, a)
+    }
+
+    // Rounds in flight.
+    for q in s.shots {
+        if q.owner >= 0 && !in_view(s, q.x, q.z) { continue }
+        let back = sim.minf(q.gone, 1.7)
+        let x = q.x + q.dx * q.speed * sim.TICK * (alpha - 1.0)
+        let z = q.z + q.dz * q.speed * sim.TICK * (alpha - 1.0)
+        let y = py + 0.72
+        let hot = q.owner >= 0
+        c.put_bit(Bit { kind: .Streak, x, y, z, size: 0.042, r: if hot { 3.4 } else { 3.0 }, g: if hot { 0.9 } else { 2.3 }, b: if hot { 0.5 } else { 1.1 }, ..BIT }, x - q.dx * back, y, z - q.dz * back, 0.95)
+    }
+    // An auditor's sight line, so the long shot is never a surprise.
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].kind == sim.AUDITOR && s.mobs[i].mood == .Combat && s.mobs[i].aim > 0.02 && s.mobs[i].sees {
+            let x = s.mobs[i].x
+            let z = s.mobs[i].z
+            let a = s.mobs[i].yaw
+            let d = s.world.ray(x, z, a.sin(), a.cos(), sim.dist(x, z, px, pz) + 1.5, sim.LOW, 0.0)
+            let y = s.world.y(x, z) + 0.8
+            let hot = s.mobs[i].aim
+            c.put_bit(Bit { kind: .Streak, x, y, z, size: 0.012 + hot * 0.014, r: 1.6 + hot * 2.0, g: 0.12, b: 0.08, ..BIT }, x + a.sin() * d, y, z + a.cos() * d, 0.25 + hot * 0.6)
+        }
+    }
+    // Rain, stateless: new streaks every frame read as falling water.
+    if outside || storm > 0.0 {
+        let n = (storm * 230.0).to_u32()
+        for _i in 0..n {
+            let x = c.cx + c.lead_x + c.rng.range(-15.0, 15.0)
+            let z = c.cz + c.lead_z + c.rng.range(-12.0, 9.0)
+            if s.world.inside(x, z) >= 0 { continue }
+            let y = c.rng.range(0.0, 7.0)
+            let slant = 0.25 + storm * 0.5
+            if y < 0.8 { c.put_bit(Bit { kind: .Ring, x, y: s.world.y(x, z) + 0.03, z, size: 0.05 + y * 0.12, r: 0.6, g: 0.7, b: 0.75, ..BIT }, x, y, z, 0.3) }
+            else { c.put_bit(Bit { kind: .Streak, x, y, z, size: 0.011, r: 0.55, g: 0.65, b: 0.72, ..BIT }, x - slant, y + 1.1, z - slant * 0.3, 0.32) }
+        }
+    }
+}
