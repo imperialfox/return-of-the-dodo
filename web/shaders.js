@@ -483,8 +483,8 @@ void main() {
     float r = length(vL), a = fract(atan(vL.x, -vL.y) / 6.2831853 - vF.z);
     float ring = smoothstep(0.8, -0.8, abs(r - vR.x + vF.y * 0.5) - vF.y * 0.5);
     c.a *= ring * (vF.w >= 1.0 ? 1.0 : step(a, vF.w));
-  } else if (k < 4.5) {                 // triangle, rotation y
-    vec2 p = vL / vR.xy; float d = max(-p.y - 1.0 + 0.0, abs(p.x) * 0.9 + p.y * 0.5 - 0.5); c.a *= smoothstep(0.08, -0.08, d);
+  } else if (k < 4.5) {                 // triangle pointing up, turned clockwise by y
+    vec2 p = vL / vR.xy; float d = max(p.y - 1.0, abs(p.x) * 0.9 - p.y * 0.5 - 0.5); c.a *= smoothstep(0.08, -0.08, d);
   } else if (k < 5.5) { vec4 t = texture(uMap, vT); c = vec4(t.rgb * c.rgb, t.a * c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y))); }
   if (c.a < 0.003) discard;
   o = vec4(c.rgb * c.a, c.a);

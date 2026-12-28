@@ -10,6 +10,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| The map's arrow pointed away from where the dodo faced, and the stash's scroll arrows were swapped | The interface's triangle was drawn point down, while everything that uses it takes it to point up |
 | Opening the bag, map or menu while winding up threw the tin at once | The control going dead read as letting go |
 | A very short tap on the throw control did nothing on fast screens | A press between two ticks was never passed on |
 | Pots could come to rest inside crates and other solid things, where a blast can reach nobody | Coming down on top of something was not handled |
