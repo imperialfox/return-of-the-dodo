@@ -35,6 +35,33 @@ const { open } = require('./driver.cjs');
   is(r.refused[0] === 1 && r.refused[1], 'a refused write is not tried again', r.refused); is(r.blip[0] === 2 && !r.blip[1], 'a passing fault is tried again a minute later', r.blip); is(r.gone === 3, 'only the newest 80 records are kept', r.gone); is(r.none === true, 'no database, no trouble');
   is(r.long < 300 && r.size < 200000, `a very long session starts a new record (largest ${Math.round(r.size / 1000)} KB)`, [r.long, r.size]);
   is(r.card[0] === 'bedbe' && r.card[1] === 1 && r.card[2] === 6, 'the card is asked one question at a time', r.card);
+  // Is the player in control? Real keys in the real game, with the gauge's clock run by hand.
+  const c = await open(), pg = c.page;
+  await c.step(20); await c.click(...await pg.evaluate(() => { const d = dodo.g.floats('ctl', 10, 1024).data; let i = 1; while (d[i] !== 901) i += 5; return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; })); await c.step(60);
+  const st0 = await pg.evaluate(async () => {
+    const { Gauge } = await import('./gauge.js'); const q = window.q = new Gauge(dodo, async () => null); dodo.gauge = q; q.shut = true; window.marks = []; dodo.tape = { mark: (k) => marks.push(k) };
+    window.lost = false; document.hasFocus = () => !lost; q.listen(document.getElementById('game')); window.clockT = 1000;
+    window.play = (secs, freeze) => { for (let i = 0; i < secs * 60; i++) { if (!freeze) dodo.frame(1 / 60, false); q.picture(clockT += 1000 / 60, 1); } return JSON.parse(JSON.stringify(q.doc.odd)); };
+    play(1); return dodo.state;
+  });
+  is(st0[0] === 0, 'the game is in play for the control checks', st0);
+  const play = (s, f) => pg.evaluate(([s, f]) => play(s, f), [s, f]), sense = () => pg.evaluate(() => Array.from(dodo.g.floats('sense', 12, 16).data.slice(0, 8)));
+  const clear = () => pg.evaluate(() => { q.doc.odd = []; q.on = {}; q.seen = null; });
+  const a = await sense(); await pg.keyboard.down('s'); let odd = await play(0.6); const b = await sense(); await pg.keyboard.up('s'); await play(0.5);
+  is(Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.5 && b[5] === 1 && !odd.length, 'plain walking is no trouble', [a, b, odd]);
+  await pg.keyboard.down('w'); odd = await play(12); is(odd.length === 1 && odd[0].k === 'stuck' && odd[0].for > 2.4 && odd[0].to[1] === -1, 'pushing at a wall is written down as stuck, with the place', odd);
+  odd = await play(24); is(odd.some((o) => o.k === 'held' && o.held[0] === 1 << 22), 'a key down for half a minute is written down', odd); await pg.keyboard.up('w'); await play(0.5); await clear();
+  await pg.evaluate(() => { lost = true; }); odd = await play(1); await pg.mouse.move(600, 300); await pg.mouse.down(); await pg.mouse.up(); await pg.mouse.down(); await pg.mouse.up(); odd = await play(2);
+  is(odd.length === 1 && odd[0].k === 'away' && odd[0].clicks === 2 && odd[0].for >= 2.5, 'keys going elsewhere are written down, with the clicks that did not bring them back', odd);
+  await pg.evaluate(() => { lost = false; }); const over = (await play(2))[0].for; is(over < 3.6, 'and it ends when they come back', over); await clear();
+  odd = await play(3, true); is(odd.length === 1 && odd[0].k === 'frozen', 'play that stops without a panel open is written down', odd); await play(1); await clear();
+  await c.key('Escape'); await play(1); await clear(); odd = await play(5); is(!odd.length, 'a pause is no trouble', odd); await c.key('Escape'); await play(1); await clear();
+  // A game that hears the key but does not act on it.
+  await pg.evaluate(() => { const f = dodo.g.floats.bind(dodo.g); dodo.g.floats = (n, w, k) => { const r = f(n, w, k); if (w === 12) { r.data[2] = r.data[3] = 0; r.data[4] = 1; } return r; }; });
+  odd = await play(2); is(odd.length === 1 && odd[0].k === 'deaf', 'a direction held with no answer is written down', odd);
+  const m = await pg.evaluate(() => { for (let i = 0; i < 90; i++) q.odd('x', true, 0, 1, () => ({})), delete q.on.x; const n = [q.doc.odd.length, q.doc.more]; q.broke(new Error('trap')); return { n, marks: [...new Set(marks)], broke: q.doc.broke, keys: q.keys + q.doc.lines.reduce((a, l) => a + l.keys, 0), text: JSON.stringify(q.doc).length }; });
+  is(m.n[0] === 60 && m.n[1] === 31, 'troubles kept are capped', m.n); is(m.broke === 'trap', 'a game that breaks says why', m); is(m.keys >= 4, 'presses are counted', m.keys); is(['stuck', 'held', 'away', 'frozen', 'deaf'].every((k) => m.marks.includes(k)), 'each trouble is marked for whoever records', m.marks);
+  is(await pg.evaluate(() => !!dodo.gauge) && !c.errors.length, 'no page errors while checking control', c.errors); await c.browser.close();
   is(r.dropped, 'a broken gauge is dropped and the game goes on');
   is(!g.errors.length, 'no page errors', g.errors);
   console.log(bad ? `gauge: ${bad} failed` : 'gauge: all passed'); await g.browser.close(); process.exit(bad ? 1 : 0);

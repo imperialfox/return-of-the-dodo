@@ -187,7 +187,7 @@ priv fn pour(from: [f32], mut to: [f32]) -> u32 {
     from.len().to_u32()
 }
 
-/// Copy a float array out: 0 uniforms, 1 instances, 2 particles, 3 mesh vertices, 4 lamps, 5 sight rays, 6 interface quads, 7 sounds, 8 air, 9 and 10 readouts for tests, 11 where the wiki's text box goes. Returns its true length.
+/// Copy a float array out: 0 uniforms, 1 instances, 2 particles, 3 mesh vertices, 4 lamps, 5 sight rays, 6 interface quads, 7 sounds, 8 air, 9 and 10 readouts for tests, 11 where the wiki's text box goes, 12 what the dodo is asked and does. Returns its true length.
 @export("dodo_floats")
 pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -204,6 +204,7 @@ pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
         9 => pour(a.readout(), mut out),
         10 => pour(a.controls(), mut out),
         11 => pour(a.field(), mut out),
+        12 => pour(a.sense(), mut out),
         _ => 0u32,
     }
     std.hot.box_put<App>(h, move a)
@@ -268,6 +269,22 @@ priv fn App.readout(a: App) -> Vec<f32> {
         for q in [a.sim.mobs[i].x, a.sim.mobs[i].z, a.sim.mobs[i].hp, a.sim.mobs[i].kind.to_f32(), sx, sy] { v.push(q) }
     }
     move v
+}
+
+/// Is the player in control? Where the dodo is, how fast it tries to go, which way the player pushes, health, and seconds left if down.
+priv fn App.sense(a: App) -> Vec<f32> {
+    let (x, z): (f32, f32) = match a.ui.dev {
+        .Touch => (a.pad.move_dx, a.pad.move_dy),
+        .Pad => (a.pad.lx, a.pad.ly),
+        .Mouse => {
+            let right = a.pad.key(letter('D')) || a.pad.key(K_RIGHT)
+            let left = a.pad.key(letter('A')) || a.pad.key(K_LEFT)
+            let near = a.pad.key(letter('S')) || a.pad.key(K_DOWN)
+            let far = a.pad.key(letter('W')) || a.pad.key(K_UP)
+            (if right == left { 0.0 } else if right { 1.0 } else { -1.0 }, if near == far { 0.0 } else if near { 1.0 } else { -1.0 })
+        }
+    }
+    [a.sim.me.x, a.sim.me.z, a.sim.me.vx, a.sim.me.vz, x, z, a.sim.me.hp, a.sim.down]
 }
 
 /// Every control on screen: the focused id, then id and box for each. Touch buttons are 2000 plus their number.
