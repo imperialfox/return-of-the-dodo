@@ -3,7 +3,7 @@
 namespace app
 
 pub const LAB_TALL: f32 = 660.0
-priv const STAFF: [str; 5] = ["Clerk", "Auditor", "Macaque", "Boar", "The Factor"]
+priv const STAFF: [str; 5] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor"]
 
 pub fn App.testing(a: App) -> bool { a.kept.len() > 0 }
 
@@ -50,8 +50,15 @@ pub fn App.lab_sign(mut a: App) {
     a.ui.fill(rect(x, a.ui.t + 10.0, w, size + 14.0), INK, 0.8, 11.0)
     a.ui.text(HEAD, size, x + 14.0, a.ui.t + 17.0 + size * 0.5, s, GOLD, 1.0, .Left)
     if a.sim.t > 12.0 || a.toasts.len() > 0 { return }
-    let tip = if a.ui.dev == .Touch { "The + button spawns items and enemies" } else { "${a.hint(T_MAP)} spawns items and enemies" }
-    a.ui.label(BODY, if a.ui.small { 14.0 } else { 17.0 }, a.ui.w * 0.5, a.ui.t + size + 40.0, tip, CREAM, 0.95, .Mid)
+    let ts: f32 = if a.ui.small { 14.0 } else { 17.0 }
+    let y = a.ui.t + size + 42.0
+    if a.ui.dev == .Touch { a.ui.label(BODY, ts, a.ui.w * 0.5, y, "The + button spawns items and enemies", CREAM, 0.95, .Mid); return }
+    let tip = "Spawn items and enemies"
+    let k = a.hint(T_MAP)
+    let kw = sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0)
+    let left = a.ui.w * 0.5 - (kw + 8.0 + a.ui.width(BODY, ts, tip)) * 0.5
+    let _ = a.key_cap(left, y, k)
+    a.ui.label(BODY, ts, left + kw + 8.0, y, tip, CREAM, 0.95, .Left)
 }
 
 /// Say one thing at a time: the menu has little room for more.
@@ -116,7 +123,7 @@ pub fn App.lab_panel(mut a: App) {
     let name = if it.n > 1 { "${a.sim.defs[id.to_u64()].name} x${it.n}" } else { a.sim.defs[id.to_u64()].name.clone() }
     a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, f.y + foot * 0.32, name, tint_of(a.sim.defs[id.to_u64()].rarity), 1.0, .Left)
     a.ui.text(BODY, if small { 13.0 } else { 15.0 }, x, f.y + foot * 0.70, a.stats_of(it), CREAM, 0.95, .Left)
-    let bw: f32 = if small { 92.0 } else { 120.0 }
+    let bw: f32 = if small { 104.0 } else { 120.0 }
     let bh: f32 = if small { 42.0 } else { 50.0 }
     let by = f.y + foot * 0.5 - bh * 0.5
     let word = a.sim.use_word(id)
