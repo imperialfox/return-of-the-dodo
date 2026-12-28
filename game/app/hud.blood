@@ -60,7 +60,7 @@ pub fn App.draw(mut a: App) {
     match a.screen {
         .Play => a.hud()
         .Title => a.title()
-        .Over => { a.toasts_up(a.ui.t + 60.0); a.over() }
+        .Over => { a.toasts_up(a.ui.t + 60.0, 3); a.over() }
         _ => {
             a.panels()
         }
@@ -77,9 +77,9 @@ priv fn App.turn_round(mut a: App) {
     a.ui.text(BODY, 21.0, w * 0.5, h * 0.60 + 40.0, "Dodos are wider than they are tall.", DIM, 1.0, .Mid)
 }
 
-pub fn App.toasts_up(mut a: App, y0: f32) {
+pub fn App.toasts_up(mut a: App, y0: f32, most: u64) {
     let y = y0
-    let first = if a.toasts.len() > 3 { a.toasts.len() - 3 } else { 0u64 }
+    let first = if a.toasts.len() > most { a.toasts.len() - most } else { 0u64 }
     for i in first..a.toasts.len() {
         let t = a.toasts[i].t
         let k = sim.smooth(0.0, 0.18, t) * (1.0 - sim.smooth(4.2, 5.0, t))
@@ -341,7 +341,7 @@ priv fn App.hud(mut a: App) {
     if raid { a.friends(); a.crew_state() }
     a.exit_state()
     let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
-    a.toasts_up(a.ui.t + (if raid { 54.0 } else { 20.0 }) + (if ferry { 30.0 } else { 0.0 }))
+    a.toasts_up(a.ui.t + (if raid { 54.0 } else { 20.0 }) + (if ferry { 30.0 } else { 0.0 }), 3)
     if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { let _ = a.tracker(a.ui.l + 18.0, a.ui.t + 13.0, 3) }
     if !raid && a.sim.pro.raids == 0 && a.sim.focus == .None { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, "The hatch is by the south wall. The other animals will sell, make and ask for things.", CREAM, 0.9, .Mid) }
     else if !raid && a.sim.focus == .None && a.sim.pro.errands[0].done && !a.sim.pro.made(sim.R_HULL) && !a.sim.pro.made(sim.R_GEARS) { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, SHIP_HINT, CREAM, 0.9, .Mid) }

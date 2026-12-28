@@ -204,7 +204,7 @@ pub fn App.lab_panel(mut a: App) {
         let h = a.ui.spot(3000 + id, q)
         if h.hot && a.ui.dev == .Pad { a.lab_pick = id }
         let mine = a.lab_pick == id
-        a.ui.frame(q, INK2, 1.0, 8.0, if mine { GOLD } else if h.hot { 0xffffff } else { tint_of(a.sim.defs[id.to_u64()].rarity) }, if mine || h.hot { 1.0 } else { 0.5 }, if mine { 2.4 } else { 1.4 })
+        a.ui.frame(q, INK2, CARD, 8.0, if mine { GOLD } else if h.hot { 0xffffff } else { tint_of(a.sim.defs[id.to_u64()].rarity) }, if mine || h.hot { 1.0 } else { 0.5 }, if mine { 2.4 } else { 1.4 })
         a.ui.item(q.shrink(s * 0.03), id, 1.0)
         if h.alt { a.lab_pick = id; a.lab_use(id) }
         else if h.click { if mine { a.lab_pocket(id) } else { a.lab_pick = id; a.ui.clicks.push(1) } }
@@ -214,12 +214,12 @@ pub fn App.lab_panel(mut a: App) {
     // The chosen thing.
     let id = a.lab_pick
     let f = rect(b.x, b.y + b.h - row - 8.0 - foot, b.w, foot)
-    a.ui.frame(f, 0x0b1716, 0.9, 10.0, CREAM, 0.10, 1.2)
+    a.ui.frame(f, INK, BARE, 10.0, CREAM, 0.10, 1.2)
     a.ui.item(rect(f.x + 5.0, f.y + 3.0, foot - 6.0, foot - 6.0), id, 1.0)
     let it = if sim.is_gun(id) { sim.loaded(id, 1.0) } else { sim.item(id, a.sim.defs[id.to_u64()].stack) }
     let x = f.x + foot + 8.0
     let name = if it.n > 1 { "${a.sim.defs[id.to_u64()].name} x${it.n}" } else { a.sim.defs[id.to_u64()].name.clone() }
-    a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, f.y + foot * 0.32, name, tint_of(a.sim.defs[id.to_u64()].rarity), 1.0, .Left)
+    a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, f.y + foot * 0.32, name, ink_of(a.sim.defs[id.to_u64()].rarity), 1.0, .Left)
     a.ui.text(BODY, if small { 13.0 } else { 15.0 }, x, f.y + foot * 0.70, a.stats_of(it), CREAM, 0.95, .Left)
     let bw: f32 = if small { 104.0 } else { 120.0 }
     let bh: f32 = if small { 42.0 } else { 50.0 }
