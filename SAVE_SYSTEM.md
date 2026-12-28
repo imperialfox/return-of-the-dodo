@@ -7,7 +7,7 @@ One line of text: `DODO <version> <checksum> <json>`. Made, checked and understo
 - **Loading.** Newest first. A save must pass the checksum, decode, and hold possible values (sizes, ids, positions) before anything is replaced. If the newest fails, the other is used and the player is told. If both fail, a new game starts and the damaged text is kept under `damaged`.
 - **Raids** resume where they stopped, paused.
 - **Copies.** The nest panel saves the same text as a file and loads it back.
-- **Settings** are separate, so a new game keeps them. Settings from before keys could be chosen get the usual keys, settings from before gunfire could be chosen get the recordings, and both keep everything else (`dodo_read` in `game/app/root.blood`). A new field needs the same care, or everyone's settings fall back to the defaults.
+- **Settings** are separate, so a new game keeps them. Settings from before keys could be chosen get the usual keys, settings from before gunfire could be chosen get the recordings, the same goes for music, and all keep everything else (`dodo_read` in `game/app/root.blood`). A new field needs the same care, or everyone's settings fall back to the defaults.
 - **The test room** is never saved. The real game is set aside whole while it is open, and that is what gets written if the page is hidden or closed.
 
 ## Changing the format

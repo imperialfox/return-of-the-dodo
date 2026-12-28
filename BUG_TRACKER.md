@@ -10,6 +10,8 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| Shelf boards and cabinet lids hung in the air behind the furniture, in every building with shelves | Each board was placed from the last thing standing on the shelf below |
+| On a phone map, the museum's name ran into the Culvert's | Both were written in the same gap; door names now sit beside their marks |
 | Damaged settings stopped the game every time Settings opened | Stored choices were not checked, only the lists of keys |
 | The game could stop dead on leaving through the hatch, on screens faster than 60 Hz | The hatch was still marked as in reach on the island, where it does not exist, and a picture was drawn before the next tick looked again |
 | Clearing the test room beside something dropped could stop the game | The same |
