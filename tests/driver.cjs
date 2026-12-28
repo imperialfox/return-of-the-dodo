@@ -2,7 +2,7 @@
 // Real keyboard, mouse, touch and storage events go through the browser; only time is stepped by hand.
 const { chromium } = require('playwright');
 exports.open = async (opts = {}) => {
-  const url = opts.url || 'http://localhost:8099/dist/index.html?still';
+  const url = opts.url || `http://localhost:8099/dist/index.html?still&seed=${opts.seed || process.env.SEED || 7}`;
   const browser = opts.browser || await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = opts.ctx || await browser.newContext({ viewport: opts.size || { width: 1280, height: 720 }, deviceScaleFactor: opts.dpr || 1, hasTouch: !!opts.touch, isMobile: !!opts.touch, serviceWorkers: 'block' });
   const page = await ctx.newPage(), errors = [];

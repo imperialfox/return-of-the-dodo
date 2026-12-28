@@ -2,6 +2,8 @@
 const KEYS = { Space: 36, Tab: 37, Escape: 38, Enter: 39, NumpadEnter: 39, ShiftLeft: 40, ShiftRight: 40, ControlLeft: 41, ControlRight: 41, ArrowUp: 42, ArrowDown: 43, ArrowLeft: 44, ArrowRight: 45, Backspace: 46 };
 for (let i = 0; i < 26; i++) KEYS['Key' + String.fromCharCode(65 + i)] = i;
 for (let i = 0; i < 10; i++) KEYS['Digit' + i] = 26 + i;
+// Still heard while Ctrl is held, because Ctrl creeps. Other Ctrl shortcuts stay the browser's.
+const WALK = new Set([0, 3, 18, 22, 36, 40, 42, 43, 44, 45]);
 export const FLOATS = 16 + 10 * 4, WORDS = 12;
 
 export class Input {
@@ -12,7 +14,7 @@ export class Input {
     on(window, 'keydown', (e) => {
       wake();
       const k = KEYS[e.code];
-      if (k === undefined || e.metaKey || e.altKey || (e.ctrlKey && k !== 41)) return;
+      if (k === undefined || e.metaKey || e.altKey || (e.ctrlKey && k !== 41 && !WALK.has(k))) return;
       e.preventDefault();
       if (e.repeat) return;
       this.held[k >> 5] |= 1 << (k & 31); this.hits[k >> 5] |= 1 << (k & 31);
@@ -25,7 +27,7 @@ export class Input {
     on(canvas, 'contextmenu', (e) => e.preventDefault());
     on(canvas, 'wheel', (e) => { e.preventDefault(); this.wheel += Math.sign(e.deltaY); }, { passive: false });
     const touch = (e) => {
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
       for (const t of e.changedTouches) {
         const q = this.touches.get(t.identifier);
         if (e.type === 'touchstart') this.touches.set(t.identifier, { x: t.clientX, y: t.clientY, told: false, done: false });

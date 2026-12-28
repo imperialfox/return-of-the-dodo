@@ -464,7 +464,7 @@ pub fn Sim.boar(mut s: Sim, i: u64, dt: f32) {
         s.emit(.Snort, s.mobs[i].x, s.mobs[i].z, 0.0, 0.0)
         return
     }
-    if d < 1.5 && s.mobs[i].cool <= 0.0 {
+    if d < 1.5 && s.mobs[i].cool <= 0.0 && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) {
         s.mobs[i].cool = 1.3
         s.mobs[i].hop = 1.0
         let dx = s.me.x - s.mobs[i].x
@@ -489,7 +489,7 @@ pub fn Sim.charge(mut s: Sim, i: u64, dt: f32) {
     s.mobs[i].x = q.x
     s.mobs[i].z = q.z
     s.mob_steps(i, speed * dt)
-    if s.mobs[i].load == 0 && dist(q.x, q.z, s.me.x, s.me.z) < 1.15 && s.me.dodge <= DODGE - DODGE_SAFE {
+    if s.mobs[i].load == 0 && dist(q.x, q.z, s.me.x, s.me.z) < 1.15 && s.me.dodge <= DODGE - DODGE_SAFE && s.world.sees(q.x, q.z, s.me.x, s.me.z) {
         s.mobs[i].load = 1
         s.harm(breed(BOAR).harm, "A bailiff at speed", vx, vz, false)
         s.me.vx += vx * 9.0

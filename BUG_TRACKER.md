@@ -10,6 +10,22 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| The raid went on behind the title screen, so a dodo could be shot before Carry on was pressed | Only Pause, Settings and Help stopped time |
+| Quick clicks did nothing on fast screens | A click that came and went between two ticks was never passed on |
+| Pecks, and a boar's bite, reached through walls | Reach ignored walls |
+| Changing to a smaller bag with full pockets destroyed the old bag | Room for the bag itself was not counted |
+| Splitting a stack in a half-searched container with a controller destroyed what was still hidden | Unsearched slots looked empty to the rules |
+| Changing rounds with full pockets made rounds from nothing; reloading with another kind lost the old ones | Partly fitted stacks were not undone, or not checked |
+| A dodo killed by the cyclone could still be counted as escaped, with everything lost | The exits were checked after death in the same tick |
+| Old Cylindraspis's free pistol could be sold back to him for ever | No limit; he now refuses your last gun while you are poor |
+| A ledger brought home in the gizzard did not count for its errand | Only pockets and stash were counted |
+| Rupees dragged into a pocket or the gizzard could not be put in the purse | Only containers could be tapped for them |
+| Loading a copy made in a raid left the Nest panel open while enemies moved | The panel outlived its world |
+| Hiding the page with the bag or map open neither saved nor paused | Only the plain view did |
+| Saving could stop for good after the page sat in the background | A dropped storage connection was never reopened. Known behaviour in Safari; simulated here, not seen on a phone |
+| A game that had stopped with an error was run once more, and saved, on closing | The leave handler did not check |
+| Walking keys were ignored while Ctrl was held to creep | All Ctrl combinations were left to the browser |
+| A drag at the trader left the closed-hand pointer stuck | Drags started where nothing could take them |
 | Health hidden while searching or reading the map, though the raid carries on | The bars were drawn behind the panel; the panel heading now has them |
 | Health number unreadable below about half | Dark figures on the dark, empty part of the bar |
 | "Your pockets are full" and other refusals never shown while searching in a raid | Messages were switched off with that panel open |

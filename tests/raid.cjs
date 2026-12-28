@@ -85,8 +85,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${how}
   if (touch) await finger.down(2, W - 130, H - 100);
   if (!touch && !pad) await page.mouse.down();
   let q;
-  for (let k = 0; k < 90; k++) {
+  for (let k = 0; k < 300; k++) {
     s = await read(); q = s.mobs[m.i];
+    // The seed is random, so some clerks run for cover: go after them.
+    if (k % 60 === 59 && q.hp > 0) { await warp(q.x - 3, q.z + 2); s = await read(); q = s.mobs[m.i]; }
     if (q.hp <= 0 || s.phase !== 1) break;
     const dx = q.x - s.x, dz = q.z - s.z, l = Math.hypot(dx, dz) || 1;
     if (touch) await finger.move(2, W - 130 + dx / l * 60, H - 100 + dz / l * 60);

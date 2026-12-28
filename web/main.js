@@ -24,7 +24,8 @@ class Host {
     this.input = new Input(canvas, () => this.sound.wake?.());
     this.r = new Renderer(canvas);
     bar(0.05);
-    const seed = crypto.getRandomValues(new Uint32Array(2));
+    // Tests ask for a known island; everyone else gets a new one.
+    const seed = params.has('seed') ? new Uint32Array([+params.get('seed'), 0]) : crypto.getRandomValues(new Uint32Array(2));
     this.g = await Game.load(new URL('dodo.wasm', document.baseURI), seed);
     await this.restore();
     await this.dressUp((v) => bar(0.08 + v * 0.92));
@@ -46,8 +47,10 @@ class Host {
   }
 
   watch() {
-    document.addEventListener('visibilitychange', () => { if (document.hidden && this.ready) { this.input.release(); this.frame(0.001, true); } else this.last = performance.now(); });
-    window.addEventListener('pagehide', () => { if (this.ready) this.frame(0.001, true); });
+    // A module that has trapped may hold half a change, so it is never asked to save again.
+    const leave = () => { if (this.ready && !this.g.broken) { this.input.release(); this.frame(0.001, true); } };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); else this.last = performance.now(); });
+    window.addEventListener('pagehide', leave);
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     canvas.addEventListener('webglcontextrestored', async () => { this.r = new Renderer(canvas); await this.dressUp(() => {}); this.lost = false; });
   }
