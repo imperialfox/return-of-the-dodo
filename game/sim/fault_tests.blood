@@ -934,3 +934,16 @@ test "a drawer being searched shuts when a wall comes between, and what is put d
     s.pro.pack[0] = item(X_TIN, 1)
     assert s.drop(.Pack, 0) && s.caches.len() == 3 && bag_count(s.caches[1].items, X_TIN) == 0
 }
+
+test "the way to a container ends on its own side of the wall" {
+    for map in [0u32, HIGH] {
+        let w = world_of(map)
+        let n = Nav.new()
+        for q in w.spots {
+            let way = n.route(w, w.starts[0], p2(q.x, q.z))
+            if way.len() == 0 { continue }
+            let at = way[way.len() - 1]
+            assert !parted(w, at.x, at.z, q.x, q.z)
+        }
+    }
+}

@@ -2,7 +2,7 @@
 
 | Suite | What it proves | Last run | Result |
 |---|---|---|---|
-| `blood test game/sim` | 311 rules and property tests, including 12 scripted raids, 8 random inventories, 4,800 random moves at home that may lose and make nothing, locked rooms, the test room, and up to four dodos in one raid whose copies must agree through slow post | 2026-12-28 | 311 pass |
+| `blood test game/sim` | 312 rules and property tests, including 12 scripted raids, 8 random inventories, 4,800 random moves at home that may lose and make nothing, locked rooms, the test room, and up to four dodos in one raid whose copies must agree through slow post | 2026-12-28 | 312 pass |
 | `tests/raid.cjs mouse` | Title to shop, bench, errands, hatch, a kill, looting, map, pause, extraction, home and a claimed errand, by real browser events | 2026-12-28 | 22 pass |
 | `tests/chores.cjs mouse`, `touch`, `pad` | Small jobs: none before the first escape, three for an older save, listed on a trip, kept or swapped at its end, paid, taken down | 2026-12-28 | all pass |
 | `tests/raid.cjs touch` | The same at 874 × 402 with multi-touch | 2026-12-28 | 22 pass |
