@@ -278,7 +278,8 @@ pub fn Sim.stride(mut s: Sim, i: u64, x: f32, z: f32, speed: f32, strafe: bool, 
     let slow = if s.mobs[i].flinch > 0.0 { 0.35 } else { 1.0 }
     s.mobs[i].speed = mix(s.mobs[i].speed, speed * slow, ease(8.0, dt))
     let go = minf(s.mobs[i].speed * dt, d)
-    let q = s.world.slide(p2(s.mobs[i].x, s.mobs[i].z), dx / d * go, dz / d * go, minf(breed(s.mobs[i].kind).r, 0.42))
+    // No wider than the 0.34 m the route finder allows for, or it sends them through gaps they cannot use.
+    let q = s.world.slide(p2(s.mobs[i].x, s.mobs[i].z), dx / d * go, dz / d * go, minf(breed(s.mobs[i].kind).r, 0.33))
     let m = dist(q.x, q.z, s.mobs[i].x, s.mobs[i].z)
     s.mobs[i].x = q.x
     s.mobs[i].z = q.z
@@ -465,7 +466,8 @@ pub fn Sim.mob_fire(mut s: Sim, i: u64) {
 pub fn Sim.boar(mut s: Sim, i: u64, dt: f32) {
     let b = breed(BOAR)
     let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
-    if s.mobs[i].sees && s.mobs[i].cool <= 0.0 && d < 13.0 && d > 1.8 {
+    // Not at a dodo across the water: that only ends with a bump on the bank. Go round.
+    if s.mobs[i].sees && s.mobs[i].cool <= 0.0 && d < 13.0 && d > 1.8 && s.world.dry(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z, 0.1) {
         s.turn_mood(i, .Windup)
         s.emit(.Snort, s.mobs[i].x, s.mobs[i].z, 0.0, 0.0)
         return

@@ -148,7 +148,7 @@ class Host {
 
   frame(dt, hidden) {
     const g = this.g, w = innerWidth, h = innerHeight, s = getComputedStyle(probe);
-    this.input.read(w, h, [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat), hidden, !!this.sound.tapes, !!this.sound.tunes?.list);
+    this.input.read(w, h, [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat), hidden, !!this.sound.tapes, !!this.sound.tunes?.list, this.state?.[3] === 1);
     const f = g.buf('in', FLOATS, Float32Array), k = g.buf('wd', WORDS, Uint32Array);
     const far = this.post?.delay?.();
     this.input.f.set([...this.meter.show, far ?? -1, document.hasFocus() ? 1 : 0], 56);
