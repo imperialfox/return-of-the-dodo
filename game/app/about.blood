@@ -69,6 +69,8 @@ pub fn App.facts(a: App, id: u32) -> Vec<Fact> {
     let want: Vec<Fact> = []
     let t = sim.errand_table()
     for i in 0..t.len() { if t[i].task == .Bring && t[i].what == id && a.sim.pro.errands[i].open && !a.sim.pro.errands[i].done { want.push(Fact { id, say: "Errand: ${t[i].name}", right: "${a.sim.owned(id)}/${t[i].n}", ink: LEAF }) } }
+    let c = sim.chore_table()
+    for k in 0..a.sim.pro.chores.len() { let i = a.sim.pro.pinned(k); if i >= 0 && c[i.to_u64()].duty == .Bring && c[i.to_u64()].what == id { want.push(Fact { id, say: "Small job: ${c[i.to_u64()].name}", right: "${a.sim.owned(id)}/${c[i.to_u64()].n}", ink: LEAF }) } }
     for i in 0..sim.REPAIRS.len() {
         let r = sim.REPAIRS[i]
         if a.sim.pro.lacks(i) && (r.a == id || r.b == id) { want.push(Fact { id, say: "Ship: ${sim.REPAIR_NAMES[i].lower()}", right: "${a.sim.owned(id)}/${if r.a == id { r.an } else { r.bn }}", ink: LEAF }) }
