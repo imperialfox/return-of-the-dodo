@@ -87,9 +87,11 @@ Four things can be improved, twice each.
 <!-- end -->
 
 ## The ship
-<!-- also: second clutch spaceship time machine wreck repair launch hull gearbox bell -->
+<!-- also: second clutch spaceship time machine wreck repair launch hull gearbox bell story opening intro beginning came from future tale -->
 
-The Second Clutch brought you here from a long way in the future, and lies in the room on the right, under the hole she made. The game's story is mending her, to go back for the other dodos. For now she takes two makeshift parts, and what they need can come from your stash as well as your pockets.
+The Second Clutch brought you here from a long way in the future, and lies in the room on the right, under the hole she made. The game's story is mending her, to go back for the other dodos. Choose "How you got here" at the ship to hear the opening again.
+
+For now she takes two makeshift parts, and what they need can come from your stash as well as your pockets.
 
 <!-- table: repairs -->
 | Part | From |
@@ -98,7 +100,7 @@ The Second Clutch brought you here from a long way in the future, and lies in th
 | Borrowed gearbox | 3 Mill gear, 4 Brass |
 <!-- end -->
 
-With both fitted, ring the bell. She goes back a few years and comes home once.
+You can make a part before Madame Rale asks for it; the [errand](errands.md) counts it all the same. Keep your mill gears: the workbench and the stash want some too. With both fitted, ring the bell. She makes one trip, a few years back, and the gearbox does not survive the landing.
 
 ## The hen
 <!-- also: hen egg bandage passenger rescue rescued save dodos -->

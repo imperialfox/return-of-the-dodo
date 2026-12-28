@@ -12,17 +12,80 @@ What changed, why, what else was considered, and who decided. For how the game w
 - Times are UTC.
 
 ## Where it stands
-*As of 2026-12-28 14:53, after PR 58.*
+*As of 2026-12-28 15:59, after PR 72.*
 
 - **Phase 0, research and validation:** complete, apart from what is listed as untested in [TEST_PLAN.md](TEST_PLAN.md).
 - **Phase 1, playable foundation:** every feature exists and passes scripted tests in Chromium. Not signed off (D11).
-- **Phase 2, combat depth:** everything planned in D15 is in, and since then enemies that run away, locked rooms, a second boss, weather and a hunter that follows trails (D49). Nobody has declared the phase finished.
+- **Phase 2, combat depth:** everything planned in D15 is in, and since then enemies that run away, locked rooms, a second boss, weather, a hunter that follows trails (D49) and a third boss (D55). Nobody has declared the phase finished.
 - **Also in:** a second place to raid (D45), a test room, controls the player can choose, a wiki, and recorded gunfire and music where a build has the files.
-- **Under way, not merged:** smoother friends and a relay for four players ([PR 56](https://github.com/imperialfox/return-of-the-dodo/pull/56)), and the first piece of a new story (D50).
-- **Co-op:** two players can raid together on a separate test page (D44). Ivan has, on a Mac and an iPhone: it works, but friends jittered on each other's screens.
-- **Learning from play:** the private page records speed and moments when control is lost, and can keep the last half minute when something feels wrong (D40, D46). Robots play thousands of raids to look for unfair or stuck places (D47).
+- **The new story:** its first launch is in (D50). The next ones wait until Ivan has played it.
+- **Under way, not merged:** walking with the pockets open ([PR 70](https://github.com/imperialfox/return-of-the-dodo/pull/70)), food and drink ([PR 71](https://github.com/imperialfox/return-of-the-dodo/pull/71)) and a repair to co-op ([PR 73](https://github.com/imperialfox/return-of-the-dodo/pull/73)).
+- **Co-op:** two players can raid together on a separate test page (D44). Ivan has, on a Mac and an iPhone: it works, but friends jittered on each other's screens. A fix is merged and waits for another try. Four players need a relay that is not running anywhere yet (D54).
+- **Learning from play:** the private page records speed and moments when control is lost, and can keep the last half minute when something feels wrong (D40, D46). It can also keep whole trips to watch again (D53). Robots play thousands of raids to look for unfair or stuck places (D47).
 
 ## Changes
+
+### 2026-12-28 · [PR 72](https://github.com/imperialfox/return-of-the-dodo/pull/72) · The Cartographer, and a locked map room
+Merged 15:50. Commit `1d68b28`.
+- **What.** A boss for the Ebony Highlands, a rat at the Signal Station who waves flags to call rockets down where the dodo stands. He carries the key to a locked room south of the station. See D55.
+- **Joined here, commits whole:** [PR 68](https://github.com/imperialfox/return-of-the-dodo/pull/68), below.
+- **Checked.** 196 rule and app tests, 65 browser runs, four players together, and 3,840 robot raids. Robots come home from 54 % of highlands trips and he kills few of them. Not checked: whether he is fun and fair for people, how he sounds, Safari.
+
+### 2026-12-28 · [PR 68](https://github.com/imperialfox/return-of-the-dodo/pull/68) · Unlimited ammo in the test room
+Merged 15:50, with PR 72. Commit `1d68b28`.
+- **What.** A switch that keeps every gun full, with no reloading and no wear. It is off at every visit and can never be on in a real trip.
+- **Why.** Ivan asked for it. Leaving out reloading was Claude's reading, because a long fight would otherwise still stop every few seconds.
+
+### 2026-12-28 · [PR 69](https://github.com/imperialfox/return-of-the-dodo/pull/69) · Staff pass each other in doorways
+Merged 15:36. Commit `2ced7d8`.
+- **What.** Two animals who meet in a doorway squeeze past each other and no longer push for good. A Tracker that sees the dodo across the river goes round by the bridge, and so do gunners out of range. A loop that could freeze the game now ends.
+- **Why.** The robots had seen staff walking on the spot.
+- **Ruled out.** Making one of the two wait or turn back, which leaves somebody standing in the doorway.
+- **Checked.** 3,840 robot raids before and after: places where staff were stuck fell from 16 to one.
+
+### 2026-12-28 · [PR 65](https://github.com/imperialfox/return-of-the-dodo/pull/65) · The new story, first launch
+Merged 15:27, with [PR 67](https://github.com/imperialfox/return-of-the-dodo/pull/67). Commit `8f96582`.
+- **What.** Four short pages tell a new dodo how it got here. The wrecked time ship, the Second Clutch, lies in the Nest and takes a patched hull and a borrowed gearbox. Her first launch brings home a hen and her egg, and the hen packs a bandage before every trip. Three new errands. Saves become version 5.
+- **Why.** Ivan said yes to this launch only, and wants the story kept easy to change. See D50.
+- **Ruled out.** A place for the ship in the save, and new items for her parts. Both are hard to take back, so progress is read from the errands.
+- **Checked.** 179 rule tests, and real saves of versions 1 to 4. Not checked: nobody has played it, and what the parts cost is a guess.
+
+### 2026-12-28 · [PR 64](https://github.com/imperialfox/return-of-the-dodo/pull/64) · Zoom in and out
+Merged 15:27, with [PR 67](https://github.com/imperialfox/return-of-the-dodo/pull/67). Commit `8f96582`.
+- **What.** The camera moves a little nearer or further, by a pinch, two fingers, the wheel or the controller. The wheel no longer swaps guns.
+- **Why.** Ivan asked for it. See D52.
+- **Checked.** 55 browser runs. Not tried on a real trackpad, iPhone or controller.
+
+### 2026-12-28 · [PR 61](https://github.com/imperialfox/return-of-the-dodo/pull/61) · Whole trips to watch, kept moments and a balance record
+Merged 15:17, with [PR 66](https://github.com/imperialfox/return-of-the-dodo/pull/66). Commit `2e337fb`.
+- **What.** The last twelve trips can be watched from start to finish, and eight moments kept to go back to. How each trip ended is noted for judging balance. The test room can jump to any place or boss, set the weather and slow time.
+- **Why.** The second half of the play-testing tools Ivan picked. See D53.
+- **Not checked.** The real page's database, Safari, a real phone or controller.
+
+### 2026-12-28 · [PR 56](https://github.com/imperialfox/return-of-the-dodo/pull/56) · Smoother friends, a bad connection on purpose, and a relay for four
+Merged 15:17, with [PR 66](https://github.com/imperialfox/return-of-the-dodo/pull/66). Commit `2e337fb`.
+- **What.** Friends and animals glide to where they belong and no longer jump. A switch on a private page makes the connection bad. Four can play through a relay once it has somewhere to run, and a player who drops out can come back. More dodos meet more staff and find more.
+- **Why.** Ivan saw players jitter in the first try on a Mac and an iPhone, asked for the bad connection switch, and wants up to four. See D54.
+- **Cause of the jitter.** The game that started first ran ahead of its news and guessed everything, and corrections were drawn at once.
+- **Ruled out.** Showing friends a fixed moment late, which is smooth but makes every shot near them look wrong.
+- **Checked.** Solo raids play out exactly as before, and four players over the relay on one machine. Not checked: the relay on the internet, Safari.
+- **Found since.** Two players who waited more than about six seconds before setting out were each counted as gone, and their raids drifted apart. Tries before 15:56 may have been spoiled by this. The repair is [PR 73](https://github.com/imperialfox/return-of-the-dodo/pull/73).
+
+### 2026-12-28 · [PR 63](https://github.com/imperialfox/return-of-the-dodo/pull/63) · Two highlands lines in the wiki put right
+Merged 15:17, with [PR 66](https://github.com/imperialfox/return-of-the-dodo/pull/66). Commit `2e337fb`. The guards at the road bridge and the Ford, after PR 62 moved them.
+
+### 2026-12-28 · [PR 62](https://github.com/imperialfox/return-of-the-dodo/pull/62) · A fairer first half minute in the highlands
+Merged 15:05. Commit `116b882`.
+- **What.** Staff near the two western starts moved further in or were thinned.
+- **Why.** Robots lost 23 % of raids within 30 seconds from those two starts, against 4 to 11 % on the coast. Nobody can learn from a death before they have looked about.
+- **Result.** 13 % and 10 %, over 1,920 raids each. As many get home as before, within the margin, so the danger moved and did not go away.
+- **Ruled out.** Moving only the macaques: the deaths moved to the tea house, or the bridge guard did the same.
+
+### 2026-12-28 · [PR 60](https://github.com/imperialfox/return-of-the-dodo/pull/60) · The wiki explains Trackers and lost controls
+Merged 15:05, with PR 62. Commit `116b882`. How to lose a Tracker, what to do when the controls stop, and 13 more questions for the search.
+
+### 2026-12-28 · [PR 59](https://github.com/imperialfox/return-of-the-dodo/pull/59) · Changelog update
+Merged 14:55. Commit `4bf94b0`. Logged PRs 42 to 58 and decisions D44 to D51.
 
 ### 2026-12-28 · [PR 58](https://github.com/imperialfox/return-of-the-dodo/pull/58) · The Tracker, and four changes joined with it
 Merged 14:52. Commit `a1274eb`.
@@ -425,13 +488,19 @@ The records go to the private page's own database, because that needs no other s
 After PR 34, more speed could only come from drawing less. *Also offered:* half the pixels, for about twice the speed and softer grass; or the plainest picture, for about 3.7 times. Claude recommended keeping it sharp, because the Mac can already draw a picture in the time a 120 Hz screen allows. The game still softens the picture by itself when pictures come late.
 
 **D46. A report is a still of the raid and everything pressed after it.** 2026-12-28 14:10, the tools chosen by Ivan; the form was Claude's.
-The same raid and the same presses always give the same result (D8), so a report can be played back exactly in the version that made it. *Ruled out:* video, which is larger and cannot be stepped through or tested against; and recording from the start of a raid, because a long one would have to be played through to reach the moment. Only the owner's play is kept. In a shared raid a report holds the note and nothing a friend did.
+The same raid and the same presses always give the same result (D8), so a report can be played back exactly in the version that made it. *Ruled out:* video, which is larger and cannot be stepped through or tested against; and recording from the start of a raid, because a long one would have to be played through to reach the moment. *Added to by D53,* which gets round that. Only the owner's play is kept. In a shared raid a report holds the note and nothing a friend did.
 
 **D47. The robots play by the rules, not by the screen.** 2026-12-28 14:11, asked for by Ivan; the form was Claude's.
 Playing straight against the rules gives about 60 raids a second, where a browser gives one in minutes. The robots know only what a player would see, react late and aim unsteadily, in three skills. Those skills are guesses, so comparing two versions says more than any single percentage.
 
 **D51. Better aim is worked out before the rules hear of it.** 2026-12-28 14:21, asked for by Ivan; the form was Claude's.
 The rules still hear only "aim here, move there, shoot" (D8), so shared raids and saves need no change.
+
+**D53. Whole trips can be watched, with a still of the raid every minute.** 2026-12-28, chosen by Ivan from a list; the form was Claude's. Built in PR 61.
+The stills are what can be jumped to, and they put a recording right when the rules have changed since it was made. *Ruled out:* refusing recordings from another version, because the game changes several times a day; and asking "are you sure" before going back to a kept moment, because where you are is kept first. Recordings stay on the device, and only what a trip came to goes to the page's database. All of it is for the owner's own play. Anyone else going back to a kept moment would lose the sting of losing.
+
+**D54. Four players meet through a relay that knows nothing of the game.** 2026-12-28, Claude. Built in PR 56, not running anywhere yet.
+It passes messages on in one order, which settles where somebody who dropped out had stopped. *Ruled out:* players connecting to each other directly, which fails on some home networks and leaves that unsettled. A silent friend is let go after six seconds, so nobody waits without end. Each extra dodo brings about a third more staff, and bosses take half as much again. Those numbers are Claude's, untested by people.
 
 ### What the game is
 
@@ -490,7 +559,7 @@ Animals go for the nearest dodo they can see. Bullets do not hurt friends, but p
 It lies there for 30 seconds, and a friend can help it up in 4. If nobody is left standing, the trip is over for all. *Ruled out:* dying at once, which leaves one friend watching for the rest of the raid. Alone, nothing changes. Players pick a dodo name from a list, so nobody types and no real name is sent. Messages go through the page's own live room for now; a relay of the game's own is planned for friends, and needs an account of Ivan's.
 
 **D45. The second place shares every rule with the first.** 2026-12-28, Claude.
-Only the ground differs, so there is one set of rules to test, and leaving costs noise, weight or money in both. The river offers a choice the coast does not: the short way over a guarded bridge or the long way round. *Ruled out:* new kinds of ways out, which would have to be learned twice; and locking the highlands at first, which would hide them from someone who only wants to look. They have no boss and no locked rooms yet, so the coast keeps its own reasons to go.
+Only the ground differs, so there is one set of rules to test, and leaving costs noise, weight or money in both. The river offers a choice the coast does not: the short way over a guarded bridge or the long way round. *Ruled out:* new kinds of ways out, which would have to be learned twice; and locking the highlands at first, which would hide them from someone who only wants to look. They had no boss and no locked rooms at first, so that the coast kept its own reasons to go. *Changed by D55.*
 
 **D48. The dodo is designed for the camera above it.** 2026-12-28 14:13, asked for by Ivan; the design was Claude's.
 The work went where the camera looks: back, crown, beak and tail. The scarf carries each player's colour, because colouring the whole body would have lost the blue-grey dodo. The detail is in the models and not in how pixels are drawn, because pixels are the main cost on Ivan's Mac.
@@ -498,8 +567,14 @@ The work went where the camera looks: back, crown, beak and tail. The scarf carr
 **D49. The Tracker is lost by water, not by hiding.** 2026-12-28, Claude.
 Everyone else can be shaken off by standing still behind something, and the highlands should ask for another answer. No mark is left in water or heavy rain, and the river was already there. The player is told when a trail is picked up and what helps, because a hunter that cannot be seen would otherwise only be unfair. It is a mongoose because real ones were brought to Mauritius to catch rats.
 
-**D50. A new story: a time ship to rebuild, and dodos to save.** 2026-12-28 14:37 to 14:51. The idea is Ivan's; the draft is Claude's. Not in the game yet.
-The dodo comes from the future to undo the extinction, and its ship breaks up on the way. In Ivan's telling the Dutch of the future, feeling guilty, grow an egg from a museum bone. Bosses hold the parts that cannot be made, and scrap patches the rest. Ivan chose a mixed ending: small launches that each save a few dodos, then one last launch that saves them all. *Also considered:* one launch for everybody, or only small ones; and a family that survived in secret. Claude proposed building only the first launch, to be played before the rest. Ivan likes the direction and does not want it fixed, so words, parts and rewards are to stay easy to change. It will change D4, whose certificate leaves the main plot, and loosen the rule that no real people are named.
+**D50. A new story: a time ship to rebuild, and dodos to save.** 2026-12-28 14:37 to 14:51. The idea is Ivan's; the draft is Claude's. The first launch is built (PR 65). A direction, not settled.
+The dodo comes from the future to undo the extinction, and its ship breaks up on the way. In Ivan's telling the Dutch of the future, feeling guilty, grow an egg from a museum bone. Bosses hold the parts that cannot be made, and scrap patches the rest. Ivan chose a mixed ending: small launches that each save a few dodos, then one last launch that saves them all. *Also considered:* one launch for everybody, or only small ones; and a family that survived in secret. Claude proposed building only the first launch, to be played before the rest. Ivan likes the direction and does not want it fixed, so words, parts and rewards are to stay easy to change. It changes D4: mending the ship is now the main goal, and the certificate is a side joke. The [world bible](WORLD_BIBLE.md) now allows the Dutch of the far future, never as enemies. The ship's name, the prices, the rewards and what the hen does are Claude's choices, not confirmed by Ivan.
+
+**D52. The wheel and two fingers zoom, and no longer swap guns.** 2026-12-28 15:01, zooming asked for by Ivan; the rest was Claude's. Built in PR 64.
+A browser cannot tell a mouse wheel from two fingers on a trackpad, so one of the two jobs had to go, and other keys and buttons still swap. Only the picture changes: zooming out shows more ground but no hidden animals, which keeps it fair and keeps shared raids identical. The limits are gentle because animals further away are hard to make out on a phone.
+
+**D55. The highlands get a boss who makes the dodo move.** 2026-12-28, Claude. Built in PR 72.
+There was no reason to go deep into the highlands. The coast's two bosses are fought up close, so the Cartographer strikes from afar, and roofs get a use. Rings on the ground and two seconds of warning are there because a shell nobody sees coming is not a fair death. He was first called the Surveyor General, and was renamed because the story draft has a Surveyor of its own.
 
 ## Open questions
 - **How does it run on an iPhone?** The main mobile target. Ivan has tried the co-op test pages on one, and no speed has been read from it. Ivan's first recordings elsewhere show a steady 60 pictures a second ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
@@ -511,7 +586,10 @@ The dodo comes from the future to undo the extinction, and its ship breaks up on
 - **What do people ask the wiki?** Its search was taught with questions Claude thought of. Real ones will differ.
 - **Can the dodo's gun be seen from play distance?** [ART_DIRECTION.md](ART_DIRECTION.md) still lists it as hard to see.
 - **Do the ammunition tints work for people who see colours differently?** Not tried.
-- **Are the highlands and the Tracker fair?** In an early run robots got home from 63 % of raids there and 56 % on the coast, before the Tracker came. No person has reported.
+- **Are the highlands, the Tracker and the Cartographer fair?** Robots get home from 54 % of trips there since the Cartographer came. No person has reported.
 - **Will friends join at a public address?** Four players need the game and a relay outside the private page, and a free account of Ivan's. Claude recommended it at 14:39; no answer is recorded yet.
-- **Is the jitter between players gone?** Ivan saw it on a Mac and an iPhone. A fix is on the test page and in PR 56, and has not been reported on.
+- **Is the jitter between players gone?** Ivan saw it on a Mac and an iPhone. The fix is merged and on the test page, and has not been reported on.
 - **What took control away on Ivan's Mac?** Several causes were found and mended. None is proven to be the one.
+- **Is the first launch worth playing for?** The costs and rewards are guesses, and the next launches wait for Ivan's answer.
+- **Is the zoom right?** Its speed and limits have not been reported on.
+- **Which other game modes, if any?** Ivan has asked for ideas to be written down: rounds of enemies, a duel, and escorting the hen. None is approved to build.

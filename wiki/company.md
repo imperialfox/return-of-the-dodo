@@ -58,7 +58,7 @@ A very large boar in a top hat, who walks the yard outside the pay office on abo
 He leaves the paymaster's key, 180 rupees or more, two ducats, a Company plate and rum.
 
 ## The Cartographer
-<!-- also: cartographer general flags rockets rocket shells shelling bombs falling from the sky semaphore signal highlands third map maker -->
+<!-- also: boss cartographer general flags rockets rocket shells shelling bombs falling from the sky semaphore signal highlands third map maker -->
 
 A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlands](highlands.md) on about two trips in three. He has 300 health and light armour. When he sees you he raises two flags, waves for a second, and the station sends three rockets, or five once he is below half health. The red rings show where they come down. The first lands where you were heading, two seconds after his flags come down.
 
