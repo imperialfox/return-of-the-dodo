@@ -1,7 +1,7 @@
 # The Nest
 <!-- also: base home hideout hub cellar -->
 
-Your cellar, and what is left of your ship. Nothing can hurt you here, and time stands still outside.
+A hollow in the earth under an old cellar hatch, with what is left of your ship. Nothing can hurt you here, and time stands still outside.
 
 ## Up the hatch
 <!-- also: hatch kit kits loadout loadouts preset presets outfit set aside equip quickly prepare pack ready warnings fix trip menu -->
@@ -156,9 +156,9 @@ The workbench has a third page for longer work. Leave something there, go on a t
 <!-- end -->
 
 ## Improving the Nest
-<!-- also: upgrade upgrades improve level better expand -->
+<!-- also: upgrade upgrades improve level better expand hut earth dirt floor thatch palm rug rugs decorate look grander home house -->
 
-Four things can be improved, twice each.
+Four things can be improved, twice each, at the workbench. Improving the Nest itself also changes how it looks. It begins as a scrape in the ground, with ferns looking in over the banks. Level 1 turns it into a hut of driftwood, woven palm and thatch, with rugs. Level 2 adds another rug by the trader, and glass floats and shells on a line. In a shared Nest everyone sees the Nest of whoever is in charge of the party.
 
 <!-- table: upgrades -->
 | Improvement | Rupees | Materials | What you get |

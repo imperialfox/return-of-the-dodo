@@ -40,7 +40,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Items show why to keep them | "Wanted for" and "Needed to" notes | Built | |
 | Useful friction, not busywork | Search takes time; take all, store all, sort | Tested | Browser |
 | Status always readable | Health, wind, load, clock, rounds, bleeding; health also in the heading of pockets and map, which do not stop the raid | Tested | Browser screens, `design.cjs` pictures |
-| Safe place feels different | Lamplit Nest with its own music | Built | Music unheard |
+| Safe place feels different | Lamplit Nest with its own music, which grows from a scrape in the earth to an island hut as it is improved | Built (`tests/home.cjs`) | Music unheard; level 2 only adds to the hut until there is a grander stage |
 | Difficulty as a contract | Three levels, chosen each trip | Built | Untuned |
 | Strong silhouettes, clear ground | See ART_DIRECTION.md | Built | Screens reviewed |
 | A hero who reads at once whatever it wears | The dodo's plumage, eyes, scarf, springs and gun, rules 11 to 14 | Built | Seen at play distance in five sets of gear, still, walking, running, turning, aiming, firing, dead and in all four rolls, and four in one raid |

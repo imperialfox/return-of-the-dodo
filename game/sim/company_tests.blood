@@ -56,3 +56,16 @@ test "nonsense from another machine is not believed" {
     g.told([1, 2])
     assert g.me.x.abs() < 9.0
 }
+
+test "a friend can tell how far the Nest is improved, whatever else is said with it" {
+    let s = Sim.new(4)
+    for n in 0..3u32 {
+        s.pro.levels[3] = n
+        assert home_stage(s.looks()[8]) == n
+        assert home_stage(s.looks()[8] + 31) == n
+    }
+    // An old copy says nothing about it, and nonsense is still a stage there is.
+    assert home_stage(31) == 0
+    assert home_stage(-3000) == 0
+    assert home_stage(2147483647) == 2
+}

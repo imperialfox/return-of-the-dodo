@@ -234,6 +234,8 @@ pub fn model(id: u32) -> Mesh {
 pub fn world_mesh(w: sim.World, piece: u32) -> Mesh {
     if piece == 0 { return ground(w) }
     if piece == 1 { return sea(w) }
+    // The Nest is built three ways: see nest.blood.
+    if w.map == 1 { return if piece >= M_HOME && piece < M_HOME + STAGES { home_of(w, piece - M_HOME) } else { Mesh { v: [], i: [] } } }
     let i = ((piece - 2) / 3).to_u64()
     if i >= w.buildings.len() { return Mesh { v: [], i: [] } }
     building(w, i, (piece - 2) % 3)
