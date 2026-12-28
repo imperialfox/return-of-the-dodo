@@ -87,7 +87,7 @@ pub struct Exit { pub kind: u32, pub x: f32, pub z: f32, pub r: f32 }
 pub struct Station { pub kind: u32, pub x: f32, pub z: f32 }
 
 pub struct World {
-    /// 0 is the island, 1 is the hideout.
+    /// 0 is the island, 1 is the hideout, 2 is the test room.
     pub map: u32
     pub solids: Vec<Solid>
     pub props: Vec<Prop>
@@ -139,14 +139,14 @@ pub fn cliff(x: f32, z: f32) -> f32 {
 pub fn World.on_jetty(w: World, x: f32, z: f32) -> bool { w.jetty.has(x, z) }
 
 pub fn World.walkable(w: World, x: f32, z: f32) -> bool {
-    if w.map == 1 { return x.abs() < 30.0 && z.abs() < 30.0 }
+    if w.map != 0 { return x.abs() < 30.0 && z.abs() < 30.0 }
     if w.jetty.has(x, z) { return true }
     shore(x, z) > -0.9 && cliff(x, z) > 0.6 && x > -63.0 && z < 63.0
 }
 
 /// Height of the ground.
 pub fn World.y(w: World, x: f32, z: f32) -> f32 {
-    if w.map == 1 { return 0.0 }
+    if w.map != 0 { return 0.0 }
     if w.jetty.has(x, z) { return 0.42 }
     let s = shore(x, z)
     let c = cliff(x, z)
@@ -197,7 +197,7 @@ pub fn World.inside(w: World, x: f32, z: f32) -> i32 {
 
 /// 0 grass, 1 dirt, 2 sand, 3 hard floor, 4 cane litter, 5 shallow water, 6 planks.
 pub fn World.surface(w: World, x: f32, z: f32) -> u32 {
-    if w.map == 1 { return 3 }
+    if w.map != 0 { return 3 }
     if w.jetty.has(x, z) { return 6 }
     let s = shore(x, z)
     if s < 0.6 { return 5 }
@@ -785,3 +785,36 @@ pub fn nest() -> World {
     w.index()
     move w
 }
+
+/// The test room: one long cellar with cover at every height, for trying things out.
+pub fn lab() -> World {
+    let w = blank(LAB)
+    w.house(-14.0, -10.0, 3.0, 4, "############################", "############################", "####################", "####################")
+    // A side room, so there is a corner to be hunted round.
+    w.wall(6.0, -10.0, false, "###DD###")
+    w.wall(6.0, -2.0, true, "########")
+    w.square(.Sandbag, -4.6, 2.6, 0, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, 3.4, 2.6, 0, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, -9.6, -2.2, 1, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, 0.6, -5.6, 0, 1.2, 0.4, 0.9)
+    w.square(.CrateStack, -6.0, -5.4, 0, 0.6, 0.6, 1.6)
+    w.square(.CrateStack, -4.7, -5.4, 0, 0.6, 0.6, 1.6)
+    w.square(.CrateStack, 9.6, 2.6, 0, 0.6, 0.6, 1.6)
+    w.square(.Shelf, -12.6, 5.0, 1, 1.6, 0.4, 1.9)
+    w.round(.Barrel, -0.8, -1.0, 0.0, 1.0, 0.38, 0.95)
+    w.round(.Barrel, 10.4, 6.8, 0.7, 1.0, 0.38, 0.95)
+    w.round(.Barrel, 11.2, 7.2, 1.9, 1.0, 0.38, 0.95)
+    w.round(.Lamp, -8.0, 7.6, 0.0, 1.0, 0.12, 3.0)
+    w.round(.Lamp, 7.6, -0.6, 0.0, 1.0, 0.12, 3.0)
+    w.spot(0, -11.4, -8.8, 0, 1)
+    w.spot(1, 12.8, -8.6, 0, 2)
+    w.spot(3, 10.0, -9.0, 0, 3)
+    w.starts.push(p2(0.0, 7.0))
+    w.index()
+    move w
+}
+
+pub const LAB: u32 = 2
+
+/// A place by its number.
+pub fn world_of(map: u32) -> World { if map == 0 { island() } else if map == LAB { lab() } else { nest() } }

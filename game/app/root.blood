@@ -10,7 +10,7 @@ pub fn dodo_mesh(h: u64, id: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
     a.mesh = if id < art.M_WORLD { art.model(id) } else {
         let map = (id - art.M_WORLD) / 50
-        let w = if map == 0 { sim.island() } else { sim.nest() }
+        let w = sim.world_of(map)
         art.world_mesh(w, (id - art.M_WORLD) % 50)
     }
     let n = a.mesh.v.len().to_u32()
@@ -51,7 +51,7 @@ pub fn dodo_font(h: u64, table: [f32]) -> u32 {
 @export("dodo_write")
 pub fn dodo_write(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let text = if what == 0 { a.sim.save_text() } else { std.json.encode(a.set) }
+    let text = if what == 0 { a.keepsake() } else { std.json.encode(a.set) }
     a.bytes.clear()
     for i in 0..text.len() { a.bytes.push(text.byte(i)) }
     let n = a.bytes.len().to_u32()
@@ -67,6 +67,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
     let text: str = std.text.from_utf8_lossy(data)
     if what == 0 {
         ok = 1
+        // A copy belongs to the real dodo, never to the one in the test room.
+        a.leave_lab()
         a.sim.load_text(text) catch { _ => { ok = 0 } }
         if ok == 1 {
             a.has_save = true
@@ -169,7 +171,7 @@ priv fn App.pointer(a: App) -> u32 {
 }
 
 priv fn screen_no(s: Screen) -> u32 {
-    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Keys => 13 }
+    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14 }
 }
 
 @export("dodo_bytes")

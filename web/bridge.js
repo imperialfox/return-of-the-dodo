@@ -70,7 +70,7 @@ export class Game {
     const v = (n, T) => this.buf(n, 1, T).view;
     const f = v('frame', Float32Array).subarray(0, 96);
     const home = f[59] > 0.5;
-    return { inst: v('inst', Float32Array), instCount: inst.n, dust: v('dust', Float32Array), dustCount: dust.n, lamps: v('lamps', Float32Array), lampCount: Math.min(lamps.n, 64), rays: v('rays', Float32Array).subarray(0, 256), frame: f, runs: v('runs', Uint32Array), runCount: runs.n, home, world: home ? 250 : 200 };
+    return { inst: v('inst', Float32Array), instCount: inst.n, dust: v('dust', Float32Array), dustCount: dust.n, lamps: v('lamps', Float32Array), lampCount: Math.min(lamps.n, 64), rays: v('rays', Float32Array).subarray(0, 256), frame: f, runs: v('runs', Uint32Array), runCount: runs.n, home, world: 200 + 50 * Math.round(f[59]) };
   }
 }
 
@@ -81,6 +81,7 @@ export async function furnish(game, r, note = async () => {}) {
   for (let i = 100; i < 164; i++) ids.push(i); // one per item, with room for more: numbers without a model come back empty
   for (let i = 250; i < 256; i++) ids.push(i);
   for (let i = 200; i < 230; i++) ids.push(i);
+  for (let i = 300; i < 305; i++) ids.push(i); // the test room
   const total = ids.length + 2;
   let done = 0;
   for (const id of ids) {
