@@ -7,7 +7,7 @@
 3. **Light tells the story.** The Nest is lamplight on dark. Outside is low sun, a cool shadow, and a cyclone that turns everything violet. A shower greys the sun and wets the ground, and mist takes the sun away and closes in, but neither goes violet: that colour means leave.
 4. **What you cannot see is dark, not hidden.** You keep the ground and lose the people.
 5. **Interface:** ink green panels, cream text, gold for choice, leaf for good, red for harm. Lilita One for titles and numbers, Barlow Semi Condensed for reading.
-6. **Health is never hidden while the raid is running.** Any panel that does not stop time (pockets, searching, the map) carries the heart and its bar in its heading.
+6. **Health is never hidden while the raid is running.** Any panel that does not stop time (pockets, searching, the map) leaves the health corner, the clock and every warning on show (`App.live_hud`).
 7. **One name for one thing.** What you carry is in your *pockets*; what adds pockets is a *bag*; things on the ground are *dropped goods*. Places keep their accents: Belle Misère.
 8. **An area that does something is drawn over that area, for as long as it does it.** Chilli is a dull red haze, fire is bright gold, so the two never pass for each other.
 9. **Keys look like keys.** On the raid screen, a prompt naming a key or a controller button uses the cream cap, never plain small text. Sentences in panels may name them in words.
@@ -16,6 +16,8 @@
 12. **Each dodo's scarf is the colour of the name over it** (`DYES` in `game/art/poses.blood`, `COATS` in `game/app/party.blood`). A dodo playing alone wears the first, marigold.
 13. **Loose things swing.** Tail, crest and scarf hang on springs driven by how the dodo moves, turns and shoots. The gun and the body's place never do, so nothing that swings can mislead an aim.
 14. **The dodo's gun is larger than life and carried to its right**, clear of the beak. Flash and tracer leave from the end of the barrel, and the round is on its true line within five metres.
+
+15. **What does not stop the raid does not hide it.** The pockets, a search and the map are separate panes round the edge (`Ui.pane`), nothing dims behind them, and the dodo stays in sight in the middle. How solid a pane is says how much it matters: the chosen thing 74%, pockets and what is searched 66%, what is worn 52%, errands no pane at all. The gizzard is apart, in gold. Text on them is cream, never the dim grey, which is lost over sand. Panels that stop the raid stay solid sheets.
 
 ## Pipeline
 Every model is written as shapes in Blood (`game/art`) and built at load; colour and roughness are per vertex, texture detail comes from generated noise in the shader. Item icons are photographs of the item models. Sounds are synthesised in `web/audio.js`. Gunfire can also be a recording for each of the five guns; Settings has the choice, and recordings are the default where a build has them. Music works the same way: El Choclo is the theme (title and Nest), Tchaikovsky's Symphony No. 5 is the quiet island, his Piano Concerto No. 1 a fight, Swan Lake the cyclone, and the little swans a safe return. The choice of piece is `App.tune` in `game/app/state.blood`.

@@ -11,7 +11,7 @@ pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, C
 const DEEDS: [Deed; 12] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon]
 const AREAS: [Area; 5] = [.Pack, .Worn, .Gizzard, .Stash, .Cache]
 
-/// `a` and `i` say which slot it is about. `b` and `j` say where to, which part of a gun, or which medicine.
+/// `a` and `i` say which slot it is about. `b` and `j` say where to, which part of a gun, or which medicine or food.
 @derive(Copy, Eq)
 pub struct Order { pub deed: Deed, pub a: Area, pub i: u64, pub b: Area, pub j: u64 }
 
@@ -33,7 +33,7 @@ pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
         .TakeAll => { s.take_all(); true }
         .Mend => {
             let id = o.j.to_u32()
-            if id >= ITEM_COUNT || s.defs[o.j].kind != .Med || bag_count(s.pro.pack, id) == 0 { return false }
+            if id >= ITEM_COUNT || s.defs[o.j].kind != .Med && s.defs[o.j].kind != .Food || bag_count(s.pro.pack, id) == 0 { return false }
             s.use_med(id)
             true
         }

@@ -57,6 +57,8 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 - Dodos can hurt each other: bullets, beaks, powder and burning rum. "PvP together" in Settings turns it off for trips you start. Whoever is in charge of the trip decides for everyone.
 - A dodo out of health lies there for 30 seconds. A friend can stand close, press Search and stay for 4 seconds to help it up. If nobody is left standing, the trip is over for all.
 - Each dodo wears a scarf in its own colour, the same as the name over it.
+- With more dodos there are more staff and more to find, and bosses take half as much again to beat.
+- A friend who falls silent for six seconds is let go, and the trip goes on without them.
 - The game does not pause for anyone in a shared trip.
 
 ## The test room

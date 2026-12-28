@@ -6,7 +6,7 @@ Prices are what the trader asks for one. The trader pays a little over half of t
 ## Taking and dropping
 <!-- also: pick up grab drop stuff loot search open drop throw away get rid put down discard take all -->
 
-Stand by a crate, a body or a bag and press Search. Take what you want, or press "Take all". To drop something on a trip, open your pockets, choose it and press "Drop", or drag it out of the panel. It stays where it fell until the trip ends.
+Stand by a crate, a body or a bag and press Search. Take what you want, or press "Take all". To drop something on a trip, open your pockets, choose it and press "Drop", or drag it on to open ground. It stays where it fell until the trip ends.
 
 ## What the colours mean
 <!-- also: colour color colours colors rarity rare uncommon common border edge purple blue gold yellow grey tint background -->
@@ -22,6 +22,26 @@ The edge of the square says how rare a thing is: grey is common, blue uncommon, 
 | Bandage | 12 health | 1.7 s | Stops bleeding | 0.1 kg | 25 | Trader from the start; any workbench: 2 Sacking; found |
 | Aloe poultice | 55 health | 3 s | Stops bleeding | 0.4 kg | 90 | Trader after 1 escape; found |
 | Rum tonic | 8 health | 1.4 s | Fills your wind | 0.5 kg | 70 | Trader after 1 escape; found |
+<!-- end -->
+
+## Food and drink
+<!-- also: hungry hunger thirst thirsty eat eating drinking peckish meal starve starving fed easy wind -->
+
+Eating and drinking help, and you can ignore both. Choose something in your pockets on a trip and press "Eat" or "Drink", or press Mend while you are unhurt.
+
+- **A drink** makes wind easy for a while: running costs a third less, and wind comes back faster.
+- **A meal** gives health back slowly. It does not stop bleeding, and waits until the bleeding is over.
+- **Peckish**: after 6 minutes on a trip without either, your wind comes back a little slower until you have something. That is all. Nobody starves here.
+
+A second helping is refused while the first still has more than half its time to run. A rum tonic counts as a drink for being peckish. Every container at the [Tea House](highlands.md) with room in it holds a flask of tea.
+
+<!-- table: food -->
+| What | About it | Does | Weight | Price | Where |
+|---|---|---|---|---|---|
+| Flask of tea | Vanilla, two sugars. You could outrun your own obituary. | Easy wind for 120 seconds | 0.4 kg | 35 | Trader from the start; any workbench: Vanilla pods; found |
+| Green coconut | A drink that comes in its own helmet. | Easy wind for 60 seconds | 0.9 kg | 20 | Found |
+| Dholl puri | Flatbread and split peas, wrapped in a Company memo. | 30 health over 75 seconds | 0.3 kg | 40 | Trader from the start; found |
+| Chilli cakes | Fried this morning. Which morning is not recorded. | 12 health over 30 seconds | 0.1 kg | 14 | Trader after 1 escape; found |
 <!-- end -->
 
 ## Things to throw
