@@ -3,7 +3,7 @@
 namespace app
 
 pub const LAB_TALL: f32 = 660.0
-priv const STAFF: [str; 6] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor", "Chief Bailiff"]
+priv const STAFF: [str; 7] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor", "Chief Bailiff", "Tracker"]
 
 pub fn App.testing(a: App) -> bool { a.kept.len() > 0 && !a.watching() }
 
@@ -123,8 +123,8 @@ priv fn App.lab_travel(mut a: App, b: Box) {
     // Named places, then whoever is in charge there.
     let names: Vec<str> = []
     for n in a.lab_places { names.push(n.clone()) }
-    let bosses: u64 = if a.lab_map == 0 { 2 } else { 0 }
-    if bosses == 2 { names.push("The Factor"); names.push("The Chief Bailiff") }
+    let bosses: u64 = if a.lab_map == 0 { 2 } else { 1 }
+    if bosses == 2 { names.push("The Factor"); names.push("The Chief Bailiff") } else { names.push("A Tracker") }
     let cols: u64 = 4
     let lines = (names.len() + cols - 1) / cols
     let cw = (b.w + gap) / cols.to_f32() - gap
@@ -133,7 +133,7 @@ priv fn App.lab_travel(mut a: App, b: Box) {
     for i in 0..names.len() {
         let boss = i >= names.len() - bosses
         if a.ui.button(3150 + i.to_u32(), rect(b.x + (i % cols).to_f32() * (cw + gap), y + (i / cols).to_f32() * (ch + gap), cw, ch), names[i], if boss { RED } else { INK2 }, true) {
-            let who: u32 = if !boss { 0 } else if i == names.len() - 1 { sim.CHIEF } else { sim.FACTOR }
+            let who: u32 = if !boss { 0 } else if bosses == 1 { sim.TRACKER } else if i == names.len() - 1 { sim.CHIEF } else { sim.FACTOR }
             a.sim.visit(a.lab_map, if boss { 0u64 } else { i }, who)
             let speed = a.lab_time
             a.settle(.Play)
@@ -229,16 +229,16 @@ pub fn App.lab_panel(mut a: App) {
     if a.ui.dev != .Pad && word.len() > 0 { if a.ui.button(3101, rect(f.x + f.w - bw * 2.0 - 16.0, by, bw, bh), word, LEAF, true) { a.lab_use(id); if a.screen != .Lab { return } } }
 
     // Company, and the way to be rid of it.
-    let cw = (b.w - 6.0 * 7.0) / 8.0
+    let cw = (b.w - 6.0 * 8.0) / 9.0
     let y = b.y + b.h - row
-    for k in 0..6u32 {
+    for k in 0..7u32 {
         if a.ui.button(3110 + k, rect(b.x + k.to_f32() * (cw + 6.0), y, cw, row), "+ ${STAFF[k.to_u64()]}", INK2, true) {
             a.toasts.clear()
             if a.sim.summon(k) { let c = a.sim.living(); a.report("${STAFF[k.to_u64()]} let in, $c in the room") }
         }
     }
-    if a.ui.button(3120, rect(b.x + 6.0 * (cw + 6.0), y, cw, row), "Clear room", RED, true) { a.sim.dismiss(); a.report("Room cleared") }
-    if a.ui.button(3121, rect(b.x + 7.0 * (cw + 6.0), y, cw, row), "Empty pockets", RED, true) { a.sim.turn_out(); a.report("Pockets emptied") }
+    if a.ui.button(3120, rect(b.x + 7.0 * (cw + 6.0), y, cw, row), "Clear room", RED, true) { a.sim.dismiss(); a.report("Room cleared") }
+    if a.ui.button(3121, rect(b.x + 8.0 * (cw + 6.0), y, cw, row), "Empty pockets", RED, true) { a.sim.turn_out(); a.report("Pockets emptied") }
     // The clock is stopped, so nothing else will pass these sounds on.
     a.hear()
 }

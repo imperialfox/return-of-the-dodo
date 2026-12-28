@@ -30,6 +30,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Melee and stealth | Peck, decisive from behind | Tested | Sim test |
 | Boss with a way to read him | The Factor | Tested | `tests/coast.cjs boss`; fairness needs people |
 | A second boss who asks for something else | The Chief Bailiff: use the ground, not only bullets | Tested | `tests/chief.cjs`, `chief_tests.blood`; fairness needs people |
+| Enemies that belong to a place | The Tracker hunts by scent, in the highlands only | Tested | `tests/tracker.cjs`, `tracker_tests.blood`; fairness needs people |
 | Weather that changes how a raid is played | Clear, showers, mist, wind, with a forecast | Tested | `weather_tests.blood`, `tests/weather.cjs`; not heard by anyone |
 | Base upgrades open options | Four lines, two steps each | Tested | Sim test |
 | Quests teach the game | Eleven errands in order | Tested in part | First claimed in browser |
@@ -39,6 +40,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Safe place feels different | Lamplit Nest with its own music | Built | Music unheard |
 | Difficulty as a contract | Three levels, chosen each trip | Built | Untuned |
 | Strong silhouettes, clear ground | See ART_DIRECTION.md | Built | Screens reviewed |
+| A hero who reads at once whatever it wears | The dodo's plumage, eyes, scarf, springs and gun, rules 11 to 14 | Built | Seen at play distance in five sets of gear, still, running, rolling, aiming, firing and dead, and four in one raid |
 | Responsive controls and feedback | Fixed step, held presses, shake, hit marks | Tested in part | Feel needs people |
 | Controller support | Every screen and action | Tested | Simulated controller |
 | Phone play | Twin thumbs, large buttons, safe areas | Tested in part | Not on a phone |

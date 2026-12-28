@@ -1,0 +1,170 @@
+/// The Tracker: a mongoose on the Company's payroll, met only in the highlands. Its eyes are poor and it does not need
+/// them. It runs along the marks a dodo leaves by walking, and wading or heavy rain is what shakes it off.
+namespace sim
+
+/// One place where a dodo put its feet.
+@derive(Copy, std.Json)
+pub struct Scent { pub x: f32, pub z: f32, pub t: f32, pub who: u32 }
+
+/// How far a nose reaches from one mark to the next, how long a mark lasts, and how far apart they fall.
+pub const NOSE: f32 = 3.6
+pub const SCENT_LIFE: f32 = 45.0
+const SCENT_GAP: f32 = 1.5
+/// A shared raid copies all of this many times a second, so the oldest go first.
+const SCENTS: u64 = 240
+/// How long it casts about where a trail ends, and how long it then leaves trails alone.
+const CAST: f32 = 2.6
+const BORED: f32 = 8.0
+const POUNCE: f32 = 0.4
+
+/// Is this ground that keeps a mark?
+fn Sim.holds_scent(s: Sim, x: f32, z: f32) -> bool {
+    s.world.surface(x, z) != 5 && (s.rain() < 0.5 || s.world.inside(x, z) >= 0)
+}
+
+/// Marks fall, fade and wash away. Nothing is kept while nobody is there to smell it.
+pub fn Sim.scent_tick(mut s: Sim) {
+    let noses = false
+    for m in s.mobs { if m.kind == TRACKER && m.mood != .Dead { noses = true } }
+    if !noses { s.scents.clear(); return }
+    if s.ticks % 15 == 0 {
+        let n: u64 = 0
+        for k in 0..s.scents.len() {
+            let q = s.scents[k]
+            if s.t - q.t > SCENT_LIFE || !s.holds_scent(q.x, q.z) || s.peppered(q.x, q.z) { continue }
+            s.scents[n] = q
+            n += 1
+        }
+        s.scents.truncate(n)
+    }
+    for i in 0..s.crew() {
+        if !s.up(i) { continue }
+        let p = s.spot(i)
+        let near = false
+        let k = s.scents.len()
+        while k > 0 {
+            k -= 1
+            if s.scents[k].who == i.to_u32() { near = dist(p.x, p.z, s.scents[k].x, s.scents[k].z) < SCENT_GAP; break }
+        }
+        if near || !s.holds_scent(p.x, p.z) { continue }
+        if s.scents.len() >= SCENTS {
+            let spare = SCENTS / 8
+            for n in spare..s.scents.len() { s.scents[n - spare] = s.scents[n] }
+            s.scents.truncate(SCENTS - spare)
+        }
+        s.scents.push(Scent { x: p.x, z: p.z, t: s.t, who: i.to_u32() })
+    }
+}
+
+fn Sim.peppered(s: Sim, x: f32, z: f32) -> bool {
+    for q in s.patches { if q.what == PEPPER && dist(x, z, q.x, q.z) < q.r { return true } }
+    false
+}
+
+/// The freshest mark within reach that was left after `than`, or -1. Water in between hides it.
+pub fn Sim.sniff(s: Sim, x: f32, z: f32, than: f32) -> i64 {
+    let k = s.scents.len()
+    while k > 0 {
+        k -= 1
+        let q = s.scents[k]
+        if q.t <= than { return -1 }
+        if dist(x, z, q.x, q.z) > NOSE || !s.world.touches(x, z, q.x, q.z) { continue }
+        let dry = true
+        for j in 1..4u32 { let f = j.to_f32() * 0.25; if s.world.surface(mix(x, q.x, f), mix(z, q.z, f)) == 5 { dry = false } }
+        if dry { return k.to_i64() }
+    }
+    -1
+}
+
+/// At its post: has it crossed a trail? Answers true if it has set off along one.
+pub fn Sim.takes_scent(mut s: Sim, i: u64) -> bool {
+    if s.mobs[i].cool > 0.0 || (s.ticks + i) % 8 != 0 { return false }
+    let k = s.sniff(s.mobs[i].x, s.mobs[i].z, -1.0)
+    if k < 0 { return false }
+    let q = s.scents[k.to_u64()]
+    s.turn_mood(i, .Investigate)
+    s.mobs[i].side = q.t
+    s.mobs[i].hop = 0.6
+    s.head_for(i, q.x, q.z)
+    s.emit(.Notice, s.mobs[i].x, s.mobs[i].z, TRACKER.to_f32(), 0.0)
+    // Whoever left it is told, wherever they have got to.
+    let was = s.at
+    s.sit(q.who.to_u64())
+    s.say("Something has picked up your trail. Water hides it.")
+    s.sit(was)
+    true
+}
+
+/// Nose down: from mark to fresher mark, at a pace that only a running dodo beats. `side` is the age of the last one.
+pub fn Sim.nose(mut s: Sim, i: u64, dt: f32) {
+    let b = breed(TRACKER)
+    s.lower(i, dt)
+    if s.mobs[i].flinch > 0.0 { s.halt(i, dt); return }
+    let k = s.sniff(s.mobs[i].x, s.mobs[i].z, s.mobs[i].side)
+    if k >= 0 {
+        let q = s.scents[k.to_u64()]
+        s.mobs[i].side = q.t
+        s.head_for(i, q.x, q.z)
+        s.mobs[i].t = 0.0
+    }
+    if s.mobs[i].going && s.mobs[i].t < 14.0 {
+        if s.travel(i, b.run * 0.74, dt) { s.mobs[i].going = false; s.mobs[i].t = 0.0 }
+        return
+    }
+    // The trail stops here. Look for the rest of it, then go home in a temper.
+    s.halt(i, dt)
+    s.mobs[i].yaw = wrap_pi(s.mobs[i].yaw + (s.mobs[i].t * 4.0).sin() * dt * 3.4)
+    if s.mobs[i].t > CAST { s.give_up(i); s.mobs[i].cool = BORED }
+}
+
+/// In plain sight: circle out of reach, crouch, leap. The crouch is the warning, and a good hit spoils it.
+pub fn Sim.tracker(mut s: Sim, i: u64, dt: f32) {
+    let b = breed(TRACKER)
+    s.lower(i, dt)
+    if !s.mobs[i].sees && s.mobs[i].held == 0.0 {
+        // Out of sight is not out of smell.
+        let lx = s.mobs[i].lx
+        let lz = s.mobs[i].lz
+        s.turn_mood(i, .Investigate)
+        s.mobs[i].notice = 0.6
+        s.mobs[i].side = s.t - 8.0
+        s.head_for(i, lx, lz)
+        return
+    }
+    let x = s.mobs[i].x
+    let z = s.mobs[i].z
+    let d = dist(x, z, s.me.x, s.me.z)
+    if s.mobs[i].side.abs() != 1.0 { s.mobs[i].side = if s.rng.chance(0.5) { 1.0 } else { -1.0 } }
+    if s.mobs[i].cool <= 0.0 && s.mobs[i].flinch <= 0.0 && s.mobs[i].sees && d < b.far {
+        s.turn_mood(i, .Windup)
+        s.emit(.Snort, x, z, 2.0, 0.0)
+        return
+    }
+    if s.mobs[i].cool <= 0.0 { let _ = s.stride(i, s.me.x, s.me.z, b.run, false, dt); return }
+    let a = yaw_of(x - s.me.x, z - s.me.z) + s.mobs[i].side * 0.7
+    if s.stride(i, s.me.x + a.sin() * 4.4, s.me.z + a.cos() * 4.4, b.run * 0.85, false, dt) < 0.004 { s.mobs[i].side = 0.0 - s.mobs[i].side }
+}
+
+/// The leap itself, straight at where the dodo was when it sprang.
+pub fn Sim.pounce(mut s: Sim, i: u64, dt: f32) {
+    let vx = s.mobs[i].gx
+    let vz = s.mobs[i].gz
+    let speed: f32 = 9.5
+    if s.mobs[i].t <= dt * 1.5 { s.mobs[i].hop = 1.0 }
+    s.mobs[i].speed = speed
+    let q = s.world.slide(p2(s.mobs[i].x, s.mobs[i].z), vx * speed * dt, vz * speed * dt, 0.3)
+    let along = (q.x - s.mobs[i].x) * vx + (q.z - s.mobs[i].z) * vz
+    s.mobs[i].x = q.x
+    s.mobs[i].z = q.z
+    s.nearest(q.x, q.z)
+    if s.mobs[i].load == 0 && dist(q.x, q.z, s.me.x, s.me.z) < 0.85 && s.me.dodge <= DODGE - DODGE_SAFE && s.world.sees(q.x, q.z, s.me.x, s.me.z) {
+        s.mobs[i].load = 1
+        s.harm(breed(TRACKER).harm, "A Tracker's teeth", vx, vz, false)
+        if s.phase != .Raid && s.seats.len() == 0 { return }
+    }
+    if s.mobs[i].t > POUNCE || s.mobs[i].load == 1 || along < speed * dt * 0.35 {
+        s.turn_mood(i, .Combat)
+        s.mobs[i].cool = breed(TRACKER).pause
+        if s.rng.chance(0.4) { s.mobs[i].side = 0.0 - s.mobs[i].side }
+    }
+}

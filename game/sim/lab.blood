@@ -173,6 +173,8 @@ pub fn Sim.visit(mut s: Sim, map: u32, spot: u64, boss: u32) {
     s.open = -1
     s.focus = .None
     s.shots.clear()
+    // Nobody walked here, so there is no trail to follow.
+    s.scents.clear()
     let a = s.world.zones[if spot < s.world.zones.len() { spot } else { 0u64 }].area
     let (x, z) = ((a.x0 + a.x1) * 0.5, (a.z0 + a.z1) * 0.5)
     if boss != 0 {
@@ -180,7 +182,7 @@ pub fn Sim.visit(mut s: Sim, map: u32, spot: u64, boss: u32) {
         for i in 0..s.mobs.len() { if s.mobs[i].kind == boss && s.mobs[i].mood != .Dead { at = i } }
         if at == s.mobs.len() {
             // Not at work today, or already dealt with: another is sent for.
-            let (bx, bz) = if boss == CHIEF { (CHIEF_AT.x, CHIEF_AT.z) } else { s.post_of(4) }
+            let (bx, bz) = if boss == CHIEF { (CHIEF_AT.x, CHIEF_AT.z) } else { s.post_of(if boss == TRACKER { 6 } else { 4 }) }
             let p = s.clear_spot(bx, bz)
             s.add_mob(boss, p.x, p.z, bx, bz, 5.0, 99)
         }

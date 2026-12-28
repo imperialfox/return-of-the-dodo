@@ -1,0 +1,749 @@
+/// A robot dodo in a raid. It turns what a person could see and hear into an `Intent`, and nothing else:
+/// no looking through walls, a delay before it reacts, and an unsteady wing.
+/// It does know the map, as somebody who has been before would.
+namespace bots
+
+/// How good a player is.
+@derive(Copy)
+pub struct Hands {
+    /// Ticks between seeing something and doing something about it.
+    pub lag: u32
+    /// How far off the aim wanders, radians.
+    pub shake: f32
+    /// Ticks between two moves in a bag.
+    pub fumble: u32
+    /// Chance of getting out of the way of a warning that has been noticed.
+    pub dodges: f32
+}
+
+/// What to call them, in the same order.
+pub const NAMES: [str; 3] = ["new", "steady", "sharp"]
+pub const HANDS: [Hands; 3] = [
+    Hands { lag: 30, shake: 0.085, fumble: 24, dodges: 0.35 },
+    Hands { lag: 19, shake: 0.045, fumble: 15, dodges: 0.65 },
+    Hands { lag: 13, shake: 0.022, fumble: 10, dodges: 0.9 },
+]
+
+/// What the robot remembers about one animal.
+@derive(Copy)
+pub struct Memo {
+    pub x: f32
+    pub z: f32
+    /// Raid time it was last seen, or -1.
+    pub at: f32
+    /// Ticks in view without a break.
+    pub seen: u32
+    /// Whether this warning has already been answered.
+    pub answered: bool
+}
+
+@derive(Copy, Eq)
+pub enum Aim { Cache, Door, Exit }
+
+/// Somewhere to go, and which one it is.
+@derive(Copy)
+pub struct Goal { pub what: Aim, pub i: u64, pub x: f32, pub z: f32 }
+
+/// Something about the island that got in the way.
+pub struct Snag { pub kind: str, pub x: f32, pub z: f32, pub gx: f32, pub gz: f32, pub t: f32 }
+
+pub struct Brain {
+    pub hands: Hands
+    /// 0 leaves with anything at all, 1 stays for everything.
+    pub greed: f32
+    /// The good container this one came for, passing by anything that is not on the way; or -1 to take what is nearest.
+    pub prize: i64
+    pub rng: sim.Rng
+    pub memos: Vec<Memo>
+    /// Containers dealt with, by number.
+    pub done: Vec<bool>
+    pub goal: Option<Goal>
+    pub leaving: bool
+    /// Why it decided to go home.
+    pub why: str
+    pub snags: Vec<Snag>
+    /// Worth of what was picked up, containers opened, and how many of those held nothing.
+    pub found: u32
+    pub opened: u32
+    pub bare: u32
+    pub hurt: u32
+    /// Each container that stood there from the start: its number, and what it held when opened.
+    pub held: Vec<(u64, u32)>
+    /// Goals given up because something was in the way.
+    pub shut: Vec<bool>
+    priv nav: sim.Nav
+    priv path: Vec<sim.P2>
+    priv step: u64
+    priv replan: u32
+    priv wait: u32
+    /// Where it was a while ago, to notice standing still, and ticks spent pushing.
+    priv ox: f32
+    priv oz: f32
+    priv push: u32
+    /// Ticks left of blundering sideways to get free.
+    priv loose: u32
+    priv lx: f32
+    priv lz: f32
+    priv wobble: f32
+    priv want_wobble: f32
+    priv strafe: f32
+    priv turn_in: u32
+    priv hide: Option<sim.P2>
+    priv hide_for: u32
+    priv toss: u32
+    priv tx: f32
+    priv tz: f32
+    priv next_toss: f32
+    priv look: f32
+    priv look_for: u32
+    priv shot_wait: u32
+}
+
+pub fn Brain.new(seed: u64, hands: Hands, greed: f32, deep: bool, s: sim.Sim) -> Brain {
+    let rng = sim.Rng.new(seed ^ 0xB07)
+    let good: Vec<u64> = []
+    for i in 0..s.world.spots.len() { if s.world.spots[i].tier >= 2 { good.push(i) } }
+    let prize: i64 = if deep && good.len() > 0 { good[rng.pick(good.len())].to_i64() } else { -1 }
+    Brain {
+        hands, greed, prize, rng, memos: [], done: Vec.filled<bool>(s.caches.len(), false), goal: .None,
+        leaving: false, why: "", snags: [], found: 0, opened: 0, bare: 0, hurt: 0, held: [], shut: Vec.filled<bool>(8, false),
+        nav: sim.Nav.new(), path: [], step: 0, replan: 0, wait: 0, ox: s.me.x, oz: s.me.z, push: 0, loose: 0, lx: 0.0, lz: 0.0,
+        wobble: 0.0, want_wobble: 0.0, strafe: 1.0, turn_in: 40, hide: .None, hide_for: 0, toss: 0, tx: 0.0, tz: 0.0, next_toss: 0.0,
+        look: 0.0, look_for: 0, shot_wait: 0,
+    }
+}
+
+// ── noticing ────────────────────────────────────────────────────────────────────────────────────
+
+pub fn Brain.notice(mut b: Brain, s: sim.Sim) {
+    while b.memos.len() < s.mobs.len() { b.memos.push(Memo { x: 0.0, z: 0.0, at: -1.0, seen: 0, answered: false }) }
+    while b.done.len() < s.caches.len() { b.done.push(false) }
+    for i in 0..s.mobs.len() {
+        let m = b.memos[i]
+        if s.mobs[i].mood != .Dead && s.mobs[i].shown > 0.5 {
+            m.seen += 1
+            if m.seen >= b.hands.lag { m.x = s.mobs[i].x; m.z = s.mobs[i].z; m.at = s.t }
+        } else {
+            m.seen = 0
+            m.answered = false
+            if s.mobs[i].mood == .Dead && s.mobs[i].shown > 0.5 { m.at = -1.0 }
+        }
+        b.memos[i] = m
+    }
+    for e in s.events {
+        if e.kind == .Hurt {
+            b.hurt += 1
+            // Turn to where it came from.
+            b.look = sim.wrap_pi(e.b + sim.PI)
+            b.look_for = 50
+        }
+    }
+}
+
+priv fn Brain.knows(b: Brain, i: u64) -> bool { b.memos[i].seen >= b.hands.lag }
+
+priv fn angry(m: sim.Mood) -> bool { m == .Combat || m == .Windup || m == .Charge }
+
+/// How many animals are thought to be about near a spot.
+priv fn Brain.crowd(b: Brain, x: f32, z: f32, r: f32, t: f32) -> u32 {
+    let n: u32 = 0
+    for m in b.memos { if m.at >= 0.0 && t - m.at < 60.0 && sim.dist(m.x, m.z, x, z) < r { n += 1 } }
+    n
+}
+
+/// The animal that matters most just now, or -1.
+pub fn Brain.foe(b: Brain, s: sim.Sim) -> i64 {
+    let best: f32 = 999.0
+    let who: i64 = -1
+    for i in 0..s.mobs.len() {
+        if !b.knows(i) || s.mobs[i].mood == .Dead { continue }
+        let d = sim.dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+        let k = d - (if angry(s.mobs[i].mood) { 12.0 } else { 0.0 }) - (if s.mobs[i].aim > 0.4 { 3.0 } else { 0.0 }) + (if s.mobs[i].mood == .Flee { 8.0 } else { 0.0 })
+        if k < best { best = k; who = i.to_i64() }
+    }
+    who
+}
+
+// ── supplies ────────────────────────────────────────────────────────────────────────────────────
+
+pub fn rounds(s: sim.Sim, slot: u64) -> u32 {
+    let it = s.pro.worn[slot]
+    if !sim.is_gun(it.id) { return 0 }
+    let n = it.load
+    let cal = sim.gun_of(it.id).cal
+    for q in s.pro.pack { if q.id != 0 && s.defs[q.id.to_u64()].kind == .Ammo && s.defs[q.id.to_u64()].a == cal { n += q.n } }
+    n
+}
+
+pub fn cures(s: sim.Sim) -> u32 { sim.bag_count(s.pro.pack, sim.M_BAND) + sim.bag_count(s.pro.pack, sim.M_POULT) }
+
+/// Worth of everything in a bag, as the trader sees it. Papers for an errand are worth the errand.
+pub fn worth(s: sim.Sim, it: sim.Item) -> u32 {
+    if it.id == 0 { return 0 }
+    if s.defs[it.id.to_u64()].kind == .Quest { return 600 }
+    if it.id == sim.CASH { return it.n }
+    sim.sale_value(s.defs, it)
+}
+
+pub fn carried(s: sim.Sim) -> u32 {
+    let n: u32 = 0
+    for it in s.pro.pack { n += worth(s, it) }
+    for it in s.pro.worn { n += worth(s, it) }
+    for it in s.pro.gizzard { n += worth(s, it) }
+    n
+}
+
+// ── deciding ────────────────────────────────────────────────────────────────────────────────────
+
+priv fn Brain.go_home(mut b: Brain, why: str) {
+    if b.leaving { return }
+    b.leaving = true
+    b.why = why.clone()
+    b.goal = .None
+}
+
+/// Is it time to leave?
+priv fn Brain.weigh_up(mut b: Brain, s: sim.Sim) {
+    if b.leaving { return }
+    let gaps: u32 = 0
+    for it in s.pro.pack { if it.id == 0 { gaps += 1 } }
+    if s.t > 300.0 + 240.0 * b.greed { b.go_home("time"); return }
+    if rounds(s, 0) + rounds(s, 1) < 5 { b.go_home("no rounds"); return }
+    if s.me.hp < 45.0 && cures(s) == 0 { b.go_home("hurt"); return }
+    // Nobody who came for the strongbox goes home happy with spoons.
+    if b.prize < 0 && b.found.to_f32() > 250.0 + 2400.0 * b.greed { b.go_home("enough"); return }
+    if gaps == 0 || s.burden() > 0.9 { b.go_home("full") }
+}
+
+priv fn Brain.choose(mut b: Brain, s: sim.Sim) {
+    let best: f32 = -1.0
+    let pick: Option<Goal> = .None
+    if b.leaving {
+        for i in 0..s.world.exits.len() {
+            let e = s.world.exits[i]
+            if b.shut[i] { continue }
+            if e.kind == 1 && s.burden() > 0.5 { continue }
+            if e.kind == 2 && !s.paid && s.pro.cash < sim.FARE { continue }
+            let d = sim.dist(e.x, e.z, s.me.x, s.me.z) + (if e.kind == 0 { 35.0 } else if e.kind == 2 { 15.0 } else { 0.0 }) + b.crowd(e.x, e.z, 12.0, s.t).to_f32() * 12.0
+            let k = 1000.0 - d
+            if k > best { best = k; pick = .Some(Goal { what: .Exit, i, x: e.x, z: e.z }) }
+        }
+        // Every way tried: start over.
+        if best < 0.0 { b.shut = Vec.filled<bool>(8, false) }
+        b.goal = pick
+        return
+    }
+    if b.prize >= 0 && b.done[b.prize.to_u64()] { b.prize = -1 }
+    if b.prize >= 0 {
+        let c = s.caches[b.prize.to_u64()]
+        best = 0.0
+        pick = .Some(Goal { what: .Cache, i: b.prize.to_u64(), x: c.x, z: c.z })
+    }
+    for i in 0..s.caches.len() {
+        if b.done[i] { continue }
+        let c = s.caches[i]
+        let d = sim.dist(c.x, c.z, s.me.x, s.me.z)
+        // Bodies and dropped things are only known once near.
+        if c.kind >= 5 && c.kind != 6 && d > 14.0 { continue }
+        if behind_door(s, c.x, c.z) || b.prize >= 0 && d > 9.0 { continue }
+        let good: f32 = if c.kind == 6 { 60.0 } else if c.kind == 5 { 30.0 } else if c.kind == 7 { 12.0 } else if c.kind == 3 { 34.0 } else if c.kind == 4 { 18.0 } else { 14.0 }
+        let k = good / (8.0 + d) / (1.0 + b.crowd(c.x, c.z, 11.0, s.t).to_f32() * 0.5)
+        if k > best { best = k; pick = .Some(Goal { what: .Cache, i, x: c.x, z: c.z }) }
+    }
+    for i in 0..s.world.doors.len() {
+        if s.is_open(i) || !s.has_key(i) || b.shut[4 + i] { continue }
+        let d = sim.dist(s.world.doors[i].x, s.world.doors[i].z, s.me.x, s.me.z)
+        let k = 70.0 / (8.0 + d)
+        if k > best { best = k; pick = .Some(Goal { what: .Door, i, x: s.world.doors[i].x, z: s.world.doors[i].z + 0.9 }) }
+    }
+    if best < 0.0 { b.go_home("nothing left"); return }
+    b.goal = pick
+}
+
+/// Somebody has to have opened it first.
+priv fn behind_door(s: sim.Sim, x: f32, z: f32) -> bool {
+    for i in 0..s.world.doors.len() { if !s.is_open(i) && s.world.doors[i].room.has(x, z) { return true } }
+    false
+}
+
+priv fn Brain.drop_goal(mut b: Brain) {
+    if b.goal is .Some(g) {
+        match g.what {
+            .Cache => { b.done[g.i] = true }
+            .Door => { b.shut[4 + g.i] = true }
+            .Exit => { b.shut[g.i] = true }
+        }
+    }
+    b.goal = .None
+    b.path.clear()
+    b.wait = 0
+}
+
+priv fn Brain.snag(mut b: Brain, kind: str, s: sim.Sim, gx: f32, gz: f32) {
+    if b.snags.len() < 12 { b.snags.push(Snag { kind: kind.clone(), x: s.me.x, z: s.me.z, gx, gz, t: s.t }) }
+}
+
+// ── walking ─────────────────────────────────────────────────────────────────────────────────────
+
+/// Head for a spot. Answers false when there is no way there.
+priv fn Brain.walk(mut b: Brain, s: sim.Sim, mut w: sim.Intent, gx: f32, gz: f32) -> bool {
+    let x = s.me.x
+    let z = s.me.z
+    if b.replan == 0 || b.path.len() == 0 {
+        b.path = b.nav.route(s.world, sim.p2(x, z), sim.p2(gx, gz))
+        b.step = 0
+        b.replan = 90
+        if b.path.len() == 0 { return false }
+    }
+    b.replan -= 1
+    let n = b.path.len()
+    let k = b.step
+    if b.replan % 6 == 0 { while k + 1 < n && k < b.step + 6 && s.world.clear_walk(x, z, b.path[k + 1].x, b.path[k + 1].z, 0.38) { k += 1 } }
+    if sim.dist(x, z, b.path[k].x, b.path[k].z) < 0.35 && k + 1 < n { k += 1 }
+    b.step = k
+    b.steer(s, mut w, b.path[k].x, b.path[k].z)
+    true
+}
+
+priv fn Brain.steer(b: Brain, s: sim.Sim, mut w: sim.Intent, x: f32, z: f32) {
+    let dx = x - s.me.x
+    let dz = z - s.me.z
+    let l = sim.maxf((dx * dx + dz * dz).sqrt(), 0.01)
+    let k = sim.minf(l * 4.0, 1.0)
+    w.mx = dx / l * k
+    w.mz = dz / l * k
+}
+
+/// Nowhere to go from here, as far as anyone can tell: try another goal, and try walking anyway.
+priv fn Brain.lost(mut b: Brain, s: sim.Sim, go: Goal) {
+    b.snag("no way", s, go.x, go.z)
+    b.drop_goal()
+    b.blunder()
+}
+
+priv fn Brain.blunder(mut b: Brain) {
+    let a = b.rng.range(-sim.PI, sim.PI)
+    b.lx = a.sin()
+    b.lz = a.cos()
+    b.loose = 40
+    b.replan = 0
+}
+
+/// Notice pushing against something without getting anywhere, and shake loose.
+priv fn Brain.unstick(mut b: Brain, s: sim.Sim, mut w: sim.Intent) {
+    if b.loose > 0 {
+        b.loose -= 1
+        w.mx = b.lx
+        w.mz = b.lz
+        return
+    }
+    if w.mx * w.mx + w.mz * w.mz < 0.3 { b.push = 0; b.ox = s.me.x; b.oz = s.me.z; return }
+    b.push += 1
+    if b.push < 100 { return }
+    if sim.dist(s.me.x, s.me.z, b.ox, b.oz) < 0.5 {
+        let gx = s.me.x + w.mx
+        let gz = s.me.z + w.mz
+        b.snag("snagged", s, gx, gz)
+        b.blunder()
+        // Twice for one goal is enough.
+        b.wait += 200
+        if b.wait > 400 { b.drop_goal() }
+    }
+    b.push = 0
+    b.ox = s.me.x
+    b.oz = s.me.z
+}
+
+// ── fighting ────────────────────────────────────────────────────────────────────────────────────
+
+/// Somewhere close that none of the animals in view can see.
+priv fn Brain.cover(mut b: Brain, s: sim.Sim) -> Option<sim.P2> {
+    let best: f32 = 99.0
+    let at = sim.p2(0.0, 0.0)
+    for _k in 0..18u64 {
+        let a = b.rng.range(0.0, sim.TAU)
+        let r = b.rng.range(1.5, 9.0)
+        let x = s.me.x + a.cos() * r
+        let z = s.me.z + a.sin() * r
+        if !s.world.walkable(x, z) || s.world.blocked(x, z, 0.45) { continue }
+        let bad = false
+        let score = r
+        for i in 0..b.memos.len() {
+            let m = b.memos[i]
+            if m.at < 0.0 || s.t - m.at > 6.0 { continue }
+            if s.world.sees(m.x, m.z, x, z) { bad = true; break }
+            score += sim.maxf(5.0 - sim.dist(m.x, m.z, x, z), 0.0) * 2.0
+        }
+        if !bad && score < best { best = score; at = sim.p2(x, z) }
+    }
+    if best < 90.0 { .Some(at) } else { .None }
+}
+
+priv fn Brain.run_to_cover(mut b: Brain, s: sim.Sim, ticks: u32) {
+    b.hide = b.cover(s)
+    b.hide_for = ticks
+    b.replan = 0
+}
+
+/// Point at an animal, with a wing that is never quite still, a little ahead of it when it moves.
+priv fn Brain.take_aim(mut b: Brain, s: sim.Sim, mut w: sim.Intent, i: u64) -> f32 {
+    if b.rng.chance(0.06) { b.want_wobble = (b.rng.f() + b.rng.f() - 1.0) * 2.0 * b.hands.shake }
+    b.wobble = sim.mix(b.wobble, b.want_wobble, 0.12)
+    let gun = s.held()
+    let speed = if sim.is_gun(gun.id) { sim.gun_of(gun.id).speed } else { 99.0 }
+    let d = sim.dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+    let lead = d / speed * 0.8 / sim.TICK
+    let x = s.mobs[i].x + (s.mobs[i].x - s.mobs[i].px) * lead
+    let z = s.mobs[i].z + (s.mobs[i].z - s.mobs[i].pz) * lead
+    let yaw = sim.yaw_of(x - s.me.x, z - s.me.z)
+    w.ax = s.me.x + (yaw + b.wobble).sin() * d
+    w.az = s.me.z + (yaw + b.wobble).cos() * d
+    sim.wrap_pi(yaw - s.me.yaw).abs()
+}
+
+priv fn Brain.fight(mut b: Brain, s: sim.Sim, mut w: sim.Intent, i: u64) {
+    let m = s.mobs[i]
+    let kind = m.kind
+    let mood = m.mood
+    let d = sim.dist(m.x, m.z, s.me.x, s.me.z)
+    let off = b.take_aim(s, mut w, i)
+    let tusks = kind == sim.BOAR || kind == sim.CHIEF
+    let slot = s.me.slot.to_u64()
+    let left = rounds(s, slot)
+    let other = rounds(s, 1 - slot)
+    let gun = s.held()
+
+    // The right gun for the distance, or any gun with something in it.
+    if s.me.swap <= 0.0 && s.me.reload <= 0.0 && other > 0 {
+        let mine = suits(gun.id, d)
+        let theirs = suits(s.pro.worn[1 - slot].id, d)
+        if left == 0 || theirs > mine + 1 || gun.load == 0 && s.pro.worn[1 - slot].load > 0 && d < 9.0 { w.slot = 2 }
+    }
+
+    // Circle, changing direction now and then: a still dodo is an easy one.
+    if b.turn_in == 0 { b.turn_in = 35 + b.rng.pick(50).to_u32(); b.strafe = 0.0 - b.strafe } else { b.turn_in -= 1 }
+    let dx = (m.x - s.me.x) / sim.maxf(d, 0.1)
+    let dz = (m.z - s.me.z) / sim.maxf(d, 0.1)
+    if !s.world.clear_walk(s.me.x, s.me.z, s.me.x - dz * b.strafe * 1.4, s.me.z + dx * b.strafe * 1.4, 0.38) { b.strafe = 0.0 - b.strafe }
+    let far: f32 = if tusks { 8.0 } else if gun.id == sim.G_SHOT { 5.0 } else if gun.id == sim.G_BOLT { 15.0 } else { 9.0 }
+    let in_out: f32 = if d > far + 3.0 { 0.7 } else if d < far - 3.0 { -0.8 } else { 0.0 }
+    if in_out < 0.0 && !s.world.clear_walk(s.me.x, s.me.z, s.me.x - dx * 1.4, s.me.z - dz * 1.4, 0.38) { in_out = 0.0 }
+    w.mx = dx * in_out - dz * b.strafe * 0.8
+    w.mz = dz * in_out + dx * b.strafe * 0.8
+    let l = (w.mx * w.mx + w.mz * w.mz).sqrt()
+    if l > 1.0 { w.mx /= l; w.mz /= l }
+
+    // Warnings: a charge, a laser about to end, a stamp.
+    let warned = mood == .Charge && d < 7.0 || mood == .Windup && m.t > m.warning() * 0.8 && d < 5.0 || kind == sim.AUDITOR && m.aim > 0.88 && m.sees
+    if warned && !b.memos[i].answered {
+        b.memos[i].answered = true
+        if b.rng.chance(b.hands.dodges) {
+            w.dodge = true
+            w.mx = -dz * b.strafe
+            w.mz = dx * b.strafe
+            return
+        }
+    }
+    if !warned && m.aim < 0.3 && mood != .Charge { b.memos[i].answered = false }
+
+    if left == 0 && other == 0 {
+        // Beak or legs.
+        if d < 1.9 { w.peck = s.me.peck <= 0.0 } else if !b.leaving { b.go_home("no rounds") }
+        return
+    }
+    if d < 1.7 && s.me.peck <= 0.0 && (gun.load == 0 || !angry(mood)) { w.peck = true; return }
+
+    // Something for a group, once in a while.
+    let near: u32 = 0
+    for k in 0..s.mobs.len() { if b.knows(k) && s.mobs[k].mood != .Dead && sim.dist(s.mobs[k].x, s.mobs[k].z, m.x, m.z) < 4.0 { near += 1 } }
+    if (near >= 2 || sim.is_boss(kind)) && d > 5.0 && d < 11.0 && s.t > b.next_toss && s.ready_pot() != 0 && s.me.reload <= 0.0 {
+        b.toss = 22
+        b.tx = m.x
+        b.tz = m.z
+        b.next_toss = s.t + 5.0
+        return
+    }
+
+    let g = if sim.is_gun(gun.id) { sim.fitted(gun) } else { return }
+    if s.me.reload > 0.0 { return }
+    if gun.load == 0 {
+        w.reload = true
+        if angry(mood) && b.hide is .None { b.run_to_cover(s, 110) }
+        return
+    }
+    w.aim = d > 4.0
+    let ready = !w.aim || s.me.ads > (if d > 9.0 { 0.85 } else { 0.4 })
+    let close = off < (0.45 / sim.maxf(d, 0.8)).atan() + (if g.pellets > 1 { 0.1 } else { 0.015 }) + b.hands.shake * 0.5
+    if b.shot_wait > 0 { b.shot_wait -= 1 }
+    if d < g.range * 1.1 && ready && close && !s.me.latch && b.shot_wait == 0 && s.me.climb < 0.28 {
+        w.fire = true
+        // Fingers click about six times a second at best.
+        if g.burst > 0 { b.shot_wait = 8 + b.hands.lag / 4 }
+    }
+}
+
+/// How well a gun suits a distance, 0 to 5.
+priv fn suits(id: u32, d: f32) -> u32 {
+    match id {
+        1 => if d < 14.0 { 2 } else { 1 },
+        2 => if d < 11.0 { 3 } else { 1 },
+        3 => if d < 7.0 { 5 } else if d < 10.0 { 2 } else { 0 },
+        4 => if d < 20.0 { 4 } else { 3 },
+        5 => if d < 8.0 { 1 } else { 4 },
+        _ => 0,
+    }
+}
+
+/// Is this animal worth a fight, or better left alone?
+priv fn Brain.takes_on(b: Brain, s: sim.Sim, i: u64) -> bool {
+    let m = s.mobs[i]
+    let d = sim.dist(m.x, m.z, s.me.x, s.me.z)
+    if angry(m.mood) { return true }
+    if m.mood == .Flee { return d < 12.0 && s.me.hp > 50.0 }
+    if m.notice > 0.6 { return true }
+    let reach = if sim.is_gun(s.held().id) { sim.minf(sim.fitted(s.held()).range * 0.65, 17.0) } else { 2.0 }
+    if d > reach { return false }
+    let band = b.crowd(m.x, m.z, 9.0, s.t)
+    if sim.is_boss(m.kind) { return s.me.hp > 90.0 && rounds(s, 0) + rounds(s, 1) > 60 }
+    // Picking a fight is for the healthy, and against few.
+    s.me.hp > 60.0 && band <= 2 && !(b.leaving && d > 9.0)
+}
+
+// ── looting ─────────────────────────────────────────────────────────────────────────────────────
+
+/// One move in the open container. Answers true when there is nothing more to want.
+priv fn Brain.rummage(mut b: Brain, mut s: sim.Sim) -> bool {
+    let n = s.area_len(.Cache)
+    let gaps: u32 = 0
+    for it in s.pro.pack { if it.id == 0 { gaps += 1 } }
+    for i in 0..n {
+        let it = s.at(.Cache, i)
+        if it.id == 0 { continue }
+        let d = s.defs[it.id.to_u64()].kind
+        let v = worth(s, it)
+        // Better clothes go straight on.
+        let slot = sim.worn_slot(d)
+        if slot >= 2 {
+            let have = s.pro.worn[slot.to_u64()]
+            let old = if have.id == 0 { 0.0 } else { s.defs[have.id.to_u64()].a.to_f32() * (0.4 + 0.6 * have.cond) }
+            if s.defs[it.id.to_u64()].a.to_f32() * (0.4 + 0.6 * it.cond) > old + 0.2 && s.shift(.Cache, i, .Worn, slot.to_u64()) {
+                b.found += v
+                return false
+            }
+        }
+        if d == .Gun && (s.pro.worn[0].id == 0 || s.pro.worn[1].id == 0) && s.quick(.Cache, i) { b.found += v; return false }
+        let w = sim.bag_weight(s.defs, [it])
+        let need = d == .Med || d == .Pot || d == .Key || d == .Cash || d == .Quest || d == .Ammo && fits_guns(s, it.id)
+        // Too heavy for what it is worth, or the last pockets are for better things.
+        if !need && (s.burden() + w / sim.CARRY > 0.74 && v.to_f32() / sim.maxf(w, 0.05) < 90.0 || v < 25 && gaps < 4) { continue }
+        if s.burden() + w / sim.CARRY > 0.98 { continue }
+        if d != .Cash && !sim.bag_fits(s.defs, s.pro.pack, it) {
+            // Swap for the least useful thing carried.
+            let worst: u32 = v
+            let at: i64 = -1
+            for k in 0..s.pro.pack.len() {
+                let q = s.pro.pack[k]
+                let qk = s.defs[q.id.to_u64()].kind
+                if q.id == 0 || qk == .Med || qk == .Ammo && fits_guns(s, q.id) || qk == .Quest { continue }
+                let qv = worth(s, q)
+                if qv < worst { worst = qv; at = k.to_i64() }
+            }
+            if at < 0 || v < worst + 20 { continue }
+            if s.shift(.Cache, i, .Pack, at.to_u64()) { b.found += v - worst; return false }
+            continue
+        }
+        if s.quick(.Cache, i) { b.found += v; return false }
+    }
+    true
+}
+
+pub fn fits_guns(s: sim.Sim, id: u32) -> bool {
+    for k in 0..2u64 { let g = s.pro.worn[k].id; if sim.is_gun(g) && sim.gun_of(g).cal == s.defs[id.to_u64()].a { return true } }
+    false
+}
+
+/// Swallow the best small thing carried, if it beats what is down there.
+priv fn swallow(mut s: sim.Sim) {
+    for g in 0..s.pro.gizzard.len() {
+        let best = worth(s, s.pro.gizzard[g]) + 30
+        let at: i64 = -1
+        for k in 0..s.pro.pack.len() {
+            let it = s.pro.pack[k]
+            let kind = s.defs[it.id.to_u64()].kind
+            if it.id == 0 || kind == .Med || kind == .Ammo || kind == .Key || !s.fits(.Gizzard, g, it) { continue }
+            let v = worth(s, it)
+            if v > best { best = v; at = k.to_i64() }
+        }
+        if at >= 0 { let _ = s.shift(.Pack, at.to_u64(), .Gizzard, g); return }
+    }
+}
+
+// ── one tick ────────────────────────────────────────────────────────────────────────────────────
+
+/// What the robot does this tick. Bag moves happen here and now, as they do from a panel.
+pub fn Brain.play(mut b: Brain, mut s: sim.Sim) -> sim.Intent {
+    b.notice(s)
+    s.events.clear()
+    s.notes.clear()
+    let w = sim.idle_intent()
+    w.ax = s.me.x + s.me.yaw.sin() * 6.0
+    w.az = s.me.z + s.me.yaw.cos() * 6.0
+    if s.ticks % 30 == 0 { b.weigh_up(s) }
+
+    // A lit tin nearby comes before everything.
+    for p in s.pots {
+        if p.what == sim.POWDER && p.owner >= 0 && p.long - p.fuse > b.hands.lag.to_f32() * sim.TICK && sim.dist(p.tx, p.tz, s.me.x, s.me.z) < sim.BLAST_R + 0.4 {
+            let l = sim.maxf(sim.dist(p.tx, p.tz, s.me.x, s.me.z), 0.1)
+            w.mx = (s.me.x - p.tx) / l
+            w.mz = (s.me.z - p.tz) / l
+            if l < 0.3 { w.mx = 1.0; w.mz = 0.0 }
+            if !s.world.clear_walk(s.me.x, s.me.z, s.me.x + w.mx * 2.0, s.me.z + w.mz * 2.0, 0.38) { let t = w.mx; w.mx = -w.mz; w.mz = t }
+            w.sprint = true
+            w.dodge = p.fuse < 0.4
+            return w
+        }
+    }
+
+    if b.toss > 0 {
+        b.toss -= 1
+        w.toss = b.toss > 3
+        w.ax = b.tx
+        w.az = b.tz
+        return w
+    }
+
+    let who = b.foe(s)
+    let danger = false
+    for i in 0..s.mobs.len() { if b.memos[i].at >= 0.0 && s.t - b.memos[i].at < 4.0 && s.mobs[i].mood != .Dead && angry(s.mobs[i].mood) { danger = true } }
+
+    // Behind something: mend and reload, then come out again.
+    if b.hide is .Some(q) {
+        if b.hide_for == 0 { b.hide = .None; b.replan = 0 } else {
+            b.hide_for -= 1
+            let there = sim.dist(q.x, q.z, s.me.x, s.me.z) < 0.5
+            if !there {
+                if !b.walk(s, mut w, q.x, q.z) { b.hide = .None }
+                w.sprint = s.me.heal <= 0.0 && s.me.reload <= 0.0
+            }
+            let seen = who >= 0 && angry(s.mobs[who.to_u64()].mood)
+            if there && seen {
+                // Found. Stand and fight.
+                b.hide = .None
+                b.replan = 0
+            } else {
+                if (there || !seen) && s.me.hp < s.max_hp() - 15.0 && cures(s) > 0 && s.me.heal <= 0.0 && s.me.reload <= 0.0 { w.heal = true }
+                let g = s.held()
+                if there && s.me.heal <= 0.0 && s.me.reload <= 0.0 && sim.is_gun(g.id) && g.load < sim.fitted(g).mag && rounds(s, s.me.slot.to_u64()) > g.load { w.reload = true }
+                if there && !seen && s.me.heal <= 0.0 && s.me.reload <= 0.0 && !w.heal && !w.reload { b.hide_for = 0 }
+                b.face_worry(s, mut w)
+                b.unstick(s, mut w)
+                return w
+            }
+        }
+    }
+
+    if who >= 0 && b.takes_on(s, who.to_u64()) {
+        let i = who.to_u64()
+        // Losing: get out of sight if there is something to mend with.
+        if s.me.hp < 42.0 && cures(s) > 0 && s.me.heal <= 0.0 && angry(s.mobs[i].mood) && b.rng.chance(0.05) {
+            b.run_to_cover(s, 240)
+            if b.hide is .Some(_) { return w }
+        }
+        if s.me.heal > 0.0 && !s.mobs[i].sees { return w }
+        s.open = -1
+        b.fight(s, mut w, i)
+        b.path.clear()
+        return w
+    }
+
+    // Quiet enough to look after itself.
+    if s.me.heal > 0.0 { b.face_worry(s, mut w); return w }
+    if !danger {
+        let hurt = s.max_hp() - s.me.hp
+        if (s.me.bleed > 2.0 || hurt > 30.0) && cures(s) > 0 { w.heal = s.ticks % 20 == 0; b.face_worry(s, mut w); return w }
+    }
+    let g = s.held()
+    if sim.is_gun(g.id) && s.me.reload <= 0.0 && g.load * 2 < sim.fitted(g).mag + 1 && rounds(s, s.me.slot.to_u64()) > g.load { w.reload = true }
+
+    if b.goal is .None { b.choose(s); b.replan = 0; b.wait = 0 }
+    if b.goal is .Some(go) { b.pursue(mut s, mut w, go, danger) }
+    b.unstick(s, mut w)
+    w
+}
+
+/// Look along the way, or towards whatever just hurt.
+priv fn Brain.face_worry(mut b: Brain, s: sim.Sim, mut w: sim.Intent) {
+    if b.look_for > 0 {
+        b.look_for -= 1
+        w.ax = s.me.x + b.look.sin() * 8.0
+        w.az = s.me.z + b.look.cos() * 8.0
+    } else if w.mx * w.mx + w.mz * w.mz > 0.05 {
+        // Glancing about, not staring at its own feet.
+        let a = sim.yaw_of(w.mx, w.mz) + (s.t * 1.1).sin() * 0.5
+        w.ax = s.me.x + a.sin() * 8.0
+        w.az = s.me.z + a.cos() * 8.0
+    }
+}
+
+priv fn Brain.pursue(mut b: Brain, mut s: sim.Sim, mut w: sim.Intent, go: Goal, danger: bool) {
+    let d = sim.dist(go.x, go.z, s.me.x, s.me.z)
+    if go.what == .Exit {
+        let e = s.world.exits[go.i]
+        if d > e.r * 0.6 {
+            if !b.walk(s, mut w, go.x, go.z) { b.lost(s, go); return }
+            w.sprint = danger || b.crowd(s.me.x, s.me.z, 20.0, s.t) > 0 && s.me.wind > 40.0
+            b.face_worry(s, mut w)
+            return
+        }
+        b.wait += 1
+        if s.focus == .Bell || s.focus == .Pay { w.act = b.wait % 30 == 5 }
+        // Changed since setting out: too heavy now, or robbed of the fare.
+        if e.kind != 0 && !s.exit_ready(go.i.to_i32()) && b.wait > 400 { b.snag("would not open", s, go.x, go.z); b.drop_goal() }
+        let a = s.t * 0.9
+        w.ax = s.me.x + a.sin() * 8.0
+        w.az = s.me.z + a.cos() * 8.0
+        return
+    }
+    let open = go.what == .Cache && s.open == go.i.to_i32()
+    if open {
+        b.wait += 1
+        let c = s.caches[go.i].known.to_u64()
+        if c < s.caches[go.i].items.len() { return }
+        if b.wait % b.hands.fumble != 0 { return }
+        if b.rummage(mut s) || b.wait > 1500 {
+            s.open = -1
+            swallow(mut s)
+            b.drop_goal()
+            b.weigh_up(s)
+        }
+        return
+    }
+    let mine = go.what == .Cache && s.focus == .Cache && s.focus_i == go.i || go.what == .Door && s.focus == .Door && s.focus_i == go.i
+    if mine {
+        b.wait += 1
+        if b.wait % 20 == 8 {
+            w.act = true
+            if go.what == .Cache {
+                b.opened += 1
+                let any = false
+                let sum: u32 = 0
+                for it in s.caches[go.i].items { if it.id != 0 { any = true; sum += worth(s, it) } }
+                if !any { b.bare += 1 }
+                if go.i < s.world.spots.len() { b.held.push((go.i, sum)) }
+                b.wait = 0
+            } else { b.drop_goal() }
+        }
+        return
+    }
+    if d < 1.2 && s.world.touches(s.me.x, s.me.z, go.x, go.z) || d < 1.9 && b.path.len() > 0 && b.step + 1 >= b.path.len() && sim.dist(s.me.x, s.me.z, b.path[b.path.len() - 1].x, b.path[b.path.len() - 1].z) < 0.4 {
+        // Here, but the game offers something else, or nothing.
+        b.wait += 1
+        w.ax = go.x
+        w.az = go.z
+        if d > 0.12 { b.steer(s, mut w, go.x, go.z) }
+        if b.wait > 120 { b.snag(if s.focus == .None { "out of reach" } else { "hidden by another" }, s, go.x, go.z); b.drop_goal() }
+        return
+    }
+    if !b.walk(s, mut w, go.x, go.z) { b.lost(s, go); return }
+    b.face_worry(s, mut w)
+}

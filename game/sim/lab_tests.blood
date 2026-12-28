@@ -121,8 +121,8 @@ test "every named place can be visited, in any weather, and nothing there ends t
 test "a boss is always in when you call" {
     for seed in 1..12u64 {
         let s = Sim.test_room(seed)
-        for boss in [FACTOR, CHIEF] {
-            s.visit(0, 0, boss)
+        for boss in [FACTOR, CHIEF, TRACKER] {
+            s.visit(if boss == TRACKER { HIGH } else { 0u32 }, 0, boss)
             let near = false
             for m in s.mobs { if m.kind == boss && m.mood != .Dead && dist(m.x, m.z, s.me.x, s.me.z) < 26.0 { near = true } }
             assert near
