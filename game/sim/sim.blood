@@ -1,0 +1,346 @@
+/// One tick of the world, and the ways in and out of a raid.
+namespace sim
+
+pub fn Sim.new(seed: u64) -> Sim {
+    let w = nest()
+    let at = w.starts[0]
+    let s = Sim {
+        world: move w, defs: item_table(), nav: Nav.new(), pro: new_profile(), phase: .Base, t: 0.0, seed,
+        rng: Rng.new(seed), hour: 0, me: new_player(at), mobs: [], shots: [], caches: [], events: [], notes: [],
+        focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0,
+        tally: blank_tally(), visited: Vec.filled<bool>(16, false), last_zone: -1, dirty: true, ticks: 0,
+    }
+    move s
+}
+
+pub fn blank_tally() -> Tally { Tally { kills: 0, found: 0, cash: 0, time: 0.0, cause: "" } }
+
+/// Leave the hatch. The seed decides loot, patrols, the time of day and where you surface.
+pub fn Sim.deploy(mut s: Sim, seed: u64) {
+    s.world = island()
+    s.seed = seed
+    s.rng = Rng.new(seed ^ 0xD0D0)
+    s.phase = .Raid
+    s.t = 0.0
+    s.hour = s.rng.pick(3).to_u32()
+    s.pro.raids += 1
+    let at = s.world.starts[s.rng.pick(s.world.starts.len())]
+    let hp = s.max_hp()
+    s.me = new_player(at)
+    s.me.hp = hp
+    s.me.yaw = PI
+    s.mobs.clear()
+    s.shots.clear()
+    s.caches.clear()
+    s.open = -1
+    s.boat = 999.0
+    s.paid = false
+    s.exit = -1
+    s.exit_t = 0.0
+    s.tally = blank_tally()
+    s.visited = Vec.filled<bool>(16, false)
+    s.last_zone = -1
+    s.fill_caches()
+    s.fill_posts()
+    if s.pro.remains.len() > 0 {
+        let b: Vec<Item> = []
+        for it in s.pro.remains[0].items { b.push(it) }
+        let n = b.len().to_u32()
+        s.caches.push(Cache { kind: 6, x: s.pro.remains[0].x, z: s.pro.remains[0].z, yaw: 0.4, items: move b, known: n, search: 0.0, breed: 0 })
+        // One chance: whatever is not carried home this time stays lost.
+        s.pro.remains.clear()
+        s.say("Your remains are marked on the map. You get one try.")
+    }
+    s.dirty = true
+}
+
+/// Back to the Nest after a raid, whichever way it ended.
+pub fn Sim.go_home(mut s: Sim) {
+    s.world = nest()
+    s.phase = .Base
+    s.me = new_player(s.world.starts[0])
+    s.me.hp = s.max_hp()
+    s.mobs.clear()
+    s.shots.clear()
+    s.caches.clear()
+    s.open = -1
+    s.exit = -1
+    s.dirty = true
+}
+
+// ── loot ────────────────────────────────────────────────────────────────────────────────────────
+
+pub fn Sim.worn_item(mut s: Sim, id: u32) -> Item {
+    let c = s.rng.range(0.35, 0.92)
+    if is_gun(id) {
+        let it = loaded(id, c)
+        it.load = s.rng.pick((it.load + 1).to_u64()).to_u32()
+        it
+    } else {
+        let it = item(id, 1)
+        if worn_slot(s.defs[id.to_u64()].kind) >= 0 { it.cond = c }
+        it
+    }
+}
+
+/// One random find. Tier 0 is a village cupboard, 3 the Factor's strongbox.
+pub fn Sim.roll_loot(mut s: Sim, tier: u32) -> Item {
+    let r = s.rng.f()
+    let luck = tier.to_f32() * 0.07
+    if r < 0.30 - luck * 0.6 {
+        let part = 22 + s.rng.pick(6).to_u32()
+        let n = 1 + s.rng.pick(if part == X_GEAR { 1 } else { 3 }).to_u32()
+        return item(part, n)
+    }
+    if r < 0.46 - luck * 0.5 {
+        let k = s.rng.pick(if tier >= 1 { 5 } else { 3 })
+        let id = if k == 0 { A_LIGHT } else if k == 1 { A_SHELL } else if k == 2 { A_LIGHT } else if k == 3 { A_HEAVY } else { A_LIGHT_AP }
+        return item(id, 6 + s.rng.pick(if id == A_SHELL { 5 } else { 16 }).to_u32())
+    }
+    if r < 0.60 - luck * 0.3 {
+        let k = s.rng.f()
+        return if k < 0.6 { item(M_BAND, 1 + s.rng.pick(2).to_u32()) } else if k < 0.82 { item(M_POULT, 1) } else { item(M_RUM, 1) }
+    }
+    if r < 0.76 - luck { return item(CASH, 12 + s.rng.pick(40 + tier.to_u64() * 60).to_u32()) }
+    if r < 0.92 {
+        let k = s.rng.f() + luck
+        return if k < 0.42 { item(T_SPOON, 1) } else if k < 0.78 { item(T_VANILLA, 1) } else if k < 1.02 { item(T_DUCAT, 1) } else if k < 1.12 { item(T_FIGURE, 1) } else { item(T_PORTRAIT, 1) }
+    }
+    let k = s.rng.f() + luck
+    let id = if k < 0.2 { H_POT } else if k < 0.38 { P_SATCH } else if k < 0.52 { V_CANE } else if k < 0.64 { G_SHOT } else if k < 0.76 { G_SMG } else if k < 0.86 { V_TIN } else if k < 0.95 { P_RUCK } else if k < 1.04 { G_CARB } else if k < 1.10 { H_MORION } else { G_BOLT }
+    s.worn_item(id)
+}
+
+pub fn Sim.fill_caches(mut s: Sim) {
+    for i in 0..s.world.spots.len() {
+        let p = s.world.spots[i]
+        // Some places have already been picked clean, but never the good ones.
+        let n = if p.tier >= 2 { 3 + s.rng.pick(3) } else if s.rng.chance(0.14) { 0u64 } else { 1 + s.rng.pick(3) }
+        let b = bag(if p.kind == 3 { 6 } else { 8 })
+        for k in 0..n { b[k] = s.roll_loot(p.tier) }
+        if p.kind == 3 && p.tier == 3 { b[n] = item(Q_LEDGER, 1) }
+        s.caches.push(Cache { kind: p.kind, x: p.x, z: p.z, yaw: p.yaw, items: move b, known: 0, search: 0.0, breed: 0 })
+    }
+}
+
+pub fn Sim.fill_posts(mut s: Sim) {
+    for i in 0..s.world.posts.len() {
+        let p = s.world.posts[i]
+        if !s.rng.chance(p.chance) { continue }
+        for k in 0..p.n.to_u64() {
+            let kind: u32 = if p.mix == 0 { CLERK } else if p.mix == 1 { if k == 1 { AUDITOR } else { CLERK } } else if p.mix == 2 { MACAQUE } else if p.mix == 3 { BOAR } else { if k == 0 { FACTOR } else { CLERK } }
+            let at = p2(p.x, p.z)
+            for _try in 0..12u64 {
+                let x = p.x + s.rng.range(-p.r, p.r) * 0.7
+                let z = p.z + s.rng.range(-p.r, p.r) * 0.7
+                if s.world.walkable(x, z) && !s.world.blocked(x, z, 0.6) && s.world.inside(x, z) == s.world.inside(p.x, p.z) { at = p2(x, z); break }
+            }
+            if dist(at.x, at.z, s.me.x, s.me.z) > 17.0 { s.add_mob(kind, at.x, at.z, p.x, p.z, p.r, i.to_u32()) }
+        }
+    }
+}
+
+pub fn Sim.add_mob(mut s: Sim, kind: u32, x: f32, z: f32, hx: f32, hz: f32, hr: f32, post: u32) {
+    let b = breed(kind)
+    let hard = if s.pro.level == 0 { 0.8 } else if s.pro.level == 1 { 1.0 } else { 1.15 }
+    let yaw = s.rng.range(-PI, PI)
+    s.mobs.push(Mob {
+        kind, x, z, px: x, pz: z, yaw, hp: b.hp * hard, mood: .Idle, t: s.rng.range(0.0, 3.0), notice: 0.0, lx: x, lz: z,
+        hx, hz, hr, gx: x, gz: z, going: false, path: [], step: 0, think: s.rng.f() * 0.2, repath: 0.0, sees: false,
+        held: 0.0, cool: 0.0, burst: 0, load: if b.gun > 0 { gun_of(b.gun).mag } else { 0 }, reload: 0.0, aim: 0.0,
+        side: if s.rng.chance(0.5) { 1.0 } else { -1.0 }, post, flinch: 0.0, flash: 0.0, walked: 0.0, speed: 0.0,
+        shown: 0.0, fall: 0.0, hop: 0.0,
+    })
+}
+
+// ── the tick ────────────────────────────────────────────────────────────────────────────────────
+
+/// Advance exactly one `TICK`.
+pub fn Sim.tick(mut s: Sim, want: Intent) {
+    let dt = TICK
+    s.ticks += 1
+    s.me.px = s.me.x
+    s.me.pz = s.me.z
+    for m in mut s.mobs { m.px = m.x; m.pz = m.z }
+    if s.phase == .Won || s.phase == .Lost {
+        s.me.hurt = maxf(s.me.hurt - dt, 0.0)
+        s.me.fall_tick(dt)
+        return
+    }
+    s.t += dt
+    s.player_tick(want, dt)
+    if s.phase == .Raid {
+        s.tally.time = s.t
+        s.mobs_tick(dt)
+        s.shots_tick(dt)
+        s.raid_tick(dt)
+    }
+    s.search_tick(dt)
+    s.find_focus()
+    if want.act { s.act() }
+}
+
+pub fn Player.fall_tick(mut p: Player, dt: f32) { if p.dead { p.swap += dt } }
+
+/// The cyclone, zones, and the ways off the island.
+pub fn Sim.raid_tick(mut s: Sim, dt: f32) {
+    let z = s.world.zone(s.me.x, s.me.z)
+    if z != s.last_zone {
+        s.last_zone = z
+        if z >= 0 && !s.visited[z.to_u64()] {
+            s.visited[z.to_u64()] = true
+            s.say(s.world.zones[z.to_u64()].name)
+        }
+    }
+    let before = s.t - dt
+    if before < STORM_AT && s.t >= STORM_AT { s.say("The wind has turned. A cyclone is coming ashore."); s.emit(.Thunder, s.me.x + 20.0, s.me.z, 0.5, 0.0) }
+    if before < STORM_FULL && s.t >= STORM_FULL { s.say("The cyclone is here. Get out."); s.emit(.Thunder, s.me.x, s.me.z, 1.0, 0.0) }
+    if s.storm() > 0.35 && s.rng.chance(0.0022) { s.emit(.Thunder, s.me.x + s.rng.range(-30.0, 30.0), s.me.z - 20.0, s.rng.range(0.4, 1.0), 0.0) }
+    if s.t > STORM_FULL && s.world.inside(s.me.x, s.me.z) < 0 { s.harm(2.2 * dt, "The cyclone", 0.0, 0.0, true) }
+
+    if s.boat < 900.0 {
+        let was = s.boat
+        s.boat -= dt
+        if was > 0.0 && s.boat <= 0.0 { s.say("The pirogue is at the jetty."); s.emit(.Boat, -57.4, -14.3, 0.0, 0.0) }
+        if s.boat < -45.0 { s.boat = 999.0; s.say("The pirogue would not wait. Ring again.") }
+    }
+
+    let here: i32 = -1
+    for i in 0..s.world.exits.len() {
+        let e = s.world.exits[i]
+        if dist(s.me.x, s.me.z, e.x, e.z) < e.r { here = i.to_i32() }
+    }
+    if here != s.exit { s.exit = here; s.exit_t = 0.0 }
+    if here >= 0 && s.exit_ready(here) {
+        s.exit_t += dt
+        if s.exit_t >= exit_time(s.world.exits[here.to_u64()].kind) { s.escape() }
+    } else {
+        s.exit_t = 0.0
+    }
+}
+
+pub fn exit_time(kind: u32) -> f32 { if kind == 0 { 3.0 } else if kind == 1 { 5.0 } else { 4.0 } }
+
+/// Is this way out usable right now?
+pub fn Sim.exit_ready(s: Sim, i: i32) -> bool {
+    if i < 0 { return false }
+    match s.world.exits[i.to_u64()].kind {
+        0 => s.boat <= 0.0,
+        1 => s.burden() <= 0.5,
+        _ => s.paid,
+    }
+}
+
+pub const FARE: u32 = 150
+
+pub fn Sim.escape(mut s: Sim) {
+    s.phase = .Won
+    s.open = -1
+    s.pro.escapes += 1
+    s.errand_tick(.Escape, 0)
+    for i in 0..s.world.zones.len() { if s.visited[i] { s.errand_tick(.Visit, i.to_u32()) } }
+    // Loose rupees go straight into the purse.
+    let c = bag_count(s.pro.pack, CASH)
+    if c > 0 { s.pro.cash += bag_take(mut s.pro.pack, CASH, c) }
+    s.emit(.Extract, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+}
+
+pub fn Sim.die(mut s: Sim, cause: str) {
+    s.phase = .Lost
+    s.me.dead = true
+    s.me.swap = 0.0
+    s.me.hp = 0.0
+    s.open = -1
+    s.pro.deaths += 1
+    s.tally.cause = cause.clone()
+    let kept: Vec<Item> = []
+    for it in s.pro.worn { if it.id != 0 { kept.push(it) } }
+    for it in s.pro.pack { if it.id != 0 { kept.push(it) } }
+    s.pro.remains.clear()
+    if kept.len() > 0 { s.pro.remains.push(Remains { x: s.me.x, z: s.me.z, items: move kept }) }
+    s.pro.worn = bag(5)
+    s.pro.pack = bag(POCKETS.to_u64())
+    s.emit(.Death, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+}
+
+/// Walking away from a raid counts as losing it.
+pub fn Sim.abandon(mut s: Sim) { if s.phase == .Raid { s.die("Second thoughts") } }
+
+// ── looking and touching ────────────────────────────────────────────────────────────────────────
+
+pub fn Sim.search_tick(mut s: Sim, dt: f32) {
+    if s.open < 0 { return }
+    let c = s.open.to_u64()
+    if dist(s.me.x, s.me.z, s.caches[c].x, s.caches[c].z) > 2.5 { s.open = -1; return }
+    let n = s.caches[c].items.len().to_u32()
+    if s.caches[c].known < n {
+        let k = s.caches[c].known.to_u64()
+        s.caches[c].search += dt
+        // Empty slots flick past; real finds take a moment.
+        let need = if s.caches[c].items[k].id == 0 { 0.04 } else { 0.38 }
+        if s.caches[c].search >= need {
+            s.caches[c].search = 0.0
+            s.caches[c].known += 1
+            let id = s.caches[c].items[k].id
+            if id != 0 { s.emit(.Reveal, s.me.x, s.me.z, s.defs[id.to_u64()].rarity.to_f32(), 0.0) }
+        }
+    }
+}
+
+pub fn Sim.find_focus(mut s: Sim) {
+    s.focus = .None
+    if s.phase == .Won || s.phase == .Lost { return }
+    let best: f32 = 1.75
+    let look = p2(s.me.yaw.sin(), s.me.yaw.cos())
+    for i in 0..s.caches.len() {
+        let dx = s.caches[i].x - s.me.x
+        let dz = s.caches[i].z - s.me.z
+        let d = (dx * dx + dz * dz).sqrt() - (if d_front(look, dx, dz) { 0.25 } else { 0.0 })
+        if d < best && s.world.touches(s.me.x, s.me.z, s.caches[i].x, s.caches[i].z) { best = d; s.focus = .Cache; s.focus_i = i }
+    }
+    for i in 0..s.world.stations.len() {
+        let d = dist(s.me.x, s.me.z, s.world.stations[i].x, s.world.stations[i].z)
+        if d < best { best = d; s.focus = .Station; s.focus_i = i }
+    }
+    if s.exit >= 0 {
+        let k = s.world.exits[s.exit.to_u64()].kind
+        if k == 0 && s.boat > 900.0 && best > 0.6 { s.focus = .Bell }
+        if k == 2 && !s.paid { s.focus = .Pay }
+    }
+}
+
+priv fn d_front(look: P2, dx: f32, dz: f32) -> bool { look.x * dx + look.z * dz > 0.0 }
+
+pub fn Sim.act(mut s: Sim) {
+    match s.focus {
+        .None => {}
+        .Cache => {
+            if s.open == s.focus_i.to_i32() { s.open = -1 } else {
+                s.open = s.focus_i.to_i32()
+                s.emit(.Open, s.me.x, s.me.z, s.caches[s.focus_i].kind.to_f32(), 0.0)
+                s.noise(s.me.x, s.me.z, 5.0, true)
+            }
+        }
+        .Bell => {
+            s.boat = 22.0
+            s.say("You ring for the pirogue. So does everyone who can hear.")
+            s.emit(.Bell, s.me.x, s.me.z, 0.0, 0.0)
+            s.noise(s.me.x, s.me.z, 46.0, true)
+        }
+        .Pay => {
+            if s.pro.cash >= FARE {
+                s.pro.cash -= FARE
+                s.paid = true
+                s.say("\"Under the sacks. Do not sneeze.\"")
+                s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)
+            } else {
+                s.say("\"${FARE} rupees. Extinct is not a discount.\"")
+                s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
+            }
+        }
+        // Stations open panels, which belong to the interface.
+        .Station => {}
+    }
+}

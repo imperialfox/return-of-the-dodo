@@ -1,0 +1,237 @@
+/// Every item, weapon and round in the game, and the bag operations that move them about.
+/// Ids are positions in `ITEMS`: saves store them, so append new rows and never reorder.
+namespace sim
+
+@derive(Copy, Eq)
+pub enum Kind { None, Gun, Ammo, Med, Vest, Helm, Pack, Part, Trade, Cash, Quest }
+
+pub struct ItemDef {
+    pub name: str
+    pub note: str
+    pub kind: Kind
+    pub weight: f32
+    pub value: u32
+    pub stack: u32
+    pub rarity: u8
+    /// Meaning depends on `kind`: gun row, ammo calibre, armour class, pack slots, health given.
+    pub a: u32
+    /// Ammo penetration, or 1 when a med stops bleeding.
+    pub b: u32
+}
+
+priv fn row(name: str, note: str, kind: Kind, weight: f32, value: u32, stack: u32, rarity: u8, a: u32, b: u32) -> ItemDef {
+    ItemDef { name: name.clone(), note: note.clone(), kind, weight, value, stack, rarity, a, b }
+}
+
+pub const NONE: u32 = 0
+pub const G_PISTOL: u32 = 1
+pub const G_SMG: u32 = 2
+pub const G_SHOT: u32 = 3
+pub const G_CARB: u32 = 4
+pub const G_BOLT: u32 = 5
+pub const A_LIGHT: u32 = 6
+pub const A_LIGHT_AP: u32 = 7
+pub const A_SHELL: u32 = 8
+pub const A_HEAVY: u32 = 9
+pub const A_HEAVY_AP: u32 = 10
+pub const M_BAND: u32 = 11
+pub const M_POULT: u32 = 12
+pub const M_RUM: u32 = 13
+pub const V_CANE: u32 = 14
+pub const V_TIN: u32 = 15
+pub const V_PLATE: u32 = 16
+pub const H_POT: u32 = 17
+pub const H_MORION: u32 = 18
+pub const P_SATCH: u32 = 19
+pub const P_RUCK: u32 = 20
+pub const P_FRAME: u32 = 21
+pub const X_TIN: u32 = 22
+pub const X_CLOTH: u32 = 23
+pub const X_POWDER: u32 = 24
+pub const X_BRASS: u32 = 25
+pub const X_GEAR: u32 = 26
+pub const X_ROPE: u32 = 27
+pub const CASH: u32 = 28
+pub const T_SPOON: u32 = 29
+pub const T_VANILLA: u32 = 30
+pub const T_DUCAT: u32 = 31
+pub const T_FIGURE: u32 = 32
+pub const T_PORTRAIT: u32 = 33
+pub const Q_CERT: u32 = 34
+pub const Q_LEDGER: u32 = 35
+pub const ITEM_COUNT: u32 = 36
+
+pub fn item_table() -> Vec<ItemDef> {
+    [
+        row("Nothing", "", .None, 0.0, 0, 1, 0, 0, 0),
+        row("Ti-Kreol", "A small pistol with a large opinion of itself.", .Gun, 1.1, 180, 1, 0, 0, 0),
+        row("Triplicate", "Fires in threes. The Company likes things in threes.", .Gun, 2.6, 520, 1, 1, 1, 0),
+        row("The Dissent", "Two barrels. Neither agrees with you.", .Gun, 3.4, 460, 1, 1, 2, 0),
+        row("Overseer", "A carbine built to win arguments about working hours.", .Gun, 3.9, 980, 1, 2, 3, 0),
+        row("Long Sunday", "Bolt rifle. Slow, patient and unforgiving.", .Gun, 4.4, 1150, 1, 2, 4, 0),
+        row("Light rounds", "For the Ti-Kreol and the Triplicate.", .Ammo, 0.012, 3, 60, 0, 0, 1),
+        row("Light rounds, hard", "Steel cored. Goes through tin.", .Ammo, 0.014, 8, 60, 1, 0, 3),
+        row("Shells", "Mostly nails and spite.", .Ammo, 0.045, 7, 24, 0, 1, 1),
+        row("Heavy rounds", "For the Overseer and the Long Sunday.", .Ammo, 0.025, 8, 40, 1, 2, 2),
+        row("Heavy rounds, hard", "The Company would prefer you did not have these.", .Ammo, 0.028, 18, 40, 2, 2, 4),
+        row("Bandage", "Stops bleeding. Smells of sugar sacks.", .Med, 0.1, 25, 5, 0, 12, 1),
+        row("Aloe poultice", "Restores a good deal of dodo.", .Med, 0.4, 90, 3, 1, 55, 1),
+        row("Rum tonic", "Medicinal. Refills your wind, and your courage.", .Med, 0.5, 70, 3, 1, 8, 0),
+        row("Cane vest", "Woven cane. Stops splinters and light criticism.", .Vest, 2.4, 160, 1, 0, 1, 0),
+        row("Roof-tin cuirass", "Formerly a roof. Still leaks.", .Vest, 5.2, 420, 1, 1, 2, 0),
+        row("Company plate", "Tailored for a rat, let out for a dodo.", .Vest, 7.8, 1200, 1, 2, 3, 0),
+        row("Cooking pot", "Rice for six, or one head.", .Helm, 1.2, 90, 1, 0, 1, 0),
+        row("Morion", "An antique helmet for an antique bird.", .Helm, 1.9, 480, 1, 2, 2, 0),
+        row("Gunny satchel", "Six more pockets.", .Pack, 0.6, 110, 1, 0, 6, 0),
+        row("Estate rucksack", "Ten more pockets.", .Pack, 1.4, 380, 1, 1, 10, 0),
+        row("Company frame pack", "Sixteen pockets, each with a serial number.", .Pack, 2.6, 1100, 1, 2, 16, 0),
+        row("Scrap tin", "The island is mostly held together with this.", .Part, 0.6, 18, 10, 0, 0, 0),
+        row("Sacking", "Cloth, more or less.", .Part, 0.2, 12, 10, 0, 0, 0),
+        row("Black powder", "Keep away from the rum.", .Part, 0.3, 30, 10, 1, 0, 0),
+        row("Brass", "Spent cases and doorknobs.", .Part, 0.4, 22, 10, 0, 0, 0),
+        row("Mill gear", "A toothed wheel from the old crusher.", .Part, 1.6, 75, 5, 1, 0, 0),
+        row("Rope", "Good for tying, climbing and metaphors.", .Part, 0.5, 20, 5, 0, 0, 0),
+        row("Rupees", "Legal tender for a legally extinct bird.", .Cash, 0.0, 1, 999, 0, 0, 0),
+        row("Silver spoon", "Someone was born with it.", .Trade, 0.2, 95, 5, 1, 0, 0),
+        row("Vanilla pods", "Light, fragrant and worth a small fight.", .Trade, 0.1, 140, 5, 1, 0, 0),
+        row("Company ducat", "Heavy gold, light conscience.", .Trade, 0.3, 320, 5, 2, 0, 0),
+        row("Dodo figurine", "Wildly inaccurate. You are not that fat.", .Trade, 0.9, 260, 1, 2, 0, 0),
+        row("Portrait of you", "Oil on canvas, painted from a description of a turkey.", .Trade, 3.0, 850, 1, 3, 0, 0),
+        row("Extinction certificate", "Signed, stamped, and about you.", .Quest, 0.1, 0, 1, 3, 0, 0),
+        row("Mill ledger", "Every egg the Company ever ate, itemised.", .Quest, 0.8, 0, 1, 3, 0, 0),
+    ]
+}
+
+@derive(Copy)
+pub struct GunDef {
+    pub cal: u32
+    pub dmg: f32
+    /// Seconds between shots.
+    pub gap: f32
+    pub mag: u32
+    pub reload: f32
+    pub pellets: u32
+    /// Rounds per trigger pull: 0 is automatic.
+    pub burst: u32
+    pub hip: f32
+    pub ads: f32
+    /// Reticle kick per shot, radians, and how fast it settles.
+    pub kick: f32
+    pub drift: f32
+    pub settle: f32
+    pub speed: f32
+    pub range: f32
+    pub noise: f32
+    pub handling: f32
+}
+
+pub const GUNS: [GunDef; 5] = [
+    GunDef { cal: 0, dmg: 19.0, gap: 0.17, mag: 9, reload: 1.25, pellets: 1, burst: 1, hip: 0.060, ads: 0.012, kick: 0.045, drift: 0.018, settle: 9.0, speed: 46.0, range: 24.0, noise: 22.0, handling: 1.0 },
+    GunDef { cal: 0, dmg: 15.0, gap: 0.075, mag: 24, reload: 1.9, pellets: 1, burst: 3, hip: 0.075, ads: 0.022, kick: 0.030, drift: 0.022, settle: 8.0, speed: 44.0, range: 20.0, noise: 25.0, handling: 0.95 },
+    GunDef { cal: 1, dmg: 13.0, gap: 0.34, mag: 2, reload: 1.7, pellets: 8, burst: 1, hip: 0.150, ads: 0.095, kick: 0.130, drift: 0.030, settle: 6.0, speed: 40.0, range: 13.0, noise: 34.0, handling: 0.9 },
+    GunDef { cal: 2, dmg: 24.0, gap: 0.125, mag: 20, reload: 2.3, pellets: 1, burst: 0, hip: 0.095, ads: 0.014, kick: 0.050, drift: 0.034, settle: 6.5, speed: 56.0, range: 32.0, noise: 34.0, handling: 0.86 },
+    GunDef { cal: 2, dmg: 72.0, gap: 1.15, mag: 5, reload: 2.8, pellets: 1, burst: 1, hip: 0.120, ads: 0.004, kick: 0.140, drift: 0.020, settle: 5.0, speed: 72.0, range: 46.0, noise: 42.0, handling: 0.8 },
+]
+
+/// One slot's contents. `id` 0 is an empty slot.
+@derive(Copy, Eq, std.Json)
+pub struct Item {
+    pub id: u32
+    pub n: u32
+    /// Condition, 1.0 is new.
+    pub cond: f32
+    /// Rounds in the magazine and which ammo item they are.
+    pub load: u32
+    pub round: u32
+}
+
+pub const EMPTY: Item = Item { id: 0, n: 0, cond: 1.0, load: 0, round: 0 }
+
+pub fn item(id: u32, n: u32) -> Item { Item { id, n, cond: 1.0, load: 0, round: 0 } }
+
+/// A gun with a full magazine of its plainest ammunition.
+pub fn loaded(id: u32, cond: f32) -> Item {
+    let g = GUNS[(id - 1).to_u64()]
+    Item { id, n: 1, cond, load: g.mag, round: plain_round(g.cal) }
+}
+
+pub fn plain_round(cal: u32) -> u32 { if cal == 0 { A_LIGHT } else if cal == 1 { A_SHELL } else { A_HEAVY } }
+
+pub fn is_gun(id: u32) -> bool { id >= G_PISTOL && id <= G_BOLT }
+pub fn gun_of(id: u32) -> GunDef { GUNS[(id - 1).to_u64()] }
+
+pub fn bag(n: u64) -> Vec<Item> { Vec.filled<Item>(n, EMPTY) }
+
+pub fn bag_weight(defs: [ItemDef], b: [Item]) -> f32 {
+    let w: f32 = 0.0
+    for it in b {
+        if it.id != 0 {
+            w += defs[it.id.to_u64()].weight * it.n.to_f32()
+            if it.load > 0 { w += defs[it.round.to_u64()].weight * it.load.to_f32() }
+        }
+    }
+    w
+}
+
+pub fn bag_count(b: [Item], id: u32) -> u32 {
+    let n: u32 = 0
+    for it in b { if it.id == id { n += it.n } }
+    n
+}
+
+/// Take up to `want` of `id` out of a bag; answers how many came out.
+pub fn bag_take(mut b: Vec<Item>, id: u32, want: u32) -> u32 {
+    let got: u32 = 0
+    for i in 0..b.len() {
+        if got < want && b[i].id == id {
+            let k = if b[i].n < want - got { b[i].n } else { want - got }
+            b[i].n -= k
+            got += k
+            if b[i].n == 0 { b[i] = EMPTY }
+        }
+    }
+    got
+}
+
+/// Stack then fill empty slots; answers what did not fit.
+pub fn bag_add(defs: [ItemDef], mut b: Vec<Item>, it: Item) -> Item {
+    if it.id == 0 { return EMPTY }
+    let left = it
+    let cap = defs[it.id.to_u64()].stack
+    if cap > 1 {
+        for i in 0..b.len() {
+            if left.n > 0 && b[i].id == it.id && b[i].n < cap {
+                let k = if cap - b[i].n < left.n { cap - b[i].n } else { left.n }
+                b[i].n += k
+                left.n -= k
+            }
+        }
+    }
+    for i in 0..b.len() {
+        if left.n > 0 && b[i].id == 0 {
+            let k = if cap < left.n { cap } else { left.n }
+            let put = left
+            put.n = k
+            b[i] = put
+            left.n -= k
+        }
+    }
+    if left.n == 0 { EMPTY } else { left }
+}
+
+/// Sort by kind, then id, merging stacks.
+pub fn bag_sort(defs: [ItemDef], mut b: Vec<Item>) {
+    let out = bag(b.len())
+    for id in 1..ITEM_COUNT {
+        for i in 0..b.len() {
+            if b[i].id == id { let _ = bag_add(defs, mut out, b[i]) }
+        }
+    }
+    for i in 0..b.len() { b[i] = out[i] }
+}
+
+pub fn sale_value(defs: [ItemDef], it: Item) -> u32 {
+    if it.id == 0 { return 0 }
+    let base = defs[it.id.to_u64()].value.to_f32() * it.n.to_f32() * 0.55
+    (base * (0.35 + 0.65 * it.cond)).to_u32()
+}

@@ -1,0 +1,430 @@
+/// Rules, checked without a screen, a mouse or a browser.
+namespace sim
+
+priv fn raid(seed: u64) -> Sim {
+    let s = Sim.new(1)
+    s.deploy(seed)
+    move s
+}
+
+/// A raid with nobody else in it, standing at a chosen spot.
+priv fn quiet(x: f32, z: f32) -> Sim {
+    let s = raid(7)
+    s.mobs.clear()
+    s.me.x = x
+    s.me.z = z
+    move s
+}
+
+priv fn run(mut s: Sim, want: Intent, ticks: u64) { for _i in 0..ticks { s.tick(want) } }
+
+test "the same seed gives the same raid" {
+    let a = raid(42)
+    let b = raid(42)
+    assert a.mobs.len() == b.mobs.len() && a.mobs.len() > 8
+    let w = idle_intent()
+    w.mx = 0.6
+    run(mut a, w, 300)
+    run(mut b, w, 300)
+    assert a.me.x == b.me.x && a.mobs[3].x == b.mobs[3].x && a.rng == b.rng
+}
+
+test "every start, exit and container can be reached on foot" {
+    let w = island()
+    let n = Nav.new()
+    let from = w.starts[0]
+    for p in w.starts { assert !w.blocked(p.x, p.z, 0.36) && w.walkable(p.x, p.z) }
+    for i in 1..w.starts.len() { assert n.route(w, from, w.starts[i]).len() > 0 }
+    for e in w.exits { assert n.route(w, from, p2(e.x, e.z)).len() > 0 }
+    let missed: u32 = 0
+    for c in w.spots {
+        let r = n.route(w, from, p2(c.x, c.z))
+        if r.len() == 0 { dbg("no way ${c.x} ${c.z}"); missed += 1 } else {
+            let q = r[r.len() - 1]
+            if dist(q.x, q.z, c.x, c.z) > 1.9 { dbg((c.x, c.z)); missed += 1 }
+        }
+    }
+    assert missed == 0
+}
+
+test "stations in the Nest can be reached" {
+    let w = nest()
+    let n = Nav.new()
+    for t in w.stations {
+        let r = n.route(w, w.starts[0], p2(t.x, t.z))
+        assert r.len() > 0
+        let q = r[r.len() - 1]
+        assert dist(q.x, q.z, t.x, t.z) < 1.6
+    }
+}
+
+test "walls stop walking, seeing and shooting" {
+    let s = quiet(-10.0, 34.0)
+    let w = idle_intent()
+    w.mz = -1.0
+    run(mut s, w, 240)
+    // The village hut's south wall is at z = 32.
+    assert s.me.z > 32.3
+    assert !s.world.sees(-10.0, 34.0, -10.0, 29.0)
+}
+
+test "a dodo cannot walk into the sea or up the cliff" {
+    let s = quiet(-38.0, 20.0)
+    let w = idle_intent()
+    w.mx = -1.0
+    run(mut s, w, 600)
+    assert shore(s.me.x, s.me.z) > -1.0
+    let c = quiet(50.0, -20.0)
+    w.mx = 1.0
+    run(mut c, w, 600)
+    assert c.me.x < 62.0
+}
+
+test "weight slows a dodo down" {
+    let far = [0.0f32, 0.0f32]
+    for k in 0..2u64 {
+        let s = quiet(-3.0, 24.0)
+        if k == 1 { for i in 2..8u64 { s.pro.pack[i] = item(X_GEAR, 3) } }
+        let x0 = s.me.z
+        let w = idle_intent()
+        w.mz = -1.0
+        run(mut s, w, 60)
+        far[k] = x0 - s.me.z
+    }
+    assert far[1] < far[0] * 0.85
+}
+
+test "firing spends rounds, kicks the reticle and settles" {
+    let s = quiet(0.0, 20.0)
+    let w = idle_intent()
+    w.az = 10.0
+    w.fire = true
+    let had = s.pro.worn[0].load
+    s.tick(w)
+    assert s.pro.worn[0].load == had - 1 && s.me.climb > 0.02 && s.shots.len() == 1
+    // Holding the trigger on a pistol fires once.
+    run(mut s, w, 40)
+    assert s.pro.worn[0].load == had - 1
+    w.fire = false
+    run(mut s, w, 60)
+    assert s.me.climb < 0.005
+}
+
+test "reloading takes time and draws from the pack" {
+    let s = quiet(0.0, 20.0)
+    s.pro.worn[0].load = 2
+    let w = idle_intent()
+    w.reload = true
+    s.tick(w)
+    assert s.me.reload > 0.0
+    w.reload = false
+    run(mut s, w, 90)
+    assert s.pro.worn[0].load == 9 && bag_count(s.pro.pack, A_LIGHT) == 29
+}
+
+test "armour soaks, hard rounds beat it, nothing is immune" {
+    assert soak(0, 1) == 1.0
+    assert soak(3, 1) < soak(2, 1) && soak(3, 3) > soak(3, 1) && soak(9, 0) >= 0.27
+}
+
+test "a clerk in the open notices, warns, then shoots" {
+    let s = quiet(0.0, 22.0)
+    s.add_mob(CLERK, 0.0, 12.0, 0.0, 12.0, 3.0, 0)
+    s.mobs[0].yaw = 0.0
+    let noticed: f32 = -1.0
+    let alert: f32 = -1.0
+    let shot: f32 = -1.0
+    let w = idle_intent()
+    for i in 0..600u64 {
+        s.tick(w)
+        for e in s.events {
+            let t = i.to_f32() * TICK
+            if e.kind == .Notice && noticed < 0.0 { noticed = t }
+            if e.kind == .Alert && alert < 0.0 { alert = t }
+            if e.kind == .Shot && shot < 0.0 { shot = t }
+        }
+        s.events.clear()
+    }
+    assert noticed >= 0.0 && alert > noticed && shot > alert + 0.5
+}
+
+test "a wall between them keeps a clerk calm" {
+    let s = quiet(-10.0, 34.0)
+    s.add_mob(CLERK, -10.0, 29.0, -10.0, 29.0, 0.1, 0)
+    s.mobs[0].yaw = 0.0
+    run(mut s, idle_intent(), 240)
+    assert s.mobs[0].notice < 0.05
+}
+
+test "standing still in cane hides a dodo that open ground does not" {
+    let s = quiet(12.0, 6.0)
+    assert s.world.in_cane(12.0, 6.0)
+    let hidden = s.exposure(9.0)
+    s.me.x = -3.0
+    s.me.z = 25.0
+    assert hidden < s.exposure(9.0) * 0.2
+}
+
+test "a shot out of sight sends them to look, not straight at you" {
+    let s = quiet(-10.0, 35.0)
+    s.add_mob(CLERK, -10.0, 23.0, -10.0, 23.0, 2.0, 0)
+    s.noise(-10.0, 35.0, 24.0, true)
+    assert s.mobs[0].mood == .Wary
+    run(mut s, idle_intent(), 90)
+    assert s.mobs[0].mood == .Investigate || s.mobs[0].mood == .Combat
+}
+
+test "breaking contact ends in a search, then a return home" {
+    let s = quiet(-3.0, 24.0)
+    s.add_mob(CLERK, -3.0, 16.0, -3.0, 16.0, 2.0, 0)
+    s.mobs[0].lx = s.me.x
+    s.mobs[0].lz = s.me.z
+    s.alarm(0)
+    s.tick(idle_intent())
+    assert s.mobs[0].mood == .Combat
+    s.me.x = -50.0
+    s.me.z = -14.0
+    let searched = false
+    for _i in 0..2400u64 { s.tick(idle_intent()); if s.mobs[0].mood == .Search { searched = true } }
+    assert searched && s.mobs[0].mood == .Idle
+}
+
+test "a boar telegraphs, charges, and dazes itself on a wall" {
+    let s = quiet(-10.0, 33.0)
+    s.add_mob(BOAR, -10.0, 39.5, -10.0, 39.0, 2.0, 0)
+    s.mobs[0].yaw = PI
+    s.alarm(0)
+    let wind = false
+    let hit_wall = false
+    for _i in 0..300u64 {
+        s.tick(idle_intent())
+        if s.mobs[0].mood == .Windup { wind = true; s.me.x = -9.4 }
+        if s.mobs[0].mood == .Charge { s.me.x = -20.0 }
+        if s.mobs[0].mood == .Dazed { hit_wall = true }
+    }
+    assert wind && hit_wall
+}
+
+test "a peck from behind is decisive" {
+    let s = quiet(-3.0, 24.0)
+    s.add_mob(CLERK, -3.0, 22.9, -3.0, 22.9, 1.0, 0)
+    s.mobs[0].yaw = PI
+    let w = idle_intent()
+    w.ax = -3.0
+    w.az = 20.0
+    run(mut s, w, 20)
+    w.peck = true
+    s.tick(w)
+    assert s.mobs[0].mood == .Dead && s.caches[s.caches.len() - 1].kind == 5
+}
+
+test "a dodge slips through a shot" {
+    let s = quiet(0.0, 20.0)
+    s.me.dodge = DODGE
+    s.harm(30.0, "test", 0.0, 1.0, false)
+    assert s.me.hp == 100.0
+    s.me.dodge = 0.0
+    s.harm(30.0, "test", 0.0, 1.0, false)
+    assert s.me.hp < 100.0
+}
+
+test "the pirogue comes when rung for and takes you home" {
+    let s = quiet(-57.4, -14.4)
+    let w = idle_intent()
+    s.tick(w)
+    assert s.focus == .Bell
+    w.act = true
+    s.tick(w)
+    w.act = false
+    run(mut s, w, 60 * 20)
+    assert s.phase == .Raid
+    run(mut s, w, 60 * 6)
+    assert s.phase == .Won && s.pro.escapes == 1
+}
+
+test "the culvert only takes a light dodo" {
+    let s = quiet(55.0, -3.0)
+    for i in 2..8u64 { s.pro.pack[i] = item(X_GEAR, 2) }
+    run(mut s, idle_intent(), 400)
+    assert s.phase == .Raid
+    for i in 2..8u64 { s.pro.pack[i] = EMPTY }
+    run(mut s, idle_intent(), 400)
+    assert s.phase == .Won
+}
+
+test "death costs the kit, spares the gizzard and leaves remains for one try" {
+    let s = quiet(0.0, 20.0)
+    s.pro.gizzard[0] = item(T_DUCAT, 2)
+    s.harm(500.0, "test", 0.0, 1.0, false)
+    assert s.phase == .Lost && s.pro.worn[0].id == 0 && s.pro.gizzard[0].id == T_DUCAT && s.pro.remains.len() == 1
+    s.go_home()
+    s.deploy(9)
+    let k = s.caches.len() - 1
+    assert s.caches[k].kind == 6 && s.caches[k].items[0].id == G_PISTOL && s.pro.remains.len() == 0
+}
+
+test "searching reveals loot over time and closes when you walk off" {
+    let s = quiet(0.0, 20.0)
+    let b = bag(8)
+    b[0] = item(T_DUCAT, 1)
+    b[1] = item(X_TIN, 2)
+    s.caches.push(Cache { kind: 0, x: 0.5, z: 20.0, yaw: 0.0, items: move b, known: 0, search: 0.0, breed: 0 })
+    let w = idle_intent()
+    s.tick(w)
+    w.act = true
+    s.tick(w)
+    w.act = false
+    assert s.open >= 0 && s.at(.Cache, 0).id == 0
+    run(mut s, w, 60)
+    assert s.at(.Cache, 0).id == T_DUCAT && s.quick(.Cache, 0) && bag_count(s.pro.pack, T_DUCAT) == 1
+    s.me.x = 5.0
+    s.tick(w)
+    assert s.open == -1
+}
+
+test "moving things never makes or loses any" (seed: u64, mut random: std.Tape) {
+    let s = Sim.new(seed)
+    s.pro.stash[5] = item(P_RUCK, 1)
+    s.pro.stash[6] = item(X_TIN, 7)
+    s.pro.stash[7] = item(X_TIN, 6)
+    s.pro.stash[8] = loaded(G_SMG, 0.5)
+    s.pro.gizzard.push(EMPTY)
+    let areas: [Area; 4] = [.Pack, .Worn, .Gizzard, .Stash]
+    let total = census(s)
+    for _i in 0..40u64 {
+        let a = areas[random.pick(4)]
+        let b = areas[random.pick(4)]
+        let i = random.pick(s.area_len(a))
+        if random.pick(4) == 0 { let _ = s.quick(a, i) } else { let _ = s.shift(a, i, b, random.pick(s.area_len(b))) }
+    }
+    assert census(s) == total
+    assert s.pro.pack.len() == pack_slots(s.defs, s.pro.worn)
+}
+
+/// Count of everything owned, weighted so that swapping one item for another would show.
+priv fn census(s: Sim) -> u64 {
+    let n: u64 = 0
+    for it in s.pro.pack { n += it.n.to_u64() * (1 + it.id.to_u64() * 1009) }
+    for it in s.pro.stash { n += it.n.to_u64() * (1 + it.id.to_u64() * 1009) }
+    for it in s.pro.worn { n += it.n.to_u64() * (1 + it.id.to_u64() * 1009) }
+    for it in s.pro.gizzard { n += it.n.to_u64() * (1 + it.id.to_u64() * 1009) }
+    n
+}
+
+test "trading, making, building and errands balance the books" {
+    let s = Sim.new(3)
+    s.pro.cash = 1000
+    assert s.buy(1) && s.pro.cash == 975
+    assert !s.buy(15)
+    s.pro.stash[10] = item(X_CLOTH, 4)
+    let had = s.owned(M_BAND)
+    assert s.make(0) && s.owned(M_BAND) == had + 2
+    s.pro.stash[11] = item(X_TIN, 9)
+    s.pro.stash[12] = item(X_GEAR, 2)
+    assert s.build(0) && s.pro.levels[0] == 1 && !s.build(0)
+    assert s.claim(1) && s.pro.errands[1].done && s.pro.errands[3].open
+    assert s.claim(3)
+}
+
+test "a penniless dodo is given a pistol, once" {
+    let s = Sim.new(3)
+    s.pro.cash = 0
+    assert !s.charity()
+    s.pro.worn[0] = EMPTY
+    assert s.charity() && !s.charity()
+}
+
+test "a raid survives being saved and loaded" {
+    let s = raid(11)
+    let w = idle_intent()
+    w.mx = 0.7
+    run(mut s, w, 500)
+    let text = s.save_text()
+    let q = Sim.new(1)
+    q.load_text(text)?
+    assert q.phase == .Raid && q.me.x == s.me.x && q.mobs.len() == s.mobs.len() && q.rng == s.rng
+    // The trigger is latched on load so a held button cannot fire on waking.
+    s.me.latch = true
+    assert q.save_text() == s.save_text()
+}
+
+test "damaged saves are refused and change nothing" {
+    let s = Sim.new(1)
+    s.pro.cash = 777
+    let text = Sim.new(2).save_text()
+    let cut_short: str = text[0..text.len() / 2]
+    let bad: Vec<str> = ["", "hello", "DODO", "DODO 1", "DODO 9 1 {}", "DODO 1 5 {}", cut_short.clone(), text.replace("\"cash\":120", "\"cash\":999")]
+    for b in bad {
+        let r = try s.load_text(b)
+        assert r.is_err()
+    }
+    assert s.pro.cash == 777
+}
+
+test "scripted raids end without a fault, first half" { check_raids(100) }
+test "scripted raids end without a fault, second half" { check_raids(106) }
+
+/// A simple player that walks the map, loots, fights and leaves, to shake out traps and stalls.
+priv fn check_raids(base: u64) {
+    let won: u32 = 0
+    let lost: u32 = 0
+    let hits: u32 = 0
+    for k in 0..6u64 {
+        let s = raid(base + k)
+        let n = Nav.new()
+        let goals: Vec<P2> = []
+        for i in 0..3u64 { let q = s.world.spots[(k * 7 + i * 5) % s.world.spots.len()]; goals.push(p2(q.x, q.z)) }
+        goals.push(p2(-57.4, -14.3))
+        let g: u64 = 0
+        let path: Vec<P2> = []
+        let at: u64 = 0
+        let wait: u64 = 0
+        let i: u64 = 0
+        while i < 60 * 420 && s.phase == .Raid {
+            i += 1
+            let w = idle_intent()
+            let foe: i64 = -1
+            let best: f32 = 14.0
+            for m in 0..s.mobs.len() {
+                let d = dist(s.mobs[m].x, s.mobs[m].z, s.me.x, s.me.z)
+                if s.mobs[m].mood != .Dead && d < best && s.world.sees(s.me.x, s.me.z, s.mobs[m].x, s.mobs[m].z) { best = d; foe = m.to_i64() }
+            }
+            if i % 90 == 0 || (path.len() == 0 && i % 10 == 1) { path = n.route(s.world, p2(s.me.x, s.me.z), goals[g]); at = 0 }
+            while at + 1 < path.len() && dist(s.me.x, s.me.z, path[at].x, path[at].z) < 0.3 { at += 1 }
+            let near = dist(s.me.x, s.me.z, goals[g].x, goals[g].z) < 1.7
+            if path.len() > 0 && !near {
+                let dx = path[at].x - s.me.x
+                let dz = path[at].z - s.me.z
+                let l = maxf((dx * dx + dz * dz).sqrt(), 0.01)
+                w.mx = dx / l
+                w.mz = dz / l
+                w.ax = s.me.x + dx
+                w.az = s.me.z + dz
+            }
+            if foe >= 0 {
+                w.ax = s.mobs[foe.to_u64()].x
+                w.az = s.mobs[foe.to_u64()].z
+                w.aim = true
+                w.fire = i % 14 < 7
+                w.mx *= 0.3
+                w.mz *= 0.3
+            }
+            if s.me.hp < 60.0 && foe < 0 { w.heal = i % 30 == 0 }
+            if near {
+                wait += 1
+                if wait == 2 { w.act = true }
+                if wait == 100 && g < 3 { s.take_all() }
+                if wait > 120 && g < 3 { g += 1; wait = 0; path.clear() }
+            }
+            s.tick(w)
+            for e in s.events { if e.kind == .Hurt { hits += 1 } }
+            s.events.clear()
+            s.notes.clear()
+        }
+        if s.phase == .Won { won += 1 } else if s.phase == .Lost { lost += 1 }
+        if s.phase == .Raid { dbg(k); dbg(g); dbg((s.me.x, s.me.z)); dbg(goals[g].x) }
+        assert s.phase != .Raid
+    }
+    dbg((won, lost, hits))
+    assert won + lost == 6
+}

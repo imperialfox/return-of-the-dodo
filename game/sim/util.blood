@@ -1,0 +1,103 @@
+/// Small maths and the seeded random source every rule draws from.
+namespace sim
+
+pub const PI: f32 = 3.1415927
+pub const TAU: f32 = 6.2831855
+
+/// A 2D point or direction on the ground plane: `x` is east, `z` is south.
+@derive(Copy, Eq, std.Json)
+pub struct P2 {
+    pub x: f32
+    pub z: f32
+}
+
+pub fn p2(x: f32, z: f32) -> P2 { P2 { x, z } }
+
+pub fn dist(ax: f32, az: f32, bx: f32, bz: f32) -> f32 {
+    let dx = ax - bx
+    let dz = az - bz
+    (dx * dx + dz * dz).sqrt()
+}
+
+/// xorshift64*: the same seed always gives the same raid.
+@derive(Copy, Eq, std.Json)
+pub struct Rng { pub s: u64 }
+
+pub fn Rng.new(seed: u64) -> Rng { Rng { s: if seed == 0 { 0x9E3779B97F4A7C15 } else { seed } } }
+
+@overflow(wrap)
+pub fn Rng.next(mut r: Rng) -> u64 {
+    let x = r.s
+    x ^= x >> 12
+    x ^= x << 25
+    x ^= x >> 27
+    r.s = x
+    x * 0x2545F4914F6CDD1D
+}
+
+/// Uniform in `[0, 1)`.
+pub fn Rng.f(mut r: Rng) -> f32 { (r.next() >> 40).to_f32() / 16777216.0 }
+
+pub fn Rng.range(mut r: Rng, a: f32, b: f32) -> f32 { a + (b - a) * r.f() }
+
+/// Uniform in `0..n`; `0` when `n` is `0`.
+pub fn Rng.pick(mut r: Rng, n: u64) -> u64 { if n == 0 { 0 } else { (r.next() >> 16) % n } }
+
+pub fn Rng.chance(mut r: Rng, p: f32) -> bool { r.f() < p }
+
+pub fn clampf(x: f32, lo: f32, hi: f32) -> f32 { if x < lo { lo } else if x > hi { hi } else { x } }
+pub fn sat(x: f32) -> f32 { clampf(x, 0.0, 1.0) }
+pub fn mix(a: f32, b: f32, t: f32) -> f32 { a + (b - a) * t }
+pub fn minf(a: f32, b: f32) -> f32 { if a < b { a } else { b } }
+pub fn maxf(a: f32, b: f32) -> f32 { if a > b { a } else { b } }
+
+pub fn smooth(lo: f32, hi: f32, x: f32) -> f32 {
+    let t = sat((x - lo) / (hi - lo))
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Frame-rate independent easing towards a target: the share left after `dt` at `rate` per second.
+pub fn ease(rate: f32, dt: f32) -> f32 { 1.0 - (0.0 - rate * dt).exp() }
+
+pub fn wrap_pi(a: f32) -> f32 {
+    let x = a
+    while x > PI { x -= TAU }
+    while x < -PI { x += TAU }
+    x
+}
+
+pub fn turn_to(a: f32, target: f32, step: f32) -> f32 {
+    let d = wrap_pi(target - a)
+    if d.abs() <= step { target } else if d > 0.0 { wrap_pi(a + step) } else { wrap_pi(a - step) }
+}
+
+/// Yaw 0 faces +z (south, towards the camera); yaw grows towards +x.
+pub fn yaw_of(dx: f32, dz: f32) -> f32 { dx.atan2(dz) }
+
+@overflow(wrap)
+pub fn hash2(x: i32, z: i32, seed: u32) -> f32 {
+    let h: u32 = x.to_u32() * 374761393 + z.to_u32() * 668265263 + seed * 2246822519
+    h = (h ^ (h >> 13)) * 1274126177
+    h = h ^ (h >> 16)
+    (h & 0xFFFFFF).to_f32() / 16777216.0
+}
+
+/// Smooth value noise in `[0, 1)`.
+pub fn vnoise(x: f32, z: f32, seed: u32) -> f32 {
+    let fx = x.floor()
+    let fz = z.floor()
+    let ix = fx.to_i32()
+    let iz = fz.to_i32()
+    let tx = x - fx
+    let tz = z - fz
+    let ux = tx * tx * (3.0 - 2.0 * tx)
+    let uz = tz * tz * (3.0 - 2.0 * tz)
+    let a = mix(hash2(ix, iz, seed), hash2(ix + 1, iz, seed), ux)
+    let b = mix(hash2(ix, iz + 1, seed), hash2(ix + 1, iz + 1, seed), ux)
+    mix(a, b, uz)
+}
+
+pub fn fbm(x: f32, z: f32, seed: u32) -> f32 {
+    vnoise(x, z, seed) * 0.55 + vnoise(x * 2.1 + 7.3, z * 2.1 + 1.7, seed + 11) * 0.3
+        + vnoise(x * 4.3 + 3.1, z * 4.3 + 9.2, seed + 23) * 0.15
+}

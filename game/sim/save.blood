@@ -1,0 +1,106 @@
+/// Saves: versioned text with a checksum, tolerant of nothing it cannot verify.
+/// The host stores the text and never looks inside it.
+namespace sim
+
+pub const SAVE_VERSION: u32 = 1
+
+/// A raid caught mid-flight, for a tab that was closed or a phone that rang.
+@derive(std.Json)
+pub struct RaidSave {
+    pub seed: u64
+    pub t: f32
+    pub hour: u32
+    pub rng: Rng
+    pub me: Player
+    pub mobs: Vec<Mob>
+    pub caches: Vec<Cache>
+    pub boat: f32
+    pub paid: bool
+    pub tally: Tally
+    pub visited: Vec<bool>
+}
+
+@derive(std.Json)
+pub struct SaveBody {
+    pub pro: Profile
+    pub raid: Vec<RaidSave>
+}
+
+pub struct BadSave { pub why: str }
+
+@overflow(wrap)
+pub fn checksum(s: str) -> u64 {
+    let h: u64 = 0xcbf29ce484222325
+    for i in 0..s.len() { h = (h ^ s.byte(i).to_u64()) * 0x100000001b3 }
+    h
+}
+
+/// `DODO <version> <checksum> <json>`: one line, safe to paste into a message.
+pub fn Sim.save_text(s: Sim) -> str {
+    let raid: Vec<RaidSave> = []
+    if s.phase == .Raid {
+        raid.push(RaidSave {
+            seed: s.seed, t: s.t, hour: s.hour, rng: s.rng, me: s.me.clone(), mobs: s.mobs.clone(), caches: s.caches.clone(),
+            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(),
+        })
+    }
+    let body = std.json.encode(SaveBody { pro: s.pro.clone(), raid: move raid })
+    "DODO $SAVE_VERSION ${checksum(body)} $body"
+}
+
+/// Check and apply a save. On any fault the running game is left exactly as it was.
+pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
+    let t = text.trim()
+    if !t.starts_with("DODO ") { fail BadSave { why: "That is not a dodo save." } }
+    let a = t.find_from(" ", 5) catch { _ => fail BadSave { why: "The save is cut short." } }
+    let b = t.find_from(" ", a + 1) catch { _ => fail BadSave { why: "The save is cut short." } }
+    let v = std.num.parse_u64(t[5..a]) catch { _ => fail BadSave { why: "The save has no version." } }
+    if v > SAVE_VERSION.to_u64() { fail BadSave { why: "That save is from a newer version of the game." } }
+    let sum = std.num.parse_u64(t[a + 1..b]) catch { _ => fail BadSave { why: "The save is damaged." } }
+    let body = t[b + 1..t.len()]
+    if checksum(body) != sum { fail BadSave { why: "The save is damaged or was edited." } }
+    let d = std.json.decode<SaveBody>(body) catch { _ => fail BadSave { why: "The save could not be read." } }
+    if !sound(d) { fail BadSave { why: "The save holds impossible things." } }
+    s.pro = d.pro.clone()
+    s.go_home()
+    if d.raid.len() > 0 {
+        s.world = island()
+        s.phase = .Raid
+        s.seed = d.raid[0].seed
+        s.t = d.raid[0].t
+        s.hour = d.raid[0].hour
+        s.rng = d.raid[0].rng
+        s.me = d.raid[0].me.clone()
+        s.mobs = d.raid[0].mobs.clone()
+        s.caches = d.raid[0].caches.clone()
+        s.boat = d.raid[0].boat
+        s.paid = d.raid[0].paid
+        s.tally = d.raid[0].tally.clone()
+        s.visited = d.raid[0].visited.clone()
+        s.last_zone = s.world.zone(s.me.x, s.me.z)
+        s.me.latch = true
+    }
+}
+
+priv fn good_bag(b: [Item]) -> bool {
+    for it in b { if it.id >= ITEM_COUNT || it.round >= ITEM_COUNT || !(it.cond >= 0.0 && it.cond <= 1.0) || (it.id != 0 && it.n == 0) { return false } }
+    true
+}
+
+/// Would these numbers crash or break the rules? Every index the game later trusts is checked here.
+priv fn sound(d: SaveBody) -> bool {
+    let p = d.pro
+    if p.worn.len() != 5 || p.pack.len() < 8 || p.pack.len() > 64 || p.levels.len() != 4 || p.errands.len() != ERRANDS || p.gizzard.len() < 1 || p.gizzard.len() > 3 || p.level > 2 { return false }
+    if p.stash.len() < 30 || p.stash.len() > 60 { return false }
+    for l in p.levels { if l > 2 { return false } }
+    if !good_bag(p.stash) || !good_bag(p.worn) || !good_bag(p.pack) || !good_bag(p.gizzard) { return false }
+    if (p.worn[0].id != 0 && !is_gun(p.worn[0].id)) || (p.worn[1].id != 0 && !is_gun(p.worn[1].id)) { return false }
+    for r in p.remains { if !good_bag(r.items) || !(r.x.abs() < 70.0) || !(r.z.abs() < 70.0) { return false } }
+    if d.raid.len() > 1 { return false }
+    for r in d.raid {
+        if r.hour > 2 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || r.me.heal_id >= ITEM_COUNT || r.mobs.len() > 200 { return false }
+        for m in r.mobs { if m.kind > 4 || !(m.x.abs() < 70.0) || !(m.z.abs() < 70.0) || !(m.yaw.abs() < 10.0) || (m.path.len() > 0 && m.step >= m.path.len()) { return false } }
+        for c in r.caches { if !good_bag(c.items) || c.known.to_u64() > c.items.len() || c.kind > 7 || (c.kind == 5 && c.breed.to_u64() >= r.mobs.len()) { return false } }
+    }
+    true
+}

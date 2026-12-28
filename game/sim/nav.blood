@@ -1,0 +1,162 @@
+/// Route finding over the 1 m navigation grid.
+namespace sim
+
+priv const SIDE: u64 = 128
+
+/// Scratch buffers kept between searches so a request allocates nothing once warm.
+pub struct Nav {
+    priv cost: Vec<f32>
+    priv from: Vec<u32>
+    priv mark: Vec<u32>
+    priv heap: Vec<(f32, u32)>
+    priv turn: u32
+}
+
+pub fn Nav.new() -> Nav {
+    let n = SIDE * SIDE
+    Nav { cost: Vec.filled<f32>(n, 0.0), from: Vec.filled<u32>(n, 0), mark: Vec.filled<u32>(n, 0), heap: [], turn: 0 }
+}
+
+priv fn heap_push(mut h: Vec<(f32, u32)>, k: f32, v: u32) {
+    h.push((k, v))
+    let i = h.len() - 1
+    while i > 0 {
+        let p = (i - 1) / 2
+        if h[p].0 <= h[i].0 { return }
+        let t = h[p]
+        h[p] = h[i]
+        h[i] = t
+        i = p
+    }
+}
+
+priv fn heap_pop(mut h: Vec<(f32, u32)>) -> u32 {
+    let top = h[0]
+    let n = h.len() - 1
+    h[0] = h[n]
+    h.truncate(n)
+    let i: u64 = 0
+    while true {
+        let l = i * 2 + 1
+        let m = i
+        if l < n && h[l].0 < h[m].0 { m = l }
+        if l + 1 < n && h[l + 1].0 < h[m].0 { m = l + 1 }
+        if m == i { break }
+        let t = h[m]
+        h[m] = h[i]
+        h[i] = t
+        i = m
+    }
+    top.1
+}
+
+priv fn grid(v: f32) -> u64 { clampf(v + HALF, 0.0, 127.0).to_u64() }
+priv fn centre(i: u32) -> P2 { p2((i % 128).to_f32() - HALF + 0.5, (i / 128).to_f32() - HALF + 0.5) }
+
+/// Nearest open cell to a point, so goals inside furniture still work.
+priv fn open_near(w: World, x: f32, z: f32) -> u32 {
+    let gx = grid(x).to_i32()
+    let gz = grid(z).to_i32()
+    let best: f32 = 99.0
+    let at = (gz * 128 + gx).to_u32()
+    for cz in gz - 3..=gz + 3 {
+        for cx in gx - 3..=gx + 3 {
+            if cx >= 0 && cz >= 0 && cx < 128 && cz < 128 && w.nav[(cz * 128 + cx).to_u64()] & 1 == 0 {
+                let c = centre((cz * 128 + cx).to_u32())
+                let d = dist(c.x, c.z, x, z)
+                if d < best { best = d; at = (cz * 128 + cx).to_u32() }
+            }
+        }
+    }
+    at
+}
+
+/// Can an animal step from one cell to the next, straight along one axis?
+priv fn step_ok(w: World, cx: i32, cz: i32, dx: i32, dz: i32) -> bool {
+    let to = w.nav[((cz + dz) * 128 + cx + dx).to_u64()]
+    let from = w.nav[(cz * 128 + cx).to_u64()]
+    if to & 1 != 0 { return false }
+    if dx > 0 { from & 2 == 0 } else if dx < 0 { to & 2 == 0 } else if dz > 0 { from & 4 == 0 } else { to & 4 == 0 }
+}
+
+/// Is there a straight walk between two points for an animal `r` wide?
+pub fn World.clear_walk(w: World, ax: f32, az: f32, bx: f32, bz: f32, r: f32) -> bool {
+    let d = dist(ax, az, bx, bz)
+    if d < 0.05 { return true }
+    let dx = (bx - ax) / d
+    let dz = (bz - az) / d
+    if w.ray(ax - dz * r, az + dx * r, dx, dz, d, 0.0, 0.0) < d { return false }
+    if w.ray(ax + dz * r, az - dx * r, dx, dz, d, 0.0, 0.0) < d { return false }
+    let t: f32 = 1.0
+    while t < d {
+        if !w.walkable(ax + dx * t, az + dz * t) { return false }
+        t += 1.0
+    }
+    true
+}
+
+/// A* with octile steps. Answers waypoints ending at the goal, or none when it cannot be reached.
+pub fn Nav.route(mut n: Nav, w: World, from: P2, to: P2) -> Vec<P2> {
+    let start = open_near(w, from.x, from.z)
+    let goal = open_near(w, to.x, to.z)
+    let out: Vec<P2> = []
+    n.turn += 1
+    n.heap.clear()
+    n.cost[start.to_u64()] = 0.0
+    n.mark[start.to_u64()] = n.turn
+    n.from[start.to_u64()] = start
+    heap_push(mut n.heap, 0.0, start)
+    let g = centre(goal)
+    let spent: u32 = 0
+    let found = false
+    // Goals are often inside furniture: settle for the closest cell that can reach out and touch them.
+    let shut = w.blocked(to.x, to.z, 0.34)
+    let best: f32 = 1.7
+    let nearest = goal
+    let touch = false
+    while n.heap.len() > 0 && spent < 16384 {
+        let at = heap_pop(mut n.heap)
+        spent += 1
+        if at == goal && !shut { found = true; break }
+        let c0 = centre(at)
+        let gap = dist(c0.x, c0.z, to.x, to.z)
+        if gap < best && w.touches(c0.x, c0.z, to.x, to.z) {
+            best = gap
+            nearest = at
+            touch = true
+            if shut && gap < 1.25 { break }
+        }
+        let cx = (at % 128).to_i32()
+        let cz = (at / 128).to_i32()
+        let base = n.cost[at.to_u64()]
+        for dz in -1..=1i32 {
+            for dx in -1..=1i32 {
+                let nx = cx + dx
+                let nz = cz + dz
+                if (dx == 0 && dz == 0) || nx < 0 || nz < 0 || nx > 127 || nz > 127 { continue }
+                let id = (nz * 128 + nx).to_u64()
+                if w.nav[id] & 1 != 0 { continue }
+                // Diagonals need both ways round the corner open.
+                if dx != 0 && !step_ok(w, cx, cz, dx, 0) || dz != 0 && !step_ok(w, cx, cz, 0, dz) { continue }
+                if dx != 0 && dz != 0 && (!step_ok(w, cx + dx, cz, 0, dz) || !step_ok(w, cx, cz + dz, dx, 0)) { continue }
+                let c = base + if dx != 0 && dz != 0 { 1.414 } else { 1.0 }
+                if n.mark[id] != n.turn || c < n.cost[id] - 0.001 {
+                    n.mark[id] = n.turn
+                    n.cost[id] = c
+                    n.from[id] = at
+                    let p = centre(id.to_u32())
+                    heap_push(mut n.heap, c + dist(p.x, p.z, g.x, g.z), id.to_u32())
+                }
+            }
+        }
+    }
+    if !found && !touch { return move out }
+    let at = if found { goal } else { nearest }
+    if at == start { out.push(centre(at)) }
+    while at != start {
+        out.push(centre(at))
+        at = n.from[at.to_u64()]
+    }
+    out.reverse()
+    move out
+}
