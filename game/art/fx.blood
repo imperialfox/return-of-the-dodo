@@ -95,7 +95,7 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
         .Dodge => c.burst(Bit { x: e.x, y: y + 0.12, z: e.z, life: 0.6, size: 0.2, grow: 0.8, r: 0.8, g: 0.68, b: 0.52, a: 0.42, drag: 3.0, ..BIT }, 6, 1.4, 0.6)
         .PeckHit => { if e.who == s.home { c.shake = sim.maxf(c.shake, 0.35) }; c.spawn(Bit { kind: .Ring, x: e.x, y: y + 0.8, z: e.z, life: 0.2, size: 0.2, grow: 5.0, r: 2.4, g: 2.0, b: 1.2, ..BIT }) }
         .Crash => { c.shake = sim.maxf(c.shake, if far < 14.0 { 0.6 } else { 0.0 }); c.burst(Bit { x: e.x, y: y + 0.3, z: e.z, life: 0.9, size: 0.34, grow: 1.0, r: 0.75, g: 0.66, b: 0.52, a: 0.5, drag: 2.4, ..BIT }, 10, 2.8, 1.4) }
-        .Snort => if in_view(s, e.x, e.z) { c.burst(Bit { x: e.x, y: y + 0.55, z: e.z, life: 0.5, size: 0.14, grow: 0.8, r: 0.9, g: 0.9, b: 0.9, a: 0.4, drag: 3.0, ..BIT }, 5, 1.2, 0.5) }
+        .Snort => if e.a < 1.5 && in_view(s, e.x, e.z) { c.burst(Bit { x: e.x, y: y + 0.55, z: e.z, life: 0.5, size: 0.14, grow: 0.8, r: 0.9, g: 0.9, b: 0.9, a: 0.4, drag: 3.0, ..BIT }, 5, 1.2, 0.5) }
         .Blast => {
             let near = sim.sat(1.0 - far / 24.0)
             c.shake = sim.maxf(c.shake, 0.25 + near * 0.95)

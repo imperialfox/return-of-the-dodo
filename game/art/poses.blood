@@ -257,6 +257,7 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let hop = (sim.sat(s.mobs[i].hop) * sim.PI).sin() * 0.35
     let root = M.at(x, y + hop, z).yaw(s.mobs[i].yaw)
     if kind == sim.CHIEF { c.boar(tinted(k, 0xd8c8c0), root.size(1.5), mood, gait, ph, fall, t, s.mobs[i].t, 1, s.mobs[i].stamping()); return }
+    if kind == sim.TRACKER { c.mongoose(k, root, mood, gait, ph * 1.5, fall, t, s.mobs[i].t); return }
     if kind == sim.BOAR { c.boar(k, root, mood, gait, ph, fall, t, s.mobs[i].t, 0, false); return }
 
     let size: f32 = if kind == sim.FACTOR { 1.5 } else if kind == sim.AUDITOR { 1.12 } else if kind == sim.MACAQUE { 1.08 } else { 1.05 }
@@ -323,6 +324,32 @@ priv fn Scene.boar(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: 
         let a = 0.0 - phase.sin() * 0.62 * gait
         if j == 0 { a -= paw * 0.5 }
         c.draw(M_BOAR_LEG, root.go(q * 0.21, 0.42 + sim.maxf(phase.cos(), 0.0) * 0.07 * gait, if front { 0.34 } else { -0.36 }).pitch(a), k, true)
+    }
+}
+
+/// Nose to the ground while it is working, flat to the ground when it is about to spring.
+priv fn Scene.mongoose(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32) {
+    let root = at.size(1.2)
+    if fall > 0.0 { root = root.go(0.0, fall * 0.14, 0.0).roll(fall * 1.5).go(0.0, fall * -0.14, 0.0) }
+    let crouch = if mood == .Windup { sim.smooth(0.0, 0.2, since) } else { 0.0 }
+    let leap: f32 = if mood == .Charge { 1.0 } else { 0.0 }
+    let nosing = mood == .Idle || mood == .Investigate || mood == .Search
+    let run = gait * (1.0 - leap)
+    let wag = crouch * (t * 22.0).sin() * 0.12
+    let body = root.go(0.0, 0.34 - crouch * 0.12 + ph.sin().abs() * 0.05 * run, 0.0).yaw(wag + ph.sin() * 0.06 * run).pitch((ph + 0.6).sin() * 0.10 * run + crouch * 0.12 - leap * 0.22)
+    c.draw(M_TRACK_BODY, body, k, true)
+    let sweep = if nosing { (t * 5.5).sin() * 0.38 } else { 0.0 }
+    let nod: f32 = if nosing { 0.62 + (t * 13.0).sin() * 0.05 } else if crouch > 0.0 { 0.0 - 0.1 } else { 0.04 }
+    c.draw(M_TRACK_HEAD, body.go(0.0, 0.09, 0.44).yaw(sweep * (1.0 - fall)).pitch(nod * (1.0 - fall)).size(1.22), k, true)
+    let up: f32 = if nosing { 0.75 } else if crouch > 0.0 { 0.15 } else { 0.35 }
+    c.draw(M_TRACK_TAIL, body.go(0.0, 0.03, -0.42).pitch(up * (1.0 - leap) * (1.0 - fall)).yaw((t * (if nosing { 7.0 } else { 3.0 })).sin() * 0.3 * (1.0 - fall)), k, true)
+    for j in 0..4u32 {
+        let q: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
+        let front = j < 2
+        // A bounding run: the pairs move together, a little out of step.
+        let phase = ph + (if front { 0.0 } else { 2.2 }) + (if j % 2 == 0 { 0.0 } else { 0.5 })
+        let a = 0.0 - phase.sin() * 0.75 * run - leap * (if front { 1.2 } else { -1.1 }) - crouch * (if front { 0.5 } else { -0.5 })
+        c.draw(M_TRACK_LEG, body.go(q * 0.1, -0.03 + crouch * 0.08, if front { 0.27 } else { -0.28 }).pitch(a).roll(fall * q * 0.4), k, true)
     }
 }
 
