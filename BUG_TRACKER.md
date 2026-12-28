@@ -10,6 +10,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| A well placed shot shortened the Chief Bailiff's warning, so he charged sooner | The shot also cleared his count of charges, which sets how long he warns |
 | In a raid carried over from before the locked rooms, a clerk or dropped loot could be walled up | Only the dodo was looked for when the rooms were built round an old raid |
 | "Locked. Needs the Shed key" flashed up as the door opened, and "Ring for the pirogue" as the bell rang | What is in reach was worked out before acting and drawn after |
 | The map in a raid marked a locked door whose key was in the stash at home | It counted every key owned, not the ones brought |
