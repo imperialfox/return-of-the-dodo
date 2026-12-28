@@ -27,13 +27,14 @@ The simulation runs at a fixed 60 steps a second (`sim.TICK`), is seeded, and gi
 - Blood emits instances (20 floats each) grouped into runs; the host issues one instanced draw per run.
 - Passes: sun shadow (2048), world to a packed float buffer (R11F_G11F_B10F, no alpha; RGBA16F where that is missing) with 4x multisampling where offered, ambient occlusion, bloom, then a grade that also paints out what the dodo cannot see from a 256-direction sight map.
 - The world is drawn at up to 2.4 million pixels and scaled up; the interface is always at full resolution. `Host.pace` steps down a six-rung quality ladder when frames come late. On a screen faster than 60 Hz it tries for 120, going no lower than half the pixels, and gives the picture back if that does not get there.
+- `gauge.js` measures play and saves speed summaries to the page's database, for the owner only. See PERFORMANCE_REPORT.md.
 - If the browser takes the graphics context away, everything is rebuilt from Blood. This path has been written but not exercised.
 
 ## Interface
 Immediate mode, in Blood. One "chosen control" is shared by pointer, thumb and controller, so every screen works with all three without separate layouts.
 
 ## Several dodos in one raid
-The rules handle up to four, and copies of the game can share one raid. Nothing in the game offers it yet, and nothing carries the messages.
+The rules handle up to four, and copies of the game can share one raid.
 
 - Rules are written about one dodo, `s.me`. The others wait in `s.seats`, and `s.sit(i)` swaps one in before a rule about them runs. Alone there are no seats, and a raid plays out exactly as it did before. See `game/sim/crew.blood`.
 - `s.tick_all` takes one `Intent` per dodo. Every copy given the same seed, profiles and intents reaches the same raid, whichever dodo its screen follows (`s.home`). So go through seats by number, and never let a rule depend on who happens to be sitting.
@@ -44,7 +45,10 @@ The rules handle up to four, and copies of the game can share one raid. Nothing 
 - `Party` (`game/sim/party.blood`) keeps the copies in step. Its `truth` moves on once everybody's turns are in; the screen shows a guess carried on from there, so your own dodo never waits. News makes the guess again. After a second without news the raid waits, unless that player is known to have left.
 - The host side is six calls in `web/bridge.js`: `profile`, `setOut`, `news`, `heard`, `left` and `shared`. `shared().mark` must be the same number everywhere at the same tick.
 - What your own dodo did is heard at once. Everything else is heard when it is certain, so a guess that was wrong makes no noise.
-- Still to do: saving a shared raid (it is stored as if played alone), going down and being picked up, signs for friends on the screen, and coming back after losing the connection.
+- `web/post.js` carries it over the page's live room, which works only for people signed in and invited to that page. Without a room the game never mentions other players. Each player keeps one note there and rewrites it 20 times a second, with every turn the others have not confirmed, so a lost note costs nothing.
+- Two players for now. With three, one who drops out may have been heard further by one of the others than by the rest, and somebody has to settle where they stopped. A relay that puts messages in one order does.
+- A dodo out of health in company goes down for 30 seconds, and a friend can help it up in 4. Alone nothing has changed.
+- A shared raid is saved as if played alone, so somebody who loses the page goes on with it by themselves. Coming back into it is still to do.
 
 ## Known compromises
 - The save is a full JSON text of about 30 KB in a raid, written every 8 s. Fine now, worth revisiting if the world grows.

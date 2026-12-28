@@ -5,6 +5,7 @@ import { makeFont } from './font.js';
 import { Input, FLOATS, WORDS } from './input.js';
 import { Sound } from './audio.js';
 import { Post } from './post.js';
+import { Gauge } from './gauge.js';
 import { Store, download, pickFile } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,7 +38,7 @@ class Host {
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
     this.reach();
-    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.fast = this.quick > 7; this.ready = true;
+    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.fast = this.quick > 7; this.gauge = new Gauge(this); this.ready = true;
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
   }
@@ -72,10 +73,10 @@ class Host {
   watch() {
     // A module that has trapped may hold half a change, so it is never asked to save again.
     const leave = () => { if (this.ready && !this.g.broken) { this.input.release(); this.frame(0.001, true); } };
-    document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); else this.last = performance.now(); });
+    document.addEventListener('visibilitychange', () => { this.note(() => { this.gauge.rest(); if (document.hidden) this.gauge.save(); }); if (document.hidden) leave(); else this.last = performance.now(); });
     window.addEventListener('pagehide', leave);
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
-    canvas.addEventListener('webglcontextrestored', async () => { this.r = new Renderer(canvas); await this.dressUp(() => {}); this.lost = false; });
+    canvas.addEventListener('webglcontextrestored', async () => { this.r = new Renderer(canvas); await this.dressUp(() => {}); this.note(() => { this.gauge.fresh(); this.gauge.rest(); }); this.lost = false; });
   }
 
   // ── text in and out ──
@@ -121,9 +122,14 @@ class Host {
     const dt = Math.min((now - this.last) / 1000, 0.1);
     this.last = now;
     if (document.hidden || this.lost) return;
+    const t = performance.now();
     try { this.frame(dt, false); } catch (e) { fail(e); }
+    this.note(() => { const busy = performance.now() - t; this.gauge.picture(now, busy); this.gauge.after(busy); });
     this.pace(dt);
   }
+
+  /** Measuring is a guest here: if it ever fails, it is shown out and play goes on. */
+  note(work) { if (this.gauge) try { return work(); } catch (e) { console.warn('measuring stopped', e); this.gauge = null; } }
 
   frame(dt, hidden) {
     const g = this.g, w = innerWidth, h = innerHeight, s = getComputedStyle(probe);
@@ -167,7 +173,9 @@ class Host {
     const budget = 2.4e6 * share;
     // Screens with room to spare get more than one drawn pixel per shown one, for finer edges.
     r.quality = fx; r.scale = Math.min(fx === 2 ? 1.5 : 1, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
+    const timed = this.note(() => this.gauge.start(r.gl));
     r.draw(this.g.picture(), cw, ch);
+    if (timed) this.note(() => this.gauge.stop(r.gl));
     const ui = this.g.floats('ui', 6, 16384);
     r.drawUi(ui.data, ui.n, w, h);
   }

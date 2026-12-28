@@ -87,6 +87,8 @@ export class Post {
     if (!crew || !this.host.begin(go.s, home, crew)) { this.started = null; return; }
     this.raid = { id, home, who: go.who, from: 0, left: new Set() };
     this.queue = [];
+    // What they had confirmed belongs to the raid before.
+    for (const q of this.peers.values()) q.wants = q.took = undefined;
   }
 
   /** What is on the others' notes for this raid. */

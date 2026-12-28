@@ -1,4 +1,4 @@
-// Two players find each other, set out, play, and go home, with real clicks and a stand-in for the page's live room.
+// Two players, one with a mouse and one on a phone, find each other, set out, play, and go home, with real clicks and a stand-in for the page's live room.
 // The stand-in passes notes 70 ms late and loses one in six. The real room is not tested here.
 // node tests/lobby.cjs [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open } = require('./driver.cjs');
@@ -17,10 +17,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lobby:
     wall.set(id, {});
   };
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const make = async (id) => { const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block' }), real = ctx.newPage.bind(ctx); ctx.newPage = async () => { const p = await real(); await hang(p, id); return p; }; return open({ browser, ctx }); };
-  const one = await make('a'), two = await make('b'), both = [one, two];
+  const make = async (id, touch) => { const ctx = await browser.newContext({ viewport: touch ? { width: 874, height: 402 } : { width: 1280, height: 720 }, hasTouch: touch, isMobile: touch, deviceScaleFactor: touch ? 2 : 1, serviceWorkers: 'block' }), real = ctx.newPage.bind(ctx); ctx.newPage = async () => { const p = await real(); await hang(p, id); return p; }; return { ...await open({ browser, ctx }), touch }; };
+  const one = await make('a', false), two = await make('b', true), both = [one, two];
   const pass = async (n) => { for (let i = 0; i < n; i += 3) { const t = Date.now(); await Promise.all(both.map((g) => g.step(3))); await nap(Math.max(0, 50 - (Date.now() - t))); } };
-  const press = async (g, id) => { const c = await g.page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id); if (!c) throw new Error(`no control ${id}`); await g.click(...c); };
+  const press = async (g, id) => { const c = await g.page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id); if (!c) throw new Error(`no control ${id}`); await (g.touch ? g.tap(...c) : g.click(...c)); };
   const read = (g) => g.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 256), d = v.data; return { x: d[0], z: d[1], t: d[4], screen: dodo.state[0], phase: dodo.state[6], shared: dodo.g.shared() }; });
 
   for (const p of pages) await p.look();
