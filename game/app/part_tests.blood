@@ -1,0 +1,71 @@
+/// Plants part round whoever walks through them and stand up again, and none of it reaches the rules.
+namespace app
+
+/// Walk past a cane at `side` metres to one side, then leave; how far it leaned at most, where it leaned then, and how it stands after `rest` seconds.
+priv fn pass(side: f32, rate: f32, rest: f32) -> (f32, art.Lean, art.Lean, u32) {
+    let g = art.give(8)
+    let q = art.UPRIGHT
+    let far = q
+    let most: f32 = 0.0
+    let swings: u32 = 0
+    let dt = 1.0 / rate
+    let z: f32 = -3.0
+    while z < 3.0 {
+        z += 4.0 * dt
+        let w = art.Wader { x: 0.0, z, vx: 0.0, vz: 4.0 }
+        let (gx, gz) = art.part_way([w], side, 0.0, g.reach, 0.3)
+        q.step(g, gx, gz, dt)
+        let l = (q.x * q.x + q.z * q.z).sqrt()
+        if l > most { most = l; far = q }
+    }
+    for _i in 0..(rest * rate).to_u32() {
+        let was = q.x
+        q.step(g, 0.0, 0.0, dt)
+        if was * q.x < 0.0 { swings += 1 }
+    }
+    (most, far, q, swings)
+}
+
+test "a cane leans away to the side it is on, swings past upright, and comes to rest, at any frame rate" {
+    for rate in [20.0f32, 45.0, 60.0, 120.0] {
+        for side in [-0.5f32, 0.5] {
+            let (most, far, _, _) = pass(side, rate, 0.0)
+            assert most > 0.45 && most < 0.95
+            assert far.x * side > 0.0
+            let (_, _, end, swings) = pass(side, rate, 9.0)
+            assert end.still() && swings >= 1
+        }
+    }
+}
+
+test "walked over dead centre it still goes to one side, and out of reach it does not stir" {
+    let (most, far, _, _) = pass(0.0, 60.0, 0.0)
+    assert most > 0.45 && far.x.abs() > 0.3
+    let (none, _, _, _) = pass(2.2, 60.0, 0.0)
+    assert none == 0.0
+}
+
+test "a paused picture moves no plant, and only soft things give way" {
+    let q = art.Lean { x: 0.4, z: 0.1, vx: 1.0, vz: 0.0 }
+    q.step(art.give(8), 0.0, 0.0, 0.0)
+    assert q.x == 0.4 && q.z == 0.1
+    assert art.PROPS[8] == .Cane && art.PROPS[5] == .Fern && art.PROPS[4] == .Bush
+    assert art.give(1).reach == 0.0 && art.give(6).reach == 0.0
+}
+
+test "a leaning plant keeps its root and its length" {
+    let m = art.M.at(3.0, 1.0, 2.0).yaw(0.7).lean(art.Lean { x: 0.6, z: 0.0, vx: 0.0, vz: 0.0 })
+    let foot = m.go(0.0, 0.0, 0.0)
+    let top = m.go(0.0, 2.0, 0.0)
+    assert foot.x == 3.0 && foot.y == 1.0 && foot.z == 2.0
+    let (dx, dy, dz) = (top.x - 3.0, top.y - 1.0, top.z - 2.0)
+    assert ((dx * dx + dy * dy + dz * dz).sqrt() - 2.0).abs() < 0.01 && dx > 1.0
+}
+
+test "drawing the parting changes nothing in the rules" {
+    let a = sim.Sim.new(5)
+    let before = a.me.x
+    let c = art.Scene.new()
+    for _i in 0..20 { c.build(mut a, 1.0, 0.016, 0.0, 0.0) }
+    assert a.me.x == before
+}
