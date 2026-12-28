@@ -1,0 +1,14 @@
+/// Guns and their rounds wear the same wash in every menu.
+namespace app
+
+test "every round shares its wash with the guns that take it, and nothing else has one" {
+    let defs = sim.item_table()
+    for id in 1..sim.ITEM_COUNT {
+        let d = defs[id.to_u64()]
+        if d.kind == .Ammo {
+            let fits: u32 = 0
+            for g in 1..sim.ITEM_COUNT { if sim.is_gun(g) { assert (caliber(g) == caliber(id)) == (sim.gun_of(g).cal == d.a); if caliber(g) == caliber(id) { fits += 1 } } }
+            assert caliber(id) > 0 && fits > 0
+        } else if d.kind != .Gun { assert caliber(id) == 0 }
+    }
+}

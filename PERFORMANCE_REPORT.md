@@ -1,6 +1,6 @@
 # Performance
 
-Measured 2026-12-28 in headless Chromium in a cloud container **without a graphics card**. Logic times are meaningful; there is no frame rate to report yet.
+Measured 2026-12-28 in headless Chromium in a cloud container **without a graphics card**. Logic times are meaningful; there is no frame rate to report yet. Drawing times from a real Mac are further down.
 
 | Measure | Value |
 |---|---|
@@ -13,9 +13,34 @@ Measured 2026-12-28 in headless Chromium in a cloud container **without a graphi
 | Geometry on the graphics card | 16 MB |
 | Load to title in the test browser | under 2 s from a local server |
 
+## On a real Mac
+Measured 2026-12-28 on an Apple M1 Pro in the Claude desktop app's browser (Chromium, ANGLE on Metal), for a 1512 × 862 window at two dots a point. Each figure is milliseconds of drawing a picture, from batches of ten closed by a read-back, lower quartile of nine, old and new drawing code taking turns on the same pictures. The browser pane was hidden, so these are drawing times and not a frame rate.
+
+| Setting | Nest | Meadow | Mist | Cane |
+|---|---|---|---|---|
+| Automatic, before | 7.3 | 7.5 | 7.5 | 8.4 |
+| Automatic, now | 6.0 | 5.9 | 6.2 | 6.6 |
+| Automatic, stepped down to 3/4 of the pixels | 4.7 | 4.6 | 4.8 | 5.4 |
+| Automatic, stepped down to half the pixels | 3.5 | 3.5 | 3.7 | 3.9 |
+| High, before | 9.9 | 10.4 | 10.4 | 11.0 |
+| High, now | 8.3 | 8.6 | 8.5 | 9.5 |
+| Low, before | 2.3 | 2.9 | 2.4 | 3.3 |
+| Low, now | 2.0 | 2.1 | 2.1 | 2.1 |
+
+- The picture is the same to within 1 to 2 steps in 255 on average; at most 1 dot in 1,000 moves by more than 24.
+- The saving comes mostly from the packed colour format (about 1 ms). Smoothing edges before scaling up, and not fetching back old contents, give 0.1 to 0.3 ms between them.
+- Pixels are what cost. With next to no world pixels a picture still takes about 1.4 ms, so that is the floor at this window size with the scene as it is. Of that, about 0.4 ms is the models.
+- Tried and left out: a separate shader for things without holes. It saved about 0.15 ms and needed changes to `scene.blood`.
+
 ## Risks
 - **The iPhone's graphics time is unknown.** Shadows, multisampling and dense grass are the likely costs. The quality ladder should absorb a miss, but its thresholds have only been reasoned about.
 - Heat over a long session is unknown.
 
+## Measured while playing
+`web/gauge.js` counts every picture while the game is played on the private page and saves a summary each minute, and when the page is put away, to the page's own database (collection `runs`, one record a session, the newest 80 kept). A record has, for the raid, the Nest and the panels apart: pictures a second, middle and slowest waits, the page's own working time, the graphics card's time where the browser tells it (Chrome does, Safari does not), what was drawn, the quality step and the picture size. It also keeps up to 40 waits over 45 ms with what came just before. It holds the browser, graphics card and screen, and nothing about the save or the player.
+
+- Only the page's owner can write there or read it, so friends are never recorded. Without a database, as on localhost or in another copy, it does nothing.
+- Counting costs about a tenth of a microsecond a picture in the test browser.
+
 ## If it is slow
-Set Picture quality to Low. For work on it: thin the grass first, then halve the shadow map, then drop multisampling.
+Set Picture quality to Low. For work on it, on the evidence of the Mac: draw fewer pixels first, then use 2 samples instead of 4 (0.3 to 0.5 ms). Grass, the shadow map and ambient occlusion each cost little there.

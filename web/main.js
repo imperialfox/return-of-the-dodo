@@ -4,6 +4,7 @@ import { Game, furnish } from './bridge.js';
 import { makeFont } from './font.js';
 import { Input, FLOATS, WORDS } from './input.js';
 import { Sound } from './audio.js';
+import { Gauge } from './gauge.js';
 import { Store, download, pickFile } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,12 +14,14 @@ const encode = new TextEncoder(), decode = new TextDecoder();
 const WIKI = 16;
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
-// Picture settings from best to plainest: [effects, share of the pixel budget].
-const LADDER = [[2, 1], [2, 0.75], [1, 0.7], [1, 0.5], [0, 0.45], [0, 0.3]];
+// Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
+const LADDER = [[2, 1], [2, 0.75], [2, 0.5], [1, 0.5], [0, 0.45], [0, 0.3]];
+const SIXTY = 1000 / 60, FAST = 1000 / 120, FAST_FLOOR = 2; // the last rung worth stepping down to for more than 60 a second
 
 class Host {
   async start() {
     const bar = (v) => { $('bar').style.transform = `scaleX(${v})`; };
+    this.clock();
     this.store = await Store.open();
     this.sound = new Sound();
     this.canvas = canvas;
@@ -33,9 +36,16 @@ class Host {
     await this.restore();
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
-    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.ready = true;
+    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.fast = this.quick > 7; this.gauge = new Gauge(this); this.ready = true;
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
+  }
+
+  /** While loading, before the game's own weight can hide it, see whether the screen refreshes faster than 60 times a second. */
+  clock() {
+    let was = 0; this.quick = 0;
+    const look = (t) => { if (was && t - was > 3 && t - was < SIXTY * 0.8) this.quick++; was = t; if (!this.ready) requestAnimationFrame(look); };
+    requestAnimationFrame(look);
   }
 
   /** Fill the graphics card. Runs again if the browser takes the card away. */
@@ -52,10 +62,10 @@ class Host {
   watch() {
     // A module that has trapped may hold half a change, so it is never asked to save again.
     const leave = () => { if (this.ready && !this.g.broken) { this.input.release(); this.frame(0.001, true); } };
-    document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); else this.last = performance.now(); });
+    document.addEventListener('visibilitychange', () => { this.note(() => { this.gauge.rest(); if (document.hidden) this.gauge.save(); }); if (document.hidden) leave(); else this.last = performance.now(); });
     window.addEventListener('pagehide', leave);
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
-    canvas.addEventListener('webglcontextrestored', async () => { this.r = new Renderer(canvas); await this.dressUp(() => {}); this.lost = false; });
+    canvas.addEventListener('webglcontextrestored', async () => { this.r = new Renderer(canvas); await this.dressUp(() => {}); this.note(() => { this.gauge.fresh(); this.gauge.rest(); }); this.lost = false; });
   }
 
   // ── text in and out ──
@@ -88,7 +98,7 @@ class Host {
       else if (document.fullscreenEnabled) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
       else this.say(5);
     }
-    if (asks & 32) { this.rung = 0; this.times = []; this.stuck = 0; }
+    if (asks & 32) { this.rung = this.stuck = this.before = this.fell = 0; this.times = []; this.settled = false; this.fast = this.quick > 7; }
   }
 
   // ── the loop ──
@@ -98,9 +108,14 @@ class Host {
     const dt = Math.min((now - this.last) / 1000, 0.1);
     this.last = now;
     if (document.hidden || this.lost) return;
+    const t = performance.now();
     try { this.frame(dt, false); } catch (e) { fail(e); }
+    this.note(() => { const busy = performance.now() - t; this.gauge.picture(now, busy); this.gauge.after(busy); });
     this.pace(dt);
   }
+
+  /** Measuring is a guest here: if it ever fails, it is shown out and play goes on. */
+  note(work) { if (this.gauge) try { return work(); } catch (e) { console.warn('measuring stopped', e); this.gauge = null; } }
 
   frame(dt, hidden) {
     const g = this.g, w = innerWidth, h = innerHeight, s = getComputedStyle(probe);
@@ -143,24 +158,36 @@ class Host {
     const budget = 2.4e6 * share;
     // Screens with room to spare get more than one drawn pixel per shown one, for finer edges.
     r.quality = fx; r.scale = Math.min(fx === 2 ? 1.5 : 1, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
+    const timed = this.note(() => this.gauge.start(r.gl));
     r.draw(this.g.picture(), cw, ch);
+    if (timed) this.note(() => this.gauge.stop(r.gl));
     const ui = this.g.floats('ui', 6, 16384);
     r.drawUi(ui.data, ui.n, w, h);
   }
 
-  /** Step the picture down when frames come late, and only try stepping up again after a long calm. */
+  /**
+   * Step the picture down when frames come late, and only try stepping up again after a long calm.
+   * A screen that has shown it can go faster than 60 is worth a few steps to keep there; 60 is worth all of them.
+   */
   pace(dt) {
     if (this.state?.[4] !== 0) return;
     this.times.push(dt);
     if (this.times.length < 75) return;
-    const mid = this.times.sort((a, b) => a - b)[45] * 1000;
+    this.times.sort((a, b) => a - b);
+    const mid = this.times[45] * 1000;
+    if (this.times[7] * 1000 < SIXTY * 0.8 && !this.settled) this.fast = true;
     this.times = []; this.mid = mid;
-    if (mid > 19.5 && this.rung < LADDER.length - 1 && !(this.stuck > 1)) {
+    const reach = this.fast && this.rung <= FAST_FLOOR, goal = reach ? FAST : SIXTY, last = reach ? FAST_FLOOR : LADDER.length - 1;
+    if (mid > goal * 1.17) {
       // A step that bought nothing means the limit is elsewhere, such as a phone saving power.
+      if (this.stuck > 1) return;
       this.stuck = this.before && this.before < mid * 1.06 ? (this.stuck || 0) + 1 : 0;
+      if (reach && (this.stuck > 1 || this.rung === last)) { // out of reach: give the picture back and be content with 60
+        this.fast = false; this.settled = true; this.rung = this.stuck = this.before = this.fell = 0; return;
+      }
       if (this.stuck > 1) { this.rung = Math.max(0, this.rung - 2); return; }
-      this.before = mid; this.rung++; this.calm = 0; this.fell = this.rung;
-    } else if (mid < 17.5) { this.before = 0; if (this.rung > 0 && ++this.calm > 40 && this.rung > (this.fell || 0)) { this.rung--; this.calm = 0; } }
+      if (this.rung < last) { this.before = mid; this.rung++; this.calm = 0; this.fell = this.rung; }
+    } else if (mid < goal * 1.05) { this.before = 0; if (this.rung > 0 && ++this.calm > 40 && this.rung > (this.fell || 0)) { this.rung--; this.calm = 0; } }
   }
 }
 

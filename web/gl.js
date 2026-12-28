@@ -20,12 +20,13 @@ export class Renderer {
     const gl = this.gl;
     const half = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
     gl.getExtension('OES_texture_float_linear');
-    this.hdr = half ? [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
-    const n = half ? gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) : null;
+    // The packed format is half the size of RGBA16F. Nothing reads the alpha it lacks, and moving pixels about is most of the cost on Apple's chips.
+    this.hdr = gl.getExtension('EXT_color_buffer_float') ? [gl.R11F_G11F_B10F, gl.RGB, gl.HALF_FLOAT] : half ? [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
+    const n = half ? gl.getInternalformatParameter(gl.RENDERBUFFER, this.hdr[0], gl.SAMPLES) : null;
     this.samples = n && n.length ? Math.min(4, n[0]) : (half ? 0 : 4);
     this.prog = {};
     // Compile everything first, then link-check, so drivers can work in parallel.
-    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, dust: S.dust, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, icon: S.icon, ui: S.ui }).map(([k, v]) => [k, this.compile(v)]);
+    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, dust: S.dust, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, show: S.show, icon: S.icon, ui: S.ui }).map(([k, v]) => [k, this.compile(v)]);
     for (const [k, p] of jobs) this.prog[k] = this.finishLink(k, p);
     this.frameBuf = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.frameBuf);
@@ -173,6 +174,8 @@ export class Renderer {
     }
     const done = tex(rw, rh, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
     this.done = { t: done, f: fbo(done, null) };
+    const even = tex(rw, rh, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
+    this.even = { t: even, f: fbo(even, null) };
     this.chain = [];
     for (let i = 1; i <= 5; i++) {
       const w1 = Math.max(2, rw >> i), h1 = Math.max(2, rh >> i), t = tex(w1, h1, ...this.hdr, gl.LINEAR);
@@ -186,6 +189,9 @@ export class Renderer {
 
   use(name) { const p = this.prog[name]; this.gl.useProgram(p.p); return p.u; }
   bind(loc, unit, tex) { const gl = this.gl; if (loc === undefined) return; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(loc, unit); }
+
+  /** Point drawing at a target whose old contents are not wanted, so they are never fetched back. */
+  onto(t, w, h) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, t); gl.viewport(0, 0, w, h); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); }
 
   runs(f, only) {
     const gl = this.gl, r = f.runs;
@@ -263,15 +269,15 @@ export class Renderer {
     const proj = [4, 90, 1 / f.frame[0], 1 / f.frame[75]];
     const c = this.chain;
     if (this.quality > 1) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.ao.f); gl.viewport(0, 0, c[0].w, c[0].h);
+      this.onto(this.ao.f, c[0].w, c[0].h);
       u = this.use('occlude'); this.bind(u.uDepth, 0, this.depthTex); gl.uniform4fv(u.uProj, proj); this.full();
     }
     // Bloom, and a soft half-size copy for the blurred edges of the frame.
     u = this.use('down');
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.halfTex.f); gl.viewport(0, 0, c[0].w, c[0].h);
+    this.onto(this.halfTex.f, c[0].w, c[0].h);
     this.bind(u.uTex, 0, this.color); gl.uniform3f(u.uStep, 1.6 / rw, 1.6 / rh, 0); this.full();
     for (let i = 0; i < c.length; i++) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, c[i].f); gl.viewport(0, 0, c[i].w, c[i].h);
+      this.onto(c[i].f, c[i].w, c[i].h);
       const s = i ? c[i - 1] : { w: rw, h: rh, t: this.halfTex.t };
       this.bind(u.uTex, 0, s.t); gl.uniform3f(u.uStep, 1 / s.w, 1 / s.h, i ? 0 : 1); this.full();
     }
@@ -281,14 +287,16 @@ export class Renderer {
       this.bind(u.uTex, 0, c[i].t); gl.uniform3f(u.uStep, 1 / c[i].w, 1 / c[i].h, 0); this.full();
     }
     gl.disable(gl.BLEND);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.done.f); gl.viewport(0, 0, rw, rh);
+    this.onto(this.done.f, rw, rh);
     u = this.use('finish');
     this.bind(u.uColor, 0, this.color); this.bind(u.uGlow, 1, c[0].t); this.bind(u.uAo, 2, this.ao.t); this.bind(u.uDepth, 3, this.depthTex); this.bind(u.uHalf, 4, this.halfTex.t); this.bind(u.uRays, 5, this.rays);
     gl.uniform4fv(u.uProj, proj); gl.uniform4f(u.uTone, 1, this.quality > 1 ? 1 : 0, 0, 0);
     this.full();
-    // Edges are smoothed at every quality level, and the picture is brought up to the size of the screen.
+    // Edges are smoothed at every quality level, at the size the world was drawn; only then is the picture brought up to the size of the screen.
+    this.onto(this.even.f, rw, rh);
+    u = this.use('smooth'); this.bind(u.uTex, 0, this.done.t); gl.uniform3f(u.uStep, 1 / rw, 1 / rh, 0); this.full();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
-    u = this.use('smooth'); this.bind(u.uTex, 0, this.done.t); gl.uniform3f(u.uStep, 1 / rw, 1 / rh, f.frame[35] % 1); this.full();
+    u = this.use('show'); this.bind(u.uTex, 0, this.even.t); gl.uniform1f(u.uSeed, f.frame[35] % 1); this.full();
   }
 
   /** The interface, in CSS pixels, straight onto the canvas. */

@@ -52,6 +52,40 @@ export class Game {
   words(name, what, guess = 1024) { return this.pull('dodo_words', name, what, Uint32Array, guess); }
   bytes(name, what, guess = 1024) { return this.pull('dodo_bytes', name, what, Uint8Array, guess); }
 
+  /** This player's dodo, as text the others need before a shared raid. */
+  profile() { const n = this.guard(() => this.x.dodo_write(this.h, 4)); return new TextDecoder().decode(this.bytes('text', 0, n).data.slice(0, n)); }
+
+  /** Begin a shared raid. `crew` is everyone's `profile()`, in seat order, and `home` is this player's seat. */
+  setOut(seed, home, crew) {
+    const b = new TextEncoder().encode(`[${crew.join(',')}]`), at = this.buf('crew', b.length, Uint8Array);
+    at.view.set(b);
+    return this.guard(() => this.x.dodo_set_out(this.h, seed[0], seed[1], home, at.ptr, b.length)) === 1;
+  }
+
+  /** What this player has done since last asked, to send to the others: the first tick, then the turns. Null if nothing. */
+  news() {
+    const w = this.words('news', 3, 256);
+    if (!w.n) return null;
+    const out = w.data.slice(0, w.n);
+    this.guard(() => this.x.dodo_sent(this.h));
+    return out;
+  }
+
+  /** News from the player in `seat`. False if it made no sense. */
+  heard(seat, news) {
+    const at = this.buf('heard', news.length, Uint32Array);
+    at.view.set(news.subarray(1));
+    return this.guard(() => this.x.dodo_heard(this.h, seat, news[0], at.ptr, news.length - 1)) === 1;
+  }
+
+  left(seat) { this.guard(() => this.x.dodo_left(this.h, seat)); }
+
+  /** How the shared raid stands, or null: `mark` at tick `markAt` must be the same for everyone. */
+  shared() {
+    const w = this.words('shared', 4, 8), [crew, home, ticks, slow, markAt, mark] = w.data;
+    return w.n ? { crew, home, ticks, slow: slow === 9 ? -1 : slow, markAt, mark } : null;
+  }
+
   mesh(id) {
     const n = this.guard(() => this.x.dodo_mesh(this.h, id));
     if (!n) return null;

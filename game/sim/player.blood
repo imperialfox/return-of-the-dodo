@@ -74,7 +74,8 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
         let off: f32 = 0.30 * want.assist
         let pull = yaw
         for m in s.mobs {
-            if m.mood != .Dead && m.shown > 0.5 {
+            // `shown` is about the dodo on this screen, so a shared raid has to look for itself.
+            if m.mood != .Dead && (if s.seats.len() > 0 { s.can_see(m.x, m.z) } else { m.shown > 0.5 }) {
                 let d = dist(m.x, m.z, s.me.x, s.me.z)
                 let a = wrap_pi(yaw_of(m.x - s.me.x, m.z - s.me.z) - yaw)
                 if d < 22.0 && a.abs() < off { off = a.abs(); pull = yaw + a * 0.85; reach = d }
@@ -204,7 +205,7 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let over = s.rng.chance(0.4)
     for _p in 0..g.pellets.to_u64() {
         let a = s.me.yaw + (s.rng.f() + s.rng.f() - 1.0) * sp
-        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: -1, steady: s.me.ads > 0.75, over })
+        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over })
     }
     let ease_k = if s.me.ads > 0.5 { 0.75 } else { 1.0 }
     s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (s.rng.f() - 0.5) * g.drift * 0.25
@@ -360,7 +361,7 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
             s.pro.worn[slot].cond = maxf(s.pro.worn[slot].cond - dmg * 0.0022, 0.0)
         }
         if head { d *= 1.25 }
-        d *= if s.pro.level == 0 { 0.6 } else if s.pro.level == 1 { 1.0 } else { 1.3 }
+        d *= if s.level() == 0 { 0.6 } else if s.level() == 1 { 1.0 } else { 1.3 }
         s.me.hurt = 0.5
         s.me.hurt_yaw = yaw_of(-dx, -dz)
         // Still heard and felt, so enemies can be judged, but nothing is lost.

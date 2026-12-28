@@ -1,0 +1,139 @@
+/// Everything a player does to a raid from a panel, as something that can be sent.
+///
+/// Buttons and sticks are an `Intent`, read afresh every tick. Moving a biscuit from a crate to a pocket is an
+/// `Order`, done once. Alone, an order is carried out where it is given. In company it travels with that tick's
+/// intent, and every copy carries it out at the same moment.
+namespace sim
+
+@derive(Copy, Eq)
+pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon }
+
+const DEEDS: [Deed; 12] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon]
+const AREAS: [Area; 5] = [.Pack, .Worn, .Gizzard, .Stash, .Cache]
+
+/// `a` and `i` say which slot it is about. `b` and `j` say where to, which part of a gun, or which medicine.
+@derive(Copy, Eq)
+pub struct Order { pub deed: Deed, pub a: Area, pub i: u64, pub b: Area, pub j: u64 }
+
+pub fn order(deed: Deed, a: Area, i: u64) -> Order { Order { deed, a, i, b: .Pack, j: 0 } }
+pub fn simply(deed: Deed) -> Order { order(deed, .Pack, 0) }
+
+/// Do what whoever is sitting asked. It may have come from another machine, so nothing about it is taken on trust.
+pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
+    let has = o.i < s.area_len(o.a) && !s.hidden(o.a, o.i)
+    match o.deed {
+        .Shift => has && s.shift(o.a, o.i, o.b, o.j),
+        .Quick => has && s.quick(o.a, o.i),
+        .Split => has && s.split(o.a, o.i),
+        .Drop => has && s.drop(o.a, o.i),
+        .Fit => has && s.fit_on(o.a, o.i),
+        .FitFrom => has && o.j < 3 && s.fit_from_bag(o.a, o.i, o.j.to_u32()),
+        .Unfit => has && o.j < 3 && s.unmount(o.a, o.i, o.j.to_u32()),
+        .TakeAll => { s.take_all(); true }
+        .Mend => {
+            let id = o.j.to_u32()
+            if id >= ITEM_COUNT || s.defs[o.j].kind != .Med || bag_count(s.pro.pack, id) == 0 { return false }
+            s.use_med(id)
+            true
+        }
+        .Close => { s.open = -1; true }
+        .Lower => { s.toss = 0.0; true }
+        .Abandon => { s.abandon(); true }
+    }
+}
+
+/// One dodo's tick: what they hold down, and what they asked for.
+pub struct Turn { pub want: Intent, pub orders: Vec<Order> }
+
+pub fn quiet_turn() -> Turn { Turn { want: idle_intent(), orders: [] } }
+
+/// More orders than this in one tick wait for the next.
+pub const ORDERS: u64 = 7
+
+/// What a dodo is probably still doing when the news has not come yet: the same, but nothing twice.
+pub fn Turn.still(t: Turn) -> Turn {
+    let w = t.want
+    w.dodge = false
+    w.reload = false
+    w.act = false
+    w.peck = false
+    w.heal = false
+    w.sneak = false
+    w.ammo = false
+    w.pot = false
+    w.slot = -1
+    Turn { want: w, orders: [] }
+}
+
+priv fn bit(on: bool, n: u32) -> u32 { if on { 1u32 << n } else { 0 } }
+priv fn whole(v: f32, most: f32) -> u32 { (clampf(v, -most, most) + most + 0.5).floor().to_u32() }
+
+/// Three words, and one more for each order.
+pub fn Turn.pack(t: Turn, mut out: Vec<u32>) {
+    let w = t.want
+    let n = if t.orders.len() < ORDERS { t.orders.len() } else { ORDERS }
+    out.push(bit(w.aim, 0) | bit(w.fire, 1) | bit(w.sprint, 2) | bit(w.sneak, 3) | bit(w.dodge, 4) | bit(w.reload, 5) | bit(w.act, 6) | bit(w.peck, 7)
+        | bit(w.heal, 8) | bit(w.ammo, 9) | bit(w.pot, 10) | bit(w.toss, 11) | (w.slot + 1).to_u32() << 12 | whole(clampf(w.assist, 0.0, 1.0) * 30.0 - 15.0, 15.0) << 14 | n.to_u32() << 19)
+    out.push(whole(w.mx * 1000.0, 1000.0) | whole(w.mz * 1000.0, 1000.0) << 16)
+    out.push(whole(w.ax * 256.0, 32767.0) | whole(w.az * 256.0, 32767.0) << 16)
+    for k in 0..n {
+        let o = t.orders[k]
+        let d: u32 = 0
+        for q in 0..DEEDS.len() { if DEEDS[q] == o.deed { d = q.to_u32() } }
+        let a: u32 = 0
+        let b: u32 = 0
+        for q in 0..AREAS.len() { if AREAS[q] == o.a { a = q.to_u32() }; if AREAS[q] == o.b { b = q.to_u32() } }
+        out.push(d | a << 4 | b << 7 | (o.i & 255).to_u32() << 10 | (o.j & 255).to_u32() << 18)
+    }
+}
+
+/// Read turns packed one after another. Nothing, if any of it makes no sense.
+pub fn unpack(words: [u32]) -> Option<Vec<Turn>> {
+    let out: Vec<Turn> = []
+    let at: u64 = 0
+    while at < words.len() {
+        let .Some(t) = unpack_one(words, at) else { return .None }
+        at += 3 + t.orders.len()
+        out.push(move t)
+    }
+    .Some(move out)
+}
+
+priv fn unpack_one(words: [u32], at: u64) -> Option<Turn> {
+    if at + 3 > words.len() { return .None }
+    let f = words[at]
+    let n = (f >> 19).to_u64()
+    if n > ORDERS || at + 3 + n > words.len() { return .None }
+    let w = idle_intent()
+    w.aim = f & 1 != 0
+    w.fire = f & 2 != 0
+    w.sprint = f & 4 != 0
+    w.sneak = f & 8 != 0
+    w.dodge = f & 16 != 0
+    w.reload = f & 32 != 0
+    w.act = f & 64 != 0
+    w.peck = f & 128 != 0
+    w.heal = f & 256 != 0
+    w.ammo = f & 512 != 0
+    w.pot = f & 1024 != 0
+    w.toss = f & 2048 != 0
+    w.slot = ((f >> 12) & 3).to_i32() - 1
+    w.assist = clampf(((f >> 14) & 31).to_f32() / 30.0, 0.0, 1.0)
+    w.mx = clampf((words[at + 1] & 65535).to_f32() / 1000.0 - 1.0, -1.0, 1.0)
+    w.mz = clampf((words[at + 1] >> 16).to_f32() / 1000.0 - 1.0, -1.0, 1.0)
+    // Walking slantwise is no faster.
+    let l = (w.mx * w.mx + w.mz * w.mz).sqrt()
+    if l > 1.0 { w.mx /= l; w.mz /= l }
+    w.ax = ((words[at + 2] & 65535).to_f32() - 32767.0) / 256.0
+    w.az = ((words[at + 2] >> 16).to_f32() - 32767.0) / 256.0
+    let orders: Vec<Order> = []
+    for k in 0..n {
+        let o = words[at + 3 + k]
+        let d = (o & 15).to_u64()
+        let a = ((o >> 4) & 7).to_u64()
+        let b = ((o >> 7) & 7).to_u64()
+        if d >= DEEDS.len() || a >= AREAS.len() || b >= AREAS.len() { return .None }
+        orders.push(Order { deed: DEEDS[d], a: AREAS[a], i: ((o >> 10) & 255).to_u64(), b: AREAS[b], j: ((o >> 18) & 255).to_u64() })
+    }
+    .Some(Turn { want: w, orders: move orders })
+}

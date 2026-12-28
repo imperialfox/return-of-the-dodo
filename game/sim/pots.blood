@@ -27,7 +27,7 @@ pub struct Pot {
     pub fuse: f32
     /// Total burn time, so the warning ring can close in step with it.
     pub long: f32
-    /// -1 is the player, otherwise the mob that threw it.
+    /// Below 0 a dodo (see `Sim.mark`), otherwise the mob that threw it.
     pub owner: i32
     pub down: bool
     /// Where it was meant to land.
@@ -145,7 +145,7 @@ pub fn Sim.toss_tick(mut s: Sim, want: Intent, dt: f32) {
             if bag_take(mut s.pro.pack, id, 1) == 1 {
                 let to = s.toss_at(s.toss_x, s.toss_z)
                 s.pot = id
-                s.pots.push(lob(id - B_POWDER, p2(s.me.x, s.me.z), to, -1, 1.5))
+                s.pots.push(lob(id - B_POWDER, p2(s.me.x, s.me.z), to, s.mark(), 1.5))
                 s.me.cool = maxf(s.me.cool, 0.25)
                 s.emit(.Toss, s.me.x, s.me.z, (id - B_POWDER).to_f32(), 0.0)
                 s.noise(s.me.x, s.me.z, 3.0, true)
@@ -165,6 +165,7 @@ pub fn Sim.pots_tick(mut s: Sim, dt: f32) {
         s.pots[k] = p
         let done = if p.what == POWDER { p.fuse <= 0.0 } else { landed }
         if landed && p.what == POWDER {
+            s.sit_owner(p.owner)
             s.emit(.Drop, p.x, p.z, 0.0, 0.0)
             s.noise(p.x, p.z, 7.0, p.owner < 0)
             if p.owner < 0 { s.scatter(p.x, p.z) }
@@ -173,13 +174,15 @@ pub fn Sim.pots_tick(mut s: Sim, dt: f32) {
         let last = s.pots.len() - 1
         s.pots[k] = s.pots[last]
         s.pots.truncate(last)
+        s.sit_owner(p.owner)
         if p.what == POWDER { s.blast(p.x, p.z, p.owner) } else {
             let wet = 1.0 - 0.45 * s.rain()
             s.emit(.Smash, p.x, p.z, p.what.to_f32(), 0.0)
             s.noise(p.x, p.z, 12.0, false)
             s.patches.push(Patch { what: p.what, x: p.x, z: p.z, r: pot_reach(p.what), left: (if p.what == PEPPER { 7.0 } else { 6.5 }) * (if s.world.inside(p.x, p.z) < 0 { wet } else { 1.0 }), age: 0.0, beat: 0.0, owner: p.owner })
         }
-        if s.phase != .Raid { return }
+        if !s.any_live() { return }
+        s.anyone()
     }
     s.patches_tick(dt)
 }
@@ -230,13 +233,17 @@ pub fn Sim.blast(mut s: Sim, x: f32, z: f32, owner: i32) {
         s.mobs[i].burst = 0
         if tusked(s.mobs[i].kind) { s.turn_mood(i, .Dazed) }
     }
-    let dx = s.me.x - x
-    let dz = s.me.z - z
-    let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
-    if d < BLAST_R && s.world.sees(x, z, s.me.x, s.me.z) {
-        s.harm(mix(72.0, 12.0, d / BLAST_R), if owner < 0 { "Your own tin of powder" } else { "A tin of Company powder" }, dx / d, dz / d, false)
-        s.me.vx += dx / d * 6.0
-        s.me.vz += dz / d * 6.0
+    for i in 0..s.crew() {
+        if !s.live(i) { continue }
+        s.sit(i)
+        let dx = s.me.x - x
+        let dz = s.me.z - z
+        let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
+        if d < BLAST_R && s.world.sees(x, z, s.me.x, s.me.z) {
+            s.harm(mix(72.0, 12.0, d / BLAST_R), if s.mine(owner) { "Your own tin of powder" } else if owner < 0 { "A friend's tin of powder" } else { "A tin of Company powder" }, dx / d, dz / d, false)
+            s.me.vx += dx / d * 6.0
+            s.me.vz += dz / d * 6.0
+        }
     }
 }
 
@@ -256,6 +263,7 @@ pub fn Sim.patches_tick(mut s: Sim, dt: f32) {
         k += 1
         if q.beat > 0.0 { continue }
         s.patches[k - 1].beat = 0.4
+        s.sit_owner(q.owner)
         for i in 0..s.mobs.len() {
             if s.mobs[i].mood == .Dead || dist(q.x, q.z, s.mobs[i].x, s.mobs[i].z) > q.r + 0.25 || !s.world.sees(q.x, q.z, s.mobs[i].x, s.mobs[i].z) { continue }
             if q.what == FLAME {
@@ -264,9 +272,13 @@ pub fn Sim.patches_tick(mut s: Sim, dt: f32) {
                 if mood != .Dead && mood != .Charge && mood != .Windup && mood != .Dazed && !s.mobs[i].going { s.flee(i, q.x, q.z, q.r + 2.5) }
             } else { s.sneeze(i, q.age < 0.6) }
         }
-        if q.what == FLAME && dist(q.x, q.z, s.me.x, s.me.z) < q.r && s.world.sees(q.x, q.z, s.me.x, s.me.z) {
-            s.harm(7.0, if q.owner < 0 { "Your own burning rum" } else { "Burning rum" }, 0.0, 0.0, false)
-            if s.phase != .Raid { return }
+        for i in 0..s.crew() {
+            if q.what != FLAME || !s.live(i) { continue }
+            s.sit(i)
+            if dist(q.x, q.z, s.me.x, s.me.z) < q.r && s.world.sees(q.x, q.z, s.me.x, s.me.z) {
+                s.harm(7.0, if s.mine(q.owner) { "Your own burning rum" } else { "Burning rum" }, 0.0, 0.0, false)
+                if !s.any_live() { return }
+            }
         }
     }
 }
@@ -297,7 +309,7 @@ pub fn Sim.clouded(s: Sim, ax: f32, az: f32, bx: f32, bz: f32) -> bool {
 /// A clerk who has lost you, but knows where you went, may post something after you.
 pub fn Sim.foe_toss(mut s: Sim, i: u64) -> bool {
     let kind = s.mobs[i].kind
-    if s.foe_pot > 0.0 || (kind != CLERK && kind != FACTOR) || (kind == CLERK && s.pro.level == 0) { return false }
+    if s.foe_pot > 0.0 || (kind != CLERK && kind != FACTOR) || (kind == CLERK && s.level() == 0) { return false }
     let x = s.mobs[i].x
     let z = s.mobs[i].z
     let d = dist(x, z, s.mobs[i].lx, s.mobs[i].lz)
