@@ -22,6 +22,8 @@ const HOME = data('save_v3_home.txt'), COAST = 'save_v3_raid.txt', HIGH = 'save_
 /** A place out of doors: name, x, z, then the hour, the clock, the day (which sets the weather), and open doors. */
 const place = (file, name, x, z, { hour = 0, t = 20, day = 1, doors = false } = {}) => ({ name, world: true, load: trip(file, day, doors), go: async (h) => { await h.warp(x, z, hour, t); await h.step(45); } });
 const screen = (name, load, go, phone) => [{ name: `screen ${name}`, load, go }, ...(phone ? [{ name: `phone ${name}`, load, go, phone: true }] : [])];
+// Somebody who has come home often: everything for sale, and every errand on the board.
+const LATE = resave(HOME, [/"escapes":\d+/, '"escapes":9'], [/"cash":\d+/, '"cash":4321'], [/"errands":\[.*?\]/, `"errands":[${Array(14).fill(0).map((_, i) => `{"open":true,"done":${i > 3},"n":1}`).join()}]`]);
 const RAID = trip(COAST, 1), UP = trip(HIGH, 1);
 const at = (x, z, then = () => {}) => async (h) => { await h.warp(x, z); await h.step(20); await h.act(); await then(h); };
 const FOES = ['clerk', 'auditor', 'macaque', 'bailiff', 'factor', 'chief bailiff', 'tracker', 'cartographer', 'eighth'];
@@ -38,8 +40,9 @@ const SPOTS = [
   place(HIGH, 'highlands cloud', -26, 50, { t: 75 }), place(HIGH, 'highlands cyclone', -26, 50, { t: 800 }),
   ...[['trader', 5, 1], ['stash', -5, -2], ['bed', -4, 2.6]].map(([n, x, z]) => ({ name: `nest ${n}`, world: true, load: HOME, go: async (h) => { await h.warp(x, z); await h.step(45); } })),
   { name: 'dodo', world: true, whole: true, load: RAID, go: async (h) => { await h.warp(-37, 43.6); await h.step(45); } },
-  ...screen('trader', HOME, at(6, -0.9), true), ...screen('selling', HOME, at(6, -0.9, (h) => h.hit(11))), ...screen('stash', HOME, at(-6.6, -3.1), true), ...screen('errands', HOME, at(1.4, -3.4)),
-  ...screen('workbench', HOME, at(-1.6, -3.2)), ...screen('improve', HOME, at(-1.6, -3.2, (h) => h.hit(11))), ...screen('nest', HOME, at(-5, 1.4)), ...screen('hatch', HOME, at(-0.6, 3.4), true),
+  ...screen('trader', HOME, at(6, -0.9), true), ...screen('selling', HOME, at(6, -0.9, (h) => h.hit(11)), true), ...screen('stash', HOME, at(-6.6, -3.1), true), ...screen('errands', HOME, at(1.4, -3.4), true),
+  ...screen('workbench', HOME, at(-1.6, -3.2), true), ...screen('improve', HOME, at(-1.6, -3.2, (h) => h.hit(11)), true), ...screen('nest', HOME, at(-5, 1.4)), ...screen('hatch', HOME, at(-0.6, 3.4), true),
+  ...screen('ship', HOME, at(6.2, 2.0), true), ...screen('late trader', LATE, at(6, -0.9), true), ...screen('late errands', LATE, at(1.4, -3.4), true),
   ...screen('trip', RAID, async (h) => { await h.warp(-37, 43.6); await h.step(30); }, true),
   ...screen('pockets', RAID, async (h) => { await h.step(20); await h.menu('bag'); }, true),
   ...screen('coast map', RAID, async (h) => { await h.step(20); await h.menu('map'); }, true), ...screen('highlands map', UP, async (h) => { await h.step(20); await h.menu('map'); }, true),
