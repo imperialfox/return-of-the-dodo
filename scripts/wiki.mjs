@@ -46,7 +46,7 @@ const body = (file, fn) => { const at = src[file].indexOf(`fn Sim.${fn}(`); if (
 const about = body('sim/sim', 'roll_loot') + body('sim/mobs', 'fell') + body('sim/doors', 'stray_key') + body('sim/melee', 'lay_arms'), vaults = body('sim/doors', 'roll_vault');
 const names = Object.fromEntries(Object.entries(ids).filter(([k]) => /^[A-Z]_/.test(k)).map(([k, v]) => [v, k]));
 const lies = (id, place) => new RegExp(`\\b${names[id]}\\b`).test(place);
-const found = (id) => ['Part', 'Pot', 'Fit'].includes(items[id].kind) || lies(id, about) || breeds.some((b) => b.gun === id);
+const found = (id) => id !== ids.K_LIME && ['Part', 'Pot', 'Fit'].includes(items[id].kind) || lies(id, about) || breeds.some((b) => b.gun === id);
 const source = (id) => {
   const w = wares.find((q) => q.id === id), r = recipes.find((q) => q.out === id), out = [];
   if (w) out.push(`trader ${trips(w.after)}`);

@@ -62,7 +62,7 @@ A gun has three places: muzzle, sight and magazine. Any part fits any gun, one i
 | Curtain ring | Sight | A third tighter from the hip | Nothing | 140 | Trader after 1 escape; found |
 | Biscuit tin | Magazine | Half as many rounds again | 20 % slower to reload | 260 | Workbench level 1: 4 Scrap tin, Mill gear; found |
 | Greased spring | Magazine | 30 % faster to reload | Nothing | 300 | Found |
-| Limelight | Sight | Half the spread, 15 % more range, and a green line to where the shot will go | Nothing | 600 | Found; the workbench in the old mill, in horde mode |
+| Limelight | Sight | Half the spread, 15 % more range, and a green line to where the shot will go | Nothing | 600 | The workbench in the old mill, in horde mode |
 <!-- end -->
 
 The Factor's gun always has two parts on it. An auditor's sometimes has a monocle.

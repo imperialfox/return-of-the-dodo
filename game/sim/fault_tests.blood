@@ -1021,3 +1021,21 @@ test "engines and traps are not used through a wall or a window" {
     } }
     assert tried > 5
 }
+
+test "a shut door or gate keeps no mark, because it will not always be there" {
+    for map in [0u32, HIGH, MILL] {
+        let w = world_of(map)
+        assert w.doors.len() > 0
+        for d in w.doors {
+            // From either side, whichever way it runs.
+            for (dx, dz) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+                let (x, z) = (d.x - dx * 1.2, d.z - dz * 1.2)
+                if w.blocked(x, z, 0.1) { continue }
+                let t = w.ray(x, z, dx, dz, 1.2, LOW, 0.0)
+                if t >= 1.2 { continue }
+                let f = w.face(x + dx * t, z + dz * t, dx, dz)
+                assert !f.keeps && f.stuff == .Wood
+            }
+        }
+    }
+}
