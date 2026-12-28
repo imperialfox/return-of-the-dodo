@@ -354,6 +354,8 @@ pub fn Sim.escape(mut s: Sim) {
     s.errand_tick(.Escape, 0)
     s.weigh_trip()
     for i in 0..s.world.zones.len() { if s.visited[i] { s.errand_tick(.Visit, i.to_u32() + (if s.world.map == HIGH { UPLAND } else { 0 })) } }
+    s.chore_home()
+    s.turn_chores()
     // Loose rupees go straight into the purse.
     let c = bag_count(s.pro.pack, CASH)
     if c > 0 { s.pro.cash += bag_take(mut s.pro.pack, CASH, c) }
@@ -391,6 +393,7 @@ pub fn Sim.die(mut s: Sim, cause: str) {
     if kept.len() > 0 { s.pro.remains.push(Remains { map: s.world.map, x: s.me.x, z: s.me.z, items: move kept }) }
     s.pro.worn = if back.len() > 0 { move back } else { bag(WORN) }
     s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
+    s.turn_chores()
     s.emit(.Death, s.me.x, s.me.z, 0.0, 0.0)
     s.dirty = true
 }

@@ -364,6 +364,8 @@ pub fn App.stats_of(a: App, it: sim.Item) -> str {
 pub fn App.wanted(a: App, id: u32) -> str {
     let t = sim.errand_table()
     for i in 0..t.len() { if a.sim.pro.errands[i].open && !a.sim.pro.errands[i].done && t[i].task == .Bring && t[i].what == id { return "Wanted for: ${t[i].name}" } }
+    let c = sim.chore_table()
+    for k in 0..a.sim.pro.chores.len() { let i = a.sim.pro.pinned(k); if i >= 0 && c[i.to_u64()].duty == .Bring && c[i.to_u64()].what == id { return "Wanted for: ${c[i.to_u64()].name}" } }
     for w in 0..4u32 {
         let k = a.sim.next_upgrade(w)
         if k >= 0 {
