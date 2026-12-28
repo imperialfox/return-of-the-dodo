@@ -8,6 +8,7 @@ One line of text: `DODO <version> <checksum> <json>`. Made, checked and understo
 - **Raids** resume where they stopped, paused.
 - **Copies.** The nest panel saves the same text as a file and loads it back.
 - **Settings** are separate, so a new game keeps them. Settings from before keys could be chosen get the usual keys, settings from before gunfire could be chosen get the recordings, the same goes for music, settings from before the hotbar get the usual one, and all keep everything else (`dodo_read` in `game/app/root.blood`). A new field needs the same care, or everyone's settings fall back to the defaults.
+- **Horde mode** is never saved either, and sets the real game aside the same way. Only the furthest shift of each kind is kept, with the settings (`Settings.best`).
 - **The test room** is never saved. The real game is set aside whole while it is open, and that is what gets written if the page is hidden or closed.
 
 ## Changing the format
@@ -22,7 +23,9 @@ Version 8, the same day, gave the dodo a sixth place to wear things, for a melee
 
 Version 12, the same day, added the second launch's two errands and an item, the Pendulum, and no field. The last errand counts to two: one for the gearbox, two for the launch. Version 11 is Lost property: `aside` and `lent` in the profile (`before_loan`). `tests/data/save_v10_*` are from the build before it.
 
-Version 14, the same day, added clothes: one number, `clothes` in the profile (`before_clothes`). Its lowest eight bits say which outfit is on, and the bits above them which were bought; earned ones are read from the proofs. The places in `OUTFITS` (`game/sim/clothes.blood`) are fixed; new ones go at the end. The step looks for the field and not at the version, because 13 was given to another branch. `tests/data/save_v12_*` are from the build before it.
+Version 13, the same day, added Madame Rale's small jobs: `chores` in the profile, written in before `jobs` (`before_chores`). It is empty, or three papers, each a row of `chore_table` and one more (0 for a bare nail) and a count. The rows keep their order; new ones go at the end. Somebody who had already come home once finds three waiting; a new dodo gets them after the first escape. `tests/data/save_v12_*` are from the build before it.
+
+Version 14, the same day, added clothes: one number, `clothes` in the profile (`before_clothes`). Its lowest eight bits say which outfit is on, and the bits above them which were bought; earned ones are read from the proofs. The places in `OUTFITS` (`game/sim/clothes.blood`) are fixed; new ones go at the end. The step looks for the field and not at the version. It was built beside 13, so `tests/data/save_v12_*` are from before both.
 
 ## Limits
 The checksum catches damage and casual edits, not a determined cheat. Browsers may clear storage for sites that are not visited; Safari does so after a while. If saving fails, the player is told once.

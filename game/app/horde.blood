@@ -1,0 +1,164 @@
+/// Horde mode's way in and out, and what is on screen during it.
+/// Like the test room, it lifts the real game out whole and puts it back untouched, so nothing in it can cost the player anything.
+namespace app
+
+/// The shift that ends the short version.
+pub const LAST_SHIFT: u32 = 10
+
+/// Is this the night shift, and not a recording of one?
+pub fn App.milling(a: App) -> bool { a.kept.len() > 0 && !a.watching() && a.sim.is_horde() }
+
+/// Begin, or begin again.
+pub fn App.enter_horde(mut a: App, goal: u32) {
+    if a.together() || a.watching() || a.testing() { return }
+    let seed = a.next_seed ^ (a.ticks * 7919 + 77)
+    let level = if a.kept.len() > 0 { a.kept[0].pro.level } else { a.sim.pro.level }
+    let night = sim.Sim.night_shift(seed, goal, level)
+    if a.kept.len() == 0 {
+        if a.has_save { a.asks |= 1 }
+        a.lab_from = a.from
+        let real = std.mem.replace(mut a.sim, move night)
+        a.kept.push(move real)
+    } else { a.sim = move night }
+    a.settle(.Play)
+    a.pad.face = sim.PI
+}
+
+/// Write down how far it went. Once, as the last panel opens.
+pub fn App.log_shift(mut a: App) {
+    let h = a.sim.horde[0].clone()
+    let k: u64 = if h.goal > 0 { 1 } else { 0 }
+    a.record_shift = h.round > a.set.best[k]
+    if a.record_shift { a.set.best[k] = h.round; a.asks |= 2 }
+}
+
+/// Choosing a night's work.
+pub fn App.shift_panel(mut a: App) {
+    let small = a.ui.small
+    let b = a.sheet("Horde mode", 640.0, if small { 268.0 } else { 364.0 }, false)
+    if a.screen != .Shift { return }
+    let size: f32 = if small { 15.0 } else { 18.0 }
+    let y = b.y + a.ui.para(BODY, size, b.x + 4.0, b.y, b.w - 8.0, "The old mill has hired a night shift, and you are what it is for. Staff come up through the drains in larger and larger numbers. Each one pays. Spend it on gates, guns and tea, and get the engine started.", CREAM, 1.0) + (if small { 8.0 } else { 18.0 })
+    let gap: f32 = 10.0
+    let w = (b.w - gap) * 0.5
+    let bh: f32 = if small { 50.0 } else { 66.0 }
+    if a.ui.focus == 0 { a.ui.focus = 3460 }
+    if a.ui.button(3460, rect(b.x, y, w, bh), "Ten shifts", GOLD, true) { a.enter_horde(LAST_SHIFT); return }
+    if a.ui.button(3461, rect(b.x + w + gap, y, w, bh), "Endless", GOLD, true) { a.enter_horde(0); return }
+    y += bh + 8.0
+    let done = a.set.best[1]
+    let far = a.set.best[0]
+    a.ui.text(BODY, size, b.x + w * 0.5, y + size * 0.6, if done >= LAST_SHIFT { "Done, against all evidence" } else if done > 0 { "Best so far: shift $done" } else { "Reach the end of the tenth" }, if done >= LAST_SHIFT { GOLD } else { DIM }, 1.0, .Mid)
+    a.ui.text(BODY, size, b.x + w * 1.5 + gap, y + size * 0.6, if far > 0 { "Best so far: shift $far" } else { "Until they get you" }, DIM, 1.0, .Mid)
+    y += size * 1.3 + (if small { 10.0 } else { 20.0 })
+    let _ = a.ui.para(BODY, size, b.x + 4.0, y, b.w - 8.0, "Your own dodo waits where it is and loses nothing. A night is not saved part way: leaving ends it.", DIM, 1.0)
+}
+
+/// Where the raid clock would be: the shift, who is left of it, and the takings.
+pub fn App.shift_sign(mut a: App) {
+    let h = a.sim.horde[0].clone()
+    let size: f32 = if a.ui.small { 16.0 } else { 20.0 }
+    let left = h.left + a.sim.living()
+    let say = if h.rest > 0.0 { if h.round == 0 { "Starts in ${clock(h.rest + 0.9)}" } else { "Next shift in ${clock(h.rest + 0.9)}" } } else if h.goal > 0 { "Shift ${h.round} of ${h.goal}" } else { "Shift ${h.round}" }
+    let who = if h.rest > 0.0 { "" } else if left == 1 { "1 left" } else { "$left left" }
+    let cash = "${a.sim.pro.cash}"
+    let (sw, ww, cw) = (a.ui.width(HEAD, size, say), if who.len() > 0 { a.ui.width(BODY, size, who) + 16.0 } else { 0.0 }, a.ui.width(HEAD, size, cash))
+    let w = sw + ww + cw + size + 46.0
+    let x = a.ui.w * 0.5 - w * 0.5
+    let y = a.ui.t + 17.0 + size * 0.5
+    a.ui.fill(rect(x, a.ui.t + 10.0, w, size + 14.0), INK, 0.8, 11.0)
+    a.ui.text(HEAD, size, x + 14.0, y, say, if sim.boss_shift(h.round) && h.rest <= 0.0 { 0xffb09e } else { CREAM }, 1.0, .Left)
+    if ww > 0.0 { a.ui.text(BODY, size, x + 30.0 + sw, y, who, CREAM, 0.85, .Left) }
+    a.ui.text(HEAD, size, x + w - 14.0, y, cash, GOLD, 1.0, .Right)
+    a.ui.sym(size * 0.9, x + w - 14.0 - cw - size * 0.6, y, S_COIN, GOLD, 1.0)
+    if h.sure > 0.0 {
+        let q = a.ui.t + size + 38.0
+        a.ui.label(HEAD, size, a.ui.w * 0.5, q, sim.EGG_NAMES[0], 0xffb09e, 1.0, .Mid)
+        a.ui.bar(rect(a.ui.w * 0.5 - 80.0, q + size * 0.7, 160.0, 7.0), h.sure / 20.0, RED, 0.0)
+    }
+}
+
+/// The cups drunk, under the wind, where the load would be: nothing weighs anything here.
+pub fn App.cups_up(mut a: App, x: f32, y: f32) {
+    let q = x + 28.0
+    for k in 0..4u32 {
+        if !a.sim.tea(k) { continue }
+        let word = ["Health", "Reload", "Feet", "Second cup"][k.to_u64()]
+        let w = a.ui.width(BODY, 13.0, word)
+        a.ui.fill(rect(q, y - 5.0, 10.0, 10.0), art.TEA_INK[k.to_u64()], 1.0, 5.0)
+        a.ui.label(BODY, 13.0, q + 14.0, y, word, CREAM, 0.95, .Left)
+        q += w + 24.0
+    }
+}
+
+/// What is for sale in front of the dodo.
+pub fn App.for_sale(mut a: App) {
+    let door = a.sim.focus == .Door
+    let i = a.sim.focus_i
+    let ask = if door { a.sim.gate_ask(i) } else { a.sim.station_ask(i) }
+    if ask.say.len() == 0 { return }
+    let (wx, wz) = if door { (a.sim.world.doors[i].x, a.sim.world.doors[i].z) } else { (a.sim.world.stations[i].x, a.sim.world.stations[i].z) }
+    let (x, py, _w) = a.place(wx, 2.3, wz)
+    let y = sim.maxf(py - 20.0, a.ui.t + 84.0)
+    if !ask.can { a.ui.note(x, y, ask.say); return }
+    let say = if ask.price == 0 { ask.say.clone() } else if a.sim.pro.cash < ask.price { "${ask.say}, ${ask.price} rupees. You have ${a.sim.pro.cash}" } else { "${ask.say}, ${ask.price} rupees" }
+    a.offer(x, y, say)
+}
+
+/// A remark over something, with no key on it.
+priv fn Ui.note(mut u: Ui, x: f32, y: f32, s: str) {
+    let w = u.width(BODY, 16.0, s) + 24.0
+    let l = sim.clampf(x - w * 0.5, u.l + 8.0, u.w - w - 8.0)
+    u.fill(rect(l, y - 16.0, w, 32.0), INK, 0.72, 11.0)
+    u.text(BODY, 16.0, l + 12.0, y, s, CREAM, 0.85, .Left)
+}
+
+/// Over the whole screen, for as long as it takes to read once.
+pub fn App.stamp_up(mut a: App) {
+    let t = sim.STAMP - a.sim.horde[0].stamp
+    if a.sim.horde[0].stamp <= 0.0 { return }
+    let k = sim.smooth(0.0, 0.14, t) * (1.0 - sim.smooth(sim.STAMP - 0.6, sim.STAMP, t))
+    // It comes down from above, as stamps do.
+    let big = (if a.ui.small { 84.0f32 } else { 150.0 }) * (1.0 + 0.8 * (1.0 - sim.smooth(0.0, 0.14, t)))
+    let w = a.ui.width(HEAD, big, "EXTINCT") + big * 0.5
+    let (cx, cy) = (a.ui.w * 0.5, a.ui.h * 0.36)
+    let b = rect(cx - w * 0.5, cy - big * 0.62, w, big * 1.24)
+    a.ui.frame(b, 0x2a0a08, 0.42 * k, big * 0.12, RED, 0.95 * k, big * 0.05)
+    a.ui.frame(rect(b.x + big * 0.1, b.y + big * 0.1, b.w - big * 0.2, b.h - big * 0.2), 0x2a0a08, 0.0, big * 0.07, RED, 0.8 * k, big * 0.018)
+    a.ui.text(HEAD, big, cx, cy, "EXTINCT", RED, k, .Mid)
+    a.ui.label(HEAD, big * 0.2, cx, b.y - big * 0.2, "Officially", CREAM, k, .Mid)
+}
+
+/// How the night ended.
+pub fn App.shift_over(mut a: App) {
+    a.over_t += a.ui.dt
+    let won = a.sim.phase == .Won
+    let k = sim.smooth(if won { 0.4 } else { 1.1 }, if won { 0.9 } else { 1.8 }, a.over_t)
+    a.ui.fill(rect(0.0, 0.0, a.ui.w, a.ui.h), if won { 0x0b1716 } else { 0x1a0806 }, 0.62 * k, 0.0)
+    if k < 0.98 { return }
+    let small = a.ui.small
+    let h = a.sim.horde[0].clone()
+    let bw = sim.minf(560.0, a.ui.w - 30.0)
+    let bh: f32 = if small { 300.0 } else { 420.0 }
+    let b = rect(a.ui.w * 0.5 - bw * 0.5, a.ui.h * 0.5 - bh * 0.5, bw, bh)
+    a.ui.panel(b)
+    let cx = a.ui.w * 0.5
+    let size: f32 = if small { 15.0 } else { 18.0 }
+    a.ui.text(HEAD, if small { 30.0 } else { 44.0 }, cx, b.y + (if small { 32.0 } else { 52.0 }), if won { "Clocked off" } else { "Extinct, again" }, if won { GOLD } else { RED }, 1.0, .Mid)
+    a.ui.text(BODY, size, cx, b.y + (if small { 62.0 } else { 94.0 }), if won { "The mill will have to advertise." } else { "${a.sim.tally.cause} got you." }, CREAM, 0.95, .Mid)
+    let best = a.set.best[if h.goal > 0 { 1u64 } else { 0 }]
+    let rows: [(str, str); 5] = [("Shift reached", if h.goal > 0 { "${h.round} of ${h.goal}" } else { "${h.round}" }), ("Your best", if a.record_shift { "This one" } else { "Shift $best" }), ("Company staff retired", "${a.sim.tally.kills}"), ("Rupees earned", "${h.earned}"), ("Time", clock(a.sim.tally.time))]
+    let rh: f32 = if small { 27.0 } else { 38.0 }
+    let ry = b.y + (if small { 82.0 } else { 124.0 })
+    for i in 0..5u64 {
+        let (n, v) = rows[i]
+        let y = ry + (i.to_f32() + 0.5) * rh
+        a.ui.text(BODY, size, b.x + 40.0, y, n, DIM, 1.0, .Left)
+        a.ui.text(HEAD, size + 2.0, b.x + bw - 40.0, y, v, if i == 1 && a.record_shift { GOLD } else { CREAM }, 1.0, .Right)
+    }
+    let th: f32 = if small { 46.0 } else { 58.0 }
+    let w = (bw - 48.0) * 0.5
+    if a.ui.focus == 0 { a.ui.focus = 3462 }
+    if a.ui.button(3462, rect(b.x + 20.0, b.y + bh - th - 18.0, w, th), "Another night", GOLD, true) { a.enter_horde(h.goal); return }
+    if a.ui.button(3463, rect(b.x + 28.0 + w, b.y + bh - th - 18.0, w, th), "Back to your dodo", INK2, true) { a.leave_lab() }
+}

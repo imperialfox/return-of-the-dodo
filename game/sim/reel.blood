@@ -17,6 +17,7 @@ pub struct Still {
     pub swing: u32, pub swings: u32, pub span: f32, pub land: f32, pub shoves: Vec<Shove>,
     // May be missing, so that recordings made before it can still be read.
     pub endless: Option<bool>,
+    pub horde: Option<Horde>,
 }
 
 pub fn Sim.still_text(s: Sim) -> str {
@@ -28,6 +29,7 @@ pub fn Sim.still_text(s: Sim) -> str {
         pots: s.pots.clone(), patches: s.patches.clone(), pot: s.pot, toss: s.toss, toss_was: s.toss_was, toss_x: s.toss_x, toss_z: s.toss_z, foe_pot: s.foe_pot, scents: s.scents.clone(),
         swing: s.swing, swings: s.swings, span: s.span, land: s.land, shoves: s.shoves.clone(),
         endless: .Some(s.endless),
+        horde: if s.horde.len() > 0 { .Some(s.horde[0].clone()) } else { .None },
     })
 }
 
@@ -39,13 +41,16 @@ priv fn before_melee(text: str) -> str {
 
 /// The raid a still was taken of, or nothing if the text makes no sense.
 pub fn from_still(text: str) -> Option<Sim> {
-    let got = std.json.decode<Still>(before_melee(before_clothes(before_loan(before_jobs(before_cover(before_proofs(before_food(text)))))))) catch { _ => return .None }
+    let got = std.json.decode<Still>(before_melee(before_clothes(before_chores(before_loan(before_jobs(before_cover(before_proofs(before_food(text))))))))) catch { _ => return .None }
     if got.pro.worn.len() == 5 { got.pro.worn.push(EMPTY) }
     // Errands written since are not begun.
     if got.pro.errands.len() < ERRANDS { got.pro.more_errands() }
     // The parts a save has too are checked as one, so a damaged recording cannot do what a damaged save cannot.
-    if !is_region(got.map) && got.map != LAB || got.pot >= ITEM_COUNT || got.shots.len() > 2000 || got.pots.len() > 200 || got.patches.len() > 200 || got.shoves.len() > 200 || got.swing != 0 && !is_melee(got.swing) || got.scents.len().to_u32() > 1000 { return .None }
+    if !is_region(got.map) && got.map != LAB && got.map != MILL || got.pot >= ITEM_COUNT || got.shots.len() > 2000 || got.pots.len() > 200 || got.patches.len() > 200 || got.shoves.len() > 200 || got.swing != 0 && !is_melee(got.swing) || got.scents.len().to_u32() > 1000 { return .None }
     if got.open >= got.caches.len().to_i32() || got.exit >= 8 || got.focus == .Cache && got.focus_i >= got.caches.len() { return .None }
+    // The mill and horde mode go together, or neither.
+    let shifts: Vec<Horde> = []
+    if got.horde is .Some(h) { if got.map != MILL || !h.sound() { return .None }; shifts.push(h.clone()) } else if got.map == MILL { return .None }
     if !fair(got) { return .None }
     let s = Sim.new(got.seed)
     s.world = world_of(got.map)
@@ -86,13 +91,15 @@ pub fn from_still(text: str) -> Option<Sim> {
     s.foe_pot = got.foe_pot
     s.scents = got.scents.clone()
     for i in 0..s.world.doors.len() { if (got.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
+    s.horde = move shifts
     s.dirty = false
     .Some(move s)
 }
 
 priv fn fair(got: Still) -> bool {
-    if got.focus == .Station || got.focus == .Friend || got.focus == .Door && got.focus_i >= 3 { return false }
-    let map = if got.map == LAB { 0u32 } else { got.map }
+    // What is in reach is looked for again on the first tick, but it may be acted on before that.
+    if got.focus == .Station && (got.map != MILL || got.focus_i >= mill().stations.len()) || got.focus == .Friend || got.focus == .Door && got.focus_i >= 3 { return false }
+    let map = if got.map == LAB || got.map == MILL { 0u32 } else { got.map }
     sound(SaveBody { pro: got.pro.clone(), raid: [RaidSave {
         map, seed: got.seed, t: got.t, hour: got.hour, rng: got.rng, me: got.me.clone(), mobs: got.mobs.clone(), caches: got.caches.clone(),
         boat: got.boat, paid: got.paid, tally: got.tally.clone(), visited: got.visited.clone(), doors: got.doors,

@@ -26,7 +26,7 @@ const screen = (name, load, go, phone) => [{ name: `screen ${name}`, load, go },
 const LATE = resave(HOME, [/"escapes":\d+/, '"escapes":9'], [/"cash":\d+/, '"cash":4321'], [/"errands":\[.*?\]/, `"errands":[${Array(14).fill(0).map((_, i) => `{"open":true,"done":${i > 3},"n":1}`).join()}]`]);
 const RAID = trip(COAST, 1), UP = trip(HIGH, 1);
 const at = (x, z, then = () => {}) => async (h) => { await h.warp(x, z); await h.step(20); await h.act(); await then(h); };
-const FOES = ['clerk', 'auditor', 'macaque', 'bailiff', 'factor', 'chief bailiff', 'tracker', 'cartographer', 'eighth'];
+const FOES = ['clerk', 'auditor', 'macaque', 'bailiff', 'factor', 'chief bailiff', 'tracker', 'cartographer', 'temp'];
 const SPOTS = [
   // The title comes first: a save read later goes straight on with the game.
   ...screen('title', '', async () => {}, true),

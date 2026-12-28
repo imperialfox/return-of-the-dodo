@@ -369,6 +369,20 @@ priv fn App.known(mut a: App, s: Stall, whole: Box, size: f32) {
         a.ui.text(BODY, size, x + wide, y + step * 0.4, count, if have >= t[i].n { LEAF } else { CREAM }, 0.9, .Right)
         y += step
     }
+    let c = sim.chore_table()
+    for k in 0..(if a.loan { 0u64 } else { a.sim.pro.chores.len() }) {
+        let i = a.sim.pro.pinned(k)
+        if i < 0 || !sim.chore_at(c[i.to_u64()], a.sim.pro.place) { continue }
+        if y + step > b.y + b.h - s.pad + 4.0 { break }
+        none = false
+        let done = a.sim.chore_ready(c, k)
+        let name = c[i.to_u64()].name.clone()
+        let count = if done { "done" } else { "${a.sim.chore_have(c, k)}/${c[i.to_u64()].n}" }
+        let cw = a.ui.width(BODY, size, count)
+        a.ui.text(BODY, a.ui.snug(BODY, size, name, wide - cw - 8.0), x, y + step * 0.4, name, if done { LEAF } else { CREAM }, 1.0, .Left)
+        a.ui.text(BODY, size, x + wide, y + step * 0.4, count, if done { LEAF } else { CREAM }, 0.9, .Right)
+        y += step
+    }
     if none { let _ = a.ui.para(BODY, size, x, y, wide, if a.loan { "Errands wait for a trip in your own things." } else { "No errand needs this place. Go for the air." }, CREAM, 0.85); y += size * 2.8 }
     y += 8.0
     a.shopping_list(rect(x, y, wide, b.y + b.h - s.pad - y))

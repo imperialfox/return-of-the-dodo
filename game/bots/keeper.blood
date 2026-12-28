@@ -81,6 +81,9 @@ priv fn stock(mut s: sim.Sim, id: u32, n: u32) {
 
 pub fn ready(mut s: sim.Sim) {
     for i in 0..s.pro.errands.len() { let _ = try_claim(mut s, i) }
+    // Before anything is sold, or what a job asks for would go to the trader.
+    let small = sim.chore_table()
+    for k in 0..s.pro.chores.len() { if s.chore_ready(small, k) { let _ = s.claim_chore(k) } }
     clear_out(mut s, .Pack)
     clear_out(mut s, .Gizzard)
     clear_out(mut s, .Stash)

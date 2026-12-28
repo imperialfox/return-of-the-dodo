@@ -49,11 +49,13 @@ priv fn Sim.room_for(s: Sim, it: Item) -> bool {
 @derive(Copy, Eq)
 pub struct Want { pub id: u32, pub have: u32, pub need: u32 }
 
-/// All that open errands, the ship and the next improvements to the Nest still take, errands first. What there is enough of is left out.
+/// All that open errands, small jobs, the ship and the next improvements to the Nest still take, errands first. What there is enough of is left out.
 pub fn Sim.shopping(s: Sim) -> Vec<Want> {
     let list: Vec<Want> = []
     let t = errand_table()
     for i in 0..t.len() { if s.pro.errands[i].open && !s.pro.errands[i].done && t[i].task == .Bring { ask(mut list, t[i].what, t[i].n) } }
+    let c = chore_table()
+    for k in 0..s.pro.chores.len() { let i = s.pro.pinned(k); if i >= 0 && c[i.to_u64()].duty == .Bring { ask(mut list, c[i.to_u64()].what, c[i.to_u64()].n) } }
     for i in 0..REPAIRS.len() { let r = REPAIRS[i]; if s.pro.lacks(i) { ask(mut list, r.a, r.an); ask(mut list, r.b, r.bn) } }
     for w in 0..4u32 { let k = s.next_upgrade(w); if k >= 0 { let u = UPGRADES[k.to_u64()]; ask(mut list, u.a, u.an); ask(mut list, u.b, u.bn) } }
     let out: Vec<Want> = []
