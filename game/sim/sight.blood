@@ -21,6 +21,8 @@ pub fn Sim.sight_tick(mut s: Sim, dt: f32) {
         // A body stays where it was seen to fall.
         let seen = s.can_see(s.mobs[i].x, s.mobs[i].z)
         let v = s.mobs[i].shown
+        // The mill is swept between arrivals.
+        if s.horde.len() > 0 && s.mobs[i].mood == .Dead && s.mobs[i].t > 4.0 { s.mobs[i].shown = maxf(v - dt * 0.8, 0.0); continue }
         s.mobs[i].shown = if seen { minf(v + dt * 8.0, 1.0) } else if s.mobs[i].mood == .Dead && v > 0.0 { v } else { maxf(v - dt * 3.0, 0.0) }
     }
 }

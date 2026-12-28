@@ -42,6 +42,7 @@
 | Insurance | `blood test game/sim`, `node tests/hatch.cjs mouse`, `touch`, `pad` |
 | Finding things in the stash, what came home, what the trader is short of, the list of ways out | `blood test game/sim`, `node tests/find.cjs mouse`, `touch`, `pad` |
 | Work left at the bench during a trip | `blood test game/sim`, `node tests/jobs.cjs mouse`, `touch`, `pad` |
+| Small jobs, which never run out | `blood test game/sim`, `node tests/chores.cjs mouse`, `touch`, `pad` |
 | Lost property, the trip that risks nothing | `blood test game/sim`, `node tests/loan.cjs mouse`, `touch`, `pad` |
 | What a thing is for, Fill guns, cases for the stash | `blood test game/sim`, `node tests/about.cjs mouse`, `touch`, `pad` |
 | Easier to see: colours, small print, soft flashes, damage numbers | `node tests/sight.cjs mouse`, `touch`, `pad` |
@@ -55,6 +56,7 @@
 | Chosen keys and buttons in a browser | `node tests/keys.cjs mouse`, `pad` |
 | Enemies running away | `node tests/flee.cjs` |
 | Boat, cyclone, boss | `node tests/coast.cjs boat`, `cyclone`, `boss` |
+| Horde mode | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
 | Menu pointer | `node tests/pointer.cjs` |
 | Saves in a browser | `node tests/saves.cjs` |

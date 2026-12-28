@@ -184,7 +184,7 @@ export class Sound {
   loaded(v, p) { const o = this.out(v * 0.55, p); this.tone(o, 'triangle', 260, 150, 0.05, 0.8); this.hiss(o, 'bandpass', 3100, 2300, 5, 0.035, 1); this.hiss(o, 'bandpass', 2500, 3300, 5, 0.04, 0.8, 0.09); }
   peck(v) { const o = this.out(0.45, 0); this.hiss(o, 'bandpass', 900, 3200, 1, 0.09, 0.6, 0, 0.03); this.squawk(0.22, 0, 640, 460, 0.09, 0.03); }
   peckHit(v, p, a) { const o = this.out(0.8, p); this.tone(o, 'square', 480, 130, 0.05, 0.4); this.tone(o, 'sine', 200, 70, 0.12, 1); this.hiss(o, 'bandpass', 1800, 700, 1.5, 0.06, 0.9); if (a) this.tone(this.out(0.3, 0), 'triangle', 1760, 1760, 0.2, 0.5, 0.06); }
-  voice(v, p, k, notes) { const base = [560, 620, 470, 700, 190, 150, 1240, 330][k] || 560, deep = k === 4 || k === 5; notes.forEach(([r, len], i) => this.squawk(v, p, base * r, base * r * (deep ? 0.8 : 1.12), len, i * 0.11)); }
+  voice(v, p, k, notes) { const base = [560, 620, 470, 700, 190, 150, 1240, 330, 610][k] || 560, deep = k === 4 || k === 5; notes.forEach(([r, len], i) => this.squawk(v, p, base * r, base * r * (deep ? 0.8 : 1.12), len, i * 0.11)); }
   notice(v, p, k) { this.voice(v * 0.42, p, k, [[1, 0.1], [1.3, 0.13]]); }
   alert(v, p, k) { this.voice(v * 0.7, p, k, [[1.5, 0.09], [1.5, 0.09], [1.9, 0.17]]); }
   lost(v, p, k) { this.voice(v * 0.36, p, k, [[1.1, 0.14], [0.8, 0.2]]); }

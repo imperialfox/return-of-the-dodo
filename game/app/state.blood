@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -42,6 +42,8 @@ pub struct Settings {
     pub met: Vec<u32>
     /// What was bought on the last visit to the trader, and what went on the last trip (see again.blood).
     pub again: Vec<u32>
+    /// The furthest shift reached in horde mode: without an end, and with one.
+    pub best: Vec<u32>
     pub out: Vec<u32>
     /// What the last trip brought home, by item, until the next one: see `App.brought`.
     pub fresh: Vec<u32>
@@ -58,7 +60,7 @@ pub struct Settings {
     pub seek: bool
 }
 
-pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true } }
+pub fn default_settings() -> Settings { Settings { best: [0, 0], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true } }
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -140,6 +142,8 @@ pub struct App {
     pub ticks: u64
     /// The real game, set aside whole while the test room is open. Empty otherwise.
     pub kept: Vec<sim.Sim>
+    /// Horde mode: was the last night the best yet?
+    pub record_shift: bool
     /// The panel the test room was opened from.
     pub lab_from: Screen
     /// The item last chosen in the spawn menu.
@@ -196,7 +200,7 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0, zoom_t: 0.0,
-        danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
+        danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
 }
@@ -219,7 +223,7 @@ pub fn App.together(a: App) -> bool { a.party.len() > 0 }
 pub fn App.paused(a: App) -> bool { !a.together() && a.away() }
 
 /// Is a panel open that stops a raid played alone?
-pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Proofs || a.screen == .Sight || a.screen == .About || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Proofs || a.screen == .Sight || a.screen == .About || a.screen == .Shift || a.screen == .Title && a.sim.phase == .Raid }
 
 /// Is a panel open that the dodo can walk behind? What it carries and what it searches, and the map on a trip.
 /// Not at home on a phone, where the stash needs the whole screen and nothing is chasing anybody.
@@ -246,6 +250,8 @@ pub fn App.open(mut a: App, s: Screen) {
     a.confirm = 0
     a.sift = no_sift()
     if s == .Trade { a.visit() }
+    // Whoever has something to collect finds it in front of them.
+    if s == .Board && a.sim.chores_ready() > 0 && !a.sim.any_claim() { a.tab = 1 }
     a.ui.focus = 0
     a.ui.grab = 0
     // A tap that begins and ends within one frame opened this; it must not also press what appears under it.
@@ -265,7 +271,7 @@ pub fn App.close(mut a: App) {
     if a.screen == .Wrong { let back = a.wrong.from; a.open(back); return }
     if a.screen == .Shelf { let back = a.shelf.from; a.open(back); return }
     if a.screen == .Settings || a.screen == .Help { a.asks |= 2; a.open(a.from); return }
-    if a.screen == .Proofs { a.open(a.from); return }
+    if a.screen == .Proofs || a.screen == .Shift { a.open(a.from); return }
     if a.screen == .Title || a.screen == .Over { return }
     if a.screen == .Story { let to = a.tale_to; a.open(to); return }
     if a.screen == .Crew { a.stay(); let back = a.from; a.open(back); return }
@@ -319,7 +325,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
         a.asks |= 1
         if !a.away() { if a.sim.open >= 0 { a.tell(sim.simply(.Close)) }; a.open(.Pause) }
     }
-    if !a.watching() && (a.sim.phase == .Won || a.sim.phase == .Lost) { if a.screen != .Over && !a.away() { a.open(.Over); a.over_t = 0.0 } }
+    if !a.watching() && (a.sim.phase == .Won || a.sim.phase == .Lost) { if a.screen != .Over && !a.away() { if a.milling() { a.log_shift() }; a.open(.Over); a.over_t = 0.0 } }
 
     a.keep_company(dt)
     let was = a.screen
@@ -436,7 +442,7 @@ priv fn App.keys(mut a: App) {
     let map = a.pad.hit(letter('M')) || a.screen == .Play && a.pad.tap(13)
     let menu = a.pad.tap(9)
     if a.screen == .Play {
-        if bag { a.open(.Bag) } else if map { a.open(if a.testing() { .Lab } else { .Map }) } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) || a.pad.hit(letter('H')) { a.from = .Pause; a.open(.Help) }
+        if bag { a.open(.Bag) } else if map { if !a.milling() { a.open(if a.testing() { .Lab } else { .Map }) } } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) || a.pad.hit(letter('H')) { a.from = .Pause; a.open(.Help) }
     } else if a.screen == .Title || a.screen == .Over {
         if a.confirm != 0 && a.ui.back { a.confirm = 0 }
     } else if a.ui.back || menu || bag && a.screen == .Bag || map && (a.screen == .Map || a.screen == .Lab) || a.screen != .Settings && a.screen != .Help && a.screen != .Keys && a.screen != .Credits && a.screen != .Pause && a.pad.hit(letter('F')) && a.ui.dev == .Mouse {
@@ -445,7 +451,7 @@ priv fn App.keys(mut a: App) {
     if a.screen == .Bag { a.bar_sort() }
     // A short screen has three pages at the trader, in the order they are drawn.
     if a.screen == .Trade && a.ui.small { if a.ui.page != 0 { a.tab = if a.ui.page > 0 { if a.tab == 0 { GEAR } else { 1 } } else if a.tab == 1 { GEAR } else { 0 }; a.row = 0; a.line = 0; a.sel = NOTHING; a.ui.clicks.push(1) } }
-    else if a.screen == .Hatch || a.screen == .Bench || a.screen == .Trade { if a.ui.page != 0 { let n: u32 = if a.screen == .Bench { 3 } else { 2 }; a.tab = ((if a.tab < n { a.tab } else { 1 }) + (if a.ui.page > 0 { 1 } else { n - 1 })) % n; a.row = 0; a.line = 0; a.ui.clicks.push(1) } }
+    else if a.screen == .Hatch || a.screen == .Bench || a.screen == .Board || a.screen == .Trade { if a.ui.page != 0 { let n: u32 = if a.screen == .Bench { 3 } else { 2 }; a.tab = ((if a.tab < n { a.tab } else { 1 }) + (if a.ui.page > 0 { 1 } else { n - 1 })) % n; a.row = 0; a.line = 0; a.ui.clicks.push(1) } }
 }
 
 /// After an interact press: stations open their panels.

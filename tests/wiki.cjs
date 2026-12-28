@@ -55,7 +55,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  wiki $
   else check(!f0.on, 'no text box for a controller', f0);
   await g.shot(`${out}/wiki_list_${how}.jpg`);
   const pages = Object.keys((await controls()).c).filter((i) => i >= 1300 && i < 1400).length;
-  check(pages === 14, 'every page is on the list', pages);
+  check(pages === 15, 'every page is on the list', pages);
   await shut(); check(await screen() === 1, 'and closes back to the title', await screen());
 
   await hit(901); await step(20);
