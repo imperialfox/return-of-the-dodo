@@ -10,6 +10,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| On the worst pretend connection, two shared screens ran into the waiting limit (only in the test) | That line goes dead for 4 of every 18 seconds, counted from when the page opened. The page now takes a little longer to load, which moved the dead time into the seconds that are measured. The version before does the same when started at the same moment. The test now starts just after a cut |
 | A shared trip in which a friend had a boobytrap out could not be loaded again after closing the page | Every trap on the island was saved with its owner, and a save may only hold the traps of the one dodo in it, so the whole save was refused as impossible and an older one used. Now only one's own traps are saved. Letting the others in was ruled out: whoever goes back to a trip from a save goes back alone |
 | A boobytrap could be taken up through a window | It asked only whether something tall was in between, the check that let drawers be searched through walls. It now asks `World.reaches`, like everything else picked up |
 | Blood on a locked door stayed hanging in the air once the door was opened | A door stands in the line of the wall, so it was painted like one. Doors are now left clean, because remembering which marks to take away is more work than the marks are worth |

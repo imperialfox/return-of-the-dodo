@@ -25,6 +25,9 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  smooth
   await pass(12); await press(one, 908); await pass(12); await press(two, 908); await pass(30);
   for (let i = 0; i < rough; i++) await press(one, 1203);
   await pass(rough ? 30 : 0); await press(one, 1200); if (rough) await pass(60);
+  // The worst line goes dead for the last 4 of every 18 seconds, counted from when the page opened. This is about the time in between,
+  // so it starts at the same point of that turn however long the page took to load.
+  if (rough === 3) while (await one.page.evaluate(() => { const at = performance.now() % 18000; return at < 1500 || at > 3000; })) await pass(3);
   // From here each page runs by its own clock.
   const run = (g) => g.page.evaluate(() => { let was = performance.now(); window.seen = []; setInterval(() => { const t = performance.now(), dt = Math.min((t - was) / 1000, 0.1); was = t; dodo.frame(dt, false); const v = dodo.g.floats('mates', 13, 16), h = dodo.g.shared(); if (h && v.n) { const i = (1 - h.home) * 3; window.late = dodo.post.delay(); window.seen.push([dt, v.data[i], v.data[i + 1], v.data[i + 2], h.next[h.home] - h.next[1 - h.home], 0]); } }, 1000 / 60); });
   await run(one); await nap(600); await run(two); // the second machine is slower to begin
