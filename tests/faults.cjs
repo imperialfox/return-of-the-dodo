@@ -105,6 +105,51 @@ const cases = {
     check(down[0] > 40 && down[2] < -0.5 && up[2] > 0.5, 'the arrows that scroll the stash point the way they scroll', [down, up]);
     return g;
   },
+  async 'clearing the test room'() {
+    const g = await open(); await g.step(20); await hit(g, 906); await g.step(5);
+    await g.key('Tab'); await hit(g, 1000); await hit(g, 32); await g.key('Tab'); await g.step(5);
+    await g.key('m'); await hit(g, 3120);
+    // On a fast screen a picture is drawn before the next tick has looked round for what is in reach.
+    await g.page.keyboard.down('m'); await g.step(1, 1 / 1000); await g.page.keyboard.up('m'); await g.step(3, 1 / 1000); await g.step(20);
+    const s = await read(g); check(s.screen === 0 && s.phase === 1, 'clearing the test room beside something dropped does no harm', [s.screen, s.phase]);
+    return g;
+  },
+  async 'going out on a fast screen'() {
+    const g = await begin(), slow = g.step; await warp(g, -0.6, 3.4); await g.key('f', 6);
+    // 240 pictures a second: most are drawn with no tick before them.
+    const tap = async (id) => { const p = await spot(g, id); await g.page.mouse.move(...p); await slow(1, 1 / 1000); await g.page.mouse.down(); await slow(1, 1 / 1000); await g.page.mouse.up(); await slow(6, 1 / 1000); };
+    await tap(410); if (await spot(g, 800)) await tap(800); await slow(60, 1 / 240);
+    const s = await read(g); check(s.phase === 1 && s.screen === 0, 'the hatch opens on a fast screen', [s.phase, s.screen]);
+    return g;
+  },
+  async 'damaged settings'() {
+    const g = await open(); await g.step(20);
+    const got = await g.page.evaluate(() => { dodo.give(1, dodo.take(1).replace(/"quality":\d+/, '"quality":9').replace(/"guns":\d+/, '"guns":9').replace(/"size":[\d.]+/, '"size":50.5').replace(/"music":[\d.]+/, '"music":0.25')); return JSON.parse(dodo.take(1)); });
+    await g.step(3); await hit(g, 902); await g.step(3); const s = await read(g);
+    check(s.screen === 10 && got.quality === 0 && got.guns === 0 && got.size === 1 && got.music === 0.25, 'settings with impossible choices are put right and still open', [s.screen, got.quality, got.guns, got.size, got.music]);
+    return g;
+  },
+  async 'chosen buttons'() {
+    const g = await begin(); await raid(g); await warp(g, -20, 20);
+    const pads = async (...b) => { await g.page.evaluate((b) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b.includes(i), value: b.includes(i) ? 1 : 0 })) }]; }, b); };
+    const put = (row, k) => g.page.evaluate(([row, k]) => { const s = JSON.parse(dodo.take(1)), b = [6, 7, 10, 1, 11, 4, 2, 3, 12, 14, 5, 15, 0, 8, 13], o = b[row], j = b.indexOf(k); b[row] = k; b[j] = o; dodo.give(1, dodo.take(1).replace(/"buttons":\[[^\]]*\]/, `"buttons":[${b}]`)); return s; }, [row, k]);
+    const now = async () => { const p = body(await read(g)).pro; return [p.worn[0].load, p.pack.filter((q) => q.id === 36).reduce((a, q) => a + q.n, 0)]; };
+    const had = await now();
+    await put(1, 0); await pads(9); await g.step(2); await pads(); await g.step(2);
+    const shut = await read(g); await pads(0); await g.step(15); await pads(); await g.step(5); const shot = await now(), after = await read(g);
+    check(shut.screen === 9 && after.screen === 0 && shot[0] === had[0], 'with Fire on A, choosing Carry on does not fire', [shut.screen, after.screen, had, shot]);
+    await pads(0); await g.step(5); await pads(); await g.step(5); const fired = await now(); check(fired[0] < had[0], 'and the next press does', [had, fired]);
+    await put(10, 1); await pads(8); await g.step(2); await pads(); await g.step(2); await pads(1); await g.step(15); await pads(); await g.step(40);
+    const kept = await now(), last = await read(g); check(last.screen === 0 && kept[1] === had[1], 'with Throw on B, closing the pockets does not throw', [last.screen, had, kept]);
+    return g;
+  },
+  async 'changing hands while a row waits'() {
+    const g = await begin(); await g.key('Escape'); await hit(g, 601); await hit(g, 708); await hit(g, 1114);
+    const pads = async (...b) => { await g.page.evaluate((b) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b.includes(i), value: b.includes(i) ? 1 : 0 })) }]; }, b); await g.step(3); };
+    const a = await read(g); await pads(13); await pads(); await pads(1); await pads(); const b = await read(g);
+    check(a.screen === 14 && b.screen === 10, 'picking up a controller while a key is awaited does not lock its buttons out', [a.screen, b.screen]);
+    return g;
+  },
   async 'losing the graphics card'() {
     const g = await begin();
     await g.page.evaluate(() => { const x = dodo.r.gl.getExtension('WEBGL_lose_context'); window.x = x; x.loseContext(); });
