@@ -58,5 +58,15 @@ Chosen at the hatch each trip. Gentle: 0.6 of the damage, slower notice, exits m
 ## The test room
 A separate room for trying things, opened from the title or the pause menu. Nothing there can kill the dodo or slow it, any item can be spawned or used, any enemy can be let in, and nothing leaves with you. Enemies, weapons and armour follow the ordinary rules, so what is seen there holds on the island. New rows in the item table appear in its menu by themselves.
 
+## Locked rooms
+Three small buildings with no windows and one door each: the vanilla shed east of Trou Rouille, the pay office behind the depot, and the Museum of the Late Dodo north of the Overseer's House. Walls and doors stop feet, eyes and shots until the door is open.
+
+- Each has its own key, and the lock keeps it. A key is worth one visit, so finding one poses a question: go now, or swallow it and come back better armed?
+- Keys can be sold for a little over half their value. What is inside is worth more, but has to be carried out.
+- The trader sells the shed key after one escape. Auditors carry the paymaster's, the Factor often has the curator's, and any of them can turn up in containers, better ones in better places.
+- The first container in each room always holds what the room is known for (vanilla, rupees, a portrait), so a key is never wasted.
+- The map marks a door once you hold its key.
+- Doors lock again for the next raid, except where your remains lie inside.
+
 ## Not built yet
-More regions, more bosses, weather variety, key-locked rooms, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
+More regions, more bosses, weather variety, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
