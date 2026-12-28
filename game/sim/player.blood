@@ -17,6 +17,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     s.me.swap = maxf(s.me.swap - dt, 0.0)
     s.me.peck = maxf(s.me.peck - dt, 0.0)
     s.me.hurt = maxf(s.me.hurt - dt, 0.0)
+    s.stun = maxf(s.stun - dt, 0.0)
     s.me.loud = maxf(s.me.loud - dt * 26.0, 0.0)
     if s.me.bleed > 0.0 {
         s.me.bleed = maxf(s.me.bleed - dt, 0.0)
@@ -81,9 +82,10 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     if want.assist > 0.0 {
         let off: f32 = 0.30 * want.assist
         let pull = yaw
-        for m in s.mobs {
+        for i in 0..s.mobs.len() {
+            let m = s.mobs[i]
             // `shown` is about the dodo on this screen, so a shared raid has to look for itself.
-            if m.mood != .Dead && (if s.seats.len() > 0 { s.can_see(m.x, m.z) } else { m.shown > 0.5 }) {
+            if m.mood != .Dead && (if s.seats.len() > 0 { s.can_see(m.x, m.z) } else { s.fair(i) }) {
                 let d = dist(m.x, m.z, s.me.x, s.me.z)
                 let a = wrap_pi(yaw_of(m.x - s.me.x, m.z - s.me.z) - yaw)
                 if d < 22.0 && a.abs() < off { off = a.abs(); pull = yaw + a * 0.85; reach = d }
@@ -337,7 +339,7 @@ pub fn Sim.peck(mut s: Sim) {
     let i = who.to_u64()
     let unseen = s.unaware(i)
     s.emit(.PeckHit, s.mobs[i].x, s.mobs[i].z, if unseen { 1.0 } else { 0.0 }, 0.0)
-    s.hit_mob(i, if unseen { 90.0 } else { 24.0 }, 3, unseen, s.me.yaw.sin(), s.me.yaw.cos())
+    s.try_luck(i, if unseen { 90.0 } else { 24.0 }, 3, unseen, s.me.yaw.sin(), s.me.yaw.cos())
     if s.mobs[i].mood == .Dead { s.prove(P_PECK) }
 }
 
@@ -345,6 +347,7 @@ pub fn Sim.mend_tick(mut s: Sim, want: Intent, dt: f32) {
     if s.me.heal > 0.0 {
         s.me.heal -= dt
         if want.fire { s.me.heal = 0.0; return }
+        if s.me.heal <= 0.0 && is_pot(s.me.heal_id) { s.laid(s.me.heal_id); return }
         if s.me.heal <= 0.0 && bag_take(mut s.pro.pack, s.me.heal_id, 1) == 1 {
             let d = s.me.heal_id.to_u64()
             if !s.is_food(s.me.heal_id) { s.me.hp = minf(s.me.hp + s.defs[d].a.to_f32(), s.max_hp()) }
@@ -378,7 +381,7 @@ pub fn Sim.use_med(mut s: Sim, id: u32) {
 }
 
 /// Seconds the current treatment takes in full, for the interface.
-pub fn mend_time(id: u32) -> f32 { if id == M_BAND { 1.7 } else if id == M_POULT { 3.0 } else if id == F_PURI || id == F_CAKE { 2.4 } else { 1.4 } }
+pub fn mend_time(id: u32) -> f32 { if id == M_BAND { 1.7 } else if id == M_POULT { 3.0 } else if id == F_PURI || id == F_CAKE { 2.4 } else if is_pot(id) { LAY_TIME } else { 1.4 } }
 
 /// How much of a hit gets through armour. Hard rounds beat soft plates; nothing makes anyone immune.
 pub fn soak(armour: u32, pen: u32) -> f32 {

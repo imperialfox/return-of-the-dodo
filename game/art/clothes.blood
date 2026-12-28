@@ -1,0 +1,549 @@
+/// Clothes, by the numbers in game/sim/clothes.blood. Each outfit has its own body, wing and leg to stand in for the dodo's bare ones,
+/// because feathers under cloth would poke through it, and something for the head that gives way to a helmet.
+/// They are cut to lie under every vest, and the scarf goes over them all: its colour says which dodo this is.
+/// Built, like the dodo, for the camera above: the back, the shoulders and the hat carry each of them.
+namespace art
+
+/// Four to an outfit: body, wing, leg, hat.
+pub const M_CLOTHES: u32 = 600
+pub const M_CLOTHES_END: u32 = 632
+/// The looking-glass in the Nest.
+pub const M_GLASS: u32 = 640
+
+pub fn outfit_part(outfit: u32, part: u32) -> u32 { M_CLOTHES + outfit * 4 + part }
+
+/// Does the crest show with it?
+pub fn crest_shows(outfit: u32) -> bool { outfit == sim.O_NONE || outfit == sim.O_TAILS }
+
+priv const NAVY: u32 = 0x24406b
+priv const KNIT: u32 = 0xcabf9f
+priv const TEALY: u32 = 0x1f9a96
+priv const OIL: u32 = 0xb3900e
+priv const TWEEDY: u32 = 0x74644a
+priv const COAL: u32 = 0x1d2130
+priv const FLAME: u32 = 0xc4521e
+priv const SILVER: u32 = 0xb9c0c6
+priv const PLUM: u32 = 0x64204e
+priv const BRAID: u32 = 0xc48f2c
+priv const LINEN: u32 = 0xcfc5ae
+
+// ── cutting ──────────────────────────────────────────────────────────────────────────────
+
+/// The size of a garment, half across, half up and half along, from the same middle as the body.
+priv const BUST: (f32, f32, f32) = (0.412, 0.402, 0.475)
+
+/// A point of a garment: `a` round from the top, `t` from the front pole towards the tail, `off` above the cloth.
+priv fn worn_at(a: f32, t: f32, off: f32) -> (f32, f32, f32) {
+    (t.sin() * a.sin() * (BUST.0 + off), t.sin() * a.cos() * (BUST.1 + off), t.cos() * (BUST.2 + off))
+}
+
+/// Stand the pen on the cloth there: +y out of it, +z towards the tail.
+priv fn seam(k: M, a: f32, t: f32, off: f32) -> M {
+    let (x, y, z) = worn_at(a, t, off)
+    let (ex, ey, ez) = (t.sin() * a.sin() / BUST.0, t.sin() * a.cos() / BUST.1, t.cos() / BUST.2)
+    let el = (ex * ex + ey * ey + ez * ez).sqrt()
+    let (yx, yy, yz) = (ex / el, ey / el, ez / el)
+    let (sx, sy, sz) = (t.cos() * a.sin() * BUST.0, t.cos() * a.cos() * BUST.1, 0.0 - t.sin() * BUST.2)
+    let sl = (sx * sx + sy * sy + sz * sz).sqrt()
+    let (zx, zy, zz) = (sx / sl, sy / sl, sz / sl)
+    let (xx, xy, xz) = (yy * zz - yz * zy, yz * zx - yx * zz, yx * zy - yy * zx)
+    k.mul(M { ax: xx, ay: xy, az: xz, bx: yx, by: yy, bz: yz, cx: zx, cy: zy, cz: zz, x, y, z })
+}
+
+priv const ROUND: u32 = 44
+priv const LONG: u32 = 22
+priv const HEM: f32 = 2.18
+
+/// What colour a patch of cloth is, and how rough. `u` is how far round from the top, -1 to 1, `v` how far from collar to hem, `i` and `j` which patch.
+priv fn cloth(kind: u32, u: f32, v: f32, i: u32, j: u32) -> (u32, f32) {
+    let low = 1.0 - u.abs()
+    if kind == sim.O_JERSEY { return (if j + 2 >= LONG { NAVY } else if j / 2 % 2 == 0 { NAVY } else { KNIT }, 0.96) }
+    if kind == sim.O_SHIRT { return (if low < 0.03 { 0x17807d } else { TEALY }, 0.8) }
+    if kind == sim.O_OILSKIN { return (if low < 0.05 { 0x86690a } else { OIL }, 0.3) }
+    if kind == sim.O_TWEED {
+        // Open at the breast over a waistcoat, with a check that is only just there.
+        if low < 0.24 * (1.0 - v * 0.9) { return (if low < 0.02 { 0x5c4a22 } else { 0x7f7038 }, 0.85) }
+        let speck = sim.hash2(i.to_i32(), j.to_i32(), 17)
+        return (if i % 6 == 0 || j % 5 == 2 { 0x7a4a30 } else if speck < 0.33 { 0x5f5236 } else if speck < 0.66 { TWEEDY } else { 0x857454 }, 0.97)
+    }
+    if kind == sim.O_TAILS { return (if low < 0.34 * (1.0 - v * 1.25) { LINEN } else { COAL }, 0.5) }
+    if kind == sim.O_FLIGHT { return (if j == 7 || j == 8 { SILVER } else if low < 0.03 { 0x3a3f45 } else { FLAME }, if j == 7 || j == 8 { 0.28 } else { 0.62 }) }
+    (if low < 0.20 * (1.0 - v * 1.1) { LINEN } else { PLUM }, 0.7)
+}
+
+/// The cloth itself: patches that share their light but not their colour, so stripes and checks have clean edges.
+priv fn Pen.sew(mut p: Pen, kind: u32) {
+    let t0: f32 = 0.03
+    for j in 0..LONG {
+        for i in 0..ROUND {
+            let (hex, rough) = cloth(kind, (i.to_f32() + 0.5) / ROUND.to_f32() * 2.0 - 1.0, (j.to_f32() + 0.5) / LONG.to_f32(), i, j)
+            p.paint(hex, rough)
+            let base = p.base()
+            for c in 0..4u32 {
+                let a = ((i + c % 2).to_f32() / ROUND.to_f32() * 2.0 - 1.0) * sim.PI
+                let v = (j + c / 2).to_f32() / LONG.to_f32()
+                let t = sim.mix(t0, HEM, v)
+                // A few soft folds, deeper towards the hem, and darker in them.
+                let fold = (a * 7.0 + (v * 5.0).sin()).sin() * v * v
+                let (x, y, z) = worn_at(a, t, fold * 0.007)
+                p.ao = 0.90 + fold * 0.10
+                p.vert(x, y, z, x / (BUST.0 * BUST.0), y / (BUST.1 * BUST.1), z / (BUST.2 * BUST.2))
+            }
+            p.quad(base, base + 1, base + 3, base + 2)
+        }
+    }
+    p.ao = 1.0
+}
+
+/// A cord along the cloth from one place to another, which gives edges their thickness.
+priv fn Pen.cord(mut p: Pen, a0: f32, t0: f32, a1: f32, t1: f32, r: f32) {
+    let path: Vec<(f32, f32, f32, f32)> = []
+    for i in 0..=24u32 { let f = i.to_f32() / 24.0; let (x, y, z) = worn_at(sim.mix(a0, a1, f), sim.mix(t0, t1, f), 0.0); path.push((x, y, z, r)) }
+    p.limb(path, 6)
+}
+
+priv fn Pen.button(mut p: Pen, k: M, a: f32, t: f32, r: f32) {
+    p.m = seam(k, a, t, 0.004)
+    p.ball(r, r * 0.5, r, 8, 0.0)
+    p.m = k
+}
+
+/// Pivot as the body.
+priv fn Pen.dressed_body(mut p: Pen, kind: u32) {
+    let k = p.m
+    p.paint(STORM, 0.8)
+    p.orb(k, 0.0, 0.0, 0.0, 0.38, 0.37, 0.44, 16)
+    // Only the rump is still in feathers. They begin under the hem.
+    p.rough = 0.72
+    p.m = k
+    p.coat(0.385, 0.375, 0.445, 4, 0.15, 2.02, 2.85, .Body)
+    p.sew(kind)
+    // The neck of it, over the swell of the breast. The scarf hides where the two meet.
+    let (neck, rough) = cloth(kind, 0.0, 0.0, 1, 0)
+    p.paint(neck, rough)
+    p.orb(k, 0.0, 0.16, 0.17, 0.245, 0.26, 0.225, 16)
+    p.paint(if kind == sim.O_JERSEY { NAVY } else if kind == sim.O_SHIRT { 0xd0922c } else if kind == sim.O_OILSKIN { 0x86690a } else if kind == sim.O_TWEED { 0x5e4527 } else if kind == sim.O_TAILS { 0x2b3044 } else if kind == sim.O_FLIGHT { 0x3a3f45 } else { BRAID }, if kind == sim.O_GOVERNOR { 0.3 } else { 0.7 })
+    p.cord(0.0 - sim.PI, HEM, sim.PI, HEM, if kind == sim.O_JERSEY { 0.024 } else { 0.017 })
+
+    if kind == sim.O_SHIRT {
+        // Flowers, each different, thick on the back where they are seen.
+        let r = sim.Rng.new(91)
+        let hues: [u32; 4] = [0xef5b4c, 0xf3d9a4, 0xf59a2f, 0xe85a8c]
+        for i in 0..26u32 {
+            let t = 0.86 + (i.to_f32() + 0.5) / 26.0 * 1.22
+            let a = sim.wrap_pi(i.to_f32() * 2.39996 + 0.4)
+            let at = seam(k, a, t, 0.003).yaw(r.range(0.0, sim.TAU))
+            let s = r.range(0.85, 1.2)
+            p.paint(if i % 2 == 0 { 0x0f6b52 } else { 0x7cc46a }, 0.8)
+            for q in 0..2u32 { p.m = at.yaw(q.to_f32() * 2.6 + 0.6).go(0.0, 0.0, 0.066 * s); p.ball(0.018 * s, 0.004, 0.044 * s, 6, 0.0) }
+            p.paint(hues[(i % 4).to_u64()], 0.75)
+            for q in 0..5u32 { p.m = at.yaw(q.to_f32() * sim.TAU / 5.0).go(0.0, 0.002, 0.029 * s); p.ball(0.021 * s, 0.007, 0.029 * s, 6, 0.0) }
+            p.paint(0xffe27a, 0.6)
+            p.m = at.go(0.0, 0.008, 0.0)
+            p.ball(0.011 * s, 0.008, 0.011 * s, 6, 0.0)
+        }
+        p.m = k
+    } else if kind == sim.O_OILSKIN {
+        // A cape over the shoulders, for the rain to run off.
+        for j in 0..5u32 {
+            let base = p.base()
+            for c in 0..2u32 {
+                for i in 0..=24u32 {
+                    let a = (i.to_f32() / 24.0 * 2.0 - 1.0) * 2.0
+                    let v = (j + c).to_f32() / 5.0
+                    p.paint(if j == 4 { 0x86690a } else { 0xc2a01c }, 0.28)
+                    let (x, y, z) = worn_at(a, sim.mix(0.72, 1.62, v), 0.014 + v * 0.018 + (a * 6.0).sin() * 0.005 * v)
+                    p.vert(x, y, z, x / (BUST.0 * BUST.0), y / (BUST.1 * BUST.1), z / (BUST.2 * BUST.2))
+                }
+            }
+            for i in 0..24u32 { let a = base + i; p.quad(a, a + 1, a + 26, a + 25) }
+        }
+        p.paint(0x6b4326, 0.6)
+        for i in 0..4u32 { p.button(k, 2.86, 0.62 + i.to_f32() * 0.36, 0.026) }
+    } else if kind == sim.O_TWEED {
+        p.paint(0x5e4527, 0.9)
+        // The edge of the opening, a belt across the back, and flaps on the pockets.
+        for s in [-1.0f32, 1.0] { p.cord(s * 2.42, 0.5, s * 3.05, 1.9, 0.015) }
+        p.paint(0x54452c, 0.95)
+        for i in 0..14u32 { p.m = seam(k, (i.to_f32() - 6.5) * 0.115, 1.76, 0.004); p.slab(-0.026, 0.0, -0.030, 0.026, 0.012, 0.030, 0.004) }
+        for s in [-1.0f32, 1.0] { p.m = seam(k, s * 1.75, 1.45, 0.004); p.slab(-0.045, 0.0, -0.075, 0.045, 0.014, 0.075, 0.006) }
+        p.paint(0x3a2616, 0.4)
+        for s in [-1.0f32, 1.0] { p.button(k, s * 0.62, 1.76, 0.022) }
+        for i in 0..3u32 { p.button(k, sim.PI, 0.66 + i.to_f32() * 0.3, 0.018) }
+    } else if kind == sim.O_TAILS {
+        // Satin on the edges, studs down the front.
+        p.paint(0x3a4260, 0.22)
+        for s in [-1.0f32, 1.0] { p.cord(s * 2.08, 0.5, s * 3.0, 1.6, 0.026) }
+        p.paint(0x15171f, 0.2)
+        for i in 0..3u32 { p.button(k, sim.PI, 0.62 + i.to_f32() * 0.28, 0.018) }
+        p.paint(BRAID, 0.25)
+        for s in [-1.0f32, 1.0] { p.button(k, s * 0.42, 1.85, 0.024) }
+        // The tails, either side of the tail.
+        for s in [-1.0f32, 1.0] {
+            let base = p.base()
+            p.paint(COAL, 0.5)
+            for j in 0..=7u32 {
+                let v = j.to_f32() / 7.0
+                let (x, y, z) = worn_at(s * 0.86, 1.95, 0.012)
+                let half = 0.155 - v * 0.07
+                let (cx, cy, cz) = (x + s * v * 0.02, y - v * v * 0.40 + v * 0.02, z - v * 0.34 + v * v * 0.10)
+                for i in 0..=4u32 {
+                    let f = i.to_f32() / 2.0 - 1.0
+                    p.wind = 0.0 - v * 0.25
+                    p.vert(cx + f * half * 0.80, cy - f * s * half * 0.62 + (1.0 - f * f) * 0.012, cz, s * 0.55, 0.75, -0.35)
+                }
+            }
+            for j in 0..7u32 { for i in 0..4u32 { let a = base + j * 5 + i; p.quad(a, a + 1, a + 6, a + 5) } }
+            p.wind = 0.0
+        }
+    } else if kind == sim.O_FLIGHT {
+        // The badge of the Second Clutch on the back: an egg in a ring. Tubes along the sides.
+        let at = seam(k, 0.0, 1.80, 0.002)
+        p.m = at
+        p.paint(0x223049, 0.5)
+        p.lathe([(0.135, 0.0), (0.135, 0.010), (0.125, 0.014), (0.0, 0.016)], 24)
+        p.paint(BRAID, 0.3)
+        p.lathe([(0.142, 0.004), (0.138, 0.017), (0.118, 0.018), (0.116, 0.012)], 24)
+        p.paint(0xe6dcc6, 0.5)
+        p.m = at.go(0.0, 0.016, 0.0)
+        p.ball(0.052, 0.014, 0.070, 14, 0.0)
+        p.paint(SILVER, 0.25)
+        for s in [-1.0f32, 1.0] {
+            p.m = k
+            p.cord(s * 1.15, 0.7, s * 0.95, 1.95, 0.020)
+            for i in 0..4u32 { p.button(k, s * (1.10 - i.to_f32() * 0.04), 0.95 + i.to_f32() * 0.28, 0.034) }
+        }
+    } else if kind == sim.O_GOVERNOR {
+        p.paint(BRAID, 0.28)
+        for s in [-1.0f32, 1.0] {
+            p.cord(s * 2.55, 0.5, s * 3.0, 1.7, 0.018)
+            // Braid down the back, and loops across it.
+            p.cord(s * 0.20, 0.7, s * 0.10, HEM, 0.013)
+            for i in 0..3u32 { p.cord(s * 0.24, 1.05 + i.to_f32() * 0.34, s * 0.66, 1.18 + i.to_f32() * 0.34, 0.012); p.button(k, s * 0.70, 1.20 + i.to_f32() * 0.34, 0.026) }
+        }
+        // Epaulettes, which are most of a governor.
+        for s in [-1.0f32, 1.0] {
+            let at = k.go(s * 0.318, 0.262, 0.03).roll(s * -0.80)
+            p.m = at
+            p.paint(0xcf9c38, 0.25)
+            p.lathe([(0.118, 0.0), (0.124, 0.014), (0.112, 0.028), (0.0, 0.034)], 18)
+            p.paint(BRAID, 0.4)
+            for i in 0..32u32 {
+                let a = i.to_f32() / 32.0 * sim.TAU
+                p.m = at.yaw(a).go(0.0, 0.006, 0.108).pitch(2.35)
+                p.tube(0.0125, 0.0145, 0.050, 5)
+            }
+            p.m = at.go(0.0, 0.036, 0.0)
+            p.paint(PLUM, 0.6)
+            p.ball(0.045, 0.010, 0.045, 10, 0.0)
+        }
+    }
+    p.m = k
+}
+
+/// Pivot at the shoulder: a sleeve, a cuff, and the long feathers out of the end of it.
+priv fn Pen.dressed_wing(mut p: Pen, kind: u32) {
+    let k = p.m
+    p.wing_feathers(k, 1)
+    let slim = k.grow(0.80, 1.0, 1.12)
+    // Rings from the shoulder down. A short sleeve stops halfway.
+    let short = kind == sim.O_SHIRT
+    let end: f32 = if short { -0.125 } else { -0.235 }
+    let bell: f32 = if short { 0.128 } else if kind == sim.O_OILSKIN || kind == sim.O_GOVERNOR { 0.112 } else { 0.098 }
+    if short { p.paint(STORM, 0.75); p.m = k.go(0.0, -0.11, 0.0); p.ball(0.065, 0.17, 0.115, 10, 0.0); p.wing_feathers(k, 2) }
+    p.m = slim
+    let n: u32 = 8
+    for j in 0..n {
+        let (hex, rough) = cloth(kind, 0.3, 0.5, j * 5 + 1, j)
+        if kind == sim.O_JERSEY { p.paint(if j % 2 == 0 { NAVY } else { KNIT }, 0.96) }
+        else if kind == sim.O_FLIGHT { p.paint(if j == 3 || j == 4 { SILVER } else { FLAME }, if j == 3 || j == 4 { 0.28 } else { 0.62 }) }
+        else { p.paint(hex, rough) }
+        let v0 = j.to_f32() / n.to_f32()
+        let v1 = (j + 1).to_f32() / n.to_f32()
+        p.limb([(0.0, sim.mix(0.07, end, v0), 0.0, sleeve_r(v0, bell)), (0.0, sim.mix(0.07, end, v1), 0.0, sleeve_r(v1, bell))], 14)
+    }
+    p.m = slim.go(0.0, 0.07, 0.0)
+    { let (hex, rough) = cloth(kind, 0.3, 0.5, 1, 0); p.paint(if kind == sim.O_JERSEY { NAVY } else { hex }, rough) }
+    p.ball(sleeve_r(0.0, bell), 0.03, sleeve_r(0.0, bell), 14, 0.0)
+    p.m = slim.go(0.0, end - 0.012, 0.0)
+    // The cuff.
+    let c = bell + 0.012
+    p.paint(if kind == sim.O_JERSEY { NAVY } else if short { 0xd0922c } else if kind == sim.O_OILSKIN { 0x86690a } else if kind == sim.O_TWEED { 0x5e4527 } else if kind == sim.O_TAILS { LINEN } else if kind == sim.O_FLIGHT { 0x3a3f45 } else { BRAID }, if kind == sim.O_GOVERNOR { 0.3 } else { 0.7 })
+    p.lathe([(c - 0.02, 0.0), (c, 0.0), (c + 0.006, 0.014), (c, 0.030), (c - 0.02, 0.034)], 14)
+    if kind == sim.O_TWEED {
+        p.paint(0x4d3018, 0.6)
+        for s in [-1.0f32, 1.0] { p.m = k.go(s * 0.080, -0.10, -0.03); p.ball(0.014, 0.055, 0.042, 10, 0.0) }
+    }
+    if kind == sim.O_GOVERNOR { p.paint(BRAID, 0.3); p.m = slim; p.lathe([(bell + 0.004, end + 0.055), (bell + 0.008, end + 0.062), (bell + 0.002, end + 0.070)], 14) }
+    p.m = k
+}
+
+priv fn sleeve_r(v: f32, bell: f32) -> f32 { if v < 0.15 { 0.070 + v * 0.22 } else { sim.mix(0.103, bell, (v - 0.15) / 0.85) } }
+
+/// Pivot at the hip. Most outfits leave the legs to the dodo.
+priv fn Pen.dressed_leg(mut p: Pen, kind: u32) {
+    let k = p.m
+    if kind != sim.O_OILSKIN && kind != sim.O_FLIGHT { p.dodo_leg(); return }
+    if kind == sim.O_OILSKIN {
+        p.paint(STORM, 0.8)
+        p.orb(k, 0.0, -0.02, 0.0, 0.12, 0.13, 0.13, 10)
+        p.m = k.go(0.0, -0.02, 0.0).pitch(1.5707964)
+        p.coat(0.125, 0.13, 0.13, 3, 0.085, 0.7, 1.9, .Leg)
+        p.m = k
+        p.paint(SHANK, 0.45)
+        p.limb([(0.0, -0.1, 0.0, 0.052), (0.0, -0.2, -0.01, 0.05)], 9)
+    } else {
+        p.paint(FLAME, 0.62)
+        p.orb(k, 0.0, -0.02, 0.0, 0.135, 0.145, 0.145, 12)
+        p.m = k
+        p.limb([(0.0, -0.06, 0.0, 0.115), (0.0, -0.17, -0.01, 0.092), (0.0, -0.21, -0.01, 0.075)], 12)
+    }
+    // Boots, wide at the toe because of what is in them.
+    let (hex, rough): (u32, f32) = if kind == sim.O_OILSKIN { (0x2f5a4a, 0.25) } else { (SILVER, 0.3) }
+    p.paint(hex, rough)
+    p.limb([(0.0, -0.165, -0.01, 0.082), (0.0, -0.25, -0.012, 0.074), (0.0, -0.32, 0.0, 0.074)], 12)
+    p.orb(k, 0.0, -0.318, 0.085, 0.098, 0.052, 0.135, 12)
+    p.paint(if kind == sim.O_OILSKIN { 0xc9bd9a } else { 0x3a3f45 }, 0.7)
+    p.orb(k, 0.0, -0.350, 0.07, 0.104, 0.020, 0.150, 12)
+    p.m = k.go(0.0, -0.178, -0.01)
+    p.lathe([(0.07, 0.0), (0.088, 0.002), (0.091, 0.014), (0.086, 0.026), (0.07, 0.028)], 12)
+    p.m = k
+}
+
+/// Pivot as a helmet. Each sits back on the head, so that the eyes are never in its shade.
+priv fn Pen.dressed_hat(mut p: Pen, kind: u32) {
+    let k = p.m
+    let on = k.go(0.0, 0.415, -0.005).pitch(-0.16)
+    p.m = on
+    if kind == sim.O_JERSEY {
+        // A lining, or the feathers of the crown show between the ribs.
+        p.paint(0x9d2b2a, 0.97)
+        p.lathe([(0.226, 0.03), (0.212, 0.09), (0.165, 0.150), (0.09, 0.190), (0.0, 0.205)], 24)
+        // Knitted, with a turned-up edge and a bobble.
+        for i in 0..16u32 {
+            let a = i.to_f32() / 16.0 * sim.TAU
+            p.shade(0xc23a34, if i % 2 == 0 { 1.0 } else { 0.86 }, 0.97)
+            let (s, c) = (a.sin(), a.cos())
+            p.limb([(s * 0.195, 0.03, c * 0.195, 0.044), (s * 0.170, 0.115, c * 0.170, 0.040), (s * 0.085, 0.178, c * 0.085, 0.030), (0.0, 0.192, 0.0, 0.012)], 6)
+        }
+        p.paint(0x9d2b2a, 0.97)
+        p.lathe([(0.205, 0.0), (0.238, 0.006), (0.246, 0.032), (0.236, 0.060), (0.205, 0.066)], 24)
+        p.paint(KNIT, 0.98)
+        p.m = on.go(0.0, 0.226, 0.0)
+        p.ball(0.062, 0.056, 0.062, 12, 0.35)
+    } else if kind == sim.O_SHIRT {
+        p.m = on.go(0.0, 0.03, -0.03).pitch(-0.10)
+        p.hat_brim(0.17, 0.335, 0.012, 0.0, 0xb2935a, 0x94733a)
+        for i in 0..6u32 {
+            p.paint(if i % 2 == 0 { 0xb89a62 } else { 0xa3824a }, 0.95)
+            let (y0, y1) = (i.to_f32() * 0.022, (i + 1).to_f32() * 0.022)
+            p.lathe([(crown_r(y0), y0), (crown_r(y1), y1)], 22)
+        }
+        p.lathe([(crown_r(0.132), 0.132), (0.09, 0.150), (0.0, 0.142)], 22)
+        p.paint(0xef5b4c, 0.8)
+        p.lathe([(0.186, 0.004), (0.190, 0.012), (0.186, 0.040), (0.178, 0.044)], 22)
+        // One of the flowers got away.
+        let at = p.m.go(0.165, 0.035, 0.09).roll(-1.1)
+        p.paint(0xf3d9a4, 0.75)
+        for q in 0..5u32 { p.m = at.yaw(q.to_f32() * sim.TAU / 5.0).go(0.0, 0.0, 0.040); p.ball(0.027, 0.010, 0.038, 7, 0.0) }
+        p.paint(0xf59a2f, 0.6)
+        p.m = at.go(0.0, 0.012, 0.0)
+        p.ball(0.016, 0.014, 0.016, 7, 0.0)
+    } else if kind == sim.O_OILSKIN {
+        // Short in front, long behind, so that the rain goes down somebody else's neck.
+        p.m = on.go(0.0, 0.02, -0.02)
+        p.paint(OIL, 0.28)
+        p.lathe([(0.222, 0.0), (0.216, 0.06), (0.180, 0.13), (0.10, 0.178), (0.0, 0.188)], 20)
+        let b = p.base()
+        for i in 0..=28u32 {
+            let a = i.to_f32() / 28.0 * sim.TAU
+            let back = sim.sat(0.5 - a.cos() * 0.5)
+            let q = 0.262 + back * back * 0.175
+            for c in 0..=3u32 {
+                let v = c.to_f32() / 3.0
+                p.paint(if c == 3 { 0x86690a } else { 0xc2a01c }, 0.28)
+                let r = sim.mix(0.212, q, v)
+                p.vert(a.sin() * r, 0.012 - v * v * (0.03 + back * 0.11), a.cos() * r, a.sin() * 0.3, 1.0, a.cos() * 0.3)
+            }
+        }
+        for i in 0..28u32 { for c in 0..3u32 { let a = b + i * 4 + c; p.quad(a, a + 1, a + 5, a + 4) } }
+        p.paint(0x86690a, 0.3)
+        for i in 0..3u32 { let a = i.to_f32() * 1.0472; let (s, c) = (a.sin(), a.cos()); p.limb([(s * 0.220, 0.03, c * 0.220, 0.011), (s * 0.218, 0.06, c * 0.218, 0.011), (s * 0.183, 0.13, c * 0.183, 0.011), (s * 0.103, 0.180, c * 0.103, 0.011), (0.0, 0.192, 0.0, 0.012), (s * -0.103, 0.180, c * -0.103, 0.011), (s * -0.183, 0.13, c * -0.183, 0.011), (s * -0.218, 0.06, c * -0.218, 0.011), (s * -0.220, 0.03, c * -0.220, 0.011)], 5) }
+    } else if kind == sim.O_TWEED {
+        // A flat cap, eight pieces and a button, with a feather that is not from anybody it knows.
+        p.m = on.go(0.0, 0.045, -0.01).pitch(0.10)
+        for i in 0..8u32 {
+            let base = p.base()
+            for c in 0..=4u32 {
+                let v = c.to_f32() / 4.0
+                for q in 0..=4u32 {
+                    let a = (i.to_f32() + q.to_f32() / 4.0) / 8.0 * sim.TAU
+                    p.paint(if q == 2 { 0x7a4a30 } else if i % 2 == 0 { TWEEDY } else { 0x5f5236 }, 0.97)
+                    let r = 0.262 * (v * 1.5707964).sin()
+                    let puff = 1.0 + (q.to_f32() / 4.0 * sim.PI).sin() * 0.03
+                    p.vert(a.sin() * r * puff, 0.098 * (v * 1.5707964).cos() * puff, a.cos() * r * puff, a.sin() * v, 1.2 - v * 0.6, a.cos() * v)
+                }
+            }
+            for c in 0..4u32 { for q in 0..4u32 { let a = base + c * 5 + q; p.quad(a, a + 1, a + 6, a + 5) } }
+        }
+        p.paint(0x5e4527, 0.95)
+        p.lathe([(0.205, -0.045), (0.225, -0.040), (0.262, 0.0), (0.255, 0.012)], 24)
+        p.ball(0.030, 0.108, 0.030, 8, 0.0)
+        // The peak.
+        let b = p.base()
+        p.paint(TWEEDY, 0.95)
+        for i in 0..=10u32 {
+            let a = (i.to_f32() / 10.0 * 2.0 - 1.0) * 0.95
+            let far = 0.215 + 0.095 * (a / 0.95 * 1.5707964).cos()
+            p.vert(a.sin() * 0.215, -0.018, a.cos() * 0.215, 0.0, 1.0, 0.2)
+            p.vert(a.sin() * far, -0.034, a.cos() * far, 0.0, 1.0, 0.4)
+        }
+        for i in 0..10u32 { let a = b + i * 2; p.quad(a, a + 1, a + 3, a + 2) }
+        p.m = p.m.go(0.215, 0.0, -0.05).yaw(sim.PI + 0.35).pitch(-0.75)
+        p.rough = 0.7
+        p.feather(0.075, 0.26, 0.35, 0x9c2f2a, 0xcf9c38)
+    } else if kind == sim.O_TAILS {
+        // Only an eyeglass, on its cord. The crest is formal enough.
+        let e = k.go(EYE.0, EYE.1, EYE.2).yaw(0.62).pitch(-0.42)
+        p.paint(BRAID, 0.2)
+        let path: Vec<(f32, f32, f32, f32)> = []
+        for i in 0..=20u32 { let a = i.to_f32() / 20.0 * sim.TAU; path.push((a.cos() * EYE_R * 1.22, a.sin() * EYE_R * 1.22, EYE_R * 0.72, 0.0115)) }
+        p.m = e
+        p.limb(path, 6)
+        p.paint(0x1d2130, 0.6)
+        p.m = k
+        p.limb([(0.225, 0.345, 0.19, 0.006), (0.265, 0.22, 0.17, 0.006), (0.255, 0.10, 0.11, 0.006), (0.215, 0.03, 0.05, 0.006)], 5)
+    } else if kind == sim.O_FLIGHT {
+        // A leather cap with flaps, and goggles pushed up out of the way.
+        p.m = on.go(0.0, -0.01, -0.012)
+        p.paint(0x7a4524, 0.55)
+        p.lathe([(0.226, -0.03), (0.232, 0.04), (0.205, 0.125), (0.125, 0.188), (0.0, 0.204)], 20)
+        p.paint(0x5d3218, 0.6)
+        p.limb([(0.0, 0.0, 0.232, 0.013), (0.0, 0.13, 0.198, 0.013), (0.0, 0.207, 0.0, 0.014), (0.0, 0.13, -0.198, 0.013), (0.0, 0.0, -0.232, 0.013)], 6)
+        p.lathe([(0.215, -0.034), (0.240, -0.028), (0.242, -0.004), (0.226, 0.004)], 20)
+        let cap = p.m
+        for s in [-1.0f32, 1.0] { p.m = cap.go(s * 0.215, -0.075, -0.045); p.paint(0x7a4524, 0.55); p.ball(0.030, 0.088, 0.072, 10, 0.0); p.m = cap.go(s * 0.238, -0.07, -0.045); p.paint(SILVER, 0.25); p.ball(0.016, 0.030, 0.030, 8, 0.0) }
+        p.paint(0x24282c, 0.7)
+        p.m = cap
+        p.lathe([(0.226, 0.066), (0.236, 0.070), (0.230, 0.100), (0.216, 0.104)], 20)
+        for s in [-1.0f32, 1.0] {
+            p.m = cap.go(s * 0.082, 0.098, 0.186).yaw(s * 0.34).pitch(0.92)
+            p.paint(SILVER, 0.2)
+            p.lathe([(0.076, 0.0), (0.080, 0.022), (0.070, 0.040), (0.060, 0.036)], 16)
+            p.paint(0x53d3d0, 0.08)
+            p.glow = 0.12
+            p.lathe([(0.064, 0.030), (0.040, 0.044), (0.0, 0.048)], 16)
+            p.glow = 0.0
+        }
+        p.m = cap.go(0.0, 0.108, 0.212).pitch(0.92)
+        p.paint(SILVER, 0.3)
+        p.ball(0.022, 0.014, 0.012, 6, 0.0)
+    } else if kind == sim.O_GOVERNOR {
+        // Two horns, worn side to side, with braid along the top of both leaves and a cockade.
+        p.m = on.go(0.0, 0.0, -0.03)
+        p.paint(0x232b45, 0.75)
+        p.lathe([(0.205, 0.0), (0.20, 0.06), (0.15, 0.13), (0.0, 0.15)], 18)
+        let at = p.m
+        // The dip between the leaves, closed, because it is seen from above.
+        let dip = p.base()
+        for i in 0..=18u32 {
+            let f = i.to_f32() / 9.0 - 1.0
+            for c in 0..3u32 {
+                let s = c.to_f32() - 1.0
+                p.paint(0x1a2136, 0.85)
+                p.vert(f * 0.36, 0.250 - f * f * 0.125 - (1.0 - s.abs()) * 0.045, s * (0.0943 * (1.0 - f * f).max(0.0).sqrt() + 0.012), 0.0, 1.0, s * -0.4)
+            }
+        }
+        for i in 0..18u32 { for c in 0..2u32 { let a = dip + i * 3 + c; p.quad(a, a + 1, a + 4, a + 3) } }
+        for s in [-1.0f32, 1.0] {
+            let b = p.base()
+            for i in 0..=18u32 {
+                let f = i.to_f32() / 9.0 - 1.0
+                let x = f * 0.36
+                let tall = 0.255 - f * f * 0.125
+                let z = s * (0.205 * (1.0 - f * f).max(0.0).sqrt() + 0.018)
+                p.paint(0x232b45, 0.75)
+                p.vert(x, f * f * 0.075 - 0.005, z, 0.0, 0.35, s)
+                p.vert(x, sim.mix(f * f * 0.075, tall, 0.6), z * 0.82 + s * 0.02, 0.0, 0.5, s)
+                p.vert(x, tall, z * 0.46 + s * 0.012, 0.0, 0.8, s)
+            }
+            for i in 0..18u32 { for c in 0..2u32 { let a = b + i * 3 + c; p.quad(a, a + 1, a + 4, a + 3) } }
+            p.paint(BRAID, 0.28)
+            let path: Vec<(f32, f32, f32, f32)> = []
+            for i in 0..=18u32 { let f = i.to_f32() / 9.0 - 1.0; path.push((f * 0.36, 0.255 - f * f * 0.125, s * (0.0943 * (1.0 - f * f).max(0.0).sqrt() + 0.020), 0.0155)) }
+            p.limb(path, 6)
+        }
+        for s in [-1.0f32, 1.0] { p.m = at.go(s * 0.365, 0.105, 0.0); p.paint(BRAID, 0.35); p.ball(0.030, 0.034, 0.030, 8, 0.0) }
+        let c = at.go(0.125, 0.165, 0.170).pitch(1.05)
+        p.m = c
+        p.paint(0xc8352e, 0.8)
+        p.lathe([(0.066, 0.0), (0.068, 0.010), (0.046, 0.018), (0.0, 0.020)], 14)
+        p.paint(LINEN, 0.8)
+        p.lathe([(0.044, 0.018), (0.028, 0.024), (0.0, 0.026)], 12)
+        p.paint(BRAID, 0.25)
+        p.m = c.go(0.0, 0.026, 0.0)
+        p.ball(0.018, 0.012, 0.018, 8, 0.0)
+    }
+    p.m = k
+}
+
+priv fn crown_r(y: f32) -> f32 { 0.183 - y * 0.22 }
+
+/// A straw brim, plaited in rings, that dips fore and aft.
+priv fn Pen.hat_brim(mut p: Pen, r0: f32, r1: f32, y: f32, dip: f32, one: u32, two: u32) {
+    for j in 0..7u32 {
+        let base = p.base()
+        p.paint(if j % 2 == 0 { one } else { two }, 0.95)
+        for c in 0..2u32 {
+            let v = (j + c).to_f32() / 7.0
+            for i in 0..=26u32 {
+                let a = (i % 26).to_f32() / 26.0 * sim.TAU
+                let r = sim.mix(r0, r1, v)
+                // The front is turned up, so that it can see where it is going.
+                let up = v * v * (0.035 + 0.035 * a.cos() + dip * a.sin()) + (a * 5.0).sin() * 0.006 * v
+                p.vert(a.sin() * r, y + up, a.cos() * r, a.sin() * -0.15, 1.0, a.cos() * -0.15)
+            }
+        }
+        for i in 0..26u32 { let a = base + i; p.quad(a, a + 1, a + 28, a + 27) }
+    }
+}
+
+/// One part of an outfit: 0 body, 1 wing, 2 leg, 3 hat.
+pub fn Pen.outfit(mut p: Pen, kind: u32, part: u32) {
+    if kind == sim.O_NONE { return }
+    if part == 0 { p.dressed_body(kind) } else if part == 1 { p.dressed_wing(kind) } else if part == 2 { p.dressed_leg(kind) } else { p.dressed_hat(kind) }
+}
+
+/// A tall glass in a frame of ship's timber, a shelf's worth of clothes on a rail beside it, and a trunk. It faces +z; the wall is behind.
+pub fn Pen.looking_glass(mut p: Pen) {
+    let k = p.m
+    p.paint(0x8a5a34, 0.8)
+    for s in [-1.0f32, 1.0] { p.slab(s * 0.40 - 0.05, 0.0, -0.06, s * 0.40 + 0.05, 1.62, 0.06, 0.02) }
+    p.slab(-0.50, 1.55, -0.07, 0.50, 1.68, 0.08, 0.03)
+    p.slab(-0.46, 0.12, -0.06, 0.46, 0.24, 0.07, 0.02)
+    for s in [-1.0f32, 1.0] { p.slab(s * 0.40 - 0.07, 0.0, -0.16, s * 0.40 + 0.07, 0.10, 0.24, 0.02) }
+    p.paint(0x3d5a63, 0.05)
+    p.slab(-0.36, 0.22, -0.02, 0.36, 1.57, 0.02, 0.004)
+    // What light there is in the room, slantwise across it.
+    p.paint(0xa9cdd2, 0.08)
+    p.glow = 0.25
+    for q in [(-0.20f32, 0.10f32), (0.0f32, 0.045f32)] {
+        let b = p.base()
+        for v in [(0.0f32, 0.42f32), (q.1, 0.42), (q.1 + 0.26, 1.42), (0.26, 1.42)] { p.vert(sim.clampf(q.0 + v.0, -0.35, 0.35), v.1, 0.024, 0.0, 0.0, 1.0) }
+        p.quad(b, b + 1, b + 2, b + 3)
+    }
+    p.glow = 0.0
+    // An egg over it, in brass, and a hat somebody left on the corner.
+    p.m = k.go(0.0, 1.76, 0.0)
+    p.paint(BRAID, 0.25)
+    p.ball(0.075, 0.105, 0.05, 12, 0.0)
+    p.m = k.go(0.42, 1.70, 0.02).roll(-0.35)
+    p.hat_brim(0.12, 0.24, 0.0, 0.0, 0xb2935a, 0x94733a)
+    p.paint(0xb2935a, 0.95)
+    p.lathe([(0.125, 0.0), (0.115, 0.09), (0.06, 0.105), (0.0, 0.10)], 16)
+    p.paint(0x24406b, 0.8)
+    p.lathe([(0.128, 0.004), (0.126, 0.030)], 16)
+    // A lamp at the side to see oneself by.
+    p.lantern_small(k.go(-0.52, 1.36, 0.08))
+    p.m = k
+}

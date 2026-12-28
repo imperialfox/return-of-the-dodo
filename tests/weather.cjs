@@ -27,6 +27,14 @@ const DAYS = [[1, 'fair'], [2, 'showers'], [3, 'mist'], [5, 'wind']];
     await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -20, 20, 0, 60)); await step(60);
     seen[name] = [await look(name), await air()];
   }
+  // How many drops the card is asked for, and what is heard once the shower has gone.
+  const drops = () => page.evaluate(() => dodo.g.floats('rain', 14, 12).data[0]);
+  const q2 = b.replace(/"raids":\d+/, '"raids":2'); await give(`DODO 3 ${sum(q2)} ${q2}`); await step(5);
+  for (let i = 0; i < 6 && await screen() !== 0; i++) { await hit(900) || await hit(600); await step(5); }
+  const after = async (t) => { await page.evaluate((t) => dodo.g.x.dodo_debug_warp(dodo.g.h, -20, 20, 0, t), t); await step(4); return [await drops(), (await air())[16]]; };
+  const [wet, dried] = [await after(60), await after(140)];
+  check(wet[0] > 1000 && dried[0] === 0, 'drops fall in the shower and stop with it', [wet, dried]);
+  check(wet[1] === 0 && dried[1] > 0.3, 'frogs wait for the rain to pass', [wet, dried]);
   const { fair, showers, mist, wind } = seen;
   check(showers[1][14] > 0.4 && fair[1][14] === 0, 'rain is heard only in a shower', [showers[1][14], fair[1][14]]);
   check(wind[1][1] > fair[1][1] * 2, 'the wind blows harder on a windy day', [wind[1][1], fair[1][1]]);

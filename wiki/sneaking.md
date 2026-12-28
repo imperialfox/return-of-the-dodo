@@ -25,14 +25,16 @@ Tall cane is the best place to hide. Walking through it you are hard to see, and
 A meter fills over the head of anyone who is starting to notice you. Get out of sight before it fills. If they do lose you, they search where they last saw you for about 13 seconds and then go back to work. A [Tracker](company.md) is the exception: hiding does not lose it, but water does.
 
 ## The weather
-<!-- also: weather rain showers mist fog wind windy clear forecast sky -->
+<!-- also: weather rain showers frogs frog croaking thunder rumble mist fog wind windy clear forecast sky -->
 
 The hatch tells you the weather before you go, and it is always right. It works on them and on you alike, until the cyclone takes over. Your first trip is clear.
 
 - Clear: nothing changes.
-- Showers: a minute and a half of rain, then two minutes dry. Rain drowns up to a quarter of how far sounds carry, hides you a little, and shortens smoke and fire outdoors. Shoot and run while it pours.
+- Showers: a minute and a half of rain, then two minutes dry. Rain drowns up to a quarter of how far sounds carry, hides you a little, and shortens smoke and fire outdoors. Shoot and run while it pours. When the frogs start up, it has passed.
 - Mist: they see 40 % less far, and nobody, you or them, sees anyone beyond 12 metres. Go round, get close, and forget long shots.
 - Wind: sounds carry half as far again to the east and only half as far to the west. Come at them from the east.
+
+A slow roll after a flicker in the sky is thunder far off, never a gun. You hear it in showers, and on any day from a minute and a half before the wind turns.
 
 ## Rings on the ground
 <!-- also: circle ring marks ping noise indicator -->

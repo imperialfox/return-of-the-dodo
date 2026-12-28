@@ -1,0 +1,70 @@
+/// Clothes: how a dodo looks, and nothing else. No rule reads them, they weigh nothing and are never lost, so nobody has to
+/// choose between what looks good and what works. Some are bought and some are earned. How each is made is in game/art/clothes.blood.
+///
+/// A profile holds one number for all of it: the outfit that is on in the lowest eight bits, and above them one bit for each that
+/// was bought. Those that are earned are read from the proofs. The places in `OUTFITS` are therefore fixed: new ones go at the end.
+namespace sim
+
+/// `cash` is the price, `proof` the proof that earns it, or -1 for those that are for sale.
+pub struct Outfit { pub name: str, pub text: str, pub cash: u32, pub proof: i32 }
+
+pub const O_NONE: u32 = 0
+pub const O_JERSEY: u32 = 1
+pub const O_SHIRT: u32 = 2
+pub const O_OILSKIN: u32 = 3
+pub const O_TWEED: u32 = 4
+pub const O_TAILS: u32 = 5
+pub const O_FLIGHT: u32 = 6
+pub const O_GOVERNOR: u32 = 7
+
+pub const OUTFITS: [Outfit; 8] = [
+    Outfit { name: "Your own feathers", text: "Waterproof, warm and out of print.", cash: 0, proof: -1 },
+    Outfit { name: "Deckhand's jersey", text: "Knitted for a sailor with no neck. It fits.", cash: 220, proof: -1 },
+    Outfit { name: "Sunday shirt", text: "Hibiscus on the shirt, straw on the head, nothing in the diary.", cash: 380, proof: -1 },
+    Outfit { name: "Cyclone oilskin", text: "The cyclone will still find you. It will find you dry.", cash: 560, proof: -1 },
+    Outfit { name: "Naturalist's tweed", text: "For studying Dutchmen in their habitat, from downwind.", cash: 900, proof: -1 },
+    Outfit { name: "White tie", text: "Ten times expected at the funeral. Ten times home instead.", cash: 0, proof: 1 },
+    Outfit { name: "Flight suit", text: "It was under the seat all along. The hen found it.", cash: 0, proof: 23 },
+    Outfit { name: "Governor's coat", text: "Whoever retires the Factor ought to look the part.", cash: 0, proof: 14 },
+]
+
+/// Which outfit is on.
+pub fn Profile.dressed(p: Profile) -> u32 { p.clothes & 255 }
+
+pub fn Profile.owns_outfit(p: Profile, i: u32) -> bool {
+    if i == O_NONE { return true }
+    if i.to_u64() >= OUTFITS.len() { return false }
+    let proof = OUTFITS[i.to_u64()].proof
+    if proof >= 0 { p.proven(proof.to_u32()) } else { (p.clothes >> (8 + i)) & 1 == 1 }
+}
+
+pub fn Sim.wear_outfit(mut s: Sim, i: u32) -> bool {
+    if s.phase != .Base || !s.pro.owns_outfit(i) { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if s.pro.dressed() == i { return true }
+    s.pro.clothes = s.pro.clothes & ~255u32 | i
+    s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    true
+}
+
+/// Buy one and put it on.
+pub fn Sim.buy_outfit(mut s: Sim, i: u32) -> bool {
+    if s.phase != .Base || i.to_u64() >= OUTFITS.len() || s.pro.owns_outfit(i) || OUTFITS[i.to_u64()].proof >= 0 || s.pro.cash < OUTFITS[i.to_u64()].cash { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    s.pro.cash -= OUTFITS[i.to_u64()].cash
+    s.pro.clothes |= 1u32 << (8 + i)
+    s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    s.wear_outfit(i)
+}
+
+/// The outfit a proof earns, or 0.
+pub fn outfit_for(proof: u32) -> u32 {
+    for i in 0..OUTFITS.len() { if OUTFITS[i].proof == proof.to_i32() { return i.to_u32() } }
+    0
+}
+
+/// Could this number have come from the game?
+pub fn sound_clothes(v: u32) -> bool { (v & 255).to_u64() < OUTFITS.len() && (v >> 8) >> OUTFITS.len().to_u32() == 0 }
+
+/// A profile written down before there was anything to wear but armour. It has been through `before_loan`.
+pub fn before_clothes(text: str) -> str { if text.contains("\"clothes\":") { text.clone() } else { text.replace("\"aside\":[", "\"clothes\":0,\"aside\":[") } }

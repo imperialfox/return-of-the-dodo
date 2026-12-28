@@ -214,13 +214,14 @@ pub fn Sim.print(mut s: Sim) -> u32 {
     for c in s.caches { h = stir(stir(h, c.known), c.search.to_bits()); for it in c.items { h = stir(stir(h, it.id), it.n) } }
     for i in 0..s.crew() {
         s.sit(i)
-        for v in [s.me.x, s.me.z, s.me.yaw, s.me.hp, s.me.wind, s.exit_t, s.down, s.lift, s.me.fed, s.me.meal, s.me.brisk, s.land] { h = stir(h, v.to_bits()) }
+        for v in [s.me.x, s.me.z, s.me.yaw, s.me.hp, s.me.wind, s.exit_t, s.down, s.lift, s.stun, s.me.fed, s.me.meal, s.me.brisk, s.land] { h = stir(h, v.to_bits()) }
         for it in s.pro.pack { h = stir(stir(h, it.id), it.n) }
         for it in s.pro.worn { h = stir(stir(stir(h, it.id), it.load), it.cond.to_bits()) }
         h = stir(stir(stir(h, s.pro.kills), s.pro.cash), s.pro.proofs)
     }
     s.sit(s.home)
-    stir(stir(h, s.doors), s.boat.to_bits())
+    for q in s.traps { h = stir(stir(h, q.x.to_bits()), q.z.to_bits()) }
+    stir(stir(stir(stir(h, s.doors), s.kegs), s.steam.to_bits()), s.boat.to_bits())
 }
 
 /// Is this a hit by the dodo `home`? Shown at once, though it is only certain when the news is in.

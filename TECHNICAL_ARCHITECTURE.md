@@ -67,11 +67,12 @@ The rules handle up to four, and copies of the game can share one raid.
 - Coming back, after a reload or a phone's nap, is a fresh copy told the whole raid from the start (`Party.hold`, `back`, `release`). Over the live room there is no coming back.
 - After six seconds of silence a player counts as gone. Their dodo stands there, staff ignore it, and it is no hope to a friend on the ground. Nobody waits for a player whose own trip is over.
 - The machines' clocks are kept level by slowing whoever is ahead (`web/pace.js`). Otherwise one of them would guess everything and the other nothing.
+- Things in the world that change in a raid are in `Rig` (`game/sim/kegs.blood`): barrels as one bit each, ropes, and the engine's steam. It goes into saves and recordings alike, and `World.take_away` and `set_kegs` keep the walls that feet, eyes and shots use in step with it.
 - When news proves a guess wrong, animals and your own dodo are drawn going on as they were and glide to the right place (`App.slide`, `lean`, `unlean`). Only the picture moves; the rules never see it.
 - `web/rough.js` makes this machine's connection bad on purpose: late, losing messages, or cutting out. The switch is in the "Play together" panel on a private page.
 - More dodos meet more staff and find more (`Sim.crowd`), and bosses take half as much again for each extra one.
 - A dodo out of health in company goes down for 30 seconds, and a friend can help it up in 4. Alone nothing has changed.
-- After a raid the party stays together (`App.company`). The shared Nest is a picture, not a shared simulation: every copy runs its own Nest with only its own player's things, so no rule has to guard anybody's stash. What travels is where each dodo stands and what it wears (`Sim.looks`, nine whole numbers, checked in `Guest.told`), in the same note or over the relay (`at`). `game/sim/company.blood` lays out a chest for each and `Scene.callers` draws the friends.
+- After a raid the party stays together (`App.company`). The shared Nest is a picture, not a shared simulation: every copy runs its own Nest with only its own player's things, so no rule has to guard anybody's stash. What travels is where each dodo stands and what it wears (`Sim.looks`, nine whole numbers, checked in `Guest.told`), in the same note or over the relay (`at`). `game/sim/company.blood` lays out a chest for each and `Scene.callers` draws the friends. The ninth number also carries how far the Nest is improved (`home_stage`), so everybody in a shared Nest sees the stage of the one in charge; a copy from before that sends 0, bare earth.
 - In the "Play together" panel a player is ready (`open`); in the Nest they are only about (`stay`); `close` leaves. Everybody has to be ready before the one in charge can set out. Order of arrival gives the seat, the colour and the chest, and lasts until somebody leaves.
 - A shared raid is saved as if played alone, so if there is nothing to come back to, a player goes on with it by themselves.
 
@@ -85,3 +86,6 @@ A `World` has a map number: 0 Cane Coast, 1 the Nest, 2 the test room, 3 the Ebo
 `Profile.place` holds the choice made at the hatch. `deploy` reads it, so in a shared raid everybody goes where the first dodo chose.
 
 To add another: a builder like `game/sim/highlands.blood`, a row in `REGIONS`, `is_region`, `place_of` and `world_of`, its pieces and two pictures in `furnish` (`web/bridge.js`), and zone numbers from 16 up in `errand_tick(.Visit)`.
+
+## Rain
+Rain is one instanced draw with nothing uploaded per drop (`rain` in `web/shaders.js`). A drop knows its number; from that and the time the vertex shader works out where it lands, looks up what is there in a 256 by 256 map made once per place (`cover` in `game/art/rain.blood`: height, building, water or roof), and draws a streak or a splash. `Scene.pour` sends twelve numbers a picture: how many drops, wind, the patch of ground and the building the dodo is in.

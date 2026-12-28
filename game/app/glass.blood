@@ -1,0 +1,111 @@
+/// The looking-glass: the dodo itself in the middle, turning round, what hangs in the wardrobe on the left, and what is being
+/// tried on described on the right. Choosing something that is the dodo's puts it on; anything else can be tried before it is
+/// bought or earned. The rules are in game/sim/clothes.blood, the cut of the cloth in game/art/clothes.blood.
+namespace app
+
+/// Three colours that stand for each outfit: most of it, its second colour and its trimmings.
+priv const SWATCHES: [(u32, u32, u32); 8] = [
+    (0x4d6a85, 0x2f6f7c, 0xe9dfc8), (0x24406b, 0xcabf9f, 0xc23a34), (0x1f9a96, 0xef5b4c, 0xd9b566), (0xe9ae16, 0xc98d0c, 0x2f5a4a),
+    (0x8a6b45, 0x9c5a34, 0xa8893c), (0x2b3044, 0xcfc5ae, 0xe2ac3a), (0xdb5f22, 0xb9c0c6, 0x7a4524), (0x7a2a60, 0xe2ac3a, 0x34406b),
+]
+
+/// How wide the two pieces are.
+priv fn App.glass_sides(a: App) -> (f32, f32) { if a.ui.small { (316.0, 232.0) } else { (316.0, 330.0) } }
+
+/// How far the camera leans so that the dodo stands in the middle of what the two pieces leave free.
+pub fn App.glass_lean(a: App) -> f32 {
+    let (one, two) = a.glass_sides()
+    let edge: f32 = if a.ui.small { 10.0 } else { 22.0 }
+    let from = a.ui.l + edge + one
+    let to = a.ui.w - a.ui.r - edge - two
+    let off = (from + to - a.ui.w) * 0.5
+    0.0 - off / a.scene.metre(a.ui.h) / 2.1
+}
+
+/// What it takes to have this one: nothing more to say, a price, or what earns it.
+priv fn App.glass_terms(a: App, i: u32) -> str {
+    let o = i.to_u64()
+    if a.sim.pro.dressed() == i { return "Wearing it" }
+    if a.sim.pro.owns_outfit(i) { return "Yours" }
+    let proof = sim.OUTFITS[o].proof
+    if proof >= 0 { sim.PROOFS[proof.to_u64()].text.clone() } else { "${sim.OUTFITS[o].cash}" }
+}
+
+pub fn App.glass_panel(mut a: App) {
+    let small = a.ui.small
+    let s = a.stall("The looking-glass", [])
+    let (one, two) = a.glass_sides()
+    let all = sim.OUTFITS.len()
+    if a.line >= all { a.line = 0 }
+    // One column, or two where a row must be as tall as a thumb.
+    let cols: u64 = if small { 2 } else { 1 }
+    let rows = (all / cols).to_f32()
+    let gap = 6.0f32
+    let ch = sim.minf((s.foot - s.top - s.pad * 2.0 + gap) / rows - gap, if small { 72.0 } else { 60.0 })
+    let b = rect(s.left, s.top, one, s.pad * 2.0 + rows * (ch + gap) - gap)
+    a.ui.pane(b, MAIN)
+    let cw = (one - s.pad * 2.0 - gap * (cols - 1).to_f32()) / cols.to_f32()
+    for i in 0..all { a.hanger(i, rect(b.x + s.pad + (i % cols).to_f32() * (cw + gap), b.y + s.pad + (i / cols).to_f32() * (ch + gap), cw, ch)) }
+
+    let i = a.line.to_u32()
+    let own = a.sim.pro.owns_outfit(i)
+    let text = sim.OUTFITS[a.line].text.clone()
+    let size: f32 = if small { 14.5 } else { 17.0 }
+    let bh: f32 = if small { 44.0 } else { 52.0 }
+    let w = two - s.pad * 2.0
+    let proof = sim.OUTFITS[a.line].proof
+    let sale = !own && proof < 0
+    let more = if sale { "Clothes change nothing but your looks, and you never lose them." } else if own { if i == a.sim.pro.dressed() { "You are wearing this." } else { "" } } else { "To earn it: ${sim.PROOFS[proof.to_u64()].text}" }
+    let words = a.ui.para_tall(BODY, size, w, text)
+    let also = if more.len() > 0 { a.ui.para_tall(BODY, size, w, more) + 8.0 } else { 0.0 }
+    let lines: f32 = if sale { 2.0 } else { 1.0 }
+    let q = a.piece(s, rect(s.right - two, s.top, two, s.pad * 2.0 + s.head + words + also + 12.0 + lines * (bh + 8.0) - 8.0), PICKED, sim.OUTFITS[a.line].name)
+    let y = q.y + a.ui.para(BODY, size, q.x, q.y, w, text, CREAM, 1.0)
+    if more.len() > 0 { let _ = a.ui.para(BODY, size, q.x, y + 8.0, w, more, if own { LEAF } else if sale { DIM } else { GOLD }, 1.0) }
+    let by = q.y + q.h - lines * (bh + 8.0) + 8.0
+    if sale {
+        let cost = sim.OUTFITS[a.line].cash
+        if a.ui.button(3480, rect(q.x, by, w, bh), "Buy for $cost", GOLD, a.sim.pro.cash >= cost) { let _ = a.sim.buy_outfit(i) }
+    }
+    if a.ui.button(3481, rect(q.x, by + (lines - 1.0) * (bh + 8.0), w, bh), if a.tab == 1 { "Without armour" } else { "With your armour" }, INK2, true) { a.tab = 1 - a.tab }
+    a.till(.Glass, true)
+}
+
+/// One outfit on its hanger.
+priv fn App.hanger(mut a: App, i: u64, r: Box) {
+    let small = a.ui.small
+    let n = i.to_u32()
+    let own = a.sim.pro.owns_outfit(n)
+    let on = a.sim.pro.dressed() == n
+    let picked = a.line == i
+    let h = a.ui.spot(3470 + n, r)
+    a.ui.frame(r, INK2, if own { CARD } else { BARE }, 10.0, if picked { GOLD } else if h.hot { 0xffffff } else { CREAM }, if picked || h.hot { 0.95 } else { 0.14 }, if picked { 2.0 } else { 1.4 })
+    // A swatch of it, cut in three.
+    let (main, second, trim) = SWATCHES[i]
+    let d: f32 = if small { 26.0 } else { r.h - 20.0 }
+    let sw = rect(r.x + (if small { 8.0 } else { 10.0 }), r.y + (if small { 7.0 } else { 10.0 }), d, d)
+    let fade: f32 = if own { 1.0 } else { 0.8 }
+    a.ui.frame(sw, main, fade, 7.0, CREAM, 0.35, 1.2)
+    a.ui.fill(rect(sw.x + d * 0.14, sw.y + d * 0.56, d * 0.72, d * 0.14), second, fade, 2.0)
+    a.ui.fill(rect(sw.x + d * 0.14, sw.y + d * 0.76, d * 0.72, d * 0.09), trim, fade, 2.0)
+    if on { a.ui.sym(d * 0.5, sw.x + d * 0.5, sw.y + d * 0.32, S_CHECK, CREAM, 1.0) }
+    else if !own && sim.OUTFITS[i].proof >= 0 { a.ui.sym(d * 0.45, sw.x + d * 0.5, sw.y + d * 0.32, S_LOCK, CREAM, 0.9) }
+    let x = sw.x + d + 10.0
+    let name = sim.OUTFITS[i].name.clone()
+    let terms = a.glass_terms(n)
+    let ink = if on { LEAF } else if own { CREAM } else if sim.OUTFITS[i].proof >= 0 { DIM } else if a.sim.pro.cash >= sim.OUTFITS[i].cash { GOLD } else { 0xffb09e }
+    if small {
+        // The name in two lines beside the swatch, the terms under both.
+        let _ = a.ui.para(HEAD, 13.0, x - 3.0, r.y + 6.0, r.x + r.w - x, name, CREAM, 1.0)
+        a.ui.text(BODY, a.ui.snug(BODY, 12.5, terms, r.w - 16.0), r.x + 8.0, r.y + r.h - 13.0, terms, ink, 1.0, .Left)
+    } else {
+        let room = r.x + r.w - x - 8.0
+        a.ui.text(HEAD, a.ui.snug(HEAD, 17.0, name, room), x, r.y + r.h * 0.34, name, CREAM, 1.0, .Left)
+        a.ui.text(BODY, a.ui.snug(BODY, 14.5, terms, room), x, r.y + r.h * 0.70, terms, ink, 1.0, .Left)
+    }
+    if h.click {
+        if a.line != i { a.ui.clicks.push(1) }
+        a.line = i
+        if own { let _ = a.sim.wear_outfit(n) }
+    }
+}

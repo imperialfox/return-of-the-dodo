@@ -80,17 +80,32 @@ test "rain falls on every part of the picture, wherever the dodo looks" {
     assert s.rain() > 0.5
     for (lx, ly) in [(0.0f32, 0.0f32), (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
         for _i in 0..90u32 { c.build(mut s, 1.0, 1.0 / 60.0, lx, ly) }
-        let got = Vec.filled<u32>(12, 0)
-        for _i in 0..40u32 {
-            c.build(mut s, 1.0, 1.0 / 60.0, lx, ly)
-            for i in 0..c.dust.len() / 14 {
-                let (x, y, _w) = c.project(c.dust[i * 14], c.dust[i * 14 + 1], c.dust[i * 14 + 2])
-                if x.abs() < 1.0 && y.abs() < 1.0 { got[((x + 1.0) * 2.0).to_u64() + ((y + 1.0) * 1.5).to_u64() * 4] += 1 }
-            }
-        }
-        // An even share would be a twelfth.
-        let all: u32 = 0
-        for n in got { all += n }
-        for n in got { assert n * 48 > all }
+        assert c.rain.len() == art.RAIN && c.rain[0] > 2000.0
+        // Every corner, on the ground and well up in the air, is over the patch where drops land.
+        let y = s.world.y(s.me.x, s.me.z)
+        for h in [0.0f32, 3.0] { for (x, up) in [(-1.0f32, -1.0f32), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+            let q = c.pick(x, up, y + h)
+            let (u, v) = art.screen_way(c.turn, q.x, q.z)
+            assert (u - c.rain[4]).abs() <= c.rain[6] * 0.5 && (v - c.rain[5]).abs() <= c.rain[7] * 0.5
+        } }
     }
+}
+
+test "rain lands on roofs, stays out of the house you stand in, and stops with the shower" {
+    let (s, c, _p, _u) = stage()
+    let map = art.cover(s.world)
+    assert map.len() == art.COVER * art.COVER * 4
+    let b = s.world.buildings[0]
+    let (x, z) = ((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
+    let at = (((z + 64.0) * 2.0).to_u64() * art.COVER + ((x + 64.0) * 2.0).to_u64()) * 4
+    let high = (map[at].to_f32() * 256.0 + map[at + 1].to_f32()) / 65535.0 * 100.0 - 40.0
+    assert map[at + 2] == 1u8 && map[at + 3] == 255u8 && high > s.world.y(x, z) + b.h
+    assert c.rain[0] == 0.0
+    s.t = sim.STORM_FULL
+    s.me.x = x
+    s.me.z = z
+    s.me.px = x
+    s.me.pz = z
+    c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0)
+    assert c.rain[0] > 1000.0 && c.rain[8] == 1.0
 }

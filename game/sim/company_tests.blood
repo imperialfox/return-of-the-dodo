@@ -33,23 +33,39 @@ test "a friend is drawn as they say they are" {
     let s = Sim.new(4)
     s.me.x = 2.5
     s.me.z = -1.25
+    s.pro.clothes = 1u32 << (8 + O_TWEED) | O_TWEED
     let g = new_guest(1)
     g.told(s.looks())
     g.walk(0.1)
     assert dist(g.me.x, g.me.z, 2.5, -1.25) < 0.02
     assert g.pro.worn[0].id == G_PISTOL
     assert g.pro.worn[2].id == 0
+    assert g.pro.dressed() == O_TWEED
 }
 
 test "nonsense from another machine is not believed" {
     let g = new_guest(1)
-    g.told([2147483647, -2147483647, 99999999, 7, 4000, -3, 999, 40, 7])
+    g.told([2147483647, -2147483647, 99999999, 7, 4000, -3, 999, 40, 7, 254])
     g.walk(0.1)
     assert g.me.x.abs() < 9.0
     assert g.me.z.abs() < 6.0
     let bare = true
     for it in g.pro.worn { if it.id != 0 { bare = false } }
     assert bare
+    assert g.pro.dressed() == O_NONE
     g.told([1, 2])
     assert g.me.x.abs() < 9.0
+}
+
+test "a friend can tell how far the Nest is improved, whatever else is said with it" {
+    let s = Sim.new(4)
+    for n in 0..3u32 {
+        s.pro.levels[3] = n
+        assert home_stage(s.looks()[8]) == n
+        assert home_stage(s.looks()[8] + 31) == n
+    }
+    // An old copy says nothing about it, and nonsense is still a stage there is.
+    assert home_stage(31) == 0
+    assert home_stage(-3000) == 0
+    assert home_stage(2147483647) == 2
 }
