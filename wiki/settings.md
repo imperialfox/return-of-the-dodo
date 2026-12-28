@@ -35,6 +35,15 @@ Turn on "Live readout" in Settings for a small list in the top right corner: pic
 
 In the copy of the game that its owner plays, the pause menu has a "That felt wrong" button, and on a keyboard P does the same, unless you moved it. It keeps the last half minute of play with a word from you, so that the moment can be played again and mended. If the game breaks by itself, it keeps the same without being asked. In a trip with friends it keeps only what you say, none of their play. Other copies keep nothing and have no button.
 
+## Trips and saves
+<!-- also: replay recording watch raid history statistics stats kills film rewind snapshot quicksave old save go back before boss -->
+
+Also only in its owner's copy: a "Trips and saves" button on the title screen and in the pause menu, with three pages.
+
+- **Trips**: every trip you made alone, how it ended and what it was worth. The last twelve can be watched from start to finish, and jumped through a minute at a time. A recording can be saved as a file and watched from one. It plays exactly as it happened in the version of the game that made it; in a later one it may wander, and is put right once a minute.
+- **Saves**: keep up to eight moments, such as the one before a boss, and go back to them. Where you were when you went back is kept too.
+- **What it adds up to**: what gets you, where, and which gun does the work.
+
 ## Aim assist
 <!-- also: aiming help controller touch auto aim -->
 
@@ -50,8 +59,8 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 - The game does not pause for anyone in a shared trip.
 
 ## The test room
-<!-- also: practice god mode spawn cheat sandbox try training invincible -->
+<!-- also: practice god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather -->
 
-Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Nothing leaves with you, and your real game waits untouched.
+Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss, sets the weather and the light, and slows time down or stops it. Nothing leaves with you, and your real game waits untouched.
 
 See also: [Controls](controls.md), [First trip](first-trip.md)

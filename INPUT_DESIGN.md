@@ -5,12 +5,12 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Action | Mouse and keyboard | Controller | Touch |
 |---|---|---|---|
 | Move, run | WASD, Shift | Left stick, click it | Left thumb, push further |
-| Aim | Mouse, right button steadies | Right stick, LT | Right thumb |
+| Aim | Mouse, right button or Z steadies | Right stick, LT | Right thumb |
 | Fire | Left button | RT | Right thumb past the red ring |
 | Dodge | Space | B | Double chevron |
 | Peck | V or middle button | LB | Beak |
 | Reload | R | X | Circling arrow |
-| Swap gun | 1, 2, wheel | Y | Two arrows |
+| Swap gun | 1, 2, wheel or a two-finger swipe | Y | Two arrows |
 | Change rounds | T | D-pad up | Tap the gun card |
 | Mend | Q | D-pad left | Cross |
 | Throw | Hold G, aim, let go | Hold RB, aim with the right stick, let go | Hold its button, drag, let go; or tap to throw at the nearest enemy in view |
@@ -37,6 +37,12 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 - A press shorter than a frame still counts, and one press never does two things.
 - Losing focus releases every key. Hiding the page pauses the raid and saves.
 - Aim assist is for controller and touch only, and can be set to zero.
+- With a mouse the ring is drawn where the hand is on every picture, moved only by recoil. The body turns smoothly between ticks (`Scene.face`).
+- A swipe on a trackpad goes on sending wheel movement as it glides. `Swipe.feel` counts it once.
+- A dodge, peck, reload or shot pressed up to 0.15 s too soon is kept until the dodo can do it. A shot clicked in mid-turn waits, at most about a tenth of a second, until the dodo faces the spot.
+- Of two opposite movement keys the later one wins.
+- The right stick (`Pad.steer`): small movements are followed gently and big ones quickly; the less it is pushed the finer it is; letting go moves nothing. Near an animal the aim slows and leans to where a round would meet it, with no step at the edge. This happens before the `Intent`, so shared raids need to know nothing of it. Touch still uses the pull in `Sim.player_tick`.
+- All of this is measured by `tests/feel.cjs` and `tests/stick.cjs`.
 - Portrait phones are asked to turn sideways. A left-handed touch layout is in Settings.
 - Vibration is used where the browser has it. iPhone Safari does not.
 
@@ -44,7 +50,7 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer, 8 wheel, 9–12 sticks, 13–14 triggers, 15 wheel or trackpad travel in CSS pixels, then from 16 four per finger: id, x, y, state (1 new, 2 held, 3 ended). Words: 0–1 keys held, 2–3 keys pressed, 4–5 mouse held and pressed, 6 controller buttons, 7 finger count, 8 flags (1 mouse moved, 2 hidden).
 
 ## Choosing keys and buttons
-Settings has a Keys row (Buttons with a controller in hand). Pick an action, then press what it should be on. The table above is the starting point.
+Settings has a Keys row (Controller with a controller in hand). Pick an action, then press what it should be on. The table above is the starting point.
 
 - `Pad.read` turns the pressed key into the usual key of its action, so everything after it, and any new feature, asks for the usual key. `game/app/bind.blood` holds the lists. Add a new action there or it cannot be moved.
 - Two that clash trade places, so no action is ever without a key.

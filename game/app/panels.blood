@@ -811,7 +811,7 @@ priv fn App.settings_panel(mut a: App) {
     a.set.readout = a.ui.choice(711, rect(b.x + w + 8.0, y + 6.0 * rh, w, rh - 3.0), "Live readout", ["Off", "On"], a.set.readout)
     // Whichever suits the device in hand: a thumb has no keys, and a keyboard has no thumbs.
     let last = if tight { rect(b.x + (w + 8.0) * 2.0, y + 6.0 * rh, w, rh - 3.0) } else { rect(b.x, y + 7.0 * rh, b.w, rh - 3.0) }
-    if a.ui.dev != .Touch { if a.ui.choice(708, last, if a.ui.dev == .Pad { "Buttons" } else { "Keys" }, ["Change", "Change "], 0) == 1 { a.open(.Keys) } }
+    if a.ui.dev != .Touch { if a.ui.choice(708, last, if a.ui.dev == .Pad { "Controller" } else { "Keys" }, ["Change", "Change "], 0) == 1 { a.open(.Keys) } }
     else { a.set.lefty = a.ui.choice(707, last, "Touch layout", ["Right-handed", "Left-handed"], if a.set.lefty { 1 } else { 0 }) == 1 }
     if was != a.set.quality { a.asks |= 32 }
 }
@@ -824,7 +824,7 @@ priv fn App.help_panel(mut a: App) {
     let pad = d == .Pad
     let rows: [(str, str); 12] = [
         ("Move", if touch { "Left thumb. Push further to run" } else if pad { "Left stick. ${a.button_for(10)} to run" } else { "${a.key_for(22)} ${a.key_for(0)} ${a.key_for(18)} ${a.key_for(3)}. ${a.key_for(K_SHIFT)} to run" }),
-        ("Aim and shoot", if touch { "Right thumb. Past the red ring fires" } else if pad { "Right stick, ${a.button_for(6)} to steady, ${a.button_for(7)} to fire" } else { "Mouse. Right button steadies, left fires" }),
+        ("Aim and shoot", if touch { "Right thumb. Past the red ring fires" } else if pad { "Right stick, ${a.button_for(6)} to steady, ${a.button_for(7)} to fire" } else { "Mouse. Right button or ${a.key_for(K_STEADY)} steadies, left fires" }),
         ("Dodge", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
         ("Peck", if touch { "Beak button" } else { a.hint(T_PECK) }),
         ("Reload, swap gun", if touch { "The buttons beside the aim stick" } else if pad { "${a.hint(T_RELOAD)}, ${a.hint(T_SWAP)}" } else { "${a.hint(T_RELOAD)}, ${a.key_for(27)} and ${a.key_for(28)}" }),
@@ -955,7 +955,7 @@ pub fn App.over(mut a: App) {
     for it in a.sim.pro.pack { worth += sim.sale_value(a.sim.defs, it) }
     let t = a.sim.tally.kills
     let f = a.sim.tally.found
-    let rows: [(str, str); 4] = [("Time on the coast", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), (if won { "Pockets worth" } else { "Rupees picked up" }, if won { "$worth" } else { "${a.sim.tally.cash}" })]
+    let rows: [(str, str); 4] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), (if won { "Pockets worth" } else { "Rupees picked up" }, if won { "$worth" } else { "${a.sim.tally.cash}" })]
     let rh: f32 = if small { 32.0 } else { 46.0 }
     for i in 0..4u64 {
         let (n, v) = rows[i]
