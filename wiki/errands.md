@@ -1,7 +1,7 @@
 # Errands
 <!-- also: quest quests mission missions job jobs task objective reward -->
 
-Jobs are pinned to the board in the Nest. You start with two, and finishing one opens the next. Come back to the board to be paid, and leave some room for the reward.
+Madame Rale, a red rail, pins jobs to the board in the Nest. You start with two, and finishing one opens the next. Come back to the board to be paid, and leave some room for the reward.
 
 ## All the errands
 <!-- also: list rewards order next -->
@@ -25,6 +25,6 @@ Jobs are pinned to the board in the Nest. You start with two, and finishing one 
 
 - Clerks, auditors and the Factor all count as rats.
 - Visiting a place only counts if you come home afterwards.
-- Things you bring count from your chest, your pockets and your gizzard.
+- Things you bring count from your stash, your pockets and your gizzard.
 
 See also: [The Nest](nest.md), [Places](places.md), [The Company](company.md)

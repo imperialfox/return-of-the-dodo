@@ -13,7 +13,7 @@ The question is always the same one: one more building, or home now?
 ## Before you go up
 <!-- also: prepare loadout equip pack -->
 
-- Open the chest and put on the cane vest and the gunny satchel. They are waiting for you there.
+- Open your stash and put on the cane vest and the gunny satchel. They are waiting for you there.
 - Take your bandages and all the light rounds you have.
 - Pick how rough it will be at the hatch. Gentle also marks the ways out.
 
