@@ -86,6 +86,8 @@ pub struct App {
     /// Where the open sheet begins and ends, so that messages keep off it.
     pub top: f32
     pub foot: f32
+    /// Where messages are centred, when not in the middle.
+    pub mid: f32
     pub pings: Vec<Ping>
     pub hurts: Vec<Tick>
     pub hit_t: f32
@@ -148,7 +150,7 @@ pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
-        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0, zoom_t: 0.0,
+        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0, zoom_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         party: [], orders: [], news: [], news_from: 0, names: [], slips: [], rough: 0, linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
@@ -173,6 +175,9 @@ pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings ||
 /// Is a panel open that the dodo can walk behind? What it carries and what it searches, and the map on a trip.
 /// Not at home on a phone, where the stash needs the whole screen and nothing is chasing anybody.
 pub fn App.live(a: App) -> bool { !a.watching() && (a.screen == .Bag && (a.sim.phase == .Raid || a.sim.phase == .Base && a.ui.dev != .Touch) || a.screen == .Map && a.sim.phase == .Raid) }
+
+/// The counters in the Nest: panels in pieces, with whoever keeps them in between.
+pub fn App.stalled(a: App) -> bool { a.screen == .Trade || a.screen == .Bench || a.screen == .Board || a.screen == .Hatch || a.screen == .Ship }
 
 pub fn App.open(mut a: App, s: Screen) {
     let walking = a.screen == .Play || a.live()
