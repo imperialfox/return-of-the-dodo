@@ -323,7 +323,11 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let hurt = s.mobs[i].flinch
     let t = c.time + i.to_f32() * 1.7
     let hop = (sim.sat(s.mobs[i].hop) * sim.PI).sin() * 0.35
-    let root = M.at(x, y + hop, z).yaw(s.mobs[i].yaw)
+    // Rocked back by a round, whichever way it is facing.
+    let rock = if i < c.rocks.len() { c.rocks[i] } else { Rock { yaw: 0.0, far: 0.0 } }
+    if rock.far > 0.0 { c.rocks[i].far = if mood == .Dead || rock.far < 0.004 { 0.0 } else { sim.mix(rock.far, 0.0, sim.ease(9.0, dt)) } }
+    let heavy: f32 = if sim.is_boss(kind) || sim.tusked(kind) { 0.4 } else { 1.0 }
+    let root = M.at(x, y + hop, z).yaw(rock.yaw).pitch(rock.far * heavy).yaw(s.mobs[i].yaw - rock.yaw)
     if kind == sim.CHIEF { c.boar(tinted(k, 0xd8c8c0), root.size(1.5), mood, gait, ph, fall, t, s.mobs[i].t, 1, s.mobs[i].stamping()); return }
     if kind == sim.TRACKER { c.mongoose(k, root, mood, gait, ph * 1.5, fall, t, s.mobs[i].t); return }
     if kind == sim.BOAR { c.boar(k, root, mood, gait, ph, fall, t, s.mobs[i].t, 0, false); return }

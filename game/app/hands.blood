@@ -1,0 +1,106 @@
+/// The sound of a gun being loaded. The rules only know how long a reload has left, so each step of it is heard as the
+/// time for it comes. A quicker reload is heard quicker, and one that is given up stops there.
+namespace app
+
+/// What hands do to a gun, as web/audio.js numbers it. `Snap` is the end of every reload, and comes with `Loaded`.
+@derive(Copy, Eq)
+pub enum Knack { Out, In, Slap, Draw, Round, Snap }
+
+pub fn knack_no(k: Knack) -> f32 { match k { .Out => 0.0, .In => 1.0, .Slap => 2.0, .Draw => 3.0, .Round => 4.0, .Snap => 5.0 } }
+
+/// The steps of loading gun number `gun` that fall after `was` and up to `now`, both shares of the whole.
+/// Shotgun, rifle and revolver take their rounds one by one, `n` of them.
+pub fn knacks(gun: u32, n: u32, was: f32, now: f32) -> Vec<Knack> {
+    let out: Vec<Knack> = []
+    let singly = gun == 3 || gun == 5 || gun == 6
+    if due(was, now, 0.02) { out.push(.Out) }
+    if singly {
+        for i in 0..n { if due(was, now, 0.24 + 0.60 * (i.to_f32() + 0.5) / n.to_f32()) { out.push(.Round) } }
+    } else {
+        if due(was, now, 0.52) { out.push(.In) }
+        if due(was, now, 0.62) { out.push(.Slap) }
+        if due(was, now, 0.86) { out.push(.Draw) }
+    }
+    move out
+}
+
+priv fn due(was: f32, now: f32, at: f32) -> bool { at > was && at <= now }
+
+/// Listen to every dodo's hands.
+pub fn App.handle(mut a: App) {
+    let crew = a.sim.crew()
+    while a.hands.len() < crew { a.hands.push(0.0) }
+    for i in 0..crew {
+        let here = i == a.sim.at
+        let slot = (if here { a.sim.me.slot } else { a.sim.seats[i].me.slot }).to_u64()
+        let left = if here { a.sim.me.reload } else { a.sim.seats[i].me.reload }
+        let it = if slot > 1 { sim.EMPTY } else if here { a.sim.pro.worn[slot] } else { a.sim.seats[i].pro.worn[slot] }
+        if left <= 0.0 || !sim.is_gun(it.id) || a.sim.phase != .Raid { a.hands[i] = 0.0; continue }
+        let now = sim.sat(1.0 - left / a.sim.reload_time(it))
+        let was = a.hands[i]
+        // A copy of a shared raid may take a tick back and play it again: nothing is heard twice. Far back is a new reload.
+        if now <= was && now > was - 0.3 { continue }
+        if now <= was { was = 0.0 }
+        a.hands[i] = now
+        let mag = sim.fitted(it).mag
+        let at = a.sim.spot(i)
+        for k in knacks(sim.gun_no(it.id), if mag > it.load { mag - it.load } else { 1 }, was, now) {
+            let (gain, pan) = a.ear(at.x, at.z)
+            a.cue(WORK, gain, pan, sim.gun_no(it.id).to_f32(), knack_no(k))
+            if i == a.sim.home && a.kick == 0 && (k == .In || k == .Round) { a.kick = tap_of(a.set.rumble) }
+        }
+    }
+}
+
+/// What web/audio.js knows this sound as.
+priv const WORK: f32 = 55.0
+
+/// How loud something quiet at (x, z) is, and from which side.
+priv fn App.ear(a: App, x: f32, z: f32) -> (f32, f32) {
+    let (dx, dz) = (x - a.sim.me.x, z - a.sim.me.z)
+    let d = (dx * dx + dz * dz).sqrt() / a.sim.carry(x, z, a.sim.me.x, a.sim.me.z)
+    let gain = sim.sat(1.0 - d / 15.0)
+    gain *= gain
+    if d > 1.0 && !a.sim.world.sees(a.sim.me.x, a.sim.me.z, x, z) { gain *= 0.55 }
+    let (across, _down) = art.screen_way(a.scene.turn, dx, dz)
+    (gain, sim.clampf(across / 14.0, -0.85, 0.85))
+}
+
+test "a magazine comes out, goes in, and is seen to" {
+    assert knacks(1, 9, 0.0, 1.0).len() == 4
+    assert knacks(1, 9, 0.0, 0.3).len() == 1 && knacks(1, 9, 0.3, 0.55).len() == 1 && knacks(4, 20, 0.9, 1.0).len() == 0
+}
+
+test "loose rounds go in one by one, each heard once however long a picture takes" {
+    for (gun, n) in [(3u32, 2u32), (3, 1), (5, 5), (6, 6), (6, 9)] {
+        for step in [0.01f32, 0.07, 0.4] {
+            let heard: u32 = 0
+            let was: f32 = 0.0
+            while was < 1.0 { for k in knacks(gun, n, was, sim.minf(was + step, 1.0)) { if k == .Round { heard += 1 } }; was += step }
+            assert heard == n
+        }
+    }
+}
+
+test "a reload is heard to its end, and one given up falls silent" {
+    let a = App.new(7)
+    a.sim.deploy(7)
+    a.sim.pro.worn[0] = sim.loaded(sim.G_PISTOL, 1.0)
+    a.sim.me.slot = 0
+    let heard: u32 = 0
+    let whole = a.sim.reload_time(a.sim.pro.worn[0])
+    a.sim.me.reload = whole
+    while a.sim.me.reload > 0.0 {
+        a.sounds.clear()
+        a.handle()
+        heard += (a.sounds.len() / 5).to_u32()
+        a.sim.me.reload -= 0.05
+    }
+    assert heard == 4
+    a.sim.me.reload = whole * 0.7
+    a.handle()
+    a.sounds.clear()
+    a.sim.me.reload = 0.0
+    a.handle()
+    assert a.sounds.len() == 0
+}
