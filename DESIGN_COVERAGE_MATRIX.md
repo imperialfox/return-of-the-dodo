@@ -8,14 +8,14 @@ What the three showed that this game lacked, since added: tracers bright enough 
 
 | Finding in the dossier | What this game does | Status | Evidence |
 |---|---|---|---|
-| Leaving is a decision the player owns | Three exits, each with its own price | Tested | Sim tests for pirogue and culvert; culvert in browser |
+| Leaving is a decision the player owns | Three exits, each with its own price | Tested | Pirogue and culvert in browser; the cart untested there |
 | Stakes are legible before leaving | Hatch panel lists kit, warnings and remains | Built | Screens reviewed |
 | Death starts a second kind of mission | Remains, one trip to recover | Tested | Sim test; `saves.cjs` |
 | A small safe slot softens loss | The gizzard, one slot to three | Tested | Sim test |
 | No death spiral | Charity pistol, culvert is free | Tested | Sim test |
 | Weight trades against movement | Four bands; overload allowed, noisy and slow | Tested | Sim test |
 | Fixed map, varied encounters | Fixed island, seeded enemies, loot and hour | Tested | Sim tests |
-| Time pressure from weather | Wind turns at 8 minutes, full cyclone at 13 | Built | Scripted raids only |
+| Time pressure from weather | Wind turns at 8 minutes, full cyclone at 13 | Tested | `tests/coast.cjs cyclone` |
 | Enemies as readable states | Idle, wary, investigate, search, combat, dazed; the wounded break for cover, but nobody flees outright | Tested in part | Sim tests, except breaking for cover |
 | Tells before danger | Meter, "!", laser, snort and wind-up | Tested in part | Boar and clerk in sim tests |
 | Alerts spread, tracking is not perfect | Calls to neighbours, last known place only | Tested | Sim tests |
@@ -27,7 +27,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Repair as an economy | Trader mends for a fee | Tested | Sim test |
 | Precise aim rewards | A steady shot through the middle does 1.75 times the damage | Built | |
 | Melee and stealth | Peck, decisive from behind | Tested | Sim test |
-| Boss with a way to read him | The Factor | Built | Not fought in browser |
+| Boss with a way to read him | The Factor | Tested | `tests/coast.cjs boss`; fairness needs people |
 | Base upgrades open options | Four lines, two steps each | Tested | Sim test |
 | Quests teach the game | Nine errands in order | Tested in part | First claimed in browser |
 | Items show why to keep them | "Wanted for" and "Needed to" notes | Built | |
@@ -41,7 +41,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Phone play | Twin thumbs, large buttons, safe areas | Tested in part | Not on a phone |
 | Many regions | One region | Not started | |
 | Attachments and customisation | | Not started | |
-| Throwables | | Not started | |
+| Throwables | Powder, chilli cloud, burning rum; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
 | Rebinding | | Not started | |
 | Photo mode | | Not planned | |
 

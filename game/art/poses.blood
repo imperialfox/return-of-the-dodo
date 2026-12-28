@@ -61,6 +61,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
         let raise: f32 = if !armed { 0.15 + gait * 0.25 + (ph * 2.0).sin() * 0.12 * gait } else if q < 0.0 { 1.0 } else { 1.18 }
         if me.dead { raise = 0.2 }
         if me.heal > 0.0 { raise = if q < 0.0 { 1.9 } else { 0.4 } }
+        if s.toss > 0.0 && q > 0.0 && !me.dead { raise = 1.2 + s.toss * 1.6 }
         let flap = if me.dodge > 0.0 { 1.1 } else { 0.18 }
         let wing = body.go(q * 0.34, 0.14, 0.1).roll(q * flap).pitch(0.0 - raise).yaw(if armed { q * -0.35 } else { 0.0 })
         c.draw(M_DODO_WING, wing, k, true)
@@ -83,6 +84,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
         let g = hand.pitch(0.0 - c.recoil * 0.16 + run + drawn * 0.9 - tuck * 0.35 * (1.0 + (c.time * 12.0).sin() * 0.15)).roll(tuck * 0.7).yaw(run * 0.6)
         c.draw(M_GUN + gun.id - 1, g.size(1.12), k, true)
     }
+    if s.toss > 0.0 && !me.dead && s.ready_pot() != 0 { c.draw(M_GOODS + s.ready_pot(), body.go(0.36, 0.1 + s.toss * 0.42, 0.18 - s.toss * 0.2).pitch(-0.3).size(0.62), k, true) }
     if me.heal > 0.0 {
         let h = body.go(-0.14, 0.42, 0.62).pitch(-1.1)
         c.draw(M_GOODS + me.heal_id, h.size(0.55), k, true)

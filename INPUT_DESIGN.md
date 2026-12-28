@@ -10,9 +10,11 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Dodge | Space | B | Double chevron |
 | Peck | V or middle button | LB | Beak |
 | Reload | R | X | Circling arrow |
-| Swap gun | 1, 2, wheel | Y, or D-pad left and right for one gun or the other | Two arrows |
+| Swap gun | 1, 2, wheel | Y | Two arrows |
 | Change rounds | T | D-pad up | Tap the gun card |
-| Mend | Q | RB | Cross |
+| Mend | Q | D-pad left | Cross |
+| Throw | Hold G, aim, let go | Hold RB, aim with the right stick, let go | Hold its button, drag, let go; or tap to throw at the nearest enemy in view |
+| Swap what is thrown | X or 3 | D-pad right | Small arrows beside it |
 | Creep | C or Ctrl | Click right stick | Eye |
 | Search, use | F or E | A | Gold hand |
 | Pockets, map, pause | Tab, M, Esc | View, D-pad down, Menu | Top right |

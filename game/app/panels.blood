@@ -238,6 +238,7 @@ priv fn App.stats_of(a: App, it: sim.Item) -> str {
         .Pack => "$d more pockets, $kg kg, sells for $worth"
         .Med => "Heals $d, $kg kg, sells for $worth"
         .Ammo => "Goes through class ${a.sim.defs[i].b} armour, $kg kg"
+        .Pot => "${POT_BLURBS[d.to_u64()]}, $kg kg, sells for $worth"
         .Cash => "Tap to pocket"
         .Quest => "Evidence, $kg kg"
         _ => "$kg kg, sells for $worth"
@@ -258,6 +259,7 @@ priv fn App.wanted(a: App, id: u32) -> str {
     ""
 }
 
+priv const POT_BLURBS: [str; 3] = ["Goes off after a second and a half, 4 m round", "Blinds everyone in a 3 m cloud for 7 seconds", "Burns a 2 m patch for 6 seconds"]
 priv const UP_NAMES: [str; 4] = ["workbench", "stash", "gizzard", "nest"]
 
 priv fn App.bag_panel(mut a: App) {
@@ -342,8 +344,8 @@ priv fn App.trade_panel(mut a: App) {
     if a.tab == 0 {
         let cols: u64 = if small { 4 } else { 4 }
         let cw = (b.w - 8.0 * (cols - 1).to_f32()) / cols.to_f32()
-        let rows: u64 = 4
-        let ch = (b.y + b.h - top - 8.0 * 3.0) / rows.to_f32()
+        let rows = (sim.WARES.len() + cols - 1) / cols
+        let ch = (b.y + b.h - top - 8.0 * (rows - 1).to_f32()) / rows.to_f32()
         for i in 0..sim.WARES.len() {
             let w = sim.WARES[i]
             let r = rect(b.x + (i % cols).to_f32() * (cw + 8.0), top + (i / cols).to_f32() * (ch + 8.0), cw, ch)
@@ -413,16 +415,18 @@ priv fn App.bench_panel(mut a: App) {
     let top = b.y + (if small { 42.0 } else { 54.0 })
     let h = b.y + b.h - top
     if a.tab == 0 {
-        let ch = (h - 8.0 * 4.0) / 5.0
-        let cw = (b.w - 10.0) * 0.5
+        let cols: u64 = if small { 3 } else { 2 }
+        let rows = (sim.RECIPES.len() + cols - 1) / cols
+        let ch = (h - 8.0 * (rows - 1).to_f32()) / rows.to_f32()
+        let cw = (b.w - 10.0 * (cols - 1).to_f32()) / cols.to_f32()
         for i in 0..sim.RECIPES.len() {
             let r = sim.RECIPES[i]
-            let q = rect(b.x + (i % 2).to_f32() * (cw + 10.0), top + (i / 2).to_f32() * (ch + 8.0), cw, ch)
+            let q = rect(b.x + (i % cols).to_f32() * (cw + 10.0), top + (i / cols).to_f32() * (ch + 8.0), cw, ch)
             let locked = a.sim.pro.levels[0] < r.level
             let can = a.sim.can_make(r)
             let t = a.ui.spot(200 + i.to_u32(), q)
             a.ui.frame(q, INK2, if can { 1.0 } else { 0.55 }, 10.0, if t.hot { 0xffffff } else { CREAM }, if t.hot { 0.95 } else { 0.14 }, 1.5)
-            let s = sim.minf(ch - 4.0, 84.0)
+            let s = sim.minf(ch - 4.0, if small { 44.0 } else { 84.0 })
             a.ui.item(rect(q.x + 4.0, q.y + ch * 0.5 - s * 0.5, s, s), r.out, if locked { 0.16 } else { 1.0 })
             let x = q.x + s + 10.0
             let name = if r.n > 1 { "${a.sim.defs[r.out.to_u64()].name} x${r.n}" } else { a.sim.defs[r.out.to_u64()].name.clone() }
@@ -681,21 +685,22 @@ priv fn App.help_panel(mut a: App) {
     let d = a.ui.dev
     let touch = d == .Touch
     let pad = d == .Pad
-    let rows: [(str, str); 10] = [
+    let rows: [(str, str); 11] = [
         ("Move", if touch { "Left thumb. Push further to run" } else if pad { "Left stick. Click it to run" } else { "W A S D. Shift to run" }),
         ("Aim and shoot", if touch { "Right thumb. Past the red ring fires" } else if pad { "Right stick, LT to steady, RT to fire" } else { "Mouse. Right button steadies, left fires" }),
         ("Dodge", if touch { "Double chevron" } else if pad { "B" } else { "Space" }),
         ("Peck", if touch { "Beak button" } else if pad { "LB" } else { "V" }),
         ("Reload, swap gun", if touch { "The buttons beside the aim stick" } else if pad { "X, Y" } else { "R, 1 and 2" }),
         ("Change rounds", if touch { "Tap the gun card" } else if pad { "D-pad up" } else { "T" }),
-        ("Mend", if touch { "Cross button" } else if pad { "RB" } else { "Q" }),
+        ("Mend", if touch { "Cross button" } else if pad { "D-pad left" } else { "Q" }),
+        ("Throw", if touch { "Hold its button, drag, let go" } else if pad { "Hold RB, aim, let go. D-pad right swaps" } else { "Hold G, aim, let go. X swaps" }),
         ("Creep", if touch { "Eye button" } else if pad { "Click right stick" } else { "C" }),
         ("Search, use", if touch { "Gold hand button" } else if pad { "A" } else { "F" }),
         ("Pockets, map", if touch { "Top right" } else if pad { "View, D-pad down" } else { "Tab, M" }),
     ]
-    let rh: f32 = if small { 24.0 } else { 34.0 }
+    let rh: f32 = if small { 22.5 } else { 32.0 }
     let half = b.w * 0.56
-    for i in 0..10u64 {
+    for i in 0..11u64 {
         let (n, t) = rows[i]
         let y = b.y + 12.0 + i.to_f32() * rh
         a.ui.text(HEAD, if small { 13.0 } else { 16.0 }, b.x, y, n, GOLD, 1.0, .Left)

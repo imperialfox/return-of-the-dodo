@@ -1,0 +1,297 @@
+/// Things that are thrown: a tin of powder on a fuse, a jar of ground chilli, a bottle of burning rum.
+/// Pots in the air and patches on the ground last seconds, so like rounds in flight they are not saved.
+namespace sim
+
+pub const POT_KINDS: u32 = 3
+pub const POWDER: u32 = 0
+pub const PEPPER: u32 = 1
+pub const FLAME: u32 = 2
+
+pub const POT_GRAVITY: f32 = 14.0
+/// Nearest and furthest a dodo can throw.
+pub const TOSS_NEAR: f32 = 1.5
+pub const TOSS_FAR: f32 = 12.0
+pub const BLAST_R: f32 = 4.2
+pub const CLOUD_R: f32 = 3.0
+pub const FIRE_R: f32 = 2.1
+/// Seconds from a clerk letting go to the bang: long enough to see the ring and leave it.
+pub const FOE_FUSE: f32 = 2.3
+
+@derive(Copy)
+pub struct Pot {
+    pub what: u32
+    pub x: f32, pub z: f32
+    /// Height above the ground under it.
+    pub y: f32
+    pub vx: f32, pub vz: f32, pub vy: f32
+    pub fuse: f32
+    /// Total burn time, so the warning ring can close in step with it.
+    pub long: f32
+    /// -1 is the player, otherwise the mob that threw it.
+    pub owner: i32
+    pub down: bool
+    /// Where it was meant to land.
+    pub tx: f32, pub tz: f32
+}
+
+/// Something left on the ground: `PEPPER` or `FLAME`.
+@derive(Copy)
+pub struct Patch { pub what: u32, pub x: f32, pub z: f32, pub r: f32, pub left: f32, pub age: f32, pub beat: f32, pub owner: i32 }
+
+/// How far each kind reaches, for the ring that shows it.
+pub fn pot_reach(what: u32) -> f32 { if what == POWDER { BLAST_R } else if what == PEPPER { CLOUD_R } else { FIRE_R } }
+
+pub fn is_pot(id: u32) -> bool { id >= B_POWDER && id < B_POWDER + POT_KINDS }
+
+/// A pot thrown from `a` that comes down at `b`.
+pub fn lob(what: u32, a: P2, b: P2, owner: i32, fuse: f32) -> Pot {
+    let d = dist(a.x, a.z, b.x, b.z)
+    let t = 0.38 + d * 0.05
+    Pot { what, x: a.x, z: a.z, y: 1.0, vx: (b.x - a.x) / t, vz: (b.z - a.z) / t, vy: (0.5 * POT_GRAVITY * t * t - 1.0) / t, fuse, long: fuse, owner, down: false, tx: b.x, tz: b.z }
+}
+
+/// Move a pot one step. Answers true on the step it first touches the ground.
+pub fn World.fly(w: World, mut p: Pot, dt: f32) -> bool {
+    let v = (p.vx * p.vx + p.vz * p.vz).sqrt()
+    if v > 0.02 {
+        let go = v * dt
+        // It clears anything shorter than it is high just now; anything taller sends it back.
+        if w.ray(p.x, p.z, p.vx / v, p.vz / v, go + 0.12, maxf(p.y, 0.3), 0.0) < go + 0.12 { p.vx *= -0.3; p.vz *= -0.3 }
+        else { p.x += p.vx * dt; p.z += p.vz * dt }
+    }
+    p.y += p.vy * dt
+    p.vy -= POT_GRAVITY * dt
+    if p.y > 0.0 { return false }
+    p.y = 0.0
+    p.vy = if p.vy < -2.0 { p.vy * -0.28 } else { 0.0 }
+    p.vx *= 0.34
+    p.vz *= 0.34
+    let first = !p.down
+    p.down = true
+    first
+}
+
+/// Which pot is ready to throw: the chosen one, or the first in the pack when that has run out. 0 is none.
+pub fn Sim.ready_pot(s: Sim) -> u32 {
+    if is_pot(s.pot) && bag_count(s.pro.pack, s.pot) > 0 { return s.pot }
+    for q in s.pro.pack { if is_pot(q.id) { return q.id } }
+    0
+}
+
+/// Choose the next kind the pack holds.
+pub fn Sim.next_pot(mut s: Sim) {
+    let now = s.ready_pot()
+    if now == 0 { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
+    for k in 1..=POT_KINDS {
+        let id = B_POWDER + (now - B_POWDER + k) % POT_KINDS
+        if bag_count(s.pro.pack, id) > 0 {
+            if id != now { s.say(s.defs[id.to_u64()].name); s.emit(.Swap, s.me.x, s.me.z, 0.0, 0.0) }
+            s.pot = id
+            return
+        }
+    }
+}
+
+/// Where a throw at this spot would really go: within reach of a wing.
+pub fn Sim.toss_at(s: Sim, x: f32, z: f32) -> P2 {
+    let dx = x - s.me.x
+    let dz = z - s.me.z
+    let d = (dx * dx + dz * dz).sqrt()
+    if d < 0.01 { return p2(s.me.x + s.me.yaw.sin() * TOSS_NEAR, s.me.z + s.me.yaw.cos() * TOSS_NEAR) }
+    let k = clampf(d, TOSS_NEAR, TOSS_FAR) / d
+    p2(s.me.x + dx * k, s.me.z + dz * k)
+}
+
+/// Holding winds up and aims, letting go throws. A dodge, a peck or a bandage calls it off.
+pub fn Sim.toss_tick(mut s: Sim, want: Intent, dt: f32) {
+    if s.phase != .Raid { s.toss = 0.0; return }
+    if want.pot { s.next_pot() }
+    let id = s.ready_pot()
+    let free = s.me.dodge <= 0.0 && s.me.heal <= 0.0 && s.me.peck <= 0.0
+    if want.toss && !s.toss_was && id == 0 { s.say("Nothing to throw."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0) }
+    if !free || id == 0 { s.toss = 0.0; s.toss_was = want.toss; return }
+    if want.toss {
+        // After a dodge the wing stays down until the control is pressed afresh.
+        if s.toss > 0.0 || !s.toss_was {
+            s.toss = minf(s.toss + dt * 4.5, 1.0)
+            let q = s.toss_at(want.ax, want.az)
+            s.toss_x = q.x
+            s.toss_z = q.z
+            s.me.reload = 0.0
+            s.me.burst = 0
+        }
+    } else if s.toss > 0.0 {
+        // A quick tap still gets its full swing.
+        s.toss = minf(s.toss + dt * 4.5, 1.0)
+        if s.toss >= 1.0 {
+            s.toss = 0.0
+            if bag_take(mut s.pro.pack, id, 1) == 1 {
+                let to = s.toss_at(s.toss_x, s.toss_z)
+                s.pot = id
+                s.pots.push(lob(id - B_POWDER, p2(s.me.x, s.me.z), to, -1, 1.5))
+                s.me.cool = maxf(s.me.cool, 0.25)
+                s.emit(.Toss, s.me.x, s.me.z, (id - B_POWDER).to_f32(), 0.0)
+                s.noise(s.me.x, s.me.z, 3.0, true)
+            }
+        }
+    }
+    s.toss_was = want.toss
+}
+
+pub fn Sim.pots_tick(mut s: Sim, dt: f32) {
+    s.foe_pot = maxf(s.foe_pot - dt, 0.0)
+    let k: u64 = 0
+    while k < s.pots.len() {
+        let p = s.pots[k]
+        let landed = s.world.fly(mut p, dt)
+        p.fuse -= dt
+        s.pots[k] = p
+        let done = if p.what == POWDER { p.fuse <= 0.0 } else { landed }
+        if landed && p.what == POWDER {
+            s.emit(.Drop, p.x, p.z, 0.0, 0.0)
+            s.noise(p.x, p.z, 7.0, p.owner < 0)
+            if p.owner < 0 { s.scatter(p.x, p.z) }
+        }
+        if !done { k += 1; continue }
+        let last = s.pots.len() - 1
+        s.pots[k] = s.pots[last]
+        s.pots.truncate(last)
+        if p.what == POWDER { s.blast(p.x, p.z, p.owner) } else {
+            let wet = 1.0 - 0.45 * s.storm()
+            s.emit(.Smash, p.x, p.z, p.what.to_f32(), 0.0)
+            s.noise(p.x, p.z, 12.0, false)
+            s.patches.push(Patch { what: p.what, x: p.x, z: p.z, r: pot_reach(p.what), left: (if p.what == PEPPER { 7.0 } else { 6.5 }) * (if s.world.inside(p.x, p.z) < 0 { wet } else { 1.0 }), age: 0.0, beat: 0.0, owner: p.owner })
+        }
+        if s.phase != .Raid { return }
+    }
+    s.patches_tick(dt)
+}
+
+/// A lit tin at your feet concentrates the mind. Most of the staff run; the Factor does not run.
+pub fn Sim.scatter(mut s: Sim, x: f32, z: f32) {
+    for i in 0..s.mobs.len() {
+        let kind = s.mobs[i].kind
+        let mood = s.mobs[i].mood
+        if kind == BOAR || kind == FACTOR || !(mood == .Combat || mood == .Investigate || mood == .Search || mood == .Wary) { continue }
+        let d = dist(x, z, s.mobs[i].x, s.mobs[i].z)
+        if d > BLAST_R || !s.world.sees(x, z, s.mobs[i].x, s.mobs[i].z) || !s.rng.chance(if kind == MACAQUE { 0.8 } else { 0.5 }) { continue }
+        s.flee(i, x, z, 6.0)
+        s.emit(.Notice, s.mobs[i].x, s.mobs[i].z, kind.to_f32(), 0.0)
+    }
+}
+
+/// Send an animal away from a spot, if there is anywhere to go.
+pub fn Sim.flee(mut s: Sim, i: u64, x: f32, z: f32, far: f32) {
+    let away = yaw_of(s.mobs[i].x - x, s.mobs[i].z - z)
+    for turn in [0.0f32, 0.6, -0.6, 1.2, -1.2] {
+        let a = away + turn
+        let gx = x + a.sin() * far
+        let gz = z + a.cos() * far
+        if s.world.walkable(gx, gz) && !s.world.blocked(gx, gz, 0.45) && s.world.clear_walk(s.mobs[i].x, s.mobs[i].z, gx, gz, 0.36) {
+            s.mobs[i].t = 0.0
+            s.mobs[i].burst = 0
+            s.head_for(i, gx, gz)
+            return
+        }
+    }
+}
+
+/// The bang. It does not care who threw it.
+pub fn Sim.blast(mut s: Sim, x: f32, z: f32, owner: i32) {
+    s.emit(.Blast, x, z, 0.0, 0.0)
+    s.noise(x, z, 44.0, false)
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].mood == .Dead { continue }
+        let dx = s.mobs[i].x - x
+        let dz = s.mobs[i].z - z
+        let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
+        if d > BLAST_R || !s.world.sees(x, z, s.mobs[i].x, s.mobs[i].z) { continue }
+        s.hit_mob(i, mix(105.0, 24.0, d / BLAST_R), 4, false, dx / d, dz / d)
+        if s.mobs[i].mood == .Dead { continue }
+        s.mobs[i].flinch = 0.9
+        s.mobs[i].aim = 0.0
+        s.mobs[i].burst = 0
+        if s.mobs[i].kind == BOAR { s.turn_mood(i, .Dazed) }
+    }
+    let dx = s.me.x - x
+    let dz = s.me.z - z
+    let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
+    if d < BLAST_R && s.world.sees(x, z, s.me.x, s.me.z) {
+        s.harm(mix(72.0, 12.0, d / BLAST_R), if owner < 0 { "Your own tin of powder" } else { "A tin of Company powder" }, dx / d, dz / d, false)
+        s.me.vx += dx / d * 6.0
+        s.me.vz += dz / d * 6.0
+    }
+}
+
+pub fn Sim.patches_tick(mut s: Sim, dt: f32) {
+    let k: u64 = 0
+    while k < s.patches.len() {
+        s.patches[k].age += dt
+        s.patches[k].left -= dt
+        s.patches[k].beat -= dt
+        let q = s.patches[k]
+        if q.left <= 0.0 {
+            let last = s.patches.len() - 1
+            s.patches[k] = s.patches[last]
+            s.patches.truncate(last)
+            continue
+        }
+        k += 1
+        if q.beat > 0.0 { continue }
+        s.patches[k - 1].beat = 0.4
+        for i in 0..s.mobs.len() {
+            if s.mobs[i].mood == .Dead || dist(q.x, q.z, s.mobs[i].x, s.mobs[i].z) > q.r + 0.25 || !s.world.sees(q.x, q.z, s.mobs[i].x, s.mobs[i].z) { continue }
+            if q.what == FLAME {
+                s.hit_mob(i, 10.0, 4, false, 0.0, 0.0)
+                let mood = s.mobs[i].mood
+                if mood != .Dead && mood != .Charge && mood != .Windup && mood != .Dazed && !s.mobs[i].going { s.flee(i, q.x, q.z, q.r + 2.5) }
+            } else { s.sneeze(i, q.age < 0.6) }
+        }
+        if q.what == FLAME && dist(q.x, q.z, s.me.x, s.me.z) < q.r && s.world.sees(q.x, q.z, s.me.x, s.me.z) {
+            s.harm(7.0, if q.owner < 0 { "Your own burning rum" } else { "Burning rum" }, 0.0, 0.0, false)
+            if s.phase != .Raid { return }
+        }
+    }
+}
+
+/// Eyes full of chilli: cannot see, cannot aim, and a boar caught mid-charge sits down.
+pub fn Sim.sneeze(mut s: Sim, i: u64, fresh: bool) {
+    let mood = s.mobs[i].mood
+    s.mobs[i].sees = false
+    s.mobs[i].held = 0.0
+    s.mobs[i].aim = 0.0
+    s.mobs[i].burst = 0
+    s.mobs[i].flinch = 0.55
+    s.mobs[i].notice = maxf(s.mobs[i].notice, 0.5)
+    if s.mobs[i].kind == BOAR && fresh && (mood == .Combat || mood == .Windup || mood == .Charge) { s.turn_mood(i, .Dazed) }
+    if s.rng.chance(0.4) { s.emit(.Sneeze, s.mobs[i].x, s.mobs[i].z, s.mobs[i].kind.to_f32(), 0.0) }
+}
+
+/// Is there a chilli cloud between two spots? Nobody sees through one, unless nose to beak.
+pub fn Sim.clouded(s: Sim, ax: f32, az: f32, bx: f32, bz: f32) -> bool {
+    if s.patches.len() == 0 || dist(ax, az, bx, bz) < 1.6 { return false }
+    for q in s.patches {
+        if q.what != PEPPER || q.left < 0.7 { continue }
+        if seg_dist(Road { ax, az, bx, bz, w: 0.0 }, q.x, q.z) < q.r * 0.8 * smooth(0.0, 0.4, q.age) { return true }
+    }
+    false
+}
+
+/// A clerk who has lost you, but knows where you went, may post something after you.
+pub fn Sim.foe_toss(mut s: Sim, i: u64) -> bool {
+    let kind = s.mobs[i].kind
+    if s.foe_pot > 0.0 || (kind != CLERK && kind != FACTOR) || (kind == CLERK && s.pro.level == 0) { return false }
+    let x = s.mobs[i].x
+    let z = s.mobs[i].z
+    let d = dist(x, z, s.mobs[i].lx, s.mobs[i].lz)
+    if d < 4.8 || d > 11.0 { return false }
+    // Not through a wall, and not onto a colleague.
+    if s.world.ray(x, z, (s.mobs[i].lx - x) / d, (s.mobs[i].lz - z) / d, d, LOW, 0.0) < d - 0.1 { return false }
+    for m in s.mobs { if m.mood != .Dead && dist(m.x, m.z, s.mobs[i].lx, s.mobs[i].lz) < 3.4 { return false } }
+    s.foe_pot = if kind == FACTOR { 9.0 } else { 16.0 }
+    s.pots.push(lob(POWDER, p2(x, z), p2(s.mobs[i].lx, s.mobs[i].lz), i.to_i32(), FOE_FUSE))
+    s.mobs[i].hop = 1.0
+    s.emit(.Toss, x, z, 10.0, 0.0)
+    s.emit(.Alert, x, z, kind.to_f32(), 0.0)
+    true
+}
