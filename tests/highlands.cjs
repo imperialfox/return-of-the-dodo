@@ -78,6 +78,13 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  highla
   await page.evaluate((t) => dodo.give(0, t), unhurt); await step(10); if ((await read()).screen === 9) await hit(600);
   await warp(55.4, 6); await step(200); await g.shot(`${out}/high_${how}_goat.jpg`); await step(200); s = await read();
   check(s.phase === 2 && s.escapes === 1, 'the goat track leads home', s);
+
+  // Home by the flume, which is dry until somebody starts the sawmill's engine. Nobody about, so that this is only about the engine.
+  await page.evaluate((t) => { const [, v] = t.split(' '), o = JSON.parse(t.slice(t.indexOf('{'))); o.raid.forEach((r) => { r.mobs = []; }); const b = JSON.stringify(o); let h = 0xcbf29ce484222325n; for (const c of new TextEncoder().encode(b)) h = ((h ^ BigInt(c)) * 0x100000001b3n) & 0xffffffffffffffffn; if (!dodo.give(0, `DODO ${v} ${h} ${b}`)) throw new Error('the save was refused'); }, unhurt);
+  await step(10); if ((await read()).screen === 9) await hit(600);
+  await warp(-2.6, 53.6); await step(300); s = await read(); check(s.phase === 1, 'a dry flume goes nowhere', s); await g.shot(`${out}/high_${how}_dry.jpg`);
+  await warp(-49.8, 2.4); await g.shot(`${out}/high_${how}_engine.jpg`); await act(); await warp(-2.6, 48); await step(60 * 15); await g.shot(`${out}/high_${how}_flume.jpg`);
+  await warp(-2.6, 53.6); await step(300); s = await read(); check(s.phase === 2 && s.escapes === 1, 'a full one leads home', s);
   check(!g.errors.length, 'no errors on the page', g.errors);
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log('FAIL', e.stack); process.exit(1); });
