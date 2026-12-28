@@ -1,0 +1,97 @@
+/// Small things that make the game nice to have in the hands: a twirl for no reason, a count of kills in a row,
+/// and a sound of its own for whatever goes into a pocket. No rule reads any of it.
+namespace app
+
+@derive(Copy)
+pub struct Fidget {
+    /// Seconds until the next twirl may start, whether one is waiting for that, and which comes next.
+    whirl: f32, again: bool, turn: u64
+    /// Kills in a row, and seconds since the last one.
+    pub row: u32, row_t: f32
+    /// The word they earned, and seconds since it was earned.
+    word: u64, word_t: f32
+    /// Things picked up in a row, and seconds since the last one.
+    grabs: u32, grab_t: f32
+}
+
+pub fn new_fidget() -> Fidget { Fidget { whirl: 0.0, again: false, turn: 0, row: 0, row_t: 9.0, word: 0, word_t: 9.0, grabs: 0, grab_t: 9.0 } }
+
+/// Seconds between two kills that still belong to one row.
+pub const ROW: f32 = 2.5
+/// How long the count stays up after the last of them.
+priv const STAYS: f32 = 1.3
+
+/// What a row is called, and from how many. Between two of these only the number changes, so a crowd is one line and not twenty.
+pub const ROWS: [(u32, str); 8] = [(2, "Two for one"), (3, "Three's a crowd"), (5, "Downsizing"), (8, "Restructuring"), (12, "Mass redundancy"), (20, "Department closed"), (35, "Hostile takeover"), (50, "Company dissolved")]
+
+/// The word for a row, counted from 1, or 0 for none.
+pub fn word_for(n: u32) -> u64 {
+    let out: u64 = 0
+    for i in 0..ROWS.len() { if n >= ROWS[i].0 { out = i + 1 } }
+    out
+}
+
+/// Once a picture, before the ticks: start a twirl that was asked for, if the dodo is only standing about.
+fn App.fidgets(mut a: App, want: sim.Intent, dt: f32) {
+    let q = a.fidget
+    let me = a.sim.me.clone()
+    if !a.paused() { q.row_t += dt; q.word_t += dt; q.grab_t += dt }
+    q.whirl = sim.maxf(q.whirl - dt, 0.0)
+    let idle = a.screen == .Play && !a.watching() && (a.sim.phase == .Raid || a.sim.phase == .Base) && a.sim.down <= 0.0 && !me.dead
+        && want.mx * want.mx + want.mz * want.mz < 0.02 && me.vx * me.vx + me.vz * me.vz < 0.5 && !want.fire && !want.aim && !want.toss
+        && me.dodge <= 0.0 && me.reload <= 0.0 && me.heal <= 0.0 && me.peck <= 0.0
+    if !idle { q.again = false }
+    else {
+        // Pressed again a little early, it follows on.
+        if a.pad.whirl && q.whirl < 0.35 { q.again = true }
+        if q.again && q.whirl <= 0.0 {
+            q.again = false
+            q.whirl = art.WHIRL
+            a.fidget = q
+            a.tell(sim.twirl(q.turn))
+            q.turn = (q.turn + 1) % sim.TWIRLS
+        }
+    }
+    a.fidget = q
+}
+
+/// The dodo has retired somebody or picked something up. Answers the detail its sound is made from.
+fn App.in_a_row(mut a: App, e: sim.Event) -> f32 {
+    if e.kind == .Kill {
+        // A certificate that retires the whole shift at once is not a row.
+        if a.sim.horde.len() > 0 && a.sim.horde[0].stamp > 0.0 { return 0.0 }
+        a.fidget.row = if a.fidget.row_t < ROW { a.fidget.row + 1 } else { 1 }
+        a.fidget.row_t = 0.0
+        let w = word_for(a.fidget.row)
+        if w != a.fidget.word && w > 0 { a.fidget.word_t = 0.0 }
+        a.fidget.word = w
+        return a.fidget.row.to_f32()
+    }
+    a.fidget.grabs = if a.fidget.grab_t < 0.8 { a.fidget.grabs + 1 } else { 0 }
+    a.fidget.grab_t = 0.0
+    let id = e.a.to_u64()
+    // What it is made of, and in the tenths how many came before it.
+    let n = if a.fidget.grabs > 9 { 9u32 } else { a.fidget.grabs }
+    (if id < a.sim.defs.len() { stuff(a.sim.defs[id].kind) } else { 0.0 }) + n.to_f32() * 0.1
+}
+
+/// What a kind of thing sounds as if it is made of; the recipes are `take` in web/audio.js.
+/// 0 a pocketful, 1 rounds, 2 glass and tins, 3 cloth and leather, 4 scrap, 5 something worth having, 6 iron, 7 food, 8 paper.
+pub fn stuff(k: sim.Kind) -> f32 {
+    match k { .Ammo => 1.0, .Med | .Pot => 2.0, .Vest | .Helm | .Pack => 3.0, .Part => 4.0, .Trade | .Key => 5.0, .Gun | .Melee | .Fit | .Case => 6.0, .Food => 7.0, .Quest => 8.0, _ => 0.0 }
+}
+
+/// Kills in a row, under the dodo: shift titles, luck and stars all stand above it. One line, however many there are.
+fn App.row_up(mut a: App) {
+    let q = a.fidget
+    if q.row < 2 || q.row_t > STAYS || a.set.tally == 0 || a.sim.phase != .Raid { return }
+    if a.sim.horde.len() > 0 && a.sim.horde[0].stamp > 0.0 { return }
+    let small = a.ui.small
+    let k = 1.0 - sim.smooth(STAYS - 0.35, STAYS, q.row_t)
+    let pop = 1.0 + 0.45 * (1.0 - sim.smooth(0.0, 0.14, q.row_t))
+    let hot = q.row >= ROWS[3].0
+    let size: f32 = (if small { 24.0 } else { 34.0 }) * (if hot { 1.15 } else { 1.0 })
+    let (x, y) = (a.ui.w * 0.5, a.ui.h * (if small { 0.67 } else { 0.68 }))
+    a.ui.label(HEAD, size * pop, x, y, "x${q.row}", if hot { GOLD } else { CREAM }, k, .Mid)
+    if q.word > 0 && q.word_t < 1.6 { a.ui.label(HEAD, if small { 14.0 } else { 18.0 }, x, y + size * 0.5 + (if small { 10.0 } else { 14.0 }), ROWS[q.word - 1].1, GOLD, k * (1.0 - sim.smooth(1.2, 1.6, q.word_t)), .Mid) }
+}

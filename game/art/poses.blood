@@ -56,6 +56,14 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     let gap = if rolling || w.hold > 0.0 { 0.0 } else { sim.wrap_pi(me.yaw - w.face.0) }
     let spin = sim.clampf(w.face.1, -9.0, 9.0)
 
+    // ── a twirl, for no reason ──
+    // Anything that matters ends it: the gun is back on its line at once, and the body hurries round to join it.
+    let calm = speed < 0.9 && !rolling && !flat && me.ads < 0.1 && c.recoil <= 0.0 && me.reload <= 0.0 && me.heal <= 0.0 && me.peck <= 0.0 && s.toss <= 0.0 && s.swing == 0
+    let whirling = w.whirl > 0.0
+    w.whirl = if flat || rolling { 0.0 } else { sim.maxf(w.whirl - dt * (if calm { 1.0 } else { 4.0 }), 0.0) }
+    let (round, hop, flap) = if w.whirl > 0.0 { whirl_at(w.turn, 1.0 - w.whirl / WHIRL) } else { (0.0f32, 0.0f32, 0.0f32) }
+    if whirling && w.whirl <= 0.0 && calm { c.squash = 1.0; w.nod.1 += 3.0; w.crest.1 -= 3.0 }
+
     // ── how it is walking ──
     let wet = s.world.surface(x, z) == 5 && !rolling
     // The walk fades out as a roll begins and back in after it, or the bird would drop a hand's width in one picture.
@@ -116,7 +124,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     let bob = ph.sin().abs() * (0.072 + run * 0.045 - creep * 0.045 - load * 0.035 + skip * 0.11) * foot * vary
     let breath = (c.time * 2.1).sin() * 0.014
     let crouch = creep * 0.11 + wade * 0.05 * foot + load * 0.03
-    let root = M.at(x, y, z).yaw(w.face.0)
+    let root = M.at(x, y + hop, z).yaw(w.face.0 + round)
     let up: f32 = 0.0
 
     if flat {
@@ -179,14 +187,15 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         if swinging { raise = 1.45 }
         // Held out for balance: at a run, on a hard stop, and all the way in a roll.
         // Also in water, over a skip, and when stepping backwards blind.
-        let out = if rolling { if w.roll == 2 { 1.7 } else { 0.15 } } else { 0.20 + shake * 0.5 + (if armed && q < 0.0 { 0.0 } else { gait * 0.10 + sim.maxf(0.0 - push, 0.0) * 1.6 + run * (0.42 + (ph * 2.0).sin() * 0.14) + wade * 0.45 * foot + skip * ph.sin().abs() * 0.9 + back * (0.30 + (ph * 2.0).sin() * 0.12) + shuffle * 0.35 }) }
+        let out = if rolling { if w.roll == 2 { 1.7 } else { 0.15 } } else { 0.20 + shake * 0.5 + (if armed && q < 0.0 { 0.0 } else { gait * 0.10 + sim.maxf(0.0 - push, 0.0) * 1.6 + run * (0.42 + (ph * 2.0).sin() * 0.14) + wade * 0.45 * foot + skip * ph.sin().abs() * 0.9 + back * (0.30 + (ph * 2.0).sin() * 0.12) + shuffle * 0.35 }) + flap * (if w.turn == 2 { 1.25 + (c.time * 38.0).sin() * 0.35 } else { 0.95 }) }
         // Holding a gun, the shoulders come round to it before the body does.
         let wing = body.yaw(if armed || swinging { sim.clampf(gap, -1.2, 1.2) } else { 0.0 }).go(q * 0.34, 0.15, 0.1).roll(q * out).pitch(0.0 - raise).yaw(if !armed { 0.0 } else if q < 0.0 { 0.12 } else { -0.62 })
         c.draw(M_DODO_WING, wing.size(1.08), k, true)
     }
 
     // Head: steadier than the body, as with any bird. It turns first, and goes forward in steps.
-    let ahead = if rolling { 0.0 } else { sim.wrap_pi(w.head.0 - w.face.0) }
+    // In a twirl it looks where it is going round to.
+    let ahead = if rolling { 0.0 } else { sim.wrap_pi(w.head.0 - w.face.0) + (if w.turn == 2 { 0.0 } else if w.turn == 0 { flap * 0.5 } else { flap * -0.5 }) }
     let look = ahead + ((c.time * 0.7).sin() * 0.25 * (1.0 - gait) + (c.time * 1.3).sin() * 0.16 * stroll + (c.time * 2.0).sin() * 0.22 * creep) * (1.0 - me.ads) * (if armed { 0.4 } else { 1.0 })
     let gulp = if me.heal > 0.0 { -0.55 + (c.time * 9.0).sin() * 0.12 } else { 0.0 }
     let nod = (ph * 2.0).sin() * (0.04 - run * 0.02) * foot
@@ -236,7 +245,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         let drawn = me.swap / 0.35
         let low = run * 0.55
         // Level with the ground whatever the body is doing, so barrels point where shots go.
-        let hand = root.yaw(gap).go(sim.mix(0.0 - GUN_SIDE, -0.17, me.ads), 0.70 + bob * 0.5 - crouch + me.ads * 0.07, 0.42 - c.recoil * 0.13 + me.ads * 0.05)
+        let hand = (if calm { root } else { M.at(x, y, z).yaw(w.face.0) }).yaw(gap).go(sim.mix(0.0 - GUN_SIDE, -0.17, me.ads), 0.70 + bob * 0.5 - crouch + me.ads * 0.07, 0.42 - c.recoil * 0.13 + me.ads * 0.05)
         let g = hand.pitch(0.0 - c.recoil * 0.16 + low + drawn * 0.9 - fill * 0.35 * (1.0 + (c.time * 12.0).sin() * 0.15)).roll(fill * 0.7).yaw(low * 0.6).size(GUN_SIZE)
         c.draw(gun_model(sim.gun_no(gun.id)), g, k, true)
         if gun.fit != 0 {

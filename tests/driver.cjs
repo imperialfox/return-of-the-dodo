@@ -1,6 +1,9 @@
 // Drives the built page in Chromium with its loop stopped, so a slow machine still sees every tick.
 // Real keyboard, mouse, touch and storage events go through the browser; only time is stepped by hand.
 const { chromium } = require('playwright');
+/** How many actions have a key, as the game counts them. */
+exports.ACTIONS = +/ACTIONS: u64 = (\d+)/.exec(require('fs').readFileSync(`${__dirname}/../game/app/bind.blood`, 'utf8'))[1];
+
 exports.open = async (opts = {}) => {
   // Seed 5 has no animals near (-20, 20), where several suites leave the dodo standing. New loot or breeds change what a seed makes: if idle dodos start dying, pick another.
   const url = opts.url || `http://localhost:8099/dist/index.html?still${opts.opening ? "" : "&brief"}&seed=${opts.seed || process.env.SEED || 5}`;

@@ -1,0 +1,29 @@
+/// Kills in a row, and what pick-ups are made of.
+namespace app
+
+test "a row goes up in place, earns its words, and ends" {
+    let a = App.new(5)
+    let e = sim.Event { kind: .Kill, x: 0.0, z: 0.0, a: 0.0, b: 0.0, who: 0 }
+    a.fidget.row_t = 9.0
+    assert a.in_a_row(e) == 1.0 && a.in_a_row(e) == 2.0 && a.in_a_row(e) == 3.0
+    a.fidget.row_t = ROW + 0.1
+    assert a.in_a_row(e) == 1.0 && a.fidget.row == 1
+    assert word_for(1) == 0 && word_for(2) == 1 && word_for(4) == 2 && word_for(500) == ROWS.len()
+}
+
+test "every kind of thing has a sound, and one after another they climb" {
+    let a = App.new(5)
+    let e = sim.Event { kind: .Take, x: 0.0, z: 0.0, a: sim.A_LIGHT.to_f32(), b: 0.0, who: 0 }
+    assert a.in_a_row(e) == 1.0
+    assert (a.in_a_row(e) - 1.1).abs() < 0.001
+    for _i in 0..30u32 { let v = a.in_a_row(e); assert v < 1.95 }
+    for d in a.sim.defs { assert stuff(d.kind) >= 0.0 && stuff(d.kind) <= 8.0 }
+}
+
+test "a twirl ends facing the way it began" {
+    for k in 0..3u32 {
+        let (r0, h0, f0) = art.whirl_at(k, 0.0)
+        let (r1, h1, f1) = art.whirl_at(k, 1.0)
+        assert r0.abs() < 0.001 && h0.abs() < 0.001 && f0.abs() < 0.001 && sim.wrap_pi(r1).abs() < 0.001 && h1.abs() < 0.001 && f1.abs() < 0.001
+    }
+}

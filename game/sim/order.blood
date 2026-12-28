@@ -6,10 +6,13 @@
 namespace sim
 
 @derive(Copy, Eq)
-pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark }
+pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark, Twirl }
 
-const DEEDS: [Deed; 14] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark]
+const DEEDS: [Deed; 15] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark, .Twirl]
 const AREAS: [Area; 5] = [.Pack, .Worn, .Gizzard, .Stash, .Cache]
+
+/// How many ways there are to twirl.
+pub const TWIRLS: u64 = 3
 
 /// `a` and `i` say which slot it is about. `b` and `j` say where to, which part of a gun, or which medicine, food or thing to throw.
 @derive(Copy, Eq)
@@ -21,6 +24,9 @@ pub fn point_out(x: f32, z: f32) -> Order { Order { deed: .Mark, a: .Pack, i: ha
 priv fn half_metres(v: f32) -> u64 { (clampf((v + 64.0) * 2.0, 0.0, 255.0) + 0.5).to_u64() & 255 }
 
 pub fn simply(deed: Deed) -> Order { order(deed, .Pack, 0) }
+
+/// For the look of it. No rule cares; it is an order so that friends and recordings see it. `kind` is which one: see `Sway.whirl`.
+pub fn twirl(kind: u64) -> Order { order(.Twirl, .Pack, kind) }
 
 /// Do what whoever is sitting asked. It may have come from another machine, so nothing about it is taken on trust.
 pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
@@ -50,6 +56,7 @@ pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
         .Close => { s.open = -1; true }
         .Lower => { s.toss = 0.0; true }
         .Abandon => { s.abandon(); true }
+        .Twirl => { s.emit(.Twirl, s.me.x, s.me.z, (o.i % TWIRLS).to_f32(), 0.0); true }
         .Mark => { s.emit(.Mark, (o.i & 255).to_f32() * 0.5 - 64.0, (o.j & 255).to_f32() * 0.5 - 64.0, 0.0, 0.0); true }
     }
 }
@@ -94,11 +101,12 @@ pub fn Order.word(o: Order) -> u32 {
     let a: u32 = 0
     let b: u32 = 0
     for q in 0..AREAS.len() { if AREAS[q] == o.a { a = q.to_u32() }; if AREAS[q] == o.b { b = q.to_u32() } }
-    d | a << 4 | b << 7 | (o.i & 255).to_u32() << 10 | (o.j & 255).to_u32() << 18
+    // The deed's own four bits filled up, so the rest of its number goes at the far end.
+    d & 15 | d >> 4 << 26 | a << 4 | b << 7 | (o.i & 255).to_u32() << 10 | (o.j & 255).to_u32() << 18
 }
 
 pub fn order_of(o: u32) -> Option<Order> {
-    let d = (o & 15).to_u64()
+    let d = (o & 15 | (o >> 26 & 3) << 4).to_u64()
     let a = ((o >> 4) & 7).to_u64()
     let b = ((o >> 7) & 7).to_u64()
     if d >= DEEDS.len() || a >= AREAS.len() || b >= AREAS.len() { return .None }

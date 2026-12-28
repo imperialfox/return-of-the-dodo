@@ -244,7 +244,9 @@ pub fn Sim.quick(mut s: Sim, fa: Area, fi: u64) -> bool {
         s.pro.cash += it.n
         if fa == .Cache { s.tally.cash += it.n }
         s.set(fa, fi, EMPTY)
-        s.emit(.Coin, s.me.x, s.me.z, it.n.to_f32(), 0.0)
+        // Money coming in has a 1 at the end, and comes from where it was.
+        let from = if fa == .Cache { p2(s.caches[s.open.to_u64()].x, s.caches[s.open.to_u64()].z) } else { p2(s.me.x, s.me.z) }
+        s.emit(.Coin, from.x, from.z, it.n.to_f32(), 1.0)
         s.dirty = true
         return true
     }
@@ -401,9 +403,10 @@ pub fn Sim.sell(mut s: Sim, a: Area, i: u64) -> bool {
     if a == .Worn && i == 4 { s.say("Take the bag off first."); return false }
     // Otherwise his own charity could be sold back to him all day.
     if is_gun(it.id) && s.pro.cash < 180 && s.guns() == 1 { s.say("\"Your last gun? No. I would only have to give you another.\""); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
-    s.pro.cash += s.bid(it)
+    let paid = s.bid(it)
+    s.pro.cash += paid
     s.set(a, i, EMPTY)
-    s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)
+    s.emit(.Coin, s.me.x, s.me.z, paid.to_f32(), 1.0)
     s.dirty = true
     true
 }

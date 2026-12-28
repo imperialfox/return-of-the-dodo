@@ -19,13 +19,15 @@ pub struct Sway {
     pub ruffle: f32
     /// The roll under way: 0 none, 1 forwards, 2 backwards, 3 to the left, 4 to the right.
     pub roll: u32
+    /// Seconds left of a twirl, and which: 0 and 1 go round, one way or the other, and 2 is a hop with both wings out.
+    pub whirl: f32, pub turn: u32
     /// Seconds left of holding still after one.
     pub hold: f32
     pub idle: f32
     pub fresh: bool
 }
 
-pub const STILL: Sway = Sway { vx: 0.0, vz: 0.0, face: (0.0, 0.0), head: (0.0, 0.0), tip: (0.0, 0.0), list: (0.0, 0.0), nod: (0.0, 0.0), wag: (0.0, 0.0), crest: (0.0, 0.0), go: 0.0, run: 0.0, creep: 0.0, load: 0.0, wade: 0.0, ruffle: 0.0, roll: 0, hold: 0.0, idle: 0.0, fresh: true }
+pub const STILL: Sway = Sway { vx: 0.0, vz: 0.0, face: (0.0, 0.0), head: (0.0, 0.0), tip: (0.0, 0.0), list: (0.0, 0.0), nod: (0.0, 0.0), wag: (0.0, 0.0), crest: (0.0, 0.0), go: 0.0, run: 0.0, creep: 0.0, load: 0.0, wade: 0.0, ruffle: 0.0, roll: 0, whirl: 0.0, turn: 0, hold: 0.0, idle: 0.0, fresh: true }
 
 /// A damped spring from `q` towards `goal`. Steps are kept short, so a slow machine gets the same swing and never a wild one.
 pub fn spring(q: (f32, f32), goal: f32, stiff: f32, damp: f32, dt: f32) -> (f32, f32) {
@@ -43,6 +45,18 @@ pub fn spring(q: (f32, f32), goal: f32, stiff: f32, damp: f32, dt: f32) -> (f32,
 pub fn swivel(q: (f32, f32), goal: f32, stiff: f32, damp: f32, dt: f32) -> (f32, f32) {
     let r = spring(q, q.0 + sim.wrap_pi(goal - q.0), stiff, damp, dt)
     (sim.wrap_pi(r.0), r.1)
+}
+
+/// How long a twirl takes.
+pub const WHIRL: f32 = 0.55
+
+/// Where a twirl has got to at `q` of the way, 0 to 1: how far round, how high off the ground, and how far out the wings are.
+pub fn whirl_at(turn: u32, q: f32) -> (f32, f32, f32) {
+    let up = (sim.sat((q - 0.12) / 0.76) * sim.PI).sin()
+    if turn == 2 { return (0.0, up * 0.46, sim.smooth(0.05, 0.3, q) * (1.0 - sim.smooth(0.8, 1.0, q))) }
+    // It winds up a little the other way first.
+    let round = sim.TAU * sim.smooth(0.10, 0.94, q) - 0.38 * (sim.sat(q / 0.28) * sim.PI).sin()
+    (if turn == 0 { round } else { 0.0 - round }, up * 0.17, up)
 }
 
 /// The furthest a head looks round from its body.

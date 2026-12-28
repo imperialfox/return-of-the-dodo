@@ -14,9 +14,11 @@ Steady your aim and stand still: both make your shots much tighter. Each shot ki
 Low cover, such as sandbags and crates, stops most shots. Stand right against it and you can shoot over it. Walls stop everything.
 
 ## Dodging
-<!-- also: roll dash avoid evade invincible block blocking parry guard -->
+<!-- also: roll boost burst speed sprint dash avoid evade invincible block blocking parry guard -->
 
 A dodge costs 24 wind and nothing can hurt you for the first quarter of a second. It also interrupts reloading and mending. You cannot dodge when overloaded. There is no way to block a blow, so dodging and cover are what you have.
+
+Keep running as you come out of a dodge and you leave it with a burst of speed: two fifths faster at first, gone in 0.6 seconds. It only works going roughly the way you dodged. Walking, aiming or firing ends it.
 
 ## Pecking
 <!-- also: beak stab assassinate backstab takedown silent kill -->
