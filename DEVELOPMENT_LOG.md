@@ -12,18 +12,108 @@ What changed, why, what else was considered, and who decided. For how the game w
 - Times are UTC.
 
 ## Where it stands
-*As of 2026-12-28 15:59, after PR 72.*
+*As of 2026-12-28 18:59, after PR 103.*
 
 - **Phase 0, research and validation:** complete, apart from what is listed as untested in [TEST_PLAN.md](TEST_PLAN.md).
 - **Phase 1, playable foundation:** every feature exists and passes scripted tests in Chromium. Not signed off (D11).
-- **Phase 2, combat depth:** everything planned in D15 is in, and since then enemies that run away, locked rooms, a second boss, weather, a hunter that follows trails (D49) and a third boss (D55). Nobody has declared the phase finished.
-- **Also in:** a second place to raid (D45), a test room, controls the player can choose, a wiki, and recorded gunfire and music where a build has the files.
-- **The new story:** its first launch is in (D50). The next ones wait until Ivan has played it.
-- **Under way, not merged:** walking with the pockets open ([PR 70](https://github.com/imperialfox/return-of-the-dodo/pull/70)), food and drink ([PR 71](https://github.com/imperialfox/return-of-the-dodo/pull/71)) and a repair to co-op ([PR 73](https://github.com/imperialfox/return-of-the-dodo/pull/73)).
-- **Co-op:** two players can raid together on a separate test page (D44). Ivan has, on a Mac and an iPhone: it works, but friends jittered on each other's screens. A fix is merged and waits for another try. Four players need a relay that is not running anywhere yet (D54).
+- **Phase 2, combat depth:** everything planned in D15 is in, and since then enemies that run away, locked rooms, a second boss, weather, a hunter that follows trails (D49), a third boss (D55), a revolver and melee weapons (D60). Nobody has declared the phase finished.
+- **Also in:** a second place to raid (D45), a hotbar (D59), food and drink (D58), proofs of life (D62), insurance and trips without risk (D63), a test room, controls the player can choose, a wiki, and recorded gunfire and music where a build has the files.
+- **The new story:** its first launch is in (D50). Ivan has played it and is happy, so the second is being built.
+- **Under way, not merged:** the camera turned at an angle, with better light (D65), and the second launch of the story (D50).
+- **Saves** are at version 11.
+- **Co-op:** two players can raid together on a separate test page (D44). Ivan has, on a Mac and an iPhone: it works, but friends jittered on each other's screens. A fix is merged and waits for word from real devices. Dodos can now hurt each other (D57), and share a Nest between trips (D61). Four players need a relay that is not running anywhere yet (D54).
 - **Learning from play:** the private page records speed and moments when control is lost, and can keep the last half minute when something feels wrong (D40, D46). It can also keep whole trips to watch again (D53). Robots play thousands of raids to look for unfair or stuck places (D47).
 
 ## Changes
+
+### 2026-12-28 · [PR 103](https://github.com/imperialfox/return-of-the-dodo/pull/103) · Lost property, a free trip in borrowed gear
+Merged 18:51. Commit `b7d1006`.
+- **What.** Go out in a random gun, rounds, a bandage and a bag, with nothing of your own at risk. What comes back is kept. Saves become version 11. This is the last part of [PR 99](https://github.com/imperialfox/return-of-the-dodo/pull/99).
+- **Why.** Last on the list of ideas Ivan agreed to: a way back after losing everything. See D63.
+- **Checked.** 318 rule and app tests, 112 browser runs, and 3,840 robot raids with the same results as before. Not checked: whether borrowed gear is too good or too poor for a person.
+
+### 2026-12-28 · [PR 102](https://github.com/imperialfox/return-of-the-dodo/pull/102) · The dodo stays in sight at the workbench
+Merged 18:37. Commit `5bf33cc`. Fourteenth design round. Two small fixes on a phone.
+
+### 2026-12-28 · [PR 101](https://github.com/imperialfox/return-of-the-dodo/pull/101) · What things are for, workbench jobs and stash cases
+Merged 18:33. Commit `5ed6ea1`.
+- **What.** Most of [PR 99](https://github.com/imperialfox/return-of-the-dodo/pull/99): a page saying what any item is for, one press to fill the guns, three cases that pile things deeper, work done while the dodo is out, three things the trader pays more for, a list of ways out, and search in the stash. Saves become version 10.
+- **Why.** Two lists of ideas from Escape from Tarkov, which Ivan said yes to. There is only one trader, so "best price" became "what is he short of now".
+- **Ruled out.** Selling the cases, because more goods made the trader's rows too small for a thumb. Jobs that finish on any trip: they need 90 seconds outside, or people would go in and out to finish them.
+- **Checked.** 311 rule and app tests, 109 browser runs, 3,840 robot raids. Not checked: a real iPhone or controller.
+
+### 2026-12-28 · [PR 100](https://github.com/imperialfox/return-of-the-dodo/pull/100) · A roomier trader on phones
+Merged 18:15. Commit `faaea04`.
+- **What.** The goods are on two pages with full names, and the shopkeeper and the dodo stay in sight.
+
+### 2026-12-28 · [PR 98](https://github.com/imperialfox/return-of-the-dodo/pull/98) · Kits, flags, insurance, and a page for easier seeing
+Merged 18:04. Commit `65d208e`.
+- **What.** Carries [PR 96](https://github.com/imperialfox/return-of-the-dodo/pull/96). Things can be marked to keep, whole outfits put on in one press, a flag set down for friends, and worn gear insured. Rupees and scrap are picked up by walking over them. Settings has colours for two kinds of colour blindness, larger small print and softer flashes. Saves become version 9.
+- **Why.** The second part of the comforts Ivan asked for. For insurance see D63. Gold and green were nearly one colour to some eyes, and a test now keeps the stand-ins apart.
+- **Checked.** 299 rule and app tests, 100 browser runs, 3,840 robot raids. Not checked: people who see colours differently, and whether the price of insurance feels right.
+
+### 2026-12-28 · [PR 97](https://github.com/imperialfox/return-of-the-dodo/pull/97) · LT finds an enemy, and a dodo that moves more smoothly
+Merged 17:46. Commit `f7c50b9`.
+- **What.** Holding LT turns the aim to the nearest enemy in view ([PR 91](https://github.com/imperialfox/return-of-the-dodo/pull/91), D64). The dodo turns gently, walks in several ways, rolls differently in each direction, and its scarf is cloth ([PR 93](https://github.com/imperialfox/return-of-the-dodo/pull/93)). The line over the hotbar can be read on sand ([PR 95](https://github.com/imperialfox/return-of-the-dodo/pull/95)).
+- **Why.** Ivan asked for stronger aim help, and found the dodo "too responsive, like an eagle", without wanting its aim to suffer. So only the drawing is late, and shots still go where the cursor points.
+- **Ruled out.** Moving each feather by its own sums, which costs far more than it shows. A springy scarf was tried and dropped because the ends whipped.
+- **Not checked.** A real controller, an iPhone, how it feels to a person.
+
+### 2026-12-28 · [PR 94](https://github.com/imperialfox/return-of-the-dodo/pull/94) · A hotbar, five melee weapons, and one Nest for friends
+Merged 17:26. Commit `cdb4603`.
+- **What.** Nine slots along the bottom ([PR 84](https://github.com/imperialfox/return-of-the-dodo/pull/84), D59). A machete, a cutlass, a baseball bat, an oar and a rum bottle ([PR 87](https://github.com/imperialfox/return-of-the-dodo/pull/87), D60; that one was closed because its work came in here). After a shared trip everyone lands in the same Nest ([PR 92](https://github.com/imperialfox/return-of-the-dodo/pull/92), D61). Saves become version 8.
+- **Why.** Ivan asked for all three.
+- **Checked.** 271 rule and app tests, 84 browser runs, 3,840 robot raids. Not checked: two real devices, and whether melee feels fair.
+
+### 2026-12-28 · [PR 90](https://github.com/imperialfox/return-of-the-dodo/pull/90) · Leaving by the Culvert, in a sentence
+Merged 17:06. Commit `d7b2dd5`. Thirteenth design round. One wording fix; the rest of the new screens followed the rules.
+
+### 2026-12-28 · [PR 88](https://github.com/imperialfox/return-of-the-dodo/pull/88) · Proof of life, a revolver, comparing finds, and shots that land
+Merged 17:02. Commit `5925644`.
+- **What.** 24 achievements (D62). A sixth gun, the Second Opinion, with a recorded shot ([PR 82](https://github.com/imperialfox/return-of-the-dodo/pull/82)). Guns, armour and bags are compared with what is carried, and an arrow points to a near way out ([PR 83](https://github.com/imperialfox/return-of-the-dodo/pull/83)). Dodos can hurt each other on a shared trip (D57). Saves become version 7.
+- **Why the revolver is as it is.** Ivan asked for one with a fitting recording. Claude made it the hard-hitting sidearm, and gave it heavy rounds so that no new kind was needed.
+- **Why the comparison leaves things out.** It judges by damage and range. Noise and weight are shown but do not decide, because how much they matter depends on how you play.
+- **Joined here:** [PR 77](https://github.com/imperialfox/return-of-the-dodo/pull/77), [PR 82](https://github.com/imperialfox/return-of-the-dodo/pull/82) and [PR 83](https://github.com/imperialfox/return-of-the-dodo/pull/83), tested as one because they touch the same panels.
+
+### 2026-12-28 · [PR 89](https://github.com/imperialfox/return-of-the-dodo/pull/89) · The dodo no longer shakes when out of wind
+Merged 16:56. Commit `887ab0c`.
+- **What.** Out of wind, the dodo changed between running and walking about 45 times a second. A run now ends at 1 wind and starts again at 20.
+- **Why.** Ivan saw the model jitter while running. The fault had been there since the first version.
+- **Ruled out.** Smoothing only the picture, because the steps, their noise and how well enemies see the dodo changed too.
+
+### 2026-12-28 · [PR 86](https://github.com/imperialfox/return-of-the-dodo/pull/86) · Aiming after the pockets, old recordings, and two co-op faults
+Merged 16:46. Commit `93d5368`. All found by testing. A worn stick could leave aiming dead after a panel shut, and trips recorded before there was food could not be watched.
+
+### 2026-12-28 · [PR 85](https://github.com/imperialfox/return-of-the-dodo/pull/85) · Safari before the first tap
+Merged 16:43. Commit `a3898d9`.
+- **What.** Safari holds the game to 30 pictures a second until the first tap, and the game took that for a slow device and softened the picture. It now waits for the tap.
+- **Why.** Seen in the first recording from an iPhone after PR 79.
+
+### 2026-12-28 · [PR 81](https://github.com/imperialfox/return-of-the-dodo/pull/81) · The shops in see-through pieces
+Merged 16:29. Commit `a5dd89a`.
+- **What.** Trader, workbench, errands, hatch and ship are laid out round the edge like the pockets, and goods are described before they are bought.
+- **Why.** Ivan was asked whether to do it and said yes. See D56.
+
+### 2026-12-28 · [PR 80](https://github.com/imperialfox/return-of-the-dodo/pull/80) · Coming back to a shared raid no longer freezes it
+Merged 16:24. Commit `b524342`. Two freezes found by letting pretend players drop out and return at random. Not reported from play.
+
+### 2026-12-28 · [PR 79](https://github.com/imperialfox/return-of-the-dodo/pull/79) · The picture eases down and comes back
+Merged 16:22. Commit `098d3da`.
+- **What.** Sharpness drops in smaller steps and returns when the game runs well. Everything is drawn once while loading.
+- **Why.** After one real drop the picture stayed soft until a reload, and in Safari on the Mac it once gave up softening too early. One freeze of 1.6 seconds in a raid was recorded; its cause is not known, so this may or may not cure it.
+
+### 2026-12-28 · [PR 78](https://github.com/imperialfox/return-of-the-dodo/pull/78) · Every menu is see-through
+Merged 16:14. Commit `12ff141`. Twelfth design round. Ivan asked for the look of the new pockets everywhere. See D56. Messages on a phone no longer cover buttons.
+
+### 2026-12-28 · [PR 76](https://github.com/imperialfox/return-of-the-dodo/pull/76) · Walk with the pockets open, food and drink, and a lobby fix
+Merged 16:07. Commit `0b5950b`.
+- **What.** The dodo keeps walking while the pockets, a search or the map is open, and those panels are see-through pieces at the edge ([PR 70](https://github.com/imperialfox/return-of-the-dodo/pull/70), D56). Tea, coconuts, flatbread and chilli cakes ([PR 71](https://github.com/imperialfox/return-of-the-dodo/pull/71), D58). Two players who wait before setting out no longer drift apart ([PR 73](https://github.com/imperialfox/return-of-the-dodo/pull/73)). More in the wiki ([PR 75](https://github.com/imperialfox/return-of-the-dodo/pull/75)). Saves become version 6.
+- **Why.** Ivan asked to move while going through the inventory, for it to be more transparent and broken apart, and said yes to food as a bonus.
+- **Ruled out.** Shooting from an open panel, because the pointer is busy choosing. Blur behind the panels, because it costs time in every picture.
+- **Checked.** 205 rule and app tests, 71 browser runs. Not checked: an iPhone, a real controller.
+
+### 2026-12-28 · [PR 74](https://github.com/imperialfox/return-of-the-dodo/pull/74) · Changelog update
+Merged 16:01. Commit `ea3561d`. Logged PRs 56 to 72 and decisions D52 to D55.
 
 ### 2026-12-28 · [PR 72](https://github.com/imperialfox/return-of-the-dodo/pull/72) · The Cartographer, and a locked map room
 Merged 15:50. Commit `1d68b28`.
@@ -553,7 +643,7 @@ Ivan asked what playing with friends would take, then chose the full build. *Als
 It is behind the picture because the coloured edge already says how rare a thing is. The raid screen has none, because it shows the gun and its rounds together.
 
 **D43. How dodos treat each other in a shared raid.** 2026-12-28, Claude. Each is described as easy to change.
-Animals go for the nearest dodo they can see. Bullets do not hurt friends, but powder and burning rum do. Weather and difficulty follow whoever started the raid. No panel stops the clock, and when one dodo falls or leaves, the raid goes on for the rest. Reasons for the individual choices are *not recorded*.
+Animals go for the nearest dodo they can see. Bullets do not hurt friends, but powder and burning rum do. *Replaced by D57.* Weather and difficulty follow whoever started the raid. No panel stops the clock, and when one dodo falls or leaves, the raid goes on for the rest. Reasons for the individual choices are *not recorded*.
 
 **D44. In company, a dodo out of health can be helped up.** 2026-12-28, Claude. Each number is described as easy to change.
 It lies there for 30 seconds, and a friend can help it up in 4. If nobody is left standing, the trip is over for all. *Ruled out:* dying at once, which leaves one friend watching for the rest of the raid. Alone, nothing changes. Players pick a dodo name from a list, so nobody types and no real name is sent. Messages go through the page's own live room for now; a relay of the game's own is planned for friends, and needs an account of Ivan's.
@@ -568,7 +658,7 @@ The work went where the camera looks: back, crown, beak and tail. The scarf carr
 Everyone else can be shaken off by standing still behind something, and the highlands should ask for another answer. No mark is left in water or heavy rain, and the river was already there. The player is told when a trail is picked up and what helps, because a hunter that cannot be seen would otherwise only be unfair. It is a mongoose because real ones were brought to Mauritius to catch rats.
 
 **D50. A new story: a time ship to rebuild, and dodos to save.** 2026-12-28 14:37 to 14:51. The idea is Ivan's; the draft is Claude's. The first launch is built (PR 65). A direction, not settled.
-The dodo comes from the future to undo the extinction, and its ship breaks up on the way. In Ivan's telling the Dutch of the future, feeling guilty, grow an egg from a museum bone. Bosses hold the parts that cannot be made, and scrap patches the rest. Ivan chose a mixed ending: small launches that each save a few dodos, then one last launch that saves them all. *Also considered:* one launch for everybody, or only small ones; and a family that survived in secret. Claude proposed building only the first launch, to be played before the rest. Ivan likes the direction and does not want it fixed, so words, parts and rewards are to stay easy to change. It changes D4: mending the ship is now the main goal, and the certificate is a side joke. The [world bible](WORLD_BIBLE.md) now allows the Dutch of the far future, never as enemies. The ship's name, the prices, the rewards and what the hen does are Claude's choices, not confirmed by Ivan.
+The dodo comes from the future to undo the extinction, and its ship breaks up on the way. In Ivan's telling the Dutch of the future, feeling guilty, grow an egg from a museum bone. Bosses hold the parts that cannot be made, and scrap patches the rest. Ivan chose a mixed ending: small launches that each save a few dodos, then one last launch that saves them all. *Also considered:* one launch for everybody, or only small ones; and a family that survived in secret. Claude proposed building only the first launch, to be played before the rest. Ivan likes the direction and does not want it fixed, so words, parts and rewards are to stay easy to change. *At 18:37* Ivan was happy with the first launch. Claude read that as a yes to the second, said so, and began it. It changes D4: mending the ship is now the main goal, and the certificate is a side joke. The [world bible](WORLD_BIBLE.md) now allows the Dutch of the far future, never as enemies. The ship's name, the prices, the rewards and what the hen does are Claude's choices, not confirmed by Ivan.
 
 **D52. The wheel and two fingers zoom, and no longer swap guns.** 2026-12-28 15:01, zooming asked for by Ivan; the rest was Claude's. Built in PR 64.
 A browser cannot tell a mouse wheel from two fingers on a trackpad, so one of the two jobs had to go, and other keys and buttons still swap. Only the picture changes: zooming out shows more ground but no hidden animals, which keeps it fair and keeps shared raids identical. The limits are gentle because animals further away are hard to make out on a phone.
@@ -576,8 +666,38 @@ A browser cannot tell a mouse wheel from two fingers on a trackpad, so one of th
 **D55. The highlands get a boss who makes the dodo move.** 2026-12-28, Claude. Built in PR 72.
 There was no reason to go deep into the highlands. The coast's two bosses are fought up close, so the Cartographer strikes from afar, and roofs get a use. Rings on the ground and two seconds of warning are there because a shell nobody sees coming is not a fair death. He was first called the Surveyor General, and was renamed because the story draft has a Surveyor of its own.
 
+**D56. Every menu is see-through, and the busiest ones are in pieces round the edge.** 2026-12-28 15:31 to 16:29, Ivan; the measures were Claude's.
+It began with the pockets, where Ivan wanted to keep walking and to see more order. Ivan then made the look a standard for all menus, and said yes to splitting the shops too. How solid a piece is says how much it matters. Settings, pause and the wiki stay in one piece, because a split list is harder to read. The rules are 15 to 18 in [ART_DIRECTION.md](ART_DIRECTION.md).
+
+**D57. Dodos on a shared trip can hurt each other, and a shot counts if it hit what the shooter saw.** 2026-12-28 16:00, asked for by Ivan; the form was Claude's. Built in PR 77. Replaces part of D43.
+Ivan wanted it on from the start with a switch in Settings. Whoever starts the trip decides for all, because two copies with different rules would part at the first hit. News of another dodo is about a fifth of a second old, so many hits on the screen were misses in the raid. Every copy now tests a shot against that older view, up to 0.4 seconds back. *Ruled out:* going back to the smoothed picture, which differs from machine to machine. A server was talked about, and Ivan left it for later. In the rules, hits shown that were real rose from 17 of 22 to 27 of 29 with news 0.2 seconds late. Not tried on real devices.
+
+**D58. Food and drink are a bonus, never a chore.** 2026-12-28 15:32, Ivan; the items and numbers were Claude's. Built in PR 71.
+Drinks make running easier for a while and meals mend slowly. After six minutes with neither, wind returns a little slower, and nothing worse follows. *Ruled out:* gauges for hunger and thirst that hurt, which are upkeep and not a decision; and a penalty on carrying, which could shut the way out that needs light pockets.
+
+**D59. Nine slots: two for guns, seven for kinds of things.** 2026-12-28 16:14, the number and the gun slots were Ivan's; the rest was Claude's. Built in PR 84.
+A slot stands for a kind and not for a pocket, or it would need filling by hand after every bandage. It is kept with the settings, so no save changes. On a controller only one direction was free, so D-pad right goes round one way. Going both ways would have cost the button that mends.
+
+**D60. A melee weapon has a place of its own and uses the Peck key.** 2026-12-28 16:17, the five weapons and the place were Ivan's; the rest was Claude's. Built in PR 87.
+So it never costs a gun, and there is no new key to learn. Anyone who has not noticed the dodo is still pecked, because the beak is quieter and does more. Each weapon has one job. A swing costs wind and takes a moment to land, so running at a row of rifles stays a bad idea.
+
+**D61. After a shared trip everyone lands in one Nest, each with a stash of their own.** 2026-12-28 16:38, asked for by Ivan; the form was Claude's. Built in PR 92.
+Ivan had played for two, and each player was sent home alone. *Ruled out:* running the Nest in step as a raid is, because everybody's stash would then be in every copy. Only how a dodo looks and where it stands is sent, so nobody can reach another's things.
+
+**D62. Proofs of life mark what was done and unlock nothing.** 2026-12-28, Claude, from a leaning of Ivan's. Built in PR 88.
+Ivan liked badges as an acknowledgement and did not want a season pass. God mode earns none, or they would mean nothing.
+
+**D63. Dying gets softer in two ways, and each has a price.** 2026-12-28, Claude, from ideas Ivan agreed to. Built in PRs 96 and 99.
+Insurance covers what is worn and not the pockets, costs a quarter of its sale value, and returns it at 60 % condition, so that dying still hurts. Lost property risks nothing, so it counts for no errands or proofs, and there is one between two trips in the dodo's own things. Otherwise nobody would need to risk anything. This softens D7.
+
+**D64. Holding LT finds somebody; the older help steadies the aim.** 2026-12-28, asked for by Ivan; the form was Claude's. Built in PR 91.
+Ivan wanted no aiming through walls and none against other players. The dodo has to see the enemy by the rules, and it must be on the screen. It lets go about a tenth of a second after losing sight, and never hops to a second enemy by itself. On a shared trip where dodos can hurt each other it is off altogether.
+
+**D65. The camera is to be turned at an angle, with better light.** 2026-12-28 18:03, Ivan. Being built, not in the game yet.
+Ivan had asked what would make the view from above more sophisticated. Claude's study found that walls faced straight on look flat, and that the hard dark wedges at the edge of sight need soft edges. Ivan asked for a rough trial to play, got one on a separate page, and chose the turned view to replace today's. *Also in the trial:* looking straight down. *Ruled out:* strong haze, which washes out the warm colours.
+
 ## Open questions
-- **How does it run on an iPhone?** The main mobile target. Ivan has tried the co-op test pages on one, and no speed has been read from it. Ivan's first recordings elsewhere show a steady 60 pictures a second ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
+- **How does it run on an iPhone?** The main mobile target. Recordings before PR 79 show 46 to 51 pictures a second there, at half sharpness, and the cause is not known. No raid has been recorded since. On the Mac Ivan's recordings show a steady 60 pictures a second ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
 - **Is it too hard?** Scripted bots win about 2 raids in 12, which says little about people. Ivan has been asked and has not said yet.
 - **What does it sound like?** Nobody has reported on it, including how the recorded guns and music sit with the rest.
 - **Which branch does GitHub show first?** Still an old working branch, not `main`. Only Ivan can change it, and has been asked.
@@ -585,11 +705,12 @@ There was no reason to go deep into the highlands. The coast's two bosses are fo
 - **How often should keys drop?** Needs people playing.
 - **What do people ask the wiki?** Its search was taught with questions Claude thought of. Real ones will differ.
 - **Can the dodo's gun be seen from play distance?** [ART_DIRECTION.md](ART_DIRECTION.md) still lists it as hard to see.
-- **Do the ammunition tints work for people who see colours differently?** Not tried.
+- **Do the colours work for people who see them differently?** There are settings for it since PR 96, held apart by a test. Nobody has tried them.
 - **Are the highlands, the Tracker and the Cartographer fair?** Robots get home from 54 % of trips there since the Cartographer came. No person has reported.
-- **Will friends join at a public address?** Four players need the game and a relay outside the private page, and a free account of Ivan's. Claude recommended it at 14:39; no answer is recorded yet.
+- **Will friends join at a public address?** Four players need the game and a relay outside the private page, and a free account of Ivan's. Claude recommended it at 14:39. Ivan has not answered that, and said of servers in general that they can wait.
 - **Is the jitter between players gone?** Ivan saw it on a Mac and an iPhone. The fix is merged and on the test page, and has not been reported on.
 - **What took control away on Ivan's Mac?** Several causes were found and mended. None is proven to be the one.
-- **Is the first launch worth playing for?** The costs and rewards are guesses, and the next launches wait for Ivan's answer.
+- **Do borrowed gear, insurance and the trader's better prices make the game too easy?** Robots use none of them. No person has reported.
 - **Is the zoom right?** Its speed and limits have not been reported on.
 - **Which other game modes, if any?** Ivan has asked for ideas to be written down: rounds of enemies, a duel, and escorting the hen. None is approved to build.
+- **Do shots between two players land as they look?** Better by measurement, not reported on from real devices.
