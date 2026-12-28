@@ -50,11 +50,11 @@ Also only in its owner's copy: a "Trips and saves" button on the title screen an
 On a controller your aim slows and leans near an enemy you can see. On touch it is drawn a little towards them. Turn it down or off in Settings. The mouse never has it.
 
 ## Playing with friends
-<!-- also: multiplayer co-op coop co op together friend online party team squad two players -->
+<!-- also: multiplayer co-op coop co op together friend online party team squad two players pvp friendly fire versus hurt each other -->
 
 Two dodos can share a trip, but only in a copy of the game that has a room to meet in. There, "Play together" is on the title screen and "Go together" is at the hatch. Everywhere else a trip is for one. Trips for up to four are being built.
 
-- Your bullets do not hurt your friend. Powder and burning rum do.
+- Dodos can hurt each other: bullets, beaks, powder and burning rum. "PvP together" in Settings turns it off for trips you start. Whoever is in charge of the trip decides for everyone.
 - A dodo out of health lies there for 30 seconds. A friend can stand close, press Search and stay for 4 seconds to help it up. If nobody is left standing, the trip is over for all.
 - Each dodo wears a scarf in its own colour, the same as the name over it.
 - The game does not pause for anyone in a shared trip.

@@ -52,8 +52,18 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lobby:
 
   // A lost connection, in a second raid.
   await one.page.keyboard.press('Escape'); await pass(6); await press(one, 604); await pass(3); await press(one, 604); await pass(150); await press(one, 950); await pass(90);
+  const pvp = (g) => g.page.evaluate(() => JSON.parse(dodo.take(1)).pvp);
+  await one.page.evaluate(() => { const s = JSON.parse(dodo.take(1)); delete s.pvp; dodo.give(1, JSON.stringify(s)); });
+  check(await pvp(one) && await pvp(two), 'PvP is on unless somebody turns it off, in old settings too');
+  for (const g of both) { await g.page.keyboard.press('Escape'); await pass(3); await press(g, 601); await pass(6); }
+  await one.shot(`${out}/lobby_settings.jpg`); await two.shot(`${out}/lobby_settings_phone.jpg`);
+  await press(one, 712); await pass(3);
+  check(!await pvp(one) && await pvp(two), 'and Settings turns it off');
+  for (const g of both) { await g.page.keyboard.press('Escape'); await pass(3); await g.page.keyboard.press('Escape'); await pass(3); }
   for (const g of both) { await g.page.keyboard.press('Escape'); await pass(3); await press(g, 605); await pass(6); await press(g, 908); await pass(12); }
-  await pass(12); await press(one, 1200); await pass(45);
+  await two.page.evaluate(() => { const was = dodo.g.setOut; dodo.g.setOut = function (...a) { window.pvpWas = a[3]; return was.apply(this, a); }; });
+  await pass(12); await two.shot(`${out}/lobby_off.jpg`); await press(one, 1200); await pass(45);
+  check(await two.page.evaluate(() => window.pvpWas) === false, 'whoever is in charge decides about PvP for both', await two.page.evaluate(() => window.pvpWas));
   const again = [await read(one), await read(two)];
   check(again[0].phase === 1 && again[1].phase === 1 && again[0].shared?.crew === 2, 'they can set out again', again);
   cut = true; for (const p of pages) await p.look();

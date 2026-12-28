@@ -149,6 +149,21 @@ pub fn Sim.mark(s: Sim) -> i32 { -1 - s.at.to_i32() }
 /// Did whoever is sitting do this?
 pub fn Sim.mine(s: Sim, owner: i32) -> bool { owner == s.mark() }
 
+/// May this hurt whoever is sitting? Their own doing and the staff's always may, a friend's only if the trip allows it.
+pub fn Sim.may_hurt(s: Sim, owner: i32) -> bool { owner >= 0 || s.pvp || s.mine(owner) }
+
+/// One dodo hurts another. Whoever is sitting did it, and is sitting again afterwards.
+pub fn Sim.harm_friend(mut s: Sim, i: u64, dmg: f32, cause: str, dx: f32, dz: f32) {
+    let by = s.at
+    s.sit(i)
+    let (x, z, was) = (s.me.x, s.me.z, s.me.hp)
+    s.harm(dmg, cause, dx, dz, false)
+    let lost = was - s.me.hp
+    s.sit(by)
+    // The one who did it hears that it landed. A dodge costs nothing and says nothing.
+    if lost > 0.0 { s.emit(.HitMob, x, z, lost, yaw_of(dx, dz)) }
+}
+
 /// Sit down the dodo that fired or threw something.
 pub fn Sim.sit_owner(mut s: Sim, owner: i32) { if owner < 0 { s.sit((-1 - owner).to_u64()) } }
 
@@ -181,8 +196,8 @@ pub fn Sim.mind(mut s: Sim, i: u64, dt: f32) {
 }
 
 /// Start a raid for several. `home` is whose screen this copy is on; the rest must be the same in every copy.
-/// The first dodo is whoever started it: the weather and the difficulty are theirs.
-pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64) {
+/// The first dodo is whoever started it: the weather, the difficulty and `pvp` are theirs.
+pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64, pvp: bool) {
     if crew.len() == 0 || crew.len() > CREW || home >= crew.len() { return }
     s.seats.clear()
     s.after.clear()
@@ -200,6 +215,7 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64) {
     s.notes.clear()
     s.events.clear()
     s.focus_i = 0
+    s.pvp = pvp
     s.host_level = crew[0].level
     s.host_raids = crew[0].raids + 1
     s.deploy(seed)

@@ -807,13 +807,16 @@ priv fn App.settings_panel(mut a: App) {
     a.set.ambience = a.ui.slider(702, rect(b.x, y + 2.0 * rh, b.w, rh - 3.0), "Wind and sea", a.set.ambience)
     a.set.shake = a.ui.slider(703, rect(b.x, y + 3.0 * rh, b.w, rh - 3.0), "Camera shake", a.set.shake)
     a.set.assist = a.ui.slider(704, rect(b.x, y + 4.0 * rh, b.w, rh - 3.0), "Aim assist (controller and touch)", a.set.assist)
-    a.set.size = a.ui.slider(705, rect(b.x, y + 5.0 * rh, b.w, rh - 3.0), "Interface size", a.set.size)
+    // Only where there is somebody to hurt.
+    let split = a.linked && tight
+    a.set.size = a.ui.slider(705, rect(b.x, y + 5.0 * rh, if split { half } else { b.w }, rh - 3.0), "Interface size", a.set.size)
     // On a short screen three share the last row.
     let w = if tight { (b.w - 16.0) / 3.0 } else { half }
     a.set.quality = a.ui.choice(706, rect(b.x, y + 6.0 * rh, w, rh - 3.0), "Picture quality", ["Automatic", "High", "Low"], a.set.quality)
     a.set.readout = a.ui.choice(711, rect(b.x + w + 8.0, y + 6.0 * rh, w, rh - 3.0), "Live readout", ["Off", "On"], a.set.readout)
     // Whichever suits the device in hand: a thumb has no keys, and a keyboard has no thumbs.
-    let last = if tight { rect(b.x + (w + 8.0) * 2.0, y + 6.0 * rh, w, rh - 3.0) } else { rect(b.x, y + 7.0 * rh, b.w, rh - 3.0) }
+    let last = if tight { rect(b.x + (w + 8.0) * 2.0, y + 6.0 * rh, w, rh - 3.0) } else { rect(b.x, y + 7.0 * rh, if a.linked { half } else { b.w }, rh - 3.0) }
+    if a.linked { a.set.pvp = a.ui.choice(712, rect(b.x + half + 8.0, y + (if tight { 5.0 } else { 7.0 }) * rh, half, rh - 3.0), "PvP together", ["Off", "On"], if a.set.pvp { 1 } else { 0 }) == 1 }
     if a.ui.dev != .Touch { if a.ui.choice(708, last, if a.ui.dev == .Pad { "Controller" } else { "Keys" }, ["Change", "Change "], 0) == 1 { a.open(.Keys) } }
     else { a.set.lefty = a.ui.choice(707, last, "Touch layout", ["Right-handed", "Left-handed"], if a.set.lefty { 1 } else { 0 }) == 1 }
     if was != a.set.quality { a.asks |= 32 }

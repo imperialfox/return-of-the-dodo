@@ -11,11 +11,11 @@ priv const ROUGHS: [str; 4] = ["as it is", "slow, on purpose", "bad Wi-Fi, on pu
 pub struct Waiting { pub name: str }
 
 /// Who is here, as the host sees it. `state`: 0 connecting, 1 connected, 2 no connection, 3 a different version of the game is here too, 4 the others are out already, 5 no room for this player, whose `me` is then 9.
-/// `code` is what the invitation ends in, or empty where players find each other without one.
+/// `code` is what the invitation ends in, or empty where players find each other without one. `pvp` is what the one in charge has chosen.
 @derive(std.Json)
-pub struct Lobby { pub state: u32, pub me: u32, pub code: str, pub seats: Vec<Waiting> }
+pub struct Lobby { pub state: u32, pub me: u32, pub code: str, pub pvp: bool, pub seats: Vec<Waiting> }
 
-pub fn empty_lobby() -> Lobby { Lobby { state: 0, me: 0, code: "", seats: [] } }
+pub fn empty_lobby() -> Lobby { Lobby { state: 0, me: 0, code: "", pvp: true, seats: [] } }
 
 /// Two may pick the same name. The later one gets a number.
 pub fn told_apart(names: [str]) -> Vec<str> {
@@ -45,7 +45,7 @@ pub fn App.crew_panel(mut a: App) {
     for q in a.lobby.seats { picked.push(q.name.clone()) }
     let names = told_apart(picked)
     let n = a.lobby.seats.len()
-    let say = if a.lobby.state == 0 { "Connecting." } else if a.lobby.state == 2 { "No connection. Close this and try again." } else if a.lobby.state == 3 { "Somebody has another version of the game open. Reload it on both sides." } else if a.lobby.state == 4 { "The others are out already. You can go with them next time." } else if a.lobby.state == 5 { if a.lobby.code.len() > 0 { "This party is full. Four is a crowd for a dodo." } else { "Only two can go together here. Wait and you can join the next trip." } } else if n < 2 && a.lobby.code.len() > 0 { "Nobody else yet. Send up to three friends the link, and wait for them here." } else if n < 2 { "Nobody else yet. They need this same page open, and this panel." } else { "Everyone brings the dodo they have, and keeps what they carry out." }
+    let say = if a.lobby.state == 0 { "Connecting." } else if a.lobby.state == 2 { "No connection. Close this and try again." } else if a.lobby.state == 3 { "Somebody has another version of the game open. Reload it on both sides." } else if a.lobby.state == 4 { "The others are out already. You can go with them next time." } else if a.lobby.state == 5 { if a.lobby.code.len() > 0 { "This party is full. Four is a crowd for a dodo." } else { "Only two can go together here. Wait and you can join the next trip." } } else if n < 2 && a.lobby.code.len() > 0 { "Nobody else yet. Send up to three friends the link, and wait for them here." } else if n < 2 { "Nobody else yet. They need this same page open, and this panel." } else { if a.lobby.pvp { "Everyone brings the dodo they have, and keeps what they carry out. PvP is on: you can hurt each other." } else { "Everyone brings the dodo they have, and keeps what they carry out. PvP is off: you cannot hurt each other." } }
     let y = b.y + 4.0 + a.ui.para(BODY, size, b.x, b.y + 10.0, b.w, say, CREAM, 0.95) + 14.0
     let rh: f32 = if small { 38.0 } else { 52.0 }
     for i in 0..n {
