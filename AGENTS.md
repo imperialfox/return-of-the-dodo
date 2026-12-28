@@ -47,6 +47,14 @@
 | Logic speed | `node tests/speed.cjs` |
 | Quality ladder | `node tests/pace.cjs` |
 | Measuring play | `node tests/gauge.cjs` |
+| Robot playtesters | `blood test game/bots`, then `node scripts/robots.mjs` (3,840 raids in about a minute; the report is `dist/robots/index.html`) |
+
+## Robot playtesters
+`game/bots` holds robot dodos that play raids through the same `Intent` a person's buttons make. They see only what the screen would show, react late and aim unsteadily, sell and buy between raids, and write down where they die, get stuck or find little.
+- Run them after changing loot, staff, weapons or the ground. `--before older/summary.json` lists what changed by more than luck.
+- Any raid can be played again: the summary gives the command, such as `dist/dodobots play 5 1 3 8 0`, and `trip` says which line of its output.
+- Their skill is a guess. Trust one place, start or difficulty against another, not the percentages.
+- `game/app` must never depend on them. A new item, weapon or way out may need a line in `brain.blood` or `keeper.blood` before they use it.
 
 ## The wiki
 `wiki/` is the wiki, for GitHub and for the game: `scripts/wiki.mjs` turns it into `game/app/pages.blood`, so never edit that file.

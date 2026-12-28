@@ -1,0 +1,149 @@
+/// What a robot does at home between raids: sell, claim, build, buy and dress, by the same rules as the panels.
+namespace bots
+
+/// How much a gun is wanted, given what there is to feed it.
+priv fn wanted(s: sim.Sim, it: sim.Item) -> u32 {
+    if !sim.is_gun(it.id) { return 0 }
+    let base: u32 = if it.id == sim.G_CARB { 9 } else if it.id == sim.G_SMG { 7 } else if it.id == sim.G_SHOT { 6 } else if it.id == sim.G_BOLT { 5 } else { 3 }
+    let cal = sim.gun_of(it.id).cal
+    let have: u32 = 0
+    for id in sim.A_LIGHT..=sim.A_HEAVY_AP { if s.defs[id.to_u64()].a == cal { have += s.owned(id) } }
+    let sold = cal != 2 || s.pro.escapes >= 2
+    if have < 16 && !(sold && s.pro.cash > 60) { 1 } else { base }
+}
+
+priv fn clear_out(mut s: sim.Sim, a: sim.Area) {
+    for i in 0..s.area_len(a) {
+        let it = s.at(a, i)
+        if it.id == 0 { continue }
+        let kind = s.defs[it.id.to_u64()].kind
+        if kind == .Cash { let _ = s.quick(a, i) }
+        if kind == .Trade { let _ = s.sell(a, i) }
+        // Parts are kept for the bench, up to a point.
+        if kind == .Part && s.owned(it.id) > 12 { let _ = s.sell(a, i) }
+        if kind == .Fit { let _ = s.sell(a, i) }
+        if kind == .Key && it.id != sim.D_SHED && s.pro.place != 0 { let _ = s.sell(a, i) }
+    }
+}
+
+/// Move the best of a kind of clothing on, from the chest or the pockets.
+priv fn dress(mut s: sim.Sim, slot: u64) {
+    let from: [sim.Area; 2] = [.Stash, .Pack]
+    let now = s.pro.worn[slot]
+    let best = if now.id == 0 { 0.0 } else { s.defs[now.id.to_u64()].a.to_f32() * (0.4 + 0.6 * now.cond) }
+    let pick: Option<(sim.Area, u64)> = .None
+    for a in from {
+        for i in 0..s.area_len(a) {
+            let it = s.at(a, i)
+            if it.id == 0 || sim.worn_slot(s.defs[it.id.to_u64()].kind) != slot.to_i32() { continue }
+            let k = s.defs[it.id.to_u64()].a.to_f32() * (0.4 + 0.6 * it.cond)
+            if k > best + 0.05 { best = k; pick = .Some((a, i)) }
+        }
+    }
+    if pick is .Some(p) { let _ = s.shift(p.0, p.1, .Worn, slot) }
+}
+
+priv fn arm(mut s: sim.Sim) {
+    let from: [sim.Area; 2] = [.Stash, .Pack]
+    for slot in 0..2u64 {
+        let best = wanted(s, s.pro.worn[slot])
+        let pick: Option<(sim.Area, u64)> = .None
+        for a in from {
+            for i in 0..s.area_len(a) {
+                let it = s.at(a, i)
+                if !sim.is_gun(it.id) || (slot == 1 && it.id == s.pro.worn[0].id) { continue }
+                let k = wanted(s, it)
+                if k > best { best = k; pick = .Some((a, i)) }
+            }
+        }
+        if pick is .Some(p) { let _ = s.shift(p.0, p.1, .Worn, slot) }
+    }
+}
+
+/// Buy a ware by its item number, if it is on sale and leaves this much in the purse.
+priv fn get(mut s: sim.Sim, id: u32, keep: u32) -> bool {
+    for i in 0..sim.WARES.len() {
+        let w = sim.WARES[i]
+        if w.id == id && s.pro.escapes >= w.after && s.pro.cash >= s.price(w) + keep { return s.buy(i) }
+    }
+    false
+}
+
+/// From the chest to the pockets, until there are `n` in them.
+priv fn stock(mut s: sim.Sim, id: u32, n: u32) {
+    let have = sim.bag_count(s.pro.pack, id)
+    if have >= n { return }
+    let got = sim.bag_take(mut s.pro.stash, id, n - have)
+    if got == 0 { return }
+    let rest = sim.bag_add(s.defs, mut s.pro.pack, sim.item(id, got))
+    if rest.id != 0 { let _ = sim.bag_add(s.defs, mut s.pro.stash, rest) }
+}
+
+pub fn ready(mut s: sim.Sim) {
+    for i in 0..s.pro.errands.len() { let _ = try_claim(mut s, i) }
+    clear_out(mut s, .Pack)
+    clear_out(mut s, .Gizzard)
+    clear_out(mut s, .Stash)
+    s.store_all()
+    if s.destitute() { let _ = s.charity() }
+    for i in 0..sim.UPGRADES.len() {
+        let u = sim.UPGRADES[i]
+        if s.pro.levels[u.what.to_u64()] + 1 == u.to && s.can_build(u) && s.pro.cash >= u.cash + 200 { let _ = s.build(i) }
+    }
+    for i in 0..s.pro.errands.len() { let _ = try_claim(mut s, i) }
+    // Bandages and rounds from the bench before the shop.
+    for i in 0..sim.RECIPES.len() {
+        let r = sim.RECIPES[i]
+        let short = r.out == sim.M_BAND && s.owned(r.out) < 5 || r.out == sim.A_LIGHT && s.owned(r.out) < 90 || r.out == sim.A_HEAVY && s.owned(r.out) < 40 || r.out == sim.V_TIN && s.pro.worn[2].id != sim.V_TIN && s.owned(r.out) == 0 || r.out == sim.B_POWDER && s.owned(r.out) < 2
+        if short && s.can_make(r) { let _ = s.make(i) }
+    }
+    arm(mut s)
+    for k in 2..5u64 { dress(mut s, k) }
+
+    // The shop, most needed first.
+    for k in 0..2u64 {
+        let g = s.pro.worn[k].id
+        if !sim.is_gun(g) { continue }
+        let round = sim.plain_round(sim.gun_of(g).cal)
+        let want: u32 = if round == sim.A_SHELL { 24 } else { 70 }
+        for _t in 0..4u64 { if s.owned(round) < want { let _ = get(mut s, round, 0) } }
+    }
+    for _t in 0..4u64 { if s.owned(sim.M_BAND) < 4 { let _ = get(mut s, sim.M_BAND, 20) } }
+    if s.pro.worn[2].id == 0 { if !get(mut s, sim.V_TIN, 200) { let _ = get(mut s, sim.V_CANE, 60) } }
+    if s.pro.worn[3].id == 0 { let _ = get(mut s, sim.H_POT, 100) }
+    if s.pro.worn[4].id == 0 { let _ = get(mut s, sim.P_SATCH, 100) }
+    if wanted(s, s.pro.worn[0]) < 7 { if !get(mut s, sim.G_CARB, 350) && !get(mut s, sim.G_SMG, 200) && wanted(s, s.pro.worn[0]) < 6 { let _ = get(mut s, sim.G_SHOT, 150) } }
+    if s.owned(sim.M_POULT) < 1 { let _ = get(mut s, sim.M_POULT, 250) }
+    if s.owned(sim.B_POWDER) < 2 { let _ = get(mut s, sim.B_POWDER, 300) }
+    if s.pro.worn[2].id == sim.V_CANE { let _ = get(mut s, sim.V_TIN, 400) }
+    arm(mut s)
+    for k in 2..5u64 { dress(mut s, k) }
+    for k in 0..4u64 { let _ = s.repair(.Worn, k) }
+
+    // Pockets.
+    for k in 0..2u64 {
+        let g = s.pro.worn[k].id
+        if !sim.is_gun(g) { continue }
+        let cal = sim.gun_of(g).cal
+        for id in sim.A_LIGHT..=sim.A_HEAVY_AP { if s.defs[id.to_u64()].a == cal { stock(mut s, id, if id == sim.A_SHELL { 24 } else { 60 }) } }
+    }
+    stock(mut s, sim.M_BAND, 4)
+    stock(mut s, sim.M_POULT, 2)
+    stock(mut s, sim.B_POWDER, 2)
+    if s.pro.place == 0 { stock(mut s, sim.D_SHED, 1); stock(mut s, sim.D_PAY, 1); stock(mut s, sim.D_MUSEUM, 1) }
+    // What the chest cannot use any more.
+    for i in 0..s.pro.stash.len() {
+        let it = s.pro.stash[i]
+        if it.id != 0 && sim.worn_slot(s.defs[it.id.to_u64()].kind) >= 0 { let _ = s.sell(.Stash, i) }
+    }
+    s.events.clear()
+    s.notes.clear()
+}
+
+priv fn try_claim(mut s: sim.Sim, i: u64) -> bool {
+    let e = s.pro.errands[i]
+    if !e.open || e.done { return false }
+    let t = sim.errand_table()
+    if s.errand_have(t[i], i) < t[i].n { return false }
+    s.claim(i)
+}
