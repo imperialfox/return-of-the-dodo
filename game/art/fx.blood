@@ -120,9 +120,13 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
     }
 }
 
+/// A line runs from the bit's own place to (ex, ey, ez).
 priv fn Scene.put_bit(mut c: Scene, b: Bit, ex: f32, ey: f32, ez: f32, a: f32) {
     for v in [b.x, b.y, b.z, b.size, ex, ey, ez, kind_no(b.kind), b.r, b.g, b.b, a, b.spin, 0.0f32] { c.dust.push(v) }
 }
+
+/// The same for anything that is a spot and not a line.
+priv fn Scene.put_at(mut c: Scene, b: Bit, x: f32, y: f32, z: f32, a: f32) { c.put_bit(Bit { x, y, z, ..b }, x, y, z, a) }
 
 pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha: f32, dt: f32) {
     c.dust.clear()
@@ -177,7 +181,7 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
                 let r = q.r * ((n + 0.5) / 30.0).sqrt() * (0.55 + 0.45 * on)
                 let up = 0.35 + (n * 0.618).fract() * 1.35 + (c.time * 0.7 + n).sin() * 0.12
                 let lit = 0.75 + (n * 0.37).fract() * 0.4
-                c.put_bit(Bit { size: 0.95 + (n * 0.77).fract() * 0.55, r: 0.62 * lit, g: 0.15 * lit, b: 0.05 * lit, spin: n + c.time * 0.2, ..BIT }, q.x + turn.sin() * r, y + up, q.z + turn.cos() * r, 0.55 * on)
+                c.put_at(Bit { size: 1.15 + (n * 0.77).fract() * 0.6, r: 0.40 * lit, g: 0.062 * lit, b: 0.034 * lit, spin: n + c.time * 0.2, ..BIT }, q.x + turn.sin() * r, y + up, q.z + turn.cos() * r, 0.55 * on)
             }
         } else {
             for i in 0..34u32 {
@@ -188,12 +192,12 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
                 let x = q.x + a.sin() * r + (c.time * 4.0 + n).sin() * 0.06
                 let z = q.z + a.cos() * r
                 let cool = 1.0 - t
-                c.put_bit(Bit { kind: .Glow, size: (0.46 - t * 0.28) * on, r: 2.6 * cool + 0.5, g: 1.35 * cool * cool + 0.12, b: 0.30 * cool * cool, ..BIT }, x, y + 0.12 + t * 1.05, z, sim.smooth(0.0, 0.12, t) * 0.8 * cool)
+                c.put_at(Bit { kind: .Glow, size: (0.46 - t * 0.28) * on, r: 2.6 * cool + 0.5, g: 1.35 * cool * cool + 0.12, b: 0.30 * cool * cool, ..BIT }, x, y + 0.12 + t * 1.05, z, sim.smooth(0.0, 0.12, t) * 0.8 * cool)
             }
             for i in 0..6u32 {
                 let n = i.to_f32()
                 let t = (c.time * 0.5 + n * 0.167).fract()
-                c.put_bit(Bit { size: 0.4 + t * 0.9, r: 0.17, g: 0.15, b: 0.15, spin: n + t, ..BIT }, q.x + (n * 2.4).sin() * q.r * 0.5 + t * (0.5 + storm * 2.0), y + 0.9 + t * 2.1, q.z + (n * 2.4).cos() * q.r * 0.5, 0.26 * on * (1.0 - t) * sim.smooth(0.0, 0.2, t))
+                c.put_at(Bit { size: 0.4 + t * 0.9, r: 0.17, g: 0.15, b: 0.15, spin: n + t, ..BIT }, q.x + (n * 2.4).sin() * q.r * 0.5 + t * (0.5 + storm * 2.0), y + 0.9 + t * 2.1, q.z + (n * 2.4).cos() * q.r * 0.5, 0.26 * on * (1.0 - t) * sim.smooth(0.0, 0.2, t))
             }
             let f = (0.8 + 0.2 * (c.time * 17.0).sin() * (c.time * 11.3).sin()) * on
             if c.flashes.len() < 5 { c.flashes.push(Lamp { x: q.x, y: y + 0.8, z: q.z, r: 9.0 * f, g: 4.2 * f, b: 1.1 * f, reach: 7.5, life: 1.0 }) }
@@ -202,7 +206,7 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
     for q in s.pots {
         if q.what == sim.PEPPER || q.owner >= 0 && !s.can_see(q.x, q.z) && sim.dist(q.x, q.z, px, pz) > 6.0 { continue }
         c.spawn(Bit { kind: .Streak, x: q.x, y: s.world.y(q.x, q.z) + q.y + 0.35, z: q.z, life: 0.28, size: 0.028, vx: c.rng.range(-1.6, 1.6), vz: c.rng.range(-1.6, 1.6), vy: c.rng.range(0.6, 2.6), r: 4.0, g: 2.2, b: 0.6, fall: 7.0, ..BIT })
-        c.put_bit(Bit { kind: .Glow, size: 0.22, r: 3.4, g: 1.7, b: 0.5, ..BIT }, q.x, s.world.y(q.x, q.z) + q.y + 0.32, q.z, 0.9)
+        c.put_at(Bit { kind: .Glow, size: 0.22, r: 3.4, g: 1.7, b: 0.5, ..BIT }, q.x, s.world.y(q.x, q.z) + q.y + 0.32, q.z, 0.9)
     }
 
     // Rounds in flight.

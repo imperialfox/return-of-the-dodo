@@ -23,6 +23,7 @@ Panels: pointer clicks, drags and right-clicks; controller walks between control
 
 ## Behaviour worth knowing
 - On touch, small controls (close, tabs, scroll arrows, buttons) answer to about 44 points of glass even where they are drawn smaller. `tests/design.cjs` fails if anything drops under 38.
+- No spot on the glass presses two raid buttons, even with something in reach and several things to throw. `tests/throw.cjs touch` checks the gaps.
 - A press shorter than a frame still counts, and one press never does two things.
 - Losing focus releases every key. Hiding the page pauses the raid and saves.
 - Aim assist is for controller and touch only, and can be set to zero.

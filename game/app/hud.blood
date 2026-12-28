@@ -182,7 +182,13 @@ priv fn App.pot_card(mut a: App) {
     let n = sim.bag_count(a.sim.pro.pack, id)
     a.ui.text(HEAD, if small { 14.0 } else { 18.0 }, x + w - 8.0, y + h - (if small { 11.0 } else { 14.0 }), "$n", CREAM, 1.0, .Right)
     let _ = a.key_cap(x + 6.0, y + 2.0, hint(a.ui.dev, T_TOSS))
-    if a.pots_held() > 1 { let k = hint(a.ui.dev, T_POT); a.ui.label(BODY, 12.0, x + w * 0.5, y - 24.0, "$k swaps", CREAM, 0.85, .Mid) }
+    if a.pots_held() > 1 {
+        // Above the card and clear of the throw key, ending flush with the card.
+        let k = hint(a.ui.dev, T_POT)
+        let kw = sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0)
+        let _ = a.key_cap(x + w - kw, y - 28.0, k)
+        a.ui.sym(17.0, x + w - kw - 15.0, y - 28.0, S_SWAP, CREAM, 0.95)
+    }
 }
 
 /// How many different things to throw are in the pack.
@@ -496,7 +502,7 @@ pub fn App.layout(a: App) -> Vec<Btn> {
         Btn { bit: T_SNEAK, sym: S_EYE, x: a.ui.l + 40.0, y: y - 206.0, r: 24.0 },
     ]
     if a.sim.focus != .None { out.push(Btn { bit: T_ACT, sym: S_HAND, x: x - 232.0, y: y - 130.0, r: 33.0 }) }
-    if a.sim.ready_pot() != 0 { out.push(Btn { bit: T_TOSS, sym: S_HAND, x: x - 234.0, y: y - 196.0, r: 27.0 }) }
+    if a.sim.ready_pot() != 0 { out.push(Btn { bit: T_TOSS, sym: S_HAND, x: x - 234.0, y: y - 204.0, r: 27.0 }) }
     if a.pots_held() > 1 { out.push(Btn { bit: T_POT, sym: S_SWAP, x: x - 290.0, y: y - 178.0, r: 19.0 }) }
     if a.sim.phase == .Base { out.retain({ b => b.bit == T_ACT || b.bit == T_BAG || b.bit == T_PAUSE }) }
     if a.set.lefty { for i in 0..out.len() { if out[i].y > a.ui.t + 60.0 { out[i].x = a.ui.w - out[i].x } } }
