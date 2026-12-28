@@ -677,13 +677,18 @@ priv fn App.nest_panel(mut a: App) {
 pub fn App.charted(a: App) -> u32 { if a.sim.phase != .Base && sim.is_region(a.sim.world.map) { a.sim.world.map } else { a.sim.pro.place } }
 
 priv fn App.map_panel(mut a: App) {
+    let w = a.sheet_of(a.charted())
+    a.map_of(w)
+    a.atlas.push(move w)
+}
+
+priv fn App.map_of(mut a: App, w: sim.World) {
     let place = sim.place_of(a.charted())
     let small = a.ui.small
     let b = a.sheet(if a.sim.phase == .Raid { place.name } else { "${place.name}, from memory" }, 1000.0, 740.0, false)
     let s = sim.minf(b.h, b.w)
     let m = rect(b.x, b.y, s, s)
     a.ui.chart(m, 0.0, 0.0, 1.0, 1.0)
-    let w = sim.world_of(a.charted())
     let k = s / 128.0
     // A key in hand marks its door. The name goes beside the mark: above it, the museum's ran into the Culvert's on a phone.
     // Drawn before the place names, so that no mark covers one.
@@ -703,7 +708,9 @@ priv fn App.map_panel(mut a: App) {
         let y = m.y + (z.area.z0 + z.area.z1 + 128.0) / 256.0 * s
         // Keep clear of the exit badges.
         for e in w.exits { if (m.x + (e.x + 64.0) * k - x).abs() < 60.0 && (m.y + (e.z + 64.0) * k - y).abs() < 16.0 { y = m.y + (e.z + 64.0) * k + 21.0 } }
-        a.ui.label(HEAD, if small { 10.5 } else { 15.0 }, sim.clampf(x, m.x + 56.0, m.x + s - 56.0), y, z.name, CREAM, 1.0, .Mid)
+        let size: f32 = if small { 10.5 } else { 15.0 }
+        let room = a.ui.width(HEAD, size, z.name) * 0.5 + 6.0
+        a.ui.label(HEAD, size, sim.clampf(x, m.x + room, m.x + s - room), y, z.name, CREAM, 1.0, .Mid)
     }
     for e in w.exits {
         let x = m.x + (e.x + 64.0) * k

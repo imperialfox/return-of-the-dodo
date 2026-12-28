@@ -8,10 +8,10 @@ pub fn dodo_new(lo: u32, hi: u32) -> u64 { std.hot.box_new<App>(App.new((hi.to_u
 @export("dodo_mesh")
 pub fn dodo_mesh(h: u64, id: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    a.mesh = if id < art.M_WORLD { art.model(id) } else {
-        let map = (id - art.M_WORLD) / 50
-        let w = sim.world_of(map)
-        art.world_mesh(w, (id - art.M_WORLD) % 50)
+    if id < art.M_WORLD { a.mesh = art.model(id) } else {
+        let w = a.sheet_of((id - art.M_WORLD) / 50)
+        a.mesh = art.world_mesh(w, (id - art.M_WORLD) % 50)
+        a.atlas.push(move w)
     }
     let n = a.mesh.v.len().to_u32()
     std.hot.box_put<App>(h, move a)

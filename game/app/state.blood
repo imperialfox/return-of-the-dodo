@@ -50,6 +50,8 @@ pub struct App {
     pub scene: art.Scene
     pub mesh: art.Mesh
     pub bytes: Vec<u8>
+    /// The last place that was built only to be looked at, because building one takes a while.
+    pub atlas: Vec<sim.World>
     pub acc: f32
     pub ui: Ui
     pub pad: Pad
@@ -107,12 +109,19 @@ pub struct App {
 
 pub fn App.new(seed: u64) -> App {
     App {
-        sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
+        sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, wiki: Wiki.new(),
         party: [], orders: [], news: [], news_from: 0,
     }
+}
+
+/// Borrow a place for drawing it. Put it back in `atlas` afterwards.
+pub fn App.sheet_of(mut a: App, map: u32) -> sim.World {
+    let kept = a.atlas.try_remove(0)
+    if kept is .Some(w) { if w.map == map { return move w } }
+    sim.world_of(map)
 }
 
 /// Is the world standing still behind a menu?
