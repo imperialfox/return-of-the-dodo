@@ -268,12 +268,18 @@ pub fn bag_fits(defs: [ItemDef], b: [Item], it: Item) -> bool {
     room >= it.n
 }
 
+pub fn among(ids: [u32], id: u32) -> bool {
+    for k in ids { if k == id { return true } }
+    false
+}
+
 /// Sort by kind, then id, merging stacks.
-pub fn bag_sort(defs: [ItemDef], mut b: Vec<Item>) {
+pub fn bag_sort(defs: [ItemDef], mut b: Vec<Item>, first: [u32]) {
     let out = bag(b.len())
-    for id in 1..ITEM_COUNT {
-        for i in 0..b.len() {
-            if b[i].id == id { let _ = bag_add(defs, mut out, b[i]) }
+    for early in [true, false] {
+        for id in 1..ITEM_COUNT {
+            if among(first, id) != early { continue }
+            for i in 0..b.len() { if b[i].id == id { let _ = bag_add(defs, mut out, b[i]) } }
         }
     }
     for i in 0..b.len() { b[i] = out[i] }

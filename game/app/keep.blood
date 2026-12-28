@@ -1,0 +1,92 @@
+/// Not parting with things by mistake: kinds the player keeps, and a short hold before anything dear is sold or dropped.
+namespace app
+
+/// How long a button has to be held before something dear goes, in seconds.
+priv const FIRM: f32 = 0.55
+/// Worth this much to the trader, it is dear.
+priv const DEAR: u32 = 150
+
+/// What is being held down: the control, and for how long. Nothing is control 0.
+@derive(Copy)
+pub struct Grip { pub id: u32, pub t: f32 }
+
+/// The number of the control for a square.
+pub fn App.square(a: App, area: sim.Area, i: u64) -> u32 { 1000 + area_no(area) * 200 + i.to_u32() }
+
+pub fn App.keeps(a: App, id: u32) -> bool { id != 0 && a.set.keep.contains(id) }
+
+/// Keep every one of its kind, or stop. It goes with the settings, so no save changes.
+pub fn App.keep(mut a: App, id: u32) {
+    if id == 0 || a.sim.defs[id.to_u64()].kind == .Quest { return }
+    if a.set.keep.contains(id) { a.set.keep.retain({ k => k != id }) } else { a.set.keep.push(id) }
+    a.asks |= 2
+    a.ui.clicks.push(1)
+}
+
+/// Would the player be sorry? Treasure is there to be sold, but not to be dropped.
+pub fn App.dear(a: App, it: sim.Item, selling: bool) -> bool {
+    let d = it.id.to_u64()
+    if it.id == 0 { return false }
+    if selling && a.sim.defs[d].kind == .Trade { return a.wanted(it.id).len() > 0 }
+    a.keeps(it.id) || it.fit != 0 || a.sim.defs[d].rarity >= 2 || sim.sale_value(a.sim.defs, it) >= DEAR || a.wanted(it.id).len() > 0
+}
+
+pub fn App.no(mut a: App, s: str) {
+    if a.toasts.len() > 0 && a.toasts[a.toasts.len() - 1].text == s { a.toasts.clear() }
+    a.toasts.push(Toast { text: s.clone(), t: 0.0 })
+}
+
+/// Has this been held long enough? `began` is a press on it just now, `down` that it still is. Shows how far it has got.
+priv fn App.held_for(mut a: App, id: u32, b: Box, began: bool, down: bool, what: str) -> bool {
+    if began { a.grip = Grip { id, t: 0.0 } }
+    if a.grip.id != id { return false }
+    if !down {
+        a.grip.id = 0
+        a.no("Hold it down to $what. That one is worth something.")
+        return false
+    }
+    a.grip.t += a.ui.dt
+    a.ui.fill(rect(b.x, b.y, b.w * sim.sat(a.grip.t / FIRM), b.h), CREAM, 0.42, 9.0)
+    if a.grip.t < FIRM { return false }
+    a.grip.id = 0
+    a.ui.grab = 0
+    true
+}
+
+/// A button that has to be held when the thing is dear, and otherwise is like any other.
+pub fn App.firm(mut a: App, id: u32, b: Box, label: str, hex: u32, on: bool, dear: bool, what: str) -> bool {
+    let was = a.ui.grab
+    let hit = a.ui.button(id, b, label, hex, on)
+    if !dear || !on { return hit }
+    let pad = a.ui.dev == .Pad || a.ui.ok
+    let began = if pad { hit } else { a.ui.press && a.ui.grab == id && was != id }
+    let down = if a.ui.firm && a.ui.focus == id { true } else { a.ui.down && a.ui.grab == id }
+    a.held_for(id, b, began, down, what)
+}
+
+/// The quick ways to sell from a square. A controller holds the button on it; a mouse is sent to the one along the bottom.
+pub fn App.sell_from(mut a: App, area: sim.Area, i: u64, id: u32, b: Box, click: bool) {
+    let it = a.sim.at(area, i)
+    if it.id == 0 { return }
+    if a.keeps(it.id) { if click { a.sel = Pick { on: true, area, i }; a.no("You are keeping that. Stop keeping it first.") }; return }
+    if !a.dear(it, true) { if click { let _ = a.sim.sell(area, i) }; return }
+    if a.ui.dev != .Pad { if click { a.sel = Pick { on: true, area, i }; a.no("That one is worth something. Hold the button below to sell it.") }; return }
+    if a.held_for(id, b, click, a.ui.firm && a.ui.focus == id, "sell it") { let _ = a.sim.sell(area, i) }
+}
+
+/// The picture in the card, which is also where a thing is kept. A controller has a button for it.
+pub fn App.keeper(mut a: App, it: sim.Item, r: Box) {
+    a.ui.item(r, it.id, 1.0)
+    if a.sim.defs[it.id.to_u64()].kind == .Quest { return }
+    let on = a.keeps(it.id)
+    let h = if a.ui.dev == .Pad { Hit { hot: false, click: a.ui.mark, alt: false, held: false } } else { a.ui.nub(3370, r) }
+    let small = a.ui.small
+    let size: f32 = if small { 11.0 } else { 13.0 }
+    let word = if a.ui.dev == .Pad { if on { "Kept (RS)" } else { "Keep (RS)" } } else if on { "Kept" } else { "Keep" }
+    let w = a.ui.width(HEAD, size, word) + size + 14.0
+    let q = rect(r.x + r.w * 0.5 - w * 0.5, r.y + r.h - size - 6.0, w, size + 6.0)
+    a.ui.frame(q, INK, 0.86, 7.0, if h.hot { 0xffffff } else if on { GOLD } else { CREAM }, if h.hot || on { 1.0 } else { 0.3 }, 1.2)
+    a.ui.sym(size, q.x + 5.0 + size * 0.5, q.y + q.h * 0.5, S_LOCK, if on { GOLD } else { CREAM }, if on { 1.0 } else { 0.8 })
+    a.ui.text(HEAD, size, q.x + size + 8.0, q.y + q.h * 0.5, word, if on { GOLD } else { CREAM }, 1.0, .Left)
+    if h.click { a.keep(it.id) }
+}

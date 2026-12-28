@@ -194,7 +194,7 @@ priv fn App.counter(mut a: App, s: Stall) {
     a.ui.pane(card, PICKED)
     let im = card.h - 6.0
     let x = card.x + im + 12.0
-    a.ui.item(rect(card.x + 6.0, card.y + 3.0, im, im), it.id, 1.0)
+    a.keeper(it, rect(card.x + 6.0, card.y + 3.0, im, im))
     a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, card.y + card.h * 0.30, a.sim.defs[d].name, ink_of(a.sim.defs[d].rarity), 1.0, .Left)
     let bw: f32 = if small { 112.0 } else { 150.0 }
     let bh: f32 = if small { 42.0 } else { 52.0 }
@@ -205,7 +205,9 @@ priv fn App.counter(mut a: App, s: Stall) {
     let _ = a.ui.para(BODY, if small { 12.5 } else { 15.0 }, x, card.y + card.h * (if small { 0.44 } else { 0.50 }), card.x + card.w - x - 24.0 - bw * (if mend { 2.0 } else { 1.0 }), if why.len() > 0 { why } else { a.stats_of(it) }, if why.len() > 0 { LEAF } else { CREAM }, 1.0)
     let worth = sim.sale_value(a.sim.defs, it)
     let evidence = a.sim.defs[d].kind == .Quest
-    if a.ui.button(131, rect(card.x + card.w - bw - 10.0, by, bw, bh), if evidence { "Evidence" } else { "Sell for $worth" }, GOLD, !evidence) { let _ = a.sim.sell(a.sel.area, a.sel.i); return }
+    let kept = a.keeps(it.id)
+    let dear = a.dear(it, true)
+    if a.firm(131, rect(card.x + card.w - bw - 10.0, by, bw, bh), if evidence { "Evidence" } else if kept { "Kept" } else if dear { "Hold to sell for $worth" } else { "Sell for $worth" }, GOLD, !evidence && !kept, dear, "sell it") { let _ = a.sim.sell(a.sel.area, a.sel.i); return }
     if mend { if a.ui.button(132, rect(card.x + card.w - bw * 2.0 - 18.0, by, bw, bh), "Mend for $fix", LEAF, a.sim.pro.cash >= fix) { let _ = a.sim.repair(a.sel.area, a.sel.i) } }
 }
 

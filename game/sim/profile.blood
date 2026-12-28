@@ -295,9 +295,11 @@ pub fn Sim.take_all(mut s: Sim) {
     for i in 0..n { if s.at(.Cache, i).id != 0 { let _ = s.quick(.Cache, i) } }
 }
 
-pub fn Sim.store_all(mut s: Sim) {
+/// Everything in the pockets goes to the stash, but for the kinds in `keep`.
+pub fn Sim.store_all(mut s: Sim, keep: [u32]) {
     if s.phase != .Base { return }
     for i in 0..s.pro.pack.len() {
+        if among(keep, s.pro.pack[i].id) { continue }
         let rest = bag_add(s.defs, mut s.pro.stash, s.pro.pack[i])
         s.pro.pack[i] = rest
     }
@@ -305,8 +307,9 @@ pub fn Sim.store_all(mut s: Sim) {
     s.dirty = true
 }
 
-pub fn Sim.sort_stash(mut s: Sim) {
-    bag_sort(s.defs, mut s.pro.stash)
+/// The kinds in `keep` come first.
+pub fn Sim.sort_stash(mut s: Sim, keep: [u32]) {
+    bag_sort(s.defs, mut s.pro.stash, keep)
     s.dirty = true
 }
 

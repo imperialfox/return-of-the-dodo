@@ -52,6 +52,9 @@ pub fn Settings.mend(mut s: Settings) {
     s.stick = sim.sat(s.stick)
     s.zone = sim.sat(s.zone)
     s.zoom = sim.clampf(s.zoom, -1.0, 1.0)
+    let some: Vec<u32> = []
+    for k in s.keep { if k > 0 && k < sim.ITEM_COUNT && !some.contains(k) { some.push(k) } }
+    s.keep = some
     // Lists from before the last few actions had keys keep every choice in them. Each new action gets its own key, or the first nobody uses.
     while s.keys.len() >= FIRST_KEYS && s.keys.len() < ACTIONS && whole(s.keys, s.keys.len(), false) {
         let k = HOME_KEYS[s.keys.len()]
@@ -131,6 +134,7 @@ pub fn App.catch_key(mut a: App) {
     a.ui.ok = false
     a.ui.back = false
     a.ui.alt = false
+    a.ui.mark = false
     a.ui.extra = false
     a.ui.page = 0
     a.ui.nav_x = 0
