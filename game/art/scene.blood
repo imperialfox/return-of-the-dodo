@@ -39,6 +39,8 @@ pub struct Scene {
     pub cx: f32, pub cz: f32, pub cy: f32
     pub lead_x: f32, pub lead_z: f32
     pub turn: f32, pub pitch: f32
+    /// 1 indoors, 0 out: how far the treetops before a building part for whoever is in it.
+    indoors: f32
     pub zoom: f32
     /// The player's own zoom on top of it: above 1 shows more.
     pub wide: f32
@@ -71,6 +73,8 @@ pub struct Scene {
     /// How far each locked door has swung, 0 shut to 1 open.
     pub doors: Vec<f32>
     pub light_flash: f32
+    /// Lightning, gunfire and hits glow instead of flashing.
+    pub calm: bool
     pub rng: sim.Rng
     pub bits: Vec<Bit>
     pub flashes: Vec<Lamp>
@@ -89,15 +93,15 @@ pub const RAYS: u64 = 256
 
 pub fn Scene.new() -> Scene {
     Scene {
-        stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0,
+        stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, indoors: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
+        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, calm: false,
         rng: sim.Rng.new(77), bits: [], flashes: [],
         inst: [], runs: [], dust: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS, 99.0),
     }
 }
 
 pub fn Scene.draw(mut c: Scene, mesh: u32, m: M, k: Look, shadow: bool) {
-    let v: [f32; 20] = [m.ax, m.bx, m.cx, m.x, m.ay, m.by, m.cy, m.y, m.az, m.bz, m.cz, m.z, k.r, k.g, k.b, k.flash, k.fade, k.cut, k.seed, k.glow]
+    let v: [f32; 20] = [m.ax, m.bx, m.cx, m.x, m.ay, m.by, m.cy, m.y, m.az, m.bz, m.cz, m.z, k.r, k.g, k.b, if c.calm { k.flash * 0.35 } else { k.flash }, k.fade, k.cut, k.seed, k.glow]
     let first = (c.inst.len() / INST).to_u32()
     for q in v { c.inst.push(q) }
     let n = c.runs.len()
@@ -310,7 +314,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     let (gr, gg, gb): (f32, f32, f32) = if home { (0.13, 0.09, 0.06) } else if s.hour == 2 { (0.30, 0.18, 0.13) } else { (0.36, 0.29, 0.18) }
     let sun = 1.0 - storm * 0.80
     let gloom = 1.0 - storm * 0.42
-    let bolt = c.light_flash
+    let bolt = if c.calm { c.light_flash * 0.12 } else { c.light_flash }
     // Showers grey the light, and the ground stays wet between them. Mist takes the sun and lends the sky its brightness.
     let shower = sim.sat(s.rain() - storm)
     let mist = s.mist()
@@ -359,10 +363,35 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     for i in 0..44u64 { c.frame[32 + i] = rest[i] }
     c.frame[76] = st
     c.frame[77] = ct
+    c.frame[78] = if c.indoors > 0.02 { c.indoors * 0.62 } else { 0.0 }
     c.frame[80] = sn
     c.frame[81] = cs
     c.frame[82] = mist
     c.frame[83] = s.world.map.to_f32()
+}
+
+/// Whoever the dodo can see, the player can see: trees and roofs thin out in front of the three nearest animals in sight, as they do in front of the dodo.
+priv fn Scene.gaps(mut c: Scene, s: sim.Sim, alpha: f32, px: f32, pz: f32) {
+    let near: [f32; 3] = [30.0, 30.0, 30.0]
+    let who: [i32; 3] = [-1, -1, -1]
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].shown < 0.05 || s.mobs[i].mood == .Dead { continue }
+        let d = sim.dist(s.mobs[i].x, s.mobs[i].z, px, pz)
+        let j = i.to_i32()
+        for k in 0..3u64 { if d < near[k] { let (d2, j2) = (near[k], who[k]); near[k] = d; who[k] = j; d = d2; j = j2 } }
+    }
+    for k in 0..3u64 {
+        let o = 84 + k * 4
+        if who[k] < 0 { c.frame[o + 2] = 0.0; continue }
+        let i = who[k].to_u64()
+        let x = sim.mix(s.mobs[i].px, s.mobs[i].x, alpha)
+        let z = sim.mix(s.mobs[i].pz, s.mobs[i].z, alpha)
+        let (nx, ny, nw) = c.project(x, s.world.y(x, z) + 0.7, z)
+        c.frame[o] = nx
+        c.frame[o + 1] = ny
+        c.frame[o + 2] = 0.19 * sim.sat(s.mobs[i].shown)
+        c.frame[o + 3] = nw
+    }
 }
 
 /// What the dodo can see from here: distance to the first tall thing in 256 directions.
@@ -393,10 +422,12 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.face = sim.wrap_pi(c.face_from + sim.wrap_pi(c.face_to - c.face_from) * alpha)
     c.follow(px, py, pz, lx, lz, s.me.ads, dt)
     c.lens(s, px, py, pz)
+    c.gaps(s, alpha, px, pz)
     c.sweep(s.world, px, pz, s.phase == .Raid)
 
     // Buildings: step inside one and its top comes off.
     let here = s.world.inside(px, pz)
+    c.indoors = sim.mix(c.indoors, if here >= 0 { 1.0 } else { 0.0 }, sim.ease(6.0, dt))
     let base: u32 = M_WORLD + s.world.map * 50
     for i in 0..s.world.buildings.len() {
         let b = s.world.buildings[i]
@@ -468,7 +499,8 @@ priv fn Scene.shine(mut c: Scene, px: f32, pz: f32, home: bool, power: f32) {
     for f in c.flashes {
         if left > 0 && f.life > 0.0 {
             left -= 1
-            for v in [f.x, f.y, f.z, f.reach, f.r * f.life, f.g * f.life, f.b * f.life, 0.0f32] { c.lights.push(v) }
+            let life = if c.calm { f.life * 0.25 } else { f.life }
+            for v in [f.x, f.y, f.z, f.reach, f.r * life, f.g * life, f.b * life, 0.0f32] { c.lights.push(v) }
         }
     }
     let near: f32 = 0.0

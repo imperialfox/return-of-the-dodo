@@ -1,0 +1,80 @@
+/// Kits: nothing may be lost or made in changing clothes.
+namespace sim
+
+priv fn count_all(s: Sim, id: u32) -> u32 { bag_count(s.pro.stash, id) + bag_count(s.pro.pack, id) + bag_count(s.pro.worn, id) }
+
+priv fn dressed() -> Sim {
+    let s = Sim.new(4)
+    for i in 0..s.pro.worn.len() { s.pro.worn[i] = EMPTY }
+    s.pro.worn[0] = loaded(G_CARB, 0.8).with_part(FIT_MUZZLE, K_COB)
+    s.pro.worn[4] = item(P_SATCH, 1)
+    s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
+    s.pro.pack[0] = item(A_HEAVY, 40)
+    s.pro.pack[1] = item(A_HEAVY, 25)
+    s.pro.pack[2] = item(M_BAND, 3)
+    s
+}
+
+test "a kit comes back out of the stash as it was" {
+    let s = dressed()
+    let k = s.kit_now()
+    assert whole_kit(k)
+    s.pro.stash = bag(30)
+    s.pro.stash[3] = loaded(G_CARB, 1.0)
+    for i in 0..5u64 { let _ = bag_add(s.defs, mut s.pro.stash, s.pro.worn[i]); s.pro.worn[i] = EMPTY }
+    for i in 0..s.pro.pack.len() { let _ = bag_add(s.defs, mut s.pro.stash, s.pro.pack[i]) }
+    s.pro.pack = bag(8)
+    s.pro.pack[0] = item(T_DUCAT, 2)
+    let got = s.wear_kit(k, [])
+    assert got is .Some(short) && short.len() == 0
+    // The one with the cob on it, though the other is sounder.
+    assert s.pro.worn[0].part(FIT_MUZZLE) == K_COB && s.pro.worn[4].id == P_SATCH && s.pro.pack.len() == 14
+    assert bag_count(s.pro.pack, A_HEAVY) == 65 && bag_count(s.pro.pack, M_BAND) == 3
+    assert bag_count(s.pro.pack, T_DUCAT) == 0 && bag_count(s.pro.stash, T_DUCAT) == 2 && count_all(s, G_CARB) == 2
+}
+
+test "what is missing is said, and what is kept stays" {
+    let s = dressed()
+    let k = s.kit_now()
+    s.pro.stash = bag(30)
+    s.pro.pack[0] = EMPTY
+    s.pro.pack[2] = item(M_RUM, 1)
+    let got = s.wear_kit(k, [M_RUM])
+    assert got is .Some(short) && short.len() == 2 && short[0] == (A_HEAVY, 40) && short[1] == (M_BAND, 3)
+    assert bag_count(s.pro.pack, M_RUM) == 1 && bag_count(s.pro.pack, A_HEAVY) == 25
+}
+
+test "with no room for the rest nothing moves" {
+    let s = dressed()
+    let empty: Vec<u32> = [5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    s.pro.stash = bag(2)
+    s.pro.stash[0] = item(V_TIN, 1)
+    let before = s.kit_now()
+    assert s.wear_kit(empty, []) is .None
+    assert s.kit_now() == before && count_all(s, V_TIN) == 1
+}
+
+test "changing kits at random neither loses nor makes anything" {
+    let r = Rng.new(9)
+    let s = dressed()
+    s.pro.stash = bag(60)
+    for i in 0..40u64 { let id = 1 + r.pick(ITEM_COUNT.to_u64() - 1).to_u32(); s.pro.stash[i] = if is_gun(id) { loaded(id, r.f()) } else { item(id, 1 + r.pick(s.defs[id.to_u64()].stack.to_u64()).to_u32()) } }
+    let kits: Vec<Vec<u32>> = [s.kit_now(), [5, G_SHOT, 0, G_PISTOL, 0, V_CANE, 0, H_POT, 0, P_FRAME, 0, A_SHELL, 24, G_SMG, 1], [5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]
+    let had: Vec<u32> = []
+    for id in 1..ITEM_COUNT { had.push(count_all(s, id)) }
+    for i in 0..60u32 {
+        let k = kits[r.pick(3)].clone()
+        let _ = s.wear_kit(k, if r.chance(0.3) { [M_BAND, A_HEAVY] } else { [0, 0] })
+        for id in 1..ITEM_COUNT { assert count_all(s, id) == had[(id - 1).to_u64()] }
+        assert s.pro.pack.len() == pack_slots(s.defs, s.pro.worn)
+    }
+}
+
+test "nonsense is no kit" {
+    assert !whole_kit([5]) && !whole_kit([0]) && !whole_kit([1, 9999, 0]) && !whole_kit([1, 1, 0, 11]) && !whole_kit([1, 1, 0, 11, 0]) && whole_kit([1, 1, 0, 11, 2])
+}
+
+test "errands know their place" {
+    let t = errand_table()
+    assert errand_at(t[4], 0) && !errand_at(t[4], HIGH) && errand_at(t[9], HIGH) && !errand_at(t[9], 0) && errand_at(t[7], 0) && !errand_at(t[7], HIGH) && !errand_at(t[3], 0) && errand_at(t[2], HIGH)
+}

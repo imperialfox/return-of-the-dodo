@@ -1,0 +1,88 @@
+/// Walking over small change, and the shopping list.
+namespace sim
+
+priv fn out_there() -> Sim {
+    let s = Sim.new(5)
+    s.deploy(5)
+    s.mobs.clear()
+    s.caches.clear()
+    s.me.x = -20.0
+    s.me.z = 30.0
+    s
+}
+
+priv fn pile(kind: u32, breed: u32, move items: Vec<Item>) -> Cache { Cache { kind, x: -20.0, z: 30.4, yaw: 0.0, items: move items, known: 0, search: 0.0, breed } }
+
+test "rupees and scrap are picked up by walking over them, and nothing else is" {
+    let s = out_there()
+    let cash = s.pro.cash
+    s.caches.push(pile(5, 0, [item(CASH, 12), item(X_TIN, 2), item(M_BAND, 1)]))
+    s.tick(idle_intent())
+    assert s.pro.cash == cash + 12
+    assert s.tally.cash == 12
+    assert bag_count(s.pro.pack, X_TIN) == 2
+    assert s.caches[0].items[2].id == M_BAND && s.caches[0].items[0].id == 0 && s.caches[0].items[1].id == 0
+}
+
+test "what a dodo puts down stays down, and crates are left to be searched" {
+    let s = out_there()
+    s.pro.pack[0] = item(X_TIN, 3)
+    assert s.drop(.Pack, 0)
+    for _k in 0..30 { s.tick(idle_intent()) }
+    assert bag_count(s.pro.pack, X_TIN) == 0
+    s.caches.clear()
+    s.caches.push(pile(0, 0, [item(CASH, 12)]))
+    s.caches.push(pile(6, 0, [item(X_TIN, 1)]))
+    s.tick(idle_intent())
+    assert s.caches[0].items[0].id == CASH && s.caches[1].items[0].id == X_TIN
+}
+
+test "scrap never takes the last pocket or makes a dodo heavy" {
+    let s = out_there()
+    for i in 1..s.pro.pack.len() { s.pro.pack[i] = item(M_BAND, 5) }
+    s.pro.pack[0] = EMPTY
+    s.caches.push(pile(5, 0, [item(X_TIN, 1), item(CASH, 3)]))
+    s.tick(idle_intent())
+    assert s.pro.pack[0].id == 0 && s.caches[0].items[0].id == X_TIN
+    assert s.caches[0].items[1].id == 0
+    for i in 0..s.pro.pack.len() { s.pro.pack[i] = EMPTY }
+    // Just under heavy: one more gear would tip it.
+    while (s.weight() + 1.6) / CARRY <= 0.75 { let _ = bag_add(s.defs, mut s.pro.pack, item(X_GEAR, 1)) }
+    let had = bag_count(s.pro.pack, X_GEAR)
+    s.caches[0].items[0] = item(X_GEAR, 1)
+    s.tick(idle_intent())
+    assert bag_count(s.pro.pack, X_GEAR) == had && s.caches[0].items[0].id == X_GEAR
+}
+
+priv fn asked(list: [Want], id: u32) -> u32 {
+    for w in list { if w.id == id { return w.need } }
+    0
+}
+
+test "the shopping list adds up what asks for a thing and leaves out what there is enough of" {
+    let s = Sim.new(5)
+    let before = asked(s.shopping(), X_TIN)
+    assert before > 0
+    let _ = s.gift(item(X_TIN, 1))
+    for w in s.shopping() { if w.id == X_TIN { assert w.have == 1 && w.need == before } }
+    while s.owned(X_TIN) < before { let _ = s.gift(item(X_TIN, 1)) }
+    assert asked(s.shopping(), X_TIN) == 0
+}
+
+test "what came home is what was not there before, dearest first" {
+    let defs = item_table()
+    let got = gained(defs, [X_TIN, 2, G_PISTOL, 1], [G_PISTOL, 1, X_TIN, 5, T_DUCAT, 1, M_BAND, 1])
+    assert got.len() == 3
+    assert got[0].0 == T_DUCAT && got[1] == (X_TIN, 3) && got[2].0 == M_BAND
+}
+
+test "a mark is an order that comes out as an event where it was asked for" {
+    let s = out_there()
+    let .Some(o) = order_of(point_out(-12.3, 40.1).word()) else { assert false; return }
+    assert o == point_out(-12.3, 40.1)
+    s.events.clear()
+    assert s.obey(o)
+    assert s.events.len() == 1 && s.events[0].kind == .Mark
+    assert dist(s.events[0].x, s.events[0].z, -12.3, 40.1) < 0.5
+    assert order_of(point_out(900.0, -900.0).word()) is .Some(_)
+}

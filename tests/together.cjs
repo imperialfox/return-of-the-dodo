@@ -1,7 +1,7 @@
 // Two copies of the game in one raid, each played with real keys and mouse, with slow post between them.
 // The post here is this script. What carries it between real players is not tested.
 // node tests/together.cjs [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open } = require('./driver.cjs');
+const { open, words } = require('./driver.cjs');
 const out = process.argv.slice(2).find((a) => a !== 'highlands') || '/tmp', LATE = 9;
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  together: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
@@ -62,6 +62,12 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  togeth
   const held = await read(one);
   check(held.screen === 9 && held.t > later.t + 0.3, 'nor for the pause menu', held);
   await one.page.keyboard.press('Escape'); await pass(120);
+  // A flag one of them puts down, and takes away again.
+  const flags = async (g) => new Set((await words(g.page)).filter((w) => /^\d+ m$/.test(w.s)).map((w) => w.s)).size, before = await flags(two);
+  await one.page.mouse.move(900, 360); await pass(20); await one.page.keyboard.press('n'); await pass(40);
+  check(await flags(two) > before, 'a flag is seen by the other player', [before, await flags(two)]); await two.shot(`${out}/together_flag.jpg`);
+  await one.page.keyboard.press('n'); await pass(40);
+  check(await flags(two) === before, 'and is gone when it is taken away', [before, await flags(two)]);
   const n = agree();
   check(n > 3, 'both copies have the same raid at every full second', n);
 

@@ -13,7 +13,7 @@ layout(std140) uniform Frame {
   vec4 uFog;      // rgb, camera distance
   vec4 uHole;     // player on screen xy, radius, depth
   vec4 uMisc;     // player velocity xz, shadow half width, lens
-  vec4 uTurn; /* sin and cos of the camera's turn */ vec4 uTiltK; /* tilt 2, mist, map */ vec4 uPad2; vec4 uPad3; vec4 uPad4;
+  vec4 uTurn; /* sin and cos of the camera's turn, how wide treetops part round a dodo indoors */ vec4 uTiltK; /* tilt 2, mist, map */ vec4 uGaps[3]; // the same as uHole for three animals in sight
 };`;
 
 const LIGHT = `
@@ -142,9 +142,15 @@ void main() {
   float keep = vF.x;
   if (vF.y > 0.0) {
     vec4 q = uView * vec4(vP, 1.0);
-    vec2 d = (q.xy / q.w - uHole.xy) * vec2(uMisc.w / length(vec3(uView[0][0], uView[1][0], uView[2][0])), 1.0);
-    float open = smoothstep(uHole.z * 1.5, uHole.z * 0.7, length(d));
-    keep *= 1.0 - open * 0.93 * step(q.w, uHole.w - 0.7) * step(uMe.y + 0.9, vP.y);
+    vec2 at = q.xy / q.w, wide = vec2(uMisc.w / length(vec3(uView[0][0], uView[1][0], uView[2][0])), 1.0);
+    float open = 0.0;
+    for (int i = 0; i < 4; i++) {
+      vec4 h = i > 0 ? uGaps[i - 1] : uHole;
+      if (h.z > 0.0) open = max(open, smoothstep(h.z * 1.5, h.z * 0.7, length((at - h.xy) * wide)) * step(q.w, h.w - 0.7));
+    }
+    open *= step(uMe.y + 0.9, vP.y);
+    if (uTurn.z > 0.0) open = max(open, smoothstep(uTurn.z * 1.4, uTurn.z * 0.8, length((at - uHole.xy) * wide)) * step(q.w, uHole.w - 0.7) * smoothstep(2.5, 3.0, vP.y - uMe.y));
+    keep *= 1.0 - open * 0.93;
   }
   if (keep < 0.995 && keep <= ign) discard;
   vec3 n = normalize(vN);
@@ -542,7 +548,8 @@ void main() {
   } else if (k < 4.5) {                 // triangle pointing up, turned clockwise by y
     vec2 p = vL / vR.xy; float d = max(p.y - 1.0, abs(p.x) * 0.9 - p.y * 0.5 - 0.5); c.a *= smoothstep(0.08, -0.08, d);
   } else if (k < 5.5) {                 // the map, turned by z
-    float s = sin(vF.z), q = cos(vF.z); vec4 t = texture(uMap, clamp(vec2(vT.x * q + vT.y * s, vT.y * q - vT.x * s) + 0.5, 0.002, 0.998));
+    float s = sin(vF.z), q = cos(vF.z); vec2 m = vec2(vT.x * q + vT.y * s, vT.y * q - vT.x * s); vec4 t = texture(uMap, clamp(m + 0.5, 0.002, 0.998));
+    t.rgb = mix(t.rgb, vec3(0.055, 0.115, 0.115), smoothstep(0.490, 0.498, max(abs(m.x), abs(m.y)))); // past the edge of the sheet
     c = vec4(t.rgb * c.rgb, t.a * c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y))); }
   if (c.a < 0.003) discard;
   o = vec4(c.rgb * c.a, c.a);

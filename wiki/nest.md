@@ -3,6 +3,20 @@
 
 Your cellar, and what is left of your ship. Nothing can hurt you here, and time stands still outside.
 
+## Up the hatch
+<!-- also: hatch kit kits loadout loadouts preset presets outfit set aside equip quickly prepare pack ready warnings fix trip menu -->
+
+The hatch is where a trip starts. Pick the place and how rough it is. The small map shows the ways out, your remains if they are there, and the bosses you have seen or been told about; press it for the large one. Beside it are the errands you can get on with in that place.
+
+Whatever you may have forgotten is listed under what you are wearing, and most of it can be put right with one press: taking a gun, packing rounds or bandages from the stash, buying them if you have none, unpacking what you do not need, or going where your remains are.
+
+**Kits** save packing by hand. Dress and pack the way you like, press "Set aside" and choose Kit 1, 2 or 3. Later, pressing that kit puts it all on again from your stash and puts the rest away. It says what is short. Anything you [keep](items.md) stays in your pockets if there is room.
+
+## Insurance
+<!-- also: insure insured cover policy get gear back after death lose nothing worn post premium cost -->
+
+Beside "Go up" is "Insure", with its price: about a quarter of what the trader would give for the things you wear. It is paid as you leave. If you go extinct, your guns, vest, hat and bag come back by post at 60 % of the condition they had, unloaded. Your pockets are not covered: they stay where you fell, and so do parts and rounds you were only carrying. Come home and the money is spent anyway, as with any insurance. It stays on for the next trip until you press it again.
+
 ## The stash
 <!-- also: chest storage store box keep items space -->
 
@@ -11,7 +25,7 @@ Everything in it is safe for good. "Store pockets" empties your pockets into it.
 ## The trader
 <!-- also: shop buy sell merchant vendor store tortoise cylindraspis prices -->
 
-Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear each time you come home alive. The trader pays 55 % of an item's price, and less when it is worn.
+Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear each time you come home alive. The trader pays 55 % of an item's price, and less when it is worn. "Same again" buys everything you bought on your last visit in one press.
 
 <!-- table: wares -->
 | For sale | How many | Price | When |

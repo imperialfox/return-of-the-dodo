@@ -1,0 +1,121 @@
+/// Finding the way together: a mark each dodo can put down, and a quiet compass round the edge of the picture.
+///
+/// A mark is never kept by the rules. It travels as an order and comes out as an event, so everyone in the raid hears of it
+/// at the same tick, and each screen remembers what it heard until the trip is over.
+namespace app
+
+/// Whose it is, where, and how long it has been there.
+@derive(Copy)
+pub struct Flag { pub who: u64, pub x: f32, pub z: f32, pub t: f32 }
+
+/// Pressing this near to a mark takes it away again.
+priv const UNMARK: f32 = 2.5
+/// Seconds for which a new one draws the eye.
+priv const FRESH: f32 = 4.0
+
+/// Put a mark there, or take it away if it is there already.
+pub fn App.mark_at(mut a: App, x: f32, z: f32) {
+    if a.sim.phase != .Raid || a.watching() { return }
+    a.tell(sim.point_out(x, z))
+    a.ui.clicks.push(1)
+}
+
+/// Word of a mark, one's own or a friend's.
+pub fn App.marked(mut a: App, e: sim.Event) {
+    let was = a.marks.len()
+    let near = false
+    for m in a.marks { if m.who == e.who && sim.dist(m.x, m.z, e.x, e.z) < UNMARK { near = true } }
+    a.marks.retain({ m => m.who != e.who })
+    if near && was > 0 { return }
+    a.marks.push(Flag { who: e.who, x: e.x, z: e.z, t: 0.0 })
+}
+
+priv fn App.coat(a: App, who: u64) -> u32 { if a.together() && who < COATS.len() { COATS[who] } else { GOLD } }
+
+/// How many metres a map shows from side to side: the whole place, turned to match the picture, and a little sea.
+priv const SHOWN: f32 = 150.0
+
+/// A map on the screen. It is turned as the camera is, so what lies up the picture lies up the map.
+@derive(Copy)
+pub struct Chart { pub m: Box, pub turn: f32 }
+
+/// Where a place in the world lies on it.
+pub fn Chart.at(c: Chart, x: f32, z: f32) -> (f32, f32) {
+    let (sx, sy) = art.screen_way(c.turn, x, z)
+    (c.m.x + (sx / SHOWN + 0.5) * c.m.w, c.m.y + (sy / SHOWN + 0.5) * c.m.h)
+}
+
+/// The place in the world under a point of it.
+pub fn Chart.under(c: Chart, x: f32, y: f32) -> (f32, f32) { art.world_way(c.turn, ((x - c.m.x) / c.m.w - 0.5) * SHOWN, ((y - c.m.y) / c.m.h - 0.5) * SHOWN) }
+
+/// Draw the map of the place in question in `m`.
+pub fn App.chart_up(mut a: App, m: Box, al: f32) -> Chart {
+    a.ui.chart(m, a.scene.turn, SHOWN, al)
+    Chart { m, turn: a.scene.turn }
+}
+
+/// Marks on a map.
+pub fn App.marks_on(mut a: App, c: Chart) {
+    for q in a.marks {
+        let (x, y) = c.at(q.x, q.z)
+        a.ui.fill(rect(x - 12.0, y - 21.0, 24.0, 24.0), INK, 0.88, 12.0)
+        a.ui.sym(17.0, x, y - 9.0, S_FLAG, a.coat(q.who), 1.0)
+    }
+}
+
+/// Where the line from the dodo to something off the picture crosses an oval that keeps clear of the corners and the thumbs.
+priv fn App.rim(a: App, x: f32, y: f32) -> (f32, f32, bool) {
+    let (cx, cy) = (a.ui.w * 0.5, a.ui.h * 0.5)
+    let (rx, ry) = (a.ui.w * (if a.ui.small || a.ui.dev == .Touch { 0.21 } else { 0.38 }), a.ui.h * (if a.ui.small { 0.33 } else { 0.38 }))
+    let (dx, dy) = ((x - cx) / rx, (y - cy) / ry)
+    let l = (dx * dx + dy * dy).sqrt()
+    if l <= 1.0 { return (x, y, false) }
+    (cx + dx / l * rx, cy + dy / l * ry, true)
+}
+
+/// A small round sign with a point on the side where the thing lies.
+priv fn App.sign(mut a: App, x: f32, y: f32, tx: f32, ty: f32, sym: u32, hex: u32, al: f32) {
+    let (dx, dy) = (tx - x, ty - y)
+    let l = sim.maxf((dx * dx + dy * dy).sqrt(), 1.0)
+    let r: f32 = if a.ui.small { 11.0 } else { 13.0 }
+    a.ui.tri(x + dx / l * (r + 5.0), y + dy / l * (r + 5.0), 7.0, sim.PI - (dx / l).atan2(dy / l), hex, al)
+    a.ui.fill(rect(x - r, y - r, r * 2.0, r * 2.0), INK, 0.8 * al, r)
+    a.ui.sym(r * 1.3, x, y, sym, hex, al)
+}
+
+/// Marks where they stand, or at the rim; and at the rim the ways out and the dodo's own remains. How far away a way out is stays for the map and the gentle setting to tell.
+pub fn App.compass(mut a: App) {
+    let list = a.marks.clone()
+    for q in list {
+        let d = sim.dist(q.x, q.z, a.sim.me.x, a.sim.me.z)
+        let (x, y, _w) = a.place(q.x, a.sim.world.y(q.x, q.z) + 0.2, q.z)
+        let (px, py, off) = a.rim(x, y)
+        let hex = a.coat(q.who)
+        let m = d.to_u32()
+        let fresh = 1.0 - sim.smooth(FRESH - 1.0, FRESH, q.t)
+        if off { a.sign(px, py, x, y, S_FLAG, hex, 1.0) } else {
+            py -= 16.0
+            a.ui.fill(rect(x - 14.0, y - 30.0, 28.0, 28.0), INK, 0.72, 14.0)
+            a.ui.sym(19.0, x, y - 16.0, S_FLAG, hex, 1.0)
+        }
+        if fresh > 0.0 { let beat = 0.5 + 0.5 * (q.t * 7.0).sin(); a.ui.arc(px, py, 18.0 + beat * 7.0, 2.5, 0.0, 1.0, hex, fresh * (1.0 - beat * 0.6)) }
+        if d > 3.0 { a.ui.label(BODY, 13.0, px, py + 23.0, "${m} m", CREAM, 0.95, .Mid) }
+    }
+    if a.set.compass == 0 { return }
+    let told = a.sim.pro.level == 0
+    let near = a.near_exit()
+    for i in 0..a.sim.world.exits.len() {
+        let e = a.sim.world.exits[i]
+        // Those already have an arrow or a sign with the distance on it.
+        if told || i.to_i32() == near || e.kind == 0 && a.sim.boat < 900.0 { continue }
+        let (x, y, _w) = a.place(e.x, 0.6, e.z)
+        let (px, py, off) = a.rim(x, y)
+        if off { a.sign(px, py, x, y, S_EXIT, LEAF, 0.72) }
+    }
+    for i in 0..a.sim.caches.len() {
+        if a.sim.caches[i].kind != 6 { continue }
+        let (x, y, _w) = a.place(a.sim.caches[i].x, 0.6, a.sim.caches[i].z)
+        let (px, py, off) = a.rim(x, y)
+        if off { a.sign(px, py, x, y, S_SKULL, 0xffb09e, 0.85) }
+    }
+}

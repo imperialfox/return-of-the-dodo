@@ -25,6 +25,18 @@ Sounds, music, and wind and sea each have their own level in Settings. If your c
 
 Picture quality adjusts itself unless you fix it on High or Low. There is no limit on the frame rate: the game draws as often as your screen and browser allow. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
 
+## Easier to see
+<!-- also: accessibility colourblind colorblind color colour blind red green blue yellow tritan deutan protan font text bigger larger small print read letters flash flashing lights epilepsy photosensitive lightning strobe damage numbers hide off -->
+
+A button at the top of Settings.
+
+- **Colours**: green, gold and red mean fine, look here and trouble all over the game. If two of them look alike to you, choose which pair, and others stand in. How rare a thing is gets the same care.
+- **Small print**: the smallest words grow most, in every menu and over the world. To make everything larger, use "Interface size" on the first page.
+- **Lightning and gunfire**: let them glow softly instead of flashing.
+- **Damage numbers** and the **signs to the ways out** can be turned off here.
+
+If your device asks for less motion, the game starts with camera shake off and soft light.
+
 ## The live readout
 <!-- also: show fps counter frame rate ping latency monitor overlay -->
 
@@ -45,7 +57,7 @@ Also only in its owner's copy: a "Trips and saves" button on the title screen an
 - **What it adds up to**: what gets you, where, and which gun does the work.
 
 ## Aim assist
-<!-- also: aiming help controller touch auto aim lock on nearest enemy target -->
+<!-- also: aiming help controller touch auto aim lock lockon locking snap on nearest enemy target -->
 
 On a controller your aim slows and leans near an enemy you can see. On touch it is drawn a little towards them. Turn it down or off in Settings. The mouse never has it.
 
@@ -68,8 +80,8 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 - "Leave" in "Play together" takes you back to your own Nest. So does going up the hatch alone.
 
 ## The test room
-<!-- also: practice god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->
+<!-- also: practice restart reset god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->
 
-Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss or a Tracker, sets the weather and the light, and slows time down or stops it. The switch "Unlimited ammo" at the top of the menu keeps every gun full: no reloading, no wear. Nothing leaves with you, and your real game waits untouched.
+Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss or a Tracker, sets the weather and the light, and slows time down or stops it. The switch "Unlimited ammo" at the top of the menu keeps every gun full: no reloading, no wear. "Start again" in the pause menu puts everyone back where they were and mends you, with the same gear in hand. Nothing leaves with you, and your real game waits untouched.
 
 See also: [Controls](controls.md), [First trip](first-trip.md)
