@@ -25,7 +25,7 @@ Up the hatch, choose "Lost property" in place of "Your own things" and you go ou
 The museum does not count these trips. Errands do not get on, nothing is proven, and the trader brings out no new goods. Remains you left behind earlier stay where they are, for a trip of your own. The box is good for one trip, and fills up again while you are out in your own things for at least a minute and a half. You go alone.
 
 ## The stash
-<!-- also: chest storage store box keep items space fill my magazines magazine load guns -->
+<!-- also: chest storage store box keep items space fill top up my magazines magazine load guns -->
 
 Everything in it is safe for good. "Store pockets" empties your pockets into it. It has 30 places to begin with. "Fill guns" loads the guns you wear, from the stash first, each with the rounds already in it.
 

@@ -97,7 +97,7 @@ Move with the left stick and aim with the right. If the aim is too quick or drif
 Turn the phone sideways. Your left thumb moves the dodo, and pushing further makes it run. Your right thumb aims, and pushing past the red ring fires. The other buttons sit around your right thumb. Left-handed players can swap the sides in Settings.
 
 ## Pausing
-<!-- also: pause stop break menu esc escape wait time -->
+<!-- also: pause stop break menu esc escape wait time walk move while inventory open -->
 
 Esc, Menu on a controller, or the pause button at the top right of a touch screen opens the pause menu, and the trip stands still. It does not wait while you are in your pockets, searching a crate or looking at the map.
 

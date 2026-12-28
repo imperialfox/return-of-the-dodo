@@ -14,9 +14,9 @@ Steady your aim and stand still: both make your shots much tighter. Each shot ki
 Low cover, such as sandbags and crates, stops most shots. Stand right against it and you can shoot over it. Walls stop everything.
 
 ## Dodging
-<!-- also: roll dash avoid evade invincible -->
+<!-- also: roll dash avoid evade invincible block blocking parry guard -->
 
-A dodge costs 24 wind and nothing can hurt you for the first quarter of a second. It also interrupts reloading and mending. You cannot dodge when overloaded.
+A dodge costs 24 wind and nothing can hurt you for the first quarter of a second. It also interrupts reloading and mending. You cannot dodge when overloaded. There is no way to block a blow, so dodging and cover are what you have.
 
 ## Pecking
 <!-- also: beak stab assassinate backstab takedown silent kill -->
@@ -51,9 +51,9 @@ Each trip has two to four of these lying about in boxes. With friends, they hurt
 You start with 100 health, and a better nest raises it. A hard hit can leave you bleeding for up to 14 seconds. Health does not come back by itself on a trip unless you have [eaten](items.md), so press Mend: it picks a bandage or a poultice, whichever suits. You are slow while mending, and firing or being hit hard stops it. Going home heals you completely.
 
 ## Wind
-<!-- also: stamina breath energy tired run sprint -->
+<!-- also: stamina breath energy tired run sprint cant run stopped running exhausted -->
 
-The blue bar is your wind. Running and dodging use it, and it comes back in a few seconds when you stop. A rum tonic fills it at once, and [tea or a coconut](items.md) makes it last.
+The blue bar is your wind. Running and dodging use it, and it comes back in a few seconds when you stop. Run until it is empty and you have to walk until a fifth of the bar is back, so stop a little before. A rum tonic fills it at once, and [tea or a coconut](items.md) makes it last.
 
 ## Tough enemies
 <!-- also: armour penetrate pierce bullets do nothing -->
