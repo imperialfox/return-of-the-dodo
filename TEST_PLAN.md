@@ -18,6 +18,8 @@
 | `tests/wiki.cjs` mouse, touch, pad | Its own button on each device, asking, slips, no answer, reading, scrolling, going back, keys staying out of the text box | 2026-12-28 | all pass |
 | `game/app/wiki_tests.blood` | 88 everyday questions each have the right page among the first three answers; every item has a row; old key lists are kept | 2026-12-28 | all pass |
 | `tests/weather.cjs` mouse, touch | The forecast is the weather outside, and each kind looks and sounds different | 2026-12-28 | all pass |
+| `tests/feel.cjs` | The ring stays under the hand, a swipe swaps guns once, presses a little too soon are kept, a flick and click hits the spot | 2026-12-28 | all pass |
+| `tests/stick.cjs` | Aiming with a simulated stick that trembles, drifts and springs back; help lingers on an enemy without jumping; the sliders | 2026-12-28 | all pass, not yet tried on a real controller |
 | `tests/pointer.cjs` | The pointer shows in menus and gives way to the reticle in a raid | 2026-12-28 | all pass |
 | `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |
 | `tests/design.cjs` | At 874 × 402 by touch: every control on every panel is thumb-sized and on the screen, panels close, the map does not stop the raid, the last page fits | 2026-12-28 | all pass |
@@ -27,6 +29,7 @@
 | `tests/together.cjs` | Two pages in one raid with 150 ms between them: they start side by side, your own dodo does not wait, panels do not stop the clock, both copies agree every second, and one leaving frees the other. The post is the script itself | 2026-12-28 | all pass |
 | `tests/highlands.cjs` mouse, touch, pad | The second place is chosen, shown on the map, crossed by its bridge, saved, taken up again and left by the goat track | 2026-12-28 | all pass |
 | `tests/lobby.cjs` | A mouse player and a phone player find each other, set out, agree every second while notes go missing, one gives up while the other plays on, they set out again, and a cut connection leaves each playing alone. The live room is a stand-in | 2026-12-28 | all pass |
+| `tests/spots.cjs <older commit>` | Before and after pictures: about 100 spots (both places, weather, the Nest, every screen on a desktop and a phone, each enemy) photographed in an older version and in this one. Fails when a spot changed that `--expect` did not name | 2026-12-28 | a version against itself: nothing differs; against the update that mended the floating shelves: finds them |
 | `tests/monkey.cjs mouse`, `touch`, `pad` | Random input, watching for traps, broken numbers and saves that will not load. Takes a seed and a number of rounds | 2026-12-28 | all pass |
 | `tests/pace.cjs` | The quality ladder on made-up screens of 30, 60, 120 and 144 Hz: steps down when late, gives the picture back when 120 is out of reach | 2026-12-28 | all pass |
 | `tests/gauge.cjs` | Measuring play and loss of control (stuck, deaf, frozen, keys held or going elsewhere): what is saved, its cost, one write at a time, and that no database, a failing one or a broken gauge leaves the game running | 2026-12-28 | all pass |
@@ -41,3 +44,8 @@ The browser tests use a fixed island seed; set `SEED` to try another. Set `RATE=
 - Leaving by the smuggler's cart in a browser.
 - Installing to the home screen and opening offline.
 - Whether it is fun, fair or clear to someone who did not write it.
+
+## Before and after pictures
+Run `tests/spots.cjs` on merged main before the playable page is updated, with the commit now on that page. Name what was meant to change by the start of its spots: `--expect "highlands, screen hatch"`. Everything else that differs is an accident until someone has looked at its picture in `tests/out/spots`: before on the left, after on the right, boxes round what moved. The pictures stay out of the repository.
+
+Trips come from stored saves with the staff sent away, a set hour and a set clock, so loot, patrols and dice change nothing. The dodo has a spot of its own and is left out of the rest. A new building, screen or enemy should get a spot in the list at the top of the script; one the older version lacks counts as new. It compares averages of 8 by 8 pixels, so it will not see a change of a few pixels, and it says nothing about movement or sound.

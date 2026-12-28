@@ -3,11 +3,14 @@
 /// so nothing else has to know that anything was changed.
 namespace app
 
-pub const ACTIONS: u64 = 19
-pub const ACTION_NAMES: [str; 19] = ["Up", "Left", "Down", "Right", "Run", "Dodge", "Creep", "Peck", "Reload", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map", "First gun", "Second gun", "Wiki"]
-/// W A S D, Shift, Space, C, V, R, T, Q, G, X, F, Tab, M, 1, 2, K.
-pub const HOME_KEYS: [u32; 19] = [22, 0, 18, 3, 40, 36, 2, 21, 17, 19, 16, 6, 23, 5, 37, 12, 27, 28, 10]
+pub const ACTIONS: u64 = 20
+pub const ACTION_NAMES: [str; 20] = ["Up", "Left", "Down", "Right", "Run", "Dodge", "Creep", "Peck", "Reload", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map", "First gun", "Second gun", "Wiki", "Steady"]
+/// W A S D, Shift, Space, C, V, R, T, Q, G, X, F, Tab, M, 1, 2, K, Z.
+pub const HOME_KEYS: [u32; 20] = [22, 0, 18, 3, 40, 36, 2, 21, 17, 19, 16, 6, 23, 5, 37, 12, 27, 28, 10, 25]
 pub const K_WIKI: u32 = 10
+pub const K_STEADY: u32 = 25
+/// The shortest list ever stored, from before the wiki had a key.
+priv const FIRST_KEYS: u64 = 18
 
 pub const BUTTON_ACTIONS: u64 = 15
 pub const BUTTON_NAMES: [str; 15] = ["Steady", "Fire", "Run", "Dodge", "Creep", "Peck", "Reload", "Swap gun", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map"]
@@ -44,9 +47,11 @@ pub fn Settings.mend(mut s: Settings) {
     s.shake = sim.sat(s.shake)
     s.assist = sim.sat(s.assist)
     s.size = sim.sat(s.size)
-    // Lists from before the wiki had a key keep every choice in them. The new action gets its own key, or the first nobody uses.
-    if s.keys.len() == ACTIONS - 1 && whole(s.keys, ACTIONS - 1, false) {
-        let k = K_WIKI
+    s.stick = sim.sat(s.stick)
+    s.zone = sim.sat(s.zone)
+    // Lists from before the last few actions had keys keep every choice in them. Each new action gets its own key, or the first nobody uses.
+    while s.keys.len() >= FIRST_KEYS && s.keys.len() < ACTIONS && whole(s.keys, s.keys.len(), false) {
+        let k = HOME_KEYS[s.keys.len()]
         let next: u32 = 0
         while s.keys.contains(k) || !free_key(k) { k = next; next += 1 }
         s.keys.push(k)
@@ -135,14 +140,22 @@ pub fn App.catch_key(mut a: App) {
 pub fn App.keys_panel(mut a: App) {
     let small = a.ui.small
     let pads = a.ui.dev == .Pad
-    let b = a.sheet(if pads { "Buttons" } else { "Keys" }, 860.0, 620.0, false)
+    let b = a.sheet(if pads { "Controller" } else { "Keys" }, 860.0, 620.0, false)
     let n = if pads { BUTTON_ACTIONS } else { ACTIONS }
     let foot: f32 = if small { 42.0 } else { 50.0 }
     let rows = (n + 1) / 2
-    let rh = sim.minf((b.h - foot - 10.0) / rows.to_f32(), 52.0)
+    // A controller has sticks to tune as well.
+    let sh: f32 = if !pads { 0.0 } else if small { 34.0 } else { 44.0 }
+    if pads {
+        a.set.stick = a.ui.slider(1090, rect(b.x, b.y, b.w, sh - 3.0), "Aiming speed", a.set.stick)
+        a.set.zone = a.ui.slider(1091, rect(b.x, b.y + sh, b.w, sh - 3.0), "Dead zone (raise it if the aim drifts)", a.set.zone)
+        a.set.assist = a.ui.slider(1092, rect(b.x, b.y + sh * 2.0, b.w, sh - 3.0), "Aim assist", a.set.assist)
+    }
+    let top = b.y + sh * 3.0
+    let rh = sim.minf((b.h - foot - 10.0 - sh * 3.0) / rows.to_f32(), 52.0)
     let w = (b.w - 14.0) * 0.5
     for i in 0..n {
-        let r = rect(b.x + (i / rows).to_f32() * (w + 14.0), b.y + (i % rows).to_f32() * rh, w, rh - 4.0)
+        let r = rect(b.x + (i / rows).to_f32() * (w + 14.0), top + (i % rows).to_f32() * rh, w, rh - 4.0)
         let name = if pads { BUTTON_NAMES[i].clone() } else { ACTION_NAMES[i].clone() }
         let waiting = a.catching == i.to_u32() + 1
         let h = a.ui.spot(1100 + i.to_u32(), r)
@@ -158,7 +171,7 @@ pub fn App.keys_panel(mut a: App) {
     let y = b.y + b.h - foot
     a.ui.text(BODY, if small { 13.0 } else { 15.0 }, b.x + 4.0, y + foot * 0.5, if a.catching != 0 { if pads { "Menu leaves it as it was." } else { "Esc leaves it as it was." } } else { "Pick a row, then press what you want there. Two that clash trade places." }, DIM, 1.0, .Left)
     if a.ui.button(1099, rect(b.x + b.w - 200.0, y, 200.0, foot), "As they were", INK2, true) {
-        if pads { a.set.buttons = home_buttons() } else { a.set.keys = home_keys() }
+        if pads { a.set.buttons = home_buttons(); a.set.stick = 0.5; a.set.zone = 0.4; a.set.assist = 0.7 } else { a.set.keys = home_keys() }
         a.asks |= 2
     }
 }

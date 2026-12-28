@@ -1,6 +1,9 @@
 /// The dodo: moving, aiming, shooting, pecking, mending and being hurt.
 namespace sim
 
+/// How fast the dodo turns to face its aim when it is not running, radians a second.
+pub const TURN: f32 = 26.0
+
 /// What is in hand: a gun row, or none for beak only.
 pub fn Sim.held(s: Sim) -> Item { if s.me.slot < 2 { s.pro.worn[s.me.slot.to_u64()] } else { EMPTY } }
 
@@ -86,7 +89,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let settle = if armed { fitted(gun).settle } else { 9.0 }
     s.me.kick = mix(s.me.kick, 0.0, ease(settle, dt))
     s.me.climb = mix(s.me.climb, 0.0, ease(settle, dt))
-    s.me.yaw = if s.me.dodge > 0.0 { turn_to(s.me.yaw, yaw_of(s.me.ddx, s.me.ddz), dt * 22.0) } else { turn_to(s.me.yaw, wrap_pi(yaw + s.me.kick), dt * (if running { 12.0 } else { 26.0 })) }
+    s.me.yaw = if s.me.dodge > 0.0 { turn_to(s.me.yaw, yaw_of(s.me.ddx, s.me.ddz), dt * 22.0) } else { turn_to(s.me.yaw, wrap_pi(yaw + s.me.kick), dt * (if running { 12.0 } else { TURN })) }
     let out = reach * (1.0 + s.me.climb)
     s.me.aim_x = s.me.x + s.me.yaw.sin() * out
     s.me.aim_z = s.me.z + s.me.yaw.cos() * out
