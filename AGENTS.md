@@ -25,6 +25,7 @@
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
 | Gun parts and old saves in a browser | `node tests/parts.cjs mouse`, `touch`, `pad` |
+| Locked rooms in a browser | `node tests/doors.cjs mouse`, `touch`, `pad` |
 | Chosen keys and buttons in a browser | `node tests/keys.cjs mouse`, `pad` |
 | Enemies running away | `node tests/flee.cjs` |
 | Boat, cyclone, boss | `node tests/coast.cjs boat`, `cyclone`, `boss` |

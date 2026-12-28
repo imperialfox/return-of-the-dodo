@@ -287,6 +287,7 @@ pub fn App.stats_of(a: App, it: sim.Item) -> str {
         .Pot => "${POT_BLURBS[d.to_u64()]}, $kg kg, sells for $worth"
         .Fit => "${FIT_BLURBS[(it.id - sim.K_COB).to_u64()]}, $kg kg, sells for $worth"
         .Cash => "Tap to pocket"
+        .Key => "Opens the ${sim.DOOR_NAMES[d.to_u64()]} once, sells for $worth"
         .Quest => "Evidence, $kg kg"
         _ => "$kg kg, sells for $worth"
     }
@@ -674,6 +675,16 @@ priv fn App.map_panel(mut a: App) {
         let y = m.y + (e.z + 64.0) * k
         a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
         a.ui.sym(16.0, x, y, S_EXIT, LEAF, 1.0)
+    }
+    // A key in hand marks its door.
+    for i in 0..w.doors.len() {
+        let id = w.doors[i].key
+        if a.sim.owned(id) + sim.bag_count(a.sim.pro.gizzard, id) == 0 || a.sim.phase == .Raid && a.sim.is_open(i) { continue }
+        let x = m.x + (w.doors[i].x + 64.0) * k
+        let y = m.y + (w.doors[i].z + 64.0) * k
+        a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
+        a.ui.sym(15.0, x, y, S_LOCK, GOLD, 1.0)
+        a.ui.label(HEAD, if small { 10.5 } else { 13.0 }, sim.clampf(x, m.x + 60.0, m.x + s - 60.0), y - 20.0, sim.DOOR_NAMES[i], GOLD, 1.0, .Mid)
     }
     if a.sim.phase == .Raid {
         for c in a.sim.caches { if c.kind == 6 { let x = m.x + (c.x + 64.0) * k; let y = m.y + (c.z + 64.0) * k; a.ui.fill(rect(x - 12.0, y - 12.0, 24.0, 24.0), INK, 0.85, 12.0); a.ui.sym(17.0, x, y, S_SKULL, RED, 1.0) } }

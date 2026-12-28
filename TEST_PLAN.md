@@ -2,12 +2,13 @@
 
 | Suite | What it proves | Last run | Result |
 |---|---|---|---|
-| `blood test game/sim` | 74 rules and property tests, including 12 scripted raids, 8 random inventories and the test room | 2026-12-28 | 74 pass |
+| `blood test game/sim` | 79 rules and property tests, including 12 scripted raids, 8 random inventories, locked rooms and the test room | 2026-12-28 | 79 pass |
 | `tests/raid.cjs mouse` | Title to shop, bench, errands, hatch, a kill, looting, map, pause, extraction, home and a claimed errand, by real browser events | 2026-12-28 | 22 pass |
 | `tests/raid.cjs touch` | The same at 874 × 402 with multi-touch | 2026-12-28 | 22 pass |
 | `tests/raid.cjs pad` | The same with a simulated standard controller | 2026-12-28 | 22 pass |
 | `tests/throw.cjs mouse`, `touch`, `pad` | Aiming, throwing and swapping all three throwables, with damage; the cloud and the fire are drawn where they act; by touch, no two buttons overlap | 2026-12-28 | all pass |
-| `tests/parts.cjs mouse`, `touch`, `pad` | Two real version 1 saves load whole; gun parts go on, swap and come off; the bigger magazine fills in a raid | 2026-12-28 | all pass |
+| `tests/parts.cjs mouse`, `touch`, `pad` | Two real saves from each older version load whole; gun parts go on, swap and come off; the bigger magazine fills in a raid | 2026-12-28 | all pass |
+| `tests/doors.cjs mouse`, `touch`, `pad` | A raid from before locked rooms gets them filled; no key, no entry; each key opens its door once and what is inside can be searched; open doors survive a save | 2026-12-28 | all pass |
 | `tests/keys.cjs mouse`, `pad` | Older settings load whole; a key moves, a clash trades places, the old key stops; still so after a reload | 2026-12-28 | all pass |
 | `tests/guns.cjs` | Recorded gunfire is the default, the switch works in Settings and mid-raid and is remembered, older settings load whole, phones fit it, and a copy without recordings makes its own. Uses stand-in recordings | 2026-12-28 | all pass |
 | `tests/flee.cjs` | A clerk hurt by real clicks runs, drops its change and brings two colleagues | 2026-12-28 | all pass |

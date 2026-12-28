@@ -8,7 +8,7 @@ pub fn Sim.new(seed: u64) -> Sim {
         world: move w, defs: item_table(), nav: Nav.new(), pro: new_profile(), phase: .Base, t: 0.0, seed,
         rng: Rng.new(seed), hour: 0, me: new_player(at), mobs: [], shots: [], caches: [], events: [], notes: [],
         focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0,
-        tally: blank_tally(), visited: Vec.filled<bool>(16, false), last_zone: -1, dirty: true, ticks: 0, god: false,
+        tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, last_zone: -1, dirty: true, ticks: 0, god: false,
         pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, foe_pot: 0.0,
     }
     move s
@@ -44,12 +44,15 @@ pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.tally = blank_tally()
     s.visited = Vec.filled<bool>(16, false)
     s.last_zone = -1
+    s.doors = 0
     s.fill_caches()
     s.fill_posts()
+    s.fill_vaults()
     if s.pro.remains.len() > 0 {
         let b: Vec<Item> = []
         for it in s.pro.remains[0].items { b.push(it) }
         let n = b.len().to_u32()
+        s.let_out(s.pro.remains[0].x, s.pro.remains[0].z)
         s.caches.push(Cache { kind: 6, x: s.pro.remains[0].x, z: s.pro.remains[0].z, yaw: 0.4, items: move b, known: n, search: 0.0, breed: 0 })
         // One chance: whatever is not carried home this time stays lost.
         s.pro.remains.clear()
@@ -122,6 +125,7 @@ pub fn Sim.roll_loot(mut s: Sim, tier: u32) -> Item {
         let k = s.rng.f() + luck
         return if k < 0.42 { item(T_SPOON, 1) } else if k < 0.78 { item(T_VANILLA, 1) } else if k < 1.02 { item(T_DUCAT, 1) } else if k < 1.12 { item(T_FIGURE, 1) } else { item(T_PORTRAIT, 1) }
     }
+    if s.rng.chance(0.2) { return s.stray_key(tier) }
     if s.rng.chance(0.22 + luck) { return item(K_COB + s.rng.pick(6).to_u32(), 1) }
     let k = s.rng.f() + luck
     let id = if k < 0.2 { H_POT } else if k < 0.38 { P_SATCH } else if k < 0.52 { V_CANE } else if k < 0.64 { G_SHOT } else if k < 0.76 { G_SMG } else if k < 0.86 { V_TIN } else if k < 0.95 { P_RUCK } else if k < 1.04 { G_CARB } else if k < 1.10 { H_MORION } else { G_BOLT }
@@ -329,6 +333,10 @@ pub fn Sim.find_focus(mut s: Sim) {
         let d = dist(s.me.x, s.me.z, s.world.stations[i].x, s.world.stations[i].z)
         if d < best { best = d; s.focus = .Station; s.focus_i = i }
     }
+    for i in 0..s.world.doors.len() {
+        let d = dist(s.me.x, s.me.z, s.world.doors[i].x, s.world.doors[i].z)
+        if !s.is_open(i) && d < best + 0.2 { best = d; s.focus = .Door; s.focus_i = i }
+    }
     if s.exit >= 0 {
         let k = s.world.exits[s.exit.to_u64()].kind
         if k == 0 && s.boat > 900.0 && best > 0.6 { s.focus = .Bell }
@@ -365,6 +373,7 @@ pub fn Sim.act(mut s: Sim) {
                 s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
             }
         }
+        .Door => { s.unlock(s.focus_i) }
         // Stations open panels, which belong to the interface.
         .Station => {}
     }

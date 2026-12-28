@@ -35,9 +35,11 @@ pub const M_TORTOISE: u32 = 80
 pub const M_RAIL: u32 = 81
 pub const M_SOLITAIRE: u32 = 82
 pub const M_SACK: u32 = 83
+/// One leaf of a locked door, hinged at its left edge.
+pub const M_DOOR: u32 = 84
 /// One per item id.
 pub const M_GOODS: u32 = 100
-pub const M_MODELS: u32 = 145
+pub const M_MODELS: u32 = 148
 /// World pieces: ground, sea, then three parts per building. The hideout's start 50 later.
 pub const M_WORLD: u32 = 200
 
@@ -113,6 +115,24 @@ pub fn model(id: u32) -> Mesh {
         p.paint(0x7a5438, 0.9)
         p.m = M.at(0.0, 0.29, 0.0)
         p.ball(0.08, 0.05, 0.08, 8, 0.3)
+    }
+    else if id == M_DOOR {
+        let r = sim.Rng.new(84)
+        for i in 0..5u32 {
+            p.shade(0x7a4a34, r.range(0.86, 1.12), 0.85)
+            p.slab(i.to_f32() * 0.196 + 0.004, 0.03, -0.035, i.to_f32() * 0.196 + 0.19, 2.12, 0.035, 0.012)
+        }
+        for f in [-1.0f32, 1.0] {
+            for y in [0.35f32, 1.72] {
+                p.paint(0x3a3f45, 0.5)
+                p.slab(0.0, y, f * 0.05 - 0.015, 0.8, y + 0.11, f * 0.05 + 0.015, 0.01)
+            }
+        }
+        // Hasp and half a padlock: two leaves make a whole one.
+        p.paint(0xd8a53a, 0.35)
+        p.slab(0.84, 0.98, -0.1, 0.985, 1.2, 0.1, 0.02)
+        p.paint(0x24282c, 0.6)
+        p.slab(0.955, 1.05, -0.108, 0.985, 1.12, 0.108, 0.004)
     }
     else if id >= M_GOODS && id < M_MODELS { p.goods(id - M_GOODS) }
     move p.mesh
