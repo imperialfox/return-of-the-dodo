@@ -47,11 +47,11 @@ pub fn dodo_font(h: u64, table: [f32]) -> u32 {
     1
 }
 
-/// Prepare text for the host to store: 0 the save, 1 the settings, 2 the wiki's question, 3 the titles it answers with, 4 this dodo, for sharing a raid. Read it with `dodo_bytes`.
+/// Prepare text for the host to store: 0 the save, 1 the settings, 2 the wiki's question, 3 the titles it answers with, 4 this dodo, for sharing a raid, 5 what the player goes by. Read it with `dodo_bytes`.
 @export("dodo_write")
 pub fn dodo_write(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let text = if what == 0 { a.keepsake() } else if what == 2 { a.wiki.query.clone() } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else { std.json.encode(a.set) }
+    let text = if what == 0 { a.keepsake() } else if what == 2 { a.wiki.query.clone() } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else if what == 5 { HANDLES[a.handle].clone() } else { std.json.encode(a.set) }
     a.bytes.clear()
     for i in 0..text.len() { a.bytes.push(text.byte(i)) }
     let n = a.bytes.len().to_u32()
@@ -59,7 +59,7 @@ pub fn dodo_write(h: u64, what: u32) -> u32 {
     n
 }
 
-/// Take stored text back: 0 the save, 1 the settings, 2 a question for the wiki. Answers 1 when it was sound; the game is unchanged when it was not.
+/// Take stored text back: 0 the save, 1 the settings, 2 a question for the wiki, 3 who is waiting to play. Answers 1 when it was sound; the game is unchanged when it was not.
 @export("dodo_read")
 pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -79,6 +79,10 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
     } else if what == 2 {
         a.ask(text)
         ok = 1
+    } else if what == 3 {
+        let got = std.json.decode<Lobby>(text) catch { _ => empty_lobby() }
+        for i in 0..got.seats.len() { let n = tidy(got.seats[i].name); got.seats[i].name = move n }
+        if a.screen == .Crew && got.seats.len() <= sim.CREW { a.lobby = got; ok = 1 }
     } else {
         // Settings from before keys could be chosen end without them.
         let whole = if text.contains("\"keys\":") { text.clone() } else { text.trim().replace("}", ",\"keys\":[],\"buttons\":[]}") }
@@ -105,14 +109,30 @@ pub fn dodo_say(h: u64, what: u32) -> u32 {
     1
 }
 
-/// Start a shared raid: the seed, which dodo is this one, and everybody's profile as a JSON list. Answers 1 if it began.
+/// A player as the host introduces them.
+@derive(std.Json)
+priv struct Guest { pub name: str, pub pro: sim.Profile }
+
+/// A name short enough to fit over a dodo.
+priv fn tidy(name: str) -> str {
+    let n = name.trim()
+    let end: u64 = 0
+    // Never through the middle of a letter.
+    for i in 0..=n.len() { if i <= 14 && (i == n.len() || n.byte(i) & 0xC0 != 0x80) { end = i } }
+    n[0..end].clone()
+}
+
+/// Start a shared raid: the seed, which dodo is this one, and everybody's name and profile as a JSON list. Answers 1 if it began.
 @export("dodo_set_out")
 pub fn dodo_set_out(h: u64, lo: u32, hi: u32, home: u32, data: [u8]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let crew = std.json.decode<Vec<sim.Profile>>(std.text.from_utf8_lossy(data)) catch { _ => [] }
+    let who = std.json.decode<Vec<Guest>>(std.text.from_utf8_lossy(data)) catch { _ => [] }
+    let crew: Vec<sim.Profile> = []
+    let names: Vec<str> = []
+    for g in who { crew.push(g.pro.clone()); names.push(tidy(g.name)) }
     let ok = crew.len() > 1 && crew.len() <= sim.CREW && home.to_u64() < crew.len() && a.sim.phase == .Base
     for p in crew { if !p.sound() { ok = false } }
-    if ok { a.set_out((hi.to_u64() << 32) | lo.to_u64(), crew, home.to_u64()) }
+    if ok { a.has_save = true; a.set_out((hi.to_u64() << 32) | lo.to_u64(), crew, names, home.to_u64()) }
     std.hot.box_put<App>(h, move a)
     if ok { 1 } else { 0 }
 }
@@ -188,7 +208,7 @@ pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
     n
 }
 
-/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number).
+/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number, then the next tick wanted from each dodo).
 @export("dodo_words")
 pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -202,6 +222,7 @@ pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     if what == 4 && a.together() {
         let late = a.party[0].slowest()
         for v in [a.sim.crew().to_u32(), a.sim.home.to_u32(), a.party[0].truth.ticks.to_u32(), if a.party[0].waiting() && late >= 0 { late.to_u32() } else { 9u32 }, a.party[0].mark_at.to_u32(), a.party[0].mark] { state.push(v) }
+        for i in 0..a.party[0].turns.len() { state.push((a.party[0].truth.ticks + a.party[0].turns[i].len()).to_u32()) }
     }
     let all = match what { 0 => pour_words(a.scene.runs, mut out), 1 => pour_words(a.mesh.i, mut out), _ => pour_words(state, mut out) }
     std.hot.box_put<App>(h, move a)
@@ -221,7 +242,7 @@ priv fn App.pointer(a: App) -> u32 {
 }
 
 priv fn screen_no(s: Screen) -> u32 {
-    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16 }
+    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17 }
 }
 
 @export("dodo_bytes")

@@ -174,7 +174,7 @@ test "one dodo's powder hurts them both" {
 
 test "one falls and the other carries on, then gets away" {
     let s = quiet_pair()
-    s.harm(500.0, "A test", 0.0, 0.0, true)
+    s.die("A test")
     assert s.phase == .Lost && s.live(1) && s.any_live()
     let w = idle_intent()
     w.mx = 1.0
@@ -213,4 +213,72 @@ test "four can go" {
     s.deploy_crew(11, [p.clone(), p.clone(), p.clone(), p], 2)
     for t in 0..300u64 { s.tick_all([busy(t, 0), busy(t, 1), busy(t, 2), busy(t, 3)]) }
     assert s.crew() == 4 && s.at == 2
+}
+
+test "a dodo that goes down can be helped up" {
+    let s = quiet_pair()
+    s.harm(500.0, "A test", 0.0, 0.0, true)
+    assert s.phase == .Raid && s.down == DOWN && s.me.hp > 0.0 && !s.up(0) && s.live(0)
+    // It can shuffle, not run or shoot, and nothing more can hurt it.
+    let w = idle_intent()
+    w.mz = 1.0
+    w.fire = true
+    let from = s.me.z
+    both(mut s, w, idle_intent(), 30)
+    assert s.me.z > from && s.me.z < from + 0.6 && s.shots.len() == 0
+    s.harm(500.0, "A test", 0.0, 0.0, true)
+    assert s.phase == .Raid
+    // The friend comes over and helps, by pressing once and staying.
+    place(mut s, 1, -20.0, 28.6)
+    let a = idle_intent()
+    a.act = true
+    both(mut s, idle_intent(), idle_intent(), 1)
+    both(mut s, idle_intent(), a, 1)
+    both(mut s, idle_intent(), idle_intent(), 60 * 3)
+    assert !s.up(0) && s.seats[1].lift > 2.5
+    both(mut s, idle_intent(), idle_intent(), 70)
+    assert s.up(0) && s.me.hp >= 35.0 && s.seats[1].lift == 0.0
+}
+
+test "walking off stops the help, and time runs out" {
+    let s = quiet_pair()
+    s.harm(500.0, "A test", 0.0, 0.0, true)
+    place(mut s, 1, -20.0, 28.2)
+    let a = idle_intent()
+    a.act = true
+    both(mut s, idle_intent(), idle_intent(), 1)
+    both(mut s, idle_intent(), a, 60)
+    let w = idle_intent()
+    w.mz = 1.0
+    both(mut s, idle_intent(), w, 60)
+    assert s.seats[1].lift == 0.0
+    both(mut s, idle_intent(), idle_intent(), 60 * 29)
+    assert s.phase == .Lost && s.tally.cause == "A test" && s.live(1)
+}
+
+test "with nobody left standing it is over for everyone, and alone it is over at once" {
+    let s = quiet_pair()
+    s.harm(500.0, "A test", 0.0, 0.0, true)
+    s.sit(1)
+    s.harm(500.0, "A test", 0.0, 0.0, true)
+    s.sit(0)
+    both(mut s, idle_intent(), idle_intent(), 1)
+    assert !s.any_live() && s.phase == .Lost
+    let t = Sim.new(4)
+    t.deploy(7)
+    t.harm(500.0, "A test", 0.0, 0.0, true)
+    assert t.phase == .Lost && t.down == 0.0
+}
+
+test "staff leave a dodo that is down alone, and a raid saved then still loads" {
+    let s = quiet_pair()
+    s.add_mob(CLERK, -20.0, 30.0, -20.0, 30.0, 0.1, 0)
+    s.harm(500.0, "A test", 0.0, 0.0, true)
+    s.mind(0, 1.0)
+    assert s.at == 1
+    s.sit(0)
+    let t = Sim.new(5)
+    let ok = true
+    t.load_text(s.save_text()) catch { _ => { ok = false } }
+    assert ok && t.phase == .Raid && t.crew() == 1
 }

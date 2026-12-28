@@ -30,8 +30,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  togeth
   const agree = () => { let n = 0; for (const [t, m] of marks[0]) if (marks[1].has(t)) { if (marks[1].get(t) !== m) return { differs: t }; n++; } return n; };
 
   await one.step(5); await two.step(5);
-  const crew = [await one.page.evaluate(() => dodo.g.profile()), await two.page.evaluate(() => dodo.g.profile())];
-  check(!(await two.page.evaluate((c) => dodo.g.setOut([5, 0], 1, [c, '{}']), crew[0])), 'a profile that makes no sense is refused');
+  const crew = [{ name: 'Raphus', profile: await one.page.evaluate(() => dodo.g.profile()) }, { name: 'Cucullatus the Second', profile: await two.page.evaluate(() => dodo.g.profile()) }];
+  check(!(await two.page.evaluate((c) => dodo.g.setOut([5, 0], 1, [c, { name: 'x', profile: '{}' }]), crew[0])), 'a profile that makes no sense is refused');
   const began = [await one.page.evaluate((c) => dodo.g.setOut([5, 0], 0, c), crew), await two.page.evaluate((c) => dodo.g.setOut([5, 0], 1, c), crew)];
   check(began[0] && began[1], 'both set out', began);
   await pass(30);

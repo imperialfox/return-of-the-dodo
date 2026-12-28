@@ -10,6 +10,9 @@ priv const MUZZLE: [(f32, f32, f32); 5] = [(0.065, 0.31, -0.02), (0.055, 0.42, 0
 
 pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
     let me = s.me
+    // Down and dead look alike, but the one can still kick.
+    let flat = me.dead || s.down > 0.0
+    let fallen = if s.down > 0.0 { sim.sat((sim.DOWN - s.down) * 2.0) } else { me.swap }
     let k = PLAIN
     k.flash = sim.sat(me.hurt * 2.5) * 0.7
     let speed = (me.vx * me.vx + me.vz * me.vz).sqrt()
@@ -25,9 +28,9 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
     let root = M.at(x, y, z).yaw(me.yaw)
     let up: f32 = 0.0
 
-    if me.dead {
+    if flat {
         // On its back, feet in the air: a pose with precedent.
-        let t = sim.smooth(0.0, 0.55, me.swap)
+        let t = sim.smooth(0.0, 0.55, fallen)
         root = root.go(0.0, t * 0.12, 0.0).pitch(0.0 - t * 1.62)
         root = root.go(0.0, (t * sim.PI).sin() * 0.35, 0.0)
         gait = 0.0
@@ -52,21 +55,21 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
     if worn[4].id != 0 { c.draw(M_PACK + worn[4].id - sim.P_SATCH, puff, k, true) }
 
     let gun = s.held()
-    let armed = sim.is_gun(gun.id) && !me.dead
+    let armed = sim.is_gun(gun.id) && !flat
     for i in 0..2u32 {
         let q: f32 = if i == 0 { 1.0 } else { -1.0 }
         let swing = (ph + (if i == 0 { 0.0 } else { sim.PI })).sin()
         let lift = sim.maxf((ph + (if i == 0 { 0.0 } else { sim.PI })).cos(), 0.0) * 0.11 * gait
-        let idle: f32 = if me.dead { 0.5 } else if me.dodge > 0.0 { 1.1 } else { 0.0 }
-        let kick = if me.dead { (c.time * 14.0 + q).sin() * 0.3 * (1.0 - sim.sat(me.swap)) } else { 0.0 }
+        let idle: f32 = if flat { 0.5 } else if me.dodge > 0.0 { 1.1 } else { 0.0 }
+        let kick = if flat { (c.time * 14.0 + q).sin() * 0.3 * (if s.down > 0.0 { 0.35 } else { 1.0 - sim.sat(me.swap) }) } else { 0.0 }
         let hip = root.go(q * 0.15, 0.40 + lift - crouch * 0.6 + bob * 0.4, -0.02)
         let leg = hip.pitch(0.0 - swing * 0.62 * gait * fwd - idle + kick).roll(swing * 0.4 * gait * side)
         c.draw(M_DODO_LEG, leg, k, true)
         // Wings: the right holds the grip, the left steadies the barrel.
         let raise: f32 = if !armed { 0.15 + gait * 0.25 + (ph * 2.0).sin() * 0.12 * gait } else if q < 0.0 { 1.0 } else { 1.18 }
-        if me.dead { raise = 0.2 }
+        if flat { raise = 0.2 }
         if me.heal > 0.0 { raise = if q < 0.0 { 1.9 } else { 0.4 } }
-        if s.toss > 0.0 && q > 0.0 && !me.dead { raise = 1.2 + s.toss * 1.6 }
+        if s.toss > 0.0 && q > 0.0 && !flat { raise = 1.2 + s.toss * 1.6 }
         let flap = if me.dodge > 0.0 { 1.1 } else { 0.18 }
         let wing = body.go(q * 0.34, 0.14, 0.1).roll(q * flap).pitch(0.0 - raise).yaw(if armed { q * -0.35 } else { 0.0 })
         c.draw(M_DODO_WING, wing, k, true)
@@ -76,7 +79,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
     let look = (c.time * 0.7).sin() * 0.25 * (1.0 - gait) * (1.0 - me.ads) * (if armed { 0.4 } else { 1.0 })
     let gulp = if me.heal > 0.0 { -0.55 + (c.time * 9.0).sin() * 0.12 } else { 0.0 }
     let nod = (ph * 2.0).sin() * 0.04 * gait
-    let head = body.go(0.0, 0.20 + nod - me.ads * 0.03, 0.24 + nod).roll(0.0 - sway * 0.8 + me.ads * 0.12).yaw(look).pitch(-0.05 - gait * 0.08 * fwd + jab * 0.75 + gulp + (if me.dead { -0.5 } else { 0.0 }))
+    let head = body.go(0.0, 0.20 + nod - me.ads * 0.03, 0.24 + nod).roll(0.0 - sway * 0.8 + me.ads * 0.12).yaw(look).pitch(-0.05 - gait * 0.08 * fwd + jab * 0.75 + gulp + (if flat { -0.5 } else { 0.0 }))
     c.draw(M_DODO_HEAD, head, k, true)
     if worn[3].id != 0 { c.draw(M_HELM + worn[3].id - sim.H_POT, head, k, true) }
 
@@ -99,7 +102,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
             }
         }
     }
-    if s.toss > 0.0 && !me.dead && s.ready_pot() != 0 { c.draw(M_GOODS + s.ready_pot(), body.go(0.36, 0.1 + s.toss * 0.42, 0.18 - s.toss * 0.2).pitch(-0.3).size(0.62), k, true) }
+    if s.toss > 0.0 && !flat && s.ready_pot() != 0 { c.draw(M_GOODS + s.ready_pot(), body.go(0.36, 0.1 + s.toss * 0.42, 0.18 - s.toss * 0.2).pitch(-0.3).size(0.62), k, true) }
     if me.heal > 0.0 {
         let h = body.go(-0.14, 0.42, 0.62).pitch(-1.1)
         c.draw(M_GOODS + me.heal_id, h.size(0.55), k, true)
