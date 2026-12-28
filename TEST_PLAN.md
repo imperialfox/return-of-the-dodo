@@ -20,12 +20,13 @@
 | `game/app/wiki_tests.blood` | 88 everyday questions each have the right page among the first three answers; every item has a row; old key lists are kept | 2026-12-28 | all pass |
 | `game/app/scarf_tests.blood` | Each scarf matches the name over it and no other; tail and scarf settle at 10 to 120 pictures a second | 2026-12-28 | 2 pass |
 | `tests/weather.cjs` mouse, touch | The forecast is the weather outside, and each kind looks and sounds different | 2026-12-28 | all pass |
-| `tests/feel.cjs` | The ring stays under the hand, a swipe swaps guns once, presses a little too soon are kept, a flick and click hits the spot | 2026-12-28 | all pass |
+| `tests/feel.cjs` | The ring stays under the hand, a swipe does not swap guns, presses a little too soon are kept, a flick and click hits the spot | 2026-12-28 | all pass |
+| `tests/zoom.cjs` mouse, touch, pad | Zoom by drag, wheel, pinch, keys and controller; gentle limits; two thumbs do not set it off; kept after a reload; older settings still load | 2026-12-28 | all pass, not yet tried on a real trackpad or phone |
 | `tests/stick.cjs` | Aiming with a simulated stick that trembles, drifts and springs back; help lingers on an enemy without jumping; the sliders | 2026-12-28 | all pass, not yet tried on a real controller |
 | `tests/pointer.cjs` | The pointer shows in menus and gives way to the reticle in a raid | 2026-12-28 | all pass |
 | `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |
 | `tests/design.cjs` | At 874 × 402 by touch: every control on every panel is thumb-sized and on the screen, panels close, the map does not stop the raid, the last page fits | 2026-12-28 | all pass |
-| `tests/lab.cjs mouse`, `touch`, `pad` | The test room: in from the title and from a paused raid, every item and enemy spawned, 30 seconds under fire unhurt, any place, weather and speed, and the real save unchanged | 2026-12-28 | all pass |
+| `tests/lab.cjs mouse`, `touch`, `pad` | The test room: in from the title and from a paused raid, every item and enemy spawned, 30 seconds under fire unhurt, any place, weather and speed, unlimited ammo on and off, and the real save unchanged | 2026-12-28 | all pass |
 | `tests/faults.cjs` | One check for each fault found in the running page, so it stays fixed | 2026-12-28 | all pass |
 | `tests/foe.cjs` | A clerk who loses the dodo throws a tin after them, seen in the page | 2026-12-28 | pass |
 | `tests/together.cjs` | Two pages in one raid with 150 ms between them: they start side by side, your own dodo does not wait, panels do not stop the clock, both copies agree every second, and one leaving frees the other. The post is the script itself | 2026-12-28 | all pass |

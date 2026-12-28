@@ -20,7 +20,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  party:
   const make = async (touch, hash = '') => {
     const ctx = await browser.newContext({ viewport: touch ? { width: 874, height: 402 } : { width: 1280, height: 720 }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block', permissions: ['clipboard-read', 'clipboard-write'] });
     await ctx.addInitScript((p) => { window.dodoRelay = `ws://localhost:${p}`; }, PORT);
-    return { ...await open({ browser, ctx, url: `http://localhost:8099/dist/index.html?still&seed=5${hash}` }), touch };
+    return { ...await open({ browser, ctx, url: `http://localhost:8099/dist/index.html?still&brief&seed=5${hash}` }), touch };
   };
   const all = [await make(false)];
   const pass = async (n, who = all) => { for (let i = 0; i < n; i += 3) { const t = Date.now(); await Promise.all(who.map((g) => g.step(3))); await nap(Math.max(0, 50 - (Date.now() - t))); } };

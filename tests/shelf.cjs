@@ -37,7 +37,9 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  shelf 
   if (pad) await press(1); else await hit(1); if ((await state())[0] === S.Pause) await hit(600);
   await romp(8); const later = await where(); check(later[4] > then[4] + 2, 'play goes on', [then, later]);
   await toShelf(); await hit(1601); await g.step(1); await hit(1620); await hit(1651);
-  await g.page.waitForFunction(() => dodo.shelf.saves.length === 2); await g.step(3);
+  await g.page.waitForFunction(() => dodo.shelf.saves.length === 2);
+  // The present is put away first and the past fetched after that, so give it a moment.
+  for (let i = 0; i < 40 && (await where())[4] >= later[4]; i++) { await g.step(1); await g.page.waitForTimeout(50); }
   const back = await where(); check(Math.abs(back[0] - then[0]) < 0.02 && Math.abs(back[4] - then[4]) < 0.05, 'going back puts the dodo where it was', [then, back]);
   check((await moments())[0] === 'Before going back', 'and keeps where it came from', await moments());
   check(await g.page.evaluate(async () => (await dodo.store.get('moments')).length === 2 && (await dodo.store.get('moments')).every((m) => m.text.startsWith('DODO'))), 'both are on this device');

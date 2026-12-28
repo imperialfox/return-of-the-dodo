@@ -12,6 +12,7 @@ One line of text: `DODO <version> <checksum> <json>`. Made, checked and understo
 
 ## Changing the format
 Raise `SAVE_VERSION`, and convert older versions in `load_text` before decoding. Version 1 is in players' browsers from 2026-12-28. Version 2, the same day, gave every item a `fit` field for gun parts; version 1 text has it written in before decoding. Version 3, the same day, added `doors` to a raid: which locked rooms stand open. Older raids get their rooms filled, and none open except where the dodo, an animal or loot would be walled up inside. `tests/data/` holds two real saves from each older version, one at home and one mid-raid, and `tests/parts.cjs` loads them all. Keep them, and add a pair whenever the version goes up. Version 4, still the same day, added a second place to go: `place` in the profile, `map` in a raid and in remains, and two errands. Everything older belongs to the coast (map 0). New errands always go at the end of the table, and `more_errands` gives them to older dodos.
+ Version 5, the same day again, added the ship's three errands and no field: which parts are fitted, and whether she has flown, is read from how far those errands have been counted (`game/sim/ship.blood`). Their words, prices and rewards can change freely; their places in the table cannot.
 
 ## Limits
 The checksum catches damage and casual edits, not a determined cheat. Browsers may clear storage for sites that are not visited; Safari does so after a while. If saving fails, the player is told once.

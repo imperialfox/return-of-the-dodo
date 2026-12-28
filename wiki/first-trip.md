@@ -1,7 +1,7 @@
 # First trip
 <!-- also: start begin beginner new tutorial basics help goal how to play tips -->
 
-You are a dodo. Officially you are extinct, and the Company would like to keep it that way. Go up the hatch, find things, and come home alive.
+You are a dodo. Officially you are extinct, and the Company would like to keep it that way. Go up the hatch, find things, and come home alive. In the end they are for [mending the ship](nest.md) that brought you here.
 
 ## The idea
 <!-- also: goal loop point objective win -->
