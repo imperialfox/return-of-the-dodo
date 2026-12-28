@@ -6,7 +6,7 @@ Prices are what the trader asks for one. The trader pays a little over half of t
 ## Taking and dropping
 <!-- also: pick up grab drop stuff loot search open drop throw away get rid put down discard take all -->
 
-Stand by a crate, a body or a bag and press Search. Take what you want, or press "Take all". To drop something on a trip, open your pockets, choose it and press "Drop", or drag it out of the panel. It stays where it fell until the trip ends.
+Stand by a crate, a body or a bag and press Search. Take what you want, or press "Take all". To drop something on a trip, open your pockets, choose it and press "Drop", or drag it on to open ground. It stays where it fell until the trip ends.
 
 ## What the colours mean
 <!-- also: colour color colours colors rarity rare uncommon common border edge purple blue gold yellow grey tint background -->

@@ -336,10 +336,24 @@ priv fn App.hud(mut a: App) {
     a.exit_state()
     let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
     a.toasts_up(a.ui.t + (if raid { 54.0 } else { 20.0 }) + (if ferry { 30.0 } else { 0.0 }))
-    if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { a.tracker() }
+    if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { let _ = a.tracker(a.ui.l + 18.0, a.ui.t + 13.0, 3) }
     if !raid && a.sim.pro.raids == 0 && a.sim.focus == .None { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, "The hatch is by the south wall. The other animals will sell, make and ask for things.", CREAM, 0.9, .Mid) }
     else if !raid && a.sim.focus == .None && a.sim.pro.errands[0].done && !a.sim.pro.made(sim.R_HULL) && !a.sim.pro.made(sim.R_GEARS) { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, SHIP_HINT, CREAM, 0.9, .Mid) }
     if a.watching() { a.watch_strip() } else if a.ui.dev == .Touch { a.touch_draw() }
+}
+
+/// What stays on show while the dodo walks about behind an open panel: everything that warns, and its health.
+pub fn App.live_hud(mut a: App) {
+    if a.sim.phase == .Raid {
+        a.marks(true)
+        a.throws(a.sim.world.y(a.sim.me.x, a.sim.me.z))
+        a.vitals()
+        if a.testing() { a.lab_sign() } else { a.timer() }
+        a.friends()
+        a.crew_state()
+        a.exit_state()
+    }
+    if a.ui.dev == .Touch { a.stick_draw(0) }
 }
 
 /// Signs over enemies, noises out of sight, and where hurt came from.
@@ -514,23 +528,24 @@ priv fn App.exit_state(mut a: App) {
     } else if e.kind == 1 { a.ui.label(HEAD, 19.0, w * 0.5, y, sim.place_of(a.sim.world.map).heavy, 0xffb09e, 1.0, .Mid) }
 }
 
-/// The errands you are on.
-priv fn App.tracker(mut a: App) {
+/// The errands you are on, from a corner down. Answers where the list ends.
+pub fn App.tracker(mut a: App, x: f32, top: f32, most: u32) -> f32 {
     let t = sim.errand_table()
-    let y = a.ui.t + 26.0
+    let y = top + 13.0
     let n: u32 = 0
     for i in 0..t.len() {
-        if n >= 3 || !a.sim.pro.errands[i].open || a.sim.pro.errands[i].done { continue }
+        if n >= most || !a.sim.pro.errands[i].open || a.sim.pro.errands[i].done { continue }
         let have = a.sim.errand_have(t[i], i)
         let need = t[i].n
         let done = have >= need
         let shown = if have > need { need } else { have }
-        a.ui.glow(rect(a.ui.l + 18.0, y - 13.0, 232.0, 26.0), INK, 0.62, 10.0, 6.0)
-        a.ui.text(BODY, 16.0, a.ui.l + 28.0, y, t[i].name, if done { LEAF } else { CREAM }, 1.0, .Left)
-        if done { a.ui.sym(15.0, a.ui.l + 234.0, y, S_CHECK, LEAF, 1.0) } else { a.ui.text(HEAD, 14.0, a.ui.l + 242.0, y, "$shown/$need", CREAM, 0.9, .Right) }
+        a.ui.glow(rect(x, y - 13.0, 232.0, 26.0), INK, 0.62, 10.0, 6.0)
+        a.ui.text(BODY, 16.0, x + 10.0, y, t[i].name, if done { LEAF } else { CREAM }, 1.0, .Left)
+        if done { a.ui.sym(15.0, x + 216.0, y, S_CHECK, LEAF, 1.0) } else { a.ui.text(HEAD, 14.0, x + 224.0, y, "$shown/$need", CREAM, 0.9, .Right) }
         y += 34.0
         n += 1
     }
+    y - 13.0
 }
 
 // ── thumbs ───────────────────────────────────────────────────────────────────────────
@@ -613,24 +628,26 @@ priv fn App.touch_draw(mut a: App) {
             a.ui.text(HEAD, 12.0, b.x + b.r * 0.35 + 9.0, b.y + b.r * 0.35 + 9.0, "$n", INK, 1.0, .Mid)
         }
     }
-    let raid = a.sim.phase == .Raid
-    for s in 0..2u32 {
-        let on = if s == 0 { a.pad.move_id != NO_FINGER } else { a.pad.aim_id != NO_FINGER }
-        if s == 1 && !raid { continue }
-        let rest_y = a.ui.h - a.ui.b - 92.0
-        let x = if s == 0 { if on { a.pad.move_x } else { a.ui.l + 104.0 } } else if on { a.pad.aim_x } else { a.ui.w - a.ui.r - 96.0 }
-        let y = if on { if s == 0 { a.pad.move_y } else { a.pad.aim_y } } else { rest_y }
-        let dx = if s == 0 { a.pad.move_dx } else { a.pad.aim_dx }
-        let dy = if s == 0 { a.pad.move_dy } else { a.pad.aim_dy }
-        let l = (dx * dx + dy * dy).sqrt()
-        let k = if l > 1.0 { 1.0 / l } else { 1.0 }
-        let hot = s == 1 && l > TRIGGER
-        a.ui.arc(x, y, STICK, 2.0, 0.0, 1.0, if hot { RED } else { CREAM }, if on { 0.55 } else { 0.25 })
-        // The inner ring marks where aiming becomes shooting.
-        if s == 1 { a.ui.arc(x, y, STICK * TRIGGER, 1.2, 0.0, 1.0, RED, if on { 0.5 } else { 0.2 }) }
-        if s == 0 && a.pad.sprint_lock { a.ui.arc(x, y, STICK + 7.0, 3.0, 0.0, 1.0, SKY, 0.8) }
-        let tx = x + dx * k * STICK
-        let ty = y + dy * k * STICK
-        a.ui.frame(rect(tx - 25.0, ty - 25.0, 50.0, 50.0), if hot { RED } else { CREAM }, if on { 0.62 } else { 0.22 }, 25.0, CREAM, 0.6, 1.5)
-    }
+    a.stick_draw(0)
+    if a.sim.phase == .Raid { a.stick_draw(1) }
+}
+
+/// A thumb stick: 0 walks, 1 aims.
+priv fn App.stick_draw(mut a: App, s: u32) {
+    let on = if s == 0 { a.pad.move_id != NO_FINGER } else { a.pad.aim_id != NO_FINGER }
+    let rest_y = a.ui.h - a.ui.b - 92.0
+    let x = if s == 0 { if on { a.pad.move_x } else { a.ui.l + 104.0 } } else if on { a.pad.aim_x } else { a.ui.w - a.ui.r - 96.0 }
+    let y = if on { if s == 0 { a.pad.move_y } else { a.pad.aim_y } } else { rest_y }
+    let dx = if s == 0 { a.pad.move_dx } else { a.pad.aim_dx }
+    let dy = if s == 0 { a.pad.move_dy } else { a.pad.aim_dy }
+    let l = (dx * dx + dy * dy).sqrt()
+    let k = if l > 1.0 { 1.0 / l } else { 1.0 }
+    let hot = s == 1 && l > TRIGGER
+    a.ui.arc(x, y, STICK, 2.0, 0.0, 1.0, if hot { RED } else { CREAM }, if on { 0.55 } else { 0.25 })
+    // The inner ring marks where aiming becomes shooting.
+    if s == 1 { a.ui.arc(x, y, STICK * TRIGGER, 1.2, 0.0, 1.0, RED, if on { 0.5 } else { 0.2 }) }
+    if s == 0 && a.pad.sprint_lock { a.ui.arc(x, y, STICK + 7.0, 3.0, 0.0, 1.0, SKY, 0.8) }
+    let tx = x + dx * k * STICK
+    let ty = y + dy * k * STICK
+    a.ui.frame(rect(tx - 25.0, ty - 25.0, 50.0, 50.0), if hot { RED } else { CREAM }, if on { 0.62 } else { 0.22 }, 25.0, CREAM, 0.6, 1.5)
 }

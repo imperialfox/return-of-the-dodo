@@ -26,6 +26,16 @@ Gun parts: drag one on to a gun, or choose it and press Fit. Choose a gun to see
 
 Panels: pointer clicks, drags and right-clicks; controller walks between controls (A act, X use or split, Y take all, B back); touch taps, taps again, or drags.
 
+While the pockets, a search or the map is open the dodo still walks (`App.live`, `Pad.stroll`):
+
+| | Walk | Choose |
+|---|---|---|
+| Mouse and keyboard | WASD, Shift runs, Space dodges | Pointer, or the arrows |
+| Controller | Left stick, click it to run | Right stick or D-pad |
+| Touch | Left thumb, in the strip kept clear for it | The other thumb |
+
+It faces the way it goes and never shoots, throws or zooms from a panel. Walking off shuts a search. A thumb or key that was walking goes on walking as a panel opens or shuts; a right stick already pushed, or a mouse button still held, does nothing until it is let go. On a phone at home the stash takes the whole screen and the dodo stands still. `tests/roam.cjs` checks all of it.
+
 In the test room the map control opens the spawn menu instead (M, D-pad down, the + button). There, a second click or tap puts the chosen item in the pockets; on a controller A does that and X uses it at once.
 
 The wiki: type a question and the answers follow each letter; the arrows and Enter pick one, Escape goes back a step. K shuts it again whenever the text box is not in use. On a controller the search box opens a board of letters, where X rubs out and Y is a space. Holding Menu is not changeable, because all fifteen buttons that are have a job; the press pauses at once and half a second of holding opens the wiki. With something chosen in the pockets the wiki opens at that item.
