@@ -10,6 +10,8 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| How the dodo died could run past the edges of the last page | The cause and what to do next shared one line, whatever the cause's length |
+| Place names floated over the Take all button while searching | Messages already read were carried into the pockets |
 | An enemy that lost its nerve at long range ran towards the dodo, or barely moved | The end of its run was measured from the dodo, at most 15 m away |
 | The map's arrow pointed away from where the dodo faced, and the stash's scroll arrows were swapped | The interface's triangle was drawn point down, while everything that uses it takes it to point up |
 | Opening the bag, map or menu while winding up threw the tin at once | The control going dead read as letting go |

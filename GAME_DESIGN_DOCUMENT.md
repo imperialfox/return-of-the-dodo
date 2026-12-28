@@ -53,7 +53,7 @@ They patrol, notice, investigate sounds, call others, search where they last saw
 Four things to improve twice each (workbench, stash, gizzard, nest), fifteen recipes, twenty goods that open up as you escape, nine errands ending at five escapes. A dodo with nothing is given a pistol once.
 
 ## Difficulty
-Chosen at the hatch each trip. Gentle: 0.6 of the damage, slower notice, exits marked. Fair. Harsh: 1.3 of the damage, quicker and steadier enemies.
+Chosen at the hatch each trip. Gentle: enemies do 0.6 of the damage, have 0.8 of the health, notice more slowly and clerks throw nothing; exits are marked. Fair. Harsh: 1.3 of the damage, 1.15 of the health, quicker and steadier enemies.
 
 ## The test room
 A separate room for trying things, opened from the title or the pause menu. Nothing there can kill the dodo or slow it, any item can be spawned or used, any enemy can be let in, and nothing leaves with you. Enemies, weapons and armour follow the ordinary rules, so what is seen there holds on the island. New rows in the item table appear in its menu by themselves.
