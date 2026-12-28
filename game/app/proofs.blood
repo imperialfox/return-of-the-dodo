@@ -19,6 +19,19 @@ pub fn App.proven_now(a: App) -> str {
     if n > 3 { "$says and ${n - 3} more" } else { says }
 }
 
+/// Two tabs side by side; `a.tab` holds the choice.
+priv fn App.tabs(mut a: App, b: Box, one: str, two: str) {
+    let names = [one.clone(), two.clone()]
+    for i in 0..2u32 {
+        let r = rect(b.x + i.to_f32() * (b.w * 0.5), b.y, b.w * 0.5 - 6.0, b.h)
+        let h = a.ui.nub(10 + i, r)
+        let on = a.tab == i
+        a.ui.frame(r, if on { GOLD } else { INK2 }, if on { 1.0 } else { CARD }, 9.0, CREAM, if h.hot { 0.8 } else { 0.12 }, 1.4)
+        a.ui.text(HEAD, 17.0, r.x + r.w * 0.5, r.y + r.h * 0.5, names[i.to_u64()], if on { INK } else { CREAM }, 1.0, .Mid)
+        if h.click && !on { a.tab = i; a.ui.clicks.push(1) }
+    }
+}
+
 pub fn App.proofs_panel(mut a: App) {
     let small = a.ui.small
     let b = a.sheet("Proof of life", 980.0, 600.0, false)
