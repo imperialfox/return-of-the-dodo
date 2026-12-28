@@ -1,7 +1,7 @@
 // Every sound is synthesised here from short recipes, except gunfire and music where the build has recordings of them (music is in tunes.js). Blood decides what is heard, how loud, and from which side.
 import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
-EV[47] = 'mark'; EV[56] = 'twirl';
+EV[47] = 'mark'; EV[60] = 'twirl';
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
 const rnd = (a, b) => a + Math.random() * (b - a);

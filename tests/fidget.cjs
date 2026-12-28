@@ -29,16 +29,16 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   if (pad) await con([]); if (!touch && !pad) await page.mouse.move(640, 200); await step(90);
 
   // The twirl.
-  await heard(); const a = await me(); await twirl(); let h = await heard(56);
+  await heard(); const a = await me(); await twirl(); let h = await heard(60);
   check(h.length === 1, 'a twirl starts, and is heard once', h); await step(8); await g.shot(`${out}/fidget_${how}_twirl.jpg`); await step(50);
-  for (let i = 0; i < 2; i++) { await twirl(); await step(45); } h = await heard(56); check(h.length === 2 && away(a, await me()) < 0.05, 'two more, and the dodo has not left its spot', h);
-  await twirl(1); await twirl(1); await twirl(1); await step(90); h = await heard(56); check(h.length >= 1 && h.length <= 2, 'pressed in a hurry they do not pile up', h.length);
+  for (let i = 0; i < 2; i++) { await twirl(); await step(45); } h = await heard(60); check(h.length === 2 && away(a, await me()) < 0.05, 'two more, and the dodo has not left its spot', h);
+  await twirl(1); await twirl(1); await twirl(1); await step(90); h = await heard(60); check(h.length >= 1 && h.length <= 2, 'pressed in a hurry they do not pile up', h.length);
   // Not on the move.
   const walk = async (n, far = 0.8) => { if (pad) await con([], [ux * far, uy * far, 0, 0], n); else if (touch) { await finger('touchStart', 1, [150, 260]); await finger('touchMove', 1, [150 + ux * 40 * far, 260 + uy * 40 * far], n); } else await page.keyboard.down('w'), await step(n); };
   const stop = async () => { if (pad) await con([], undefined, 40); else if (touch) await finger('touchEnd', 1, null, 40); else { await page.keyboard.up('w'); await step(40); } };
   await walk(20); await heard(); if (pad) { await con([10], [ux * 0.8, uy * 0.8, 0, 0]); await con([], [ux * 0.8, uy * 0.8, 0, 0], 4); } else if (!touch) await g.key('y', 4); else await step(4);
-  await stop(); h = await heard(56); check(!h.length, 'none on the move, nor when a walk ends', h);
-  if (touch) { await finger('touchStart', 1, [150, 260], 30); await finger('touchEnd', 1, null, 20); h = await heard(56); check(!h.length, 'a thumb that only rests asks for nothing', h); }
+  await stop(); h = await heard(60); check(!h.length, 'none on the move, nor when a walk ends', h);
+  if (touch) { await finger('touchStart', 1, [150, 260], 30); await finger('touchEnd', 1, null, 20); h = await heard(60); check(!h.length, 'a thumb that only rests asks for nothing', h); }
 
   // Out of a roll and on.
   const roll = async (run) => {
@@ -58,7 +58,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
 
   // Kills in a row, on a night where one hit is enough.
   if (how === 'mouse') {
-    const g = await open(), { page, step } = g, { hit } = hands(g, how); await step(20); await hit(901); await step(30); await g.key('Escape'); await hit(613); await hit(3461); await step(30);
+    const g = await open({ dpr: 2 }), { page, step } = g, { hit } = hands(g, how); await step(20); await hit(901); await step(30); await g.key('Escape'); await hit(613); await hit(3461); await step(30);
     const night = (...a) => page.evaluate((a) => dodo.g.x.dodo_debug_night(dodo.g.h, ...a), a);
     await night(6, 3000, 1, 0); let top = 0, first = null, low = [];
     for (let i = 0; i < 260 && top < 4; i++) {
