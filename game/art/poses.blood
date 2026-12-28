@@ -235,9 +235,12 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         let fill = if me.reload > 0.0 { sim.smooth(0.0, 0.25, me.reload) } else { 0.0 }
         let drawn = me.swap / 0.35
         let low = run * 0.55
-        // Level with the ground whatever the body is doing, so barrels point where shots go.
-        let hand = root.yaw(gap).go(sim.mix(0.0 - GUN_SIDE, -0.17, me.ads), 0.70 + bob * 0.5 - crouch + me.ads * 0.07, 0.42 - c.recoil * 0.13 + me.ads * 0.05)
-        let g = hand.pitch(0.0 - c.recoil * 0.16 + low + drawn * 0.9 - fill * 0.35 * (1.0 + (c.time * 12.0).sin() * 0.15)).roll(fill * 0.7).yaw(low * 0.6).size(GUN_SIZE)
+        // The gun swings with the stride and settles when it stops. Firing or taking aim steadies it, so barrels still point where shots go.
+        let loose = (1.0 - me.ads * 0.85) * (1.0 - sim.sat(c.recoil * 1.5))
+        let swing = gait * (0.55 + run * 0.65) * loose
+        // Level with the ground whatever the body is doing.
+        let hand = root.yaw(gap).go(sim.mix(0.0 - GUN_SIDE, -0.17, me.ads) + ph.sin() * 0.035 * swing, 0.70 + (ph * 2.0 - 0.7).sin() * 0.022 * swing + bob * 0.5 - crouch + me.ads * 0.07, 0.42 - c.recoil * 0.13 + me.ads * 0.05)
+        let g = hand.pitch(0.0 - c.recoil * 0.16 + low + drawn * 0.9 - fill * 0.35 * (1.0 + (c.time * 12.0).sin() * 0.15)).pitch((ph * 2.0 + 0.5).sin() * 0.06 * swing + w.tip.0 * 0.5 * loose).roll(fill * 0.7 + ph.sin() * 0.11 * swing + w.list.0 * 0.6 * loose).yaw(low * 0.6 + (ph - 0.6).sin() * 0.075 * swing).size(GUN_SIZE)
         c.draw(gun_model(sim.gun_no(gun.id)), g, k, true)
         if gun.fit != 0 {
             // Where the muzzle, sight and magazine are on each gun, in its own metres.

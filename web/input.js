@@ -108,9 +108,16 @@ export class Input {
     this.hits = [0, 0]; this.clicks = 0; this.moved = false; this.wheel = 0; this.roll = 0; this.pinch = 0;
   }
 
-  buzz(ms) {
-    if (!ms) return;
-    if (this.pad?.vibrationActuator?.playEffect) this.pad.vibrationActuator.playEffect('dual-rumble', { duration: ms * 2, strongMagnitude: Math.min(1, ms / 60), weakMagnitude: 0.6 }).catch(() => {});
-    else if (this.touches.size) navigator.vibrate?.(ms);
+  /** Shake what the player holds. `kick` is a shot, four bytes: how long, the heavy motor, the light one, the trigger. Safari on an iPhone can shake nothing. */
+  buzz(ms, kick = 0) {
+    const act = this.pad?.vibrationActuator;
+    if (act?.playEffect) {
+      // Being hurt is felt over one's own gun.
+      if (kick && ms < 40) {
+        const [duration, strongMagnitude, weakMagnitude, rightTrigger] = [kick & 255, (kick >>> 8 & 255) / 255, (kick >>> 16 & 255) / 255, (kick >>> 24) / 255];
+        const both = act.effects?.includes?.('trigger-rumble');
+        act.playEffect(both ? 'trigger-rumble' : 'dual-rumble', { duration, strongMagnitude, weakMagnitude, ...(both && { rightTrigger, leftTrigger: 0 }) }).catch(() => {});
+      } else if (ms) act.playEffect('dual-rumble', { duration: ms * 2, strongMagnitude: Math.min(1, ms / 60), weakMagnitude: 0.6 }).catch(() => {});
+    } else if (ms && this.touches.size) navigator.vibrate?.(ms);
   }
 }

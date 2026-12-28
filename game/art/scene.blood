@@ -29,6 +29,10 @@ pub struct Lamp { pub x: f32, pub y: f32, pub z: f32, pub r: f32, pub g: f32, pu
 @derive(Copy)
 pub struct Mate { pub x: f32, pub z: f32, pub yaw: f32, pub recoil: f32, pub squash: f32, pub stride: f32 }
 
+/// A spent case, in the air or lying where it fell.
+@derive(Copy)
+pub struct Case { pub x: f32, pub y: f32, pub z: f32, pub vx: f32, pub vy: f32, pub vz: f32, pub yaw: f32, pub tilt: f32, pub turn: f32, pub size: f32, pub dye: u32, pub down: bool }
+
 pub struct Scene {
     pub stills: Vec<Still>
     pub lamps: Vec<Lamp>
@@ -61,6 +65,9 @@ pub struct Scene {
     // Animation that lives here because no rule depends on it.
     pub recoil: f32
     pub squash: f32
+    /// The last shot's push on the picture, against the way it went; how warm the barrel is, whose barrel, and how long since.
+    pub push: f32, pub push_yaw: f32
+    pub heat: f32, pub hot: u32, pub rest: f32
     pub blink: f32
     pub stride: f32
     /// The same for each of the other dodos in a shared raid, and where each is drawn.
@@ -83,6 +90,9 @@ pub struct Scene {
     pub calm: bool
     pub rng: sim.Rng
     pub bits: Vec<Bit>
+    /// Spent cases, and which of them is thrown out next once there are `CASES`.
+    pub cases: Vec<Case>
+    pub cast_i: u64
     pub flashes: Vec<Lamp>
     // Output.
     pub inst: Vec<f32>
@@ -100,8 +110,8 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, turned: 0.0, pace: 0.0, calm: false,
-        rng: sim.Rng.new(77), bits: [], flashes: [],
+        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, turned: 0.0, pace: 0.0, calm: false,
+        rng: sim.Rng.new(77), bits: [], cases: [], cast_i: 0, flashes: [],
         inst: [], runs: [], dust: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
 }
@@ -128,6 +138,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     c.sways.clear()
     c.cloth.clear()
     c.bits.clear()
+    c.cases.clear()
     c.lamps.clear()
     // The whole mill is one roof, and nobody ever leaves it.
     c.roofs = Vec.filled<f32>(w.buildings.len(), if w.map == sim.MILL { 0.0 } else { 1.0 })
@@ -260,6 +271,7 @@ pub fn Scene.follow(mut c: Scene, px: f32, py: f32, pz: f32, lx: f32, lz: f32, a
     c.cy = sim.mix(c.cy, py, f)
     c.snap = false
     c.shake = sim.maxf(c.shake - dt * 3.2, 0.0)
+    c.push = sim.mix(c.push, 0.0, sim.ease(13.0, dt))
 }
 
 /// Where a point lands on screen: x and y in -1..1, and its depth.
@@ -294,8 +306,9 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     c.cp = cs
     let d = c.back()
     let j = c.shake * c.shake * 0.35 * c.strength
-    c.jolt_x = (c.time * 91.0).sin() * j
-    c.jolt_z = (c.time * 77.0 + 1.0).sin() * j
+    let kick = c.push * c.strength
+    c.jolt_x = (c.time * 91.0).sin() * j - c.push_yaw.sin() * kick
+    c.jolt_z = (c.time * 77.0 + 1.0).sin() * j - c.push_yaw.cos() * kick
     let (ox, oz) = world_way(c.turn, c.lead_x, c.lead_z)
     let tx = c.cx + ox + c.jolt_x
     let tz = c.cz + oz + c.jolt_z
@@ -532,8 +545,10 @@ priv fn Scene.shine(mut c: Scene, px: f32, pz: f32, home: bool, power: f32) {
     for f in c.flashes {
         if left > 0 && f.life > 0.0 {
             left -= 1
-            let life = if c.calm { f.life * 0.25 } else { f.life }
-            for v in [f.x, f.y, f.z, f.reach, f.r * life, f.g * life, f.b * life, 0.0f32] { c.lights.push(v) }
+            // Bright at once, gone slowly, and redder as it goes.
+            let life = f.life * f.life * (if c.calm { 0.25 } else { 1.0 })
+            let warm = 0.62 + 0.38 * f.life
+            for v in [f.x, f.y, f.z, f.reach, f.r * life, f.g * life * warm, f.b * life * warm, 0.0f32] { c.lights.push(v) }
         }
     }
     let near: f32 = 0.0

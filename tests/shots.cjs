@@ -1,0 +1,65 @@
+// What a shot looks and feels like: a flame of its own for each gun, no two alike, spent cases, a kick in the controller, and all of it softened on request.
+// node tests/shots.cjs [picture folder]   needs: scripts/build.sh && node scripts/serve.mjs 8099
+const { open, hands } = require('./driver.cjs');
+const fs = require('fs'), path = require('path'), out = process.argv[2];
+let bad = 0;
+const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  shots: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 400)}`); if (!ok) bad++; };
+const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; };
+const raw = fs.readFileSync(path.join(__dirname, 'data', 'save_v3_raid.txt'), 'utf8').trim(), old = raw.slice(raw.indexOf('{'));
+const GUNS = { pistol: [1, 6, 9], smg: [2, 6, 24], shotgun: [3, 7, 2], carbine: [4, 8, 20], rifle: [5, 8, 5], revolver: [53, 8, 6] }, FLAME = 7;
+
+/** A dodo in the open at dusk with this gun. */
+const arm = async (g, h, [id, round, load], calm, fit = 0) => {
+  const { page, step } = g, body = old.replace(/"worn":\[\{[^}]*\}/, `"worn":[{"id":${id},"n":1,"cond":0.95,"load":${load},"round":${round},"fit":${fit}}`).replace(/("me":\{[^}]*"hp":)[\d.]+/, '$199999');
+  if (!await page.evaluate((t) => dodo.give(0, t), `DODO 3 ${sum(body)} ${body}`)) throw new Error('the save was refused');
+  await step(3);
+  for (let i = 0; i < 6 && (await page.evaluate(() => dodo.state))[0] !== 0; i++) { const { c } = await h.controls(); await h.hit(c[900] ? 900 : 600); await step(3); }
+  await page.evaluate((c) => { const s = JSON.parse(dodo.take(1)); s.calm = c; dodo.give(1, JSON.stringify(s)); }, calm);
+  await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, 0, 45, 2, 60)); await page.mouse.move(900, 300); await step(50);
+};
+/** Hold the trigger for n pictures; what is in the air and which lamps burn, picture by picture. */
+const fire = async (g, n) => {
+  await g.page.mouse.down();
+  const seen = await g.page.evaluate(([n, FLAME]) => { const all = []; for (let i = 0; i < n; i++) { dodo.frame(1 / 60, false); const q = dodo.g.floats('dust', 2, 8000), d = q.data, fl = []; for (let k = 0; k + 13 < q.n; k += 14) if (d[k + 7] === FLAME) fl.push({ long: Math.hypot(d[k + 4] - d[k], d[k + 6] - d[k + 2]), hot: d[k + 8] * d[k + 11] }); const l = dodo.g.floats('lamps', 4, 64); all.push({ fl, bits: q.n / 14, lamps: l.n / 8, glare: l.n ? l.data[4] : 0 }); } return all; }, [n, FLAME]);
+  await g.page.mouse.up(); await g.step(2); return seen;
+};
+const longest = (a) => Math.max(0, ...a.flatMap((f) => f.fl.map((q) => q.long))), hottest = (a) => Math.max(0, ...a.flatMap((f) => f.fl.map((q) => q.hot))), most = (a) => Math.max(...a.map((f) => f.fl.length));
+
+(async () => {
+  const g = await open(), h = hands(g, 'mouse'), look = {}; await g.step(5);
+  for (const [name, gun] of Object.entries(GUNS)) {
+    await arm(g, h, gun, 0); const a = await fire(g, 8); look[name] = { long: longest(a), most: most(a) };
+    check(look[name].most > 0, `the ${name} spits a flame`, look[name]);
+    if (out) { await g.step(80); await g.page.mouse.down(); await g.step(2); await g.shot(`${out}/shots-${name}.jpg`); await g.page.mouse.up(); }
+  }
+  check(look.rifle.long > look.pistol.long && look.rifle.long > look.smg.long && look.shotgun.most > look.carbine.most && look.carbine.most > look.pistol.most, 'each gun has its own', look);
+  await arm(g, h, GUNS.rifle, 0, 39); const cob = longest(await fire(g, 8)); check(cob < look.rifle.long * 0.6, 'a corn cob swallows most of it', cob);
+
+  await arm(g, h, GUNS.carbine, 0); const burst = await fire(g, 70), shots = burst.filter((f, i) => f.fl.length && !(burst[i - 1] || { fl: [] }).fl.length).map((f) => Math.max(...f.fl.map((q) => q.long)));
+  check(new Set(shots.map((l) => l.toFixed(2))).size > shots.length / 2 && shots.length > 5, 'no two alike in a burst', shots);
+  check(Math.max(...burst.map((f) => f.lamps)) <= 8 && Math.max(...burst.map((f) => f.bits)) < 200, 'a long burst stays cheap', [Math.max(...burst.map((f) => f.lamps)), Math.max(...burst.map((f) => f.bits))]);
+  await arm(g, h, GUNS.carbine, 1); const soft = await fire(g, 70), peak = (a) => Math.max(...a.map((f) => f.glare));
+  check(hottest(soft) < hottest(burst) * 0.5 && peak(soft) < peak(burst) * 0.4, 'glowing softly is much dimmer', [hottest(soft), hottest(burst), peak(soft), peak(burst)]);
+  // Spent cases fall, come to rest and stay, all in one draw.
+  await arm(g, h, GUNS.carbine, 0); await fire(g, 90); await g.step(120);
+  const cases = await g.page.evaluate((CASE) => { const q = dodo.g.words('runs', 0, 2048), got = []; for (let i = 0; i + 3 < q.n; i += 4) if (q.data[i] === CASE) got.push(q.data[i + 2]); return got; }, 220);
+  check(cases.length === 1 && cases[0] >= 6, 'spent cases lie where they fell, in one draw', cases);
+
+  // A controller feels each gun, harder for a heavier one, in the trigger too where there is a motor there, and not at all when turned off.
+  const feel = async (gun, effects, rumble = 0.8) => {
+    await arm(g, h, gun, 0); await g.page.evaluate((r) => { const s = JSON.parse(dodo.take(1)); s.rumble = r; dodo.give(1, JSON.stringify(s)); }, rumble);
+    return g.page.evaluate((effects) => {
+      const felt = [], act = { playEffect: (type, o) => { felt.push({ type, ...o }); return Promise.resolve('complete'); } }; if (effects) act.effects = effects;
+      const hold = (v) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 1, 0], vibrationActuator: act, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 7 && v > 0, value: i === 7 ? v : 0 })) }]; };
+      hold(0); for (let i = 0; i < 30; i++) dodo.frame(1 / 60, false); felt.length = 0; hold(1); for (let i = 0; i < 6; i++) dodo.frame(1 / 60, false); hold(0); for (let i = 0; i < 20; i++) dodo.frame(1 / 60, false); return felt;
+    }, effects);
+  };
+  const [light] = await feel(GUNS.smg), [heavy] = await feel(GUNS.rifle), [trig] = await feel(GUNS.rifle, ['dual-rumble', 'trigger-rumble']), none = await feel(GUNS.rifle, null, 0);
+  check(light && heavy && heavy.type === 'dual-rumble' && heavy.duration > light.duration * 2 && heavy.strongMagnitude > light.strongMagnitude * 2 && light.duration >= 50, 'a heavy gun shakes the controller harder and longer', [light, heavy]);
+  check(trig && trig.type === 'trigger-rumble' && trig.rightTrigger > 0.9 && trig.leftTrigger === 0, 'the trigger kicks where it can', trig);
+  check(none.length === 0, 'and nothing shakes with the rumble at nought', none);
+  const before = await g.page.evaluate(() => { dodo.give(1, dodo.take(1).replace(/,"rumble":[^}]*/, '')); return JSON.parse(dodo.take(1)); });
+  check(before.rumble > 0.79 && before.rumble < 0.81 && before.bar.length > 0, 'settings from before the rumble still load', before.rumble);
+  check(g.errors.length === 0, 'no errors', g.errors);
+  await g.browser.close(); console.log(bad ? `shots: ${bad} FAILED` : 'shots: all passed'); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log(`FAIL  shots: ${String(e.stack || e).slice(0, 500)}`); process.exit(1); });

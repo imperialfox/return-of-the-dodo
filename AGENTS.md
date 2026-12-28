@@ -26,6 +26,7 @@
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
+| What a shot looks and feels like: flames, light, spent cases, rumble | `node tests/shots.cjs` |
 | Recorded or home-made music | `node tests/music.cjs` |
 | Gun parts and old saves in a browser | `node tests/parts.cjs mouse`, `touch`, `pad` |
 | Proof of life in a browser | `node tests/proofs.cjs mouse`, `touch`, `pad` |

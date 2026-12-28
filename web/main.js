@@ -172,7 +172,7 @@ class Host {
     if (params.has('brief')) this.input.w[8] |= 64; // for tests that are about something else: no opening
     f.view.set(this.input.f); k.view.set(this.input.w);
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 13).data; this.state = Array.from(st.subarray(0, 13));
+    const st = g.words('state', 2, 14).data; this.state = Array.from(st.subarray(0, 14));
     this.r.map = this.r.maps[st[9]] || this.r.maps[0];
     if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
@@ -180,7 +180,7 @@ class Host {
     this.tell(() => this.tape.frame());
     if (st[0] === WIKI || st[0] === WRONG || st[0] === SHELF || this.asking) this.lend(dev);
     if (!hidden) {
-      this.input.buzz(buzz);
+      this.input.buzz(buzz, this.state[13]);
       document.body.dataset.device = dev;
       this.draw(w, h, quality);
       const n = g.floats('snd', 7, 256).n, m = g.floats('air', 8, 16).n;
