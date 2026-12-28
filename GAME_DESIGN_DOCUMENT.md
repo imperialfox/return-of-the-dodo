@@ -17,6 +17,18 @@ The decision the game is built round: **one more building, or home now?** Weight
 ## Fighting
 Five guns with separate jobs: pistol, burst submachine gun, shotgun, automatic carbine, bolt rifle. Three calibres, with plain and armour-piercing rounds for two of them. Armour classes soak, wear out and can be mended. Recoil moves the reticle itself. Low cover stops shots unless you hug it. Pecking an unaware enemy from behind is decisive. Dodging has a safe window.
 
+### Gun parts
+| Place | Part | Gives | Costs |
+|---|---|---|---|
+| Muzzle | Corn cob | 60 % less noise, almost no flash | 15 % of range |
+| Muzzle | Market trumpet | 40 % less kick | 15 % more noise |
+| Sight | Monocle | Twice as steady aimed, 15 % more range | A little slower to raise |
+| Sight | Curtain ring | A third tighter from the hip | |
+| Magazine | Biscuit tin | Half as many rounds again | 20 % slower reload |
+| Magazine | Greased spring | 30 % faster reload | |
+
+One part in each place, any part on any gun, changed at any time without tools. Parts stay on the gun when it is dropped, sold or lost. The bench makes the cob and the tin, the trader sells the ring, the rest are found. The Factor's gun always has two; an auditor's sometimes has a monocle.
+
 ### Things to throw
 | What | Does | Best for |
 |---|---|---|
@@ -38,10 +50,10 @@ Holding shows the arc and the reach. Clerks and the Factor throw tins too, at wh
 They patrol, notice, investigate sounds, call others, search where they last saw you and then give up. Wounded ones break for cover; none run away yet. They do not know where you are unless they saw or heard you.
 
 ## Growing
-Four things to improve twice each (workbench, stash, gizzard, nest), thirteen recipes, nineteen goods that open up as you escape, nine errands ending at five escapes. A dodo with nothing is given a pistol once.
+Four things to improve twice each (workbench, stash, gizzard, nest), fifteen recipes, twenty goods that open up as you escape, nine errands ending at five escapes. A dodo with nothing is given a pistol once.
 
 ## Difficulty
 Chosen at the hatch each trip. Gentle: 0.6 of the damage, slower notice, exits marked. Fair. Harsh: 1.3 of the damage, quicker and steadier enemies.
 
 ## Not built yet
-Enemies that flee, more regions, weapon attachments, more bosses, weather variety, key-locked rooms, rebinding, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
+Enemies that flee, more regions, more bosses, weather variety, key-locked rooms, rebinding, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.

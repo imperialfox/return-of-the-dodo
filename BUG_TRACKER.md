@@ -10,6 +10,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| Touch: a very quick tap that opened a panel also pressed whatever appeared under it, such as Store pockets | The tap's start and end fell in one frame, which the new panel then read as its own |
 | The chilli cloud and the burning rum did their work unseen; only the first burst showed, and a stray half cloud sat at the middle of the map | Their puffs and flames were drawn at the map's origin, because their place was given only as the end of a line |
 | Touch: one tap could throw and search at once | The two buttons' areas overlapped |
 | The raid went on behind the title screen, so a dodo could be shot before Carry on was pressed | Only Pause, Settings and Help stopped time |

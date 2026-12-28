@@ -10,7 +10,7 @@ One line of text: `DODO <version> <checksum> <json>`. Made, checked and understo
 - **Settings** are separate, so a new game keeps them.
 
 ## Changing the format
-Raise `SAVE_VERSION`, and convert older versions in `load_text` before decoding. Version 1 is in players' browsers from 2026-12-28. There is no conversion code yet because there has been no change.
+Raise `SAVE_VERSION`, and convert older versions in `load_text` before decoding. Version 1 is in players' browsers from 2026-12-28. Version 2, the same day, gave every item a `fit` field for gun parts; version 1 text has it written in before decoding. `tests/data/` holds two real version 1 saves, one at home and one mid-raid, and `tests/parts.cjs` loads both. Keep them, and add a pair whenever the version goes up.
 
 ## Limits
 The checksum catches damage and casual edits, not a determined cheat. Browsers may clear storage for sites that are not visited; Safari does so after a while. If saving fails, the player is told once.
