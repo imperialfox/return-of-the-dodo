@@ -23,6 +23,8 @@ Madame Rale, a red rail, pins jobs to the board in the Nest. You start with two,
 | Some assembly required | Patch the hull of the Second Clutch with tin and rope. She is in the next room, under the hole. | 150 rupees, 2 Mill gear | Prove them wrong |
 | Borrowed, not returned | Build her a gearbox from mill gears and brass. The mill has others. | 200 rupees, Aloe poultice | Some assembly required |
 | A short hop | Launch her. Go back a few years, and bring home the hen and her egg. | 400 rupees, 2 Aloe poultice | Borrowed, not returned |
+| Time off | The Chief Bailiff wears the ship's Pendulum as a watch, in the yard by the pay office. Relieve him of it, and fit it. | 500 rupees, 3 Short answer | A short hop |
+| Room for three | Build her another gearbox, launch her further back, and bring home the family on the beach. | 800 rupees, Dodo figurine | Time off |
 <!-- end -->
 
 ## Worth knowing

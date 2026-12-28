@@ -1,8 +1,8 @@
-// The opening, mending the ship, the first launch and the hen, by real browser events.
+// The opening, mending the ship, both launches, the hen and the family, by real browser events.
 // node tests/ship.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
-const PLAY = 0, HATCH = 6, HELP = 11, SHIP = 20, STORY = 21, TIN = 22, BRASS = 25, GEAR = 26, ROPE = 27, BAND = 11;
+const PLAY = 0, HATCH = 6, HELP = 11, SHIP = 20, STORY = 21, TIN = 22, BRASS = 25, GEAR = 26, ROPE = 27, BAND = 11, PENDULUM = 62;
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ship ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
 const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; };
@@ -45,7 +45,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   if (pad) await press(1); else if (touch) await hit(821); else await g.key('Escape');
   check(await screen() === SHIP, 'and leaving it early goes back to the ship', await screen());
   if (pad) await press(1); else if (touch) await hit(1); else await g.key('Escape');
-  const c0 = await save(); check(c0.pro.errands.length === 14 && !c0.pro.errands.slice(11).some((e) => e.n), 'nothing is mended by looking');
+  const c0 = await save(); check(c0.pro.errands.length === 16 && !c0.pro.errands.slice(11).some((e) => e.n), 'nothing is mended by looking');
 
   // An older dodo that has been outside, with the makings in its stash.
   const s0 = await save(), thing = (id, n) => ({ id, n, cond: 1, load: 0, round: 0, fit: 0 });
@@ -54,7 +54,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   const body = JSON.stringify(s0).replace(/"(cond|t|x|z)":(\d+)([,}])/g, '"$1":$2.0$3');
   check(await give(`DODO 4 ${sum(body)} ${body}`), 'a save from before the ship loads'); await step(5);
   const own = async (id) => { const p = (await save()).pro; return [...p.stash, ...p.pack].filter((q) => q.id === id).reduce((n, q) => n + q.n, 0); };
-  let e = (await save()).pro.errands; check(e.length === 14 && e[11].open && !e[11].done && !e[12].open, 'and its first repair is on the board at once', e.slice(11));
+  let e = (await save()).pro.errands; check(e.length === 16 && e[11].open && !e[11].done && !e[12].open, 'and its first repair is on the board at once', e.slice(11));
   if ((await controls()).c[900]) await hit(900);
   await warp(1.0, 0.5); await shot('hint');
 
@@ -78,6 +78,43 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   await warp(-0.6, 3.4); await act(); check(await screen() === HATCH, 'the hatch', await screen()); await hit(410); if (await screen() === HELP) await hit(800);
   const up = await save(); check(up.raid.length === 1 && count(up.pro) === had + 1, 'one more bandage in the pocket', [had, count(up.pro)]);
   await step(30); await shot('outside');
+  // Later: the Chief Bailiff's watch and another gearbox, and the second launch.
+  const s1 = JSON.parse(kept.slice(kept.indexOf('{'))); for (const i of [0, 11, 12, 13]) s1.pro.errands[i] = { open: true, done: true, n: 1 }; s1.pro.errands[14].open = true;
+  [[PENDULUM, 1], [GEAR, 4], [BRASS, 6]].forEach(([id, n], i) => { s1.pro.stash[20 + i] = thing(id, n); });
+  const again = JSON.stringify(s1).replace(/"(cond|t|x|z)":(\d+)([,}])/g, '"$1":$2.0$3'), v = kept.split(' ')[1];
+  check(await give(`DODO ${v} ${sum(again)} ${again}`), 'a dodo with the Pendulum loads'); await step(5); if ((await controls()).c[900]) await hit(900);
+  await warp(6.2, 2.0); await act(); await shot('second'); check(!(await controls()).c[840] && (await controls()).c[842], 'the ship asks for the next two parts');
+  await hit(842); e = (await save()).pro.errands; check(e[14].n === 1 && await own(PENDULUM) === 0, 'fits the Pendulum', e[14]);
+  const spare = await own(BRASS); await hit(843); e = (await save()).pro.errands; check(e[15].n === 1 && await own(BRASS) === spare - 6, 'and the other gearbox', e[15]);
+  if (pad) await press(1); else if (touch) await hit(1); else await g.key('Escape');
+  await step(30); await shot('ticking'); await act();
+  await hit(850); check(await screen() === STORY, 'the bell launches her again', await screen()); await step(20); await shot('far');
+  for (let i = 0; i < 4; i++) await hit(820);
+  check(await screen() === PLAY && (await save()).pro.errands[15].n === 2, 'and she comes home with the family', await screen());
+  await warp(2.0, 2.2); await step(60); await shot('family');
+  await warp(6.2, 2.0); await act(); await shot('all'); check(!(await controls()).c[850] && (await controls()).c[853], 'no third launch yet, and three tales to hear again');
+  if (pad) await press(1); else if (touch) await hit(1); else await g.key('Escape');
+
+  // The board is longer than a phone now: every errand can still be reached.
+  const s2 = await save(); s2.pro.errands.forEach((e, i) => { e.open = true; e.done = i > 3; }); s2.pro.raids = 9;
+  const full = JSON.stringify(s2).replace(/"(cond|t|x|z)":(\d+)([,}])/g, '"$1":$2.0$3');
+  check(await give(`DODO ${v} ${sum(full)} ${full}`), 'a dodo with every errand loads'); await step(5); if ((await controls()).c[900]) await hit(900);
+  await warp(1.4, -3.4); await act(); await shot('board');
+  if ((await controls()).c[299]) {
+    const seen = new Set(), look = async () => Object.keys((await controls()).c).map(Number).filter((k) => k >= 300 && k < 316).forEach((k) => seen.add(k));
+    await look(); if (pad) { for (let i = 0; i < 12; i++) { await press(13); await look(); } } else for (let i = 0; i < 9 && (await controls()).c[299]; i++) { await hit(299); await look(); }
+    check(seen.size === 16, 'every errand can be reached by scrolling', seen.size); await shot('board2');
+  } else check((await controls()).c[315], 'every errand is on the board at once');
+  if (touch) check((await controls()).c[298], 'and a phone has to scroll');
+  if (pad) await press(1); else if (touch) await hit(1); else await g.key('Escape');
+
+  // The family goes out when the dodo does, and says what it found.
+  await warp(-0.6, 3.4); await act(); await hit(410); if (await screen() === HELP) await hit(800); await step(5);
+  await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -20, 20, 0, 200)); await step(5);
+  const goods = async () => (await save()).pro.stash.filter((q) => [22, 23, 24, 25, 27].includes(q.id)).reduce((n, q) => n + q.n, 0), before = await goods();
+  if (pad) await press(9); else if (touch) await hit(2512); else await g.key('Escape');
+  await step(4); await hit(604); await hit(604); await step(240); await hit(950); await step(10); await shot('foraged');
+  check(await screen() === PLAY && await goods() > before, 'the family has left something in the stash', [before, await goods()]);
   for (const e of g.errors) { console.log('page:', e); bad++; }
   await g.browser.close();
   console.log(bad ? `${bad} failed` : 'all good'); process.exit(bad ? 1 : 0);

@@ -41,6 +41,8 @@ priv fn before_melee(text: str) -> str {
 pub fn from_still(text: str) -> Option<Sim> {
     let got = std.json.decode<Still>(before_melee(before_loan(before_jobs(before_cover(before_proofs(before_food(text))))))) catch { _ => return .None }
     if got.pro.worn.len() == 5 { got.pro.worn.push(EMPTY) }
+    // Errands written since are not begun.
+    if got.pro.errands.len() < ERRANDS { got.pro.more_errands() }
     // The parts a save has too are checked as one, so a damaged recording cannot do what a damaged save cannot.
     if !is_region(got.map) && got.map != LAB || got.pot >= ITEM_COUNT || got.shots.len() > 2000 || got.pots.len() > 200 || got.patches.len() > 200 || got.shoves.len() > 200 || got.swing != 0 && !is_melee(got.swing) || got.scents.len().to_u32() > 1000 { return .None }
     if got.open >= got.caches.len().to_i32() || got.exit >= 8 || got.focus == .Cache && got.focus_i >= got.caches.len() { return .None }

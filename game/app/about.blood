@@ -71,7 +71,7 @@ pub fn App.facts(a: App, id: u32) -> Vec<Fact> {
     for i in 0..t.len() { if t[i].task == .Bring && t[i].what == id && a.sim.pro.errands[i].open && !a.sim.pro.errands[i].done { want.push(Fact { id, say: "Errand: ${t[i].name}", right: "${a.sim.owned(id)}/${t[i].n}", ink: LEAF }) } }
     for i in 0..sim.REPAIRS.len() {
         let r = sim.REPAIRS[i]
-        if !a.sim.pro.made(i) && (r.a == id || r.b == id) { want.push(Fact { id, say: "Ship: ${sim.REPAIR_NAMES[i].lower()}", right: "${a.sim.owned(id)}/${if r.a == id { r.an } else { r.bn }}", ink: LEAF }) }
+        if a.sim.pro.lacks(i) && (r.a == id || r.b == id) { want.push(Fact { id, say: "Ship: ${sim.REPAIR_NAMES[i].lower()}", right: "${a.sim.owned(id)}/${if r.a == id { r.an } else { r.bn }}", ink: LEAF }) }
     }
     for u in sim.UPGRADES {
         if a.sim.pro.levels[u.what.to_u64()] >= u.to || u.a != id && u.b != id { continue }

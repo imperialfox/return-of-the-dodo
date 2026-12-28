@@ -44,7 +44,9 @@ test "the hen packs one bandage for each trip, and none before she lives here" {
 test "the errands and the ship agree on which is which" {
     let t = errand_table()
     for i in 0..REPAIRS.len() { assert t[REPAIRS[i].errand].task == .Ship && REPAIR_NAMES[i].len() > 0 }
-    assert t[E_HOP].task == .Ship && t.len() == ERRANDS
+    assert t[E_HOP].task == .Ship && t[E_FAR].task == .Ship && t[E_FAR].n == 2 && t.len() == ERRANDS
+    // Every launch has parts, and there are none for a launch nobody has written.
+    for i in 0..REPAIRS.len() { assert REPAIRS[i].trip < TRIPS }
 }
 
 test "there is a way to the ship, and to every other station" {
@@ -60,4 +62,121 @@ test "a dodo from before the ship keeps everything, and may start on her at once
     s.pro.errands.truncate(11)
     s.pro.more_errands()
     assert s.pro.sound() && s.pro.errands[11].open && !s.pro.errands[12].open && !s.pro.hopped()
+}
+
+/// Home from the first launch.
+priv fn hopped_dodo(seed: u64) -> Sim {
+    let s = Sim.new(seed)
+    for i in [11u64, 12, 13] { s.pro.errands[i].n = 1 }
+    s
+}
+
+test "the second launch takes the Pendulum and another gearbox, and only after the first" {
+    let s = Sim.new(7)
+    let _ = s.gift(item(Q_PEND, 1))
+    let _ = s.gift(item(X_GEAR, 5))
+    let _ = s.gift(item(X_BRASS, 8))
+    assert !s.can_fix(R_PEND) && !s.can_fix(R_GEARS2) && s.can_fix(R_GEARS)
+    for i in [11u64, 12, 13] { s.pro.errands[i].n = 1 }
+    assert s.pro.launches() == 1 && !s.can_fix(R_GEARS) && !s.pro.ready_to_hop() && !s.hop()
+    assert s.fix(R_PEND) && s.owned(Q_PEND) == 0 && s.pro.fitted(R_PEND) && !s.hop()
+    assert s.fix(R_GEARS2) && s.owned(X_GEAR) == 1 && s.owned(X_BRASS) == 2 && !s.pro.been_far()
+    // Half the errand is not the errand.
+    s.pro.errands[E_FAR].open = true
+    assert !s.claim(E_FAR)
+    assert s.hop() && s.pro.been_far() && s.pro.launches() == TRIPS && !s.hop()
+    assert s.pro.fitted(R_PEND) && !s.pro.fitted(R_GEARS2) && !s.pro.ready_to_hop() && s.claim(E_FAR)
+}
+
+test "the Chief Bailiff is always there for a dodo who needs the Pendulum, and has exactly one" {
+    let without: u32 = 0
+    for seed in 0..40u64 {
+        let plain = Sim.new(1)
+        plain.deploy(seed)
+        let on = false
+        for m in plain.mobs { if m.kind == CHIEF { on = true } }
+        if !on { without += 1 }
+        let s = hopped_dodo(1)
+        s.deploy(seed)
+        let at: i64 = -1
+        for i in 0..s.mobs.len() { if s.mobs[i].kind == CHIEF { assert at < 0; at = i.to_i64() } }
+        assert at >= 0
+        // Nothing else about the trip is different.
+        assert s.mobs.len() == plain.mobs.len() + (if on { 0 } else { 1 }) && s.caches.len() == plain.caches.len()
+        s.fell(at.to_u64(), 0.0, 1.0)
+        assert bag_count(s.caches[s.caches.len() - 1].items, Q_PEND) == 1 && s.caches[s.caches.len() - 1].items[0].id == Q_PEND
+        if on {
+            for i in 0..plain.mobs.len() { if plain.mobs[i].kind == CHIEF { plain.fell(i, 0.0, 1.0); assert bag_count(plain.caches[plain.caches.len() - 1].items, Q_PEND) == 0; break } }
+        }
+    }
+    assert without > 5
+}
+
+test "whoever has the Pendulum already is not given another" {
+    let s = hopped_dodo(2)
+    assert s.pro.after_pendulum()
+    let _ = s.gift(item(Q_PEND, 1))
+    assert !s.pro.after_pendulum() && s.after_it() == 0
+    assert s.fix(R_PEND) && !s.pro.after_pendulum()
+    assert !Sim.new(2).pro.after_pendulum()
+}
+
+test "a friend who needs the Pendulum finds the Chief Bailiff in, and there is one for each who does" {
+    for seed in 0..20u64 {
+        let s = Sim.new(1)
+        s.deploy_crew(seed, [new_profile(), hopped_dodo(3).pro.clone(), hopped_dodo(4).pro.clone()], 0, false)
+        let twin = Sim.new(9)
+        twin.deploy_crew(seed, [new_profile(), hopped_dodo(3).pro.clone(), hopped_dodo(4).pro.clone()], 2, false)
+        let at: i64 = -1
+        for i in 0..s.mobs.len() { if s.mobs[i].kind == CHIEF { assert at < 0; at = i.to_i64() } }
+        assert at >= 0 && twin.mobs.len() == s.mobs.len() && twin.mobs[at.to_u64()].kind == CHIEF
+        s.fell(at.to_u64(), 0.0, 1.0)
+        assert bag_count(s.caches[s.caches.len() - 1].items, Q_PEND) == 2
+    }
+}
+
+test "the Pendulum is too heavy to swallow and nobody buys it" {
+    let d = item_table()[Q_PEND.to_u64()].clone()
+    assert d.kind == .Quest && d.value == 0 && d.weight > 1.6
+}
+
+test "the family forages after every proper trip, two kinds of thing, and says what" {
+    let kinds: Vec<u32> = []
+    for seed in 0..60u64 {
+        let s = hopped_dodo(5)
+        s.pro.errands[E_FAR].n = 2
+        s.deploy(seed)
+        let had: Vec<u32> = []
+        for q in FORAGE { had.push(bag_count(s.pro.stash, q.0)) }
+        s.t = if seed % 2 == 0 { SHIFT + 1.0 } else { SHIFT - 1.0 }
+        if seed % 4 == 0 { s.die("Testing") } else { s.escape() }
+        s.go_home()
+        s.notes.clear()
+        s.forage()
+        let more: u32 = 0
+        for i in 0..FORAGE.len() {
+            let n = bag_count(s.pro.stash, FORAGE[i].0) - had[i]
+            assert n <= FORAGE[i].1
+            if n > 0 { more += 1; if !kinds.contains(FORAGE[i].0) { kinds.push(FORAGE[i].0) } }
+        }
+        assert more == (if seed % 2 == 0 { 2 } else { 0 }) && s.notes.len() == (if seed % 2 == 0 { 1u64 } else { 0 })
+    }
+    assert kinds.len() == FORAGE.len()
+    // A full stash loses nothing that was in it, and the hen alone does not forage.
+    let s = hopped_dodo(6)
+    s.t = 500.0
+    s.forage()
+    assert s.notes.len() == 0
+    s.pro.errands[E_FAR].n = 2
+    for i in 0..s.pro.stash.len() { s.pro.stash[i] = item(T_PORTRAIT, 1) }
+    s.forage()
+    assert bag_count(s.pro.stash, T_PORTRAIT) == s.pro.stash.len().to_u32() && s.notes.len() == 1
+}
+
+test "a dodo home from the first launch may start on the second at once" {
+    let s = hopped_dodo(8)
+    for i in [0u64, 11, 12, 13] { s.pro.errands[i].open = true; s.pro.errands[i].done = true }
+    s.pro.errands.truncate(14)
+    s.pro.more_errands()
+    assert s.pro.sound() && s.pro.errands[14].open && !s.pro.errands[15].open && s.pro.hopped() && !s.pro.been_far()
 }

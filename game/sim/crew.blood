@@ -294,6 +294,10 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64, pvp: b
         s.take_cover()
     }
     s.sit(0)
+    // The first dodo may not be after the Pendulum when a friend is.
+    let chief = s.world.map != 0
+    for m in s.mobs { if m.kind == CHIEF { chief = true } }
+    if !chief && s.after_it() > 0 { s.post_chief() }
     s.crowd()
     s.seen = Vec.filled<u32>(crew.len(), 0)
     s.past.clear()
