@@ -38,7 +38,7 @@ In the copy of the game that its owner plays, the pause menu has a "That felt wr
 ## Aim assist
 <!-- also: aiming help controller touch auto aim -->
 
-On a controller and on touch, your aim is drawn a little towards whoever you can see. Turn it down or off in Settings. The mouse never has it.
+On a controller your aim slows and leans near an enemy you can see. On touch it is drawn a little towards them. Turn it down or off in Settings. The mouse never has it.
 
 ## Playing with friends
 <!-- also: multiplayer co-op coop co op together friend online party team squad two players -->
@@ -47,6 +47,7 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 
 - Your bullets do not hurt your friend. Powder and burning rum do.
 - A dodo out of health lies there for 30 seconds. A friend can stand close, press Search and stay for 4 seconds to help it up. If nobody is left standing, the trip is over for all.
+- Each dodo wears a scarf in its own colour, the same as the name over it.
 - The game does not pause for anyone in a shared trip.
 
 ## The test room

@@ -56,9 +56,23 @@ A very large boar in a top hat, who walks the yard outside the pay office on abo
 
 He leaves the paymaster's key, 180 rupees or more, two ducats, a Company plate and rum.
 
+## Trackers
+<!-- also: tracker mongoose smell scent sniff nose trail following followed hunted hunting picked up footprints lose shake dog hound found find me jump jumping leap leaping -->
+
+A mongoose in a deerstalker, met only in the [Ebony Highlands](highlands.md), where up to five of them make wide rounds. It sees badly and does not need to: it follows where you have walked. That is how one finds you behind a wall.
+
+"Something has picked up your trail" means one has crossed your path and set off along it. To lose it:
+
+- **Wade.** Water keeps no trail, and it will not follow you across. A bridge does keep one.
+- **Run.** It follows faster than you walk and slower than you run, so save your wind for it.
+- **Throw a chilli jar** behind you. The cloud wipes out the trail under it.
+- **Wait for heavy rain**, which washes trails away. Without rain a trail lasts 45 seconds.
+
+When it sees you it circles, crouches with a chatter for half a second, and leaps. Dodge the leap, or hit it while it crouches to spoil it. It has 44 health and no armour, but its call brings any clerk within 15 metres.
+
 ## When they run
 <!-- also: flee run ran away flag surrender coward retreat white flag -->
 
-A clerk, auditor or macaque that is badly hurt and alone may drop its change under a small white flag and run for help. Chase it down, because it will bring its colleagues back. Bailiffs, the Factor and the Chief Bailiff never run.
+A clerk, auditor, macaque or Tracker that is badly hurt and alone may drop its change under a small white flag and run for help. Chase it down, because it will bring its colleagues back. Bailiffs, the Factor and the Chief Bailiff never run.
 
 See also: [Fighting](fighting.md), [Sneaking](sneaking.md), [Places](places.md)

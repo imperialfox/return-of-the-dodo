@@ -47,9 +47,9 @@ Zoom a little in or out while you play; the game remembers where you left it.
 You see more ground from further out, but no more enemies: the dodo's eyes stay the same.
 
 ## Controller
-<!-- also: gamepad xbox playstation joystick pad -->
+<!-- also: gamepad xbox playstation joystick pad right stick sensitive sensitivity drift drifts jitter dead zone deadzone aiming speed -->
 
-Move with the left stick and aim with the right. Menu opens the pause menu; keep holding it and the wiki opens.
+Move with the left stick and aim with the right. If the aim is too quick or drifts by itself, change "Aiming speed" and "Dead zone" under Settings, then Controller. Menu opens the pause menu; keep holding it and the wiki opens.
 
 <!-- table: controller -->
 | Controller | Button | On a touch screen |
@@ -87,6 +87,11 @@ Esc, Menu on a controller, or the pause button at the top right of a touch scree
 On a keyboard the Wiki key opens and closes it, and like any other key you can change it. On a controller, hold Menu for half a second. On a phone, tap the question mark at the top right. It is also on the title screen and in the pause menu, and a trip waits while you read.
 
 Ask in your own words, such as "how do I heal" or "quiet gun". If something is chosen in your pockets when you open the wiki, it opens at that item.
+
+## If the controls stop
+<!-- also: keys buttons dead not working cant move stuck frozen lost control keyboard unresponsive -->
+
+Click once on the game: another part of the page may have taken the keyboard. A controller that drops out pauses the trip, so connect it again and carry on. If the dodo only crawls, look at its [weight](gear.md).
 
 ## Changing keys and buttons
 <!-- also: rebind remap change bind customise -->
