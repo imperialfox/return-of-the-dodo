@@ -9,7 +9,7 @@ pub const LEVEL_NAMES: [str; 3] = ["Gentle", "Fair", "Harsh"]
 pub struct Stall { pub left: f32, pub right: f32, pub top: f32, pub foot: f32, pub gap: f32, pub pad: f32, pub head: f32 }
 
 /// The heading, with tabs in it if there are any, top left. Answers what is left for the rest.
-pub fn App.stall(mut a: App, title: str, one: str, two: str) -> Stall {
+pub fn App.stall(mut a: App, title: str, names: [str]) -> Stall {
     let small = a.ui.small
     let edge: f32 = if small { 10.0 } else { 22.0 }
     let pad: f32 = if small { 10.0 } else { 14.0 }
@@ -18,15 +18,14 @@ pub fn App.stall(mut a: App, title: str, one: str, two: str) -> Stall {
     let x = a.ui.l + edge
     let y = a.ui.t + (if small { 6.0 } else { 13.0 })
     let tw = a.ui.width(HEAD, size, title)
-    let names = [one.clone(), two.clone()]
     let ts: f32 = if small { 14.0 } else { 17.0 }
     let w = pad * 2.0 + tw
-    if one.len() > 0 { for n in names { w += a.ui.width(HEAD, ts, n) + (if small { 32.0 } else { 46.0 }) }; w += 6.0 }
+    if names.len() > 0 { for n in names { w += a.ui.width(HEAD, ts, n) + (if small { 32.0 } else { 46.0 }) }; w += 6.0 }
     a.ui.pane(rect(x, y, w, h), MAIN)
     a.ui.text(HEAD, size, x + pad, y + h * 0.5, title, CREAM, 1.0, .Left)
-    if one.len() > 0 {
+    if names.len() > 0 {
         let at = x + pad + tw + 12.0
-        for i in 0..2u32 {
+        for i in 0..names.len().to_u32() {
             let r = rect(at, y + 6.0, a.ui.width(HEAD, ts, names[i.to_u64()]) + (if small { 26.0 } else { 40.0 }), h - 12.0)
             let on = a.tab == i
             let t = a.ui.nub(10 + i, r)
@@ -79,10 +78,10 @@ priv fn App.whisper(mut a: App, s: Stall, t: str) {
 }
 
 /// What goes on the left at the trader and the bench: things for fighting with. The rest goes on the right.
-priv fn App.fights(a: App, id: u32) -> bool { match a.sim.defs[id.to_u64()].kind { .Gun | .Ammo | .Pot | .Fit | .Melee => true, _ => id == sim.O_CRATE } }
+priv fn App.fights(a: App, id: u32) -> bool { match a.sim.defs[id.to_u64()].kind { .Gun | .Ammo | .Pot | .Fit | .Melee => true, _ => false } }
 
 pub fn App.trade_panel(mut a: App) {
-    let s = a.stall("Old Cylindraspis", "Buy", "Sell and mend")
+    let s = a.stall("Old Cylindraspis", ["Buy", "Sell and mend"])
     a.take_stock()
     if a.tab == 0 { a.wares(s) } else { a.counter(s) }
     a.till(.Trade, true)
@@ -226,7 +225,7 @@ priv fn App.counter(mut a: App, s: Stall) {
 }
 
 /// An ingredient: icon and have/need. Returns where the next one goes.
-priv fn App.need(mut a: App, x: f32, cy: f32, s: f32, id: u32, n: u32) -> f32 {
+pub fn App.need(mut a: App, x: f32, cy: f32, s: f32, id: u32, n: u32) -> f32 {
     if id == 0 || n == 0 { return x }
     let have = a.sim.owned(id)
     a.ui.item(rect(x, cy - s * 0.5, s, s), id, if have >= n { 1.0 } else { 0.45 })
@@ -237,8 +236,8 @@ priv fn App.need(mut a: App, x: f32, cy: f32, s: f32, id: u32, n: u32) -> f32 {
 }
 
 pub fn App.bench_panel(mut a: App) {
-    let s = a.stall("Workbench", "Make", "Improve the Nest")
-    if a.tab == 0 { a.recipes(s) } else { a.improve(s) }
+    let s = a.stall("Workbench", ["Make", "Improve the Nest", "While you are out"])
+    if a.tab == 0 { a.recipes(s) } else if a.tab == 1 { a.improve(s) } else { a.jobs(s) }
     a.till(.Bench, true)
 }
 
@@ -317,7 +316,7 @@ priv fn App.improve(mut a: App, s: Stall) {
 }
 
 pub fn App.board_panel(mut a: App) {
-    let s = a.stall("Madame Rale's errands", "", "")
+    let s = a.stall("Madame Rale's errands", [])
     a.errands(s)
     a.till(.Board, true)
 }
@@ -390,7 +389,7 @@ priv fn App.errands(mut a: App, s: Stall) {
 }
 
 pub fn App.hatch_panel(mut a: App) {
-    let s = a.stall("Up the hatch", "", "")
+    let s = a.stall("Up the hatch", [])
     a.way_up(s)
     a.till(.Hatch, false)
 }
@@ -401,7 +400,7 @@ pub fn App.pick_frame(mut a: App, r: Box, on: bool, hot: bool) {
 }
 
 pub fn App.ship_panel(mut a: App) {
-    let s = a.stall("The Second Clutch", "", "")
+    let s = a.stall("The Second Clutch", [])
     a.repairs(s)
     a.till(.Ship, false)
 }

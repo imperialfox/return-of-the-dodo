@@ -25,14 +25,14 @@ Everything in it is safe for good. "Store pockets" empties your pockets into it.
 ## Cases
 <!-- also: case container crate box more room space ammo keys meds organise full inventory stack deeper -->
 
-The trader sells three things that make room. Lay one in the stash and everything of its kind piles five times as deep there: 300 light rounds to a square instead of 60. One of each is enough. They do nothing in your pockets, and sell one if you like: what is already piled deep stays as it is.
+Three things you can make at the workbench make room. Lay one in the stash and everything of its kind piles five times as deep there: 300 light rounds to a square instead of 60. One of each is enough. They do nothing in your pockets, and sell one if you like: what is already piled deep stays as it is.
 
 <!-- table: cases -->
 | Case | Makes room for | About it | Price | Where |
 |---|---|---|---|---|
-| Rounds crate | Rounds | Stencilled "Property of the Company". The stencil is out of date. | 900 | Trader after 1 escape |
-| Medicine chest | Medicine and food | Ship's issue. Every drawer is labelled, and every label says rum. | 700 | Trader after 1 escape |
-| Key hooks | Keys | A plank with nails in it. Each nail is marked "Not yours". | 450 | Trader after 2 escapes |
+| Rounds crate | Rounds | Stencilled "Property of the Company". The stencil is out of date. | 240 | Any workbench: 5 Scrap tin, 2 Rope |
+| Medicine chest | Medicine and food | Ship's issue. Every drawer is labelled, and every label says rum. | 210 | Any workbench: 5 Sacking, 3 Scrap tin |
+| Key hooks | Keys | A plank with nails in it. Each nail is marked "Not yours". | 150 | Any workbench: 3 Brass, Rope |
 <!-- end -->
 
 ## The trader
@@ -72,9 +72,6 @@ Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear 
 | Rum bottle | 2 | 36 | From the start |
 | Ship's oar | 1 | 130 | After 1 escape |
 | Baseball bat | 1 | 240 | After 3 escapes |
-| Rounds crate | 1 | 900 | After 1 escape |
-| Medicine chest | 1 | 700 | After 1 escape |
-| Key hooks | 1 | 450 | After 2 escapes |
 <!-- end -->
 
 ## The workbench
@@ -101,6 +98,27 @@ It uses what is in your stash as well as your pockets.
 | Biscuit tin | 1 | 4 Scrap tin, Mill gear | Workbench level 1 |
 | Company plate | 1 | 10 Scrap tin, 3 Mill gear, 4 Sacking | Workbench level 2 |
 | Flask of tea | 3 | Vanilla pods | Any workbench |
+| Rounds crate | 1 | 5 Scrap tin, 2 Rope | Any workbench |
+| Medicine chest | 1 | 5 Sacking, 3 Scrap tin | Any workbench |
+| Key hooks | 1 | 3 Brass, Rope | Any workbench |
+<!-- end -->
+
+## While you are out
+<!-- also: craft crafting jobs leave work job queue timer overnight bench workbench collect passive background trip production come back -->
+
+The workbench has a third page for longer work. Leave something there, go on a trip, and it is ready when you are back, extinct or not, as long as you were out for a minute and a half. It gives more for what goes in than making the same thing by hand, and some of it cannot be made any other way. There is room for one thing at a time, for two at a level 1 bench and three at level 2. "Take back" returns everything that went into something unfinished. The end of a trip says what is waiting.
+
+<!-- table: jobs -->
+| Come back to | How many | Leave there | Needs |
+|---|---|---|---|
+| Light rounds | 90 | 2 Brass, 2 Black powder | Any workbench |
+| Shells | 30 | 2 Scrap tin, 2 Black powder | Any workbench |
+| Rope | 4 | 4 Sacking | Any workbench |
+| Aloe poultice | 2 | Rum tonic, 2 Sacking | Any workbench |
+| Heavy rounds | 60 | 4 Brass, 2 Black powder | Workbench level 1 |
+| Mill gear | 2 | 8 Scrap tin, Black powder | Workbench level 1 |
+| Heavy rounds, hard | 40 | 40 Heavy rounds, 3 Scrap tin | Workbench level 2 |
+| Rum tonic | 3 | 2 Green coconut, Sacking | Workbench level 1 |
 <!-- end -->
 
 ## Improving the Nest

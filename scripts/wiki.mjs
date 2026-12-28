@@ -11,7 +11,7 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 const wrong = [], stale = [];
 
 // ── the rules, read from the source ──
-const src = Object.fromEntries(['sim/items', 'sim/fittings', 'sim/state', 'sim/profile', 'sim/sim', 'sim/player', 'sim/pots', 'sim/mobs', 'sim/doors', 'sim/chief', 'sim/weather', 'sim/ship', 'sim/food', 'sim/melee', 'sim/proofs', 'app/bind', 'app/panels'].map((n) => [n, read(`game/${n}.blood`)]));
+const src = Object.fromEntries(['sim/items', 'sim/fittings', 'sim/state', 'sim/profile', 'sim/jobs', 'sim/sim', 'sim/player', 'sim/pots', 'sim/mobs', 'sim/doors', 'sim/chief', 'sim/weather', 'sim/ship', 'sim/food', 'sim/melee', 'sim/proofs', 'app/bind', 'app/panels'].map((n) => [n, read(`game/${n}.blood`)]));
 const rows = (file, re, want) => {
   const out = src[file].split('\n').flatMap((line) => [...line.matchAll(re)].map((m) => ({ m, skip: line.includes('wiki: skip') })));
   if (out.length < want) throw new Error(`game/${file}.blood: found ${out.length} rows for ${re}, expected at least ${want}. Has the table changed shape?`);
@@ -23,7 +23,7 @@ const items = rows('sim/items', /\brow\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"
   .map(({ m, skip }, id) => ({ id, skip, name: text(m[1]), note: text(m[2]), kind: m[3], weight: +m[4], value: +m[5], stack: +m[6], rarity: +m[7], a: +m[8], b: +m[9] }));
 const structs = (file, name, want) => rows(file, new RegExp(`\\b${name} \\{ (\\w+: [\\d.]+[^}]*) \\}`, 'g'), want).filter((r) => !r.skip).map((r) => fields(r.m[1]));
 const guns = structs('sim/items', 'GunDef', 5), breeds = structs('sim/state', 'Breed', 5), melees = structs('sim/melee', 'Melee', 5);
-const wares = structs('sim/profile', 'Ware', 21), recipes = structs('sim/profile', 'Recipe', 15), upgrades = structs('sim/profile', 'Upgrade', 8), repairs = structs('sim/ship', 'Repair', 2);
+const wares = structs('sim/profile', 'Ware', 21), recipes = structs('sim/profile', 'Recipe', 15), upgrades = structs('sim/profile', 'Upgrade', 8), jobs = structs('sim/jobs', 'Job', 8), repairs = structs('sim/ship', 'Repair', 2);
 const ids = Object.fromEntries([...src['sim/items'].matchAll(/pub const (\w+): u32 = (\d+)/g)].map((m) => [m[1], +m[2]]));
 const errands = rows('sim/profile', /\berrand\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)", \.(\w+), ([^,]+), (\d+), (\d+), (\w+), (\d+), (-?\d+)\)/g, +src['sim/profile'].match(/pub const ERRANDS: u64 = (\d+)/)[1])
   .map(({ m, skip }) => ({ skip, name: text(m[1]), text: text(m[2]), cash: +m[6], gift: ids[m[7]] ?? +m[7], n: +m[8], after: +m[9] }));
@@ -84,6 +84,7 @@ const tables = {
   enemies: () => [['Who', 'Health', 'Armour class', 'Gun', 'Sees', 'Runs', 'Warning before attacking', 'Damage'], ...breeds.map((b, k) => { if (!FOES[k]) { wrong.push(`name enemy number ${k}, in FOES in scripts/wiki.mjs`); return null; } const g = b.gun ? guns[b.gun - 1] : null; return { also: FOE_ALSO[k], c: [FOES[k], b.hp, b.armour || 'none', b.gun ? items[b.gun].name : 'none', `${b.sight} m`, `${n(b.run)} m a second`, `${n(b.raise, 2)} s`, g?.pellets > 1 ? `${b.harm} each, ${g.pellets} at once` : n(b.harm)] }; }).filter(Boolean)],
   wares: () => [['For sale', 'How many', 'Price', 'When'], ...wares.map((w) => ({ id: w.id, c: [items[w.id].name, w.n, items[w.id].value * w.n, trips(w.after).replace(/^./, (c) => c.toUpperCase())] }))],
   recipes: () => [['Make', 'How many', 'From', 'Needs'], ...recipes.map((r) => ({ id: r.out, c: [items[r.out].name, r.n, cost(r), bench[r.level].replace(/^./, (c) => c.toUpperCase())] }))],
+  jobs: () => [['Come back to', 'How many', 'Leave there', 'Needs'], ...jobs.map((j) => ({ id: j.out, c: [items[j.out].name, j.n, cost({ ...j, c: 0 }), bench[j.level].replace(/^./, (c) => c.toUpperCase())] }))],
   upgrades: () => [['Improvement', 'Rupees', 'Materials', 'What you get'], ...upgrades.map((u) => ({ c: [`${['Workbench', 'Stash', 'Gizzard', 'Nest'][u.what]}, level ${u.to}`, u.cash, cost({ ...u, c: 0 }), [['More things to make', 'Everything there is to make'], ['42 places instead of 30', '60 places'], ['Two things kept safe instead of one', 'Three things kept safe'], ['112 health', '124 health']][u.what][u.to - 1]] }))],
   repairs: () => [['Part', 'From'], ...list('REPAIR_NAMES', 'sim/ship').map((name, i) => ({ c: [name, cost({ ...repairs[i], c: 0 })] }))],
   errands: () => [['Errand', 'What to do', 'Reward', 'Opens after'], ...errands.filter((e) => !e.skip).map((e) => ({ c: [e.name, e.text, `${e.cash} rupees, ${thing(e.gift, e.n)}`, e.after < 0 ? 'Open from the start' : errands[e.after].name] }))],

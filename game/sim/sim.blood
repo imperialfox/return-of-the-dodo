@@ -339,6 +339,7 @@ pub fn Sim.escape(mut s: Sim) {
     s.phase = .Won
     s.open = -1
     s.pro.escapes += 1
+    s.finish_jobs()
     s.errand_tick(.Escape, 0)
     s.weigh_trip()
     for i in 0..s.world.zones.len() { if s.visited[i] { s.errand_tick(.Visit, i.to_u32() + (if s.world.map == HIGH { UPLAND } else { 0 })) } }
@@ -359,6 +360,7 @@ pub fn Sim.die(mut s: Sim, cause: str) {
     s.me.hp = 0.0
     s.open = -1
     s.pro.deaths += 1
+    s.finish_jobs()
     s.tally.cause = cause.clone()
     let kept: Vec<Item> = []
     let back = s.posted()

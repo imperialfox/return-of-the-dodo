@@ -141,9 +141,12 @@ pub fn App.spoils(mut a: App, b: Box, q: f32) {
 pub fn App.claimable(a: App) -> str {
     let t = sim.errand_table()
     let s = ""
+    for k in 0..sim.BENCHES { if a.sim.pro.job_done(k) { let j = sim.JOBS[a.sim.pro.job(k).to_u64()]; let what = "${a.sim.defs[j.out.to_u64()].name} x${j.n}"; s = if s.len() == 0 { "At the workbench: $what" } else { "$s, $what" } } }
+    if s.len() > 0 { s = "$s. " }
+    let made = s.len()
     for i in 0..t.len() {
         if !a.sim.pro.errands[i].open || a.sim.pro.errands[i].done || a.sim.errand_have(t[i], i) < t[i].n { continue }
-        s = if s.len() == 0 { "Ready to claim: ${t[i].name}" } else { "$s, ${t[i].name}" }
+        s = if s.len() == made { "${s}Ready to claim: ${t[i].name}" } else { "$s, ${t[i].name}" }
     }
     s
 }

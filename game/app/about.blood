@@ -84,10 +84,15 @@ pub fn App.facts(a: App, id: u32) -> Vec<Fact> {
         let name = a.sim.defs[r.out.to_u64()].name
         makes.push(Fact { id: r.out, say: if r.n > 1 { "$name x${r.n}" } else { name.clone() }, right: "takes $n", ink: if r.level <= a.sim.pro.levels[0] { CREAM } else { DIM } })
     }
+    for j in sim.JOBS {
+        if j.a != id && j.b != id { continue }
+        makes.push(Fact { id: j.out, say: "${a.sim.defs[j.out.to_u64()].name} x${j.n}, during a trip", right: "takes ${if j.a == id { j.an } else { j.bn }}", ink: if j.level <= a.sim.pro.levels[0] { CREAM } else { DIM } })
+    }
     if makes.len() > 0 { out.push(head("Goes into, at the workbench")); for m in makes { out.push(m.clone()) } }
 
     out.push(head("Getting and selling"))
     for r in sim.RECIPES { if r.out == id { out.push(Fact { id, say: "Made at the workbench", right: if r.level <= a.sim.pro.levels[0] { "now" } else { "level ${r.level}" }, ink: CREAM }) } }
+    for j in sim.JOBS { if j.out == id { out.push(Fact { id, say: "Made during a trip, ${j.n} at once", right: if j.level <= a.sim.pro.levels[0] { "now" } else { "level ${j.level}" }, ink: CREAM }) } }
     for w in sim.WARES { if w.id == id { out.push(Fact { id, say: if w.n > 1 { "The trader sells ${w.n}" } else { "The trader sells it" }, right: if a.sim.pro.escapes >= w.after { "${a.sim.price(w)} rupees" } else { "in ${w.after - a.sim.pro.escapes} escapes" }, ink: CREAM }) } }
     if kind == .Quest { out.push(Fact { id, say: "Nobody buys it. It is evidence.", right: "", ink: CREAM }) } else {
         let ten = sim.sale_value(a.sim.defs, sim.item(id, 10))

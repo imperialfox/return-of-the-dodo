@@ -28,6 +28,8 @@ pub struct Profile {
     pub deaths: u32
     pub kills: u32
     pub remains: Vec<Remains>
+    /// Work left at the bench: see jobs.blood.
+    pub jobs: u32
     /// Insurance for what is worn: see cover.blood.
     pub insured: u32
     pub wiser: bool
@@ -42,7 +44,7 @@ pub fn new_profile() -> Profile {
     let p = Profile {
         place: 0, cash: 120, stash: bag(STASH_SIZES[0]), worn: bag(WORN), pack: bag(POCKETS.to_u64()), gizzard: bag(1),
         levels: Vec.filled<u32>(4, 0), errands: Vec.filled<Errand>(ERRANDS, Errand { open: false, done: false, n: 0 }),
-        level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], insured: 0, wiser: false, proofs: 0,
+        level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], jobs: 0, insured: 0, wiser: false, proofs: 0,
     }
     p.worn[0] = loaded(G_PISTOL, 0.85)
     p.pack[0] = item(A_LIGHT, 36)
@@ -339,7 +341,7 @@ pub fn Sim.gift(mut s: Sim, it: Item) -> bool {
 }
 
 
-priv fn free_slots(b: [Item]) -> u64 {
+fn free_slots(b: [Item]) -> u64 {
     let n: u64 = 0
     for it in b { if it.id == 0 { n += 1 } }
     n
@@ -351,7 +353,7 @@ priv fn free_slots(b: [Item]) -> u64 {
 @derive(Copy)
 pub struct Ware { pub id: u32, pub n: u32, pub after: u32 }
 
-pub const WARES: [Ware; 32] = [
+pub const WARES: [Ware; 29] = [
     Ware { id: 6, n: 30, after: 0 }, Ware { id: 11, n: 1, after: 0 }, Ware { id: 1, n: 1, after: 0 },
     Ware { id: 8, n: 8, after: 0 }, Ware { id: 14, n: 1, after: 0 }, Ware { id: 17, n: 1, after: 0 },
     Ware { id: 19, n: 1, after: 0 }, Ware { id: 12, n: 1, after: 1 }, Ware { id: 3, n: 1, after: 1 },
@@ -363,7 +365,6 @@ pub const WARES: [Ware; 32] = [
     Ware { id: 52, n: 3, after: 1 }, Ware { id: 53, n: 1, after: 2 },
     Ware { id: 54, n: 1, after: 0 }, Ware { id: 58, n: 2, after: 0 },
     Ware { id: 57, n: 1, after: 1 }, Ware { id: 56, n: 1, after: 3 },
-    Ware { id: 59, n: 1, after: 1 }, Ware { id: 60, n: 1, after: 1 }, Ware { id: 61, n: 1, after: 2 },
 ]
 
 pub fn Sim.price(s: Sim, w: Ware) -> u32 { s.defs[w.id.to_u64()].value * w.n }
@@ -444,7 +445,7 @@ pub fn Sim.guns(s: Sim) -> u32 {
 @derive(Copy)
 pub struct Recipe { pub out: u32, pub n: u32, pub level: u32, pub a: u32, pub an: u32, pub b: u32, pub bn: u32, pub c: u32, pub cn: u32 }
 
-pub const RECIPES: [Recipe; 16] = [
+pub const RECIPES: [Recipe; 19] = [
     Recipe { out: 11, n: 2, level: 0, a: 23, an: 2, b: 0, bn: 0, c: 0, cn: 0 },
     Recipe { out: 6, n: 30, level: 0, a: 25, an: 1, b: 24, bn: 1, c: 0, cn: 0 },
     Recipe { out: 8, n: 10, level: 0, a: 22, an: 1, b: 24, bn: 1, c: 0, cn: 0 },
@@ -461,6 +462,9 @@ pub const RECIPES: [Recipe; 16] = [
     Recipe { out: 43, n: 1, level: 1, a: 22, an: 4, b: 26, bn: 1, c: 0, cn: 0 },
     Recipe { out: 16, n: 1, level: 2, a: 22, an: 10, b: 26, bn: 3, c: 23, cn: 4 },
     Recipe { out: 49, n: 3, level: 0, a: 30, an: 1, b: 0, bn: 0, c: 0, cn: 0 },
+    Recipe { out: 59, n: 1, level: 0, a: 22, an: 5, b: 27, bn: 2, c: 0, cn: 0 },
+    Recipe { out: 60, n: 1, level: 0, a: 23, an: 5, b: 22, bn: 3, c: 0, cn: 0 },
+    Recipe { out: 61, n: 1, level: 0, a: 25, an: 3, b: 27, bn: 1, c: 0, cn: 0 },
 ]
 
 pub fn Sim.can_make(s: Sim, r: Recipe) -> bool {

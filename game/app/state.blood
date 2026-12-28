@@ -427,7 +427,7 @@ priv fn App.keys(mut a: App) {
         if a.confirm != 0 { a.confirm = 0 } else { a.close() }
     }
     if a.screen == .Bag { a.bar_sort() }
-    if a.screen == .Hatch || a.screen == .Bench || a.screen == .Trade { if a.ui.page != 0 { a.tab = 1 - (if a.tab > 1 { 1 } else { a.tab }); a.row = 0; a.line = 0; a.ui.clicks.push(1) } }
+    if a.screen == .Hatch || a.screen == .Bench || a.screen == .Trade { if a.ui.page != 0 { let n: u32 = if a.screen == .Bench { 3 } else { 2 }; a.tab = (a.tab + (if a.ui.page > 0 { 1 } else { n - 1 })) % n; a.row = 0; a.line = 0; a.ui.clicks.push(1) } }
 }
 
 /// After an interact press: stations open their panels.
