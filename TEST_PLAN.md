@@ -30,9 +30,10 @@
 | `tests/hall.mjs` | The relay by itself: who may come in, one order for all, leaving, coming back, and nonsense turned away | 2026-12-28 | Pass |
 | `tests/party.cjs` | Four players, two with a mouse and two on phones, over the real relay running on this machine: they meet by a link, agree every second, one reloads and comes back, one loses the line, one falls asleep and comes back, one gives up. Needs `npm install` in `relay/` | 2026-12-28 | Pass. The relay has not run on Cloudflare yet |
 | `tests/lobby.cjs` | A mouse player and a phone player find each other, set out, agree every second while notes go missing, one gives up while the other plays on, they set out again, and a cut connection leaves each playing alone. The live room is a stand-in | 2026-12-28 | all pass |
+| `tests/spots.cjs <older commit>` | Before and after pictures: about 100 spots (both places, weather, the Nest, every screen on a desktop and a phone, each enemy) photographed in an older version and in this one. Fails when a spot changed that `--expect` did not name | 2026-12-28 | a version against itself: nothing differs; against the update that mended the floating shelves: finds them |
 | `tests/monkey.cjs mouse`, `touch`, `pad` | Random input, watching for traps, broken numbers and saves that will not load. Takes a seed and a number of rounds | 2026-12-28 | all pass |
 | `tests/pace.cjs` | The quality ladder on made-up screens of 30, 60, 120 and 144 Hz: steps down when late, gives the picture back when 120 is out of reach | 2026-12-28 | all pass |
-| `tests/gauge.cjs` | Measuring play: what is saved, its cost, one write at a time, and that no database, a failing one or a broken gauge leaves the game running | 2026-12-28 | all pass |
+| `tests/gauge.cjs` | Measuring play and loss of control (stuck, deaf, frozen, keys held or going elsewhere): what is saved, its cost, one write at a time, and that no database, a failing one or a broken gauge leaves the game running | 2026-12-28 | all pass |
 | `tests/speed.cjs` | Logic time and memory growth | 2026-12-28 | see PERFORMANCE_REPORT.md |
 
 The browser tests use a fixed island seed; set `SEED` to try another. Set `RATE=120` to draw as often as a fast screen does: at 60 nearly every picture has a tick before it, which hides faults that show between ticks. They step time by hand and move the dodo between places instead of walking. They run in Chromium with software graphics.
@@ -44,3 +45,8 @@ The browser tests use a fixed island seed; set `SEED` to try another. Set `RATE=
 - Leaving by the smuggler's cart in a browser.
 - Installing to the home screen and opening offline.
 - Whether it is fun, fair or clear to someone who did not write it.
+
+## Before and after pictures
+Run `tests/spots.cjs` on merged main before the playable page is updated, with the commit now on that page. Name what was meant to change by the start of its spots: `--expect "highlands, screen hatch"`. Everything else that differs is an accident until someone has looked at its picture in `tests/out/spots`: before on the left, after on the right, boxes round what moved. The pictures stay out of the repository.
+
+Trips come from stored saves with the staff sent away, a set hour and a set clock, so loot, patrols and dice change nothing. The dodo has a spot of its own and is left out of the rest. A new building, screen or enemy should get a spot in the list at the top of the script; one the older version lacks counts as new. It compares averages of 8 by 8 pixels, so it will not see a change of a few pixels, and it says nothing about movement or sound.

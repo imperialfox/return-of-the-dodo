@@ -26,7 +26,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  smooth
   for (let i = 0; i < rough; i++) await press(one, 1203);
   await pass(rough ? 30 : 0); await press(one, 1200); if (rough) await pass(60);
   // From here each page runs by its own clock.
-  const run = (g) => g.page.evaluate(() => { let was = performance.now(); window.seen = []; setInterval(() => { const t = performance.now(), dt = Math.min((t - was) / 1000, 0.1); was = t; dodo.frame(dt, false); const v = dodo.g.floats('mates', 12, 16), h = dodo.g.shared(); if (h && v.n) { const i = (1 - h.home) * 3; window.late = dodo.post.delay(); window.seen.push([dt, v.data[i], v.data[i + 1], v.data[i + 2], h.next[h.home] - h.next[1 - h.home], 0]); } }, 1000 / 60); });
+  const run = (g) => g.page.evaluate(() => { let was = performance.now(); window.seen = []; setInterval(() => { const t = performance.now(), dt = Math.min((t - was) / 1000, 0.1); was = t; dodo.frame(dt, false); const v = dodo.g.floats('mates', 13, 16), h = dodo.g.shared(); if (h && v.n) { const i = (1 - h.home) * 3; window.late = dodo.post.delay(); window.seen.push([dt, v.data[i], v.data[i + 1], v.data[i + 2], h.next[h.home] - h.next[1 - h.home], 0]); } }, 1000 / 60); });
   await run(one); await nap(600); await run(two); // the second machine is slower to begin
   await nap(500);
   for (const g of both) await g.page.mouse.move(900, 300);
