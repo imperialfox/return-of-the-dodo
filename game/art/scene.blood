@@ -69,6 +69,8 @@ pub struct Scene {
     pub guests: Vec<sim.Guest>
     pub seat: u64
     pub ship: i32
+    /// How far that Nest has been improved, which decides what it is built of: see nest.blood.
+    pub stage: u32
     /// Tails and scarves, by seat.
     pub sways: Vec<Sway>
     /// The loose ends of their scarves, two to a seat, `BEADS` points to an end.
@@ -100,7 +102,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, turned: 0.0, pace: 0.0, calm: false,
+        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, turned: 0.0, pace: 0.0, calm: false,
         rng: sim.Rng.new(77), bits: [], flashes: [],
         inst: [], runs: [], dust: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -135,6 +137,8 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     let bins: Vec<Vec<Still>> = []
     for _i in 0..=M_WRECK { bins.push([]) }
     for q in w.props {
+        // The Nest has rugs of its own: see nest.blood.
+        if w.map == 1 && q.kind == .Rug { continue }
         let id = prop_id(q.kind)
         let y = w.y(q.x, q.z)
         let tall = q.kind == .Palm || q.kind == .Tree || q.kind == .Ebony || q.kind == .Filao || q.kind == .Traveller || q.kind == .Basalt || q.kind == .Chimney || q.kind == .Mast || q.kind == .Shelf
@@ -157,10 +161,11 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
         if q.kind == .Vat { let p = m.go(0.0, 0.3, 1.6); c.lamps.push(Lamp { x: p.x, y: p.y, z: p.z, r: 0.9, g: 0.35, b: 0.1, reach: 4.5, life: 0.0 }) }
     }
     if w.map == 1 {
-        // Hanging lanterns keep the cellar honest.
-        for q in [sim.p2(-5.0, -2.5), sim.p2(1.0, -3.0), sim.p2(6.0, -0.4), sim.p2(-5.5, 3.4)] { c.lamps.push(Lamp { x: q.x, y: 2.5, z: q.z, r: 1.0, g: 0.68, b: 0.34, reach: 7.5, life: 0.0 }) }
+        // The Nest is lit low and warm.
+        for i in 0..c.lamps.len() { c.lamps[i].g *= 0.88; c.lamps[i].b *= 0.80 }
+        for q in LANTERNS { c.lamps.push(Lamp { x: q.0 + q.3 * 0.34, y: q.2 + 0.12, z: q.1 + q.4 * 0.34, r: 1.0, g: 0.55, b: 0.21, reach: 7.0, life: 0.0 }) }
         // Daylight, through the hole the ship made.
-        c.lamps.push(Lamp { x: 6.3, y: 3.2, z: 3.9, r: 0.86, g: 0.95, b: 1.0, reach: 8.0, life: 0.0 })
+        c.lamps.push(Lamp { x: 6.3, y: 3.2, z: 3.9, r: 0.50, g: 0.66, b: 0.90, reach: 6.5, life: 0.0 })
     }
     if w.map == sim.LAB {
         for q in [sim.p2(-10.0, -6.5), sim.p2(-10.0, 3.0), sim.p2(-1.5, -7.0), sim.p2(-1.5, 0.6), sim.p2(-2.0, 7.4), sim.p2(6.0, 6.0), sim.p2(10.0, -6.0), sim.p2(11.0, 2.0)] { c.lamps.push(Lamp { x: q.x, y: 2.6, z: q.z, r: 1.0, g: 0.80, b: 0.54, reach: 9.0, life: 0.0 }) }
@@ -317,15 +322,16 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
 
     let storm = s.storm()
     let home = !s.world.outdoors()
+    let nest = s.world.map == 1
     // Morning, late afternoon, dusk; the cyclone takes the sun away whatever the hour.
-    let (lx, ly, lz): (f32, f32, f32) = if home { (0.25, 0.94, 0.2) } else if s.hour == 0 { (0.52, 0.70, 0.36) } else if s.hour == 1 { (-0.62, 0.60, 0.42) } else { (-0.70, 0.42, 0.30) }
+    let (lx, ly, lz): (f32, f32, f32) = if nest { (-0.36, 0.84, 0.40) } else if home { (0.25, 0.94, 0.2) } else if s.hour == 0 { (0.52, 0.70, 0.36) } else if s.hour == 1 { (-0.62, 0.60, 0.42) } else { (-0.70, 0.42, 0.30) }
     let ll = (lx * lx + ly * ly + lz * lz).sqrt()
     lx /= ll
     ly /= ll
     lz /= ll
-    let (sr, sg, sb): (f32, f32, f32) = if home { (0.10, 0.09, 0.08) } else if s.hour == 0 { (3.1, 2.75, 2.15) } else if s.hour == 1 { (3.5, 2.55, 1.55) } else { (2.6, 1.35, 0.80) }
-    let (ar, ag, ab): (f32, f32, f32) = if s.world.map == sim.MILL { let k = 1.0 + c.bright * 0.75; (0.20 * k, 0.21 * k, 0.28 * k) } else if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.50, 0.66, 0.86) } else if s.hour == 1 { (0.50, 0.58, 0.80) } else { (0.36, 0.40, 0.68) }
-    let (gr, gg, gb): (f32, f32, f32) = if home { (0.13, 0.09, 0.06) } else if s.hour == 2 { (0.30, 0.18, 0.13) } else { (0.36, 0.29, 0.18) }
+    let (sr, sg, sb): (f32, f32, f32) = if nest { (0.50, 0.36, 0.23) } else if home { (0.10, 0.09, 0.08) } else if s.hour == 0 { (3.1, 2.75, 2.15) } else if s.hour == 1 { (3.5, 2.55, 1.55) } else { (2.6, 1.35, 0.80) }
+    let (ar, ag, ab): (f32, f32, f32) = if s.world.map == sim.MILL { let k = 1.0 + c.bright * 0.75; (0.20 * k, 0.21 * k, 0.28 * k) } else if nest { (0.17, 0.19, 0.29) } else if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.50, 0.66, 0.86) } else if s.hour == 1 { (0.50, 0.58, 0.80) } else { (0.36, 0.40, 0.68) }
+    let (gr, gg, gb): (f32, f32, f32) = if nest { (0.17, 0.10, 0.06) } else if home { (0.13, 0.09, 0.06) } else if s.hour == 2 { (0.30, 0.18, 0.13) } else { (0.36, 0.29, 0.18) }
     let sun = 1.0 - storm * 0.80
     let gloom = 1.0 - storm * 0.42
     let bolt = if c.calm { c.light_flash * 0.12 } else { c.light_flash }
@@ -430,6 +436,7 @@ pub fn Scene.sweep(mut c: Scene, w: sim.World, px: f32, pz: f32, raid: bool) {
 
 /// Build everything the renderer needs. `alpha` blends the last two ticks; `lx, lz` is the camera lean.
 pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, lz: f32) {
+    if s.world.map == 1 { c.stage = sim.home_stage(if c.ship >= 0 { c.ship } else { s.looks()[8] }) }
     c.dress(s.world)
     c.time += dt
     c.inst.clear()
@@ -460,6 +467,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         c.roofs[i] = if (c.roofs[i] - goal).abs() < 0.02 { goal } else { sim.mix(c.roofs[i], goal, sim.ease(9.0, dt)) }
         if !c.visible((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5, sim.maxf(b.x1 - b.x0, b.z1 - b.z0) * 0.5 + 5.0) { continue }
         let k = PLAIN
+        if s.world.map == 1 { c.draw(base + M_HOME + c.stage, ID, k, true); continue }
         let id = base + 2 + i.to_u32() * 3
         c.draw(id, ID, k, true)
         k.cut = 1.0

@@ -126,16 +126,19 @@ vec3 place(out vec3 wn) {
 
 export const mesh = {
   vs: HEAD + FRAME + VERTEX_IN + `
-out vec3 vP; out vec3 vN; out vec4 vC; out vec4 vM; out vec4 vF; out float vFlash;
+out vec3 vP; out vec3 vN; out vec4 vC; out vec4 vM; out vec4 vF; out float vFlash; flat out int vStuff;
 void main() {
   vec3 n; vec3 p = place(n);
   vP = p; vN = n;
   vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
   vM = aMat; vF = iFx; vFlash = iTint.a;
+  // What it is made of (Pen.stuff in game/art/mesh.blood), for now only in the Nest. Wood keeps its grain when the thing is turned.
+  vStuff = abs(uTiltK.w - 1.0) < 0.5 ? int(max(-aNor.w, 0.0) * 8.0 + 0.5) : 0;
+  if (vStuff > 0 && vStuff < 4) { vec3 g = abs(vec3(iA[vStuff - 1], iB[vStuff - 1], iC[vStuff - 1])); vStuff = g.x >= g.y && g.x >= g.z ? 1 : g.y >= g.z ? 2 : 3; }
   gl_Position = uView * vec4(p, 1.0);
 }`,
   fs: HEAD + FRAME + LIGHT + `
-in vec3 vP; in vec3 vN; in vec4 vC; in vec4 vM; in vec4 vF; in float vFlash;
+in vec3 vP; in vec3 vN; in vec4 vC; in vec4 vM; in vec4 vF; in float vFlash; flat in int vStuff;
 out vec4 o; uniform float uHero;
 void main() {
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -158,8 +161,32 @@ void main() {
   vec3 n = normalize(vN);
   float leaf = step(0.001, vM.z);
   if (!gl_FrontFacing && leaf < 0.5 && dot(n, uEye.xyz - vP) < 0.0) n = -n;
+  vec3 raw = vC.rgb;
+  if (vStuff > 0) {
+    if (vStuff < 4) {
+      // Fibres run along the plank, with darker rings between them and now and then a knot.
+      vec2 g = vStuff == 1 ? vec2(vP.x, vP.y + vP.z) : vStuff == 2 ? vec2(vP.y, vP.x + vP.z) : vec2(vP.z, vP.x + vP.y);
+      vec4 a = texture(uNoise, g * vec2(0.055, 0.62)), b = texture(uNoise, g * vec2(0.16, 2.3) + 0.37);
+      float ring = 0.5 + 0.5 * sin(g.y * 46.0 + a.g * 21.0);
+      raw *= 0.60 + 0.52 * a.r + 0.30 * b.g - 0.16 * ring * ring;
+      raw *= mix(vec3(1.0), vec3(0.42, 0.34, 0.30), smoothstep(0.86, 0.97, texture(uNoise, g * vec2(0.07, 0.17)).a));
+    } else if (vStuff < 5) {
+      // Earth and stone: blotches, pits, and a surface that is not quite flat.
+      vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy;
+      vec4 a = texture(uNoise, g * 0.17), b = texture(uNoise, g * 0.83 + 0.21);
+      raw *= 0.52 + 0.55 * a.r + 0.42 * b.g;
+      raw *= mix(vec3(1.07, 1.0, 0.91), vec3(0.92, 0.99, 1.09), smoothstep(0.35, 0.65, a.b));
+      raw *= 1.0 - 0.24 * smoothstep(0.66, 0.90, b.a);
+      n = normalize(n + (b.rgb - 0.5) * 0.75);
+    } else {
+      // Over one thread, under the next. The threads go before they are too fine to draw.
+      vec2 g = vP.xz * 28.0; float fine = 1.0 - smoothstep(0.25, 0.6, fwidth(g.x) + fwidth(g.y) * 0.5);
+      vec2 t = abs(fract(g) - 0.5) * 2.0; float over = mod(floor(g.x) + floor(g.y), 2.0);
+      raw *= 0.86 + 0.28 * texture(uNoise, vP.xz * 0.9).r - 0.34 * fine * mix(t.x * t.x, t.y * t.y, over);
+    }
+  }
   float rough = mix(vM.x, vM.x * 0.55, uSky.w * smoothstep(0.2, 0.9, n.y));
-  vec3 base = vC.rgb * mix(1.0, 0.72, uSky.w * (1.0 - leaf * 0.5));
+  vec3 base = raw * mix(1.0, 0.72, uSky.w * (1.0 - leaf * 0.5));
   vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0);
   if (uHero > 0.5) {
     vec3 v = normalize(uEye.xyz - vP); float e = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.2);

@@ -127,7 +127,7 @@ export async function furnish(game, r, note = async () => {}) {
   // Everything there could be; numbers without a model come back empty. The same numbers are in game/art/models.blood.
   const ids = [], some = (from, to) => { for (let i = from; i < to; i++) ids.push(i); };
   some(0, GOODS + 128);
-  for (const [map, parts] of [[1, 6], [0, 40], [2, 5], [3, 26], [4, 5]]) some(WORLD + map * 50, WORLD + map * 50 + parts); // the Nest, the coast, the test room, the highlands, the mill of horde mode
+  for (const [map, parts] of [[1, 13], [0, 40], [2, 5], [3, 26], [4, 5]]) some(WORLD + map * 50, WORLD + map * 50 + parts); // the Nest, the coast, the test room, the highlands, the mill of horde mode
   const total = ids.length + 5;
   let done = 0;
   for (const id of ids) {
