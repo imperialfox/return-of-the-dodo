@@ -50,6 +50,7 @@
 | Quality ladder | `node tests/pace.cjs` |
 | Measuring play | `node tests/gauge.cjs` |
 | Robot playtesters | `blood test game/bots`, then `node scripts/robots.mjs` (3,840 raids in about a minute; the report is `dist/robots/index.html`) |
+| Reports, play-back and the live readout | `node tests/tape.cjs mouse`, `touch`, `pad` |
 
 ## Robot playtesters
 `game/bots` holds robot dodos that play raids through the same `Intent` a person's buttons make. They see only what the screen would show, react late and aim unsteadily, sell and buy between raids, and write down where they die, get stuck or find little.

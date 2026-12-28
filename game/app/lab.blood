@@ -5,13 +5,13 @@ namespace app
 pub const LAB_TALL: f32 = 660.0
 priv const STAFF: [str; 6] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor", "Chief Bailiff"]
 
-pub fn App.testing(a: App) -> bool { a.kept.len() > 0 }
+pub fn App.testing(a: App) -> bool { a.kept.len() > 0 && !a.watching() }
 
 /// The text to store: always the real game, even from inside the test room.
 pub fn App.keepsake(a: App) -> str { if a.kept.len() > 0 { a.kept[0].save_text() } else { a.sim.save_text() } }
 
 pub fn App.enter_lab(mut a: App) {
-    if a.testing() { return }
+    if a.kept.len() > 0 { return }
     a.lab_from = a.screen
     if a.has_save { a.asks |= 1 }
     // Its own seed, so the real game's luck is not spent here.
@@ -23,13 +23,15 @@ pub fn App.enter_lab(mut a: App) {
 }
 
 pub fn App.leave_lab(mut a: App) {
+    if a.watching() { a.stop_watching(); return }
     let real = a.kept.pop() catch { _ => return }
     a.sim = move real
     a.settle(a.lab_from)
 }
 
 /// Forget everything on screen that belonged to the other world.
-priv fn App.settle(mut a: App, s: Screen) {
+pub fn App.settle(mut a: App, s: Screen) {
+    a.tape.cut()
     a.scene.snap = true
     a.toasts.clear()
     a.pings.clear()
@@ -81,6 +83,8 @@ priv fn App.lab_use(mut a: App, id: u32) {
 }
 
 pub fn App.lab_panel(mut a: App) {
+    // Whatever is conjured here is not a tick, so the recording begins again after it.
+    a.tape.cut()
     let small = a.ui.small
     let b = a.sheet("Spawn anything", 1000.0, LAB_TALL, false)
     let gap: f32 = 5.0

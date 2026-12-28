@@ -24,10 +24,11 @@ pub fn App.panels(mut a: App) {
         .Lab => a.lab_panel()
         .Wiki => a.wiki_panel()
         .Crew => a.crew_panel()
+        .Wrong => a.wrong_panel()
         _ => {}
     }
     // Help and the wiki wait for the reader; anything said meanwhile is kept until they close.
-    if a.screen == .Help || a.screen == .Wiki { return }
+    if a.screen == .Help || a.screen == .Wiki || a.screen == .Wrong { return }
     let base = a.ui.h - a.ui.b - 26.0
     if a.screen == .Bag {
         // Above the strip of buttons, so a refusal never covers the thing it refuses.
@@ -640,6 +641,7 @@ priv fn App.hatch_panel(mut a: App) {
 
 priv fn App.depart(mut a: App) {
     a.sim.deploy(a.next_seed)
+    a.tape.cut()
     a.scene.snap = true
     a.toasts.clear()
     a.toasts.push(Toast { text: "${HOURS[a.sim.hour.to_u64()]} ${if a.sim.world.map == 0 { "on" } else { "in" }} the ${sim.place_of(a.sim.world.map).name}", t: 0.0 })
@@ -761,7 +763,8 @@ priv fn App.pause_panel(mut a: App) {
     let hw = (b.w - 8.0) * 0.5
     if a.ui.button(602, rect(b.x, b.y + (bh + 8.0) * 2.0, hw, bh), "How to play", INK2, true) { a.from = .Pause; a.open(.Help); return }
     if a.ui.button(608, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 2.0, hw, bh), "Wiki", INK2, true) { a.open_wiki(); return }
-    if a.ui.button(603, rect(b.x, b.y + (bh + 8.0) * 3.0, b.w, bh), "Full screen", INK2, true) { a.asks |= 16 }
+    if a.ui.button(603, rect(b.x, b.y + (bh + 8.0) * 3.0, if a.wrong.can { hw } else { b.w }, bh), "Full screen", INK2, true) { a.asks |= 16 }
+    if a.wrong.can { if a.ui.button(609, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 3.0, hw, bh), "That felt wrong", INK2, true) { a.open_wrong(); return } }
     if a.testing() {
         if a.ui.button(607, rect(b.x, b.y + (bh + 8.0) * 4.0, b.w, bh), "Leave the test room", INK2, true) { a.leave_lab() }
         return
@@ -798,10 +801,12 @@ priv fn App.settings_panel(mut a: App) {
     a.set.shake = a.ui.slider(703, rect(b.x, y + 3.0 * rh, b.w, rh - 3.0), "Camera shake", a.set.shake)
     a.set.assist = a.ui.slider(704, rect(b.x, y + 4.0 * rh, b.w, rh - 3.0), "Aim assist (controller and touch)", a.set.assist)
     a.set.size = a.ui.slider(705, rect(b.x, y + 5.0 * rh, b.w, rh - 3.0), "Interface size", a.set.size)
-    let w = if tight { half } else { b.w }
+    // On a short screen three share the last row.
+    let w = if tight { (b.w - 16.0) / 3.0 } else { half }
     a.set.quality = a.ui.choice(706, rect(b.x, y + 6.0 * rh, w, rh - 3.0), "Picture quality", ["Automatic", "High", "Low"], a.set.quality)
+    a.set.readout = a.ui.choice(711, rect(b.x + w + 8.0, y + 6.0 * rh, w, rh - 3.0), "Live readout", ["Off", "On"], a.set.readout)
     // Whichever suits the device in hand: a thumb has no keys, and a keyboard has no thumbs.
-    let last = if tight { rect(b.x + w + 8.0, y + 6.0 * rh, w, rh - 3.0) } else { rect(b.x, y + 7.0 * rh, b.w, rh - 3.0) }
+    let last = if tight { rect(b.x + (w + 8.0) * 2.0, y + 6.0 * rh, w, rh - 3.0) } else { rect(b.x, y + 7.0 * rh, b.w, rh - 3.0) }
     if a.ui.dev != .Touch { if a.ui.choice(708, last, if a.ui.dev == .Pad { "Controller" } else { "Keys" }, ["Change", "Change "], 0) == 1 { a.open(.Keys) } }
     else { a.set.lefty = a.ui.choice(707, last, "Touch layout", ["Right-handed", "Left-handed"], if a.set.lefty { 1 } else { 0 }) == 1 }
     if was != a.set.quality { a.asks |= 32 }

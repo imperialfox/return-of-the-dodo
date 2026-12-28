@@ -3,8 +3,12 @@ export class Game {
   static async load(url, seed) {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Could not load the game (${res.status}).`);
-    const { instance } = await WebAssembly.instantiate(await res.arrayBuffer(), {});
-    return new Game(instance.exports, seed);
+    const bytes = await res.arrayBuffer();
+    const { instance } = await WebAssembly.instantiate(bytes, {});
+    const g = new Game(instance.exports, seed);
+    /** Which build this is: a recording plays back only on the one it was made with. */
+    g.build = crypto.subtle?.digest('SHA-256', bytes).then((d) => Array.from(new Uint8Array(d).slice(0, 4), (v) => v.toString(16).padStart(2, '0')).join('')).catch(() => '');
+    return g;
   }
 
   constructor(x, seed) {
@@ -24,7 +28,8 @@ export class Game {
         const fn = v.getUint32(p + 8, true), n = v.getUint32(p + 12, true);
         if (n && n < 500) at = ` in ${new TextDecoder().decode(new Uint8Array(this.x.memory.buffer, fn, n))} (kind ${v.getUint32(p, true)}, expression ${v.getUint32(p + 4, true)})`;
       } catch { /* the trap record itself is unreadable */ }
-      throw new Error(`The game stopped${at}: ${e.message}`);
+      this.why = `The game stopped${at}: ${e.message}`;
+      throw new Error(this.why, { cause: e });
     }
   }
 

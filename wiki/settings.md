@@ -25,6 +25,16 @@ Sounds, music, and wind and sea each have their own level in Settings. If your c
 
 Picture quality adjusts itself unless you fix it on High or Low. There is no limit on the frame rate: the game draws as often as your screen and browser allow. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
 
+## The live readout
+<!-- also: show fps counter frame rate ping latency monitor overlay -->
+
+Turn on "Live readout" in Settings for a small list in the top right corner: pictures a second, the longest wait, what you are playing with and which keys the game thinks are held. It turns a number red when it deserves it. On a phone it shows only while you play.
+
+## That felt wrong
+<!-- also: report bug broken crash crashed stuck glitch feedback problem controls stopped working -->
+
+In the copy of the game that its owner plays, the pause menu has a "That felt wrong" button, and on a keyboard P does the same, unless you moved it. It keeps the last half minute of play with a word from you, so that the moment can be played again and mended. If the game breaks by itself, it keeps the same without being asked. In a trip with friends it keeps only what you say, none of their play. Other copies keep nothing and have no button.
+
 ## Aim assist
 <!-- also: aiming help controller touch auto aim -->
 
