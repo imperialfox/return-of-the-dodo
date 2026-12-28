@@ -1,0 +1,85 @@
+// The test room: in from the title and from a paused raid, everything spawned and used, nothing carried out, the real save untouched.
+// node tests/lab.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
+const { open } = require('./driver.cjs');
+const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
+const S = { Play: 0, Title: 1, Bag: 2, Pause: 9, Lab: 13 }, W = touch ? 874 : 1280, H = touch ? 402 : 720;
+let bad = 0;
+const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
+(async () => {
+  let g = await open(touch ? { touch: true, dpr: 2, size: { width: W, height: H } } : {});
+  const read = () => g.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 512), d = Array.from(v.data.slice(0, v.n)); return { x: d[0], z: d[1], hp: d[2], t: d[4], cash: d[5], kills: d[8], mobs: d[11], alive: Array.from({ length: d[11] }, (_, i) => d[14 + i * 6]).filter((h) => h > 0).length, screen: dodo.state[0], phase: dodo.state[6], text: dodo.take(0) }; });
+  const controls = () => g.page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 2048), d = v.data, c = {}; for (let i = 1; i < v.n; i += 5) c[d[i]] = Array.from(d.slice(i + 1, i + 5)); return { focus: d[0], c }; });
+  const mid = (q) => [q[0] + q[2] / 2, q[1] + q[3] / 2];
+  const press = async (i, n = 2) => { const set = (b) => g.page.evaluate((b) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b === i, value: b === i ? 1 : 0 })) }]; }, b); await set(i); await g.step(2); await set(-1); await g.step(n); };
+  /** Use a control by its number, the way this device would. */
+  const hit = async (id, act = 0) => {
+    if (!pad) { const q = (await controls()).c[id]; if (!q) throw new Error(`no control ${id}`); return touch ? g.tap(...mid(q)) : g.click(...mid(q)); }
+    for (let k = 0; k < 60; k++) {
+      const { focus, c } = await controls(); if (!c[id]) throw new Error(`no control ${id}`);
+      if (focus === id) return press(act);
+      const b = mid(c[id]), a = c[focus] ? mid(c[focus]) : [0, 0], dx = b[0] - a[0], dy = b[1] - a[1];
+      const side = Math.abs(dy) < 12 || k % 5 === 4 && Math.abs(dx) > 12;
+      await press(side ? (dx > 0 ? 15 : 14) : dy > 0 ? 13 : 12, 1);
+    }
+    throw new Error(`could not steer to control ${id}`);
+  };
+  /** Hold, wear, load or take it: a button beside it, or X on a controller. */
+  const use = async (id) => { if (pad) return hit(id, 2); await hit(id); await hit(3101); };
+  const shot = (n) => g.shot(`${out}/lab_${how}_${n}.jpg`);
+  const settle = () => g.page.evaluate(async () => { while (dodo.store.busy) await dodo.store.busy; });
+  const menu = async () => { if (pad) await press(13); else if (touch) await hit(2256); else await g.key('m'); };
+  const pause = async () => { if (pad) await press(9); else if (touch) await hit(2512); else await g.key('Escape'); };
+  const body = (t) => t.slice(t.indexOf('{')).replace(/"latch":\w+/, '');
+
+  await g.step(20); if (pad) await press(0); if (touch) await g.tap(5, 5);
+  // Straight in, with no dodo of one's own yet.
+  await shot('first_title');
+  await hit(906); let s = await read();
+  check(s.phase === 1 && s.screen === S.Play && s.mobs === 5, 'opens from a title with no save', [s.phase, s.screen, s.mobs]);
+  await g.step(30); await shot('room');
+  await pause(); s = await read(); check(s.screen === S.Pause, 'pauses', s.screen); await shot('pause');
+  await hit(607); s = await read(); check(s.screen === S.Title && s.phase === 0, 'leaves to the title', [s.screen, s.phase]);
+  check(!(await g.page.evaluate(() => dodo.store.saves())).length, 'and writes no save of its own');
+
+  // From the middle of a real raid.
+  await hit(901); await g.page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -0.6, 3.4, 0, 0)); await g.step(20);
+  if (pad) await press(0, 6); else if (touch) await hit(2064); else await g.key('f', 6);
+  await hit(410); await hit(800); await g.step(60); await pause();
+  const real = (await read()).text; await hit(606); s = await read();
+  check(s.phase === 1 && s.screen === S.Play && Math.abs(s.x) < 1 && Math.abs(s.z - 7) < 1, 'opens from a paused raid', [s.phase, s.screen, s.x, s.z]);
+  const full = s.hp; let low = full;
+  for (let i = 0; i < 40; i++) { await g.step(45); low = Math.min(low, (await read()).hp); }
+  await shot('fight'); s = await read(); check(low === full && s.phase === 1, 'thirty seconds under fire costs nothing', [low, s.phase]);
+
+  await menu(); s = await read(); check(s.screen === S.Lab, 'the map control opens the spawn menu', s.screen);
+  const c = (await controls()).c, ids = Object.keys(c).map(Number), items = ids.filter((i) => i > 3000 && i < 3100);
+  const count = +/ITEM_COUNT: u32 = (\d+)/.exec(require('fs').readFileSync(`${__dirname}/../game/sim/items.blood`, 'utf8'))[1] - 1;
+  check(items.length === count, `offers all ${count} items`, items.length);
+  const off = ids.filter((i) => c[i][0] < -1 || c[i][1] < -1 || c[i][0] + c[i][2] > W + 1 || c[i][1] + c[i][3] > H + 1), thin = ids.filter((i) => Math.min(c[i][2], c[i][3]) < 38);
+  check(!off.length && (!touch || !thin.length), 'every control is on the screen and big enough', { off, thin });
+  await shot('menu');
+  const t0 = s.t; await g.step(60); check((await read()).t === t0, 'time waits while choosing');
+
+  await hit(3121); for (const i of items) { await hit(i); if (!pad) await hit(3100); if (i % 12 === 0) await hit(3121); }
+  check(!g.errors.length, 'every item spawns without a fault', g.errors);
+  await hit(3121); await use(3005); await use(3016); await use(3038); await shot('used');
+  await hit(3120); s = await read(); check(s.mobs === 0, 'clears the room', s.mobs);
+  for (let k = 0; k < 5; k++) await hit(3110 + k);
+  s = await read(); check(s.alive === 5, 'lets in one of each enemy', s.alive); await shot('company');
+  await use(3011); s = await read(); check(s.screen === S.Play, 'taking a bandage goes back to the room', s.screen);
+  await g.step(150); await shot('back');
+  if (pad) await press(8); else if (touch) await hit(2128); else await g.key('Tab');
+  await shot('bag'); await hit(43); s = await read(); check(s.screen === S.Lab, 'the pockets lead to the menu too', s.screen);
+  if (pad) await press(1); else await hit(1);
+
+  // Whatever is stored from in here is the real dodo.
+  s = await read(); check(body(s.text) === body(real), 'the text to store is the real game');
+  await g.page.evaluate(() => dodo.frame(0.001, true)); await settle();
+  const n = await open({ ctx: g.ctx, browser: g.browser }), stored = await n.page.evaluate(() => dodo.take(0)); await n.page.close();
+  check(body(stored) === body(real), 'closing the page in the test room loses nothing real');
+  s = await read(); if (s.screen === S.Play) await pause();
+  await hit(607); s = await read();
+  check(s.screen === S.Pause && body(s.text) === body(real), 'leaving puts the raid back exactly', [s.screen, s.phase]);
+  check(!g.errors.length, 'no page errors', g.errors);
+  await g.browser.close(); console.log(bad ? `lab ${how}: ${bad} FAILED` : `lab ${how}: all passed`); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log(`FAIL  lab ${how}: ${String(e.stack || e).slice(0, 500)}`); process.exit(1); });

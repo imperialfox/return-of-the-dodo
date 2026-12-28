@@ -7,7 +7,7 @@ pub const CUT: f32 = 1.35
 
 /// Heightfield mesh, 1 m grid, reaching past the playable edge so the camera never sees its end.
 pub fn ground(w: sim.World) -> Mesh {
-    let half: f32 = if w.map == 1 { 26.0 } else { SPAN }
+    let half: f32 = if w.map != 0 { 26.0 } else { SPAN }
     let n = (half * 2.0).to_u64()
     let row = n + 1
     let hs = Vec.with_capacity<f32>(row * row)
@@ -25,7 +25,7 @@ pub fn ground(w: sim.World) -> Mesh {
             let d = hs[(if j < n { j + 1 } else { j }) * row + i]
             // Red carries broad tonal drift; the shader does the rest from the splat map.
             p.r = sim.fbm(x * 0.06, z * 0.06, 91)
-            p.g = if w.map == 1 { 1.0 } else { sim.sat((2.2 - sim.cliff(x, z)) * 0.6) }
+            p.g = if w.map != 0 { 1.0 } else { sim.sat((2.2 - sim.cliff(x, z)) * 0.6) }
             p.vert(x, hs[j * row + i], z, l - r, 2.0, u - d)
         }
     }
@@ -42,7 +42,7 @@ pub fn ground(w: sim.World) -> Mesh {
 pub fn sea(w: sim.World) -> Mesh {
     let p = pen()
     p.grain = 0.0
-    if w.map == 1 { return move p.mesh }
+    if w.map != 0 { return move p.mesh }
     let n: u32 = 70
     for j in 0..=n {
         for i in 0..=n {
@@ -309,7 +309,7 @@ pub fn building(w: sim.World, i: u64, part: u32) -> Mesh {
                     let a = sim.maxf(x, b.x0)
                     let e = sim.minf(x + 1.0, b.x1)
                     p.shade(if b.style == 1 { 0x847b70 } else { 0x9b8b70 }, r.range(0.78, 1.12), 0.92)
-                    if e - a > 0.05 { p.slab(a + 0.006, y - 0.08, z + 0.006, e - 0.006, y + r.range(0.0, 0.015), sim.minf(z + 1.0, b.z1) - 0.006, 0.014) }
+                    if e - a > 0.05 { p.slab(a + 0.006, y - 0.08, z + 0.006, e - 0.006, y + r.range(0.005, 0.015), sim.minf(z + 1.0, b.z1) - 0.006, 0.014) }
                     x += 1.0
                 }
                 z += 1.0

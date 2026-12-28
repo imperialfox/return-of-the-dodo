@@ -1,0 +1,141 @@
+/// The test room's rules: any item, any enemy, no consequences.
+/// It is an ordinary raid in a room of its own, so whatever is tried here behaves as it does on the island.
+namespace sim
+
+/// A dodo of its own, well equipped, in a room with a few staff. Shares nothing with any other game.
+pub fn Sim.test_room(seed: u64) -> Sim {
+    let s = Sim.new(seed)
+    s.world = lab()
+    s.phase = .Raid
+    s.god = true
+    s.dirty = false
+    s.foe_pot = 12.0
+    s.me = new_player(s.world.starts[0])
+    s.me.yaw = PI
+    for i in 0..s.pro.errands.len() { s.pro.errands[i].open = false }
+    s.pro.worn[0] = loaded(G_CARB, 1.0)
+    s.pro.worn[1] = loaded(G_SHOT, 1.0)
+    s.pro.worn[2] = item(V_TIN, 1)
+    s.pro.worn[3] = item(H_POT, 1)
+    s.pro.worn[4] = item(P_FRAME, 1)
+    s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
+    for id in [A_HEAVY, A_SHELL, M_BAND, M_POULT, B_POWDER, B_PEPPER, B_FLAME] { let _ = s.conjure(id) }
+    s.fill_caches()
+    for kind in [CLERK, CLERK, AUDITOR, MACAQUE, BOAR] { let _ = s.summon(kind) }
+    move s
+}
+
+/// As much of an item as one pocket holds, in perfect order.
+priv fn Sim.fresh(s: Sim, id: u32) -> Item { if is_gun(id) { loaded(id, 1.0) } else { item(id, s.defs[id.to_u64()].stack) } }
+
+/// Put a full stack in the pockets. Answers false when nothing fitted.
+pub fn Sim.conjure(mut s: Sim, id: u32) -> bool {
+    if !s.god || id == 0 || id >= ITEM_COUNT { return false }
+    let it = s.fresh(id)
+    let rest = bag_add(s.defs, mut s.pro.pack, it)
+    if rest.n == it.n && rest.id != 0 { s.say("Your pockets are full."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    s.emit(.Take, s.me.x, s.me.z, id.to_f32(), 0.0)
+    true
+}
+
+/// What using an item straight from the menu would do, or nothing when it is only worth carrying.
+pub fn Sim.use_word(s: Sim, id: u32) -> str {
+    match s.defs[id.to_u64()].kind { .Gun => "Hold", .Vest | .Helm | .Pack => "Wear", .Ammo => "Load", .Med => "Take", .Pot => "Ready", _ => "" }
+}
+
+/// Hold, wear, load, take or ready an item without going through the pockets first. What it replaces is gone.
+pub fn Sim.use_now(mut s: Sim, id: u32) -> bool {
+    if !s.god || id == 0 || id >= ITEM_COUNT { return false }
+    let d = s.defs[id.to_u64()].kind
+    let hand = s.me.slot.to_u64()
+    match d {
+        .Gun => {
+            s.pro.worn[hand] = s.fresh(id)
+            s.steady_hands()
+            let round = plain_round(gun_of(id).cal)
+            if bag_count(s.pro.pack, round) == 0 { let _ = s.conjure(round) }
+        }
+        .Ammo => {
+            let k = hand
+            if !is_gun(s.pro.worn[k].id) || gun_of(s.pro.worn[k].id).cal != s.defs[id.to_u64()].a { k = 1 - k }
+            if !is_gun(s.pro.worn[k].id) || gun_of(s.pro.worn[k].id).cal != s.defs[id.to_u64()].a {
+                s.say("Neither gun takes those.")
+                s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
+                return false
+            }
+            s.me.slot = k.to_u32()
+            s.steady_hands()
+            s.pro.worn[k].round = id
+            s.pro.worn[k].load = gun_of(s.pro.worn[k].id).mag
+            if bag_count(s.pro.pack, id) == 0 { let _ = s.conjure(id) }
+        }
+        .Vest => { s.pro.worn[2] = s.fresh(id) }
+        .Helm => { s.pro.worn[3] = s.fresh(id) }
+        .Pack => {
+            if !s.refit((POCKETS + s.defs[id.to_u64()].a).to_u64()) { s.say("Empty some pockets first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+            s.pro.worn[4] = s.fresh(id)
+        }
+        .Med => {
+            if bag_count(s.pro.pack, id) == 0 && !s.conjure(id) { return false }
+            s.use_med(id)
+            return true
+        }
+        .Pot => {
+            if bag_count(s.pro.pack, id) == 0 && !s.conjure(id) { return false }
+            s.pot = id
+        }
+        _ => { return false }
+    }
+    s.emit(.Equip, s.me.x, s.me.z, id.to_f32(), 0.0)
+    true
+}
+
+/// Whatever the hands were doing, they have stopped.
+priv fn Sim.steady_hands(mut s: Sim) {
+    s.me.reload = 0.0
+    s.me.burst = 0
+    s.me.ads = 0.0
+    s.me.swap = 0.35
+}
+
+pub fn Sim.living(s: Sim) -> u32 {
+    let n: u32 = 0
+    for m in s.mobs { if m.mood != .Dead { n += 1 } }
+    n
+}
+
+pub const CROWD: u32 = 16
+
+/// One more enemy, somewhere open and not on top of the dodo.
+pub fn Sim.summon(mut s: Sim, kind: u32) -> bool {
+    if !s.god || kind >= BREEDS.len().to_u32() { return false }
+    // Bodies stay to be searched, so they count towards what the room will hold too.
+    if s.living() >= CROWD || s.mobs.len() >= 60 { s.say("The room is full. Clear it first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    for _try in 0..200u64 {
+        let x = s.rng.range(-13.0, 13.0)
+        let z = s.rng.range(-9.0, 9.0)
+        if dist(x, z, s.me.x, s.me.z) < 6.0 || s.world.blocked(x, z, 0.7) { continue }
+        s.add_mob(kind, x, z, x, z, 6.0, 0)
+        return true
+    }
+    false
+}
+
+/// Send everyone home: enemies, bodies, and whatever is still in the air.
+pub fn Sim.dismiss(mut s: Sim) {
+    if !s.god { return }
+    s.open = -1
+    s.mobs.clear()
+    s.shots.clear()
+    s.pots.clear()
+    s.patches.clear()
+    // A body's container points at its owner by number.
+    s.caches.retain({ c => c.kind != 5 })
+}
+
+pub fn Sim.turn_out(mut s: Sim) {
+    if !s.god { return }
+    s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
+    s.me.reload = 0.0
+    s.me.heal = 0.0
+}
