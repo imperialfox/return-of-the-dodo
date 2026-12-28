@@ -16,7 +16,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Weight trades against movement | Four bands; overload allowed, noisy and slow | Tested | Sim test |
 | Fixed map, varied encounters | Fixed island, seeded enemies, loot and hour | Tested | Sim tests |
 | Time pressure from weather | Wind turns at 8 minutes, full cyclone at 13 | Tested | `tests/coast.cjs cyclone` |
-| Enemies as readable states | Idle, wary, investigate, search, combat, dazed; the wounded break for cover, but nobody flees outright | Tested in part | Sim tests, except breaking for cover |
+| Enemies as readable states | Idle, wary, investigate, search, combat, dazed, running away; the wounded break for cover or run for help | Tested in part | Sim tests, except breaking for cover |
 | Tells before danger | Meter, "!", laser, snort and wind-up | Tested in part | Boar and clerk in sim tests |
 | Alerts spread, tracking is not perfect | Calls to neighbours, last known place only | Tested | Sim tests |
 | Senses: sight, sound, cover | Cone, noise by action and surface, cane hides | Tested | Sim tests |
