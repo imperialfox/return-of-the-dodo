@@ -1,5 +1,5 @@
 // Blood: a real shot leaves some on the floor, a body gathers a pool that spreads, a trip keeps it and horde mode mops it up.
-// node tests/blood.cjs mouse [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
+// node tests/blood.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, hands } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', W = touch ? 874 : 1280, H = touch ? 402 : 720;
 let bad = 0;
@@ -50,7 +50,12 @@ const foe = (kind, x, z, hp) => `{"kind":${kind},"x":${x},"z":${z},"px":${x},"pz
   // Then everybody who comes up goes at once, so the dodo lives to see the floor.
   const wipe = async (n) => { for (let i = 0; i < n; i++) { await night(0, 3000, 1, 2); await g.step(60); } };
   await wipe(6); const pools = (await marks()).filter((m) => m.pool); check(pools.length > 1, 'a shift that goes at once leaves its pools', [up, pools.length]); await g.shot(`${out}/blood_horde.jpg`);
-  await wipe(20); const left = (await marks()).filter((m) => m.pool && pools.some((p) => Math.hypot(p.x - m.x, p.z - m.z) < 0.02)); check((await probe()).phase === 1 && !left.length, 'and they are mopped up', left);
+  // Somebody new who dies in an old pool keeps it, as it should, so only those left alone are watched.
+  // The egg leaves the health of those it fells as it was, so everybody lying or standing there counts.
+  const about = async () => (await probe()).mobs.map((m, i) => ({ who: `${i} ${m[0]} ${m[1]}`, x: m[0], z: m[1] }));
+  const known = new Set((await about()).map((m) => m.who)); let alone = pools;
+  for (let i = 0; i < 20; i++) { await wipe(1); for (const m of await about()) if (!known.has(m.who)) { known.add(m.who); alone = alone.filter((p) => Math.hypot(p.x - m.x, p.z - m.z) > 0.6); } }
+  const left = (await marks()).filter((m) => m.pool && alone.some((p) => Math.hypot(p.x - m.x, p.z - m.z) < 0.02)); check((await probe()).phase === 1 && alone.length > 0 && !left.length, 'and they are mopped up', [alone.length, left]);
   check(!g.errors.length, 'no faults', g.errors);
   await g.browser.close(); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
