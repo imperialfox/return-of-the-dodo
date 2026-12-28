@@ -1,0 +1,31 @@
+/// A dodo's scarf and the name over it are the same colour, so that friends can be told apart.
+namespace app
+
+/// Where a colour is on the wheel, 0 to 6.
+priv fn hue(hex: u32) -> f32 {
+    let r = ((hex >> 16) & 255).to_f32()
+    let g = ((hex >> 8) & 255).to_f32()
+    let b = (hex & 255).to_f32()
+    let top = sim.maxf(r, sim.maxf(g, b))
+    let span = sim.maxf(top - sim.minf(r, sim.minf(g, b)), 1.0)
+    if top == r { ((g - b) / span + 6.0) % 6.0 } else if top == g { (b - r) / span + 2.0 } else { (r - g) / span + 4.0 }
+}
+
+priv fn apart(a: f32, b: f32) -> f32 { let d = (a - b).abs(); sim.minf(d, 6.0 - d) }
+
+test "each scarf is the colour of the name over it, and unlike the other three" {
+    for i in 0..4u64 {
+        assert apart(hue(art.DYES[i]), hue(COATS[i])) < 0.25
+        for j in 0..4u64 { if i != j { assert apart(hue(art.DYES[i]), hue(art.DYES[j])) > 0.6 } }
+    }
+}
+
+test "what trails behind settles, at any frame rate" {
+    for rate in [10.0f32, 30.0, 60.0, 120.0] {
+        let q: (f32, f32) = (0.0, 0.0)
+        let most: f32 = 0.0
+        for _i in 0..(rate * 4.0).to_u32() { q = art.spring(q, 1.0, 160.0, 7.0, 1.0 / rate); most = sim.maxf(most, q.0.abs()) }
+        assert (q.0 - 1.0).abs() < 0.01
+        assert most < 1.9
+    }
+}

@@ -17,6 +17,7 @@
 | `tests/chief.cjs` mouse, touch, pad | The Chief Bailiff's stamp, charge, whistle, end and what he leaves | 2026-12-28 | all pass |
 | `tests/wiki.cjs` mouse, touch, pad | Its own button on each device, asking, slips, no answer, reading, scrolling, going back, keys staying out of the text box | 2026-12-28 | all pass |
 | `game/app/wiki_tests.blood` | 88 everyday questions each have the right page among the first three answers; every item has a row; old key lists are kept | 2026-12-28 | all pass |
+| `game/app/scarf_tests.blood` | Each scarf matches the name over it and no other; tail and scarf settle at 10 to 120 pictures a second | 2026-12-28 | 2 pass |
 | `tests/weather.cjs` mouse, touch | The forecast is the weather outside, and each kind looks and sounds different | 2026-12-28 | all pass |
 | `tests/feel.cjs` | The ring stays under the hand, a swipe swaps guns once, presses a little too soon are kept, a flick and click hits the spot | 2026-12-28 | all pass |
 | `tests/stick.cjs` | Aiming with a simulated stick that trembles, drifts and springs back; help lingers on an enemy without jumping; the sliders | 2026-12-28 | all pass, not yet tried on a real controller |

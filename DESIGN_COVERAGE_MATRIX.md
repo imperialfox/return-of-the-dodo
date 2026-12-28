@@ -39,6 +39,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Safe place feels different | Lamplit Nest with its own music | Built | Music unheard |
 | Difficulty as a contract | Three levels, chosen each trip | Built | Untuned |
 | Strong silhouettes, clear ground | See ART_DIRECTION.md | Built | Screens reviewed |
+| A hero who reads at once whatever it wears | The dodo's plumage, eyes, scarf, springs and gun, rules 11 to 14 | Built | Seen at play distance in five sets of gear, still, running, rolling, aiming, firing and dead, and four in one raid |
 | Responsive controls and feedback | Fixed step, held presses, shake, hit marks | Tested in part | Feel needs people |
 | Controller support | Every screen and action | Tested | Simulated controller |
 | Phone play | Twin thumbs, large buttons, safe areas | Tested in part | Not on a phone |

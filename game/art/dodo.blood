@@ -1,0 +1,333 @@
+/// The dodo. Built to be looked at from above, all day: what the camera sees is the back, the crown, the beak and
+/// the tail, so that is where the shape, the contrast and the movement are. Each part is pivoted at its joint, facing +z.
+namespace art
+
+priv const STORM: u32 = 0x435970
+priv const STORM_TIP: u32 = 0x97b1c6
+priv const INKY: u32 = 0x29374a
+priv const INKY_TIP: u32 = 0x637f99
+priv const TEAL: u32 = 0x2f6f7c
+priv const TEAL_TIP: u32 = 0x86c4c2
+priv const CREAMY: u32 = 0xb5a88c
+priv const CREAMY_TIP: u32 = 0xe9dfc8
+priv const BILL: u32 = 0xf6c445
+priv const BILL_TIP: u32 = 0x6e3520
+priv const SHANK: u32 = 0xf59a2a
+
+/// A blend of two colours, kept as light.
+priv fn Pen.blend(mut p: Pen, a: u32, b: u32, t: f32) {
+    p.ink(a)
+    let (r, g, l) = (p.r, p.g, p.b)
+    p.ink(b)
+    p.r = sim.mix(r, p.r, t)
+    p.g = sim.mix(g, p.g, t)
+    p.b = sim.mix(l, p.b, t)
+}
+
+/// One round-ended feather lying along +z, its root at the pen, its face towards +y. Dark at the root and pale at
+/// the edge, so that a coat of them shows as scallops even from far off.
+priv fn Pen.feather(mut p: Pen, w: f32, l: f32, lift: f32, root: u32, tip: u32) {
+    let rows: [(f32, f32, f32); 5] = [(0.0, 0.30, 0.0), (0.38, 0.50, 0.10), (0.72, 0.44, 0.45), (0.92, 0.24, 0.92), (1.0, 0.0, 1.0)]
+    let base = p.base()
+    for q in rows {
+        p.blend(root, tip, q.2)
+        p.ao = 0.62 + 0.38 * sim.sat(q.0 * 1.8)
+        let y = lift * l * q.0 * q.0
+        p.vert(0.0 - q.1 * w, y - 0.03 * w, q.0 * l, -0.45, 1.0, 0.12)
+        p.vert(0.0, y + 0.06 * w, q.0 * l, 0.0, 1.0, 0.12)
+        p.vert(q.1 * w, y - 0.03 * w, q.0 * l, 0.45, 1.0, 0.12)
+    }
+    for j in 0..4u32 {
+        let a = base + j * 3
+        p.quad(a, a + 1, a + 4, a + 3)
+        p.quad(a + 1, a + 2, a + 5, a + 4)
+    }
+    p.ao = 1.0
+}
+
+/// Which feathers grow where.
+@derive(Copy)
+priv enum Patch { Body, Hood, Leg }
+
+/// Rows of feathers over an ellipsoid, lying from the front pole to the back one, each row half a step round from the last.
+/// `t0..t1` is how far from the front they begin and end, in radians.
+priv fn Pen.coat(mut p: Pen, rx: f32, ry: f32, rz: f32, rows: u32, size: f32, t0: f32, t1: f32, patch: Patch) {
+    let k = p.m
+    let r = sim.Rng.new(rows.to_u64() * 31 + 5)
+    for j in 0..rows {
+        let t = sim.mix(t0, t1, (j.to_f32() + 0.5) / rows.to_f32())
+        let (st, ct) = (t.sin(), t.cos())
+        let round = sim.maxf(4.0, (st * (rx + ry) * 0.5 * sim.TAU / (size * 0.74)).floor())
+        let n = round.to_u32()
+        for i in 0..n {
+            let a = (i.to_f32() + (j % 2).to_f32() * 0.5 + r.range(-0.08, 0.08)) / round * sim.TAU
+            let (nx, ny, nz) = (st * a.sin(), st * a.cos(), ct)
+            // Along the body, towards the tail.
+            let (sx, sy, sz) = (ct * a.sin() * rx, ct * a.cos() * ry, 0.0 - st * rz)
+            let sl = sim.maxf((sx * sx + sy * sy + sz * sz).sqrt(), 0.0001)
+            let (zx, zy, zz) = (sx / sl, sy / sl, sz / sl)
+            // Outward from an ellipsoid, squared up to the sweep.
+            let (ex, ey, ez) = (nx / rx, ny / ry, nz / rz)
+            let el = (ex * ex + ey * ey + ez * ez).sqrt()
+            let (yx, yy, yz) = (ex / el, ey / el, ez / el)
+            let (xx, xy, xz) = (yy * zz - yz * zy, yz * zx - yx * zz, yx * zy - yy * zx)
+            p.m = k.mul(M { ax: xx, ay: xy, az: xz, bx: yx, by: yy, bz: yz, cx: zx, cy: zy, cz: zz, x: nx * rx, y: ny * ry, z: nz * rz })
+            let s = size * r.range(0.92, 1.1)
+            match patch {
+                .Body => {
+                    // Cream below and at the breast, storm blue above, a petrol sheen across the shoulders.
+                    let pale = sim.sat(sim.smooth(0.10, -0.30, ny - nz * 0.55))
+                    let sheen = sim.smooth(0.35, 0.8, ny) * sim.smooth(-0.55, 0.1, nz) * (if (i + j) % 3 == 0 { 1.0 } else { 0.35 })
+                    if pale > 0.5 { p.feather(s * 0.95, s * 1.25, 0.16, CREAMY, CREAMY_TIP) }
+                    else if sheen > 0.5 { p.feather(s, s * 1.3, 0.18, TEAL, TEAL_TIP) }
+                    else { p.feather(s, s * 1.3, 0.18, STORM, STORM_TIP) }
+                }
+                .Hood => p.feather(s, s * 1.25, 0.2, INKY, INKY_TIP)
+                .Leg => p.feather(s, s * 1.2, 0.2, STORM, STORM_TIP)
+            }
+        }
+    }
+    p.m = k
+}
+
+/// Pivot at the middle of the body, 0.64 up.
+pub fn Pen.dodo_body(mut p: Pen) {
+    let k = p.m
+    p.paint(STORM, 0.8)
+    p.orb(k, 0.0, 0.0, 0.0, 0.38, 0.37, 0.44, 18)
+    p.paint(CREAMY, 0.85)
+    p.orb(k, 0.0, -0.08, 0.05, 0.365, 0.32, 0.41, 18)
+    // Neck and breast in one swell, so that the bird is a teardrop and not two balls.
+    p.paint(STORM, 0.8)
+    p.orb(k, 0.0, 0.17, 0.2, 0.23, 0.25, 0.2, 14)
+    p.rough = 0.72
+    p.m = k
+    p.coat(0.385, 0.375, 0.445, 11, 0.15, 0.42, 2.85, .Body)
+}
+
+/// The absurd tail: a fountain of curled plumes. Pivot at the rump; it rises along +y and curls towards -z.
+pub fn Pen.dodo_tail(mut p: Pen) {
+    let k = p.m
+    p.wind = 0.0
+    for i in 0..30u32 {
+        let a = i.to_f32() * 2.39996
+        let q = ((i.to_f32() + 0.5) / 30.0).sqrt()
+        p.m = k.pitch(-0.35 + a.cos() * q * 0.8).roll(a.sin() * q * 1.05).yaw(sim.PI + a.sin() * 0.5)
+        let long = 0.44 - q * 0.1 + (i % 3).to_f32() * 0.03
+        // Each plume is a ribbon that goes up, over and round on itself.
+        let base = p.base()
+        for j in 0..=7u32 {
+            let t = j.to_f32() / 7.0
+            let turn = t * t * 3.0
+            let y = long * (t - t * t * t * 0.42)
+            let z = long * 0.42 * t * t * (1.0 + turn * 0.1)
+            let half = 0.052 * (1.0 - (t * 1.25 - 0.45) * (t * 1.25 - 0.45)) + 0.004
+            p.blend(0xa9b5c2, 0xeae7df, sim.smooth(0.0, 0.45, t))
+            p.rough = 0.8
+            p.ao = 0.5 + 0.5 * sim.smooth(0.0, 0.5, t)
+            p.vert(0.0 - half, y, z, -0.4, 0.8, -0.3)
+            p.vert(0.0, y + 0.012, z - 0.008, 0.0, 0.9, -0.3)
+            p.vert(half, y, z, 0.4, 0.8, -0.3)
+        }
+        for j in 0..7u32 { let b = base + j * 3; p.quad(b, b + 1, b + 4, b + 3); p.quad(b + 1, b + 2, b + 5, b + 4) }
+    }
+    p.ao = 1.0
+    p.m = k
+}
+
+/// Where each eye sits in the head, on the +x side.
+pub const EYE: (f32, f32, f32) = (0.142, 0.395, 0.145)
+pub const EYE_R: f32 = 0.083
+
+/// Pivot at the base of the neck.
+pub fn Pen.dodo_head(mut p: Pen) {
+    let k = p.m
+    p.paint(INKY, 0.75)
+    p.limb([(0.0, -0.14, -0.04, 0.17), (0.0, 0.06, 0.02, 0.14), (0.0, 0.2, 0.04, 0.145)], 12)
+    p.orb(k, 0.0, 0.32, 0.04, 0.2, 0.2, 0.215, 16)
+    p.m = k.go(0.0, 0.325, 0.02).pitch(-0.35)
+    p.rough = 0.68
+    p.coat(0.205, 0.2, 0.22, 8, 0.095, 0.75, 2.8, .Hood)
+    // The bare face, running out into the bill.
+    p.paint(0xe6dcc6, 0.6)
+    p.orb(k, 0.0, 0.29, 0.115, 0.168, 0.158, 0.17, 14)
+    p.paint(BILL, 0.32)
+    p.limb([(0.0, 0.30, 0.15, 0.135), (0.0, 0.315, 0.26, 0.118), (0.0, 0.305, 0.37, 0.102)], 14)
+    // A band where the horn begins, then the hook.
+    p.paint(0xd9772b, 0.32)
+    p.limb([(0.0, 0.306, 0.355, 0.106), (0.0, 0.302, 0.39, 0.107), (0.0, 0.297, 0.42, 0.104)], 14)
+    p.paint(BILL_TIP, 0.2)
+    p.limb([(0.0, 0.30, 0.405, 0.103), (0.0, 0.285, 0.48, 0.103), (0.0, 0.22, 0.555, 0.076), (0.0, 0.125, 0.575, 0.022)], 14)
+    p.paint(0xd99a3a, 0.4)
+    p.limb([(0.0, 0.205, 0.14, 0.088), (0.0, 0.19, 0.3, 0.07), (0.0, 0.175, 0.45, 0.034)], 10)
+    p.paint(0x4a2a18, 0.8)
+    for s in [-1.0f32, 1.0] { p.orb(k, s * 0.082, 0.36, 0.335, 0.018, 0.014, 0.034, 6) }
+    // Big, bright and set high, so that the look on its face carries to the camera.
+    for s in [-1.0f32, 1.0] {
+        let e = k.go(s * EYE.0, EYE.1, EYE.2).yaw(s * 0.62).pitch(-0.42)
+        p.m = e
+        p.paint(0x1d2838, 0.6)
+        p.m = e.go(0.0, 0.0, -0.012)
+        p.ball(EYE_R * 1.12, EYE_R * 1.12, EYE_R * 0.8, 14, 0.0)
+        p.m = e
+        p.paint(0xfffaf0, 0.12)
+        p.ball(EYE_R, EYE_R, EYE_R * 0.9, 14, 0.0)
+        p.m = e.go(s * -0.1 * EYE_R, 0.0, EYE_R * 0.42)
+        p.paint(0xff9d1e, 0.1)
+        p.ball(EYE_R * 0.66, EYE_R * 0.66, EYE_R * 0.56, 12, 0.0)
+        p.m = e.go(s * -0.12 * EYE_R, 0.0, EYE_R * 0.66)
+        p.paint(0x08080c, 0.05)
+        p.ball(EYE_R * 0.4, EYE_R * 0.42, EYE_R * 0.4, 10, 0.0)
+        p.m = e.go(s * 0.12 * EYE_R - 0.012, EYE_R * 0.28, EYE_R * 0.99)
+        p.paint(0xffffff, 0.3)
+        p.glow = 0.7
+        p.ball(EYE_R * 0.14, EYE_R * 0.14, EYE_R * 0.08, 6, 0.0)
+        p.glow = 0.0
+    }
+    p.m = k
+}
+
+/// Half a shell over an eye. Its pole is +y: tipped back it is open, tipped forward it is shut.
+pub fn Pen.dodo_lid(mut p: Pen) {
+    p.paint(0x46617c, 0.6)
+    let r = EYE_R * 1.1
+    p.lathe([(r, 0.0), (r * 0.98, r * 0.2), (r * 0.866, r * 0.5), (r * 0.64, r * 0.77), (r * 0.34, r * 0.94), (0.0, r)], 14)
+    p.paint(INKY, 0.6)
+    p.lathe([(r * 0.98, -0.006), (r * 1.06, 0.0), (r * 1.0, 0.014)], 14)
+}
+
+/// The crest, which goes under a hat when there is one. Pivot at the crown.
+pub fn Pen.dodo_crest(mut p: Pen) {
+    let k = p.m
+    for i in 0..7u32 {
+        let f = i.to_f32() - 3.0
+        p.m = k.go(0.0, -0.02, 0.05 - f.abs() * 0.012).roll(f * -0.24).pitch(-0.42 - (i % 2).to_f32() * 0.16)
+        // Stand the feather up: its length runs along +y.
+        p.m = p.m.pitch(-1.5707964)
+        p.rough = 0.7
+        p.feather(0.085, 0.38 - f.abs() * 0.04, 0.7, if i % 2 == 0 { STORM } else { TEAL }, if i % 2 == 0 { 0xf6f8f4 } else { TEAL_TIP })
+    }
+    p.m = k
+}
+
+/// Pivot at the shoulder; the wing hangs down and slightly forward. Three ranks of feathers, the longest cream.
+pub fn Pen.dodo_wing(mut p: Pen) {
+    let k = p.m
+    p.paint(STORM, 0.75)
+    p.m = k.go(0.0, -0.11, 0.0)
+    p.ball(0.065, 0.17, 0.115, 12, 0.0)
+    p.blend(STORM, STORM_TIP, 0.35)
+    p.m = k.go(0.0, 0.015, 0.0)
+    p.ball(0.088, 0.085, 0.115, 12, 0.0)
+    for s in [-1.0f32, 1.0] {
+        for row in 0..4u32 {
+            let n: u32 = if row == 0 { 5 } else { 4 }
+            for i in 0..n {
+                let f = (i.to_f32() + 0.5) / n.to_f32() - 0.5
+                let drop = -0.24 + row.to_f32() * 0.108
+                // Length runs down the wing, face outwards.
+                let out = M { ax: 0.0, ay: 0.0, az: s, bx: s, by: 0.0, bz: 0.0, cx: 0.0, cy: -1.0, cz: 0.0, x: s * (0.05 + row.to_f32() * 0.012), y: drop + f.abs() * 0.05, z: f * 0.2 }
+                p.m = k.mul(out).yaw(f * -0.5 * s)
+                p.rough = 0.68
+                if row == 0 { p.feather(0.075, 0.23, -0.12, 0x5b6f82, 0xfffaea) } else if row == 1 { p.feather(0.09, 0.17, 0.02, 0x3f8490, TEAL_TIP) } else { p.feather(0.10, 0.16, 0.05, 0x56708a, STORM_TIP) }
+            }
+        }
+    }
+    p.m = k
+}
+
+/// Pivot at the hip, foot on the ground 0.36 below.
+pub fn Pen.dodo_leg(mut p: Pen) {
+    let k = p.m
+    p.paint(STORM, 0.8)
+    p.orb(k, 0.0, -0.02, 0.0, 0.12, 0.13, 0.13, 10)
+    p.m = k.go(0.0, -0.02, 0.0).pitch(1.5707964)
+    p.coat(0.125, 0.13, 0.13, 4, 0.085, 0.7, 2.4, .Leg)
+    p.m = k
+    p.paint(SHANK, 0.45)
+    p.limb([(0.0, -0.1, 0.0, 0.052), (0.0, -0.24, -0.015, 0.046), (0.0, -0.33, 0.0, 0.054)], 9)
+    for i in 0..3u32 {
+        let a = (i.to_f32() - 1.0) * 0.62
+        p.m = k.go(0.0, -0.325, 0.0).yaw(a)
+        p.paint(SHANK, 0.45)
+        p.limb([(0.0, 0.0, 0.0, 0.05), (0.0, 0.0, 0.11, 0.046), (0.0, -0.008, 0.18, 0.03)], 8)
+        p.paint(0x33241c, 0.25)
+        p.limb([(0.0, 0.0, 0.17, 0.03), (0.0, -0.015, 0.235, 0.006)], 6)
+    }
+    p.m = k.go(0.0, -0.33, 0.0).yaw(sim.PI)
+    p.paint(SHANK, 0.45)
+    p.limb([(0.0, 0.0, 0.0, 0.042), (0.0, 0.0, 0.09, 0.02)], 6)
+    p.m = k
+}
+
+/// The neckerchief: a thick roll round the neck and a point over the breast. White, so that each dodo's can be dyed.
+/// Pivot at the base of the neck.
+pub fn Pen.dodo_scarf(mut p: Pen) {
+    let k = p.m
+    p.tint = 1.0
+    p.rough = 0.85
+    // Two uneven rolls, one lying on the other.
+    for w in 0..2u32 {
+        let lay = w.to_f32()
+        let base = p.base()
+        for i in 0..=22u32 {
+            let a = (i % 22).to_f32() / 22.0 * sim.TAU
+            let dip = a.cos() * -0.05 + (a * 3.0 + lay * 2.0).sin() * 0.008
+            let rr = 0.238 - lay * 0.02 + (a * 5.0 + lay).sin() * 0.006
+            for j in 0..=8u32 {
+                let b = (j % 8).to_f32() / 8.0 * sim.TAU
+                let fold = 1.0 + (b * 2.0 + a * 4.0).sin() * 0.12
+                let q = rr + b.cos() * 0.062 * fold
+                let sh = 0.72 + 0.28 * sim.sat(b.sin() + 0.4)
+                p.r = sh; p.g = sh; p.b = sh
+                p.vert(a.sin() * q, 0.015 + lay * 0.062 + dip + b.sin() * 0.05 * fold, a.cos() * q, a.sin() * b.cos(), b.sin(), a.cos() * b.cos())
+            }
+        }
+        for i in 0..22u32 { for j in 0..8u32 { let a = base + i * 9 + j; p.quad(a, a + 1, a + 10, a + 9) } }
+    }
+    // The point.
+    let base = p.base()
+    for j in 0..=4u32 {
+        let t = j.to_f32() / 4.0
+        for i in 0..=4u32 {
+            let f = i.to_f32() / 2.0 - 1.0
+            let half = 0.19 * (1.0 - t) + 0.004
+            let sh = 0.8 + 0.2 * (1.0 - f.abs())
+            p.r = sh; p.g = sh; p.b = sh
+            p.vert(f * half, -0.02 - t * 0.24, 0.235 + (t * 1.9).sin() * 0.085 - f * f * 0.06 * (1.0 - t), f * 0.5, 0.35, 0.9)
+        }
+    }
+    for j in 0..4u32 { for i in 0..4u32 { let a = base + j * 5 + i; p.quad(a, a + 1, a + 6, a + 5) } }
+    // The knot.
+    p.ink(0xe4e4e4)
+    p.orb(k, KNOT.0, KNOT.1, KNOT.2, 0.066, 0.055, 0.06, 10)
+    p.tint = 0.0
+    p.m = k
+}
+
+/// Where the scarf is tied, over the left shoulder.
+pub const KNOT: (f32, f32, f32) = (0.15, 0.15, -0.17)
+/// How long one length of a scarf's end is. Two make an end.
+pub const HEM: f32 = 0.21
+
+/// Half of one loose end, hinged at the pen and running along -z. The outer half is a little wider, and striped.
+pub fn Pen.dodo_hem(mut p: Pen, outer: bool) {
+    p.tint = 1.0
+    p.rough = 0.85
+    let base = p.base()
+    for j in 0..=5u32 {
+        let t = j.to_f32() / 5.0
+        let half = if outer { 0.074 + t * 0.026 } else { 0.036 + t * 0.038 }
+        // A bold band near the hem, in cream.
+        let band = outer && (j == 3 || j == 4)
+        p.tint = if band { 0.0 } else { 1.0 }
+        for i in 0..=2u32 {
+            let f = i.to_f32() - 1.0
+            let sh: f32 = if i == 1 { 1.0 } else { 0.82 }
+            if band { p.ink(0xfff3d6) } else { p.r = sh; p.g = sh; p.b = sh }
+            p.vert(f * half, (1.0 - f.abs()) * 0.014, 0.0 - t * HEM * 1.04, f * 0.35, 1.0, 0.0)
+        }
+    }
+    for j in 0..5u32 { for i in 0..2u32 { let a = base + j * 3 + i; p.quad(a, a + 1, a + 4, a + 3) } }
+    p.tint = 0.0
+}
