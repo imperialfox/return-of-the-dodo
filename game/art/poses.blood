@@ -6,7 +6,7 @@ priv fn tinted(k: Look, hex: u32) -> Look { Look { r: lin(((hex >> 16) & 255).to
 priv fn untinted(k: Look) -> Look { Look { r: 1.0, g: 1.0, b: 1.0, ..k } }
 
 /// For each gun: barrel height, how far out it ends, and where its magazine sits.
-pub const MUZZLE: [(f32, f32, f32); 5] = [(0.065, 0.31, -0.02), (0.055, 0.42, 0.1), (0.06, 0.64, 0.05), (0.07, 0.64, 0.08), (0.055, 0.97, 0.05)]
+pub const MUZZLE: [(f32, f32, f32); 6] = [(0.065, 0.31, -0.02), (0.055, 0.42, 0.1), (0.06, 0.64, 0.05), (0.07, 0.64, 0.08), (0.055, 0.97, 0.05), (0.085, 0.46, 0.09)]
 
 /// Guns are drawn larger than life and carried out to the right, clear of the beak, because the camera looks down on them.
 pub const GUN_SIZE: f32 = 1.32
@@ -229,10 +229,10 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         // Level with the ground whatever the body is doing, so barrels point where shots go.
         let hand = root.yaw(gap).go(sim.mix(0.0 - GUN_SIDE, -0.17, me.ads), 0.70 + bob * 0.5 - crouch + me.ads * 0.07, 0.42 - c.recoil * 0.13 + me.ads * 0.05)
         let g = hand.pitch(0.0 - c.recoil * 0.16 + low + drawn * 0.9 - fill * 0.35 * (1.0 + (c.time * 12.0).sin() * 0.15)).roll(fill * 0.7).yaw(low * 0.6).size(GUN_SIZE)
-        c.draw(M_GUN + gun.id - 1, g, k, true)
+        c.draw(gun_model(sim.gun_no(gun.id)), g, k, true)
         if gun.fit != 0 {
             // Where the muzzle, sight and magazine are on each gun, in its own metres.
-            let i = (gun.id - 1).to_u64()
+            let i = (sim.gun_no(gun.id) - 1).to_u64()
             for n in 0..3u32 {
                 let part = gun.part(n)
                 if part == 0 { continue }
@@ -335,7 +335,7 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
         // Barrel low until the shot is coming: that rise is the warning.
         let low = (if alert { 0.35 } else { 0.95 }) * (1.0 - aim)
         let hand = root.go(-0.12, 0.70 + bob + aim * 0.07, 0.30).pitch(low - load - s.mobs[i].flash * 0.1).yaw(low * 0.5)
-        c.draw(M_GUN + gun - 1, hand.size(1.0 / size * 1.12), k, true)
+        c.draw(gun_model(sim.gun_no(gun)), hand.size(1.0 / size * 1.12), k, true)
     }
 }
 

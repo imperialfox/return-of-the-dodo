@@ -29,6 +29,8 @@ pub struct Profile {
     pub kills: u32
     pub remains: Vec<Remains>
     pub wiser: bool
+    /// One bit for each of `PROOFS`.
+    pub proofs: u32
 }
 
 pub const POCKETS: u32 = 8
@@ -38,7 +40,7 @@ pub fn new_profile() -> Profile {
     let p = Profile {
         place: 0, cash: 120, stash: bag(STASH_SIZES[0]), worn: bag(5), pack: bag(POCKETS.to_u64()), gizzard: bag(1),
         levels: Vec.filled<u32>(4, 0), errands: Vec.filled<Errand>(ERRANDS, Errand { open: false, done: false, n: 0 }),
-        level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], wiser: false,
+        level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], wiser: false, proofs: 0,
     }
     p.worn[0] = loaded(G_PISTOL, 0.85)
     p.pack[0] = item(A_LIGHT, 36)
@@ -199,7 +201,7 @@ pub fn Sim.shift(mut s: Sim, fa: Area, fi: u64, ta: Area, ti: u64) -> bool {
         s.set(ta, ti, a)
         s.set(fa, fi, b)
     }
-    if fa == .Cache && a.id != 0 { s.tally.found += 1 }
+    if fa == .Cache && a.id != 0 { s.tally.found += 1; if s.caches[s.open.to_u64()].kind == 6 { s.prove(P_REMAINS) } }
     if fa == .Worn || ta == .Worn { s.me.reload = 0.0; s.me.burst = 0 }
     s.emit(if ta == .Worn { .Equip } else { .Take }, s.me.x, s.me.z, a.id.to_f32(), 0.0)
     s.dirty = true
@@ -338,7 +340,7 @@ priv fn free_slots(b: [Item]) -> u64 {
 @derive(Copy)
 pub struct Ware { pub id: u32, pub n: u32, pub after: u32 }
 
-pub const WARES: [Ware; 24] = [
+pub const WARES: [Ware; 25] = [
     Ware { id: 6, n: 30, after: 0 }, Ware { id: 11, n: 1, after: 0 }, Ware { id: 1, n: 1, after: 0 },
     Ware { id: 8, n: 8, after: 0 }, Ware { id: 14, n: 1, after: 0 }, Ware { id: 17, n: 1, after: 0 },
     Ware { id: 19, n: 1, after: 0 }, Ware { id: 12, n: 1, after: 1 }, Ware { id: 3, n: 1, after: 1 },
@@ -347,7 +349,7 @@ pub const WARES: [Ware; 24] = [
     Ware { id: 4, n: 1, after: 4 }, Ware { id: 36, n: 1, after: 0 }, Ware { id: 37, n: 1, after: 1 },
     Ware { id: 38, n: 1, after: 2 }, Ware { id: 42, n: 1, after: 1 },
     Ware { id: 45, n: 1, after: 1 }, Ware { id: 49, n: 1, after: 0 }, Ware { id: 51, n: 1, after: 0 },
-    Ware { id: 52, n: 3, after: 1 },
+    Ware { id: 52, n: 3, after: 1 }, Ware { id: 53, n: 1, after: 2 },
 ]
 
 pub fn Sim.price(s: Sim, w: Ware) -> u32 { s.defs[w.id.to_u64()].value * w.n }

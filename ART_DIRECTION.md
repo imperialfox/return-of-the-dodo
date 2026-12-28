@@ -26,7 +26,7 @@
 18. **A message never covers a control.** Under a sheet where there is room, otherwise over its heading, one at a time; at a counter, between the heading and the purse. The same message said again keeps its place and does not pile up.
 
 ## Pipeline
-Every model is written as shapes in Blood (`game/art`) and built at load; colour and roughness are per vertex, texture detail comes from generated noise in the shader. Item icons are photographs of the item models. Sounds are synthesised in `web/audio.js`. Gunfire can also be a recording for each of the five guns; Settings has the choice, and recordings are the default where a build has them. Music works the same way: El Choclo is the theme (title and Nest), Tchaikovsky's Symphony No. 5 is the quiet island, his Piano Concerto No. 1 a fight, Swan Lake the cyclone, and the little swans a safe return. The choice of piece is `App.tune` in `game/app/state.blood`.
+Every model is written as shapes in Blood (`game/art`) and built at load; colour and roughness are per vertex, texture detail comes from generated noise in the shader. Item icons are photographs of the item models. Sounds are synthesised in `web/audio.js`. Gunfire can also be a recording for each of the six guns; Settings has the choice, and recordings are the default where a build has them. Music works the same way: El Choclo is the theme (title and Nest), Tchaikovsky's Symphony No. 5 is the quiet island, his Piano Concerto No. 1 a fight, Swan Lake the cyclone, and the little swans a safe return. The choice of piece is `App.tune` in `game/app/state.blood`.
 
 | Third-party asset | Licence | Where |
 |---|---|---|

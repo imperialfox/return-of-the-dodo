@@ -8,6 +8,7 @@
 | `tests/raid.cjs pad` | The same with a simulated standard controller | 2026-12-28 | 22 pass |
 | `tests/throw.cjs mouse`, `touch`, `pad` | Aiming, throwing and swapping all three throwables, with damage; the cloud and the fire are drawn where they act; by touch, no two buttons overlap | 2026-12-28 | all pass |
 | `tests/parts.cjs mouse`, `touch`, `pad` | Two real saves from each older version load whole; gun parts go on, swap and come off; the bigger magazine fills in a raid | 2026-12-28 | all pass |
+| `tests/proofs.cjs mouse`, `touch`, `pad` | The list opens from a pause and from the Nest and goes back to each, a trip waits meanwhile, a trip home by the Culvert proves three things, and a save keeps them |
 | `tests/food.cjs mouse`, `touch`, `pad` | Tea is drunk from the pockets, the mend button eats when unhurt and mends when hurt, a second helping is refused, and an empty stomach is one word on the screen | 2026-12-28 | all pass |
 | `tests/doors.cjs mouse`, `touch`, `pad` | A raid from before locked rooms gets them filled; no key, no entry; each key opens its door once and what is inside can be searched; open doors survive a save | 2026-12-28 | all pass |
 | `tests/keys.cjs mouse`, `pad` | Older settings load whole; a key moves, a clash trades places, the old key stops; still so after a reload | 2026-12-28 | all pass |

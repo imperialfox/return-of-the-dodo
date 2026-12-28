@@ -484,7 +484,7 @@ test "in mist nobody on the staff sees the dodo from beyond what the dodo sees" 
 /// Two dodos side by side with no staff about, the first of them down.
 priv fn one_down() -> Sim {
     let s = Sim.new(9)
-    s.deploy_crew(7, [new_profile(), new_profile()], 0)
+    s.deploy_crew(7, [new_profile(), new_profile()], 0, true)
     s.mobs.clear()
     s.after.clear()
     for i in 0..2u64 { s.sit(i); s.me.x = -20.0; s.me.z = 27.0 + i.to_f32() * 1.2 }
@@ -691,7 +691,7 @@ test "going back to a save leaves nothing behind of what came after it" {
 test "news of one dodo can be a long way ahead of another's" {
     // Several who drop out and come back at once each start two seconds after the last, so their turns pile up here.
     let s = Sim.new(1)
-    s.deploy_crew(7, [new_profile(), new_profile(), new_profile()], 0)
+    s.deploy_crew(7, [new_profile(), new_profile(), new_profile()], 0, true)
     let p = new_party(move s)
     let words: Vec<u32> = []
     for _i in 0..20u64 { quiet_turn().pack(mut words) }
@@ -701,7 +701,7 @@ test "news of one dodo can be a long way ahead of another's" {
 
 test "coming back when the others have finished does not run the raid on without end" {
     let s = Sim.new(1)
-    s.deploy_crew(7, [new_profile(), new_profile()], 0)
+    s.deploy_crew(7, [new_profile(), new_profile()], 0, true)
     s.mobs.clear()
     let p = new_party(s.clone())
     p.hold = true
@@ -728,6 +728,17 @@ test "a trip recorded before there was food can still be watched" {
     assert old.len() < now.len()
     let .Some(q) = from_still(old) else { assert false; return }
     assert q.still_text() == now
+}
+
+test "a trip recorded before there were proofs can still be watched" {
+    let s = Sim.new(4)
+    s.deploy(4)
+    for _i in 0..30u64 { s.tick(idle_intent()) }
+    let now = s.still_text()
+    let old = now.replace(",\"proofs\":0", "").replace("\"proofs\":0,", "")
+    assert !old.contains("proofs")
+    let .Some(q) = from_still(old) else { assert false; return }
+    assert q.still_text().len() == now.len() && q.pro.proofs == 0
 }
 
 test "nothing at home can be dropped from a trip" {
