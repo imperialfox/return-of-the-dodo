@@ -528,7 +528,8 @@ pub fn App.hear(mut a: App) {
         if e.kind == .Thunder { gain = 1.0 }
         // Left and right in the ears are left and right on the screen.
         let (across, _down) = art.screen_way(a.scene.turn, dx, dz)
-        a.cue(number(e.kind), gain, sim.clampf(across / 14.0, -0.85, 0.85), e.a, if e.kind == .Shot { if walled { 1.0 } else { d / carry } } else { e.b })
+        a.cue(number(e.kind), gain, sim.clampf(across / 14.0, -0.85, 0.85), e.a, if e.kind == .Shot { (if walled { 1.0 } else { sim.minf(d / carry, 1.0) }) + (if a.sim.world.roofed(e.x, e.z) { 2.0 } else { 0.0 }) } else { e.b })
+        if a.scene.flushed > 0.0 { a.cue(48.0, a.scene.flushed * gain, sim.clampf(across / 14.0, -0.85, 0.85), 0.0, 0.0); a.scene.flushed = 0.0 }
         let foe = e.kind == .Step && e.a >= 10.0 || e.kind == .Shot && e.a >= 10.0 || e.kind == .Alert || e.kind == .Notice || e.kind == .Snort || e.kind == .Lost
         if foe && d < (if e.kind == .Shot { 40.0 } else if e.kind == .Step { 10.0 } else { 20.0 }) && !a.sim.can_see(e.x, e.z) {
             let k: u32 = if e.kind == .Step { 0 } else if e.kind == .Shot { 1 } else { 2 }
