@@ -13,7 +13,7 @@ layout(std140) uniform Frame {
   vec4 uFog;      // rgb, camera distance
   vec4 uHole;     // player on screen xy, radius, depth
   vec4 uMisc;     // player velocity xz, shadow half width, lens
-  vec4 uPad0; vec4 uTiltK; vec4 uPad2; vec4 uPad3; vec4 uPad4;
+  vec4 uPad0; vec4 uTiltK; /* tilt 2, mist */ vec4 uPad2; vec4 uPad3; vec4 uPad4;
 };`;
 
 const LIGHT = `
@@ -70,7 +70,14 @@ vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim
 vec3 fogged(vec3 c, vec3 p) {
   float d = length(uEye.xyz - p) - uFog.w;
   float f = 1.0 - exp(-max(d + 6.0, 0.0) * uHurt.w * 2.2);
-  return mix(c, uFog.rgb * (uSky.rgb * 0.7 + uSunCol.rgb * 0.12), f * step(uCone.w, 0.5));
+  c = mix(c, uFog.rgb * (uSky.rgb * 0.7 + uSunCol.rgb * 0.12), f * step(uCone.w, 0.5));
+  // Mist thickens away from the dodo and drifts in banks.
+  if (uTiltK.z > 0.0) {
+    float bank = texture(uNoise, p.xz * 0.021 + uEye.w * vec2(0.006, 0.002)).r - 0.5;
+    float m = smoothstep(4.0, 13.5, length(p.xz - uMe.xz) + bank * 7.0) * 0.86 + 0.07;
+    c = mix(c, (vec3(0.80, 0.86, 0.88) + bank * 0.12) * (uSky.rgb * 0.62 + uSunCol.rgb * 0.16), m * uTiltK.z);
+  }
+  return c;
 }`;
 
 const HEAD = '#version 300 es\nprecision highp float;precision highp int;\n';

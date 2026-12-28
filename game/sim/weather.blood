@@ -1,0 +1,50 @@
+/// The day's weather. Each kind changes who hears and sees whom, for the staff and the dodo alike, until the cyclone takes over.
+/// It follows from how many times the dodo has gone up, so the forecast at the hatch is always right and nothing more is saved.
+namespace sim
+
+pub const FAIR: u32 = 0
+pub const SHOWERS: u32 = 1
+pub const MIST: u32 = 2
+pub const WINDY: u32 = 3
+/// Everyone's first trips meet each kind once, a fair day first.
+priv const FIRST: [u32; 6] = [0, 0, 1, 2, 0, 3]
+
+/// Weather of the raid with this number, counting from 1.
+pub fn sky_of(raid: u32) -> u32 {
+    if raid < 6 { return FIRST[raid.to_u64()] }
+    let r = Rng.new(raid.to_u64() * 7919 ^ 0x5E6A)
+    let k = r.pick(10)
+    if k < 4 { FAIR } else if k < 6 { SHOWERS } else if k < 8 { MIST } else { WINDY }
+}
+
+/// What the hatch promises for the next trip.
+pub fn Sim.forecast(s: Sim) -> u32 { sky_of(s.pro.raids + 1) }
+
+pub fn Sim.sky(s: Sim) -> u32 { if s.phase == .Base || s.world.map != 0 { FAIR } else { sky_of(s.pro.raids) } }
+
+/// How much of the day's own weather is left as the cyclone comes in.
+priv fn Sim.day(s: Sim) -> f32 { 1.0 - smooth(0.0, 0.4, s.storm()) }
+
+/// 0 dry to 1 pouring. A shower lasts a minute and a half, with two minutes between.
+pub fn Sim.rain(s: Sim) -> f32 {
+    let own = if s.sky() == SHOWERS { smooth(0.0, 0.5, (s.t * TAU / 210.0 - 0.4).sin()) * 0.6 * s.day() } else { 0.0 }
+    maxf(own, s.storm())
+}
+
+/// 0 clear to 1 thick.
+pub fn Sim.mist(s: Sim) -> f32 { if s.sky() == MIST { s.day() } else { 0.0 } }
+
+/// 0 still to 1 blowing hard, always from west to east like the drifting leaves.
+pub fn Sim.gale(s: Sim) -> f32 { if s.sky() == WINDY { s.day() } else { 0.0 } }
+
+/// How far a sound at one spot carries towards another, as a share of its reach on a still day.
+/// Rain drowns it everywhere. Wind takes it east and keeps it from the west.
+pub fn Sim.carry(s: Sim, x: f32, z: f32, tx: f32, tz: f32) -> f32 {
+    let k = 1.0 - 0.45 * s.rain()
+    let w = s.gale()
+    if w > 0.0 { k *= 1.0 + 0.5 * w * (tx - x) / maxf(dist(x, z, tx, tz), 0.5) }
+    k
+}
+
+/// How far anyone can make anything out.
+pub fn Sim.view_far(s: Sim) -> f32 { mix(VIEW_FAR, 12.0, s.mist()) }

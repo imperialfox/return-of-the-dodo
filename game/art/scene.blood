@@ -263,6 +263,12 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     let sun = 1.0 - storm * 0.80
     let gloom = 1.0 - storm * 0.42
     let bolt = c.light_flash
+    // Showers grey the light, and the ground stays wet between them. Mist takes the sun and lends the sky its brightness.
+    let shower = sim.sat(s.rain() - storm)
+    let mist = s.mist()
+    sun *= (1.0 - shower * 0.85) * (1.0 - mist * 0.62)
+    gloom *= 1.0 + mist * 0.22
+    let wet = sim.maxf(sim.smooth(0.1, 0.6, s.rain()), if s.sky() == sim.SHOWERS { 0.5 } else { mist * 0.25 })
     // The cyclone has a colour of its own: bruised violet above, sick green on the ground.
     if !home { ar = sim.mix(ar, 1.05, storm); ag = sim.mix(ag, 1.0, storm); ab = sim.mix(ab, 1.7, storm); gr = sim.mix(gr, 0.34, storm); gg = sim.mix(gg, 0.52, storm); gb = sim.mix(gb, 0.48, storm) }
 
@@ -293,8 +299,8 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
         ex, ey, ez, c.time,
         lx, ly, lz, storm,
         sr * sun + bolt * 2.0, sg * sun + bolt * 2.2, sb * sun + bolt * 2.8, if home { 1.15 } else { 1.0 },
-        ar * gloom + bolt, ag * gloom + bolt, ab * gloom + bolt * 1.2, sim.smooth(0.1, 0.6, storm),
-        gr * gloom, gg * gloom, gb * gloom, 0.55 + storm * 2.4,
+        ar * gloom + bolt, ag * gloom + bolt, ab * gloom + bolt * 1.2, wet,
+        gr * gloom, gg * gloom, gb * gloom, 0.55 + storm * 2.4 + s.gale() * 1.5,
         px, py, pz, s.me.yaw,
         if raid { sim.VIEW_CONE } else { 4.0 }, sim.VIEW_NEAR, if raid { 1.0 } else { 0.0 }, s.world.map.to_f32(),
         sim.sat(s.me.hurt * 2.0), if raid { sim.sat(1.0 - hp / 0.45) } else { 0.0 }, s.me.ads, 0.004 + storm * 0.013,
@@ -305,6 +311,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     for i in 0..44u64 { c.frame[32 + i] = rest[i] }
     c.frame[80] = sn
     c.frame[81] = cs
+    c.frame[82] = mist
 }
 
 /// What the dodo can see from here: distance to the first tall thing in 256 directions.

@@ -174,7 +174,7 @@ pub fn Sim.pots_tick(mut s: Sim, dt: f32) {
         s.pots[k] = s.pots[last]
         s.pots.truncate(last)
         if p.what == POWDER { s.blast(p.x, p.z, p.owner) } else {
-            let wet = 1.0 - 0.45 * s.storm()
+            let wet = 1.0 - 0.45 * s.rain()
             s.emit(.Smash, p.x, p.z, p.what.to_f32(), 0.0)
             s.noise(p.x, p.z, 12.0, false)
             s.patches.push(Patch { what: p.what, x: p.x, z: p.z, r: pot_reach(p.what), left: (if p.what == PEPPER { 7.0 } else { 6.5 }) * (if s.world.inside(p.x, p.z) < 0 { wet } else { 1.0 }), age: 0.0, beat: 0.0, owner: p.owner })

@@ -10,7 +10,7 @@ pub const VIEW_FAR: f32 = 30.0
 /// Is a spot in the player's view right now?
 pub fn Sim.can_see(s: Sim, x: f32, z: f32) -> bool {
     let d = dist(x, z, s.me.x, s.me.z)
-    if d > VIEW_FAR { return false }
+    if d > s.view_far() { return false }
     if d > VIEW_NEAR && wrap_pi(yaw_of(x - s.me.x, z - s.me.z) - s.me.yaw).abs() > VIEW_CONE { return false }
     s.world.sees(s.me.x, s.me.z, x, z) && !s.clouded(s.me.x, s.me.z, x, z)
 }
