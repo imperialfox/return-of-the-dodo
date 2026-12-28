@@ -11,7 +11,8 @@ pub enum Align { Left, Mid, Right }
 pub const INK: u32 = 0x10201f
 pub const INK2: u32 = 0x1b312f
 pub const CREAM: u32 = 0xf6ecd2
-pub const DIM: u32 = 0xa9b3a1
+/// For the lesser words. Still cream, because a true grey is lost where a bright beach shows through a panel.
+pub const DIM: u32 = 0xd3cdb6
 pub const GOLD: u32 = 0xf0b13e
 pub const RED: u32 = 0xe0573f
 pub const LEAF: u32 = 0x9ccc5a
@@ -174,10 +175,26 @@ pub fn Ui.frame(mut u: Ui, b: Box, hex: u32, a: f32, radius: f32, edge: u32, ea:
 
 pub fn Ui.glow(mut u: Ui, b: Box, hex: u32, a: f32, radius: f32, soft: f32) { u.quad(b, hex, a, 0.0, 0.0, 0.0, 0.0, 0.0, radius * u.k, 0.0, soft * u.k) }
 
-/// A panel: soft shadow, body, hairline.
-pub fn Ui.panel(mut u: Ui, b: Box) {
-    u.glow(rect(b.x, b.y + 4.0, b.w, b.h), 0x000000, 0.42, 16.0, 18.0)
-    u.frame(b, INK, 0.94, 14.0, CREAM, 0.16, 1.3)
+// How solid each kind of panel is, the same in every menu: the more it matters, the more solid.
+/// The chosen thing.
+pub const PICKED: f32 = 0.74
+/// What a menu is about: its sheet, the pockets, whatever is being searched.
+pub const MAIN: f32 = 0.66
+/// What only stands by: things worn, the map.
+pub const LESSER: f32 = 0.52
+/// A row or a card that lies on a panel and so has the panel behind it, when there is something in it and when there is not.
+pub const CARD: f32 = 0.72
+pub const BARE: f32 = 0.30
+/// How far the world is darkened behind a menu that stops it.
+pub const HUSH: f32 = 0.30
+
+/// The panel of a whole menu.
+pub fn Ui.panel(mut u: Ui, b: Box) { u.pane(b, MAIN) }
+
+/// A panel with the world showing through it. `a` is one of the shares above.
+pub fn Ui.pane(mut u: Ui, b: Box, a: f32) {
+    u.glow(rect(b.x, b.y + 3.0, b.w, b.h), 0x000000, a * 0.36, 14.0, 14.0)
+    u.frame(b, INK, a, 14.0, CREAM, 0.20, 1.3)
 }
 
 /// Part of a ring. `from` and `sweep` are in turns, clockwise from the top.
@@ -207,7 +224,7 @@ pub fn Ui.item(mut u: Ui, b: Box, id: u32, a: f32) {
     u.picture(b, id, a)
 }
 
-pub fn Ui.chart(mut u: Ui, b: Box, u0: f32, v0: f32, u1: f32, v1: f32) { u.quad(b, 0xffffff, 1.0, u0, v0, u1, v1, 5.0, 12.0 * u.k, 0.0, 0.0) }
+pub fn Ui.chart(mut u: Ui, b: Box, u0: f32, v0: f32, u1: f32, v1: f32, a: f32) { u.quad(b, 0xffffff, a, u0, v0, u1, v1, 5.0, 12.0 * u.k, 0.0, 0.0) }
 
 // ── text ─────────────────────────────────────────────────────────────────────────────
 

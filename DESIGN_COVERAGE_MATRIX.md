@@ -49,6 +49,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Many regions | Two: the coast and the highlands, chosen at the hatch | Tested | `highlands_tests.blood`, `tests/highlands.cjs`; balance not judged by a person |
 | Attachments and customisation | Six gun parts in three places, seen on the gun | Tested | `tests/parts.cjs` on three devices; balance untuned |
 | Throwables | Powder, chilli cloud, burning rum, each drawn where it acts; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
+| Food and drink | Tea and coconuts for wind, meals for slow health, and a light penalty for neither | Tested | `food_tests.blood`, `tests/food.cjs` on three devices, robots; not judged by a person |
 | Recorded gunfire | One recording per gun by default, with a switch to the game's own in Settings | Tested | `tests/guns.cjs`; levels measured, not judged by ear |
 | Recorded music | El Choclo as the theme, Tchaikovsky elsewhere, by default, with a switch to the game's own in Settings and credits under How to play | Tested | `tests/music.cjs`; levels and joins measured, not judged by ear or in Safari |
 | A wiki, in the game and on GitHub | 13 pages from one source, a search that takes everyday words and typing slips, its own button on every device | Tested | `tests/wiki.cjs` on three devices, `wiki_tests.blood`; no real phone keyboard tried |

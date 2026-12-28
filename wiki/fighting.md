@@ -26,12 +26,12 @@ Your beak needs no rounds and makes hardly any noise. From the front it does 24 
 ## Health and bleeding
 <!-- also: heal hp life hurt wound blood mend cure injured dying restore recover -->
 
-You start with 100 health, and a better nest raises it. A hard hit can leave you bleeding for up to 14 seconds. Health does not come back by itself on a trip, so press Mend: it picks a bandage or a poultice, whichever suits. You are slow while mending, and firing or being hit hard stops it. Going home heals you completely.
+You start with 100 health, and a better nest raises it. A hard hit can leave you bleeding for up to 14 seconds. Health does not come back by itself on a trip unless you have [eaten](items.md), so press Mend: it picks a bandage or a poultice, whichever suits. You are slow while mending, and firing or being hit hard stops it. Going home heals you completely.
 
 ## Wind
 <!-- also: stamina breath energy tired run sprint -->
 
-The blue bar is your wind. Running and dodging use it, and it comes back in a few seconds when you stop. A rum tonic fills it at once.
+The blue bar is your wind. Running and dodging use it, and it comes back in a few seconds when you stop. A rum tonic fills it at once, and [tea or a coconut](items.md) makes it last.
 
 ## Tough enemies
 <!-- also: armour penetrate pierce bullets do nothing -->
