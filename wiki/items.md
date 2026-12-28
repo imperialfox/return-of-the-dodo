@@ -3,6 +3,16 @@
 
 Prices are what the trader asks for one. The trader pays a little over half of that.
 
+## Taking and dropping
+<!-- also: pick up grab drop stuff loot search open drop throw away get rid put down discard take all -->
+
+Stand by a crate, a body or a bag and press Search. Take what you want, or press "Take all". To drop something on a trip, open your pockets, choose it and press "Drop", or drag it out of the panel. It stays where it fell until the trip ends.
+
+## What the colours mean
+<!-- also: colour color colours colors rarity rare uncommon common border edge purple blue gold yellow grey tint background -->
+
+The edge of the square says how rare a thing is: grey is common, blue uncommon, violet rare and gold one of a kind. The colour behind a gun and its [rounds](guns.md) says which go together: yellow for light, red for shells, blue for heavy.
+
 ## Mending
 <!-- also: heal healing medicine medkit health first aid cure bleeding -->
 
@@ -15,7 +25,7 @@ Prices are what the trader asks for one. The trader pays a little over half of t
 <!-- end -->
 
 ## Things to throw
-<!-- also: grenade grenades bomb throw explosive smoke molotov fire -->
+<!-- also: grenade grenades bomb throw threw thrown explosive smoke molotov fire -->
 
 Hold Throw to aim, then let go. You can throw up to 12 metres, over anything low. Clerks and the Factor throw powder tins at you too: a red ring shows where, and you have a little over two seconds to leave it.
 
@@ -37,12 +47,12 @@ Hold Throw to aim, then let go. You can throw up to 12 metres, over anything low
 <!-- table: materials -->
 | Material | About it | Used for | Weight | Price |
 |---|---|---|---|---|
-| Scrap tin | The island is mostly held together with this. | Shells, Light rounds, hard, Roof-tin cuirass, Heavy rounds, hard, Short answer, Biscuit tin, Company plate, a better workbench, a better chest | 0.6 kg | 18 |
+| Scrap tin | The island is mostly held together with this. | Shells, Light rounds, hard, Roof-tin cuirass, Heavy rounds, hard, Short answer, Biscuit tin, Company plate, a better workbench, a better stash | 0.6 kg | 18 |
 | Sacking | Cloth, more or less. | Bandage, Gunny satchel, Estate rucksack, Chilli jar, Burning question, Corn cob, Company plate, a better nest | 0.2 kg | 12 |
 | Black powder | Keep away from the rum. | Light rounds, Shells, Heavy rounds, Light rounds, hard, Heavy rounds, hard, Short answer | 0.3 kg | 30 |
 | Brass | Spent cases and doorknobs. | Light rounds, Heavy rounds, Light rounds, hard, Heavy rounds, hard, Chilli jar, a better workbench | 0.4 kg | 22 |
-| Mill gear | A toothed wheel from the old crusher. | Biscuit tin, Company plate, a better workbench, a better chest | 1.6 kg | 75 |
-| Rope | Good for tying, climbing and metaphors. | Gunny satchel, Roof-tin cuirass, Estate rucksack, Corn cob, a better chest, a better nest | 0.5 kg | 20 |
+| Mill gear | A toothed wheel from the old crusher. | Biscuit tin, Company plate, a better workbench, a better stash | 1.6 kg | 75 |
+| Rope | Good for tying, climbing and metaphors. | Gunny satchel, Roof-tin cuirass, Estate rucksack, Corn cob, a better stash, a better nest | 0.5 kg | 20 |
 <!-- end -->
 
 ## Valuables

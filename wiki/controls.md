@@ -62,10 +62,15 @@ Move with the left stick and aim with the right. Menu opens the pause menu; keep
 
 Turn the phone sideways. Your left thumb moves the dodo, and pushing further makes it run. Your right thumb aims, and pushing past the red ring fires. The other buttons sit around your right thumb. Left-handed players can swap the sides in Settings.
 
+## Pausing
+<!-- also: pause stop break menu esc escape wait time -->
+
+Esc, Menu on a controller, or the pause button at the top right of a touch screen opens the pause menu, and the trip stands still. It does not wait while you are in your pockets, searching a crate or looking at the map.
+
 ## This wiki
 <!-- also: wiki open help search ask question look up button guide manual -->
 
-On a keyboard the Wiki key opens and closes it, and like any other key you can change it. On a controller, hold Menu for half a second. On a phone, tap the question mark at the top right. It is also on the title screen and in the pause menu, and a raid waits while you read.
+On a keyboard the Wiki key opens and closes it, and like any other key you can change it. On a controller, hold Menu for half a second. On a phone, tap the question mark at the top right. It is also on the title screen and in the pause menu, and a trip waits while you read.
 
 Ask in your own words, such as "how do I heal" or "quiet gun". If something is chosen in your pockets when you open the wiki, it opens at that item.
 

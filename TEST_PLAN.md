@@ -16,7 +16,7 @@
 | `tests/coast.cjs boat`, `cyclone`, `boss` | Leaving by pirogue, the full cyclone, and beating the Factor | 2026-12-28 | all pass |
 | `tests/chief.cjs` mouse, touch, pad | The Chief Bailiff's stamp, charge, whistle, end and what he leaves | 2026-12-28 | all pass |
 | `tests/wiki.cjs` mouse, touch, pad | Its own button on each device, asking, slips, no answer, reading, scrolling, going back, keys staying out of the text box | 2026-12-28 | all pass |
-| `game/app/wiki_tests.blood` | 85 everyday questions each have the right page among the first three answers; every item has a row; old key lists are kept | 2026-12-28 | all pass |
+| `game/app/wiki_tests.blood` | 88 everyday questions each have the right page among the first three answers; every item has a row; old key lists are kept | 2026-12-28 | all pass |
 | `tests/weather.cjs` mouse, touch | The forecast is the weather outside, and each kind looks and sounds different | 2026-12-28 | all pass |
 | `tests/pointer.cjs` | The pointer shows in menus and gives way to the reticle in a raid | 2026-12-28 | all pass |
 | `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |

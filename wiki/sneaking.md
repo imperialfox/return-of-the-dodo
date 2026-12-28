@@ -31,7 +31,7 @@ The hatch tells you the weather before you go, and it is always right. It works 
 
 - Clear: nothing changes.
 - Showers: a minute and a half of rain, then two minutes dry. Rain drowns up to a quarter of how far sounds carry, hides you a little, and shortens smoke and fire outdoors. Shoot and run while it pours.
-- Mist: they see 40 % less far, and you see no enemy beyond 12 metres. Go round, get close, and forget long shots.
+- Mist: they see 40 % less far, and nobody, you or them, sees anyone beyond 12 metres. Go round, get close, and forget long shots.
 - Wind: sounds carry half as far again to the east and only half as far to the west. Come at them from the east.
 
 ## Rings on the ground

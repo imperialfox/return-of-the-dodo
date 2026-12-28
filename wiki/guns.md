@@ -23,9 +23,11 @@ You can wear two guns and swap between them. Each has a job, and none of them is
 <!-- end -->
 
 ## Rounds
-<!-- also: ammo ammunition bullets bullet cartridge calibre magazine out of ammo -->
+<!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo why cant i shoot no bullets click empty -->
 
 Light rounds fit the Ti-Kreol and the Triplicate. Shells fit The Dissent. Heavy rounds fit the Overseer and the Long Sunday. Press Change rounds to switch between plain and hard ones.
+
+In every menu a gun and the rounds it takes have the same colour behind them: yellow for light, red for shells, blue for heavy.
 
 <!-- table: rounds -->
 | Rounds | What they are | Get through armour | Per pocket | Weight of 10 | Price of 10 | Where |

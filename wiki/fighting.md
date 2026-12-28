@@ -36,6 +36,6 @@ The blue bar is your wind. Running and dodging use it, and it comes back in a fe
 ## Tough enemies
 <!-- also: armour penetrate pierce bullets do nothing -->
 
-Bailiffs and the Factor wear armour. Hard rounds go through it, a dazed bailiff has none that counts, and powder tins do not care.
+Bailiffs, the Chief Bailiff and the Factor wear armour. Hard rounds go through it, a dazed bailiff has none that counts, and powder tins do not care.
 
 See also: [Sneaking](sneaking.md), [Guns](guns.md), [The Company](company.md)

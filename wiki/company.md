@@ -1,7 +1,7 @@
 # The Company
-<!-- also: enemy enemies foes monsters bad guys rats guards staff who -->
+<!-- also: enemy enemies foes monsters bad guys rats guards staff who respawn come back reinforcements -->
 
-Everything that ate the dodos now has a job, a uniform and a pension. Nobody attacks without a warning you can see or hear.
+Everything that ate the dodos now has a job, a uniform and a pension. Nobody attacks without a warning you can see or hear. Those you kill stay dead until you go home, and the next trip has a full staff again.
 
 ## What they are like
 <!-- also: stats health compare list -->
@@ -47,9 +47,9 @@ Runs the island from the office at [Belle Misère Mill](places.md), always with 
 ## The Chief Bailiff
 <!-- also: chief bailiff boss boar pig stamp charge whistle top hat second boss -->
 
-A very large boar in a top hat, who walks the yard outside the pay office on about two raids in three. He has 380 health and three tricks:
+A very large boar in a top hat, who walks the yard outside the pay office on about two trips in three. He has 380 health and three tricks:
 
-- **Charge.** From a distance he charges up to three times running, each with less warning. Stand in front of something solid and step aside: running into it leaves him dazed for 2.6 seconds with no armour. That is the time to shoot.
+- **Charge.** From a distance he charges up to three times running, the second and third with less warning. Stand in front of something solid and step aside: running into it leaves him dazed for 2.6 seconds with no armour. That is the time to shoot.
 - **Stamp.** Stay close and he rears up for about a second. The red ring shows how far it reaches. A dodge or a few steps back avoids all of it.
 - **Whistle.** Once, as he drops below half health, he calls two bailiffs.
 

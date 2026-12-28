@@ -3,10 +3,10 @@
 
 Your cellar. Nothing can hurt you here, and time stands still outside.
 
-## The chest
-<!-- also: stash storage store box keep items space -->
+## The stash
+<!-- also: chest storage store box keep items space -->
 
-Everything in it is safe for good. "Store all" empties your pockets into it. It has 30 places to begin with.
+Everything in it is safe for good. "Store pockets" empties your pockets into it. It has 30 places to begin with.
 
 ## The trader
 <!-- also: shop buy sell merchant vendor store tortoise cylindraspis prices -->
@@ -42,7 +42,7 @@ Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear 
 ## The workbench
 <!-- also: craft crafting make build recipe recipes create -->
 
-It uses what is in your chest as well as your pockets.
+It uses what is in your stash as well as your pockets.
 
 <!-- table: recipes -->
 | Make | How many | From | Needs |
@@ -74,8 +74,8 @@ Four things can be improved, twice each.
 |---|---|---|---|
 | Workbench, level 1 | 200 | 4 Scrap tin, Mill gear | More things to make |
 | Workbench, level 2 | 800 | 4 Mill gear, 6 Brass | Everything there is to make |
-| Chest, level 1 | 150 | 3 Scrap tin, 2 Rope | 42 places instead of 30 |
-| Chest, level 2 | 600 | 8 Scrap tin, 2 Mill gear | 60 places |
+| Stash, level 1 | 150 | 3 Scrap tin, 2 Rope | 42 places instead of 30 |
+| Stash, level 2 | 600 | 8 Scrap tin, 2 Mill gear | 60 places |
 | Gizzard, level 1 | 300 | Rum tonic, Silver spoon | Two things kept safe instead of one |
 | Gizzard, level 2 | 1200 | 3 Rum tonic, Company ducat | Three things kept safe |
 | Nest, level 1 | 200 | 5 Sacking, Rope | 112 health |

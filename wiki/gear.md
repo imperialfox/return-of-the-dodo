@@ -42,7 +42,7 @@ You can carry 26 kg. What you wear counts too.
 - **Overloaded**, beyond that: a crawl, with no running and no dodging.
 
 ## Wear and repairs
-<!-- also: fix repair broken condition durability worn damaged mend gear -->
+<!-- also: fix repair broken condition durability worn damaged mend gear jam jammed -->
 
 Guns and armour wear with use. The trader repairs them to nearly new for up to 40 % of the price, depending on how worn they are. Worn things also sell for less.
 
