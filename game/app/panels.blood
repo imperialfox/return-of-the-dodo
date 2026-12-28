@@ -708,19 +708,29 @@ priv fn App.pause_panel(mut a: App) {
 
 priv fn App.settings_panel(mut a: App) {
     let b = a.sheet("Settings", 760.0, 600.0, false)
-    let rh = sim.minf(b.h / 8.0, 54.0)
+    // Gunfire is only a choice where there are recordings to choose. On a short screen the last two rows then share one, so that every row stays big enough for a thumb.
+    let more: f32 = if a.taped { 1.0 } else { 0.0 }
+    let tight = a.taped && b.h / 9.0 < 44.0
+    let rh = sim.minf(b.h / (if tight { 8.0 } else { 8.0 + more }), 54.0)
     let was = a.set.quality
     a.set.sfx = a.ui.slider(700, rect(b.x, b.y + 0.0 * rh, b.w, rh - 3.0), "Sounds", a.set.sfx)
-    a.set.music = a.ui.slider(701, rect(b.x, b.y + 1.0 * rh, b.w, rh - 3.0), "Music", a.set.music)
-    a.set.ambience = a.ui.slider(702, rect(b.x, b.y + 2.0 * rh, b.w, rh - 3.0), "Wind and sea", a.set.ambience)
-    a.set.shake = a.ui.slider(703, rect(b.x, b.y + 3.0 * rh, b.w, rh - 3.0), "Camera shake", a.set.shake)
-    a.set.assist = a.ui.slider(704, rect(b.x, b.y + 4.0 * rh, b.w, rh - 3.0), "Aim assist (controller and touch)", a.set.assist)
-    a.set.size = a.ui.slider(705, rect(b.x, b.y + 5.0 * rh, b.w, rh - 3.0), "Interface size", a.set.size)
-    a.set.quality = a.ui.choice(706, rect(b.x, b.y + 6.0 * rh, b.w, rh - 3.0), "Picture quality", ["Automatic", "High", "Low"], a.set.quality)
+    if a.taped {
+        let guns = a.ui.choice(709, rect(b.x, b.y + 1.0 * rh, b.w, rh - 3.0), "Gun sounds", ["Recorded", "Made by the game"], a.set.guns)
+        // One shot from the pistol, to hear the difference.
+        if guns != a.set.guns { a.set.guns = guns; a.cue(number(.Shot), 0.7, 0.0, sim.G_PISTOL.to_f32(), 0.0) }
+    }
+    let y = b.y + more * rh
+    a.set.music = a.ui.slider(701, rect(b.x, y + 1.0 * rh, b.w, rh - 3.0), "Music", a.set.music)
+    a.set.ambience = a.ui.slider(702, rect(b.x, y + 2.0 * rh, b.w, rh - 3.0), "Wind and sea", a.set.ambience)
+    a.set.shake = a.ui.slider(703, rect(b.x, y + 3.0 * rh, b.w, rh - 3.0), "Camera shake", a.set.shake)
+    a.set.assist = a.ui.slider(704, rect(b.x, y + 4.0 * rh, b.w, rh - 3.0), "Aim assist (controller and touch)", a.set.assist)
+    a.set.size = a.ui.slider(705, rect(b.x, y + 5.0 * rh, b.w, rh - 3.0), "Interface size", a.set.size)
+    let w = if tight { b.w * 0.5 - 4.0 } else { b.w }
+    a.set.quality = a.ui.choice(706, rect(b.x, y + 6.0 * rh, w, rh - 3.0), "Picture quality", ["Automatic", "High", "Low"], a.set.quality)
     // Whichever suits the device in hand: a thumb has no keys, and a keyboard has no thumbs.
-    let last = rect(b.x, b.y + 7.0 * rh, b.w, rh - 3.0)
+    let last = if tight { rect(b.x + w + 8.0, y + 6.0 * rh, w, rh - 3.0) } else { rect(b.x, y + 7.0 * rh, b.w, rh - 3.0) }
     if a.ui.dev != .Touch { if a.ui.choice(708, last, if a.ui.dev == .Pad { "Buttons" } else { "Keys" }, ["Change", "Change "], 0) == 1 { a.open(.Keys) } }
-    else { a.set.lefty = a.ui.choice(707, rect(b.x, b.y + 7.0 * rh, b.w, rh - 3.0), "Touch layout", ["Right-handed", "Left-handed"], if a.set.lefty { 1 } else { 0 }) == 1 }
+    else { a.set.lefty = a.ui.choice(707, last, "Touch layout", ["Right-handed", "Left-handed"], if a.set.lefty { 1 } else { 0 }) == 1 }
     if was != a.set.quality { a.asks |= 32 }
 }
 

@@ -43,7 +43,7 @@ export class Input {
   /** Let go of everything, so nothing sticks when the window loses focus. */
   release() { this.held = [0, 0]; this.mouse = 0; for (const t of this.touches.values()) t.done = true; }
 
-  read(width, height, safe, hidden) {
+  read(width, height, safe, hidden, taped) {
     const { f, w } = this;
     f.fill(0); w.fill(0);
     f.set([width, height, ...safe, this.mx, this.my, this.wheel]);
@@ -67,7 +67,7 @@ export class Input {
       t.told = true;
     }
     w[7] = n;
-    w[8] = (this.moved && !n ? 1 : 0) | (hidden ? 2 : 0);
+    w[8] = (this.moved && !n ? 1 : 0) | (hidden ? 2 : 0) | (taped ? 4 : 0);
     this.hits = [0, 0]; this.clicks = 0; this.moved = false; this.wheel = 0;
   }
 

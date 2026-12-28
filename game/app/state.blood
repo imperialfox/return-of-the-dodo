@@ -22,9 +22,11 @@ pub struct Settings {
     /// The key for each of `ACTION_NAMES`, and the button for each of `BUTTON_NAMES`.
     pub keys: Vec<u32>
     pub buttons: Vec<u32>
+    /// Gunfire: 0 the recordings, 1 made by the game. The recordings are not in every copy; see `App.taped`.
+    pub guns: u32
 }
 
-pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons() } }
+pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0 } }
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -50,6 +52,8 @@ pub struct App {
     pub ui: Ui
     pub pad: Pad
     pub set: Settings
+    /// Did this copy of the game come with gun recordings?
+    pub taped: bool
     pub screen: Screen
     /// Where Settings and Help return to.
     pub from: Screen
@@ -87,7 +91,7 @@ pub struct App {
 pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
-        set: default_settings(), screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
+        set: default_settings(), taped: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0,
     }
@@ -135,6 +139,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if a.catching != 0 { a.catch_key() }
     a.pad.taps = 0
     let hidden = w[8] & 2 == 2
+    a.taped = w[8] & 4 == 4
     // Whatever is open, a hidden page may never come back: write it down now.
     if hidden && a.has_save && a.sim.phase == .Raid {
         a.asks |= 1
@@ -241,7 +246,7 @@ pub fn App.cue(mut a: App, kind: f32, gain: f32, pan: f32, x: f32, y: f32) {
     if gain > 0.004 && a.sounds.len() < 200 { for v in [kind, gain, pan, x, y] { a.sounds.push(v) } }
 }
 
-priv fn number(e: sim.Ev) -> f32 {
+pub fn number(e: sim.Ev) -> f32 {
     match e {
         .Shot => 0.0, .Dry => 1.0, .Impact => 2.0, .HitMob => 3.0, .Crit => 4.0, .Kill => 5.0, .Hurt => 6.0, .Step => 7.0, .Dodge => 8.0, .Reload => 9.0,
         .Loaded => 10.0, .Peck => 11.0, .PeckHit => 12.0, .Notice => 13.0, .Alert => 14.0, .Lost => 15.0, .Snort => 16.0, .Crash => 17.0, .Open => 18.0, .Reveal => 19.0,
@@ -310,5 +315,6 @@ priv fn App.breathe(mut a: App, dt: f32) {
     for v in [
         shore * inside * (0.5 + s * 0.5), (if raid { 0.22 + s * 0.78 } else { 0.03 }) * inside, s * inside, if raid { (1.0 - s) * (1.0 - a.danger * 0.6) * inside } else { 0.0 },
         if raid { 0.0 } else { 1.0 }, a.danger, low, still, a.set.sfx, a.set.music, a.set.ambience, if a.sim.world.in_cane(a.sim.me.x, a.sim.me.z) { 1.0 } else { 0.0 },
+        if a.taped && a.set.guns == 0 { 1.0 } else { 0.0 },
     ] { a.air.push(v) }
 }

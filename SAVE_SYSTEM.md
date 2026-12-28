@@ -7,7 +7,7 @@ One line of text: `DODO <version> <checksum> <json>`. Made, checked and understo
 - **Loading.** Newest first. A save must pass the checksum, decode, and hold possible values (sizes, ids, positions) before anything is replaced. If the newest fails, the other is used and the player is told. If both fail, a new game starts and the damaged text is kept under `damaged`.
 - **Raids** resume where they stopped, paused.
 - **Copies.** The nest panel saves the same text as a file and loads it back.
-- **Settings** are separate, so a new game keeps them. Settings from before keys could be chosen get the usual keys and keep everything else (`dodo_read` in `game/app/root.blood`). A new field needs the same care, or everyone's settings fall back to the defaults.
+- **Settings** are separate, so a new game keeps them. Settings from before keys could be chosen get the usual keys, settings from before gunfire could be chosen get the recordings, and both keep everything else (`dodo_read` in `game/app/root.blood`). A new field needs the same care, or everyone's settings fall back to the defaults.
 
 ## Changing the format
 Raise `SAVE_VERSION`, and convert older versions in `load_text` before decoding. Version 1 is in players' browsers from 2026-12-28. Version 2, the same day, gave every item a `fit` field for gun parts; version 1 text has it written in before decoding. `tests/data/` holds two real version 1 saves, one at home and one mid-raid, and `tests/parts.cjs` loads both. Keep them, and add a pair whenever the version goes up.
