@@ -27,3 +27,7 @@ Version 13, the same day, added Madame Rale's small jobs: `chores` in the profil
 
 ## Limits
 The checksum catches damage and casual edits, not a determined cheat. Browsers may clear storage for sites that are not visited; Safari does so after a while. If saving fails, the player is told once.
+
+## A night in horde mode
+
+A night is written under the key `night`, apart from the two save slots, every 8 seconds and when the page is hidden. It is a still (`game/sim/reel.blood`), so it is checked and brought up to date by the same steps as a recording, and one this build cannot read is not offered. It is forgotten when the night ends. The player's own save never holds any of it.
