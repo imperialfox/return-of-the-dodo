@@ -11,7 +11,9 @@ You can wear two guns and swap between them. Each has a job, and none of them is
 - **The Dissent**: a shotgun. Ends arguments indoors, useless across a field.
 - **Overseer**: an automatic carbine. The most damage while you hold it steady.
 - **Second Opinion**: a revolver. Six heavy shots, each worth taking. Two settle most clerks, and then it wants a long reload.
-- **Long Sunday**: a bolt rifle. One careful shot at a time, from very far away.
+- **Long Sunday**: a bolt rifle. One careful shot at a time, from very far away. It can hit three of the staff standing in a row: two take the full damage and the third takes half.
+
+The shotgun, the rifle and the revolver also push you back a few centimetres. Your aim stays where it was.
 
 <!-- table: guns -->
 | Gun | Damage | Fires | Holds | Rounds | Reload | Reach | Heard at | Weight | Price | Where |

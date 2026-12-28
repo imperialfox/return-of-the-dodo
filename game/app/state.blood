@@ -68,6 +68,9 @@ pub fn default_settings() -> Settings { Settings { best: [0, 0], sfx: 0.8, music
 /// Motors take about 40 ms to get going, so anything shorter is hardly felt.
 priv const JOLTS: [(f32, f32, f32, f32); 6] = [(75.0, 0.40, 0.65, 0.55), (60.0, 0.30, 0.50, 0.40), (170.0, 1.0, 0.75, 1.0), (80.0, 0.60, 0.55, 0.60), (210.0, 1.0, 0.85, 1.0), (150.0, 0.90, 0.75, 0.90)]
 
+/// The tap of a round or a magazine going home, felt on the light motor alone.
+pub fn tap_of(rumble: f32) -> u32 { if rumble <= 0.0 { 0 } else { 28 | ((sim.sat(rumble) * 0.34 * 255.0).to_u32() << 16) } }
+
 /// One shot, from the event's own number: whole for the gun, and a half more with a corn cob on the end, which softens it.
 pub fn kick_of(shot: f32, rumble: f32) -> u32 {
     let k = sim.sat(rumble) * 1.25 * (if shot - shot.floor() > 0.25 { 0.7 } else { 1.0 })
@@ -154,6 +157,8 @@ pub struct App {
     pub buzz: u32
     /// What a shot feels like in a controller: four bytes for how long in milliseconds, the heavy motor, the light one and the trigger. See `kick_of`.
     pub kick: u32
+    /// How far along each dodo's reload was when it was last listened to: see hands.blood.
+    pub hands: Vec<f32>
     pub save_t: f32
     /// Seconds until a new zoom is written down.
     pub zoom_t: f32
@@ -228,7 +233,7 @@ pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false,
-        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], asks: 0, buzz: 0, kick: 0, save_t: 0.0, zoom_t: 0.0,
+        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], asks: 0, buzz: 0, kick: 0, hands: [], save_t: 0.0, zoom_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
@@ -411,6 +416,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
         a.follow(dt)
         a.glide(dt)
     }
+    a.handle()
     // A container opens the bag beside it; walking off or closing it shuts both.
     if a.sim.open >= 0 && a.screen == .Play && !a.watching() && !a.shutting() { a.open(.Bag) }
     if a.screen == .Bag && a.sim.phase == .Raid && a.sim.open < 0 && a.tab == 9 { a.open(.Play) }
@@ -554,7 +560,8 @@ pub fn App.hear(mut a: App) {
         if e.kind == .Egg { gain = if e.b > 0.0 { a.egg = e.a.to_u32(); a.egg_t = 0.0; 1.0 } else { sim.maxf(gain, 0.5) } }
         // Left and right in the ears are left and right on the screen.
         let (across, _down) = art.screen_way(a.scene.turn, dx, dz)
-        a.cue(number(e.kind), gain, sim.clampf(across / 14.0, -0.85, 0.85), e.a, if e.kind == .Shot { if walled { 1.0 } else { d / carry } } else { e.b })
+        a.cue(number(e.kind), gain, sim.clampf(across / 14.0, -0.85, 0.85), e.a, if e.kind == .Shot { (if walled { 1.0 } else { sim.minf(d / carry, 1.0) }) + (if a.sim.world.roofed(e.x, e.z) { 2.0 } else { 0.0 }) } else { e.b })
+        if a.scene.flushed > 0.0 { a.cue(48.0, a.scene.flushed * gain, sim.clampf(across / 14.0, -0.85, 0.85), 0.0, 0.0); a.scene.flushed = 0.0 }
         let foe = e.kind == .Step && e.a >= 10.0 || e.kind == .Shot && e.a >= 10.0 || e.kind == .Alert || e.kind == .Notice || e.kind == .Snort || e.kind == .Lost
         if foe && d < (if e.kind == .Shot { 40.0 } else if e.kind == .Step { 10.0 } else { 20.0 }) && !a.sim.can_see(e.x, e.z) && !(a.sim.is_horde() && a.scene.visible(e.x, e.z, 0.0)) {
             let k: u32 = if e.kind == .Step { 0 } else if e.kind == .Shot { 1 } else { 2 }

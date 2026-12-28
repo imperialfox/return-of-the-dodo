@@ -157,7 +157,7 @@ priv fn Sim.blow(mut s: Sim, id: u32) {
         s.try_luck(h, dmg, m.pen, s.unaware(h), dx, dz)
         let far = m.shove * (if is_boss(kind) { 0.15 } else if kind == BOAR { 0.45 } else { 1.0 })
         // The last blow carries further. It is only polite to look.
-        if s.mobs[h].mood == .Dead { s.shoves.push(Shove { who: h.to_i32(), dx, dz, far: far * 1.6 }); continue }
+        if s.mobs[h].mood == .Dead { s.hurl(h, dx, dz, maxf(m.shove * 1.6, 0.7)); continue }
         s.shoves.push(Shove { who: h.to_i32(), dx, dz, far })
         if is_boss(kind) { continue }
         s.mobs[h].flinch = maxf(s.mobs[h].flinch, m.reel)
@@ -198,6 +198,13 @@ priv fn Sim.bat_back(mut s: Sim, m: Melee) {
         s.emit(.Whack, p.x, p.z, C_BAT.to_f32(), s.me.yaw)
         s.noise(s.me.x, s.me.z, m.noise, true)
     }
+}
+
+/// Whatever killed this one also throws it back, up to `far` metres. The heavier it was, the less it minds.
+pub fn Sim.hurl(mut s: Sim, i: u64, dx: f32, dz: f32, far: f32) {
+    let kind = s.mobs[i].kind
+    let some = far * (if is_boss(kind) { 0.15 } else if tusked(kind) { 0.45 } else { 1.0 })
+    if s.mobs[i].mood == .Dead && some > 0.0 { s.shoves.push(Shove { who: i.to_i32(), dx, dz, far: some }) }
 }
 
 /// Move everyone who was knocked back, quickly at first. Walls stop them.

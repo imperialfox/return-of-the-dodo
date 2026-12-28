@@ -225,12 +225,15 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let over = luck.chance(0.4)
     for _p in 0..g.pellets.to_u64() {
         let a = s.me.yaw + (luck.f() + luck.f() - 1.0) * sp
-        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over })
+        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over, through: g.bodies - 1, met: 0 })
     }
     let ease_k = if s.me.ads > 0.5 { 0.75 } else { 1.0 }
     s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (luck.f() - 0.5) * g.drift * 0.25
     if s.seats.len() == 0 { s.rng = luck }
     s.me.climb = minf(s.me.climb + g.kick * ease_k, 0.6)
+    // A powerful gun moves the dodo as well: a few centimetres, along the ground and no further than a wall lets it.
+    s.me.vx -= s.me.yaw.sin() * g.shove
+    s.me.vz -= s.me.yaw.cos() * g.shove
     s.me.shots += 1
     s.emit(.Shot, mx, mz, gun_no(it.id).to_f32() + (if it.part(FIT_MUZZLE) == K_COB { 0.5 } else { 0.0 }), s.me.yaw)
     s.noise(s.me.x, s.me.z, g.noise, true)
@@ -345,7 +348,7 @@ pub fn Sim.peck(mut s: Sim) {
     let unseen = s.unaware(i)
     s.emit(.PeckHit, s.mobs[i].x, s.mobs[i].z, if unseen { 1.0 } else { 0.0 }, 0.0)
     s.try_luck(i, if unseen { 90.0 } else { 24.0 }, 3, unseen, s.me.yaw.sin(), s.me.yaw.cos())
-    if s.mobs[i].mood == .Dead { s.prove(P_PECK) }
+    if s.mobs[i].mood == .Dead { s.hurl(i, s.me.yaw.sin(), s.me.yaw.cos(), 0.5); s.prove(P_PECK) }
 }
 
 pub fn Sim.mend_tick(mut s: Sim, want: Intent, dt: f32) {

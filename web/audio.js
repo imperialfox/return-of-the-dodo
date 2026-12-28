@@ -1,7 +1,8 @@
 // Every sound is synthesised here from short recipes, except gunfire and music where the build has recordings of them (music is in tunes.js). Blood decides what is heard, how loud, and from which side.
 import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
-EV[47] = 'mark'; EV[59] = 'scratch'; EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally';
+EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
+EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
 EV[60] = 'farThunder';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
@@ -27,6 +28,17 @@ export class Sound {
     const ir = c.createBuffer(2, c.sampleRate * 1.6, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) { const t = i / d.length; d[i] = (Math.random() * 2 - 1) * (1 - t) ** 4 * (Math.random() < 0.25 + 0.75 * (1 - t) ? 1 : 0); } }
     this.verb = c.createConvolver(); this.verb.buffer = ir; const vf = c.createBiquadFilter(); vf.type = 'lowpass'; vf.frequency.value = 2600; this.verb.connect(vf); vf.connect(gain(0.5, this.veil));
+    // Under a roof: a short, hard tail, thick from the start and brighter than the one outside.
+    const hall = c.createBuffer(2, c.sampleRate * 0.34, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = hall.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / c.sampleRate / 0.055); for (const [at, g] of [[0.007, 3], [0.013, -2.4], [0.021, 1.8]]) d[Math.round((at + ch * 0.0015) * c.sampleRate)] += g; }
+    this.room = c.createConvolver(); this.room.buffer = hall; const rf = c.createBiquadFilter(); rf.type = 'lowpass'; rf.frequency.value = 5200; this.room.connect(rf); rf.connect(gain(1.1, this.veil));
+    // Under the sky: the hills answer twice, each time later, duller and from the other side.
+    this.hills = c.createGain();
+    for (const [at, tone, loud, side] of [[0.29, 1300, 0.24, -0.6], [0.61, 750, 0.16, 0.6]]) {
+      const d = c.createDelay(1), f = c.createBiquadFilter(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
+      d.delayTime.value = at; f.type = 'lowpass'; f.frequency.value = tone; if (p.pan) p.pan.value = side;
+      this.hills.connect(d); d.connect(f); f.connect(p); p.connect(gain(loud, this.veil)); p.connect(gain(loud * 0.5, this.verb));
+    }
     // Looping beds, always running and usually silent.
     this.beds = { surf: this.bed(this.brown, 'lowpass', 620, 0.5, 0.11), wind: this.bed(this.brown, 'bandpass', 340, 0.7, 0.07), storm: this.bed(this.white, 'highpass', 2600, 0.4, 0), rain: this.bed(this.patter(), 'highpass', 500, 0.3, 0), roof: this.bed(this.patter(), 'lowpass', 850, 1.1, 0), roar: this.bed(this.brown, 'lowpass', 190, 0.6, 0.05), cane: this.bed(this.white, 'bandpass', 5200, 0.8, 0.23) };
     this.home = gain(0, this.music); this.field = gain(0, this.music); this.fear = gain(0, this.music);
@@ -72,6 +84,13 @@ export class Sound {
     g.gain.value = gain; if (p.pan) p.pan.value = pan; g.connect(p); p.connect(this.veil);
     if (wet) { const w = c.createGain(); w.gain.value = wet; p.connect(w); w.connect(this.verb); }
     return g;
+  }
+
+  /** Where a shot goes off: `wet` of the open air, or the ring of a room and none of the hills. */
+  bang(gain, pan, wet, roof) {
+    const o = this.out(gain, pan, roof ? 0 : wet), w = this.c.createGain();
+    w.gain.value = roof ? 0.35 + wet * 0.5 : Math.min(wet * 2.2, 0.9); o.connect(w); w.connect(roof ? this.room : this.hills);
+    return o;
   }
 
   /** A pitched blip that slides from `a` to `b`. */
@@ -125,12 +144,14 @@ export class Sound {
   }
 
   /** A recorded shot. Distance and walls dull it; a corn cob swallows most of it. */
-  tape(v, p, id, foe, cob, far) {
+  tape(v, p, id, foe, cob, far, roof) {
     const c = this.c, k = this.tapes[id], s = c.createBufferSource(), f = c.createBiquadFilter();
-    const o = this.out(v * k.gain * (foe ? 0.9 : 0.8) * (cob ? 0.38 : 1), p, cob ? 0.08 : 0.12 + far * 0.8);
+    const o = this.bang(v * k.gain * (foe ? 0.9 : 0.8) * (cob ? 0.38 : 1), p, cob ? 0.08 : 0.12 + far * 0.8, roof);
     s.buffer = k.buf; s.playbackRate.value = rnd(0.97, 1.03);
     f.type = 'lowpass'; f.frequency.value = (cob ? 1100 : 18000) * (1 - far * 0.85);
-    s.connect(f); f.connect(o); s.start(0, k.from);
+    // The recordings were made outside. Under a roof their own tail is cut short, and the room's takes over.
+    if (roof) { const g = c.createGain(), t = c.currentTime; g.gain.setValueAtTime(1, t + 0.09); g.gain.exponentialRampToValueAtTime(0.12, t + 0.38); f.connect(g); g.connect(o); } else f.connect(o);
+    s.connect(f); s.start(0, k.from);
   }
 
   // ── recipes ──
@@ -140,24 +161,37 @@ export class Sound {
     this[EV[kind]]?.(gain, pan, a, b);
   }
 
-  shot(v, p, a, far) {
-    const foe = a >= 10, id = Math.floor(a) % 10;
-    if (this.taped && this.tapes?.[id]) { this.tape(v, p, id, foe, !foe && a % 1 > 0.25, far); return; }
+  shot(v, p, a, how) {
+    const roof = how >= 2, far = roof ? how - 2 : how, foe = a >= 10, id = Math.floor(a) % 10;
+    if (this.taped && this.tapes?.[id]) { this.tape(v, p, id, foe, !foe && a % 1 > 0.25, far, roof); return; }
     if (!foe && a % 1 > 0.25) { // through a corn cob
-      const o = this.out(v * 0.42, p, 0.1), j = rnd(0.94, 1.06);
+      const o = this.bang(v * 0.42, p, 0.08, roof), j = rnd(0.94, 1.06);
       this.hiss(o, 'lowpass', 900 * j, 240, 0.8, 0.09, 1); this.tone(o, 'sine', 190 * j, 70, 0.07, 0.9); this.hiss(o, 'bandpass', 2600 * j, 1800, 3, 0.03, 0.35, 0.05);
       return;
     }
     // body pitch, crack, tail length, loudness: pistol, submachine gun, shotgun, carbine, rifle, revolver
     const [low, crack, tail, loud] = [[150, 3400, 0.20, 0.75], [150, 3400, 0.20, 0.75], [190, 4200, 0.13, 0.6], [85, 1900, 0.42, 1], [125, 3000, 0.30, 0.85], [95, 2600, 0.55, 1], [105, 2300, 0.36, 0.95]][id] || [150, 3400, 0.2, 0.75];
-    const o = this.out(v * loud * (foe ? 0.8 : 0.72), p, 0.25 + far * 0.8), dull = 1 - far * 0.75, j = rnd(0.94, 1.07);
+    const o = this.bang(v * loud * (foe ? 0.8 : 0.72), p, 0.25 + far * 0.8, roof), dull = 1 - far * 0.75, j = rnd(0.94, 1.07);
     this.hiss(o, 'lowpass', crack * 2.2 * dull * j, 260, 0.6, tail, 1.0);
     this.tone(o, 'sine', low * 2.1 * j, low * 0.42, 0.13 + tail * 0.2, 1.1);
     if (far < 0.5) { this.hiss(o, 'highpass', 3800, 5200, 0.7, 0.025, 0.7); this.tone(o, 'square', crack * 0.32 * j, 120, 0.03, 0.22); }
     if (id === 6) { this.tone(o, 'triangle', 340 * j, 90, 0.09, 0.5); this.hiss(o, 'lowpass', 700, 120, 0.8, 0.5, 0.35, 0.05, 0.03); if (!foe) this.hiss(this.out(v * 0.28, p), 'bandpass', 3400, 2600, 6, 0.03, 0.7, 0.24); } // a rounder thump, then the cylinder clicking round
     if (!foe && (id === 3 || id === 5)) { const m = this.out(v * 0.35, p); this.hiss(m, 'bandpass', 2400, 1600, 4, 0.05, 0.6, 0.30); this.hiss(m, 'bandpass', 3000, 2200, 4, 0.05, 0.7, 0.42); }
   }
-  dry(v, p) { const o = this.out(v * 0.5, p); this.hiss(o, 'bandpass', 3600, 2800, 6, 0.03, 0.9); this.tone(o, 'square', 700, 500, 0.015, 0.2); }
+  /** Wings leaving a tree in a hurry, a few birds not quite together, and one that has something to say. */
+  flock(v, p) {
+    const o = this.out(v * 0.5, p, 0.1);
+    for (let k = 0; k < 4; k++) { let t = 0.12 + rnd(0, 0.2), gap = rnd(0.052, 0.07); const f = rnd(700, 1500); for (let i = 0; i < 11; i++) { this.hiss(o, 'bandpass', f, f * 0.6, 1.1, 0.035, 0.6 * (1 - i / 12), t, 0.008); t += gap; gap *= 1.05; } }
+    const f = rnd(2300, 3400); for (let i = 0; i < 3; i++) this.tone(o, 'sine', f * rnd(0.95, 1.1), f * 0.8, 0.05, 0.22, 0.2 + i * rnd(0.09, 0.14), 0.006);
+  }
+  /** The hammer falls on nothing. The rules may say so twice in a tick, once for the trigger and once for the empty pockets. */
+  dry(v, p) {
+    if (this.c.currentTime - (this.dried || -1) < 0.03) return;
+    this.dried = this.c.currentTime;
+    const o = this.out(v * 0.75, p), j = rnd(0.97, 1.04);
+    this.hiss(o, 'bandpass', 2300 * j, 1900, 5, 0.018, 0.5); // the trigger
+    this.hiss(o, 'bandpass', 3700 * j, 2900, 6, 0.03, 1.1, 0.035); this.tone(o, 'triangle', 1150 * j, 760, 0.03, 0.4, 0.035, 0.001); this.tone(o, 'sine', 310 * j, 210, 0.05, 0.35, 0.035, 0.002); // the pin, and the hollow behind it
+  }
   impact(v, p) { const o = this.out(v * 0.5, p, 0.1); this.hiss(o, 'bandpass', rnd(900, 2200), 500, 1.2, 0.08, 0.8); this.tone(o, 'triangle', rnd(300, 520), 120, 0.05, 0.4); }
   hit(v, p) { const o = this.out(v * 0.7, p); this.hiss(o, 'lowpass', 1400, 300, 0.8, 0.07, 0.8); this.tone(o, 'sine', 230, 80, 0.08, 0.8); this.tone(this.out(0.16, 0), 'triangle', 1500, 1300, 0.035, 0.5); }
   crit(v, p) { this.hit(v, p); const o = this.out(0.26, 0); this.tone(o, 'triangle', 2350, 2300, 0.10, 0.5); this.tone(o, 'sine', 3520, 3500, 0.14, 0.3, 0.02); }
@@ -192,8 +226,34 @@ export class Sound {
     if (foe) this.tone(o, 'sine', 105, 60, 0.07, 0.6);
   }
   dodge(v) { const o = this.out(0.5, 0); this.hiss(o, 'bandpass', 500, 1900, 0.9, 0.2, 0.7, 0, 0.05); this.hiss(o, 'lowpass', 700, 200, 0.8, 0.1, 0.7, 0.2); }
-  reload(v, p) { const o = this.out(v * 0.45, p); this.hiss(o, 'bandpass', 2600, 1900, 5, 0.04, 0.9); this.tone(o, 'triangle', 320, 200, 0.05, 0.4, 0.02); this.hiss(o, 'bandpass', 900, 1500, 1, 0.12, 0.35, 0.16, 0.03); }
-  loaded(v, p) { const o = this.out(v * 0.55, p); this.tone(o, 'triangle', 260, 150, 0.05, 0.8); this.hiss(o, 'bandpass', 3100, 2300, 5, 0.035, 1); this.hiss(o, 'bandpass', 2500, 3300, 5, 0.04, 0.8, 0.09); }
+  /** `a` is an item id for a dodo, whose hands are heard step by step (see `hands`), and a gun number for the staff, who get two of them. */
+  reload(v, p, a, b) { if (b) { this.hands(v, p, a, 0); this.hands(v, p, a, 1, 0.55); } }
+  loaded(v, p, a) { if (a) this.hands(v, p, a === 53 ? 6 : a, 5); else { const o = this.out(v * 0.55, p); this.tone(o, 'triangle', 260, 150, 0.05, 0.8); this.hiss(o, 'bandpass', 3100, 2300, 5, 0.035, 1); } }
+  /** One thing hands do while loading: 0 magazine out or action open, 1 magazine in, 2 slap, 3 pull back, 4 a round in, 5 let go. */
+  hands(v, p, gun, k, at = 0) {
+    // How big the metal sounds: small guns are higher and lighter. Pistol, submachine gun, shotgun, carbine, rifle, revolver.
+    const m = [1, 1.18, 1.05, 0.72, 0.84, 0.78, 0.95][gun] || 1, o = this.out(v * 0.62, p, 0.05), j = rnd(0.96, 1.05) * m;
+    const click = (f, g, t) => { this.hiss(o, 'bandpass', f * j, f * j * 0.8, 6, 0.022, g, at + t); this.tone(o, 'triangle', f * j * 0.42, f * j * 0.3, 0.02, g * 0.3, at + t, 0.001); };
+    const thud = (f, g, t) => { this.tone(o, 'triangle', f * j, f * j * 0.5, 0.055, g, at + t, 0.002); this.hiss(o, 'lowpass', f * 6, f * 2, 0.8, 0.04, g * 0.6, at + t); };
+    const slide = (a, b, len, g, t) => this.hiss(o, 'bandpass', a * j, b * j, 2.2, len, g, at + t, len * 0.4);
+    if (gun === 3) { // breaks open, two paper shells drop in, shuts like a good door
+      if (k === 0) { click(2300, 0.9, 0); thud(210, 0.7, 0.05); slide(900, 1700, 0.10, 0.4, 0.06); }
+      else if (k === 4) { slide(1300, 700, 0.09, 0.6, 0); thud(330, 0.8, 0.08); }
+      else if (k === 5) { thud(170, 1.3, 0); click(2000, 1, 0.012); }
+    } else if (gun === 5) { // bolt up and back, rounds pressed down past the lips, bolt home
+      if (k === 0) { click(2700, 1.2, 0); slide(1500, 2600, 0.11, 1.1, 0.07); thud(240, 0.8, 0.17); }
+      else if (k === 4) { slide(2100, 1500, 0.05, 0.7, 0); click(3000, 1.4, 0.05); thud(380, 0.4, 0.05); }
+      else if (k === 5) { slide(2600, 1500, 0.09, 0.7, 0); thud(230, 0.9, 0.08); click(2500, 1, 0.16); }
+    } else if (gun === 6) { // cylinder out, empties on the ground, rounds in, shut and spun
+      if (k === 0) { click(2900, 0.9, 0); slide(1500, 2100, 0.06, 0.4, 0.04); for (let i = 0; i < 5; i++) this.tone(o, 'sine', rnd(3300, 5200), rnd(3000, 4200), 0.07, 0.13, at + 0.26 + i * rnd(0.02, 0.045)); }
+      else if (k === 4) { click(3400, 1, 0); thud(420, 0.5, 0.02); }
+      else if (k === 5) { thud(250, 0.9, 0); click(2600, 1, 0.01); for (let i = 0; i < 5; i++) click(3800, 0.3 - i * 0.045, 0.07 + i * (0.022 + i * 0.005)); }
+    } else if (k === 0) { click(2600, 1.3, 0); slide(1900, 1100, 0.10, 1.1, 0.03); thud(300, 0.4, 0.09); }
+    else if (k === 1) { slide(1000, 1800, 0.07, 0.45, 0); thud(270, 1, 0.06); click(2400, 0.9, 0.07); }
+    else if (k === 2) thud(360, 0.8, 0);
+    else if (k === 3) { slide(1700, 2900, 0.08, 0.7, 0); click(2800, 0.5, 0.08); }
+    else if (k === 5) { slide(3000, 1900, 0.03, 0.5, 0); click(3000, 1.1, 0.025); thud(300, 0.7, 0.025); }
+  }
   peck(v) { const o = this.out(0.45, 0); this.hiss(o, 'bandpass', 900, 3200, 1, 0.09, 0.6, 0, 0.03); this.squawk(0.22, 0, 640, 460, 0.09, 0.03); }
   peckHit(v, p, a) { const o = this.out(0.8, p); this.tone(o, 'square', 480, 130, 0.05, 0.4); this.tone(o, 'sine', 200, 70, 0.12, 1); this.hiss(o, 'bandpass', 1800, 700, 1.5, 0.06, 0.9); if (a) this.tone(this.out(0.3, 0), 'triangle', 1760, 1760, 0.2, 0.5, 0.06); }
   voice(v, p, k, notes) { const base = [560, 620, 470, 700, 190, 150, 1240, 330, 610][k] || 560, deep = k === 4 || k === 5; notes.forEach(([r, len], i) => this.squawk(v, p, base * r, base * r * (deep ? 0.8 : 1.12), len, i * 0.11)); }

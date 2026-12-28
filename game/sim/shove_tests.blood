@@ -1,0 +1,87 @@
+/// What a shot does to whoever fires it, and what a round finds at the end of its way.
+namespace sim
+
+/// One shot north from (x, z), then half a second standing still. Says how far the dodo went.
+priv fn stepped(gun: u32, x: f32, z: f32) -> P2 {
+    let s = Sim.test_room(5)
+    s.dismiss()
+    s.me.x = x
+    s.me.z = z
+    s.pro.worn[0] = loaded(gun, 1.0)
+    s.me.slot = 0
+    let i = idle_intent()
+    i.ax = x
+    i.az = z + 6.0
+    for _t in 0..30u32 { s.tick(i) }
+    let from = p2(s.me.x, s.me.z)
+    i.fire = true
+    s.tick(i)
+    i.fire = false
+    for _t in 0..30u32 { s.tick(i) }
+    p2(s.me.x - from.x, s.me.z - from.z)
+}
+
+test "powerful guns move the dodo back a few centimetres, and the others not at all" {
+    for gun in [G_SHOT, G_BOLT, G_REVOLVER] {
+        let d = stepped(gun, -10.0, -4.0)
+        assert d.z < -0.03 && d.z > -0.14 && d.x.abs() < 0.02
+    }
+    assert stepped(G_PISTOL, -10.0, -4.0).z.abs() < 0.001
+    assert stepped(G_BOLT, -10.0, -4.0).z < stepped(G_REVOLVER, -10.0, -4.0).z
+}
+
+/// Kill a clerk standing at (x, z) with one round going north. Says how far the body went.
+priv fn thrown_by(gun: u32, z: f32) -> f32 {
+    let s = Sim.test_room(5)
+    s.dismiss()
+    s.me.x = -10.0
+    s.me.z = z + 3.0
+    s.pro.worn[0] = loaded(gun, 1.0)
+    s.me.slot = 0
+    assert s.summon(CLERK)
+    let k = s.mobs.len() - 1
+    s.mobs[k].x = -10.0
+    s.mobs[k].z = z
+    s.mobs[k].hp = 1.0
+    let i = idle_intent()
+    i.ax = -10.0
+    i.az = z
+    i.fire = true
+    for _t in 0..60u32 { s.tick(i); s.me.hp = 100.0; if s.mobs[k].mood == .Dead { i.fire = false } }
+    assert s.mobs[k].mood == .Dead && s.shoves.len() == 0
+    let c = s.caches[s.caches.len() - 1]
+    assert c.kind == 5 && c.x == s.mobs[k].x && c.z == s.mobs[k].z
+    assert !s.world.blocked(s.mobs[k].x, s.mobs[k].z, 0.3)
+    z - s.mobs[k].z
+}
+
+test "whoever a shot kills is thrown back with what they carried, further by a powerful gun" {
+    let small = thrown_by(G_PISTOL, 0.0)
+    let big = thrown_by(G_SHOT, 0.0)
+    assert small > 0.5 && small < 1.3
+    assert big > small + 0.4 && big < 2.6
+    // The north wall is at z = -10.
+    assert thrown_by(G_SHOT, -9.3) < 0.5
+}
+
+test "nobody is pushed into a wall by their own gun" {
+    // The north wall of the test room is at z = -10 and 0.15 thick, and a dodo is 0.36 round.
+    assert stepped(G_BOLT, -10.0, -9.49).z.abs() < 0.02
+}
+
+test "a round knows what it ran into, and which side of it" {
+    let w = lab()
+    let wall = w.face(-10.0, -9.85, 0.0, -1.0)
+    assert wall.keeps && wall.stuff == .Stone && wall.nz == 1.0 && wall.nx == 0.0 && wall.h > 2.0
+    let other = island()
+    let trees: u32 = 0
+    for p in other.props {
+        if p.kind != .Ebony && p.kind != .Tree && p.kind != .Palm { continue }
+        for s in other.solids {
+            if s.hx != 0.0 || s.x != p.x || s.z != p.z || s.h < 0.7 { continue }
+            let f = other.face(p.x + s.r, p.z, -1.0, 0.0)
+            if f.round && f.keeps && f.deep >= 0.0 && f.deep < 0.36 && f.stuff == .Wood && f.nx > 0.99 { trees += 1 }
+        }
+    }
+    assert trees > 40
+}
