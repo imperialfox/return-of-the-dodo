@@ -1,4 +1,5 @@
-// Every sound is synthesised here from short recipes, except gunfire where the build has recordings of it. Blood decides what is heard, how loud, and from which side.
+// Every sound is synthesised here from short recipes, except gunfire and music where the build has recordings of them (music is in tunes.js). Blood decides what is heard, how loud, and from which side.
+import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic'];
 // A recording for each gun, by item number, and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9]];
@@ -30,6 +31,7 @@ export class Sound {
     this.beat = 0; this.next = 0; this.pulse = 0; this.pulseNext = 0; this.birdAt = 3; this.pluckAt = 4; this.air = null;
     this.strings = new Map();
     this.tapes = null; this.taped = false; this.fetchTapes();
+    this.tunes = new Tunes(c, this.music);
     const wake = () => { if (c.state !== 'running') c.resume().catch(() => {}); };
     this.wake = wake;
     document.addEventListener('visibilitychange', () => { if (document.hidden) c.suspend().catch(() => {}); else wake(); });
@@ -217,17 +219,20 @@ export class Sound {
     if (!this.c) return;
     this.taped = air[12] === 1;
     for (let i = 0; i + 4 < n; i += 5) this.play(events[i], events[i + 1], events[i + 2], events[i + 3], events[i + 4]);
-    if (air.length < 12 || this.c.state !== 'running') return;
+    if (air.length < 12) return;
+    if (this.c.state !== 'running') { this.tunes.ready(air[13]); return; }
     const t = this.c.currentTime, [surf, wind, storm, birds, home, danger, low, still, sfx, music, amb, cane] = air;
     const ease = (p, v, s = 0.4) => p.setTargetAtTime(v, t, s);
     ease(this.sfx.gain, sfx * sfx * 1.3, 0.05); ease(this.music.gain, music * music * 1.1 * (0.4 + still * 0.6)); ease(this.amb.gain, amb * amb * 1.2 * still);
     ease(this.veil.frequency, 18000 * (1 - low * 0.93), 0.2);
     ease(this.beds.surf.gain, surf * (0.34 + 0.22 * Math.sin(t * 0.62) * Math.sin(t * 0.17 + 1)), 0.5); ease(this.beds.wind.gain, wind * 0.55); ease(this.beds.storm.gain, storm * 0.13); ease(this.beds.roar.gain, storm * 0.9); ease(this.beds.cane.gain, cane * (0.014 + wind * 0.05));
-    ease(this.home.gain, home * 0.8, 0.8); ease(this.field.gain, (1 - home) * (0.55 - danger * 0.2), 1.2); ease(this.fear.gain, (1 - home) * Math.max(danger, low * 0.7), danger > 0.5 ? 0.3 : 1.5);
+    // A recording takes the place of the tune made here. The heartbeat of a badly hurt dodo stays, because it is a warning.
+    this.tunes.tick(air[13] || 0); const rec = this.tunes.n > 0, own = rec ? 0 : 1, scare = danger * own;
+    ease(this.home.gain, home * 0.8 * own, rec ? 0.3 : 0.8); ease(this.field.gain, (1 - home) * (0.55 - danger * 0.2) * own, rec ? 0.4 : 1.2); ease(this.fear.gain, (1 - home) * Math.max(scare, low * 0.7), scare > 0.5 ? 0.3 : 1.5);
     if (birds > 0.05 && t > this.birdAt) { this.birdAt = t + rnd(1.5, 7); this.bird(birds * amb); }
-    if (home > 0.5) this.sega(t); else this.next = 0;
-    if (home < 0.5 && danger < 0.5 && t > this.pluckAt) { this.pluckAt = t + rnd(3.5, 9); const s = [50, 53, 55, 57, 60, 62, 65]; let n = s[Math.floor(rnd(0, 7))]; const k = 1 + Math.floor(rnd(0, 3)); for (let i = 0; i < k; i++) { this.string(this.field, n, 0.5, t + 0.05 + i * rnd(0.24, 0.4)); n = s[Math.max(0, Math.min(6, s.indexOf(n) + Math.round(rnd(-2, 2))))]; } }
-    if (home < 0.5 && (danger > 0.02 || low > 0.05)) this.drums(t, low); else this.pulseNext = 0;
+    if (home > 0.5 && !rec) this.sega(t); else this.next = 0;
+    if (home < 0.5 && danger < 0.5 && !rec && t > this.pluckAt) { this.pluckAt = t + rnd(3.5, 9); const s = [50, 53, 55, 57, 60, 62, 65]; let n = s[Math.floor(rnd(0, 7))]; const k = 1 + Math.floor(rnd(0, 3)); for (let i = 0; i < k; i++) { this.string(this.field, n, 0.5, t + 0.05 + i * rnd(0.24, 0.4)); n = s[Math.max(0, Math.min(6, s.indexOf(n) + Math.round(rnd(-2, 2))))]; } }
+    if (home < 0.5 && (scare > 0.02 || low > 0.05)) this.drums(t, low); else this.pulseNext = 0;
   }
 
   bird(v) {

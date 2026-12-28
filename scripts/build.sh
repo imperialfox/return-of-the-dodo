@@ -12,5 +12,8 @@ cp web/icons/*.png dist/ 2>/dev/null || true
 # Put them in recordings/guns/ (ignored by git). Without them the game makes its own gunfire.
 rm -rf dist/guns
 [ ! -d recordings/guns ] || { mkdir -p dist/guns && cp recordings/guns/*.mp3 dist/guns/; }
-build=$(cat dist/dodo.wasm web/*.js web/index.html $(ls dist/guns/*.mp3 2>/dev/null) | sha256sum | cut -c1-12)
+# Recorded music, as scripts/cut-music.sh leaves it in recordings/music/. Without it the game makes its own.
+rm -rf dist/music
+[ ! -f recordings/music/list.json ] || { mkdir -p dist/music && cp recordings/music/* dist/music/; }
+build=$(cat dist/dodo.wasm web/*.js web/index.html $(ls dist/guns/*.mp3 dist/music/list.json 2>/dev/null) | sha256sum | cut -c1-12)
 sed "s/__BUILD__/$build/" web/sw.js > dist/sw.js
