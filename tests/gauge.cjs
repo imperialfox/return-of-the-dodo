@@ -47,9 +47,10 @@ const { open } = require('./driver.cjs');
   is(st0[0] === 0, 'the game is in play for the control checks', st0);
   const play = (s, f) => pg.evaluate(([s, f]) => play(s, f), [s, f]), sense = () => pg.evaluate(() => Array.from(dodo.g.floats('sense', 12, 16).data.slice(0, 8)));
   const clear = () => pg.evaluate(() => { q.doc.odd = []; q.on = {}; q.seen = null; });
+  const [st, ct] = await pg.evaluate(() => Array.from(dodo.g.floats('frame', 0, 96).data.slice(76, 78))), way = (x, z) => [x * ct - z * st, x * st + z * ct]; // the world's directions, on the screen
   const a = await sense(); await pg.keyboard.down('s'); let odd = await play(0.6); const b = await sense(); await pg.keyboard.up('s'); await play(0.5);
-  is(Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.5 && b[5] === 1 && !odd.length, 'plain walking is no trouble', [a, b, odd]);
-  await pg.keyboard.down('w'); odd = await play(12); is(odd.length === 1 && odd[0].k === 'stuck' && odd[0].for > 2.4 && odd[0].to[1] === -1, 'pushing at a wall is written down as stuck, with the place', odd);
+  is(Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.5 && Math.abs(way(b[4], b[5])[1] - 1) < 0.01 && !odd.length, 'plain walking is no trouble', [a, b, odd]);
+  await pg.keyboard.down('w'); odd = await play(12); is(odd.length === 1 && odd[0].k === 'stuck' && odd[0].for > 2.4 && way(...odd[0].to)[1] < -0.9, 'pushing at a wall is written down as stuck, with the place', odd);
   odd = await play(24); is(odd.some((o) => o.k === 'held' && o.held[0] === 1 << 22), 'a key down for half a minute is written down', odd); await pg.keyboard.up('w'); await play(0.5); await clear();
   await pg.evaluate(() => { lost = true; }); odd = await play(1); await pg.mouse.move(600, 300); await pg.mouse.down(); await pg.mouse.up(); await pg.mouse.down(); await pg.mouse.up(); odd = await play(2);
   is(odd.length === 1 && odd[0].k === 'away' && odd[0].clicks === 2 && odd[0].for >= 2.5, 'keys going elsewhere are written down, with the clicks that did not bring them back', odd);

@@ -36,7 +36,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${how}
   const m = s.mobs.filter((q) => q.kind === 0).map((q) => ({ ...q, near: s.mobs.filter((o) => Math.hypot(o.x - q.x, o.z - q.z) < 5).length })).sort((a, b) => b.near - a.near)[0];
   const next = async () => { if (touch) await hit(6096); else if (pad) { await con([15]); await con([]); } else await g.key('x'); };
   const toss = async (name) => {
-    s = await read(); const q = s.mobs[m.i], dx = q.x - s.x, dz = q.z - s.z, l = Math.hypot(dx, dz);
+    s = await read(); const q = s.mobs[m.i], [dx, dz] = await g.way(q.x - s.x, q.z - s.z), l = Math.hypot(dx, dz);
     if (touch) {
       const p = await at(4048); if (!p) throw new Error('no throw button');
       const k = 58 * (0.25 + 0.9 * (l - 2) / 10) * 0.95; await finger('touchStart', p); await finger('touchMove', [p[0] + dx / l * k * 0.5, p[1] + dz / l * k * 0.5]); await finger('touchMove', [p[0] + dx / l * k, p[1] + dz / l * k], 16);

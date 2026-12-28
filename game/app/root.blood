@@ -350,7 +350,7 @@ priv fn App.readout(a: App) -> Vec<f32> {
     move v
 }
 
-/// Is the player in control? Where the dodo is, how fast it tries to go, which way the player pushes, health, and seconds left if down.
+/// Is the player in control? Where the dodo is, how fast it tries to go, which way in the world the player pushes, health, and seconds left if down.
 priv fn App.sense(a: App) -> Vec<f32> {
     let (x, z): (f32, f32) = match a.ui.dev {
         .Touch => (a.pad.move_dx, a.pad.move_dy),
@@ -363,7 +363,8 @@ priv fn App.sense(a: App) -> Vec<f32> {
             (if right == left { 0.0 } else if right { 1.0 } else { -1.0 }, if near == far { 0.0 } else if near { 1.0 } else { -1.0 })
         }
     }
-    [a.sim.me.x, a.sim.me.z, a.sim.me.vx, a.sim.me.vz, x, z, a.sim.me.hp, a.sim.down]
+    let (gx, gz) = art.world_way(a.scene.turn, x, z)
+    [a.sim.me.x, a.sim.me.z, a.sim.me.vx, a.sim.me.vz, gx, gz, a.sim.me.hp, a.sim.down]
 }
 
 /// Every control on screen: the focused id, then id and box for each. Touch buttons are 2000 plus their number.

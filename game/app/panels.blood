@@ -609,14 +609,12 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         a.ui.label(HEAD, if small { 20.0 } else { 26.0 }, m.x - 4.0, a.ui.t + (if small { 27.0 } else { 34.0 }), place.name, CREAM, 1.0, .Left)
         a.shut_button()
     }
-    a.ui.chart(m, 0.0, 0.0, 1.0, 1.0, if live { 0.80 } else { 1.0 })
-    let k = s / 128.0
+    let sheet = a.chart_up(m, if live { 0.80 } else { 1.0 })
     // A key in hand marks its door. The name goes beside the mark: above it, the museum's ran into the Culvert's on a phone.
     // Drawn before the place names, so that no mark covers one.
     for i in 0..w.doors.len() {
         if !a.sim.marks_door(w.doors[i].key, i) { continue }
-        let x = m.x + (w.doors[i].x + 64.0) * k
-        let y = m.y + (w.doors[i].z + 64.0) * k
+        let (x, y) = sheet.at(w.doors[i].x, w.doors[i].z)
         a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
         a.ui.sym(15.0, x, y, S_LOCK, GOLD, 1.0)
         let size: f32 = if small { 10.5 } else { 13.0 }
@@ -625,42 +623,39 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         a.ui.label(HEAD, size, x - 14.0, y, sim.DOOR_NAMES[w.doors[i].name().to_u64()], GOLD, 1.0, .Right)
     }
     for z in w.zones {
-        let x = m.x + (z.area.x0 + z.area.x1 + 128.0) / 256.0 * s
-        let y = m.y + (z.area.z0 + z.area.z1 + 128.0) / 256.0 * s
+        let (x, y) = sheet.at((z.area.x0 + z.area.x1) * 0.5, (z.area.z0 + z.area.z1) * 0.5)
         // Keep clear of the exit badges.
-        for e in w.exits { if (m.x + (e.x + 64.0) * k - x).abs() < 60.0 && (m.y + (e.z + 64.0) * k - y).abs() < 16.0 { y = m.y + (e.z + 64.0) * k + 21.0 } }
+        for e in w.exits { let (ex, ey) = sheet.at(e.x, e.z); if (ex - x).abs() < 60.0 && (ey - y).abs() < 16.0 { y = ey + 21.0 } }
         let size: f32 = if small { 10.5 } else { 15.0 }
         let room = a.ui.width(HEAD, size, z.name) * 0.5 + 6.0
         a.ui.label(HEAD, size, sim.clampf(x, m.x + room, m.x + s - room), y, z.name, CREAM, 1.0, .Mid)
     }
     for e in w.exits {
-        let x = m.x + (e.x + 64.0) * k
-        let y = m.y + (e.z + 64.0) * k
+        let (x, y) = sheet.at(e.x, e.z)
         a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
         a.ui.sym(16.0, x, y, S_EXIT, LEAF, 1.0)
     }
     // A press puts a mark there. A controller has no pointer, so it marks where the dodo is.
     if a.sim.phase == .Raid && !a.watching() {
         let h = a.ui.spot(3401, m)
-        if h.click { if a.ui.dev == .Pad { let (x, z) = (a.sim.me.x, a.sim.me.z); a.mark_at(x, z) } else { a.mark_at((a.ui.px - m.x) / k - 64.0, (a.ui.py - m.y) / k - 64.0) } }
+        if h.click { if a.ui.dev == .Pad { let (x, z) = (a.sim.me.x, a.sim.me.z); a.mark_at(x, z) } else { let (x, z) = sheet.under(a.ui.px, a.ui.py); a.mark_at(x, z) } }
     }
-    a.marks_on(m, k)
+    a.marks_on(sheet)
     if a.sim.phase == .Raid {
-        for c in a.sim.caches { if c.kind == 6 { let x = m.x + (c.x + 64.0) * k; let y = m.y + (c.z + 64.0) * k; a.ui.fill(rect(x - 12.0, y - 12.0, 24.0, 24.0), INK, 0.85, 12.0); a.ui.sym(17.0, x, y, S_SKULL, RED, 1.0) } }
-        let x = m.x + (a.sim.me.x + 64.0) * k
-        let y = m.y + (a.sim.me.z + 64.0) * k
+        for c in a.sim.caches { if c.kind == 6 { let (x, y) = sheet.at(c.x, c.z); a.ui.fill(rect(x - 12.0, y - 12.0, 24.0, 24.0), INK, 0.85, 12.0); a.ui.sym(17.0, x, y, S_SKULL, RED, 1.0) } }
+        let (x, y) = sheet.at(a.sim.me.x, a.sim.me.z)
         let beat = 0.5 + 0.5 * (a.ui.time * 4.0).sin()
         a.ui.arc(x, y, 14.0 + beat * 5.0, 2.0, 0.0, 1.0, GOLD, 1.0 - beat * 0.7)
-        a.ui.tri(x, y, 11.0, sim.PI - a.sim.me.yaw, GOLD, 1.0)
+        a.ui.dart(x, y, 13.0, sim.PI - a.sim.me.yaw + a.scene.turn, GOLD, 1.0)
         for i in 0..a.sim.crew() {
             if i == a.sim.home || !a.sim.live(i) { continue }
             let p = a.sim.spot(i)
-            a.ui.fill(rect(m.x + (p.x + 64.0) * k - 7.0, m.y + (p.z + 64.0) * k - 7.0, 14.0, 14.0), INK, 0.9, 7.0)
-            a.ui.fill(rect(m.x + (p.x + 64.0) * k - 5.0, m.y + (p.z + 64.0) * k - 5.0, 10.0, 10.0), COATS[i], 1.0, 5.0)
+            let (x, y) = sheet.at(p.x, p.z)
+            a.ui.fill(rect(x - 7.0, y - 7.0, 14.0, 14.0), INK, 0.9, 7.0)
+            a.ui.fill(rect(x - 5.0, y - 5.0, 10.0, 10.0), COATS[i], 1.0, 5.0)
         }
     } else if !a.sim.on_loan() && a.sim.pro.remains.len() > 0 && a.sim.pro.remains[0].map == w.map {
-        let x = m.x + (a.sim.pro.remains[0].x + 64.0) * k
-        let y = m.y + (a.sim.pro.remains[0].z + 64.0) * k
+        let (x, y) = sheet.at(a.sim.pro.remains[0].x, a.sim.pro.remains[0].z)
         a.ui.sym(20.0, x, y, S_SKULL, RED, 1.0)
     }
     let size: f32 = if small { 13.0 } else { 15.5 }
