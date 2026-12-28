@@ -293,3 +293,87 @@ test "nothing stays in reach from one place to the next" {
     q.dismiss()
     assert q.focus == .None
 }
+
+test "an old raid leaves nobody and nothing walled up in a room built since" {
+    let s = Sim.new(4)
+    s.deploy(4)
+    let shed = s.world.doors[0]
+    let pay = s.world.doors[1]
+    s.caches.truncate(s.world.spots.len())
+    s.caches.push(Cache { kind: 6, x: shed.x, z: shed.z - 1.5, yaw: 0.0, items: [item(T_DUCAT, 1)], known: 1, search: 0.0, breed: 0 })
+    s.mobs[0].x = pay.x
+    s.mobs[0].z = pay.z - 1.4
+    // The same raid as version 2 would have written it.
+    let text = s.save_text()
+    let from = text.find_from("{", 0)?
+    let now = text[from..text.len()].clone()
+    let body = now.replace(",\"doors\":0}]}", "}]}")
+    let q = Sim.new(1)
+    q.load_text("DODO 2 ${checksum(body)} $body")?
+    assert q.is_open(0) && q.is_open(1) && !q.is_open(2)
+}
+
+test "an offer is gone the moment it has been taken" {
+    let want = idle_intent()
+    want.act = true
+    let s = Sim.new(4)
+    s.deploy(4)
+    s.mobs.clear()
+    let d = s.world.doors[0]
+    s.me.x = d.x
+    s.me.z = d.z + 1.2
+    s.pro.pack[0] = item(d.key, 1)
+    s.tick(want)
+    assert s.is_open(0) && s.focus != .Door
+    for e in s.world.exits { if e.kind == 0 { s.me.x = e.x; s.me.z = e.z } }
+    s.me.latch = false
+    s.tick(idle_intent())
+    assert s.focus == .Bell
+    s.tick(want)
+    assert s.boat < 900.0 && s.focus != .Bell
+}
+
+test "in a raid the map marks a door only for a key that was brought" {
+    let s = Sim.new(4)
+    s.pro.stash.push(item(D_PAY, 1))
+    assert s.marks_door(D_PAY, 1) && !s.marks_door(D_SHED, 0)
+    s.deploy(4)
+    assert !s.marks_door(D_PAY, 1)
+    s.pro.gizzard[0] = item(D_PAY, 1)
+    assert s.marks_door(D_PAY, 1)
+    s.open_door(1)
+    assert !s.marks_door(D_PAY, 1)
+}
+
+test "nothing thrown, blown up or dodged gets past a locked door" {
+    let s = Sim.new(4)
+    s.deploy(4)
+    s.god = true
+    let r = Rng.new(3)
+    for i in 0..3u64 {
+        let d = s.world.doors[i]
+        let room = d.room
+        for _n in 0..1500u32 {
+            let a = p2(r.range(room.x0 - 6.0, room.x1 + 6.0), r.range(room.z0 - 6.0, room.z1 + 6.0))
+            if room.has(a.x, a.z) || s.world.blocked(a.x, a.z, 0.36) || !s.world.walkable(a.x, a.z) { continue }
+            let p = lob(POWDER, a, p2(r.range(room.x0, room.x1), r.range(room.z0, room.z1)), -1, 1.5)
+            for _k in 0..90u32 { let _ = s.world.fly(mut p, 1.0 / 60.0) }
+            assert !room.has(p.x, p.z)
+        }
+        s.mobs.clear()
+        s.add_mob(CLERK, d.x, d.z - 0.6, d.x, d.z - 0.6, 0.1, 0)
+        let hp = s.mobs[0].hp
+        s.blast(d.x, d.z + 0.3, -1)
+        assert s.mobs[0].hp == hp
+        s.mobs.clear()
+        for n in 0..40u32 {
+            s.me = new_player(p2(d.x + r.range(-1.6, 1.6), d.z + r.range(0.45, 1.0)))
+            let w = idle_intent()
+            let a = PI + r.range(-1.2, 1.2)
+            w.mx = a.sin()
+            w.mz = a.cos()
+            for k in 0..60u32 { w.dodge = k % 20 == 3; s.tick(w) }
+            assert !room.has(s.me.x, s.me.z) || s.me.z > d.z - 0.1
+        }
+    }
+}

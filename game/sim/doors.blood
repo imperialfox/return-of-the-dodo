@@ -47,6 +47,12 @@ pub fn Sim.has_key(s: Sim, i: u64) -> bool {
     bag_count(s.pro.pack, k) + bag_count(s.pro.gizzard, k) > 0
 }
 
+/// Does the map mark this door? From home for any key owned, on the coast only for one that was brought.
+pub fn Sim.marks_door(s: Sim, key: u32, i: u64) -> bool {
+    let near = bag_count(s.pro.pack, key) + bag_count(s.pro.gizzard, key) > 0
+    if s.phase == .Raid { near && !s.is_open(i) } else { near || bag_count(s.pro.stash, key) > 0 }
+}
+
 pub fn Sim.unlock(mut s: Sim, i: u64) {
     let d = s.world.doors[i]
     if !s.has_key(i) {
