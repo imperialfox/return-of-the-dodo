@@ -1,0 +1,97 @@
+/// Blood: where it lands, how it spreads, and that neither a long night nor a big fight can pile it up.
+namespace app
+
+priv fn scene_at(mut s: sim.Sim) -> art.Scene {
+    let c = art.Scene.new()
+    c.aspect = 16.0 / 9.0
+    c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0)
+    move c
+}
+
+priv fn outside() -> sim.Sim {
+    let s = sim.Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.me.x = -20.0
+    s.me.z = 27.0
+    move s
+}
+
+priv fn event(kind: sim.Ev, x: f32, z: f32, a: f32, b: f32) -> sim.Event { sim.Event { kind, x, z, a, b, who: 0 } }
+
+test "a hit leaves a spray behind the one who was hit" {
+    let s = outside()
+    let c = scene_at(mut s)
+    c.react(s, event(.HitMob, -20.0, 30.0, 20.0, 0.0))
+    assert c.stains.len() == 1
+    assert c.stains[0].what == art.SPRAY && c.stains[0].z > 30.0
+    // Still in the air, then on the floor.
+    assert c.marks.len() == 0
+    for _i in 0..30u32 { c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0) }
+    assert c.marks.len() == art.MARK
+}
+
+test "a pool spreads slowly and stays for the trip" {
+    let s = outside()
+    let c = scene_at(mut s)
+    c.react(s, event(.Kill, -20.0, 30.0, 0.0, 0.0))
+    assert c.stains.len() == 1 && c.stains[0].what == art.POOL
+    for _i in 0..90u32 { c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0) }
+    let early = c.stains[0].size
+    for _i in 0..600u32 { c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0) }
+    let late = c.stains[0].size
+    assert early < c.stains[0].goal * 0.5 && late > c.stains[0].goal * 0.85
+    for _i in 0..600u32 { c.build(mut s, 1.0, 1.0, 0.0, 0.0) }
+    assert c.stains.len() == 1
+}
+
+test "horde mode mops up, and another night starts clean" {
+    let s = sim.Sim.night_shift(3, 10, 1)
+    let c = scene_at(mut s)
+    c.react(s, event(.Kill, 0.0, 6.0, 0.0, 0.0))
+    c.react(s, event(.HitMob, 0.0, 6.0, 20.0, 0.0))
+    assert c.stains.len() >= 2
+    for _i in 0..40u32 { c.build(mut s, 1.0, 0.5, 0.0, 0.0) }
+    assert c.stains.len() == 0
+    s.ticks = 5000
+    c.build(mut s, 1.0, 0.01, 0.0, 0.0)
+    c.react(s, event(.Kill, 0.0, 6.0, 0.0, 0.0))
+    s.ticks = 0
+    c.build(mut s, 1.0, 0.01, 0.0, 0.0)
+    assert c.stains.len() == 0
+}
+
+test "a massacre stays within the limit, and shots into one spot share a mark" {
+    let s = outside()
+    let c = scene_at(mut s)
+    for _i in 0..40u32 { c.react(s, event(.HitMob, -20.0, 30.0, 8.0, 0.0)) }
+    assert c.stains.len() < 30
+    for i in 0..3000u32 {
+        c.react(s, event(if i % 3 == 0 { .Kill } else { .HitMob }, -30.0 + (i % 40).to_f32() * 0.6, 20.0 + (i / 40 % 40).to_f32() * 0.6, 1.0, i.to_f32()))
+        if i % 4 == 0 { c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0) }
+        assert c.stains.len() <= 330
+    }
+    for _i in 0..300u32 { c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0) }
+    assert c.stains.len() <= 130
+}
+
+test "bullet holes and blood do not push each other out" {
+    let s = outside()
+    let c = scene_at(mut s)
+    c.react(s, event(.Kill, -20.0, 30.0, 0.0, 0.0))
+    for i in 0..500u32 { c.hole(s, -20.0 + i.to_f32() * 0.01, 1.0, 26.0, 0.0, 1.0, 0.05, 0.3); c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0) }
+    for _i in 0..300u32 { c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0) }
+    let (pools, holes): (u32, u32) = (0, 0)
+    for q in c.stains { if q.what == art.POOL { pools += 1 } else if q.what == art.HOLE { holes += 1 } }
+    assert pools == 1 && holes == 120
+}
+
+test "the sea keeps no blood" {
+    let s = outside()
+    let c = scene_at(mut s)
+    let x: f32 = -20.0
+    let z: f32 = 27.0
+    while s.world.y(x, z) > -0.4 && z < 90.0 { z += 0.5 }
+    c.react(s, event(.Kill, x, z, 0.0, 0.0))
+    assert c.stains.len() == 0
+}

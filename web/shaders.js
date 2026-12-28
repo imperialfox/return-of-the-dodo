@@ -293,6 +293,64 @@ void main() {
 }`,
 };
 
+// Whatever lies flat on a floor or a wall. The numbers are those in game/art/marks.blood: 0 a spray, 1 a pool, 2 a bullet hole.
+export const marks = {
+  vs: HEAD + FRAME + `
+layout(location=0) in vec2 aQ;
+layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iC; layout(location=7) in vec2 iD;
+out vec2 vQ; out vec3 vP; flat out vec3 vN; flat out vec3 vT; flat out vec4 vK; flat out float vS;
+void main() {
+  vS = iD.y;
+  vec3 n = iB.xyz, d = n.y > 0.5 ? vec3(iC.x, 0.0, iC.y) : vec3(0.0, -1.0, 0.0);
+  vec3 a = normalize(d - n * dot(d, n)), b = cross(n, a);
+  vec3 p = iA.xyz + (a * aQ.y + b * aQ.x) * iA.w * 1.3;
+  vQ = aQ * 1.3; vP = p; vN = n; vT = a; vK = vec4(iB.w, iC.zw, iD.x);
+  // Judged a little nearer than it is, so boards, flagstones and the grain of the land do not swallow it.
+  vec4 q = uView * vec4(p, 1.0), near = uView * vec4(p + normalize(uEye.xyz - p) * 0.07, 1.0);
+  gl_Position = vec4(q.xy, near.z / near.w * q.w, q.w);
+}`,
+  fs: HEAD + FRAME + LIGHT + `
+in vec2 vQ; in vec3 vP; flat in vec3 vN; flat in vec3 vT; flat in vec4 vK; flat in float vS; out vec4 o;
+vec3 hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+void main() {
+  float seed = vK.y, dry = vK.z, r = length(vQ), a, thick; vec3 n = vN;
+  if (vK.x > 1.5) {
+    // A dark hole in a pale, splintered rim.
+    float t = atan(vQ.y, vQ.x), q = r * (1.0 + 0.16 * sin(t * 5.0 + seed * 40.0) + 0.10 * sin(t * 9.0 - seed * 70.0));
+    a = smoothstep(1.0, mix(0.86, 0.1, vS), q) * vK.w; if (a < 0.01) discard;
+    vec3 c = mix(vec3(0.010, 0.008, 0.007), vec3(0.20, 0.16, 0.12), smoothstep(0.52, 0.66, q) * (1.0 - vS));
+    o = vec4(fogged(lit(c, n, vP, 0.95, 1.0, 0.0, 0.0), vP), a); return;
+  }
+  vec2 w = vN.y > 0.5 ? vP.xz : vec2(vP.x + vP.z, vP.y);
+  vec4 big = texture(uNoise, w * 0.23 + seed), fine = texture(uNoise, w * 0.9 + seed);
+  if (vK.x > 0.5) {
+    // The noise belongs to the floor and not to the pool, so a growing pool finds its way round the high places.
+    float in_ = 1.0 - r + (big.r - 0.5) * 0.52 + (fine.g - 0.5) * 0.10;
+    a = smoothstep(0.0, 0.05, in_); thick = smoothstep(0.0, 0.5, in_);
+    // Rounded at the rim, like anything that wets a floor.
+    vec3 b = cross(vN, vT);
+    n = normalize(n + (vT * vQ.y + b * vQ.x) / max(r, 0.05) * smoothstep(0.22, 0.02, in_) * 0.55 + vec3(fine.r - 0.5, 0.0, fine.b - 0.5) * 0.10);
+  } else {
+    // One wet patch where most of it came down, and drops that get smaller the further they flew.
+    float d = length((vQ - vec2(0.0, -0.34)) * vec2(1.45, 1.0)) + (big.g - 0.5) * 0.5 + (fine.r - 0.5) * 0.34;
+    a = smoothstep(0.42, 0.36, d);
+    for (int i = 0; i < 2; i++) {
+      vec2 g = vQ * (i == 0 ? vec2(4.2, 3.0) : vec2(7.5, 5.5)) + seed * 37.0 + float(i) * 11.3, id = floor(g); vec3 h = hash(id + floor(seed * 91.0));
+      float s = h.z * h.z * 0.40 * smoothstep(1.15, 0.25, length(vQ - vec2(0.0, 0.05)));
+      a = max(a, smoothstep(s, s * 0.7, length((g - id - 0.5 - (h.xy - 0.5) * 0.35))) * step(0.05, s));
+    }
+    // On a wall it runs.
+    if (vN.y < 0.5) { float k = vQ.x * 4.5 + seed * 9.0; vec3 h = hash(vec2(floor(k), seed * 50.0)); a = max(a, smoothstep(0.16, 0.10, abs(fract(k) - 0.5)) * step(-0.3, vQ.y) * smoothstep(h.x * 1.1 + 0.02, h.x * 1.1 - 0.06, vQ.y) * step(abs(vQ.x), 0.42)); }
+    thick = 0.45 + 0.4 * smoothstep(0.4, 0.1, d);
+    n = normalize(n + vec3(fine.r - 0.5, 0.0, fine.b - 0.5) * 0.25);
+  }
+  a *= vK.w * mix(0.80, 0.95, thick);
+  if (a < 0.01) discard;
+  vec3 c = mix(mix(vec3(0.20, 0.006, 0.006), vec3(0.085, 0.002, 0.003), thick), vec3(0.062, 0.008, 0.007), dry);
+  o = vec4(fogged(lit(c, n, vP, mix(0.10, 0.75, dry), 1.0, 0.0, 0.0), vP), a);
+}`,
+};
+
 export const dust = {
   vs: HEAD + FRAME + `
 layout(location=0) in vec2 aQ;
@@ -301,7 +359,7 @@ out vec2 vQ; out vec4 vC; flat out float vK; out float vS;
 void main() {
   vec3 p = iA.xyz; float s = iA.w, k = iB.w; vQ = aQ; vC = iC; vK = k; vS = iD.x;
   vec3 r = vec3(uTurn.y, 0.0, -uTurn.x), v = normalize(uEye.xyz - p), u = normalize(cross(v, r));
-  if (k > 0.5 && k < 1.5) {
+  if (k > 0.5 && k < 1.5 || k > 8.5) {
     vec3 d = iB.xyz - p; vec3 e = normalize(cross(d + vec3(0.0, 0.0001, 0.0), v));
     p += d * (aQ.y * 0.5 + 0.5) + e * aQ.x * s;
   } else if (k > 2.5 && k < 3.5) { p += vec3(aQ.x, 0.0, aQ.y) * s; }
@@ -324,6 +382,7 @@ void main() {
   else if (vK < 3.5) { a = smoothstep(0.16, 0.0, abs(r - 0.82)) * vC.a; add = 0.5; }
   else if (vK < 4.5) { float t = atan(vQ.y, vQ.x); float s = 0.42 + 0.5 * pow(abs(cos(t * 2.5 + vS)), 6.0); a = smoothstep(s, s * 0.25, r); add = 1.0; }
   else if (vK < 5.5) { a = pow(max(1.0 - r, 0.0), 2.0) * vC.a; add = 1.0; }
+  else if (vK > 8.5) { a = smoothstep(1.0, 0.6, length(vec2(vQ.x, max(vQ.y - 0.6, (vQ.y - 0.6) * 0.62)))) * vC.a; c *= amb; }
   else { a = step(abs(vQ.x) * 2.3 + vQ.y * vQ.y, 0.9) * vC.a * (0.75 + 0.25 * step(0.06, abs(vQ.x))); c *= amb; }
   if (a < 0.004) discard;
   o = vec4(c * a, a * (1.0 - add));
