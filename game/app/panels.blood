@@ -10,7 +10,7 @@ priv const HOURS: [str; 3] = ["Morning", "Late afternoon", "Dusk"]
 
 pub fn App.panels(mut a: App) {
     // Behind these the raid goes on and the dodo walks, so nothing dims it.
-    a.peek.turn()
+    a.peek.turn(a.ui.dt)
     // Nor behind a counter in the Nest, which is in pieces round whoever keeps it.
     if a.live() { a.live_hud() } else if !a.stalled() { a.ui.fill(rect(0.0, 0.0, a.ui.w, a.ui.h), 0x07100f, HUSH, 0.0) }
     match a.screen {
@@ -38,7 +38,7 @@ pub fn App.panels(mut a: App) {
         .About => a.about_panel()
         _ => {}
     }
-    if a.screen == .Bag || a.screen == .Trade { a.peek_pane() }
+    if a.screen == .Bag || a.screen == .Trade || a.screen == .Bench { a.tip_card() }
     // Help and the wiki wait for the reader; anything said meanwhile is kept until they close.
     if a.screen == .Help || a.screen == .Wiki || a.screen == .Wrong { return }
     let step: f32 = if a.ui.small { 35.0 } else { 38.0 }
@@ -225,7 +225,9 @@ pub fn App.grid(mut a: App, area: sim.Area, b: Box, s: f32, title: str, head: f3
     for i in top * cols..n {
         let r = i / cols - top
         if r >= room { break }
-        a.slot(area, list[i], rect(b.x + (i % cols).to_f32() * (s + gap), b.y + head + r.to_f32() * (s + gap), s, s), 0)
+        let q = rect(b.x + (i % cols).to_f32() * (s + gap), b.y + head + r.to_f32() * (s + gap), s, s)
+        a.slot(area, list[i], q, 0)
+        if q.has(a.ui.px, a.ui.py) { a.peek.by = b.shrink(if a.ui.small { -10.0 } else { -14.0 }) }
     }
 }
 
@@ -376,8 +378,8 @@ pub fn App.wanted(a: App, id: u32) -> str {
 /// The order things worn are shown in: what is held first, then what is put on.
 pub const WORN_ROWS: [u64; 6] = [0, 1, sim.LOOP, 2, 3, 4]
 priv const MELEE_BLURBS: [str; 5] = ["quick", "catches everyone in front", "knocks back, returns throws", "slow, sends them flying", "smashes on one hit"]
-priv const POT_BLURBS: [str; 3] = ["Goes off after a second and a half, 4 m round", "Blinds everyone in a 3 m cloud for 7 seconds", "Burns a 2 m patch for 6 seconds"]
-priv const FIT_BLURBS: [str; 6] = ["Muzzle: 60% quieter, shorter range", "Muzzle: 40% less kick, louder", "Sight: twice as steady aimed, longer range, slower to raise", "Sight: a third tighter from the hip", "Magazine: half as many rounds again, slower reload", "Magazine: reloads 30% faster"]
+pub const POT_BLURBS: [str; 3] = ["Goes off after a second and a half, 4 m round", "Blinds everyone in a 3 m cloud for 7 seconds", "Burns a 2 m patch for 6 seconds"]
+pub const FIT_BLURBS: [str; 6] = ["Muzzle: 60% quieter, shorter range", "Muzzle: 40% less kick, louder", "Sight: twice as steady aimed, longer range, slower to raise", "Sight: a third tighter from the hip", "Magazine: half as many rounds again, slower reload", "Magazine: reloads 30% faster"]
 pub const CASE_BLURBS: [str; 3] = ["Rounds", "Medicine and food", "Keys"]
 pub const UP_NAMES: [str; 4] = ["workbench", "stash", "gizzard", "nest"]
 
