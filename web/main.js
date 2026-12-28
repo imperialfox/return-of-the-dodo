@@ -38,7 +38,7 @@ class Host {
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
     this.reach();
-    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.fast = this.quick > 7; this.gauge = new Gauge(this); this.ready = true;
+    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.fast = this.quick > 7; this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.ready = true;
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
   }
@@ -123,7 +123,7 @@ class Host {
     this.last = now;
     if (document.hidden || this.lost) return;
     const t = performance.now();
-    try { this.frame(dt, false); } catch (e) { fail(e); }
+    try { this.frame(dt, false); } catch (e) { this.note(() => this.gauge.broke(e)); fail(e); return; }
     this.note(() => { const busy = performance.now() - t; this.gauge.picture(now, busy); this.gauge.after(busy); });
     this.pace(dt);
   }
