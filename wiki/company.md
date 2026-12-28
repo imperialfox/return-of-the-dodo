@@ -42,6 +42,8 @@ Fast, close and never still. They come at you from the side with a burst gun. Pu
 
 Boars in armour. One snorts, winds up, and charges in a straight line. Dodge to the side when it moves. If it hits a wall it is dazed for about two seconds and its armour does not count, so stand in front of something solid.
 
+If the charge hits you, about two times in five it stuns you too: you cannot walk or dodge for just under half a second, though you can still aim and shoot. After that you cannot be stunned again for six seconds. A dodge avoids all of it.
+
 ## The Factor
 <!-- also: factor boss chief big rat final hard shotgun -->
 
@@ -52,7 +54,7 @@ Runs the island from the office at [Belle Misère Mill](places.md), always with 
 
 A very large boar in a top hat, who walks the yard outside the pay office on about two trips in three. He has 380 health and three tricks:
 
-- **Charge.** From a distance he charges up to three times running, the second and third with less warning. Stand in front of something solid and step aside: running into it leaves him dazed for 2.6 seconds with no armour. That is the time to shoot.
+- **Charge.** From a distance he charges up to three times running, the second and third with less warning. Stand in front of something solid and step aside: running into it leaves him dazed for 2.6 seconds with no armour. That is the time to shoot. If he hits you, it can stun you as a bailiff's charge does.
 - **Stamp.** Stay close and he rears up for about a second. The red ring shows how far it reaches. A dodge or a few steps back avoids all of it.
 - **Whistle.** Once, as he drops below half health, he calls two bailiffs.
 

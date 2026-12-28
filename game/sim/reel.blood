@@ -18,6 +18,7 @@ pub struct Still {
     // May be missing, so that recordings made before it can still be read.
     pub endless: Option<bool>,
     pub horde: Option<Horde>,
+    pub stun: Option<f32>,
 }
 
 pub fn Sim.still_text(s: Sim) -> str {
@@ -30,6 +31,7 @@ pub fn Sim.still_text(s: Sim) -> str {
         swing: s.swing, swings: s.swings, span: s.span, land: s.land, shoves: s.shoves.clone(),
         endless: .Some(s.endless),
         horde: if s.horde.len() > 0 { .Some(s.horde[0].clone()) } else { .None },
+        stun: .Some(s.stun),
     })
 }
 
@@ -92,6 +94,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     s.scents = got.scents.clone()
     for i in 0..s.world.doors.len() { if (got.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
     s.horde = move shifts
+    if got.stun is .Some(q) { s.stun = clampf(q, 0.0, STUN_REST + STUN) }
     s.dirty = false
     .Some(move s)
 }

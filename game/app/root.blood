@@ -258,6 +258,15 @@ pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32
     1
 }
 
+/// Fill the mill with this many living staff. Test builds only.
+@export("dodo_debug_crowd")
+pub fn dodo_debug_crowd(h: u64, n: u32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    if a.sim.is_horde() { a.sim.pack_in(n); a.tape.cut() }
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
 /// Put the player somewhere, for looking at things. Test builds only.
 @export("dodo_debug_warp")
 pub fn dodo_debug_warp(h: u64, x: f32, z: f32, hour: u32, t: f32) -> u32 {

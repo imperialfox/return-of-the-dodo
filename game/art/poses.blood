@@ -144,7 +144,9 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     // Waddle: weight swings over the standing leg, and the whole bird leans into a start and back from a stop.
     let sway = ph.sin() * (0.15 + load * 0.07 - run * 0.05 - creep * 0.07 + back * 0.04) * foot * vary
     let lean = if flat { 0.0 } else { w.tip.0 }
-    let body = root.go(ph.sin() * (0.022 + load * 0.02) * foot, 0.64 + bob - crouch, jab * 0.16).roll(sway + (if flat { 0.0 } else { w.list.0 }) + shiver * 0.07).yaw(shiver * 0.10 - ph.sin() * 0.07 * stroll + twist).pitch(0.05 + gait * 0.10 * fwd + lean + run * 0.22 + creep * 0.12 + load * 0.13 + jab * 0.35 - c.recoil * 0.09)
+    // Stunned, it rocks on its heels.
+    let reel = if s.stunned() && !flat { (c.time * 15.0).sin() * 0.22 } else { 0.0 }
+    let body = root.go(ph.sin() * (0.022 + load * 0.02) * foot, 0.64 + bob - crouch, jab * 0.16).roll(sway + (if flat { 0.0 } else { w.list.0 }) + shiver * 0.07 + reel).yaw(shiver * 0.10 - ph.sin() * 0.07 * stroll + twist).pitch(0.05 + gait * 0.10 * fwd + lean + run * 0.22 + creep * 0.12 + load * 0.13 + jab * 0.35 - c.recoil * 0.09)
     // Squash as each foot lands, stretch between.
     let land = (ph * 2.0).cos() * (0.022 + load * 0.022) * foot
     let fluff = breath + shake * 0.07
