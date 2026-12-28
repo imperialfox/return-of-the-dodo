@@ -30,6 +30,7 @@ Aim with the mouse. The left button fires, the right button steadies your aim, a
 | First gun | 1 | Two arrows |
 | Second gun | 2 | Two arrows |
 | Wiki | K | Question mark, top right |
+| That felt wrong | P | - |
 <!-- end -->
 
 ## Controller

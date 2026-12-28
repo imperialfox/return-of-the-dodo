@@ -4,7 +4,7 @@ for (let i = 0; i < 26; i++) KEYS['Key' + String.fromCharCode(65 + i)] = i;
 for (let i = 0; i < 10; i++) KEYS['Digit' + i] = 26 + i;
 // Still heard while Ctrl is held, because Ctrl creeps. Other Ctrl shortcuts stay the browser's.
 const WALK = new Set([0, 3, 18, 22, 36, 40, 42, 43, 44, 45]);
-export const FLOATS = 16 + 10 * 4, WORDS = 12;
+export const FLOATS = 16 + 10 * 4 + 6, WORDS = 12; // the last six are the live readout's, filled in by main.js
 
 export class Input {
   constructor(canvas, wake, field) {

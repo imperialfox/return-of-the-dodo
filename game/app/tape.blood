@@ -1,0 +1,207 @@
+/// Recording play, so that what went wrong can be looked at again.
+/// The rules say what has to be kept (`game/sim/reel.blood`). This keeps it while a raid is played alone; the host collects it.
+namespace app
+
+/// Ticks between stills. A recording can be entered at any still, so this is how far back a look has to begin.
+priv const STRETCH: u64 = 900
+
+pub struct Tape {
+    reel: sim.Reel
+    pub words: Vec<u32>
+    /// What was asked from panels since the last tick.
+    pub given: Vec<sim.Order>
+    /// The raid has changed by something other than a tick, or has only just begun: nothing recorded means anything before the next still.
+    adrift: bool
+    /// Where the last still was taken, and the tick this recording has reached.
+    from: u64
+    at: u64
+    seed: u64
+    /// The tick being played, kept outside the app: if the rules break on it, everything in the app is lost. See `dodo_last_tick`.
+    last: u64
+}
+
+pub fn Tape.new() -> Tape { Tape { reel: sim.Reel.new(), words: [], given: [], adrift: true, from: 0, at: 0, seed: 0, last: std.hot.box_new<Vec<u32>>([]) } }
+
+pub fn Tape.cut(mut t: Tape) {
+    t.adrift = true
+    t.given.clear()
+}
+
+/// 0 nothing to record, 1 going on, 2 the next still is due, 3 it starts afresh.
+pub fn App.taping(a: App) -> u32 {
+    if a.together() || a.watching() || a.sim.phase != .Raid { return 0 }
+    if a.tape.adrift || a.tape.at != a.sim.ticks || a.tape.seed != a.sim.seed { return if a.paused() { 1 } else { 3 } }
+    if a.sim.ticks - a.tape.from >= STRETCH { 2 } else { 1 }
+}
+
+/// Just before a tick of a raid played alone.
+pub fn App.record(mut a: App, want: sim.Intent) {
+    let on = a.taping()
+    if on == 0 || on == 3 || a.tape.adrift { a.tape.given.clear(); return }
+    let now: Vec<u32> = []
+    a.tape.reel.write(want, a.tape.given, mut now)
+    a.tape.given.clear()
+    for w in now { a.tape.words.push(w) }
+    // Should nobody be collecting, forget it all rather than grow for ever.
+    if a.tape.words.len() > 200000 { a.tape.words.clear(); a.tape.adrift = true }
+    a.tape.at += 1
+    if std.hot.try_box_take<Vec<u32>>(a.tape.last) is .Some(_) { std.hot.box_put<Vec<u32>>(a.tape.last, move now) }
+}
+
+/// Where the raid stands now. What is recorded after this follows on from it, so whatever was recorded before must have been collected.
+pub fn App.take_still(mut a: App) -> str {
+    if a.taping() == 0 { return "" }
+    a.tape.words.clear()
+    a.tape.given.clear()
+    a.tape.reel.fresh()
+    a.tape.adrift = false
+    a.tape.from = a.sim.ticks
+    a.tape.at = a.sim.ticks
+    a.tape.seed = a.sim.seed
+    a.sim.still_text()
+}
+
+/// Where to find the tick being played, for `dodo_last_tick`. Ask once, while the game is well.
+@export("dodo_tape")
+pub fn dodo_tape(h: u64) -> u64 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let t = a.tape.last
+    std.hot.box_put<App>(h, move a)
+    t
+}
+
+/// The words of the last tick begun. Can still be read after the game has broken.
+@export("dodo_last_tick")
+pub fn dodo_last_tick(t: u64, mut out: [u32]) -> u32 {
+    let .Some(v) = std.hot.try_box_take<Vec<u32>>(t) else { return 0 }
+    let n = if v.len() < out.len() { v.len() } else { out.len() }
+    for i in 0..n { out[i] = v[i] }
+    let all = v.len().to_u32()
+    std.hot.box_put<Vec<u32>>(t, move v)
+    all
+}
+
+// ── "that felt wrong" ────────────────────────────────────────────────────────────────
+
+priv const WHYS: [str; 6] = ["Controls stopped", "I got stuck", "It looked wrong", "It stuttered", "That was unfair", "Something else"]
+
+pub struct Wrong {
+    /// Is there anywhere to keep a report? Only the page's owner has that.
+    pub can: bool
+    pub from: Screen
+    why: u32
+    pub note: str
+    /// Where the host lays its text box, as in the wiki.
+    pub field: Vec<f32>
+}
+
+@derive(std.Json)
+priv struct Says { why: str, note: str }
+
+pub fn Wrong.new() -> Wrong { Wrong { can: false, from: .Play, why: 5, note: "", field: [] } }
+
+pub fn Wrong.says(w: Wrong) -> str { std.json.encode(Says { why: WHYS[w.why.to_u64()].clone(), note: w.note.clone() }) }
+
+pub fn App.open_wrong(mut a: App) {
+    if a.screen == .Wrong { return }
+    a.wrong.from = a.screen
+    a.wrong.why = 5
+    a.wrong.note = ""
+    a.wiki.rev += 1
+    a.open(.Wrong)
+    a.ui.focus = 1406
+}
+
+/// The key that opens it, from anywhere but a place where it could be meant for something else.
+pub fn App.wrong_keys(mut a: App) -> bool {
+    if a.screen == .Wrong { if a.ui.back || a.pad.tap(9) { a.close() }; return true }
+    if !a.pad.hit(K_WRONG) || a.screen == .Keys || a.screen == .Wiki { return false }
+    if a.wrong.can { a.open_wrong() } else { a.toasts.push(Toast { text: "Reports are only kept for the owner of this page.", t: 0.0 }) }
+    true
+}
+
+pub fn App.wrong_panel(mut a: App) {
+    a.wrong.field.clear()
+    let small = a.ui.small
+    let b = a.sheet("That felt wrong", 720.0, 440.0, false)
+    if a.screen != .Wrong { return }
+    let size: f32 = if small { 14.0 } else { 17.0 }
+    let y = b.y + 2.0
+    let _ = a.ui.para(BODY, size, b.x, y + 8.0, b.w, if a.together() { "This keeps your own last half minute of presses, not your friend's, and what you say here." } else { "This keeps your last half minute of play and what you say here, so that it can be played back." }, CREAM, 0.95)
+    y += if small { 26.0 } else { 40.0 }
+    let gap: f32 = 8.0
+    let w = (b.w - gap * 2.0) / 3.0
+    let foot: f32 = if small { 44.0 } else { 56.0 }
+    let tall: f32 = if small { 42.0 } else { 48.0 }
+    let rh = sim.minf((b.y + b.h - foot - y - (if a.ui.dev == .Pad { 0.0 } else { tall + gap }) - gap * 3.0) * 0.5, 62.0)
+    for i in 0..6u64 {
+        let r = rect(b.x + (i % 3).to_f32() * (w + gap), y + (i / 3).to_f32() * (rh + gap), w, rh)
+        if a.ui.button(1400 + i.to_u32(), r, WHYS[i], if a.wrong.why == i.to_u32() { GOLD } else { INK2 }, true) { a.wrong.why = i.to_u32() }
+    }
+    y += (rh + gap) * 2.0
+    // A controller has no letters to hand, and the choice above says enough.
+    if a.ui.dev != .Pad {
+        let box = rect(b.x, y, b.w, tall)
+        a.ui.frame(box, 0x07100f, 0.7, 10.0, CREAM, 0.35, 1.4)
+        a.wrong.field = [(box.x + 14.0) * a.ui.k, box.y * a.ui.k, (box.w - 28.0) * a.ui.k, tall * a.ui.k, sim.maxf(20.0 * a.ui.k, 16.0)]
+    }
+    if a.ui.button(1406, rect(b.x, b.y + b.h - foot, b.w, foot), "Keep it", LEAF, true) { a.asks |= 512; a.close() }
+}
+
+// ── the live readout ─────────────────────────────────────────────────────────────────
+
+/// What the host measures, after the ten fingers in its array of numbers.
+pub const LIVE: u64 = 56
+
+priv const HANDS: [str; 3] = ["Mouse and keys", "Controller", "Touch"]
+
+/// Frame rate, input and, with company, how far behind they are. In the corner nothing else uses.
+pub fn App.readout_up(mut a: App, f: [f32]) {
+    if f.len() < LIVE + 6 { return }
+    let rows: Vec<(str, str, u32)> = []
+    let (fps, worst, press, far, eyes) = (f[LIVE], f[LIVE + 1], f[LIVE + 2], f[LIVE + 3], f[LIVE + 4])
+    if fps > 0.0 { rows.push(("Pictures a second", "${(fps + 0.5).to_u32()}", if fps < 45.0 { RED } else { CREAM })); rows.push(("Longest wait", "${(worst + 0.5).to_u32()} ms", if worst > 45.0 { RED } else { CREAM })) }
+    rows.push(("Playing with", HANDS[match a.ui.dev { .Mouse => 0u64, .Pad => 1, .Touch => 2 }], CREAM))
+    if eyes < 0.5 { rows.push(("Keyboard", "not in the game", RED)) }
+    rows.push(("Held", a.held_now(), CREAM))
+    if press >= 0.0 { rows.push(("Press to picture", "${(press + 0.5).to_u32()} ms", if press > 60.0 { RED } else { CREAM })) }
+    if a.together() { rows.push(("Friend's news", if far < 0.0 { "none yet" } else { "${(far + 0.5).to_u32()} ms old" }, if far > 250.0 { RED } else { CREAM })) }
+    let size: f32 = if a.ui.small { 12.0 } else { 14.0 }
+    let w: f32 = if a.ui.small { 190.0 } else { 230.0 }
+    let x = a.ui.w - a.ui.r - w - 12.0
+    // Under the round buttons, where there are any.
+    let y = a.ui.t + (if a.ui.dev == .Touch && a.screen == .Play { 66.0 } else { 12.0 })
+    let rh = size + 5.0
+    a.ui.fill(rect(x, y, w, rows.len().to_f32() * rh + 10.0), INK, 0.78, 9.0)
+    for i in 0..rows.len() {
+        let cy = y + 5.0 + (i.to_f32() + 0.5) * rh
+        a.ui.text(BODY, size, x + 10.0, cy, rows[i].0, DIM, 1.0, .Left)
+        a.ui.text(BODY, size, x + w - 10.0, cy, rows[i].1, rows[i].2, 1.0, .Right)
+    }
+}
+
+/// Everything the game believes is down right now, by the names on the keys themselves.
+priv fn App.held_now(a: App) -> str {
+    let out: str = ""
+    let n: u32 = 0
+    let add: Vec<str> = []
+    match a.ui.dev {
+        .Mouse => {
+            for k in 0..57u32 { if (a.pad.raw_keys >> k) & 1 == 1 { add.push(match k { K_CTRL => "Ctrl", K_UP => "Up", K_DOWN => "Down", K_LEFT => "Left", K_RIGHT => "Right", K_BACK => "Back", _ => key_name(k) }) } }
+            if a.pad.mouse & 1 == 1 { add.push("left button") }
+            if a.pad.mouse & 2 == 2 { add.push("right button") }
+        }
+        .Pad => {
+            for b in 0..16u32 { if (a.pad.raw_pad >> b) & 1 == 1 { add.push(button_name(b)) } }
+            if a.pad.lx != 0.0 || a.pad.ly != 0.0 { add.push("left stick") }
+            if a.pad.rx != 0.0 || a.pad.ry != 0.0 { add.push("right stick") }
+        }
+        .Touch => { let c = a.ui.fingers.len(); if c > 0 { add.push(if c == 1 { "1 finger" } else { "$c fingers" }) } }
+    }
+    for s in add {
+        if n == 4 { return "$out, more" }
+        out = if n == 0 { s.clone() } else { "$out, $s" }
+        n += 1
+    }
+    if n == 0 { "nothing" } else { out }
+}

@@ -299,7 +299,7 @@ priv fn App.hud(mut a: App) {
         a.vitals()
         a.gun_card()
         if a.ui.dev != .Touch { a.pot_card() }
-        if a.testing() { a.lab_sign() } else { a.timer() }
+        if a.testing() { a.lab_sign() } else if !a.watching() { a.timer() }
         if a.sim.toss <= 0.0 { a.reticle(my) }
     } else {
         // At home the purse matters more than the pulse.
@@ -336,9 +336,9 @@ priv fn App.hud(mut a: App) {
     a.exit_state()
     let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
     a.toasts_up(a.ui.t + (if raid { 54.0 } else { 20.0 }) + (if ferry { 30.0 } else { 0.0 }))
-    if raid && !small && a.ui.dev != .Touch && !a.testing() { a.tracker() }
+    if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { a.tracker() }
     if !raid && a.sim.pro.raids == 0 && a.sim.focus == .None { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, "The hatch is by the south wall. The other animals will sell, make and ask for things.", CREAM, 0.9, .Mid) }
-    if a.ui.dev == .Touch { a.touch_draw() }
+    if a.watching() { a.watch_strip() } else if a.ui.dev == .Touch { a.touch_draw() }
 }
 
 /// Signs over enemies, noises out of sight, and where hurt came from.
@@ -422,7 +422,7 @@ priv fn App.reticle(mut a: App, my: f32) {
     let me_z = a.sim.me.z
     let armed = sim.is_gun(a.sim.held().id)
     let (x, y, _w) = a.place(a.sim.me.aim_x, my + 0.72, a.sim.me.aim_z)
-    if a.ui.dev != .Mouse && !(a.ui.dev == .Touch && a.pad.aim_id != NO_FINGER) && !(a.ui.dev == .Pad && (a.pad.rx != 0.0 || a.pad.ry != 0.0 || a.pad.btn(6) || a.pad.btn(7))) { return }
+    if !a.watching() && a.ui.dev != .Mouse && !(a.ui.dev == .Touch && a.pad.aim_id != NO_FINGER) && !(a.ui.dev == .Pad && (a.pad.rx != 0.0 || a.pad.ry != 0.0 || a.pad.btn(6) || a.pad.btn(7))) { return }
     // Spread drawn at true size: rounds land inside the ring.
     let d = sim.dist(a.sim.me.aim_x, a.sim.me.aim_z, me_x, me_z)
     let (ex, ey, _v) = a.place(a.sim.me.aim_x + 1.0, my + 0.72, a.sim.me.aim_z)
