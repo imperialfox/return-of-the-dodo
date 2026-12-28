@@ -974,3 +974,50 @@ test "a thing is found once, however often it is put back, moved about or put do
     }
     assert s.tally.found == 1
 }
+
+test "a shared trip with traps out can be saved and gone back to, by whoever laid them" {
+    for home in 0..2u64 {
+        let s = Sim.new(4)
+        s.deploy_crew(7, [new_profile(), new_profile()], home, false)
+        s.mobs.clear()
+        s.after.clear()
+        for i in 0..2u64 {
+            s.sit(i)
+            for k in 0..=i { s.traps.push(Trap { what: POWDER, x: 2.0 + k.to_f32(), z: 3.0, ax: 2.0, az: 2.0, bx: 2.0, bz: 4.0, owner: s.mark() }) }
+        }
+        s.sit(home)
+        let q = Sim.new(1)
+        q.load_text(s.save_text())?
+        assert q.phase == .Raid && q.traps.len() == home + 1
+        for t in q.traps { assert t.owner == q.mark() }
+    }
+}
+
+test "engines and traps are not used through a wall or a window" {
+    for map in [0u32, HIGH] {
+        let w = world_of(map)
+        for e in w.engines {
+            for k in 0..64u64 { for r in 1..=8u32 {
+                let a = k.to_f32() * TAU / 64.0
+                let (x, z) = (e.x + a.sin() * r.to_f32() * 0.27, e.z + a.cos() * r.to_f32() * 0.27)
+                if !w.blocked(x, z, 0.3) { assert !w.walled(x, z, e.x, e.z, -1) }
+            } }
+        }
+    }
+    let s = Sim.new(4)
+    s.deploy(9)
+    s.mobs.clear()
+    let tried = 0u32
+    for b in s.world.buildings.clone() { for q in b.spans {
+        if q.kind != 1 { continue }
+        let (x, z) = ((q.x0 + q.x1) * 0.5, (q.z0 + q.z1) * 0.5)
+        let (nx, nz): (f32, f32) = if (q.x1 - q.x0).abs() > (q.z1 - q.z0).abs() { (0.0, 1.0) } else { (1.0, 0.0) }
+        s.me.x = x + nx * 0.45
+        s.me.z = z + nz * 0.45
+        s.traps = [Trap { what: POWDER, x: x - nx * 0.35, z: z - nz * 0.35, ax: x - nx * 0.35 - nz, az: z - nz * 0.35 - nx, bx: x - nx * 0.35 + nz, bz: z - nz * 0.35 + nx, owner: -1 }]
+        tried += 1
+        let (_d, who) = s.trap_near(1.75)
+        assert who == -1
+    } }
+    assert tried > 5
+}
