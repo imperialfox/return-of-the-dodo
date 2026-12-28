@@ -39,7 +39,7 @@ pub struct Pot {
 pub struct Patch { pub what: u32, pub x: f32, pub z: f32, pub r: f32, pub left: f32, pub age: f32, pub beat: f32, pub owner: i32 }
 
 /// How far each kind reaches, for the ring that shows it.
-pub fn pot_reach(what: u32) -> f32 { if what == POWDER { BLAST_R } else if what == PEPPER { CLOUD_R } else { FIRE_R } }
+pub fn pot_reach(what: u32) -> f32 { if what == POWDER || what == KEG { BLAST_R } else if what == PEPPER { CLOUD_R } else { FIRE_R } }
 
 pub fn is_pot(id: u32) -> bool { id >= B_POWDER && id < B_POWDER + POT_KINDS }
 
@@ -136,6 +136,7 @@ pub fn Sim.toss_tick(mut s: Sim, want: Intent, dt: f32) {
             s.toss_z = q.z
             s.me.reload = 0.0
             s.me.burst = 0
+            if want.act { s.toss_was = true; s.lay_trap(id); return }
         }
     } else if s.toss > 0.0 {
         // A quick tap still gets its full swing.
@@ -160,10 +161,11 @@ pub fn Sim.pots_tick(mut s: Sim, dt: f32) {
     let k: u64 = 0
     while k < s.pots.len() {
         let p = s.pots[k]
-        let landed = s.world.fly(mut p, dt)
+        // A barrel stays where it stands.
+        let landed = p.what != KEG && s.world.fly(mut p, dt)
         p.fuse -= dt
         s.pots[k] = p
-        let done = if p.what == POWDER { p.fuse <= 0.0 } else { landed }
+        let done = if p.what == POWDER || p.what == KEG { p.fuse <= 0.0 } else { landed }
         if landed && p.what == POWDER {
             s.sit_owner(p.owner)
             s.emit(.Drop, p.x, p.z, 0.0, 0.0)
@@ -175,7 +177,7 @@ pub fn Sim.pots_tick(mut s: Sim, dt: f32) {
         s.pots[k] = s.pots[last]
         s.pots.truncate(last)
         s.sit_owner(p.owner)
-        if p.what == POWDER { s.blast(p.x, p.z, p.owner) } else {
+        if p.what == POWDER { s.blast(p.x, p.z, p.owner) } else if p.what == KEG { s.keg_bang(p.x, p.z, p.owner) } else {
             let wet = 1.0 - 0.45 * s.rain()
             s.emit(.Smash, p.x, p.z, p.what.to_f32(), 0.0)
             s.noise(p.x, p.z, 12.0, false)
@@ -217,10 +219,13 @@ pub fn Sim.flee(mut s: Sim, i: u64, x: f32, z: f32, far: f32) {
 }
 
 /// The bang. It does not care who threw it.
-pub fn Sim.blast(mut s: Sim, x: f32, z: f32, owner: i32) {
+pub fn Sim.blast(mut s: Sim, x: f32, z: f32, owner: i32) { s.bang(x, z, owner, false) }
+
+/// The same, from a tin or a barrel.
+pub fn Sim.bang(mut s: Sim, x: f32, z: f32, owner: i32, keg: bool) {
     s.emit(.Blast, x, z, 0.0, 0.0)
     // The station's rockets are mostly noise and paper. One is survivable; standing about for all of them is not.
-    let rocket = s.is_rocket(owner)
+    let rocket = !keg && s.is_rocket(owner)
     let force: f32 = if rocket { 0.55 } else { 1.0 }
     s.noise(x, z, 44.0, false)
     for i in 0..s.mobs.len() {
@@ -230,7 +235,7 @@ pub fn Sim.blast(mut s: Sim, x: f32, z: f32, owner: i32) {
         let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
         if d > BLAST_R || !s.world.sees(x, z, s.mobs[i].x, s.mobs[i].z) { continue }
         s.hit_mob(i, mix(105.0, 24.0, d / BLAST_R), 4, false, dx / d, dz / d)
-        if s.mobs[i].mood == .Dead { if rocket { s.prove(P_ROCKET) } else if s.mine(owner) { s.prove(P_POWDER) }; continue }
+        if s.mobs[i].mood == .Dead { if rocket { s.prove(P_ROCKET) } else if s.mine(owner) && !keg { s.prove(P_POWDER) }; continue }
         s.mobs[i].flinch = 0.9
         s.mobs[i].aim = 0.0
         s.mobs[i].burst = 0
@@ -244,11 +249,12 @@ pub fn Sim.blast(mut s: Sim, x: f32, z: f32, owner: i32) {
         let dz = s.me.z - z
         let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
         if d < BLAST_R && s.world.sees(x, z, s.me.x, s.me.z) {
-            s.harm(mix(72.0, 12.0, d / BLAST_R) * force, if rocket { "The Cartographer's rockets" } else if s.mine(owner) { "Your own tin of powder" } else if owner < 0 { "A friend's tin of powder" } else { "A tin of Company powder" }, dx / d, dz / d, false)
+            s.harm(mix(72.0, 12.0, d / BLAST_R) * force, if rocket { "The Cartographer's rockets" } else if keg { if s.mine(owner) { "A powder barrel you lit yourself" } else { "A powder barrel" } } else if s.mine(owner) { "Your own tin of powder" } else if owner < 0 { "A friend's tin of powder" } else { "A tin of Company powder" }, dx / d, dz / d, false)
             s.me.vx += dx / d * 6.0
             s.me.vz += dz / d * 6.0
         }
     }
+    s.shake_out(x, z, owner)
 }
 
 pub fn Sim.patches_tick(mut s: Sim, dt: f32) {
@@ -268,6 +274,7 @@ pub fn Sim.patches_tick(mut s: Sim, dt: f32) {
         if q.beat > 0.0 { continue }
         s.patches[k - 1].beat = 0.4
         s.sit_owner(q.owner)
+        if q.what == FLAME { s.light_near(q.x, q.z, q.r, q.owner, KEG_FUSE) }
         for i in 0..s.mobs.len() {
             if s.mobs[i].mood == .Dead || dist(q.x, q.z, s.mobs[i].x, s.mobs[i].z) > q.r + 0.25 || !s.world.sees(q.x, q.z, s.mobs[i].x, s.mobs[i].z) { continue }
             if q.what == FLAME {

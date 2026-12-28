@@ -106,7 +106,7 @@ pub fn App.shift_sign(mut a: App) {
     let h = a.sim.horde[0].clone()
     let size: f32 = if a.ui.small { 16.0 } else { 20.0 }
     let left = h.left + a.sim.living()
-    let say = if h.rest > 0.0 { if h.round == 0 { "Starts in ${clock(h.rest + 0.9)}" } else { "Next shift in ${clock(h.rest + 0.9)}" } } else if h.goal > 0 { "Shift ${h.round} of ${h.goal}" } else { "Shift ${h.round}" }
+    let say = if h.rest > 0.0 { if h.round == 0 { "Starts in ${clock(h.rest + 0.9)}" } else if h.goal == 0 && h.round % sim.LONG_EVERY == 0 { "Long break, next shift in ${clock(h.rest + 0.9)}" } else { "Next shift in ${clock(h.rest + 0.9)}" } } else if h.goal > 0 { "Shift ${h.round} of ${h.goal}" } else { "Shift ${h.round}" }
     let who = if h.rest > 0.0 { "" } else if left == 1 { "1 left" } else { "$left left" }
     let cash = "${a.sim.pro.cash}"
     let (sw, ww, cw) = (a.ui.width(HEAD, size, say), if who.len() > 0 { a.ui.width(BODY, size, who) + 16.0 } else { 0.0 }, a.ui.width(HEAD, size, cash))
@@ -114,7 +114,7 @@ pub fn App.shift_sign(mut a: App) {
     let x = a.ui.w * 0.5 - w * 0.5
     let y = a.ui.t + 17.0 + size * 0.5
     a.ui.fill(rect(x, a.ui.t + 10.0, w, size + 14.0), INK, 0.8, 11.0)
-    a.ui.text(HEAD, size, x + 14.0, y, say, if sim.boss_shift(h.round) && h.rest <= 0.0 { 0xffb09e } else { CREAM }, 1.0, .Left)
+    a.ui.text(HEAD, size, x + 14.0, y, say, if a.sim.boss_shift(h.round) && h.rest <= 0.0 { 0xffb09e } else { CREAM }, 1.0, .Left)
     if ww > 0.0 { a.ui.text(BODY, size, x + 30.0 + sw, y, who, CREAM, 0.85, .Left) }
     a.ui.text(HEAD, size, x + w - 14.0, y, cash, GOLD, 1.0, .Right)
     a.ui.sym(size * 0.9, x + w - 14.0 - cw - size * 0.6, y, S_COIN, GOLD, 1.0)
@@ -158,6 +158,30 @@ priv fn Ui.note(mut u: Ui, x: f32, y: f32, s: str) {
     let l = sim.clampf(x - w * 0.5, u.l + 8.0, u.w - w - 8.0)
     u.fill(rect(l, y - 16.0, w, 32.0), INK, 0.72, 11.0)
     u.text(BODY, 16.0, l + 12.0, y, s, CREAM, 0.85, .Left)
+}
+
+/// How long a new shift is announced for.
+pub const CRY: f32 = 2.4
+
+/// A shift begins, in letters nobody can miss. They stand above the dodo with nothing behind them, so whoever is coming still shows.
+pub fn App.cry(mut a: App) {
+    let h = a.sim.horde[0].clone()
+    if h.rest > 0.0 || h.round == 0 { a.cried = 0; return }
+    if a.cried != h.round { a.cried = h.round; a.cried_t = 0.0 }
+    let t = a.cried_t
+    a.cried_t += a.ui.dt
+    if t >= CRY || h.stamp > 0.0 || a.sim.phase != .Raid { return }
+    let boss = a.sim.boss_shift(h.round)
+    let k = sim.smooth(0.0, 0.12, t) * (1.0 - sim.smooth(CRY - 0.7, CRY, t))
+    // It lands from close up, a boss's harder.
+    let size = (if a.ui.small { 58.0f32 } else { 108.0 }) * (if boss { 1.15 } else { 1.0 }) * (1.0 + (if boss { 1.3 } else { 0.7 }) * (1.0 - sim.smooth(0.0, 0.16, t)))
+    let (cx, cy) = (a.ui.w * 0.5, a.ui.h * (if a.ui.small { 0.265 } else { 0.25 }))
+    let ink = if boss { RED } else { GOLD }
+    a.ui.label(HEAD, size, cx, cy, "SHIFT ${h.round}", ink, 0.86 * k, .Mid)
+    let best = a.set.best[if h.goal > 0 { 1u64 } else { 0 }]
+    let under = if boss { if a.sim.boss_of(h.round) == sim.FACTOR { "The Factor is doing his rounds" } else { "The Chief Bailiff has come to see what the noise is" } } else if best > 0 && h.round == best + 1 { "Further than you have ever got" } else { "" }
+    let q = sim.smooth(0.25, 0.45, t) * k
+    if under.len() > 0 { a.ui.label(HEAD, if a.ui.small { 17.0 } else { 26.0 }, cx, cy + (if a.ui.small { 38.0 } else { 78.0 }), under, CREAM, 0.95 * q, .Mid) }
 }
 
 /// Over the whole screen, for as long as it takes to read once.

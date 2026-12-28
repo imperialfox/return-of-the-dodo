@@ -79,7 +79,7 @@ You see more ground from further out, but no more enemies: the dodo's eyes stay 
 ## Controller
 <!-- also: gamepad xbox playstation joystick pad right stick sensitive sensitivity drift drifts jitter dead zone deadzone aiming speed -->
 
-Move with the left stick and aim with the right. If the aim is too quick or drifts by itself, change "Aiming speed" and "Dead zone" under Settings, then Controller. Menu opens the pause menu; keep holding it and the wiki opens.
+Move with the left stick and aim with the right. If the aim is too quick or drifts by itself, change "Aiming speed" and "Dead zone" under Settings, then Controller. Each gun kicks in the controller in its own way; "Rumble" on the same page turns that down or off. Safari on an iPhone cannot shake a controller at all. Menu opens the pause menu; keep holding it and the wiki opens.
 
 <!-- table: controller -->
 | Controller | Button | On a touch screen |

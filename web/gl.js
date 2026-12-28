@@ -26,7 +26,7 @@ export class Renderer {
     this.samples = n && n.length ? Math.min(4, n[0]) : (half ? 0 : 4);
     this.prog = {};
     // Compile everything first, then link-check, so drivers can work in parallel.
-    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, dust: S.dust, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, show: S.show, icon: S.icon, ui: S.ui }).map(([k, v]) => [k, this.compile(v)]);
+    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, show: S.show, icon: S.icon, ui: S.ui }).map(([k, v]) => [k, this.compile(v)]);
     for (const [k, p] of jobs) this.prog[k] = this.finishLink(k, p);
     this.frameBuf = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.frameBuf);
@@ -36,12 +36,15 @@ export class Renderer {
     // Never empty, so models drawn without instances still have something bound.
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf); gl.bufferData(gl.ARRAY_BUFFER, 80, gl.STREAM_DRAW);
     this.dustBuf = gl.createBuffer();
+    this.markBuf = gl.createBuffer();
     this.uiBuf = gl.createBuffer();
     this.quad = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     this.dustVao = this.quadVao(this.dustBuf, 56, [[4, 4, 0], [5, 4, 16], [6, 4, 32], [7, 2, 48]]);
+    this.markVao = this.quadVao(this.markBuf, 56, [[4, 4, 0], [5, 4, 16], [6, 4, 32], [7, 2, 48]]);
     this.uiVao = this.quadVao(this.uiBuf, 64, [[4, 4, 0], [5, 4, 16], [6, 4, 32], [7, 4, 48]]);
+    this.rainVao = this.quadVao(this.quad, 8, []);
     this.empty = gl.createVertexArray();
     this.shadowTex = this.texture(SHADOW, SHADOW, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
@@ -231,6 +234,7 @@ export class Renderer {
     gl.bufferData(gl.ARRAY_BUFFER, f.inst.subarray(0, f.instCount), gl.STREAM_DRAW);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.dustBuf);
     gl.bufferData(gl.ARRAY_BUFFER, f.dust.subarray(0, f.dustCount), gl.STREAM_DRAW);
+    if (f.markCount) { gl.bindBuffer(gl.ARRAY_BUFFER, this.markBuf); gl.bufferData(gl.ARRAY_BUFFER, f.marks.subarray(0, f.markCount), gl.STREAM_DRAW); }
     gl.bindTexture(gl.TEXTURE_2D, this.rays);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.FLOAT, f.rays);
 
@@ -256,10 +260,16 @@ export class Renderer {
     u = this.use('ground'); this.light(u, f); this.bind(u.uSplat, 2, this.lands[f.map] || this.lands[0]);
     if (land) { gl.bindVertexArray(land.vao); gl.drawElements(gl.TRIANGLES, land.count, land.type, 0); this.stats.draws++; this.stats.tris += land.tris; }
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    if (f.markCount) { u = this.use('marks'); this.light(u, f); gl.depthMask(false); gl.bindVertexArray(this.markVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.markCount / 14); gl.depthMask(true); this.stats.draws++; }
     const water = this.meshes.get(f.world + 1);
     if (water) { u = this.use('sea'); this.light(u, f); gl.bindVertexArray(water.vao); gl.depthMask(false); gl.drawElements(gl.TRIANGLES, water.count, water.type, 0); this.stats.draws++; }
     gl.depthMask(false);
     if (f.dustCount) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); this.use('dust'); gl.bindVertexArray(this.dustVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.dustCount / 14); this.stats.draws++; }
+    if (f.rain[0] > 0) {
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = this.use('rain'); this.bind(u.uCover, 0, this.covers?.[f.map] || this.blank);
+      gl.uniform4fv(u.uRain, f.rain); gl.uniform1f(u.uPixel, 1 / (f.frame[75] * rh));
+      gl.bindVertexArray(this.rainVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.rain[0]); this.stats.draws++;
+    }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
     if (this.multi) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.multi); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.flat);
@@ -309,7 +319,7 @@ export class Renderer {
     const apart = new Set(worlds.flatMap((w) => [w, w + 1])), ids = [...this.meshes.keys()].filter((id) => !apart.has(id));
     const frame = new Float32Array(96), lamps = new Float32Array(64);
     frame[0] = frame[75] = 1; // the lens, which is divided by
-    const f = { frame, lamps, lampCount: 8, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
+    const f = { frame, lamps, lampCount: 8, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, rain: new Float32Array([1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1]), marks: new Float32Array(14), markCount: 14, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
     this.scale = 1;
     // Every model the first time; after that one stands for all, since only the effects differ.
     for (const [q, w, n] of [[2, 1000, f.runCount], [2, 1100, 4], [2, 1150, 4], [2, 1200, 4], [0, 1000, 4]]) {

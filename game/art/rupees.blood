@@ -5,7 +5,7 @@ namespace art
 pub struct Rupee { pub x: f32, pub y: f32, pub z: f32, pub vx: f32, pub vz: f32, pub t: f32, pub wait: f32, pub spin: f32 }
 
 /// Seconds a coin is up in the air, and seconds it then takes to get home.
-const RISE: f32 = 0.34
+const LEAP: f32 = 0.34
 const HOME: f32 = 0.22
 /// Seconds between one coin and the next.
 pub const COIN_GAP: f32 = 0.045
@@ -48,17 +48,17 @@ pub fn Scene.pocket(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, dt: f32
         if q.wait > 0.0 { q.wait -= dt; c.coins[i] = q; continue }
         q.t += dt
         c.coins[i] = q
-        if q.t >= RISE + HOME { landed = true; continue }
-        let up = sim.minf(q.t / RISE, 1.0)
+        if q.t >= LEAP + HOME { landed = true; continue }
+        let up = sim.minf(q.t / LEAP, 1.0)
         // Up and out, hanging for a moment at the top.
-        let (x, y, z) = (q.x + q.vx * up * RISE, q.y + 1.15 * (1.0 - (1.0 - up) * (1.0 - up)), q.z + q.vz * up * RISE)
-        let k = sim.sat((q.t - RISE) / HOME)
+        let (x, y, z) = (q.x + q.vx * up * LEAP, q.y + 1.15 * (1.0 - (1.0 - up) * (1.0 - up)), q.z + q.vz * up * LEAP)
+        let k = sim.sat((q.t - LEAP) / HOME)
         k *= k
         let look = Look { r: 1.25, g: 1.12, b: 0.8, glow: 1.5, ..PLAIN }
         c.draw(M_RUPEE, M.at(sim.mix(x, px, k), sim.mix(y, py + 0.55, k), sim.mix(z, pz, k)).yaw(q.spin + q.t * 21.0).pitch(1.45).size(1.0 - k * 0.4), look, true)
     }
     if landed {
-        c.coins.retain({ q => q.t < RISE + HOME })
+        c.coins.retain({ q => q.t < LEAP + HOME })
         c.glint(px, py + 0.6, pz)
     }
 }

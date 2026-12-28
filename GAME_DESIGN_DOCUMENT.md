@@ -89,6 +89,13 @@ Chosen at the hatch each trip. Gentle: enemies do 0.6 of the damage, have 0.8 of
 ## Horde mode
 Shift after shift in an old mill, apart from the main game: its own dodo, its own purse, and nothing carried in or out. A night is ten shifts or endless. Kills pay rupees; rupees open gates, and the three gates make the mill a loop. In the last room an engine starts the lights, four tea urns (health, reloads, speed, a second life) and a bench that fits parts. Now and then somebody leaves an egg that lasts 18 seconds: one hit is enough, everything refilled, or everybody "Officially Extinct" under a large stamp. The numbers are at the top of `game/sim/horde.blood` and the room is `game/sim/mill.blood`; both are meant to be changed after playing. One player for now.
 
+## Barrels, traps and engines
+Three ways to make the island do some of the fighting.
+
+- **Powder barrels** are painted red so nobody mistakes them for the brown ones. A hit gives 0.6 seconds of hiss before the bang, enough to run and enough to be sorry. They take sides with nobody: a clerk's stray shot lights one as well as yours.
+- **Boobytraps** cost a rope and something to throw, and are laid in a second and a half. No new item: rope had only ever been used at the bench. They spare the dodo who laid them, and friends too unless friends may fight. Four at once.
+- **Engines** trade noise for something no key buys. On the coast one opens a strongroom behind the mill, in the highlands one fills a flume that takes any load for nothing. Fourteen seconds of warming up is time for the staff to arrive.
+
 ## The test room
 A separate room for trying things, opened from the title or the pause menu. Nothing there can kill the dodo or slow it, any item can be spawned or used, any enemy can be let in, and nothing leaves with you. Enemies, weapons and armour follow the ordinary rules, so what is seen there holds on the island. New rows in the item table appear in its menu by themselves.
 
@@ -112,10 +119,13 @@ Every raid has one kind of weather, told truthfully at the hatch and shown besid
 | Mist | The staff see 40 % less far, and nobody, staff or dodo, sees anyone beyond 12 m | Go round, get close, forget long shots |
 | Wind | Sounds carry half as far again to the east and half as far to the west | Come at them from the east |
 
-The first raids are clear, showers, mist, clear and wind. After that it is clear on four days in ten and each other kind on two. It follows from the number of raids, so closing and opening the hatch does not change it and saves need no new field.
+The first raids are clear, showers, mist, clear and wind. After that it is clear on four days in ten and each other kind on two. The weather follows from the number of raids, so closing and opening the hatch does not change it and saves need no new field. Frogs call for a minute or so after a shower, and thunder rolls far off during showers and from 90 seconds before the wind turns; both are for show and change no rule.
 
 ## Proof of life
 Twenty-four things an extinct dodo could not have done, on a list opened from the pause and from the bed. Twelve are about getting home and twelve about the staff and the Nest. They pay nothing: a reward would make a list of chores, and would upset the prices. Each asks for something the game already has and a player might never try, such as leaving by the narrow way, finishing a trip without a fight, or letting the Cartographer hit his own people. Rules and words: `game/sim/proofs.blood`.
+
+## Clothes
+Seven outfits at the looking-glass in the Nest: a jersey, a flowered shirt, an oilskin and a tweed for sale, and white tie, a flight suit and the Governor's coat earned with a proof. They change nothing but the look, weigh nothing and are never lost, so nobody has to choose between looking good and doing well. That also gives money something to do once the gear is paid for. Any of them can be tried on first. Rules and words: `game/sim/clothes.blood`.
 
 ## Not built yet
 More regions. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.

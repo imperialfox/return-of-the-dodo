@@ -6,9 +6,9 @@
 namespace sim
 
 @derive(Copy, Eq)
-pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark, Twirl }
+pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark, Lay, Twirl }
 
-const DEEDS: [Deed; 15] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark, .Twirl]
+const DEEDS: [Deed; 16] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark, .Lay, .Twirl]
 const AREAS: [Area; 5] = [.Pack, .Worn, .Gizzard, .Stash, .Cache]
 
 /// How many ways there are to twirl.
@@ -51,6 +51,12 @@ pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
             let id = o.j.to_u32()
             if id >= ITEM_COUNT || !is_pot(id) || bag_count(s.pro.pack, id) == 0 { return false }
             s.pot = id
+            true
+        }
+        .Lay => {
+            let id = o.j.to_u32()
+            if !is_pot(id) || bag_count(s.pro.pack, id) == 0 { return false }
+            s.lay_trap(id)
             true
         }
         .Close => { s.open = -1; true }

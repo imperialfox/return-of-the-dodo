@@ -1,0 +1,359 @@
+/// Powder barrels, boobytraps and engines: that they go off when they should, for whom they should, and are remembered.
+namespace sim
+
+priv fn landed_on(place: u32) -> Sim {
+    let s = Sim.new(1)
+    s.pro.place = place
+    s.deploy(7)
+    s.mobs.clear()
+    move s
+}
+
+/// Beside the first barrel, some metres to the south, with a loaded gun.
+priv fn by_keg(far: f32) -> Sim {
+    let s = Sim.test_room(3)
+    s.god = false
+    s.mobs.clear()
+    let q = s.world.kegs[0]
+    s.me.x = q.x
+    s.me.z = q.z - far
+    s.me.yaw = 0.0
+    s.foe_pot = 999.0
+    move s
+}
+
+priv fn stand_by(mut s: Sim, ticks: u64) { for _i in 0..ticks { s.tick(idle_intent()) } }
+
+priv fn hit_keg(mut s: Sim, x: f32, z: f32, owner: i32) {
+    let d = dist(x, z, s.world.kegs[0].x, s.world.kegs[0].z)
+    s.shots.push(Shot { x, z, dx: (s.world.kegs[0].x - x) / d, dz: (s.world.kegs[0].z - z) / d, speed: 60.0, left: 30.0, gone: 0.0, dmg: 20.0, range: 20.0, pen: 1, owner, steady: false, over: true })
+}
+
+test "every barrel stands on open ground, clear of everything, and out of the way of starts, exits and doors" {
+    for place in [0u32, HIGH] {
+        let w = world_of(place)
+        let n = Nav.new()
+        assert w.kegs.len() > 4 && w.kegs.len() <= 32
+        for q in w.kegs {
+            let bad = ""
+            if !w.walkable(q.x, q.z) { bad = "off the ground" }
+            for i in 0..w.solids.len() {
+                let s = w.solids[i]
+                if i == q.solid { continue }
+                let nx = if s.hx == 0.0 { s.x } else { clampf(q.x, s.x - s.hx, s.x + s.hx) }
+                let nz = if s.hx == 0.0 { s.z } else { clampf(q.z, s.z - s.hz, s.z + s.hz) }
+                if dist(q.x, q.z, nx, nz) < KEG_R + s.r { bad = "inside something at ${s.x} ${s.z}" }
+            }
+            for p in w.starts { if dist(p.x, p.z, q.x, q.z) < 6.0 { bad = "by a start" } }
+            for e in w.exits { if dist(e.x, e.z, q.x, q.z) < e.r + BLAST_R { bad = "by a way out" } }
+            for d in w.doors { if dist(d.x, d.z, q.x, q.z) < 1.8 { bad = "in a doorway" } }
+            if n.route(w, w.starts[0], p2(q.x, q.z)).len() == 0 { bad = "nobody can get to it" }
+            if bad.len() > 0 { dbg("$place ${q.x} ${q.z}: $bad") }
+            assert bad.len() == 0
+        }
+    }
+}
+
+test "a barrel hisses, goes off, hurts what is near it, and is gone" {
+    let s = by_keg(9.0)
+    let q = s.world.kegs[0]
+    s.add_mob(CLERK, q.x + 1.6, q.z, q.x + 1.6, q.z, 0.1, 0)
+    hit_keg(mut s, q.x, q.z - 4.0, -1)
+    stand_by(mut s, 8)
+    assert s.pots.len() == 1 && s.pots[0].what == KEG && !s.burst(0) && s.world.blocked(q.x, q.z, 0.1)
+    stand_by(mut s, 45)
+    assert s.burst(0) && s.pots.len() == 0 && !s.world.blocked(q.x, q.z, 0.1)
+    assert s.mobs[0].mood == .Dead || s.mobs[0].hp < 40.0
+}
+
+test "it does not care who hit it, and hurts whoever did" {
+    let s = by_keg(2.4)
+    let q = s.world.kegs[0]
+    let hp = s.me.hp
+    s.add_mob(CLERK, q.x, q.z - 6.0, q.x, q.z - 6.0, 0.1, 0)
+    hit_keg(mut s, q.x + 3.0, q.z, 0)
+    stand_by(mut s, 60)
+    assert s.burst(0) && s.me.hp < hp - 15.0
+}
+
+test "whoever crouches behind one shoots over it" {
+    let s = by_keg(1.0)
+    hit_keg(mut s, s.me.x, s.me.z, -1)
+    stand_by(mut s, 60)
+    assert !s.burst(0) && s.pots.len() == 0
+}
+
+test "fire lights it, and so does a tin of powder, and one lights the next" {
+    let s = by_keg(9.0)
+    let q = s.world.kegs[0]
+    s.patches.push(Patch { what: FLAME, x: q.x + 1.5, z: q.z, r: FIRE_R, left: 2.0, age: 0.0, beat: 0.0, owner: -1 })
+    stand_by(mut s, 80)
+    assert s.burst(0)
+    s = landed_on(0)
+    s.world.keg(-20.0, 30.0)
+    s.world.keg(-20.0, 33.0)
+    s.world.keg(-20.0, 36.0)
+    s.world.keg(-20.0, 44.0)
+    s.world.index()
+    let n = s.world.kegs.len()
+    s.blast(-20.0, 28.0, -1)
+    stand_by(mut s, 90)
+    assert s.burst(n - 4) && s.burst(n - 3) && s.burst(n - 2) && !s.burst(n - 1)
+}
+
+test "barrels, traps and the engine are remembered, and a new trip starts afresh" {
+    let s = landed_on(0)
+    s.light_keg(1, -1, 0.05)
+    stand_by(mut s, 10)
+    s.me.x = -20.0
+    s.me.z = 27.0
+    s.pro.pack[2] = item(X_ROPE, 1)
+    s.pro.pack[3] = item(B_PEPPER, 1)
+    s.laid(B_PEPPER)
+    s.start_works()
+    stand_by(mut s, 30)
+    let q = Sim.new(2)
+    q.load_text(s.save_text()) catch { _ => assert false }
+    assert q.kegs == 2 && q.traps.len() == 1 && q.traps[0].what == PEPPER && (q.steam - s.steam).abs() < 0.001
+    let k = q.world.kegs[1]
+    assert !q.world.blocked(k.x, k.z, 0.1)
+    q.ticks = s.ticks
+    let .Some(w) = from_still(s.still_text()) else { assert false; return }
+    assert w.still_text() == s.still_text()
+    for _i in 0..200u64 { s.tick(idle_intent()); w.tick(idle_intent()) }
+    assert w.print() == s.print()
+    q.go_home()
+    q.deploy(8)
+    assert q.kegs == 0 && q.traps.len() == 0 && q.steam == COLD && q.world.blocked(k.x, k.z, 0.1)
+}
+
+test "a trip saved before any of this still loads, and finds the strongroom full and shut" {
+    let s = landed_on(0)
+    let d = s.world.doors[3]
+    s.caches.retain({ c => !d.room.has(c.x, c.z) })
+    let text = s.save_text()
+    let from = text.find_from("{", 0)?
+    let now = text[from..text.len()].clone()
+    let body = now.replace(",\"rig\":{\"kegs\":0,\"traps\":[],\"steam\":999.0}", "")
+    assert body.len() < now.len()
+    let q = Sim.new(1)
+    let was = s.caches.len()
+    q.load_text("DODO $SAVE_VERSION ${checksum(body)} $body")?
+    assert q.steam == COLD && q.doors == 0 && q.caches.len() == was + 3
+    let still = s.still_text()
+    let old = still.replace(",\"rig\":{\"kegs\":0,\"traps\":[],\"steam\":999.0}", "")
+    assert old.len() < still.len() && !(from_still(old) is .None)
+}
+
+test "a save with nonsense in it is refused" {
+    let s = landed_on(0)
+    s.traps.push(Trap { what: 7, x: 0.0, z: 0.0, ax: 0.0, az: 0.0, bx: 0.0, bz: 0.0, owner: -1 })
+    let q = Sim.new(1)
+    let refused = false
+    q.load_text(s.save_text()) catch { _ => refused = true }
+    assert refused
+}
+
+// ── ropes ───────────────────────────────────────────────────────────────────────────────────────
+
+priv fn rigged(id: u32) -> Sim {
+    let s = landed_on(0)
+    s.me.x = -20.0
+    s.me.z = 27.0
+    s.me.yaw = 0.0
+    s.pro.pack = bag(12)
+    s.pro.pack[2] = item(X_ROPE, 2)
+    s.pro.pack[3] = item(id, 2)
+    s.pot = id
+    move s
+}
+
+test "a trap takes a moment, a rope and a pot, and comes back to the pockets" {
+    let s = rigged(B_POWDER)
+    assert s.obey(Order { deed: .Lay, a: .Pack, i: 0, b: .Pack, j: B_POWDER.to_u64() })
+    stand_by(mut s, 20)
+    assert s.traps.len() == 0 && s.me.laying()
+    stand_by(mut s, 80)
+    assert s.traps.len() == 1 && bag_count(s.pro.pack, X_ROPE) == 1 && bag_count(s.pro.pack, B_POWDER) == 1
+    assert s.me.hp == s.max_hp()
+    assert s.focus == .Trap
+    s.act()
+    assert s.traps.len() == 0 && s.focus == .None && bag_count(s.pro.pack, X_ROPE) == 2 && bag_count(s.pro.pack, B_POWDER) == 2
+}
+
+test "a throw held back can be tied to a rope, and is not thrown as well" {
+    let s = rigged(B_FLAME)
+    let w = idle_intent()
+    w.toss = true
+    w.az = 40.0
+    w.ax = -20.0
+    for _i in 0..20u64 { s.tick(w) }
+    w.act = true
+    s.tick(w)
+    w.act = false
+    for _i in 0..20u64 { s.tick(w) }
+    w.toss = false
+    for _i in 0..100u64 { s.tick(w) }
+    assert s.traps.len() == 1 && s.patches.len() == 0 && s.pots.len() == 0 && bag_count(s.pro.pack, B_FLAME) == 1
+}
+
+test "no rope, no trap, and never more than four" {
+    let s = rigged(B_PEPPER)
+    s.pro.pack[2] = EMPTY
+    s.lay_trap(B_PEPPER)
+    assert s.me.heal <= 0.0
+    s.pro.pack[2] = item(X_ROPE, 5)
+    s.pro.pack[3] = item(B_PEPPER, 3)
+    s.pro.pack[4] = item(B_PEPPER, 3)
+    for i in 0..6u64 { s.me.z = 24.0 + i.to_f32() * 3.0; s.laid(B_PEPPER) }
+    assert s.traps.len() == 4 && bag_count(s.pro.pack, X_ROPE) == 1
+}
+
+test "the first of the staff to walk into it gets what is on the end" {
+    for what in [B_POWDER, B_PEPPER, B_FLAME] {
+        let s = rigged(what)
+        s.laid(what)
+        let q = s.traps[0]
+        // The one who laid it walks over it as often as they like.
+        s.me.x = (q.ax + q.bx) * 0.5
+        s.me.z = (q.az + q.bz) * 0.5
+        stand_by(mut s, 5)
+        assert s.traps.len() == 1
+        s.me.z -= 16.0
+        s.add_mob(CLERK, s.me.x, q.az, s.me.x, q.az, 0.1, 0)
+        let hp = s.mobs[0].hp
+        stand_by(mut s, 2)
+        assert s.traps.len() == 0
+        stand_by(mut s, 30)
+        if what == B_PEPPER { assert s.patches.len() == 1 && s.patches[0].what == PEPPER && s.mobs[0].flinch > 0.0 } else { assert s.mobs[0].hp < hp }
+        if what == B_FLAME { assert s.patches.len() == 1 && s.patches[0].what == FLAME }
+    }
+}
+
+test "in a doorway the rope goes from wall to wall and no further" {
+    let s = rigged(B_POWDER)
+    let w = s.world.doors[0]
+    s.open_door(0)
+    s.me.x = w.x
+    s.me.z = w.z + 0.4
+    s.me.yaw = PI
+    let (a, b) = s.rope_line()
+    assert dist(a.x, a.z, b.x, b.z) < 2.2 && dist(a.x, a.z, b.x, b.z) > 1.7
+    s.laid(B_POWDER)
+    assert s.traps.len() == 1 && !s.world.blocked(s.traps[0].x, s.traps[0].z, 0.1)
+}
+
+test "a friend steps over it, unless friends may fight and this one is careless" {
+    for pvp in [false, true] {
+        let s = Sim.new(4)
+        s.deploy_crew(7, [new_profile(), new_profile()], 0, pvp)
+        s.mobs.clear()
+        s.after.clear()
+        s.me.x = -20.0
+        s.me.z = 27.0
+        s.me.yaw = 0.0
+        s.pro.pack[2] = item(X_ROPE, 1)
+        s.pro.pack[3] = item(B_POWDER, 1)
+        s.laid(B_POWDER)
+        let q = s.traps[0]
+        s.sit(1)
+        s.me.x = -20.0
+        s.me.z = q.az
+        s.me.sneak = true
+        s.sit(0)
+        s.me.z = 10.0
+        for _i in 0..5u64 { s.tick_all([idle_intent(), idle_intent()]) }
+        assert s.traps.len() == 1
+        s.sit(1)
+        s.me.sneak = false
+        s.sit(0)
+        s.tick_all([idle_intent(), idle_intent()])
+        assert (s.traps.len() == 0) == pvp
+    }
+}
+
+// ── engines ─────────────────────────────────────────────────────────────────────────────────────
+
+test "the mill's engine opens the strongroom, after a while, and everyone hears it" {
+    let s = landed_on(0)
+    let e = s.world.engines[0]
+    let d = s.world.doors[3]
+    let n = Nav.new()
+    assert !s.world.blocked(e.x, e.z, 0.4) && n.route(s.world, s.world.starts[0], e).len() > 0
+    assert n.route(s.world, s.world.starts[0], p2(d.x, d.z + 1.2)).len() > 0 && n.route(s.world, e, p2(d.x, d.z - 1.5)).len() == 0
+    s.me.x = d.x
+    s.me.z = d.z + 1.2
+    let want = idle_intent()
+    want.act = true
+    s.tick(want)
+    assert s.focus == .Door && !s.is_open(3)
+    s.me.x = e.x
+    s.me.z = e.z
+    s.add_mob(CLERK, e.x - 20.0, e.z + 18.0, e.x - 20.0, e.z + 18.0, 0.1, 0)
+    s.tick(idle_intent())
+    assert s.focus == .Works
+    s.tick(want)
+    assert s.warming() && s.focus != .Works && s.mobs[0].mood != .Idle
+    s.mobs.clear()
+    stand_by(mut s, 13 * 60)
+    assert !s.is_open(3)
+    stand_by(mut s, 90)
+    assert s.steaming() && s.is_open(3)
+    for v in s.world.vaults { if d.room.has(v.x, v.z) { assert n.route(s.world, e, p2(v.x, v.z)).len() > 0 } }
+    let held = 0u32
+    for c in s.caches { if d.room.has(c.x, c.z) { held += 1; let any = false; for it in c.items { if it.id != 0 { any = true } }; assert any } }
+    assert held == 3
+}
+
+test "the flume is dry until the sawmill's engine runs, and then it is a way home" {
+    let s = landed_on(HIGH)
+    let i = s.world.exits.len() - 1
+    let x = s.world.exits[i]
+    let e = s.world.engines[0]
+    let n = Nav.new()
+    assert x.kind == 3 && !s.world.blocked(e.x, e.z, 0.4) && n.route(s.world, s.world.starts[0], e).len() > 0
+    s.me.x = x.x
+    s.me.z = x.z
+    stand_by(mut s, 300)
+    assert s.phase == .Raid && !s.exit_ready(i.to_i32())
+    s.start_works()
+    stand_by(mut s, 15 * 60)
+    s.start_works()
+    assert s.steaming()
+    stand_by(mut s, 300)
+    assert s.phase == .Won
+}
+
+test "two copies agree about barrels, ropes and an engine, through slow post" {
+    let d = desks(2)
+    // A rope each, a barrel or two in the thick of it, and an engine already warm: the same for everyone.
+    for k in 0..2u64 {
+        for i in 0..2u64 { rig_up(mut d[k].guess, i) }
+        d[k].guess.start_works()
+        rig_up_truth(mut d[k].p)
+    }
+    play(mut d, 900, 9)
+    let a = d[0].p.truth.print()
+    assert a == d[1].p.truth.print() && d[0].guess.print() == a && d[1].guess.print() == a
+    assert d[0].p.truth.kegs != 0 && d[0].p.truth.steaming()
+    assert d[0].guess.world.solids[d[0].guess.world.kegs[7].solid].x == d[1].p.truth.world.solids[d[1].p.truth.world.kegs[7].solid].x
+}
+
+priv fn rig_up_truth(mut p: Party) {
+    for i in 0..2u64 { rig_up(mut p.truth, i) }
+    p.truth.start_works()
+}
+
+/// A rope laid by this dodo where the staff will come, and a barrel beside them.
+priv fn rig_up(mut s: Sim, i: u64) {
+    let home = s.at
+    let at = s.spot(0)
+    // One of the coast's own barrels is burning already.
+    s.light_keg(0, -1, 3.0)
+    s.world.keg(at.x + 3.0 - i.to_f32() * 6.0, at.z - 9.0)
+    s.world.index()
+    s.sit(i)
+    let z = at.z - 5.0 - i.to_f32()
+    s.traps.push(Trap { what: i.to_u32(), x: at.x, z, ax: at.x - 1.4, az: z, bx: at.x + 1.4, bz: z, owner: s.mark() })
+    s.sit(home)
+}

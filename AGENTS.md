@@ -26,9 +26,11 @@
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
+| What a shot looks and feels like: flames, light, spent cases, rumble | `node tests/shots.cjs` |
 | Recorded or home-made music | `node tests/music.cjs` |
 | Gun parts and old saves in a browser | `node tests/parts.cjs mouse`, `touch`, `pad` |
 | Proof of life in a browser | `node tests/proofs.cjs mouse`, `touch`, `pad` |
+| The looking-glass and clothes in a browser | `node tests/glass.cjs mouse`, `touch`, `pad` |
 | The hotbar in a browser | `node tests/bar.cjs mouse`, `touch`, `pad` |
 | Melee weapons in a browser | `node tests/melee.cjs mouse`, `touch`, `pad` |
 | Food and drink in a browser | `node tests/food.cjs mouse`, `touch`, `pad` |
@@ -41,6 +43,7 @@
 | Flags and the compass | `node tests/marks.cjs mouse`, `touch`, `pad` (two players: `together.cjs`) |
 | Insurance | `blood test game/sim`, `node tests/hatch.cjs mouse`, `touch`, `pad` |
 | Finding things in the stash, what came home, what the trader is short of, the list of ways out | `blood test game/sim`, `node tests/find.cjs mouse`, `touch`, `pad` |
+| The Nest's stages, and improving it while you stand in it | `node tests/home.cjs mouse`, `touch`, `pad` |
 | Work left at the bench during a trip | `blood test game/sim`, `node tests/jobs.cjs mouse`, `touch`, `pad` |
 | Small jobs, which never run out | `blood test game/sim`, `node tests/chores.cjs mouse`, `touch`, `pad` |
 | Lost property, the trip that risks nothing | `blood test game/sim`, `node tests/loan.cjs mouse`, `touch`, `pad` |
@@ -57,6 +60,8 @@
 | Chosen keys and buttons in a browser | `node tests/keys.cjs mouse`, `pad` |
 | Enemies running away | `node tests/flee.cjs` |
 | Boat, cyclone, boss | `node tests/coast.cjs boat`, `cyclone`, `boss` |
+| Powder barrels, boobytraps, the mill's engine | `blood test game/sim`, `node tests/traps.cjs mouse`, `touch`, `pad` (the flume is in `tests/highlands.cjs`) |
+| Blood and other marks on floors and walls | `blood test game/app/blood_tests.blood`, `node tests/blood.cjs mouse`, `touch`, `pad` |
 | Horde mode | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
 | Menu pointer | `node tests/pointer.cjs` |

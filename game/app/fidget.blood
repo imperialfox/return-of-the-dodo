@@ -85,7 +85,8 @@ pub fn stuff(k: sim.Kind) -> f32 {
 fn App.row_up(mut a: App) {
     let q = a.fidget
     if q.row < 2 || q.row_t > STAYS || a.set.tally == 0 || a.sim.phase != .Raid { return }
-    if a.sim.horde.len() > 0 && a.sim.horde[0].stamp > 0.0 { return }
+    // A shift title or a stamp has the picture to itself.
+    if a.sim.is_horde() && (a.sim.horde[0].stamp > 0.0 || a.cried_t < CRY) { return }
     let small = a.ui.small
     let k = 1.0 - sim.smooth(STAYS - 0.35, STAYS, q.row_t)
     let pop = 1.0 + 0.45 * (1.0 - sim.smooth(0.0, 0.14, q.row_t))

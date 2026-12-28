@@ -121,16 +121,19 @@ vec3 place(out vec3 wn) {
 
 export const mesh = {
   vs: HEAD + FRAME + VERTEX_IN + `
-out vec3 vP; out vec3 vN; out vec4 vC; out vec4 vM; out vec4 vF; out float vFlash;
+out vec3 vP; out vec3 vN; out vec4 vC; out vec4 vM; out vec4 vF; out float vFlash; flat out int vStuff;
 void main() {
   vec3 n; vec3 p = place(n);
   vP = p; vN = n;
   vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
   vM = aMat; vF = iFx; vFlash = iTint.a;
+  // What it is made of (Pen.stuff in game/art/mesh.blood), for now only in the Nest. Wood keeps its grain when the thing is turned.
+  vStuff = abs(uTiltK.w - 1.0) < 0.5 ? int(max(-aNor.w, 0.0) * 8.0 + 0.5) : 0;
+  if (vStuff > 0 && vStuff < 4) { vec3 g = abs(vec3(iA[vStuff - 1], iB[vStuff - 1], iC[vStuff - 1])); vStuff = g.x >= g.y && g.x >= g.z ? 1 : g.y >= g.z ? 2 : 3; }
   gl_Position = uView * vec4(p, 1.0);
 }`,
   fs: HEAD + FRAME + LIGHT + `
-in vec3 vP; in vec3 vN; in vec4 vC; in vec4 vM; in vec4 vF; in float vFlash;
+in vec3 vP; in vec3 vN; in vec4 vC; in vec4 vM; in vec4 vF; in float vFlash; flat in int vStuff;
 out vec4 o; uniform float uHero;
 void main() {
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -153,8 +156,32 @@ void main() {
   vec3 n = normalize(vN);
   float leaf = step(0.001, vM.z);
   if (!gl_FrontFacing && leaf < 0.5 && dot(n, uEye.xyz - vP) < 0.0) n = -n;
+  vec3 raw = vC.rgb;
+  if (vStuff > 0) {
+    if (vStuff < 4) {
+      // Fibres run along the plank, with darker rings between them and now and then a knot.
+      vec2 g = vStuff == 1 ? vec2(vP.x, vP.y + vP.z) : vStuff == 2 ? vec2(vP.y, vP.x + vP.z) : vec2(vP.z, vP.x + vP.y);
+      vec4 a = texture(uNoise, g * vec2(0.055, 0.62)), b = texture(uNoise, g * vec2(0.16, 2.3) + 0.37);
+      float ring = 0.5 + 0.5 * sin(g.y * 46.0 + a.g * 21.0);
+      raw *= 0.60 + 0.52 * a.r + 0.30 * b.g - 0.16 * ring * ring;
+      raw *= mix(vec3(1.0), vec3(0.42, 0.34, 0.30), smoothstep(0.86, 0.97, texture(uNoise, g * vec2(0.07, 0.17)).a));
+    } else if (vStuff < 5) {
+      // Earth and stone: blotches, pits, and a surface that is not quite flat.
+      vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy;
+      vec4 a = texture(uNoise, g * 0.17), b = texture(uNoise, g * 0.83 + 0.21);
+      raw *= 0.52 + 0.55 * a.r + 0.42 * b.g;
+      raw *= mix(vec3(1.07, 1.0, 0.91), vec3(0.92, 0.99, 1.09), smoothstep(0.35, 0.65, a.b));
+      raw *= 1.0 - 0.24 * smoothstep(0.66, 0.90, b.a);
+      n = normalize(n + (b.rgb - 0.5) * 0.75);
+    } else {
+      // Over one thread, under the next. The threads go before they are too fine to draw.
+      vec2 g = vP.xz * 28.0; float fine = 1.0 - smoothstep(0.25, 0.6, fwidth(g.x) + fwidth(g.y) * 0.5);
+      vec2 t = abs(fract(g) - 0.5) * 2.0; float over = mod(floor(g.x) + floor(g.y), 2.0);
+      raw *= 0.86 + 0.28 * texture(uNoise, vP.xz * 0.9).r - 0.34 * fine * mix(t.x * t.x, t.y * t.y, over);
+    }
+  }
   float rough = mix(vM.x, vM.x * 0.55, uSky.w * smoothstep(0.2, 0.9, n.y));
-  vec3 base = vC.rgb * mix(1.0, 0.72, uSky.w * (1.0 - leaf * 0.5));
+  vec3 base = raw * mix(1.0, 0.72, uSky.w * (1.0 - leaf * 0.5));
   vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0);
   if (uHero > 0.5) {
     vec3 v = normalize(uEye.xyz - vP); float e = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.2);
@@ -288,6 +315,64 @@ void main() {
 }`,
 };
 
+// Whatever lies flat on a floor or a wall. The numbers are those in game/art/marks.blood: 0 a spray, 1 a pool, 2 a bullet hole.
+export const marks = {
+  vs: HEAD + FRAME + `
+layout(location=0) in vec2 aQ;
+layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iC; layout(location=7) in vec2 iD;
+out vec2 vQ; out vec3 vP; flat out vec3 vN; flat out vec3 vT; flat out vec4 vK; flat out float vS;
+void main() {
+  vS = iD.y;
+  vec3 n = iB.xyz, d = n.y > 0.5 ? vec3(iC.x, 0.0, iC.y) : vec3(0.0, -1.0, 0.0);
+  vec3 a = normalize(d - n * dot(d, n)), b = cross(n, a);
+  vec3 p = iA.xyz + (a * aQ.y + b * aQ.x) * iA.w * 1.3;
+  vQ = aQ * 1.3; vP = p; vN = n; vT = a; vK = vec4(iB.w, iC.zw, iD.x);
+  // Judged a little nearer than it is, so boards, flagstones and the grain of the land do not swallow it.
+  vec4 q = uView * vec4(p, 1.0), near = uView * vec4(p + normalize(uEye.xyz - p) * 0.07, 1.0);
+  gl_Position = vec4(q.xy, near.z / near.w * q.w, q.w);
+}`,
+  fs: HEAD + FRAME + LIGHT + `
+in vec2 vQ; in vec3 vP; flat in vec3 vN; flat in vec3 vT; flat in vec4 vK; flat in float vS; out vec4 o;
+vec3 hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+void main() {
+  float seed = vK.y, dry = vK.z, r = length(vQ), a, thick; vec3 n = vN;
+  if (vK.x > 1.5) {
+    // A dark hole in a pale, splintered rim.
+    float t = atan(vQ.y, vQ.x), q = r * (1.0 + 0.16 * sin(t * 5.0 + seed * 40.0) + 0.10 * sin(t * 9.0 - seed * 70.0));
+    a = smoothstep(1.0, mix(0.86, 0.1, vS), q) * vK.w; if (a < 0.01) discard;
+    vec3 c = mix(vec3(0.010, 0.008, 0.007), vec3(0.20, 0.16, 0.12), smoothstep(0.52, 0.66, q) * (1.0 - vS));
+    o = vec4(fogged(lit(c, n, vP, 0.95, 1.0, 0.0, 0.0), vP), a); return;
+  }
+  vec2 w = vN.y > 0.5 ? vP.xz : vec2(vP.x + vP.z, vP.y);
+  vec4 big = texture(uNoise, w * 0.23 + seed), fine = texture(uNoise, w * 0.9 + seed);
+  if (vK.x > 0.5) {
+    // The noise belongs to the floor and not to the pool, so a growing pool finds its way round the high places.
+    float in_ = 1.0 - r + (big.r - 0.5) * 0.52 + (fine.g - 0.5) * 0.10;
+    a = smoothstep(0.0, 0.05, in_); thick = smoothstep(0.0, 0.5, in_);
+    // Rounded at the rim, like anything that wets a floor.
+    vec3 b = cross(vN, vT);
+    n = normalize(n + (vT * vQ.y + b * vQ.x) / max(r, 0.05) * smoothstep(0.22, 0.02, in_) * 0.55 + vec3(fine.r - 0.5, 0.0, fine.b - 0.5) * 0.10);
+  } else {
+    // One wet patch where most of it came down, and drops that get smaller the further they flew.
+    float d = length((vQ - vec2(0.0, -0.34)) * vec2(1.45, 1.0)) + (big.g - 0.5) * 0.5 + (fine.r - 0.5) * 0.34;
+    a = smoothstep(0.42, 0.36, d);
+    for (int i = 0; i < 2; i++) {
+      vec2 g = vQ * (i == 0 ? vec2(4.2, 3.0) : vec2(7.5, 5.5)) + seed * 37.0 + float(i) * 11.3, id = floor(g); vec3 h = hash(id + floor(seed * 91.0));
+      float s = h.z * h.z * 0.40 * smoothstep(1.15, 0.25, length(vQ - vec2(0.0, 0.05)));
+      a = max(a, smoothstep(s, s * 0.7, length((g - id - 0.5 - (h.xy - 0.5) * 0.35))) * step(0.05, s));
+    }
+    // On a wall it runs.
+    if (vN.y < 0.5) { float k = vQ.x * 4.5 + seed * 9.0; vec3 h = hash(vec2(floor(k), seed * 50.0)); a = max(a, smoothstep(0.16, 0.10, abs(fract(k) - 0.5)) * step(-0.3, vQ.y) * smoothstep(h.x * 1.1 + 0.02, h.x * 1.1 - 0.06, vQ.y) * step(abs(vQ.x), 0.42)); }
+    thick = 0.45 + 0.4 * smoothstep(0.4, 0.1, d);
+    n = normalize(n + vec3(fine.r - 0.5, 0.0, fine.b - 0.5) * 0.25);
+  }
+  a *= vK.w * mix(0.80, 0.95, thick);
+  if (a < 0.01) discard;
+  vec3 c = mix(mix(vec3(0.20, 0.006, 0.006), vec3(0.085, 0.002, 0.003), thick), vec3(0.062, 0.008, 0.007), dry);
+  o = vec4(fogged(lit(c, n, vP, mix(0.10, 0.75, dry), 1.0, 0.0, 0.0), vP), a);
+}`,
+};
+
 export const dust = {
   vs: HEAD + FRAME + `
 layout(location=0) in vec2 aQ;
@@ -296,7 +381,7 @@ out vec2 vQ; out vec4 vC; flat out float vK; out float vS;
 void main() {
   vec3 p = iA.xyz; float s = iA.w, k = iB.w; vQ = aQ; vC = iC; vK = k; vS = iD.x;
   vec3 r = vec3(uTurn.y, 0.0, -uTurn.x), v = normalize(uEye.xyz - p), u = normalize(cross(v, r));
-  if (k > 0.5 && k < 1.5) {
+  if (k > 0.5 && k < 1.5 || k > 6.5) {
     vec3 d = iB.xyz - p; vec3 e = normalize(cross(d + vec3(0.0, 0.0001, 0.0), v));
     p += d * (aQ.y * 0.5 + 0.5) + e * aQ.x * s;
   } else if (k > 2.5 && k < 3.5) { p += vec3(aQ.x, 0.0, aQ.y) * s; }
@@ -307,6 +392,8 @@ void main() {
     p += (r * q.x + u * q.y) * s;
   }
   gl_Position = uView * vec4(p, 1.0);
+  // A big flash stands on the ground, not in it: without this the near half of a blast is cut off along a straight line.
+  if (k > 3.5 && k < 5.5 && s > 1.0) { vec4 m = uView * vec4(iA.xyz + v * s * 0.9, 1.0); gl_Position.z = m.z / m.w * gl_Position.w; }
 }`,
   fs: HEAD + FRAME + `
 in vec2 vQ; in vec4 vC; flat in float vK; in float vS; out vec4 o;
@@ -319,9 +406,98 @@ void main() {
   else if (vK < 3.5) { a = smoothstep(0.16, 0.0, abs(r - 0.82)) * vC.a; add = 0.5; }
   else if (vK < 4.5) { float t = atan(vQ.y, vQ.x); float s = 0.42 + 0.5 * pow(abs(cos(t * 2.5 + vS)), 6.0); a = smoothstep(s, s * 0.25, r); add = 1.0; }
   else if (vK < 5.5) { a = pow(max(1.0 - r, 0.0), 2.0) * vC.a; add = 1.0; }
+  else if (vK > 8.5) { a = smoothstep(1.0, 0.6, length(vec2(vQ.x, max(vQ.y - 0.6, (vQ.y - 0.6) * 0.62)))) * vC.a; c *= amb; }
+  else if (vK > 6.5) {                  // a tongue of flame from its root to its tip, ragged, white inside and red at the edge
+    float t = vQ.y * 0.5 + 0.5, w = pow(t, 0.4) * (1.0 - t) * 1.75 * (1.0 + 0.26 * sin(t * 15.0 + vS * 5.0 + vQ.x * 2.0) + 0.16 * sin(t * 33.0 - vS * 9.0));
+    float e = 1.0 - abs(vQ.x) / max(w, 0.001), hot = e * (1.0 - t * 0.75);
+    a = smoothstep(0.0, 0.45, e) * vC.a; add = 1.0;
+    c = mix(c * vec3(0.75, 0.30, 0.12), c, smoothstep(0.05, 0.55, hot)) + c.r * vec3(0.5, 0.75, 0.7) * smoothstep(0.45, 0.9, hot);
+  }
   else { a = step(abs(vQ.x) * 2.3 + vQ.y * vQ.y, 0.9) * vC.a * (0.75 + 0.25 * step(0.06, abs(vQ.x))); c *= amb; }
   if (a < 0.004) discard;
   o = vec4(c * a, a * (1.0 - add));
+}`,
+};
+
+// Rain. Each drop is one instance and knows only its number: from that and the time it works out where it falls, what is under it, and its splash.
+// `uRain` mirrors `Scene.pour` and `uCover` mirrors `cover`, both in game/art/rain.blood.
+export const rain = {
+  vs: HEAD + FRAME + `
+layout(location=0) in vec2 aQ;
+uniform vec4 uRain[3]; uniform float uPixel; uniform highp sampler2D uCover;
+out vec2 vQ; flat out vec4 vK; flat out vec3 vC;
+vec4 dice(uint a, uint b) {
+  uvec4 v = uvec4(a, b, a ^ 0x9E3779B9u, b + 0x7F4A7C15u) * 1664525u + 1013904223u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z; v ^= v >> 16u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+  return vec4(v >> 8u) / 16777216.0;
+}
+vec4 under(vec2 p) { return texelFetch(uCover, clamp(ivec2((p + 64.0) * 2.0), 0, 255), 0) * 255.0; }
+bool dry(vec4 c) { return c.z > 254.5 || c.z > 0.5 && abs(c.z - uRain[2].x) < 0.5; } // indoors with the roof lifted off, or a ruin
+void main() {
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = aQ; vK = vec4(0.0); vC = vec3(0.0);
+  uint id = uint(gl_InstanceID);
+  vec4 own = dice(id, 77u);
+  // A quarter are fat drops, near enough to see one by one; the rest are the grey of the rain behind them.
+  float fat = step(0.75, own.x), storm = uRain[0].y, speed = uRain[2].z * (0.85 + 0.3 * own.y) * mix(0.9, 1.1, fat), top = uRain[2].y;
+  float fall = top / speed, rest = 0.34, turn = uEye.w / (fall + rest) + own.z, t = fract(turn) * (fall + rest);
+  vec4 h = dice(id, uint(floor(turn)));
+  // Where it lands: a spot in the world, not on the screen, so walking does not drag the rain along.
+  vec2 at = uRain[1].xy + uRain[1].zw * (fract(h.xy - uRain[1].xy / uRain[1].zw) - 0.5);
+  vec2 spot = vec2(at.x * uTurn.y + at.y * uTurn.x, at.y * uTurn.y - at.x * uTurn.x);
+  vec4 c = under(spot);
+  if (dry(c)) return;
+  float floor_ = (c.x * 256.0 + c.y) / 65535.0 * 100.0 - 40.0;
+  // Gusts come over in sheets.
+  vec2 w = spot - vec2(1.0, 0.3) * uEye.w * (3.0 + storm * 8.0);
+  float sheet = 0.5 + 0.5 * sin(w.x * 0.33 + sin(w.y * 0.21) * 1.7) * sin(w.y * 0.27 - w.x * 0.11);
+  float a = mix(1.0, 0.35 + 1.1 * sheet, 0.35 + storm * 0.55);
+  vec3 p = vec3(spot.x, floor_, spot.y), amb = uSky.rgb * 0.62 + uSunCol.rgb * 0.30 + 0.10;
+  vec3 r = vec3(uTurn.y, 0.0, -uTurn.x);
+  if (t < fall) {
+    vec3 way = vec3(-uRain[0].z, 1.0, -uRain[0].w); // up the streak, against the wind
+    float y = top - t * speed, len = min(speed * mix(0.050, 0.062, fat), top - y);
+    vec3 low = p + way * y;
+    if (dry(under(low.xz)) && low.y < floor_ + 4.0) return;
+    vec3 v = uEye.xyz - low;
+    // From indoors, rain in front of the house would seem to fall in the room.
+    if (uRain[2].x > 0.5) { vec3 g = low - v * (low.y - uMe.y) / v.y; if (dry(under(g.xz))) return; }
+    float px = length(v) * uPixel, wide = mix(0.006, 0.010, fat), thick = max(wide, px * 0.75);
+    vec3 e = normalize(cross(way, v));
+    gl_Position = uView * vec4(low + way * len * (aQ.y * 0.5 + 0.5) + e * aQ.x * thick, 1.0);
+    vK = vec4(0.0, 0.0, 0.0, a * mix(0.22, 0.50, fat) * pow(wide / thick, 0.6)); vC = amb * vec3(0.86, 0.96, 1.06);
+  } else {
+    float k = (t - fall) / rest, pool = step(100.0, c.w) * step(c.w, 200.0), tin = step(200.0, c.w);
+    // The mist of drops too small to follow leaves only some splashes, or the ground boils.
+    if (fat < 0.5 && h.z > 0.3) return;
+    float size = mix(0.15, 0.24, fat) * mix(1.0, 1.5, pool) * (0.8 + 0.4 * h.w);
+    vec3 v = normalize(uEye.xyz - p), u = cross(v, r);
+    gl_Position = uView * vec4(p + v * 0.16 + (r * aQ.x + u * aQ.y) * size, 1.0);
+    vK = vec4(1.0 + pool + tin * 2.0, k, h.w * 6.28, a * mix(0.55, 0.85, fat)); vC = amb * vec3(0.92, 0.99, 1.05);
+  }
+}`,
+  fs: HEAD + FRAME + `
+in vec2 vQ; flat in vec4 vK; flat in vec3 vC; out vec4 o;
+void main() {
+  float a, k = vK.y;
+  if (vK.x < 0.5) { float s = vQ.y * 0.5 + 0.5; a = (1.0 - vQ.x * vQ.x) * smoothstep(0.0, 0.06, s) * pow(1.0 - s, 0.7); }
+  else {
+    // Beads thrown up in a crown, over a faint ring lying on the ground. Water has two clear rings instead; a roof only beads.
+    float r = length(vec2(vQ.x, vQ.y / uTiltK.x)), ring = 0.0;
+    if (vK.x < 1.5) ring = smoothstep(0.16, 0.0, abs(r - 0.10 - 0.55 * sqrt(k))) * (1.0 - k) * (1.0 - k) * 0.42;
+    else if (vK.x < 2.5) ring = (smoothstep(0.10, 0.0, abs(r - 0.10 - 0.78 * sqrt(k))) * 0.8 + smoothstep(0.10, 0.0, abs(r - 0.62 * k)) * 0.5) * (1.0 - k);
+    float beads = 0.0;
+    if (vK.x < 1.5 || vK.x > 2.5) for (int i = 0; i < 5; i++) {
+      float t = vK.z + float(i) * 1.2566, up = 0.7 + 0.6 * fract(vK.z * 3.7 + float(i) * 0.37);
+      vec2 q = vec2(cos(t) * 0.85 * k, sin(t) * 0.45 * k + up * 2.2 * k * (0.85 - k)), way = normalize(vec2(cos(t) * 0.85, sin(t) * 0.45 + up * 2.2 * (0.85 - 2.0 * k))), d = vQ - q;
+      float along = dot(d, way), off = dot(d, vec2(-way.y, way.x));
+      beads = max(beads, smoothstep(1.0, 0.3, length(vec2(along / 0.20, off / 0.075))));
+    }
+    a = max(ring, beads * (1.0 - k * k * k));
+  }
+  a *= vK.w;
+  if (a < 0.004) discard;
+  o = vec4(vC * a, a * 0.55); // half light laid on top, half cover, so it shows on pale sand and on dark leaves alike
 }`,
 };
 

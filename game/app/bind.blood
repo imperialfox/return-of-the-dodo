@@ -54,6 +54,7 @@ pub fn Settings.mend(mut s: Settings) {
     s.music = sim.sat(s.music)
     s.ambience = sim.sat(s.ambience)
     s.shake = sim.sat(s.shake)
+    s.rumble = sim.sat(s.rumble)
     s.assist = sim.sat(s.assist)
     s.size = sim.sat(s.size)
     s.stick = sim.sat(s.stick)
@@ -182,7 +183,9 @@ pub fn App.keys_panel(mut a: App) {
     if pads {
         a.set.stick = a.ui.slider(1090, rect(b.x, b.y, b.w, sh - 3.0), "Aiming speed", a.set.stick)
         a.set.zone = a.ui.slider(1091, rect(b.x, b.y + sh, b.w, sh - 3.0), "Dead zone (raise it if the aim drifts)", a.set.zone)
-        a.set.assist = a.ui.slider(1092, rect(b.x, b.y + sh * 2.0, b.w, sh - 3.0), "Aim assist", a.set.assist)
+        let half = b.w * 0.5 - 4.0
+        a.set.assist = a.ui.slider(1092, rect(b.x, b.y + sh * 2.0, half, sh - 3.0), "Aim assist", a.set.assist)
+        a.set.rumble = a.ui.slider(1094, rect(b.x + half + 8.0, b.y + sh * 2.0, half, sh - 3.0), "Rumble", a.set.rumble)
         a.set.seek = a.ui.choice(1093, rect(b.x, b.y + sh * 3.0, b.w, sh - 3.0), "Holding ${a.button_for(6)} aims at the nearest enemy (not with PvP on)", ["Off", "On"], if a.set.seek { 1 } else { 0 }) == 1
     }
     let top = b.y + sh * 4.0
@@ -205,7 +208,7 @@ pub fn App.keys_panel(mut a: App) {
     let y = b.y + b.h - foot
     a.ui.text(BODY, if small { 13.0 } else { 15.0 }, b.x + 4.0, y + foot * 0.5, if a.catching != 0 { if pads { "Menu leaves it as it was." } else { "Esc leaves it as it was." } } else { "Pick a row, then press what you want there. Two that clash trade places." }, DIM, 1.0, .Left)
     if a.ui.button(1099, rect(b.x + b.w - 200.0, y, 200.0, foot), "As they were", INK2, true) {
-        if pads { a.set.buttons = home_buttons(); a.set.stick = 0.5; a.set.zone = 0.4; a.set.assist = 0.7; a.set.seek = true } else { a.set.keys = home_keys() }
+        if pads { a.set.buttons = home_buttons(); a.set.stick = 0.5; a.set.zone = 0.4; a.set.assist = 0.7; a.set.seek = true; a.set.rumble = 0.8 } else { a.set.keys = home_keys() }
         a.asks |= 2
     }
 }

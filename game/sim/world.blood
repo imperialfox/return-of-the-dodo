@@ -25,7 +25,7 @@ pub enum PropKind {
     Palm, Tree, Ebony, Filao, Bush, Fern, Rock, Basalt, Cane, Crate, CrateStack, Barrel, Sandbag, Fence,
     CartWreck, Boat, Lamp, Sign, Table, Bed, Shelf, Crusher, Vat, Chimney, Locker, Strongbox, Drawer,
     Workbench, Chest, Bell, Jetty, Pirogue, Culvert, Rug, Stove, Traveller, Stump, Barrier, Tent, Flag,
-    NestBed, Cart, Counter, Board, Hatch, Cabinet, Remains, Bridge, Logs, Mast, Wreck,
+    NestBed, Cart, Counter, Board, Hatch, Cabinet, Remains, Bridge, Logs, Mast, Wreck, Flume,
 }
 
 @derive(Copy)
@@ -78,11 +78,11 @@ pub struct Spot { pub kind: u32, pub x: f32, pub z: f32, pub yaw: f32, pub tier:
 @derive(Copy)
 pub struct Post { pub x: f32, pub z: f32, pub r: f32, pub mix: u32, pub n: u32, pub chance: f32 }
 
-/// `kind`: 0 ring the bell and wait, 1 light loads only, 2 costs rupees. What each one is called depends on the place: see `Region`.
+/// `kind`: 0 ring the bell and wait, 1 light loads only, 2 costs rupees, 3 wants an engine started first. What each one is called depends on the place: see `Region`.
 @derive(Copy)
 pub struct Exit { pub kind: u32, pub x: f32, pub z: f32, pub r: f32 }
 
-/// `kind`: 0 chest, 1 trader, 2 workbench, 3 quest board, 4 hatch, 5 nest, 6 the ship.
+/// `kind`: 0 chest, 1 trader, 2 workbench, 3 quest board, 4 hatch, 5 nest, 6 the ship, 7 the looking-glass.
 @derive(Copy)
 pub struct Station { pub kind: u32, pub x: f32, pub z: f32 }
 
@@ -102,6 +102,9 @@ pub struct World {
     /// Doors that start locked, and the containers behind them. A vault's `tier` is the number of its door.
     pub doors: Vec<Door>
     pub vaults: Vec<Spot>
+    /// Barrels of powder, and where to stand to start an engine; see kegs.blood and works.blood.
+    pub kegs: Vec<Keg>
+    pub engines: Vec<P2>
     pub starts: Vec<P2>
     pub jetty: Rect
     /// More places to walk above water.
@@ -115,7 +118,7 @@ pub struct World {
 pub fn blank(map: u32) -> World {
     World {
         map, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
-        exits: [], stations: [], doors: [], vaults: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
+        exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
         nav: [], head: [], refs: [],
     }
 }
@@ -529,6 +532,12 @@ pub fn World.square(mut w: World, kind: PropKind, x: f32, z: f32, quarter: u32, 
     if quarter % 2 == 0 { w.box(x, z, long, deep, h) } else { w.box(x, z, deep, long, h) }
 }
 
+/// An engine to start, front towards +z. `x, z` is where to stand; the thing itself is a step to the north.
+pub fn World.engine(mut w: World, x: f32, z: f32) {
+    w.engines.push(p2(x, z))
+    w.box(x, z - 1.4, 1.75, 0.75, 1.6)
+}
+
 /// A container behind the last door built.
 pub fn World.vault(mut w: World, kind: u32, x: f32, z: f32) {
     w.spot(kind, x, z, 0, w.doors.len().to_u32() - 1)
@@ -655,6 +664,13 @@ pub fn island() -> World {
     w.vault(3, 47.0, 5.7)
     w.vault(4, 49.0, 5.6)
     w.put(.Rug, 47.0, 7.2, 0.0, 1.0)
+    // The strongroom has no keyhole. The engine beside the mill opens its door.
+    w.house(47.0, -32.6, 2.8, 1, "######", "##DD##", "####", "####")
+    w.door(50.0, 0)
+    w.vault(3, 48.2, -31.9)
+    w.vault(1, 50.0, -32.0)
+    w.vault(3, 51.8, -31.9)
+    w.engine(48.4, -44.6)
 
     w.zone_add("Trou Rouille", -18.0, 23.0, 22.0, 50.0)
     w.zone_add("The Checkpoint", -10.0, -12.0, 14.0, 7.0)
@@ -708,7 +724,7 @@ pub fn island() -> World {
     w.square(.Table, 7.4, -3.4, 0, 0.7, 0.45, 0.75)
     w.spot(0, -8.4, -6.8, 0, 1)
     w.round(.Lamp, 4.2, -1.6, 0.0, 1.0, 0.12, 3.0)
-    w.round(.Barrel, 11.0, -6.6, 0.0, 1.0, 0.38, 0.95)
+    w.keg(11.0, -6.6)
     w.round(.Barrel, 11.2, -5.7, 0.0, 1.0, 0.38, 0.95)
 
     // Depot interior: rows of crates make aisles.
@@ -757,7 +773,12 @@ pub fn island() -> World {
     w.square(.Sandbag, 36.6, -23.4, 0, 1.2, 0.4, 0.9)
     w.round(.Lamp, 27.6, -28.6, 0.0, 1.0, 0.12, 3.0)
     w.square(.CrateStack, 17.6, -33.0, 0, 0.6, 0.6, 1.6)
-    w.round(.Barrel, 18.2, -44.0, 0.0, 1.0, 0.38, 0.95)
+    w.keg(18.2, -44.0)
+    w.keg(38.3, -23.4)
+    w.keg(41.2, -42.6)
+    w.keg(-2.7, 4.6)
+    w.keg(-34.8, -26.4)
+    w.keg(-29.2, -36.2)
 
     // The overseer's house.
     w.square(.Bed, 49.4, 21.6, 1, 0.9, 0.6, 0.5)
@@ -882,6 +903,9 @@ pub fn World.near_solid(w: World, x: f32, z: f32, gap: f32) -> bool {
     false
 }
 
+/// Where the looking-glass stands in the Nest, its back to the west wall.
+pub const GLASS: (f32, f32) = (-8.6, -2.6)
+
 /// The Nest: a lime-kiln cellar under the swamp, home to the officially extinct.
 pub fn nest() -> World {
     let w = blank(1)
@@ -906,6 +930,9 @@ pub fn nest() -> World {
     // The ship, where she came through the roof. What has been mended is drawn over her by `Scene.residents`.
     w.square(.Wreck, 6.2, 3.7, 0, 1.75, 0.85, 1.4)
     w.stations.push(Station { kind: 6, x: 6.2, z: 2.2 })
+    // The looking-glass, between the stove and the stash. It is drawn by `Scene.residents`.
+    w.box(GLASS.0, GLASS.1, 0.16, 0.42, 1.7)
+    w.stations.push(Station { kind: 7, x: GLASS.0 + 0.95, z: GLASS.1 })
     // A second nest, made up and empty until the first launch.
     w.round(.NestBed, -3.9, 3.8, 0.8, 0.82, 0.68, 0.35)
     // And a third, by the hatch, for whoever comes after.
@@ -936,7 +963,7 @@ pub fn lab() -> World {
     w.square(.CrateStack, 9.6, 2.6, 0, 0.6, 0.6, 1.6)
     w.square(.Shelf, -12.6, 5.0, 1, 1.6, 0.4, 1.9)
     w.round(.Barrel, -0.8, -1.0, 0.0, 1.0, 0.38, 0.95)
-    w.round(.Barrel, 10.4, 6.8, 0.7, 1.0, 0.38, 0.95)
+    w.keg(10.4, 6.8)
     w.round(.Barrel, 11.2, 7.2, 1.9, 1.0, 0.38, 0.95)
     w.round(.Lamp, -8.0, 7.6, 0.0, 1.0, 0.12, 3.0)
     w.round(.Lamp, 7.6, -0.6, 0.0, 1.0, 0.12, 3.0)

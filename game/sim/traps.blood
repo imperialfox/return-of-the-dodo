@@ -1,0 +1,177 @@
+/// Boobytraps: a rope across the way with something breakable on the end of it.
+///
+/// A dodo lays one with a rope and anything it could throw. The first of the staff to walk into the rope brings it down.
+/// It minds nobody it belongs to, but it does not know a friend from a clerk when the trip lets friends fight.
+namespace sim
+
+@derive(Copy, std.Json)
+pub struct Trap {
+    /// `POWDER`, `PEPPER` or `FLAME`.
+    pub what: u32
+    /// Where the pot stands.
+    pub x: f32, pub z: f32
+    /// The two ends of the rope.
+    pub ax: f32, pub az: f32, pub bx: f32, pub bz: f32
+    /// Below 0 as a `Pot`: always a dodo.
+    pub owner: i32
+}
+
+pub const LAY_TIME: f32 = 1.5
+/// How many one dodo can have out at once.
+pub const TRAPS: u64 = 4
+/// How far the rope goes to each side, and the least it needs in all.
+const ROPE: f32 = 1.4
+const ROPE_LEAST: f32 = 0.9
+const TWANG_FUSE: f32 = 0.3
+
+/// Can whoever is sitting lay this pot now? Answers what is wrong, or nothing.
+pub fn Sim.lay_snag(s: Sim, id: u32) -> str {
+    if !is_pot(id) || bag_count(s.pro.pack, id) == 0 { return "Nothing to put on the end of it." }
+    if bag_count(s.pro.pack, X_ROPE) == 0 { return "A boobytrap wants a rope." }
+    if s.traps_of(s.mark()) >= TRAPS { return "That is as many traps as one dodo can remember." }
+    let (a, b) = s.rope_line()
+    if dist(a.x, a.z, b.x, b.z) < ROPE_LEAST { return "No room to stretch a rope here." }
+    ""
+}
+
+priv fn Sim.traps_of(s: Sim, owner: i32) -> u64 {
+    let n: u64 = 0
+    for q in s.traps { if q.owner == owner { n += 1 } }
+    n
+}
+
+/// Where the rope would go: across the way the dodo is facing, a step ahead, from wall to wall if they are near enough.
+/// Close to a doorway it goes into the doorway, which is the narrowest place within reach.
+pub fn Sim.rope_line(s: Sim) -> (P2, P2) {
+    let (fx, fz) = (s.me.yaw.sin(), s.me.yaw.cos())
+    let most = maxf(minf(s.world.ray(s.me.x, s.me.z, fx, fz, 1.2, 0.0, 0.0) - 0.3, 0.9), 0.0)
+    let best = s.stretch(minf(most, 0.6))
+    let wide = dist(best.0.x, best.0.z, best.1.x, best.1.z)
+    for k in 0..=6u32 {
+        let on = k.to_f32() * 0.15
+        if on > most { break }
+        let q = s.stretch(on)
+        let w = dist(q.0.x, q.0.z, q.1.x, q.1.z)
+        if w < wide - 0.1 && w >= ROPE_LEAST { best = q; wide = w }
+    }
+    best
+}
+
+/// The rope this far ahead.
+priv fn Sim.stretch(s: Sim, on: f32) -> (P2, P2) {
+    let (fx, fz) = (s.me.yaw.sin(), s.me.yaw.cos())
+    let (x, z) = (s.me.x + fx * on, s.me.z + fz * on)
+    let left = s.world.ray(x, z, fz, -fx, ROPE, 0.0, 0.0)
+    let right = s.world.ray(x, z, -fz, fx, ROPE, 0.0, 0.0)
+    (p2(x + fz * left, z - fx * left), p2(x - fz * right, z + fx * right))
+}
+
+/// Begin. It takes a moment, as a bandage does, and is broken off by the same things.
+pub fn Sim.lay_trap(mut s: Sim, id: u32) {
+    if s.phase != .Raid || s.me.dodge > 0.0 || s.me.heal > 0.0 { return }
+    let why = s.lay_snag(id)
+    if why.len() > 0 { s.say(why); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
+    s.toss = 0.0
+    s.me.heal_id = id
+    s.me.heal = LAY_TIME
+    s.me.reload = 0.0
+    s.me.burst = 0
+    s.emit(.Lay, s.me.x, s.me.z, 0.0, 0.0)
+}
+
+/// With a throw wound up, the control for picking things up ties the pot to a rope instead, and does nothing else.
+pub fn Sim.roping(s: Sim, want: Intent) -> bool { want.toss && (s.toss > 0.0 || s.me.laying()) }
+
+/// Is this dodo tying a rope just now? The same clock as mending, because nobody can do both.
+pub fn Player.laying(p: Player) -> bool { p.heal > 0.0 && is_pot(p.heal_id) }
+
+/// The knot is tied.
+pub fn Sim.laid(mut s: Sim, id: u32) {
+    let why = s.lay_snag(id)
+    if why.len() > 0 { s.say(why); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
+    let (a, b) = s.rope_line()
+    let _ = bag_take(mut s.pro.pack, X_ROPE, 1)
+    let _ = bag_take(mut s.pro.pack, id, 1)
+    let l = dist(a.x, a.z, b.x, b.z)
+    let k = 0.24 / l
+    s.traps.push(Trap { what: id - B_POWDER, x: mix(a.x, b.x, k), z: mix(a.z, b.z, k), ax: a.x, az: a.z, bx: b.x, bz: b.z, owner: s.mark() })
+    s.emit(.Lay, s.me.x, s.me.z, 1.0, 0.0)
+    s.noise(s.me.x, s.me.z, 4.0, true)
+    s.dirty = true
+}
+
+/// Take one up again: the rope and the pot go back in the pockets.
+pub fn Sim.lift_trap(mut s: Sim, i: u64) {
+    if i >= s.traps.len() { return }
+    let q = s.traps[i]
+    let kept = s.pro.pack.clone()
+    let rest = bag_add(s.defs, mut s.pro.pack, item(X_ROPE, 1))
+    let more = bag_add(s.defs, mut s.pro.pack, item(B_POWDER + q.what, 1))
+    if rest.id != 0 && rest.n > 0 || more.id != 0 && more.n > 0 {
+        s.pro.pack = kept
+        s.say("Your pockets are full.")
+        s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
+        return
+    }
+    s.drop_trap(i)
+    s.emit(.Take, s.me.x, s.me.z, X_ROPE.to_f32(), 0.0)
+}
+
+/// Gone from the list. The others move up, so nobody may go on pointing at one by its number.
+priv fn Sim.drop_trap(mut s: Sim, i: u64) {
+    let last = s.traps.len() - 1
+    s.traps[i] = s.traps[last]
+    s.traps.truncate(last)
+    if s.focus == .Trap { s.focus = .None }
+    for k in 0..s.seats.len() { if s.seats[k].focus == .Trap { s.seats[k].focus = .None } }
+}
+
+/// The rope goes, and the pot with it.
+priv fn Sim.spring(mut s: Sim, i: u64, fuse: f32) {
+    let q = s.traps[i]
+    s.drop_trap(i)
+    s.emit(.Twang, q.x, q.z, q.what.to_f32(), 0.0)
+    // Powder burns down where it stands. The other two are pulled over, and break on the next tick.
+    s.pots.push(Pot { what: q.what, x: q.x, z: q.z, y: 0.0, vx: 0.0, vz: 0.0, vy: 0.0, fuse, long: fuse, owner: q.owner, down: q.what == POWDER, tx: q.x, tz: q.z })
+    s.noise(q.x, q.z, 8.0, false)
+}
+
+/// A blast brings down any trap beside it.
+pub fn Sim.jolt_traps(mut s: Sim, x: f32, z: f32) {
+    let i: u64 = 0
+    while i < s.traps.len() {
+        if dist(x, z, s.traps[i].x, s.traps[i].z) < BLAST_R && s.world.sees(x, z, s.traps[i].x, s.traps[i].z) { s.spring(i, 0.2) } else { i += 1 }
+    }
+}
+
+/// Has anyone walked into a rope?
+pub fn Sim.traps_tick(mut s: Sim) {
+    let i: u64 = 0
+    while i < s.traps.len() {
+        if s.tripped(s.traps[i]) { s.spring(i, TWANG_FUSE) } else { i += 1 }
+    }
+}
+
+priv fn Sim.tripped(s: Sim, q: Trap) -> bool {
+    let line = Road { ax: q.ax, az: q.az, bx: q.bx, bz: q.bz, w: 0.0 }
+    for m in s.mobs { if m.mood != .Dead && seg_dist(line, m.x, m.z) < 0.28 { return true } }
+    // A dodo that goes carefully steps over it. A careful friend is a friend still.
+    for i in 0..(if s.pvp { s.seats.len() } else { 0u64 }) {
+        if !s.up(i) || q.owner == -1 - i.to_i32() { continue }
+        let p = s.spot(i)
+        if seg_dist(line, p.x, p.z) < 0.28 && !(if i == s.at { s.me.sneak } else { s.seats[i].me.sneak }) { return true }
+    }
+    false
+}
+
+/// The nearest trap that could be taken up from here, if it is nearer than `best`.
+pub fn Sim.trap_near(s: Sim, best: f32) -> (f32, i32) {
+    let near = best
+    let who: i32 = -1
+    for i in 0..s.traps.len() {
+        let q = s.traps[i]
+        let d = seg_dist(Road { ax: q.ax, az: q.az, bx: q.bx, bz: q.bz, w: 0.0 }, s.me.x, s.me.z)
+        if d < minf(near, 1.0) && s.world.touches(s.me.x, s.me.z, q.x, q.z) { near = d; who = i.to_i32() }
+    }
+    (near, who)
+}

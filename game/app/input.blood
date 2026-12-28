@@ -542,9 +542,10 @@ priv fn Pad.lob(mut p: Pad, s: sim.Sim, mut w: sim.Intent, dx: f32, dy: f32) {
     let best = sim.TOSS_FAR
     w.ax = s.me.x + p.face.sin() * 7.0
     w.az = s.me.z + p.face.cos() * 7.0
-    for m in s.mobs {
+    for i in 0..s.mobs.len() {
+        let m = s.mobs[i]
         let d = sim.dist(m.x, m.z, s.me.x, s.me.z)
-        if m.mood != .Dead && m.shown > 0.5 && d < best && d > 3.0 { best = d; w.ax = m.x; w.az = m.z }
+        if s.fair(i) && d < best && d > 3.0 { best = d; w.ax = m.x; w.az = m.z }
     }
     if best < sim.TOSS_FAR { p.face = sim.yaw_of(w.ax - s.me.x, w.az - s.me.z) }
 }
@@ -639,7 +640,7 @@ pub fn Pad.steer(mut p: Pad, s: sim.Sim, c: art.Scene, help: f32, seek: bool, sp
         far = sim.dist(s.mobs[q.lock.to_u64()].x, s.mobs[q.lock.to_u64()].z, s.me.x, s.me.z)
     } else if help > 0.0 && (on || firing || q.idle < 0.4) {
         for i in 0..s.mobs.len() {
-            if s.mobs[i].mood == .Dead || s.mobs[i].shown < 0.5 { continue }
+            if !s.fair(i) { continue }
             let d = sim.dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
             if d > 24.0 || d < 0.5 { continue }
             let e = sim.wrap_pi(q.yaw - ahead(s, i, fast))

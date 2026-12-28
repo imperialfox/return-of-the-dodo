@@ -47,6 +47,20 @@ A melee weapon has a place of its own, so it never costs you a gun. The Peck key
 
 Each trip has two to four of these lying about in boxes. With friends, they hurt each other only when PvP is on.
 
+## Powder barrels
+<!-- also: explosive barrel exploding barrels red explode explosion keg kegs blow up shoot tnt -->
+
+A red barrel with a pale band is full of powder. Shoot it and it hisses for 0.6 seconds, then goes off like a [powder tin](items.md), hurting everyone within 4.2 metres, you included. Fire lights one too, and so does any blast, so barrels standing together go one after another. A barrel you are leaning on is safe from your own shots, though not from theirs. Plain brown barrels are only barrels. Staff do not know the difference, so let them come and stand beside a red one.
+
+## Boobytraps
+<!-- also: boobytrap booby trap tripwire trip wire mine trap traps lay rope snare claymore -->
+
+A rope and something to throw make a boobytrap. Wind up a throw and press Use, or choose a powder tin, a chilli jar or a burning bottle in your pockets and press Lay. Stand still for 1.5 seconds; a dodge, a shot or a hard hit stops it, and nothing is lost.
+
+The rope goes across the way you are facing, from wall to wall in a doorway. The first of the staff to walk into it gets whatever is on the end. [Trackers](company.md) follow where you have walked, so one across your own trail is meant for them. You may walk over your own as often as you like, and take it up again to get both things back. You can have four out at once. A blast nearby sets them off.
+
+Friends cannot trip on yours, unless PvP is on. Then anyone may, and yours are hard to see from further than 5 metres. Creeping steps over a rope.
+
 ## Health and bleeding
 <!-- also: heal hp life hurt wound blood mend cure injured dying restore recover -->
 

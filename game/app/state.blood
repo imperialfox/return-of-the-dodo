@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift, Glass }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -58,9 +58,25 @@ pub struct Settings {
     pub bar: Vec<u32>
     /// Controller: does the steady button turn to the nearest animal in view? See `Stick.hold`.
     pub seek: bool
+    /// How hard the controller shakes; 0 is not at all.
+    pub rumble: f32
 }
 
-pub fn default_settings() -> Settings { Settings { best: [0, 0], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true } }
+pub fn default_settings() -> Settings { Settings { best: [0, 0], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8 } }
+
+/// How each gun kicks in the hand, in the order of `sim.GUNS`: milliseconds, then the heavy motor, the light one and the right trigger, from 0 to 1.
+/// Motors take about 40 ms to get going, so anything shorter is hardly felt.
+priv const JOLTS: [(f32, f32, f32, f32); 6] = [(75.0, 0.40, 0.65, 0.55), (60.0, 0.30, 0.50, 0.40), (170.0, 1.0, 0.75, 1.0), (80.0, 0.60, 0.55, 0.60), (210.0, 1.0, 0.85, 1.0), (150.0, 0.90, 0.75, 0.90)]
+
+/// One shot, from the event's own number: whole for the gun, and a half more with a corn cob on the end, which softens it.
+pub fn kick_of(shot: f32, rumble: f32) -> u32 {
+    let k = sim.sat(rumble) * 1.25 * (if shot - shot.floor() > 0.25 { 0.7 } else { 1.0 })
+    if k <= 0.0 { return 0 }
+    let q = JOLTS[(shot.to_u64() + 5) % 6]
+    let part = q.0.to_u32()
+    for (v, by) in [(q.1, 8u32), (q.2, 16), (q.3, 24)] { part |= (sim.sat(v * k) * 255.0).to_u32() << by }
+    part
+}
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -70,7 +86,7 @@ pub struct Ping { pub x: f32, pub z: f32, pub t: f32, pub kind: u32 }
 
 /// A number rising off something that was hit.
 @derive(Copy)
-pub struct Tick { pub x: f32, pub z: f32, pub n: f32, pub t: f32, pub crit: bool }
+pub struct Tick { pub x: f32, pub z: f32, pub n: f32, pub t: f32, pub crit: bool, pub luck: bool }
 
 @derive(Copy)
 pub struct Pick { pub on: bool, pub area: sim.Area, pub i: u64 }
@@ -129,12 +145,17 @@ pub struct App {
     pub hit_kind: u32
     pub hp_lag: f32
     pub gun_t: f32
+    /// Seconds to the next far thunder, and from its flicker to its sound.
+    pub far_t: f32
+    pub far_in: f32
     /// Sound cues for the host: kind, gain, pan, and two details.
     pub sounds: Vec<f32>
     pub air: Vec<f32>
     /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking, 512 keep a report, 32768 stay with the others in the Nest, 1024 list what is on the shelf, 2048 do what was asked there (`App.errand`).
     pub asks: u32
     pub buzz: u32
+    /// What a shot feels like in a controller: four bytes for how long in milliseconds, the heavy motor, the light one and the trigger. See `kick_of`.
+    pub kick: u32
     pub save_t: f32
     /// Seconds until a new zoom is written down.
     pub zoom_t: f32
@@ -148,6 +169,9 @@ pub struct App {
     pub record_shift: bool
     /// A night to go back to, as a still: what is written down of the one going on, or what was left of one when the page shut. See `App.keep_night`.
     pub night: Night
+    /// Which shift was last announced, and for how many seconds it has been up.
+    pub cried: u32
+    pub cried_t: f32
     /// The panel the test room was opened from.
     pub lab_from: Screen
     /// The item last chosen in the spawn menu.
@@ -203,8 +227,8 @@ pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false,
-        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0, zoom_t: 0.0,
-        danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
+        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], asks: 0, buzz: 0, kick: 0, save_t: 0.0, zoom_t: 0.0,
+        danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
 }
@@ -234,7 +258,7 @@ pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings ||
 pub fn App.live(a: App) -> bool { !a.watching() && (a.screen == .Bag && (a.sim.phase == .Raid || a.sim.phase == .Base && a.ui.dev != .Touch) || a.screen == .Map && a.sim.phase == .Raid) }
 
 /// The counters in the Nest: panels in pieces, with whoever keeps them in between.
-pub fn App.stalled(a: App) -> bool { a.screen == .Trade || a.screen == .Bench || a.screen == .Board || a.screen == .Hatch || a.screen == .Ship }
+pub fn App.stalled(a: App) -> bool { a.screen == .Trade || a.screen == .Bench || a.screen == .Board || a.screen == .Hatch || a.screen == .Ship || a.screen == .Glass }
 
 pub fn App.open(mut a: App, s: Screen) {
     let walking = a.screen == .Play || a.live()
@@ -291,6 +315,8 @@ priv const ASIDE: f32 = 1.75
 /// How much further back the camera goes at most, and how much nearer. Further out than this, animals are hard to make out.
 pub const WIDEST: f32 = 1.3
 pub const NEAREST: f32 = 0.78
+/// And how near it comes to a dodo at the looking-glass.
+priv const CLOSE: f32 = 0.27
 
 /// Follow the player's zoom. True once it has settled, when it is time to remember it.
 priv fn App.zooming(mut a: App, dt: f32) -> bool {
@@ -298,7 +324,7 @@ priv fn App.zooming(mut a: App, dt: f32) -> bool {
         let to = sim.clampf(a.set.zoom + a.pad.zoom_by, -1.0, 1.0)
         if to != a.set.zoom { a.set.zoom = to; a.zoom_t = 0.6 }
     }
-    let z = if a.screen == .Title || a.screen == .Story { 0.0 } else { a.set.zoom }
+    let z = if a.screen == .Title || a.screen == .Story || a.screen == .Glass { 0.0 } else { a.set.zoom }
     a.scene.wide = sim.mix(a.scene.wide, if z > 0.0 { sim.mix(1.0, WIDEST, z) } else { sim.mix(1.0, NEAREST, 0.0 - z) }, sim.ease(12.0, dt))
     if a.zoom_t <= 0.0 { return false }
     a.zoom_t -= dt
@@ -310,6 +336,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.sounds.clear()
     a.asks = 0
     a.buzz = 0
+    a.kick = 0
     a.ui.begin(f[0], f[1], f[2], f[3], f[4], f[5], 0.8 + a.set.size * 0.4, dt)
     a.ui.eyes = a.set.eyes
     a.ui.big = a.set.print == 1
@@ -390,12 +417,15 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if a.screen == .Bag && a.sim.phase == .Raid && a.sim.open < 0 && a.tab == 9 { a.open(.Play) }
     if a.screen == .Bag && a.sim.open >= 0 { a.tab = 9 }
 
-    let (lx, lz) = if a.watching() { (0.0f32, 0.0f32) } else if play { a.pad.lean(a.ui) } else if a.live() && a.sim.open >= 0 && (a.ui.small || a.ui.dev == .Touch) { (ASIDE, 0.0f32) } else if a.screen == .Title { (-1.15f32, -0.25f32) } else { (0.0f32, 0.0f32) }
+    let (lx, lz) = if a.watching() { (0.0f32, 0.0f32) } else if play { a.pad.lean(a.ui) } else if a.live() && a.sim.open >= 0 && (a.ui.small || a.ui.dev == .Touch) { (ASIDE, 0.0f32) } else if a.screen == .Title { (-1.15f32, -0.25f32) } else if a.screen == .Glass { (a.glass_lean(), 0.0f32) } else { (0.0f32, 0.0f32) }
     // The title sits close to the dodo and pulls back as play begins.
-    a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title || a.screen == .Story { 0.52 } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
+    a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title || a.screen == .Story { 0.52 } else if a.screen == .Glass { CLOSE } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
     if a.zooming(dt) { a.asks |= 2 }
     a.scene.strength = a.set.shake * 1.25
     a.scene.calm = a.set.calm == 1
+    a.scene.posing = a.screen == .Glass
+    a.scene.trying = a.line.to_u32()
+    a.scene.bare = a.tab == 0
     let drawn = if a.together() { a.lean() } else { [] }
     a.scene.build(mut a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt * a.haste() }, lx, lz)
 
@@ -403,7 +433,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     for i in 0..a.pings.len() { a.pings[i].t += dt }
     for i in 0..a.marks.len() { a.marks[i].t += dt }
     for i in 0..a.hurts.len() { a.hurts[i].t += dt }
-    a.hurts.retain({ q => q.t < 0.75 })
+    a.hurts.retain({ q => q.t < (if q.luck { 1.2 } else { 0.75 }) })
     a.toasts.retain({ t => t.t < 5.0 })
     a.pings.retain({ p => p.t < 1.3 })
     // Said again while it still stands, a thing keeps its place rather than piling up.
@@ -467,7 +497,7 @@ priv fn App.acted(mut a: App) {
     if a.sim.phase != .Base || a.sim.focus != .Station || a.screen != .Play { return }
     let k = a.sim.world.stations[a.sim.focus_i].kind
     if k >= sim.THEIRS { a.toasts.push(Toast { text: "That stash is ${a.name_of((k - sim.THEIRS).to_u64())}'s. Yours has your things in it.", t: 0.0 }); return }
-    if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); a.open(.Hatch) } else if k == 6 { a.open(.Ship) } else { a.open(.Nest) }
+    if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); a.open(.Hatch) } else if k == 6 { a.open(.Ship) } else if k == 7 { a.open(.Glass); a.line = a.sim.pro.dressed().to_u64() } else { a.open(.Nest) }
 }
 
 // ── sound and feedback ───────────────────────────────────────────────────────────────
@@ -476,13 +506,17 @@ pub fn App.cue(mut a: App, kind: f32, gain: f32, pan: f32, x: f32, y: f32) {
     if gain > 0.004 && a.sounds.len() < 200 { for v in [kind, gain, pan, x, y] { a.sounds.push(v) } }
 }
 
+/// Not something that happens in the rules, so it has a number of its own among the sounds.
+pub const FAR_THUNDER: f32 = 60.0
+
 pub fn number(e: sim.Ev) -> f32 {
     match e {
         .Shot => 0.0, .Dry => 1.0, .Impact => 2.0, .HitMob => 3.0, .Crit => 4.0, .Kill => 5.0, .Hurt => 6.0, .Step => 7.0, .Dodge => 8.0, .Reload => 9.0,
         .Loaded => 10.0, .Peck => 11.0, .PeckHit => 12.0, .Notice => 13.0, .Alert => 14.0, .Lost => 15.0, .Snort => 16.0, .Crash => 17.0, .Open => 18.0, .Reveal => 19.0,
         .Take => 20.0, .Equip => 21.0, .Heal => 22.0, .Healed => 23.0, .Bell => 24.0, .Boat => 25.0, .Extract => 26.0, .Death => 27.0, .Thunder => 28.0, .Coin => 29.0,
         .Deny => 30.0, .Quest => 31.0, .Build => 32.0, .Rustle => 33.0, .Swap => 34.0, .Drop => 35.0, .Laser => 36.0,
-        .Toss => 37.0, .Blast => 38.0, .Smash => 39.0, .Sneeze => 40.0, .Panic => 41.0, .Rocket => 42.0, .Swing => 44.0, .Whack => 45.0, .Mark => 47.0, .Twirl => 60.0,
+        .Toss => 37.0, .Blast => 38.0, .Smash => 39.0, .Sneeze => 40.0, .Panic => 41.0, .Rocket => 42.0, .Swing => 44.0, .Whack => 45.0, .Mark => 47.0,
+        .Lit => 50.0, .Lay => 51.0, .Twang => 52.0, .Engine => 53.0, .Twirl => 61.0,
     }
 }
 
@@ -499,7 +533,7 @@ pub fn App.hear(mut a: App) {
         // Rain and wind do to the dodo's ears what they do to the staff's: a sound seems nearer or further than it is.
         let d = (dx * dx + dz * dz).sqrt() / a.sim.carry(e.x, e.z, a.sim.me.x, a.sim.me.z)
         // Loud things carry; walls take the edge off.
-        let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic { 24.0 } else { 15.0 }
+        let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic || e.kind == .Twang || e.kind == .Lit { 24.0 } else if e.kind == .Engine { if e.a == 1.0 { 30.0 } else { 90.0 } } else { 15.0 }
         let gain = sim.sat(1.0 - d / carry)
         gain *= gain
         let walled = d > 1.0 && !a.sim.world.sees(a.sim.me.x, a.sim.me.z, e.x, e.z)
@@ -509,24 +543,25 @@ pub fn App.hear(mut a: App) {
         let (across, _down) = art.screen_way(a.scene.turn, dx, dz)
         a.cue(number(e.kind), gain, sim.clampf(across / 14.0, -0.85, 0.85), e.a, if e.kind == .Shot { if walled { 1.0 } else { d / carry } } else if mine && (e.kind == .Take || e.kind == .Kill) { a.in_a_row(e) } else { e.b })
         let foe = e.kind == .Step && e.a >= 10.0 || e.kind == .Shot && e.a >= 10.0 || e.kind == .Alert || e.kind == .Notice || e.kind == .Snort || e.kind == .Lost
-        if foe && d < (if e.kind == .Shot { 40.0 } else if e.kind == .Step { 10.0 } else { 20.0 }) && !a.sim.can_see(e.x, e.z) {
+        if foe && d < (if e.kind == .Shot { 40.0 } else if e.kind == .Step { 10.0 } else { 20.0 }) && !a.sim.can_see(e.x, e.z) && !(a.sim.is_horde() && a.scene.visible(e.x, e.z, 0.0)) {
             let k: u32 = if e.kind == .Step { 0 } else if e.kind == .Shot { 1 } else { 2 }
             let known = false
             for j in 0..a.pings.len() { if a.pings[j].kind == k && sim.dist(a.pings[j].x, a.pings[j].z, e.x, e.z) < 3.0 { a.pings[j].t = sim.minf(a.pings[j].t, 0.15); a.pings[j].x = e.x; a.pings[j].z = e.z; known = true } }
             if !known && a.pings.len() < 12 { a.pings.push(Ping { x: e.x, z: e.z, t: 0.0, kind: k }) }
         }
-        if mine && (e.kind == .HitMob || e.kind == .Crit) && a.sim.can_see(e.x, e.z) {
+        if mine && (e.kind == .HitMob || e.kind == .Crit) && a.sim.shows(e.x, e.z) {
+            let luck = e.kind == .Crit && e.b > 50.0
             // Pellets that land together add up to one number.
             let joined = false
-            for j in 0..a.hurts.len() { if !joined && a.hurts[j].t < 0.06 && sim.dist(a.hurts[j].x, a.hurts[j].z, e.x, e.z) < 1.0 { a.hurts[j].n += e.a; joined = true } }
-            if !joined && a.set.tally == 1 && a.hurts.len() < 24 { a.hurts.push(Tick { x: e.x, z: e.z, n: e.a, t: 0.0, crit: e.kind == .Crit }) }
+            for j in 0..a.hurts.len() { if !joined && !luck && !a.hurts[j].luck && a.hurts[j].t < 0.06 && sim.dist(a.hurts[j].x, a.hurts[j].z, e.x, e.z) < 1.0 { a.hurts[j].n += e.a; joined = true } }
+            if !joined && (a.set.tally == 1 || luck) && a.hurts.len() < 24 { a.hurts.push(Tick { x: e.x, z: e.z, n: e.a, t: 0.0, crit: e.kind == .Crit, luck }) }
         }
         match e.kind {
             .HitMob => if mine { a.hit_t = 0.2; a.hit_kind = 0 }
             .Crit => if mine { a.hit_t = 0.28; a.hit_kind = 1 }
             .Kill => if mine { a.hit_t = 0.4; a.hit_kind = 2; a.buzz = 30; a.count(false) }
             .Hurt => if mine { a.buzz = 40; a.danger = 1.0 }
-            .Shot => { a.danger = 1.0; if mine && e.a < 10.0 { a.gun_t = 0.0; a.count(true); if a.buzz < 12 { a.buzz = 12 } } }
+            .Shot => { a.danger = 1.0; if mine && e.a < 10.0 { a.gun_t = 0.0; a.count(true); a.kick = kick_of(e.a, a.set.rumble); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * JOLTS[(e.a.to_u64() + 5) % 6].1).to_u32() } }
             .Alert => { a.danger = 1.0 }
             .Blast => { a.danger = 1.0; if d < 14.0 { a.buzz = 90 } }
             .Death => if mine { a.buzz = 200 }
@@ -545,6 +580,24 @@ pub fn App.tune(a: App) -> u32 {
     else if a.danger > 0.3 { 3 } else if a.sim.storm() > 0.25 { 4 } else { 2 }
 }
 
+/// Thunder far out over the sea, while it showers and as the cyclone comes near. It is only for show, so its dice are the picture's own.
+/// A flicker in the sky comes first, and it holds its tongue in a fight: nobody should take it for a gun, or miss a step because of it.
+pub fn App.grumble(mut a: App, dt: f32) {
+    if a.paused() || a.sim.phase != .Raid || !a.sim.world.outdoors() { return }
+    if a.far_in > 0.0 {
+        a.far_in -= dt
+        if a.far_in <= 0.0 && a.danger < 0.25 { a.cue(FAR_THUNDER, a.scene.rng.range(0.6, 1.0), a.scene.rng.range(-0.7, 0.7), 0.0, 0.0) }
+        return
+    }
+    if a.sim.rain() < 0.25 && a.sim.t < sim.STORM_AT - 90.0 { return }
+    a.far_t -= dt
+    if a.far_t > 0.0 { return }
+    if a.danger > 0.1 { a.far_t = 5.0; return }
+    a.far_t = a.scene.rng.range(20.0, 42.0)
+    a.far_in = a.scene.rng.range(1.4, 3.0)
+    a.scene.light_flash = sim.maxf(a.scene.light_flash, a.scene.rng.range(0.10, 0.18))
+}
+
 priv fn App.breathe(mut a: App, dt: f32) {
     let raid = a.sim.world.outdoors()
     let s = a.sim.storm()
@@ -554,11 +607,13 @@ priv fn App.breathe(mut a: App, dt: f32) {
     for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].mood == .Combat || a.sim.mobs[i].mood == .Charge { fight = true } }
     a.danger = if fight { 1.0 } else { sim.maxf(a.danger - dt * 0.12, 0.0) }
     let low = if a.sim.phase == .Raid { sim.sat(1.0 - a.sim.me.hp / a.sim.max_hp() / 0.4) } else { 0.0 }
+    a.grumble(dt)
     a.air.clear()
     let still = if a.paused() { 0.35f32 } else { 1.0 }
     for v in [
         shore * inside * (0.5 + s * 0.5), (if raid { sim.maxf(0.22 + s * 0.78, a.sim.gale() * 0.75) } else { 0.03 }) * inside, s * inside, if raid { (1.0 - a.sim.rain()) * (1.0 - a.sim.mist() * 0.5) * (1.0 - a.danger * 0.6) * inside } else { 0.0 },
         if raid { 0.0 } else { 1.0 }, a.danger, low, still, a.set.sfx, a.set.music, a.set.ambience, if a.sim.world.in_cane(a.sim.me.x, a.sim.me.z) { 1.0 } else { 0.0 },
         if a.taped && a.set.guns == 0 { 1.0 } else { 0.0 }, if a.scored && a.set.tunes == 0 { a.tune().to_f32() } else { 0.0 }, a.sim.rain() * inside,
+        if inside < 1.0 { 1.0 } else { 0.0 }, a.sim.rained() * inside * (1.0 - a.danger) * (1.0 - shore * 0.6),
     ] { a.air.push(v) }
 }
