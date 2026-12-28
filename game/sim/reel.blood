@@ -39,9 +39,15 @@ priv fn before_melee(text: str) -> str {
     text.replace("\"foe_pot\":", "\"swing\":0,\"swings\":0,\"span\":0.0,\"land\":0.0,\"shoves\":[],\"foe_pot\":")
 }
 
+/// A still taken when a round stopped in the first body it met.
+priv fn before_lines(text: str) -> str {
+    if text.contains("\"through\":") { return text.clone() }
+    text.replace("\"over\":false}", "\"over\":false,\"through\":0,\"met\":0}").replace("\"over\":true}", "\"over\":true,\"through\":0,\"met\":0}")
+}
+
 /// The raid a still was taken of, or nothing if the text makes no sense.
 pub fn from_still(text: str) -> Option<Sim> {
-    let got = std.json.decode<Still>(before_melee(before_chores(before_loan(before_jobs(before_cover(before_proofs(before_food(text)))))))) catch { _ => return .None }
+    let got = std.json.decode<Still>(before_melee(before_chores(before_loan(before_jobs(before_cover(before_proofs(before_food(before_lines(text))))))))) catch { _ => return .None }
     if got.pro.worn.len() == 5 { got.pro.worn.push(EMPTY) }
     // Errands written since are not begun.
     if got.pro.errands.len() < ERRANDS { got.pro.more_errands() }

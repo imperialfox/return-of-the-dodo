@@ -218,7 +218,7 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let over = luck.chance(0.4)
     for _p in 0..g.pellets.to_u64() {
         let a = s.me.yaw + (luck.f() + luck.f() - 1.0) * sp
-        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over })
+        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over, through: g.bodies - 1, met: 0 })
     }
     let ease_k = if s.me.ads > 0.5 { 0.75 } else { 1.0 }
     s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (luck.f() - 0.5) * g.drift * 0.25
