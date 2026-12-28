@@ -145,6 +145,8 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
         let swing = (ph + (if j == 0 { 0.0 } else { sim.PI })).sin()
         c.draw(leg_id, root.go(q * 0.11, 0.42 + bob * 0.3, 0.0).pitch(0.0 - swing * 0.7 * gait).roll(fall * q * 0.4), coat, true)
         let carry: f32 = if alert || aim > 0.0 { 1.12 + aim * 0.32 } else { 0.62 }
+        // Running for it, with a free arm in the air.
+        if mood == .Flee && q > 0.0 { carry = 2.5 + (t * 13.0).sin() * 0.35 }
         if fall > 0.0 { carry = sim.mix(carry, 2.6, fall) }
         let arm = body.go(q * 0.225 * fat, 0.42, 0.03).pitch(0.0 - lean - carry - (if q > 0.0 { 0.14 } else { 0.0 })).yaw(q * -0.5 * (1.0 - fall)).roll(q * (0.1 + fall * 0.6))
         c.draw(arm_id, arm, coat, true)
