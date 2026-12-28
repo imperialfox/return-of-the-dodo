@@ -87,6 +87,8 @@ pub fn App.slot(mut a: App, area: sim.Area, i: u64, b: Box, ghost: u32) {
     if h.hot && a.ui.dev == .Pad { a.sel = Pick { on: true, area, i } }
     if h.hot { a.peek_at(it, area, i, b) } else if mine { a.peek.light(it.id) }
     let goes = !mine && !h.hot && a.peek.goes(it.id)
+    let wish = area == .Cache && !hidden && a.wishes(it.id)
+    if wish && !goes { a.beckon(b) }
     if goes { a.ui.glow(b, CAL_WASH[a.peek.cal.to_u64()], 0.55, 8.0, 8.0) }
     let edge = if mine { GOLD } else if goes { CAL_WASH[a.peek.cal.to_u64()] } else if h.hot { 0xffffff } else if it.id != 0 { tint_of(a.sim.defs[it.id.to_u64()].rarity) } else { CREAM }
     let ea: f32 = if mine || h.hot || goes { 1.0 } else if it.id != 0 { 0.5 } else { 0.10 }
@@ -104,6 +106,7 @@ pub fn App.slot(mut a: App, area: sim.Area, i: u64, b: Box, ghost: u32) {
     if it.id != 0 {
         a.ui.item(b.shrink(b.h * 0.03), it.id, if dragged { 0.3 } else { 1.0 })
         a.tags(it, b)
+        if wish { a.beckon_mark(b) }
     } else if ghost != 0 { a.ui.item(b.shrink(b.h * 0.14), ghost, 0.30) }
     // Pointer and thumb: tap chooses, tap again or right-click sends, drag places.
     if a.ui.dev != .Pad {
@@ -374,6 +377,7 @@ priv fn App.bag_panel(mut a: App) {
     let head: f32 = if small { 27.0 } else { 34.0 }
     let s: f32 = if small { 45.0 } else { 62.0 }
     let step = s + 5.0
+    a.take_stock()
     let card = a.card_box()
     let top = a.ui.t + (if small { 62.0 } else if touch { 88.0 } else { 66.0 })
     let room = card.y - gap - top
@@ -466,7 +470,9 @@ priv fn App.bag_panel(mut a: App) {
         if a.ui.button(43, rect(b.x + pad, b.y + b.h - pad - bh, b.w - pad * 2.0, bh), "Spawn menu", GOLD, true) { a.open(.Lab); return }
     } else if a.sim.open < 0 {
         // The same list as in play, in the same place where there is room for it.
-        let _ = a.tracker(if small || touch { px - gap - 232.0 } else { a.ui.l + 18.0 }, if small || touch { top } else { a.ui.t + 13.0 }, 6)
+        let tx = if small || touch { px - gap - 232.0 } else { a.ui.l + 18.0 }
+        let end = a.tracker(tx, if small || touch { top } else { a.ui.t + 13.0 }, 6)
+        a.shopping_list(rect(tx, end + 4.0, 232.0, card.y - gap - end - 4.0))
     }
 
     a.detail(card)
@@ -496,6 +502,7 @@ priv fn App.bag_panel(mut a: App) {
 
 pub fn App.depart(mut a: App) {
     a.sim.deploy(a.next_seed)
+    a.set_down()
     a.tape.cut()
     a.scene.snap = true
     a.toasts.clear()
@@ -807,7 +814,7 @@ pub fn App.over(mut a: App) {
     a.ui.fill(rect(0.0, 0.0, a.ui.w, a.ui.h), if won { 0x0b1716 } else { 0x1a0806 }, 0.62 * k, 0.0)
     if k < 0.98 { return }
     let small = a.ui.small
-    let bw = sim.minf(680.0, a.ui.w - 30.0)
+    let bw = sim.minf(780.0, a.ui.w - 30.0)
     let bh: f32 = if small { 330.0 } else { 470.0 }
     let b = rect(a.ui.w * 0.5 - bw * 0.5, a.ui.h * 0.5 - bh * 0.5, bw, bh)
     a.ui.panel(b)
@@ -822,16 +829,26 @@ pub fn App.over(mut a: App) {
     if left { a.ui.text(BODY, size, cx, sy + size * 1.28, "Your things are where you fell. You have one trip to fetch them.", CREAM, 0.95, .Mid) }
     let worth: u32 = 0
     for it in a.sim.pro.pack { worth += sim.sale_value(a.sim.defs, it) }
+    let lost: u32 = 0
+    if left { for it in a.sim.pro.remains[0].items { lost += sim.sale_value(a.sim.defs, it) } }
     let t = a.sim.tally.kills
     let f = a.sim.tally.found
-    let rows: [(str, str); 4] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), (if won { "Pockets worth" } else { "Rupees picked up" }, if won { "$worth" } else { "${a.sim.tally.cash}" })]
-    let rh: f32 = if small { 32.0 } else { 46.0 }
-    for i in 0..4u64 {
+    let rows: [(str, str); 5] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), ("Rupees picked up", "${a.sim.tally.cash}"), if won { ("Pockets worth", "$worth") } else { ("Left behind, worth", "$lost") }]
+    let rh: f32 = if small { 27.0 } else { 42.0 }
+    let ry = b.y + (if small { 86.0 } else { 134.0 }) + (if left { size * 1.28 } else { 0.0 })
+    let half = bw * 0.5 - 16.0
+    for i in 0..5u64 {
         let (n, v) = rows[i]
-        let y = b.y + (if small { 94.0 } else { 146.0 }) + (if left { size * 1.28 } else { 0.0 }) + i.to_f32() * rh
+        let y = ry + (i.to_f32() + 0.5) * rh
         let q = sim.smooth(1.0 + i.to_f32() * 0.15, 1.2 + i.to_f32() * 0.15, a.over_t - (if won { 0.0 } else { 0.8 }))
-        a.ui.text(BODY, 18.0, b.x + bw * 0.14, y, n, DIM, q, .Left)
-        a.ui.text(HEAD, 20.0, b.x + bw * 0.86, y, v, CREAM, q, .Right)
+        a.ui.text(BODY, if small { 16.0 } else { 18.0 }, b.x + 28.0, y, n, DIM, q, .Left)
+        a.ui.text(HEAD, if small { 17.0 } else { 20.0 }, b.x + half, y, v, CREAM, q, .Right)
+    }
+    a.spoils(rect(b.x + half + 24.0, ry, bw - half - 48.0, rh * 5.0), if small { 44.0 } else { 58.0 })
+    let ready = a.claimable()
+    if ready.len() > 0 {
+        let long = a.ui.width(HEAD, size, ready)
+        a.ui.text(HEAD, size * sim.minf(1.0, (bw - 48.0) / long), cx, ry + rh * 5.0 + (if small { 13.0 } else { 26.0 }), ready, LEAF, 1.0, .Mid)
     }
     let h: f32 = if small { 46.0 } else { 58.0 }
     // Only a trip made alone is recorded.

@@ -34,6 +34,7 @@
 | Walking with the pockets, a search or the map open | `node tests/roam.cjs mouse`, `touch`, `pad` |
 | What a find is worth beside yours, matching rounds, the load, the nearest way out | `node tests/compare.cjs mouse`, `touch`, `pad` |
 | Keeping things, and holding a button before something dear goes | `node tests/keep.cjs mouse`, `touch`, `pad` |
+| Same again, still to find, change underfoot, the end of a trip | `node tests/again.cjs mouse`, `touch`, `pad` |
 | Up the hatch: kits, cures, the small map | `node tests/hatch.cjs mouse`, `touch`, `pad` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |

@@ -279,10 +279,11 @@ pub fn Sim.drop(mut s: Sim, a: Area, i: u64) -> bool {
     if c >= 0 {
         let rest = bag_add(s.defs, mut s.caches[c.to_u64()].items, it)
         if rest.id != 0 { s.set(a, i, rest) }
+        s.caches[c.to_u64()].breed = PUT_DOWN
     } else {
         let b = bag(8)
         b[0] = it
-        s.caches.push(Cache { kind: 7, x: s.me.x, z: s.me.z, yaw: s.me.yaw, items: move b, known: 8, search: 0.0, breed: 0 })
+        s.caches.push(Cache { kind: 7, x: s.me.x, z: s.me.z, yaw: s.me.yaw, items: move b, known: 8, search: 0.0, breed: PUT_DOWN })
     }
     s.emit(.Drop, s.me.x, s.me.z, 0.0, 0.0)
     s.dirty = true

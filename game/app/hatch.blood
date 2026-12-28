@@ -290,6 +290,7 @@ priv fn App.known(mut a: App, s: Stall, whole: Box, size: f32) {
     let y = b.y + s.pad
     a.ui.text(HEAD, size + 1.0, x, y + 7.0, "To do there", CREAM, 1.0, .Left)
     y += size + 9.0
+    a.take_stock()
     let t = sim.errand_table()
     let none = true
     let step = size + (if small { 5.0 } else { 8.0 })
@@ -305,5 +306,7 @@ priv fn App.known(mut a: App, s: Stall, whole: Box, size: f32) {
         a.ui.text(BODY, size, x + wide, y + step * 0.4, count, if have >= t[i].n { LEAF } else { CREAM }, 0.9, .Right)
         y += step
     }
-    if none { let _ = a.ui.para(BODY, size, x, y, wide, "No errand needs this place. Go for the air.", CREAM, 0.85) }
+    if none { let _ = a.ui.para(BODY, size, x, y, wide, "No errand needs this place. Go for the air.", CREAM, 0.85); y += size * 2.8 }
+    y += 8.0
+    a.shopping_list(rect(x, y, wide, b.y + b.h - s.pad - y))
 }

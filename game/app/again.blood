@@ -1,0 +1,148 @@
+/// Less fuss between trips: buying the same again, what is still needed, and what a trip came to.
+namespace app
+
+/// A visit to the trader: what the last one bought, and what this one has so far. Places in `sim.WARES` can move, so these are items.
+pub struct Visit { pub last: Vec<u32>, pub now: Vec<u32> }
+
+/// More than this in one visit is not remembered.
+pub const BASKET: u64 = 30
+
+pub fn App.visit(mut a: App) { a.shop = Visit { last: a.set.again.clone(), now: [] } }
+
+pub fn App.buy(mut a: App, i: u64) -> bool {
+    if !a.sim.buy(i) { return false }
+    if a.shop.now.len() < BASKET { a.shop.now.push(sim.WARES[i].id) }
+    a.set.again = a.shop.now.clone()
+    a.asks |= 2
+    true
+}
+
+/// Where the trader has it now, if he sells it to this dodo.
+priv fn App.sold_at(a: App, id: u32) -> i64 {
+    for i in 0..sim.WARES.len() { if sim.WARES[i].id == id && a.sim.pro.escapes >= sim.WARES[i].after { return i.to_i64() } }
+    -1
+}
+
+/// What the last visit would cost now.
+pub fn App.bill(a: App) -> u32 {
+    let sum: u32 = 0
+    for id in a.shop.last { let i = a.sold_at(id); if i >= 0 { sum += a.sim.price(sim.WARES[i.to_u64()]) } }
+    sum
+}
+
+/// Everything bought last time, once more.
+pub fn App.same_again(mut a: App) {
+    let list = a.shop.last.clone()
+    let got: u64 = 0
+    for id in list { let i = a.sold_at(id); if i >= 0 && a.buy(i.to_u64()) { got += 1 } }
+    a.no(if got == list.len() { "The same again, in the stash." } else { "Only $got of ${list.len()}: no room for the rest." })
+}
+
+/// The button for it, with what it buys.
+pub fn App.again_button(mut a: App, r: Box) {
+    let cost = a.bill()
+    if cost == 0 { return }
+    let small = a.ui.small
+    let bh: f32 = if small { r.h } else { 44.0 }
+    if !small {
+        a.ui.pane(r, LESSER)
+        let kinds: Vec<u32> = []
+        for id in a.shop.last { if !kinds.contains(id) { kinds.push(id) } }
+        let q: f32 = 34.0
+        let n = if kinds.len() > 6 { 6u64 } else { kinds.len() }
+        let x = r.x + (r.w - n.to_f32() * (q + 4.0) + 4.0) * 0.5
+        for k in 0..n { a.ui.item(rect(x + k.to_f32() * (q + 4.0), r.y + 4.0, q, q), kinds[k], 1.0) }
+    }
+    if a.ui.button(3400, rect(r.x + (if small { 0.0 } else { 6.0 }), r.y + r.h - bh - (if small { 0.0 } else { 6.0 }), r.w - (if small { 0.0 } else { 12.0 }), bh), "Same again, $cost", GOLD, a.sim.pro.cash >= cost) { a.same_again() }
+}
+
+// ── what is still needed ─────────────────────────────────────────────────────────────
+
+/// Look up once what is short, for all the squares about to be drawn.
+pub fn App.take_stock(mut a: App) { a.wish = a.sim.shopping() }
+
+pub fn App.wishes(a: App, id: u32) -> bool {
+    if id == 0 { return false }
+    for w in a.wish { if w.id == id { return true } }
+    false
+}
+
+/// A glow behind something worth taking home, and a mark on it for eyes that miss the glow.
+pub fn App.beckon(mut a: App, b: Box) {
+    a.ui.glow(b, LEAF, 0.45 + 0.2 * (a.scene.time * 3.0).sin(), 9.0, 9.0)
+}
+
+pub fn App.beckon_mark(mut a: App, b: Box) {
+    let q = sim.clampf(b.h * 0.3, 13.0, 18.0)
+    a.ui.fill(rect(b.x + 3.0, b.y + 3.0, q, q), INK, 0.9, q * 0.5)
+    a.ui.sym(q * 0.72, b.x + 3.0 + q * 0.5, b.y + 3.0 + q * 0.5, S_HAND, LEAF, 1.0)
+}
+
+/// Pictures of what is still short, with how far along it is. No taller than `b`.
+pub fn App.shopping_list(mut a: App, b: Box) {
+    if a.wish.len() == 0 || b.h < 60.0 { return }
+    let q: f32 = if a.ui.small { 40.0 } else { 46.0 }
+    let across = ((b.w + 5.0) / (q + 5.0)).floor().to_u64()
+    let rows = ((b.h - 22.0) / (q + 19.0)).floor().to_u64()
+    // The dodo stands right under it on a phone.
+    if a.ui.small && a.live() && rows > 1 { rows = 1 }
+    let most = across * rows
+    let n = if a.wish.len() > most { most } else { a.wish.len() }
+    if n == 0 { return }
+    a.ui.label(HEAD, 14.0, b.x + 2.0, b.y + 9.0, "Still to find", CREAM, 1.0, .Left)
+    for i in 0..n {
+        let w = a.wish[i]
+        let r = rect(b.x + (i % across).to_f32() * (q + 5.0), b.y + 22.0 + (i / across).to_f32() * (q + 19.0), q, q + 14.0)
+        a.ui.fill(r, INK, 0.66, 8.0)
+        a.ui.item(rect(r.x + 3.0, r.y + 1.0, q - 6.0, q - 6.0), w.id, 1.0)
+        a.ui.text(HEAD, 12.5, r.x + q * 0.5, r.y + r.h - 9.0, "${w.have}/${w.need}", CREAM, 1.0, .Mid)
+    }
+}
+
+// ── what a trip came to ──────────────────────────────────────────────────────────────
+
+/// Remember what goes up the hatch, so that the end can say what came of it. It goes with the settings, to last through a reload.
+pub fn App.set_down(mut a: App) {
+    a.set.out = a.sim.carried()
+    a.asks |= 2
+}
+
+/// Titled pictures: what came home, or what was left behind.
+pub fn App.spoils(mut a: App, b: Box, q: f32) {
+    let won = a.sim.phase == .Won
+    let list: Vec<(u32, u32)> = []
+    if won { list = sim.gained(a.sim.defs, a.set.out, a.sim.carried()) } else if a.sim.pro.remains.len() > 0 {
+        let all: Vec<u32> = []
+        sim.count_in(mut all, a.sim.pro.remains[0].items)
+        list = sim.gained(a.sim.defs, [], all)
+    }
+    a.ui.pane(b, LESSER)
+    let pad: f32 = if a.ui.small { 9.0 } else { 14.0 }
+    a.ui.text(HEAD, if a.ui.small { 15.0 } else { 18.0 }, b.x + pad, b.y + pad + 7.0, if won { "Brought home" } else { "Left where you fell" }, CREAM, 1.0, .Left)
+    let top = b.y + pad + (if a.ui.small { 21.0 } else { 28.0 })
+    if list.len() == 0 { let _ = a.ui.para(BODY, 16.0, b.x + pad, top, b.w - pad * 2.0, if won { "Yourself. It counts." } else { "Nothing worth going back for." }, CREAM, 0.95); return }
+    let across = ((b.w - pad * 2.0 + 5.0) / (q + 5.0)).floor().to_u64()
+    let rows = ((b.y + b.h - pad - top + 5.0) / (q + 5.0)).floor().to_u64()
+    let most = across * rows
+    if most == 0 { return }
+    let n = if list.len() > most { most - 1 } else { list.len() }
+    for i in 0..n {
+        let (id, k) = list[i]
+        let r = rect(b.x + pad + (i % across).to_f32() * (q + 5.0), top + (i / across).to_f32() * (q + 5.0), q, q)
+        a.ui.frame(r, INK2, CARD, 8.0, tint_of(a.sim.defs[id.to_u64()].rarity), 0.5, 1.4)
+        a.ui.item(r.shrink(2.0), id, 1.0)
+        if k > 1 { a.ui.text(HEAD, 13.0, r.x + q - 4.0, r.y + q - 8.0, "$k", CREAM, 1.0, .Right) }
+    }
+    if n < list.len() { a.ui.text(HEAD, 16.0, b.x + pad + (n % across).to_f32() * (q + 5.0) + q * 0.5, top + (n / across).to_f32() * (q + 5.0) + q * 0.5, "+${list.len() - n}", CREAM, 1.0, .Mid) }
+}
+
+/// The errands that can be claimed now, in one line.
+pub fn App.claimable(a: App) -> str {
+    let t = sim.errand_table()
+    let s = ""
+    for i in 0..t.len() {
+        if !a.sim.pro.errands[i].open || a.sim.pro.errands[i].done || a.sim.errand_have(t[i], i) < t[i].n { continue }
+        s = if s.len() == 0 { "Ready to claim: ${t[i].name}" } else { "$s, ${t[i].name}" }
+    }
+    s
+}

@@ -58,6 +58,10 @@ pub fn Settings.mend(mut s: Settings) {
     if s.kits.len() != KITS { s.kits = [[], [], []] }
     for i in 0..KITS { if !sim.whole_kit(s.kits[i]) { s.kits[i] = [] } }
     s.met.retain({ k => sim.is_boss(k) })
+    s.again.retain({ k => k > 0 && k < sim.ITEM_COUNT })
+    s.again.truncate(BASKET)
+    if s.out.len() % 2 != 0 { s.out = [] }
+    for i in 0..s.out.len() / 2 { if s.out[i * 2] >= sim.ITEM_COUNT { s.out = []; break } }
     // Lists from before the last few actions had keys keep every choice in them. Each new action gets its own key, or the first nobody uses.
     while s.keys.len() >= FIRST_KEYS && s.keys.len() < ACTIONS && whole(s.keys, s.keys.len(), false) {
         let k = HOME_KEYS[s.keys.len()]

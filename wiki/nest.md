@@ -20,7 +20,7 @@ Everything in it is safe for good. "Store pockets" empties your pockets into it.
 ## The trader
 <!-- also: shop buy sell merchant vendor store tortoise cylindraspis prices -->
 
-Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear each time you come home alive. The trader pays 55 % of an item's price, and less when it is worn.
+Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear each time you come home alive. The trader pays 55 % of an item's price, and less when it is worn. "Same again" buys everything you bought on your last visit in one press.
 
 <!-- table: wares -->
 | For sale | How many | Price | When |
