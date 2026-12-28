@@ -29,7 +29,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Precise aim rewards | A steady shot through the middle does 1.75 times the damage | Built | |
 | Melee and stealth | Peck, decisive from behind | Tested | Sim test |
 | Boss with a way to read him | The Factor | Tested | `tests/coast.cjs boss`; fairness needs people |
-| A third boss who asks for something else again | The Surveyor General: a roof, a hit at the right moment, or nerve | Tested | `tests/surveyor.cjs`, `surveyor_tests.blood`; fairness needs people |
+| A third boss who asks for something else again | The Cartographer: a roof, a hit at the right moment, or nerve | Tested | `tests/cartographer.cjs`, `cartographer_tests.blood`; fairness needs people |
 | A second boss who asks for something else | The Chief Bailiff: use the ground, not only bullets | Tested | `tests/chief.cjs`, `chief_tests.blood`; fairness needs people |
 | Enemies that belong to a place | The Tracker hunts by scent, in the highlands only | Tested | `tests/tracker.cjs`, `tracker_tests.blood`; fairness needs people |
 | Weather that changes how a raid is played | Clear, showers, mist, wind, with a forecast | Tested | `weather_tests.blood`, `tests/weather.cjs`; not heard by anyone |

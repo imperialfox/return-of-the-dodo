@@ -3,7 +3,7 @@
 namespace app
 
 pub const LAB_TALL: f32 = 660.0
-priv const STAFF: [str; 8] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor", "Chief Bailiff", "Tracker", "Surveyor"]
+priv const STAFF: [str; 8] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor", "Chief Bailiff", "Tracker", "Cartographer"]
 
 pub fn App.testing(a: App) -> bool { a.kept.len() > 0 && !a.watching() }
 
@@ -124,7 +124,7 @@ priv fn App.lab_travel(mut a: App, b: Box) {
     let names: Vec<str> = []
     for n in a.lab_places { names.push(n.clone()) }
     let bosses: u64 = 2
-    if a.lab_map == 0 { names.push("The Factor"); names.push("The Chief Bailiff") } else { names.push("A Tracker"); names.push("The Surveyor General") }
+    if a.lab_map == 0 { names.push("The Factor"); names.push("The Chief Bailiff") } else { names.push("A Tracker"); names.push("The Cartographer") }
     let cols: u64 = 4
     let lines = (names.len() + cols - 1) / cols
     let cw = (b.w + gap) / cols.to_f32() - gap
@@ -133,7 +133,7 @@ priv fn App.lab_travel(mut a: App, b: Box) {
     for i in 0..names.len() {
         let boss = i >= names.len() - bosses
         if a.ui.button(3150 + i.to_u32(), rect(b.x + (i % cols).to_f32() * (cw + gap), y + (i / cols).to_f32() * (ch + gap), cw, ch), names[i], if boss { RED } else { INK2 }, true) {
-            let who: u32 = if !boss { 0 } else if i == names.len() - 1 { if a.lab_map == 0 { sim.CHIEF } else { sim.SURVEYOR } } else if a.lab_map == 0 { sim.FACTOR } else { sim.TRACKER }
+            let who: u32 = if !boss { 0 } else if i == names.len() - 1 { if a.lab_map == 0 { sim.CHIEF } else { sim.CARTOGRAPHER } } else if a.lab_map == 0 { sim.FACTOR } else { sim.TRACKER }
             a.sim.visit(a.lab_map, if boss { 0u64 } else { i }, who)
             let speed = a.lab_time
             a.settle(.Play)

@@ -46,7 +46,7 @@ Holding shows the arc and the reach. Clerks and the Factor throw tins too, at wh
 | Macaque | Fast flanker, burst gun | Chatter | Hold a wall |
 | Boar bailiff | Armoured charger | Snort and a wind-up | Dodge; it dazes itself on walls |
 | The Factor | Boss, shotgun and armour | Slow and loud | Hard rounds, distance |
-| The Surveyor General | Boss, calls rockets down on you | Flags in the air for a second, then red rings | A roof, a hard hit while he waves, or getting close |
+| The Cartographer | Boss, calls rockets down on you | Flags in the air for a second, then red rings | A roof, a hard hit while he waves, or getting close |
 | The Chief Bailiff | Boss, tusks and a plate | Soft while dazed, slow to turn | Stand in front of something solid, then step aside |
 | The Tracker | Highlands only. Poor eyes, a good nose, teeth | Water, rain, chilli; stops short when hurt | Wade the river, or turn round and shoot it while it circles |
 

@@ -1,7 +1,7 @@
-/// The Surveyor General: his rockets can be left, sheltered from and knocked out of him, and he pays with a key.
+/// The Cartographer: his rockets can be left, sheltered from and knocked out of him, and he pays with a key.
 namespace sim
 
-/// The dodo and the Surveyor alone on open ground in the highlands, `gap` metres apart.
+/// The dodo and the Cartographer alone on open ground in the highlands, `gap` metres apart.
 priv fn survey(gap: f32) -> Sim {
     let s = Sim.new(3)
     s.pro.place = HIGH
@@ -13,7 +13,7 @@ priv fn survey(gap: f32) -> Sim {
     s.me.x = 32.0
     s.me.z = -28.0
     let (dx, dz): (f32, f32) = (-0.573, 0.819)
-    s.add_mob(SURVEYOR, 32.0 + dx * gap, -28.0 + dz * gap, 32.0 + dx * gap, -28.0 + dz * gap, 4.0, 0)
+    s.add_mob(CARTOGRAPHER, 32.0 + dx * gap, -28.0 + dz * gap, 32.0 + dx * gap, -28.0 + dz * gap, 4.0, 0)
     s.mobs[0].notice = 1.0
     s.mobs[0].yaw = yaw_of(-dx, -dz)
     move s
@@ -85,7 +85,7 @@ test "below half health he asks for more, and beaten he gives up his key" {
     s.hit_mob(0, 900.0, 4, false, 0.0, -1.0)
     assert s.mobs[0].mood == .Dead
     let keys: u32 = 0
-    for c in s.caches { for it in c.items { if it.id == D_SURVEY { keys += it.n } } }
+    for c in s.caches { for it in c.items { if it.id == D_MAPS { keys += it.n } } }
     assert keys == 1
 }
 
@@ -95,10 +95,10 @@ test "he is at the station most days, on open ground, and never on the coast" {
         let s = Sim.new(seed)
         s.pro.place = HIGH
         s.deploy(seed)
-        for m in s.mobs { if m.kind == SURVEYOR { days += 1; assert s.world.inside(m.x, m.z) < 0 && !s.world.blocked(m.x, m.z, 0.5) } }
+        for m in s.mobs { if m.kind == CARTOGRAPHER { days += 1; assert s.world.inside(m.x, m.z) < 0 && !s.world.blocked(m.x, m.z, 0.5) } }
         let c = Sim.new(seed)
         c.deploy(seed)
-        for m in c.mobs { assert m.kind != SURVEYOR }
+        for m in c.mobs { assert m.kind != CARTOGRAPHER }
     }
     assert days > 25 && days < 55
 }
@@ -121,14 +121,14 @@ test "the map room can be reached, wants his key, and is never empty" {
     assert s.focus == .Door
     s.unlock(0)
     assert !s.is_open(0)
-    s.pro.pack[7] = item(D_SURVEY, 1)
+    s.pro.pack[7] = item(D_MAPS, 1)
     s.unlock(0)
-    assert s.is_open(0) && bag_count(s.pro.pack, D_SURVEY) == 0 && !s.world.blocked(d.x, d.z, 0.4)
+    assert s.is_open(0) && bag_count(s.pro.pack, D_MAPS) == 0 && !s.world.blocked(d.x, d.z, 0.4)
 }
 
 test "a raid with him in it is saved and played back" {
     let s = survey(11.0)
     let q = Sim.new(1)
     q.load_text(s.save_text()) catch { _ => assert false }
-    assert q.mobs.len() == 1 && q.mobs[0].kind == SURVEYOR
+    assert q.mobs.len() == 1 && q.mobs[0].kind == CARTOGRAPHER
 }

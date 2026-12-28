@@ -1,9 +1,9 @@
-// The Surveyor General by real browser events: flags, rockets, no rockets under a roof, and what he leaves behind.
-// node tests/surveyor.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
+// The Cartographer by real browser events: flags, rockets, no rockets under a roof, and what he leaves behind.
+// node tests/cartographer.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
 let bad = 0;
-const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  surveyor ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
+const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  cartographer ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
 const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; };
 
 // One finger, by the browser's own touch events.
@@ -86,5 +86,5 @@ const fingers = async (page) => { const c = await page.context().newCDPSession(p
   const end = (await save()).raid[0], { x, z } = end.mobs[0], left = end.caches.filter((c) => Math.hypot(c.x - x, c.z - z) < 3);
   check(left.some((c) => c.items.some((i) => i.id === 48)), 'leaving his key', left.map((c) => c.items.map((i) => i.id)));
   check(g.errors.length === 0, 'no page errors', g.errors);
-  await g.browser.close(); console.log(bad ? `surveyor ${how}: ${bad} FAILED` : `surveyor ${how}: all passed`); process.exit(bad ? 1 : 0);
-})().catch((e) => { console.log(`FAIL  surveyor ${how}: ${String(e.stack || e).slice(0, 900)}`); process.exit(1); });
+  await g.browser.close(); console.log(bad ? `cartographer ${how}: ${bad} FAILED` : `cartographer ${how}: all passed`); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.log(`FAIL  cartographer ${how}: ${String(e.stack || e).slice(0, 900)}`); process.exit(1); });

@@ -222,15 +222,15 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
             }
             if s.mobs[i].t > 13.0 { s.give_up(i) }
         }
-        .Combat => if s.mobs[i].kind == CHIEF { s.chief(i, dt) } else if s.mobs[i].kind == BOAR { s.boar(i, dt) } else if s.mobs[i].kind == TRACKER { s.tracker(i, dt) } else if s.mobs[i].kind == SURVEYOR { s.surveyor(i, dt) } else { s.gunner(i, dt) },
+        .Combat => if s.mobs[i].kind == CHIEF { s.chief(i, dt) } else if s.mobs[i].kind == BOAR { s.boar(i, dt) } else if s.mobs[i].kind == TRACKER { s.tracker(i, dt) } else if s.mobs[i].kind == CARTOGRAPHER { s.cartographer(i, dt) } else { s.gunner(i, dt) },
         .Windup => {
             s.halt(i, dt)
             s.face(i, s.me.x, s.me.z, if s.mobs[i].kind == TRACKER { 9.0 } else { 3.0 }, dt)
             if s.mobs[i].kind == TRACKER && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.9; return }
             // A hard enough knock and he loses count of his flags.
-            if s.mobs[i].kind == SURVEYOR && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.8; s.foe_pot = maxf(s.foe_pot, 3.5); return }
+            if s.mobs[i].kind == CARTOGRAPHER && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.8; s.foe_pot = maxf(s.foe_pot, 3.5); return }
             if s.mobs[i].t >= s.mobs[i].warning() {
-                if s.mobs[i].kind == SURVEYOR { s.shell(i); return }
+                if s.mobs[i].kind == CARTOGRAPHER { s.shell(i); return }
                 if s.mobs[i].stamping() { s.stamp(i); return }
                 s.turn_mood(i, .Charge)
                 s.mobs[i].load = 0
@@ -610,7 +610,7 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
     if kind == BOAR { b[n] = item(CASH, 40 + s.rng.pick(60).to_u32()); n += 1; if s.rng.chance(0.4) { b[n] = s.worn_item(V_TIN); n += 1 } }
     if kind == TRACKER { b[n] = item(CASH, 18 + s.rng.pick(30).to_u32()); n += 1; if s.rng.chance(0.35) { b[n] = item(M_POULT, 1); n += 1 } }
     if kind == CHIEF { b[n] = item(D_PAY, 1); b[n + 1] = item(CASH, 180 + s.rng.pick(120).to_u32()); b[n + 2] = item(T_DUCAT, 2); b[n + 3] = s.worn_item(V_PLATE); b[n + 4] = item(M_RUM, 2); n += 5 }
-    if kind == SURVEYOR { b[n] = item(D_SURVEY, 1); b[n + 1] = item(CASH, 160 + s.rng.pick(120).to_u32()); b[n + 2] = s.worn_item(G_BOLT).with_part(FIT_SIGHT, K_GLASS); b[n + 3] = item(A_HEAVY_AP, 10 + s.rng.pick(10).to_u32()); n += 4 }
+    if kind == CARTOGRAPHER { b[n] = item(D_MAPS, 1); b[n + 1] = item(CASH, 160 + s.rng.pick(120).to_u32()); b[n + 2] = s.worn_item(G_BOLT).with_part(FIT_SIGHT, K_GLASS); b[n + 3] = item(A_HEAVY_AP, 10 + s.rng.pick(10).to_u32()); n += 4 }
     if kind == FACTOR { b[n] = item(Q_CERT, 1); n += 1; b[n] = item(T_DUCAT, 2); n += 1; b[n] = item(B_POWDER, 2); n += 1; b[n] = s.worn_item(H_MORION); n += 1 }
     if kind == AUDITOR && s.rng.chance(0.25) { b[n] = item(D_PAY, 1); n += 1 }
     if kind == FACTOR && s.rng.chance(0.5) { b[n] = item(D_MUSEUM, 1); n += 1 }
