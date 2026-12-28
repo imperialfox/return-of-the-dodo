@@ -7,7 +7,7 @@ pub const RAIN: u64 = 12
 pub const RAIN_TOP: f32 = 9.0
 /// Drops to a square metre when it pours, and never more than this many in all.
 priv const THICK: f32 = 5.6
-priv const MOST: f32 = 9000.0
+priv const MOST_DROPS: f32 = 9000.0
 
 /// How far the patch of rain reaches from the middle of the picture: to either side, up it and down it. Drops high in the air over the near edge show too.
 pub fn Scene.shower_patch(c: Scene) -> (f32, f32, f32) {
@@ -23,7 +23,7 @@ pub fn Scene.pour(mut c: Scene, s: sim.Sim, here: i32) {
     let (wide, up, down) = c.shower_patch()
     let (w, h) = (wide * 2.0, up + down)
     // A shower is already full of drops at the most it ever rains, which is well short of a cyclone.
-    let n = sim.minf(w * h * THICK, MOST) * sim.sat(wet * (1.1 - storm * 0.1))
+    let n = sim.minf(w * h * THICK, MOST_DROPS) * sim.sat(wet * (1.1 - storm * 0.1))
     // Gusts lean the rain over, always towards the east like the leaves.
     let gust = 1.0 + 0.30 * (c.time * 0.83).sin() + 0.18 * (c.time * 2.1 + 1.3).sin()
     let lean = (0.10 + storm * 0.42) * gust
