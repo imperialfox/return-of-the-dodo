@@ -6,9 +6,9 @@
 namespace sim
 
 @derive(Copy, Eq)
-pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready }
+pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark }
 
-const DEEDS: [Deed; 13] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready]
+const DEEDS: [Deed; 14] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark]
 const AREAS: [Area; 5] = [.Pack, .Worn, .Gizzard, .Stash, .Cache]
 
 /// `a` and `i` say which slot it is about. `b` and `j` say where to, which part of a gun, or which medicine, food or thing to throw.
@@ -16,11 +16,15 @@ const AREAS: [Area; 5] = [.Pack, .Worn, .Gizzard, .Stash, .Cache]
 pub struct Order { pub deed: Deed, pub a: Area, pub i: u64, pub b: Area, pub j: u64 }
 
 pub fn order(deed: Deed, a: Area, i: u64) -> Order { Order { deed, a, i, b: .Pack, j: 0 } }
+/// Point out a place to everyone, to the nearest half metre: `i` is how far east and `j` how far south.
+pub fn point_out(x: f32, z: f32) -> Order { Order { deed: .Mark, a: .Pack, i: half_metres(x), b: .Pack, j: half_metres(z) } }
+priv fn half_metres(v: f32) -> u64 { (clampf((v + 64.0) * 2.0, 0.0, 255.0) + 0.5).to_u64() & 255 }
+
 pub fn simply(deed: Deed) -> Order { order(deed, .Pack, 0) }
 
 /// Do what whoever is sitting asked. It may have come from another machine, so nothing about it is taken on trust.
 pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
-    if s.down > 0.0 && o.deed != .Abandon && o.deed != .Close { return false }
+    if s.down > 0.0 && o.deed != .Abandon && o.deed != .Close && o.deed != .Mark { return false }
     let has = o.i < s.area_len(o.a) && !s.hidden(o.a, o.i)
     match o.deed {
         .Shift => has && s.shift(o.a, o.i, o.b, o.j),
@@ -46,6 +50,7 @@ pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
         .Close => { s.open = -1; true }
         .Lower => { s.toss = 0.0; true }
         .Abandon => { s.abandon(); true }
+        .Mark => { s.emit(.Mark, (o.i & 255).to_f32() * 0.5 - 64.0, (o.j & 255).to_f32() * 0.5 - 64.0, 0.0, 0.0); true }
     }
 }
 

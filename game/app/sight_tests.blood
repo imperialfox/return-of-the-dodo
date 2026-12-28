@@ -1,0 +1,51 @@
+/// Do the stand-in colours hold apart for the eyes they are for?
+namespace app
+
+/// How three kinds of eye mix red, green and blue light (Machado, Oliveira and Fernandes, 2009, at full strength).
+priv const DEUTAN: [f32; 9] = [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.011820, 0.042940, 0.968881]
+priv const PROTAN: [f32; 9] = [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998]
+priv const TRITAN: [f32; 9] = [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.303900]
+
+priv fn light(hex: u32, down: u32) -> f32 { let c = ((hex >> down) & 255).to_f32() / 255.0; if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).pow(2.4) } }
+priv fn lift(t: f32) -> f32 { if t > 0.008856 { t.pow(1.0 / 3.0) } else { 7.787 * t + 16.0 / 116.0 } }
+
+/// A colour as such an eye has it, in CIE Lab, where equal steps look equally large.
+priv fn seen_as(hex: u32, m: [f32; 9]) -> (f32, f32, f32) {
+    let (r0, g0, b0) = (light(hex, 16), light(hex, 8), light(hex, 0))
+    let r = sim.sat(m[0] * r0 + m[1] * g0 + m[2] * b0)
+    let g = sim.sat(m[3] * r0 + m[4] * g0 + m[5] * b0)
+    let b = sim.sat(m[6] * r0 + m[7] * g0 + m[8] * b0)
+    let x = lift((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505)
+    let y = lift(0.2126 * r + 0.7152 * g + 0.0722 * b)
+    let z = lift((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089)
+    (116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z))
+}
+
+priv fn between(p: u32, q: u32, m: [f32; 9]) -> f32 {
+    let (a, b, c) = seen_as(p, m)
+    let (d, e, f) = seen_as(q, m)
+    ((a - d) * (a - d) + (b - e) * (b - e) + (c - f) * (c - f)).sqrt()
+}
+
+/// The nearest two of the colours that are told apart by eye alone: fine, look, trouble, and how rare a thing is.
+priv fn closest(eyes: u32, m: [f32; 9]) -> f32 {
+    let least: f32 = 999.0
+    for (n, set) in [(3u64, [LEAF, GOLD, RED, 0u32]), (4u64, [tint_of(0), tint_of(1), tint_of(2), tint_of(3)])] {
+        for i in 0..n { for j in i + 1..n { least = sim.minf(least, between(tone(set[i], eyes), tone(set[j], eyes), m)) } }
+    }
+    least
+}
+
+test "colours hold apart" {
+    assert closest(0, PROTAN) < 12.0 // the usual ones do not, which is why there are others
+    for (eyes, m) in [(1u32, DEUTAN), (1u32, PROTAN), (2u32, TRITAN)] { let d = closest(eyes, m); assert d >= 24.0 }
+    assert tone(CREAM, 1) == CREAM
+    assert tone(LEAF, 0) == LEAF
+}
+
+test "small print grows and headings do not" {
+    assert grown(13.0, false) == 13.0
+    assert grown(12.0, true) > 14.5 // the smallest grows
+    assert grown(12.0, true) < grown(15.0, true) // and what was larger stays larger
+    assert grown(26.0, true) == 26.0
+}

@@ -1,6 +1,7 @@
 // Every sound is synthesised here from short recipes, except gunfire and music where the build has recordings of them (music is in tunes.js). Blood decides what is heard, how loud, and from which side.
 import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
+EV[47] = 'mark';
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -205,6 +206,7 @@ export class Sound {
   extract() { const o = this.out(0.4, 0, 0.3); [60, 64, 67, 72, 76].forEach((n, i) => { this.tone(o, 'triangle', hz(n), hz(n), 0.6, 0.45, i * 0.11); this.tone(o, 'sine', hz(n + 12), hz(n + 12), 0.5, 0.16, i * 0.11); }); }
   death() { const o = this.out(0.7, 0, 0.5); this.squawk(0.6, 0, 700, 170, 0.7); this.tone(o, 'sine', 130, 30, 1.3, 1, 0.1); [57, 53, 50, 45].forEach((n, i) => this.tone(o, 'triangle', hz(n), hz(n) * 0.99, 0.9, 0.35, 0.5 + i * 0.28)); }
   thunder(v, p, a) { const o = this.out(0.55 + a * 0.4, rnd(-0.5, 0.5)); if (a > 0.7) this.hiss(o, 'highpass', 1800, 700, 0.5, 0.16, 0.6); this.hiss(o, 'lowpass', 420, 60, 0.6, 2.6, 1.3, 0.05, 0.12); this.hiss(o, 'lowpass', 180, 50, 0.8, 1.9, 1.2, 0.6, 0.3); }
+  mark(v, p, a) { const o = this.out(0.3, 0); this.tone(o, 'triangle', a ? 880 : 660, a ? 880 : 660, 0.09, 0.4); this.tone(o, 'triangle', a ? 1320 : 990, a ? 1320 : 990, 0.16, 0.4, 0.09); }
   coin() { const o = this.out(0.3, 0); for (let i = 0; i < 3; i++) this.tone(o, 'triangle', rnd(2300, 3300), 2200, 0.09, 0.4, i * 0.05); }
   deny() { const o = this.out(0.35, 0); this.tone(o, 'square', 170, 150, 0.07, 0.35); this.tone(o, 'square', 128, 112, 0.1, 0.35, 0.09); }
   quest(v, p, a) { const o = this.out(0.34, 0, 0.2); (a ? [67, 71, 74, 79] : [67, 74]).forEach((n, i) => this.tone(o, 'triangle', hz(n), hz(n), 0.35, 0.5, i * 0.1)); }

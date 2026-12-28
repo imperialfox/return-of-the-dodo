@@ -2,14 +2,14 @@
 /// like the pockets, with whoever keeps it in sight in between.
 namespace app
 
-priv const LEVEL_NAMES: [str; 3] = ["Gentle", "Fair", "Harsh"]
+pub const LEVEL_NAMES: [str; 3] = ["Gentle", "Fair", "Harsh"]
 
 /// The ground a counter's pieces share, once its heading is drawn.
 @derive(Copy)
-priv struct Stall { left: f32, right: f32, top: f32, foot: f32, gap: f32, pad: f32, head: f32 }
+pub struct Stall { pub left: f32, pub right: f32, pub top: f32, pub foot: f32, pub gap: f32, pub pad: f32, pub head: f32 }
 
 /// The heading, with tabs in it if there are any, top left. Answers what is left for the rest.
-priv fn App.stall(mut a: App, title: str, tabs: [(u32, str)]) -> Stall {
+pub fn App.stall(mut a: App, title: str, tabs: [(u32, str)]) -> Stall {
     let small = a.ui.small
     let edge: f32 = if small { 10.0 } else { 22.0 }
     let pad: f32 = if small { 10.0 } else { 14.0 }
@@ -57,13 +57,13 @@ priv fn App.till(mut a: App, was: Screen, purse: bool) {
 }
 
 /// How wide a piece may be: what it would like, or a bit under its half, so that the dodo shows between two. Words come before the view, though.
-priv fn Stall.half(s: Stall, like: f32) -> f32 {
+pub fn Stall.half(s: Stall, like: f32) -> f32 {
     let all = s.right - s.left
     sim.minf(like, sim.maxf(all * 0.46, sim.minf(340.0, (all - s.gap) * 0.5)))
 }
 
 /// A titled piece. Returns the space inside.
-priv fn App.piece(mut a: App, s: Stall, b: Box, share: f32, title: str) -> Box {
+pub fn App.piece(mut a: App, s: Stall, b: Box, share: f32, title: str) -> Box {
     a.ui.pane(b, share)
     if title.len() == 0 { return rect(b.x + s.pad, b.y + s.pad, b.w - s.pad * 2.0, b.h - s.pad * 2.0) }
     a.ui.text(HEAD, s.head * 0.625, b.x + s.pad, b.y + s.pad + s.head * 0.32, title, CREAM, 1.0, .Left)
@@ -83,6 +83,7 @@ priv fn App.fights(a: App, id: u32) -> bool { match a.sim.defs[id.to_u64()].kind
 
 pub fn App.trade_panel(mut a: App) {
     let s = if a.ui.small { a.stall("Old Cylindraspis", [(0u32, "Arms"), (GEAR, "Gear"), (1, "Sell")]) } else { a.stall("Old Cylindraspis", [(0u32, "Buy"), (1, "Sell and mend")]) }
+    a.take_stock()
     if a.tab == 1 { a.counter(s) } else { a.wares(s) }
     a.till(.Trade, true)
 }
@@ -99,7 +100,8 @@ priv fn App.wares(mut a: App, s: Stall) {
     let small = a.ui.small
     let broke = a.sim.destitute()
     let card = a.card_box()
-    let foot = if !small { card.y - s.gap } else if broke { s.foot - 52.0 } else { s.foot }
+    let again = !broke && a.bill() > 0
+    let foot = if !small { card.y - s.gap } else if broke || again { s.foot - 52.0 } else { s.foot }
     let w = s.half(if a.ui.small { 372.0 } else { 500.0 })
     let on: i64 = -1
     let page = if small && a.tab == GEAR { 2u32 } else { 0 }
@@ -125,6 +127,11 @@ priv fn App.wares(mut a: App, s: Stall) {
         let r = rect((s.left + s.right) * 0.5 - 125.0, if small { s.foot - bh } else { card.y + card.h * 0.5 - bh * 0.5 }, 250.0, bh)
         if a.ui.button(130, r, "Ask for charity", LEAF, true) { let _ = a.sim.charity() }
         return
+    }
+    if again {
+        let r = if small { rect((s.left + s.right) * 0.5 - 125.0, s.foot - bh, 250.0, bh) } else { rect(card.x + card.w - 256.0, card.y - 6.0, 256.0, card.h + 6.0) }
+        a.again_button(r)
+        card.w -= 268.0
     }
     if small { return }
     if on < 0 { a.whisper(s, if a.ui.dev == .Pad { "A buys, B closes. What you buy goes to the stash." } else if a.ui.dev == .Touch { "Tap to buy. It goes to the stash." } else { "Click to buy. It goes to the stash." }); return }
@@ -153,6 +160,7 @@ priv fn App.ware(mut a: App, i: u64, r: Box) -> bool {
     if !h.hot && !locked && a.peek.goes(w.id) { a.ui.glow(r, CAL_WASH[a.peek.cal.to_u64()], 0.5, 10.0, 8.0) }
     a.ui.frame(r, INK2, if locked { BARE } else { CARD }, 10.0, if h.hot { 0xffffff } else { tint_of(a.sim.defs[d].rarity) }, if h.hot { 0.95 } else { 0.3 }, 1.5)
     let q = r.h - 4.0
+    if !locked && a.wishes(w.id) { a.beckon_mark(rect(r.x + r.w - 24.0, r.y, 24.0, 60.0)) }
     a.ui.item(rect(r.x + 2.0, r.y + 2.0, q, q), w.id, if locked { 0.16 } else { 1.0 })
     let x = r.x + q + 8.0
     let room = r.w - q - 14.0
@@ -164,10 +172,9 @@ priv fn App.ware(mut a: App, i: u64, r: Box) -> bool {
     }
     let size: f32 = if small { 13.0 } else { 16.0 }
     let name = if w.n > 1 { "${a.sim.defs[d].name} x${w.n}" } else { a.sim.defs[d].name.clone() }
-    let long = a.ui.width(HEAD, size, name)
-    a.ui.text(HEAD, if long > room { size * room / long } else { size }, x, r.y + r.h * 0.32, name, CREAM, 1.0, .Left)
+    a.ui.text(HEAD, a.ui.snug(HEAD, size, name, room), x, r.y + r.h * 0.32, name, CREAM, 1.0, .Left)
     a.ui.text(HEAD, size + 1.0, x, r.y + r.h * 0.70, "$cost", if a.sim.pro.cash < cost { 0xffb09e } else { GOLD }, 1.0, .Left)
-    if h.click { let _ = a.sim.buy(i) }
+    if h.click { let _ = a.buy(i) }
     h.hot
 }
 
@@ -207,7 +214,7 @@ priv fn App.counter(mut a: App, s: Stall) {
     a.ui.pane(card, PICKED)
     let im = card.h - 6.0
     let x = card.x + im + 12.0
-    a.ui.item(rect(card.x + 6.0, card.y + 3.0, im, im), it.id, 1.0)
+    a.keeper(it, rect(card.x + 6.0, card.y + 3.0, im, im))
     a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, card.y + card.h * 0.30, a.sim.defs[d].name, ink_of(a.sim.defs[d].rarity), 1.0, .Left)
     let bw: f32 = if small { 112.0 } else { 150.0 }
     let bh: f32 = if small { 42.0 } else { 52.0 }
@@ -218,7 +225,9 @@ priv fn App.counter(mut a: App, s: Stall) {
     let _ = a.ui.para(BODY, if small { 12.5 } else { 15.0 }, x, card.y + card.h * (if small { 0.44 } else { 0.50 }), card.x + card.w - x - 24.0 - bw * (if mend { 2.0 } else { 1.0 }), if why.len() > 0 { why } else { a.stats_of(it) }, if why.len() > 0 { LEAF } else { CREAM }, 1.0)
     let worth = sim.sale_value(a.sim.defs, it)
     let evidence = a.sim.defs[d].kind == .Quest
-    if a.ui.button(131, rect(card.x + card.w - bw - 10.0, by, bw, bh), if evidence { "Evidence" } else { "Sell for $worth" }, GOLD, !evidence) { let _ = a.sim.sell(a.sel.area, a.sel.i); return }
+    let kept = a.keeps(it.id)
+    let dear = a.dear(it, true)
+    if a.firm(131, rect(card.x + card.w - bw - 10.0, by, bw, bh), if evidence { "Evidence" } else if kept { "Kept" } else if dear { "Hold to sell for $worth" } else { "Sell for $worth" }, GOLD, !evidence && !kept, dear, "sell it") { let _ = a.sim.sell(a.sel.area, a.sel.i); return }
     if mend { if a.ui.button(132, rect(card.x + card.w - bw * 2.0 - 18.0, by, bw, bh), "Mend for $fix", LEAF, a.sim.pro.cash >= fix) { let _ = a.sim.repair(a.sel.area, a.sel.i) } }
 }
 
@@ -274,8 +283,7 @@ priv fn App.recipe(mut a: App, i: u64, q: Box) {
     let name = if r.n > 1 { "${a.sim.defs[d].name} x${r.n}" } else { a.sim.defs[d].name.clone() }
     let size: f32 = if small { 13.5 } else { 17.0 }
     let room = q.w - s - 14.0
-    let long = a.ui.width(HEAD, size, name)
-    a.ui.text(HEAD, if long > room { size * room / long } else { size }, q.x + s + 9.0, q.y + s * 0.5 + 2.0, name, if locked { DIM } else { CREAM }, 1.0, .Left)
+    a.ui.text(HEAD, a.ui.snug(HEAD, size, name, room), q.x + s + 9.0, q.y + s * 0.5 + 2.0, name, if locked { DIM } else { CREAM }, 1.0, .Left)
     let y = q.y + q.h * 0.77
     if locked { a.ui.text(BODY, if small { 12.5 } else { 14.0 }, q.x + 10.0, y, "Needs a level ${r.level} bench", DIM, 1.0, .Left); return }
     let p: f32 = if q.w < 205.0 { 21.0 } else { 34.0 }
@@ -349,8 +357,7 @@ priv fn App.errands(mut a: App, s: Stall) {
         a.ui.frame(r, if on { 0x2a4642 } else { INK2 }, if on { 1.0 } else if done { BARE } else { CARD }, 8.0, if h.hot { 0xffffff } else if on { GOLD } else if ready { LEAF } else { CREAM }, if h.hot || ready || on { 0.9 } else { 0.12 }, 1.5)
         let size: f32 = if small { 14.0 } else { 17.0 }
         let wide = r.w - 20.0 - (if done { 20.0 } else { 0.0 })
-        let long = a.ui.width(HEAD, size, t[i].name)
-        a.ui.text(HEAD, if long > wide { size * wide / long } else { size }, r.x + 10.0, r.y + r.h * 0.5, t[i].name, if done { DIM } else { CREAM }, 1.0, .Left)
+        a.ui.text(HEAD, a.ui.snug(HEAD, size, t[i].name, wide), r.x + 10.0, r.y + r.h * 0.5, t[i].name, if done { DIM } else { CREAM }, 1.0, .Left)
         if done { a.ui.sym(15.0, r.x + r.w - 15.0, r.y + r.h * 0.5, S_CHECK, LEAF, 0.9) }
     }
     let i = list[a.line]
@@ -394,84 +401,8 @@ pub fn App.hatch_panel(mut a: App) {
     a.till(.Hatch, false)
 }
 
-/// Where to and how rough on the left; what goes along, and going, on the right.
-priv fn App.way_up(mut a: App, s: Stall) {
-    let small = a.ui.small
-    let w = s.half(if a.ui.small { 380.0 } else { 460.0 })
-    let size: f32 = if small { 13.5 } else { 16.0 }
-    let th: f32 = if small { 42.0 } else { 50.0 }
-    let about = sim.place_of(a.sim.pro.place).about
-    let sky = a.sim.forecast().to_u64()
-    let words = a.ui.para_tall(BODY, size, w - s.pad * 2.0, about)
-    let line: f32 = if small { 21.0 } else { 30.0 }
-    let q = a.piece(s, rect(s.left, s.top, w, s.pad * 2.0 + th + 8.0 + words + line), MAIN, "")
-    let n = sim.REGIONS.len()
-    let tw = (q.w - 6.0 * (n - 1).to_f32()) / n.to_f32()
-    for i in 0..n {
-        let r = rect(q.x + i.to_f32() * (tw + 6.0), q.y, tw, th)
-        let h = a.ui.spot(420 + i.to_u32(), r)
-        let on = a.sim.pro.place == sim.REGIONS[i]
-        a.pick_frame(r, on, h.hot)
-        a.ui.text(HEAD, if small { 15.0 } else { 19.0 }, r.x + tw * 0.5, r.y + th * 0.5, sim.place_of(sim.REGIONS[i]).name, if on { GOLD } else { CREAM }, 1.0, .Mid)
-        if h.click { a.sim.pro.place = sim.REGIONS[i]; a.sim.dirty = true; a.ui.clicks.push(2) }
-    }
-    let y = q.y + th + 8.0 + a.ui.para(BODY, size, q.x, q.y + th + 8.0, q.w, about, CREAM, 0.95)
-    if sky != 0 { a.ui.sym(size + 3.0, q.x + size * 0.6, y + line * 0.6, SKY_SYM[sky], SKY, 1.0) }
-    a.ui.text(HEAD, size, q.x + (if sky != 0 { size + 10.0 } else { 0.0 }), y + line * 0.6, SKY_SAYS[sky], if sky == 0 { DIM } else { SKY }, 1.0, .Left)
-
-    let top = q.y + q.h + s.pad + s.gap
-    let blurbs: [str; 3] = ["They hit softer and the ways out are marked.", "As intended.", "They hit harder. So does the regret."]
-    let rh = sim.minf((s.foot - top - s.pad * 2.0 - s.head + 5.0) / 3.0 - 5.0, 56.0)
-    let e = a.piece(s, rect(s.left, top, w, s.pad * 2.0 + s.head + (rh + 5.0) * 3.0 - 5.0), MAIN, "How rough")
-    for i in 0..3u32 {
-        let r = rect(e.x, e.y + i.to_f32() * (rh + 5.0), e.w, rh)
-        let h = a.ui.spot(400 + i, r)
-        let on = a.sim.pro.level == i
-        a.pick_frame(r, on, h.hot)
-        a.ui.text(HEAD, if small { 15.0 } else { 19.0 }, r.x + 12.0, r.y + rh * 0.5, LEVEL_NAMES[i.to_u64()], if on { GOLD } else { CREAM }, 1.0, .Left)
-        a.ui.text(BODY, if small { 12.0 } else { 15.0 }, r.x + (if small { 72.0 } else { 92.0 }), r.y + rh * 0.5, blurbs[i.to_u64()], CREAM, 0.9, .Left)
-        if h.click { a.sim.pro.level = i; a.sim.dirty = true; a.ui.clicks.push(2) }
-    }
-
-    // Things people forget.
-    let warn: Vec<str> = []
-    let rounds: u32 = 0
-    let armed = false
-    for i in 0..2u64 {
-        let g = a.sim.pro.worn[i]
-        if sim.is_gun(g.id) { armed = true; rounds += g.load; let cal = sim.gun_of(g.id).cal; for q in a.sim.pro.pack { if q.id != 0 && a.sim.defs[q.id.to_u64()].kind == .Ammo && a.sim.defs[q.id.to_u64()].a == cal { rounds += q.n } } }
-    }
-    if !armed { warn.push(if a.sim.pro.worn[sim.LOOP].id != 0 { "No gun. You will have to get close." } else { "No gun. The beak is quiet, at least." }) } else if rounds < 12 { warn.push("Only $rounds rounds that fit.") }
-    let mend: u32 = 0
-    for q in a.sim.pro.pack { if q.id == sim.M_BAND || q.id == sim.M_POULT { mend += q.n } }
-    if mend == 0 { warn.push("Nothing to stop a bleed.") }
-    if a.sim.burden() > 0.75 { warn.push("Heavy already, before finding anything.") }
-    if a.sim.pro.remains.len() > 0 { warn.push(if a.sim.pro.remains[0].map == a.sim.pro.place { "Your remains are still out there. One try to get them back." } else { "Your remains are in the ${sim.place_of(a.sim.pro.remains[0].map).name}." }) }
-    let fine = warn.len() == 0
-    if fine { warn.push("Ready as an extinct bird can be.") }
-    let cw = s.half(if a.ui.small { 372.0 } else { 430.0 })
-    let g = sim.minf((cw - s.pad * 2.0 + 6.0) / sim.WORN.to_f32() - 6.0, 76.0)
-    let tall: f32 = 0.0
-    for t in warn { tall += a.ui.para_tall(BODY, size, cw - s.pad * 2.0, t) + 5.0 }
-    let c = a.piece(s, rect(s.right - cw, s.top, cw, s.pad * 2.0 + s.head + g + 8.0 + tall), MAIN, "Going with you")
-    for i in 0..sim.WORN {
-        let r = rect(c.x + i.to_f32() * (g + 6.0), c.y, g, g)
-        let it = a.sim.pro.worn[WORN_ROWS[i]]
-        a.ui.frame(r, INK2, if it.id != 0 { CARD } else { BARE }, 9.0, CREAM, 0.16, 1.4)
-        if it.id != 0 { a.ui.item(r.shrink(2.0), it.id, 1.0); a.tags(it, r) } else { a.ui.text(BODY, 13.0, r.x + g * 0.5, r.y + g * 0.5, ["gun", "gun", "blade", "vest", "hat", "bag"][i], DIM, 0.8, .Mid) }
-    }
-    let wy = c.y + g + 8.0
-    for t in warn { wy += a.ui.para(BODY, size, c.x, wy, c.w, t, if fine { LEAF } else { 0xffb09e }, 1.0) + 5.0 }
-
-    let bh: f32 = if small { 50.0 } else { 64.0 }
-    let by = s.foot - bh
-    let gw = if a.linked { (cw - 8.0) * 0.58 } else { cw }
-    if a.ui.button(410, rect(s.right - cw, by, gw, bh), "Go up", GOLD, true) { a.depart(); return }
-    if a.linked && a.ui.button(411, rect(s.right - cw + gw + 8.0, by, cw - gw - 8.0, bh), "Go together", LEAF, true) { a.find_crew(.Play) }
-}
-
 /// The frame of one choice among a few: gold round the one that holds.
-priv fn App.pick_frame(mut a: App, r: Box, on: bool, hot: bool) {
+pub fn App.pick_frame(mut a: App, r: Box, on: bool, hot: bool) {
     a.ui.frame(r, if on { 0x2f4f49 } else { INK2 }, if on { 1.0 } else { CARD }, 10.0, if on { GOLD } else if hot { 0xffffff } else { CREAM }, if on || hot { 1.0 } else { 0.14 }, if on { 2.2 } else { 1.4 })
 }
 

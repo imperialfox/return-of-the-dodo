@@ -1,0 +1,138 @@
+/// Dressing for a trip: kits the player has set aside, and quick cures for what the hatch warns about.
+///
+/// A kit is a list of numbers: how many places are worn, an item and its parts for each of those, then an item and how many
+/// for each pocket that had something in it.
+namespace sim
+
+/// What the dodo wears and carries now, as a kit.
+pub fn Sim.kit_now(s: Sim) -> Vec<u32> {
+    let out: Vec<u32> = [s.pro.worn.len().to_u32()]
+    for it in s.pro.worn { out.push(it.id); out.push(it.fit) }
+    for it in s.pro.pack { if it.id != 0 && s.defs[it.id.to_u64()].kind != .Quest { out.push(it.id); out.push(it.n) } }
+    out
+}
+
+/// Could this be a kit at all? It may have been written by another version, or by hand.
+pub fn whole_kit(k: [u32]) -> bool {
+    if k.len() == 0 { return true }
+    let w = k[0].to_u64()
+    if w == 0 || w > 12 || k.len() < 1 + w * 2 || k.len() > 1 + w * 2 + 80 || (k.len() - 1) % 2 != 0 { return false }
+    for i in 0..(k.len() - 1) / 2 { if k[1 + i * 2] >= ITEM_COUNT { return false }; if i >= w && (k[1 + i * 2] == 0 || k[2 + i * 2] == 0 || k[2 + i * 2] > 999) { return false } }
+    true
+}
+
+/// The best one of its kind in a heap: with the same parts if there is one, then the soundest. -1 if there is none.
+priv fn best_of(heap: [Item], id: u32, fit: u32) -> i64 {
+    let who: i64 = -1
+    let best: f32 = -1.0
+    for i in 0..heap.len() {
+        if heap[i].id != id { continue }
+        let v = heap[i].cond + (if heap[i].fit == fit { 2.0 } else { 0.0 })
+        if v > best { best = v; who = i.to_i64() }
+    }
+    who
+}
+
+priv fn lack(mut short: Vec<(u32, u32)>, id: u32, n: u32) {
+    for i in 0..short.len() { if short[i].0 == id { short[i] = (id, short[i].1 + n); return } }
+    short.push((id, n))
+}
+
+/// Change into a kit out of the stash, the pockets and what is worn, and put the rest away. Kinds in `keep` stay in the pockets if there is room.
+/// Answers what was missing, an item and how many, or nothing at all and no change if the stash cannot take what is left over.
+pub fn Sim.wear_kit(mut s: Sim, k: [u32], keep: [u32]) -> Option<Vec<(u32, u32)>> {
+    let short: Vec<(u32, u32)> = []
+    if s.phase != .Base || k.len() == 0 || !whole_kit(k) { return .None }
+    let heap: Vec<Item> = []
+    let mine: Vec<Item> = []
+    for it in s.pro.pack { if it.id != 0 { if among(keep, it.id) || s.defs[it.id.to_u64()].kind == .Quest { mine.push(it) } else { heap.push(it) } } }
+    for it in s.pro.worn { if it.id != 0 { heap.push(it) } }
+    for it in s.pro.stash { if it.id != 0 { heap.push(it) } }
+    // Something kept may itself be part of the kit.
+    let wn = k[0].to_u64()
+    let want: Vec<u32> = []
+    for i in 0..(k.len() - 1) / 2 { want.push(k[1 + i * 2]) }
+    let extra: Vec<Item> = []
+    for it in mine { if among(want, it.id) { heap.push(it) } else { extra.push(it) } }
+    let worn = bag(s.pro.worn.len())
+    for i in 0..worn.len() {
+        if i >= wn { worn[i] = s.pro.worn[i]; for j in 0..heap.len() { if worn[i].id != 0 && heap[j] == worn[i] { heap[j] = EMPTY; break } }; continue }
+        let id = k[1 + i * 2]
+        if id == 0 { continue }
+        let at = best_of(heap, id, k[2 + i * 2])
+        if at < 0 || !s.fits_worn(i, id) { lack(mut short, id, 1); continue }
+        worn[i] = heap[at.to_u64()]
+        heap[at.to_u64()] = EMPTY
+    }
+    let pack = bag(pack_slots(s.defs, worn))
+    for i in 1 + wn..1 + (k.len() - 1) / 2 {
+        let id = k[i * 2 - 1]
+        let n = k[i * 2]
+        let left = n
+        while left > 0 {
+            let at = best_of(heap, id, 0)
+            if at < 0 { break }
+            let it = heap[at.to_u64()]
+            if it.n > left { it.n = left }
+            let rest = bag_add(s.defs, mut pack, it)
+            let went = it.n - rest.n
+            if went == 0 { break }
+            heap[at.to_u64()].n -= went
+            if heap[at.to_u64()].n == 0 { heap[at.to_u64()] = EMPTY }
+            left -= went
+        }
+        if left > 0 { lack(mut short, id, left) }
+    }
+    for it in extra { let rest = bag_add(s.defs, mut pack, it); if rest.id != 0 { heap.push(rest) } }
+    let stash = bag(s.pro.stash.len())
+    for it in heap { if it.id != 0 { if bag_add(s.defs, mut stash, it).id != 0 { s.say("The stash has no room for what you would leave behind."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return .None } } }
+    s.pro.worn = worn
+    s.pro.pack = pack
+    s.pro.stash = stash
+    s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    .Some(short)
+}
+
+priv fn Sim.fits_worn(s: Sim, i: u64, id: u32) -> bool { s.fits(.Worn, i, item(id, 1)) }
+
+/// Move up to `n` of something from the stash to the pockets. Answers how many went.
+pub fn Sim.bring(mut s: Sim, id: u32, n: u32) -> u32 {
+    if s.phase != .Base { return 0 }
+    let had = bag_count(s.pro.stash, id)
+    let k = if had < n { had } else { n }
+    if k == 0 { return 0 }
+    let rest = bag_add(s.defs, mut s.pro.pack, item(id, k))
+    let went = k - rest.n
+    let _ = bag_take(mut s.pro.stash, id, went)
+    if went > 0 { s.emit(.Take, s.me.x, s.me.z, 0.0, 0.0); s.dirty = true }
+    went
+}
+
+/// What the trader sells of this kind that the player may buy and can pay for, or -1.
+pub fn Sim.on_sale(s: Sim, id: u32) -> i64 {
+    for i in 0..WARES.len() { if WARES[i].id == id && s.pro.escapes >= WARES[i].after && s.pro.cash >= s.price(WARES[i]) { return i.to_i64() } }
+    -1
+}
+
+/// Plain rounds and hard ones for what is worn, the first gun's before the second's.
+pub fn Sim.feeds(s: Sim) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for w in 0..2u64 {
+        let g = s.pro.worn[w]
+        if !is_gun(g.id) { continue }
+        for id in 1..ITEM_COUNT { if s.defs[id.to_u64()].kind == .Ammo && s.defs[id.to_u64()].a == gun_of(g.id).cal && !among(out, id) { out.push(id) } }
+    }
+    out
+}
+
+/// Can this errand be got on with in that place?
+pub fn errand_at(d: ErrandDef, map: u32) -> bool {
+    match d.task {
+        .Escape | .Kill => true,
+        .Visit => (d.what >= UPLAND) == (map == HIGH),
+        // The ledger and the certificate are on the coast. Tin is everywhere.
+        .Bring => (d.what != Q_LEDGER && d.what != Q_CERT) || map == 0,
+        _ => false,
+    }
+}
