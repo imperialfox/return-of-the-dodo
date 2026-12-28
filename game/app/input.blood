@@ -281,7 +281,9 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32) -> s
         w.az = at.z
         p.face = s.me.yaw
         w.sprint = p.key(K_SHIFT)
-        w.fire = p.mouse & 1 == 1 || p.mouse_hits & 1 == 1
+        w.fire = p.mouse & 1 == 1
+        // A quick click can come and go between two ticks on a fast screen.
+        e.fire = e.fire || p.mouse_hits & 1 == 1
         w.aim = p.mouse & 2 == 2
         e.dodge = e.dodge || p.hit(K_SPACE)
         e.reload = e.reload || p.hit(letter('R'))
@@ -301,6 +303,7 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32) -> s
 /// Add waiting presses to this tick's intent and forget them.
 pub fn Pad.flush(mut p: Pad, mut w: sim.Intent) {
     let e = p.held_over
+    w.fire = w.fire || e.fire
     w.dodge = e.dodge
     w.reload = e.reload
     w.act = e.act
