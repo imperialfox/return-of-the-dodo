@@ -3,6 +3,9 @@ namespace art
 
 priv fn tinted(k: Look, hex: u32) -> Look { Look { r: lin(((hex >> 16) & 255).to_f32() / 255.0), g: lin(((hex >> 8) & 255).to_f32() / 255.0), b: lin((hex & 255).to_f32() / 255.0), ..k } }
 
+/// For each gun: barrel height, how far out it ends, and where its magazine sits.
+priv const MUZZLE: [(f32, f32, f32); 5] = [(0.065, 0.31, -0.02), (0.055, 0.42, 0.1), (0.06, 0.64, 0.05), (0.07, 0.64, 0.08), (0.055, 0.97, 0.05)]
+
 pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
     let me = s.me
     let k = PLAIN
@@ -83,6 +86,16 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
         let hand = root.go(sim.mix(-0.21, -0.07, me.ads), 0.66 + bob * 0.5 - crouch + me.ads * 0.05, 0.40 - c.recoil * 0.12 + me.ads * 0.04)
         let g = hand.pitch(0.0 - c.recoil * 0.16 + run + drawn * 0.9 - tuck * 0.35 * (1.0 + (c.time * 12.0).sin() * 0.15)).roll(tuck * 0.7).yaw(run * 0.6)
         c.draw(M_GUN + gun.id - 1, g.size(1.12), k, true)
+        if gun.fit != 0 {
+            // Where the muzzle, sight and magazine are on each gun, in its own metres.
+            let i = (gun.id - 1).to_u64()
+            for n in 0..3u32 {
+                let part = gun.part(n)
+                if part == 0 { continue }
+                let at = if n == 0 { g.size(1.12).go(0.0, MUZZLE[i].0, MUZZLE[i].1).pitch(1.5707964).size(0.36) } else if n == 1 { g.size(1.12).go(0.0, MUZZLE[i].0 + 0.04, 0.0).size(0.26) } else { g.size(1.12).go(0.0, -0.17, MUZZLE[i].2).size(0.28) }
+                c.draw(M_GOODS + part, at, k, true)
+            }
+        }
     }
     if s.toss > 0.0 && !me.dead && s.ready_pot() != 0 { c.draw(M_GOODS + s.ready_pot(), body.go(0.36, 0.1 + s.toss * 0.42, 0.18 - s.toss * 0.2).pitch(-0.3).size(0.62), k, true) }
     if me.heal > 0.0 {

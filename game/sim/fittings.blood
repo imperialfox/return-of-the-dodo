@@ -1,0 +1,135 @@
+/// Things that bolt on to a gun: two choices for each of three places. A gun carries its parts wherever it goes,
+/// so selling it, dropping it or dying with it takes them too.
+namespace sim
+
+pub const FIT_MUZZLE: u32 = 0
+pub const FIT_SIGHT: u32 = 1
+pub const FIT_WORKS: u32 = 2
+
+pub fn is_fit(id: u32) -> bool { id >= K_COB && id <= K_SPRING }
+pub fn fit_place(id: u32) -> u32 { (id - K_COB) / 2 }
+
+/// The part in one place on a gun, or 0. `Item.fit` keeps one item id in each byte.
+pub fn Item.part(it: Item, place: u32) -> u32 { (it.fit >> (place * 8)) & 255 }
+
+pub fn Item.with_part(it: Item, place: u32, id: u32) -> Item {
+    let out = it
+    out.fit = (it.fit & ~(255u32 << (place * 8))) | (id << (place * 8))
+    out
+}
+
+/// Would these bytes be a gun this game could have made?
+pub fn good_fit(it: Item) -> bool {
+    if it.fit == 0 { return true }
+    if !is_gun(it.id) || it.fit >> 24 != 0 { return false }
+    for k in 0..3u32 { let p = it.part(k); if p != 0 && (!is_fit(p) || fit_place(p) != k) { return false } }
+    true
+}
+
+/// How a gun behaves with everything bolted on to it.
+pub fn fitted(it: Item) -> GunDef {
+    let g = gun_of(it.id)
+    if it.fit == 0 { return g }
+    let m = it.part(FIT_MUZZLE)
+    let s = it.part(FIT_SIGHT)
+    let w = it.part(FIT_WORKS)
+    if m == K_COB { g.noise *= 0.4; g.range *= 0.85 }
+    if m == K_HORN { g.kick *= 0.6; g.drift *= 0.6; g.noise *= 1.15 }
+    if s == K_GLASS { g.ads *= 0.5; g.range *= 1.15; g.handling *= 0.92 }
+    if s == K_RING { g.hip *= 0.65 }
+    if w == K_BOX { g.mag = (g.mag * 3 + 1) / 2; g.reload *= 1.2 }
+    if w == K_SPRING { g.reload *= 0.7 }
+    g
+}
+
+/// Rounds that no longer go in once `now` replaces `was`, back to a pocket. False if there is no pocket.
+priv fn Sim.trim(mut s: Sim, mut now: Item) -> bool {
+    let cap = fitted(now).mag
+    if now.load <= cap { return true }
+    let over = item(now.round, now.load - cap)
+    if !bag_fits(s.defs, s.pro.pack, over) { s.say("No room to unload."); return false }
+    let _ = bag_add(s.defs, mut s.pro.pack, over)
+    now.load = cap
+    true
+}
+
+/// Bolt a part on. Whatever was in its place goes where the part came from.
+pub fn Sim.mount(mut s: Sim, ga: Area, gi: u64, pa: Area, pi: u64) -> bool {
+    if (ga == .Stash || pa == .Stash) && s.phase != .Base { return false }
+    let g = s.at(ga, gi)
+    let p = s.at(pa, pi)
+    if !is_gun(g.id) || !is_fit(p.id) { return false }
+    let k = fit_place(p.id)
+    let old = g.part(k)
+    if old == p.id { s.say("It already has one of those."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    let now = g.with_part(k, p.id)
+    // The part leaves first: its pocket may be the only room for loose rounds, but never when the old part wants it.
+    s.set(pa, pi, if old == 0 { EMPTY } else { item(old, 1) })
+    if !s.trim(mut now) { s.set(pa, pi, p); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    s.set(ga, gi, now)
+    if ga == .Worn { s.me.reload = 0.0; s.me.burst = 0 }
+    if pa == .Cache { s.tally.found += 1 }
+    s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    true
+}
+
+/// Take a part off, into a pocket, or the stash at home.
+pub fn Sim.unmount(mut s: Sim, ga: Area, gi: u64, place: u32) -> bool {
+    if ga == .Stash && s.phase != .Base { return false }
+    let g = s.at(ga, gi)
+    if !is_gun(g.id) || place > 2 || g.part(place) == 0 { return false }
+    let part = item(g.part(place), 1)
+    let now = g.with_part(place, 0)
+    let cap = fitted(now).mag
+    let pocket = bag_fits(s.defs, s.pro.pack, part)
+    // Loose rounds need a pocket too, so try both together before moving anything.
+    let trial = s.pro.pack.clone()
+    if pocket { let _ = bag_add(s.defs, mut trial, part) }
+    let over = if now.load > cap { item(now.round, now.load - cap) } else { EMPTY }
+    if !pocket && !(s.phase == .Base && bag_fits(s.defs, s.pro.stash, part)) || !bag_fits(s.defs, trial, over) {
+        s.say("Your pockets are full.")
+        s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
+        return false
+    }
+    if now.load > cap { now.load = cap }
+    let _ = bag_add(s.defs, mut trial, over)
+    s.pro.pack = move trial
+    if !pocket { let _ = bag_add(s.defs, mut s.pro.stash, part) }
+    s.set(ga, gi, now)
+    if ga == .Worn { s.me.reload = 0.0; s.me.burst = 0 }
+    s.emit(.Take, s.me.x, s.me.z, part.id.to_f32(), 0.0)
+    s.dirty = true
+    true
+}
+
+/// The one-button way: the gun in hand if it has the place free, then the other gun, then swap with the one in hand.
+pub fn Sim.fit_on(mut s: Sim, pa: Area, pi: u64) -> bool {
+    let p = s.at(pa, pi)
+    if !is_fit(p.id) { return false }
+    let k = fit_place(p.id)
+    let a = if s.me.slot == 1 { 1u64 } else { 0 }
+    let b = 1 - a
+    let one = s.pro.worn[a]
+    let two = s.pro.worn[b]
+    if is_gun(one.id) && one.part(k) == 0 { return s.mount(.Worn, a, pa, pi) }
+    if is_gun(two.id) && two.part(k) == 0 {
+        if !s.mount(.Worn, b, pa, pi) { return false }
+        if is_gun(one.id) { s.say("Fitted to ${s.defs[two.id.to_u64()].name}, which had room.") }
+        return true
+    }
+    if is_gun(one.id) { return s.mount(.Worn, a, pa, pi) }
+    if is_gun(two.id) { return s.mount(.Worn, b, pa, pi) }
+    s.say("Put a gun in your belt first.")
+    s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
+    false
+}
+
+/// Fill an empty place from the pockets, or the stash at home.
+pub fn Sim.fit_from_bag(mut s: Sim, ga: Area, gi: u64, place: u32) -> bool {
+    for i in 0..s.pro.pack.len() { let id = s.pro.pack[i].id; if is_fit(id) && fit_place(id) == place { return s.mount(ga, gi, .Pack, i) } }
+    if s.phase == .Base { for i in 0..s.pro.stash.len() { let id = s.pro.stash[i].id; if is_fit(id) && fit_place(id) == place { return s.mount(ga, gi, .Stash, i) } } }
+    s.say(if place == FIT_MUZZLE { "Nothing in your pockets for the muzzle." } else if place == FIT_SIGHT { "Nothing in your pockets for the sights." } else { "Nothing in your pockets for the magazine." })
+    s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
+    false
+}

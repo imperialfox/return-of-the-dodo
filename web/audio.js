@@ -95,7 +95,12 @@ export class Sound {
   }
 
   shot(v, p, a, far) {
-    const foe = a >= 10, id = Math.round(a) % 10;
+    const foe = a >= 10, id = Math.floor(a) % 10;
+    if (!foe && a % 1 > 0.25) { // through a corn cob
+      const o = this.out(v * 0.42, p, 0.1), j = rnd(0.94, 1.06);
+      this.hiss(o, 'lowpass', 900 * j, 240, 0.8, 0.09, 1); this.tone(o, 'sine', 190 * j, 70, 0.07, 0.9); this.hiss(o, 'bandpass', 2600 * j, 1800, 3, 0.03, 0.35, 0.05);
+      return;
+    }
     // body pitch, crack, tail length, loudness: pistol, submachine gun, shotgun, carbine, rifle
     const [low, crack, tail, loud] = [[150, 3400, 0.20, 0.75], [150, 3400, 0.20, 0.75], [190, 4200, 0.13, 0.6], [85, 1900, 0.42, 1], [125, 3000, 0.30, 0.85], [95, 2600, 0.55, 1]][id] || [150, 3400, 0.2, 0.75];
     const o = this.out(v * loud * (foe ? 0.8 : 0.72), p, 0.25 + far * 0.8), dull = 1 - far * 0.75, j = rnd(0.94, 1.07);

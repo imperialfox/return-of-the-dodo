@@ -83,3 +83,13 @@ test "no corner of the test room is cut off" {
     for q in [p2(12.0, -5.0), p2(-12.0, -6.0), p2(12.0, 8.0), p2(-12.0, 8.0), p2(0.0, -8.6)] { assert n.route(w, w.starts[0], q).len() > 0 }
     for c in w.spots { assert n.route(w, w.starts[0], p2(c.x, c.z)).len() > 0 }
 }
+
+test "a part from the menu goes on the gun, and a bigger magazine is filled" {
+    let s = Sim.test_room(5)
+    let hand = s.me.slot.to_u64()
+    assert s.use_now(K_BOX)
+    assert s.pro.worn[hand].part(FIT_WORKS) == K_BOX && bag_count(s.pro.pack, K_BOX) == 0
+    assert s.use_now(plain_round(gun_of(s.pro.worn[hand].id).cal))
+    assert s.pro.worn[hand].load == fitted(s.pro.worn[hand]).mag
+    assert s.pro.worn[hand].load > gun_of(s.pro.worn[hand].id).mag
+}

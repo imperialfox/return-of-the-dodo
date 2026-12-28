@@ -40,10 +40,10 @@ pub fn Sim.conjure(mut s: Sim, id: u32) -> bool {
 
 /// What using an item straight from the menu would do, or nothing when it is only worth carrying.
 pub fn Sim.use_word(s: Sim, id: u32) -> str {
-    match s.defs[id.to_u64()].kind { .Gun => "Hold", .Vest | .Helm | .Pack => "Wear", .Ammo => "Load", .Med => "Take", .Pot => "Ready", _ => "" }
+    match s.defs[id.to_u64()].kind { .Gun => "Hold", .Vest | .Helm | .Pack => "Wear", .Ammo => "Load", .Med => "Take", .Pot => "Ready", .Fit => "Fit", _ => "" }
 }
 
-/// Hold, wear, load, take or ready an item without going through the pockets first. What it replaces is gone.
+/// Hold, wear, load, take, ready or fit an item without going through the pockets first. What it replaces is gone.
 pub fn Sim.use_now(mut s: Sim, id: u32) -> bool {
     if !s.god || id == 0 || id >= ITEM_COUNT { return false }
     let d = s.defs[id.to_u64()].kind
@@ -66,7 +66,7 @@ pub fn Sim.use_now(mut s: Sim, id: u32) -> bool {
             s.me.slot = k.to_u32()
             s.steady_hands()
             s.pro.worn[k].round = id
-            s.pro.worn[k].load = gun_of(s.pro.worn[k].id).mag
+            s.pro.worn[k].load = fitted(s.pro.worn[k]).mag
             if bag_count(s.pro.pack, id) == 0 { let _ = s.conjure(id) }
         }
         .Vest => { s.pro.worn[2] = s.fresh(id) }
@@ -83,6 +83,11 @@ pub fn Sim.use_now(mut s: Sim, id: u32) -> bool {
         .Pot => {
             if bag_count(s.pro.pack, id) == 0 && !s.conjure(id) { return false }
             s.pot = id
+        }
+        .Fit => {
+            if bag_count(s.pro.pack, id) == 0 && !s.conjure(id) { return false }
+            for i in 0..s.pro.pack.len() { if s.pro.pack[i].id == id { return s.fit_on(.Pack, i) } }
+            return false
         }
         _ => { return false }
     }
