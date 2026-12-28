@@ -247,6 +247,22 @@ const cases = {
     await g.shot('/tmp/full.jpg');
     return g;
   },
+  async 'a controller left on the table'() {
+    const g = await begin(); await raid(g);
+    const felt = await g.page.evaluate(() => {
+      window.felt = 0; const act = { playEffect: () => { window.felt++; return Promise.resolve('complete'); } };
+      navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], vibrationActuator: act, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }];
+      return dodo.state[3];
+    });
+    check(felt === 0, 'the mouse is in use', felt);
+    await g.page.mouse.move(900, 300); await g.step(20);
+    const gun = () => g.page.evaluate(() => dodo.take(0).match(/"worn":\[\{[^}]*"load":(\d+)/)[1]);
+    const was = await gun();
+    await g.page.mouse.down(); await g.step(6); await g.page.mouse.up(); await g.step(20);
+    const [now, shakes] = [await gun(), await g.page.evaluate(() => window.felt)];
+    check(now !== was && shakes === 0, 'does not shake when the mouse fires', [was, now, shakes]);
+    return g;
+  },
   async 'losing the graphics card'() {
     const g = await begin();
     await g.page.evaluate(() => { const x = dodo.r.gl.getExtension('WEBGL_lose_context'); window.x = x; x.loseContext(); });

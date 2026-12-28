@@ -109,8 +109,9 @@ export class Input {
   }
 
   /** Shake what the player holds. `kick` is a shot, four bytes: how long, the heavy motor, the light one, the trigger. Safari on an iPhone can shake nothing. */
-  buzz(ms, kick = 0) {
-    const act = this.pad?.vibrationActuator;
+  buzz(ms, kick = 0, held = true) {
+    // A controller that is plugged in but not in use lies on a table, and would rattle there.
+    const act = held && this.pad?.vibrationActuator;
     if (act?.playEffect) {
       // Being hurt is felt over one's own gun.
       if (kick && ms < 40) {

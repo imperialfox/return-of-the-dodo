@@ -40,6 +40,14 @@ priv fn Sim.traps_of(s: Sim, owner: i32) -> u64 {
     n
 }
 
+/// Those that whoever is sitting laid, for a save. Someone who goes back to a shared trip goes back alone, so a friend's ropes stay behind
+/// and these belong to the only dodo there is.
+pub fn Sim.own_traps(s: Sim) -> Vec<Trap> {
+    let out: Vec<Trap> = []
+    for q in s.traps { if s.mine(q.owner) { let t = q; t.owner = -1; out.push(t) } }
+    out
+}
+
 /// Where the rope would go: across the way the dodo is facing, a step ahead, from wall to wall if they are near enough.
 /// Close to a doorway it goes into the doorway, which is the narrowest place within reach.
 pub fn Sim.rope_line(s: Sim) -> (P2, P2) {
@@ -171,7 +179,7 @@ pub fn Sim.trap_near(s: Sim, best: f32) -> (f32, i32) {
     for i in 0..s.traps.len() {
         let q = s.traps[i]
         let d = seg_dist(Road { ax: q.ax, az: q.az, bx: q.bx, bz: q.bz, w: 0.0 }, s.me.x, s.me.z)
-        if d < minf(near, 1.0) && s.world.touches(s.me.x, s.me.z, q.x, q.z) { near = d; who = i.to_i32() }
+        if d < minf(near, 1.0) && s.world.reaches(s.me.x, s.me.z, q.x, q.z) { near = d; who = i.to_i32() }
     }
     (near, who)
 }
