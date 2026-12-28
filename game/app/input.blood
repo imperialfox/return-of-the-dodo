@@ -25,6 +25,8 @@ pub struct Pad {
     pub raw_hits: u64
     pub raw_pad: u32
     pub raw_was: u32
+    /// Buttons still down from working a menu. They mean nothing in play until they have been let go.
+    pub stale: u32
     pub lx: f32, pub ly: f32, pub rx: f32, pub ry: f32
     // Thumb sticks: finger, centre and pull.
     pub move_id: i32
@@ -66,7 +68,7 @@ pub const NO_FINGER: i32 = -1000000
 
 pub fn Pad.new() -> Pad {
     Pad {
-        keys: 0, hits: 0, mouse: 0, mouse_hits: 0, pad: 0, pad_was: 0, raw_hits: 0, raw_pad: 0, raw_was: 0, lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0,
+        keys: 0, hits: 0, mouse: 0, mouse_hits: 0, pad: 0, pad_was: 0, raw_hits: 0, raw_pad: 0, raw_was: 0, stale: 0, lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0,
         move_id: NO_FINGER, move_x: 0.0, move_y: 0.0, move_dx: 0.0, move_dy: 0.0, aim_id: NO_FINGER, aim_x: 0.0, aim_y: 0.0, aim_dx: 0.0, aim_dy: 0.0,
         aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, sprint_lock: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
     }
@@ -106,6 +108,7 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     if f[14] > 0.35 { p.pad |= 1 << 7 }
     p.raw_hits = p.hits
     p.raw_pad = p.pad
+    p.stale &= p.pad
 
     // Whoever was touched last is the device in use.
     if w[7] > 0 { u.dev = .Touch }
@@ -168,6 +171,7 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     p.keys = translate(p.keys, keys, HOME_KEYS)
     p.hits = translate(p.hits, keys, HOME_KEYS)
     if play {
+        p.pad &= ~p.stale
         p.pad_was = translate(p.pad_was.to_u64(), buttons, HOME_BUTTONS).to_u32()
         p.pad = translate(p.pad.to_u64(), buttons, HOME_BUTTONS).to_u32()
     }
@@ -183,6 +187,15 @@ pub fn Pad.rest(mut p: Pad) {
     p.aim_dx = 0.0
     p.aim_dy = 0.0
     p.sprint_lock = false
+}
+
+/// Buttons that work the menus: all but the triggers and the stick clicks.
+priv const MENU_BUTTONS: u32 = 0xF33F
+
+/// Play begins: a face button that chose or closed something must not fire or throw if the player has put that on it.
+pub fn Pad.resume(mut p: Pad) {
+    p.stale = p.raw_pad & MENU_BUTTONS
+    p.pad &= ~p.stale
 }
 
 /// Count this frame's presses as used up.

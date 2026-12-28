@@ -12,7 +12,9 @@ exports.open = async (opts = {}) => {
   await page.waitForFunction(() => document.body.classList.contains('ready') || document.body.classList.contains('failed'), null, { timeout: 90000 });
   if (await page.evaluate(() => document.body.classList.contains('failed'))) throw new Error('page failed: ' + await page.evaluate(() => document.getElementById('why').textContent));
   await page.evaluate(() => { const d = window.dodo; d.realDraw = d.draw; d.draw = () => {}; document.querySelector('#load').remove(); document.querySelector('canvas').style.transition = 'none'; });
-  const step = (n = 1, dt = 1 / 60) => page.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) window.dodo.frame(dt, false); return window.dodo.state; }, [n, dt]);
+  // RATE=120 draws as often as a fast screen does, so most pictures come with no tick before them.
+  const fast = Math.max(1, Math.round((process.env.RATE || 60) / 60));
+  const step = (n = 1, dt = 1 / 60 / fast) => page.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) window.dodo.frame(dt, false); return window.dodo.state; }, [dt === 1 / 60 / fast ? n * fast : n, dt]);
   const shot = async (path) => { await page.evaluate(() => { const d = window.dodo; d.draw = d.realDraw; d.frame(1 / 60, false); d.r.gl.finish(); window.shotData = document.getElementById('game').toDataURL('image/jpeg', 0.88); d.draw = () => {}; }); require('fs').writeFileSync(path, Buffer.from((await page.evaluate(() => window.shotData)).split(',')[1], 'base64')); };
   const tap = async (x, y) => { await page.touchscreen.tap(x, y); await step(3); };
   const click = async (x, y, button = 'left') => { await page.mouse.move(x, y); await step(1); await page.mouse.down({ button }); await step(1); await page.mouse.up({ button }); await step(2); };

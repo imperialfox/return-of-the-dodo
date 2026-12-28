@@ -879,8 +879,13 @@ pub fn App.over(mut a: App) {
     a.ui.panel(b)
     let cx = a.ui.w * 0.5
     a.ui.text(HEAD, if small { 30.0 } else { 44.0 }, cx, b.y + (if small { 32.0 } else { 52.0 }), if won { "Home, against all evidence" } else { "Extinct, again" }, if won { GOLD } else { RED }, 1.0, .Mid)
-    let sub = if won { "The museum will have to change the label." } else if a.sim.pro.remains.len() > 0 { "${a.sim.tally.cause} got you. Your things are where you fell. You have one trip to fetch them." } else { "${a.sim.tally.cause} got you." }
-    a.ui.text(BODY, if small { 15.0 } else { 18.0 }, cx, b.y + (if small { 60.0 } else { 92.0 }), sub, CREAM, 0.95, .Mid)
+    // What did it goes on its own line: some causes are long, and together the two run past the panel's edges.
+    let left = !won && a.sim.pro.remains.len() > 0
+    let sub = if won { "The museum will have to change the label." } else { "${a.sim.tally.cause} got you." }
+    let size: f32 = if small { 15.0 } else { 18.0 }
+    let sy = b.y + (if small { 60.0 } else { 92.0 })
+    a.ui.text(BODY, size, cx, sy, sub, CREAM, 0.95, .Mid)
+    if left { a.ui.text(BODY, size, cx, sy + size * 1.28, "Your things are where you fell. You have one trip to fetch them.", CREAM, 0.95, .Mid) }
     let worth: u32 = 0
     for it in a.sim.pro.pack { worth += sim.sale_value(a.sim.defs, it) }
     let t = a.sim.tally.kills
@@ -889,7 +894,7 @@ pub fn App.over(mut a: App) {
     let rh: f32 = if small { 32.0 } else { 46.0 }
     for i in 0..4u64 {
         let (n, v) = rows[i]
-        let y = b.y + (if small { 94.0 } else { 146.0 }) + i.to_f32() * rh
+        let y = b.y + (if small { 94.0 } else { 146.0 }) + (if left { size * 1.28 } else { 0.0 }) + i.to_f32() * rh
         let q = sim.smooth(1.0 + i.to_f32() * 0.15, 1.2 + i.to_f32() * 0.15, a.over_t - (if won { 0.0 } else { 0.8 }))
         a.ui.text(BODY, 18.0, b.x + bw * 0.14, y, n, DIM, q, .Left)
         a.ui.text(HEAD, 20.0, b.x + bw * 0.86, y, v, CREAM, q, .Right)
