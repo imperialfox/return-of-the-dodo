@@ -93,3 +93,49 @@ test "a part from the menu goes on the gun, and a bigger magazine is filled" {
     assert s.pro.worn[hand].load == fitted(s.pro.worn[hand]).mag
     assert s.pro.worn[hand].load > gun_of(s.pro.worn[hand].id).mag
 }
+
+test "every named place can be visited, in any weather, and nothing there ends the visit" {
+    for map in REGIONS {
+        let s = Sim.test_room(5)
+        let zones = world_of(map).zones.len()
+        for i in 0..zones {
+            s.visit(map, i, 0)
+            assert s.world.map == map && s.god && s.phase == .Raid
+            assert s.world.walkable(s.me.x, s.me.z) && !s.world.blocked(s.me.x, s.me.z, 0.5)
+            for sky in 0..4u32 { s.set_sky(sky); assert s.sky() == sky }
+            watch(mut s, 30)
+        }
+        assert s.pro.pack.len() > 0 && bag_count(s.pro.pack, A_HEAVY) > 0
+        // Hours of cyclone, and every way out.
+        s.set_cyclone(true)
+        assert s.storm() == 1.0
+        watch(mut s, 120)
+        for i in 0..s.world.exits.len() { s.me.x = s.world.exits[i].x; s.me.z = s.world.exits[i].z; s.paid = true; s.boat = 0.0; watch(mut s, 400) }
+        assert s.phase == .Raid && s.me.hp == s.max_hp()
+        s.set_cyclone(false)
+        assert s.storm() == 0.0
+        assert s.summon(AUDITOR)
+    }
+}
+
+test "a boss is always in when you call" {
+    for seed in 1..12u64 {
+        let s = Sim.test_room(seed)
+        for boss in [FACTOR, CHIEF, TRACKER] {
+            s.visit(if boss == TRACKER { HIGH } else { 0u32 }, 0, boss)
+            let near = false
+            for m in s.mobs { if m.kind == boss && m.mood != .Dead && dist(m.x, m.z, s.me.x, s.me.z) < 26.0 { near = true } }
+            assert near
+        }
+    }
+}
+
+test "an ordinary raid cannot be moved or have its weather changed" {
+    let s = Sim.new(1)
+    s.deploy(7)
+    let (x, z, sky, t) = (s.me.x, s.me.z, s.sky(), s.t)
+    s.visit(HIGH, 0, 0)
+    s.set_sky(3)
+    s.set_cyclone(true)
+    assert s.world.map == 0 && s.me.x == x && s.me.z == z && s.sky() == sky && s.t == t
+}

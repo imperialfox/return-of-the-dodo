@@ -226,7 +226,7 @@ const cases = {
       const p = all[2].post; p.close(); const slow = p.open(); p.close(); await slow; await nap(); out.gone = p.note === null;
       return out;
     });
-    check(r.seen[0][0] === 0 && r.seen[1][0] === 1 && r.seen[2][0] > 1 && r.seen[2][1] === 4, 'a third player is told there is no room, not that they are in charge', r.seen);
+    check(r.seen[0][0] === 0 && r.seen[1][0] === 1 && r.seen[2][0] > 1 && r.seen[2][1] === 5, 'a third player is told there is no room, not that they are in charge', r.seen);
     check(r.began[0] && r.began[1] && r.again[0] && r.again[1] === 1 && r.again[2], 'looking for company again right after coming home works', [r.began, r.again]);
     check(r.gone, 'closing the panel at once leaves nobody waiting', r.gone);
     await g.page.evaluate(() => { dodo.input.linked = true; }); await g.step(2); await hit(g, 908); await g.step(2);

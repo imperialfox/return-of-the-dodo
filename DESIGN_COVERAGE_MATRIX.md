@@ -50,8 +50,12 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Recorded gunfire | One recording per gun by default, with a switch to the game's own in Settings | Tested | `tests/guns.cjs`; levels measured, not judged by ear |
 | Recorded music | El Choclo as the theme, Tchaikovsky elsewhere, by default, with a switch to the game's own in Settings and credits under How to play | Tested | `tests/music.cjs`; levels and joins measured, not judged by ear or in Safari |
 | A wiki, in the game and on GitHub | 13 pages from one source, a search that takes everyday words and typing slips, its own button on every device | Tested | `tests/wiki.cjs` on three devices, `wiki_tests.blood`; no real phone keyboard tried |
-| Rebinding | 20 keys and 15 controller buttons, changed from Settings | Tested | `tests/keys.cjs mouse`, `pad`; no real controller tried |
+| Rebinding | 21 keys and 15 controller buttons, changed from Settings | Tested | `tests/keys.cjs mouse`, `pad`; no real controller tried |
 | Reports of what went wrong | A button and a key, and by itself after a crash: the last half minute with a note, played back exactly in the same build. Owner's copy only | Tested | `tests/tape.cjs` on three devices, `reel_tests.blood`; not yet seen from the real page |
+| Watching trips again | The last twelve, whole, with jumps; also from a file. Owner's copy only | Tested | `tests/shelf.cjs` on three devices |
+| Kept moments | Eight, and one more for where you went back from. Owner's copy only | Tested | `tests/shelf.cjs` |
+| A record of balance | How each trip ended, where, with what, and what it was worth, in the page's database and added up in the game | Tested | `tests/shelf.cjs`; no real trips in it yet |
+| Test room shortcuts | Every named place, both bosses, weather, light, slow and stopped time | Tested | `tests/lab.cjs` on three devices, `lab_tests.blood` |
 | Live readout | Frame rate, longest wait, device, what is held, press to picture, a friend's delay | Tested | `tests/tape.cjs`; the friend's delay waits for co-op to provide it |
 | Photo mode | | Not planned | |
 
