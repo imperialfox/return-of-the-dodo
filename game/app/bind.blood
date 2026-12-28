@@ -16,7 +16,8 @@ pub fn home_keys() -> Vec<u32> { let v: Vec<u32> = []; for k in HOME_KEYS { v.pu
 pub fn home_buttons() -> Vec<u32> { let v: Vec<u32> = []; for k in HOME_BUTTONS { v.push(k) }; move v }
 
 /// Escape, Enter, Backspace and the arrows always work the menus, so nobody can lock themselves out.
-pub fn free_key(k: u32) -> bool { k < 57 && k != K_ESC && k != K_ENTER && k != K_BACK && !(k >= K_UP && k <= K_RIGHT) }
+/// Ctrl is left out because the browser takes Ctrl with a letter for itself: running and reloading would reload the page.
+pub fn free_key(k: u32) -> bool { k < 57 && k != K_ESC && k != K_ENTER && k != K_BACK && k != K_CTRL && !(k >= K_UP && k <= K_RIGHT) }
 /// Menu opens the pause panel whatever happens. Button 16 is the maker's own.
 pub fn free_button(b: u32) -> bool { b < 16 && b != 9 }
 
@@ -59,7 +60,7 @@ pub fn key_name(k: u32) -> str {
     if k < 26 { return LETTERS[k.to_u64()..k.to_u64() + 1].clone() }
     if k < 36 { let n = k - 26; return "$n" }
     if k >= 47 && k < 57 { return MARKS[(k - 47).to_u64()].clone() }
-    match k { K_SPACE => "Space", K_TAB => "Tab", K_SHIFT => "Shift", K_CTRL => "Ctrl", K_ESC => "Esc", K_ENTER => "Enter", _ => "?" }
+    match k { K_SPACE => "Space", K_TAB => "Tab", K_SHIFT => "Shift", K_ESC => "Esc", K_ENTER => "Enter", _ => "?" }
 }
 
 pub fn button_name(b: u32) -> str {

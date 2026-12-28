@@ -35,5 +35,14 @@ Panels: pointer clicks, drags and right-clicks; controller walks between control
 ## Arrays passed each frame
 Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer, 8 wheel, 9–12 sticks, 13–14 triggers, then from 16 four per finger: id, x, y, state (1 new, 2 held, 3 ended). Words: 0–1 keys held, 2–3 keys pressed, 4–5 mouse held and pressed, 6 controller buttons, 7 finger count, 8 flags (1 mouse moved, 2 hidden).
 
+## Choosing keys and buttons
+Settings has a Keys row (Buttons with a controller in hand). Pick an action, then press what it should be on. The table above is the starting point.
+
+- `Pad.read` turns the pressed key into the usual key of its action, so everything after it, and any new feature, asks for the usual key. `game/app/bind.blood` holds the lists. Add a new action there or it cannot be moved.
+- Two that clash trade places, so no action is ever without a key.
+- Esc, Enter, the arrows and the controller's Menu button cannot be given away, and menus always use A, B, X, Y, LB and RB as usual. Ctrl cannot be chosen, because the browser takes Ctrl with a letter for itself.
+- Second keys (E, B, I, 3, Ctrl) work until they are given another job.
+- Prompts and the help page show the chosen names through `App.hint`. Never write a key's name in text.
+
 ## Missing
-Rebinding.
+Key names follow the place on a US keyboard, so on a French one the key marked Z shows as W. Mouse buttons and touch controls cannot be moved.
