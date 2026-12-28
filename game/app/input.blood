@@ -13,6 +13,11 @@ pub const K_DOWN: u32 = 43
 pub const K_LEFT: u32 = 44
 pub const K_RIGHT: u32 = 45
 pub const K_BACK: u32 = 46
+/// These two zoom, unless the player gives them another job.
+pub const K_MINUS: u32 = 54
+pub const K_PLUS: u32 = 55
+/// Where the host puts a pinch on a trackpad.
+priv const PINCH: u64 = 62
 
 pub struct Pad {
     pub keys: u64
@@ -62,6 +67,13 @@ pub struct Pad {
     /// A fresh pull waits here while the dodo turns to face it.
     pub pull: bool
     pub swipe: Swipe
+    /// How far to zoom on this picture: above 0 is out, and the whole way from in to out is 2.
+    pub zoom_by: f32
+    /// The D-pad directions zooming now.
+    cross: u32
+    /// Two fingers pinching, how far apart they were and how far down the screen, and the last one that landed on nothing with the time since.
+    pinch_a: i32, pinch_b: i32, pinch_d: f32, pinch_ay: f32, pinch_by: f32
+    lone: i32, lone_t: f32
     pub stick: Stick
 }
 
@@ -82,16 +94,11 @@ pub struct Stick {
     pub who: i32
 }
 
-/// Follows a wheel or two fingers on a trackpad, whose glide goes on sending movement long after the fingers have left.
+/// Follows a wheel or two fingers on a trackpad.
 @derive(Copy)
 pub struct Swipe {
-    /// Seconds since anything moved, and since this swipe last counted.
-    quiet: f32, since: f32
-    /// Travel not yet counted.
-    sum: f32
-    counted: bool
-    /// The fastest so far and the slowest after that, and which way it went.
-    peak: f32, low: f32, way: f32
+    /// Seconds since anything moved.
+    quiet: f32
     /// Travel not yet turned into steps of a list.
     rows: f32
 }
@@ -101,31 +108,18 @@ priv const NOTCH: f32 = 3.9
 /// Pixels of travel for each row of a list.
 priv const ROW_ROLL: f32 = 44.0
 
-/// Take one picture's travel. Answers whether a new swipe or click of the wheel began, and how many rows a list should move.
-pub fn Swipe.feel(mut q: Swipe, roll: f32, held: bool, dt: f32) -> (bool, f32) {
+/// Take one picture's travel. Answers whether it is a click of the wheel after a pause, and how many rows a list should move.
+pub fn Swipe.feel(mut q: Swipe, roll: f32, dt: f32) -> (bool, f32) {
     q.quiet += dt
-    q.since += dt
     if roll == 0.0 { return (false, 0.0) }
-    let v = roll.abs()
-    let way: f32 = if roll > 0.0 { 1.0 } else { -1.0 }
     let first = q.quiet > 0.12
-    if first { q.counted = false; q.sum = 0.0; q.peak = 0.0; q.low = 0.0; q.rows = 0.0 }
     q.quiet = 0.0
-    // Within one glide the speed only falls. If it jumps again, or turns round, the fingers are back.
-    if q.counted && q.since > 0.2 && v >= NOTCH && (way != q.way || q.low > 0.0 && v > q.low * 2.5 + 12.0) { q.counted = false; q.sum = 0.0; q.peak = 0.0; q.low = 0.0 }
-    q.peak = sim.maxf(q.peak, v)
-    if v < q.peak * 0.5 { q.low = if q.low == 0.0 { v } else { sim.minf(q.low, v) } }
-    q.sum += roll
+    if first { q.rows = 0.0 }
     q.rows += roll
-    let rows: f32 = 0.0
-    if first && v >= NOTCH || q.rows.abs() >= ROW_ROLL { rows = way; q.rows = 0.0 }
-    // A finger pressing a button on the pad slides a little.
-    let enough = if held { q.sum.abs() >= 40.0 } else { v >= NOTCH || q.sum.abs() >= 12.0 }
-    if q.counted || !enough { return (false, rows) }
-    q.counted = true
-    q.since = 0.0
-    q.way = way
-    (true, rows)
+    let click = first && roll.abs() >= NOTCH
+    if !click && q.rows.abs() < ROW_ROLL { return (false, 0.0) }
+    q.rows = 0.0
+    (click, if roll > 0.0 { 1.0 } else { -1.0 })
 }
 
 /// How long a press made too soon is kept, in seconds: long enough to forgive, too short to surprise.
@@ -155,7 +149,8 @@ pub fn Pad.new() -> Pad {
         aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, sprint_lock: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
         last_x: 0.0, last_z: 0.0, soon_dodge: 0.0, soon_peck: 0.0, soon_reload: 0.0, soon_fire: 0.0, trigger: false, run: false, pull: false,
         stick: Stick { on: false, idle: 9.0, tilt: 0.0, lean: 0.0, yaw: 0.0, swing: false, tug: 0.0, far: 5.0, who: -1 },
-        swipe: Swipe { quiet: 9.0, since: 9.0, sum: 0.0, counted: false, peak: 0.0, low: 0.0, way: 0.0, rows: 0.0 },
+        zoom_by: 0.0, cross: 0, pinch_a: NO_FINGER, pinch_b: NO_FINGER, pinch_d: 1.0, pinch_ay: 0.0, pinch_by: 0.0, lone: NO_FINGER, lone_t: 9.0,
+        swipe: Swipe { quiet: 9.0, rows: 0.0 },
     }
 }
 
@@ -213,11 +208,20 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
         u.fingers.push(Finger { id: f[o].to_i32(), x: f[o + 1] / u.k, y: f[o + 2] / u.k, fresh: f[o + 3] == 1.0, ended: f[o + 3] == 3.0 })
     }
 
+    // Dragging two fingers, turning the wheel or pinching zooms, whichever device was used last.
+    let (fresh, rows) = p.swipe.feel(f[15], u.dt)
+    // Fingers pressing a button on the pad slide a little; that is not a drag.
+    let slip = p.mouse != 0 && f[15].abs() < 12.0
+    p.zoom_by = if slip { 0.0 } else { f[15] * 0.0045 }
+    // One slow click of a wheel on a Mac is only four pixels, and should still be seen to do something.
+    if fresh && !slip && p.zoom_by.abs() < 0.1 { p.zoom_by = if f[15] > 0.0 { 0.1 } else { -0.1 } }
+    if f.len() > PINCH { p.zoom_by += f[PINCH] * 0.03 }
+    p.zoom_by = sim.clampf(p.zoom_by, -0.45, 0.45)
+
     u.release = false
     u.press = false
     u.right = false
     u.roll = 0.0
-    u.swiped = false
     if u.dev == .Touch {
         // The pointer is one finger at a time.
         u.wheel = 0.0
@@ -240,8 +244,6 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
         u.press = p.mouse_hits & 1 == 1
         u.release = was && !u.down || u.press && !u.down
         u.right = p.mouse_hits & 2 == 2
-        let (swiped, rows) = p.swipe.feel(f[15], p.mouse != 0, u.dt)
-        u.swiped = swiped
         u.wheel = rows
         u.roll = f[15] / u.k
         if u.press { u.gx = u.px; u.gy = u.py; u.grab = 0 }
@@ -268,6 +270,13 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     p.keys = translate(p.keys, keys, HOME_KEYS)
     p.hits = translate(p.hits, keys, HOME_KEYS)
     if play {
+        // While steadying, up and down on the D-pad zoom. They are kept from their usual jobs until let go.
+        let cross = p.raw_pad & ((1 << 12) | (1 << 13))
+        if cross != 0 && translate(p.pad.to_u64(), buttons, HOME_BUTTONS) >> 6 & 1 == 1 && p.raw_was & cross == 0 { p.stale |= cross; p.cross = cross }
+        if p.raw_pad & p.cross == 0 { p.cross = 0 }
+        if p.cross != 0 { p.zoom_by += (if p.cross & (1 << 12) != 0 { -1.6 } else { 1.6 }) * u.dt }
+        if p.key(K_MINUS) { p.zoom_by += 1.6 * u.dt }
+        if p.key(K_PLUS) { p.zoom_by -= 1.6 * u.dt }
         p.pad &= ~p.stale
         p.pad_was = translate(p.pad_was.to_u64(), buttons, HOME_BUTTONS).to_u32()
         p.pad = translate(p.pad.to_u64(), buttons, HOME_BUTTONS).to_u32()
@@ -279,6 +288,8 @@ pub fn Pad.rest(mut p: Pad) {
     p.move_id = NO_FINGER
     p.aim_id = NO_FINGER
     p.toss_id = NO_FINGER
+    p.pinch_a = NO_FINGER
+    p.lone = NO_FINGER
     p.move_dx = 0.0
     p.move_dy = 0.0
     p.aim_dx = 0.0
@@ -317,6 +328,24 @@ pub fn Pad.thumbs(mut p: Pad, u: Ui, taken: [Box], dt: f32) {
             let busy = false
             for b in taken { if b.has(g.x, g.y) { busy = true } }
             if !busy && g.y > u.t + 60.0 {
+                // Two fingers landing together and near each other are one hand pinching. Two thumbs are a screen apart.
+                if p.lone != NO_FINGER && p.lone_t < 0.25 && p.pinch_a == NO_FINGER {
+                    for q in u.fingers {
+                        let d = ((q.x - g.x) * (q.x - g.x) + (q.y - g.y) * (q.y - g.y)).sqrt()
+                        if q.id == p.lone && !q.ended && d < u.w * 0.34 {
+                            p.pinch_a = p.lone
+                            p.pinch_b = g.id
+                            p.pinch_d = sim.maxf(d, 20.0)
+                            p.pinch_ay = q.y
+                            p.pinch_by = g.y
+                            if p.move_id == p.lone { p.move_id = NO_FINGER }
+                            if p.aim_id == p.lone { p.aim_id = NO_FINGER }
+                        }
+                    }
+                    if p.pinch_a != NO_FINGER { p.lone = NO_FINGER; continue }
+                }
+                p.lone = g.id
+                p.lone_t = 0.0
                 if g.x < u.w * 0.45 { if p.move_id == NO_FINGER { p.move_id = g.id; p.move_x = g.x; p.move_y = g.y } }
                 else if p.aim_id == NO_FINGER { p.aim_id = g.id; p.aim_x = g.x; p.aim_y = g.y; p.aim_t = 0.0 }
             }
@@ -338,6 +367,26 @@ pub fn Pad.thumbs(mut p: Pad, u: Ui, taken: [Box], dt: f32) {
             p.aim_dy = (g.y - p.aim_y) / STICK
             let l = (p.aim_dx * p.aim_dx + p.aim_dy * p.aim_dy).sqrt()
             if l > 1.15 { p.aim_x += (g.x - p.aim_x) * (1.0 - 1.15 / l); p.aim_y += (g.y - p.aim_y) * (1.0 - 1.15 / l) }
+        }
+    }
+    p.lone_t += dt
+    if p.pinch_a != NO_FINGER {
+        let n: u32 = 0
+        let (ax, ay, bx, by) = (0.0f32, 0.0f32, 0.0f32, 0.0f32)
+        for g in u.fingers {
+            if g.ended { continue }
+            if g.id == p.pinch_a { ax = g.x; ay = g.y; n += 1 }
+            if g.id == p.pinch_b { bx = g.x; by = g.y; n += 1 }
+        }
+        if n < 2 { p.pinch_a = NO_FINGER; p.pinch_b = NO_FINGER } else {
+            let d = sim.maxf(((ax - bx) * (ax - bx) + (ay - by) * (ay - by)).sqrt(), 20.0)
+            p.zoom_by -= (d / p.pinch_d).ln() * 2.6
+            p.pinch_d = d
+            // Both fingers going up or down together is a drag, as on a trackpad. One going alone is still a pinch.
+            let (ua, ub) = (p.pinch_ay - ay, p.pinch_by - by)
+            if ua * ub > 0.0 { p.zoom_by += (if ua > 0.0 { sim.minf(ua, ub) } else { sim.maxf(ua, ub) }) * 0.009 }
+            p.pinch_ay = ay
+            p.pinch_by = by
         }
     }
     if !has_move { p.move_id = NO_FINGER; p.move_dx = 0.0; p.move_dy = 0.0; p.sprint_lock = false }
@@ -523,7 +572,6 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32, spee
         e.pot = e.pot || p.hit(letter('X')) || p.hit(digit(3))
         if p.hit(digit(1)) { e.slot = 0 }
         if p.hit(digit(2)) { e.slot = 1 }
-        if u.swiped { e.slot = 2 }
     }
     if u.dev == .Touch { p.soon_fire = 0.0; p.pull = false }
     p.trigger = w.fire

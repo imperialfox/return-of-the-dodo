@@ -6,7 +6,7 @@ The game follows whichever you used last: keyboard and mouse, controller or touc
 ## Keyboard and mouse
 <!-- also: keyboard mouse pc computer wasd -->
 
-Aim with the mouse. The left button fires, the right button steadies your aim, and the wheel swaps guns. On a trackpad, hold Z to steady, so that a click still fires, and swipe with two fingers to swap guns. The arrow keys also move you.
+Aim with the mouse. The left button fires, and the right button steadies your aim. On a trackpad, hold Z to steady, so that a click still fires. The arrow keys also move you.
 
 <!-- table: keyboard -->
 | Keyboard | Key | On a touch screen |
@@ -33,6 +33,18 @@ Aim with the mouse. The left button fires, the right button steadies your aim, a
 | Steady | Z | Right thumb |
 | That felt wrong | P | - |
 <!-- end -->
+
+## Zoom
+<!-- also: zoom camera closer further out in pinch wheel scroll distance view -->
+
+Zoom a little in or out while you play; the game remembers where you left it.
+
+- **Mouse**: turn the wheel. The - and = keys work too.
+- **Trackpad**: pinch, or drag two fingers up or down.
+- **Controller**: hold LT and press up or down on the D-pad.
+- **Touch**: pinch with two fingers of one hand, or drag both up or down.
+
+You see more ground from further out, but no more enemies: the dodo's eyes stay the same.
 
 ## Controller
 <!-- also: gamepad xbox playstation joystick pad right stick sensitive sensitivity drift drifts jitter dead zone deadzone aiming speed -->
