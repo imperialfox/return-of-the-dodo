@@ -1,0 +1,67 @@
+# The Ebony Highlands
+<!-- also: second map second region new area highland mountain forest cloud where zone upland -->
+
+The other place the hatch can lead. A cloud forest, cut in two by a river, with cliffs behind it and a long drop in front. It is open from your first day, but it is rougher than the Cane Coast: more staff, more auditors and better loot. There is no boss and no locked room. Tall wild cane hides you here too, and it hides macaques and bailiffs.
+
+## Choosing where to go
+<!-- also: change map pick place region hatch select travel switch coast highlands -->
+
+Pick the Cane Coast or the Ebony Highlands at the hatch before you go up. In the Nest, the Map control shows whichever you picked. You surface in the south in both.
+
+## Crossing the river
+<!-- also: bridge bridges ford water wade swim across -->
+
+You cannot swim, so there are three ways over:
+
+- **The road bridge**, in the middle. The short way, and two clerks and an auditor always watch its east end.
+- **The north bridge**, just below the lake. Out of the way, with macaques often close by.
+- **The Ford**, in the south, where the river is thin enough to wade. Sometimes two clerks.
+
+You cannot fall off the edge of the plateau.
+
+## The clouds
+<!-- also: cloud fog mist drift see visibility -->
+
+About every three minutes a cloud drifts through and everyone sees less far, you and them. Use it to cross open ground. It comes on top of the day's [weather](sneaking.md), and the cyclone keeps the same hours as on the coast.
+
+## The Signal Station
+<!-- also: radio mast tower antenna best loot portrait auditors north east -->
+
+In the north-east, and the hardest place up here. Two auditors walk outside, clerks and another auditor wait inside, and a bailiff is often near. The strongbox in the back room always holds a portrait of you. There is one way in at the front and one round the back.
+
+## The Sawmill
+<!-- also: saw timber logs wood west lumber -->
+
+In the west, with a yard open to the south. A strongbox, and up to five of the staff. The Bunkhouse, just south of it, has beds, small finds and sometimes two clerks.
+
+## The Tea House
+<!-- also: tea drying shed east plantation -->
+
+In the east, near the goat track, with a strongbox and two patrols nearby. A good last stop if you pack light.
+
+## The Old Nesting Ground
+<!-- also: nests nest bones ancestors dodo family graves north west -->
+
+In the north-west, where the Company took its measurements. A strongbox in what is left of a stone house, with macaques, a clerk and an auditor usually about. The errand "A better view" sends you here.
+
+## Leaving the highlands
+<!-- also: exit highlands -->
+
+Three ways, all marked on the map: the log hoist costs noise, the goat track costs weight and the tea porter costs money.
+
+## The log hoist
+<!-- also: bell lift crane hoist -->
+
+On the western edge. It works like the [pirogue](ways-out.md): ring the bell, which everyone within 46 metres hears, and it comes in 22 seconds. Stand by it for 3 seconds. It waits 45 seconds, and you can ring again.
+
+## The goat track
+<!-- also: free quiet path goats -->
+
+On the eastern edge. Free and quiet, but only if you carry half your limit or less. Stand on it for 5 seconds.
+
+## The tea porter
+<!-- also: pay money basket porter darjeeling -->
+
+In the far north, between the lake and the Signal Station. Pay 150 rupees from your purse and ride in the basket, 4 seconds later. It takes any load.
+
+See also: [Places](places.md), [Ways out](ways-out.md), [Errands](errands.md)
