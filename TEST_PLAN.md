@@ -8,6 +8,7 @@
 | `tests/raid.cjs pad` | The same with a simulated standard controller | 2026-12-28 | 22 pass |
 | `tests/throw.cjs mouse`, `touch`, `pad` | Aiming, throwing and swapping all three throwables, with damage; the cloud and the fire are drawn where they act; by touch, no two buttons overlap | 2026-12-28 | all pass |
 | `tests/parts.cjs mouse`, `touch`, `pad` | Two real version 1 saves load whole; gun parts go on, swap and come off; the bigger magazine fills in a raid | 2026-12-28 | all pass |
+| `tests/flee.cjs` | A clerk hurt by real clicks runs, drops its change and brings two colleagues | 2026-12-28 | all pass |
 | `tests/coast.cjs boat`, `cyclone`, `boss` | Leaving by pirogue, the full cyclone, and beating the Factor | 2026-12-28 | all pass |
 | `tests/pointer.cjs` | The pointer shows in menus and gives way to the reticle in a raid | 2026-12-28 | all pass |
 | `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |

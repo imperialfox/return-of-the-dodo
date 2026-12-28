@@ -1,0 +1,75 @@
+/// Losing a fight: who runs, where to, and what happens when they get there.
+namespace sim
+
+priv fn duel(kind: u32) -> Sim {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.me.x = -20.0
+    s.me.z = 27.0
+    s.add_mob(kind, -20.0, 31.0, -20.0, 31.0, 0.1, 0)
+    s.mobs[0].notice = 1.0
+    s.mobs[0].mood = .Combat
+    move s
+}
+
+test "a hurt clerk alone usually runs, once, and leaves its change" {
+    let ran: u32 = 0
+    for n in 0..20u64 {
+        let s = duel(CLERK)
+        s.rng = Rng.new(n)
+        let c = s.caches.len()
+        s.hit_mob(0, 45.0, 3, false, 0.0, 0.0)
+        if s.mobs[0].mood == .Flee { ran += 1; assert s.caches.len() == c + 1 }
+    }
+    assert ran > 8 && ran < 20
+}
+
+test "bailiffs and the Factor never run, nor does anyone with a friend beside them" {
+    for n in 0..12u64 {
+        for kind in [BOAR, FACTOR] { let s = duel(kind); s.rng = Rng.new(n); s.hit_mob(0, breed(kind).hp * 0.7, 9, false, 0.0, 0.0); assert s.mobs[0].mood != .Flee }
+        let s = duel(CLERK)
+        s.rng = Rng.new(n)
+        s.add_mob(CLERK, -18.0, 31.0, -18.0, 31.0, 0.1, 0)
+        s.mobs[1].mood = .Combat
+        s.hit_mob(0, 45.0, 3, false, 0.0, 0.0)
+        assert s.mobs[0].mood != .Flee
+    }
+}
+
+test "a runner that reaches colleagues brings them" {
+    let s = duel(CLERK)
+    s.add_mob(CLERK, -20.0, 44.0, -20.0, 44.0, 0.1, 0)
+    s.bolt(0)
+    assert s.mobs[0].mood == .Flee
+    let met = false
+    for _i in 0..900u64 {
+        s.tick(idle_intent())
+        s.me.hp = 100.0
+        if s.mobs[0].mood == .Combat { met = true; break }
+    }
+    assert met && dist(s.mobs[0].x, s.mobs[0].z, s.mobs[1].x, s.mobs[1].z) < 8.0
+    assert s.mobs[1].mood == .Investigate || s.mobs[1].mood == .Combat
+}
+
+test "a runner with nobody to run to gets away from the dodo, and in time goes back to work" {
+    let s = duel(CLERK)
+    s.bolt(0)
+    let far: f32 = 0.0
+    for _i in 0..300u64 { s.tick(idle_intent()); far = maxf(far, dist(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z)) }
+    assert far > 8.0
+    s.me.x = 50.0
+    s.me.z = -40.0
+    for _i in 0..1500u64 { s.tick(idle_intent()); s.me.hp = 100.0 }
+    assert s.mobs[0].mood != .Flee
+}
+
+test "a runner is caught from behind like anyone else not looking" {
+    let s = duel(CLERK)
+    s.bolt(0)
+    s.mobs[0].x = -20.0
+    s.mobs[0].z = 28.2
+    s.me.yaw = 0.0
+    s.peck()
+    assert s.mobs[0].mood == .Dead
+}

@@ -1,5 +1,5 @@
 // Every sound is synthesised here from short recipes. Blood decides what is heard, how loud, and from which side.
-const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze'];
+const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic'];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 
@@ -177,6 +177,7 @@ export class Sound {
     this.hiss(o, 'highpass', 3000, 5200, 0.8, 0.09, 0.8);
     if (a === 2) { this.hiss(o, 'lowpass', 300, 1500, 0.7, 0.5, 1.1, 0.03, 0.12); this.hiss(o, 'bandpass', 900, 500, 0.6, 2.4, 0.4, 0.3, 0.4); } else this.hiss(o, 'bandpass', 1900, 700, 0.6, 0.9, 0.5, 0.02, 0.08);
   }
+  panic(v, p, k) { const f = [980, 860, 760, 300, 260][k] || 900; for (let i = 0; i < 4; i++) this.squawk(v * 0.4, p, f * (i % 2 ? 1.3 : 1), f * (i % 2 ? 0.9 : 1.35), 0.09, i * 0.11); }
   sneeze(v, p, k) { const f = [600, 640, 520, 260, 210][k] || 600; this.squawk(v * 0.35, p, f, f * 1.25, 0.12); this.hiss(this.out(v * 0.6, p), 'bandpass', 2600, 1100, 0.9, 0.15, 1, 0.13); }
 
   // ── every frame ──
