@@ -1,0 +1,66 @@
+/// The small jobs on Madame Rale's board, a page beside her errands. The rules are in game/sim/chores.blood.
+namespace app
+
+/// How the papers work on the left, the papers themselves on the right.
+pub fn App.chores(mut a: App, s: Stall) {
+    let small = a.ui.small
+    let t = sim.chore_table()
+    let size: f32 = if small { 13.5 } else { 17.0 }
+    let n = sim.NAILS.to_f32()
+    let rw = s.half(if small { 440.0 } else { 600.0 })
+    // Words come before the view here: a job, its price and its button share a row.
+    if small { rw = sim.maxf(rw, (s.right - s.left - s.gap) * 0.62) }
+    let ch = sim.minf((s.foot - s.top - s.gap * (n - 1.0)) / n, if small { 112.0 } else { 172.0 })
+    let bare = true
+    for k in 0..sim.NAILS { if a.sim.pro.pinned(k) >= 0 { bare = false } }
+    let note = if a.sim.pro.chores.len() == 0 { "\"Come home once, and I shall believe in you enough to pay you for things.\"" } else if bare { "\"That is all of it. Go for a walk, and I will think of something.\"" } else { "Small things she needs done, in no hurry. New ones go up after a trip of a minute and a half or more. What you have begun stays up until it is done." }
+    let lw = sim.minf(s.right - s.left - s.gap - rw, if small { 260.0 } else { 330.0 })
+    let q = a.piece(s, rect(s.left, s.top, lw, s.pad * 2.0 + a.ui.para_tall(BODY, size, lw - s.pad * 2.0, note)), LESSER, "")
+    let _ = a.ui.para(BODY, size, q.x, q.y, q.w, note, CREAM, 0.95)
+    for k in 0..sim.NAILS {
+        let b = rect(s.right - rw, s.top + k.to_f32() * (ch + s.gap), rw, ch)
+        let i = a.sim.pro.pinned(k)
+        if i < 0 { a.ui.pane(b, LESSER); a.ui.text(BODY, size, b.x + b.w * 0.5, b.y + b.h * 0.5, "A bare nail", CREAM, 0.7, .Mid); continue }
+        a.paper(s, b, t, k)
+    }
+}
+
+/// One paper: what it asks, how far along it is, what it pays, and the way to be paid or rid of it.
+priv fn App.paper(mut a: App, s: Stall, b: Box, t: [sim.ChoreDef], k: u64) {
+    let small = a.ui.small
+    let d = t[a.sim.pro.pinned(k).to_u64()]
+    let ready = a.sim.chore_ready(t, k)
+    let have = a.sim.chore_have(t, k)
+    let pad: f32 = if small { 8.0 } else { 14.0 }
+    let bw: f32 = if small { 92.0 } else { 130.0 }
+    let bh: f32 = if small { 44.0 } else { 52.0 }
+    a.ui.pane(b, MAIN)
+    if ready { a.ui.frame(b, INK, 0.0, 12.0, LEAF, 0.8, 1.6) }
+    let x = b.x + pad + 2.0
+    let bx = b.x + b.w - pad - bw
+    let wide = bx - x - 10.0
+    let hs: f32 = if small { 16.0 } else { 21.0 }
+    a.ui.text(HEAD, a.ui.snug(HEAD, hs, d.name, wide), x, b.y + pad + hs * 0.5, d.name, GOLD, 1.0, .Left)
+    let _ = a.ui.para(BODY, if small { 12.5 } else { 16.0 }, x, b.y + pad + hs + (if small { 4.0 } else { 9.0 }), wide, d.text, CREAM, 1.0)
+    // Along the bottom: how far, and what for.
+    let y = b.y + b.h - pad - (if small { 11.0 } else { 17.0 })
+    let ts: f32 = if small { 13.5 } else { 16.0 }
+    let count = "$have/${d.n}"
+    let bar: f32 = if small { 54.0 } else { 90.0 }
+    a.ui.bar(rect(x, y - 5.0, bar, 10.0), have.to_f32() / d.n.to_f32(), LEAF, 0.0)
+    a.ui.text(HEAD, ts, x + bar + 7.0, y, count, CREAM, 1.0, .Left)
+    let cx = x + bar + 7.0 + a.ui.width(HEAD, ts, count) + 20.0
+    a.ui.sym(ts + 1.0, cx, y, S_COIN, GOLD, 1.0)
+    a.ui.text(HEAD, ts, cx + 12.0, y, "${d.cash}", CREAM, 1.0, .Left)
+    if d.gift != 0 {
+        let g: f32 = if small { 26.0 } else { 38.0 }
+        let gx = cx + 20.0 + a.ui.width(HEAD, ts, "${d.cash}")
+        a.ui.item(rect(gx, y - g * 0.5, g, g), d.gift, 1.0)
+        let what = if d.gift_n > 1 { "${a.sim.defs[d.gift.to_u64()].name} x${d.gift_n}" } else { a.sim.defs[d.gift.to_u64()].name.clone() }
+        let room = bx - 10.0 - gx - g - 4.0
+        a.ui.text(BODY, a.ui.snug(BODY, ts, what, room), gx + g + 4.0, y, what, CREAM, 0.95, .Left)
+    }
+    if ready {
+        if a.ui.button(3450 + k.to_u32(), rect(bx, b.y + (b.h - bh) * 0.5, bw, bh), "Claim", LEAF, true) { let _ = a.sim.claim_chore(k) }
+    } else if a.ui.button(3455 + k.to_u32(), rect(bx, b.y + (b.h - bh) * 0.5, bw, bh), "Take down", INK2, true) { let _ = a.sim.drop_chore(k) }
+}

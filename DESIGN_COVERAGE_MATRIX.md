@@ -35,6 +35,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Weather that changes how a raid is played | Clear, showers, mist, wind, with a forecast | Tested | `weather_tests.blood`, `tests/weather.cjs`; not heard by anyone |
 | Base upgrades open options | Four lines, two steps each | Tested | Sim test |
 | Quests teach the game | Fourteen errands in order | Tested in part | First claimed in browser |
+| Work that never runs out | Three small jobs at a time, from 24, on a second page of the errand board; fresh ones after each trip, no clock | Tested | Rules, and mouse, touch and controller in a browser; rewards not yet judged by a person |
 | The story: mend the ship, go back for the others | Opening, wreck in the Nest, two makeshift parts, first launch, a hen who packs bandages; then the Chief Bailiff's Pendulum, another gearbox, second launch, a family of three who forage | Both launches tested with mouse, touch and controller (`tests/ship.cjs`) | The second launch has not been played by a person. The third and the last are not built |
 | Items show why to keep them | "Wanted for" and "Needed to" notes | Built | |
 | Useful friction, not busywork | Search takes time; take all, store all, sort | Tested | Browser |

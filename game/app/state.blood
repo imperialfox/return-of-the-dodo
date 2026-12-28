@@ -250,6 +250,8 @@ pub fn App.open(mut a: App, s: Screen) {
     a.confirm = 0
     a.sift = no_sift()
     if s == .Trade { a.visit() }
+    // Whoever has something to collect finds it in front of them.
+    if s == .Board && a.sim.chores_ready() > 0 && !a.sim.any_claim() { a.tab = 1 }
     a.ui.focus = 0
     a.ui.grab = 0
     // A tap that begins and ends within one frame opened this; it must not also press what appears under it.
@@ -449,7 +451,7 @@ priv fn App.keys(mut a: App) {
     if a.screen == .Bag { a.bar_sort() }
     // A short screen has three pages at the trader, in the order they are drawn.
     if a.screen == .Trade && a.ui.small { if a.ui.page != 0 { a.tab = if a.ui.page > 0 { if a.tab == 0 { GEAR } else { 1 } } else if a.tab == 1 { GEAR } else { 0 }; a.row = 0; a.line = 0; a.sel = NOTHING; a.ui.clicks.push(1) } }
-    else if a.screen == .Hatch || a.screen == .Bench || a.screen == .Trade { if a.ui.page != 0 { let n: u32 = if a.screen == .Bench { 3 } else { 2 }; a.tab = ((if a.tab < n { a.tab } else { 1 }) + (if a.ui.page > 0 { 1 } else { n - 1 })) % n; a.row = 0; a.line = 0; a.ui.clicks.push(1) } }
+    else if a.screen == .Hatch || a.screen == .Bench || a.screen == .Board || a.screen == .Trade { if a.ui.page != 0 { let n: u32 = if a.screen == .Bench { 3 } else { 2 }; a.tab = ((if a.tab < n { a.tab } else { 1 }) + (if a.ui.page > 0 { 1 } else { n - 1 })) % n; a.row = 0; a.line = 0; a.ui.clicks.push(1) } }
 }
 
 /// After an interact press: stations open their panels.
