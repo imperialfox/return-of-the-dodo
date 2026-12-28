@@ -6,7 +6,7 @@ The game follows whichever you used last: keyboard and mouse, controller or touc
 ## Keyboard and mouse
 <!-- also: keyboard mouse pc computer wasd -->
 
-Aim with the mouse. The left button fires, the right button steadies your aim, and the wheel swaps guns. The arrow keys also move you.
+Aim with the mouse. The left button fires, the right button steadies your aim, and the wheel swaps guns. On a trackpad, hold Z to steady, so that a click still fires, and swipe with two fingers to swap guns. The arrow keys also move you.
 
 <!-- table: keyboard -->
 | Keyboard | Key | On a touch screen |
@@ -30,6 +30,7 @@ Aim with the mouse. The left button fires, the right button steadies your aim, a
 | First gun | 1 | Two arrows |
 | Second gun | 2 | Two arrows |
 | Wiki | K | Question mark, top right |
+| Steady | Z | Right thumb |
 <!-- end -->
 
 ## Controller

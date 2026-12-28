@@ -209,13 +209,15 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if play {
         if a.ui.dev == .Touch { a.touch_buttons(dt) } else { a.pad.rest() }
         want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist)
-    } else { a.pad.held_over = sim.idle_intent() }
+    } else { a.pad.forget() }
 
     if !a.paused() {
         a.acc = sim.minf(a.acc + dt, 0.1)
         while a.acc >= sim.TICK {
             a.acc -= sim.TICK
-            if play { a.pad.flush(mut want) }
+            // While a shared raid waits for somebody, presses wait too.
+            if a.together() && a.party[0].waiting() { break }
+            if play { a.pad.flush(a.sim, mut want) }
             let act = want.act
             if a.together() { if !a.share(want) { break } } else { a.sim.tick(want) }
             a.ticks += 1

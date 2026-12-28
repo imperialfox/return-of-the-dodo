@@ -3,11 +3,14 @@
 /// so nothing else has to know that anything was changed.
 namespace app
 
-pub const ACTIONS: u64 = 19
-pub const ACTION_NAMES: [str; 19] = ["Up", "Left", "Down", "Right", "Run", "Dodge", "Creep", "Peck", "Reload", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map", "First gun", "Second gun", "Wiki"]
-/// W A S D, Shift, Space, C, V, R, T, Q, G, X, F, Tab, M, 1, 2, K.
-pub const HOME_KEYS: [u32; 19] = [22, 0, 18, 3, 40, 36, 2, 21, 17, 19, 16, 6, 23, 5, 37, 12, 27, 28, 10]
+pub const ACTIONS: u64 = 20
+pub const ACTION_NAMES: [str; 20] = ["Up", "Left", "Down", "Right", "Run", "Dodge", "Creep", "Peck", "Reload", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map", "First gun", "Second gun", "Wiki", "Steady"]
+/// W A S D, Shift, Space, C, V, R, T, Q, G, X, F, Tab, M, 1, 2, K, Z.
+pub const HOME_KEYS: [u32; 20] = [22, 0, 18, 3, 40, 36, 2, 21, 17, 19, 16, 6, 23, 5, 37, 12, 27, 28, 10, 25]
 pub const K_WIKI: u32 = 10
+pub const K_STEADY: u32 = 25
+/// The shortest list ever stored, from before the wiki had a key.
+priv const FIRST_KEYS: u64 = 18
 
 pub const BUTTON_ACTIONS: u64 = 15
 pub const BUTTON_NAMES: [str; 15] = ["Steady", "Fire", "Run", "Dodge", "Creep", "Peck", "Reload", "Swap gun", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map"]
@@ -44,9 +47,9 @@ pub fn Settings.mend(mut s: Settings) {
     s.shake = sim.sat(s.shake)
     s.assist = sim.sat(s.assist)
     s.size = sim.sat(s.size)
-    // Lists from before the wiki had a key keep every choice in them. The new action gets its own key, or the first nobody uses.
-    if s.keys.len() == ACTIONS - 1 && whole(s.keys, ACTIONS - 1, false) {
-        let k = K_WIKI
+    // Lists from before the last few actions had keys keep every choice in them. Each new action gets its own key, or the first nobody uses.
+    while s.keys.len() >= FIRST_KEYS && s.keys.len() < ACTIONS && whole(s.keys, s.keys.len(), false) {
+        let k = HOME_KEYS[s.keys.len()]
         let next: u32 = 0
         while s.keys.contains(k) || !free_key(k) { k = next; next += 1 }
         s.keys.push(k)
