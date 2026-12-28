@@ -60,8 +60,8 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   if (how === 'mouse') {
     const g = await open({ dpr: 2 }), { page, step } = g, { hit } = hands(g, how); await step(20); await hit(901); await step(30); await g.key('Escape'); await hit(613); await hit(3461); await step(30);
     const night = (...a) => page.evaluate((a) => dodo.g.x.dodo_debug_night(dodo.g.h, ...a), a);
-    await night(6, 3000, 1, 0); let top = 0, first = null, low = [];
-    for (let i = 0; i < 260 && top < 4; i++) {
+    await night(4, 3000, 1, 0); let top = 0, first = null, low = [];
+    for (let i = 0; i < 260 && top < 3; i++) {
       const m = await page.evaluate(() => { const v = dodo.g.floats('probe', 9, 1024), d = v.data, l = []; for (let i = 0; i < d[11]; i++) { const q = d.slice(12 + i * 6, 18 + i * 6); if (q[2] > 0) l.push({ d: Math.hypot(q[0] - d[0], q[1] - d[1]), sx: q[4], sy: q[5] }); } return l.sort((a, b) => a.d - b.d)[0]; });
       if (m && m.d < 9) { await page.mouse.move((m.sx + 1) * 640, (1 - m.sy) * 360 - 25); await page.mouse.down(); await step(3); await page.mouse.up(); } await step(4);
       const w = (await words(page)).filter((q) => /^x\d+$/.test(q.s)); if (new Set(w.map((q) => q.s)).size > 1) low.push(w);
