@@ -30,9 +30,15 @@ pub struct Pot {
     /// Below 0 a dodo (see `Sim.mark`), otherwise the mob that threw it.
     pub owner: i32
     pub down: bool
-    /// Where it was meant to land.
+    /// Where it was meant to land, or once it is stuck to somebody, how far off their middle it sits.
     pub tx: f32, pub tz: f32
+    /// Only for a tin dipped in molasses: `LOOSE` in the air, `FAST` on a wall or the floor, otherwise the mob it is stuck to.
+    pub grip: Option<i32>
 }
+pub const LOOSE: i32 = -1
+pub const FAST: i32 = -2
+/// Seconds from sticking to the bang.
+pub const STUCK_FUSE: f32 = 1.1
 
 /// Something left on the ground: `PEPPER` or `FLAME`.
 @derive(Copy, std.Json)
@@ -47,7 +53,7 @@ pub fn is_pot(id: u32) -> bool { id >= B_POWDER && id < B_POWDER + POT_KINDS }
 pub fn lob(what: u32, a: P2, b: P2, owner: i32, fuse: f32) -> Pot {
     let d = dist(a.x, a.z, b.x, b.z)
     let t = 0.38 + d * 0.05
-    Pot { what, x: a.x, z: a.z, y: 1.0, vx: (b.x - a.x) / t, vz: (b.z - a.z) / t, vy: (0.5 * POT_GRAVITY * t * t - 1.0) / t, fuse, long: fuse, owner, down: false, tx: b.x, tz: b.z }
+    Pot { what, x: a.x, z: a.z, y: 1.0, vx: (b.x - a.x) / t, vz: (b.z - a.z) / t, vy: (0.5 * POT_GRAVITY * t * t - 1.0) / t, fuse, long: fuse, owner, down: false, tx: b.x, tz: b.z, grip: .None }
 }
 
 /// The closest open spot to a point wedged between things, or the point itself when there is none.
@@ -146,7 +152,9 @@ pub fn Sim.toss_tick(mut s: Sim, want: Intent, dt: f32) {
             if bag_take(mut s.pro.pack, id, 1) == 1 {
                 let to = s.toss_at(s.toss_x, s.toss_z)
                 s.pot = id
-                s.pots.push(lob(id - B_POWDER, p2(s.me.x, s.me.z), to, s.mark(), 1.5))
+                let q = lob(id - B_POWDER, p2(s.me.x, s.me.z), to, s.mark(), 1.5)
+                if q.what == POWDER && s.tea(DIPPED) { q.grip = .Some(LOOSE) }
+                s.pots.push(q)
                 s.me.cool = maxf(s.me.cool, 0.25)
                 s.emit(.Toss, s.me.x, s.me.z, (id - B_POWDER).to_f32(), 0.0)
                 s.noise(s.me.x, s.me.z, 3.0, true)
@@ -162,7 +170,7 @@ pub fn Sim.pots_tick(mut s: Sim, dt: f32) {
     while k < s.pots.len() {
         let p = s.pots[k]
         // A barrel stays where it stands.
-        let landed = p.what != KEG && s.world.fly(mut p, dt)
+        let landed = if p.grip is .Some(on) { s.cling(mut p, on, dt) } else { p.what != KEG && s.world.fly(mut p, dt) }
         p.fuse -= dt
         s.pots[k] = p
         let done = if p.what == POWDER || p.what == KEG { p.fuse <= 0.0 } else { landed }
@@ -187,6 +195,57 @@ pub fn Sim.pots_tick(mut s: Sim, dt: f32) {
         s.anyone()
     }
     s.patches_tick(dt)
+}
+
+/// Move a sticky tin one step. It stays on the first thing it meets, and its fuse starts there. Answers true on that step.
+priv fn Sim.cling(s: Sim, mut p: Pot, on: i32, dt: f32) -> bool {
+    if on >= 0 && on.to_u64() < s.mobs.len() {
+        // Where they go, it goes. Whoever falls keeps it.
+        p.x = s.mobs[on.to_u64()].x + p.tx
+        p.z = s.mobs[on.to_u64()].z + p.tz
+    }
+    if on != LOOSE { return false }
+    // A burning fuse in the air is not what sets this kind off.
+    p.fuse += dt
+    let met = LOOSE
+    let v = (p.vx * p.vx + p.vz * p.vz).sqrt()
+    let go = v * dt
+    if v > 0.02 && s.world.ray(p.x, p.z, p.vx / v, p.vz / v, go + 0.12, maxf(p.y, 0.3), 0.0) < go + 0.12 { met = FAST } else { p.x += p.vx * dt; p.z += p.vz * dt }
+    p.y += p.vy * dt
+    p.vy -= POT_GRAVITY * dt
+    let best: f32 = 99.0
+    for i in 0..s.mobs.len() {
+        let b = breed(s.mobs[i].kind)
+        if s.mobs[i].mood == .Dead || p.y > (if heavy(s.mobs[i].kind) { 1.5 } else { 1.15 }) { continue }
+        let d = dist(p.x, p.z, s.mobs[i].x, s.mobs[i].z) - b.r - 0.1
+        if d < 0.0 && d < best && s.world.sees(p.x, p.z, s.mobs[i].x, s.mobs[i].z) { best = d; met = i.to_i32() }
+    }
+    if met == LOOSE && p.y > 0.0 { return false }
+    if met < 0 {
+        met = FAST
+        p.y = maxf(p.y, 0.0)
+        let off = s.world.push_out(p2(p.x, p.z), 0.1)
+        if s.world.blocked(off.x, off.z, 0.02) { off = s.world.gap_near(off) }
+        p.x = off.x
+        p.z = off.z
+    } else {
+        // On the outside of them, where it can be seen.
+        let m = s.mobs[met.to_u64()]
+        let d = maxf(dist(p.x, p.z, m.x, m.z), 0.01)
+        p.tx = (p.x - m.x) / d * breed(m.kind).r * 0.7
+        p.tz = (p.z - m.z) / d * breed(m.kind).r * 0.7
+        p.x = m.x + p.tx
+        p.z = m.z + p.tz
+        p.y = clampf(p.y, 0.3, 1.0)
+    }
+    p.grip = .Some(met)
+    p.vx = 0.0
+    p.vz = 0.0
+    p.vy = 0.0
+    p.down = true
+    p.fuse = STUCK_FUSE
+    p.long = STUCK_FUSE
+    true
 }
 
 /// A lit tin at your feet concentrates the mind. Most of the staff run; the Factor does not run.

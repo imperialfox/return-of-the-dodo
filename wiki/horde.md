@@ -16,7 +16,24 @@ Leaving the mill ends the night. If the page shuts or updates in the middle of o
 
 Staff come up through the drains, more of them each shift, and they all know where you are. Everyone has a little more health than on the shift before: 4% of what they start with, every time. The bar at the top says how many are left. When the last one is down you have 11 seconds to go shopping, and two powder tins are topped up. In endless, every fifth shift is followed by a longer break of 30 seconds, and you can start the next shift early with the action button. Every third shift brings the Chief Bailiff or the Factor, and so does the last of the ten. The first of them bring less health than on the island and more each time, and before shift 9 the Chief Bailiff calls nobody to help him. You can see every one of the staff wherever they are, even behind you or behind a wall, but aiming help still only finds those in your own sight. Only drains in rooms you could walk to are used, so every gate you open lets more in.
 
-Few of the staff bring a gun, and no more than two of those are up at once, not counting a boss. The rest have to come right up to you.
+Few of the staff bring a gun, and no more than two of those are up at once, not counting a boss. The rest have to come right up to you. At most 24 are up at once until shift 8. After that there are two more each shift, up to 40.
+
+## Crowds
+<!-- also: solid collision block blocked trapped surrounded stuck overwhelmed push shove -->
+
+In the mill nobody walks through anybody. Enough of the staff can close a ring round you, and walking into them gets you almost nowhere. A dodge roll shoulders through a thin row and leaves them staggered, but each one you hit slows it, so it will not get you out of a deep crowd by itself. Whoever falls leaves a gap. Bailiffs and bosses are too heavy to put aside. Keep some wind for a roll, and do not get backed into a corner. On trips you can still slip between people.
+
+## Sticky tins
+<!-- also: sticky grenade grenades semtex molasses bomb throw stick -->
+
+The molasses barrel on the north wall of the crushing floor costs 400 rupees, once a night. Every powder tin you throw after that sticks to whatever it hits first, staff, wall or floor, and goes off about a second later. Somebody with a tin on them still walks towards you, so step away. It fills you up to three tins as well.
+
+You can hear somebody scratching in a drain a moment before they come out of it. From shift 6 some come up ahead of you when you are on the run. When only one is left, unless it is a boss or a bailiff, it goes quiet and hides. Go and find it, or wait a quarter of a minute and it will come to you. Before a boss the lights die. The music hurries as the room fills up.
+
+## Narrow rooms
+<!-- also: choke point chokepoint store room trap corridor narrow gap -->
+
+Two corners of the mill are walled off: the store with the molasses, on the crushing floor, and the one with the Lapsang urn, in the engine room. Each has a doorway two metres wide near a drain, and a gap one metre wide on another side. A crowd can shut either. Look out of the low windows before you go in, and know which way you are leaving.
 
 ## Lucky hits
 <!-- also: critical crit lucky chance -->
@@ -51,16 +68,16 @@ Four urns, one cup of each. A cup lasts until the night ends.
 ## Guns on the wall
 <!-- also: wall rack racks refill best gun weapon buy horde mode -->
 
-You start with a pistol, a machete and two tins. Four guns hang on the walls, and a rack you have bought from fills you up again for a third of the price. A third gun takes the place of the one in your hand. Once the engine runs, the workbench by the vats fits parts to the gun you hold, up to three, for 900 rupees each.
+You start with a pistol, a machete and two tins. Four guns hang on the walls, and a rack you have bought from fills you up again for a third of the price. A third gun takes the place of the one in your hand. Once the engine runs, the workbench by the vats fits parts to the gun you hold, up to three, for 900 rupees each. The first is a Limelight, which only the mill has: it halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it. The other two are a faster reload and less kick.
 
 ## Eggs
 <!-- also: egg powerup powerups drop insta nuke certificate glass jaws -->
 
-Now and then somebody drops an egg. It lies there for 18 seconds and blinks before it goes, so choose your moment. Bosses always leave one.
+Now and then somebody drops an egg. It stands in a shaft of its own light for 22 seconds. A sign over it runs down with its time, and when it is off the screen an arrow in its colour points the way. Taking any egg shoves aside everyone within four metres, which is room to breathe. Bosses always leave one.
 
-- **Red, Glass jaws**: for 20 seconds one hit is enough for anyone but a boss.
-- **Blue, Full pockets**: every gun and every tin, full.
-- **Gold, Officially Extinct**: the Company files all its own staff at once. Bosses have it appealed, and only lose a third of their health.
+- **Red, Glass jaws**: for 25 seconds one hit is enough for anyone but a boss.
+- **Blue, Full pockets**: health, every gun and every tin, full, and for 12 seconds your guns use no rounds.
+- **Gold, Officially Extinct**: the Company files all its own staff at once. Bosses have it appealed, and only lose a third of their health. You are paid 400 rupees.
 
 ## Staying alive
 <!-- also: heal healing health back regenerate bandage bleeding tips strategy -->
@@ -68,3 +85,8 @@ Now and then somebody drops an egg. It lies there for 18 seconds and blinks befo
 There are no bandages. Go four and a half seconds without being hurt and your health comes back by itself. Nothing makes you bleed, nothing wears out and nothing weighs you down.
 
 See also: [Fighting](fighting.md), [Guns](guns.md), [The Company](company.md)
+
+## When it ends
+<!-- also: die death died dead game over stats score results summary -->
+
+When the mill gets you, time drags, the staff step back to look, and the night is counted out line by line: the time, the rupees, the staff you retired, the shift you reached and whether it is your best. Press anything once the words are up to see it all at once.

@@ -247,7 +247,7 @@ pub fn dodo_release(h: u64) -> u32 {
 }
 
 /// Skip ahead in horde mode: to the start of a shift, with this much money, the gates bought and the engine running, or not,
-/// and an egg of a kind underfoot, or 9 for none. Test builds only.
+/// and an egg of a kind underfoot, with 10 more to the kind a few steps off, or 9 for none. Test builds only.
 @export("dodo_debug_night")
 pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -255,7 +255,7 @@ pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32
         a.sim.pro.cash = cash
         if shift > 0 { a.sim.horde[0].round = shift - 1; a.sim.horde[0].left = 0; a.sim.horde[0].rest = 0.05 }
         if on == 1 { a.sim.horde[0].power = true; for i in 0..3u64 { a.sim.open_door(i) } }
-        if egg < 3 { a.sim.lay(egg, a.sim.me.x, a.sim.me.z) }
+        if egg < 3 { a.sim.lay(egg, a.sim.me.x, a.sim.me.z) } else if egg > 9 && egg < 13 { a.sim.lay(egg - 10, a.sim.me.x + 3.5, a.sim.me.z - 1.0) }
         a.tape.cut()
     }
     std.hot.box_put<App>(h, move a)

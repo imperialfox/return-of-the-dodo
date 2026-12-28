@@ -155,6 +155,54 @@ pub fn Pen.ledger(mut p: Pen) {
     p.slab(-0.156, 0.32, -0.049, -0.11, 0.36, 0.049, 0.004)
 }
 
+const MOLASSES: u32 = 0x4a2008
+
+/// Half a barrel of molasses, with a tin on a hook over it and the evidence down its side.
+pub fn Pen.dip(mut p: Pen) {
+    let k = p.m
+    p.paint(MILL_WOOD, 0.85)
+    p.lathe([(0.0, 0.0), (0.36, 0.0), (0.36, 0.0), (0.43, 0.34), (0.42, 0.72), (0.42, 0.72), (0.36, 0.72), (0.36, 0.72), (0.36, 0.62)], 18)
+    p.paint(MILL_IRON, 0.5)
+    for y in [0.12f32, 0.54] { p.go(k, 0.0, y, 0.0); p.tube(if y < 0.3 { 0.4 } else { 0.44 }, if y < 0.3 { 0.415 } else { 0.44 }, 0.06, 18) }
+    p.m = k
+    p.paint(MOLASSES, 0.08)
+    p.lathe([(0.37, 0.67), (0.12, 0.69), (0.0, 0.7)], 18)
+    for q in [(0.0f32, 0.3f32, 0.06f32), (0.5, 0.18, 0.045), (-0.7, 0.24, 0.05), (1.3, 0.14, 0.04)] {
+        p.m = k.yaw(q.0).go(0.0, 0.72, 0.425)
+        p.limb([(0.0, 0.02, -0.05, q.2), (0.0, 0.0, 0.0, q.2), (0.0, -q.1, 0.01, q.2 * 0.8), (0.0, -q.1 - 0.05, 0.01, q.2 * 1.1)], 8)
+    }
+    // The hook, and the tin it has just lifted out.
+    p.m = k
+    p.paint(MILL_IRON, 0.5)
+    p.limb([(0.0, 0.3, -0.42, 0.03), (0.0, 1.5, -0.42, 0.03), (0.0, 1.62, -0.3, 0.028), (0.0, 1.6, 0.0, 0.024), (0.0, 1.3, 0.0, 0.014)], 8)
+    p.go(k, 0.0, 1.02, 0.0)
+    p.paint(0xb8c0c4, 0.3)
+    p.tube(0.12, 0.12, 0.26, 14)
+    p.paint(0xc8452e, 0.5)
+    p.go(k, 0.0, 1.16, 0.0)
+    p.tube(0.124, 0.124, 0.07, 14)
+    p.paint(MOLASSES, 0.08)
+    p.go(k, 0.0, 0.98, 0.0)
+    p.lathe([(0.0, -0.02), (0.1, -0.01), (0.14, 0.05), (0.135, 0.14), (0.12, 0.15)], 14)
+    p.limb([(0.0, 0.0, 0.0, 0.05), (0.0, -0.16, 0.0, 0.018), (0.0, -0.3, 0.0, 0.03)], 8)
+    p.m = k
+}
+
+/// What clings to a dipped tin.
+pub fn Pen.goo(mut p: Pen) {
+    let k = p.m
+    p.paint(MOLASSES, 0.08)
+    p.ball(0.17, 0.13, 0.17, 14, 0.12)
+    let r = sim.Rng.new(211)
+    for i in 0..5u32 {
+        let a = i.to_f32() * 1.26 + r.range(-0.3, 0.3)
+        p.m = k.go(a.sin() * 0.15, -0.05, a.cos() * 0.15)
+        let q = r.range(0.04, 0.07)
+        p.ball(q, q, q, 8, 0.0)
+    }
+    p.m = k
+}
+
 /// The colour of each tea, and of each egg.
 pub const TEA_INK: [u32; 4] = [0xc84a32, 0x5fa54a, 0x4a9ec8, 0xe0a83a]
 pub const EGG_INK: [u32; 3] = [0xff5a40, 0x58c8f0, 0xffc23a]
@@ -186,15 +234,17 @@ pub fn Scene.works(mut c: Scene, s: sim.Sim) {
             let gun = sim.RACKS[(q.kind - sim.S_RACK).to_u64()].gun
             c.draw(M_RACK, at.go(0.0, 0.0, -0.86), k, true)
             c.draw(gun_model(sim.gun_no(gun)), at.go(-0.45, 1.36, -0.72).yaw(sim.PI * 0.5).size(1.55), k, true)
+        } else if q.kind == sim.S_DIP {
+            c.draw(M_DIP, at.go(0.0, 0.0, -0.85), k, true)
         }
     }
     if !s.is_horde() { return }
     for e in s.horde[0].eggs {
-        // Going: it blinks, faster towards the end.
-        if e.t < 5.0 && (e.t * (if e.t < 2.0 { 7.0 } else { 3.5 })).fract() < 0.4 { continue }
         let ink = EGG_INK[e.kind.to_u64()]
         let k = tinted(PLAIN, ink)
-        let up = 0.3 + (t * 2.6 + e.x).sin() * 0.08
-        c.draw(M_EGG, M.at(e.x, up, e.z).yaw(t * 1.6).size(1.25), k, true)
+        // In its last seconds it shivers.
+        let shy = if e.t < 6.0 { (t * 31.0).sin() * 0.10 } else { 0.0 }
+        let up = 0.42 + (t * 2.6 + e.x).sin() * 0.1
+        c.draw(M_EGG, M.at(e.x, up, e.z).yaw(t * 1.6).roll(shy).size(1.6), k, true)
     }
 }
