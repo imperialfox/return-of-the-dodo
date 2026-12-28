@@ -277,6 +277,13 @@ pub fn World.nav_cell(mut w: World, gx: u64, gz: u64) {
     // Walls run along cell edges, so the edges have to be asked about too.
     if w.blocked(x + 0.5, z, 0.3) { v |= 2 }
     if w.blocked(x, z + 0.5, 0.3) { v |= 4 }
+    // And the corner, for a post standing where four cells meet.
+    if w.blocked(x + 0.5, z + 0.5, 0.3) { v |= 8 }
+    // So does water: a sliver of it between the bank and the side of a bridge stops an animal as surely as a wall.
+    if v & 1 == 0 && w.outdoors() && (w.bank(x, z) < 2.0 || w.lip(x, z) < 3.0) {
+        if !w.dry(x, z, x + 1.0, z, 0.1) { v |= 2 }
+        if !w.dry(x, z, x, z + 1.0, 0.1) { v |= 4 }
+    }
     w.nav[gz * 128 + gx] = v
 }
 
@@ -355,6 +362,17 @@ pub fn World.touches(w: World, ax: f32, az: f32, bx: f32, bz: f32) -> bool {
     w.ray(ax, az, (bx - ax) / d, (bz - az) / d, d, LOW, 0.0) >= d - 0.44
 }
 
+/// Is it ground all the way, with no water or drop between, looking every `gap` metres? Walls do not matter here.
+pub fn World.dry(w: World, ax: f32, az: f32, bx: f32, bz: f32, gap: f32) -> bool {
+    let n = (dist(ax, az, bx, bz) / gap).ceil()
+    let t: f32 = 1.0
+    while t < n {
+        if !w.walkable(mix(ax, bx, t / n), mix(az, bz, t / n)) { return false }
+        t += 1.0
+    }
+    true
+}
+
 pub fn World.blocked(w: World, x: f32, z: f32, r: f32) -> bool {
     for cz in cell_of(z - r)..=cell_of(z + r) {
         for cx in cell_of(x - r)..=cell_of(x + r) {
@@ -389,7 +407,24 @@ pub fn World.slide(w: World, from: P2, dx: f32, dz: f32, r: f32) -> P2 {
             p.z = q.z
         }
     }
-    p
+    let go = (dx * dx + dz * dz).sqrt()
+    if go < 0.001 || dist(p.x, p.z, from.x, from.z) >= go * 0.3 { return p }
+    // Hardly moving. Is it only the strip of water where a sloping bank meets the side of a bridge?
+    let far = w.over(from, dx / go * HOP, dz / go * HOP, r)
+    // The planks run along an axis, so straight across that axis is the shortest way on.
+    if far.x == from.x && far.z == from.z && dz.abs() > go * 0.1 { far = w.over(from, 0.0, if dz < 0.0 { -HOP } else { HOP }, r) }
+    if far.x == from.x && far.z == from.z && dx.abs() > go * 0.1 { far = w.over(from, if dx < 0.0 { -HOP } else { HOP }, 0.0, r) }
+    if far.x == from.x && far.z == from.z { p } else { far }
+}
+
+/// The widest strip of water anyone steps over without noticing it, in metres.
+priv const HOP: f32 = 0.3
+
+/// A short step over water, or the same spot if there is no water there or no room beyond it.
+priv fn World.over(w: World, from: P2, dx: f32, dz: f32, r: f32) -> P2 {
+    let q = p2(from.x + dx, from.z + dz)
+    if !w.outdoors() || !w.walkable(q.x, q.z) || w.blocked(q.x, q.z, r) || w.dry(from.x, from.z, q.x, q.z, 0.01) { return from }
+    q
 }
 
 pub fn World.push_out(w: World, at: P2, r: f32) -> P2 {
