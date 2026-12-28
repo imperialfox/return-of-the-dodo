@@ -13,14 +13,14 @@
 9. **Keys look like keys.** On the raid screen, a prompt naming a key or a controller button uses the cream cap, never plain small text. Sentences in panels may name them in words.
 
 ## Pipeline
-Every model is written as shapes in Blood (`game/art`) and built at load; colour and roughness are per vertex, texture detail comes from generated noise in the shader. Item icons are photographs of the item models. Sounds are synthesised in `web/audio.js`.
+Every model is written as shapes in Blood (`game/art`) and built at load; colour and roughness are per vertex, texture detail comes from generated noise in the shader. Item icons are photographs of the item models. Sounds are synthesised in `web/audio.js`. Gunfire can also be a recording for each of the five guns; Settings has the choice, and recordings are the default where a build has them.
 
 | Third-party asset | Licence | Where |
 |---|---|---|
 | Lilita One | SIL OFL 1.1 | `web/fonts` |
 | Barlow Semi Condensed | SIL OFL 1.1 | `web/fonts` |
 
-There are no others.
+There are no others in the repository. The gun recordings are bought and may not be passed on, so they are kept outside it (see AGENTS.md).
 
 ## Still wanted
 The dodo's gun is hard to see from play distance.

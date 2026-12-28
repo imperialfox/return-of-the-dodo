@@ -8,5 +8,9 @@ blood build app.root -o dist/dodo.wasm --cdylib --target wasm32-unknown-unknown
 cp web/*.js web/*.html web/*.webmanifest dist/
 cp web/fonts/* dist/fonts/
 cp web/icons/*.png dist/ 2>/dev/null || true
-build=$(cat dist/dodo.wasm web/*.js web/index.html | sha256sum | cut -c1-12)
+# Gun recordings are licensed for playing, not for passing on, so they stay out of this public repository.
+# Put them in recordings/guns/ (ignored by git). Without them the game makes its own gunfire.
+rm -rf dist/guns
+[ ! -d recordings/guns ] || { mkdir -p dist/guns && cp recordings/guns/*.mp3 dist/guns/; }
+build=$(cat dist/dodo.wasm web/*.js web/index.html $(ls dist/guns/*.mp3 2>/dev/null) | sha256sum | cut -c1-12)
 sed "s/__BUILD__/$build/" web/sw.js > dist/sw.js
