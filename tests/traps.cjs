@@ -66,8 +66,8 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   await step(5); let c = (await controls()).c; const pocket = Object.keys(c).map(Number).filter((i) => i >= 1000 && i < 2000);
   // A controller only has to stand on a square: RB goes to what can be done with it.
   if (pad) { for (let i = 0; i < 20 && (await controls()).focus !== pocket[3]; i++) await press(i < 2 ? 14 : 15, 1); await press(5); } else await hit(pocket[3]);
-  await step(4); await shot('pocket'); c = (await controls()).c; check(!!c[35], 'the pockets offer to lay one', Object.keys(c));
-  if (c[35]) await hit(35); await step(100); r = await rig(); check(r.traps.length === 1 && await held(CHILLI) === 2, 'and do', [r, await held(CHILLI), (await state()).screen]);
+  await step(4); await shot('pocket'); c = (await controls()).c; check(!!c[3510], 'the pockets offer to lay one', Object.keys(c));
+  if (c[3510]) await hit(3510); await step(100); r = await rig(); check(r.traps.length === 1 && await held(CHILLI) === 2, 'and do', [r, await held(CHILLI), (await state()).screen]);
 
   // Saved, loaded, and walked into.
   await load((o) => { const q = Array.isArray(o.raid) ? o.raid[0] : o.raid; q.rig.traps[0].owner = -1; }); check((await rig()).traps.length === 1, 'a rope outlives a reload');

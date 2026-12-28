@@ -6,7 +6,7 @@ The hatch leads to two places. This page is the Cane Coast; the other is [the Eb
 ## Reading the map
 <!-- also: where am i lost find my way arrow marker marked navigate direction -->
 
-The Map control opens it, and the trip goes on while you look. The gold arrow is you, pointing the way you face. Green badges are the ways out, a red skull is what you left when you died, and a gold padlock is a door you have the key for.
+The Map control opens it, and the trip goes on while you look. The gold arrow is you, pointing the way you face. Green badges are the ways out, a red skull is what you left when you died, and a gold padlock is a door you have the key for, and a gold wheel is an [engine](places.md) you can start.
 
 ## Trou Rouille
 <!-- also: village fishing south houses start town -->
@@ -27,6 +27,13 @@ The warehouse in the north-west. Crates, lockers and a good strongbox, guarded b
 <!-- also: mill factory sugar boss office north east ledger -->
 
 The sugar mill in the north-east, and the best and worst place on the island. The Factor's office is at the back, with the best strongbox. The mill ledger is always in it.
+
+## The mill's engine
+<!-- also: generator engine switch lever power strongroom vault steam start machine turn on -->
+
+Behind the mill, beside the chimney, stands an engine that still works. Start it and 14 seconds later the door of the strongroom south of the mill swings open. It has no keyhole, so this is the only way in. Inside are two strongboxes and a locker, with 300 rupees and better finds than most.
+
+Everyone within 60 metres hears it start, and it goes on banging while it warms up. It runs for the rest of the trip. The map marks where it is. The sawmill in the [Ebony Highlands](highlands.md) has one too, and that one gets you home.
 
 ## Overseer's House
 <!-- also: overseer house east mansion plantation -->

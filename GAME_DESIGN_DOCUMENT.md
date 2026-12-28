@@ -89,6 +89,13 @@ Chosen at the hatch each trip. Gentle: enemies do 0.6 of the damage, have 0.8 of
 ## Horde mode
 Shift after shift in an old mill, apart from the main game: its own dodo, its own purse, and nothing carried in or out. A night is ten shifts or endless. Kills pay rupees; rupees open gates, and the three gates make the mill a loop. In the last room an engine starts the lights, four tea urns (health, reloads, speed, a second life) and a bench that fits parts. Now and then somebody leaves an egg that lasts 18 seconds: one hit is enough, everything refilled, or everybody "Officially Extinct" under a large stamp. The numbers are at the top of `game/sim/horde.blood` and the room is `game/sim/mill.blood`; both are meant to be changed after playing. One player for now.
 
+## Barrels, traps and engines
+Three ways to make the island do some of the fighting.
+
+- **Powder barrels** are painted red so nobody mistakes them for the brown ones. A hit gives 0.6 seconds of hiss before the bang, enough to run and enough to be sorry. They take sides with nobody: a clerk's stray shot lights one as well as yours.
+- **Boobytraps** cost a rope and something to throw, and are laid in a second and a half. No new item: rope had only ever been used at the bench. They spare the dodo who laid them, and friends too unless friends may fight. Four at once.
+- **Engines** trade noise for something no key buys. On the coast one opens a strongroom behind the mill, in the highlands one fills a flume that takes any load for nothing. Fourteen seconds of warming up is time for the staff to arrive.
+
 ## The test room
 A separate room for trying things, opened from the title or the pause menu. Nothing there can kill the dodo or slow it, any item can be spawned or used, any enemy can be let in, and nothing leaves with you. Enemies, weapons and armour follow the ordinary rules, so what is seen there holds on the island. New rows in the item table appear in its menu by themselves.
 

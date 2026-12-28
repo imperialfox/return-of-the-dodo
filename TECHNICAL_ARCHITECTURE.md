@@ -67,6 +67,7 @@ The rules handle up to four, and copies of the game can share one raid.
 - Coming back, after a reload or a phone's nap, is a fresh copy told the whole raid from the start (`Party.hold`, `back`, `release`). Over the live room there is no coming back.
 - After six seconds of silence a player counts as gone. Their dodo stands there, staff ignore it, and it is no hope to a friend on the ground. Nobody waits for a player whose own trip is over.
 - The machines' clocks are kept level by slowing whoever is ahead (`web/pace.js`). Otherwise one of them would guess everything and the other nothing.
+- Things in the world that change in a raid are in `Rig` (`game/sim/kegs.blood`): barrels as one bit each, ropes, and the engine's steam. It goes into saves and recordings alike, and `World.take_away` and `set_kegs` keep the walls that feet, eyes and shots use in step with it.
 - When news proves a guess wrong, animals and your own dodo are drawn going on as they were and glide to the right place (`App.slide`, `lean`, `unlean`). Only the picture moves; the rules never see it.
 - `web/rough.js` makes this machine's connection bad on purpose: late, losing messages, or cutting out. The switch is in the "Play together" panel on a private page.
 - More dodos meet more staff and find more (`Sim.crowd`), and bosses take half as much again for each extra one.

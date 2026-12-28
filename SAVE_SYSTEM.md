@@ -23,5 +23,7 @@ Version 8, the same day, gave the dodo a sixth place to wear things, for a melee
 
 Version 12, the same day, added the second launch's two errands and an item, the Pendulum, and no field. The last errand counts to two: one for the gearbox, two for the launch. Version 11 is Lost property: `aside` and `lent` in the profile (`before_loan`). `tests/data/save_v10_*` are from the build before it.
 
+Barrels, traps and engines, the same day, needed no version: a raid may carry a `rig` (which barrels have gone, the ropes that are laid, the engine's steam), and one without it is a raid from before, with every barrel standing, the engine cold and the strongroom filled and shut. If the dodo, an animal or loot stood where the strongroom is now, it is open. A rope with nonsense in it is refused with the rest of the save.
+
 ## Limits
 The checksum catches damage and casual edits, not a determined cheat. Browsers may clear storage for sites that are not visited; Safari does so after a while. If saving fails, the player is told once.
