@@ -76,9 +76,9 @@ class Player {
   homeward(go) {
     if (this.asleep > clock || this.aim || rnd() > 0.12) return;
     const { screen, phase } = this.status();
-    if (screen === 12) { if (this.press(rnd() < 0.5 ? 950 : 952)) note(`${this.i} goes home`); }
-    // A press meant for a panel that has just shut can land in the test room.
-    else if (phase === 1) { if (!this.press(604) && !this.press(607)) this.tap = 38; }
+    if (screen === 12) { if (this.press(rnd() < 0.5 ? 950 : 952) || this.press(3463)) note(`${this.i} goes home`); }
+    // A press meant for a panel that has just shut can land in the test room or in horde mode, which end by buttons of their own.
+    else if (phase === 1) { if (!this.press(604) && !this.press(607) && !this.press(612)) this.tap = 38; }
     // It ended behind an open panel.
     else if (phase > 1) this.tap = 38;
     else if (screen !== 17) { turn = this; if (this.g.guard(() => this.g.x.dodo_say(this.g.h, 15)) === 1) this.w.open(); }
