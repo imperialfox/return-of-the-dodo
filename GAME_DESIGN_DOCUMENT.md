@@ -78,7 +78,7 @@ Every raid has one kind of weather, told truthfully at the hatch and shown besid
 |---|---|---|
 | Clear | Nothing | |
 | Showers | A minute and a half of rain, two minutes dry. Rain cuts how far sounds carry by up to a quarter, hides the dodo a little and shortens smoke and fire outdoors | Shoot and run while it pours |
-| Mist | The staff see 40 % less far, the dodo sees no enemy beyond 12 m | Go round, get close, forget long shots |
+| Mist | The staff see 40 % less far, and nobody, staff or dodo, sees anyone beyond 12 m | Go round, get close, forget long shots |
 | Wind | Sounds carry half as far again to the east and half as far to the west | Come at them from the east |
 
 The first raids are clear, showers, mist, clear and wind. After that it is clear on four days in ten and each other kind on two. It follows from the number of raids, so closing and opening the hatch does not change it and saves need no new field.

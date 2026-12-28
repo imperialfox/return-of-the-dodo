@@ -377,3 +377,106 @@ test "nothing thrown, blown up or dodged gets past a locked door" {
         }
     }
 }
+
+/// The Chief alone with the dodo in the test room, winding up to charge.
+priv fn chief_winding() -> Sim {
+    let s = Sim.test_room(3)
+    s.mobs.clear()
+    s.me.x = -2.0
+    s.me.z = 7.0
+    s.add_mob(CHIEF, -2.0, -2.0, -2.0, 0.0, 5.0, 0)
+    s.mobs[0].yaw = 0.0
+    s.mobs[0].notice = 1.0
+    for _i in 0..120u64 { if s.mobs[0].mood != .Windup { s.tick(idle_intent()) } }
+    move s
+}
+
+test "chilli never turns the Chief's stamp into a charge without warning" {
+    let s = chief_winding()
+    s.mobs[0].aim = 1.0
+    s.patches.push(Patch { what: PEPPER, x: s.mobs[0].x, z: s.mobs[0].z, r: 3.0, left: 4.0, age: 3.0, beat: 0.0, owner: -1 })
+    s.patches_tick(TICK)
+    assert s.mobs[0].stamping() || s.mobs[0].mood == .Dazed
+}
+
+test "half health is half of what an animal started with, at every difficulty" {
+    for level in 0..3u32 {
+        let s = Sim.new(3)
+        s.pro.level = level
+        s.deploy(3)
+        s.mobs.clear()
+        s.add_mob(CHIEF, CHIEF_AT.x, CHIEF_AT.z, CHIEF_AT.x, CHIEF_AT.z, 5.0, 0)
+        let full = s.mobs[0].hp
+        s.mobs[0].hp = full * 0.55
+        s.hit_mob(0, 0.5, 9, false, 0.0, 1.0)
+        assert s.mobs.len() == 1
+        s.mobs[0].hp = full * 0.501
+        s.hit_mob(0, full * 0.01, 9, false, 0.0, 1.0)
+        assert s.mobs.len() == 3
+    }
+}
+
+test "the bailiffs he whistles for do not appear in front of the dodo" {
+    let popped: u32 = 0
+    let came: u32 = 0
+    for seed in 0..40u64 {
+        let s = Sim.new(seed)
+        s.deploy(seed)
+        s.mobs.clear()
+        s.add_mob(CHIEF, CHIEF_AT.x, CHIEF_AT.z, CHIEF_AT.x, CHIEF_AT.z, 5.0, 0)
+        s.me.x = CHIEF_AT.x
+        s.me.z = CHIEF_AT.z + 6.0
+        s.me.yaw = PI
+        s.whistle(0)
+        for m in s.mobs { if m.kind == BOAR { came += 1; if s.can_see(m.x, m.z) { popped += 1 } } }
+    }
+    assert came == 80
+    assert popped == 0
+}
+
+test "a raid saved in the middle of a stamp or a charge carries on the same" {
+    for wait in [10u64, 70, 110] {
+        let s = Sim.new(3)
+        s.deploy(3)
+        s.mobs.clear()
+        s.me.x = CHIEF_AT.x
+        s.me.z = CHIEF_AT.z + 7.0
+        s.add_mob(CHIEF, CHIEF_AT.x, CHIEF_AT.z, CHIEF_AT.x, CHIEF_AT.z, 5.0, 0)
+        s.mobs[0].yaw = 0.0
+        s.mobs[0].notice = 1.0
+        for _i in 0..wait { s.tick(idle_intent()) }
+        let q = Sim.new(9)
+        q.load_text(s.save_text())?
+        assert q.mobs[0].mood == s.mobs[0].mood
+        for _i in 0..200u64 { s.tick(idle_intent()); q.tick(idle_intent()) }
+        assert q.mobs[0].mood == s.mobs[0].mood && dist(q.mobs[0].x, q.mobs[0].z, s.mobs[0].x, s.mobs[0].z) < 0.05
+        assert (q.me.hp - s.me.hp).abs() < 0.01
+    }
+}
+
+test "in mist nobody on the staff sees the dodo from beyond what the dodo sees" {
+    let s = Sim.new(9)
+    s.pro.raids = 2
+    s.deploy(9)
+    assert s.sky() == MIST
+    s.world = lab()
+    s.world.map = 0
+    s.t = 60.0
+    s.mobs.clear()
+    for kind in 0..6u32 {
+        for mood in [Mood.Idle, Mood.Combat] {
+            for z in [-3.0f32, -6.0, -8.4] {
+                s.mobs.clear()
+                s.me.x = -2.0
+                s.me.z = 9.0
+                s.me.yaw = PI
+                s.me.sprint = true
+                s.add_mob(kind, -2.0, z, -2.0, z, 1.0, 0)
+                s.mobs[0].yaw = 0.0
+                s.mobs[0].mood = mood
+                s.perceive(0, 0.2)
+                assert !s.mobs[0].sees || s.can_see(-2.0, z)
+            }
+        }
+    }
+}
