@@ -235,6 +235,9 @@ class Host {
     this.wait = CALM; this.again = AGAIN; this.rose = this.settled = false; this.fast = this.quick > 7;
   }
 
+  /** Has the player tapped, clicked or typed here yet? */
+  greeted() { return navigator.userActivation?.hasBeenActive ?? true; }
+
   /** Change the picture, and look at what follows with fresh eyes. */
   step(rung, rose = false) { this.rung = rung; this.rose = rose; this.since = this.quiet = 0; }
 
@@ -256,6 +259,8 @@ class Host {
     const reach = this.fast && this.rung <= FAST_FLOOR, goal = reach ? FAST : SIXTY, last = reach ? FAST_FLOOR : LADDER.length - 1;
     const late = this.times.filter((v) => v * 1000 > goal * 1.5).length - this.ours;
     this.times = []; this.ours = 0; this.mid = mid; this.since += spent;
+    // Safari holds a page inside another page to 30 a second until it is first touched. That says nothing about the card.
+    if (mid > 30 && mid < 38 && !this.greeted()) return;
     const slow = mid > goal * 1.17, well = mid < goal * 1.1, // Safari's pictures drift a little, so the best it does is not quite the goal
       uneven = late >= FEW && this.rung <= GENTLE;
     if ((!well || uneven) && this.rose && this.since < SOON) { // sharper was too much
