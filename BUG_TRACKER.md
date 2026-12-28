@@ -6,11 +6,11 @@
 | 1 | No verification on Safari or an iPhone | High | Not a known fault, but nothing may be claimed until checked |
 | 3 | Difficulty untuned for people | Medium | Waiting on play reports |
 | 5 | Exit markers can sit under toasts on small screens | Low | |
-| 6 | One random shared raid failed for a reason not seen | Medium | `tests/wire.mjs 2323 8` failed once in 16 raids run beside the browser tests, and the reason was cut off. 132 more of the same kind passed. The reason now stands on the line that says FAIL |
 
 ## Fixed
 | What | Cause |
 |---|---|
+| One random shared raid in fifty ended with a player missing (only in the test) | The random hands had found their way into horde mode, which is newer than the test. Its last page has buttons of its own, and the test waited there for the usual ones. It now knows them. The game did nothing wrong |
 | The job to find twelve things in one trip could be done with one tin, taken out of a crate and put back | Every move out of a container counted as a find, even from one square of the crate to another. Now putting a thing back takes the find away again, and a pile the dodo put down itself never counts |
 | Dying on the tenth shift of horde mode was written down as finishing it | The record held the furthest shift reached, and reaching the last one is not seeing it out. With an end it now holds the shifts finished. A ten already written down stays, because it cannot be told which it was |
 | From outside a building you could search a drawer on the other side of the wall or window (seen by Ivan) | The check for a wall in between passed over anything lower than 1.2 m, which is every window sill, and forgave the last 44 cm, so that a tall locker does not stand in its own way. That is more than a wall. Stations and locked doors were not checked at all. Now the line to the thing must not cross a wall, a window or a shut door, also for things on the ground, piles you add to and friends you help up. The route finder shared the check, and sent animals and robots to the wrong side of a wall |
