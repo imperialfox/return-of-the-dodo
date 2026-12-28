@@ -389,7 +389,7 @@ pub fn Sim.sell(mut s: Sim, a: Area, i: u64) -> bool {
     if a == .Worn && i == 4 { s.say("Take the bag off first."); return false }
     // Otherwise his own charity could be sold back to him all day.
     if is_gun(it.id) && s.pro.cash < 180 && s.guns() == 1 { s.say("\"Your last gun? No. I would only have to give you another.\""); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
-    s.pro.cash += sale_value(s.defs, it)
+    s.pro.cash += s.bid(it)
     s.set(a, i, EMPTY)
     s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)
     s.dirty = true

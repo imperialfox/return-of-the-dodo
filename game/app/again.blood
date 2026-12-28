@@ -105,6 +105,7 @@ pub fn App.shopping_list(mut a: App, b: Box) {
 pub fn App.set_down(mut a: App) {
     a.marks.clear()
     a.set.out = a.sim.carried()
+    a.set.fresh = []
     a.asks |= 2
 }
 
@@ -149,4 +150,11 @@ pub fn App.claimable(a: App) -> str {
         s = if s.len() == made { "${s}Ready to claim: ${t[i].name}" } else { "$s, ${t[i].name}" }
     }
     s
+}
+
+/// Before going home: remember what this trip brought, so that it can be told from the rest.
+pub fn App.brought(mut a: App) {
+    a.set.fresh = []
+    if a.sim.phase == .Won { for q in sim.gained(a.sim.defs, a.set.out, a.sim.carried()) { a.set.fresh.push(q.0) } }
+    a.asks |= 2
 }

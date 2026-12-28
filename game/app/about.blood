@@ -2,13 +2,13 @@
 namespace app
 
 /// What the page is about, and what to go back to: the screen, its page, and the square that was chosen.
-pub struct About { pub id: u32, pub from: Screen, pub tab: u32, pub sel: Pick }
+pub struct About { pub id: u32, pub from: Screen, pub tab: u32, pub sel: Pick, pub sift: Sift }
 
 /// One line: a heading where `id` is 0 and `right` is empty, otherwise a thing, what it is, and a number or a word.
 priv struct Fact { id: u32, say: str, right: str, ink: u32 }
 
 pub fn App.open_about(mut a: App, id: u32) {
-    let was = About { id, from: a.screen, tab: a.tab, sel: a.sel }
+    let was = About { id, from: a.screen, tab: a.tab, sel: a.sel, sift: a.sift.clone() }
     a.open(.About)
     a.about = was
 }
@@ -16,6 +16,8 @@ pub fn App.open_about(mut a: App, id: u32) {
 pub fn App.shut_about(mut a: App) {
     let (to, tab, sel) = (a.about.from, a.about.tab, a.about.sel)
     a.open(to)
+    a.sift = a.about.sift.clone()
+    a.sift.asking = false
     a.tab = tab
     a.sel = sel
     if a.ui.dev == .Pad { a.ui.focus = a.square(sel.area, sel.i) }
@@ -91,12 +93,14 @@ pub fn App.facts(a: App, id: u32) -> Vec<Fact> {
     if makes.len() > 0 { out.push(head("Goes into, at the workbench")); for m in makes { out.push(m.clone()) } }
 
     out.push(head("Getting and selling"))
+    if a.set.fresh.contains(id) { out.push(Fact { id, say: "Came home with you last time", right: "", ink: LEAF }) }
     for r in sim.RECIPES { if r.out == id { out.push(Fact { id, say: "Made at the workbench", right: if r.level <= a.sim.pro.levels[0] { "now" } else { "level ${r.level}" }, ink: CREAM }) } }
     for j in sim.JOBS { if j.out == id { out.push(Fact { id, say: "Made during a trip, ${j.n} at once", right: if j.level <= a.sim.pro.levels[0] { "now" } else { "level ${j.level}" }, ink: CREAM }) } }
     for w in sim.WARES { if w.id == id { out.push(Fact { id, say: if w.n > 1 { "The trader sells ${w.n}" } else { "The trader sells it" }, right: if a.sim.pro.escapes >= w.after { "${a.sim.price(w)} rupees" } else { "in ${w.after - a.sim.pro.escapes} escapes" }, ink: CREAM }) } }
     if kind == .Quest { out.push(Fact { id, say: "Nobody buys it. It is evidence.", right: "", ink: CREAM }) } else {
-        let ten = sim.sale_value(a.sim.defs, sim.item(id, 10))
-        out.push(Fact { id, say: "He pays, in good order", right: if a.sim.defs[d].stack > 1 { "$ten for 10" } else { "${sim.sale_value(a.sim.defs, sim.item(id, 1))} rupees" }, ink: CREAM })
+        let ten = a.sim.bid(sim.item(id, 10))
+        if a.sim.is_short(id) { out.push(Fact { id, say: "The trader is short of it", right: "until your next trip", ink: LEAF }) }
+        out.push(Fact { id, say: "He pays, in good order", right: if a.sim.defs[d].stack > 1 { "$ten for 10" } else { "${a.sim.bid(sim.item(id, 1))} rupees" }, ink: CREAM })
     }
     move out
 }

@@ -40,6 +40,7 @@ Aim with the mouse. The left button fires, and the right button steadies your ai
 | Slot 8 | 8 | Tap it on the hotbar |
 | Slot 9 | 9 | Tap it on the hotbar |
 | Mark a place | N | Press the map |
+| Ways out | L | Tap the clock |
 <!-- end -->
 
 ## The hotbar

@@ -16,7 +16,7 @@ const canvas = $('game'), probe = $('safe');
 const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
 const WIKI = 16, WRONG = 18, SHELF = 19; // the screens with a text box
-const ASKS = { [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
+const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.

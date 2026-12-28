@@ -22,6 +22,13 @@ Beside "Go up" is "Insure", with its price: about a quarter of what the trader w
 
 Everything in it is safe for good. "Store pockets" empties your pockets into it. It has 30 places to begin with. "Fill guns" loads the guns you wear, from the stash first, each with the rounds already in it.
 
+## Searching the stash
+<!-- also: search filter filters find sort by kind type name look for organise new found in trip raid arrow -->
+
+The button beside "Stash" shows one kind of thing at a time: rounds, medicine, keys, weapons, clothes or materials. Press it for the next kind; a right click goes back one. The magnifying glass beside it opens a box to type a name in, with a mouse or on a touch screen. Nothing moves; the rest is only hidden.
+
+A small green arrow in the corner of a square marks the kinds of thing you brought home from your last trip. They go when you set out again.
+
 ## Cases
 <!-- also: case container crate box more room space ammo keys meds organise full inventory stack deeper -->
 
@@ -36,9 +43,9 @@ Three things you can make at the workbench make room. Lay one in the stash and e
 <!-- end -->
 
 ## The trader
-<!-- also: shop buy sell merchant vendor store tortoise cylindraspis prices -->
+<!-- also: shop buy sell merchant vendor store tortoise cylindraspis prices best price demand short of pays more when to sell -->
 
-Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear each time you come home alive. The trader pays 55 % of an item's price, and less when it is worn. "Same again" buys everything you bought on your last visit in one press.
+Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear each time you come home alive. The trader pays 55 % of an item's price, and less when it is worn. He is always short of three things, though, and pays 80 % for those until your next trip. Under "Sell and mend" a coin marks them, and "What is it for?" says so too. "Same again" buys everything you bought on your last visit in one press.
 
 <!-- table: wares -->
 | For sale | How many | Price | When |

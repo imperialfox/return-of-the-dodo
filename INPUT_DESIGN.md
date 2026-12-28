@@ -49,6 +49,7 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 - A press shorter than a frame still counts, and one press never does two things.
 - Losing focus releases every key. Hiding the page pauses the raid and saves.
 - Aim assist is for controller and touch only, and can be set to zero.
+- Holding LT turns to the nearest animal the dodo can see (`Stick.hold`), in about a quarter of a second. "Can see" is the rules' own `Sim.can_see` plus being on the screen, asked on every picture, so walls and smoke count at once and a fading picture of somebody does not. Lost for more than 0.12 s is lost until LT is pressed again. It never picks a second one by itself. It is off on a shared trip with PvP on, for staff as well (`App.seeks`), and never turns to another dodo. The pull near the aim ("Aim assist") is separate: one finds somebody, the other steadies the last few degrees.
 - With a mouse the ring is drawn where the hand is on every picture, moved only by recoil. The body turns smoothly between ticks (`Scene.face`).
 - The wheel and a two-finger drag look alike to a browser, so both zoom and neither swaps guns. A pinch on a trackpad arrives as a wheel with Ctrl, or in Safari as a gesture. The page itself never zooms.
 - On touch a pinch is two fingers landing within a quarter of a second and a third of the screen of each other, on no button. Two thumbs are further apart.

@@ -77,6 +77,8 @@ pub struct Pad {
     pub zoom_by: f32
     /// The controller has just asked for a mark: right on the D-pad while steadying.
     pub flag: bool
+    /// The same for the list of ways out: View while steadying.
+    pub ways: bool
     /// The D-pad directions zooming now.
     cross: u32
     /// Two fingers pinching, how far apart they were and how far down the screen, and the last one that landed on nothing with the time since.
@@ -100,6 +102,14 @@ pub struct Stick {
     pub tug: f32, far: f32
     /// Which animal it is helping with, or -1.
     pub who: i32
+    /// The animal the steady button turned to, or -1, for how long, and how long it has been out of view.
+    pub lock: i32, grip: f32, gone: f32
+    /// The steady button as it was, and seconds in which a fresh press may still find somebody.
+    steady: bool, seek: f32
+    /// Where the stick pointed when it turned to somebody, if it was pushed at all.
+    kept: bool, keep: f32
+    /// Seconds in which the aim goes back to the stick slowly, because it was help that let go and not the thumb.
+    soft: f32
 }
 
 /// Follows a wheel or two fingers on a trackpad.
@@ -147,6 +157,7 @@ pub const T_AMMO: u32 = 1024
 pub const T_TOSS: u32 = 2048
 pub const T_POT: u32 = 4096
 pub const T_WIKI: u32 = 8192
+pub const T_WAYS: u32 = 16384
 
 pub const NO_FINGER: i32 = -1000000
 
@@ -156,8 +167,8 @@ pub fn Pad.new() -> Pad {
         move_id: NO_FINGER, move_x: 0.0, move_y: 0.0, move_dx: 0.0, move_dy: 0.0, aim_id: NO_FINGER, aim_x: 0.0, aim_y: 0.0, aim_dx: 0.0, aim_dy: 0.0,
         aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, hurl: false, palm: false, sprint_lock: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
         last_x: 0.0, last_z: 0.0, soon_dodge: 0.0, soon_peck: 0.0, soon_reload: 0.0, soon_fire: 0.0, trigger: false, run: false, pull: false,
-        stick: Stick { on: false, idle: 9.0, tilt: 0.0, lean: 0.0, yaw: 0.0, swing: false, tug: 0.0, far: 5.0, who: -1 },
-        zoom_by: 0.0, cross: 0, flag: false, pinch_a: NO_FINGER, pinch_b: NO_FINGER, pinch_d: 1.0, pinch_ay: 0.0, pinch_by: 0.0, lone: NO_FINGER, lone_t: 9.0,
+        stick: Stick { on: false, idle: 9.0, tilt: 0.0, lean: 0.0, yaw: 0.0, swing: false, tug: 0.0, far: 5.0, who: -1, lock: -1, grip: 0.0, gone: 0.0, steady: false, seek: 0.0, kept: false, keep: 0.0, soft: 0.0 },
+        zoom_by: 0.0, cross: 0, flag: false, ways: false, pinch_a: NO_FINGER, pinch_b: NO_FINGER, pinch_d: 1.0, pinch_ay: 0.0, pinch_by: 0.0, lone: NO_FINGER, lone_t: 9.0,
         swipe: Swipe { quiet: 9.0, rows: 0.0 },
     }
 }
@@ -289,6 +300,7 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     p.keys = translate(p.keys, keys, HOME_KEYS)
     p.hits = translate(p.hits, keys, HOME_KEYS)
     p.flag = false
+    p.ways = false
     if play {
         // While steadying, up and down on the D-pad zoom. They are kept from their usual jobs until let go.
         let cross = p.raw_pad & ((1 << 12) | (1 << 13))
@@ -296,6 +308,9 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
         let right: u32 = 1 << 15
         p.flag = p.raw_pad & right != 0 && p.raw_was & right == 0 && translate(p.pad.to_u64(), buttons, HOME_BUTTONS) >> 6 & 1 == 1
         if p.flag { p.stale |= right }
+        let view: u32 = 1 << 8
+        p.ways = p.raw_pad & view != 0 && p.raw_was & view == 0 && translate(p.pad.to_u64(), buttons, HOME_BUTTONS) >> 6 & 1 == 1
+        if p.ways { p.stale |= view }
         if p.raw_pad & p.cross == 0 { p.cross = 0 }
         if p.cross != 0 { p.zoom_by += (if p.cross & (1 << 12) != 0 { -1.6 } else { 1.6 }) * u.dt }
         if p.key(K_MINUS) { p.zoom_by += 1.6 * u.dt }
@@ -518,23 +533,76 @@ priv fn Pad.lob(mut p: Pad, s: sim.Sim, mut w: sim.Intent, dx: f32, dy: f32) {
     if best < sim.TOSS_FAR { p.face = sim.yaw_of(w.ax - s.me.x, w.az - s.me.z) }
 }
 
+/// The direction to where an animal will be when a round gets there.
+priv fn ahead(s: sim.Sim, i: u64, fast: f32) -> f32 {
+    let t = sim.dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) / fast / sim.TICK
+    sim.yaw_of(s.mobs[i].x + (s.mobs[i].x - s.mobs[i].px) * t - s.me.x, s.mobs[i].z + (s.mobs[i].z - s.mobs[i].pz) * t - s.me.z)
+}
+
+/// May the steady button turn to this one? Alive, in the dodo's own sight right now with no wall between, and on the screen.
+priv fn fair_game(s: sim.Sim, c: art.Scene, i: u64) -> bool {
+    let m = s.mobs[i]
+    m.mood != .Dead && m.shown > 0.5 && sim.dist(m.x, m.z, s.me.x, s.me.z) > 0.5 && s.can_see(m.x, m.z) && c.visible(m.x, m.z, -1.0)
+}
+
+/// How long an animal may be out of view, as behind a post, before it is lost for good.
+priv const BLINK: f32 = 0.12
+
+/// Pressing the steady button turns the aim to the nearest animal in view and stays with it. It lets go when the button does,
+/// when the animal falls or is lost from view, or when the thumb clearly points elsewhere, and finds nobody new until pressed again.
+priv fn Stick.hold(mut q: Stick, s: sim.Sim, c: art.Scene, a: f32, want: f32, face: f32, seek: bool, steady: bool, fast: f32, dt: f32) {
+    if !steady { q.seek = 0.0 } else if !q.steady { q.seek = 0.25 } else { q.seek = sim.maxf(q.seek - dt, 0.0) }
+    q.steady = steady
+    q.soft = sim.maxf(q.soft - dt, 0.0)
+    if q.lock < 0 && seek && q.seek > 0.0 {
+        let best: f32 = 24.0
+        for i in 0..s.mobs.len() {
+            let d = sim.dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+            if d >= best || !fair_game(s, c, i) { continue }
+            // A pushed stick says which side is meant.
+            if a > 0.35 && sim.wrap_pi(want - ahead(s, i, fast)).abs() > sim.VIEW_CONE { continue }
+            best = d
+            q.lock = i.to_i32()
+        }
+        if q.lock >= 0 { q.seek = 0.0; q.grip = 0.0; q.gone = 0.0; q.kept = a > 0.35; q.keep = want; q.yaw = face; q.tug = 0.0; q.swing = false; q.soft = 0.0 }
+    }
+    if q.lock < 0 { return }
+    let i = q.lock.to_u64()
+    if !seek || !steady || i >= s.mobs.len() || s.mobs[i].mood == .Dead { q.lock = -1; q.soft = 0.5; return }
+    let to = ahead(s, i, fast)
+    if a > 0.35 && sim.wrap_pi(want - to).abs() > 0.45 && (!q.kept || sim.wrap_pi(want - q.keep).abs() > 0.3) { q.lock = -1; return }
+    if !fair_game(s, c, i) {
+        // The aim stays where it is meanwhile, and gives nothing away.
+        q.gone += dt
+        if q.gone > BLINK { q.lock = -1; q.soft = 0.5 }
+        return
+    }
+    q.gone = 0.0
+    q.grip += dt
+    // It sets off softly and arrives in about a quarter of a second.
+    q.yaw = sim.wrap_pi(q.yaw + sim.wrap_pi(to - q.yaw) * sim.ease(13.0 * sim.sat(q.grip / 0.15), dt))
+}
+
 /// Aim with the right stick. Small movements are followed gently and big ones quickly, letting go moves nothing,
 /// and near an animal the aim slows and leans towards it. All of it happens here, before the rules hear of it,
 /// so in a shared raid every copy is simply told where this dodo aims.
-priv fn Pad.steer(mut p: Pad, s: sim.Sim, help: f32, speed: f32, dt: f32) {
+pub fn Pad.steer(mut p: Pad, s: sim.Sim, c: art.Scene, help: f32, seek: bool, speed: f32, dt: f32) {
     let q = p.stick
+    let gun = s.held()
+    let fast: f32 = if sim.is_gun(gun.id) { sim.fitted(gun).speed } else { 60.0 }
     let a = (p.rx * p.rx + p.ry * p.ry).sqrt()
     let firing = p.btn(6) || p.btn(7)
     let falling = a < q.tilt - dt * 5.0
     q.tilt = a
     // A stick let go springs past its middle, so for a moment only a real push counts.
     let on = if q.on { a > 0.0 } else { a > (if q.idle < 0.15 { 0.4 } else { 0.03 }) }
-    if on && !falling {
+    q.hold(s, c, if on { a } else { 0.0 }, sim.yaw_of(p.rx, p.ry), p.face, seek, p.btn(6) && !p.btn(5), fast, dt)
+    if q.lock < 0 && on && !falling {
         let want = sim.yaw_of(p.rx, p.ry)
         let off = sim.wrap_pi(want - q.yaw)
         if off.abs() > 0.5 { q.swing = true } else if off.abs() < 0.05 { q.swing = false }
         // The less it is pushed, the less its direction means and the finer the aim.
-        let rate = (if q.swing { 22.0 } else { 8.0 * sim.mix(0.45, 1.0, sim.sat(a / 0.7)) }) * (0.5 * (speed * 1.386).exp())
+        let rate = (if q.soft > 0.0 { 5.0 } else if q.swing { 22.0 } else { 8.0 * sim.mix(0.45, 1.0, sim.sat(a / 0.7)) }) * (0.5 * (speed * 1.386).exp())
         q.yaw = sim.wrap_pi(q.yaw + off * sim.ease(rate, dt))
     }
     q.idle = if on { 0.0 } else { q.idle + dt }
@@ -550,17 +618,15 @@ priv fn Pad.steer(mut p: Pad, s: sim.Sim, help: f32, speed: f32, dt: f32) {
     let best: f32 = 9.0
     let was = q.who
     q.who = -1
-    if help > 0.0 && (on || firing || q.idle < 0.4) {
-        let gun = s.held()
-        let fast: f32 = if sim.is_gun(gun.id) { sim.fitted(gun).speed } else { 60.0 }
+    if q.lock >= 0 {
+        q.who = q.lock
+        far = sim.dist(s.mobs[q.lock.to_u64()].x, s.mobs[q.lock.to_u64()].z, s.me.x, s.me.z)
+    } else if help > 0.0 && (on || firing || q.idle < 0.4) {
         for i in 0..s.mobs.len() {
             if s.mobs[i].mood == .Dead || s.mobs[i].shown < 0.5 { continue }
             let d = sim.dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
             if d > 24.0 || d < 0.5 { continue }
-            // Where it will be when a round gets there.
-            let t = d / fast / sim.TICK
-            let to = sim.yaw_of(s.mobs[i].x + (s.mobs[i].x - s.mobs[i].px) * t - s.me.x, s.mobs[i].z + (s.mobs[i].z - s.mobs[i].pz) * t - s.me.z)
-            let e = sim.wrap_pi(q.yaw - to)
+            let e = sim.wrap_pi(q.yaw - ahead(s, i, fast))
             // Its own width, and some to spare. Wider with nothing but the trigger to aim by.
             let wide = sim.minf(sim.breed(s.mobs[i].kind).r / d, 0.35) + (if on { 0.12 + 0.20 * help } else { 0.45 * help })
             if e.abs() >= wide { continue }
@@ -589,7 +655,7 @@ priv fn versus(less: bool, more: bool, less_hit: bool, more_hit: bool, last: f32
 
 /// Combine everything into what the dodo should try to do. One-shot presses pile up in `held_over`
 /// so a press between two ticks is never lost.
-pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32, speed: f32) -> sim.Intent {
+pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32, seek: bool, speed: f32) -> sim.Intent {
     let w = sim.idle_intent()
     let mx = s.me.x
     let mz = s.me.z
@@ -628,7 +694,7 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32, spee
         w.mx = p.lx
         w.mz = p.ly
         w.sprint = p.jog()
-        p.steer(s, assist, speed, u.dt)
+        p.steer(s, c, assist, seek, speed, u.dt)
         w.ax = mx + p.face.sin() * p.stick.far
         w.az = mz + p.face.cos() * p.stick.far
         w.aim = p.btn(6)

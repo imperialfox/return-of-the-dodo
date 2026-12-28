@@ -43,6 +43,8 @@ pub struct Settings {
     /// What was bought on the last visit to the trader, and what went on the last trip (see again.blood).
     pub again: Vec<u32>
     pub out: Vec<u32>
+    /// What the last trip brought home, by item, until the next one: see `App.brought`.
+    pub fresh: Vec<u32>
     /// Signs round the edge of the picture for the ways out and the remains: 0 off, 1 on.
     pub compass: u32
     /// Easier to see (sight.blood): colours that stand in, bigger small print, softer flashes, and numbers where a shot lands.
@@ -52,9 +54,11 @@ pub struct Settings {
     pub tally: u32
     /// What stands in places 3 to 9 of the hotbar, by item. 0 is nothing. See bar.blood.
     pub bar: Vec<u32>
+    /// Controller: does the steady button turn to the nearest animal in view? See `Stick.hold`.
+    pub seek: bool
 }
 
-pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar() } }
+pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true } }
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -143,6 +147,9 @@ pub struct App {
     pub lab_map: u32
     pub lab_time: f32
     pub about: About
+    pub sift: Sift
+    /// Seconds the list of ways out stays up: see exits.blood.
+    pub ways: f32
     /// Where the test room was last left for: the map, which of its named places, and which boss. See `App.lab_again`.
     pub lab_last: (u32, u64, u32)
     /// Which of the tales in story.blood is being told, and where it leads.
@@ -187,7 +194,7 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0, zoom_t: 0.0,
-        danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING }, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
+        danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
 }
@@ -198,6 +205,10 @@ pub fn App.sheet_of(mut a: App, map: u32) -> sim.World {
     if kept is .Some(w) { if w.map == map { return move w } }
     sim.world_of(map)
 }
+
+/// May the steady button find somebody? Never on a trip where dodos can hurt each other, whoever is in view:
+/// turning to staff would still be an edge over a friend who plays without.
+pub fn App.seeks(a: App) -> bool { a.set.seek && !(a.sim.pvp && a.sim.seats.len() > 0) }
 
 /// Is the world standing still behind a menu?
 /// Is this raid shared? Then the clock stops for nobody.
@@ -231,6 +242,7 @@ pub fn App.open(mut a: App, s: Screen) {
     a.row = 0
     a.line = 0
     a.confirm = 0
+    a.sift = no_sift()
     if s == .Trade { a.visit() }
     a.ui.focus = 0
     a.ui.grab = 0
@@ -324,7 +336,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
             a.pad.rest()
             a.pad.sprint_lock = run
         }
-        want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist, a.set.stick)
+        want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist, a.seeks(), a.set.stick)
     } else if a.live() { want = a.pad.stroll(a.ui, a.sim) } else { a.pad.forget() }
 
     let view = a.view_age()
@@ -416,6 +428,7 @@ priv fn App.keys(mut a: App) {
     // The keys that mean yes everywhere else turn the page.
     if a.screen == .Story && a.ui.dev == .Mouse && (a.pad.hit(letter('F')) || a.pad.hit(K_SPACE) || a.pad.hit(K_ENTER)) { a.turn_page(); return }
     let bag = a.pad.hit(K_TAB) || a.pad.hit(letter('B')) || a.pad.hit(letter('I')) || a.pad.tap(8)
+    if a.screen == .Play && a.sim.phase == .Raid && (a.pad.hit(letter('L')) || a.pad.ways) { a.show_ways() }
     if a.screen == .Play && (a.pad.hit(letter('N')) || a.pad.flag) { a.mark_at(a.sim.me.aim_x, a.sim.me.aim_z); return }
     let map = a.pad.hit(letter('M')) || a.screen == .Play && a.pad.tap(13)
     let menu = a.pad.tap(9)
