@@ -55,9 +55,9 @@ export class Game {
   /** This player's dodo, as text the others need before a shared raid. */
   profile() { const n = this.guard(() => this.x.dodo_write(this.h, 4)); return new TextDecoder().decode(this.bytes('text', 0, n).data.slice(0, n)); }
 
-  /** Begin a shared raid. `crew` is everyone's `profile()`, in seat order, and `home` is this player's seat. */
+  /** Begin a shared raid. `crew` is everyone's `{ name, profile }`, in seat order, and `home` is this player's seat. */
   setOut(seed, home, crew) {
-    const b = new TextEncoder().encode(`[${crew.join(',')}]`), at = this.buf('crew', b.length, Uint8Array);
+    const b = new TextEncoder().encode(`[${crew.map((p) => `{"name":${JSON.stringify(p.name)},"pro":${p.profile}}`).join(',')}]`), at = this.buf('crew', b.length, Uint8Array);
     at.view.set(b);
     return this.guard(() => this.x.dodo_set_out(this.h, seed[0], seed[1], home, at.ptr, b.length)) === 1;
   }

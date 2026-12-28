@@ -704,6 +704,12 @@ priv fn App.map_panel(mut a: App) {
         let beat = 0.5 + 0.5 * (a.ui.time * 4.0).sin()
         a.ui.arc(x, y, 14.0 + beat * 5.0, 2.0, 0.0, 1.0, GOLD, 1.0 - beat * 0.7)
         a.ui.tri(x, y, 11.0, sim.PI - a.sim.me.yaw, GOLD, 1.0)
+        for i in 0..a.sim.crew() {
+            if i == a.sim.home || !a.sim.live(i) { continue }
+            let p = a.sim.spot(i)
+            a.ui.fill(rect(m.x + (p.x + 64.0) * k - 7.0, m.y + (p.z + 64.0) * k - 7.0, 14.0, 14.0), INK, 0.9, 7.0)
+            a.ui.fill(rect(m.x + (p.x + 64.0) * k - 5.0, m.y + (p.z + 64.0) * k - 5.0, 10.0, 10.0), COATS[i], 1.0, 5.0)
+        }
     } else if a.sim.pro.remains.len() > 0 {
         let x = m.x + (a.sim.pro.remains[0].x + 64.0) * k
         let y = m.y + (a.sim.pro.remains[0].z + 64.0) * k

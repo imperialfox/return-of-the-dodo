@@ -30,6 +30,9 @@ pub struct Seat {
     pub toss_was: bool
     pub toss_x: f32
     pub toss_z: f32
+    pub down: f32
+    pub lift: f32
+    pub lift_who: u64
 }
 
 priv fn new_seat(at: P2, move pro: Profile) -> Seat {
@@ -37,6 +40,7 @@ priv fn new_seat(at: P2, move pro: Profile) -> Seat {
         me: new_player(at), pro: move pro, phase: .Raid, focus: .None, focus_i: 0, open: -1, paid: false, exit: -1, exit_t: 0.0,
         tally: blank_tally(), visited: Vec.filled<bool>(16, false), last_zone: -1, notes: [], dirty: true,
         pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0,
+        down: 0.0, lift: 0.0, lift_who: 0,
     }
 }
 
@@ -65,6 +69,9 @@ pub fn Sim.sit(mut s: Sim, i: u64) {
     std.mem.swap(mut s.toss_was, mut s.seats[i].toss_was)
     std.mem.swap(mut s.toss_x, mut s.seats[i].toss_x)
     std.mem.swap(mut s.toss_z, mut s.seats[i].toss_z)
+    std.mem.swap(mut s.down, mut s.seats[i].down)
+    std.mem.swap(mut s.lift, mut s.seats[i].lift)
+    std.mem.swap(mut s.lift_who, mut s.seats[i].lift_who)
     // The seat just emptied is the new one's; whoever was sitting goes back to their own.
     s.seats.swap(i, s.at)
     s.at = i
@@ -75,7 +82,10 @@ pub fn Sim.phase_of(s: Sim, i: u64) -> Phase { if i == s.at { s.phase } else { s
 /// Is this dodo still in the raid?
 pub fn Sim.live(s: Sim, i: u64) -> bool { s.phase_of(i) == .Raid }
 
-/// Is anybody?
+/// Is this dodo in the raid and on its feet?
+pub fn Sim.up(s: Sim, i: u64) -> bool { s.live(i) && (if i == s.at { s.down } else { s.seats[i].down }) <= 0.0 }
+
+/// Is anybody still in it?
 pub fn Sim.any_live(s: Sim) -> bool {
     for i in 0..s.crew() { if s.live(i) { return true } }
     false
@@ -116,7 +126,7 @@ pub fn Sim.nearest(mut s: Sim, x: f32, z: f32) {
     let best: f32 = 9999.0
     let who = s.at
     for i in 0..s.crew() {
-        if !s.live(i) { continue }
+        if !s.up(i) { continue }
         let p = s.spot(i)
         let d = dist(x, z, p.x, p.z)
         if d < best { best = d; who = i }
@@ -151,12 +161,12 @@ pub fn Sim.mind(mut s: Sim, i: u64, dt: f32) {
     if s.seats.len() == 0 { return }
     while s.after.len() < s.mobs.len() { s.after.push(99) }
     let now = s.after[i].to_u64()
-    let settled = now < s.crew() && s.live(now)
+    let settled = now < s.crew() && s.up(now)
     if settled && s.mobs[i].think - dt > 0.0 { s.sit(now); return }
     let best: f32 = 9999.0
     let who = s.at
     for k in 0..s.crew() {
-        if !s.live(k) { continue }
+        if !s.up(k) { continue }
         let p = s.spot(k)
         let d = dist(s.mobs[i].x, s.mobs[i].z, p.x, p.z)
         if !s.world.sees(s.mobs[i].x, s.mobs[i].z, p.x, p.z) { d = d * 2.0 + 4.0 }
@@ -181,6 +191,8 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64) {
     s.pot = 0
     s.toss_x = 0.0
     s.toss_z = 0.0
+    s.down = 0.0
+    s.lift = 0.0
     s.notes.clear()
     s.events.clear()
     s.focus_i = 0
@@ -216,4 +228,89 @@ pub fn Sim.disband(mut s: Sim) {
     s.after.clear()
     s.at = 0
     s.home = 0
+    s.down = 0.0
+    s.lift = 0.0
+}
+
+// ── going down, and being helped up ─────────────────────────────────────────────────────────────
+
+/// How long a dodo lies there before it is too late, how long it takes to help one up, and from how near.
+pub const DOWN: f32 = 30.0
+pub const LIFT: f32 = 4.0
+const LIFT_R: f32 = 1.8
+
+/// Is there another dodo on its feet to help this one?
+pub fn Sim.helped(s: Sim) -> bool {
+    for i in 0..s.seats.len() { if i != s.at && s.up(i) { return true } }
+    false
+}
+
+/// Out of the fight, but not out of the raid.
+pub fn Sim.go_down(mut s: Sim, cause: str) {
+    s.down = DOWN
+    s.me.hp = 1.0
+    s.me.bleed = 0.0
+    s.me.heal = 0.0
+    s.me.reload = 0.0
+    s.me.burst = 0
+    s.me.dodge = 0.0
+    s.me.sneak = false
+    s.toss = 0.0
+    s.toss_was = false
+    s.lift = 0.0
+    s.open = -1
+    s.exit_t = 0.0
+    s.tally.cause = cause.clone()
+    for i in 0..s.seats.len() { if i != s.at { s.seats[i].notes.push("A friend is down. Help them up.") } }
+}
+
+/// All a dodo can do from the ground: look about and shuffle.
+pub fn crawling(want: Intent) -> Intent {
+    let w = idle_intent()
+    w.mx = want.mx * 0.2
+    w.mz = want.mz * 0.2
+    w.ax = want.ax
+    w.az = want.az
+    w
+}
+
+/// A friend on the ground comes before anything else in reach.
+pub fn Sim.find_fallen(mut s: Sim) {
+    let best = LIFT_R
+    for i in 0..s.seats.len() {
+        if i == s.at || !s.live(i) || s.up(i) { continue }
+        let p = s.spot(i)
+        let d = dist(s.me.x, s.me.z, p.x, p.z)
+        if d < best && s.world.touches(s.me.x, s.me.z, p.x, p.z) { best = d; s.focus = .Friend; s.focus_i = i }
+    }
+}
+
+/// Helping goes on by itself while the helper stays near and does nothing else.
+pub fn Sim.lift_tick(mut s: Sim, dt: f32) {
+    if s.lift <= 0.0 { return }
+    let i = s.lift_who
+    if i >= s.seats.len() || i == s.at || !s.live(i) || s.up(i) || s.down > 0.0 || s.phase != .Raid { s.lift = 0.0; return }
+    let p = s.spot(i)
+    if dist(s.me.x, s.me.z, p.x, p.z) > LIFT_R + 0.2 || s.me.dodge > 0.0 || s.me.cool > 0.0 || s.me.heal > 0.0 { s.lift = 0.0; return }
+    s.lift += dt
+    if s.lift < LIFT { return }
+    s.lift = 0.0
+    s.seats[i].down = 0.0
+    s.seats[i].me.hp = 35.0
+    s.seats[i].notes.push("Back on your feet. Say thank you.")
+    s.emit(.Healed, p.x, p.z, 0.0, 0.0)
+}
+
+/// Time runs out for those on the ground, and at once when nobody is left to help.
+pub fn Sim.down_tick(mut s: Sim, dt: f32) {
+    if s.seats.len() == 0 { return }
+    let hope = false
+    for i in 0..s.seats.len() { if s.up(i) { hope = true } }
+    for i in 0..s.seats.len() {
+        if !s.live(i) || s.up(i) { continue }
+        s.sit(i)
+        s.down = maxf(s.down - dt, 0.0)
+        if s.down <= 0.0 || !hope { s.down = 0.0; let cause = s.tally.cause.clone(); s.die(cause) }
+    }
+    s.sit(s.home)
 }

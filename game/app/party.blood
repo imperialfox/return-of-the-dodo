@@ -7,11 +7,13 @@ pub fn App.tell(mut a: App, o: sim.Order) {
 }
 
 /// Start a raid with others. Every copy gives the same seed and the same profiles; only `home` differs.
-pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], home: u64) {
+pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], names: [str], home: u64) {
     a.leave_lab()
     a.sim.deploy_crew(seed, crew, home)
     a.party.clear()
     a.party.push(sim.new_party(a.sim.clone()))
+    a.names.clear()
+    for n in names { a.names.push(n.clone()) }
     a.orders.clear()
     a.news.clear()
     a.news_from = 0
@@ -46,4 +48,62 @@ pub fn App.catch_up(mut a: App) {
     for n in a.party[0].notes { a.sim.notes.push(n.clone()) }
     a.party[0].notes.clear()
     a.hear()
+}
+
+/// One colour for each seat, so that a sign, a mark on the map and a name belong together.
+pub const COATS: [u32; 4] = [0xffc85a, 0x7fd0ff, 0xff9ec4, 0xa8e06a]
+
+pub fn App.name_of(a: App, seat: u64) -> str { if seat < a.names.len() && a.names[seat].len() > 0 { a.names[seat].clone() } else { "Dodo ${seat + 1}" } }
+
+/// Signs over friends, or at the edge of the screen when they are off it.
+pub fn App.friends(mut a: App) {
+    let crew = a.sim.crew()
+    if crew < 2 { return }
+    let small = a.ui.small
+    for i in 0..crew {
+        if i == a.sim.home || !a.sim.live(i) { continue }
+        let p = a.sim.spot(i)
+        let down = a.sim.seats[i].down
+        let hp = a.sim.seats[i].me.hp / (100.0 + a.sim.seats[i].pro.levels[3].to_f32() * 12.0)
+        let (x, y, _w) = a.place(p.x, a.sim.world.y(p.x, p.z) + 1.9, p.z)
+        let qx = sim.clampf(x, a.ui.l + 60.0, a.ui.w - a.ui.r - 60.0)
+        let qy = sim.clampf(y, a.ui.t + (if small { 92.0 } else if qx < a.ui.l + 280.0 { 150.0 } else { 70.0 }), a.ui.h - a.ui.b - 110.0)
+        let far = (qx - x).abs() > 1.0 || (qy - y).abs() > 1.0
+        let coat = COATS[i]
+        let name = a.name_of(i)
+        let size: f32 = if small { 13.0 } else { 15.0 }
+        if down > 0.0 {
+            let left = (down + 0.99).to_u32()
+            a.ui.arc(qx, qy - 26.0, 13.0, 4.0, 0.0, 1.0, INK, 0.7)
+            a.ui.arc(qx, qy - 26.0, 13.0, 4.0, 0.0, down / sim.DOWN, RED, 1.0)
+            a.ui.label(HEAD, 13.0, qx, qy - 26.0, "$left", CREAM, 1.0, .Mid)
+        } else { a.ui.bar(rect(qx - 23.0, qy + 11.0, 46.0, 5.0), hp, if hp < 0.35 { RED } else { LEAF }, 0.0) }
+        let m = sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z).to_u32()
+        a.ui.label(HEAD, size, qx, qy, if far { "$name, ${m} m" } else { name }, coat, 1.0, .Mid)
+    }
+}
+
+/// Help on its way, being given, or not coming; and whose news everyone is waiting for.
+pub fn App.crew_state(mut a: App) {
+    if !a.together() { return }
+    let (w, h) = (a.ui.w, a.ui.h)
+    if a.sim.down > 0.0 {
+        let left = (a.sim.down + 0.99).to_u32()
+        a.ui.label(HEAD, if a.ui.small { 26.0 } else { 36.0 }, w * 0.5, h * 0.28, "Down", RED, 1.0, .Mid)
+        let helper = false
+        for i in 0..a.sim.seats.len() { if i != a.sim.home && a.sim.seats[i].lift > 0.0 && a.sim.seats[i].lift_who == a.sim.home { helper = true } }
+        a.ui.label(BODY, if a.ui.small { 16.0 } else { 20.0 }, w * 0.5, h * 0.28 + 32.0, if helper { "Hold still. You are being helped up." } else { "A friend has $left seconds to help you up." }, CREAM, 1.0, .Mid)
+    }
+    if a.sim.lift > 0.0 {
+        let (x, y, _w) = a.place(a.sim.me.x, a.sim.world.y(a.sim.me.x, a.sim.me.z) + 0.6, a.sim.me.z)
+        a.ui.arc(x, y, 46.0, 6.0, 0.0, 1.0, INK, 0.5)
+        a.ui.arc(x, y, 46.0, 6.0, 0.0, a.sim.lift / sim.LIFT, LEAF, 1.0)
+    }
+    let late = a.party[0].slowest()
+    if a.party[0].waiting() && late >= 0 {
+        let s = "Waiting for ${a.name_of(late.to_u64())}"
+        let wide = a.ui.width(HEAD, 22.0, s) + 40.0
+        a.ui.fill(rect(w * 0.5 - wide * 0.5, h * 0.42, wide, 44.0), INK, 0.86, 12.0)
+        a.ui.text(HEAD, 22.0, w * 0.5, h * 0.42 + 22.0, s, CREAM, 1.0, .Mid)
+    }
 }

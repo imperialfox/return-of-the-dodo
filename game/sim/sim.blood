@@ -10,7 +10,7 @@ pub fn Sim.new(seed: u64) -> Sim {
         focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0,
         tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, last_zone: -1, dirty: true, ticks: 0, god: false,
         pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, foe_pot: 0.0,
-        seats: [], at: 0, home: 0, after: [], host_level: 1, host_raids: 0,
+        seats: [], at: 0, home: 0, after: [], down: 0.0, lift: 0.0, lift_who: 0, host_level: 1, host_raids: 0,
     }
     move s
 }
@@ -213,7 +213,9 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
     for i in 0..crew {
         s.sit(i)
         if s.phase == .Won || s.phase == .Lost { continue }
-        s.player_tick(if i < wants.len() { wants[i] } else { idle_intent() }, dt)
+        let want = if i < wants.len() { wants[i] } else { idle_intent() }
+        s.player_tick(if s.down > 0.0 { crawling(want) } else { want }, dt)
+        s.lift_tick(dt)
         if s.phase == .Raid { s.tally.time = s.t }
     }
     if s.any_live() {
@@ -227,9 +229,10 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         s.sit(s.home)
         s.sight_tick(dt)
     }
+    s.down_tick(dt)
     for i in 0..crew {
         // Alone, the last look round still happens on the tick it all ends. Among several, the fallen touch nothing.
-        if crew > 1 && !s.live(i) { continue }
+        if crew > 1 && !s.up(i) { continue }
         s.sit(i)
         s.search_tick(dt)
         s.find_focus()
@@ -275,7 +278,7 @@ pub fn Sim.raid_tick(mut s: Sim, dt: f32) {
         if was > 0.0 && s.boat <= 0.0 { s.say_all("The pirogue is at the jetty."); s.emit(.Boat, -57.4, -14.3, 0.0, 0.0) }
         if s.boat < -45.0 { s.boat = 999.0; s.say_all("The pirogue would not wait. Ring again.") }
     }
-    for i in 0..s.crew() { if s.live(i) { s.sit(i); s.exit_tick(dt) } }
+    for i in 0..s.crew() { if s.up(i) { s.sit(i); s.exit_tick(dt) } }
 }
 
 /// Stand in a way out for long enough and you are gone.
@@ -391,6 +394,7 @@ pub fn Sim.find_focus(mut s: Sim) {
         if k == 0 && s.boat > 900.0 && best > 0.6 { s.focus = .Bell }
         if k == 2 && !s.paid { s.focus = .Pay }
     }
+    s.find_fallen()
 }
 
 priv fn d_front(look: P2, dx: f32, dz: f32) -> bool { look.x * dx + look.z * dz > 0.0 }
@@ -423,6 +427,7 @@ pub fn Sim.act(mut s: Sim) {
             }
         }
         .Door => { s.unlock(s.focus_i) }
+        .Friend => { s.lift = 0.001; s.lift_who = s.focus_i }
         // Stations open panels, which belong to the interface.
         .Station => {}
     }

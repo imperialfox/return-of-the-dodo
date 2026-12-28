@@ -349,7 +349,8 @@ pub fn soak(armour: u32, pen: u32) -> f32 {
 
 /// Hurt the player. `raw` damage skips armour and dodging: weather and blood loss.
 pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
-    if s.phase != .Raid { return }
+    // Nobody kicks a dodo that is down.
+    if s.phase != .Raid || s.down > 0.0 { return }
     let d = dmg
     if !raw {
         if s.me.dodge > DODGE - DODGE_SAFE { return }
@@ -370,8 +371,9 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
         s.emit(.Hurt, s.me.x, s.me.z, d, yaw_of(dx, dz))
         // Being shot interrupts bandaging, never reloading.
         if s.me.heal > 0.0 && d > 6.0 { s.me.heal = 0.0 }
+        if d > 6.0 { s.lift = 0.0 }
     }
     if s.god { return }
     s.me.hp -= d
-    if s.me.hp <= 0.0 { s.die(cause) }
+    if s.me.hp <= 0.0 { if s.helped() { s.go_down(cause) } else { s.die(cause) } }
 }

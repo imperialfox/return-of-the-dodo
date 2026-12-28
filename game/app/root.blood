@@ -105,14 +105,30 @@ pub fn dodo_say(h: u64, what: u32) -> u32 {
     1
 }
 
-/// Start a shared raid: the seed, which dodo is this one, and everybody's profile as a JSON list. Answers 1 if it began.
+/// A player as the host introduces them.
+@derive(std.Json)
+priv struct Guest { pub name: str, pub pro: sim.Profile }
+
+/// A name short enough to fit over a dodo.
+priv fn tidy(name: str) -> str {
+    let n = name.trim()
+    let end: u64 = 0
+    // Never through the middle of a letter.
+    for i in 0..=n.len() { if i <= 14 && (i == n.len() || n.byte(i) & 0xC0 != 0x80) { end = i } }
+    n[0..end].clone()
+}
+
+/// Start a shared raid: the seed, which dodo is this one, and everybody's name and profile as a JSON list. Answers 1 if it began.
 @export("dodo_set_out")
 pub fn dodo_set_out(h: u64, lo: u32, hi: u32, home: u32, data: [u8]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let crew = std.json.decode<Vec<sim.Profile>>(std.text.from_utf8_lossy(data)) catch { _ => [] }
+    let who = std.json.decode<Vec<Guest>>(std.text.from_utf8_lossy(data)) catch { _ => [] }
+    let crew: Vec<sim.Profile> = []
+    let names: Vec<str> = []
+    for g in who { crew.push(g.pro.clone()); names.push(tidy(g.name)) }
     let ok = crew.len() > 1 && crew.len() <= sim.CREW && home.to_u64() < crew.len() && a.sim.phase == .Base
     for p in crew { if !p.sound() { ok = false } }
-    if ok { a.set_out((hi.to_u64() << 32) | lo.to_u64(), crew, home.to_u64()) }
+    if ok { a.set_out((hi.to_u64() << 32) | lo.to_u64(), crew, names, home.to_u64()) }
     std.hot.box_put<App>(h, move a)
     if ok { 1 } else { 0 }
 }
