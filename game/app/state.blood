@@ -155,7 +155,9 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if a.screen == .Bag && a.sim.phase == .Raid && a.sim.open < 0 && a.tab == 9 { a.open(.Play) }
     if a.screen == .Bag && a.sim.open >= 0 { a.tab = 9 }
 
-    let (lx, lz) = if play { a.pad.lean(a.ui) } else { (0.0f32, 0.0f32) }
+    let (lx, lz) = if play { a.pad.lean(a.ui) } else if a.screen == .Title { (-1.15f32, -0.25f32) } else { (0.0f32, 0.0f32) }
+    // The title sits close to the dodo and pulls back as play begins.
+    a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title { 0.52 } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
     a.scene.strength = a.set.shake * 1.25
     a.scene.build(a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt }, lx, lz)
 

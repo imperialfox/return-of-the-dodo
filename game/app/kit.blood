@@ -64,6 +64,8 @@ pub struct Ui {
     pub ok: bool, pub alt: bool, pub back: bool, pub extra: bool
     pub page: i32
     priv spots: Vec<Spot>
+    /// The controls on screen last frame, for tests: id, then a box in CSS pixels.
+    pub seen: Vec<f32>
     pub fingers: Vec<Finger>
     /// Interface sounds to play: 1 move, 2 press, 3 open, 4 close.
     pub clicks: Vec<u32>
@@ -74,7 +76,7 @@ pub fn Ui.new() -> Ui {
     Ui {
         q: [], font: [], w: 1280.0, h: 720.0, k: 1.0, l: 0.0, t: 0.0, r: 0.0, b: 0.0, small: false, dev: .Mouse, time: 0.0, dt: 0.0,
         px: -99.0, py: -99.0, down: false, press: false, release: false, right: false, wheel: 0.0, shift: false, gx: 0.0, gy: 0.0,
-        grab: 0, focus: 0, nav_x: 0, nav_y: 0, ok: false, alt: false, back: false, extra: false, page: 0, spots: [], fingers: [], clicks: [], last_focus: 0,
+        grab: 0, focus: 0, nav_x: 0, nav_y: 0, ok: false, alt: false, back: false, extra: false, page: 0, spots: [], seen: [], fingers: [], clicks: [], last_focus: 0,
     }
 }
 
@@ -125,6 +127,8 @@ pub fn Ui.end(mut u: Ui) {
     }
     if u.focus != u.last_focus && u.dev == .Pad { u.clicks.push(1) }
     u.last_focus = u.focus
+    u.seen.clear()
+    for s in u.spots { for v in [s.id.to_f32(), s.b.x * u.k, s.b.y * u.k, s.b.w * u.k, s.b.h * u.k] { u.seen.push(v) } }
     u.spots.clear()
     if u.release { u.grab = 0 }
 }

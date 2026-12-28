@@ -448,7 +448,7 @@ priv fn App.bench_panel(mut a: App) {
 
 priv fn App.board_panel(mut a: App) {
     let small = a.ui.small
-    let b = a.sheet("Madame Rale's errands", 980.0, 640.0, true)
+    let b = a.sheet("Madame Rale's errands", 980.0, 560.0, true)
     let t = sim.errand_table()
     let lw = b.w * 0.40
     let list: Vec<u64> = []
@@ -499,7 +499,7 @@ priv fn App.board_panel(mut a: App) {
 
 priv fn App.hatch_panel(mut a: App) {
     let small = a.ui.small
-    let b = a.sheet("Up the hatch", 860.0, 600.0, false)
+    let b = a.sheet("Up the hatch", 860.0, 500.0, false)
     let y = b.y + 6.0
     a.ui.text(HEAD, if small { 20.0 } else { 26.0 }, b.x, y + 12.0, "Cane Coast", GOLD, 1.0, .Left)
     a.ui.text(BODY, if small { 14.0 } else { 17.0 }, b.x, y + (if small { 34.0 } else { 42.0 }), "Eight minutes of weather, then a cyclone. Three ways out: the pirogue at the north jetty, a smuggler, a culvert.", CREAM, 0.95, .Left)
@@ -563,7 +563,7 @@ priv fn App.depart(mut a: App) {
 
 priv fn App.nest_panel(mut a: App) {
     let small = a.ui.small
-    let b = a.sheet("Your nest", 760.0, 520.0, true)
+    let b = a.sheet("Your nest", 700.0, 450.0, true)
     let p = a.sim.pro.raids
     let rows: [(str, u32); 5] = [("Trips up the hatch", p), ("Came home", a.sim.pro.escapes), ("Went extinct", a.sim.pro.deaths), ("Company staff retired", a.sim.pro.kills), ("Rupees", a.sim.pro.cash)]
     let rh: f32 = if small { 28.0 } else { 40.0 }
@@ -594,6 +594,8 @@ priv fn App.map_panel(mut a: App) {
     for z in w.zones {
         let x = m.x + (z.area.x0 + z.area.x1 + 128.0) / 256.0 * s
         let y = m.y + (z.area.z0 + z.area.z1 + 128.0) / 256.0 * s
+        // Keep clear of the exit badges.
+        for e in w.exits { if (m.x + (e.x + 64.0) * k - x).abs() < 60.0 && (m.y + (e.z + 64.0) * k - y).abs() < 16.0 { y = m.y + (e.z + 64.0) * k + 21.0 } }
         a.ui.label(HEAD, if small { 10.5 } else { 15.0 }, sim.clampf(x, m.x + 56.0, m.x + s - 56.0), y, z.name, CREAM, 1.0, .Mid)
     }
     for e in w.exits {

@@ -148,4 +148,4 @@ function fail(e) {
 
 const host = window.dodo = new Host();
 host.start().catch(fail);
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !params.has('nocache')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window && !params.has('nocache')) navigator.serviceWorker.register('sw.js').catch(() => {});

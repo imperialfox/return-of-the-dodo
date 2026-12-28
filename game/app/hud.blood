@@ -96,6 +96,7 @@ priv fn App.vitals(mut a: App) {
     let w: f32 = if small { 172.0 } else { 250.0 }
     let x = a.ui.l + (if small { 18.0 } else { 26.0 })
     let y = if touch || small { a.ui.t + 14.0 } else { a.ui.h - a.ui.b - 86.0 }
+    a.ui.glow(rect(x - 4.0, y - 4.0, w + 40.0, if small { 50.0 } else { 62.0 }), INK, 0.62, 16.0, 12.0)
     let hp = a.sim.me.hp / a.sim.max_hp()
     let beat = if hp < 0.35 { 1.0 + 0.14 * (a.ui.time * 8.0).sin() } else { 1.0 }
     a.ui.sym(22.0 * beat, x + 10.0, y + 9.0, S_HEART, if hp < 0.35 { RED } else { CREAM }, 1.0)
@@ -364,10 +365,11 @@ priv fn App.tracker(mut a: App) {
         let have = a.sim.errand_have(t[i], i)
         let need = t[i].n
         let done = have >= need
-        a.ui.label(BODY, 16.0, a.ui.l + 24.0, y, t[i].name, if done { LEAF } else { CREAM }, 0.95, .Left)
         let shown = if have > need { need } else { have }
-        a.ui.label(BODY, 14.0, a.ui.l + 24.0, y + 18.0, if done { "Done. Get home to claim it." } else { "$shown of $need" }, DIM, 0.95, .Left)
-        y += 44.0
+        a.ui.glow(rect(a.ui.l + 18.0, y - 13.0, 232.0, 26.0), INK, 0.62, 10.0, 6.0)
+        a.ui.text(BODY, 16.0, a.ui.l + 28.0, y, t[i].name, if done { LEAF } else { CREAM }, 1.0, .Left)
+        if done { a.ui.sym(15.0, a.ui.l + 234.0, y, S_CHECK, LEAF, 1.0) } else { a.ui.text(HEAD, 14.0, a.ui.l + 242.0, y, "$shown/$need", CREAM, 0.9, .Right) }
+        y += 34.0
         n += 1
     }
 }
@@ -375,10 +377,10 @@ priv fn App.tracker(mut a: App) {
 // ── thumbs ───────────────────────────────────────────────────────────────────────────
 
 @derive(Copy)
-priv struct Btn { bit: u32, sym: u32, x: f32, y: f32, r: f32 }
+pub struct Btn { pub bit: u32, pub sym: u32, pub x: f32, pub y: f32, pub r: f32 }
 
 /// Where the touch buttons sit, from the bottom right corner in, within a thumb's sweep.
-priv fn App.layout(a: App) -> Vec<Btn> {
+pub fn App.layout(a: App) -> Vec<Btn> {
     let x = a.ui.w - a.ui.r
     let y = a.ui.h - a.ui.b
     let out: Vec<Btn> = [

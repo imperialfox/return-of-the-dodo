@@ -109,7 +109,7 @@ priv fn pour(from: [f32], mut to: [f32]) -> u32 {
     from.len().to_u32()
 }
 
-/// Copy a float array out: 0 uniforms, 1 instances, 2 particles, 3 mesh vertices, 4 lamps, 5 sight rays, 6 interface quads, 7 sounds, 8 air. Returns its true length.
+/// Copy a float array out: 0 uniforms, 1 instances, 2 particles, 3 mesh vertices, 4 lamps, 5 sight rays, 6 interface quads, 7 sounds, 8 air, 9 and 10 readouts for tests. Returns its true length.
 @export("dodo_floats")
 pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -123,6 +123,8 @@ pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
         6 => pour(a.ui.q, mut out),
         7 => pour(a.sounds, mut out),
         8 => pour(a.air, mut out),
+        9 => pour(a.readout(), mut out),
+        10 => pour(a.controls(), mut out),
         _ => 0u32,
     }
     std.hot.box_put<App>(h, move a)
@@ -166,3 +168,23 @@ pub fn dodo_bytes(h: u64, what: u32, mut out: [u8]) -> u32 {
 
 @export("dodo_root")
 pub fn root(x: u32) -> u32 { if x == 0x424c4431 { 1 } else { 0 } }
+
+/// Where things are, for automated play: 12 numbers about the player, then 6 for each enemy.
+priv fn App.readout(a: App) -> Vec<f32> {
+    let v: Vec<f32> = [a.sim.me.x, a.sim.me.z, a.sim.me.hp, a.sim.me.yaw, a.sim.t, a.sim.pro.cash.to_f32(), a.sim.open.to_f32(), a.sim.burden(), a.sim.tally.kills.to_f32(), a.sim.pro.escapes.to_f32(), a.sim.pro.deaths.to_f32(), a.sim.mobs.len().to_f32()]
+    for i in 0..a.sim.mobs.len() {
+        let (sx, sy, _) = a.scene.project(a.sim.mobs[i].x, 0.7, a.sim.mobs[i].z)
+        for q in [a.sim.mobs[i].x, a.sim.mobs[i].z, a.sim.mobs[i].hp, a.sim.mobs[i].kind.to_f32(), sx, sy] { v.push(q) }
+    }
+    move v
+}
+
+/// Every control on screen: the focused id, then id and box for each. Touch buttons are 2000 plus their number.
+priv fn App.controls(a: App) -> Vec<f32> {
+    let v: Vec<f32> = [a.ui.focus.to_f32()]
+    for x in a.ui.seen { v.push(x) }
+    if a.ui.dev == .Touch && a.screen == .Play {
+        for b in a.layout() { for q in [2000.0 + b.bit.to_f32(), (b.x - b.r) * a.ui.k, (b.y - b.r) * a.ui.k, b.r * 2.0 * a.ui.k, b.r * 2.0 * a.ui.k] { v.push(q) } }
+    }
+    move v
+}
