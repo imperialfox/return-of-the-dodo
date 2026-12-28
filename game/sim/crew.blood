@@ -396,7 +396,7 @@ pub fn Sim.find_fallen(mut s: Sim) {
         if i == s.at || !s.fallen(i) { continue }
         let p = s.spot(i)
         let d = dist(s.me.x, s.me.z, p.x, p.z)
-        if d < best && s.world.touches(s.me.x, s.me.z, p.x, p.z) { best = d; s.focus = .Friend; s.focus_i = i }
+        if d < best && s.world.reaches(s.me.x, s.me.z, p.x, p.z) { best = d; s.focus = .Friend; s.focus_i = i }
     }
 }
 
@@ -406,7 +406,7 @@ pub fn Sim.lift_tick(mut s: Sim, dt: f32) {
     let i = s.lift_who
     if i >= s.seats.len() || i == s.at || !s.fallen(i) || s.down > 0.0 || s.phase != .Raid { s.lift = 0.0; return }
     let p = s.spot(i)
-    if dist(s.me.x, s.me.z, p.x, p.z) > LIFT_R + 0.2 || s.me.dodge > 0.0 || s.me.cool > 0.0 || s.me.heal > 0.0 { s.lift = 0.0; return }
+    if dist(s.me.x, s.me.z, p.x, p.z) > LIFT_R + 0.2 || s.world.walled(s.me.x, s.me.z, p.x, p.z, -1) || s.me.dodge > 0.0 || s.me.cool > 0.0 || s.me.heal > 0.0 { s.lift = 0.0; return }
     s.lift += dt
     if s.lift < LIFT { return }
     s.lift = 0.0
