@@ -8,7 +8,7 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Aim | Mouse, right button or Z steadies | Right stick, LT | Right thumb |
 | Fire | Left button | RT | Right thumb past the red ring |
 | Dodge | Space | B | Double chevron |
-| Peck | V or middle button | LB | Beak |
+| Peck, or swing what hangs from the loop | V or middle button | LB | Beak |
 | Reload | R | X | Circling arrow |
 | Swap gun | 1, 2 | Y | Two arrows |
 | Change rounds | T | D-pad up | Tap the gun card |

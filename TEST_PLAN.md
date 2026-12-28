@@ -9,6 +9,7 @@
 | `tests/throw.cjs mouse`, `touch`, `pad` | Aiming, throwing and swapping all three throwables, with damage; the cloud and the fire are drawn where they act; by touch, no two buttons overlap | 2026-12-28 | all pass |
 | `tests/parts.cjs mouse`, `touch`, `pad` | Two real saves from each older version load whole; gun parts go on, swap and come off; the bigger magazine fills in a raid | 2026-12-28 | all pass |
 | `tests/food.cjs mouse`, `touch`, `pad` | Tea is drunk from the pockets, the mend button eats when unhurt and mends when hurt, a second helping is refused, and an empty stomach is one word on the screen | 2026-12-28 | all pass |
+| `tests/melee.cjs mouse`, `touch`, `pad` | A machete goes from the pockets to its own place; all five land; the oar and the bat send an animal back; a broken bottle is followed by the next; shop, counter, hatch and pockets fit, thumb-sized on a phone | 2026-12-28 | all pass |
 | `tests/doors.cjs mouse`, `touch`, `pad` | A raid from before locked rooms gets them filled; no key, no entry; each key opens its door once and what is inside can be searched; open doors survive a save | 2026-12-28 | all pass |
 | `tests/keys.cjs mouse`, `pad` | Older settings load whole; a key moves, a clash trades places, the old key stops; still so after a reload | 2026-12-28 | all pass |
 | `tests/guns.cjs` | Recorded gunfire is the default, the switch works in Settings and mid-raid and is remembered, older settings load whole, phones fit it, and a copy without recordings makes its own. Uses stand-in recordings | 2026-12-28 | all pass |

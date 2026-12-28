@@ -79,6 +79,8 @@ pub const F_TEA: u32 = 49
 pub const F_COCO: u32 = 50
 pub const F_PURI: u32 = 51
 pub const F_CAKE: u32 = 52
+/// A sixth gun, away from the other five because ids are never reordered. Ask `is_gun` and `gun_no`, never a range.
+pub const G_REVOLVER: u32 = 53
 /// Things to hit people with: see melee.blood.
 pub const C_MACHETE: u32 = 54
 pub const C_CUTLASS: u32 = 55
@@ -98,7 +100,7 @@ pub fn item_table() -> Vec<ItemDef> {
         row("Light rounds", "For the Ti-Kreol and the Triplicate.", .Ammo, 0.012, 3, 60, 0, 0, 1),
         row("Light rounds, hard", "Steel cored. Goes through tin.", .Ammo, 0.014, 8, 60, 1, 0, 3),
         row("Shells", "Mostly nails and spite.", .Ammo, 0.045, 7, 24, 0, 1, 1),
-        row("Heavy rounds", "For the Overseer and the Long Sunday.", .Ammo, 0.025, 8, 40, 1, 2, 2),
+        row("Heavy rounds", "For the Overseer, the Long Sunday and the Second Opinion.", .Ammo, 0.025, 8, 40, 1, 2, 2),
         row("Heavy rounds, hard", "The Company would prefer you did not have these.", .Ammo, 0.028, 18, 40, 2, 2, 4),
         row("Bandage", "Stops bleeding. Smells of sugar sacks.", .Med, 0.1, 25, 5, 0, 12, 1),
         row("Aloe poultice", "Restores a good deal of dodo.", .Med, 0.4, 90, 3, 1, 55, 1),
@@ -142,7 +144,7 @@ pub fn item_table() -> Vec<ItemDef> {
         row("Green coconut", "A drink that comes in its own helmet.", .Food, 0.9, 20, 2, 0, 0, 60),
         row("Dholl puri", "Flatbread and split peas, wrapped in a Company memo.", .Food, 0.3, 40, 3, 0, 30, 0),
         row("Chilli cakes", "Fried this morning. Which morning is not recorded.", .Food, 0.1, 14, 6, 0, 12, 0),
-        row("Spoken for", "The revolver goes here.", .Part, 0.1, 1, 1, 0, 0, 0), // wiki: skip
+        row("Second Opinion", "A revolver. Holds six, and they all agree.", .Gun, 1.6, 640, 1, 1, 5, 0),
         row("Machete", "For sugar cane, mostly. The cane never did anything to you.", .Melee, 0.9, 110, 1, 0, 0, 0),
         row("Cutlass", "Left behind by a pirate who retired here. So was the pirate.", .Melee, 1.2, 420, 1, 2, 1, 0),
         row("Baseball bat", "Nobody on the island knows the rules. You know the important one.", .Melee, 1.0, 240, 1, 2, 2, 0),
@@ -174,12 +176,13 @@ pub struct GunDef {
     pub handling: f32
 }
 
-pub const GUNS: [GunDef; 5] = [
+pub const GUNS: [GunDef; 6] = [
     GunDef { cal: 0, dmg: 19.0, gap: 0.17, mag: 9, reload: 1.25, pellets: 1, burst: 1, hip: 0.060, ads: 0.012, kick: 0.045, drift: 0.018, settle: 9.0, speed: 46.0, range: 24.0, noise: 22.0, handling: 1.0 },
     GunDef { cal: 0, dmg: 15.0, gap: 0.075, mag: 24, reload: 1.9, pellets: 1, burst: 3, hip: 0.075, ads: 0.022, kick: 0.030, drift: 0.022, settle: 8.0, speed: 44.0, range: 20.0, noise: 25.0, handling: 0.95 },
     GunDef { cal: 1, dmg: 13.0, gap: 0.34, mag: 2, reload: 1.7, pellets: 8, burst: 1, hip: 0.150, ads: 0.095, kick: 0.130, drift: 0.030, settle: 6.0, speed: 40.0, range: 13.0, noise: 34.0, handling: 0.9 },
     GunDef { cal: 2, dmg: 24.0, gap: 0.125, mag: 20, reload: 2.3, pellets: 1, burst: 0, hip: 0.095, ads: 0.014, kick: 0.050, drift: 0.034, settle: 6.5, speed: 56.0, range: 32.0, noise: 34.0, handling: 0.86 },
     GunDef { cal: 2, dmg: 72.0, gap: 1.15, mag: 5, reload: 2.8, pellets: 1, burst: 1, hip: 0.120, ads: 0.004, kick: 0.140, drift: 0.020, settle: 5.0, speed: 72.0, range: 46.0, noise: 42.0, handling: 0.8 },
+    GunDef { cal: 2, dmg: 46.0, gap: 0.42, mag: 6, reload: 2.4, pellets: 1, burst: 1, hip: 0.070, ads: 0.008, kick: 0.120, drift: 0.022, settle: 6.0, speed: 54.0, range: 28.0, noise: 33.0, handling: 0.95 },
 ]
 
 /// One slot's contents. `id` 0 is an empty slot.
@@ -202,14 +205,16 @@ pub fn item(id: u32, n: u32) -> Item { Item { id, n, cond: 1.0, load: 0, round: 
 
 /// A gun with a full magazine of its plainest ammunition.
 pub fn loaded(id: u32, cond: f32) -> Item {
-    let g = GUNS[(id - 1).to_u64()]
+    let g = gun_of(id)
     Item { id, n: 1, cond, load: g.mag, round: plain_round(g.cal), fit: 0 }
 }
 
 pub fn plain_round(cal: u32) -> u32 { if cal == 0 { A_LIGHT } else if cal == 1 { A_SHELL } else { A_HEAVY } }
 
-pub fn is_gun(id: u32) -> bool { id >= G_PISTOL && id <= G_BOLT }
-pub fn gun_of(id: u32) -> GunDef { GUNS[(id - 1).to_u64()] }
+pub fn is_gun(id: u32) -> bool { id >= G_PISTOL && id <= G_BOLT || id == G_REVOLVER }
+/// Which gun it is, from 1: its row in `GUNS`, and what its sound and its picture go by.
+pub fn gun_no(id: u32) -> u32 { if id == G_REVOLVER { 6 } else { id } }
+pub fn gun_of(id: u32) -> GunDef { GUNS[(gun_no(id) - 1).to_u64()] }
 
 pub fn bag(n: u64) -> Vec<Item> { Vec.filled<Item>(n, EMPTY) }
 

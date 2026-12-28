@@ -1,8 +1,8 @@
 // Every sound is synthesised here from short recipes, except gunfire and music where the build has recordings of them (music is in tunes.js). Blood decides what is heard, how loud, and from which side.
 import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
-// A recording for each gun, by item number, and how loud it plays. They are not in the repository: see scripts/build.sh.
-const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9]];
+// A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
+const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 
@@ -92,14 +92,14 @@ export class Sound {
 
   string(to, n, vol, t) { const c = this.c, s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); s.buffer = this.pluck(n); f.type = 'lowpass'; f.frequency.value = 2600; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(to); s.start(t); }
 
-  /** Fetch the gun recordings. Without the whole set there are none, and every shot is made here. */
+  /** Fetch the gun recordings. A gun without one has its shots made here. */
   async fetchTapes() {
     const got = [];
     try {
       for (const row of TAPES) {
         if (!row) { got.push(null); continue; }
         const r = await fetch(new URL(`guns/${row[0]}.mp3`, document.baseURI));
-        if (!r.ok) return;
+        if (!r.ok) { got.push(null); continue; }
         const data = await r.arrayBuffer(), buf = await new Promise((yes, no) => this.c.decodeAudioData(data, yes, no));
         // The files open with a little silence. Skip it, or every shot is heard late.
         const d = buf.getChannelData(0); let top = 0, i = 0;
@@ -107,7 +107,7 @@ export class Sound {
         while (i < d.length && Math.abs(d[i]) < top * 0.08) i++;
         got.push({ buf, from: Math.max(0, i / buf.sampleRate - 0.002), gain: row[1] });
       }
-      this.tapes = got;
+      if (got.some(Boolean)) this.tapes = got;
     } catch { /* no recordings, or none this browser can read */ }
   }
 
@@ -135,12 +135,13 @@ export class Sound {
       this.hiss(o, 'lowpass', 900 * j, 240, 0.8, 0.09, 1); this.tone(o, 'sine', 190 * j, 70, 0.07, 0.9); this.hiss(o, 'bandpass', 2600 * j, 1800, 3, 0.03, 0.35, 0.05);
       return;
     }
-    // body pitch, crack, tail length, loudness: pistol, submachine gun, shotgun, carbine, rifle
-    const [low, crack, tail, loud] = [[150, 3400, 0.20, 0.75], [150, 3400, 0.20, 0.75], [190, 4200, 0.13, 0.6], [85, 1900, 0.42, 1], [125, 3000, 0.30, 0.85], [95, 2600, 0.55, 1]][id] || [150, 3400, 0.2, 0.75];
+    // body pitch, crack, tail length, loudness: pistol, submachine gun, shotgun, carbine, rifle, revolver
+    const [low, crack, tail, loud] = [[150, 3400, 0.20, 0.75], [150, 3400, 0.20, 0.75], [190, 4200, 0.13, 0.6], [85, 1900, 0.42, 1], [125, 3000, 0.30, 0.85], [95, 2600, 0.55, 1], [105, 2300, 0.36, 0.95]][id] || [150, 3400, 0.2, 0.75];
     const o = this.out(v * loud * (foe ? 0.8 : 0.72), p, 0.25 + far * 0.8), dull = 1 - far * 0.75, j = rnd(0.94, 1.07);
     this.hiss(o, 'lowpass', crack * 2.2 * dull * j, 260, 0.6, tail, 1.0);
     this.tone(o, 'sine', low * 2.1 * j, low * 0.42, 0.13 + tail * 0.2, 1.1);
     if (far < 0.5) { this.hiss(o, 'highpass', 3800, 5200, 0.7, 0.025, 0.7); this.tone(o, 'square', crack * 0.32 * j, 120, 0.03, 0.22); }
+    if (id === 6) { this.tone(o, 'triangle', 340 * j, 90, 0.09, 0.5); this.hiss(o, 'lowpass', 700, 120, 0.8, 0.5, 0.35, 0.05, 0.03); if (!foe) this.hiss(this.out(v * 0.28, p), 'bandpass', 3400, 2600, 6, 0.03, 0.7, 0.24); } // a rounder thump, then the cylinder clicking round
     if (!foe && (id === 3 || id === 5)) { const m = this.out(v * 0.35, p); this.hiss(m, 'bandpass', 2400, 1600, 4, 0.05, 0.6, 0.30); this.hiss(m, 'bandpass', 3000, 2200, 4, 0.05, 0.7, 0.42); }
   }
   dry(v, p) { const o = this.out(v * 0.5, p); this.hiss(o, 'bandpass', 3600, 2800, 6, 0.03, 0.9); this.tone(o, 'square', 700, 500, 0.015, 0.2); }

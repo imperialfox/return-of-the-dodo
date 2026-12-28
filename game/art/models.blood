@@ -15,7 +15,7 @@ pub const M_DODO_BODY: u32 = 50
 pub const M_DODO_HEAD: u32 = 51
 pub const M_DODO_WING: u32 = 52
 pub const M_DODO_LEG: u32 = 53
-/// Three vests, two helmets, three packs and five guns follow in order.
+/// Three vests, two helmets, three packs and the first five guns follow in order.
 pub const M_VEST: u32 = 54
 pub const M_HELM: u32 = 57
 pub const M_PACK: u32 = 59
@@ -67,10 +67,15 @@ pub const M_SURVEY_HAT: u32 = 168
 pub const M_SURVEY_COAT: u32 = 169
 pub const M_FLAG: u32 = 170
 pub const M_ROCKET: u32 = 171
+/// The sixth gun, for the hand.
+pub const M_REVOLVER: u32 = 172
 /// Five things to hit people with, in the order of their items. See melee.blood.
 pub const M_MELEE: u32 = 176
 /// World pieces: ground, sea, then three parts per building. The hideout's start 50 later.
 pub const M_WORLD: u32 = 200
+
+/// The model of a gun, by its number.
+pub fn gun_model(no: u32) -> u32 { if no == 6 { M_REVOLVER } else { M_GUN + no - 1 } }
 
 pub fn prop_id(kind: sim.PropKind) -> u32 {
     if kind == .Bridge { return M_BRIDGE }
@@ -127,6 +132,7 @@ pub fn model(id: u32) -> Mesh {
     else if id >= M_HELM && id < M_PACK { p.helmet(id - M_HELM) }
     else if id >= M_PACK && id < M_GUN { p.pack(id - M_PACK) }
     else if id >= M_GUN && id < M_RAT_BODY { p.gun(id - M_GUN + 1) }
+    else if id == M_REVOLVER { p.gun(6) }
     else if id == M_RAT_BODY { p.rat_body(1.0) }
     else if id == M_RAT_HEAD { p.rat_head() }
     else if id >= M_HAT && id < M_ARM { p.hat(id - M_HAT) }
