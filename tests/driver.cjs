@@ -19,7 +19,19 @@ exports.open = async (opts = {}) => {
   const tap = async (x, y) => { await page.touchscreen.tap(x, y); await step(3); };
   const click = async (x, y, button = 'left') => { await page.mouse.move(x, y); await step(1); await page.mouse.down({ button }); await step(1); await page.mouse.up({ button }); await step(2); };
   const key = async (k, n = 2) => { await page.keyboard.down(k); await step(1); await page.keyboard.up(k); await step(n); };
-  return { browser, ctx, page, errors, step, shot, tap, click, key };
+  /** Which way a direction in the world runs on the screen (right, down), and so on a stick. A build from before the camera was turned says 0, 0. */
+  const way = (dx, dz) => page.evaluate(([dx, dz]) => { if (!dodo.g.floats('frame', 0, 96).data[33]) dodo.frame(1 / 60, false); const d = dodo.g.floats('frame', 0, 96).data, s = d[76], c = d[77] || 1; return [dx * c - dz * s, dx * s + dz * c]; }, [dx, dz]);
+  /** Walk a direction in the world with the keyboard: the two nearest of its eight ways, turn about. */
+  const stride = async (dx, dz, n) => {
+    const [x, y] = await way(dx, dz), KEYS = [['d'], ['d', 's'], ['s'], ['s', 'a'], ['a'], ['a', 'w'], ['w'], ['w', 'd']], at = (Math.atan2(y, x) / (Math.PI / 4) + 8) % 8, low = Math.floor(at + 1e-6), t = (at - low) * Math.PI / 4;
+    const second = Math.sin(t) / (Math.sin(t) + Math.sin(Math.PI / 4 - t)); let down = [], owed = 0;
+    for (let k = 0; k < n; k += 4) {
+      owed += second; const now = KEYS[(low + (owed >= 0.5 ? 1 : 0)) % 8]; if (owed >= 0.5) owed--;
+      for (const q of down) if (!now.includes(q)) await page.keyboard.up(q); for (const q of now) if (!down.includes(q)) await page.keyboard.down(q); down = now; await step(Math.min(4, n - k));
+    }
+    for (const q of down) await page.keyboard.up(q);
+  };
+  return { browser, ctx, page, errors, step, shot, tap, click, key, way, stride };
 };
 
 /** A page with a database like the real one. `mode`: owner, guest (every write refused) or none. Kept in localStorage, so it outlives a reload. */

@@ -1,0 +1,51 @@
+/// The ways out at the press of a key: which, which way, how far, and whether they would take you now.
+namespace app
+
+pub const WAYS_SHOWN: f32 = 6.0
+
+/// What a way out still wants, or nothing if you could go now.
+pub fn App.exit_wants(a: App, i: i32) -> str {
+    if a.sim.exit_ready(i) { return "" }
+    match a.sim.world.exits[i.to_u64()].kind {
+        0 => if a.sim.boat < 900.0 { "in ${clock(a.sim.boat + 0.9)}" } else { "not called yet" }
+        1 => "you are too heavy"
+        _ => "${sim.FARE} rupees"
+    }
+}
+
+pub fn App.show_ways(mut a: App) { a.ways = if a.ways > 0.4 { 0.4 } else { WAYS_SHOWN }; a.ui.clicks.push(1) }
+
+/// Under the clock. Answers whether it is there, because what it covers says the same.
+pub fn App.ways_list(mut a: App) -> bool {
+    if a.ways <= 0.0 || a.testing() || a.watching() { return false }
+    a.ways -= a.ui.dt
+    let k = sim.sat(a.ways / 0.4)
+    let small = a.ui.small
+    let rh: f32 = if small { 28.0 } else { 34.0 }
+    let size: f32 = if small { 14.0 } else { 17.0 }
+    // The nearest first.
+    let order: Vec<u64> = []
+    for i in 0..a.sim.world.exits.len() { order.push(i) }
+    for i in 1..order.len() { let j = i; while j > 0 && a.to_exit(order[j]) < a.to_exit(order[j - 1]) { let t = order[j]; order[j] = order[j - 1]; order[j - 1] = t; j -= 1 } }
+    let names = sim.place_of(a.sim.world.map).ways
+    let w = if small { 330.0f32 } else { 420.0 }
+    let b = rect((a.ui.w - w) * 0.5, a.ui.t + (if small { 46.0 } else { 56.0 }), w, order.len().to_f32() * rh + 16.0)
+    a.ui.pane(b, LESSER * k)
+    let (cx, cy, _w) = a.place(a.sim.me.x, a.sim.world.y(a.sim.me.x, a.sim.me.z) + 0.6, a.sim.me.z)
+    for n in 0..order.len() {
+        let i = order[n]
+        let e = a.sim.world.exits[i]
+        let y = b.y + 8.0 + (n.to_f32() + 0.5) * rh
+        let wants = a.exit_wants(i.to_i32())
+        let ready = wants.len() == 0
+        let (x1, y1, _q) = a.place(e.x, a.sim.world.y(e.x, e.z) + 0.6, e.z)
+        a.ui.tri(b.x + 20.0, y, 8.5, sim.PI - (x1 - cx).atan2(y1 - cy), if ready { LEAF } else { GOLD }, k)
+        let say = if ready { "open" } else { wants }
+        a.ui.text(HEAD, size, b.x + 38.0, y, names[e.kind.to_u64()].0, CREAM, k, .Left)
+        a.ui.text(BODY, size, b.x + w * 0.62, y, "${a.to_exit(i).to_u32()} m", CREAM, k * 0.95, .Right)
+        a.ui.text(BODY, size, b.x + w - 12.0, y, say, if ready { LEAF } else { CREAM }, k, .Right)
+    }
+    true
+}
+
+priv fn App.to_exit(a: App, i: u64) -> f32 { let e = a.sim.world.exits[i]; sim.dist(e.x, e.z, a.sim.me.x, a.sim.me.z) }

@@ -2,7 +2,7 @@
 /// The host stores the text and never looks inside it.
 namespace sim
 
-pub const SAVE_VERSION: u32 = 9
+pub const SAVE_VERSION: u32 = 11
 
 /// A raid caught mid-flight, for a tab that was closed or a phone that rang.
 @derive(std.Json)
@@ -61,6 +61,9 @@ pub fn before_proofs(text: str) -> str {
 /// A profile written down before anybody could be insured.
 pub fn before_cover(text: str) -> str { if text.contains("\"insured\":") { text.clone() } else { text.replace("\"wiser\":", "\"insured\":0,\"wiser\":") } }
 
+/// A profile written down before work could be left at the bench. It has been through `before_cover`.
+pub fn before_jobs(text: str) -> str { if text.contains("\"jobs\":") { text.clone() } else { text.replace("\"insured\":", "\"jobs\":0,\"insured\":") } }
+
 /// A dodo written down before there was food, in a save or a recording, with what it needs added. One written since stays as it is.
 pub fn before_food(text: str) -> str {
     let whole = text.clone()
@@ -92,7 +95,7 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     // Before version 6 nobody ate. `latch` was the last thing in a dodo, and only dodos have one.
     if v < 6 { whole = before_food(whole) }
     if v < 7 { whole = before_proofs(whole) }
-    whole = before_cover(whole)
+    whole = before_loan(before_jobs(before_cover(whole)))
     let d = std.json.decode<SaveBody>(whole) catch { _ => fail BadSave { why: "The save could not be read." } }
     // New errands are added at the end, and open at once if the one they follow is finished.
     if v < SAVE_VERSION.to_u64() { d.pro.more_errands() }
@@ -101,7 +104,11 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     if d.pro.worn.len() == 5 { d.pro.worn.push(EMPTY) }
     if !sound(d) { fail BadSave { why: "The save holds impossible things." } }
     s.pro = d.pro.clone()
+    // Out in lost property, a dodo's own things stay where they are until that trip is over.
+    let aside = s.pro.aside.clone()
+    if d.raid.len() > 0 { s.pro.aside.clear() }
     s.go_home()
+    if d.raid.len() > 0 { s.pro.aside = move aside }
     // The game being left may be another one: nothing of it stays behind.
     s.pot = 0
     s.toss_x = 0.0
@@ -139,15 +146,21 @@ priv fn good_bag(b: [Item]) -> bool {
     true
 }
 
+priv fn good_worn(b: [Item]) -> bool {
+    if !good_bag(b) { return false }
+    for i in 0..2u64 { if b[i].id != 0 && !is_gun(b[i].id) { return false } }
+    b[LOOP].id == 0 || is_melee(b[LOOP].id)
+}
+
 /// Would these numbers crash or break the rules? Every index the game later trusts is checked here.
 /// Could this profile have come from the game? Friends' profiles are checked the same way.
 pub fn Profile.sound(p: Profile) -> bool {
-    if p.worn.len() != WORN || p.pack.len() < 8 || p.pack.len() > 64 || p.levels.len() != 4 || p.errands.len() != ERRANDS || p.gizzard.len() < 1 || p.gizzard.len() > 3 || p.level > 2 || p.insured > COVERED || !is_region(p.place) { return false }
+    if p.worn.len() != WORN || p.pack.len() < 8 || p.pack.len() > 64 || p.levels.len() != 4 || p.errands.len() != ERRANDS || p.gizzard.len() < 1 || p.gizzard.len() > 3 || p.level > 2 || p.insured > COVERED || !sound_jobs(p.jobs) || !is_region(p.place) { return false }
     if p.stash.len() < 30 || p.stash.len() > 60 { return false }
     for l in p.levels { if l > 2 { return false } }
-    if !good_bag(p.stash) || !good_bag(p.worn) || !good_bag(p.pack) || !good_bag(p.gizzard) { return false }
-    if (p.worn[0].id != 0 && !is_gun(p.worn[0].id)) || (p.worn[1].id != 0 && !is_gun(p.worn[1].id)) { return false }
-    if p.worn[LOOP].id != 0 && !is_melee(p.worn[LOOP].id) { return false }
+    if !good_bag(p.stash) || !good_worn(p.worn) || !good_bag(p.pack) || !good_bag(p.gizzard) { return false }
+    if p.aside.len() > 1 { return false }
+    for q in p.aside { if q.worn.len() != WORN || q.pack.len() < 8 || q.pack.len() > 64 || !good_bag(q.pack) || !good_worn(q.worn) { return false } }
     for r in p.remains { if !good_bag(r.items) || !is_region(r.map) || !(r.x.abs() < 70.0) || !(r.z.abs() < 70.0) { return false } }
     true
 }

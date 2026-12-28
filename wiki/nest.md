@@ -17,15 +17,42 @@ Whatever you may have forgotten is listed under what you are wearing, and most o
 
 Beside "Go up" is "Insure", with its price: about a quarter of what the trader would give for the things you wear. It is paid as you leave. If you go extinct, your guns, vest, hat and bag come back by post at 60 % of the condition they had, unloaded. Your pockets are not covered: they stay where you fell, and so do parts and rounds you were only carrying. Come home and the money is spent anyway, as with any insurance. It stays on for the next trip until you press it again.
 
-## The stash
-<!-- also: chest storage store box keep items space -->
+## Trips without risk
+<!-- also: property box free trip free run scav scavenger borrow borrowed random kit gear no risk riskless safe trip practise practice broke -->
 
-Everything in it is safe for good. "Store pockets" empties your pockets into it. It has 30 places to begin with.
+Up the hatch, choose "Lost property" in place of "Your own things" and you go out in whatever lies on top of Old Cylindraspis's box: always a gun that fires, some rounds, a bandage and a bag. Everything of your own stays in the Nest, except what is in your gizzard. Go extinct and you lose nothing. Come home and all you carry goes in your stash, borrowed gun included; what will not fit goes in your pockets, and the trader buys the rest.
+
+The museum does not count these trips. Errands do not get on, nothing is proven, and the trader brings out no new goods. Remains you left behind earlier stay where they are, for a trip of your own. The box is good for one trip, and fills up again while you are out in your own things for at least a minute and a half. You go alone.
+
+## The stash
+<!-- also: chest storage store box keep items space fill my magazines magazine load guns -->
+
+Everything in it is safe for good. "Store pockets" empties your pockets into it. It has 30 places to begin with. "Fill guns" loads the guns you wear, from the stash first, each with the rounds already in it.
+
+## Searching the stash
+<!-- also: search filter filters find sort by kind type name look for organise new found in trip raid arrow -->
+
+The button beside "Stash" shows one kind of thing at a time: rounds, medicine, keys, weapons, clothes or materials. Press it for the next kind; a right click goes back one. The magnifying glass beside it opens a box to type a name in, with a mouse or on a touch screen. Nothing moves; the rest is only hidden.
+
+A small green arrow in the corner of a square marks the kinds of thing you brought home from your last trip. They go when you set out again.
+
+## Cases
+<!-- also: case container crate box more room space ammo keys meds organise full inventory stack deeper -->
+
+Three things you can make at the workbench make room. Lay one in the stash and everything of its kind piles five times as deep there: 300 light rounds to a square instead of 60. One of each is enough. They do nothing in your pockets, and sell one if you like: what is already piled deep stays as it is.
+
+<!-- table: cases -->
+| Case | Makes room for | About it | Price | Where |
+|---|---|---|---|---|
+| Rounds crate | Rounds | Stencilled "Property of the Company". The stencil is out of date. | 240 | Any workbench: 5 Scrap tin, 2 Rope |
+| Medicine chest | Medicine and food | Ship's issue. Every drawer is labelled, and every label says rum. | 210 | Any workbench: 5 Sacking, 3 Scrap tin |
+| Key hooks | Keys | A plank with nails in it. Each nail is marked "Not yours". | 150 | Any workbench: 3 Brass, Rope |
+<!-- end -->
 
 ## The trader
-<!-- also: shop buy sell merchant vendor store tortoise cylindraspis prices -->
+<!-- also: shop buy sell merchant vendor store tortoise cylindraspis prices best price demand short of pays more when to sell -->
 
-Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear each time you come home alive. The trader pays 55 % of an item's price, and less when it is worn. "Same again" buys everything you bought on your last visit in one press.
+Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear each time you come home alive. The trader pays 55 % of an item's price, and less when it is worn. He is always short of three things, though, and pays 80 % for those until your next trip. Under "Sell and mend" a coin marks them, and "What is it for?" says so too. "Same again" buys everything you bought on your last visit in one press.
 
 <!-- table: wares -->
 | For sale | How many | Price | When |
@@ -85,6 +112,27 @@ It uses what is in your stash as well as your pockets.
 | Biscuit tin | 1 | 4 Scrap tin, Mill gear | Workbench level 1 |
 | Company plate | 1 | 10 Scrap tin, 3 Mill gear, 4 Sacking | Workbench level 2 |
 | Flask of tea | 3 | Vanilla pods | Any workbench |
+| Rounds crate | 1 | 5 Scrap tin, 2 Rope | Any workbench |
+| Medicine chest | 1 | 5 Sacking, 3 Scrap tin | Any workbench |
+| Key hooks | 1 | 3 Brass, Rope | Any workbench |
+<!-- end -->
+
+## While you are out
+<!-- also: craft crafting jobs leave work job queue timer overnight bench workbench collect passive background trip production come back -->
+
+The workbench has a third page for longer work. Leave something there, go on a trip, and it is ready when you are back, extinct or not, as long as you were out for a minute and a half. It gives more for what goes in than making the same thing by hand, and some of it cannot be made any other way. There is room for one thing at a time, for two at a level 1 bench and three at level 2. "Take back" returns everything that went into something unfinished. The end of a trip says what is waiting.
+
+<!-- table: jobs -->
+| Come back to | How many | Leave there | Needs |
+|---|---|---|---|
+| Light rounds | 90 | 2 Brass, 2 Black powder | Any workbench |
+| Shells | 30 | 2 Scrap tin, 2 Black powder | Any workbench |
+| Rope | 4 | 4 Sacking | Any workbench |
+| Aloe poultice | 2 | Rum tonic, 2 Sacking | Any workbench |
+| Heavy rounds | 60 | 4 Brass, 2 Black powder | Workbench level 1 |
+| Mill gear | 2 | 8 Scrap tin, Black powder | Workbench level 1 |
+| Heavy rounds, hard | 40 | 40 Heavy rounds, 3 Scrap tin | Workbench level 2 |
+| Rum tonic | 3 | 2 Green coconut, Sacking | Workbench level 1 |
 <!-- end -->
 
 ## Improving the Nest

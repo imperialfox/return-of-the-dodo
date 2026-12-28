@@ -1,0 +1,25 @@
+namespace sim
+
+test "he is short of three different things, others after a trip, and pays more for them" {
+    let s = Sim.new(2)
+    let changes: u32 = 0
+    for k in 0..60u32 {
+        let q = short_of(k)
+        assert q[0] != q[1] && q[1] != q[2] && q[0] != q[2]
+        let next = short_of(k + 1)
+        if q[0] != next[0] || q[1] != next[1] || q[2] != next[2] { changes += 1 }
+        // Never so much that buying from him to sell to him pays.
+        for id in q { s.pro.raids = k; let one = item(id, 1); assert s.is_short(id) && s.bid(one) >= sale_value(s.defs, one) && s.bid(one) <= s.defs[id.to_u64()].value }
+    }
+    assert changes > 50
+}
+
+test "selling pays what he bids" {
+    let s = Sim.new(2)
+    let id = short_of(s.pro.raids)[0]
+    s.pro.stash[0] = item(id, 3)
+    let had = s.pro.cash
+    let bid = s.bid(s.pro.stash[0])
+    assert bid > sale_value(s.defs, s.pro.stash[0])
+    assert s.sell(.Stash, 0) && s.pro.cash == had + bid
+}

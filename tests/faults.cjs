@@ -95,7 +95,7 @@ const cases = {
       for (let b = 0; b < 2 * n; b++) for (let a = 0; a < 2 * n; a++) { const p = (b * 2 * n + a) * 4; if (Math.hypot(a - n, b - n) < n && d[p] > 200 && d[p + 1] > 130 && (light ? d[p + 2] > 170 : d[p + 2] < 110)) { q++; sx += a - n + 0.5; sy += b - n + 0.5; } }
       return [q, sx / q / k, sy / q / k]; }, [at, r, light]); };
     let g = await begin(); await raid(g); await warp(g, -20, 20);
-    const face = async (x) => { await g.page.mouse.move(x, 360); await g.step(60); await g.key('m'); await g.step(3); const v = await lean(g, [702.6 + 44 * 550.4 / 128, 66.6 + 84 * 550.4 / 128], 11, false); await g.key('m'); await g.step(3); return v; };
+    const [mx, my] = await g.way(-20, 20), face = async (x) => { await g.page.mouse.move(x, 360); await g.step(60); await g.key('m'); await g.step(3); const v = await lean(g, [977.8 + mx * 550.4 / 150, 341.8 + my * 550.4 / 150], 11, false); await g.key('m'); await g.step(3); return v; };
     const right = await face(1000), left = await face(200);
     check(right[0] > 40 && right[1] < -1 && left[1] > 1, 'the arrow on the map points the way the dodo faces', [right, left]);
     await g.browser.close();

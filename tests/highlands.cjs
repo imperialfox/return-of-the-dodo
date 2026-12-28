@@ -28,11 +28,12 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  highla
     await step(3);
   };
   const act = async () => { if (pad) await press(0); else if (touch) await hit(2064); else await g.key('f'); await step(4); };
-  const walk = async (dx, n) => {
-    if (pad) { await con([], [dx, 0, 0, 0]); await step(n); await con([]); } else if (touch) {
-      const cdp = await page.context().newCDPSession(page), send = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ id: 1, x, y: 300 }] });
-      await send('touchStart', 150); await step(2); for (let i = 1; i <= 6; i++) { await send('touchMove', 150 + dx * i * 9); await step(1); } await step(n); await send('touchEnd');
-    } else { const k = dx < 0 ? 'a' : 'd'; await page.keyboard.down(k); await step(n); await page.keyboard.up(k); }
+  const walk = async (east, n) => {
+    const [dx, dy] = await g.way(east, 0);
+    if (pad) { await con([], [dx, dy, 0, 0]); await step(n); await con([]); } else if (touch) {
+      const cdp = await page.context().newCDPSession(page), send = (type, x, y = 300) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ id: 1, x, y }] });
+      await send('touchStart', 150); await step(2); for (let i = 1; i <= 6; i++) { await send('touchMove', 150 + dx * i * 9, 300 + dy * i * 9); await step(1); } await step(n); await send('touchEnd');
+    } else await g.stride(east, 0, n);
     await step(3);
   };
   const save = () => page.evaluate(() => dodo.take(0));

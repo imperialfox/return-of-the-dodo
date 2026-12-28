@@ -17,6 +17,11 @@ Choose a thing and press "Keep" on its picture, or press the right stick on a co
 
 Anything dear has to be held for half a second before it is sold or dropped: guns with parts, rare things, whatever would fetch 150 rupees or more, and anything an errand, the Nest or the ship still wants. Treasure sells at once, since that is what it is for.
 
+## What is it for?
+<!-- also: used for uses useful info information inspect details which ammo fits crafting ingredient needed quest -->
+
+Choose a thing in your pockets, the stash or at the trader's, and press "What is it for?" beside its name, or the left trigger on a controller. The page shows which rounds and parts fit a gun, which guns a round is for, who wants the thing for an errand, the ship or a better Nest, what the workbench makes of it, and what it costs and sells for. It says how many you have of each.
+
 ## What the colours mean
 <!-- also: colour color colours colors rarity rare uncommon common border edge purple blue gold yellow grey tint background -->
 
@@ -76,12 +81,12 @@ Hold Throw, or its number on the [hotbar](controls.md), to aim, then let go. You
 <!-- table: materials -->
 | Material | About it | Used for | Weight | Price |
 |---|---|---|---|---|
-| Scrap tin | The island is mostly held together with this. | Shells, Light rounds, hard, Roof-tin cuirass, Heavy rounds, hard, Short answer, Biscuit tin, Company plate, a better workbench, a better stash, the ship | 0.6 kg | 18 |
-| Sacking | Cloth, more or less. | Bandage, Gunny satchel, Estate rucksack, Chilli jar, Burning question, Corn cob, Company plate, a better nest | 0.2 kg | 12 |
+| Scrap tin | The island is mostly held together with this. | Shells, Light rounds, hard, Roof-tin cuirass, Heavy rounds, hard, Short answer, Biscuit tin, Company plate, Rounds crate, Medicine chest, a better workbench, a better stash, the ship | 0.6 kg | 18 |
+| Sacking | Cloth, more or less. | Bandage, Gunny satchel, Estate rucksack, Chilli jar, Burning question, Corn cob, Company plate, Medicine chest, a better nest | 0.2 kg | 12 |
 | Black powder | Keep away from the rum. | Light rounds, Shells, Heavy rounds, Light rounds, hard, Heavy rounds, hard, Short answer | 0.3 kg | 30 |
-| Brass | Spent cases and doorknobs. | Light rounds, Heavy rounds, Light rounds, hard, Heavy rounds, hard, Chilli jar, a better workbench, the ship | 0.4 kg | 22 |
+| Brass | Spent cases and doorknobs. | Light rounds, Heavy rounds, Light rounds, hard, Heavy rounds, hard, Chilli jar, Key hooks, a better workbench, the ship | 0.4 kg | 22 |
 | Mill gear | A toothed wheel from the old crusher. | Biscuit tin, Company plate, a better workbench, a better stash, the ship | 1.6 kg | 75 |
-| Rope | Good for tying, climbing and metaphors. | Gunny satchel, Roof-tin cuirass, Estate rucksack, Corn cob, a better stash, a better nest, the ship | 0.5 kg | 20 |
+| Rope | Good for tying, climbing and metaphors. | Gunny satchel, Roof-tin cuirass, Estate rucksack, Corn cob, Rounds crate, Key hooks, a better stash, a better nest, the ship | 0.5 kg | 20 |
 <!-- end -->
 
 ## Valuables

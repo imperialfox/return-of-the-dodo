@@ -342,7 +342,7 @@ priv fn App.hud(mut a: App) {
         let i = a.sim.focus_i
         let (x, y, _w) = a.place(a.sim.world.stations[i].x, 1.6, a.sim.world.stations[i].z - 0.6)
         let k = a.sim.world.stations[i].kind
-        a.offer(x, sim.maxf(y - 20.0, a.ui.t + 40.0), if k >= sim.THEIRS { "${a.name_of((k - sim.THEIRS).to_u64())}'s chest" } else if k == 0 && a.lobby.seats.len() > 1 { "Your chest" } else { STATION_NAMES[k.to_u64()] })
+        a.offer(x, sim.maxf(y - 20.0, a.ui.t + 40.0), if k >= sim.THEIRS { "${a.name_of((k - sim.THEIRS).to_u64())}'s stash" } else if k == 0 && a.lobby.seats.len() > 1 { "Your stash" } else if k == 2 && a.sim.jobs_done() > 0 { "Workbench: something is ready" } else { STATION_NAMES[k.to_u64()] })
     } else if a.sim.focus == .Door {
         let d = a.sim.world.doors[a.sim.focus_i]
         let (x, y, _w) = a.place(d.x, a.sim.world.y(mx, mz) + 1.9, d.z)
@@ -537,6 +537,7 @@ priv fn App.timer(mut a: App) {
 /// The way out you are standing in.
 priv fn App.exit_state(mut a: App) {
     if a.sim.phase != .Raid { return }
+    if a.ways_list() { return }
     let (w, h) = (a.ui.w, a.ui.h)
     if a.sim.boat < 900.0 && a.sim.boat > 0.0 {
         let s = "${sim.place_of(a.sim.world.map).ways[0].0} in ${clock(a.sim.boat + 0.9)}"
@@ -620,6 +621,11 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
     let card = rect(a.ui.w * 0.5 - 90.0, a.ui.h - a.ui.b - 64.0, 180.0, 64.0)
     taken.push(card)
     a.bar_touch(mut taken)
+    if a.sim.phase == .Raid && !a.testing() {
+        let clock_box = rect(a.ui.w * 0.5 - 70.0, a.ui.t, 140.0, 46.0)
+        taken.push(clock_box)
+        for g in a.ui.fingers { if g.fresh && clock_box.has(g.x, g.y) { a.pad.taps |= T_WAYS; a.buzz = 8 } }
+    }
     if a.sim.phase == .Raid { for g in a.ui.fingers { if g.fresh && card.has(g.x, g.y) { a.pad.taps |= T_AMMO; a.buzz = 8 } } }
     a.pad.thumbs(a.ui, taken, dt)
     // A panel opened by this touch must not take the same touch as a press of its own.
@@ -628,6 +634,7 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
     else if a.pad.taps & T_MAP != 0 { a.open(if a.testing() { .Lab } else { .Map }) }
     else if a.pad.taps & T_PAUSE != 0 { a.open(.Pause) }
     else if a.pad.taps & T_WIKI != 0 { a.open_wiki() }
+    else if a.pad.taps & T_WAYS != 0 { a.show_ways() }
 }
 
 priv fn App.touch_draw(mut a: App) {

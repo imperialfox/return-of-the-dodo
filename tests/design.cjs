@@ -26,6 +26,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  design
   const T = { act: 2064, bag: 2128, map: 2256, pause: 2512, wiki: 2000 + 8192 };
   for (const [x, z, name] of [[6, -0.9, 'trader'], [-6.6, -3.1, 'stash'], [1.4, -3.4, 'errands'], [-1.6, -3.2, 'workbench'], [-5, 1.4, 'nest']]) {
     await warp(x, z); await hit(T.act); await fits(name);
+    if (name === 'trader') { await hit(12); await fits('trader_gear'); }
     if (name === 'trader' || name === 'workbench') { await hit(11); await fits(`${name}_2`); }
     await hit(1); check(await screen() === 0, `${name}: closes`);
   }

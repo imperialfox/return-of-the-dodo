@@ -28,6 +28,11 @@ pub struct Profile {
     pub deaths: u32
     pub kills: u32
     pub remains: Vec<Remains>
+    /// What was left at home for a trip in lost property, and whether the box is empty: see loan.blood.
+    pub aside: Vec<Aside>
+    pub lent: bool
+    /// Work left at the bench: see jobs.blood.
+    pub jobs: u32
     /// Insurance for what is worn: see cover.blood.
     pub insured: u32
     pub wiser: bool
@@ -42,7 +47,7 @@ pub fn new_profile() -> Profile {
     let p = Profile {
         place: 0, cash: 120, stash: bag(STASH_SIZES[0]), worn: bag(WORN), pack: bag(POCKETS.to_u64()), gizzard: bag(1),
         levels: Vec.filled<u32>(4, 0), errands: Vec.filled<Errand>(ERRANDS, Errand { open: false, done: false, n: 0 }),
-        level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], insured: 0, wiser: false, proofs: 0,
+        level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], aside: [], lent: false, jobs: 0, insured: 0, wiser: false, proofs: 0,
     }
     p.worn[0] = loaded(G_PISTOL, 0.85)
     p.pack[0] = item(A_LIGHT, 36)
@@ -148,12 +153,15 @@ pub fn Sim.shift(mut s: Sim, fa: Area, fi: u64, ta: Area, ti: u64) -> bool {
     if fa == ta && fi == ti { return false }
     if fi >= s.area_len(fa) || ti >= s.area_len(ta) { return false }
     if (fa == .Stash || ta == .Stash) && s.phase != .Base { return false }
-    let a = s.at(fa, fi)
+    let all = s.at(fa, fi)
     let b = s.at(ta, ti)
+    let cap = if all.id == 0 { 1 } else { s.cap(ta, all.id) }
+    // A pile from a case is more than one square holds elsewhere: a squareful goes, the rest stays.
+    let a = all
+    if fa != ta && a.n > cap { a.n = cap }
     if a.id == 0 || s.hidden(ta, ti) { return false }
     if is_fit(a.id) && is_gun(b.id) { return s.mount(ta, ti, fa, fi) }
-    if !s.fits(ta, ti, a) || !s.fits(fa, fi, b) { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
-    let cap = s.defs[a.id.to_u64()].stack
+    if !s.fits(ta, ti, a) || !s.fits(fa, fi, b) || b.id != 0 && b.id != a.id && (a.n < all.n || fa != ta && b.n > s.cap(fa, b.id)) { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     // Changing bags changes how much the pack holds.
     if ta == .Worn && ti == 4 || fa == .Worn && fi == 4 {
         let pick = if ta == .Worn { a } else { b }
@@ -189,11 +197,11 @@ pub fn Sim.shift(mut s: Sim, fa: Area, fi: u64, ta: Area, ti: u64) -> bool {
         s.dirty = true
         return true
     }
-    if a.id == b.id && cap > 1 {
-        let k = if cap - b.n < a.n { cap - b.n } else { a.n }
+    if a.id == b.id && (cap > 1 || all.n > 1) {
+        let k = if b.n >= cap { 0 } else if cap - b.n < a.n { cap - b.n } else { a.n }
         if k == 0 { return false }
         if ta == .Gizzard && s.defs[a.id.to_u64()].weight * (b.n + k).to_f32() > 1.6 { return false }
-        let na = a
+        let na = all
         let nb = b
         na.n -= k
         nb.n += k
@@ -201,7 +209,9 @@ pub fn Sim.shift(mut s: Sim, fa: Area, fi: u64, ta: Area, ti: u64) -> bool {
         s.set(fa, fi, if na.n == 0 { EMPTY } else { na })
     } else {
         s.set(ta, ti, a)
-        s.set(fa, fi, b)
+        let rest = all
+        rest.n -= a.n
+        s.set(fa, fi, if rest.n > 0 { rest } else { b })
     }
     if fa == .Cache && a.id != 0 { s.tally.found += 1; if s.caches[s.open.to_u64()].kind == 6 { s.prove(P_REMAINS) } }
     if fa == .Worn || ta == .Worn { s.me.reload = 0.0; s.me.burst = 0 }
@@ -233,7 +243,7 @@ pub fn Sim.quick(mut s: Sim, fa: Area, fi: u64) -> bool {
     // Top up matching stacks first, then use a gap.
     let n = s.area_len(to)
     let moved = false
-    let cap = s.defs[it.id.to_u64()].stack
+    let cap = s.cap(to, it.id)
     if cap > 1 {
         for i in 0..n {
             let b = s.at(to, i)
@@ -305,7 +315,7 @@ pub fn Sim.store_all(mut s: Sim, keep: [u32]) {
     if s.phase != .Base { return }
     for i in 0..s.pro.pack.len() {
         if among(keep, s.pro.pack[i].id) { continue }
-        let rest = bag_add(s.defs, mut s.pro.stash, s.pro.pack[i])
+        let rest = stash_add(s.defs, mut s.pro.stash, s.pro.pack[i])
         s.pro.pack[i] = rest
     }
     s.emit(.Take, s.me.x, s.me.z, 0.0, 0.0)
@@ -314,7 +324,7 @@ pub fn Sim.store_all(mut s: Sim, keep: [u32]) {
 
 /// The kinds in `keep` come first.
 pub fn Sim.sort_stash(mut s: Sim, keep: [u32]) {
-    bag_sort(s.defs, mut s.pro.stash, keep)
+    if !stash_sort(s.defs, mut s.pro.stash, keep) { s.say("Too much to sort without the case it was piled in."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
     s.dirty = true
 }
 
@@ -328,13 +338,13 @@ pub fn Sim.spend(mut s: Sim, id: u32, n: u32) {
 
 /// Give the player something at home: stash first, then pockets.
 pub fn Sim.gift(mut s: Sim, it: Item) -> bool {
-    let rest = bag_add(s.defs, mut s.pro.stash, it)
+    let rest = stash_add(s.defs, mut s.pro.stash, it)
     if rest.id == 0 { return true }
     bag_add(s.defs, mut s.pro.pack, rest).id == 0
 }
 
 
-priv fn free_slots(b: [Item]) -> u64 {
+fn free_slots(b: [Item]) -> u64 {
     let n: u64 = 0
     for it in b { if it.id == 0 { n += 1 } }
     n
@@ -382,7 +392,7 @@ pub fn Sim.sell(mut s: Sim, a: Area, i: u64) -> bool {
     if a == .Worn && i == 4 { s.say("Take the bag off first."); return false }
     // Otherwise his own charity could be sold back to him all day.
     if is_gun(it.id) && s.pro.cash < 180 && s.guns() == 1 { s.say("\"Your last gun? No. I would only have to give you another.\""); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
-    s.pro.cash += sale_value(s.defs, it)
+    s.pro.cash += s.bid(it)
     s.set(a, i, EMPTY)
     s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)
     s.dirty = true
@@ -438,7 +448,7 @@ pub fn Sim.guns(s: Sim) -> u32 {
 @derive(Copy)
 pub struct Recipe { pub out: u32, pub n: u32, pub level: u32, pub a: u32, pub an: u32, pub b: u32, pub bn: u32, pub c: u32, pub cn: u32 }
 
-pub const RECIPES: [Recipe; 16] = [
+pub const RECIPES: [Recipe; 19] = [
     Recipe { out: 11, n: 2, level: 0, a: 23, an: 2, b: 0, bn: 0, c: 0, cn: 0 },
     Recipe { out: 6, n: 30, level: 0, a: 25, an: 1, b: 24, bn: 1, c: 0, cn: 0 },
     Recipe { out: 8, n: 10, level: 0, a: 22, an: 1, b: 24, bn: 1, c: 0, cn: 0 },
@@ -455,6 +465,9 @@ pub const RECIPES: [Recipe; 16] = [
     Recipe { out: 43, n: 1, level: 1, a: 22, an: 4, b: 26, bn: 1, c: 0, cn: 0 },
     Recipe { out: 16, n: 1, level: 2, a: 22, an: 10, b: 26, bn: 3, c: 23, cn: 4 },
     Recipe { out: 49, n: 3, level: 0, a: 30, an: 1, b: 0, bn: 0, c: 0, cn: 0 },
+    Recipe { out: 59, n: 1, level: 0, a: 22, an: 5, b: 27, bn: 2, c: 0, cn: 0 },
+    Recipe { out: 60, n: 1, level: 0, a: 23, an: 5, b: 22, bn: 3, c: 0, cn: 0 },
+    Recipe { out: 61, n: 1, level: 0, a: 25, an: 3, b: 27, bn: 1, c: 0, cn: 0 },
 ]
 
 pub fn Sim.can_make(s: Sim, r: Recipe) -> bool {
@@ -582,6 +595,7 @@ pub fn Sim.errand_have(s: Sim, d: ErrandDef, i: u64) -> u32 {
 }
 
 pub fn Sim.errand_tick(mut s: Sim, task: Task, what: u32) {
+    if s.on_loan() { return }
     let t = errand_table()
     for i in 0..t.len() {
         if s.pro.errands[i].open && !s.pro.errands[i].done && t[i].task == task {

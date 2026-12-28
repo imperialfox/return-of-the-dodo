@@ -105,6 +105,7 @@ pub fn App.shopping_list(mut a: App, b: Box) {
 pub fn App.set_down(mut a: App) {
     a.marks.clear()
     a.set.out = a.sim.carried()
+    a.set.fresh = []
     a.asks |= 2
 }
 
@@ -112,7 +113,7 @@ pub fn App.set_down(mut a: App) {
 pub fn App.spoils(mut a: App, b: Box, q: f32) {
     let won = a.sim.phase == .Won
     let list: Vec<(u32, u32)> = []
-    if won { list = sim.gained(a.sim.defs, a.set.out, a.sim.carried()) } else if a.sim.pro.remains.len() > 0 {
+    if won { list = sim.gained(a.sim.defs, a.set.out, a.sim.carried()) } else if !a.sim.on_loan() && a.sim.pro.remains.len() > 0 {
         let all: Vec<u32> = []
         sim.count_in(mut all, a.sim.pro.remains[0].items)
         list = sim.gained(a.sim.defs, [], all)
@@ -121,7 +122,7 @@ pub fn App.spoils(mut a: App, b: Box, q: f32) {
     let pad: f32 = if a.ui.small { 9.0 } else { 14.0 }
     a.ui.text(HEAD, if a.ui.small { 15.0 } else { 18.0 }, b.x + pad, b.y + pad + 7.0, if won { "Brought home" } else { "Left where you fell" }, CREAM, 1.0, .Left)
     let top = b.y + pad + (if a.ui.small { 21.0 } else { 28.0 })
-    if list.len() == 0 { let _ = a.ui.para(BODY, 16.0, b.x + pad, top, b.w - pad * 2.0, if won { "Yourself. It counts." } else { "Nothing worth going back for." }, CREAM, 0.95); return }
+    if list.len() == 0 { let _ = a.ui.para(BODY, 16.0, b.x + pad, top, b.w - pad * 2.0, if won { "Yourself. It counts." } else if a.sim.on_loan() { "Nothing of yours." } else { "Nothing worth going back for." }, CREAM, 0.95); return }
     let across = ((b.w - pad * 2.0 + 5.0) / (q + 5.0)).floor().to_u64()
     let rows = ((b.y + b.h - pad - top + 5.0) / (q + 5.0)).floor().to_u64()
     let most = across * rows
@@ -141,9 +142,19 @@ pub fn App.spoils(mut a: App, b: Box, q: f32) {
 pub fn App.claimable(a: App) -> str {
     let t = sim.errand_table()
     let s = ""
+    for k in 0..sim.BENCHES { if a.sim.pro.job_done(k) { let j = sim.JOBS[a.sim.pro.job(k).to_u64()]; let what = "${a.sim.defs[j.out.to_u64()].name} x${j.n}"; s = if s.len() == 0 { "At the workbench: $what" } else { "$s, $what" } } }
+    if s.len() > 0 { s = "$s. " }
+    let made = s.len()
     for i in 0..t.len() {
         if !a.sim.pro.errands[i].open || a.sim.pro.errands[i].done || a.sim.errand_have(t[i], i) < t[i].n { continue }
-        s = if s.len() == 0 { "Ready to claim: ${t[i].name}" } else { "$s, ${t[i].name}" }
+        s = if s.len() == made { "${s}Ready to claim: ${t[i].name}" } else { "$s, ${t[i].name}" }
     }
     s
+}
+
+/// Before going home: remember what this trip brought, so that it can be told from the rest.
+pub fn App.brought(mut a: App) {
+    a.set.fresh = []
+    if a.sim.phase == .Won { for q in sim.gained(a.sim.defs, a.set.out, a.sim.carried()) { a.set.fresh.push(q.0) } }
+    a.asks |= 2
 }
