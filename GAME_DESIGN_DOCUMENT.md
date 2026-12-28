@@ -117,6 +117,9 @@ The first raids are clear, showers, mist, clear and wind. After that it is clear
 ## Proof of life
 Twenty-four things an extinct dodo could not have done, on a list opened from the pause and from the bed. Twelve are about getting home and twelve about the staff and the Nest. They pay nothing: a reward would make a list of chores, and would upset the prices. Each asks for something the game already has and a player might never try, such as leaving by the narrow way, finishing a trip without a fight, or letting the Cartographer hit his own people. Rules and words: `game/sim/proofs.blood`.
 
+## Clothes
+Seven outfits at the looking-glass in the Nest: a jersey, a flowered shirt, an oilskin and a tweed for sale, and white tie, a flight suit and the Governor's coat earned with a proof. They change nothing but the look, weigh nothing and are never lost, so nobody has to choose between looking good and doing well. That also gives money something to do once the gear is paid for. Any of them can be tried on first. Rules and words: `game/sim/clothes.blood`.
+
 ## Not built yet
 More regions. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
 

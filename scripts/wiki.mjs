@@ -11,7 +11,7 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 const wrong = [], stale = [];
 
 // ── the rules, read from the source ──
-const src = Object.fromEntries(['sim/items', 'sim/fittings', 'sim/state', 'sim/profile', 'sim/jobs', 'sim/chores', 'sim/sim', 'sim/player', 'sim/pots', 'sim/mobs', 'sim/doors', 'sim/chief', 'sim/weather', 'sim/ship', 'sim/food', 'sim/melee', 'sim/proofs', 'app/bind', 'app/panels'].map((n) => [n, read(`game/${n}.blood`)]));
+const src = Object.fromEntries(['sim/items', 'sim/fittings', 'sim/state', 'sim/profile', 'sim/jobs', 'sim/chores', 'sim/sim', 'sim/player', 'sim/pots', 'sim/mobs', 'sim/doors', 'sim/chief', 'sim/weather', 'sim/ship', 'sim/food', 'sim/melee', 'sim/proofs', 'sim/clothes', 'app/bind', 'app/panels'].map((n) => [n, read(`game/${n}.blood`)]));
 const rows = (file, re, want) => {
   const out = src[file].split('\n').flatMap((line) => [...line.matchAll(re)].map((m) => ({ m, skip: line.includes('wiki: skip') })));
   if (out.length < want) throw new Error(`game/${file}.blood: found ${out.length} rows for ${re}, expected at least ${want}. Has the table changed shape?`);
@@ -30,6 +30,8 @@ const errands = rows('sim/profile', /\berrand\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|
 const chores = rows('sim/chores', /\bchore\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)", \.(\w+), ([^,]+), (\d+), (\d+), (\w+), (\d+), (\d+), (\w+)\)/g, +src['sim/chores'].match(/pub const CHORES: u64 = (\d+)/)[1])
   .map(({ m, skip }) => ({ skip, name: text(m[1]), text: text(m[2]), cash: +m[6], gift: ids[m[7]] ?? +m[7], n: +m[8], after: +m[9] }));
 const list = (name, file = 'app/bind') => { const m = src[file].match(new RegExp(`${name}: \\[[^\\]]*\\] = \\[([^\\]]*)\\]`)); if (!m) throw new Error(`no ${name}`); return JSON.parse(`[${m[1]}]`); };
+const proofs = rows('sim/proofs', /Proof \{ name: "([^"]+)", text: "([^"]+)" \}/g, 24).map(({ m }) => ({ name: m[1], text: m[2] }));
+const outfits = rows('sim/clothes', /\bOutfit \{ name: "((?:[^"\\]|\\.)*)", text: "((?:[^"\\]|\\.)*)", cash: (\d+), proof: (-?\d+) \}/g, 8).filter((r) => !r.skip).map(({ m }) => ({ name: text(m[1]), note: text(m[2]), cash: +m[3], proof: +m[4] }));
 
 // ── words for numbers ──
 const n = (x, d = 1) => String(+x.toFixed(d));
@@ -91,7 +93,8 @@ const tables = {
   repairs: () => [['Part', 'From'], ...list('REPAIR_NAMES', 'sim/ship').map((name, i) => ({ c: [name, cost({ ...repairs[i], c: 0 })] }))],
   errands: () => [['Errand', 'What to do', 'Reward', 'Opens after'], ...errands.filter((e) => !e.skip).map((e) => ({ c: [e.name, e.text, `${e.cash} rupees, ${thing(e.gift, e.n)}`, e.after < 0 ? 'Open from the start' : errands[e.after].name] }))],
   chores: () => [['Small job', 'What to do', 'Reward', 'Offered'], ...chores.filter((c) => !c.skip).map((c) => ({ c: [c.name, c.text, `${c.cash} rupees${c.gift ? `, ${thing(c.gift, c.n)}` : ''}`, trips(Math.max(c.after, 1)).replace(/^./, (q) => q.toUpperCase())] }))],
-  proofs: () => [['Proof', 'How to get it'], ...rows('sim/proofs', /Proof \{ name: "([^"]+)", text: "([^"]+)" \}/g, 24).map(({ m }) => ({ c: [m[1], m[2]] }))],
+  proofs: () => [['Proof', 'How to get it'], ...proofs.map((p) => ({ c: [p.name, p.text] }))],
+  clothes: () => [['Outfit', 'About it', 'How to get it'], ...outfits.map((o) => ({ c: [o.name, o.note, o.proof >= 0 ? `The proof "${proofs[o.proof].name}": ${proofs[o.proof].text}` : o.cash ? `${o.cash} rupees` : 'Yours already'] }))],
   keyboard: () => controls('ACTION_NAMES', 'HOME_KEYS', keyName, 'k'),
   controller: () => controls('BUTTON_NAMES', 'HOME_BUTTONS', (b) => BUTTONS[b], 'b'),
 };

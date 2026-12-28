@@ -54,6 +54,8 @@ const SPOTS = [
   ...screen('items', RAID, async (h) => { await h.step(20); await h.menu('pause'); await h.hit(606); await h.step(10); await h.menu('map'); }),
   // One of each, side on, in front of the dodo and too new to have noticed. A kind this version has never heard of is refused with its save.
   ...FOES.map((n, k) => ({ name: `enemy ${n}`, world: true, whole: true, load: trip(COAST, 1, false, k), go: async (h) => { await h.look(640, 560); await h.warp(0, 36); await h.step(24); } })),
+  // Last, because the camera is still drawing back from it when the next one is taken.
+  ...screen('looking-glass', HOME, at(-7.6, -2.6), true),
 ].filter((s) => !only.length || only.some((o) => s.name.startsWith(o)));
 
 /** Photograph every spot in one version. A spot this version does not have is left out. */

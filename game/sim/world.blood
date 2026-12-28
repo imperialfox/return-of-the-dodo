@@ -82,7 +82,7 @@ pub struct Post { pub x: f32, pub z: f32, pub r: f32, pub mix: u32, pub n: u32, 
 @derive(Copy)
 pub struct Exit { pub kind: u32, pub x: f32, pub z: f32, pub r: f32 }
 
-/// `kind`: 0 chest, 1 trader, 2 workbench, 3 quest board, 4 hatch, 5 nest, 6 the ship.
+/// `kind`: 0 chest, 1 trader, 2 workbench, 3 quest board, 4 hatch, 5 nest, 6 the ship, 7 the looking-glass.
 @derive(Copy)
 pub struct Station { pub kind: u32, pub x: f32, pub z: f32 }
 
@@ -882,6 +882,9 @@ pub fn World.near_solid(w: World, x: f32, z: f32, gap: f32) -> bool {
     false
 }
 
+/// Where the looking-glass stands in the Nest, its back to the west wall.
+pub const GLASS: (f32, f32) = (-8.6, -2.6)
+
 /// The Nest: a lime-kiln cellar under the swamp, home to the officially extinct.
 pub fn nest() -> World {
     let w = blank(1)
@@ -906,6 +909,9 @@ pub fn nest() -> World {
     // The ship, where she came through the roof. What has been mended is drawn over her by `Scene.residents`.
     w.square(.Wreck, 6.2, 3.7, 0, 1.75, 0.85, 1.4)
     w.stations.push(Station { kind: 6, x: 6.2, z: 2.2 })
+    // The looking-glass, between the stove and the stash. It is drawn by `Scene.residents`.
+    w.box(GLASS.0, GLASS.1, 0.16, 0.42, 1.7)
+    w.stations.push(Station { kind: 7, x: GLASS.0 + 0.95, z: GLASS.1 })
     // A second nest, made up and empty until the first launch.
     w.round(.NestBed, -3.9, 3.8, 0.8, 0.82, 0.68, 0.35)
     // And a third, by the hatch, for whoever comes after.

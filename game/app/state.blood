@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift, Glass }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -232,7 +232,7 @@ pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings ||
 pub fn App.live(a: App) -> bool { !a.watching() && (a.screen == .Bag && (a.sim.phase == .Raid || a.sim.phase == .Base && a.ui.dev != .Touch) || a.screen == .Map && a.sim.phase == .Raid) }
 
 /// The counters in the Nest: panels in pieces, with whoever keeps them in between.
-pub fn App.stalled(a: App) -> bool { a.screen == .Trade || a.screen == .Bench || a.screen == .Board || a.screen == .Hatch || a.screen == .Ship }
+pub fn App.stalled(a: App) -> bool { a.screen == .Trade || a.screen == .Bench || a.screen == .Board || a.screen == .Hatch || a.screen == .Ship || a.screen == .Glass }
 
 pub fn App.open(mut a: App, s: Screen) {
     let walking = a.screen == .Play || a.live()
@@ -289,6 +289,8 @@ priv const ASIDE: f32 = 1.75
 /// How much further back the camera goes at most, and how much nearer. Further out than this, animals are hard to make out.
 pub const WIDEST: f32 = 1.3
 pub const NEAREST: f32 = 0.78
+/// And how near it comes to a dodo at the looking-glass.
+priv const CLOSE: f32 = 0.27
 
 /// Follow the player's zoom. True once it has settled, when it is time to remember it.
 priv fn App.zooming(mut a: App, dt: f32) -> bool {
@@ -296,7 +298,7 @@ priv fn App.zooming(mut a: App, dt: f32) -> bool {
         let to = sim.clampf(a.set.zoom + a.pad.zoom_by, -1.0, 1.0)
         if to != a.set.zoom { a.set.zoom = to; a.zoom_t = 0.6 }
     }
-    let z = if a.screen == .Title || a.screen == .Story { 0.0 } else { a.set.zoom }
+    let z = if a.screen == .Title || a.screen == .Story || a.screen == .Glass { 0.0 } else { a.set.zoom }
     a.scene.wide = sim.mix(a.scene.wide, if z > 0.0 { sim.mix(1.0, WIDEST, z) } else { sim.mix(1.0, NEAREST, 0.0 - z) }, sim.ease(12.0, dt))
     if a.zoom_t <= 0.0 { return false }
     a.zoom_t -= dt
@@ -386,12 +388,15 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if a.screen == .Bag && a.sim.phase == .Raid && a.sim.open < 0 && a.tab == 9 { a.open(.Play) }
     if a.screen == .Bag && a.sim.open >= 0 { a.tab = 9 }
 
-    let (lx, lz) = if a.watching() { (0.0f32, 0.0f32) } else if play { a.pad.lean(a.ui) } else if a.live() && a.sim.open >= 0 && (a.ui.small || a.ui.dev == .Touch) { (ASIDE, 0.0f32) } else if a.screen == .Title { (-1.15f32, -0.25f32) } else { (0.0f32, 0.0f32) }
+    let (lx, lz) = if a.watching() { (0.0f32, 0.0f32) } else if play { a.pad.lean(a.ui) } else if a.live() && a.sim.open >= 0 && (a.ui.small || a.ui.dev == .Touch) { (ASIDE, 0.0f32) } else if a.screen == .Title { (-1.15f32, -0.25f32) } else if a.screen == .Glass { (a.glass_lean(), 0.0f32) } else { (0.0f32, 0.0f32) }
     // The title sits close to the dodo and pulls back as play begins.
-    a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title || a.screen == .Story { 0.52 } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
+    a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title || a.screen == .Story { 0.52 } else if a.screen == .Glass { CLOSE } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
     if a.zooming(dt) { a.asks |= 2 }
     a.scene.strength = a.set.shake * 1.25
     a.scene.calm = a.set.calm == 1
+    a.scene.posing = a.screen == .Glass
+    a.scene.trying = a.line.to_u32()
+    a.scene.bare = a.tab == 0
     let drawn = if a.together() { a.lean() } else { [] }
     a.scene.build(mut a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt * a.haste() }, lx, lz)
 
@@ -463,7 +468,7 @@ priv fn App.acted(mut a: App) {
     if a.sim.phase != .Base || a.sim.focus != .Station || a.screen != .Play { return }
     let k = a.sim.world.stations[a.sim.focus_i].kind
     if k >= sim.THEIRS { a.toasts.push(Toast { text: "That stash is ${a.name_of((k - sim.THEIRS).to_u64())}'s. Yours has your things in it.", t: 0.0 }); return }
-    if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); a.open(.Hatch) } else if k == 6 { a.open(.Ship) } else { a.open(.Nest) }
+    if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); a.open(.Hatch) } else if k == 6 { a.open(.Ship) } else if k == 7 { a.open(.Glass); a.line = a.sim.pro.dressed().to_u64() } else { a.open(.Nest) }
 }
 
 // ── sound and feedback ───────────────────────────────────────────────────────────────

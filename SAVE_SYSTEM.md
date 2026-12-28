@@ -25,6 +25,8 @@ Version 12, the same day, added the second launch's two errands and an item, the
 
 Version 13, the same day, added Madame Rale's small jobs: `chores` in the profile, written in before `jobs` (`before_chores`). It is empty, or three papers, each a row of `chore_table` and one more (0 for a bare nail) and a count. The rows keep their order; new ones go at the end. Somebody who had already come home once finds three waiting; a new dodo gets them after the first escape. `tests/data/save_v12_*` are from the build before it.
 
+Version 14, the same day, added clothes: one number, `clothes` in the profile (`before_clothes`). Its lowest eight bits say which outfit is on, and the bits above them which were bought; earned ones are read from the proofs. The places in `OUTFITS` (`game/sim/clothes.blood`) are fixed; new ones go at the end. The step looks for the field and not at the version. It was built beside 13, so `tests/data/save_v12_*` are from before both.
+
 ## Limits
 The checksum catches damage and casual edits, not a determined cheat. Browsers may clear storage for sites that are not visited; Safari does so after a while. If saving fails, the player is told once.
 
