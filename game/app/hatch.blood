@@ -1,0 +1,309 @@
+/// Up the hatch: where to, what to expect there, and what goes along.
+namespace app
+
+pub const KITS: u64 = 3
+/// Enough rounds, and enough bandages, to go up with.
+priv const ENOUGH: u32 = 12
+priv const FILL: u32 = 40
+priv const DRESSINGS: u32 = 2
+
+/// Something people forget: what is said, and what one press does about it. Nothing can be done where `word` is empty.
+priv struct Snag { say: str, word: str, cure: u32 }
+priv const ARM: u32 = 0
+priv const FEED: u32 = 1
+priv const DRESS: u32 = 2
+priv const EMPTY_OUT: u32 = 3
+priv const TURN: u32 = 4
+
+priv fn App.rounds(a: App) -> u32 {
+    let n: u32 = 0
+    for i in 0..2u64 { if sim.is_gun(a.sim.pro.worn[i].id) { n += a.sim.pro.worn[i].load } }
+    for id in a.sim.feeds() { n += sim.bag_count(a.sim.pro.pack, id) }
+    n
+}
+
+/// The best gun lying about at home: the area, the square, or -1.
+priv fn App.spare_gun(a: App) -> (sim.Area, i64) {
+    let best: f32 = 0.0
+    let at: (sim.Area, i64) = (.Stash, -1)
+    for area in [sim.Area.Pack, sim.Area.Stash] {
+        for i in 0..a.sim.area_len(area) {
+            let it = a.sim.at(area, i)
+            if !sim.is_gun(it.id) { continue }
+            // One with nothing to fire is no help.
+            let fed = it.load
+            for id in 1..sim.ITEM_COUNT { if a.sim.defs[id.to_u64()].kind == .Ammo && a.sim.defs[id.to_u64()].a == sim.gun_of(it.id).cal { fed += a.sim.owned(id) } }
+            let v = force(sim.fitted(it)) * (if fed >= ENOUGH { 1.0 } else { 0.1 })
+            if v > best { best = v; at = (area, i.to_i64()) }
+        }
+    }
+    at
+}
+
+/// "Pack" if there is some in the stash, "Buy" and the price if there is none, or nothing.
+priv fn App.supply(a: App, ids: [u32]) -> str {
+    for id in ids { if sim.bag_count(a.sim.pro.stash, id) > 0 { return "Pack" } }
+    for id in ids { let w = a.sim.on_sale(id); if w >= 0 { return "Buy, ${a.sim.price(sim.WARES[w.to_u64()])}" } }
+    ""
+}
+
+priv fn App.snags(a: App) -> Vec<Snag> {
+    let out: Vec<Snag> = []
+    let armed = sim.is_gun(a.sim.pro.worn[0].id) || sim.is_gun(a.sim.pro.worn[1].id)
+    let rounds = a.rounds()
+    if !armed { let (_area, i) = a.spare_gun(); out.push(Snag { say: "No gun. The beak is quiet, at least.", word: if i >= 0 { "Take one" } else { "" }, cure: ARM }) }
+    else if rounds < ENOUGH { out.push(Snag { say: if rounds == 0 { "No rounds that fit." } else { "Only $rounds rounds that fit." }, word: a.supply(a.sim.feeds()), cure: FEED }) }
+    if sim.bag_count(a.sim.pro.pack, sim.M_BAND) + sim.bag_count(a.sim.pro.pack, sim.M_POULT) == 0 { out.push(Snag { say: "Nothing to stop a bleed.", word: a.supply([sim.M_BAND, sim.M_POULT]), cure: DRESS }) }
+    if a.sim.burden() > 0.75 { out.push(Snag { say: "Heavy already, before finding anything.", word: if a.spare_load() { "Unpack" } else { "" }, cure: EMPTY_OUT }) }
+    if a.sim.pro.remains.len() > 0 {
+        if a.sim.pro.remains[0].map == a.sim.pro.place { out.push(Snag { say: "Your remains are still out there. One try to get them back.", word: "", cure: TURN }) }
+        else { out.push(Snag { say: "Your remains are in the ${sim.place_of(a.sim.pro.remains[0].map).name}.", word: "Go there", cure: TURN }) }
+    }
+    out
+}
+
+/// What unpacking leaves in the pockets: whatever is kept, and what a trip is made with.
+priv fn App.staying(a: App) -> Vec<u32> {
+    let ids = a.set.keep.clone()
+    let feeds = a.sim.feeds()
+    for id in 1..sim.ITEM_COUNT {
+        let useful = match a.sim.defs[id.to_u64()].kind { .Med | .Food | .Pot | .Key => true, .Ammo => feeds.contains(id), _ => false }
+        if useful && !ids.contains(id) { ids.push(id) }
+    }
+    ids
+}
+
+priv fn App.spare_load(a: App) -> bool {
+    let ids = a.staying()
+    for it in a.sim.pro.pack { if it.id != 0 && !ids.contains(it.id) { return true } }
+    false
+}
+
+/// Fetch some of these from the stash, or else buy a packet of the first that can be had.
+priv fn App.stock_up(mut a: App, ids: [u32], n: u32) {
+    let left = n
+    for id in ids { if left > 0 { left -= a.sim.bring(id, left) } }
+    if left < n { return }
+    for id in ids {
+        let w = a.sim.on_sale(id)
+        if w >= 0 { if a.sim.buy(w.to_u64()) { if a.sim.bring(id, n) == 0 && sim.bag_count(a.sim.pro.pack, id) == 0 { a.no("Your pockets are full.") } }; return }
+    }
+    a.no("Your pockets are full.")
+}
+
+priv fn App.cure(mut a: App, what: u32) {
+    match what {
+        ARM => { let (area, i) = a.spare_gun(); if i >= 0 { let _ = a.sim.quick(area, i.to_u64()) } }
+        FEED => { let ids = a.sim.feeds(); let has = a.rounds(); a.stock_up(ids, if has < FILL { FILL - has } else { ENOUGH }) }
+        DRESS => a.stock_up([sim.M_BAND, sim.M_POULT], DRESSINGS)
+        EMPTY_OUT => { let ids = a.staying(); a.sim.store_all(ids) }
+        _ => { a.sim.pro.place = a.sim.pro.remains[0].map; a.sim.dirty = true }
+    }
+}
+
+/// Where to, how rough, and what is there on the left; what goes along, and going, on the right.
+pub fn App.way_up(mut a: App, s: Stall) {
+    let small = a.ui.small
+    let size: f32 = if small { 13.5 } else { 16.0 }
+    a.where_to(s, size)
+
+    let bh: f32 = if small { 50.0 } else { 64.0 }
+    let cw = s.half(if a.ui.small { 372.0 } else { 430.0 })
+    let snags = a.snags()
+    let fine = snags.len() == 0
+    let n = a.sim.pro.worn.len()
+    let kh: f32 = if small { 41.0 } else { 44.0 }
+    let least: f32 = if small { 41.0 } else { 42.0 }
+    let bw: f32 = if small { 82.0 } else { 104.0 }
+    let room = cw - s.pad * 2.0
+    let tall: f32 = if fine { least } else { 0.0 }
+    let rows: Vec<f32> = []
+    for t in snags { let h = sim.maxf(a.ui.para_tall(BODY, size, room - (if t.word.len() > 0 { bw + 10.0 } else { 0.0 }), t.say) + 2.0, if t.word.len() > 0 { least } else { 0.0 }); rows.push(h); tall += h + 5.0 }
+    // With every warning up on a phone, what is worn gives way, so that no button ends up under "Go up".
+    let left = s.foot - bh - 8.0 - s.top - (s.pad * 2.0 + s.head + kh + 16.0 + tall)
+    let g = sim.maxf(sim.minf(sim.minf((cw - s.pad * 2.0 + 6.0) / n.to_f32() - 6.0, if small { 50.0 } else { 76.0 }), left), 26.0)
+    let c = a.piece(s, rect(s.right - cw, s.top, cw, s.pad * 2.0 + s.head + g + 8.0 + kh + 8.0 + tall), MAIN, "Going with you")
+    for i in 0..n {
+        let r = rect(c.x + i.to_f32() * (g + 6.0), c.y, g, g)
+        let it = a.sim.pro.worn[i]
+        a.ui.frame(r, INK2, if it.id != 0 { CARD } else { BARE }, 9.0, CREAM, 0.16, 1.4)
+        if it.id != 0 { a.ui.item(r.shrink(2.0), it.id, 1.0); a.tags(it, r) } else if i < 5 { a.ui.text(BODY, 13.0, r.x + g * 0.5, r.y + g * 0.5, ["gun", "gun", "vest", "hat", "bag"][i], DIM, 0.8, .Mid) }
+    }
+    a.kit_row(rect(c.x, c.y + g + 8.0, c.w, kh))
+    let y = c.y + g + kh + 16.0
+    if fine { a.ui.text(BODY, size, c.x, y + least * 0.5, "Ready as an extinct bird can be.", LEAF, 1.0, .Left) }
+    for i in 0..snags.len() {
+        let wide = room - (if snags[i].word.len() > 0 { bw + 10.0 } else { 0.0 })
+        let h = a.ui.para_tall(BODY, size, wide, snags[i].say)
+        let _ = a.ui.para(BODY, size, c.x, y + (rows[i] - h) * 0.5, wide, snags[i].say, 0xffb09e, 1.0)
+        if snags[i].word.len() > 0 { if a.tight(3380 + snags[i].cure, rect(c.x + c.w - bw, y, bw, rows[i]), snags[i].word, LEAF) { a.cure(snags[i].cure); return } }
+        y += rows[i] + 5.0
+    }
+
+    let by = s.foot - bh
+    let gw = if a.linked { (cw - 8.0) * 0.58 } else { cw }
+    if a.ui.button(410, rect(s.right - cw, by, gw, bh), "Go up", GOLD, true) { a.depart(); return }
+    if a.linked && a.ui.button(411, rect(s.right - cw + gw + 8.0, by, cw - gw - 8.0, bh), "Go together", LEAF, true) { a.find_crew(.Play) }
+}
+
+/// A button in a row of them, whose room for a thumb must not reach into the next row.
+priv fn App.tight(mut a: App, id: u32, r: Box, label: str, hex: u32) -> bool {
+    let h = a.ui.spot(id, r)
+    a.ui.frame(r, hex, if h.hot { 1.0 } else { 0.92 }, 8.0, if h.hot { 0xffffff } else { CREAM }, if h.hot { 0.95 } else { 0.18 }, if h.hot { 2.0 } else { 1.2 })
+    let size = sim.minf(r.h * 0.46, 16.0)
+    let w = a.ui.width(HEAD, size, label)
+    a.ui.text(HEAD, if w > r.w - 10.0 { size * (r.w - 10.0) / w } else { size }, r.x + r.w * 0.5, r.y + r.h * 0.5, label, if hex == INK2 { CREAM } else { INK }, 1.0, .Mid)
+    if h.click { a.ui.clicks.push(2) }
+    h.click
+}
+
+/// Three kits. A press puts one on; after "Set aside", a press keeps what is worn and carried now as that kit.
+pub fn App.kit_row(mut a: App, b: Box) {
+    let saving = a.confirm == 7
+    let gap: f32 = 6.0
+    let sw = b.w * 0.30
+    let kw = (b.w - sw - gap * KITS.to_f32()) / KITS.to_f32()
+    for i in 0..KITS {
+        let r = rect(b.x + i.to_f32() * (kw + gap), b.y, kw, b.h)
+        let kit = a.set.kits[i].clone()
+        let h = a.ui.spot(3371 + i.to_u32(), r)
+        a.ui.frame(r, INK2, if kit.len() > 0 || saving { CARD } else { BARE }, 8.0, if h.hot { 0xffffff } else if saving { GOLD } else { CREAM }, if h.hot || saving { 0.95 } else { 0.2 }, 1.5)
+        // The gun it is built round says which it is.
+        let gun: u32 = if kit.len() == 0 { 0 } else if kit[1] != 0 { kit[1] } else { kit[3] }
+        let q = b.h - 4.0
+        if gun != 0 { a.ui.item(rect(r.x + 3.0, r.y + 2.0, q, q), gun, if saving { 0.45 } else { 1.0 }) }
+        a.ui.text(HEAD, sim.minf(b.h * 0.42, 17.0), r.x + (if gun != 0 { q + (r.w - q) * 0.5 } else { r.w * 0.5 }), r.y + r.h * 0.5, "Kit ${i + 1}", if kit.len() > 0 || saving { CREAM } else { DIM }, 1.0, .Mid)
+        if !h.click { continue }
+        a.ui.clicks.push(2)
+        if saving {
+            a.set.kits[i] = a.sim.kit_now()
+            a.asks |= 2
+            a.confirm = 0
+            a.no("Kit ${i + 1} is what you have on you now.")
+        } else if kit.len() == 0 { a.no("Nothing set aside there yet. Pack for a trip, then press Set aside.") } else {
+            let got = a.sim.wear_kit(kit, a.set.keep.clone())
+            if got is .Some(short) { a.no(a.lacking(i, short)) }
+        }
+        return
+    }
+    if a.tight(3374, rect(b.x + b.w - sw, b.y, sw, b.h), if saving { "Which one?" } else { "Set aside" }, if saving { GOLD } else { INK2 }) { a.confirm = if saving { 0 } else { 7 } }
+}
+
+/// What to say once a kit is on: the first two things missing by name.
+priv fn App.lacking(a: App, i: u64, short: [(u32, u32)]) -> str {
+    if short.len() == 0 { return "Kit ${i + 1}, all of it." }
+    let s = "Kit ${i + 1}, but short of: "
+    for k in 0..short.len() {
+        if k == 2 { return "$s and more." }
+        let (id, n) = short[k]
+        let name = a.sim.defs[id.to_u64()].name
+        let one = if n > 1 { "$n ${name.lower()}" } else { name.clone() }
+        s = if k == 0 { "$s$one" } else { "$s, $one" }
+    }
+    "$s."
+}
+
+/// The place, how rough it is, and what is known of it.
+priv fn App.where_to(mut a: App, s: Stall, size: f32) {
+    let small = a.ui.small
+    let w = s.half(if small { 380.0 } else { 460.0 })
+    let th: f32 = if small { 40.0 } else { 50.0 }
+    let sky = a.sim.forecast().to_u64()
+    let line: f32 = if small { 20.0 } else { 30.0 }
+    // A phone has room for the map or for the words, and the map says more.
+    let about = if small { "" } else { sim.place_of(a.sim.pro.place).about }
+    let words = if small { 0.0 } else { a.ui.para_tall(BODY, size, w - s.pad * 2.0, about) }
+    let q = a.piece(s, rect(s.left, s.top, w, s.pad * 2.0 + th + 8.0 + words + line), MAIN, "")
+    let n = sim.REGIONS.len()
+    let tw = (q.w - 6.0 * (n - 1).to_f32()) / n.to_f32()
+    for i in 0..n {
+        let r = rect(q.x + i.to_f32() * (tw + 6.0), q.y, tw, th)
+        let h = a.ui.spot(420 + i.to_u32(), r)
+        let on = a.sim.pro.place == sim.REGIONS[i]
+        a.pick_frame(r, on, h.hot)
+        a.ui.text(HEAD, if small { 15.0 } else { 19.0 }, r.x + tw * 0.5, r.y + th * 0.5, sim.place_of(sim.REGIONS[i]).name, if on { GOLD } else { CREAM }, 1.0, .Mid)
+        if h.click { a.sim.pro.place = sim.REGIONS[i]; a.sim.dirty = true; a.ui.clicks.push(2) }
+    }
+    let y = q.y + th + 8.0
+    if !small { y += a.ui.para(BODY, size, q.x, y, q.w, about, CREAM, 0.95) }
+    if sky != 0 { a.ui.sym(size + 3.0, q.x + size * 0.6, y + line * 0.6, SKY_SYM[sky], SKY, 1.0) }
+    a.ui.text(HEAD, size, q.x + (if sky != 0 { size + 10.0 } else { 0.0 }), y + line * 0.6, SKY_SAYS[sky], if sky == 0 { CREAM } else { SKY }, 1.0, .Left)
+
+    let top = q.y + q.h + s.pad + s.gap
+    let blurbs: [str; 3] = ["They hit softer and the ways out are marked.", "As intended.", "They hit harder. So does the regret."]
+    let rh: f32 = if small { 40.0 } else { 44.0 }
+    let e = a.piece(s, rect(s.left, top, w, s.pad * 2.0 + rh + line), MAIN, "")
+    let rw = (e.w - 12.0) / 3.0
+    for i in 0..3u32 {
+        let r = rect(e.x + i.to_f32() * (rw + 6.0), e.y, rw, rh)
+        let h = a.ui.spot(400 + i, r)
+        let on = a.sim.pro.level == i
+        a.pick_frame(r, on, h.hot)
+        a.ui.text(HEAD, if small { 15.0 } else { 18.0 }, r.x + rw * 0.5, r.y + rh * 0.5, LEVEL_NAMES[i.to_u64()], if on { GOLD } else { CREAM }, 1.0, .Mid)
+        if h.click { a.sim.pro.level = i; a.sim.dirty = true; a.ui.clicks.push(2) }
+    }
+    a.ui.text(BODY, size, e.x, e.y + rh + line * 0.6, blurbs[a.sim.pro.level.to_u64()], CREAM, 0.95, .Left)
+    a.known(s, rect(s.left, e.y + e.h + s.pad + s.gap, w, s.foot - e.y - e.h - s.pad - s.gap), size)
+}
+
+/// Where the bosses of a place stand, if the player has seen them or been told.
+pub fn App.known_bosses(a: App, w: sim.World) -> Vec<(u32, f32, f32)> {
+    let out: Vec<(u32, f32, f32)> = []
+    if w.map == 0 {
+        // His errand says who has the certificate.
+        if a.set.met.contains(sim.FACTOR) || a.sim.pro.errands.len() > 7 && (a.sim.pro.errands[7].open || a.sim.pro.errands[7].done) { for p in w.posts { if p.mix == 4 { out.push((sim.FACTOR, p.x, p.z)) } } }
+        if a.set.met.contains(sim.CHIEF) { out.push((sim.CHIEF, sim.CHIEF_AT.x, sim.CHIEF_AT.z)) }
+    } else if a.set.met.contains(sim.CARTOGRAPHER) { out.push((sim.CARTOGRAPHER, sim.CARTOGRAPHER_AT.x, sim.CARTOGRAPHER_AT.z)) }
+    out
+}
+
+/// A small map, which opens the large one, and the errands that can be got on with there.
+priv fn App.known(mut a: App, s: Stall, whole: Box, size: f32) {
+    let b = whole
+    if b.h < 80.0 { return }
+    let small = a.ui.small
+    let side = sim.minf(b.h - s.pad * 2.0, b.w * (if small { 0.5 } else { 0.58 }))
+    b.h = side + s.pad * 2.0
+    a.ui.pane(b, MAIN)
+    let m = rect(b.x + s.pad, b.y + s.pad, side, side)
+    let h = a.ui.spot(3390, m)
+    a.ui.chart(m, 0.0, 0.0, 1.0, 1.0, 0.95)
+    a.ui.frame(m, INK, 0.0, 10.0, if h.hot { 0xffffff } else { CREAM }, if h.hot { 0.95 } else { 0.3 }, 1.4)
+    let w = a.sheet_of(a.sim.pro.place)
+    let k = side / 128.0
+    let d: f32 = if small { 15.0 } else { 19.0 }
+    let pins: Vec<(f32, f32, u32, u32)> = []
+    for e in w.exits { pins.push((e.x, e.z, S_EXIT, LEAF)) }
+    for p in a.known_bosses(w) { pins.push((p.1, p.2, S_BOSS, RED)) }
+    if a.sim.pro.remains.len() > 0 && a.sim.pro.remains[0].map == w.map { pins.push((a.sim.pro.remains[0].x, a.sim.pro.remains[0].z, S_SKULL, CREAM)) }
+    a.atlas.push(move w)
+    for (x, z, sym, hex) in pins {
+        let px = sim.clampf(m.x + (x + 64.0) * k, m.x + d * 0.5, m.x + side - d * 0.5)
+        let py = sim.clampf(m.y + (z + 64.0) * k, m.y + d * 0.5, m.y + side - d * 0.5)
+        a.ui.fill(rect(px - d * 0.5, py - d * 0.5, d, d), INK, 0.88, d * 0.5)
+        a.ui.sym(d * 0.72, px, py, sym, hex, 1.0)
+    }
+    if h.click { a.open(.Map); a.from = .Hatch; return }
+    // Beside it, what there is to do.
+    let x = m.x + side + s.pad
+    let wide = b.x + b.w - s.pad - x
+    let y = b.y + s.pad
+    a.ui.text(HEAD, size + 1.0, x, y + 7.0, "To do there", CREAM, 1.0, .Left)
+    y += size + 9.0
+    let t = sim.errand_table()
+    let none = true
+    let step = size + (if small { 5.0 } else { 8.0 })
+    for i in 0..t.len() {
+        if i >= a.sim.pro.errands.len() || !a.sim.pro.errands[i].open || a.sim.pro.errands[i].done || !sim.errand_at(t[i], a.sim.pro.place) { continue }
+        if y + step > b.y + b.h - s.pad + 4.0 { break }
+        none = false
+        let have = a.sim.errand_have(t[i], i)
+        let count = if have >= t[i].n { "done" } else { "$have/${t[i].n}" }
+        let cw = a.ui.width(BODY, size, count)
+        let long = a.ui.width(BODY, size, t[i].name)
+        a.ui.text(BODY, size * sim.minf(1.0, (wide - cw - 8.0) / long), x, y + step * 0.4, t[i].name, if have >= t[i].n { LEAF } else { CREAM }, 1.0, .Left)
+        a.ui.text(BODY, size, x + wide, y + step * 0.4, count, if have >= t[i].n { LEAF } else { CREAM }, 0.9, .Right)
+        y += step
+    }
+    if none { let _ = a.ui.para(BODY, size, x, y, wide, "No errand needs this place. Go for the air.", CREAM, 0.85) }
+}

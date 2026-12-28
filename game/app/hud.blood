@@ -32,6 +32,7 @@ pub const S_EXIT: u32 = 23
 pub const S_RAIN: u32 = 24
 pub const S_MIST: u32 = 25
 pub const S_GUST: u32 = 26
+pub const S_BOSS: u32 = 27
 /// By kind of weather, clear first.
 pub const SKY_SYM: [u32; 4] = [S_CLOCK, S_RAIN, S_MIST, S_GUST]
 pub const SKY_SAYS: [str; 4] = ["Clear", "Showers: rain drowns sounds", "Mist: nobody sees far", "Wind: sounds carry east"]
@@ -375,6 +376,7 @@ priv fn App.marks(mut a: App, raid: bool) {
         let kind = a.sim.mobs[i].kind
         let tall: f32 = if kind == sim.FACTOR { 2.5 } else if kind == sim.CHIEF { 2.4 } else if kind == sim.BOAR { 1.6 } else if kind == sim.TRACKER { 1.15 } else if kind == sim.CARTOGRAPHER { 2.6 } else { 1.95 }
         let (x, y, _d) = a.place(a.sim.mobs[i].x, a.sim.world.y(a.sim.mobs[i].x, a.sim.mobs[i].z) + tall, a.sim.mobs[i].z)
+        if sim.is_boss(kind) && !a.testing() && !a.set.met.contains(kind) { a.set.met.push(kind); a.asks |= 2 }
         let full = a.sim.full_hp(kind)
         if a.sim.mobs[i].hp < full - 0.5 {
             let bw: f32 = if sim.is_boss(kind) { 90.0 } else { 46.0 }

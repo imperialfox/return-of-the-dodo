@@ -131,7 +131,9 @@ pub fn Ui.end(mut u: Ui) {
                 let across = (dx * u.nav_y.to_f32()).abs() + (dy * u.nav_x.to_f32()).abs()
                 // Overlap across the direction of travel counts as straight ahead.
                 let slack = if u.nav_x != 0 { (a.h + s.b.h) * 0.4 } else { (a.w + s.b.w) * 0.4 }
-                if along > 3.0 {
+                // Clear of this one, not merely a little further along: to the right of a wide button is not a square above it.
+                let clear = (if u.nav_x != 0 { a.w + s.b.w } else { a.h + s.b.h }) * 0.25
+                if along > sim.maxf(clear, 3.0) {
                     let d = along + sim.maxf(across - slack, 0.0) * 3.0
                     if d < best { best = d; u.focus = s.id }
                 }

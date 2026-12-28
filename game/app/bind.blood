@@ -55,6 +55,9 @@ pub fn Settings.mend(mut s: Settings) {
     let some: Vec<u32> = []
     for k in s.keep { if k > 0 && k < sim.ITEM_COUNT && !some.contains(k) { some.push(k) } }
     s.keep = some
+    if s.kits.len() != KITS { s.kits = [[], [], []] }
+    for i in 0..KITS { if !sim.whole_kit(s.kits[i]) { s.kits[i] = [] } }
+    s.met.retain({ k => sim.is_boss(k) })
     // Lists from before the last few actions had keys keep every choice in them. Each new action gets its own key, or the first nobody uses.
     while s.keys.len() >= FIRST_KEYS && s.keys.len() < ACTIONS && whole(s.keys, s.keys.len(), false) {
         let k = HOME_KEYS[s.keys.len()]

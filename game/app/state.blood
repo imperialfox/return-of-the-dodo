@@ -35,9 +35,12 @@ pub struct Settings {
     pub zoom: f32
     /// Kinds of thing the player keeps: never sold, never put away with the rest.
     pub keep: Vec<u32>
+    /// Kits for trips (see sim.kit_now), empty where none is set aside, and the bosses that have been seen.
+    pub kits: Vec<Vec<u32>>
+    pub met: Vec<u32>
 }
 
-pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, keep: [] } }
+pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, keep: [], kits: [[], [], []], met: [] } }
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -220,6 +223,8 @@ pub fn App.close(mut a: App) {
     if a.screen == .Story { let to = a.tale_to; a.open(to); return }
     if a.screen == .Crew { a.asks |= 256; a.lobby = empty_lobby(); let back = a.from; a.open(back); return }
     if a.sim.open >= 0 { a.tell(sim.simply(.Close)) }
+    // The map opened from the hatch goes back there.
+    if a.screen == .Map && a.sim.phase == .Base && a.from == .Hatch { a.open(.Hatch); a.from = .Play; return }
     a.open(.Play)
 }
 
