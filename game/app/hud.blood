@@ -410,6 +410,8 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
         if fresh { a.pad.taps |= b.bit; a.buzz = 8 }
     }
     a.pad.thumbs(a.ui, taken, dt)
+    // A panel opened by this touch must not take the same touch as a press of its own.
+    if a.pad.taps & (T_BAG | T_MAP | T_PAUSE) != 0 { a.ui.press = false }
     if a.pad.taps & T_BAG != 0 { a.open(.Bag) }
     else if a.pad.taps & T_MAP != 0 { a.open(.Map) }
     else if a.pad.taps & T_PAUSE != 0 { a.open(.Pause) }

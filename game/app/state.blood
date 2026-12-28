@@ -119,7 +119,10 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if hidden && a.screen == .Play && a.sim.phase == .Raid { a.open(.Pause); a.asks |= 1 }
     if a.sim.phase == .Won || a.sim.phase == .Lost { if a.screen != .Over && !a.paused() { a.open(.Over); a.over_t = 0.0 } }
 
+    let was = a.screen
     a.keys()
+    // The press that shut a panel is spent: it must not also dodge, fire or search.
+    if a.screen != was { a.pad.spend() }
     let play = a.screen == .Play
     let bag = a.screen == .Bag && a.sim.phase == .Raid
     let want = sim.idle_intent()
