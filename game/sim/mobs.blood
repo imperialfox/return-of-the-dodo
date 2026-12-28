@@ -567,7 +567,9 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
     }
     if kind == BOAR { b[n] = item(CASH, 40 + s.rng.pick(60).to_u32()); n += 1; if s.rng.chance(0.4) { b[n] = s.worn_item(V_TIN); n += 1 } }
     if kind == FACTOR { b[n] = item(Q_CERT, 1); n += 1; b[n] = item(T_DUCAT, 2); n += 1; b[n] = item(B_POWDER, 2); n += 1; b[n] = s.worn_item(H_MORION); n += 1 }
-    if s.rng.chance(0.55) { b[n] = s.roll_loot(if kind == FACTOR { 3 } else { 1 }); n += 1 }
+    if kind == AUDITOR && s.rng.chance(0.25) { b[n] = item(D_PAY, 1); n += 1 }
+    if kind == FACTOR && s.rng.chance(0.5) { b[n] = item(D_MUSEUM, 1); n += 1 }
+    else if s.rng.chance(0.55) { b[n] = s.roll_loot(if kind == FACTOR { 3 } else { 1 }); n += 1 }
     s.caches.push(Cache { kind: 5, x, z, yaw: s.mobs[i].yaw, items: move b, known: 0, search: 0.0, breed: i.to_u32() })
 }
 

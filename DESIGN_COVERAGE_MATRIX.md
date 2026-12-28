@@ -15,6 +15,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | No death spiral | Charity pistol, culvert is free | Tested | Sim test |
 | Weight trades against movement | Four bands; overload allowed, noisy and slow | Tested | Sim test |
 | Fixed map, varied encounters | Fixed island, seeded enemies, loot and hour | Tested | Sim tests |
+| Locked rooms and keys | Three buildings, three keys that work once, better loot, marked on the map when you hold the key | Tested | `doors_tests.blood`, `tests/doors.cjs` on three devices; how often keys drop is untuned |
 | Time pressure from weather | Wind turns at 8 minutes, full cyclone at 13 | Tested | `tests/coast.cjs cyclone` |
 | Enemies as readable states | Idle, wary, investigate, search, combat, dazed, running away; the wounded break for cover or run for help | Tested in part | Sim tests, except breaking for cover |
 | Tells before danger | Meter, "!", laser, snort and wind-up | Tested in part | Boar and clerk in sim tests |

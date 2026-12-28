@@ -309,6 +309,11 @@ priv fn App.hud(mut a: App) {
         let i = a.sim.focus_i
         let (x, y, _w) = a.place(a.sim.world.stations[i].x, 1.6, a.sim.world.stations[i].z - 0.6)
         a.offer(x, sim.maxf(y - 20.0, a.ui.t + 40.0), STATION_NAMES[a.sim.world.stations[i].kind.to_u64()])
+    } else if a.sim.focus == .Door {
+        let d = a.sim.world.doors[a.sim.focus_i]
+        let (x, y, _w) = a.place(d.x, a.sim.world.y(mx, mz) + 1.9, d.z)
+        let name = a.sim.defs[d.key.to_u64()].name
+        a.offer(x, sim.maxf(y - 26.0, a.ui.t + 40.0), if a.sim.has_key(a.sim.focus_i) { "Unlock with the $name" } else { "Locked. Needs the $name" })
     } else if a.sim.focus == .Bell { a.offer(w * 0.5, h * 0.36, "Ring for the pirogue (loud)") }
     else if a.sim.focus == .Pay { a.offer(w * 0.5, h * 0.36, "Pay the smuggler ${sim.FARE} rupees") }
 
