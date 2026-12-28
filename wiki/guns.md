@@ -3,13 +3,14 @@
 
 You can wear two guns and swap between them. Each has a job, and none of them is good at all of it.
 
-## The five guns
+## The six guns
 <!-- also: compare stats list weapons -->
 
 - **Ti-Kreol**: the pistol you start with. Light, cheap and fairly quiet.
 - **Triplicate**: three rounds at a time. Good at middle distance and easy to feed.
 - **The Dissent**: a shotgun. Ends arguments indoors, useless across a field.
 - **Overseer**: an automatic carbine. The most damage while you hold it steady.
+- **Second Opinion**: a revolver. Six heavy shots, each worth taking. Two settle most clerks, and then it wants a long reload.
 - **Long Sunday**: a bolt rifle. One careful shot at a time, from very far away.
 
 <!-- table: guns -->
@@ -20,14 +21,20 @@ You can wear two guns and swap between them. Each has a job, and none of them is
 | The Dissent | 13 each, 8 at once | one at a time, up to 2.9 a second | 2 | Shells | 1.7 s | 13 m | 34 m | 3.4 kg | 460 | Trader after 1 escape; found |
 | Overseer | 24 | while held, up to 8 a second | 20 | Heavy | 2.3 s | 32 m | 34 m | 3.9 kg | 980 | Trader after 4 escapes; found |
 | Long Sunday | 72 | one at a time, up to 0.9 a second | 5 | Heavy | 2.8 s | 46 m | 42 m | 4.4 kg | 1150 | Found |
+| Second Opinion | 46 | one at a time, up to 2.4 a second | 6 | Heavy | 2.4 s | 28 m | 33 m | 1.6 kg | 640 | Trader after 2 escapes; found |
 <!-- end -->
+
+## Which gun is better
+<!-- also: compare comparison versus stats difference upgrade stronger weaker green red numbers dps should i swap -->
+
+Point at a gun, or choose it, and it is set against the one in your hand: damage, damage a second with reloading counted, range, rounds, reload, how far off it is heard, condition and weight. Green is better and red is worse. The verdict on top goes by damage and range only, so a gun can be better and still wake the whole estate. Armour and bags are compared with what you wear, and the trader's goods with what you have.
 
 ## Rounds
 <!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo why cant i shoot no bullets click empty -->
 
-Light rounds fit the Ti-Kreol and the Triplicate. Shells fit The Dissent. Heavy rounds fit the Overseer and the Long Sunday. Press Change rounds to switch between plain and hard ones.
+Light rounds fit the Ti-Kreol and the Triplicate. Shells fit The Dissent. Heavy rounds fit the Overseer, the Long Sunday and the Second Opinion. Press Change rounds to switch between plain and hard ones.
 
-In every menu a gun and the rounds it takes have the same colour behind them: yellow for light, red for shells, blue for heavy.
+In every menu a gun and the rounds it takes have the same colour behind them: yellow for light, red for shells, blue for heavy. Point at a gun, or choose it, and every pocket holding rounds for it lights up in that colour. Point at rounds and their guns light up.
 
 <!-- table: rounds -->
 | Rounds | What they are | Get through armour | Per pocket | Weight of 10 | Price of 10 | Where |
@@ -35,7 +42,7 @@ In every menu a gun and the rounds it takes have the same colour behind them: ye
 | Light rounds | For the Ti-Kreol and the Triplicate. | Poorly | 60 | 0.12 kg | 30 | Trader from the start; any workbench: Brass, Black powder; found |
 | Light rounds, hard | Steel cored. Goes through tin. | Well | 60 | 0.14 kg | 80 | Trader after 3 escapes; workbench level 1: Brass, Black powder, Scrap tin; found |
 | Shells | Mostly nails and spite. | Poorly | 24 | 0.45 kg | 70 | Trader from the start; any workbench: Scrap tin, Black powder; found |
-| Heavy rounds | For the Overseer and the Long Sunday. | Fairly | 40 | 0.25 kg | 80 | Trader after 2 escapes; workbench level 1: 2 Brass, Black powder; found |
+| Heavy rounds | For the Overseer, the Long Sunday and the Second Opinion. | Fairly | 40 | 0.25 kg | 80 | Trader after 2 escapes; workbench level 1: 2 Brass, Black powder; found |
 | Heavy rounds, hard | The Company would prefer you did not have these. | Very well | 40 | 0.28 kg | 180 | Workbench level 2: 2 Brass, 2 Black powder, 2 Scrap tin; found |
 <!-- end -->
 

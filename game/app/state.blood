@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -75,6 +75,7 @@ pub struct App {
     pub has_save: bool
     pub sel: Pick
     pub drag: Pick
+    pub peek: Peek
     pub tab: u32
     pub row: u32
     pub line: u64
@@ -98,7 +99,7 @@ pub struct App {
     /// Sound cues for the host: kind, gain, pan, and two details.
     pub sounds: Vec<f32>
     pub air: Vec<f32>
-    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking, 512 keep a report, 8192 stay with the others in the Nest, 1024 list what is on the shelf, 2048 do what was asked there (`App.errand`).
+    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking, 512 keep a report, 32768 stay with the others in the Nest, 1024 list what is on the shelf, 2048 do what was asked there (`App.errand`).
     pub asks: u32
     pub buzz: u32
     pub save_t: f32
@@ -158,7 +159,7 @@ pub struct App {
 pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
-        set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
+        set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0, zoom_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
@@ -179,7 +180,7 @@ pub fn App.together(a: App) -> bool { a.party.len() > 0 }
 pub fn App.paused(a: App) -> bool { !a.together() && a.away() }
 
 /// Is a panel open that stops a raid played alone?
-pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Proofs || a.screen == .Title && a.sim.phase == .Raid }
 
 /// Is a panel open that the dodo can walk behind? What it carries and what it searches, and the map on a trip.
 /// Not at home on a phone, where the stash needs the whole screen and nothing is chasing anybody.
@@ -221,6 +222,7 @@ pub fn App.close(mut a: App) {
     if a.screen == .Wrong { let back = a.wrong.from; a.open(back); return }
     if a.screen == .Shelf { let back = a.shelf.from; a.open(back); return }
     if a.screen == .Settings || a.screen == .Help { a.asks |= 2; a.open(a.from); return }
+    if a.screen == .Proofs { a.open(a.from); return }
     if a.screen == .Title || a.screen == .Over { return }
     if a.screen == .Story { let to = a.tale_to; a.open(to); return }
     if a.screen == .Crew { a.stay(); let back = a.from; a.open(back); return }

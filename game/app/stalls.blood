@@ -99,12 +99,14 @@ priv fn App.wares(mut a: App, s: Stall) {
         let list: Vec<u64> = []
         for i in 0..sim.WARES.len() { if a.fights(sim.WARES[i].id) == (side == 0) { list.push(i) } }
         let rows = ((list.len() + 1) / 2).to_f32()
-        let ch = sim.minf((foot - s.top - s.pad * 2.0 - s.head + 6.0) / rows - 6.0, 82.0)
-        let b = rect(if side == 0 { s.left } else { s.right - w }, s.top, w, s.pad * 2.0 + s.head + rows * (ch + 6.0) - 6.0)
+        // A long list on a phone gives up some air, so that every row stays big enough for a thumb.
+        let air: f32 = if small && rows > 6.0 { 4.0 } else { 6.0 }
+        let ch = sim.minf((foot - s.top - s.pad * 2.0 - s.head + air) / rows - air, 82.0)
+        let b = rect(if side == 0 { s.left } else { s.right - w }, s.top, w, s.pad * 2.0 + s.head + rows * (ch + air) - air)
         let q = a.piece(s, b, MAIN, if side == 0 { "To fight with" } else { "To wear and use" })
         let cw = (q.w - 6.0) * 0.5
         for k in 0..list.len() {
-            let r = rect(q.x + (k % 2).to_f32() * (cw + 6.0), q.y + (k / 2).to_f32() * (ch + 6.0), cw, ch)
+            let r = rect(q.x + (k % 2).to_f32() * (cw + 6.0), q.y + (k / 2).to_f32() * (ch + air), cw, ch)
             if a.ware(list[k], r) { on = list[k].to_i64() }
         }
     }
@@ -137,6 +139,8 @@ priv fn App.ware(mut a: App, i: u64, r: Box) -> bool {
     let locked = a.sim.pro.escapes < w.after
     let cost = a.sim.price(w)
     let h = a.ui.spot(100 + i.to_u32(), r)
+    if h.hot && !locked { a.peek_at(if sim.is_gun(w.id) { sim.loaded(w.id, 0.9) } else { sim.item(w.id, w.n) }, .Stash, 0, r) }
+    if !h.hot && !locked && a.peek.goes(w.id) { a.ui.glow(r, CAL_WASH[a.peek.cal.to_u64()], 0.5, 10.0, 8.0) }
     a.ui.frame(r, INK2, if locked { BARE } else { CARD }, 10.0, if h.hot { 0xffffff } else { tint_of(a.sim.defs[d].rarity) }, if h.hot { 0.95 } else { 0.3 }, 1.5)
     let q = r.h - 4.0
     a.ui.item(rect(r.x + 2.0, r.y + 2.0, q, q), w.id, if locked { 0.16 } else { 1.0 })

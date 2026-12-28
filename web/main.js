@@ -124,7 +124,7 @@ class Host {
     if (asks & 64) this.post?.open();
     if (asks & 128) this.post?.go();
     if (asks & 256) this.post?.close();
-    if (asks & 8192) this.post?.stay();
+    if (asks & 32768) this.post?.stay();
     if (asks & 512) { const ok = await this.tape?.wrong(JSON.parse(this.take(7))); this.say(ok ? 6 : 7); }
     if (asks & 1024) this.shelf.tell();
     if (asks & 2048) await this.shelf.obey(JSON.parse(this.take(9)));

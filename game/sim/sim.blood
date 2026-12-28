@@ -15,7 +15,7 @@ pub fn Sim.new(seed: u64) -> Sim {
     move s
 }
 
-pub fn blank_tally() -> Tally { Tally { kills: 0, found: 0, cash: 0, time: 0.0, cause: "" } }
+pub fn blank_tally() -> Tally { Tally { kills: 0, found: 0, cash: 0, time: 0.0, cause: "", proofs: 0 } }
 
 /// Leave the hatch for the place the dodo has chosen. The seed decides loot, patrols, the time of day and where you surface.
 pub fn Sim.deploy(mut s: Sim, seed: u64) {
@@ -146,7 +146,7 @@ pub fn Sim.roll_loot(mut s: Sim, tier: u32) -> Item {
     if s.rng.chance(0.2) { return s.stray_key(tier) }
     if s.rng.chance(0.22 + luck) { return item(K_COB + s.rng.pick(6).to_u32(), 1) }
     let k = s.rng.f() + luck
-    let id = if k < 0.2 { H_POT } else if k < 0.38 { P_SATCH } else if k < 0.52 { V_CANE } else if k < 0.64 { G_SHOT } else if k < 0.76 { G_SMG } else if k < 0.86 { V_TIN } else if k < 0.95 { P_RUCK } else if k < 1.04 { G_CARB } else if k < 1.10 { H_MORION } else { G_BOLT }
+    let id = if k < 0.2 { H_POT } else if k < 0.38 { P_SATCH } else if k < 0.52 { V_CANE } else if k < 0.61 { G_SHOT } else if k < 0.67 { G_REVOLVER } else if k < 0.76 { G_SMG } else if k < 0.86 { V_TIN } else if k < 0.95 { P_RUCK } else if k < 1.04 { G_CARB } else if k < 1.10 { H_MORION } else { G_BOLT }
     s.worn_item(id)
 }
 
@@ -227,6 +227,7 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         s.player_tick(if s.down > 0.0 { crawling(want) } else { want }, dt)
         s.lift_tick(dt)
         if s.phase == .Raid { s.tally.time = s.t }
+        if s.ticks % 30 == 0 { s.weigh() }
     }
     s.remember()
     if s.any_live() {
@@ -330,6 +331,7 @@ pub fn Sim.escape(mut s: Sim) {
     s.open = -1
     s.pro.escapes += 1
     s.errand_tick(.Escape, 0)
+    s.weigh_trip()
     for i in 0..s.world.zones.len() { if s.visited[i] { s.errand_tick(.Visit, i.to_u32() + (if s.world.map == HIGH { UPLAND } else { 0 })) } }
     // Loose rupees go straight into the purse.
     let c = bag_count(s.pro.pack, CASH)

@@ -31,7 +31,7 @@ pub fn Sim.still_text(s: Sim) -> str {
 
 /// The raid a still was taken of, or nothing if the text makes no sense.
 pub fn from_still(text: str) -> Option<Sim> {
-    let got = std.json.decode<Still>(before_food(text)) catch { _ => return .None }
+    let got = std.json.decode<Still>(before_proofs(before_food(text))) catch { _ => return .None }
     // The parts a save has too are checked as one, so a damaged recording cannot do what a damaged save cannot.
     if !is_region(got.map) && got.map != LAB || got.pot >= ITEM_COUNT || got.shots.len() > 2000 || got.pots.len() > 200 || got.patches.len() > 200 || got.scents.len().to_u32() > 1000 { return .None }
     if got.open >= got.caches.len().to_i32() || got.exit >= 8 || got.focus == .Cache && got.focus_i >= got.caches.len() { return .None }

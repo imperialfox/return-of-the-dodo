@@ -15,7 +15,7 @@ The decision the game is built round: **one more building, or home now?** Weight
 - **Death** costs the kit and leaves remains. You have one trip to fetch them; dying again loses them.
 
 ## Fighting
-Five guns with separate jobs: pistol, burst submachine gun, shotgun, automatic carbine, bolt rifle. Three calibres, with plain and armour-piercing rounds for two of them. Armour classes soak, wear out and can be mended. Recoil moves the reticle itself. Low cover stops shots unless you hug it. Pecking an unaware enemy from behind is decisive. Dodging has a safe window.
+Six guns with separate jobs: pistol, revolver, burst submachine gun, shotgun, automatic carbine, bolt rifle. Three calibres, with plain and armour-piercing rounds for two of them. Armour classes soak, wear out and can be mended. Recoil moves the reticle itself. Low cover stops shots unless you hug it. Pecking an unaware enemy from behind is decisive. Dodging has a safe window.
 
 ### Gun parts
 | Place | Part | Gives | Costs |
@@ -98,8 +98,11 @@ Every raid has one kind of weather, told truthfully at the hatch and shown besid
 
 The first raids are clear, showers, mist, clear and wind. After that it is clear on four days in ten and each other kind on two. It follows from the number of raids, so closing and opening the hatch does not change it and saves need no new field.
 
+## Proof of life
+Twenty-four things an extinct dodo could not have done, on a list opened from the pause and from the bed. Twelve are about getting home and twelve about the staff and the Nest. They pay nothing: a reward would make a list of chores, and would upset the prices. Each asks for something the game already has and a player might never try, such as leaving by the narrow way, finishing a trip without a fight, or letting the Cartographer hit his own people. Rules and words: `game/sim/proofs.blood`.
+
 ## Not built yet
-More regions, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
+More regions. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
 
 ## Two places
 The dodo chooses at the hatch. Both share every rule and the same three prices for leaving: noise, weight or money.
