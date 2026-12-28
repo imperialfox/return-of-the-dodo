@@ -122,6 +122,13 @@ const cases = {
     const s = await read(g); check(s.phase === 1 && s.screen === 0, 'the hatch opens on a fast screen', [s.phase, s.screen]);
     return g;
   },
+  async 'damaged settings'() {
+    const g = await open(); await g.step(20);
+    const got = await g.page.evaluate(() => { dodo.give(1, dodo.take(1).replace(/"quality":\d+/, '"quality":9').replace(/"guns":\d+/, '"guns":9').replace(/"size":[\d.]+/, '"size":50.5').replace(/"music":[\d.]+/, '"music":0.25')); return JSON.parse(dodo.take(1)); });
+    await g.step(3); await hit(g, 902); await g.step(3); const s = await read(g);
+    check(s.screen === 10 && got.quality === 0 && got.guns === 0 && got.size === 1 && got.music === 0.25, 'settings with impossible choices are put right and still open', [s.screen, got.quality, got.guns, got.size, got.music]);
+    return g;
+  },
   async 'chosen buttons'() {
     const g = await begin(); await raid(g); await warp(g, -20, 20);
     const pads = async (...b) => { await g.page.evaluate((b) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b.includes(i), value: b.includes(i) ? 1 : 0 })) }]; }, b); };

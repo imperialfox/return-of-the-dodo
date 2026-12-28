@@ -10,6 +10,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| Damaged settings stopped the game every time Settings opened | Stored choices were not checked, only the lists of keys |
 | The game could stop dead on leaving through the hatch, on screens faster than 60 Hz | The hatch was still marked as in reach on the island, where it does not exist, and a picture was drawn before the next tick looked again |
 | Clearing the test room beside something dropped could stop the game | The same |
 | With Fire or Throw put on a face button, closing a menu with that button fired or threw | The button was still down when play began |
