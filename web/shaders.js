@@ -13,7 +13,7 @@ layout(std140) uniform Frame {
   vec4 uFog;      // rgb, camera distance
   vec4 uHole;     // player on screen xy, radius, depth
   vec4 uMisc;     // player velocity xz, shadow half width, lens
-  vec4 uTurn; /* sin and cos of the camera's turn, how wide treetops part round a dodo indoors */ vec4 uTiltK; /* tilt 2, mist, map */ vec4 uGaps[3]; // the same as uHole for three animals in sight
+  vec4 uTurn; /* sin and cos of the camera's turn, how wide treetops part round a dodo indoors, width over height of the picture */ vec4 uTiltK; /* tilt 2, mist, map */ vec4 uGaps[3]; // the same as uHole for three animals in sight
 };`;
 
 const LIGHT = `
@@ -140,16 +140,18 @@ out vec4 o; uniform float uHero;
 void main() {
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float keep = vF.x;
-  if (vF.y > 0.0) {
+  float up = vP.y - uMe.y;
+  if (vF.y > 0.0 && up > 0.9) {
+    // Nothing tall hides the dodo, nor an animal it can see.
     vec4 q = uView * vec4(vP, 1.0);
-    vec2 at = q.xy / q.w, wide = vec2(uMisc.w / length(vec3(uView[0][0], uView[1][0], uView[2][0])), 1.0);
+    vec2 at = q.xy / q.w, wide = vec2(uTurn.w, 1.0);
     float open = 0.0;
-    for (int i = 0; i < 4; i++) {
-      vec4 h = i > 0 ? uGaps[i - 1] : uHole;
-      if (h.z > 0.0) open = max(open, smoothstep(h.z * 1.5, h.z * 0.7, length((at - h.xy) * wide)) * step(q.w, h.w - 0.7));
+    if (q.w < uHole.w - 0.7) {
+      float l = length((at - uHole.xy) * wide);
+      open = smoothstep(uHole.z * 1.5, uHole.z * 0.7, l);
+      if (uTurn.z > 0.0 && up > 2.5) open = max(open, smoothstep(uTurn.z * 1.4, uTurn.z * 0.8, l) * smoothstep(2.5, 3.0, up));
     }
-    open *= step(uMe.y + 0.9, vP.y);
-    if (uTurn.z > 0.0) open = max(open, smoothstep(uTurn.z * 1.4, uTurn.z * 0.8, length((at - uHole.xy) * wide)) * step(q.w, uHole.w - 0.7) * smoothstep(2.5, 3.0, vP.y - uMe.y));
+    for (int i = 0; i < 3; i++) if (q.w < uGaps[i].w - 0.7) open = max(open, smoothstep(uGaps[i].z * 1.5, uGaps[i].z * 0.7, length((at - uGaps[i].xy) * wide)));
     keep *= 1.0 - open * 0.93;
   }
   if (keep < 0.995 && keep <= ign) discard;
@@ -409,14 +411,16 @@ void main() {
   float off = abs(mod(a - uMe.w + 3.14159265, 6.2831853) - 3.14159265);
   float cone = smoothstep(uCone.x + 0.10, uCone.x - 0.06, off);
   float near = smoothstep(uCone.y + 0.8, uCone.y - 0.8, r);
-  // Edges of what cannot be seen soften with distance, like the edge of a shadow.
-  float open = 0.0;
-  for (int i = -4; i <= 4; i++) {
-    float x = a / 6.2831853 * 256.0 + float(i) * 0.8, j = floor(x);
-    float r0 = texelFetch(uRays, ivec2(int(j) & 255, 0), 0).r, r1 = texelFetch(uRays, ivec2((int(j) + 1) & 255, 0), 0).r;
-    open += mix(smoothstep(r0 + 1.8, r0 + 0.35, r), smoothstep(r1 + 1.8, r1 + 0.35, r), x - j) / 9.0;
+  // Edges of what cannot be seen soften with distance, like the edge of a shadow: an even share of eight neighbouring rays.
+  float open = 0.0, eyes = max(cone, near);
+  if (eyes > 0.0) {
+    float x = a / 6.2831853 * 256.0, j = floor(x); x -= j;
+    // Most of the picture is well inside what all eight can see, or well outside.
+    vec4 q = texelFetch(uRays, ivec2(int(j) & 255, 0), 0);
+    if (r <= q.y + 0.35) open = 7.0;
+    else if (r < q.z + 1.8) for (int i = -3; i <= 4; i++) open += smoothstep(1.8, 0.35, r - texelFetch(uRays, ivec2((int(j) + i) & 255, 0), 0).r) * (i == -3 ? 1.0 - x : i == 4 ? x : 1.0);
   }
-  float seen = max(cone, near) * open;
+  float seen = eyes * open / 7.0;
   float dim = (1.0 - seen) * uCone.z;
   float l = dot(c, vec3(0.3, 0.55, 0.15));
   c = mix(c, vec3(l) * vec3(0.62, 0.80, 1.05) * 0.16 + c * 0.20, dim * 0.86);

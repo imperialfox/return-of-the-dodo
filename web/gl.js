@@ -47,7 +47,7 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
     this.shadowFbo = this.target(null, this.shadowTex);
-    this.rays = this.texture(256, 1, gl.R32F, gl.RED, gl.FLOAT, gl.NEAREST);
+    this.rays = this.texture(256, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     this.blank = this.texture(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST, new Uint8Array([255, 255, 255, 255]));
     this.font = this.icons = this.map = this.noise = this.blank;
@@ -232,7 +232,7 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.dustBuf);
     gl.bufferData(gl.ARRAY_BUFFER, f.dust.subarray(0, f.dustCount), gl.STREAM_DRAW);
     gl.bindTexture(gl.TEXTURE_2D, this.rays);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RED, gl.FLOAT, f.rays);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.FLOAT, f.rays);
 
     // Sun's view.
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
@@ -309,7 +309,7 @@ export class Renderer {
     const apart = new Set(worlds.flatMap((w) => [w, w + 1])), ids = [...this.meshes.keys()].filter((id) => !apart.has(id));
     const frame = new Float32Array(96), lamps = new Float32Array(64);
     frame[0] = frame[75] = 1; // the lens, which is divided by
-    const f = { frame, lamps, lampCount: 8, rays: new Float32Array(256), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
+    const f = { frame, lamps, lampCount: 8, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
     this.scale = 1;
     // Every model the first time; after that one stands for all, since only the effects differ.
     for (const [q, w, n] of [[2, 200, f.runCount], [2, 300, 4], [2, 350, 4], [0, 200, 4]]) {
