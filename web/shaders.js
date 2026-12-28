@@ -394,7 +394,7 @@ void main() {
 }`,
 };
 
-// The last pass: find stair-stepped edges in the finished picture and blend along them, then add grain.
+// The last pass: find stair-stepped edges in the finished picture and blend along them, before it is brought up to size.
 // Multisampling alone cannot do this. It averages light before the film curve, so an edge between
 // sunlight and shade still lands hard on one side, and it does nothing for cut-out leaves or shadows.
 export const smooth_ = {
@@ -430,7 +430,18 @@ void main() {
     lean = max(lean, spot * spot * 0.6);
     c = textureLod(uTex, vT + across * side * lean, 0.0).rgb;
   }
-  c += (fract(sin(dot(gl_FragCoord.xy + uStep.z * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018;
+  o = vec4(c, 1.0);
+}`,
+};
+
+// Up to the size of the screen, with a little grain.
+export const show = {
+  vs: FULL,
+  fs: HEAD + `
+in vec2 vT; out vec4 o; uniform sampler2D uTex; uniform float uSeed;
+void main() {
+  vec3 c = textureLod(uTex, vT, 0.0).rgb;
+  c += (fract(sin(dot(gl_FragCoord.xy + uSeed * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018;
   o = vec4(c, 1.0);
 }`,
 };
