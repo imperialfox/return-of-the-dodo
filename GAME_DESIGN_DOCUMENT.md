@@ -47,7 +47,7 @@ Holding shows the arc and the reach. Clerks and the Factor throw tins too, at wh
 | Boar bailiff | Armoured charger | Snort and a wind-up | Dodge; it dazes itself on walls |
 | The Factor | Boss, shotgun and armour | Slow and loud | Hard rounds, distance |
 
-They patrol, notice, investigate sounds, call others, search where they last saw you and then give up. Wounded ones break for cover; none run away yet. They do not know where you are unless they saw or heard you.
+They patrol, notice, investigate sounds, call others, search where they last saw you and then give up. Wounded ones break for cover. Below 40 % health with no colleague fighting beside them, clerks and macaques run three times in four and auditors half the time, dropping their change under a small white flag. They make for the nearest colleagues who have not joined in and bring them back; with nobody to run to, they hide, and in time go back to work. Catch one from behind and a peck is as good as on anyone unaware. Corner one and it fights. Bailiffs and the Factor never run. They do not know where you are unless they saw or heard you.
 
 ## Growing
 Four things to improve twice each (workbench, stash, gizzard, nest), fifteen recipes, twenty goods that open up as you escape, nine errands ending at five escapes. A dodo with nothing is given a pistol once.
@@ -59,4 +59,4 @@ Chosen at the hatch each trip. Gentle: 0.6 of the damage, slower notice, exits m
 A separate room for trying things, opened from the title or the pause menu. Nothing there can kill the dodo or slow it, any item can be spawned or used, any enemy can be let in, and nothing leaves with you. Enemies, weapons and armour follow the ordinary rules, so what is seen there holds on the island. New rows in the item table appear in its menu by themselves.
 
 ## Not built yet
-Enemies that flee, more regions, more bosses, weather variety, key-locked rooms, rebinding, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
+More regions, more bosses, weather variety, key-locked rooms, rebinding, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.

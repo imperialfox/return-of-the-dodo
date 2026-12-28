@@ -216,7 +216,7 @@ priv fn App.detail(mut a: App, b: Box) {
     let stats = a.stats_of(it)
     a.ui.text(BODY, if small { 13.0 } else { 15.0 }, x, b.y + (if small { 32.0 } else { 44.0 }), stats, CREAM, 0.95, .Left)
     let why = a.wanted(it.id)
-    a.ui.text(BODY, if small { 12.5 } else { 14.5 }, x, b.y + (if small { 48.0 } else { 66.0 }), if why.len() > 0 { why } else if it.fit != 0 && a.ui.dev == .Pad { "X takes a part off." } else if kind == .Fit && a.ui.dev == .Pad { "X fits it to the gun in your belt." } else { a.sim.defs[i].note }, if why.len() > 0 { LEAF } else { DIM }, 1.0, .Left)
+    a.ui.text(BODY, if small { 12.5 } else { 14.5 }, x, b.y + (if small { 48.0 } else { 66.0 }), if why.len() > 0 { why.clone() } else if it.fit != 0 { a.parts_of(it) } else if kind == .Fit && a.ui.dev == .Pad { "X fits it to the gun in your belt." } else { a.sim.defs[i].note.clone() }, if why.len() > 0 { LEAF } else { DIM }, 1.0, .Left)
 
     // Actions, right to left.
     let bw: f32 = if small { 82.0 } else { 104.0 }
@@ -247,6 +247,21 @@ priv fn App.detail(mut a: App, b: Box) {
             if t.click { let _ = if part != 0 { a.sim.unmount(area, at, k) } else { a.sim.fit_from_bag(area, at, k) } }
         }
     }
+}
+
+/// The names of what is bolted on to a gun. A controller has no boxes to press, so it is told what X does.
+priv fn App.parts_of(a: App, it: sim.Item) -> str {
+    let s = ""
+    let first = true
+    for k in 0..3u32 {
+        let p = it.part(k)
+        if p == 0 { continue }
+        let name = a.sim.defs[p.to_u64()].name
+        s = if first { "$name" } else { "$s, $name" }
+        first = false
+        if a.ui.dev == .Pad { return "X takes this off: $name." }
+    }
+    "Fitted: $s."
 }
 
 pub fn App.stats_of(a: App, it: sim.Item) -> str {
@@ -291,7 +306,7 @@ priv fn App.wanted(a: App, id: u32) -> str {
 }
 
 priv const POT_BLURBS: [str; 3] = ["Goes off after a second and a half, 4 m round", "Blinds everyone in a 3 m cloud for 7 seconds", "Burns a 2 m patch for 6 seconds"]
-priv const FIT_BLURBS: [str; 6] = ["Muzzle: 60% quieter, shorter range", "Muzzle: 40% less kick, louder", "Sight: twice as steady aimed, slower to raise", "Sight: a third tighter from the hip", "Magazine: half as many rounds again, slower reload", "Magazine: reloads 30% faster"]
+priv const FIT_BLURBS: [str; 6] = ["Muzzle: 60% quieter, shorter range", "Muzzle: 40% less kick, louder", "Sight: twice as steady aimed, longer range, slower to raise", "Sight: a third tighter from the hip", "Magazine: half as many rounds again, slower reload", "Magazine: reloads 30% faster"]
 priv const UP_NAMES: [str; 4] = ["workbench", "stash", "gizzard", "nest"]
 
 priv fn App.bag_panel(mut a: App) {

@@ -50,6 +50,18 @@ pub fn lob(what: u32, a: P2, b: P2, owner: i32, fuse: f32) -> Pot {
     Pot { what, x: a.x, z: a.z, y: 1.0, vx: (b.x - a.x) / t, vz: (b.z - a.z) / t, vy: (0.5 * POT_GRAVITY * t * t - 1.0) / t, fuse, long: fuse, owner, down: false, tx: b.x, tz: b.z }
 }
 
+/// The closest open spot to a point wedged between things, or the point itself when there is none.
+priv fn World.gap_near(w: World, at: P2) -> P2 {
+    for ring in 1..=6u32 {
+        for k in 0..12u32 {
+            let a = k.to_f32() * TAU / 12.0
+            let q = p2(at.x + a.sin() * ring.to_f32() * 0.3, at.z + a.cos() * ring.to_f32() * 0.3)
+            if !w.blocked(q.x, q.z, 0.1) && w.walkable(q.x, q.z) { return q }
+        }
+    }
+    at
+}
+
 /// Move a pot one step. Answers true on the step it first touches the ground.
 pub fn World.fly(w: World, mut p: Pot, dt: f32) -> bool {
     let v = (p.vx * p.vx + p.vz * p.vz).sqrt()
@@ -63,6 +75,11 @@ pub fn World.fly(w: World, mut p: Pot, dt: f32) -> bool {
     p.vy -= POT_GRAVITY * dt
     if p.y > 0.0 { return false }
     p.y = 0.0
+    // One that came down on top of something rolls off its nearest side: from inside it, nothing would be hit.
+    let off = w.push_out(p2(p.x, p.z), 0.1)
+    if w.blocked(off.x, off.z, 0.02) { off = w.gap_near(off) }
+    p.x = off.x
+    p.z = off.z
     p.vy = if p.vy < -2.0 { p.vy * -0.28 } else { 0.0 }
     p.vx *= 0.34
     p.vz *= 0.34

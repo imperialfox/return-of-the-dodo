@@ -9,7 +9,7 @@ pub fn Sim.noise(mut s: Sim, x: f32, z: f32, r: f32, mine: bool) {
     let hush = 1.0 - 0.45 * s.storm()
     for i in 0..s.mobs.len() {
         let mood = s.mobs[i].mood
-        if mood == .Dead || mood == .Charge || mood == .Windup || mood == .Dazed { continue }
+        if mood == .Dead || mood == .Charge || mood == .Windup || mood == .Dazed || mood == .Flee { continue }
         let d = dist(x, z, s.mobs[i].x, s.mobs[i].z)
         let reach = r * hush
         if d > reach { continue }
@@ -98,8 +98,7 @@ pub fn Sim.alarm(mut s: Sim, i: u64) {
         if k == i { continue }
         let mood = s.mobs[k].mood
         // Boars and macaques keep their own counsel.
-        let kin = (s.mobs[k].kind == s.mobs[i].kind) || (s.mobs[k].kind != MACAQUE && s.mobs[k].kind != BOAR && s.mobs[i].kind != MACAQUE && s.mobs[i].kind != BOAR)
-        if kin && (mood == .Idle || mood == .Wary || mood == .Investigate || mood == .Search) && dist(x, z, s.mobs[k].x, s.mobs[k].z) < 15.0 {
+        if kin(s.mobs[k].kind, s.mobs[i].kind) && (mood == .Idle || mood == .Wary || mood == .Investigate || mood == .Search) && dist(x, z, s.mobs[k].x, s.mobs[k].z) < 15.0 {
             s.mobs[k].lx = lx
             s.mobs[k].lz = lz
             s.mobs[k].notice = maxf(s.mobs[k].notice, 0.7)
@@ -230,6 +229,7 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
             s.halt(i, dt)
             if s.mobs[i].t > 1.9 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.8 }
         }
+        .Flee => s.run_away(i, dt),
         .Dead => {}
     }
 }
@@ -514,6 +514,7 @@ pub fn Sim.hit_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, 
     // A dazed boar shows its soft side.
     let ac = if s.mobs[i].mood == .Dazed { 0u32 } else { b.armour }
     let d = dmg * soak(ac, pen) * (if crit { 1.75 } else { 1.0 })
+    let was = s.mobs[i].hp
     s.mobs[i].hp -= d
     s.mobs[i].flash = 1.0
     if d > b.hp * 0.16 || crit { s.mobs[i].flinch = 0.32; s.mobs[i].aim *= 0.35; if s.mobs[i].kind != FACTOR { s.mobs[i].burst = 0 } }
@@ -523,6 +524,9 @@ pub fn Sim.hit_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, 
     s.emit(if crit { .Crit } else { .HitMob }, q.x, q.z, d, yaw_of(dx, dz))
     if s.mobs[i].hp <= 0.0 { s.fell(i, dx, dz); return }
     let mood = s.mobs[i].mood
+    if mood == .Flee { return }
+    // Asked once, as the wound is taken, so nobody dithers.
+    if was >= b.hp * NERVE && s.mobs[i].hp < b.hp * NERVE && s.loses_nerve(i) { s.bolt(i); return }
     if mood != .Combat && mood != .Windup && mood != .Charge && mood != .Dazed {
         s.mobs[i].lx = s.me.x
         s.mobs[i].lz = s.me.z
@@ -565,6 +569,83 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
     if kind == FACTOR { b[n] = item(Q_CERT, 1); n += 1; b[n] = item(T_DUCAT, 2); n += 1; b[n] = item(B_POWDER, 2); n += 1; b[n] = s.worn_item(H_MORION); n += 1 }
     if s.rng.chance(0.55) { b[n] = s.roll_loot(if kind == FACTOR { 3 } else { 1 }); n += 1 }
     s.caches.push(Cache { kind: 5, x, z, yaw: s.mobs[i].yaw, items: move b, known: 0, search: 0.0, breed: i.to_u32() })
+}
+
+// ── running away ────────────────────────────────────────────────────────────────────────────────
+
+/// Below this share of its health an animal asks itself what the Company pays.
+pub const NERVE: f32 = 0.4
+
+/// Do these two look out for each other? Boars and macaques keep to their own.
+pub fn kin(a: u32, b: u32) -> bool { a == b || (a != MACAQUE && a != BOAR && b != MACAQUE && b != BOAR) }
+
+/// Badly hurt with nobody beside it, most of the staff would rather not. Bailiffs and the Factor always stay.
+priv fn Sim.loses_nerve(mut s: Sim, i: u64) -> bool {
+    let kind = s.mobs[i].kind
+    if kind == BOAR || kind == FACTOR { return false }
+    for k in 0..s.mobs.len() {
+        if k != i && s.mobs[k].mood == .Combat && kin(kind, s.mobs[k].kind) && dist(s.mobs[i].x, s.mobs[i].z, s.mobs[k].x, s.mobs[k].z) < 9.0 { return false }
+    }
+    s.rng.chance(if kind == AUDITOR { 0.5 } else { 0.75 })
+}
+
+/// Break off and run: to colleagues who have not joined in, if there are any that way, or else just away.
+pub fn Sim.bolt(mut s: Sim, i: u64) {
+    let x = s.mobs[i].x
+    let z = s.mobs[i].z
+    let kind = s.mobs[i].kind
+    s.mobs[i].lx = s.me.x
+    s.mobs[i].lz = s.me.z
+    s.turn_mood(i, .Flee)
+    s.mobs[i].aim = 0.0
+    s.mobs[i].burst = 0
+    s.mobs[i].hop = 1.0
+    s.emit(.Panic, x, z, kind.to_f32(), 0.0)
+    let away = yaw_of(x - s.me.x, z - s.me.z)
+    let best: f32 = 48.0
+    let who: i64 = -1
+    for k in 0..s.mobs.len() {
+        let mood = s.mobs[k].mood
+        if k == i || !(mood == .Idle || mood == .Wary || mood == .Investigate || mood == .Search) || !kin(kind, s.mobs[k].kind) { continue }
+        let d = dist(x, z, s.mobs[k].x, s.mobs[k].z)
+        // Not past the dodo it is running from.
+        if d < best && wrap_pi(yaw_of(s.mobs[k].x - x, s.mobs[k].z - z) - away).abs() < 1.7 { best = d; who = k.to_i64() }
+    }
+    if who >= 0 { let hx = s.mobs[who.to_u64()].x; let hz = s.mobs[who.to_u64()].z; s.head_for(i, hx, hz) } else {
+        for far in [15.0f32, 10.0, 6.0] { if !s.mobs[i].going { s.flee(i, s.me.x, s.me.z, far) } }
+        s.mobs[i].t = 0.0
+    }
+    if !s.mobs[i].going { s.turn_mood(i, .Combat); return }
+    // Whatever was in its pockets is now on the ground.
+    let b = bag(8)
+    b[0] = item(CASH, 6 + s.rng.pick(18).to_u32())
+    s.caches.push(Cache { kind: 7, x, z, yaw: s.mobs[i].yaw, items: move b, known: 8, search: 0.0, breed: 0 })
+}
+
+pub fn Sim.run_away(mut s: Sim, i: u64, dt: f32) {
+    let b = breed(s.mobs[i].kind)
+    s.lower(i, dt)
+    let x = s.mobs[i].x
+    let z = s.mobs[i].z
+    let there = !s.mobs[i].going || s.travel(i, b.run * 1.25, dt)
+    let near = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+    // Cornered: nothing left but to turn round.
+    if near < 2.6 && s.mobs[i].t > 0.6 && dist(x, z, s.mobs[i].x, s.mobs[i].z) < b.run * dt * 0.2 { s.mobs[i].notice = 1.0; s.turn_mood(i, .Combat); return }
+    for k in 0..s.mobs.len() {
+        let mood = s.mobs[k].mood
+        if k != i && kin(s.mobs[i].kind, s.mobs[k].kind) && (mood == .Idle || mood == .Wary || mood == .Investigate || mood == .Search) && dist(s.mobs[i].x, s.mobs[i].z, s.mobs[k].x, s.mobs[k].z) < 7.0 {
+            // Found somebody. They hear all about it, and it feels braver.
+            s.alarm(i)
+            return
+        }
+    }
+    if there || s.mobs[i].t > 16.0 {
+        s.mobs[i].going = false
+        s.halt(i, dt)
+        s.face(i, s.mobs[i].lx, s.mobs[i].lz, 4.0, dt)
+        // Out of breath and out of sight. If the dodo turns up again, so does its nerve.
+        if s.mobs[i].sees { s.alarm(i) } else if s.mobs[i].t > 20.0 { s.give_up(i) }
+    }
 }
 
 // ── rounds in flight ────────────────────────────────────────────────────────────────────────────
