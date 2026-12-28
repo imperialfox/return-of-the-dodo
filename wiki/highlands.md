@@ -13,9 +13,9 @@ Pick the Cane Coast or the Ebony Highlands at the hatch before you go up. In the
 
 You cannot swim, so there are three ways over:
 
-- **The road bridge**, in the middle. The short way, and two clerks and an auditor always watch its east end.
+- **The road bridge**, in the middle. The short way, and a clerk and an auditor always watch its east end.
 - **The north bridge**, just below the lake. Out of the way, with macaques often close by.
-- **The Ford**, in the south, where the river is thin enough to wade. It also loses a Tracker. Sometimes two clerks.
+- **The Ford**, in the south, where the river is thin enough to wade. It also loses a Tracker. A clerk is often near.
 
 You cannot fall off the edge of the plateau.
 
