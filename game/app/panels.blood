@@ -19,6 +19,7 @@ pub fn App.panels(mut a: App) {
         .Pause => a.pause_panel()
         .Settings => a.settings_panel()
         .Help => a.help_panel()
+        .Keys => a.keys_panel()
         _ => {}
     }
     // Help waits for the reader; anything said meanwhile is kept until it closes.
@@ -34,7 +35,7 @@ pub fn App.panels(mut a: App) {
 }
 
 /// A titled panel, centred, no larger than asked. Returns the space inside.
-priv fn App.sheet(mut a: App, title: str, w: f32, h: f32, purse: bool) -> Box {
+pub fn App.sheet(mut a: App, title: str, w: f32, h: f32, purse: bool) -> Box {
     let bw = sim.minf(w, a.ui.w - a.ui.l - a.ui.r - 20.0)
     let bh = sim.minf(h, a.ui.h - a.ui.t - a.ui.b - 16.0)
     let x = a.ui.l + (a.ui.w - a.ui.l - a.ui.r - bw) * 0.5
@@ -716,7 +717,10 @@ priv fn App.settings_panel(mut a: App) {
     a.set.assist = a.ui.slider(704, rect(b.x, b.y + 4.0 * rh, b.w, rh - 3.0), "Aim assist (controller and touch)", a.set.assist)
     a.set.size = a.ui.slider(705, rect(b.x, b.y + 5.0 * rh, b.w, rh - 3.0), "Interface size", a.set.size)
     a.set.quality = a.ui.choice(706, rect(b.x, b.y + 6.0 * rh, b.w, rh - 3.0), "Picture quality", ["Automatic", "High", "Low"], a.set.quality)
-    a.set.lefty = a.ui.choice(707, rect(b.x, b.y + 7.0 * rh, b.w, rh - 3.0), "Touch layout", ["Right-handed", "Left-handed"], if a.set.lefty { 1 } else { 0 }) == 1
+    // Whichever suits the device in hand: a thumb has no keys, and a keyboard has no thumbs.
+    let last = rect(b.x, b.y + 7.0 * rh, b.w, rh - 3.0)
+    if a.ui.dev != .Touch { if a.ui.choice(708, last, if a.ui.dev == .Pad { "Buttons" } else { "Keys" }, ["Change", "Change "], 0) == 1 { a.open(.Keys) } }
+    else { a.set.lefty = a.ui.choice(707, rect(b.x, b.y + 7.0 * rh, b.w, rh - 3.0), "Touch layout", ["Right-handed", "Left-handed"], if a.set.lefty { 1 } else { 0 }) == 1 }
     if was != a.set.quality { a.asks |= 32 }
 }
 
@@ -727,17 +731,17 @@ priv fn App.help_panel(mut a: App) {
     let touch = d == .Touch
     let pad = d == .Pad
     let rows: [(str, str); 11] = [
-        ("Move", if touch { "Left thumb. Push further to run" } else if pad { "Left stick. Click it to run" } else { "W A S D. Shift to run" }),
-        ("Aim and shoot", if touch { "Right thumb. Past the red ring fires" } else if pad { "Right stick, LT to steady, RT to fire" } else { "Mouse. Right button steadies, left fires" }),
-        ("Dodge", if touch { "Double chevron" } else if pad { "B" } else { "Space" }),
-        ("Peck", if touch { "Beak button" } else if pad { "LB" } else { "V" }),
-        ("Reload, swap gun", if touch { "The buttons beside the aim stick" } else if pad { "X, Y" } else { "R, 1 and 2" }),
-        ("Change rounds", if touch { "Tap the gun card" } else if pad { "D-pad up" } else { "T" }),
-        ("Mend", if touch { "Cross button" } else if pad { "D-pad left" } else { "Q" }),
-        ("Throw", if touch { "Drag its button and let go, or tap. Arrows swap" } else if pad { "Hold RB, aim, let go. D-pad right swaps" } else { "Hold G, aim, let go. X swaps" }),
-        ("Creep", if touch { "Eye button" } else if pad { "Click right stick" } else { "C" }),
-        ("Search, use", if touch { "Gold hand button" } else if pad { "A" } else { "F" }),
-        ("Pockets, map", if touch { "Top right" } else if pad { "View, D-pad down" } else { "Tab, M" }),
+        ("Move", if touch { "Left thumb. Push further to run" } else if pad { "Left stick. ${a.button_for(10)} to run" } else { "${a.key_for(22)} ${a.key_for(0)} ${a.key_for(18)} ${a.key_for(3)}. ${a.key_for(K_SHIFT)} to run" }),
+        ("Aim and shoot", if touch { "Right thumb. Past the red ring fires" } else if pad { "Right stick, ${a.button_for(6)} to steady, ${a.button_for(7)} to fire" } else { "Mouse. Right button steadies, left fires" }),
+        ("Dodge", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
+        ("Peck", if touch { "Beak button" } else { a.hint(T_PECK) }),
+        ("Reload, swap gun", if touch { "The buttons beside the aim stick" } else if pad { "${a.hint(T_RELOAD)}, ${a.hint(T_SWAP)}" } else { "${a.hint(T_RELOAD)}, ${a.key_for(27)} and ${a.key_for(28)}" }),
+        ("Change rounds", if touch { "Tap the gun card" } else { a.hint(T_AMMO) }),
+        ("Mend", if touch { "Cross button" } else { a.hint(T_HEAL) }),
+        ("Throw", if touch { "Drag its button and let go, or tap. Arrows swap" } else { "Hold ${a.hint(T_TOSS)}, aim, let go. ${a.hint(T_POT)} swaps" }),
+        ("Creep", if touch { "Eye button" } else { a.hint(T_SNEAK) }),
+        ("Search, use", if touch { "Gold hand button" } else { a.hint(T_ACT) }),
+        ("Pockets, map", if touch { "Top right" } else { "${a.hint(T_BAG)}, ${a.hint(T_MAP)}" }),
     ]
     let rh: f32 = if small { 22.5 } else { 32.0 }
     let half = b.w * 0.56

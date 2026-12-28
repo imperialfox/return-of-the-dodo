@@ -56,4 +56,4 @@ Four things to improve twice each (workbench, stash, gizzard, nest), fifteen rec
 Chosen at the hatch each trip. Gentle: 0.6 of the damage, slower notice, exits marked. Fair. Harsh: 1.3 of the damage, quicker and steadier enemies.
 
 ## Not built yet
-More regions, more bosses, weather variety, key-locked rooms, rebinding, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
+More regions, more bosses, weather variety, key-locked rooms, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.

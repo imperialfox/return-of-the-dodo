@@ -1,0 +1,143 @@
+/// The player's own choice of keys and buttons.
+/// Everything past `Pad.read` asks for the usual key of an action. This turns the key really pressed into that one,
+/// so nothing else has to know that anything was changed.
+namespace app
+
+pub const ACTIONS: u64 = 18
+pub const ACTION_NAMES: [str; 18] = ["Up", "Left", "Down", "Right", "Run", "Dodge", "Creep", "Peck", "Reload", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map", "First gun", "Second gun"]
+/// W A S D, Shift, Space, C, V, R, T, Q, G, X, F, Tab, M, 1, 2.
+pub const HOME_KEYS: [u32; 18] = [22, 0, 18, 3, 40, 36, 2, 21, 17, 19, 16, 6, 23, 5, 37, 12, 27, 28]
+
+pub const BUTTON_ACTIONS: u64 = 15
+pub const BUTTON_NAMES: [str; 15] = ["Steady", "Fire", "Run", "Dodge", "Creep", "Peck", "Reload", "Swap gun", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map"]
+pub const HOME_BUTTONS: [u32; 15] = [6, 7, 10, 1, 11, 4, 2, 3, 12, 14, 5, 15, 0, 8, 13]
+
+pub fn home_keys() -> Vec<u32> { let v: Vec<u32> = []; for k in HOME_KEYS { v.push(k) }; move v }
+pub fn home_buttons() -> Vec<u32> { let v: Vec<u32> = []; for k in HOME_BUTTONS { v.push(k) }; move v }
+
+/// Escape, Enter, Backspace and the arrows always work the menus, so nobody can lock themselves out.
+/// Ctrl is left out because the browser takes Ctrl with a letter for itself: running and reloading would reload the page.
+pub fn free_key(k: u32) -> bool { k < 57 && k != K_ESC && k != K_ENTER && k != K_BACK && k != K_CTRL && !(k >= K_UP && k <= K_RIGHT) }
+/// Menu opens the pause panel whatever happens. Button 16 is the maker's own.
+pub fn free_button(b: u32) -> bool { b < 16 && b != 9 }
+
+/// Stored lists are only trusted when they are whole: right length, allowed keys, none twice.
+priv fn whole(v: [u32], n: u64, pads: bool) -> bool {
+    if v.len() != n { return false }
+    let seen: u64 = 0
+    for k in v {
+        if pads && !free_button(k) || !pads && !free_key(k) || (seen >> k) & 1 == 1 { return false }
+        seen |= 1u64 << k
+    }
+    true
+}
+
+pub fn Settings.mend(mut s: Settings) {
+    if !whole(s.keys, ACTIONS, false) { s.keys = home_keys() }
+    if !whole(s.buttons, BUTTON_ACTIONS, true) { s.buttons = home_buttons() }
+}
+
+/// What was pressed, as the usual keys. A second key for the same thing, such as E, still works until it is given another job.
+pub fn translate(raw: u64, now: [u32], home: [u32]) -> u64 {
+    let out = raw
+    for k in home { out &= ~(1u64 << k) }
+    for k in now { out &= ~(1u64 << k) }
+    for i in 0..now.len() { if (raw >> now[i]) & 1 == 1 { out |= 1u64 << home[i] } }
+    out
+}
+
+/// Give action `i` the key `k`. If another action has it, the two trade, so no action is ever left without one.
+pub fn rebind(mut v: Vec<u32>, i: u64, k: u32) {
+    let old = v[i]
+    for j in 0..v.len() { if v[j] == k { v[j] = old } }
+    v[i] = k
+}
+
+priv const MARKS: [str; 10] = [",", ".", "/", ";", "'", "[", "]", "-", "=", "`"]
+priv const LETTERS: str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+pub fn key_name(k: u32) -> str {
+    if k < 26 { return LETTERS[k.to_u64()..k.to_u64() + 1].clone() }
+    if k < 36 { let n = k - 26; return "$n" }
+    if k >= 47 && k < 57 { return MARKS[(k - 47).to_u64()].clone() }
+    match k { K_SPACE => "Space", K_TAB => "Tab", K_SHIFT => "Shift", K_ESC => "Esc", K_ENTER => "Enter", _ => "?" }
+}
+
+pub fn button_name(b: u32) -> str {
+    match b { 0 => "A", 1 => "B", 2 => "X", 3 => "Y", 4 => "LB", 5 => "RB", 6 => "LT", 7 => "RT", 8 => "View", 9 => "Menu", 10 => "Left stick click", 11 => "Right stick click", 12 => "D-pad up", 13 => "D-pad down", 14 => "D-pad left", 15 => "D-pad right", _ => "?" }
+}
+
+/// What an action is on now, on the device in hand.
+pub fn App.key_for(a: App, home: u32) -> str {
+    for i in 0..ACTIONS { if HOME_KEYS[i] == home { return key_name(a.set.keys[i]) } }
+    key_name(home)
+}
+pub fn App.button_for(a: App, home: u32) -> str {
+    for i in 0..BUTTON_ACTIONS { if HOME_BUTTONS[i] == home { return button_name(a.set.buttons[i]) } }
+    button_name(home)
+}
+
+/// What to call a control on the device in hand.
+pub fn App.hint(a: App, what: u32) -> str {
+    if a.ui.dev == .Pad { return a.button_for(match what { T_ACT => 0u32, T_RELOAD => 2, T_SWAP => 3, T_DODGE => 1, T_HEAL => 14, T_PECK => 4, T_TOSS => 5, T_POT => 15, T_BAG => 8, T_MAP => 13, T_AMMO => 12, T_SNEAK => 11, _ => 9 }) }
+    if what == T_SWAP { return "${a.key_for(27)}/${a.key_for(28)}" }
+    a.key_for(match what { T_ACT => 5u32, T_RELOAD => 17, T_DODGE => K_SPACE, T_HEAL => 16, T_PECK => 21, T_TOSS => 6, T_POT => 23, T_BAG => K_TAB, T_MAP => 12, T_AMMO => 19, T_SNEAK => 2, _ => K_ESC })
+}
+
+/// While a row waits for its new key, the next press goes there and nowhere else.
+pub fn App.catch_key(mut a: App) {
+    let i = (a.catching - 1).to_u64()
+    let pads = a.catch_pad
+    let done = a.pad.raw_hits >> K_ESC & 1 == 1 || a.pad.raw_pad & ~a.pad.raw_was & (1 << 9) != 0 || a.ui.release && a.ui.dev != .Pad
+    if !done {
+        if pads {
+            let fresh = a.pad.raw_pad & ~a.pad.raw_was
+            for b in 0..16u32 { if !done && (fresh >> b) & 1 == 1 && free_button(b) { rebind(mut a.set.buttons, i, b); done = true } }
+        } else {
+            for k in 0..57u32 { if !done && (a.pad.raw_hits >> k) & 1 == 1 && free_key(k) { rebind(mut a.set.keys, i, k); done = true } }
+        }
+    }
+    if done { a.catching = 0; a.asks |= 2; a.ui.clicks.push(2) }
+    a.pad.spend()
+    a.ui.ok = false
+    a.ui.back = false
+    a.ui.alt = false
+    a.ui.extra = false
+    a.ui.page = 0
+    a.ui.nav_x = 0
+    a.ui.nav_y = 0
+    a.ui.press = false
+    a.ui.release = false
+}
+
+/// The list of actions, each with its key. Shows whichever of keyboard and controller is in hand.
+pub fn App.keys_panel(mut a: App) {
+    let small = a.ui.small
+    let pads = a.ui.dev == .Pad
+    let b = a.sheet(if pads { "Buttons" } else { "Keys" }, 860.0, 620.0, false)
+    let n = if pads { BUTTON_ACTIONS } else { ACTIONS }
+    let foot: f32 = if small { 42.0 } else { 50.0 }
+    let rows = (n + 1) / 2
+    let rh = sim.minf((b.h - foot - 10.0) / rows.to_f32(), 52.0)
+    let w = (b.w - 14.0) * 0.5
+    for i in 0..n {
+        let r = rect(b.x + (i / rows).to_f32() * (w + 14.0), b.y + (i % rows).to_f32() * rh, w, rh - 4.0)
+        let name = if pads { BUTTON_NAMES[i].clone() } else { ACTION_NAMES[i].clone() }
+        let waiting = a.catching == i.to_u32() + 1
+        let h = a.ui.spot(1100 + i.to_u32(), r)
+        a.ui.frame(r, CREAM, if h.hot { 0.09 } else { 0.03 }, 8.0, if waiting { GOLD } else { CREAM }, if waiting { 1.0 } else if h.hot { 0.5 } else { 0.1 }, 1.4)
+        a.ui.text(BODY, if small { 15.0 } else { 17.0 }, r.x + 12.0, r.y + r.h * 0.5, name, CREAM, 1.0, .Left)
+        if waiting { a.ui.text(HEAD, 15.0, r.x + r.w - 14.0, r.y + r.h * 0.5, if pads { "Press a button" } else { "Press a key" }, GOLD, 0.6 + 0.4 * (a.ui.time * 6.0).sin().abs(), .Right) } else {
+            let s = if pads { button_name(a.set.buttons[i]) } else { key_name(a.set.keys[i]) }
+            let kw = sim.maxf(a.ui.width(HEAD, 14.0, s) + 14.0, 24.0)
+            let _ = a.key_cap(r.x + r.w - 10.0 - kw, r.y + r.h * 0.5, s)
+        }
+        if h.click { a.catching = i.to_u32() + 1; a.catch_pad = pads; a.ui.clicks.push(2) }
+    }
+    let y = b.y + b.h - foot
+    a.ui.text(BODY, if small { 13.0 } else { 15.0 }, b.x + 4.0, y + foot * 0.5, if a.catching != 0 { if pads { "Menu leaves it as it was." } else { "Esc leaves it as it was." } } else { "Pick a row, then press what you want there. Two that clash trade places." }, DIM, 1.0, .Left)
+    if a.ui.button(1099, rect(b.x + b.w - 200.0, y, 200.0, foot), "As they were", INK2, true) {
+        if pads { a.set.buttons = home_buttons() } else { a.set.keys = home_keys() }
+        a.asks |= 2
+    }
+}

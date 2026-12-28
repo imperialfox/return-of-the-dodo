@@ -42,7 +42,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Many regions | One region | Not started | |
 | Attachments and customisation | Six gun parts in three places, seen on the gun | Tested | `tests/parts.cjs` on three devices; balance untuned |
 | Throwables | Powder, chilli cloud, burning rum, each drawn where it acts; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
-| Rebinding | | Not started | |
+| Rebinding | 18 keys and 15 controller buttons, changed from Settings | Tested | `tests/keys.cjs mouse`, `pad`; no real controller tried |
 | Photo mode | | Not planned | |
 
 ## Where it departs on purpose
