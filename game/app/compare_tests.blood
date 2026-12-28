@@ -1,0 +1,42 @@
+/// Comparing what is found with what is in use.
+namespace app
+
+test "a carbine beats the pistol, a bolt rifle is a trade, and the way back is the opposite" {
+    let defs = sim.item_table()
+    let (p, c, l) = (sim.loaded(sim.G_PISTOL, 1.0), sim.loaded(sim.G_CARB, 1.0), sim.loaded(sim.G_BOLT, 1.0))
+    assert verdict(c, measure(defs, c, p)) == 2
+    assert verdict(p, measure(defs, p, c)) == -1
+    assert verdict(l, measure(defs, l, p)) == 1
+    assert verdict(p, measure(defs, p, p)) == 0
+}
+
+test "less noise, less weight and a quicker reload are good news" {
+    let defs = sim.item_table()
+    let p = sim.loaded(sim.G_PISTOL, 1.0)
+    let quiet = measure(defs, p.with_part(sim.FIT_MUZZLE, sim.K_COB), p)
+    for r in quiet { if r.what == "Heard at" { assert r.good == 1 }; if r.what == "Weight" { assert r.good == -1 } }
+    for r in measure(defs, p.with_part(sim.FIT_WORKS, sim.K_SPRING), p) { if r.what == "Reload" { assert r.good == 1 } }
+}
+
+test "armour that is worn through loses to a sound piece of a lower class" {
+    let defs = sim.item_table()
+    let tin = sim.item(sim.V_TIN, 1)
+    tin.cond = 0.0
+    let cane = sim.item(sim.V_CANE, 1)
+    let plate = sim.item(sim.V_PLATE, 1)
+    assert verdict(plate, measure(defs, plate, tin)) == 2
+    assert verdict(tin, measure(defs, tin, cane)) == -1
+}
+
+test "rounds light up for their gun, and guns for their rounds, but never their own kind" {
+    let p = Peek.new()
+    p.light(sim.G_CARB)
+    p.turn()
+    assert p.goes(sim.A_HEAVY) && p.goes(sim.A_HEAVY_AP)
+    assert !p.goes(sim.A_LIGHT) && !p.goes(sim.G_BOLT) && !p.goes(sim.M_BAND)
+    p.light(sim.A_SHELL)
+    p.turn()
+    assert p.goes(sim.G_SHOT) && !p.goes(sim.A_SHELL)
+    p.turn()
+    assert !p.goes(sim.G_SHOT)
+}

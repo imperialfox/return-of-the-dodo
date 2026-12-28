@@ -22,12 +22,17 @@ You can wear two guns and swap between them. Each has a job, and none of them is
 | Long Sunday | 72 | one at a time, up to 0.9 a second | 5 | Heavy | 2.8 s | 46 m | 42 m | 4.4 kg | 1150 | Found |
 <!-- end -->
 
+## Which gun is better
+<!-- also: compare comparison versus stats difference upgrade stronger weaker green red numbers dps should i swap -->
+
+Point at a gun, or choose it, and it is set against the one in your hand: damage, damage a second with reloading counted, range, rounds, reload, how far off it is heard, condition and weight. Green is better and red is worse. The verdict on top goes by damage and range only, so a gun can be better and still wake the whole estate. Armour and bags are compared with what you wear, and the trader's goods with what you have.
+
 ## Rounds
 <!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo why cant i shoot no bullets click empty -->
 
 Light rounds fit the Ti-Kreol and the Triplicate. Shells fit The Dissent. Heavy rounds fit the Overseer and the Long Sunday. Press Change rounds to switch between plain and hard ones.
 
-In every menu a gun and the rounds it takes have the same colour behind them: yellow for light, red for shells, blue for heavy.
+In every menu a gun and the rounds it takes have the same colour behind them: yellow for light, red for shells, blue for heavy. Point at a gun, or choose it, and every pocket holding rounds for it lights up in that colour. Point at rounds and their guns light up.
 
 <!-- table: rounds -->
 | Rounds | What they are | Get through armour | Per pocket | Weight of 10 | Price of 10 | Where |
