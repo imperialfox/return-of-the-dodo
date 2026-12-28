@@ -1,7 +1,7 @@
 # Ways out
 <!-- also: exit extract extraction leave escape go home evacuate evac end finish trip return -->
 
-There are three ways home, and each asks for something different. All three are marked on the map.
+Both places have three ways home, and each asks for something different: noise, weight or money. All of them are marked on the map. These are the Cane Coast's; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way.
 
 ## The pirogue
 <!-- also: boat bell jetty ship sea ferry canoe -->
@@ -26,7 +26,7 @@ The wind turns after 8 minutes, and by 13 minutes the cyclone is ashore. From th
 ## If you die
 <!-- also: death died dead killed lose lost remains body corpse get back recover stuff extinct -->
 
-You drop everything you wear and carry, except what is in your gizzard. Your remains wait where you fell, marked with a skull on the map, and you have exactly one trip to fetch them. Die again on the way and they are gone. Your stash, your rupees and your errands are safe.
+You drop everything you wear and carry, except what is in your gizzard. Your remains wait where you fell, marked with a skull on the map, and you have exactly one trip back to that place to fetch them. They wait while you go to the other one, but die anywhere and they are gone. Your stash, your rupees and your errands are safe.
 
 ## Giving up
 <!-- also: quit abandon stop surrender -->

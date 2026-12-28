@@ -10,6 +10,14 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| On the playable page the keys could go dead for good, alone or in company, while the mouse still worked. Seen by Ivan on a Mac | The page shows the game in a frame. A click in it was claimed by the game, which also stopped the browser from moving the keyboard there, so once the page outside had the keys no click brought them back |
+| A mouse button let go over another page or a system menu stayed down | Only the release was listened for; now the next move of the mouse shows it |
+| A controller with a stick that never quite centres took the mouse and keys away | Any reading from it counted as use; now it has to change |
+| Pressing again while helping a friend up started over | Every press began the count anew |
+| A dodo that was down was still offered what it had been standing beside | Nothing looks round for a dodo on the ground |
+| A third player was told they were in charge, with a button that did nothing | Not being on the list of two counted as being first |
+| Looking for company again right after coming home from a shared raid never connected | The end of the last raid overwrote the new note, then took it down |
+| Closing Play together at once could leave the player on the others' list | The dodo was still being packed, and was put up afterwards |
 | In mist, auditors could shoot from up to 21 m, where the dodo cannot see them | Only the dodo's sight stopped at 12 m; theirs was just cut by a share |
 | Chilli turned the Chief Bailiff's stamp into a charge, and the red ring vanished | A sneeze cleared the number that says which of the two he is about to do |
 | On Gentle, every enemy showed a health bar a fifth empty before it was touched; on Harsh, first hits did not show. Half health and lost nerve came early or late to match | Health was compared with the ordinary amount, not with what that difficulty gives |

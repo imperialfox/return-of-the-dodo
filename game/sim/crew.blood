@@ -82,8 +82,11 @@ pub fn Sim.phase_of(s: Sim, i: u64) -> Phase { if i == s.at { s.phase } else { s
 /// Is this dodo still in the raid?
 pub fn Sim.live(s: Sim, i: u64) -> bool { s.phase_of(i) == .Raid }
 
-/// Is this dodo in the raid and on its feet?
-pub fn Sim.up(s: Sim, i: u64) -> bool { s.live(i) && (if i == s.at { s.down } else { s.seats[i].down }) <= 0.0 }
+/// Is this dodo on the ground, waiting for help?
+pub fn Sim.fallen(s: Sim, i: u64) -> bool { s.live(i) && (if i == s.at { s.down } else { s.seats[i].down }) > 0.0 }
+
+/// Is this dodo in the raid, on its feet, and is anybody there to move it?
+pub fn Sim.up(s: Sim, i: u64) -> bool { s.live(i) && !s.fallen(i) && !(i < s.away.len() && s.away[i]) }
 
 /// Is anybody still in it?
 pub fn Sim.any_live(s: Sim) -> bool {
@@ -183,6 +186,7 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64) {
     if crew.len() == 0 || crew.len() > CREW || home >= crew.len() { return }
     s.seats.clear()
     s.after.clear()
+    s.away.clear()
     s.at = 0
     s.home = 0
     // Everybody starts from the same generator, whatever this copy was doing before.
@@ -250,6 +254,7 @@ pub fn Sim.disband(mut s: Sim) {
     s.sit(s.home)
     s.seats.clear()
     s.after.clear()
+    s.away.clear()
     s.at = 0
     s.home = 0
     s.down = 0.0
@@ -284,6 +289,8 @@ pub fn Sim.go_down(mut s: Sim, cause: str) {
     s.lift = 0.0
     s.open = -1
     s.exit_t = 0.0
+    // Nothing looks round for a dodo on the ground, so what was in reach would stay on offer.
+    s.focus = .None
     s.tally.cause = cause.clone()
     for i in 0..s.seats.len() { if i != s.at { s.seats[i].notes.push("A friend is down. Help them up.") } }
 }
@@ -302,7 +309,7 @@ pub fn crawling(want: Intent) -> Intent {
 pub fn Sim.find_fallen(mut s: Sim) {
     let best = LIFT_R
     for i in 0..s.seats.len() {
-        if i == s.at || !s.live(i) || s.up(i) { continue }
+        if i == s.at || !s.fallen(i) { continue }
         let p = s.spot(i)
         let d = dist(s.me.x, s.me.z, p.x, p.z)
         if d < best && s.world.touches(s.me.x, s.me.z, p.x, p.z) { best = d; s.focus = .Friend; s.focus_i = i }
@@ -313,7 +320,7 @@ pub fn Sim.find_fallen(mut s: Sim) {
 pub fn Sim.lift_tick(mut s: Sim, dt: f32) {
     if s.lift <= 0.0 { return }
     let i = s.lift_who
-    if i >= s.seats.len() || i == s.at || !s.live(i) || s.up(i) || s.down > 0.0 || s.phase != .Raid { s.lift = 0.0; return }
+    if i >= s.seats.len() || i == s.at || !s.fallen(i) || s.down > 0.0 || s.phase != .Raid { s.lift = 0.0; return }
     let p = s.spot(i)
     if dist(s.me.x, s.me.z, p.x, p.z) > LIFT_R + 0.2 || s.me.dodge > 0.0 || s.me.cool > 0.0 || s.me.heal > 0.0 { s.lift = 0.0; return }
     s.lift += dt
@@ -331,7 +338,7 @@ pub fn Sim.down_tick(mut s: Sim, dt: f32) {
     let hope = false
     for i in 0..s.seats.len() { if s.up(i) { hope = true } }
     for i in 0..s.seats.len() {
-        if !s.live(i) || s.up(i) { continue }
+        if !s.fallen(i) { continue }
         s.sit(i)
         s.down = maxf(s.down - dt, 0.0)
         if s.down <= 0.0 || !hope { s.down = 0.0; let cause = s.tally.cause.clone(); s.die(cause) }

@@ -76,8 +76,9 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  party:
   await all[1].page.evaluate(() => 0);
   await all[0].page.keyboard.up('w');
   await all[2].page.keyboard.press('Escape'); await pass(6); await press(all[2], 604); await pass(3); await press(all[2], 604); await pass(150);
-  const lone = await agree(20, [all[0], all[1], all[3]]);
-  check((await read(all[2])).phase === 3 && lone.same > 3 && !lone.differs, 'one gives up and three carry on', lone);
+  // Their page may even be closed or asleep: nobody has to wait for somebody who is finished.
+  const lone = await agree(30, [all[0], all[1], all[3]]);
+  check((await read(all[2])).phase === 3 && lone.same > 4 && !lone.differs, 'one gives up and three carry on without a pause', lone);
   check(all.every((g) => !g.errors.length), 'no errors in any page', all.flatMap((g) => g.errors));
   await browser.close();
   console.log(bad ? `party: ${bad} FAILED` : 'party: all passed');

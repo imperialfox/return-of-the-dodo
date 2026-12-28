@@ -299,3 +299,12 @@ test "more dodos meet more staff and find more" {
     assert staff[1] * 10 > staff[0] * 15 && staff[1] < staff[0] * 3
     assert finds[1] * 10 > finds[0] * 13 && finds[1] < finds[0] * 3
 }
+
+test "a friend who has gone is no hope to a dodo on the ground" {
+    let s = quiet_pair()
+    s.away = [false, true]
+    assert !s.up(1) && s.live(1)
+    s.harm(500.0, "A test", 0.0, 0.0, true)
+    both(mut s, idle_intent(), idle_intent(), 1)
+    assert s.phase == .Lost
+}

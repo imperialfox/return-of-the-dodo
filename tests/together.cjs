@@ -31,6 +31,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  togeth
 
   await one.step(5); await two.step(5);
   const crew = [{ name: 'Raphus', profile: await one.page.evaluate(() => dodo.g.profile()) }, { name: 'Cucullatus the Second', profile: await two.page.evaluate(() => dodo.g.profile()) }];
+  // `node tests/together.cjs highlands` goes to the other place the leader can choose.
+  if (process.argv[2] === 'highlands') crew[0].profile = crew[0].profile.replace('"place":0', '"place":1');
   check(!(await two.page.evaluate((c) => dodo.g.setOut([5, 0], 1, [c, { name: 'x', profile: '{}' }]), crew[0])), 'a profile that makes no sense is refused');
   const began = [await one.page.evaluate((c) => dodo.g.setOut([5, 0], 0, c), crew), await two.page.evaluate((c) => dodo.g.setOut([5, 0], 1, c), crew)];
   check(began[0] && began[1], 'both set out', began);

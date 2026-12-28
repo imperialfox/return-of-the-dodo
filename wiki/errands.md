@@ -18,6 +18,8 @@ Madame Rale, a red rail, pins jobs to the board in the Nest. You start with two,
 | Paid in full | Bring the ledger from the mill office. It lists every egg. | 600 rupees, Overseer | Read the room |
 | Dead on paper | The Factor keeps your extinction certificate. Take it from him. | 900 rupees, Company frame pack | Paid in full |
 | The return | Escape five times. Let them update their museum. | 1500 rupees, Portrait of you | Dead on paper |
+| A better view | Reach the Old Nesting Ground in the highlands, and come home to tell it. | 240 rupees, 40 Heavy rounds | Read the room |
+| Radio silence | Get into the Signal Station and home again. Touch everything. | 700 rupees, Company plate | A better view |
 <!-- end -->
 
 ## Worth knowing

@@ -30,14 +30,17 @@ export class Post {
 
   /** Come in and be seen. */
   async open() {
-    const p = await squeeze(this.host.profile());
+    // The last raid is still being told to the others. Come in when that is done.
+    if (this.raid) { this.again = true; return; }
+    const turn = this.turn = (this.turn || 0) + 1, p = await squeeze(this.host.profile());
+    if (turn !== this.turn || this.raid) return;
     this.pro = p;
     this.note = { v: VERSION, b: this.build, n: this.host.name(), j: this.note?.j ?? Date.now(), p, h: stamp(p) };
     this.started = null;
     this.put(); this.tell();
   }
 
-  close() { if (this.raid) return; this.note = null; this.put(); }
+  close() { this.again = false; if (this.raid) return; this.turn = (this.turn || 0) + 1; this.note = null; this.put(); }
 
   /** Everyone waiting, the first to come first. That one is in charge. */
   waiting() {
@@ -50,7 +53,7 @@ export class Post {
     if (this.raid || !this.note) return;
     const all = this.waiting(), me = all.findIndex((q) => q.id === this.me);
     const odd = [...this.peers.values()].some((q) => q.note?.p && q.note.b !== this.build);
-    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : odd ? 3 : 1, me: Math.max(0, me), code: '', seats: all.map((q) => ({ name: String(q.n).slice(0, 40) })) });
+    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : me < 0 ? 5 : odd ? 3 : 1, me: me < 0 ? 9 : me, code: '', seats: all.map((q) => ({ name: String(q.n).slice(0, 40) })) });
   }
 
   look(peers) {
@@ -136,7 +139,9 @@ export class Post {
       for (const [seat, id] of r.who.entries()) {
         if (seat === r.home || r.left.has(seat)) continue;
         const q = this.peers.get(id);
-        if (!q) { r.lost ??= now; if (now - r.lost > GONE) { r.left.add(seat); g.left(seat); } } else r.lost = null;
+        // Gone from the page, or here but silent, as a phone in a pocket is. Or they have already gone on without us.
+        if (!q) { r.lost ??= now; } else r.lost = null;
+        if (r.lost ? now - r.lost > GONE : now - q.at > GONE || q.note?.t?.[0] === r.id && q.note.x?.includes(r.home)) { r.left.add(seat); g.left(seat); }
       }
       this.how = how;
     } else if (r.out === undefined) { r.out = r.from + this.queue.length; r.bye = now; }
@@ -149,9 +154,9 @@ export class Post {
     const words = this.queue.flatMap((t) => Array.from(t));
     // The profile stays up until the others have it: they cannot begin without it.
     const begun = r.who.every((id, seat) => seat === r.home || r.left.has(seat) || Array.isArray(this.peers.get(id)?.wants));
-    this.note = { v: VERSION, b: this.build, n: this.note.n, j: this.note.j, t: [r.id, r.from, words.length ? pack(words) : ''], a: r.next, ...(begun ? {} : { p: this.pro, h: this.note.h, go: this.note.go }), ...(r.out === undefined ? {} : { out: r.out }) };
+    this.note = { v: VERSION, b: this.build, n: this.note.n, j: this.note.j, t: [r.id, r.from, words.length ? pack(words) : ''], a: r.next, x: [...r.left], c: Math.floor(now / 1000), ...(begun ? {} : { p: this.pro, h: this.note.h, go: this.note.go }), ...(r.out === undefined ? {} : { out: r.out }) };
     // Home again: stay long enough for the last of it to be heard.
-    if (r.out !== undefined && (!this.queue.length && now - r.bye > 1000 || now - r.bye > GONE)) { this.raid = null; this.note = null; this.put(); }
+    if (r.out !== undefined && (!this.queue.length && now - r.bye > 1000 || now - r.bye > GONE)) { this.raid = null; this.note = null; this.put(); if (this.again) { this.again = false; this.open(); } }
   }
 
   /** How fast this copy should run, 1 being normal. */

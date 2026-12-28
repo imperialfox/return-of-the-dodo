@@ -65,7 +65,7 @@ export class Wire {
   }
 
   tell(state, m) {
-    this.lobby = { state, me: Math.max(0, m?.me ?? 0), code: this.code ?? '', seats: (m?.seats ?? []).map((name) => ({ name: String(name).slice(0, 40) })) };
+    this.lobby = { state, me: m && m.me < 0 || state === 5 ? 9 : m?.me ?? 0, code: this.code ?? '', seats: (m?.seats ?? []).map((name) => ({ name: String(name).slice(0, 40) })) };
     if (this.wanted && !this.raid) this.host.show(this.lobby);
   }
 

@@ -31,7 +31,7 @@ pub fn App.share(mut a: App, want: sim.Intent) -> bool {
     let some: Vec<sim.Order> = []
     while a.orders.len() > 0 && some.len() < sim.ORDERS { let .Some(o) = a.orders.try_remove(0) else { break }; some.push(o) }
     let tick = a.sim.ticks
-    let words = a.party[0].play(mut a.sim, sim.Turn { want, orders: move some })
+    let words = a.party[0].play(mut a.sim, sim.Turn { away: false, want, orders: move some })
     if a.news.len() == 0 { a.news_from = tick }
     for w in words { a.news.push(w) }
     // What this player did is heard at once. Everything else waits until it is certain.
@@ -109,6 +109,8 @@ pub fn App.lean(mut a: App) -> Vec<f32> {
 /// And exactly back again after drawing, since the rules carry on from there.
 pub fn App.unlean(mut a: App, was: [f32]) {
     let crew = a.sim.seats.len()
+    // A button pressed while drawing can end the raid.
+    if was.len() != 5 * (crew + a.sim.mobs.len()) { return }
     for i in 0..was.len() / 5 {
         let (x, z, px, pz, yaw) = (was[i * 5], was[i * 5 + 1], was[i * 5 + 2], was[i * 5 + 3], was[i * 5 + 4])
         if i < crew { a.sim.seats[i].me.x = x; a.sim.seats[i].me.z = z; a.sim.seats[i].me.px = px; a.sim.seats[i].me.pz = pz; a.sim.seats[i].me.yaw = yaw }

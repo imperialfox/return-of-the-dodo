@@ -1,7 +1,7 @@
 # Places
 <!-- also: map location locations where area zone region island -->
 
-This is the Cane Coast. North is up on the map, the sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
+The hatch leads to two places. This page is the Cane Coast; the other is [the Ebony Highlands](highlands.md). North is up on the map, the sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
 
 ## Reading the map
 <!-- also: where am i lost find my way arrow marker marked navigate direction -->

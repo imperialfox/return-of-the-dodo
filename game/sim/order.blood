@@ -44,9 +44,14 @@ pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
 }
 
 /// One dodo's tick: what they hold down, and what they asked for.
-pub struct Turn { pub want: Intent, pub orders: Vec<Order> }
+pub struct Turn {
+    /// Nobody was there to take it. Never sent: each copy works it out.
+    pub away: bool
+    pub want: Intent
+    pub orders: Vec<Order>
+}
 
-pub fn quiet_turn() -> Turn { Turn { want: idle_intent(), orders: [] } }
+pub fn quiet_turn() -> Turn { Turn { away: false, want: idle_intent(), orders: [] } }
 
 /// More orders than this in one tick wait for the next.
 pub const ORDERS: u64 = 7
@@ -63,7 +68,7 @@ pub fn Turn.still(t: Turn) -> Turn {
     w.ammo = false
     w.pot = false
     w.slot = -1
-    Turn { want: w, orders: [] }
+    Turn { away: false, want: w, orders: [] }
 }
 
 priv fn bit(on: bool, n: u32) -> u32 { if on { 1u32 << n } else { 0 } }
@@ -136,5 +141,5 @@ priv fn unpack_one(words: [u32], at: u64) -> Option<Turn> {
         if d >= DEEDS.len() || a >= AREAS.len() || b >= AREAS.len() { return .None }
         orders.push(Order { deed: DEEDS[d], a: AREAS[a], i: ((o >> 10) & 255).to_u64(), b: AREAS[b], j: ((o >> 18) & 255).to_u64() })
     }
-    .Some(Turn { want: w, orders: move orders })
+    .Some(Turn { away: false, want: w, orders: move orders })
 }
