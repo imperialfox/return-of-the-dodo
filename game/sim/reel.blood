@@ -14,6 +14,8 @@ pub struct Still {
     pub focus: Focus, pub focus_i: u64, pub open: i32, pub boat: f32, pub paid: bool, pub exit: i32, pub exit_t: f32,
     pub tally: Tally, pub visited: Vec<bool>, pub doors: u32, pub last_zone: i32,
     pub pots: Vec<Pot>, pub patches: Vec<Patch>, pub pot: u32, pub toss: f32, pub toss_was: bool, pub toss_x: f32, pub toss_z: f32, pub foe_pot: f32, pub scents: Vec<Scent>,
+    // May be missing, so that recordings made before it can still be read.
+    pub endless: Option<bool>,
 }
 
 pub fn Sim.still_text(s: Sim) -> str {
@@ -23,6 +25,7 @@ pub fn Sim.still_text(s: Sim) -> str {
         focus: s.focus, focus_i: s.focus_i, open: s.open, boat: s.boat, paid: s.paid, exit: s.exit, exit_t: s.exit_t,
         tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, last_zone: s.last_zone,
         pots: s.pots.clone(), patches: s.patches.clone(), pot: s.pot, toss: s.toss, toss_was: s.toss_was, toss_x: s.toss_x, toss_z: s.toss_z, foe_pot: s.foe_pot, scents: s.scents.clone(),
+        endless: .Some(s.endless),
     })
 }
 
@@ -42,6 +45,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     s.phase = got.phase
     s.ticks = got.ticks
     s.god = got.god
+    s.endless = got.god && got.endless is .Some(true)
     s.me = got.me.clone()
     s.mobs = got.mobs.clone()
     s.shots = got.shots.clone()

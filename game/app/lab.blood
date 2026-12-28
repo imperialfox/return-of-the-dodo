@@ -158,7 +158,9 @@ priv fn App.lab_travel(mut a: App, b: Box) {
 
 /// Back indoors, with a room as it was at first.
 priv fn App.leave_lab_for_room(mut a: App) {
+    let endless = a.sim.endless
     a.sim = sim.Sim.test_room(a.next_seed ^ (a.ticks + 1))
+    a.sim.set_endless(endless)
     a.settle(.Play)
     a.pad.face = sim.PI
 }
@@ -173,6 +175,9 @@ pub fn App.lab_panel(mut a: App) {
     let tw: f32 = if small { 150.0 } else { 190.0 }
     let th: f32 = if small { 34.0 } else { 44.0 }
     if a.ui.button(3130, rect(b.x + b.w - tw - 44.0, b.y - th - (if small { 4.0 } else { 7.0 }), tw, th), if a.tab == 1 { "Items and enemies" } else { "Places and time" }, GOLD, true) { a.tab = 1 - a.tab; a.ui.focus = 0; return }
+    let aw: f32 = if small { 172.0 } else { 220.0 }
+    let endless = a.sim.endless
+    if a.ui.button(3131, rect(b.x + b.w - tw - aw - 52.0, b.y - th - (if small { 4.0 } else { 7.0 }), aw, th), if endless { "Unlimited ammo: on" } else { "Unlimited ammo: off" }, if endless { GOLD } else { INK2 }, true) { a.sim.set_endless(!endless); a.toasts.clear() }
     if a.tab == 1 { a.lab_travel(b); a.hear(); return }
     let gap: f32 = 5.0
     let row: f32 = if small { 42.0 } else { 50.0 }

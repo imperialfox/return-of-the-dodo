@@ -159,9 +159,9 @@ priv fn App.gun_card(mut a: App) {
     let lw = a.ui.width(HEAD, size, "$load")
     let nx = x + w - (if small { 62.0 } else { 88.0 })
     a.ui.text(HEAD, size, nx, y + h * 0.42, "$load", if low { RED } else { CREAM }, 1.0, .Right)
-    a.ui.text(HEAD, size * 0.5, nx + 6.0, y + h * 0.48, "/ $spare", if spare == 0 { RED } else { DIM }, 1.0, .Left)
+    if !a.sim.endless { a.ui.text(HEAD, size * 0.5, nx + 6.0, y + h * 0.48, "/ $spare", if spare == 0 { RED } else { DIM }, 1.0, .Left) }
     let hard = it.round == sim.A_LIGHT_AP || it.round == sim.A_HEAVY_AP
-    let kind = if it.round == sim.A_SHELL { "shells" } else if hard { "hard rounds" } else { "rounds" }
+    let kind = if a.sim.endless { "unlimited" } else if it.round == sim.A_SHELL { "shells" } else if hard { "hard rounds" } else { "rounds" }
     a.ui.text(BODY, if small { 11.0 } else { 14.0 }, x + w - 12.0, y + h - (if small { 9.0 } else { 14.0 }), kind, if hard { SKY } else { DIM }, 1.0, .Right)
     if a.other_rounds(it) {
         let ky = y - 15.0

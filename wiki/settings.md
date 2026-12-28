@@ -60,8 +60,8 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 - The game does not pause for anyone in a shared trip.
 
 ## The test room
-<!-- also: practice god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather -->
+<!-- also: practice god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->
 
-Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss or a Tracker, sets the weather and the light, and slows time down or stops it. Nothing leaves with you, and your real game waits untouched.
+Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss or a Tracker, sets the weather and the light, and slows time down or stops it. The switch "Unlimited ammo" at the top of the menu keeps every gun full: no reloading, no wear. Nothing leaves with you, and your real game waits untouched.
 
 See also: [Controls](controls.md), [First trip](first-trip.md)
