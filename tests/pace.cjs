@@ -1,26 +1,61 @@
-// The quality ladder, fed made-up screens: how long each picture takes at each rung, shown on the next refresh. node tests/pace.cjs
+// The quality ladder and the practice drawing. The ladder is fed made-up screens: how long each picture takes at each rung, shown on the next refresh. node tests/pace.cjs
 const { open } = require('./driver.cjs');
 (async () => {
   const g = await open(); let bad = 0; await g.step(2);
-  const run = (cost, hz, windows = 30) => g.page.evaluate(([cost, hz, windows]) => {
-    const d = window.dodo, tick = 1000 / hz; d.state[4] = 0; d.quick = hz > 60 ? 9 : 0; d.obey(32);
-    const seen = [];
-    for (let i = 0; i < windows * 75; i++) {
-      const c = cost[d.rung] * (0.94 + 0.12 * ((i * 7) % 10) / 10); // pictures vary a little
-      d.pace(Math.max(1, Math.ceil(c / tick)) * tick / 1000);
-      if (seen[seen.length - 1] !== d.rung) seen.push(d.rung);
+  // `cost` is the milliseconds a picture takes at each rung, or a function of rung and seconds; `extra` may add to a picture, and say how much was our own work.
+  const run = (cost, hz, seconds = 60, extra = '() => [0, 0]', drift = false) => g.page.evaluate(([cost, hz, seconds, extra, drift]) => {
+    const d = window.dodo, tick = 1000 / hz, more = eval(extra), of = typeof cost === 'string' ? eval(cost) : (r) => cost[r];
+    d.state[4] = 0; d.quick = hz > 60 ? 9 : 0; d.obey(32);
+    const seen = [0], when = [0], spent = [];
+    for (let i = 0, t = 0; t < seconds; i++) {
+      const [add, ours] = more(i, d.rung), c = of(d.rung, t) * (0.94 + 0.12 * ((i * 7) % 10) / 10) + add; // pictures vary a little
+      const dt = (drift ? Math.max(tick, c) : Math.max(1, Math.ceil(c / tick)) * tick) / 1000; t += dt; // Safari does not wait for the next refresh
+      d.pace(dt, ours);
+      if (t > seconds / 2) spent[d.rung] = (spent[d.rung] || 0) + dt;
+      if (seen[seen.length - 1] !== d.rung) { seen.push(d.rung); when.push(Math.round(t)); }
     }
-    return { rung: d.rung, seen };
-  }, [cost, hz, windows]);
-  const is = async (name, cost, hz, want) => { const r = await run(cost, hz), ok = r.rung === want; if (!ok) bad++; console.log(ok ? 'pass ' : 'FAIL ', `pace: ${name}`, `(settles at ${r.rung}, by way of ${r.seen})`); };
-  await is('a quick card on a 60 screen keeps the best picture', [6, 5, 4, 4, 3, 2], 60, 0);
-  await is('a quick card on a 120 screen keeps the best picture', [6, 5, 4, 4, 3, 2], 120, 0);
-  await is('just missing 120 costs one step', [8.6, 6.6, 5, 5, 3, 2], 120, 1);
-  await is('120 out of reach gives the picture back', [15, 14, 13, 13, 12, 11], 120, 0);
-  await is('a slow card on a 60 screen goes as far as it must', [40, 33, 26, 22, 15, 10], 60, 4);
-  await is('a slow card on a 120 screen still gets its 60', [40, 33, 26, 22, 15, 10], 120, 4);
-  await is('a phone held to 30 keeps the best picture it can', [33, 33, 33, 33, 33, 33], 30, 0);
-  await is('a 144 screen counts as fast', [8, 6.5, 5, 5, 3, 2], 144, 1);
+    let rung = 0; spent.forEach((v, k) => { if (v > (spent[rung] || 0)) rung = k; });
+    return { rung, seen, when, end: d.rung }; // rung: where it spent most of the second half
+  }, [typeof cost === 'function' ? String(cost) : cost, hz, seconds, String(extra), drift]);
+  const check = (ok, name, r) => { if (!ok) bad++; console.log(ok ? 'pass ' : 'FAIL ', `pace: ${name}`, `(settles at ${r.rung}, by way of ${r.seen} at ${r.when} s)`); };
+  const is = async (name, cost, hz, want) => { const r = await run(cost, hz); check(r.rung === want, name, r); };
+  const quick = [6, 5.5, 5, 4.5, 4, 4, 3, 2], heavy = [40, 36, 33, 29, 26, 22, 15, 10];
+  await is('a quick card on a 60 screen keeps the best picture', quick, 60, 0);
+  await is('a quick card on a 120 screen keeps the best picture', quick, 120, 0);
+  await is('just missing 120 costs one step', [8.6, 7.5, 6.6, 5.8, 5, 5, 3, 2], 120, 1);
+  await is('120 out of reach gives the picture back', [15, 14.5, 14, 13.5, 13, 13, 12, 11], 120, 0);
+  await is('a slow card on a 60 screen goes as far as it must', heavy, 60, 6);
+  await is('a slow card on a 120 screen still gets its 60', heavy, 120, 6);
+  await is('a phone held to 30 keeps the best picture it can', Array(8).fill(33), 30, 0);
+  await is('a 144 screen counts as fast', [8, 6.4, 6, 5.5, 5, 5, 3, 2], 144, 1);
+  let r = await run((k, t) => (t > 10 && t < 20 ? [40, 36, 33, 29, 26, 22, 15, 10][k] : 6), 60, 120);
+  check(Math.max(...r.seen) === 6 && r.end === 0, 'after a heavy stretch the full picture comes back', r);
+  const safari = [26, 23, 20.5, 18.5, 16, 15, 13, 11];
+  r = await run(safari, 60, 60, undefined, true);
+  check(r.rung === 4, 'Safari on the Mac, as recorded, gets its 60', r);
+  r = await run((k, t) => (t < 8 ? 30 : [26, 23, 20.5, 18.5, 16, 15, 13, 11][k]), 60, 120, undefined, true);
+  check(r.rung === 4, 'a wrong first impression, made while loading, is put right', r);
+  r = await run([20, 18, 15, 13, 11, 11, 9, 8], 60, 600);
+  check(r.rung === 2 && r.when.length < 30 && r.when.filter((t) => t > 300).length <= 8, 'tries at sharper that fail grow rare', r);
+  r = await run(quick, 60, 60, (i, k) => [k === 0 && i % 6 === 0 ? 20 : 0, 2]);
+  check(r.rung === 1 && Math.max(...r.seen) === 1, 'a few late pictures cost one small step', r);
+  r = await run(quick, 60, 60, (i) => [i % 6 === 0 ? 20 : 0, 2]);
+  check(Math.max(...r.seen) <= 2, 'late pictures that softening cannot cure never soften it visibly', r);
+  r = await run(quick, 60, 60, (i) => (i % 6 === 0 ? [20, 20] : [0, 2]));
+  check(r.seen.length === 1, 'late pictures of our own making soften nothing', r);
+
+  // The practice drawing: everything the card holds, with every effect, before anyone sees a picture.
+  const drawn = await g.page.evaluate(() => {
+    const r = window.dodo.r, gl = r.gl, models = new Set(), used = new Set(), use = r.use, bind = gl.bindVertexArray, was = [r.quality, r.scale];
+    gl.getError();
+    r.use = function (n) { used.add(n); return use.call(this, n); };
+    gl.bindVertexArray = function (v) { models.add(v); return bind.call(this, v); };
+    const t = performance.now(); r.rehearse(); const ms = Math.round(performance.now() - t);
+    delete r.use; delete gl.bindVertexArray;
+    return { missed: [...r.meshes].filter(([, m]) => !models.has(m.vao)).map(([id]) => id), unused: Object.keys(r.prog).filter((n) => !used.has(n)), error: gl.getError(), kept: r.quality === was[0] && r.scale === was[1], total: r.meshes.size, ms };
+  });
+  const ok = !drawn.missed.length && drawn.unused.join() === 'icon' && !drawn.error && drawn.kept; // the icons have been drawn by then
+  if (!ok) bad++; console.log(ok ? 'pass ' : 'FAIL ', 'rehearse: every model and effect is drawn once while loading', JSON.stringify(drawn));
   if (g.errors.length) { bad++; console.log('FAIL  pace: page errors', g.errors); }
   console.log(bad ? `pace: ${bad} failed` : 'pace: all passed'); await g.browser.close(); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(String(e.stack || e).slice(0, 500)); process.exit(1); });

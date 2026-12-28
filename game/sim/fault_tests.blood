@@ -658,3 +658,62 @@ test "a position far off the map does not stop the clock" {
     assert !s.world.dry(0.0, 0.0, 1.0e30, 1.0e30, 0.1) && !s.world.dry(0.0, 0.0, 1.0e6, 0.0, 0.1)
     assert !s.world.clear_walk(s.me.x, s.me.z, 1.0e30, 1.0e30, 0.36)
 }
+
+test "going back to a save leaves nothing behind of what came after it" {
+    for place in [0u32, HIGH] {
+        let s = Sim.new(4)
+        s.pro.place = place
+        s.deploy(4)
+        s.pro.pack[6] = item(B_POWDER, 3)
+        if place == HIGH { let far = s.spot(0); s.add_mob(TRACKER, far.x, far.z, far.x, far.z, 1.0, 0) }
+        let w = idle_intent()
+        for _i in 0..120u64 { s.tick(w) }
+        let kept = s.save_text()
+        // On a while, to where a tin is in the air, a wing is raised, a trail is laid and somebody is waiting at a way home.
+        w.mx = 0.7
+        w.mz = 0.4
+        for t in 0..400u64 { w.toss = t % 90 < 60; s.me.hp = 90.0; s.tick(w) }
+        let out = s.world.exits[0]
+        s.me.x = out.x
+        s.me.z = out.z
+        w = idle_intent()
+        w.toss = true
+        for _i in 0..60u64 { s.me.hp = 90.0; s.tick(w) }
+        assert place != HIGH || s.scents.len() > 0
+        s.load_text(kept) catch { _ => assert false }
+        let q = Sim.new(4)
+        q.load_text(kept) catch { _ => assert false }
+        q.ticks = s.ticks
+        assert s.still_text() == q.still_text()
+    }
+}
+
+test "news of one dodo can be a long way ahead of another's" {
+    // Several who drop out and come back at once each start two seconds after the last, so their turns pile up here.
+    let s = Sim.new(1)
+    s.deploy_crew(7, [new_profile(), new_profile(), new_profile()], 0)
+    let p = new_party(move s)
+    let words: Vec<u32> = []
+    for _i in 0..20u64 { quiet_turn().pack(mut words) }
+    for k in 0..40u64 { assert p.hear(1, k * 20, words) }
+    assert p.turns[1].len() == 800
+}
+
+test "coming back when the others have finished does not run the raid on without end" {
+    let s = Sim.new(1)
+    s.deploy_crew(7, [new_profile(), new_profile()], 0)
+    s.mobs.clear()
+    let p = new_party(s.clone())
+    p.hold = true
+    p.leave(0)
+    // The other one fell, and nobody has been playing since.
+    p.truth.sit(1)
+    p.truth.phase = .Lost
+    p.truth.sit(0)
+    assert !p.truth.live(1) && p.truth.live(0)
+    p.settle(mut s)
+    assert p.truth.ticks == 0
+    assert p.back(0, 120)
+    p.settle(mut s)
+    assert p.truth.ticks == 120
+}

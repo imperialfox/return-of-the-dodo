@@ -34,7 +34,7 @@ export class Shelf {
     const map = +/"map":(\d+)/.exec(text)?.[1], seed = /"seed":"?(\d+)/.exec(text)?.[1];
     this.aside = this.off || map === LAB || !seed || /"god":true/.test(text); // the test room can be anywhere
     if (this.aside) return;
-    if (this.now?.seed !== seed) { this.now = { seed, at: new Date().toISOString(), since: 0, raid: [] }; this.join(); }
+    if (this.now?.seed !== seed) { this.now = { seed, at: new Date().toISOString(), since: 0, raid: [], back: this.went === seed ? 1 : 0 }; this.went = null; this.join(); }
     const n = this.now, keep = anew || !n.raid.length || ++n.since >= EVERY;
     if (keep) n.since = 0;
     n.raid.push({ still: keep ? text : null, words: [] });
@@ -106,7 +106,9 @@ export class Shelf {
         if (!s) return;
         this.keep(UNDO); await h.store.put('moments', this.saves);
         if (!h.give(0, s.text)) { h.say(11); return; }
-        if (this.now) this.now.back = (this.now.back || 0) + 1;
+        // The moment may belong to a trip that is already over, or to another one: then that one is recorded anew, as one gone back to.
+        const seed = /"raid":\[\{.*?"seed":"?(\d+)/.exec(s.text)?.[1];
+        if (this.now?.seed === seed) this.now.back = (this.now.back || 0) + 1; else this.went = seed;
         h.say(10); h.store.save(h.take(0)).catch(() => {});
         return;
       }
