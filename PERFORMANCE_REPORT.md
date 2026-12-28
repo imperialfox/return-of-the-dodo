@@ -47,7 +47,7 @@ Since version 2 a record also says whether the player kept control, in `odd` (up
 - Only the page's owner can write there or read it, so friends are never recorded. Without a database, as on localhost or in another copy, it does nothing.
 - Counting costs about a tenth of a microsecond a picture in the test browser.
 
-First records from Safari on the Mac (2026-12-28, window 1512 x 852): 39 pictures a second in a raid at full sharpness, 57 at half the pixels. The ladder had wrongly decided in the first seconds that softening did not help, and never looked again; it now does. The Claude app on the same Mac holds 60 at full sharpness. Quality steps run from 0 to 7 since then, and from 0 to 5 in older records; the old steps 0 to 5 are 0, 2, 4, 5, 6 and 7 now.
+First records from Safari on the Mac (2026-12-28, window 1512 x 852): 39 pictures a second in a raid at full sharpness, 57 at half the pixels. The ladder had wrongly decided in the first seconds that softening did not help, and never looked again; it now does. Why it was wrong: Safari, and apps on the iPhone that show pages with Safari's engine, hold a page inside another page to 30 pictures a second until it is first tapped or typed in ([WebKit bug 165694](https://bugs.webkit.org/show_bug.cgi?id=165694)). An untouched iPhone record at 34.5 ms shows it plainly. The ladder now ignores that time. The Claude app on the same Mac holds 60 at full sharpness. Quality steps run from 0 to 7 since then, and from 0 to 5 in older records; the old steps 0 to 5 are 0, 2, 4, 5, 6 and 7 now.
 
 The practice drawing while loading adds about 1.3 s in a browser that draws in software. It has not been timed on a graphics card.
 
