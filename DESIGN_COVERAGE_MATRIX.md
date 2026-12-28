@@ -9,7 +9,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Finding in the dossier | What this game does | Status | Evidence |
 |---|---|---|---|
 | Leaving is a decision the player owns | Three exits, each with its own price | Tested | Pirogue and culvert in browser; the cart untested there |
-| Stakes are legible before leaving | Hatch panel lists kit, warnings and remains | Built | Screens reviewed |
+| Stakes are legible before leaving | The hatch lists kit, warnings and remains in a panel of its own beside Go up | Built | Screens reviewed |
 | Death starts a second kind of mission | Remains, one trip to recover | Tested | Sim test; `saves.cjs` |
 | A small safe slot softens loss | The gizzard, one slot to three | Tested | Sim test |
 | No death spiral | Charity pistol, culvert is free | Tested | Sim test |

@@ -7,7 +7,7 @@ pub const OPENING: u64 = 0
 /// Told when the ship is first launched.
 pub const HOP: u64 = 1
 
-priv const TALE_NAMES: [str; 2] = ["How you got here", "A few years back"]
+pub const TALE_NAMES: [str; 2] = ["How you got here", "A few years back"]
 priv const TALE_ENDS: [str; 2] = ["Get on with it", "Welcome home"]
 
 priv fn tale_of(n: u64) -> Vec<str> {
@@ -28,9 +28,9 @@ priv fn tale_of(n: u64) -> Vec<str> {
 
 pub const SHIP_HINT: str = "What is left of your ship is in the room on the right. She could be mended."
 
-priv const REPAIR_SAYS: [str; 2] = ["The back of her is mostly holes. Tin over the ribs, and rope over the tin.", "Hers is somewhere on the island. The mill has gears, and will hardly miss three."]
+pub const REPAIR_SAYS: [str; 2] = ["The back of her is mostly holes. Tin over the ribs, and rope over the tin.", "Hers is somewhere on the island. The mill has gears, and will hardly miss three."]
 
-priv fn App.ship_says(a: App) -> str {
+pub fn App.ship_says(a: App) -> str {
     if a.sim.pro.hopped() { "One hen and one egg, home and safe. The gearbox came down in the sea. The next trip will take better parts than these, and nobody has worked out which." }
     else if a.sim.pro.ready_to_hop() { "She will not get you all the way back, but she might manage a few years. Ring the bell." }
     else { "With sincere apologies, says the brass plate. She will not reach the first ship like this. Two makeshift parts might get her a few years." }
@@ -67,40 +67,4 @@ pub fn App.story_panel(mut a: App) {
     let bw: f32 = if small { 170.0 } else { 220.0 }
     if a.ui.button(820, rect(x + w - bw, by, bw, bh), if last { TALE_ENDS[a.tale] } else { "Next" }, GOLD, true) { a.turn_page(); return }
     if !last { if a.ui.button(821, rect(x + w - bw - 8.0 - bw * 0.6, by, bw * 0.6, bh), "Skip", INK2, true) { a.close() } }
-}
-
-pub fn App.ship_panel(mut a: App) {
-    let small = a.ui.small
-    let b = a.sheet("The Second Clutch", 860.0, 500.0, false)
-    let used = a.ui.para(BODY, if small { 15.0 } else { 19.0 }, b.x, b.y + 2.0, b.w, a.ship_says(), CREAM, 1.0)
-    let bh: f32 = if small { 46.0 } else { 58.0 }
-    let top = b.y + used + (if small { 10.0 } else { 22.0 })
-    let n = sim.REPAIRS.len()
-    let ch = sim.minf((b.y + b.h - bh - 12.0 - top - 8.0 * (n - 1).to_f32()) / n.to_f32(), 120.0)
-    for i in 0..n {
-        let r = sim.REPAIRS[i]
-        let q = rect(b.x, top + i.to_f32() * (ch + 8.0), b.w, ch)
-        a.ui.frame(q, INK2, CARD, 10.0, CREAM, 0.14, 1.4)
-        let bw: f32 = if small { 92.0 } else { 124.0 }
-        a.ui.text(HEAD, if small { 17.0 } else { 22.0 }, q.x + 16.0, q.y + ch * 0.28, sim.REPAIR_NAMES[i], CREAM, 1.0, .Left)
-        let _ = a.ui.para(BODY, if small { 12.5 } else { 15.5 }, q.x + 16.0, q.y + ch * 0.46, b.w * 0.46, REPAIR_SAYS[i], DIM, 1.0)
-        if a.sim.pro.made(i) {
-            let on = a.sim.pro.fitted(i)
-            a.ui.text(HEAD, 17.0, q.x + q.w - 20.0, q.y + ch * 0.5, if on { "Fitted" } else { "In the sea" }, if on { LEAF } else { DIM }, 1.0, .Right)
-            continue
-        }
-        let s = sim.minf(ch * 0.7, 50.0)
-        let k = a.need(q.x + b.w * 0.52, q.y + ch * 0.5, s, r.a, r.an)
-        let _ = a.need(k, q.y + ch * 0.5, s, r.b, r.bn)
-        let h = sim.minf(ch * 0.76, 50.0)
-        if a.ui.button(840 + i.to_u32(), rect(q.x + q.w - bw - 12.0, q.y + ch * 0.5 - h * 0.5, bw, h), "Fit", LEAF, a.sim.can_fix(i)) { let _ = a.sim.fix(i) }
-    }
-    let by = b.y + b.h - bh
-    if a.sim.pro.hopped() {
-        if a.ui.button(851, rect(b.x, by, b.w * 0.5 - 4.0, bh), TALE_NAMES[OPENING], INK2, true) { a.tell_tale(OPENING, .Ship); return }
-        if a.ui.button(852, rect(b.x + b.w * 0.5 + 4.0, by, b.w * 0.5 - 4.0, bh), TALE_NAMES[HOP], INK2, true) { a.tell_tale(HOP, .Ship) }
-        return
-    }
-    if a.ui.button(851, rect(b.x, by, b.w * 0.36, bh), TALE_NAMES[OPENING], INK2, true) { a.tell_tale(OPENING, .Ship); return }
-    if a.ui.button(850, rect(b.x + b.w * 0.36 + 8.0, by, b.w * 0.64 - 8.0, bh), "Ring the bell", GOLD, a.sim.pro.ready_to_hop()) { if a.sim.hop() { a.tell_tale(HOP, .Play) } }
 }
