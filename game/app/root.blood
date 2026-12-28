@@ -75,7 +75,10 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
             if a.screen != .Title { a.open(if a.sim.phase == .Raid { .Pause } else { .Play }) }
         }
     } else {
-        let got = std.json.decode<Settings>(text) catch { _ => default_settings() }
+        // Settings from before keys could be chosen end without them.
+        let whole = if text.contains("\"keys\":") { text.clone() } else { text.trim().replace("}", ",\"keys\":[],\"buttons\":[]}") }
+        let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
+        got.mend()
         a.set = got
         ok = 1
     }
@@ -164,7 +167,7 @@ priv fn App.pointer(a: App) -> u32 {
 }
 
 priv fn screen_no(s: Screen) -> u32 {
-    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12 }
+    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Keys => 13 }
 }
 
 @export("dodo_bytes")

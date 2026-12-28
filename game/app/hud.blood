@@ -160,7 +160,7 @@ priv fn App.gun_card(mut a: App) {
     a.ui.text(BODY, if small { 11.0 } else { 14.0 }, x + w - 12.0, y + h - (if small { 9.0 } else { 14.0 }), kind, if hard { SKY } else { DIM }, 1.0, .Right)
     if a.other_rounds(it) {
         let ky = y - 15.0
-        if touch { a.ui.sym(15.0, x + w - 50.0, ky, S_SWAP, CREAM, 0.95); a.ui.label(BODY, 12.0, x + w - 39.0, ky, "tap", CREAM, 0.95, .Left) } else { let _ = a.key_cap(x + 6.0, y + h - 14.0, hint(a.ui.dev, T_AMMO)) }
+        if touch { a.ui.sym(15.0, x + w - 50.0, ky, S_SWAP, CREAM, 0.95); a.ui.label(BODY, 12.0, x + w - 39.0, ky, "tap", CREAM, 0.95, .Left) } else { let _ = a.key_cap(x + 6.0, y + h - 14.0, a.hint(T_AMMO)) }
     }
     if it.cond < 0.35 { a.ui.text(BODY, 12.0, x + 12.0, y + h - 10.0, "worn", RED, 1.0, .Left) }
     // The other gun, smaller, behind.
@@ -181,10 +181,10 @@ priv fn App.pot_card(mut a: App) {
     a.ui.item(rect(x + w * 0.5 - h * 0.46, y + h * 0.02, h * 0.92, h * 0.92), id, 1.0)
     let n = sim.bag_count(a.sim.pro.pack, id)
     a.ui.text(HEAD, if small { 14.0 } else { 18.0 }, x + w - 8.0, y + h - (if small { 11.0 } else { 14.0 }), "$n", CREAM, 1.0, .Right)
-    let _ = a.key_cap(x + 6.0, y + 2.0, hint(a.ui.dev, T_TOSS))
+    let _ = a.key_cap(x + 6.0, y + 2.0, a.hint(T_TOSS))
     if a.pots_held() > 1 {
         // Above the card and clear of the throw key, ending flush with the card.
-        let k = hint(a.ui.dev, T_POT)
+        let k = a.hint(T_POT)
         let kw = sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0)
         let _ = a.key_cap(x + w - kw, y - 28.0, k)
         a.ui.sym(17.0, x + w - kw - 15.0, y - 28.0, S_SWAP, CREAM, 0.95)
@@ -253,7 +253,7 @@ priv fn App.other_rounds(a: App, it: sim.Item) -> bool {
     false
 }
 
-priv fn App.key_cap(mut a: App, x: f32, cy: f32, s: str) -> f32 {
+pub fn App.key_cap(mut a: App, x: f32, cy: f32, s: str) -> f32 {
     let w = sim.maxf(a.ui.width(HEAD, 14.0, s) + 14.0, 24.0)
     a.ui.fill(rect(x, cy - 12.0, w, 24.0), CREAM, 1.0, 6.0)
     a.ui.text(HEAD, 14.0, x + w * 0.5, cy, s, INK, 1.0, .Mid)
@@ -262,7 +262,7 @@ priv fn App.key_cap(mut a: App, x: f32, cy: f32, s: str) -> f32 {
 
 /// A floating offer to do something, with the right key on it.
 priv fn App.offer(mut a: App, x: f32, y: f32, s: str) {
-    let k = hint(a.ui.dev, T_ACT)
+    let k = a.hint(T_ACT)
     let touch = a.ui.dev == .Touch
     let kw = if touch { 0.0 } else { sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0) + 8.0 }
     let w = a.ui.width(BODY, 17.0, s) + kw + 24.0

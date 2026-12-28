@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Keys }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -19,9 +19,12 @@ pub struct Settings {
     pub lefty: bool
     /// Hints already shown, one bit each.
     pub hints: u32
+    /// The key for each of `ACTION_NAMES`, and the button for each of `BUTTON_NAMES`.
+    pub keys: Vec<u32>
+    pub buttons: Vec<u32>
 }
 
-pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0 } }
+pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons() } }
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -57,6 +60,9 @@ pub struct App {
     pub row: u32
     pub line: u64
     pub confirm: u32
+    /// The row of the keys panel waiting for a press, counted from 1, and whether it wants a button.
+    pub catching: u32
+    pub catch_pad: bool
     pub over_t: f32
     pub toasts: Vec<Toast>
     pub pings: Vec<Ping>
@@ -81,18 +87,19 @@ pub struct App {
 pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
-        set: default_settings(), screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, confirm: 0,
+        set: default_settings(), screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0,
     }
 }
 
 /// Is the world standing still behind a menu?
-pub fn App.paused(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.paused(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Keys || a.screen == .Title && a.sim.phase == .Raid }
 
 pub fn App.open(mut a: App, s: Screen) {
     // Opening anything puts a raised tin away. Otherwise the control going dead reads as letting go.
     a.sim.toss = 0.0
+    a.catching = 0
     a.screen = s
     a.sel = NOTHING
     a.drag = NOTHING
@@ -110,6 +117,7 @@ pub fn App.open(mut a: App, s: Screen) {
 }
 
 pub fn App.close(mut a: App) {
+    if a.screen == .Keys { a.open(.Settings); return }
     if a.screen == .Settings || a.screen == .Help { a.asks |= 2; a.open(a.from); return }
     if a.screen == .Title || a.screen == .Over { return }
     a.sim.open = -1
@@ -123,7 +131,8 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.buzz = 0
     a.ui.begin(f[0], f[1], f[2], f[3], f[4], f[5], 0.8 + a.set.size * 0.4, dt)
     a.scene.aspect = f[0] / sim.maxf(f[1], 1.0)
-    a.pad.read(mut a.ui, f, w)
+    a.pad.read(mut a.ui, f, w, a.set.keys, a.set.buttons, a.screen == .Play)
+    if a.catching != 0 { a.catch_key() }
     a.pad.taps = 0
     let hidden = w[8] & 2 == 2
     // Whatever is open, a hidden page may never come back: write it down now.
@@ -213,7 +222,7 @@ priv fn App.keys(mut a: App) {
         if bag { a.open(.Bag) } else if map { a.open(.Map) } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) || a.pad.hit(letter('H')) { a.from = .Pause; a.open(.Help) }
     } else if a.screen == .Title || a.screen == .Over {
         if a.confirm != 0 && a.ui.back { a.confirm = 0 }
-    } else if a.ui.back || menu || bag && a.screen == .Bag || map && a.screen == .Map || a.screen != .Settings && a.screen != .Help && a.screen != .Pause && a.pad.hit(letter('F')) && a.ui.dev == .Mouse {
+    } else if a.ui.back || menu || bag && a.screen == .Bag || map && a.screen == .Map || a.screen != .Settings && a.screen != .Help && a.screen != .Keys && a.screen != .Pause && a.pad.hit(letter('F')) && a.ui.dev == .Mouse {
         if a.confirm != 0 { a.confirm = 0 } else { a.close() }
     }
     if a.screen == .Hatch || a.screen == .Bench || a.screen == .Trade { if a.ui.page != 0 { a.tab = 1 - (if a.tab > 1 { 1 } else { a.tab }); a.row = 0; a.line = 0; a.ui.clicks.push(1) } }

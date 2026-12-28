@@ -1,0 +1,32 @@
+/// Changed keys: every action keeps exactly one, and nothing else notices.
+namespace app
+
+test "unchanged keys pass straight through" {
+    let raw: u64 = (1u64 << 22) | (1u64 << 40) | (1u64 << 4)
+    assert translate(raw, home_keys(), HOME_KEYS) == raw
+}
+
+test "a new key does the old key's job, and the old one stops" {
+    let v = home_keys()
+    rebind(mut v, 13, 9)
+    assert translate(1u64 << 9, v, HOME_KEYS) == 1u64 << 5
+    assert translate(1u64 << 5, v, HOME_KEYS) == 0
+}
+
+test "two that clash trade places" {
+    let v = home_keys()
+    rebind(mut v, 13, 17)
+    assert v[13] == 17 && v[8] == 5
+    assert translate((1u64 << 17) | (1u64 << 5), v, HOME_KEYS) == (1u64 << 17) | (1u64 << 5)
+}
+
+test "a stored list that is short, doubled or not allowed is replaced" {
+    let s = default_settings()
+    s.keys.truncate(3)
+    s.buttons[0] = s.buttons[1]
+    s.mend()
+    assert s.keys.len() == ACTIONS && s.buttons[0] == HOME_BUTTONS[0]
+    s.keys[2] = K_ESC
+    s.mend()
+    assert s.keys[2] == HOME_KEYS[2]
+}

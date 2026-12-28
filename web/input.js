@@ -1,5 +1,5 @@
 // Collects raw device state into the arrays Blood reads. No meaning is attached here; see game/app/input.blood.
-const KEYS = { Space: 36, Tab: 37, Escape: 38, Enter: 39, NumpadEnter: 39, ShiftLeft: 40, ShiftRight: 40, ControlLeft: 41, ControlRight: 41, ArrowUp: 42, ArrowDown: 43, ArrowLeft: 44, ArrowRight: 45, Backspace: 46 };
+const KEYS = { Comma: 47, Period: 48, Slash: 49, Semicolon: 50, Quote: 51, BracketLeft: 52, BracketRight: 53, Minus: 54, Equal: 55, Backquote: 56, Space: 36, Tab: 37, Escape: 38, Enter: 39, NumpadEnter: 39, ShiftLeft: 40, ShiftRight: 40, ControlLeft: 41, ControlRight: 41, ArrowUp: 42, ArrowDown: 43, ArrowLeft: 44, ArrowRight: 45, Backspace: 46 };
 for (let i = 0; i < 26; i++) KEYS['Key' + String.fromCharCode(65 + i)] = i;
 for (let i = 0; i < 10; i++) KEYS['Digit' + i] = 26 + i;
 // Still heard while Ctrl is held, because Ctrl creeps. Other Ctrl shortcuts stay the browser's.
