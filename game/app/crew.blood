@@ -7,7 +7,7 @@ pub const HANDLES: [str; 12] = ["Raphus", "Cucullatus", "Walghvogel", "Solitaire
 @derive(std.Json)
 pub struct Waiting { pub name: str }
 
-/// Who is here, as the host sees it. `state`: 0 connecting, 1 connected, 2 no connection, 3 a different version of the game is here too.
+/// Who is here, as the host sees it. `state`: 0 connecting, 1 connected, 2 no connection, 3 a different version of the game is here too, 4 no room for this player, whose `me` is then 9.
 @derive(std.Json)
 pub struct Lobby { pub state: u32, pub me: u32, pub seats: Vec<Waiting> }
 
@@ -26,7 +26,7 @@ pub fn App.crew_panel(mut a: App) {
     let b = a.sheet("Play together", 620.0, 470.0, false)
     let size: f32 = if small { 15.0 } else { 18.0 }
     let n = a.lobby.seats.len()
-    let say = if a.lobby.state == 0 { "Connecting." } else if a.lobby.state == 2 { "No connection. Close this and try again." } else if a.lobby.state == 3 { "Somebody has another version of the game open. Reload it on both sides." } else if n < 2 { "Nobody else yet. They need this same page open, and this panel." } else { "Everyone brings the dodo they have, and keeps what they carry out." }
+    let say = if a.lobby.state == 0 { "Connecting." } else if a.lobby.state == 2 { "No connection. Close this and try again." } else if a.lobby.state == 3 { "Somebody has another version of the game open. Reload it on both sides." } else if a.lobby.state == 4 { "Only two can go together for now. Wait here and you can join the next trip." } else if n < 2 { "Nobody else yet. They need this same page open, and this panel." } else { "Everyone brings the dodo they have, and keeps what they carry out." }
     let y = b.y + 4.0 + a.ui.para(BODY, size, b.x, b.y + 10.0, b.w, say, CREAM, 0.95) + 14.0
     let rh: f32 = if small { 38.0 } else { 52.0 }
     for i in 0..n {

@@ -47,6 +47,7 @@
 | Logic speed | `node tests/speed.cjs` |
 | Quality ladder | `node tests/pace.cjs` |
 | Measuring play | `node tests/gauge.cjs` |
+| Reports, play-back and the live readout | `node tests/tape.cjs mouse`, `touch`, `pad` |
 
 ## The wiki
 `wiki/` is the wiki, for GitHub and for the game: `scripts/wiki.mjs` turns it into `game/app/pages.blood`, so never edit that file.

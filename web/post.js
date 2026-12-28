@@ -26,14 +26,17 @@ export class Post {
 
   /** Come in and be seen. */
   async open() {
-    const p = await squeeze(this.host.profile());
+    // The last raid is still being told to the others. Come in when that is done.
+    if (this.raid) { this.again = true; return; }
+    const turn = this.turn = (this.turn || 0) + 1, p = await squeeze(this.host.profile());
+    if (turn !== this.turn || this.raid) return;
     this.pro = p;
     this.note = { v: VERSION, b: this.build, n: this.host.name(), j: this.note?.j ?? Date.now(), p, h: stamp(p) };
     this.started = null;
     this.put(); this.tell();
   }
 
-  close() { if (this.raid) return; this.note = null; this.put(); }
+  close() { this.again = false; if (this.raid) return; this.turn = (this.turn || 0) + 1; this.note = null; this.put(); }
 
   /** Everyone waiting, the first to come first. That one is in charge. */
   waiting() {
@@ -46,7 +49,7 @@ export class Post {
     if (this.raid || !this.note) return;
     const all = this.waiting(), me = all.findIndex((q) => q.id === this.me);
     const odd = [...this.peers.values()].some((q) => q.note?.p && q.note.b !== this.build);
-    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : odd ? 3 : 1, me: Math.max(0, me), seats: all.map((q) => ({ name: String(q.n).slice(0, 40) })) });
+    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : me < 0 ? 4 : odd ? 3 : 1, me: me < 0 ? 9 : me, seats: all.map((q) => ({ name: String(q.n).slice(0, 40) })) });
   }
 
   look(peers) {
@@ -142,7 +145,7 @@ export class Post {
     const begun = r.who.every((id, seat) => seat === r.home || r.left.has(seat) || Array.isArray(this.peers.get(id)?.wants));
     this.note = { v: VERSION, b: this.build, n: this.note.n, j: this.note.j, t: [r.id, r.from, words.length ? pack(words) : ''], a: r.next, ...(begun ? {} : { p: this.pro, h: this.note.h, go: this.note.go }), ...(r.out === undefined ? {} : { out: r.out }) };
     // Home again: stay long enough for the last of it to be heard.
-    if (r.out !== undefined && (!this.queue.length && now - r.bye > 1000 || now - r.bye > GONE)) { this.raid = null; this.note = null; this.put(); }
+    if (r.out !== undefined && (!this.queue.length && now - r.bye > 1000 || now - r.bye > GONE)) { this.raid = null; this.note = null; this.put(); if (this.again) { this.again = false; this.open(); } }
   }
 
   put() { this.room.presence({ note: this.note }).catch(() => {}); }

@@ -28,10 +28,19 @@ The simulation runs at a fixed 60 steps a second (`sim.TICK`), is seeded, and gi
 - Passes: sun shadow (2048), world to a packed float buffer (R11F_G11F_B10F, no alpha; RGBA16F where that is missing) with 4x multisampling where offered, ambient occlusion, bloom, then a grade that also paints out what the dodo cannot see from a 256-direction sight map.
 - The world is drawn at up to 2.4 million pixels and scaled up; the interface is always at full resolution. `Host.pace` steps down a six-rung quality ladder when frames come late. On a screen faster than 60 Hz it tries for 120, going no lower than half the pixels, and gives the picture back if that does not get there.
 - `gauge.js` measures play and saves how fast it ran, and any loss of control, to the page's database, for the owner only. `dodo_floats(12)` tells it what the player asks of the dodo and what the dodo does. See PERFORMANCE_REPORT.md.
+- `tape.js` keeps reports in the same database, collection `reports`, the newest 40. See "Recordings".
 - If the browser takes the graphics context away, everything is rebuilt from Blood. This path has been written but not exercised.
 
 ## Interface
 Immediate mode, in Blood. One "chosen control" is shared by pointer, thumb and controller, so every screen works with all three without separate layouts.
+
+## Recordings
+A raid is a pure function of where it stood and what was pressed, so a recording is a still of the whole raid (`game/sim/reel.blood`, JSON without the world, which the seed rebuilds) and one packed `Intent` a tick.
+
+- `game/app/tape.blood` records raids for one and the test room, with a fresh still every 900 ticks and after anything that changes the raid outside a tick. A shared raid is not recorded: a report from one has the events and the note, and nothing a friend did.
+- `game/app/watch.blood` plays one back. `dodo.replay(raid)` in the console starts it with the `raid` of a report. It holds to the last bit only in the build that made it, so a report carries the commit.
+- After a trap the wasm memory is still there, so `dodo_last_tick` hands over the tape up to the tick that broke.
+- A report is kept only if the page may write `reports/owner`, which only the page's owner may.
 
 ## Several dodos in one raid
 The rules handle up to four, and copies of the game can share one raid.

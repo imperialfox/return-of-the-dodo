@@ -25,6 +25,16 @@ Sounds, music, and wind and sea each have their own level in Settings. If your c
 
 Picture quality adjusts itself unless you fix it on High or Low. There is no limit on the frame rate: the game draws as often as your screen and browser allow. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
 
+## The live readout
+<!-- also: show fps counter frame rate ping latency monitor overlay -->
+
+Turn on "Live readout" in Settings for a small list in the top right corner: pictures a second, the longest wait, what you are playing with and which keys the game thinks are held. It turns a number red when it deserves it. On a phone it shows only while you play.
+
+## That felt wrong
+<!-- also: report bug broken crash crashed stuck glitch feedback problem controls stopped working -->
+
+In the copy of the game that its owner plays, the pause menu has a "That felt wrong" button, and on a keyboard P does the same, unless you moved it. It keeps the last half minute of play with a word from you, so that the moment can be played again and mended. If the game breaks by itself, it keeps the same without being asked. In a trip with friends it keeps only what you say, none of their play. Other copies keep nothing and have no button.
+
 ## Aim assist
 <!-- also: aiming help controller touch auto aim -->
 
@@ -33,7 +43,11 @@ On a controller and on touch, your aim is drawn a little towards whoever you can
 ## Playing with friends
 <!-- also: multiplayer co-op coop co op together friend online party team squad two players -->
 
-Not yet. Every trip is for one dodo. Trips for up to four are being built.
+Two dodos can share a trip, but only in a copy of the game that has a room to meet in. There, "Play together" is on the title screen and "Go together" is at the hatch. Everywhere else a trip is for one. Trips for up to four are being built.
+
+- Your bullets do not hurt your friend. Powder and burning rum do.
+- A dodo out of health lies there for 30 seconds. A friend can stand close, press Search and stay for 4 seconds to help it up. If nobody is left standing, the trip is over for all.
+- The game does not pause for anyone in a shared trip.
 
 ## The test room
 <!-- also: practice god mode spawn cheat sandbox try training invincible -->

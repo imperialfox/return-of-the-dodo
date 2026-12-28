@@ -157,7 +157,8 @@ priv const HANDS: [str; 3] = ["Mouse and keys", "Controller", "Touch"]
 
 /// Frame rate, input and, with company, how far behind they are. In the corner nothing else uses.
 pub fn App.readout_up(mut a: App, f: [f32]) {
-    if f.len() < LIVE + 6 { return }
+    // On a short screen a panel needs that corner for its close button.
+    if f.len() < LIVE + 6 || (a.ui.small && a.screen != .Play) { return }
     let rows: Vec<(str, str, u32)> = []
     let (fps, worst, press, far, eyes) = (f[LIVE], f[LIVE + 1], f[LIVE + 2], f[LIVE + 3], f[LIVE + 4])
     if fps > 0.0 { rows.push(("Pictures a second", "${(fps + 0.5).to_u32()}", if fps < 45.0 { RED } else { CREAM })); rows.push(("Longest wait", "${(worst + 0.5).to_u32()} ms", if worst > 45.0 { RED } else { CREAM })) }
