@@ -10,17 +10,22 @@ pub struct Peek {
     pub it: sim.Item
     pub mine: sim.Item
     pub at: Box
+    /// What its card should stand beside: the whole panel for a grid, so that nothing else in it is covered.
+    pub by: Box
     /// Which rounds to light up, as `caliber` counts them, and whether it was a gun that was pointed at.
     pub cal: u32
     pub gun: bool
+    /// How long the pointer has been on things, in seconds. It runs back between them: see tip.blood.
+    pub rest: f32
     next_cal: u32
     next_gun: bool
 }
 
-pub fn Peek.new() -> Peek { Peek { it: sim.EMPTY, mine: sim.EMPTY, at: rect(0.0, 0.0, 0.0, 0.0), cal: 0, gun: false, next_cal: 0, next_gun: false } }
+pub fn Peek.new() -> Peek { Peek { it: sim.EMPTY, mine: sim.EMPTY, at: rect(0.0, 0.0, 0.0, 0.0), by: rect(0.0, 0.0, 0.0, 0.0), cal: 0, gun: false, rest: 0.0, next_cal: 0, next_gun: false } }
 
 /// A new picture: what was pointed at in the last one is lit in this one.
-pub fn Peek.turn(mut p: Peek) {
+pub fn Peek.turn(mut p: Peek, dt: f32) {
+    p.rest = sim.clampf(p.rest + (if p.it.id != 0 { dt } else { 0.0 - dt }), 0.0, LINGER)
     p.it = sim.EMPTY
     p.cal = p.next_cal
     p.gun = p.next_gun
@@ -97,7 +102,7 @@ pub fn verdict(a: sim.Item, rows: [Versus]) -> i32 {
     if up > 0 && down > 0 { 1 } else if up > 0 { 2 } else if down > 0 { -1 } else { 0 }
 }
 
-priv fn says(v: i32) -> (str, u32) { if v == 2 { ("Better than", LEAF) } else if v == 1 { ("Some better, some worse than", GOLD) } else if v == 0 { ("Much the same as", CREAM) } else { ("Worse than", 0xffb09e) } }
+pub fn says(v: i32) -> (str, u32) { if v == 2 { ("Better than", LEAF) } else if v == 1 { ("Some better, some worse than", GOLD) } else if v == 0 { ("Much the same as", CREAM) } else { ("Worse than", 0xffb09e) } }
 
 /// What this would take the place of: the gun in hand, or what is worn in its place. Empty if there is nothing to compare.
 pub fn App.rival(a: App, it: sim.Item, area: sim.Area, i: u64) -> sim.Item {
@@ -112,46 +117,17 @@ pub fn App.rival(a: App, it: sim.Item, area: sim.Area, i: u64) -> sim.Item {
     a.sim.pro.worn[w.to_u64()]
 }
 
-/// A mouse points at things without choosing them, and in the shop nothing is ever chosen, so there it gets a pane of its own.
+/// A mouse points at things without choosing them, and in the shop nothing is ever chosen, so there it gets a card of its own.
 pub fn App.peek_at(mut a: App, it: sim.Item, area: sim.Area, i: u64, b: Box) {
     a.peek.light(it.id)
     if a.drag.on || a.ui.dev != .Mouse && a.screen != .Trade { return }
     a.peek.it = it
     a.peek.mine = a.rival(it, area, i)
     a.peek.at = b
+    a.peek.by = b
 }
 
-/// The comparison beside the square, on the side where there is room, over everything else.
-pub fn App.peek_pane(mut a: App) {
-    let mine = a.peek.mine
-    if a.peek.it.id == 0 || mine.id == 0 { return }
-    let small = a.ui.small
-    let rows = measure(a.sim.defs, a.peek.it, mine)
-    let (word, ink) = says(verdict(a.peek.it, rows))
-    let w: f32 = if small { 214.0 } else { 262.0 }
-    let step: f32 = if small { 17.0 } else { 22.0 }
-    let size: f32 = if small { 13.0 } else { 16.0 }
-    let pad: f32 = if small { 10.0 } else { 14.0 }
-    let h = pad * 2.0 + step * (rows.len() + 2).to_f32() + 6.0
-    let b = a.peek.at
-    let x = if b.x - w - 10.0 > a.ui.l + 6.0 { b.x - w - 10.0 } else { b.x + b.w + 10.0 }
-    let y = sim.clampf(b.y + b.h * 0.5 - h * 0.5, a.ui.t + 6.0, a.ui.h - a.ui.b - h - 6.0)
-    let q = rect(x, y, w, h)
-    a.ui.pane(q, 0.92)
-    let at = y + pad + step * 0.5
-    a.ui.text(HEAD, size, x + pad, at, word, ink, 1.0, .Left)
-    at += step
-    a.ui.text(HEAD, size, x + pad, at, "your ${a.sim.defs[mine.id.to_u64()].name}", ink, 1.0, .Left)
-    at += step + 6.0
-    for r in rows {
-        a.ui.text(BODY, size, x + pad, at, r.what, CREAM, 0.85, .Left)
-        a.ui.text(BODY, size, x + w - pad - (if small { 38.0 } else { 48.0 }), at, r.now, CREAM, 1.0, .Right)
-        a.ui.text(HEAD, size - 1.0, x + w - pad, at, r.by, if r.good > 0 { LEAF } else if r.good < 0 { 0xffb09e } else { CREAM }, 1.0, .Right)
-        at += step
-    }
-}
-
-/// The same in two lines, for the card along the bottom: a thumb and a controller have nothing to point with.
+/// The comparison in two lines, for the card along the bottom: a thumb and a controller have nothing to point with.
 pub fn App.peek_lines(mut a: App, it: sim.Item, mine: sim.Item, x: f32, y: f32, step: f32, size: f32, wide: f32) {
     let rows = measure(a.sim.defs, it, mine)
     let (word, ink) = says(verdict(it, rows))
