@@ -22,7 +22,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  design
   await step(20); await g.tap(5, 5); await fits('title');
   await hit(901);
   const T = { act: 2064, bag: 2128, map: 2256, pause: 2512 };
-  for (const [x, z, name] of [[6, -0.9, 'trader'], [-6.6, -3.1, 'stash'], [1.4, -3.4, 'errands'], [-1.6, -3.2, 'workbench']]) {
+  for (const [x, z, name] of [[6, -0.9, 'trader'], [-6.6, -3.1, 'stash'], [1.4, -3.4, 'errands'], [-1.6, -3.2, 'workbench'], [-5, 1.4, 'nest']]) {
     await warp(x, z); await hit(T.act); await fits(name);
     if (name === 'trader' || name === 'workbench') { await hit(11); await fits(`${name}_2`); }
     await hit(1); check(await screen() === 0, `${name}: closes`);
@@ -37,6 +37,10 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  design
   await hit(T.map); await fits('map'); const h2 = await hp(); await step(60); check(await hp() < h2, 'the map does not stop the raid'); await hit(1);
   await hit(T.bag); await fits('bag'); await hit(1);
   await hit(T.pause); await fits('pause'); await hit(601); await fits('settings');
+  // The cyclone finishes what it started; the last page has to fit too.
+  await hit(1); if ((await controls()).some((q) => q.id === 600)) await hit(600);
+  for (let i = 0; i < 60 && await screen() !== 12; i++) await step(120);
+  check(await screen() === 12, 'the trip ends'); await step(240); await fits('over');
   check(g.errors.length === 0, 'no page errors', g.errors);
   await g.browser.close(); console.log(bad ? `design: ${bad} FAILED` : 'design: all passed'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(`FAIL  design: ${String(e.stack || e).slice(0, 400)}`); process.exit(1); });
