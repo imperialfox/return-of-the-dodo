@@ -32,8 +32,8 @@ pub fn App.sifted(a: App, it: sim.Item) -> bool {
 pub fn App.sift_bar(mut a: App, b: Box) {
     let touch = a.ui.dev == .Touch
     let pad = a.ui.dev == .Pad
-    let h: f32 = if touch { 30.0 } else { 24.0 }
-    let y = if touch { b.y - 9.0 } else { b.y - 5.0 }
+    let h: f32 = if touch { 26.0 } else { 24.0 }
+    let y = if touch { b.y - 7.0 } else { b.y - 5.0 }
     let glass = if pad { 0.0f32 } else if touch { 44.0 } else { 30.0 }
     a.sift.field.clear()
     let chip = rect(b.x, y, sim.minf(b.w - glass - (if pad { 0.0 } else { 5.0 }), 150.0), h)
@@ -41,7 +41,7 @@ pub fn App.sift_bar(mut a: App, b: Box) {
         a.ui.frame(chip, 0x07100f, 0.7, 7.0, GOLD, 0.8, 1.4)
         a.sift.field = [(chip.x + 7.0) * a.ui.k, chip.y * a.ui.k, (chip.w - 12.0) * a.ui.k, h * a.ui.k, sim.maxf(15.0 * a.ui.k, 16.0)]
     } else {
-        let t = a.ui.spot(3427, if touch { rect(chip.x, chip.y - 7.5, chip.w, chip.h + 10.5) } else { chip })
+        let t = a.ui.spot(3427, if touch { rect(chip.x, chip.y - 9.5, chip.w, chip.h + 14.5) } else { chip })
         let on = a.sift.kind != 0
         a.ui.frame(chip, if on { GOLD } else { INK2 }, if on { 1.0 } else { CARD }, 7.0, CREAM, if t.hot { 0.9 } else { 0.25 }, 1.2)
         let name = SORTS[a.sift.kind]
@@ -50,7 +50,7 @@ pub fn App.sift_bar(mut a: App, b: Box) {
     }
     if pad { return }
     let g = rect(chip.x + chip.w + 5.0, y, glass, h)
-    let t = a.ui.spot(3428, if touch { rect(g.x, g.y - 7.5, g.w, g.h + 10.5) } else { g })
+    let t = a.ui.spot(3428, if touch { rect(g.x, g.y - 9.5, g.w, g.h + 14.5) } else { g })
     a.ui.frame(g, INK2, CARD, 7.0, CREAM, if t.hot { 0.9 } else { 0.25 }, 1.2)
     let (cx, cy) = (g.x + g.w * 0.5, g.y + h * 0.5)
     if a.sift.asking { a.ui.sym(12.0, cx, cy, S_CLOSE, CREAM, 0.9) } else {
