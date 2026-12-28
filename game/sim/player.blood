@@ -211,13 +211,15 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let mx = s.me.x + s.me.yaw.sin() * 0.55
     let mz = s.me.z + s.me.yaw.cos() * 0.55
     let pen = s.defs[it.round.to_u64()].b
-    let over = s.rng.chance(0.4)
+    let luck = s.shot_luck()
+    let over = luck.chance(0.4)
     for _p in 0..g.pellets.to_u64() {
-        let a = s.me.yaw + (s.rng.f() + s.rng.f() - 1.0) * sp
+        let a = s.me.yaw + (luck.f() + luck.f() - 1.0) * sp
         s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over })
     }
     let ease_k = if s.me.ads > 0.5 { 0.75 } else { 1.0 }
-    s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (s.rng.f() - 0.5) * g.drift * 0.25
+    s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (luck.f() - 0.5) * g.drift * 0.25
+    if s.seats.len() == 0 { s.rng = luck }
     s.me.climb = minf(s.me.climb + g.kick * ease_k, 0.6)
     s.me.shots += 1
     s.emit(.Shot, mx, mz, gun_no(it.id).to_f32() + (if it.part(FIT_MUZZLE) == K_COB { 0.5 } else { 0.0 }), s.me.yaw)
@@ -314,14 +316,15 @@ pub fn Sim.peck(mut s: Sim) {
     let friend: i64 = -1
     for i in 0..(if s.pvp { s.seats.len() } else { 0u64 }) {
         if i == s.at || !s.up(i) { continue }
-        let p = s.spot(i)
+        let p = s.seen_by(s.at, i)
+        if p.safe { continue }
         let d = dist(s.me.x, s.me.z, p.x, p.z) - 0.17
         if d < best && wrap_pi(yaw_of(p.x - s.me.x, p.z - s.me.z) - s.me.yaw).abs() < 0.95 && s.world.sees(s.me.x, s.me.z, p.x, p.z) { best = d; friend = i.to_i64() }
     }
     if friend >= 0 {
-        let p = s.spot(friend.to_u64())
+        let p = s.seen_by(s.at, friend.to_u64())
         s.emit(.PeckHit, p.x, p.z, 0.0, 0.0)
-        s.harm_friend(friend.to_u64(), 24.0, "A friend's beak", s.me.yaw.sin(), s.me.yaw.cos())
+        s.harm_friend(friend.to_u64(), 24.0, "A friend's beak", p.x, p.z, s.me.yaw.sin(), s.me.yaw.cos())
         return
     }
     if who < 0 { return }

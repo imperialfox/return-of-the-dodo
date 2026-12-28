@@ -47,11 +47,13 @@ pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
 pub struct Turn {
     /// Nobody was there to take it. Never sent: each copy works it out.
     pub away: bool
+    /// How many ticks old the others were on this player's screen. At most 31 can be sent.
+    pub seen: u32
     pub want: Intent
     pub orders: Vec<Order>
 }
 
-pub fn quiet_turn() -> Turn { Turn { away: false, want: idle_intent(), orders: [] } }
+pub fn quiet_turn() -> Turn { Turn { away: false, seen: 0, want: idle_intent(), orders: [] } }
 
 /// More orders than this in one tick wait for the next.
 pub const ORDERS: u64 = 7
@@ -68,7 +70,7 @@ pub fn Turn.still(t: Turn) -> Turn {
     w.ammo = false
     w.pot = false
     w.slot = -1
-    Turn { away: false, want: w, orders: [] }
+    Turn { away: false, seen: t.seen, want: w, orders: [] }
 }
 
 priv fn bit(on: bool, n: u32) -> u32 { if on { 1u32 << n } else { 0 } }
@@ -98,7 +100,7 @@ pub fn Turn.pack(t: Turn, mut out: Vec<u32>) {
     let n = if t.orders.len() < ORDERS { t.orders.len() } else { ORDERS }
     out.push(bit(w.aim, 0) | bit(w.fire, 1) | bit(w.sprint, 2) | bit(w.sneak, 3) | bit(w.dodge, 4) | bit(w.reload, 5) | bit(w.act, 6) | bit(w.peck, 7)
         | bit(w.heal, 8) | bit(w.ammo, 9) | bit(w.pot, 10) | bit(w.toss, 11) | (w.slot + 1).to_u32() << 12 | whole(clampf(w.assist, 0.0, 1.0) * 30.0 - 15.0, 15.0) << 14 | n.to_u32() << 19)
-    out.push(whole(w.mx * 1000.0, 1000.0) | whole(w.mz * 1000.0, 1000.0) << 16)
+    out.push(whole(w.mx * 1000.0, 1000.0) | (if t.seen < 32 { t.seen } else { 31 }) << 11 | whole(w.mz * 1000.0, 1000.0) << 16)
     out.push(whole(w.ax * 256.0, 32767.0) | whole(w.az * 256.0, 32767.0) << 16)
     for k in 0..n { out.push(t.orders[k].word()) }
 }
@@ -135,7 +137,7 @@ priv fn unpack_one(words: [u32], at: u64) -> Option<Turn> {
     w.toss = f & 2048 != 0
     w.slot = ((f >> 12) & 3).to_i32() - 1
     w.assist = clampf(((f >> 14) & 31).to_f32() / 30.0, 0.0, 1.0)
-    w.mx = clampf((words[at + 1] & 65535).to_f32() / 1000.0 - 1.0, -1.0, 1.0)
+    w.mx = clampf((words[at + 1] & 2047).to_f32() / 1000.0 - 1.0, -1.0, 1.0)
     w.mz = clampf((words[at + 1] >> 16).to_f32() / 1000.0 - 1.0, -1.0, 1.0)
     // Walking slantwise is no faster.
     let l = (w.mx * w.mx + w.mz * w.mz).sqrt()
@@ -147,5 +149,5 @@ priv fn unpack_one(words: [u32], at: u64) -> Option<Turn> {
         let .Some(o) = order_of(words[at + 3 + k]) else { return .None }
         orders.push(o)
     }
-    .Some(Turn { away: false, want: w, orders: move orders })
+    .Some(Turn { away: false, seen: (words[at + 1] >> 11) & 31, want: w, orders: move orders })
 }

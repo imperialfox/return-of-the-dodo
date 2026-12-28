@@ -727,8 +727,10 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 if t >= 0.0 && t < near { near = t; who = i.to_i64(); off = o }
             }
             for i in 0..(if s.pvp { s.seats.len() } else { 0u64 }) {
-                if !s.up(i) || i == (-1 - b.owner).to_u64() { continue }
-                let p = s.spot(i)
+                let by = (-1 - b.owner).to_u64()
+                if !s.up(i) || i == by { continue }
+                let p = s.seen_by(by, i)
+                if p.safe { continue }
                 let (t, _o) = cut(b.x, b.z, b.dx, b.dz, stop, p.x, p.z, 0.34)
                 if t >= 0.0 && t < near { near = t; who = i.to_i64(); friend = true }
             }
@@ -749,7 +751,7 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
             done = true
             if b.owner < 0 {
                 s.sit_owner(b.owner)
-                if friend { s.harm_friend(who.to_u64(), b.dmg * fade, "A friend's bullet", b.dx, b.dz); if !s.any_live() { return } }
+                if friend { s.harm_friend(who.to_u64(), b.dmg * fade, "A friend's bullet", hx, hz, b.dx, b.dz); if !s.any_live() { return } }
                 // A steady shot through the middle counts double-ish: precision over volume.
                 else { s.hit_mob(who.to_u64(), b.dmg * fade, b.pen, b.steady && off < 0.13, b.dx, b.dz) }
             } else {
