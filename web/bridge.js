@@ -126,7 +126,7 @@ export async function furnish(game, r, note = async () => {}) {
   for (let i = 100; i < 164; i++) ids.push(i); // one per item, with room for more: numbers without a model come back empty
   for (let i = 164; i < 173; i++) ids.push(i); // the ship, the hen, the Cartographer, and the revolver
   for (let i = 176; i < 181; i++) ids.push(i); // things to hit people with
-  for (let i = 188; i < 198; i++) ids.push(i); // the ship's Pendulum, the family, and the old mill's fittings
+  for (let i = 188; i < 200; i++) ids.push(i); // the ship's Pendulum, the family, the old mill's fittings, a powder barrel and the flume
   for (let i = 250; i < 256; i++) ids.push(i);
   for (let i = 200; i < 240; i++) ids.push(i);
   for (let i = 300; i < 305; i++) ids.push(i); // the test room

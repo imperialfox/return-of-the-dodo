@@ -1,0 +1,134 @@
+/// Things out in the open that can change: powder barrels, ropes across the way, and the engine that opens something.
+namespace art
+
+priv const POWDER_RED: u32 = 0x9c2f2b
+priv const HOOP: u32 = 0x33363c
+priv const CHALK: u32 = 0xeadfbe
+
+/// A barrel nobody should sit on: red, with a pale band, a flame on it for those who cannot read, and a tail of fuse.
+pub fn Pen.keg(mut p: Pen) {
+    let k = p.m
+    let (r, h) = (0.38f32, 0.95f32)
+    p.paint(POWDER_RED, 0.75)
+    p.lathe([(0.0, 0.02), (r * 0.8, 0.02), (r * 0.82, 0.0), (r * 0.96, h * 0.28), (r, h * 0.5), (r * 0.96, h * 0.72), (r * 0.82, h), (r * 0.76, h), (r * 0.76, h), (r * 0.74, h - 0.05)], 16)
+    p.paint(0xc8a877, 0.85)
+    p.lathe([(r * 0.74, h - 0.05), (r * 0.74, h - 0.05), (0.0, h - 0.05)], 16)
+    p.paint(CHALK, 0.8)
+    p.lathe([(r * 0.965 + 0.004, h * 0.36), (r + 0.006, h * 0.5), (r * 0.965 + 0.004, h * 0.64)], 16)
+    p.paint(HOOP, 0.5)
+    for t in [0.09f32, 0.31, 0.69, 0.91] {
+        let c = t * 2.0 - 1.0
+        let q = r * (1.0 - 0.18 * c * c) + 0.012
+        p.lathe([(q, h * t - 0.03), (q + 0.008, h * t), (q, h * t + 0.03)], 16)
+    }
+    // The flame, four times round.
+    for i in 0..4u32 {
+        p.m = k.yaw(i.to_f32() * sim.PI * 0.5 + 0.6).go(0.0, h * 0.5, r + 0.006)
+        p.paint(POWDER_RED, 0.8)
+        p.slab(-0.05, -0.075, 0.0, 0.05, 0.015, 0.008, 0.003)
+        p.slab(-0.028, 0.015, 0.0, 0.034, 0.055, 0.008, 0.003)
+        p.slab(-0.004, 0.055, 0.0, 0.018, 0.09, 0.008, 0.002)
+    }
+    // Bung and fuse.
+    p.go(k, 0.06, h - 0.05, 0.04)
+    p.paint(0x4b3529, 0.8)
+    p.tube(0.06, 0.05, 0.05, 10)
+    p.paint(CHALK, 0.95)
+    p.limb([(0.0, 0.04, 0.0, 0.014), (0.02, 0.13, 0.02, 0.013), (0.1, 0.15, 0.06, 0.012), (0.17, 0.08, 0.08, 0.011)], 6)
+    p.m = k
+}
+
+/// A wooden trough on trestles that starts by the river and leaves over the edge.
+pub fn Pen.flume(mut p: Pen) {
+    let k = p.m
+    let r = sim.Rng.new(199)
+    // It tips downwards after the first few metres.
+    for i in 0..7u32 {
+        let t = i.to_f32()
+        let z = t * 1.25 - 0.7
+        let y = 0.78 - (if t > 1.0 { (t - 1.0) * (t - 1.0) * 0.17 } else { 0.0 })
+        let tip = if t > 1.0 { (t - 1.0) * 0.21 } else { 0.0 }
+        p.m = k.go(0.0, y, z).pitch(tip)
+        for x in [-0.36f32, -0.12, 0.12, 0.36] { p.shade(0x8a6646, r.range(0.82, 1.12), 0.85); p.slab(x - 0.115, -0.06, 0.0, x + 0.115, 0.0, 1.32, 0.01) }
+        for s in [-1.0f32, 1.0] {
+            for n in 0..2u32 { p.shade(0x8a6646, r.range(0.8, 1.12), 0.85); p.slab(s * 0.5 - 0.03, 0.01 + n.to_f32() * 0.18, 0.0, s * 0.5 + 0.03, 0.17 + n.to_f32() * 0.18, 1.32, 0.01) }
+        }
+        p.paint(HOOP, 0.5)
+        p.slab(-0.56, -0.1, 0.5, 0.56, -0.05, 0.6, 0.01)
+        for s in [-1.0f32, 1.0] { p.slab(s * 0.55 - 0.015, -0.1, 0.5, s * 0.55 + 0.015, 0.36, 0.6, 0.005) }
+        if i < 4 {
+            p.m = k.go(0.0, 0.0, z + 0.55)
+            for s in [-1.0f32, 1.0] { p.shade(0x6a4c38, r.range(0.85, 1.1), 0.9); p.limb([(s * 0.42, y - 0.08, 0.0, 0.06), (s * 0.72, -1.2, 0.0, 0.07)], 7) }
+        }
+    }
+    // A step, for passengers.
+    p.m = k
+    p.shade(0x7a5438, 1.0, 0.9)
+    p.slab(-0.5, 0.0, -1.1, 0.5, 0.3, -0.72, 0.02)
+    p.m = k
+}
+
+/// How far from another player's trap it can be made out. A friend's always can.
+priv const KEEN: f32 = 5.0
+
+/// Can the player on this screen make out this trap?
+pub fn made_out(s: sim.Sim, q: sim.Trap) -> bool { s.mine(q.owner) || !s.pvp || sim.dist(q.x, q.z, s.me.x, s.me.z) < KEEN && s.can_see(q.x, q.z) }
+
+pub fn Scene.yard(mut c: Scene, s: sim.Sim, dt: f32) {
+    let t = c.time
+    for i in 0..s.world.kegs.len() {
+        let q = s.world.kegs[i]
+        if s.burst(i) || !c.visible(q.x, q.z, 1.5) { continue }
+        let k = PLAIN
+        let at = M.at(q.x, s.world.y(q.x, q.z), q.z).yaw(q.x * 7.0 + q.z)
+        for p in s.pots {
+            if p.what != sim.KEG || sim.dist(p.x, p.z, q.x, q.z) > 0.05 { continue }
+            // It swells and shakes, more and more.
+            let hot = sim.sat(1.0 - p.fuse / p.long)
+            k.flash = 0.12 + hot * 0.5 * (0.5 + 0.5 * (t * 40.0).sin())
+            at = at.go((t * 71.0).sin() * 0.025 * hot, 0.0, (t * 63.0).cos() * 0.025 * hot).size(1.0 + hot * 0.07)
+        }
+        c.draw(M_KEG, at, k, true)
+    }
+    for q in s.traps {
+        if !c.visible(q.x, q.z, 2.0) || !made_out(s, q) { continue }
+        let near = s.focus == .Trap && s.focus_i < s.traps.len() && s.traps[s.focus_i].x == q.x && s.traps[s.focus_i].z == q.z
+        let k = PLAIN
+        if near { k.flash = 0.10 + 0.08 * (t * 6.0).sin() }
+        c.draw(M_GOODS + sim.B_POWDER + q.what, M.at(q.x, s.world.y(q.x, q.z) + 0.04, q.z).yaw(q.x + q.z).size(0.85), k, true)
+    }
+    for i in 0..s.world.engines.len() {
+        let q = s.world.engines[i]
+        if !c.visible(q.x, q.z, 5.0) { continue }
+        let y = s.world.y(q.x, q.z)
+        let on = s.steam < 900.0
+        let fast = if s.steaming() { 1.0 } else if on { sim.sat(1.0 - s.steam / sim.STEAM_UP) } else { 0.0 }
+        c.turned = c.turned + dt * 3.6 * fast
+        let e = M.at(q.x, y + (t * 23.0).sin() * 0.008 * fast, q.z - 1.4)
+        let k = PLAIN
+        if s.focus == .Works { k.flash = 0.07 + 0.05 * (t * 6.0).sin() }
+        c.draw(M_ENGINE, e, k, true)
+        c.draw(M_FLYWHEEL, e.go(1.05, 1.12, 0.0).roll(c.turned), k, true)
+        if on && c.rng.chance(dt * (3.0 + fast * 7.0)) { c.smoke(e.go(-1.3, 3.3, -0.25), 1.0 + fast) }
+        if on && c.rng.chance(dt * 6.0 * fast) { c.puff(e.go(0.55, 0.9, 0.5)) }
+    }
+}
+
+/// Ropes, and water in the flume. Lines and spray go in after everything else has been drawn.
+pub fn Scene.strings(mut c: Scene, s: sim.Sim, dt: f32) {
+    for q in s.traps {
+        if !c.visible(q.x, q.z, 2.0) || !made_out(s, q) { continue }
+        let (ya, yb) = (s.world.y(q.ax, q.az), s.world.y(q.bx, q.bz))
+        let up: f32 = 0.2
+        // Two pegs and a rope that hangs a little.
+        let (mx, mz) = ((q.ax + q.bx) * 0.5, (q.az + q.bz) * 0.5)
+        let my = s.world.y(mx, mz) + up - 0.05
+        c.line(q.ax, ya + up, q.az, mx, my, mz, 0.022, 0.74, 0.6, 0.36)
+        c.line(mx, my, mz, q.bx, yb + up, q.bz, 0.022, 0.74, 0.6, 0.36)
+        c.line(q.ax, ya, q.az, q.ax, ya + up + 0.08, q.az, 0.035, 0.34, 0.23, 0.15)
+        c.line(q.bx, yb, q.bz, q.bx, yb + up + 0.08, q.bz, 0.035, 0.34, 0.23, 0.15)
+    }
+    if s.world.map == sim.HIGH && s.steaming() {
+        for e in s.world.exits { if e.kind == 3 && c.visible(e.x, e.z + 3.0, 5.0) { for _i in 0..2u32 { if c.rng.chance(dt * 40.0) { let x = e.x + c.rng.range(-0.4, 0.4); let z = e.z + c.rng.range(1.6, 4.4); c.splash(x, s.world.y(e.x, e.z) + 0.95, z) } } } }
+    }
+}

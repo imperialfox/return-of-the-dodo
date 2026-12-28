@@ -20,6 +20,8 @@ pub struct RaidSave {
     pub tally: Tally
     pub visited: Vec<bool>
     pub doors: u32
+    // May be missing: raids begun before there were any of these have none.
+    pub rig: Option<Rig>
 }
 
 @derive(std.Json)
@@ -43,7 +45,7 @@ pub fn Sim.save_text(s: Sim) -> str {
     if s.phase == .Raid {
         raid.push(RaidSave {
             map: s.world.map, seed: s.seed, t: s.t, hour: s.hour, rng: s.rng, me: s.me.clone(), mobs: s.mobs.clone(), caches: s.caches.clone(),
-            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors,
+            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, rig: .Some(Rig { kegs: s.kegs, traps: s.traps.clone(), steam: s.steam }),
         })
     }
     let body = std.json.encode(SaveBody { pro: s.pro.clone(), raid: move raid })
@@ -136,6 +138,18 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
             for i in 0..s.caches.len() { s.let_out(s.caches[i].x, s.caches[i].z) }
             s.fill_vaults()
         }
+        if d.raid[0].rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam } else if v >= 3 {
+            // The same goes for the strongroom, which came later. The other rooms have had their things put in, and stay as they are.
+            for i in 0..s.world.doors.len() {
+                if s.world.doors[i].key != 0 { continue }
+                let room = s.world.doors[i].room
+                let shut_in = false
+                for m in s.mobs { if room.has(m.x, m.z) { shut_in = true } }
+                for c in s.caches { if room.has(c.x, c.z) { shut_in = true } }
+                if shut_in { s.open_door(i) }
+            }
+            s.fill_rooms(4)
+        }
         s.let_out(s.me.x, s.me.z)
         s.last_zone = s.world.zone(s.me.x, s.me.z)
         s.me.latch = true
@@ -166,11 +180,19 @@ pub fn Profile.sound(p: Profile) -> bool {
     true
 }
 
+/// Traps that lie on the island, belong to the one dodo there is, and hold something that can be thrown.
+pub fn Rig.sound(r: Rig) -> bool {
+    if r.traps.len() > TRAPS || !(r.steam >= 0.0 && r.steam <= COLD) { return false }
+    for q in r.traps { if q.what >= POT_KINDS || q.owner != -1 { return false }; for v in [q.x, q.z, q.ax, q.az, q.bx, q.bz] { if !(v.abs() < 66.0) { return false } } }
+    true
+}
+
 fn sound(d: SaveBody) -> bool {
     if !d.pro.sound() { return false }
     if d.raid.len() > 1 { return false }
     for r in d.raid {
-        if !is_region(r.map) || r.hour > 2 || r.doors > 7 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || r.me.heal_id >= ITEM_COUNT || !(r.me.fed >= 0.0 && r.me.fed < 10000.0) || !(r.me.meal >= 0.0 && r.me.meal < 1000.0) || !(r.me.brisk >= 0.0 && r.me.brisk < 10000.0) || r.mobs.len() > 200 { return false }
+        if r.rig is .Some(g) { if !g.sound() { return false } }
+        if !is_region(r.map) || r.hour > 2 || r.doors > 15 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || r.me.heal_id >= ITEM_COUNT || !(r.me.fed >= 0.0 && r.me.fed < 10000.0) || !(r.me.meal >= 0.0 && r.me.meal < 1000.0) || !(r.me.brisk >= 0.0 && r.me.brisk < 10000.0) || r.mobs.len() > 200 { return false }
         for m in r.mobs { if m.kind >= BREEDS.len().to_u32() || !(m.x.abs() < 70.0) || !(m.z.abs() < 70.0) || !(m.yaw.abs() < 10.0) || (m.path.len() > 0 && m.step >= m.path.len()) { return false } }
         for c in r.caches { if !good_bag(c.items) || c.known.to_u64() > c.items.len() || c.kind > 7 || (c.kind == 5 && c.breed.to_u64() >= r.mobs.len()) { return false } }
     }

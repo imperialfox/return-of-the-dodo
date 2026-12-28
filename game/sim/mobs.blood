@@ -761,6 +761,8 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 if t >= 0.0 && (who < 0 || t < near) { near = t; who = i.to_i64() }
             }
         }
+        let (to, keg) = s.keg_in_way(b, near)
+        if keg >= 0 { near = to; who = -1 }
         let hx = b.x + b.dx * near
         let hz = b.z + b.dz * near
         // Damage holds to effective range, then fades.
@@ -779,6 +781,10 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 s.harm(b.dmg * fade, if kind == CLERK { "A Company clerk" } else if kind == AUDITOR { "An auditor" } else if kind == MACAQUE { "A macaque" } else { "The Factor" }, b.dx, b.dz, false)
                 if !s.any_live() { return }
             }
+        } else if keg >= 0 {
+            done = true
+            s.emit(.Impact, hx, hz, 0.0, yaw_of(-b.dx, -b.dz))
+            s.light_keg(keg.to_u64(), b.owner, KEG_FUSE)
         } else if stop < len - 0.0001 {
             done = true
             s.emit(.Impact, hx, hz, 0.0, yaw_of(-b.dx, -b.dz))
