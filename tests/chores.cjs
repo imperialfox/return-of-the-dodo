@@ -22,7 +22,7 @@ const thing = ([id, n = 1] = [0, 0]) => ({ id, n, cond: 1, load: 0, round: 0, fi
 
   // Somebody new has none, somebody who has been home before finds three.
   await page.evaluate((t) => dodo.give(0, t), data('save_v12_home.txt')); await step(3); let s = await save(); s.pro.escapes = 0; s.pro.chores = []; await give(s); await enter();
-  s = await save(); check(s.v === 13 && s.pro.chores.length === 0, 'a dodo that never came home has no small jobs', s.pro.chores);
+  s = await save(); check(s.v >= 13 && s.pro.chores.length === 0, 'a dodo that never came home has no small jobs', s.pro.chores);
   await board(); await small(); check(/Come home once/.test((await text()).replaceAll(' | ', ' ')), 'and is told how to get them', await text()); await shot('none'); await shut();
   s = await save(); delete s.pro.chores; s.v = 12; s.pro.escapes = 9; await give(s); await enter();
   s = await save(); check(s.pro.chores.length === 3 && s.pro.chores.every((c) => c.row > 0 && c.n === 0), 'an older dodo that did finds three at once', s.pro.chores);
