@@ -1,0 +1,163 @@
+/// A crowd that is really in the way. In the mill nobody walks through anybody, so enough of the staff can shut a dodo in.
+/// There is always something to be done about it: a roll shoulders through a thin row, and whoever falls leaves a gap.
+/// Trips are as they were: there a dodo slips between people.
+namespace sim
+
+/// Half the dodo's width, in a crowd.
+const GIRTH: f32 = 0.34
+/// How much of a walk is left when it leans on somebody, and how fast that somebody gives way, in metres a second.
+const LEAN: f32 = 0.12
+const YIELD: f32 = 0.6
+/// How fast a roll puts people aside, and how much each one it meets takes out of it.
+const BARGE: f32 = 9.0
+const DRAG: f32 = 0.6
+
+/// The room somebody takes up: a little less than they look, so that a gap which looks wide enough is.
+fn bulk(kind: u32) -> f32 { breed(kind).r * 0.9 }
+
+/// Too heavy for a dodo to put aside, even rolling.
+pub fn heavy(kind: u32) -> bool { tusked(kind) || is_boss(kind) }
+
+/// Is this one in the way? Not while it leaps or charges: those go through, and hurt.
+priv fn Sim.solid(s: Sim, i: u64) -> bool { s.mobs[i].mood != .Dead && s.mobs[i].mood != .Charge }
+
+/// What a crowd leaves of the dodo's speed this tick.
+pub fn Sim.wade(mut s: Sim, vx: f32, vz: f32) -> P2 {
+    let v = p2(vx, vz)
+    if s.horde.len() == 0 { return v }
+    let rolling = s.me.dodge > 0.0
+    let met: u32 = 0
+    // Leaning away from one may be leaning on the next, so everybody is asked more than once.
+    for pass in 0..3u64 {
+        for i in 0..s.mobs.len() {
+            let dx = s.mobs[i].x - s.me.x
+            let dz = s.mobs[i].z - s.me.z
+            let need = GIRTH + bulk(s.mobs[i].kind)
+            if dx.abs() >= need || dz.abs() >= need || !s.solid(i) { continue }
+            let d = (dx * dx + dz * dz).sqrt()
+            // Right on top of one another, every way is a way out.
+            if d >= need || d < 0.15 { continue }
+            let into = (v.x * dx + v.z * dz) / d
+            if into <= 0.0 { continue }
+            if rolling && !heavy(s.mobs[i].kind) {
+                if pass == 0 {
+                    met += 1
+                    s.mobs[i].flinch = maxf(s.mobs[i].flinch, 0.45)
+                    s.mobs[i].aim = 0.0
+                }
+                continue
+            }
+            let off = into * (if pass == 0 && !heavy(s.mobs[i].kind) { 1.0 - LEAN } else if pass == 0 { 1.0 } else { maxf(1.0 - LEAN * 3.9 / maxf(into, 0.01), 0.0) })
+            v.x -= dx / d * off
+            v.z -= dz / d * off
+        }
+    }
+    let k = 1.0 / (1.0 + DRAG * met.to_f32())
+    p2(v.x * k, v.z * k)
+}
+
+/// Nobody in the mill stands inside anybody else, the dodo included.
+pub fn Sim.elbow(mut s: Sim, dt: f32) {
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].mood == .Dead { continue }
+        let wide = bulk(s.mobs[i].kind)
+        for k in i + 1..s.mobs.len() {
+            let dx = s.mobs[k].x - s.mobs[i].x
+            let dz = s.mobs[k].z - s.mobs[i].z
+            if dx.abs() >= 1.7 || dz.abs() >= 1.7 || s.mobs[k].mood == .Dead { continue }
+            let need = maxf((wide + bulk(s.mobs[k].kind)) * 1.2, 0.95)
+            let d = (dx * dx + dz * dz).sqrt()
+            if d >= need { continue }
+            // Two on the very same spot part along a line of their own.
+            let a = i.to_f32() * 2.4
+            let gap = need - d
+            let px = (if d < 0.001 { a.sin() } else { dx / d }) * gap
+            let pz = (if d < 0.001 { a.cos() } else { dz / d }) * gap
+            // Two on foot who meet head on squeeze past, each to the same hand.
+            if s.mobs[i].speed > 0.6 && s.mobs[k].speed > 0.6 && (s.mobs[i].yaw - s.mobs[k].yaw).cos() < -0.3 {
+                let was = px
+                px = pz * 0.3
+                pz = -was * 0.3
+            }
+            let give = s.gives(i, k)
+            if give > 0.0 { s.nudge(i, -px * give, -pz * give) }
+            if give < 1.0 { s.nudge(k, px * (1.0 - give), pz * (1.0 - give)) }
+        }
+    }
+    if s.me.dead || s.phase != .Raid { return }
+    let rolling = s.me.dodge > 0.0
+    for i in 0..s.mobs.len() {
+        let dx = s.mobs[i].x - s.me.x
+        let dz = s.mobs[i].z - s.me.z
+        let need = GIRTH + bulk(s.mobs[i].kind)
+        if dx.abs() >= need || dz.abs() >= need || !s.solid(i) { continue }
+        let d = (dx * dx + dz * dz).sqrt()
+        if d >= need { continue }
+        let go = minf(need - d, (if rolling && !heavy(s.mobs[i].kind) { BARGE } else { YIELD }) * dt)
+        let a = i.to_f32() * 2.4
+        s.nudge(i, (if d < 0.001 { a.sin() } else { dx / d }) * go, (if d < 0.001 { a.cos() } else { dz / d }) * go)
+    }
+}
+
+/// The share of the way that `i` makes for `k`: half, unless one of them is charging or much the heavier.
+priv fn Sim.gives(s: Sim, i: u64, k: u64) -> f32 {
+    let (ci, ck) = (s.mobs[i].mood == .Charge, s.mobs[k].mood == .Charge)
+    if ci != ck { return if ci { 0.0 } else { 1.0 } }
+    let (hi, hk) = (heavy(s.mobs[i].kind), heavy(s.mobs[k].kind))
+    if hi == hk { 0.5 } else if hi { 0.15 } else { 0.85 }
+}
+
+/// Move somebody over, but never into or through anything.
+priv fn Sim.nudge(mut s: Sim, i: u64, x: f32, z: f32) {
+    let q = s.world.slide(p2(s.mobs[i].x, s.mobs[i].z), x, z, 0.35)
+    s.mobs[i].x = q.x
+    s.mobs[i].z = q.z
+}
+
+/// Once the dodo is down the staff step back and look at what they have done. Nobody treads on it, and it can be seen.
+pub fn Sim.onlookers(mut s: Sim, dt: f32) {
+    if s.phase != .Lost { return }
+    s.me.hurt = maxf(s.me.hurt - dt * 4.0, 0.0)
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].mood == .Dead { continue }
+        let (x, z) = (s.mobs[i].x, s.mobs[i].z)
+        let d = dist(x, z, s.me.x, s.me.z)
+        s.mobs[i].speed = 0.0
+        s.mobs[i].aim = 0.0
+        if d > 6.0 { continue }
+        s.mobs[i].yaw = turn_to(s.mobs[i].yaw, (s.me.x - x).atan2(s.me.z - z), 6.0 * dt)
+        let room = 1.75 + bulk(s.mobs[i].kind)
+        if d >= room || d < 0.01 { continue }
+        let k = minf(3.2 * dt, room - d) / d
+        s.nudge(i, (x - s.me.x) * k, (z - s.me.z) * k)
+        s.mobs[i].speed = 1.2
+        s.mobs[i].walked += 1.2 * dt
+    }
+    s.elbow(dt)
+}
+
+/// A night kept by an older build may have somebody standing where a wall is now. They take the nearest free spot.
+pub fn Sim.find_feet(mut s: Sim) {
+    let at = s.world.spare(s.me.x, s.me.z)
+    if at.x != s.me.x || at.z != s.me.z { s.me.x = at.x; s.me.z = at.z; s.me.px = at.x; s.me.pz = at.z }
+    for i in 0..s.mobs.len() {
+        let q = s.world.spare(s.mobs[i].x, s.mobs[i].z)
+        if q.x == s.mobs[i].x && q.z == s.mobs[i].z { continue }
+        s.mobs[i].x = q.x
+        s.mobs[i].z = q.z
+        s.mobs[i].px = q.x
+        s.mobs[i].pz = q.z
+        s.mobs[i].going = false
+    }
+}
+
+/// The nearest place to this one that can be stood on, itself if it can.
+priv fn World.spare(w: World, x: f32, z: f32) -> P2 {
+    if !w.blocked(x, z, 0.3) { return p2(x, z) }
+    for r in 1..25u32 { for k in 0..16u32 {
+        let a = k.to_f32() * TAU / 16.0
+        let d = r.to_f32() * 0.25
+        if !w.blocked(x + a.sin() * d, z + a.cos() * d, 0.3) { return p2(x + a.sin() * d, z + a.cos() * d) }
+    } }
+    p2(x, z)
+}

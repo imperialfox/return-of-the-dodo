@@ -127,10 +127,14 @@ pub fn Sim.mobs_tick(mut s: Sim, dt: f32) {
         }
         s.mind(i, dt)
         s.perceive(i, dt)
-        if s.horde.len() > 0 { s.goad(i) }
+        if s.horde.len() > 0 {
+            if s.lurk(i, dt) { continue }
+            s.goad(i)
+        }
         s.decide(i, dt)
         if !s.any_live() { return }
     }
+    if s.horde.len() > 0 { s.elbow(dt); return }
     // Animals do not stand inside one another.
     for i in 0..s.mobs.len() {
         if s.mobs[i].mood == .Dead { continue }

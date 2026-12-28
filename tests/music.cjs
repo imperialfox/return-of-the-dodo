@@ -58,6 +58,19 @@ const parts = [0, 1, 2].map(wav);
   check(Math.max(...span(51, 52)) < 0.001 && flat(span(54, 74)) < 1.03, 'the piece rests, then comes round again');
   check(Math.max(...span(80, 89)) < 0.001, 'it stops when it is not wanted');
   check(flat(span(93, 109)) < 1.03 && span(100, 101)[0] > 0.1, 'and takes up where it left off', span(93, 94));
+  // Hurried on and let go again, over the joins: no gap, no bump, and the pitch says it went faster.
+  const hurry = await g.page.evaluate(async () => {
+    const { Tunes } = await import(new URL('tunes.js', document.baseURI)), r = 8000, c = new OfflineAudioContext(1, r * 42, r), t = new Tunes(c, c.destination);
+    while (!t.list) await new Promise((k) => setTimeout(k, 10));
+    for (let s = 0; s < 42; s += 0.25) c.suspend(s).then(async () => { t.tick(1, s > 8 && s < 28 ? 1 : 0); while (t.seat?.wait) await new Promise((k) => setTimeout(k, 2)); c.resume(); });
+    const d = (await c.startRendering()).getChannelData(0), level = [], pitch = [];
+    for (let i = 0; i + 800 <= d.length; i += 800) { let e = 0, n = 0; for (let k = 0; k < 800; k++) { e += d[i + k] ** 2; if (i + k && d[i + k - 1] < 0 && d[i + k] >= 0) n++; } level.push(Math.sqrt(e / 800)); pitch.push(n * 10); }
+    return { level, pitch };
+  });
+  const mean = (v) => v.reduce((x, y) => x + y, 0) / v.length;
+  check(flat(hurry.level.slice(10, 410)) < 1.06, 'a piece that is hurried has no gap in it', flat(hurry.level.slice(10, 410)));
+  const [slow, fast, back] = [[20, 70], [200, 270], [370, 410]].map(([x, y]) => mean(hurry.pitch.slice(x, y)));
+  check(Math.abs(slow - 200) < 3 && Math.abs(fast - 232) < 4 && Math.abs(back - 200) < 3, 'it goes a sixth faster and comes back', [slow, fast, back]);
 
   // ── in the game ──
   check((await g.set()).tunes === 0 && await g.asked() === 1, 'recordings are the default, and El Choclo is on the title');

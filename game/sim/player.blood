@@ -68,6 +68,11 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
         s.me.vx = mix(s.me.vx, want.mx * pace, k)
         s.me.vz = mix(s.me.vz, want.mz * pace, k)
     }
+    if s.horde.len() > 0 {
+        let v = s.wade(s.me.vx, s.me.vz)
+        s.me.vx = v.x
+        s.me.vz = v.z
+    }
     let to = s.world.slide(p2(s.me.x, s.me.z), s.me.vx * dt, s.me.vz * dt, 0.36)
     let moved = dist(s.me.x, s.me.z, to.x, to.z)
     s.me.x = to.x
@@ -206,7 +211,7 @@ priv fn pattern(n: u32) -> f32 {
 
 pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let it = s.pro.worn[i]
-    if !s.endless {
+    if !s.endless && s.brimming() <= 0.0 {
         it.load -= 1
         if s.horde.len() == 0 { it.cond = maxf(it.cond - 0.0009, 0.05) }
     }
