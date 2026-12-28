@@ -1,0 +1,158 @@
+namespace sim
+
+priv fn out_and_about(seed: u64) -> Sim {
+    let s = Sim.new(seed)
+    s.deploy(seed)
+    s.mobs.clear()
+    s.pro.pack = bag(8)
+    move s
+}
+
+priv fn wait(mut s: Sim, seconds: f32) { for _i in 0..(seconds / TICK).to_u64() { s.tick(idle_intent()) } }
+
+priv fn press(mut s: Sim) {
+    let w = idle_intent()
+    w.heal = true
+    s.tick(w)
+}
+
+priv fn order_up(id: u32) -> Order { Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: id.to_u64() } }
+
+/// Seconds of running a full bar of wind lasts.
+priv fn puff(mut s: Sim) -> f32 {
+    s.me.wind = 100.0
+    let w = idle_intent()
+    w.sprint = true
+    w.mx = 1.0
+    let n: f32 = 0.0
+    while s.me.wind > 1.0 && n < 3000.0 { s.me.x = 0.0; s.me.z = 40.0; s.player_tick(w, TICK); n += 1.0 }
+    n * TICK
+}
+
+test "tea makes wind go further, for two minutes" {
+    let s = out_and_about(5)
+    let plain = puff(mut s)
+    s.pro.pack[0] = item(F_TEA, 2)
+    assert s.obey(order_up(F_TEA))
+    wait(mut s, 2.0)
+    assert bag_count(s.pro.pack, F_TEA) == 1 && s.me.brisk > 117.0
+    assert puff(mut s) > plain * 1.4
+    s.me.brisk = 0.5
+    wait(mut s, 1.0)
+    assert s.me.brisk == 0.0
+}
+
+test "a meal gives health back slowly, and waits for a bleed" {
+    let s = out_and_about(5)
+    s.me.hp = 50.0
+    s.pro.pack[0] = item(F_PURI, 1)
+    assert s.obey(order_up(F_PURI))
+    wait(mut s, 3.0)
+    assert s.pro.pack[0].id == 0 && s.me.hp > 50.0 && s.me.hp < 52.0
+    s.me.bleed = 100.0
+    let left = s.me.meal
+    wait(mut s, 1.0)
+    assert s.me.meal == left
+    s.me.bleed = 0.0
+    s.me.hp = 50.0
+    s.me.meal = 30.0
+    wait(mut s, 80.0)
+    assert s.me.meal == 0.0 && (s.me.hp - 80.0).abs() < 0.5
+}
+
+test "the mend button eats and drinks only when there is nothing to mend" {
+    let s = out_and_about(5)
+    s.pro.pack[0] = item(M_BAND, 1)
+    s.pro.pack[1] = item(F_PURI, 1)
+    s.pro.pack[2] = item(F_TEA, 1)
+    press(mut s)
+    assert s.me.heal_id == F_TEA && s.me.heal > 0.0
+    wait(mut s, 2.0)
+    press(mut s)
+    assert s.me.heal_id == F_PURI
+    s.me.heal = 0.0
+    s.me.hp = 60.0
+    press(mut s)
+    assert s.me.heal_id == M_BAND
+    // With no bandage left, a meal is better than nothing, and better than tea.
+    s.me.heal = 0.0
+    s.me.brisk = 0.0
+    s.pro.pack[0] = EMPTY
+    s.pro.pack[2] = item(F_TEA, 1)
+    press(mut s)
+    assert s.me.heal_id == F_PURI
+}
+
+test "a second helping is refused, not wasted" {
+    let s = out_and_about(5)
+    s.pro.pack[0] = item(F_TEA, 2)
+    s.me.brisk = 100.0
+    s.use_med(F_TEA)
+    assert s.me.heal == 0.0 && s.snack(true) == 0
+    s.me.brisk = 30.0
+    s.use_med(F_TEA)
+    assert s.me.heal > 0.0
+}
+
+test "going without costs a little wind, once, and nothing else" {
+    let s = out_and_about(5)
+    s.me.fed = 0.5
+    s.me.hp = 70.0
+    s.notes.clear()
+    wait(mut s, 5.0)
+    assert s.me.peckish() && s.notes.len() == 1 && s.me.hp == 70.0
+    s.me.wind = 10.0
+    wait(mut s, 1.0)
+    assert (s.me.wind - 24.0).abs() < 0.4
+    s.pro.pack[0] = item(F_CAKE, 1)
+    s.use_med(F_CAKE)
+    wait(mut s, 3.0)
+    assert !s.me.peckish() && s.me.fed > FED - 3.0
+}
+
+test "whoever has a hen has had breakfast" {
+    let s = Sim.new(5)
+    s.deploy(9)
+    assert s.me.fed == FED
+    s.go_home()
+    s.pro.errands[E_HOP].n = 1
+    s.deploy(9)
+    assert s.me.fed == BREAKFAST
+}
+
+test "there is tea in the Tea House, on every trip" {
+    for seed in 1..6u64 {
+        let s = Sim.new(seed)
+        s.pro.place = HIGH
+        s.deploy(seed)
+        let full: u32 = 0
+        let boxes: u32 = 0
+        for c in s.caches {
+            let z = s.world.zone(c.x, c.z)
+            if z >= 0 && s.world.zones[z.to_u64()].name == "The Tea House" { boxes += 1; if bag_count(c.items, F_TEA) > 0 { full += 1 } }
+        }
+        assert boxes >= 2 && full == boxes
+    }
+}
+
+test "a raid from before anyone ate carries on, and what was eaten is saved" {
+    let s = out_and_about(6)
+    s.me.meal = 12.5
+    s.me.brisk = 33.0
+    s.me.fed = 100.0
+    let text = s.save_text()
+    let q = Sim.new(1)
+    q.load_text(text)?
+    assert q.me.meal == 12.5 && q.me.brisk == 33.0 && q.me.fed == 100.0
+    let from = text.find_from("{", 0)?
+    let now = text[from..text.len()].clone()
+    let body = now.replace(",\"fed\":100.0,\"meal\":12.5,\"brisk\":33.0", "")
+    assert !body.contains("brisk")
+    q.load_text("DODO 5 ${checksum(body)} $body")?
+    assert q.phase == .Raid && q.me.fed == FED && q.me.meal == 0.0 && q.me.brisk == 0.0
+}
+
+test "what a flask is brewed from sells for more than the flasks" {
+    let s = Sim.new(1)
+    for r in RECIPES { if r.out == F_TEA { assert sale_value(s.defs, item(r.out, r.n)) < sale_value(s.defs, item(r.a, r.an)) } }
+}

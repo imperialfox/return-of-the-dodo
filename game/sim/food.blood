@@ -1,0 +1,80 @@
+/// Eating and drinking. A bonus for whoever bothers, and hardly a penalty for whoever does not.
+///
+/// A drink makes wind come easily for a while. A meal gives health back slowly. Going without either for long leaves
+/// the dodo peckish: its wind comes back a little slower, and that is all that ever happens. Nobody starves here.
+/// Everything that is likely to change is in the numbers below and in the four rows of `item_table`.
+namespace sim
+
+/// Seconds into a trip before a dodo is peckish, and how long it lasts after a proper breakfast.
+pub const FED: f32 = 360.0
+pub const BREAKFAST: f32 = 540.0
+
+/// Health a meal gives back each second. It waits while the dodo bleeds.
+pub const MEAL_RATE: f32 = 0.4
+
+pub fn Sim.is_food(s: Sim, id: u32) -> bool { s.defs[id.to_u64()].kind == .Food }
+
+/// A drink, going by what it does.
+pub fn Sim.is_drink(s: Sim, id: u32) -> bool { s.is_food(id) && s.defs[id.to_u64()].b > 0 }
+
+/// What to call having it.
+pub fn Sim.food_word(s: Sim, id: u32) -> str { if s.is_drink(id) { "Drink" } else { "Eat" } }
+
+pub fn Player.peckish(p: Player) -> bool { p.fed <= 0.0 }
+
+/// Wind used by running and wind won back by not running, a second.
+pub fn Player.wind_cost(p: Player) -> f32 { if p.brisk > 0.0 { 8.5 } else { 13.0 } }
+pub fn Player.wind_gain(p: Player) -> f32 { if p.brisk > 0.0 { 22.0 } else if p.peckish() { 14.0 } else { 17.0 } }
+
+/// Still busy with the last one? Then another would be wasted.
+pub fn Sim.full_up(s: Sim, id: u32) -> bool {
+    let d = s.defs[id.to_u64()]
+    (d.a == 0 || s.me.meal > d.a.to_f32() * 0.5) && (d.b == 0 || s.me.brisk > d.b.to_f32() * 0.5)
+}
+
+/// Something carried that would do some good now, or 0. Unhurt, a drink comes first: it is worth having before trouble starts.
+pub fn Sim.snack(s: Sim, fine: bool) -> u32 {
+    let other: u32 = 0
+    for it in s.pro.pack {
+        if it.id == 0 || !s.is_food(it.id) || s.full_up(it.id) { continue }
+        if s.is_drink(it.id) == fine { return it.id }
+        if other == 0 { other = it.id }
+    }
+    other
+}
+
+/// It has gone down.
+pub fn Sim.swallowed(mut s: Sim, id: u32) {
+    let d = s.defs[id.to_u64()]
+    s.me.fed = maxf(s.me.fed, FED)
+    s.me.meal = maxf(s.me.meal, d.a.to_f32())
+    if d.b > 0 {
+        s.me.brisk = maxf(s.me.brisk, d.b.to_f32())
+        s.me.wind = minf(s.me.wind + 40.0, 100.0)
+    }
+}
+
+pub fn Sim.food_tick(mut s: Sim, dt: f32) {
+    if s.phase != .Raid { return }
+    s.me.brisk = maxf(s.me.brisk - dt, 0.0)
+    if s.me.meal > 0.0 && s.me.bleed <= 0.0 {
+        let k = minf(MEAL_RATE * dt, s.me.meal)
+        s.me.meal -= k
+        s.me.hp = minf(s.me.hp + k, maxf(s.max_hp(), s.me.hp))
+    }
+    if s.me.fed > 0.0 {
+        s.me.fed = maxf(s.me.fed - dt, 0.0)
+        if s.me.fed <= 0.0 && !s.god { s.say("You could do with a bite to eat.") }
+    }
+}
+
+/// The Tea House keeps its name: every container there that has room holds a flask. No dice, so nothing else moves.
+pub fn Sim.lay_table(mut s: Sim) {
+    for i in 0..s.world.zones.len() {
+        if s.world.zones[i].name != "The Tea House" { continue }
+        for c in 0..s.caches.len() {
+            if s.world.zone(s.caches[c].x, s.caches[c].z) != i.to_i32() || s.caches[c].kind > 4 { continue }
+            for k in 0..s.caches[c].items.len() { if s.caches[c].items[k].id == 0 { s.caches[c].items[k] = item(F_TEA, 1); break } }
+        }
+    }
+}
