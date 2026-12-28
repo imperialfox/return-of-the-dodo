@@ -16,7 +16,7 @@ const r1 = (v) => Math.round(v * 10) / 10;
 
 export class Gauge {
   constructor(host, open = () => window.claude?.use?.('db')) {
-    this.host = host; this.open = open; this.last = 0; this.spent = 0; this.places = {}; this.on = {}; this.keys = this.clicks = this.moves = this.off = this.went = this.looked = 0; this.begin();
+    this.host = host; this.open = open; this.last = 0; this.spent = 0; this.places = {}; this.on = {}; this.friend = null; this.keys = this.clicks = this.moves = this.off = this.went = this.looked = 0; this.begin();
   }
 
   begin() {
@@ -97,7 +97,8 @@ export class Gauge {
     if (was) { const step = Math.hypot(x - was.at[0], z - was.at[1]); if (step < 5) this.went += step; }
     this.seen = { ticks: s[7], held, spot, at: [x, z] };
     if (!dt) return;
-    const mouse = s[3] === 0, off = mouse && !document.hasFocus(), at = { x: r1(x), z: r1(z), phase: s[6] };
+    const mouse = s[3] === 0, off = mouse && !document.hasFocus(), at = { x: r1(x), z: r1(z), phase: s[6], area: s[9] };
+    if (play && h.g.shared?.()) this.together(h.post);
     if (off) this.off += dt;
     this.odd('away', off, 500, dt, () => ({ screen: s[0], phase: s[6], clicks: 0 }));
     this.odd('deaf', able && ticking && asked && going < 0.1, 750, dt, () => ({ ...at, dev: s[3] }));
@@ -105,6 +106,19 @@ export class Gauge {
     this.odd('held', same, 30000, dt, () => ({ ...at, held, screen: s[0] }));
     this.odd('unplugged', s[3] === 1 && !i.pad, 250, dt, () => ({ ...at, screen: s[0], focus: document.hasFocus() }));
     this.odd('frozen', play && !ticking, 1000, dt, () => ({ ...at, shared: !!h.g.shared?.() }));
+  }
+
+  /** In a shared raid: how old the news from the furthest behind player is, and how often this machine slows down for another. */
+  together(post) {
+    const f = this.friend ||= { n: 0, slow: 0, rough: 0, news: [] }, old = post?.delay?.();
+    f.n++; if (post?.pace < 1) f.slow++; if (post?.rough?.kind > 0) f.rough++;
+    if (Number.isFinite(old)) f.news.push(old);
+  }
+  friends() {
+    const f = this.friend; this.friend = null;
+    if (!f) return null;
+    const l = f.news.sort((a, b) => a - b), at = (k) => l.length ? Math.round(l[Math.min(l.length - 1, Math.floor(l.length * k))]) : null;
+    return { news: [at(0.5), at(0.95), at(1)], slow: r1(100 * f.slow / f.n), rough: f.rough > 0 };
   }
 
   /** Follow one kind of trouble. It is written down once it has lasted `least`, and its length is kept up to date until it ends. */
@@ -148,14 +162,14 @@ export class Gauge {
 
   /** Boil the last stretch down to a line for each place, and send the whole session so far. */
   save() {
-    const h = this.host, at = Math.round((performance.now() - this.t0) / 1000);
+    const h = this.host, at = Math.round((performance.now() - this.t0) / 1000), friend = this.friends();
     for (const [place, p] of Object.entries(this.places)) {
       if (p.gap.n < 120) continue;
       const g = p.gap, mid = g.at(0.5);
       let late = 0; for (let i = Math.ceil(mid * 1.5 / STEP); i <= BINS; i++) late += g.bins[i];
       this.doc.lines.push({ t: at, place, n: g.n, fps: r1(1000 * g.n / g.sum), mid: r1(mid), p95: r1(g.at(0.95)), p99: r1(g.at(0.99)), max: Math.round(g.max), late,
         busy: [r1(p.busy.at(0.5)), r1(p.busy.at(0.99))], card: p.card.n ? [r1(p.card.at(0.5)), r1(p.card.max)] : null, draws: Math.round(p.draws / g.n), ktris: Math.round(p.tris / g.n / 1000),
-        rung: h.rung, low: p.low, setting: h.state[4], size: [...h.r.size], window: [innerWidth, innerHeight], keys: this.keys, clicks: this.clicks, moves: this.moves, off: Math.round(this.off / 1000), went: Math.round(this.went), dev: h.state[3], pad: !!h.input.pad });
+        rung: h.rung, low: p.low, setting: h.state[4], size: [...h.r.size], window: [innerWidth, innerHeight], keys: this.keys, clicks: this.clicks, moves: this.moves, off: Math.round(this.off / 1000), went: Math.round(this.went), dev: h.state[3], pad: !!h.input.pad, ...(friend ? { friend } : {}) });
       this.keys = this.clicks = this.moves = this.off = this.went = 0;
     }
     this.places = {}; this.place = null; this.spent = 0;
