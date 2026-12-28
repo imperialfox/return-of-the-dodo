@@ -77,10 +77,10 @@ export class Game {
 /** Build every model and texture. `note(done, total)` may be async, which keeps the page alive. */
 export async function furnish(game, r, note = async () => {}) {
   const ids = [];
-  for (let i = 0; i < 84; i++) ids.push(i);
+  for (let i = 0; i < 85; i++) ids.push(i);
   for (let i = 100; i < 164; i++) ids.push(i); // one per item, with room for more: numbers without a model come back empty
   for (let i = 250; i < 256; i++) ids.push(i);
-  for (let i = 200; i < 230; i++) ids.push(i);
+  for (let i = 200; i < 240; i++) ids.push(i);
   for (let i = 300; i < 305; i++) ids.push(i); // the test room
   const total = ids.length + 2;
   let done = 0;

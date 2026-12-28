@@ -1,0 +1,86 @@
+/// Locked rooms: shut to everyone without the key, open to everyone after.
+namespace sim
+
+test "a locked room cannot be walked, seen or reached into, and opens for its key" {
+    for i in 0..3u64 {
+        let s = Sim.new(4)
+        s.deploy(4)
+        let d = s.world.doors[i]
+        let n = Nav.new()
+        let inside = p2(d.x, d.z - 1.5)
+        let front = p2(d.x, d.z + 1.2)
+        assert s.world.walkable(front.x, front.z) && !s.world.blocked(front.x, front.z, 0.4)
+        assert n.route(s.world, s.world.starts[0], front).len() > 0
+        assert n.route(s.world, s.world.starts[0], inside).len() == 0
+        assert !s.world.sees(front.x, front.z, inside.x, inside.z)
+        for v in s.world.vaults { if d.room.has(v.x, v.z) { assert n.route(s.world, front, p2(v.x, v.z)).len() == 0 } }
+        s.mobs.clear()
+        s.me.x = front.x
+        s.me.z = front.z
+        let want = idle_intent()
+        want.act = true
+        s.tick(want)
+        assert s.focus == .Door && s.focus_i == i && !s.is_open(i)
+        s.pro.gizzard[0] = item(d.key, 1)
+        s.tick(want)
+        assert s.is_open(i) && s.pro.gizzard[0].id == 0
+        assert s.world.sees(front.x, front.z, inside.x, inside.z)
+        for v in s.world.vaults { if d.room.has(v.x, v.z) { assert n.route(s.world, front, p2(v.x, v.z)).len() > 0 } }
+        s.tick(idle_intent())
+        assert s.focus != .Door
+    }
+}
+
+test "an open door is still open after a save, and locks again next raid" {
+    let s = Sim.new(4)
+    s.deploy(4)
+    s.open_door(1)
+    let t = s.save_text()
+    let q = Sim.new(1)
+    q.load_text(t) catch { _ => assert false }
+    assert q.is_open(1) && !q.is_open(0) && !q.is_open(2)
+    let d = q.world.doors[1]
+    assert !q.world.blocked(d.x, d.z, 0.4)
+    assert q.save_text() == t
+    q.go_home()
+    q.deploy(5)
+    assert q.doors == 0 && q.world.blocked(d.x, d.z, 0.4)
+}
+
+test "nobody is shut in, and remains can be fetched" {
+    let s = Sim.new(4)
+    s.deploy(4)
+    let d = s.world.doors[2]
+    s.me.x = d.x
+    s.me.z = d.z - 1.6
+    let q = Sim.new(1)
+    q.load_text(s.save_text()) catch { _ => assert false }
+    assert q.is_open(2)
+    s.pro.worn[0] = loaded(G_PISTOL, 1.0)
+    s.die("Curiosity")
+    s.go_home()
+    s.deploy(6)
+    assert s.is_open(2) && !s.is_open(0)
+}
+
+test "locked rooms leave the rest of the raid alone and hold what they promise" {
+    for seed in 0..40u64 {
+        let s = Sim.new(seed)
+        s.deploy(seed)
+        let first = s.world.spots.len()
+        for v in 0..s.world.vaults.len() {
+            let n: u32 = 0
+            for it in s.caches[first + v].items { if it.id != 0 { n += 1; assert it.id < ITEM_COUNT && it.n <= s.defs[it.id.to_u64()].stack } }
+            assert n >= 2
+        }
+        for m in s.mobs { for d in s.world.doors { assert !d.room.has(m.x, m.z) } }
+    }
+}
+
+test "keys turn up, the good ones rarely" {
+    let s = Sim.new(9)
+    s.deploy(9)
+    let seen: [u32; 3] = [0, 0, 0]
+    for i in 0..4000u32 { let it = s.roll_loot(i % 4); if it.id >= D_SHED && it.id <= D_MUSEUM { seen[(it.id - D_SHED).to_u64()] += 1 } }
+    assert seen[0] > seen[1] && seen[1] > seen[2] && seen[2] > 2
+}

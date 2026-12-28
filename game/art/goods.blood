@@ -244,6 +244,22 @@ pub fn Pen.goods(mut p: Pen, id: u32) {
         p.paint(0xb23a30, 0.4)
         p.m = f.go(0.1, 0.1, 0.012).pitch(1.5707964)
         p.tube(0.06, 0.055, 0.02, 12)
+    } else if id >= sim.D_SHED && id <= sim.D_MUSEUM {
+        // Iron, brass, and gold with a tag: a ring to hold, a shaft, and teeth.
+        p.paint(if id == sim.D_SHED { 0x7d848c } else if id == sim.D_PAY { 0xc98f3a } else { GOLD }, 0.3)
+        let f = k.go(0.0, 0.3, 0.0).yaw(0.5)
+        let ring: Vec<(f32, f32, f32, f32)> = []
+        for i in 0..13u32 { let a = i.to_f32() / 12.0 * sim.TAU; ring.push((a.sin() * 0.11, 0.17 + a.cos() * 0.11, 0.0, 0.034)) }
+        p.m = f
+        p.limb(ring, 8)
+        p.limb([(0.0, 0.07, 0.0, 0.036), (0.0, -0.1, 0.0, 0.032), (0.0, -0.28, 0.0, 0.034)], 8)
+        p.slab(0.0, -0.27, -0.022, 0.14, -0.21, 0.022, 0.008)
+        p.slab(0.0, -0.17, -0.022, if id == sim.D_SHED { 0.08 } else { 0.12 }, -0.11, 0.022, 0.008)
+        if id == sim.D_MUSEUM {
+            p.paint(0xb23a30, 0.7)
+            p.m = f.go(-0.13, 0.0, 0.03)
+            p.slab(-0.07, -0.12, -0.012, 0.07, 0.08, 0.012, 0.01)
+        }
     } else if id == sim.Q_LEDGER {
         p.m = k.go(0.0, 0.02, 0.0).yaw(0.4)
         p.paint(0x7a2a26, 0.7)
