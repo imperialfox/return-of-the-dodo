@@ -43,5 +43,8 @@ Four things to improve twice each (workbench, stash, gizzard, nest), thirteen re
 ## Difficulty
 Chosen at the hatch each trip. Gentle: 0.6 of the damage, slower notice, exits marked. Fair. Harsh: 1.3 of the damage, quicker and steadier enemies.
 
+## The test room
+A separate room for trying things, opened from the title or the pause menu. Nothing there can kill the dodo or slow it, any item can be spawned or used, any enemy can be let in, and nothing leaves with you. Enemies, weapons and armour follow the ordinary rules, so what is seen there holds on the island. New rows in the item table appear in its menu by themselves.
+
 ## Not built yet
 Enemies that flee, more regions, weapon attachments, more bosses, weather variety, key-locked rooms, rebinding, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.

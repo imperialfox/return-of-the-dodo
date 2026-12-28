@@ -23,6 +23,7 @@
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
 | Boat, cyclone, boss | `node tests/coast.cjs boat`, `cyclone`, `boss` |
+| Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
 | Menu pointer | `node tests/pointer.cjs` |
 | Saves in a browser | `node tests/saves.cjs` |
 | Design promises on a phone | `node tests/design.cjs` |

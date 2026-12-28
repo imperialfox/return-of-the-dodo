@@ -21,6 +21,8 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 
 Panels: pointer clicks, drags and right-clicks; controller walks between controls (A act, X use or split, Y take all, B back); touch taps, taps again, or drags.
 
+In the test room the map control opens the spawn menu instead (M, D-pad down, the + button). There, a second click or tap puts the chosen item in the pockets; on a controller A does that and X uses it at once.
+
 ## Behaviour worth knowing
 - On touch, small controls (close, tabs, scroll arrows, buttons) answer to about 44 points of glass even where they are drawn smaller. `tests/design.cjs` fails if anything drops under 38.
 - No spot on the glass presses two raid buttons, even with something in reach and several things to throw. `tests/throw.cjs touch` checks the gaps.

@@ -8,6 +8,7 @@ One line of text: `DODO <version> <checksum> <json>`. Made, checked and understo
 - **Raids** resume where they stopped, paused.
 - **Copies.** The nest panel saves the same text as a file and loads it back.
 - **Settings** are separate, so a new game keeps them.
+- **The test room** is never saved. The real game is set aside whole while it is open, and that is what gets written if the page is hidden or closed.
 
 ## Changing the format
 Raise `SAVE_VERSION`, and convert older versions in `load_text` before decoding. Version 1 is in players' browsers from 2026-12-28. There is no conversion code yet because there has been no change.
