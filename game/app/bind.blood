@@ -89,6 +89,8 @@ pub fn App.catch_key(mut a: App) {
     let i = (a.catching - 1).to_u64()
     let pads = a.catch_pad
     let done = a.pad.raw_hits >> K_ESC & 1 == 1 || a.pad.raw_pad & ~a.pad.raw_was & (1 << 9) != 0 || a.ui.release && a.ui.dev != .Pad
+    // The other device was picked up, and the list on show is now the other one.
+    if (a.ui.dev == .Pad) != pads { done = true }
     if !done {
         if pads {
             let fresh = a.pad.raw_pad & ~a.pad.raw_was

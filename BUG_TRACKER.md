@@ -10,6 +10,10 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| The game could stop dead on leaving through the hatch, on screens faster than 60 Hz | The hatch was still marked as in reach on the island, where it does not exist, and a picture was drawn before the next tick looked again |
+| Clearing the test room beside something dropped could stop the game | The same |
+| With Fire or Throw put on a face button, closing a menu with that button fired or threw | The button was still down when play began |
+| Picking up the other device while a row waited for a key left its buttons dead | The row kept waiting for the first device |
 | An enemy that lost its nerve at long range ran towards the dodo, or barely moved | The end of its run was measured from the dodo, at most 15 m away |
 | The map's arrow pointed away from where the dodo faced, and the stash's scroll arrows were swapped | The interface's triangle was drawn point down, while everything that uses it takes it to point up |
 | Opening the bag, map or menu while winding up threw the tin at once | The control going dead read as letting go |
