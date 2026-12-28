@@ -177,10 +177,18 @@ pub fn Ui.chart(mut u: Ui, b: Box, u0: f32, v0: f32, u1: f32, v1: f32) { u.quad(
 /// Nine numbers a glyph: advance, box in ems relative to the pen on the baseline, and its place in the atlas.
 priv fn glyph_at(font: u32, code: u32) -> u64 { (font.to_u64() * GLYPHS + (if code >= 32 && code < 256 { code - 32 } else { 31 }).to_u64()) * 9 }
 
+/// The character at byte `i`, or 0 inside one already read. The sheet stops at U+00FF, which two bytes reach.
+priv fn code_at(s: str, i: u64) -> u32 {
+    let c = s.byte(i).to_u32()
+    if c < 128 { return c }
+    if c < 192 || i + 1 >= s.len() { return 0 }
+    ((c & 31) << 6) | (s.byte(i + 1).to_u32() & 63)
+}
+
 pub fn Ui.width(u: Ui, font: u32, size: f32, s: str) -> f32 {
     if u.font.len() == 0 { return s.len().to_f32() * size * 0.5 }
     let w: f32 = 0.0
-    for i in 0..s.len() { w += u.font[glyph_at(font, s.byte(i).to_u32())] }
+    for i in 0..s.len() { let c = code_at(s, i); if c != 0 { w += u.font[glyph_at(font, c)] } }
     w * size
 }
 
@@ -200,7 +208,7 @@ pub fn Ui.text(mut u: Ui, font: u32, size: f32, x: f32, cy: f32, s: str, hex: u3
     let at = x
     if align != .Left { let w = u.width(font, size, s); at -= if align == .Mid { w * 0.5 } else { w } }
     let y = cy + size * 0.35
-    for i in 0..s.len() { at += u.put(font, size, at, y, s.byte(i).to_u32(), hex, a) }
+    for i in 0..s.len() { let c = code_at(s, i); if c != 0 { at += u.put(font, size, at, y, c, hex, a) } }
 }
 
 /// Text over the world, with a soft dark edge so it reads on sand and shadow alike.
@@ -256,8 +264,16 @@ pub fn Ui.spot(mut u: Ui, id: u32, b: Box) -> Hit {
     Hit { hot, click, alt, held: over && u.down && u.grab == id }
 }
 
+/// A small control, given a thumb's worth of room on touch without looking any bigger.
+pub fn Ui.nub(mut u: Ui, id: u32, b: Box) -> Hit {
+    if u.dev != .Touch { return u.spot(id, b) }
+    let w = sim.maxf(b.w, 46.0)
+    let h = sim.maxf(b.h, 46.0)
+    u.spot(id, rect(b.x + (b.w - w) * 0.5, b.y + (b.h - h) * 0.5, w, h))
+}
+
 pub fn Ui.button(mut u: Ui, id: u32, b: Box, label: str, hex: u32, on: bool) -> bool {
-    let h = if on { u.spot(id, b) } else { Hit { hot: false, click: false, alt: false, held: false } }
+    let h = if on { u.nub(id, b) } else { Hit { hot: false, click: false, alt: false, held: false } }
     let sink: f32 = if h.held { 1.5 } else { 0.0 }
     let lit = hex == GOLD || hex == LEAF
     let q = rect(b.x, b.y + sink, b.w, b.h)

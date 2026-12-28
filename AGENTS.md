@@ -22,6 +22,7 @@
 | Serve | `node scripts/serve.mjs 8099` |
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
 | Saves in a browser | `node tests/saves.cjs` |
+| Design promises on a phone | `node tests/design.cjs` |
 | Logic speed | `node tests/speed.cjs` |
 
 ## Blood habits that save time

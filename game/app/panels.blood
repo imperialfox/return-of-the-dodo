@@ -21,7 +21,16 @@ pub fn App.panels(mut a: App) {
         .Help => a.help_panel()
         _ => {}
     }
-    if a.screen != .Bag || a.sim.phase != .Raid { a.toasts_up(a.ui.h - a.ui.b - 74.0) }
+    // Help waits for the reader; anything said meanwhile is kept until it closes.
+    if a.screen == .Help { return }
+    let base = a.ui.h - a.ui.b - 26.0
+    if a.screen == .Bag {
+        // Above the strip of buttons, so a refusal never covers the thing it refuses.
+        let room = a.ui.h - a.ui.t - a.ui.b
+        base = a.ui.t + (room + sim.minf(680.0, room - 16.0)) * 0.5 - (if a.ui.small { 84.0 } else { 116.0 })
+    }
+    let n = sim.minf(a.toasts.len().to_f32(), 3.0)
+    a.toasts_up(base - n * (if a.ui.small { 35.0 } else { 38.0 }))
 }
 
 /// A titled panel, centred, no larger than asked. Returns the space inside.
@@ -35,7 +44,7 @@ priv fn App.sheet(mut a: App, title: str, w: f32, h: f32, purse: bool) -> Box {
     let head: f32 = if a.ui.small { 42.0 } else { 58.0 }
     a.ui.text(HEAD, if a.ui.small { 22.0 } else { 30.0 }, x + 20.0, y + head * 0.5, title, CREAM, 1.0, .Left)
     let c = rect(x + bw - head + 2.0, y + 5.0, head - 10.0, head - 10.0)
-    let hit = a.ui.spot(1, c)
+    let hit = a.ui.nub(1, c)
     if hit.hot { a.ui.fill(c, CREAM, 0.12, 10.0) }
     a.ui.sym(head * 0.42, c.x + c.w * 0.5, c.y + c.h * 0.5, S_CLOSE, CREAM, 0.9)
     if hit.click { a.close() }
@@ -45,6 +54,11 @@ priv fn App.sheet(mut a: App, title: str, w: f32, h: f32, purse: bool) -> Box {
         a.ui.text(HEAD, 20.0, q, y + head * 0.5, s, GOLD, 1.0, .Right)
         a.ui.sym(18.0, q - a.ui.width(HEAD, 20.0, s) - 14.0, y + head * 0.5, S_COIN, GOLD, 1.0)
     }
+    // Bags and maps do not stop the raid, so the pulse comes along.
+    if a.sim.phase == .Raid && (a.screen == .Bag || a.screen == .Map) {
+        let long: f32 = if a.ui.small { 120.0 } else { 190.0 }
+        a.pulse(x + bw - head - 24.0 - (if purse { 108.0 } else { 0.0 }) - long, y + head * 0.5 - 8.0, long, 16.0)
+    }
     rect(x + 16.0, y + head, bw - 32.0, bh - head - 14.0)
 }
 
@@ -53,7 +67,7 @@ priv fn App.tabs(mut a: App, b: Box, one: str, two: str) {
     let names = [one.clone(), two.clone()]
     for i in 0..2u32 {
         let r = rect(b.x + i.to_f32() * (b.w * 0.5), b.y, b.w * 0.5 - 6.0, b.h)
-        let h = a.ui.spot(10 + i, r)
+        let h = a.ui.nub(10 + i, r)
         let on = a.tab == i
         a.ui.frame(r, if on { GOLD } else { INK2 }, 1.0, 9.0, CREAM, if h.hot { 0.8 } else { 0.12 }, 1.4)
         a.ui.text(HEAD, 17.0, r.x + r.w * 0.5, r.y + r.h * 0.5, names[i.to_u64()], if on { INK } else { CREAM }, 1.0, .Mid)
@@ -147,12 +161,14 @@ priv fn App.grid(mut a: App, area: sim.Area, b: Box, s: f32, title: str) {
         if a.row > max { a.row = max }
         top = a.row.to_u64()
         for k in 0..2u32 {
-            let r = rect(b.x + b.w - 66.0 + k.to_f32() * 34.0, b.y - 5.0, 30.0, 24.0)
+            // On touch they stand clear of the close button above.
+            let touch = a.ui.dev == .Touch
+            let r = if touch { rect(b.x + b.w - 134.0 + k.to_f32() * 50.0, b.y - 9.0, 46.0, 30.0) } else { rect(b.x + b.w - 66.0 + k.to_f32() * 34.0, b.y - 5.0, 30.0, 24.0) }
             let can = if k == 0 { a.row > 0 } else { a.row < max }
             if can {
-                let h = a.ui.spot(20 + k, r)
+                let h = a.ui.spot(20 + k, if touch { rect(r.x, r.y - 12.0, r.w, r.h + 14.0) } else { r })
                 a.ui.frame(r, INK2, 1.0, 6.0, CREAM, if h.hot { 0.9 } else { 0.25 }, 1.2)
-                a.ui.tri(r.x + 15.0, r.y + 12.0, 7.0, if k == 0 { 0.0 } else { sim.PI }, CREAM, 1.0)
+                a.ui.tri(r.x + r.w * 0.5, r.y + r.h * 0.5, 7.0, if k == 0 { 0.0 } else { sim.PI }, CREAM, 1.0)
                 if h.click { if k == 0 { a.row -= 1 } else { a.row += 1 }; a.ui.clicks.push(1) }
             }
         }
@@ -274,7 +290,7 @@ priv fn App.bag_panel(mut a: App) {
     let x1 = body.x + s * 2.0 + (if two { 26.0 } else { 44.0 })
     let left = body.x + body.w - x1
     let w1 = left * 0.47
-    a.grid(.Pack, rect(x1, body.y, w1, body.h), s, "Pack")
+    a.grid(.Pack, rect(x1, body.y, w1, body.h), s, "Pockets")
     let k = a.sim.burden()
     let band = sim.load_band(k)
     let kg = tenth(a.sim.weight())
@@ -286,7 +302,7 @@ priv fn App.bag_panel(mut a: App) {
     let bh: f32 = if small { 38.0 } else { 44.0 }
     if a.sim.open >= 0 {
         let c = a.sim.open.to_u64()
-        let name = CACHE_TITLES[a.sim.caches[c].kind.to_u64()]
+        let name = CACHE_NAMES[a.sim.caches[c].kind.to_u64()]
         a.grid(.Cache, rect(x2, body.y, w2, body.h - bh - 8.0), s, name)
         if a.ui.button(40, rect(x2, body.y + body.h - bh, w2, bh), if a.ui.dev == .Pad { "Take all (Y)" } else { "Take all" }, LEAF, true) || a.ui.extra { a.sim.take_all() }
     } else if !raid {
@@ -317,8 +333,6 @@ priv fn App.bag_panel(mut a: App) {
         }
     }
 }
-
-priv const CACHE_TITLES: [str; 8] = ["Crate", "Locker", "Drawers", "Strongbox", "Cabinet", "Body", "Your remains", "On the ground"]
 
 priv fn App.trade_panel(mut a: App) {
     let small = a.ui.small
@@ -363,7 +377,7 @@ priv fn App.trade_panel(mut a: App) {
     a.ui.text(HEAD, 15.0, b.x, top + 8.0, "Worn", DIM, 1.0, .Left)
     for i in 0..5u64 { let step = sim.minf(s + 5.0, (h - 24.0) / 5.0); a.slot(.Worn, i, rect(b.x, top + 24.0 + i.to_f32() * step, sim.minf(s, step - 4.0), sim.minf(s, step - 4.0)), 0) }
     let half = (b.w - ww) * 0.40
-    a.grid(.Pack, rect(b.x + ww, top, half - 12.0, h), s, "Pack")
+    a.grid(.Pack, rect(b.x + ww, top, half - 12.0, h), s, "Pockets")
     a.grid(.Stash, rect(b.x + ww + half, top, b.w - ww - half, h), s, "Stash")
     let f = rect(b.x, b.y + b.h - foot, b.w, foot)
     a.ui.frame(f, 0x0b1716, 0.9, 10.0, CREAM, 0.10, 1.2)
@@ -454,7 +468,8 @@ priv fn App.board_panel(mut a: App) {
     let list: Vec<u64> = []
     for i in 0..t.len() { if a.sim.pro.errands[i].open && !a.sim.pro.errands[i].done { list.push(i) } }
     for i in 0..t.len() { if a.sim.pro.errands[i].done { list.push(i) } }
-    let rh = sim.minf((b.h - 4.0) / 9.0, 56.0)
+    // Rows are as tall as the list allows, so a short list is easy to tap.
+    let rh = sim.minf((b.h - 4.0) / sim.maxf(list.len().to_f32(), 5.0), 56.0)
     if a.line >= list.len() { a.line = 0 }
     for k in 0..list.len() {
         let i = list[k]
@@ -647,16 +662,16 @@ priv fn App.pause_panel(mut a: App) {
 
 priv fn App.settings_panel(mut a: App) {
     let b = a.sheet("Settings", 760.0, 600.0, false)
-    let rh = sim.minf((b.h - 8.0) / 9.0, 54.0)
+    let rh = sim.minf(b.h / 8.0, 54.0)
     let was = a.set.quality
-    a.set.sfx = a.ui.slider(700, rect(b.x, b.y + 0.0 * rh, b.w, rh - 4.0), "Sounds", a.set.sfx)
-    a.set.music = a.ui.slider(701, rect(b.x, b.y + 1.0 * rh, b.w, rh - 4.0), "Music", a.set.music)
-    a.set.ambience = a.ui.slider(702, rect(b.x, b.y + 2.0 * rh, b.w, rh - 4.0), "Wind and sea", a.set.ambience)
-    a.set.shake = a.ui.slider(703, rect(b.x, b.y + 3.0 * rh, b.w, rh - 4.0), "Camera shake", a.set.shake)
-    a.set.assist = a.ui.slider(704, rect(b.x, b.y + 4.0 * rh, b.w, rh - 4.0), "Aim assist (controller and touch)", a.set.assist)
-    a.set.size = a.ui.slider(705, rect(b.x, b.y + 5.0 * rh, b.w, rh - 4.0), "Interface size", a.set.size)
-    a.set.quality = a.ui.choice(706, rect(b.x, b.y + 6.0 * rh, b.w, rh - 4.0), "Picture quality", ["Automatic", "High", "Low"], a.set.quality)
-    a.set.lefty = a.ui.choice(707, rect(b.x, b.y + 7.0 * rh, b.w, rh - 4.0), "Touch layout", ["Right-handed", "Left-handed"], if a.set.lefty { 1 } else { 0 }) == 1
+    a.set.sfx = a.ui.slider(700, rect(b.x, b.y + 0.0 * rh, b.w, rh - 3.0), "Sounds", a.set.sfx)
+    a.set.music = a.ui.slider(701, rect(b.x, b.y + 1.0 * rh, b.w, rh - 3.0), "Music", a.set.music)
+    a.set.ambience = a.ui.slider(702, rect(b.x, b.y + 2.0 * rh, b.w, rh - 3.0), "Wind and sea", a.set.ambience)
+    a.set.shake = a.ui.slider(703, rect(b.x, b.y + 3.0 * rh, b.w, rh - 3.0), "Camera shake", a.set.shake)
+    a.set.assist = a.ui.slider(704, rect(b.x, b.y + 4.0 * rh, b.w, rh - 3.0), "Aim assist (controller and touch)", a.set.assist)
+    a.set.size = a.ui.slider(705, rect(b.x, b.y + 5.0 * rh, b.w, rh - 3.0), "Interface size", a.set.size)
+    a.set.quality = a.ui.choice(706, rect(b.x, b.y + 6.0 * rh, b.w, rh - 3.0), "Picture quality", ["Automatic", "High", "Low"], a.set.quality)
+    a.set.lefty = a.ui.choice(707, rect(b.x, b.y + 7.0 * rh, b.w, rh - 3.0), "Touch layout", ["Right-handed", "Left-handed"], if a.set.lefty { 1 } else { 0 }) == 1
     if was != a.set.quality { a.asks |= 32 }
 }
 
