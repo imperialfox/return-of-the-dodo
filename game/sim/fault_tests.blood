@@ -510,3 +510,110 @@ test "a dodo that is down is not offered what it cannot reach for" {
     let s = one_down()
     assert !s.up(0) && s.focus == .None
 }
+
+/// A dodo on the east bank of the highland river and a bailiff, wide awake, on the west.
+priv fn over_the_river(z: f32) -> Sim {
+    let s = Sim.new(1)
+    s.pro.place = HIGH
+    s.deploy(3)
+    s.mobs.clear()
+    s.me.x = river_x(z) + 4.2
+    s.me.z = z
+    let x = river_x(z) - 4.2
+    s.add_mob(BOAR, x, z, x, z, 1.0, 0)
+    s.mobs[0].yaw = PI * 0.5
+    s.mobs[0].mood = .Combat
+    s.mobs[0].notice = 1.0
+    s.mobs[0].lx = s.me.x
+    s.mobs[0].lz = z
+    move s
+}
+
+test "a bailiff who sees the dodo across the river comes round by the bridge" {
+    for k in 0..4u64 {
+        let z = -7.0 + k.to_f32() * 5.0
+        let s = over_the_river(z)
+        let near: f32 = 99.0
+        for _i in 0..1500u64 {
+            s.me.hp = 100.0
+            s.tick(idle_intent())
+            // Not a charge at the water.
+            if s.mobs[0].mood == .Windup { assert s.world.dry(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z, 0.1) }
+            near = minf(near, dist(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z))
+        }
+        assert near < 2.5
+    }
+}
+
+test "staff sent across the river get there, from either bank and at any slant" {
+    for k in 0..36u64 {
+        let z = -24.0 + k.to_f32() * 1.17
+        for side in 0..2u64 {
+            let s = over_the_river(z)
+            let ax = if side == 0 { s.mobs[0].x } else { s.me.x }
+            let bx = if side == 0 { s.me.x } else { s.mobs[0].x }
+            if s.world.blocked(ax, z, 0.4) || s.world.blocked(bx, z, 0.4) { continue }
+            s.mobs[0].x = ax
+            s.head_for(0, bx, z)
+            let t: u64 = 0
+            while t < 3000 && !s.travel(0, 3.0, 1.0 / 60.0) { t += 1; assert s.world.walkable(s.mobs[0].x, s.mobs[0].z) }
+            assert dist(s.mobs[0].x, s.mobs[0].z, bx, z) < 1.0
+        }
+    }
+}
+
+test "staff do not walk on the spot by the jetty, at the ford, at a wall met end on or beside a strongbox" {
+    for (k, a, b) in [(0u32, p2(-42.5, -12.2), p2(-42.7, -14.5)), (HIGH, p2(-12.3, 41.2), p2(-16.9, 44.1)), (HIGH, p2(-39.4, 2.0), p2(-41.9, 2.0)), (HIGH, p2(-38.7, -47.4), p2(-37.2, -47.5))] {
+        for kind in 0..5u32 {
+            let s = Sim.new(1)
+            s.pro.place = k
+            s.deploy(3)
+            s.mobs.clear()
+            s.add_mob(kind, a.x, a.z, a.x, a.z, 1.0, 0)
+            s.head_for(0, b.x, b.z)
+            let t: u64 = 0
+            while t < 600 && !s.travel(0, 3.0, 1.0 / 60.0) { t += 1 }
+            assert t < 600
+        }
+    }
+}
+
+test "the dodo is not held by a strip of water beside the planks" {
+    for (k, a, wx, wz) in [(HIGH, p2(0.75, 5.95), 0.0f32, -1.0f32), (HIGH, p2(0.75, 5.95), -0.8, -0.6), (0u32, p2(-42.4, -12.6), 0.0, -1.0)] {
+        let s = Sim.new(1)
+        s.pro.place = k
+        s.deploy(3)
+        s.mobs.clear()
+        s.me.x = a.x
+        s.me.z = a.z
+        let w = idle_intent()
+        w.mx = wx
+        w.mz = wz
+        for _i in 0..60u64 { s.tick(w) }
+        assert dist(s.me.x, s.me.z, a.x, a.z) > 1.5
+    }
+}
+
+test "every step the route finder allows can be walked, slants and all" {
+    for map in [0u32, HIGH] {
+        let s = Sim.new(1)
+        s.pro.place = map
+        s.deploy(3)
+        s.mobs.clear()
+        s.add_mob(CLERK, 0.0, 0.0, 0.0, 0.0, 1.0, 0)
+        for cz in 1..126i32 {
+            for cx in 1..126i32 {
+                if s.world.nav[(cz * 128 + cx).to_u64()] & 1 != 0 { continue }
+                for (dx, dz) in [(1i32, 0i32), (0, 1), (-1, 0), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+                    if !(if dx != 0 && dz != 0 { slant_ok(s.world, cx, cz, dx, dz) } else { step_ok(s.world, cx, cz, dx, dz) }) { continue }
+                    let a = centre((cz * 128 + cx).to_u32())
+                    s.mobs[0].x = a.x
+                    s.mobs[0].z = a.z
+                    let t: u64 = 0
+                    while t < 90 && dist(s.mobs[0].x, s.mobs[0].z, a.x + dx.to_f32(), a.z + dz.to_f32()) > 0.35 { let _ = s.stride(0, a.x + dx.to_f32(), a.z + dz.to_f32(), 3.0, false, TICK); t += 1 }
+                    assert t < 90
+                }
+            }
+        }
+    }
+}

@@ -182,6 +182,28 @@ const cases = {
     await pad(0); await g.key('d'); await pad(0, 0); d = await device(); check(d === 1, 'and so does a button', d);
     return g;
   },
+  async 'a key held while the game was left'() {
+    const g = await begin(); await g.page.keyboard.down('w'); await g.step(2);
+    await g.page.evaluate(() => window.dispatchEvent(new Event('blur'))); const off = await g.page.evaluate(() => dodo.input.held[0]);
+    // A key still down goes on repeating once the keys come here again.
+    await g.page.keyboard.down('w'); const [on, hits] = await g.page.evaluate(() => [dodo.input.held[0], dodo.input.hits[0]]); await g.page.keyboard.up('w');
+    const up = await g.page.evaluate(() => dodo.input.held[0]);
+    check(off === 0 && on === 1 << 22 && hits === 0 && up === 0, 'a key that never came up works again, without a new press', [off, on, hits, up]);
+    return g;
+  },
+  async 'two controllers and a sleeping one'() {
+    const g = await begin();
+    const pads = (...all) => g.page.evaluate((all) => { navigator.getGamepads = () => all.map((p) => p && { connected: true, axes: [p[0], 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === p[1], value: i === p[1] ? 1 : 0 })) }); }, all);
+    await pads([0], [0]); await g.step(3); const a = await read(g);
+    await pads([0], [1]); await g.step(40); const b = await read(g);
+    check(b.x > a.x + 0.5, 'the controller being used is heard, though another is listed before it', [a.x, b.x]);
+    await pads([0], [0]); await g.step(3); await raid(g); await pads([0], [0.9]); await g.step(20); const c = await read(g);
+    await pads(null, null); await g.step(30); const d = await read(g); await g.step(60); const e = await read(g);
+    check(c.phase === 1 && c.screen !== d.screen && d.t === e.t, 'the raid waits when the controller drops out', [c.phase, c.screen, d.screen, d.t, e.t]);
+    await pads(null, null, [0]); await g.step(3); await pads(null, null, [0, 1]); await g.step(2); await pads(null, null, [0]); await g.step(3); await pads(null, null, [-1]); await g.step(30); const f = await read(g);
+    check(f.screen === c.screen && Math.abs(f.x - e.x) > 0.3, 'and goes on when it comes back in another place', [f.screen, e.x, f.x]);
+    return g;
+  },
   async 'meeting others'() {
     const g = await open(); await g.step(3);
     const r = await g.page.evaluate(async () => {

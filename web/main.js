@@ -132,7 +132,7 @@ class Host {
 
   frame(dt, hidden) {
     const g = this.g, w = innerWidth, h = innerHeight, s = getComputedStyle(probe);
-    this.input.read(w, h, [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat), hidden, !!this.sound.tapes, !!this.sound.tunes?.list);
+    this.input.read(w, h, [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat), hidden, !!this.sound.tapes, !!this.sound.tunes?.list, this.state?.[3] === 1);
     const f = g.buf('in', FLOATS, Float32Array), k = g.buf('wd', WORDS, Uint32Array);
     f.view.set(this.input.f); k.view.set(this.input.w);
     g.guard(() => g.x.dodo_frame(g.h, dt, f.ptr, FLOATS, k.ptr, WORDS));

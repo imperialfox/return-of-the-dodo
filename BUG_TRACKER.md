@@ -10,6 +10,12 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| A controller could go unheard while it was in use | The page listened to the first one listed. A Mac can list one twice, and an old one can stay on the list; now the one last touched is heard |
+| A raid ran on when the controller in use went to sleep or lost its link | Nothing noticed; now the raid is saved and stops, as when the page is hidden |
+| A key held while the game was left did nothing on return until pressed again | All keys are let go when the focus leaves, and a repeat was not taken as a key that is down |
+| The dodo and the staff were caught beside the jetty and the bridges, pushing without moving | A strip of water a few centimetres wide where a sloping bank meets straight planks. Now a step of up to 0.3 m carries over it |
+| Staff walked on the spot at the jetty, the ford, wall ends and a strongbox | The straight-line check looked for water once a metre and for walls only along both sides; the route finder did not know about water between two cells or a post on their corner, and allowed gaps narrower than the animals |
+| Bailiffs charged at a dodo across the river and dazed themselves on the bank | Seeing was enough to charge; now there has to be ground all the way |
 | On the playable page the keys could go dead for good, alone or in company, while the mouse still worked. Seen by Ivan on a Mac | The page shows the game in a frame. A click in it was claimed by the game, which also stopped the browser from moving the keyboard there, so once the page outside had the keys no click brought them back |
 | A mouse button let go over another page or a system menu stayed down | Only the release was listened for; now the next move of the mouse shows it |
 | A controller with a stick that never quite centres took the mouse and keys away | Any reading from it counted as use; now it has to change |
