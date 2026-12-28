@@ -155,6 +155,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
             want.heal = false
             want.sneak = false
             want.ammo = false
+            want.pot = false
             want.slot = -1
         }
     }
@@ -228,6 +229,7 @@ priv fn number(e: sim.Ev) -> f32 {
         .Loaded => 10.0, .Peck => 11.0, .PeckHit => 12.0, .Notice => 13.0, .Alert => 14.0, .Lost => 15.0, .Snort => 16.0, .Crash => 17.0, .Open => 18.0, .Reveal => 19.0,
         .Take => 20.0, .Equip => 21.0, .Heal => 22.0, .Healed => 23.0, .Bell => 24.0, .Boat => 25.0, .Extract => 26.0, .Death => 27.0, .Thunder => 28.0, .Coin => 29.0,
         .Deny => 30.0, .Quest => 31.0, .Build => 32.0, .Rustle => 33.0, .Swap => 34.0, .Drop => 35.0, .Laser => 36.0,
+        .Toss => 37.0, .Blast => 38.0, .Smash => 39.0, .Sneeze => 40.0,
     }
 }
 
@@ -240,7 +242,7 @@ priv fn App.hear(mut a: App) {
         let dz = e.z - a.sim.me.z
         let d = (dx * dx + dz * dz).sqrt()
         // Loud things carry; walls take the edge off.
-        let carry: f32 = if e.kind == .Shot || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort { 24.0 } else { 15.0 }
+        let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort { 24.0 } else { 15.0 }
         let gain = sim.sat(1.0 - d / carry)
         gain *= gain
         let walled = d > 1.0 && !a.sim.world.sees(a.sim.me.x, a.sim.me.z, e.x, e.z)
@@ -267,6 +269,7 @@ priv fn App.hear(mut a: App) {
             .Hurt => { a.buzz = 40; a.danger = 1.0 }
             .Shot => { a.danger = 1.0; if e.a < 10.0 { a.gun_t = 0.0; if a.buzz < 12 { a.buzz = 12 } } }
             .Alert => { a.danger = 1.0 }
+            .Blast => { a.danger = 1.0; if d < 14.0 { a.buzz = 90 } }
             .Death => { a.buzz = 200 }
             _ => {}
         }

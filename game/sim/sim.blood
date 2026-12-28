@@ -9,6 +9,7 @@ pub fn Sim.new(seed: u64) -> Sim {
         rng: Rng.new(seed), hour: 0, me: new_player(at), mobs: [], shots: [], caches: [], events: [], notes: [],
         focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0,
         tally: blank_tally(), visited: Vec.filled<bool>(16, false), last_zone: -1, dirty: true, ticks: 0,
+        pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, foe_pot: 0.0,
     }
     move s
 }
@@ -31,6 +32,7 @@ pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.me.yaw = PI
     s.mobs.clear()
     s.shots.clear()
+    s.clear_pots()
     s.caches.clear()
     s.open = -1
     s.boat = 999.0
@@ -54,6 +56,15 @@ pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.dirty = true
 }
 
+/// Nothing thrown outlives the place it was thrown in.
+priv fn Sim.clear_pots(mut s: Sim) {
+    s.pots.clear()
+    s.patches.clear()
+    s.toss = 0.0
+    s.toss_was = false
+    s.foe_pot = 20.0
+}
+
 /// Back to the Nest after a raid, whichever way it ended.
 pub fn Sim.go_home(mut s: Sim) {
     s.world = nest()
@@ -62,6 +73,7 @@ pub fn Sim.go_home(mut s: Sim) {
     s.me.hp = s.max_hp()
     s.mobs.clear()
     s.shots.clear()
+    s.clear_pots()
     s.caches.clear()
     s.open = -1
     s.exit = -1
@@ -93,6 +105,7 @@ pub fn Sim.roll_loot(mut s: Sim, tier: u32) -> Item {
         return item(part, n)
     }
     if r < 0.46 - luck * 0.5 {
+        if s.rng.chance(if tier >= 1 { 0.28 } else { 0.14 }) { return item(B_POWDER + s.rng.pick(3).to_u32(), 1 + s.rng.pick(2).to_u32()) }
         let k = s.rng.pick(if tier >= 1 { 5 } else { 3 })
         let id = if k == 0 { A_LIGHT } else if k == 1 { A_SHELL } else if k == 2 { A_LIGHT } else if k == 3 { A_HEAVY } else { A_LIGHT_AP }
         return item(id, 6 + s.rng.pick(if id == A_SHELL { 5 } else { 16 }).to_u32())
@@ -173,6 +186,7 @@ pub fn Sim.tick(mut s: Sim, want: Intent) {
         s.tally.time = s.t
         s.mobs_tick(dt)
         s.shots_tick(dt)
+        if s.phase == .Raid { s.pots_tick(dt) }
         s.raid_tick(dt)
         s.sight_tick(dt)
     }

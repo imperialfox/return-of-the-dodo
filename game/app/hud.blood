@@ -159,6 +159,78 @@ priv fn App.gun_card(mut a: App) {
     if sim.is_gun(o.id) && !small { a.ui.item(rect(x + w - 62.0, y - 48.0, 58.0, 58.0), o.id, 0.6) }
 }
 
+/// What is ready to throw, beside the gun.
+priv fn App.pot_card(mut a: App) {
+    let id = a.sim.ready_pot()
+    if id == 0 { return }
+    let small = a.ui.small
+    let h: f32 = if small { 48.0 } else { 74.0 }
+    let w = h * 1.12
+    let x = a.ui.w - a.ui.r - (if small { 168.0 } else { 236.0 }) - 22.0 - w - 8.0
+    let y = a.ui.h - a.ui.b - h - (if small { 10.0 } else { 20.0 })
+    a.ui.frame(rect(x, y, w, h), INK, 0.72, 12.0, if a.sim.toss > 0.0 { GOLD } else { CREAM }, if a.sim.toss > 0.0 { 0.9 } else { 0.14 }, 1.4)
+    a.ui.item(rect(x + w * 0.5 - h * 0.46, y + h * 0.02, h * 0.92, h * 0.92), id, 1.0)
+    let n = sim.bag_count(a.sim.pro.pack, id)
+    a.ui.text(HEAD, if small { 14.0 } else { 18.0 }, x + w - 8.0, y + h - (if small { 11.0 } else { 14.0 }), "$n", CREAM, 1.0, .Right)
+    let _ = a.key_cap(x + 6.0, y + 2.0, hint(a.ui.dev, T_TOSS))
+    if a.pots_held() > 1 { let k = hint(a.ui.dev, T_POT); a.ui.label(BODY, 12.0, x + w * 0.5, y - 24.0, "$k swaps", CREAM, 0.85, .Mid) }
+}
+
+/// How many different things to throw are in the pack.
+priv fn App.pots_held(a: App) -> u32 {
+    let n: u32 = 0
+    for k in 0..sim.POT_KINDS { if sim.bag_count(a.sim.pro.pack, sim.B_POWDER + k) > 0 { n += 1 } }
+    n
+}
+
+/// A ring lying on the ground.
+priv fn App.hoop(mut a: App, x: f32, z: f32, r: f32, hex: u32, al: f32, dot: f32) {
+    let y = a.sim.world.y(x, z) + 0.05
+    for i in 0..56u32 {
+        let t = i.to_f32() * 0.11219974 + a.ui.time * 0.25
+        let (px, py, _w) = a.place(x + t.sin() * r, y, z + t.cos() * r)
+        a.ui.fill(rect(px - dot, py - dot, dot * 2.0, dot * 2.0), hex, al, dot)
+    }
+}
+
+/// The arc of a throw being aimed, and a closing ring round anything about to go off.
+priv fn App.throws(mut a: App, my: f32) {
+    let (mx, mz) = (a.sim.me.x, a.sim.me.z)
+    let id = a.sim.ready_pot()
+    if a.sim.toss > 0.0 && id != 0 {
+        let what = id - sim.B_POWDER
+        let to = a.sim.toss_at(a.sim.toss_x, a.sim.toss_z)
+        // Flown with the same rule as the real thing, so it shows the bounce off a wall before it happens.
+        let q = sim.lob(what, sim.p2(mx, mz), to, -1, 1.5)
+        let k = sim.smooth(0.0, 0.6, a.sim.toss)
+        for i in 0..90u32 {
+            if a.sim.world.fly(mut q, sim.TICK) { break }
+            if i % 4 == 2 {
+                let (x, y, _w) = a.place(q.x, my + q.y, q.z)
+                a.ui.fill(rect(x - 5.5, y - 5.5, 11.0, 11.0), INK, 0.7 * k, 5.5)
+                a.ui.fill(rect(x - 3.5, y - 3.5, 7.0, 7.0), CREAM, 1.0 * k, 3.5)
+            }
+        }
+        let d = sim.dist(q.x, q.z, mx, mz)
+        let r = sim.pot_reach(what)
+        // Red when the thrower is standing in it.
+        let hex = if what != sim.PEPPER && d < r { RED } else { GOLD }
+        a.hoop(q.x, q.z, r, INK, 0.7 * k, 5.2)
+        a.hoop(q.x, q.z, r, hex, 1.0 * k, 3.4)
+    }
+    for i in 0..a.sim.pots.len() {
+        let q = a.sim.pots[i]
+        if q.what != sim.POWDER { continue }
+        let foe = q.owner >= 0
+        let (x, z) = if q.down { (q.x, q.z) } else { (q.tx, q.tz) }
+        let hex = if foe { RED } else { GOLD }
+        a.hoop(x, z, sim.BLAST_R, INK, 0.7, 5.6)
+        a.hoop(x, z, sim.BLAST_R, hex, 1.0, 3.8)
+        a.hoop(x, z, sim.maxf(sim.BLAST_R * sim.sat(q.fuse / q.long), 0.15), hex, 0.9, 2.6)
+        if foe && sim.dist(x, z, mx, mz) < sim.BLAST_R + 1.0 { let (px, py, _w) = a.place(mx, my + 2.0, mz); a.ui.label(HEAD, 24.0, px, py, "Move!", RED, 0.7 + 0.3 * (a.ui.time * 14.0).sin(), .Mid) }
+    }
+}
+
 /// Is there another kind of round in the pack for this gun?
 priv fn App.other_rounds(a: App, it: sim.Item) -> bool {
     let cal = sim.gun_of(it.id).cal
@@ -195,8 +267,10 @@ priv fn App.hud(mut a: App) {
     if raid {
         a.vitals()
         a.gun_card()
+        if a.ui.dev != .Touch { a.pot_card() }
+        a.throws(my)
         a.timer()
-        a.reticle(my)
+        if a.sim.toss <= 0.0 { a.reticle(my) }
     } else {
         // At home the purse matters more than the pulse.
         let x = a.ui.l + 22.0
@@ -412,6 +486,8 @@ pub fn App.layout(a: App) -> Vec<Btn> {
         Btn { bit: T_SNEAK, sym: S_EYE, x: a.ui.l + 40.0, y: y - 206.0, r: 24.0 },
     ]
     if a.sim.focus != .None { out.push(Btn { bit: T_ACT, sym: S_HAND, x: x - 232.0, y: y - 130.0, r: 33.0 }) }
+    if a.sim.ready_pot() != 0 { out.push(Btn { bit: T_TOSS, sym: S_HAND, x: x - 234.0, y: y - 196.0, r: 27.0 }) }
+    if a.pots_held() > 1 { out.push(Btn { bit: T_POT, sym: S_SWAP, x: x - 290.0, y: y - 178.0, r: 19.0 }) }
     if a.sim.phase == .Base { out.retain({ b => b.bit == T_ACT || b.bit == T_BAG || b.bit == T_PAUSE }) }
     if a.set.lefty { for i in 0..out.len() { if out[i].y > a.ui.t + 60.0 { out[i].x = a.ui.w - out[i].x } } }
     move out
@@ -425,7 +501,12 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
         taken.push(rect(b.x - b.r - 4.0, b.y - b.r - 4.0, b.r * 2.0 + 8.0, b.r * 2.0 + 8.0))
         let (fresh, _held) = a.ui.thumb(b.x, b.y, b.r + 5.0)
         if fresh { a.pad.taps |= b.bit; a.buzz = 8 }
+        // Hold the throw button and drag to aim; a plain tap picks a target by itself.
+        if b.bit == T_TOSS { for g in a.ui.fingers { if g.fresh && a.pad.toss_id == NO_FINGER && sim.dist(g.x, g.y, b.x, b.y) < b.r + 5.0 { a.pad.toss_id = g.id; a.pad.toss_x = g.x; a.pad.toss_y = g.y } } }
     }
+    let dragging = false
+    for g in a.ui.fingers { if g.id == a.pad.toss_id && !g.ended { dragging = true; a.pad.toss_dx = (g.x - a.pad.toss_x) / STICK; a.pad.toss_dy = (g.y - a.pad.toss_y) / STICK } }
+    if !dragging { a.pad.toss_id = NO_FINGER; a.pad.toss_dx = 0.0; a.pad.toss_dy = 0.0 }
     // The gun card itself changes the rounds.
     let card = rect(a.ui.w * 0.5 - 90.0, a.ui.h - a.ui.b - 64.0, 180.0, 64.0)
     taken.push(card)
@@ -444,6 +525,14 @@ priv fn App.touch_draw(mut a: App) {
         let act = b.bit == T_ACT
         let on = b.bit == T_SNEAK && a.sim.me.sneak
         a.ui.frame(rect(b.x - b.r, b.y - b.r, b.r * 2.0, b.r * 2.0), if act { GOLD } else if on { LEAF } else { INK }, if act || on { 0.9 } else if held { 0.8 } else { 0.48 }, b.r, CREAM, if held { 0.9 } else { 0.4 }, 1.6)
+        if b.bit == T_TOSS {
+            let id = a.sim.ready_pot()
+            let n = sim.bag_count(a.sim.pro.pack, id)
+            a.ui.item(rect(b.x - b.r, b.y - b.r, b.r * 2.0, b.r * 2.0), id, 1.0)
+            a.ui.fill(rect(b.x + b.r * 0.35, b.y + b.r * 0.35, 18.0, 18.0), CREAM, 1.0, 9.0)
+            a.ui.text(HEAD, 12.0, b.x + b.r * 0.35 + 9.0, b.y + b.r * 0.35 + 9.0, "$n", INK, 1.0, .Mid)
+            continue
+        }
         a.ui.sym(b.r * 1.05, b.x, b.y, b.sym, if act || on { INK } else { CREAM }, 0.95)
         if b.bit == T_HEAL {
             let n: u32 = 0

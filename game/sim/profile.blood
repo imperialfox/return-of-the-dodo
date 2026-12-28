@@ -41,6 +41,7 @@ pub fn new_profile() -> Profile {
     p.worn[0] = loaded(G_PISTOL, 0.85)
     p.pack[0] = item(A_LIGHT, 36)
     p.pack[1] = item(M_BAND, 2)
+    p.pack[2] = item(B_POWDER, 2)
     p.stash[0] = item(M_BAND, 2)
     p.stash[1] = item(A_LIGHT, 40)
     p.stash[2] = item(X_CLOTH, 2)
@@ -335,13 +336,14 @@ priv fn free_slots(b: [Item]) -> u64 {
 @derive(Copy)
 pub struct Ware { pub id: u32, pub n: u32, pub after: u32 }
 
-pub const WARES: [Ware; 16] = [
+pub const WARES: [Ware; 19] = [
     Ware { id: 6, n: 30, after: 0 }, Ware { id: 11, n: 1, after: 0 }, Ware { id: 1, n: 1, after: 0 },
     Ware { id: 8, n: 8, after: 0 }, Ware { id: 14, n: 1, after: 0 }, Ware { id: 17, n: 1, after: 0 },
     Ware { id: 19, n: 1, after: 0 }, Ware { id: 12, n: 1, after: 1 }, Ware { id: 3, n: 1, after: 1 },
     Ware { id: 2, n: 1, after: 2 }, Ware { id: 13, n: 1, after: 1 }, Ware { id: 15, n: 1, after: 2 },
     Ware { id: 9, n: 20, after: 2 }, Ware { id: 7, n: 30, after: 3 }, Ware { id: 20, n: 1, after: 3 },
-    Ware { id: 4, n: 1, after: 4 },
+    Ware { id: 4, n: 1, after: 4 }, Ware { id: 36, n: 1, after: 0 }, Ware { id: 37, n: 1, after: 1 },
+    Ware { id: 38, n: 1, after: 2 },
 ]
 
 pub fn Sim.price(s: Sim, w: Ware) -> u32 { s.defs[w.id.to_u64()].value * w.n }
@@ -414,7 +416,7 @@ pub fn Sim.destitute(s: Sim) -> bool {
 @derive(Copy)
 pub struct Recipe { pub out: u32, pub n: u32, pub level: u32, pub a: u32, pub an: u32, pub b: u32, pub bn: u32, pub c: u32, pub cn: u32 }
 
-pub const RECIPES: [Recipe; 10] = [
+pub const RECIPES: [Recipe; 13] = [
     Recipe { out: 11, n: 2, level: 0, a: 23, an: 2, b: 0, bn: 0, c: 0, cn: 0 },
     Recipe { out: 6, n: 30, level: 0, a: 25, an: 1, b: 24, bn: 1, c: 0, cn: 0 },
     Recipe { out: 8, n: 10, level: 0, a: 22, an: 1, b: 24, bn: 1, c: 0, cn: 0 },
@@ -424,6 +426,9 @@ pub const RECIPES: [Recipe; 10] = [
     Recipe { out: 15, n: 1, level: 1, a: 22, an: 6, b: 27, bn: 2, c: 0, cn: 0 },
     Recipe { out: 20, n: 1, level: 1, a: 23, an: 6, b: 27, bn: 3, c: 0, cn: 0 },
     Recipe { out: 10, n: 20, level: 2, a: 25, an: 2, b: 24, bn: 2, c: 22, cn: 2 },
+    Recipe { out: 36, n: 2, level: 0, a: 22, an: 1, b: 24, bn: 2, c: 0, cn: 0 },
+    Recipe { out: 37, n: 2, level: 0, a: 25, an: 1, b: 23, bn: 1, c: 0, cn: 0 },
+    Recipe { out: 38, n: 2, level: 0, a: 13, an: 1, b: 23, bn: 1, c: 0, cn: 0 },
     Recipe { out: 16, n: 1, level: 2, a: 22, an: 10, b: 26, bn: 3, c: 23, cn: 4 },
 ]
 

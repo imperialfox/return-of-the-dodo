@@ -78,7 +78,7 @@ export class Game {
 export async function furnish(game, r, note = async () => {}) {
   const ids = [];
   for (let i = 0; i < 84; i++) ids.push(i);
-  for (let i = 100; i < 136; i++) ids.push(i);
+  for (let i = 100; i < 164; i++) ids.push(i); // one per item, with room for more: numbers without a model come back empty
   for (let i = 250; i < 256; i++) ids.push(i);
   for (let i = 200; i < 230; i++) ids.push(i);
   const total = ids.length + 2;
@@ -90,5 +90,5 @@ export async function furnish(game, r, note = async () => {}) {
   }
   r.noise = r.image(game.paint(1), 256, 256, true); await note(++done, total);
   r.splat = r.image(game.paint(0), 512, 512, false); await note(++done, total);
-  r.bakeIcons(100, 36);
+  r.bakeIcons(100, 64);
 }

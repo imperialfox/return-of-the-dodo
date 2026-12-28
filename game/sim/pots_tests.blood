@@ -1,0 +1,116 @@
+/// Throwing: that pots land where aimed, hurt what they should, and hide what they should.
+namespace sim
+
+priv fn yard(id: u32) -> Sim {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.me.x = -20.0
+    s.me.z = 27.0
+    s.pro.pack[4] = item(id, 3)
+    s.pot = id
+    move s
+}
+
+priv fn throw_at(mut s: Sim, x: f32, z: f32, ticks: u64) {
+    let w = idle_intent()
+    w.ax = x
+    w.az = z
+    w.toss = true
+    for _i in 0..20u64 { s.tick(w) }
+    w.toss = false
+    for _i in 0..ticks { s.tick(w) }
+}
+
+test "a throw lands where it was aimed, and costs one" {
+    let s = yard(B_PEPPER)
+    throw_at(mut s, -20.0, 33.0, 70)
+    assert bag_count(s.pro.pack, B_PEPPER) == 2
+    assert s.patches.len() == 1 && dist(s.patches[0].x, s.patches[0].z, -20.0, 33.0) < 0.6
+}
+
+test "a throw past reach falls short, not nowhere" {
+    let s = yard(B_PEPPER)
+    let q = s.toss_at(-20.0, 90.0)
+    assert (dist(q.x, q.z, s.me.x, s.me.z) - TOSS_FAR).abs() < 0.01
+}
+
+test "powder hurts by distance, and hurts the thrower" {
+    let s = yard(B_POWDER)
+    s.add_mob(CLERK, -20.0, 33.0, -20.0, 33.0, 0.1, 0)
+    s.add_mob(CLERK, -16.8, 33.0, -16.8, 33.0, 0.1, 0)
+    s.blast(-20.0, 33.0, -1)
+    assert s.mobs[0].mood == .Dead && s.mobs[1].mood != .Dead && s.mobs[1].hp < 62.0
+    assert s.me.hp == s.max_hp()
+    s.blast(-20.0, 27.5, -1)
+    assert s.me.hp < s.max_hp() - 20.0
+}
+
+test "a dodge calls off a throw and keeps the pot" {
+    let s = yard(B_FLAME)
+    let w = idle_intent()
+    w.toss = true
+    w.az = 33.0
+    for _i in 0..15u64 { s.tick(w) }
+    w.dodge = true
+    s.tick(w)
+    w.dodge = false
+    for _i in 0..60u64 { s.tick(w) }
+    w.toss = false
+    for _i in 0..60u64 { s.tick(w) }
+    assert bag_count(s.pro.pack, B_FLAME) == 3 && s.pots.len() == 0
+}
+
+test "a chilli cloud blocks sight both ways, then clears" {
+    let s = yard(B_PEPPER)
+    s.patches.push(Patch { what: PEPPER, x: -20.0, z: 31.0, r: CLOUD_R, left: 7.0, age: 1.0, beat: 0.0, owner: -1 })
+    s.me.yaw = 0.0
+    assert !s.can_see(-20.0, 35.0)
+    let w = idle_intent()
+    w.ax = -20.0
+    w.az = 40.0
+    for _i in 0..60 * 8u64 { s.tick(w) }
+    assert s.patches.len() == 0 && s.can_see(-20.0, 35.0)
+}
+
+test "chilli sits a charging boar down" {
+    let s = yard(B_PEPPER)
+    s.add_mob(BOAR, -20.0, 33.0, -20.0, 33.0, 0.1, 0)
+    s.mobs[0].mood = .Charge
+    s.sneeze(0, true)
+    assert s.mobs[0].mood == .Dazed
+}
+
+test "burning rum burns whoever stands in it" {
+    let s = yard(B_FLAME)
+    s.patches.push(Patch { what: FLAME, x: -20.0, z: 27.0, r: FIRE_R, left: 6.0, age: 1.0, beat: 0.0, owner: -1 })
+    let w = idle_intent()
+    for _i in 0..70u64 { s.tick(w) }
+    assert s.me.hp < s.max_hp() - 6.0
+}
+
+test "a clerk who lost you throws at where you were, with time to leave" {
+    let s = yard(B_POWDER)
+    s.add_mob(CLERK, -20.0, 34.5, -20.0, 34.5, 0.1, 0)
+    s.mobs[0].lx = s.me.x
+    s.mobs[0].lz = s.me.z
+    s.foe_pot = 0.0
+    assert s.foe_toss(0) && s.pots.len() == 1 && !s.foe_toss(0)
+    // Walking away the moment it is thrown is enough.
+    let w = idle_intent()
+    w.mx = -1.0
+    s.mobs.clear()
+    s.mobs = []
+    let hp = s.me.hp
+    s.add_mob(CLERK, 40.0, 40.0, 40.0, 40.0, 0.1, 0)
+    for _i in 0..150u64 { s.tick(w) }
+    assert s.pots.len() == 0 && s.me.hp == hp
+}
+
+test "old saves load, and a save with pots in the pack comes back whole" {
+    let s = yard(B_PEPPER)
+    let text = s.save_text()
+    let q = Sim.new(2)
+    q.load_text(text)?
+    assert bag_count(q.pro.pack, B_PEPPER) == 3 && q.pots.len() == 0
+}

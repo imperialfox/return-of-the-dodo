@@ -24,6 +24,10 @@ pub struct Intent {
     pub peck: bool
     pub heal: bool
     pub ammo: bool
+    /// Choose the next thing to throw.
+    pub pot: bool
+    /// Held to aim a throw; letting go throws.
+    pub toss: bool
     /// 0 or 1 selects a gun, 2 the next one, -1 nothing.
     pub slot: i32
     /// How strongly aim is drawn to a visible target, 0 for a mouse.
@@ -31,14 +35,14 @@ pub struct Intent {
 }
 
 pub fn idle_intent() -> Intent {
-    Intent { mx: 0.0, mz: 0.0, ax: 0.0, az: 1.0, aim: false, fire: false, sprint: false, sneak: false, dodge: false, reload: false, act: false, peck: false, heal: false, ammo: false, slot: -1, assist: 0.0 }
+    Intent { mx: 0.0, mz: 0.0, ax: 0.0, az: 1.0, aim: false, fire: false, sprint: false, sneak: false, dodge: false, reload: false, act: false, peck: false, heal: false, ammo: false, pot: false, toss: false, slot: -1, assist: 0.0 }
 }
 
 @derive(Copy, Eq)
 pub enum Ev {
     Shot, Dry, Impact, HitMob, Crit, Kill, Hurt, Step, Dodge, Reload, Loaded, Peck, PeckHit, Notice, Alert, Lost,
     Snort, Crash, Open, Reveal, Take, Equip, Heal, Healed, Bell, Boat, Extract, Death, Thunder, Coin, Deny, Quest,
-    Build, Rustle, Swap, Drop, Laser,
+    Build, Rustle, Swap, Drop, Laser, Toss, Blast, Smash, Sneeze,
 }
 
 /// Something that just happened, for sound and effects. `a` and `b` depend on `kind`.
@@ -268,6 +272,17 @@ pub struct Sim {
     /// Set when progress worth saving has happened.
     pub dirty: bool
     pub ticks: u64
+    // Throwing. None of this is saved: it is over in seconds.
+    pub pots: Vec<Pot>
+    pub patches: Vec<Patch>
+    /// The chosen item id, and how far the wing is raised, 0 to 1.
+    pub pot: u32
+    pub toss: f32
+    pub toss_was: bool
+    pub toss_x: f32
+    pub toss_z: f32
+    /// Seconds before the Company may throw again.
+    pub foe_pot: f32
 }
 
 /// Seconds until the cyclone starts, and until it is fully ashore.

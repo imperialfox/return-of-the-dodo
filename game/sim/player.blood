@@ -38,7 +38,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     }
 
     let busy = s.me.heal > 0.0
-    let running = want.sprint && mlen > 0.4 && s.me.wind > 1.0 && !want.aim && !want.fire && !busy && band < 3 && s.me.dodge <= 0.0
+    let running = want.sprint && mlen > 0.4 && s.me.wind > 1.0 && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0
     if running { s.me.sneak = false }
     s.me.sprint = running
     s.me.wind = clampf(s.me.wind + (if running { -13.0 } else if s.me.dodge > 0.0 { 0.0 } else { 17.0 }) * dt, 0.0, 100.0)
@@ -89,9 +89,10 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let out = reach * (1.0 + s.me.climb)
     s.me.aim_x = s.me.x + s.me.yaw.sin() * out
     s.me.aim_z = s.me.z + s.me.yaw.cos() * out
-    let steady = want.aim && armed && !running && s.me.dodge <= 0.0 && s.me.reload <= 0.0 && !busy
+    let steady = want.aim && armed && !running && s.me.dodge <= 0.0 && s.me.reload <= 0.0 && !busy && s.toss <= 0.0
     s.me.ads = clampf(s.me.ads + (if steady { dt * 5.0 * (if armed { gun_of(gun.id).handling } else { 1.0 }) } else { -dt * 7.0 }), 0.0, 1.0)
 
+    s.toss_tick(want, dt)
     s.weapon_tick(want, dt)
     s.mend_tick(want, dt)
 }
@@ -126,7 +127,7 @@ pub fn Sim.weapon_tick(mut s: Sim, want: Intent, dt: f32) {
     if !is_gun(s.pro.worn[s.me.slot.to_u64()].id) && is_gun(s.pro.worn[(1 - s.me.slot).to_u64()].id) { s.me.slot = 1 - s.me.slot }
     let i = s.me.slot.to_u64()
     let it = s.pro.worn[i]
-    let free = s.me.dodge <= 0.0 && s.me.heal <= 0.0 && s.phase == .Raid
+    let free = s.me.dodge <= 0.0 && s.me.heal <= 0.0 && s.toss <= 0.0 && s.phase == .Raid
 
     if want.peck && s.me.peck <= 0.0 && s.me.dodge <= 0.0 && s.phase == .Raid { s.peck() }
 

@@ -355,6 +355,12 @@ pub fn Scene.build(mut c: Scene, s: sim.Sim, alpha: f32, dt: f32, lx: f32, lz: f
         let z = sim.mix(s.mobs[i].pz, s.mobs[i].z, alpha)
         if s.mobs[i].shown > 0.02 && c.visible(x, z, 2.0) { c.mob(s, i, x, s.world.y(x, z), z, dt) }
     }
+    for q in s.pots {
+        if q.owner >= 0 && !s.can_see(q.x, q.z) && sim.dist(q.x, q.z, px, pz) > 6.0 { continue }
+        let t = q.long - q.fuse
+        let spin = if q.down { q.x * 3.0 } else { t * 11.0 }
+        c.draw(M_GOODS + sim.B_POWDER + q.what, M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.06, q.z).yaw(q.tx * 2.0 + q.tz).pitch(if q.down { 1.45 } else { spin }).size(0.72), PLAIN, true)
+    }
     c.dodo(s, px, py, pz, dt)
     c.effects(s, px, py, pz, alpha, dt)
     c.shine(px, pz, s.world.map == 1, if s.world.map == 1 { 1.0 } else if s.hour == 2 { 0.9 } else { 0.25 + s.storm() * 0.7 })

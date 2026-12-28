@@ -1,5 +1,5 @@
 // Every sound is synthesised here from short recipes. Blood decides what is heard, how loud, and from which side.
-const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser'];
+const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze'];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 
@@ -159,6 +159,20 @@ export class Sound {
   swap() { const o = this.out(0.4, 0); this.hiss(o, 'bandpass', 900, 1900, 1, 0.09, 0.6, 0, 0.02); this.hiss(o, 'bandpass', 2900, 2200, 6, 0.035, 0.9, 0.1); }
   drop() { const o = this.out(0.4, 0); this.tone(o, 'sine', 170, 75, 0.1, 0.8); this.hiss(o, 'lowpass', 900, 300, 0.8, 0.08, 0.6); }
   laser(v, p) { const o = this.out(v * 0.3, p); this.tone(o, 'sine', 900, 2100, 0.5, 0.4, 0, 0.1); }
+
+  toss(v, p) { const o = this.out(Math.max(v, 0.2) * 0.5, p); this.hiss(o, 'bandpass', 420, 1500, 1.1, 0.2, 0.9, 0, 0.05); }
+  blast(v, p) {
+    const o = this.out(Math.max(v, 0.12) * 1.25, p, 0.55), j = rnd(0.92, 1.06);
+    this.hiss(o, 'lowpass', 5200 * j, 110, 0.6, 0.75, 1.3); this.tone(o, 'sine', 150 * j, 26, 0.6, 1.5); this.tone(o, 'triangle', 310, 40, 0.12, 0.8); this.hiss(o, 'lowpass', 480, 60, 0.7, 1.5, 0.8, 0.08, 0.05);
+    for (let i = 0; i < 6; i++) this.hiss(o, 'bandpass', rnd(900, 3200), 700, 3, 0.04, 0.25, 0.35 + i * rnd(0.05, 0.13));
+  }
+  smash(v, p, a) {
+    const o = this.out(v * 0.8, p, 0.15);
+    for (let i = 0; i < 6; i++) this.tone(o, 'triangle', rnd(2300, 5200), rnd(1800, 3000), 0.05 + i * 0.012, 0.32, i * rnd(0.004, 0.03));
+    this.hiss(o, 'highpass', 3000, 5200, 0.8, 0.09, 0.8);
+    if (a === 2) { this.hiss(o, 'lowpass', 300, 1500, 0.7, 0.5, 1.1, 0.03, 0.12); this.hiss(o, 'bandpass', 900, 500, 0.6, 2.4, 0.4, 0.3, 0.4); } else this.hiss(o, 'bandpass', 1900, 700, 0.6, 0.9, 0.5, 0.02, 0.08);
+  }
+  sneeze(v, p, k) { const f = [600, 640, 520, 260, 210][k] || 600; this.squawk(v * 0.35, p, f, f * 1.25, 0.12); this.hiss(this.out(v * 0.6, p), 'bandpass', 2600, 1100, 0.9, 0.15, 1, 0.13); }
 
   // ── every frame ──
   tick(events, n, air) {

@@ -69,7 +69,7 @@ pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
         let cone = if fighting { 2.2 } else { b.cone }
         let facing = wrap_pi(yaw_of(dx, dz) - s.mobs[i].yaw).abs() < cone || d < 1.6
         let ex = s.exposure(d)
-        s.mobs[i].sees = d < reach * minf(ex + 0.25, 1.1) && facing && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+        s.mobs[i].sees = d < reach * minf(ex + 0.25, 1.1) && facing && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
     }
     if s.mobs[i].sees {
         let ex = s.exposure(d)
@@ -345,6 +345,7 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
         if !s.mobs[i].going { let lx = s.mobs[i].lx; let lz = s.mobs[i].lz; s.head_for(i, lx, lz) }
         let hurt = s.mobs[i].hp < b.hp * 0.4 && kind != FACTOR
         if hurt && s.mobs[i].t < 3.0 { s.halt(i, dt); return }
+        if s.mobs[i].flinch <= 0.0 && s.rng.chance(dt * (if kind == FACTOR { 1.2 } else { 0.55 })) && s.foe_toss(i) { return }
         if s.travel(i, b.run * 0.85, dt) {
             s.turn_mood(i, .Search)
             s.mobs[i].notice = 0.6
@@ -416,6 +417,7 @@ pub fn Sim.after_burst(mut s: Sim, i: u64) {
     let kind = s.mobs[i].kind
     let b = breed(kind)
     let hurt = s.mobs[i].hp < b.hp * 0.45
+    if kind == FACTOR && s.rng.chance(0.4) { let _ = s.foe_toss(i) }
     if kind == MACAQUE {
         // Never stay put: loop round to one side at close range.
         let a = yaw_of(s.mobs[i].x - s.me.x, s.mobs[i].z - s.me.z) + s.mobs[i].side * s.rng.range(0.9, 1.7)
@@ -551,7 +553,7 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
         n += 1
     }
     if kind == BOAR { b[n] = item(CASH, 40 + s.rng.pick(60).to_u32()); n += 1; if s.rng.chance(0.4) { b[n] = s.worn_item(V_TIN); n += 1 } }
-    if kind == FACTOR { b[n] = item(Q_CERT, 1); n += 1; b[n] = item(T_DUCAT, 2); n += 1; b[n] = s.worn_item(H_MORION); n += 1 }
+    if kind == FACTOR { b[n] = item(Q_CERT, 1); n += 1; b[n] = item(T_DUCAT, 2); n += 1; b[n] = item(B_POWDER, 2); n += 1; b[n] = s.worn_item(H_MORION); n += 1 }
     if s.rng.chance(0.55) { b[n] = s.roll_loot(if kind == FACTOR { 3 } else { 1 }); n += 1 }
     s.caches.push(Cache { kind: 5, x, z, yaw: s.mobs[i].yaw, items: move b, known: 0, search: 0.0, breed: i.to_u32() })
 }

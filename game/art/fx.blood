@@ -91,6 +91,27 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
         .PeckHit => { c.shake = sim.maxf(c.shake, 0.35); c.spawn(Bit { kind: .Ring, x: e.x, y: y + 0.8, z: e.z, life: 0.2, size: 0.2, grow: 5.0, r: 2.4, g: 2.0, b: 1.2, ..BIT }) }
         .Crash => { c.shake = sim.maxf(c.shake, if far < 14.0 { 0.6 } else { 0.0 }); c.burst(Bit { x: e.x, y: y + 0.3, z: e.z, life: 0.9, size: 0.34, grow: 1.0, r: 0.75, g: 0.66, b: 0.52, a: 0.5, drag: 2.4, ..BIT }, 10, 2.8, 1.4) }
         .Snort => if in_view(s, e.x, e.z) { c.burst(Bit { x: e.x, y: y + 0.55, z: e.z, life: 0.5, size: 0.14, grow: 0.8, r: 0.9, g: 0.9, b: 0.9, a: 0.4, drag: 3.0, ..BIT }, 5, 1.2, 0.5) }
+        .Blast => {
+            let near = sim.sat(1.0 - far / 24.0)
+            c.shake = sim.maxf(c.shake, 0.25 + near * 0.95)
+            let q = Bit { x: e.x, y: y + 0.45, z: e.z, ..BIT }
+            c.spawn(Bit { kind: .Flash, life: 0.13, size: 3.4, r: 7.0, g: 4.6, b: 1.9, spin: c.rng.range(0.0, 6.0), ..q })
+            c.spawn(Bit { kind: .Glow, life: 0.3, size: 4.4, grow: 3.0, r: 3.4, g: 1.6, b: 0.5, a: 0.85, ..q })
+            c.spawn(Bit { kind: .Ring, y: y + 0.12, life: 0.34, size: 0.6, grow: 12.0, r: 1.9, g: 1.4, b: 0.8, a: 0.8, ..q })
+            c.burst(Bit { life: 0.5, size: 0.7, grow: 1.6, r: 2.6, g: 1.0, b: 0.25, a: 0.75, drag: 4.0, ..q }, 9, 4.2, 2.6)
+            c.burst(Bit { life: 1.9, size: 0.8, grow: 1.0, r: 0.24, g: 0.21, b: 0.19, a: 0.62, drag: 2.4, ..q }, 16, 4.4, 2.6)
+            c.burst(Bit { kind: .Chip, life: 1.5, size: 0.09, r: 0.36, g: 0.27, b: 0.18, fall: 11.0, ..q }, 22, 7.0, 8.0)
+            c.burst(Bit { kind: .Streak, life: 0.45, size: 0.05, r: 5.0, g: 2.8, b: 0.9, fall: 9.0, drag: 1.0, ..q }, 16, 10.0, 6.0)
+            c.light(e.x, y + 1.4, e.z, 26.0, 14.0, 5.0, 13.0)
+        }
+        .Smash => {
+            let hot = e.a == 2.0
+            let q = Bit { x: e.x, y: y + 0.2, z: e.z, ..BIT }
+            c.burst(Bit { kind: .Chip, life: 0.9, size: 0.06, r: if hot { 0.2 } else { 0.7 }, g: if hot { 0.42 } else { 0.2 }, b: 0.14, fall: 10.0, ..q }, 12, 3.0, 4.0)
+            if hot { c.burst(Bit { life: 0.5, size: 0.5, grow: 1.4, r: 3.4, g: 1.5, b: 0.35, a: 0.8, drag: 4.0, ..q }, 14, 4.6, 2.0); c.light(e.x, y + 1.0, e.z, 14.0, 7.0, 2.0, 8.0) }
+            else { c.burst(Bit { life: 1.1, size: 0.6, grow: 1.6, r: 0.86, g: 0.30, b: 0.11, a: 0.6, drag: 3.4, ..q }, 16, 5.0, 1.6) }
+        }
+        .Sneeze => if in_view(s, e.x, e.z) { c.burst(Bit { x: e.x, y: y + 0.9, z: e.z, life: 0.45, size: 0.09, grow: 0.7, r: 0.95, g: 0.9, b: 0.85, a: 0.5, drag: 3.0, ..BIT }, 5, 2.0, 0.8) }
         .Bell => c.spawn(Bit { kind: .Ring, x: e.x, y: y + 1.4, z: e.z, life: 1.2, size: 0.4, grow: 11.0, r: 1.6, g: 1.2, b: 0.5, a: 0.7, ..BIT })
         .Thunder => { c.light_flash = sim.maxf(c.light_flash, e.a); c.shake = sim.maxf(c.shake, e.a * 0.3) }
         .Healed => c.burst(Bit { kind: .Glow, x: e.x, y: y + 0.5, z: e.z, life: 0.9, size: 0.09, r: 0.5, g: 1.5, b: 0.6, drag: 1.5, ..BIT }, 9, 0.7, 1.6)
@@ -143,6 +164,45 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         let a = b.a * (if b.kind == .Smoke { sim.smooth(0.0, 0.75, t) } else { sim.smooth(0.0, 0.35, t) })
         let l: f32 = if b.kind == .Streak { 0.035 } else { 0.0 }
         c.put_bit(b, b.x - b.vx * l, b.y - b.vy * l, b.z - b.vz * l, a)
+    }
+
+    // What thrown things leave behind. Clouds are drawn from their age alone, so they never thin out by accident.
+    for q in s.patches {
+        let y = s.world.y(q.x, q.z)
+        let on = sim.smooth(0.0, 0.5, q.age) * sim.smooth(0.0, 1.2, q.left)
+        if q.what == sim.PEPPER {
+            for i in 0..30u32 {
+                let n = i.to_f32()
+                let turn = n * 2.399 + c.time * (0.10 + (i % 3).to_f32() * 0.05)
+                let r = q.r * ((n + 0.5) / 30.0).sqrt() * (0.55 + 0.45 * on)
+                let up = 0.35 + (n * 0.618).fract() * 1.35 + (c.time * 0.7 + n).sin() * 0.12
+                let lit = 0.75 + (n * 0.37).fract() * 0.4
+                c.put_bit(Bit { size: 0.95 + (n * 0.77).fract() * 0.55, r: 0.62 * lit, g: 0.15 * lit, b: 0.05 * lit, spin: n + c.time * 0.2, ..BIT }, q.x + turn.sin() * r, y + up, q.z + turn.cos() * r, 0.55 * on)
+            }
+        } else {
+            for i in 0..34u32 {
+                let n = i.to_f32()
+                let t = (c.time * (1.1 + (n * 0.31).fract() * 0.9) + n * 0.618).fract()
+                let a = n * 2.399
+                let r = q.r * ((n + 0.5) / 34.0).sqrt() * (1.0 - t * 0.35)
+                let x = q.x + a.sin() * r + (c.time * 4.0 + n).sin() * 0.06
+                let z = q.z + a.cos() * r
+                let cool = 1.0 - t
+                c.put_bit(Bit { kind: .Glow, size: (0.46 - t * 0.28) * on, r: 2.6 * cool + 0.5, g: 1.35 * cool * cool + 0.12, b: 0.30 * cool * cool, ..BIT }, x, y + 0.12 + t * 1.05, z, sim.smooth(0.0, 0.12, t) * 0.8 * cool)
+            }
+            for i in 0..6u32 {
+                let n = i.to_f32()
+                let t = (c.time * 0.5 + n * 0.167).fract()
+                c.put_bit(Bit { size: 0.4 + t * 0.9, r: 0.17, g: 0.15, b: 0.15, spin: n + t, ..BIT }, q.x + (n * 2.4).sin() * q.r * 0.5 + t * (0.5 + storm * 2.0), y + 0.9 + t * 2.1, q.z + (n * 2.4).cos() * q.r * 0.5, 0.26 * on * (1.0 - t) * sim.smooth(0.0, 0.2, t))
+            }
+            let f = (0.8 + 0.2 * (c.time * 17.0).sin() * (c.time * 11.3).sin()) * on
+            if c.flashes.len() < 5 { c.flashes.push(Lamp { x: q.x, y: y + 0.8, z: q.z, r: 9.0 * f, g: 4.2 * f, b: 1.1 * f, reach: 7.5, life: 1.0 }) }
+        }
+    }
+    for q in s.pots {
+        if q.what == sim.PEPPER || q.owner >= 0 && !s.can_see(q.x, q.z) && sim.dist(q.x, q.z, px, pz) > 6.0 { continue }
+        c.spawn(Bit { kind: .Streak, x: q.x, y: s.world.y(q.x, q.z) + q.y + 0.35, z: q.z, life: 0.28, size: 0.028, vx: c.rng.range(-1.6, 1.6), vz: c.rng.range(-1.6, 1.6), vy: c.rng.range(0.6, 2.6), r: 4.0, g: 2.2, b: 0.6, fall: 7.0, ..BIT })
+        c.put_bit(Bit { kind: .Glow, size: 0.22, r: 3.4, g: 1.7, b: 0.5, ..BIT }, q.x, s.world.y(q.x, q.z) + q.y + 0.32, q.z, 0.9)
     }
 
     // Rounds in flight.
