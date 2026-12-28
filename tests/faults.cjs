@@ -124,9 +124,9 @@ const cases = {
   },
   async 'damaged settings'() {
     const g = await open(); await g.step(20);
-    const got = await g.page.evaluate(() => { dodo.give(1, dodo.take(1).replace(/"quality":\d+/, '"quality":9').replace(/"guns":\d+/, '"guns":9').replace(/"size":[\d.]+/, '"size":50.5').replace(/"music":[\d.]+/, '"music":0.25')); return JSON.parse(dodo.take(1)); });
+    const got = await g.page.evaluate(() => { dodo.give(1, dodo.take(1).replace(/"quality":\d+/, '"quality":9').replace(/"guns":\d+/, '"guns":9').replace(/"tunes":\d+/, '"tunes":9').replace(/"size":[\d.]+/, '"size":50.5').replace(/"music":[\d.]+/, '"music":0.25')); return JSON.parse(dodo.take(1)); });
     await g.step(3); await hit(g, 902); await g.step(3); const s = await read(g);
-    check(s.screen === 10 && got.quality === 0 && got.guns === 0 && got.size === 1 && got.music === 0.25, 'settings with impossible choices are put right and still open', [s.screen, got.quality, got.guns, got.size, got.music]);
+    check(s.screen === 10 && got.quality === 0 && got.guns === 0 && got.tunes === 0 && got.size === 1 && got.music === 0.25, 'settings with impossible choices are put right and still open', [s.screen, got.quality, got.guns, got.size, got.music]);
     return g;
   },
   async 'chosen buttons'() {
