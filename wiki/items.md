@@ -8,6 +8,15 @@ Prices are what the trader asks for one. The trader pays a little over half of t
 
 Stand by a crate, a body or a bag and press Search. Take what you want, or press "Take all". To drop something on a trip, open your pockets, choose it and press "Drop", or drag it on to open ground. It stays where it fell until the trip ends.
 
+Rupees and scrap lying on the ground, on bodies and in bags the Company drops, come along by themselves when you walk over them. Scrap stays where it is if it would make you heavy or take your last pocket, and what you put down yourself stays down. Crates still have to be searched.
+
+## Keeping things
+<!-- also: favourite favorite lock padlock protect star junk accident accidentally mistake sold by mistake hold button confirm -->
+
+Choose a thing and press "Keep" on its picture, or press the right stick on a controller. A gold padlock marks every one of that kind. The trader cannot have what you keep, "Store pockets" leaves it with you, and sorting puts it first in the stash. Press "Kept" to let go of it. Making things at the workbench still uses up what a recipe needs, kept or not.
+
+Anything dear has to be held for half a second before it is sold or dropped: guns with parts, rare things, whatever would fetch 150 rupees or more, and anything an errand, the Nest or the ship still wants. Treasure sells at once, since that is what it is for.
+
 ## What the colours mean
 <!-- also: colour color colours colors rarity rare uncommon common border edge purple blue gold yellow grey tint background -->
 

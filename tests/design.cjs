@@ -1,5 +1,6 @@
 // Promises the design documents make that a playthrough would not notice breaking.
 // Phone panels: every control is big enough for a thumb, and none runs off the screen.
+// BIG=1 does the same with the smallest print made bigger.
 // node tests/design.cjs [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open } = require('./driver.cjs');
 const out = process.argv[2] || '/tmp', W = 874, H = 402, LEAST = 38;
@@ -19,7 +20,8 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  design
     check(!off.length, `${name}: nothing off the edge`, off);
     await g.shot(`${out}/design_${name}.jpg`);
   };
-  await step(20); await g.tap(5, 5); await fits('title');
+  await step(20); if (process.env.BIG) await page.evaluate(() => { const d = JSON.parse(dodo.take(1)); d.print = 1; d.eyes = 1; dodo.give(1, JSON.stringify(d)); });
+  await g.tap(5, 5); await fits('title');
   await hit(901);
   const T = { act: 2064, bag: 2128, map: 2256, pause: 2512, wiki: 2000 + 8192 };
   for (const [x, z, name] of [[6, -0.9, 'trader'], [-6.6, -3.1, 'stash'], [1.4, -3.4, 'errands'], [-1.6, -3.2, 'workbench'], [-5, 1.4, 'nest']]) {
@@ -37,7 +39,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  design
   await hit(T.wiki); await fits('wiki'); await hit(1304); await fits('wiki_page'); await hit(1);
   await hit(T.map); await fits('map'); const h2 = await hp(); await step(60); check(await hp() < h2, 'the map does not stop the raid'); await hit(1);
   await hit(T.bag); await fits('bag'); await hit(1);
-  await hit(T.pause); await fits('pause'); await hit(601); await fits('settings');
+  await hit(T.pause); await fits('pause'); await hit(601); await fits('settings'); await hit(3419); await fits('sight'); await hit(1);
   // The cyclone finishes what it started; the last page has to fit too.
   await hit(1); if ((await controls()).some((q) => q.id === 600)) await hit(600);
   for (let i = 0; i < 60 && await screen() !== 12; i++) await step(120);

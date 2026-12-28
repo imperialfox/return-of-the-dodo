@@ -75,6 +75,8 @@ pub struct Pad {
     pub swipe: Swipe
     /// How far to zoom on this picture: above 0 is out, and the whole way from in to out is 2.
     pub zoom_by: f32
+    /// The controller has just asked for a mark: right on the D-pad while steadying.
+    pub flag: bool
     /// The D-pad directions zooming now.
     cross: u32
     /// Two fingers pinching, how far apart they were and how far down the screen, and the last one that landed on nothing with the time since.
@@ -163,7 +165,7 @@ pub fn Pad.new() -> Pad {
         aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, hurl: false, palm: false, sprint_lock: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
         last_x: 0.0, last_z: 0.0, soon_dodge: 0.0, soon_peck: 0.0, soon_reload: 0.0, soon_fire: 0.0, trigger: false, run: false, pull: false,
         stick: Stick { on: false, idle: 9.0, tilt: 0.0, lean: 0.0, yaw: 0.0, swing: false, tug: 0.0, far: 5.0, who: -1, lock: -1, grip: 0.0, gone: 0.0, steady: false, seek: 0.0, kept: false, keep: 0.0, soft: 0.0 },
-        zoom_by: 0.0, cross: 0, pinch_a: NO_FINGER, pinch_b: NO_FINGER, pinch_d: 1.0, pinch_ay: 0.0, pinch_by: 0.0, lone: NO_FINGER, lone_t: 9.0,
+        zoom_by: 0.0, cross: 0, flag: false, pinch_a: NO_FINGER, pinch_b: NO_FINGER, pinch_d: 1.0, pinch_ay: 0.0, pinch_by: 0.0, lone: NO_FINGER, lone_t: 9.0,
         swipe: Swipe { quiet: 9.0, rows: 0.0 },
     }
 }
@@ -285,16 +287,22 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     u.ok = p.tap(0) || p.hit(K_ENTER)
     u.alt = p.tap(2)
     u.extra = p.tap(3)
+    u.firm = p.btn(0) || p.key(K_ENTER)
+    u.mark = p.tap(11)
     u.back = p.tap(1) || p.hit(K_ESC)
     u.page = if p.tap(5) { 1 } else if p.tap(4) { -1 } else { 0 }
 
     // Menus always read the usual buttons. In play both frames go through the same list, so nothing looks newly pressed.
     p.keys = translate(p.keys, keys, HOME_KEYS)
     p.hits = translate(p.hits, keys, HOME_KEYS)
+    p.flag = false
     if play {
         // While steadying, up and down on the D-pad zoom. They are kept from their usual jobs until let go.
         let cross = p.raw_pad & ((1 << 12) | (1 << 13))
         if cross != 0 && translate(p.pad.to_u64(), buttons, HOME_BUTTONS) >> 6 & 1 == 1 && p.raw_was & cross == 0 { p.stale |= cross; p.cross = cross }
+        let right: u32 = 1 << 15
+        p.flag = p.raw_pad & right != 0 && p.raw_was & right == 0 && translate(p.pad.to_u64(), buttons, HOME_BUTTONS) >> 6 & 1 == 1
+        if p.flag { p.stale |= right }
         if p.raw_pad & p.cross == 0 { p.cross = 0 }
         if p.cross != 0 { p.zoom_by += (if p.cross & (1 << 12) != 0 { -1.6 } else { 1.6 }) * u.dt }
         if p.key(K_MINUS) { p.zoom_by += 1.6 * u.dt }

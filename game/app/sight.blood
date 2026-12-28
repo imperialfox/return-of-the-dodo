@@ -1,0 +1,56 @@
+/// Easier to see: colours that hold apart for every eye, bigger small print, softer flashes.
+/// Everything here is applied where the interface is drawn, so no panel has to know about it.
+namespace app
+
+priv const SIGHT: u32 = 3410
+
+/// Each colour that means something, then what stands in for it when red and green, or blue and yellow, look alike.
+priv const STAND_INS: [(u32, u32, u32); 7] = [
+    (GOLD, 0xf7c948, 0xffa63d),
+    (RED, 0xd9482b, 0xff3b4f),
+    (LEAF, 0x4fb0ff, 0x35d08a),
+    (SKY, 0x9fd8e4, 0x7cc4cf),
+    // How rare a thing is; the rarest shares GOLD.
+    (0x6fb7d8, 0x8fd3ff, 0x5cc9e8),
+    (0xc58be0, 0x7f6bff, 0xc85fff),
+    // Words that warn.
+    (0xffb09e, 0xffb09e, 0xffb09e),
+]
+
+/// The colour to draw for one the interface asked for.
+pub fn tone(hex: u32, eyes: u32) -> u32 {
+    if eyes == 0 { return hex }
+    for (usual, rg, by) in STAND_INS { if usual == hex { return if eyes == 1 { rg } else { by } } }
+    hex
+}
+
+/// Small print grows most and headings not at all, so that a panel laid out for the usual size still holds it.
+pub fn grown(size: f32, big: bool) -> f32 { if big && size < 20.0 { size + (20.0 - size) * 0.35 } else { size } }
+
+/// The size to ask for so that these words fit in `room`: smaller print where they are too long, and never cut off.
+pub fn Ui.snug(u: Ui, font: u32, size: f32, s: str, room: f32) -> f32 {
+    let long = u.width(font, size, s)
+    if long <= room { return size }
+    let fit = grown(size, u.big) * room / long
+    // Asking for a small size gets a larger one, so ask for what grows into the right one.
+    if u.big && fit < 20.0 { sim.maxf((fit - 7.0) / 0.65, 1.0) } else { fit }
+}
+
+pub fn App.sight_panel(mut a: App) {
+    let b = a.sheet("Easier to see", 760.0, 420.0, false)
+    if a.screen != .Sight { return }
+    let rh = sim.minf(b.h / 6.0, 54.0)
+    a.set.eyes = a.ui.choice(SIGHT, rect(b.x, b.y, b.w, rh - 3.0), "Colours", ["Usual", "Red and green look alike", "Blue and yellow look alike"], a.set.eyes)
+    a.set.print = a.ui.choice(SIGHT + 1, rect(b.x, b.y + rh, b.w, rh - 3.0), "Small print", ["Usual", "Bigger"], a.set.print)
+    a.set.calm = a.ui.choice(SIGHT + 2, rect(b.x, b.y + 2.0 * rh, b.w, rh - 3.0), "Lightning and gunfire", ["Flash", "Glow softly"], a.set.calm)
+    a.set.tally = a.ui.choice(SIGHT + 3, rect(b.x, b.y + 3.0 * rh, b.w, rh - 3.0), "Damage numbers", ["Off", "On"], a.set.tally)
+    a.set.compass = a.ui.choice(SIGHT + 4, rect(b.x, b.y + 4.0 * rh, b.w, rh - 3.0), "Signs to the ways out", ["Off", "On"], a.set.compass)
+    // The colours as they are now, to judge by.
+    let y = b.y + 5.0 * rh + rh * 0.5
+    let x = b.x + 12.0
+    for (hex, word) in [(LEAF, "Fine"), (GOLD, "Look here"), (RED, "Trouble")] {
+        a.ui.fill(rect(x, y - 8.0, 16.0, 16.0), hex, 1.0, 4.0)
+        a.ui.text(BODY, 16.0, x + 24.0, y, word, CREAM, 1.0, .Left)
+        x += a.ui.width(BODY, 16.0, word) + 48.0
+    }
+}

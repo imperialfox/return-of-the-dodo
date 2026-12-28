@@ -102,13 +102,14 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${how}
   check(s.mobs[m.i].hp <= 0 && s.kills > 0, 'shoots a clerk dead', { hp: q.hp, me: s.hp, phase: s.phase });
 
   if (s.phase === 1) {
+    // Counted, not weighed: a clerk may carry nothing but coins. From before the walk over: coins come along by themselves.
+    const count = () => page.evaluate(() => { const t = dodo.take(0), p = JSON.parse(t.slice(t.indexOf("{"))).pro; return p.pack.reduce((a, q) => a + q.n, p.cash); });
+    const b0 = await count();
     await warp(q.x, q.z + 0.5); await act(); await step(150);
     s = await read();
     check(s.screen === S.Bag && s.open >= 0, 'searches the body', [s.screen, s.open]);
     await shot('loot');
-    // Counted, not weighed: a clerk may carry nothing but coins.
-    const count = () => page.evaluate(() => { const t = dodo.take(0), p = JSON.parse(t.slice(t.indexOf("{"))).pro; return p.pack.reduce((a, q) => a + q.n, p.cash); });
-    const b0 = await count(); await hit(40); await step(4); s = await read(); const b1 = await count();
+    await hit(40); await step(4); s = await read(); const b1 = await count();
     check(b1 > b0, 'takes everything', [b0, b1]);
     if (s.screen === S.Bag) await back();
     if (pad) await press(8); else if (touch) await hit(T.bag); else await g.key('Tab');

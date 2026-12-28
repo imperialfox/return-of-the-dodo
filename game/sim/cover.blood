@@ -1,0 +1,38 @@
+/// Insurance, kept light: for a share of its worth, what a dodo wears comes back to it when the dodo does not.
+/// Only what is worn. The pockets are still lost where they fell, so dying is never free.
+namespace sim
+
+/// `Profile.insured`: not wanted, wanted for the next trip, and paid for on this one.
+pub const UNINSURED: u32 = 0
+pub const WANTED: u32 = 1
+pub const COVERED: u32 = 2
+
+/// What insurance costs, as a share of what the trader would give for the things.
+priv const SHARE: f32 = 0.25
+/// What is left of a thing's condition after the post has had it.
+pub const POSTED: f32 = 0.6
+
+/// The price for what the dodo wears now, or 0 with nothing on.
+pub fn Sim.premium(s: Sim) -> u32 {
+    let worth: u32 = 0
+    for it in s.pro.worn { worth += sale_value(s.defs, it) }
+    if worth == 0 { 0 } else { (worth.to_f32() * SHARE).to_u32() + 5 }
+}
+
+/// As a trip begins: take the money, if there is enough of it.
+pub fn Sim.take_cover(mut s: Sim) {
+    if s.pro.insured != WANTED || s.god { return }
+    let cost = s.premium()
+    if cost == 0 { return }
+    if s.pro.cash < cost { s.say("Not enough rupees for the insurance. You go without."); return }
+    s.pro.cash -= cost
+    s.pro.insured = COVERED
+}
+
+/// As a dodo dies: what it wore, if that was insured. The dodo wakes up in it.
+pub fn Sim.posted(s: Sim) -> Vec<Item> {
+    let out: Vec<Item> = []
+    if s.pro.insured != COVERED { return move out }
+    for it in s.pro.worn { let q = it; q.cond *= POSTED; q.load = 0; out.push(q) }
+    move out
+}
