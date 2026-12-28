@@ -95,7 +95,10 @@ pub fn Pen.melee_good(mut p: Pen, id: u32) {
     p.m = k
 }
 
-/// The worn melee weapon: in the wing while it swings, otherwise on the dodo's back or hip.
+/// How each is slung: size, how far along it the middle is, and how far off the feathers. A flat blade sinks in without help.
+priv const SLUNG: [(f32, f32, f32); 5] = [(1.05, 0.27, 0.065), (1.0, 0.31, 0.065), (1.0, 0.30, 0.0), (0.80, 0.40, 0.0), (1.15, 0.12, 0.0)]
+
+/// The worn melee weapon: in the wing while it swings, otherwise on the dodo's back.
 /// `root` is the dodo's feet, `body` its middle.
 pub fn Scene.wield(mut c: Scene, s: sim.Sim, root: M, body: M, big_pack: bool, k: Look) {
     let id = s.pro.worn[sim.LOOP].id
@@ -111,10 +114,10 @@ pub fn Scene.wield(mut c: Scene, s: sim.Sim, root: M, body: M, big_pack: bool, k
         return
     }
     if !sim.is_melee(id) { return }
-    let out: f32 = if big_pack { 0.10 } else { 0.0 }
-    let at = if id == sim.C_OAR { body.go(0.34 + out, 0.18, -0.10).yaw(sim.PI).pitch(-0.62).go(0.0, 0.0, -0.35).size(0.98) }
-        else if id == sim.C_BOTTLE { body.go(0.39, -0.10, -0.08).pitch(1.35).size(0.95) }
-        else { body.go(0.40, 0.06, 0.10).yaw(sim.PI + 0.10).pitch(0.42).size(1.0) }
+    // Slung flat across the back, grip over the right shoulder, where it is seen from above. A big pack goes under it.
+    let (size, mid, lift) = SLUNG[(id - sim.C_MACHETE).to_u64()]
+    let on = if big_pack { body.go(0.0, 0.50 + lift, -0.40) } else { body.go(0.0, 0.36 + lift, -0.14) }
+    let at = on.yaw(sim.PI + 0.75).pitch(0.30).go(0.0, 0.0, 0.0 - mid * size).roll(1.5707964).size(size)
     c.draw(M_MELEE + id - sim.C_MACHETE, at, k, true)
 }
 

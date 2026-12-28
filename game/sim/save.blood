@@ -76,8 +76,8 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     let d = std.json.decode<SaveBody>(whole) catch { _ => fail BadSave { why: "The save could not be read." } }
     // New errands are added at the end, and open at once if the one they follow is finished.
     if v < SAVE_VERSION.to_u64() { d.pro.more_errands() }
-    // Before version 7 there was nowhere to hang a machete.
-    if v < 7 && d.pro.worn.len() == 5 { d.pro.worn.push(EMPTY) }
+    // Once there was nowhere to hang a machete. Told by the length, not the version, so that it holds whichever change went out first.
+    if d.pro.worn.len() == 5 { d.pro.worn.push(EMPTY) }
     if !sound(d) { fail BadSave { why: "The save holds impossible things." } }
     s.pro = d.pro.clone()
     s.go_home()
