@@ -3,8 +3,6 @@
 ## Open
 | # | What | Severity | Notes |
 |---|---|---|---|
-| The job to find twelve things in one trip could be done with one tin, taken out of a crate and put back | Every move out of a container counted as a find, even from one square of the crate to another. Now putting a thing back takes the find away again, and a pile the dodo put down itself never counts |
-| Dying on the tenth shift of horde mode was written down as finishing it | The record held the furthest shift reached, and reaching the last one is not seeing it out. With an end it now holds the shifts finished. A ten already written down stays, because it cannot be told which it was |
 | 1 | No verification on Safari or an iPhone | High | Not a known fault, but nothing may be claimed until checked |
 | 3 | Difficulty untuned for people | Medium | Waiting on play reports |
 | 5 | Exit markers can sit under toasts on small screens | Low | |
@@ -12,6 +10,8 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| The job to find twelve things in one trip could be done with one tin, taken out of a crate and put back | Every move out of a container counted as a find, even from one square of the crate to another. Now putting a thing back takes the find away again, and a pile the dodo put down itself never counts |
+| Dying on the tenth shift of horde mode was written down as finishing it | The record held the furthest shift reached, and reaching the last one is not seeing it out. With an end it now holds the shifts finished. A ten already written down stays, because it cannot be told which it was |
 | From outside a building you could search a drawer on the other side of the wall or window (seen by Ivan) | The check for a wall in between passed over anything lower than 1.2 m, which is every window sill, and forgave the last 44 cm, so that a tall locker does not stand in its own way. That is more than a wall. Stations and locked doors were not checked at all. Now the line to the thing must not cross a wall, a window or a shut door, also for things on the ground, piles you add to and friends you help up. The route finder shared the check, and sent animals and robots to the wrong side of a wall |
 | In a storm the corners of a wide picture stayed nearly dry | Rain is made afresh in every picture, in a patch around what the camera shows. The patch still lay along the compass, and the lean of the camera was added to it as if it were, after the camera was turned. Both are now taken across and down the picture |
 | From the western cliffs of the highlands, the turned view showed an empty dark corner | It looks further out than the old one, past the last square of the valley floor. The outermost squares are now drawn far out. `tests/edge.cjs` stands all round both places and looks for it |
