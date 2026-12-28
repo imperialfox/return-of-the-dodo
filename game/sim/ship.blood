@@ -1,0 +1,72 @@
+/// The Second Clutch: what mending her takes, going back for the others, and what they do once they live here.
+/// Everything about her that is likely to change is in the tables below. The words are in game/app/story.blood.
+///
+/// A save holds nothing of its own for her. A part is fitted when the errand for it has been counted once, so parts,
+/// prices, names and rewards can all change without touching anybody's dodo. Only the order of the errands is fixed.
+namespace sim
+
+/// One makeshift part: the errand that counts it (its place in `errand_table`), and up to two things it takes.
+@derive(Copy)
+pub struct Repair { pub errand: u64, pub a: u32, pub an: u32, pub b: u32, pub bn: u32 }
+
+pub const REPAIRS: [Repair; 2] = [
+    Repair { errand: 11, a: 22, an: 6, b: 27, bn: 2 },
+    Repair { errand: 12, a: 26, an: 3, b: 25, bn: 4 },
+]
+pub const REPAIR_NAMES: [str; 2] = ["Patched hull", "Borrowed gearbox"]
+pub const R_HULL: u64 = 0
+pub const R_GEARS: u64 = 1
+
+/// The errand that counts the first launch.
+pub const E_HOP: u64 = 13
+
+/// What the hen puts in your pockets before every trip.
+pub const HEN_PACKS: u32 = M_BAND
+pub const HEN_PACKS_N: u32 = 1
+
+/// Has the first launch been made? The hen and her egg live in the Nest from then on.
+pub fn Profile.hopped(p: Profile) -> bool { p.errands[E_HOP].n > 0 }
+
+/// Was this part ever made?
+pub fn Profile.made(p: Profile, i: u64) -> bool { p.errands[REPAIRS[i].errand].n > 0 }
+
+/// Is it on the ship now? The gearbox does not survive the landing.
+pub fn Profile.fitted(p: Profile, i: u64) -> bool { p.made(i) && !(i == R_GEARS && p.hopped()) }
+
+pub fn Profile.ready_to_hop(p: Profile) -> bool { p.made(R_HULL) && p.made(R_GEARS) && !p.hopped() }
+
+pub fn Sim.can_fix(s: Sim, i: u64) -> bool {
+    let r = REPAIRS[i]
+    !s.pro.made(i) && s.owned(r.a) >= r.an && (r.b == 0 || s.owned(r.b) >= r.bn)
+}
+
+/// Make a part and fit it. It counts even if Madame Rale has not asked for it yet.
+pub fn Sim.fix(mut s: Sim, i: u64) -> bool {
+    if s.phase != .Base || !s.can_fix(i) { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    let r = REPAIRS[i]
+    s.spend(r.a, r.an)
+    if r.b != 0 { s.spend(r.b, r.bn) }
+    s.count_ship(r.errand)
+    s.emit(.Build, s.me.x, s.me.z, 1.0, 0.0)
+    true
+}
+
+/// Ring the bell and go: a few years back, and home with a hen and her egg.
+pub fn Sim.hop(mut s: Sim) -> bool {
+    if s.phase != .Base || !s.pro.ready_to_hop() { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    s.count_ship(E_HOP)
+    s.emit(.Bell, s.me.x, s.me.z, 0.0, 0.0)
+    true
+}
+
+priv fn Sim.count_ship(mut s: Sim, errand: u64) {
+    s.pro.errands[errand].n = 1
+    if s.pro.errands[errand].open { s.say("Errand ready: ${errand_table()[errand].name}") }
+    s.dirty = true
+}
+
+/// The last thing before going up the hatch: whoever lives here sees you off.
+pub fn Sim.see_off(mut s: Sim) {
+    if !s.pro.hopped() { return }
+    if bag_add(s.defs, mut s.pro.pack, item(HEN_PACKS, HEN_PACKS_N)).id == 0 { s.say("The hen has put a bandage in your pocket.") }
+}

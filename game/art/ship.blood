@@ -1,0 +1,211 @@
+/// The Second Clutch as she lies in the Nest, the parts that mend her, and the hen she fetched.
+/// The nose points along +x. The camera looks from +z, so what matters is on that side and on top.
+namespace art
+
+priv const ORANGE: u32 = 0xf07a1e
+priv const ORANGE2: u32 = 0xc85a16
+priv const SOOT: u32 = 0x2b2724
+priv const STEEL: u32 = 0x6d757a
+priv const TINNY: u32 = 0x9aa4a6
+priv const BRASSY: u32 = 0xd8a53a
+priv const ROPEY: u32 = 0xc3a068
+
+/// How far along the hull each rib stands, and how wide the hull is there.
+priv const RIBS: [(f32, f32); 5] = [(0.0, 0.72), (-0.42, 0.70), (-0.82, 0.62), (-1.18, 0.49), (-1.48, 0.33)]
+
+/// The hull's own frame: her long axis is y, and she lies nose down.
+priv fn hull_of(k: M) -> M { k.go(0.12, 0.66, 0.0).roll(-1.72) }
+
+/// What came through the roof: a sound nose, a bare tail, and some of the roof.
+pub fn Pen.wreck(mut p: Pen) {
+    let k = p.m
+    let r = sim.Rng.new(1598)
+    // Where she hit: scorched earth, broken beams and stones from the ceiling.
+    p.paint(SOOT, 1.0)
+    p.orb(k, 0.1, 0.0, 0.0, 1.9, 0.035, 1.15, 22)
+    for i in 0..16u32 {
+        let a = i.to_f32() * 2.4
+        let q = r.range(0.82, 1.08)
+        p.m = k.go(a.cos() * 1.9 * q, 0.04, a.sin() * 1.1 * q).yaw(a)
+        p.shade(0x8a8071, r.range(0.7, 1.15), 0.95)
+        let size = r.range(0.06, 0.17)
+        p.ball(size * 1.3, size * 0.8, size, 7, 0.4)
+    }
+    for q in [(-1.35f32, 0.95f32, 0.5f32), (1.2, 0.98, -0.35), (-0.2, -1.0, 0.15)] {
+        p.m = k.go(q.0, 0.09, q.1).yaw(q.2).roll(0.07)
+        p.shade(0x6b4a30, r.range(0.8, 1.1), 0.9)
+        p.slab(-0.55, -0.05, -0.06, 0.55, 0.06, 0.06, 0.02)
+    }
+    let h = hull_of(k)
+    // The nose, still orange where it was not on fire.
+    p.m = h
+    p.paint(ORANGE, 0.42)
+    p.lathe([(0.0, 0.0), (0.72, 0.0), (0.72, 0.0), (0.745, 0.16), (0.72, 0.46), (0.62, 0.82), (0.44, 1.14), (0.22, 1.36), (0.0, 1.43)], 28)
+    p.paint(0xf4ead2, 0.45)
+    p.lathe([(0.728, 0.52), (0.735, 0.55), (0.695, 0.64), (0.682, 0.66)], 28)
+    p.paint(SOOT, 0.9)
+    p.lathe([(0.0, -0.015), (0.725, -0.015), (0.725, -0.015), (0.75, 0.05), (0.75, 0.09)], 28)
+    // Scrapes down to the metal.
+    for i in 0..9u32 {
+        let a = r.range(1.0, 2.6)
+        let y = r.range(0.15, 0.95)
+        let w = 0.735 - y * y * 0.17
+        p.m = h.yaw(a).go(0.0, y, w)
+        p.paint(if i % 3 == 0 { SOOT } else { STEEL }, 0.6)
+        p.ball(r.range(0.03, 0.09), r.range(0.06, 0.16), 0.012, 8, 0.3)
+    }
+    // Ribs and long spars where the back of her used to be.
+    for q in RIBS {
+        p.m = h
+        p.paint(STEEL, 0.5)
+        p.lathe([(q.1 - 0.035, q.0 - 0.025), (q.1 + 0.012, q.0 - 0.025), (q.1 + 0.012, q.0 + 0.025), (q.1 - 0.035, q.0 + 0.025)], 24)
+    }
+    for i in 0..7u32 {
+        let t = i.to_f32() / 7.0 * sim.TAU + 0.2
+        p.m = h
+        p.paint(if i % 3 == 1 { ORANGE2 } else { STEEL }, 0.55)
+        let far: u64 = if i == 2 || i == 5 { 3 } else { 5 }
+        let path: Vec<(f32, f32, f32, f32)> = []
+        for j in 0..far { let q = RIBS[j]; path.push((t.cos() * q.1, q.0, t.sin() * q.1, 0.022)) }
+        p.limb(path, 6)
+    }
+    // Two seats and what is left of the wiring.
+    p.m = h.go(0.12, -0.55, 0.0)
+    p.paint(0x7a2f2a, 0.85)
+    p.ball(0.2, 0.26, 0.24, 12, 0.1)
+    p.paint(0x2f6f7c, 0.6)
+    p.limb([(0.1, 0.4, 0.2, 0.02), (-0.1, 0.1, 0.3, 0.018), (0.05, -0.3, 0.22, 0.02), (-0.2, -0.6, 0.1, 0.015)], 6)
+    // Tail cap and one fin of three.
+    p.m = h
+    p.paint(ORANGE2, 0.5)
+    p.lathe([(0.0, -1.78), (0.17, -1.76), (0.3, -1.6), (0.34, -1.46)], 18)
+    p.m = h.yaw(1.2).go(0.0, -1.5, 0.24)
+    p.paint(ORANGE, 0.5)
+    p.slab(-0.025, -0.24, 0.0, 0.025, 0.2, 0.5, 0.02)
+    p.m = k.go(-1.75, 0.03, 0.72).yaw(0.5).roll(1.45)
+    p.slab(-0.025, -0.24, 0.0, 0.025, 0.2, 0.5, 0.02)
+    // The window on top, cracked, and the brass plate on the side you can read.
+    p.m = h.yaw(-1.5707964).go(0.0, 0.36, 0.70).pitch(1.5)
+    p.paint(BRASSY, 0.3)
+    p.lathe([(0.0, 0.0), (0.27, 0.0), (0.29, 0.03), (0.26, 0.06), (0.22, 0.06)], 22)
+    p.paint(0x1f4b57, 0.08)
+    p.m = p.m.go(0.0, 0.045, 0.0)
+    p.ball(0.225, 0.05, 0.225, 18, 0.0)
+    p.paint(0xdff2f0, 0.4)
+    p.limb([(-0.15, 0.045, 0.02, 0.006), (0.0, 0.055, -0.04, 0.006), (0.12, 0.045, 0.08, 0.006)], 4)
+    p.m = h.go(0.0, 0.3, 0.738)
+    p.paint(BRASSY, 0.28)
+    p.slab(-0.12, -0.2, -0.01, 0.12, 0.2, 0.018, 0.012)
+    p.paint(0x5b4417, 0.7)
+    for i in 0..3u32 { p.slab(-0.06 + i.to_f32() * 0.05, -0.14, 0.012, -0.045 + i.to_f32() * 0.05, 0.14, 0.023, 0.002) }
+    // The bicycle bell, on its handlebar, upright and unharmed.
+    p.m = k.go(0.62, 1.32, 0.12)
+    p.paint(STEEL, 0.3)
+    p.limb([(-0.02, -0.12, 0.0, 0.02), (0.0, 0.0, 0.0, 0.02), (0.02, 0.04, 0.24, 0.018), (-0.08, 0.02, 0.34, 0.018)], 8)
+    p.limb([(0.0, 0.0, 0.0, 0.02), (0.02, 0.04, -0.24, 0.018), (-0.08, 0.02, -0.34, 0.018)], 8)
+    p.m = p.m.go(0.0, 0.04, 0.0)
+    p.paint(BRASSY, 0.15)
+    p.lathe([(0.0, 0.0), (0.095, 0.0), (0.1, 0.012), (0.085, 0.055), (0.045, 0.085), (0.0, 0.092)], 18)
+    p.m = k
+}
+
+/// The patched hull: whatever tin there was, laid over the ribs and tied on.
+pub fn Pen.ship_tin(mut p: Pen) {
+    let h = hull_of(p.m)
+    let r = sim.Rng.new(22)
+    for j in 0..4u64 {
+        let a = RIBS[j]
+        let b = RIBS[j + 1]
+        let round = 9u32
+        for i in 0..round {
+            // Around the axis, all but the side she lies on.
+            let t = (i.to_f32() + (j % 2).to_f32() * 0.5) / round.to_f32() * sim.TAU
+            let w = (a.1 + b.1) * 0.5 + 0.035 + r.range(0.0, 0.02)
+            let wide = w * sim.TAU / round.to_f32() * 0.56
+            let lean = (a.1 - b.1) / (a.0 - b.0)
+            p.m = h.yaw(t).go(0.0, (a.0 + b.0) * 0.5, w).pitch(lean).roll(r.range(-0.09, 0.09))
+            let c = i.to_u64() + j * 4
+            p.shade([TINNY, 0xa9673f, 0x7f8f92, 0x5f8f86, 0xb98a5a][c % 5], r.range(0.82, 1.12), 0.55)
+            p.slab(0.0 - wide, (b.0 - a.0) * 0.56, -0.012, wide, (a.0 - b.0) * 0.56, 0.012, 0.006)
+            // Rivets, of a sort.
+            p.paint(SOOT, 0.6)
+            for s in [-1.0f32, 1.0] { let keep = p.m; p.m = keep.go(s * wide * 0.8, (a.0 - b.0) * 0.4, 0.014); p.ball(0.017, 0.017, 0.012, 5, 0.0); p.m = keep }
+        }
+    }
+    // Two turns of rope, because rivets are an opinion.
+    p.m = h
+    p.paint(ROPEY, 0.95)
+    for q in [(-0.3f32, 0.755f32), (-0.36, 0.75), (-1.0, 0.62), (-1.06, 0.60)] { p.lathe([(q.1 - 0.02, q.0 - 0.025), (q.1 + 0.02, q.0 - 0.012), (q.1 + 0.02, q.0 + 0.012), (q.1 - 0.02, q.0 + 0.025)], 24) }
+}
+
+priv fn Pen.ship_gear(mut p: Pen, r: f32, teeth: u32, hex: u32) {
+    let k = p.m
+    p.paint(hex, 0.3)
+    p.tube(r, r, 0.07, 26)
+    for i in 0..teeth { p.m = k.yaw(i.to_f32() / teeth.to_f32() * sim.TAU); p.slab(-0.03, 0.005, r - 0.02, 0.03, 0.065, r + 0.055, 0.008) }
+    p.m = k.go(0.0, 0.065, 0.0)
+    p.paint(SOOT, 0.7)
+    for i in 0..5u32 { let a = i.to_f32() * 1.2566; p.m = k.go(a.cos() * r * 0.6, 0.066, a.sin() * r * 0.6); p.tube(r * 0.17, r * 0.17, 0.008, 10) }
+    p.m = k.go(0.0, 0.07, 0.0)
+    p.paint(STEEL, 0.4)
+    p.tube(r * 0.22, r * 0.18, 0.05, 12)
+    p.m = k
+}
+
+/// The borrowed gearbox, bolted to the side she shows the room.
+pub fn Pen.ship_gears(mut p: Pen) {
+    let k = p.m.go(-0.62, 0.0, 0.92)
+    p.m = k
+    p.paint(0x3f474c, 0.6)
+    p.slab(-0.42, 0.0, -0.2, 0.42, 0.5, 0.16, 0.03)
+    p.paint(0x6b4a30, 0.9)
+    p.slab(-0.5, 0.0, -0.24, 0.5, 0.08, 0.22, 0.02)
+    p.paint(BRASSY, 0.3)
+    p.limb([(0.36, 0.42, -0.05, 0.045), (0.5, 0.66, -0.1, 0.045), (0.46, 0.9, -0.24, 0.045)], 8)
+    // Tilted up a little, so that they can be seen from above.
+    p.m = k.go(-0.18, 0.44, 0.13).pitch(1.05)
+    p.ship_gear(0.27, 14, BRASSY)
+    p.m = k.go(0.22, 0.36, 0.17).pitch(1.05)
+    p.ship_gear(0.17, 10, 0xb5764a)
+    p.m = k
+}
+
+/// The hen, sitting, with her egg beside her. A plainer dodo than the hero, and less impressed.
+pub fn Pen.hen(mut p: Pen) {
+    let k = p.m
+    let brown: u32 = 0x8a7258
+    p.paint(brown, 0.92)
+    p.orb(k, 0.0, 0.32, -0.04, 0.33, 0.27, 0.4, 16)
+    p.m = k.go(0.0, 0.32, -0.04)
+    p.plume(0.335, 0.275, 0.405, 230, 0.13, 0x65513e, 0xc4ab88, -0.35, 0.98, 71)
+    // Tail tuft.
+    for i in 0..7u32 {
+        p.m = k.go((i.to_f32() - 3.0) * 0.035, 0.44, -0.4).yaw(sim.PI + (i.to_f32() - 3.0) * 0.16).pitch(0.5)
+        p.paint(if i % 2 == 0 { 0xe9dfc8 } else { 0xcdbd9c }, 0.95)
+        p.blade(0.07, 0.24, 0.5, 3)
+    }
+    p.m = k
+    p.paint(brown, 0.92)
+    p.limb([(0.0, 0.42, 0.2, 0.17), (0.0, 0.58, 0.3, 0.115), (0.0, 0.72, 0.3, 0.12)], 12)
+    p.paint(0x9b8367, 0.92)
+    p.orb(k, 0.0, 0.8, 0.32, 0.155, 0.15, 0.17, 14)
+    p.paint(0xe9dfc8, 0.9)
+    p.orb(k, 0.0, 0.78, 0.42, 0.12, 0.115, 0.09, 12)
+    p.paint(0xe0a83c, 0.45)
+    p.limb([(0.0, 0.8, 0.46, 0.085), (0.0, 0.8, 0.6, 0.07), (0.0, 0.77, 0.7, 0.066), (0.0, 0.69, 0.74, 0.02)], 10)
+    for s in [-1.0f32, 1.0] { p.eye(k, s * 0.1, 0.86, 0.43, 0.036, 0x6a4a24, 0x9b8367) }
+    // A headscarf, and a roll of bandage on the go.
+    p.paint(0xc4453a, 0.95)
+    p.m = k.go(0.0, 0.87, 0.26).pitch(-0.25)
+    p.ball(0.165, 0.115, 0.165, 14, 0.05)
+    p.m = k.go(0.0, 0.7, 0.13).pitch(2.5)
+    p.blade(0.12, 0.18, 0.1, 3)
+    p.m = k.go(0.3, 0.1, 0.36).roll(1.4)
+    p.paint(0xf4ead2, 0.95)
+    p.tube(0.075, 0.075, 0.12, 14)
+    // The egg.
+    p.paint(0xf6ecd6, 0.5)
+    p.m = k.go(-0.36, 0.2, 0.3).roll(0.3)
+    p.ball(0.135, 0.18, 0.135, 18, 0.0)
+    p.m = k
+}

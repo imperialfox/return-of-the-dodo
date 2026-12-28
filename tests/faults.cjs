@@ -153,7 +153,7 @@ const cases = {
   async 'the keyboard in another page'() {
     // The playable page shows the game in a frame. Keys go to the page outside until the game is clicked.
     const http = require('http'), { chromium } = require('playwright');
-    const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<body style="margin:0"><textarea style="display:block;height:40px"></textarea><iframe src="http://127.0.0.1:8099/dist/index.html?still&seed=5" sandbox="allow-scripts allow-same-origin" style="width:1200px;height:600px;border:0"></iframe>'); });
+    const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<body style="margin:0"><textarea style="display:block;height:40px"></textarea><iframe src="http://127.0.0.1:8099/dist/index.html?still&brief&seed=5" sandbox="allow-scripts allow-same-origin" style="width:1200px;height:600px;border:0"></iframe>'); });
     await new Promise((r) => srv.listen(0, r));
     const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage(), errors = [];
     await page.goto(`http://localhost:${srv.address().port}/`);

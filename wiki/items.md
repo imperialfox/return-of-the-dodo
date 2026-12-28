@@ -47,12 +47,12 @@ Hold Throw to aim, then let go. You can throw up to 12 metres, over anything low
 <!-- table: materials -->
 | Material | About it | Used for | Weight | Price |
 |---|---|---|---|---|
-| Scrap tin | The island is mostly held together with this. | Shells, Light rounds, hard, Roof-tin cuirass, Heavy rounds, hard, Short answer, Biscuit tin, Company plate, a better workbench, a better stash | 0.6 kg | 18 |
+| Scrap tin | The island is mostly held together with this. | Shells, Light rounds, hard, Roof-tin cuirass, Heavy rounds, hard, Short answer, Biscuit tin, Company plate, a better workbench, a better stash, the ship | 0.6 kg | 18 |
 | Sacking | Cloth, more or less. | Bandage, Gunny satchel, Estate rucksack, Chilli jar, Burning question, Corn cob, Company plate, a better nest | 0.2 kg | 12 |
 | Black powder | Keep away from the rum. | Light rounds, Shells, Heavy rounds, Light rounds, hard, Heavy rounds, hard, Short answer | 0.3 kg | 30 |
-| Brass | Spent cases and doorknobs. | Light rounds, Heavy rounds, Light rounds, hard, Heavy rounds, hard, Chilli jar, a better workbench | 0.4 kg | 22 |
-| Mill gear | A toothed wheel from the old crusher. | Biscuit tin, Company plate, a better workbench, a better stash | 1.6 kg | 75 |
-| Rope | Good for tying, climbing and metaphors. | Gunny satchel, Roof-tin cuirass, Estate rucksack, Corn cob, a better stash, a better nest | 0.5 kg | 20 |
+| Brass | Spent cases and doorknobs. | Light rounds, Heavy rounds, Light rounds, hard, Heavy rounds, hard, Chilli jar, a better workbench, the ship | 0.4 kg | 22 |
+| Mill gear | A toothed wheel from the old crusher. | Biscuit tin, Company plate, a better workbench, a better stash, the ship | 1.6 kg | 75 |
+| Rope | Good for tying, climbing and metaphors. | Gunny satchel, Roof-tin cuirass, Estate rucksack, Corn cob, a better stash, a better nest, the ship | 0.5 kg | 20 |
 <!-- end -->
 
 ## Valuables

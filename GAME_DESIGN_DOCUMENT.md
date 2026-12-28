@@ -56,7 +56,7 @@ The Tracker, a mongoose, needs no sight of a dodo. Every step leaves a mark for 
 They patrol, notice, investigate sounds, call others, search where they last saw you and then give up. Wounded ones break for cover. Below 40 % health with no colleague fighting beside them, clerks and macaques run three times in four and auditors half the time, dropping their change under a small white flag. They make for the nearest colleagues who have not joined in and bring them back; with nobody to run to, they hide, and in time go back to work. Catch one from behind and a peck is as good as on anyone unaware. Corner one and it fights. Bailiffs and the Factor never run. They do not know where you are unless they saw or heard you.
 
 ## Growing
-Four things to improve twice each (workbench, stash, gizzard, nest), fifteen recipes, twenty-one goods that open up as you escape, eleven errands ending at five escapes. A dodo with nothing is given a pistol once.
+Four things to improve twice each (workbench, stash, gizzard, nest), fifteen recipes, twenty-one goods that open up as you escape, fourteen errands. The main goal is the ship: mend the Second Clutch and go back for the other dodos, a few at a time. Built so far is the first of her launches, on a patched hull and a borrowed gearbox, which brings home a hen who packs a bandage for every trip (`game/sim/ship.blood`; the words are in `game/app/story.blood`). A dodo with nothing is given a pistol once.
 
 ## Difficulty
 Chosen at the hatch each trip. Gentle: enemies do 0.6 of the damage, have 0.8 of the health, notice more slowly and clerks throw nothing; exits are marked. Fair. Harsh: 1.3 of the damage, 1.15 of the health, quicker and steadier enemies.

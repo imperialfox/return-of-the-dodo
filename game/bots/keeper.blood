@@ -90,6 +90,8 @@ pub fn ready(mut s: sim.Sim) {
         let u = sim.UPGRADES[i]
         if s.pro.levels[u.what.to_u64()] + 1 == u.to && s.can_build(u) && s.pro.cash >= u.cash + 200 { let _ = s.build(i) }
     }
+    for i in 0..sim.REPAIRS.len() { if s.can_fix(i) { let _ = s.fix(i) } }
+    if s.pro.ready_to_hop() { let _ = s.hop() }
     for i in 0..s.pro.errands.len() { let _ = try_claim(mut s, i) }
     // Bandages and rounds from the bench before the shop.
     for i in 0..sim.RECIPES.len() {

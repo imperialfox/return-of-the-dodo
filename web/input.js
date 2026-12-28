@@ -4,12 +4,12 @@ for (let i = 0; i < 26; i++) KEYS['Key' + String.fromCharCode(65 + i)] = i;
 for (let i = 0; i < 10; i++) KEYS['Digit' + i] = 26 + i;
 // Still heard while Ctrl is held, because Ctrl creeps. Other Ctrl shortcuts stay the browser's.
 const WALK = new Set([0, 3, 18, 22, 36, 40, 42, 43, 44, 45]);
-export const FLOATS = 16 + 10 * 4 + 6, WORDS = 12; // the last six are the live readout's, filled in by main.js
+export const FLOATS = 16 + 10 * 4 + 6 + 1, WORDS = 12; // six for the live readout, filled in by main.js, then the pinch
 
 export class Input {
   constructor(canvas, wake, field) {
     this.held = [0, 0]; this.hits = [0, 0]; this.mouse = 0; this.clicks = 0; this.moved = false;
-    this.mx = -99; this.my = -99; this.wheel = 0; this.roll = 0; this.touches = new Map(); this.f = new Float32Array(FLOATS); this.w = new Uint32Array(WORDS); this.seen = new Map(); this.slot = -1; this.pad = null;
+    this.mx = -99; this.my = -99; this.wheel = 0; this.roll = 0; this.pinch = 0; this.touches = new Map(); this.f = new Float32Array(FLOATS); this.w = new Uint32Array(WORDS); this.seen = new Map(); this.slot = -1; this.pad = null;
     const on = (t, n, f, o) => t.addEventListener(n, f, o);
     on(window, 'keydown', (e) => {
       wake();
@@ -35,7 +35,8 @@ export class Input {
     on(canvas, 'mousedown', (e) => { this.thumbs = false; wake(); point(e); e.preventDefault(); this.listen(field); const b = [1, 4, 2][e.button] || 0; this.mouse |= b; this.clicks |= b; this.moved = true; });
     on(window, 'mouseup', (e) => { point(e); this.mouse &= ~([1, 4, 2][e.button] || 0); wake(); });
     on(canvas, 'contextmenu', (e) => e.preventDefault());
-    on(canvas, 'wheel', (e) => { e.preventDefault(); this.wheel += Math.sign(e.deltaY); this.roll += e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1); }, { passive: false });
+    // A pinch on a trackpad arrives as a wheel with Ctrl, which nobody is holding. Left alone it would zoom the whole page.
+    on(canvas, 'wheel', (e) => { e.preventDefault(); if (e.ctrlKey && !(this.held[1] >>> 9 & 1)) { this.pinch += e.deltaY; return; } this.wheel += Math.sign(e.deltaY); this.roll += e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1); }, { passive: false });
     const touch = (e) => {
       this.thumbs = true;
       if (e.type === 'touchstart') field?.blur();
@@ -49,6 +50,10 @@ export class Input {
     };
     for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) on(canvas, n, touch, { passive: false });
     for (const n of ['gesturestart', 'dblclick', 'selectstart']) on(document, n, (e) => { if (e.target !== field) e.preventDefault(); });
+    // Safari tells of a pinch in its own way. On a phone the fingers themselves are reported, so there it is ignored.
+    let size = 1;
+    on(document, 'gesturestart', () => { size = 1; });
+    on(document, 'gesturechange', (e) => { e.preventDefault(); if (!this.touches.size && e.scale > 0) this.pinch -= Math.log(e.scale / size) * 100; size = e.scale || 1; });
     if (field) on(field, 'touchstart', () => { this.thumbs = true; wake(); }, { passive: true });
     on(window, 'blur', () => this.release());
   }
@@ -85,7 +90,7 @@ export class Input {
       pad.buttons.forEach((q, i) => { if (q.pressed && i < 17 && i !== 6 && i !== 7) b |= 1 << i; });
       w[6] = b;
     }
-    f[15] = this.roll;
+    f[15] = this.roll; f[FLOATS - 1] = this.pinch;
     // The controller in use has gone to sleep or lost its link: stop the raid, as when the page is hidden, until its player is back.
     const dropped = this.pad && !pad && inuse;
     this.pad = pad || null;
@@ -100,7 +105,7 @@ export class Input {
     }
     w[7] = n;
     w[8] = (this.moved && !n ? 1 : 0) | (hidden || dropped ? 2 : 0) | (taped ? 4 : 0) | (scored ? 8 : 0) | (this.linked ? 16 : 0);
-    this.hits = [0, 0]; this.clicks = 0; this.moved = false; this.wheel = 0; this.roll = 0;
+    this.hits = [0, 0]; this.clicks = 0; this.moved = false; this.wheel = 0; this.roll = 0; this.pinch = 0;
   }
 
   buzz(ms) {
