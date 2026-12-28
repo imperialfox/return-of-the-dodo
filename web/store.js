@@ -76,10 +76,10 @@ export class Store {
   }
 }
 
-export async function download(text) {
+export async function download(text, name = 'dodo') {
   const a = document.createElement('a'), d = new Date();
   a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-  a.download = `dodo-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.txt`;
+  a.download = `${name}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.txt`;
   // Hosted as a Claude artifact, the frame refuses ordinary downloads and offers its own.
   if (window.claude?.use) {
     const files = await window.claude.use('downloads');
@@ -93,7 +93,7 @@ export function pickFile() {
   return new Promise((done) => {
     const i = document.createElement('input');
     i.type = 'file'; i.accept = '.txt,text/plain'; i.style.display = 'none';
-    i.onchange = async () => { const f = i.files[0]; i.remove(); done(f && f.size < 4e6 ? await f.text() : f ? '' : null); };
+    i.onchange = async () => { const f = i.files[0]; i.remove(); done(f && f.size < 3e7 ? await f.text() : f ? '' : null); };
     i.oncancel = () => { i.remove(); done(null); };
     document.body.append(i); i.click();
   });

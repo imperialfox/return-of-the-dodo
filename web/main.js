@@ -5,16 +5,18 @@ import { makeFont } from './font.js';
 import { Input, FLOATS, WORDS } from './input.js';
 import { Sound } from './audio.js';
 import { Post } from './post.js';
+import { Wire } from './wire.js';
 import { Gauge } from './gauge.js';
 import { Tape, Meter } from './tape.js';
+import { Shelf } from './shelf.js';
 import { Store, download, pickFile } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game'), probe = $('safe');
 const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
-const WIKI = 16, WRONG = 18; // the screens with a text box
-const ASKS = { [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'] };
+const WIKI = 16, WRONG = 18, SHELF = 19; // the screens with a text box
+const ASKS = { [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
@@ -40,7 +42,7 @@ class Host {
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
     this.reach();
-    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.fast = this.quick > 7; this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
+    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.fast = this.quick > 7; this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
   }
@@ -65,16 +67,20 @@ class Host {
   /** Can other players be reached from this page? Only then does the game offer it. */
   async reach() {
     const room = await window.claude?.use?.('room').catch(() => null);
-    if (!room) return;
+    const relay = window.dodoRelay ?? document.querySelector('meta[name=relay]')?.content;
+    if (!room && !relay) return;
     const build = await this.g.build;
-    this.post = new Post(room, { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), show: (l) => this.give(3, JSON.stringify(l)), begin: (seed, home, crew) => this.g.setOut(seed, home, crew) }, build);
+    const host = { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), show: (l) => this.give(3, JSON.stringify(l)), begin: (...a) => this.g.setOut(...a) };
+    this.post = room ? new Post(room, host, build) : new Wire(relay, host, build);
     this.input.linked = true;
+    this.post.find?.();
+    if (this.post.invited && this.say(15)) this.post.open();
   }
 
   watch() {
     // A module that has trapped may hold half a change, so it is never asked to save again.
     const leave = () => { if (this.ready && !this.g.broken) { this.input.release(); this.frame(0.001, true); } };
-    document.addEventListener('visibilitychange', () => { this.note(() => { this.gauge.rest(); if (document.hidden) this.gauge.save(); }); if (document.hidden) leave(); else this.last = performance.now(); });
+    document.addEventListener('visibilitychange', () => { this.note(() => { this.gauge.rest(); if (document.hidden) this.gauge.save(); }); if (document.hidden) this.shelf?.rest(); if (document.hidden) leave(); else this.last = performance.now(); });
     window.addEventListener('pagehide', leave);
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     canvas.addEventListener('webglcontextrestored', async () => { this.r = new Renderer(canvas); await this.dressUp(() => {}); this.note(() => { this.gauge.fresh(); this.gauge.rest(); }); this.lost = false; });
@@ -87,7 +93,7 @@ class Host {
     return this.g.guard(() => this.g.x.dodo_read(this.g.h, what, b.ptr, d.length)) === 1;
   }
   take(what) { this.g.guard(() => this.g.x.dodo_write(this.g.h, what)); const t = this.g.bytes('out', 0); return decode.decode(t.data.slice(0, t.n)); }
-  say(n) { this.g.guard(() => this.g.x.dodo_say(this.g.h, n)); }
+  say(n) { return this.g.guard(() => this.g.x.dodo_say(this.g.h, n)) === 1; }
 
   async restore() {
     const set = await this.store.get('settings').catch(() => null);
@@ -114,6 +120,9 @@ class Host {
     if (asks & 128) this.post?.go();
     if (asks & 256) this.post?.close();
     if (asks & 512) { const ok = await this.tape?.wrong(JSON.parse(this.take(7))); this.say(ok ? 6 : 7); }
+    if (asks & 1024) this.shelf.tell();
+    if (asks & 2048) await this.shelf.obey(JSON.parse(this.take(9)));
+    if (asks & 4096) navigator.clipboard?.writeText(this.post.link()).catch(() => {});
     if (asks & 32) { this.rung = this.stuck = this.before = this.fell = 0; this.times = []; this.settled = false; this.fast = this.quick > 7; }
   }
 
@@ -150,17 +159,19 @@ class Host {
     const g = this.g, w = innerWidth, h = innerHeight, s = getComputedStyle(probe);
     this.input.read(w, h, [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat), hidden, !!this.sound.tapes, !!this.sound.tunes?.list, this.state?.[3] === 1);
     const f = g.buf('in', FLOATS, Float32Array), k = g.buf('wd', WORDS, Uint32Array);
-    const far = this.post?.delay?.();
-    this.input.f.set([...this.meter.show, far ?? -1, document.hasFocus() ? 1 : 0], 56);
+    // It jumps with every message, so show it evened out over about a second.
+    const now = this.post?.delay?.(); this.far = now == null ? null : this.far == null ? now : this.far + (now - this.far) * Math.min(1, dt * 2);
+    this.input.f.set([...this.meter.show, this.far ?? -1, document.hasFocus() ? 1 : 0, this.post?.rough?.kind || 0], 56);
     if (this.tape?.can) this.input.w[8] |= 32;
     f.view.set(this.input.f); k.view.set(this.input.w);
-    g.guard(() => g.x.dodo_frame(g.h, dt, f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 11).data; this.state = Array.from(st.subarray(0, 11));
+    g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
+    const st = g.words('state', 2, 13).data; this.state = Array.from(st.subarray(0, 13));
     this.r.map = this.r.maps[st[9]] || this.r.maps[0];
+    if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
     if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }
     this.tell(() => this.tape.frame());
-    if (st[0] === WIKI || st[0] === WRONG || this.asking) this.lend(dev);
+    if (st[0] === WIKI || st[0] === WRONG || st[0] === SHELF || this.asking) this.lend(dev);
     if (!hidden) {
       this.input.buzz(buzz);
       document.body.dataset.device = dev;
@@ -186,12 +197,16 @@ class Host {
     if (at !== this.at) { this.at = at; q.style.cssText = at; }
   }
 
-  /** Watch a recording: stretches of `{ still, words }`, the words as Uint32Array. */
+  /** Watch a recording: stretches of `{ still, words }`, the words as Uint32Array. After the first a still may be null; those that are there can be jumped to. */
   replay(raid) {
     if (!raid.length || !this.give(4, raid[0].still)) return false;
-    const all = raid.flatMap((p) => [0xFFFFFFFF, ...p.words]), b = this.g.buf('watch', all.length, Uint32Array);
-    b.view.set(all);
-    return this.g.guard(() => this.g.x.dodo_watch(this.g.h, b.ptr, all.length)) === 1;
+    raid.forEach((p, i) => {
+      if (i && p.still) this.give(6, p.still);
+      const b = this.g.buf('watch', p.words.length + 1, Uint32Array);
+      b.view[0] = 0xFFFFFFFF; b.view.set(p.words, 1); // no tick begins with this: a new stretch does
+      this.g.guard(() => this.g.x.dodo_watch(this.g.h, b.ptr, p.words.length + 1));
+    });
+    return true;
   }
 
   draw(w, h, quality) {

@@ -21,3 +21,55 @@ exports.open = async (opts = {}) => {
   const key = async (k, n = 2) => { await page.keyboard.down(k); await step(1); await page.keyboard.up(k); await step(n); };
   return { browser, ctx, page, errors, step, shot, tap, click, key };
 };
+
+/** A page with a database like the real one. `mode`: owner, guest (every write refused) or none. Kept in localStorage, so it outlives a reload. */
+exports.fake = (mode) => {
+  if (mode === 'none') return;
+  const all = () => JSON.parse(localStorage.getItem('db') || '{}'), put = (d) => localStorage.setItem('db', JSON.stringify(d));
+  const doc = (p) => ({ set: async (v) => { window.writes = (window.writes || 0) + 1; if (mode === 'guest') throw Object.assign(new Error('no'), { code: 'invalid_argument' }); if (window.offline) throw Object.assign(new Error('away'), { code: 'unavailable' }); const t = JSON.stringify(v); if (t.length > 262144) throw new Error('too large'); put({ ...all(), [p]: JSON.parse(t) }); }, delete: async () => { const d = all(); delete d[p]; put(d); } });
+  const list = (c) => Object.entries(all()).filter(([p]) => p.startsWith(c + '/')).map(([p, v]) => ({ id: p.split('/')[1], data: () => v })).sort((a, b) => (a.data().at < b.data().at ? 1 : -1));
+  const db = { doc, collection: (c) => ({ orderBy: () => ({ limit: (n) => ({ get: async () => ({ docs: list(c).slice(0, n) }) }) }) }) };
+  window.claude = { use: async (n) => (n === 'db' ? db : null) };
+};
+
+
+/** Press a control by its number, the way this device would. */
+exports.hands = (g, how) => {
+  const touch = how === 'touch', pad = how === 'pad';
+  const controls = () => g.page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 2048), d = v.data, c = {}; for (let i = 1; i < v.n; i += 5) c[d[i]] = Array.from(d.slice(i + 1, i + 5)); return { focus: d[0], c }; });
+  const mid = (q) => [q[0] + q[2] / 2, q[1] + q[3] / 2];
+  const press = async (i, n = 2) => { const set = (b) => g.page.evaluate((b) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b === i, value: b === i ? 1 : 0 })) }]; }, b); await set(i); await g.step(2); await set(-1); await g.step(n); };
+  const hit = async (id) => {
+    if (!pad) { const q = (await controls()).c[id]; if (!q) throw new Error(`no control ${id} on ${await g.page.evaluate(() => dodo.state)}`); return touch ? g.tap(...mid(q)) : g.click(...mid(q)); }
+    for (let k = 0; k < 60; k++) {
+      const { focus, c } = await controls(); if (!c[id]) throw new Error(`no control ${id}`);
+      if (focus === id) return press(0);
+      const b = mid(c[id]), a = c[focus] ? mid(c[focus]) : [0, 0], dx = b[0] - a[0], dy = b[1] - a[1];
+      await press(Math.abs(dy) < 12 || k % 5 === 4 && Math.abs(dx) > 12 ? (dx > 0 ? 15 : 14) : dy > 0 ? 13 : 12, 1);
+    }
+    throw new Error(`could not steer to control ${id}`);
+  };
+  const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; };
+  // Out on the island from a save, moving and shooting for longer than one stretch of the recording.
+  const raid = require('fs').readFileSync(require('path').join(__dirname, 'data', 'save_v3_raid.txt'), 'utf8').trim(), body = raid.slice(raid.indexOf('{')).replace(/("me":\{[^}]*"hp":)[\d.]+/, '$199999');
+  const tough = `DODO 3 ${sum(body)} ${body}`; // hard to kill, so that a long romp among the staff ends when the test says
+  const setOut = async (x = -20, z = 20) => {
+    await g.step(5); if (pad) await press(0); if (touch) await g.tap(5, 5);
+    if (!await g.page.evaluate((t) => dodo.give(0, t), tough)) throw new Error('the save was refused'); await g.step(3);
+    for (let i = 0; i < 6 && (await g.page.evaluate(() => dodo.state))[0] !== 0; i++) { const { c } = await controls(); await hit(c[900] ? 900 : 600); await g.step(3); }
+    await g.page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, 60), [x, z]); await g.step(1);
+  };
+  /** Push a direction and fire now and then, as this device would. */
+  const romp = async (n) => {
+    for (let k = 0; k < n; k++) {
+      if (pad) await g.page.evaluate((k) => { navigator.getGamepads = () => [{ connected: true, axes: [Math.sin(k), Math.cos(k), Math.cos(k * 2), Math.sin(k * 2)], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 7 && k % 3 === 0, value: i === 7 && k % 3 === 0 ? 1 : 0 })) }]; }, k);
+      else if (touch) await g.page.evaluate((k) => { const c = document.querySelector('canvas'), f = (id, x, y) => new Touch({ identifier: id, target: c, clientX: x, clientY: y }), go = (n, l) => c.dispatchEvent(new TouchEvent(n, { changedTouches: l, touches: l, bubbles: true, cancelable: true })); if (!k) go('touchstart', [f(901, 120, 300), f(902, 700, 250)]); go('touchmove', [f(901, 120 + 50 * Math.sin(k), 300 + 50 * Math.cos(k)), f(902, 700 + 55 * Math.cos(k), 250 + 55 * Math.sin(k))]); }, k);
+      else { const key = 'wdsa'[k % 4]; await g.page.mouse.move(640 + 260 * Math.sin(k), 360 + 200 * Math.cos(k)); await g.page.keyboard.down(key); if (k % 3 === 0) { await g.page.mouse.down(); await g.step(12); await g.page.mouse.up(); } await g.step(13); await g.page.keyboard.up(key); }
+      if (pad || touch) await g.step(25);
+    }
+    if (pad) await g.page.evaluate(() => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }]; }); // put down, not unplugged: that would pause the game
+    if (touch) await g.page.evaluate(() => { const c = document.querySelector('canvas'), l = [901, 902].map((i) => new Touch({ identifier: i, target: c, clientX: 5, clientY: 300 })); c.dispatchEvent(new TouchEvent('touchend', { changedTouches: l, touches: [], bubbles: true, cancelable: true })); });
+    await g.step(2);
+  };
+  return { controls, press, hit, setOut, romp };
+};

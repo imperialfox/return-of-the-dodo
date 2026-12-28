@@ -4,14 +4,30 @@ namespace app
 /// What a player can go by. Nobody has to type, and nobody's real name leaves the machine.
 pub const HANDLES: [str; 12] = ["Raphus", "Cucullatus", "Walghvogel", "Solitaire", "Dronte", "Pezophaps", "Doudo", "Griff", "Hooded Swan", "Big Pigeon", "Lord Waddle", "Late Edition"]
 
+/// How bad a connection can pretend to be, on this machine only.
+priv const ROUGHS: [str; 4] = ["as it is", "slow, on purpose", "bad Wi-Fi, on purpose", "dropping out, on purpose"]
+
 @derive(std.Json)
 pub struct Waiting { pub name: str }
 
-/// Who is here, as the host sees it. `state`: 0 connecting, 1 connected, 2 no connection, 3 a different version of the game is here too, 4 no room for this player, whose `me` is then 9.
+/// Who is here, as the host sees it. `state`: 0 connecting, 1 connected, 2 no connection, 3 a different version of the game is here too, 4 the others are out already, 5 no room for this player, whose `me` is then 9.
+/// `code` is what the invitation ends in, or empty where players find each other without one.
 @derive(std.Json)
-pub struct Lobby { pub state: u32, pub me: u32, pub seats: Vec<Waiting> }
+pub struct Lobby { pub state: u32, pub me: u32, pub code: str, pub seats: Vec<Waiting> }
 
-pub fn empty_lobby() -> Lobby { Lobby { state: 0, me: 0, seats: [] } }
+pub fn empty_lobby() -> Lobby { Lobby { state: 0, me: 0, code: "", seats: [] } }
+
+/// Two may pick the same name. The later one gets a number.
+pub fn told_apart(names: [str]) -> Vec<str> {
+    let marks: [str; 4] = ["", " II", " III", " IV"]
+    let out: Vec<str> = []
+    for i in 0..names.len() {
+        let same: u64 = 0
+        for k in 0..i { if names[k] == names[i] { same += 1 } }
+        out.push("${names[i]}${marks[if same < 4 { same } else { 3 }]}")
+    }
+    move out
+}
 
 pub fn App.find_crew(mut a: App, back: Screen) {
     if a.sim.phase != .Base || a.kept.len() > 0 { a.toasts.push(Toast { text: "Finish the trip you are on first.", t: 0.0 }); return }
@@ -25,20 +41,30 @@ pub fn App.crew_panel(mut a: App) {
     let small = a.ui.small
     let b = a.sheet("Play together", 620.0, 470.0, false)
     let size: f32 = if small { 15.0 } else { 18.0 }
+    let picked: Vec<str> = []
+    for q in a.lobby.seats { picked.push(q.name.clone()) }
+    let names = told_apart(picked)
     let n = a.lobby.seats.len()
-    let say = if a.lobby.state == 0 { "Connecting." } else if a.lobby.state == 2 { "No connection. Close this and try again." } else if a.lobby.state == 3 { "Somebody has another version of the game open. Reload it on both sides." } else if a.lobby.state == 4 { "Only two can go together for now. Wait here and you can join the next trip." } else if n < 2 { "Nobody else yet. They need this same page open, and this panel." } else { "Everyone brings the dodo they have, and keeps what they carry out." }
+    let say = if a.lobby.state == 0 { "Connecting." } else if a.lobby.state == 2 { "No connection. Close this and try again." } else if a.lobby.state == 3 { "Somebody has another version of the game open. Reload it on both sides." } else if a.lobby.state == 4 { "The others are out already. You can go with them next time." } else if a.lobby.state == 5 { if a.lobby.code.len() > 0 { "This party is full. Four is a crowd for a dodo." } else { "Only two can go together here. Wait and you can join the next trip." } } else if n < 2 && a.lobby.code.len() > 0 { "Nobody else yet. Send up to three friends the link, and wait for them here." } else if n < 2 { "Nobody else yet. They need this same page open, and this panel." } else { "Everyone brings the dodo they have, and keeps what they carry out." }
     let y = b.y + 4.0 + a.ui.para(BODY, size, b.x, b.y + 10.0, b.w, say, CREAM, 0.95) + 14.0
     let rh: f32 = if small { 38.0 } else { 52.0 }
     for i in 0..n {
         let r = rect(b.x, y + i.to_f32() * (rh + 6.0), b.w, rh)
         a.ui.frame(r, INK2, 1.0, 9.0, COATS[i], 0.7, 1.6)
-        a.ui.text(HEAD, size + 2.0, r.x + 16.0, r.y + rh * 0.5, a.lobby.seats[i].name, COATS[i], 1.0, .Left)
+        a.ui.text(HEAD, size + 2.0, r.x + 16.0, r.y + rh * 0.5, names[i], COATS[i], 1.0, .Left)
         a.ui.text(BODY, size, r.x + r.w - 14.0, r.y + rh * 0.5, if i.to_u32() == a.lobby.me { if i == 0 { "you, in charge" } else { "you" } } else if i == 0 { "in charge" } else { "" }, DIM, 1.0, .Right)
     }
     let bh: f32 = if small { 44.0 } else { 58.0 }
+    // Only on a private page, where the players are the ones testing it.
+    if a.lobby.code.len() == 0 {
+        let th: f32 = if small { 36.0 } else { 44.0 }
+        if a.ui.button(1203, rect(b.x, b.y + b.h - bh - th - 8.0, b.w, th), "Connection: ${ROUGHS[a.rough.to_u64()]}", INK2, true) { a.rough = (a.rough + 1) % 4 }
+    }
     let by = b.y + b.h - bh
-    let hw = (b.w - 8.0) * 0.5
+    let by_link = a.lobby.code.len() > 0
+    let hw = if by_link { (b.w - 16.0) / 3.0 } else { (b.w - 8.0) * 0.5 }
+    if by_link && a.ui.button(1202, rect(b.x + hw + 8.0, by, hw, bh), "Copy the link", INK2, a.lobby.state == 1) { a.asks |= 4096; a.toasts.push(Toast { text: "Send it to whoever is coming.", t: 0.0 }) }
     if a.ui.button(1201, rect(b.x, by, hw, bh), "Another name", INK2, true) { a.handle = (a.handle + 1) % HANDLES.len(); a.asks |= 64 }
     let lead = a.lobby.me == 0
-    if a.ui.button(1200, rect(b.x + hw + 8.0, by, hw, bh), if lead || n < 2 { "Set out" } else { "Waiting for ${a.lobby.seats[0].name}" }, GOLD, lead && n > 1 && a.lobby.state == 1) { a.asks |= 128 }
+    if a.ui.button(1200, rect(b.x + b.w - hw, by, hw, bh), if lead || n < 2 { "Set out" } else { "Waiting for ${names[0]}" }, GOLD, lead && n > 1 && a.lobby.state == 1) { a.asks |= 128 }
 }

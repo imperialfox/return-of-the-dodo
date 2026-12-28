@@ -43,7 +43,7 @@ priv fn doing(s: Sim, t: u64, seat: u64) -> Turn {
     if t % 90 == 30 { o.push(order(.Drop, .Pack, (t / 90 + seat) % 8)) }
     if t % 90 == 60 { o.push(simply(.TakeAll)) }
     if t % 150 == 20 { o.push(Order { deed: .Shift, a: .Pack, i: t % 8, b: .Pack, j: seat }) }
-    Turn { want: w, orders: move o }
+    Turn { away: false, want: w, orders: move o }
 }
 
 /// Play for a while. `slow` is the post in ticks, and it wavers. Turns go three to a letter.
@@ -90,7 +90,7 @@ test "a turn survives being sent" {
     w.toss = true
     w.slot = 1
     w.assist = 1.0
-    let t = Turn { want: w, orders: [Order { deed: .Shift, a: .Cache, i: 11, b: .Worn, j: 4 }, simply(.Close)] }
+    let t = Turn { away: false, want: w, orders: [Order { deed: .Shift, a: .Cache, i: 11, b: .Worn, j: 4 }, simply(.Close)] }
     let words: Vec<u32> = []
     t.pack(mut words)
     quiet_turn().pack(mut words)
@@ -155,4 +155,41 @@ test "your own dodo does not wait for the post" {
     d[0].p.leave(1)
     d[0].p.settle(mut d[0].guess)
     assert !d[0].p.waiting() && d[0].p.truth.ticks == LEAD && d[0].guess.ticks == LEAD
+}
+
+test "somebody who dropped out comes back to the same raid" {
+    let d = desks(3)
+    let all: Vec<Letter> = []
+    // Turns of three seats by three-tick letters, all in one order, as the relay keeps them.
+    for t in 0..240u64 {
+        for i in 0..3u64 {
+            if i == 2 && t >= 90 && t < 210 { continue }
+            let words = d[i].p.play(mut d[i].guess, doing(d[i].guess, t, i))
+            assert words.len() >= 3
+            for k in 0..3u64 { if k != i && !(k == 2 && t >= 90 && t < 210) { assert d[k].p.hear(i, t, words) } }
+            all.push(Letter { due: t, seat: i, from: t, words })
+        }
+        if t == 90 { for k in 0..2u64 { d[k].p.leave(2) } }
+        if t == 100 {
+            for k in 0..2u64 { assert d[k].p.back(2, 210) }
+            // A fresh copy hears everything from the start, its own turns as well.
+            let fresh = desks(3)
+            let .Some(last) = fresh.try_remove(2) else { return }
+            d[2] = move last
+            d[2].p.hold = true
+            assert d[2].p.waiting()
+            for l in all { if l.due < 90 || l.seat < 2 { assert d[2].p.hear(l.seat, l.from, l.words) } }
+            d[2].p.leave(2)
+            assert d[2].p.back(2, 210)
+            d[2].p.release(mut d[2].guess)
+        } else if t > 100 && t < 210 { for l in all { if l.due == t { assert d[2].p.hear(l.seat, l.from, l.words) } } }
+        for k in 0..3u64 { if k < 2 || t < 90 || t >= 100 { d[k].p.settle(mut d[k].guess) } }
+        if t == 209 { assert d[2].guess.ticks == 210 }
+    }
+    assert d[0].p.truth.ticks == 240 && d[1].p.truth.ticks == 240 && d[2].p.truth.ticks == 240
+    let a = d[0].p.truth.print()
+    assert d[1].p.truth.print() == a && d[2].p.truth.print() == a
+    // Too late: this copy has gone past the tick the others would agree on.
+    d[0].p.leave(2)
+    assert !d[0].p.back(2, 100)
 }

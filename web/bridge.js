@@ -60,11 +60,11 @@ export class Game {
   /** This player's dodo, as text the others need before a shared raid. */
   profile() { const n = this.guard(() => this.x.dodo_write(this.h, 4)); return new TextDecoder().decode(this.bytes('text', 0, n).data.slice(0, n)); }
 
-  /** Begin a shared raid. `crew` is everyone's `{ name, profile }`, in seat order, and `home` is this player's seat. */
-  setOut(seed, home, crew) {
+  /** Begin a shared raid. `crew` is everyone's `{ name, profile }`, in seat order, and `home` is this player's seat. With `again` it holds still until `release()`. */
+  setOut(seed, home, crew, again = false) {
     const b = new TextEncoder().encode(`[${crew.map((p) => `{"name":${JSON.stringify(p.name)},"pro":${p.profile}}`).join(',')}]`), at = this.buf('crew', b.length, Uint8Array);
     at.view.set(b);
-    return this.guard(() => this.x.dodo_set_out(this.h, seed[0], seed[1], home, at.ptr, b.length)) === 1;
+    return this.guard(() => this.x.dodo_set_out(this.h, seed[0], seed[1], home, again ? 1 : 0, at.ptr, b.length)) === 1;
   }
 
   /** What this player has done since last asked, to send to the others: the first tick, then the turns. Null if nothing. */
@@ -82,6 +82,12 @@ export class Game {
     at.view.set(news.subarray(1));
     return this.guard(() => this.x.dodo_heard(this.h, seat, news[0], at.ptr, news.length - 1)) === 1;
   }
+
+  /** The player in `seat` is here again from tick `at`. False if this copy can no longer agree with the others. */
+  back(seat, at) { return this.guard(() => this.x.dodo_back(this.h, seat, at)) === 1; }
+
+  /** Up to date again: this player may move. */
+  release() { this.guard(() => this.x.dodo_release(this.h)); }
 
   left(seat) { this.guard(() => this.x.dodo_left(this.h, seat)); }
 
