@@ -947,3 +947,29 @@ test "the way to a container ends on its own side of the wall" {
         }
     }
 }
+
+test "a thing is found once, however often it is put back, moved about or put down" {
+    let s = Sim.new(4)
+    s.deploy(9)
+    s.mobs.clear()
+    s.caches.clear()
+    s.pro.pack = bag(8)
+    s.caches.push(Cache { kind: 0, x: s.me.x + 0.5, z: s.me.z, yaw: 0.0, items: bag(8), known: 8, search: 0.0, breed: 0 })
+    s.caches[0].items[0] = item(X_TIN, 1)
+    s.open = 0
+    for _k in 0..5u32 {
+        assert s.shift(.Cache, 0, .Cache, 3) && s.shift(.Cache, 3, .Pack, 0)
+        assert s.tally.found == 1
+        assert s.shift(.Pack, 0, .Cache, 0)
+        assert s.tally.found == 0
+    }
+    assert s.quick(.Cache, 0) && s.tally.found == 1
+    // What a dodo put down itself was never lost.
+    for _k in 0..5u32 {
+        s.open = -1
+        assert s.drop(.Pack, 0)
+        s.open = s.caches.len().to_i32() - 1
+        assert s.caches[1].kind == 7 && s.quick(.Cache, 0)
+    }
+    assert s.tally.found == 1
+}
