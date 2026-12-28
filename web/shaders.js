@@ -382,7 +382,48 @@ void main() {
   c *= 1.0 - vig * 0.62;
   float beat = 0.6 + 0.4 * sin(uEye.w * 6.5);
   c = mix(c, vec3(0.50, 0.03, 0.02), smoothstep(0.16, 0.62, vig * 1.35) * clamp(uHurt.x * 0.9 + uHurt.y * 0.5 * beat, 0.0, 0.85));
-  c += (fract(sin(dot(gl_FragCoord.xy + fract(uEye.w) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018;
+  // Brightness rides along for the edge pass.
+  o = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
+}`,
+};
+
+// The last pass: find stair-stepped edges in the finished picture and blend along them, then add grain.
+// Multisampling alone cannot do this. It averages light before the film curve, so an edge between
+// sunlight and shade still lands hard on one side, and it does nothing for cut-out leaves or shadows.
+export const smooth_ = {
+  vs: FULL,
+  fs: HEAD + `
+in vec2 vT; out vec4 o; uniform sampler2D uTex; uniform vec3 uStep;
+float lum(vec2 t) { return textureLod(uTex, t, 0.0).a; }
+void main() {
+  vec2 px = uStep.xy; vec4 m = textureLod(uTex, vT, 0.0); vec3 c = m.rgb;
+  float n = lum(vT + vec2(0.0, px.y)), s = lum(vT - vec2(0.0, px.y)), e = lum(vT + vec2(px.x, 0.0)), w = lum(vT - vec2(px.x, 0.0));
+  float hi = max(m.a, max(max(n, s), max(e, w))), lo = min(m.a, min(min(n, s), min(e, w))), range = hi - lo;
+  if (range > max(0.035, hi * 0.11)) {
+    float ne = lum(vT + px), sw = lum(vT - px), nw = lum(vT + vec2(-px.x, px.y)), se = lum(vT + vec2(px.x, -px.y));
+    // Is the step mostly up and down, or side to side?
+    float flat_ = abs(nw + sw - 2.0 * w) + 2.0 * abs(n + s - 2.0 * m.a) + abs(ne + se - 2.0 * e);
+    float tall = abs(nw + ne - 2.0 * n) + 2.0 * abs(w + e - 2.0 * m.a) + abs(sw + se - 2.0 * s);
+    bool level = flat_ >= tall;
+    vec2 across = level ? vec2(0.0, px.y) : vec2(px.x, 0.0), along = level ? vec2(px.x, 0.0) : vec2(0.0, px.y);
+    float a = level ? n : e, b = level ? s : w, ga = abs(a - m.a), gb = abs(b - m.a);
+    float side = ga >= gb ? 1.0 : -1.0, mid = 0.5 * (m.a + (ga >= gb ? a : b)), stop = max(ga, gb) * 0.25;
+    // Walk both ways along the edge until it ends; the nearer end says how far this pixel should lean.
+    vec2 on = vT + across * side * 0.5; float dl = 0.0, dr = 0.0, el = 0.0, er = 0.0; bool fl = false, fr = false; float reach = 1.0;
+    for (int i = 0; i < 9; i++) {
+      if (!fl) { dl += reach; el = lum(on - along * dl) - mid; fl = abs(el) >= stop; }
+      if (!fr) { dr += reach; er = lum(on + along * dr) - mid; fr = abs(er) >= stop; }
+      if (fl && fr) break;
+      reach = i < 3 ? 1.0 : i < 6 ? 2.0 : 4.0;
+    }
+    float near = min(dl, dr), end = dl < dr ? el : er;
+    float lean = (m.a - mid < 0.0) != (end < 0.0) ? 0.5 - near / (dl + dr) : 0.0;
+    // Specks and hairlines have no edge to follow, so they are softened by how much they stand out.
+    float avg = (2.0 * (n + s + e + w) + ne + nw + se + sw) / 12.0, spot = smoothstep(0.0, 1.0, clamp(abs(avg - m.a) / range, 0.0, 1.0));
+    lean = max(lean, spot * spot * 0.6);
+    c = textureLod(uTex, vT + across * side * lean, 0.0).rgb;
+  }
+  c += (fract(sin(dot(gl_FragCoord.xy + uStep.z * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018;
   o = vec4(c, 1.0);
 }`,
 };

@@ -10,7 +10,7 @@ export class Renderer {
     if (!gl) throw new Error('This browser has no WebGL 2, which the game needs.');
     this.gl = gl;
     this.scale = 1;
-    this.quality = 2; // 2 full, 1 no ambient occlusion, 0 also no multisampling
+    this.quality = 2; // 2 full, 1 no ambient occlusion, 0 also no multisampling; edges are smoothed at all of them
     this.meshes = new Map();
     this.size = [0, 0];
     this.start();
@@ -25,7 +25,7 @@ export class Renderer {
     this.samples = n && n.length ? Math.min(4, n[0]) : (half ? 0 : 4);
     this.prog = {};
     // Compile everything first, then link-check, so drivers can work in parallel.
-    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, dust: S.dust, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, icon: S.icon, ui: S.ui }).map(([k, v]) => [k, this.compile(v)]);
+    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, dust: S.dust, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, icon: S.icon, ui: S.ui }).map(([k, v]) => [k, this.compile(v)]);
     for (const [k, p] of jobs) this.prog[k] = this.finishLink(k, p);
     this.frameBuf = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.frameBuf);
@@ -171,6 +171,8 @@ export class Renderer {
       this.dead.push(() => { gl.deleteRenderbuffer(c); gl.deleteRenderbuffer(d); gl.deleteFramebuffer(f); });
       if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) this.multi = f;
     }
+    const done = tex(rw, rh, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
+    this.done = { t: done, f: fbo(done, null) };
     this.chain = [];
     for (let i = 1; i <= 5; i++) {
       const w1 = Math.max(2, rw >> i), h1 = Math.max(2, rh >> i), t = tex(w1, h1, ...this.hdr, gl.LINEAR);
@@ -279,11 +281,14 @@ export class Renderer {
       this.bind(u.uTex, 0, c[i].t); gl.uniform3f(u.uStep, 1 / c[i].w, 1 / c[i].h, 0); this.full();
     }
     gl.disable(gl.BLEND);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.done.f); gl.viewport(0, 0, rw, rh);
     u = this.use('finish');
     this.bind(u.uColor, 0, this.color); this.bind(u.uGlow, 1, c[0].t); this.bind(u.uAo, 2, this.ao.t); this.bind(u.uDepth, 3, this.depthTex); this.bind(u.uHalf, 4, this.halfTex.t); this.bind(u.uRays, 5, this.rays);
     gl.uniform4fv(u.uProj, proj); gl.uniform4f(u.uTone, 1, this.quality > 1 ? 1 : 0, 0, 0);
     this.full();
+    // Edges are smoothed at every quality level, and the picture is brought up to the size of the screen.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+    u = this.use('smooth'); this.bind(u.uTex, 0, this.done.t); gl.uniform3f(u.uStep, 1 / rw, 1 / rh, f.frame[35] % 1); this.full();
   }
 
   /** The interface, in CSS pixels, straight onto the canvas. */
