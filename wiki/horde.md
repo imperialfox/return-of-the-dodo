@@ -1,10 +1,10 @@
 # Horde mode
-<!-- also: horde zombies waves wave rounds survival survive arena endless night shift mill mode -->
+<!-- also: horde zombies waves wave rounds survival survive arena endless night shift mill mode save saved change my stash safe lose stuff own dodo -->
 
-One dodo, one old mill, and a night shift that keeps coming. Open it with "Horde mode" on the title or in the pause menu at the Nest. Your own dodo waits where it is and loses nothing, and nothing you earn in the mill leaves it.
+One dodo, one old mill, and a night shift that keeps coming. Open it with "Horde mode" on the title or in the pause menu at the Nest. Your own dodo waits where it is and loses nothing, and nothing you earn in the mill leaves it. It is for one player, so the button is off while dodos are together.
 
 ## Two kinds of night
-<!-- also: how long how many waves rounds endless ten win best score record -->
+<!-- also: how long how many waves rounds endless ten win best score record reload reloaded lost continue carry on resume refresh page -->
 
 - **Ten shifts**: get to the end of the tenth and you have won.
 - **Endless**: see how far you get. The game remembers your best of each.
@@ -42,7 +42,7 @@ Four urns, one cup of each. A cup lasts until the night ends.
 - **Second cup**, 700: when you go down, you get up again, once, and everyone near you is dazed. Each one costs 500 more than the last, and there are three in the pot.
 
 ## Guns on the wall
-<!-- also: wall rack racks refill -->
+<!-- also: wall rack racks refill best gun weapon buy horde mode -->
 
 You start with a pistol, a machete and two tins. Four guns hang on the walls, and a rack you have bought from fills you up again for a third of the price. A third gun takes the place of the one in your hand. Once the engine runs, the workbench by the vats fits parts to the gun you hold, up to three, for 900 rupees each.
 
