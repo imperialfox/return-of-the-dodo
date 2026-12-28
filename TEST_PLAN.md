@@ -46,11 +46,14 @@
 | `tests/pace.cjs` | The quality ladder on made-up screens of 30, 60, 120 and 144 Hz: eases one small step for a few late pictures, goes further when always late, comes back after a heavy stretch, tries again ever more rarely, gives the picture back when 120 is out of reach. The practice drawing while loading covers every model and effect | 2026-12-28 | all pass |
 | `tests/gauge.cjs` | Measuring play and loss of control (stuck, deaf, frozen, keys held or going elsewhere): what is saved, its cost, one write at a time, and that no database, a failing one or a broken gauge leaves the game running | 2026-12-28 | all pass |
 | `blood test game/bots`, `scripts/robots.mjs` | Robot dodos of three skills play whole careers on both islands: no traps, nobody where nobody can stand, no raid without an end, the same seed plays the same. Balance and stuck spots go in its report | 2026-12-28 | 3,840 raids, no crashes; stuck spots reported |
+| `game/app/turn_tests.blood` | Keys, sticks and thumbs follow the turned picture, a point on the screen and its place on the ground agree both ways, and a press on the map finds its place | 2026-12-28 | all pass |
 | `tests/tape.cjs` mouse, touch, pad | "That felt wrong" keeps a report that plays back identical to the last bit; a crash is reported with the wasm stack, survives a lost connection and is sent on the next visit; a guest, or a page without a database, keeps nothing; the readout agrees with the page | 2026-12-28 | all pass |
 | `tests/shelf.cjs` mouse, touch, pad | A trip with a visit to the test room, a return to a kept moment and a closed page in the middle is one recording that ends exactly where the trip did; jumping, stopping, saving to a file and watching from one; one that goes another way is put right at the next mark; a guest keeps nothing | 2026-12-28 | all pass |
 | `tests/speed.cjs` | Logic time and memory growth | 2026-12-28 | see PERFORMANCE_REPORT.md |
 
 The browser tests use a fixed island seed; set `SEED` to try another. Set `RATE=120` to draw as often as a fast screen does: at 60 nearly every picture has a tick before it, which hides faults that show between ticks. They step time by hand and move the dodo between places instead of walking. They run in Chromium with software graphics.
+
+The camera is turned, so east is not right. A test that aims or walks by compass asks the driver: `g.way(dx, dz)` gives the direction on the screen or a stick, and `g.stride(dx, dz, pictures)` walks it with the keys.
 
 ## Not tested
 - **A real iPhone, or Safari at all.** This is the main target and the biggest gap. To check there: load time, frame rate after ten minutes, both thumbs with buttons, the home indicator and notch, sound after a phone call, the page after switching apps, saving after a day.
