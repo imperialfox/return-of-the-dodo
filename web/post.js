@@ -4,7 +4,7 @@
 import { Rough } from './rough.js';
 import { pace, settle, FRESH } from './pace.js';
 
-const EVERY = 50, GONE = 6000, VERSION = 1;
+const EVERY = 33, GONE = 6000, VERSION = 1;
 const SEATS = 2; // three or more need somebody to settle what a leaver did last; see TECHNICAL_ARCHITECTURE.md
 
 const squeeze = async (s) => btoa(String.fromCharCode(...new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())));
