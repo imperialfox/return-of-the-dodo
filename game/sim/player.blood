@@ -242,11 +242,19 @@ pub fn Sim.finish_reload(mut s: Sim, i: u64) {
     let r = s.best_round(g.cal, it.round)
     if r == 0 { return }
     if r != it.round && it.load > 0 {
-        // Mixed magazines are not a thing: the old rounds go back in a pocket.
-        let _ = bag_add(s.defs, mut s.pro.pack, item(it.round, it.load))
-        it.load = 0
+        // Mixed magazines are not a thing: the old rounds go back in a pocket, once the new ones have left it.
+        let old = item(it.round, it.load)
+        let took = bag_take(mut s.pro.pack, r, g.mag)
+        if !bag_fits(s.defs, s.pro.pack, old) {
+            let _ = bag_add(s.defs, mut s.pro.pack, item(r, took))
+            s.say("No room to unload.")
+            return
+        }
+        let _ = bag_add(s.defs, mut s.pro.pack, old)
+        it.load = took
+    } else {
+        it.load += bag_take(mut s.pro.pack, r, g.mag - it.load)
     }
-    it.load += bag_take(mut s.pro.pack, r, g.mag - it.load)
     it.round = r
     s.pro.worn[i] = it
     s.me.shots = 0
@@ -259,8 +267,9 @@ pub fn Sim.swap_round(mut s: Sim, i: u64) {
     let cal = gun_of(it.id).cal
     for q in s.pro.pack {
         if q.id != 0 && q.id != it.round && s.defs[q.id.to_u64()].kind == .Ammo && s.defs[q.id.to_u64()].a == cal {
-            let back = bag_add(s.defs, mut s.pro.pack, if it.load > 0 { item(it.round, it.load) } else { EMPTY })
-            if back.id != 0 { s.say("No room to unload."); return }
+            let old = if it.load > 0 { item(it.round, it.load) } else { EMPTY }
+            if !bag_fits(s.defs, s.pro.pack, old) { s.say("No room to unload."); return }
+            let _ = bag_add(s.defs, mut s.pro.pack, old)
             it.load = 0
             it.round = q.id
             s.pro.worn[i] = it
@@ -286,7 +295,7 @@ pub fn Sim.peck(mut s: Sim) {
         let dx = s.mobs[i].x - s.me.x
         let dz = s.mobs[i].z - s.me.z
         let d = (dx * dx + dz * dz).sqrt() - breed(s.mobs[i].kind).r * 0.5
-        if d < best && wrap_pi(yaw_of(dx, dz) - s.me.yaw).abs() < 0.95 { best = d; who = i.to_i64() }
+        if d < best && wrap_pi(yaw_of(dx, dz) - s.me.yaw).abs() < 0.95 && s.world.sees(s.me.x, s.me.z, s.mobs[i].x, s.mobs[i].z) { best = d; who = i.to_i64() }
     }
     if who < 0 { return }
     let i = who.to_u64()
