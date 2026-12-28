@@ -67,7 +67,8 @@ exports.hands = (g, how) => {
       else { const key = 'wdsa'[k % 4]; await g.page.mouse.move(640 + 260 * Math.sin(k), 360 + 200 * Math.cos(k)); await g.page.keyboard.down(key); if (k % 3 === 0) { await g.page.mouse.down(); await g.step(12); await g.page.mouse.up(); } await g.step(13); await g.page.keyboard.up(key); }
       if (pad || touch) await g.step(25);
     }
-    if (pad) await g.page.evaluate(() => { navigator.getGamepads = () => []; }); if (touch) await g.page.evaluate(() => { const c = document.querySelector('canvas'), l = [901, 902].map((i) => new Touch({ identifier: i, target: c, clientX: 5, clientY: 300 })); c.dispatchEvent(new TouchEvent('touchend', { changedTouches: l, touches: [], bubbles: true, cancelable: true })); });
+    if (pad) await g.page.evaluate(() => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }]; }); // put down, not unplugged: that would pause the game
+    if (touch) await g.page.evaluate(() => { const c = document.querySelector('canvas'), l = [901, 902].map((i) => new Touch({ identifier: i, target: c, clientX: 5, clientY: 300 })); c.dispatchEvent(new TouchEvent('touchend', { changedTouches: l, touches: [], bubbles: true, cancelable: true })); });
     await g.step(2);
   };
   return { controls, press, hit, setOut, romp };
