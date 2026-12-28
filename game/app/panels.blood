@@ -863,12 +863,22 @@ pub fn App.over(mut a: App) {
     let fw = if film { (bw - 48.0) / 3.0 } else { 0.0 }
     if a.ui.focus == 0 { a.ui.focus = 950 }
     if film { if a.ui.button(951, rect(b.x + 20.0, b.y + bh - h - 18.0, fw, h), "Watch it again", INK2, true) { a.fetch("watch", "last") } }
-    if a.ui.button(950, rect(b.x + 20.0 + (if film { fw + 8.0 } else { 0.0 }), b.y + bh - h - 18.0, bw - 40.0 - (if film { fw + 8.0 } else { 0.0 }), h), "Back to the Nest", GOLD, true) {
+    // After a shared trip the others are one press away.
+    let crew = a.company
+    let wide = bw - 40.0 - (if film { fw + 8.0 } else { 0.0 })
+    let nw = if crew { (wide - 8.0) * 0.5 } else { wide }
+    let on = crew && a.ui.button(952, rect(b.x + 20.0 + wide - nw, b.y + bh - h - 18.0, nw, h), "Go again", GOLD, true)
+    if a.ui.button(950, rect(b.x + 20.0 + (if film { fw + 8.0 } else { 0.0 }), b.y + bh - h - 18.0, nw, h), "Back to the Nest", if crew { INK2 } else { GOLD }, true) || on {
+        let seat = a.sim.home
         a.sim.go_home()
+        // Nobody lands on anybody else.
+        a.sim.me.x += [0.0f32, 1.3, -1.3, 2.6][seat]
+        a.sim.me.px = a.sim.me.x
         a.party.clear()
         a.scene.snap = true
         a.toasts.clear()
         a.asks |= 1
         a.open(.Play)
+        if on { a.find_crew(.Play) } else if crew { a.asks |= 32768 }
     }
 }
