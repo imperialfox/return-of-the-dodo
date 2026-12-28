@@ -2,12 +2,6 @@
 /// facing +z; `poses.blood` puts them together every frame.
 namespace art
 
-priv const PLUME: u32 = 0x8a8f96
-priv const PLUME_LIGHT: u32 = 0xc0c2c0
-priv const PLUME_DARK: u32 = 0x5f656f
-priv const BEAK: u32 = 0xe9c46b
-priv const BEAK_TIP: u32 = 0x8d5a32
-priv const FOOT: u32 = 0xf0b23f
 priv const FUR: u32 = 0x8c7a6b
 priv const PINK: u32 = 0xdb9a8c
 priv const BRASS2: u32 = 0xd9a441
@@ -64,7 +58,7 @@ pub fn Pen.plume(mut p: Pen, rx: f32, ry: f32, rz: f32, n: u32, size: f32, a: u3
     }
 }
 
-priv fn Pen.orb(mut p: Pen, k: M, x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32, seg: u32) {
+pub fn Pen.orb(mut p: Pen, k: M, x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32, seg: u32) {
     p.m = k.go(x, y, z)
     p.ball(rx, ry, rz, seg, 0.0)
     p.m = k
@@ -93,102 +87,6 @@ priv fn Pen.eye(mut p: Pen, k: M, x: f32, y: f32, z: f32, r: f32, iris: u32, lid
     p.m = k
 }
 
-pub fn Pen.dodo_body(mut p: Pen) {
-    let k = p.m
-    p.paint(PLUME, 0.88)
-    p.orb(k, 0.0, 0.0, 0.0, 0.38, 0.37, 0.44, 18)
-    p.orb(k, 0.0, 0.2, 0.2, 0.22, 0.26, 0.2, 12)
-    p.plume(0.385, 0.375, 0.445, 300, 0.13, PLUME_DARK, PLUME, -0.35, 0.99, 3)
-    // Pale belly.
-    p.paint(PLUME_LIGHT, 0.9)
-    p.m = k.go(0.0, -0.06, 0.07)
-    p.plume(0.36, 0.34, 0.40, 130, 0.12, 0xdcdcd4, PLUME_LIGHT, -0.98, -0.1, 4)
-    // The absurd tail: a pom-pom of curled plumes.
-    for i in 0..26u32 {
-        let a = i.to_f32() * 2.4
-        let q = i.to_f32() / 26.0
-        p.m = k.go(0.0, 0.17, -0.38).pitch(-0.75 + a.cos() * q * 0.75).roll(a.sin() * q * 0.9)
-        p.paint(if i % 3 == 0 { 0xffffff } else { 0xe9e6da }, 0.9)
-        p.wind = 0.25
-        p.blade(0.13, 0.36, -0.55, 4)
-    }
-    p.wind = 0.0
-    p.m = k
-}
-
-/// Pivot at the base of the neck.
-pub fn Pen.dodo_head(mut p: Pen) {
-    let k = p.m
-    p.paint(PLUME, 0.88)
-    p.limb([(0.0, -0.14, -0.04, 0.17), (0.0, 0.06, 0.03, 0.135), (0.0, 0.2, 0.05, 0.14)], 12)
-    p.m = k.go(0.0, 0.02, 0.0)
-    p.plume(0.15, 0.2, 0.15, 70, 0.1, PLUME, PLUME_LIGHT, -0.8, 0.7, 6)
-    p.paint(PLUME, 0.88)
-    p.orb(k, 0.0, 0.32, 0.05, 0.2, 0.2, 0.215, 16)
-    // Hood of feathers ending above a bare face.
-    p.m = k.go(0.0, 0.335, 0.02)
-    p.plume(0.2, 0.2, 0.21, 110, 0.09, PLUME_DARK, PLUME, 0.0, 0.98, 7)
-    p.paint(0xd8cdb4, 0.7)
-    p.orb(k, 0.0, 0.29, 0.12, 0.165, 0.16, 0.17, 14)
-    // Beak: long, heavy, hooked.
-    p.paint(BEAK, 0.38)
-    p.limb([(0.0, 0.30, 0.17, 0.125), (0.0, 0.31, 0.27, 0.108), (0.0, 0.295, 0.37, 0.092)], 12)
-    p.paint(BEAK_TIP, 0.32)
-    p.limb([(0.0, 0.295, 0.36, 0.093), (0.0, 0.275, 0.45, 0.092), (0.0, 0.21, 0.52, 0.066), (0.0, 0.13, 0.535, 0.022)], 12)
-    p.paint(0xc99a4c, 0.45)
-    p.limb([(0.0, 0.21, 0.15, 0.085), (0.0, 0.195, 0.3, 0.066), (0.0, 0.18, 0.43, 0.034)], 10)
-    p.paint(0x3a2a20, 0.8)
-    for s in [-1.0f32, 1.0] { p.orb(k, s * 0.075, 0.345, 0.35, 0.02, 0.014, 0.03, 6) }
-    p.eye(k, -0.145, 0.37, 0.15, 0.072, 0xe99a2c, 0x9a8d86)
-    p.eye(k, 0.145, 0.37, 0.15, 0.072, 0xe99a2c, 0x9a8d86)
-    // A crest that has seen better days.
-    for i in 0..5u32 {
-        p.m = k.go(0.0, 0.5, -0.02).yaw((i.to_f32() - 2.0) * 0.5).pitch(-0.4 - i.to_f32() * 0.06)
-        p.paint(PLUME_DARK, 0.9)
-        p.blade(0.05, 0.17, -0.6, 3)
-    }
-    p.m = k
-}
-
-/// Pivot at the shoulder; the wing hangs down and slightly forward.
-pub fn Pen.dodo_wing(mut p: Pen) {
-    let k = p.m
-    p.paint(PLUME_DARK, 0.88)
-    p.m = k.go(0.0, -0.12, 0.0)
-    p.ball(0.06, 0.17, 0.11, 10, 0.0)
-    p.plume(0.065, 0.175, 0.115, 60, 0.09, PLUME_DARK, 0x46526a, -0.6, 0.95, 9)
-    for i in 0..5u32 {
-        p.m = k.go(0.0, -0.2, -0.05 + i.to_f32() * 0.03).pitch(sim.PI - 0.5 + i.to_f32() * 0.17)
-        p.paint(if i % 2 == 0 { 0xe9e2c8 } else { 0xcfc7ab }, 0.9)
-        p.blade(0.085, 0.2, 0.2, 3)
-    }
-    p.m = k
-}
-
-/// Pivot at the hip, foot on the ground 0.36 below.
-pub fn Pen.dodo_leg(mut p: Pen) {
-    let k = p.m
-    p.paint(PLUME, 0.9)
-    p.orb(k, 0.0, -0.02, 0.0, 0.12, 0.13, 0.13, 10)
-    p.m = k.go(0.0, -0.03, 0.0)
-    p.plume(0.12, 0.13, 0.13, 40, 0.08, PLUME, PLUME_LIGHT, -0.9, 0.5, 13)
-    p.m = k
-    p.paint(FOOT, 0.55)
-    p.limb([(0.0, -0.1, 0.0, 0.05), (0.0, -0.24, -0.015, 0.042), (0.0, -0.33, 0.0, 0.05)], 8)
-    for i in 0..3u32 {
-        let a = (i.to_f32() - 1.0) * 0.6
-        p.m = k.go(0.0, -0.33, 0.0).yaw(a)
-        p.paint(FOOT, 0.55)
-        p.limb([(0.0, 0.0, 0.0, 0.045), (0.0, 0.0, 0.1, 0.04), (0.0, -0.01, 0.16, 0.026)], 7)
-        p.paint(0x4a3426, 0.4)
-        p.limb([(0.0, 0.0, 0.15, 0.026), (0.0, -0.015, 0.21, 0.006)], 6)
-    }
-    p.m = k.go(0.0, -0.33, 0.0).yaw(sim.PI)
-    p.paint(FOOT, 0.55)
-    p.limb([(0.0, 0.0, 0.0, 0.04), (0.0, 0.0, 0.08, 0.02)], 6)
-    p.m = k
-}
-
 priv fn ring(rx: f32, rz: f32) -> f32 { (rx + rz) * 0.5 }
 
 /// Armour worn over the dodo's chest: 0 woven cane, 1 biscuit tin, 2 Company plate.
@@ -205,7 +103,7 @@ pub fn Pen.vest(mut p: Pen, kind: u32) {
                 let a = (i.to_f32() / 8.0 - 0.5) * 2.0
                 let q = sim.maxf(1.0 - (y / 0.44) * (y / 0.44), 0.05).sqrt()
                 let bump = if kind == 0 { ((i + j) % 2).to_f32() * 0.014 } else { 0.0 }
-                p.vert(a.sin() * (0.42 + bump) * q, y, s * a.cos() * (0.475 + bump) * q, a.sin() * q, y * 1.6, s * a.cos() * q)
+                p.vert(a.sin() * (0.47 + bump) * q, y, s * a.cos() * (0.522 + bump) * q, a.sin() * q, y * 1.6, s * a.cos() * q)
             }
         }
         for j in 0..6u32 { for i in 0..8u32 { let a = base + j * 9 + i; p.quad(a, a + 1, a + 10, a + 9) } }
@@ -213,20 +111,48 @@ pub fn Pen.vest(mut p: Pen, kind: u32) {
     p.paint(0x5d4030, 0.85)
     for s in [-1.0f32, 1.0] {
         p.limb([(s * 0.2, 0.2, 0.36, 0.03), (s * 0.24, 0.36, 0.1, 0.034), (s * 0.24, 0.35, -0.12, 0.034), (s * 0.2, 0.2, -0.36, 0.03)], 6)
-        p.limb([(s * 0.35, -0.03, 0.26, 0.022), (s * 0.41, -0.03, 0.0, 0.022), (s * 0.35, -0.03, -0.26, 0.022)], 6)
+        p.limb([(s * 0.39, -0.03, 0.27, 0.022), (s * 0.45, -0.03, 0.0, 0.022), (s * 0.39, -0.03, -0.27, 0.022)], 6)
     }
+    // Shoulders, which are what shows from above: a woven pad, the lid of the tin, or steel.
+    for s in [-1.0f32, 1.0] {
+        let at = k.go(s * 0.325, 0.272, 0.02).roll(s * -0.82)
+        if kind == 0 {
+            for i in 0..4u32 {
+                p.shade(0xd2b06e, if i % 2 == 0 { 1.0 } else { 0.8 }, 0.92)
+                p.m = at.go(0.0, 0.0, i.to_f32() * 0.075 - 0.112)
+                p.ball(0.125, 0.035, 0.046, 8, 0.0)
+            }
+        } else if kind == 1 {
+            p.m = at.go(0.0, -0.01, 0.0)
+            p.paint(0x8fb0a8, 0.32)
+            p.lathe([(0.15, 0.0), (0.158, 0.012), (0.15, 0.03), (0.125, 0.036), (0.125, 0.036), (0.0, 0.044)], 16)
+            p.paint(RED2, 0.5)
+            p.lathe([(0.085, 0.041), (0.08, 0.047), (0.0, 0.05)], 14)
+            p.paint(0xf4e6c0, 0.5)
+            p.lathe([(0.045, 0.048), (0.0, 0.054)], 10)
+        } else {
+            for i in 0..3u32 {
+                p.paint(if i == 2 { 0xa9b1bb } else { 0x7d8692 }, 0.22)
+                p.m = at.go(s * (0.05 - i.to_f32() * 0.045), i.to_f32() * 0.024 - 0.02, 0.0)
+                p.ball(0.12, 0.045, 0.165 - i.to_f32() * 0.012, 12, 0.0)
+            }
+            p.paint(BRASS2, 0.25)
+            p.m = at.go(s * -0.04, 0.074, 0.0)
+            p.ball(0.03, 0.018, 0.03, 8, 0.0)
+        }
+    }
+    p.m = k
     if kind == 1 {
         p.paint(RED2, 0.6)
-        p.m = k.go(0.0, 0.03, 0.44).pitch(sim.PI * 0.5)
+        p.m = k.go(0.0, 0.03, 0.49).pitch(sim.PI * 0.5)
         p.tube(0.11, 0.1, 0.03, 12)
         p.paint(BRASS2, 0.4)
-        p.m = k.go(0.0, 0.03, 0.47).pitch(sim.PI * 0.5)
+        p.m = k.go(0.0, 0.03, 0.52).pitch(sim.PI * 0.5)
         p.tube(0.06, 0.05, 0.015, 10)
     }
     if kind == 2 {
         p.paint(BRASS2, 0.28)
-        for i in 0..5u32 { p.orb(k, 0.0, -0.18 + i.to_f32() * 0.085, 0.45 - (i.to_f32() - 2.0).abs() * 0.012, 0.024, 0.024, 0.024, 8) }
-        for s in [-1.0f32, 1.0] { p.orb(k, s * 0.33, 0.21, 0.0, 0.11, 0.07, 0.15, 10) }
+        for i in 0..5u32 { p.orb(k, 0.0, -0.18 + i.to_f32() * 0.085, 0.507 - (i.to_f32() - 2.0).abs() * 0.012, 0.024, 0.024, 0.024, 8) }
     }
     p.m = k
 }
@@ -237,7 +163,10 @@ pub fn Pen.helmet(mut p: Pen, kind: u32) {
     p.m = k.go(0.0, 0.40, 0.02)
     if kind == 0 {
         p.paint(0x6d7680, 0.38)
-        p.lathe([(0.235, 0.0), (0.25, 0.015), (0.232, 0.03), (0.225, 0.14), (0.2, 0.18), (0.2, 0.18), (0.0, 0.19)], 18)
+        p.lathe([(0.235, 0.0), (0.25, 0.015), (0.232, 0.03), (0.225, 0.14), (0.2, 0.18), (0.2, 0.18), (0.0, 0.185)], 20)
+        // Copper-bottomed, and worn upside down, so the copper is what the camera gets.
+        p.paint(0xd07a45, 0.22)
+        p.lathe([(0.186, 0.176), (0.186, 0.19), (0.17, 0.198), (0.17, 0.198), (0.12, 0.196), (0.112, 0.19), (0.10, 0.196), (0.0, 0.2)], 20)
         p.paint(IRON2, 0.5)
         p.limb([(0.23, 0.1, 0.0, 0.018), (0.36, 0.12, 0.0, 0.018), (0.44, 0.12, 0.0, 0.026)], 7)
     } else {
@@ -278,7 +207,8 @@ pub fn Pen.pack(mut p: Pen, kind: u32) {
         p.m = b.go(0.0, 0.05, -0.12)
         p.ball(0.27, if kind == 1 { 0.28 } else { 0.36 }, 0.19, 14, 0.15)
         p.paint(0x5d4030, 0.85)
-        for s in [-1.0f32, 1.0] { p.limb([(s * 0.12, -0.2, -0.24, 0.018), (s * 0.13, 0.1, -0.33, 0.018), (s * 0.12, 0.32, -0.17, 0.018)], 5) }
+        p.m = b.go(0.0, 0.05, 0.0)
+        for s in [-1.0f32, 1.0] { p.limb([(s * 0.12, -0.2, -0.20, 0.018), (s * 0.13, 0.08, -0.285, 0.018), (s * 0.12, 0.32, -0.16, 0.018)], 5) }
         p.paint(0xc9b182, 0.95)
         p.m = b.go(-0.27, 0.34, -0.1).roll(-1.5707964)
         p.tube(0.09, 0.09, 0.54, 10)
