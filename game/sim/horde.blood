@@ -77,6 +77,18 @@ const FIT_PRICE: u32 = 900
 /// How many of the staff are up at once. The rest wait their turn below.
 pub const FLOOR: u32 = 24
 const BREATH: f32 = 11.0
+/// Endless has a longer one after every so many shifts, which the player may cut short.
+pub const LONG_EVERY: u32 = 5
+pub const LONG_BREATH: f32 = 30.0
+/// Before this shift the Chief Bailiff comes alone.
+pub const WHISTLE_FROM: u32 = 9
+/// The most staff with guns up at once, not counting a boss.
+const GUNS_UP: u32 = 2
+/// How often a hit is a lucky one, and what it is worth. Pellets and other light rounds are lucky less often, there being more of them.
+const LUCK: f32 = 0.08
+const LUCKY: f32 = 3.0
+/// Added to the way a lucky hit points. It is whole turns, so it still points the same way.
+pub const LUCKY_TURNS: f32 = 100.53096
 const PAY: u32 = 50
 /// Nobody is mended while things are still landing.
 const CALM: f32 = 4.5
@@ -115,34 +127,47 @@ pub fn Sim.lit(s: Sim) -> bool { s.horde.len() == 0 || s.horde[0].power }
 
 // ── the shifts ──────────────────────────────────────────────────────────────────────────────────
 
-pub fn boss_shift(round: u32) -> bool { round > 0 && round % 5 == 0 }
+/// A boss comes every so many shifts.
+pub const BOSS_EVERY: u32 = 3
+
+/// Does a boss come this shift? The last one of a night that has an end always brings one.
+pub fn Sim.boss_shift(s: Sim, round: u32) -> bool { round > 0 && s.horde.len() > 0 && (round % BOSS_EVERY == 0 || round == s.horde[0].goal) }
+
+/// The Bailiff and the Factor take turns, and the Factor sees the last shift out.
+pub fn Sim.boss_of(s: Sim, round: u32) -> u32 { if round == s.horde[0].goal || round / BOSS_EVERY % 2 == 0 { FACTOR } else { CHIEF } }
 
 /// How many come up in a shift.
-pub fn shift_size(round: u32) -> u32 {
+pub fn Sim.shift_size(s: Sim, round: u32) -> u32 {
     let n = if round <= 10 { 4 + round * 3 } else { 34 + (round - 10) * 2 }
     let all = if n > 80 { 80u32 } else { n }
     // A boss brings fewer, and is not fewer.
-    if boss_shift(round) { all * 2 / 3 } else { all }
+    if s.boss_shift(round) { all * 2 / 3 } else { all }
 }
 
-/// How much tougher the staff are than on the first shift. Temps toughen quickest, being where the money is spent.
-pub fn toughness(kind: u32, round: u32) -> f32 {
-    let r = maxf(round.to_f32() - 1.0, 0.0)
-    if kind == TEMP { (1.0 + minf(r, 9.0) * 0.17) * (1.0 + maxf(r - 9.0, 0.0) * 0.10) } else { 1.0 + r * 0.05 }
-}
+/// More health each shift, as a share of what they start with: the same small step every time, for everyone, for ever.
+const TOUGHER: f32 = 0.04
+pub fn toughness(round: u32) -> f32 { 1.0 + maxf(round.to_f32() - 1.0, 0.0) * TOUGHER }
+
+/// The share of a boss's health it brings to the mill. The first come before the dodo has bought much, so they are not what they are on the island.
+pub fn boss_share(round: u32) -> f32 { minf(0.25 + round.to_f32() * 0.05, 1.0) }
 
 /// Metres a second for a temp. The first ones have been up since yesterday; later ones have had coffee.
 priv fn Sim.haste_of(mut s: Sim, round: u32) -> f32 { minf(2.0 + round.to_f32() * 0.24, 4.3) * s.rng.range(0.85, 1.15) }
 
-priv fn Sim.who_next(mut s: Sim) -> u32 {
+fn Sim.who_next(mut s: Sim) -> u32 {
     let r = s.horde[0].round
-    if boss_shift(r) && s.horde[0].left == shift_size(r) { return if r % 10 == 0 { FACTOR } else { CHIEF } }
+    if s.boss_shift(r) && s.horde[0].left == s.shift_size(r) { return s.boss_of(r) }
+    // Few of them bring a gun, and never many at once: the rest have to come right up to the dodo.
+    let armed: u32 = 0
+    for m in s.mobs { if m.mood != .Dead && breed(m.kind).gun > 0 { armed += 1 } }
     let k = s.rng.f()
-    if r >= 9 && k < 0.04 { return AUDITOR }
-    if r >= 7 && k < 0.10 { return BOAR }
-    if r >= 6 && k < 0.17 { return MACAQUE }
-    if r >= 4 && k < 0.26 { return CLERK }
-    if r >= 3 && k < 0.38 { return TRACKER }
+    if k < 0.07 && armed < GUNS_UP {
+        if r >= 9 && k < 0.015 { return AUDITOR }
+        if r >= 6 && k < 0.04 { return MACAQUE }
+        if r >= 4 { return CLERK }
+    }
+    if r >= 7 && k > 0.92 { return BOAR }
+    if r >= 3 && k > 0.76 { return TRACKER }
     TEMP
 }
 
@@ -186,6 +211,12 @@ priv fn Sim.come_up(mut s: Sim, kind: u32) {
     s.mobs[j].hz = p.z
     s.emit(.Notice, p.x, p.z, kind.to_f32(), 0.0)
     s.horde[0].idle = 0.0
+}
+
+/// Bring the living up to this many at once, whatever the shift allows, and keep the dodo on its feet. For measuring only.
+pub fn Sim.pack_in(mut s: Sim, n: u32) {
+    s.me.hp = s.max_hp()
+    while s.living() < n { let kind = s.who_next(); s.come_up(kind) }
 }
 
 /// Is this body done with? Nothing it fired or threw may still be in the air, because those name it by number.
@@ -240,16 +271,16 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
 priv fn Sim.next_shift(mut s: Sim) {
     let r = s.horde[0].round + 1
     s.horde[0].round = r
-    s.horde[0].left = shift_size(r)
+    let size = s.shift_size(r)
+    s.horde[0].left = size
     s.horde[0].due = 0.4
     s.horde[0].rest = 0.0
     s.horde[0].laid = 0
     s.horde[0].idle = 0.0
-    if boss_shift(r) { s.say(if r % 10 == 0 { "The Factor is doing his rounds." } else { "The Chief Bailiff has come to see what the noise is." }) }
     s.emit(.Bell, s.me.x, s.me.z, 0.0, 0.0)
 }
 
-priv fn Sim.shift_over(mut s: Sim) {
+fn Sim.shift_over(mut s: Sim) {
     let r = s.horde[0].round
     if s.horde[0].goal > 0 && r >= s.horde[0].goal {
         s.phase = .Won
@@ -257,10 +288,28 @@ priv fn Sim.shift_over(mut s: Sim) {
         s.emit(.Extract, s.me.x, s.me.z, 0.0, 0.0)
         return
     }
-    s.horde[0].rest = BREATH
+    let long = s.horde[0].goal == 0 && r % LONG_EVERY == 0
+    s.horde[0].rest = if long { LONG_BREATH } else { BREATH }
     let room = 3 - minof(bag_count(s.pro.pack, B_POWDER), 3)
     if room > 0 { let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, minof(room, 2))) }
-    s.say(if r == 1 { "That was the easy lot. Spend something." } else { "Shift $r is over." })
+    s.say(if long { "Shift $r is over. The Company is legally required to take a longer break." } else if r == 1 { "That was the easy lot. Spend something." } else { "Shift $r is over." })
+}
+
+/// May the player call time on this break? Only on a long one, and not with the button still down from the fight.
+pub fn Sim.can_hurry(s: Sim) -> bool {
+    s.horde.len() > 0 && s.horde[0].goal == 0 && s.horde[0].round > 0 && s.horde[0].round % LONG_EVERY == 0 && s.horde[0].rest > 3.0 && s.horde[0].rest < LONG_BREATH - 1.5 && s.focus == .None
+}
+
+/// Get on with it.
+pub fn Sim.hurry(mut s: Sim) { if s.can_hurry() { s.horde[0].rest = 3.0; s.emit(.Bell, s.me.x, s.me.z, 0.0, 0.0) } }
+
+/// Is a hit this hard a lucky one? Only ever in the mill.
+pub fn Sim.lucky(mut s: Sim, dmg: f32) -> bool { s.horde.len() > 0 && s.rng.chance(LUCK * minf(dmg / 24.0, 1.0)) }
+
+/// What luck makes of a hit. To a boss it is worth no more than a tenth of his health on top.
+pub fn Sim.luck_on(s: Sim, i: u64, d: f32) -> f32 {
+    let kind = s.mobs[i].kind
+    if is_boss(kind) { d + minf(d * (LUCKY - 1.0), s.full_hp(kind) * 0.1) } else { d * LUCKY }
 }
 
 priv fn minof(a: u32, b: u32) -> u32 { if a < b { a } else { b } }

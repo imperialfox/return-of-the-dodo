@@ -117,7 +117,7 @@ priv fn horned(s: sim.Sim, who: u64) -> bool {
 }
 
 /// Is something at this spot in the player's view? Unseen enemies must not give themselves away by their sparks.
-pub fn in_view(s: sim.Sim, x: f32, z: f32) -> bool { s.phase != .Raid || s.can_see(x, z) }
+pub fn in_view(s: sim.Sim, x: f32, z: f32) -> bool { s.phase != .Raid || s.shows(x, z) }
 
 /// Turn what just happened into something to look at.
 pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
@@ -214,6 +214,10 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             let wet = Bit { kind: .Drop, life: 0.6, size: 0.03, vx: e.b.sin() * 3.4, vz: e.b.cos() * 3.4, r: 0.34, g: 0.009, b: 0.008, drag: 0.6, fall: 11.0, ..q }
             c.burst(wet, n + sim.minf(e.a * 0.15, 8.0).to_u32(), 1.7, 2.6)
             c.burst(Bit { life: 0.26, size: 0.13, grow: 0.9, vx: e.b.sin() * 1.8, vz: e.b.cos() * 1.8, r: 0.42, g: 0.016, b: 0.013, a: 0.55, drag: 4.0, ..q }, 2, 0.5, 0.5)
+            if e.kind == .Crit && e.b > 50.0 {
+                c.spawn(Bit { kind: .Ring, life: 0.4, size: 0.4, grow: 7.0, r: 4.0, g: 2.6, b: 0.6, vx: 0.0, vz: 0.0, ..q })
+                c.burst(Bit { life: 0.7, size: 0.09, r: 4.0, g: 2.6, b: 0.6, fall: 6.0, ..q }, 14, 3.4, 4.0)
+            }
             if e.kind == .Crit { c.spawn(Bit { kind: .Ring, life: 0.22, size: 0.25, grow: 4.0, r: 2.2, g: 1.6, b: 0.7, vx: 0.0, vz: 0.0, ..q }) }
         }
         .Kill => {
@@ -383,7 +387,7 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         }
     }
     for q in s.pots {
-        if q.what == sim.PEPPER || q.what != sim.KEG && q.owner >= 0 && !s.can_see(q.x, q.z) && sim.dist(q.x, q.z, px, pz) > 6.0 { continue }
+        if q.what == sim.PEPPER || q.what != sim.KEG && q.owner >= 0 && !s.shows(q.x, q.z) && sim.dist(q.x, q.z, px, pz) > 6.0 { continue }
         let up: f32 = if q.what == sim.KEG { 1.0 } else { 0.35 }
         c.spawn(Bit { kind: .Streak, x: q.x, y: s.world.y(q.x, q.z) + q.y + up, z: q.z, life: 0.28, size: 0.028, vx: c.rng.range(-1.6, 1.6), vz: c.rng.range(-1.6, 1.6), vy: c.rng.range(0.6, 2.6), r: 4.0, g: 2.2, b: 0.6, fall: 7.0, ..BIT })
         c.put_at(Bit { kind: .Glow, size: 0.22, r: 3.4, g: 1.7, b: 0.5, ..BIT }, q.x, s.world.y(q.x, q.z) + q.y + up - 0.03, q.z, 0.9)

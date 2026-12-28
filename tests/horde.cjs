@@ -36,7 +36,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   check(s.screen === S.Shift, 'opens from the pause menu in the Nest', s.screen); await fits('the choice of nights'); await shot('choice');
   await hit(1); s = await read(); check(s.screen === S.Pause, 'and shuts again', s.screen); await hit(613);
   await hit(3461); s = await read(); check(s.phase === 1 && s.screen === S.Play && s.cash === 0, 'the night begins with nothing in the purse', [s.phase, s.screen, s.cash]);
-  await g.step(60 * 12); s = await read(); check(s.mobs > 0 && await says('Shift 1'), 'the first shift comes up', s.mobs); await shot('first');
+  await g.step(60 * 7); check(await says('SHIFT 1'), 'a shift is announced in big letters'); await shot('cry'); await g.step(60 * 5); check(!(await says('SHIFT 1')), 'briefly'); s = await read(); check(s.mobs > 0 && await says('Shift 1'), 'the first shift comes up', s.mobs); await shot('first');
   if (!touch) { if (pad) await press(13); else await g.key('m'); s = await read(); check(s.screen === S.Play, 'the map stays shut: there is none', s.screen); }
 
   // Shopping, by standing in front of things.
@@ -63,6 +63,13 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   check(s.phase === 1 && s.screen === S.Pause && s.cash >= 4000 && Math.abs(s.x - before.x) < 3, 'and goes on where it stood', [s.phase, s.screen, s.cash, s.x, before.x]);
   await hit(612); await hit(612); await again();
   await hit(910); check(!(await says('Carry on with')), 'a night that was ended is not offered again'); await hit(1); await hit(900); await pause();
+
+  // A boss is announced differently, everyone is on show, and every fifth break in endless is long.
+  await hit(613); await hit(3461); await night(3, 0, 1, 9); await g.step(40); check(await says('SHIFT 3') && await says('Chief Bailiff'), 'a boss is announced by name'); await shot('boss');
+  await night(5, 0, 1, 9); for (let i = 0; i < 90 && !(await says('Long break')); i++) { await night(0, 0, 1, 2); await g.step(40); await stand(i % 2 ? 9 : -12, i % 2 ? 3 : 6); }
+  await stand(-12, 6); check(await says('Long break'), 'the fifth shift earns a long break'); await g.step(100); check(await says('Start shift 6 now'), 'which can be cut short'); await shot('break');
+  await act(); await g.step(60 * 4); check(await says('Shift 6'), 'and is');
+  await pause(); await hit(612); await hit(612);
 
   // Lost, and again, and won.
   await hit(605); await fits('the title'); await hit(910); await hit(3460); await night(9, 0, 0, 9);

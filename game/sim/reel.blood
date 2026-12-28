@@ -19,6 +19,7 @@ pub struct Still {
     pub endless: Option<bool>,
     pub horde: Option<Horde>,
     pub rig: Option<Rig>,
+    pub stun: Option<f32>,
 }
 
 pub fn Sim.still_text(s: Sim) -> str {
@@ -32,6 +33,7 @@ pub fn Sim.still_text(s: Sim) -> str {
         endless: .Some(s.endless),
         horde: if s.horde.len() > 0 { .Some(s.horde[0].clone()) } else { .None },
         rig: .Some(Rig { kegs: s.kegs, traps: s.traps.clone(), steam: s.steam }),
+        stun: .Some(s.stun),
     })
 }
 
@@ -96,6 +98,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     for i in 0..s.world.doors.len() { if (got.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
     if got.rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam }
     s.horde = move shifts
+    if got.stun is .Some(q) { s.stun = clampf(q, 0.0, STUN_REST + STUN) }
     s.dirty = false
     .Some(move s)
 }

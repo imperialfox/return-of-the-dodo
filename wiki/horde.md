@@ -14,7 +14,14 @@ Leaving the mill ends the night. If the page shuts or updates in the middle of o
 ## Shifts
 <!-- also: wave waves drains spawn between -->
 
-Staff come up through the drains, more of them each shift and tougher, and they all know where you are. The bar at the top says how many are left. When the last one is down you have 11 seconds to go shopping, and two powder tins are topped up. Every fifth shift brings the Chief Bailiff or the Factor. Only drains in rooms you could walk to are used, so every gate you open lets more in.
+Staff come up through the drains, more of them each shift, and they all know where you are. Everyone has a little more health than on the shift before: 4% of what they start with, every time. The bar at the top says how many are left. When the last one is down you have 11 seconds to go shopping, and two powder tins are topped up. In endless, every fifth shift is followed by a longer break of 30 seconds, and you can start the next shift early with the action button. Every third shift brings the Chief Bailiff or the Factor, and so does the last of the ten. The first of them bring less health than on the island and more each time, and before shift 9 the Chief Bailiff calls nobody to help him. You can see every one of the staff wherever they are, even behind you or behind a wall, but aiming help still only finds those in your own sight. Only drains in rooms you could walk to are used, so every gate you open lets more in.
+
+Few of the staff bring a gun, and no more than two of those are up at once, not counting a boss. The rest have to come right up to you.
+
+## Lucky hits
+<!-- also: critical crit lucky chance -->
+
+In the mill about one hit in twelve is lucky, and does three times the damage. It says so in gold. Light rounds and pellets are lucky less often, and a boss loses at most a tenth of his health to luck.
 
 ## Temps
 <!-- also: temp temps rat paper hat ledger zombie zombies -->
