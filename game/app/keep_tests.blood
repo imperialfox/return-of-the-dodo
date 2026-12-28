@@ -1,0 +1,35 @@
+/// Keeping things, and what counts as dear.
+namespace app
+
+test "a kept kind stays in the pockets and comes first in the stash" {
+    let a = App.new(3)
+    a.sim.pro.pack[0] = sim.item(sim.M_BAND, 2)
+    a.sim.pro.pack[1] = sim.item(sim.V_CANE, 1)
+    a.keep(sim.V_CANE)
+    a.sim.store_all(a.set.keep.clone())
+    assert a.sim.pro.pack[0].id == 0 && a.sim.pro.pack[1].id == sim.V_CANE
+    let _ = a.sim.gift(sim.item(sim.V_CANE, 1))
+    a.sim.sort_stash(a.set.keep.clone())
+    assert a.sim.pro.stash[0].id == sim.V_CANE
+    let before = sim.bag_count(a.sim.pro.stash, sim.M_BAND)
+    a.keep(sim.V_CANE)
+    a.sim.sort_stash(a.set.keep.clone())
+    assert a.sim.pro.stash[0].id != sim.V_CANE && sim.bag_count(a.sim.pro.stash, sim.M_BAND) == before
+}
+
+test "dear things are held for, treasure only when it would be dropped" {
+    let a = App.new(3)
+    for i in 0..a.sim.pro.errands.len() { a.sim.pro.errands[i].open = false }
+    assert a.dear(sim.loaded(sim.G_BOLT, 1.0), true) && !a.dear(sim.item(sim.M_BAND, 1), true)
+    assert !a.dear(sim.item(33, 1), true) && a.dear(sim.item(33, 1), false)
+    assert a.dear(sim.loaded(sim.G_PISTOL, 0.2).with_part(sim.FIT_MUZZLE, sim.K_COB), true)
+    a.keep(sim.M_BAND)
+    assert a.dear(sim.item(sim.M_BAND, 1), false)
+}
+
+test "nonsense among the kept kinds is thrown out" {
+    let s = default_settings()
+    s.keep = [0, 11, 11, 9999]
+    s.mend()
+    assert s.keep.len() == 1 && s.keep[0] == 11
+}

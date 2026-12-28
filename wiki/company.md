@@ -70,7 +70,7 @@ A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlan
 His rockets do not know their colleagues, so let his guards stand in the rings. He leaves the cartographer's key, 160 rupees or more, a Long Sunday with a monocle, and hard rounds.
 
 ## Trackers
-<!-- also: tracker mongoose smell scent sniff nose trail following followed hunted hunting picked up footprints lose shake dog hound found find me jump jumping leap leaping -->
+<!-- also: tracker mongoose smell scent sniff nose trail following followed hunted hunting picked up footprints lose shake dog hound found find finds finding me jump jumping leap leaping -->
 
 A mongoose in a deerstalker, met only in the [Ebony Highlands](highlands.md), where up to five of them make wide rounds. It sees badly and does not need to: it follows where you have walked. That is how one finds you behind a wall.
 

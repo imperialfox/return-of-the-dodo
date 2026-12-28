@@ -15,7 +15,7 @@ The question is always the same one: one more building, or home now?
 
 - Open your stash and put on the cane vest and the gunny satchel. They are waiting for you there.
 - Take your bandages and all the light rounds you have.
-- Pick where to go and how rough it will be at the hatch. Start with the Cane Coast. Gentle also marks the ways out.
+- Pick where to go and how rough it will be [at the hatch](nest.md). Start with the Cane Coast. Gentle also marks the ways out.
 
 ## Your first ten minutes
 <!-- also: strategy advice -->

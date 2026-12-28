@@ -103,7 +103,7 @@ class Host {
   async restore() {
     const set = await this.store.get('settings').catch(() => null);
     if (typeof set === 'string') this.give(1, set);
-    else if (matchMedia('(prefers-reduced-motion: reduce)').matches) { const d = JSON.parse(this.take(1)); d.shake = 0; this.give(1, JSON.stringify(d)); }
+    else if (matchMedia('(prefers-reduced-motion: reduce)').matches) { const d = JSON.parse(this.take(1)); d.shake = 0; d.calm = 1; this.give(1, JSON.stringify(d)); }
     const saves = await this.store.saves();
     for (let i = 0; i < saves.length; i++) {
       if (this.give(0, saves[i].text)) { this.store.trust(saves[i].slot); if (i) this.say(1); return; }

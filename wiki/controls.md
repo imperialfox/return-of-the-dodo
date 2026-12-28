@@ -39,6 +39,7 @@ Aim with the mouse. The left button fires, and the right button steadies your ai
 | Slot 7 | 7 | Tap it on the hotbar |
 | Slot 8 | 8 | Tap it on the hotbar |
 | Slot 9 | 9 | Tap it on the hotbar |
+| Mark a place | N | Press the map |
 <!-- end -->
 
 ## The hotbar
@@ -99,7 +100,7 @@ Turn the phone sideways. Your left thumb moves the dodo, and pushing further mak
 
 Esc, Menu on a controller, or the pause button at the top right of a touch screen opens the pause menu, and the trip stands still. It does not wait while you are in your pockets, searching a crate or looking at the map.
 
-You can keep walking while any of those three is open. On a keyboard, walk with the usual keys and choose with the mouse or the arrows. On a controller the left stick walks, and the right stick or the D-pad chooses. On a touch screen, walk with your left thumb in the clear strip on the left and tap with the other. You cannot shoot until you close them, and walking away from a crate closes it.
+You can keep walking while any of those three is open. On a keyboard, walk with the usual keys and choose with the mouse or the arrows. On a controller the left stick walks, and the right stick or the D-pad chooses. On a touch screen, walk with your left thumb in the clear strip on the left and tap with the other. You cannot shoot until you close them, and walking away from a crate closes it. In the pockets RB on a controller goes straight to the buttons for the chosen thing and LB goes back to it.
 
 ## This wiki
 <!-- also: wiki open help search ask question look up button guide manual -->

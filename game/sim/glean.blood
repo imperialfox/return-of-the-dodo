@@ -1,0 +1,105 @@
+/// Small change and scrap are picked up by walking over them, and what the player is still short of.
+namespace sim
+
+/// How near a body or a dropped bundle has to be.
+pub const GLEAN: f32 = 1.1
+/// A pile of this breed was put down by a dodo, and stays down.
+pub const PUT_DOWN: u32 = 1
+
+/// Rupees and scrap on the ground under this dodo. Crates and drawers still have to be searched. Scrap is left lying when it
+/// would make the dodo heavier going, or take its last pocket.
+pub fn Sim.glean(mut s: Sim) {
+    if s.phase != .Raid || s.me.dead || s.down > 0.0 { return }
+    for c in 0..s.caches.len() {
+        let kind = s.caches[c].kind
+        if kind != 5 && (kind != 7 || s.caches[c].breed == PUT_DOWN) || s.open == c.to_i32() { continue }
+        if dist(s.me.x, s.me.z, s.caches[c].x, s.caches[c].z) > GLEAN || !s.world.touches(s.me.x, s.me.z, s.caches[c].x, s.caches[c].z) { continue }
+        for i in 0..s.caches[c].items.len() {
+            let it = s.caches[c].items[i]
+            if it.id == 0 { continue }
+            let kind = s.defs[it.id.to_u64()].kind
+            if kind == .Cash {
+                s.caches[c].items[i] = EMPTY
+                s.pro.cash += it.n
+                s.tally.cash += it.n
+                s.say("${it.n} rupees")
+                s.emit(.Coin, s.me.x, s.me.z, it.n.to_f32(), 0.0)
+                s.dirty = true
+            } else if kind == .Part && s.room_for(it) {
+                s.caches[c].items[i] = bag_add(s.defs, mut s.pro.pack, it)
+                s.tally.found += 1
+                s.say(if it.n > 1 { "${s.defs[it.id.to_u64()].name} x${it.n}" } else { s.defs[it.id.to_u64()].name.clone() })
+                s.emit(.Take, s.me.x, s.me.z, it.id.to_f32(), 0.0)
+                s.dirty = true
+            }
+        }
+    }
+}
+
+/// Can scrap be taken without a thought?
+priv fn Sim.room_for(s: Sim, it: Item) -> bool {
+    let d = it.id.to_u64()
+    if !s.god && load_band((s.weight() + s.defs[d].weight * it.n.to_f32()) / CARRY) > (if s.burden() <= 0.75 { 1 } else { 0 }) { return false }
+    let spare: u32 = 0
+    for q in s.pro.pack { if q.id == it.id { spare += s.defs[d].stack - q.n } }
+    spare >= it.n || free_slots(s.pro.pack) > 1
+}
+
+/// One kind of thing the player is collecting: how many there are, and how many it takes for everything that asks for it.
+@derive(Copy, Eq)
+pub struct Want { pub id: u32, pub have: u32, pub need: u32 }
+
+/// All that open errands, the ship and the next improvements to the Nest still take, errands first. What there is enough of is left out.
+pub fn Sim.shopping(s: Sim) -> Vec<Want> {
+    let list: Vec<Want> = []
+    let t = errand_table()
+    for i in 0..t.len() { if s.pro.errands[i].open && !s.pro.errands[i].done && t[i].task == .Bring { ask(mut list, t[i].what, t[i].n) } }
+    for i in 0..REPAIRS.len() { let r = REPAIRS[i]; if !s.pro.made(i) { ask(mut list, r.a, r.an); ask(mut list, r.b, r.bn) } }
+    for w in 0..4u32 { let k = s.next_upgrade(w); if k >= 0 { let u = UPGRADES[k.to_u64()]; ask(mut list, u.a, u.an); ask(mut list, u.b, u.bn) } }
+    let out: Vec<Want> = []
+    for w in list { let have = s.owned(w.id) + bag_count(s.pro.gizzard, w.id); if have < w.need { out.push(Want { id: w.id, have, need: w.need }) } }
+    out
+}
+
+priv fn ask(mut list: Vec<Want>, id: u32, n: u32) {
+    if id == 0 || n == 0 { return }
+    for i in 0..list.len() { if list[i].id == id { list[i].need += n; return } }
+    list.push(Want { id, have: 0, need: n })
+}
+
+/// Everything on the dodo, by kind: number of the thing, then how many, over and over.
+pub fn Sim.carried(s: Sim) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for bag in [s.pro.worn.clone(), s.pro.pack.clone(), s.pro.gizzard.clone()] { count_in(mut out, bag) }
+    out
+}
+
+/// Add a bag to such a list.
+pub fn count_in(mut out: Vec<u32>, bag: [Item]) {
+    for it in bag {
+        if it.id == 0 { continue }
+        let k: u64 = 0
+        while k < out.len() && out[k] != it.id { k += 2 }
+        if k < out.len() { out[k + 1] += it.n } else { out.push(it.id); out.push(it.n) }
+    }
+}
+
+/// What is in `now` and was not in `before`, dearest first.
+pub fn gained(defs: [ItemDef], before: [u32], now: [u32]) -> Vec<(u32, u32)> {
+    let out: Vec<(u32, u32)> = []
+    let i: u64 = 0
+    while i + 1 < now.len() {
+        let had: u32 = 0
+        let k: u64 = 0
+        while k + 1 < before.len() { if before[k] == now[i] { had = before[k + 1] }; k += 2 }
+        if now[i + 1] > had {
+            let n = now[i + 1] - had
+            out.push((now[i], n))
+            let at = out.len() - 1
+            while at > 0 && defs[out[at - 1].0.to_u64()].value * out[at - 1].1 < defs[now[i].to_u64()].value * n { out[at] = out[at - 1]; at -= 1 }
+            out[at] = (now[i], n)
+        }
+        i += 2
+    }
+    out
+}

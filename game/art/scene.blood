@@ -70,6 +70,8 @@ pub struct Scene {
     /// How far each locked door has swung, 0 shut to 1 open.
     pub doors: Vec<f32>
     pub light_flash: f32
+    /// Lightning, gunfire and hits glow instead of flashing.
+    pub calm: bool
     pub rng: sim.Rng
     pub bits: Vec<Bit>
     pub flashes: Vec<Lamp>
@@ -89,14 +91,14 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0,
+        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, calm: false,
         rng: sim.Rng.new(77), bits: [], flashes: [],
         inst: [], runs: [], dust: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS, 99.0),
     }
 }
 
 pub fn Scene.draw(mut c: Scene, mesh: u32, m: M, k: Look, shadow: bool) {
-    let v: [f32; 20] = [m.ax, m.bx, m.cx, m.x, m.ay, m.by, m.cy, m.y, m.az, m.bz, m.cz, m.z, k.r, k.g, k.b, k.flash, k.fade, k.cut, k.seed, k.glow]
+    let v: [f32; 20] = [m.ax, m.bx, m.cx, m.x, m.ay, m.by, m.cy, m.y, m.az, m.bz, m.cz, m.z, k.r, k.g, k.b, if c.calm { k.flash * 0.35 } else { k.flash }, k.fade, k.cut, k.seed, k.glow]
     let first = (c.inst.len() / INST).to_u32()
     for q in v { c.inst.push(q) }
     let n = c.runs.len()
@@ -297,7 +299,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     let (gr, gg, gb): (f32, f32, f32) = if home { (0.13, 0.09, 0.06) } else if s.hour == 2 { (0.30, 0.18, 0.13) } else { (0.36, 0.29, 0.18) }
     let sun = 1.0 - storm * 0.80
     let gloom = 1.0 - storm * 0.42
-    let bolt = c.light_flash
+    let bolt = if c.calm { c.light_flash * 0.12 } else { c.light_flash }
     // Showers grey the light, and the ground stays wet between them. Mist takes the sun and lends the sky its brightness.
     let shower = sim.sat(s.rain() - storm)
     let mist = s.mist()
@@ -451,7 +453,8 @@ priv fn Scene.shine(mut c: Scene, px: f32, pz: f32, home: bool, power: f32) {
     for f in c.flashes {
         if left > 0 && f.life > 0.0 {
             left -= 1
-            for v in [f.x, f.y, f.z, f.reach, f.r * f.life, f.g * f.life, f.b * f.life, 0.0f32] { c.lights.push(v) }
+            let life = if c.calm { f.life * 0.25 } else { f.life }
+            for v in [f.x, f.y, f.z, f.reach, f.r * life, f.g * life, f.b * life, 0.0f32] { c.lights.push(v) }
         }
     }
     let near: f32 = 0.0

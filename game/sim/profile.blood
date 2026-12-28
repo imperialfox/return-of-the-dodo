@@ -28,6 +28,8 @@ pub struct Profile {
     pub deaths: u32
     pub kills: u32
     pub remains: Vec<Remains>
+    /// Insurance for what is worn: see cover.blood.
+    pub insured: u32
     pub wiser: bool
     /// One bit for each of `PROOFS`.
     pub proofs: u32
@@ -40,7 +42,7 @@ pub fn new_profile() -> Profile {
     let p = Profile {
         place: 0, cash: 120, stash: bag(STASH_SIZES[0]), worn: bag(WORN), pack: bag(POCKETS.to_u64()), gizzard: bag(1),
         levels: Vec.filled<u32>(4, 0), errands: Vec.filled<Errand>(ERRANDS, Errand { open: false, done: false, n: 0 }),
-        level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], wiser: false, proofs: 0,
+        level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], insured: 0, wiser: false, proofs: 0,
     }
     p.worn[0] = loaded(G_PISTOL, 0.85)
     p.pack[0] = item(A_LIGHT, 36)
@@ -281,10 +283,11 @@ pub fn Sim.drop(mut s: Sim, a: Area, i: u64) -> bool {
     if c >= 0 {
         let rest = bag_add(s.defs, mut s.caches[c.to_u64()].items, it)
         if rest.id != 0 { s.set(a, i, rest) }
+        s.caches[c.to_u64()].breed = PUT_DOWN
     } else {
         let b = bag(8)
         b[0] = it
-        s.caches.push(Cache { kind: 7, x: s.me.x, z: s.me.z, yaw: s.me.yaw, items: move b, known: 8, search: 0.0, breed: 0 })
+        s.caches.push(Cache { kind: 7, x: s.me.x, z: s.me.z, yaw: s.me.yaw, items: move b, known: 8, search: 0.0, breed: PUT_DOWN })
     }
     s.emit(.Drop, s.me.x, s.me.z, 0.0, 0.0)
     s.dirty = true
@@ -297,9 +300,11 @@ pub fn Sim.take_all(mut s: Sim) {
     for i in 0..n { if s.at(.Cache, i).id != 0 { let _ = s.quick(.Cache, i) } }
 }
 
-pub fn Sim.store_all(mut s: Sim) {
+/// Everything in the pockets goes to the stash, but for the kinds in `keep`.
+pub fn Sim.store_all(mut s: Sim, keep: [u32]) {
     if s.phase != .Base { return }
     for i in 0..s.pro.pack.len() {
+        if among(keep, s.pro.pack[i].id) { continue }
         let rest = bag_add(s.defs, mut s.pro.stash, s.pro.pack[i])
         s.pro.pack[i] = rest
     }
@@ -307,8 +312,9 @@ pub fn Sim.store_all(mut s: Sim) {
     s.dirty = true
 }
 
-pub fn Sim.sort_stash(mut s: Sim) {
-    bag_sort(s.defs, mut s.pro.stash)
+/// The kinds in `keep` come first.
+pub fn Sim.sort_stash(mut s: Sim, keep: [u32]) {
+    bag_sort(s.defs, mut s.pro.stash, keep)
     s.dirty = true
 }
 

@@ -3,10 +3,10 @@
 /// so nothing else has to know that anything was changed.
 namespace app
 
-pub const ACTIONS: u64 = 28
-pub const ACTION_NAMES: [str; 28] = ["Up", "Left", "Down", "Right", "Run", "Dodge", "Creep", "Peck", "Reload", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map", "First gun", "Second gun", "Wiki", "Steady", "That felt wrong", "Slot 3", "Slot 4", "Slot 5", "Slot 6", "Slot 7", "Slot 8", "Slot 9"]
-/// W A S D, Shift, Space, C, V, R, T, Q, G, X, F, Tab, M, 1, 2, K, Z, P, 3 to 9.
-pub const HOME_KEYS: [u32; 28] = [22, 0, 18, 3, 40, 36, 2, 21, 17, 19, 16, 6, 23, 5, 37, 12, 27, 28, 10, 25, 15, 29, 30, 31, 32, 33, 34, 35]
+pub const ACTIONS: u64 = 29
+pub const ACTION_NAMES: [str; 29] = ["Up", "Left", "Down", "Right", "Run", "Dodge", "Creep", "Peck", "Reload", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map", "First gun", "Second gun", "Wiki", "Steady", "That felt wrong", "Slot 3", "Slot 4", "Slot 5", "Slot 6", "Slot 7", "Slot 8", "Slot 9", "Mark a place"]
+/// W A S D, Shift, Space, C, V, R, T, Q, G, X, F, Tab, M, 1, 2, K, Z, P, 3 to 9, N.
+pub const HOME_KEYS: [u32; 29] = [22, 0, 18, 3, 40, 36, 2, 21, 17, 19, 16, 6, 23, 5, 37, 12, 27, 28, 10, 25, 15, 29, 30, 31, 32, 33, 34, 35, 13]
 pub const K_WIKI: u32 = 10
 pub const K_STEADY: u32 = 25
 pub const K_WRONG: u32 = 15
@@ -43,6 +43,11 @@ pub fn Settings.mend(mut s: Settings) {
     if s.guns > 1 { s.guns = 0 }
     if s.tunes > 1 { s.tunes = 0 }
     if s.readout > 1 { s.readout = 0 }
+    if s.compass > 1 { s.compass = 1 }
+    if s.eyes > 2 { s.eyes = 0 }
+    if s.print > 1 { s.print = 0 }
+    if s.calm > 1 { s.calm = 0 }
+    if s.tally > 1 { s.tally = 1 }
     s.sfx = sim.sat(s.sfx)
     s.music = sim.sat(s.music)
     s.ambience = sim.sat(s.ambience)
@@ -52,6 +57,16 @@ pub fn Settings.mend(mut s: Settings) {
     s.stick = sim.sat(s.stick)
     s.zone = sim.sat(s.zone)
     s.zoom = sim.clampf(s.zoom, -1.0, 1.0)
+    let some: Vec<u32> = []
+    for k in s.keep { if k > 0 && k < sim.ITEM_COUNT && !some.contains(k) { some.push(k) } }
+    s.keep = some
+    if s.kits.len() != KITS { s.kits = [[], [], []] }
+    for i in 0..KITS { if !sim.whole_kit(s.kits[i]) { s.kits[i] = [] } }
+    s.met.retain({ k => sim.is_boss(k) })
+    s.again.retain({ k => k > 0 && k < sim.ITEM_COUNT })
+    s.again.truncate(BASKET)
+    if s.out.len() % 2 != 0 { s.out = [] }
+    for i in 0..s.out.len() / 2 { if s.out[i * 2] >= sim.ITEM_COUNT { s.out = []; break } }
     // Lists from before the last few actions had keys keep every choice in them. Each new action gets its own key, or the first nobody uses.
     while s.keys.len() >= FIRST_KEYS && s.keys.len() < ACTIONS && whole(s.keys, s.keys.len(), false) {
         let k = HOME_KEYS[s.keys.len()]
@@ -139,6 +154,7 @@ pub fn App.catch_key(mut a: App) {
     a.ui.ok = false
     a.ui.back = false
     a.ui.alt = false
+    a.ui.mark = false
     a.ui.extra = false
     a.ui.page = 0
     a.ui.nav_x = 0

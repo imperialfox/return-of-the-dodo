@@ -20,6 +20,13 @@ A drain in the cliffs to the east. It is free and quiet, but you only fit if you
 
 At Smuggler's Cut in the far north. Pay 150 rupees from your purse and wait 4 seconds under the sacks. It takes any load.
 
+## Flags and signs
+<!-- also: compass mark marker pin ping waypoint flag direction north point out way arrow lost find friend show where -->
+
+Small signs round the edge of the picture point to the ways out and to your remains. They can be turned off in Settings.
+
+Put down a flag of your own by pressing the map, or with N where you aim. On a controller hold LT and press right on the D-pad, or press A on the map to mark where you stand. The flag shows how far it is. Press the same place again to take it away. Friends on your trip see and hear it, in your colour, and each of you has one.
+
 ## The cyclone
 <!-- also: storm time timer clock how long limit wind rain hurricane violet purple light sky -->
 
@@ -28,7 +35,7 @@ The wind turns after 8 minutes, and by 13 minutes the cyclone is ashore. From th
 ## If you die
 <!-- also: death died dead killed lose lost remains body corpse get back recover stuff extinct -->
 
-You drop everything you wear and carry, except what is in your gizzard. Your remains wait where you fell, marked with a skull on the map, and you have exactly one trip back to that place to fetch them. They wait while you go to the other one, but die anywhere and they are gone. Your stash, your rupees and your errands are safe.
+You drop everything you wear and carry, except what is in your gizzard and what is [insured](nest.md). Your remains wait where you fell, marked with a skull on the map, and you have exactly one trip back to that place to fetch them. They wait while you go to the other one, but die anywhere and they are gone. Your stash, your rupees and your errands are safe.
 
 ## Giving up
 <!-- also: quit abandon stop surrender -->
