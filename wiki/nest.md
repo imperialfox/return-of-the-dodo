@@ -40,6 +40,7 @@ Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear 
 | Flask of tea | 1 | 35 | From the start |
 | Dholl puri | 1 | 40 | From the start |
 | Chilli cakes | 3 | 42 | After 1 escape |
+| Second Opinion | 1 | 640 | After 2 escapes |
 <!-- end -->
 
 ## The workbench
