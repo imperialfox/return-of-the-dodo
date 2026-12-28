@@ -252,11 +252,13 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     ly /= ll
     lz /= ll
     let (sr, sg, sb): (f32, f32, f32) = if home { (0.10, 0.09, 0.08) } else if s.hour == 0 { (3.1, 2.75, 2.15) } else if s.hour == 1 { (3.5, 2.55, 1.55) } else { (2.6, 1.35, 0.80) }
-    let (ar, ag, ab): (f32, f32, f32) = if home { (0.17, 0.15, 0.17) } else if s.hour == 0 { (0.50, 0.66, 0.86) } else if s.hour == 1 { (0.50, 0.58, 0.80) } else { (0.36, 0.40, 0.68) }
+    let (ar, ag, ab): (f32, f32, f32) = if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.50, 0.66, 0.86) } else if s.hour == 1 { (0.50, 0.58, 0.80) } else { (0.36, 0.40, 0.68) }
     let (gr, gg, gb): (f32, f32, f32) = if home { (0.13, 0.09, 0.06) } else if s.hour == 2 { (0.30, 0.18, 0.13) } else { (0.36, 0.29, 0.18) }
-    let sun = 1.0 - storm * 0.88
+    let sun = 1.0 - storm * 0.80
     let gloom = 1.0 - storm * 0.42
     let bolt = c.light_flash
+    // The cyclone has a colour of its own: bruised violet above, sick green on the ground.
+    if !home { ar = sim.mix(ar, 1.05, storm); ag = sim.mix(ag, 1.0, storm); ab = sim.mix(ab, 1.7, storm); gr = sim.mix(gr, 0.34, storm); gg = sim.mix(gg, 0.52, storm); gb = sim.mix(gb, 0.48, storm) }
 
     // Shadow camera: a box round the view, snapped to whole texels so edges do not crawl.
     let half: f32 = sim.minf(17.0 + d * 0.12, 26.0)
@@ -290,7 +292,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
         px, py, pz, s.me.yaw,
         if raid { sim.VIEW_CONE } else { 4.0 }, sim.VIEW_NEAR, if raid { 1.0 } else { 0.0 }, s.world.map.to_f32(),
         sim.sat(s.me.hurt * 2.0), if raid { sim.sat(1.0 - hp / 0.45) } else { 0.0 }, s.me.ads, 0.004 + storm * 0.013,
-        sim.mix(0.62, 0.34, storm), sim.mix(0.74, 0.40, storm), sim.mix(0.80, 0.46, storm), d,
+        sim.mix(0.62, 0.33, storm), sim.mix(0.74, 0.29, storm), sim.mix(0.80, 0.52, storm), d,
         nx, ny, 0.24, nw,
         s.me.vx, s.me.vz, half, LENS,
     ]

@@ -11,7 +11,7 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Peck | V or middle button | LB | Beak |
 | Reload | R | X | Circling arrow |
 | Swap gun | 1, 2, wheel | Y | Two arrows |
-| Change rounds | T | D-pad up | Not offered yet |
+| Change rounds | T | D-pad up | Tap the gun card |
 | Mend | Q | RB | Cross |
 | Creep | C | Click right stick | Eye |
 | Search, use | F or E | A | Gold hand |
@@ -30,4 +30,4 @@ Panels: pointer clicks, drags and right-clicks; controller walks between control
 Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer, 8 wheel, 9–12 sticks, 13–14 triggers, then from 16 four per finger: id, x, y, state (1 new, 2 held, 3 ended). Words: 0–1 keys held, 2–3 keys pressed, 4–5 mouse held and pressed, 6 controller buttons, 7 finger count, 8 flags (1 mouse moved, 2 hidden).
 
 ## Missing
-Rebinding, and changing rounds by touch.
+Rebinding.

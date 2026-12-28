@@ -49,8 +49,9 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             if !in_view(s, e.x, e.z) { return }
             let (dx, dz) = (e.b.sin(), e.b.cos())
             let q = Bit { x: e.x + dx * 0.42, y: y + 0.72, z: e.z + dz * 0.42, ..BIT }
-            c.spawn(Bit { kind: .Flash, life: 0.055, size: 0.62 * heavy, r: 3.6, g: 2.3, b: 0.9, spin: c.rng.range(0.0, 6.0), ..q })
-            c.spawn(Bit { kind: .Streak, life: 0.05, size: 0.09 * heavy, vx: dx * 26.0, vz: dz * 26.0, r: 3.0, g: 1.9, b: 0.7, ..q })
+            c.spawn(Bit { kind: .Flash, life: 0.075, size: 0.76 * heavy, r: 6.0, g: 3.7, b: 1.3, spin: c.rng.range(0.0, 6.0), ..q })
+            c.spawn(Bit { kind: .Glow, life: 0.09, size: 1.15 * heavy, r: 2.2, g: 1.2, b: 0.4, a: 0.7, ..q })
+            c.spawn(Bit { kind: .Streak, life: 0.07, size: 0.15 * heavy, vx: dx * 26.0, vz: dz * 26.0, r: 3.0, g: 1.9, b: 0.7, ..q })
             for _i in 0..3u32 { let j = c.rng.range(-0.3, 0.3); c.spawn(Bit { life: c.rng.range(0.35, 0.8), size: 0.16 * heavy, grow: 0.7, vx: (e.b + j).sin() * 1.6, vz: (e.b + j).cos() * 1.6, vy: 0.5, r: 0.8, g: 0.78, b: 0.74, a: 0.34, drag: 2.5, ..q }) }
             // The spent case.
             if mine { c.spawn(Bit { kind: .Chip, life: 0.7, size: 0.045, vx: 0.0 - dz * 1.8, vz: dx * 1.8, vy: 2.4, r: 0.9, g: 0.62, b: 0.2, fall: 9.0, spin: 3.0, ..q }) }
@@ -147,12 +148,17 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
     // Rounds in flight.
     for q in s.shots {
         if q.owner >= 0 && !in_view(s, q.x, q.z) { continue }
-        let back = sim.minf(q.gone, 1.7)
+        let back = sim.minf(q.gone, 3.4)
         let x = q.x + q.dx * q.speed * sim.TICK * (alpha - 1.0)
         let z = q.z + q.dz * q.speed * sim.TICK * (alpha - 1.0)
         let y = py + 0.72
         let hot = q.owner >= 0
-        c.put_bit(Bit { kind: .Streak, x, y, z, size: 0.042, r: if hot { 3.4 } else { 3.0 }, g: if hot { 0.9 } else { 2.3 }, b: if hot { 0.5 } else { 1.1 }, ..BIT }, x - q.dx * back, y, z - q.dz * back, 0.95)
+        // Theirs burn red, yours gold: a bright core inside a softer halo, so a glance is enough.
+        let (r, g, b): (f32, f32, f32) = if hot { (6.0, 1.1, 0.7) } else { (5.2, 3.6, 1.3) }
+        let line = Bit { kind: .Streak, x, y, z, r, g, b, ..BIT }
+        c.put_bit(Bit { size: 0.17, r: r * 0.4, g: g * 0.4, b: b * 0.4, ..line }, x - q.dx * back, y, z - q.dz * back, 0.5)
+        c.put_bit(Bit { size: 0.06, ..line }, x - q.dx * back, y, z - q.dz * back, 1.0)
+        c.put_bit(Bit { kind: .Glow, size: 0.26, ..line }, x, y, z, 0.8)
     }
     // An auditor's sight line, so the long shot is never a surprise.
     for i in 0..s.mobs.len() {

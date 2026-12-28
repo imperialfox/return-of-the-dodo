@@ -9,4 +9,6 @@
 
 **Phase standing.** Phase 0 is complete apart from this day's gaps. Phase 1's features all exist and pass in Chromium; it is **not signed off** until it has been played by a person and on the iPhone.
 
-**Next.** Play reports, an iPhone pass, difficulty, rounds by touch, then the second region.
+**Second pass, same day.** Bright tracers and flashes, numbers on hits, calmer ground, a violet cyclone, rounds by touch. All browser suites passed again afterwards, apart from one later nudge to the exit markers.
+
+**Next.** Play reports, an iPhone pass, difficulty, then the second region.

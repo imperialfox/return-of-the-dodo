@@ -2,7 +2,7 @@
 
 Source: `research/Escape_From_Duckov_Visual_Study_Expanded.html`, read in full. Its screenshots are linked from other sites. Three could be opened (a daytime camp, a night storm, the warehouse screen) and were used for comparison only, never as assets. The rest were missing or on sites not reachable from here.
 
-What the three showed that this game lacks: tracers bright enough to read at a glance, calmer ground with less grain, colour that changes completely in a storm, and numbers floating off hits.
+What the three showed that this game lacked, since added: tracers bright enough to read at a glance, calmer ground with less grain, colour that changes completely in a storm, and numbers floating off hits.
 
 **Tested** means exercised in Chromium by a script or in a simulation test, as named. **Built** means present and seen running, without a test of its own. Neither means a person has judged it.
 

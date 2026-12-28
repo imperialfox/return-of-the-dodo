@@ -170,10 +170,10 @@ void main() {
     ao = texture(uSplat, w / 128.0 + 0.5).a;
     float t = vK.x;
     vec3 grass = mix(vec3(0.070, 0.128, 0.034), vec3(0.205, 0.205, 0.062), smoothstep(0.25, 0.75, t * 0.75 + n1.r * 0.35));
-    grass *= 0.52 + 1.0 * n3.r * n2.g + 0.34 * n3.g;
-    grass *= 0.80 + 0.45 * smoothstep(0.3, 0.8, texture(uNoise, r2 * w * vec2(1.9, 0.9)).b);
+    grass *= 0.74 + 0.5 * n3.r * n2.g + 0.16 * n3.g;
+    grass *= 0.90 + 0.22 * smoothstep(0.3, 0.8, texture(uNoise, r2 * w * vec2(1.9, 0.9)).b);
     // Bare red earth shows through where the grass is thin.
-    vec3 dirt = mix(vec3(0.235, 0.105, 0.052), vec3(0.40, 0.205, 0.105), n2.r) * (0.76 + 0.5 * n3.b);
+    vec3 dirt = mix(vec3(0.235, 0.105, 0.052), vec3(0.40, 0.205, 0.105), n2.r) * (0.88 + 0.24 * n3.b);
     float bare = smoothstep(0.60, 0.74, n1.g + (n3.r - 0.5) * 0.25);
     c = mix(grass, dirt, bare * 0.75);
     vec3 straw = mix(vec3(0.21, 0.145, 0.060), vec3(0.38, 0.29, 0.13), n3.g) * (0.7 + 0.5 * n3.r);
@@ -184,7 +184,7 @@ void main() {
     float peb = smoothstep(0.80, 0.90, texture(uNoise, r2 * w * 0.42).a) * smoothstep(0.45, 0.6, n2.b);
     road = mix(road, vec3(0.40, 0.32, 0.25) * (0.7 + 0.5 * n3.r), peb * 0.75);
     c = mix(c, road, d);
-    vec3 sand = mix(vec3(0.62, 0.47, 0.285), vec3(0.80, 0.655, 0.44), n2.g) * (0.86 + 0.24 * n3.r);
+    vec3 sand = mix(vec3(0.62, 0.47, 0.285), vec3(0.80, 0.655, 0.44), n2.g) * (0.92 + 0.13 * n3.r);
     sand *= 0.94 + 0.09 * sin((w.x * 0.6 + w.y * 2.6) * 1.5 + n1.r * 14.0);
     c = mix(c, sand, smoothstep(0.35, 0.65, s.g + (n3.b - 0.5) * 0.35));
     vec3 rock = mix(vec3(0.075, 0.072, 0.078), vec3(0.17, 0.155, 0.15), n2.r) * (0.7 + 0.6 * n3.g);
