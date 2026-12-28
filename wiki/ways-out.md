@@ -26,7 +26,7 @@ The wind turns after 8 minutes, and by 13 minutes the cyclone is ashore. From th
 ## If you die
 <!-- also: death died dead killed lose lost remains body corpse get back recover stuff extinct -->
 
-You drop everything you wear and carry, except what is in your gizzard. Your remains wait where you fell, marked with a skull on the map, and you have exactly one trip to fetch them. Die again on the way and they are gone. Your chest, your rupees and your errands are safe.
+You drop everything you wear and carry, except what is in your gizzard. Your remains wait where you fell, marked with a skull on the map, and you have exactly one trip to fetch them. Die again on the way and they are gone. Your stash, your rupees and your errands are safe.
 
 ## Giving up
 <!-- also: quit abandon stop surrender -->
