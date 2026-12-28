@@ -8,19 +8,87 @@ What changed, why, what else was considered, and who decided. For how the game w
 - Every entry comes from a commit, a pull request, a project document or a conversation in the project. Where no source gives a reason, the entry says *not recorded* and does not guess.
 - Decision numbers are permanent. They are grouped by topic, so they do not run in order.
 - A decision that is replaced stays here, marked with the number of the one that replaced it.
-- "Ivan" is the project's owner. "Claude" is the AI doing the work, in several threads at once: [build](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaHsTqToCxE7zemeZoe5m5H5), [bugs](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaWomGLH6HhDqu31UVv87eto), [design](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaAg4i6mqb41ZXnNoEdPHNMX), [changelog](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuza1got3MJb7gBJekcqjTghxQ), [test room](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaLz6FM6XfuvwKUKXLkqDwnv), [gun sounds](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaAkqETgJ5eCu4MknfcEtRg1) and [music](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaGqjNiA7oGxDtCCysyNgRWh). Those links, and the project chat and brief mentioned below, are private to the project.
+- "Ivan" is the project's owner. "Claude" is the AI doing the work, in several threads at once: [build](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaHsTqToCxE7zemeZoe5m5H5), [bugs](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaWomGLH6HhDqu31UVv87eto), [design](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaAg4i6mqb41ZXnNoEdPHNMX), [changelog](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuza1got3MJb7gBJekcqjTghxQ), [test room](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaLz6FM6XfuvwKUKXLkqDwnv), [gun sounds](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaAkqETgJ5eCu4MknfcEtRg1), [music](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaGqjNiA7oGxDtCCysyNgRWh), [speed](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaTNCkWMm35sBFX5V8gKeRAW) and [co-op](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaGrboGuhAEoeASY2UJoofqr). Those links, and the project chat and brief mentioned below, are private to the project.
 - Times are UTC.
 
 ## Where it stands
-*As of 2026-12-28 12:36, after PRs 19 and 20.*
+*As of 2026-12-28 13:12, after PR 32.*
 
 - **Phase 0, research and validation:** complete, apart from what is listed as untested in [TEST_PLAN.md](TEST_PLAN.md).
 - **Phase 1, playable foundation:** every feature exists and passes scripted tests in Chromium. Not signed off (D11).
-- **Phase 2, combat depth:** everything planned in D15 is in: the boss, boat and cyclone played in a browser, things to throw, and gun parts. Enemies that run away were added too. Nobody has declared the phase finished.
-- **Also in:** a test room, controls the player can choose, and recorded gunfire where a build has the files.
-- **Being built, not merged:** locked rooms with keys, and classical music (D31).
+- **Phase 2, combat depth:** everything planned in D15 is in, and since then enemies that run away, locked rooms, a second boss and weather. Nobody has declared the phase finished.
+- **Also in:** a test room, controls the player can choose, a wiki, and recorded gunfire and music where a build has the files.
+- **Being built, not merged:** co-op for up to four players (D37), with other features waiting for it, and faster drawing on a Mac.
 
 ## Changes
+
+### 2026-12-28 · [PR 32](https://github.com/imperialfox/return-of-the-dodo/pull/32) · A wiki, on GitHub and in the game
+Merged 13:12. Commit `48994b0`.
+- **What.** Thirteen pages in [wiki/](wiki/README.md), and the same pages in the game with a search that takes everyday words. K, holding Menu, or a question mark on touch opens it.
+- **Why.** Ivan asked for a wiki readable in both places, opened by its own button, with a search that is a little clever without being an AI. See D34 and D35.
+- **Checked.** 95 rule tests, 11 app tests with 85 everyday questions among them, and a new browser suite on three devices. Not checked: a real phone's keyboard, a real controller.
+
+### 2026-12-28 · [PR 33](https://github.com/imperialfox/return-of-the-dodo/pull/33) · Weather changes what the dodo hears too
+Merged 13:07. Commit `6c80a38`. Ninth design round.
+- **What.** Rain and wind now change how loud things are for the dodo and which rings appear. Violet light is kept for the cyclone alone.
+- **Why.** The design says weather works on the staff and the dodo alike, and only the staff's hearing followed it. The cyclone now muffles sounds for the dodo by up to 45 % as well.
+
+### 2026-12-28 · [PR 31](https://github.com/imperialfox/return-of-the-dodo/pull/31) · Weather
+Merged 13:04. Commit `52e2730`.
+- **What.** Every raid is clear, showery, misty or windy, told at the hatch. Rain hides sound, mist shortens sight, and wind carries sound east.
+- **Why.** Every raid ran through the same calm and the same cyclone. Each kind is meant to change the plan and not only the picture. See D36.
+- **Checked.** 95 rule tests and every browser suite. Not checked: how it sounds, mist on a real graphics chip, Safari.
+
+### 2026-12-28 · [PR 30](https://github.com/imperialfox/return-of-the-dodo/pull/30) · The Chief Bailiff's warning and name
+Merged 13:01. Commit `4dda8ff`. Eighth design round.
+- **What.** A heavy hit no longer shortens his warning, "Move!" looks the same wherever it appears, and he has one name everywhere.
+- **Why.** The design promises fair warning, and a well placed shot made him charge about 0.4 seconds sooner.
+
+### 2026-12-28 · [PR 29](https://github.com/imperialfox/return-of-the-dodo/pull/29) · A steadier music test
+Merged 13:00. Commit `49df9b7`.
+- **What.** The test waits for each part of a recording to be ready. The game is unchanged.
+- **Why.** It had failed once on a busy machine. The fixed wait is the likely cause; the failure itself was not reproduced.
+
+### 2026-12-28 · [PR 28](https://github.com/imperialfox/return-of-the-dodo/pull/28) · A second boss, the Chief Bailiff
+Merged 12:57. Commit `f01e450`.
+- **What.** A very large boar who walks the yard outside the pay office on about two raids in three. He charges up to three times, stamps, whistles once for help, and leaves a key to the room beside him.
+- **Why.** The Factor is beaten with distance and hard rounds. This one asks the player to use the ground. See D33.
+- **Checked.** 88 rule tests and every browser suite. Not checked: whether he is fair for a person.
+
+### 2026-12-28 · [PR 27](https://github.com/imperialfox/return-of-the-dodo/pull/27) · Faults with locked rooms
+Merged 12:53. Commit `4205588`. Seventh bug round.
+- **What.** Three faults. In a raid from before the locked rooms, a clerk or dropped loot could be walled up inside one; such a room now stands open. Prompts no longer flash up after they are used. The map marks a door in a raid only if its key was brought along.
+- **Ruled out.** Moving what was walled up, because loot would then lie where nobody dropped it.
+
+### 2026-12-28 · [PR 25](https://github.com/imperialfox/return-of-the-dodo/pull/25) · Recorded classical music, with a switch
+Merged 12:49. Commit `274fd67`.
+- **What.** El Choclo plays on the title and in the Nest. Tchaikovsky's Fifth, First Piano Concerto and *Swan Lake* follow the raid. Settings switches to the game's own music, and there is a page of credits.
+- **Why.** Ivan asked for these works and the switch (D31). Which movement plays where, and how loud, was Claude's choice, by measurement and not by ear.
+- **Checked.** 83 tests and every browser suite. Not checked: by ear, Safari, speed.
+
+### 2026-12-28 · [PR 26](https://github.com/imperialfox/return-of-the-dodo/pull/26) · Shelves back in place, door names readable
+Merged 12:49. Commit `c426e2f`. Seventh design round.
+- **What.** Shelf boards that hung in the air behind their furniture are back on it, in every building that has shelves. Door names on the map have a dark plate and no longer run into other names.
+- **Why.** Each board had been placed from the last thing on the shelf below. No test covers furniture; it was judged from pictures.
+
+### 2026-12-28 · [PR 24](https://github.com/imperialfox/return-of-the-dodo/pull/24) · Locked rooms and their keys
+Merged 12:45. Commit `79ac445`.
+- **What.** A vanilla shed, a pay office and the Museum of the Late Dodo, each with one door, its own key and better loot than anything lying about. Saves become version 3.
+- **Why.** See D32.
+- **Checked.** Rule tests, a new browser suite, and real saves from versions 1 and 2. Not checked: how often keys should drop.
+
+### 2026-12-28 · [PR 23](https://github.com/imperialfox/return-of-the-dodo/pull/23) · A crash at the hatch, and four more faults
+Merged 12:41. Commit `2dba725`. Fifth and sixth bug rounds.
+- **What.** The game could stop dead on leaving through the hatch on screens faster than 60 Hz. Also fixed: the same crash in the test room, a button that closed a menu and fired as well, dead buttons after changing device, and damaged settings that stopped the game.
+- **Why it hid.** At 60 pictures a second nearly every picture has a step of the rules before it. The browser tests can now draw at 120.
+- **Ruled out.** Checking only while drawing, because other code uses the same number.
+
+### 2026-12-28 · [PR 22](https://github.com/imperialfox/return-of-the-dodo/pull/22) · The last page fits its panel
+Merged 12:39. Commit `99a0209`. Sixth design round, asked for by Ivan.
+- **What.** A long cause of death no longer runs off the last page, old messages no longer cover the pockets, and the design document lists everything the difficulty levels change.
+
+### 2026-12-28 · [PR 21](https://github.com/imperialfox/return-of-the-dodo/pull/21) · Changelog update
+Merged 12:37. Commit `9bbafe7`. Logged PRs 8 to 20 and decisions D24 to D31.
 
 ### 2026-12-28 · [PR 19](https://github.com/imperialfox/return-of-the-dodo/pull/19) · Recorded gunfire, with a switch
 Merged 12:36. Commit `2e33aa4`.
@@ -203,8 +271,14 @@ Gameplay code never learns that keys moved, so new features work without knowing
 **D30. Recorded gunfire is the default, and the recordings stay out of the repository.** 2026-12-28 12:25. The default and the switch were Ivan's request; keeping the files out was Claude's call.
 Ivan bought the recordings. Such licences often do not allow passing files on, and this repository is public, so a build picks the files up from a folder git ignores. If any of the five is missing, the game makes all its own gunfire and hides the switch. *Ruled out:* mixing the two, because the guns would not sound like one set. Which recording suits which gun, and how loud, was Claude's choice by name, type and measurement, not by ear.
 
-**D31. Classical music, with El Choclo as the main theme.** 2026-12-28 12:33, Ivan. *Not built yet.*
-Ivan asked for it with a switch like the guns have, for Tchaikovsky's Fifth Symphony, First Piano Concerto and *Swan Lake* as favourites, and for the game's own sound to go on being developed. The licences of the recordings are being checked first.
+**D31. Classical music, with El Choclo as the main theme.** 2026-12-28 12:33, Ivan. Built in PR 25.
+Ivan asked for it with a switch like the guns have, for Tchaikovsky's Fifth Symphony, First Piano Concerto and *Swan Lake* as favourites, and for the game's own sound to go on being developed. The recordings are CC BY-NC 4.0: free to use and pass on with credit, not for money. If the game is ever sold they need a commercial licence or have to go. They stay out of the repository because they are 23 MB, and are unpacked in 20-second parts because a whole movement would take about 330 MB of a phone's memory. *Ruled out:* the browser's own audio player, because Safari needs a server that sends files in ranges and wants a tap for each one.
+
+**D34. One wiki in one folder, shown in two places.** 2026-12-28 12:45, asked for by Ivan; the form was Claude's.
+The pages in `wiki/` are what GitHub shows, and a script turns them into what the game shows. Tables are filled in from the rules, and sentences that quote a number are tied to the line of code behind them, so a change to the rules is noticed. *Ruled out:* GitHub's separate Wiki tab, which is a repository of its own and could not be checked against the rules or built into the game. Ivan also asked for it to go on improving without reminders, so it is part of the changelog's regular rounds.
+
+**D35. The wiki's search is word matching, not an AI, and a controller opens it by holding Menu.** 2026-12-28 12:46. No AI was Ivan's condition; the rest was Claude's.
+Word endings are cut, other words for things come from a list, near misses in spelling are forgiven, and rare words count for more. It runs inside the game with no network. Holding Menu was chosen because all fifteen changeable buttons already have a job. That one cannot be moved.
 
 ### What the game is
 
@@ -241,11 +315,25 @@ The free pistol of D7 could be sold back to him for ever. *Ruled out:* counting 
 **D27. A wounded enemy fighting alone may run and fetch help.** 2026-12-28, Claude.
 Every fight ended with one side dead. A runner makes the player choose between chasing it towards more enemies and letting it go. The question is asked once, as the wound is taken, so nobody dithers and nothing new is saved. Bailiffs and the Factor never run. *Ruled out:* dropping its gun, because wounding would then pay better than winning.
 
+**D32. A key works once, and locked rooms are new buildings.** 2026-12-28, Claude.
+A key kept for good would become a routine stop; one that is spent asks each time whether to go now or come back better armed. *Ruled out:* locking rooms that already existed, because each had a second way in and moving walls would change fights that had been tested. The rooms have no windows, and a room that holds the dodo or its remains stands open.
+
+**D33. The second boss is beaten with the ground, not with better rounds.** 2026-12-28, Claude.
+He is soft only while dazed, and only running into something solid dazes him. He stands by the pay office because nobody of note was near the new rooms. His 380 health was chosen by hand, because the bots suggested nothing.
+
+**D36. The weather follows the number of raids, not the island.** 2026-12-28, Claude.
+The hatch draws a new island each time it is opened, so weather tied to the island could be redrawn by closing and opening it. This way the forecast is always true and saves need no new field. The first raid is clear, and the first five show every kind.
+
+**D37. Co-op for up to four players, built now.** 2026-12-28 13:02, Ivan.
+Ivan asked what playing with friends would take, then chose the full build. *Also offered:* only a connection test first, which was Claude's recommendation because it settles the two biggest unknowns before a large change; or keeping the plan for later. The connection test still comes first, and other features wait while the rules learn about more than one dodo. The [plan](https://claude.ai/artifact/BRqLDu4N9dUGchb5E8Ufo6) is private to the project.
+
 ## Open questions
 - **How does it run on an iPhone?** The main mobile target, and never tried. No graphics speed has been measured on real hardware either ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
 - **Is it too hard?** Scripted bots win about 2 raids in 12, which says little about people. Ivan has been asked and has not said yet.
-- **What does it sound like?** Nobody has reported on it, including how the recorded guns sit with the rest.
+- **What does it sound like?** Nobody has reported on it, including how the recorded guns and music sit with the rest.
 - **Which branch does GitHub show first?** Still an old working branch, not `main`. Only Ivan can change it, and has been asked.
-- **Are enemy throws and gun parts fair?** Both pass tests, and a clerk's throw has now been seen in the page. No person has reported on either.
+- **Are enemy throws, gun parts and the Chief Bailiff fair?** All pass tests. No person has reported on any of them.
+- **How often should keys drop?** Needs people playing.
+- **What do people ask the wiki?** Its search was taught with questions Claude thought of. Real ones will differ.
 - **Can the dodo's gun be seen from play distance?** [ART_DIRECTION.md](ART_DIRECTION.md) still lists it as hard to see.
 - **When does the second region come?** Planned for later. No date or design is recorded.
