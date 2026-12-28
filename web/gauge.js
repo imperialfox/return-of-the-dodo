@@ -84,6 +84,7 @@ export class Gauge {
    * Four times a second, look for trouble. Each entry in `odd` has a kind, when it began and how long it lasted:
    * away: the page is showing but the keyboard goes elsewhere; `clicks` counts tries to get it back by clicking the game.
    * deaf: a direction is held and the dodo does not even try to move. stuck: it tries and stays put.
+   * unplugged: a controller was in use and the browser no longer shows one.
    * held: one set of keys and buttons down for 30 seconds, as when a release was never heard. frozen: play is on but its clock is not.
    */
   watch(now, dt) {
@@ -102,6 +103,7 @@ export class Gauge {
     this.odd('deaf', able && ticking && asked && going < 0.1, 750, dt, () => ({ ...at, dev: s[3] }));
     this.odd('stuck', able && ticking && spot === was.spot, 2500, dt, () => ({ ...at, to: [r1(ax), r1(az)], dev: s[3] }));
     this.odd('held', same, 30000, dt, () => ({ ...at, held, screen: s[0] }));
+    this.odd('unplugged', s[3] === 1 && !i.pad, 250, dt, () => ({ ...at, screen: s[0], focus: document.hasFocus() }));
     this.odd('frozen', play && !ticking, 1000, dt, () => ({ ...at, shared: !!h.g.shared?.() }));
   }
 

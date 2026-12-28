@@ -58,6 +58,9 @@ const { open } = require('./driver.cjs');
   const far = await pg.evaluate(() => { q.places = {}; play(3); q.picture(clockT += 70000, 1); play(3); q.save(); return { odd: q.doc.odd, fps: q.doc.lines.at(-1).fps, line: q.doc.lines[0], late: q.doc.late.filter((l) => l.gap > 5000).length }; });
   is(far.odd.length === 1 && far.odd[0].k === 'gone' && far.odd[0].for === 70 && far.fps > 55 && !far.late, 'a page put aside is written down as that, not as a slow picture', far); await clear();
   await c.key('Escape'); await play(1); await clear(); odd = await play(5); is(!odd.length, 'a pause is no trouble', odd); await c.key('Escape'); await play(1); await clear();
+  await pg.evaluate(() => { window.real = navigator.getGamepads; navigator.getGamepads = () => [{ connected: true, axes: [0, 1, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }]; });
+  odd = await play(1); is(!odd.length, 'a controller at work is no trouble', odd); await pg.evaluate(() => { navigator.getGamepads = () => [null]; });
+  odd = await play(1); is(odd.length === 1 && odd[0].k === 'unplugged', 'a controller that drops out is written down', odd); await pg.mouse.down(); await pg.mouse.up(); await play(1); await clear();
   // A game that hears the key but does not act on it.
   await pg.evaluate(() => { const f = dodo.g.floats.bind(dodo.g); dodo.g.floats = (n, w, k) => { const r = f(n, w, k); if (w === 12) { r.data[2] = r.data[3] = 0; r.data[4] = 1; } return r; }; });
   odd = await play(2); is(odd.length === 1 && odd[0].k === 'deaf', 'a direction held with no answer is written down', odd);
