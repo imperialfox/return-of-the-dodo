@@ -46,6 +46,7 @@ Holding shows the arc and the reach. Clerks and the Factor throw tins too, at wh
 | Macaque | Fast flanker, burst gun | Chatter | Hold a wall |
 | Boar bailiff | Armoured charger | Snort and a wind-up | Dodge; it dazes itself on walls |
 | The Factor | Boss, shotgun and armour | Slow and loud | Hard rounds, distance |
+| The Surveyor General | Boss, calls rockets down on you | Flags in the air for a second, then red rings | A roof, a hard hit while he waves, or getting close |
 | The Chief Bailiff | Boss, tusks and a plate | Soft while dazed, slow to turn | Stand in front of something solid, then step aside |
 | The Tracker | Highlands only. Poor eyes, a good nose, teeth | Water, rain, chilli; stops short when hurt | Wade the river, or turn round and shoot it while it circles |
 
@@ -95,8 +96,8 @@ The dodo chooses at the hatch. Both share every rule and the same three prices f
 | | Cane Coast | Ebony Highlands |
 |---|---|---|
 | Ground | Open, roads meet in the middle | Cut in two by a river: two bridges and a ford |
-| Staff | Clerks, macaques, boars, two bosses | More of them, more auditors, no boss |
-| Loot | Three locked rooms, the ledger | Better on average, no locked rooms, one top strongbox |
+| Staff | Clerks, macaques, boars, two bosses | More of them, more auditors, Trackers, one boss |
+| Loot | Three locked rooms, the ledger | Better on average, one locked room, one top strongbox |
 | Weather | The day's own | The same, and a cloud every three minutes that shortens everyone's sight |
 
 The highlands are open from the first day, and the hatch says they are rougher. A lock would have hidden them from a new player who only wants to look.

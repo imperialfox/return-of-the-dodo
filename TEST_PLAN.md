@@ -14,6 +14,7 @@
 | `tests/music.cjs` | Parts of a recording join without a gap, repeat, and resume; the right piece plays on the title, in the Nest, on a quiet island, in a fight, in the cyclone and after a loss; the switch works and older settings load whole; a part that will not load, or a copy without recordings, gives the game's own music; phones fit the settings and credits. Uses stand-in recordings | 2026-12-28 | all pass |
 | `tests/flee.cjs` | A clerk hurt by real clicks runs, drops its change and brings two colleagues | 2026-12-28 | all pass |
 | `tests/coast.cjs boat`, `cyclone`, `boss` | Leaving by pirogue, the full cyclone, and beating the Factor | 2026-12-28 | all pass |
+| `tests/surveyor.cjs` mouse, touch, pad | The Surveyor General's flags and rockets, a roof, his end and his key | 2026-12-28 | all pass |
 | `tests/chief.cjs` mouse, touch, pad | The Chief Bailiff's stamp, charge, whistle, end and what he leaves | 2026-12-28 | all pass |
 | `tests/tracker.cjs` mouse, touch, pad | The Tracker follows a trail over the bridge, crouches, leaps, hurts and can be shot | 2026-12-28 | all pass |
 | `tests/wiki.cjs` mouse, touch, pad | Its own button on each device, asking, slips, no answer, reading, scrolling, going back, keys staying out of the text box | 2026-12-28 | all pass |
