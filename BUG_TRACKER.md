@@ -10,6 +10,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| From outside a building you could search a drawer on the other side of the wall or window (seen by Ivan) | The check for a wall in between passed over anything lower than 1.2 m, which is every window sill, and forgave the last 44 cm, so that a tall locker does not stand in its own way. That is more than a wall. Stations and locked doors were not checked at all. Now the line to the thing must not cross a wall, a window or a shut door, also for things on the ground, piles you add to and friends you help up |
 | In a storm the corners of a wide picture stayed nearly dry | Rain is made afresh in every picture, in a patch around what the camera shows. The patch still lay along the compass, and the lean of the camera was added to it as if it were, after the camera was turned. Both are now taken across and down the picture |
 | From the western cliffs of the highlands, the turned view showed an empty dark corner | It looks further out than the old one, past the last square of the valley floor. The outermost squares are now drawn far out. `tests/edge.cjs` stands all round both places and looks for it |
 | A roll began and ended with a jump, and stuttered on screens faster than 60 pictures a second | The walk and the crouch were switched off and on in one picture, and the roll and the melee swing were read from the last tick, not from the moment being drawn. Now both ease over, and the time since the tick is counted in |
