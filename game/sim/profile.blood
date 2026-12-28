@@ -36,7 +36,7 @@ pub const STASH_SIZES: [u64; 3] = [30, 42, 60]
 
 pub fn new_profile() -> Profile {
     let p = Profile {
-        place: 0, cash: 120, stash: bag(STASH_SIZES[0]), worn: bag(5), pack: bag(POCKETS.to_u64()), gizzard: bag(1),
+        place: 0, cash: 120, stash: bag(STASH_SIZES[0]), worn: bag(WORN), pack: bag(POCKETS.to_u64()), gizzard: bag(1),
         levels: Vec.filled<u32>(4, 0), errands: Vec.filled<Errand>(ERRANDS, Errand { open: false, done: false, n: 0 }),
         level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], wiser: false,
     }
@@ -122,7 +122,7 @@ pub fn Sim.hidden(s: Sim, a: Area, i: u64) -> bool { a == .Cache && s.open >= 0 
 
 /// Which worn slot an item belongs in, or -1.
 pub fn worn_slot(kind: Kind) -> i32 {
-    match kind { .Gun => 0, .Vest => 2, .Helm => 3, .Pack => 4, _ => -1 }
+    match kind { .Gun => 0, .Vest => 2, .Helm => 3, .Pack => 4, .Melee => LOOP.to_i32(), _ => -1 }
 }
 
 /// May `it` sit in slot `i` of `a`? The gizzard takes small things only: no guns, armour or bags.
@@ -338,7 +338,7 @@ priv fn free_slots(b: [Item]) -> u64 {
 @derive(Copy)
 pub struct Ware { pub id: u32, pub n: u32, pub after: u32 }
 
-pub const WARES: [Ware; 24] = [
+pub const WARES: [Ware; 28] = [
     Ware { id: 6, n: 30, after: 0 }, Ware { id: 11, n: 1, after: 0 }, Ware { id: 1, n: 1, after: 0 },
     Ware { id: 8, n: 8, after: 0 }, Ware { id: 14, n: 1, after: 0 }, Ware { id: 17, n: 1, after: 0 },
     Ware { id: 19, n: 1, after: 0 }, Ware { id: 12, n: 1, after: 1 }, Ware { id: 3, n: 1, after: 1 },
@@ -347,7 +347,8 @@ pub const WARES: [Ware; 24] = [
     Ware { id: 4, n: 1, after: 4 }, Ware { id: 36, n: 1, after: 0 }, Ware { id: 37, n: 1, after: 1 },
     Ware { id: 38, n: 1, after: 2 }, Ware { id: 42, n: 1, after: 1 },
     Ware { id: 45, n: 1, after: 1 }, Ware { id: 49, n: 1, after: 0 }, Ware { id: 51, n: 1, after: 0 },
-    Ware { id: 52, n: 3, after: 1 },
+    Ware { id: 52, n: 3, after: 1 }, Ware { id: 53, n: 1, after: 0 }, Ware { id: 57, n: 2, after: 0 },
+    Ware { id: 56, n: 1, after: 1 }, Ware { id: 55, n: 1, after: 3 },
 ]
 
 pub fn Sim.price(s: Sim, w: Ware) -> u32 { s.defs[w.id.to_u64()].value * w.n }

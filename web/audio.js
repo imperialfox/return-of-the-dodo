@@ -1,6 +1,6 @@
 // Every sound is synthesised here from short recipes, except gunfire and music where the build has recordings of them (music is in tunes.js). Blood decides what is heard, how loud, and from which side.
 import { Tunes } from './tunes.js';
-const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket'];
+const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', 'swing', 'whack'];
 // A recording for each gun, by item number, and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9]];
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -149,6 +149,15 @@ export class Sound {
   crit(v, p) { this.hit(v, p); const o = this.out(0.26, 0); this.tone(o, 'triangle', 2350, 2300, 0.10, 0.5); this.tone(o, 'sine', 3520, 3500, 0.14, 0.3, 0.02); }
   kill(v, p) { const o = this.out(Math.max(v, 0.4) * 0.5, p * 0.5); this.tone(o, 'sine', 170, 48, 0.24, 1); this.hiss(o, 'lowpass', 900, 160, 0.7, 0.2, 0.7); const q = this.out(0.22, 0); this.tone(q, 'triangle', 880, 880, 0.09, 0.5, 0.05); this.tone(q, 'triangle', 1318, 1318, 0.16, 0.5, 0.12); }
   hurt(v, p) { const o = this.out(0.75, 0); this.tone(o, 'sine', 150, 55, 0.2, 1); this.hiss(o, 'lowpass', 1100, 200, 0.8, 0.12, 0.9); this.squawk(0.4, 0, 520, 300, 0.16); }
+  /** Something heavy through the air: the longer it is, the lower and slower. 53 machete, cutlass, bat, oar, 57 bottle. */
+  swing(v, p, a) { const [lo, hi, len, loud] = [[1100, 4200, 0.12, 0.5], [900, 4800, 0.15, 0.5], [420, 1700, 0.17, 0.75], [170, 760, 0.36, 1], [600, 2000, 0.13, 0.5]][a - 53] || [900, 3200, 0.12, 0.5], o = this.out(Math.max(v, 0.2) * loud, p), at = a === 56 ? 0.16 : 0.02;
+    this.hiss(o, 'bandpass', lo * rnd(0.92, 1.08), hi, 1.2, len, 0.9, at, len * 0.5); if (a === 54) this.tone(o, 'sine', 2900, 3300, 0.16, 0.06, at, 0.03); }
+  /** What it sounds like when it arrives. */
+  whack(v, p, a) { const o = this.out(Math.max(v, 0.25) * 0.95, p, 0.1), j = rnd(0.96, 1.05);
+    if (a === 53 || a === 54) { this.hiss(o, 'bandpass', 3400 * j, 900, 1.4, 0.07, 1); this.tone(o, 'sine', 210, 75, 0.1, 0.9); if (a === 54) for (const f of [2350, 3710]) this.tone(o, 'triangle', f * j, f * j * 0.99, 0.3, 0.12, 0.01); }
+    else if (a === 55) { for (const [f, g, l] of [[520, 1, 0.11], [1290, 0.7, 0.06], [2480, 0.4, 0.035]]) this.tone(o, 'triangle', f * j, f * j * 0.93, l, g); this.hiss(o, 'highpass', 2600, 4200, 0.7, 0.02, 0.9); this.tone(o, 'sine', 150, 60, 0.12, 1); } // the sound of a good one leaving the ground
+    else if (a === 56) { this.tone(o, 'sine', 120 * j, 38, 0.28, 1.4); this.tone(o, 'triangle', 300 * j, 210, 0.1, 0.8); this.hiss(o, 'lowpass', 1500, 200, 0.7, 0.16, 1); for (let i = 0; i < 2; i++) this.hiss(o, 'bandpass', rnd(900, 1500), 700, 4, 0.03, 0.5, 0.05 + i * 0.06); }
+    else { this.tone(o, 'sine', 190, 70, 0.1, 1); this.tone(o, 'triangle', 700 * j, 420, 0.04, 0.6); } }
   /** Something bird-like: a buzzy source through two moving throats. */
   squawk(v, p, a, b, len, at = 0) {
     const c = this.c, t = c.currentTime + at, o = c.createOscillator(), w = c.createOscillator(), wg = c.createGain(), g = c.createGain(), out = this.out(v, p, 0.15);

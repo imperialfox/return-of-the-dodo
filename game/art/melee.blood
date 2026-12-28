@@ -1,0 +1,138 @@
+/// Things to hit people with. Each points along +z with the grip at the origin and its edge down, like the guns.
+namespace art
+
+/// A flat piece of metal along +z from (z, back, edge) triples: thick at the back, thin at the edge.
+priv fn Pen.steel(mut p: Pen, line: [(f32, f32, f32)], thick: f32) {
+    let n = line.len().to_u32()
+    for side in [1.0f32, -1.0] {
+        let base = p.base()
+        for q in line {
+            p.vert(side * thick, q.1, q.0, side, 0.12, 0.0)
+            p.vert(side * thick * 0.8, sim.mix(q.1, q.2, 0.72), q.0, side, 0.0, 0.0)
+            p.vert(0.0, q.2, q.0, side * 0.75, -0.65, 0.0)
+        }
+        for i in 0..n - 1 {
+            for j in 0..2u32 {
+                let a = base + i * 3 + j
+                if side > 0.0 { p.quad(a, a + 3, a + 4, a + 1) } else { p.quad(a + 1, a + 4, a + 3, a) }
+            }
+        }
+    }
+    let base = p.base()
+    for q in line { p.vert(thick, q.1, q.0, 0.0, 1.0, 0.0); p.vert(0.0 - thick, q.1, q.0, 0.0, 1.0, 0.0) }
+    for i in 0..n - 1 { let a = base + i * 2; p.quad(a + 1, a + 3, a + 2, a) }
+}
+
+/// A round thing along +z from (radius, distance) pairs.
+priv fn Pen.turned(mut p: Pen, k: M, prof: [(f32, f32)], seg: u32) { p.m = k.pitch(1.5707964); p.lathe(prof, seg); p.m = k }
+
+pub fn Pen.melee(mut p: Pen, id: u32) {
+    let k = p.m
+    if id == sim.C_MACHETE {
+        p.paint(0xb9c6c8, 0.28)
+        p.steel([(0.05, 0.032, -0.030), (0.20, 0.040, -0.044), (0.36, 0.052, -0.066), (0.50, 0.060, -0.080), (0.58, 0.056, -0.070), (0.64, 0.040, -0.030), (0.665, 0.022, 0.010)], 0.009)
+        // Rust, from an honest job.
+        p.paint(0xa9572f, 0.85)
+        p.slab(-0.0105, 0.010, 0.15, 0.0105, 0.030, 0.24, 0.002)
+        p.slab(-0.0105, 0.024, 0.41, 0.0105, 0.044, 0.47, 0.002)
+        p.paint(0x7d4e2e, 0.7)
+        p.limb([(0.0, -0.030, -0.13, 0.026), (0.0, -0.012, -0.10, 0.030), (0.0, 0.0, -0.03, 0.026), (0.0, 0.0, 0.07, 0.030)], 8)
+        p.paint(0xcdb88a, 0.95)
+        for z in [-0.05f32, -0.022, 0.006] { p.turned(k, [(0.024, z), (0.033, z + 0.005), (0.033, z + 0.018), (0.024, z + 0.023)], 8) }
+    } else if id == sim.C_CUTLASS {
+        p.paint(0xd4dee0, 0.18)
+        p.steel([(0.05, 0.022, -0.030), (0.18, 0.016, -0.040), (0.32, 0.020, -0.042), (0.46, 0.036, -0.032), (0.58, 0.066, -0.008), (0.68, 0.106, 0.034), (0.76, 0.136, 0.120)], 0.009)
+        p.paint(0xe3ad3c, 0.25)
+        // A cup for the knuckles, and a bow back to the pommel.
+        p.turned(k, [(0.0, 0.052), (0.05, 0.048), (0.085, 0.030), (0.098, 0.004), (0.090, 0.004), (0.045, 0.036), (0.0, 0.040)], 16)
+        p.limb([(0.0, -0.090, 0.012, 0.011), (0.0, -0.096, -0.045, 0.011), (0.0, -0.072, -0.105, 0.011), (0.0, -0.012, -0.135, 0.013)], 7)
+        p.m = k.go(0.0, 0.0, -0.14)
+        p.ball(0.03, 0.03, 0.03, 10, 0.0)
+        p.m = k
+        p.paint(0x7a2a26, 0.8)
+        p.turned(k, [(0.018, -0.12), (0.027, -0.08), (0.027, -0.02), (0.022, 0.03)], 10)
+    } else if id == sim.C_BAT {
+        p.paint(0xd9a765, 0.42)
+        p.turned(k, [(0.0, -0.155), (0.036, -0.152), (0.040, -0.138), (0.026, -0.122), (0.021, -0.10), (0.022, 0.08), (0.030, 0.24), (0.047, 0.42), (0.055, 0.56), (0.055, 0.69), (0.046, 0.732), (0.022, 0.75), (0.0, 0.752)], 16)
+        p.paint(0x2c3a52, 0.85)
+        p.turned(k, [(0.0225, -0.10), (0.0265, -0.095), (0.0265, 0.06), (0.0225, 0.065)], 12)
+        p.paint(0xb23a30, 0.55)
+        for z in [0.47f32, 0.505] { p.turned(k, [(0.050, z), (0.0535, z + 0.003), (0.0565, z + 0.014), (0.052, z + 0.018)], 16) }
+    } else if id == sim.C_OAR {
+        p.paint(0xb98a52, 0.7)
+        p.turned(k, [(0.0, -0.44), (0.030, -0.435), (0.034, -0.40), (0.024, -0.36), (0.027, -0.2), (0.027, 0.66), (0.022, 0.84), (0.0, 0.86)], 10)
+        // Wide and flat, painted at the end so that others would see it coming.
+        for q in [(0.70f32, 0.88f32, 0.055f32, 0xb98a52u32), (0.86, 1.04, 0.082, 0xb98a52), (1.03, 1.10, 0.090, 0xf0e4c8), (1.09, 1.25, 0.092, 0x2f7f86)] {
+            p.paint(q.3, 0.65)
+            p.slab(-0.013, 0.0 - q.2, q.0, 0.013, q.2, q.1, 0.010)
+        }
+        p.paint(0x6b4326, 0.9)
+        p.turned(k, [(0.028, 0.18), (0.040, 0.19), (0.040, 0.32), (0.028, 0.33)], 10)
+        p.paint(0xcdb88a, 0.95)
+        for z in [-0.30f32, -0.27, -0.24] { p.turned(k, [(0.026, z), (0.034, z + 0.005), (0.034, z + 0.02), (0.026, z + 0.025)], 8) }
+    } else if id == sim.C_BOTTLE {
+        // Held by the neck, which is the end that will be left.
+        p.paint(0x3f6b34, 0.08)
+        p.turned(k, [(0.0, -0.105), (0.030, -0.104), (0.034, -0.092), (0.030, -0.078), (0.024, -0.072), (0.025, 0.05), (0.034, 0.09), (0.070, 0.145), (0.080, 0.18), (0.080, 0.36), (0.072, 0.378), (0.0, 0.366)], 18)
+        p.paint(0xf0e0b8, 0.9)
+        p.turned(k, [(0.0805, 0.205), (0.0825, 0.208), (0.0825, 0.325), (0.0805, 0.328)], 18)
+        p.paint(0xb23a30, 0.8)
+        p.turned(k, [(0.083, 0.245), (0.0842, 0.25), (0.0842, 0.285), (0.083, 0.29)], 18)
+        p.paint(0xc9a06b, 0.9)
+        p.turned(k, [(0.0, -0.135), (0.021, -0.134), (0.023, -0.10), (0.0, -0.10)], 10)
+    }
+    p.m = k
+}
+
+/// How each is laid out as an icon: size, and how far along it the middle is.
+priv const SHOWN: [(f32, f32); 5] = [(0.86, 0.27), (0.80, 0.31), (0.80, 0.30), (0.46, 0.40), (1.15, 0.12)]
+
+pub fn Pen.melee_good(mut p: Pen, id: u32) {
+    let k = p.m
+    let (size, mid) = SHOWN[(id - sim.C_MACHETE).to_u64()]
+    p.m = k.go(0.0, 0.28, 0.0).yaw(-1.5707964).pitch(-0.62).size(size).go(0.0, 0.0, 0.0 - mid)
+    p.melee(id)
+    p.m = k
+}
+
+/// The worn melee weapon: in the wing while it swings, otherwise on the dodo's back or hip.
+/// `root` is the dodo's feet, `body` its middle.
+pub fn Scene.wield(mut c: Scene, s: sim.Sim, root: M, body: M, big_pack: bool, k: Look) {
+    let id = s.pro.worn[sim.LOOP].id
+    // A bottle is gone the moment it lands, but the wing has not heard yet.
+    let swinging = s.swing != 0 && s.me.peck > 0.0 && s.me.heal <= 0.0
+    if swinging {
+        let (turn, dip) = swing_pose(s)
+        let flip: f32 = if s.swings % 2 == 0 { -1.0 } else { 1.0 }
+        if s.swing == sim.C_BOTTLE && s.land <= 0.0 { return }
+        let hand = root.go(0.0, 0.70, 0.05).yaw(turn).go(0.0, dip * 0.45, 0.42)
+        let long: f32 = if s.swing == sim.C_OAR { 1.12 } else { GUN_SIZE }
+        c.draw(M_MELEE + s.swing - sim.C_MACHETE, hand.pitch(0.0 - dip).roll(flip * 1.35).size(long), k, true)
+        return
+    }
+    if !sim.is_melee(id) { return }
+    let out: f32 = if big_pack { 0.10 } else { 0.0 }
+    let at = if id == sim.C_OAR { body.go(0.34 + out, 0.18, -0.10).yaw(sim.PI).pitch(-0.62).go(0.0, 0.0, -0.35).size(0.98) }
+        else if id == sim.C_BOTTLE { body.go(0.39, -0.10, -0.08).pitch(1.35).size(0.95) }
+        else { body.go(0.40, 0.06, 0.10).yaw(sim.PI + 0.10).pitch(0.42).size(1.0) }
+    c.draw(M_MELEE + id - sim.C_MACHETE, at, k, true)
+}
+
+/// Where a swing is: how far round from straight ahead, and how high the weapon points. Back first, then through, then on past.
+pub fn swing_pose(s: sim.Sim) -> (f32, f32) {
+    let m = sim.melee_of(s.swing)
+    let flip: f32 = if s.swings % 2 == 0 { -1.0 } else { 1.0 }
+    let long = sim.maxf(s.span, 0.01)
+    let at = (long - s.me.peck) / long
+    let lead = m.lead / m.gap
+    // The blow is where the arc is halfway.
+    let cut = sim.minf(0.075 / long, lead * 0.6)
+    let wide = m.arc + 0.75
+    let over = s.swing == sim.C_BOTTLE
+    let back = sim.smooth(0.0, lead - cut, at)
+    let through = sim.sat((at - lead + cut) / (cut * 2.0))
+    let home = sim.smooth(lead + cut * 2.5, 1.0, at)
+    let turn = flip * (sim.mix(0.0, wide, back) - through * wide * 2.0 + home * wide * 0.7)
+    let dip = sim.mix(0.0, if over { 1.9 } else { 0.55 }, back) - through * (if over { 2.3 } else { 0.65 }) + home * 0.1
+    (if over { turn * 0.25 } else { turn }, dip)
+}

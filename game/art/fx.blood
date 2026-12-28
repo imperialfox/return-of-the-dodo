@@ -109,6 +109,22 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             c.burst(Bit { kind: .Streak, life: 0.45, size: 0.05, r: 5.0, g: 2.8, b: 0.9, fall: 9.0, drag: 1.0, ..q }, 16, 10.0, 6.0)
             c.light(e.x, y + 1.4, e.z, 26.0, 14.0, 5.0, 13.0)
         }
+        .Swing => {}
+        .Whack => {
+            if e.who == s.home { c.shake = sim.maxf(c.shake, if e.a == sim.C_OAR.to_f32() || e.a == sim.C_BAT.to_f32() { 0.55 } else { 0.35 }) }
+            let q = Bit { x: e.x, y: y + 0.75, z: e.z, ..BIT }
+            c.spawn(Bit { kind: .Flash, life: 0.09, size: 0.7, r: 3.4, g: 2.9, b: 2.0, spin: c.rng.range(0.0, 6.0), ..q })
+            c.spawn(Bit { kind: .Ring, life: 0.22, size: 0.22, grow: 5.5, r: 2.4, g: 2.0, b: 1.2, ..q })
+            // Sparks go the way of the blow.
+            c.burst(Bit { kind: .Streak, life: 0.22, size: 0.04, vx: e.b.sin() * 7.0, vz: e.b.cos() * 7.0, r: 3.2, g: 2.4, b: 1.2, drag: 2.0, ..q }, 7, 3.0, 2.0)
+            if e.a != sim.C_MACHETE.to_f32() { c.burst(Bit { life: 0.5, size: 0.2, grow: 0.8, vx: e.b.sin() * 3.0, vz: e.b.cos() * 3.0, y: y + 0.15, r: 0.8, g: 0.68, b: 0.52, a: 0.4, drag: 3.0, ..q }, 5, 1.2, 0.5) }
+        }
+        .Smash if e.a == 3.0 => {
+            // A bottle, on somebody.
+            let q = Bit { x: e.x, y: y + 0.9, z: e.z, ..BIT }
+            c.burst(Bit { kind: .Chip, life: 0.9, size: 0.055, r: 0.28, g: 0.55, b: 0.22, fall: 10.0, ..q }, 18, 4.0, 3.6)
+            c.burst(Bit { life: 0.4, size: 0.12, grow: 0.7, r: 0.85, g: 0.55, b: 0.2, a: 0.55, drag: 3.0, ..q }, 8, 2.6, 1.4)
+        }
         .Smash => {
             let hot = e.a == 2.0
             let q = Bit { x: e.x, y: y + 0.2, z: e.z, ..BIT }
