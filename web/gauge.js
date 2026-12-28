@@ -3,6 +3,7 @@
 // Nothing here may slow the game or stop it: counting is a few sums a picture, and any failure to save is the end of the matter.
 const MINUTE = 60000, STEP = 0.5, BINS = 200; // times are sorted into half-millisecond bins up to 100 ms
 const LINES = 300, LATES = 40, ODDS = 60, RUNS = 80; // lines, stumbles and troubles in a session's record, and records kept
+const GONE = 5000; // a wait this long is the page being put aside
 const LOOK = 250; // how often control is checked
 
 class Tally {
@@ -15,7 +16,7 @@ const r1 = (v) => Math.round(v * 10) / 10;
 
 export class Gauge {
   constructor(host, open = () => window.claude?.use?.('db')) {
-    this.host = host; this.open = open; this.last = 0; this.spent = 0; this.places = {}; this.on = {}; this.keys = this.clicks = this.off = this.looked = 0; this.begin();
+    this.host = host; this.open = open; this.last = 0; this.spent = 0; this.places = {}; this.on = {}; this.keys = this.clicks = this.moves = this.off = this.went = this.looked = 0; this.begin();
   }
 
   begin() {
@@ -41,6 +42,8 @@ export class Gauge {
     const gap = this.last ? now - this.last : 0;
     this.last = now;
     if (gap <= 0) return;
+    // The browser stopped asking for pictures without saying the page was hidden, as when another panel covers it. That is time away, not a slow picture.
+    if (gap > GONE) { this.gone(now, gap); return; }
     if (now - this.looked >= LOOK) { this.watch(now, this.looked ? now - this.looked : 0); this.looked = now; }
     const place = s[0] !== 0 ? 'panel' : s[6] ? 'raid' : 'nest';
     const p = this.places[place] ||= { gap: new Tally(), busy: new Tally(), card: new Tally(), draws: 0, tris: 0, low: 0 };
@@ -60,11 +63,20 @@ export class Gauge {
     else { let k = 0; for (let i = 1; i < l.length; i++) if (l[i].gap < l[k].gap) k = i; if (l[k].gap < e.gap) l[k] = e; }
   }
 
+  /** Put aside, and whether the game had the keyboard when it came back. */
+  gone(now, gap) {
+    this.rest(); this.last = now;
+    const s = this.host.state, odd = this.doc.odd;
+    if (odd.length < ODDS) odd.push({ k: 'gone', t: Math.round((now - gap - this.t0) / 1000), for: r1(gap / 1000), screen: s[0], phase: s[6], focus: document.hasFocus() }); else this.doc.more = (this.doc.more || 0) + 1;
+    this.hurry();
+  }
+
   // ── is the player in control? ──
   /** Presses and clicks are counted, never which key. A click that leaves the page without the keyboard is the one to catch. */
   listen(canvas) {
     const on = (t, n, f) => t.addEventListener(n, (e) => this.host.note(() => f(e)), { capture: true, passive: true });
     on(window, 'keydown', (e) => { if (!e.repeat) this.keys++; });
+    on(window, 'mousemove', () => { this.moves++; });
     on(canvas, 'mousedown', () => { this.clicks++; if (this.on.away) this.on.away.clicks++; });
   }
 
@@ -72,6 +84,7 @@ export class Gauge {
    * Four times a second, look for trouble. Each entry in `odd` has a kind, when it began and how long it lasted:
    * away: the page is showing but the keyboard goes elsewhere; `clicks` counts tries to get it back by clicking the game.
    * deaf: a direction is held and the dodo does not even try to move. stuck: it tries and stays put.
+   * unplugged: a controller was in use and the browser no longer shows one.
    * held: one set of keys and buttons down for 30 seconds, as when a release was never heard. frozen: play is on but its clock is not.
    */
   watch(now, dt) {
@@ -80,7 +93,9 @@ export class Gauge {
     const held = [i.held[0] >>> 0, i.held[1] >>> 0, i.mouse], same = !!was && held.some(Boolean) && held.every((k, n) => k === was.held[n]);
     // Staying put is measured from where it began, so creeping along a wall does not count.
     const spot = was && able && asked && going > 0.8 && Math.hypot(x - was.spot[0], z - was.spot[1]) < 0.3 ? was.spot : [x, z];
-    this.seen = { ticks: s[7], held, spot };
+    // A longer hop is a new place, not a walk.
+    if (was) { const step = Math.hypot(x - was.at[0], z - was.at[1]); if (step < 5) this.went += step; }
+    this.seen = { ticks: s[7], held, spot, at: [x, z] };
     if (!dt) return;
     const mouse = s[3] === 0, off = mouse && !document.hasFocus(), at = { x: r1(x), z: r1(z), phase: s[6] };
     if (off) this.off += dt;
@@ -88,6 +103,7 @@ export class Gauge {
     this.odd('deaf', able && ticking && asked && going < 0.1, 750, dt, () => ({ ...at, dev: s[3] }));
     this.odd('stuck', able && ticking && spot === was.spot, 2500, dt, () => ({ ...at, to: [r1(ax), r1(az)], dev: s[3] }));
     this.odd('held', same, 30000, dt, () => ({ ...at, held, screen: s[0] }));
+    this.odd('unplugged', s[3] === 1 && !i.pad, 250, dt, () => ({ ...at, screen: s[0], focus: document.hasFocus() }));
     this.odd('frozen', play && !ticking, 1000, dt, () => ({ ...at, shared: !!h.g.shared?.() }));
   }
 
@@ -139,8 +155,8 @@ export class Gauge {
       let late = 0; for (let i = Math.ceil(mid * 1.5 / STEP); i <= BINS; i++) late += g.bins[i];
       this.doc.lines.push({ t: at, place, n: g.n, fps: r1(1000 * g.n / g.sum), mid: r1(mid), p95: r1(g.at(0.95)), p99: r1(g.at(0.99)), max: Math.round(g.max), late,
         busy: [r1(p.busy.at(0.5)), r1(p.busy.at(0.99))], card: p.card.n ? [r1(p.card.at(0.5)), r1(p.card.max)] : null, draws: Math.round(p.draws / g.n), ktris: Math.round(p.tris / g.n / 1000),
-        rung: h.rung, low: p.low, setting: h.state[4], size: [...h.r.size], window: [innerWidth, innerHeight], keys: this.keys, clicks: this.clicks, off: Math.round(this.off / 1000) });
-      this.keys = this.clicks = this.off = 0;
+        rung: h.rung, low: p.low, setting: h.state[4], size: [...h.r.size], window: [innerWidth, innerHeight], keys: this.keys, clicks: this.clicks, moves: this.moves, off: Math.round(this.off / 1000), went: Math.round(this.went), dev: h.state[3], pad: !!h.input.pad });
+      this.keys = this.clicks = this.moves = this.off = this.went = 0;
     }
     this.places = {}; this.place = null; this.spent = 0;
     if (this.doc.lines.length) this.send();

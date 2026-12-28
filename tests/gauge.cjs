@@ -55,12 +55,17 @@ const { open } = require('./driver.cjs');
   is(odd.length === 1 && odd[0].k === 'away' && odd[0].clicks === 2 && odd[0].for >= 2.5, 'keys going elsewhere are written down, with the clicks that did not bring them back', odd);
   await pg.evaluate(() => { lost = false; }); const over = (await play(2))[0].for; is(over < 3.6, 'and it ends when they come back', over); await clear();
   odd = await play(3, true); is(odd.length === 1 && odd[0].k === 'frozen', 'play that stops without a panel open is written down', odd); await play(1); await clear();
+  const far = await pg.evaluate(() => { q.places = {}; play(3); q.picture(clockT += 70000, 1); play(3); q.save(); return { odd: q.doc.odd, fps: q.doc.lines.at(-1).fps, line: q.doc.lines[0], late: q.doc.late.filter((l) => l.gap > 5000).length }; });
+  is(far.odd.length === 1 && far.odd[0].k === 'gone' && far.odd[0].for === 70 && far.fps > 55 && !far.late, 'a page put aside is written down as that, not as a slow picture', far); await clear();
   await c.key('Escape'); await play(1); await clear(); odd = await play(5); is(!odd.length, 'a pause is no trouble', odd); await c.key('Escape'); await play(1); await clear();
+  await pg.evaluate(() => { window.real = navigator.getGamepads; navigator.getGamepads = () => [{ connected: true, axes: [0, 1, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }]; });
+  odd = await play(1); is(!odd.length, 'a controller at work is no trouble', odd); await pg.evaluate(() => { navigator.getGamepads = () => [null]; });
+  odd = await play(1); is(odd.length === 1 && odd[0].k === 'unplugged', 'a controller that drops out is written down', odd); await pg.mouse.down(); await pg.mouse.up(); await play(1); await clear();
   // A game that hears the key but does not act on it.
   await pg.evaluate(() => { const f = dodo.g.floats.bind(dodo.g); dodo.g.floats = (n, w, k) => { const r = f(n, w, k); if (w === 12) { r.data[2] = r.data[3] = 0; r.data[4] = 1; } return r; }; });
   odd = await play(2); is(odd.length === 1 && odd[0].k === 'deaf', 'a direction held with no answer is written down', odd);
   const m = await pg.evaluate(() => { for (let i = 0; i < 90; i++) q.odd('x', true, 0, 1, () => ({})), delete q.on.x; const n = [q.doc.odd.length, q.doc.more]; q.broke(new Error('trap')); return { n, marks: [...new Set(marks)], broke: q.doc.broke, keys: q.keys + q.doc.lines.reduce((a, l) => a + l.keys, 0), text: JSON.stringify(q.doc).length }; });
-  is(m.n[0] === 60 && m.n[1] === 31, 'troubles kept are capped', m.n); is(m.broke === 'trap', 'a game that breaks says why', m); is(m.keys >= 4, 'presses are counted', m.keys); is(['stuck', 'held', 'away', 'frozen', 'deaf'].every((k) => m.marks.includes(k)), 'each trouble is marked for whoever records', m.marks);
+  is(m.n[0] === 60 && m.n[1] === 31, 'troubles kept are capped', m.n); is(m.broke === 'trap', 'a game that breaks says why', m); is(m.keys >= 4, 'presses are counted', m.keys); is(far.line.went >= 2 && far.line.dev === 0 && far.line.pad === false && far.line.moves > 0, 'a line says how far the dodo went and with what', far.line); is(['stuck', 'held', 'away', 'frozen', 'deaf'].every((k) => m.marks.includes(k)), 'each trouble is marked for whoever records', m.marks);
   is(await pg.evaluate(() => !!dodo.gauge) && !c.errors.length, 'no page errors while checking control', c.errors); await c.browser.close();
   is(r.dropped, 'a broken gauge is dropped and the game goes on');
   is(!g.errors.length, 'no page errors', g.errors);
