@@ -10,6 +10,8 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| The chilli cloud and the burning rum did their work unseen; only the first burst showed, and a stray half cloud sat at the middle of the map | Their puffs and flames were drawn at the map's origin, because their place was given only as the end of a line |
+| Touch: one tap could throw and search at once | The two buttons' areas overlapped |
 | The raid went on behind the title screen, so a dodo could be shot before Carry on was pressed | Only Pause, Settings and Help stopped time |
 | Quick clicks did nothing on fast screens | A click that came and went between two ticks was never passed on |
 | Pecks, and a boar's bite, reached through walls | Reach ignored walls |
