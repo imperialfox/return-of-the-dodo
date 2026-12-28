@@ -8,17 +8,82 @@ What changed, why, what else was considered, and who decided. For how the game w
 - Every entry comes from a commit, a pull request, a project document or a conversation in the project. Where no source gives a reason, the entry says *not recorded* and does not guess.
 - Decision numbers are permanent. They are grouped by topic, so they do not run in order.
 - A decision that is replaced stays here, marked with the number of the one that replaced it.
-- "Ivan" is the project's owner. "Claude" is the AI doing the work, in several threads at once: [build](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaHsTqToCxE7zemeZoe5m5H5), [bugs](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaWomGLH6HhDqu31UVv87eto), [design](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaAg4i6mqb41ZXnNoEdPHNMX) and [changelog](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuza1got3MJb7gBJekcqjTghxQ). Those links, and the project chat and brief mentioned below, are private to the project.
+- "Ivan" is the project's owner. "Claude" is the AI doing the work, in several threads at once: [build](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaHsTqToCxE7zemeZoe5m5H5), [bugs](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaWomGLH6HhDqu31UVv87eto), [design](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaAg4i6mqb41ZXnNoEdPHNMX), [changelog](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuza1got3MJb7gBJekcqjTghxQ), [test room](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaLz6FM6XfuvwKUKXLkqDwnv), [gun sounds](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaAkqETgJ5eCu4MknfcEtRg1) and [music](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaGqjNiA7oGxDtCCysyNgRWh). Those links, and the project chat and brief mentioned below, are private to the project.
 - Times are UTC.
 
 ## Where it stands
-*As of 2026-12-28, after PR 7.*
+*As of 2026-12-28 12:36, after PRs 19 and 20.*
 
 - **Phase 0, research and validation:** complete, apart from what is listed as untested in [TEST_PLAN.md](TEST_PLAN.md).
 - **Phase 1, playable foundation:** every feature exists and passes scripted tests in Chromium. Not signed off (D11).
-- **Phase 2, combat depth:** under way. The boss, boat exit and cyclone play through in a browser, and things to throw are in (D20). Weapon attachments are next (D15).
+- **Phase 2, combat depth:** everything planned in D15 is in: the boss, boat and cyclone played in a browser, things to throw, and gun parts. Enemies that run away were added too. Nobody has declared the phase finished.
+- **Also in:** a test room, controls the player can choose, and recorded gunfire where a build has the files.
+- **Being built, not merged:** locked rooms with keys, and classical music (D31).
 
 ## Changes
+
+### 2026-12-28 · [PR 19](https://github.com/imperialfox/return-of-the-dodo/pull/19) · Recorded gunfire, with a switch
+Merged 12:36. Commit `2e33aa4`.
+- **What.** Each of the five guns can play a recording. Settings switches between recorded gunfire and the game's own. All other sounds are unchanged.
+- **Why.** Ivan supplied the recordings and asked for both the default and the switch. See D30.
+- **Checked.** 77 rule tests and every browser suite, with recordings in the build. Not checked: the mix by ear, Safari, logic speed.
+
+### 2026-12-28 · [PR 20](https://github.com/imperialfox/return-of-the-dodo/pull/20) · Test room wording
+Merged 12:32. Commit `f88aa79`. Fifth design round.
+- **What.** The spawn hint uses a key cap, "Boar" is "Bailiff" as in the rest of the game, medicine says "Use", and the weight line says nothing slows you down.
+- **Why.** Each follows a rule in the design documents, named in the pull request. The round also looked for text that still names a movable key directly and found none.
+
+### 2026-12-28 · [PR 18](https://github.com/imperialfox/return-of-the-dodo/pull/18) · The test room
+Merged 12:29. Commits `728f679`, `8ae0d60`. This carries [PR 12](https://github.com/imperialfox/return-of-the-dodo/pull/12), which clashed with PR 17 and could no longer merge by itself.
+- **What.** A walled room reached from the title or the pause menu, with enemies, god mode, and a menu that spawns any item or enemy.
+- **Why.** Ivan asked for it, to try things without risk, and chose to merge it. See D28.
+- **Found on the way.** Floor slabs exactly level with the ground flickered. Settling the clash first lost the line that stops the world while keys are being chosen, and no test noticed, so there is now one that does.
+- **Checked.** 73 rule tests and every browser suite on the merged build. Not on a real phone or controller.
+
+### 2026-12-28 · [PR 17](https://github.com/imperialfox/return-of-the-dodo/pull/17) · Choose your own keys and buttons
+Merged 12:27. Commit `c58a4f8`.
+- **What.** All 18 keyboard actions and 15 controller actions can be moved, and prompts show the chosen names.
+- **Why.** The coverage matrix had listed it as not started; why it came next is *not recorded*. How it behaves is D29.
+- **Checked.** Rule tests and every browser suite. Not checked: a real controller, or keyboards not laid out like a US one.
+
+### 2026-12-28 · [PR 16](https://github.com/imperialfox/return-of-the-dodo/pull/16) · Frightened enemies run the right way
+Merged 12:27. Commit `966fb5f`. Bug hunt, round 4.
+- **What.** An enemy that lost its nerve at long range ran towards the dodo, because its run was measured from the dodo. It is now measured from the runner.
+- **Ruled out.** Adding the dodo's distance to the run: the sideways choices would land far away and mostly be blocked.
+
+### 2026-12-28 · [PR 15](https://github.com/imperialfox/return-of-the-dodo/pull/15) · The map arrow points the right way
+Merged 12:24. Commit `3826d40`. Bug hunt, round 3.
+- **What.** The map arrow pointed backwards and the stash's scroll arrows were swapped. One shape was drawn upside down, so it was fixed there. *Ruled out:* correcting each use, because the next arrow would be wrong again.
+- **Also.** 300 random moves on each of 60 dodos showed no gun part or round made or lost.
+
+### 2026-12-28 · [PR 14](https://github.com/imperialfox/return-of-the-dodo/pull/14) · Enemies that run away and fetch help
+Merged 12:21. Commits `f6f1b10`, `0c0bccc`.
+- **What.** A badly wounded clerk, auditor or macaque with no colleague fighting beside it may run for help. See D27.
+- **Checked.** 62 rule tests and every browser suite. Not checked: the squeal by ear, or whether it happens often enough for a person.
+
+### 2026-12-28 · [PR 13](https://github.com/imperialfox/return-of-the-dodo/pull/13) · Gun parts named
+Merged 12:21. Commit `97379e7`. Third design round.
+- **What.** Choosing a gun names the parts on it, a controller is told which part X takes off, and the monocle mentions its longer range.
+- **Why.** The part boxes show only pictures, and the brief asks for clarity on all three inputs.
+
+### 2026-12-28 · [PR 10](https://github.com/imperialfox/return-of-the-dodo/pull/10) · Four faults with things to throw
+Merged 12:19. Commit `52faf3f`. Bug hunt, round 2.
+- **What.** Opening a panel while winding up threw the tin; very short taps did nothing; pots could rest inside solid things, where they reached nobody; warning rings covered the health bar. The pull request gives each cause and what was ruled out.
+- **Checked.** 57 rule tests and every browser suite. A new test shows a clerk throwing a tin in the page, which had not been seen before.
+
+### 2026-12-28 · [PR 11](https://github.com/imperialfox/return-of-the-dodo/pull/11) · Gun parts
+Merged 12:17. Commits `1f9c450`, `c542d00`.
+- **What.** Two choices each for muzzle, sight and magazine, on any gun. Saves become version 2 and older ones are converted. A quick tap on touch no longer presses the button that appears under a panel it opened.
+- **Why.** Every gun of one kind was the same, so a second one was worth only its price. See D25 and D26.
+- **Checked.** 56 rule tests, two real version 1 saves loading whole, and every browser suite. Not checked: balance with people, the quiet shot by ear.
+
+### 2026-12-28 · [PR 9](https://github.com/imperialfox/return-of-the-dodo/pull/9) · Clouds and fire drawn where they act
+Merged 12:14. Commit `0bfb1f1`. Second design round.
+- **What.** The chilli cloud, burning rum and fuse glow were drawn at the middle of the map, so people were hurt by something nobody could see. This had reached the playable page with PR 7. Chilli became a dull red, because orange looked like fire. On touch, the throw button no longer overlaps search.
+- **Checked.** 48 simulation tests and scripted trips. The throwing test now fails if an effect is drawn away from where it acts.
+
+### 2026-12-28 · [PR 8](https://github.com/imperialfox/return-of-the-dodo/pull/8) · Changelog update
+Merged 12:10. Commit `72f93ba`. Logged PRs 4 to 7. Documents only.
 
 ### 2026-12-28 · [PR 7](https://github.com/imperialfox/return-of-the-dodo/pull/7) · Things to throw
 Merged 12:08. Commits `c5f5a2b`, `dd9ab8f`.
@@ -92,7 +157,7 @@ Ivan wanted to test while work went on, so an early build went out before the fi
 Ivan had asked not to be waited for. *Also offered:* approving PR 2 only, which was Claude's recommendation because the fix was small and easy to roll back; or Ivan merging each one. The choice names the build and bug threads.
 
 **D14. Separate threads for features, bugs and design consistency. Only the build thread publishes the page.** 2026-12-28 11:52 to 11:54.
-Ivan asked for the bug and design threads and wants both to run until told to stop. Claude agreed the split between threads: each fixes on its own branch, and one publisher means no build overwrites another.
+Ivan asked for the bug and design threads and wants both to run until told to stop. Claude agreed the split between threads: each fixes on its own branch, and one publisher means no build overwrites another. *Since then:* the bug, design and changelog threads also go round again whenever Ivan asks (12:36). Single features Ivan asks for get their own thread.
 
 **D15. Phase 2 starts by playing what had never been played, then throwables, then attachments.** 2026-12-28 11:50, Claude.
 The boss, boat exit and cyclone had not run in a browser, and the coverage matrix listed throwables and attachments as not started. Why throwables come before attachments is *not recorded*. Ivan's feedback from playing goes ahead of all of it.
@@ -112,7 +177,7 @@ Blood compiles to WebAssembly with no imports and has no WebGL binding, so the m
 The brief asks for a pinned or documented version because the language is young and may break. The reference commit is in [AGENTS.md](AGENTS.md).
 
 **D3. Models, textures and sounds are generated by code.** 2026-12-28, Claude.
-Nothing then needs a licence except two fonts, and nothing can be copied from another game, which the brief forbids. *Also considered:* not recorded. Known cost: characters are posed from rigid parts, with no skinning.
+Nothing then needs a licence except two fonts, and nothing can be copied from another game, which the brief forbids. *Also considered:* not recorded. Known cost: characters are posed from rigid parts, with no skinning. *Changed in part by D30:* gunfire may now come from recordings.
 
 **D8. The simulation is seeded, runs at a fixed 60 steps a second, and takes one `Intent` per step.** 2026-12-28, Claude.
 The same seed and inputs give the same raid. The brief wants room for multiplayer later without building networking now: a second player would be a second `Intent`. Sight, saves and the camera still assume one dodo.
@@ -122,6 +187,24 @@ This answers the brief's list: versioning, interrupted writes, validation, recov
 
 **D16. Edges are smoothed at every quality level, with no setting.** 2026-12-28 11:53, asked for by Ivan; the method was Claude's.
 "On by default" was read as on without having to find a setting. *Ruled out:* relying on multisampling alone. It was already there but off at low quality, it averages light before the film curve so bright edges stay hard, and it does nothing for shadows or cut-out leaves.
+
+**D24. The game keeps its own renderer.** 2026-12-28 12:00, Claude, answering a question from Ivan.
+It works, it is small, and the whole download was about 1.1 MB. *Considered:* Three.js, which could have drawn the picture while Blood kept the logic; Babylon.js and PlayCanvas, had Blood not been required; Unity and Godot, whose downloads are usually much heavier. To be looked at again if it runs badly on an iPhone, or if many detailed animated models are brought in.
+
+**D26. A gun's parts are one new number on the item, and saves are now version 2.** 2026-12-28, Claude.
+Items stay simple values, so guns with parts move, sell, drop and save through rules that already existed. *Ruled out:* a list of parts on each gun. Version 1 saves are converted when loaded, as D12 requires.
+
+**D28. The test room is a separate game that never touches the real save.** 2026-12-28 12:10. The room, god mode and spawn menu were Ivan's request; the separation was Claude's.
+The real game is set aside while the room is open and put back as it was. *Ruled out:* god mode inside ordinary raids, because spawned goods would reach real progress; and a god mode that ignores hits, because nobody could tell whether enemies were hitting. It holds 16 living enemies at most, to keep phones smooth.
+
+**D29. A chosen key is translated as it is read, and clashes trade places.** 2026-12-28, Claude.
+Gameplay code never learns that keys moved, so new features work without knowing. *Ruled out:* refusing a key already in use, which is annoying, and clearing the other action, which could leave a player unable to reload. Esc, Enter, the arrows and Menu cannot be moved, so nobody is locked out. Ctrl cannot be chosen, because running on Ctrl and reloading on R would reload the page.
+
+**D30. Recorded gunfire is the default, and the recordings stay out of the repository.** 2026-12-28 12:25. The default and the switch were Ivan's request; keeping the files out was Claude's call.
+Ivan bought the recordings. Such licences often do not allow passing files on, and this repository is public, so a build picks the files up from a folder git ignores. If any of the five is missing, the game makes all its own gunfire and hides the switch. *Ruled out:* mixing the two, because the guns would not sound like one set. Which recording suits which gun, and how loud, was Claude's choice by name, type and measurement, not by ear.
+
+**D31. Classical music, with El Choclo as the main theme.** 2026-12-28 12:33, Ivan. *Not built yet.*
+Ivan asked for it with a switch like the guns have, for Tchaikovsky's Fifth Symphony, First Piano Concerto and *Swan Lake* as favourites, and for the game's own sound to go on being developed. The licences of the recordings are being checked first.
 
 ### What the game is
 
@@ -147,15 +230,22 @@ Pockets, searching and the map do not stop time, but they covered the health bar
 Powder clears a group, chilli breaks sight, burning rum closes a doorway. The thrower can be hurt by their own powder. *Ruled out:* making it safe, because it would then be the answer to everything. Enemies aim at where they last saw the dodo and never at where it is, which keeps the rule that they only know what they saw or heard. Their fuse is longer, with a red ring and a shout, so it can be escaped, and clerks do not throw on Gentle.
 
 **D21. On a controller, throwing takes RB and mending moves to D-pad left.** 2026-12-28, Claude.
-Throwing needs a button that can be held while the right stick aims. D-pad left and right only picked a gun, which Y already does.
+Throwing needs a button that can be held while the right stick aims. D-pad left and right only picked a gun, which Y already does. Since PR 17 a player can move both.
 
 **D22. The trader will not buy the dodo's last gun while it has under 180 rupees.** 2026-12-28, Claude.
 The free pistol of D7 could be sold back to him for ever. *Ruled out:* counting the gifts in the profile, because that changes the save format.
 
+**D25. Any part fits any gun, and most parts cost something.** 2026-12-28, Claude.
+*Ruled out:* rules about which part fits which gun, because with five guns most finds would be useless. A price on most parts means no single best set. The curtain ring and greased spring have none yet, and may need one once people have played with them.
+
+**D27. A wounded enemy fighting alone may run and fetch help.** 2026-12-28, Claude.
+Every fight ended with one side dead. A runner makes the player choose between chasing it towards more enemies and letting it go. The question is asked once, as the wound is taken, so nobody dithers and nothing new is saved. Bailiffs and the Factor never run. *Ruled out:* dropping its gun, because wounding would then pay better than winning.
+
 ## Open questions
 - **How does it run on an iPhone?** The main mobile target, and never tried. No graphics speed has been measured on real hardware either ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
 - **Is it too hard?** Scripted bots win about 2 raids in 12, which says little about people. Ivan has been asked and has not said yet.
-- **What does it sound like?** Nobody has reported on it.
-- **Can enemy throws be escaped by a person?** They pass rule tests, but nobody has recorded seeing one in a browser.
+- **What does it sound like?** Nobody has reported on it, including how the recorded guns sit with the rest.
+- **Which branch does GitHub show first?** Still an old working branch, not `main`. Only Ivan can change it, and has been asked.
+- **Are enemy throws and gun parts fair?** Both pass tests, and a clerk's throw has now been seen in the page. No person has reported on either.
 - **Can the dodo's gun be seen from play distance?** [ART_DIRECTION.md](ART_DIRECTION.md) still lists it as hard to see.
 - **When does the second region come?** Planned for later. No date or design is recorded.
