@@ -36,11 +36,16 @@ const NONE = { id: 0, n: 0, cond: 1, load: 0, round: 0, fit: 0 }, thing = (i, n 
   const swing = async () => { if (pad) await press(4, 0); else if (touch) { const q = (await controls()).c[2064 - 48] || (await controls()).c[2000 + 16]; await page.touchscreen.tap(q[0] + q[2] / 2, q[1] + q[3] / 2); await step(1); } else { await page.keyboard.down('v'); await step(1); await page.keyboard.up('v'); } };
   const now = async () => { const s = await save(), m = s.raid[0].mobs[0]; return { me: s.raid[0].me, foe: m, worn: s.pro.worn[LOOP], n: (i) => s.pro.pack.filter((q) => q.id === i).reduce((a, q) => a + q.n, 0) }; };
 
+  /** Nothing off the screen, and nothing too small for a thumb. */
+  const fits = async (what) => {
+    const c = (await controls()).c, off = Object.keys(c).filter((i) => c[i][0] < -1 || c[i][1] < -1 || c[i][0] + c[i][2] > W + 1 || c[i][1] + c[i][3] > H + 1), thin = Object.keys(c).filter((i) => +i < 3000 && Math.min(c[i][2], c[i][3]) < 38);
+    check(!off.length && (!touch || !thin.length), what, { off, thin: thin.map((i) => [i, c[i]]) });
+  };
+
   // Into its own place, straight from the pockets.
   await raid(0, [[ARMS.machete], [ARMS.bottle, 3]], 0);
   if (pad) await press(8); else if (touch) await hit(2128); else await g.key('Tab'); await step(5); await shot('bag');
-  const c = (await controls()).c, off = Object.keys(c).filter((i) => c[i][0] < -1 || c[i][1] < -1 || c[i][0] + c[i][2] > W + 1 || c[i][1] + c[i][3] > H + 1), thin = Object.keys(c).filter((i) => +i >= 1000 && +i < 3000 && Math.min(c[i][2], c[i][3]) < 38);
-  check(!off.length && (!touch || !thin.length), 'six things worn still fit on the screen, big enough to touch', { off, thin: thin.map((i) => [i, c[i]]) });
+  await fits('six things worn still fit on the screen, big enough to touch');
   if (pad) await hit(PACK, 2); else { await hit(PACK); await step(2); await hit(PACK); }
   await step(3); await shot('worn'); let s = await now(); check(s.worn.id === ARMS.machete && s.n(ARMS.machete) === 0, 'a machete goes to its own place', [s.worn, s.n(ARMS.machete)]);
 
@@ -52,6 +57,18 @@ const NONE = { id: 0, n: 0, cond: 1, load: 0, round: 0, fit: 0 }, thing = (i, n 
     if (name === 'bottle') { check(b.worn.id === arm && b.worn.n === 1 && b.n(arm) === 0, 'a broken bottle is followed by the next', [b.worn, b.n(arm)]); await step(60); await swing(); await step(40); }
   }
   await raid(ARMS.bottle); await swing(); await step(40); s = await now(); check(s.worn.id === 0, 'and the last one leaves nothing', s.worn);
+
+  // At home: for sale, on the counter, and in the list of what is going along.
+  const home = JSON.parse((await (async () => fs.readFileSync(path.join(__dirname, 'data', 'save_v6_home.txt'), 'utf8').trim())()).replace(/^[^{]*/, '')), said = JSON.stringify(Object.assign(home, { pro: { ...home.pro, escapes: 9, cash: 2000, worn: [...home.pro.worn, thing(ARMS.cutlass)] } }));
+  check(await page.evaluate((t) => dodo.give(0, t), `DODO 6 ${sum(said)} ${said}`), 'a dodo with a cutlass comes home'); await step(5);
+  for (let i = 0; i < 6 && await screen() !== 0; i++) { const { c } = await controls(); await hit(c[900] ? 900 : c[901] ? 901 : 1); await step(3); }
+  const go = async (x, z) => { await page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, 0), [x, z]); await step(20); if (pad) await press(0); else if (touch) await hit(2064); else await g.key('f'); await step(4); };
+  await go(6, -0.9); check(await screen() === 3, 'the trader is open', await screen()); await fits('everything for sale fits'); await shot('shop');
+  const wares = [...fs.readFileSync(path.join(__dirname, '..', 'game', 'sim', 'profile.blood'), 'utf8').matchAll(/Ware \{ id: (\d+)/g)].map((m) => +m[1]);
+  await hit(100 + wares.indexOf(ARMS.bat)); await shot('bought'); const own = (await save()).pro; check([...own.stash, ...own.pack].some((q) => q.id === ARMS.bat), 'a bat is bought', own.cash);
+  if (pad) await press(5); else await hit(11); await step(4); await fits('and so does everything worn, on the counter'); await shot('counter');
+  if (pad) await press(1); else await hit(1); await step(4);
+  await go(-0.6, 3.4); check(await screen() === 6, 'the hatch', await screen()); await fits('and what goes along, at the hatch'); await shot('hatch');
   check(!g.errors.length, 'no page errors', g.errors);
   await g.browser.close(); console.log(bad ? `melee ${how}: ${bad} FAILED` : `melee ${how}: all passed`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(`FAIL  melee ${how}: ${String(e.stack || e).slice(0, 1200)}`); process.exit(1); });
