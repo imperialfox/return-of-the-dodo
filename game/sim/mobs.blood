@@ -139,6 +139,12 @@ pub fn Sim.mobs_tick(mut s: Sim, dt: f32) {
             if d < 0.95 && d > 0.001 {
                 let px = (s.mobs[k].x - s.mobs[i].x) / d * (0.95 - d) * 0.5
                 let pz = (s.mobs[k].z - s.mobs[i].z) / d * (0.95 - d) * 0.5
+                // Two on foot who meet head on squeeze past, each to the same hand, or they push at each other in a doorway for good.
+                if s.mobs[i].speed > 0.6 && s.mobs[k].speed > 0.6 && (s.mobs[i].yaw - s.mobs[k].yaw).cos() < -0.3 {
+                    let was = px
+                    px = pz * 0.3
+                    pz = -was * 0.3
+                }
                 let a = s.world.slide(p2(s.mobs[i].x, s.mobs[i].z), -px, -pz, 0.35)
                 let b = s.world.slide(p2(s.mobs[k].x, s.mobs[k].z), px, pz, 0.35)
                 s.mobs[i].x = a.x
@@ -323,6 +329,15 @@ pub fn Sim.travel(mut s: Sim, i: u64, speed: f32, dt: f32) -> bool {
     false
 }
 
+/// After the dodo, round whatever lies between.
+pub fn Sim.chase(mut s: Sim, i: u64, speed: f32, dt: f32) {
+    // A path to where something else was is no use.
+    if dist(s.mobs[i].gx, s.mobs[i].gz, s.me.x, s.me.z) > 2.0 { s.mobs[i].repath = 0.0 }
+    s.mobs[i].gx = s.me.x
+    s.mobs[i].gz = s.me.z
+    let _ = s.travel(i, speed, dt)
+}
+
 /// A nearby spot the player cannot see, for ducking behind.
 pub fn Sim.find_cover(mut s: Sim, i: u64) -> Option<P2> {
     let x = s.mobs[i].x
@@ -380,7 +395,11 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
     s.face(i, s.me.x, s.me.z, if s.mobs[i].burst > 0 { 1.6 } else { 6.0 }, dt)
     // Spacing: each kind keeps the range it likes, drifting sideways while it aims.
     if s.mobs[i].burst == 0 {
-        if d > b.far { let _ = s.stride(i, s.me.x, s.me.z, b.run * 0.8, false, dt) } else {
+        if d > b.far {
+            if s.world.clear_walk(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z, 0.36) { let _ = s.stride(i, s.me.x, s.me.z, b.run * 0.8, false, dt) }
+            else if d < b.far * 1.35 { s.halt(i, dt) } // seen over a wall or the river, and near enough to shoot
+            else { s.lower(i, dt); s.chase(i, b.run * 0.8, dt); return }
+        } else {
             let dx = (s.mobs[i].x - s.me.x) / maxf(d, 0.01)
             let dz = (s.mobs[i].z - s.me.z) / maxf(d, 0.01)
             let back = if d < b.near { 1.0 } else { 0.0 }
@@ -391,7 +410,7 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
                 let x = s.mobs[i].x + vx
                 let z = s.mobs[i].z + vz
                 let m = s.stride(i, x, z, b.walk * (if back > 0.0 { 1.9 } else { 1.1 }), true, dt)
-                if m < 0.004 { s.mobs[i].side = 0.0 - s.mobs[i].side }
+                if m < 0.004 { s.mobs[i].side = 0.0 - s.mobs[i].side; s.mobs[i].speed = 0.0 }
             } else { s.halt(i, dt) }
         }
     } else { s.halt(i, dt) }

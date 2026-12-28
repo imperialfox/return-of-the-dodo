@@ -370,6 +370,8 @@ pub fn World.touches(w: World, ax: f32, az: f32, bx: f32, bz: f32) -> bool {
 /// Is it ground all the way, with no water or drop between, looking every `gap` metres? Walls do not matter here.
 pub fn World.dry(w: World, ax: f32, az: f32, bx: f32, bz: f32, gap: f32) -> bool {
     let n = (dist(ax, az, bx, bz) / gap).ceil()
+    // Further than any place is wide: a broken position. Counting up to it would never end.
+    if n > 4000.0 { return false }
     let t: f32 = 1.0
     while t < n {
         if !w.walkable(mix(ax, bx, t / n), mix(az, bz, t / n)) { return false }
