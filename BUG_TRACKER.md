@@ -10,6 +10,10 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| Opening the bag, map or menu while winding up threw the tin at once | The control going dead read as letting go |
+| A very short tap on the throw control did nothing on fast screens | A press between two ticks was never passed on |
+| Pots could come to rest inside crates and other solid things, where a blast can reach nobody | Coming down on top of something was not handled |
+| Warning rings were drawn over the health and wind bars | Drawing order |
 | The raid went on behind the title screen, so a dodo could be shot before Carry on was pressed | Only Pause, Settings and Help stopped time |
 | Quick clicks did nothing on fast screens | A click that came and went between two ticks was never passed on |
 | Pecks, and a boar's bite, reached through walls | Reach ignored walls |
