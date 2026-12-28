@@ -1,0 +1,80 @@
+/// Lost property: a trip in things nobody came back for, with everything of the dodo's own left safe at home.
+/// What comes back is the dodo's to keep, and what does not was never its own. In return the trip counts for nothing else, and there is
+/// only one between two trips of its own, or nobody would ever risk a thing.
+namespace sim
+
+/// What the dodo took off to go out in lost property.
+@derive(std.Json)
+pub struct Aside { pub worn: Vec<Item>, pub pack: Vec<Item> }
+
+/// Is this trip being made in lost property?
+pub fn Sim.on_loan(s: Sim) -> bool { s.pro.aside.len() > 0 }
+
+/// Is there anything in the box? It fills up while the dodo is out in its own things.
+pub fn Sim.may_borrow(s: Sim) -> bool { s.phase == .Base && !s.pro.lent && !s.on_loan() }
+
+/// Up the hatch in whatever lies on top.
+pub fn Sim.deploy_lent(mut s: Sim, seed: u64) -> bool {
+    if !s.may_borrow() { return false }
+    s.pro.aside.push(Aside { worn: s.pro.worn.clone(), pack: s.pro.pack.clone() })
+    s.pro.lent = true
+    s.rummage(seed)
+    s.deploy(seed)
+    s.say("Lost property. Your own things are safe in the Nest.")
+    true
+}
+
+/// Dress the dodo out of the box. Dice of its own, so that a place stays what its seed makes it.
+priv fn Sim.rummage(mut s: Sim, seed: u64) {
+    let r = Rng.new(seed ^ 0x105E)
+    let worn = bag(WORN)
+    let k = r.f()
+    let gun = if k < 0.42 { G_PISTOL } else if k < 0.64 { G_SHOT } else if k < 0.78 { G_REVOLVER } else if k < 0.91 { G_SMG } else { G_CARB }
+    worn[0] = loaded(gun, r.range(0.45, 0.8))
+    if r.chance(0.45) { worn[2] = item(if r.chance(0.7) { V_CANE } else { V_TIN }, 1); worn[2].cond = r.range(0.3, 0.8) }
+    if r.chance(0.40) { worn[3] = item(H_POT, 1); worn[3].cond = r.range(0.3, 0.8) }
+    // There is always something to carry finds in, or the trip would not be worth making.
+    worn[4] = item(if r.chance(0.8) { P_SATCH } else { P_RUCK }, 1)
+    let pack = bag(pack_slots(s.defs, worn))
+    let cal = gun_of(gun).cal
+    let _ = bag_add(s.defs, mut pack, item(plain_round(cal), gun_of(gun).mag * 2 + r.pick(12).to_u32()))
+    let _ = bag_add(s.defs, mut pack, item(M_BAND, 1 + r.pick(2).to_u32()))
+    if r.chance(0.5) { let _ = bag_add(s.defs, mut pack, item(if r.chance(0.5) { F_CAKE } else { B_POWDER }, 1)) }
+    s.pro.worn = move worn
+    s.pro.pack = move pack
+}
+
+/// As a trip ends: one in its own things, if it was long enough to be a trip, fills the box again.
+pub fn Sim.fill_box(mut s: Sim) { if !s.on_loan() && s.t >= SHIFT { s.pro.lent = false } }
+
+/// Back at the Nest: the dodo's own things on again, and what it brought into the stash. What will not go in goes in the pockets,
+/// and the trader takes the rest, cheapest things last to find room.
+pub fn Sim.hand_back(mut s: Sim) {
+    if !s.on_loan() { return }
+    let got: Vec<Item> = []
+    for it in s.pro.worn { if it.id != 0 { got.push(it) } }
+    for it in s.pro.pack { if it.id != 0 { got.push(it) } }
+    let own = s.pro.aside[0].clone()
+    s.pro.worn = own.worn.clone()
+    s.pro.pack = own.pack.clone()
+    s.pro.aside.clear()
+    if got.len() == 0 { return }
+    let paid: u32 = 0
+    while got.len() > 0 {
+        let k: u64 = 0
+        for i in 1..got.len() { if s.regard(got[i]) > s.regard(got[k]) { k = i } }
+        let it = got[k]
+        got[k] = got[got.len() - 1]
+        got.truncate(got.len() - 1)
+        let rest = bag_add(s.defs, mut s.pro.pack, stash_add(s.defs, mut s.pro.stash, it))
+        if rest.id != 0 { paid += s.bid(rest) }
+    }
+    s.pro.cash += paid
+    s.say(if paid > 0 { "What you brought is in the stash. The trader took what would not fit, for $paid rupees." } else { "What you brought is in the stash." })
+}
+
+/// What finds room first: evidence, which cannot be bought, and then whatever is worth most.
+priv fn Sim.regard(s: Sim, it: Item) -> u32 { sale_value(s.defs, it) + if s.defs[it.id.to_u64()].kind == .Quest { 1000000 } else { 0 } }
+
+/// A profile written down before anything could be borrowed. It has been through `before_jobs`.
+pub fn before_loan(text: str) -> str { if text.contains("\"lent\":") { text.clone() } else { text.replace("\"jobs\":", "\"aside\":[],\"lent\":false,\"jobs\":") } }
