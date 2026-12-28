@@ -1,12 +1,13 @@
 // The test room: in from the title and from a paused raid, everything spawned and used, nothing carried out, the real save untouched.
 // node tests/lab.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open } = require('./driver.cjs');
+const { open, hands } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
 const S = { Play: 0, Title: 1, Bag: 2, Pause: 9, Lab: 13 }, W = touch ? 874 : 1280, H = touch ? 402 : 720;
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
 (async () => {
   let g = await open(touch ? { touch: true, dpr: 2, size: { width: W, height: H } } : {});
+  const { romp } = hands(g, how);
   const read = () => g.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 512), d = Array.from(v.data.slice(0, v.n)); return { x: d[0], z: d[1], hp: d[2], t: d[4], cash: d[5], kills: d[8], mobs: d[11], alive: Array.from({ length: d[11] }, (_, i) => d[14 + i * 6]).filter((h) => h > 0).length, screen: dodo.state[0], phase: dodo.state[6], text: dodo.take(0) }; });
   const controls = () => g.page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 2048), d = v.data, c = {}; for (let i = 1; i < v.n; i += 5) c[d[i]] = Array.from(d.slice(i + 1, i + 5)); return { focus: d[0], c }; });
   const mid = (q) => [q[0] + q[2] / 2, q[1] + q[3] / 2];
@@ -87,6 +88,15 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${
   const t2 = (await read()).t; await g.step(60); check((await read()).t === t2, 'stopped is stopped'); await shot('stopped');
   await go(3200); await go(3141); s = await go(3150); check(s.phase === 1 && s.screen === S.Play, 'the highlands too', s.phase); await g.step(20); await shot('highlands');
   s = await go(3142); check(s.mobs === 5 && Math.abs(s.z - 7) < 1, 'and back to the room', [s.mobs, s.z]);
+
+  // Unlimited ammo, from the top of either page: longer in a fight than the pockets would last.
+  const back = async () => { if ((await read()).screen === S.Lab) { if (pad) await press(1); else await hit(1); } };
+  const held = () => g.page.evaluate(() => { const n = dodo.g.x.dodo_stand(dodo.g.h), v = JSON.parse(new TextDecoder().decode(dodo.g.bytes('out', 0, n).data.slice(0, n))), gun = v.pro.worn[v.me.slot]; return { endless: v.endless, load: gun.load, cond: gun.cond, spare: v.pro.pack.reduce((n, q) => n + (q.id === gun.round ? q.n : 0), 0) }; });
+  await menu(); await hit(3131); check((await read()).screen === S.Lab, 'unlimited ammo is a switch on the menu'); await shot('endless_menu'); await back();
+  const full1 = await held(); await romp(40); const full2 = await held(); await shot('endless');
+  check(full1.endless && full2.load === full1.load && full2.spare === full1.spare && full2.cond === full1.cond, 'with it on, guns stay full', [full1, full2]);
+  await menu(); await hit(3131); await back(); await romp(40); const spent = await held();
+  check(!spent.endless && spent.load + spent.spare < full2.load + full2.spare, 'with it off, they run down', [full2, spent]);
 
   // Whatever is stored from in here is the real dodo.
   s = await read(); check(body(s.text) === body(real), 'the text to store is the real game');

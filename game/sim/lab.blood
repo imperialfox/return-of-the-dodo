@@ -149,6 +149,19 @@ pub fn Sim.turn_out(mut s: Sim) {
     s.me.heal = 0.0
 }
 
+/// Guns that never run down: no reloading, nothing taken from the pockets, no wear.
+pub fn Sim.set_endless(mut s: Sim, on: bool) {
+    if !s.god { return }
+    s.endless = on
+    if on { s.me.reload = 0.0 }
+}
+
+/// With endless rounds whatever is in the hand is full, wherever it came from.
+pub fn Sim.top_up(mut s: Sim, i: u64) {
+    if !s.endless || !is_gun(s.pro.worn[i].id) { return }
+    s.pro.worn[i].load = fitted(s.pro.worn[i]).mag
+}
+
 /// The number of a trip that has this weather, among everyone's first.
 priv fn trip_with(sky: u32) -> u32 {
     for n in 1..6u32 { if sky_of(n) == sky { return n } }
@@ -182,7 +195,7 @@ pub fn Sim.visit(mut s: Sim, map: u32, spot: u64, boss: u32) {
         for i in 0..s.mobs.len() { if s.mobs[i].kind == boss && s.mobs[i].mood != .Dead { at = i } }
         if at == s.mobs.len() {
             // Not at work today, or already dealt with: another is sent for.
-            let (bx, bz) = if boss == CHIEF { (CHIEF_AT.x, CHIEF_AT.z) } else { s.post_of(if boss == TRACKER { 6 } else { 4 }) }
+            let (bx, bz) = if boss == CHIEF { (CHIEF_AT.x, CHIEF_AT.z) } else if boss == CARTOGRAPHER { (CARTOGRAPHER_AT.x, CARTOGRAPHER_AT.z) } else { s.post_of(if boss == TRACKER { 6 } else { 4 }) }
             let p = s.clear_spot(bx, bz)
             s.add_mob(boss, p.x, p.z, bx, bz, 5.0, 99)
         }

@@ -36,7 +36,7 @@ In every menu a gun and the rounds it takes have the same colour behind them: ye
 | Light rounds, hard | Steel cored. Goes through tin. | Well | 60 | 0.14 kg | 80 | Trader after 3 escapes; workbench level 1: Brass, Black powder, Scrap tin; found |
 | Shells | Mostly nails and spite. | Poorly | 24 | 0.45 kg | 70 | Trader from the start; any workbench: Scrap tin, Black powder; found |
 | Heavy rounds | For the Overseer and the Long Sunday. | Fairly | 40 | 0.25 kg | 80 | Trader after 2 escapes; workbench level 1: 2 Brass, Black powder; found |
-| Heavy rounds, hard | The Company would prefer you did not have these. | Very well | 40 | 0.28 kg | 180 | Workbench level 2: 2 Brass, 2 Black powder, 2 Scrap tin; found in locked rooms |
+| Heavy rounds, hard | The Company would prefer you did not have these. | Very well | 40 | 0.28 kg | 180 | Workbench level 2: 2 Brass, 2 Black powder, 2 Scrap tin; found |
 <!-- end -->
 
 ## Gun parts

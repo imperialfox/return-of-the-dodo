@@ -124,7 +124,7 @@ export async function furnish(game, r, note = async () => {}) {
   const ids = [];
   for (let i = 0; i < 99; i++) ids.push(i);
   for (let i = 100; i < 164; i++) ids.push(i); // one per item, with room for more: numbers without a model come back empty
-  for (let i = 164; i < 168; i++) ids.push(i); // the ship and the hen
+  for (let i = 164; i < 172; i++) ids.push(i); // the ship, the hen, and the Cartographer
   for (let i = 250; i < 256; i++) ids.push(i);
   for (let i = 200; i < 240; i++) ids.push(i);
   for (let i = 300; i < 305; i++) ids.push(i); // the test room

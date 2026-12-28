@@ -132,6 +132,7 @@ pub fn Sim.weapon_tick(mut s: Sim, want: Intent, dt: f32) {
     }
     if !is_gun(s.pro.worn[s.me.slot.to_u64()].id) && is_gun(s.pro.worn[(1 - s.me.slot).to_u64()].id) { s.me.slot = 1 - s.me.slot }
     let i = s.me.slot.to_u64()
+    s.top_up(i)
     let it = s.pro.worn[i]
     let free = s.me.dodge <= 0.0 && s.me.heal <= 0.0 && s.toss <= 0.0 && s.phase == .Raid
 
@@ -199,8 +200,10 @@ priv fn pattern(n: u32) -> f32 {
 
 pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let it = s.pro.worn[i]
-    it.load -= 1
-    it.cond = maxf(it.cond - 0.0009, 0.05)
+    if !s.endless {
+        it.load -= 1
+        it.cond = maxf(it.cond - 0.0009, 0.05)
+    }
     s.pro.worn[i] = it
     s.me.cool = g.gap
     let sp = s.spread()
@@ -274,6 +277,14 @@ pub fn Sim.swap_round(mut s: Sim, i: u64) {
     let cal = fitted(it).cal
     for q in s.pro.pack {
         if q.id != 0 && q.id != it.round && s.defs[q.id.to_u64()].kind == .Ammo && s.defs[q.id.to_u64()].a == cal {
+            if s.endless {
+                // Nothing to unload: the gun is simply full of the other kind.
+                it.round = q.id
+                s.pro.worn[i] = it
+                s.say("Loading ${s.defs[q.id.to_u64()].name}")
+                s.emit(.Loaded, s.me.x, s.me.z, it.id.to_f32(), 0.0)
+                return
+            }
             let old = if it.load > 0 { item(it.round, it.load) } else { EMPTY }
             if !bag_fits(s.defs, s.pro.pack, old) { s.say("No room to unload."); return }
             let _ = bag_add(s.defs, mut s.pro.pack, old)

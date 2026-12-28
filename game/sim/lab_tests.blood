@@ -139,3 +139,50 @@ test "an ordinary raid cannot be moved or have its weather changed" {
     s.set_cyclone(true)
     assert s.world.map == 0 && s.me.x == x && s.me.z == z && s.sky() == sky && s.t == t
 }
+
+test "with unlimited ammo a gun never runs down, and only in the test room" {
+    let s = Sim.test_room(5)
+    s.dismiss()
+    let hand = s.me.slot.to_u64()
+    s.pro.worn[hand].load = 2
+    let gun = s.pro.worn[hand]
+    let mag = fitted(gun).mag
+    let had = bag_count(s.pro.pack, gun.round)
+    s.start_reload(hand)
+    s.set_endless(true)
+    let w = idle_intent()
+    let shots: u32 = 0
+    for k in 0..3600u32 {
+        // Let go now and then, for guns that fire once a press.
+        w.fire = k % 4 != 0
+        s.tick(w)
+        for e in s.events { if e.kind == .Shot { shots += 1 } }
+        assert s.me.reload == 0.0 && s.pro.worn[hand].load == mag
+        s.events.clear()
+    }
+    assert shots > mag * 3
+    assert bag_count(s.pro.pack, gun.round) == had && s.pro.worn[hand].cond == gun.cond
+    // Another kind of round, without filling the pockets.
+    let hard = if gun_of(gun.id).cal == gun_of(G_CARB).cal { A_HEAVY_AP } else { A_LIGHT_AP }
+    assert s.conjure(hard)
+    let many = bag_count(s.pro.pack, hard)
+    s.swap_round(hand)
+    assert s.pro.worn[hand].round == hard && bag_count(s.pro.pack, gun.round) == had && bag_count(s.pro.pack, hard) == many
+    // A recording remembers it, and one from before the switch can still be read.
+    let text = s.still_text()
+    let .Some(b) = from_still(text) else { assert false; return }
+    assert b.endless
+    let old = text.replace(",\"endless\":true", "")
+    assert old.len() < text.len()
+    let .Some(c) = from_still(old) else { assert false; return }
+    assert !c.endless
+    // Off again, and the rounds count.
+    s.set_endless(false)
+    s.me.cool = 0.0
+    s.fire(hand, fitted(gun))
+    assert s.pro.worn[hand].load == mag - 1
+    let real = Sim.new(1)
+    real.deploy(7)
+    real.set_endless(true)
+    assert !real.endless
+}

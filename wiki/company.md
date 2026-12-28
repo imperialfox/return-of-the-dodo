@@ -18,6 +18,7 @@ These are the numbers on Fair. Gentle and Harsh change them; see [Settings and s
 | The Factor | 330 | 2 | The Dissent | 17 m | 2.4 m a second | 0.75 s | 7.5 each, 8 at once |
 | The Chief Bailiff | 380 | 2 | none | 14 m | 3.5 m a second | 0.95 s | 32 |
 | Tracker | 44 | none | none | 11 m | 5.3 m a second | 0.5 s | 15 |
+| The Cartographer | 300 | 1 | Ti-Kreol | 22 m | 3 m a second | 1.1 s | 11 |
 <!-- end -->
 
 ## Rat clerks
@@ -56,6 +57,18 @@ A very large boar in a top hat, who walks the yard outside the pay office on abo
 
 He leaves the paymaster's key, 180 rupees or more, two ducats, a Company plate and rum.
 
+## The Cartographer
+<!-- also: cartographer general flags rockets rocket shells shelling bombs falling from the sky semaphore signal highlands third map maker -->
+
+A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlands](highlands.md) on about two trips in three. He has 300 health and light armour. When he sees you he raises two flags, waves for a second, and the station sends three rockets, or five once he is below half health. The red rings show where they come down. The first lands where you were heading, two seconds after his flags come down.
+
+- **Turn round.** The first rocket is meant for where you were going.
+- **Get under a roof.** He never calls for rockets on anyone indoors.
+- **Hit him hard while he waves**, with a rifle, a shotgun up close or a powder tin, and he loses count.
+- **Go to him.** He will not call them closer than 6 metres to himself. Then he only has a pistol.
+
+His rockets do not know their colleagues, so let his guards stand in the rings. He leaves the cartographer's key, 160 rupees or more, a Long Sunday with a monocle, and hard rounds.
+
 ## Trackers
 <!-- also: tracker mongoose smell scent sniff nose trail following followed hunted hunting picked up footprints lose shake dog hound found find me jump jumping leap leaping -->
 
@@ -73,6 +86,6 @@ When it sees you it circles, crouches with a chatter for half a second, and leap
 ## When they run
 <!-- also: flee run ran away flag surrender coward retreat white flag -->
 
-A clerk, auditor, macaque or Tracker that is badly hurt and alone may drop its change under a small white flag and run for help. Chase it down, because it will bring its colleagues back. Bailiffs, the Factor and the Chief Bailiff never run.
+A clerk, auditor, macaque or Tracker that is badly hurt and alone may drop its change under a small white flag and run for help. Chase it down, because it will bring its colleagues back. Bailiffs and the three bosses never run.
 
 See also: [Fighting](fighting.md), [Sneaking](sneaking.md), [Places](places.md)

@@ -106,6 +106,7 @@ Each key opens one [locked room](places.md), once. The lock keeps it.
 | Shed key | For the vanilla shed east of Trou Rouille. The lock keeps it. | 99 | Trader after 1 escape; found |
 | Paymaster's key | For the pay office behind the depot. The lock keeps it. | 198 | Found |
 | Curator's key | For a museum about you, north of the Overseer's. The lock keeps it. | 352 | Found |
+| Cartographer's key | For the map room south of the Signal Station. The lock keeps it. | 264 | Found |
 <!-- end -->
 
 ## Papers
