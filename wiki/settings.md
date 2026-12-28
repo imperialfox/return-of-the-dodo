@@ -57,22 +57,23 @@ Also only in its owner's copy: a "Trips and saves" button on the title screen an
 - **What it adds up to**: what gets you, where, and which gun does the work.
 
 ## Aim assist
-<!-- also: aiming help controller touch auto aim lock lockon locking snap on nearest enemy target -->
+<!-- also: aiming help controller touch auto aim lock lockon locking snap by itself on nearest enemy target -->
 
 On a controller your aim slows and leans near an enemy you can see. On touch it is drawn a little towards them. Turn it down or off in Settings. The mouse never has it.
 
 Hold LT on a controller and the aim turns to the nearest enemy you can see, then stays with it. Point the right stick to say which side you mean. It lets go when you release LT, when the enemy falls or goes out of view, and when you point elsewhere. Press LT again to find the next one. It never finds anyone behind a wall, and it is off on trips with PvP on. Turn it off in Settings, then Controller.
 
 ## Playing with friends
-<!-- also: multiplayer co-op coop co op together friend online party team squad two players pvp friendly fire versus hurt each other -->
+<!-- also: multiplayer co-op coop co op together friend online party team squad two players pvp friendly fire versus hurt each other share loot give trade -->
 
-Two dodos can share a trip, but only in a copy of the game that has a room to meet in. There, "Play together" is on the title screen and "Go together" is at the hatch. Everywhere else a trip is for one. Trips for up to four are being built.
+Two dodos can share a trip, but only in a copy of the game that has a room to meet in. There, "Play together" is on the title screen and "Go together" is at the hatch. Everywhere else a trip is for one. Trips for up to four work in tests, and wait for a server that friends can reach.
 
 - Dodos can hurt each other: bullets, beaks, powder and burning rum. "PvP together" in Settings turns it off for trips you start. Whoever is in charge of the trip decides for everyone.
 - A dodo out of health lies there for 30 seconds. A friend can stand close, press Search and stay for 4 seconds to help it up. If nobody is left standing, the trip is over for all.
 - Each dodo wears a scarf in its own colour, the same as the name over it.
 - With more dodos there are more staff and more to find, and bosses take half as much again to beat.
 - A friend who falls silent for six seconds is let go, and the trip goes on without them.
+- What lies on the island is there for everyone, first come. To give a friend something, drop it beside them on a trip.
 - The game does not pause for anyone in a shared trip.
 - Afterwards you all land in one Nest, that of whoever is in charge, and walk about there together. The gold button at the end of a trip leads straight back to the others.
 - Everybody has a stash of their own there, and nobody else can get at it. The trader, the workbench and the errands serve you from your own purse and stash.

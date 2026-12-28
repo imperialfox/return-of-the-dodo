@@ -6,7 +6,7 @@ You are a dodo. Officially you are extinct, and the Company would like to keep i
 ## The idea
 <!-- also: goal loop point objective win -->
 
-Each trip goes the same way. Leave the Nest by the hatch, search houses and crates, then reach one of three [ways out](ways-out.md) before the cyclone does. What you carry home is yours. Die, and you drop everything except what is in your gizzard.
+Each trip goes the same way. Leave the Nest by the hatch, search houses and crates, then reach one of three [ways out](ways-out.md) before the cyclone does. What you carry home is yours. Die, and you drop everything except what is in your gizzard and what you [insured](nest.md).
 
 The question is always the same one: one more building, or home now?
 
@@ -27,8 +27,8 @@ The question is always the same one: one more building, or home now?
 5. At home, sell to the trader, claim your errands, and make bandages and rounds at the workbench.
 
 ## If you are broke
-<!-- also: poor no money no gun lost everything stuck -->
+<!-- also: poor no money no gun lost everything stuck nothing left restart over -->
 
-The trader gives a dodo with no gun and hardly any money a pistol, 27 light rounds and a bandage. It costs nothing, and you can ask again the next time you lose everything.
+"Lost property" at the hatch lets you go out in [borrowed gear](nest.md) that costs nothing to lose. The trader also gives a dodo with no gun and hardly any money a pistol, 27 light rounds and a bandage. It costs nothing, and you can ask again the next time you lose everything.
 
 See also: [Ways out](ways-out.md), [Fighting](fighting.md), [Errands](errands.md)
