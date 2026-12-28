@@ -22,7 +22,7 @@ Tall cane is the best place to hide. Walking through it you are hard to see, and
 ## When you are noticed
 <!-- also: alert spotted chase lose escape exclamation question mark -->
 
-A meter fills over the head of anyone who is starting to notice you. Get out of sight before it fills. If they do lose you, they search where they last saw you for about 13 seconds and then go back to work.
+A meter fills over the head of anyone who is starting to notice you. Get out of sight before it fills. If they do lose you, they search where they last saw you for about 13 seconds and then go back to work. A [Tracker](company.md) is the exception: hiding does not lose it, but water does.
 
 ## The weather
 <!-- also: weather rain showers mist fog wind windy clear forecast sky -->
