@@ -1,0 +1,170 @@
+/// The second region: that it can be walked, left and saved, and that the first one is untouched by it.
+namespace sim
+
+priv fn upland(seed: u64) -> Sim {
+    let s = Sim.new(1)
+    s.pro.place = HIGH
+    s.deploy(seed)
+    move s
+}
+
+priv fn empty(x: f32, z: f32) -> Sim {
+    let s = upland(7)
+    s.mobs.clear()
+    s.me.x = x
+    s.me.z = z
+    move s
+}
+
+priv fn go(mut s: Sim, mx: f32, mz: f32, ticks: u64) {
+    let w = idle_intent()
+    w.mx = mx
+    w.mz = mz
+    for _i in 0..ticks { s.tick(w) }
+}
+
+test "every start, exit, patrol and container in the highlands can be reached on foot" {
+    let w = highlands()
+    let n = Nav.new()
+    let from = w.starts[0]
+    let missed: u32 = 0
+    for p in w.starts { if w.blocked(p.x, p.z, 0.36) || !w.walkable(p.x, p.z) || n.route(w, from, p).len() == 0 && p != from { dbg((p.x, p.z)); missed += 1 } }
+    for e in w.exits { if n.route(w, from, p2(e.x, e.z)).len() == 0 { dbg((e.x, e.z)); missed += 1 } }
+    for p in w.posts { if n.route(w, from, p2(p.x, p.z)).len() == 0 { dbg((p.x, p.z)); missed += 1 } }
+    for c in w.spots {
+        let r = n.route(w, from, p2(c.x, c.z))
+        if r.len() == 0 { dbg("no way ${c.x} ${c.z}"); missed += 1 } else {
+            let q = r[r.len() - 1]
+            if dist(q.x, q.z, c.x, c.z) > 1.9 { dbg((c.x, c.z)); missed += 1 }
+        }
+    }
+    assert missed == 0
+    assert w.zones.len() <= 16
+}
+
+test "the river stops a dodo, and the bridge and the ford carry one across" {
+    let a = empty(9.0, -8.0)
+    a.caches.clear()
+    go(mut a, -1.0, 0.0, 600)
+    assert a.me.x > river_x(a.me.z) && a.world.surface(a.me.x, a.me.z) == 5
+    let b = empty(5.6, 4.0)
+    go(mut b, -1.0, 0.0, 300)
+    assert b.me.x < -8.0
+    let c = empty(-8.0, 38.0)
+    go(mut c, -1.0, 0.0, 300)
+    assert c.me.x < -17.0
+}
+
+test "nobody walks off the edge of the highlands" {
+    let s = empty(-52.0, 32.0)
+    go(mut s, -1.0, 0.3, 900)
+    assert brink(s.me.x, s.me.z) > 0.7 && s.me.x < -54.0
+    assert s.world.y(-70.0, 32.0) < -6.0
+}
+
+test "the staff of the highlands keep their feet dry and their posts" {
+    for seed in 1..12u64 {
+        let s = upland(seed)
+        assert s.mobs.len() > 12
+        let auditors: u32 = 0
+        for m in s.mobs { assert s.world.walkable(m.x, m.z) && m.kind != FACTOR && m.kind != CHIEF; if m.kind == AUDITOR { auditors += 1 } }
+        assert auditors >= 2
+        for c in s.caches { for it in c.items { assert it.id != Q_LEDGER } }
+    }
+}
+
+test "each way out of the highlands works, and says its own name" {
+    let s = empty(-55.6, -20.0)
+    s.tick(idle_intent())
+    assert s.focus == .Bell
+    let w = idle_intent()
+    w.act = true
+    s.tick(w)
+    assert s.boat < 23.0 && s.notes[s.notes.len() - 1].contains("log hoist")
+    go(mut s, 0.0, 0.0, 60 * 26)
+    assert s.phase == .Won && s.pro.escapes == 1
+    let g = empty(55.4, 6.0)
+    go(mut g, 0.0, 0.0, 60 * 6)
+    assert g.phase == .Won
+    let p = empty(14.0, -53.6)
+    p.pro.cash = 200
+    p.tick(idle_intent())
+    p.tick(w)
+    go(mut p, 0.0, 0.0, 60 * 5)
+    assert p.phase == .Won && p.pro.cash == 200 - FARE
+}
+
+test "a cloud drifts through the highlands and not the coast" {
+    let s = upland(3)
+    let most: f32 = 0.0
+    let least: f32 = 1.0
+    for i in 0..200u64 { s.t = i.to_f32(); most = maxf(most, s.mist()); least = minf(least, s.mist()) }
+    assert most > 0.55 && least == 0.0 && s.sky() == FAIR
+    let c = Sim.new(1)
+    c.deploy(3)
+    for i in 0..200u64 { c.t = i.to_f32(); assert c.mist() == 0.0 }
+}
+
+test "remains wait in the place they fell" {
+    let s = empty(-26.0, 48.0)
+    s.die("Research")
+    s.go_home()
+    s.pro.place = 0
+    s.deploy(4)
+    assert s.pro.remains.len() == 1 && s.pro.remains[0].map == HIGH
+    for c in s.caches { assert c.kind != 6 }
+    s.die("More research")
+    // The second death leaves its own remains, and only the last ones are kept.
+    let t = empty(-26.0, 48.0)
+    t.die("Research")
+    t.go_home()
+    t.deploy(4)
+    assert t.pro.remains.len() == 0 && t.caches[t.caches.len() - 1].kind == 6
+}
+
+test "a trip to the highlands survives saving" {
+    let s = upland(5)
+    for _i in 0..90u64 { s.tick(idle_intent()) }
+    let t = Sim.new(9)
+    let ok = true
+    t.load_text(s.save_text()) catch { _ => { ok = false } }
+    assert ok && t.world.map == HIGH && t.phase == .Raid && t.me.x == s.me.x && t.mobs.len() == s.mobs.len() && t.pro.place == HIGH
+}
+
+test "a place that does not exist is refused" {
+    let s = Sim.new(1)
+    s.pro.place = LAB
+    let t = Sim.new(9)
+    let ok = true
+    t.load_text(s.save_text()) catch { _ => { ok = false } }
+    assert !ok
+}
+
+test "errands tell the highlands from the coast" {
+    let s = upland(5)
+    let t = errand_table()
+    for i in 0..t.len() { s.pro.errands[i].open = true }
+    s.visited[0] = true
+    s.escape()
+    assert s.pro.errands[9].n == 1 && s.pro.errands[10].n == 0 && s.pro.errands[4].n == 0
+}
+
+test "an older dodo is given the new errands" {
+    let p = new_profile()
+    p.errands.truncate(9)
+    p.errands[4].done = true
+    p.more_errands()
+    assert p.errands.len() == ERRANDS && p.errands[9].open && !p.errands[10].open
+}
+
+test "a crew goes where its leader chose" {
+    let s = Sim.new(1)
+    let a = new_profile()
+    a.place = HIGH
+    s.deploy_crew(11, [a, new_profile()], 1)
+    assert s.world.map == HIGH && s.crew() == 2
+    for i in 0..2u64 { s.sit(i); assert s.world.walkable(s.me.x, s.me.z) && !s.world.blocked(s.me.x, s.me.z, 0.3) }
+    let w = island()
+    // A shared raid copies the world often, so the second place must not weigh much more than the first.
+    assert s.world.solids.len() < w.solids.len() * 2 && s.world.props.len() < w.props.len() * 2
+}

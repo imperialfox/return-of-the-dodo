@@ -2,11 +2,12 @@
 /// The host stores the text and never looks inside it.
 namespace sim
 
-pub const SAVE_VERSION: u32 = 3
+pub const SAVE_VERSION: u32 = 4
 
 /// A raid caught mid-flight, for a tab that was closed or a phone that rang.
 @derive(std.Json)
 pub struct RaidSave {
+    pub map: u32
     pub seed: u64
     pub t: f32
     pub hour: u32
@@ -41,7 +42,7 @@ pub fn Sim.save_text(s: Sim) -> str {
     let raid: Vec<RaidSave> = []
     if s.phase == .Raid {
         raid.push(RaidSave {
-            seed: s.seed, t: s.t, hour: s.hour, rng: s.rng, me: s.me.clone(), mobs: s.mobs.clone(), caches: s.caches.clone(),
+            map: s.world.map, seed: s.seed, t: s.t, hour: s.hour, rng: s.rng, me: s.me.clone(), mobs: s.mobs.clone(), caches: s.caches.clone(),
             boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors,
         })
     }
@@ -66,12 +67,18 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     if v < 2 { for n in 0..=A_HEAVY_AP { whole = whole.replace("\"round\":$n}", "\"round\":$n,\"fit\":0}") } }
     // Raids before version 3 had no locked doors. `visited` is the last thing in one, and a raid the last thing in a save.
     if v < 3 && whole.contains("\"visited\":[") && whole.ends_with("]}]}") { whole = "${whole[0..whole.len() - 3]},\"doors\":0}]}" }
+    // Before version 4 there was one place to go, and it was the coast.
+    if v < 4 && !whole.contains("\"place\":") {
+        whole = whole.replace("{\"pro\":{", "{\"pro\":{\"place\":0,").replace("\"remains\":[{", "\"remains\":[{\"map\":0,").replace("\"raid\":[{", "\"raid\":[{\"map\":0,")
+    }
     let d = std.json.decode<SaveBody>(whole) catch { _ => fail BadSave { why: "The save could not be read." } }
+    // New errands are added at the end, and open at once if the one they follow is finished.
+    if v < SAVE_VERSION.to_u64() { d.pro.more_errands() }
     if !sound(d) { fail BadSave { why: "The save holds impossible things." } }
     s.pro = d.pro.clone()
     s.go_home()
     if d.raid.len() > 0 {
-        s.world = island()
+        s.world = world_of(d.raid[0].map)
         s.phase = .Raid
         s.seed = d.raid[0].seed
         s.t = d.raid[0].t
@@ -106,12 +113,12 @@ priv fn good_bag(b: [Item]) -> bool {
 /// Would these numbers crash or break the rules? Every index the game later trusts is checked here.
 /// Could this profile have come from the game? Friends' profiles are checked the same way.
 pub fn Profile.sound(p: Profile) -> bool {
-    if p.worn.len() != 5 || p.pack.len() < 8 || p.pack.len() > 64 || p.levels.len() != 4 || p.errands.len() != ERRANDS || p.gizzard.len() < 1 || p.gizzard.len() > 3 || p.level > 2 { return false }
+    if p.worn.len() != 5 || p.pack.len() < 8 || p.pack.len() > 64 || p.levels.len() != 4 || p.errands.len() != ERRANDS || p.gizzard.len() < 1 || p.gizzard.len() > 3 || p.level > 2 || !is_region(p.place) { return false }
     if p.stash.len() < 30 || p.stash.len() > 60 { return false }
     for l in p.levels { if l > 2 { return false } }
     if !good_bag(p.stash) || !good_bag(p.worn) || !good_bag(p.pack) || !good_bag(p.gizzard) { return false }
     if (p.worn[0].id != 0 && !is_gun(p.worn[0].id)) || (p.worn[1].id != 0 && !is_gun(p.worn[1].id)) { return false }
-    for r in p.remains { if !good_bag(r.items) || !(r.x.abs() < 70.0) || !(r.z.abs() < 70.0) { return false } }
+    for r in p.remains { if !good_bag(r.items) || !is_region(r.map) || !(r.x.abs() < 70.0) || !(r.z.abs() < 70.0) { return false } }
     true
 }
 
@@ -119,7 +126,7 @@ priv fn sound(d: SaveBody) -> bool {
     if !d.pro.sound() { return false }
     if d.raid.len() > 1 { return false }
     for r in d.raid {
-        if r.hour > 2 || r.doors > 7 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || r.me.heal_id >= ITEM_COUNT || r.mobs.len() > 200 { return false }
+        if !is_region(r.map) || r.hour > 2 || r.doors > 7 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || r.me.heal_id >= ITEM_COUNT || r.mobs.len() > 200 { return false }
         for m in r.mobs { if m.kind > CHIEF || !(m.x.abs() < 70.0) || !(m.z.abs() < 70.0) || !(m.yaw.abs() < 10.0) || (m.path.len() > 0 && m.step >= m.path.len()) { return false } }
         for c in r.caches { if !good_bag(c.items) || c.known.to_u64() > c.items.len() || c.kind > 7 || (c.kind == 5 && c.breed.to_u64() >= r.mobs.len()) { return false } }
     }

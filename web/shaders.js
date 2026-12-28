@@ -13,7 +13,7 @@ layout(std140) uniform Frame {
   vec4 uFog;      // rgb, camera distance
   vec4 uHole;     // player on screen xy, radius, depth
   vec4 uMisc;     // player velocity xz, shadow half width, lens
-  vec4 uPad0; vec4 uTiltK; /* tilt 2, mist */ vec4 uPad2; vec4 uPad3; vec4 uPad4;
+  vec4 uPad0; vec4 uTiltK; /* tilt 2, mist, map */ vec4 uPad2; vec4 uPad3; vec4 uPad4;
 };`;
 
 const LIGHT = `
@@ -179,10 +179,13 @@ void main() {
     vec3 grass = mix(vec3(0.070, 0.128, 0.034), vec3(0.205, 0.205, 0.062), smoothstep(0.25, 0.75, t * 0.75 + n1.r * 0.35));
     grass *= 0.74 + 0.5 * n3.r * n2.g + 0.16 * n3.g;
     grass *= 0.90 + 0.22 * smoothstep(0.3, 0.8, texture(uNoise, r2 * w * vec2(1.9, 0.9)).b);
+    // The highlands are greener and darker, and moss takes the bare places.
+    float high = step(2.5, uTiltK.w);
+    grass = mix(grass, vec3(grass.r * 0.55, grass.g * 0.84, grass.b * 0.95), high);
     // Bare red earth shows through where the grass is thin.
     vec3 dirt = mix(vec3(0.235, 0.105, 0.052), vec3(0.40, 0.205, 0.105), n2.r) * (0.88 + 0.24 * n3.b);
     float bare = smoothstep(0.60, 0.74, n1.g + (n3.r - 0.5) * 0.25);
-    c = mix(grass, dirt, bare * 0.75);
+    c = mix(grass, dirt, bare * mix(0.75, 0.45, high));
     vec3 straw = mix(vec3(0.21, 0.145, 0.060), vec3(0.38, 0.29, 0.13), n3.g) * (0.7 + 0.5 * n3.r);
     c = mix(c, straw, s.b * smoothstep(0.25, 0.55, n2.b + 0.2));
     float d = smoothstep(0.35, 0.65, s.r + (n3.g - 0.5) * 0.5);
@@ -193,6 +196,7 @@ void main() {
     c = mix(c, road, d);
     vec3 sand = mix(vec3(0.62, 0.47, 0.285), vec3(0.80, 0.655, 0.44), n2.g) * (0.92 + 0.13 * n3.r);
     sand *= 0.94 + 0.09 * sin((w.x * 0.6 + w.y * 2.6) * 1.5 + n1.r * 14.0);
+    sand = mix(sand, vec3(0.115, 0.095, 0.08) * (0.7 + 0.7 * n3.r), high);
     c = mix(c, sand, smoothstep(0.35, 0.65, s.g + (n3.b - 0.5) * 0.35));
     vec3 rock = mix(vec3(0.075, 0.072, 0.078), vec3(0.17, 0.155, 0.15), n2.r) * (0.7 + 0.6 * n3.g);
     c = mix(c, rock, clamp(vK.y + smoothstep(0.86, 0.68, n.y), 0.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, n.y) * 0.4));
@@ -209,7 +213,10 @@ void main() {
     c *= mix(1.0, 0.62, uSky.w); rough = mix(rough, 0.08, pud);
     n = normalize(n + vec3(n3.r - n3.g, 0.0, n3.b - n3.r) * 0.55 * (1.0 - pud));
   }
-  o = vec4(fogged(lit(c, n, vP, rough, ao, 0.0, 0.0) * mix(0.72, 1.0, ao), vP), 1.0);
+  vec3 done = lit(c, n, vP, rough, ao, 0.0, 0.0) * mix(0.72, 1.0, ao);
+  // Below the edge of the highlands lies cloud.
+  if (uTiltK.w > 2.5) done = mix(done, (vec3(0.74, 0.80, 0.82) + (texture(uNoise, w * 0.02 + uEye.w * 0.004).r - 0.5) * 0.35) * (uSky.rgb * 0.7 + uSunCol.rgb * 0.2), smoothstep(-1.5, -8.0, vP.y) * 0.94);
+  o = vec4(fogged(done, vP), 1.0);
 }`,
 };
 
@@ -234,6 +241,9 @@ void main() {
   vec3 n = normalize(vec3((a - b) * 0.8 + (c2 - 0.5) * 0.35, 1.0, (b - c2) * 0.55));
   float d = max(vK.x, 0.0);
   vec3 body = mix(vec3(0.10, 0.52, 0.47), vec3(0.010, 0.135, 0.215), smoothstep(0.1, 2.7, d + (a - 0.5)));
+  // Mountain water: clear brown over the stones, black in the deep, and hardly any surf.
+  float high = step(2.5, uTiltK.w);
+  body = mix(body, mix(vec3(0.115, 0.150, 0.085), vec3(0.008, 0.040, 0.046), smoothstep(0.1, 1.5, d + (a - 0.5) * 0.4)), high);
   body *= mix(1.0, 0.5, uSunDir.w);
   float sh = shadow(vP, vec3(0.0, 1.0, 0.0));
   vec3 v = normalize(uEye.xyz - vP);
@@ -246,6 +256,10 @@ void main() {
   float foam = smoothstep(0.62, 0.9, swash + (c2 - 0.5) * 0.9) * smoothstep(0.75, 0.05, d);
   foam = max(foam, smoothstep(0.17, 0.02, d + (b - 0.5) * 0.16));
   foam = max(foam, smoothstep(0.60, 0.72, b * 0.6 + a * 0.55 + sin(d * 2.1 - t * 0.7) * 0.05) * smoothstep(1.7, 2.5, d) * 0.55);
+  // The river runs south, and only breaks up where it is thin or falling.
+  float run = texture(uNoise, vec2(w.x * 0.34, w.y * 0.07 - t * 0.11)).r;
+  float thin = smoothstep(0.62, 0.74, run) * smoothstep(0.75, 0.15, d) * 0.6 + smoothstep(-0.15, -0.8, vP.y) * smoothstep(0.42, 0.62, texture(uNoise, vec2(w.x * 0.5, w.y * 0.16 - t * 0.5)).g);
+  foam = mix(foam, thin * smoothstep(-31.0, -25.0, w.y), high);
   c = mix(c, (uSky.rgb * 0.7 + uSunCol.rgb * 0.33) * vec3(0.95, 0.98, 1.0), clamp(foam, 0.0, 0.92));
   float alpha = clamp(smoothstep(-0.06, 1.7, d) * 0.9 + 0.22 * smoothstep(-0.05, 0.1, d) + foam * 0.8 + sp, 0.0, 1.0);
   o = vec4(fogged(c, vP), alpha);
