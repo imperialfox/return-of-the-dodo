@@ -42,7 +42,7 @@ const SPOTS = [
   { name: 'dodo', world: true, whole: true, load: RAID, go: async (h) => { await h.warp(-37, 43.6); await h.step(45); } },
   ...screen('trader', HOME, at(6, -0.9), true), ...screen('selling', HOME, at(6, -0.9, (h) => h.hit(11)), true), ...screen('stash', HOME, at(-6.6, -3.1), true), ...screen('errands', HOME, at(1.4, -3.4), true),
   ...screen('workbench', HOME, at(-1.6, -3.2), true), ...screen('improve', HOME, at(-1.6, -3.2, (h) => h.hit(11)), true), ...screen('nest', HOME, at(-5, 1.4)), ...screen('hatch', HOME, at(-0.6, 3.4), true),
-  ...screen('ship', HOME, at(6.2, 2.0), true), ...screen('late trader', LATE, at(6, -0.9), true), ...screen('late errands', LATE, at(1.4, -3.4), true),
+  ...screen('ship', HOME, at(6.2, 2.0), true), ...screen('late trader', LATE, at(6, -0.9), true), { name: 'phone late gear', load: LATE, go: at(6, -0.9, (h) => h.hit(12)), phone: true }, ...screen('late errands', LATE, at(1.4, -3.4), true),
   ...screen('trip', RAID, async (h) => { await h.warp(-37, 43.6); await h.step(30); }, true),
   ...screen('pockets', RAID, async (h) => { await h.step(20); await h.menu('bag'); }, true),
   ...screen('coast map', RAID, async (h) => { await h.step(20); await h.menu('map'); }, true), ...screen('highlands map', UP, async (h) => { await h.step(20); await h.menu('map'); }, true),
