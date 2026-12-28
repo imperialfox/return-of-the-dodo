@@ -1,0 +1,186 @@
+/// How a dodo carries itself between the rules' ticks: what follows late, what swings, and the scarf's cloth.
+/// Only drawing reads any of this.
+namespace art
+
+/// What a dodo's looks remember from one picture to the next.
+@derive(Copy)
+pub struct Sway {
+    /// A velocity that follows the real one a moment late; the difference is how hard it is speeding up or slowing.
+    pub vx: f32, pub vz: f32
+    /// Which way body and head are drawn facing, each an angle and a speed. Aim is never read from these.
+    pub face: (f32, f32), pub head: (f32, f32)
+    /// Leaning on springs, forward and sideways, so a stop rocks before it settles.
+    pub tip: (f32, f32), pub list: (f32, f32)
+    /// Tail nod, tail wag, crest.
+    pub nod: (f32, f32), pub wag: (f32, f32), pub crest: (f32, f32)
+    /// Ways of walking, each 0 to 1 and eased from one to the next.
+    pub go: f32, pub run: f32, pub creep: f32, pub load: f32, pub wade: f32
+    /// How much the feathers stir.
+    pub ruffle: f32
+    /// The roll under way: 0 none, 1 forwards, 2 backwards, 3 to the left, 4 to the right.
+    pub roll: u32
+    /// Seconds left of holding still after one.
+    pub hold: f32
+    pub idle: f32
+    pub fresh: bool
+}
+
+pub const STILL: Sway = Sway { vx: 0.0, vz: 0.0, face: (0.0, 0.0), head: (0.0, 0.0), tip: (0.0, 0.0), list: (0.0, 0.0), nod: (0.0, 0.0), wag: (0.0, 0.0), crest: (0.0, 0.0), go: 0.0, run: 0.0, creep: 0.0, load: 0.0, wade: 0.0, ruffle: 0.0, roll: 0, hold: 0.0, idle: 0.0, fresh: true }
+
+/// A damped spring from `q` towards `goal`. Steps are kept short, so a slow machine gets the same swing and never a wild one.
+pub fn spring(q: (f32, f32), goal: f32, stiff: f32, damp: f32, dt: f32) -> (f32, f32) {
+    let (x, v) = q
+    let n = (dt / 0.0085).ceil().max(1.0).min(12.0)
+    let h = sim.minf(dt, 0.1) / n
+    for _i in 0..n.to_u32() {
+        v += ((goal - x) * stiff - v * damp) * h
+        x += v * h
+    }
+    (x, v)
+}
+
+/// The same for an angle, the short way round.
+pub fn swivel(q: (f32, f32), goal: f32, stiff: f32, damp: f32, dt: f32) -> (f32, f32) {
+    let r = spring(q, q.0 + sim.wrap_pi(goal - q.0), stiff, damp, dt)
+    (sim.wrap_pi(r.0), r.1)
+}
+
+/// The furthest a head looks round from its body.
+pub const NECK: f32 = 1.25
+
+/// Turn head and body towards `goal`: the head goes first and the body comes after the head. `hurry` above 1 is quicker.
+pub fn Sway.turn(mut w: Sway, goal: f32, hurry: f32, dt: f32) {
+    let k = hurry * hurry
+    w.head = swivel(w.head, goal, 620.0 * k, 43.0 * hurry, dt)
+    w.face = swivel(w.face, w.head.0, 300.0 * k, 29.0 * hurry, dt)
+    // Held short of half a turn, so the two never go round opposite ways.
+    let off = sim.wrap_pi(w.head.0 - w.face.0)
+    if off.abs() > NECK { w.head = (sim.wrap_pi(w.face.0 + (if off > 0.0 { NECK } else { 0.0 - NECK })), w.face.1) }
+}
+
+/// Which roll a dodge is, from the angle between where the body faces and where it goes.
+pub fn roll_kind(off: f32) -> u32 { if off.abs() < 0.8 { 1 } else if off.abs() > 2.35 { 2 } else if off > 0.0 { 3 } else { 4 } }
+
+/// How far a dodge's direction is from the way the body faces during each roll.
+pub const ROLL_OFF: [f32; 5] = [0.0, 0.0, 3.14159265, 1.57079633, -1.57079633]
+
+// ── the scarf ────────────────────────────────────────────────────────────────────────
+
+/// A point of cloth, in the world, and its speed.
+@derive(Copy)
+pub struct Bead { pub x: f32, pub y: f32, pub z: f32, pub vx: f32, pub vy: f32, pub vz: f32 }
+
+/// Points in one loose end, the first of them at the knot, and how far apart they are.
+pub const BEADS: u64 = 7
+pub const LINK: f32 = 0.10
+
+/// One loose end hanging from (ax, ay, az): it falls, drags on the air, keeps its length and lies on the back it belongs to.
+/// `body` must not be stretched. `wx`, `wz` is the wind, `pack` whether there is a big bag to go round.
+pub fn hang(mut b: Vec<Bead>, first: u64, ax: f32, ay: f32, az: f32, link: f32, body: M, pack: bool, wx: f32, wz: f32, t: f32, dt: f32) {
+    // A picture drawn again with no time gone by keeps the cloth as it was.
+    if dt < 0.001 { b[first].x = ax; b[first].y = ay; b[first].z = az; return }
+    let (fx, fy, fz) = (b[first].x, b[first].y, b[first].z)
+    let (jx, jy, jz) = (ax - fx, ay - fy, az - fz)
+    if jx * jx + jy * jy + jz * jz > 2.0 {
+        // Put somewhere else: the cloth goes along as it is.
+        for i in first..first + BEADS { b[i] = Bead { x: b[i].x + jx, y: b[i].y + jy, z: b[i].z + jz, vx: 0.0, vy: 0.0, vz: 0.0 } }
+        fx = ax; fy = ay; fz = az
+    }
+    let n = (dt / 0.0085).ceil().max(1.0).min(12.0)
+    let h = sim.minf(dt, 0.1) / n
+    for s in 1..=n.to_u32() {
+        let f = s.to_f32() / n
+        let now = t - dt + dt * f
+        let was: [Bead; 7] = [b[first], b[first + 1], b[first + 2], b[first + 3], b[first + 4], b[first + 5], b[first + 6]]
+        b[first] = Bead { x: sim.mix(fx, ax, f), y: sim.mix(fy, ay, f), z: sim.mix(fz, az, f), vx: 0.0, vy: 0.0, vz: 0.0 }
+        for i in 1..BEADS {
+            let q = was[i]
+            // It is thrown back over the shoulder, so left alone it settles down the back and not over the wing.
+            let (rx, ry, rz) = (wx - q.vx, 0.0 - q.vy, wz - q.vz)
+            // A ripple that runs down the cloth, stronger the faster the air goes by.
+            let air = sim.minf((rx * rx + rz * rz).sqrt(), 7.0)
+            let beat = (now * 12.5 - i.to_f32() * 1.15 + first.to_f32()).sin() * air * 0.55
+            let vx = q.vx + (rx * 2.5 + body.ax * beat - body.cx * 2.4) * h
+            let vy = q.vy + (ry * 2.5 - 7.5 + beat.abs() * 0.35) * h
+            let vz = q.vz + (rz * 2.5 + body.az * beat - body.cz * 2.4) * h
+            b[first + i] = Bead { x: q.x + vx * h, y: q.y + vy * h, z: q.z + vz * h, vx, vy, vz }
+        }
+        for _lap in 0..5u32 {
+            for i in first + 1..first + BEADS {
+                let (dx, dy, dz) = (b[i].x - b[i - 1].x, b[i].y - b[i - 1].y, b[i].z - b[i - 1].z)
+                let l = sim.maxf((dx * dx + dy * dy + dz * dz).sqrt(), 0.0001)
+                let k = 1.0 - link / l
+                // Shared evenly, or the end would crack like a whip. The knot itself does not give.
+                let a: f32 = if i == first + 1 { 0.0 } else { 0.5 }
+                b[i - 1].x += dx * k * a; b[i - 1].y += dy * k * a; b[i - 1].z += dz * k * a
+                b[i].x -= dx * k * (1.0 - a); b[i].y -= dy * k * (1.0 - a); b[i].z -= dz * k * (1.0 - a)
+            }
+        }
+        for i in 1..BEADS {
+            let q = b[first + i]
+            let o = was[i]
+            q.vx = (q.x - o.x) / h
+            q.vy = (q.y - o.y) / h
+            q.vz = (q.z - o.z) / h
+            let cap = 11.0 / sim.maxf((q.vx * q.vx + q.vy * q.vy + q.vz * q.vz).sqrt(), 11.0)
+            q.vx *= cap
+            q.vy *= cap
+            q.vz *= cap
+            shove(mut q, body, 0.0, 0.0, 0.0, 0.435, 0.43, 0.50)
+            if pack { shove(mut q, body, 0.0, 0.07, -0.47, 0.35, 0.40, 0.27) }
+            // Neighbours drag each other along, which takes the jitter out.
+            let k = 9.0 * h
+            if i > 1 { let a = b[first + i - 1]; q.vx = sim.mix(q.vx, a.vx, k); q.vy = sim.mix(q.vy, a.vy, k); q.vz = sim.mix(q.vz, a.vz, k) }
+            b[first + i] = q
+        }
+    }
+}
+
+/// Push a point out of an egg fixed to the body, and stop it going further in. It slides along, and is not thrown off.
+priv fn shove(mut q: Bead, m: M, ox: f32, oy: f32, oz: f32, rx: f32, ry: f32, rz: f32) {
+    let c = m.go(ox, oy, oz)
+    let (dx, dy, dz) = (q.x - c.x, q.y - c.y, q.z - c.z)
+    let x = dx * m.ax + dy * m.ay + dz * m.az
+    let y = dx * m.bx + dy * m.by + dz * m.bz
+    let z = dx * m.cx + dy * m.cy + dz * m.cz
+    let l = (x * x / (rx * rx) + y * y / (ry * ry) + z * z / (rz * rz)).sqrt()
+    if l >= 1.0 || l < 0.001 { return }
+    let to = c.go(x / l, y / l, z / l)
+    q.x = to.x
+    q.y = to.y
+    q.z = to.z
+    let (nx, ny, nz) = (x / (l * rx * rx), y / (l * ry * ry), z / (l * rz * rz))
+    let k = 1.0 / sim.maxf((nx * nx + ny * ny + nz * nz).sqrt(), 0.0001)
+    let (wx, wy, wz) = ((m.ax * nx + m.bx * ny + m.cx * nz) * k, (m.ay * nx + m.by * ny + m.cy * nz) * k, (m.az * nx + m.bz * ny + m.cz * nz) * k)
+    let into = sim.minf(q.vx * wx + q.vy * wy + q.vz * wz, 0.0)
+    q.vx -= wx * into
+    q.vy -= wy * into
+    q.vz -= wz * into
+    // Feathers hold it a little.
+    q.vx *= 0.97
+    q.vy *= 0.97
+    q.vz *= 0.97
+}
+
+/// A new loose end, straight down from the knot.
+pub fn unroll(mut b: Vec<Bead>, x: f32, y: f32, z: f32) { for i in 0..BEADS { b.push(Bead { x, y: y - i.to_f32() * LINK, z, vx: 0.0, vy: 0.0, vz: 0.0 }) } }
+
+/// Where to draw the length of cloth between two points: along -z, `half` wide, its face up and away from the body.
+pub fn strip(a: Bead, b: Bead, body: M, half: f32, twist: f32) -> M {
+    let (zx, zy, zz) = (a.x - b.x, a.y - b.y, a.z - b.z)
+    let l = sim.maxf((zx * zx + zy * zy + zz * zz).sqrt(), 0.0001)
+    zx /= l
+    zy /= l
+    zz /= l
+    let (dx, dy, dz) = ((a.x + b.x) * 0.5 - body.x, (a.y + b.y) * 0.5 - body.y, (a.z + b.z) * 0.5 - body.z)
+    let d = sim.maxf((dx * dx + dy * dy + dz * dz).sqrt(), 0.0001)
+    let (ox, oy, oz) = (dx / d + body.ax * twist, dy / d + 0.25, dz / d + body.az * twist)
+    let (sx, sy, sz) = (oy * zz - oz * zy, oz * zx - ox * zz, ox * zy - oy * zx)
+    let k = 1.0 / sim.maxf((sx * sx + sy * sy + sz * sz).sqrt(), 0.0001)
+    sx *= k
+    sy *= k
+    sz *= k
+    // A little longer than the gap, so that no light shows at a bend.
+    let long = l * 1.12
+    M { ax: sx * half, ay: sy * half, az: sz * half, bx: zy * sz - zz * sy, by: zz * sx - zx * sz, bz: zx * sy - zy * sx, cx: zx * long, cy: zy * long, cz: zz * long, x: a.x, y: a.y, z: a.z }
+}
