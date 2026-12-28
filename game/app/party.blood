@@ -1,0 +1,49 @@
+/// Sharing a raid: what this player does goes out, what the others did comes in.
+namespace app
+
+/// Do something to the raid from a panel. Alone it happens now; in company it goes with the next tick.
+pub fn App.tell(mut a: App, o: sim.Order) {
+    if a.together() { a.orders.push(o) } else { let _ = a.sim.obey(o) }
+}
+
+/// Start a raid with others. Every copy gives the same seed and the same profiles; only `home` differs.
+pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], home: u64) {
+    a.leave_lab()
+    a.sim.deploy_crew(seed, crew, home)
+    a.party.clear()
+    a.party.push(sim.new_party(a.sim.clone()))
+    a.orders.clear()
+    a.news.clear()
+    a.news_from = 0
+    a.acc = 0.0
+    a.scene.snap = true
+    a.toasts.clear()
+    a.open(.Play)
+}
+
+/// One tick of a shared raid. False if it has to wait for somebody.
+pub fn App.share(mut a: App, want: sim.Intent) -> bool {
+    if a.party[0].waiting() { return false }
+    let some: Vec<sim.Order> = []
+    while a.orders.len() > 0 && some.len() < sim.ORDERS { let .Some(o) = a.orders.try_remove(0) else { break }; some.push(o) }
+    let tick = a.sim.ticks
+    let words = a.party[0].play(mut a.sim, sim.Turn { want, orders: move some })
+    if a.news.len() == 0 { a.news_from = tick }
+    for w in words { a.news.push(w) }
+    // What this player did is heard at once. Everything else waits until it is certain.
+    let home = a.sim.home
+    a.sim.events.retain({ e => e.own(home) })
+    a.sim.notes.clear()
+    true
+}
+
+/// Take in whatever arrived, and see and hear what has become certain.
+pub fn App.catch_up(mut a: App) {
+    a.party[0].settle(mut a.sim)
+    let home = a.sim.home
+    for e in a.party[0].events { if !e.own(home) { a.sim.events.push(e) } }
+    a.party[0].events.clear()
+    for n in a.party[0].notes { a.sim.notes.push(n.clone()) }
+    a.party[0].notes.clear()
+    a.hear()
+}

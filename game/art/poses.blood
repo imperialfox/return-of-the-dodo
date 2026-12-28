@@ -106,6 +106,31 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
     }
 }
 
+/// Everyone else in a shared raid. Never hidden: friends know where each other are.
+pub fn Scene.friends(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32) {
+    if s.seats.len() == 0 { return }
+    while c.mates.len() < s.seats.len() { c.mates.push(Mate { x: 999.0, z: 999.0, recoil: 0.0, squash: 0.0, stride: 0.0 }) }
+    let mine = Mate { x: 0.0, z: 0.0, recoil: c.recoil, squash: c.squash, stride: c.stride }
+    for i in 0..s.seats.len() {
+        if i == s.home || s.phase_of(i) == .Won { continue }
+        s.sit(i)
+        let m = c.mates[i]
+        let x = sim.mix(s.me.px, s.me.x, alpha)
+        let z = sim.mix(s.me.pz, s.me.z, alpha)
+        // News can put a friend somewhere else than was guessed. Ease them over, unless it is far.
+        if sim.dist(m.x, m.z, x, z) < 3.0 { let k = sim.ease(20.0, dt); x = sim.mix(m.x, x, k); z = sim.mix(m.z, z, k) }
+        c.recoil = sim.maxf(m.recoil - dt * 7.0, 0.0)
+        c.squash = sim.maxf(m.squash - dt * 4.0, 0.0)
+        c.stride = m.stride
+        if c.visible(x, z, 2.0) { c.dodo(s, x, s.world.y(x, z), z, dt) }
+        c.mates[i] = Mate { x, z, recoil: c.recoil, squash: c.squash, stride: c.stride }
+    }
+    s.sit(s.home)
+    c.recoil = mine.recoil
+    c.squash = mine.squash
+    c.stride = mine.stride
+}
+
 pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f32) {
     let kind = s.mobs[i].kind
     let mood = s.mobs[i].mood

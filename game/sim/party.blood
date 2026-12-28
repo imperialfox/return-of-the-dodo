@@ -1,0 +1,169 @@
+/// Keeping several copies of one raid in step.
+///
+/// Every copy runs the whole raid and hears only what the others press. `truth` moves on when it has heard from
+/// everybody, so it is the same everywhere, just not at the same time. What is on the screen is a guess: the truth,
+/// carried on to this moment with this player's own turns and the others assumed to be doing what they last did.
+/// When news arrives the guess is made again from the truth. Your own dodo therefore never waits for anyone.
+namespace sim
+
+/// How far a copy may run ahead of the news before it has to stop and wait: a second.
+pub const LEAD: u64 = 60
+
+pub struct Party {
+    pub truth: Sim
+    /// Each dodo's turns that the truth has not used yet; the first is for tick `truth.ticks`.
+    pub turns: Vec<Vec<Turn>>
+    /// The last turn used, to guess from when there is nothing newer.
+    pub last: Vec<Turn>
+    /// Dodos whose player has gone. They stand still from the last turn that was heard.
+    pub gone: Vec<bool>
+    /// Something came in that the guess was made without.
+    pub news: bool
+    /// What truly happened since this was last emptied.
+    pub events: Vec<Event>
+    pub notes: Vec<str>
+    /// A number for the whole raid at the last full second, to compare with the others'.
+    pub mark: u32
+    pub mark_at: u64
+}
+
+pub fn new_party(move truth: Sim) -> Party {
+    let n = truth.crew()
+    let turns: Vec<Vec<Turn>> = []
+    let last: Vec<Turn> = []
+    for _i in 0..n { turns.push([]); last.push(quiet_turn()) }
+    Party { truth: move truth, turns: move turns, last: move last, gone: Vec.filled<bool>(n, false), news: false, events: [], notes: [], mark: 0, mark_at: 0 }
+}
+
+/// Everyone's turn at once: orders first, in seat order, then the tick itself.
+pub fn Sim.turn_all(mut s: Sim, turns: [Turn]) {
+    let wants: Vec<Intent> = []
+    for i in 0..turns.len() {
+        s.sit(i)
+        if s.phase == .Raid { for o in turns[i].orders { if s.phase == .Raid { let _ = s.obey(o) } } }
+        wants.push(turns[i].want)
+    }
+    s.tick_all(wants)
+}
+
+/// Has this copy run as far ahead as it may?
+pub fn Party.waiting(p: Party) -> bool { p.turns[p.truth.home].len() >= LEAD }
+
+/// Which dodo is keeping everyone waiting, or -1.
+pub fn Party.slowest(p: Party) -> i32 {
+    let who: i32 = -1
+    let least = p.turns[p.truth.home].len()
+    for i in 0..p.turns.len() { if !p.gone[i] && p.turns[i].len() < least { least = p.turns[i].len(); who = i.to_i32() } }
+    who
+}
+
+/// What a dodo does `ahead` ticks after the truth, as far as is known.
+priv fn Party.turn_at(p: Party, seat: u64, ahead: u64) -> Turn {
+    let n = p.turns[seat].len()
+    if ahead < n { return p.turns[seat][ahead].clone() }
+    if p.gone[seat] { return quiet_turn() }
+    if n > 0 { p.turns[seat][n - 1].still() } else { p.last[seat].still() }
+}
+
+priv fn Party.all_at(p: Party, ahead: u64) -> Vec<Turn> {
+    let out: Vec<Turn> = []
+    for i in 0..p.turns.len() { out.push(p.turn_at(i, ahead)) }
+    move out
+}
+
+/// This player's next turn, and what to send the others about it. The guess moves on by one tick.
+/// Sending rounds the numbers a little, so this copy uses the rounded ones as well.
+pub fn Party.play(mut p: Party, mut guess: Sim, mine: Turn) -> Vec<u32> {
+    let words: Vec<u32> = []
+    if p.waiting() { return move words }
+    mine.pack(mut words)
+    let .Some(got) = unpack(words) else { return [] }
+    let ahead = p.turns[p.truth.home].len()
+    p.turns[p.truth.home].push(got[0].clone())
+    guess.turn_all(p.all_at(ahead))
+    move words
+}
+
+/// Turns from somebody else, the first of them for tick `from`. False if they do not follow on from what is known.
+pub fn Party.hear(mut p: Party, seat: u64, from: u64, words: [u32]) -> bool {
+    if seat >= p.turns.len() || seat == p.truth.home || p.gone[seat] { return false }
+    let next = p.truth.ticks + p.turns[seat].len()
+    let tick = from
+    let .Some(got) = unpack(words) else { return false }
+    for turn in got {
+        // Heard before: a repeat after a reconnection.
+        if tick >= next {
+            if tick > next || p.turns[seat].len() >= LEAD * 4 { return false }
+            p.turns[seat].push(turn.clone())
+            next += 1
+            p.news = true
+        }
+        tick += 1
+    }
+    true
+}
+
+/// A player has gone for good. Every copy must be told after the same last turn.
+pub fn Party.leave(mut p: Party, seat: u64) {
+    if seat < p.gone.len() { p.gone[seat] = true; p.news = true }
+}
+
+/// Take in the news: move the truth on as far as everybody has been heard from, and guess again from there.
+pub fn Party.settle(mut p: Party, mut guess: Sim) {
+    loop {
+        // This copy's own turns are always the furthest on.
+        let ready = p.turns[p.truth.home].len() > 0
+        for i in 0..p.turns.len() { if p.turns[i].len() == 0 && !p.gone[i] { ready = false } }
+        if !ready { break }
+        let now = p.all_at(0)
+        p.truth.turn_all(now)
+        for i in 0..p.turns.len() { if p.turns[i].len() > 0 { let _ = p.turns[i].try_remove(0) } }
+        p.last = move now
+        for e in p.truth.events { if p.events.len() < 400 { p.events.push(e) } }
+        for n in p.truth.notes { p.notes.push(n.clone()) }
+        p.truth.events.clear()
+        p.truth.notes.clear()
+        if p.truth.ticks % 60 == 0 { p.mark = p.truth.print(); p.mark_at = p.truth.ticks }
+        for i in 0..p.truth.seats.len() { p.truth.seats[i].notes.clear() }
+    }
+    if !p.news { return }
+    p.news = false
+    let heard = guess.events.clone()
+    guess = p.truth.clone()
+    for k in 0..p.turns[p.truth.home].len() { guess.turn_all(p.all_at(k)) }
+    // All of that was heard the first time.
+    guess.events = move heard
+    guess.notes.clear()
+}
+
+@overflow(wrap)
+priv fn stir(h: u32, v: u32) -> u32 { ((h ^ v) * 16777619) ^ (h >> 15) }
+
+/// One number for everything that has to be the same in every copy.
+pub fn Sim.print(mut s: Sim) -> u32 {
+    let h = stir(2166136261, s.ticks.to_u32())
+    for m in s.mobs { for v in [m.x, m.z, m.yaw, m.hp, m.notice, m.cool] { h = stir(h, v.to_bits()) } }
+    for q in s.shots { h = stir(stir(h, q.x.to_bits()), q.z.to_bits()) }
+    for q in s.pots { h = stir(stir(h, q.x.to_bits()), q.z.to_bits()) }
+    for c in s.caches { h = stir(stir(h, c.known), c.search.to_bits()); for it in c.items { h = stir(stir(h, it.id), it.n) } }
+    for i in 0..s.crew() {
+        s.sit(i)
+        for v in [s.me.x, s.me.z, s.me.yaw, s.me.hp, s.me.wind, s.exit_t] { h = stir(h, v.to_bits()) }
+        for it in s.pro.pack { h = stir(stir(h, it.id), it.n) }
+        for it in s.pro.worn { h = stir(stir(stir(h, it.id), it.load), it.cond.to_bits()) }
+        h = stir(stir(h, s.pro.kills), s.pro.cash)
+    }
+    s.sit(s.home)
+    stir(stir(h, s.doors), s.boat.to_bits())
+}
+
+/// Is this something the dodo `home` did by itself, so that its own screen need not wait to show it?
+pub fn Event.own(e: Event, home: u64) -> bool {
+    if e.who != home { return false }
+    match e.kind {
+        .Shot | .Step => e.a < 10.0,
+        .Reload => e.b == 0.0,
+        .Dry | .Dodge | .Loaded | .Peck | .Open | .Reveal | .Take | .Equip | .Heal | .Healed | .Coin | .Deny | .Rustle | .Swap | .Drop | .Laser => true,
+        _ => false,
+    }
+}

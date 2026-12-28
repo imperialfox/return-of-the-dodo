@@ -97,6 +97,12 @@ pub struct App {
     /// The item last chosen in the spawn menu.
     pub lab_pick: u32
     pub wiki: Wiki
+    /// The raid being shared with others, if there is one, and what they have yet to be told: tick by tick, packed.
+    pub party: Vec<sim.Party>
+    pub orders: Vec<sim.Order>
+    pub news: Vec<u32>
+    /// The tick the first of `news` is for.
+    pub news_from: u64
 }
 
 pub fn App.new(seed: u64) -> App {
@@ -105,15 +111,22 @@ pub fn App.new(seed: u64) -> App {
         set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, wiki: Wiki.new(),
+        party: [], orders: [], news: [], news_from: 0,
     }
 }
 
 /// Is the world standing still behind a menu?
-pub fn App.paused(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Title && a.sim.phase == .Raid }
+/// Is this raid shared? Then the clock stops for nobody.
+pub fn App.together(a: App) -> bool { a.party.len() > 0 }
+
+pub fn App.paused(a: App) -> bool { !a.together() && a.away() }
+
+/// Is a panel open that stops a raid played alone?
+pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Title && a.sim.phase == .Raid }
 
 pub fn App.open(mut a: App, s: Screen) {
     // Opening anything puts a raised tin away. Otherwise the control going dead reads as letting go.
-    a.sim.toss = 0.0
+    if a.sim.toss > 0.0 { a.tell(sim.simply(.Lower)) }
     a.catching = 0
     if s == .Play { a.pad.resume() }
     // What has already been read, such as the name of a place, does not follow the player into the pockets.
@@ -142,7 +155,7 @@ pub fn App.close(mut a: App) {
     if a.screen == .Credits { a.open(.Help); return }
     if a.screen == .Settings || a.screen == .Help { a.asks |= 2; a.open(a.from); return }
     if a.screen == .Title || a.screen == .Over { return }
-    a.sim.open = -1
+    if a.sim.open >= 0 { a.tell(sim.simply(.Close)) }
     a.open(.Play)
 }
 
@@ -162,9 +175,9 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     // Whatever is open, a hidden page may never come back: write it down now.
     if hidden && a.has_save && a.sim.phase == .Raid {
         a.asks |= 1
-        if !a.paused() { a.sim.open = -1; a.open(.Pause) }
+        if !a.away() { if a.sim.open >= 0 { a.tell(sim.simply(.Close)) }; a.open(.Pause) }
     }
-    if a.sim.phase == .Won || a.sim.phase == .Lost { if a.screen != .Over && !a.paused() { a.open(.Over); a.over_t = 0.0 } }
+    if a.sim.phase == .Won || a.sim.phase == .Lost { if a.screen != .Over && !a.away() { a.open(.Over); a.over_t = 0.0 } }
 
     let was = a.screen
     a.keys()
@@ -186,7 +199,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
             a.acc -= sim.TICK
             if play { a.pad.flush(mut want) }
             let act = want.act
-            a.sim.tick(want)
+            if a.together() { if !a.share(want) { break } } else { a.sim.tick(want) }
             a.ticks += 1
             if act { a.acted() }
             a.hear()
@@ -201,6 +214,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
             want.slot = -1
         }
     }
+    if a.together() { a.catch_up() }
     // A container opens the bag beside it; walking off or closing it shuts both.
     if a.sim.open >= 0 && a.screen == .Play { a.open(.Bag) }
     if a.screen == .Bag && a.sim.phase == .Raid && a.sim.open < 0 && a.tab == 9 { a.open(.Play) }
@@ -210,7 +224,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     // The title sits close to the dodo and pulls back as play begins.
     a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title { 0.52 } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
     a.scene.strength = a.set.shake * 1.25
-    a.scene.build(a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt }, lx, lz)
+    a.scene.build(mut a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt }, lx, lz)
 
     if a.screen != .Help && a.screen != .Wiki { for i in 0..a.toasts.len() { a.toasts[i].t += dt } }
     for i in 0..a.pings.len() { a.pings[i].t += dt }
@@ -282,6 +296,7 @@ pub fn App.hear(mut a: App) {
     for i in 0..a.sim.events.len() {
         let e = a.sim.events[i]
         a.scene.react(a.sim, e)
+        let mine = e.who == a.sim.home
         let dx = e.x - a.sim.me.x
         let dz = e.z - a.sim.me.z
         // Rain and wind do to the dodo's ears what they do to the staff's: a sound seems nearer or further than it is.
@@ -301,21 +316,21 @@ pub fn App.hear(mut a: App) {
             for j in 0..a.pings.len() { if a.pings[j].kind == k && sim.dist(a.pings[j].x, a.pings[j].z, e.x, e.z) < 3.0 { a.pings[j].t = sim.minf(a.pings[j].t, 0.15); a.pings[j].x = e.x; a.pings[j].z = e.z; known = true } }
             if !known && a.pings.len() < 12 { a.pings.push(Ping { x: e.x, z: e.z, t: 0.0, kind: k }) }
         }
-        if (e.kind == .HitMob || e.kind == .Crit) && a.sim.can_see(e.x, e.z) {
+        if mine && (e.kind == .HitMob || e.kind == .Crit) && a.sim.can_see(e.x, e.z) {
             // Pellets that land together add up to one number.
             let joined = false
             for j in 0..a.hurts.len() { if !joined && a.hurts[j].t < 0.06 && sim.dist(a.hurts[j].x, a.hurts[j].z, e.x, e.z) < 1.0 { a.hurts[j].n += e.a; joined = true } }
             if !joined && a.hurts.len() < 24 { a.hurts.push(Tick { x: e.x, z: e.z, n: e.a, t: 0.0, crit: e.kind == .Crit }) }
         }
         match e.kind {
-            .HitMob => { a.hit_t = 0.2; a.hit_kind = 0 }
-            .Crit => { a.hit_t = 0.28; a.hit_kind = 1 }
-            .Kill => { a.hit_t = 0.4; a.hit_kind = 2; a.buzz = 30 }
-            .Hurt => { a.buzz = 40; a.danger = 1.0 }
-            .Shot => { a.danger = 1.0; if e.a < 10.0 { a.gun_t = 0.0; if a.buzz < 12 { a.buzz = 12 } } }
+            .HitMob => if mine { a.hit_t = 0.2; a.hit_kind = 0 }
+            .Crit => if mine { a.hit_t = 0.28; a.hit_kind = 1 }
+            .Kill => if mine { a.hit_t = 0.4; a.hit_kind = 2; a.buzz = 30 }
+            .Hurt => if mine { a.buzz = 40; a.danger = 1.0 }
+            .Shot => { a.danger = 1.0; if mine && e.a < 10.0 { a.gun_t = 0.0; if a.buzz < 12 { a.buzz = 12 } } }
             .Alert => { a.danger = 1.0 }
             .Blast => { a.danger = 1.0; if d < 14.0 { a.buzz = 90 } }
-            .Death => { a.buzz = 200 }
+            .Death => if mine { a.buzz = 200 }
             _ => {}
         }
     }
