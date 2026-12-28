@@ -119,7 +119,7 @@ pub fn App.watch_strip(mut a: App) {
     let w = sim.minf(700.0, a.ui.w - a.ui.r - 10.0 - left)
     let x = if small { a.ui.w - a.ui.r - 10.0 - w } else { a.ui.w * 0.5 - w * 0.5 }
     let y = a.ui.t + 10.0
-    a.ui.fill(rect(x, y, w, h + 12.0), INK, 0.86, 12.0)
+    a.ui.fill(rect(x, y, w, h + 12.0), INK, MAIN, 12.0)
     let sw: f32 = if small { 130.0 } else { 180.0 }
     let bw = (w - sw - 30.0) / 5.0
     let sign = if a.show[0].over { "Recording ends" } else { "Recorded, ${clock(a.sim.t)}" }
@@ -129,7 +129,7 @@ pub fn App.watch_strip(mut a: App) {
     if a.ui.button(1504, at[0], "Back", INK2, true) { a.jump(false) }
     let still = a.show[0].speed == 0
     if a.ui.button(1500, at[1], if still { "Play" } else { "Pause" }, if still { GOLD } else { INK2 }, true) { a.show[0].speed = if still { 1 } else { 0 } }
-    if a.ui.button(1505, at[2], "On", INK2, a.show[0].next < a.show[0].marks.len()) { a.jump(true) }
+    if a.ui.button(1505, at[2], "Forward", INK2, a.show[0].next < a.show[0].marks.len()) { a.jump(true) }
     if a.ui.button(1502, at[3], "Fast", if a.show[0].speed == 4 { GOLD } else { INK2 }, true) { a.show[0].speed = if a.show[0].speed == 4 { 1 } else { 4 } }
     if a.ui.button(1503, at[4], "Leave", RED, true) || a.ui.back { a.stop_watching() }
 }
