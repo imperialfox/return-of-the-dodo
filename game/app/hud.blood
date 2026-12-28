@@ -223,7 +223,8 @@ priv fn App.hud(mut a: App) {
     else if a.sim.focus == .Pay { a.offer(w * 0.5, h * 0.36, "Pay the smuggler ${sim.FARE} rupees") }
 
     a.exit_state()
-    a.toasts_up(a.ui.t + (if raid { 54.0 } else { 20.0 }))
+    let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
+    a.toasts_up(a.ui.t + (if raid { 54.0 } else { 20.0 }) + (if ferry { 30.0 } else { 0.0 }))
     if raid && !small && a.ui.dev != .Touch { a.tracker() }
     if !raid && a.sim.pro.raids == 0 && a.sim.focus == .None { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, "The hatch is by the south wall. The other animals will sell, make and ask for things.", CREAM, 0.9, .Mid) }
     if a.ui.dev == .Touch { a.touch_draw() }

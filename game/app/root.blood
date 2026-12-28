@@ -131,7 +131,7 @@ pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
     n
 }
 
-/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks).
+/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer).
 @export("dodo_words")
 pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -139,7 +139,7 @@ pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     if what == 2 {
         let dev: u32 = match a.ui.dev { .Mouse => 0u32, .Pad => 1, .Touch => 2 }
         let phase: u32 = match a.sim.phase { .Base => 0u32, .Raid => 1, .Won => 2, .Lost => 3 }
-        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32()] { state.push(v) }
+        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32(), a.pointer()] { state.push(v) }
     }
     let all = match what { 0 => pour_words(a.scene.runs, mut out), 1 => pour_words(a.mesh.i, mut out), _ => pour_words(state, mut out) }
     std.hot.box_put<App>(h, move a)
@@ -150,6 +150,12 @@ priv fn pour_words(from: [u32], mut to: [u32]) -> u32 {
     let n = if from.len() < to.len() { from.len() } else { to.len() }
     for i in 0..n { to[i] = from[i] }
     from.len().to_u32()
+}
+
+/// Which pointer the host should show: 0 none, 1 an arrow, 2 a hand, 3 a closed hand.
+/// Only a raid draws its own reticle; everywhere else the player needs the real thing.
+priv fn App.pointer(a: App) -> u32 {
+    if a.ui.dev != .Mouse || a.screen == .Play && a.sim.phase == .Raid { 0 } else if a.drag.on { 3 } else if a.ui.over { 2 } else { 1 }
 }
 
 priv fn screen_no(s: Screen) -> u32 {
