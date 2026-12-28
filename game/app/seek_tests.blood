@@ -1,0 +1,121 @@
+/// The steady button of a controller finding the nearest animal: whom it takes, and when it lets go.
+namespace app
+
+const LT: u32 = 64
+
+/// A dodo in the open facing +z, with clerks at these places.
+priv fn stand(x: f32, z: f32, who: [(f32, f32)]) -> (sim.Sim, art.Scene, Pad) {
+    let s = sim.Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.me.x = x
+    s.me.z = z
+    s.me.yaw = 0.0
+    for w in who { let (mx, mz) = w; s.add_mob(sim.CLERK, mx, mz, mx, mz, 0.1, 0) }
+    for i in 0..s.mobs.len() { s.mobs[i].shown = 1.0; s.mobs[i].px = s.mobs[i].x; s.mobs[i].pz = s.mobs[i].z }
+    let c = art.Scene.new()
+    c.cx = x
+    c.cz = z
+    (move s, move c, Pad.new())
+}
+
+/// This many pictures at 60 a second. Answers the biggest step the aim took, radians.
+priv fn run(mut p: Pad, mut s: sim.Sim, c: art.Scene, n: u64) -> f32 {
+    let big: f32 = 0.0
+    for _i in 0..n {
+        let was = p.face
+        p.steer(s, c, 0.7, true, 0.5, 1.0 / 60.0)
+        s.me.yaw = p.face
+        big = sim.maxf(big, sim.wrap_pi(p.face - was).abs())
+    }
+    big
+}
+
+priv fn off(p: Pad, s: sim.Sim, i: u64) -> f32 { sim.wrap_pi(p.face - sim.yaw_of(s.mobs[i].x - s.me.x, s.mobs[i].z - s.me.z)).abs() }
+
+test "steadying turns to the nearest in view, softly, and follows it" {
+    let (s, c, p) = stand(-20.0, 27.0, [(-14.0, 33.0), (-23.0, 32.0)])
+    let _ = run(mut p, mut s, c, 10)
+    assert p.stick.lock == -1
+    p.pad = LT
+    let big = run(mut p, mut s, c, 26)
+    assert p.stick.lock == 1 && off(p, s, 1) < 0.05 && big < 0.13
+    for _i in 0..40u32 { s.mobs[1].px = s.mobs[1].x; s.mobs[1].x += 0.03; let _ = run(mut p, mut s, c, 1) }
+    assert p.stick.lock == 1 && off(p, s, 1) < 0.12
+    // The farther one is not taken when the first falls, until the button is pressed again.
+    s.mobs[1].mood = .Dead
+    let _ = run(mut p, mut s, c, 60)
+    assert p.stick.lock == -1
+    p.pad = 0
+    let _ = run(mut p, mut s, c, 2)
+    p.pad = LT
+    let _ = run(mut p, mut s, c, 25)
+    assert p.stick.lock == 0 && off(p, s, 0) < 0.05
+}
+
+test "a pushed stick says which side is meant, and pointing elsewhere lets go" {
+    let (s, c, p) = stand(-20.0, 27.0, [(-16.0, 30.0), (-26.0, 28.0)])
+    p.rx = -1.0
+    let _ = run(mut p, mut s, c, 40)
+    s.mobs[0].shown = 1.0
+    p.pad = LT
+    let _ = run(mut p, mut s, c, 30)
+    assert p.stick.lock == 1
+    p.rx = 0.0
+    p.ry = -1.0
+    let _ = run(mut p, mut s, c, 60)
+    assert p.stick.lock == -1 && sim.wrap_pi(p.face - sim.PI).abs() < 0.1
+}
+
+test "nobody behind a wall is found, and one who goes behind it is lost for good" {
+    let walls: u32 = 0
+    for k in 0..64u64 {
+        let a = k.to_f32() * 0.098
+        // Round the village, looking for places with something tall between.
+        let (x, z) = (a.sin() * 5.5, 40.0 + a.cos() * 5.5)
+        let (s, c, p) = stand(0.0, 40.0, [(x, z)])
+        s.me.yaw = a
+        p.face = a
+        p.stick.yaw = a
+        let clear = s.world.sees(0.0, 40.0, x, z)
+        p.pad = LT
+        let _ = run(mut p, mut s, c, 20)
+        assert (p.stick.lock == 0) == clear
+        if clear { continue }
+        walls += 1
+        // The same one, first in the open at the dodo's feet and then behind that wall. `shown` still lingers, as it does in play.
+        let (s2, c2, q) = stand(0.0, 40.0, [(a.sin() * 1.2, 40.0 + a.cos() * 1.2)])
+        if !s2.world.sees(0.0, 40.0, s2.mobs[0].x, s2.mobs[0].z) { continue }
+        s2.me.yaw = a
+        q.face = a
+        q.stick.yaw = a
+        q.pad = LT
+        let _ = run(mut q, mut s2, c2, 20)
+        assert q.stick.lock == 0
+        let (ox, oz) = (s2.mobs[0].x, s2.mobs[0].z)
+        s2.mobs[0].x = x
+        s2.mobs[0].z = z
+        s2.mobs[0].px = x
+        s2.mobs[0].pz = z
+        let _ = run(mut q, mut s2, c2, 12)
+        assert q.stick.lock == -1
+        s2.mobs[0].x = ox
+        s2.mobs[0].z = oz
+        let _ = run(mut q, mut s2, c2, 40)
+        assert q.stick.lock == -1
+    }
+    assert walls > 3
+}
+
+test "it is off where dodos can hurt each other, and where the player says so" {
+    let a = App.new(5)
+    assert a.seeks()
+    a.sim.pvp = true
+    assert a.seeks()
+    a.set_out(5, [a.sim.pro.clone(), a.sim.pro.clone()], ["One", "Two"], 0, false, true)
+    assert !a.seeks()
+    a.set_out(5, [a.sim.pro.clone(), a.sim.pro.clone()], ["One", "Two"], 0, false, false)
+    assert a.seeks()
+    a.set.seek = false
+    assert !a.seeks()
+}
