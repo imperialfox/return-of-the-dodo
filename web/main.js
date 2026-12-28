@@ -4,6 +4,7 @@ import { Game, furnish } from './bridge.js';
 import { makeFont } from './font.js';
 import { Input, FLOATS, WORDS } from './input.js';
 import { Sound } from './audio.js';
+import { Post } from './post.js';
 import { Store, download, pickFile } from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -35,6 +36,7 @@ class Host {
     await this.restore();
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
+    this.reach();
     this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.fast = this.quick > 7; this.ready = true;
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
@@ -56,6 +58,15 @@ class Host {
     b.view.set(font.table); this.g.guard(() => this.g.x.dodo_font(this.g.h, b.ptr, font.table.length));
     await furnish(this.g, this.r, async (i, n) => { note(i / n); if (performance.now() - mark > 24) { await pause(); mark = performance.now(); } });
     this.r.map = this.r.image(this.g.paint(2), 512, 512, false);
+  }
+
+  /** Can other players be reached from this page? Only then does the game offer it. */
+  async reach() {
+    const room = await window.claude?.use?.('room').catch(() => null);
+    if (!room) return;
+    const build = await fetch(new URL('dodo.wasm', document.baseURI)).then((r) => r.arrayBuffer()).then((b) => crypto.subtle.digest('SHA-256', b)).then((d) => Array.from(new Uint8Array(d).slice(0, 4), (v) => v.toString(16).padStart(2, '0')).join(''));
+    this.post = new Post(room, { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), show: (l) => this.give(3, JSON.stringify(l)), begin: (seed, home, crew) => this.g.setOut(seed, home, crew) }, build);
+    this.input.linked = true;
   }
 
   watch() {
@@ -97,6 +108,9 @@ class Host {
       else if (document.fullscreenEnabled) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
       else this.say(5);
     }
+    if (asks & 64) this.post?.open();
+    if (asks & 128) this.post?.go();
+    if (asks & 256) this.post?.close();
     if (asks & 32) { this.rung = this.stuck = this.before = this.fell = 0; this.times = []; this.settled = false; this.fast = this.quick > 7; }
   }
 
@@ -129,6 +143,7 @@ class Host {
       this.sound.tick(g.buf('snd', 1, Float32Array).view, n, g.buf('air', 1, Float32Array).view.slice(0, m));
     }
     if (asks) this.obey(asks);
+    this.post?.tick(performance.now());
   }
 
   /** The wiki draws its own search box, but only the browser can bring up a phone's keyboard, so a bare text field lies over it. */

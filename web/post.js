@@ -1,0 +1,147 @@
+// Carries a shared raid between players over the page's live room, where there is one.
+// Everyone keeps one small note on the wall and rewrites it many times a second. A note holds everything the others
+// have not confirmed yet, so one that goes missing costs nothing.
+const EVERY = 50, GONE = 6000, VERSION = 1;
+const SEATS = 2; // three or more need somebody to settle what a leaver did last; see TECHNICAL_ARCHITECTURE.md
+
+const squeeze = async (s) => btoa(String.fromCharCode(...new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())));
+const swell = async (s) => {
+  const out = new Blob([Uint8Array.from(atob(s), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(), parts = [];
+  // A friend's dodo is about 3 KB. Anything far bigger is not one.
+  for (let n = 0; ;) { const { value, done } = await out.read(); if (done) break; if ((n += value.length) > 200000) throw new Error('too long'); parts.push(value); }
+  return new Blob(parts).text();
+};
+const pack = (words) => btoa(String.fromCharCode(...new Uint8Array(Uint32Array.from(words).buffer)));
+const unpack = (s) => new Uint32Array(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer);
+const stamp = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+
+export class Post {
+  /** `room` as `claude.use('room')` gives it. `host` offers `name()`, `profile()`, `show(lobby)`, `begin(seed, home, crew)`, and the game as `g`. */
+  constructor(room, host, build) {
+    this.room = room; this.host = host; this.build = build;
+    this.peers = new Map(); this.me = ''; this.state = 0; this.note = null; this.raid = null; this.queue = [];
+    this.last = 0;
+    room.onPeers(({ peers }) => this.look(peers), () => { this.state = 2; this.tell(); });
+  }
+
+  /** Come in and be seen. */
+  async open() {
+    const p = await squeeze(this.host.profile());
+    this.pro = p;
+    this.note = { v: VERSION, b: this.build, n: this.host.name(), j: this.note?.j ?? Date.now(), p, h: stamp(p) };
+    this.started = null;
+    this.put(); this.tell();
+  }
+
+  close() { if (this.raid) return; this.note = null; this.put(); }
+
+  /** Everyone waiting, the first to come first. That one is in charge. */
+  waiting() {
+    const all = [...this.peers].filter(([, q]) => q.note?.p && !q.note.t && q.note.b === this.build).map(([id, q]) => ({ id, ...q.note }));
+    if (this.note && this.me) all.push({ id: this.me, ...this.note });
+    return all.sort((a, b) => a.j - b.j || (a.id < b.id ? -1 : 1)).slice(0, SEATS);
+  }
+
+  tell() {
+    if (this.raid || !this.note) return;
+    const all = this.waiting(), me = all.findIndex((q) => q.id === this.me);
+    const odd = [...this.peers.values()].some((q) => q.note?.p && q.note.b !== this.build);
+    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : odd ? 3 : 1, me: Math.max(0, me), seats: all.map((q) => ({ name: String(q.n).slice(0, 40) })) });
+  }
+
+  look(peers) {
+    const now = performance.now(), here = new Set();
+    this.me = peers.find((p) => p.sameTab)?.peer ?? this.me;
+    for (const p of peers) {
+      if (p.sameTab || p.kind !== 'viewer') continue;
+      here.add(p.peer);
+      const q = this.peers.get(p.peer) ?? {}, note = p.presence?.note ?? null;
+      if (JSON.stringify(note) !== q.text) { q.text = JSON.stringify(note); q.at = now; }
+      q.note = note && note.v === VERSION ? note : null;
+      this.peers.set(p.peer, q);
+    }
+    for (const id of this.peers.keys()) if (!here.has(id)) this.peers.delete(id);
+    if (this.state !== 1) this.state = 1;
+    try { this.take(now); } catch (e) { console.warn('A note made no sense.', e); }
+    this.tell();
+  }
+
+  /** The one in charge says who goes, and with what. */
+  go() {
+    const all = this.waiting();
+    if (all.length < 2 || all[0].id !== this.me) return;
+    this.note.go = { s: Array.from(crypto.getRandomValues(new Uint32Array(2))), who: all.map((q) => q.id), h: all.map((q) => q.h) };
+    this.put();
+    this.begin(this.note.go);
+  }
+
+  async begin(go) {
+    const id = `${go.s}`, home = go.who.indexOf(this.me);
+    if (this.started === id || home < 0) return;
+    const notes = go.who.map((w) => (w === this.me ? this.note : this.peers.get(w)?.note));
+    // Start only when everybody would start from the same thing.
+    if (notes.some((q, i) => !q?.p || stamp(q.p) !== go.h[i])) return;
+    this.started = id;
+    let crew;
+    try { crew = await Promise.all(notes.map(async (q) => ({ name: String(q.n).slice(0, 40), profile: await swell(q.p) }))); } catch { crew = null; }
+    if (!crew || !this.host.begin(go.s, home, crew)) { this.started = null; return; }
+    this.raid = { id, home, who: go.who, from: 0, left: new Set() };
+    this.queue = [];
+  }
+
+  /** What is on the others' notes for this raid. */
+  take(now) {
+    if (!this.raid) {
+      if (this.note) for (const [id, q] of this.peers) if (q.note?.go && Array.isArray(q.note.go.who) && q.note.go.who[0] === id && q.note.go.who.length <= SEATS) this.begin(q.note.go);
+      return;
+    }
+    const r = this.raid, g = this.host.g;
+    r.who.forEach((id, seat) => {
+      if (seat === r.home || r.left.has(seat)) return;
+      const q = this.peers.get(id), t = q?.note?.t;
+      if (!t || t[0] !== r.id) return;
+      if (t[2] && q.took !== t[2] + t[1]) { q.took = t[2] + t[1]; const w = unpack(t[2]), news = new Uint32Array(w.length + 1); news[0] = t[1]; news.set(w, 1); g.heard(seat, news); }
+      q.wants = q.note.a;
+      // They went home, and everything they did before that is here.
+      if (q.note.out !== undefined && (g.shared()?.next[seat] ?? 0) >= q.note.out) { r.left.add(seat); g.left(seat); }
+    });
+  }
+
+  /** Once a frame: gather what this player did, and rewrite the note if it is time. */
+  tick(now) {
+    if (this.raid) this.send(now);
+    if (now - this.last < EVERY || !this.note) return;
+    this.last = now;
+    this.put();
+  }
+
+  send(now) {
+    const r = this.raid, g = this.host.g, how = g.shared();
+    if (how) {
+      const news = g.news();
+      // Three words to a turn, and one more for each order; the count is in the first.
+      if (news) for (let i = 1; i < news.length;) { const n = 3 + (news[i] >>> 19); this.queue.push(news.slice(i, i + n)); i += n; }
+      r.next = how.next;
+      for (const [seat, id] of r.who.entries()) {
+        if (seat === r.home || r.left.has(seat)) continue;
+        const q = this.peers.get(id);
+        if (!q) { r.lost ??= now; if (now - r.lost > GONE) { r.left.add(seat); g.left(seat); } } else r.lost = null;
+      }
+      this.how = how;
+    } else if (r.out === undefined) { r.out = r.from + this.queue.length; r.bye = now; }
+    // Whatever everyone has confirmed need not be said again.
+    let sure = Infinity;
+    r.who.forEach((id, seat) => { if (seat !== r.home && !r.left.has(seat)) { const w = this.peers.get(id)?.wants; sure = Math.min(sure, Array.isArray(w) ? Number(w[r.home]) || 0 : 0); } });
+    if (sure === Infinity) sure = r.from + this.queue.length;
+    const drop = Math.max(0, Math.min(this.queue.length, sure - r.from));
+    this.queue.splice(0, drop); r.from += drop;
+    const words = this.queue.flatMap((t) => Array.from(t));
+    // The profile stays up until the others have it: they cannot begin without it.
+    const begun = r.who.every((id, seat) => seat === r.home || r.left.has(seat) || Array.isArray(this.peers.get(id)?.wants));
+    this.note = { v: VERSION, b: this.build, n: this.note.n, j: this.note.j, t: [r.id, r.from, words.length ? pack(words) : ''], a: r.next, ...(begun ? {} : { p: this.pro, h: this.note.h, go: this.note.go }), ...(r.out === undefined ? {} : { out: r.out }) };
+    // Home again: stay long enough for the last of it to be heard.
+    if (r.out !== undefined && (!this.queue.length && now - r.bye > 1000 || now - r.bye > GONE)) { this.raid = null; this.note = null; this.put(); }
+  }
+
+  put() { this.room.presence({ note: this.note }).catch(() => {}); }
+}

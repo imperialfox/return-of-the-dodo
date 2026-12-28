@@ -23,6 +23,7 @@ pub fn App.panels(mut a: App) {
         .Credits => a.credits_panel()
         .Lab => a.lab_panel()
         .Wiki => a.wiki_panel()
+        .Crew => a.crew_panel()
         _ => {}
     }
     // Help and the wiki wait for the reader; anything said meanwhile is kept until they close.
@@ -622,7 +623,9 @@ priv fn App.hatch_panel(mut a: App) {
         if h.click { a.sim.pro.level = i; a.sim.dirty = true; a.ui.clicks.push(2) }
     }
     let bh: f32 = if small { 46.0 } else { 62.0 }
-    if a.ui.button(410, rect(b.x, b.y + b.h - bh, b.w, bh), "Go up", GOLD, true) { a.depart() }
+    let gw = if a.linked { (b.w - 8.0) * 0.6 } else { b.w }
+    if a.ui.button(410, rect(b.x, b.y + b.h - bh, gw, bh), "Go up", GOLD, true) { a.depart(); return }
+    if a.linked && a.ui.button(411, rect(b.x + gw + 8.0, b.y + b.h - bh, b.w - gw - 8.0, bh), "Go together", LEAF, true) { a.find_crew(.Play) }
 }
 
 priv fn App.depart(mut a: App) {
@@ -864,6 +867,7 @@ pub fn App.title(mut a: App) {
     a.ui.label(HEAD, 150.0 * k, x - 4.0, y + 90.0 * k, "Dodo", GOLD, 1.0, .Left)
     a.ui.label(BODY, 23.0 * sim.maxf(k, 0.74), x + 4.0, y + 188.0 * k, "Reports of our extinction were filed by the people who ate us.", CREAM, 0.95, .Left)
     if a.confirm == 0 { if a.ui.button(907, rect(w - a.ui.r - (if small { 106.0 } else { 140.0 }), a.ui.t + (if small { 14.0 } else { 22.0 }), if small { 90.0 } else { 116.0 }, if small { 42.0 } else { 46.0 }), "Wiki", INK2, true) { a.open_wiki(); return } }
+    if a.confirm == 0 && a.linked { let bw: f32 = if small { 130.0 } else { 170.0 }; if a.ui.button(908, rect(w - a.ui.r - (if small { 244.0 } else { 320.0 }), a.ui.t + (if small { 14.0 } else { 22.0 }), bw, if small { 42.0 } else { 46.0 }), "Play together", LEAF, true) { a.find_crew(.Title); return } }
     let bw: f32 = if small { 230.0 } else { 300.0 }
     let bh: f32 = if small { 42.0 } else { 56.0 }
     let by = y + (if small { 146.0 } else { 236.0 })

@@ -82,8 +82,8 @@ export class Game {
 
   /** How the shared raid stands, or null: `mark` at tick `markAt` must be the same for everyone. */
   shared() {
-    const w = this.words('shared', 4, 8), [crew, home, ticks, slow, markAt, mark] = w.data;
-    return w.n ? { crew, home, ticks, slow: slow === 9 ? -1 : slow, markAt, mark } : null;
+    const w = this.words('shared', 4, 16), [crew, home, ticks, slow, markAt, mark] = w.data;
+    return w.n ? { crew, home, ticks, slow: slow === 9 ? -1 : slow, markAt, mark, next: Array.from(w.data.slice(6, w.n)) } : null;
   }
 
   mesh(id) {
