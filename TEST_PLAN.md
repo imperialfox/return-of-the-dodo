@@ -2,7 +2,7 @@
 
 | Suite | What it proves | Last run | Result |
 |---|---|---|---|
-| `blood test game/sim` | 84 rules and property tests, including 12 scripted raids, 8 random inventories, locked rooms and the test room | 2026-12-28 | 84 pass |
+| `blood test game/sim` | 88 rules and property tests, including 12 scripted raids, 8 random inventories, locked rooms and the test room | 2026-12-28 | 88 pass |
 | `tests/raid.cjs mouse` | Title to shop, bench, errands, hatch, a kill, looting, map, pause, extraction, home and a claimed errand, by real browser events | 2026-12-28 | 22 pass |
 | `tests/raid.cjs touch` | The same at 874 × 402 with multi-touch | 2026-12-28 | 22 pass |
 | `tests/raid.cjs pad` | The same with a simulated standard controller | 2026-12-28 | 22 pass |

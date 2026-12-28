@@ -86,8 +86,12 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
         s.visited = d.raid[0].visited.clone()
         s.doors = 0
         for i in 0..s.world.doors.len() { if (d.raid[0].doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
-        // A raid from before the rooms were built has nothing in them yet, and may find itself inside one.
-        if v < 3 { s.fill_vaults() }
+        // A raid from before the rooms were built has nothing in them yet, and may have walled up its dodo, a clerk or some loot.
+        if v < 3 {
+            for i in 0..s.mobs.len() { s.let_out(s.mobs[i].x, s.mobs[i].z) }
+            for i in 0..s.caches.len() { s.let_out(s.caches[i].x, s.caches[i].z) }
+            s.fill_vaults()
+        }
         s.let_out(s.me.x, s.me.z)
         s.last_zone = s.world.zone(s.me.x, s.me.z)
         s.me.latch = true

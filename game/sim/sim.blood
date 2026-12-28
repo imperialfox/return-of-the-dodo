@@ -202,7 +202,8 @@ pub fn Sim.tick(mut s: Sim, want: Intent) {
     }
     s.search_tick(dt)
     s.find_focus()
-    if want.act { s.act() }
+    // Looked for again after acting, or the old offer is drawn once more: "Locked" on a door just opened.
+    if want.act { s.act(); s.find_focus() }
 }
 
 pub fn Player.fall_tick(mut p: Player, dt: f32) { if p.dead { p.swap += dt } }
