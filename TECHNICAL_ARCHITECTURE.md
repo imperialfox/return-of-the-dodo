@@ -27,7 +27,7 @@ The simulation runs at a fixed 60 steps a second (`sim.TICK`), is seeded, and gi
 - Blood emits instances (20 floats each) grouped into runs; the host issues one instanced draw per run.
 - Passes: sun shadow (2048), world to a packed float buffer (R11F_G11F_B10F, no alpha; RGBA16F where that is missing) with 4x multisampling where offered, ambient occlusion, bloom, then a grade that also paints out what the dodo cannot see from a 256-direction sight map.
 - The world is drawn at up to 2.4 million pixels and scaled up; the interface is always at full resolution. `Host.pace` steps down a six-rung quality ladder when frames come late. On a screen faster than 60 Hz it tries for 120, going no lower than half the pixels, and gives the picture back if that does not get there.
-- `gauge.js` measures play and saves speed summaries to the page's database, for the owner only. See PERFORMANCE_REPORT.md.
+- `gauge.js` measures play and saves how fast it ran, and any loss of control, to the page's database, for the owner only. `dodo_floats(12)` tells it what the player asks of the dodo and what the dodo does. See PERFORMANCE_REPORT.md.
 - If the browser takes the graphics context away, everything is rebuilt from Blood. This path has been written but not exercised.
 
 ## Interface

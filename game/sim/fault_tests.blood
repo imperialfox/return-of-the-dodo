@@ -480,3 +480,33 @@ test "in mist nobody on the staff sees the dodo from beyond what the dodo sees" 
         }
     }
 }
+
+/// Two dodos side by side with no staff about, the first of them down.
+priv fn one_down() -> Sim {
+    let s = Sim.new(9)
+    s.deploy_crew(7, [new_profile(), new_profile()], 0)
+    s.mobs.clear()
+    s.after.clear()
+    for i in 0..2u64 { s.sit(i); s.me.x = -20.0; s.me.z = 27.0 + i.to_f32() * 1.2 }
+    s.sit(0)
+    s.tick_all([idle_intent(), idle_intent()])
+    // It had something in reach.
+    s.focus = .Cache
+    s.harm(500.0, "A test", 0.0, 0.0, true)
+    s.tick_all([idle_intent(), idle_intent()])
+    move s
+}
+
+test "pressing again while helping a friend up does not start over" {
+    let s = one_down()
+    let a = idle_intent()
+    a.act = true
+    // Once a second, as somebody in a hurry would.
+    for t in 0..290u64 { s.tick_all([idle_intent(), if t % 60 == 0 { a } else { idle_intent() }]) }
+    assert s.up(0)
+}
+
+test "a dodo that is down is not offered what it cannot reach for" {
+    let s = one_down()
+    assert !s.up(0) && s.focus == .None
+}

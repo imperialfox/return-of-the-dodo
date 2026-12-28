@@ -427,7 +427,8 @@ pub fn Sim.act(mut s: Sim) {
             }
         }
         .Door => { s.unlock(s.focus_i) }
-        .Friend => { s.lift = 0.001; s.lift_who = s.focus_i }
+        // Pressing again out of impatience does not start over.
+        .Friend => if s.lift <= 0.0 || s.lift_who != s.focus_i { s.lift = 0.001; s.lift_who = s.focus_i }
         // Stations open panels, which belong to the interface.
         .Station => {}
     }
