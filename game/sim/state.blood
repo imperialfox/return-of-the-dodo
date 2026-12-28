@@ -45,9 +45,9 @@ pub enum Ev {
     Build, Rustle, Swap, Drop, Laser, Toss, Blast, Smash, Sneeze, Panic,
 }
 
-/// Something that just happened, for sound and effects. `a` and `b` depend on `kind`.
+/// Something that just happened, for sound and effects. `a` and `b` depend on `kind`, `who` is the dodo it concerns.
 @derive(Copy)
-pub struct Event { pub kind: Ev, pub x: f32, pub z: f32, pub a: f32, pub b: f32 }
+pub struct Event { pub kind: Ev, pub x: f32, pub z: f32, pub a: f32, pub b: f32, pub who: u64 }
 
 @derive(std.Json)
 pub struct Player {
@@ -205,7 +205,7 @@ pub struct Shot {
     pub dmg: f32
     pub range: f32
     pub pen: u32
-    /// -1 is the player, otherwise the mob that fired.
+    /// Below 0 a dodo (see `Sim.mark`), otherwise the mob that fired.
     pub owner: i32
     pub steady: bool
     /// This one clears low cover.
@@ -289,6 +289,15 @@ pub struct Sim {
     pub toss_z: f32
     /// Seconds before the Company may throw again.
     pub foe_pot: f32
+    // Several dodos in one raid; see crew.blood. Empty and 0 when there is one.
+    pub seats: Vec<Seat>
+    /// Which dodo `me` is right now, and which one this screen belongs to.
+    pub at: u64
+    pub home: u64
+    /// Which dodo each animal is after.
+    pub after: Vec<u32>
+    pub host_level: u32
+    pub host_raids: u32
 }
 
 /// Seconds until the cyclone starts, and until it is fully ashore.
@@ -299,7 +308,7 @@ pub const STORM_FULL: f32 = 780.0
 pub fn Sim.storm(s: Sim) -> f32 { if s.phase == .Base || s.world.map == LAB { 0.0 } else { smooth(STORM_AT, STORM_FULL, s.t) } }
 
 pub fn Sim.emit(mut s: Sim, kind: Ev, x: f32, z: f32, a: f32, b: f32) {
-    if s.events.len() < 200 { s.events.push(Event { kind, x, z, a, b }) }
+    if s.events.len() < 200 { s.events.push(Event { kind, x, z, a, b, who: s.at }) }
 }
 
 /// Queue a line of text for the player.
