@@ -61,10 +61,10 @@ export class Game {
   profile() { const n = this.guard(() => this.x.dodo_write(this.h, 4)); return new TextDecoder().decode(this.bytes('text', 0, n).data.slice(0, n)); }
 
   /** Begin a shared raid. `crew` is everyone's `{ name, profile }`, in seat order, and `home` is this player's seat. With `again` it holds still until `release()`. */
-  setOut(seed, home, crew, again = false) {
+  setOut(seed, home, crew, pvp, again = false) {
     const b = new TextEncoder().encode(`[${crew.map((p) => `{"name":${JSON.stringify(p.name)},"pro":${p.profile}}`).join(',')}]`), at = this.buf('crew', b.length, Uint8Array);
     at.view.set(b);
-    return this.guard(() => this.x.dodo_set_out(this.h, seed[0], seed[1], home, again ? 1 : 0, at.ptr, b.length)) === 1;
+    return this.guard(() => this.x.dodo_set_out(this.h, seed[0], seed[1], home, (again ? 1 : 0) | (pvp ? 2 : 0), at.ptr, b.length)) === 1;
   }
 
   /** What this player has done since last asked, to send to the others: the first tick, then the turns. Null if nothing. */
@@ -124,7 +124,7 @@ export async function furnish(game, r, note = async () => {}) {
   const ids = [];
   for (let i = 0; i < 99; i++) ids.push(i);
   for (let i = 100; i < 164; i++) ids.push(i); // one per item, with room for more: numbers without a model come back empty
-  for (let i = 164; i < 172; i++) ids.push(i); // the ship, the hen, and the Cartographer
+  for (let i = 164; i < 173; i++) ids.push(i); // the ship, the hen, the Cartographer, and the revolver
   for (let i = 250; i < 256; i++) ids.push(i);
   for (let i = 200; i < 240; i++) ids.push(i);
   for (let i = 300; i < 305; i++) ids.push(i); // the test room

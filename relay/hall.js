@@ -43,10 +43,10 @@ export class Hall {
   }
 
   enter(sock, m, t) {
-    if (m.v !== VERSION || !text(m.id, 40) || m.id.length < 16 || !text(m.b, 16) || !text(m.n, 40) || !text(m.p, 50000)) return this.drop(sock);
+    if (m.v !== VERSION || !text(m.id, 40) || m.id.length < 16 || !text(m.b, 16) || !text(m.n, 40) || !text(m.p, 50000) || m.f !== 0 && m.f !== 1) return this.drop(sock);
     // The same player again: the new line replaces the old one.
     for (const [s, q] of this.here) if (q.id === m.id) { this.here.delete(s); s.close(); }
-    const p = { id: m.id, b: m.b, n: m.n, p: m.p, j: t, at: t, spare: FAST * 5, sock };
+    const p = { id: m.id, b: m.b, n: m.n, p: m.p, f: m.f, j: t, at: t, spare: FAST * 5, sock };
     const r = this.raid, seat = r ? r.who.indexOf(m.id) : -1;
     if (seat < 0 && this.here.size >= SEATS) { sock.send('{"k":"full"}'); return sock.close(); }
     this.here.set(sock, p);
@@ -64,7 +64,7 @@ export class Hall {
       const from = Math.max(...r.count) + AHEAD;
       r.state[seat] = LIVE; r.count[seat] = from;
       this.note({ k: 'back', s: seat, at: from }, p);
-      say({ k: 'go', s: r.s, home: seat, crew: r.crew, again: true });
+      say({ k: 'go', s: r.s, home: seat, crew: r.crew, pvp: r.pvp, again: true });
     }
     for (const line of short ? r.log.slice(at) : r.log) p.sock.send(line);
     say({ k: 'live', next: r.count[seat] });
@@ -80,15 +80,15 @@ export class Hall {
 
   tell() {
     const all = this.waiting(), out = !!this.raid && this.raid.state.includes(LIVE);
-    for (const p of this.here.values()) if (!this.seated(p)) p.sock.send(JSON.stringify({ k: 'lobby', me: all.indexOf(p), seats: all.map((q) => q.n), odd: all.length < [...this.here.values()].filter((q) => !this.seated(q)).length, out }));
+    for (const p of this.here.values()) if (!this.seated(p)) p.sock.send(JSON.stringify({ k: 'lobby', me: all.indexOf(p), seats: all.map((q) => q.n), pvp: all[0]?.f, odd: all.length < [...this.here.values()].filter((q) => !this.seated(q)).length, out }));
   }
 
   go(p) {
     const all = this.waiting();
     if (all.length < 2 || all[0] !== p || this.raid?.state.includes(LIVE)) return;
     const crew = all.map((q) => ({ n: q.n, p: q.p }));
-    this.raid = { s: this.dice(), b: p.b, who: all.map((q) => q.id), crew, log: [], size: 0, count: all.map(() => 0), state: all.map(() => LIVE) };
-    all.forEach((q, home) => q.sock.send(JSON.stringify({ k: 'go', s: this.raid.s, home, crew })));
+    this.raid = { s: this.dice(), b: p.b, who: all.map((q) => q.id), crew, pvp: p.f, log: [], size: 0, count: all.map(() => 0), state: all.map(() => LIVE) };
+    all.forEach((q, home) => q.sock.send(JSON.stringify({ k: 'go', s: this.raid.s, home, crew, pvp: p.f })));
     this.tell();
   }
 

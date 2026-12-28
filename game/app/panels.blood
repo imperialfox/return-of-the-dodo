@@ -33,6 +33,7 @@ pub fn App.panels(mut a: App) {
         .Shelf => a.shelf_panel()
         .Ship => a.ship_panel()
         .Story => a.story_panel()
+        .Proofs => a.proofs_panel()
         _ => {}
     }
     if a.screen == .Bag || a.screen == .Trade { a.peek_pane() }
@@ -533,11 +534,12 @@ priv fn App.nest_panel(mut a: App) {
     let y = b.y + 14.0 + 5.0 * rh + 6.0
     let _ = a.ui.para(BODY, if small { 13.5 } else { 16.0 }, b.x + 6.0, y, b.w - 12.0, "Your progress saves itself in this browser. Keep a copy if you clear your browsing data or change phones.", DIM, 1.0)
     let bh: f32 = if small { 42.0 } else { 52.0 }
-    let bw = (b.w - 16.0) / 3.0
+    let bw = (b.w - 24.0) / 4.0
     let by = b.y + b.h - bh
     if a.ui.button(500, rect(b.x, by, bw, bh), "Keep a copy", GOLD, true) { a.asks |= 4 }
     if a.ui.button(501, rect(b.x + bw + 8.0, by, bw, bh), "Load a copy", INK2, true) { a.asks |= 8 }
-    if a.ui.button(502, rect(b.x + (bw + 8.0) * 2.0, by, bw, bh), "Settings", INK2, true) { a.from = .Nest; a.open(.Settings) }
+    if a.ui.button(502, rect(b.x + (bw + 8.0) * 2.0, by, bw, bh), "Settings", INK2, true) { a.from = .Nest; a.open(.Settings); return }
+    if a.ui.button(503, rect(b.x + (bw + 8.0) * 3.0, by, bw, bh), "Proof of life", INK2, true) { a.from = .Nest; a.open(.Proofs) }
 }
 
 /// The place the map panel shows: where the dodo is, or where the hatch leads next.
@@ -636,8 +638,10 @@ priv fn App.pause_panel(mut a: App) {
     let n: f32 = if a.testing() { 5.0 } else { 6.0 }
     let bh = (b.h - 8.0 * (n - 1.0)) / n
     if a.ui.button(600, rect(b.x, b.y, b.w, bh), "Carry on", GOLD, true) { a.open(.Play); return }
-    if a.ui.button(601, rect(b.x, b.y + (bh + 8.0), b.w, bh), "Settings", INK2, true) { a.from = .Pause; a.open(.Settings); return }
     let hw = (b.w - 8.0) * 0.5
+    if a.ui.button(601, rect(b.x, b.y + (bh + 8.0), if a.testing() { b.w } else { hw }, bh), "Settings", INK2, true) { a.from = .Pause; a.open(.Settings); return }
+    // The test room proves nothing.
+    if !a.testing() { if a.ui.button(611, rect(b.x + hw + 8.0, b.y + (bh + 8.0), hw, bh), "Proof of life", INK2, true) { a.from = .Pause; a.open(.Proofs); return } }
     if a.ui.button(602, rect(b.x, b.y + (bh + 8.0) * 2.0, hw, bh), "How to play", INK2, true) { a.from = .Pause; a.open(.Help); return }
     if a.ui.button(608, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 2.0, hw, bh), "Wiki", INK2, true) { a.open_wiki(); return }
     if a.ui.button(603, rect(b.x, b.y + (bh + 8.0) * 3.0, if a.wrong.can { hw } else { b.w }, bh), "Full screen", INK2, true) { a.asks |= 16 }
@@ -679,13 +683,16 @@ priv fn App.settings_panel(mut a: App) {
     a.set.ambience = a.ui.slider(702, rect(b.x, y + 2.0 * rh, b.w, rh - 3.0), "Wind and sea", a.set.ambience)
     a.set.shake = a.ui.slider(703, rect(b.x, y + 3.0 * rh, b.w, rh - 3.0), "Camera shake", a.set.shake)
     a.set.assist = a.ui.slider(704, rect(b.x, y + 4.0 * rh, b.w, rh - 3.0), "Aim assist (controller and touch)", a.set.assist)
-    a.set.size = a.ui.slider(705, rect(b.x, y + 5.0 * rh, b.w, rh - 3.0), "Interface size", a.set.size)
+    // Only where there is somebody to hurt.
+    let split = a.linked && tight
+    a.set.size = a.ui.slider(705, rect(b.x, y + 5.0 * rh, if split { half } else { b.w }, rh - 3.0), "Interface size", a.set.size)
     // On a short screen three share the last row.
     let w = if tight { (b.w - 16.0) / 3.0 } else { half }
     a.set.quality = a.ui.choice(706, rect(b.x, y + 6.0 * rh, w, rh - 3.0), "Picture quality", ["Automatic", "High", "Low"], a.set.quality)
     a.set.readout = a.ui.choice(711, rect(b.x + w + 8.0, y + 6.0 * rh, w, rh - 3.0), "Live readout", ["Off", "On"], a.set.readout)
     // Whichever suits the device in hand: a thumb has no keys, and a keyboard has no thumbs.
-    let last = if tight { rect(b.x + (w + 8.0) * 2.0, y + 6.0 * rh, w, rh - 3.0) } else { rect(b.x, y + 7.0 * rh, b.w, rh - 3.0) }
+    let last = if tight { rect(b.x + (w + 8.0) * 2.0, y + 6.0 * rh, w, rh - 3.0) } else { rect(b.x, y + 7.0 * rh, if a.linked { half } else { b.w }, rh - 3.0) }
+    if a.linked { a.set.pvp = a.ui.choice(712, rect(b.x + half + 8.0, y + (if tight { 5.0 } else { 7.0 }) * rh, half, rh - 3.0), "PvP together", ["Off", "On"], if a.set.pvp { 1 } else { 0 }) == 1 }
     if a.ui.dev != .Touch { if a.ui.choice(708, last, if a.ui.dev == .Pad { "Controller" } else { "Keys" }, ["Change", "Change "], 0) == 1 { a.open(.Keys) } }
     else { a.set.lefty = a.ui.choice(707, last, "Touch layout", ["Right-handed", "Left-handed"], if a.set.lefty { 1 } else { 0 }) == 1 }
     if was != a.set.quality { a.asks |= 32 }
@@ -845,10 +852,16 @@ pub fn App.over(mut a: App) {
         a.ui.text(HEAD, if small { 17.0 } else { 20.0 }, b.x + half, y, v, CREAM, q, .Right)
     }
     a.spoils(rect(b.x + half + 24.0, ry, bw - half - 48.0, rh * 5.0), if small { 44.0 } else { 58.0 })
-    let ready = a.claimable()
+    // Under the table there is room for two lines, or one after a death: a proof before an errand.
+    let y = ry + rh * 5.0 + (if small { 12.0 } else { 24.0 })
+    if a.sim.tally.proofs != 0 {
+        a.ui.text(BODY, size, cx, y, a.proven_now(), GOLD, sim.smooth(1.7, 2.0, a.over_t - (if won { 0.0 } else { 0.8 })), .Mid)
+        y += size * 1.15
+    }
+    let ready = if left && a.sim.tally.proofs != 0 { "" } else { a.claimable() }
     if ready.len() > 0 {
         let long = a.ui.width(HEAD, size, ready)
-        a.ui.text(HEAD, size * sim.minf(1.0, (bw - 48.0) / long), cx, ry + rh * 5.0 + (if small { 13.0 } else { 26.0 }), ready, LEAF, 1.0, .Mid)
+        a.ui.text(HEAD, size * sim.minf(1.0, (bw - 48.0) / long), cx, y, ready, LEAF, 1.0, .Mid)
     }
     let h: f32 = if small { 46.0 } else { 58.0 }
     // Only a trip made alone is recorded.

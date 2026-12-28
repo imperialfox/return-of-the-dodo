@@ -58,8 +58,8 @@ class Player {
     const g = this.g = new Game(new WebAssembly.Instance(mod, {}).exports, [5 + this.i, 0]), id = `player-number-${this.i}-secret`;
     const give = (what, text) => { const d = new TextEncoder().encode(text), b = g.buf('text', d.length + 1, Uint8Array); b.view.set(d); g.guard(() => g.x.dodo_read(g.h, what, b.ptr, d.length)); };
     slot = this.slot ?? JSON.stringify({ id, code: 'ABCDEF' });
-    const begin = (...a) => { this.marks = new Map(); note(`${this.i} ${a[3] ? 'comes back' : 'sets out'}`); return g.setOut(...a); };
-    const w = this.w = new Wire('ws://relay', { g, begin, name: () => `D${this.i}`, profile: () => g.profile(), show: (l) => give(3, JSON.stringify(l)) }, 'aa');
+    const begin = (...a) => { this.marks = new Map(); note(`${this.i} ${a[4] ? 'comes back' : 'sets out'}`); return g.setOut(...a); };
+    const w = this.w = new Wire('ws://relay', { g, begin, name: () => `D${this.i}`, profile: () => g.profile(), pvp: () => 1, show: (l) => give(3, JSON.stringify(l)) }, 'aa');
     w.keep = (raid) => { this.slot = JSON.stringify({ id, code: 'ABCDEF', raid }); };
     const alone = w.alone.bind(w); w.alone = () => { note(`${this.i} goes on alone`); this.alone = true; alone(); };
     this.keys = this.mouse = this.was = 0; this.mx = W / 2; this.my = H / 2; this.marks = new Map();

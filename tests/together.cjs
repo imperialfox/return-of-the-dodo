@@ -34,7 +34,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  togeth
   // `node tests/together.cjs highlands` goes to the other place the leader can choose.
   if (process.argv.includes('highlands')) crew[0].profile = crew[0].profile.replace('"place":0', '"place":3');
   check(!(await two.page.evaluate((c) => dodo.g.setOut([5, 0], 1, [c, { name: 'x', profile: '{}' }]), crew[0])), 'a profile that makes no sense is refused');
-  const began = [await one.page.evaluate((c) => dodo.g.setOut([5, 0], 0, c), crew), await two.page.evaluate((c) => dodo.g.setOut([5, 0], 1, c), crew)];
+  const began = [await one.page.evaluate((c) => dodo.g.setOut([5, 0], 0, c, true), crew), await two.page.evaluate((c) => dodo.g.setOut([5, 0], 1, c, true), crew)];
   check(began[0] && began[1], 'both set out', began);
   await pass(30);
   // One plays zoomed all the way out and the other all the way in, throughout: what a player sees must never reach the rules.

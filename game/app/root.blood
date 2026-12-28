@@ -105,6 +105,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if !whole.contains("\"readout\":") { whole = whole.trim().replace("}", ",\"readout\":0}") }
         // And those from before the player could zoom.
         if !whole.contains("\"zoom\":") { whole = whole.trim().replace("}", ",\"zoom\":0.0}") }
+        // And those from before dodos could hurt each other.
+        if !whole.contains("\"pvp\":") { whole = whole.trim().replace("}", ",\"pvp\":true}") }
         // And those from before anything could be kept.
         if !whole.contains("\"keep\":") { whole = whole.trim().replace("}", ",\"keep\":[]}") }
         // And those from before kits.
@@ -146,17 +148,18 @@ priv fn tidy(name: str) -> str {
     n[0..end].clone()
 }
 
-/// Start a shared raid: the seed, which dodo is this one, and everybody's name and profile as a JSON list. Answers 1 if it began.
+/// Start a shared raid: the seed, which dodo is this one, whether it is a second start (`again`, 1) and whether dodos can hurt each other (2), and everybody's name and profile as a JSON list. Answers 1 if it began.
 @export("dodo_set_out")
-pub fn dodo_set_out(h: u64, lo: u32, hi: u32, home: u32, again: u32, data: [u8]) -> u32 {
+pub fn dodo_set_out(h: u64, lo: u32, hi: u32, home: u32, how: u32, data: [u8]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let again = how & 1 == 1
     let who = std.json.decode<Vec<Guest>>(std.text.from_utf8_lossy(data)) catch { _ => [] }
     let crew: Vec<sim.Profile> = []
     let names: Vec<str> = []
     for g in who { crew.push(g.pro.clone()); names.push(tidy(g.name)) }
-    let ok = crew.len() > 1 && crew.len() <= sim.CREW && home.to_u64() < crew.len() && (again == 1 || a.sim.phase == .Base)
+    let ok = crew.len() > 1 && crew.len() <= sim.CREW && home.to_u64() < crew.len() && (again || a.sim.phase == .Base)
     for p in crew { if !p.sound() { ok = false } }
-    if ok { a.has_save = true; a.set_out((hi.to_u64() << 32) | lo.to_u64(), crew, names, home.to_u64(), again == 1) }
+    if ok { a.has_save = true; a.set_out((hi.to_u64() << 32) | lo.to_u64(), crew, names, home.to_u64(), again, how & 2 == 2) }
     std.hot.box_put<App>(h, move a)
     if ok { 1 } else { 0 }
 }
@@ -312,7 +315,7 @@ priv fn App.pointer(a: App) -> u32 {
 }
 
 priv fn screen_no(s: Screen) -> u32 {
-    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19, .Ship => 20, .Story => 21 }
+    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19, .Ship => 20, .Story => 21, .Proofs => 22 }
 }
 
 @export("dodo_bytes")

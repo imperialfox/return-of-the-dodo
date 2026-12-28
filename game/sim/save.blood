@@ -2,7 +2,7 @@
 /// The host stores the text and never looks inside it.
 namespace sim
 
-pub const SAVE_VERSION: u32 = 6
+pub const SAVE_VERSION: u32 = 7
 
 /// A raid caught mid-flight, for a tab that was closed or a phone that rang.
 @derive(std.Json)
@@ -50,6 +50,21 @@ pub fn Sim.save_text(s: Sim) -> str {
     "DODO $SAVE_VERSION ${checksum(body)} $body"
 }
 
+/// A profile and a tally written down before there was a list of proofs. `wiser` was the last thing in a profile.
+pub fn before_proofs(text: str) -> str {
+    let whole = text.clone()
+    if whole.contains("\"proofs\":") { return whole }
+    for on in ["true", "false"] { whole = whole.replace("\"wiser\":$on}", "\"wiser\":$on,\"proofs\":0}") }
+    whole.replace("\"tally\":{", "\"tally\":{\"proofs\":0,")
+}
+
+/// A dodo written down before there was food, in a save or a recording, with what it needs added. One written since stays as it is.
+pub fn before_food(text: str) -> str {
+    let whole = text.clone()
+    for on in ["true", "false"] { whole = whole.replace("\"latch\":$on}", "\"latch\":$on,\"fed\":360.0,\"meal\":0.0,\"brisk\":0.0}") }
+    whole
+}
+
 /// Check and apply a save. On any fault the running game is left exactly as it was.
 pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     let t = text.trim()
@@ -72,10 +87,12 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
         whole = whole.replace("{\"pro\":{", "{\"pro\":{\"place\":0,").replace("\"remains\":[{", "\"remains\":[{\"map\":0,").replace("\"raid\":[{", "\"raid\":[{\"map\":0,")
     }
     // Before version 6 nobody ate. `latch` was the last thing in a dodo, and only dodos have one.
-    if v < 6 { for on in ["true", "false"] { whole = whole.replace("\"latch\":$on}", "\"latch\":$on,\"fed\":360.0,\"meal\":0.0,\"brisk\":0.0}") } }
+    if v < 6 { whole = before_food(whole) }
+    if v < 7 { whole = before_proofs(whole) }
     let d = std.json.decode<SaveBody>(whole) catch { _ => fail BadSave { why: "The save could not be read." } }
     // New errands are added at the end, and open at once if the one they follow is finished.
     if v < SAVE_VERSION.to_u64() { d.pro.more_errands() }
+    if v < 7 && d.pro.errands.len() == ERRANDS { d.pro.proofs = d.pro.owed() }
     if !sound(d) { fail BadSave { why: "The save holds impossible things." } }
     s.pro = d.pro.clone()
     s.go_home()

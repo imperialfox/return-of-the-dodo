@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -33,6 +33,8 @@ pub struct Settings {
     pub readout: u32
     /// The player's zoom, from -1 all the way in to 1 all the way out.
     pub zoom: f32
+    /// Can dodos hurt each other on a trip this player starts? See `Sim.pvp`.
+    pub pvp: bool
     /// Kinds of thing the player keeps: never sold, never put away with the rest.
     pub keep: Vec<u32>
     /// Kits for trips (see sim.kit_now), empty where none is set aside, and the bosses that have been seen.
@@ -43,7 +45,7 @@ pub struct Settings {
     pub out: Vec<u32>
 }
 
-pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, keep: [], kits: [[], [], []], met: [], again: [], out: [] } }
+pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [] } }
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -143,6 +145,12 @@ pub struct App {
     pub news_from: u64
     /// What the players call themselves, by seat.
     pub slips: Vec<Slip>
+    /// Which tick of the truth the others are drawn at, and what keeps that steady; see `App.follow`.
+    pub then: Then
+    /// The others as the rules have them, while they are drawn as they were.
+    pub stood: Vec<sim.Player>
+    /// This player's hits that were shown before they were certain.
+    pub hinted: Vec<Hint>
     /// A pretended bad connection, for trying co-op on one: 0 is the real thing.
     pub rough: u32
     pub names: Vec<str>
@@ -164,7 +172,7 @@ pub fn App.new(seed: u64) -> App {
         set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0, zoom_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
-        party: [], orders: [], news: [], news_from: 0, names: [], slips: [], rough: 0, linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
+        party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
 }
 
@@ -182,7 +190,7 @@ pub fn App.together(a: App) -> bool { a.party.len() > 0 }
 pub fn App.paused(a: App) -> bool { !a.together() && a.away() }
 
 /// Is a panel open that stops a raid played alone?
-pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Proofs || a.screen == .Title && a.sim.phase == .Raid }
 
 /// Is a panel open that the dodo can walk behind? What it carries and what it searches, and the map on a trip.
 /// Not at home on a phone, where the stash needs the whole screen and nothing is chasing anybody.
@@ -226,6 +234,7 @@ pub fn App.close(mut a: App) {
     if a.screen == .Wrong { let back = a.wrong.from; a.open(back); return }
     if a.screen == .Shelf { let back = a.shelf.from; a.open(back); return }
     if a.screen == .Settings || a.screen == .Help { a.asks |= 2; a.open(a.from); return }
+    if a.screen == .Proofs { a.open(a.from); return }
     if a.screen == .Title || a.screen == .Over { return }
     if a.screen == .Story { let to = a.tale_to; a.open(to); return }
     if a.screen == .Crew { a.asks |= 256; a.lobby = empty_lobby(); let back = a.from; a.open(back); return }
@@ -297,6 +306,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
         want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist, a.set.stick)
     } else if a.live() { want = a.pad.stroll(a.ui, a.sim) } else { a.pad.forget() }
 
+    let view = a.view_age()
     if !a.paused() {
         a.acc = sim.minf(a.acc + dt * a.haste(), 0.1)
         while a.acc >= sim.TICK {
@@ -306,7 +316,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
             if a.together() && a.party[0].waiting() { break }
             if play || a.live() { a.pad.flush(a.sim, mut want) }
             let act = want.act
-            if a.together() { if !a.share(want) { break } } else { a.record(want); a.sim.tick(want) }
+            if a.together() { if !a.share(want, view) { break } } else { a.record(want); a.sim.tick(want) }
             a.ticks += 1
             if act { a.acted() }
             a.hear()
@@ -323,10 +333,11 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     }
     if a.together() {
         a.catch_up()
+        a.follow(dt)
         a.glide(dt)
     }
     // A container opens the bag beside it; walking off or closing it shuts both.
-    if a.sim.open >= 0 && a.screen == .Play && !a.watching() { a.open(.Bag) }
+    if a.sim.open >= 0 && a.screen == .Play && !a.watching() && !a.shutting() { a.open(.Bag) }
     if a.screen == .Bag && a.sim.phase == .Raid && a.sim.open < 0 && a.tab == 9 { a.open(.Play) }
     if a.screen == .Bag && a.sim.open >= 0 { a.tab = 9 }
 
