@@ -10,7 +10,7 @@ A made-up island, inspired by Mauritius and not a map of it.
 - **Madame Rale**, red rail, sets the errands. Has almost smiled.
 - **The solitaire**, at the workbench. Improves anything, for materials.
 
-**The Company**, the animals that came on the ships and stayed as management: rat clerks and auditors, macaques, boar bailiffs, and the Factor, who keeps the extinction certificates in the mill.
+**The Company**, the animals that came on the ships and stayed as management: rat clerks and auditors, macaques, boar bailiffs and their Chief, who guards the pay office and has never been paid late, and the Factor, who keeps the extinction certificates in the mill.
 
 **Places.** The Nest, under an old cellar hatch. On Cane Coast: Trou Rouille, a village of painted tin; the Overseer's House; the Checkpoint; the Company Depot; Belle Misère Mill; the North Jetty, Smuggler's Cut and the Culvert. Three locked rooms: the vanilla shed, the pay office, and the Museum of the Late Dodo, which is about the hero and was opened too early.
 

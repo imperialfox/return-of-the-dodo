@@ -46,6 +46,9 @@ Holding shows the arc and the reach. Clerks and the Factor throw tins too, at wh
 | Macaque | Fast flanker, burst gun | Chatter | Hold a wall |
 | Boar bailiff | Armoured charger | Snort and a wind-up | Dodge; it dazes itself on walls |
 | The Factor | Boss, shotgun and armour | Slow and loud | Hard rounds, distance |
+| The Chief Bailiff | Boss, tusks and a plate | Soft while dazed, slow to turn | Stand in front of something solid, then step aside |
+
+The Chief Bailiff walks the yard outside the pay office about two raids in three. From a distance he charges up to three times running, each with less warning. Running into something solid ends that and leaves him dazed for 2.6 seconds without his armour. Up close he rears up for about a second and stamps: a red ring shows how far it reaches, and a dodge or a few steps back avoids all of it. As he drops below half health he whistles once for two bailiffs. He never runs away. He leaves the paymaster's key, 180 or more rupees, two ducats and a plate.
 
 They patrol, notice, investigate sounds, call others, search where they last saw you and then give up. Wounded ones break for cover. Below 40 % health with no colleague fighting beside them, clerks and macaques run three times in four and auditors half the time, dropping their change under a small white flag. They make for the nearest colleagues who have not joined in and bring them back; with nobody to run to, they hide, and in time go back to work. Catch one from behind and a peck is as good as on anyone unaware. Corner one and it fights. Bailiffs and the Factor never run. They do not know where you are unless they saw or heard you.
 
@@ -69,4 +72,4 @@ Three small buildings with no windows and one door each: the vanilla shed east o
 - Doors lock again for the next raid, except where your remains lie inside.
 
 ## Not built yet
-More regions, more bosses, weather variety, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
+More regions, weather variety, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
