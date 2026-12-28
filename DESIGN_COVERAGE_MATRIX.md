@@ -32,7 +32,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | A second boss who asks for something else | The Chief Bailiff: use the ground, not only bullets | Tested | `tests/chief.cjs`, `chief_tests.blood`; fairness needs people |
 | Weather that changes how a raid is played | Clear, showers, mist, wind, with a forecast | Tested | `weather_tests.blood`, `tests/weather.cjs`; not heard by anyone |
 | Base upgrades open options | Four lines, two steps each | Tested | Sim test |
-| Quests teach the game | Nine errands in order | Tested in part | First claimed in browser |
+| Quests teach the game | Eleven errands in order | Tested in part | First claimed in browser |
 | Items show why to keep them | "Wanted for" and "Needed to" notes | Built | |
 | Useful friction, not busywork | Search takes time; take all, store all, sort | Tested | Browser |
 | Status always readable | Health, wind, load, clock, rounds, bleeding; health also in the heading of pockets and map, which do not stop the raid | Tested | Browser screens, `design.cjs` pictures |
