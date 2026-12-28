@@ -15,15 +15,15 @@ const DAYS = [[1, 'fair'], [2, 'showers'], [3, 'mist'], [5, 'wind']];
   const file = (n) => fs.readFileSync(path.join(__dirname, 'data', n), 'utf8').trim();
   // What the ambient sounds are told: rain is the fifteenth number, wind the second.
   const air = () => page.evaluate(() => { const v = dodo.g.floats('air', 8, 64); return Array.from(v.data.slice(0, v.n)); });
-  // Mean brightness and how much the picture varies.
-  const look = async (name) => { await g.shot(`${out}/weather_${how}_${name}.jpg`); return page.evaluate(async () => { const i = new Image(); i.src = window.shotData; await i.decode(); const c = new OffscreenCanvas(160, 90).getContext('2d'); c.drawImage(i, 0, 0, 160, 90); const d = c.getImageData(0, 0, 160, 90).data; let s = 0, q = 0, n = d.length / 4; for (let k = 0; k < d.length; k += 4) { const v = (d[k] + d[k + 1] + d[k + 2]) / 3; s += v; q += v * v; } return [s / n, Math.sqrt(q / n - (s / n) ** 2)]; }); };
+  // Mean brightness, and how sharp the far edge of the picture is.
+  const look = async (name) => { await g.shot(`${out}/weather_${how}_${name}.jpg`); return page.evaluate(async () => { const i = new Image(); i.src = window.shotData; await i.decode(); const c = new OffscreenCanvas(160, 90).getContext('2d'); c.drawImage(i, 0, 0, 160, 90); const d = c.getImageData(0, 0, 160, 90).data; let s = 0, e = 0; const v = (k) => (d[k * 4] + d[k * 4 + 1] + d[k * 4 + 2]) / 3; for (let k = 0; k < 14400; k++) s += v(k); for (let y = 8; y < 24; y++) for (let x = 30; x < 68; x++) e += Math.abs(v(y * 160 + x) - v(y * 160 + x + 1)); return [s / 14400, e / 608]; }); };
   await step(5); await give(file('save_v1_raid.txt'));
   const raid = await text(), b = raid.slice(raid.indexOf('{')).replace(/"mobs":\[.*\],"caches"/, '"mobs":[],"caches"').replace(/"breed":\d+/g, '"breed":0');
   const seen = {};
   for (const [n, name] of DAYS) {
     const q = b.replace(/"raids":\d+/, `"raids":${n}`);
     check(await give(`DODO 3 ${sum(q)} ${q}`), `a raid with ${name} loads`);
-    for (let i = 0; i < 6 && await screen() !== 0; i++) { await step(4); await hit(900) || await hit(600); }
+    await step(5); for (let i = 0; i < 6 && await screen() !== 0; i++) { await hit(900) || await hit(600); await step(5); }
     await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -20, 20, 0, 60)); await step(60);
     seen[name] = [await look(name), await air()];
   }
@@ -31,12 +31,12 @@ const DAYS = [[1, 'fair'], [2, 'showers'], [3, 'mist'], [5, 'wind']];
   check(showers[1][14] > 0.4 && fair[1][14] === 0, 'rain is heard only in a shower', [showers[1][14], fair[1][14]]);
   check(wind[1][1] > fair[1][1] * 2, 'the wind blows harder on a windy day', [wind[1][1], fair[1][1]]);
   check(showers[0][0] < fair[0][0] * 0.95, 'a shower darkens the island', [showers[0], fair[0]]);
-  check(mist[0][1] < fair[0][1] * 0.85, 'mist flattens the view', [mist[0], fair[0]]);
+  check(mist[0][1] < fair[0][1] * 0.85, 'mist hides what is far off', [mist[0], fair[0]]);
 
   // The hatch says it first. Someone with two raids behind them goes up into mist.
   await give(file('save_v2_home.txt')); let h = await text(); h = h.slice(h.indexOf('{')).replace(/"raids":\d+/, '"raids":2');
   check(await give(`DODO 3 ${sum(h)} ${h}`), 'a dodo with two raids behind it loads');
-  for (let i = 0; i < 6 && await screen() !== 0; i++) { await step(4); await hit(900) || await hit(600); }
+  await step(5); for (let i = 0; i < 6 && await screen() !== 0; i++) { await hit(900) || await hit(600); await step(5); }
   await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -0.6, 3.4, 0, 0)); await step(20);
   if (touch) await hit(2064); else await g.key('f', 6);
   await step(10); check(await screen() === 6, 'the hatch opens', await screen()); await g.shot(`${out}/weather_${how}_hatch.jpg`);

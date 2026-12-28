@@ -71,5 +71,17 @@ Three small buildings with no windows and one door each: the vanilla shed east o
 - The map marks a door once you hold its key.
 - Doors lock again for the next raid, except where your remains lie inside.
 
+## Weather
+Every raid has one kind of weather, told truthfully at the hatch and shown beside the clock. It works on the staff and the dodo alike and gives way as the cyclone comes in.
+
+| Weather | What it changes | How to use it |
+|---|---|---|
+| Clear | Nothing | |
+| Showers | A minute and a half of rain, two minutes dry. Rain cuts how far sounds carry by up to a quarter, hides the dodo a little and shortens smoke and fire outdoors | Shoot and run while it pours |
+| Mist | The staff see 40 % less far, the dodo sees no enemy beyond 12 m | Go round, get close, forget long shots |
+| Wind | Sounds carry half as far again to the east and half as far to the west | Come at them from the east |
+
+The first raids are clear, showers, mist, clear and wind. After that it is clear on four days in ten and each other kind on two. It follows from the number of raids, so closing and opening the hatch does not change it and saves need no new field.
+
 ## Not built yet
-More regions, weather variety, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
+More regions, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.

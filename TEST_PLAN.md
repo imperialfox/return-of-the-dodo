@@ -2,7 +2,7 @@
 
 | Suite | What it proves | Last run | Result |
 |---|---|---|---|
-| `blood test game/sim` | 88 rules and property tests, including 12 scripted raids, 8 random inventories, locked rooms and the test room | 2026-12-28 | 88 pass |
+| `blood test game/sim` | 94 rules and property tests, including 12 scripted raids, 8 random inventories, locked rooms and the test room | 2026-12-28 | 94 pass |
 | `tests/raid.cjs mouse` | Title to shop, bench, errands, hatch, a kill, looting, map, pause, extraction, home and a claimed errand, by real browser events | 2026-12-28 | 22 pass |
 | `tests/raid.cjs touch` | The same at 874 × 402 with multi-touch | 2026-12-28 | 22 pass |
 | `tests/raid.cjs pad` | The same with a simulated standard controller | 2026-12-28 | 22 pass |
@@ -15,6 +15,7 @@
 | `tests/flee.cjs` | A clerk hurt by real clicks runs, drops its change and brings two colleagues | 2026-12-28 | all pass |
 | `tests/coast.cjs boat`, `cyclone`, `boss` | Leaving by pirogue, the full cyclone, and beating the Factor | 2026-12-28 | all pass |
 | `tests/chief.cjs` mouse, touch, pad | The Chief Bailiff's stamp, charge, whistle, end and what he leaves | 2026-12-28 | all pass |
+| `tests/weather.cjs` mouse, touch | The forecast is the weather outside, and each kind looks and sounds different | 2026-12-28 | all pass |
 | `tests/pointer.cjs` | The pointer shows in menus and gives way to the reticle in a raid | 2026-12-28 | all pass |
 | `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |
 | `tests/design.cjs` | At 874 × 402 by touch: every control on every panel is thumb-sized and on the screen, panels close, the map does not stop the raid, the last page fits | 2026-12-28 | all pass |

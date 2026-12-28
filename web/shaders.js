@@ -75,7 +75,7 @@ vec3 fogged(vec3 c, vec3 p) {
   if (uTiltK.z > 0.0) {
     float bank = texture(uNoise, p.xz * 0.021 + uEye.w * vec2(0.006, 0.002)).r - 0.5;
     float m = smoothstep(4.0, 13.5, length(p.xz - uMe.xz) + bank * 7.0) * 0.86 + 0.07;
-    c = mix(c, (vec3(0.80, 0.86, 0.88) + bank * 0.12) * (uSky.rgb * 0.62 + uSunCol.rgb * 0.16), m * uTiltK.z);
+    c = mix(c, (vec3(0.80, 0.86, 0.88) + bank * 0.12) * (uSky.rgb * 0.78 + uSunCol.rgb * 0.24), m * uTiltK.z);
   }
   return c;
 }`;
