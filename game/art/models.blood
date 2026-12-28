@@ -39,6 +39,10 @@ pub const M_SACK: u32 = 83
 pub const M_DOOR: u32 = 84
 /// The Chief Bailiff's sash and seal of office, worn over a boar's body.
 pub const M_CHIEF: u32 = 85
+/// Props that came after the first 47.
+pub const M_BRIDGE: u32 = 86
+pub const M_LOGS: u32 = 87
+pub const M_MAST: u32 = 88
 /// One per item id.
 pub const M_GOODS: u32 = 100
 pub const M_MODELS: u32 = 148
@@ -46,6 +50,9 @@ pub const M_MODELS: u32 = 148
 pub const M_WORLD: u32 = 200
 
 pub fn prop_id(kind: sim.PropKind) -> u32 {
+    if kind == .Bridge { return M_BRIDGE }
+    if kind == .Logs { return M_LOGS }
+    if kind == .Mast { return M_MAST }
     for i in 0..47u64 { if PROPS[i] == kind { return i.to_u32() } }
     0
 }
@@ -118,6 +125,9 @@ pub fn model(id: u32) -> Mesh {
         p.m = M.at(0.0, 0.29, 0.0)
         p.ball(0.08, 0.05, 0.08, 8, 0.3)
     }
+    else if id == M_BRIDGE { p.prop(.Bridge) }
+    else if id == M_LOGS { p.prop(.Logs) }
+    else if id == M_MAST { p.prop(.Mast) }
     else if id == M_CHIEF { p.chief_sash() }
     else if id == M_DOOR {
         let r = sim.Rng.new(84)

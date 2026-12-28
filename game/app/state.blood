@@ -50,6 +50,8 @@ pub struct App {
     pub scene: art.Scene
     pub mesh: art.Mesh
     pub bytes: Vec<u8>
+    /// The last place that was built only to be looked at, because building one takes a while.
+    pub atlas: Vec<sim.World>
     pub acc: f32
     pub ui: Ui
     pub pad: Pad
@@ -105,6 +107,8 @@ pub struct App {
     pub news_from: u64
     /// What the players call themselves, by seat.
     pub slips: Vec<Slip>
+    /// A pretended bad connection, for trying co-op on one: 0 is the real thing.
+    pub rough: u32
     pub names: Vec<str>
     /// Can this copy reach other players at all? If not, nothing about them is offered.
     pub linked: bool
@@ -115,12 +119,19 @@ pub struct App {
 
 pub fn App.new(seed: u64) -> App {
     App {
-        sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
+        sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, wiki: Wiki.new(),
-        party: [], orders: [], news: [], news_from: 0, names: [], slips: [], linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(),
+        party: [], orders: [], news: [], news_from: 0, names: [], slips: [], rough: 0, linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(),
     }
+}
+
+/// Borrow a place for drawing it. Put it back in `atlas` afterwards.
+pub fn App.sheet_of(mut a: App, map: u32) -> sim.World {
+    let kept = a.atlas.try_remove(0)
+    if kept is .Some(w) { if w.map == map { return move w } }
+    sim.world_of(map)
 }
 
 /// Is the world standing still behind a menu?
@@ -226,7 +237,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     }
     if a.together() {
         a.catch_up()
-        for i in 0..a.slips.len() { let k = 1.0 - sim.ease(6.0, dt); a.slips[i] = Slip { x: a.slips[i].x * k, z: a.slips[i].z * k, yaw: a.slips[i].yaw * k } }
+        a.glide(dt)
     }
     // A container opens the bag beside it; walking off or closing it shuts both.
     if a.sim.open >= 0 && a.screen == .Play { a.open(.Bag) }
@@ -363,9 +374,9 @@ pub fn App.tune(a: App) -> u32 {
 }
 
 priv fn App.breathe(mut a: App, dt: f32) {
-    let raid = a.sim.world.map == 0
+    let raid = a.sim.world.outdoors()
     let s = a.sim.storm()
-    let shore = if raid { sim.sat(1.0 - sim.shore(a.sim.me.x, a.sim.me.z) / 40.0) } else { 0.0 }
+    let shore = if a.sim.world.map == sim.HIGH { 0.6 * sim.sat(1.0 - a.sim.world.bank(a.sim.me.x, a.sim.me.z) / 14.0) } else if raid { sim.sat(1.0 - a.sim.world.bank(a.sim.me.x, a.sim.me.z) / 40.0) } else { 0.0 }
     let inside = if a.sim.world.inside(a.sim.me.x, a.sim.me.z) >= 0 { 0.45f32 } else { 1.0 }
     let fight = false
     for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].mood == .Combat || a.sim.mobs[i].mood == .Charge { fight = true } }

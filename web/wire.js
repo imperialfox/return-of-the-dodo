@@ -1,5 +1,6 @@
 // Carries a shared raid between up to four players over the relay (relay/hall.js), which puts everything in one order.
 // A line that drops is taken up again; someone away for longer is told the whole raid from the start and walks back in.
+import { Rough } from './rough.js';
 import { pace, settle } from './pace.js';
 
 const EVERY = 50, VERSION = 1, ALONE = 30000, FULL = 240, KEPT = 1200;
@@ -22,7 +23,7 @@ export class Wire {
   /** `host` offers `name()`, `profile()`, `show(lobby)`, `begin(seed, home, crew, again)`, and the game as `g`. */
   constructor(address, host, build) {
     this.address = address; this.host = host; this.build = build;
-    this.sock = null; this.raid = null; this.lobby = null; this.wanted = false; this.last = 0; this.tried = 0; this.down = 0;
+    this.sock = null; this.raid = null; this.lobby = null; this.wanted = false; this.last = 0; this.tried = 0; this.down = 0; this.rough = new Rough();
     let was; try { was = JSON.parse(sessionStorage.getItem(SLOT)); } catch { /* none */ }
     this.id = was?.id ?? some(24);
     this.code = location.hash.match(/^#([A-Z2-9]{6})$/)?.[1] ?? was?.code ?? null;
@@ -49,7 +50,7 @@ export class Wire {
   hang() { const s = this.sock; this.sock = null; s?.close(); }
   go() { this.say({ k: 'go' }); }
   link() { return `${location.origin}${location.pathname}#${this.code}`; }
-  say(m) { if (this.sock?.readyState !== 1) return false; this.sock.send(JSON.stringify(m)); return true; }
+  say(m) { if (this.sock?.readyState !== 1) return false; const s = this.sock; this.rough.pass(0, true, () => { if (s.readyState === 1) s.send(JSON.stringify(m)); }); return true; }
 
   /** Ring the relay. `at` is how much of the raid is known here, or -1 for nothing. */
   async call(at) {
@@ -59,7 +60,7 @@ export class Wire {
     s.onopen = async () => { const pro = await p; if (s === this.sock) this.say({ k: 'hi', v: VERSION, id: this.id, b: this.build, n, p: pro, at }); };
     // One at a time: beginning a raid takes a moment, and what follows must wait for it.
     let line = Promise.resolve();
-    s.onmessage = (e) => { line = line.then(() => (s === this.sock ? this.hear(JSON.parse(e.data)) : null)).catch((err) => console.warn('The relay said something odd.', err)); };
+    s.onmessage = (e) => this.rough.pass(1, true, () => { line = line.then(() => (s === this.sock ? this.hear(JSON.parse(e.data)) : null)).catch((err) => console.warn('The relay said something odd.', err)); });
     s.onclose = s.onerror = () => { if (s !== this.sock) return; this.sock = null; if (!this.raid && this.lobby?.state !== 5) this.tell(2); };
   }
 
@@ -126,6 +127,14 @@ export class Wire {
 
   /** How fast this copy should run, 1 being normal. */
   get pace() { return this.raid?.live ? pace(Math.max(0, ...this.raid.ahead.filter((n) => n !== undefined))) : 1; }
+
+  /** How old the latest news is, in milliseconds, from whoever is furthest behind. Null when not out together. */
+  delay() {
+    const r = this.raid, how = r?.live ? this.host.g.shared() : null;
+    if (!how) return null;
+    const others = how.next.filter((_, seat) => seat !== r.home && r.at[seat] !== undefined);
+    return others.length ? Math.max(0, how.next[r.home] - Math.min(...others)) * 1000 / 60 : null;
+  }
 
   /** Once a frame. */
   tick(now) {

@@ -59,7 +59,6 @@ class Host {
     const b = this.g.buf('font', font.table.length, Float32Array);
     b.view.set(font.table); this.g.guard(() => this.g.x.dodo_font(this.g.h, b.ptr, font.table.length));
     await furnish(this.g, this.r, async (i, n) => { note(i / n); if (performance.now() - mark > 24) { await pause(); mark = performance.now(); } });
-    this.r.map = this.r.image(this.g.paint(2), 512, 512, false);
   }
 
   /** Can other players be reached from this page? Only then does the game offer it. */
@@ -143,7 +142,9 @@ class Host {
     const f = g.buf('in', FLOATS, Float32Array), k = g.buf('wd', WORDS, Uint32Array);
     f.view.set(this.input.f); k.view.set(this.input.w);
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 9).data; this.state = Array.from(st.subarray(0, 9));
+    const st = g.words('state', 2, 11).data; this.state = Array.from(st.subarray(0, 11));
+    this.r.map = this.r.maps[st[9]] || this.r.maps[0];
+    if (this.post) this.post.rough.kind = st[10];
     const [, asks, buzz, dev, quality] = this.state;
     if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }
     if (st[0] === WIKI || this.asking) this.lend(dev);

@@ -4,6 +4,9 @@ namespace app
 /// What a player can go by. Nobody has to type, and nobody's real name leaves the machine.
 pub const HANDLES: [str; 12] = ["Raphus", "Cucullatus", "Walghvogel", "Solitaire", "Dronte", "Pezophaps", "Doudo", "Griff", "Hooded Swan", "Big Pigeon", "Lord Waddle", "Late Edition"]
 
+/// How bad a connection can pretend to be, on this machine only.
+priv const ROUGHS: [str; 4] = ["as it is", "slow, on purpose", "bad Wi-Fi, on purpose", "dropping out, on purpose"]
+
 @derive(std.Json)
 pub struct Waiting { pub name: str }
 
@@ -52,6 +55,11 @@ pub fn App.crew_panel(mut a: App) {
         a.ui.text(BODY, size, r.x + r.w - 14.0, r.y + rh * 0.5, if i.to_u32() == a.lobby.me { if i == 0 { "you, in charge" } else { "you" } } else if i == 0 { "in charge" } else { "" }, DIM, 1.0, .Right)
     }
     let bh: f32 = if small { 44.0 } else { 58.0 }
+    // Only on a private page, where the players are the ones testing it.
+    if a.lobby.code.len() == 0 {
+        let th: f32 = if small { 36.0 } else { 44.0 }
+        if a.ui.button(1203, rect(b.x, b.y + b.h - bh - th - 8.0, b.w, th), "Connection: ${ROUGHS[a.rough.to_u64()]}", INK2, true) { a.rough = (a.rough + 1) % 4 }
+    }
     let by = b.y + b.h - bh
     let by_link = a.lobby.code.len() > 0
     let hw = if by_link { (b.w - 16.0) / 3.0 } else { (b.w - 8.0) * 0.5 }

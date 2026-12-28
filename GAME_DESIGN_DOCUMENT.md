@@ -3,7 +3,7 @@
 Get in, find things, get out. Die and you drop everything but what is in your gizzard.
 
 ## The loop
-The Nest (sell, make, improve, take errands) → the hatch (loadout, difficulty) → Cane Coast (search, fight, avoid, decide) → one of three ways out, or not → the Nest.
+The Nest (sell, make, improve, take errands) → the hatch (loadout, difficulty) → Cane Coast or the Ebony Highlands (search, fight, avoid, decide) → one of three ways out, or not → the Nest.
 
 The decision the game is built round: **one more building, or home now?** Weight, the clock, noise, health and an unclaimed errand all pull on it.
 
@@ -85,3 +85,15 @@ The first raids are clear, showers, mist, clear and wind. After that it is clear
 
 ## Not built yet
 More regions, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
+
+## Two places
+The dodo chooses at the hatch. Both share every rule and the same three prices for leaving: noise, weight or money.
+
+| | Cane Coast | Ebony Highlands |
+|---|---|---|
+| Ground | Open, roads meet in the middle | Cut in two by a river: two bridges and a ford |
+| Staff | Clerks, macaques, boars, two bosses | More of them, more auditors, no boss |
+| Loot | Three locked rooms, the ledger | Better on average, no locked rooms, one top strongbox |
+| Weather | The day's own | The same, and a cloud every three minutes that shortens everyone's sight |
+
+The highlands are open from the first day, and the hatch says they are rougher. A lock would have hidden them from a new player who only wants to look.

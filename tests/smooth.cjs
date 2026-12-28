@@ -1,7 +1,9 @@
 // Does a friend move smoothly on the other's screen? Two players in real time, with the post slow and uneven, one of them darting about.
-// It measures what is drawn, not what is true. node tests/smooth.cjs   needs: scripts/build.sh && node scripts/serve.mjs 8099
+// It measures what is drawn, not what is true. With a number the first player's connection pretends to be bad as well (web/rough.js).
+// node tests/smooth.cjs [1, 2 or 3]    needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open } = require('./driver.cjs');
 const { chromium } = require('playwright');
+const rough = +(process.argv[2] || 0);
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  smooth: ${what}  (${more})`); if (!ok) bad++; };
@@ -20,9 +22,11 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  smooth
   const pass = async (n) => { for (let i = 0; i < n; i += 3) { await Promise.all(both.map((g) => g.step(3))); await nap(50); } };
   const press = async (g, id) => { const c = await g.page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id); await g.click(...c); };
   for (const p of pages) await p.look();
-  await pass(12); await press(one, 908); await pass(12); await press(two, 908); await pass(30); await press(one, 1200);
+  await pass(12); await press(one, 908); await pass(12); await press(two, 908); await pass(30);
+  for (let i = 0; i < rough; i++) await press(one, 1203);
+  await pass(rough ? 30 : 0); await press(one, 1200); if (rough) await pass(60);
   // From here each page runs by its own clock.
-  const run = (g) => g.page.evaluate(() => { let was = performance.now(); window.seen = []; setInterval(() => { const t = performance.now(), dt = Math.min((t - was) / 1000, 0.1); was = t; dodo.frame(dt, false); const v = dodo.g.floats('mates', 12, 16), h = dodo.g.shared(); if (h && v.n) { const i = (1 - h.home) * 3; window.seen.push([dt, v.data[i], v.data[i + 1], v.data[i + 2], h.next[h.home] - h.next[1 - h.home], v.data[i] - dodo.g.floats('probe', 9, 256).data[0]]); } }, 1000 / 60); });
+  const run = (g) => g.page.evaluate(() => { let was = performance.now(); window.seen = []; setInterval(() => { const t = performance.now(), dt = Math.min((t - was) / 1000, 0.1); was = t; dodo.frame(dt, false); const v = dodo.g.floats('mates', 12, 16), h = dodo.g.shared(); if (h && v.n) { const i = (1 - h.home) * 3; window.late = dodo.post.delay(); window.seen.push([dt, v.data[i], v.data[i + 1], v.data[i + 2], h.next[h.home] - h.next[1 - h.home], 0]); } }, 1000 / 60); });
   await run(one); await nap(600); await run(two); // the second machine is slower to begin
   await nap(500);
   for (const g of both) await g.page.mouse.move(900, 300);
@@ -32,10 +36,12 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  smooth
     let far = 0;
     for (let i = 2; i < s.length; i++) { const v = (k, j) => (s[j][k] - s[j - 1][k]) / Math.max(s[j][0], 0.008); jump.push(Math.hypot(v(1, i) - v(1, i - 1), v(2, i) - v(2, i - 1))); let a = Math.abs(s[i][3] - s[i - 1][3]); if (a > Math.PI) a = 2 * Math.PI - a; turn.push(a); far += Math.hypot(s[i][1] - s[i - 1][1], s[i][2] - s[i - 1][2]); }
     const at = (l, p) => [...l].sort((a, b) => a - b)[Math.floor(l.length * p)];
-    // A dodo runs at under 6 metres a second. A change of speed bigger than that between two pictures is a jump.
-    check(at(jump, 0.98) < 6, `on screen ${name} the friend does not jump about`, `98 in 100 pictures change speed by under ${at(jump, 0.98).toFixed(1)} m/s, the worst ${at(jump, 1 - 1e-9).toFixed(1)}`);
+    // Before this was put right it was 360 metres a second. Turning right round at a run is about 9.
+    const late = await g.page.evaluate(() => window.late);
+    check(late > 60 && late < 1500, `machine ${name} knows how late the news is`, `${Math.round(late)} ms`);
+    check(at(jump, 0.98) < (rough ? 14 : 9), `on screen ${name} the friend does not jump about`, `98 in 100 pictures change speed by under ${at(jump, 0.98).toFixed(1)} m/s, the worst ${at(jump, 1 - 1e-9).toFixed(1)}`);
     check(at(turn, 0.98) < 0.12, `on screen ${name} it does not twitch`, `98 in 100 turn under ${at(turn, 0.98).toFixed(2)} rad, the worst ${at(turn, 1 - 1e-9).toFixed(2)}`);
-    check(far > 10 && Math.abs(lead[lead.length >> 1]) < 25, `machine ${name} is not far ahead or behind`, `moved ${far.toFixed(0)} m, ${lead[lead.length >> 1]} ticks ahead`);
+    check(far > 10 && Math.abs(lead[lead.length >> 1]) < (rough ? 60 : 25), `machine ${name} is not far ahead or behind`, `moved ${far.toFixed(0)} m, ${lead[lead.length >> 1]} ticks ahead`);
   }
   check(both.every((g) => !g.errors.length), 'no errors', both.flatMap((g) => g.errors).join());
   await browser.close(); console.log(bad ? `smooth: ${bad} FAILED` : 'smooth: all passed'); process.exit(bad ? 1 : 0);

@@ -8,21 +8,21 @@ pub fn dodo_new(lo: u32, hi: u32) -> u64 { std.hot.box_new<App>(App.new((hi.to_u
 @export("dodo_mesh")
 pub fn dodo_mesh(h: u64, id: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    a.mesh = if id < art.M_WORLD { art.model(id) } else {
-        let map = (id - art.M_WORLD) / 50
-        let w = sim.world_of(map)
-        art.world_mesh(w, (id - art.M_WORLD) % 50)
+    if id < art.M_WORLD { a.mesh = art.model(id) } else {
+        let w = a.sheet_of((id - art.M_WORLD) / 50)
+        a.mesh = art.world_mesh(w, (id - art.M_WORLD) % 50)
+        a.atlas.push(move w)
     }
     let n = a.mesh.v.len().to_u32()
     std.hot.box_put<App>(h, move a)
     n
 }
 
-/// Build a texture's bytes: 0 the island's ground map, 1 noise, 2 the drawn map.
+/// Build a texture's bytes: 0 the coast's ground map, 1 noise, 2 the coast's drawn map, 3 and 4 the same two for the highlands.
 @export("dodo_paint")
 pub fn dodo_paint(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    a.bytes = if what == 0 { art.splat(sim.island()) } else if what == 1 { art.noise() } else { art.chart(sim.island()) }
+    a.bytes = if what == 0 { art.splat(sim.island()) } else if what == 1 { art.noise() } else if what == 2 { art.chart(sim.island()) } else if what == 3 { art.splat(sim.highlands()) } else { art.chart(sim.highlands()) }
     let n = a.bytes.len().to_u32()
     std.hot.box_put<App>(h, move a)
     n
@@ -230,7 +230,7 @@ pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
     n
 }
 
-/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number, then the next tick wanted from each dodo).
+/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer, the place on the map panel, how bad the connection should pretend to be), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number, then the next tick wanted from each dodo).
 @export("dodo_words")
 pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -238,7 +238,7 @@ pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     if what == 2 {
         let dev: u32 = match a.ui.dev { .Mouse => 0u32, .Pad => 1, .Touch => 2 }
         let phase: u32 = match a.sim.phase { .Base => 0u32, .Raid => 1, .Won => 2, .Lost => 3 }
-        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32(), a.pointer()] { state.push(v) }
+        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32(), a.pointer(), a.charted(), a.rough] { state.push(v) }
     }
     if what == 3 && a.news.len() > 0 { state.push(a.news_from.to_u32()); for v in a.news { state.push(v) } }
     if what == 4 && a.together() {

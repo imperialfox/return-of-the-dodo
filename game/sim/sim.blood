@@ -17,9 +17,9 @@ pub fn Sim.new(seed: u64) -> Sim {
 
 pub fn blank_tally() -> Tally { Tally { kills: 0, found: 0, cash: 0, time: 0.0, cause: "" } }
 
-/// Leave the hatch. The seed decides loot, patrols, the time of day and where you surface.
+/// Leave the hatch for the place the dodo has chosen. The seed decides loot, patrols, the time of day and where you surface.
 pub fn Sim.deploy(mut s: Sim, seed: u64) {
-    s.world = island()
+    s.world = world_of(s.pro.place)
     // What was in reach belonged to the other place, and a picture can be drawn before the next look round.
     s.focus = .None
     s.seed = seed
@@ -49,14 +49,14 @@ pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.fill_caches()
     s.fill_posts()
     s.fill_vaults()
-    s.post_chief()
+    if s.world.map == 0 { s.post_chief() }
     s.leave_remains()
     s.dirty = true
 }
 
 /// Put what this dodo lost last time back where it fell.
 pub fn Sim.leave_remains(mut s: Sim) {
-    if s.pro.remains.len() > 0 {
+    if s.pro.remains.len() > 0 && s.pro.remains[0].map == s.world.map {
         let b: Vec<Item> = []
         for it in s.pro.remains[0].items { b.push(it) }
         let n = b.len().to_u32()
@@ -147,7 +147,7 @@ pub fn Sim.fill_caches(mut s: Sim) {
         let n = if p.tier >= 2 { 3 + s.rng.pick(3) } else if s.rng.chance(0.14) { 0u64 } else { 1 + s.rng.pick(3) }
         let b = bag(if p.kind == 3 { 6 } else { 8 })
         for k in 0..n { b[k] = s.roll_loot(p.tier) }
-        if p.kind == 3 && p.tier == 3 { b[n] = item(Q_LEDGER, 1) }
+        if p.kind == 3 && p.tier == 3 { b[n] = item(if s.world.map == HIGH { T_PORTRAIT } else { Q_LEDGER }, 1) }
         s.caches.push(Cache { kind: p.kind, x: p.x, z: p.z, yaw: p.yaw, items: move b, known: 0, search: 0.0, breed: 0 })
     }
 }
@@ -157,7 +157,7 @@ pub fn Sim.fill_posts(mut s: Sim) {
         let p = s.world.posts[i]
         if !s.rng.chance(p.chance) { continue }
         for k in 0..p.n.to_u64() {
-            let kind: u32 = if p.mix == 0 { CLERK } else if p.mix == 1 { if k == 1 { AUDITOR } else { CLERK } } else if p.mix == 2 { MACAQUE } else if p.mix == 3 { BOAR } else { if k == 0 { FACTOR } else { CLERK } }
+            let kind: u32 = if p.mix == 0 { CLERK } else if p.mix == 1 { if k == 1 { AUDITOR } else { CLERK } } else if p.mix == 2 { MACAQUE } else if p.mix == 3 { BOAR } else if p.mix == 5 { AUDITOR } else { if k == 0 { FACTOR } else { CLERK } }
             let at = p2(p.x, p.z)
             for _try in 0..12u64 {
                 let x = p.x + s.rng.range(-p.r, p.r) * 0.7
@@ -224,8 +224,8 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         s.anyone()
         s.shots_tick(dt)
         if s.any_live() { s.anyone(); s.pots_tick(dt) }
-        // Weather and ways out belong to the island.
-        if s.any_live() && s.world.map == 0 { s.raid_tick(dt) }
+        // Weather and ways out belong to the open air.
+        if s.any_live() && s.world.outdoors() { s.raid_tick(dt) }
         s.sit(s.home)
         s.sight_tick(dt)
     }
@@ -275,8 +275,8 @@ pub fn Sim.raid_tick(mut s: Sim, dt: f32) {
     if s.boat < 900.0 {
         let was = s.boat
         s.boat -= dt
-        if was > 0.0 && s.boat <= 0.0 { s.say_all("The pirogue is at the jetty."); s.emit(.Boat, -57.4, -14.3, 0.0, 0.0) }
-        if s.boat < -45.0 { s.boat = 999.0; s.say_all("The pirogue would not wait. Ring again.") }
+        if was > 0.0 && s.boat <= 0.0 { s.say_all(place_of(s.world.map).comes); s.emit(.Boat, s.world.exits[0].x, s.world.exits[0].z, 0.0, 0.0) }
+        if s.boat < -45.0 { s.boat = 999.0; s.say_all(place_of(s.world.map).gone) }
     }
     for i in 0..s.crew() { if s.up(i) { s.sit(i); s.exit_tick(dt) } }
 }
@@ -316,7 +316,7 @@ pub fn Sim.escape(mut s: Sim) {
     s.open = -1
     s.pro.escapes += 1
     s.errand_tick(.Escape, 0)
-    for i in 0..s.world.zones.len() { if s.visited[i] { s.errand_tick(.Visit, i.to_u32()) } }
+    for i in 0..s.world.zones.len() { if s.visited[i] { s.errand_tick(.Visit, i.to_u32() + (if s.world.map == HIGH { UPLAND } else { 0 })) } }
     // Loose rupees go straight into the purse.
     let c = bag_count(s.pro.pack, CASH)
     if c > 0 { s.pro.cash += bag_take(mut s.pro.pack, CASH, c) }
@@ -339,7 +339,7 @@ pub fn Sim.die(mut s: Sim, cause: str) {
     for it in s.pro.worn { if it.id != 0 { kept.push(it) } }
     for it in s.pro.pack { if it.id != 0 { kept.push(it) } }
     s.pro.remains.clear()
-    if kept.len() > 0 { s.pro.remains.push(Remains { x: s.me.x, z: s.me.z, items: move kept }) }
+    if kept.len() > 0 { s.pro.remains.push(Remains { map: s.world.map, x: s.me.x, z: s.me.z, items: move kept }) }
     s.pro.worn = bag(5)
     s.pro.pack = bag(POCKETS.to_u64())
     s.emit(.Death, s.me.x, s.me.z, 0.0, 0.0)
@@ -411,7 +411,7 @@ pub fn Sim.act(mut s: Sim) {
         }
         .Bell => {
             s.boat = 22.0
-            s.say_all(if s.seats.len() > 0 { "Someone rings for the pirogue. Everyone can hear it." } else { "You ring for the pirogue. So does everyone who can hear." })
+            s.say_all(if s.seats.len() > 0 { place_of(s.world.map).theirs } else { place_of(s.world.map).mine })
             s.emit(.Bell, s.me.x, s.me.z, 0.0, 0.0)
             s.noise(s.me.x, s.me.z, 46.0, true)
         }
@@ -419,7 +419,7 @@ pub fn Sim.act(mut s: Sim) {
             if s.pro.cash >= FARE {
                 s.pro.cash -= FARE
                 s.paid = true
-                s.say("\"Under the sacks. Do not sneeze.\"")
+                s.say(place_of(s.world.map).fare)
                 s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)
             } else {
                 s.say("\"${FARE} rupees. Extinct is not a discount.\"")

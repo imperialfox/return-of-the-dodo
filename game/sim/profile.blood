@@ -2,13 +2,15 @@
 namespace sim
 
 @derive(std.Json)
-pub struct Remains { pub x: f32, pub z: f32, pub items: Vec<Item> }
+pub struct Remains { pub map: u32, pub x: f32, pub z: f32, pub items: Vec<Item> }
 
 @derive(Copy, Eq, std.Json)
 pub struct Errand { pub open: bool, pub done: bool, pub n: u32 }
 
 @derive(std.Json)
 pub struct Profile {
+    /// Where the hatch leads next: a map number, chosen on the hatch.
+    pub place: u32
     pub cash: u32
     pub stash: Vec<Item>
     /// 0 and 1 guns, 2 vest, 3 helmet, 4 pack.
@@ -34,7 +36,7 @@ pub const STASH_SIZES: [u64; 3] = [30, 42, 60]
 
 pub fn new_profile() -> Profile {
     let p = Profile {
-        cash: 120, stash: bag(STASH_SIZES[0]), worn: bag(5), pack: bag(POCKETS.to_u64()), gizzard: bag(1),
+        place: 0, cash: 120, stash: bag(STASH_SIZES[0]), worn: bag(5), pack: bag(POCKETS.to_u64()), gizzard: bag(1),
         levels: Vec.filled<u32>(4, 0), errands: Vec.filled<Errand>(ERRANDS, Errand { open: false, done: false, n: 0 }),
         level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], wiser: false,
     }
@@ -502,7 +504,9 @@ pub fn Sim.max_hp(s: Sim) -> f32 { 100.0 + s.pro.levels[3].to_f32() * 12.0 }
 
 // ── errands ─────────────────────────────────────────────────────────────────────────────────────
 
-pub const ERRANDS: u64 = 9
+pub const ERRANDS: u64 = 11
+/// Places in the highlands are counted from here, those on the coast from 0.
+pub const UPLAND: u32 = 16
 
 @derive(Copy, Eq)
 pub enum Task { Escape, Bring, Kill, Visit, Build }
@@ -536,7 +540,19 @@ pub fn errand_table() -> Vec<ErrandDef> {
         errand("Paid in full", "Bring the ledger from the mill office. It lists every egg.", .Bring, Q_LEDGER, 1, 600, G_CARB, 1, 4),
         errand("Dead on paper", "The Factor keeps your extinction certificate. Take it from him.", .Bring, Q_CERT, 1, 900, P_FRAME, 1, 6),
         errand("The return", "Escape five times. Let them update their museum.", .Escape, 0, 5, 1500, T_PORTRAIT, 1, 7),
+        errand("A better view", "Reach the Old Nesting Ground in the highlands, and come home to tell it.", .Visit, UPLAND + 0, 1, 240, A_HEAVY, 40, 4),
+        errand("Radio silence", "Get into the Signal Station and home again. Touch everything.", .Visit, UPLAND + 1, 1, 700, V_PLATE, 1, 9),
     ]
+}
+
+/// Make room for errands that were written after this dodo's last save.
+pub fn Profile.more_errands(mut p: Profile) {
+    let t = errand_table()
+    while p.errands.len() < t.len() {
+        let after = t[p.errands.len()].after
+        let open = after >= 0 && after.to_u64() < p.errands.len() && p.errands[after.to_u64()].done
+        p.errands.push(Errand { open, done: false, n: 0 })
+    }
 }
 
 /// Progress towards an errand, counting goods owned right now.

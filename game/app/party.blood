@@ -41,29 +41,49 @@ pub fn App.share(mut a: App, want: sim.Intent) -> bool {
     true
 }
 
-/// How far something is drawn from where the rules have it, and shrinking.
+/// How far something is drawn from where the rules have it, which way it faces, and how fast that is changing.
 @derive(Copy)
-pub struct Slip { pub x: f32, pub z: f32, pub yaw: f32 }
+pub struct Slip { pub x: f32, pub z: f32, pub yaw: f32, pub vx: f32, pub vz: f32 }
 
-/// Where everything alive is: dodos first, then animals.
+const LEVEL: Slip = Slip { x: 0.0, z: 0.0, yaw: 0.0, vx: 0.0, vz: 0.0 }
+
+/// Where everything alive is drawn, between the last tick and this one, and how fast it moves: dodos first, then animals.
 priv fn App.places(a: App) -> Vec<Slip> {
     let out: Vec<Slip> = []
-    for i in 0..a.sim.seats.len() { let m = if i == a.sim.at { a.sim.me } else { a.sim.seats[i].me }; out.push(Slip { x: m.x, z: m.z, yaw: m.yaw }) }
-    for m in a.sim.mobs { out.push(Slip { x: m.x, z: m.z, yaw: m.yaw }) }
+    let k = a.acc / sim.TICK
+    for i in 0..a.sim.seats.len() { let m = if i == a.sim.at { a.sim.me } else { a.sim.seats[i].me }; out.push(Slip { x: sim.mix(m.px, m.x, k), z: sim.mix(m.pz, m.z, k), yaw: m.yaw, vx: (m.x - m.px) / sim.TICK, vz: (m.z - m.pz) / sim.TICK }) }
+    for m in a.sim.mobs { out.push(Slip { x: sim.mix(m.px, m.x, k), z: sim.mix(m.pz, m.z, k), yaw: m.yaw, vx: (m.x - m.px) / sim.TICK, vz: (m.z - m.pz) / sim.TICK }) }
     move out
 }
 
-/// News can put somebody elsewhere than was guessed. They are drawn where they were, and glide over.
+/// News can put somebody elsewhere than was guessed. They are drawn going on as they were, and glide over from there.
 priv fn App.slide(mut a: App, was: [Slip]) {
     let now = a.places()
-    if a.slips.len() != now.len() || was.len() != now.len() { a.slips = Vec.filled<Slip>(now.len(), Slip { x: 0.0, z: 0.0, yaw: 0.0 }) }
+    if a.slips.len() != now.len() || was.len() != now.len() { a.slips = Vec.filled<Slip>(now.len(), LEVEL) }
     if was.len() != now.len() { return }
     for i in 0..now.len() {
-        let q = Slip { x: a.slips[i].x + was[i].x - now[i].x, z: a.slips[i].z + was[i].z - now[i].z, yaw: sim.wrap_pi(a.slips[i].yaw + was[i].yaw - now[i].yaw) }
+        let s = a.slips[i]
+        let q = Slip { x: s.x + was[i].x - now[i].x, z: s.z + was[i].z - now[i].z, yaw: sim.wrap_pi(s.yaw + was[i].yaw - now[i].yaw), vx: s.vx + was[i].vx - now[i].vx, vz: s.vz + was[i].vz - now[i].vz }
         // Too far to pass for walking.
-        a.slips[i] = if q.x * q.x + q.z * q.z > 16.0 { Slip { x: 0.0, z: 0.0, yaw: 0.0 } } else { q }
+        a.slips[i] = if q.x * q.x + q.z * q.z > 64.0 { LEVEL } else { q }
     }
 }
+
+/// Bring everybody closer to where they should be, as a well damped spring would.
+pub fn App.glide(mut a: App, dt: f32) {
+    let k = sim.minf(dt, 0.05)
+    for i in 0..a.slips.len() {
+        let q = a.slips[i]
+        q.vx -= (q.vx * 2.0 * GLIDE + q.x * GLIDE * GLIDE) * k
+        q.vz -= (q.vz * 2.0 * GLIDE + q.z * GLIDE * GLIDE) * k
+        q.x += q.vx * k
+        q.z += q.vz * k
+        q.yaw -= q.yaw * sim.ease(6.0, dt)
+        a.slips[i] = q
+    }
+}
+
+priv const GLIDE: f32 = 6.0
 
 /// Put everybody where they are drawn, and answer where the rules have them: x, z, the same a tick ago, and which way they face.
 pub fn App.lean(mut a: App) -> Vec<f32> {

@@ -1,6 +1,7 @@
 // Carries a shared raid between players over the page's live room, where there is one.
 // Everyone keeps one small note on the wall and rewrites it many times a second. A note holds everything the others
 // have not confirmed yet, so one that goes missing costs nothing.
+import { Rough } from './rough.js';
 import { pace, settle } from './pace.js';
 
 const EVERY = 50, GONE = 6000, VERSION = 1;
@@ -23,8 +24,8 @@ export class Post {
   constructor(room, host, build) {
     this.room = room; this.host = host; this.build = build;
     this.peers = new Map(); this.me = ''; this.state = 0; this.note = null; this.raid = null; this.queue = [];
-    this.last = 0;
-    room.onPeers(({ peers }) => this.look(peers), () => { this.state = 2; this.tell(); });
+    this.last = 0; this.rough = new Rough();
+    room.onPeers(({ peers }) => this.rough.pass(1, false, () => this.look(peers)), () => { this.state = 2; this.tell(); });
   }
 
   /** Come in and be seen. */
@@ -159,5 +160,13 @@ export class Post {
     return r ? pace(Math.max(0, ...r.who.map((id, seat) => (seat === r.home || r.left.has(seat) ? 0 : this.peers.get(id)?.ahead ?? 0)))) : 1;
   }
 
-  put() { this.room.presence({ note: this.note }).catch(() => {}); }
+  /** How old the latest news is, in milliseconds, from whoever is furthest behind. Null when not out together. */
+  delay() {
+    const r = this.raid, n = r && this.how?.next;
+    if (!n || r.out !== undefined) return null;
+    const others = n.filter((_, seat) => seat !== r.home && !r.left.has(seat));
+    return others.length ? Math.max(0, r.from + this.queue.length - Math.min(...others)) * 1000 / 60 : null;
+  }
+
+  put() { const note = this.note; this.rough.pass(0, !note?.t, () => this.room.presence({ note }).catch(() => {})); }
 }
