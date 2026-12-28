@@ -1,0 +1,622 @@
+/// How the Nest looks as it is improved. `Profile.levels[3]` is the stage: 0 a scrape in the forest floor, 1 a hut of timber, palm and thatch, 2 the same hut better kept.
+/// Each stage is one mesh and only for the eye: the rules know the same walls whatever they are made of, so saves, recordings and shared raids do not notice.
+/// To add a grander one, give it a line in `home_of`. Each part is a call there; take the call out and that part is gone.
+namespace art
+
+/// The first of the stages' numbers among the Nest's pieces: see `world_mesh`. web/bridge.js asks for `STAGES` of them.
+pub const M_HOME: u32 = 10
+pub const STAGES: u32 = 3
+
+/// Where lanterns stand: x, z, how high they hang, and which way from their stick, along x and along z. `Scene.dress` lights them.
+pub const LANTERNS: [(f32, f32, f32, f32, f32); 4] = [(-8.62, 1.7, 1.42, 1.0, 0.0), (-4.45, -5.62, 1.46, 0.0, 1.0), (3.75, -5.62, 1.42, 0.0, 1.0), (-2.2, 5.62, 1.05, 0.0, -1.0)]
+
+priv const DRIFT: [u32; 5] = [0x8c6c52, 0x9a7a5c, 0x7c5d46, 0x84664c, 0xa08468]
+priv const STRAW: [u32; 5] = [0xa98a56, 0x98794a, 0xb6985f, 0x866843, 0xc0a472]
+
+priv fn least(a: i32, b: i32) -> i32 { if a < b { a } else { b } }
+
+pub fn home_of(w: sim.World, stage: u32) -> Mesh {
+    let p = pen()
+    if stage == 0 {
+        p.scrape()
+        p.greenery()
+        p.roots()
+        p.litter()
+        p.lanterns()
+        p.prints(0x34221a)
+    } else {
+        p.boards()
+        p.hearthstone()
+        for i in 0..w.buildings[0].spans.len() { p.screen(w.buildings[0], w.buildings[0].spans[i], i.to_i32()) }
+        p.corners(w.buildings[0])
+        p.eaves(w.buildings[0])
+        p.lanterns()
+        p.kilim(M.at(-2.4, 0.0, 0.2).yaw(-0.05), 53, 33, 0x8e3a2c, 0x27505a, 3)
+        p.palm_mat(-5.0, 2.25, 8)
+        if stage > 1 {
+            p.kilim(M.at(6.0, 0.0, -1.25).yaw(0.04), 35, 15, 0x27505a, 0x8e3a2c, 9)
+            p.floats()
+        }
+        p.prints(0x3f2a1b)
+    }
+    move p.mesh
+}
+
+// ── stage 0: a scrape in the forest floor ──────────────────────────────────────────────
+
+/// How far inside the walls a point is; outside it is below nothing.
+priv fn within(x: f32, z: f32) -> f32 { sim.minf(sim.minf(x + 9.0, 9.0 - x), sim.minf(z + 6.0, 6.0 - z)) }
+/// How far from the bank that divides the room.
+priv fn from_ridge(x: f32, z: f32) -> f32 {
+    let dz = if z < -2.3 { 0.0 } else if z > 1.35 { 0.0 } else { sim.minf(z + 2.3, 1.35 - z) }
+    ((x - 3.0) * (x - 3.0) + dz * dz).sqrt()
+}
+
+/// The lie of the land: a trodden floor, banks where the walls are, forest floor behind them. No higher than `CUT`, so the banks hide nothing the walls did not.
+priv fn lie(x: f32, z: f32) -> f32 {
+    let lump = sim.vnoise(x * 1.7, z * 1.7, 91) - 0.5
+    let fine = sim.vnoise(x * 5.1, z * 5.1, 92) - 0.5
+    let d = within(x, z) + lump * 0.22
+    let up = sim.smooth(0.40, -0.28, d)
+    let bank = up * (CUT - 0.10 + lump * 0.24) + up * (1.0 - up) * fine * 0.34
+    // Behind the banks the ground falls away into the dark.
+    bank -= sim.smooth(-1.25, -2.7, d) * 1.75
+    let ridge = sim.smooth(0.44, 0.02, from_ridge(x, z) + lump * 0.16) * (0.98 + lump * 0.35)
+    sim.maxf(bank, ridge) + (1.0 - up) * (fine * 0.018 + 0.016)
+}
+
+priv fn Pen.scrape(mut p: Pen) {
+    let s: f32 = 0.2
+    let (nx, nz): (u32, u32) = (118, 88)
+    let base = p.base()
+    for j in 0..=nz {
+        for i in 0..=nx {
+            let (x, z) = (i.to_f32() * s - 11.8, j.to_f32() * s - 8.8)
+            let y = lie(x, z)
+            let (gx, gz) = (lie(x + 0.07, z) - lie(x - 0.07, z), lie(x, z + 0.07) - lie(x, z - 0.07))
+            let l = (gx * gx + gz * gz + 0.0196).sqrt()
+            let steep = 1.0 - 0.14 / l
+            let a = sim.vnoise(x * 0.7, z * 0.7, 93)
+            let b = sim.vnoise(x * 2.6, z * 2.6, 94)
+            // Red island earth, paler where feet have dried it, dark and damp towards the banks, green on top.
+            let worn = sim.smooth(0.3, 2.2, sim.minf(within(x, z), from_ridge(x, z)))
+            let (r, g, bl) = (sim.mix(0.110, 0.300, worn), sim.mix(0.058, 0.165, worn), sim.mix(0.034, 0.090, worn))
+            let k = 0.70 + a * 0.36 + b * 0.30
+            r *= k
+            g *= k
+            bl *= k
+            // Layers in the bank.
+            if y > 0.12 { let q = 0.86 + 0.28 * sim.vnoise(x * 0.5 + z * 0.5, y * 9.0, 95); r *= q; g *= q; bl *= q }
+            let turf = sim.smooth(0.78, 1.06, y + (b - 0.5) * 0.30) * sim.smooth(0.72, 0.42, steep)
+            r = sim.mix(r, 0.090 + a * 0.05, turf)
+            g = sim.mix(g, 0.150 + b * 0.07, turf)
+            bl = sim.mix(bl, 0.040, turf)
+            let lost = sim.mix(0.12, 1.0, sim.smooth(-1.75, -0.95, within(x, z)))
+            p.r = r * lost
+            p.g = g * lost
+            p.b = bl * lost
+            p.rough = 0.95
+            p.stuff = EARTHY
+            p.vert(x, y, z, 0.0 - gx / l, 0.14 / l, 0.0 - gz / l)
+        }
+    }
+    for j in 0..nz { for i in 0..nx { let a = base + j * (nx + 1) + i; p.quad(a, a + 1, a + nx + 2, a + nx + 1) } }
+    p.stuff = 0
+}
+
+/// Ferns and grass looking in over the banks: tall at the back, short in front, where they would hide the room.
+priv fn Pen.greenery(mut p: Pen) {
+    let r = sim.Rng.new(1681)
+    let hues: [u32; 5] = [0x6f9a3c, 0x4f7f34, 0x86ad48, 0x3f6f3a, 0x9ab552]
+    for _i in 0..1500u32 {
+        let (x, z) = (r.range(-10.6, 10.6), r.range(-7.6, 7.6))
+        let d = within(x, z)
+        let ridge = from_ridge(x, z)
+        if d > -0.12 && ridge > 0.16 || d < -1.5 { continue }
+        let near = z > 5.0 || x > 8.0 || d > 0.0
+        let y = lie(x, z)
+        if y < 0.6 { continue }
+        p.wind = 0.6
+        for q in 0..4u32 {
+            p.m = M.at(x + r.range(-0.07, 0.07), y - 0.03, z + r.range(-0.07, 0.07)).yaw(r.range(0.0, sim.TAU)).pitch(r.range(0.05, 0.4))
+            p.shade(hues[r.pick(5)], r.range(0.75, 1.15), 0.8)
+            p.blade(0.045, if near { r.range(0.12, 0.24) } else { r.range(0.22, 0.46) }, 0.7, 3)
+            let _ = q
+        }
+    }
+    // Fern crowns: a ring of arching fronds.
+    for q in [(-9.7f32, -3.0f32, 1.0f32), (-9.8, 0.2, 1.15), (-9.7, 3.6, 0.95), (-9.5, -6.4, 1.2), (-7.2, -6.75, 0.9), (-4.9, -6.8, 1.1), (-2.7, -6.7, 0.85), (0.3, -6.8, 1.05), (2.9, -6.7, 1.0), (5.0, -6.9, 1.15), (8.1, -6.8, 1.0), (9.6, -6.0, 0.8), (-9.6, 6.5, 0.7), (-6.0, 6.75, 0.5), (1.0, 6.7, 0.45), (4.6, 6.75, 0.5), (9.6, 2.0, 0.5), (9.65, -2.4, 0.55), (3.0, -4.6, 0.42), (3.0, 4.0, 0.42)] {
+        let y = lie(q.0, q.1) - 0.05
+        let n: u32 = 9
+        let turn = r.range(0.0, 1.0)
+        for i in 0..n {
+            let a = turn + i.to_f32() / n.to_f32() * sim.TAU
+            let long = q.2 * r.range(0.75, 1.1)
+            let hue = hues[r.pick(4)]
+            // A frond: leaflets either side of a spine that rises and droops.
+            for j in 0..8u32 {
+                let t = (j.to_f32() + 0.7) / 8.5
+                let at = M.at(q.0, y, q.1).yaw(a).go(0.0, long * (t * 1.05 - t * t * 0.85), long * t * 0.95)
+                for e in [-1.0f32, 1.0] {
+                    p.wind = 0.35 * t
+                    p.m = at.yaw(e * (1.25 - t * 0.4)).pitch(1.30 + t * 0.35)
+                    p.shade(hue, 0.72 + t * 0.42, 0.75)
+                    p.blade(0.085 * long, long * 0.34 * (1.05 - t), 0.35, 2)
+                }
+            }
+        }
+    }
+    p.wind = 0.0
+    p.m = ID
+}
+
+/// Roots of whatever grows above, let down over the banks.
+priv fn Pen.roots(mut p: Pen) {
+    let r = sim.Rng.new(77)
+    for i in 0..26u32 {
+        let far = i % 2 == 0
+        // Along the back, then along the left.
+        let (x, z): (f32, f32) = if far { (-8.4 + i.to_f32() * 0.66, -6.1) } else { (-9.1, -5.2 + i.to_f32() * 0.42) }
+        let (ix, iz): (f32, f32) = if far { (0.0, 1.0) } else { (1.0, 0.0) }
+        let fat = r.range(0.018, 0.05)
+        let side = r.range(-0.4, 0.4)
+        p.shade(0x6a4a30, r.range(0.7, 1.1), 0.95)
+        p.grain = 0.14
+        let path = [(0.0f32, 0.0f32, 0.0f32, fat), (0.0, 0.0, 0.0, fat), (0.0, 0.0, 0.0, fat * 0.8), (0.0, 0.0, 0.0, fat * 0.6), (0.0, 0.0, 0.0, 0.006)]
+        for j in 0..5u64 {
+            let t = j.to_f32() / 4.0
+            let (qx, qz) = (x + ix * t * 0.62 + iz * side * t * t + r.range(-0.03, 0.03), z + iz * t * 0.62 + ix * side * t * t + r.range(-0.03, 0.03))
+            path[j] = (qx, lie(qx, qz) + fat * 0.35, qz, path[j].3)
+        }
+        p.m = ID
+        p.limb(path, 6)
+    }
+    p.grain = 0.05
+}
+
+/// Dry leaves blown about the floor, and palm fronds laid round the nests to sleep on.
+priv fn Pen.litter(mut p: Pen) {
+    let r = sim.Rng.new(5)
+    let hues: [u32; 6] = [0xa8763a, 0x8a5a2c, 0xc09448, 0x7a6a34, 0x94703c, 0x6f8a3e]
+    for _i in 0..260u32 {
+        let (x, z) = (r.range(-8.7, 8.7), r.range(-5.7, 5.7))
+        let edge = sim.minf(within(x, z), from_ridge(x, z))
+        // Feet keep the middle clear.
+        if edge < 0.3 || r.f() > 1.15 - edge * 0.42 { continue }
+        p.m = M.at(x, 0.016, z).yaw(r.range(0.0, sim.TAU)).pitch(1.5 - r.range(0.0, 0.18))
+        p.shade(hues[r.pick(6)], r.range(0.7, 1.15), 0.85)
+        p.blade(r.range(0.05, 0.09), r.range(0.10, 0.18), 0.1, 3)
+    }
+    for q in [(-6.6f32, 2.4f32, 1.0f32), (-3.9, 3.8, 0.82), (1.75, 3.9, 0.95)] {
+        for i in 0..15u32 {
+            let a = i.to_f32() * 2.4 + r.range(-0.2, 0.2)
+            let at = M.at(q.0, 0.02 + (i % 4).to_f32() * 0.008, q.1).yaw(a).go(0.0, 0.0, 0.35 * q.2)
+            let hue = if i % 3 == 0 { 0x8f9a48 } else if i % 3 == 1 { 0x708a3e } else { 0xb09a54 }
+            for j in 0..9u32 {
+                let t = (j.to_f32() + 0.5) / 9.0
+                for e in [-1.0f32, 1.0] {
+                    p.m = at.go(0.0, 0.0, t * 0.95 * q.2).yaw(e * 0.75).pitch(1.52)
+                    p.shade(hue, r.range(0.72, 1.05), 0.85)
+                    p.blade(0.05, 0.30 * (1.1 - t), 0.08, 2)
+                }
+            }
+        }
+    }
+    p.m = ID
+}
+
+// ── stage 1: a hut ────────────────────────────────────────────────────────────────────
+
+/// Corners gather dirt and lose light: how bright the floor is this near a wall.
+priv fn nook(x: f32, z: f32) -> f32 { sim.mix(0.48, 1.0, sim.smooth(0.05, 1.3, sim.minf(within(x, z), if z < -2.0 || z > 1.0 { (x - 3.0).abs() } else { 9.0 }))) }
+
+/// Driftwood boards of every width, laid as they were found.
+priv fn Pen.boards(mut p: Pen) {
+    let r = sim.Rng.new(903)
+    p.shade(0x2c2019, 1.0, 1.0)
+    p.slab(-9.0, -0.16, -6.0, 9.0, -0.045, 6.0, 0.001)
+    let z: f32 = -6.0
+    while z < 5.98 {
+        let wide = r.range(0.20, 0.36)
+        if 6.0 - z - wide < 0.16 { wide = 6.0 - z }
+        let x: f32 = -9.0 - r.range(0.0, 1.5)
+        while x < 8.99 {
+            let e = x + r.range(1.5, 3.6)
+            let (a, q) = (sim.maxf(x, -9.0), sim.minf(e, 9.0))
+            x = e
+            if q - a < 0.1 { continue }
+            // Short lengths, so that the corners can be darker than the middle.
+            let hue = DRIFT[r.pick(5)]
+            let k = r.range(0.80, 1.05)
+            let n = ((q - a) / 0.9).ceil().to_i32()
+            let (tilt, top) = (r.range(-0.006, 0.006), r.range(0.007, 0.018))
+            for i in 0..n {
+                let (u, v) = (sim.mix(a, q, i.to_f32() / n.to_f32()), sim.mix(a, q, (i + 1).to_f32() / n.to_f32()))
+                p.shade(hue, k * nook((u + v) * 0.5, z + wide * 0.5), 0.80)
+                p.wooden(9.0, 0.05, 0.24)
+                p.m = ID
+                p.board(u + (if i == 0 { 0.008 } else { 0.0 }), z + 0.008 + tilt, v - (if i == n - 1 { 0.008 } else { 0.0 }), z + wide - 0.008 + tilt, top)
+            }
+            p.paint(0x2c2320, 0.5)
+            for u in [a + 0.08, q - 0.08] { for v in [0.28f32, 0.72] { p.stitch(u - 0.010, z + wide * v - 0.010, u + 0.010, z + wide * v + 0.010, top + 0.003) } }
+        }
+        z += wide
+    }
+    p.m = ID
+}
+
+/// A floorboard: its top and its two long edges, which is all of it that can be seen.
+priv fn Pen.board(mut p: Pen, x0: f32, z0: f32, x1: f32, z1: f32, y: f32) {
+    let b = p.base()
+    for q in [(z0, -0.05f32, -0.9f32), (z0 + 0.014, y, -0.25), (z1 - 0.014, y, 0.25), (z1, -0.05, 0.9)] {
+        p.vert(x0, q.1, q.0, 0.0, 0.6, q.2)
+        p.vert(x1, q.1, q.0, 0.0, 0.6, q.2)
+    }
+    for k in 0..3u32 { p.quad(b + k * 2, b + k * 2 + 1, b + k * 2 + 3, b + k * 2 + 2) }
+}
+
+/// The stove stands on clay with beach stones round it, because the rest of the house would burn.
+priv fn Pen.hearthstone(mut p: Pen) {
+    let r = sim.Rng.new(62)
+    p.m = M.at(-7.95, -0.04, -1.2)
+    p.shade(0x8a6248, 0.8, 0.95)
+    p.stuff = EARTHY
+    p.tube(1.02, 0.98, 0.065, 26)
+    let hues: [u32; 4] = [0x8f8778, 0x6e6a64, 0xa89a82, 0x7d6f60]
+    for i in 0..26u32 {
+        let a = i.to_f32() / 26.0 * sim.TAU
+        let (x, z) = (-7.95 + a.sin() * 1.05, -1.2 + a.cos() * 1.05)
+        if x < -8.75 { continue }
+        p.m = M.at(x, 0.02, z).yaw(a)
+        p.shade(hues[r.pick(4)], r.range(0.75, 1.1), 0.85)
+        p.stuff = EARTHY
+        p.ball(r.range(0.10, 0.14), r.range(0.045, 0.07), r.range(0.075, 0.10), 9, 0.25)
+    }
+    p.m = ID
+}
+
+/// A bent pole between two points in the pen's space.
+priv fn Pen.pole(mut p: Pen, a: (f32, f32, f32), b: (f32, f32, f32), fat: f32, seed: i32) {
+    p.shade(DRIFT[(sim.hash2(seed, 3, 101) * 4.99).to_u64()], 0.72 + sim.hash2(seed, 4, 101) * 0.26, 0.86)
+    let (dx, dy, dz) = (b.0 - a.0, b.1 - a.1, b.2 - a.2)
+    p.wooden(dx.abs(), dy.abs(), dz.abs())
+    p.grain = 0.12
+    let path = [(a.0, a.1, a.2, fat), (0.0f32, 0.0f32, 0.0f32, fat * 0.94), (0.0, 0.0, 0.0, fat * 0.97), (b.0, b.1, b.2, fat * 0.86)]
+    for i in 1..3u64 {
+        let t = i.to_f32() / 3.0
+        path[i] = (a.0 + dx * t + (sim.hash2(seed, i.to_i32(), 102) - 0.5) * fat * 0.6, a.1 + dy * t + (sim.hash2(seed, i.to_i32(), 103) - 0.5) * fat * 0.5, a.2 + dz * t + (sim.hash2(seed, i.to_i32(), 104) - 0.5) * fat * 0.6, path[i].3)
+    }
+    p.limb(path, 8)
+    p.grain = 0.05
+    p.stuff = 0
+}
+
+/// Rope round a joint.
+priv fn Pen.lash(mut p: Pen, at: M, y: f32, fat: f32) {
+    p.shade(0xc8b184, 0.85, 0.97)
+    for i in 0..3u32 {
+        p.m = at.go(0.0, y + i.to_f32() * 0.032, 0.0).roll(if i % 2 == 0 { 0.06 } else { -0.05 })
+        p.lathe([(fat, 0.0), (fat + 0.016, 0.014), (fat, 0.028)], 9)
+    }
+}
+
+/// One stretch of wall: poles, and between them woven palm or upright boards.
+priv fn Pen.screen(mut p: Pen, b: sim.Building, s: sim.Span, no: i32) {
+    let along = s.x1 != s.x0
+    let len = if along { s.x1 - s.x0 } else { s.z1 - s.z0 }
+    let at = M.at(s.x0, 0.0, s.z0)
+    if !along { at = at.yaw(-1.5707964) }
+    let outer = if along { true } else { s.x0 == b.x0 || s.x0 == b.x1 }
+    let n = (len / 1.55).ceil().to_i32()
+    for i in 0..=n {
+        let x = len * i.to_f32() / n.to_f32()
+        let seed = no * 40 + i
+        let fat = 0.085 + sim.hash2(seed, 1, 105) * 0.03
+        let top = CUT + 0.02 + sim.hash2(seed, 2, 105) * 0.11
+        // A pole at a corner would only be inside the corner's own.
+        if !(outer && (i == 0 || i == n)) {
+            p.m = at.go(x, 0.0, 0.0)
+            p.pole((0.0, -0.05, 0.0), ((sim.hash2(seed, 3, 105) - 0.5) * 0.06, top, 0.0), fat, seed)
+            p.shade(0xc9ab7c, 0.9, 0.9)
+            p.m = at.go(x + (sim.hash2(seed, 3, 105) - 0.5) * 0.06, top - 0.004, 0.0)
+            p.tube(fat * 0.86, fat * 0.8, 0.012, 8)
+            p.lash(at.go(x, 0.0, 0.0), CUT - 0.20, fat + 0.004)
+        }
+        if i < n {
+            let next = len * (i + 1).to_f32() / n.to_f32()
+            if sim.hash2(seed, 5, 105) < 0.62 { p.woven(at, if along { 1.0 } else { -1.0 }, x + 0.05, next - 0.05, 0.05, CUT - 0.08, seed) } else { p.uprights(at, x + 0.06, next - 0.06, seed) }
+        }
+    }
+    p.m = at
+    p.pole((0.0, 0.07, 0.0), (len, 0.07, 0.0), 0.085, no * 7 + 900)
+    p.pole((0.0, CUT - 0.05, 0.0), (len, CUT - 0.05, 0.0), 0.07, no * 7 + 901)
+    p.m = ID
+}
+
+/// Palm leaf plaited over and under, in strips as wide as a hand. Each square is bent once, dark where it dives under its neighbour. Only on the side the camera sees: `face` is 1 for the pen's +z.
+priv fn Pen.woven(mut p: Pen, at: M, face: f32, x0: f32, x1: f32, y0: f32, y1: f32, seed: i32) {
+    let nx = ((x1 - x0) / 0.145).round().to_i32()
+    let ny = ((y1 - y0) / 0.145).round().to_i32()
+    let (sx, sy) = ((x1 - x0) / nx.to_f32(), (y1 - y0) / ny.to_f32())
+    p.m = at
+    for j in 0..ny {
+        for i in 0..nx {
+            let over = (i + j) % 2 == 0
+            // A strip keeps its colour all the way across.
+            let h = if over { sim.hash2(j, seed, 111) } else { sim.hash2(i, seed, 112) }
+            p.shade(STRAW[(h * 4.99).to_u64()], (0.66 + h * 0.2) * sim.mix(0.70, 1.0, (j.to_f32() + 1.0) / ny.to_f32()), 0.9)
+            let (r, g, bl) = (p.r, p.g, p.b)
+            let (a, y) = (x0 + i.to_f32() * sx, y0 + j.to_f32() * sy)
+            let base = p.base()
+            // Two halves, bulging in the middle.
+            for e in 0..3u32 {
+                let t = e.to_f32() * 0.5
+                let k: f32 = if e == 1 { 1.12 } else { 0.50 }
+                p.r = r * k
+                p.g = g * k
+                p.b = bl * k
+                let out = face * (if e == 1 { 0.045 } else { 0.022 })
+                let lean = (t - 0.5) * 1.1
+                if over { p.vert(a + t * sx, y + 0.006, out, lean, 0.0, face); p.vert(a + t * sx, y + sy - 0.006, out, lean, 0.0, face) }
+                else { p.vert(a + 0.006, y + t * sy, out, 0.0, lean, face); p.vert(a + sx - 0.006, y + t * sy, out, 0.0, lean, face) }
+            }
+            p.quad(base, base + 1, base + 3, base + 2)
+            p.quad(base + 2, base + 3, base + 5, base + 4)
+        }
+    }
+    p.shade(0x3a2a1c, 1.0, 1.0)
+    p.slab(x0, y0, -0.012, x1, y1, 0.012, 0.002)
+}
+
+priv fn Pen.uprights(mut p: Pen, at: M, x0: f32, x1: f32, seed: i32) {
+    let x = x0
+    let i: i32 = 0
+    while x < x1 - 0.03 {
+        let h = sim.hash2(i, seed, 113)
+        let e = sim.minf(x + 0.11 + h * 0.12, x1)
+        p.shade(DRIFT[(sim.hash2(i, seed, 114) * 4.99).to_u64()], 0.66 + h * 0.3, 0.88)
+        p.m = at.go((x + e) * 0.5, 0.0, (h - 0.5) * 0.03).roll((sim.hash2(i, seed, 115) - 0.5) * 0.03)
+        p.wooden(0.1, 1.0, 0.05)
+        p.box(e - x - 0.012, CUT - 0.07 + (h - 0.5) * 0.10, 0.07, 0.02)
+        x = e
+        i += 1
+    }
+    p.stuff = 0
+}
+
+priv fn Pen.corners(mut p: Pen, b: sim.Building) {
+    for q in [(b.x0, b.z0, 1i32), (b.x1, b.z0, 2), (b.x0, b.z1, 3), (b.x1, b.z1, 4)] {
+        let at = M.at(q.0, 0.0, q.1)
+        p.m = at
+        p.pole((0.0, -0.05, 0.0), (0.02, CUT + 0.16, 0.0), 0.15, 700 + q.2)
+        p.shade(0xc9ab7c, 0.9, 0.9)
+        p.m = at.go(0.02, CUT + 0.155, 0.0)
+        p.tube(0.13, 0.12, 0.012, 10)
+        p.lash(at, CUT - 0.24, 0.155)
+    }
+    p.m = ID
+}
+
+/// The foot of the thatch, all the way round, and the stumps of the rafters. The rest of the roof is lifted off, as it is on every house a dodo stands in.
+priv fn Pen.eaves(mut p: Pen, b: sim.Building) {
+    let r = sim.Rng.new(311)
+    // Each side: a corner, which way it runs, how long it is, and the turn that puts the outside at +z.
+    for side in [(b.x0, b.z1, 0.0f32, 18.0f32, true), (b.x1, b.z1, 1.5707964, 12.0, true), (b.x1, b.z0, 3.1415927, 18.0, false), (b.x0, b.z0, 4.712389, 12.0, false)] {
+        let at = M.at(side.0, 0.0, side.1).yaw(side.2)
+        for tier in 0..4i32 {
+            let from = 0.84 - tier.to_f32() * 0.27
+            let x = 0.0 - from - 0.42
+            while x < side.3 + from + 0.42 {
+                let wide = r.range(0.030, 0.062)
+                // Down and out from the top of the wall, mitred at the corners.
+                let past = sim.maxf(0.0 - x, x - side.3)
+                if past > from + 0.24 { x += wide; continue }
+                // One reed is one flat piece: there are thousands.
+                p.m = at.go(x, CUT + 0.09 - from * 0.60 + r.range(0.0, 0.03), from).yaw(r.range(-0.10, 0.10)).pitch(0.54 + r.range(-0.07, 0.07))
+                // Bundles share a shade, and the lower rows are the weathered ones.
+                let h = sim.hash2((x * 3.2).floor().to_i32(), tier, 121)
+                p.shade(STRAW[(h * 4.99).to_u64()], r.range(0.50, 0.86) * (0.70 + tier.to_f32() * 0.10), 0.96)
+                p.wooden(0.1, 0.03, 0.5)
+                let b0 = p.base()
+                let hang = r.range(0.30, 0.44)
+                p.vert(0.0, 0.0, -0.04, -0.3, 0.95, 0.0)
+                p.vert(wide + 0.012, 0.0, -0.04, 0.3, 0.95, 0.0)
+                p.vert(wide + 0.012, 0.0, hang, 0.3, 0.95, 0.0)
+                p.vert(0.0, 0.0, hang, -0.3, 0.95, 0.0)
+                p.quad(b0, b0 + 1, b0 + 2, b0 + 3)
+                x += wide
+            }
+        }
+        // A ridge of bound straw where the thatch was cut.
+        let x: f32 = 0.0
+        while x < side.3 {
+            let e = sim.minf(x + r.range(0.45, 0.7), side.3)
+            p.m = at
+            p.shade(STRAW[r.pick(5)], r.range(0.7, 0.95), 0.96)
+            p.limb([(x, CUT + 0.05, 0.07, 0.05), (sim.mix(x, e, 0.5), CUT + 0.07, 0.07, 0.075), (e, CUT + 0.05, 0.07, 0.05)], 7)
+            x = e
+        }
+        // Rafters, sawn short. Only at the back, where they hide nothing.
+        if side.4 { continue }
+        let n = (side.3 / 1.55).ceil().to_i32()
+        for i in 1..n {
+            let u = side.3 * i.to_f32() / n.to_f32()
+            let seed = 500 + i + side.3.to_i32() * 3
+            let (inward, rise): (f32, f32) = (0.52, 0.36)
+            p.m = at
+            p.pole((u, CUT - 0.24, 0.40), (u, CUT + 0.06 + rise, 0.0 - inward), 0.055, seed)
+            p.shade(0xd2b384, 0.95, 0.9)
+            p.m = at.go(u, CUT + 0.06 + rise, 0.0 - inward).pitch(-1.0)
+            p.tube(0.05, 0.046, 0.012, 8)
+        }
+    }
+    p.m = ID
+}
+
+// ── rugs ─────────────────────────────────────────────────────────────────────────────
+
+/// One flat stitch of a rug, a rectangle in the pen's space.
+priv fn Pen.stitch(mut p: Pen, x0: f32, z0: f32, x1: f32, z1: f32, y: f32) {
+    let a = p.base()
+    p.vert(x0, y, z0, 0.0, 1.0, 0.0)
+    p.vert(x1, y, z0, 0.0, 1.0, 0.0)
+    p.vert(x1, y, z1, 0.0, 1.0, 0.0)
+    p.vert(x0, y, z1, 0.0, 1.0, 0.0)
+    p.quad(a, a + 1, a + 2, a + 3)
+}
+
+/// A woven rug `n` stitches by `m`, seven centimetres each, with a border, rows of diamonds and a fringe at both ends.
+priv fn Pen.kilim(mut p: Pen, at: M, n: i32, m: i32, ground: u32, second: u32, seed: i32) {
+    let s: f32 = 0.07
+    let (hx, hz) = (n.to_f32() * s * 0.5, m.to_f32() * s * 0.5)
+    p.m = at
+    p.shade(ground, 0.6, 1.0)
+    p.slab(0.0 - hx, -0.03, 0.0 - hz, hx, 0.024, hz, 0.004)
+    let cream: u32 = 0xdcc79c
+    let gold: u32 = 0xc08a3a
+    for j in 0..m {
+        for i in 0..n {
+            let edge = least(least(i, n - 1 - i), least(j, m - 1 - j))
+            // Diamonds, a repeat of twelve along and across, counted from the middle.
+            let u = ((i * 2 - n + 1).abs() / 2 + 6) % 12 - 6
+            let v = ((j * 2 - m + 1).abs() / 2 + 6) % 12 - 6
+            let d = u.abs() + v.abs()
+            let c = if edge == 0 { second } else if edge == 1 { if (i + j) % 4 < 2 { cream } else { ground } } else if edge == 2 { second } else if d == 0 { gold } else if d < 3 { second } else if d == 3 { cream } else if d == 6 { gold } else { ground }
+            p.shade(c, 0.88 + sim.hash2(i, j + seed, 71) * 0.22, 0.98)
+            p.stuff = WOVEN
+            p.stitch(i.to_f32() * s - hx, j.to_f32() * s - hz, (i + 1).to_f32() * s - hx, (j + 1).to_f32() * s - hz, 0.026)
+        }
+    }
+    for j in 0..m {
+        for e in [-1.0f32, 1.0] {
+            let z = (j.to_f32() + 0.5) * s - hz
+            let skew = (sim.hash2(j, seed, 72) - 0.5) * 0.05
+            p.shade(cream, 0.75 + sim.hash2(j, seed, 73) * 0.25, 0.98)
+            p.m = at.go(e * (hx + 0.06), 0.0, z + skew)
+            p.slab(-0.07, 0.0, -0.014, 0.07, 0.018, 0.014, 0.004)
+        }
+    }
+    p.m = ID
+}
+
+/// A round mat of plaited palm leaf, sewn in a spiral.
+priv fn Pen.palm_mat(mut p: Pen, x: f32, z: f32, rings: u32) {
+    let hues: [u32; 3] = [0xc7a566, 0xb08c50, 0xd4b97e]
+    for q in 0..rings {
+        let r0 = q.to_f32() * 0.085
+        let n = 6 + q * 6
+        for i in 0..n {
+            let (a, e) = (i.to_f32() / n.to_f32() * sim.TAU, (i + 1).to_f32() / n.to_f32() * sim.TAU)
+            let h = sim.hash2(i.to_i32(), q.to_i32(), 74)
+            p.shade(if q + 2 == rings { 0x8f3f30 } else if q % 5 == 3 { 0x7a5a34 } else { hues[(i % 3).to_u64()] }, 0.84 + h * 0.26, 0.96)
+            p.stuff = WOVEN
+            p.m = M.at(x, 0.0, z)
+            let b = p.base()
+            let r1 = r0 + 0.08
+            p.vert(a.cos() * r0, 0.024, a.sin() * r0, 0.0, 1.0, 0.0)
+            p.vert(a.cos() * r1, 0.020, a.sin() * r1, a.cos() * 0.5, 0.86, a.sin() * 0.5)
+            p.vert(e.cos() * r1, 0.020, e.sin() * r1, e.cos() * 0.5, 0.86, e.sin() * 0.5)
+            p.vert(e.cos() * r0, 0.024, e.sin() * r0, 0.0, 1.0, 0.0)
+            p.quad(b, b + 1, b + 2, b + 3)
+        }
+    }
+    p.m = M.at(x, 0.0, z)
+    p.shade(0x6d5130, 0.8, 1.0)
+    p.tube(rings.to_f32() * 0.085 - 0.01, rings.to_f32() * 0.085 - 0.02, 0.018, 28)
+    p.m = ID
+}
+
+// ── stage 2, and what every stage has ────────────────────────────────────────────────
+
+/// Glass floats and shells on a line along the back wall.
+priv fn Pen.floats(mut p: Pen) {
+    let hues: [u32; 4] = [0x4f9a94, 0x7fb08a, 0xc07a3c, 0x4a7f9e]
+    for run in [(-9.0f32, 6.0f32), (3.2, 5.6)] {
+        for i in 0..13u32 {
+            let t = i.to_f32() / 12.0
+            let (x, y) = (run.0 + 0.3 + t * (run.1 - 0.6), CUT + 0.02 - 0.34 * (1.0 - (t * 2.0 - 1.0) * (t * 2.0 - 1.0)))
+            p.m = M.at(x, y, -5.82)
+            if i % 2 == 0 { p.shade(hues[(i / 2 % 4).to_u64()], 1.0, 0.12); p.ball(0.062, 0.062, 0.062, 10, 0.0) }
+            else { p.shade(0xf0dcc0, 0.95, 0.5); p.m = p.m.pitch(0.4); p.ball(0.05, 0.045, 0.022, 8, 0.0) }
+            if i < 12 {
+                let v = (i + 1).to_f32() / 12.0
+                p.m = ID
+                p.shade(0xc8b184, 0.8, 0.97)
+                p.limb([(x, y, -5.82, 0.008), (run.0 + 0.3 + v * (run.1 - 0.6), CUT + 0.02 - 0.34 * (1.0 - (v * 2.0 - 1.0) * (v * 2.0 - 1.0)), -5.82, 0.008)], 4)
+            }
+        }
+    }
+    p.m = ID
+}
+
+/// Lanterns on crooked sticks. Every light in the Nest comes from something you can see.
+priv fn Pen.lanterns(mut p: Pen) {
+    for i in 0..LANTERNS.len() {
+        let q = LANTERNS[i]
+        let k = M.at(q.0, 0.0, q.1).yaw(q.3.atan2(q.4))
+        p.m = k
+        p.shade(0x7a5a3e, 0.9, 0.9)
+        p.limb([(0.05, -0.1, -0.05, 0.045), (-0.03, q.2 * 0.5, 0.0, 0.04), (0.02, q.2 + 0.22, -0.03, 0.034), (0.0, q.2 + 0.38, 0.12, 0.03), (0.0, q.2 + 0.36, 0.30, 0.024)], 7)
+        p.lantern(k, 0.0, q.2, 0.30)
+    }
+    p.m = ID
+}
+
+/// One dodo's foot, pressed into the floor in mud: three broad toes, a heel and a spur. `k` runs from 1, fresh off the island, to 0, nearly walked off.
+priv fn Pen.footprint(mut p: Pen, x: f32, z: f32, yaw: f32, k: f32, mud: u32, seed: i32) {
+    let at = M.at(x, 0.021, z).yaw(yaw).size(1.25)
+    let r = sim.Rng.new(seed.to_u64() + 5)
+    p.shade(mud, 1.0 + (1.0 - k) * 0.75, 0.42 + (1.0 - k) * 0.4)
+    p.m = at.grow(1.0, 0.12, 1.0)
+    // The heel goes first as the mud wears off, then the spur, and the toes last.
+    if k > 0.22 { p.ball(0.068 * (0.75 + 0.25 * k), 0.06, 0.075, 10, 0.12) }
+    for i in 0..3i32 {
+        let a = (i - 1).to_f32() * 0.56
+        let from: f32 = if k > 0.4 { 0.04 } else { 0.09 }
+        let long = 0.215 + (if i == 1 { 0.045 } else { 0.0 }) + r.range(-0.01, 0.01)
+        let fat = 0.031 * (0.75 + 0.25 * k)
+        p.m = at.yaw(a).grow(1.0, 0.12, 1.0)
+        // A blunt toe, and the prick of a claw beyond it.
+        p.limb([(0.0, 0.0, from, fat * 0.8), (0.0, 0.0, long * 0.55, fat * 0.92), (0.0, 0.0, long - 0.035, fat * 1.12), (0.0, 0.0, long - 0.008, fat * 0.85), (0.0, 0.0, long, 0.004)], 8)
+        if k > 0.35 { p.m = at.yaw(a).go(0.0, 0.0, long + 0.028).grow(1.0, 0.12, 1.0); p.ball(0.010, 0.04, 0.019, 6, 0.0) }
+    }
+    if k > 0.5 { p.m = at.yaw(sim.PI).go(0.0, 0.0, 0.115).grow(1.0, 0.12, 1.0); p.ball(0.022, 0.05, 0.034, 7, 0.0) }
+    // Crumbs of it.
+    for _i in 0..(k * 4.0).to_i32() {
+        p.m = at.go(r.range(-0.2, 0.2), 0.0, r.range(-0.2, 0.25)).grow(1.0, 0.3, 1.0)
+        p.ball(r.range(0.008, 0.02), 0.014, r.range(0.008, 0.02), 5, 0.0)
+    }
+}
+
+/// Feet left and right along a bent path of points, muddiest at the start.
+priv fn Pen.trail(mut p: Pen, path: [sim.P2], fresh: f32, mud: u32, seed: i32) {
+    let total: f32 = 0.0
+    for i in 1..path.len() { total += sim.dist(path[i - 1].x, path[i - 1].z, path[i].x, path[i].z) }
+    let (gone, next): (f32, f32) = (0.0, 0.0)
+    let step: i32 = 0
+    for i in 1..path.len() {
+        let (a, b) = (path[i - 1], path[i])
+        let d = sim.dist(a.x, a.z, b.x, b.z)
+        let yaw = sim.yaw_of(b.x - a.x, b.z - a.z)
+        while next <= gone + d {
+            let t = (next - gone) / d
+            let side: f32 = if step % 2 == 0 { 0.15 } else { -0.15 }
+            let k = sim.sat(fresh * (1.0 - next / total * 0.92))
+            // Toes a little in, as a dodo walks.
+            p.footprint(sim.mix(a.x, b.x, t) + yaw.cos() * side, sim.mix(a.z, b.z, t) - yaw.sin() * side, yaw - side * 0.9 + (sim.hash2(step, seed, 81) - 0.5) * 0.2, k, mud, seed * 40 + step)
+            next += 0.40 + sim.hash2(step, seed, 82) * 0.05
+            step += 1
+        }
+        gone += d
+    }
+    p.m = ID
+}
+
+/// Up the hatch and off to the stove to warm up; and, another day, straight to the trader.
+priv fn Pen.prints(mut p: Pen, mud: u32) {
+    p.trail([sim.p2(-0.75, 3.72), sim.p2(-1.1, 3.1), sim.p2(-2.2, 2.35), sim.p2(-3.6, 2.0), sim.p2(-4.5, 1.2), sim.p2(-5.4, 0.1), sim.p2(-6.6, -0.8)], 1.0, mud, 1)
+    p.trail([sim.p2(-0.2, 3.7), sim.p2(0.25, 3.0), sim.p2(1.0, 1.5), sim.p2(2.2, 0.1), sim.p2(3.6, -0.7)], 0.8, mud, 2)
+    // Whoever it was stopped to shake.
+    for i in 0..5i32 { p.footprint(-0.95 + sim.hash2(i, 3, 83) * 0.9, 3.35 + sim.hash2(i, 4, 83) * 0.4, sim.hash2(i, 5, 83) * 2.4 - 1.2 + sim.PI, 0.85, mud, 200 + i) }
+    p.m = ID
+}

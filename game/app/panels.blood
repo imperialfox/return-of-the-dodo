@@ -36,6 +36,7 @@ pub fn App.panels(mut a: App) {
         .Proofs => a.proofs_panel()
         .Sight => a.sight_panel()
         .About => a.about_panel()
+        .Glass => a.glass_panel()
         .Shift => a.shift_panel()
         _ => {}
     }
@@ -237,7 +238,7 @@ priv fn App.acts(a: App, it: sim.Item) -> f32 {
     let kind = a.sim.defs[it.id.to_u64()].kind
     let raid = a.sim.phase == .Raid
     let n: f32 = 1.0
-    if raid && a.sel.area == .Pack && kind == .Med { n += 1.0 }
+    if raid && a.sel.area == .Pack && (kind == .Med || kind == .Food || kind == .Pot) { n += 1.0 }
     if raid && a.sel.area != .Cache { n += 1.0 }
     if kind == .Fit { n += 1.0 }
     if it.n > 1 && a.sel.area != .Cache { n += 1.0 }
@@ -292,6 +293,7 @@ priv fn App.detail(mut a: App, b: Box) {
     if a.ui.button(30, rect(bx, by, bw, bh), label, GOLD, true) { a.tell(sim.order(.Quick, area, at)); return }
     bx -= bw + 8.0
     if raid && area == .Pack && (kind == .Med || kind == .Food) { if a.ui.button(31, rect(bx, by, bw, bh), if kind == .Food { a.sim.food_word(it.id) } else { "Use" }, LEAF, true) { a.tell(sim.Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); return }; bx -= bw + 8.0 }
+    if raid && area == .Pack && kind == .Pot { if a.ui.button(3510, rect(bx, by, bw, bh), "Lay", LEAF, sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0) { a.tell(sim.Order { deed: .Lay, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); a.close(); return }; bx -= bw + 8.0 }
     if raid && area != .Cache { if a.firm(32, rect(bx, by, bw, bh), if a.dear(it, false) { "Hold to drop" } else { "Drop" }, INK2, true, a.dear(it, false), "drop it") { a.tell(sim.order(.Drop, area, at)); return }; bx -= bw + 8.0 }
     if kind == .Fit { if a.ui.button(34, rect(bx, by, bw, bh), "Fit", LEAF, true) { a.tell(sim.order(.Fit, area, at)); return } }
     if it.n > 1 && area != .Cache { if a.ui.button(33, rect(bx, by, bw, bh), "Split", INK2, true) { a.tell(sim.order(.Split, area, at)) } }
@@ -640,6 +642,13 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
         a.ui.sym(16.0, x, y, S_EXIT, LEAF, 1.0)
     }
+    // What an engine opens is no use without knowing where the engine is.
+    for q in w.engines {
+        let (x, y) = sheet.at(q.x, q.z)
+        a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
+        a.ui.sym(15.0, x, y, S_RELOAD, if a.sim.phase == .Raid && a.sim.steam < 900.0 { LEAF } else { GOLD }, 1.0)
+        a.ui.label(HEAD, if small { 10.5 } else { 13.0 }, x, y + 19.0, "Engine", GOLD, 1.0, .Mid)
+    }
     // A press puts a mark there. A controller has no pointer, so it marks where the dodo is.
     if a.sim.phase == .Raid && !a.watching() {
         let h = a.ui.spot(3401, m)
@@ -671,10 +680,10 @@ priv fn App.map_of(mut a: App, w: sim.World) {
     let y = b.y + (if live && small { 22.0 } else { 10.0 })
     if live {
         let tall: f32 = 14.0
-        for k in 0..3u64 { let (_n, t) = place.ways[k]; tall += 20.0 + a.ui.para_tall(BODY, size, ww, t) + gap }
+        for k in 0..w.exits.len() { let (_n, t) = place.ways[k]; tall += 20.0 + a.ui.para_tall(BODY, size, ww, t) + gap }
         a.ui.pane(rect(x - 12.0, y - 10.0, ww + 24.0, tall), LESSER)
     }
-    for k in 0..3u64 {
+    for k in 0..w.exits.len() {
         let (n, t) = place.ways[k]
         a.ui.sym(17.0, x + 8.0, y + 6.0, S_EXIT, LEAF, 1.0)
         a.ui.text(HEAD, 17.0, x + 22.0, y + 6.0, n, CREAM, 1.0, .Left)

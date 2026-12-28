@@ -32,7 +32,7 @@ In the north-east, and the hardest place up here. An auditor walks outside, cler
 ## The Sawmill
 <!-- also: saw timber logs wood west lumber -->
 
-In the west, with a yard open to the south. A strongbox, and up to five of the staff. The Bunkhouse, just south of it, has beds, small finds and sometimes two clerks.
+In the west, with a yard open to the south. A strongbox, and up to five of the staff. The engine beside it fills [the timber flume](highlands.md). The Bunkhouse, just south of it, has beds, small finds and sometimes two clerks.
 
 ## The Tea House
 <!-- also: tea drying shed east plantation -->
@@ -47,7 +47,7 @@ In the north-west, where the Company took its measurements. A strongbox in what 
 ## Leaving the highlands
 <!-- also: exit highlands -->
 
-Three ways, all marked on the map: the log hoist costs noise, the goat track costs weight and the tea porter costs money.
+Four ways, all marked on the map: the log hoist costs noise, the goat track costs weight, the tea porter costs money and the timber flume wants its engine started first.
 
 ## The log hoist
 <!-- also: bell lift crane hoist -->
@@ -63,5 +63,10 @@ On the eastern edge. Free and quiet, but only if you carry half your limit or le
 <!-- also: pay money basket porter darjeeling -->
 
 In the far north, between the lake and the Signal Station. Pay 150 rupees from your purse and ride in the basket, 4 seconds later. It takes any load.
+
+## The timber flume
+<!-- also: flume slide log ride engine sawmill fourth way generator -->
+
+In the south, where the river leaves the plateau. It is a wooden trough, and dry until somebody starts the engine beside the Sawmill. Everyone within 60 metres of the engine hears it, and the flume is full 14 seconds later. From then on it runs for the rest of the trip and asks for nothing: any load, no money. Stand by it for 4 seconds. It goes one way.
 
 See also: [Places](places.md), [Ways out](ways-out.md), [Errands](errands.md)

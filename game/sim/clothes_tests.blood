@@ -1,0 +1,67 @@
+namespace sim
+
+test "an outfit is bought once, goes on at once, and can be changed for free" {
+    let s = Sim.new(3)
+    s.pro.cash = OUTFITS[O_JERSEY.to_u64()].cash + 5
+    assert s.pro.dressed() == O_NONE
+    assert !s.wear_outfit(O_JERSEY)
+    assert s.buy_outfit(O_JERSEY)
+    assert s.pro.cash == 5 && s.pro.dressed() == O_JERSEY
+    assert !s.buy_outfit(O_JERSEY) && s.pro.cash == 5
+    assert !s.buy_outfit(O_SHIRT) && s.pro.dressed() == O_JERSEY
+    assert s.wear_outfit(O_NONE) && s.pro.dressed() == O_NONE
+    assert s.wear_outfit(O_JERSEY) && s.pro.cash == 5
+    assert !s.wear_outfit(99) && !s.buy_outfit(99) && s.pro.dressed() == O_JERSEY
+}
+
+test "an earned outfit is not for sale, and comes with its proof" {
+    let s = Sim.new(3)
+    s.pro.cash = 9000
+    assert !s.buy_outfit(O_GOVERNOR) && !s.wear_outfit(O_GOVERNOR) && s.pro.cash == 9000
+    s.notes.clear()
+    s.prove(OUTFITS[O_GOVERNOR.to_u64()].proof.to_u32())
+    let told = false
+    for n in s.notes { if n.contains(OUTFITS[O_GOVERNOR.to_u64()].name) { told = true } }
+    assert told
+    assert s.wear_outfit(O_GOVERNOR) && s.pro.dressed() == O_GOVERNOR && s.pro.cash == 9000
+}
+
+test "every outfit is either sold or earned, by a proof of its own" {
+    for i in 1..OUTFITS.len() {
+        let o = OUTFITS[i]
+        assert (o.cash > 0) != (o.proof >= 0)
+        if o.proof >= 0 { assert o.proof.to_u64() < PROOFS.len() && outfit_for(o.proof.to_u32()) == i.to_u32() }
+    }
+}
+
+test "clothes change nothing but the look" {
+    let a = Sim.new(3)
+    let b = Sim.new(3)
+    b.pro.clothes = 1u32 << (8 + O_OILSKIN) | O_OILSKIN
+    a.deploy(5)
+    b.deploy(5)
+    for _i in 0..400u64 { a.tick(idle_intent()); b.tick(idle_intent()) }
+    b.pro.clothes = 0
+    assert a.save_text() == b.save_text()
+}
+
+test "clothes are kept, and stay on through a lost trip" {
+    let s = Sim.new(3)
+    s.pro.cash = 5000
+    assert s.buy_outfit(O_TWEED) && s.buy_outfit(O_SHIRT)
+    let q = Sim.new(1)
+    q.load_text(s.save_text())?
+    assert q.pro.clothes == s.pro.clothes && q.pro.dressed() == O_SHIRT && q.pro.owns_outfit(O_TWEED)
+    q.deploy(5)
+    assert !q.wear_outfit(O_TWEED) && !q.buy_outfit(O_JERSEY)
+    q.me.hp = 0.0
+    q.die("Moths")
+    assert q.pro.dressed() == O_SHIRT && q.pro.owns_outfit(O_TWEED)
+}
+
+test "a number for clothes that the game cannot have written is refused" {
+    assert sound_clothes(0) && sound_clothes(1u32 << (8 + O_TWEED) | O_TWEED)
+    assert !sound_clothes(200) && !sound_clothes(1u32 << 30)
+    assert before_clothes("{\"lent\":0,\"aside\":[]}") == "{\"lent\":0,\"clothes\":0,\"aside\":[]}"
+    assert before_clothes("{\"clothes\":7,\"aside\":[]}") == "{\"clothes\":7,\"aside\":[]}"
+}

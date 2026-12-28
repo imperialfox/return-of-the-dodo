@@ -43,6 +43,7 @@ pub enum Ev {
     Shot, Dry, Impact, HitMob, Crit, Kill, Hurt, Step, Dodge, Reload, Loaded, Peck, PeckHit, Notice, Alert, Lost,
     Snort, Crash, Open, Reveal, Take, Equip, Heal, Healed, Bell, Boat, Extract, Death, Thunder, Coin, Deny, Quest,
     Build, Rustle, Swap, Drop, Laser, Toss, Blast, Smash, Sneeze, Panic, Rocket, Swing, Whack, Mark,
+    Lit, Lay, Twang, Engine,
 }
 
 /// Something that just happened, for sound and effects. `a` and `b` depend on `kind`, `who` is the dodo it concerns.
@@ -241,7 +242,7 @@ pub struct Cache {
 }
 
 @derive(Copy, Eq, std.Json)
-pub enum Focus { None, Cache, Bell, Pay, Station, Door, Friend }
+pub enum Focus { None, Cache, Bell, Pay, Station, Door, Friend, Trap, Works }
 
 @derive(Copy, Eq, std.Json)
 pub enum Phase { Base, Raid, Won, Lost }
@@ -288,6 +289,10 @@ pub struct Sim {
     pub visited: Vec<bool>
     /// One bit per door that stands open.
     pub doors: u32
+    /// One bit per powder barrel that has gone off; ropes laid across the way; and seconds until the engine has steam, see works.blood.
+    pub kegs: u32
+    pub traps: Vec<Trap>
+    pub steam: f32
     pub last_zone: i32
     /// Set when progress worth saving has happened.
     pub dirty: bool
@@ -334,6 +339,8 @@ pub struct Sim {
     pub down: f32
     /// How long this dodo has been helping another up, and whom.
     pub lift: f32
+    /// Seconds until a charge can stun this dodo again. Above `STUN_REST` it is stunned now. See `Sim.knock`.
+    pub stun: f32
     pub lift_who: u64
     pub host_level: u32
     pub host_raids: u32

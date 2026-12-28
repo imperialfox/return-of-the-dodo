@@ -428,3 +428,61 @@ priv fn check_raids(base: u64) {
     dbg((won, lost, hits))
     assert won + lost == 6
 }
+
+/// A dodo in the open with a bailiff already running at it. Answers how it stood a moment after.
+priv fn rammed(seed: u64, dodge: bool) -> Sim {
+    let s = quiet(-10.0, 33.0)
+    s.rng = Rng.new(seed)
+    s.me.hp = 1000.0
+    s.add_mob(BOAR, -10.0, 34.6, -10.0, 34.6, 0.0, 0)
+    s.turn_mood(0, .Charge)
+    s.mobs[0].gx = 0.0
+    s.mobs[0].gz = -1.0
+    if dodge { s.me.dodge = DODGE }
+    for _i in 0..12u32 { s.tick(idle_intent()); if s.stunned() { break } }
+    s.mobs.clear()
+    move s
+}
+
+test "a charge that lands sometimes stuns, for a moment, and not again at once" {
+    let hit: u32 = 0
+    let stuns: u32 = 0
+    for seed in 1..101u64 {
+        let s = rammed(seed, false)
+        if s.me.hp < 1000.0 { hit += 1 }
+        if s.stunned() { stuns += 1 }
+        assert !rammed(seed, true).stunned()
+    }
+    assert hit == 100 && stuns > 25 && stuns < 55
+
+    let seed: u64 = 1
+    let s = rammed(seed, false)
+    while !s.stunned() { seed += 1; s = rammed(seed, false) }
+    // The blow still throws it back, but its own feet do nothing, and no dodge starts.
+    let w = idle_intent()
+    w.mx = 1.0
+    w.dodge = true
+    let n: u32 = 0
+    let x = s.me.x
+    while s.stunned() { s.tick(w); n += 1; assert s.me.dodge <= 0.0 }
+    assert n >= 24 && n <= 30 && (s.me.x - x).abs() < 0.05
+    w.dodge = false
+    for _i in 0..30u32 { s.tick(w) }
+    assert s.me.x - x > 0.5
+    // Six seconds of peace, whoever else is charging.
+    for k in 0..40u32 {
+        if s.stun <= 0.0 { break }
+        s.add_mob(BOAR, s.me.x, s.me.z + 1.0, s.me.x, s.me.z, 0.0, 0)
+        s.turn_mood(0, .Charge)
+        s.mobs[0].gz = -1.0
+        for _i in 0..6u32 { s.tick(idle_intent()); assert !s.stunned() || s.stun <= STUN_REST + STUN && k > 30 }
+        s.mobs.clear()
+        s.me.hp = 1000.0
+    }
+}
+
+test "a recording taken while stunned carries on stunned" {
+    let s = quiet(-10.0, 33.0)
+    s.stun = STUN_REST + 0.3
+    if from_still(s.still_text()) is .Some(q) { assert q.stunned() } else { assert false }
+}

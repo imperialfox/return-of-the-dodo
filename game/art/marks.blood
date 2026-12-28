@@ -1,0 +1,157 @@
+/// Marks that stay where they fell: blood on floors and walls. Flat patches, drawn in one go, and purely for show.
+/// Anything else that has to lie flat on a surface belongs here too: add a number for it, a limit, and a branch in the `marks` shader.
+namespace art
+
+/// A spray thrown out behind whoever was hit, and what gathers under whoever is dead.
+pub const SPRAY: u32 = 0
+pub const POOL: u32 = 1
+/// Where a round went in.
+pub const HOLE: u32 = 2
+
+/// Floats per mark: place and size, the way the surface faces and what it is, which way the mark runs, its seed, how dry it is, how solid, and how soft its edge.
+pub const MARK: u64 = 14
+
+/// How many of each there can be. Past that the oldest fades to make room.
+priv const MOST: [u64; 3] = [90, 40, 120]
+/// Horde mode mops up: seconds until a mark starts to go.
+priv const HORDE_STAY: [f32; 3] = [9.0, 14.0, 20.0]
+priv const FADE: f32 = 3.0
+/// How long a spray is in the air.
+priv const FLIGHT: f32 = 0.16
+
+@derive(Copy)
+pub struct Stain {
+    pub what: u32
+    pub x: f32, pub y: f32, pub z: f32
+    /// Which way the surface faces.
+    pub nx: f32, pub ny: f32, pub nz: f32
+    /// Which way the mark runs, along the surface.
+    pub dx: f32, pub dz: f32
+    /// Half its width now, and what it is spreading to.
+    pub size: f32, pub goal: f32
+    pub seed: f32
+    /// Below 0 it has not landed yet.
+    pub age: f32
+    /// Seconds before it is gone. Out on a trip that is never.
+    pub left: f32
+    /// A mark made out of sight shows once somebody has looked.
+    pub seen: bool
+    /// Holes only: 0 a clean edge to 1 a smudge.
+    pub soft: f32
+}
+
+priv const FOREVER: f32 = 1000000.0
+
+priv fn stay(s: sim.Sim, what: u32) -> f32 { if s.is_horde() { HORDE_STAY[what.to_u64()] + FADE } else { FOREVER } }
+
+/// Put a mark down, and let the oldest of its kind go if there are too many.
+pub fn Scene.mark(mut c: Scene, q: Stain) {
+    let n: u64 = 0
+    let old: i32 = -1
+    for i in 0..c.stains.len() { if c.stains[i].what == q.what && c.stains[i].left > FADE { n += 1; if old < 0 { old = i.to_i32() } } }
+    if n >= MOST[q.what.to_u64()] && old >= 0 { c.stains[old.to_u64()].left = FADE }
+    // Those on their way out count for nothing above, so a storm of them needs a stop of its own.
+    if c.stains.len() < 330 { c.stains.push(q) }
+}
+
+/// A flat patch of floor to lie on: its height, its slope, and how big a mark fits before it hangs over an edge or comes out behind a wall.
+priv fn floor_at(w: sim.World, x: f32, z: f32, want: f32) -> (f32, f32, f32, f32) {
+    let y = w.y(x, z)
+    let size = want
+    for (dx, dz) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+        size = sim.minf(size, sim.maxf(w.ray(x, z, dx, dz, want, sim.LOW, 0.0), 0.12) + 0.1)
+        for _i in 0..4u32 { if (w.y(x + dx * size, z + dz * size) - y).abs() > 0.1 + size * 0.45 { size *= 0.6 } }
+    }
+    (y, (w.y(x + 0.25, z) - w.y(x - 0.25, z)) * 2.0, (w.y(x, z + 0.25) - w.y(x, z - 0.25)) * 2.0, size)
+}
+
+/// The face of a building's wall at the end of a ray, as the way it faces. Anything else is the wrong shape to be painted on.
+priv fn wall_way(w: sim.World, x: f32, z: f32, dx: f32, dz: f32) -> (f32, f32) {
+    for b in w.buildings {
+        let across = x > b.x0 && x < b.x1
+        let along = z > b.z0 && z < b.z1
+        if across && ((z - b.z0).abs() < 0.3 || (z - b.z1).abs() < 0.3) { return (0.0, if dz > 0.0 { -1.0 } else { 1.0 }) }
+        if along && ((x - b.x0).abs() < 0.3 || (x - b.x1).abs() < 0.3) { return (if dx > 0.0 { -1.0 } else { 1.0 }, 0.0) }
+    }
+    (0.0, 0.0)
+}
+
+/// A bullet hole of half-width `size` on an upright face: a wall, a crate, a trunk. `y` is its height in the world, `nx, nz` the way the face points, as a unit.
+pub fn Scene.hole(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, nx: f32, nz: f32, size: f32, soft: f32) {
+    c.mark(Stain { what: HOLE, x, y, z, nx, ny: 0.0, nz, dx: nx, dz: nz, size, goal: size, seed: c.rng.f(), age: 0.0, left: stay(s, HOLE), seen: in_view(s, x + nx * 0.2, z + nz * 0.2), soft })
+}
+
+/// Somebody was hit at `x`, `z` by something going `yaw`, for `dmg`.
+pub fn Scene.bleed(mut c: Scene, s: sim.Sim, x: f32, z: f32, yaw: f32, dmg: f32, seen: bool) {
+    let a = yaw + c.rng.range(-0.35, 0.35)
+    let (dx, dz) = (a.sin(), a.cos())
+    let big = sim.minf(0.26 + dmg * 0.007, 0.62) * c.rng.range(0.85, 1.15)
+    let reach = c.rng.range(0.35, 0.9)
+    let clear = s.world.ray(x, z, dx, dz, 1.7, sim.LOW, 0.0)
+    if clear < 1.6 {
+        let (wx, wz) = (x + dx * clear, z + dz * clear)
+        let (nx, nz) = wall_way(s.world, wx, wz, dx, dz)
+        if nx != 0.0 || nz != 0.0 {
+            c.mark(Stain { what: SPRAY, x: wx, y: s.world.y(x, z) + c.rng.range(0.55, 0.85), z: wz, nx, ny: 0.0, nz, dx, dz, size: big * 0.8, goal: big * 0.8, seed: c.rng.f(), age: 0.0 - FLIGHT * 0.7, left: stay(s, SPRAY), seen, soft: 0.0 })
+        }
+        reach = sim.minf(reach, sim.maxf(clear - 0.3, 0.0))
+    }
+    let (px, pz) = (x + dx * reach, z + dz * reach)
+    // Pellets that land together, and shot after shot into the same spot, make one bigger mark.
+    for i in 0..c.stains.len() {
+        let q = c.stains[i]
+        if q.what == SPRAY && q.ny > 0.5 && q.left > FADE && sim.dist(q.x, q.z, px, pz) < 0.3 {
+            c.stains[i].goal = sim.maxf(q.goal, sim.minf(q.goal + big * 0.16, 0.8))
+            c.stains[i].left = stay(s, SPRAY)
+            c.stains[i].seen = q.seen || seen
+            return
+        }
+    }
+    let (y, sx, sz, size) = floor_at(s.world, px, pz, big)
+    // The sea keeps nothing.
+    if y < 0.05 && s.world.outdoors() { return }
+    let l = (sx * sx + sz * sz + 1.0).sqrt()
+    c.mark(Stain { what: SPRAY, x: px, y, z: pz, nx: 0.0 - sx / l, ny: 1.0 / l, nz: 0.0 - sz / l, dx, dz, size, goal: size, seed: c.rng.f(), age: 0.0 - FLIGHT, left: stay(s, SPRAY), seen, soft: 0.0 })
+}
+
+/// Somebody of this kind lies dead here.
+pub fn Scene.pool(mut c: Scene, s: sim.Sim, x: f32, z: f32, kind: u32, seen: bool) {
+    let want = sim.breed(kind).r * 1.9 * c.rng.range(0.9, 1.15)
+    // Two on top of each other share one.
+    for i in 0..c.stains.len() {
+        let q = c.stains[i]
+        if q.what == POOL && q.left > FADE && sim.dist(q.x, q.z, x, z) < 0.55 {
+            let (_y, _sx, _sz, fits) = floor_at(s.world, q.x, q.z, sim.minf((q.goal * q.goal + want * want * 0.6).sqrt(), 1.6))
+            c.stains[i].goal = sim.maxf(q.goal, fits)
+            c.stains[i].left = stay(s, POOL)
+            c.stains[i].age = sim.minf(q.age, 4.0)
+            c.stains[i].seen = q.seen || seen
+            return
+        }
+    }
+    let (y, sx, sz, goal) = floor_at(s.world, x, z, want)
+    if y < 0.05 && s.world.outdoors() { return }
+    let l = (sx * sx + sz * sz + 1.0).sqrt()
+    // It starts once the body is down.
+    c.mark(Stain { what: POOL, x, y, z, nx: 0.0 - sx / l, ny: 1.0 / l, nz: 0.0 - sz / l, dx: 0.0, dz: 1.0, size: 0.06, goal, seed: c.rng.f(), age: -0.5, left: stay(s, POOL), seen, soft: 0.0 })
+}
+
+/// Let marks spread, dry and go, and list the ones in the picture.
+pub fn Scene.smear(mut c: Scene, s: sim.Sim, dt: f32) {
+    // Another trip to the same place begins clean. A shared trip steps back a few ticks now and then, which is not that.
+    if s.ticks + 120 < c.stained { c.stains.clear() }
+    c.stained = s.ticks
+    c.marks.clear()
+    for i in 0..c.stains.len() {
+        let q = c.stains[i]
+        q.age += dt
+        q.left -= dt
+        if q.age > 0.0 { q.size += (q.goal - q.size) * sim.ease(if q.what == POOL { 0.28 } else { 7.0 }, dt) }
+        if q.age > 0.0 && q.left > 0.0 && c.visible(q.x, q.z, 1.6) {
+            if !q.seen { q.seen = in_view(s, q.x, q.z) }
+            if q.seen { for v in [q.x, q.y, q.z, q.size, q.nx, q.ny, q.nz, q.what.to_f32(), q.dx, q.dz, q.seed, sim.smooth(15.0, 150.0, q.age), sim.sat(q.left / FADE), q.soft] { c.marks.push(v) } }
+        }
+        c.stains[i] = q
+    }
+    c.stains.retain({ q => q.left > 0.0 })
+}

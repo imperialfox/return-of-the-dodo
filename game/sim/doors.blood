@@ -7,10 +7,10 @@ namespace sim
 @derive(Copy)
 pub struct Door { pub x: f32, pub z: f32, pub key: u32, pub solid: u64, pub room: Rect, pub along_x: bool, pub price: u32 }
 
-pub const DOOR_NAMES: [str; 4] = ["Vanilla shed", "Pay office", "Museum of the Late Dodo", "Map room"]
+pub const DOOR_NAMES: [str; 5] = ["Vanilla shed", "Pay office", "Museum of the Late Dodo", "Map room", "Company strongroom"]
 
-/// Which of `DOOR_NAMES` this door is. Doors are numbered afresh on each map, their keys are not.
-pub fn Door.name(d: Door) -> u32 { d.key - D_SHED }
+/// Which of `DOOR_NAMES` this door is. The last has no keyhole: an engine opens it. Doors are numbered afresh on each map, their keys are not.
+pub fn Door.name(d: Door) -> u32 { if d.key == 0 { 4 } else { d.key - D_SHED } }
 
 /// Set a shut door in the last building's south wall.
 pub fn World.door(mut w: World, x: f32, key: u32) {
@@ -23,13 +23,8 @@ pub fn World.door(mut w: World, x: f32, key: u32) {
 
 /// Take a door out of the way, for walking, seeing and shooting alike.
 pub fn World.swing(mut w: World, i: u64) {
-    let d = w.doors[i]
-    // The index still lists it here, but nothing is ever this far out.
-    w.solids[d.solid].x = 999.0
-    w.solids[d.solid].z = 999.0
-    let gx = (d.x + HALF).to_u64()
-    let gz = (d.z + HALF).to_u64()
-    for cz in gz - 3..=gz + 3 { for cx in gx - 3..=gx + 3 { w.nav_cell(cx, cz) } }
+    let q = w.doors[i].solid
+    w.take_away(q)
 }
 
 pub fn Sim.is_open(s: Sim, i: u64) -> bool { (s.doors >> i.to_u32()) & 1 == 1 }
@@ -48,11 +43,12 @@ pub fn Sim.let_out(mut s: Sim, x: f32, z: f32) {
 /// Is the key for a door in the pockets or the gizzard?
 pub fn Sim.has_key(s: Sim, i: u64) -> bool {
     let k = s.world.doors[i].key
-    bag_count(s.pro.pack, k) + bag_count(s.pro.gizzard, k) > 0
+    k != 0 && bag_count(s.pro.pack, k) + bag_count(s.pro.gizzard, k) > 0
 }
 
 /// Does the map mark this door? From home for any key owned, on the coast only for one that was brought.
 pub fn Sim.marks_door(s: Sim, key: u32, i: u64) -> bool {
+    if key == 0 { return false }
     let near = bag_count(s.pro.pack, key) + bag_count(s.pro.gizzard, key) > 0
     if s.phase == .Raid { near && !s.is_open(i) } else { near || bag_count(s.pro.stash, key) > 0 }
 }
@@ -60,7 +56,7 @@ pub fn Sim.marks_door(s: Sim, key: u32, i: u64) -> bool {
 pub fn Sim.unlock(mut s: Sim, i: u64) {
     let d = s.world.doors[i]
     if !s.has_key(i) {
-        s.say("Locked. It wants the ${s.defs[d.key.to_u64()].name}.")
+        s.say(if d.key == 0 { "No keyhole. Whatever lifts it runs on steam." } else { "Locked. It wants the ${s.defs[d.key.to_u64()].name}." })
         s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
         return
     }
@@ -89,6 +85,9 @@ priv fn Sim.roll_vault(mut s: Sim, room: u32) -> Item {
     if room == 1 {
         return if r < 0.4 { item(CASH, 90 + s.rng.pick(120).to_u32()) } else if r < 0.62 { item(T_DUCAT, 1 + s.rng.pick(2).to_u32()) } else if r < 0.76 { item(A_HEAVY_AP, 15 + s.rng.pick(15).to_u32()) } else if r < 0.88 { item(K_COB + s.rng.pick(6).to_u32(), 1) } else { s.worn_item(G_CARB) }
     }
+    if room == 4 {
+        return if r < 0.24 { item(T_DUCAT, 2 + s.rng.pick(2).to_u32()) } else if r < 0.44 { item(CASH, 120 + s.rng.pick(140).to_u32()) } else if r < 0.58 { item(T_FIGURE, 1) } else if r < 0.70 { item(B_POWDER + s.rng.pick(3).to_u32(), 3) } else if r < 0.82 { item(A_HEAVY_AP, 20 + s.rng.pick(15).to_u32()) } else if r < 0.92 { s.worn_item(G_BOLT) } else { s.worn_item(V_PLATE) }
+    }
     if room == 3 {
         return if r < 0.3 { item(T_FIGURE, 1) } else if r < 0.5 { item(K_COB + s.rng.pick(6).to_u32(), 1) } else if r < 0.68 { item(A_HEAVY_AP, 20 + s.rng.pick(15).to_u32()) } else if r < 0.82 { item(M_POULT, 3) } else if r < 0.92 { s.worn_item(P_FRAME) } else { s.worn_item(V_PLATE) }
     }
@@ -96,7 +95,10 @@ priv fn Sim.roll_vault(mut s: Sim, room: u32) -> Item {
 }
 
 /// Fill the locked rooms from dice of their own, so they change nothing else about a seed.
-pub fn Sim.fill_vaults(mut s: Sim) {
+pub fn Sim.fill_vaults(mut s: Sim) { s.fill_rooms(0) }
+
+/// Only the rooms with these names and later ones, for a raid that began before they were built.
+pub fn Sim.fill_rooms(mut s: Sim, first: u32) {
     let kept = s.rng
     s.rng = Rng.new(s.seed ^ 0x10CC)
     for i in 0..s.world.vaults.len() {
@@ -106,7 +108,8 @@ pub fn Sim.fill_vaults(mut s: Sim) {
         let n = 2 + s.rng.pick(2)
         for k in 0..n { b[k] = s.roll_vault(room) }
         // The first thing in each room is what it is known for, so no key is ever wasted.
-        if i == 0 || s.world.vaults[i - 1].tier != p.tier { b[0] = if room == 0 { item(T_VANILLA, 3) } else if room == 1 { item(CASH, 220) } else if room == 3 { item(T_DUCAT, 3) } else { item(T_PORTRAIT, 1) } }
+        if i == 0 || s.world.vaults[i - 1].tier != p.tier { b[0] = if room == 0 { item(T_VANILLA, 3) } else if room == 1 { item(CASH, 220) } else if room == 3 { item(T_DUCAT, 3) } else if room == 4 { item(CASH, 300) } else { item(T_PORTRAIT, 1) } }
+        if room < first { continue }
         s.caches.push(Cache { kind: p.kind, x: p.x, z: p.z, yaw: p.yaw, items: move b, known: 0, search: 0.0, breed: 0 })
     }
     s.rng = kept

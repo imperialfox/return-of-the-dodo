@@ -31,6 +31,16 @@ pub fn Sim.rain(s: Sim) -> f32 {
     maxf(own, s.storm())
 }
 
+/// 1 just after a shower has passed, down to 0 when the ground has dried or it has not rained yet.
+pub fn Sim.rained(s: Sim) -> f32 {
+    if s.sky() != SHOWERS { return 0.0 }
+    // The same clock as `rain`: it falls in the first half of each turn. The trip begins just before the first shower.
+    let turn = s.t / 210.0 - 0.4 / TAU
+    if turn < 0.5 { return 0.0 }
+    let since = (turn - turn.floor() - 0.5) * 210.0
+    if since < 0.0 { 0.0 } else { smooth(0.0, 5.0, since) * (1.0 - smooth(50.0, 100.0, since)) * s.day() }
+}
+
 /// 0 clear to 1 thick. In the highlands a cloud drifts through every few minutes, whatever the day.
 pub fn Sim.mist(s: Sim) -> f32 {
     let day = if s.sky() == MIST { s.day() } else { 0.0 }
