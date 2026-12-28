@@ -43,6 +43,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Attachments and customisation | Six gun parts in three places, seen on the gun | Tested | `tests/parts.cjs` on three devices; balance untuned |
 | Throwables | Powder, chilli cloud, burning rum, each drawn where it acts; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
 | Recorded gunfire | One recording per gun by default, with a switch to the game's own in Settings | Tested | `tests/guns.cjs`; levels measured, not judged by ear |
+| Recorded music | El Choclo as the theme, Tchaikovsky elsewhere, by default, with a switch to the game's own in Settings and credits under How to play | Tested | `tests/music.cjs`; levels and joins measured, not judged by ear or in Safari |
 | Rebinding | 18 keys and 15 controller buttons, changed from Settings | Tested | `tests/keys.cjs mouse`, `pad`; no real controller tried |
 | Photo mode | | Not planned | |
 

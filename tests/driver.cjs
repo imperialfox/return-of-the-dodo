@@ -7,7 +7,7 @@ exports.open = async (opts = {}) => {
   const browser = opts.browser || await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = opts.ctx || await browser.newContext({ viewport: opts.size || { width: 1280, height: 720 }, deviceScaleFactor: opts.dpr || 1, hasTouch: !!opts.touch, isMobile: !!opts.touch, serviceWorkers: 'block' });
   const page = await ctx.newPage(), errors = [];
-  page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.includes('/guns/')) errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/\/(guns|music)\//.test(m.location().url)) errors.push(m.text()); });
   await page.goto(url);
   await page.waitForFunction(() => document.body.classList.contains('ready') || document.body.classList.contains('failed'), null, { timeout: 90000 });
   if (await page.evaluate(() => document.body.classList.contains('failed'))) throw new Error('page failed: ' + await page.evaluate(() => document.getElementById('why').textContent));

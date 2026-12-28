@@ -5,7 +5,9 @@
 - `game/sim` knows nothing about pictures, sound, input devices or the browser. `game/art` reads the simulation and never changes it. `game/app` joins them.
 - Nothing is "done" because its code exists. Run it, then update the status in `DESIGN_COVERAGE_MATRIX.md` and `BUG_TRACKER.md` with what was seen.
 - Original assets only. Nothing from Escape from Duckov or any other game: no models, names, maps, sounds or text.
-- Bought recordings are the one exception, for gunfire only. They are licensed for playing, not for passing on, so never commit them while this repository is public: `recordings/` is ignored by git. The game must build and run without them.
+- Recordings are the one exception, for gunfire and music only. `recordings/` is ignored by git, and the game must build and run without it.
+  - Gunfire (`recordings/guns/`) is bought: licensed for playing, not for passing on. Never commit it while this repository is public.
+  - Music (`recordings/music/`, cut by `scripts/cut-music.sh`) is from www.classicals.de under CC BY-NC 4.0: free to pass on with credit, never for money. The credit in the game (`App.credits_panel`, and the line on the title) is a condition of the licence. It stays out of git because it is 23 MB.
 - Saves already in players' browsers must keep loading. See `SAVE_SYSTEM.md` before changing anything stored.
 - Say why in every pull request: the reason, what was ruled out, who decided. `DEVELOPMENT_LOG.md` is built from that by one thread; do not edit it alongside code.
 
@@ -24,6 +26,7 @@
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
+| Recorded or home-made music | `node tests/music.cjs` |
 | Gun parts and old saves in a browser | `node tests/parts.cjs mouse`, `touch`, `pad` |
 | Chosen keys and buttons in a browser | `node tests/keys.cjs mouse`, `pad` |
 | Enemies running away | `node tests/flee.cjs` |

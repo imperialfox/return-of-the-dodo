@@ -10,6 +10,7 @@
 | `tests/parts.cjs mouse`, `touch`, `pad` | Two real version 1 saves load whole; gun parts go on, swap and come off; the bigger magazine fills in a raid | 2026-12-28 | all pass |
 | `tests/keys.cjs mouse`, `pad` | Older settings load whole; a key moves, a clash trades places, the old key stops; still so after a reload | 2026-12-28 | all pass |
 | `tests/guns.cjs` | Recorded gunfire is the default, the switch works in Settings and mid-raid and is remembered, older settings load whole, phones fit it, and a copy without recordings makes its own. Uses stand-in recordings | 2026-12-28 | all pass |
+| `tests/music.cjs` | Parts of a recording join without a gap, repeat, and resume; the right piece plays on the title, in the Nest, on a quiet island, in a fight, in the cyclone and after a loss; the switch works and older settings load whole; a part that will not load, or a copy without recordings, gives the game's own music; phones fit the settings and credits. Uses stand-in recordings | 2026-12-28 | all pass |
 | `tests/flee.cjs` | A clerk hurt by real clicks runs, drops its change and brings two colleagues | 2026-12-28 | all pass |
 | `tests/coast.cjs boat`, `cyclone`, `boss` | Leaving by pirogue, the full cyclone, and beating the Factor | 2026-12-28 | all pass |
 | `tests/pointer.cjs` | The pointer shows in menus and gives way to the reticle in a raid | 2026-12-28 | all pass |
