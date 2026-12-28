@@ -23,7 +23,7 @@ You can wear two guns and swap between them. Each has a job, and none of them is
 <!-- end -->
 
 ## Rounds
-<!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo -->
+<!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo why cant i shoot no bullets click empty -->
 
 Light rounds fit the Ti-Kreol and the Triplicate. Shells fit The Dissent. Heavy rounds fit the Overseer and the Long Sunday. Press Change rounds to switch between plain and hard ones.
 

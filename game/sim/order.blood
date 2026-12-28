@@ -20,6 +20,7 @@ pub fn simply(deed: Deed) -> Order { order(deed, .Pack, 0) }
 
 /// Do what whoever is sitting asked. It may have come from another machine, so nothing about it is taken on trust.
 pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
+    if s.down > 0.0 && o.deed != .Abandon && o.deed != .Close { return false }
     let has = o.i < s.area_len(o.a) && !s.hidden(o.a, o.i)
     match o.deed {
         .Shift => has && s.shift(o.a, o.i, o.b, o.j),

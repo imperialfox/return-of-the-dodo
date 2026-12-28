@@ -21,14 +21,19 @@ The game saves itself in this browser: after everything you do in the Nest, ever
 Sounds, music, and wind and sea each have their own level in Settings. If your copy of the game has the recordings, you can choose between recorded gunfire and music and the game's own.
 
 ## Picture
-<!-- also: graphics quality slow lag performance fps blurry size interface text small shake -->
+<!-- also: graphics quality slow lag performance fps frame rate limit cap 60 120 blurry size interface text small shake fullscreen full screen -->
 
-Picture quality adjusts itself unless you fix it on High or Low. Camera shake and the size of the interface are up to you.
+Picture quality adjusts itself unless you fix it on High or Low. There is no limit on the frame rate: the game draws as often as your screen and browser allow. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
 
 ## Aim assist
 <!-- also: aiming help controller touch auto aim -->
 
 On a controller and on touch, your aim is drawn a little towards whoever you can see. Turn it down or off in Settings. The mouse never has it.
+
+## Playing with friends
+<!-- also: multiplayer co-op coop co op together friend online party team squad two players -->
+
+Not yet. Every trip is for one dodo. Trips for up to four are being built.
 
 ## The test room
 <!-- also: practice god mode spawn cheat sandbox try training invincible -->

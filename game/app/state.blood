@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -84,7 +84,7 @@ pub struct App {
     /// Sound cues for the host: kind, gain, pan, and two details.
     pub sounds: Vec<f32>
     pub air: Vec<f32>
-    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed.
+    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking.
     pub asks: u32
     pub buzz: u32
     pub save_t: f32
@@ -105,6 +105,13 @@ pub struct App {
     pub news: Vec<u32>
     /// The tick the first of `news` is for.
     pub news_from: u64
+    /// What the players call themselves, by seat.
+    pub names: Vec<str>
+    /// Can this copy reach other players at all? If not, nothing about them is offered.
+    pub linked: bool
+    pub lobby: Lobby
+    /// Which of `HANDLES` this player goes by.
+    pub handle: u64
 }
 
 pub fn App.new(seed: u64) -> App {
@@ -113,7 +120,7 @@ pub fn App.new(seed: u64) -> App {
         set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, wiki: Wiki.new(),
-        party: [], orders: [], news: [], news_from: 0,
+        party: [], orders: [], news: [], news_from: 0, names: [], linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(),
     }
 }
 
@@ -164,6 +171,7 @@ pub fn App.close(mut a: App) {
     if a.screen == .Credits { a.open(.Help); return }
     if a.screen == .Settings || a.screen == .Help { a.asks |= 2; a.open(a.from); return }
     if a.screen == .Title || a.screen == .Over { return }
+    if a.screen == .Crew { a.asks |= 256; a.lobby = empty_lobby(); let back = a.from; a.open(back); return }
     if a.sim.open >= 0 { a.tell(sim.simply(.Close)) }
     a.open(.Play)
 }
@@ -181,6 +189,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     let hidden = w[8] & 2 == 2
     a.taped = w[8] & 4 == 4
     a.scored = w[8] & 8 == 8
+    a.linked = w[8] & 16 == 16
     // Whatever is open, a hidden page may never come back: write it down now.
     if hidden && a.has_save && a.sim.phase == .Raid {
         a.asks |= 1

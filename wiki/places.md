@@ -3,6 +3,11 @@
 
 This is the Cane Coast. North is up on the map, the sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
 
+## Reading the map
+<!-- also: where am i lost find my way arrow marker marked navigate direction -->
+
+The Map control opens it, and the trip goes on while you look. The gold arrow is you, pointing the way you face. Green badges are the ways out, a red skull is what you left when you died, and a gold padlock is a door you have the key for.
+
 ## Trou Rouille
 <!-- also: village fishing south houses start town -->
 

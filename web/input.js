@@ -79,7 +79,7 @@ export class Input {
       t.told = true;
     }
     w[7] = n;
-    w[8] = (this.moved && !n ? 1 : 0) | (hidden ? 2 : 0) | (taped ? 4 : 0) | (scored ? 8 : 0);
+    w[8] = (this.moved && !n ? 1 : 0) | (hidden ? 2 : 0) | (taped ? 4 : 0) | (scored ? 8 : 0) | (this.linked ? 16 : 0);
     this.hits = [0, 0]; this.clicks = 0; this.moved = false; this.wheel = 0; this.roll = 0;
   }
 
