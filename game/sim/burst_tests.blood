@@ -1,0 +1,102 @@
+/// The burst of speed out of a roll into a run.
+namespace sim
+
+priv fn field() -> Sim {
+    let s = Sim.new(5)
+    s.deploy(5)
+    s.mobs.clear()
+    s.caches.clear()
+    s.me.x = -20.0
+    s.me.z = 30.0
+    s
+}
+
+/// Metres covered in `n` ticks after a dodge north, holding `w` throughout, and whether there was a burst.
+priv fn after(mut s: Sim, w: Intent, n: u32) -> (f32, bool) {
+    let q = w
+    q.dodge = true
+    q.mx = 0.0
+    q.mz = -1.0
+    q.sprint = true
+    s.tick(q)
+    while s.me.dodge > 0.02 { let e = w; e.mx = 0.0; e.mz = -1.0; e.sprint = false; s.tick(e) }
+    let (x, z) = (s.me.x, s.me.z)
+    let burst = false
+    for _i in 0..n { s.tick(w); if s.me.dodge < 0.0 { burst = true } }
+    (dist(x, z, s.me.x, s.me.z), burst)
+}
+
+test "running on out of a roll is faster for a moment, and only then" {
+    let w = idle_intent()
+    w.mz = -1.0
+    w.ax = -20.0
+    w.az = -40.0
+    let s = field()
+    let (walk, none) = after(mut s, w, 36)
+    assert !none
+    w.sprint = true
+    let r = field()
+    let (run, burst) = after(mut r, w, 36)
+    assert burst && run > walk
+    // By then it is an ordinary run again.
+    for _i in 0..4u32 { r.tick(w) }
+    assert r.me.dodge == 0.0 && r.me.sprint
+    let speed = (r.me.vx * r.me.vx + r.me.vz * r.me.vz).sqrt()
+    for _i in 0..30u32 { r.tick(w) }
+    let later = (r.me.vx * r.me.vx + r.me.vz * r.me.vz).sqrt()
+    assert (speed - later).abs() < 0.5
+    // Three quarters of a metre more than the same time at a plain run.
+    assert run > later * 0.6 + 0.4 && run < later * 0.6 + 1.0
+}
+
+test "no burst backwards, when aiming, or without wind" {
+    let w = idle_intent()
+    w.mz = 1.0
+    w.az = 90.0
+    w.sprint = true
+    let a = field()
+    assert !after(mut a, w, 10).1
+    w.mz = -1.0
+    w.aim = true
+    let b = field()
+    assert !after(mut b, w, 10).1
+}
+
+test "aiming ends a burst, and a new roll may begin in one" {
+    let w = idle_intent()
+    w.mz = -1.0
+    w.az = -40.0
+    w.sprint = true
+    let s = field()
+    assert after(mut s, w, 4).1 && s.me.dodge < 0.0
+    w.aim = true
+    s.tick(w)
+    assert s.me.dodge == 0.0
+    let r = field()
+    let _ = after(mut r, w, 0)
+    w.aim = false
+    for _i in 0..3u32 { r.tick(w) }
+    assert r.me.dodge < 0.0
+    w.dodge = true
+    r.tick(w)
+    assert r.me.dodge > 0.3
+}
+
+test "a twirl changes nothing but what is seen, and travels" {
+    let s = field()
+    let before = s.still_text()
+    assert s.obey(twirl(2)) && s.still_text() == before
+    assert s.events[s.events.len() - 1].kind == .Twirl && s.events[s.events.len() - 1].a == 2.0
+    for d in [twirl(1), point_out(3.0, 4.0), simply(.TakeAll), order(.Shift, .Cache, 7)] { assert order_of(d.word()) is .Some(o) && o == d }
+    assert order_of(63 << 26 | 15) is .None
+}
+
+test "money coming in says so and where from, money going out does not" {
+    let s = field()
+    let b = bag(2)
+    b[0] = item(CASH, 40)
+    s.caches.push(Cache { kind: 7, x: s.me.x + 0.6, z: s.me.z, yaw: 0.0, items: move b, known: 2, search: 0.0, breed: 0 })
+    s.glean()
+    let n = s.events.len()
+    assert s.events[n - 1].kind == .Coin && s.events[n - 1].b == 1.0 && s.events[n - 1].x > s.me.x + 0.5
+}

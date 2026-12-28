@@ -419,6 +419,12 @@ void main() {
   else if (vK < 3.5) { a = smoothstep(0.16, 0.0, abs(r - 0.82)) * vC.a; add = 0.5; }
   else if (vK < 4.5) { float t = atan(vQ.y, vQ.x); float s = 0.42 + 0.5 * pow(abs(cos(t * 2.5 + vS)), 6.0); a = smoothstep(s, s * 0.25, r); add = 1.0; }
   else if (vK < 5.5) { a = pow(max(1.0 - r, 0.0), 2.0) * vC.a; add = 1.0; }
+  else if (vK > 9.5) {                  // a bird from above, head at the top: swept wings that shorten as they beat
+    float x = abs(vQ.x) / (0.4 + 0.6 * abs(sin(vS))), y = vQ.y;
+    float wing = step(x, 1.0) * step(abs(y - 0.28 + 0.62 * x * x), 0.30 * (1.0 - x * 0.75));
+    float body = step(length(vec2(vQ.x * 5.2, y - 0.1)), 0.78), tail = step(abs(vQ.x), 0.05 - 0.14 * (y + 0.4)) * step(y, -0.4) * step(-0.95, y);
+    a = max(wing, max(body, tail)) * vC.a; c *= amb * (1.0 - 0.55 * max(x * wing * (1.0 - body), tail * 0.6)) * 1.15;
+  }
   else if (vK > 8.5) { a = smoothstep(1.0, 0.6, length(vec2(vQ.x, max(vQ.y - 0.6, (vQ.y - 0.6) * 0.62)))) * vC.a; c *= amb; }
   else if (vK > 6.5) {                  // a tongue of flame from its root to its tip, ragged, white inside and red at the edge
     float t = vQ.y * 0.5 + 0.5, w = pow(t, 0.4) * (1.0 - t) * 1.75 * (1.0 + 0.26 * sin(t * 15.0 + vS * 5.0 + vQ.x * 2.0) + 0.16 * sin(t * 33.0 - vS * 9.0));

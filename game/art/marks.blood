@@ -146,6 +146,17 @@ pub fn Scene.smear(mut c: Scene, s: sim.Sim, dt: f32) {
     c.marks.clear()
     for i in 0..c.stains.len() {
         let q = c.stains[i]
+        // The body is still on its way, and this belongs where it comes down.
+        if q.what == POOL && q.age < 0.0 {
+            for m in s.mobs {
+                if m.mood != .Dead || m.t > 0.6 || sim.dist(m.x, m.z, q.x, q.z) > 0.6 { continue }
+                let (y, _sx, _sz, _size) = floor_at(s.world, m.x, m.z, q.goal)
+                q.x = m.x
+                q.y = y
+                q.z = m.z
+                break
+            }
+        }
         q.age += dt
         q.left -= dt
         if q.age > 0.0 { q.size += (q.goal - q.size) * sim.ease(if q.what == POOL { 0.28 } else { 7.0 }, dt) }

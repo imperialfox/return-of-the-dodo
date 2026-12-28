@@ -118,10 +118,66 @@ pub fn App.shift_sign(mut a: App) {
     if ww > 0.0 { a.ui.text(BODY, size, x + 30.0 + sw, y, who, CREAM, 0.85, .Left) }
     a.ui.text(HEAD, size, x + w - 14.0, y, cash, GOLD, 1.0, .Right)
     a.ui.sym(size * 0.9, x + w - 14.0 - cw - size * 0.6, y, S_COIN, GOLD, 1.0)
-    if h.sure > 0.0 {
-        let q = a.ui.t + size + 38.0
-        a.ui.label(HEAD, size, a.ui.w * 0.5, q, sim.EGG_NAMES[0], 0xffb09e, 1.0, .Mid)
-        a.ui.bar(rect(a.ui.w * 0.5 - 80.0, q + size * 0.7, 160.0, 7.0), h.sure / 20.0, RED, 0.0)
+    let y = a.ui.t + size + 40.0
+    if h.sure > 0.0 { a.power(y, sim.E_SURE, h.sure, sim.SURE); y += size + 26.0 }
+    if a.sim.brimming() > 0.0 { a.power(y, sim.E_FULL, a.sim.brimming(), sim.BRIM) }
+}
+
+/// What an egg is still doing: its name, how long it has left, and a rim of its colour round the picture.
+priv fn App.power(mut a: App, y: f32, kind: u32, left: f32, all: f32) {
+    let ink = art.EGG_INK[kind.to_u64()]
+    let size: f32 = if a.ui.small { 17.0 } else { 22.0 }
+    // The last seconds breathe, slowly.
+    let k = if left < 4.0 && !a.scene.calm { 0.65 + 0.35 * (left * sim.PI * 2.0).cos() } else { 1.0 }
+    let say = ["Glass jaws: one hit is enough", "Full pockets: nothing runs dry", ""][kind.to_u64()]
+    let w = a.ui.width(HEAD, size, say) + 28.0
+    let x = a.ui.w * 0.5 - w * 0.5
+    a.ui.fill(rect(x, y - size * 0.7, w, size * 1.4 + 9.0), INK, 0.72, 10.0)
+    a.ui.text(HEAD, size, a.ui.w * 0.5, y, say, ink, 1.0, .Mid)
+    a.ui.bar(rect(x + 12.0, y + size * 0.72, w - 24.0, 5.0), left / all, ink, 0.0)
+    // Four long soft shapes, most of each off the picture, so the colour fades inwards without a step.
+    let d = (if a.ui.small { 16.0f32 } else { 24.0 }) * (0.7 + 0.3 * k)
+    let (w2, h2) = (a.ui.w, a.ui.h)
+    for b in [rect(-60.0, -60.0, w2 + 120.0, 60.0), rect(-60.0, h2, w2 + 120.0, 60.0), rect(-60.0, -60.0, 60.0, h2 + 120.0), rect(w2, -60.0, 60.0, h2 + 120.0)] { a.ui.glow(b, ink, 0.75 * k, 4.0, d) }
+}
+
+/// How long the name of an egg stays up.
+priv const HATCHED: f32 = 1.9
+
+/// The name of what was in the egg just taken, in letters its own colour. The certificate has a stamp of its own.
+pub fn App.hatched(mut a: App) {
+    let t = a.egg_t
+    a.egg_t += a.ui.dt
+    if t >= HATCHED || a.egg == sim.E_EXTINCT || a.sim.phase != .Raid { return }
+    let k = sim.smooth(0.0, 0.1, t) * (1.0 - sim.smooth(HATCHED - 0.5, HATCHED, t))
+    let i = a.egg.to_u64()
+    let size = (if a.ui.small { 46.0f32 } else { 84.0 }) * (1.0 + 0.9 * (1.0 - sim.smooth(0.0, 0.15, t)))
+    // Below a shift's title when both are up.
+    let cy = a.ui.h * (if a.cried_t < CRY { 0.42 } else if a.ui.small { 0.33 } else { 0.27 })
+    a.ui.label(HEAD, size, a.ui.w * 0.5, cy, sim.EGG_NAMES[i], art.EGG_INK[i], 0.95 * k, .Mid)
+    let q = sim.smooth(0.15, 0.35, t) * k
+    a.ui.label(HEAD, if a.ui.small { 16.0 } else { 24.0 }, a.ui.w * 0.5, cy + (if a.ui.small { 32.0 } else { 60.0 }), ["One hit is enough", "Everything full, and it stays full", ""][i], CREAM, 0.95 * q, .Mid)
+}
+
+/// Where every egg lies: a ring over it that runs down with its time, or an arrow at the edge of the picture that says the way.
+pub fn App.eggs_up(mut a: App) {
+    if a.sim.phase != .Raid { return }
+    let list = a.sim.horde[0].eggs.clone()
+    for e in list {
+        let ink = art.EGG_INK[e.kind.to_u64()]
+        let (x, y, _w) = a.place(e.x, 2.3, e.z)
+        let (px, py, off) = a.rim(x, y)
+        let left = sim.sat(e.t / sim.EGG_LIFE)
+        if off {
+            let l = sim.maxf(((x - px) * (x - px) + (y - py) * (y - py)).sqrt(), 1.0)
+            a.ui.dart(px + (x - px) / l * 31.0, py + (y - py) / l * 31.0, 11.0, sim.PI - ((x - px) / l).atan2((y - py) / l), ink, 1.0)
+        }
+        a.ui.fill(rect(px - 19.0, py - 19.0, 38.0, 38.0), INK, 0.7, 19.0)
+        // An egg, near enough.
+        a.ui.fill(rect(px - 6.5, py - 9.0, 13.0, 18.0), ink, 1.0, 6.5)
+        a.ui.arc(px, py, 21.0, 4.0, 0.0, 1.0, INK, 0.7)
+        a.ui.arc(px, py, 21.0, 4.0, 0.0, left, ink, 1.0)
+        a.ui.label(HEAD, 15.0, px, py + 33.0, "${e.t.ceil().to_u32()}", if e.t < 6.0 { RED } else { CREAM }, 1.0, .Mid)
     }
 }
 
@@ -161,7 +217,7 @@ priv fn Ui.note(mut u: Ui, x: f32, y: f32, s: str) {
 }
 
 /// How long a new shift is announced for.
-priv const CRY: f32 = 2.4
+pub const CRY: f32 = 2.4
 
 /// A shift begins, in letters nobody can miss. They stand above the dodo with nothing behind them, so whoever is coming still shows.
 pub fn App.cry(mut a: App) {
@@ -198,38 +254,4 @@ pub fn App.stamp_up(mut a: App) {
     a.ui.frame(rect(b.x + big * 0.1, b.y + big * 0.1, b.w - big * 0.2, b.h - big * 0.2), 0x2a0a08, 0.0, big * 0.07, RED, 0.8 * k, big * 0.018)
     a.ui.text(HEAD, big, cx, cy, "EXTINCT", RED, k, .Mid)
     a.ui.label(HEAD, big * 0.2, cx, b.y - big * 0.2, "Officially", CREAM, k, .Mid)
-}
-
-/// How the night ended.
-pub fn App.shift_over(mut a: App) {
-    a.over_t += a.ui.dt
-    let won = a.sim.phase == .Won
-    let k = sim.smooth(if won { 0.4 } else { 1.1 }, if won { 0.9 } else { 1.8 }, a.over_t)
-    a.ui.fill(rect(0.0, 0.0, a.ui.w, a.ui.h), if won { 0x0b1716 } else { 0x1a0806 }, 0.62 * k, 0.0)
-    if k < 0.98 { return }
-    let small = a.ui.small
-    let h = a.sim.horde[0].clone()
-    let bw = sim.minf(560.0, a.ui.w - 30.0)
-    let bh: f32 = if small { 300.0 } else { 420.0 }
-    let b = rect(a.ui.w * 0.5 - bw * 0.5, a.ui.h * 0.5 - bh * 0.5, bw, bh)
-    a.ui.panel(b)
-    let cx = a.ui.w * 0.5
-    let size: f32 = if small { 15.0 } else { 18.0 }
-    a.ui.text(HEAD, if small { 30.0 } else { 44.0 }, cx, b.y + (if small { 32.0 } else { 52.0 }), if won { "Clocked off" } else { "Extinct, again" }, if won { GOLD } else { RED }, 1.0, .Mid)
-    a.ui.text(BODY, size, cx, b.y + (if small { 62.0 } else { 94.0 }), if won { "The mill will have to advertise." } else { "${a.sim.tally.cause} got you." }, CREAM, 0.95, .Mid)
-    let best = a.set.best[if h.goal > 0 { 1u64 } else { 0 }]
-    let rows: [(str, str); 5] = [("Shift reached", if h.goal > 0 { "${h.round} of ${h.goal}" } else { "${h.round}" }), ("Your best", if a.record_shift { "This one" } else if h.goal > 0 { "$best finished" } else { "Shift $best" }), ("Company staff retired", "${a.sim.tally.kills}"), ("Rupees earned", "${h.earned}"), ("Time", clock(a.sim.tally.time))]
-    let rh: f32 = if small { 27.0 } else { 38.0 }
-    let ry = b.y + (if small { 82.0 } else { 124.0 })
-    for i in 0..5u64 {
-        let (n, v) = rows[i]
-        let y = ry + (i.to_f32() + 0.5) * rh
-        a.ui.text(BODY, size, b.x + 40.0, y, n, DIM, 1.0, .Left)
-        a.ui.text(HEAD, size + 2.0, b.x + bw - 40.0, y, v, if i == 1 && a.record_shift { GOLD } else { CREAM }, 1.0, .Right)
-    }
-    let th: f32 = if small { 46.0 } else { 58.0 }
-    let w = (bw - 48.0) * 0.5
-    if a.ui.focus == 0 { a.ui.focus = 3462 }
-    if a.ui.button(3462, rect(b.x + 20.0, b.y + bh - th - 18.0, w, th), "Another night", GOLD, true) { a.enter_horde(h.goal); return }
-    if a.ui.button(3463, rect(b.x + 28.0 + w, b.y + bh - th - 18.0, w, th), "Back to your dodo", INK2, true) { a.leave_lab() }
 }

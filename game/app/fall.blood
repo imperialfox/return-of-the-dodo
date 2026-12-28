@@ -1,0 +1,161 @@
+/// How a night in the mill ends. Time drags and the camera leans in, the word comes down, and then the night is counted
+/// out one line at a time with the ones that matter last. A press after the word has landed shows everything at once.
+namespace app
+
+/// Seconds until the word lands, for a dodo that fell and for one that finished.
+priv const FELL: f32 = 2.2
+priv const DONE: f32 = 0.5
+/// From the word landing to the panel, and from the panel to each line: time, rupees, staff, shift, best, and then the buttons.
+priv const READ: f32 = 1.1
+priv const LINES: [f32; 6] = [0.3, 0.9, 1.8, 4.6, 6.3, 7.3]
+/// How long each number takes to count up. The staff have earned the longest.
+priv const COUNT: [f32; 5] = [0.35, 0.6, 2.3, 1.1, 0.0]
+/// Personnel cards to stamp, at most.
+priv const CARDS: u32 = 20
+/// The sounds: a heavy stamp, and one more on the count.
+priv const THUD: f32 = 57.0
+priv const TICK: f32 = 58.0
+
+priv fn App.lands(a: App) -> f32 { if a.sim.phase == .Won { DONE } else { FELL } }
+
+/// Has the mill just taken the dodo?
+priv fn App.felled(a: App) -> bool { a.screen == .Over && a.milling() && a.sim.phase == .Lost }
+
+/// How fast time goes while the dodo falls.
+pub fn App.drag(a: App) -> f32 { if a.felled() { sim.mix(0.22, 1.0, sim.smooth(FELL - 0.7, FELL, a.over_t)) } else { 1.0 } }
+
+/// The panel leaves the dodo in view wherever there is room beside it.
+priv fn App.beside(a: App) -> bool { a.ui.w > a.ui.h * 1.4 }
+
+/// The camera's part: how near it goes, how fast, how far it swings round, and how far to the right it looks.
+pub fn App.lean_in(mut a: App) -> (f32, f32, f32, f32) {
+    let t = a.over_t
+    let near: f32 = if a.sim.phase == .Won { 0.62 } else { 0.40 }
+    let away = if a.beside() { sim.smooth(0.0, 0.8, t - a.lands() - READ + 0.4) } else { 0.0 }
+    // A fifth of the picture to the left, in metres.
+    let look = away * 0.38 * a.scene.half()
+    (near, if a.sim.phase == .Won { 1.6 } else { 1.25 }, if a.set.calm == 1 || a.sim.phase == .Won { 0.0 } else { 0.30 * sim.smooth(0.0, 5.0, t) }, look)
+}
+
+/// Did this picture's time pass `at`?
+priv fn App.passed(a: App, at: f32) -> bool { a.over_t >= at && a.over_t - a.ui.dt < at }
+
+/// How far a count has got: it rushes off and then hangs back over the last few.
+priv fn counted(n: u32, t: f32) -> u32 {
+    let k = sim.sat(t)
+    if k >= 1.0 { n } else { sim.minf((1.0 - (1.0 - k) * (1.0 - k) * (1.0 - k)) * n.to_f32(), sim.maxf(n.to_f32() - 1.0, 0.0)).to_u32() }
+}
+
+priv fn App.tick_up(mut a: App, n: u32, t: f32, long: f32) {
+    if long <= 0.0 { return }
+    let now = counted(n, t / long)
+    if t < long + a.ui.dt && now != counted(n, (t - a.ui.dt) / long) { a.cue(TICK, 0.7, 0.0, now.to_f32() / sim.maxf(n.to_f32(), 1.0), 0.0) }
+}
+
+pub fn App.shift_over(mut a: App) {
+    let won = a.sim.phase == .Won
+    let small = a.ui.small
+    let land = a.lands()
+    let shown = land + READ
+    let end = shown + LINES[5]
+    a.over_t += a.ui.dt
+    // Whoever is still pulling the trigger has not asked to skip anything.
+    if a.over_t > land + 0.6 && a.over_t < end && (a.ui.press || a.ui.ok) { a.over_t = end; if a.record_shift { a.cue(31.0, 1.0, 0.0, 1.0, 0.0) } }
+    let t = a.over_t
+    // Dark creeps in from above and below, then settles over everything.
+    let (w, h) = (a.ui.w, a.ui.h)
+    let shut = h * (if small { 0.09 } else { 0.11 }) * sim.smooth(0.0, 0.9, t)
+    let tint: u32 = if won { 0x0b1716 } else { 0x1a0806 }
+    a.ui.fill(rect(0.0, 0.0, w, h), tint, (if won { 0.3 } else { 0.42 }) * sim.smooth(0.2, land + READ, t), 0.0)
+    if !won {
+        a.ui.fill(rect(0.0, 0.0, w, h), 0xb5301c, 0.34 * (1.0 - sim.smooth(0.0, 0.5, t)), 0.0)
+        a.ui.fill(rect(0.0, 0.0, w, shut), 0x080303, 1.0, 0.0)
+        a.ui.fill(rect(0.0, h - shut, w, shut), 0x080303, 1.0, 0.0)
+    }
+    if a.passed(land) { a.cue(THUD, 1.0, 0.0, 1.0, 0.0); a.buzz = 90; if !won { a.scene.shake = 1.0 } }
+    if t < land { return }
+
+    let night = a.sim.horde[0].clone()
+    let bw = sim.minf(if small { 430.0 } else { 540.0 }, w - 30.0)
+    let bh: f32 = if small { 308.0 } else { 462.0 }
+    let cx = if a.beside() { sim.minf(w * 0.69, w - a.ui.r - bw * 0.5 - 14.0) } else { w * 0.5 }
+    let b = rect(cx - bw * 0.5, h * 0.5 - bh * 0.5, bw, bh)
+    let up = sim.smooth(shown - 0.35, shown, t)
+    if up > 0.0 { a.ui.pane(b, MAIN * up) }
+
+    // The word falls on the middle of the screen, then moves over to head the panel.
+    let word = if won { "Clocked off" } else { "Extinct, again" }
+    let slam = 1.0 + 1.1 * (1.0 - sim.smooth(0.0, 0.13, t - land))
+    let big = sim.minf(if small { 74.0 } else { 128.0 }, w * 0.13) * slam
+    let size = sim.mix(big, if small { 30.0 } else { 44.0 }, up)
+    a.ui.label(HEAD, size, sim.mix(w * 0.5, cx, up), sim.mix(h * 0.30, b.y + (if small { 28.0 } else { 48.0 }), up), word, if won { GOLD } else { RED }, sim.smooth(0.0, 0.08, t - land), .Mid)
+    let why = if won { "The mill will have to advertise." } else { "${a.sim.tally.cause} got you." }
+    let body: f32 = if small { 15.0 } else { 18.0 }
+    a.ui.label(BODY, sim.mix(body * 1.5, body, up), sim.mix(w * 0.5, cx, up), sim.mix(h * 0.30 + big * 0.75, b.y + (if small { 55.0 } else { 88.0 }), up), why, CREAM, sim.smooth(0.35, 0.6, t - land), .Mid)
+    if t < shown { return }
+
+    // The night, a line at a time.
+    let k: u64 = if night.goal > 0 { 1 } else { 0 }
+    let best = a.set.best[k]
+    let kills = a.sim.tally.kills
+    let names = ["Time", "Rupees earned", "Company staff retired", "Shift reached", "Your best"]
+    let rh: f32 = if small { 27.0 } else { 38.0 }
+    let y = b.y + (if small { 72.0 } else { 116.0 })
+    for i in 0..5u64 {
+        let q = t - shown - LINES[i]
+        let tall = rh
+        if q > 0.0 {
+            let full = COUNT[i] <= 0.0 || q >= COUNT[i]
+            let n = if i == 1 { night.earned } else if i == 2 { kills } else { night.round }
+            if i > 0 && i < 4 { a.tick_up(if i == 2 { least(kills, CARDS) } else if i == 1 { least(n, 9) } else { n }, q, COUNT[i]) }
+            let c = counted(n, if COUNT[i] > 0.0 { q / COUNT[i] } else { 1.0 })
+            let say = if i == 0 { clock(a.sim.tally.time * sim.sat(q / COUNT[0])) } else if i == 3 { if night.goal > 0 { "$c of ${night.goal}" } else { "$c" } } else if i == 4 { if a.record_shift { "New best" } else if night.goal > 0 { "$best finished" } else { "Shift $best" } } else { "$c" }
+            // A number that has just stopped jumps, and the last two are bigger to begin with.
+            let since = q - COUNT[i]
+            let hop = if full { 1.0 + (if i == 4 && a.record_shift { 1.2 } else if i >= 2 { 0.45 } else { 0.15 }) * (1.0 - sim.smooth(0.0, 0.2, since)) } else { 1.0 }
+            let ink = if i == 4 && a.record_shift { GOLD } else if i == 2 && full { RED } else { CREAM }
+            let in_ = sim.smooth(0.0, 0.18, q)
+            a.ui.text(BODY, body, b.x + 32.0, y + tall * 0.5, names[i], DIM, in_, .Left)
+            a.ui.text(HEAD, (body + (if i >= 2 { 6.0 } else { 2.0 })) * hop, b.x + bw - 32.0, y + tall * 0.5, say, ink, in_, .Right)
+            if i == 2 { a.pile(rect(b.x + 32.0, y + rh, bw - 64.0, if small { 26.0 } else { 40.0 }), least(kills, CARDS), q / COUNT[2], in_) }
+        }
+        y += rh + (if i == 2 { if small { 32.0 } else { 52.0 } } else { 0.0 })
+    }
+    if a.passed(shown + LINES[2] + COUNT[2]) && kills > 0 { a.cue(THUD, 0.6, 0.0, 0.5, 0.0) }
+    if a.passed(shown + LINES[3] + COUNT[3]) { a.cue(THUD, 0.8, 0.0, 0.8, 0.0) }
+    if a.record_shift && a.passed(shown + LINES[4]) { a.cue(THUD, 0.8, 0.0, 1.0, 0.0); a.cue(31.0, 1.0, 0.0, 1.0, 0.0); a.buzz = 60 }
+
+    // Not under the finger that asked to skip.
+    if t < end + 0.25 { return }
+    let th: f32 = if small { 46.0 } else { 56.0 }
+    let half = (bw - 40.0) * 0.5
+    if a.ui.focus == 0 { a.ui.focus = 3462 }
+    if a.ui.button(3462, rect(b.x + 16.0, b.y + bh - th - 16.0, half, th), "Another night", GOLD, true) { a.enter_horde(night.goal); return }
+    if a.ui.button(3463, rect(b.x + 24.0 + half, b.y + bh - th - 16.0, half, th), "Back to your dodo", INK2, true) { a.leave_lab() }
+}
+
+/// The staff's personnel cards in a row, each struck out as the count goes by.
+priv fn App.pile(mut a: App, b: Box, n: u32, t: f32, k: f32) {
+    if n == 0 { return }
+    let step = b.w / CARDS.to_f32()
+    let done = counted(n, t)
+    for i in 0..n {
+        let hit = i < done
+        // The newest is still bouncing.
+        let puff: f32 = if hit && i + 1 == done && t < 1.0 { 1.25 } else { 1.0 }
+        let w = step * 0.78 * puff
+        let h = b.h * 0.9 * puff
+        let cx = b.x + step * (i.to_f32() + 0.5)
+        let cy = b.y + b.h * 0.5
+        let a1 = k * (if hit { 0.55 } else { 0.95 })
+        a.ui.fill(rect(cx - w * 0.5, cy - h * 0.5, w, h), CREAM, a1, w * 0.14)
+        // A portrait: a round head, two ears, and somewhere to sign.
+        let r = w * 0.2
+        for s in [-1.0f32, 1.0] { a.ui.fill(rect(cx + s * r * 0.95 - r * 0.55, cy - h * 0.29, r * 1.1, r * 1.1), INK2, a1, r * 0.55) }
+        a.ui.fill(rect(cx - r, cy - h * 0.24, r * 2.0, r * 2.0), INK2, a1, r)
+        a.ui.fill(rect(cx - w * 0.32, cy + h * 0.27, w * 0.64, h * 0.07), INK2, a1 * 0.7, 0.0)
+        if hit { a.ui.text(HEAD, h * 0.95, cx, cy, "X", RED, k, .Mid) }
+    }
+}
+
+priv fn least(a: u32, b: u32) -> u32 { if a < b { a } else { b } }

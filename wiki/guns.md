@@ -11,7 +11,9 @@ You can wear two guns and swap between them. Each has a job, and none of them is
 - **The Dissent**: a shotgun. Ends arguments indoors, useless across a field.
 - **Overseer**: an automatic carbine. The most damage while you hold it steady.
 - **Second Opinion**: a revolver. Six heavy shots, each worth taking. Two settle most clerks, and then it wants a long reload.
-- **Long Sunday**: a bolt rifle. One careful shot at a time, from very far away.
+- **Long Sunday**: a bolt rifle. One careful shot at a time, from very far away. It can hit three of the staff standing in a row: two take the full damage and the third takes half.
+
+The shotgun, the rifle and the revolver also push you back a few centimetres. Your aim stays where it was.
 
 <!-- table: guns -->
 | Gun | Damage | Fires | Holds | Rounds | Reload | Reach | Heard at | Weight | Price | Where |
@@ -60,6 +62,7 @@ A gun has three places: muzzle, sight and magazine. Any part fits any gun, one i
 | Curtain ring | Sight | A third tighter from the hip | Nothing | 140 | Trader after 1 escape; found |
 | Biscuit tin | Magazine | Half as many rounds again | 20 % slower to reload | 260 | Workbench level 1: 4 Scrap tin, Mill gear; found |
 | Greased spring | Magazine | 30 % faster to reload | Nothing | 300 | Found |
+| Limelight | Sight | Half the spread, 15 % more range, and a green line to where the shot will go | Nothing | 600 | Found; the workbench in the old mill, in horde mode |
 <!-- end -->
 
 The Factor's gun always has two parts on it. An auditor's sometimes has a monocle.

@@ -186,7 +186,7 @@ class Host {
       this.input.buzz(buzz, this.state[13], dev === 1);
       document.body.dataset.device = dev;
       this.draw(w, h, quality);
-      const n = g.floats('snd', 7, 256).n, m = g.floats('air', 8, 16).n;
+      const n = g.floats('snd', 7, 256).n, m = g.floats('air', 8, 32).n;
       this.sound.tick(g.buf('snd', 1, Float32Array).view, n, g.buf('air', 1, Float32Array).view.slice(0, m));
     }
     if (asks) this.obey(asks);

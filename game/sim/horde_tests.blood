@@ -44,7 +44,7 @@ test "the staff come up only where the player could go" {
 
 test "a shift begins, is worked, and is followed by a larger one" {
     let s = night(0)
-    pass(mut s, 60 * 7)
+    pass(mut s, 60 * 8)
     assert s.horde[0].round == 1 && s.living() > 0
     s.me.hp = 1000000.0
     for _i in 0..4000u64 { s.tick(idle_intent()); if s.ticks % 30 == 0 { clear(mut s) }; if s.horde[0].rest > 0.0 { break } }
@@ -171,7 +171,7 @@ test "eggs: one hit, full pockets, and Officially Extinct" {
     let chief = s.mobs[1].hp
     s.lay(E_EXTINCT, s.me.x, s.me.z)
     s.tick(idle_intent())
-    assert s.mobs[2].mood == .Dead && s.mobs[1].mood != .Dead && s.mobs[1].hp < chief && s.horde[0].stamp > 2.0 && s.pro.cash == cash + 250
+    assert s.mobs[2].mood == .Dead && s.mobs[1].mood != .Dead && s.mobs[1].hp < chief && s.horde[0].stamp > 2.0 && s.pro.cash == cash + 400
 }
 
 test "an egg left lying is lost" {
@@ -299,7 +299,7 @@ test "a boss comes every third shift, and with the last" {
         let q = night(10)
         q.horde[0].round = r - 1
         q.horde[0].rest = 0.01
-        pass(mut q, 60)
+        pass(mut q, 100)
         let n: u32 = 0
         for m in q.mobs { if m.kind == who { n += 1 } }
         assert n == 1
@@ -348,4 +348,255 @@ test "every fifth break in endless is long, and can be cut short" {
         pass(mut s, 60 * 4)
         assert (s.horde[0].round == r + 1) == (rest == LONG_BREATH)
     }
+}
+
+// ── the crowd ───────────────────────────────────────────────────────────────────────────────────
+
+/// A dodo that cannot be hurt, with nobody up and nobody coming, and then `n` temps in a ring round it.
+priv fn ringed(n: u32, rows: u32) -> Sim {
+    let s = night(0)
+    pass(mut s, 60 * 6)
+    s.horde[0].left = 0
+    s.mobs.truncate(0)
+    s.me.x = -12.0
+    s.me.z = 5.0
+    for k in 0..rows { for i in 0..n {
+        let a = (i.to_f32() + k.to_f32() * 0.5) * TAU / n.to_f32()
+        let r = 1.0 + k.to_f32() * 0.95
+        s.add_mob(TEMP, s.me.x + a.sin() * r, s.me.z + a.cos() * r, s.me.x, s.me.z, 0.0, 0)
+        s.mobs[s.mobs.len() - 1].hr = 3.0
+    } }
+    move s
+}
+
+/// How far the dodo gets in this many ticks, walking one way and rolling first if it is asked to.
+priv fn breaks(mut s: Sim, dx: f32, dz: f32, roll: bool, ticks: u64) -> f32 {
+    let (x, z) = (s.me.x, s.me.z)
+    let w = idle_intent()
+    w.mx = dx
+    w.mz = dz
+    for i in 0..ticks {
+        w.dodge = roll && i == 0
+        w.sprint = true
+        s.me.hp = s.max_hp()
+        s.tick(w)
+        assert !s.world.blocked(s.me.x, s.me.z, 0.3)
+        for m in s.mobs { assert !s.world.blocked(m.x, m.z, 0.3) }
+    }
+    dist(x, z, s.me.x, s.me.z)
+}
+
+test "a ring of staff holds a dodo that walks, and a roll goes through it" {
+    for way in 0..8u64 {
+        let a = way.to_f32() * TAU / 8.0
+        let shut = ringed(8, 2)
+        let held = breaks(mut shut, a.sin(), a.cos(), false, 60)
+        let open = ringed(8, 1)
+        let out = breaks(mut open, a.sin(), a.cos(), true, 60)
+        let deep = ringed(9, 4)
+        let far = breaks(mut deep, a.sin(), a.cos(), true, 40)
+        assert held < 1.0 && out > 3.0
+        // Four deep, one roll is not enough.
+        assert far > held && far < 3.6
+    }
+}
+
+test "nobody in the mill ends up inside anybody else, or in a wall" {
+    let s = night(0)
+    pass(mut s, 60 * 6)
+    s.me.x = -21.0
+    s.me.z = 14.0
+    s.pack_in(60)
+    for _i in 0..600u32 { s.me.hp = 1000000.0; s.tick(idle_intent()) }
+    let worst: f32 = 9.0
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].mood == .Dead { continue }
+        assert !s.world.blocked(s.mobs[i].x, s.mobs[i].z, 0.3)
+        for k in i + 1..s.mobs.len() { if s.mobs[k].mood != .Dead { worst = minf(worst, dist(s.mobs[i].x, s.mobs[i].z, s.mobs[k].x, s.mobs[k].z)) } }
+    }
+    assert worst > 0.55
+}
+
+test "tins dipped in molasses stick to whoever they hit, and to walls" {
+    let s = night(0)
+    pass(mut s, 60 * 6)
+    s.horde[0].left = 0
+    s.mobs.truncate(0)
+    s.pro.cash = 1000
+    use(mut s, S_DIP)
+    assert s.tea(DIPPED) && s.pro.cash == 1000 - DIP_PRICE
+    use(mut s, S_DIP)
+    assert s.pro.cash == 1000 - DIP_PRICE
+    s.me.x = -12.0
+    s.me.z = 5.0
+    s.add_mob(TEMP, -12.0, 11.0, -12.0, 11.0, 0.0, 0)
+    s.mobs[0].hr = 0.5
+    let w = idle_intent()
+    w.ax = -12.0
+    w.az = 11.0
+    w.toss = true
+    for _i in 0..20u32 { s.tick(w) }
+    w.toss = false
+    let stuck = false
+    let boom = false
+    for _i in 0..180u32 {
+        s.tick(w)
+        if s.pots.len() > 0 && s.pots[0].grip == .Some(0) { stuck = true; assert dist(s.pots[0].x, s.pots[0].z, s.mobs[0].x, s.mobs[0].z) < 0.4; let _ = s.still_text() }
+        if stuck && s.pots.len() == 0 { boom = true }
+    }
+    assert stuck && boom && s.mobs[0].mood == .Dead
+    // Nobody there: it stays on the wall it met, and does not roll.
+    s.pots.push(lob(POWDER, p2(-12.0, 11.0), p2(-12.0, 20.0), s.mark(), 1.5))
+    s.pots[0].grip = .Some(LOOSE)
+    pass(mut s, 40)
+    assert s.pots.len() == 1 && s.pots[0].grip == .Some(FAST)
+    let (x, z) = (s.pots[0].x, s.pots[0].z)
+    pass(mut s, 20)
+    assert s.pots[0].x == x && s.pots[0].z == z
+    pass(mut s, 60)
+    assert s.pots.len() == 0
+}
+
+test "later shifts put more of them up at once, a little at a time" {
+    assert floor_of(1) == FLOOR && floor_of(8) == FLOOR && floor_of(9) == FLOOR + 2
+    for r in 1..40u32 { assert floor_of(r + 1) >= floor_of(r) && floor_of(r + 1) <= floor_of(r) + 2 }
+    assert floor_of(100) == PACKED && floor_of(4000000000) == PACKED
+}
+
+test "a crowd finds its way into the narrow rooms, and out again" {
+    for (x, z, ox, oz) in [(-8.0f32, -12.5f32, -14.0f32, -6.0f32), (17.0, -12.0, 8.0, -5.0)] {
+        let s = night(0)
+        for i in 0..3u64 { s.open_door(i) }
+        pass(mut s, 60 * 6)
+        s.me.x = ox
+        s.me.z = oz
+        s.pack_in(30)
+        for _i in 0..60 * 12u32 { s.me.hp = 1000000.0; s.tick(idle_intent()) }
+        for go in [p2(x, z), p2(ox, oz)] {
+            s.me.x = go.x
+            s.me.z = go.z
+            s.horde[0].left = 0
+            for _i in 0..60 * 15u32 { s.me.hp = 1000000.0; s.me.x = go.x; s.me.z = go.z; s.tick(idle_intent()) }
+            let near: u32 = 0
+            let all: u32 = 0
+            for m in s.mobs { if m.mood != .Dead { all += 1; if dist(m.x, m.z, go.x, go.z) < 6.0 { near += 1 } } }
+            assert all >= 20 && near * 10 >= all * 7
+        }
+    }
+}
+
+test "the last of a shift hides without a sound, and then has had enough" {
+    let s = night(0)
+    pass(mut s, 60 * 6)
+    s.horde[0].left = 0
+    s.mobs.truncate(0)
+    s.me.x = -12.0
+    s.me.z = 6.0
+    s.me.hp = 1000000.0
+    s.add_mob(TEMP, -5.0, 6.0, -5.0, 6.0, 0.0, 0)
+    s.mobs[0].hr = 2.5
+    assert s.hushed()
+    let hid = false
+    let came: u64 = 0
+    for i in 0..60 * 40u64 {
+        s.me.x = -12.0
+        s.me.z = 6.0
+        s.me.hp = 1000000.0
+        s.tick(idle_intent())
+        if !s.world.sees(s.me.x, s.me.z, s.mobs[0].x, s.mobs[0].z) { hid = true }
+        if came == 0 && hid && dist(s.me.x, s.me.z, s.mobs[0].x, s.mobs[0].z) < 1.5 { came = i }
+    }
+    assert hid && came > 60 * 8 && came < 60 * 35
+    s.mobs[0].kind = CHIEF
+    assert !s.hushed()
+}
+
+test "they are heard in the drain before they are out of it, and the lights go before a boss" {
+    let s = night(0)
+    s.horde[0].round = 2
+    s.horde[0].rest = 4.0
+    assert s.blackout(false) == 0.0
+    let dark = false
+    let heard = false
+    for _i in 0..60 * 7u32 {
+        s.events.clear()
+        s.tick(idle_intent())
+        if s.living() == 0 {
+            if s.blackout(false) == 1.0 && s.blackout(true) == 1.0 { dark = true }
+            for e in s.events { if e.kind == .Scratch { heard = true } }
+        }
+    }
+    assert dark && heard && s.living() > 0 && s.blackout(false) == 0.0
+    // A calm shift leaves them on.
+    s.horde[0].round = 3
+    s.horde[0].rest = 0.5
+    assert s.blackout(false) == 0.0
+}
+
+test "an egg makes room, and full pockets last a while" {
+    let s = ringed(8, 1)
+    s.me.hp = 20.0
+    s.lay(E_FULL, s.me.x, s.me.z)
+    pass(mut s, 40)
+    for m in s.mobs { assert dist(m.x, m.z, s.me.x, s.me.z) > 1.6 }
+    assert s.me.hp > 60.0 && s.brimming() > BRIM - 1.0
+    let had = s.pro.worn[0].load
+    let w = idle_intent()
+    w.ax = s.me.x
+    w.az = s.me.z + 5.0
+    for i in 0..120u32 { s.me.hp = 1000000.0; w.fire = i % 10 < 5; s.tick(w) }
+    assert s.pro.worn[0].load == had
+    for _i in 0..60 * 12u32 { s.me.hp = 1000000.0; s.tick(idle_intent()) }
+    assert s.brimming() == 0.0
+}
+
+test "the green line ends where a shot would" {
+    let s = night(0)
+    s.pro.worn[0] = loaded(G_BOLT, 1.0).with_part(FIT_SIGHT, K_LIME)
+    s.me.slot = 0
+    assert fitted(s.pro.worn[0]).hip < gun_of(G_BOLT).hip * 0.6
+    // Nobody about: it runs to a wall, and further along the same line there is no floor.
+    let (wall, none) = s.beam()
+    assert !none && wall > 1.0
+    let (dx, dz) = (s.me.yaw.sin(), s.me.yaw.cos())
+    s.add_mob(TEMP, s.me.x + dx * 0.55 + dx * wall * 0.5, s.me.z + dz * 0.55 + dz * wall * 0.5, 0.0, 0.0, 0.0, 0)
+    let i = s.mobs.len() - 1
+    let (far, on) = s.beam()
+    assert on && far < wall * 0.5 && far > wall * 0.5 - 1.0
+    // A shot down the middle hits the one it is on.
+    let had = s.mobs[i].hp
+    s.shots.push(Shot { x: s.me.x + dx * 0.55, z: s.me.z + dz * 0.55, dx, dz, speed: 60.0, left: 40.0, gone: 0.0, dmg: 5.0, range: 30.0, pen: 0, owner: -1, steady: false, over: false, through: 0, met: 0 })
+    for _t in 0..30 { s.shots_tick(TICK) }
+    assert s.mobs[i].hp < had
+    // Once down, they are no longer in the way of it.
+    s.mobs[i].mood = .Dead
+    let (after, still) = s.beam()
+    assert !still && after == wall
+}
+
+test "when the dodo falls the staff step back from it" {
+    let s = ringed(8, 2)
+    s.die("A test")
+    assert s.phase == .Lost
+    pass(mut s, 120)
+    for m in s.mobs {
+        assert m.mood == .Dead || !s.world.blocked(m.x, m.z, 0.3)
+        if m.mood != .Dead { assert dist(m.x, m.z, s.me.x, s.me.z) > 1.3 }
+    }
+}
+
+test "a night kept from before a wall was built finds its feet" {
+    let s = night(0)
+    pass(mut s, 60 * 14)
+    assert s.mobs.len() > 0
+    s.me.x = -12.0
+    s.me.z = -10.0
+    // The wall of the store is somewhere near here.
+    for k in 0..400u64 { if !s.world.blocked(s.me.x, s.me.z, 0.3) { s.me.x = -14.0 + (k % 20).to_f32() * 0.2; s.me.z = -12.0 + (k / 20).to_f32() * 0.2 } }
+    assert s.world.blocked(s.me.x, s.me.z, 0.3)
+    s.mobs[0].x = s.me.x
+    s.mobs[0].z = s.me.z
+    let .Some(q) = from_still(s.still_text()) else { assert false; return }
+    assert !q.world.blocked(q.me.x, q.me.z, 0.3) && !q.world.blocked(q.mobs[0].x, q.mobs[0].z, 0.3)
+    assert dist(q.me.x, q.me.z, s.me.x, s.me.z) < 1.5
 }

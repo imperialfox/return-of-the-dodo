@@ -14,6 +14,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   const stand = async (x, z) => { await g.page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 2, 30), [x, z]); await g.step(3); };
   const act = async () => { if (pad) await press(0, 3); else if (touch) await hit(2064); else await g.key('f', 3); };
   const pause = async () => { if (pad) await press(9); else if (touch) await hit(2512); else await g.key('Escape'); };
+  // One press shows the whole of the last panel, and a moment later its buttons.
+  const skip = async () => { if (pad) await press(0); else if (touch) await g.tap(40, 200); else { await g.page.mouse.click(40, 200); await g.step(2); } await g.step(30); };
   // The driver's own way of drawing is lost with the page.
   const again = async () => {
     await g.page.waitForTimeout(400); await g.page.reload(); await g.page.waitForFunction(() => document.body.classList.contains('ready'));
@@ -43,9 +45,12 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   await night(0, 5000, 0, 9); await stand(-3.2, 7); check(await says('Clear the way, 500 rupees'), 'the gate says its price'); await act();
   s = await read(); check(s.cash === 4500, 'a gate is bought', s.cash);
   await stand(-14, -13.7); await act(); s = await read(); check(s.cash === 4000, 'a gun comes off the wall', s.cash); await shot('gun');
+  await stand(-9, -13.4); check(await says('Dip your tins in molasses'), 'the molasses offers itself'); await shot('dip');
   await stand(17.2, -13.7); check(await says('The urn is cold'), 'no tea before the engine runs'); await act(); check((await read()).cash === 4000, 'and none is charged for');
   await stand(9.4, -12.1); check(await says('Start the engine'), 'the engine offers itself'); await act(); await g.step(60); check(await says('The engine is running'), 'and starts'); await shot('engine');
   await stand(17.2, -13.7); await act(); s = await read(); check(s.cash === 3100, 'then tea is served', s.cash); await g.step(2); check(await says('Feet'), 'and shows under the wind');
+
+  await stand(-9, -13.4); await act(); s = await read(); check(s.cash === 2700 && await says('sticky already'), 'and tins are dipped once', s.cash);
 
   // A louder night, with an egg of each kind.
   await stand(9, 3); await night(6, 3000, 1, 0); await g.step(150); check(await says('Glass jaws'), 'the first egg makes one hit enough'); await shot('fight');
@@ -73,18 +78,21 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
 
   // Lost, and again, and won.
   await hit(605); await fits('the title'); await hit(910); await hit(3460); await night(9, 0, 0, 9);
-  for (let i = 0; i < 40 && (await read()).screen !== S.Over; i++) await g.step(120);
-  await g.step(150); s = await read(); check(s.phase === 3 && s.screen === S.Over && await says('9 of 10') && s.set.best[1] === 8, 'a lost night says how far it went, and it is written down', [s.phase, s.screen, s.set.best]); await fits('the last panel'); await shot('lost');
+  for (let i = 0; i < 400 && (await read()).screen !== S.Over; i++) await g.step(12);
+  await g.step(60); check(!(await says('Extinct, again')), 'time drags before the word comes down'); await shot('falling');
+  await g.step(100); check(await says('Extinct, again') && !(await says('Shift reached')), 'then it lands, and the numbers wait'); await shot('word');
+  await g.step(240); check(await says('Company staff retired') && !(await says('Your best')), 'they come one line at a time'); await shot('counting');
+  await skip(); s = await read(); check(s.phase === 3 && s.screen === S.Over && await says('9 of 10') && s.set.best[1] === 8, 'a lost night says how far it went, and it is written down', [s.phase, s.screen, s.set.best]); await fits('the last panel'); await shot('lost');
   check(body(s.own) === own, 'the real game has still not noticed');
   // Dying on the last shift is not finishing it.
   await hit(3462); await night(10, 0, 0, 9);
   for (let i = 0; i < 40 && (await read()).screen !== S.Over; i++) await g.step(120);
-  await g.step(150); s = await read(); check(s.phase === 3 && await says('10 of 10') && s.set.best[1] === 9, 'dying on the tenth shift is not reaching the end of it', [s.phase, s.set.best]);
+  await g.step(200); await skip(); s = await read(); check(s.phase === 3 && await says('10 of 10') && s.set.best[1] === 9, 'dying on the tenth shift is not reaching the end of it', [s.phase, s.set.best]);
   await hit(3462); s = await read(); check(s.phase === 1 && s.screen === S.Play && s.cash === 0, 'another night starts from nothing', [s.phase, s.screen]);
   await night(10, 0, 1, 9);
   // The boss outlives one certificate, and the rest arrive a few at a time.
   for (let i = 0; i < 60 && (await read()).phase === 1; i++) { await night(0, 0, 1, 2); await g.step(60); await stand(i % 2 ? 9 : -12, i % 2 ? 3 : 6); }
-  await g.step(90); s = await read(); check(s.phase === 2 && await says('Clocked off') && s.set.best[1] === 10, 'the tenth shift ends it', [s.phase, s.screen, s.set.best]); await shot('won');
+  await g.step(560); s = await read(); check(s.phase === 2 && await says('Clocked off') && s.set.best[1] === 10, 'the tenth shift ends it', [s.phase, s.screen, s.set.best]); await shot('won');
   await hit(3463); s = await read(); check(s.screen === S.Title && s.phase === 0 && body(s.own) === own, 'and the title is where it was left', [s.screen, s.phase]);
 
   // Preferences from before there was a horde mode.

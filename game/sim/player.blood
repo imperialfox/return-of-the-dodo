@@ -4,6 +4,10 @@ namespace sim
 /// How fast the dodo turns to face its aim when it is not running, radians a second.
 pub const TURN: f32 = 26.0
 
+/// Coming out of a roll at a run is a burst of speed: how many seconds it lasts, and how much faster it starts.
+pub const BURST: f32 = 0.6
+const BURST_GAIN: f32 = 0.4
+
 /// What is in hand: a gun row, or none for beak only.
 pub fn Sim.held(s: Sim) -> Item { if s.me.slot < 2 { s.pro.worn[s.me.slot.to_u64()] } else { EMPTY } }
 
@@ -49,10 +53,13 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let running = want.sprint && mlen > 0.4 && s.me.wind > least && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0
     if running { s.me.sneak = false }
     s.me.sprint = running
+    // A burst belongs to the run it began. Walking, aiming or firing ends it.
+    if s.me.dodge < 0.0 { s.me.dodge = if running { minf(s.me.dodge + dt, 0.0) } else { 0.0 } }
     s.me.wind = clampf(s.me.wind + (if running { -s.me.wind_cost() * (if s.tea(TEA_PACE) { 0.6 } else { 1.0 }) } else if s.me.dodge > 0.0 { 0.0 } else { s.me.wind_gain() }) * dt, 0.0, 100.0)
 
     let pace: f32 = if running { 5.9 } else if s.me.sneak { 1.9 } else { 3.9 }
     pace *= if band == 0 { 1.08 } else if band == 1 { 1.0 } else if band == 2 { 0.76 } else { 0.42 }
+    if s.me.dodge < 0.0 { pace *= 1.0 - s.me.dodge / BURST * BURST_GAIN }
     if armed { pace *= mix(1.0, fitted(gun).handling * 0.62, s.me.ads) }
     if s.tea(TEA_PACE) { pace *= 1.14 }
     if s.me.reload > 0.0 { pace *= 0.82 }
@@ -63,10 +70,23 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
         let push = (if band == 2 { 6.0 } else { 9.0 }) * smooth(0.0, 0.2, s.me.dodge + 0.05)
         s.me.vx = s.me.ddx * push
         s.me.vz = s.me.ddz * push
+        // Up on its feet and already running, much the way it rolled.
+        if s.me.dodge <= 0.0 && want.sprint && mlen > 0.4 && s.me.wind > 1.0 && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && want.mx * s.me.ddx + want.mz * s.me.ddz > mlen * 0.5 {
+            s.me.dodge = -BURST
+            s.me.sprint = true
+            s.me.vx = want.mx * pace
+            s.me.vz = want.mz * pace
+            s.emit(.Dodge, s.me.x, s.me.z, 1.0, yaw_of(want.mx, want.mz))
+        }
     } else {
         let k = ease(if mlen > 0.05 { 14.0 } else { 18.0 }, dt)
         s.me.vx = mix(s.me.vx, want.mx * pace, k)
         s.me.vz = mix(s.me.vz, want.mz * pace, k)
+    }
+    if s.horde.len() > 0 {
+        let v = s.wade(s.me.vx, s.me.vz)
+        s.me.vx = v.x
+        s.me.vz = v.z
     }
     let to = s.world.slide(p2(s.me.x, s.me.z), s.me.vx * dt, s.me.vz * dt, 0.36)
     let moved = dist(s.me.x, s.me.z, to.x, to.z)
@@ -206,7 +226,7 @@ priv fn pattern(n: u32) -> f32 {
 
 pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let it = s.pro.worn[i]
-    if !s.endless {
+    if !s.endless && s.brimming() <= 0.0 {
         it.load -= 1
         if s.horde.len() == 0 { it.cond = maxf(it.cond - 0.0009, 0.05) }
     }
@@ -220,12 +240,15 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let over = luck.chance(0.4)
     for _p in 0..g.pellets.to_u64() {
         let a = s.me.yaw + (luck.f() + luck.f() - 1.0) * sp
-        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over })
+        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over, through: g.bodies - 1, met: 0 })
     }
     let ease_k = if s.me.ads > 0.5 { 0.75 } else { 1.0 }
     s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (luck.f() - 0.5) * g.drift * 0.25
     if s.seats.len() == 0 { s.rng = luck }
     s.me.climb = minf(s.me.climb + g.kick * ease_k, 0.6)
+    // A powerful gun moves the dodo as well: a few centimetres, along the ground and no further than a wall lets it.
+    s.me.vx -= s.me.yaw.sin() * g.shove
+    s.me.vz -= s.me.yaw.cos() * g.shove
     s.me.shots += 1
     s.emit(.Shot, mx, mz, gun_no(it.id).to_f32() + (if it.part(FIT_MUZZLE) == K_COB { 0.5 } else { 0.0 }), s.me.yaw)
     s.noise(s.me.x, s.me.z, g.noise, true)
@@ -340,7 +363,7 @@ pub fn Sim.peck(mut s: Sim) {
     let unseen = s.unaware(i)
     s.emit(.PeckHit, s.mobs[i].x, s.mobs[i].z, if unseen { 1.0 } else { 0.0 }, 0.0)
     s.try_luck(i, if unseen { 90.0 } else { 24.0 }, 3, unseen, s.me.yaw.sin(), s.me.yaw.cos())
-    if s.mobs[i].mood == .Dead { s.prove(P_PECK) }
+    if s.mobs[i].mood == .Dead { s.hurl(i, s.me.yaw.sin(), s.me.yaw.cos(), 0.5); s.prove(P_PECK) }
 }
 
 pub fn Sim.mend_tick(mut s: Sim, want: Intent, dt: f32) {
