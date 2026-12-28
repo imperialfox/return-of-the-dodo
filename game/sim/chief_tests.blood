@@ -91,3 +91,18 @@ test "he is on duty most days, always outside and never on top of anyone" {
     }
     assert days > 15 && days < 40
 }
+
+test "a well placed shot does not cut his warning short" {
+    let lengths: Vec<f32> = []
+    for shot in [false, true] {
+        let s = audience(9.0)
+        for _i in 0..240u64 { if s.mobs[0].mood == .Windup { break }; s.tick(idle_intent()) }
+        assert s.mobs[0].mood == .Windup && !s.mobs[0].stamping()
+        if shot { s.hit_mob(0, 10.0, 0, true, 0.0, -1.0) }
+        let t: f32 = 0.0
+        while s.mobs[0].mood == .Windup && t < 3.0 { s.tick(idle_intent()); t += TICK }
+        assert s.mobs[0].mood == .Charge
+        lengths.push(t)
+    }
+    assert (lengths[0] - lengths[1]).abs() < 0.05
+}

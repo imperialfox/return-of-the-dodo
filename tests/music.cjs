@@ -47,8 +47,8 @@ const parts = [0, 1, 2].map(wav);
   let g = await enter(ctx);
   const join = await g.page.evaluate(async () => {
     const { Tunes } = await import(new URL('tunes.js', document.baseURI)), r = 8000, c = new OfflineAudioContext(1, r * 110, r), t = new Tunes(c, c.destination);
-    await new Promise((k) => setTimeout(k, 200));
-    for (let s = 0; s < 110; s += 0.5) c.suspend(s).then(async () => { t.tick(s < 75 ? 1 : s < 90 ? 0 : 1); await new Promise((k) => setTimeout(k, 12)); c.resume(); });
+    while (!t.list) await new Promise((k) => setTimeout(k, 10));
+    for (let s = 0; s < 110; s += 0.5) c.suspend(s).then(async () => { t.tick(s < 75 ? 1 : s < 90 ? 0 : 1); while (t.seat?.wait) await new Promise((k) => setTimeout(k, 2)); c.resume(); });
     const d = (await c.startRendering()).getChannelData(0), level = [];
     for (let i = 0; i + 400 <= d.length; i += 400) { let e = 0; for (let k = 0; k < 400; k++) e += d[i + k] ** 2; level.push(Math.sqrt(e / 400)); }
     return level; // twenty a second
