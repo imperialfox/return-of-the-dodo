@@ -17,6 +17,15 @@ The decision the game is built round: **one more building, or home now?** Weight
 ## Fighting
 Five guns with separate jobs: pistol, burst submachine gun, shotgun, automatic carbine, bolt rifle. Three calibres, with plain and armour-piercing rounds for two of them. Armour classes soak, wear out and can be mended. Recoil moves the reticle itself. Low cover stops shots unless you hug it. Pecking an unaware enemy from behind is decisive. Dodging has a safe window.
 
+### Things to throw
+| What | Does | Best for |
+|---|---|---|
+| Short answer | Powder tin: 1.5 second fuse, then a blast 4.2 m wide each way that hurts everyone, you included | Groups behind cover |
+| Chilli jar | A 3 m cloud for 7 seconds that nobody sees through; dazes boars | Leaving, or closing in |
+| Burning question | Burning rum on the ground, 2.1 m for 6.5 seconds | Closing a doorway |
+
+Holding shows the arc and the reach. Clerks and the Factor throw tins too, at where they last saw you, with a longer 2.3 second fuse, a closing red ring and a shouted warning. Clerks never do on Gentle.
+
 ## The Company
 | Who | Role | Tell | Answer |
 |---|---|---|---|
@@ -29,10 +38,10 @@ Five guns with separate jobs: pistol, burst submachine gun, shotgun, automatic c
 They patrol, notice, investigate sounds, call others, search where they last saw you and then give up. Wounded ones break for cover; none run away yet. They do not know where you are unless they saw or heard you.
 
 ## Growing
-Four things to improve twice each (workbench, stash, gizzard, nest), ten recipes, sixteen goods that open up as you escape, nine errands ending at five escapes. A dodo with nothing is given a pistol once.
+Four things to improve twice each (workbench, stash, gizzard, nest), thirteen recipes, nineteen goods that open up as you escape, nine errands ending at five escapes. A dodo with nothing is given a pistol once.
 
 ## Difficulty
 Chosen at the hatch each trip. Gentle: 0.6 of the damage, slower notice, exits marked. Fair. Harsh: 1.3 of the damage, quicker and steadier enemies.
 
 ## Not built yet
-Enemies that flee, more regions, weapon attachments, throwables, more bosses, weather variety, key-locked rooms, rebinding, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.
+Enemies that flee, more regions, weapon attachments, more bosses, weather variety, key-locked rooms, rebinding, achievements. Balance has not been tuned with people: scripted bots win about 2 raids in 12, which says little about a person.

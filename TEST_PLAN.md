@@ -2,10 +2,13 @@
 
 | Suite | What it proves | Last run | Result |
 |---|---|---|---|
-| `blood test game/sim` | 28 rules and property tests, including 12 scripted raids and 8 random inventories | 2026-12-28 | 28 pass |
+| `blood test game/sim` | 37 rules and property tests, including 12 scripted raids and 8 random inventories | 2026-12-28 | 37 pass |
 | `tests/raid.cjs mouse` | Title to shop, bench, errands, hatch, a kill, looting, map, pause, extraction, home and a claimed errand, by real browser events | 2026-12-28 | 22 pass |
 | `tests/raid.cjs touch` | The same at 874 × 402 with multi-touch | 2026-12-28 | 22 pass |
 | `tests/raid.cjs pad` | The same with a simulated standard controller | 2026-12-28 | 22 pass |
+| `tests/throw.cjs mouse`, `touch`, `pad` | Aiming, throwing and swapping all three throwables, with damage, cloud and fire | 2026-12-28 | all pass |
+| `tests/coast.cjs boat`, `cyclone`, `boss` | Leaving by pirogue, the full cyclone, and beating the Factor | 2026-12-28 | all pass |
+| `tests/pointer.cjs` | The pointer shows in menus and gives way to the reticle in a raid | 2026-12-28 | all pass |
 | `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |
 | `tests/design.cjs` | At 874 × 402 by touch: every control on every panel is thumb-sized and on the screen, panels close, the map does not stop the raid | 2026-12-28 | all pass |
 | `tests/speed.cjs` | Logic time and memory growth | 2026-12-28 | see PERFORMANCE_REPORT.md |
@@ -16,6 +19,6 @@ The browser tests step time by hand and move the dodo between places instead of 
 - **A real iPhone, or Safari at all.** This is the main target and the biggest gap. To check there: load time, frame rate after ten minutes, both thumbs with buttons, the home indicator and notch, sound after a phone call, the page after switching apps, saving after a day.
 - A physical controller. Firefox. Windows and Mac graphics drivers.
 - Sound by ear. It runs without errors; nobody has judged it.
-- The boss fight, the pirogue and the cyclone, played through in a browser. They pass simulation tests.
+- Being thrown at by enemies, and the smuggler's cart, in a browser. Enemy throws pass simulation tests.
 - Losing the graphics context. Installing to the home screen and opening offline.
 - Whether it is fun, fair or clear to someone who did not write it.
