@@ -26,6 +26,8 @@ pub fn App.panels(mut a: App) {
         .Crew => a.crew_panel()
         .Wrong => a.wrong_panel()
         .Shelf => a.shelf_panel()
+        .Ship => a.ship_panel()
+        .Story => a.story_panel()
         _ => {}
     }
     // Help and the wiki wait for the reader; anything said meanwhile is kept until they close.
@@ -310,6 +312,7 @@ priv fn App.wanted(a: App, id: u32) -> str {
             if u.a == id || u.b == id { return "Needed to improve the ${UP_NAMES[w.to_u64()]}" }
         }
     }
+    for i in 0..sim.REPAIRS.len() { let r = sim.REPAIRS[i]; if !a.sim.pro.made(i) && (r.a == id || r.b == id) { return "Needed for the ship: ${sim.REPAIR_NAMES[i]}" } }
     ""
 }
 
@@ -458,7 +461,7 @@ priv fn App.trade_panel(mut a: App) {
 }
 
 /// An ingredient: icon and have/need. Returns where the next one goes.
-priv fn App.need(mut a: App, x: f32, cy: f32, s: f32, id: u32, n: u32) -> f32 {
+pub fn App.need(mut a: App, x: f32, cy: f32, s: f32, id: u32, n: u32) -> f32 {
     if id == 0 || n == 0 { return x }
     let have = a.sim.owned(id)
     a.ui.item(rect(x, cy - s * 0.5, s, s), id, if have >= n { 1.0 } else { 0.45 })
@@ -822,7 +825,7 @@ priv fn App.help_panel(mut a: App) {
     let d = a.ui.dev
     let touch = d == .Touch
     let pad = d == .Pad
-    let rows: [(str, str); 12] = [
+    let rows: [(str, str); 13] = [
         ("Move", if touch { "Left thumb. Push further to run" } else if pad { "Left stick. ${a.button_for(10)} to run" } else { "${a.key_for(22)} ${a.key_for(0)} ${a.key_for(18)} ${a.key_for(3)}. ${a.key_for(K_SHIFT)} to run" }),
         ("Aim and shoot", if touch { "Right thumb. Past the red ring fires" } else if pad { "Right stick, ${a.button_for(6)} to steady, ${a.button_for(7)} to fire" } else { "Mouse. Right button or ${a.key_for(K_STEADY)} steadies, left fires" }),
         ("Dodge", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
@@ -835,10 +838,11 @@ priv fn App.help_panel(mut a: App) {
         ("Search, use", if touch { "Gold hand button" } else { a.hint(T_ACT) }),
         ("Pockets, map", if touch { "Top right" } else { "${a.hint(T_BAG)}, ${a.hint(T_MAP)}" }),
         ("Wiki", if touch { "Question mark, top right. Ask it anything" } else { "${a.hint(T_WIKI)}. Ask it anything" }),
+        ("Zoom", if touch { "Pinch with two fingers" } else if pad { "Hold ${a.button_for(6)}, D-pad up or down" } else { "Wheel, pinch or two-finger drag" }),
     ]
-    let rh: f32 = if small { 22.5 } else { 32.0 }
+    let rh: f32 = if small { 21.0 } else { 32.0 }
     let half = b.w * 0.56
-    for i in 0..12u64 {
+    for i in 0..13u64 {
         let (n, t) = rows[i]
         let y = b.y + 12.0 + i.to_f32() * rh
         a.ui.text(HEAD, if small { 13.0 } else { 16.0 }, b.x, y, n, GOLD, 1.0, .Left)
@@ -927,7 +931,7 @@ priv fn App.fresh(mut a: App) {
     a.scene.snap = true
     a.has_save = true
     a.asks |= 1
-    a.open(.Play)
+    if a.brief { a.open(.Play) } else { a.tell_tale(OPENING, .Play) }
 }
 
 /// How it ended.

@@ -30,8 +30,10 @@
 | Gun parts and old saves in a browser | `node tests/parts.cjs mouse`, `touch`, `pad` |
 | Locked rooms in a browser | `node tests/doors.cjs mouse`, `touch`, `pad` |
 | The Chief Bailiff in a browser | `node tests/chief.cjs mouse`, `touch`, `pad` |
+| Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
 | The wiki in a browser | `node tests/wiki.cjs mouse`, `touch`, `pad` |
 | Fill the wiki's tables and the game's copy of it | `node scripts/wiki.mjs` (the build does this too; `--check` changes nothing) |
+| The opening, the ship and the hen | `node tests/ship.cjs mouse`, `touch`, `pad` (every other suite skips the opening, with `brief` in the address) |
 | Weather in a browser | `node tests/weather.cjs mouse`, `touch` |
 | Chosen keys and buttons in a browser | `node tests/keys.cjs mouse`, `pad` |
 | Enemies running away | `node tests/flee.cjs` |

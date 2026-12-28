@@ -25,7 +25,7 @@ pub enum PropKind {
     Palm, Tree, Ebony, Filao, Bush, Fern, Rock, Basalt, Cane, Crate, CrateStack, Barrel, Sandbag, Fence,
     CartWreck, Boat, Lamp, Sign, Table, Bed, Shelf, Crusher, Vat, Chimney, Locker, Strongbox, Drawer,
     Workbench, Chest, Bell, Jetty, Pirogue, Culvert, Rug, Stove, Traveller, Stump, Barrier, Tent, Flag,
-    NestBed, Cart, Counter, Board, Hatch, Cabinet, Remains, Bridge, Logs, Mast,
+    NestBed, Cart, Counter, Board, Hatch, Cabinet, Remains, Bridge, Logs, Mast, Wreck,
 }
 
 @derive(Copy)
@@ -82,7 +82,7 @@ pub struct Post { pub x: f32, pub z: f32, pub r: f32, pub mix: u32, pub n: u32, 
 @derive(Copy)
 pub struct Exit { pub kind: u32, pub x: f32, pub z: f32, pub r: f32 }
 
-/// `kind`: 0 chest, 1 trader, 2 workbench, 3 quest board, 4 hatch, 5 nest.
+/// `kind`: 0 chest, 1 trader, 2 workbench, 3 quest board, 4 hatch, 5 nest, 6 the ship.
 @derive(Copy)
 pub struct Station { pub kind: u32, pub x: f32, pub z: f32 }
 
@@ -871,9 +871,12 @@ pub fn nest() -> World {
     w.stations.push(Station { kind: 5, x: -5.0, z: 2.2 })
     w.put(.Rug, -2.4, 0.2, 0.0, 1.4)
     w.round(.Stove, -8.0, -1.2, 0.0, 1.0, 0.45, 1.3)
-    w.round(.Barrel, 8.2, 4.8, 0.0, 1.0, 0.38, 0.95)
-    w.round(.Barrel, 7.4, 5.2, 0.7, 1.0, 0.38, 0.95)
-    w.square(.CrateStack, 5.4, 5.0, 0, 0.6, 0.6, 1.6)
+    // The ship, where she came through the roof. What has been mended is drawn over her by `Scene.residents`.
+    w.square(.Wreck, 6.2, 3.7, 0, 1.75, 0.85, 1.4)
+    w.stations.push(Station { kind: 6, x: 6.2, z: 2.2 })
+    // A second nest, made up and empty until the first launch.
+    w.round(.NestBed, -3.9, 3.8, 0.8, 0.82, 0.68, 0.35)
+    w.round(.Barrel, 8.5, 0.6, 0.0, 1.0, 0.38, 0.95)
     w.square(.Table, -2.6, 0.4, 0, 0.7, 0.45, 0.75)
     w.round(.Lamp, 2.2, 1.8, 0.0, 1.0, 0.12, 3.0)
     w.square(.Shelf, -8.4, 4.6, 1, 1.6, 0.4, 1.9)

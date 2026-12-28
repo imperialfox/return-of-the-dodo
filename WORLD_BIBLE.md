@@ -4,6 +4,14 @@ A made-up island, inspired by Mauritius and not a map of it.
 
 **What happened.** Everyone agrees the dodo is extinct. There is a certificate. The dodo disagrees, and so do a few friends who are also supposed to be gone.
 
+**How the hero got here.** A long way in the future the Dutch feel bad about the dodo, grow one from a museum bone, and send it back in a time machine to fetch the rest. The wormhole breaks the ship up, she comes out years too late, and the pieces land all over the island. The biggest went through the roof of the cellar that is now the Nest. Mending her is the point of the game; the certificate is a joke along the way.
+
+**The Second Clutch.** The ship. Orange, with a bicycle bell and a brass plate that says "With our sincere apologies". Real parts of her are out on the island; everything else is tin, rope and optimism.
+
+**The hen.** Fetched with her egg on the first short hop, from a nest that was about to be found. Rolls bandages. Not impressed.
+
+All of this may still change: it is a direction, not a fixed plot.
+
 **The residents**, all species lost from the Mascarenes:
 - **The dodo.** Says nothing. Files no paperwork.
 - **Old Cylindraspis**, giant tortoise, trader. Pays less than it is worth and tells you so.
@@ -16,4 +24,4 @@ A made-up island, inspired by Mauritius and not a map of it.
 
 **The Ebony Highlands**, above the coast: a cloud forest where the Company is turning the last ebony into desks. A crater lake, a river that leaves over the edge, the Sawmill and its Bunkhouse, the Tea House, the Signal Station, which reports everything to nobody, and the Old Nesting Ground, where the Company measured what was left. Ways out: the Log Hoist, a tea porter with room in the basket, and a goat track.
 
-**Tone.** Deadpan. The joke is bureaucracy meeting survival. Colonial history is the background, and the target of the joke is always the Company, never the people it exploited. No real people, companies or tragedies are named.
+**Tone.** Deadpan. The joke is bureaucracy meeting survival. Colonial history is the background, and the target of the joke is always the Company, never the people it exploited. No real people, companies or tragedies are named. The one exception is "the Dutch" of the far future, who are sorry, mean well and hold meetings. They are never enemies, and nobody else is named after them.

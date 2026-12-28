@@ -11,7 +11,7 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 const wrong = [], stale = [];
 
 // ── the rules, read from the source ──
-const src = Object.fromEntries(['sim/items', 'sim/fittings', 'sim/state', 'sim/profile', 'sim/sim', 'sim/player', 'sim/pots', 'sim/mobs', 'sim/doors', 'sim/chief', 'sim/weather', 'app/bind'].map((n) => [n, read(`game/${n}.blood`)]));
+const src = Object.fromEntries(['sim/items', 'sim/fittings', 'sim/state', 'sim/profile', 'sim/sim', 'sim/player', 'sim/pots', 'sim/mobs', 'sim/doors', 'sim/chief', 'sim/weather', 'sim/ship', 'app/bind'].map((n) => [n, read(`game/${n}.blood`)]));
 const rows = (file, re, want) => {
   const out = src[file].split('\n').flatMap((line) => [...line.matchAll(re)].map((m) => ({ m, skip: line.includes('wiki: skip') })));
   if (out.length < want) throw new Error(`game/${file}.blood: found ${out.length} rows for ${re}, expected at least ${want}. Has the table changed shape?`);
@@ -23,11 +23,11 @@ const items = rows('sim/items', /\brow\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"
   .map(({ m, skip }, id) => ({ id, skip, name: text(m[1]), note: text(m[2]), kind: m[3], weight: +m[4], value: +m[5], stack: +m[6], rarity: +m[7], a: +m[8], b: +m[9] }));
 const structs = (file, name, want) => rows(file, new RegExp(`\\b${name} \\{ (\\w+: [\\d.]+[^}]*) \\}`, 'g'), want).filter((r) => !r.skip).map((r) => fields(r.m[1]));
 const guns = structs('sim/items', 'GunDef', 5), breeds = structs('sim/state', 'Breed', 5);
-const wares = structs('sim/profile', 'Ware', 21), recipes = structs('sim/profile', 'Recipe', 15), upgrades = structs('sim/profile', 'Upgrade', 8);
+const wares = structs('sim/profile', 'Ware', 21), recipes = structs('sim/profile', 'Recipe', 15), upgrades = structs('sim/profile', 'Upgrade', 8), repairs = structs('sim/ship', 'Repair', 2);
 const ids = Object.fromEntries([...src['sim/items'].matchAll(/pub const (\w+): u32 = (\d+)/g)].map((m) => [m[1], +m[2]]));
 const errands = rows('sim/profile', /\berrand\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)", \.(\w+), ([^,]+), (\d+), (\d+), (\w+), (\d+), (-?\d+)\)/g, +src['sim/profile'].match(/pub const ERRANDS: u64 = (\d+)/)[1])
   .map(({ m, skip }) => ({ skip, name: text(m[1]), text: text(m[2]), cash: +m[6], gift: ids[m[7]] ?? +m[7], n: +m[8], after: +m[9] }));
-const list = (name) => { const m = src['app/bind'].match(new RegExp(`${name}: \\[[^\\]]*\\] = \\[([^\\]]*)\\]`)); if (!m) throw new Error(`no ${name}`); return JSON.parse(`[${m[1]}]`); };
+const list = (name, file = 'app/bind') => { const m = src[file].match(new RegExp(`${name}: \\[[^\\]]*\\] = \\[([^\\]]*)\\]`)); if (!m) throw new Error(`no ${name}`); return JSON.parse(`[${m[1]}]`); };
 
 // ── words for numbers ──
 const n = (x, d = 1) => String(+x.toFixed(d));
@@ -74,7 +74,7 @@ const tables = {
   bags: () => [['Bag', 'Extra pockets', 'Weight', 'Price', 'Where'], ...seen('Pack').map((i) => ({ id: i.id, c: [i.name, i.a, `${n(i.weight)} kg`, i.value, source(i.id)] }))],
   mending: () => [['What', 'Gives back', 'Takes', 'Also', 'Weight', 'Price', 'Where'], ...seen('Med').map((i) => ({ id: i.id, c: [i.name, `${i.a} health`, `${{ 11: '1.7', 12: '3' }[i.id] || '1.4'} s`, i.b === 1 ? 'Stops bleeding' : 'Fills your wind', `${n(i.weight)} kg`, i.value, source(i.id)] }))],
   throwables: () => [['What', 'About it', 'Weight', 'Price', 'Where'], ...seen('Pot').map((i) => ({ id: i.id, c: [i.name, i.note, `${n(i.weight)} kg`, i.value, source(i.id)] }))],
-  materials: () => [['Material', 'About it', 'Used for', 'Weight', 'Price'], ...seen('Part').map((i) => { const used = [...recipes.filter((r) => [r.a, r.b, r.c].includes(i.id)).map((r) => items[r.out].name), ...[...new Set(upgrades.filter((u) => [u.a, u.b].includes(i.id)).map((u) => ['workbench', 'stash', 'gizzard', 'nest'][u.what]))].map((w) => `a better ${w}`)]; return { id: i.id, c: [i.name, i.note, used.join(', '), `${n(i.weight)} kg`, i.value] }; })],
+  materials: () => [['Material', 'About it', 'Used for', 'Weight', 'Price'], ...seen('Part').map((i) => { const used = [...recipes.filter((r) => [r.a, r.b, r.c].includes(i.id)).map((r) => items[r.out].name), ...[...new Set(upgrades.filter((u) => [u.a, u.b].includes(i.id)).map((u) => ['workbench', 'stash', 'gizzard', 'nest'][u.what]))].map((w) => `a better ${w}`), ...(repairs.some((r) => [r.a, r.b].includes(i.id)) ? ['the ship'] : [])]; return { id: i.id, c: [i.name, i.note, used.join(', '), `${n(i.weight)} kg`, i.value] }; })],
   valuables: () => [['Valuable', 'About it', 'How rare', 'Weight', 'Sells for'], ...seen('Trade').map((i) => ({ id: i.id, c: [i.name, i.note, rarity[i.rarity], `${n(i.weight)} kg`, Math.floor(i.value * 0.55)] }))],
   keys: () => [['Key', 'What it opens', 'Sells for', 'Where'], ...seen('Key').map((i) => ({ id: i.id, c: [i.name, i.note, Math.floor(i.value * 0.55), source(i.id)] }))],
   papers: () => [['Paper', 'About it'], ...seen('Quest').map((i) => ({ id: i.id, c: [i.name, i.note] }))],
@@ -82,6 +82,7 @@ const tables = {
   wares: () => [['For sale', 'How many', 'Price', 'When'], ...wares.map((w) => ({ id: w.id, c: [items[w.id].name, w.n, items[w.id].value * w.n, trips(w.after).replace(/^./, (c) => c.toUpperCase())] }))],
   recipes: () => [['Make', 'How many', 'From', 'Needs'], ...recipes.map((r) => ({ id: r.out, c: [items[r.out].name, r.n, cost(r), bench[r.level].replace(/^./, (c) => c.toUpperCase())] }))],
   upgrades: () => [['Improvement', 'Rupees', 'Materials', 'What you get'], ...upgrades.map((u) => ({ c: [`${['Workbench', 'Stash', 'Gizzard', 'Nest'][u.what]}, level ${u.to}`, u.cash, cost({ ...u, c: 0 }), [['More things to make', 'Everything there is to make'], ['42 places instead of 30', '60 places'], ['Two things kept safe instead of one', 'Three things kept safe'], ['112 health', '124 health']][u.what][u.to - 1]] }))],
+  repairs: () => [['Part', 'From'], ...list('REPAIR_NAMES', 'sim/ship').map((name, i) => ({ c: [name, cost({ ...repairs[i], c: 0 })] }))],
   errands: () => [['Errand', 'What to do', 'Reward', 'Opens after'], ...errands.filter((e) => !e.skip).map((e) => ({ c: [e.name, e.text, `${e.cash} rupees, ${thing(e.gift, e.n)}`, e.after < 0 ? 'Open from the start' : errands[e.after].name] }))],
   keyboard: () => controls('ACTION_NAMES', 'HOME_KEYS', keyName, 'k'),
   controller: () => controls('BUTTON_NAMES', 'HOME_BUTTONS', (b) => BUTTONS[b], 'b'),
