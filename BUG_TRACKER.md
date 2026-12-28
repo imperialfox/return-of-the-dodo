@@ -10,6 +10,10 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| With a worn controller stick and a small dead zone, aiming stayed dead after the pockets or the map were shut | A right stick that is pushed when a panel shuts is ignored until it comes back to nothing, and a worn one never does. Now near the middle is enough |
+| Trips recorded before there was food could no longer be watched | A recording holds the dodo as it stood, and only saves were given the numbers food needs. Now both are |
+| In company, a search that was shut could open again for a picture, and stay open while the raid waited for somebody | Shutting it is an order that waits for the next tick, and until then the page saw a container open and opened the panel for it |
+| A made-up order in a shared raid could drop things from the stash at home | The rule for dropping did not ask where from |
 | Coming back to a shared raid whose other players had all finished could hang the whole page (found by random parties, never seen in play) | While the raid is told again from the start nobody was left whose turn it had to wait for, so it ran on without end. Now it stands still until the first turn of whoever comes back |
 | A shared raid of three or four could stand still for good when several dropped out and came back within seconds of each other (found by random parties, never seen in play) | Whoever comes back starts two seconds after the furthest anybody has got, so the turns of one can be many seconds ahead of another's in the relay's one order. The page stopped reading the post at 200 turns ahead, and the turn everyone was waiting for lay further down. Now it reads on when the raid has not moved since the last picture |
 | A trip gone back to after it had ended was written down as an ordinary one, so the balance record counted it twice | Going back was noted on the recording under way, and there is none once the trip is over |
