@@ -105,6 +105,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if !whole.contains("\"readout\":") { whole = whole.trim().replace("}", ",\"readout\":0}") }
         // And those from before the player could zoom.
         if !whole.contains("\"zoom\":") { whole = whole.trim().replace("}", ",\"zoom\":0.0}") }
+        // And those from before the hotbar.
+        if !whole.contains("\"bar\":") { whole = whole.trim().replace("}", ",\"bar\":[]}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
         got.mend()
         a.set = got
@@ -352,6 +354,7 @@ priv fn App.sense(a: App) -> Vec<f32> {
 priv fn App.controls(a: App) -> Vec<f32> {
     let v: Vec<f32> = [a.ui.focus.to_f32()]
     for x in a.ui.seen { v.push(x) }
+    if a.screen == .Play && !a.watching() { for c in a.bar_cells() { for q in [(CELL + c.k.to_u32()).to_f32(), c.b.x * a.ui.k, c.b.y * a.ui.k, c.b.w * a.ui.k, c.b.h * a.ui.k] { v.push(q) } } }
     if a.ui.dev == .Touch && a.screen == .Play {
         for b in a.layout() { for q in [2000.0 + b.bit.to_f32(), (b.x - b.r) * a.ui.k, (b.y - b.r) * a.ui.k, b.r * 2.0 * a.ui.k, b.r * 2.0 * a.ui.k] { v.push(q) } }
     }

@@ -304,7 +304,8 @@ priv fn App.hud(mut a: App) {
         a.throws(my)
         a.vitals()
         a.gun_card()
-        if a.ui.dev != .Touch { a.pot_card() }
+        if a.loose_pot() { a.pot_card() }
+        a.bar_up()
         if a.testing() { a.lab_sign() } else if !a.watching() { a.timer() }
         if a.sim.toss <= 0.0 { a.reticle(my) }
     } else {
@@ -600,6 +601,7 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
     // The gun card itself changes the rounds.
     let card = rect(a.ui.w * 0.5 - 90.0, a.ui.h - a.ui.b - 64.0, 180.0, 64.0)
     taken.push(card)
+    a.bar_touch(mut taken)
     if a.sim.phase == .Raid { for g in a.ui.fingers { if g.fresh && card.has(g.x, g.y) { a.pad.taps |= T_AMMO; a.buzz = 8 } } }
     a.pad.thumbs(a.ui, taken, dt)
     // A panel opened by this touch must not take the same touch as a press of its own.

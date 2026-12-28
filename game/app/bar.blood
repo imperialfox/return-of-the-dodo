@@ -1,0 +1,315 @@
+/// The hotbar: nine places along the bottom, each with a number key.
+/// The first two are the gun belt and take nothing but weapons. The other seven each stand for a kind of thing, not a pocket:
+/// a place set to bandages uses whichever bandage is carried, and waits, pale, while there is none.
+/// What stands where is a preference, kept in `Settings.bar`. The rules only ever hear an `Order`, so shared raids stay in step.
+namespace app
+
+pub const GUNS: u64 = 2
+pub const SLOTS: u64 = 9
+/// The places after the guns, 3 to 9.
+pub const FREE: u64 = 7
+pub const HOME_BAR: [u32; 7] = [sim.M_BAND, sim.M_POULT, sim.F_TEA, sim.F_COCO, sim.B_POWDER, sim.B_PEPPER, sim.B_FLAME]
+/// The controls' numbers in an open bag, and in the list of controls that tests read.
+pub const CELL: u32 = 3340
+
+pub fn home_bar() -> Vec<u32> { let v: Vec<u32> = []; for k in HOME_BAR { v.push(k) }; move v }
+
+/// What a controller has chosen on the bar, and what is being done with it.
+pub struct Bar {
+    /// Which of the seven, from 0.
+    pub at: u64
+    /// Seconds for which the name of what was just chosen is still shown.
+    pub said: f32
+    /// The number key holding up a throw, from 0, or -1.
+    pub held: i32
+    /// What the mouse is over in the bag.
+    pub over: Pick
+}
+
+/// A controller starts on the first thing to throw, because that is what its button always did.
+pub fn new_bar() -> Bar { Bar { at: 4, said: 0.0, held: -1, over: NOTHING } }
+
+@derive(Copy)
+pub struct Cell { pub k: u64, pub b: Box }
+
+/// Can this stand in places 3 to 9? Anything used up by using it.
+pub fn barable(kind: sim.Kind) -> bool { kind == .Med || kind == .Food || kind == .Pot }
+
+/// Put a thing in one of the seven places. If it already had one, the two trade.
+pub fn put_on_bar(mut v: Vec<u32>, k: u64, id: u32) {
+    let old = v[k]
+    for j in 0..v.len() { if v[j] == id { v[j] = old } }
+    v[k] = id
+}
+
+/// The first place holding something carried, from `at` on and round again. When what stood at `at` has run out, the same sort of thing comes first,
+/// so that the button that threw a tin does not start on a bandage. Nothing carried is -1.
+pub fn carried_from(ids: [u32], have: [bool], alike: [bool], at: u64) -> i32 {
+    for q in 0..2u32 { for i in 0..ids.len() { let k = (at + i) % ids.len(); if have[k] && (q == 1 || alike[k]) { return k.to_i32() } } }
+    -1
+}
+
+priv fn App.stock_of(a: App, id: u32) -> u32 { if id == 0 { 0 } else { sim.bag_count(a.sim.pro.pack, id) } }
+
+/// What the controller's button would use now, as one of the seven, or -1.
+pub fn App.chosen(a: App) -> i32 {
+    let have: Vec<bool> = []
+    let alike: Vec<bool> = []
+    let sort = a.sim.defs[a.set.bar[a.bar.at].to_u64()].kind
+    for id in a.set.bar { have.push(a.stock_of(id) > 0); alike.push(a.sim.defs[id.to_u64()].kind == sort) }
+    carried_from(a.set.bar, have, alike, a.bar.at)
+}
+
+priv fn App.remark(mut a: App, s: str) { a.toasts.push(Toast { text: s.clone(), t: 0.0 }) }
+
+/// Use what stands in one of the seven places. Answers whether it is to be thrown, which takes holding and letting go.
+priv fn App.use_slot(mut a: App, k: u64) -> bool {
+    let id = a.set.bar[k]
+    if id == 0 { return false }
+    if a.stock_of(id) == 0 { a.remark("${a.sim.defs[id.to_u64()].name}: none left."); return false }
+    let pot = sim.is_pot(id)
+    a.tell(sim.Order { deed: if pot { .Ready } else { .Mend }, a: .Pack, i: 0, b: .Pack, j: id.to_u64() })
+    pot
+}
+
+/// Number keys and the controller's two bar buttons, before `Pad.intent` reads the rest.
+pub fn App.bar_keys(mut a: App, dt: f32) {
+    a.bar.said = sim.maxf(a.bar.said - dt, 0.0)
+    if a.sim.phase != .Raid { a.bar.held = -1; a.pad.hurl = false; a.pad.palm = false; return }
+    if a.ui.dev == .Pad {
+        a.bar.held = -1
+        a.pad.hurl = false
+        if a.pad.tap(15) { a.step_bar() }
+        // Held on after the last bandage, the button must not go on to wind up a throw.
+        if !a.pad.btn(5) { a.pad.palm = false }
+        if a.pad.tap(5) {
+            let k = a.chosen()
+            if k >= 0 { a.bar.at = k.to_u64(); a.pad.palm = !a.use_slot(k.to_u64()) }
+        }
+        return
+    }
+    a.pad.palm = false
+    if a.ui.dev != .Mouse { a.bar.held = -1; a.pad.hurl = false; return }
+    for k in 0..FREE {
+        let key = digit(k.to_u32() + 3)
+        if a.pad.hit(key) { a.bar.held = if a.use_slot(k) { k.to_i32() } else { -1 } }
+    }
+    a.pad.hurl = false
+    if a.bar.held < 0 { return }
+    let key = digit(a.bar.held.to_u32() + 3)
+    // One that was pressed and let go within this picture still counts.
+    a.pad.hurl = a.pad.key(key) || a.pad.hit(key)
+    if !a.pad.key(key) { a.bar.held = -1 }
+}
+
+/// On to the next thing carried.
+priv fn App.step_bar(mut a: App) {
+    let now = a.chosen()
+    if now < 0 { a.remark("Nothing in the hotbar to use."); return }
+    for i in 1..=FREE {
+        let k = (now.to_u64() + i) % FREE
+        if a.stock_of(a.set.bar[k]) == 0 { continue }
+        a.bar.at = k
+        a.bar.said = 1.6
+        a.ui.clicks.push(1)
+        return
+    }
+}
+
+// ── where it is ──────────────────────────────────────────────────────────────────────
+
+/// The places on show in play. A thumb gets only what is carried, in a row over the gun card: guns have that card and their own button.
+pub fn App.bar_cells(a: App) -> Vec<Cell> {
+    let out: Vec<Cell> = []
+    if a.sim.phase != .Raid || a.sim.down > 0.0 { return move out }
+    let foot = a.ui.h - a.ui.b
+    if a.ui.dev == .Touch {
+        let s: f32 = 42.0
+        let n: f32 = 0.0
+        for id in a.set.bar { if a.stock_of(id) > 0 { n += 1.0 } }
+        let w = n * (s + 4.0) - 4.0
+        // Between the walking thumb and the buttons beside the aiming one.
+        let x = sim.minf(a.ui.w * 0.5 - w * 0.5, a.ui.w - a.ui.r - 278.0 - w)
+        if a.set.lefty { x = a.ui.w - x - w }
+        for k in 0..FREE { if a.stock_of(a.set.bar[k]) > 0 { out.push(Cell { k: k + GUNS, b: rect(x, foot - 66.0 - s, s, s) }); x += s + 4.0 } }
+        return move out
+    }
+    // Between the health corner and the gun card, and over them where the window is too narrow.
+    let small = a.ui.small
+    let left = if small { a.ui.l + 12.0 } else { a.ui.l + 326.0 }
+    let right = a.ui.w - a.ui.r - (if small { 202.0 } else { 270.0 }) - (if a.loose_pot() { if small { 62.0 } else { 91.0 } } else { 0.0 })
+    let mid = a.ui.w * 0.5
+    let half = sim.minf(mid - left, right - mid)
+    let gap: f32 = 5.0
+    // Ten squares: the close one stands before the first gun.
+    let s = sim.minf((half * 2.0 - 8.0 + gap) / 10.0 - gap, if small { 42.0 } else { 54.0 })
+    let y = foot - (if small { 10.0 } else { 20.0 })
+    if s < 40.0 { s = 42.0; y -= if small { 58.0 } else { 100.0 } }
+    let x = mid - (10.0 * (s + gap) - gap + 8.0) * 0.5 + s + gap + 8.0
+    for k in 0..SLOTS { out.push(Cell { k, b: rect(x + k.to_f32() * (s + gap), y - s, s, s) }) }
+    move out
+}
+
+/// Is the thing ready to throw one that has no place on the bar? Then it keeps a card of its own.
+pub fn App.loose_pot(a: App) -> bool {
+    let id = a.sim.ready_pot()
+    id != 0 && !a.set.bar.contains(id) && (a.ui.dev == .Mouse || a.ui.dev == .Pad && a.chosen() < 0)
+}
+
+// ── how it looks ─────────────────────────────────────────────────────────────────────
+
+/// A key's name on a small cream cap, its left edge at `x`.
+priv fn App.cap(mut a: App, x: f32, y: f32, s: str) {
+    let w = sim.maxf(a.ui.width(HEAD, 11.0, s) + 8.0, 15.0)
+    a.ui.fill(rect(x, y, w, 15.0), CREAM, 0.95, 4.0)
+    a.ui.text(HEAD, 11.0, x + w * 0.5, y + 7.5, s, INK, 1.0, .Mid)
+}
+
+/// The key a place is on. The guns' keys and the rest are in two parts of the list.
+priv fn App.slot_key(a: App, k: u64) -> str { a.key_for(digit(k.to_u32() + 1)) }
+
+/// One place: its picture, its number and how many are left.
+priv fn App.cell_up(mut a: App, k: u64, b: Box, gold: bool, hot: bool) {
+    let it = if k < GUNS { a.sim.pro.worn[k] } else { sim.item(a.set.bar[k - GUNS], 1) }
+    let n = if k < GUNS { it.n } else { a.stock_of(it.id) }
+    let full = it.id != 0 && n > 0
+    a.ui.frame(b, INK2, if full { CARD } else { BARE }, 8.0, if gold { GOLD } else if hot { 0xffffff } else { CREAM }, if gold || hot { 1.0 } else if full { 0.30 } else { 0.12 }, if gold { 2.4 } else { 1.4 })
+    if it.id != 0 { a.ui.item(b.shrink(b.h * 0.03), it.id, if full { 1.0 } else { 0.28 }) }
+    if a.ui.dev == .Mouse { a.cap(b.x + 3.0, b.y + 3.0, a.slot_key(k)) }
+    if n > 1 || full && k >= GUNS { a.ui.label(HEAD, sim.clampf(b.h * 0.29, 12.0, 16.0), b.x + b.w - 4.0, b.y + b.h - 9.0, "$n", CREAM, 1.0, .Right) }
+}
+
+/// The bar in play.
+pub fn App.bar_up(mut a: App) {
+    let cells = a.bar_cells()
+    if cells.len() == 0 { return }
+    let touch = a.ui.dev == .Touch
+    let pad = a.ui.dev == .Pad
+    let ready = a.sim.ready_pot()
+    let pick = if pad { a.chosen() } else { -1 }
+    let many: u32 = 0
+    for id in a.set.bar { if a.stock_of(id) > 0 { many += 1 } }
+    for c in cells {
+        let id = if c.k < GUNS { 0u32 } else { a.set.bar[c.k - GUNS] }
+        let chosen = pick >= 0 && c.k == pick.to_u64() + GUNS
+        let using = a.sim.toss > 0.0 && id != 0 && id == ready || a.sim.me.heal > 0.0 && id != 0 && id == a.sim.me.heal_id
+        let hand = c.k < GUNS && c.k == a.sim.me.slot.to_u64() && a.sim.pro.worn[c.k].id != 0
+        let b = if chosen { rect(c.b.x, c.b.y - 5.0, c.b.w, c.b.h) } else { c.b }
+        a.cell_up(c.k, b, hand || chosen || using, false)
+        // The button that uses it, over the one it would use.
+        if chosen || !pad && !touch && id != 0 && id == ready {
+            let s = a.hint(T_TOSS)
+            let w = sim.maxf(a.ui.width(HEAD, 14.0, s) + 14.0, 24.0)
+            let _ = a.key_cap(b.x + b.w * 0.5 - w * 0.5, b.y - 15.0, s)
+            if chosen && a.bar.said > 0.0 { a.ui.label(HEAD, 17.0, b.x + b.w * 0.5, b.y - 40.0, a.sim.defs[id.to_u64()].name, CREAM, sim.sat(a.bar.said * 3.0), .Mid) }
+        }
+    }
+    if touch { return }
+    // For close quarters: the beak, or what is worn for the purpose.
+    let first = cells[0].b
+    let q = rect(first.x - first.w - 13.0, first.y, first.w, first.h)
+    let blade = if a.sim.pro.worn.len() > 5 { a.sim.pro.worn[5].id } else { 0u32 }
+    a.ui.frame(q, INK2, CARD, 8.0, CREAM, 0.30, 1.4)
+    if blade != 0 { a.ui.item(q.shrink(q.h * 0.03), blade, 1.0) } else { a.ui.sym(q.h * 0.56, q.x + q.w * 0.5, q.y + q.h * 0.56, S_BEAK, CREAM, 0.95) }
+    a.cap(q.x + 3.0, q.y + 3.0, a.hint(T_PECK))
+    if pad && many > 1 {
+        // Over the guns, which are never what it chooses, so it stays clear of the other key and the name.
+        let s = a.hint(T_POT)
+        a.ui.sym(14.0, first.x + 7.0, first.y - 13.5, S_SWAP, CREAM, 0.95)
+        a.cap(first.x + 18.0, first.y - 21.0, s)
+    }
+}
+
+/// Fingers on the bar. A thing to throw is dragged and let go like the throw button; anything else is used at a touch.
+pub fn App.bar_touch(mut a: App, mut taken: Vec<Box>) {
+    for c in a.bar_cells() {
+        taken.push(c.b)
+        for g in a.ui.fingers {
+            if !g.fresh || !c.b.has(g.x, g.y) { continue }
+            a.buzz = 8
+            if c.k >= GUNS && a.pad.toss_id == NO_FINGER && a.use_slot(c.k - GUNS) { a.pad.toss_id = g.id; a.pad.toss_x = g.x; a.pad.toss_y = g.y }
+        }
+    }
+}
+
+// ── arranging it, with the pockets open ──────────────────────────────────────────────
+
+/// The number of the place this thing has, 3 to 9, or 0.
+pub fn App.bar_no(a: App, id: u32) -> u64 {
+    for k in 0..FREE { if id != 0 && a.set.bar[k] == id { return k + 3 } }
+    0
+}
+
+/// Put what lies in a square into a place on the bar. Guns go to the belt itself.
+priv fn App.set_slot(mut a: App, from: Pick, k: u64) {
+    let it = a.sim.at(from.area, from.i)
+    if it.id == 0 { return }
+    let kind = a.sim.defs[it.id.to_u64()].kind
+    if k < GUNS {
+        if sim.worn_slot(kind) == 0 { a.tell(sim.Order { deed: .Shift, a: from.area, i: from.i, b: .Worn, j: k }) } else { a.remark("Slots 1 and 2 are only for guns.") }
+        return
+    }
+    if sim.worn_slot(kind) == 0 { a.remark("Guns go in slots 1 and 2."); return }
+    if !barable(kind) { a.remark("Slots 3 to 9 hold things to use or throw."); return }
+    put_on_bar(mut a.set.bar, k - GUNS, it.id)
+    a.asks |= 2
+    a.ui.clicks.push(2)
+}
+
+/// With the bag open a number key puts what is pointed at, or chosen, in that place. LB and RB move what a controller has chosen along.
+pub fn App.bar_sort(mut a: App) {
+    let from = if a.drag.on { a.drag } else if a.bar.over.on && a.ui.dev == .Mouse { a.bar.over } else { a.sel }
+    a.bar.over = NOTHING
+    if !from.on || from.i >= a.sim.area_len(from.area) || a.sim.hidden(from.area, from.i) { return }
+    if a.ui.dev == .Mouse { for k in 0..SLOTS { if a.pad.hit(digit(k.to_u32() + 1)) { a.set_slot(from, k); a.drag = NOTHING; return } } }
+    if a.ui.dev != .Pad || a.ui.page == 0 { return }
+    let id = a.sim.at(from.area, from.i).id
+    if id == 0 || !barable(a.sim.defs[id.to_u64()].kind) { return }
+    let no = a.bar_no(id)
+    let to = if no == 0 { if a.ui.page > 0 { 0u64 } else { FREE - 1 } } else { (no - 3 + (if a.ui.page > 0 { 1 } else { FREE - 1 })) % FREE }
+    a.set_slot(from, to + GUNS)
+}
+
+/// How tall the bar and its line of help are in the bag.
+pub fn App.bar_tall(a: App) -> f32 { if a.ui.small { 58.0 } else { 74.0 } }
+
+/// The bar in the bag, inside `b`. Drop something on a place, or choose it and press the place.
+pub fn App.bar_bag(mut a: App, b: Box) {
+    let gap: f32 = 5.0
+    let s = sim.minf((b.w + gap) / SLOTS.to_f32() - gap, if a.ui.small { 41.0 } else { 50.0 })
+    let x = b.x + b.w * 0.5 - (SLOTS.to_f32() * (s + gap) - gap) * 0.5
+    let y = b.y + b.h - s
+    let help = if a.ui.dev == .Pad { "LB and RB move what you choose along the hotbar." } else if a.ui.dev == .Touch { "Hotbar: drag things here. 1 and 2 are for guns." } else { "Hotbar: drag things here, or point at one and press its number. 1 and 2 are for guns." }
+    a.ui.label(BODY, if a.ui.small { 12.5 } else { 15.0 }, b.x + b.w * 0.5, y - (if a.ui.small { 9.0 } else { 13.0 }), help, CREAM, 0.95, .Mid)
+    let from = if a.drag.on { a.drag } else { a.sel }
+    let it = if from.on { a.sim.at(from.area, from.i) } else { sim.EMPTY }
+    let kind = a.sim.defs[it.id.to_u64()].kind
+    for k in 0..SLOTS {
+        let r = rect(x + k.to_f32() * (s + gap), y, s, s)
+        let takes = if k < GUNS { sim.worn_slot(kind) == 0 } else { barable(kind) }
+        // A controller has LB and RB, and must not walk down here by accident.
+        let h = if a.ui.dev == .Pad { Hit { hot: false, click: false, alt: false, held: false } } else { a.ui.spot(CELL + k.to_u32(), r) }
+        a.cell_up(k, r, a.drag.on && takes, h.hot || a.drag.on && r.has(a.ui.px, a.ui.py))
+        if a.ui.dev == .Touch { a.cap(r.x + 3.0, r.y + 3.0, "${k + 1}") }
+        if a.ui.dev == .Pad { continue }
+        if a.drag.on {
+            if a.ui.release && r.has(a.ui.px, a.ui.py) { a.set_slot(from, k); a.drag = NOTHING; a.ui.grab = 0 }
+        } else if h.alt && k >= GUNS { a.set.bar[k - GUNS] = 0; a.asks |= 2; a.ui.clicks.push(1) }
+        else if h.click {
+            if it.id != 0 && takes && from.area != .Worn { a.set_slot(from, k) } else { a.look_up(k) }
+        }
+    }
+}
+
+/// Choose, in the bag, what a place on the bar stands for.
+priv fn App.look_up(mut a: App, k: u64) {
+    if k < GUNS { if a.sim.pro.worn[k].id != 0 { a.sel = Pick { on: true, area: .Worn, i: k } }; return }
+    let id = a.set.bar[k - GUNS]
+    for i in 0..a.sim.pro.pack.len() { if id != 0 && a.sim.pro.pack[i].id == id { a.sel = Pick { on: true, area: .Pack, i }; return } }
+}
+
+/// In the bag, a small number on whatever has a place.
+pub fn App.bar_tag(mut a: App, id: u32, b: Box) {
+    let no = a.bar_no(id)
+    if no != 0 { a.cap(b.x + 3.0, b.y + 3.0, "$no") }
+}
