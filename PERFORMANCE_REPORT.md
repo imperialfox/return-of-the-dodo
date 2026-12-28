@@ -49,3 +49,7 @@ Since version 2 a record also says whether the player kept control, in `odd` (up
 
 ## If it is slow
 Set Picture quality to Low. For work on it, on the evidence of the Mac: draw fewer pixels first, then use 2 samples instead of 4 (0.3 to 0.5 ms). Grass, the shadow map and ambient occlusion each cost little there.
+
+## The player's zoom, 2026-12-28
+
+Measured at six places (beach, village, mill, cane, highland bridge, highland cane), 1280 × 720, software drawing in Chromium. All the way out against the usual distance: 3 to 10% more time a picture, up to 25% more triangles in five places and 80% more at the highland cane, which cost 6% more time there. Time spent in Blood did not change. Pixels are still the cost, and zooming adds none. Not measured on Ivan's Mac.

@@ -10,10 +10,11 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Dodge | Space | B | Double chevron |
 | Peck | V or middle button | LB | Beak |
 | Reload | R | X | Circling arrow |
-| Swap gun | 1, 2, wheel or a two-finger swipe | Y | Two arrows |
+| Swap gun | 1, 2 | Y | Two arrows |
 | Change rounds | T | D-pad up | Tap the gun card |
 | Mend | Q | D-pad left | Cross |
 | Throw | Hold G, aim, let go | Hold RB, aim with the right stick, let go | Hold its button, drag, let go; or tap to throw at the nearest enemy in view |
+| Zoom | Wheel, two-finger drag, pinch, - and = | Hold LT, D-pad up or down | Pinch or drag two fingers of one hand |
 | Swap what is thrown | X or 3 | D-pad right | Small arrows beside it |
 | Creep | C or Ctrl | Click right stick | Eye |
 | Search, use | F or E | A | Gold hand |
@@ -38,7 +39,9 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 - Losing focus releases every key. Hiding the page pauses the raid and saves.
 - Aim assist is for controller and touch only, and can be set to zero.
 - With a mouse the ring is drawn where the hand is on every picture, moved only by recoil. The body turns smoothly between ticks (`Scene.face`).
-- A swipe on a trackpad goes on sending wheel movement as it glides. `Swipe.feel` counts it once.
+- The wheel and a two-finger drag look alike to a browser, so both zoom and neither swaps guns. A pinch on a trackpad arrives as a wheel with Ctrl, or in Safari as a gesture. The page itself never zooms.
+- On touch a pinch is two fingers landing within a quarter of a second and a third of the screen of each other, on no button. Two thumbs are further apart.
+- Zoom (`Settings.zoom`) changes only the picture: what the dodo can see is decided by the rules.
 - A dodge, peck, reload or shot pressed up to 0.15 s too soon is kept until the dodo can do it. A shot clicked in mid-turn waits, at most about a tenth of a second, until the dodo faces the spot.
 - Of two opposite movement keys the later one wins.
 - The right stick (`Pad.steer`): small movements are followed gently and big ones quickly; the less it is pushed the finer it is; letting go moves nothing. Near an animal the aim slows and leans to where a round would meet it, with no step at the edge. This happens before the `Intent`, so shared raids need to know nothing of it. Touch still uses the pull in `Sim.player_tick`.
@@ -47,7 +50,7 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 - Vibration is used where the browser has it. iPhone Safari does not.
 
 ## Arrays passed each frame
-Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer, 8 wheel, 9–12 sticks, 13–14 triggers, 15 wheel or trackpad travel in CSS pixels, then from 16 four per finger: id, x, y, state (1 new, 2 held, 3 ended). Words: 0–1 keys held, 2–3 keys pressed, 4–5 mouse held and pressed, 6 controller buttons, 7 finger count, 8 flags (1 mouse moved, 2 hidden).
+Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer, 8 wheel, 9–12 sticks, 13–14 triggers, 15 wheel or trackpad travel in CSS pixels, then from 16 four per finger: id, x, y, state (1 new, 2 held, 3 ended). Slot 62 is a trackpad pinch. Words: 0–1 keys held, 2–3 keys pressed, 4–5 mouse held and pressed, 6 controller buttons, 7 finger count, 8 flags (1 mouse moved, 2 hidden).
 
 ## Choosing keys and buttons
 Settings has a Keys row (Controller with a controller in hand). Pick an action, then press what it should be on. The table above is the starting point.

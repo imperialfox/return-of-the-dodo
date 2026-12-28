@@ -35,6 +35,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  togeth
   const began = [await one.page.evaluate((c) => dodo.g.setOut([5, 0], 0, c), crew), await two.page.evaluate((c) => dodo.g.setOut([5, 0], 1, c), crew)];
   check(began[0] && began[1], 'both set out', began);
   await pass(30);
+  // One plays zoomed all the way out and the other all the way in, throughout: what a player sees must never reach the rules.
+  for (const [g, way] of [[one, 60], [two, -60]]) for (let i = 0; i < 6; i++) { await g.page.evaluate((way) => document.getElementById('game').dispatchEvent(new WheelEvent('wheel', { deltaY: way * 3, bubbles: true, cancelable: true })), way); await pass(1); }
+  const seen = await Promise.all(both.map((g) => g.page.evaluate(() => JSON.parse(dodo.take(1)).zoom)));
+  check(seen[0] === 1 && seen[1] === -1, 'one is zoomed out and the other in', seen);
   const a = await read(one), b = await read(two);
   check(a.phase === 1 && b.phase === 1 && Math.hypot(a.x - b.x, a.z - b.z) < 3 && Math.hypot(a.x - b.x, a.z - b.z) > 0.8, 'they start side by side', [a, b]);
 

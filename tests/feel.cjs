@@ -50,12 +50,11 @@ const FAST = 1 / 120, PISTOL = 1, SMG = 2, CARB = 4, K = 0.9;
   check(same === 0, 'the dodo turns on every picture, not every other one: pictures without turning, of 7', same);
 
   // 3. One swipe on a trackpad with its glide.
+  const tap2 = async () => { await page.keyboard.down('2'); await page.keyboard.up('2'); await step(4); };
   const swipe = (list, gap = 1) => page.evaluate(([list, gap]) => { const c = document.getElementById('game'); let swaps = 0; const slot = () => { const t = dodo.take(0); return JSON.parse(t.slice(t.indexOf('{'))).raid[0].me.slot; }; let was = slot(); for (const d of list) { c.dispatchEvent(new WheelEvent('wheel', { deltaY: d, bubbles: true, cancelable: true })); for (let i = 0; i < gap; i++) dodo.frame(1 / 120, false); const n = slot(); if (n !== was) swaps++; was = n; } return swaps; }, [list, gap]);
   const glide = [1, 4, 12, 26, 38, 41, 37, 33, 29, 26, 23, 20, 18, 16, 14, 12, 11, 10, 9, 8, 7, 6, 5, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1, 1, 1];
-  await fresh(PISTOL, CARB); let n = await swipe(glide); check(n === 1, 'one swipe with its glide swaps guns once: swaps', n);
-  await step(60); n = await swipe(glide.map((d) => -d)); check(n === 1, 'and so does the next swipe', n);
-  await step(60); n = await swipe([1, 1, 2, 1, 1]); check(n === 0, 'a finger resting on the pad swaps nothing', n);
-  await step(60); n = await swipe([120, 120, 120], 40); check(n === 3, 'a mouse wheel still swaps on each of three unhurried clicks', n);
+  await fresh(PISTOL, CARB); let n = await swipe(glide); check(n === 0, 'a swipe zooms and never swaps guns: swaps', n);
+  await step(60); await tap2(); check((await me()).slot === 1, 'the 2 key does', (await me()).slot);
 
   // 4. Pressed a little too soon.
   const early = async (what, ready, press, done) => { let lost = 0; for (const ms of [30, 70, 110]) { await fresh(SMG, CARB); await ready(ms); await press(); await step(1); let ok = false; for (let i = 0; i < 40 && !ok; i++) { await step(1); ok = done(await me()); } if (!ok) lost++; } check(lost === 0, `${what}: lost, of 3`, lost); };
