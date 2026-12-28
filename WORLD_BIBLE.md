@@ -10,6 +10,10 @@ A made-up island, inspired by Mauritius and not a map of it.
 
 **The hen.** Fetched with her egg on the first short hop, from a nest that was about to be found. Rolls bandages. Not impressed.
 
+**The Pendulum.** The ship's own, and how she knows when she is. The Company did not know what it was, but it was gold and it ticked, so the Chief Bailiff has it for a pocket watch. He has never been late.
+
+**The family.** A father in a straw hat, a mother in a blue scarf and a chick, fetched on the second launch from a beach on the west coast, before the cane. They forage whenever the dodo is out. The crab was not consulted.
+
 All of this may still change: it is a direction, not a fixed plot.
 
 **The residents**, all species lost from the Mascarenes:

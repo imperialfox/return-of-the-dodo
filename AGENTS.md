@@ -49,7 +49,7 @@
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |
 | The wiki in a browser | `node tests/wiki.cjs mouse`, `touch`, `pad` |
 | Fill the wiki's tables and the game's copy of it | `node scripts/wiki.mjs` (the build does this too; `--check` changes nothing) |
-| The opening, the ship and the hen | `node tests/ship.cjs mouse`, `touch`, `pad` (every other suite skips the opening, with `brief` in the address) |
+| The opening, the ship, both launches, the hen, the family and a long errand board | `node tests/ship.cjs mouse`, `touch`, `pad` (every other suite skips the opening, with `brief` in the address) |
 | Weather in a browser | `node tests/weather.cjs mouse`, `touch` |
 | Chosen keys and buttons in a browser | `node tests/keys.cjs mouse`, `pad` |
 | Enemies running away | `node tests/flee.cjs` |

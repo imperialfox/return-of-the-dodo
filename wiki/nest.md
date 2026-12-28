@@ -151,21 +151,30 @@ Four things can be improved, twice each.
 
 The Second Clutch brought you here from a long way in the future, and lies in the room on the right, under the hole she made. The game's story is mending her, to go back for the other dodos. Choose "How you got here" at the ship to hear the opening again.
 
-For now she takes two makeshift parts, and what they need can come from your stash as well as your pockets.
+So far there are two launches to get her ready for. Each takes two parts, and what they need can come from your stash as well as your pockets.
 
 <!-- table: repairs -->
 | Part | From |
 |---|---|
 | Patched hull | 6 Scrap tin, 2 Rope |
 | Borrowed gearbox | 3 Mill gear, 4 Brass |
+| The Pendulum | Pendulum |
+| Another gearbox | 4 Mill gear, 6 Brass |
 <!-- end -->
 
-You can make a part before Madame Rale asks for it; the [errand](errands.md) counts it all the same. Keep your mill gears: the workbench and the stash want some too. With both fitted, ring the bell. She makes one trip, a few years back, and the gearbox does not survive the landing.
+You can make a part before Madame Rale asks for it; the [errand](errands.md) counts it all the same. Keep your mill gears: the workbench and the stash want some too. With the hull and the gearbox fitted, ring the bell. She goes a few years back, and the gearbox does not survive the landing.
+
+The second launch goes further back, and takes another gearbox and the Pendulum. That one is hers, and cannot be made: the [Chief Bailiff](company.md) wears it as a watch. From the first launch until you have it, he is on duty on every trip to the coast. It weighs 4.5 kg and is too big to swallow. If you die with it, it lies with the rest of your things for one trip; after that he has it back.
 
 ## The hen
 <!-- also: hen egg bandage passenger rescue rescued save dodos -->
 
 A hen and her egg come home with you from the first launch, and take the spare nest. She puts a bandage in your pocket before every trip, if there is room, and gives you breakfast, so it is 9 minutes before you are peckish.
+
+## The family
+<!-- also: family three father mother chick straw hat second launch forage foraging free materials gift beach -->
+
+A family of three comes home with you from the second launch, and takes the nest by the hatch. Whenever you go out, so do they. After a trip of a minute and a half or more, whether or not you came back alive, they leave two kinds of material in your stash: scrap tin, sacking, rope, brass or black powder.
 
 ## Proof of life
 <!-- also: proof proofs achievement achievements trophy trophies medal medals badge badges list goals completion 100 percent -->

@@ -616,6 +616,17 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
     if kind == AUDITOR && s.rng.chance(0.25) { b[n] = item(D_PAY, 1); n += 1 }
     if kind == FACTOR && s.rng.chance(0.5) { b[n] = item(D_MUSEUM, 1); n += 1 }
     else if s.rng.chance(0.55) { b[n] = s.roll_loot(if is_boss(kind) { 3 } else { 1 }); n += 1 }
+    if kind == CHIEF {
+        // One for each dodo here who needs it, on top, so that nobody misses it.
+        let due = s.after_it()
+        if due > 0 {
+            let all: Vec<Item> = []
+            for _k in 0..due { all.push(item(Q_PEND, 1)) }
+            for it in b { all.push(it) }
+            b = move all
+            s.say_all("His watch has stopped. It is your Pendulum.")
+        }
+    }
     s.caches.push(Cache { kind: 5, x, z, yaw: s.mobs[i].yaw, items: move b, known: 0, search: 0.0, breed: i.to_u32() })
 }
 

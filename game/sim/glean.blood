@@ -54,7 +54,7 @@ pub fn Sim.shopping(s: Sim) -> Vec<Want> {
     let list: Vec<Want> = []
     let t = errand_table()
     for i in 0..t.len() { if s.pro.errands[i].open && !s.pro.errands[i].done && t[i].task == .Bring { ask(mut list, t[i].what, t[i].n) } }
-    for i in 0..REPAIRS.len() { let r = REPAIRS[i]; if !s.pro.made(i) { ask(mut list, r.a, r.an); ask(mut list, r.b, r.bn) } }
+    for i in 0..REPAIRS.len() { let r = REPAIRS[i]; if s.pro.lacks(i) { ask(mut list, r.a, r.an); ask(mut list, r.b, r.bn) } }
     for w in 0..4u32 { let k = s.next_upgrade(w); if k >= 0 { let u = UPGRADES[k.to_u64()]; ask(mut list, u.a, u.an); ask(mut list, u.b, u.bn) } }
     let out: Vec<Want> = []
     for w in list { let have = s.owned(w.id) + bag_count(s.pro.gizzard, w.id); if have < w.need { out.push(Want { id: w.id, have, need: w.need }) } }

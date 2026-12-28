@@ -464,4 +464,13 @@ pub fn Scene.residents(mut c: Scene, s: sim.Sim) {
         let turn = 0.35 + (t * 0.31).sin() * 0.12
         c.draw(M_HEN, M.at(-3.9, 0.1, 3.8).yaw(turn).size(1.3).grow(1.0, 1.0 + (t * 1.5).sin() * 0.012, 1.0), PLAIN, true)
     }
+    if on & 8 != 0 {
+        c.draw(M_SHIP_ARCH, at, PLAIN, true)
+        // Once a second each way, whatever else is going on.
+        c.draw(M_SHIP_BOB, at.go(0.0, SHIP_PIVOT, SHIP_HANG).roll((t * sim.PI).sin() * 0.42), PLAIN, true)
+    }
+    if on & 16 != 0 {
+        let sway = (t * 1.3 + 1.0).sin()
+        c.draw(M_FAMILY, M.at(1.75, 0.1, 3.9).yaw(-0.3 + (t * 0.23).sin() * 0.1).size(1.2).grow(1.0, 1.0 + sway * 0.01, 1.0), PLAIN, true)
+    }
 }
