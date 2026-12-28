@@ -1,7 +1,7 @@
 # The Company
-<!-- also: enemy enemies foes monsters bad guys rats guards staff who -->
+<!-- also: enemy enemies foes monsters bad guys rats guards staff who respawn come back reinforcements -->
 
-Everything that ate the dodos now has a job, a uniform and a pension. Nobody attacks without a warning you can see or hear.
+Everything that ate the dodos now has a job, a uniform and a pension. Nobody attacks without a warning you can see or hear. Those you kill stay dead until you go home, and the next trip has a full staff again.
 
 ## What they are like
 <!-- also: stats health compare list -->
