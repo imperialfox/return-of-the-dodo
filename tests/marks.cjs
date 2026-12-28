@@ -27,7 +27,7 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   const hold = (list) => page.evaluate((list) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, -0.9], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: list.includes(i), value: list.includes(i) ? 1 : 0 })) }]; }, list);
 
   await step(5); if (pad) await h.press(1); if (touch) await g.tap(5, 5);
-  const old = await settings(); delete old.compass; await page.evaluate((t) => dodo.give(1, t), JSON.stringify(old)); await step(1); check((await settings()).compass === 1, 'settings from before the compass load, with it on', (await settings()).compass);
+  const old = await settings(); delete old.compass; delete old.eyes; delete old.print; delete old.calm; delete old.tally; await page.evaluate((t) => dodo.give(1, t), JSON.stringify(old)); await step(1); check((await settings()).compass === 1, 'settings from before the compass load, with it on', (await settings()).compass);
   await load('save_v3_raid.txt', (s) => { s.pro.level = 1; s.raid[0].caches = [{ kind: 6, x: 30, z: 30, yaw: 0, items: [thing([TIN])], known: 1, search: 0, breed: 0 }]; }, -20, 30);
   check((await dist()).length === 0, 'no marks to begin with', await dist()); await shot('compass');
 

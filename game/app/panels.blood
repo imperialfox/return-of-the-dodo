@@ -34,6 +34,7 @@ pub fn App.panels(mut a: App) {
         .Ship => a.ship_panel()
         .Story => a.story_panel()
         .Proofs => a.proofs_panel()
+        .Sight => a.sight_panel()
         _ => {}
     }
     if a.screen == .Bag || a.screen == .Trade { a.peek_pane() }
@@ -653,7 +654,8 @@ priv fn App.pause_panel(mut a: App) {
     if a.ui.button(603, rect(b.x, b.y + (bh + 8.0) * 3.0, if a.wrong.can { hw } else { b.w }, bh), "Full screen", INK2, true) { a.asks |= 16 }
     if a.wrong.can { if a.ui.button(609, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 3.0, hw, bh), "That felt wrong", INK2, true) { a.open_wrong(); return } }
     if a.testing() {
-        if a.ui.button(607, rect(b.x, b.y + (bh + 8.0) * 4.0, b.w, bh), "Leave the test room", INK2, true) { a.leave_lab() }
+        if a.ui.button(3415, rect(b.x, b.y + (bh + 8.0) * 4.0, hw, bh), "Start again", INK2, true) { a.lab_again(); return }
+        if a.ui.button(607, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 4.0, hw, bh), "Leave the test room", INK2, true) { a.leave_lab() }
         return
     }
     let shelf = a.wrong.can
@@ -668,6 +670,10 @@ priv fn App.pause_panel(mut a: App) {
 
 priv fn App.settings_panel(mut a: App) {
     let b = a.sheet("Settings", 760.0, 600.0, false)
+    if a.screen != .Settings { return }
+    // In the heading, because below it every bit of room is taken.
+    let (tw, th): (f32, f32) = if a.ui.small { (150.0, 41.0) } else { (180.0, 44.0) }
+    if a.ui.button(3419, rect(b.x + b.w - tw - 44.0, b.y - th - (if a.ui.small { 1.0 } else { 7.0 }), tw, th), "Easier to see", GOLD, true) { a.open(.Sight); return }
     // Gunfire and music are only choices where there are recordings to choose, and share a row. On a short screen the last two rows then share one too, so that every row stays big enough for a thumb.
     let either = a.taped || a.scored
     let more: f32 = if either { 1.0 } else { 0.0 }
@@ -836,11 +842,12 @@ pub fn App.over(mut a: App) {
     a.ui.text(HEAD, if small { 30.0 } else { 44.0 }, cx, b.y + (if small { 32.0 } else { 52.0 }), if won { "Home, against all evidence" } else { "Extinct, again" }, if won { GOLD } else { RED }, 1.0, .Mid)
     // What did it goes on its own line: some causes are long, and together the two run past the panel's edges.
     let left = !won && a.sim.pro.remains.len() > 0
+    let post = !won && a.sim.pro.insured == sim.COVERED
     let sub = if won { "The museum will have to change the label." } else { "${a.sim.tally.cause} got you." }
     let size: f32 = if small { 15.0 } else { 18.0 }
     let sy = b.y + (if small { 60.0 } else { 92.0 })
     a.ui.text(BODY, size, cx, sy, sub, CREAM, 0.95, .Mid)
-    if left { a.ui.text(BODY, size, cx, sy + size * 1.28, "Your things are where you fell. You have one trip to fetch them.", CREAM, 0.95, .Mid) }
+    if left || post { a.ui.text(BODY, size, cx, sy + size * 1.28, if !post { "Your things are where you fell. You have one trip to fetch them." } else if left { "What you wore comes back by post, much travelled. The rest is where you fell: one trip to fetch it." } else { "What you wore comes back by post, much travelled." }, CREAM, 0.95, .Mid) }
     let worth: u32 = 0
     for it in a.sim.pro.pack { worth += sim.sale_value(a.sim.defs, it) }
     let lost: u32 = 0
@@ -849,7 +856,7 @@ pub fn App.over(mut a: App) {
     let f = a.sim.tally.found
     let rows: [(str, str); 5] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), ("Rupees picked up", "${a.sim.tally.cash}"), if won { ("Pockets worth", "$worth") } else { ("Left behind, worth", "$lost") }]
     let rh: f32 = if small { 27.0 } else { 42.0 }
-    let ry = b.y + (if small { 86.0 } else { 134.0 }) + (if left { size * 1.28 } else { 0.0 })
+    let ry = b.y + (if small { 86.0 } else { 134.0 }) + (if left || post { size * 1.28 } else { 0.0 })
     let half = bw * 0.5 - 16.0
     for i in 0..5u64 {
         let (n, v) = rows[i]
@@ -865,10 +872,9 @@ pub fn App.over(mut a: App) {
         a.ui.text(BODY, size, cx, y, a.proven_now(), GOLD, sim.smooth(1.7, 2.0, a.over_t - (if won { 0.0 } else { 0.8 })), .Mid)
         y += size * 1.15
     }
-    let ready = if left && a.sim.tally.proofs != 0 { "" } else { a.claimable() }
+    let ready = if (left || post) && a.sim.tally.proofs != 0 { "" } else { a.claimable() }
     if ready.len() > 0 {
-        let long = a.ui.width(HEAD, size, ready)
-        a.ui.text(HEAD, size * sim.minf(1.0, (bw - 48.0) / long), cx, y, ready, LEAF, 1.0, .Mid)
+        a.ui.text(HEAD, a.ui.snug(HEAD, size, ready, bw - 48.0), cx, y, ready, LEAF, 1.0, .Mid)
     }
     let h: f32 = if small { 46.0 } else { 58.0 }
     // Only a trip made alone is recorded.

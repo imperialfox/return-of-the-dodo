@@ -2,7 +2,7 @@
 /// The host stores the text and never looks inside it.
 namespace sim
 
-pub const SAVE_VERSION: u32 = 7
+pub const SAVE_VERSION: u32 = 8
 
 /// A raid caught mid-flight, for a tab that was closed or a phone that rang.
 @derive(std.Json)
@@ -58,6 +58,9 @@ pub fn before_proofs(text: str) -> str {
     whole.replace("\"tally\":{", "\"tally\":{\"proofs\":0,")
 }
 
+/// A profile written down before anybody could be insured.
+pub fn before_cover(text: str) -> str { if text.contains("\"insured\":") { text.clone() } else { text.replace("\"wiser\":", "\"insured\":0,\"wiser\":") } }
+
 /// A dodo written down before there was food, in a save or a recording, with what it needs added. One written since stays as it is.
 pub fn before_food(text: str) -> str {
     let whole = text.clone()
@@ -89,6 +92,7 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     // Before version 6 nobody ate. `latch` was the last thing in a dodo, and only dodos have one.
     if v < 6 { whole = before_food(whole) }
     if v < 7 { whole = before_proofs(whole) }
+    whole = before_cover(whole)
     let d = std.json.decode<SaveBody>(whole) catch { _ => fail BadSave { why: "The save could not be read." } }
     // New errands are added at the end, and open at once if the one they follow is finished.
     if v < SAVE_VERSION.to_u64() { d.pro.more_errands() }
@@ -136,7 +140,7 @@ priv fn good_bag(b: [Item]) -> bool {
 /// Would these numbers crash or break the rules? Every index the game later trusts is checked here.
 /// Could this profile have come from the game? Friends' profiles are checked the same way.
 pub fn Profile.sound(p: Profile) -> bool {
-    if p.worn.len() != 5 || p.pack.len() < 8 || p.pack.len() > 64 || p.levels.len() != 4 || p.errands.len() != ERRANDS || p.gizzard.len() < 1 || p.gizzard.len() > 3 || p.level > 2 || !is_region(p.place) { return false }
+    if p.worn.len() != 5 || p.pack.len() < 8 || p.pack.len() > 64 || p.levels.len() != 4 || p.errands.len() != ERRANDS || p.gizzard.len() < 1 || p.gizzard.len() > 3 || p.level > 2 || p.insured > COVERED || !is_region(p.place) { return false }
     if p.stash.len() < 30 || p.stash.len() > 60 { return false }
     for l in p.levels { if l > 2 { return false } }
     if !good_bag(p.stash) || !good_bag(p.worn) || !good_bag(p.pack) || !good_bag(p.gizzard) { return false }

@@ -162,8 +162,7 @@ priv fn App.ware(mut a: App, i: u64, r: Box) -> bool {
     }
     let size: f32 = if small { 13.0 } else { 16.0 }
     let name = if w.n > 1 { "${a.sim.defs[d].name} x${w.n}" } else { a.sim.defs[d].name.clone() }
-    let long = a.ui.width(HEAD, size, name)
-    a.ui.text(HEAD, if long > room { size * room / long } else { size }, x, r.y + r.h * 0.32, name, CREAM, 1.0, .Left)
+    a.ui.text(HEAD, a.ui.snug(HEAD, size, name, room), x, r.y + r.h * 0.32, name, CREAM, 1.0, .Left)
     a.ui.text(HEAD, size + 1.0, x, r.y + r.h * 0.70, "$cost", if a.sim.pro.cash < cost { 0xffb09e } else { GOLD }, 1.0, .Left)
     if h.click { let _ = a.buy(i) }
     h.hot
@@ -273,8 +272,7 @@ priv fn App.recipe(mut a: App, i: u64, q: Box) {
     let name = if r.n > 1 { "${a.sim.defs[d].name} x${r.n}" } else { a.sim.defs[d].name.clone() }
     let size: f32 = if small { 13.5 } else { 17.0 }
     let room = q.w - s - 14.0
-    let long = a.ui.width(HEAD, size, name)
-    a.ui.text(HEAD, if long > room { size * room / long } else { size }, q.x + s + 9.0, q.y + s * 0.5 + 2.0, name, if locked { DIM } else { CREAM }, 1.0, .Left)
+    a.ui.text(HEAD, a.ui.snug(HEAD, size, name, room), q.x + s + 9.0, q.y + s * 0.5 + 2.0, name, if locked { DIM } else { CREAM }, 1.0, .Left)
     let y = q.y + q.h * 0.77
     if locked { a.ui.text(BODY, if small { 12.5 } else { 14.0 }, q.x + 10.0, y, "Needs a level ${r.level} bench", DIM, 1.0, .Left); return }
     let p: f32 = if q.w < 205.0 { 21.0 } else { 34.0 }
@@ -348,8 +346,7 @@ priv fn App.errands(mut a: App, s: Stall) {
         a.ui.frame(r, if on { 0x2a4642 } else { INK2 }, if on { 1.0 } else if done { BARE } else { CARD }, 8.0, if h.hot { 0xffffff } else if on { GOLD } else if ready { LEAF } else { CREAM }, if h.hot || ready || on { 0.9 } else { 0.12 }, 1.5)
         let size: f32 = if small { 14.0 } else { 17.0 }
         let wide = r.w - 20.0 - (if done { 20.0 } else { 0.0 })
-        let long = a.ui.width(HEAD, size, t[i].name)
-        a.ui.text(HEAD, if long > wide { size * wide / long } else { size }, r.x + 10.0, r.y + r.h * 0.5, t[i].name, if done { DIM } else { CREAM }, 1.0, .Left)
+        a.ui.text(HEAD, a.ui.snug(HEAD, size, t[i].name, wide), r.x + 10.0, r.y + r.h * 0.5, t[i].name, if done { DIM } else { CREAM }, 1.0, .Left)
         if done { a.ui.sym(15.0, r.x + r.w - 15.0, r.y + r.h * 0.5, S_CHECK, LEAF, 0.9) }
     }
     let i = list[a.line]

@@ -134,7 +134,8 @@ priv fn App.lab_travel(mut a: App, b: Box) {
         let boss = i >= names.len() - bosses
         if a.ui.button(3150 + i.to_u32(), rect(b.x + (i % cols).to_f32() * (cw + gap), y + (i / cols).to_f32() * (ch + gap), cw, ch), names[i], if boss { RED } else { INK2 }, true) {
             let who: u32 = if !boss { 0 } else if i == names.len() - 1 { if a.lab_map == 0 { sim.CHIEF } else { sim.CARTOGRAPHER } } else if a.lab_map == 0 { sim.FACTOR } else { sim.TRACKER }
-            a.sim.visit(a.lab_map, if boss { 0u64 } else { i }, who)
+            a.lab_last = (a.lab_map, if boss { 0u64 } else { i }, who)
+            a.sim.visit(a.lab_last.0, a.lab_last.1, a.lab_last.2)
             let speed = a.lab_time
             a.settle(.Play)
             a.lab_time = speed
@@ -154,6 +155,23 @@ priv fn App.lab_travel(mut a: App, b: Box) {
     for i in 0..4u64 { if SPEEDS[i].1 == a.lab_time { at = i.to_i32() } }
     let pace = a.lab_row(rect(b.x, y, b.w, row), 3200, "Time", [SPEEDS[0].0, SPEEDS[1].0, SPEEDS[2].0, SPEEDS[3].0], at, true)
     if pace >= 0 { a.lab_time = SPEEDS[pace.to_u64()].1 }
+}
+
+/// The same place again from the beginning: everybody back, no wounds, and the same things worn and carried.
+pub fn App.lab_again(mut a: App) {
+    let (sky, hour) = (a.sim.sky(), a.sim.hour)
+    let out = a.sim.world.outdoors()
+    let worn = a.sim.pro.worn.clone()
+    let pack = a.sim.pro.pack.clone()
+    let endless = a.sim.endless
+    let speed = a.lab_time
+    a.sim = sim.Sim.test_room(a.next_seed ^ (a.ticks + 1))
+    a.sim.pro.worn = move worn
+    a.sim.pro.pack = move pack
+    a.sim.set_endless(endless)
+    if out { a.sim.visit(a.lab_last.0, a.lab_last.1, a.lab_last.2); a.sim.set_hour(hour); a.sim.set_sky(sky) }
+    a.settle(.Play)
+    a.lab_time = speed
 }
 
 /// Back indoors, with a room as it was at first.

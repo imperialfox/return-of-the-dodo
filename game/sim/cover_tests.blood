@@ -1,0 +1,61 @@
+/// Insurance: paid once, and good for what is worn and nothing else.
+namespace sim
+
+priv fn outfitted() -> Sim {
+    let s = Sim.new(11)
+    s.pro.cash = 500
+    s.pro.worn[2] = item(V_CANE, 1)
+    s.pro.worn[4] = item(P_SATCH, 1)
+    let _ = s.refit(pack_slots(s.defs, s.pro.worn))
+    s.pro.insured = WANTED
+    move s
+}
+
+test "what is worn comes back and the pockets do not" {
+    let s = outfitted()
+    let cost = s.premium()
+    let was = s.pro.worn[0].cond
+    s.deploy(5)
+    assert s.pro.cash == 500 - cost && s.pro.insured == COVERED
+    s.die("A clerk")
+    assert s.pro.worn[0].id == G_PISTOL && s.pro.worn[2].id == V_CANE && s.pro.worn[4].id == P_SATCH
+    assert (s.pro.worn[0].cond - was * POSTED).abs() < 0.001 && s.pro.worn[0].load == 0
+    assert s.pro.pack.len() == pack_slots(s.defs, s.pro.worn)
+    for it in s.pro.pack { assert it.id == 0 }
+    // Nothing is in two places.
+    for it in s.pro.remains[0].items { assert it.id != G_PISTOL && it.id != V_CANE && it.id != P_SATCH }
+    s.go_home()
+    assert s.pro.insured == WANTED && s.pro.cash == 500 - cost
+}
+
+test "without the money or the wish everything is left" {
+    let s = outfitted()
+    s.pro.cash = 1
+    s.deploy(5)
+    assert s.pro.insured == WANTED && s.pro.cash == 1
+    s.die("A clerk")
+    assert s.pro.worn[0].id == 0 && s.pro.worn[4].id == 0 && s.pro.pack.len() == POCKETS.to_u64()
+    let q = outfitted()
+    q.pro.insured = UNINSURED
+    q.deploy(5)
+    assert q.pro.cash == 500
+}
+
+test "nothing worn costs nothing, and cover ends with the trip" {
+    let s = outfitted()
+    for i in 0..s.pro.worn.len() { s.pro.worn[i] = EMPTY }
+    assert s.premium() == 0
+    s.pro.insured = COVERED
+    s.go_home()
+    assert s.pro.insured == WANTED
+}
+
+test "a save from before insurance loads without any" {
+    let s = Sim.new(3)
+    let body = std.json.encode(SaveBody { pro: s.pro.clone(), raid: [] }).replace("\"insured\":0,", "")
+    assert !body.contains("insured")
+    let q = Sim.new(4)
+    q.pro.insured = WANTED
+    q.load_text("DODO 7 ${checksum(body)} $body")?
+    assert q.pro.insured == UNINSURED
+}

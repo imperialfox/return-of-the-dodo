@@ -81,13 +81,15 @@ pub struct Ui {
     /// Nothing is drawn above the first or below the second. Off when they are equal.
     clip0: f32, clip1: f32
     clipped: bool
+    /// Which colours stand in for the usual ones, and whether small print is bigger. See sight.blood.
+    pub eyes: u32, pub big: bool
 }
 
 pub fn Ui.new() -> Ui {
     Ui {
         q: [], font: [], w: 1280.0, h: 720.0, k: 1.0, l: 0.0, t: 0.0, r: 0.0, b: 0.0, small: false, dev: .Mouse, time: 0.0, dt: 0.0,
         px: -99.0, py: -99.0, down: false, press: false, release: false, right: false, wheel: 0.0, roll: 0.0, shift: false, gx: 0.0, gy: 0.0,
-        grab: 0, focus: 0, over: false, nav_x: 0, nav_y: 0, ok: false, alt: false, back: false, extra: false, firm: false, mark: false, page: 0, spots: [], seen: [], fingers: [], clicks: [], last_focus: 0, clip0: 0.0, clip1: 0.0, clipped: false,
+        grab: 0, focus: 0, over: false, nav_x: 0, nav_y: 0, ok: false, alt: false, back: false, extra: false, firm: false, mark: false, page: 0, spots: [], seen: [], fingers: [], clicks: [], last_focus: 0, clip0: 0.0, clip1: 0.0, clipped: false, eyes: 0, big: false,
     }
 }
 
@@ -154,8 +156,9 @@ pub fn Ui.end(mut u: Ui) {
 
 // ── drawing ──────────────────────────────────────────────────────────────────────────
 
-priv fn Ui.quad(mut u: Ui, whole: Box, hex: u32, a: f32, u0: f32, top: f32, u1: f32, foot: f32, kind: f32, f1: f32, f2: f32, f3: f32) {
+priv fn Ui.quad(mut u: Ui, whole: Box, asked: u32, a: f32, u0: f32, top: f32, u1: f32, foot: f32, kind: f32, f1: f32, f2: f32, f3: f32) {
     let b = whole
+    let hex = tone(asked, u.eyes)
     let v0 = top
     let v1 = foot
     if u.clipped {
@@ -173,7 +176,8 @@ priv fn Ui.quad(mut u: Ui, whole: Box, hex: u32, a: f32, u0: f32, top: f32, u1: 
 
 pub fn Ui.fill(mut u: Ui, b: Box, hex: u32, a: f32, radius: f32) { u.quad(b, hex, a, 0.0, 0.0, 0.0, 0.0, 0.0, radius * u.k, 0.0, 0.7) }
 
-pub fn Ui.frame(mut u: Ui, b: Box, hex: u32, a: f32, radius: f32, edge: u32, ea: f32, thick: f32) {
+pub fn Ui.frame(mut u: Ui, b: Box, hex: u32, a: f32, radius: f32, line: u32, ea: f32, thick: f32) {
+    let edge = tone(line, u.eyes)
     u.quad(b, hex, a, ((edge >> 16) & 255).to_f32() / 255.0, ((edge >> 8) & 255).to_f32() / 255.0, (edge & 255).to_f32() / 255.0, ea, 0.0, radius * u.k, thick * u.k, 0.7)
 }
 
@@ -243,7 +247,8 @@ pub fn code_at(s: str, i: u64) -> u32 {
     ((c & 31) << 6) | (s.byte(i + 1).to_u32() & 63)
 }
 
-pub fn Ui.width(u: Ui, font: u32, size: f32, s: str) -> f32 {
+pub fn Ui.width(u: Ui, font: u32, asked: f32, s: str) -> f32 {
+    let size = grown(asked, u.big)
     if u.font.len() == 0 { return s.len().to_f32() * size * 0.5 }
     let w: f32 = 0.0
     for i in 0..s.len() { let c = code_at(s, i); if c != 0 { w += u.font[glyph_at(font, c)] } }
@@ -262,9 +267,10 @@ priv fn Ui.put(mut u: Ui, font: u32, size: f32, x: f32, y: f32, code: u32, hex: 
 }
 
 /// One line of text, vertically centred on `cy`.
-pub fn Ui.text(mut u: Ui, font: u32, size: f32, x: f32, cy: f32, s: str, hex: u32, a: f32, align: Align) {
+pub fn Ui.text(mut u: Ui, font: u32, asked: f32, x: f32, cy: f32, s: str, hex: u32, a: f32, align: Align) {
+    let size = grown(asked, u.big)
     let at = x
-    if align != .Left { let w = u.width(font, size, s); at -= if align == .Mid { w * 0.5 } else { w } }
+    if align != .Left { let w = u.width(font, asked, s); at -= if align == .Mid { w * 0.5 } else { w } }
     let y = cy + size * 0.35
     for i in 0..s.len() { let c = code_at(s, i); if c != 0 { at += u.put(font, size, at, y, c, hex, a) } }
 }
@@ -290,7 +296,7 @@ pub fn Ui.para_tall(mut u: Ui, font: u32, size: f32, w: f32, s: str) -> f32 {
 
 /// Wrapped text from the top of `y`. Returns the height used.
 pub fn Ui.para(mut u: Ui, font: u32, size: f32, x: f32, y: f32, w: f32, s: str, hex: u32, a: f32) -> f32 {
-    let line = size * 1.28
+    let line = grown(size, u.big) * 1.28
     let cy = y + line * 0.5
     let from: u64 = 0
     let space: u64 = 0

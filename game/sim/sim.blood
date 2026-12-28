@@ -54,6 +54,7 @@ pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.lay_table()
     if s.world.map == 0 { s.post_chief() } else if s.world.map == HIGH { s.post_cartographer() }
     s.leave_remains()
+    s.take_cover()
     s.dirty = true
 }
 
@@ -87,6 +88,7 @@ pub fn Sim.go_home(mut s: Sim) {
     s.world = nest()
     s.focus = .None
     s.phase = .Base
+    if s.pro.insured == COVERED { s.pro.insured = WANTED }
     s.me = new_player(s.world.starts[0])
     s.me.hp = s.max_hp()
     s.mobs.clear()
@@ -353,12 +355,13 @@ pub fn Sim.die(mut s: Sim, cause: str) {
     s.pro.deaths += 1
     s.tally.cause = cause.clone()
     let kept: Vec<Item> = []
-    for it in s.pro.worn { if it.id != 0 { kept.push(it) } }
+    let back = s.posted()
+    if back.len() == 0 { for it in s.pro.worn { if it.id != 0 { kept.push(it) } } }
     for it in s.pro.pack { if it.id != 0 { kept.push(it) } }
     s.pro.remains.clear()
     if kept.len() > 0 { s.pro.remains.push(Remains { map: s.world.map, x: s.me.x, z: s.me.z, items: move kept }) }
-    s.pro.worn = bag(5)
-    s.pro.pack = bag(POCKETS.to_u64())
+    s.pro.worn = if back.len() > 0 { move back } else { bag(5) }
+    s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
     s.emit(.Death, s.me.x, s.me.z, 0.0, 0.0)
     s.dirty = true
 }

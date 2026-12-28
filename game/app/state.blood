@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -45,9 +45,14 @@ pub struct Settings {
     pub out: Vec<u32>
     /// Signs round the edge of the picture for the ways out and the remains: 0 off, 1 on.
     pub compass: u32
+    /// Easier to see (sight.blood): colours that stand in, bigger small print, softer flashes, and numbers where a shot lands.
+    pub eyes: u32
+    pub print: u32
+    pub calm: u32
+    pub tally: u32
 }
 
-pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], compass: 1 } }
+pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1 } }
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -134,6 +139,8 @@ pub struct App {
     pub lab_places: Vec<str>
     pub lab_map: u32
     pub lab_time: f32
+    /// Where the test room was last left for: the map, which of its named places, and which boss. See `App.lab_again`.
+    pub lab_last: (u32, u64, u32)
     /// Which of the tales in story.blood is being told, and where it leads.
     pub tale: u64
     pub tale_to: Screen
@@ -174,7 +181,7 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0, zoom_t: 0.0,
-        danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
+        danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
 }
@@ -193,7 +200,7 @@ pub fn App.together(a: App) -> bool { a.party.len() > 0 }
 pub fn App.paused(a: App) -> bool { !a.together() && a.away() }
 
 /// Is a panel open that stops a raid played alone?
-pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Proofs || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Proofs || a.screen == .Sight || a.screen == .Title && a.sim.phase == .Raid }
 
 /// Is a panel open that the dodo can walk behind? What it carries and what it searches, and the map on a trip.
 /// Not at home on a phone, where the stash needs the whole screen and nothing is chasing anybody.
@@ -231,7 +238,7 @@ pub fn App.open(mut a: App, s: Screen) {
 }
 
 pub fn App.close(mut a: App) {
-    if a.screen == .Keys { a.open(.Settings); return }
+    if a.screen == .Keys || a.screen == .Sight { a.asks |= 2; a.open(.Settings); return }
     if a.screen == .Wiki { let back = a.wiki.from; a.open(back); return }
     if a.screen == .Credits { a.open(.Help); return }
     if a.screen == .Wrong { let back = a.wrong.from; a.open(back); return }
@@ -273,6 +280,8 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.asks = 0
     a.buzz = 0
     a.ui.begin(f[0], f[1], f[2], f[3], f[4], f[5], 0.8 + a.set.size * 0.4, dt)
+    a.ui.eyes = a.set.eyes
+    a.ui.big = a.set.print == 1
     a.scene.aspect = f[0] / sim.maxf(f[1], 1.0)
     a.pad.read(mut a.ui, f, w, a.set.keys, a.set.buttons, a.set.zone, a.screen == .Play, a.live())
     if a.catching != 0 { a.catch_key() }
@@ -349,6 +358,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title || a.screen == .Story { 0.52 } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
     if a.zooming(dt) { a.asks |= 2 }
     a.scene.strength = a.set.shake * 1.25
+    a.scene.calm = a.set.calm == 1
     let drawn = if a.together() { a.lean() } else { [] }
     a.scene.build(mut a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt * a.haste() }, lx, lz)
 
@@ -464,7 +474,7 @@ pub fn App.hear(mut a: App) {
             // Pellets that land together add up to one number.
             let joined = false
             for j in 0..a.hurts.len() { if !joined && a.hurts[j].t < 0.06 && sim.dist(a.hurts[j].x, a.hurts[j].z, e.x, e.z) < 1.0 { a.hurts[j].n += e.a; joined = true } }
-            if !joined && a.hurts.len() < 24 { a.hurts.push(Tick { x: e.x, z: e.z, n: e.a, t: 0.0, crit: e.kind == .Crit }) }
+            if !joined && a.set.tally == 1 && a.hurts.len() < 24 { a.hurts.push(Tick { x: e.x, z: e.z, n: e.a, t: 0.0, crit: e.kind == .Crit }) }
         }
         match e.kind {
             .HitMob => if mine { a.hit_t = 0.2; a.hit_kind = 0 }

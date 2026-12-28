@@ -141,9 +141,32 @@ pub fn App.way_up(mut a: App, s: Stall) {
     }
 
     let by = s.foot - bh
-    let gw = if a.linked { (cw - 8.0) * 0.58 } else { cw }
-    if a.ui.button(410, rect(s.right - cw, by, gw, bh), "Go up", GOLD, true) { a.depart(); return }
-    if a.linked && a.ui.button(411, rect(s.right - cw + gw + 8.0, by, cw - gw - 8.0, bh), "Go together", LEAF, true) { a.find_crew(.Play) }
+    // The insurance stands beside the way up, because it is paid on the way through.
+    let iw: f32 = if small { 92.0 } else { 116.0 }
+    a.insurance(rect(s.right - cw, by, iw, bh))
+    let from = s.right - cw + iw + 8.0
+    let uw = cw - iw - 8.0
+    let gw = if a.linked { (uw - 8.0) * 0.5 } else { uw }
+    if a.ui.button(410, rect(from, by, gw, bh), "Go up", GOLD, true) { a.depart(); return }
+    if a.linked && a.ui.button(411, rect(from + gw + 8.0, by, uw - gw - 8.0, bh), "Go together", LEAF, true) { a.find_crew(.Play) }
+}
+
+/// Insurance for what is worn, on or off, and what it costs. It stays as it was left for the next trip.
+priv fn App.insurance(mut a: App, r: Box) {
+    let on = a.sim.pro.insured != sim.UNINSURED
+    let cost = a.sim.premium()
+    let h = a.ui.spot(3420, r)
+    a.ui.frame(r, INK2, CARD, 10.0, if h.hot { 0xffffff } else if on { GOLD } else { CREAM }, if h.hot || on { 0.95 } else { 0.3 }, if on { 2.4 } else { 1.5 })
+    let word = if on { "Insured" } else { "Insure" }
+    let size = sim.minf(r.h * 0.33, 18.0)
+    a.ui.text(HEAD, a.ui.snug(HEAD, size, word, r.w - 12.0), r.x + r.w * 0.5, r.y + r.h * 0.33, word, if on { GOLD } else { CREAM }, 1.0, .Mid)
+    let price = if cost == 0 { "nothing on" } else { "$cost rupees" }
+    a.ui.text(BODY, a.ui.snug(BODY, size - 1.0, price, r.w - 12.0), r.x + r.w * 0.5, r.y + r.h * 0.70, price, if a.sim.pro.cash < cost { 0xffb09e } else { CREAM }, 0.95, .Mid)
+    if !h.click { return }
+    a.ui.clicks.push(2)
+    a.sim.pro.insured = if on { sim.UNINSURED } else { sim.WANTED }
+    a.sim.dirty = true
+    a.no(if on { "No insurance. What you wear is yours to lose." } else if cost > a.sim.pro.cash { "That is more than you have. You would go without." } else { "If you go extinct, what you wear comes back by post, the worse for it. Your pockets do not." })
 }
 
 /// A button in a row of them, whose room for a thumb must not reach into the next row.
@@ -151,8 +174,7 @@ priv fn App.tight(mut a: App, id: u32, r: Box, label: str, hex: u32) -> bool {
     let h = a.ui.spot(id, r)
     a.ui.frame(r, hex, if h.hot { 1.0 } else { 0.92 }, 8.0, if h.hot { 0xffffff } else { CREAM }, if h.hot { 0.95 } else { 0.18 }, if h.hot { 2.0 } else { 1.2 })
     let size = sim.minf(r.h * 0.46, 16.0)
-    let w = a.ui.width(HEAD, size, label)
-    a.ui.text(HEAD, if w > r.w - 10.0 { size * (r.w - 10.0) / w } else { size }, r.x + r.w * 0.5, r.y + r.h * 0.5, label, if hex == INK2 { CREAM } else { INK }, 1.0, .Mid)
+    a.ui.text(HEAD, a.ui.snug(HEAD, size, label, r.w - 10.0), r.x + r.w * 0.5, r.y + r.h * 0.5, label, if hex == INK2 { CREAM } else { INK }, 1.0, .Mid)
     if h.click { a.ui.clicks.push(2) }
     h.click
 }
@@ -301,8 +323,7 @@ priv fn App.known(mut a: App, s: Stall, whole: Box, size: f32) {
         let have = a.sim.errand_have(t[i], i)
         let count = if have >= t[i].n { "done" } else { "$have/${t[i].n}" }
         let cw = a.ui.width(BODY, size, count)
-        let long = a.ui.width(BODY, size, t[i].name)
-        a.ui.text(BODY, size * sim.minf(1.0, (wide - cw - 8.0) / long), x, y + step * 0.4, t[i].name, if have >= t[i].n { LEAF } else { CREAM }, 1.0, .Left)
+        a.ui.text(BODY, a.ui.snug(BODY, size, t[i].name, wide - cw - 8.0), x, y + step * 0.4, t[i].name, if have >= t[i].n { LEAF } else { CREAM }, 1.0, .Left)
         a.ui.text(BODY, size, x + wide, y + step * 0.4, count, if have >= t[i].n { LEAF } else { CREAM }, 0.9, .Right)
         y += step
     }

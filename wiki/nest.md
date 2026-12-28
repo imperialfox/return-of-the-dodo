@@ -12,6 +12,11 @@ Whatever you may have forgotten is listed under what you are wearing, and most o
 
 **Kits** save packing by hand. Dress and pack the way you like, press "Set aside" and choose Kit 1, 2 or 3. Later, pressing that kit puts it all on again from your stash and puts the rest away. It says what is short. Anything you [keep](items.md) stays in your pockets if there is room.
 
+## Insurance
+<!-- also: insure insured cover policy get gear back after death lose nothing worn post premium cost -->
+
+Beside "Go up" is "Insure", with its price: about a quarter of what the trader would give for the things you wear. It is paid as you leave. If you go extinct, your guns, vest, hat and bag come back by post at 60 % of the condition they had, unloaded. Your pockets are not covered: they stay where you fell, and so do parts and rounds you were only carrying. Come home and the money is spent anyway, as with any insurance. It stays on for the next trip until you press it again.
+
 ## The stash
 <!-- also: chest storage store box keep items space -->
 

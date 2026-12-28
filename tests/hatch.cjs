@@ -52,13 +52,23 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   await h.hit(UNPACK); p = await pro(); check(count(p.pack, TIN) === 0 && count(p.pack, BAND) === 1, 'unpacking leaves what a trip needs', p.pack.map((q) => q.id));
   await h.hit(3384); p = await pro(); check(p.place === 3, 'one press goes to where the remains are', p.place); await shot('highlands');
 
+  // Insurance: a switch with a price, paid on the way up.
+  const INSURE = 3420; await h.hit(INSURE); p = await pro(); const paid = parseInt((await text()).match(/(\d+) rupees/)?.[1], 10);
+  check(p.insured === 1 && paid > 5 && p.cash === 475 && /Insured/.test(await text()), 'insurance is a switch, with its price and nothing taken yet', [p.insured, paid, p.cash]); await shot('insured');
+  await h.hit(INSURE); check((await pro()).insured === 0, 'and can be left again'); await h.hit(INSURE);
+
   // The small map opens the large one, and that goes back to the hatch.
   check(/To do there/.test(await text()), 'errands are listed'); await h.hit(MAP); check(await state() === 8, 'the map opens', await state());
   if (touch) await h.hit(1); else if (pad) await h.press(1); else await g.key('Escape'); await step(3); check(await state() === 6, 'and shuts to the hatch', await state());
   await h.hit(420); await h.hit(401); p = await pro(); check(p.place === 0 && p.level === 1, 'place and roughness are still chosen', [p.place, p.level]);
   const { c } = await h.controls(), v = page.viewportSize(), over = Object.entries(c).filter(([, q]) => q[0] < 0 || q[1] < 0 || q[0] + q[2] > v.width + 1 || q[1] + q[3] > v.height + 1); check(!over.length, 'every control is on the glass', over);
   const list = Object.entries(c), hits = []; for (const [a, q] of list) for (const [b, r] of list) if (+a < +b && q[0] < r[0] + r[2] - 1 && r[0] < q[0] + q[2] - 1 && q[1] < r[1] + r[3] - 1 && r[1] < q[1] + q[3] - 1) hits.push([a, b]); check(!hits.length, 'and none lies on another', hits);
-  await h.hit(410); check(await state() !== 6, 'and off it goes', await state());
+  const due = parseInt((await text()).match(/(\d+) rupees/)[1], 10), had = (await pro()).cash;
+  await h.hit(410); check(await state() !== 6, 'and off it goes', await state()); p = await pro(); check(p.insured === 2 && p.cash === had - due, 'the insurance is paid on the way', [p.insured, had, due, p.cash]);
+  if (await state() === 11) await h.hit(800);
+  await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -20, 20, 0, 800)); for (let i = 0; i < 60 && await state() !== 12; i++) await step(120);
+  await step(200); check(await state() === 12 && /by post/.test(await text()), 'going extinct says what comes back', await text()); await shot('posted');
+  await h.hit(950); await step(5); p = await pro(); check(p.worn[0].id === PISTOL && p.worn[0].cond < 0.6 && p.insured === 1 && p.pack.every((q) => q.id === 0), 'the dodo wakes in what it wore, with empty pockets', [p.worn, p.insured]);
   check(g.errors.length === 0, 'no errors on the page', g.errors);
   await g.browser.close(); console.log(bad ? `hatch ${how}: ${bad} FAILED` : `hatch ${how}: all passed`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(`FAIL  hatch ${how}: ${String(e.stack || e).slice(0, 700)}`); process.exit(1); });
