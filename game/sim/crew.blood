@@ -87,6 +87,27 @@ pub fn Sim.anyone(mut s: Sim) {
 /// Where a dodo is.
 pub fn Sim.spot(s: Sim, i: u64) -> P2 { if i == s.at { p2(s.me.x, s.me.z) } else { p2(s.seats[i].me.x, s.seats[i].me.z) } }
 
+/// Is any dodo within this distance of a place?
+pub fn Sim.crowded(s: Sim, x: f32, z: f32, r: f32) -> bool {
+    for i in 0..s.crew() {
+        let p = s.spot(i)
+        if (s.seats.len() == 0 || s.live(i)) && dist(x, z, p.x, p.z) < r { return true }
+    }
+    false
+}
+
+/// Can any dodo see a place? Leaves the same one sitting.
+pub fn Sim.watched(mut s: Sim, x: f32, z: f32) -> bool {
+    let was = s.at
+    let seen = false
+    for i in 0..s.crew() {
+        s.sit(i)
+        if (s.seats.len() == 0 || s.phase == .Raid) && s.can_see(x, z) { seen = true }
+    }
+    s.sit(was)
+    seen
+}
+
 /// The dodo nearest to a place, sat down.
 pub fn Sim.nearest(mut s: Sim, x: f32, z: f32) {
     if s.seats.len() == 0 { return }

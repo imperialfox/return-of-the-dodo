@@ -288,8 +288,8 @@ pub fn Sim.sneeze(mut s: Sim, i: u64, fresh: bool) {
     let mood = s.mobs[i].mood
     s.mobs[i].sees = false
     s.mobs[i].held = 0.0
-    s.mobs[i].aim = 0.0
-    s.mobs[i].burst = 0
+    // A boar already winding up goes through with it: `aim` and `burst` say what he is about to do, and how long he warns.
+    if mood != .Windup { s.mobs[i].aim = 0.0; s.mobs[i].burst = 0 }
     s.mobs[i].flinch = 0.55
     s.mobs[i].notice = maxf(s.mobs[i].notice, 0.5)
     if tusked(s.mobs[i].kind) && fresh && (mood == .Combat || mood == .Windup || mood == .Charge) { s.turn_mood(i, .Dazed) }

@@ -10,6 +10,11 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| In mist, auditors could shoot from up to 21 m, where the dodo cannot see them | Only the dodo's sight stopped at 12 m; theirs was just cut by a share |
+| Chilli turned the Chief Bailiff's stamp into a charge, and the red ring vanished | A sneeze cleared the number that says which of the two he is about to do |
+| On Gentle, every enemy showed a health bar a fifth empty before it was touched; on Harsh, first hits did not show. Half health and lost nerve came early or late to match | Health was compared with the ordinary amount, not with what that difficulty gives |
+| The Chief's two bailiffs could appear out of thin air in front of the dodo | Any open ground nearby would do |
+| Rain and wind changed what the staff heard but not what the dodo heard | The rings and loudness used plain distance |
 | A well placed shot shortened the Chief Bailiff's warning, so he charged sooner | The shot also cleared his count of charges, which sets how long he warns |
 | In a raid carried over from before the locked rooms, a clerk or dropped loot could be walled up | Only the dodo was looked for when the rooms were built round an old raid |
 | "Locked. Needs the Shed key" flashed up as the door opened, and "Ring for the pirogue" as the bell rang | What is in reach was worked out before acting and drawn after |

@@ -1,0 +1,38 @@
+# Settings and saves
+<!-- also: options menu configure -->
+
+## How rough it is
+<!-- also: difficulty easy hard gentle fair harsh mode easier harder -->
+
+You choose at the hatch, and can change your mind before every trip.
+
+- **Gentle**: hits do 60 % of the damage and enemies have 80 % of the health. They notice you more slowly, clerks throw nothing, and the ways out are marked.
+- **Fair**: as intended.
+- **Harsh**: hits do 30 % more damage and enemies have 15 % more health. They notice you sooner and aim better.
+
+## Saving
+<!-- also: save saves progress copy backup transfer phone load lost browser -->
+
+The game saves itself in this browser: after everything you do in the Nest, every few seconds on a trip, and when you close the page. Your nest can write a copy to a file and load it back, which is how you move to another device or stay safe before clearing your browser.
+
+## Sound and music
+<!-- also: audio volume mute gun sounds recorded music -->
+
+Sounds, music, and wind and sea each have their own level in Settings. If your copy of the game has the recordings, you can choose between recorded gunfire and music and the game's own.
+
+## Picture
+<!-- also: graphics quality slow lag performance fps blurry size interface text small shake -->
+
+Picture quality adjusts itself unless you fix it on High or Low. Camera shake and the size of the interface are up to you.
+
+## Aim assist
+<!-- also: aiming help controller touch auto aim -->
+
+On a controller and on touch, your aim is drawn a little towards whoever you can see. Turn it down or off in Settings. The mouse never has it.
+
+## The test room
+<!-- also: practice god mode spawn cheat sandbox try training invincible -->
+
+Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Nothing leaves with you, and your real game waits untouched.
+
+See also: [Controls](controls.md), [First trip](first-trip.md)

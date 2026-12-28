@@ -1,0 +1,77 @@
+# Controls
+<!-- also: keys buttons keyboard controller gamepad touch mouse how do i press bind rebind -->
+
+The game follows whichever you used last: keyboard and mouse, controller or touch.
+
+## Keyboard and mouse
+<!-- also: keyboard mouse pc computer wasd -->
+
+Aim with the mouse. The left button fires, the right button steadies your aim, and the wheel swaps guns. The arrow keys also move you.
+
+<!-- table: keyboard -->
+| Keyboard | Key | On a touch screen |
+|---|---|---|
+| Up | W | Left thumb |
+| Left | A | Left thumb |
+| Down | S | Left thumb |
+| Right | D | Left thumb |
+| Run | Shift | Push the left thumb further |
+| Dodge | Space | Double chevron |
+| Creep | C | Eye |
+| Peck | V | Beak |
+| Reload | R | Circling arrow |
+| Change rounds | T | Tap the gun card |
+| Mend | Q | Cross |
+| Throw | G | Drag its button and let go, or tap |
+| Swap throw | X | Small arrows beside the throw button |
+| Search, use | F | Gold hand |
+| Pockets | Tab | Bag, top right |
+| Map | M | Map, top right |
+| First gun | 1 | Two arrows |
+| Second gun | 2 | Two arrows |
+| Wiki | K | Question mark, top right |
+<!-- end -->
+
+## Controller
+<!-- also: gamepad xbox playstation joystick pad -->
+
+Move with the left stick and aim with the right. Menu opens the pause menu; keep holding it and the wiki opens.
+
+<!-- table: controller -->
+| Controller | Button | On a touch screen |
+|---|---|---|
+| Steady | LT | Right thumb |
+| Fire | RT | Right thumb, past the red ring |
+| Run | Left stick click | Push the left thumb further |
+| Dodge | B | Double chevron |
+| Creep | Right stick click | Eye |
+| Peck | LB | Beak |
+| Reload | X | Circling arrow |
+| Swap gun | Y | Two arrows |
+| Change rounds | D-pad up | Tap the gun card |
+| Mend | D-pad left | Cross |
+| Throw | RB | Drag its button and let go, or tap |
+| Swap throw | D-pad right | Small arrows beside the throw button |
+| Search, use | A | Gold hand |
+| Pockets | View | Bag, top right |
+| Map | D-pad down | Map, top right |
+<!-- end -->
+
+## Touch
+<!-- also: phone iphone ipad tablet mobile thumb finger -->
+
+Turn the phone sideways. Your left thumb moves the dodo, and pushing further makes it run. Your right thumb aims, and pushing past the red ring fires. The other buttons sit around your right thumb. Left-handed players can swap the sides in Settings.
+
+## This wiki
+<!-- also: wiki open help search ask question look up button guide manual -->
+
+On a keyboard the Wiki key opens and closes it, and like any other key you can change it. On a controller, hold Menu for half a second. On a phone, tap the question mark at the top right. It is also on the title screen and in the pause menu, and a raid waits while you read.
+
+Ask in your own words, such as "how do I heal" or "quiet gun". If something is chosen in your pockets when you open the wiki, it opens at that item.
+
+## Changing keys and buttons
+<!-- also: rebind remap change bind customise -->
+
+Open Settings, then Keys (or Buttons with a controller in hand). Pick a row and press what you want there. If something else already uses it, the two trade places.
+
+See also: [First trip](first-trip.md), [Settings and saves](settings.md)

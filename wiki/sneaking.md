@@ -1,0 +1,42 @@
+# Sneaking
+<!-- also: stealth quiet silent hide hidden unseen creep undetected avoid -->
+
+Nobody knows where you are until they see or hear you. Keep it that way and most trips are easy.
+
+## What they hear
+<!-- also: noise sound loud footsteps noisy hear -->
+
+- Creeping carries less than 2 metres, walking 5 and running 11.
+- Heavy pockets make every step a third louder. So does walking through cane.
+- Shots carry 22 to 42 metres, depending on the gun. A corn cob on the muzzle cuts that by more than half.
+- Opening a container makes a small noise. Ringing the bell for the boat is heard 46 metres away.
+- Walls muffle sound, and so does the storm.
+
+## What they see
+<!-- also: vision sight spot detect notice meter eye cane grass dusk dark night -->
+
+They see what is in front of them. Creeping makes you harder to spot, and running makes you easier. Dusk and bad weather help you too.
+
+Tall cane is the best place to hide. Walking through it you are hard to see, and standing still in it you nearly vanish unless they are close enough to trip over you.
+
+## When you are noticed
+<!-- also: alert spotted chase lose escape exclamation question mark -->
+
+A meter fills over the head of anyone who is starting to notice you. Get out of sight before it fills. If they do lose you, they search where they last saw you for about 13 seconds and then go back to work.
+
+## The weather
+<!-- also: weather rain showers mist fog wind windy clear forecast sky -->
+
+The hatch tells you the weather before you go, and it is always right. It works on them and on you alike, until the cyclone takes over. Your first trip is clear.
+
+- Clear: nothing changes.
+- Showers: a minute and a half of rain, then two minutes dry. Rain drowns up to a quarter of how far sounds carry, hides you a little, and shortens smoke and fire outdoors. Shoot and run while it pours.
+- Mist: they see 40 % less far, and you see no enemy beyond 12 metres. Go round, get close, and forget long shots.
+- Wind: sounds carry half as far again to the east and only half as far to the west. Come at them from the east.
+
+## Rings on the ground
+<!-- also: circle ring marks ping noise indicator -->
+
+You only see what you face, plus a small circle around you. The rings that appear around you are noises from things you cannot see.
+
+See also: [Fighting](fighting.md), [Guns](guns.md), [The Company](company.md)

@@ -55,6 +55,8 @@ pub struct Ui {
     pub down: bool, pub press: bool, pub release: bool
     pub right: bool
     pub wheel: f32
+    /// The wheel or trackpad again, as a distance in units, for things that scroll smoothly.
+    pub roll: f32
     pub shift: bool
     pub gx: f32, pub gy: f32
     /// The control the pointer went down on.
@@ -72,13 +74,16 @@ pub struct Ui {
     /// Interface sounds to play: 1 move, 2 press, 3 open, 4 close.
     pub clicks: Vec<u32>
     last_focus: u32
+    /// Nothing is drawn above the first or below the second. Off when they are equal.
+    clip0: f32, clip1: f32
+    clipped: bool
 }
 
 pub fn Ui.new() -> Ui {
     Ui {
         q: [], font: [], w: 1280.0, h: 720.0, k: 1.0, l: 0.0, t: 0.0, r: 0.0, b: 0.0, small: false, dev: .Mouse, time: 0.0, dt: 0.0,
-        px: -99.0, py: -99.0, down: false, press: false, release: false, right: false, wheel: 0.0, shift: false, gx: 0.0, gy: 0.0,
-        grab: 0, focus: 0, over: false, nav_x: 0, nav_y: 0, ok: false, alt: false, back: false, extra: false, page: 0, spots: [], seen: [], fingers: [], clicks: [], last_focus: 0,
+        px: -99.0, py: -99.0, down: false, press: false, release: false, right: false, wheel: 0.0, roll: 0.0, shift: false, gx: 0.0, gy: 0.0,
+        grab: 0, focus: 0, over: false, nav_x: 0, nav_y: 0, ok: false, alt: false, back: false, extra: false, page: 0, spots: [], seen: [], fingers: [], clicks: [], last_focus: 0, clip0: 0.0, clip1: 0.0, clipped: false,
     }
 }
 
@@ -97,7 +102,12 @@ pub fn Ui.begin(mut u: Ui, w: f32, h: f32, it: f32, ir: f32, ib: f32, il: f32, s
     u.dt = dt
     u.time += dt
     u.over = false
+    u.clipped = false
 }
+
+/// Draw only between two heights, until `unclip`.
+pub fn Ui.clip(mut u: Ui, from: f32, to: f32) { u.clip0 = from; u.clip1 = to; u.clipped = true }
+pub fn Ui.unclip(mut u: Ui) { u.clipped = false }
 
 /// Finish a frame: let the stick or arrow keys walk between whatever was on screen.
 pub fn Ui.end(mut u: Ui) {
@@ -138,7 +148,19 @@ pub fn Ui.end(mut u: Ui) {
 
 // ── drawing ──────────────────────────────────────────────────────────────────────────
 
-priv fn Ui.quad(mut u: Ui, b: Box, hex: u32, a: f32, u0: f32, v0: f32, u1: f32, v1: f32, kind: f32, f1: f32, f2: f32, f3: f32) {
+priv fn Ui.quad(mut u: Ui, whole: Box, hex: u32, a: f32, u0: f32, top: f32, u1: f32, foot: f32, kind: f32, f1: f32, f2: f32, f3: f32) {
+    let b = whole
+    let v0 = top
+    let v1 = foot
+    if u.clipped {
+        let y0 = sim.maxf(b.y, u.clip0)
+        let y1 = sim.minf(b.y + b.h, u.clip1)
+        if y1 <= y0 { return }
+        // Letters and pictures lose the same share of what they show. A shape simply gets shorter.
+        if kind == 1.0 || kind == 2.0 { v0 = sim.mix(top, foot, (y0 - b.y) / b.h); v1 = sim.mix(top, foot, (y1 - b.y) / b.h) }
+        b.y = y0
+        b.h = y1 - y0
+    }
     let v: [f32; 16] = [b.x * u.k, b.y * u.k, b.w * u.k, b.h * u.k, ((hex >> 16) & 255).to_f32() / 255.0, ((hex >> 8) & 255).to_f32() / 255.0, (hex & 255).to_f32() / 255.0, a, u0, v0, u1, v1, kind, f1, f2, f3]
     for x in v { u.q.push(x) }
 }
@@ -178,7 +200,7 @@ pub fn Ui.chart(mut u: Ui, b: Box, u0: f32, v0: f32, u1: f32, v1: f32) { u.quad(
 priv fn glyph_at(font: u32, code: u32) -> u64 { (font.to_u64() * GLYPHS + (if code >= 32 && code < 256 { code - 32 } else { 31 }).to_u64()) * 9 }
 
 /// The character at byte `i`, or 0 inside one already read. The sheet stops at U+00FF, which two bytes reach.
-priv fn code_at(s: str, i: u64) -> u32 {
+pub fn code_at(s: str, i: u64) -> u32 {
     let c = s.byte(i).to_u32()
     if c < 128 { return c }
     if c < 192 || i + 1 >= s.len() { return 0 }
@@ -218,6 +240,17 @@ pub fn Ui.label(mut u: Ui, font: u32, size: f32, x: f32, cy: f32, s: str, hex: u
 }
 
 pub fn Ui.sym(mut u: Ui, size: f32, cx: f32, cy: f32, code: u32, hex: u32, a: f32) { let _ = u.put(SYM, size, cx - size * 0.5, cy + size * 0.5, 32 + code, hex, a) }
+
+/// The height `para` would use.
+pub fn Ui.para_tall(mut u: Ui, font: u32, size: f32, w: f32, s: str) -> f32 {
+    let (c0, c1, was) = (u.clip0, u.clip1, u.clipped)
+    u.clip(-1.0, -1.0)
+    let h = u.para(font, size, 0.0, 0.0, w, s, 0, 0.0)
+    u.clip0 = c0
+    u.clip1 = c1
+    u.clipped = was
+    h
+}
 
 /// Wrapped text from the top of `y`. Returns the height used.
 pub fn Ui.para(mut u: Ui, font: u32, size: f32, x: f32, y: f32, w: f32, s: str, hex: u32, a: f32) -> f32 {

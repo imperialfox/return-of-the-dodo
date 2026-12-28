@@ -68,7 +68,8 @@ pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
         let cone = if fighting { 2.2 } else { b.cone }
         let facing = wrap_pi(yaw_of(dx, dz) - s.mobs[i].yaw).abs() < cone || d < 1.6
         let ex = s.exposure(d)
-        s.mobs[i].sees = d < reach * minf(ex + 0.25, 1.1) && facing && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+        // Never from further off than the dodo could see them back: in mist an auditor would be shooting from nowhere.
+        s.mobs[i].sees = d < minf(reach * minf(ex + 0.25, 1.1), s.view_far()) && facing && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
     }
     if s.mobs[i].sees {
         let ex = s.exposure(d)
@@ -344,7 +345,7 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
         // Lost them: go and look, then search.
         s.lower(i, dt)
         if !s.mobs[i].going { let lx = s.mobs[i].lx; let lz = s.mobs[i].lz; s.head_for(i, lx, lz) }
-        let hurt = s.mobs[i].hp < b.hp * 0.4 && kind != FACTOR
+        let hurt = s.mobs[i].hp < s.full_hp(kind) * 0.4 && kind != FACTOR
         if hurt && s.mobs[i].t < 3.0 { s.halt(i, dt); return }
         if s.mobs[i].flinch <= 0.0 && s.rng.chance(dt * (if kind == FACTOR { 1.2 } else { 0.55 })) && s.foe_toss(i) { return }
         if s.travel(i, b.run * 0.85, dt) {
@@ -416,8 +417,7 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
 /// What each kind does between bursts is most of its personality.
 pub fn Sim.after_burst(mut s: Sim, i: u64) {
     let kind = s.mobs[i].kind
-    let b = breed(kind)
-    let hurt = s.mobs[i].hp < b.hp * 0.45
+    let hurt = s.mobs[i].hp < s.full_hp(kind) * 0.45
     if kind == FACTOR && s.rng.chance(0.4) { let _ = s.foe_toss(i) }
     if kind == MACAQUE {
         // Never stay put: loop round to one side at close range.
@@ -534,16 +534,19 @@ pub fn Sim.hit_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, 
     s.mobs[i].z = q.z
     s.emit(if crit { .Crit } else { .HitMob }, q.x, q.z, d, yaw_of(dx, dz))
     if s.mobs[i].hp <= 0.0 { s.fell(i, dx, dz); return }
-    if s.mobs[i].kind == CHIEF && was >= b.hp * 0.5 && s.mobs[i].hp < b.hp * 0.5 && s.mobs[i].hp > 0.0 { s.whistle(i) }
+    let full = s.full_hp(s.mobs[i].kind)
+    if s.mobs[i].kind == CHIEF && was >= full * 0.5 && s.mobs[i].hp < full * 0.5 && s.mobs[i].hp > 0.0 { s.whistle(i) }
     let mood = s.mobs[i].mood
     if mood == .Flee { return }
     // Asked once, as the wound is taken, so nobody dithers.
-    if was >= b.hp * NERVE && s.mobs[i].hp < b.hp * NERVE && s.loses_nerve(i) { s.bolt(i); return }
+    if was >= full * NERVE && s.mobs[i].hp < full * NERVE && s.loses_nerve(i) { s.bolt(i); return }
     if mood != .Combat && mood != .Windup && mood != .Charge && mood != .Dazed {
         s.mobs[i].lx = s.me.x
         s.mobs[i].lz = s.me.z
         s.alarm(i)
     }
+    // Whoever hurt it has its attention.
+    if s.after.len() > i { s.after[i] = s.at.to_u32() }
 }
 
 pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
