@@ -1,7 +1,8 @@
 // Random hands on the real page: presses, drags, clicks and thumbs with no plan, watching for traps, broken numbers and saves that will not load.
-// node tests/monkey.cjs [mouse|touch|pad] [seed] [rounds]   needs: scripts/build.sh && node scripts/serve.mjs 8099
+// With "night" at the end it is horde mode that is played, and the player's own game must come out of it unchanged.
+// node tests/monkey.cjs [mouse|touch|pad] [seed] [rounds] [night]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open } = require('./driver.cjs');
-const how = process.argv[2] || 'mouse', seed = +(process.argv[3] || 1), rounds = +(process.argv[4] || 1500);
+const how = process.argv[2] || 'mouse', seed = +(process.argv[3] || 1), rounds = +(process.argv[4] || 1500), night = process.argv[5] === 'night';
 let r = seed * 2654435761 >>> 0; const rnd = () => { r ^= r << 13; r >>>= 0; r ^= r >>> 17; r ^= r << 5; r >>>= 0; return r / 4294967296; };
 const pick = (a) => a[Math.floor(rnd() * a.length)];
 (async () => {
@@ -26,6 +27,16 @@ const pick = (a) => a[Math.floor(rnd() * a.length)];
     if (!await page.evaluate((t) => dodo.give(0, t), `DODO 6 ${h} ${b}`)) { console.log('FAIL  monkey: the prepared save was refused'); process.exit(1); }
     await step(3);
   }
+  // Horde mode is reached by its own buttons, and begun again whenever a hand has found the way out of it.
+  const press = async (id) => { const c = (await spots()).find((q) => q[0] === id); if (c) await g.click(c[1], c[2]); return !!c; };
+  const real = () => page.evaluate(() => { const t = dodo.take(0); return t.slice(t.indexOf('{')).replace(/"latch":\w+/, ''); });
+  const into = async (s) => {
+    if (fingers.length) { fingers = []; await send('touchEnd'); }
+    say('into the night');
+    for (let i = 0; i < 6 && s.screen !== 1 && !(await spots()).some((q) => q[0] === 613); i++) { await g.key('Escape', 3); s = await look(); }
+    if (await press(613) || await press(910)) await press(rnd() < 0.5 ? 3460 : 3461);
+  };
+  let own = '', nights = 0;
   try {
     for (let n = 0; n < rounds; n++) {
       if (how === 'mouse') {
@@ -49,6 +60,20 @@ const pick = (a) => a[Math.floor(rnd() * a.length)];
       if (g.errors.length) await fail(g.errors[0]);
       if (s.screen === undefined) await fail(`a number that is not one: ${JSON.stringify(s)}`);
       seen.add(`${s.phase}/${s.screen}`);
+      if (night) {
+        // Phase 0 is the player's own game, which nothing here may change once it has been left.
+        if (n % 40 === 0) {
+          if (s.phase === 0) { own = await real(); await into(s); if ((await look()).phase === 1) nights++; }
+          else if (s.screen === 12) { if (fingers.length) { fingers = []; await send('touchEnd'); } say('another night'); if (await press(rnd() < 0.7 ? 3462 : 3463)) nights++; }
+          else {
+            if (await real() !== own) await fail('a night changed the player\'s own game');
+            const at = pick([[-3.2, 7], [-14, -13.7], [9.4, -12.1], [17.2, -13.7], [1.4, -13.7], [-0.2, 12.6], [12, 1], [-3, -8], [9, 3]]), gift = [Math.floor(rnd() * 13), 5000, rnd() < 0.5 ? 1 : 0, Math.floor(rnd() * 4)];
+            say(`warp ${at}, night ${gift}`); await page.evaluate(([at, a]) => { dodo.g.x.dodo_debug_warp(dodo.g.h, at[0], at[1], 2, 30); dodo.g.x.dodo_debug_night(dodo.g.h, ...a); }, [at, gift]);
+          }
+          await step(20);
+        }
+        continue;
+      }
       if (n % 90 === 45 && s.phase === 0 && s.screen === 0) {
         // Go up the hatch by keyboard and mouse, whichever device is being tested, because a blind hand rarely manages it.
         say('up the hatch'); if (fingers.length) { fingers = []; await send('touchEnd'); }
@@ -65,6 +90,6 @@ const pick = (a) => a[Math.floor(rnd() * a.length)];
       }
     }
   } catch (e) { await fail(String(e.message || e).slice(0, 400)); }
-  console.log(`pass  monkey ${how} ${seed}: ${rounds} rounds, ${seen.size} situations: ${[...seen].sort().join(' ')}`);
+  console.log(`pass  monkey ${how} ${seed}: ${rounds} rounds, ${night ? `${nights} nights, ` : ''}${seen.size} situations: ${[...seen].sort().join(' ')}`);
   await g.browser.close();
 })();
