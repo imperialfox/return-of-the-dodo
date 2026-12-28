@@ -70,7 +70,7 @@ class Host {
     const relay = window.dodoRelay ?? document.querySelector('meta[name=relay]')?.content;
     if (!room && !relay) return;
     const build = await this.g.build;
-    const host = { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), show: (l) => this.give(3, JSON.stringify(l)), begin: (...a) => this.g.setOut(...a) };
+    const host = { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), pvp: () => (JSON.parse(this.take(1)).pvp ? 1 : 0), show: (l) => this.give(3, JSON.stringify(l)), begin: (...a) => this.g.setOut(...a) };
     this.post = room ? new Post(room, host, build) : new Wire(relay, host, build);
     this.input.linked = true;
     this.post.find?.();

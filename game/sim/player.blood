@@ -315,6 +315,19 @@ pub fn Sim.peck(mut s: Sim) {
         let d = (dx * dx + dz * dz).sqrt() - breed(s.mobs[i].kind).r * 0.5
         if d < best && wrap_pi(yaw_of(dx, dz) - s.me.yaw).abs() < 0.95 && s.world.sees(s.me.x, s.me.z, s.mobs[i].x, s.mobs[i].z) { best = d; who = i.to_i64() }
     }
+    let friend: i64 = -1
+    for i in 0..(if s.pvp { s.seats.len() } else { 0u64 }) {
+        if i == s.at || !s.up(i) { continue }
+        let p = s.spot(i)
+        let d = dist(s.me.x, s.me.z, p.x, p.z) - 0.17
+        if d < best && wrap_pi(yaw_of(p.x - s.me.x, p.z - s.me.z) - s.me.yaw).abs() < 0.95 && s.world.sees(s.me.x, s.me.z, p.x, p.z) { best = d; friend = i.to_i64() }
+    }
+    if friend >= 0 {
+        let p = s.spot(friend.to_u64())
+        s.emit(.PeckHit, p.x, p.z, 0.0, 0.0)
+        s.harm_friend(friend.to_u64(), 24.0, "A friend's beak", s.me.yaw.sin(), s.me.yaw.cos())
+        return
+    }
     if who < 0 { return }
     let i = who.to_u64()
     let unseen = s.mobs[i].mood == .Idle || s.mobs[i].mood == .Wary || s.mobs[i].mood == .Dazed || s.mobs[i].mood == .Flee || s.mobs[i].mood == .Investigate && !s.mobs[i].sees

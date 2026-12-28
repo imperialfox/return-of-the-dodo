@@ -4,7 +4,7 @@ let bad = 0, t = 1000, n = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  hall: ${what}${ok ? '' : '  got ' + JSON.stringify(more)?.slice(0, 300)}`); if (!ok) bad++; };
 const line = () => { const s = { got: [], open: true, send: (m) => s.got.push(JSON.parse(m)), close: () => { s.open = false; }, last: (k) => s.got.filter((m) => m.k === k).at(-1), all: (k) => s.got.filter((m) => m.k === k) }; return s; };
 const who = (i) => `player-number-${i}-secret`, words = (k) => Buffer.from(new Uint32Array(3 * k).buffer).toString('base64');
-const hi = (h, i, more = {}) => { const s = line(); h.hear(s, JSON.stringify({ k: 'hi', v: 1, id: who(i), b: 'aa', n: `Dodo ${i}`, p: 'x', ...more })); t += 5; return s; };
+const hi = (h, i, more = {}) => { const s = line(); h.hear(s, JSON.stringify({ k: 'hi', v: 1, id: who(i), b: 'aa', n: `Dodo ${i}`, p: 'x', f: 1, ...more })); t += 5; return s; };
 const say = (h, s, m) => h.hear(s, JSON.stringify(m));
 const hall = () => new Hall(() => t, () => [++n, 2]);
 
@@ -13,6 +13,7 @@ const hall = () => new Hall(() => t, () => [++n, 2]);
   check(e.last('full') && !e.open, 'a fifth cannot');
   say(h, b, { k: 'go' }); check(!b.last('go'), 'only the first may set out');
   say(h, a, { k: 'go' }); check([a, b, c, d].every((s, i) => s.last('go')?.home === i && s.last('go').s[0] === a.last('go').s[0]), 'everybody starts from the same thing');
+  check([a, b, c, d].every((s) => s.last('go').pvp === 1), 'and by the same rule');
   say(h, a, { k: 't', f: 0, w: words(3) }); say(h, b, { k: 't', f: 0, w: words(3) }); say(h, a, { k: 't', f: 3, w: words(2) });
   say(h, a, { k: 't', f: 3, w: words(2) }); say(h, c, { k: 't', f: 9, w: words(2) }); say(h, d, { k: 't', f: 0, w: 'AAAA' });
   const order = (s) => JSON.stringify(s.got.filter((m) => m.k === 't' || m.k === 'left' || m.k === 'back'));
