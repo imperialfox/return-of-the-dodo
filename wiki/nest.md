@@ -174,7 +174,7 @@ Four things can be improved, twice each, at the workbench. Improving the Nest it
 <!-- end -->
 
 ## The ship
-<!-- also: second clutch spaceship time machine wreck repair launch hull gearbox bell story opening intro beginning came from future tale -->
+<!-- also: second clutch spaceship time machine wreck repair launch hull gearbox bell story opening intro beginning came from future tale second launch -->
 
 The Second Clutch brought you here from a long way in the future, and lies in the trader's room, under the hole she made. The game's story is mending her, to go back for the other dodos. Choose "How you got here" at the ship to hear the opening again.
 

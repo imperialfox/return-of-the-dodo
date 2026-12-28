@@ -4,9 +4,9 @@
 Prices are what the trader asks for one. The trader pays a little over half of that.
 
 ## Taking and dropping
-<!-- also: pick up grab drop stuff loot search open drop throw away get rid put down discard take all -->
+<!-- also: pick up grab drop stuff loot search open drop throw away get rid put down discard take all through wall window outside reach drawer cannot -->
 
-Stand by a crate, a body or a bag and press Search. Take what you want, or press "Take all". To drop something on a trip, open your pockets, choose it and press "Drop", or drag it on to open ground. It stays where it fell until the trip ends.
+Stand by a crate, a body or a bag and press Search. Take what you want, or press "Take all". You cannot reach through a wall or a window, so go round to the door. To drop something on a trip, open your pockets, choose it and press "Drop", or drag it on to open ground. It stays where it fell until the trip ends.
 
 Rupees and scrap lying on the ground, on bodies and in bags the Company drops, come along by themselves when you walk over them. Scrap stays where it is if it would make you heavy or take your last pocket, and what you put down yourself stays down. Crates still have to be searched.
 
@@ -18,7 +18,7 @@ Choose a thing and press "Keep" on its picture, or press the right stick on a co
 Anything dear has to be held for half a second before it is sold or dropped: guns with parts, rare things, whatever would fetch 150 rupees or more, and anything an errand, the Nest or the ship still wants. Treasure sells at once, since that is what it is for.
 
 ## What is it for?
-<!-- also: used for uses useful hover tooltip mouse over info information inspect details which ammo fits crafting ingredient needed quest -->
+<!-- also: used for uses useful hover tooltip mouse over info information inspect details which ammo fits crafting ingredient needed quest much -->
 
 Rest the mouse on anything you carry, wear, keep in the stash or could make, and a card says what it is: its figures, what it fits or makes, who wants it, how many you have and what it sells for. By touch or with a controller, choose it and the card along the bottom says the most important part.
 
