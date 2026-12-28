@@ -100,7 +100,9 @@ const cases = {
     check(right[0] > 40 && right[1] < -0.6 && left[1] > 0.6, 'the arrow on the map points the way the dodo faces', [right, left]);
     await g.browser.close();
     g = await open({ touch: true, dpr: 2, size: { width: 700, height: 402 } }); await g.step(20); await g.tap(...await spot(g, 901)); await g.step(60); await warp(g, -6.6, -3.1); await g.tap(...await spot(g, 2064)); await g.step(5);
-    const down = await lean(g, await spot(g, 21).then((p) => [p[0], p[1] + 5]), 9, true); await g.tap(...await spot(g, 21)); await g.step(3);
+    const down = await lean(g, await spot(g, 21).then((p) => [p[0], p[1] + 5]), 9, true); await g.tap(...await spot(g, 21)); await g.step(30);
+    // The first square on show is no longer the stash's first, and the pockets beside it must not send it back.
+    check(!await spot(g, 1600) && !!await spot(g, 20), 'the stash stays where it was scrolled to'); if (!await spot(g, 20)) return g;
     const up = await lean(g, await spot(g, 20).then((p) => [p[0], p[1] + 5]), 9, true);
     check(down[0] > 40 && down[2] < -0.5 && up[2] > 0.5, 'the arrows that scroll the stash point the way they scroll', [down, up]);
     return g;
@@ -258,6 +260,8 @@ const cases = {
 };
 (async () => {
   const only = process.argv[2];
+  // A name that fits no case would check nothing and still end well.
+  if (only && !Object.keys(cases).some((n) => n.includes(only))) { console.log(`faults: no case is called ${only}. FAILED`); process.exit(1); }
   for (const [name, f] of Object.entries(cases)) {
     if (only && !name.includes(only)) continue;
     try { const g = await f(); check(g.errors.length === 0, `${name}: no page errors`, g.errors); await g.browser.close(); } catch (e) { check(false, name, String(e.stack || e)); }
