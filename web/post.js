@@ -94,8 +94,9 @@ export class Post {
     if (!crew || !this.host.begin(go.s, home, crew)) { this.started = null; return; }
     this.raid = { id, home, who: go.who, from: 0, left: new Set() };
     this.queue = [];
-    // What they had confirmed belongs to the raid before.
-    for (const q of this.peers.values()) q.wants = q.took = q.ahead = undefined;
+    // What they had confirmed belongs to the raid before. Their silence counts from here: a note does not change while its owner waits to set out.
+    const now = performance.now();
+    for (const q of this.peers.values()) { q.wants = q.took = q.ahead = q.said = undefined; q.at = now; }
   }
 
   /** What is on the others' notes for this raid. */
