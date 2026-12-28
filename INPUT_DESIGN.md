@@ -17,6 +17,7 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Throw | Hold G, aim, let go | RB with a tin chosen: hold, aim with the right stick, let go | Hold its button, drag, let go; or tap to throw at the nearest enemy in view |
 | Zoom | Wheel, two-finger drag, pinch, - and = | Hold LT, D-pad up or down | Pinch or drag two fingers of one hand |
 | Swap what is thrown | X | The hotbar | Small arrows beside it |
+| Twirl, standing still | Y | Click left stick | Tap with the walking thumb |
 | Creep | C or Ctrl | Click right stick | Eye |
 | Search, use | F or E | A | Gold hand |
 | Pockets, map, pause | Tab, M, Esc | View, D-pad down, Menu | Top right |
@@ -63,6 +64,8 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 - Vibration is used where the browser has it. iPhone Safari has none, for the phone or for a controller. Safari on a Mac (16.4 and later) and Chrome shake a controller; Chrome (126 and later) also has the motors in an Xbox controller's triggers, where the controller and its connection offer them.
 - Each gun has its own kick (`JOLTS` in game/app/state.blood), at least 60 ms long because a motor needs about 40 to get going. "Rumble" under Settings, Controller turns it down or off.
 - The push a shot gives the picture is part of `jolt`, which is taken back out of the mouse's aim, so it never moves where shots go. It follows "Camera shake".
+
+- A twirl (`App.fidgets`) shares the run click and the walking thumb, because with the stick at rest neither did anything. On a keyboard it has a key of its own: tapping Shift would do, but five taps of it bring up a Windows dialogue. It is an order (`Deed.Twirl`) that only makes an event, so friends and recordings see it and no rule does.
 
 ## Arrays passed each frame
 Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer, 8 wheel, 9–12 sticks, 13–14 triggers, 15 wheel or trackpad travel in CSS pixels, then from 16 four per finger: id, x, y, state (1 new, 2 held, 3 ended). Slot 62 is a trackpad pinch. Words: 0–1 keys held, 2–3 keys pressed, 4–5 mouse held and pressed, 6 controller buttons, 7 finger count, 8 flags (1 mouse moved, 2 hidden).

@@ -41,6 +41,7 @@ Aim with the mouse. The left button fires, and the right button steadies your ai
 | Slot 9 | 9 | Tap it on the hotbar |
 | Mark a place | N | Press the map |
 | Ways out | L | Tap the clock |
+| Twirl | Y | Standing still, tap with the left thumb |
 <!-- end -->
 
 ## The hotbar
@@ -53,6 +54,15 @@ The row of nine squares at the bottom of the screen. Slots 1 and 2 are your two 
 - **Touch**: tap a square to use it. For something to throw, drag from it and let go. Only what you carry is shown.
 
 To change what is where, open your pockets and drag something on to a slot. You can also point at it and press the number, or press LB and RB on a controller. Right-click a slot to empty it.
+
+## Twirl
+<!-- also: twirl spin dance hop jump emote fidget taunt idle bored -->
+
+Standing still, the dodo will twirl or hop if you ask it to. It does nothing for you. It makes no noise the staff can hear, and moving, aiming or firing ends it at once.
+
+- **Keyboard**: press Y.
+- **Controller**: click the left stick without pushing it.
+- **Touch**: tap with the thumb you walk with.
 
 ## Zoom
 <!-- also: zoom camera closer further out in pinch wheel scroll distance view -->

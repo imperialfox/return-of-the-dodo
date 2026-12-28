@@ -1,11 +1,13 @@
 // Plays recorded music, where the build has it. Blood says which piece; this fetches it a piece at a time and joins the pieces.
 // The files are cut by scripts/cut-music.sh: 20 seconds each, with a little of the next one on the end to join them by.
 const PART = 20, LAP = [0.2, 0.3], REST = 2.5;
+// How much faster a piece goes at its most hurried.
+const RUSH = 0.16;
 // By number, as in App.tune (game/app/state.blood): file name, loudness, and how many seconds away before it starts over.
 const TUNES = [null, ['choclo', 0.75, 60], ['symphony', 0.46, Infinity], ['concerto', 0.85, 45], ['swan', 0.55, 90], ['cygnets', 0.5, 0]];
 
 export class Tunes {
-  constructor(c, to) { this.c = c; this.to = to; this.list = null; this.n = 0; this.seat = null; this.left = []; this.bad = []; this.kept = new Map(); this.find(); }
+  constructor(c, to) { this.c = c; this.to = to; this.list = null; this.n = 0; this.seat = null; this.left = []; this.bad = []; this.kept = new Map(); this.rate = 1; this.turned = 0; this.find(); }
 
   /** Which pieces came with this copy? Without the whole list there are none, and the game makes its own music. */
   async find() {
@@ -36,9 +38,11 @@ export class Tunes {
   /** Can piece `n` be heard now? A part that will not load gives the game's own music the floor for a while. */
   has(n) { return !!(n && this.list && !(this.bad[n] > this.c.currentTime)); }
 
-  /** Every frame: the piece that should be playing, or 0. */
-  tick(n) {
+  /** Every frame: the piece that should be playing, or 0, and how hurried it is, from 0 to 1. */
+  tick(n, rush = 0) {
     const t = this.c.currentTime;
+    // One small step at a time, so nobody hears it change, only that it has.
+    if (t - this.turned > 0.6 || t < this.turned) { const to = 1 + RUSH * Math.round(rush * 10) / 10, d = to - this.rate; if (Math.abs(d) > 0.004) { this.turned = t; this.pace(this.rate + Math.sign(d) * Math.min(Math.abs(d), 0.012)); } }
     if (!this.has(n)) n = 0;
     if (n !== this.n) { this.stop(t); this.n = n; if (n) this.start(n, t); }
     if (this.seat) this.feed(this.seat, t);
@@ -48,43 +52,58 @@ export class Tunes {
     const [name, loud, away] = TUNES[n], [parts, len] = this.list[name], was = this.left[n], g = this.c.createGain();
     const p = was && t - was.t < away ? was.p : 0;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + (p ? 1.6 : 0.15)); g.connect(this.to);
-    // `zero` is when the piece began, or would have. `k` counts parts, through as many repeats as it takes.
-    this.seat = { n, g, parts, len, p, zero: 0, k: Math.floor(p / PART), fresh: true, on: [], wait: false };
+    // At `t0` the piece had got to `p0`, and since then it has gone at `rate`. `k` counts parts, through as many repeats as it takes.
+    this.seat = { n, g, parts, len, p, t0: 0, p0: p, rate: this.rate, k: Math.floor(p / PART), fresh: true, on: [], wait: false };
   }
 
   stop(t) {
     const s = this.seat; this.seat = null; if (!s) return;
-    this.left[s.n] = { t, p: s.fresh ? s.p : Math.max(0, t - s.zero) % (s.len + REST) };
+    this.left[s.n] = { t, p: s.fresh ? s.p : this.where(s, t) % (s.len + REST) };
     if (this.left[s.n].p > s.len - 1) this.left[s.n].p = 0;
     s.g.gain.cancelScheduledValues(t); s.g.gain.setTargetAtTime(0, t, 0.45);
-    for (const q of s.on) q.stop(t + 3);
+    for (const q of s.on) q.src.stop(t + 3);
     setTimeout(() => s.g.disconnect(), 4000);
     for (const key of this.kept.keys()) if (key.startsWith(`${s.n}-`)) this.kept.delete(key);
   }
 
-  at(s, k) { return s.zero + Math.floor(k / s.parts) * (s.len + REST) + (k % s.parts) * PART; }
+  /** How far into the piece it is at time `t`, repeats included, and the other way round. */
+  where(s, t) { return Math.max(0, s.p0 + (t - s.t0) * s.rate); }
+  when(s, p) { return s.t0 + (p - s.p0) / s.rate; }
+  /** Where part `k` begins in the piece. */
+  begins(s, k) { return Math.floor(k / s.parts) * (s.len + REST) + (k % s.parts) * PART; }
+
+  /** Faster or slower, like a gramophone somebody is leaning on: the pitch goes with it. Everything booked is booked again. */
+  pace(rate) {
+    this.rate = rate; const s = this.seat; if (!s || s.rate === rate) return;
+    if (s.fresh) { s.rate = rate; return; }
+    const t = this.c.currentTime + 0.03, on = s.on; s.p0 = this.where(s, t); s.t0 = t; s.rate = rate; s.on = [];
+    for (const q of on) { q.src.onended = () => q.g.disconnect(); q.src.stop(t); if (this.begins(s, q.k) + q.buf.duration > s.p0) this.book(s, q.buf, q.k, t); }
+  }
 
   /** Keep the next part fetched and booked. */
   feed(s, t) {
-    if (s.wait || !s.fresh && this.at(s, s.k) - t > 9) return;
+    if (s.wait || !s.fresh && this.when(s, this.begins(s, s.k)) - t > 9) return;
     s.wait = true; const i = s.k % s.parts;
     this.part(s.n, i).then((buf) => {
       this.kept.delete(`${s.n}-${i}`);
       if (this.seat !== s) return;
-      this.join(s, buf, i); s.k++; s.wait = false;
+      const now = this.c.currentTime + 0.03, at = this.begins(s, s.k);
+      // The first may start partway in, and starts whenever it arrives. Any other that comes late holds the rest up with it.
+      if (s.fresh) { s.t0 = now; s.p0 = s.p; s.fresh = false; s.first = s.k; } else if (this.when(s, at) < now) { s.t0 = now; s.p0 = at; }
+      this.book(s, buf, s.k, now); s.k++; s.wait = false;
     }, () => { this.kept.delete(`${s.n}-${i}`); this.bad[s.n] = this.c.currentTime + 30; });
   }
 
-  join(s, buf, i) {
-    const c = this.c, now = c.currentTime + 0.03, src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; src.connect(g); g.connect(s.g);
-    let at = this.at(s, s.k), from = 0;
-    if (s.fresh) { // the first may start partway in, and starts whenever it arrives
-      from = s.p % PART; at = now; s.zero = now - s.p;
-    } else if (at < now) { s.zero += now - at; at = now; } // came late: the rest moves back with it
-    const joins = i > 0 && !s.fresh, last = i === s.parts - 1;
-    if (joins) { g.gain.setValueAtTime(0, at); g.gain.setValueAtTime(0, at + LAP[0]); g.gain.linearRampToValueAtTime(1, at + LAP[1]); }
-    if (!last) { const end = at - from + PART; g.gain.setValueAtTime(1, end + LAP[0]); g.gain.linearRampToValueAtTime(0, end + LAP[1]); }
-    src.start(at, from); if (!last) src.stop(at - from + PART + LAP[1] + 0.02);
-    s.fresh = false; s.on.push(src); src.onended = () => { s.on = s.on.filter((q) => q !== src); g.disconnect(); };
+  /** Have part `k` heard from its place in the piece on, or from `now` if that has gone by. It fades in over the end of the one before. */
+  book(s, buf, k, now) {
+    const c = this.c, src = c.createBufferSource(), g = c.createGain(); src.buffer = buf; src.playbackRate.value = s.rate; src.connect(g); g.connect(s.g);
+    const from0 = this.begins(s, k), at = Math.max(now, this.when(s, from0)), from = Math.max(0, this.where(s, at) - from0), i = k % s.parts, last = i === s.parts - 1;
+    // Loudness along the part: a point is [seconds into it, how loud].
+    const line = [...(i > 0 && k !== s.first ? [[0, 0], [LAP[0], 0], [LAP[1], 1]] : [[0, 1]]), ...(last ? [] : [[PART + LAP[0], 1], [PART + LAP[1], 0]])];
+    let v = line[0][1]; for (let j = 1; j < line.length; j++) { const [a, x] = line[j - 1], [b, y] = line[j]; if (from >= b) v = y; else if (from > a) v = x + (y - x) * (from - a) / (b - a); }
+    g.gain.setValueAtTime(v, at); let was = v;
+    for (const [p, y] of line) if (p > from) { const q = at + (p - from) / s.rate; if (y === was) g.gain.setValueAtTime(y, q); else g.gain.linearRampToValueAtTime(y, q); was = y; }
+    src.start(at, from); if (!last) src.stop(at + (PART + LAP[1] + 0.02 - from) / s.rate);
+    const e = { src, g, buf, k }; s.on.push(e); src.onended = () => { s.on = s.on.filter((q) => q !== e); g.disconnect(); };
   }
 }

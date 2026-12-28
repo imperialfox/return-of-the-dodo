@@ -60,6 +60,10 @@ pub struct Pad {
     pub hurl: bool
     pub palm: bool
     pub sprint_lock: bool
+    /// Somebody standing about has asked for a twirl on this picture.
+    pub whirl: bool
+    /// How long the walking thumb has been down, and whether it has gone anywhere.
+    pub move_t: f32, pub roved: bool
     pub repeat: f32
     /// Edges wait here until a simulation tick has seen them.
     pub held_over: sim.Intent
@@ -167,7 +171,7 @@ pub fn Pad.new() -> Pad {
     Pad {
         keys: 0, hits: 0, mouse: 0, mouse_hits: 0, pad: 0, pad_was: 0, raw_hits: 0, raw_keys: 0, raw_pad: 0, raw_was: 0, stale: 0, stale_mouse: 0, stale_stick: false, rest_pad: 0, rest: [0.0; 4], lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0,
         move_id: NO_FINGER, move_x: 0.0, move_y: 0.0, move_dx: 0.0, move_dy: 0.0, aim_id: NO_FINGER, aim_x: 0.0, aim_y: 0.0, aim_dx: 0.0, aim_dy: 0.0,
-        aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, turn: 0.0, hurl: false, palm: false, sprint_lock: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
+        aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, turn: 0.0, hurl: false, palm: false, sprint_lock: false, whirl: false, move_t: 0.0, roved: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
         last_x: 0.0, last_z: 0.0, soon_dodge: 0.0, soon_peck: 0.0, soon_reload: 0.0, soon_fire: 0.0, trigger: false, run: false, pull: false,
         stick: Stick { on: false, idle: 9.0, tilt: 0.0, lean: 0.0, yaw: 0.0, swing: false, tug: 0.0, far: 5.0, who: -1, lock: -1, grip: 0.0, gone: 0.0, steady: false, seek: 0.0, kept: false, keep: 0.0, soft: 0.0 },
         zoom_by: 0.0, cross: 0, flag: false, ways: false, pinch_a: NO_FINGER, pinch_b: NO_FINGER, pinch_d: 1.0, pinch_ay: 0.0, pinch_by: 0.0, lone: NO_FINGER, lone_t: 9.0,
@@ -303,6 +307,7 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     p.hits = translate(p.hits, keys, HOME_KEYS)
     p.flag = false
     p.ways = false
+    p.whirl = false
     if play {
         // While steadying, up and down on the D-pad zoom. They are kept from their usual jobs until let go.
         let cross = p.raw_pad & ((1 << 12) | (1 << 13))
@@ -443,8 +448,9 @@ pub fn Pad.stroll(mut p: Pad, u: Ui, s: sim.Sim) -> sim.Intent {
 }
 
 /// Running with a controller: a click of the stick starts it, and standing still or another click ends it.
+/// Clicked with the stick at rest there is nowhere to run to, so it is a twirl.
 priv fn Pad.jog(mut p: Pad) -> bool {
-    if p.tap(10) { p.sprint_lock = !p.sprint_lock }
+    if p.tap(10) { p.sprint_lock = !p.sprint_lock; if p.lx * p.lx + p.ly * p.ly < 0.02 { p.whirl = true } }
     if p.lx * p.lx + p.ly * p.ly < 0.2 { p.sprint_lock = false }
     p.sprint_lock
 }
@@ -476,7 +482,7 @@ pub fn Pad.thumbs(mut p: Pad, u: Ui, taken: [Box], dt: f32) {
                 }
                 p.lone = g.id
                 p.lone_t = 0.0
-                if g.x < u.w * 0.45 { if p.move_id == NO_FINGER { p.move_id = g.id; p.move_x = g.x; p.move_y = g.y } }
+                if g.x < u.w * 0.45 { if p.move_id == NO_FINGER { p.move_id = g.id; p.move_x = g.x; p.move_y = g.y; p.move_t = 0.0; p.roved = false } }
                 else if p.aim_id == NO_FINGER { p.aim_id = g.id; p.aim_x = g.x; p.aim_y = g.y; p.aim_t = 0.0 }
             }
         }
@@ -484,6 +490,8 @@ pub fn Pad.thumbs(mut p: Pad, u: Ui, taken: [Box], dt: f32) {
         if g.id == p.move_id {
             has_move = true
             p.tow(g)
+            p.move_t += dt
+            if p.move_dx * p.move_dx + p.move_dy * p.move_dy > 0.02 { p.roved = true }
         }
         if g.id == p.aim_id {
             has_aim = true
@@ -514,6 +522,8 @@ pub fn Pad.thumbs(mut p: Pad, u: Ui, taken: [Box], dt: f32) {
             p.pinch_by = by
         }
     }
+    // A tap with the walking thumb, there and gone, is a twirl.
+    if !has_move && p.move_id != NO_FINGER && p.move_t < 0.22 && !p.roved { p.whirl = true }
     if !has_move { p.move_id = NO_FINGER; p.move_dx = 0.0; p.move_dy = 0.0; p.sprint_lock = false }
     if !has_aim { p.aim_id = NO_FINGER; p.aim_dx = 0.0; p.aim_dy = 0.0 }
 }
@@ -745,6 +755,7 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32, seek
         e.ammo = e.ammo || p.hit(letter('T'))
         w.toss = p.key(letter('G')) || p.hit(letter('G')) || p.hurl
         e.pot = e.pot || p.hit(letter('X'))
+        if p.hit(K_TWIRL) { p.whirl = true }
         if p.hit(digit(1)) { e.slot = 0 }
         if p.hit(digit(2)) { e.slot = 1 }
     }

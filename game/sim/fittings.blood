@@ -6,8 +6,8 @@ pub const FIT_MUZZLE: u32 = 0
 pub const FIT_SIGHT: u32 = 1
 pub const FIT_WORKS: u32 = 2
 
-pub fn is_fit(id: u32) -> bool { id >= K_COB && id <= K_SPRING }
-pub fn fit_place(id: u32) -> u32 { (id - K_COB) / 2 }
+pub fn is_fit(id: u32) -> bool { id >= K_COB && id <= K_SPRING || id == K_LIME }
+pub fn fit_place(id: u32) -> u32 { if id == K_LIME { FIT_SIGHT } else { (id - K_COB) / 2 } }
 
 /// The part in one place on a gun, or 0. `Item.fit` keeps one item id in each byte.
 pub fn Item.part(it: Item, place: u32) -> u32 { (it.fit >> (place * 8)) & 255 }
@@ -37,9 +37,26 @@ pub fn fitted(it: Item) -> GunDef {
     if m == K_HORN { g.kick *= 0.6; g.drift *= 0.6; g.noise *= 1.15 }
     if s == K_GLASS { g.ads *= 0.5; g.range *= 1.15; g.handling *= 0.92 }
     if s == K_RING { g.hip *= 0.65 }
+    // Better than either of the others: it is bought for one night.
+    if s == K_LIME { g.hip *= 0.5; g.ads *= 0.5; g.range *= 1.15 }
     if w == K_BOX { g.mag = (g.mag * 3 + 1) / 2; g.reload *= 1.2 }
     if w == K_SPRING { g.reload *= 0.7 }
     g
+}
+
+/// Where the light of a Limelight stops: how far along the line of fire, and whether somebody is standing there.
+/// Measured the way a round is, so what it touches is what a shot down the middle would hit.
+pub fn Sim.beam(s: Sim) -> (f32, bool) {
+    let (dx, dz) = (s.me.yaw.sin(), s.me.yaw.cos())
+    let (x, z) = (s.me.x + dx * 0.55, s.me.z + dz * 0.55)
+    let far = s.world.ray(x, z, dx, dz, fitted(s.held()).range * 1.35, 0.7, 1.4)
+    let on = false
+    for m in s.mobs {
+        if m.mood == .Dead { continue }
+        let (t, _off) = cut(x, z, dx, dz, far, m.x, m.z, breed(m.kind).r)
+        if t >= 0.0 && t < far { far = t; on = true }
+    }
+    (far, on)
 }
 
 /// Rounds that no longer go in once `now` replaces `was`, back to a pocket. False if there is no pocket.

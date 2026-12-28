@@ -37,6 +37,10 @@ pub struct Horde {
     /// Everyone is being written off at once: nobody is paid for singly.
     pub sweep: bool
     pub earned: u32
+    /// The drain the next one is on its way up, once it can be heard.
+    pub under: Option<u32>
+    /// Seconds left of guns that never run dry.
+    pub brim: Option<f32>
 }
 
 /// What the eggs do.
@@ -44,8 +48,12 @@ pub const E_SURE: u32 = 0
 pub const E_FULL: u32 = 1
 pub const E_EXTINCT: u32 = 2
 pub const EGG_NAMES: [str; 3] = ["Glass jaws", "Full pockets", "Officially Extinct"]
-pub const EGG_LIFE: f32 = 18.0
-priv const SURE: f32 = 20.0
+pub const EGG_LIFE: f32 = 22.0
+pub const SURE: f32 = 25.0
+pub const BRIM: f32 = 12.0
+/// Taking any of them knocks back whoever is this near, and by how much.
+const EGG_REACH: f32 = 4.0
+const EGG_SHOVE: f32 = 2.2
 pub const STAMP: f32 = 2.6
 priv const EGGS_A_SHIFT: u32 = 3
 
@@ -54,6 +62,9 @@ pub const TEA_HEALTH: u32 = 0
 pub const TEA_RELOAD: u32 = 1
 pub const TEA_PACE: u32 = 2
 pub const TEA_SECOND: u32 = 3
+/// Not a tea, but had for the night like one: every tin has been in the molasses.
+pub const DIPPED: u32 = 4
+pub const DIP_PRICE: u32 = 400
 pub const TEAS: [Tea; 4] = [
     Tea { name: "Builder's brew", does: "60 more health", price: 1200 },
     Tea { name: "Green gunpowder", does: "reloads in half the time", price: 1000 },
@@ -76,6 +87,11 @@ const FIT_PRICE: u32 = 900
 
 /// How many of the staff are up at once. The rest wait their turn below.
 pub const FLOOR: u32 = 24
+/// After this shift there are more of them each time, up to `PACKED`.
+const FILLS_FROM: u32 = 8
+const FILLS_BY: u32 = 2
+pub const PACKED: u32 = 40
+pub fn floor_of(round: u32) -> u32 { if round <= FILLS_FROM { FLOOR } else { minof(FLOOR + (minof(round, 1000) - FILLS_FROM) * FILLS_BY, PACKED) } }
 const BREATH: f32 = 11.0
 /// Endless has a longer one after every so many shifts, which the player may cut short.
 pub const LONG_EVERY: u32 = 5
@@ -111,7 +127,7 @@ pub fn Sim.night_shift(seed: u64, goal: u32, level: u32) -> Sim {
     s.pro.worn[4] = item(P_FRAME, 1)
     s.pro.worn[LOOP] = item(C_MACHETE, 1)
     s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
-    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0 })
+    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None })
     s.stock(G_PISTOL)
     let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, 2))
     s.say("The night shift comes up through the drains.")
@@ -122,6 +138,8 @@ pub fn Sim.is_horde(s: Sim) -> bool { s.horde.len() > 0 }
 pub fn Sim.tea(s: Sim, k: u32) -> bool { s.horde.len() > 0 && (s.horde[0].teas >> k) & 1 == 1 }
 /// Is one hit enough just now?
 pub fn Sim.sure(s: Sim) -> bool { s.horde.len() > 0 && s.horde[0].sure > 0.0 }
+/// How much longer guns need no rounds, in seconds.
+pub fn Sim.brimming(s: Sim) -> f32 { if s.horde.len() == 0 { 0.0 } else if s.horde[0].brim is .Some(t) { t } else { 0.0 } }
 /// Are the lights on? Everywhere but the mill they are never off.
 pub fn Sim.lit(s: Sim) -> bool { s.horde.len() == 0 || s.horde[0].power }
 
@@ -173,6 +191,24 @@ fn Sim.who_next(mut s: Sim) -> u32 {
 
 /// The open drain to come up through: one of the three nearest that are not under the dodo's feet.
 priv fn Sim.drain_for(mut s: Sim) -> P2 {
+    let k = s.drain_no()
+    p2(s.world.posts[k].x, s.world.posts[k].z)
+}
+priv fn Sim.drain_no(mut s: Sim) -> u64 {
+    // Running in circles is what they expect by now: one in three comes up ahead.
+    let v = (s.me.vx * s.me.vx + s.me.vz * s.me.vz).sqrt()
+    if s.horde[0].round >= CUT_OFF && s.horde[0].left % 3 == 1 && v > 2.0 {
+        let best: f32 = 0.5
+        let who: i64 = -1
+        for i in 0..s.world.posts.len() {
+            let p = s.world.posts[i]
+            let d = dist(p.x, p.z, s.me.x, s.me.z)
+            if !s.mill_open(p.mix) || d < 7.0 || d > 24.0 { continue }
+            let ahead = ((p.x - s.me.x) * s.me.vx + (p.z - s.me.z) * s.me.vz) / (d * v)
+            if ahead > best { best = ahead; who = i.to_i64() }
+        }
+        if who >= 0 { return who.to_u64() }
+    }
     let near: [f32; 3] = [999.0, 999.0, 999.0]
     let at: [u64; 3] = [0, 0, 0]
     let n: u64 = 0
@@ -186,12 +222,81 @@ priv fn Sim.drain_for(mut s: Sim) -> P2 {
         for k in 0..3u64 { if d < near[k] { let (d2, j2) = (near[k], at[k]); near[k] = d; at[k] = j; d = d2; j = j2 } }
     }
     let k = s.rng.pick(if n < 3 { n } else { 3 })
-    p2(s.world.posts[at[k]].x, s.world.posts[at[k]].z)
+    at[k]
+}
+
+/// From this shift some of them come up ahead of a dodo on the run.
+const CUT_OFF: u32 = 6
+
+/// How long somebody is heard in the drain before they are out of it.
+const CLIMB: f32 = 1.4
+
+/// Settle which drain the next one takes, and let it be heard. Late in the night they come too thick for every one of them to scratch.
+priv fn Sim.stir_below(mut s: Sim) {
+    if s.horde[0].under is .Some(_) { return }
+    let k = s.drain_no()
+    s.horde[0].under = .Some(k.to_u32())
+    let gone = s.shift_size(s.horde[0].round) - minof(s.horde[0].left, s.shift_size(s.horde[0].round))
+    if gone < 3 || gone % 3 == 0 { s.emit(.Scratch, s.world.posts[k].x, s.world.posts[k].z, if gone == 0 { 1.0 } else { 0.7 }, 0.0) }
+}
+
+/// Where the next one comes up: where it was heard, unless the dodo has come to stand on the lid.
+priv fn Sim.way_up(mut s: Sim) -> P2 {
+    let was = s.horde[0].under
+    s.horde[0].under = .None
+    if was is .Some(k) {
+        let i = k.to_u64()
+        if i < s.world.posts.len() && dist(s.world.posts[i].x, s.world.posts[i].z, s.me.x, s.me.z) > 2.0 { return p2(s.world.posts[i].x, s.world.posts[i].z) }
+    }
+    s.drain_for()
+}
+
+/// Is the only one left hiding, and nobody more to come? A boss does not hide.
+pub fn Sim.hushed(s: Sim) -> bool {
+    if s.horde.len() == 0 || s.horde[0].rest > 0.0 || s.horde[0].left > 0 { return false }
+    let n: u32 = 0
+    for m in s.mobs { if m.mood != .Dead { n += 1; if n > 1 || is_boss(m.kind) { return false } } }
+    n == 1
+}
+
+/// The last one of a shift goes to ground, without a sound, until it is found or has had enough of waiting. Answers whether it is still at it.
+const HIDES: f32 = 14.0
+pub fn Sim.lurk(mut s: Sim, i: u64, dt: f32) -> bool {
+    let kind = s.mobs[i].kind
+    if s.horde[0].idle > HIDES || tusked(kind) || !s.hushed() { return false }
+    let mood = s.mobs[i].mood
+    if mood == .Windup || mood == .Charge || mood == .Dazed || s.mobs[i].hp < s.full_hp(kind) * 0.5 { return false }
+    let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+    // Found.
+    if d < 5.0 && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) { s.horde[0].idle = maxf(s.horde[0].idle, HIDES + 0.1); return false }
+    s.lower(i, dt)
+    if s.mobs[i].going {
+        if s.travel(i, maxf(s.mobs[i].hr, 2.4), dt) { s.mobs[i].going = false }
+        return true
+    }
+    if s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) {
+        if s.find_cover(i) is .Some(q) { s.head_for(i, q.x, q.z); return true }
+        return false
+    }
+    s.halt(i, dt)
+    s.face(i, s.me.x, s.me.z, 3.0, dt)
+    true
+}
+
+/// How dead the lights are, 0 to 1. They go before a boss comes up and stay out until it has. `softly` leaves out the flicker.
+pub fn Sim.blackout(s: Sim, softly: bool) -> f32 {
+    if s.horde.len() == 0 { return 0.0 }
+    let h = s.horde[0].clone()
+    if h.rest <= 0.0 { return if s.boss_shift(h.round) && h.left == s.shift_size(h.round) { 1.0 } else { 0.0 } }
+    if !s.boss_shift(h.round + 1) || h.rest > 3.4 { return 0.0 }
+    let t = 3.4 - h.rest
+    // Two dips, a second apart, and out.
+    if softly { smooth(0.0, 2.2, t) } else if t < 0.18 || t > 1.0 && t < 1.25 || t > 1.9 { 1.0 } else { 0.0 }
 }
 
 /// One of the staff arrives. A body that has lain long enough gives up its number, so the list never grows for ever.
 priv fn Sim.come_up(mut s: Sim, kind: u32) {
-    let p = s.drain_for()
+    let p = s.way_up()
     let dx = s.rng.range(-0.25, 0.25)
     let dz = s.rng.range(-0.25, 0.25)
     s.add_mob(kind, p.x + dx, p.z + dz, p.x, p.z, 0.0, 0)
@@ -223,12 +328,13 @@ pub fn Sim.pack_in(mut s: Sim, n: u32) {
 priv fn Sim.spent(s: Sim, i: u64) -> bool {
     if s.mobs[i].mood != .Dead || s.mobs[i].t < 6.0 { return false }
     for b in s.shots { if b.owner == i.to_i32() { return false } }
-    for q in s.pots { if q.owner == i.to_i32() { return false } }
+    for q in s.pots { if q.owner == i.to_i32() || q.grip == .Some(i.to_i32()) { return false } }
     true
 }
 
 pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     s.horde[0].sure = maxf(s.horde[0].sure - dt, 0.0)
+    if s.brimming() > 0.0 { s.horde[0].brim = .Some(maxf(s.brimming() - dt, 0.0)) }
     s.horde[0].stamp = maxf(s.horde[0].stamp - dt, 0.0)
     // Being left alone is the only bandage in the mill.
     s.horde[0].calm = if s.me.hurt > 0.45 { 0.0 } else { s.horde[0].calm + dt }
@@ -242,7 +348,8 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     }
     if s.horde[0].left > 0 {
         s.horde[0].due -= dt
-        if s.horde[0].due <= 0.0 && up < FLOOR {
+        if s.horde[0].due <= CLIMB { s.stir_below() }
+        if s.horde[0].due <= 0.0 && up < floor_of(s.horde[0].round) {
             let kind = s.who_next()
             s.come_up(kind)
             s.horde[0].left -= 1
@@ -258,8 +365,8 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
         for i in 0..s.mobs.len() {
             if s.mobs[i].mood == .Dead || dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) < 12.0 { continue }
             let p = s.drain_for()
-            s.mobs[i].x = p.x
-            s.mobs[i].z = p.z
+            s.mobs[i].x = p.x + s.rng.range(-0.25, 0.25)
+            s.mobs[i].z = p.z + s.rng.range(-0.25, 0.25)
             s.mobs[i].px = p.x
             s.mobs[i].pz = p.z
             s.mobs[i].hop = 1.0
@@ -273,7 +380,8 @@ priv fn Sim.next_shift(mut s: Sim) {
     s.horde[0].round = r
     let size = s.shift_size(r)
     s.horde[0].left = size
-    s.horde[0].due = 0.4
+    s.horde[0].due = CLIMB
+    s.horde[0].under = .None
     s.horde[0].rest = 0.0
     s.horde[0].laid = 0
     s.horde[0].idle = 0.0
@@ -375,7 +483,7 @@ pub fn Sim.lay(mut s: Sim, kind: u32, x: f32, z: f32) {
     s.horde[0].laid += 1
     s.horde[0].dry = 0
     s.horde[0].eggs.push(Egg { kind, x, z, t: EGG_LIFE })
-    s.emit(.Reveal, x, z, 3.0, 0.0)
+    s.emit(.Egg, x, z, kind.to_f32(), 0.0)
 }
 
 priv fn Sim.earn(mut s: Sim, n: u32) {
@@ -390,21 +498,33 @@ priv fn Sim.eggs_tick(mut s: Sim, dt: f32) {
     for e in s.horde[0].eggs {
         let q = e
         q.t -= dt
-        if !s.me.dead && dist(q.x, q.z, s.me.x, s.me.z) < 0.95 { got.push(q.kind) } else if q.t > 0.0 { kept.push(q) }
+        if !s.me.dead && dist(q.x, q.z, s.me.x, s.me.z) < 1.2 { got.push(q.kind) } else if q.t > 0.0 { kept.push(q) }
     }
     s.horde[0].eggs = move kept
     for k in got { s.hatch(k) }
 }
 
 priv fn Sim.hatch(mut s: Sim, kind: u32) {
-    s.emit(.Quest, s.me.x, s.me.z, 0.0, 0.0)
-    if kind == E_SURE { s.horde[0].sure = SURE; s.say("Glass jaws: one hit is enough."); return }
+    s.emit(.Egg, s.me.x, s.me.z, kind.to_f32(), 1.0)
+    // It goes off in every direction, which is room to breathe whatever was in it.
+    for i in 0..s.mobs.len() {
+        let dx = s.mobs[i].x - s.me.x
+        let dz = s.mobs[i].z - s.me.z
+        let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
+        if s.mobs[i].mood == .Dead || d > EGG_REACH || !s.world.sees(s.me.x, s.me.z, s.mobs[i].x, s.mobs[i].z) { continue }
+        s.mobs[i].flinch = maxf(s.mobs[i].flinch, 0.9)
+        s.mobs[i].aim = 0.0
+        if s.mobs[i].mood == .Windup && !is_boss(s.mobs[i].kind) { s.turn_mood(i, .Combat) }
+        s.shoves.push(Shove { who: i.to_i32(), dx: dx / d, dz: dz / d, far: EGG_SHOVE * (if is_boss(s.mobs[i].kind) { 0.15 } else { 1.0 }) })
+    }
+    if kind == E_SURE { s.horde[0].sure = SURE; return }
     if kind == E_FULL {
         for k in 0..2u64 { if is_gun(s.pro.worn[k].id) { s.pro.worn[k].load = fitted(s.pro.worn[k]).mag; let id = s.pro.worn[k].id; s.stock(id) } }
         let tins = bag_count(s.pro.pack, B_POWDER)
         if tins < 3 { let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, 3 - tins)) }
         s.me.reload = 0.0
-        s.say("Full pockets: every gun and every tin.")
+        s.me.hp = s.max_hp()
+        s.horde[0].brim = .Some(BRIM)
         return
     }
     // The Company files them, all at once, under the heading it is used to.
@@ -419,7 +539,7 @@ priv fn Sim.hatch(mut s: Sim, kind: u32) {
         if is_boss(s.mobs[i].kind) && s.mobs[i].hp > some { s.mobs[i].hp -= some; s.mobs[i].flash = 1.0 } else { s.fell(i, dx, dz) }
     }
     s.horde[0].sweep = false
-    s.earn(250)
+    s.earn(400)
     s.emit(.Thunder, s.me.x, s.me.z, 1.0, 0.0)
 }
 
@@ -463,14 +583,15 @@ priv fn larder(id: u32) -> u32 {
 /// The part the bench would fit next, or 0.
 priv fn next_part(it: Item) -> u32 {
     if !is_gun(it.id) { return 0 }
-    for p in [K_SPRING, K_HORN, if it.id == G_BOLT { K_GLASS } else { K_RING }] { if it.part(fit_place(p)) == 0 { return p } }
+    for p in [K_LIME, K_SPRING, K_HORN] { if it.part(fit_place(p)) == 0 { return p } }
     0
 }
 
 pub fn Sim.station_ask(s: Sim, i: u64) -> Ask {
     let k = s.world.stations[i].kind
-    if s.horde.len() == 0 || k < S_ENGINE || k > S_BENCH { return remark("") }
+    if s.horde.len() == 0 || k < S_ENGINE || k > S_DIP { return remark("") }
     let lit = s.horde[0].power
+    if k == S_DIP { return if s.tea(DIPPED) { remark("Your tins are sticky already") } else { Ask { say: "Dip your tins in molasses: they stick to whatever they hit", price: DIP_PRICE, can: true } } }
     if k == S_ENGINE { return if lit { remark("The engine is running") } else { Ask { say: "Start the engine", price: 0, can: true } } }
     if k < S_RACK {
         let t = k - S_TEA
@@ -518,7 +639,13 @@ pub fn Sim.buy_here(mut s: Sim, i: u64) {
     let a = s.station_ask(i)
     if !s.pays(a) { return }
     let k = s.world.stations[i].kind
-    if k == S_ENGINE {
+    if k == S_DIP {
+        s.horde[0].teas |= 1u32 << DIPPED
+        let room = 3 - minof(bag_count(s.pro.pack, B_POWDER), 3)
+        if room > 0 { let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, room)) }
+        s.say("Molasses. Every tin you throw tonight will stick.")
+        s.emit(.Smash, s.world.stations[i].x, s.world.stations[i].z - 0.8, 0.0, 0.0)
+    } else if k == S_ENGINE {
         s.horde[0].power = true
         s.say("The engine turns over. Lights, tea and the bench.")
         s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
@@ -561,7 +688,7 @@ pub fn Sim.stock(mut s: Sim, id: u32) {
 
 /// Could a recording hold these numbers?
 pub fn Horde.sound(h: Horde) -> bool {
-    if h.round > 100000 || h.goal > 100000 || h.left > 1000 || h.teas > 15 || h.cups > CUPS || h.eggs.len() > 12 { return false }
+    if h.round > 100000 || h.goal > 100000 || h.left > 1000 || h.teas > 31 || h.cups > CUPS || h.eggs.len() > 12 { return false }
     for e in h.eggs { if e.kind > E_EXTINCT { return false } }
     true
 }

@@ -1,4 +1,4 @@
-// What a shot looks and feels like: a flame of its own for each gun, no two alike, spent cases, a kick in the controller, and all of it softened on request.
+// What a shot looks and feels like: a flame of its own for each gun, no two alike, spent cases, a kick in the controller, holes in walls, birds leaving the trees, a ring indoors, reloads heard step by step, and all of it softened on request.
 // node tests/shots.cjs [picture folder]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, hands } = require('./driver.cjs');
 const fs = require('fs'), path = require('path'), out = process.argv[2];
@@ -6,11 +6,11 @@ let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  shots: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 400)}`); if (!ok) bad++; };
 const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; };
 const raw = fs.readFileSync(path.join(__dirname, 'data', 'save_v3_raid.txt'), 'utf8').trim(), old = raw.slice(raw.indexOf('{'));
-const GUNS = { pistol: [1, 6, 9], smg: [2, 6, 24], shotgun: [3, 7, 2], carbine: [4, 8, 20], rifle: [5, 8, 5], revolver: [53, 8, 6] }, FLAME = 7;
+const GUNS = { pistol: [1, 6, 9], smg: [2, 6, 24], shotgun: [3, 7, 2], carbine: [4, 8, 20], rifle: [5, 8, 5], revolver: [53, 8, 6] }, FLAME = 7, BIRD = 10, ROOF = [-7.5, 46];
 
 /** A dodo in the open at dusk with this gun. */
 const arm = async (g, h, [id, round, load], calm, fit = 0) => {
-  const { page, step } = g, body = old.replace(/"worn":\[\{[^}]*\}/, `"worn":[{"id":${id},"n":1,"cond":0.95,"load":${load},"round":${round},"fit":${fit}}`).replace(/("me":\{[^}]*"hp":)[\d.]+/, '$199999');
+  const { page, step } = g, body = old.replace(/"worn":\[\{[^}]*\}/, `"worn":[{"id":${id},"n":1,"cond":0.95,"load":${load},"round":${round},"fit":${fit}}`).replace(/"pack":\[\{[^}]*\}/, `"pack":[{"id":${round},"n":20,"cond":1.0,"load":0,"round":0,"fit":0}`).replace(/("me":\{[^}]*"hp":)[\d.]+/, '$199999');
   if (!await page.evaluate((t) => dodo.give(0, t), `DODO 3 ${sum(body)} ${body}`)) throw new Error('the save was refused');
   await step(3);
   for (let i = 0; i < 6 && (await page.evaluate(() => dodo.state))[0] !== 0; i++) { const { c } = await h.controls(); await h.hit(c[900] ? 900 : 600); await step(3); }
@@ -20,7 +20,7 @@ const arm = async (g, h, [id, round, load], calm, fit = 0) => {
 /** Hold the trigger for n pictures; what is in the air and which lamps burn, picture by picture. */
 const fire = async (g, n) => {
   await g.page.mouse.down();
-  const seen = await g.page.evaluate(([n, FLAME]) => { const all = []; for (let i = 0; i < n; i++) { dodo.frame(1 / 60, false); const q = dodo.g.floats('dust', 2, 8000), d = q.data, fl = []; for (let k = 0; k + 13 < q.n; k += 14) if (d[k + 7] === FLAME) fl.push({ long: Math.hypot(d[k + 4] - d[k], d[k + 6] - d[k + 2]), hot: d[k + 8] * d[k + 11] }); const l = dodo.g.floats('lamps', 4, 64); all.push({ fl, bits: q.n / 14, lamps: l.n / 8, glare: l.n ? l.data[4] : 0 }); } return all; }, [n, FLAME]);
+  const seen = await g.page.evaluate(([n, FLAME, BIRD]) => { const all = []; for (let i = 0; i < n; i++) { dodo.frame(1 / 60, false); const q = dodo.g.floats('dust', 2, 8000), d = q.data, fl = []; let birds = 0; for (let k = 0; k + 13 < q.n; k += 14) { if (d[k + 7] === BIRD) birds++; if (d[k + 7] === FLAME) fl.push({ long: Math.hypot(d[k + 4] - d[k], d[k + 6] - d[k + 2]), hot: d[k + 8] * d[k + 11] }); } const l = dodo.g.floats('lamps', 4, 64); all.push({ fl, birds, bits: q.n / 14, lamps: l.n / 8, glare: l.n ? l.data[4] : 0 }); } return all; }, [n, FLAME, BIRD]);
   await g.page.mouse.up(); await g.step(2); return seen;
 };
 const longest = (a) => Math.max(0, ...a.flatMap((f) => f.fl.map((q) => q.long))), hottest = (a) => Math.max(0, ...a.flatMap((f) => f.fl.map((q) => q.hot))), most = (a) => Math.max(...a.map((f) => f.fl.length));
@@ -58,6 +58,34 @@ const longest = (a) => Math.max(0, ...a.flatMap((f) => f.fl.map((q) => q.long)))
   check(light && heavy && heavy.type === 'dual-rumble' && heavy.duration > light.duration * 2 && heavy.strongMagnitude > light.strongMagnitude * 2 && light.duration >= 50, 'a heavy gun shakes the controller harder and longer', [light, heavy]);
   check(trig && trig.type === 'trigger-rumble' && trig.rightTrigger > 0.9 && trig.leftTrigger === 0, 'the trigger kicks where it can', trig);
   check(none.length === 0, 'and nothing shakes with the rumble at nought', none);
+
+  // A round that meets a wall leaves a hole there, and it is still there a minute later.
+  const holes = () => g.page.evaluate(() => { const v = dodo.g.floats('look', 15, 4096), d = v.data, q = []; for (let i = 0; i + 13 < v.n; i += 14) if (d[i + 7] === 2) q.push({ x: d[i], z: d[i + 2], nx: d[i + 4], nz: d[i + 6] }); return q; });
+  await arm(g, h, GUNS.carbine, 0); await g.page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, 21.8, -26.6, 2, 60)); await g.page.mouse.move(809, 150); await g.step(50);
+  check(!(await holes()).length, 'the wall starts whole'); await fire(g, 40); await g.step(30); const made = await holes(); await g.step(60 * 30);
+  check(made.length > 2 && made.every((q) => q.nz === 1 && Math.abs(q.z + 29.85) < 0.05), 'rounds leave holes in the face they hit', made); const later = await holes(); check(made.every((q) => later.some((p) => p.x === q.x && p.z === q.z)), 'and the holes stay', later);
+
+  // Birds leave a tree close to a shot, once, and are heard doing it; none for a gun through a corn cob. A shot under a roof is heard as one.
+  await g.page.evaluate(() => { const s = dodo.sound, was = s.play; window.heard = []; s.was = was; s.play = function (kind, gain, pan, a, b) { if (kind === 0 || kind === 48) heard.push([kind, Math.round(b * 100) / 100]); return was.call(this, kind, gain, pan, a, b); }; });
+  const birds = (a) => Math.max(...a.map((f) => f.birds)), at = async (fit, x, z) => { await arm(g, h, GUNS.rifle, 0, fit); await g.page.evaluate(([x, z]) => { dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 2, 60); heard.length = 0; }, [x, z]); await g.step(50); };
+  await at(39, -3.5, 44); const quiet = birds(await fire(g, 20)); await at(0, -3.5, 44); const flew = birds(await fire(g, 20)), open_ = await g.page.evaluate(() => heard.slice());
+  await g.step(60 * 5); const again = birds(await fire(g, 20)); await at(0, ROOF[0], ROOF[1]); await fire(g, 20); const roof = await g.page.evaluate(() => heard.slice());
+  check(quiet === 0 && flew >= 3 && again === 0, 'birds leave the tree once, and only for a loud gun', [quiet, flew, again]);
+  check(open_.some((q) => q[0] === 48) && open_.some((q) => q[0] === 0 && q[1] < 1.01) && roof.some((q) => q[0] === 0 && q[1] >= 2), 'wings are heard, and a shot indoors is told from one outside', [open_, roof]);
+  await g.page.evaluate(() => { dodo.sound.play = dodo.sound.was; });
+
+  // Every reload is heard step by step, in order, from the start of it to the end.
+  await g.page.evaluate(() => { const s = dodo.sound; window.work = []; s.play = (kind, gain, pan, a, b) => { if (kind === 55) work.push([Math.round(a), Math.round(b), window.tick]); if (kind === 9 || kind === 10) work.push([kind, 0, window.tick]); }; });
+  const load = async (gun, less, frames, stop) => {
+    await arm(g, h, [gun[0], gun[1], gun[2] - less], 0); await g.page.evaluate(() => { work.length = 0; window.tick = 0; });
+    const run = (n) => g.page.evaluate((n) => { for (let i = 0; i < n; i++) { window.tick++; dodo.frame(1 / 60, false); } }, n);
+    await g.page.keyboard.down('r'); await run(2); await g.page.keyboard.up('r'); await run(frames); if (stop) { await g.page.keyboard.press('Space'); await run(150); } return g.page.evaluate(() => work);
+  };
+  const steps = (w) => w.map((q) => q[0] > 8 ? { 9: 'start', 10: 'done' }[q[0]] : q[1]).join(' ');
+  const mag = await load(GUNS.pistol, 4, 120), shells = await load(GUNS.shotgun, 1, 160), wheel = await load(GUNS.revolver, 3, 200), quit = await load(GUNS.rifle, 3, 50, true);
+  check(steps(mag) === 'start 0 1 2 3 done', 'a magazine out, in, tapped, and the slide', mag);
+  check(steps(shells) === 'start 0 4 done' && steps(wheel) === 'start 0 4 4 4 done', 'loose rounds one by one, as many as are missing', [shells, wheel]);
+  check(steps(quit).startsWith('start 0') && !steps(quit).includes('done') && quit.length < 5, 'a reload given up falls silent', quit);
   const before = await g.page.evaluate(() => { dodo.give(1, dodo.take(1).replace(/,"rumble":[^}]*/, '')); return JSON.parse(dodo.take(1)); });
   check(before.rumble > 0.79 && before.rumble < 0.81 && before.bar.length > 0, 'settings from before the rumble still load', before.rumble);
   check(g.errors.length === 0, 'no errors', g.errors);

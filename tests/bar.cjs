@@ -1,6 +1,6 @@
 // The hotbar by real browser events: using, throwing, choosing and arranging.
 // node tests/bar.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, hands } = require('./driver.cjs'), fs = require('fs'), path = require('path');
+const { open, hands, ACTIONS } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
 const PISTOL = 1, SHOT = 3, BAND = 11, POULT = 12, SCRAP = 22, TEA = 49, CAKE = 52, TIN = 36, FLAME = 38, PACK = 1000, CELL = 3340;
 let bad = 0;
@@ -32,7 +32,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   // Settings as they were before there was a hotbar.
   await page.evaluate(() => { const s = JSON.parse(dodo.take(1)); delete s.bar; s.keys = s.keys.slice(0, 21); s.sfx = 0.25; dodo.give(1, JSON.stringify(s)); });
   let set = await page.evaluate(() => JSON.parse(dodo.take(1)));
-  check(set.sfx === 0.25 && set.keys.length === 30 && set.bar.join() === '11,12,49,50,36,37,38', 'older settings keep every choice and gain the usual bar', set);
+  check(set.sfx === 0.25 && set.keys.length === ACTIONS && set.bar.join() === '11,12,49,50,36,37,38', 'older settings keep every choice and gain the usual bar', set);
 
   await raid([[TIN, 2], [BAND, 3], [TEA, 2], [CAKE, 2], [SCRAP, 3], [FLAME, 1], [POULT, 1]], { hp: 60 });
   await g.shot(`${out}/bar_${how}.jpg`);

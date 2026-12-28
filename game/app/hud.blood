@@ -62,7 +62,7 @@ pub fn App.draw(mut a: App) {
     match a.screen {
         .Play => a.hud()
         .Title => a.title()
-        .Over => { a.toasts_up(a.ui.t + 60.0, 3); if a.milling() { a.shift_over() } else { a.over() } }
+        .Over => { if a.milling() { a.shift_over() } else { a.toasts_up(a.ui.t + 60.0, 3); a.over() } }
         _ => {
             a.panels()
         }
@@ -371,8 +371,9 @@ priv fn App.hud(mut a: App) {
     let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
     // By touch the Nest's messages go under its row of buttons, as they do outside: a long one is as wide as the picture has room for.
     let under = !raid && a.ui.dev == .Touch
-    a.toasts_up(a.ui.t + (if raid { 54.0 } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }), if under { 2 } else { 3 })
-    if a.sim.is_horde() { a.cry(); a.stamp_up() }
+    a.toasts_up(a.ui.t + (if raid { 54.0 } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }), if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
+    a.row_up()
+    if a.sim.is_horde() { a.eggs_up(); a.cry(); a.hatched(); a.stamp_up() }
     if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { let _ = a.tracker(a.ui.l + 18.0, a.ui.t + 13.0, 6) }
     if !raid && a.sim.pro.raids == 0 && a.sim.focus == .None { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, "The way out is the wooden hatch in the floor. The other animals will sell, make and ask for things.", CREAM, 0.9, .Mid) }
     else if !raid && a.sim.focus == .None && a.sim.pro.errands[0].done && !a.sim.pro.made(sim.R_HULL) && !a.sim.pro.made(sim.R_GEARS) { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, SHIP_HINT, CREAM, 0.9, .Mid) }

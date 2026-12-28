@@ -42,8 +42,8 @@ pub fn idle_intent() -> Intent {
 pub enum Ev {
     Shot, Dry, Impact, HitMob, Crit, Kill, Hurt, Step, Dodge, Reload, Loaded, Peck, PeckHit, Notice, Alert, Lost,
     Snort, Crash, Open, Reveal, Take, Equip, Heal, Healed, Bell, Boat, Extract, Death, Thunder, Coin, Deny, Quest,
-    Build, Rustle, Swap, Drop, Laser, Toss, Blast, Smash, Sneeze, Panic, Rocket, Swing, Whack, Mark,
-    Lit, Lay, Twang, Engine,
+    Build, Rustle, Swap, Drop, Laser, Toss, Blast, Smash, Sneeze, Panic, Rocket, Swing, Whack, Mark, Scratch, Egg,
+    Lit, Lay, Twang, Engine, Twirl,
 }
 
 /// Something that just happened, for sound and effects. `a` and `b` depend on `kind`, `who` is the dodo it concerns.
@@ -78,6 +78,7 @@ pub struct Player {
     pub heal: f32
     pub heal_id: u32
     pub peck: f32
+    /// Seconds left of a roll. Below 0, the seconds left of the burst of speed out of one: see `BURST`.
     pub dodge: f32
     pub ddx: f32
     pub ddz: f32
@@ -225,6 +226,9 @@ pub struct Shot {
     pub steady: bool
     /// This one clears low cover.
     pub over: bool
+    /// How many more bodies it goes on through, and the two it met last, so that nobody is hit twice: see `body_no`.
+    pub through: u32
+    pub met: u32
 }
 
 /// Anything that holds loot. `kind` as `Spot.kind`, plus 5 for a body, 6 for the player's own remains, 7 for dropped goods.
