@@ -22,10 +22,11 @@ pub fn App.panels(mut a: App) {
         .Keys => a.keys_panel()
         .Credits => a.credits_panel()
         .Lab => a.lab_panel()
+        .Wiki => a.wiki_panel()
         _ => {}
     }
-    // Help waits for the reader; anything said meanwhile is kept until it closes.
-    if a.screen == .Help { return }
+    // Help and the wiki wait for the reader; anything said meanwhile is kept until they close.
+    if a.screen == .Help || a.screen == .Wiki { return }
     let base = a.ui.h - a.ui.b - 26.0
     if a.screen == .Bag {
         // Above the strip of buttons, so a refusal never covers the thing it refuses.
@@ -722,7 +723,9 @@ priv fn App.pause_panel(mut a: App) {
     let bh = (b.h - 8.0 * (n - 1.0)) / n
     if a.ui.button(600, rect(b.x, b.y, b.w, bh), "Carry on", GOLD, true) { a.open(.Play); return }
     if a.ui.button(601, rect(b.x, b.y + (bh + 8.0), b.w, bh), "Settings", INK2, true) { a.from = .Pause; a.open(.Settings); return }
-    if a.ui.button(602, rect(b.x, b.y + (bh + 8.0) * 2.0, b.w, bh), "How to play", INK2, true) { a.from = .Pause; a.open(.Help); return }
+    let hw = (b.w - 8.0) * 0.5
+    if a.ui.button(602, rect(b.x, b.y + (bh + 8.0) * 2.0, hw, bh), "How to play", INK2, true) { a.from = .Pause; a.open(.Help); return }
+    if a.ui.button(608, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 2.0, hw, bh), "Wiki", INK2, true) { a.open_wiki(); return }
     if a.ui.button(603, rect(b.x, b.y + (bh + 8.0) * 3.0, b.w, bh), "Full screen", INK2, true) { a.asks |= 16 }
     if a.testing() {
         if a.ui.button(607, rect(b.x, b.y + (bh + 8.0) * 4.0, b.w, bh), "Leave the test room", INK2, true) { a.leave_lab() }
@@ -775,7 +778,7 @@ priv fn App.help_panel(mut a: App) {
     let d = a.ui.dev
     let touch = d == .Touch
     let pad = d == .Pad
-    let rows: [(str, str); 11] = [
+    let rows: [(str, str); 12] = [
         ("Move", if touch { "Left thumb. Push further to run" } else if pad { "Left stick. ${a.button_for(10)} to run" } else { "${a.key_for(22)} ${a.key_for(0)} ${a.key_for(18)} ${a.key_for(3)}. ${a.key_for(K_SHIFT)} to run" }),
         ("Aim and shoot", if touch { "Right thumb. Past the red ring fires" } else if pad { "Right stick, ${a.button_for(6)} to steady, ${a.button_for(7)} to fire" } else { "Mouse. Right button steadies, left fires" }),
         ("Dodge", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
@@ -787,10 +790,11 @@ priv fn App.help_panel(mut a: App) {
         ("Creep", if touch { "Eye button" } else { a.hint(T_SNEAK) }),
         ("Search, use", if touch { "Gold hand button" } else { a.hint(T_ACT) }),
         ("Pockets, map", if touch { "Top right" } else { "${a.hint(T_BAG)}, ${a.hint(T_MAP)}" }),
+        ("Wiki", if touch { "Question mark, top right. Ask it anything" } else { "${a.hint(T_WIKI)}. Ask it anything" }),
     ]
     let rh: f32 = if small { 22.5 } else { 32.0 }
     let half = b.w * 0.56
-    for i in 0..11u64 {
+    for i in 0..12u64 {
         let (n, t) = rows[i]
         let y = b.y + 12.0 + i.to_f32() * rh
         a.ui.text(HEAD, if small { 13.0 } else { 16.0 }, b.x, y, n, GOLD, 1.0, .Left)
@@ -847,6 +851,7 @@ pub fn App.title(mut a: App) {
     a.ui.label(HEAD, 40.0 * k, x + 4.0, y, "The Return of the", CREAM, 1.0, .Left)
     a.ui.label(HEAD, 150.0 * k, x - 4.0, y + 90.0 * k, "Dodo", GOLD, 1.0, .Left)
     a.ui.label(BODY, 23.0 * sim.maxf(k, 0.74), x + 4.0, y + 188.0 * k, "Reports of our extinction were filed by the people who ate us.", CREAM, 0.95, .Left)
+    if a.confirm == 0 { if a.ui.button(907, rect(w - a.ui.r - (if small { 106.0 } else { 140.0 }), a.ui.t + (if small { 14.0 } else { 22.0 }), if small { 90.0 } else { 116.0 }, if small { 42.0 } else { 46.0 }), "Wiki", INK2, true) { a.open_wiki(); return } }
     let bw: f32 = if small { 230.0 } else { 300.0 }
     let bh: f32 = if small { 42.0 } else { 56.0 }
     let by = y + (if small { 146.0 } else { 236.0 })

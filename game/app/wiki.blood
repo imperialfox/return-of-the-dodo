@@ -1,0 +1,530 @@
+/// The wiki inside the game: the pages of wiki/, and a box to ask it things. The pages come from pages.blood, the answers from search.blood.
+namespace app
+
+pub struct Wiki {
+    index: Index
+    ready: bool
+    /// Where the wiki was opened from, and goes back to.
+    pub from: Screen
+    /// What was asked. `rev` goes up when the game changed it, so that the host's text box follows.
+    pub query: str
+    pub rev: u32
+    pub hits: Vec<u64>
+    /// The page being read, or -1 for the list.
+    pub page: i64
+    scroll: f32
+    speed: f32
+    drag: bool
+    last_y: f32
+    /// How tall the page came out last time.
+    tall: f32
+    /// The line to bring into view, where it is, and how long it stays lit.
+    jump: i64
+    jump_y: f32
+    lit: f32
+    /// Keys are choosing among the answers, so a mouse lying still does not.
+    typing: bool
+    was_x: f32, was_y: f32
+    /// The controller's letters are on show.
+    letters: bool
+    /// How long Menu has been held.
+    pub hold: f32
+    /// Where the host lays its text box: x, y, w, h and letter size in CSS pixels. Empty when there is none.
+    pub field: Vec<f32>
+}
+
+pub fn Wiki.new() -> Wiki {
+    Wiki {
+        index: blank_index(), ready: false, from: .Title, query: "", rev: 0, hits: [], page: -1, scroll: 0.0, speed: 0.0, drag: false, last_y: 0.0, tall: 0.0, jump: -1, jump_y: 0.0, lit: 0.0,
+        typing: false, was_x: 0.0, was_y: 0.0, letters: false, hold: 0.0, field: [],
+    }
+}
+
+priv const HITS: u64 = 8
+priv const HOLD: f32 = 0.45
+/// Letters for a controller. The last two are a space and rubbing out.
+priv const LETTERS_SHOWN: str = "abcdefghijklmnopqrstuvwxyz"
+
+priv fn Wiki.load(mut w: Wiki) { if !w.ready { w.index = read_pages(); w.ready = true } }
+
+/// Open the wiki, at the page about whatever is chosen in the pockets.
+pub fn App.open_wiki(mut a: App) {
+    if a.screen == .Wiki { return }
+    a.wiki.load()
+    let item: u32 = 0
+    if a.sel.on && (a.sel.area != .Cache || a.sim.open >= 0 && a.sel.i < a.sim.caches[a.sim.open.to_u64()].known.to_u64()) { item = a.sim.at(a.sel.area, a.sel.i).id }
+    a.wiki.from = a.screen
+    a.wiki.page = -1
+    a.wiki.letters = false
+    a.ask("")
+    a.wiki.rev += 1
+    a.open(.Wiki)
+    // A controller starts on the search box, not on the cross.
+    a.ui.focus = 1201
+    if item != 0 { let e = a.wiki.index.about(item); if e >= 0 { a.read_entry(e.to_u64()) } }
+}
+
+/// Put a question.
+pub fn App.ask(mut a: App, q: str) {
+    a.wiki.load()
+    a.wiki.query = q.clone()
+    a.wiki.hits = a.wiki.index.ask(q, HITS)
+    // Keys and buttons have a table each. Whoever holds a controller means the second.
+    if a.ui.dev == .Pad {
+        for i in 0..a.wiki.hits.len() {
+            let e = a.wiki.hits[i]
+            if !PAGES[a.wiki.index.entries[e].line].contains("{k") { continue }
+            for j in 0..a.wiki.index.entries.len() { if a.wiki.index.entries[j].title == a.wiki.index.entries[e].title && PAGES[a.wiki.index.entries[j].line].contains("{b") { a.wiki.hits[i] = j } }
+        }
+    }
+    a.wiki.typing = true
+    a.ui.focus = if a.wiki.letters { a.ui.focus } else if a.wiki.hits.len() > 0 { 1300 } else { 0 }
+}
+
+/// Ask with a letter more or less, from the controller.
+priv fn App.spell(mut a: App, q: str) {
+    let at = a.ui.focus
+    a.ask(q)
+    a.wiki.rev += 1
+    a.ui.focus = at
+}
+
+priv fn App.read_entry(mut a: App, e: u64) {
+    let line = a.wiki.index.entries[e].line
+    let page = a.wiki.index.entries[e].page
+    a.read_page(page)
+    if line != a.wiki.index.pages[page] { a.wiki.jump = line.to_i64(); a.wiki.lit = 1.6 }
+}
+
+priv fn App.read_page(mut a: App, p: u64) {
+    a.wiki.page = p.to_i64()
+    a.wiki.scroll = 0.0
+    a.wiki.speed = 0.0
+    a.wiki.drag = false
+    a.wiki.jump = -1
+    a.wiki.lit = 0.0
+    a.ui.focus = 0
+    a.ui.grab = 0
+}
+
+/// Back to the list, with the question still there.
+priv fn App.leave_page(mut a: App) { a.wiki.page = -1; a.ui.focus = if a.wiki.hits.len() > 0 { 1300 } else { 1201 }; a.ui.grab = 0; a.ui.clicks.push(1) }
+
+/// One step back. Answers whether that was a step inside the wiki.
+pub fn App.wiki_back(mut a: App) -> bool {
+    if a.wiki.page >= 0 { a.leave_page(); return true }
+    if a.wiki.letters { a.wiki.letters = false; a.ui.focus = 1201; return true }
+    false
+}
+
+/// What opens and shuts the wiki. Answers whether it did.
+pub fn App.wiki_keys(mut a: App) -> bool {
+    // Every button a controller has is spoken for, so Menu is held instead. The press itself has already paused the game.
+    let down = a.pad.raw_pad >> 9 & 1 == 1
+    if down && a.pad.tap(9) && a.screen == .Play { a.wiki.hold = 0.0001 }
+    else if down && a.wiki.hold > 0.0 && (a.screen == .Pause || a.screen == .Play) {
+        a.wiki.hold += a.ui.dt
+        if a.wiki.hold > HOLD { a.wiki.hold = 0.0; a.screen = .Play; a.open_wiki(); return true }
+    } else { a.wiki.hold = 0.0 }
+    if !a.pad.hit(K_WIKI) || a.screen == .Keys || a.screen == .Over { return false }
+    if a.screen == .Wiki { a.close() } else { a.open_wiki() }
+    true
+}
+
+/// The host's text box: x, y, w, h, letter size, whether it is wanted, and which version of the question it should hold.
+pub fn App.field(a: App) -> Vec<f32> {
+    let v: Vec<f32> = []
+    if a.screen == .Wiki && a.wiki.field.len() == 5 { for x in a.wiki.field { v.push(x) } } else { for _i in 0..5u32 { v.push(0.0) } }
+    v.push(if a.screen == .Wiki && a.wiki.field.len() == 5 { 1.0 } else { 0.0 })
+    v.push(a.wiki.rev.to_f32())
+    move v
+}
+
+/// The titles on show, a line each, for tests.
+pub fn App.titles(a: App) -> str {
+    let out: str = ""
+    if a.wiki.page >= 0 { return part(PAGES[a.wiki.index.pages[a.wiki.page.to_u64()]], 1, 1) }
+    for h in a.wiki.hits { out = "$out${a.wiki.index.entries[h].title}\n" }
+    move out
+}
+
+// ── drawing ──────────────────────────────────────────────────────────────────────────
+
+/// As much of a text as fits, with dots where it was cut.
+priv fn Ui.fit(u: Ui, font: u32, size: f32, s: str, w: f32) -> str {
+    if u.width(font, size, s) <= w { return s.clone() }
+    let room = w - u.width(font, size, "...")
+    let used: f32 = 0.0
+    for i in 0..s.len() {
+        if code_at(s, i) == 0 { continue }
+        let c = if s.byte(i) < 128 { let q: str = s[i..i + 1]; u.width(font, size, q) } else { let q: str = s[i..i + 2]; u.width(font, size, q) }
+        if used + c > room { let q: str = s[0..i]; return "${q.trim()}..." }
+        used += c
+    }
+    s.clone()
+}
+
+/// A cell of a table, with `{k3}` and `{b3}` turned into the player's own key or button.
+priv fn App.cell(a: App, s: str) -> str {
+    if !s.contains("{") { return s.clone() }
+    let out: str = ""
+    let from: u64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        if s.byte(i) == '{' {
+            let end = i
+            while end < s.len() && s.byte(end) != '}' { end += 1 }
+            let n: u64 = 0
+            for j in i + 2..end { n = n * 10 + (s.byte(j) - '0').to_u64() }
+            let name = if s.byte(i + 1) == 'b' { if n < BUTTON_ACTIONS { button_name(a.set.buttons[n]) } else { "?" } } else if n < ACTIONS { key_name(a.set.keys[n]) } else { "?" }
+            let before: str = s[from..i]
+            out = "$out$before$name"
+            from = end + 1
+            i = end
+        }
+        i += 1
+    }
+    if from < s.len() { let rest: str = s[from..s.len()]; out = "$out$rest" }
+    move out
+}
+
+/// A few words on what an entry says.
+priv fn App.gist(a: App, e: u64) -> str {
+    let i = a.wiki.index.entries[e].line
+    let l = PAGES[i]
+    if l.byte(0) == '#' { return part(l, 1, 2) }
+    if l.byte(0) == '|' {
+        let out: str = ""
+        for k in 3..8u32 {
+            let c = part(l, 1, k)
+            if c.len() == 0 { break }
+            let said = a.cell(c.replace("=", ": "))
+            out = if out.len() == 0 { move said } else { "$out. $said" }
+        }
+        return move out
+    }
+    for j in i + 1..PAGE_LINES {
+        let q = PAGES[j]
+        if q.byte(0) == '.' || q.byte(0) == '-' { let t: str = q[1..q.len()]; return t.clone() }
+        if q.byte(0) != '|' { break }
+        let first = part(q, 1, 1)
+        let next: str = if j + 1 < PAGE_LINES && PAGES[j + 1].byte(0) == '|' { part(PAGES[j + 1], 1, 1) } else { "" }
+        return if next.len() > 0 { "$first, $next and more" } else { move first }
+    }
+    ""
+}
+
+pub fn App.wiki_panel(mut a: App) {
+    a.wiki.field.clear()
+    // A mouse lying on the table has no opinion while somebody types.
+    let (mx, my) = (a.ui.px, a.ui.py)
+    if mx != a.wiki.was_x || my != a.wiki.was_y || a.ui.press || a.ui.down || a.ui.release { a.wiki.typing = false }
+    if a.ui.nav_y != 0 { a.wiki.typing = true }
+    a.wiki.was_x = mx
+    a.wiki.was_y = my
+    let away = a.wiki.typing && a.ui.dev == .Mouse
+    if away { a.ui.px = -99.0 }
+    if a.wiki.page < 0 { a.wiki_list() } else { a.wiki_page() }
+    if away { a.ui.px = mx }
+}
+
+priv fn App.wiki_list(mut a: App) {
+    let small = a.ui.small
+    let b = a.sheet("Wiki", 1000.0, 680.0, false)
+    if a.screen != .Wiki { return }
+    let pad = a.ui.dev == .Pad
+    let tall: f32 = if small { 42.0 } else { 48.0 }
+    let box = rect(b.x, b.y, b.w, tall)
+    let hot = false
+    if pad {
+        let h = a.ui.spot(1201, box)
+        hot = h.hot
+        if h.click { a.wiki.letters = !a.wiki.letters; a.ui.clicks.push(2); if a.wiki.letters { a.ui.focus = 1210 } }
+    }
+    a.ui.frame(box, 0x07100f, 0.7, 10.0, if hot { GOLD } else { CREAM }, if hot { 1.0 } else { 0.35 }, if hot { 2.2 } else { 1.4 })
+    // A magnifying glass.
+    a.ui.arc(b.x + 22.0, b.y + tall * 0.5 - 2.0, 8.0, 2.4, 0.0, 1.0, GOLD, 1.0)
+    for i in 0..3u32 { a.ui.fill(rect(b.x + 27.0 + i.to_f32() * 2.0, b.y + tall * 0.5 + 3.0 + i.to_f32() * 2.0, 3.4, 3.4), GOLD, 1.0, 1.7) }
+    let size: f32 = 20.0
+    if pad {
+        if a.wiki.query.len() > 0 { let q = a.wiki.query.clone(); a.ui.text(BODY, size, b.x + 44.0, b.y + tall * 0.5, "${q}_", CREAM, 1.0, .Left) }
+        else { a.ui.text(BODY, size, b.x + 44.0, b.y + tall * 0.5, "Press A and spell what you want to know", DIM, 0.9, .Left) }
+    } else {
+        a.wiki.field = [(b.x + 40.0) * a.ui.k, b.y * a.ui.k, (b.w - 88.0) * a.ui.k, tall * a.ui.k, sim.maxf(size * a.ui.k, 16.0)]
+        if a.wiki.query.len() > 0 {
+            let c = rect(b.x + b.w - 42.0, b.y + tall * 0.5 - 17.0, 34.0, 34.0)
+            let h = a.ui.nub(1202, c)
+            if h.hot { a.ui.fill(c, CREAM, 0.12, 8.0) }
+            a.ui.sym(15.0, c.x + 17.0, c.y + 17.0, S_CLOSE, CREAM, 0.8)
+            if h.click { a.ask(""); a.wiki.rev += 1; a.ui.clicks.push(1) }
+        }
+    }
+    let left = rect(b.x, b.y + tall + 12.0, b.w, b.h - tall - 12.0)
+    if pad && a.wiki.letters { left = a.spelling(left) }
+    if words_of(a.wiki.query, true).len() == 0 { a.shelves(left, pad && a.wiki.letters); return }
+    if a.wiki.hits.len() == 0 {
+        a.ui.text(HEAD, 18.0, left.x + 4.0, left.y + 14.0, "Nothing in here about that.", GOLD, 1.0, .Left)
+        a.ui.text(BODY, 16.0, left.x + 4.0, left.y + 38.0, "Fewer words might do it, or one of these pages.", CREAM, 0.9, .Left)
+        a.shelves(rect(left.x, left.y + 58.0, left.w, left.h - 58.0), pad && a.wiki.letters)
+        return
+    }
+    let rh: f32 = if small { 50.0 } else { 64.0 }
+    let room = ((left.h + 6.0) / (rh + 6.0)).floor().to_u64()
+    let chosen: i64 = -1
+    for i in 0..a.wiki.hits.len() {
+        if i >= room { break }
+        let e = a.wiki.hits[i]
+        let r = rect(left.x, left.y + i.to_f32() * (rh + 6.0), left.w, rh)
+        let h = a.ui.spot(1300 + i.to_u32(), r)
+        let lit = h.hot || a.ui.dev == .Mouse && a.ui.focus == 1300 + i.to_u32()
+        a.ui.frame(r, CREAM, if lit { 0.10 } else { 0.035 }, 9.0, if lit { GOLD } else { CREAM }, if lit { 0.9 } else { 0.12 }, 1.5)
+        let item = a.wiki.index.entries[e].item
+        let x = r.x + 14.0
+        if item != 0 { a.ui.item(rect(r.x + 6.0, r.y + 4.0, rh - 8.0, rh - 8.0), item, 1.0); x = r.x + rh + 6.0 }
+        let t = a.wiki.index.entries[e].title.clone()
+        let on = part(PAGES[a.wiki.index.pages[a.wiki.index.entries[e].page]], 1, 1)
+        a.ui.text(HEAD, if small { 16.0 } else { 19.0 }, x, r.y + rh * 0.32, t, GOLD, 1.0, .Left)
+        if on != t { a.ui.text(BODY, 14.0, r.x + r.w - 14.0, r.y + rh * 0.32, on, DIM, 1.0, .Right) }
+        let said = a.gist(e)
+        let cut = a.ui.fit(BODY, if small { 14.0 } else { 16.0 }, said, r.x + r.w - 14.0 - x)
+        a.ui.text(BODY, if small { 14.0 } else { 16.0 }, x, r.y + rh * 0.70, cut, CREAM, 0.9, .Left)
+        if h.click { chosen = e.to_i64() }
+    }
+    if chosen >= 0 { a.ui.clicks.push(2); a.read_entry(chosen.to_u64()) }
+}
+
+/// Every page, to browse.
+priv fn App.shelves(mut a: App, b: Box, narrow: bool) {
+    let small = a.ui.small
+    let n = a.wiki.index.pages.len()
+    let cols: u64 = if small { 3 } else if narrow { 1 } else { 2 }
+    let rows = (n + cols - 1) / cols
+    let gap: f32 = 7.0
+    let w = (b.w - gap * (cols - 1).to_f32()) / cols.to_f32()
+    let h = sim.minf((b.h - gap * (rows - 1).to_f32()) / rows.to_f32(), 74.0)
+    let blurbs = h > 50.0 && !small
+    let chosen: i64 = -1
+    for i in 0..n {
+        let l = PAGES[a.wiki.index.pages[i]]
+        // Down the first column, then the next.
+        let r = rect(b.x + (i / rows).to_f32() * (w + gap), b.y + (i % rows).to_f32() * (h + gap), w, h)
+        let q = a.ui.spot(1300 + i.to_u32(), r)
+        a.ui.frame(r, INK2, if q.hot { 1.0 } else { 0.8 }, 9.0, CREAM, if q.hot { 0.9 } else { 0.14 }, if q.hot { 2.0 } else { 1.3 })
+        let t = part(l, 1, 1)
+        a.ui.text(HEAD, if h < 32.0 { 14.0 } else { 18.0 }, r.x + 14.0, r.y + h * (if blurbs { 0.33 } else { 0.5 }), t, GOLD, 1.0, .Left)
+        if blurbs {
+            let cut = a.ui.fit(BODY, 15.0, part(l, 1, 2), w - 28.0)
+            a.ui.text(BODY, 15.0, r.x + 14.0, r.y + h * 0.70, cut, CREAM, 0.85, .Left)
+        }
+        if q.click { chosen = i.to_i64() }
+    }
+    if chosen >= 0 { a.ui.clicks.push(2); a.read_page(chosen.to_u64()) }
+}
+
+/// Letters to pick with a controller. Returns the room left beside them.
+priv fn App.spelling(mut a: App, b: Box) -> Box {
+    let w = sim.minf(b.w * 0.44, 420.0)
+    let gap: f32 = 6.0
+    let s = sim.minf((w - gap * 6.0) / 7.0, (b.h - 34.0 - gap * 3.0) / 4.0)
+    let q = a.wiki.query.clone()
+    let next: str = q.clone()
+    let changed = false
+    for i in 0..28u64 {
+        let r = rect(b.x + (i % 7).to_f32() * (s + gap), b.y + (i / 7).to_f32() * (s + gap), s, s)
+        let h = a.ui.spot(1210 + i.to_u32(), r)
+        a.ui.frame(r, if h.hot { GOLD } else { INK2 }, 1.0, 8.0, CREAM, if h.hot { 0.9 } else { 0.16 }, 1.4)
+        if i < 26 { let c: str = LETTERS_SHOWN[i..i + 1]; a.ui.text(BODY, s * 0.5, r.x + s * 0.5, r.y + s * 0.5, c, if h.hot { INK } else { CREAM }, 1.0, .Mid); if h.click && q.len() < 60 { next = "$q$c"; changed = true } }
+        else if i == 26 { a.ui.fill(rect(r.x + s * 0.24, r.y + s * 0.62, s * 0.52, 3.0), if h.hot { INK } else { CREAM }, 1.0, 1.5); if h.click { next = "$q "; changed = true } }
+        else { a.ui.sym(s * 0.36, r.x + s * 0.5, r.y + s * 0.5, S_CLOSE, if h.hot { INK } else { CREAM }, 1.0); if h.click && q.len() > 0 { next = q[0..q.len() - 1].clone(); changed = true } }
+    }
+    if a.ui.alt && q.len() > 0 { next = q[0..q.len() - 1].clone(); changed = true }
+    if a.ui.extra { next = "$q "; changed = true }
+    if changed { a.ui.clicks.push(1); a.spell(next) }
+    a.ui.text(BODY, 15.0, b.x + 2.0, b.y + (s + gap) * 4.0 + 12.0, "X rubs out, Y is a space, B puts the letters away", DIM, 1.0, .Left)
+    rect(b.x + w + 18.0, b.y, b.w - w - 18.0, b.h)
+}
+
+priv fn App.wiki_page(mut a: App) {
+    let small = a.ui.small
+    let p = a.wiki.page.to_u64()
+    let title = part(PAGES[a.wiki.index.pages[p]], 1, 1)
+    let b = a.sheet(title, 1000.0, 680.0, false)
+    if a.screen != .Wiki { return }
+    // Back, beside the cross. A controller has B for it.
+    if a.ui.dev != .Pad {
+        let head: f32 = if small { 42.0 } else { 58.0 }
+        let bh: f32 = if small { 32.0 } else { 38.0 }
+        if a.ui.button(1203, rect(b.x + b.w - head - 104.0, b.y - head + (head - bh) * 0.5, 92.0, bh), "Back", INK2, true) { a.leave_page(); return }
+    }
+    if a.pad.hit(K_BACK) { a.leave_page(); return }
+    let body = rect(b.x + 2.0, b.y, b.w - 14.0, b.h)
+    if a.wiki.jump >= 0 {
+        // Measure first, to know where the line is.
+        a.ui.clip(-1.0, -1.0)
+        let _ = a.wiki_text(body, p, true)
+        a.wiki.scroll = sim.maxf(a.wiki.jump_y - body.h * 0.18, 0.0)
+        a.wiki.jump = -a.wiki.jump - 2
+    }
+    a.scrolling(body)
+    a.ui.clip(body.y, body.y + body.h)
+    let go = a.wiki_text(body, p, false)
+    a.ui.unclip()
+    a.wiki.lit = sim.maxf(a.wiki.lit - a.ui.dt, 0.0)
+    let far = a.wiki.tall - body.h
+    if far > 1.0 {
+        let long = sim.maxf(body.h * body.h / a.wiki.tall, 30.0)
+        a.ui.fill(rect(b.x + b.w - 5.0, b.y, 5.0, body.h), CREAM, 0.08, 2.5)
+        a.ui.fill(rect(b.x + b.w - 5.0, b.y + (body.h - long) * sim.sat(a.wiki.scroll / far), 5.0, long), CREAM, 0.5, 2.5)
+    }
+    if go >= 0 { a.ui.clicks.push(2); a.read_page(go.to_u64()) }
+}
+
+/// Wheel, finger, arrow keys and stick all move the page.
+priv fn App.scrolling(mut a: App, b: Box) {
+    let dt = sim.maxf(a.ui.dt, 0.001)
+    let push: f32 = 0.0
+    if a.ui.dev == .Pad {
+        push = if a.pad.ry.abs() > a.pad.ly.abs() { a.pad.ry } else { a.pad.ly }
+        if a.pad.btn(13) { push = 1.0 }
+        if a.pad.btn(12) { push = -1.0 }
+        // Up and down read; left and right choose among the buttons on show.
+        a.ui.nav_y = 0
+    } else {
+        if a.pad.key(K_DOWN) { push = 1.0 }
+        if a.pad.key(K_UP) { push = -1.0 }
+        a.ui.nav_y = 0
+    }
+    if push != 0.0 { a.wiki.speed = push * 950.0 }
+    if a.ui.dev != .Pad {
+        if a.ui.press && b.has(a.ui.px, a.ui.py) { a.wiki.drag = true; a.wiki.last_y = a.ui.py; a.wiki.speed = 0.0 }
+        if !a.ui.down { a.wiki.drag = false }
+        if a.wiki.drag {
+            let d = a.wiki.last_y - a.ui.py
+            a.wiki.scroll += d
+            a.wiki.speed = sim.mix(a.wiki.speed, d / dt, 0.35)
+            a.wiki.last_y = a.ui.py
+            // A finger that has moved is reading, not pressing.
+            if (a.ui.py - a.ui.gy).abs() > 10.0 { a.ui.grab = 0 }
+        }
+    } else { a.wiki.drag = false }
+    a.wiki.scroll += a.ui.roll
+    if !a.wiki.drag { a.wiki.scroll += a.wiki.speed * dt; a.wiki.speed -= a.wiki.speed * sim.ease(if push != 0.0 { 0.0 } else { 6.0 }, dt); if a.wiki.speed.abs() < 6.0 { a.wiki.speed = 0.0 } }
+    let far = sim.maxf(a.wiki.tall - b.h, 0.0)
+    // Until a page has been drawn once nobody knows how long it is.
+    if a.wiki.scroll > far && a.wiki.tall > 0.0 { a.wiki.scroll = far; a.wiki.speed = 0.0 }
+    if a.wiki.scroll < 0.0 { a.wiki.scroll = 0.0; a.wiki.speed = 0.0 }
+}
+
+/// Lay out a page. `dry` only measures. Answers the page a button asked for, or -1.
+priv fn App.wiki_text(mut a: App, b: Box, p: u64, dry: bool) -> i64 {
+    let small = a.ui.small
+    let from = a.wiki.index.pages[p]
+    let end = if p + 1 < a.wiki.index.pages.len() { a.wiki.index.pages[p + 1] } else { PAGE_LINES }
+    let size: f32 = if small { 16.0 } else { 18.0 }
+    let top = if dry { b.y } else { b.y - a.wiki.scroll }
+    let y = top + 4.0
+    let go: i64 = -1
+    // A page's title is already at the top of the panel; its first line is what it is about.
+    let sub = part(PAGES[from], 1, 2)
+    y += a.ui.para(BODY, size, b.x, y, b.w, sub, DIM, 1.0) + 12.0
+    let was: u8 = '.'
+    for i in from + 1..end {
+        let l = PAGES[i]
+        let c = l.byte(0)
+        let marked = a.wiki.jump == i.to_i64() || a.wiki.jump == -(i.to_i64()) - 2
+        let rest: str = l[1..l.len()]
+        if c == '=' {
+            y += 14.0
+            if marked { a.wiki.jump_y = y - top }
+            let glow = if marked { sim.sat(a.wiki.lit) } else { 0.0 }
+            if glow > 0.0 { a.ui.fill(rect(b.x - 6.0, y - 3.0, b.w + 6.0, 32.0), GOLD, 0.28 * glow, 7.0) }
+            a.ui.text(HEAD, if small { 19.0 } else { 23.0 }, b.x, y + 13.0, part(l, 1, 0), GOLD, 1.0, .Left)
+            y += 38.0
+        } else if c == '|' {
+            if was != '|' { y += 2.0 }
+            if marked { a.wiki.jump_y = y - top }
+            y += a.wiki_row(l, rect(b.x, y, b.w, 0.0), size, if marked { sim.sat(a.wiki.lit) } else { 0.0 }) + 7.0
+        } else if c == '-' {
+            a.ui.fill(rect(b.x + 6.0, y + size * 0.52, 6.0, 6.0), GOLD, 1.0, 3.0)
+            y += a.ui.para(BODY, size, b.x + 22.0, y, b.w - 22.0, rest, CREAM, 0.97) + 7.0
+        } else if c == '>' {
+            y += 10.0
+            a.ui.text(HEAD, 15.0, b.x, y + 12.0, "See also", DIM, 1.0, .Left)
+            y += 28.0
+            let x = b.x
+            let bh: f32 = if small { 42.0 } else { 46.0 }
+            let k: u32 = 0
+            for q in 0..a.wiki.index.pages.len() {
+                let head = PAGES[a.wiki.index.pages[q]]
+                let slug = part(head, 1, 0)
+                if !" $rest ".contains(" $slug ") { continue }
+                let name = part(head, 1, 1)
+                let w = a.ui.width(HEAD, 18.0, name) + 36.0
+                if x + w > b.x + b.w { x = b.x; y += bh + 8.0 }
+                let r = rect(x, y, w, bh)
+                // Only what can be seen can be pressed.
+                if !dry && y + bh > b.y + 24.0 && y < b.y + b.h - 24.0 {
+                    if a.ui.dev == .Pad && a.ui.focus < 1400 { a.ui.focus = 1400 + k }
+                    if a.ui.button(1400 + k, r, name, INK2, true) { go = q.to_i64() }
+                }
+                k += 1
+                x += w + 8.0
+            }
+            y += bh + 6.0
+        } else {
+            if was == '|' || was == '-' { y += 6.0 }
+            y += a.ui.para(BODY, size, b.x, y, b.w, rest, CREAM, 0.97) + 11.0
+        }
+        was = c
+    }
+    a.wiki.tall = y - top + 10.0
+    go
+}
+
+/// One row of a table, as a card: its picture and name, then everything about it in a run. Returns its height.
+priv fn App.wiki_row(mut a: App, l: str, b: Box, size: f32, glow: f32) -> f32 {
+    let item = number_in(part(l, 1, 0))
+    let x0 = b.x + (if item != 0 { 62.0 } else { 14.0 })
+    let right = b.x + b.w - 12.0
+    let line = size * 1.32
+    // Once to find the height, once to draw, since the card lies under its words.
+    let tall: f32 = 0.0
+    for pass in 0..2u32 {
+        let draw = pass == 1
+        if draw {
+            a.ui.frame(rect(b.x, b.y, b.w, tall), CREAM, 0.045 + 0.16 * glow, 9.0, if glow > 0.0 { GOLD } else { CREAM }, 0.12 + 0.8 * glow, 1.3)
+            if item != 0 { a.ui.item(rect(b.x + 8.0, b.y + 6.0, 46.0, 46.0), item, 1.0) }
+            a.ui.text(HEAD, size, x0, b.y + 8.0 + line * 0.5, part(l, 1, 1), GOLD, 1.0, .Left)
+        }
+        let x = x0
+        let y = b.y + 8.0 + line
+        let k: u32 = 3
+        loop {
+            let c = part(l, 1, k)
+            if c.len() == 0 { break }
+            k += 1
+            let cut: u64 = 0
+            while cut < c.len() && c.byte(cut) != '=' { cut += 1 }
+            if cut + 1 >= c.len() { continue }
+            let label: str = c[0..cut].clone()
+            let raw: str = c[cut + 1..c.len()].clone()
+            let said = a.cell(raw)
+            let lw = a.ui.width(BODY, size - 2.0, label) + 7.0
+            let vw = a.ui.width(BODY, size, said)
+            if x > x0 && x + lw + vw > right { x = x0; y += line }
+            if draw { a.ui.text(BODY, size - 2.0, x, y + line * 0.5, label, DIM, 1.0, .Left) }
+            if x + lw + vw > right {
+                let used = if draw { a.ui.para(BODY, size, x + lw, y, right - x - lw, said, CREAM, 0.97) } else { a.ui.para_tall(BODY, size, right - x - lw, said) }
+                y += used
+                x = x0
+                continue
+            }
+            if draw { a.ui.text(BODY, size, x + lw, y + line * 0.5, said, CREAM, 0.97, .Left) }
+            x += lw + vw + 20.0
+        }
+        if x > x0 { y += line }
+        tall = y - b.y + 8.0
+        if item != 0 { tall = sim.maxf(tall, 58.0) }
+    }
+    tall
+}

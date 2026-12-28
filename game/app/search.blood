@@ -1,0 +1,281 @@
+/// Finding a page by asking for it in ordinary words. No model and no network: words are cut to their stems, other words
+/// for the same thing come from wiki/words.txt, near misses in spelling are forgiven, and rare words count for more.
+namespace app
+
+/// Something the search can answer with: a page, a heading on it, or one row of a table.
+pub struct Entry { pub line: u64, pub page: u64, pub title: str, pub item: u32 }
+
+/// A word in an entry, and how much finding it there is worth.
+@derive(Copy)
+priv struct Mark { word: u32, entry: u32, worth: f32 }
+
+pub struct Index {
+    pub entries: Vec<Entry>
+    /// First line of each page.
+    pub pages: Vec<u64>
+    words: Vec<str>
+    /// How many entries hold each word.
+    spread: Vec<u32>
+    marks: Vec<Mark>
+    /// Somebody else's word, and the page's own word for it.
+    other: Vec<str>
+    means: Vec<u32>
+}
+
+pub fn blank_index() -> Index { Index { entries: [], pages: [], words: [], spread: [], marks: [], other: [], means: [] } }
+
+/// Words that say a question is being asked, not what it is about.
+priv const SMALL: str = " how do does did i im ive me my you your we the a an to of in on at is are was be been can could should would will what whats where wheres when which who why with for from it its this that these those and or if there some any about tell show please get more need want use don doesn t s m re ve ll "
+
+/// A letter without its accent and in lower case, or 0 when it is not part of a word.
+priv fn letter_of(c: u32) -> u8 {
+    if c >= 97 && c <= 122 || c >= 48 && c <= 57 { return c.to_u8() }
+    if c >= 65 && c <= 90 { return (c + 32).to_u8() }
+    let k = if c >= 192 && c < 224 { c + 32 } else { c }
+    if k >= 224 && k <= 229 { 'a' } else if k == 231 { 'c' } else if k >= 232 && k <= 235 { 'e' } else if k >= 236 && k <= 239 { 'i' } else if k == 241 { 'n' } else if k >= 242 && k <= 246 { 'o' } else if k >= 249 && k <= 252 { 'u' } else { 0 }
+}
+
+priv fn vowel(c: u8) -> bool { c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' || c == 'y' }
+
+/// Cut the ending off, so that heal, heals, healed and healing are one word. It only has to be the same cut every time.
+priv fn stem(mut w: Vec<u8>) {
+    let n = w.len()
+    if n > 4 && w[n - 1] == 's' && w[n - 2] == 'e' && w[n - 3] == 'i' { w.truncate(n - 3); w.push('y') }
+    else if n > 3 && w[n - 1] == 's' && w[n - 2] != 's' { w.truncate(n - 1) }
+    n = w.len()
+    let cut: u64 = if n > 5 && w[n - 1] == 'g' && w[n - 2] == 'n' && w[n - 3] == 'i' { 3 } else if n > 4 && w[n - 1] == 'd' && w[n - 2] == 'e' { 2 } else { 0 }
+    if cut > 0 {
+        let any = false
+        for i in 0..n - cut { if vowel(w[i]) { any = true } }
+        if any {
+            w.truncate(n - cut)
+            n = w.len()
+            if n > 3 && w[n - 1] == w[n - 2] && w[n - 1] != 'l' && w[n - 1] != 's' { w.truncate(n - 1) }
+        }
+    }
+    n = w.len()
+    if n > 3 && w[n - 1] == 'e' { w.truncate(n - 1) }
+}
+
+/// The words of a text, cut to their stems. `small` keeps the small ones too.
+pub fn words_of(s: str, small: bool) -> Vec<str> {
+    let out: Vec<str> = []
+    let w: Vec<u8> = []
+    for i in 0..=s.len() {
+        let c = if i < s.len() { code_at(s, i) } else { 32 }
+        // The second byte of a letter already read.
+        if c == 0 { continue }
+        let l = letter_of(c)
+        if l != 0 { w.push(l); continue }
+        if w.len() == 0 { continue }
+        let whole: str = std.text.from_utf8_lossy(w)
+        if small || !SMALL.contains(" $whole ") {
+            stem(mut w)
+            out.push(std.text.from_utf8_lossy(w))
+        }
+        w.clear()
+    }
+    move out
+}
+
+/// Spelling mistakes between two words: letters missing, added, changed or swapped. Stops counting at 3.
+pub fn slips(a: str, b: str) -> u32 {
+    let n = a.len()
+    let m = b.len()
+    if n > m + 2 || m > n + 2 || n > 30 || m > 30 { return 3 }
+    let two = Vec.filled<u32>(m + 1, 0)
+    let one = Vec.filled<u32>(m + 1, 0)
+    let now = Vec.filled<u32>(m + 1, 0)
+    for j in 0..=m { one[j] = j.to_u32() }
+    for i in 1..=n {
+        now[0] = i.to_u32()
+        for j in 1..=m {
+            let same = a.byte(i - 1) == b.byte(j - 1)
+            let v = one[j - 1] + (if same { 0u32 } else { 1 })
+            if one[j] + 1 < v { v = one[j] + 1 }
+            if now[j - 1] + 1 < v { v = now[j - 1] + 1 }
+            if i > 1 && j > 1 && a.byte(i - 1) == b.byte(j - 2) && a.byte(i - 2) == b.byte(j - 1) && two[j - 2] + 1 < v { v = two[j - 2] + 1 }
+            now[j] = v
+        }
+        for j in 0..=m { two[j] = one[j]; one[j] = now[j] }
+    }
+    if one[m] > 3 { 3 } else { one[m] }
+}
+
+/// How many slips a word of this length may have and still be itself.
+priv fn mercy(n: u64) -> u32 { if n < 4 { 0 } else if n < 7 { 1 } else { 2 } }
+
+priv fn starts(s: str, with: str) -> bool {
+    if with.len() > s.len() { return false }
+    for i in 0..with.len() { if s.byte(i) != with.byte(i) { return false } }
+    true
+}
+
+/// Part `k` of a line split at `|`, from byte `from`.
+pub fn part(s: str, from: u64, k: u32) -> str {
+    let left = k
+    let a = from
+    for i in from..s.len() {
+        if s.byte(i) == '|' {
+            if left == 0 { let q: str = s[a..i]; return q.clone() }
+            left -= 1
+            a = i + 1
+        }
+    }
+    if left == 0 { let q: str = s[a..s.len()]; q.clone() } else { "" }
+}
+
+priv fn Index.word(mut x: Index, mut at: std.Map<str, u32>, w: str) -> u32 {
+    if at.lookup_str(w) is .Some(k) { return k }
+    let k = x.words.len().to_u32()
+    at.insert(w.clone(), k)
+    x.words.push(w.clone())
+    x.spread.push(0)
+    k
+}
+
+priv fn Index.add(mut x: Index, mut at: std.Map<str, u32>, text: str, worth: f32) {
+    let e = x.entries.len().to_u32() - 1
+    for w in words_of(text, false) {
+        let k = x.word(mut at, w)
+        // Once an entry is enough: saying a thing twice does not make it twice as true.
+        let had = false
+        let i = x.marks.len()
+        while i > 0 && x.marks[i - 1].entry == e {
+            i -= 1
+            if x.marks[i].word == k { had = true; if worth > x.marks[i].worth { x.marks[i].worth = worth } }
+        }
+        if !had { x.marks.push(Mark { word: k, entry: e, worth }); x.spread[k.to_u64()] += 1 }
+    }
+}
+
+priv fn number_in(s: str) -> u32 {
+    let n: u32 = 0
+    for i in 0..s.len() { let c = s.byte(i); if c >= '0' && c <= '9' { n = n * 10 + (c - '0').to_u32() } }
+    n
+}
+
+/// A short title that is all one word is a better answer than a long one that mentions it.
+priv fn title_worth(s: str) -> f32 { let n = words_of(s, false).len(); 4.0 + 4.0 / (if n == 0 { 1.0 } else { n.to_f32() }) }
+
+/// Read every page once. Takes a few milliseconds, the first time the wiki is opened.
+pub fn read_pages() -> Index {
+    let x = blank_index()
+    let at = std.Map.new<str, u32>()
+    let on: str = ""
+    for i in 0..PAGE_LINES {
+        let l = PAGES[i]
+        let c = l.byte(0)
+        if c == '#' {
+            x.pages.push(i)
+            on = part(l, 1, 1)
+            x.entries.push(Entry { line: i, page: x.pages.len() - 1, title: on.clone(), item: 0 })
+            x.add(mut at, on, title_worth(on) - 0.5)
+            x.add(mut at, part(l, 1, 2), 2.0)
+            x.add(mut at, part(l, 1, 3), 3.5)
+        } else if c == '=' {
+            let t = part(l, 1, 0)
+            x.entries.push(Entry { line: i, page: x.pages.len() - 1, title: t.clone(), item: 0 })
+            x.add(mut at, t, title_worth(t))
+            x.add(mut at, part(l, 1, 1), 5.0)
+            x.add(mut at, on, 1.2)
+        } else if c == '|' {
+            let t = part(l, 1, 1)
+            x.entries.push(Entry { line: i, page: x.pages.len() - 1, title: t.clone(), item: number_in(part(l, 1, 0)) })
+            x.add(mut at, t, title_worth(t))
+            x.add(mut at, part(l, 1, 2), 5.0)
+            x.add(mut at, on, 1.2)
+            let k: u32 = 3
+            loop {
+                let cell = part(l, 1, k)
+                if cell.len() == 0 { break }
+                x.add(mut at, cell, 1.0)
+                k += 1
+            }
+        } else if c != '>' {
+            let t: str = l[1..l.len()]
+            x.add(mut at, t, 1.0)
+        }
+    }
+    for i in 0..WORD_LINES {
+        let l = WORDS[i]
+        for to in words_of(part(l, 0, 0), true) {
+            let .Some(k) = at.lookup_str(to) else { continue }
+            for from in words_of(part(l, 0, 1), true) { x.other.push(from.clone()); x.means.push(k) }
+        }
+    }
+    move x
+}
+
+/// What one asked word might mean: page words, each with how sure that is.
+priv fn Index.meanings(x: Index, q: str, last: bool) -> Vec<f32> {
+    let out = Vec.filled<f32>(x.words.len(), 0.0)
+    let exact = false
+    for i in 0..x.words.len() {
+        if x.words[i] == q { out[i] = 1.0; exact = true }
+        // Part of a longer word, such as quiet in quieter. While it is being typed the last word is always unfinished.
+        else if q.len() >= (if last { 2u64 } else { 4 }) && starts(x.words[i], q) { out[i] = 0.45 + 0.4 * q.len().to_f32() / x.words[i].len().to_f32() }
+    }
+    for i in 0..x.other.len() {
+        let k = x.means[i].to_u64()
+        if x.other[i] == q { exact = true; if out[k] < 0.75 { out[k] = 0.75 } }
+        else if last && q.len() >= 3 && starts(x.other[i], q) && out[k] < 0.4 { out[k] = 0.4 }
+    }
+    for v in out { if v > 0.0 { exact = true } }
+    if exact { return move out }
+    // Nobody here has heard of it, so perhaps it was spelled in a hurry.
+    let best = mercy(q.len())
+    if best == 0 { return move out }
+    for w in x.words { let d = slips(q, w); if d < best && w.len() > 2 { best = d } }
+    for w in x.other { let d = slips(q, w); if d < best && w.len() > 2 { best = d } }
+    let sure = 0.8 - 0.2 * best.to_f32()
+    for i in 0..x.words.len() { if x.words[i].len() > 2 && slips(q, x.words[i]) == best { out[i] = sure } }
+    for i in 0..x.other.len() { let k = x.means[i].to_u64(); if x.other[i].len() > 2 && slips(q, x.other[i]) == best && out[k] < sure * 0.8 { out[k] = sure * 0.8 } }
+    move out
+}
+
+/// The entries that answer a question, best first.
+pub fn Index.ask(x: Index, question: str, most: u64) -> Vec<u64> {
+    let hits: Vec<u64> = []
+    let asked = words_of(question, false)
+    if asked.len() == 0 { asked = words_of(question, true) }
+    if asked.len() == 0 { return move hits }
+    let ends = question.byte(question.len() - 1) != ' '
+    let total = Vec.filled<f32>(x.entries.len(), 0.0)
+    let met = Vec.filled<f32>(x.entries.len(), 0.0)
+    for k in 0..asked.len() {
+        let mean = x.meanings(asked[k], ends && k + 1 == asked.len())
+        let here = Vec.filled<f32>(x.entries.len(), 0.0)
+        let sure = Vec.filled<f32>(x.entries.len(), 0.0)
+        for m in x.marks {
+            let v = mean[m.word.to_u64()]
+            if v == 0.0 { continue }
+            let e = m.entry.to_u64()
+            let worth = v * m.worth * (1.0 + 5.0 / (1.0 + x.spread[m.word.to_u64()].to_f32()).sqrt())
+            if worth > here[e] { here[e] = worth }
+            if v > sure[e] { sure[e] = v }
+        }
+        for e in 0..here.len() { total[e] += here[e]; met[e] += sure[e] }
+    }
+    // Answering the whole question beats answering half of it very well.
+    let top: f32 = 0.0
+    for e in 0..total.len() { let k = met[e] / asked.len().to_f32(); total[e] *= 0.15 + k * k; if total[e] > top { top = total[e] } }
+    while hits.len() < most {
+        let best: f32 = top * 0.3
+        let who: i64 = -1
+        for e in 0..total.len() { if total[e] > best { best = total[e]; who = e.to_i64() } }
+        if who < 0 { break }
+        total[who.to_u64()] = 0.0
+        // The same thing in three tables is one answer: the best of them.
+        let again = false
+        for h in hits { if x.entries[h].title == x.entries[who.to_u64()].title { again = true } }
+        if !again { hits.push(who.to_u64()) }
+    }
+    move hits
+}
+
+/// The table row about an item, or -1.
+pub fn Index.about(x: Index, item: u32) -> i64 {
+    for i in 0..x.entries.len() { if x.entries[i].item == item { return i.to_i64() } }
+    -1
+}

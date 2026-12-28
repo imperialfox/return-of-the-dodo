@@ -63,6 +63,7 @@ pub const T_PAUSE: u32 = 512
 pub const T_AMMO: u32 = 1024
 pub const T_TOSS: u32 = 2048
 pub const T_POT: u32 = 4096
+pub const T_WIKI: u32 = 8192
 
 pub const NO_FINGER: i32 = -1000000
 
@@ -124,6 +125,7 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     u.release = false
     u.press = false
     u.right = false
+    u.roll = 0.0
     if u.dev == .Touch {
         // The pointer is one finger at a time.
         u.wheel = 0.0
@@ -147,6 +149,7 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
         u.release = was && !u.down || u.press && !u.down
         u.right = p.mouse_hits & 2 == 2
         u.wheel = f[8]
+        u.roll = f[15] / u.k
         if u.press { u.gx = u.px; u.gy = u.py; u.grab = 0 }
     }
     u.shift = p.key(K_SHIFT)

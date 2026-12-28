@@ -1,0 +1,93 @@
+# Items
+<!-- also: loot things stuff objects -->
+
+Prices are what the trader asks for one. The trader pays a little over half of that.
+
+## Mending
+<!-- also: heal healing medicine medkit health first aid cure bleeding -->
+
+<!-- table: mending -->
+| What | Gives back | Takes | Also | Weight | Price | Where |
+|---|---|---|---|---|---|---|
+| Bandage | 12 health | 1.7 s | Stops bleeding | 0.1 kg | 25 | Trader from the start; any workbench: 2 Sacking; found |
+| Aloe poultice | 55 health | 3 s | Stops bleeding | 0.4 kg | 90 | Trader after 1 escape; found |
+| Rum tonic | 8 health | 1.4 s | Fills your wind | 0.5 kg | 70 | Trader after 1 escape; found |
+<!-- end -->
+
+## Things to throw
+<!-- also: grenade grenades bomb throw explosive smoke molotov fire -->
+
+Hold Throw to aim, then let go. You can throw up to 12 metres, over anything low. Clerks and the Factor throw powder tins at you too: a red ring shows where, and you have a little over two seconds to leave it.
+
+- **Short answer**: goes off after 1.5 seconds and hurts everyone within 4.2 metres, you included. Most of the staff run from it.
+- **Chilli jar**: a cloud 3 metres wide each way for 7 seconds. Nobody sees through it, and it dazes bailiffs.
+- **Burning question**: burning ground, 2.1 metres each way for 6.5 seconds. Good for closing a doorway.
+
+<!-- table: throwables -->
+| What | About it | Weight | Price | Where |
+|---|---|---|---|---|
+| Short answer | A tin, some powder and very little fuse. | 0.5 kg | 60 | Trader from the start; any workbench: Scrap tin, 2 Black powder; found |
+| Chilli jar | Ti piment, ground fine. Blinds anything with a face. | 0.4 kg | 45 | Trader after 1 escape; any workbench: Brass, Sacking; found |
+| Burning question | Good rum, badly wasted. | 0.5 kg | 70 | Trader after 2 escapes; any workbench: Rum tonic, Sacking; found |
+<!-- end -->
+
+## Materials
+<!-- also: crafting parts scrap resources ingredients components -->
+
+<!-- table: materials -->
+| Material | About it | Used for | Weight | Price |
+|---|---|---|---|---|
+| Scrap tin | The island is mostly held together with this. | Shells, Light rounds, hard, Roof-tin cuirass, Heavy rounds, hard, Short answer, Biscuit tin, Company plate, a better workbench, a better chest | 0.6 kg | 18 |
+| Sacking | Cloth, more or less. | Bandage, Gunny satchel, Estate rucksack, Chilli jar, Burning question, Corn cob, Company plate, a better nest | 0.2 kg | 12 |
+| Black powder | Keep away from the rum. | Light rounds, Shells, Heavy rounds, Light rounds, hard, Heavy rounds, hard, Short answer | 0.3 kg | 30 |
+| Brass | Spent cases and doorknobs. | Light rounds, Heavy rounds, Light rounds, hard, Heavy rounds, hard, Chilli jar, a better workbench | 0.4 kg | 22 |
+| Mill gear | A toothed wheel from the old crusher. | Biscuit tin, Company plate, a better workbench, a better chest | 1.6 kg | 75 |
+| Rope | Good for tying, climbing and metaphors. | Gunny satchel, Roof-tin cuirass, Estate rucksack, Corn cob, a better chest, a better nest | 0.5 kg | 20 |
+<!-- end -->
+
+## Valuables
+<!-- also: sell money treasure worth expensive rich earn cash -->
+
+These are only for selling, and they are most of your income. Look at what they fetch for their weight.
+
+<!-- table: valuables -->
+| Valuable | About it | How rare | Weight | Sells for |
+|---|---|---|---|---|
+| Silver spoon | Someone was born with it. | Uncommon | 0.2 kg | 52 |
+| Vanilla pods | Light, fragrant and worth a small fight. | Uncommon | 0.1 kg | 77 |
+| Company ducat | Heavy gold, light conscience. | Rare | 0.3 kg | 176 |
+| Dodo figurine | Wildly inaccurate. You are not that fat. | Rare | 0.9 kg | 143 |
+| Portrait of you | Oil on canvas, painted from a description of a turkey. | One of a kind | 3 kg | 467 |
+<!-- end -->
+
+## Rupees
+<!-- also: money cash currency coins gold -->
+
+Rupees weigh nothing. The ones you find go into your purse when you take them with one press, and any left in your pockets go in when you get home.
+
+## Keys
+<!-- also: key unlock locked door open -->
+
+Each key opens one [locked room](places.md), once. The lock keeps it.
+
+<!-- table: keys -->
+| Key | What it opens | Sells for | Where |
+|---|---|---|---|
+| Shed key | For the vanilla shed east of Trou Rouille. The lock keeps it. | 99 | Trader after 1 escape; found |
+| Paymaster's key | For the pay office behind the depot. The lock keeps it. | 198 | Found |
+| Curator's key | For a museum about you, north of the Overseer's. The lock keeps it. | 352 | Found |
+<!-- end -->
+
+## Papers
+<!-- also: quest mission certificate ledger document -->
+
+Nobody will buy these. They are for [errands](errands.md).
+
+<!-- table: papers -->
+| Paper | About it |
+|---|---|
+| Extinction certificate | Signed, stamped, and about you. |
+| Mill ledger | Every egg the Company ever ate, itemised. |
+<!-- end -->
+
+See also: [Gear](gear.md), [The Nest](nest.md), [Places](places.md)

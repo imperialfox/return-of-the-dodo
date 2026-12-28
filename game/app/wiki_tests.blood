@@ -1,0 +1,98 @@
+/// Questions people might ask, and the title that has to be among the first three answers.
+/// When a sensible question finds nothing good, add it here and then teach wiki/words.txt or the page.
+namespace app
+
+priv const ASKED: [(str, str); 82] = [
+    ("how do i heal", "Health and bleeding"), ("heal", "Mending"), ("healing", "Health and bleeding"), ("im bleeding what do i do", "Health and bleeding"),
+    ("medkit", "Aloe poultice"), ("bandaid", "Bandage"), ("quiet gun", "Corn cob"), ("silencer", "Corn cob"), ("supressor", "Corn cob"),
+    ("scope", "Monocle"), ("sniper", "Long Sunday"), ("shotgun", "The Dissent"), ("smg", "Triplicate"), ("assault rifle", "Overseer"), ("best gun", "Guns"),
+    ("grenade", "Short answer"), ("how do i throw a grenade", "Things to throw"), ("molotov", "Burning question"), ("smoke grenade", "Chilli jar"),
+    ("ammo", "Rounds"), ("where do i get more bullets", "Rounds"), ("armor piercing bullets", "Light rounds, hard"), ("reload faster", "Greased spring"),
+    ("how to get out", "Ways out"), ("exit", "Ways out"), ("extraction", "Ways out"), ("boat", "The pirogue"), ("how long until the boat comes", "The pirogue"),
+    ("where is the culvert", "The Culvert"), ("smugler", "The smuggler's cart"), ("storm", "The cyclone"), ("how much time do i have", "The cyclone"), ("ciclone", "The cyclone"),
+    ("what happens when i die", "If you die"), ("i died how do i get my stuff back", "If you die"), ("dead body", "If you die"),
+    ("boss", "The Factor"), ("how do i beat the boss", "The Factor"), ("where is the boss", "The Factor"), ("second boss", "The Chief Bailiff"), ("pig in a top hat", "The Chief Bailiff"), ("how do i stop the charge", "Bailiffs"), ("how do i open the wiki", "This wiki"), ("monkey", "Macaque"), ("boar", "Bailiff"), ("how to kill the pig", "Bailiff"),
+    ("sniper laser", "Rat auditors"), ("red line", "Rat auditors"), ("enemies", "The Company"), ("why did he run away", "When they run"),
+    ("stealth", "Sneaking"), ("how do i hide", "The cane fields"), ("crouch", "Creep"), ("circles on the ground", "Rings on the ground"), ("they can hear me", "What they hear"),
+    ("melee", "Pecking"), ("knife", "Pecking"), ("roll", "Dodging"), ("stamina", "Wind"), ("too heavy", "Weight"), ("why am i so slow", "Weight"),
+    ("backpack", "Bags"), ("more inventory space", "Bags"), ("helmet", "Armour"), ("fix my gun", "Wear and repairs"), ("secure slot", "Your gizzard"), ("gizzard", "Your gizzard"),
+    ("how to make money", "Valuables"), ("what should i sell", "Valuables"), ("no money", "If you are broke"), ("shop", "The trader"), ("crafting", "The workbench"), ("recipes", "The workbench"),
+    ("upgrade my base", "Improving the Nest"), ("quests", "Errands"), ("locked door", "Locked rooms"), ("where do i find keys", "Where to find keys"), ("museum", "Locked rooms"),
+    ("change difficulty", "How rough it is"), ("does it save", "Saving"), ("change my keys", "Changing keys and buttons"), ("god mode", "The test room"),
+]
+
+test "everyday questions find their page" {
+    let x = read_pages()
+    let lost: str = ""
+    for q in ASKED {
+        let (asked, want) = q
+        let found = false
+        let got: str = ""
+        for h in x.ask(asked, 3) { let t = x.entries[h].title.clone(); if t == want { found = true }; got = "$got [$t]" }
+        if !found { lost = "$lost\n$asked: wanted [$want], got$got" }
+    }
+    if lost.len() > 0 { std.test.fail_msg(lost) }
+}
+
+test "the plainest questions have their answer first" {
+    let x = read_pages()
+    let first: [(str, str); 6] = [("quiet gun", "Corn cob"), ("silencer", "Corn cob"), ("grenade", "Things to throw"), ("cyclone", "The cyclone"), ("bandage", "Bandage"), ("pirogue", "The pirogue")]
+    for q in first {
+        let (asked, want) = q
+        let h = x.ask(asked, 1)
+        assert h.len() == 1
+        assert x.entries[h[0]].title == want
+    }
+}
+
+test "endings, accents and capitals do not matter" {
+    assert words_of("Healing HEALS healed heal", false) == ["heal", "heal", "heal", "heal"]
+    assert words_of("Belle Misère", false) == words_of("BELLE MISERE", false)
+    assert words_of("where is the boat?", false) == ["boat"]
+}
+
+test "slips are counted" {
+    assert slips("bandage", "bandage") == 0
+    assert slips("bandge", "bandage") == 1
+    assert slips("badnage", "bandage") == 1
+    assert slips("cat", "elephant") == 3
+}
+
+test "nonsense finds nothing, and nothing asked is nothing found" {
+    let x = read_pages()
+    assert x.ask("qqzzxxw", 5).len() == 0
+    assert x.ask("", 5).len() == 0
+    assert x.ask("???", 5).len() == 0
+}
+
+/// Items that have no row on purpose. Rupees have a heading of their own.
+priv const NO_ROW: [u32; 1] = [sim.CASH]
+
+test "every item in the game has a row" {
+    let x = read_pages()
+    let defs = sim.item_table()
+    for id in 1..sim.ITEM_COUNT {
+        let meant = false
+        for k in NO_ROW { if k == id { meant = true } }
+        if meant { continue }
+        let e = x.about(id)
+        if e < 0 { std.test.fail_msg("no row for ${defs[id.to_u64()].name}. Run node scripts/wiki.mjs") } else { assert x.entries[e.to_u64()].title == defs[id.to_u64()].name }
+    }
+}
+
+test "keys chosen before the wiki had one are kept" {
+    let s = default_settings()
+    s.keys.truncate(ACTIONS - 1)
+    s.keys[5] = 50
+    s.mend()
+    assert s.keys.len() == ACTIONS
+    assert s.keys[5] == 50
+    assert s.keys[18] == K_WIKI
+    // K already has a job, so the wiki takes a key nobody uses.
+    s.keys.truncate(ACTIONS - 1)
+    s.keys[5] = K_WIKI
+    s.mend()
+    assert s.keys[5] == K_WIKI
+    assert s.keys.len() == ACTIONS
+    assert s.keys[18] != K_WIKI && free_key(s.keys[18])
+}

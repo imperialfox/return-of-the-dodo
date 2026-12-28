@@ -1,0 +1,63 @@
+# The Company
+<!-- also: enemy enemies foes monsters bad guys rats guards staff who -->
+
+Everything that ate the dodos now has a job, a uniform and a pension. Nobody attacks without a warning you can see or hear.
+
+## What they are like
+<!-- also: stats health compare list -->
+
+These are the numbers on Fair. Gentle and Harsh change them; see [Settings and saves](settings.md).
+
+<!-- table: enemies -->
+| Who | Health | Armour class | Gun | Sees | Runs | Warning before attacking | Damage |
+|---|---|---|---|---|---|---|---|
+| Clerk | 62 | none | Ti-Kreol | 16 m | 3.3 m a second | 0.55 s | 9 |
+| Auditor | 54 | none | Long Sunday | 24 m | 2.9 m a second | 1.15 s | 34 |
+| Macaque | 48 | none | Triplicate | 15 m | 5 m a second | 0.38 s | 6.5 |
+| Bailiff | 165 | 2 | none | 10 m | 3.6 m a second | 0.8 s | 34 |
+| The Factor | 330 | 2 | The Dissent | 17 m | 2.4 m a second | 0.75 s | 7.5 each, 8 at once |
+| The Chief Bailiff | 380 | 2 | none | 14 m | 3.5 m a second | 0.95 s | 32 |
+<!-- end -->
+
+## Rat clerks
+<!-- also: clerk clerks guard pistol rat -->
+
+Ordinary guards with pistols, and most of the people you will meet. They call others within 15 metres. Use cover, or creep up and peck one before it notices.
+
+## Rat auditors
+<!-- also: auditor sniper laser rifle red line -->
+
+Rifles, at a distance. A laser line points at you for a little over a second before the shot. Break the line: step behind something, or dodge late. They are poor company up close.
+
+## Macaques
+<!-- also: macaque monkey monkeys fast flank smg -->
+
+Fast, close and never still. They come at you from the side with a burst gun. Put your back to a wall and let them come to you.
+
+## Bailiffs
+<!-- also: bailiff boar pig charge armoured ram stun -->
+
+Boars in armour. One snorts, winds up, and charges in a straight line. Dodge to the side when it moves. If it hits a wall it is dazed for about two seconds and its armour does not count, so stand in front of something solid.
+
+## The Factor
+<!-- also: factor boss chief big rat final hard shotgun -->
+
+Runs the island from the office at [Belle Misère Mill](places.md), always with two clerks. A shotgun, armour and 330 health, but slow. Bring hard rounds and distance, and do not fight in that doorway. The Factor drops your extinction certificate, two ducats, a morion and an improved shotgun, and often the curator's key.
+
+## The Chief Bailiff
+<!-- also: chief bailiff boss boar pig stamp charge whistle top hat second boss -->
+
+A very large boar in a top hat, who walks the yard outside the pay office on about two raids in three. He has 380 health and three tricks:
+
+- **Charge.** From a distance he charges up to three times running, each with less warning. Stand in front of something solid and step aside: running into it leaves him dazed for 2.6 seconds with no armour. That is the time to shoot.
+- **Stamp.** Stay close and he rears up for about a second. The red ring shows how far it reaches. A dodge or a few steps back avoids all of it.
+- **Whistle.** Once, as he drops below half health, he calls two bailiffs.
+
+He leaves the paymaster's key, 180 rupees or more, two ducats, a Company plate and rum.
+
+## When they run
+<!-- also: flee run ran away flag surrender coward retreat white flag -->
+
+A clerk, auditor or macaque that is badly hurt and alone may drop its change under a small white flag and run for help. Chase it down, because it will bring its colleagues back. Bailiffs, the Factor and the Chief Bailiff never run.
+
+See also: [Fighting](fighting.md), [Sneaking](sneaking.md), [Places](places.md)

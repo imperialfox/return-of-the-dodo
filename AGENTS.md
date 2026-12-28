@@ -30,6 +30,8 @@
 | Gun parts and old saves in a browser | `node tests/parts.cjs mouse`, `touch`, `pad` |
 | Locked rooms in a browser | `node tests/doors.cjs mouse`, `touch`, `pad` |
 | The Chief Bailiff in a browser | `node tests/chief.cjs mouse`, `touch`, `pad` |
+| The wiki in a browser | `node tests/wiki.cjs mouse`, `touch`, `pad` |
+| Fill the wiki's tables and the game's copy of it | `node scripts/wiki.mjs` (the build does this too; `--check` changes nothing) |
 | Chosen keys and buttons in a browser | `node tests/keys.cjs mouse`, `pad` |
 | Enemies running away | `node tests/flee.cjs` |
 | Boat, cyclone, boss | `node tests/coast.cjs boat`, `cyclone`, `boss` |
@@ -40,6 +42,13 @@
 | Faults already fixed | `node tests/faults.cjs` |
 | Random input | `node tests/monkey.cjs touch 3 500` |
 | Logic speed | `node tests/speed.cjs` |
+
+## The wiki
+`wiki/` is the wiki, for GitHub and for the game: `scripts/wiki.mjs` turns it into `game/app/pages.blood`, so never edit that file.
+- Tables come from the rules. A new item, enemy, ware, recipe, upgrade, errand or key appears in them by itself; the script says so when it needs a name or a word.
+- Prose is by hand. `wiki/facts.json` ties a sentence to the line of code it depends on, and the script complains when that line changes.
+- New things need a line of prose where they belong, other words for them in `wiki/words.txt` or an `also:` comment, and a question in `game/app/wiki_tests.blood`.
+- A row ending in the comment `wiki: skip` is left out.
 
 ## Blood habits that save time
 - No `use` imports: write `sim.PropKind` in full. Mutability goes before the name: `mut x: T`.

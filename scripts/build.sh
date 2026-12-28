@@ -4,6 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 command -v blood >/dev/null || PATH="$HOME/.local/blood:$PATH"
 mkdir -p dist/fonts
+node scripts/wiki.mjs
 blood build app.root -o dist/dodo.wasm --cdylib --target wasm32-unknown-unknown
 cp web/*.js web/*.html web/*.webmanifest dist/
 cp web/fonts/* dist/fonts/
