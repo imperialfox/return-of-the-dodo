@@ -174,7 +174,7 @@ export class Post {
     const begun = r.who.every((id, seat) => seat === r.home || r.left.has(seat) || Array.isArray(this.peers.get(id)?.wants));
     this.note = { v: VERSION, b: this.build, n: this.note.n, j: this.note.j, t: [r.id, r.from, words.length ? pack(words) : ''], a: r.next, x: [...r.left], c: Math.floor(now / 1000), ...(begun ? {} : { p: this.pro, h: this.note.h, go: this.note.go }), ...(r.out === undefined ? {} : { out: r.out }) };
     // Home again: stay long enough for the last of it to be heard.
-    if (r.out !== undefined && (!this.queue.length && now - r.bye > 1000 || now - r.bye > GONE)) { this.raid = null; this.note = null; this.put(); if (this.want) this.join(this.want); }
+    if (r.out !== undefined && (!this.queue.length && now - r.bye > 1000 || now - r.bye > GONE)) { this.raid = null; if (this.want) { this.note = null; this.put(); this.join(this.want); } else this.close(); }
   }
 
   /** How fast this copy should run, 1 being normal. */

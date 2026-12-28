@@ -84,7 +84,9 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  nest: 
   check((await Promise.all(both.map(read))).every((q) => q.phase === 1 && q.shared?.crew === 2), 'and out', await Promise.all(both.map(read)));
   await giveUp(one); await giveUp(two); await press(one, 952); await press(two, 950); await pass(150);
   await press(one, 1204); await pass(60);
-  const gone = await two.page.evaluate(() => dodo.post.circle().length);
+  // The end of the last raid may still be on its way to the others, which takes six seconds at most.
+  const count = () => two.page.evaluate(() => dodo.post.circle().length);
+  let gone = await count(); for (let i = 0; gone > 1 && i < 16; i++) { await pass(30); gone = await count(); }
   check(gone === 1 && (await read(one)).phase === 0, 'and one can leave', gone);
   await two.shot(`${out}/nest_alone.jpg`);
   check(both.every((g) => !g.errors.length), 'no errors in either page', both.flatMap((g) => g.errors));
