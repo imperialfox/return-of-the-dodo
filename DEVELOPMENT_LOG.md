@@ -8,20 +8,111 @@ What changed, why, what else was considered, and who decided. For how the game w
 - Every entry comes from a commit, a pull request, a project document or a conversation in the project. Where no source gives a reason, the entry says *not recorded* and does not guess.
 - Decision numbers are permanent. They are grouped by topic, so they do not run in order.
 - A decision that is replaced stays here, marked with the number of the one that replaced it.
-- "Ivan" is the project's owner. "Claude" is the AI doing the work, in several threads at once: [build](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaHsTqToCxE7zemeZoe5m5H5), [bugs](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaWomGLH6HhDqu31UVv87eto), [design](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaAg4i6mqb41ZXnNoEdPHNMX), [changelog](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuza1got3MJb7gBJekcqjTghxQ), [test room](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaLz6FM6XfuvwKUKXLkqDwnv), [gun sounds](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaAkqETgJ5eCu4MknfcEtRg1), [music](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaGqjNiA7oGxDtCCysyNgRWh), [speed](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaTNCkWMm35sBFX5V8gKeRAW) and [co-op](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaGrboGuhAEoeASY2UJoofqr). Those links, and the project chat and brief mentioned below, are private to the project.
+- "Ivan" is the project's owner. "Claude" is the AI doing the work, in several threads at once: [build](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaHsTqToCxE7zemeZoe5m5H5), [bugs](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaWomGLH6HhDqu31UVv87eto), [design](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaAg4i6mqb41ZXnNoEdPHNMX), [changelog](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuza1got3MJb7gBJekcqjTghxQ), [test room](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaLz6FM6XfuvwKUKXLkqDwnv), [gun sounds](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaAkqETgJ5eCu4MknfcEtRg1), [music](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaGqjNiA7oGxDtCCysyNgRWh), [speed](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaTNCkWMm35sBFX5V8gKeRAW) [co-op](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaGrboGuhAEoeASY2UJoofqr), [play-testing tools](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaC6zna5PbzbPX9kDCLF2HDi), [robot playtesters](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaPy2LTzgp8d2KgdPobAscLX), [controls](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaMwbCvdZ8GMgqX8zFhG4s35), [the dodo's look](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaPJSpDgtYKXAPC3yxGi2HMq) and [story](https://claude.ai/code/project/chan_018qMHV2dvJKJCuHytifLuza?thread=cmsg_018qMHV2dvJKJCuHytifLuzaEdZd37HtHndJ8z1DN4k7CY). Those links, and the project chat and brief mentioned below, are private to the project.
 - Times are UTC.
 
 ## Where it stands
-*As of 2026-12-28 13:50, after PR 40.*
+*As of 2026-12-28 14:53, after PR 58.*
 
 - **Phase 0, research and validation:** complete, apart from what is listed as untested in [TEST_PLAN.md](TEST_PLAN.md).
 - **Phase 1, playable foundation:** every feature exists and passes scripted tests in Chromium. Not signed off (D11).
-- **Phase 2, combat depth:** everything planned in D15 is in, and since then enemies that run away, locked rooms, a second boss and weather. Nobody has declared the phase finished.
-- **Also in:** a test room, controls the player can choose, a wiki, and recorded gunfire and music where a build has the files.
-- **Under way:** co-op for up to four players (D37). The rules can hold four dodos and two copies of a raid stay in step, but nothing in the game starts a shared raid yet. Beside it, a second place to raid, the ebony highlands (D42).
-- **Speed:** drawing is about a fifth faster on Ivan's Mac, and the private page now records how smoothly the game runs while Ivan plays (D40). No results have been read yet.
+- **Phase 2, combat depth:** everything planned in D15 is in, and since then enemies that run away, locked rooms, a second boss, weather and a hunter that follows trails (D49). Nobody has declared the phase finished.
+- **Also in:** a second place to raid (D45), a test room, controls the player can choose, a wiki, and recorded gunfire and music where a build has the files.
+- **Under way, not merged:** smoother friends and a relay for four players ([PR 56](https://github.com/imperialfox/return-of-the-dodo/pull/56)), and the first piece of a new story (D50).
+- **Co-op:** two players can raid together on a separate test page (D44). Ivan has, on a Mac and an iPhone: it works, but friends jittered on each other's screens.
+- **Learning from play:** the private page records speed and moments when control is lost, and can keep the last half minute when something feels wrong (D40, D46). Robots play thousands of raids to look for unfair or stuck places (D47).
 
 ## Changes
+
+### 2026-12-28 · [PR 58](https://github.com/imperialfox/return-of-the-dodo/pull/58) · The Tracker, and four changes joined with it
+Merged 14:52. Commit `a1274eb`.
+- **What.** A mongoose that hunts by smell, only in the Ebony Highlands. It follows where the dodo has walked, crouches, and leaps. See D49. The planks of the bridges and the jetty no longer flicker.
+- **Joined here, commits whole:** [PR 49](https://github.com/imperialfox/return-of-the-dodo/pull/49), [PR 50](https://github.com/imperialfox/return-of-the-dodo/pull/50), [PR 51](https://github.com/imperialfox/return-of-the-dodo/pull/51) and [PR 52](https://github.com/imperialfox/return-of-the-dodo/pull/52), below.
+- **Settled in joining.** Two threads had each taken the twentieth place in the list of keys. Steady was already on the page and kept it; "That felt wrong" is the twenty-first.
+- **Checked.** 173 rule and app tests and 52 browser runs. Not checked: whether the Tracker is fair for a person, how it sounds, and the robots against it.
+
+### 2026-12-28 · [PR 52](https://github.com/imperialfox/return-of-the-dodo/pull/52) · Reports, play-back and a live readout
+Merged 14:52, with PR 58. Commit `a1274eb`.
+- **What.** A "That felt wrong" button keeps the last half minute or so with a note. A crash keeps the same by itself. Reports can be played back exactly. Settings has a live readout of frame rate and controls.
+- **Why.** Ivan picked these three from a list Claude offered, after losing control of the game on a Mac in a way nobody could reproduce. See D46.
+- **Not checked.** The real page's database, Safari, a real phone or controller.
+
+### 2026-12-28 · [PR 51](https://github.com/imperialfox/return-of-the-dodo/pull/51) · A new look for the dodo
+Merged 14:52, with PR 58. Commit `a1274eb`.
+- **What.** Layered feathers, bigger eyes that blink, a dark hooked beak, and a tail, crest and scarf that swing. The gun is larger and carried beside the beak, and worn gear shows from above.
+- **Why.** Ivan looks at the dodo all the time and asked for it to impress quickly. From the play camera it was a plain grey ball with its eyes and gun hidden. See D48.
+- **Ruled out.** Moving the real line of fire to the gun, because it would change aiming.
+- **Checked.** 20 browser suites and pictures from the play camera. It costs about 1.5 % more to draw in a test browser; not measured on the Mac.
+
+### 2026-12-28 · [PR 50](https://github.com/imperialfox/return-of-the-dodo/pull/50) · Robot playtesters
+Merged 14:52, with PR 58. Commit `a1274eb`.
+- **What.** Robot dodos that shop, raid and write down where they die, get stuck or come home poor: 3,840 raids in about a minute. The game itself does not change.
+- **Why.** Ivan asked for them, from the same list. See D47.
+- **Found.** No crash and no raid without an end. Staff and robots got stuck at the jetty and the bridges, which PR 57 then mended.
+
+### 2026-12-28 · [PR 49](https://github.com/imperialfox/return-of-the-dodo/pull/49) · Recording tells time away from slow pictures
+Merged 14:52, with PR 58. Commit `a1274eb`.
+- **What.** A wait of over five seconds counts as time away and no longer as one slow picture. The recording also says which device is in use.
+- **Why.** In the first two recordings from Ivan's play, one 72-second stop dragged a steady 60 pictures a second down to 22.5, and two minutes without a key could not be explained.
+
+### 2026-12-28 · [PR 57](https://github.com/imperialfox/return-of-the-dodo/pull/57) · The controller in use is heard, and slivers of water let go
+Merged 14:44. Commit `07f5389`.
+- **What.** The game listened to the first controller listed, even when that was an old one. It now hears the one last touched, and pauses if it drops out. The dodo and the staff no longer get caught on strips of water a few centimetres wide.
+- **Why.** Two more ways to lose control, found while following up Ivan's report.
+- **Ruled out.** Widening the planks, which only moves the corner.
+- **Checked.** 3,840 robot raids before and after: raids with staff caught at the jetty fell from 938 to 57. Not checked: a real controller. Staff still get stuck for a while in some buildings.
+
+### 2026-12-28 · [PR 55](https://github.com/imperialfox/return-of-the-dodo/pull/55) · Smoother aiming with a stick, a mouse and a trackpad
+Merged 14:38. Commit `e6d3ee9`. Carries [PR 53](https://github.com/imperialfox/return-of-the-dodo/pull/53), joined with main.
+- **What.** A calmer right stick, aim help that slows near an enemy, and sliders for aiming speed, dead zone and help. With a mouse, the ring sits exactly at the pointer and presses made a moment too soon count. A trackpad swipe swaps one gun and not eighteen, and Z steadies the aim.
+- **Why.** Ivan asked for smoother controls on the Mac, then played with an Xbox One controller and found the stick too aggressive and jittery in small movements. Claude put this ahead of the features waiting in line.
+- **Ruled out.** A larger dead zone alone, which does nothing for a thumb that trembles while already pushing. The old aim pull, which switched on all at once at its edge; touch keeps it.
+- **Checked.** Measured before and after: a trembling thumb moved the aim 8 degrees and now 1. Not checked by Claude on a real controller or trackpad.
+
+### 2026-12-28 · [PR 54](https://github.com/imperialfox/return-of-the-dodo/pull/54) · Before and after pictures
+Merged 14:31. Commit `061e33e`. Eleventh design round.
+- **What.** A tool that photographs 99 spots in two versions of the game and shows what differs. The last page says "Time outside" after a trip to either place.
+- **Why.** Ivan asked for it, from the same list. Accidents such as shelves hanging in the air had passed every test and were only found by looking.
+
+### 2026-12-28 · [PR 47](https://github.com/imperialfox/return-of-the-dodo/pull/47) · Recording notices when control is lost
+Merged 14:22. Commit `873729d`.
+- **What.** The recording also notes when the keyboard goes elsewhere, a direction does nothing, the dodo is stuck, a key stays down or the game stands still.
+- **Why.** Ivan asked whether it watches for getting stuck and for controls that do not work. It held speed only.
+- **Kept out.** Which keys are pressed, and anything typed. Only a control that stays down for 30 seconds is named, by the game's own number for it.
+
+### 2026-12-28 · [PR 48](https://github.com/imperialfox/return-of-the-dodo/pull/48) · A click brings the keys back
+Merged 14:18. Commit `98eda93`.
+- **What.** If another part of the page has the keyboard, a click in the game takes it back. Also mended: a mouse button that stayed down, a stick that never rests taking over, and five faults in playing together.
+- **Why.** Ivan sometimes lost control on a Mac, alone as well as in company. This cause was reproduced in Chromium twice, independently. It is not proven to be what happened to Ivan.
+- **Ruled out.** Taking the keyboard back without a click, because it would steal typing from the page around the game.
+
+### 2026-12-28 · [PR 46](https://github.com/imperialfox/return-of-the-dodo/pull/46) · The wiki covers the highlands and shared trips
+Merged 14:15. Commit `2be5ed1`.
+- **What.** A page for the Ebony Highlands, what a shared trip is like, and 13 more questions for the search.
+- **Fault mended.** The wiki script had skipped the two new errands without saying so. It now checks their number.
+
+### 2026-12-28 · [PR 45](https://github.com/imperialfox/return-of-the-dodo/pull/45) · The Ebony Highlands, a second place to raid
+Merged 14:11. Commit `3ec2637`.
+- **What.** A cloud forest cut in two by a river, chosen at the hatch, with its own buildings, patrols, map, three ways out and two errands. Saves become version 4.
+- **Why.** The biggest feature still missing (D42). See D45.
+- **Checked.** 144 rule and app tests, 44 browser runs, and real saves of versions 1 to 3. Not checked: whether it is the right difficulty, Safari, a real phone.
+
+### 2026-12-28 · [PR 44](https://github.com/imperialfox/return-of-the-dodo/pull/44) · Two players can find each other and raid together
+Merged 14:02. Commit `8387838`.
+- **What.** A list of who is waiting, setting out together, helping up a friend who is down, and leaving separately. The buttons show only where a page has a live room, which the main page has not.
+- **Why.** The first stage of co-op that two people can try. See D44.
+- **Checked.** Two test pages with messages late and one in six lost. Solo raids play out exactly as before. Afterwards Ivan tried it on a Mac and an iPhone.
+
+### 2026-12-28 · [PR 43](https://github.com/imperialfox/return-of-the-dodo/pull/43) · The wiki answers 22 more questions
+Merged 14:02. Commit `3a4363c`.
+- **What.** New sections on colours, the map, dropping things, pausing and friends. 45 questions were tried and those that failed were taught.
+
+### 2026-12-28 · [PR 42](https://github.com/imperialfox/return-of-the-dodo/pull/42) · One name for each thing in the wiki and the game
+Merged 13:53. Commit `19f20f8`. Tenth design round.
+- **What.** The wiki says "stash" as the game does, "trip" is used throughout, and rules that had changed since the wiki was written are put right.
+
+### 2026-12-28 · [PR 41](https://github.com/imperialfox/return-of-the-dodo/pull/41) · Changelog update
+Merged 13:52. Commit `0f247af`. Logged PRs 34 to 40 and decisions D38 to D43.
 
 ### 2026-12-28 · [PR 40](https://github.com/imperialfox/return-of-the-dodo/pull/40) · The game measures how smoothly it runs
 Merged 13:35. Commit `002c24c`.
@@ -318,7 +409,7 @@ Ivan bought the recordings. Such licences often do not allow passing files on, a
 Ivan asked for it with a switch like the guns have, for Tchaikovsky's Fifth Symphony, First Piano Concerto and *Swan Lake* as favourites, and for the game's own sound to go on being developed. The recordings are CC BY-NC 4.0: free to use and pass on with credit, not for money. If the game is ever sold they need a commercial licence or have to go. They stay out of the repository because they are 23 MB, and are unpacked in 20-second parts because a whole movement would take about 330 MB of a phone's memory. *Ruled out:* the browser's own audio player, because Safari needs a server that sends files in ranges and wants a tap for each one.
 
 **D34. One wiki in one folder, shown in two places.** 2026-12-28 12:45, asked for by Ivan; the form was Claude's.
-The pages in `wiki/` are what GitHub shows, and a script turns them into what the game shows. Tables are filled in from the rules, and sentences that quote a number are tied to the line of code behind them, so a change to the rules is noticed. *Ruled out:* GitHub's separate Wiki tab, which is a repository of its own and could not be checked against the rules or built into the game. Ivan also asked for it to go on improving without reminders, so it is part of the changelog's regular rounds.
+The pages in `wiki/` are what GitHub shows, and a script turns them into what the game shows. Tables are filled in from the rules, and sentences that quote a number are tied to the line of code behind them, so a change to the rules is noticed. *Ruled out:* GitHub's separate Wiki tab, which is a repository of its own and could not be checked against the rules or built into the game. Ivan also asked for it to go on improving without reminders, so it is part of the changelog's regular rounds. *Asked again at 13:56:* Ivan wondered about the Wiki tab. Claude explained the reasons and offered to copy the pages there as well, and Ivan chose to keep it as it is.
 
 **D35. The wiki's search is word matching, not an AI, and a controller opens it by holding Menu.** 2026-12-28 12:46. No AI was Ivan's condition; the rest was Claude's.
 Word endings are cut, other words for things come from a list, near misses in spelling are forgiven, and rare words count for more. It runs inside the game with no network. Holding Menu was chosen because all fifteen changeable buttons already have a job. That one cannot be moved.
@@ -328,10 +419,19 @@ The same seed and the same presses give the same raid (D8), and Ivan's Mac and i
 *Ruled out:* a list of dodos everywhere, because about 630 places would change and nearly all were right already; a second set of rules for co-op, because the two would drift apart; waiting for everybody before each step, because the dodo would feel stuck; and one player's machine deciding for all, because it needs far more data and the raid would end when that player left.
 
 **D40. The game records its own speed, for Ivan's play only.** 2026-12-28 13:27, asked for by Ivan; the form was Claude's.
-The records go to the private page's own database, because that needs no other service. Only the page's owner can write or read them, so friends are never recorded. They hold speed, picture settings, browser, graphics chip and screen, and nothing from the save. The newest 80 sessions are kept, and any failure ends the measuring and leaves the game alone. There is no switch in Settings for now, because it would touch files the co-op work was changing.
+The records go to the private page's own database, because that needs no other service. Only the page's owner can write or read them, so friends are never recorded. They hold speed, picture settings, browser, graphics chip and screen, and nothing from the save. *Since PR 47* they also note lost control and where on the map it happened. The newest 80 sessions are kept, and any failure ends the measuring and leaves the game alone. There is no switch in Settings for now, because it would touch files the co-op work was changing.
 
 **D41. The picture stays sharp.** 2026-12-28 13:17, Ivan.
 After PR 34, more speed could only come from drawing less. *Also offered:* half the pixels, for about twice the speed and softer grass; or the plainest picture, for about 3.7 times. Claude recommended keeping it sharp, because the Mac can already draw a picture in the time a 120 Hz screen allows. The game still softens the picture by itself when pictures come late.
+
+**D46. A report is a still of the raid and everything pressed after it.** 2026-12-28 14:10, the tools chosen by Ivan; the form was Claude's.
+The same raid and the same presses always give the same result (D8), so a report can be played back exactly in the version that made it. *Ruled out:* video, which is larger and cannot be stepped through or tested against; and recording from the start of a raid, because a long one would have to be played through to reach the moment. Only the owner's play is kept. In a shared raid a report holds the note and nothing a friend did.
+
+**D47. The robots play by the rules, not by the screen.** 2026-12-28 14:11, asked for by Ivan; the form was Claude's.
+Playing straight against the rules gives about 60 raids a second, where a browser gives one in minutes. The robots know only what a player would see, react late and aim unsteadily, in three skills. Those skills are guesses, so comparing two versions says more than any single percentage.
+
+**D51. Better aim is worked out before the rules hear of it.** 2026-12-28 14:21, asked for by Ivan; the form was Claude's.
+The rules still hear only "aim here, move there, shoot" (D8), so shared raids and saves need no change.
 
 ### What the game is
 
@@ -386,8 +486,23 @@ It is behind the picture because the coloured edge already says how rare a thing
 **D43. How dodos treat each other in a shared raid.** 2026-12-28, Claude. Each is described as easy to change.
 Animals go for the nearest dodo they can see. Bullets do not hurt friends, but powder and burning rum do. Weather and difficulty follow whoever started the raid. No panel stops the clock, and when one dodo falls or leaves, the raid goes on for the rest. Reasons for the individual choices are *not recorded*.
 
+**D44. In company, a dodo out of health can be helped up.** 2026-12-28, Claude. Each number is described as easy to change.
+It lies there for 30 seconds, and a friend can help it up in 4. If nobody is left standing, the trip is over for all. *Ruled out:* dying at once, which leaves one friend watching for the rest of the raid. Alone, nothing changes. Players pick a dodo name from a list, so nobody types and no real name is sent. Messages go through the page's own live room for now; a relay of the game's own is planned for friends, and needs an account of Ivan's.
+
+**D45. The second place shares every rule with the first.** 2026-12-28, Claude.
+Only the ground differs, so there is one set of rules to test, and leaving costs noise, weight or money in both. The river offers a choice the coast does not: the short way over a guarded bridge or the long way round. *Ruled out:* new kinds of ways out, which would have to be learned twice; and locking the highlands at first, which would hide them from someone who only wants to look. They have no boss and no locked rooms yet, so the coast keeps its own reasons to go.
+
+**D48. The dodo is designed for the camera above it.** 2026-12-28 14:13, asked for by Ivan; the design was Claude's.
+The work went where the camera looks: back, crown, beak and tail. The scarf carries each player's colour, because colouring the whole body would have lost the blue-grey dodo. The detail is in the models and not in how pixels are drawn, because pixels are the main cost on Ivan's Mac.
+
+**D49. The Tracker is lost by water, not by hiding.** 2026-12-28, Claude.
+Everyone else can be shaken off by standing still behind something, and the highlands should ask for another answer. No mark is left in water or heavy rain, and the river was already there. The player is told when a trail is picked up and what helps, because a hunter that cannot be seen would otherwise only be unfair. It is a mongoose because real ones were brought to Mauritius to catch rats.
+
+**D50. A new story: a time ship to rebuild, and dodos to save.** 2026-12-28 14:37 to 14:51. The idea is Ivan's; the draft is Claude's. Not in the game yet.
+The dodo comes from the future to undo the extinction, and its ship breaks up on the way. In Ivan's telling the Dutch of the future, feeling guilty, grow an egg from a museum bone. Bosses hold the parts that cannot be made, and scrap patches the rest. Ivan chose a mixed ending: small launches that each save a few dodos, then one last launch that saves them all. *Also considered:* one launch for everybody, or only small ones; and a family that survived in secret. Claude proposed building only the first launch, to be played before the rest. Ivan likes the direction and does not want it fixed, so words, parts and rewards are to stay easy to change. It will change D4, whose certificate leaves the main plot, and loosen the rule that no real people are named.
+
 ## Open questions
-- **How does it run on an iPhone?** The main mobile target. Only the co-op connection test has been tried on one. Drawing has been timed on one Mac. The frame rate in play has not been read on anything yet, which is what D40 is for ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
+- **How does it run on an iPhone?** The main mobile target. Ivan has tried the co-op test pages on one, and no speed has been read from it. Ivan's first recordings elsewhere show a steady 60 pictures a second ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
 - **Is it too hard?** Scripted bots win about 2 raids in 12, which says little about people. Ivan has been asked and has not said yet.
 - **What does it sound like?** Nobody has reported on it, including how the recorded guns and music sit with the rest.
 - **Which branch does GitHub show first?** Still an old working branch, not `main`. Only Ivan can change it, and has been asked.
@@ -396,5 +511,7 @@ Animals go for the nearest dodo they can see. Bullets do not hurt friends, but p
 - **What do people ask the wiki?** Its search was taught with questions Claude thought of. Real ones will differ.
 - **Can the dodo's gun be seen from play distance?** [ART_DIRECTION.md](ART_DIRECTION.md) still lists it as hard to see.
 - **Do the ammunition tints work for people who see colours differently?** Not tried.
-- **What will the ebony highlands be like?** Begun at 13:49 on 2026-12-28. Its design is not recorded yet.
-- **Does co-op hold up between real players?** Only test pages have shared a raid so far.
+- **Are the highlands and the Tracker fair?** In an early run robots got home from 63 % of raids there and 56 % on the coast, before the Tracker came. No person has reported.
+- **Will friends join at a public address?** Four players need the game and a relay outside the private page, and a free account of Ivan's. Claude recommended it at 14:39; no answer is recorded yet.
+- **Is the jitter between players gone?** Ivan saw it on a Mac and an iPhone. A fix is on the test page and in PR 56, and has not been reported on.
+- **What took control away on Ivan's Mac?** Several causes were found and mended. None is proven to be the one.
