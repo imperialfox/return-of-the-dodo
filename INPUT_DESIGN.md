@@ -19,7 +19,7 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Search, use | F or E | A | Gold hand |
 | Pockets, map, pause | Tab, M, Esc | View, D-pad down, Menu | Top right |
 
-Gun parts: drag one on to a gun, or choose it and press Fit. Choose a gun to see its three places; press a full one to take the part off, an empty one to fill it from the pockets. On a controller, X on a part fits it and X on a gun takes one off.
+Gun parts: drag one on to a gun, or choose it and press Fit. Choose a gun to see its three places; press a full one to take the part off, an empty one to fill it from the pockets. On a controller, X on a part fits it and X on a gun takes one off. The line under a gun names what is fitted, or on a controller what X will take off.
 
 Panels: pointer clicks, drags and right-clicks; controller walks between controls (A act, X use or split, Y take all, B back); touch taps, taps again, or drags.
 
