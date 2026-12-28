@@ -9,7 +9,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Finding in the dossier | What this game does | Status | Evidence |
 |---|---|---|---|
 | Leaving is a decision the player owns | Three exits, each with its own price | Tested | Pirogue and culvert in browser; the cart untested there |
-| Stakes are legible before leaving | Hatch panel lists kit, warnings and remains | Built | Screens reviewed |
+| Stakes are legible before leaving | The hatch lists kit, warnings and remains in a panel of its own beside Go up | Built | Screens reviewed |
 | Death starts a second kind of mission | Remains, one trip to recover | Tested | Sim test; `saves.cjs` |
 | A small safe slot softens loss | The gizzard, one slot to three | Tested | Sim test |
 | No death spiral | Charity pistol, culvert is free | Tested | Sim test |
@@ -53,7 +53,8 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Recorded gunfire | One recording per gun by default, with a switch to the game's own in Settings | Tested | `tests/guns.cjs`; levels measured, not judged by ear |
 | Recorded music | El Choclo as the theme, Tchaikovsky elsewhere, by default, with a switch to the game's own in Settings and credits under How to play | Tested | `tests/music.cjs`; levels and joins measured, not judged by ear or in Safari |
 | A wiki, in the game and on GitHub | 13 pages from one source, a search that takes everyday words and typing slips, its own button on every device | Tested | `tests/wiki.cjs` on three devices, `wiki_tests.blood`; no real phone keyboard tried |
-| Rebinding | 21 keys and 15 controller buttons, changed from Settings | Tested | `tests/keys.cjs mouse`, `pad`; no real controller tried |
+| Hotbar | Nine places: two for guns only, seven for things to use or throw, arranged by the player | Tested | `tests/bar.cjs` on three devices, `bar_tests.blood`; no real controller or phone tried |
+| Rebinding | 28 keys and 15 controller buttons, changed from Settings | Tested | `tests/keys.cjs mouse`, `pad`; no real controller tried |
 | Reports of what went wrong | A button and a key, and by itself after a crash: the last half minute with a note, played back exactly in the same build. Owner's copy only | Tested | `tests/tape.cjs` on three devices, `reel_tests.blood`; not yet seen from the real page |
 | Watching trips again | The last twelve, whole, with jumps; also from a file. Owner's copy only | Tested | `tests/shelf.cjs` on three devices |
 | Kept moments | Eight, and one more for where you went back from. Owner's copy only | Tested | `tests/shelf.cjs` |

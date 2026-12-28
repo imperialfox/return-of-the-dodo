@@ -13,9 +13,10 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Swap gun | 1, 2 | Y | Two arrows |
 | Change rounds | T | D-pad up | Tap the gun card |
 | Mend | Q | D-pad left | Cross |
-| Throw | Hold G, aim, let go | Hold RB, aim with the right stick, let go | Hold its button, drag, let go; or tap to throw at the nearest enemy in view |
+| Hotbar, 3 to 9 | 3 to 9; for a throw hold it, aim, let go | D-pad right for the next thing carried, RB uses it | Tap its square; for a throw drag and let go |
+| Throw | Hold G, aim, let go | RB with a tin chosen: hold, aim with the right stick, let go | Hold its button, drag, let go; or tap to throw at the nearest enemy in view |
 | Zoom | Wheel, two-finger drag, pinch, - and = | Hold LT, D-pad up or down | Pinch or drag two fingers of one hand |
-| Swap what is thrown | X or 3 | D-pad right | Small arrows beside it |
+| Swap what is thrown | X | The hotbar | Small arrows beside it |
 | Creep | C or Ctrl | Click right stick | Eye |
 | Search, use | F or E | A | Gold hand |
 | Pockets, map, pause | Tab, M, Esc | View, D-pad down, Menu | Top right |
@@ -62,13 +63,22 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 ## Arrays passed each frame
 Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer, 8 wheel, 9–12 sticks, 13–14 triggers, 15 wheel or trackpad travel in CSS pixels, then from 16 four per finger: id, x, y, state (1 new, 2 held, 3 ended). Slot 62 is a trackpad pinch. Words: 0–1 keys held, 2–3 keys pressed, 4–5 mouse held and pressed, 6 controller buttons, 7 finger count, 8 flags (1 mouse moved, 2 hidden).
 
+## The hotbar
+`game/app/bar.blood`. Places 1 and 2 are the gun belt itself and refuse everything else. Places 3 to 9 each hold an item id, kept in `Settings.bar`: not a pocket, so nothing has to be put back after every use, and the save has no new field.
+
+- Using a place sends an order, `.Mend` or `.Ready`, and a throw then goes through `Intent.toss`. Both already travel in shared raids and recordings.
+- D-pad left is still Mend and RB still throws while a tin is chosen, so nothing learned before the hotbar stopped working. D-pad right goes one way round, past what is not carried, because every button of a controller was taken.
+- When a tin runs out, RB goes on to the next tin before anything else. Held on after the last bandage, it does nothing until pressed again.
+- With the pockets open: drag, or point and press the number; LB and RB on a controller. Right-click empties a place.
+- On touch only what is carried is shown, over the gun card. The guns keep their card and their button.
+
 ## Choosing keys and buttons
 Settings has a Keys row (Controller with a controller in hand). Pick an action, then press what it should be on. The table above is the starting point.
 
 - `Pad.read` turns the pressed key into the usual key of its action, so everything after it, and any new feature, asks for the usual key. `game/app/bind.blood` holds the lists. Add a new action there or it cannot be moved.
 - Two that clash trade places, so no action is ever without a key.
 - Esc, Enter, the arrows and the controller's Menu button cannot be given away, and menus always use A, B, X, Y, LB and RB as usual. Ctrl cannot be chosen, because the browser takes Ctrl with a letter for itself.
-- Second keys (E, B, I, 3, Ctrl) work until they are given another job.
+- Second keys (E, B, I, Ctrl) work until they are given another job.
 - Prompts and the help page show the chosen names through `App.hint`. Never write a key's name in text.
 
 ## Missing

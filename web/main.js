@@ -20,8 +20,12 @@ const ASKS = { [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
-const LADDER = [[2, 1], [2, 0.75], [2, 0.5], [1, 0.5], [0, 0.45], [0, 0.3]];
-const SIXTY = 1000 / 60, FAST = 1000 / 120, FAST_FLOOR = 2; // the last rung worth stepping down to for more than 60 a second
+const LADDER = [[2, 1], [2, 0.86], [2, 0.74], [2, 0.62], [2, 0.5], [1, 0.5], [0, 0.45], [0, 0.3]];
+const SIXTY = 1000 / 60, FAST = 1000 / 120, FAST_FLOOR = 4; // the last rung worth stepping down to for more than 60 a second
+const GENTLE = 2; // down to here the softening is hard to see, so a few late pictures are reason enough
+const LOOK = 45, FEW = 5; // pictures looked at together, and how many of them may come late
+const CALM = 4, LONGEST = 120, SOON = 8; // seconds of quiet before trying sharper, the longest that wait grows, and how soon after a try trouble is blamed on it
+const AGAIN = 15; // seconds before doubting that softening does not help
 
 class Host {
   async start() {
@@ -42,7 +46,7 @@ class Host {
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
     this.reach();
-    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.fast = this.quick > 7; this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
+    this.last = performance.now(); this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
   }
@@ -62,6 +66,7 @@ class Host {
     const b = this.g.buf('font', font.table.length, Float32Array);
     b.view.set(font.table); this.g.guard(() => this.g.x.dodo_font(this.g.h, b.ptr, font.table.length));
     await furnish(this.g, this.r, async (i, n) => { note(i / n); if (performance.now() - mark > 24) { await pause(); mark = performance.now(); } });
+    this.r.rehearse();
   }
 
   /** Can other players be reached from this page? Only then does the game offer it. */
@@ -123,7 +128,7 @@ class Host {
     if (asks & 1024) this.shelf.tell();
     if (asks & 2048) await this.shelf.obey(JSON.parse(this.take(9)));
     if (asks & 4096) navigator.clipboard?.writeText(this.post.link()).catch(() => {});
-    if (asks & 32) { this.rung = this.stuck = this.before = this.fell = 0; this.times = []; this.settled = false; this.fast = this.quick > 7; }
+    if (asks & 32) this.afresh();
   }
 
   // ── the loop ──
@@ -138,7 +143,7 @@ class Host {
     try { this.frame(dt, false); } catch (e) { this.note(() => this.gauge.broke(e)); this.broke(e); return; }
     this.meter.picture(now, gap);
     this.note(() => { const busy = performance.now() - t; this.gauge.picture(now, busy); this.gauge.after(busy); });
-    this.pace(dt);
+    this.pace(dt, performance.now() - t);
   }
 
   /** Measuring is a guest here: if it ever fails, it is shown out and play goes on. */
@@ -224,29 +229,59 @@ class Host {
     r.drawUi(ui.data, ui.n, w, h);
   }
 
+  /** Judge the screen and the card from the beginning, at the best picture. */
+  afresh() {
+    this.times = []; this.ours = this.rung = this.since = this.quiet = this.stuck = this.before = 0;
+    this.wait = CALM; this.again = AGAIN; this.rose = this.settled = false; this.fast = this.quick > 7;
+  }
+
+  /** Change the picture, and look at what follows with fresh eyes. */
+  step(rung, rose = false) { this.rung = rung; this.rose = rose; this.since = this.quiet = 0; }
+
   /**
-   * Step the picture down when frames come late, and only try stepping up again after a long calm.
+   * Ease the picture down when frames come late, and back up after a calm. A few late ones cost one small step, hard to see;
+   * a card that is slow all the time goes down in larger ones. A try at sharper that fails makes the next wait twice as long.
    * A screen that has shown it can go faster than 60 is worth a few steps to keep there; 60 is worth all of them.
+   * `busy` is how much of the frame was our own work, in milliseconds.
    */
-  pace(dt) {
+  pace(dt, busy = 0) {
     if (this.state?.[4] !== 0) return;
     this.times.push(dt);
-    if (this.times.length < 75) return;
+    if (busy > SIXTY * 0.7) this.ours++; // late because of our own work: a softer picture would not have helped
+    if (this.times.length < LOOK) return;
+    const spent = this.times.reduce((a, b) => a + b, 0);
     this.times.sort((a, b) => a - b);
-    const mid = this.times[45] * 1000;
-    if (this.times[7] * 1000 < SIXTY * 0.8 && !this.settled) this.fast = true;
-    this.times = []; this.mid = mid;
+    const mid = this.times[27] * 1000;
+    if (this.times[4] * 1000 < SIXTY * 0.8 && !this.settled) this.fast = true;
     const reach = this.fast && this.rung <= FAST_FLOOR, goal = reach ? FAST : SIXTY, last = reach ? FAST_FLOOR : LADDER.length - 1;
-    if (mid > goal * 1.17) {
-      // A step that bought nothing means the limit is elsewhere, such as a phone saving power.
-      if (this.stuck > 1) return;
-      this.stuck = this.before && this.before < mid * 1.06 ? (this.stuck || 0) + 1 : 0;
-      if (reach && (this.stuck > 1 || this.rung === last)) { // out of reach: give the picture back and be content with 60
-        this.fast = false; this.settled = true; this.rung = this.stuck = this.before = this.fell = 0; return;
+    const late = this.times.filter((v) => v * 1000 > goal * 1.5).length - this.ours;
+    this.times = []; this.ours = 0; this.mid = mid; this.since += spent;
+    const slow = mid > goal * 1.17, well = mid < goal * 1.1, // Safari's pictures drift a little, so the best it does is not quite the goal
+      uneven = late >= FEW && this.rung <= GENTLE;
+    if ((!well || uneven) && this.rose && this.since < SOON) { // sharper was too much
+      this.wait = Math.min(LONGEST, this.wait * 2); this.before = 0;
+      this.step(this.rung + 1);
+    } else if (slow) {
+      // Steps that bought nothing mean the limit is elsewhere, such as a phone saving power.
+      // That can be a mistake, made while the browser was busy with something else, so it is looked into again later.
+      if (this.stuck > 1) {
+        if (this.since < this.again) return;
+        this.again = Math.min(LONGEST, this.again * 2); this.stuck = this.before = 0;
       }
-      if (this.stuck > 1) { this.rung = Math.max(0, this.rung - 2); return; }
-      if (this.rung < last) { this.before = mid; this.rung++; this.calm = 0; this.fell = this.rung; }
-    } else if (mid < goal * 1.05) { this.before = 0; if (this.rung > 0 && ++this.calm > 40 && this.rung > (this.fell || 0)) { this.rung--; this.calm = 0; } }
+      if (this.before && this.before < mid * 1.06 && this.first < mid * 1.1) this.stuck++; else { this.stuck = 0; this.whence = this.rung; this.first = mid; }
+      if (reach && (this.stuck > 1 || this.rung === last)) { // out of reach: give the picture back and be content with 60
+        this.afresh(); this.fast = false; this.settled = true; return;
+      }
+      if (this.stuck > 1) { this.step(this.whence); return; }
+      this.wait = CALM; this.quiet = 0;
+      if (this.rung < last) { this.before = mid; this.step(this.rung < FAST_FLOOR ? Math.min(FAST_FLOOR, this.rung + 2) : this.rung + 1); }
+    } else if (uneven) {
+      this.quiet = 0;
+      if (this.rung < GENTLE && this.stuck < 2) { this.wait = CALM; this.step(this.rung + 1); }
+    } else if (well) {
+      this.again = AGAIN; this.before = this.stuck = 0; this.quiet += spent;
+      if (this.rung > 0 && this.quiet > this.wait) this.step(this.rung - 1, true);
+    }
   }
 }
 

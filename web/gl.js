@@ -299,6 +299,27 @@ export class Renderer {
     u = this.use('show'); this.bind(u.uTex, 0, this.even.t); gl.uniform1f(u.uSeed, f.frame[35] % 1); this.full();
   }
 
+  /**
+   * Draw one of everything, too small to see, behind the loading screen. Browsers put off much of the work of a model or an effect
+   * until it is first drawn, and that must not fall in the middle of a raid. Plain edges and smoothed ones are prepared apart.
+   */
+  rehearse() {
+    const gl = this.gl, was = [this.quality, this.scale], worlds = [200, 300, 350];
+    const apart = new Set(worlds.flatMap((w) => [w, w + 1])), ids = [...this.meshes.keys()].filter((id) => !apart.has(id));
+    const frame = new Float32Array(96), lamps = new Float32Array(64);
+    frame[0] = frame[75] = 1; // the lens, which is divided by
+    const f = { frame, lamps, lampCount: 8, rays: new Float32Array(256), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
+    this.scale = 1;
+    // Every model the first time; after that one stands for all, since only the effects differ.
+    for (const [q, w, n] of [[2, 200, f.runCount], [2, 300, 4], [2, 350, 4], [0, 200, 4]]) {
+      this.quality = q;
+      this.draw({ ...f, runCount: n, world: w, map: w === 350 ? 3 : 0 }, 64, 64);
+    }
+    this.drawUi(new Float32Array(16), 16, 64, 64);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // wait for it here, not later
+    [this.quality, this.scale] = was;
+  }
+
   /** The interface, in CSS pixels, straight onto the canvas. */
   drawUi(data, floats, cssW, cssH) {
     if (!floats) return;

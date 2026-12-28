@@ -41,6 +41,17 @@ Aim with the mouse. The left button fires, and the right button steadies your ai
 | Slot 9 | 9 | Tap it on the hotbar |
 <!-- end -->
 
+## The hotbar
+<!-- also: hotbar quickbar quick slot slots bar number numbers assign shortcut belt equip bottom -->
+
+The row of nine squares at the bottom of the screen. Slots 1 and 2 are your two guns and take nothing else. Slots 3 to 9 hold things to use or throw: medicine, food, drink and tins. A slot stands for a kind of thing, so it finds the next bandage by itself, and turns pale when you have none.
+
+- **Keyboard**: press the number. For something to throw, hold the number, aim with the mouse and let go.
+- **Controller**: D-pad right moves to the next thing you carry, and RB uses it. For something to throw, hold RB, aim and let go. Y still swaps guns, and D-pad left still mends.
+- **Touch**: tap a square to use it. For something to throw, drag from it and let go. Only what you carry is shown.
+
+To change what is where, open your pockets and drag something on to a slot. You can also point at it and press the number, or press LB and RB on a controller. Right-click a slot to empty it.
+
 ## Zoom
 <!-- also: zoom camera closer further out in pinch wheel scroll distance view -->
 

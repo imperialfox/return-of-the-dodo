@@ -79,6 +79,7 @@ priv fn App.turn_round(mut a: App) {
 
 pub fn App.toasts_up(mut a: App, y0: f32, most: u64) {
     let y = y0
+    let cx = if a.stalled() && a.mid > 0.0 { a.mid } else { a.ui.w * 0.5 }
     let first = if a.toasts.len() > most { a.toasts.len() - most } else { 0u64 }
     for i in first..a.toasts.len() {
         let t = a.toasts[i].t
@@ -86,8 +87,8 @@ pub fn App.toasts_up(mut a: App, y0: f32, most: u64) {
         let s = a.toasts[i].text.clone()
         let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
         let w = a.ui.width(BODY, size, s) + 34.0
-        a.ui.frame(rect(a.ui.w * 0.5 - w * 0.5, y - (1.0 - k) * 10.0, w, size + 14.0), INK, (if a.screen == .Play { 0.82 } else { 0.96 }) * k, 10.0, CREAM, 0.22 * k, 1.2)
-        a.ui.text(BODY, size, a.ui.w * 0.5, y - (1.0 - k) * 10.0 + size * 0.5 + 7.0, s, CREAM, k, .Mid)
+        a.ui.frame(rect(cx - w * 0.5, y - (1.0 - k) * 10.0, w, size + 14.0), INK, (if a.screen == .Play { 0.82 } else { 0.96 }) * k, 10.0, CREAM, 0.22 * k, 1.2)
+        a.ui.text(BODY, size, cx, y - (1.0 - k) * 10.0 + size * 0.5 + 7.0, s, CREAM, k, .Mid)
         y += size + 20.0
     }
 }
