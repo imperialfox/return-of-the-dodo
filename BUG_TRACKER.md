@@ -10,6 +10,9 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| Jagged edges on shadows, leaves and bright against dark | Multisampling averages before the film curve and was off at low quality; a last smoothing pass now runs at every level |
+| No pointer in menus or the Nest | The page hid it everywhere, but only a raid draws a reticle |
+| Place names covered the pirogue's countdown | Both drawn in the same spot |
 | Rounds could not be changed by touch | No control for it; the gun card now does it |
 | Gunfire hard to see at play distance | Tracers and flash too thin and dim |
 | Touch: opening the bag shut it again at once | The same touch pressed the close button that appeared beneath it |

@@ -117,10 +117,11 @@ class Host {
 
   draw(w, h, quality) {
     const r = this.r, dpr = Math.min(devicePixelRatio || 1, 3), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
-    // The world may be drawn smaller than the screen; the interface never is.
-    const [fx, share] = quality === 2 ? [0, 0.3] : LADDER[quality === 1 ? 0 : this.rung];
+    // The world has a budget of its own; the interface is always drawn at the screen's full size.
+    const [fx, share] = quality === 2 ? [0, 0.3] : quality === 1 ? [2, 1.5] : LADDER[this.rung];
     const budget = 2.4e6 * share;
-    r.quality = fx; r.scale = Math.min(1, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
+    // Screens with room to spare get more than one drawn pixel per shown one, for finer edges.
+    r.quality = fx; r.scale = Math.min(fx === 2 ? 1.5 : 1, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
     r.draw(this.g.picture(), cw, ch);
     const ui = this.g.floats('ui', 6, 16384);
     r.drawUi(ui.data, ui.n, w, h);
