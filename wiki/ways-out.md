@@ -19,7 +19,7 @@ A drain in the cliffs to the east. It is free and quiet, but you only fit if you
 At Smuggler's Cut in the far north. Pay 150 rupees from your purse and wait 4 seconds under the sacks. It takes any load.
 
 ## The cyclone
-<!-- also: storm weather time timer clock how long limit wind rain hurricane -->
+<!-- also: storm time timer clock how long limit wind rain hurricane -->
 
 The wind turns after 8 minutes, and by 13 minutes the cyclone is ashore. From then on it hurts you whenever you are outdoors, and it does not stop. Buildings keep it off you, but they do not take you home. Until then a storm is useful: everyone sees and hears less.
 

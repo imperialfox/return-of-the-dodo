@@ -342,8 +342,8 @@ priv fn App.breathe(mut a: App, dt: f32) {
     a.air.clear()
     let still = if a.paused() { 0.35f32 } else { 1.0 }
     for v in [
-        shore * inside * (0.5 + s * 0.5), (if raid { 0.22 + s * 0.78 } else { 0.03 }) * inside, s * inside, if raid { (1.0 - s) * (1.0 - a.danger * 0.6) * inside } else { 0.0 },
+        shore * inside * (0.5 + s * 0.5), (if raid { sim.maxf(0.22 + s * 0.78, a.sim.gale() * 0.75) } else { 0.03 }) * inside, s * inside, if raid { (1.0 - a.sim.rain()) * (1.0 - a.sim.mist() * 0.5) * (1.0 - a.danger * 0.6) * inside } else { 0.0 },
         if raid { 0.0 } else { 1.0 }, a.danger, low, still, a.set.sfx, a.set.music, a.set.ambience, if a.sim.world.in_cane(a.sim.me.x, a.sim.me.z) { 1.0 } else { 0.0 },
-        if a.taped && a.set.guns == 0 { 1.0 } else { 0.0 }, if a.scored && a.set.tunes == 0 { a.tune().to_f32() } else { 0.0 },
+        if a.taped && a.set.guns == 0 { 1.0 } else { 0.0 }, if a.scored && a.set.tunes == 0 { a.tune().to_f32() } else { 0.0 }, a.sim.rain() * inside,
     ] { a.air.push(v) }
 }

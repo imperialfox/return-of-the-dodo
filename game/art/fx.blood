@@ -136,16 +136,18 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
     c.flashes.retain({ f => f.life > 0.0 })
     c.bits.retain({ b => b.life > dt })
     let storm = s.storm()
+    let gale = s.gale()
+    let rain = s.rain()
     let outside = s.world.map == 0 && s.world.inside(px, pz) < 0
 
     // Loose leaves and seed fluff drift on the wind.
-    if s.world.map == 0 && c.rng.chance(dt * (2.2 + storm * 40.0)) {
+    if s.world.map == 0 && c.rng.chance(dt * (2.2 + storm * 40.0 + gale * 14.0)) {
         let x = px + c.rng.range(-16.0, 12.0)
         let z = pz + c.rng.range(-12.0, 9.0)
-        c.spawn(Bit { kind: if storm > 0.2 { .Chip } else { .Feather }, x, y: s.world.y(x, z) + c.rng.range(0.6, 3.2), z, vx: 1.3 + storm * 9.0, vy: 0.2, vz: 0.4 + storm * 3.0, life: c.rng.range(2.0, 4.0), size: 0.07, r: 0.72, g: 0.74, b: 0.38, fall: 0.35, drag: 0.1, spin: c.rng.range(0.0, 6.0), ..BIT })
+        c.spawn(Bit { kind: if storm > 0.2 || gale > 0.0 && c.rng.chance(0.6) { .Chip } else { .Feather }, x, y: s.world.y(x, z) + c.rng.range(0.6, 3.2), z, vx: 1.3 + storm * 9.0 + gale * 6.5, vy: 0.2, vz: 0.4 + storm * 3.0, life: c.rng.range(2.0, 4.0), size: 0.07, r: 0.72, g: 0.74, b: 0.38, fall: 0.35, drag: 0.1, spin: c.rng.range(0.0, 6.0), ..BIT })
     }
     // The mill still smokes; so does the Factor.
-    if s.world.map == 0 && c.rng.chance(dt * 5.0) && c.visible(49.0, -40.0, 14.0) { c.spawn(Bit { x: 49.0, y: 9.6, z: -40.0, vx: 1.2 + storm * 5.0, vy: 1.4, vz: 0.5, life: 4.0, size: 0.8, grow: 0.6, r: 0.42, g: 0.40, b: 0.40, a: 0.42, spin: c.rng.range(0.0, 6.0), drag: 0.1, ..BIT }) }
+    if s.world.map == 0 && c.rng.chance(dt * 5.0) && c.visible(49.0, -40.0, 14.0) { c.spawn(Bit { x: 49.0, y: 9.6, z: -40.0, vx: 1.2 + storm * 5.0 + gale * 3.5, vy: 1.4, vz: 0.5, life: 4.0, size: 0.8, grow: 0.6, r: 0.42, g: 0.40, b: 0.40, a: 0.42, spin: c.rng.range(0.0, 6.0), drag: 0.1, ..BIT }) }
     if s.world.map == 1 && c.rng.chance(dt * 3.0) { c.spawn(Bit { kind: .Glow, x: c.rng.range(-8.0, 8.0), y: c.rng.range(0.3, 2.2), z: c.rng.range(-5.0, 5.0), vx: 0.1, vy: 0.12, life: 3.5, size: 0.022, r: 0.9, g: 0.65, b: 0.35, a: 0.7, drag: 0.0, ..BIT }) }
     if s.boat <= 0.0 && c.rng.chance(dt * 6.0) { c.spawn(Bit { x: -57.4 + c.rng.range(-0.4, 0.4), y: 0.6, z: -14.3 + c.rng.range(-0.4, 0.4), vy: 1.8, vx: 0.4, life: 2.4, size: 0.3, grow: 0.5, r: 0.95, g: 0.5, b: 0.2, a: 0.5, spin: c.rng.range(0.0, 6.0), drag: 0.2, ..BIT }) }
 
@@ -239,8 +241,8 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         }
     }
     // Rain, stateless: new streaks every frame read as falling water.
-    if outside || storm > 0.0 {
-        let n = (storm * 230.0).to_u32()
+    if outside || rain > 0.0 {
+        let n = (rain * 230.0 + (rain - storm) * 220.0).to_u32()
         for _i in 0..n {
             let x = c.cx + c.lead_x + c.rng.range(-15.0, 15.0)
             let z = c.cz + c.lead_z + c.rng.range(-12.0, 9.0)

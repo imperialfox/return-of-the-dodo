@@ -32,6 +32,7 @@
 | The Chief Bailiff in a browser | `node tests/chief.cjs mouse`, `touch`, `pad` |
 | The wiki in a browser | `node tests/wiki.cjs mouse`, `touch`, `pad` |
 | Fill the wiki's tables and the game's copy of it | `node scripts/wiki.mjs` (the build does this too; `--check` changes nothing) |
+| Weather in a browser | `node tests/weather.cjs mouse`, `touch` |
 | Chosen keys and buttons in a browser | `node tests/keys.cjs mouse`, `pad` |
 | Enemies running away | `node tests/flee.cjs` |
 | Boat, cyclone, boss | `node tests/coast.cjs boat`, `cyclone`, `boss` |
