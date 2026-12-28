@@ -7,7 +7,7 @@ pub const CUT: f32 = 1.35
 
 /// Heightfield mesh, 1 m grid, reaching past the playable edge so the camera never sees its end.
 pub fn ground(w: sim.World) -> Mesh {
-    let half: f32 = if w.map != 0 { 26.0 } else { SPAN }
+    let half: f32 = if !w.outdoors() { 26.0 } else { SPAN }
     let n = (half * 2.0).to_u64()
     let row = n + 1
     let hs = Vec.with_capacity<f32>(row * row)
@@ -25,7 +25,7 @@ pub fn ground(w: sim.World) -> Mesh {
             let d = hs[(if j < n { j + 1 } else { j }) * row + i]
             // Red carries broad tonal drift; the shader does the rest from the splat map.
             p.r = sim.fbm(x * 0.06, z * 0.06, 91)
-            p.g = if w.map != 0 { 1.0 } else { sim.sat((2.2 - sim.cliff(x, z)) * 0.6) }
+            p.g = if !w.outdoors() { 1.0 } else { sim.sat((2.2 - sim.cliff(x, z)) * 0.6) }
             p.vert(x, hs[j * row + i], z, l - r, 2.0, u - d)
         }
     }
@@ -38,10 +38,37 @@ pub fn ground(w: sim.World) -> Mesh {
     move p.mesh
 }
 
+/// The lake and the river, on a finer grid because they are narrow. Past the brink the water follows the rock down.
+priv fn Pen.falls(mut p: Pen, w: sim.World) {
+    let row: u32 = 58
+    let rows: u32 = 134
+    for j in 0..=rows {
+        for i in 0..=row {
+            let x = -30.0 + i.to_f32() * 0.75
+            let z = -52.0 + j.to_f32() * 0.9
+            let l = sim.brink(x, z)
+            let s = sim.stream(x, z)
+            let bed = if w.on_jetty(x, z) { (s - 0.8) * 0.17 + sim.minf(s + 0.9, 0.0) * 0.45 } else { w.y(x, z) }
+            let top = if l < 1.2 { bed + 0.22 } else { 0.0 }
+            p.r = if l < 1.2 { if s < 0.3 { 0.2 } else { -1.0 } } else { 0.0 - bed }
+            p.g = sim.fbm(x * 0.05, z * 0.05, 12)
+            p.b = 0.0
+            p.vert(x, top, z, 0.0, 1.0, 0.0)
+        }
+    }
+    for j in 0..rows {
+        for i in 0..row {
+            // Most of the grid is dry land.
+            if sim.stream(-30.0 + (i.to_f32() + 0.5) * 0.75, -52.0 + (j.to_f32() + 0.5) * 0.9) < 2.0 { let a = j * (row + 1) + i; p.quad(a, a + 1, a + row + 2, a + row + 1) }
+        }
+    }
+}
+
 /// The lagoon: a flat sheet whose vertices know how deep they are (red) and how near the reef (green).
 pub fn sea(w: sim.World) -> Mesh {
     let p = pen()
     p.grain = 0.0
+    if w.map == sim.HIGH { p.falls(w); return move p.mesh }
     if w.map != 0 { return move p.mesh }
     let n: u32 = 70
     for j in 0..=n {
@@ -91,7 +118,7 @@ pub fn splat(w: sim.World) -> Vec<u8> {
         for i in 0..SPLAT {
             let x = (i.to_f32() + 0.5) / k - 64.0
             let z = (j.to_f32() + 0.5) / k - 64.0
-            let s = sim.shore(x, z)
+            let s = w.bank(x, z)
             let wob = (sim.fbm(x * 0.6, z * 0.6, 44) - 0.5) * 1.6
             let dirt = 1.0 - sim.smooth(-0.5, 0.75, w.off_road(x, z) + wob)
             // Trodden yards round the buildings.
@@ -101,7 +128,7 @@ pub fn splat(w: sim.World) -> Vec<u8> {
                 let dz = sim.maxf(sim.maxf(b.z0 - z, z - b.z1), 0.0)
                 if dx < 4.0 && dz < 4.0 { yard = sim.maxf(yard, 1.0 - sim.smooth(0.4, 3.0, (dx * dx + dz * dz).sqrt() + wob)) }
             }
-            let sand = 1.0 - sim.smooth(5.0, 9.0, s + wob * 1.4)
+            let sand = if w.map == sim.HIGH { (1.0 - sim.smooth(0.2, 1.6, s + wob * 0.6)) * 0.55 } else { 1.0 - sim.smooth(5.0, 9.0, s + wob * 1.4) }
             let litter: f32 = if w.in_cane(x, z) { 1.0 } else { 0.0 }
             out.push((sim.maxf(dirt, yard * 0.85) * 255.0).to_u8())
             out.push((sand * 255.0).to_u8())
@@ -120,15 +147,18 @@ pub fn chart(w: sim.World) -> Vec<u8> {
         for i in 0..SPLAT {
             let x = (i.to_f32() + 0.5) / k - 64.0
             let z = (j.to_f32() + 0.5) / k - 64.0
-            let s = sim.shore(x, z)
+            let s = w.bank(x, z)
+            let high = w.map == sim.HIGH
             let grain = (sim.fbm(x * 0.35, z * 0.35, 91) - 0.5) * 0.10
-            let c: u32 = 0x35675c
+            let c: u32 = if high { 0x2f5a44 } else { 0x35675c }
             let road = w.off_road(x, z)
-            if s < 0.0 { c = if s > -1.0 { 0x9fd0c8 } else if ((s * 0.42).fract().abs() - 0.5).abs() < 0.07 && s > -13.0 { 0x3a7681 } else { 0x2c6170 } }
-            else if s < 6.5 { c = 0xd9c48f }
+            if s < 0.0 { c = if s > -1.0 { 0x9fd0c8 } else if ((s * 0.42).fract().abs() - 0.5).abs() < 0.07 && s > -13.0 && !high { 0x3a7681 } else { 0x2c6170 } }
+            else if s < 6.5 && !high { c = 0xd9c48f }
             if s >= 0.0 && w.in_cane(x, z) { c = if (x * 0.9).fract().abs() < 0.32 { 0x8fa84c } else { 0x7a9640 } }
             if s >= 0.0 && road < 0.0 { c = 0xcdb183 } else if s >= 0.0 && road < 0.5 { c = 0x54573f }
             if !w.walkable(x, z) && s >= 0.5 { c = 0x24433f }
+            // Past the brink there is only cloud.
+            if w.lip(x, z) < 0.8 { c = if w.lip(x, z) > 0.0 { 0x1c302c } else { 0x9db4b0 } }
             if w.on_jetty(x, z) { c = 0x8b6847 }
             for b in w.buildings {
                 if x > b.x0 - 0.5 && x < b.x1 + 0.5 && z > b.z0 - 0.5 && z < b.z1 + 0.5 { c = if x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 { 0xb4583d } else { 0x3a1f18 } }

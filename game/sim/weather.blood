@@ -20,7 +20,7 @@ pub fn sky_of(raid: u32) -> u32 {
 /// What the hatch promises for the next trip.
 pub fn Sim.forecast(s: Sim) -> u32 { sky_of(s.pro.raids + 1) }
 
-pub fn Sim.sky(s: Sim) -> u32 { if s.phase == .Base || s.world.map != 0 { FAIR } else { sky_of(s.raid_no()) } }
+pub fn Sim.sky(s: Sim) -> u32 { if s.phase == .Base || !s.world.outdoors() { FAIR } else { sky_of(s.raid_no()) } }
 
 /// How much of the day's own weather is left as the cyclone comes in.
 priv fn Sim.day(s: Sim) -> f32 { 1.0 - smooth(0.0, 0.4, s.storm()) }
@@ -31,8 +31,12 @@ pub fn Sim.rain(s: Sim) -> f32 {
     maxf(own, s.storm())
 }
 
-/// 0 clear to 1 thick.
-pub fn Sim.mist(s: Sim) -> f32 { if s.sky() == MIST { s.day() } else { 0.0 } }
+/// 0 clear to 1 thick. In the highlands a cloud drifts through every few minutes, whatever the day.
+pub fn Sim.mist(s: Sim) -> f32 {
+    let day = if s.sky() == MIST { s.day() } else { 0.0 }
+    if s.phase == .Base || s.world.map != HIGH { return day }
+    maxf(day, smooth(0.25, 0.95, (s.t * TAU / 190.0 - 0.9).sin()) * 0.6 * s.day())
+}
 
 /// 0 still to 1 blowing hard, always from west to east like the drifting leaves.
 pub fn Sim.gale(s: Sim) -> f32 { if s.sky() == WINDY { s.day() } else { 0.0 } }
