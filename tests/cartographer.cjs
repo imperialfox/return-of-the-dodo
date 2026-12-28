@@ -69,7 +69,7 @@ const fingers = async (page) => { const c = await page.context().newCDPSession(p
     if (touch) { await finger('touchStart', size.width - 92, size.height - 88); await step(2); }
     let done = false;
     for (let k = 0; k < 60 && !done; k++) {
-      const q = await look(), dx = q.mx - q.x, dz = q.mz - q.z, l = Math.hypot(dx, dz) || 1, on = k % 3 > 0;
+      const q = await look(), [dx, dz] = await g.way(q.mx - q.x, q.mz - q.z), l = Math.hypot(dx, dz) || 1, on = k % 3 > 0;
       if (touch) await finger('touchMove', size.width - 92 + dx / l * 44, size.height - 88 + dz / l * 44);
       else if (pad) await hold([0, 0, dx / l, dz / l], on ? [7] : []);
       // The probe tells where his feet are; a player points at his coat.

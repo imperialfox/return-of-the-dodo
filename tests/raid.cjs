@@ -90,7 +90,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${how}
     // The seed is random, so some clerks run for cover: go after them.
     if (k % 60 === 59 && q.hp > 0) { await warp(q.x - 3, q.z + 2); s = await read(); q = s.mobs[m.i]; }
     if (q.hp <= 0 || s.phase !== 1) break;
-    const dx = q.x - s.x, dz = q.z - s.z, l = Math.hypot(dx, dz) || 1;
+    const [dx, dz] = await g.way(q.x - s.x, q.z - s.z), l = Math.hypot(dx, dz) || 1;
     if (touch) await finger.move(2, W - 130 + dx / l * 60, H - 100 + dz / l * 60);
     else if (pad) { con.a = [0, 0, dx / l, dz / l]; con.b[k % 4 === 3 ? 'delete' : 'add'](7); await setPad(); }
     else { await page.mouse.move((q.sx + 1) * W / 2, (1 - q.sy) * H / 2); if (k % 4 === 3) { await page.mouse.up(); await step(1); await page.mouse.down(); } }

@@ -47,7 +47,7 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
     this.shadowFbo = this.target(null, this.shadowTex);
-    this.rays = this.texture(256, 1, gl.R32F, gl.RED, gl.FLOAT, gl.NEAREST);
+    this.rays = this.texture(256, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     this.blank = this.texture(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST, new Uint8Array([255, 255, 255, 255]));
     this.font = this.icons = this.map = this.noise = this.blank;
@@ -197,9 +197,10 @@ export class Renderer {
     const gl = this.gl, r = f.runs;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     for (let i = 0; i < f.runCount; i += 4) {
-      if (only && !r[i + 3]) continue;
+      if (only && !(r[i + 3] & 1)) continue;
       const m = this.meshes.get(r[i]);
       if (!m) continue;
+      if (this.hero) gl.uniform1f(this.hero, r[i + 3] & 2);
       gl.bindVertexArray(m.vao);
       const o = r[i + 1] * 80;
       for (let k = 0; k < 5; k++) gl.vertexAttribPointer(4 + k, 4, gl.FLOAT, false, 80, o + k * 16);
@@ -231,7 +232,7 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.dustBuf);
     gl.bufferData(gl.ARRAY_BUFFER, f.dust.subarray(0, f.dustCount), gl.STREAM_DRAW);
     gl.bindTexture(gl.TEXTURE_2D, this.rays);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RED, gl.FLOAT, f.rays);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.FLOAT, f.rays);
 
     // Sun's view.
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
@@ -250,7 +251,7 @@ export class Renderer {
     const dark = f.home;
     gl.clearColor(dark ? 0.004 : 0.02, dark ? 0.0035 : 0.09, dark ? 0.004 : 0.14, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    let u = this.use('mesh'); this.light(u, f); this.runs(f, false);
+    let u = this.use('mesh'); this.hero = u.uHero; this.light(u, f); this.runs(f, false); this.hero = null;
     const land = this.meshes.get(f.world);
     u = this.use('ground'); this.light(u, f); this.bind(u.uSplat, 2, this.lands[f.map] || this.lands[0]);
     if (land) { gl.bindVertexArray(land.vao); gl.drawElements(gl.TRIANGLES, land.count, land.type, 0); this.stats.draws++; this.stats.tris += land.tris; }
@@ -266,7 +267,7 @@ export class Renderer {
       gl.blitFramebuffer(0, 0, rw, rh, 0, 0, rw, rh, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.multi); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     }
-    const proj = [4, 90, 1 / f.frame[0], 1 / f.frame[75]];
+    const proj = [4, 90, rw / rh / f.frame[75], 1 / f.frame[75]];
     const c = this.chain;
     if (this.quality > 1) {
       this.onto(this.ao.f, c[0].w, c[0].h);
@@ -308,7 +309,7 @@ export class Renderer {
     const apart = new Set(worlds.flatMap((w) => [w, w + 1])), ids = [...this.meshes.keys()].filter((id) => !apart.has(id));
     const frame = new Float32Array(96), lamps = new Float32Array(64);
     frame[0] = frame[75] = 1; // the lens, which is divided by
-    const f = { frame, lamps, lampCount: 8, rays: new Float32Array(256), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
+    const f = { frame, lamps, lampCount: 8, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
     this.scale = 1;
     // Every model the first time; after that one stands for all, since only the effects differ.
     for (const [q, w, n] of [[2, 200, f.runCount], [2, 300, 4], [2, 350, 4], [0, 200, 4]]) {

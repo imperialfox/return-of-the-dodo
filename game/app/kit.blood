@@ -211,6 +211,8 @@ pub fn Ui.arc(mut u: Ui, cx: f32, cy: f32, r: f32, thick: f32, from: f32, sweep:
 }
 
 pub fn Ui.tri(mut u: Ui, cx: f32, cy: f32, r: f32, turn: f32, hex: u32, a: f32) { u.quad(rect(cx - r, cy - r, r * 2.0, r * 2.0), hex, a, 0.0, 0.0, 0.0, 0.0, 4.0, turn, 0.0, 0.0) }
+/// The same with a slim, notched shape: for anything that shows a direction.
+pub fn Ui.dart(mut u: Ui, cx: f32, cy: f32, r: f32, turn: f32, hex: u32, a: f32) { u.quad(rect(cx - r, cy - r, r * 2.0, r * 2.0), hex, a, 0.0, 0.0, 0.0, 0.0, 4.0, turn, 1.0, 0.0) }
 pub fn Ui.picture(mut u: Ui, b: Box, id: u32, a: f32) {
     let c = (id % 8).to_f32() / 8.0
     let r = (id / 8).to_f32() / 8.0
@@ -232,7 +234,11 @@ pub fn Ui.item(mut u: Ui, b: Box, id: u32, a: f32) {
     u.picture(b, id, a)
 }
 
-pub fn Ui.chart(mut u: Ui, b: Box, u0: f32, v0: f32, u1: f32, v1: f32, a: f32) { u.quad(b, 0xffffff, a, u0, v0, u1, v1, 5.0, 12.0 * u.k, 0.0, 0.0) }
+/// The map, turned like the camera and showing `metres` across. The sheet itself is 128 metres.
+pub fn Ui.chart(mut u: Ui, b: Box, turn: f32, metres: f32, a: f32) {
+    let h = metres / 256.0
+    u.quad(b, 0xffffff, a, 0.0 - h, 0.0 - h, h, h, 5.0, 12.0 * u.k, turn, 0.0)
+}
 
 // ── text ─────────────────────────────────────────────────────────────────────────────
 

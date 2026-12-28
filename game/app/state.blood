@@ -304,6 +304,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.ui.eyes = a.set.eyes
     a.ui.big = a.set.print == 1
     a.scene.aspect = f[0] / sim.maxf(f[1], 1.0)
+    a.pad.turn = a.scene.turn
     a.pad.read(mut a.ui, f, w, a.set.keys, a.set.buttons, a.set.zone, a.screen == .Play, a.live())
     if a.catching != 0 { a.catch_key() }
     a.pad.taps = 0
@@ -490,7 +491,9 @@ pub fn App.hear(mut a: App) {
         let walled = d > 1.0 && !a.sim.world.sees(a.sim.me.x, a.sim.me.z, e.x, e.z)
         if walled { gain *= 0.55 }
         if e.kind == .Thunder { gain = 1.0 }
-        a.cue(number(e.kind), gain, sim.clampf(dx / 14.0, -0.85, 0.85), e.a, if e.kind == .Shot { if walled { 1.0 } else { d / carry } } else { e.b })
+        // Left and right in the ears are left and right on the screen.
+        let (across, _down) = art.screen_way(a.scene.turn, dx, dz)
+        a.cue(number(e.kind), gain, sim.clampf(across / 14.0, -0.85, 0.85), e.a, if e.kind == .Shot { if walled { 1.0 } else { d / carry } } else { e.b })
         let foe = e.kind == .Step && e.a >= 10.0 || e.kind == .Shot && e.a >= 10.0 || e.kind == .Alert || e.kind == .Notice || e.kind == .Snort || e.kind == .Lost
         if foe && d < (if e.kind == .Shot { 40.0 } else if e.kind == .Step { 10.0 } else { 20.0 }) && !a.sim.can_see(e.x, e.z) {
             let k: u32 = if e.kind == .Step { 0 } else if e.kind == .Shot { 1 } else { 2 }

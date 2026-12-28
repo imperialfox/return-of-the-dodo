@@ -32,11 +32,38 @@ pub fn App.marked(mut a: App, e: sim.Event) {
 
 priv fn App.coat(a: App, who: u64) -> u32 { if a.together() && who < COATS.len() { COATS[who] } else { GOLD } }
 
-/// Marks on a map whose top left corner is `m`, `k` to the metre.
-pub fn App.marks_on(mut a: App, m: Box, k: f32) {
+/// How many metres a map shows from side to side: the whole place, turned to match the picture, and a little sea.
+priv const SHOWN: f32 = 150.0
+
+/// A map on the screen. It is turned as the camera is, so what lies up the picture lies up the map.
+@derive(Copy)
+pub struct Chart { pub m: Box, pub turn: f32 }
+
+/// Where a place in the world lies on it.
+pub fn Chart.at(c: Chart, x: f32, z: f32) -> (f32, f32) {
+    let (sx, sy) = art.screen_way(c.turn, x, z)
+    (c.m.x + (sx / SHOWN + 0.5) * c.m.w, c.m.y + (sy / SHOWN + 0.5) * c.m.h)
+}
+
+/// The place in the world under a point of it.
+pub fn Chart.under(c: Chart, x: f32, y: f32) -> (f32, f32) { art.world_way(c.turn, ((x - c.m.x) / c.m.w - 0.5) * SHOWN, ((y - c.m.y) / c.m.h - 0.5) * SHOWN) }
+
+/// Draw the map of the place in question in `m`.
+pub fn App.chart_up(mut a: App, m: Box, al: f32) -> Chart {
+    a.ui.chart(m, a.scene.turn, SHOWN, al)
+    // North, in the corner: the buildings go by the compass and the picture does not.
+    let r = sim.clampf(m.w * 0.04, 9.0, 17.0)
+    let (x, y) = (m.x + r * 2.0, m.y + r * 2.2)
+    let (nx, ny) = art.screen_way(a.scene.turn, 0.0, -1.0)
+    a.ui.dart(x + nx * r * 0.8, y + ny * r * 0.8, r * 0.75, sim.PI - nx.atan2(ny), CREAM, al)
+    a.ui.label(HEAD, r, x - nx * r * 0.5, y - ny * r * 0.5, "N", CREAM, al, .Mid)
+    Chart { m, turn: a.scene.turn }
+}
+
+/// Marks on a map.
+pub fn App.marks_on(mut a: App, c: Chart) {
     for q in a.marks {
-        let x = m.x + (q.x + 64.0) * k
-        let y = m.y + (q.z + 64.0) * k
+        let (x, y) = c.at(q.x, q.z)
         a.ui.fill(rect(x - 12.0, y - 21.0, 24.0, 24.0), INK, 0.88, 12.0)
         a.ui.sym(17.0, x, y - 9.0, S_FLAG, a.coat(q.who), 1.0)
     }
@@ -57,7 +84,7 @@ priv fn App.sign(mut a: App, x: f32, y: f32, tx: f32, ty: f32, sym: u32, hex: u3
     let (dx, dy) = (tx - x, ty - y)
     let l = sim.maxf((dx * dx + dy * dy).sqrt(), 1.0)
     let r: f32 = if a.ui.small { 11.0 } else { 13.0 }
-    a.ui.tri(x + dx / l * (r + 5.0), y + dy / l * (r + 5.0), 7.0, sim.PI - (dx / l).atan2(dy / l), hex, al)
+    a.ui.dart(x + dx / l * (r + 5.0), y + dy / l * (r + 5.0), 7.0, sim.PI - (dx / l).atan2(dy / l), hex, al)
     a.ui.fill(rect(x - r, y - r, r * 2.0, r * 2.0), INK, 0.8 * al, r)
     a.ui.sym(r * 1.3, x, y, sym, hex, al)
 }
