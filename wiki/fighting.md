@@ -8,6 +8,8 @@ You are one bird against a company. Pick your moment, use cover, and remember th
 
 Steady your aim and stand still: both make your shots much tighter. Each shot kicks the reticle, so fire short bursts and let it settle. A gun in poor condition shoots wider.
 
+A shot that kills throws the body back, a little further from a shotgun, rifle or revolver. What it carried lands with it.
+
 ## Cover
 <!-- also: hide wall sandbag protect crouch -->
 

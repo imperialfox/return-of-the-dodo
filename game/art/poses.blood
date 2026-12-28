@@ -310,6 +310,11 @@ pub fn Scene.callers(mut c: Scene, mut s: sim.Sim, dt: f32) {
     c.face = face
 }
 
+/// How high a body is this long after the blow that killed it.
+priv fn thrown(t: f32) -> f32 {
+    if t < 0.3 { (t / 0.3 * sim.PI).sin() * 0.42 } else if t < 0.46 { ((t - 0.3) / 0.16 * sim.PI).sin() * 0.09 } else { 0.0 }
+}
+
 pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f32) {
     let kind = s.mobs[i].kind
     let mood = s.mobs[i].mood
@@ -323,6 +328,8 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let hurt = s.mobs[i].flinch
     let t = c.time + i.to_f32() * 1.7
     let hop = (sim.sat(s.mobs[i].hop) * sim.PI).sin() * 0.35
+    // Shot off its feet, and one small bounce as it lands.
+    if mood == .Dead { hop = thrown(s.mobs[i].t) * (if sim.is_boss(kind) || sim.tusked(kind) { 0.3 } else { 1.0 }) }
     // Rocked back by a round, whichever way it is facing.
     let rock = if i < c.rocks.len() { c.rocks[i] } else { Rock { yaw: 0.0, far: 0.0 } }
     if rock.far > 0.0 { c.rocks[i].far = if mood == .Dead || rock.far < 0.004 { 0.0 } else { sim.mix(rock.far, 0.0, sim.ease(9.0, dt)) } }

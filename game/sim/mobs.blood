@@ -777,7 +777,12 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                     s.sit_owner(b.owner)
                     if friend { s.harm_friend(who.to_u64(), b.dmg * fade, "A friend's bullet", hx, hz, b.dx, b.dz); if !s.any_live() { return } }
                     // A steady shot through the middle counts double-ish: precision over volume.
-                    else { s.hit_mob(who.to_u64(), b.dmg * fade, b.pen, b.steady && off < 0.13, b.dx, b.dz) }
+                    else {
+                        s.hit_mob(who.to_u64(), b.dmg * fade, b.pen, b.steady && off < 0.13, b.dx, b.dz)
+                        // Killed by it: off their feet, and further from a gun that kicks.
+                        let gun = s.held().id
+                        s.hurl(who.to_u64(), b.dx, b.dz, 0.8 + (if is_gun(gun) { gun_of(gun).shove * 0.45 } else { 0.0 }))
+                    }
                 } else {
                     let kind = s.mobs[b.owner.to_u64()].kind
                     s.sit(who.to_u64())
