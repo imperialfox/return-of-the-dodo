@@ -188,7 +188,8 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     let (rx, ry) = dead(f[11], f[12], zone_of(zone))
     p.lx = lx
     p.ly = ly
-    if rx == 0.0 && ry == 0.0 { p.stale_stick = false }
+    // Near enough: a worn stick may never come back to nothing, and aiming must not wait for that.
+    if rx * rx + ry * ry < 0.05 { p.stale_stick = false }
     p.rx = if p.stale_stick { 0.0 } else { rx }
     p.ry = if p.stale_stick { 0.0 } else { ry }
     if f[13] > 0.35 { p.pad |= 1 << 6 }

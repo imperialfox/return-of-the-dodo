@@ -204,6 +204,16 @@ const cases = {
     check(f.screen === c.screen && Math.abs(f.x - e.x) > 0.3, 'and goes on when it comes back in another place', [f.screen, e.x, f.x]);
     return g;
   },
+  async 'a worn stick after the pockets'() {
+    // It rests a little off centre, just past the smallest dead zone, and so never comes back to nothing.
+    const g = await begin(); await g.page.evaluate(() => { const d = JSON.parse(dodo.take(1)); d.zone = 0; dodo.give(1, JSON.stringify(d)); }); await raid(g); await g.step(60);
+    const pad = (x, b = -1) => g.page.evaluate(([x, b]) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, x, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === b, value: i === b ? 1 : 0 })) }]; }, [x, b]);
+    const yaw = async () => body(await read(g)).raid[0].me.yaw, press = async (b) => { await pad(0.12, b); await g.step(3); await pad(0.12); await g.step(5); };
+    await pad(0.12); await g.step(20); await press(8); const open = (await read(g)).screen; await press(1); const shut = (await read(g)).screen;
+    await pad(-1); await g.step(60); const left = await yaw(); await pad(1); await g.step(60); const right = await yaw();
+    check(open === 2 && shut === 0 && Math.cos(left - right) < -0.5, 'aiming comes back when the pockets are shut, with a stick that never quite centres', [open, shut, left, right]);
+    return g;
+  },
   async 'meeting others'() {
     const g = await open(); await g.step(3);
     const r = await g.page.evaluate(async () => {
