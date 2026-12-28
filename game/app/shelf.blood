@@ -1,0 +1,289 @@
+/// The shelf: trips that are over, moments worth going back to, and what the trips add up to.
+/// The host keeps all three on this device and hands over the list. What a trip came to is worked out here.
+namespace app
+
+pub const SHELF_TALL: f32 = 620.0
+
+/// What one trip came to.
+@derive(std.Json)
+pub struct Tale {
+    pub map: u32, pub seed: str, pub place: str, pub level: u32, pub sky: u32, pub trip: u32,
+    pub won: bool, pub cause: str, pub x: f32, pub z: f32, pub time: f32,
+    pub kills: u32, pub found: u32,
+    /// What came home, or what was left lying there, in rupees at the trader's price.
+    pub worth: u32,
+    /// The guns that fired or felled someone, by name, with rounds fired and staff retired. Whoever fell to something else counts for what was in hand.
+    pub guns: Vec<Used>,
+}
+
+@derive(std.Json)
+pub struct Used { pub gun: str, pub shots: u32, pub kills: u32 }
+
+@derive(std.Json)
+pub struct Trip { pub id: str, pub when: str, pub kept: bool, pub tale: Tale }
+
+@derive(std.Json)
+pub struct Moment { pub id: str, pub name: str, pub when: str }
+
+@derive(std.Json)
+priv struct Stock { trips: Vec<Trip>, saves: Vec<Moment> }
+
+@derive(std.Json)
+priv struct Act { act: str, id: str, name: str }
+
+pub struct Shelf {
+    pub trips: Vec<Trip>
+    pub saves: Vec<Moment>
+    pub from: Screen
+    pub note: str
+    pub field: Vec<f32>
+    act: str
+    id: str
+    page: u64
+    /// What each gun has done since the raid with this seed was joined.
+    used: Vec<Used>
+    seed: u64
+}
+
+pub fn Shelf.new() -> Shelf { Shelf { trips: [], saves: [], from: .Title, note: "", field: [], act: "", id: "", page: 0, used: [], seed: 0 } }
+
+/// What the player asked for, for the host to do.
+pub fn App.errand(a: App) -> str {
+    let name = a.shelf.note.trim()
+    std.json.encode(Act { act: a.shelf.act.clone(), id: a.shelf.id.clone(), name: if name.len() > 0 { name.clone() } else { a.here() } })
+}
+
+/// The list, from the host. False if it makes no sense.
+pub fn App.stock(mut a: App, text: str) -> bool {
+    let got = std.json.decode<Stock>(text) catch { _ => return false }
+    a.shelf.trips = move got.trips
+    a.shelf.saves = move got.saves
+    true
+}
+
+/// A name for this moment, for whoever gives it none.
+priv fn App.here(a: App) -> str {
+    let s = if a.kept.len() > 0 { a.kept[0] } else { a.sim }
+    if s.phase != .Raid { return "The Nest, ${s.pro.cash} rupees" }
+    "${where_of(s)}, ${clock(s.t)}"
+}
+
+priv fn where_of(s: sim.Sim) -> str {
+    let z = s.world.zone(s.me.x, s.me.z)
+    if z >= 0 { s.world.zones[z.to_u64()].name.clone() } else { sim.place_of(s.world.map).name.clone() }
+}
+
+/// Count a shot or a kill for the gun in hand.
+pub fn App.count(mut a: App, shot: bool) {
+    if a.watching() || a.testing() { return }
+    if a.shelf.seed != a.sim.seed { a.shelf.seed = a.sim.seed; a.shelf.used.clear() }
+    let it = a.sim.held()
+    let gun = if it.id == 0 { "Beak" } else { a.sim.defs[it.id.to_u64()].name.clone() }
+    let at = a.shelf.used.len()
+    for i in 0..a.shelf.used.len() { if a.shelf.used[i].gun == gun { at = i } }
+    if at == a.shelf.used.len() { a.shelf.used.push(Used { gun: move gun, shots: 0, kills: 0 }) }
+    if shot { a.shelf.used[at].shots += 1 } else { a.shelf.used[at].kills += 1 }
+}
+
+/// The raid that has just ended, while its things are still where it left them.
+pub fn App.tale(a: App) -> str {
+    let won = a.sim.phase == .Won
+    let worth: u32 = 0
+    if won { for it in a.sim.pro.pack { worth += sim.sale_value(a.sim.defs, it) } }
+    else { for r in a.sim.pro.remains { for it in r.items { worth += sim.sale_value(a.sim.defs, it) } } }
+    let used: Vec<Used> = []
+    if a.shelf.seed == a.sim.seed { for u in a.shelf.used { used.push(Used { gun: u.gun.clone(), shots: u.shots, kills: u.kills }) } }
+    std.json.encode(Tale {
+        map: a.sim.world.map, seed: "${a.sim.seed}", place: where_of(a.sim), level: a.sim.pro.level, sky: a.sim.sky(), trip: a.sim.pro.raids,
+        won, cause: a.sim.tally.cause.clone(), x: a.sim.me.x, z: a.sim.me.z, time: a.sim.tally.time, kills: a.sim.tally.kills, found: a.sim.tally.found, worth, guns: move used,
+    })
+}
+
+@derive(std.Json)
+priv struct Tools { seed: str, used: Vec<Used> }
+
+/// What each gun has done so far, to be handed back if the raid goes on in a later visit: a save has no place for it.
+pub fn App.tools(a: App) -> str {
+    let used: Vec<Used> = []
+    for u in a.shelf.used { used.push(Used { gun: u.gun.clone(), shots: u.shots, kills: u.kills }) }
+    std.json.encode(Tools { seed: "${a.shelf.seed}", used: move used })
+}
+
+pub fn App.take_tools(mut a: App, text: str) -> bool {
+    let got = std.json.decode<Tools>(text) catch { _ => return false }
+    if got.seed != "${a.sim.seed}" { return false }
+    let now = std.mem.replace(mut a.shelf.used, move got.used)
+    if a.shelf.seed == a.sim.seed {
+        for u in now {
+            let known = false
+            for i in 0..a.shelf.used.len() { if a.shelf.used[i].gun == u.gun { a.shelf.used[i].shots += u.shots; a.shelf.used[i].kills += u.kills; known = true } }
+            if !known { a.shelf.used.push(Used { gun: u.gun.clone(), shots: u.shots, kills: u.kills }) }
+        }
+    }
+    a.shelf.seed = a.sim.seed
+    true
+}
+
+pub fn App.open_shelf(mut a: App) {
+    a.shelf.from = a.screen
+    a.shelf.note = ""
+    a.shelf.page = 0
+    a.wiki.rev += 1
+    a.asks |= 1024
+    a.open(.Shelf)
+}
+
+pub fn App.fetch(mut a: App, act: str, id: str) {
+    a.shelf.act = act.clone()
+    a.shelf.id = id.clone()
+    a.asks |= 2048
+}
+
+pub fn App.shelf_panel(mut a: App) {
+    a.shelf.field.clear()
+    let small = a.ui.small
+    let b = a.sheet("Trips and saves", 900.0, SHELF_TALL, false)
+    if a.screen != .Shelf { return }
+    let top: f32 = if small { 40.0 } else { 46.0 }
+    let names: [str; 3] = ["Trips", "Saves", "What it adds up to"]
+    let tw = (b.w - 16.0) / 3.0
+    for i in 0..3u32 { if a.ui.button(1600 + i, rect(b.x + i.to_f32() * (tw + 8.0), b.y, tw, top), names[i.to_u64()], if a.tab == i { GOLD } else { INK2 }, true) { a.tab = i; a.line = 0; a.confirm = 0; a.shelf.page = 0 } }
+    let r = rect(b.x, b.y + top + 10.0, b.w, b.h - top - 10.0)
+    if a.tab == 2 { a.sums(r) } else if a.tab == 1 { a.moments(r) } else { a.trips(r) }
+}
+
+/// A page of rows with their foot. Each row is a heading, a line under it and a word at the end. Returns how many rows there were room for.
+priv fn App.rows(mut a: App, b: Box, list: [(str, str, str, u32)]) {
+    let rh: f32 = if a.ui.small { 46.0 } else { 54.0 }
+    let fit = sim.maxf((b.h / (rh + 6.0)).floor(), 1.0).to_u64()
+    let pages = (list.len() + fit - 1) / fit
+    if a.shelf.page >= pages { a.shelf.page = 0 }
+    let turn: f32 = if pages > 1 { 96.0 } else { 0.0 }
+    for k in 0..fit {
+        let i = a.shelf.page * fit + k
+        if i >= list.len() { break }
+        let q = rect(b.x, b.y + k.to_f32() * (rh + 6.0), b.w - turn, rh)
+        let h = a.ui.spot(1620 + k.to_u32(), q)
+        let on = a.line == i
+        a.ui.frame(q, INK2, 1.0, 9.0, if on { GOLD } else { CREAM }, if on || h.hot { 1.0 } else { 0.15 }, if on { 2.2 } else { 1.2 })
+        let (one, two, end, hex) = list[i]
+        a.ui.text(HEAD, if a.ui.small { 15.0 } else { 18.0 }, q.x + 12.0, q.y + rh * 0.32, one, hex, 1.0, .Left)
+        a.ui.text(BODY, if a.ui.small { 13.0 } else { 15.0 }, q.x + 12.0, q.y + rh * 0.72, two, DIM, 1.0, .Left)
+        a.ui.text(BODY, if a.ui.small { 13.0 } else { 15.0 }, q.x + q.w - 12.0, q.y + rh * 0.32, end, CREAM, 0.9, .Right)
+        if h.click { a.line = i; a.confirm = 0; a.ui.clicks.push(1) }
+    }
+    if pages > 1 {
+        let x = b.x + b.w - turn + 10.0
+        let bh = sim.minf((b.h - 34.0) * 0.5, 60.0)
+        if a.ui.button(1610, rect(x, b.y, turn - 10.0, bh), "Newer", INK2, a.shelf.page > 0) { a.shelf.page -= 1; a.line = a.shelf.page * fit }
+        a.ui.text(BODY, 14.0, x + (turn - 10.0) * 0.5, b.y + bh + 17.0, "${a.shelf.page + 1} of $pages", DIM, 1.0, .Mid)
+        if a.ui.button(1611, rect(x, b.y + bh + 34.0, turn - 10.0, bh), "Older", INK2, a.shelf.page + 1 < pages) { a.shelf.page += 1; a.line = a.shelf.page * fit }
+    }
+}
+
+priv fn App.trips(mut a: App, b: Box) {
+    let foot: f32 = if a.ui.small { 44.0 } else { 54.0 }
+    let list: Vec<(str, str, str, u32)> = []
+    for t in a.shelf.trips {
+        let q = t.tale
+        let one = if q.won { "Home with ${q.worth} rupees' worth" } else { q.cause.clone() }
+        let two = "${q.place}, after ${clock(q.time)}. Staff retired: ${q.kills}." 
+        list.push((move one, move two, if t.kept { "${t.when}, recorded" } else { t.when.clone() }, if q.won { GOLD } else { 0xffb09e }))
+    }
+    if list.len() == 0 { let _ = a.ui.para(BODY, 17.0, b.x + 4.0, b.y + 24.0, b.w - 8.0, "Nothing yet. Every trip you make alone is written down here when it ends, and the last dozen can be watched from start to finish.", CREAM, 1.0) }
+    a.rows(rect(b.x, b.y, b.w, b.h - foot - 8.0), list)
+    let any = a.line < a.shelf.trips.len() && a.shelf.trips[a.line].kept
+    let id = if any { a.shelf.trips[a.line].id.clone() } else { "" }
+    let w = (b.w - 16.0) / 3.0
+    let y = b.y + b.h - foot
+    if a.ui.button(1640, rect(b.x, y, w, foot), "Watch", LEAF, any) { a.fetch("watch", id) }
+    if a.ui.button(1641, rect(b.x + w + 8.0, y, w, foot), "Save as a file", INK2, any) { a.fetch("file", id) }
+    if a.ui.button(1642, rect(b.x + (w + 8.0) * 2.0, y, w, foot), "Watch from a file", INK2, true) { a.fetch("open", "") }
+}
+
+priv fn App.moments(mut a: App, b: Box) {
+    let foot: f32 = if a.ui.small { 44.0 } else { 54.0 }
+    let tall: f32 = if a.ui.small { 42.0 } else { 48.0 }
+    let w = (b.w - 16.0) / 3.0
+    // A name if you like, and the button that keeps this very moment.
+    let kw = if a.ui.dev == .Pad { b.w } else { w }
+    if a.ui.dev != .Pad {
+        let box = rect(b.x, b.y, w * 2.0 + 8.0, tall)
+        a.ui.frame(box, 0x07100f, 0.7, 10.0, CREAM, 0.35, 1.4)
+        a.shelf.field = [(box.x + 14.0) * a.ui.k, box.y * a.ui.k, (box.w - 28.0) * a.ui.k, tall * a.ui.k, sim.maxf(20.0 * a.ui.k, 16.0)]
+    }
+    if a.ui.button(1650, rect(b.x + b.w - kw, b.y, kw, tall), "Keep this moment", LEAF, a.has_save) { a.fetch("keep", ""); }
+    let list: Vec<(str, str, str, u32)> = []
+    for m in a.shelf.saves { list.push((m.name.clone(), "Your whole game as it was then", m.when.clone(), CREAM)) }
+    let r = rect(b.x, b.y + tall + 10.0, b.w, b.h - tall - foot - 18.0)
+    if list.len() == 0 { let _ = a.ui.para(BODY, 17.0, r.x + 4.0, r.y + 24.0, r.w - 8.0, "Keep a moment, such as the one before a boss, and go back to it as often as you like. There is room for eight.", CREAM, 1.0) }
+    a.rows(r, list)
+    let any = a.line < a.shelf.saves.len()
+    let id = if any { a.shelf.saves[a.line].id.clone() } else { "" }
+    let y = b.y + b.h - foot
+    if a.ui.button(1651, rect(b.x, y, w * 2.0 + 8.0, foot), "Go back to this", GOLD, any) { a.fetch("back", id) }
+    if a.ui.button(1652, rect(b.x + (w + 8.0) * 2.0, y, w, foot), if a.confirm == 1 { "Gone for good?" } else { "Throw away" }, if a.confirm == 1 { RED } else { INK2 }, any) {
+        if a.confirm == 1 { a.confirm = 0; a.fetch("drop", id) } else { a.confirm = 1 }
+    }
+}
+
+priv fn add(mut v: Vec<(str, u32)>, name: str, n: u32) {
+    if n == 0 { return }
+    for i in 0..v.len() { if v[i].0 == name { v[i].1 += n; return } }
+    v.push((name.clone(), n))
+}
+
+/// Largest first.
+priv fn ranked(v: Vec<(str, u32)>) -> Vec<(str, u32)> {
+    let out: Vec<(str, u32)> = []
+    let taken: Vec<bool> = []
+    for _q in v { taken.push(false) }
+    for _k in 0..v.len() {
+        let best = v.len()
+        for i in 0..v.len() { if !taken[i] && (best == v.len() || v[i].1 > v[best].1) { best = i } }
+        taken[best] = true
+        out.push((v[best].0.clone(), v[best].1))
+    }
+    move out
+}
+
+priv fn App.sums(mut a: App, b: Box) {
+    let n = a.shelf.trips.len().to_u32()
+    if n == 0 { let _ = a.ui.para(BODY, 17.0, b.x + 4.0, b.y + 24.0, b.w - 8.0, "Nothing to add up yet. Come back after a trip.", CREAM, 1.0); return }
+    let home: u32 = 0
+    let brought: u32 = 0
+    let lost: u32 = 0
+    let long: f32 = 0.0
+    let by: Vec<(str, u32)> = []
+    let at: Vec<(str, u32)> = []
+    let guns: Vec<(str, u32)> = []
+    for t in a.shelf.trips {
+        long += t.tale.time
+        if t.tale.won { home += 1; brought += t.tale.worth } else { lost += t.tale.worth; add(mut by, t.tale.cause, 1); add(mut at, t.tale.place, 1) }
+        for g in t.tale.guns { add(mut guns, g.gun, g.kills) }
+    }
+    let out = n - home
+    let small = a.ui.small
+    let size: f32 = if small { 14.0 } else { 17.0 }
+    let line = "Trips: $n. Home: $home, with ${if home > 0 { brought / home } else { 0u32 }} rupees' worth each time. Lost: $out, with ${if out > 0 { lost / out } else { 0u32 }}. ${clock(long / n.to_f32())} a trip."
+    let y = a.ui.para(BODY, size, b.x + 4.0, b.y + 12.0, b.w - 8.0, line, CREAM, 1.0)
+    let heads: [str; 3] = ["What gets you", "Where", "Your staff cuts, by gun"]
+    let lists = [ranked(by), ranked(at), ranked(guns)]
+    let w = (b.w - 32.0) / 3.0
+    let rh = size + (if small { 9.0 } else { 13.0 })
+    let from = sim.maxf(y, b.y + size * 2.0) + 18.0
+    for c in 0..3u64 {
+        let x = b.x + c.to_f32() * (w + 16.0)
+        a.ui.text(HEAD, size + 2.0, x + 4.0, from, heads[c], GOLD, 1.0, .Left)
+        if lists[c].len() == 0 { a.ui.text(BODY, size, x + 4.0, from + rh, "Nothing yet", DIM, 1.0, .Left) }
+        for i in 0..lists[c].len() {
+            let cy = from + (i + 1).to_f32() * rh
+            if cy > b.y + b.h - 6.0 { break }
+            let (name, k) = lists[c][i]
+            // The longest of these is "The Chief Bailiff's foot", so shrink rather than run into the number.
+            let s = size * sim.minf(1.0, (w - 40.0) / sim.maxf(a.ui.width(BODY, size, name), 1.0))
+            a.ui.text(BODY, s, x + 4.0, cy, name, CREAM, 1.0, .Left)
+            a.ui.text(HEAD, size, x + w - 4.0, cy, "$k", CREAM, 1.0, .Right)
+        }
+    }
+}

@@ -5,11 +5,16 @@
 const REPORTS = 40, PAST = 45000; // reports kept, and how far back one looks, in ms
 const EVENTS = 1500, ERRORS = 3; // happenings remembered, and errors reported in one visit
 const LIMIT = 240000; // a document may be 256 KB
-const COMMIT = '__COMMIT__';
+export const COMMIT = '__COMMIT__';
 
 const base64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); };
-const squeeze = async (text) => base64(new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()));
-const wordsOf = (list) => { const all = new Uint32Array(list.reduce((n, w) => n + w.length, 0)); let at = 0; for (const w of list) { all.set(w, at); at += w.length; } return base64(new Uint8Array(all.buffer)); };
+const bytesOf = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+export const squeeze = async (text) => base64(new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()));
+export const unsqueeze = (s) => new Response(new Blob([bytesOf(s)]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+export const wordsOf = (list) => { const all = new Uint32Array(list.reduce((n, w) => n + w.length, 0)); let at = 0; for (const w of list) { all.set(w, at); at += w.length; } return base64(new Uint8Array(all.buffer)); };
+
+/** And back. */
+export const wordsIn = (s) => new Uint32Array(bytesOf(s).buffer);
 
 export class Tape {
   constructor(host) {
@@ -29,6 +34,7 @@ export class Tape {
       await db.doc('reports/owner').set({ at: '' });
       this.db = db; this.can = true;
       await this.late();
+      await this.host.shelf?.open(db).catch((e) => console.warn('shelf', e));
     } catch (e) {
       if (['unavailable', 'resource_exhausted'].includes(e?.code) && !this.tries) { this.tries = 1; setTimeout(() => this.settle(), 20000); return; }
       this.on = false; this.drop();
@@ -36,7 +42,7 @@ export class Tape {
   }
   async link() { return (this.host.gauge ? await this.host.gauge.link() : null) || await window.claude?.use?.('db'); }
   /** Not the owner, or nowhere to keep anything: forget what there is, on this device too. */
-  drop() { this.events = []; this.raid = null; this.held = null; this.host.store.put('report', null).catch(() => {}); }
+  drop() { this.host.shelf?.shut(); this.events = []; this.raid = null; this.held = null; this.host.store.put('report', null).catch(() => {}); }
 
   // ── what the browser says happened ──
   note(kind, ...what) {
@@ -71,13 +77,16 @@ export class Tape {
     const given = [s[0], s[3], s[6], document.hasFocus() ? 1 : 0, i.w[0], i.w[1], i.w[4], i.w[6], i.w[7]].join(' ');
     if (given !== this.seen) { this.seen = given; this.note('game', given); }
     if (t - (this.looked || 0) > 200) { this.looked = t; const at = `${Math.round(i.mx)} ${Math.round(i.my)}`; if (at !== this.at) { this.at = at; this.note('mouse', at); } }
-    const w = g.words('tape', 5, 256);
-    if (w.n) this.raid?.at(-1)?.words.push(w.data.slice(0, w.n));
+    const w = g.words('tape', 5, 4096);
+    if (w.n) { const words = w.data.slice(0, w.n); this.raid?.at(-1)?.words.push(words); h.shelf?.words(words); }
+    if (s[10] === 4) return; // watching: this is an old raid, not the one being played
+    if (s[6] > 1 && this.phase === 1) h.shelf?.end().catch((e) => console.warn('trip not kept', e));
+    this.phase = s[6];
     if (s[10] < 2) return;
     if (s[10] === 3) this.raid = [];
     const still = h.take(6);
     if (!still) return;
-    this.raid.push({ t, still, words: [] });
+    this.raid.push({ t, still, words: [] }); h.shelf?.still(still, s[10] === 3);
     while (this.raid.length > 2 && t - this.raid[1].t > PAST) this.raid.shift();
   }
 
