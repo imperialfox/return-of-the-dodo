@@ -204,7 +204,7 @@ pub fn App.grid(mut a: App, area: sim.Area, b: Box, s: f32, title: str, head: f3
             }
         }
     }
-    if rows <= room { a.row = 0 }
+    if sifting && rows <= room { a.row = 0 }
     let used: u32 = 0
     let all = a.sim.area_len(area)
     for i in 0..all { if a.sim.at(area, i).id != 0 { used += 1 } }
@@ -643,7 +643,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         let (x, y) = sheet.at(a.sim.me.x, a.sim.me.z)
         let beat = 0.5 + 0.5 * (a.ui.time * 4.0).sin()
         a.ui.arc(x, y, 14.0 + beat * 5.0, 2.0, 0.0, 1.0, GOLD, 1.0 - beat * 0.7)
-        a.ui.tri(x, y, 11.0, sim.PI - a.sim.me.yaw + a.scene.turn, GOLD, 1.0)
+        a.ui.dart(x, y, 13.0, sim.PI - a.sim.me.yaw + a.scene.turn, GOLD, 1.0)
         for i in 0..a.sim.crew() {
             if i == a.sim.home || !a.sim.live(i) { continue }
             let p = a.sim.spot(i)

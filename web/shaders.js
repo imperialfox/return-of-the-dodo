@@ -549,8 +549,8 @@ void main() {
     float r = length(vL), a = fract(atan(vL.x, -vL.y) / 6.2831853 - vF.z);
     float ring = smoothstep(0.8, -0.8, abs(r - vR.x + vF.y * 0.5) - vF.y * 0.5);
     c.a *= ring * (vF.w >= 1.0 ? 1.0 : step(a, vF.w));
-  } else if (k < 4.5) {                 // triangle pointing up, turned clockwise by y
-    vec2 p = vL / vR.xy; float d = max(p.y - 1.0, abs(p.x) * 0.9 - p.y * 0.5 - 0.5); c.a *= smoothstep(0.08, -0.08, d);
+  } else if (k < 4.5) {                 // triangle pointing up, turned clockwise by y; with z a slim one with a notch, which shows its direction at any angle
+    vec2 p = vL / vR.xy; float d = vF.z > 0.5 ? max(p.y - 0.55 - abs(p.x) * 0.6, abs(p.x) * 1.25 - p.y * 0.5 - 0.5) : max(p.y - 1.0, abs(p.x) * 0.9 - p.y * 0.5 - 0.5); c.a *= smoothstep(0.08, -0.08, d);
   } else if (k < 5.5) {                 // the map, turned by z
     float s = sin(vF.z), q = cos(vF.z); vec2 m = vec2(vT.x * q + vT.y * s, vT.y * q - vT.x * s); vec4 t = texture(uMap, clamp(m + 0.5, 0.002, 0.998));
     t.rgb = mix(t.rgb, vec3(0.055, 0.115, 0.115), smoothstep(0.490, 0.498, max(abs(m.x), abs(m.y)))); // past the edge of the sheet
