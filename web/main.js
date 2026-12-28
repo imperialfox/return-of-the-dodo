@@ -20,6 +20,7 @@ class Host {
     const bar = (v) => { $('bar').style.transform = `scaleX(${v})`; };
     this.store = await Store.open();
     this.sound = new Sound();
+    this.canvas = canvas;
     this.input = new Input(canvas, () => this.sound.wake?.());
     this.r = new Renderer(canvas);
     bar(0.05);
@@ -101,8 +102,9 @@ class Host {
     const f = g.buf('in', FLOATS, Float32Array), k = g.buf('wd', WORDS, Uint32Array);
     f.view.set(this.input.f); k.view.set(this.input.w);
     g.guard(() => g.x.dodo_frame(g.h, dt, f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 8).data; this.state = Array.from(st.subarray(0, 8));
+    const st = g.words('state', 2, 9).data; this.state = Array.from(st.subarray(0, 9));
     const [, asks, buzz, dev, quality] = this.state;
+    if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }
     if (!hidden) {
       this.input.buzz(buzz);
       document.body.dataset.device = dev;
