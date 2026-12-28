@@ -663,6 +663,20 @@ priv fn App.map_panel(mut a: App) {
     a.ui.chart(m, 0.0, 0.0, 1.0, 1.0)
     let w = sim.island()
     let k = s / 128.0
+    // A key in hand marks its door. The name goes beside the mark: above it, the museum's ran into the Culvert's on a phone.
+    // Drawn before the place names, so that no mark covers one.
+    for i in 0..w.doors.len() {
+        let id = w.doors[i].key
+        if a.sim.owned(id) + sim.bag_count(a.sim.pro.gizzard, id) == 0 || a.sim.phase == .Raid && a.sim.is_open(i) { continue }
+        let x = m.x + (w.doors[i].x + 64.0) * k
+        let y = m.y + (w.doors[i].z + 64.0) * k
+        a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
+        a.ui.sym(15.0, x, y, S_LOCK, GOLD, 1.0)
+        let size: f32 = if small { 10.5 } else { 13.0 }
+        let wide = a.ui.width(HEAD, size, sim.DOOR_NAMES[i])
+        a.ui.fill(rect(x - 19.0 - wide, y - size * 0.7, wide + 12.0, size * 1.4), INK, 0.7, 5.0)
+        a.ui.label(HEAD, size, x - 14.0, y, sim.DOOR_NAMES[i], GOLD, 1.0, .Right)
+    }
     for z in w.zones {
         let x = m.x + (z.area.x0 + z.area.x1 + 128.0) / 256.0 * s
         let y = m.y + (z.area.z0 + z.area.z1 + 128.0) / 256.0 * s
@@ -675,16 +689,6 @@ priv fn App.map_panel(mut a: App) {
         let y = m.y + (e.z + 64.0) * k
         a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
         a.ui.sym(16.0, x, y, S_EXIT, LEAF, 1.0)
-    }
-    // A key in hand marks its door.
-    for i in 0..w.doors.len() {
-        let id = w.doors[i].key
-        if a.sim.owned(id) + sim.bag_count(a.sim.pro.gizzard, id) == 0 || a.sim.phase == .Raid && a.sim.is_open(i) { continue }
-        let x = m.x + (w.doors[i].x + 64.0) * k
-        let y = m.y + (w.doors[i].z + 64.0) * k
-        a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
-        a.ui.sym(15.0, x, y, S_LOCK, GOLD, 1.0)
-        a.ui.label(HEAD, if small { 10.5 } else { 13.0 }, sim.clampf(x, m.x + 60.0, m.x + s - 60.0), y - 20.0, sim.DOOR_NAMES[i], GOLD, 1.0, .Mid)
     }
     if a.sim.phase == .Raid {
         for c in a.sim.caches { if c.kind == 6 { let x = m.x + (c.x + 64.0) * k; let y = m.y + (c.z + 64.0) * k; a.ui.fill(rect(x - 12.0, y - 12.0, 24.0, 24.0), INK, 0.85, 12.0); a.ui.sym(17.0, x, y, S_SKULL, RED, 1.0) } }

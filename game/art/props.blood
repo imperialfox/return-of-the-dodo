@@ -172,6 +172,8 @@ priv fn Pen.shelves(mut p: Pen, w: f32, h: f32, d: f32, seed: u64) {
     let k = p.m
     for j in 0..4u32 {
         let y = 0.12 + j.to_f32() * (h - 0.2) / 3.0
+        // Back from the last thing on the shelf below, or this board is hung from it.
+        p.m = k
         p.plank(mut r, WOOD, 0.0 - w, y, 0.0 - d, w, y + 0.05, d)
         let x = 0.2 - w
         while x < w - 0.15 && j < 4 {
@@ -447,7 +449,8 @@ pub fn Pen.prop(mut p: Pen, kind: sim.PropKind) {
             p.shelves(0.68, 1.8, 0.28, 23)
             p.paint(WOOD2, 0.85)
             p.slab(-0.7, 0.0, -0.32, 0.7, 1.8, -0.26, 0.01)
-            p.plank(mut r, WOOD, -0.74, 1.78, -0.34, 0.74, 1.86, 0.34)
+            // The lid lies level with the top shelf, so what stands there stands on it.
+            p.plank(mut r, WOOD, -0.74, 1.7, -0.34, 0.74, 1.78, 0.34)
             p.m = k.go(-0.68, 0.14, 0.3).yaw(-1.0)
             p.plank(mut r, 0x86603f, 0.0, 0.0, -0.02, 0.62, 1.58, 0.02)
         }
