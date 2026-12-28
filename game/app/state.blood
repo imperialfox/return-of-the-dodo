@@ -111,6 +111,8 @@ pub fn App.open(mut a: App, s: Screen) {
     a.sim.toss = 0.0
     a.catching = 0
     if s == .Play { a.pad.resume() }
+    // What has already been read, such as the name of a place, does not follow the player into the pockets.
+    if s == .Bag { a.toasts.retain({ q => q.t < 1.0 }) }
     a.screen = s
     a.sel = NOTHING
     a.drag = NOTHING

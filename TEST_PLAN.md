@@ -14,7 +14,7 @@
 | `tests/coast.cjs boat`, `cyclone`, `boss` | Leaving by pirogue, the full cyclone, and beating the Factor | 2026-12-28 | all pass |
 | `tests/pointer.cjs` | The pointer shows in menus and gives way to the reticle in a raid | 2026-12-28 | all pass |
 | `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |
-| `tests/design.cjs` | At 874 × 402 by touch: every control on every panel is thumb-sized and on the screen, panels close, the map does not stop the raid | 2026-12-28 | all pass |
+| `tests/design.cjs` | At 874 × 402 by touch: every control on every panel is thumb-sized and on the screen, panels close, the map does not stop the raid, the last page fits | 2026-12-28 | all pass |
 | `tests/lab.cjs mouse`, `touch`, `pad` | The test room: in from the title and from a paused raid, every item and enemy spawned, 30 seconds under fire unhurt, and the real save unchanged | 2026-12-28 | all pass |
 | `tests/faults.cjs` | One check for each fault found in the running page, so it stays fixed | 2026-12-28 | all pass |
 | `tests/foe.cjs` | A clerk who loses the dodo throws a tin after them, seen in the page | 2026-12-28 | pass |
