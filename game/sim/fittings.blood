@@ -68,7 +68,7 @@ pub fn Sim.mount(mut s: Sim, ga: Area, gi: u64, pa: Area, pi: u64) -> bool {
     if !s.trim(mut now) { s.set(pa, pi, p); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     s.set(ga, gi, now)
     if ga == .Worn { s.me.reload = 0.0; s.me.burst = 0 }
-    if pa == .Cache { s.tally.found += 1 }
+    if pa == .Cache && ga != .Cache { s.finds() }
     s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
     s.dirty = true
     true
