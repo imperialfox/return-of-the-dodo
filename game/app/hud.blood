@@ -358,7 +358,7 @@ priv fn App.hud(mut a: App) {
     // By touch the Nest's messages go under its row of buttons, as they do outside: a long one is as wide as the picture has room for.
     let under = !raid && a.ui.dev == .Touch
     a.toasts_up(a.ui.t + (if raid { 54.0 } else if under { 64.0 } else { 20.0 }) + (if ferry { 30.0 } else { 0.0 }), if under { 2 } else { 3 })
-    if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { let _ = a.tracker(a.ui.l + 18.0, a.ui.t + 13.0, 3) }
+    if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { let _ = a.tracker(a.ui.l + 18.0, a.ui.t + 13.0, 6) }
     if !raid && a.sim.pro.raids == 0 && a.sim.focus == .None { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, "The way out is the wooden hatch in the floor. The other animals will sell, make and ask for things.", CREAM, 0.9, .Mid) }
     else if !raid && a.sim.focus == .None && a.sim.pro.errands[0].done && !a.sim.pro.made(sim.R_HULL) && !a.sim.pro.made(sim.R_GEARS) { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, SHIP_HINT, CREAM, 0.9, .Mid) }
     if a.watching() { a.watch_strip() } else if a.ui.dev == .Touch { a.touch_draw() }
@@ -556,24 +556,42 @@ priv fn App.exit_state(mut a: App) {
     } else if e.kind == 1 { a.ui.label(HEAD, 19.0, w * 0.5, y, sim.place_of(a.sim.world.map).heavy, 0xffb09e, 1.0, .Mid) }
 }
 
-/// The errands you are on, from a corner down. Answers where the list ends.
+/// The errands you are on, from a corner down, and then the small jobs that can be done here. Answers where the list ends.
+/// Errands give up room for the jobs, but never so much that fewer than half of the rows are theirs.
 pub fn App.tracker(mut a: App, x: f32, top: f32, most: u32) -> f32 {
     let t = sim.errand_table()
+    let c = sim.chore_table()
+    let here: Vec<u64> = []
+    if !a.sim.on_loan() { for k in 0..a.sim.pro.chores.len() { let i = a.sim.pro.pinned(k); if i >= 0 && (a.sim.phase == .Base || sim.chore_at(c[i.to_u64()], a.sim.world.map)) { here.push(k) } } }
+    let open: u32 = 0
+    for e in a.sim.pro.errands { if e.open && !e.done { open += 1 } }
+    let share = if here.len().to_u32() < most / 2 { here.len().to_u32() } else { most / 2 }
+    let story = if open < most - share { open } else { most - share }
     let y = top + 13.0
     let n: u32 = 0
     for i in 0..t.len() {
-        if n >= most || !a.sim.pro.errands[i].open || a.sim.pro.errands[i].done { continue }
+        if n >= story || !a.sim.pro.errands[i].open || a.sim.pro.errands[i].done { continue }
         let have = a.sim.errand_have(t[i], i)
-        let need = t[i].n
-        let done = have >= need
-        let shown = if have > need { need } else { have }
-        a.ui.glow(rect(x, y - 13.0, 232.0, 26.0), INK, 0.62, 10.0, 6.0)
-        a.ui.text(BODY, 16.0, x + 10.0, y, t[i].name, if done { LEAF } else { CREAM }, 1.0, .Left)
-        if done { a.ui.sym(15.0, x + 216.0, y, S_CHECK, LEAF, 1.0) } else { a.ui.text(HEAD, 14.0, x + 224.0, y, "$shown/$need", CREAM, 0.9, .Right) }
+        a.track(x, y, t[i].name, have, t[i].n, have >= t[i].n)
+        y += 34.0
+        n += 1
+    }
+    for k in here {
+        if n >= most { break }
+        let d = c[a.sim.pro.pinned(k).to_u64()]
+        a.track(x, y, d.name, a.sim.chore_have(c, k), d.n, a.sim.chore_ready(c, k))
         y += 34.0
         n += 1
     }
     y - 13.0
+}
+
+priv fn App.track(mut a: App, x: f32, y: f32, name: str, have: u32, need: u32, done: bool) {
+    let shown = if have > need { need } else { have }
+    let count = "$shown/$need"
+    a.ui.glow(rect(x, y - 13.0, 232.0, 26.0), INK, 0.62, 10.0, 6.0)
+    a.ui.text(BODY, a.ui.snug(BODY, 16.0, name, 206.0 - a.ui.width(HEAD, 14.0, count)), x + 10.0, y, name, if done { LEAF } else { CREAM }, 1.0, .Left)
+    if done { a.ui.sym(15.0, x + 216.0, y, S_CHECK, LEAF, 1.0) } else { a.ui.text(HEAD, 14.0, x + 224.0, y, count, CREAM, 0.9, .Right) }
 }
 
 // ── thumbs ───────────────────────────────────────────────────────────────────────────

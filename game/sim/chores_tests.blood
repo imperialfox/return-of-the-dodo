@@ -1,0 +1,170 @@
+namespace sim
+
+/// The row and one more of the job with this name.
+priv fn paper(name: str) -> u32 {
+    let t = chore_table()
+    for i in 0..t.len() { if t[i].name == name { return i.to_u32() + 1 } }
+    0
+}
+
+/// A dodo who has been home before, with these three on the board and nothing in the stash.
+priv fn hired(a: str, b: str, c: str) -> Sim {
+    let s = Sim.new(4)
+    for i in 0..s.pro.stash.len() { s.pro.stash[i] = EMPTY }
+    s.pro.escapes = 5
+    s.pro.chores = [Chore { row: paper(a), n: 0 }, Chore { row: paper(b), n: 0 }, Chore { row: paper(c), n: 0 }]
+    s
+}
+
+priv fn up(s: Sim, name: str) -> bool {
+    for c in s.pro.chores { if c.row == paper(name) { return true } }
+    false
+}
+
+test "every small job can be read, done somewhere and is worth doing" {
+    let s = Sim.new(1)
+    let t = chore_table()
+    assert t.len() == CHORES
+    for d in t {
+        assert d.name.len() > 0 && d.text.len() > 0 && d.n > 0 && d.cash > 0 && (d.gift == 0) == (d.gift_n == 0) && !is_gun(d.gift)
+        assert chore_at(d, 0) || chore_at(d, HIGH)
+        // Goods fetch more here than from the trader, even on a day he is short of them.
+        if d.duty == .Bring { assert d.cash > (s.defs[d.what.to_u64()].value.to_f32() * d.n.to_f32() * EAGER).to_u32() }
+        if d.duty == .Visit {
+            let w = world_of(d.map)
+            assert (d.what >= UPLAND) == (d.map == HIGH) && (d.what % UPLAND).to_u64() < w.zones.len()
+        }
+        if d.duty == .Leave && d.what == 2 { assert d.cash > FARE }
+    }
+}
+
+test "the board is empty until the first escape, and then holds three different jobs" {
+    let s = Sim.new(4)
+    assert s.pro.chores.len() == 0
+    s.deploy(5)
+    s.t = SHIFT + 1.0
+    s.die("Something")
+    assert s.pro.chores.len() == 0
+    s.go_home()
+    s.deploy(6)
+    s.escape()
+    let t = chore_table()
+    assert s.pro.chores.len() == NAILS
+    for k in 0..NAILS {
+        let d = t[s.pro.pinned(k).to_u64()]
+        assert d.after <= 1
+        for j in 0..k { assert t[s.pro.pinned(j).to_u64()].duty != d.duty }
+    }
+}
+
+test "what is begun stays up, what is untouched is swapped, and a short trip changes nothing" {
+    let s = hired("Pest control", "Sawdust", "Travel light")
+    s.deploy(5)
+    s.chore_kill(CLERK)
+    s.chore_kill(MACAQUE)
+    s.t = 10.0
+    s.die("Something")
+    assert s.pro.chores[0].n == 1 && up(s, "Sawdust") && up(s, "Travel light")
+    s.go_home()
+    s.deploy(6)
+    s.t = SHIFT + 1.0
+    s.die("Something")
+    assert s.pro.chores[0] == Chore { row: paper("Pest control"), n: 1 }
+    assert !up(s, "Sawdust") && !up(s, "Travel light")
+    for c in s.pro.chores { assert c.row != 0 }
+}
+
+test "auditors and the Factor are rats, and nothing is counted twice over" {
+    let s = hired("Pest control", "Staff turnover", "Never there")
+    s.deploy(5)
+    for kind in [CLERK, AUDITOR, FACTOR, CLERK] { s.chore_kill(kind) }
+    assert s.pro.chores[0].n == 3 && s.pro.chores[1].n == 4 && s.chores_ready() == 1
+}
+
+test "being paid takes the goods, gives the reward once, and leaves a bare nail" {
+    let s = hired("Another leak", "Baking day", "Pest control")
+    assert !s.claim_chore(0)
+    s.pro.stash[0] = item(X_TIN, 4)
+    s.pro.gizzard[0] = item(X_TIN, 2)
+    let had = s.pro.cash
+    assert s.claim_chore(0) && s.owned(X_TIN) == 0 && bag_count(s.pro.gizzard, X_TIN) == 1
+    assert s.pro.cash == had + 85 && s.pro.pinned(0) == -1 && !s.claim_chore(0)
+    s.pro.stash[1] = item(T_VANILLA, 2)
+    let cakes = s.owned(F_CAKE)
+    assert s.claim_chore(1) && s.owned(F_CAKE) == cakes + 1 && s.owned(T_VANILLA) == 1
+    // No room for a reward, no deal; and the nail stays bare however often the game is opened.
+    s.pro.chores[2].n = 3
+    for i in 0..s.pro.stash.len() { s.pro.stash[i] = item(A_SHELL, 24) }
+    for i in 0..s.pro.pack.len() { s.pro.pack[i] = item(A_SHELL, 24) }
+    assert !s.claim_chore(2) && s.chores_ready() == 1
+    let q = Sim.new(9)
+    q.load_text(s.save_text()) catch { _ => { assert false; return } }
+    assert q.pro.pinned(0) == -1 && q.pro.pinned(1) == -1 && q.pro.chores[2].n == 3
+}
+
+test "the way home, a visit, a quiet trip and full pockets are judged at the door" {
+    let s = hired("Travel light", "Never there", "Magpie")
+    s.deploy(5)
+    for i in 0..s.world.exits.len() { if s.world.exits[i].kind == 1 { s.exit = i.to_i32() } }
+    s.t = SHIFT + 5.0
+    s.tally.found = 11
+    s.escape()
+    assert s.chores_ready() == 2 && !up(s, "Magpie")
+    let q = hired("Rubber stamp", "Never there", "Magpie")
+    q.deploy(5)
+    q.visited[1] = true
+    q.tally.found = 12
+    q.tally.kills = 1
+    q.t = SHIFT + 5.0
+    q.escape()
+    assert q.chores_ready() == 2 && !up(q, "Never there")
+    // The same zone number is another place in the highlands.
+    let h = hired("Rubber stamp", "Never there", "Magpie")
+    h.pro.place = HIGH
+    h.deploy(5)
+    h.visited[1] = true
+    h.escape()
+    assert h.pro.chores[0].n == 0
+}
+
+test "a trip in lost property counts for no small job and changes none" {
+    let s = hired("Pest control", "Never there", "Magpie")
+    let was = s.pro.chores.clone()
+    let _ = s.deploy_lent(5)
+    s.chore_kill(CLERK)
+    s.tally.found = 20
+    s.t = SHIFT + 5.0
+    s.escape()
+    s.go_home()
+    for k in 0..NAILS { assert s.pro.chores[k] == was[k] }
+}
+
+test "a save from before there were small jobs opens on three, and an impossible one is refused" {
+    let s = Sim.new(3)
+    s.pro.escapes = 2
+    let body = std.json.encode(SaveBody { pro: s.pro.clone(), raid: [] }).replace("\"chores\":[],", "")
+    assert !body.contains("chores")
+    let q = Sim.new(1)
+    q.load_text("DODO 12 ${checksum(body)} $body") catch { _ => { assert false; return } }
+    assert q.pro.chores.len() == NAILS && q.pro.pinned(0) >= 0
+    q.pro.chores[1] = Chore { row: CHORES.to_u32() + 1, n: 0 }
+    assert !q.pro.sound()
+    q.pro.chores[1] = Chore { row: 1, n: 4 }
+    assert !q.pro.sound()
+    q.pro.chores = [Chore { row: 1, n: 0 }]
+    assert !q.pro.sound()
+}
+
+test "papers keep coming, whatever is done with them" {
+    let s = hired("Another leak", "Baking day", "Pest control")
+    for i in 0..200u64 {
+        if i % 3 == 0 { let _ = s.drop_chore(i % NAILS) }
+        s.deploy(i)
+        s.t = SHIFT + 1.0
+        if i % 2 == 0 { s.escape() } else { s.die("Something") }
+        s.go_home()
+        s.pro.pack = bag(8)
+        assert s.pro.sound()
+        for c in s.pro.chores { assert c.row != 0 }
+    }
+}

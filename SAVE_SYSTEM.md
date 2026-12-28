@@ -22,5 +22,7 @@ Version 8, the same day, gave the dodo a sixth place to wear things, for a melee
 
 Version 12, the same day, added the second launch's two errands and an item, the Pendulum, and no field. The last errand counts to two: one for the gearbox, two for the launch. Version 11 is Lost property: `aside` and `lent` in the profile (`before_loan`). `tests/data/save_v10_*` are from the build before it.
 
+Version 13, the same day, added Madame Rale's small jobs: `chores` in the profile, written in before `jobs` (`before_chores`). It is empty, or three papers, each a row of `chore_table` and one more (0 for a bare nail) and a count. The rows keep their order; new ones go at the end. Somebody who had already come home once finds three waiting; a new dodo gets them after the first escape. `tests/data/save_v12_*` are from the build before it.
+
 ## Limits
 The checksum catches damage and casual edits, not a determined cheat. Browsers may clear storage for sites that are not visited; Safari does so after a while. If saving fails, the player is told once.

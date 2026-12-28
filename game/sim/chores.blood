@@ -1,0 +1,217 @@
+/// Small jobs: three scraps of paper on Madame Rale's board that never run out. The errands tell a story and end; these do neither.
+/// There is no clock on them. When a trip ends, whatever has been paid or taken down makes room for something fresh, a job nobody has
+/// touched is swapped for another, and one that is begun or finished stays until it is seen to.
+namespace sim
+
+@derive(Copy, Eq)
+pub enum Duty { Kill, Bring, Visit, Leave, Quiet, Haul, Purse }
+
+pub struct ChoreDef {
+    pub name: str
+    pub text: str
+    pub duty: Duty
+    /// Enemy kind (99 is any), item, zone (from `UPLAND` in the highlands) or kind of way out, by duty.
+    pub what: u32
+    pub n: u32
+    pub cash: u32
+    pub gift: u32
+    pub gift_n: u32
+    /// How many escapes before it is offered.
+    pub after: u32
+    /// The one place it can be done, or `ANYWHERE`.
+    pub map: u32
+}
+
+pub const ANYWHERE: u32 = 99
+
+/// A scrap on the board: a row in the table and one more, or 0 for a bare nail, and how far along it is.
+@derive(Copy, Eq, std.Json)
+pub struct Chore { pub row: u32, pub n: u32 }
+
+pub const NAILS: u64 = 3
+pub const CHORES: u64 = 24
+
+priv fn chore(name: str, text: str, duty: Duty, what: u32, n: u32, cash: u32, gift: u32, gift_n: u32, after: u32, map: u32) -> ChoreDef {
+    ChoreDef { name: name.clone(), text: text.clone(), duty, what, n, cash, gift, gift_n, after, map }
+}
+
+/// Kept in this order: a save holds the row. New ones go at the end.
+pub fn chore_table() -> Vec<ChoreDef> {
+    [
+        chore("Pest control", "Three Company rats fewer. She is keeping score on the wall.", .Kill, CLERK, 3, 70, M_BAND, 1, 0, ANYWHERE),
+        chore("Sticky fingers", "Two macaques have been in the pantry. See that they are not in it again.", .Kill, MACAQUE, 2, 80, F_CAKE, 2, 0, ANYWHERE),
+        chore("Unpaid visit", "A bailiff came about the furniture. Go and see him about his.", .Kill, BOAR, 1, 110, X_BRASS, 2, 1, ANYWHERE),
+        chore("Egg counting", "An auditor has been counting our eggs from a distance. Shorten the distance.", .Kill, AUDITOR, 1, 110, A_LIGHT_AP, 15, 2, ANYWHERE),
+        chore("Staff turnover", "Six of the Company's people, any department.", .Kill, 99, 6, 150, B_POWDER, 1, 2, ANYWHERE),
+        chore("Off the scent", "Lose a Tracker in the highlands. Permanently.", .Kill, TRACKER, 1, 130, M_BAND, 2, 3, HIGH),
+        chore("Another leak", "Five scrap tin. The ceiling has had further thoughts.", .Bring, X_TIN, 5, 85, 0, 0, 0, ANYWHERE),
+        chore("Curtains", "Four sacking. The sun gets in, and lately so do people.", .Bring, X_CLOTH, 4, 60, 0, 0, 0, ANYWHERE),
+        chore("Doorknobs", "Four brass. There are no doors yet. One starts somewhere.", .Bring, X_BRASS, 4, 90, 0, 0, 0, ANYWHERE),
+        chore("Something for the stove", "Two black powder. Do not ask what she is cooking.", .Bring, X_POWDER, 2, 70, 0, 0, 0, ANYWHERE),
+        chore("Washing line", "Three rope. Feathers do not dry themselves.", .Bring, X_ROPE, 3, 70, 0, 0, 0, ANYWHERE),
+        chore("Baking day", "One vanilla pod. The cake is for a birthday. She will not say whose.", .Bring, T_VANILLA, 1, 130, F_CAKE, 1, 1, ANYWHERE),
+        chore("Company for dinner", "Two silver spoons. She refuses to eat soup with a ducat.", .Bring, T_SPOON, 2, 170, 0, 0, 1, ANYWHERE),
+        chore("Rubber stamp", "Walk through the Checkpoint and come home. Nobody need stamp anything.", .Visit, 1, 1, 90, A_LIGHT, 20, 1, 0),
+        chore("House call", "Look in at the Overseer's House and come home. Wipe your feet on something nice.", .Visit, 4, 1, 100, M_BAND, 2, 1, 0),
+        chore("Smell of sugar", "Go to the mill, breathe in, and come home.", .Visit, 3, 1, 140, X_GEAR, 1, 2, 0),
+        chore("Sawdust", "Visit the Sawmill in the highlands and come home with all your toes.", .Visit, UPLAND + 2, 1, 130, X_ROPE, 2, 3, HIGH),
+        chore("Tea, no sugar", "Call at the Tea House in the highlands and come home. The Company owes her a cup.", .Visit, UPLAND + 3, 1, 130, F_TEA, 1, 3, HIGH),
+        chore("Loud and clear", "Come home by the pirogue or the log hoist. Ring the bell as if you meant it.", .Leave, 0, 1, 120, M_BAND, 1, 0, ANYWHERE),
+        chore("Travel light", "Come home by the culvert or the goat track. Both are narrower than you are.", .Leave, 1, 1, 90, F_PURI, 1, 0, ANYWHERE),
+        chore("Paying passenger", "Come home by cart or by porter. She will see you right for the fare.", .Leave, 2, 1, 210, 0, 0, 1, ANYWHERE),
+        chore("Never there", "Stay out for a minute and a half, retire nobody, and come home.", .Quiet, 0, 1, 100, F_TEA, 1, 1, ANYWHERE),
+        chore("Magpie", "Find twelve things in one trip, and come home with whatever fits.", .Haul, 0, 12, 90, 0, 0, 0, ANYWHERE),
+        chore("Loose change", "Pick up sixty rupees in one trip and bring them home. Drawers count. So do pockets.", .Purse, 0, 60, 75, 0, 0, 0, ANYWHERE),
+    ]
+}
+
+/// Can this be got on with in that place?
+pub fn chore_at(d: ChoreDef, map: u32) -> bool { d.map == ANYWHERE || d.map == map }
+
+/// Does one of these count for a job that asks for one of those? Everybody in an office is a rat.
+pub fn counts_as(what: u32, kind: u32) -> bool { what == kind || what == 99 || what == CLERK && (kind == AUDITOR || kind == FACTOR) }
+
+/// The row of what hangs on nail `k`, or -1.
+pub fn Profile.pinned(p: Profile, k: u64) -> i32 { if k < p.chores.len() { p.chores[k].row.to_i32() - 1 } else { -1 } }
+
+/// How far along the job on nail `k` is. Goods are counted as they are owned now, and what has to happen in one trip as that trip stands.
+pub fn Sim.chore_have(s: Sim, t: [ChoreDef], k: u64) -> u32 {
+    let i = s.pro.pinned(k)
+    if i < 0 { return 0 }
+    let d = t[i.to_u64()]
+    let n = s.pro.chores[k].n
+    let now = match d.duty {
+        .Bring => s.owned(d.what) + bag_count(s.pro.gizzard, d.what),
+        .Haul => if s.phase == .Raid && !s.on_loan() { s.tally.found } else { 0u32 },
+        .Purse => if s.phase == .Raid && !s.on_loan() { s.tally.cash } else { 0u32 },
+        _ => 0u32,
+    }
+    let have = if now > n { now } else { n }
+    if have > d.n { d.n } else { have }
+}
+
+/// Finished, and only waiting to be paid. What has to be brought home is not finished while it is still outside.
+pub fn Sim.chore_ready(s: Sim, t: [ChoreDef], k: u64) -> bool {
+    let i = s.pro.pinned(k)
+    if i < 0 { return false }
+    let d = t[i.to_u64()]
+    if d.duty == .Bring { s.chore_have(t, k) >= d.n } else { s.pro.chores[k].n >= d.n }
+}
+
+/// How many are ready.
+pub fn Sim.chores_ready(s: Sim) -> u32 {
+    let t = chore_table()
+    let n: u32 = 0
+    for k in 0..s.pro.chores.len() { if s.chore_ready(t, k) { n += 1 } }
+    n
+}
+
+priv fn Sim.chore_on(mut s: Sim, k: u64, d: ChoreDef, n: u32) {
+    if s.pro.chores[k].n >= d.n { return }
+    s.pro.chores[k].n = if s.pro.chores[k].n + n > d.n { d.n } else { s.pro.chores[k].n + n }
+    if s.pro.chores[k].n < d.n { return }
+    s.say("Small job done: ${d.name}")
+    s.emit(.Quest, s.me.x, s.me.z, 0.0, 0.0)
+}
+
+/// Somebody has been retired. The Chief Bailiff is a bailiff.
+fn Sim.chore_kill(mut s: Sim, kind: u32) {
+    if s.on_loan() || s.pro.chores.len() == 0 { return }
+    let t = chore_table()
+    for k in 0..s.pro.chores.len() {
+        let i = s.pro.pinned(k)
+        if i >= 0 && t[i.to_u64()].duty == .Kill && counts_as(t[i.to_u64()].what, kind) { s.chore_on(k, t[i.to_u64()], 1) }
+    }
+}
+
+/// As a dodo gets home, while it still stands in the way out it took.
+fn Sim.chore_home(mut s: Sim) {
+    if s.on_loan() || s.pro.chores.len() == 0 { return }
+    let t = chore_table()
+    let way = if s.exit >= 0 { s.world.exits[s.exit.to_u64()].kind } else { 99u32 }
+    let base: u32 = if s.world.map == HIGH { UPLAND } else { 0 }
+    for k in 0..s.pro.chores.len() {
+        let i = s.pro.pinned(k)
+        if i < 0 { continue }
+        let d = t[i.to_u64()]
+        let did = match d.duty {
+            .Visit => d.what >= base && d.what - base < 16 && s.visited[(d.what - base).to_u64()],
+            .Leave => way == d.what,
+            .Quiet => s.tally.kills == 0 && s.t >= SHIFT,
+            .Haul => s.tally.found >= d.n,
+            .Purse => s.tally.cash >= d.n,
+            _ => false,
+        }
+        if did { s.chore_on(k, d, d.n) }
+    }
+}
+
+/// As a trip ends, once what was lost is lost. A trip too short to count changes no paper, but the first papers of all go up regardless.
+fn Sim.turn_chores(mut s: Sim) {
+    if s.god || s.on_loan() || s.pro.escapes == 0 { return }
+    if s.pro.chores.len() > 0 && s.t < SHIFT { return }
+    let t = chore_table()
+    let old: Vec<u32> = []
+    for k in 0..s.pro.chores.len() {
+        if s.pro.chores[k].row == 0 || s.chore_have(t, k) > 0 { continue }
+        old.push(s.pro.chores[k].row)
+        s.pro.chores[k] = Chore { row: 0, n: 0 }
+    }
+    s.pin_chores(s.seed ^ s.pro.raids.to_u64() * 7919, old)
+}
+
+/// A paper for every bare nail: no two alike in what they ask, and none that has only just come down. Dice of its own, so that a place stays what its seed makes it.
+fn Sim.pin_chores(mut s: Sim, seed: u64, old: [u32]) {
+    let r = Rng.new(seed ^ 0xC40E)
+    let t = chore_table()
+    while s.pro.chores.len() < NAILS { s.pro.chores.push(Chore { row: 0, n: 0 }) }
+    for k in 0..NAILS {
+        if s.pro.chores[k].row != 0 { continue }
+        let fit: Vec<u32> = []
+        for i in 0..t.len() {
+            if t[i].after > s.pro.escapes || among(old, i.to_u32() + 1) { continue }
+            let like = false
+            for j in 0..NAILS { let q = s.pro.pinned(j); if q >= 0 && t[q.to_u64()].duty == t[i].duty { like = true } }
+            if !like { fit.push(i.to_u32() + 1) }
+        }
+        if fit.len() > 0 { s.pro.chores[k] = Chore { row: fit[r.pick(fit.len())], n: 0 } }
+    }
+}
+
+/// Be paid for the job on nail `k`. The nail stays bare until the next trip.
+pub fn Sim.claim_chore(mut s: Sim, k: u64) -> bool {
+    let t = chore_table()
+    if s.phase != .Base || !s.chore_ready(t, k) { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    let d = t[s.pro.pinned(k).to_u64()]
+    if d.gift != 0 && free_slots(s.pro.stash) + free_slots(s.pro.pack) == 0 { s.say("Make some room for the reward first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if d.duty == .Bring {
+        let loose = s.owned(d.what)
+        s.spend(d.what, d.n)
+        if loose < d.n { let _ = bag_take(mut s.pro.gizzard, d.what, d.n - loose) }
+    }
+    s.pro.chores[k] = Chore { row: 0, n: 0 }
+    s.pro.cash += d.cash
+    if d.gift != 0 { let _ = s.gift(item(d.gift, d.gift_n)) }
+    s.emit(.Quest, s.me.x, s.me.z, 1.0, 0.0)
+    s.dirty = true
+    true
+}
+
+/// Take a paper down unpaid. Another goes up after the next trip.
+pub fn Sim.drop_chore(mut s: Sim, k: u64) -> bool {
+    if s.phase != .Base || s.pro.pinned(k) < 0 { return false }
+    s.pro.chores[k] = Chore { row: 0, n: 0 }
+    s.emit(.Take, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    true
+}
+
+fn sound_chores(all: [Chore]) -> bool {
+    if all.len() != 0 && all.len() != NAILS { return false }
+    let t = chore_table()
+    for c in all { if c.row.to_u64() > t.len() || c.n > (if c.row == 0 { 0 } else { t[(c.row - 1).to_u64()].n }) { return false } }
+    true
+}
+
+/// A profile written down before there were small jobs. It has been through `before_loan`.
+pub fn before_chores(text: str) -> str { if text.contains("\"chores\":") { text.clone() } else { text.replace("\"jobs\":", "\"chores\":[],\"jobs\":") } }
