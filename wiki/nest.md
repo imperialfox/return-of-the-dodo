@@ -1,7 +1,7 @@
 # The Nest
 <!-- also: base home hideout hub cellar -->
 
-Your cellar. Nothing can hurt you here, and time stands still outside.
+Your cellar, and what is left of your ship. Nothing can hurt you here, and time stands still outside.
 
 ## The stash
 <!-- also: chest storage store box keep items space -->
@@ -81,5 +81,24 @@ Four things can be improved, twice each.
 | Nest, level 1 | 200 | 5 Sacking, Rope | 112 health |
 | Nest, level 2 | 700 | 10 Sacking, 2 Aloe poultice | 124 health |
 <!-- end -->
+
+## The ship
+<!-- also: second clutch spaceship time machine wreck repair launch hull gearbox bell -->
+
+The Second Clutch brought you here from a long way in the future, and lies in the room on the right, under the hole she made. The game's story is mending her, to go back for the other dodos. For now she takes two makeshift parts, and what they need can come from your stash as well as your pockets.
+
+<!-- table: repairs -->
+| Part | From |
+|---|---|
+| Patched hull | 6 Scrap tin, 2 Rope |
+| Borrowed gearbox | 3 Mill gear, 4 Brass |
+<!-- end -->
+
+With both fitted, ring the bell. She goes back a few years and comes home once.
+
+## The hen
+<!-- also: hen egg bandage passenger rescue rescued save dodos -->
+
+A hen and her egg come home with you from the first launch, and take the spare nest. She puts a bandage in your pocket before every trip, if there is room.
 
 See also: [Items](items.md), [Errands](errands.md), [Gear](gear.md)

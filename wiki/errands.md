@@ -20,6 +20,9 @@ Madame Rale, a red rail, pins jobs to the board in the Nest. You start with two,
 | The return | Escape five times. Let them update their museum. | 1500 rupees, Portrait of you | Dead on paper |
 | A better view | Reach the Old Nesting Ground in the highlands, and come home to tell it. | 240 rupees, 40 Heavy rounds | Read the room |
 | Radio silence | Get into the Signal Station and home again. Touch everything. | 700 rupees, Company plate | A better view |
+| Some assembly required | Patch the hull of the Second Clutch with tin and rope. She is in the next room, under the hole. | 150 rupees, 2 Mill gear | Prove them wrong |
+| Borrowed, not returned | Build her a gearbox from mill gears and brass. The mill has others. | 200 rupees, Aloe poultice | Some assembly required |
+| A short hop | Launch her. Go back a few years, and bring home the hen and her egg. | 400 rupees, 2 Aloe poultice | Borrowed, not returned |
 <!-- end -->
 
 ## Worth knowing

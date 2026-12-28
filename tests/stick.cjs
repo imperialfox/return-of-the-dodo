@@ -7,7 +7,7 @@ const DEG = 180 / Math.PI, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
 
 (async () => {
-  const g = await open({ url: `http://localhost:8099/${process.env.DIST || 'dist'}/index.html?still&seed=5` }), { page } = g;
+  const g = await open({ url: `http://localhost:8099/${process.env.DIST || 'dist'}/index.html?still&brief&seed=5` }), { page } = g;
   await page.evaluate(() => { window.con = { a: [0, 0, 0, 0], b: [] }; navigator.getGamepads = () => [{ connected: true, axes: con.a, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: con.b.includes(i), value: con.b.includes(i) ? 1 : 0 })) }]; });
   /** One picture for each stick position; answers where the dodo faced on each. */
   const run = (list) => page.evaluate((list) => list.map(([lx, ly, rx, ry, ...b]) => { con.a = [lx, ly, rx, ry]; con.b = b; dodo.frame(1 / 120, false); return dodo.g.floats('probe', 9, 256).data[3]; }), list);

@@ -504,12 +504,12 @@ pub fn Sim.max_hp(s: Sim) -> f32 { 100.0 + s.pro.levels[3].to_f32() * 12.0 }
 
 // ── errands ─────────────────────────────────────────────────────────────────────────────────────
 
-pub const ERRANDS: u64 = 11
+pub const ERRANDS: u64 = 14
 /// Places in the highlands are counted from here, those on the coast from 0.
 pub const UPLAND: u32 = 16
 
 @derive(Copy, Eq)
-pub enum Task { Escape, Bring, Kill, Visit, Build }
+pub enum Task { Escape, Bring, Kill, Visit, Build, Ship }
 
 pub struct ErrandDef {
     pub name: str
@@ -542,6 +542,10 @@ pub fn errand_table() -> Vec<ErrandDef> {
         errand("The return", "Escape five times. Let them update their museum.", .Escape, 0, 5, 1500, T_PORTRAIT, 1, 7),
         errand("A better view", "Reach the Old Nesting Ground in the highlands, and come home to tell it.", .Visit, UPLAND + 0, 1, 240, A_HEAVY, 40, 4),
         errand("Radio silence", "Get into the Signal Station and home again. Touch everything.", .Visit, UPLAND + 1, 1, 700, V_PLATE, 1, 9),
+        // The ship's own three, counted by ship.blood: `what` means nothing here.
+        errand("Some assembly required", "Patch the hull of the Second Clutch with tin and rope. She is in the next room, under the hole.", .Ship, 0, 1, 150, X_GEAR, 2, 0),
+        errand("Borrowed, not returned", "Build her a gearbox from mill gears and brass. The mill has others.", .Ship, 0, 1, 200, M_POULT, 1, 11),
+        errand("A short hop", "Launch her. Go back a few years, and bring home the hen and her egg.", .Ship, 0, 1, 400, M_POULT, 2, 12),
     ]
 }
 

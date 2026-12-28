@@ -1,0 +1,63 @@
+namespace sim
+
+test "the ship is mended with what a dodo owns, wherever it is" {
+    let s = Sim.new(3)
+    assert !s.can_fix(R_HULL) && !s.fix(R_HULL) && !s.hop()
+    let _ = s.gift(item(X_TIN, 7))
+    let _ = bag_add(s.defs, mut s.pro.pack, item(X_ROPE, 2))
+    assert s.fix(R_HULL) && s.owned(X_TIN) == 1 && s.owned(X_ROPE) == 0
+    assert s.pro.fitted(R_HULL) && !s.pro.fitted(R_GEARS) && !s.fix(R_HULL) && !s.hop()
+    let _ = s.gift(item(X_GEAR, 3))
+    let _ = s.gift(item(X_BRASS, 4))
+    assert s.fix(R_GEARS) && s.pro.ready_to_hop() && !s.pro.hopped()
+    assert s.hop() && s.pro.hopped() && !s.hop()
+    // The landing costs her the gearbox, and nothing can be made twice.
+    assert s.pro.fitted(R_HULL) && !s.pro.fitted(R_GEARS) && !s.can_fix(R_GEARS)
+}
+
+test "mending counts before Madame Rale asks for it, and pays when she does" {
+    let s = Sim.new(4)
+    s.pro.errands[REPAIRS[R_HULL].errand].n = 1
+    s.pro.errands[REPAIRS[R_GEARS].errand].n = 1
+    assert s.hop() && !s.claim(11)
+    s.pro.errands[0].n = 1
+    assert s.claim(0) && s.claim(11) && s.claim(12) && s.claim(13)
+    assert s.pro.errands[13].done && s.pro.hopped()
+}
+
+test "the hen packs one bandage for each trip, and none before she lives here" {
+    let s = Sim.new(5)
+    let had = bag_count(s.pro.pack, M_BAND)
+    s.deploy(9)
+    assert bag_count(s.pro.pack, M_BAND) == had
+    s.go_home()
+    s.pro.errands[E_HOP].n = 1
+    s.deploy(9)
+    assert bag_count(s.pro.pack, M_BAND) == had + 1
+    // Full pockets leave no room, and lose nothing.
+    s.go_home()
+    for i in 0..s.pro.pack.len() { s.pro.pack[i] = item(T_VANILLA, 1) }
+    s.deploy(9)
+    assert bag_count(s.pro.pack, M_BAND) == 0 && bag_count(s.pro.pack, T_VANILLA) == s.pro.pack.len().to_u32()
+}
+
+test "the errands and the ship agree on which is which" {
+    let t = errand_table()
+    for i in 0..REPAIRS.len() { assert t[REPAIRS[i].errand].task == .Ship && REPAIR_NAMES[i].len() > 0 }
+    assert t[E_HOP].task == .Ship && t.len() == ERRANDS
+}
+
+test "there is a way to the ship, and to every other station" {
+    let w = nest()
+    let at = w.starts[0]
+    for q in w.stations { assert !w.blocked(q.x, q.z, 0.35) || q.kind == 4 || q.kind == 5; assert w.walkable(q.x, q.z) }
+    assert !w.blocked(at.x, at.z, 0.4)
+}
+
+test "a dodo from before the ship keeps everything, and may start on her at once" {
+    let s = Sim.new(6)
+    s.pro.errands[0].done = true
+    s.pro.errands.truncate(11)
+    s.pro.more_errands()
+    assert s.pro.sound() && s.pro.errands[11].open && !s.pro.errands[12].open && !s.pro.hopped()
+}

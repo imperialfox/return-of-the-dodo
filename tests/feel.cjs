@@ -7,7 +7,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
 const FAST = 1 / 120, PISTOL = 1, SMG = 2, CARB = 4, K = 0.9;
 
 (async () => {
-  const dir = process.env.DIST || 'dist', g = await open({ url: `http://localhost:8099/${dir}/index.html?still&seed=5` }), { page } = g;
+  const dir = process.env.DIST || 'dist', g = await open({ url: `http://localhost:8099/${dir}/index.html?still&brief&seed=5` }), { page } = g;
   // Always one picture at a time here, whatever RATE says.
   const step = (n = 1, dt = FAST) => page.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) dodo.frame(dt, false); }, [n, dt]);
   const save = () => page.evaluate(() => dodo.take(0)).then((t) => JSON.parse(t.slice(t.indexOf('{'))));

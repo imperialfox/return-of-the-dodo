@@ -13,7 +13,7 @@ Everything worth knowing about Return of the Dodo. The same pages are in the gam
 - [Places](places.md): Where things are, and the locked rooms
 - [The Ebony Highlands](highlands.md): The second place to go, and how to leave it
 - [Ways out](ways-out.md): Getting home, the cyclone and dying
-- [The Nest](nest.md): Trading, making and improving
+- [The Nest](nest.md): Trading, making, improving and the ship
 - [Errands](errands.md): Jobs, and what they pay
 - [Settings and saves](settings.md): Difficulty, saves, sound and the test room
 
