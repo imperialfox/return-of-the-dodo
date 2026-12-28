@@ -73,6 +73,20 @@ const cases = {
     check(lost === 0, 'a very short click always fires on a fast screen', [a, lost]);
     return g;
   },
+  async 'winding up and opening something'() {
+    const g = await begin(); await raid(g); await g.page.mouse.move(900, 300); await g.step(30);
+    const tins = async () => body(await read(g)).pro.pack.filter((q) => q.id === 36).reduce((a, q) => a + q.n, 0); const had = await tins();
+    for (const [k, back] of [['Tab', 'Tab'], ['m', 'm'], ['Escape', 'Escape']]) { await g.page.keyboard.down('g'); await g.step(30); await g.key(k, 3); await g.page.keyboard.up('g'); await g.step(30); await g.key(back, 30); }
+    const now = await tins(); check(had > 0 && now === had, 'opening the bag, map or menu puts a raised tin away instead of throwing it', [had, now]);
+    return g;
+  },
+  async 'a throw between ticks'() {
+    const g = await begin(); await raid(g); await g.page.mouse.move(900, 300); await g.step(30);
+    const tins = async () => body(await read(g)).pro.pack.filter((q) => q.id === 36).reduce((a, q) => a + q.n, 0); const had = await tins();
+    await g.step(1); await g.page.keyboard.down('g'); await g.page.keyboard.up('g'); await g.step(12, 1 / 240); await g.step(40);
+    const now = await tins(); check(now === had - 1, 'a very short tap still throws on a fast screen', [had, now]);
+    return g;
+  },
   async 'losing the graphics card'() {
     const g = await begin();
     await g.page.evaluate(() => { const x = dodo.r.gl.getExtension('WEBGL_lose_context'); window.x = x; x.loseContext(); });

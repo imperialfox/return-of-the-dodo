@@ -328,6 +328,8 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32) -> s
         if p.hit(digit(2)) { e.slot = 1 }
         if u.wheel.abs() > 0.0 { e.slot = 2 }
     }
+    // A throw tapped between two ticks keeps the spot it was meant for.
+    if w.toss { e.toss = true; e.ax = w.ax; e.az = w.az }
     p.held_over = e
     w
 }
@@ -336,6 +338,7 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32) -> s
 pub fn Pad.flush(mut p: Pad, mut w: sim.Intent) {
     let e = p.held_over
     w.fire = w.fire || e.fire
+    if e.toss && !w.toss { w.toss = true; w.ax = e.ax; w.az = e.az }
     w.dodge = e.dodge
     w.reload = e.reload
     w.act = e.act

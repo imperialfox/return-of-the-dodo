@@ -157,3 +157,22 @@ test "a swallowed ledger still pays the errand" {
     s.pro.gizzard[0] = item(Q_LEDGER, 1)
     assert s.claim(6) && s.pro.gizzard[0].id == 0 && s.pro.errands[6].done
 }
+
+test "a thrown pot never comes to rest inside something solid" {
+    let w = island()
+    let inside: u32 = 0
+    for c in w.solids {
+        if c.hx > 2.0 || c.hz > 2.0 { continue }
+        for k in 0..8u64 {
+            let a = k.to_f32() * TAU / 8.0
+            for far in [4.0f32, 7.0, 11.0] {
+                let from = p2(c.x + a.sin() * far, c.z + a.cos() * far)
+                if w.blocked(from.x, from.z, 0.36) || !w.walkable(from.x, from.z) { continue }
+                let q = lob(POWDER, from, p2(c.x, c.z), -1, 1.5)
+                for _i in 0..90u64 { let _ = w.fly(mut q, TICK) }
+                if w.blocked(q.x, q.z, 0.02) { inside += 1 }
+            }
+        }
+    }
+    assert inside == 0
+}

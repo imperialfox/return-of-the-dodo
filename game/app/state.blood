@@ -91,6 +91,8 @@ pub fn App.new(seed: u64) -> App {
 pub fn App.paused(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Title && a.sim.phase == .Raid }
 
 pub fn App.open(mut a: App, s: Screen) {
+    // Opening anything puts a raised tin away. Otherwise the control going dead reads as letting go.
+    a.sim.toss = 0.0
     a.screen = s
     a.sel = NOTHING
     a.drag = NOTHING
