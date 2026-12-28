@@ -19,9 +19,31 @@ Low cover, such as sandbags and crates, stops most shots. Stand right against it
 A dodge costs 24 wind and nothing can hurt you for the first quarter of a second. It also interrupts reloading and mending. You cannot dodge when overloaded.
 
 ## Pecking
-<!-- also: melee beak stab assassinate backstab takedown knife silent kill -->
+<!-- also: beak stab assassinate backstab takedown silent kill -->
 
 Your beak needs no rounds and makes hardly any noise. From the front it does 24 damage. Against someone who has not noticed you, who is dazed or who is running away, it does more than six times that, which is the end of any clerk, auditor, macaque or Tracker.
+
+## Melee weapons
+<!-- also: melee sword blade knife club bat oar machete cutlass swing hit close combat knockback -->
+
+A melee weapon has a place of its own, so it never costs you a gun. The Peck key swings it, whatever gun you are holding, and so does the trigger when you wear no gun at all. Anyone near enough who has not noticed you is still pecked, because the beak is quieter and does more.
+
+- A swing takes a moment to land and uses some wind. Out of wind, you swing at two thirds of the speed. A dodge calls the swing off.
+- **Ship's oar**: hits everyone in front of you and sends them flying. Across the snout, it ends a bailiff's charge.
+- **Baseball bat**: also sends back tins, jars and bottles thrown at you. Not rockets.
+- **Rum bottle**: breaks on the first hit, and the next one comes out of your pockets by itself. Break one near a fire and the rum catches.
+
+<!-- table: melee -->
+| Weapon | Damage | Swings | Reach | What it does | Weight | Price | Where |
+|---|---|---|---|---|---|---|---|
+| Machete | 36 | 2.2 a second | 1.95 m | Quick | 0.9 kg | 110 | Trader from the start; found |
+| Cutlass | 32 | 1.9 a second | 2.15 m | Catches everyone in front | 1.2 kg | 420 | Found |
+| Baseball bat | 30 | 1.6 a second | 2.05 m | Knocks back, returns throws | 1 kg | 240 | Trader after 3 escapes; found |
+| Ship's oar | 46 | 0.8 a second | 2.8 m | Slow, sends them flying | 2.8 kg | 130 | Trader after 1 escape; found |
+| Rum bottle | 58 | 1.6 a second | 1.85 m | Smashes on one hit | 0.6 kg | 18 | Trader from the start; found |
+<!-- end -->
+
+Each trip has two to four of these lying about in boxes. With friends, they hurt each other only when PvP is on.
 
 ## Health and bleeding
 <!-- also: heal hp life hurt wound blood mend cure injured dying restore recover -->

@@ -14,6 +14,7 @@ pub struct Still {
     pub focus: Focus, pub focus_i: u64, pub open: i32, pub boat: f32, pub paid: bool, pub exit: i32, pub exit_t: f32,
     pub tally: Tally, pub visited: Vec<bool>, pub doors: u32, pub last_zone: i32,
     pub pots: Vec<Pot>, pub patches: Vec<Patch>, pub pot: u32, pub toss: f32, pub toss_was: bool, pub toss_x: f32, pub toss_z: f32, pub foe_pot: f32, pub scents: Vec<Scent>,
+    pub swing: u32, pub swings: u32, pub span: f32, pub land: f32, pub shoves: Vec<Shove>,
     // May be missing, so that recordings made before it can still be read.
     pub endless: Option<bool>,
 }
@@ -25,15 +26,23 @@ pub fn Sim.still_text(s: Sim) -> str {
         focus: s.focus, focus_i: s.focus_i, open: s.open, boat: s.boat, paid: s.paid, exit: s.exit, exit_t: s.exit_t,
         tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, last_zone: s.last_zone,
         pots: s.pots.clone(), patches: s.patches.clone(), pot: s.pot, toss: s.toss, toss_was: s.toss_was, toss_x: s.toss_x, toss_z: s.toss_z, foe_pot: s.foe_pot, scents: s.scents.clone(),
+        swing: s.swing, swings: s.swings, span: s.span, land: s.land, shoves: s.shoves.clone(),
         endless: .Some(s.endless),
     })
 }
 
+/// A still taken before there was anything to swing, with a hand at rest written in.
+priv fn before_melee(text: str) -> str {
+    if text.contains("\"swings\":") { return text.clone() }
+    text.replace("\"foe_pot\":", "\"swing\":0,\"swings\":0,\"span\":0.0,\"land\":0.0,\"shoves\":[],\"foe_pot\":")
+}
+
 /// The raid a still was taken of, or nothing if the text makes no sense.
 pub fn from_still(text: str) -> Option<Sim> {
-    let got = std.json.decode<Still>(before_proofs(before_food(text))) catch { _ => return .None }
+    let got = std.json.decode<Still>(before_melee(before_proofs(before_food(text)))) catch { _ => return .None }
+    if got.pro.worn.len() == 5 { got.pro.worn.push(EMPTY) }
     // The parts a save has too are checked as one, so a damaged recording cannot do what a damaged save cannot.
-    if !is_region(got.map) && got.map != LAB || got.pot >= ITEM_COUNT || got.shots.len() > 2000 || got.pots.len() > 200 || got.patches.len() > 200 || got.scents.len().to_u32() > 1000 { return .None }
+    if !is_region(got.map) && got.map != LAB || got.pot >= ITEM_COUNT || got.shots.len() > 2000 || got.pots.len() > 200 || got.patches.len() > 200 || got.shoves.len() > 200 || got.swing != 0 && !is_melee(got.swing) || got.scents.len().to_u32() > 1000 { return .None }
     if got.open >= got.caches.len().to_i32() || got.exit >= 8 || got.focus == .Cache && got.focus_i >= got.caches.len() { return .None }
     if !fair(got) { return .None }
     let s = Sim.new(got.seed)
@@ -67,6 +76,11 @@ pub fn from_still(text: str) -> Option<Sim> {
     s.toss_was = got.toss_was
     s.toss_x = got.toss_x
     s.toss_z = got.toss_z
+    s.swing = got.swing
+    s.swings = got.swings
+    s.span = got.span
+    s.land = got.land
+    s.shoves = got.shoves.clone()
     s.foe_pot = got.foe_pot
     s.scents = got.scents.clone()
     for i in 0..s.world.doors.len() { if (got.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }

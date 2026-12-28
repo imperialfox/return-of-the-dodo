@@ -31,7 +31,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   const raid = async (pack, me) => {
     const s = await save(); s.raid[0].mobs = []; s.raid[0].caches = []; Object.assign(s.raid[0].me, { x: -20, z: 30, bleed: 0, heal: 0 }, me);
     s.pro.pack = s.pro.pack.map((_, i) => ({ id: pack[i]?.[0] || 0, n: pack[i]?.[1] || 0, cond: 1, load: 0, round: 0, fit: 0 })); s.pro.remains = [];
-    const body = JSON.stringify(s); const ok = await give(`DODO 7 ${sum(body)} ${body}`); await step(5); if (pad) await press(0); if ((await controls()).c[900]) await hit(900); await play(); await step(10); return ok;
+    const body = JSON.stringify(s); const ok = await give(`${/^DODO \d+/.exec(await text())[0]} ${sum(body)} ${body}`); await step(5); if (pad) await press(0); if ((await controls()).c[900]) await hit(900); await play(); await step(10); return ok;
   };
   const now = async () => { const s = await save(); return { me: s.raid[0].me, n: (id) => s.pro.pack.filter((q) => q.id === id).reduce((a, q) => a + q.n, 0) }; };
 

@@ -101,6 +101,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     s.me.ads = clampf(s.me.ads + (if steady { dt * 5.0 * (if armed { fitted(gun).handling } else { 1.0 }) } else { -dt * 7.0 }), 0.0, 1.0)
 
     s.toss_tick(want, dt)
+    s.swing_tick(dt)
     s.weapon_tick(want, dt)
     s.mend_tick(want, dt)
 }
@@ -138,11 +139,11 @@ pub fn Sim.weapon_tick(mut s: Sim, want: Intent, dt: f32) {
     let it = s.pro.worn[i]
     let free = s.me.dodge <= 0.0 && s.me.heal <= 0.0 && s.toss <= 0.0 && s.phase == .Raid
 
-    if want.peck && s.me.peck <= 0.0 && s.me.dodge <= 0.0 && s.phase == .Raid { s.peck() }
+    if want.peck && s.me.peck <= 0.0 && s.me.dodge <= 0.0 && s.phase == .Raid { s.strike() }
 
     if !is_gun(it.id) {
-        // With nothing in hand the trigger is the beak.
-        if want.fire && free && s.me.peck <= 0.0 { s.peck() }
+        // With no gun the trigger does what the close-quarters button does.
+        if want.fire && free && s.me.peck <= 0.0 { s.strike() }
         s.me.latch = want.fire
         return
     }
@@ -306,19 +307,14 @@ pub fn Sim.swap_round(mut s: Sim, i: u64) {
 /// The oldest weapon on the island. Unseen, it is also the best.
 pub fn Sim.peck(mut s: Sim) {
     s.me.peck = 0.5
+    s.swing = 0
+    s.land = 0.0
     s.me.reload = 0.0
     s.me.burst = 0
     s.me.wind = maxf(s.me.wind - 6.0, 0.0)
     s.emit(.Peck, s.me.x, s.me.z, 0.0, 0.0)
-    let best: f32 = 1.75
-    let who: i64 = -1
-    for i in 0..s.mobs.len() {
-        if s.mobs[i].mood == .Dead { continue }
-        let dx = s.mobs[i].x - s.me.x
-        let dz = s.mobs[i].z - s.me.z
-        let d = (dx * dx + dz * dz).sqrt() - breed(s.mobs[i].kind).r * 0.5
-        if d < best && wrap_pi(yaw_of(dx, dz) - s.me.yaw).abs() < 0.95 && s.world.sees(s.me.x, s.me.z, s.mobs[i].x, s.mobs[i].z) { best = d; who = i.to_i64() }
-    }
+    let who = s.in_beak()
+    let best: f32 = if who < 0 { 1.75 } else { dist(s.me.x, s.me.z, s.mobs[who.to_u64()].x, s.mobs[who.to_u64()].z) - breed(s.mobs[who.to_u64()].kind).r * 0.5 }
     let friend: i64 = -1
     for i in 0..(if s.pvp { s.seats.len() } else { 0u64 }) {
         if i == s.at || !s.up(i) { continue }
@@ -335,7 +331,7 @@ pub fn Sim.peck(mut s: Sim) {
     }
     if who < 0 { return }
     let i = who.to_u64()
-    let unseen = s.mobs[i].mood == .Idle || s.mobs[i].mood == .Wary || s.mobs[i].mood == .Dazed || s.mobs[i].mood == .Flee || s.mobs[i].mood == .Investigate && !s.mobs[i].sees
+    let unseen = s.unaware(i)
     s.emit(.PeckHit, s.mobs[i].x, s.mobs[i].z, if unseen { 1.0 } else { 0.0 }, 0.0)
     s.hit_mob(i, if unseen { 90.0 } else { 24.0 }, 3, unseen, s.me.yaw.sin(), s.me.yaw.cos())
     if s.mobs[i].mood == .Dead { s.prove(P_PECK) }

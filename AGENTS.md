@@ -29,6 +29,8 @@
 | Recorded or home-made music | `node tests/music.cjs` |
 | Gun parts and old saves in a browser | `node tests/parts.cjs mouse`, `touch`, `pad` |
 | Proof of life in a browser | `node tests/proofs.cjs mouse`, `touch`, `pad` |
+| The hotbar in a browser | `node tests/bar.cjs mouse`, `touch`, `pad` |
+| Melee weapons in a browser | `node tests/melee.cjs mouse`, `touch`, `pad` |
 | Food and drink in a browser | `node tests/food.cjs mouse`, `touch`, `pad` |
 | Locked rooms in a browser | `node tests/doors.cjs mouse`, `touch`, `pad` |
 | The Chief Bailiff in a browser | `node tests/chief.cjs mouse`, `touch`, `pad` |
