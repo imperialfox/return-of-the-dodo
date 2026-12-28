@@ -31,12 +31,30 @@ test "armour that is worn through loses to a sound piece of a lower class" {
 test "rounds light up for their gun, and guns for their rounds, but never their own kind" {
     let p = Peek.new()
     p.light(sim.G_CARB)
-    p.turn()
+    p.turn(0.016)
     assert p.goes(sim.A_HEAVY) && p.goes(sim.A_HEAVY_AP)
     assert !p.goes(sim.A_LIGHT) && !p.goes(sim.G_BOLT) && !p.goes(sim.M_BAND)
     p.light(sim.A_SHELL)
-    p.turn()
+    p.turn(0.016)
     assert p.goes(sim.G_SHOT) && !p.goes(sim.A_SHELL)
-    p.turn()
+    p.turn(0.016)
     assert !p.goes(sim.G_SHOT)
+}
+
+test "a card waits for the mouse to rest, and outlasts the gap between two squares" {
+    let p = Peek.new()
+    for _i in 0..4 { p.it = sim.item(sim.M_BAND, 1); p.turn(0.016) }
+    assert p.rest < REST
+    for _i in 0..20 { p.it = sim.item(sim.M_BAND, 1); p.turn(0.016) }
+    assert p.rest >= REST
+    for _i in 0..3 { p.turn(0.016) }
+    assert p.rest >= REST
+    for _i in 0..30 { p.turn(0.016) }
+    assert p.rest == 0.0
+}
+
+test "a long list of names stops at three and says how many are left" {
+    assert few([]) == ""
+    assert few(["a", "b", "c", "d"]) == "a, b, c, d"
+    assert few(["a", "b", "c", "d", "e"]) == "a, b, c and 2 more"
 }

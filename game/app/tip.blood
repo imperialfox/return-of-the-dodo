@@ -1,0 +1,179 @@
+/// The card beside whatever the mouse rests on: what it is, what it does, how it compares, and who wants it.
+namespace app
+
+/// How long the mouse rests on a thing before its card comes up, so that crossing the pockets does not set them flashing.
+pub const REST: f32 = 0.12
+/// It is remembered a little longer, so that the next square answers at once.
+pub const LINGER: f32 = 0.30
+
+/// One line of the card. With nothing in `right` it is words, which wrap; otherwise a name and its figure.
+pub struct Tip { pub left: str, pub right: str, pub by: str, pub good: i32, pub ink: u32 }
+
+priv fn words(s: str, ink: u32) -> Tip { Tip { left: s.clone(), right: "", by: "", good: 0, ink } }
+priv fn figure(what: str, much: str, ink: u32) -> Tip { Tip { left: what.clone(), right: much.clone(), by: "", good: 0, ink } }
+
+/// What sort of thing it is, for whoever has never seen one.
+pub fn App.sort_of(a: App, id: u32) -> str {
+    match a.sim.defs[id.to_u64()].kind {
+        .Gun => "Gun",
+        .Ammo => "Rounds",
+        .Med => "Medicine",
+        .Vest => "Body armour",
+        .Helm => "Head armour",
+        .Pack => "Bag",
+        .Part => "Material for the workbench",
+        .Trade => "Treasure, to sell",
+        .Cash => "Money",
+        .Quest => "Evidence",
+        .Pot => "To throw",
+        .Fit => "Part for a gun",
+        .Key => "Key",
+        .Food => if a.sim.is_drink(id) { "Drink" } else { "Food" },
+        .Melee => "For close quarters",
+        .Case => "For the stash",
+        _ => ""
+    }
+}
+
+/// The first few names of a list, and how many more there are.
+pub fn few(list: [str]) -> str {
+    let s = ""
+    let n = list.len()
+    for i in 0..n {
+        if i == 3 && n > 4 { return "$s and ${n - 3} more" }
+        s = if i == 0 { list[i].clone() } else { "$s, ${list[i]}" }
+    }
+    s
+}
+
+/// What the workbench turns it into, or "".
+pub fn App.makes(a: App, id: u32) -> str {
+    let out: Vec<str> = []
+    for r in sim.RECIPES { if r.a == id || r.b == id || r.c == id { out.push(a.sim.defs[r.out.to_u64()].name.clone()) } }
+    few(out)
+}
+
+/// Everything the card says under its name, the joke left out.
+pub fn App.tips(a: App, it: sim.Item, mine: sim.Item) -> Vec<Tip> {
+    let out: Vec<Tip> = []
+    let id = it.id
+    let d = id.to_u64()
+    let kind = a.sim.defs[d].kind
+    let (p, q) = (a.sim.defs[d].a, a.sim.defs[d].b)
+    let worn = sim.worn_slot(kind) >= 0
+    if worn {
+        // Set against itself, it has its figures and no differences.
+        for r in measure(a.sim.defs, it, if mine.id != 0 { mine } else { it }) { out.push(Tip { left: r.what.clone(), right: r.now.clone(), by: r.by.clone(), good: r.good, ink: CREAM }) }
+    }
+    match kind {
+        .Gun => {
+            let g = sim.fitted(it)
+            out.push(figure("Loaded", "${it.load} of ${g.mag}", if it.load == 0 { 0xffb09e } else { CREAM }))
+            let spare = 0u32
+            for k in 1..sim.ITEM_COUNT { if a.sim.defs[k.to_u64()].kind == .Ammo && a.sim.defs[k.to_u64()].a == g.cal { spare += a.sim.owned(k) } }
+            out.push(figure("${a.sim.defs[sim.plain_round(g.cal).to_u64()].name} you have", "$spare", if spare == 0 { 0xffb09e } else { CREAM }))
+            if it.load > 0 && it.round != sim.plain_round(g.cal) && it.round != 0 { out.push(words("Loaded with ${a.sim.defs[it.round.to_u64()].name.lower()}", CREAM)) }
+            if it.fit != 0 {
+                let on: Vec<str> = []
+                for k in 0..3u32 { if it.part(k) != 0 { on.push(a.sim.defs[it.part(k).to_u64()].name.clone()) } }
+                out.push(words("Fitted: ${few(on)}", CREAM))
+            }
+        }
+        .Ammo => {
+            out.push(figure("Goes through", "class $q armour", CREAM))
+            let fits: Vec<str> = []
+            for k in 1..sim.ITEM_COUNT { if sim.is_gun(k) && sim.gun_of(k).cal == p { fits.push(a.sim.defs[k.to_u64()].name.clone()) } }
+            out.push(words("Fits: ${few(fits)}", CREAM))
+        }
+        .Med => {
+            out.push(figure("Heals", "$p", CREAM))
+            if q > 0 { out.push(words("Stops bleeding", CREAM)) }
+            if id == sim.M_RUM { out.push(words("Fills your wind", CREAM)) }
+        }
+        .Food => {
+            if p > 0 { out.push(figure("Health", "$p over ${(p.to_f32() / sim.MEAL_RATE).to_u32()} s", CREAM)) }
+            if q > 0 { out.push(figure("Easy wind for", "$q s", CREAM)) }
+        }
+        .Pot => out.push(words(POT_BLURBS[p.to_u64()], CREAM))
+        .Fit => out.push(words(FIT_BLURBS[(id - sim.K_COB).to_u64()], CREAM))
+        .Key => out.push(words("Opens the ${sim.DOOR_NAMES[p.to_u64()]} once", CREAM))
+        .Case => out.push(words("${CASE_BLURBS[p.to_u64()]} pile ${sim.DEEPER} times deeper in your stash", CREAM))
+        _ => {}
+    }
+    if !worn && kind != .Cash { out.push(figure("Weight", "${tenth(sim.bag_weight(a.sim.defs, [it]))} kg", CREAM)) }
+    let all = a.sim.owned(id)
+    if all > it.n && kind != .Cash { out.push(figure("You have in all", "$all", CREAM)) }
+    let why = a.wanted(id)
+    if why.len() > 0 { out.push(words(why, LEAF)) }
+    let made = a.makes(id)
+    if made.len() > 0 { out.push(words("Makes: $made", CREAM)) }
+    if kind == .Quest { out.push(words("Nobody buys it.", CREAM)) }
+    else if kind != .Cash {
+        out.push(figure("Sells for", "${a.sim.bid(it)}", GOLD))
+        if a.sim.is_short(id) { out.push(words("The trader is short of it and pays more until your next trip.", LEAF)) }
+    }
+    if a.keeps(id) { out.push(words("You are keeping these.", GOLD)) }
+    move out
+}
+
+/// The card itself, over everything else.
+pub fn App.tip_card(mut a: App) {
+    let it = a.peek.it
+    if it.id == 0 || a.ui.dev == .Mouse && a.peek.rest < REST { return }
+    let mine = a.peek.mine
+    let d = it.id.to_u64()
+    let small = a.ui.small
+    // Goods on sale are described along the bottom already, where the screen has room for that.
+    if a.screen == .Trade && a.tab != 1 && !small && mine.id == 0 { return }
+    let size: f32 = if small { 13.0 } else { 16.0 }
+    let step = grown(size, a.ui.big) * 1.36
+    let pad: f32 = if small { 10.0 } else { 14.0 }
+    let w: f32 = if small { 226.0 } else { 288.0 }
+    let room = w - pad * 2.0
+    let list = a.tips(it, mine)
+    let name = if it.n > 1 { "${a.sim.defs[d].name} x${it.n}" } else { a.sim.defs[d].name.clone() }
+    let note = a.sim.defs[d].note.clone()
+    let sort = a.sort_of(it.id)
+    let title = size + 4.0
+    // Its height first, so that the pane can be put behind it. The joke is the first thing to go where there is no room.
+    let h = pad * 2.0 + step * 2.3 + 6.0
+    if mine.id != 0 { h += step * 2.0 }
+    for t in list { h += if t.right.len() > 0 { step } else { a.ui.para_tall(BODY, size, room, t.left) + 2.0 } }
+    let joke = a.ui.para_tall(BODY, size - 1.0, room, note) + 6.0
+    let most = a.ui.h - a.ui.t - a.ui.b - 12.0
+    let told = h + joke <= most
+    if told { h += joke }
+    let b = a.peek.at
+    // Beside its panel, on the left or else the right, and beside the square itself where neither has the room.
+    let s = a.peek.by
+    let (from, to) = (a.ui.l + 6.0, a.ui.w - a.ui.r - 6.0 - w)
+    let x = if s.x - w - 8.0 >= from { s.x - w - 8.0 } else if s.x + s.w + 8.0 <= to { s.x + s.w + 8.0 } else if b.x - w - 10.0 >= from { b.x - w - 10.0 } else { b.x + b.w + 10.0 }
+    let y = sim.clampf(b.y + b.h * 0.5 - h * 0.5, a.ui.t + 6.0, sim.maxf(a.ui.h - a.ui.b - h - 6.0, a.ui.t + 6.0))
+    a.ui.pane(rect(x, y, w, h), 0.92)
+    let left = x + pad
+    let right = x + w - pad
+    let at = y + pad
+    a.ui.text(HEAD, a.ui.snug(HEAD, title, name, room), left, at + step * 0.6, name, ink_of(a.sim.defs[d].rarity), 1.0, .Left)
+    at += step * 1.3
+    a.ui.text(BODY, size - 1.0, left, at + step * 0.4, sort, DIM, 1.0, .Left)
+    at += step
+    if told { at += a.ui.para(BODY, size - 1.0, left, at, room, note, CREAM, 0.85) + 6.0 }
+    if mine.id != 0 {
+        let (word, ink) = says(verdict(it, measure(a.sim.defs, it, mine)))
+        a.ui.text(HEAD, size, left, at + step * 0.5, word, ink, 1.0, .Left)
+        let yours = "your ${a.sim.defs[mine.id.to_u64()].name}"
+        a.ui.text(HEAD, a.ui.snug(HEAD, size, yours, room), left, at + step * 1.5, yours, ink, 1.0, .Left)
+        at += step * 2.0
+    }
+    at += 6.0
+    // Differences have a column of their own, and only when there is something to differ from.
+    let col: f32 = if mine.id == 0 { 0.0 } else if small { 38.0 } else { 48.0 }
+    for t in list {
+        if t.right.len() == 0 { at += a.ui.para(BODY, size, left, at, room, t.left, t.ink, 1.0) + 2.0; continue }
+        let mid = at + step * 0.5
+        a.ui.text(BODY, size, right - col, mid, t.right, t.ink, 1.0, .Right)
+        a.ui.text(BODY, a.ui.snug(BODY, size, t.left, room - col - a.ui.width(BODY, size, t.right) - 8.0), left, mid, t.left, CREAM, 0.85, .Left)
+        if t.by.len() > 0 { a.ui.text(HEAD, size - 1.0, right, mid, t.by, if t.good > 0 { LEAF } else if t.good < 0 { 0xffb09e } else { CREAM }, 1.0, .Right) }
+        at += step
+    }
+}
