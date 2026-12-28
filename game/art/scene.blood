@@ -35,6 +35,9 @@ pub struct Case { pub x: f32, pub y: f32, pub z: f32, pub vx: f32, pub vy: f32, 
 
 pub struct Scene {
     pub stills: Vec<Still>
+    /// How each of them leans, and who is pushing: see part.blood.
+    pub leans: Vec<Lean>
+    pub wading: Vec<Wader>
     pub lamps: Vec<Lamp>
     /// Which map the stills belong to; 9 is none.
     pub map: u32
@@ -117,7 +120,7 @@ pub const RAYS: u64 = 256
 
 pub fn Scene.new() -> Scene {
     Scene {
-        stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
+        stills: [], leans: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
         aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, turned: 0.0, pace: 0.0, calm: false,
         rng: sim.Rng.new(77), bits: [], cases: [], cast_i: 0, rocks: [], struck: 0, stains: [], stained: 0, flashes: [],
         inst: [], runs: [], dust: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
@@ -193,6 +196,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     if w.outdoors() { c.meadow(w, mut bins) }
     c.stills.clear()
     for b in bins { for q in b { c.stills.push(q) } }
+    c.leans = Vec.filled<Lean>(c.stills.len(), UPRIGHT)
 }
 
 /// Grass, flowers and reeds, and trees on the unreachable heights.
@@ -505,10 +509,8 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         c.draw(M_DOOR, M.at(d.x - 1.0, y, d.z).yaw(a), k, true)
         c.draw(M_DOOR, M.at(d.x + 1.0, y, d.z).yaw(sim.PI - a), k, true)
     }
-    for i in 0..c.stills.len() {
-        let q = c.stills[i]
-        if c.visible(q.x, q.z, q.reach) { c.draw(q.mesh, q.m, q.look, q.mesh != M_GRASS && q.mesh != M_BLOOM) }
-    }
+    c.waders(mut s, alpha, px, pz)
+    c.standing(dt)
 
     c.loot(s)
     if s.world.map == 1 { c.residents(s) }

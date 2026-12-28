@@ -1,0 +1,126 @@
+/// Plants make way for whoever walks through them, and swing upright again behind.
+/// Pictures only: what the cane hides, and from whom, is `World.in_cane`, which knows nothing of this.
+namespace art
+
+/// Somebody big enough to push plants aside.
+@derive(Copy)
+pub struct Wader { pub x: f32, pub z: f32, pub vx: f32, pub vz: f32 }
+
+/// How far a plant leans east and south, and how fast that is changing. 1 would lay it flat.
+@derive(Copy)
+pub struct Lean { pub x: f32, pub z: f32, pub vx: f32, pub vz: f32 }
+
+pub const UPRIGHT: Lean = Lean { x: 0.0, z: 0.0, vx: 0.0, vz: 0.0 }
+
+/// How one kind of plant gives way.
+@derive(Copy)
+pub struct Give {
+    /// Metres from the root at which it feels somebody. 0 never does.
+    pub reach: f32
+    /// The furthest it leans.
+    pub most: f32
+    /// Stiffness, and how soon it stops swinging once let go.
+    pub stiff: f32, pub calm: f32
+}
+
+/// Anything not named here stands firm. A new kind of soft plant needs only its line.
+pub fn give(mesh: u32) -> Give {
+    if mesh == 8 { Give { reach: 1.75, most: 0.86, stiff: 15.0, calm: 2.2 } } // cane
+    else if mesh == M_GRASS || mesh == M_BLOOM { Give { reach: 0.85, most: 0.85, stiff: 34.0, calm: 3.6 } }
+    else if mesh == M_REED { Give { reach: 1.00, most: 0.80, stiff: 28.0, calm: 3.0 } }
+    else if mesh == 5 { Give { reach: 1.10, most: 0.60, stiff: 40.0, calm: 3.6 } } // fern
+    else if mesh == 4 { Give { reach: 1.15, most: 0.36, stiff: 60.0, calm: 5.0 } } // bush
+    else { Give { reach: 0.0, most: 0.0, stiff: 0.0, calm: 0.0 } }
+}
+
+/// Which way a plant with its root at `x, z` is pushed, and how hard, 0 to 1. `seed` settles which side it falls when somebody walks straight at it.
+pub fn part_way(who: Vec<Wader>, x: f32, z: f32, reach: f32, seed: f32) -> (f32, f32) {
+    let gx: f32 = 0.0
+    let gz: f32 = 0.0
+    for w in who {
+        let dx = x - w.x
+        let dz = z - w.z
+        if dx.abs() >= reach || dz.abs() >= reach { continue }
+        let d = (dx * dx + dz * dz).sqrt()
+        if d >= reach { continue }
+        let v = (w.vx * w.vx + w.vz * w.vz).sqrt()
+        // Standing still, it leans straight away from you. Walking, it goes to the side it is on, and a little forwards.
+        let (ax, az): (f32, f32) = if d > 0.05 { (dx / d, dz / d) } else { ((seed * sim.TAU).cos(), (seed * sim.TAU).sin()) }
+        if v > 0.05 {
+            let (ux, uz) = (w.vx / v, w.vz / v)
+            let across = dz * ux - dx * uz
+            let side: f32 = if across.abs() > 0.12 { across.signum() } else if seed < 0.5 { -1.0 } else { 1.0 }
+            let k = sim.sat(v / 2.0) * 0.85
+            ax = sim.mix(ax, 0.0 - uz * side + ux * 0.35, k)
+            az = sim.mix(az, ux * side + uz * 0.35, k)
+        }
+        let l = sim.maxf((ax * ax + az * az).sqrt(), 0.001)
+        let hard = 1.0 - sim.smooth(reach * 0.35, reach, d)
+        gx += ax / l * hard
+        gz += az / l * hard
+    }
+    let l = (gx * gx + gz * gz).sqrt()
+    if l > 1.0 { (gx / l, gz / l) } else { (gx, gz) }
+}
+
+/// Move a plant on by `dt`. Held, it follows at once and does not swing; let go, it swings.
+pub fn Lean.step(mut q: Lean, g: Give, gx: f32, gz: f32, dt: f32) {
+    let held = sim.sat((gx * gx + gz * gz).sqrt() * 2.5)
+    let k = sim.mix(g.stiff, 300.0, held)
+    let c = sim.mix(g.calm, 26.0, held)
+    let x = spring((q.x, q.vx), gx * g.most, k, c, dt)
+    let z = spring((q.z, q.vz), gz * g.most, k, c, dt)
+    q.x = x.0
+    q.vx = x.1
+    q.z = z.0
+    q.vz = z.1
+    if held == 0.0 && q.x.abs() + q.z.abs() < 0.002 && q.vx.abs() + q.vz.abs() < 0.02 { q.x = 0.0; q.z = 0.0; q.vx = 0.0; q.vz = 0.0 }
+}
+
+pub fn Lean.still(q: Lean) -> bool { q.x == 0.0 && q.z == 0.0 && q.vx == 0.0 && q.vz == 0.0 }
+
+/// Tip a standing plant over by its lean: the root stays put and the top comes down as it goes out.
+pub fn M.lean(m: M, q: Lean) -> M {
+    let l = sim.minf(q.x * q.x + q.z * q.z, 0.9)
+    M { bx: m.bx + q.x * m.by, bz: m.bz + q.z * m.by, by: m.by * (1.0 - l).sqrt(), ..m }
+}
+
+/// Everyone in the picture who parts plants. Nobody the player cannot see: moving cane must not give them away.
+pub fn Scene.waders(mut c: Scene, mut s: sim.Sim, alpha: f32, px: f32, pz: f32) {
+    c.wading.clear()
+    if !s.world.outdoors() { return }
+    c.wading.push(Wader { x: px, z: pz, vx: s.me.vx, vz: s.me.vz })
+    for i in 0..s.seats.len() {
+        if i == s.home || s.phase_of(i) == .Won { continue }
+        s.sit(i)
+        c.wading.push(Wader { x: sim.mix(s.me.px, s.me.x, alpha), z: sim.mix(s.me.pz, s.me.z, alpha), vx: s.me.vx, vz: s.me.vz })
+    }
+    if s.seats.len() > 0 { s.sit(s.home) }
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].shown < 0.5 { continue }
+        let x = sim.mix(s.mobs[i].px, s.mobs[i].x, alpha)
+        let z = sim.mix(s.mobs[i].pz, s.mobs[i].z, alpha)
+        if c.visible(x, z, 2.0) { c.wading.push(Wader { x, z, vx: (s.mobs[i].x - s.mobs[i].px) / sim.TICK, vz: (s.mobs[i].z - s.mobs[i].pz) / sim.TICK }) }
+    }
+}
+
+/// Draw what stands on the map, each soft plant leaning as it must.
+pub fn Scene.standing(mut c: Scene, dt: f32) {
+    for i in 0..c.stills.len() {
+        let q = c.stills[i]
+        let seen = c.visible(q.x, q.z, q.reach)
+        let lean = c.leans[i]
+        // Out of the picture, only what is still swinging needs a thought.
+        if !seen && lean.still() { continue }
+        let g = give(q.mesh)
+        if g.reach > 0.0 {
+            let (gx, gz) = part_way(c.wading, q.x, q.z, g.reach, q.look.seed)
+            if gx != 0.0 || gz != 0.0 || !lean.still() {
+                lean.step(g, gx, gz, dt)
+                c.leans[i] = lean
+                q.m = q.m.lean(lean)
+            }
+        }
+        if seen { c.draw(q.mesh, q.m, q.look, q.mesh != M_GRASS && q.mesh != M_BLOOM) }
+    }
+}
