@@ -12,13 +12,37 @@ What changed, why, what else was considered, and who decided. For how the game w
 - Times are UTC.
 
 ## Where it stands
-*As of 2026-12-28, after PR 3.*
+*As of 2026-12-28, after PR 7.*
 
 - **Phase 0, research and validation:** complete, apart from what is listed as untested in [TEST_PLAN.md](TEST_PLAN.md).
 - **Phase 1, playable foundation:** every feature exists and passes scripted tests in Chromium. Not signed off (D11).
-- **Phase 2, combat depth:** under way. The boss, boat exit and cyclone now play through in a browser. Throwables come next, then weapon attachments (D15).
+- **Phase 2, combat depth:** under way. The boss, boat exit and cyclone play through in a browser, and things to throw are in (D20). Weapon attachments are next (D15).
 
 ## Changes
+
+### 2026-12-28 · [PR 7](https://github.com/imperialfox/return-of-the-dodo/pull/7) · Things to throw
+Merged 12:08. Commits `c5f5a2b`, `dd9ab8f`.
+- **What.** A powder tin, a chilli jar and burning rum, to find, buy or make, on all three devices. Clerks and the Factor throw tins back. The phone workbench has three columns, because the new recipes made its rows too small for a thumb. On a controller, mending moved from RB to D-pad left (D21).
+- **Why.** Enemies behind cover had no answer but guns or a peck. See D20.
+- **Checked.** 48 rule tests, and every browser suite after merging PRs 5 and 6. Not checked: an enemy throw seen in a browser, the new sounds by ear, an iPhone, a real controller.
+- **Also.** Browser tests moved from island seed 7 to 5. The new loot changes what a seed makes, and on 7 a boar now stood where the tests leave the dodo.
+
+### 2026-12-28 · [PR 6](https://github.com/imperialfox/return-of-the-dodo/pull/6) · First bug hunt, 16 faults
+Merged 12:04. Commits `a7312ee`, `92ba393`, `0e53f4b`, `32d6a31`.
+- **What.** Among them: a raid that ran on behind the title screen, quick clicks that did nothing, pecks and bites through walls, goods destroyed by swapping bags or splitting stacks, and saving that could stop for good. The pull request gives the cause of each and why it was fixed that way; [BUG_TRACKER.md](BUG_TRACKER.md) keeps the list.
+- **Why.** Ivan asked for continuous bug fixing (D14). Each fault was reproduced by a failing test before it was fixed.
+- **A rule changed.** The trader refuses the dodo's last gun while it is poor (D22).
+- **Checked.** 38 rule tests, all browser suites, and a new test that sends random input. Browser tests now use a fixed island, because two of them had each failed once on a random one. Not checked: Safari or an iPhone. The lost storage connection was simulated.
+
+### 2026-12-28 · [PR 5](https://github.com/imperialfox/return-of-the-dodo/pull/5) · First design consistency round
+Merged 12:01. Commit `908db2b`.
+- **What.** Health shows while searching, in the pockets and on the map (D19). Refusals such as full pockets can be seen while searching. Messages wait while the help page is open. Small controls answer to a thumb-sized area on touch. One name for each thing, and Belle Misère has its accent.
+- **Why.** Ivan asked for the game to be checked against its design (D14). The pull request names the part of the brief, dossier or design documents behind each change.
+- **Left different on purpose.** The display face has only French and Creole accents, because its glyph sheet has no room for more. With eight or nine errands listed, rows on a phone are still shorter than a thumb.
+- **Checked.** 28 simulation tests, full trips on three devices, and a new test of every phone panel. Not on a real iPhone.
+
+### 2026-12-28 · [PR 4](https://github.com/imperialfox/return-of-the-dodo/pull/4) · This log
+Merged 12:00. Commit `5a9ee23`. Turned a short progress note into this history (D18). Documents only.
 
 ### 2026-12-28 · [PR 3](https://github.com/imperialfox/return-of-the-dodo/pull/3) · Smooth edges, always on
 Merged 11:56. Commit `691584c`.
@@ -76,6 +100,9 @@ The boss, boat exit and cyclone had not run in a browser, and the coverage matri
 **D18. This log is the only history, and one thread writes it.** 2026-12-28 11:57, asked for by Ivan; the form was Claude's.
 Ivan wanted the whole process traceable, including the thinking behind it. The brief already called for this file, so it was extended. *Ruled out:* a separate changelog or decision file, which would compete with it. One writer avoids conflicts between threads that all commit at once.
 
+**D23. Changelog updates merge themselves.** 2026-12-28 12:08, Ivan.
+D13 named only the build and bug threads. PR 4 was merged once on Claude's own call, because it changed only documents and was easy to undo, and Ivan was then asked about later ones. *Also offered:* asking each time; Ivan merging them.
+
 ### How it is built
 
 **D1. All game logic is in Blood; JavaScript only reaches the browser.** 2026-12-28. The language is Ivan's requirement; the exact boundary was Claude's.
@@ -113,8 +140,22 @@ Loss has to matter, as the brief asks, without a death spiral. The safe slot sta
 **D17. A look and feel pass after comparing with three reference screenshots.** 2026-12-28 11:40, Claude.
 Most of the dossier's pictures could not be opened. The three that could showed gunfire readable at a glance, calmer ground, numbers on hits and a storm that changes the whole palette. The art direction changed with it: the cyclone was going to drain colour and now turns the island violet. The pictures were used for comparison only.
 
+**D19. Health is never hidden while a raid is running.** 2026-12-28, Claude.
+Pockets, searching and the map do not stop time, but they covered the health bar. The dossier asks for stakes to be legible, so any panel that leaves time running now carries health in its heading. It is a standing rule in [ART_DIRECTION.md](ART_DIRECTION.md).
+
+**D20. Three things to throw, each with one job, and the Company throws too.** 2026-12-28, Claude.
+Powder clears a group, chilli breaks sight, burning rum closes a doorway. The thrower can be hurt by their own powder. *Ruled out:* making it safe, because it would then be the answer to everything. Enemies aim at where they last saw the dodo and never at where it is, which keeps the rule that they only know what they saw or heard. Their fuse is longer, with a red ring and a shout, so it can be escaped, and clerks do not throw on Gentle.
+
+**D21. On a controller, throwing takes RB and mending moves to D-pad left.** 2026-12-28, Claude.
+Throwing needs a button that can be held while the right stick aims. D-pad left and right only picked a gun, which Y already does.
+
+**D22. The trader will not buy the dodo's last gun while it has under 180 rupees.** 2026-12-28, Claude.
+The free pistol of D7 could be sold back to him for ever. *Ruled out:* counting the gifts in the profile, because that changes the save format.
+
 ## Open questions
 - **How does it run on an iPhone?** The main mobile target, and never tried. No graphics speed has been measured on real hardware either ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
 - **Is it too hard?** Scripted bots win about 2 raids in 12, which says little about people. Ivan has been asked and has not said yet.
 - **What does it sound like?** Nobody has reported on it.
+- **Can enemy throws be escaped by a person?** They pass rule tests, but nobody has recorded seeing one in a browser.
+- **Can the dodo's gun be seen from play distance?** [ART_DIRECTION.md](ART_DIRECTION.md) still lists it as hard to see.
 - **When does the second region come?** Planned for later. No date or design is recorded.
