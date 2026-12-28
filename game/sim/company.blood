@@ -47,8 +47,10 @@ pub fn new_guest(seat: u64) -> Guest { Guest { seat, me: new_player(p2(0.0, 0.0)
 pub fn Sim.looks(s: Sim) -> Vec<i32> {
     let ship: i32 = 0
     if s.pro.fitted(R_HULL) { ship += 1 }
-    if s.pro.fitted(R_GEARS) { ship += 2 }
+    if s.pro.fitted(R_GEARS) || s.pro.fitted(R_GEARS2) { ship += 2 }
     if s.pro.hopped() { ship += 4 }
+    if s.pro.fitted(R_PEND) { ship += 8 }
+    if s.pro.been_far() { ship += 16 }
     [(s.me.x * 100.0).round().to_i32(), (s.me.z * 100.0).round().to_i32(), (wrap_pi(s.me.yaw) * 100.0).round().to_i32(), if s.me.sneak { 1 } else { 0 }, s.held().id.to_i32(), s.pro.worn[2].id.to_i32(), s.pro.worn[3].id.to_i32(), s.pro.worn[4].id.to_i32(), ship]
 }
 

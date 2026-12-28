@@ -20,5 +20,7 @@ Version 7, the same day, keeps a list of proofs: `proofs` in the profile, one bi
 
 Version 8, the same day, gave the dodo a sixth place to wear things, for a melee weapon. It is the last in `worn`, so the first five keep their numbers; older dodos have it empty. Added wherever the list is five long, in saves and recordings alike.
 
+Version 12, the same day, added the second launch's two errands and an item, the Pendulum, and no field. The last errand counts to two: one for the gearbox, two for the launch. Version 11 is Lost property: `aside` and `lent` in the profile (`before_loan`). `tests/data/save_v10_*` are from the build before it.
+
 ## Limits
 The checksum catches damage and casual edits, not a determined cheat. Browsers may clear storage for sites that are not visited; Safari does so after a while. If saving fails, the player is told once.

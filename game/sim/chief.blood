@@ -95,11 +95,12 @@ pub fn Sim.whistle(mut s: Sim, i: u64) {
 
 pub const CHIEF_AT: P2 = P2 { x: -13.0, z: -33.0 }
 
-/// He is on duty most days. His own dice, so he changes nothing else about a seed.
+/// He is on duty most days, and every day while somebody here is after the Pendulum. His own dice, so he changes nothing else about a seed.
 pub fn Sim.post_chief(mut s: Sim) {
     let kept = s.rng
     s.rng = Rng.new(s.seed ^ 0xC41EF)
-    if s.rng.chance(0.65) {
+    let on = s.rng.chance(0.65)
+    if on || s.after_it() > 0 {
         for _try in 0..30u64 {
             let x = CHIEF_AT.x + s.rng.range(-3.0, 3.0)
             let z = CHIEF_AT.z + s.rng.range(-3.0, 3.0)

@@ -6,9 +6,11 @@ namespace app
 pub const OPENING: u64 = 0
 /// Told when the ship is first launched.
 pub const HOP: u64 = 1
+/// Told when she is launched the second time.
+pub const FAR: u64 = 2
 
-pub const TALE_NAMES: [str; 2] = ["How you got here", "A few years back"]
-priv const TALE_ENDS: [str; 2] = ["Get on with it", "Welcome home"]
+pub const TALE_NAMES: [str; 3] = ["How you got here", "A few years back", "Further back"]
+priv const TALE_ENDS: [str; 3] = ["Get on with it", "Welcome home", "Move up a bit"]
 
 priv fn tale_of(n: u64) -> Vec<str> {
     if n == OPENING {
@@ -17,6 +19,14 @@ priv fn tale_of(n: u64) -> Vec<str> {
             "One dodo is not much of an apology, so they build a time machine as well. It is called the Second Clutch, it is orange, and it has a bicycle bell. The plan is simple: go back to the morning the first ship arrived, and fetch everybody. They ask if you would mind. You get in.",
             "The wormhole minds. It takes the ship apart on the way and drops the pieces all over one island, years too late. The Company is already here, with its rats, its boars and its stationery. The nests are empty.",
             "The biggest piece goes through the roof of an old cellar, with you inside it. A tortoise, a rail and a solitaire were hiding there, and have agreed not to mention the roof. Mend the ship, and you can go back for the others.",
+        ]
+    }
+    if n == FAR {
+        return [
+            "You ring the bell. The Pendulum swings, the ship stops rattling and starts counting, and for once the wormhole holds still. This time it is not a few years. It is most of a lifetime.",
+            "A beach on the west coast, before the cane. A family of three is looking at a crab. The father has a straw hat, and nobody asks where he got it. You point at the ship, and then at the Company boat coming round the point.",
+            "There is room for three if nobody breathes out. You land in the cellar, and the gearbox lands in the stove. The chick would like to go again.",
+            "They take the nest by the hatch. A family that size does not sit still, so when you go out, they go out, and what they find will be in your stash.",
         ]
     }
     [
@@ -28,10 +38,14 @@ priv fn tale_of(n: u64) -> Vec<str> {
 
 pub const SHIP_HINT: str = "What is left of your ship is in the room on the right. She could be mended."
 
-pub const REPAIR_SAYS: [str; 2] = ["The back of her is mostly holes. Tin over the ribs, and rope over the tin.", "Hers is somewhere on the island. The mill has gears, and will hardly miss three."]
+pub const REPAIR_SAYS: [str; 4] = ["The back of her is mostly holes. Tin over the ribs, and rope over the tin.", "Hers is somewhere on the island. The mill has gears, and will hardly miss three.", "The real one, and the only one. The Chief Bailiff wears it on a chain, and has never been late.", "Like the last one, with more of it. The mill has started counting its gears."]
+/// What became of the ones that are no longer on her.
+pub const REPAIR_ENDS: [str; 4] = ["", "In the sea", "", "In the stove"]
 
 pub fn App.ship_says(a: App) -> str {
-    if a.sim.pro.hopped() { "One hen and one egg, home and safe. The gearbox came down in the sea. The next trip will take better parts than these, and nobody has worked out which." }
+    if a.sim.pro.been_far() { "A hen, an egg and a family of three, home and safe. She will go further still, but not on anything you have found so far." }
+    else if a.sim.pro.hopped() && a.sim.pro.ready_to_hop() { "She ticks. She has never ticked before. This time she might manage a good deal more than a few years. Ring the bell." }
+    else if a.sim.pro.hopped() { "One hen and one egg, home and safe. The gearbox came down in the sea. To go further back she needs another, and her own Pendulum, to know when she is." }
     else if a.sim.pro.ready_to_hop() { "She will not get you all the way back, but she might manage a few years. Ring the bell." }
     else { "With sincere apologies, says the brass plate. She will not reach the first ship like this. Two makeshift parts might get her a few years." }
 }

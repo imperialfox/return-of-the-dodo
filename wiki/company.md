@@ -55,7 +55,7 @@ A very large boar in a top hat, who walks the yard outside the pay office on abo
 - **Stamp.** Stay close and he rears up for about a second. The red ring shows how far it reaches. A dodge or a few steps back avoids all of it.
 - **Whistle.** Once, as he drops below half health, he calls two bailiffs.
 
-He leaves the paymaster's key, 180 rupees or more, two ducats, a Company plate and rum.
+He leaves the paymaster's key, 180 rupees or more, two ducats, a Company plate and rum. After your first launch he also has the Pendulum of [your ship](nest.md), and he is there every time until you have it. With friends, there is one for each dodo who needs it.
 
 ## The Cartographer
 <!-- also: boss cartographer general flags rockets rocket shells shelling bombs falling from the sky semaphore signal highlands third map maker -->

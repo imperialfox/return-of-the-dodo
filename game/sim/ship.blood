@@ -5,20 +5,29 @@
 /// prices, names and rewards can all change without touching anybody's dodo. Only the order of the errands is fixed.
 namespace sim
 
-/// One makeshift part: the errand that counts it (its place in `errand_table`), and up to two things it takes.
+/// One part: the errand that counts it (its place in `errand_table`), the launch it is for, and up to two things it takes.
 @derive(Copy)
-pub struct Repair { pub errand: u64, pub a: u32, pub an: u32, pub b: u32, pub bn: u32 }
+pub struct Repair { pub errand: u64, pub trip: u32, pub a: u32, pub an: u32, pub b: u32, pub bn: u32 }
 
-pub const REPAIRS: [Repair; 2] = [
-    Repair { errand: 11, a: 22, an: 6, b: 27, bn: 2 },
-    Repair { errand: 12, a: 26, an: 3, b: 25, bn: 4 },
+pub const REPAIRS: [Repair; 4] = [
+    Repair { errand: 11, trip: 0, a: 22, an: 6, b: 27, bn: 2 },
+    Repair { errand: 12, trip: 0, a: 26, an: 3, b: 25, bn: 4 },
+    Repair { errand: 14, trip: 1, a: 62, an: 1, b: 0, bn: 0 },
+    Repair { errand: 15, trip: 1, a: 26, an: 4, b: 25, bn: 6 },
 ]
-pub const REPAIR_NAMES: [str; 2] = ["Patched hull", "Borrowed gearbox"]
+pub const REPAIR_NAMES: [str; 4] = ["Patched hull", "Borrowed gearbox", "The Pendulum", "Another gearbox"]
 pub const R_HULL: u64 = 0
 pub const R_GEARS: u64 = 1
+pub const R_PEND: u64 = 2
+pub const R_GEARS2: u64 = 3
+
+/// How many launches there are parts for so far.
+pub const TRIPS: u32 = 2
 
 /// The errand that counts the first launch.
 pub const E_HOP: u64 = 13
+/// The errand that counts the second: one for its gearbox, two once she has been.
+pub const E_FAR: u64 = 15
 
 /// What the hen puts in your pockets before every trip.
 pub const HEN_PACKS: u32 = M_BAND
@@ -27,17 +36,31 @@ pub const HEN_PACKS_N: u32 = 1
 /// Has the first launch been made? The hen and her egg live in the Nest from then on.
 pub fn Profile.hopped(p: Profile) -> bool { p.errands[E_HOP].n > 0 }
 
+/// Has the second? A family of three lives in the Nest from then on.
+pub fn Profile.been_far(p: Profile) -> bool { p.errands[E_FAR].n > 1 }
+
+/// How many launches she has made, which is also the number of the one being got ready.
+pub fn Profile.launches(p: Profile) -> u32 { if p.been_far() { 2 } else if p.hopped() { 1 } else { 0 } }
+
+/// Is this part wanted for the next launch, and not made yet?
+pub fn Profile.lacks(p: Profile, i: u64) -> bool { REPAIRS[i].trip == p.launches() && !p.made(i) }
+
 /// Was this part ever made?
 pub fn Profile.made(p: Profile, i: u64) -> bool { p.errands[REPAIRS[i].errand].n > 0 }
 
-/// Is it on the ship now? The gearbox does not survive the landing.
-pub fn Profile.fitted(p: Profile, i: u64) -> bool { p.made(i) && !(i == R_GEARS && p.hopped()) }
+/// Is it on the ship now? No gearbox survives its landing.
+pub fn Profile.fitted(p: Profile, i: u64) -> bool { p.made(i) && !(i == R_GEARS && p.hopped()) && !(i == R_GEARS2 && p.been_far()) }
 
-pub fn Profile.ready_to_hop(p: Profile) -> bool { p.made(R_HULL) && p.made(R_GEARS) && !p.hopped() }
+/// Is everything for the next launch fitted, if there is a next one?
+pub fn Profile.ready_to_hop(p: Profile) -> bool {
+    let any = false
+    for i in 0..REPAIRS.len() { if REPAIRS[i].trip == p.launches() { any = true; if !p.made(i) { return false } } }
+    any
+}
 
 pub fn Sim.can_fix(s: Sim, i: u64) -> bool {
     let r = REPAIRS[i]
-    !s.pro.made(i) && s.owned(r.a) >= r.an && (r.b == 0 || s.owned(r.b) >= r.bn)
+    s.pro.lacks(i) && s.owned(r.a) >= r.an && (r.b == 0 || s.owned(r.b) >= r.bn)
 }
 
 /// Make a part and fit it. It counts even if Madame Rale has not asked for it yet.
@@ -46,22 +69,22 @@ pub fn Sim.fix(mut s: Sim, i: u64) -> bool {
     let r = REPAIRS[i]
     s.spend(r.a, r.an)
     if r.b != 0 { s.spend(r.b, r.bn) }
-    s.count_ship(r.errand)
+    s.count_ship(r.errand, 1)
     s.emit(.Build, s.me.x, s.me.z, 1.0, 0.0)
     true
 }
 
-/// Ring the bell and go: a few years back, and home with a hen and her egg.
+/// Ring the bell and go: a few years back for a hen and her egg, then further for a family of three.
 pub fn Sim.hop(mut s: Sim) -> bool {
     if s.phase != .Base || !s.pro.ready_to_hop() { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
-    s.count_ship(E_HOP)
+    if s.pro.hopped() { s.count_ship(E_FAR, 2) } else { s.count_ship(E_HOP, 1) }
     s.emit(.Bell, s.me.x, s.me.z, 0.0, 0.0)
     true
 }
 
-priv fn Sim.count_ship(mut s: Sim, errand: u64) {
-    s.pro.errands[errand].n = 1
-    if s.pro.errands[errand].open { s.say("Errand ready: ${errand_table()[errand].name}") }
+priv fn Sim.count_ship(mut s: Sim, errand: u64, n: u32) {
+    s.pro.errands[errand].n = n
+    if s.pro.errands[errand].open && n >= errand_table()[errand].n { s.say("Errand ready: ${errand_table()[errand].name}") }
     s.dirty = true
 }
 
@@ -69,4 +92,46 @@ priv fn Sim.count_ship(mut s: Sim, errand: u64) {
 pub fn Sim.see_off(mut s: Sim) {
     if !s.pro.hopped() { return }
     if bag_add(s.defs, mut s.pro.pack, item(HEN_PACKS, HEN_PACKS_N)).id == 0 { s.say("The hen has put a bandage in your pocket, and breakfast in you.") }
+}
+
+// ── the Pendulum ────────────────────────────────────────────────────────────────────────────────
+
+/// Does this dodo still have to get the Pendulum off the Chief Bailiff? From the first launch until it has one, on the ship or anywhere else.
+pub fn Profile.after_pendulum(p: Profile) -> bool {
+    p.lacks(R_PEND) && bag_count(p.stash, Q_PEND) + bag_count(p.pack, Q_PEND) + bag_count(p.gizzard, Q_PEND) == 0
+}
+
+/// How many of those on this trip are after it.
+pub fn Sim.after_it(s: Sim) -> u32 {
+    let n: u32 = if s.pro.after_pendulum() { 1 } else { 0 }
+    for i in 0..s.seats.len() { if i != s.at && s.seats[i].pro.after_pendulum() { n += 1 } }
+    n
+}
+
+// ── the family ──────────────────────────────────────────────────────────────────────────────────
+
+/// What they may bring back, and how many of it at most.
+pub const FORAGE: [(u32, u32); 5] = [(X_TIN, 3), (X_CLOTH, 3), (X_ROPE, 2), (X_BRASS, 2), (X_POWDER, 1)]
+/// How many kinds of thing they bring back each time.
+pub const FORAGERS: u64 = 2
+
+/// Home again: the family has been out as well, and leaves what it found in the stash. A trip too short for the bench is too short for them.
+/// Their own dice, so they change nothing else. Call it once, after `go_home`.
+pub fn Sim.forage(mut s: Sim) {
+    if s.god || s.phase != .Base || !s.pro.been_far() || s.t < SHIFT { return }
+    let r = Rng.new(s.seed ^ 0xF0A6E)
+    let first = r.pick(FORAGE.len())
+    let got = ""
+    for k in 0..FORAGERS {
+        // Two different things: the second is one to four places further on.
+        let step = if k == 0 { 0u64 } else { 1 + r.pick(FORAGE.len() - 1) }
+        let (id, most) = FORAGE[(first + step) % FORAGE.len()]
+        let n = 1 + r.pick(most.to_u64()).to_u32()
+        let rest = stash_add(s.defs, mut s.pro.stash, item(id, n))
+        if rest.n >= n && rest.id != 0 { continue }
+        let left = if rest.id == 0 { n } else { n - rest.n }
+        got = "$got${if got.len() > 0 { " and " } else { "" }}$left ${s.defs[id.to_u64()].name.lower()}"
+    }
+    s.say(if got.len() > 0 { "The family has been foraging: $got, in your stash." } else { "The family has been foraging, but your stash is full." })
+    s.dirty = true
 }

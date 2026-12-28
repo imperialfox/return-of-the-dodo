@@ -133,6 +133,7 @@ Nobody will buy these. They are for [errands](errands.md).
 |---|---|
 | Extinction certificate | Signed, stamped, and about you. |
 | Mill ledger | Every egg the Company ever ate, itemised. |
+| Pendulum | Off your ship. It has kept perfect time for somebody else. |
 <!-- end -->
 
 See also: [Gear](gear.md), [The Nest](nest.md), [Places](places.md)

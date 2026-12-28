@@ -1,4 +1,4 @@
-/// The Second Clutch as she lies in the Nest, the parts that mend her, and the hen she fetched.
+/// The Second Clutch as she lies in the Nest, the parts that mend her, and those she has fetched.
 /// The nose points along +x. The camera looks from +z, so what matters is on that side and on top.
 namespace art
 
@@ -170,14 +170,42 @@ pub fn Pen.ship_gears(mut p: Pen) {
     p.m = k
 }
 
-/// The hen, sitting, with her egg beside her. A plainer dodo than the hero, and less impressed.
-pub fn Pen.hen(mut p: Pen) {
+/// How high over the floor the Pendulum hangs from, and how far to the side the room sees.
+pub const SHIP_PIVOT: f32 = 2.35
+pub const SHIP_HANG: f32 = 0.5
+
+/// Two bent rails over the hull, with a beam between them for the Pendulum to hang on.
+pub fn Pen.ship_arch(mut p: Pen) {
     let k = p.m
-    let brown: u32 = 0x8a7258
+    p.paint(STEEL, 0.4)
+    for x in [-0.62f32, 0.62] { p.limb([(x * 1.25, 0.95, 0.62, 0.035), (x * 1.1, 1.7, 0.66, 0.035), (x, SHIP_PIVOT, SHIP_HANG, 0.035), (x * 1.1, 1.75, -0.35, 0.035), (x * 1.25, 1.1, -0.6, 0.035)], 8) }
+    p.paint(0x6b4a30, 0.9)
+    p.slab(-0.76, SHIP_PIVOT, SHIP_HANG - 0.05, 0.76, SHIP_PIVOT + 0.09, SHIP_HANG + 0.05, 0.015)
+    p.paint(ROPEY, 0.95)
+    for x in [-0.62f32, 0.62] { p.slab(x - 0.06, SHIP_PIVOT - 0.03, SHIP_HANG - 0.07, x + 0.06, SHIP_PIVOT + 0.11, SHIP_HANG + 0.07, 0.03) }
+    p.m = k
+}
+
+/// The Pendulum, hanging from nothing at the origin: a rod, a disc the size of a plate, and a face on it.
+pub fn Pen.ship_bob(mut p: Pen) {
+    let k = p.m
+    p.paint(BRASSY, 0.25)
+    p.limb([(0.0, 0.0, 0.0, 0.022), (0.0, -0.62, 0.0, 0.022)], 8)
+    p.m = k.go(0.0, -0.76, -0.03).pitch(1.5707964)
+    p.lathe([(0.0, 0.0), (0.2, 0.0), (0.225, 0.03), (0.2, 0.06), (0.17, 0.065), (0.0, 0.05)], 26)
+    p.paint(0x1f4b57, 0.15)
+    p.m = k.go(0.0, -0.76, 0.03).pitch(1.5707964)
+    p.tube(0.13, 0.12, 0.012, 22)
+    p.m = k
+}
+
+/// A dodo of the past, sitting: plainer than the hero, and less impressed. `scarf` is what it wears on its head, or 0.
+priv fn Pen.settler(mut p: Pen, brown: u32, dark: u32, pale: u32, face: u32, scarf: u32, seed: u64) {
+    let k = p.m
     p.paint(brown, 0.92)
     p.orb(k, 0.0, 0.32, -0.04, 0.33, 0.27, 0.4, 16)
     p.m = k.go(0.0, 0.32, -0.04)
-    p.plume(0.335, 0.275, 0.405, 230, 0.13, 0x65513e, 0xc4ab88, -0.35, 0.98, 71)
+    p.plume(0.335, 0.275, 0.405, 230, 0.13, dark, pale, -0.35, 0.98, seed)
     // Tail tuft.
     for i in 0..7u32 {
         p.m = k.go((i.to_f32() - 3.0) * 0.035, 0.44, -0.4).yaw(sim.PI + (i.to_f32() - 3.0) * 0.16).pitch(0.5)
@@ -187,19 +215,27 @@ pub fn Pen.hen(mut p: Pen) {
     p.m = k
     p.paint(brown, 0.92)
     p.limb([(0.0, 0.42, 0.2, 0.17), (0.0, 0.58, 0.3, 0.115), (0.0, 0.72, 0.3, 0.12)], 12)
-    p.paint(0x9b8367, 0.92)
+    p.paint(face, 0.92)
     p.orb(k, 0.0, 0.8, 0.32, 0.155, 0.15, 0.17, 14)
     p.paint(0xe9dfc8, 0.9)
     p.orb(k, 0.0, 0.78, 0.42, 0.12, 0.115, 0.09, 12)
     p.paint(0xe0a83c, 0.45)
     p.limb([(0.0, 0.8, 0.46, 0.085), (0.0, 0.8, 0.6, 0.07), (0.0, 0.77, 0.7, 0.066), (0.0, 0.69, 0.74, 0.02)], 10)
-    for s in [-1.0f32, 1.0] { p.eye(k, s * 0.1, 0.86, 0.43, 0.036, 0x6a4a24, 0x9b8367) }
-    // A headscarf, and a roll of bandage on the go.
-    p.paint(0xc4453a, 0.95)
-    p.m = k.go(0.0, 0.87, 0.26).pitch(-0.25)
-    p.ball(0.165, 0.115, 0.165, 14, 0.05)
-    p.m = k.go(0.0, 0.7, 0.13).pitch(2.5)
-    p.blade(0.12, 0.18, 0.1, 3)
+    for s in [-1.0f32, 1.0] { p.eye(k, s * 0.1, 0.86, 0.43, 0.036, 0x6a4a24, face) }
+    if scarf != 0 {
+        p.paint(scarf, 0.95)
+        p.m = k.go(0.0, 0.87, 0.26).pitch(-0.25)
+        p.ball(0.165, 0.115, 0.165, 14, 0.05)
+        p.m = k.go(0.0, 0.7, 0.13).pitch(2.5)
+        p.blade(0.12, 0.18, 0.1, 3)
+    }
+    p.m = k
+}
+
+/// The hen, with a headscarf, a roll of bandage on the go, and her egg beside her.
+pub fn Pen.hen(mut p: Pen) {
+    let k = p.m
+    p.settler(0x8a7258, 0x65513e, 0xc4ab88, 0x9b8367, 0xc4453a, 71)
     p.m = k.go(0.3, 0.1, 0.36).roll(1.4)
     p.paint(0xf4ead2, 0.95)
     p.tube(0.075, 0.075, 0.12, 14)
@@ -207,5 +243,32 @@ pub fn Pen.hen(mut p: Pen) {
     p.paint(0xf6ecd6, 0.5)
     p.m = k.go(-0.36, 0.2, 0.3).roll(0.3)
     p.ball(0.135, 0.18, 0.135, 18, 0.0)
+    p.m = k
+}
+
+/// The family from the beach: a father in a straw hat, a mother in a blue scarf, a chick, and what they found this morning.
+pub fn Pen.family(mut p: Pen) {
+    let k = p.m
+    p.m = k.go(-0.44, 0.0, -0.24).yaw(0.1)
+    let dad = p.m
+    p.settler(0x6f7378, 0x4b4f55, 0xa9adb0, 0x858a8f, 0, 72)
+    p.m = dad.go(0.0, 0.89, 0.27).pitch(-0.2)
+    p.paint(0xd9b25a, 0.95)
+    p.lathe([(0.0, 0.0), (0.3, -0.02), (0.31, 0.0), (0.17, 0.03), (0.15, 0.14), (0.1, 0.17), (0.0, 0.175)], 20)
+    p.paint(0x2f6f7c, 0.9)
+    p.lathe([(0.168, 0.035), (0.175, 0.045), (0.168, 0.075), (0.155, 0.08)], 20)
+    p.m = k.go(0.42, 0.0, -0.2).yaw(-0.1).size(0.94)
+    p.settler(0x967a62, 0x6f5743, 0xd6bd9c, 0xa88d72, 0x3a78a8, 73)
+    // The chick is mostly fluff, and sits in front, where it can see.
+    p.m = k.go(-0.04, 0.1, 0.5).yaw(0.35).size(0.56)
+    p.settler(0xf2c84e, 0xe0ab36, 0xffeb9c, 0xf6d468, 0, 74)
+    // A basket with a crab in it, who was only looking.
+    p.m = k.go(0.66, 0.0, 0.46)
+    p.paint(0xb98a4a, 0.95)
+    p.lathe([(0.0, 0.0), (0.13, 0.0), (0.17, 0.15), (0.155, 0.15), (0.12, 0.04), (0.0, 0.04)], 14)
+    p.paint(0xd8552c, 0.5)
+    p.m = k.go(0.66, 0.13, 0.46)
+    p.ball(0.085, 0.045, 0.065, 12, 0.0)
+    for x in [-1.0f32, 1.0] { p.limb([(x * 0.06, 0.0, 0.03, 0.014), (x * 0.13, 0.05, 0.07, 0.016), (x * 0.09, 0.08, 0.11, 0.024)], 6) }
     p.m = k
 }
