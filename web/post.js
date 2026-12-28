@@ -2,7 +2,7 @@
 // Everyone keeps one small note on the wall and rewrites it many times a second. A note holds everything the others
 // have not confirmed yet, so one that goes missing costs nothing.
 import { Rough } from './rough.js';
-import { pace, settle } from './pace.js';
+import { pace, settle, FRESH } from './pace.js';
 
 const EVERY = 50, GONE = 6000, VERSION = 1;
 const SEATS = 2; // three or more need somebody to settle what a leaver did last; see TECHNICAL_ARCHITECTURE.md
@@ -113,6 +113,7 @@ export class Post {
       if (q.wants !== q.note.a && Array.isArray(q.note.a)) {
         // How far this copy runs ahead of what it has heard, against the same for them: half the difference is the gap between the clocks.
         const mine = r.from + this.queue.length, theirs = t[1] + (t[2] ? count(unpack(t[2])) : 0);
+        if (q.said !== theirs) { q.said = theirs; q.spoke = now; }
         q.ahead = settle(q.ahead, ((mine - theirs) - (theirs - (Number(q.note.a[r.home]) || 0))) / 2);
       }
       q.wants = q.note.a;
@@ -162,7 +163,7 @@ export class Post {
   /** How fast this copy should run, 1 being normal. */
   get pace() {
     const r = this.raid;
-    return r ? pace(Math.max(0, ...r.who.map((id, seat) => (seat === r.home || r.left.has(seat) ? 0 : this.peers.get(id)?.ahead ?? 0)))) : 1;
+    return r ? pace(Math.max(0, ...r.who.map((id, seat) => { const q = this.peers.get(id); return seat === r.home || r.left.has(seat) || !q || !(performance.now() - q.spoke < FRESH) ? 0 : q.ahead ?? 0; }))) : 1;
   }
 
   /** How old the latest news is, in milliseconds, from whoever is furthest behind. Null when not out together. */

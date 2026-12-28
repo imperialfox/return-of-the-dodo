@@ -1,7 +1,7 @@
 // Carries a shared raid between up to four players over the relay (relay/hall.js), which puts everything in one order.
 // A line that drops is taken up again; someone away for longer is told the whole raid from the start and walks back in.
 import { Rough } from './rough.js';
-import { pace, settle } from './pace.js';
+import { pace, settle, FRESH } from './pace.js';
 
 const EVERY = 50, VERSION = 1, ALONE = 30000, FULL = 240, KEPT = 1200;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // nothing that looks like something else
@@ -78,7 +78,7 @@ export class Wire {
       const crew = await Promise.all(m.crew.map(async (q) => ({ name: String(q.n).slice(0, 40), profile: await swell(q.p) })));
       this.lost = false;
       if (!this.host.begin(m.s, m.home, crew, !!m.again)) { this.close(); return; }
-      this.raid = { home: m.home, heard: 0, post: [], mine: [], at: [], ahead: [], from: 0, live: !m.again, again: !!m.again, sent: 0 };
+      this.raid = { home: m.home, heard: 0, post: [], mine: [], at: [], ahead: [], spoke: [], from: 0, live: !m.again, again: !!m.again, sent: 0 };
       this.down = 0; this.keep(true);
       return;
     }
@@ -87,7 +87,7 @@ export class Wire {
     if (m.k === 'live' && !r.again) { r.live = true; r.sent = m.next; this.down = 0; return; }
     if (m.k !== 'live') r.heard++;
     // The relay's order shows who is ahead of whom, the same for everybody.
-    if (m.k === 't') { r.at[m.s] = m.f + count(unpack(m.w)); if (m.s === r.home) r.at.forEach((n, i) => { if (i !== r.home) r.ahead[i] = settle(r.ahead[i], r.at[r.home] - n); }); }
+    if (m.k === 't') { r.spoke[m.s] = performance.now(); r.at[m.s] = m.f + count(unpack(m.w)); if (m.s === r.home) r.at.forEach((n, i) => { if (i !== r.home) r.ahead[i] = settle(r.ahead[i], r.at[r.home] - n); }); }
     if (m.k === 'left') { delete r.at[m.s]; delete r.ahead[m.s]; }
     r.post.push(m);
   }
@@ -126,7 +126,7 @@ export class Wire {
   }
 
   /** How fast this copy should run, 1 being normal. */
-  get pace() { return this.raid?.live ? pace(Math.max(0, ...this.raid.ahead.filter((n) => n !== undefined))) : 1; }
+  get pace() { return this.raid?.live ? pace(Math.max(0, ...this.raid.ahead.filter((n, i) => n !== undefined && performance.now() - this.raid.spoke[i] < FRESH))) : 1; }
 
   /** How old the latest news is, in milliseconds, from whoever is furthest behind. Null when not out together. */
   delay() {
