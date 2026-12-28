@@ -57,7 +57,7 @@ Also only in its owner's copy: a "Trips and saves" button on the title screen an
 - **What it adds up to**: what gets you, where, and which gun does the work.
 
 ## Aim assist
-<!-- also: aiming help controller touch auto aim lock on nearest enemy target -->
+<!-- also: aiming help controller touch auto aim lock lockon locking snap on nearest enemy target -->
 
 On a controller your aim slows and leans near an enemy you can see. On touch it is drawn a little towards them. Turn it down or off in Settings. The mouse never has it.
 

@@ -34,7 +34,7 @@ Madame Rale, a red rail, pins jobs to the board in the Nest. You start with two,
 
 See also: [The Nest](nest.md), [Places](places.md), [The Company](company.md)
 
-## Still wanted
-<!-- also: shopping list needed missing wanted materials collect glowing glow hand mark what do i need -->
+## What you still need
+<!-- also: shopping list needed still to find missing wanted materials collect glowing glow hand mark what do i need -->
 
 Open your pockets on a trip and you see small pictures of everything still short, with how many you have and need. It adds up the open errands, the ship and the next improvements to the Nest. The hatch shows the same list. In a crate, whatever is on it glows and has a small green hand.
