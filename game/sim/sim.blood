@@ -406,7 +406,7 @@ pub fn Sim.abandon(mut s: Sim) { if s.phase == .Raid { s.die("Second thoughts") 
 pub fn Sim.search_tick(mut s: Sim, dt: f32) {
     if s.open < 0 { return }
     let c = s.open.to_u64()
-    if dist(s.me.x, s.me.z, s.caches[c].x, s.caches[c].z) > 2.5 { s.open = -1; return }
+    if dist(s.me.x, s.me.z, s.caches[c].x, s.caches[c].z) > 2.5 || s.world.walled(s.me.x, s.me.z, s.caches[c].x, s.caches[c].z, -1) { s.open = -1; return }
     let n = s.caches[c].items.len().to_u32()
     if s.caches[c].known < n {
         let k = s.caches[c].known.to_u64()
@@ -431,15 +431,15 @@ pub fn Sim.find_focus(mut s: Sim) {
         let dx = s.caches[i].x - s.me.x
         let dz = s.caches[i].z - s.me.z
         let d = (dx * dx + dz * dz).sqrt() - (if d_front(look, dx, dz) { 0.25 } else { 0.0 })
-        if d < best && s.world.touches(s.me.x, s.me.z, s.caches[i].x, s.caches[i].z) { best = d; s.focus = .Cache; s.focus_i = i }
+        if d < best && s.world.reaches(s.me.x, s.me.z, s.caches[i].x, s.caches[i].z) { best = d; s.focus = .Cache; s.focus_i = i }
     }
     for i in 0..s.world.stations.len() {
         let d = dist(s.me.x, s.me.z, s.world.stations[i].x, s.world.stations[i].z)
-        if d < best { best = d; s.focus = .Station; s.focus_i = i }
+        if d < best && !s.world.walled(s.me.x, s.me.z, s.world.stations[i].x, s.world.stations[i].z, -1) { best = d; s.focus = .Station; s.focus_i = i }
     }
     for i in 0..s.world.doors.len() {
         let d = dist(s.me.x, s.me.z, s.world.doors[i].x, s.world.doors[i].z)
-        if !s.is_open(i) && d < best + 0.2 { best = d; s.focus = .Door; s.focus_i = i }
+        if !s.is_open(i) && d < best + 0.2 && !s.world.walled(s.me.x, s.me.z, s.world.doors[i].x, s.world.doors[i].z, i.to_i32()) { best = d; s.focus = .Door; s.focus_i = i }
     }
     let (d, trap) = s.trap_near(best)
     if trap >= 0 { best = d; s.focus = .Trap; s.focus_i = trap.to_u64() }

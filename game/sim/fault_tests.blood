@@ -859,3 +859,92 @@ test "moving things about at home at random neither loses nor makes any, and alw
         assert holdings(q.pro) == own
     }
 }
+
+/// Is there a wall, a window or a shut door between two points? Worked out apart from the rule, by walking the line in small steps.
+priv fn parted(w: World, ax: f32, az: f32, bx: f32, bz: f32) -> bool {
+    let (x, z) = (ax, az)
+    for k in 1..=200u32 {
+        let t = k.to_f32() / 200.0
+        let (nx, nz) = (mix(ax, bx, t), mix(az, bz, t))
+        for b in w.buildings { for q in b.spans {
+            if q.kind == 2 { continue }
+            if q.x0 == q.x1 && (x < q.x0) != (nx < q.x0) && nz > q.z0 && nz < q.z1 { return true }
+            if q.z0 == q.z1 && (z < q.z0) != (nz < q.z0) && nx > q.x0 && nx < q.x1 { return true }
+        } }
+        x = nx
+        z = nz
+    }
+    false
+}
+
+/// Everything in this place that a dodo can use from close by, tried from every spot round it. Answers how often it could be used through a wall, and how many things cannot be used at all.
+priv fn try_all(mut s: Sim) -> (u32, u32) {
+    s.mobs.clear()
+    let things: Vec<(Focus, u64, f32, f32)> = []
+    for i in 0..s.caches.len() { things.push((.Cache, i, s.caches[i].x, s.caches[i].z)) }
+    for i in 0..s.world.stations.len() { things.push((.Station, i, s.world.stations[i].x, s.world.stations[i].z)) }
+    for i in 0..s.world.doors.len() { if !s.is_open(i) { things.push((.Door, i, s.world.doors[i].x, s.world.doors[i].z)) } }
+    let through: u32 = 0
+    let lost: u32 = 0
+    for (what, i, x, z) in things {
+        let used = false
+        for a in 0..48u32 { for r in 1..=8u32 {
+            let yaw = a.to_f32() / 48.0 * TAU
+            s.me.x = x + yaw.sin() * r.to_f32() * 0.25
+            s.me.z = z + yaw.cos() * r.to_f32() * 0.25
+            s.me.yaw = wrap_pi(yaw + PI)
+            if s.world.blocked(s.me.x, s.me.z, 0.3) || !s.world.walkable(s.me.x, s.me.z) { continue }
+            s.find_focus()
+            if s.focus != what || s.focus_i != i { continue }
+            if parted(s.world, s.me.x, s.me.z, x, z) { through += 1 } else { used = true }
+        } }
+        if !used { lost += 1 }
+    }
+    (through, lost)
+}
+
+test "nothing can be used through a wall, a window or a shut door, and everything can be used from somewhere" {
+    for map in [0u32, HIGH] {
+        let s = Sim.new(4)
+        s.pro.place = map
+        s.deploy(9)
+        assert s.world.map == map
+        assert try_all(mut s) == (0u32, 0u32)
+        // And with every locked room open, its containers too.
+        for i in 0..s.world.doors.len() { s.unlock(i); s.open_door(i) }
+        assert try_all(mut s) == (0u32, 0u32)
+    }
+    assert try_all(mut Sim.new(4)) == (0u32, 0u32)
+    let s = Sim.night_shift(3, 10, 0)
+    assert try_all(mut s) == (0u32, 0u32)
+}
+
+test "a drawer being searched shuts when a wall comes between, and what is put down does not land on a pile behind one" {
+    let s = Sim.new(4)
+    s.deploy(9)
+    s.mobs.clear()
+    // By the west window of the first house in the village, from outside: the wall is at -14.
+    let z: f32 = 29.0
+    s.me.x = -14.6
+    s.me.z = z
+    s.caches.clear()
+    for kind in [2u32, 7] { s.caches.push(Cache { kind, x: -13.6, z, yaw: 0.0, items: bag(8), known: 0, search: 0.0, breed: PUT_DOWN }) }
+    s.open = 0
+    s.search_tick(TICK)
+    assert s.open == -1
+    s.pro.pack[0] = item(X_TIN, 1)
+    assert s.drop(.Pack, 0) && s.caches.len() == 3 && bag_count(s.caches[1].items, X_TIN) == 0
+}
+
+test "the way to a container ends on its own side of the wall" {
+    for map in [0u32, HIGH] {
+        let w = world_of(map)
+        let n = Nav.new()
+        for q in w.spots {
+            let way = n.route(w, w.starts[0], p2(q.x, q.z))
+            if way.len() == 0 { continue }
+            let at = way[way.len() - 1]
+            assert !parted(w, at.x, at.z, q.x, q.z)
+        }
+    }
+}

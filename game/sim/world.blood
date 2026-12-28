@@ -363,12 +363,44 @@ pub fn World.sees(w: World, ax: f32, az: f32, bx: f32, bz: f32) -> bool {
     w.ray(ax, az, (bx - ax) / d, (bz - az) / d, d, LOW, 0.0) >= d - 0.05
 }
 
-/// Is there nothing but the thing itself between a beak at `a` and an object at `b`? Stops looting through walls.
+/// Is there nothing tall but the thing itself between a beak at `a` and an object at `b`? It passes over window sills and forgives the last half metre: see `reaches`.
 pub fn World.touches(w: World, ax: f32, az: f32, bx: f32, bz: f32) -> bool {
     let d = dist(ax, az, bx, bz)
     if d < 0.44 { return true }
     w.ray(ax, az, (bx - ax) / d, (bz - az) / d, d, LOW, 0.0) >= d - 0.44
 }
+
+/// Is there a wall, a window or a shut door between `a` and `b`? The door numbered `but` does not count, -1 for none.
+/// A window lets bullets and looks through, but nobody uses anything through one.
+pub fn World.walled(w: World, ax: f32, az: f32, bx: f32, bz: f32, but: i32) -> bool {
+    for b in w.buildings {
+        if maxf(ax, bx) < b.x0 || minf(ax, bx) > b.x1 || maxf(az, bz) < b.z0 || minf(az, bz) > b.z1 { continue }
+        for q in b.spans { if q.kind != 2 && crosses(ax, az, bx, bz, q.x0, q.z0, q.x1, q.z1) { return true } }
+    }
+    for i in 0..w.doors.len() {
+        let d = w.doors[i]
+        // An open door's solid has been moved far away: see `World.swing`.
+        if i.to_i32() == but || w.solids[d.solid].x > HALF { continue }
+        let (lx, lz): (f32, f32) = if d.along_x { (1.0, 0.0) } else { (0.0, 1.0) }
+        if crosses(ax, az, bx, bz, d.x - lx, d.z - lz, d.x + lx, d.z + lz) { return true }
+    }
+    false
+}
+
+/// Does the way from `a` to `b` cross a wall that runs along one axis?
+priv fn crosses(ax: f32, az: f32, bx: f32, bz: f32, x0: f32, z0: f32, x1: f32, z1: f32) -> bool {
+    if x0 == x1 {
+        if (ax < x0) == (bx < x0) { return false }
+        let z = mix(az, bz, (x0 - ax) / (bx - ax))
+        return z >= z0 && z <= z1
+    }
+    if (az < z0) == (bz < z0) { return false }
+    let x = mix(ax, bx, (z0 - az) / (bz - az))
+    x >= x0 && x <= x1
+}
+
+/// Can somebody at `a` use what lies at `b`? For anything searched, picked up or helped up.
+pub fn World.reaches(w: World, ax: f32, az: f32, bx: f32, bz: f32) -> bool { w.touches(ax, az, bx, bz) && !w.walled(ax, az, bx, bz, -1) }
 
 /// Is it ground all the way, with no water or drop between, looking every `gap` metres? Walls do not matter here.
 pub fn World.dry(w: World, ax: f32, az: f32, bx: f32, bz: f32, gap: f32) -> bool {
