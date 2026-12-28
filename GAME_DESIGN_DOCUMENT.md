@@ -15,7 +15,7 @@ The decision the game is built round: **one more building, or home now?** Weight
 - **Death** costs the kit and leaves remains. You have one trip to fetch them; dying again loses them.
 
 ## Fighting
-Five guns with separate jobs: pistol, burst submachine gun, shotgun, automatic carbine, bolt rifle. Three calibres, with plain and armour-piercing rounds for two of them. Armour classes soak, wear out and can be mended. Recoil moves the reticle itself. Low cover stops shots unless you hug it. Pecking an unaware enemy from behind is decisive. Dodging has a safe window.
+Six guns with separate jobs: pistol, revolver, burst submachine gun, shotgun, automatic carbine, bolt rifle. Three calibres, with plain and armour-piercing rounds for two of them. Armour classes soak, wear out and can be mended. Recoil moves the reticle itself. Low cover stops shots unless you hug it. Pecking an unaware enemy from behind is decisive. Dodging has a safe window.
 
 ### Gun parts
 | Place | Part | Gives | Costs |
