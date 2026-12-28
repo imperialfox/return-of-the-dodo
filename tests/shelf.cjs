@@ -21,7 +21,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  shelf 
   // A trip long enough to have a place to jump to, with a visit to the test room and a closed page on the way.
   await setOut(); await romp(60);
   await pause(); const mid = await stand();
-  await hit(606); await g.step(10); check(await stand() !== mid, 'in the test room'); await pause(); await hit(607); await g.step(3);
+  await hit(606); await g.step(10); check(await stand() !== mid, 'in the test room'); await g.page.evaluate(() => {}); if (pad) await press(13); else if (touch) await hit(2256); else await g.key('m'); await hit(3130); await hit(3151); await g.step(90); await pause(); await hit(607); await g.step(3);
   check(await stand() === mid, 'and back');
   await hit(600); await romp(110); await pause();
   await toShelf(); check((await state())[0] === S.Shelf && (await state())[5] === 1, 'the shelf opens from a pause, and the raid stands still', await state()); await shot('empty');

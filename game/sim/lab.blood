@@ -115,11 +115,13 @@ pub const CROWD: u32 = 16
 pub fn Sim.summon(mut s: Sim, kind: u32) -> bool {
     if !s.god || kind >= BREEDS.len().to_u32() { return false }
     // Bodies stay to be searched, so they count towards what the room will hold too.
-    if s.living() >= CROWD || s.mobs.len() >= 60 { s.say("The room is full. Clear it first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    let out = s.world.outdoors()
+    if !out && (s.living() >= CROWD || s.mobs.len() >= 60) || s.mobs.len() >= 120 { s.say("The room is full. Clear it first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     for _try in 0..200u64 {
-        let x = s.rng.range(-13.0, 13.0)
-        let z = s.rng.range(-9.0, 9.0)
-        if dist(x, z, s.me.x, s.me.z) < 6.0 || s.world.blocked(x, z, 0.7) { continue }
+        // Out of doors, near enough to be met.
+        let x = s.rng.range(-13.0, 13.0) + (if out { s.me.x } else { 0.0 })
+        let z = s.rng.range(-9.0, 9.0) + (if out { s.me.z } else { 0.0 })
+        if dist(x, z, s.me.x, s.me.z) < 6.0 || s.world.blocked(x, z, 0.7) || out && !s.world.walkable(x, z) { continue }
         s.add_mob(kind, x, z, x, z, 6.0, 0)
         return true
     }
@@ -146,3 +148,80 @@ pub fn Sim.turn_out(mut s: Sim) {
     s.me.reload = 0.0
     s.me.heal = 0.0
 }
+
+/// The number of a trip that has this weather, among everyone's first.
+priv fn trip_with(sky: u32) -> u32 {
+    for n in 1..6u32 { if sky_of(n) == sky { return n } }
+    1
+}
+
+/// Leave the room for a real place, still unhurt whatever happens. `spot` is one of its named places. `boss` is an enemy to be put in front of, or 0.
+pub fn Sim.visit(mut s: Sim, map: u32, spot: u64, boss: u32) {
+    if !s.god || !is_region(map) { return }
+    if s.world.map != map {
+        let sky = s.sky()
+        let (hour, t) = if s.world.outdoors() { (s.hour, s.t) } else { (0u32, 0.0f32) }
+        let pack = s.pro.pack.clone()
+        s.pro.place = map
+        s.pro.remains.clear()
+        s.deploy(s.rng.next())
+        s.pro.pack = pack
+        s.hour = hour
+        s.t = t
+        s.set_sky(sky)
+    }
+    s.open = -1
+    s.focus = .None
+    s.shots.clear()
+    let a = s.world.zones[if spot < s.world.zones.len() { spot } else { 0u64 }].area
+    let (x, z) = ((a.x0 + a.x1) * 0.5, (a.z0 + a.z1) * 0.5)
+    if boss != 0 {
+        let at = s.mobs.len()
+        for i in 0..s.mobs.len() { if s.mobs[i].kind == boss && s.mobs[i].mood != .Dead { at = i } }
+        if at == s.mobs.len() {
+            // Not at work today, or already dealt with: another is sent for.
+            let (bx, bz) = if boss == CHIEF { (CHIEF_AT.x, CHIEF_AT.z) } else { s.post_of(4) }
+            let p = s.clear_spot(bx, bz)
+            s.add_mob(boss, p.x, p.z, bx, bz, 5.0, 99)
+        }
+        x = s.mobs[at].x
+        z = s.mobs[at].z + 11.0
+    }
+    let p = s.clear_spot(x, z)
+    s.me.x = p.x
+    s.me.z = p.z
+    s.me.px = p.x
+    s.me.pz = p.z
+    s.me.vx = 0.0
+    s.me.vz = 0.0
+}
+
+/// Where a kind of post is, for a boss that has to be sent back to it.
+priv fn Sim.post_of(s: Sim, mix: u32) -> (f32, f32) {
+    for p in s.world.posts { if p.mix == mix { return (p.x, p.z) } }
+    (0.0, 0.0)
+}
+
+/// The nearest ground to stand on.
+priv fn Sim.clear_spot(s: Sim, x: f32, z: f32) -> P2 {
+    for ring in 0..40u32 {
+        for k in 0..16u32 {
+            let q = k.to_f32() * TAU / 16.0
+            let (px, pz) = (x + q.cos() * ring.to_f32() * 0.8, z + q.sin() * ring.to_f32() * 0.8)
+            if s.world.walkable(px, pz) && !s.world.blocked(px, pz, 0.7) { return p2(px, pz) }
+        }
+    }
+    p2(s.world.starts[0].x, s.world.starts[0].z)
+}
+
+/// The weather follows from the trip's number, so give it one that has the weather wanted.
+pub fn Sim.set_sky(mut s: Sim, sky: u32) {
+    if !s.god { return }
+    s.pro.raids = trip_with(sky)
+    // Showers come and go: begin in the middle of one.
+    if sky == SHOWERS && s.rain() < 0.3 { s.t = 66.0 }
+}
+
+/// The time of day, and how long the trip has lasted.
+pub fn Sim.set_hour(mut s: Sim, hour: u32) { if s.god && hour < 3 { s.hour = hour } }
+pub fn Sim.set_cyclone(mut s: Sim, on: bool) { if s.god { s.t = if on { STORM_FULL } else { 0.0 } } }

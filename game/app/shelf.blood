@@ -126,6 +126,7 @@ pub fn App.take_tools(mut a: App, text: str) -> bool {
 
 pub fn App.open_shelf(mut a: App) {
     a.shelf.from = a.screen
+    a.toasts.clear()
     a.shelf.note = ""
     a.shelf.page = 0
     a.wiki.rev += 1
@@ -134,6 +135,7 @@ pub fn App.open_shelf(mut a: App) {
 }
 
 pub fn App.fetch(mut a: App, act: str, id: str) {
+    a.toasts.clear()
     a.shelf.act = act.clone()
     a.shelf.id = id.clone()
     a.asks |= 2048
@@ -265,7 +267,9 @@ priv fn App.sums(mut a: App, b: Box) {
     let out = n - home
     let small = a.ui.small
     let size: f32 = if small { 14.0 } else { 17.0 }
-    let line = "Trips: $n. Home: $home, with ${if home > 0 { brought / home } else { 0u32 }} rupees' worth each time. Lost: $out, with ${if out > 0 { lost / out } else { 0u32 }}. ${clock(long / n.to_f32())} a trip."
+    let good = if home == 0 { "None got home." } else { "Home: $home, with ${brought / home} rupees' worth on average." }
+    let ill = if out == 0 { "None lost." } else { "Lost: $out, with ${lost / out} rupees' worth left behind on average." }
+    let line = "Trips: $n, of ${clock(long / n.to_f32())} on average. $good $ill"
     let y = a.ui.para(BODY, size, b.x + 4.0, b.y + 12.0, b.w - 8.0, line, CREAM, 1.0)
     let heads: [str; 3] = ["What gets you", "Where", "Your staff cuts, by gun"]
     let lists = [ranked(by), ranked(at), ranked(guns)]

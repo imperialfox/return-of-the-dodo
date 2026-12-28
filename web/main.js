@@ -153,8 +153,9 @@ class Host {
     const g = this.g, w = innerWidth, h = innerHeight, s = getComputedStyle(probe);
     this.input.read(w, h, [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat), hidden, !!this.sound.tapes, !!this.sound.tunes?.list);
     const f = g.buf('in', FLOATS, Float32Array), k = g.buf('wd', WORDS, Uint32Array);
-    const far = this.post?.delay?.();
-    this.input.f.set([...this.meter.show, far ?? -1, document.hasFocus() ? 1 : 0], 56);
+    // It jumps with every message, so show it evened out over about a second.
+    const now = this.post?.delay?.(); this.far = now == null ? null : this.far == null ? now : this.far + (now - this.far) * Math.min(1, dt * 2);
+    this.input.f.set([...this.meter.show, this.far ?? -1, document.hasFocus() ? 1 : 0, this.post?.rough?.kind || 0], 56);
     if (this.tape?.can) this.input.w[8] |= 32;
     f.view.set(this.input.f); k.view.set(this.input.w);
     g.guard(() => g.x.dodo_frame(g.h, dt, f.ptr, FLOATS, k.ptr, WORDS));

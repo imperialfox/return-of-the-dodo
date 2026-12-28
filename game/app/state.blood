@@ -100,6 +100,10 @@ pub struct App {
     pub lab_from: Screen
     /// The item last chosen in the spawn menu.
     pub lab_pick: u32
+    /// Names of the places on the test room's second page, for the region they are of, and how fast time goes there.
+    pub lab_places: Vec<str>
+    pub lab_map: u32
+    pub lab_time: f32
     pub wiki: Wiki
     /// The raid being shared with others, if there is one, and what they have yet to be told: tick by tick, packed.
     pub party: Vec<sim.Party>
@@ -126,7 +130,7 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0,
-        danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, wiki: Wiki.new(),
+        danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, wiki: Wiki.new(),
         party: [], orders: [], news: [], news_from: 0, names: [], linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
 }
@@ -222,7 +226,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     } else { a.pad.held_over = sim.idle_intent() }
 
     if !a.paused() {
-        a.acc = sim.minf(a.acc + dt, 0.1)
+        a.acc = sim.minf(a.acc + dt * a.haste(), 0.1)
         while a.acc >= sim.TICK {
             a.acc -= sim.TICK
             if a.watching() { a.watch_tick(); continue }
@@ -253,7 +257,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     // The title sits close to the dodo and pulls back as play begins.
     a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title { 0.52 } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
     a.scene.strength = a.set.shake * 1.25
-    a.scene.build(mut a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt }, lx, lz)
+    a.scene.build(mut a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt * a.haste() }, lx, lz)
 
     if a.screen != .Help && a.screen != .Wiki && a.screen != .Wrong { for i in 0..a.toasts.len() { a.toasts[i].t += dt } }
     for i in 0..a.pings.len() { a.pings[i].t += dt }
