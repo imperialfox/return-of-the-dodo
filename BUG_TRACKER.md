@@ -10,6 +10,9 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| A game whose dodo had a broken position could freeze instead of saying so (found by the recording test, never seen in play) | The look for water along a line, new in PR 57, counted its way to wherever it was told; now it gives up past any real distance |
+| Two of the staff who met in a doorway pushed at each other, sometimes for good | Animals are kept apart along the line between them, and head on there was no way round. Now they squeeze past, each to the same hand |
+| A Tracker that saw the dodo across the river ran at the bank until it lost sight of it | In plain sight it ran straight at the dodo without asking for a route. The same for gunners out of range, who now go round, or stand and shoot if near enough |
 | A controller could go unheard while it was in use | The page listened to the first one listed. A Mac can list one twice, and an old one can stay on the list; now the one last touched is heard |
 | A raid ran on when the controller in use went to sleep or lost its link | Nothing noticed; now the raid is saved and stops, as when the page is hidden |
 | A key held while the game was left did nothing on return until pressed again | All keys are let go when the focus leaves, and a repeat was not taken as a key that is down |
