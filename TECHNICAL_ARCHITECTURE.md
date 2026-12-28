@@ -86,3 +86,6 @@ A `World` has a map number: 0 Cane Coast, 1 the Nest, 2 the test room, 3 the Ebo
 `Profile.place` holds the choice made at the hatch. `deploy` reads it, so in a shared raid everybody goes where the first dodo chose.
 
 To add another: a builder like `game/sim/highlands.blood`, a row in `REGIONS`, `is_region`, `place_of` and `world_of`, its pieces and two pictures in `furnish` (`web/bridge.js`), and zone numbers from 16 up in `errand_tick(.Visit)`.
+
+## Rain
+Rain is one instanced draw with nothing uploaded per drop (`rain` in `web/shaders.js`). A drop knows its number; from that and the time the vertex shader works out where it lands, looks up what is there in a 256 by 256 map made once per place (`cover` in `game/art/rain.blood`: height, building, water or roof), and draws a streak or a splash. `Scene.pour` sends twelve numbers a picture: how many drops, wind, the patch of ground and the building the dodo is in.

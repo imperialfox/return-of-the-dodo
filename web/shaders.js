@@ -327,6 +327,88 @@ void main() {
 }`,
 };
 
+// Rain. Each drop is one instance and knows only its number: from that and the time it works out where it falls, what is under it, and its splash.
+// `uRain` mirrors `Scene.pour` and `uCover` mirrors `cover`, both in game/art/rain.blood.
+export const rain = {
+  vs: HEAD + FRAME + `
+layout(location=0) in vec2 aQ;
+uniform vec4 uRain[3]; uniform float uPixel; uniform highp sampler2D uCover;
+out vec2 vQ; flat out vec4 vK; flat out vec3 vC;
+vec4 dice(uint a, uint b) {
+  uvec4 v = uvec4(a, b, a ^ 0x9E3779B9u, b + 0x7F4A7C15u) * 1664525u + 1013904223u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z; v ^= v >> 16u;
+  v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z;
+  return vec4(v >> 8u) / 16777216.0;
+}
+vec4 under(vec2 p) { return texelFetch(uCover, clamp(ivec2((p + 64.0) * 2.0), 0, 255), 0) * 255.0; }
+bool dry(vec4 c) { return c.z > 254.5 || c.z > 0.5 && abs(c.z - uRain[2].x) < 0.5; } // indoors with the roof lifted off, or a ruin
+void main() {
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vQ = aQ; vK = vec4(0.0); vC = vec3(0.0);
+  uint id = uint(gl_InstanceID);
+  vec4 own = dice(id, 77u);
+  // A quarter are fat drops, near enough to see one by one; the rest are the grey of the rain behind them.
+  float fat = step(0.75, own.x), storm = uRain[0].y, speed = uRain[2].z * (0.85 + 0.3 * own.y) * mix(0.9, 1.1, fat), top = uRain[2].y;
+  float fall = top / speed, rest = 0.34, turn = uEye.w / (fall + rest) + own.z, t = fract(turn) * (fall + rest);
+  vec4 h = dice(id, uint(floor(turn)));
+  // Where it lands: a spot in the world, not on the screen, so walking does not drag the rain along.
+  vec2 at = uRain[1].xy + uRain[1].zw * (fract(h.xy - uRain[1].xy / uRain[1].zw) - 0.5);
+  vec2 spot = vec2(at.x * uTurn.y + at.y * uTurn.x, at.y * uTurn.y - at.x * uTurn.x);
+  vec4 c = under(spot);
+  if (dry(c)) return;
+  float floor_ = (c.x * 256.0 + c.y) / 65535.0 * 100.0 - 40.0;
+  // Gusts come over in sheets.
+  vec2 w = spot - vec2(1.0, 0.3) * uEye.w * (3.0 + storm * 8.0);
+  float sheet = 0.5 + 0.5 * sin(w.x * 0.33 + sin(w.y * 0.21) * 1.7) * sin(w.y * 0.27 - w.x * 0.11);
+  float a = mix(1.0, 0.35 + 1.1 * sheet, 0.35 + storm * 0.55);
+  vec3 p = vec3(spot.x, floor_, spot.y), amb = uSky.rgb * 0.62 + uSunCol.rgb * 0.30 + 0.10;
+  vec3 r = vec3(uTurn.y, 0.0, -uTurn.x);
+  if (t < fall) {
+    vec3 way = vec3(-uRain[0].z, 1.0, -uRain[0].w); // up the streak, against the wind
+    float y = top - t * speed, len = min(speed * mix(0.050, 0.062, fat), top - y);
+    vec3 low = p + way * y;
+    if (dry(under(low.xz)) && low.y < floor_ + 4.0) return;
+    vec3 v = uEye.xyz - low;
+    // From indoors, rain in front of the house would seem to fall in the room.
+    if (uRain[2].x > 0.5) { vec3 g = low - v * (low.y - uMe.y) / v.y; if (dry(under(g.xz))) return; }
+    float px = length(v) * uPixel, wide = mix(0.006, 0.010, fat), thick = max(wide, px * 0.75);
+    vec3 e = normalize(cross(way, v));
+    gl_Position = uView * vec4(low + way * len * (aQ.y * 0.5 + 0.5) + e * aQ.x * thick, 1.0);
+    vK = vec4(0.0, 0.0, 0.0, a * mix(0.22, 0.50, fat) * pow(wide / thick, 0.6)); vC = amb * vec3(0.86, 0.96, 1.06);
+  } else {
+    float k = (t - fall) / rest, pool = step(100.0, c.w) * step(c.w, 200.0), tin = step(200.0, c.w);
+    // The mist of drops too small to follow leaves only some splashes, or the ground boils.
+    if (fat < 0.5 && h.z > 0.3) return;
+    float size = mix(0.15, 0.24, fat) * mix(1.0, 1.5, pool) * (0.8 + 0.4 * h.w);
+    vec3 v = normalize(uEye.xyz - p), u = cross(v, r);
+    gl_Position = uView * vec4(p + v * 0.16 + (r * aQ.x + u * aQ.y) * size, 1.0);
+    vK = vec4(1.0 + pool + tin * 2.0, k, h.w * 6.28, a * mix(0.55, 0.85, fat)); vC = amb * vec3(0.92, 0.99, 1.05);
+  }
+}`,
+  fs: HEAD + FRAME + `
+in vec2 vQ; flat in vec4 vK; flat in vec3 vC; out vec4 o;
+void main() {
+  float a, k = vK.y;
+  if (vK.x < 0.5) { float s = vQ.y * 0.5 + 0.5; a = (1.0 - vQ.x * vQ.x) * smoothstep(0.0, 0.06, s) * pow(1.0 - s, 0.7); }
+  else {
+    // Beads thrown up in a crown, over a faint ring lying on the ground. Water has two clear rings instead; a roof only beads.
+    float r = length(vec2(vQ.x, vQ.y / uTiltK.x)), ring = 0.0;
+    if (vK.x < 1.5) ring = smoothstep(0.16, 0.0, abs(r - 0.10 - 0.55 * sqrt(k))) * (1.0 - k) * (1.0 - k) * 0.42;
+    else if (vK.x < 2.5) ring = (smoothstep(0.10, 0.0, abs(r - 0.10 - 0.78 * sqrt(k))) * 0.8 + smoothstep(0.10, 0.0, abs(r - 0.62 * k)) * 0.5) * (1.0 - k);
+    float beads = 0.0;
+    if (vK.x < 1.5 || vK.x > 2.5) for (int i = 0; i < 5; i++) {
+      float t = vK.z + float(i) * 1.2566, up = 0.7 + 0.6 * fract(vK.z * 3.7 + float(i) * 0.37);
+      vec2 q = vec2(cos(t) * 0.85 * k, sin(t) * 0.45 * k + up * 2.2 * k * (0.85 - k)), way = normalize(vec2(cos(t) * 0.85, sin(t) * 0.45 + up * 2.2 * (0.85 - 2.0 * k))), d = vQ - q;
+      float along = dot(d, way), off = dot(d, vec2(-way.y, way.x));
+      beads = max(beads, smoothstep(1.0, 0.3, length(vec2(along / 0.20, off / 0.075))));
+    }
+    a = max(ring, beads * (1.0 - k * k * k));
+  }
+  a *= vK.w;
+  if (a < 0.004) discard;
+  o = vec4(vC * a, a * 0.55); // half light laid on top, half cover, so it shows on pale sand and on dark leaves alike
+}`,
+};
+
 const FULL = HEAD + `out vec2 vT; void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vT = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 
 export const occlude = {

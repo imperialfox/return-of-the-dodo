@@ -43,3 +43,28 @@ test "in company a search that is shut stays shut until everybody has heard of i
     a.frame(0.02, f, w)
     assert a.screen == .Play && a.sim.open < 0
 }
+
+/// Seconds of a quiet trip, and how often thunder rolls far off in them.
+priv fn rolls(raid: u32, t: f32, fight: bool) -> u32 {
+    let a = App.new(7)
+        a.sim.pro.raids = raid - 1
+    a.sim.deploy(7)
+    a.sim.mobs.clear()
+    a.sim.t = t
+    a.screen = .Play
+    let n: u32 = 0
+    for _i in 0..2400u32 {
+        a.sounds.clear()
+        if fight { a.danger = 1.0 }
+        a.grumble(1.0 / 30.0)
+        for k in 0..a.sounds.len() / 5 { if a.sounds[k * 5] == FAR_THUNDER { n += 1 } }
+    }
+    n
+}
+
+test "thunder rolls far off in rain and before the cyclone, never on a clear day or in a fight" {
+    assert rolls(2, 60.0, false) >= 1 && rolls(2, 60.0, false) <= 4
+    assert rolls(1, 440.0, false) >= 1
+    assert rolls(1, 60.0, false) == 0
+    assert rolls(2, 60.0, true) == 0
+}

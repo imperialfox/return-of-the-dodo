@@ -1,4 +1,4 @@
-/// Small short-lived things: smoke, sparks, feathers, tracers, rain. Purely for show; no rule reads them.
+/// Small short-lived things: smoke, sparks, feathers, tracers. Rain has a file of its own. Purely for show; no rule reads them.
 namespace art
 
 @derive(Copy, Eq)
@@ -162,7 +162,6 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
     c.bits.retain({ b => b.life > dt })
     let storm = s.storm()
     let gale = s.gale()
-    let rain = s.rain()
     let outside = s.world.outdoors() && s.world.inside(px, pz) < 0
 
     // Loose leaves and seed fluff drift on the wind.
@@ -268,21 +267,6 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
             let y = s.world.y(x, z) + 0.8
             let hot = s.mobs[i].aim
             c.put_bit(Bit { kind: .Streak, x, y, z, size: 0.012 + hot * 0.014, r: 1.6 + hot * 2.0, g: 0.12, b: 0.08, ..BIT }, x + a.sin() * d, y, z + a.cos() * d, 0.25 + hot * 0.6)
-        }
-    }
-    // Rain, stateless: new streaks every frame read as falling water.
-    if outside || rain > 0.0 {
-        let n = (rain * 230.0 + (rain - storm) * 220.0).to_u32()
-        for _i in 0..n {
-            // Across and down the picture, which is turned.
-            let (ox, oz) = world_way(c.turn, c.lead_x + c.rng.range(-15.0, 15.0), c.lead_z + c.rng.range(-12.0, 9.0))
-            let x = c.cx + ox
-            let z = c.cz + oz
-            if s.world.inside(x, z) >= 0 { continue }
-            let y = c.rng.range(0.0, 7.0)
-            let slant = 0.25 + storm * 0.5
-            if y < 0.8 { c.put_bit(Bit { kind: .Ring, x, y: s.world.y(x, z) + 0.03, z, size: 0.05 + y * 0.12, r: 0.6, g: 0.7, b: 0.75, ..BIT }, x, y, z, 0.3) }
-            else { c.put_bit(Bit { kind: .Streak, x, y, z, size: 0.011, r: 0.55, g: 0.65, b: 0.72, ..BIT }, x - slant, y + 1.1, z - slant * 0.3, 0.32) }
         }
     }
 }
