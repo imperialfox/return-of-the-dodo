@@ -51,12 +51,12 @@ export class Post {
   /** Where this dodo stands in the Nest. The seconds show that somebody is still there. */
   about() { return { w: this.host.here(), c: Math.floor(performance.now() / 1000) }; }
 
-  close() { this.want = 0; if (this.raid) return; this.j = null; this.turn = (this.turn || 0) + 1; this.note = null; this.put(); }
+  close() { this.want = 0; if (this.raid) return; this.j = null; this.turn = (this.turn || 0) + 1; this.note = null; this.bye = 8; this.put(); }
 
   /** Everyone in the party, the first to come first. That one is in charge. Those still out keep their place. */
   circle() {
     const now = performance.now();
-    const all = [...this.peers].filter(([, q]) => q.note && q.note.b === this.build && (q.note.p || (q.note.w || q.note.t) && now - q.at < DOZE)).map(([id, q]) => ({ id, ...q.note }));
+    const all = [...this.peers].filter(([, q]) => q.note && q.note.b === this.build && (q.note.p || q.note.w || q.note.t) && now - q.at < DOZE).map(([id, q]) => ({ id, ...q.note }));
     if (this.note && this.me) all.push({ id: this.me, ...this.note });
     return all.sort((a, b) => a.j - b.j || (a.id < b.id ? -1 : 1)).slice(0, SEATS);
   }
@@ -140,7 +140,8 @@ export class Post {
   /** Once a frame: gather what this player did, and rewrite the note if it is time. */
   tick(now) {
     if (this.raid) this.send(now);
-    if (now - this.last < EVERY || !this.note) return;
+    // A farewell is said several times, since one that goes missing would leave a ghost in the Nest.
+    if (now - this.last < EVERY || !this.note && !(this.bye-- > 0)) return;
     this.last = now;
     if (!this.raid && this.note) { this.note = { ...this.note, ...this.about() }; this.tell(); }
     this.put();

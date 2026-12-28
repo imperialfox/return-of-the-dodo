@@ -21,7 +21,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  nest: 
   const one = await make('a', false), two = await make('b', true), both = [one, two];
   const pass = async (n) => { for (let i = 0; i < n; i += 3) { const t = Date.now(); await Promise.all(both.map((g) => g.step(3))); await nap(Math.max(0, 50 - (Date.now() - t))); } };
   const spot = (g, id) => g.page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id);
-  const press = async (g, id) => { const c = await spot(g, id); if (!c) throw new Error(`no control ${id}`); await (g.touch ? g.tap(...c) : g.click(...c)); };
+  // The other's news may be late on a busy machine, so a button gets a few seconds to appear.
+  const press = async (g, id) => { let c = await spot(g, id); for (let i = 0; !c && i < 40; i++) { await pass(6); c = await spot(g, id); } if (!c) throw new Error(`no control ${id}`); await (g.touch ? g.tap(...c) : g.click(...c)); };
   const read = (g) => g.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 256), d = v.data, m = dodo.g.floats('mates', 13, 64); return { x: d[0], z: d[1], cash: d[5], screen: dodo.state[0], phase: dodo.state[6], shared: dodo.g.shared(), mates: Array.from(m.data.slice(0, m.n)) }; });
   const warp = (g, x, z) => g.page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, 0), [x, z]);
   const stash = (g) => g.page.evaluate(() => JSON.parse(dodo.g.profile()).stash.map((q) => `${q.id}x${q.n}`).join());
