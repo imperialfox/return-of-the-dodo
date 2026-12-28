@@ -41,6 +41,7 @@
 | Saves in a browser | `node tests/saves.cjs` |
 | Design promises on a phone | `node tests/design.cjs` |
 | Faults already fixed | `node tests/faults.cjs` |
+| The highlands in a browser | `node tests/highlands.cjs mouse`, `touch`, `pad` |
 | Two players in one raid | `node tests/together.cjs`, `node tests/lobby.cjs` |
 | Random input | `node tests/monkey.cjs touch 3 500` |
 | Logic speed | `node tests/speed.cjs` |

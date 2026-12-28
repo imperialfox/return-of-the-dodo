@@ -1,0 +1,66 @@
+/// What the places above the hatch are called, and what is said in each. The rules are the same everywhere.
+namespace sim
+
+pub struct Region {
+    pub name: str
+    /// One line for the hatch.
+    pub about: str
+    /// The ways out, by `Exit.kind`: a name, and how it works.
+    pub ways: [(str, str); 3]
+    /// Offered at the bell.
+    pub ask: str
+    /// Said when the bell is rung, to whoever rang and to a crew.
+    pub mine: str
+    pub theirs: str
+    pub comes: str
+    pub gone: str
+    /// Who is offered the fare, and what they say to it.
+    pub payee: str
+    pub fare: str
+    /// Why the light way out refuses.
+    pub heavy: str
+}
+
+/// The maps a raid can be on, in the order the hatch offers them.
+pub const REGIONS: [u32; 2] = [0, HIGH]
+
+pub fn is_region(map: u32) -> bool { map == 0 || map == HIGH }
+
+pub fn place_of(map: u32) -> Region {
+    if map == HIGH {
+        return Region {
+            name: "Ebony Highlands",
+            about: "Rough country in the clouds, with better guards and better loot. Out by the log hoist, a porter or a goat track.",
+            ways: [
+                ("Log hoist", "Ring the bell at the western edge, then hold out for 22 seconds. Everyone hears it."),
+                ("Goat track", "Quiet, free, and built for goats: carry half your limit or less."),
+                ("Tea porter", "Always there. ${FARE} rupees, and you ride in the basket."),
+            ],
+            ask: "Ring for the log hoist (loud)",
+            mine: "You ring for the log hoist. So does everyone who can hear.",
+            theirs: "Someone rings for the log hoist. Everyone can hear it.",
+            comes: "The hoist is up. Mind the edge.",
+            gone: "The hoist went down empty. Ring again.",
+            payee: "porter",
+            fare: "\"In the basket. If anyone asks, you are Darjeeling.\"",
+            heavy: "Too loaded for the goat track: carry half or less",
+        }
+    }
+    Region {
+        name: "Cane Coast",
+        about: "Eight minutes of weather, then a cyclone. Three ways out: the pirogue at the north jetty, a smuggler, a culvert.",
+        ways: [
+            ("Pirogue", "Ring the bell at the jetty, then hold out for 22 seconds. Everyone hears it."),
+            ("The Culvert", "Quiet, free, and too narrow for greed: carry half your limit or less."),
+            ("Smuggler's cart", "Always there. ${FARE} rupees, no questions."),
+        ],
+        ask: "Ring for the pirogue (loud)",
+        mine: "You ring for the pirogue. So does everyone who can hear.",
+        theirs: "Someone rings for the pirogue. Everyone can hear it.",
+        comes: "The pirogue is at the jetty.",
+        gone: "The pirogue would not wait. Ring again.",
+        payee: "smuggler",
+        fare: "\"Under the sacks. Do not sneeze.\"",
+        heavy: "Too loaded for the culvert: carry half or less",
+    }
+}
