@@ -359,12 +359,16 @@ pub enum Stuff { Wood, Stone, Plaster, Iron, Sand }
 
 /// The face of something solid: which way it looks, how tall the thing is, and what of.
 @derive(Copy)
-pub struct Face { pub nx: f32, pub nz: f32, pub h: f32, pub stuff: Stuff, pub round: bool }
+pub struct Face {
+    pub nx: f32, pub nz: f32, pub h: f32, pub stuff: Stuff, pub round: bool
+    /// Flat and still enough for a mark to stay on it, and how far in from where shots stop its surface is drawn.
+    pub keeps: bool, pub deep: f32
+}
 
 /// What a shot travelling along (dx, dz) ran into at (x, z). No rule reads it.
 pub fn World.face(w: World, x: f32, z: f32, dx: f32, dz: f32) -> Face {
     let near: f32 = 0.3
-    let f = Face { nx: 0.0 - dx, nz: 0.0 - dz, h: 0.0, stuff: .Sand, round: false }
+    let f = Face { nx: 0.0 - dx, nz: 0.0 - dz, h: 0.0, stuff: .Sand, round: false, keeps: false, deep: 0.0 }
     let at = p2(x, z)
     let c = cell_of(z) * CELLS + cell_of(x)
     for k in w.head[c].to_u64()..w.head[c + 1].to_u64() {
@@ -373,7 +377,7 @@ pub fn World.face(w: World, x: f32, z: f32, dx: f32, dz: f32) -> Face {
         if s.hx == 0.0 {
             let d = dist(x, z, s.x, s.z)
             let gap = (d - s.r).abs()
-            if gap < near && d > 0.0001 { near = gap; at = p2(s.x, s.z); f = Face { nx: (x - s.x) / d, nz: (z - s.z) / d, h: s.h, stuff: .Wood, round: true } }
+            if gap < near && d > 0.0001 { near = gap; at = p2(s.x, s.z); f = Face { nx: (x - s.x) / d, nz: (z - s.z) / d, h: s.h, stuff: .Wood, round: true, keeps: false, deep: s.r } }
             continue
         }
         let ox = (x - s.x).abs() - s.hx
@@ -384,15 +388,24 @@ pub fn World.face(w: World, x: f32, z: f32, dx: f32, dz: f32) -> Face {
         if gap < near {
             near = gap
             at = p2(s.x, s.z)
-            f = Face { nx: if !side { 0.0 } else if dx > 0.0 { -1.0 } else { 1.0 }, nz: if side { 0.0 } else if dz > 0.0 { -1.0 } else { 1.0 }, h: s.h, stuff: .Wood, round: false }
+            f = Face { nx: if !side { 0.0 } else if dx > 0.0 { -1.0 } else { 1.0 }, nz: if side { 0.0 } else if dz > 0.0 { -1.0 } else { 1.0 }, h: s.h, stuff: .Wood, round: false, keeps: false, deep: 0.0 }
         }
     }
     if f.h == 0.0 { return f }
-    for q in w.props { if (q.x - at.x).abs() < 0.01 && (q.z - at.z).abs() < 0.01 { f.stuff = stuff_of(q.kind); return f } }
+    for q in w.props {
+        if (q.x - at.x).abs() > 0.01 || (q.z - at.z).abs() > 0.01 { continue }
+        f.stuff = stuff_of(q.kind)
+        // Trunks are thinner than the room they take up.
+        let trunk: f32 = match q.kind { .Tree | .Ebony | .Palm | .Traveller => 0.19, .Filao => 0.14, _ => 0.0 }
+        f.keeps = trunk > 0.0 || q.kind == .CrateStack || q.kind == .Chimney
+        f.deep = if trunk > 0.0 { maxf(f.deep - trunk * q.s, 0.0) } else { 0.0 }
+        return f
+    }
     for b in w.buildings {
         for q in b.spans {
             if at.x < q.x0 - 0.01 || at.x > q.x1 + 0.01 || at.z < q.z0 - 0.01 || at.z > q.z1 + 0.01 { continue }
             f.stuff = if b.style == 0 { .Wood } else if b.style == 2 { .Iron } else if b.style == 3 { .Plaster } else { .Stone }
+            f.keeps = true
             return f
         }
     }

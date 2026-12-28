@@ -26,7 +26,7 @@
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
-| What a shot looks and feels like: flames, light, spent cases, rumble | `node tests/shots.cjs` |
+| What a shot looks and feels like: flames, light, spent cases, rumble, bullet holes, the steps of a reload | `node tests/shots.cjs` |
 | Recorded or home-made music | `node tests/music.cjs` |
 | Gun parts and old saves in a browser | `node tests/parts.cjs mouse`, `touch`, `pad` |
 | Proof of life in a browser | `node tests/proofs.cjs mouse`, `touch`, `pad` |
@@ -57,6 +57,7 @@
 | Chosen keys and buttons in a browser | `node tests/keys.cjs mouse`, `pad` |
 | Enemies running away | `node tests/flee.cjs` |
 | Boat, cyclone, boss | `node tests/coast.cjs boat`, `cyclone`, `boss` |
+| Blood and other marks on floors and walls | `blood test game/app/blood_tests.blood`, `node tests/blood.cjs` |
 | Horde mode | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
 | Menu pointer | `node tests/pointer.cjs` |

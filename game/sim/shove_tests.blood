@@ -38,7 +38,7 @@ test "nobody is pushed into a wall by their own gun" {
 test "a round knows what it ran into, and which side of it" {
     let w = lab()
     let wall = w.face(-10.0, -9.85, 0.0, -1.0)
-    assert wall.stuff == .Stone && wall.nz == 1.0 && wall.nx == 0.0 && wall.h > 2.0
+    assert wall.keeps && wall.stuff == .Stone && wall.nz == 1.0 && wall.nx == 0.0 && wall.h > 2.0
     let other = island()
     let trees: u32 = 0
     for p in other.props {
@@ -46,7 +46,7 @@ test "a round knows what it ran into, and which side of it" {
         for s in other.solids {
             if s.hx != 0.0 || s.x != p.x || s.z != p.z || s.h < 0.7 { continue }
             let f = other.face(p.x + s.r, p.z, -1.0, 0.0)
-            if f.round && f.stuff == .Wood && f.nx > 0.99 { trees += 1 }
+            if f.round && f.keeps && f.deep >= 0.0 && f.deep < 0.36 && f.stuff == .Wood && f.nx > 0.99 { trees += 1 }
         }
     }
     assert trees > 40

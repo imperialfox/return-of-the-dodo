@@ -2,7 +2,7 @@
 namespace art
 
 @derive(Copy, Eq)
-pub enum Puff { Smoke, Streak, Chip, Ring, Flash, Glow, Feather, Flame }
+pub enum Puff { Smoke, Streak, Chip, Ring, Flash, Glow, Feather, Flame, Drop }
 
 @derive(Copy)
 pub struct Bit {
@@ -25,7 +25,7 @@ pub const CASES: u64 = 160
 priv const CASE_BRASS: u32 = 0xe0a83c
 priv const CASE_PAPER: u32 = 0xc03a28
 
-priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow => 5.0, .Feather => 6.0, .Flame => 7.0 } }
+priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow => 5.0, .Feather => 6.0, .Flame => 7.0, .Drop => 9.0 } }
 
 priv fn Scene.spawn(mut c: Scene, b: Bit) { if c.bits.len() < 520 { c.bits.push(Bit { max: b.life, ..b }) } }
 
@@ -117,7 +117,7 @@ priv fn horned(s: sim.Sim, who: u64) -> bool {
 }
 
 /// Is something at this spot in the player's view? Unseen enemies must not give themselves away by their sparks.
-priv fn in_view(s: sim.Sim, x: f32, z: f32) -> bool { s.phase != .Raid || s.can_see(x, z) }
+pub fn in_view(s: sim.Sim, x: f32, z: f32) -> bool { s.phase != .Raid || s.can_see(x, z) }
 
 /// A round meets something solid at (x, z), and `yaw` is the way back to the gun. What flies off is what it is made of.
 priv fn Scene.strike(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, yaw: f32) {
@@ -125,7 +125,8 @@ priv fn Scene.strike(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, yaw: f32)
     let f = s.world.face(x, z, 0.0 - bx, 0.0 - bz)
     // Off low things it is nearer the top than it would be at the height a gun is held.
     let up = sim.minf(0.72 + c.rng.range(-0.16, 0.22), sim.maxf(f.h - 0.12, 0.3))
-    let q = Bit { x: x + f.nx * 0.03, y: y + up, z: z + f.nz * 0.03, ..BIT }
+    let q = Bit { x: x + f.nx * (0.03 - f.deep), y: y + up, z: z + f.nz * (0.03 - f.deep), ..BIT }
+    if f.keeps { c.hole(s, x + f.nx * (0.005 - f.deep), y + up, z + f.nz * (0.005 - f.deep), f.nx, f.nz, (if f.round { 0.045 } else { 0.06 }) * c.rng.range(0.85, 1.2), if f.stuff == .Plaster { 0.25 } else { 0.0 }) }
     // Between straight out and back the way it came.
     let (ox, oz) = (f.nx * 0.7 + bx * 0.3, f.nz * 0.7 + bz * 0.3)
     // Sparks, how pale the dust, how much of it, and what the bits look like.
@@ -136,6 +137,9 @@ priv fn Scene.strike(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, yaw: f32)
         .Iron => (12, 2, 2, [0.42, 0.30, 0.25]),
         .Sand => (0, 6, 6, [0.74, 0.62, 0.42]),
     }
+    // Eight pellets land together. Each has its say, but one cloud is enough for most of them.
+    if c.struck == s.ticks { puffs = 1; bits = 3; sparks = sparks / 2 }
+    c.struck = s.ticks
     let hard = f.stuff == .Iron || f.stuff == .Stone
     if sparks > 0 { c.spawn(Bit { kind: .Glow, life: 0.07, size: if hard { 0.36 } else { 0.22 }, r: 2.4, g: 1.3, b: 0.45, a: if c.calm { 0.25 } else { 0.8 }, ..q }) }
     c.burst(Bit { kind: .Streak, life: 0.17, size: 0.028, vx: ox * 3.4, vz: oz * 3.4, r: 2.8, g: 1.8, b: 0.7, fall: 6.0, ..q }, sparks, 3.2, 2.6)
@@ -248,15 +252,19 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
         }
         .Impact => if in_view(s, e.x, e.z) { c.strike(s, e.x, y, e.z, e.b) }
         .HitMob | .Crit => {
-            // Stuffing, not gore: tufts of fur, buttons and paperwork.
             c.rock(s, e.x, e.z, e.b, e.a * (if e.kind == .Crit { 1.4 } else { 1.0 }))
+            c.bleed(s, e.x, e.z, e.b, if e.kind == .Crit { e.a * 1.3 } else { e.a }, in_view(s, e.x, e.z))
             let q = Bit { x: e.x, y: y + 0.7, z: e.z, vx: e.b.sin() * 2.4, vz: e.b.cos() * 2.4, ..BIT }
             let n: u32 = if e.kind == .Crit { 12 } else { 6 }
             c.burst(Bit { kind: .Feather, life: 0.7, size: 0.085, r: 0.55, g: 0.46, b: 0.38, drag: 2.4, fall: 3.0, ..q }, n, 1.8, 2.2)
-            c.burst(Bit { kind: .Chip, life: 0.45, size: 0.05, r: 0.62, g: 0.09, b: 0.07, fall: 8.0, ..q }, n, 1.6, 2.4)
+            // Drops fly on the way the shot was going, inside a short red mist.
+            let wet = Bit { kind: .Drop, life: 0.6, size: 0.03, vx: e.b.sin() * 3.4, vz: e.b.cos() * 3.4, r: 0.34, g: 0.009, b: 0.008, drag: 0.6, fall: 11.0, ..q }
+            c.burst(wet, n + sim.minf(e.a * 0.15, 8.0).to_u32(), 1.7, 2.6)
+            c.burst(Bit { life: 0.26, size: 0.13, grow: 0.9, vx: e.b.sin() * 1.8, vz: e.b.cos() * 1.8, r: 0.42, g: 0.016, b: 0.013, a: 0.55, drag: 4.0, ..q }, 2, 0.5, 0.5)
             if e.kind == .Crit { c.spawn(Bit { kind: .Ring, life: 0.22, size: 0.25, grow: 4.0, r: 2.2, g: 1.6, b: 0.7, vx: 0.0, vz: 0.0, ..q }) }
         }
         .Kill => {
+            c.pool(s, e.x, e.z, e.a.to_u32(), in_view(s, e.x, e.z))
             let q = Bit { x: e.x, y: y + 0.4, z: e.z, ..BIT }
             c.burst(Bit { life: 0.7, size: 0.3, grow: 0.9, r: 0.72, g: 0.64, b: 0.52, a: 0.4, drag: 2.6, ..q }, 7, 1.8, 0.7)
             for _i in 0..6u32 { c.spawn(Bit { kind: .Feather, life: c.rng.range(0.9, 1.7), size: 0.13, vx: c.rng.range(-1.2, 1.2), vz: c.rng.range(-1.2, 1.2), vy: c.rng.range(1.6, 3.0), r: 0.93, g: 0.89, b: 0.78, drag: 1.8, fall: 2.4, spin: c.rng.range(0.0, 6.0), ..q }) }
@@ -377,11 +385,12 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
             let floor = s.world.y(b.x, b.z) + 0.03
             if b.y < floor { b.y = floor; b.vx *= 0.6; b.vz *= 0.6; b.vy = 0.0 }
         }
+        if b.kind == .Drop && b.y < s.world.y(b.x, b.z) { b.life = 0.0 }
         c.bits[i] = b
         let t = b.life / b.max
         let a = b.a * (if b.kind == .Smoke { sim.smooth(0.0, 0.75, t) } else { sim.smooth(0.0, 0.35, t) })
         // A streak trails behind itself; a flame reaches ahead.
-        let l: f32 = if b.kind == .Streak { 0.035 } else if b.kind == .Flame { 0.0 - b.long } else { 0.0 }
+        let l: f32 = if b.kind == .Streak || b.kind == .Drop { 0.035 } else if b.kind == .Flame { 0.0 - b.long } else { 0.0 }
         c.put_bit(b, b.x - b.vx * l, b.y - b.vy * l, b.z - b.vz * l, a)
     }
 
