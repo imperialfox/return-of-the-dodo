@@ -28,7 +28,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  roam $
   await h.setOut(-20, 24); await step(10);
   await bag(); let a = await read(); check(a.screen === 2, 'the pockets open', a.screen); await step(10); await shot('pockets');
   await go(); await step(60); let b = await read(); check(b.screen === 2 && b.x > a.x + 2, 'the dodo walks behind them', [a, b]);
-  check(Math.abs(Math.atan2(Math.sin(b.yaw - Math.PI / 2), Math.cos(b.yaw - Math.PI / 2))) < 0.2, 'facing the way it goes', b.yaw);
+  const [right, down] = await g.way(Math.sin(b.yaw), Math.cos(b.yaw)); check(right > 0.98 && Math.abs(down) < 0.2, 'facing the way it goes', b.yaw);
 
   // Choosing things in mid-walk.
   const pack = async () => (await json()).pro.pack.map((q) => q.id);

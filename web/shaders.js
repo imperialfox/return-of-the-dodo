@@ -13,7 +13,7 @@ layout(std140) uniform Frame {
   vec4 uFog;      // rgb, camera distance
   vec4 uHole;     // player on screen xy, radius, depth
   vec4 uMisc;     // player velocity xz, shadow half width, lens
-  vec4 uPad0; vec4 uTiltK; /* tilt 2, mist, map */ vec4 uPad2; vec4 uPad3; vec4 uPad4;
+  vec4 uTurn; /* sin and cos of the camera's turn, how wide treetops part round a dodo indoors, width over height of the picture */ vec4 uTiltK; /* tilt 2, mist, map */ vec4 uGaps[3]; // the same as uHole for three animals in sight
 };`;
 
 const LIGHT = `
@@ -53,6 +53,8 @@ vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim
   float g = mix(120.0, 4.0, sqrt(rough));
   float spec = pow(max(dot(n, h), 0.0), g) * (g + 8.0) * 0.04 * (1.0 - rough) * step(0.0, nl) * sh;
   float fr = pow(1.0 - min(abs(dot(n, v)), 1.0), 4.0) * (1.0 - leaf * 0.85);
+  // Shade keeps the colour of the sky instead of going black.
+  hemi += (1.0 - uCone.w) * uSky.rgb * vec3(0.60, 0.66, 0.92) * 0.36 * ao * (1.0 - sh * max(nl, 0.0));
   vec3 c = base * (sun + hemi) + uSunCol.rgb * spec * 0.55 + uSky.rgb * fr * (0.10 + (1.0 - rough) * 0.5) * ao;
   c += base * uSunCol.rgb * leaf * sh * pow(max(dot(-v, uSunDir.xyz), 0.0), 3.0) * 0.5;
   c += rim * fr * uSunCol.rgb * 0.25;
@@ -70,6 +72,9 @@ vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim
 vec3 fogged(vec3 c, vec3 p) {
   float d = length(uEye.xyz - p) - uFog.w;
   float f = 1.0 - exp(-max(d + 6.0, 0.0) * uHurt.w * 2.2);
+  // Air: what lies further up the picture pales toward the light.
+  float air = step(uCone.w, 0.5) * (1.0 - uTiltK.z);
+  c = mix(c, uSky.rgb * 0.50 + uSunCol.rgb * 0.12, air * 0.20 * smoothstep(1.5, 11.0, d));
   c = mix(c, uFog.rgb * (uSky.rgb * 0.7 + uSunCol.rgb * 0.12), f * step(uCone.w, 0.5));
   // Mist thickens away from the dodo and drifts in banks.
   if (uTiltK.z > 0.0) {
@@ -131,15 +136,23 @@ void main() {
 }`,
   fs: HEAD + FRAME + LIGHT + `
 in vec3 vP; in vec3 vN; in vec4 vC; in vec4 vM; in vec4 vF; in float vFlash;
-out vec4 o;
+out vec4 o; uniform float uHero;
 void main() {
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float keep = vF.x;
-  if (vF.y > 0.0) {
+  float up = vP.y - uMe.y;
+  if (vF.y > 0.0 && up > 0.9) {
+    // Nothing tall hides the dodo, nor an animal it can see.
     vec4 q = uView * vec4(vP, 1.0);
-    vec2 d = (q.xy / q.w - uHole.xy) * vec2(uMisc.w / uView[0][0], 1.0);
-    float open = smoothstep(uHole.z * 1.5, uHole.z * 0.7, length(d));
-    keep *= 1.0 - open * 0.93 * step(q.w, uHole.w - 0.7) * step(uMe.y + 0.9, vP.y);
+    vec2 at = q.xy / q.w, wide = vec2(uTurn.w, 1.0);
+    float open = 0.0;
+    if (q.w < uHole.w - 0.7) {
+      float l = length((at - uHole.xy) * wide);
+      open = smoothstep(uHole.z * 1.5, uHole.z * 0.7, l);
+      if (uTurn.z > 0.0 && up > 2.5) open = max(open, smoothstep(uTurn.z * 1.4, uTurn.z * 0.8, l) * smoothstep(2.5, 3.0, up));
+    }
+    for (int i = 0; i < 3; i++) if (q.w < uGaps[i].w - 0.7) open = max(open, smoothstep(uGaps[i].z * 1.5, uGaps[i].z * 0.7, length((at - uGaps[i].xy) * wide)));
+    keep *= 1.0 - open * 0.93;
   }
   if (keep < 0.995 && keep <= ign) discard;
   vec3 n = normalize(vN);
@@ -148,6 +161,12 @@ void main() {
   float rough = mix(vM.x, vM.x * 0.55, uSky.w * smoothstep(0.2, 0.9, n.y));
   vec3 base = vC.rgb * mix(1.0, 0.72, uSky.w * (1.0 - leaf * 0.5));
   vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0);
+  if (uHero > 0.5) {
+    vec3 v = normalize(uEye.xyz - vP); float e = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.2);
+    vec2 up = -vec2(uTurn.x, uTurn.y);
+    float away = smoothstep(-0.2, 0.7, dot(n.xz, up) + n.y * 0.35);
+    c += (uSunCol.rgb * 0.34 + uSky.rgb * 0.40) * e * away * 1.1 * (1.0 - smoothstep(0.25, 0.7, base.g));
+  }
   c += vC.rgb * vM.y * 8.0 * vF.w;
   c = mix(c, vec3(2.6, 2.3, 1.9), clamp(vFlash, 0.0, 1.0) * 0.75);
   o = vec4(fogged(c, vP), 1.0);
@@ -219,6 +238,8 @@ void main() {
     c *= mix(1.0, 0.62, uSky.w); rough = mix(rough, 0.08, pud);
     n = normalize(n + vec3(n3.r - n3.g, 0.0, n3.b - n3.r) * 0.55 * (1.0 - pud));
   }
+  // Ground is the stage: less colour and less speckle than whoever stands on it.
+  if (uCone.w < 0.5) { float q = dot(c, vec3(0.3, 0.55, 0.15)); vec3 calm = mix(vec3(q), c, 0.93); calm = calm * mix(1.0, pow(0.16 / max(q, 0.02), 0.20), 0.8); c = calm * 0.97; }
   vec3 done = lit(c, n, vP, rough, ao, 0.0, 0.0) * mix(0.72, 1.0, ao);
   // Below the edge of the highlands lies cloud.
   if (uTiltK.w > 2.5) done = mix(done, (vec3(0.74, 0.80, 0.82) + (texture(uNoise, w * 0.02 + uEye.w * 0.004).r - 0.5) * 0.35) * (uSky.rgb * 0.7 + uSunCol.rgb * 0.2), smoothstep(-1.5, -8.0, vP.y) * 0.94);
@@ -279,7 +300,7 @@ layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6)
 out vec2 vQ; out vec4 vC; flat out float vK; out float vS;
 void main() {
   vec3 p = iA.xyz; float s = iA.w, k = iB.w; vQ = aQ; vC = iC; vK = k; vS = iD.x;
-  vec3 r = vec3(1.0, 0.0, 0.0), v = normalize(uEye.xyz - p), u = normalize(cross(v, r));
+  vec3 r = vec3(uTurn.y, 0.0, -uTurn.x), v = normalize(uEye.xyz - p), u = normalize(cross(v, r));
   if (k > 0.5 && k < 1.5) {
     vec3 d = iB.xyz - p; vec3 e = normalize(cross(d + vec3(0.0, 0.0001, 0.0), v));
     p += d * (aQ.y * 0.5 + 0.5) + e * aQ.x * s;
@@ -384,15 +405,22 @@ void main() {
   // Back to the world, to ask whether the dodo can see this spot.
   vec2 e = (vT * 2.0 - 1.0) * uProj.zw * d;
   float s = uTiltK.x, k = uTiltK.y;
-  vec3 p = uEye.xyz + vec3(e.x, k * e.y - s * d, -s * e.y - k * d);
+  float bk = -s * e.y - k * d; vec3 p = uEye.xyz + vec3(uTurn.y * e.x + uTurn.x * bk, k * e.y - s * d, -uTurn.x * e.x + uTurn.y * bk);
   vec2 m = p.xz - uMe.xz; float r = length(m);
   float a = atan(m.x, m.y);
   float off = abs(mod(a - uMe.w + 3.14159265, 6.2831853) - 3.14159265);
   float cone = smoothstep(uCone.x + 0.10, uCone.x - 0.06, off);
   float near = smoothstep(uCone.y + 0.8, uCone.y - 0.8, r);
-  float reach = texture(uRays, vec2(a / 6.2831853 + 0.5 / 256.0, 0.5)).r;
-  float open = smoothstep(reach + 1.5, reach + 0.35, r);
-  float seen = max(cone, near) * open;
+  // Edges of what cannot be seen soften with distance, like the edge of a shadow: an even share of eight neighbouring rays.
+  float open = 0.0, eyes = max(cone, near);
+  if (eyes > 0.0) {
+    float x = a / 6.2831853 * 256.0, j = floor(x); x -= j;
+    // Most of the picture is well inside what all eight can see, or well outside.
+    vec4 q = texelFetch(uRays, ivec2(int(j) & 255, 0), 0);
+    if (r <= q.y + 0.35) open = 7.0;
+    else if (r < q.z + 1.8) for (int i = -3; i <= 4; i++) open += smoothstep(1.8, 0.35, r - texelFetch(uRays, ivec2((int(j) + i) & 255, 0), 0).r) * (i == -3 ? 1.0 - x : i == 4 ? x : 1.0);
+  }
+  float seen = eyes * open / 7.0;
   float dim = (1.0 - seen) * uCone.z;
   float l = dot(c, vec3(0.3, 0.55, 0.15));
   c = mix(c, vec3(l) * vec3(0.62, 0.80, 1.05) * 0.16 + c * 0.20, dim * 0.86);
@@ -521,9 +549,12 @@ void main() {
     float r = length(vL), a = fract(atan(vL.x, -vL.y) / 6.2831853 - vF.z);
     float ring = smoothstep(0.8, -0.8, abs(r - vR.x + vF.y * 0.5) - vF.y * 0.5);
     c.a *= ring * (vF.w >= 1.0 ? 1.0 : step(a, vF.w));
-  } else if (k < 4.5) {                 // triangle pointing up, turned clockwise by y
-    vec2 p = vL / vR.xy; float d = max(p.y - 1.0, abs(p.x) * 0.9 - p.y * 0.5 - 0.5); c.a *= smoothstep(0.08, -0.08, d);
-  } else if (k < 5.5) { vec4 t = texture(uMap, vT); c = vec4(t.rgb * c.rgb, t.a * c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y))); }
+  } else if (k < 4.5) {                 // triangle pointing up, turned clockwise by y; with z a slim one with a notch, which shows its direction at any angle
+    vec2 p = vL / vR.xy; float d = vF.z > 0.5 ? max(p.y - 0.55 - abs(p.x) * 0.6, abs(p.x) * 1.25 - p.y * 0.5 - 0.5) : max(p.y - 1.0, abs(p.x) * 0.9 - p.y * 0.5 - 0.5); c.a *= smoothstep(0.08, -0.08, d);
+  } else if (k < 5.5) {                 // the map, turned by z
+    float s = sin(vF.z), q = cos(vF.z); vec2 m = vec2(vT.x * q + vT.y * s, vT.y * q - vT.x * s); vec4 t = texture(uMap, clamp(m + 0.5, 0.002, 0.998));
+    t.rgb = mix(t.rgb, vec3(0.055, 0.115, 0.115), smoothstep(0.490, 0.498, max(abs(m.x), abs(m.y)))); // past the edge of the sheet
+    c = vec4(t.rgb * c.rgb, t.a * c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y))); }
   if (c.a < 0.003) discard;
   o = vec4(c.rgb * c.a, c.a);
 }`,

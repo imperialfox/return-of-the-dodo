@@ -16,15 +16,15 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   const put = (n, o) => { for (const [k, v] of Object.entries(o)) parts[n] = parts[n].replace(new RegExp(`"${k}":(-?[\\d.e-]+|"[^"]*"|true|false)`), `"${k}":${v}`); };
   const at = (n, x, z, more) => put(n, { kind: 0, x, z, px: x, pz: z, hx: x, hz: z, lx: x, lz: z, hr: 1.0, going: false, yaw: 0.0, notice: 0.0, ...more });
   at(0, -20.0, 32.0, { hp: 28.0 }); at(1, -20.0, 45.0, {}); at(2, -18.0, 46.0, {});
-  let ran = null, tries = 0;
+  await step(1); const [sx, sy] = await g.way(0, 1); let ran = null, tries = 0;
   for (; !ran && tries < 6; tries++) {
     const b = (body.slice(0, from) + parts.join('')).replace(/"rng":\{"(\w+)":\d+/, (m, k) => `"rng":{"${k}":${7919 * (tries + 1)}`);
     if (!await page.evaluate((t) => dodo.give(0, t), `DODO 2 ${sum(b)} ${b}`)) { check(false, 'the staged save loads'); break; }
     await step(5); let c = await ids(); if (c[900]) { await g.click(...c[900]); c = await ids(); } if (c[600]) await g.click(...c[600]);
     await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -20, 27, 0, 60)); await step(2);
     for (let i = 0; i < 25 && !ran; i++) {
-      // South is down the screen.
-      await page.mouse.move(640, 560); await step(2); await page.mouse.down(); await step(2); await page.mouse.up(); await step(10);
+      // The clerk is to the south.
+      await page.mouse.move(640 + 200 * sx, 360 + 200 * sy); await step(2); await page.mouse.down(); await step(2); await page.mouse.up(); await step(10);
       const s = await save(); if (!s.raid.length) break;
       const m = s.raid[0].mobs[0]; if (m.mood === 'Flee') ran = s; else if (m.mood === 'Dead') break;
     }

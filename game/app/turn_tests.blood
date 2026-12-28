@@ -1,0 +1,72 @@
+/// The camera is turned: what is up on the screen, on a stick, under a thumb and on the map has to be the same way in the world.
+namespace app
+
+priv fn stage() -> (sim.Sim, art.Scene, Pad, Ui) {
+    let s = sim.Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.me.x = -20.0
+    s.me.z = 27.0
+    let c = art.Scene.new()
+    c.aspect = 16.0 / 9.0
+    let p = Pad.new()
+    p.turn = c.turn
+    let u = Ui.new()
+    u.w = 1280.0
+    u.h = 720.0
+    c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0)
+    (move s, move c, move p, move u)
+}
+
+/// Which way on the screen a step this way in the world goes, as a unit right and down.
+priv fn step(c: art.Scene, s: sim.Sim, x: f32, z: f32) -> (f32, f32) {
+    let y = s.world.y(s.me.x, s.me.z)
+    let (ax, ay, _a) = c.project(s.me.x, y, s.me.z)
+    let (bx, by, _b) = c.project(s.me.x + x * 0.5, y, s.me.z + z * 0.5)
+    let (dx, dy) = ((bx - ax) * c.aspect, ay - by)
+    let l = sim.maxf((dx * dx + dy * dy).sqrt(), 0.0001)
+    (dx / l, dy / l)
+}
+
+test "up, down, left and right are the picture's on keys, sticks and thumbs" {
+    let (s, c, p, u) = stage()
+    for (x, y, key) in [(0.0f32, -1.0f32, 22u64), (0.0, 1.0, 18), (-1.0, 0.0, 0), (1.0, 0.0, 3)] {
+        for dev in [Device.Mouse, Device.Pad, Device.Touch] {
+            u.dev = dev
+            p.keys = 1u64 << key
+            p.lx = x
+            p.ly = y
+            p.move_dx = x
+            p.move_dy = y
+            for w in [p.intent(u, s, c, 0.0, false, 0.5), p.stroll(u, s)] {
+                let (sx, sy) = step(c, s, w.mx, w.mz)
+                assert (sx - x).abs() < 0.02 && (sy - y).abs() < 0.02
+            }
+        }
+    }
+}
+
+test "a point picked on the picture is the point drawn there" {
+    let (s, c, _p, _u) = stage()
+    let y = s.world.y(-20.0, 27.0) + 0.72
+    for (x, z) in [(-20.0f32, 27.0f32), (-14.0, 30.0), (-26.0, 24.0), (-22.0, 19.0)] {
+        let (sx, sy, _w) = c.project(x, y, z)
+        let q = c.pick(sx, sy, y)
+        assert sim.dist(q.x, q.z, x, z) < 0.05
+    }
+}
+
+test "the map is turned like the picture, and a press on it finds the place under it" {
+    let (s, c, _p, _u) = stage()
+    let m = Chart { m: rect(100.0, 50.0, 600.0, 600.0), turn: c.turn }
+    let (x0, y0) = m.at(s.me.x, s.me.z)
+    for (x, z) in [(1.0f32, 0.0f32), (0.0, 1.0), (-0.7, 0.7)] {
+        let (x1, y1) = m.at(s.me.x + x, s.me.z + z)
+        let l = ((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)).sqrt()
+        let (sx, sy) = step(c, s, x, z)
+        // The picture leans away, so it squashes up and down; the sides still have to agree.
+        assert (x1 - x0) / l * sx > -0.001 && (y1 - y0) / l * sy > -0.001
+        let (bx, bz) = m.under(x1, y1)
+        assert sim.dist(bx, bz, s.me.x + x, s.me.z + z) < 0.01
+    }
+}

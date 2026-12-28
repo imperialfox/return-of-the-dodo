@@ -331,10 +331,9 @@ priv fn App.known(mut a: App, s: Stall, whole: Box, size: f32) {
     a.ui.pane(b, MAIN)
     let m = rect(b.x + s.pad, b.y + s.pad, side, side)
     let h = a.ui.spot(3390, m)
-    a.ui.chart(m, 0.0, 0.0, 1.0, 1.0, 0.95)
+    let sheet = a.chart_up(m, 0.95)
     a.ui.frame(m, INK, 0.0, 10.0, if h.hot { 0xffffff } else { CREAM }, if h.hot { 0.95 } else { 0.3 }, 1.4)
     let w = a.sheet_of(a.sim.pro.place)
-    let k = side / 128.0
     let d: f32 = if small { 15.0 } else { 19.0 }
     let pins: Vec<(f32, f32, u32, u32)> = []
     for e in w.exits { pins.push((e.x, e.z, S_EXIT, LEAF)) }
@@ -342,8 +341,9 @@ priv fn App.known(mut a: App, s: Stall, whole: Box, size: f32) {
     if a.sim.pro.remains.len() > 0 && a.sim.pro.remains[0].map == w.map { pins.push((a.sim.pro.remains[0].x, a.sim.pro.remains[0].z, S_SKULL, CREAM)) }
     a.atlas.push(move w)
     for (x, z, sym, hex) in pins {
-        let px = sim.clampf(m.x + (x + 64.0) * k, m.x + d * 0.5, m.x + side - d * 0.5)
-        let py = sim.clampf(m.y + (z + 64.0) * k, m.y + d * 0.5, m.y + side - d * 0.5)
+        let (qx, qy) = sheet.at(x, z)
+        let px = sim.clampf(qx, m.x + d * 0.5, m.x + side - d * 0.5)
+        let py = sim.clampf(qy, m.y + d * 0.5, m.y + side - d * 0.5)
         a.ui.fill(rect(px - d * 0.5, py - d * 0.5, d, d), INK, 0.88, d * 0.5)
         a.ui.sym(d * 0.72, px, py, sym, hex, 1.0)
     }

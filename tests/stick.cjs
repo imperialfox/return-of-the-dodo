@@ -11,7 +11,8 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
   await page.evaluate(() => { window.con = { a: [0, 0, 0, 0], b: [] }; navigator.getGamepads = () => [{ connected: true, axes: con.a, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: con.b.includes(i), value: con.b.includes(i) ? 1 : 0 })) }]; });
   /** One picture for each stick position; answers where the dodo faced on each. */
   const run = (list) => page.evaluate((list) => list.map(([lx, ly, rx, ry, ...b]) => { con.a = [lx, ly, rx, ry]; con.b = b; dodo.frame(1 / 120, false); return dodo.g.floats('probe', 9, 256).data[3]; }), list);
-  const at = (deg, tilt, noise = 0) => { const a = deg / DEG; return [0, 0, Math.sin(a) * tilt + rnd() * noise, Math.cos(a) * tilt + rnd() * noise]; };
+  // Degrees are the world's; the stick is pushed the way that runs on the screen.
+  const [right, down] = await g.way(1, 0), at = (deg, tilt, noise = 0) => { const a = deg / DEG, x = Math.sin(a), z = Math.cos(a); return [0, 0, (x * right - z * down) * tilt + rnd() * noise, (x * down + z * right) * tilt + rnd() * noise]; };
   const hold = (n, f) => Array.from({ length: n }, (_, i) => f(i));
   const press = async (b) => { await run(hold(4, () => [0, 0, 0, 0, b])); await run(hold(6, () => [0, 0, 0, 0])); };
   const read = () => page.evaluate(() => { const v = dodo.g.floats('probe', 9, 512), d = Array.from(v.data.slice(0, v.n)); return { x: d[0], z: d[1], screen: dodo.state[0], phase: dodo.state[6], mobs: Array.from({ length: d[11] }, (_, i) => { const [x, z, hp, kind] = d.slice(12 + i * 6); return { i, x, z, hp, kind }; }) }; });
