@@ -1,0 +1,77 @@
+// Collects raw device state into the arrays Blood reads. No meaning is attached here; see game/app/input.blood.
+const KEYS = { Space: 36, Tab: 37, Escape: 38, Enter: 39, NumpadEnter: 39, ShiftLeft: 40, ShiftRight: 40, ControlLeft: 41, ControlRight: 41, ArrowUp: 42, ArrowDown: 43, ArrowLeft: 44, ArrowRight: 45, Backspace: 46 };
+for (let i = 0; i < 26; i++) KEYS['Key' + String.fromCharCode(65 + i)] = i;
+for (let i = 0; i < 10; i++) KEYS['Digit' + i] = 26 + i;
+export const FLOATS = 16 + 10 * 4, WORDS = 12;
+
+export class Input {
+  constructor(canvas, wake) {
+    this.held = [0, 0]; this.hits = [0, 0]; this.mouse = 0; this.clicks = 0; this.moved = false;
+    this.mx = -99; this.my = -99; this.wheel = 0; this.touches = new Map(); this.f = new Float32Array(FLOATS); this.w = new Uint32Array(WORDS);
+    const on = (t, n, f, o) => t.addEventListener(n, f, o);
+    on(window, 'keydown', (e) => {
+      wake();
+      const k = KEYS[e.code];
+      if (k === undefined || e.metaKey || e.altKey || (e.ctrlKey && k !== 41)) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      this.held[k >> 5] |= 1 << (k & 31); this.hits[k >> 5] |= 1 << (k & 31);
+    });
+    on(window, 'keyup', (e) => { const k = KEYS[e.code]; if (k !== undefined) this.held[k >> 5] &= ~(1 << (k & 31)); if (e.key === 'Meta') this.held = [0, 0]; });
+    const point = (e) => { this.mx = e.clientX; this.my = e.clientY; };
+    on(window, 'mousemove', (e) => { point(e); if (e.movementX || e.movementY) this.moved = true; });
+    on(canvas, 'mousedown', (e) => { wake(); point(e); e.preventDefault(); const b = [1, 4, 2][e.button] || 0; this.mouse |= b; this.clicks |= b; this.moved = true; });
+    on(window, 'mouseup', (e) => { point(e); this.mouse &= ~([1, 4, 2][e.button] || 0); wake(); });
+    on(canvas, 'contextmenu', (e) => e.preventDefault());
+    on(canvas, 'wheel', (e) => { e.preventDefault(); this.wheel += Math.sign(e.deltaY); }, { passive: false });
+    const touch = (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        const q = this.touches.get(t.identifier);
+        if (e.type === 'touchstart') this.touches.set(t.identifier, { x: t.clientX, y: t.clientY, told: false, done: false });
+        else if (q) { q.x = t.clientX; q.y = t.clientY; if (e.type !== 'touchmove') q.done = true; }
+      }
+      if (e.type !== 'touchmove') wake();
+    };
+    for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) on(canvas, n, touch, { passive: false });
+    for (const n of ['gesturestart', 'dblclick', 'selectstart']) on(document, n, (e) => e.preventDefault());
+    on(window, 'blur', () => this.release());
+  }
+
+  /** Let go of everything, so nothing sticks when the window loses focus. */
+  release() { this.held = [0, 0]; this.mouse = 0; for (const t of this.touches.values()) t.done = true; }
+
+  read(width, height, safe, hidden) {
+    const { f, w } = this;
+    f.fill(0); w.fill(0);
+    f.set([width, height, ...safe, this.mx, this.my, this.wheel]);
+    w.set([this.held[0] >>> 0, this.held[1] >>> 0, this.hits[0] >>> 0, this.hits[1] >>> 0, this.mouse, this.clicks]);
+    const pad = (navigator.getGamepads?.() || []).find((p) => p && p.connected && p.buttons.length >= 10);
+    if (pad) {
+      for (let i = 0; i < 4; i++) f[9 + i] = pad.axes[i] || 0;
+      f[13] = pad.buttons[6]?.value || 0; f[14] = pad.buttons[7]?.value || 0;
+      let b = 0;
+      pad.buttons.forEach((q, i) => { if (q.pressed && i < 17 && i !== 6 && i !== 7) b |= 1 << i; });
+      w[6] = b;
+    }
+    this.pad = pad || null;
+    let n = 0;
+    for (const [id, t] of this.touches) {
+      if (n === 10) break;
+      // A tap shorter than a frame is still a press and then a release.
+      const state = !t.told ? 1 : t.done ? 3 : 2;
+      f.set([id % 100000, t.x, t.y, state], 16 + n++ * 4);
+      if (state === 3) this.touches.delete(id);
+      t.told = true;
+    }
+    w[7] = n;
+    w[8] = (this.moved && !n ? 1 : 0) | (hidden ? 2 : 0);
+    this.hits = [0, 0]; this.clicks = 0; this.moved = false; this.wheel = 0;
+  }
+
+  buzz(ms) {
+    if (!ms) return;
+    if (this.pad?.vibrationActuator?.playEffect) this.pad.vibrationActuator.playEffect('dual-rumble', { duration: ms * 2, strongMagnitude: Math.min(1, ms / 60), weakMagnitude: 0.6 }).catch(() => {});
+    else if (this.touches.size) navigator.vibrate?.(ms);
+  }
+}

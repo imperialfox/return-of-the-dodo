@@ -1,22 +1,8 @@
 /// The module's edge. The host passes device state in and copies flat arrays out; it never sees a rule.
 namespace app
 
-pub struct App {
-    pub sim: sim.Sim
-    pub scene: art.Scene
-    pub mesh: art.Mesh
-    pub bytes: Vec<u8>
-    pub acc: f32
-    pub alpha: f32
-}
-
-priv fn blank_mesh() -> art.Mesh { art.Mesh { v: [], i: [] } }
-
 @export("dodo_new")
-pub fn dodo_new(lo: u32, hi: u32) -> u64 {
-    let seed = (hi.to_u64() << 32) | lo.to_u64()
-    std.hot.box_new<App>(App { sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: blank_mesh(), bytes: [], acc: 0.0, alpha: 1.0 })
-}
+pub fn dodo_new(lo: u32, hi: u32) -> u64 { std.hot.box_new<App>(App.new((hi.to_u64() << 32) | lo.to_u64())) }
 
 /// Build a model. Read it back with `dodo_floats(3)` and `dodo_words(1)`.
 @export("dodo_mesh")
@@ -32,36 +18,72 @@ pub fn dodo_mesh(h: u64, id: u32) -> u32 {
     n
 }
 
-/// Build a texture's bytes: 0 the island's ground map, 1 noise.
+/// Build a texture's bytes: 0 the island's ground map, 1 noise, 2 the drawn map.
 @export("dodo_paint")
 pub fn dodo_paint(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    a.bytes = if what == 0 { art.splat(sim.island()) } else { art.noise() }
+    a.bytes = if what == 0 { art.splat(sim.island()) } else if what == 1 { art.noise() } else { art.chart(sim.island()) }
     let n = a.bytes.len().to_u32()
     std.hot.box_put<App>(h, move a)
     n
 }
 
+/// One picture: device state in, everything to draw and play left ready to copy out.
 @export("dodo_frame")
 pub fn dodo_frame(h: u64, dt: f32, input: [f32], words: [u32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    a.scene.aspect = input[0] / sim.maxf(input[1], 1.0)
-    a.acc += dt
-    let want = sim.idle_intent()
-    want.mx = input[2]
-    want.mz = input[3]
-    want.ax = a.sim.me.x + input[4]
-    want.az = a.sim.me.z + input[5]
-    want.fire = words[0] == 1
-    want.aim = words[1] == 1
-    if words[2] == 1 { a.sim.deploy(words[3].to_u64()); a.scene.snap = true }
-    while a.acc >= sim.TICK {
-        a.acc -= sim.TICK
-        a.sim.tick(want)
-        for i in 0..a.sim.events.len() { let e = a.sim.events[i]; a.scene.react(a.sim, e) }
-        a.sim.events.clear()
+    a.frame(dt, input, words)
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
+/// The glyph table, measured by the host from the fonts it loaded.
+@export("dodo_font")
+pub fn dodo_font(h: u64, table: [f32]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    a.ui.font.clear()
+    for v in table { a.ui.font.push(v) }
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
+/// Prepare text for the host to store: 0 the save, 1 the settings. Read it with `dodo_bytes`.
+@export("dodo_write")
+pub fn dodo_write(h: u64, what: u32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let text = if what == 0 { a.sim.save_text() } else { std.json.encode(a.set) }
+    a.bytes.clear()
+    for i in 0..text.len() { a.bytes.push(text.byte(i)) }
+    let n = a.bytes.len().to_u32()
+    std.hot.box_put<App>(h, move a)
+    n
+}
+
+/// Take stored text back: 0 the save, 1 the settings. Answers 1 when it was sound; the game is unchanged when it was not.
+@export("dodo_read")
+pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let ok: u32 = 0
+    let text: str = std.text.from_utf8_lossy(data)
+    if what == 0 {
+        ok = 1
+        a.sim.load_text(text) catch { _ => { ok = 0 } }
+        if ok == 1 { a.has_save = true; a.scene.snap = true }
+    } else {
+        let got = std.json.decode<Settings>(text) catch { _ => default_settings() }
+        a.set = got
+        ok = 1
     }
-    a.scene.build(a.sim, a.acc / sim.TICK, dt, input[6], input[7])
+    std.hot.box_put<App>(h, move a)
+    ok
+}
+
+/// Say something to the player from outside the game: 0 no working save found, 1 an older one was used, 2 copy loaded, 3 copy refused, 4 saving failed, 5 no full screen here.
+@export("dodo_say")
+pub fn dodo_say(h: u64, what: u32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let lines: [str; 6] = ["The save was damaged beyond reading. A new dodo it is.", "The last save was damaged. The one before it is fine.", "Copy loaded.", "That file is not a dodo, or not a whole one.", "This browser will not let the game save. Keep a copy from the Nest.", "In Safari, use Share, then Add to Home Screen, to play full screen."]
+    if what < 6 { let text: str = lines[what.to_u64()].clone(); a.toasts.push(Toast { text: move text, t: 0.0 }) }
     std.hot.box_put<App>(h, move a)
     1
 }
@@ -87,7 +109,7 @@ priv fn pour(from: [f32], mut to: [f32]) -> u32 {
     from.len().to_u32()
 }
 
-/// Copy a float array out: 0 uniforms, 1 instances, 2 particles, 3 mesh vertices, 4 lamps, 5 sight rays. Returns its true length.
+/// Copy a float array out: 0 uniforms, 1 instances, 2 particles, 3 mesh vertices, 4 lamps, 5 sight rays, 6 interface quads, 7 sounds, 8 air. Returns its true length.
 @export("dodo_floats")
 pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -98,22 +120,38 @@ pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
         3 => pour(a.mesh.v, mut out),
         4 => pour(a.scene.lights, mut out),
         5 => pour(a.scene.rays, mut out),
+        6 => pour(a.ui.q, mut out),
+        7 => pour(a.sounds, mut out),
+        8 => pour(a.air, mut out),
         _ => 0u32,
     }
     std.hot.box_put<App>(h, move a)
     n
 }
 
-/// Copy a word array out: 0 draw runs, 1 mesh indices.
+/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks).
 @export("dodo_words")
 pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let from = if what == 0 { a.scene.runs.clone() } else { a.mesh.i.clone() }
-    let n = if from.len() < out.len() { from.len() } else { out.len() }
-    for i in 0..n { out[i] = from[i] }
-    let all = from.len().to_u32()
+    let state: Vec<u32> = []
+    if what == 2 {
+        let dev: u32 = match a.ui.dev { .Mouse => 0u32, .Pad => 1, .Touch => 2 }
+        let phase: u32 = match a.sim.phase { .Base => 0u32, .Raid => 1, .Won => 2, .Lost => 3 }
+        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32()] { state.push(v) }
+    }
+    let all = match what { 0 => pour_words(a.scene.runs, mut out), 1 => pour_words(a.mesh.i, mut out), _ => pour_words(state, mut out) }
     std.hot.box_put<App>(h, move a)
     all
+}
+
+priv fn pour_words(from: [u32], mut to: [u32]) -> u32 {
+    let n = if from.len() < to.len() { from.len() } else { to.len() }
+    for i in 0..n { to[i] = from[i] }
+    from.len().to_u32()
+}
+
+priv fn screen_no(s: Screen) -> u32 {
+    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12 }
 }
 
 @export("dodo_bytes")

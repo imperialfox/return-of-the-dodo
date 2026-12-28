@@ -1,0 +1,318 @@
+/// Devices in, intentions out. The only file that knows a key from a trigger from a thumb.
+namespace app
+
+/// Positions of keys in the two words the host sends. Mirrored in `web/input.js`.
+pub const K_SPACE: u32 = 36
+pub const K_TAB: u32 = 37
+pub const K_ESC: u32 = 38
+pub const K_ENTER: u32 = 39
+pub const K_SHIFT: u32 = 40
+pub const K_CTRL: u32 = 41
+pub const K_UP: u32 = 42
+pub const K_DOWN: u32 = 43
+pub const K_LEFT: u32 = 44
+pub const K_RIGHT: u32 = 45
+pub const K_BACK: u32 = 46
+
+pub struct Pad {
+    pub keys: u64
+    pub hits: u64
+    pub mouse: u32
+    pub mouse_hits: u32
+    pub pad: u32
+    pub pad_was: u32
+    pub lx: f32, pub ly: f32, pub rx: f32, pub ry: f32
+    // Thumb sticks: finger, centre and pull.
+    pub move_id: i32
+    pub move_x: f32, pub move_y: f32
+    pub move_dx: f32, pub move_dy: f32
+    pub aim_id: i32
+    pub aim_x: f32, pub aim_y: f32
+    pub aim_dx: f32, pub aim_dy: f32
+    pub aim_t: f32
+    /// Buttons pressed through the touch overlay this frame.
+    pub taps: u32
+    pub sprint_lock: bool
+    pub repeat: f32
+    /// Edges wait here until a simulation tick has seen them.
+    pub held_over: sim.Intent
+    /// Last direction faced with a stick.
+    pub face: f32
+}
+
+pub const T_DODGE: u32 = 1
+pub const T_RELOAD: u32 = 2
+pub const T_SWAP: u32 = 4
+pub const T_HEAL: u32 = 8
+pub const T_PECK: u32 = 16
+pub const T_SNEAK: u32 = 32
+pub const T_ACT: u32 = 64
+pub const T_BAG: u32 = 128
+pub const T_MAP: u32 = 256
+pub const T_PAUSE: u32 = 512
+pub const T_AMMO: u32 = 1024
+
+pub const NO_FINGER: i32 = -1000000
+
+pub fn Pad.new() -> Pad {
+    Pad {
+        keys: 0, hits: 0, mouse: 0, mouse_hits: 0, pad: 0, pad_was: 0, lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0,
+        move_id: NO_FINGER, move_x: 0.0, move_y: 0.0, move_dx: 0.0, move_dy: 0.0, aim_id: NO_FINGER, aim_x: 0.0, aim_y: 0.0, aim_dx: 0.0, aim_dy: 0.0,
+        aim_t: 0.0, taps: 0, sprint_lock: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
+    }
+}
+
+pub fn Pad.key(p: Pad, k: u32) -> bool { (p.keys >> k) & 1 == 1 }
+pub fn Pad.hit(p: Pad, k: u32) -> bool { (p.hits >> k) & 1 == 1 }
+pub fn letter(c: u8) -> u32 { (c - 'A').to_u32() }
+pub fn digit(n: u32) -> u32 { 26 + n }
+pub fn Pad.btn(p: Pad, b: u32) -> bool { (p.pad >> b) & 1 == 1 }
+pub fn Pad.tap(p: Pad, b: u32) -> bool { (p.pad >> b) & 1 == 1 && (p.pad_was >> b) & 1 == 0 }
+
+/// Round deadzone with the lost travel given back.
+priv fn dead(x: f32, y: f32, zone: f32) -> (f32, f32) {
+    let l = (x * x + y * y).sqrt()
+    if l < zone { return (0.0, 0.0) }
+    let k = sim.minf((l - zone) / (0.96 - zone), 1.0) / l
+    (x * k, y * k)
+}
+
+/// Read the host's arrays. Layout is documented in INPUT_DESIGN.md.
+pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32]) {
+    p.keys = w[0].to_u64() | (w[1].to_u64() << 32)
+    p.hits = w[2].to_u64() | (w[3].to_u64() << 32)
+    p.mouse = w[4]
+    p.mouse_hits = w[5]
+    p.pad_was = p.pad
+    p.pad = w[6]
+    let (lx, ly) = dead(f[9], f[10], 0.16)
+    let (rx, ry) = dead(f[11], f[12], 0.18)
+    p.lx = lx
+    p.ly = ly
+    p.rx = rx
+    p.ry = ry
+    if f[13] > 0.35 { p.pad |= 1 << 6 }
+    if f[14] > 0.35 { p.pad |= 1 << 7 }
+
+    // Whoever was touched last is the device in use.
+    if w[7] > 0 { u.dev = .Touch }
+    else if p.pad != 0 || lx != 0.0 || ly != 0.0 || rx != 0.0 || ry != 0.0 { u.dev = .Pad }
+    else if p.hits != 0 || p.mouse_hits != 0 || w[8] & 1 == 1 && u.dev != .Touch { u.dev = .Mouse }
+
+    u.fingers.clear()
+    for i in 0..w[7].to_u64() {
+        let o = 16 + i * 4
+        u.fingers.push(Finger { id: f[o].to_i32(), x: f[o + 1] / u.k, y: f[o + 2] / u.k, fresh: f[o + 3] == 1.0, ended: f[o + 3] == 3.0 })
+    }
+
+    u.release = false
+    u.press = false
+    u.right = false
+    if u.dev == .Touch {
+        // The pointer is one finger at a time.
+        u.wheel = 0.0
+        let was = u.down
+        u.down = false
+        if u.fingers.len() > 0 {
+            let g = u.fingers[0]
+            u.press = g.fresh
+            u.release = g.ended
+            if g.fresh { u.gx = g.x; u.gy = g.y; u.grab = 0 }
+            u.px = g.x
+            u.py = g.y
+            u.down = !g.ended
+        } else if was { u.release = true }
+    } else if u.dev == .Mouse {
+        let was = u.down
+        u.px = f[6] / u.k
+        u.py = f[7] / u.k
+        u.down = p.mouse & 1 == 1
+        u.press = p.mouse_hits & 1 == 1
+        u.release = was && !u.down || u.press && !u.down
+        u.right = p.mouse_hits & 2 == 2
+        u.wheel = f[8]
+        if u.press { u.gx = u.px; u.gy = u.py; u.grab = 0 }
+    }
+    u.shift = p.key(K_SHIFT)
+
+    // Menu movement, with repeat while a direction is held.
+    let dx: i32 = if p.btn(15) || p.lx > 0.6 || p.key(K_RIGHT) { 1 } else if p.btn(14) || p.lx < -0.6 || p.key(K_LEFT) { -1 } else { 0 }
+    let dy: i32 = if p.btn(13) || p.ly > 0.6 || p.key(K_DOWN) { 1 } else if p.btn(12) || p.ly < -0.6 || p.key(K_UP) { -1 } else { 0 }
+    u.nav_x = 0
+    u.nav_y = 0
+    if dx == 0 && dy == 0 { p.repeat = 0.0 } else {
+        if p.repeat <= 0.0 { u.nav_x = if dy != 0 { 0 } else { dx }; u.nav_y = dy; p.repeat = if p.repeat == 0.0 { 0.32 } else { 0.11 } }
+        p.repeat -= u.dt
+        if p.repeat == 0.0 { p.repeat = -0.001 }
+    }
+    u.ok = p.tap(0) || p.hit(K_ENTER)
+    u.alt = p.tap(2)
+    u.extra = p.tap(3)
+    u.back = p.tap(1) || p.hit(K_ESC)
+    u.page = if p.tap(5) { 1 } else if p.tap(4) { -1 } else { 0 }
+}
+
+/// Let go of the thumb sticks, for when a panel opens.
+pub fn Pad.rest(mut p: Pad) {
+    p.move_id = NO_FINGER
+    p.aim_id = NO_FINGER
+    p.move_dx = 0.0
+    p.move_dy = 0.0
+    p.aim_dx = 0.0
+    p.aim_dy = 0.0
+    p.sprint_lock = false
+}
+
+/// Radius of a thumb stick's travel, in interface units.
+pub const STICK: f32 = 58.0
+/// Past this share of the travel the aiming thumb also pulls the trigger.
+pub const TRIGGER: f32 = 0.74
+
+/// Follow the sticks. Fingers that landed on a button belong to the button.
+pub fn Pad.thumbs(mut p: Pad, u: Ui, taken: [Box], dt: f32) {
+    let has_move = false
+    let has_aim = false
+    for g in u.fingers {
+        if g.fresh {
+            let busy = false
+            for b in taken { if b.has(g.x, g.y) { busy = true } }
+            if !busy && g.y > u.t + 60.0 {
+                if g.x < u.w * 0.45 { if p.move_id == NO_FINGER { p.move_id = g.id; p.move_x = g.x; p.move_y = g.y } }
+                else if p.aim_id == NO_FINGER { p.aim_id = g.id; p.aim_x = g.x; p.aim_y = g.y; p.aim_t = 0.0 }
+            }
+        }
+        if g.ended { continue }
+        if g.id == p.move_id {
+            has_move = true
+            p.move_dx = (g.x - p.move_x) / STICK
+            p.move_dy = (g.y - p.move_y) / STICK
+            let l = (p.move_dx * p.move_dx + p.move_dy * p.move_dy).sqrt()
+            p.sprint_lock = l > 1.45
+            // The base follows a thumb that wanders off.
+            if l > 1.6 { p.move_x += (g.x - p.move_x) * (1.0 - 1.6 / l); p.move_y += (g.y - p.move_y) * (1.0 - 1.6 / l) }
+        }
+        if g.id == p.aim_id {
+            has_aim = true
+            p.aim_t += dt
+            p.aim_dx = (g.x - p.aim_x) / STICK
+            p.aim_dy = (g.y - p.aim_y) / STICK
+            let l = (p.aim_dx * p.aim_dx + p.aim_dy * p.aim_dy).sqrt()
+            if l > 1.15 { p.aim_x += (g.x - p.aim_x) * (1.0 - 1.15 / l); p.aim_y += (g.y - p.aim_y) * (1.0 - 1.15 / l) }
+        }
+    }
+    if !has_move { p.move_id = NO_FINGER; p.move_dx = 0.0; p.move_dy = 0.0; p.sprint_lock = false }
+    if !has_aim { p.aim_id = NO_FINGER; p.aim_dx = 0.0; p.aim_dy = 0.0 }
+}
+
+/// Combine everything into what the dodo should try to do. One-shot presses pile up in `held_over`
+/// so a press between two ticks is never lost.
+pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32) -> sim.Intent {
+    let w = sim.idle_intent()
+    let mx = s.me.x
+    let mz = s.me.z
+    let e = p.held_over
+    if u.dev == .Touch {
+        let l = (p.move_dx * p.move_dx + p.move_dy * p.move_dy).sqrt()
+        if l > 0.14 { let k = sim.minf(l, 1.0) / l; w.mx = p.move_dx * k; w.mz = p.move_dy * k }
+        w.sprint = p.sprint_lock
+        let a = (p.aim_dx * p.aim_dx + p.aim_dy * p.aim_dy).sqrt()
+        if p.aim_id != NO_FINGER && a > 0.16 {
+            p.face = sim.yaw_of(p.aim_dx, p.aim_dy)
+            let far = 2.5 + sim.minf(a, 1.0) * 8.0
+            w.ax = mx + p.face.sin() * far
+            w.az = mz + p.face.cos() * far
+            w.aim = p.aim_t > 0.12
+            // A held trigger re-pulls itself, since a thumb cannot tap and aim at once.
+            w.fire = a > TRIGGER && !(s.me.latch && s.me.cool <= 0.0)
+        } else {
+            if l > 0.14 { p.face = sim.yaw_of(w.mx, w.mz) }
+            w.ax = mx + p.face.sin() * 4.0
+            w.az = mz + p.face.cos() * 4.0
+        }
+        w.assist = assist * 1.25
+        let t = p.taps
+        e.dodge = e.dodge || t & T_DODGE != 0
+        e.reload = e.reload || t & T_RELOAD != 0
+        e.heal = e.heal || t & T_HEAL != 0
+        e.peck = e.peck || t & T_PECK != 0
+        e.sneak = e.sneak || t & T_SNEAK != 0
+        e.act = e.act || t & T_ACT != 0
+        e.ammo = e.ammo || t & T_AMMO != 0
+        if t & T_SWAP != 0 { e.slot = 2 }
+    } else if u.dev == .Pad {
+        w.mx = p.lx
+        w.mz = p.ly
+        if p.tap(10) { p.sprint_lock = !p.sprint_lock }
+        if p.lx * p.lx + p.ly * p.ly < 0.2 { p.sprint_lock = false }
+        w.sprint = p.sprint_lock
+        let a = (p.rx * p.rx + p.ry * p.ry).sqrt()
+        if a > 0.12 { p.face = sim.yaw_of(p.rx, p.ry) } else if p.lx * p.lx + p.ly * p.ly > 0.04 && !p.btn(6) && !p.btn(7) { p.face = sim.yaw_of(p.lx, p.ly) }
+        let far = 3.0 + a * 8.0
+        w.ax = mx + p.face.sin() * far
+        w.az = mz + p.face.cos() * far
+        w.aim = p.btn(6)
+        w.fire = p.btn(7)
+        w.assist = assist
+        e.act = e.act || p.tap(0)
+        e.dodge = e.dodge || p.tap(1)
+        e.reload = e.reload || p.tap(2)
+        if p.tap(3) { e.slot = 2 }
+        e.peck = e.peck || p.tap(4)
+        e.heal = e.heal || p.tap(5)
+        e.sneak = e.sneak || p.tap(11)
+        e.ammo = e.ammo || p.tap(12)
+        if p.tap(14) { e.slot = 0 }
+        if p.tap(15) { e.slot = 1 }
+    } else {
+        let x: f32 = (if p.key(letter('D')) || p.key(K_RIGHT) { 1.0 } else { 0.0 }) - (if p.key(letter('A')) || p.key(K_LEFT) { 1.0 } else { 0.0 })
+        let z: f32 = (if p.key(letter('S')) || p.key(K_DOWN) { 1.0 } else { 0.0 }) - (if p.key(letter('W')) || p.key(K_UP) { 1.0 } else { 0.0 })
+        let l = (x * x + z * z).sqrt()
+        if l > 0.0 { w.mx = x / l; w.mz = z / l }
+        let at = c.pick(u.px / u.w * 2.0 - 1.0, 1.0 - u.py / u.h * 2.0, s.world.y(mx, mz) + 0.72)
+        w.ax = at.x
+        w.az = at.z
+        p.face = s.me.yaw
+        w.sprint = p.key(K_SHIFT)
+        w.fire = p.mouse & 1 == 1 || p.mouse_hits & 1 == 1
+        w.aim = p.mouse & 2 == 2
+        e.dodge = e.dodge || p.hit(K_SPACE)
+        e.reload = e.reload || p.hit(letter('R'))
+        e.act = e.act || p.hit(letter('F')) || p.hit(letter('E'))
+        e.peck = e.peck || p.hit(letter('V')) || p.mouse_hits & 4 == 4
+        e.heal = e.heal || p.hit(letter('Q'))
+        e.sneak = e.sneak || p.hit(letter('C')) || p.hit(K_CTRL)
+        e.ammo = e.ammo || p.hit(letter('T'))
+        if p.hit(digit(1)) { e.slot = 0 }
+        if p.hit(digit(2)) { e.slot = 1 }
+        if u.wheel.abs() > 0.0 { e.slot = 2 }
+    }
+    p.held_over = e
+    w
+}
+
+/// Add waiting presses to this tick's intent and forget them.
+pub fn Pad.flush(mut p: Pad, mut w: sim.Intent) {
+    let e = p.held_over
+    w.dodge = e.dodge
+    w.reload = e.reload
+    w.act = e.act
+    w.peck = e.peck
+    w.heal = e.heal
+    w.sneak = e.sneak
+    w.ammo = e.ammo
+    w.slot = e.slot
+    p.held_over = sim.idle_intent()
+}
+
+/// How far the camera should lean, -1..1 each way.
+pub fn Pad.lean(p: Pad, u: Ui) -> (f32, f32) {
+    let (x, y): (f32, f32) = if u.dev == .Mouse { ((u.px / u.w - 0.5) * 2.0 * u.w / u.h, (u.py / u.h - 0.5) * 2.0) } else if u.dev == .Pad { (p.rx, p.ry) } else { (p.aim_dx, p.aim_dy) }
+    let l = (x * x + y * y).sqrt()
+    if l > 1.0 { (x / l, y / l) } else { (x, y) }
+}
+
+/// What to call a control on the device in hand.
+pub fn hint(d: Device, what: u32) -> str {
+    if d == .Pad { return match what { T_ACT => "A", T_RELOAD => "X", T_SWAP => "Y", T_DODGE => "B", T_HEAL => "RB", T_PECK => "LB", T_BAG => "View", T_MAP => "D-pad down", _ => "Menu" } }
+    match what { T_ACT => "F", T_RELOAD => "R", T_SWAP => "1/2", T_DODGE => "Space", T_HEAL => "Q", T_PECK => "V", T_BAG => "Tab", T_MAP => "M", _ => "Esc" }
+}

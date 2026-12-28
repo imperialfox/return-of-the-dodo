@@ -1,0 +1,309 @@
+/// The interface toolkit: shapes, text, and one idea of "chosen" shared by pointer, thumb and controller.
+/// Everything is laid out in logical units and drawn as one list of quads.
+namespace app
+
+@derive(Copy, Eq)
+pub enum Device { Mouse, Pad, Touch }
+
+@derive(Copy, Eq)
+pub enum Align { Left, Mid, Right }
+
+pub const INK: u32 = 0x10201f
+pub const INK2: u32 = 0x1b312f
+pub const CREAM: u32 = 0xf6ecd2
+pub const DIM: u32 = 0xa9b3a1
+pub const GOLD: u32 = 0xf0b13e
+pub const RED: u32 = 0xe0573f
+pub const LEAF: u32 = 0x9ccc5a
+pub const SKY: u32 = 0x7cc4cf
+
+/// Display and body faces, and drawn symbols.
+pub const HEAD: u32 = 0
+pub const BODY: u32 = 1
+pub const SYM: u32 = 2
+pub const GLYPHS: u64 = 224
+
+@derive(Copy)
+pub struct Box { pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
+
+pub fn rect(x: f32, y: f32, w: f32, h: f32) -> Box { Box { x, y, w, h } }
+pub fn Box.has(b: Box, x: f32, y: f32) -> bool { x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h }
+pub fn Box.shrink(b: Box, d: f32) -> Box { Box { x: b.x + d, y: b.y + d, w: b.w - d * 2.0, h: b.h - d * 2.0 } }
+
+@derive(Copy)
+priv struct Spot { id: u32, b: Box }
+
+/// What happened to a control this frame.
+@derive(Copy)
+pub struct Hit { pub hot: bool, pub click: bool, pub alt: bool, pub held: bool }
+
+@derive(Copy)
+pub struct Finger { pub id: i32, pub x: f32, pub y: f32, pub fresh: bool, pub ended: bool }
+
+pub struct Ui {
+    pub q: Vec<f32>
+    pub font: Vec<f32>
+    /// Logical size, pixels per unit, and safe-area insets in units.
+    pub w: f32, pub h: f32, pub k: f32
+    pub l: f32, pub t: f32, pub r: f32, pub b: f32
+    pub small: bool
+    pub dev: Device
+    pub time: f32
+    pub dt: f32
+    // Pointer: mouse or first finger.
+    pub px: f32, pub py: f32
+    pub down: bool, pub press: bool, pub release: bool
+    pub right: bool
+    pub wheel: f32
+    pub shift: bool
+    pub gx: f32, pub gy: f32
+    /// The control the pointer went down on.
+    pub grab: u32
+    pub focus: u32
+    pub nav_x: i32, pub nav_y: i32
+    pub ok: bool, pub alt: bool, pub back: bool, pub extra: bool
+    pub page: i32
+    priv spots: Vec<Spot>
+    pub fingers: Vec<Finger>
+    /// Interface sounds to play: 1 move, 2 press, 3 open, 4 close.
+    pub clicks: Vec<u32>
+    last_focus: u32
+}
+
+pub fn Ui.new() -> Ui {
+    Ui {
+        q: [], font: [], w: 1280.0, h: 720.0, k: 1.0, l: 0.0, t: 0.0, r: 0.0, b: 0.0, small: false, dev: .Mouse, time: 0.0, dt: 0.0,
+        px: -99.0, py: -99.0, down: false, press: false, release: false, right: false, wheel: 0.0, shift: false, gx: 0.0, gy: 0.0,
+        grab: 0, focus: 0, nav_x: 0, nav_y: 0, ok: false, alt: false, back: false, extra: false, page: 0, spots: [], fingers: [], clicks: [], last_focus: 0,
+    }
+}
+
+/// Start a frame. `scale` is the player's own size preference.
+pub fn Ui.begin(mut u: Ui, w: f32, h: f32, it: f32, ir: f32, ib: f32, il: f32, scale: f32, dt: f32) {
+    u.q.clear()
+    u.small = h < 540.0
+    u.k = (if u.small { sim.maxf(h / 420.0, 0.78) } else { sim.clampf(h / 800.0, 0.85, 2.2) }) * scale
+    if w / u.k < 700.0 { u.k = w / 700.0 }
+    u.w = w / u.k
+    u.h = h / u.k
+    u.t = it / u.k
+    u.r = ir / u.k
+    u.b = ib / u.k
+    u.l = il / u.k
+    u.dt = dt
+    u.time += dt
+}
+
+/// Finish a frame: let the stick or arrow keys walk between whatever was on screen.
+pub fn Ui.end(mut u: Ui) {
+    if (u.nav_x != 0 || u.nav_y != 0) && u.spots.len() > 0 {
+        let at: i64 = -1
+        for i in 0..u.spots.len() { if u.spots[i].id == u.focus { at = i.to_i64() } }
+        if at < 0 { u.focus = u.spots[0].id } else {
+            let a = u.spots[at.to_u64()].b
+            let ax = a.x + a.w * 0.5
+            let ay = a.y + a.h * 0.5
+            let best: f32 = 1000000.0
+            for s in u.spots {
+                if s.id == u.focus { continue }
+                let dx = s.b.x + s.b.w * 0.5 - ax
+                let dy = s.b.y + s.b.h * 0.5 - ay
+                let along = dx * u.nav_x.to_f32() + dy * u.nav_y.to_f32()
+                let across = (dx * u.nav_y.to_f32()).abs() + (dy * u.nav_x.to_f32()).abs()
+                // Overlap across the direction of travel counts as straight ahead.
+                let slack = if u.nav_x != 0 { (a.h + s.b.h) * 0.4 } else { (a.w + s.b.w) * 0.4 }
+                if along > 3.0 {
+                    let d = along + sim.maxf(across - slack, 0.0) * 3.0
+                    if d < best { best = d; u.focus = s.id }
+                }
+            }
+        }
+    } else if u.dev == .Pad && u.spots.len() > 0 {
+        let found = false
+        for s in u.spots { if s.id == u.focus { found = true } }
+        if !found { u.focus = u.spots[0].id }
+    }
+    if u.focus != u.last_focus && u.dev == .Pad { u.clicks.push(1) }
+    u.last_focus = u.focus
+    u.spots.clear()
+    if u.release { u.grab = 0 }
+}
+
+// ── drawing ──────────────────────────────────────────────────────────────────────────
+
+priv fn Ui.quad(mut u: Ui, b: Box, hex: u32, a: f32, u0: f32, v0: f32, u1: f32, v1: f32, kind: f32, f1: f32, f2: f32, f3: f32) {
+    let v: [f32; 16] = [b.x * u.k, b.y * u.k, b.w * u.k, b.h * u.k, ((hex >> 16) & 255).to_f32() / 255.0, ((hex >> 8) & 255).to_f32() / 255.0, (hex & 255).to_f32() / 255.0, a, u0, v0, u1, v1, kind, f1, f2, f3]
+    for x in v { u.q.push(x) }
+}
+
+pub fn Ui.fill(mut u: Ui, b: Box, hex: u32, a: f32, radius: f32) { u.quad(b, hex, a, 0.0, 0.0, 0.0, 0.0, 0.0, radius * u.k, 0.0, 0.7) }
+
+pub fn Ui.frame(mut u: Ui, b: Box, hex: u32, a: f32, radius: f32, edge: u32, ea: f32, thick: f32) {
+    u.quad(b, hex, a, ((edge >> 16) & 255).to_f32() / 255.0, ((edge >> 8) & 255).to_f32() / 255.0, (edge & 255).to_f32() / 255.0, ea, 0.0, radius * u.k, thick * u.k, 0.7)
+}
+
+pub fn Ui.glow(mut u: Ui, b: Box, hex: u32, a: f32, radius: f32, soft: f32) { u.quad(b, hex, a, 0.0, 0.0, 0.0, 0.0, 0.0, radius * u.k, 0.0, soft * u.k) }
+
+/// A panel: soft shadow, body, hairline.
+pub fn Ui.panel(mut u: Ui, b: Box) {
+    u.glow(rect(b.x, b.y + 4.0, b.w, b.h), 0x000000, 0.42, 16.0, 18.0)
+    u.frame(b, INK, 0.94, 14.0, CREAM, 0.16, 1.3)
+}
+
+/// Part of a ring. `from` and `sweep` are in turns, clockwise from the top.
+pub fn Ui.arc(mut u: Ui, cx: f32, cy: f32, r: f32, thick: f32, from: f32, sweep: f32, hex: u32, a: f32) {
+    u.quad(rect(cx - r, cy - r, r * 2.0, r * 2.0), hex, a, 0.0, 0.0, 0.0, 0.0, 3.0, thick * u.k, from, sweep)
+}
+
+pub fn Ui.tri(mut u: Ui, cx: f32, cy: f32, r: f32, turn: f32, hex: u32, a: f32) { u.quad(rect(cx - r, cy - r, r * 2.0, r * 2.0), hex, a, 0.0, 0.0, 0.0, 0.0, 4.0, turn, 0.0, 0.0) }
+
+pub fn Ui.item(mut u: Ui, b: Box, id: u32, a: f32) {
+    let c = (id % 8).to_f32() / 8.0
+    let r = (id / 8).to_f32() / 8.0
+    u.quad(b, 0xffffff, a, c, r + 0.125, c + 0.125, r, 2.0, 0.0, 0.0, 0.0)
+}
+
+pub fn Ui.chart(mut u: Ui, b: Box, u0: f32, v0: f32, u1: f32, v1: f32) { u.quad(b, 0xffffff, 1.0, u0, v0, u1, v1, 5.0, 12.0 * u.k, 0.0, 0.0) }
+
+// ── text ─────────────────────────────────────────────────────────────────────────────
+
+/// Nine numbers a glyph: advance, box in ems relative to the pen on the baseline, and its place in the atlas.
+priv fn glyph_at(font: u32, code: u32) -> u64 { (font.to_u64() * GLYPHS + (if code >= 32 && code < 256 { code - 32 } else { 31 }).to_u64()) * 9 }
+
+pub fn Ui.width(u: Ui, font: u32, size: f32, s: str) -> f32 {
+    if u.font.len() == 0 { return s.len().to_f32() * size * 0.5 }
+    let w: f32 = 0.0
+    for i in 0..s.len() { w += u.font[glyph_at(font, s.byte(i).to_u32())] }
+    w * size
+}
+
+priv fn Ui.put(mut u: Ui, font: u32, size: f32, x: f32, y: f32, code: u32, hex: u32, a: f32) -> f32 {
+    let g = glyph_at(font, code)
+    if g + 9 > u.font.len() { return size * 0.5 }
+    let x0 = u.font[g + 1]
+    let y0 = u.font[g + 2]
+    let x1 = u.font[g + 3]
+    let y1 = u.font[g + 4]
+    if x1 > x0 { u.quad(rect(x + x0 * size, y + y0 * size, (x1 - x0) * size, (y1 - y0) * size), hex, a, u.font[g + 5], u.font[g + 6], u.font[g + 7], u.font[g + 8], 1.0, 0.0, 0.0, 0.0) }
+    u.font[g] * size
+}
+
+/// One line of text, vertically centred on `cy`.
+pub fn Ui.text(mut u: Ui, font: u32, size: f32, x: f32, cy: f32, s: str, hex: u32, a: f32, align: Align) {
+    let at = x
+    if align != .Left { let w = u.width(font, size, s); at -= if align == .Mid { w * 0.5 } else { w } }
+    let y = cy + size * 0.35
+    for i in 0..s.len() { at += u.put(font, size, at, y, s.byte(i).to_u32(), hex, a) }
+}
+
+/// Text over the world, with a soft dark edge so it reads on sand and shadow alike.
+pub fn Ui.label(mut u: Ui, font: u32, size: f32, x: f32, cy: f32, s: str, hex: u32, a: f32, align: Align) {
+    u.text(font, size, x + 1.0, cy + 1.5, s, 0x07100f, a * 0.75, align)
+    u.text(font, size, x, cy, s, hex, a, align)
+}
+
+pub fn Ui.sym(mut u: Ui, size: f32, cx: f32, cy: f32, code: u32, hex: u32, a: f32) { let _ = u.put(SYM, size, cx - size * 0.5, cy + size * 0.5, 32 + code, hex, a) }
+
+/// Wrapped text from the top of `y`. Returns the height used.
+pub fn Ui.para(mut u: Ui, font: u32, size: f32, x: f32, y: f32, w: f32, s: str, hex: u32, a: f32) -> f32 {
+    let line = size * 1.28
+    let cy = y + line * 0.5
+    let from: u64 = 0
+    let space: u64 = 0
+    let used: f32 = 0.0
+    let n = s.len()
+    let i: u64 = 0
+    while i <= n {
+        let stop = i == n || s.byte(i) == ' '
+        if stop {
+            let part: str = s[from..i]
+            if u.width(font, size, part) > w && space > from {
+                let row: str = s[from..space]
+                u.text(font, size, x, cy, row, hex, a, .Left)
+                cy += line
+                used += line
+                from = space + 1
+            }
+            space = i
+        }
+        i += 1
+    }
+    if from < n { let row: str = s[from..n]; u.text(font, size, x, cy, row, hex, a, .Left); used += line }
+    used
+}
+
+// ── controls ─────────────────────────────────────────────────────────────────────────
+
+/// Register a control and ask what happened to it.
+pub fn Ui.spot(mut u: Ui, id: u32, b: Box) -> Hit {
+    u.spots.push(Spot { id, b })
+    let over = u.dev != .Pad && b.has(u.px, u.py)
+    if over && u.press { u.grab = id }
+    if over && u.dev == .Mouse { u.focus = id }
+    let mine = u.focus == id
+    let click = over && u.release && u.grab == id
+    let alt = over && u.right
+    if u.dev == .Pad && mine { click = u.ok; alt = u.alt }
+    if u.dev == .Mouse && u.ok && mine { click = true }
+    let hot = if u.dev == .Pad { mine } else if u.dev == .Touch { over && u.down && u.grab == id } else { over }
+    Hit { hot, click, alt, held: over && u.down && u.grab == id }
+}
+
+pub fn Ui.button(mut u: Ui, id: u32, b: Box, label: str, hex: u32, on: bool) -> bool {
+    let h = if on { u.spot(id, b) } else { Hit { hot: false, click: false, alt: false, held: false } }
+    let sink: f32 = if h.held { 1.5 } else { 0.0 }
+    let lit = hex == GOLD || hex == LEAF
+    let q = rect(b.x, b.y + sink, b.w, b.h)
+    u.fill(rect(b.x, b.y + 3.0, b.w, b.h), 0x000000, 0.4, 9.0)
+    u.frame(q, if on { hex } else { INK2 }, if on { if h.hot { 1.0 } else { 0.92 } } else { 0.6 }, 9.0, if h.hot { 0xffffff } else { CREAM }, if h.hot { 0.95 } else { 0.18 }, if h.hot { 2.0 } else { 1.2 })
+    let size = sim.minf(b.h * 0.46, 19.0)
+    if u.width(HEAD, size, label) > b.w - 12.0 { size *= (b.w - 12.0) / u.width(HEAD, size, label) }
+    u.text(HEAD, size, q.x + q.w * 0.5, q.y + q.h * 0.5, label, if !on { DIM } else if lit { INK } else { CREAM }, if on { 1.0 } else { 0.55 }, .Mid)
+    if h.click { u.clicks.push(2) }
+    h.click
+}
+
+/// A horizontal slider over 0..1. Returns the new value.
+pub fn Ui.slider(mut u: Ui, id: u32, b: Box, label: str, v: f32) -> f32 {
+    let h = u.spot(id, b)
+    let out = v
+    let bar = rect(b.x + b.w * 0.46, b.y + b.h * 0.5 - 4.0, b.w * 0.42, 8.0)
+    if u.dev != .Pad && u.down && u.grab == id { out = sim.sat((u.px - bar.x) / bar.w) }
+    if u.focus == id && u.dev == .Pad && u.page != 0 { out = sim.sat(v + u.page.to_f32() * 0.1) }
+    if h.click && u.dev == .Pad { out = if v > 0.95 { 0.0 } else { sim.sat(v + 0.1) } }
+    if h.hot { u.frame(b, CREAM, 0.07, 8.0, CREAM, 0.5, 1.4) }
+    u.text(BODY, 17.0, b.x + 12.0, b.y + b.h * 0.5, label, CREAM, 1.0, .Left)
+    u.fill(bar, CREAM, 0.18, 4.0)
+    u.fill(rect(bar.x, bar.y, bar.w * out, bar.h), GOLD, 1.0, 4.0)
+    u.fill(rect(bar.x + bar.w * out - 9.0, bar.y - 5.0, 18.0, 18.0), CREAM, 1.0, 9.0)
+    let pct = (out * 100.0 + 0.5).to_u32()
+    u.text(BODY, 15.0, b.x + b.w - 10.0, b.y + b.h * 0.5, "$pct", DIM, 1.0, .Right)
+    out
+}
+
+/// A row that steps through named choices. Returns the chosen index.
+pub fn Ui.choice(mut u: Ui, id: u32, b: Box, label: str, names: [str], at: u32) -> u32 {
+    let h = u.spot(id, b)
+    let out = at
+    let n = names.len().to_u32()
+    if h.click { out = (at + 1) % n; u.clicks.push(2) }
+    if h.alt { out = (at + n - 1) % n; u.clicks.push(2) }
+    u.frame(b, CREAM, if h.hot { 0.09 } else { 0.03 }, 8.0, CREAM, if h.hot { 0.5 } else { 0.1 }, 1.4)
+    u.text(BODY, 17.0, b.x + 12.0, b.y + b.h * 0.5, label, CREAM, 1.0, .Left)
+    u.text(HEAD, 16.0, b.x + b.w - 14.0, b.y + b.h * 0.5, names[out.to_u64()], GOLD, 1.0, .Right)
+    out
+}
+
+pub fn Ui.bar(mut u: Ui, b: Box, v: f32, hex: u32, back: f32) {
+    u.fill(rect(b.x - 2.0, b.y - 2.0, b.w + 4.0, b.h + 4.0), 0x07100f, 0.62, b.h * 0.5 + 2.0)
+    if back > v { u.fill(rect(b.x, b.y, sim.maxf(b.w * sim.sat(back), b.h), b.h), 0xffffff, 0.55, b.h * 0.5) }
+    if v > 0.001 { u.fill(rect(b.x, b.y, sim.maxf(b.w * sim.sat(v), b.h), b.h), hex, 1.0, b.h * 0.5) }
+}
+
+/// Is a finger resting on a round control? Answers (just touched, held). Works alongside other fingers.
+pub fn Ui.thumb(u: Ui, cx: f32, cy: f32, r: f32) -> (bool, bool) {
+    let fresh = false
+    let held = false
+    for f in u.fingers { if !f.ended && sim.dist(f.x, f.y, cx, cy) < r { held = true; if f.fresh { fresh = true } } }
+    (fresh, held)
+}

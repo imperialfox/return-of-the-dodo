@@ -277,7 +277,7 @@ pub fn Sim.stride(mut s: Sim, i: u64, x: f32, z: f32, speed: f32, strafe: bool, 
     let m = dist(q.x, q.z, s.mobs[i].x, s.mobs[i].z)
     s.mobs[i].x = q.x
     s.mobs[i].z = q.z
-    s.mobs[i].walked += m
+    s.mob_steps(i, m)
     m
 }
 
@@ -488,7 +488,7 @@ pub fn Sim.charge(mut s: Sim, i: u64, dt: f32) {
     let along = (q.x - s.mobs[i].x) * vx + (q.z - s.mobs[i].z) * vz
     s.mobs[i].x = q.x
     s.mobs[i].z = q.z
-    s.mobs[i].walked += speed * dt
+    s.mob_steps(i, speed * dt)
     if s.mobs[i].load == 0 && dist(q.x, q.z, s.me.x, s.me.z) < 1.15 && s.me.dodge <= DODGE - DODGE_SAFE {
         s.mobs[i].load = 1
         s.harm(breed(BOAR).harm, "A bailiff, at speed", vx, vz, false)
@@ -618,4 +618,14 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
             k += 1
         }
     }
+}
+
+/// Count off strides and let each one be heard. Enemies out of sight are found by ear.
+pub fn Sim.mob_steps(mut s: Sim, i: u64, moved: f32) {
+    let stride: f32 = if s.mobs[i].kind == BOAR { 1.3 } else { 0.85 }
+    let was = (s.mobs[i].walked / stride).floor()
+    s.mobs[i].walked += moved
+    if (s.mobs[i].walked / stride).floor() == was { return }
+    let quiet = s.mobs[i].speed < 1.7
+    s.emit(.Step, s.mobs[i].x, s.mobs[i].z, 10.0 + s.world.surface(s.mobs[i].x, s.mobs[i].z).to_f32(), if s.mobs[i].kind == BOAR { 1.0 } else if quiet { 0.3 } else { 0.65 })
 }

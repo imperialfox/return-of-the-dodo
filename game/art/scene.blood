@@ -37,6 +37,8 @@ pub struct Scene {
     pub lead_x: f32, pub lead_z: f32
     pub zoom: f32
     pub shake: f32
+    /// The player's preference for how much of it they want.
+    pub strength: f32
     pub aspect: f32
     pub snap: bool
     // Animation that lives here because no rule depends on it.
@@ -64,7 +66,7 @@ pub const RAYS: u64 = 256
 
 pub fn Scene.new() -> Scene {
     Scene {
-        stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, zoom: 1.0, shake: 0.0,
+        stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, zoom: 1.0, shake: 0.0, strength: 1.0,
         aspect: 1.7, snap: true, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, roofs: [], light_flash: 0.0,
         rng: sim.Rng.new(77), bits: [], flashes: [],
         inst: [], runs: [], dust: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS, 99.0),
@@ -222,7 +224,7 @@ pub fn Scene.pick(c: Scene, sx: f32, sy: f32, h: f32) -> sim.P2 {
 pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     let (sn, cs) = (PITCH.sin(), PITCH.cos())
     let d = c.back()
-    let j = c.shake * c.shake * 0.35
+    let j = c.shake * c.shake * 0.35 * c.strength
     let tx = c.cx + c.lead_x + (c.time * 91.0).sin() * j
     let tz = c.cz + c.lead_z + (c.time * 77.0 + 1.0).sin() * j
     let ty = c.cy + 0.5

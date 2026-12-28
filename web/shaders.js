@@ -436,7 +436,7 @@ void main() {
     float a = smoothstep(s, -s * 0.4, d);
     if (vF.z > 0.0) { float b = smoothstep(-vF.z - 0.6, -vF.z + 0.6, d); c = mix(c, vU, b * step(0.001, vU.a)); }
     c.a *= a;
-  } else if (k < 1.5) { c.a *= texture(uFont, vT).a; }
+  } else if (k < 1.5) { c.a *= texture(uFont, vT, -0.7).a; }
   else if (k < 2.5) { vec4 t = texture(uIcons, vT); c = vec4(t.rgb * c.rgb / max(t.a, 0.001), t.a * c.a); c.rgb = min(c.rgb, 1.0); }
   else if (k < 3.5) {                   // arc: thickness y, start z, sweep w (turns)
     float r = length(vL), a = fract(atan(vL.x, -vL.y) / 6.2831853 - vF.z);

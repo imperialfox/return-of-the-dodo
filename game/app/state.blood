@@ -1,0 +1,275 @@
+/// Everything the running program holds: the game, its picture, and which panel is open.
+namespace app
+
+@derive(Copy, Eq)
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over }
+
+/// Preferences, stored apart from the save so a new game keeps them.
+@derive(std.Json)
+pub struct Settings {
+    pub sfx: f32
+    pub music: f32
+    pub ambience: f32
+    pub shake: f32
+    pub assist: f32
+    pub size: f32
+    /// 0 automatic, 1 high, 2 low.
+    pub quality: u32
+    /// Fire buttons and sticks swapped for left-handed thumbs.
+    pub lefty: bool
+    /// Hints already shown, one bit each.
+    pub hints: u32
+}
+
+pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0 } }
+
+pub struct Toast { pub text: str, pub t: f32 }
+
+/// A noise heard but not seen: 0 steps, 1 gunfire, 2 a voice.
+@derive(Copy)
+pub struct Ping { pub x: f32, pub z: f32, pub t: f32, pub kind: u32 }
+
+@derive(Copy)
+pub struct Pick { pub on: bool, pub area: sim.Area, pub i: u64 }
+
+pub const NOTHING: Pick = Pick { on: false, area: .Pack, i: 0 }
+
+pub struct App {
+    pub sim: sim.Sim
+    pub scene: art.Scene
+    pub mesh: art.Mesh
+    pub bytes: Vec<u8>
+    pub acc: f32
+    pub ui: Ui
+    pub pad: Pad
+    pub set: Settings
+    pub screen: Screen
+    /// Where Settings and Help return to.
+    pub from: Screen
+    pub has_save: bool
+    pub sel: Pick
+    pub drag: Pick
+    pub tab: u32
+    pub row: u32
+    pub line: u64
+    pub confirm: u32
+    pub over_t: f32
+    pub toasts: Vec<Toast>
+    pub pings: Vec<Ping>
+    pub hit_t: f32
+    pub hit_kind: u32
+    pub hp_lag: f32
+    pub gun_t: f32
+    /// Sound cues for the host: kind, gain, pan, and two details.
+    pub sounds: Vec<f32>
+    pub air: Vec<f32>
+    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed.
+    pub asks: u32
+    pub buzz: u32
+    pub save_t: f32
+    pub danger: f32
+    /// The raid seed for the next trip, drawn when the hatch panel opens.
+    pub next_seed: u64
+    pub ticks: u64
+}
+
+pub fn App.new(seed: u64) -> App {
+    App {
+        sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
+        set: default_settings(), screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, confirm: 0,
+        over_t: 0.0, toasts: [], pings: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0,
+        danger: 0.0, next_seed: seed, ticks: 0,
+    }
+}
+
+/// Is the world standing still behind a menu?
+pub fn App.paused(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help }
+
+pub fn App.open(mut a: App, s: Screen) {
+    a.screen = s
+    a.sel = NOTHING
+    a.drag = NOTHING
+    a.tab = 0
+    a.row = 0
+    a.line = 0
+    a.confirm = 0
+    a.ui.focus = 0
+    a.ui.grab = 0
+    a.pad.rest()
+    a.ui.clicks.push(if s == .Play { 4 } else { 3 })
+}
+
+pub fn App.close(mut a: App) {
+    if a.screen == .Settings || a.screen == .Help { a.asks |= 2; a.open(a.from); return }
+    if a.screen == .Title || a.screen == .Over { return }
+    a.sim.open = -1
+    a.open(.Play)
+}
+
+/// One picture's worth of time.
+pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
+    a.sounds.clear()
+    a.asks = 0
+    a.buzz = 0
+    a.ui.begin(f[0], f[1], f[2], f[3], f[4], f[5], 0.8 + a.set.size * 0.4, dt)
+    a.scene.aspect = f[0] / sim.maxf(f[1], 1.0)
+    a.pad.read(mut a.ui, f, w)
+    a.pad.taps = 0
+    let hidden = w[8] & 2 == 2
+    if hidden && a.screen == .Play && a.sim.phase == .Raid { a.open(.Pause); a.asks |= 1 }
+    if a.sim.phase == .Won || a.sim.phase == .Lost { if a.screen != .Over && !a.paused() { a.open(.Over); a.over_t = 0.0 } }
+
+    a.keys()
+    let play = a.screen == .Play
+    let bag = a.screen == .Bag && a.sim.phase == .Raid
+    let want = sim.idle_intent()
+    want.ax = a.sim.me.aim_x
+    want.az = a.sim.me.aim_z
+    if play {
+        if a.ui.dev == .Touch { a.touch_buttons(dt) } else { a.pad.rest() }
+        want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist)
+    } else { a.pad.held_over = sim.idle_intent() }
+
+    if !a.paused() {
+        a.acc = sim.minf(a.acc + dt, 0.1)
+        while a.acc >= sim.TICK {
+            a.acc -= sim.TICK
+            if play { a.pad.flush(mut want) }
+            let act = want.act
+            a.sim.tick(want)
+            a.ticks += 1
+            if act { a.acted() }
+            a.hear()
+            want.dodge = false
+            want.reload = false
+            want.act = false
+            want.peck = false
+            want.heal = false
+            want.sneak = false
+            want.ammo = false
+            want.slot = -1
+        }
+    }
+    // A container opens the bag beside it; walking off or closing it shuts both.
+    if a.sim.open >= 0 && a.screen == .Play { a.open(.Bag) }
+    if a.screen == .Bag && a.sim.phase == .Raid && a.sim.open < 0 && a.tab == 9 { a.open(.Play) }
+    if a.screen == .Bag && a.sim.open >= 0 { a.tab = 9 }
+
+    let (lx, lz) = if play { a.pad.lean(a.ui) } else { (0.0f32, 0.0f32) }
+    a.scene.strength = a.set.shake * 1.25
+    a.scene.build(a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt }, lx, lz)
+
+    for i in 0..a.toasts.len() { a.toasts[i].t += dt }
+    for i in 0..a.pings.len() { a.pings[i].t += dt }
+    a.toasts.retain({ t => t.t < 5.0 })
+    a.pings.retain({ p => p.t < 1.3 })
+    for n in a.sim.notes { a.toasts.push(Toast { text: n.clone(), t: 0.0 }) }
+    a.sim.notes.clear()
+    a.hit_t = sim.maxf(a.hit_t - dt, 0.0)
+    a.gun_t += dt
+    let hp = a.sim.me.hp / a.sim.max_hp()
+    a.hp_lag = if a.hp_lag < hp { hp } else { sim.maxf(a.hp_lag - dt * 0.35, hp) }
+
+    a.draw()
+    a.ui.end()
+    for k in a.ui.clicks { a.cue(100.0 + k.to_f32(), 0.5, 0.0, 0.0, 0.0) }
+    a.ui.clicks.clear()
+    a.breathe(dt)
+
+    // Progress is written the moment it matters, and every few seconds in a raid.
+    a.save_t += dt
+    if a.has_save && (a.sim.dirty && a.save_t > 0.5 || a.sim.phase == .Raid && a.save_t > 8.0) { a.asks |= 1 }
+    if a.asks & 1 == 1 { a.save_t = 0.0; a.sim.dirty = false }
+}
+
+/// Keys and buttons that open and shut panels.
+priv fn App.keys(mut a: App) {
+    let bag = a.pad.hit(K_TAB) || a.pad.hit(letter('B')) || a.pad.hit(letter('I')) || a.pad.tap(8)
+    let map = a.pad.hit(letter('M')) || a.screen == .Play && a.pad.tap(13)
+    let menu = a.pad.tap(9)
+    if a.screen == .Play {
+        if bag { a.open(.Bag) } else if map { a.open(.Map) } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) || a.pad.hit(letter('H')) { a.from = .Pause; a.open(.Help) }
+    } else if a.screen == .Title || a.screen == .Over {
+        if a.confirm != 0 && a.ui.back { a.confirm = 0 }
+    } else if a.ui.back || menu || bag && a.screen == .Bag || map && a.screen == .Map || a.screen != .Settings && a.screen != .Help && a.screen != .Pause && a.pad.hit(letter('F')) && a.ui.dev == .Mouse {
+        if a.confirm != 0 { a.confirm = 0 } else { a.close() }
+    }
+    if a.screen == .Hatch || a.screen == .Bench || a.screen == .Trade { if a.ui.page != 0 { a.tab = 1 - (if a.tab > 1 { 1 } else { a.tab }); a.row = 0; a.line = 0; a.ui.clicks.push(1) } }
+}
+
+/// After an interact press: stations open their panels.
+priv fn App.acted(mut a: App) {
+    if a.sim.phase != .Base || a.sim.focus != .Station || a.screen != .Play { return }
+    let k = a.sim.world.stations[a.sim.focus_i].kind
+    if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); a.open(.Hatch) } else { a.open(.Nest) }
+}
+
+// ── sound and feedback ───────────────────────────────────────────────────────────────
+
+pub fn App.cue(mut a: App, kind: f32, gain: f32, pan: f32, x: f32, y: f32) {
+    if gain > 0.004 && a.sounds.len() < 200 { for v in [kind, gain, pan, x, y] { a.sounds.push(v) } }
+}
+
+priv fn number(e: sim.Ev) -> f32 {
+    match e {
+        .Shot => 0.0, .Dry => 1.0, .Impact => 2.0, .HitMob => 3.0, .Crit => 4.0, .Kill => 5.0, .Hurt => 6.0, .Step => 7.0, .Dodge => 8.0, .Reload => 9.0,
+        .Loaded => 10.0, .Peck => 11.0, .PeckHit => 12.0, .Notice => 13.0, .Alert => 14.0, .Lost => 15.0, .Snort => 16.0, .Crash => 17.0, .Open => 18.0, .Reveal => 19.0,
+        .Take => 20.0, .Equip => 21.0, .Heal => 22.0, .Healed => 23.0, .Bell => 24.0, .Boat => 25.0, .Extract => 26.0, .Death => 27.0, .Thunder => 28.0, .Coin => 29.0,
+        .Deny => 30.0, .Quest => 31.0, .Build => 32.0, .Rustle => 33.0, .Swap => 34.0, .Drop => 35.0, .Laser => 36.0,
+    }
+}
+
+/// Pass this tick's events to the picture, the speakers and the interface.
+priv fn App.hear(mut a: App) {
+    for i in 0..a.sim.events.len() {
+        let e = a.sim.events[i]
+        a.scene.react(a.sim, e)
+        let dx = e.x - a.sim.me.x
+        let dz = e.z - a.sim.me.z
+        let d = (dx * dx + dz * dz).sqrt()
+        // Loud things carry; walls take the edge off.
+        let carry: f32 = if e.kind == .Shot || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort { 24.0 } else { 15.0 }
+        let gain = sim.sat(1.0 - d / carry)
+        gain *= gain
+        let walled = d > 1.0 && !a.sim.world.sees(a.sim.me.x, a.sim.me.z, e.x, e.z)
+        if walled { gain *= 0.55 }
+        if e.kind == .Thunder { gain = 1.0 }
+        a.cue(number(e.kind), gain, sim.clampf(dx / 14.0, -0.85, 0.85), e.a, if e.kind == .Shot { if walled { 1.0 } else { d / carry } } else { e.b })
+        let foe = e.kind == .Step && e.a >= 10.0 || e.kind == .Shot && e.a >= 10.0 || e.kind == .Alert || e.kind == .Notice || e.kind == .Snort || e.kind == .Lost
+        if foe && d < (if e.kind == .Shot { 40.0 } else if e.kind == .Step { 10.0 } else { 20.0 }) && !a.sim.can_see(e.x, e.z) {
+            let k: u32 = if e.kind == .Step { 0 } else if e.kind == .Shot { 1 } else { 2 }
+            let known = false
+            for j in 0..a.pings.len() { if a.pings[j].kind == k && sim.dist(a.pings[j].x, a.pings[j].z, e.x, e.z) < 3.0 { a.pings[j].t = sim.minf(a.pings[j].t, 0.15); a.pings[j].x = e.x; a.pings[j].z = e.z; known = true } }
+            if !known && a.pings.len() < 12 { a.pings.push(Ping { x: e.x, z: e.z, t: 0.0, kind: k }) }
+        }
+        match e.kind {
+            .HitMob => { a.hit_t = 0.2; a.hit_kind = 0 }
+            .Crit => { a.hit_t = 0.28; a.hit_kind = 1 }
+            .Kill => { a.hit_t = 0.4; a.hit_kind = 2; a.buzz = 30 }
+            .Hurt => { a.buzz = 40; a.danger = 1.0 }
+            .Shot => { a.danger = 1.0; if e.a < 10.0 { a.gun_t = 0.0; if a.buzz < 12 { a.buzz = 12 } } }
+            .Alert => { a.danger = 1.0 }
+            .Death => { a.buzz = 200 }
+            _ => {}
+        }
+    }
+    a.sim.events.clear()
+}
+
+/// Levels for the looping sounds, eased here so the host only has to follow.
+priv fn App.breathe(mut a: App, dt: f32) {
+    let raid = a.sim.world.map == 0
+    let s = a.sim.storm()
+    let shore = if raid { sim.sat(1.0 - sim.shore(a.sim.me.x, a.sim.me.z) / 40.0) } else { 0.0 }
+    let inside = if a.sim.world.inside(a.sim.me.x, a.sim.me.z) >= 0 { 0.45f32 } else { 1.0 }
+    let fight = false
+    for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].mood == .Combat || a.sim.mobs[i].mood == .Charge { fight = true } }
+    a.danger = if fight { 1.0 } else { sim.maxf(a.danger - dt * 0.12, 0.0) }
+    let low = if a.sim.phase == .Raid { sim.sat(1.0 - a.sim.me.hp / a.sim.max_hp() / 0.4) } else { 0.0 }
+    a.air.clear()
+    let still = if a.paused() { 0.35f32 } else { 1.0 }
+    for v in [
+        shore * inside * (0.5 + s * 0.5), (if raid { 0.22 + s * 0.78 } else { 0.03 }) * inside, s * inside, if raid { (1.0 - s) * (1.0 - a.danger * 0.6) * inside } else { 0.0 },
+        if raid { 0.0 } else { 1.0 }, a.danger, low, still, a.set.sfx, a.set.music, a.set.ambience, if a.sim.world.in_cane(a.sim.me.x, a.sim.me.z) { 1.0 } else { 0.0 },
+    ] { a.air.push(v) }
+}

@@ -112,6 +112,34 @@ pub fn splat(w: sim.World) -> Vec<u8> {
     move out
 }
 
+/// The hand-drawn map: RGBA over the same square, inked in the interface's own colours.
+pub fn chart(w: sim.World) -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(SPLAT * SPLAT * 4)
+    let k = SPLAT.to_f32() / 128.0
+    for j in 0..SPLAT {
+        for i in 0..SPLAT {
+            let x = (i.to_f32() + 0.5) / k - 64.0
+            let z = (j.to_f32() + 0.5) / k - 64.0
+            let s = sim.shore(x, z)
+            let grain = (sim.fbm(x * 0.35, z * 0.35, 91) - 0.5) * 0.10
+            let c: u32 = 0x35675c
+            let road = w.off_road(x, z)
+            if s < 0.0 { c = if s > -1.0 { 0x9fd0c8 } else if ((s * 0.42).fract().abs() - 0.5).abs() < 0.07 && s > -13.0 { 0x3a7681 } else { 0x2c6170 } }
+            else if s < 6.5 { c = 0xd9c48f }
+            if s >= 0.0 && w.in_cane(x, z) { c = if (x * 0.9).fract().abs() < 0.32 { 0x8fa84c } else { 0x7a9640 } }
+            if s >= 0.0 && road < 0.0 { c = 0xcdb183 } else if s >= 0.0 && road < 0.5 { c = 0x54573f }
+            if !w.walkable(x, z) && s >= 0.5 { c = 0x24433f }
+            if w.on_jetty(x, z) { c = 0x8b6847 }
+            for b in w.buildings {
+                if x > b.x0 - 0.5 && x < b.x1 + 0.5 && z > b.z0 - 0.5 && z < b.z1 + 0.5 { c = if x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 { 0xb4583d } else { 0x3a1f18 } }
+            }
+            for q in 0..3u32 { out.push((sim.sat((((c >> (16 - q * 8)) & 255).to_f32() / 255.0) + grain) * 255.0).to_u8()) }
+            out.push(255u8)
+        }
+    }
+    move out
+}
+
 // ── buildings ────────────────────────────────────────────────────────────────────────
 
 priv fn Pen.shade(mut p: Pen, hex: u32, k: f32, rough: f32) {
