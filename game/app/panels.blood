@@ -542,7 +542,8 @@ priv fn App.bag_panel(mut a: App) {
 }
 
 pub fn App.depart(mut a: App) {
-    a.sim.deploy(a.next_seed)
+    if !(a.loan && a.sim.deploy_lent(a.next_seed)) { a.sim.deploy(a.next_seed) }
+    a.loan = false
     a.set_down()
     a.tape.cut()
     a.scene.snap = true
@@ -654,7 +655,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
             a.ui.fill(rect(m.x + (p.x + 64.0) * k - 7.0, m.y + (p.z + 64.0) * k - 7.0, 14.0, 14.0), INK, 0.9, 7.0)
             a.ui.fill(rect(m.x + (p.x + 64.0) * k - 5.0, m.y + (p.z + 64.0) * k - 5.0, 10.0, 10.0), COATS[i], 1.0, 5.0)
         }
-    } else if a.sim.pro.remains.len() > 0 && a.sim.pro.remains[0].map == w.map {
+    } else if !a.sim.on_loan() && a.sim.pro.remains.len() > 0 && a.sim.pro.remains[0].map == w.map {
         let x = m.x + (a.sim.pro.remains[0].x + 64.0) * k
         let y = m.y + (a.sim.pro.remains[0].z + 64.0) * k
         a.ui.sym(20.0, x, y, S_SKULL, RED, 1.0)
@@ -882,22 +883,23 @@ pub fn App.over(mut a: App) {
     let cx = a.ui.w * 0.5
     a.ui.text(HEAD, if small { 30.0 } else { 44.0 }, cx, b.y + (if small { 32.0 } else { 52.0 }), if won { "Home, against all evidence" } else { "Extinct, again" }, if won { GOLD } else { RED }, 1.0, .Mid)
     // What did it goes on its own line: some causes are long, and together the two run past the panel's edges.
-    let left = !won && a.sim.pro.remains.len() > 0
+    let loan = a.sim.on_loan()
+    let left = !won && !loan && a.sim.pro.remains.len() > 0
     let post = !won && a.sim.pro.insured == sim.COVERED
     let sub = if won { "The museum will have to change the label." } else { "${a.sim.tally.cause} got you." }
     let size: f32 = if small { 15.0 } else { 18.0 }
     let sy = b.y + (if small { 60.0 } else { 92.0 })
     a.ui.text(BODY, size, cx, sy, sub, CREAM, 0.95, .Mid)
-    if left || post { a.ui.text(BODY, size, cx, sy + size * 1.28, if !post { "Your things are where you fell. You have one trip to fetch them." } else if left { "What you wore comes back by post, much travelled. The rest is where you fell: one trip to fetch it." } else { "What you wore comes back by post, much travelled." }, CREAM, 0.95, .Mid) }
+    if left || post || loan { a.ui.text(BODY, size, cx, sy + size * 1.28, if loan { if won { "All of it is yours now, and goes in the stash." } else { "All of that was lost property. Your own things never left the Nest." } } else if !post { "Your things are where you fell. You have one trip to fetch them." } else if left { "What you wore comes back by post, much travelled. The rest is where you fell: one trip to fetch it." } else { "What you wore comes back by post, much travelled." }, CREAM, 0.95, .Mid) }
     let worth: u32 = 0
     for it in a.sim.pro.pack { worth += sim.sale_value(a.sim.defs, it) }
     let lost: u32 = 0
     if left { for it in a.sim.pro.remains[0].items { lost += sim.sale_value(a.sim.defs, it) } }
     let t = a.sim.tally.kills
     let f = a.sim.tally.found
-    let rows: [(str, str); 5] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), ("Rupees picked up", "${a.sim.tally.cash}"), if won { ("Pockets worth", "$worth") } else { ("Left behind, worth", "$lost") }]
+    let rows: [(str, str); 5] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), ("Rupees picked up", "${a.sim.tally.cash}"), if won { ("Pockets worth", "$worth") } else if loan { ("Of your own, lost", "nothing") } else { ("Left behind, worth", "$lost") }]
     let rh: f32 = if small { 27.0 } else { 42.0 }
-    let ry = b.y + (if small { 86.0 } else { 134.0 }) + (if left || post { size * 1.28 } else { 0.0 })
+    let ry = b.y + (if small { 86.0 } else { 134.0 }) + (if left || post || loan { size * 1.28 } else { 0.0 })
     let half = bw * 0.5 - 16.0
     for i in 0..5u64 {
         let (n, v) = rows[i]
@@ -913,7 +915,7 @@ pub fn App.over(mut a: App) {
         a.ui.text(BODY, size, cx, y, a.proven_now(), GOLD, sim.smooth(1.7, 2.0, a.over_t - (if won { 0.0 } else { 0.8 })), .Mid)
         y += size * 1.15
     }
-    let ready = if (left || post) && a.sim.tally.proofs != 0 { "" } else { a.claimable() }
+    let ready = if (left || post || loan) && a.sim.tally.proofs != 0 { "" } else { a.claimable() }
     if ready.len() > 0 {
         a.ui.text(HEAD, a.ui.snug(HEAD, size, ready, bw - 48.0), cx, y, ready, LEAF, 1.0, .Mid)
     }

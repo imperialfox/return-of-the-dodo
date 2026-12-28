@@ -1,0 +1,112 @@
+/// Lost property: the dodo's own things are never at risk, and what it finds is its own.
+namespace sim
+
+priv fn owner() -> Sim {
+    let s = Sim.new(21)
+    s.pro.worn[2] = item(V_CANE, 1)
+    s.pro.worn[4] = item(P_SATCH, 1)
+    let _ = s.refit(pack_slots(s.defs, s.pro.worn))
+    s.pro.insured = WANTED
+    s.pro.cash = 500
+    s.pro.remains.push(Remains { map: 0, x: 3.0, z: 4.0, items: [item(T_DUCAT, 2)] })
+    move s
+}
+
+priv fn same(a: [Item], b: [Item]) -> bool {
+    if a.len() != b.len() { return false }
+    for i in 0..a.len() { if a[i] != b[i] { return false } }
+    true
+}
+
+test "dying in lost property costs nothing" {
+    let s = owner()
+    let was = s.pro.clone()
+    assert s.deploy_lent(5) && s.on_loan() && s.phase == .Raid
+    assert is_gun(s.pro.worn[0].id) && s.pro.worn[4].id != 0 && s.pro.pack.len() == pack_slots(s.defs, s.pro.worn)
+    s.t = 200.0
+    s.die("A clerk")
+    s.go_home()
+    assert same(s.pro.worn, was.worn) && same(s.pro.pack, was.pack) && same(s.pro.stash, was.stash)
+    assert s.pro.deaths == 0 && s.pro.cash == 500 && s.pro.insured == WANTED && !s.on_loan()
+    // What was lost before is still waiting for a trip of the dodo's own.
+    assert s.pro.remains.len() == 1 && s.pro.remains[0].items[0].id == T_DUCAT
+}
+
+test "what comes home is kept and counts for nothing else" {
+    let s = owner()
+    let was = s.pro.clone()
+    let _ = s.deploy_lent(5)
+    let gun = s.pro.worn[0].id
+    let had = bag_count(was.stash, T_PORTRAIT)
+    let _ = bag_add(s.defs, mut s.pro.pack, item(T_PORTRAIT, 1))
+    let _ = bag_add(s.defs, mut s.pro.pack, item(CASH, 30))
+    s.exit = 0
+    s.escape()
+    s.go_home()
+    assert same(s.pro.worn, was.worn) && same(s.pro.pack, was.pack)
+    assert bag_count(s.pro.stash, T_PORTRAIT) == had + 1 && bag_count(s.pro.stash, gun) == bag_count(was.stash, gun) + 1
+    assert s.pro.cash == 530 && s.pro.escapes == 0 && s.pro.proofs == was.proofs && s.pro.errands[0].n == 0
+}
+
+test "the box fills again on a trip of the dodo's own" {
+    let s = owner()
+    let _ = s.deploy_lent(5)
+    s.t = 200.0
+    s.die("A clerk")
+    s.go_home()
+    assert !s.may_borrow() && !s.deploy_lent(6) && s.phase == .Base
+    s.deploy(6)
+    s.die("Second thoughts")
+    s.go_home()
+    assert !s.may_borrow()
+    s.deploy(7)
+    s.t = SHIFT
+    s.escape()
+    s.go_home()
+    assert s.may_borrow()
+}
+
+test "with a full stash the trader takes the cheap things" {
+    let s = owner()
+    for i in 0..s.pro.stash.len() { s.pro.stash[i] = item(P_SATCH, 1) }
+    for i in 0..s.pro.pack.len() { s.pro.pack[i] = item(P_SATCH, 1) }
+    s.pro.stash[0] = EMPTY
+    let _ = s.deploy_lent(5)
+    s.pro.pack[3] = item(Q_LEDGER, 1)
+    s.escape()
+    s.go_home()
+    assert s.pro.stash[0].id == Q_LEDGER && s.pro.cash > 500
+}
+
+test "a save on such a trip, and after one, keeps both sets of things" {
+    let s = owner()
+    let was = s.pro.clone()
+    let _ = s.deploy_lent(5)
+    let gun = s.pro.worn[0]
+    let q = Sim.new(1)
+    q.load_text(s.save_text()) catch { _ => { assert false; return } }
+    assert q.phase == .Raid && q.on_loan() && q.pro.worn[0] == gun && same(q.pro.aside[0].worn, was.worn)
+    // Closed on the last page, before going home.
+    s.escape()
+    let z = Sim.new(1)
+    z.load_text(s.save_text()) catch { _ => { assert false; return } }
+    assert z.phase == .Base && !z.on_loan() && same(z.pro.worn, was.worn) && bag_count(z.pro.stash, gun.id) > bag_count(was.stash, gun.id)
+}
+
+test "every box has a gun that can fire and a bag" {
+    for i in 1..60u64 {
+        let s = Sim.new(i)
+        let _ = s.deploy_lent(i * 7919)
+        let n: u32 = 0
+        for id in s.feeds() { n += bag_count(s.pro.pack, id) }
+        assert n > 0 && bag_count(s.pro.pack, M_BAND) > 0 && s.pro.sound() && s.burden() < 0.75
+    }
+}
+
+test "a profile from before is given an empty shelf" {
+    let s = Sim.new(3)
+    let t = std.json.encode(s.pro.clone()).replace("\"aside\":[],\"lent\":false,", "")
+    assert !t.contains("lent")
+    let p = std.json.decode<Profile>(before_loan(t)) catch { _ => { assert false; return } }
+    assert p.aside.len() == 0 && !p.lent
+}

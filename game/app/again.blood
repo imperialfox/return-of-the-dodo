@@ -113,7 +113,7 @@ pub fn App.set_down(mut a: App) {
 pub fn App.spoils(mut a: App, b: Box, q: f32) {
     let won = a.sim.phase == .Won
     let list: Vec<(u32, u32)> = []
-    if won { list = sim.gained(a.sim.defs, a.set.out, a.sim.carried()) } else if a.sim.pro.remains.len() > 0 {
+    if won { list = sim.gained(a.sim.defs, a.set.out, a.sim.carried()) } else if !a.sim.on_loan() && a.sim.pro.remains.len() > 0 {
         let all: Vec<u32> = []
         sim.count_in(mut all, a.sim.pro.remains[0].items)
         list = sim.gained(a.sim.defs, [], all)
@@ -122,7 +122,7 @@ pub fn App.spoils(mut a: App, b: Box, q: f32) {
     let pad: f32 = if a.ui.small { 9.0 } else { 14.0 }
     a.ui.text(HEAD, if a.ui.small { 15.0 } else { 18.0 }, b.x + pad, b.y + pad + 7.0, if won { "Brought home" } else { "Left where you fell" }, CREAM, 1.0, .Left)
     let top = b.y + pad + (if a.ui.small { 21.0 } else { 28.0 })
-    if list.len() == 0 { let _ = a.ui.para(BODY, 16.0, b.x + pad, top, b.w - pad * 2.0, if won { "Yourself. It counts." } else { "Nothing worth going back for." }, CREAM, 0.95); return }
+    if list.len() == 0 { let _ = a.ui.para(BODY, 16.0, b.x + pad, top, b.w - pad * 2.0, if won { "Yourself. It counts." } else if a.sim.on_loan() { "Nothing of yours." } else { "Nothing worth going back for." }, CREAM, 0.95); return }
     let across = ((b.w - pad * 2.0 + 5.0) / (q + 5.0)).floor().to_u64()
     let rows = ((b.y + b.h - pad - top + 5.0) / (q + 5.0)).floor().to_u64()
     let most = across * rows

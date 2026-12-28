@@ -109,6 +109,7 @@ pub fn App.way_up(mut a: App, s: Stall) {
 
     let bh: f32 = if small { 50.0 } else { 64.0 }
     let cw = s.half(if a.ui.small { 372.0 } else { 430.0 })
+    if a.loan { a.lost_property(s, cw, bh, size); return }
     let snags = a.snags()
     let fine = snags.len() == 0
     let n = a.sim.pro.worn.len()
@@ -119,11 +120,15 @@ pub fn App.way_up(mut a: App, s: Stall) {
     let tall: f32 = if fine { least } else { 0.0 }
     let rows: Vec<f32> = []
     for t in snags { let h = sim.maxf(a.ui.para_tall(BODY, size, room - (if t.word.len() > 0 { bw + 10.0 } else { 0.0 }), t.say) + 2.0, if t.word.len() > 0 { least } else { 0.0 }); rows.push(h); tall += h + 5.0 }
-    // With every warning up on a phone, what is worn gives way, so that no button ends up under "Go up".
-    let left = s.foot - bh - 8.0 - s.top - (s.pad * 2.0 + s.head + kh + 16.0 + tall)
-    let g = sim.maxf(sim.minf(sim.minf((cw - s.pad * 2.0 + 6.0) / n.to_f32() - 6.0, if small { 50.0 } else { 76.0 }), left), 26.0)
-    let c = a.piece(s, rect(s.right - cw, s.top, cw, s.pad * 2.0 + s.head + g + 8.0 + kh + 8.0 + tall), MAIN, "Going with you")
+    // With every warning up on a phone, what is worn gives way, and goes if it must, so that no button ends up under "Go up".
+    let top = a.wardrobe_tall()
+    let left = s.foot - bh - 8.0 - s.top - (s.pad * 2.0 + top + kh + 16.0 + tall)
+    let g = sim.minf(sim.minf((cw - s.pad * 2.0 + 6.0) / n.to_f32() - 6.0, if small { 50.0 } else { 76.0 }), left)
+    let bare = g < 26.0
+    if bare { g = -8.0 }
+    let c = a.wardrobe(s, rect(s.right - cw, s.top, cw, s.pad * 2.0 + top + g + 8.0 + kh + 8.0 + tall))
     for i in 0..n {
+        if bare { break }
         let r = rect(c.x + i.to_f32() * (g + 6.0), c.y, g, g)
         let it = a.sim.pro.worn[WORN_ROWS[i]]
         a.ui.frame(r, INK2, if it.id != 0 { CARD } else { BARE }, 9.0, CREAM, 0.16, 1.4)
@@ -149,6 +154,43 @@ pub fn App.way_up(mut a: App, s: Stall) {
     let gw = if a.linked { (uw - 8.0) * 0.5 } else { uw }
     if a.ui.button(410, rect(from, by, gw, bh), "Go up", GOLD, true) { a.depart(); return }
     if a.linked && a.ui.button(411, rect(from + gw + 8.0, by, uw - gw - 8.0, bh), "Go together", LEAF, true) { a.find_crew(.Play) }
+}
+
+priv fn App.wardrobe_tall(a: App) -> f32 { if a.ui.small { 48.0 } else { 52.0 } }
+
+/// The piece that says what goes along, under a choice between the dodo's own things and lost property. Answers what is left below it.
+priv fn App.wardrobe(mut a: App, s: Stall, b: Box) -> Box {
+    let c = a.piece(s, b, MAIN, "")
+    let top = a.wardrobe_tall()
+    let w = (c.w - 6.0) * 0.5
+    for i in 0..2u32 {
+        let r = rect(c.x + i.to_f32() * (w + 6.0), c.y, w, top - 7.0)
+        let h = a.ui.spot(3435 + i, r)
+        let on = a.loan == (i == 1)
+        a.pick_frame(r, on, h.hot)
+        let word = ["Your own things", "Lost property"][i.to_u64()]
+        let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
+        a.ui.text(HEAD, a.ui.snug(HEAD, size, word, w - 12.0), r.x + w * 0.5, r.y + r.h * 0.5, word, if on { GOLD } else { CREAM }, 1.0, .Mid)
+        if h.click { a.loan = i == 1; a.confirm = 0; a.ui.clicks.push(2) }
+    }
+    rect(c.x, c.y + top, c.w, c.h - top)
+}
+
+/// A trip in things nobody came back for: what it is, and going.
+priv fn App.lost_property(mut a: App, s: Stall, cw: f32, bh: f32, size: f32) {
+    let full = a.sim.may_borrow()
+    let says: [str; 3] = [
+        if full { "Old Cylindraspis keeps a box of things nobody came back for: a gun, some rounds, a bag, and whatever else is on top." } else { "The box is empty. It fills up again while you are out in your own things, for a minute and a half or more." },
+        "Your own things stay in the Nest. Go extinct and you lose nothing. Come home and all you carry is yours.",
+        "The museum does not count such trips: no errands, and no proof of life.",
+    ]
+    let room = cw - s.pad * 2.0
+    let tall: f32 = 0.0
+    for t in says { tall += a.ui.para_tall(BODY, size, room, t) + 7.0 }
+    let c = a.wardrobe(s, rect(s.right - cw, s.top, cw, s.pad * 2.0 + a.wardrobe_tall() + tall))
+    let y = c.y
+    for i in 0..3u64 { y += a.ui.para(BODY, size, c.x, y, room, says[i], if i == 0 && !full { 0xffb09e } else { CREAM }, 1.0) + 7.0 }
+    if a.ui.button(410, rect(s.right - cw, s.foot - bh, cw, bh), if full { "Go up in lost property" } else { "Nothing to go up in" }, GOLD, full) { a.depart() }
 }
 
 /// Insurance for what is worn, on or off, and what it costs. It stays as it was left for the next trip.
