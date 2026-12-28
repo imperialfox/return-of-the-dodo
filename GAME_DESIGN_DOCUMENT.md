@@ -48,7 +48,7 @@ Holding shows the arc and the reach. Clerks and the Factor throw tins too, at wh
 | The Factor | Boss, shotgun and armour | Slow and loud | Hard rounds, distance |
 | The Chief Bailiff | Boss, tusks and a plate | Soft while dazed, slow to turn | Stand in front of something solid, then step aside |
 
-The Chief Bailiff walks the yard outside the pay office about two raids in three. From a distance he charges up to three times running, each with less warning. Running into something solid ends that and leaves him dazed for 2.6 seconds without his armour. Up close he rears up for about a second and stamps: a red ring shows how far it reaches, and a dodge or a few steps back avoids all of it. As he drops below half health he whistles once for two bailiffs. He never runs away. He leaves the paymaster's key, 180 or more rupees, two ducats and a plate.
+The Chief Bailiff walks the yard outside the pay office about two raids in three. From a distance he charges up to three times running, the second and third with less warning. Hurting him does not cut a warning short. Running into something solid ends that and leaves him dazed for 2.6 seconds without his armour. Up close he rears up for about a second and stamps: a red ring shows how far it reaches, and a dodge or a few steps back avoids all of it. As he drops below half health he whistles once for two bailiffs. He never runs away. He leaves the paymaster's key, 180 or more rupees, two ducats, two rum tonics and a Company plate.
 
 They patrol, notice, investigate sounds, call others, search where they last saw you and then give up. Wounded ones break for cover. Below 40 % health with no colleague fighting beside them, clerks and macaques run three times in four and auditors half the time, dropping their change under a small white flag. They make for the nearest colleagues who have not joined in and bring them back; with nobody to run to, they hide, and in time go back to work. Catch one from behind and a peck is as good as on anyone unaware. Corner one and it fights. Bailiffs and the Factor never run. They do not know where you are unless they saw or heard you.
 
@@ -66,7 +66,7 @@ Three small buildings with no windows and one door each: the vanilla shed east o
 
 - Each has its own key, and the lock keeps it. A key is worth one visit, so finding one poses a question: go now, or swallow it and come back better armed?
 - Keys can be sold for a little over half their value. What is inside is worth more, but has to be carried out.
-- The trader sells the shed key after one escape. Auditors carry the paymaster's, the Factor often has the curator's, and any of them can turn up in containers, better ones in better places.
+- The trader sells the shed key after one escape. Some auditors carry the paymaster's and the Chief Bailiff always does, the Factor often has the curator's, and any of them can turn up in containers, better ones in better places.
 - The first container in each room always holds what the room is known for (vanilla, rupees, a portrait), so a key is never wasted.
 - The map marks a door once you hold its key.
 - Doors lock again for the next raid, except where your remains lie inside.
