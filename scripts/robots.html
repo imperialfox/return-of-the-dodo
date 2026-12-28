@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Robot playtest report</title>
+<meta name="claude:search" content="A report on a game's robot playtesters: maps of both islands with every death marked, how often robots of three skills get home, what kills them, where they and the enemies get stuck, and which places pay. Read it to judge balance and find faults. Also a bot simulation or balance dashboard.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbf6ea,#14211f);--ink:light-dark(#1d2a28,#eee9da);--soft:light-dark(#5a6562,#a9b3ab);--line:light-dark(#d9d0bb,#33453f);
+--sea:light-dark(#0f4b55,#0b1716);--a:light-dark(#0085a0,#1a9fc0);--b:light-dark(#b4552d,#d0703f);--track:light-dark(#ece4d0,#22322e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Alegreya Sans',Candara,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.sea{background:var(--sea);color:#f4eedd}.sea p{color:#cfdcd6}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;font-weight:800;margin:0 0 12px;max-width:22ch;text-wrap:balance}
+h2{font-size:27px;line-height:1.15;margin:0 0 6px;font-weight:800}h3{font-size:19px;margin:0 0 8px;font-weight:800}
+p{margin:0 0 14px;max-width:68ch}.soft{color:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:28px}
+figure{margin:0}canvas{width:100%;aspect-ratio:1;display:block;border-radius:6px}figcaption{margin-top:8px;font-size:15px}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 5.6em;gap:10px;align-items:center;padding:4px 0}
+.row b{font-weight:500}.bar{height:14px;background:var(--track);border-radius:0 4px 4px 0}.bar i{display:block;height:100%;border-radius:0 4px 4px 0}
+.row span{text-align:right;font-variant-numeric:tabular-nums}
+.group{margin-bottom:18px}table{border-collapse:collapse;width:100%;font-size:16px}th{text-align:left;font-weight:500;color:var(--soft)}
+td,th{padding:7px 12px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}code{font-size:14px;overflow-wrap:anywhere}
+.key{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 5em}}
+</style></head><body>
+<div class="band sea"><div class="in"><h1 id="title"></h1><p id="lead"></p><div class="two" id="maps"></div></div></div>
+<div class="band"><div class="in" id="body"></div></div>
+<script>{
+const D=/*DATA*/null,S=D.summary,P=['0','3'].map(k=>({k,m:D.maps[k],d:D.dots[k],...S.places[k]})),C=['var(--a)','var(--b)'];
+const $=i=>document.getElementById(i),pc=x=>Math.round(x*100)+'%',esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const low=t=>t.replace(/^(The|Open)\b/,x=>x.toLowerCase());
+const SK={new:'New player',steady:'Steady player',sharp:'Sharp player'},avg=p=>['new','steady','sharp'].reduce((n,h)=>n+p.hands[h].home,0)/3;
+const gap=avg(P[1])-avg(P[0]),near=Math.abs(gap)<.05;
+$('title').textContent=near?'The highlands are no harder than the coast':gap<0?'The highlands are harder than the coast':'The highlands are easier than the coast';
+$('lead').textContent=`${S.raids.toLocaleString('en')} raids by robot dodos on ${D.day}. On Fair they got home from ${P.map(p=>`${p.name} ${pc(avg(p))} of the time`).join(' and from ')}. Those who came for the best loot managed ${P.map(p=>pc(p.style.deep.home)).join(' and ')}. Each dot is a death. Rings are the places where robots or the staff got stuck most.`;
+$('maps').innerHTML=P.map((p,i)=>`<figure><canvas id="c${i}" role="img" aria-label="Map of ${esc(p.name)} with deaths"></canvas><figcaption><b>${esc(p.name)}</b>: ${p.d.length} deaths, most often at ${esc(low(p.where[0][0]))} (${pc(p.where[0][1])}).</figcaption></figure>`).join('');
+const COL={w:'#2b7f8a',x:'#24383a','#':'#6b5b45',c:'#a9b05a',r:'#d8c08c','.':'#8fa468'};
+P.forEach((p,i)=>{const c=$('c'+i),n=1024,k=n/128;c.width=c.height=n;const g=c.getContext('2d'),at=v=>(v+64)*k;
+ p.m.rows.forEach((l,z)=>[...l].forEach((q,x)=>{g.fillStyle=COL[q];g.fillRect(x*k,z*k,k+1,k+1)}));
+ g.fillStyle='rgba(190,20,30,.62)';for(const[x,z]of p.d){g.beginPath();g.arc(at(x),at(z),6,0,7);g.fill()}
+ g.lineWidth=5;g.strokeStyle='#fff';for(const q of[...p.stuck.slice(0,2),...p.pinned.slice(0,3)]){g.beginPath();g.arc(at(q.x),at(q.z),20,0,7);g.stroke()}
+ g.font='800 25px "Alegreya Sans",sans-serif';g.lineJoin='round';
+ for(const e of p.m.exits){const w=g.measureText(e.name).width,x=Math.min(Math.max(at(e.x)-w/2,8),n-w-8),y=at(e.z)>n/2?at(e.z)+44:at(e.z)-26;g.lineWidth=7;g.strokeStyle='#10201f';g.strokeText(e.name,x,y);g.fillStyle='#ffe9a8';g.fillText(e.name,x,y);g.beginPath();g.arc(at(e.x),at(e.z),10,0,7);g.lineWidth=4;g.stroke();g.fill()}});
+const bar=(n,v,c,t,max=1)=>`<div class="row" title="${esc(n)}: ${esc(t)}"><b>${esc(n)}</b><div class="bar"><i style="width:${Math.max(0,v/max*100)}%;background:${c}"></i></div><span>${t}</span></div>`;
+const cols=f=>`<div class="two">${P.map((p,i)=>`<div><h3><i class="key" style="background:${C[i]}"></i>${esc(p.name)}</h3>${f(p,C[i])}</div>`).join('')}</div>`;
+const sec=(h,t,b)=>`<section style="margin-bottom:52px"><h2>${h}</h2><p class="soft">${t}</p>${b}</section>`;
+const tab=(h,r)=>`<div class="scroll"><table><tr>${h.map((x,i)=>`<th${i?' class="n"':''}>${x}</th>`).join('')}</tr>${r.map(q=>`<tr>${q.map((x,i)=>`<td${i?' class="n"':''}>${x}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const ch=S.changes.map(c=>c.hands?`${c.place}: ${SK[c.hands].toLowerCase()}s went from ${pc(c.was)} home to ${pc(c.now)}.`:`${c.place}: new ${c.fresh==='stuck'?'spot where robots stick':'spot where the staff stick'} at ${c.x}, ${c.z} (${c.raids} raids).`);
+const bad=[...S.crashes.map(c=>`Crash: ${c.says}. ${c.again}, raid ${c.trip+1}`),...S.broken.map(c=>`${c.what}. ${c.again}, raid ${c.trip+1}`)];
+$('body').innerHTML=
+(ch.length?sec('Changed since last time','Only differences too large to be luck.',`<ul>${ch.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`):'')+
+sec(bad.length?'The game broke':'Nothing crashed',bad.length?'Each line can be played again exactly.':'No raid crashed, hung, or put anybody where nobody can stand.',bad.length?`<ul>${bad.slice(0,20).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')+
+sec('How often they get home','The margin is how far luck could move the figure. The first raid is the one a new dodo makes with the starting kit.',cols((p,c)=>`<div class="group">${Object.entries(p.hands).map(([h,r])=>bar(SK[h],r.home,c,`${pc(r.home)} ±${Math.round(r.give*100)}`)).join('')}</div><div class="group"><h3>What they came for</h3>${bar('Nearest things',p.style.near.home,c,`${pc(p.style.near.home)} ±${Math.round(p.style.near.give*100)}`)}${bar('The good loot',p.style.deep.home,c,`${pc(p.style.deep.home)} ±${Math.round(p.style.deep.give*100)}`)}</div><div class="group"><h3>First raid</h3>${Object.entries(p.hands).map(([h,r])=>bar(SK[h],r.first.home,c,pc(r.first.home))).join('')}</div><div class="group"><h3>Steady player, by difficulty</h3>${Object.entries(p.levels).map(([l,r])=>bar(l,r.home,c,pc(r.home))).join('')}</div>`))+
+sec('What kills them',`Of the raids that were lost. Within the first 30 seconds: ${P.map(p=>`${pc(p.early)} of losses on ${esc(p.name)}`).join(', ')}.`,cols((p,c)=>p.causes.filter(q=>q[1]>=.01).map(([k,v])=>bar(k,v,c,pc(v),p.causes[0][1])).join('')))+
+sec('Where they start matters','How often robots get home from each starting beach or clearing.',cols((p,c)=>p.starts.map(q=>bar(`Start at ${q.at.split(',').map(v=>Math.round(v)).join(', ')}`,q.home,c,`${pc(q.home)} ±${Math.round(q.give*100)}`)).join('')))+
+sec('Where they get stuck','Places on the island that stop a robot which should be able to go on. Coordinates are metres east and south of the middle.',cols(p=>tab(['Where','What','Raids'],p.stuck.slice(0,6).map(q=>[`${esc(q.place)} (${q.x}, ${q.z})`,esc({snagged:'pushes and gets nowhere','out of reach':'cannot reach the container','hidden by another':'another thing takes the button','no way':'no path from here','would not open':'way out refused'}[q.what]||q.what),q.raids]))))+
+sec('Where the staff walk on the spot','Enemies that kept walking for four seconds or more without moving.',cols(p=>tab(['Where','Who','Seconds','Raids'],p.pinned.slice(0,8).map(q=>[`${esc(q.place)} (${q.x}, ${q.z})`,esc(q.who.slice(0,2).join(', ')),q.long,q.raids]))))+
+sec('What the places pay',`Average worth of a container when opened, in rupees. ${P.map(p=>`On ${esc(p.name)}, ${pc(p.bare)} of containers were empty and ${pc(p.poor)} of safe returns brought home no profit`).join('. ')}.`,cols(p=>tab(['Place','Each','Opened','Deaths'],p.zones.map(z=>[esc(z.name),z.each,z.opened,z.died]))))+
+sec('How far to trust this','Robots are good at counting and bad at being people.',`<ul><li>They see only what a player would see, react late and aim unsteadily. How late and how unsteadily is a guess, not measured from real players.</li><li>They know where every container is and never stop to look around, so their raids last about ${P[0].minutes} minutes. People take longer and meet more trouble.</li><li>Trust the comparisons (one place, start or difficulty against another) more than the percentages themselves.</li><li>Each dodo plays ${S.trips} raids in a row, selling, buying and dressing between them.</li></ul>`);
+}</script></body></html>
