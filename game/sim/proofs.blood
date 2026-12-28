@@ -1,0 +1,125 @@
+/// Proof of life: what a dodo has done that an extinct one could not. Officially you do not exist, so somebody keeps a list.
+///
+/// A profile holds one bit for each. Their places in `PROOFS` are therefore fixed: add new ones at the end, and change
+/// the words, the numbers and the order on the screen as you like. They pay nothing, so that nobody plays for them.
+namespace sim
+
+pub struct Proof { pub name: str, pub text: str }
+
+pub const P_HOME: u32 = 0
+pub const P_TEN: u32 = 1
+pub const P_STORM: u32 = 2
+pub const P_HIGH: u32 = 3
+pub const P_FARE: u32 = 4
+pub const P_LIGHT: u32 = 5
+pub const P_LADEN: u32 = 6
+pub const P_QUIET: u32 = 7
+pub const P_HARSH: u32 = 8
+pub const P_REMAINS: u32 = 9
+pub const P_PICNIC: u32 = 10
+pub const P_DOOR: u32 = 11
+pub const P_STAFF: u32 = 12
+pub const P_HUNDRED: u32 = 13
+pub const P_FACTOR: u32 = 14
+pub const P_CHIEF: u32 = 15
+pub const P_MAPS: u32 = 16
+pub const P_TRACKER: u32 = 17
+pub const P_PECK: u32 = 18
+pub const P_POWDER: u32 = 19
+pub const P_ROCKET: u32 = 20
+pub const P_RICH: u32 = 21
+pub const P_NEST: u32 = 22
+pub const P_HEN: u32 = 23
+
+/// How much of each it takes, for the words here and the rules below.
+pub const LADEN: f32 = 0.9
+pub const QUIET_FINDS: u32 = 8
+pub const RICH: u32 = 5000
+
+/// The first twelve are about getting home, the other twelve about the staff and the Nest: a page each.
+pub const PROOFS: [Proof; 24] = [
+    Proof { name: "Still here", text: "Come home from a trip." },
+    Proof { name: "Habitual offender", text: "Come home ten times." },
+    Proof { name: "Under the weather", text: "Come home after the cyclone has landed." },
+    Proof { name: "Upland bird", text: "Come home from the Ebony Highlands." },
+    Proof { name: "Paying passenger", text: "Buy your way out." },
+    Proof { name: "Travelling light", text: "Leave by the Culvert or the Goat track." },
+    Proof { name: "Excess baggage", text: "Come home with nearly all you can carry." },
+    Proof { name: "Just browsing", text: "Bring home eight finds and retire nobody." },
+    Proof { name: "Harsh but fair", text: "Come home with the Company on Harsh." },
+    Proof { name: "Finders, keepers", text: "Take your things back from where you fell." },
+    Proof { name: "Tea break", text: "Have a drink and a meal at the same time." },
+    Proof { name: "Breaking and entering", text: "Open a locked room." },
+    Proof { name: "Redundancies", text: "Retire ten of the Company's staff." },
+    Proof { name: "Restructuring", text: "Retire a hundred of them." },
+    Proof { name: "Above your station", text: "Retire the Factor." },
+    Proof { name: "Pork barrel", text: "Retire the Chief Bailiff." },
+    Proof { name: "Off the map", text: "Retire the Cartographer." },
+    Proof { name: "Cold trail", text: "Retire a Tracker." },
+    Proof { name: "Beak first", text: "Retire somebody with a peck." },
+    Proof { name: "Say no more", text: "Retire somebody with a Short answer." },
+    Proof { name: "Own goal", text: "Let the Cartographer's rockets retire a colleague." },
+    Proof { name: "Comfortably off", text: "Have 5,000 rupees in your purse." },
+    Proof { name: "Desirable residence", text: "Improve all of the Nest as far as it goes." },
+    Proof { name: "Not the last", text: "Bring the hen home." },
+]
+
+pub fn Profile.proven(p: Profile, i: u32) -> bool { (p.proofs >> i) & 1 == 1 }
+
+pub fn Profile.proof_count(p: Profile) -> u32 {
+    let n: u32 = 0
+    for i in 0..PROOFS.len() { if p.proven(i.to_u32()) { n += 1 } }
+    n
+}
+
+/// It has been done. Counts once, and never in the test room.
+pub fn Sim.prove(mut s: Sim, i: u32) {
+    if s.god || s.pro.proven(i) { return }
+    s.pro.proofs |= 1u32 << i
+    s.tally.proofs |= 1u32 << i
+    // What the way home proves is read out on the last page of the trip.
+    if s.phase != .Won { s.say("Proof of life: ${PROOFS[i.to_u64()].name}") }
+    s.emit(.Quest, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+}
+
+priv fn mark(on: bool, i: u32) -> u32 { if on { 1u32 << i } else { 0 } }
+
+/// Those that can be read off a profile at any time.
+pub fn Profile.evident(p: Profile) -> u32 {
+    let best = true
+    for l in p.levels { if l < 2 { best = false } }
+    mark(p.escapes >= 1, P_HOME) | mark(p.escapes >= 10, P_TEN) | mark(p.kills >= 10, P_STAFF) | mark(p.kills >= 100, P_HUNDRED)
+        | mark(p.cash >= RICH, P_RICH) | mark(best, P_NEST) | mark(p.hopped(), P_HEN)
+}
+
+/// What a dodo from before there was a list is owed, as far as its errands remember.
+pub fn Profile.owed(p: Profile) -> u32 {
+    p.evident() | mark(p.errands[9].n > 0 || p.errands[10].n > 0, P_HIGH) | mark(p.errands[7].done, P_FACTOR)
+}
+
+/// Look the profile over now and then, for whatever has become true meanwhile.
+pub fn Sim.weigh(mut s: Sim) {
+    let due = s.pro.evident() & ~s.pro.proofs
+    if due == 0 { return }
+    for i in 0..PROOFS.len().to_u32() { if (due >> i) & 1 == 1 { s.prove(i) } }
+}
+
+/// Home again: how, from where, and with what. Before the purse is emptied and the pockets are counted.
+pub fn Sim.weigh_trip(mut s: Sim) {
+    s.weigh()
+    if s.t > STORM_FULL { s.prove(P_STORM) }
+    if s.world.map == HIGH { s.prove(P_HIGH) }
+    if s.exit >= 0 {
+        let kind = s.world.exits[s.exit.to_u64()].kind
+        if kind == 1 { s.prove(P_LIGHT) } else if kind == 2 { s.prove(P_FARE) }
+    }
+    if s.burden() >= LADEN { s.prove(P_LADEN) }
+    if s.tally.found >= QUIET_FINDS && s.tally.kills == 0 { s.prove(P_QUIET) }
+    if s.level() == 2 { s.prove(P_HARSH) }
+}
+
+/// One of the staff has been retired.
+pub fn Sim.weigh_kill(mut s: Sim, kind: u32) {
+    if kind == FACTOR { s.prove(P_FACTOR) } else if kind == CHIEF { s.prove(P_CHIEF) } else if kind == CARTOGRAPHER { s.prove(P_MAPS) } else if kind == TRACKER { s.prove(P_TRACKER) }
+}

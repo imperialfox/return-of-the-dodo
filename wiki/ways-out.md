@@ -3,6 +3,8 @@
 
 Both places have three ways home, and each asks for something different: noise, weight or money. All of them are marked on the map. These are the Cane Coast's; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way.
 
+Within 30 metres of a way out an arrow points to it and says how far it is. Green means it will take you now. Gold means it still wants something: a bell rung, less weight or more money. Stand in it and the seconds left are counted down.
+
 ## The pirogue
 <!-- also: boat bell jetty ship sea ferry canoe -->
 

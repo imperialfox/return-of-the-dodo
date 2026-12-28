@@ -33,6 +33,21 @@ exports.fake = (mode) => {
 };
 
 
+/** The words on the glass, read back from the letters drawn last: [{ s, x, y, ink }], y at the foot of the line, ink as 'rrggbb'. */
+exports.words = (page) => page.evaluate(() => {
+  const g = dodo.g, T = g.buf('font', 1, Float32Array).view, k = g.floats('ui', 6, 65536), d = k.data, n = Math.min(k.n, d.length), G = 224, key = (u, v) => `${Math.round(u * 4096)},${Math.round(v * 4096)}`;
+  if (!dodo.letters) { dodo.letters = new Map(); for (let i = 0; i < G * 2; i++) if (T[i * 9 + 3] > T[i * 9 + 1]) dodo.letters.set(key(T[i * 9 + 5], T[i * 9 + 6]), i); }
+  const out = []; let pen = 0, base = 0, size = 0, face = -1, run = null;
+  for (let q = 0; q + 15 < n; q += 16) {
+    if (d[q + 12] !== 1) { run = null; continue; }
+    const i = dodo.letters.get(key(d[q + 8], d[q + 9])); if (i === undefined) { run = null; continue; }
+    const t = i * 9, em = d[q + 2] / (T[t + 3] - T[t + 1]), x = d[q] - T[t + 1] * em, y = d[q + 1] - T[t + 2] * em, f = Math.floor(i / G), ink = [4, 5, 6].map((c) => Math.round(d[q + c] * 255).toString(16).padStart(2, '0')).join(''), gap = (x - pen) / em, sp = T[f * G * 9];
+    if (!run || f !== face || Math.abs(em - size) > 0.2 || Math.abs(y - base) > 0.3 || ink !== run.ink || gap < -0.05 || gap > sp * 1.5) { run = { s: '', x, y, ink }; out.push(run); } else if (gap > sp * 0.5) run.s += ' ';
+    run.s += String.fromCharCode(32 + (i % G)); face = f; size = em; base = y; pen = x + T[t] * em;
+  }
+  return out;
+});
+
 /** Press a control by its number, the way this device would. */
 exports.hands = (g, how) => {
   const touch = how === 'touch', pad = how === 'pad';

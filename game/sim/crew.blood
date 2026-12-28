@@ -149,6 +149,67 @@ pub fn Sim.mark(s: Sim) -> i32 { -1 - s.at.to_i32() }
 /// Did whoever is sitting do this?
 pub fn Sim.mine(s: Sim, owner: i32) -> bool { owner == s.mark() }
 
+/// May this hurt whoever is sitting? Their own doing and the staff's always may, a friend's only if the trip allows it.
+pub fn Sim.may_hurt(s: Sim, owner: i32) -> bool { owner >= 0 || s.pvp || s.mine(owner) }
+
+// ── what a player saw ───────────────────────────────────────────────────────────────────────────
+
+// News of the others takes a while, so a player always aims at where they were a moment ago. A shot at another dodo is
+// therefore judged against what the shooter saw, or it would look like a hit and be a miss. Every copy knows how old
+// that view was, because it is sent with each turn, and so every copy comes to the same answer.
+
+/// How many ticks are remembered, and the oldest view that counts: beyond 0.4 seconds it would be unfair to the one being shot.
+pub const TRAIL: u64 = 32
+pub const SEEN: u32 = 24
+
+/// Where a dodo was, and whether it was in the part of a roll that nothing can hit.
+@derive(Copy)
+pub struct Was { pub x: f32, pub z: f32, pub safe: bool }
+
+/// Write down where everybody is on this tick.
+pub fn Sim.remember(mut s: Sim) {
+    let n = s.seats.len()
+    if n == 0 { return }
+    while s.past.len() < TRAIL * CREW { s.past.push(Was { x: 0.0, z: 0.0, safe: false }) }
+    let row = s.ticks % TRAIL * CREW
+    for i in 0..n {
+        let p = s.spot(i)
+        let roll = if i == s.at { s.me.dodge } else { s.seats[i].me.dodge }
+        s.past[row + i] = Was { x: p.x, z: p.z, safe: roll > DODGE - DODGE_SAFE }
+    }
+}
+
+/// Where dodo `i` was on the screen of dodo `by`.
+pub fn Sim.seen_by(s: Sim, by: u64, i: u64) -> Was {
+    let old = if by < s.seen.len() { s.seen[by].to_u64() } else { 0 }
+    if old == 0 || s.past.len() == 0 { let p = s.spot(i); return Was { x: p.x, z: p.z, safe: false } }
+    s.past[(s.ticks + TRAIL - old) % TRAIL * CREW + i]
+}
+
+@overflow(wrap)
+priv fn blend(seed: u64, tick: u64, seat: u64) -> u64 { ((seed ^ (tick * 0x9E3779B97F4A7C15)) + seat + 1) * 0xBF58476D1CE4E5B9 }
+
+/// The luck of one shot. In company it hangs on the tick and the dodo alone: the shooter's own copy fires before it has
+/// all the news, and must still send every pellet where the others will.
+pub fn Sim.shot_luck(s: Sim) -> Rng {
+    if s.seats.len() == 0 { return s.rng }
+    let r = Rng.new(blend(s.seed, s.ticks, s.at))
+    let _ = r.next()
+    r
+}
+
+/// One dodo hurts another, seen at `x` and `z`. Whoever is sitting did it, and is sitting again afterwards.
+pub fn Sim.harm_friend(mut s: Sim, i: u64, dmg: f32, cause: str, x: f32, z: f32, dx: f32, dz: f32) {
+    let by = s.at
+    s.sit(i)
+    let was = s.me.hp
+    s.harm(dmg, cause, dx, dz, false)
+    let lost = was - s.me.hp
+    s.sit(by)
+    // The one who did it hears that it landed. A dodge costs nothing and says nothing.
+    if lost > 0.0 { s.emit(.HitMob, x, z, lost, yaw_of(dx, dz)) }
+}
+
 /// Sit down the dodo that fired or threw something.
 pub fn Sim.sit_owner(mut s: Sim, owner: i32) { if owner < 0 { s.sit((-1 - owner).to_u64()) } }
 
@@ -181,8 +242,8 @@ pub fn Sim.mind(mut s: Sim, i: u64, dt: f32) {
 }
 
 /// Start a raid for several. `home` is whose screen this copy is on; the rest must be the same in every copy.
-/// The first dodo is whoever started it: the weather and the difficulty are theirs.
-pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64) {
+/// The first dodo is whoever started it: the weather, the difficulty and `pvp` are theirs.
+pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64, pvp: bool) {
     if crew.len() == 0 || crew.len() > CREW || home >= crew.len() { return }
     s.seats.clear()
     s.after.clear()
@@ -200,6 +261,7 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64) {
     s.notes.clear()
     s.events.clear()
     s.focus_i = 0
+    s.pvp = pvp
     s.host_level = crew[0].level
     s.host_raids = crew[0].raids + 1
     s.deploy(seed)
@@ -224,6 +286,11 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64) {
     }
     s.sit(0)
     s.crowd()
+    s.seen = Vec.filled<u32>(crew.len(), 0)
+    s.past.clear()
+    // Before the first tick everybody was where they start.
+    for k in 0..TRAIL { s.ticks = k; s.remember() }
+    s.ticks = 0
     s.home = home
     s.sit(home)
 }
@@ -253,6 +320,8 @@ priv fn Sim.crowd(mut s: Sim) {
 /// Go back to being one dodo: the one on this screen.
 pub fn Sim.disband(mut s: Sim) {
     s.sit(s.home)
+    s.past.clear()
+    s.seen.clear()
     s.seats.clear()
     s.after.clear()
     s.away.clear()

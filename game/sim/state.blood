@@ -49,7 +49,7 @@ pub enum Ev {
 @derive(Copy)
 pub struct Event { pub kind: Ev, pub x: f32, pub z: f32, pub a: f32, pub b: f32, pub who: u64 }
 
-@derive(std.Json)
+@derive(Copy, std.Json)
 pub struct Player {
     pub x: f32
     pub z: f32
@@ -251,6 +251,8 @@ pub struct Tally {
     pub cash: u32
     pub time: f32
     pub cause: str
+    /// What this trip has proven, one bit each: see proofs.blood.
+    pub proofs: u32
 }
 
 pub struct Sim {
@@ -292,6 +294,11 @@ pub struct Sim {
     pub god: bool
     /// Guns never run down. A switch in the test room, off everywhere else.
     pub endless: bool
+    /// Can dodos on one trip hurt each other? The same in every copy: whoever started it decides. Means nothing alone.
+    pub pvp: bool
+    /// Where every dodo was in each of the last `TRAIL` ticks, and how many ticks old each player's view of the others is. See `Sim.seen_by`.
+    pub past: Vec<Was>
+    pub seen: Vec<u32>
     // Throwing. None of this is saved: it is over in seconds.
     pub pots: Vec<Pot>
     pub patches: Vec<Patch>

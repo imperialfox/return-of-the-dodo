@@ -4,7 +4,7 @@
 import { Rough } from './rough.js';
 import { pace, settle, FRESH } from './pace.js';
 
-const EVERY = 50, GONE = 6000, VERSION = 1;
+const EVERY = 33, GONE = 6000, VERSION = 1;
 const SEATS = 2; // three or more need somebody to settle what a leaver did last; see TECHNICAL_ARCHITECTURE.md
 
 const squeeze = async (s) => btoa(String.fromCharCode(...new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())));
@@ -20,7 +20,7 @@ const count = (words) => { let n = 0; for (let i = 0; i < words.length; n++) i +
 const stamp = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
 export class Post {
-  /** `room` as `claude.use('room')` gives it. `host` offers `name()`, `profile()`, `show(lobby)`, `begin(seed, home, crew)`, and the game as `g`. */
+  /** `room` as `claude.use('room')` gives it. `host` offers `name()`, `profile()`, `pvp()`, `show(lobby)`, `begin(seed, home, crew, pvp)`, and the game as `g`. */
   constructor(room, host, build) {
     this.room = room; this.host = host; this.build = build;
     this.peers = new Map(); this.me = ''; this.state = 0; this.note = null; this.raid = null; this.queue = [];
@@ -35,7 +35,7 @@ export class Post {
     const turn = this.turn = (this.turn || 0) + 1, p = await squeeze(this.host.profile());
     if (turn !== this.turn || this.raid) return;
     this.pro = p;
-    this.note = { v: VERSION, b: this.build, n: this.host.name(), j: this.note?.j ?? Date.now(), p, h: stamp(p) };
+    this.note = { v: VERSION, b: this.build, n: this.host.name(), j: this.note?.j ?? Date.now(), p, h: stamp(p), f: this.host.pvp() };
     this.started = null;
     this.put(); this.tell();
   }
@@ -53,7 +53,7 @@ export class Post {
     if (this.raid || !this.note) return;
     const all = this.waiting(), me = all.findIndex((q) => q.id === this.me);
     const odd = [...this.peers.values()].some((q) => q.note?.p && q.note.b !== this.build);
-    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : me < 0 ? 5 : odd ? 3 : 1, me: me < 0 ? 9 : me, code: '', seats: all.map((q) => ({ name: String(q.n).slice(0, 40) })) });
+    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : me < 0 ? 5 : odd ? 3 : 1, me: me < 0 ? 9 : me, code: '', pvp: all[0]?.f === 1, seats: all.map((q) => ({ name: String(q.n).slice(0, 40) })) });
   }
 
   look(peers) {
@@ -77,7 +77,7 @@ export class Post {
   go() {
     const all = this.waiting();
     if (all.length < 2 || all[0].id !== this.me) return;
-    this.note.go = { s: Array.from(crypto.getRandomValues(new Uint32Array(2))), who: all.map((q) => q.id), h: all.map((q) => q.h) };
+    this.note.go = { s: Array.from(crypto.getRandomValues(new Uint32Array(2))), who: all.map((q) => q.id), h: all.map((q) => q.h), f: this.note.f };
     this.put();
     this.begin(this.note.go);
   }
@@ -91,7 +91,7 @@ export class Post {
     this.started = id;
     let crew;
     try { crew = await Promise.all(notes.map(async (q) => ({ name: String(q.n).slice(0, 40), profile: await swell(q.p) }))); } catch { crew = null; }
-    if (!crew || !this.host.begin(go.s, home, crew)) { this.started = null; return; }
+    if (!crew || !this.host.begin(go.s, home, crew, go.f === 1)) { this.started = null; return; }
     this.raid = { id, home, who: go.who, from: 0, left: new Set() };
     this.queue = [];
     // What they had confirmed belongs to the raid before. Their silence counts from here: a note does not change while its owner waits to set out.

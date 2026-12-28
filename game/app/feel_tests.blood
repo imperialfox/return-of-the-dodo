@@ -16,3 +16,23 @@ test "a list moves a row for each click of a wheel" {
     for _i in 0..5u32 { let (_new, rows) = p.swipe.feel(100.0, 0.05); n += rows }
     assert n == 5.0
 }
+
+test "the clock friends are drawn by runs evenly though the news comes in lumps" {
+    let q = Then.new()
+    let r = sim.Rng.new(5)
+    let newest: f32 = 0.0
+    let wait: f32 = 0.0
+    let uneven: u64 = 0
+    let behind: f32 = 0.0
+    for f in 0..3600u64 {
+        // Three ticks at a time, now and then three times as late.
+        wait -= 1.0
+        if wait <= 0.0 { newest = sim.maxf(newest, (f - f % 3).to_f32()); wait = if r.chance(0.05) { 9.0 } else { 3.0 } }
+        let was = q.at
+        q.run(newest, sim.TICK)
+        assert q.at <= newest && q.at >= was
+        if f > 600 { if (q.at - was - 1.0).abs() > 0.11 { uneven += 1 }; behind = sim.maxf(behind, f.to_f32() - q.at) }
+    }
+    // Standing still for want of news is the exception, and so is the wait to avoid it.
+    assert uneven < 90 && behind < 14.0
+}
