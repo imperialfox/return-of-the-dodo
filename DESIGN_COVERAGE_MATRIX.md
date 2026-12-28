@@ -30,6 +30,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Melee and stealth | Peck, decisive from behind | Tested | Sim test |
 | Boss with a way to read him | The Factor | Tested | `tests/coast.cjs boss`; fairness needs people |
 | A second boss who asks for something else | The Chief Bailiff: use the ground, not only bullets | Tested | `tests/chief.cjs`, `chief_tests.blood`; fairness needs people |
+| Enemies that belong to a place | The Tracker hunts by scent, in the highlands only | Tested | `tests/tracker.cjs`, `tracker_tests.blood`; fairness needs people |
 | Weather that changes how a raid is played | Clear, showers, mist, wind, with a forecast | Tested | `weather_tests.blood`, `tests/weather.cjs`; not heard by anyone |
 | Base upgrades open options | Four lines, two steps each | Tested | Sim test |
 | Quests teach the game | Eleven errands in order | Tested in part | First claimed in browser |
@@ -39,6 +40,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Safe place feels different | Lamplit Nest with its own music | Built | Music unheard |
 | Difficulty as a contract | Three levels, chosen each trip | Built | Untuned |
 | Strong silhouettes, clear ground | See ART_DIRECTION.md | Built | Screens reviewed |
+| A hero who reads at once whatever it wears | The dodo's plumage, eyes, scarf, springs and gun, rules 11 to 14 | Built | Seen at play distance in five sets of gear, still, running, rolling, aiming, firing and dead, and four in one raid |
 | Responsive controls and feedback | Fixed step, held presses, shake, hit marks | Tested in part | Feel needs people |
 | Controller support | Every screen and action | Tested | Simulated controller |
 | Phone play | Twin thumbs, large buttons, safe areas | Tested in part | Not on a phone |
@@ -48,7 +50,9 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Recorded gunfire | One recording per gun by default, with a switch to the game's own in Settings | Tested | `tests/guns.cjs`; levels measured, not judged by ear |
 | Recorded music | El Choclo as the theme, Tchaikovsky elsewhere, by default, with a switch to the game's own in Settings and credits under How to play | Tested | `tests/music.cjs`; levels and joins measured, not judged by ear or in Safari |
 | A wiki, in the game and on GitHub | 13 pages from one source, a search that takes everyday words and typing slips, its own button on every device | Tested | `tests/wiki.cjs` on three devices, `wiki_tests.blood`; no real phone keyboard tried |
-| Rebinding | 19 keys and 15 controller buttons, changed from Settings | Tested | `tests/keys.cjs mouse`, `pad`; no real controller tried |
+| Rebinding | 20 keys and 15 controller buttons, changed from Settings | Tested | `tests/keys.cjs mouse`, `pad`; no real controller tried |
+| Reports of what went wrong | A button and a key, and by itself after a crash: the last half minute with a note, played back exactly in the same build. Owner's copy only | Tested | `tests/tape.cjs` on three devices, `reel_tests.blood`; not yet seen from the real page |
+| Live readout | Frame rate, longest wait, device, what is held, press to picture, a friend's delay | Tested | `tests/tape.cjs`; the friend's delay waits for co-op to provide it |
 | Photo mode | | Not planned | |
 
 ## Where it departs on purpose

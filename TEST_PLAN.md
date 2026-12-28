@@ -15,8 +15,10 @@
 | `tests/flee.cjs` | A clerk hurt by real clicks runs, drops its change and brings two colleagues | 2026-12-28 | all pass |
 | `tests/coast.cjs boat`, `cyclone`, `boss` | Leaving by pirogue, the full cyclone, and beating the Factor | 2026-12-28 | all pass |
 | `tests/chief.cjs` mouse, touch, pad | The Chief Bailiff's stamp, charge, whistle, end and what he leaves | 2026-12-28 | all pass |
+| `tests/tracker.cjs` mouse, touch, pad | The Tracker follows a trail over the bridge, crouches, leaps, hurts and can be shot | 2026-12-28 | all pass |
 | `tests/wiki.cjs` mouse, touch, pad | Its own button on each device, asking, slips, no answer, reading, scrolling, going back, keys staying out of the text box | 2026-12-28 | all pass |
 | `game/app/wiki_tests.blood` | 88 everyday questions each have the right page among the first three answers; every item has a row; old key lists are kept | 2026-12-28 | all pass |
+| `game/app/scarf_tests.blood` | Each scarf matches the name over it and no other; tail and scarf settle at 10 to 120 pictures a second | 2026-12-28 | 2 pass |
 | `tests/weather.cjs` mouse, touch | The forecast is the weather outside, and each kind looks and sounds different | 2026-12-28 | all pass |
 | `tests/feel.cjs` | The ring stays under the hand, a swipe swaps guns once, presses a little too soon are kept, a flick and click hits the spot | 2026-12-28 | all pass |
 | `tests/stick.cjs` | Aiming with a simulated stick that trembles, drifts and springs back; help lingers on an enemy without jumping; the sliders | 2026-12-28 | all pass, not yet tried on a real controller |
@@ -33,6 +35,8 @@
 | `tests/monkey.cjs mouse`, `touch`, `pad` | Random input, watching for traps, broken numbers and saves that will not load. Takes a seed and a number of rounds | 2026-12-28 | all pass |
 | `tests/pace.cjs` | The quality ladder on made-up screens of 30, 60, 120 and 144 Hz: steps down when late, gives the picture back when 120 is out of reach | 2026-12-28 | all pass |
 | `tests/gauge.cjs` | Measuring play and loss of control (stuck, deaf, frozen, keys held or going elsewhere): what is saved, its cost, one write at a time, and that no database, a failing one or a broken gauge leaves the game running | 2026-12-28 | all pass |
+| `blood test game/bots`, `scripts/robots.mjs` | Robot dodos of three skills play whole careers on both islands: no traps, nobody where nobody can stand, no raid without an end, the same seed plays the same. Balance and stuck spots go in its report | 2026-12-28 | 3,840 raids, no crashes; stuck spots reported |
+| `tests/tape.cjs` mouse, touch, pad | "That felt wrong" keeps a report that plays back identical to the last bit; a crash is reported with the wasm stack, survives a lost connection and is sent on the next visit; a guest, or a page without a database, keeps nothing; the readout agrees with the page | 2026-12-28 | all pass |
 | `tests/speed.cjs` | Logic time and memory growth | 2026-12-28 | see PERFORMANCE_REPORT.md |
 
 The browser tests use a fixed island seed; set `SEED` to try another. Set `RATE=120` to draw as often as a fast screen does: at 60 nearly every picture has a tick before it, which hides faults that show between ticks. They step time by hand and move the dodo between places instead of walking. They run in Chromium with software graphics.

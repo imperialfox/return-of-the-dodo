@@ -173,11 +173,13 @@ export class Sound {
   loaded(v, p) { const o = this.out(v * 0.55, p); this.tone(o, 'triangle', 260, 150, 0.05, 0.8); this.hiss(o, 'bandpass', 3100, 2300, 5, 0.035, 1); this.hiss(o, 'bandpass', 2500, 3300, 5, 0.04, 0.8, 0.09); }
   peck(v) { const o = this.out(0.45, 0); this.hiss(o, 'bandpass', 900, 3200, 1, 0.09, 0.6, 0, 0.03); this.squawk(0.22, 0, 640, 460, 0.09, 0.03); }
   peckHit(v, p, a) { const o = this.out(0.8, p); this.tone(o, 'square', 480, 130, 0.05, 0.4); this.tone(o, 'sine', 200, 70, 0.12, 1); this.hiss(o, 'bandpass', 1800, 700, 1.5, 0.06, 0.9); if (a) this.tone(this.out(0.3, 0), 'triangle', 1760, 1760, 0.2, 0.5, 0.06); }
-  voice(v, p, k, notes) { const base = [560, 620, 470, 700, 190, 150][k] || 560, deep = k >= 4; notes.forEach(([r, len], i) => this.squawk(v, p, base * r, base * r * (deep ? 0.8 : 1.12), len, i * 0.11)); }
+  voice(v, p, k, notes) { const base = [560, 620, 470, 700, 190, 150, 1240][k] || 560, deep = k === 4 || k === 5; notes.forEach(([r, len], i) => this.squawk(v, p, base * r, base * r * (deep ? 0.8 : 1.12), len, i * 0.11)); }
   notice(v, p, k) { this.voice(v * 0.42, p, k, [[1, 0.1], [1.3, 0.13]]); }
   alert(v, p, k) { this.voice(v * 0.7, p, k, [[1.5, 0.09], [1.5, 0.09], [1.9, 0.17]]); }
   lost(v, p, k) { this.voice(v * 0.36, p, k, [[1.1, 0.14], [0.8, 0.2]]); }
-  snort(v, p) { const o = this.out(v * 0.9, p); for (const t of [0, 0.22]) { this.hiss(o, 'bandpass', 520, 240, 1.6, 0.17, 1.2, t, 0.02); this.tone(o, 'sawtooth', 92, 62, 0.16, 0.35, t); } }
+  snort(v, p, a) {
+    if (a === 2) { for (let i = 0; i < 6; i++) this.squawk(v * (0.3 + i * 0.06), p, 1500 + i * 130, 1100 + i * 130, 0.045, i * 0.07); return; } // a Tracker about to spring
+    const o = this.out(v * 0.9, p); for (const t of [0, 0.22]) { this.hiss(o, 'bandpass', 520, 240, 1.6, 0.17, 1.2, t, 0.02); this.tone(o, 'sawtooth', 92, 62, 0.16, 0.35, t); } }
   crash(v, p) { const o = this.out(v, p, 0.3); this.tone(o, 'sine', 110, 34, 0.35, 1.2); this.hiss(o, 'lowpass', 2400, 180, 0.7, 0.35, 1); for (let i = 0; i < 5; i++) this.hiss(o, 'bandpass', rnd(700, 2600), 600, 3, 0.05, 0.5, 0.05 + i * rnd(0.03, 0.07)); }
   open(v, p) { const o = this.out(0.5, p); this.tone(o, 'sawtooth', 130, 210, 0.16, 0.10, 0, 0.05); this.hiss(o, 'bandpass', 1000, 1700, 2.5, 0.16, 0.4, 0, 0.05); this.tone(o, 'triangle', 190, 100, 0.08, 0.7, 0.16); }
   reveal(v, p, a) { const o = this.out(0.24, 0), n = [72, 76, 79, 84][Math.round(a)] || 72; this.tone(o, 'triangle', hz(n), hz(n), 0.09 + a * 0.07, 0.6); if (a >= 2) this.tone(o, 'triangle', hz(n + 7), hz(n + 7), 0.3, 0.45, 0.07); if (a >= 3) this.tone(o, 'triangle', hz(n + 12), hz(n + 12), 0.5, 0.4, 0.15); }
@@ -211,8 +213,8 @@ export class Sound {
     this.hiss(o, 'highpass', 3000, 5200, 0.8, 0.09, 0.8);
     if (a === 2) { this.hiss(o, 'lowpass', 300, 1500, 0.7, 0.5, 1.1, 0.03, 0.12); this.hiss(o, 'bandpass', 900, 500, 0.6, 2.4, 0.4, 0.3, 0.4); } else this.hiss(o, 'bandpass', 1900, 700, 0.6, 0.9, 0.5, 0.02, 0.08);
   }
-  panic(v, p, k) { const f = [980, 860, 760, 300, 260][k] || 900; for (let i = 0; i < 4; i++) this.squawk(v * 0.4, p, f * (i % 2 ? 1.3 : 1), f * (i % 2 ? 0.9 : 1.35), 0.09, i * 0.11); }
-  sneeze(v, p, k) { const f = [600, 640, 520, 260, 210][k] || 600; this.squawk(v * 0.35, p, f, f * 1.25, 0.12); this.hiss(this.out(v * 0.6, p), 'bandpass', 2600, 1100, 0.9, 0.15, 1, 0.13); }
+  panic(v, p, k) { const f = [980, 860, 760, 300, 260, 200, 1700][k] || 900; for (let i = 0; i < 4; i++) this.squawk(v * 0.4, p, f * (i % 2 ? 1.3 : 1), f * (i % 2 ? 0.9 : 1.35), 0.09, i * 0.11); }
+  sneeze(v, p, k) { const f = [600, 640, 520, 260, 210, 160, 1150][k] || 600; this.squawk(v * 0.35, p, f, f * 1.25, 0.12); this.hiss(this.out(v * 0.6, p), 'bandpass', 2600, 1100, 0.9, 0.15, 1, 0.13); }
 
   // ── every frame ──
   tick(events, n, air) {

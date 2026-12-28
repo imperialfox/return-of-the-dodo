@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -29,9 +29,11 @@ pub struct Settings {
     /// Controller: how quickly the right stick turns the dodo, and how far the sticks may rest from their middle.
     pub stick: f32
     pub zone: f32
+    /// The live readout in the corner: 0 off, 1 on.
+    pub readout: u32
 }
 
-pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4 } }
+pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0 } }
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -87,7 +89,7 @@ pub struct App {
     /// Sound cues for the host: kind, gain, pan, and two details.
     pub sounds: Vec<f32>
     pub air: Vec<f32>
-    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking.
+    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking, 512 keep a report.
     pub asks: u32
     pub buzz: u32
     pub save_t: f32
@@ -115,6 +117,10 @@ pub struct App {
     pub lobby: Lobby
     /// Which of `HANDLES` this player goes by.
     pub handle: u64
+    pub tape: Tape
+    pub wrong: Wrong
+    /// The recording being watched, if there is one.
+    pub show: Vec<Show>
 }
 
 pub fn App.new(seed: u64) -> App {
@@ -123,7 +129,7 @@ pub fn App.new(seed: u64) -> App {
         set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, wiki: Wiki.new(),
-        party: [], orders: [], news: [], news_from: 0, names: [], linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(),
+        party: [], orders: [], news: [], news_from: 0, names: [], linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), show: [],
     }
 }
 
@@ -141,7 +147,7 @@ pub fn App.together(a: App) -> bool { a.party.len() > 0 }
 pub fn App.paused(a: App) -> bool { !a.together() && a.away() }
 
 /// Is a panel open that stops a raid played alone?
-pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Title && a.sim.phase == .Raid }
 
 pub fn App.open(mut a: App, s: Screen) {
     // Opening anything puts a raised tin away. Otherwise the control going dead reads as letting go.
@@ -172,6 +178,7 @@ pub fn App.close(mut a: App) {
     if a.screen == .Keys { a.open(.Settings); return }
     if a.screen == .Wiki { let back = a.wiki.from; a.open(back); return }
     if a.screen == .Credits { a.open(.Help); return }
+    if a.screen == .Wrong { let back = a.wrong.from; a.open(back); return }
     if a.screen == .Settings || a.screen == .Help { a.asks |= 2; a.open(a.from); return }
     if a.screen == .Title || a.screen == .Over { return }
     if a.screen == .Crew { a.asks |= 256; a.lobby = empty_lobby(); let back = a.from; a.open(back); return }
@@ -193,18 +200,19 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.taped = w[8] & 4 == 4
     a.scored = w[8] & 8 == 8
     a.linked = w[8] & 16 == 16
+    a.wrong.can = w[8] & 32 == 32
     // Whatever is open, a hidden page may never come back: write it down now.
-    if hidden && a.has_save && a.sim.phase == .Raid {
+    if hidden && a.has_save && a.sim.phase == .Raid && !a.watching() {
         a.asks |= 1
         if !a.away() { if a.sim.open >= 0 { a.tell(sim.simply(.Close)) }; a.open(.Pause) }
     }
-    if a.sim.phase == .Won || a.sim.phase == .Lost { if a.screen != .Over && !a.away() { a.open(.Over); a.over_t = 0.0 } }
+    if !a.watching() && (a.sim.phase == .Won || a.sim.phase == .Lost) { if a.screen != .Over && !a.away() { a.open(.Over); a.over_t = 0.0 } }
 
     let was = a.screen
     a.keys()
     // The press that shut a panel is spent: it must not also dodge, fire or search.
     if a.screen != was { a.pad.spend() }
-    let play = a.screen == .Play
+    let play = a.screen == .Play && !a.watching()
     let bag = a.screen == .Bag && a.sim.phase == .Raid
     let want = sim.idle_intent()
     want.ax = a.sim.me.aim_x
@@ -218,11 +226,12 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
         a.acc = sim.minf(a.acc + dt, 0.1)
         while a.acc >= sim.TICK {
             a.acc -= sim.TICK
+            if a.watching() { a.watch_tick(); continue }
             // While a shared raid waits for somebody, presses wait too.
             if a.together() && a.party[0].waiting() { break }
             if play { a.pad.flush(a.sim, mut want) }
             let act = want.act
-            if a.together() { if !a.share(want) { break } } else { a.sim.tick(want) }
+            if a.together() { if !a.share(want) { break } } else { a.record(want); a.sim.tick(want) }
             a.ticks += 1
             if act { a.acted() }
             a.hear()
@@ -239,17 +248,17 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     }
     if a.together() { a.catch_up() }
     // A container opens the bag beside it; walking off or closing it shuts both.
-    if a.sim.open >= 0 && a.screen == .Play { a.open(.Bag) }
+    if a.sim.open >= 0 && a.screen == .Play && !a.watching() { a.open(.Bag) }
     if a.screen == .Bag && a.sim.phase == .Raid && a.sim.open < 0 && a.tab == 9 { a.open(.Play) }
     if a.screen == .Bag && a.sim.open >= 0 { a.tab = 9 }
 
-    let (lx, lz) = if play { a.pad.lean(a.ui) } else if a.screen == .Title { (-1.15f32, -0.25f32) } else { (0.0f32, 0.0f32) }
+    let (lx, lz) = if a.watching() { (0.0f32, 0.0f32) } else if play { a.pad.lean(a.ui) } else if a.screen == .Title { (-1.15f32, -0.25f32) } else { (0.0f32, 0.0f32) }
     // The title sits close to the dodo and pulls back as play begins.
     a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title { 0.52 } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
     a.scene.strength = a.set.shake * 1.25
     a.scene.build(mut a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt }, lx, lz)
 
-    if a.screen != .Help && a.screen != .Wiki { for i in 0..a.toasts.len() { a.toasts[i].t += dt } }
+    if a.screen != .Help && a.screen != .Wiki && a.screen != .Wrong { for i in 0..a.toasts.len() { a.toasts[i].t += dt } }
     for i in 0..a.pings.len() { a.pings[i].t += dt }
     for i in 0..a.hurts.len() { a.hurts[i].t += dt }
     a.hurts.retain({ q => q.t < 0.75 })
@@ -263,6 +272,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.hp_lag = if a.hp_lag < hp { hp } else { sim.maxf(a.hp_lag - dt * 0.35, hp) }
 
     a.draw()
+    if a.set.readout == 1 { a.readout_up(f) }
     a.ui.end()
     for k in a.ui.clicks { a.cue(100.0 + k.to_f32(), 0.5, 0.0, 0.0, 0.0) }
     a.ui.clicks.clear()
@@ -270,12 +280,14 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
 
     // Progress is written the moment it matters, and every few seconds in a raid.
     a.save_t += dt
-    if a.has_save && !a.testing() && (a.sim.dirty && a.save_t > 0.5 || a.sim.phase == .Raid && a.save_t > 8.0) { a.asks |= 1 }
+    if a.has_save && a.kept.len() == 0 && (a.sim.dirty && a.save_t > 0.5 || a.sim.phase == .Raid && a.save_t > 8.0) { a.asks |= 1 }
     if a.asks & 1 == 1 { a.save_t = 0.0; a.sim.dirty = false }
 }
 
 /// Keys and buttons that open and shut panels.
 priv fn App.keys(mut a: App) {
+    if a.watching() { return }
+    if a.wrong_keys() { return }
     if a.wiki_keys() { return }
     if a.screen == .Wiki { if (a.ui.back || a.pad.tap(9)) && (a.pad.tap(9) || !a.wiki_back()) { a.close() }; return }
     let bag = a.pad.hit(K_TAB) || a.pad.hit(letter('B')) || a.pad.hit(letter('I')) || a.pad.tap(8)

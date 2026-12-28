@@ -1,0 +1,83 @@
+/// Watching a recorded raid. The real game is set aside whole, as it is for the test room, and nothing done here reaches it.
+namespace app
+
+/// Between stretches of a recording. No tick can begin with this word.
+pub const SEAM: u32 = 0xFFFFFFFF
+
+pub struct Show {
+    words: Vec<u32>
+    at: u64
+    reel: sim.Reel
+    /// 0 standing still, otherwise how many ticks for each that passes.
+    speed: u32
+    /// It has run out, or stopped making sense.
+    over: bool
+    pub ticks: u64
+}
+
+pub fn App.watching(a: App) -> bool { a.show.len() > 0 }
+
+/// Begin with a still. False if it makes no sense.
+pub fn App.watch(mut a: App, still: str) -> bool {
+    let .Some(s) = sim.from_still(still) else { return false }
+    if a.together() { return false }
+    if a.watching() { a.stop_watching() }
+    a.leave_lab()
+    a.lab_from = if a.screen == .Play && a.sim.phase == .Raid { .Pause } else { a.screen }
+    let real = std.mem.replace(mut a.sim, move s)
+    a.kept.push(move real)
+    a.show.push(Show { words: [], at: 0, reel: sim.Reel.new(), speed: 1, over: false, ticks: 0 })
+    a.settle(.Play)
+    true
+}
+
+pub fn App.watch_more(mut a: App, words: [u32]) {
+    if !a.watching() { return }
+    for w in words { a.show[0].words.push(w) }
+    a.show[0].over = false
+}
+
+pub fn App.stop_watching(mut a: App) {
+    a.show.clear()
+    let real = a.kept.pop() catch { _ => return }
+    a.sim = move real
+    a.settle(a.lab_from)
+}
+
+/// As many ticks as this one should be worth. Instead of what the player does, the recording says what the dodo does.
+pub fn App.watch_tick(mut a: App) {
+    for _i in 0..a.show[0].speed {
+        while a.show[0].at < a.show[0].words.len() && a.show[0].words[a.show[0].at] == SEAM { a.show[0].at += 1; a.show[0].reel.fresh() }
+        let at = a.show[0].at
+        let turn = a.show[0].reel.read(a.show[0].words, mut at)
+        a.show[0].at = at
+        let .Some(t) = turn else { a.show[0].over = true; return }
+        a.sim.again(t)
+        a.show[0].ticks += 1
+        a.ticks += 1
+        a.hear()
+    }
+}
+
+/// The strip along the foot of the screen.
+pub fn App.watch_strip(mut a: App) {
+    let small = a.ui.small
+    let h: f32 = if small { 42.0 } else { 48.0 }
+    // A short screen has no room above the middle, so there it keeps clear of the health on the left.
+    let left = a.ui.l + (if small { 234.0 } else { 10.0 })
+    let w = sim.minf(620.0, a.ui.w - a.ui.r - 10.0 - left)
+    let x = if small { a.ui.w - a.ui.r - 10.0 - w } else { a.ui.w * 0.5 - w * 0.5 }
+    let y = a.ui.t + 10.0
+    a.ui.fill(rect(x, y, w, h + 12.0), INK, 0.86, 12.0)
+    let bw = (w - 180.0 - 24.0) / 4.0
+    let sign = if a.show[0].over { "Recording ends" } else { "Recording, ${clock(a.show[0].ticks.to_f32() * sim.TICK)}" }
+    a.ui.text(HEAD, if small { 14.0 } else { 17.0 }, x + 14.0, y + 6.0 + h * 0.5, sign, GOLD, 1.0, .Left)
+    if a.ui.focus == 0 { a.ui.focus = 1500 }
+    let names: [str; 3] = ["Pause", "Play", "Fast"]
+    let speeds: [u32; 3] = [0, 1, 4]
+    for i in 0..3u64 {
+        let on = a.show[0].speed == speeds[i]
+        if a.ui.button(1500 + i.to_u32(), rect(x + 180.0 + i.to_f32() * (bw + 6.0), y + 6.0, bw, h), names[i], if on { GOLD } else { INK2 }, true) { a.show[0].speed = speeds[i] }
+    }
+    if a.ui.button(1503, rect(x + 180.0 + 3.0 * (bw + 6.0), y + 6.0, bw, h), "Leave", RED, true) || a.ui.back { a.stop_watching() }
+}

@@ -3,15 +3,15 @@
 namespace app
 
 pub const LAB_TALL: f32 = 660.0
-priv const STAFF: [str; 6] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor", "Chief Bailiff"]
+priv const STAFF: [str; 7] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor", "Chief Bailiff", "Tracker"]
 
-pub fn App.testing(a: App) -> bool { a.kept.len() > 0 }
+pub fn App.testing(a: App) -> bool { a.kept.len() > 0 && !a.watching() }
 
 /// The text to store: always the real game, even from inside the test room.
 pub fn App.keepsake(a: App) -> str { if a.kept.len() > 0 { a.kept[0].save_text() } else { a.sim.save_text() } }
 
 pub fn App.enter_lab(mut a: App) {
-    if a.testing() { return }
+    if a.kept.len() > 0 { return }
     a.lab_from = a.screen
     if a.has_save { a.asks |= 1 }
     // Its own seed, so the real game's luck is not spent here.
@@ -23,13 +23,15 @@ pub fn App.enter_lab(mut a: App) {
 }
 
 pub fn App.leave_lab(mut a: App) {
+    if a.watching() { a.stop_watching(); return }
     let real = a.kept.pop() catch { _ => return }
     a.sim = move real
     a.settle(a.lab_from)
 }
 
 /// Forget everything on screen that belonged to the other world.
-priv fn App.settle(mut a: App, s: Screen) {
+pub fn App.settle(mut a: App, s: Screen) {
+    a.tape.cut()
     a.scene.snap = true
     a.toasts.clear()
     a.pings.clear()
@@ -81,6 +83,8 @@ priv fn App.lab_use(mut a: App, id: u32) {
 }
 
 pub fn App.lab_panel(mut a: App) {
+    // Whatever is conjured here is not a tick, so the recording begins again after it.
+    a.tape.cut()
     let small = a.ui.small
     let b = a.sheet("Spawn anything", 1000.0, LAB_TALL, false)
     let gap: f32 = 5.0
@@ -138,16 +142,16 @@ pub fn App.lab_panel(mut a: App) {
     if a.ui.dev != .Pad && word.len() > 0 { if a.ui.button(3101, rect(f.x + f.w - bw * 2.0 - 16.0, by, bw, bh), word, LEAF, true) { a.lab_use(id); if a.screen != .Lab { return } } }
 
     // Company, and the way to be rid of it.
-    let cw = (b.w - 6.0 * 7.0) / 8.0
+    let cw = (b.w - 6.0 * 8.0) / 9.0
     let y = b.y + b.h - row
-    for k in 0..6u32 {
+    for k in 0..7u32 {
         if a.ui.button(3110 + k, rect(b.x + k.to_f32() * (cw + 6.0), y, cw, row), "+ ${STAFF[k.to_u64()]}", INK2, true) {
             a.toasts.clear()
             if a.sim.summon(k) { let c = a.sim.living(); a.report("${STAFF[k.to_u64()]} let in, $c in the room") }
         }
     }
-    if a.ui.button(3120, rect(b.x + 6.0 * (cw + 6.0), y, cw, row), "Clear room", RED, true) { a.sim.dismiss(); a.report("Room cleared") }
-    if a.ui.button(3121, rect(b.x + 7.0 * (cw + 6.0), y, cw, row), "Empty pockets", RED, true) { a.sim.turn_out(); a.report("Pockets emptied") }
+    if a.ui.button(3120, rect(b.x + 7.0 * (cw + 6.0), y, cw, row), "Clear room", RED, true) { a.sim.dismiss(); a.report("Room cleared") }
+    if a.ui.button(3121, rect(b.x + 8.0 * (cw + 6.0), y, cw, row), "Empty pockets", RED, true) { a.sim.turn_out(); a.report("Pockets emptied") }
     // The clock is stopped, so nothing else will pass these sounds on.
     a.hear()
 }
