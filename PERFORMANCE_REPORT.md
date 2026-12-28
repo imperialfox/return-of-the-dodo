@@ -36,5 +36,11 @@ Measured 2026-12-28 on an Apple M1 Pro in the Claude desktop app's browser (Chro
 - **The iPhone's graphics time is unknown.** Shadows, multisampling and dense grass are the likely costs. The quality ladder should absorb a miss, but its thresholds have only been reasoned about.
 - Heat over a long session is unknown.
 
+## Measured while playing
+`web/gauge.js` counts every picture while the game is played on the private page and saves a summary each minute, and when the page is put away, to the page's own database (collection `runs`, one record a session, the newest 80 kept). A record has, for the raid, the Nest and the panels apart: pictures a second, middle and slowest waits, the page's own working time, the graphics card's time where the browser tells it (Chrome does, Safari does not), what was drawn, the quality step and the picture size. It also keeps up to 40 waits over 45 ms with what came just before. It holds the browser, graphics card and screen, and nothing about the save or the player.
+
+- Only the page's owner can write there or read it, so friends are never recorded. Without a database, as on localhost or in another copy, it does nothing.
+- Counting costs about a tenth of a microsecond a picture in the test browser.
+
 ## If it is slow
 Set Picture quality to Low. For work on it, on the evidence of the Mac: draw fewer pixels first, then use 2 samples instead of 4 (0.3 to 0.5 ms). Grass, the shadow map and ambient occlusion each cost little there.
