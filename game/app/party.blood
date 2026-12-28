@@ -17,6 +17,8 @@ pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], names: [str], hom
     a.names.clear()
     for n in told_apart(names) { a.names.push(n.clone()) }
     a.slips.clear()
+    a.then = Then.new()
+    a.hinted.clear()
     a.orders.clear()
     a.news.clear()
     a.news_from = 0
@@ -27,19 +29,80 @@ pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], names: [str], hom
 }
 
 /// One tick of a shared raid. False if it has to wait for somebody.
-pub fn App.share(mut a: App, want: sim.Intent) -> bool {
+pub fn App.share(mut a: App, want: sim.Intent, seen: u32) -> bool {
     if a.party[0].waiting() { return false }
     let some: Vec<sim.Order> = []
     while a.orders.len() > 0 && some.len() < sim.ORDERS { let .Some(o) = a.orders.try_remove(0) else { break }; some.push(o) }
     let tick = a.sim.ticks
-    let words = a.party[0].play(mut a.sim, sim.Turn { away: false, want, orders: move some })
+    let words = a.party[0].play(mut a.sim, sim.Turn { away: false, seen, want, orders: move some })
     if a.news.len() == 0 { a.news_from = tick }
     for w in words { a.news.push(w) }
     // What this player did is heard at once. Everything else waits until it is certain.
     let home = a.sim.home
-    a.sim.events.retain({ e => e.own(home) })
+    // So is a hit, which the others will nearly always agree on. Its certain twin is dropped when it comes.
+    for e in a.sim.events { if e.hint(home) && a.hinted.len() < 60 { a.hinted.push(Hint { x: e.x, z: e.z, t: 0.0, beak: e.kind == .PeckHit }) } }
+    a.sim.events.retain({ e => e.own(home) || e.hint(home) })
     a.sim.notes.clear()
     true
+}
+
+/// A hit already seen and heard.
+@derive(Copy)
+pub struct Hint { pub x: f32, pub z: f32, pub t: f32, pub beak: bool }
+
+/// Was this hit shown already? Then it is used up.
+priv fn App.told(mut a: App, e: sim.Event) -> bool {
+    for i in 0..a.hinted.len() { if a.hinted[i].beak == (e.kind == .PeckHit) && sim.dist(a.hinted[i].x, a.hinted[i].z, e.x, e.z) < 2.5 { let _ = a.hinted.try_remove(i); return true } }
+    false
+}
+
+/// The clock the others are drawn by, in ticks of the truth. News comes in lumps and never evenly. This clock runs as
+/// evenly as ours, just far enough behind that the next news is nearly always there before it is needed.
+@derive(Copy)
+pub struct Then { pub at: f32, pub clock: f32, pub low: f32 }
+
+pub fn Then.new() -> Then { Then { at: 0.0, clock: 0.0, low: 0.0 } }
+
+pub fn Then.run(mut q: Then, newest: f32, dt: f32) {
+    let step = dt / sim.TICK
+    q.clock += step
+    // `low` is how late the latest news has been of late. It forgets slowly, two ticks in a second.
+    q.low = sim.minf(q.low + dt * 2.0, newest - q.clock)
+    let want = q.clock + q.low - 0.5
+    q.at += step
+    // Hurrying or dawdling by a tenth is not seen.
+    q.at = if (want - q.at).abs() > 40.0 { want } else { q.at + sim.clampf(want - q.at, -0.1 * step, 0.1 * step) }
+    q.at = sim.clampf(q.at, 0.0, newest)
+}
+
+pub fn App.follow(mut a: App, dt: f32) {
+    a.then.run(a.party[0].truth.ticks.to_f32(), dt)
+    for i in 0..a.hinted.len() { a.hinted[i].t += dt }
+    a.hinted.retain({ q => q.t < 1.5 })
+}
+
+/// How many ticks old the others are in the picture this player is looking at.
+pub fn App.view_age(a: App) -> u32 {
+    if !a.together() { return 0 }
+    sim.clampf(a.sim.ticks.to_f32() - 0.5 + a.acc / sim.TICK - a.then.at, 0.0, 31.0).to_u32()
+}
+
+/// Dodo `i` as it was at the time the others are drawn at.
+priv fn App.then_was(a: App, i: u64) -> sim.Player {
+    let n = a.party[0].past.len()
+    let first = a.party[0].truth.ticks.to_f32() - (n - 1).to_f32()
+    let k = sim.clampf(a.then.at - first, 0.0, (n - 1).to_f32())
+    let lo = k.to_u64()
+    let hi = if lo + 1 < n { lo + 1 } else { lo }
+    let p = a.party[0].past[lo][i]
+    let m = a.party[0].past[hi][i]
+    let f = k - lo.to_f32()
+    m.x = sim.mix(p.x, m.x, f)
+    m.z = sim.mix(p.z, m.z, f)
+    m.yaw = p.yaw + sim.wrap_pi(m.yaw - p.yaw) * f
+    m.px = m.x
+    m.pz = m.z
+    m
 }
 
 /// How far something is drawn from where the rules have it, which way it faces, and how fast that is changing.
@@ -87,15 +150,19 @@ pub fn App.glide(mut a: App, dt: f32) {
 priv const GLIDE: f32 = 6.0
 
 /// Put everybody where they are drawn, and answer where the rules have them: x, z, the same a tick ago, and which way they face.
+/// The other dodos are drawn as they really were a moment ago, not as they are guessed to be now: what is aimed at has to be true.
 pub fn App.lean(mut a: App) -> Vec<f32> {
     let crew = a.sim.seats.len()
     let was: Vec<f32> = []
+    a.stood.clear()
     if a.slips.len() != crew + a.sim.mobs.len() { return move was }
     for i in 0..a.slips.len() {
         let q = a.slips[i]
         if i < crew {
             let m = a.sim.seats[i].me
             for v in [m.x, m.z, m.px, m.pz, m.yaw] { was.push(v) }
+            a.stood.push(m)
+            if i != a.sim.at { a.sim.seats[i].me = a.then_was(i); continue }
             m.x += q.x; m.px += q.x; m.z += q.z; m.pz += q.z; m.yaw += q.yaw
             a.sim.seats[i].me = m
         } else {
@@ -114,7 +181,7 @@ pub fn App.unlean(mut a: App, was: [f32]) {
     if was.len() != 5 * (crew + a.sim.mobs.len()) { return }
     for i in 0..was.len() / 5 {
         let (x, z, px, pz, yaw) = (was[i * 5], was[i * 5 + 1], was[i * 5 + 2], was[i * 5 + 3], was[i * 5 + 4])
-        if i < crew { a.sim.seats[i].me.x = x; a.sim.seats[i].me.z = z; a.sim.seats[i].me.px = px; a.sim.seats[i].me.pz = pz; a.sim.seats[i].me.yaw = yaw }
+        if i < crew { a.sim.seats[i].me = a.stood[i] }
         else { let j = i - crew; a.sim.mobs[j].x = x; a.sim.mobs[j].z = z; a.sim.mobs[j].px = px; a.sim.mobs[j].pz = pz; a.sim.mobs[j].yaw = yaw }
     }
 }
@@ -125,7 +192,7 @@ pub fn App.catch_up(mut a: App) {
     a.party[0].settle(mut a.sim)
     a.slide(was)
     let home = a.sim.home
-    for e in a.party[0].events { if !e.own(home) { a.sim.events.push(e) } }
+    for e in a.party[0].events { if !e.own(home) && !(e.hint(home) && a.told(e)) { a.sim.events.push(e) } }
     a.party[0].events.clear()
     for n in a.party[0].notes { a.sim.notes.push(n.clone()) }
     a.party[0].notes.clear()

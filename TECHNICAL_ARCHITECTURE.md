@@ -55,15 +55,18 @@ The rules handle up to four, and copies of the game can share one raid.
 - A tick of one player's intent and orders is a `Turn`: three words and one more per order. Turns are all that is sent. Anything that comes from another copy is checked before use.
 - `Party` (`game/sim/party.blood`) keeps the copies in step. Its `truth` moves on once everybody's turns are in; the screen shows a guess carried on from there, so your own dodo never waits. News makes the guess again. After a second without news the raid waits, unless that player is known to have left.
 - The host side is eight calls in `web/bridge.js`: `profile`, `setOut`, `news`, `heard`, `left`, `back`, `release` and `shared`. `shared().mark` must be the same number everywhere at the same tick.
-- What your own dodo did is heard at once. Everything else is heard when it is certain, so a guess that was wrong makes no noise.
+- What your own dodo did is heard at once, and so are its hits (`Event.hint`), whose certain twin is dropped when it comes. Everything else is heard when it is certain, so a guess that was wrong makes no noise.
+- Other dodos are drawn as they really were a moment ago (`Party.past`), on a clock that runs evenly just behind the news (`Then`). Animals are still drawn where they are guessed to be.
+- A shot or a peck at another dodo is judged against where the shooter saw it. Each `Turn` says how many ticks old that view was (`seen`), and the rules remember everybody's last 32 ticks (`Sim.past`, `Sim.seen_by`). Nothing older than 24 ticks, 0.4 seconds, counts. A roll beats the shot if it was in its safe part either then or now. `tests/duel.cjs` counts hits shown against hits that were real.
+- In company the spread of a shot hangs on the tick and the dodo (`Sim.shot_luck`), not on the raid's one line of random numbers, which the shooter's copy cannot know yet.
 - Two ways to carry it, with the same face to `web/main.js`. Without either, the game never mentions other players.
-  - `web/post.js` uses the page's live room, for two people signed in and invited to a private page. Each player keeps one note there and rewrites it 20 times a second, with every turn the others have not confirmed, so a lost note costs nothing.
+  - `web/post.js` uses the page's live room, for two people signed in and invited to a private page. Each player keeps one note there and rewrites it 30 times a second, with every turn the others have not confirmed, so a lost note costs nothing.
   - `web/wire.js` uses the relay in `relay/`, for up to four, at the address in the page's `relay` meta tag (empty: not used). People meet by a link that ends in a code.
 - The relay (`relay/hall.js`, run by `relay/worker.js` on Cloudflare) knows nothing of the game. It puts every message in one order and keeps them until everybody has left. That order is what settles where somebody who dropped out stopped, and on which tick they are back.
 - Coming back, after a reload or a phone's nap, is a fresh copy told the whole raid from the start (`Party.hold`, `back`, `release`). Over the live room there is no coming back.
 - After six seconds of silence a player counts as gone. Their dodo stands there, staff ignore it, and it is no hope to a friend on the ground. Nobody waits for a player whose own trip is over.
 - The machines' clocks are kept level by slowing whoever is ahead (`web/pace.js`). Otherwise one of them would guess everything and the other nothing.
-- When news proves a guess wrong, dodos and animals are drawn going on as they were and glide to the right place (`App.slide`, `lean`, `unlean`). Only the picture moves; the rules never see it.
+- When news proves a guess wrong, animals and your own dodo are drawn going on as they were and glide to the right place (`App.slide`, `lean`, `unlean`). Only the picture moves; the rules never see it.
 - `web/rough.js` makes this machine's connection bad on purpose: late, losing messages, or cutting out. The switch is in the "Play together" panel on a private page.
 - More dodos meet more staff and find more (`Sim.crowd`), and bosses take half as much again for each extra one.
 - A dodo out of health in company goes down for 30 seconds, and a friend can help it up in 4. Alone nothing has changed.
