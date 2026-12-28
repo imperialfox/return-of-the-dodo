@@ -1,0 +1,55 @@
+namespace sim
+
+test "the Nest has a chest for each friend, and only one of them opens" {
+    let ok = true
+    for n in 1..=4u64 {
+        for me in 0..n {
+            let w = nest_for(n, me)
+            let mine: u64 = 0
+            let theirs: u64 = 0
+            for q in w.stations { if q.kind == 0 { mine += 1 }; if q.kind >= THEIRS { theirs += 1; if q.kind - THEIRS == me.to_u32() { ok = false } } }
+            if mine != 1 || theirs != n - 1 || !w.seats_all(n, me) { ok = false }
+        }
+    }
+    assert ok
+    assert !nest().seats_all(2, 0)
+}
+
+test "every chest can be walked up to, and none stands in another" {
+    let w = nest_for(4, 2)
+    let far: f32 = 0.0
+    let close: f32 = 99.0
+    for i in 0..4u64 {
+        let (x, z, _q, sx, sz) = CHESTS[i]
+        let p = w.push_out(p2(sx, sz), 0.36)
+        far = maxf(far, dist(p.x, p.z, sx, sz))
+        for j in 0..i { let (ax, az, _r, _a, _b) = CHESTS[j]; close = minf(close, dist(x, z, ax, az)) }
+    }
+    assert far < 0.3
+    assert close > 1.5
+}
+
+test "a friend is drawn as they say they are" {
+    let s = Sim.new(4)
+    s.me.x = 2.5
+    s.me.z = -1.25
+    let g = new_guest(1)
+    g.told(s.looks())
+    g.walk(0.1)
+    assert dist(g.me.x, g.me.z, 2.5, -1.25) < 0.02
+    assert g.pro.worn[0].id == G_PISTOL
+    assert g.pro.worn[2].id == 0
+}
+
+test "nonsense from another machine is not believed" {
+    let g = new_guest(1)
+    g.told([2147483647, -2147483647, 99999999, 7, 4000, -3, 999, 40, 7])
+    g.walk(0.1)
+    assert g.me.x.abs() < 9.0
+    assert g.me.z.abs() < 6.0
+    let bare = true
+    for it in g.pro.worn { if it.id != 0 { bare = false } }
+    assert bare
+    g.told([1, 2])
+    assert g.me.x.abs() < 9.0
+}

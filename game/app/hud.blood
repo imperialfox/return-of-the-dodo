@@ -312,7 +312,8 @@ priv fn App.hud(mut a: App) {
         a.throws(my)
         a.vitals()
         a.gun_card()
-        if a.ui.dev != .Touch { a.pot_card() }
+        if a.loose_pot() { a.pot_card() }
+        a.bar_up()
         if a.testing() { a.lab_sign() } else if !a.watching() { a.timer() }
         if a.sim.toss <= 0.0 { a.reticle(my) }
     } else {
@@ -321,7 +322,9 @@ priv fn App.hud(mut a: App) {
         let y = a.ui.t + 28.0
         a.ui.sym(22.0, x + 8.0, y, S_COIN, GOLD, 1.0)
         a.ui.label(HEAD, 22.0, x + 26.0, y, "${a.sim.pro.cash}", CREAM, 1.0, .Left)
-        a.ui.label(BODY, 15.0, x, y + 28.0, "The Nest", DIM, 1.0, .Left)
+        let whose = if a.lobby.seats.len() > 1 && a.lobby.me != 0 && a.lobby.me < 9 { "${a.name_of(0)}'s Nest" } else { "The Nest" }
+        a.ui.label(BODY, 15.0, x, y + 28.0, whose, DIM, 1.0, .Left)
+        a.callers_up(x, y + 52.0)
     }
 
     // Something in reach.
@@ -336,7 +339,8 @@ priv fn App.hud(mut a: App) {
     } else if a.sim.focus == .Station {
         let i = a.sim.focus_i
         let (x, y, _w) = a.place(a.sim.world.stations[i].x, 1.6, a.sim.world.stations[i].z - 0.6)
-        a.offer(x, sim.maxf(y - 20.0, a.ui.t + 40.0), STATION_NAMES[a.sim.world.stations[i].kind.to_u64()])
+        let k = a.sim.world.stations[i].kind
+        a.offer(x, sim.maxf(y - 20.0, a.ui.t + 40.0), if k >= sim.THEIRS { "${a.name_of((k - sim.THEIRS).to_u64())}'s chest" } else if k == 0 && a.lobby.seats.len() > 1 { "Your chest" } else { STATION_NAMES[k.to_u64()] })
     } else if a.sim.focus == .Door {
         let d = a.sim.world.doors[a.sim.focus_i]
         let (x, y, _w) = a.place(d.x, a.sim.world.y(mx, mz) + 1.9, d.z)
@@ -611,6 +615,7 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
     // The gun card itself changes the rounds.
     let card = rect(a.ui.w * 0.5 - 90.0, a.ui.h - a.ui.b - 64.0, 180.0, 64.0)
     taken.push(card)
+    a.bar_touch(mut taken)
     if a.sim.phase == .Raid { for g in a.ui.fingers { if g.fresh && card.has(g.x, g.y) { a.pad.taps |= T_AMMO; a.buzz = 8 } } }
     a.pad.thumbs(a.ui, taken, dt)
     // A panel opened by this touch must not take the same touch as a press of its own.

@@ -32,7 +32,11 @@ const hall = () => new Hall(() => t, () => [++n, 2]);
   say(h, b, { k: 't', f: 3, w: words(1) }); check(a.last('t').f === 125, 'and has no more say in it');
   say(h, b, { k: 'go' }); check(b.all('go').length === 1, 'nobody sets out while others are still there');
   for (const s of [a, c, d3]) say(h, s, { k: 'home' });
-  say(h, b, { k: 'go' }); say(h, a, { k: 'go' }); check(a.all('go').length === 2, 'then they can all go again', a.last('lobby'));
+  say(h, a, { k: 'go' }); check(a.all('go').length === 1 && a.last('lobby').s.every((q) => q === 0 || q === 1), 'at home nobody is ready until they say so', a.last('lobby'));
+  say(h, b, { k: 'at', w: [1, -2, 3] }); check(a.last('at')?.i === 1 && a.last('at').w[1] === -2 && !b.last('at'), 'and they see each other about', a.last('at'));
+  say(h, b, { k: 'at', w: ['x'] }); check(a.all('at').length === 1, 'nonsense is not passed on');
+  for (const s of [a, b, c, d3]) say(h, s, { k: 'set', r: 1, p: 'y'.repeat(9000) });
+  say(h, b, { k: 'go' }); say(h, a, { k: 'go' }); check(a.all('go').length === 2 && a.last('go').crew[0].p.length === 9000, 'then they can all go again', a.last('lobby'));
 }
 { const h = hall(), a = hi(h, 1), b = hi(h, 2, { b: 'bb' });
   check(a.last('lobby').seats.length === 1 && a.last('lobby').odd, 'different versions do not mix', a.last('lobby'));
@@ -40,6 +44,10 @@ const hall = () => new Hall(() => t, () => [++n, 2]);
   for (const m of ['nonsense', 'null', '{"k":"hi"}', 'x'.repeat(70000)]) { const s = line(); h.hear(s, m); check(!s.open, `turned away: ${m.slice(0, 12)}`); }
   for (let i = 0; i < 900 && a.open; i++) say(h, a, { k: '.' }); check(!a.open, 'a flood is cut off');
   const f = hi(h, 3); check(!c.open && f.open, 'the same player again replaces the old line');
+}
+{ const h = hall(), a = hi(h, 1), b = hi(h, 2); say(h, a, { k: 'go' });
+  h.gone(a); const a2 = hi(h, 1, { h: 1, r: 0 });
+  check(!a2.last('go') && b.last('left')?.s === 0 && a2.last('lobby').me === 0 && a2.last('lobby').s.join() === '0,2', 'somebody whose line dropped on the way home is home, and keeps their place', a2.last('lobby'));
 }
 check(turns(words(4)) === 4 && turns('AAAA') === -1 && turns('!') === -1 && turns('') === 0, 'turns are counted');
 console.log(bad ? `hall: ${bad} FAILED` : 'hall: all passed'); process.exit(bad ? 1 : 0);

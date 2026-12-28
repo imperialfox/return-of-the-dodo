@@ -29,7 +29,7 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   const point = async (id) => {
     const q = (await h.controls()).c[id]; if (!q) throw new Error(`no square ${id}`); const x = q[0] + q[2] / 2, y = q[1] + q[3] / 2;
     if (touch) await g.tap(x, y);
-    else if (pad) { for (let k = 0; k < 60; k++) { const { focus, c } = await h.controls(); if (focus === id) break; const b = c[id], a = c[focus] || [0, 0, 0, 0], dx = b[0] + b[2] / 2 - a[0] - a[2] / 2, dy = b[1] + b[3] / 2 - a[1] - a[3] / 2; await h.press(Math.abs(dy) < 12 || k % 5 === 4 && Math.abs(dx) > 12 ? (dx > 0 ? 15 : 14) : dy > 0 ? 13 : 12, 1); } if ((await h.controls()).focus !== id) throw new Error(`could not steer to ${id}`); }
+    else if (pad) { for (let k = 0; k < 60; k++) { const { focus, c } = await h.controls(); if (focus === id) break; const b = c[id], a = c[focus] || [0, 0, 0, 0], dx = b[0] + b[2] / 2 - a[0] - a[2] / 2, dy = b[1] + b[3] / 2 - a[1] - a[3] / 2; await h.press(Math.abs(dy) < 20 || k % 5 === 4 && Math.abs(dx) > 12 ? (dx > 0 ? 15 : 14) : dy > 0 ? 13 : 12, 1); } if ((await h.controls()).focus !== id) throw new Error(`could not steer to ${id}`); }
     else await page.mouse.move(x, y);
     await step(4);
   };

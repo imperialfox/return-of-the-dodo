@@ -30,15 +30,15 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  keys $
   // Settings as they were stored before keys could be chosen.
   await page.evaluate(() => dodo.give(1, '{"sfx":0.25,"music":0.5,"ambience":0.5,"shake":0.5,"assist":0.5,"size":0.5,"quality":2,"lefty":true,"hints":1}'));
   let s = await set();
-  check(s.sfx === 0.25 && s.quality === 2 && s.lefty && s.keys.length === 21 && s.buttons.length === 15, 'older settings keep every choice and gain the usual keys', s);
+  check(s.sfx === 0.25 && s.quality === 2 && s.lefty && s.keys.length === 28 && s.buttons.length === 15, 'older settings keep every choice and gain the usual keys', s);
   await page.evaluate(() => dodo.give(1, dodo.take(1).replace(/"keys":\[[^\]]*\]/, '"keys":[5,5]')));
   s = await set();
-  check(s.sfx === 0.25 && s.keys.length === 21, 'a damaged list of keys is replaced, the rest is kept', s);
+  check(s.sfx === 0.25 && s.keys.length === 28, 'a damaged list of keys is replaced, the rest is kept', s);
 
   // Eighteen keys, from before the wiki had one, with K already given to something.
   await page.evaluate(() => { const d = JSON.parse(dodo.take(1)); d.keys = d.keys.slice(0, 18); d.keys[5] = 10; dodo.give(1, JSON.stringify(d)); });
   s = await set();
-  check(s.keys.length === 21 && s.keys[5] === 10 && new Set(s.keys).size === 21, 'keys chosen before the wiki had one are kept', s.keys);
+  check(s.keys.length === 28 && s.keys[5] === 10 && new Set(s.keys).size === 28, 'keys chosen before the wiki had one are kept', s.keys);
   await page.evaluate(() => dodo.give(1, dodo.take(1).replace(/"keys":\[[^\]]*\]/, '"keys":[]')));
 
   if (pad) await press(0);

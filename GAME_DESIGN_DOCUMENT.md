@@ -49,6 +49,19 @@ A bonus for eating, hardly a penalty for not (Ivan's choice, 2026-12-28: it must
 
 It serves the raid in two ways: a flask is worth most before trouble, so it rewards planning, and the peckish word arrives two minutes before the wind turns, as a nudge towards the way out. Vanilla pods can be sold, or brewed into three flasks. The Tea House always has tea.
 
+## Melee weapons
+A place of their own, so none costs a gun, and the Peck key, so nobody has to learn a new one. Each has one job:
+
+| Weapon | Job |
+|---|---|
+| Machete | Quick, cheap, no surprises |
+| Cutlass | Hits everyone in front. Found, never sold |
+| Baseball bat | Knocks back, and returns tins and jars to their owners. Not rockets |
+| Ship's oar | Slow and heavy. Makes room, and ends a bailiff's charge |
+| Rum bottle | The hardest single hit, once. Near a fire, the rum catches |
+
+The beak keeps its job: anyone near who has not noticed the dodo is still pecked, because that is quieter and does more. A swing costs wind, takes a moment to land and can be dodged out of, so charging a row of rifles stays a bad idea. Two to four lie about on each trip, with dice of their own, so older island seeds keep everything else in place.
+
 ## The Company
 | Who | Role | Tell | Answer |
 |---|---|---|---|

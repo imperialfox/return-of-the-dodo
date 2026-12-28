@@ -54,6 +54,9 @@ pub struct Pad {
     pub toss_id: i32
     pub toss_x: f32, pub toss_y: f32
     pub toss_dx: f32, pub toss_dy: f32
+    /// Two words from the hotbar: a number key is holding up a throw, and the throw button is busy with something that is not thrown.
+    pub hurl: bool
+    pub palm: bool
     pub sprint_lock: bool
     pub repeat: f32
     /// Edges wait here until a simulation tick has seen them.
@@ -149,7 +152,7 @@ pub fn Pad.new() -> Pad {
     Pad {
         keys: 0, hits: 0, mouse: 0, mouse_hits: 0, pad: 0, pad_was: 0, raw_hits: 0, raw_keys: 0, raw_pad: 0, raw_was: 0, stale: 0, stale_mouse: 0, stale_stick: false, rest_pad: 0, rest: [0.0; 4], lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0,
         move_id: NO_FINGER, move_x: 0.0, move_y: 0.0, move_dx: 0.0, move_dy: 0.0, aim_id: NO_FINGER, aim_x: 0.0, aim_y: 0.0, aim_dx: 0.0, aim_dy: 0.0,
-        aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, sprint_lock: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
+        aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, hurl: false, palm: false, sprint_lock: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
         last_x: 0.0, last_z: 0.0, soon_dodge: 0.0, soon_peck: 0.0, soon_reload: 0.0, soon_fire: 0.0, trigger: false, run: false, pull: false,
         stick: Stick { on: false, idle: 9.0, tilt: 0.0, lean: 0.0, yaw: 0.0, swing: false, tug: 0.0, far: 5.0, who: -1 },
         zoom_by: 0.0, cross: 0, pinch_a: NO_FINGER, pinch_b: NO_FINGER, pinch_d: 1.0, pinch_ay: 0.0, pinch_by: 0.0, lone: NO_FINGER, lone_t: 9.0,
@@ -622,7 +625,7 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32, spee
         w.aim = p.btn(6)
         w.fire = p.btn(7)
         if p.tap(7) { p.soon_fire = EARLY; p.pull = true }
-        if p.btn(5) { p.lob(s, mut w, p.rx * 1.15, p.ry * 1.15); p.stick.yaw = p.face; p.stick.tug = 0.0 }
+        if p.btn(5) && !p.palm { p.lob(s, mut w, p.rx * 1.15, p.ry * 1.15); p.stick.yaw = p.face; p.stick.tug = 0.0 }
         e.act = e.act || p.tap(0)
         e.dodge = e.dodge || p.tap(1)
         e.reload = e.reload || p.tap(2)
@@ -631,7 +634,6 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32, spee
         e.heal = e.heal || p.tap(14)
         e.sneak = e.sneak || p.tap(11)
         e.ammo = e.ammo || p.tap(12)
-        e.pot = e.pot || p.tap(15)
     } else {
         let (x, last_x) = versus(p.key(letter('A')) || p.key(K_LEFT), p.key(letter('D')) || p.key(K_RIGHT), p.hit(letter('A')) || p.hit(K_LEFT), p.hit(letter('D')) || p.hit(K_RIGHT), p.last_x)
         let (z, last_z) = versus(p.key(letter('W')) || p.key(K_UP), p.key(letter('S')) || p.key(K_DOWN), p.hit(letter('W')) || p.hit(K_UP), p.hit(letter('S')) || p.hit(K_DOWN), p.last_z)
@@ -658,8 +660,8 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32, spee
         e.heal = e.heal || p.hit(letter('Q'))
         e.sneak = e.sneak || p.hit(letter('C')) || p.hit(K_CTRL)
         e.ammo = e.ammo || p.hit(letter('T'))
-        w.toss = p.key(letter('G')) || p.hit(letter('G'))
-        e.pot = e.pot || p.hit(letter('X')) || p.hit(digit(3))
+        w.toss = p.key(letter('G')) || p.hit(letter('G')) || p.hurl
+        e.pot = e.pot || p.hit(letter('X'))
         if p.hit(digit(1)) { e.slot = 0 }
         if p.hit(digit(2)) { e.slot = 1 }
     }

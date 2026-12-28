@@ -4,6 +4,7 @@ export const SEATS = 4, VERSION = 1;
 const GONE = 6000;        // silent this long, and the others go on without them
 const AHEAD = 120;        // ticks between hearing that somebody is back and their first turn, so that no copy has got there yet
 const BIG = 60000, LONG = 4000, KEEP = 24e6, FAST = 80;
+const NEAR = 12; // numbers in where a dodo stands and what it wears
 const LIVE = 0, AWAY = 1, HOME = 2;
 
 const text = (v, max) => typeof v === 'string' && v.length <= max;
@@ -24,12 +25,13 @@ export class Hall {
     this.now = now; this.dice = dice;
     this.here = new Map(); // socket → who is on it
     this.raid = null;
+    this.first = new Map(); // who came first, for as long as the party lasts: it does not change when somebody's line drops
   }
 
   /** Something a player sent. `sock` offers `send(text)` and `close()`. */
   hear(sock, data) {
     const t = this.now(), p = this.here.get(sock);
-    if (typeof data !== 'string' || data.length > (p ? LONG : BIG)) return this.drop(sock);
+    if (typeof data !== 'string' || data.length > (p && !data.startsWith('{"k":"set"') ? LONG : BIG)) return this.drop(sock);
     let m; try { m = JSON.parse(data); } catch { return this.drop(sock); }
     if (!m || typeof m !== 'object') return this.drop(sock);
     if (!p) return m.k === 'hi' ? this.enter(sock, m, t) : this.drop(sock);
@@ -38,6 +40,8 @@ export class Hall {
     if (p.spare < 0) return this.drop(sock);
     if (m.k === 't') this.turn(p, m);
     else if (m.k === 'go') this.go(p);
+    else if (m.k === 'set') this.set(p, m);
+    else if (m.k === 'at') this.stand(p, m);
     else if (m.k === 'home') this.leave(p.id, HOME);
     this.sweep(t);
   }
@@ -46,10 +50,12 @@ export class Hall {
     if (m.v !== VERSION || !text(m.id, 40) || m.id.length < 16 || !text(m.b, 16) || !text(m.n, 40) || !text(m.p, 50000) || m.f !== 0 && m.f !== 1) return this.drop(sock);
     // The same player again: the new line replaces the old one.
     for (const [s, q] of this.here) if (q.id === m.id) { this.here.delete(s); s.close(); }
-    const p = { id: m.id, b: m.b, n: m.n, p: m.p, f: m.f, j: t, at: t, spare: FAST * 5, sock };
+    const p = { id: m.id, b: m.b, n: m.n, p: m.p, f: m.f, r: m.at === undefined && m.r !== 0, w: null, j: this.first.get(m.id) ?? t, at: t, spare: FAST * 5, sock };
     const r = this.raid, seat = r ? r.who.indexOf(m.id) : -1;
     if (seat < 0 && this.here.size >= SEATS) { sock.send('{"k":"full"}'); return sock.close(); }
-    this.here.set(sock, p);
+    this.here.set(sock, p); this.first.set(m.id, p.j);
+    // Done with the raid, though word of it may have been lost with the line.
+    if (m.h === 1) this.leave(m.id, HOME);
     if (seat >= 0 && r.state[seat] !== HOME && r.b === m.b) this.back(p, seat, m.at);
     else { if (m.at !== undefined) p.sock.send('{"k":"over"}'); this.tell(); }
   }
@@ -70,24 +76,42 @@ export class Hall {
     say({ k: 'live', next: r.count[seat] });
   }
 
-  /** Everyone waiting, the first to come first. That one is in charge. */
-  waiting() {
-    const out = [...this.here.values()].filter((p) => !this.seated(p)).sort((a, b) => a.j - b.j);
-    return out.filter((p) => p.b === out[0].b).slice(0, SEATS);
+  /** The party, the first to come first. That one is in charge. Those still out keep their place. */
+  circle() {
+    const all = [...this.here.values()].sort((a, b) => a.j - b.j);
+    return all.filter((p) => p.b === all[0].b).slice(0, SEATS);
+  }
+
+  /** Ready to go, with this dodo, or not. */
+  set(p, m) {
+    if (this.seated(p) || m.p !== undefined && !text(m.p, 50000)) return;
+    if (m.p !== undefined) p.p = m.p;
+    if (text(m.n, 40)) p.n = m.n;
+    if (m.f === 0 || m.f === 1) p.f = m.f;
+    p.r = m.r === 1; this.tell();
+  }
+
+  /** Where a dodo stands in the Nest, for the others there. */
+  stand(p, m) {
+    if (this.seated(p) || !Array.isArray(m.w) || m.w.length > NEAR || !m.w.every(Number.isInteger)) return;
+    p.w = m.w;
+    const i = this.circle().indexOf(p), line = JSON.stringify({ k: 'at', i, w: m.w });
+    if (i >= 0) for (const q of this.here.values()) if (q !== p && !this.seated(q)) q.sock.send(line);
   }
 
   seated(p) { const r = this.raid, i = r ? r.who.indexOf(p.id) : -1; return i >= 0 && r.state[i] === LIVE; }
 
   tell() {
-    const all = this.waiting(), out = !!this.raid && this.raid.state.includes(LIVE);
-    for (const p of this.here.values()) if (!this.seated(p)) p.sock.send(JSON.stringify({ k: 'lobby', me: all.indexOf(p), seats: all.map((q) => q.n), pvp: all[0]?.f, odd: all.length < [...this.here.values()].filter((q) => !this.seated(q)).length, out }));
+    const all = this.circle(), out = !!this.raid && this.raid.state.includes(LIVE);
+    for (const p of this.here.values()) if (!this.seated(p)) p.sock.send(JSON.stringify({ k: 'lobby', me: all.indexOf(p), seats: all.map((q) => q.n), s: all.map((q) => (this.seated(q) ? 2 : q.r ? 1 : 0)), w: all.map((q) => q.w ?? []), pvp: all[0]?.f, odd: all.length < this.here.size, out }));
   }
 
   go(p) {
-    const all = this.waiting();
-    if (all.length < 2 || all[0] !== p || this.raid?.state.includes(LIVE)) return;
+    const all = this.circle();
+    if (all.length < 2 || all[0] !== p || all.some((q) => !q.r) || this.raid?.state.includes(LIVE)) return;
     const crew = all.map((q) => ({ n: q.n, p: q.p }));
     this.raid = { s: this.dice(), b: p.b, who: all.map((q) => q.id), crew, pvp: p.f, log: [], size: 0, count: all.map(() => 0), state: all.map(() => LIVE) };
+    for (const q of all) { q.r = false; q.w = null; }
     all.forEach((q, home) => q.sock.send(JSON.stringify({ k: 'go', s: this.raid.s, home, crew, pvp: p.f })));
     this.tell();
   }
@@ -137,6 +161,7 @@ export class Hall {
     if (!this.here.delete(sock)) return;
     // Nobody left to play it: forget it.
     if (!this.here.size && this.raid && !this.raid.state.includes(LIVE)) this.raid = null;
+    if (!this.here.size && !this.raid) this.first.clear();
     this.tell();
   }
 }
