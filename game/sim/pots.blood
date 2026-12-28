@@ -239,6 +239,7 @@ pub fn Sim.blast(mut s: Sim, x: f32, z: f32, owner: i32) {
     for i in 0..s.crew() {
         if !s.live(i) { continue }
         s.sit(i)
+        if !s.may_hurt(owner) { continue }
         let dx = s.me.x - x
         let dz = s.me.z - z
         let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
@@ -278,7 +279,7 @@ pub fn Sim.patches_tick(mut s: Sim, dt: f32) {
         for i in 0..s.crew() {
             if q.what != FLAME || !s.live(i) { continue }
             s.sit(i)
-            if dist(q.x, q.z, s.me.x, s.me.z) < q.r && s.world.sees(q.x, q.z, s.me.x, s.me.z) {
+            if s.may_hurt(q.owner) && dist(q.x, q.z, s.me.x, s.me.z) < q.r && s.world.sees(q.x, q.z, s.me.x, s.me.z) {
                 s.harm(7.0, if s.mine(q.owner) { "Your own burning rum" } else { "Burning rum" }, 0.0, 0.0, false)
                 if !s.any_live() { return }
             }
