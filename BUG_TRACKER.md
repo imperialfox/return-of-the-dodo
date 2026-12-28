@@ -10,6 +10,12 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| Health hidden while searching or reading the map, though the raid carries on | The bars were drawn behind the panel; the panel heading now has them |
+| Health number unreadable below about half | Dark figures on the dark, empty part of the bar |
+| "Your pockets are full" and other refusals never shown while searching in a raid | Messages were switched off with that panel open |
+| First-trip messages lost or drawn through the help page | They aged and showed while help was open |
+| "Misere" for Misère | Text was read a byte at a time, and the display face had no accents |
+| Close, tabs, scroll arrows, settings and errand rows too small for a thumb | Sized for a mouse |
 | Jagged edges on shadows, leaves and bright against dark | Multisampling averages before the film curve and was off at low quality; a last smoothing pass now runs at every level |
 | No pointer in menus or the Nest | The page hid it everywhere, but only a raid draws a reticle |
 | Place names covered the pirogue's countdown | Both drawn in the same spot |
