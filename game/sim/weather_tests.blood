@@ -1,0 +1,82 @@
+/// Weather: the forecast is kept, everyone meets each kind, and each kind does what the hatch says.
+namespace sim
+
+priv fn out_in(raid: u32) -> Sim {
+    let s = Sim.new(9)
+    s.pro.raids = raid - 1
+    s.deploy(9)
+    s.mobs.clear()
+    s.t = 60.0
+    move s
+}
+
+test "the forecast at the hatch is the weather outside, and a loaded raid keeps it" {
+    for raid in 1..40u32 {
+        let s = Sim.new(raid.to_u64())
+        s.pro.raids = raid - 1
+        let said = s.forecast()
+        assert s.sky() == FAIR
+        s.deploy(raid.to_u64() * 31)
+        assert s.sky() == said
+        let q = Sim.new(1)
+        q.load_text(s.save_text()) catch { _ => assert false }
+        assert q.sky() == said
+    }
+}
+
+test "the first day is fair, five days show everything, and most days have something" {
+    assert sky_of(1) == FAIR
+    let n: [u32; 4] = [0, 0, 0, 0]
+    for raid in 1..6u32 { n[sky_of(raid).to_u64()] += 1 }
+    for k in n { assert k > 0 }
+    let m: [u32; 4] = [0, 0, 0, 0]
+    for raid in 6..206u32 { m[sky_of(raid).to_u64()] += 1 }
+    for k in m { assert k > 20 && k < 110 }
+}
+
+test "showers come and go, and drown sounds while they last" {
+    let s = out_in(2)
+    assert s.sky() == SHOWERS
+    let wet: u32 = 0
+    for i in 0..480u32 { s.t = i.to_f32(); if s.rain() > 0.3 { wet += 1 } }
+    assert wet > 120 && wet < 300
+    s.t = 60.0
+    assert s.rain() > 0.5 && s.carry(0.0, 0.0, 5.0, 0.0) < 0.8
+    s.t = 170.0
+    assert s.rain() == 0.0 && s.carry(0.0, 0.0, 5.0, 0.0) == 1.0
+}
+
+test "mist hides the staff from the dodo and the dodo from the staff" {
+    let seen: [bool; 2] = [false, false]
+    let hidden: [bool; 2] = [false, false]
+    for k in 0..2u32 {
+        let s = out_in(if k == 0 { 1 } else { 3 })
+        s.world = lab()
+        s.world.map = 0
+        s.me.x = -2.0
+        s.me.z = 7.0
+        s.me.yaw = PI
+        s.add_mob(CLERK, -2.0, -6.0, -2.0, -6.0, 1.0, 0)
+        s.mobs[0].yaw = 0.0
+        hidden[k.to_u64()] = !s.can_see(-2.0, -6.0)
+        s.me.z = 6.0
+        s.perceive(0, 0.2)
+        seen[k.to_u64()] = s.mobs[0].sees
+    }
+    assert !hidden[0] && hidden[1]
+    assert seen[0] && !seen[1]
+}
+
+test "wind takes sounds east and keeps them from the west" {
+    let s = out_in(5)
+    assert s.sky() == WINDY && s.gale() == 1.0
+    assert s.carry(0.0, 0.0, 9.0, 0.0) > 1.4 && s.carry(0.0, 0.0, -9.0, 0.0) < 0.6 && (s.carry(0.0, 0.0, 0.0, 9.0) - 1.0).abs() < 0.01
+}
+
+test "the cyclone ends every other weather" {
+    for raid in 1..6u32 {
+        let s = out_in(raid)
+        s.t = STORM_FULL + 1.0
+        assert s.mist() == 0.0 && s.gale() == 0.0 && s.rain() == 1.0
+    }
+}

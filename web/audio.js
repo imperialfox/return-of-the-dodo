@@ -225,7 +225,7 @@ export class Sound {
     const ease = (p, v, s = 0.4) => p.setTargetAtTime(v, t, s);
     ease(this.sfx.gain, sfx * sfx * 1.3, 0.05); ease(this.music.gain, music * music * 1.1 * (0.4 + still * 0.6)); ease(this.amb.gain, amb * amb * 1.2 * still);
     ease(this.veil.frequency, 18000 * (1 - low * 0.93), 0.2);
-    ease(this.beds.surf.gain, surf * (0.34 + 0.22 * Math.sin(t * 0.62) * Math.sin(t * 0.17 + 1)), 0.5); ease(this.beds.wind.gain, wind * 0.55); ease(this.beds.storm.gain, storm * 0.13); ease(this.beds.roar.gain, storm * 0.9); ease(this.beds.cane.gain, cane * (0.014 + wind * 0.05));
+    ease(this.beds.surf.gain, surf * (0.34 + 0.22 * Math.sin(t * 0.62) * Math.sin(t * 0.17 + 1)), 0.5); ease(this.beds.wind.gain, wind * 0.55); ease(this.beds.storm.gain, Math.max(storm, air[14] || 0) * 0.13); ease(this.beds.roar.gain, storm * 0.9); ease(this.beds.cane.gain, cane * (0.014 + wind * 0.05));
     // A recording takes the place of the tune made here. The heartbeat of a badly hurt dodo stays, because it is a warning.
     this.tunes.tick(air[13] || 0); const rec = this.tunes.n > 0, own = rec ? 0 : 1, scare = danger * own;
     ease(this.home.gain, home * 0.8 * own, rec ? 0.3 : 0.8); ease(this.field.gain, (1 - home) * (0.55 - danger * 0.2) * own, rec ? 0.4 : 1.2); ease(this.fear.gain, (1 - home) * Math.max(scare, low * 0.7), scare > 0.5 ? 0.3 : 1.5);

@@ -575,6 +575,10 @@ priv fn App.hatch_panel(mut a: App) {
     let b = a.sheet("Up the hatch", 860.0, 500.0, false)
     let y = b.y + 6.0
     a.ui.text(HEAD, if small { 20.0 } else { 26.0 }, b.x, y + 12.0, "Cane Coast", GOLD, 1.0, .Left)
+    let sky = a.sim.forecast().to_u64()
+    let fs: f32 = if small { 15.0 } else { 18.0 }
+    a.ui.text(HEAD, fs, b.x + b.w, y + 12.0, SKY_SAYS[sky], if sky == 0 { DIM } else { SKY }, 1.0, .Right)
+    if sky != 0 { a.ui.sym(fs + 3.0, b.x + b.w - a.ui.width(HEAD, fs, SKY_SAYS[sky]) - fs, y + 12.0, SKY_SYM[sky], SKY, 1.0) }
     a.ui.text(BODY, if small { 14.0 } else { 17.0 }, b.x, y + (if small { 34.0 } else { 42.0 }), "Eight minutes of weather, then a cyclone. Three ways out: the pirogue at the north jetty, a smuggler, a culvert.", CREAM, 0.95, .Left)
     y += if small { 52.0 } else { 74.0 }
     let s: f32 = if small { 54.0 } else { 84.0 }
@@ -625,6 +629,8 @@ priv fn App.depart(mut a: App) {
     a.scene.snap = true
     a.toasts.clear()
     a.toasts.push(Toast { text: "${HOURS[a.sim.hour.to_u64()]} on the Cane Coast", t: 0.0 })
+    let sky = a.sim.sky().to_u64()
+    if sky != 0 { a.toasts.push(Toast { text: "${SKY_SAYS[sky]}.", t: 0.0 }) }
     a.pings.clear()
     a.hp_lag = 1.0
     a.danger = 0.0
