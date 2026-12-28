@@ -70,3 +70,27 @@ test "the map is turned like the picture, and a press on it finds the place unde
         assert sim.dist(bx, bz, s.me.x + x, s.me.z + z) < 0.01
     }
 }
+
+test "rain falls on every part of the picture, wherever the dodo looks" {
+    let (s, c, _p, _u) = stage()
+    s.t = sim.STORM_FULL
+    s.me.ads = 1.0
+    c.aspect = 874.0 / 402.0
+    c.wide = WIDEST
+    assert s.rain() > 0.5
+    for (lx, ly) in [(0.0f32, 0.0f32), (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+        for _i in 0..90u32 { c.build(mut s, 1.0, 1.0 / 60.0, lx, ly) }
+        let got = Vec.filled<u32>(12, 0)
+        for _i in 0..40u32 {
+            c.build(mut s, 1.0, 1.0 / 60.0, lx, ly)
+            for i in 0..c.dust.len() / 14 {
+                let (x, y, _w) = c.project(c.dust[i * 14], c.dust[i * 14 + 1], c.dust[i * 14 + 2])
+                if x.abs() < 1.0 && y.abs() < 1.0 { got[((x + 1.0) * 2.0).to_u64() + ((y + 1.0) * 1.5).to_u64() * 4] += 1 }
+            }
+        }
+        // An even share would be a twelfth.
+        let all: u32 = 0
+        for n in got { all += n }
+        for n in got { assert n * 48 > all }
+    }
+}
