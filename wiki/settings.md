@@ -33,7 +33,11 @@ On a controller and on touch, your aim is drawn a little towards whoever you can
 ## Playing with friends
 <!-- also: multiplayer co-op coop co op together friend online party team squad two players -->
 
-Not yet. Every trip is for one dodo. Trips for up to four are being built.
+Two dodos can share a trip, but only in a copy of the game that has a room to meet in. There, "Play together" is on the title screen and "Go together" is at the hatch. Everywhere else a trip is for one. Trips for up to four are being built.
+
+- Your bullets do not hurt your friend. Powder and burning rum do.
+- A dodo out of health lies there for 30 seconds. A friend can stand close, press Search and stay for 4 seconds to help it up. If nobody is left standing, the trip is over for all.
+- The game does not pause for anyone in a shared trip.
 
 ## The test room
 <!-- also: practice god mode spawn cheat sandbox try training invincible -->

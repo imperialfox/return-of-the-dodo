@@ -6,7 +6,7 @@ You are a dodo. Officially you are extinct, and the Company would like to keep i
 ## The idea
 <!-- also: goal loop point objective win -->
 
-Each trip goes the same way. Leave the Nest by the hatch, search houses and crates on the Cane Coast, then reach one of three [ways out](ways-out.md) before the cyclone does. What you carry home is yours. Die, and you drop everything except what is in your gizzard.
+Each trip goes the same way. Leave the Nest by the hatch, search houses and crates, then reach one of three [ways out](ways-out.md) before the cyclone does. What you carry home is yours. Die, and you drop everything except what is in your gizzard.
 
 The question is always the same one: one more building, or home now?
 
@@ -15,7 +15,7 @@ The question is always the same one: one more building, or home now?
 
 - Open your stash and put on the cane vest and the gunny satchel. They are waiting for you there.
 - Take your bandages and all the light rounds you have.
-- Pick how rough it will be at the hatch. Gentle also marks the ways out.
+- Pick where to go and how rough it will be at the hatch. Start with the Cane Coast. Gentle also marks the ways out.
 
 ## Your first ten minutes
 <!-- also: strategy advice -->
