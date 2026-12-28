@@ -13,7 +13,7 @@ layout(std140) uniform Frame {
   vec4 uFog;      // rgb, camera distance
   vec4 uHole;     // player on screen xy, radius, depth
   vec4 uMisc;     // player velocity xz, shadow half width, lens
-  vec4 uPad0; vec4 uTiltK; /* tilt 2, mist */ vec4 uPad2; vec4 uPad3; vec4 uPad4;
+  vec4 uPad0; vec4 uTiltK; /* tilt 2, mist, map */ vec4 uPad2; vec4 uPad3; vec4 uPad4;
 };`;
 
 const LIGHT = `
@@ -179,10 +179,13 @@ void main() {
     vec3 grass = mix(vec3(0.070, 0.128, 0.034), vec3(0.205, 0.205, 0.062), smoothstep(0.25, 0.75, t * 0.75 + n1.r * 0.35));
     grass *= 0.74 + 0.5 * n3.r * n2.g + 0.16 * n3.g;
     grass *= 0.90 + 0.22 * smoothstep(0.3, 0.8, texture(uNoise, r2 * w * vec2(1.9, 0.9)).b);
+    // The highlands are greener and darker, and moss takes the bare places.
+    float high = step(2.5, uTiltK.w);
+    grass = mix(grass, vec3(grass.r * 0.55, grass.g * 0.84, grass.b * 0.95), high);
     // Bare red earth shows through where the grass is thin.
     vec3 dirt = mix(vec3(0.235, 0.105, 0.052), vec3(0.40, 0.205, 0.105), n2.r) * (0.88 + 0.24 * n3.b);
     float bare = smoothstep(0.60, 0.74, n1.g + (n3.r - 0.5) * 0.25);
-    c = mix(grass, dirt, bare * 0.75);
+    c = mix(grass, dirt, bare * mix(0.75, 0.45, high));
     vec3 straw = mix(vec3(0.21, 0.145, 0.060), vec3(0.38, 0.29, 0.13), n3.g) * (0.7 + 0.5 * n3.r);
     c = mix(c, straw, s.b * smoothstep(0.25, 0.55, n2.b + 0.2));
     float d = smoothstep(0.35, 0.65, s.r + (n3.g - 0.5) * 0.5);
@@ -193,6 +196,7 @@ void main() {
     c = mix(c, road, d);
     vec3 sand = mix(vec3(0.62, 0.47, 0.285), vec3(0.80, 0.655, 0.44), n2.g) * (0.92 + 0.13 * n3.r);
     sand *= 0.94 + 0.09 * sin((w.x * 0.6 + w.y * 2.6) * 1.5 + n1.r * 14.0);
+    sand = mix(sand, vec3(0.115, 0.095, 0.08) * (0.7 + 0.7 * n3.r), high);
     c = mix(c, sand, smoothstep(0.35, 0.65, s.g + (n3.b - 0.5) * 0.35));
     vec3 rock = mix(vec3(0.075, 0.072, 0.078), vec3(0.17, 0.155, 0.15), n2.r) * (0.7 + 0.6 * n3.g);
     c = mix(c, rock, clamp(vK.y + smoothstep(0.86, 0.68, n.y), 0.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, n.y) * 0.4));

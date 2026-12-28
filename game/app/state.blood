@@ -347,9 +347,9 @@ pub fn App.tune(a: App) -> u32 {
 }
 
 priv fn App.breathe(mut a: App, dt: f32) {
-    let raid = a.sim.world.map == 0
+    let raid = a.sim.world.outdoors()
     let s = a.sim.storm()
-    let shore = if raid { sim.sat(1.0 - sim.shore(a.sim.me.x, a.sim.me.z) / 40.0) } else { 0.0 }
+    let shore = if a.sim.world.map == sim.HIGH { 0.6 * sim.sat(1.0 - a.sim.world.bank(a.sim.me.x, a.sim.me.z) / 14.0) } else if raid { sim.sat(1.0 - a.sim.world.bank(a.sim.me.x, a.sim.me.z) / 40.0) } else { 0.0 }
     let inside = if a.sim.world.inside(a.sim.me.x, a.sim.me.z) >= 0 { 0.45f32 } else { 1.0 }
     let fight = false
     for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].mood == .Combat || a.sim.mobs[i].mood == .Charge { fight = true } }

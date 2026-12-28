@@ -104,26 +104,31 @@ export class Game {
     const v = (n, T) => this.buf(n, 1, T).view;
     const f = v('frame', Float32Array).subarray(0, 96);
     const home = f[59] > 0.5;
-    return { inst: v('inst', Float32Array), instCount: inst.n, dust: v('dust', Float32Array), dustCount: dust.n, lamps: v('lamps', Float32Array), lampCount: Math.min(lamps.n, 64), rays: v('rays', Float32Array).subarray(0, 256), frame: f, runs: v('runs', Uint32Array), runCount: runs.n, home, world: 200 + 50 * Math.round(f[59]) };
+    return { inst: v('inst', Float32Array), instCount: inst.n, dust: v('dust', Float32Array), dustCount: dust.n, lamps: v('lamps', Float32Array), lampCount: Math.min(lamps.n, 64), rays: v('rays', Float32Array).subarray(0, 256), frame: f, runs: v('runs', Uint32Array), runCount: runs.n, home, map: Math.round(f[83]), world: 200 + 50 * Math.round(f[83]) };
   }
 }
 
 /** Build every model and texture. `note(done, total)` may be async, which keeps the page alive. */
 export async function furnish(game, r, note = async () => {}) {
   const ids = [];
-  for (let i = 0; i < 86; i++) ids.push(i);
+  for (let i = 0; i < 89; i++) ids.push(i);
   for (let i = 100; i < 164; i++) ids.push(i); // one per item, with room for more: numbers without a model come back empty
   for (let i = 250; i < 256; i++) ids.push(i);
   for (let i = 200; i < 240; i++) ids.push(i);
   for (let i = 300; i < 305; i++) ids.push(i); // the test room
-  const total = ids.length + 2;
+  for (let i = 350; i < 376; i++) ids.push(i); // the highlands
+  const total = ids.length + 5;
   let done = 0;
   for (const id of ids) {
     const m = game.mesh(id);
-    if (m) r.addMesh(id, m.v, m.i, id === 201);
+    if (m) r.addMesh(id, m.v, m.i, id === 201 || id === 351);
     await note(++done, total);
   }
   r.noise = r.image(game.paint(1), 256, 256, true); await note(++done, total);
-  r.splat = r.image(game.paint(0), 512, 512, false); await note(++done, total);
+  r.lands = {}; r.maps = {}; // by map number
+  for (const [map, splat, chart] of [[0, 0, 2], [3, 3, 4]]) {
+    r.lands[map] = r.image(game.paint(splat), 512, 512, false); await note(++done, total);
+    r.maps[map] = r.image(game.paint(chart), 512, 512, false); await note(++done, total);
+  }
   r.bakeIcons(100, 64);
 }
