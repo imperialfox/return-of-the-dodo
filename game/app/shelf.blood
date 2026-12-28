@@ -90,7 +90,7 @@ pub fn App.tale(a: App) -> str {
     let won = a.sim.phase == .Won
     let worth: u32 = 0
     if won { for it in a.sim.pro.pack { worth += sim.sale_value(a.sim.defs, it) } }
-    else { for r in a.sim.pro.remains { for it in r.items { worth += sim.sale_value(a.sim.defs, it) } } }
+    else if !a.sim.on_loan() { for r in a.sim.pro.remains { for it in r.items { worth += sim.sale_value(a.sim.defs, it) } } }
     let used: Vec<Used> = []
     if a.shelf.seed == a.sim.seed { for u in a.shelf.used { used.push(Used { gun: u.gun.clone(), shots: u.shots, kills: u.kills }) } }
     std.json.encode(Tale {
