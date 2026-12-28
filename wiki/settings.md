@@ -45,9 +45,11 @@ Also only in its owner's copy: a "Trips and saves" button on the title screen an
 - **What it adds up to**: what gets you, where, and which gun does the work.
 
 ## Aim assist
-<!-- also: aiming help controller touch auto aim -->
+<!-- also: aiming help controller touch auto aim lock on nearest enemy target -->
 
 On a controller your aim slows and leans near an enemy you can see. On touch it is drawn a little towards them. Turn it down or off in Settings. The mouse never has it.
+
+Hold LT on a controller and the aim turns to the nearest enemy you can see, then stays with it. Point the right stick to say which side you mean. It lets go when you release LT, when the enemy falls or goes out of view, and when you point elsewhere. Press LT again to find the next one. It never finds anyone behind a wall, and it is off on trips with PvP on. Turn it off in Settings, then Controller.
 
 ## Playing with friends
 <!-- also: multiplayer co-op coop co op together friend online party team squad two players pvp friendly fire versus hurt each other -->

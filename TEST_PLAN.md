@@ -26,7 +26,7 @@
 | `tests/weather.cjs` mouse, touch | The forecast is the weather outside, and each kind looks and sounds different | 2026-12-28 | all pass |
 | `tests/feel.cjs` | The ring stays under the hand, a swipe does not swap guns, presses a little too soon are kept, a flick and click hits the spot | 2026-12-28 | all pass |
 | `tests/zoom.cjs` mouse, touch, pad | Zoom by drag, wheel, pinch, keys and controller; gentle limits; two thumbs do not set it off; kept after a reload; older settings still load | 2026-12-28 | all pass, not yet tried on a real trackpad or phone |
-| `tests/stick.cjs` | Aiming with a simulated stick that trembles, drifts and springs back; help lingers on an enemy without jumping; the sliders | 2026-12-28 | all pass, not yet tried on a real controller |
+| `tests/stick.cjs` | Aiming with a simulated stick that trembles, drifts and springs back; help lingers on an enemy without jumping; holding LT turns to a clerk in a quarter of a second, and not when turned off; the sliders | 2026-12-28 | all pass, not yet tried on a real controller |
 | `tests/pointer.cjs` | The pointer shows in menus and gives way to the reticle in a raid | 2026-12-28 | all pass |
 | `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |
 | `tests/design.cjs` | At 874 × 402 by touch: every control on every panel is thumb-sized and on the screen, panels close, the map does not stop the raid, the last page fits | 2026-12-28 | all pass |

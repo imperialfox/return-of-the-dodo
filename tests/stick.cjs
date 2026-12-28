@@ -56,6 +56,22 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
   const on = med(sweeps.map((q) => q[0])), step = Math.max(...sweeps.map((q) => q[1])), past = med(sweeps.map((q) => q[2]));
   check(on >= 16 && step < 2.5 && past > 10, 'sweeping across a clerk at 60 degrees a second: pictures within 3 degrees of it (12 with no help), biggest step, degrees past it at the end', [on, step, past, sweeps.map((q) => q[0])]);
   check(med(rough) < 4, 'a thumb 7 degrees off is brought to: degrees', [med(rough), rough]);
+  // Holding LT, thumb off the stick, facing 45 degrees away: the aim goes to the clerk and stays with it. Then the same with that turned off.
+  const seek = async (on) => {
+    await page.evaluate((on) => dodo.give(1, dodo.take(1).replace(/"seek":\w+/, `"seek":${on}`)), on); const res = [];
+    for (let k = 0; k < 4; k++) {
+      // A new clerk each time, let in on the open side of the room: they wander, and one behind a wall is rightly left alone.
+      const side = k % 2 ? -1 : 1; let c; do { await warp(0, 3); await g.step(2); await g.key('m'); await g.click(...await spot(3120)); await g.click(...await spot(3110)); await g.key('Escape'); c = (await read()).mobs[0]; } while (c.z < 2);
+      const l = 4 / Math.hypot(c.x, c.z - 3); await warp(c.x * (1 - l), 3 + (c.z - 3) * (1 - l)); await g.step(20); const t0 = await aimed();
+      await run(hold(50, () => at(t0.to - 45 * side, 0.9))); await run(hold(10, () => [0, 0, 0, 0]));
+      let step = 0, near = -1, last = null, err = 0; for (let i = 0; i < 100; i++) { const [f] = await run([[0, 0, 0, 0, 6]]), t = await aimed(); err = Math.abs(turn(f - t.to / DEG)) * DEG; if (near < 0 && err < 5) near = i; if (last !== null) step = Math.max(step, Math.abs(turn(f - last)) * DEG); last = f; }
+      await run(hold(20, () => [0, 0, 0, 0])); res.push([near < 0 ? null : +(near / 120).toFixed(2), +step.toFixed(1), +err.toFixed(1)]);
+    }
+    return res;
+  };
+  const found = await seek(true), alone = await seek(false); await page.evaluate(() => dodo.give(1, dodo.take(1).replace(/"seek":\w+/, '"seek":true')));
+  check(found.every(([t, s, e]) => t !== null && t > 0.05 && t < 0.4 && s < 6 && e < 6), 'holding LT turns to a clerk 45 degrees away: seconds, biggest step, degrees off after', found);
+  check(alone.every(([, , e]) => e > 20), 'and does not when that is turned off', alone);
   await g.shot(`${out}/stick_raid.jpg`);
 
   // 7. The sliders, by controller.
@@ -63,11 +79,11 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
     await g.key('Escape'); await press(1); if (await page.evaluate(() => dodo.state[0]) === 0) await press(9); const go = async (id) => { for (let k = 0; k < 40; k++) { const d = await page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data, c = {}; for (let i = 1; i < v.n; i += 5) c[d[i]] = [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return { f: d[0], c }; }); if (d.f === id) return true; const a = d.c[d.f] || [0, 0], b = d.c[id]; if (!b) return false; const dy = b[1] - a[1]; await press(Math.abs(dy) > 8 ? (dy > 0 ? 13 : 12) : b[0] > a[0] ? 15 : 14); } return false; };
     for (const id of [600, 601, 602, 603, 604, 605]) { if (await go(id)) { await press(0); const sc = await page.evaluate(() => dodo.state[0]); if (sc === 10) break; if (sc !== 9) await press(1); if (await page.evaluate(() => dodo.state[0]) === 0) await press(9); } }
     const was = await page.evaluate(() => JSON.parse(dodo.take(1))); await go(708); await press(0); const sc = await page.evaluate(() => dodo.state[0]);
-    const found = await go(1090); await press(14); await go(1091); await press(15); const now = await page.evaluate(() => JSON.parse(dodo.take(1)));
+    const got = await go(1090); await press(14); await go(1091); await press(15); await go(1093); await press(0); const now = await page.evaluate(() => JSON.parse(dodo.take(1)));
     await g.shot(`${out}/stick_panel.jpg`);
-    check(sc === 14 && found && now.stick < was.stick && now.zone > was.zone, 'aiming speed and dead zone can be set with the controller itself', [sc, found, was.stick, now.stick, was.zone, now.zone]);
+    check(sc === 14 && got && was.seek && !now.seek && now.stick < was.stick && now.zone > was.zone, 'aiming speed, dead zone and LT aiming can be set with the controller itself', [sc, got, was.stick, now.stick, was.zone, now.zone]);
     await page.evaluate(() => dodo.give(1, dodo.take(1).replace(/,"stick":[^}]*/, ''))); const old = await page.evaluate(() => JSON.parse(dodo.take(1)));
-    check(old.stick === 0.5 && old.keys.length === 28 && old.sfx === now.sfx, 'settings from before the sliders still load', [old.stick, old.zone, old.keys.length]);
+    check(old.seek && old.stick === 0.5 && old.keys.length === 28 && old.sfx === now.sfx, 'settings from before the sliders still load', [old.stick, old.zone, old.keys.length]);
   }
   check(!g.errors.length, 'no errors', g.errors.slice(0, 3));
   await g.browser.close(); process.exit(bad ? 1 : 0);
