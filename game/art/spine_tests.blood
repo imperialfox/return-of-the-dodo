@@ -1,0 +1,41 @@
+/// Backs that bend: nothing on them comes loose, and none of them stretch.
+namespace art
+
+priv fn gap(a: M, b: M) -> f32 { ((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)).sqrt() }
+
+test "a straight back leaves everything where it was" {
+    for long in [false, true] {
+        let b = Spine { tip: 0.0, side: 0.0, twist: 0.0, long }
+        for at in [-0.6f32, -0.2, 0.0, 0.3, 0.52] {
+            let p = ID.along(b, at)
+            assert((if long { p.z } else { p.y } - at).abs() < 0.001 && p.x.abs() < 0.001 && (p.cz - 1.0).abs() < 0.001)
+        }
+    }
+}
+
+test "a back bends without stretching, and the way it was asked to" {
+    for long in [false, true] {
+        for t in [-0.7f32, 0.2, 0.9] {
+            for q in [-0.6f32, 0.0, 0.5] {
+                let b = Spine { tip: t, side: q, twist: 0.3, long }
+                let far: f32 = 0.0
+                for j in 0..50u64 { far += gap(ID.along(b, j.to_f32() * 0.01), ID.along(b, (j + 1).to_f32() * 0.01)) }
+                assert((far - 0.5).abs() < 0.002)
+            }
+        }
+    }
+    // Bowing forward, a standing animal's head goes forward; arching, both ends of a long one go down.
+    let bow = Spine { tip: 0.6, side: 0.0, twist: 0.0, long: false }
+    assert(ID.along(bow, 0.5).z > 0.1)
+    let arch = Spine { tip: 0.6, side: 0.0, twist: 0.0, long: true }
+    assert(ID.along(arch, 0.5).y < -0.1 && ID.along(arch, -0.5).y < -0.1)
+}
+
+test "the shader is told the same bend" {
+    let b = Spine { tip: -0.431, side: 0.27, twist: 0.352, long: true }
+    let k = PLAIN.bent(b)
+    let high = (k.seed / 4096.0).floor()
+    assert(((high - 2048.0) / 1000.0 - b.tip).abs() < 0.0011)
+    assert(((k.seed - high * 4096.0 - 2048.0) / 1000.0 - b.twist).abs() < 0.0011)
+    assert(((0.0 - k.cut - 3.5) * 2.0 - b.side).abs() < 0.001 && k.cut < -2.5)
+}
