@@ -36,7 +36,7 @@
 | Locked rooms in a browser | `node tests/doors.cjs mouse`, `touch`, `pad` |
 | The Chief Bailiff in a browser | `node tests/chief.cjs mouse`, `touch`, `pad` |
 | Walking with the pockets, a search or the map open | `node tests/roam.cjs mouse`, `touch`, `pad` |
-| What a find is worth beside yours, matching rounds, the load, the nearest way out | `node tests/compare.cjs mouse`, `touch`, `pad` |
+| The card a mouse gets on any item, what a find is worth beside yours, matching rounds, the load, the nearest way out | `node tests/compare.cjs mouse`, `touch`, `pad` |
 | Keeping things, and holding a button before something dear goes | `node tests/keep.cjs mouse`, `touch`, `pad` |
 | Same again, still to find, change underfoot, the end of a trip | `node tests/again.cjs mouse`, `touch`, `pad` |
 | Flags and the compass | `node tests/marks.cjs mouse`, `touch`, `pad` (two players: `together.cjs`) |

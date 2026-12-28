@@ -1,4 +1,4 @@
-// What a find is worth beside what you have, which rounds go with a gun, the load turning amber, and the last steps to a way out.
+// What a thing is when the mouse rests on it, what a find is worth beside what you have, which rounds go with a gun, the load turning amber, and the last steps to a way out.
 // node tests/compare.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, hands, words } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
@@ -31,7 +31,8 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
     if (touch) await g.tap(x, y);
     else if (pad) { for (let k = 0; k < 60; k++) { const { focus, c } = await h.controls(); if (focus === id) break; const b = c[id], a = c[focus] || [0, 0, 0, 0], dx = b[0] + b[2] / 2 - a[0] - a[2] / 2, dy = b[1] + b[3] / 2 - a[1] - a[3] / 2; await h.press(Math.abs(dy) < 20 || k % 5 === 4 && Math.abs(dx) > 12 ? (dx > 0 ? 15 : 14) : dy > 0 ? 13 : 12, 1); } if ((await h.controls()).focus !== id) throw new Error(`could not steer to ${id}`); }
     else await page.mouse.move(x, y);
-    await step(4);
+    // The card waits for the mouse to rest.
+    await step(touch || pad ? 4 : 14);
   };
   /** Is there a glow behind this square, in the colour of its rounds? It is a soft shape of the same size. */
   const lit = async (id) => page.evaluate((q) => { const v = dodo.g.floats('ui', 6, 65536), d = v.data; for (let i = 0; i + 15 < v.n; i += 16) if (d[i + 12] !== 1 && d[i + 15] > 2 && Math.abs(d[i + 2] - q[2]) < 2 && Math.abs(d[i] + d[i + 2] / 2 - q[0] - q[2] / 2) < 2 && Math.abs(d[i + 1] + d[i + 3] / 2 - q[1] - q[3] / 2) < 2 && d[i + 7] > 0.4 && d[i + 7] < 0.7) return [4, 5, 6].map((c) => Math.round(d[i + c] * 255)); return null; }, (await h.controls()).c[id]);
@@ -47,6 +48,17 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   let on = await which([1, 2, 3, 4]); check(on.join() === '1', 'its rounds light up, the others do not', on);
   await point(PACK + 1); on = await which([0, 2, 3, 4]); check(on.join() === '0', 'and rounds light up their gun', on); await shot('rounds');
   t = await text(); check(!/your Ti-Kreol/.test(t), 'rounds are compared with nothing', t);
+
+  // What a mouse is told about anything it rests on.
+  if (!touch && !pad) {
+    await raid([[CARB, 1, 0.9], [HEAVY, 30], [BAND, 2], [24, 4], [45], [28, 50]], -20, 30); await bag();
+    for (const [i, name, want] of [[1, 'rounds', [/Heavy rounds x30/, /Goes through/, /Fits: Overseer, Long Sunday/, /Sells for/]], [2, 'a bandage', [/Medicine/, /Smells of sugar sacks/, /Heals/, /Stops bleeding/]], [3, 'black powder', [/Material for the workbench/, /Makes: Light rounds/]], [4, 'a key', [/Opens the .* once/]], [5, 'money', [/Money/]]]) {
+      await point(PACK + i); t = await text(); check(want.every((w) => w.test(t)), `resting on ${name} says what it is`, t); if (i === 3) await shot('card');
+    }
+    await point(1200); t = await text(); check(/Loaded/.test(t) && /Damage a shot/.test(t) && !/than/.test(t), 'the gun in the belt has its figures and nothing to be set against', t);
+    const q = (await h.controls()).c[PACK + 2]; await page.mouse.move(q[0] + 9, q[1] + 9); await step(1); await page.mouse.move(700, 400); await step(30); t = await text(); check(!/Sells for/.test(t), 'and it goes when the mouse does', t);
+    await page.mouse.move(q[0] + 9, q[1] + 9); await step(3); t = await text(); check(!/Heals/.test(t), 'crossing a square is not resting on it', t);
+  }
 
   // The load. A frame of weights: light, heavy, overloaded.
   const load = async () => (await say()).find((w) => /kg, /.test(w.s));
