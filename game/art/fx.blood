@@ -44,18 +44,20 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
         .Shot => {
             let mine = e.a < 10.0
             let id = if mine { e.a.to_u32() } else { e.a.to_u32() - 10 }
+            // A corn cob on the end swallows the flash.
+            let hush: f32 = if e.a - e.a.floor() > 0.25 { 0.35 } else { 1.0 }
             let heavy: f32 = if id == 3 { 1.7 } else if id == 5 { 1.5 } else if id == 4 { 1.15 } else { 0.85 }
             if mine { c.recoil = 1.0; c.shake = sim.maxf(c.shake, 0.24 * heavy); c.squash = 0.6 }
             if !in_view(s, e.x, e.z) { return }
             let (dx, dz) = (e.b.sin(), e.b.cos())
             let q = Bit { x: e.x + dx * 0.42, y: y + 0.72, z: e.z + dz * 0.42, ..BIT }
-            c.spawn(Bit { kind: .Flash, life: 0.075, size: 0.76 * heavy, r: 6.0, g: 3.7, b: 1.3, spin: c.rng.range(0.0, 6.0), ..q })
-            c.spawn(Bit { kind: .Glow, life: 0.09, size: 1.15 * heavy, r: 2.2, g: 1.2, b: 0.4, a: 0.7, ..q })
+            c.spawn(Bit { kind: .Flash, life: 0.075, size: 0.76 * heavy * hush, r: 6.0, g: 3.7, b: 1.3, spin: c.rng.range(0.0, 6.0), ..q })
+            c.spawn(Bit { kind: .Glow, life: 0.09, size: 1.15 * heavy * hush, r: 2.2, g: 1.2, b: 0.4, a: 0.7, ..q })
             c.spawn(Bit { kind: .Streak, life: 0.07, size: 0.15 * heavy, vx: dx * 26.0, vz: dz * 26.0, r: 3.0, g: 1.9, b: 0.7, ..q })
             for _i in 0..3u32 { let j = c.rng.range(-0.3, 0.3); c.spawn(Bit { life: c.rng.range(0.35, 0.8), size: 0.16 * heavy, grow: 0.7, vx: (e.b + j).sin() * 1.6, vz: (e.b + j).cos() * 1.6, vy: 0.5, r: 0.8, g: 0.78, b: 0.74, a: 0.34, drag: 2.5, ..q }) }
             // The spent case.
             if mine { c.spawn(Bit { kind: .Chip, life: 0.7, size: 0.045, vx: 0.0 - dz * 1.8, vz: dx * 1.8, vy: 2.4, r: 0.9, g: 0.62, b: 0.2, fall: 9.0, spin: 3.0, ..q }) }
-            c.light(q.x, y + 1.0, q.z, 9.0, 5.6, 2.4, 6.5)
+            c.light(q.x, y + 1.0, q.z, 9.0 * hush, 5.6 * hush, 2.4 * hush, 6.5)
         }
         .Impact => if in_view(s, e.x, e.z) {
             let soil = Bit { x: e.x, y: y + 0.6, z: e.z, ..BIT }

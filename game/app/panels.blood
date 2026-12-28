@@ -123,6 +123,11 @@ priv fn App.slot(mut a: App, area: sim.Area, i: u64, b: Box, ghost: u32) {
 /// Stack size, condition and rounds loaded.
 priv fn App.tags(mut a: App, it: sim.Item, b: Box) {
     let n = it.n
+    // One pip for each part on a gun.
+    if it.fit != 0 {
+        let y = b.y + 5.0
+        for k in 0..3u32 { if it.part(k) != 0 { a.ui.fill(rect(b.x + 5.0, y, 6.0, 6.0), 0x07100f, 0.9, 3.0); a.ui.fill(rect(b.x + 6.0, y + 1.0, 4.0, 4.0), LEAF, 1.0, 2.0); y += 8.0 } }
+    }
     let size = sim.clampf(b.h * 0.27, 12.0, 17.0)
     if n > 1 {
         a.ui.text(HEAD, size, b.x + b.w - 4.0, b.y + b.h - size * 0.62 + 1.0, "$n", 0x07100f, 0.9, .Right)
@@ -138,6 +143,8 @@ priv fn App.tags(mut a: App, it: sim.Item, b: Box) {
 priv fn App.use_or_split(mut a: App, area: sim.Area, i: u64) {
     let it = a.sim.at(area, i)
     if a.sim.defs[it.id.to_u64()].kind == .Med && area == .Pack && a.sim.phase == .Raid { a.sim.use_med(it.id); a.close() }
+    else if sim.is_fit(it.id) { let _ = a.sim.fit_on(area, i) }
+    else if it.fit != 0 { for k in 0..3u32 { if it.part(k) != 0 { let _ = a.sim.unmount(area, i, k); return } } }
     else if it.n > 1 { let _ = a.sim.split(area, i) }
 }
 
@@ -190,7 +197,7 @@ priv fn App.detail(mut a: App, b: Box) {
     a.ui.frame(b, 0x0b1716, 0.9, 10.0, CREAM, 0.10, 1.2)
     let it = if a.sel.on { a.sim.at(a.sel.area, a.sel.i) } else { sim.EMPTY }
     if it.id == 0 {
-        let s = if a.ui.dev == .Pad { "A moves, X uses or splits, Y does the obvious thing, B closes." } else if a.ui.dev == .Touch { "Tap to choose, tap again to send it across, or drag." } else { "Click to choose, click again or right-click to send it across, or drag." }
+        let s = if a.ui.dev == .Pad { "A moves, X uses, fits or splits, Y does the obvious thing, B closes." } else if a.ui.dev == .Touch { "Tap to choose, tap again to send it across, or drag." } else { "Click to choose, click again or right-click to send it across, or drag." }
         a.ui.text(BODY, 15.0, b.x + 16.0, b.y + b.h * 0.5, s, DIM, 1.0, .Left)
         return
     }
@@ -203,7 +210,7 @@ priv fn App.detail(mut a: App, b: Box) {
     let stats = a.stats_of(it)
     a.ui.text(BODY, if small { 13.0 } else { 15.0 }, x, b.y + (if small { 32.0 } else { 44.0 }), stats, CREAM, 0.95, .Left)
     let why = a.wanted(it.id)
-    a.ui.text(BODY, if small { 12.5 } else { 14.5 }, x, b.y + (if small { 48.0 } else { 66.0 }), if why.len() > 0 { why } else { a.sim.defs[i].note }, if why.len() > 0 { LEAF } else { DIM }, 1.0, .Left)
+    a.ui.text(BODY, if small { 12.5 } else { 14.5 }, x, b.y + (if small { 48.0 } else { 66.0 }), if why.len() > 0 { why } else if it.fit != 0 && a.ui.dev == .Pad { "X takes a part off." } else if kind == .Fit && a.ui.dev == .Pad { "X fits it to the gun in your belt." } else { a.sim.defs[i].note }, if why.len() > 0 { LEAF } else { DIM }, 1.0, .Left)
 
     // Actions, right to left.
     let bw: f32 = if small { 82.0 } else { 104.0 }
@@ -218,18 +225,35 @@ priv fn App.detail(mut a: App, b: Box) {
     bx -= bw + 8.0
     if raid && area == .Pack && kind == .Med { if a.ui.button(31, rect(bx, by, bw, bh), "Use", LEAF, true) { a.sim.use_med(it.id); a.close(); return }; bx -= bw + 8.0 }
     if raid && area != .Cache { if a.ui.button(32, rect(bx, by, bw, bh), "Drop", INK2, true) { let _ = a.sim.drop(area, at); return }; bx -= bw + 8.0 }
+    if kind == .Fit { if a.ui.button(34, rect(bx, by, bw, bh), "Fit", LEAF, true) { let _ = a.sim.fit_on(area, at); return } }
     if it.n > 1 && area != .Cache { if a.ui.button(33, rect(bx, by, bw, bh), "Split", INK2, true) { let _ = a.sim.split(area, at) } }
+    if kind == .Gun {
+        // Its three places. Tap a full one to take the part off, an empty one to fill it.
+        let q: f32 = if small { 40.0 } else { 58.0 }
+        let left = bx + bw - 3.0 * (q + 6.0) + 6.0
+        for k in 0..3u32 {
+            let r = rect(left + k.to_f32() * (q + 6.0), b.y + b.h * 0.5 - q * 0.5, q, q)
+            let part = it.part(k)
+            // Walking a controller down here would choose other squares on the way, so there X does it from the gun itself.
+            let t = if a.ui.dev == .Pad { Hit { hot: false, click: false, alt: false, held: false } } else { a.ui.spot(35 + k, r) }
+            a.ui.frame(r, INK2, if part != 0 { 1.0 } else { 0.55 }, 8.0, if t.hot { 0xffffff } else if part != 0 { LEAF } else { CREAM }, if t.hot { 0.95 } else { 0.3 }, 1.4)
+            a.ui.item(r.shrink(q * 0.06), if part != 0 { part } else { sim.K_COB + k * 2 }, if part != 0 { 1.0 } else { 0.14 })
+            if t.click { let _ = if part != 0 { a.sim.unmount(area, at, k) } else { a.sim.fit_from_bag(area, at, k) } }
+        }
+    }
 }
 
 priv fn App.stats_of(a: App, it: sim.Item) -> str {
     let i = it.id.to_u64()
     let d = a.sim.defs[i].a
-    let kg = tenth(a.sim.defs[i].weight * it.n.to_f32())
+    let heavy = a.sim.defs[i].weight * it.n.to_f32()
+    if it.fit != 0 { for k in 0..3u32 { heavy += a.sim.defs[it.part(k).to_u64()].weight } }
+    let kg = tenth(heavy)
     let worth = sim.sale_value(a.sim.defs, it)
     let pct = (it.cond * 100.0).to_u32()
     match a.sim.defs[i].kind {
         .Gun => {
-            let g = sim.gun_of(it.id)
+            let g = sim.fitted(it)
             let dmg = g.dmg.to_u32()
             let shots = if g.pellets > 1 { "${g.pellets} x $dmg" } else { "$dmg" }
             "$shots damage, ${g.mag} rounds, range ${g.range.to_u32()} m, ${pct}% sound, $kg kg"
@@ -239,6 +263,7 @@ priv fn App.stats_of(a: App, it: sim.Item) -> str {
         .Med => "Heals $d, $kg kg, sells for $worth"
         .Ammo => "Goes through class ${a.sim.defs[i].b} armour, $kg kg"
         .Pot => "${POT_BLURBS[d.to_u64()]}, $kg kg, sells for $worth"
+        .Fit => "${FIT_BLURBS[(it.id - sim.K_COB).to_u64()]}, $kg kg, sells for $worth"
         .Cash => "Tap to pocket"
         .Quest => "Evidence, $kg kg"
         _ => "$kg kg, sells for $worth"
@@ -260,6 +285,7 @@ priv fn App.wanted(a: App, id: u32) -> str {
 }
 
 priv const POT_BLURBS: [str; 3] = ["Goes off after a second and a half, 4 m round", "Blinds everyone in a 3 m cloud for 7 seconds", "Burns a 2 m patch for 6 seconds"]
+priv const FIT_BLURBS: [str; 6] = ["Muzzle: 60% quieter, shorter range", "Muzzle: 40% less kick, louder", "Sight: twice as steady aimed, slower to raise", "Sight: a third tighter from the hip", "Magazine: half as many rounds again, slower reload", "Magazine: reloads 30% faster"]
 priv const UP_NAMES: [str; 4] = ["workbench", "stash", "gizzard", "nest"]
 
 priv fn App.bag_panel(mut a: App) {
