@@ -26,6 +26,7 @@
 | `tests/foe.cjs` | A clerk who loses the dodo throws a tin after them, seen in the page | 2026-12-28 | pass |
 | `tests/monkey.cjs mouse`, `touch`, `pad` | Random input, watching for traps, broken numbers and saves that will not load. Takes a seed and a number of rounds | 2026-12-28 | all pass |
 | `tests/pace.cjs` | The quality ladder on made-up screens of 30, 60, 120 and 144 Hz: steps down when late, gives the picture back when 120 is out of reach | 2026-12-28 | all pass |
+| `tests/gauge.cjs` | Measuring play: what is saved, its cost, one write at a time, and that no database, a failing one or a broken gauge leaves the game running | 2026-12-28 | all pass |
 | `tests/speed.cjs` | Logic time and memory growth | 2026-12-28 | see PERFORMANCE_REPORT.md |
 
 The browser tests use a fixed island seed; set `SEED` to try another. Set `RATE=120` to draw as often as a fast screen does: at 60 nearly every picture has a tick before it, which hides faults that show between ticks. They step time by hand and move the dodo between places instead of walking. They run in Chromium with software graphics.
