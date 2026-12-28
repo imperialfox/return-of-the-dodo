@@ -36,7 +36,7 @@ Measured 2026-12-28 on an Apple M1 Pro in the Claude desktop app's browser (Chro
 Measured 2026-12-28 in the test room, old and new builds taking turns in the same software-drawn browser: 384.7 to 390.4 ms a picture (1.5 %), 0.14 to 0.15 ms of logic, 64 to 78 draw calls, 199,000 to 216,000 triangles. It covers about as many pixels as before and uses the same shader. Not yet measured on the Mac.
 
 ## Risks
-- **The iPhone's graphics time is unknown.** Shadows, multisampling and dense grass are the likely costs. The quality ladder should absorb a miss and give the picture back afterwards, but its thresholds have only been reasoned about.
+- **The iPhone runs under 60.** The first record from a real one (2026-12-28, in the Claude app) shows 46 to 51 pictures a second in a raid at half the pixels, with 0.5 to 1.5 ms of our own work. What holds it back is not known yet.
 - Heat over a long session is unknown.
 
 ## Measured while playing
@@ -46,6 +46,10 @@ Since version 2 a record also says whether the player kept control, in `odd` (up
 
 - Only the page's owner can write there or read it, so friends are never recorded. Without a database, as on localhost or in another copy, it does nothing.
 - Counting costs about a tenth of a microsecond a picture in the test browser.
+
+First records from Safari on the Mac (2026-12-28, window 1512 x 852): 39 pictures a second in a raid at full sharpness, 57 at half the pixels. The ladder had wrongly decided in the first seconds that softening did not help, and never looked again; it now does. The Claude app on the same Mac holds 60 at full sharpness. Quality steps run from 0 to 7 since then, and from 0 to 5 in older records; the old steps 0 to 5 are 0, 2, 4, 5, 6 and 7 now.
+
+The practice drawing while loading adds about 1.3 s in a browser that draws in software. It has not been timed on a graphics card.
 
 ## If it is slow
 Set Picture quality to Low. For work on it, on the evidence of the Mac: draw fewer pixels first, then use 2 samples instead of 4 (0.3 to 0.5 ms). Grass, the shadow map and ambient occlusion each cost little there.
