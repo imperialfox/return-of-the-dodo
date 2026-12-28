@@ -32,11 +32,13 @@ const thing = ([id, n = 1] = [0, 0]) => ({ id, n, cond: 1, load: 0, round: 0, fi
   s.pro.stash = s.pro.stash.map((_, i) => thing([[TIN, 3]][i])); s.pro.pack = s.pro.pack.map(() => thing()); await give(s); await enter();
   await board(); check(!/Pest control/.test(await text()), 'the errands come first'); await whole('errands'); await small(); await whole('small jobs'); await shot('board');
   let t = await text(); check(/Pest control/.test(t) && /Another leak/.test(t) && /3\/5/.test(t) && /Magpie/.test(t), 'three papers, and tin counted as it is owned', t); await shut();
-  if (how === 'mouse') { // every paper there is, three at a time: nothing may run out of its own
+  if (!pad) { // every paper there is, three at a time: nothing may run out of its own. By touch, with an iPhone's margins too
+    const margins = (m) => page.evaluate((x) => { document.querySelector('#safe').style.padding = x; window.dispatchEvent(new Event('resize')); }, m);
+    if (touch) await margins('0 59px 21px 59px');
     for (let r = 1; r <= 24; r += 3) {
       const q = await save(); q.pro.chores = [r, r + 1, r + 2].map((row) => ({ row, n: 0 })); await give(q); await enter(); await board(); await small(); await shot(`all${r}`); await shut();
     }
-    await give(s); await enter();
+    if (touch) await margins(''); await give(s); await enter();
   }
 
   // Out on the island: the list says what there is to do, and the trip finishes one.
