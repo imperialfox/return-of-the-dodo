@@ -127,6 +127,7 @@ pub fn Sim.mobs_tick(mut s: Sim, dt: f32) {
         }
         s.mind(i, dt)
         s.perceive(i, dt)
+        if s.horde.len() > 0 { s.goad(i) }
         s.decide(i, dt)
         if !s.any_live() { return }
     }
@@ -222,15 +223,17 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
             }
             if s.mobs[i].t > 13.0 { s.give_up(i) }
         }
-        .Combat => if s.mobs[i].kind == CHIEF { s.chief(i, dt) } else if s.mobs[i].kind == BOAR { s.boar(i, dt) } else if s.mobs[i].kind == TRACKER { s.tracker(i, dt) } else if s.mobs[i].kind == CARTOGRAPHER { s.cartographer(i, dt) } else { s.gunner(i, dt) },
+        .Combat => if s.mobs[i].kind == CHIEF { s.chief(i, dt) } else if s.mobs[i].kind == BOAR { s.boar(i, dt) } else if s.mobs[i].kind == TRACKER { s.tracker(i, dt) } else if s.mobs[i].kind == CARTOGRAPHER { s.cartographer(i, dt) } else if s.mobs[i].kind == TEMP { s.temp(i, dt) } else { s.gunner(i, dt) },
         .Windup => {
             s.halt(i, dt)
             s.face(i, s.me.x, s.me.z, if s.mobs[i].kind == TRACKER { 9.0 } else { 3.0 }, dt)
+            if s.mobs[i].kind == TEMP && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.4; return }
             if s.mobs[i].kind == TRACKER && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.9; return }
             // A hard enough knock and he loses count of his flags.
             if s.mobs[i].kind == CARTOGRAPHER && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.8; s.foe_pot = maxf(s.foe_pot, 3.5); return }
             if s.mobs[i].t >= s.mobs[i].warning() {
                 if s.mobs[i].kind == CARTOGRAPHER { s.shell(i); return }
+                if s.mobs[i].kind == TEMP { s.clout(i); return }
                 if s.mobs[i].stamping() { s.stamp(i); return }
                 s.turn_mood(i, .Charge)
                 s.mobs[i].load = 0
@@ -552,10 +555,11 @@ pub fn Sim.hit_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, 
     // A dazed boar shows its soft side.
     let ac = if s.mobs[i].mood == .Dazed { 0u32 } else { b.armour }
     let d = dmg * soak(ac, pen) * (if crit { 1.75 } else { 1.0 })
+    if s.sure() { d = if is_boss(s.mobs[i].kind) { d * 2.5 } else { maxf(d, s.mobs[i].hp) } }
     let was = s.mobs[i].hp
     s.mobs[i].hp -= d
     s.mobs[i].flash = 1.0
-    if d > b.hp * 0.16 || crit { s.mobs[i].flinch = 0.32; s.mobs[i].aim *= 0.35; if !is_boss(s.mobs[i].kind) { s.mobs[i].burst = 0 } }
+    if d > (if s.horde.len() > 0 { s.full_hp(s.mobs[i].kind) } else { b.hp }) * 0.16 || crit { s.mobs[i].flinch = 0.32; s.mobs[i].aim *= 0.35; if !is_boss(s.mobs[i].kind) { s.mobs[i].burst = 0 } }
     let q = s.world.slide(p2(s.mobs[i].x, s.mobs[i].z), dx * minf(d * 0.006, 0.3), dz * minf(d * 0.006, 0.3), 0.35)
     s.mobs[i].x = q.x
     s.mobs[i].z = q.z
@@ -589,6 +593,8 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
     let x = s.mobs[i].x
     let z = s.mobs[i].z
     s.emit(.Kill, x, z, kind.to_f32(), 0.0)
+    // Nobody has time to go through pockets in the mill.
+    if s.horde.len() > 0 { s.horde_fell(i, kind); return }
     let b = bag(8)
     let n: u64 = 0
     let gun = breed(kind).gun
@@ -609,6 +615,7 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
         n += 1
     }
     if kind == BOAR { b[n] = item(CASH, 40 + s.rng.pick(60).to_u32()); n += 1; if s.rng.chance(0.4) { b[n] = s.worn_item(V_TIN); n += 1 } }
+    if kind == TEMP { b[n] = item(CASH, 3 + s.rng.pick(9).to_u32()); n += 1 }
     if kind == TRACKER { b[n] = item(CASH, 18 + s.rng.pick(30).to_u32()); n += 1; if s.rng.chance(0.35) { b[n] = item(M_POULT, 1); n += 1 } }
     if kind == CHIEF { b[n] = item(D_PAY, 1); b[n + 1] = item(CASH, 180 + s.rng.pick(120).to_u32()); b[n + 2] = item(T_DUCAT, 2); b[n + 3] = s.worn_item(V_PLATE); b[n + 4] = item(M_RUM, 2); n += 5 }
     if kind == CARTOGRAPHER { b[n] = item(D_MAPS, 1); b[n + 1] = item(CASH, 160 + s.rng.pick(120).to_u32()); b[n + 2] = s.worn_item(G_BOLT).with_part(FIT_SIGHT, K_GLASS); b[n + 3] = item(A_HEAVY_AP, 10 + s.rng.pick(10).to_u32()); n += 4 }
@@ -641,7 +648,7 @@ pub fn kin(a: u32, b: u32) -> bool { a == b || tusked(a) && tusked(b) || (a != M
 /// Badly hurt with nobody beside it, most of the staff would rather not. Bailiffs and the Factor always stay.
 priv fn Sim.loses_nerve(mut s: Sim, i: u64) -> bool {
     let kind = s.mobs[i].kind
-    if tusked(kind) || is_boss(kind) { return false }
+    if tusked(kind) || is_boss(kind) || s.horde.len() > 0 { return false }
     for k in 0..s.mobs.len() {
         if k != i && s.mobs[k].mood == .Combat && kin(kind, s.mobs[k].kind) && dist(s.mobs[i].x, s.mobs[i].z, s.mobs[k].x, s.mobs[k].z) < 9.0 { return false }
     }

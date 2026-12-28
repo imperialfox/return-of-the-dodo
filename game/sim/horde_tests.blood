@@ -1,0 +1,264 @@
+/// Horde mode: the shifts, the shop, the engine, the eggs, and the way it ends.
+namespace sim
+
+priv fn night(goal: u32) -> Sim { Sim.night_shift(7, goal, 1) }
+priv fn pass(mut s: Sim, ticks: u64) { let w = idle_intent(); for _i in 0..ticks { s.tick(w) } }
+
+/// Stand in front of the station of this kind and press the button.
+priv fn use(mut s: Sim, kind: u32) {
+    for i in 0..s.world.stations.len() { if s.world.stations[i].kind == kind { s.me.x = s.world.stations[i].x; s.me.z = s.world.stations[i].z } }
+    let w = idle_intent()
+    s.tick(w)
+    w.act = true
+    s.tick(w)
+}
+
+/// Send everyone who is up home.
+priv fn clear(mut s: Sim) { for i in 0..s.mobs.len() { if s.mobs[i].mood != .Dead { s.hit_mob(i, 9999.0, 4, false, 0.0, 1.0) } } }
+
+test "nobody is ever shut in, and everything for sale can be stood in front of" {
+    let w = mill()
+    for q in w.stations { assert !w.blocked(q.x, q.z, 0.36) }
+    for p in w.posts { assert !w.blocked(p.x, p.z, 0.36) }
+    for p in w.starts { assert !w.blocked(p.x, p.z, 0.5) }
+    let s = night(0)
+    // Shut, the three rooms are apart. Open, every drain and every station is a walk away.
+    let at = p2(s.me.x, s.me.z)
+    for p in s.world.posts { assert (s.nav.route(s.world, at, p2(p.x, p.z)).len() > 0) == (p.mix == 0) }
+    for i in 0..3u64 { s.open_door(i) }
+    for p in s.world.posts { assert s.nav.route(s.world, at, p2(p.x, p.z)).len() > 0 }
+    for q in s.world.stations { assert s.nav.route(s.world, at, p2(q.x, q.z)).len() > 0 }
+}
+
+test "the staff come up only where the player could go" {
+    let s = night(0)
+    assert s.mill_open(0) && !s.mill_open(1) && !s.mill_open(2)
+    s.open_door(0)
+    assert s.mill_open(1) && !s.mill_open(2)
+    s.open_door(1)
+    assert s.mill_open(2)
+    let t = night(0)
+    t.open_door(2)
+    assert t.mill_open(2) && !t.mill_open(1)
+}
+
+test "a shift begins, is worked, and is followed by a larger one" {
+    let s = night(0)
+    pass(mut s, 60 * 7)
+    assert s.horde[0].round == 1 && s.living() > 0
+    s.me.hp = 1000000.0
+    for _i in 0..4000u64 { s.tick(idle_intent()); if s.ticks % 30 == 0 { clear(mut s) }; if s.horde[0].rest > 0.0 { break } }
+    assert s.tally.kills == shift_size(1)
+    assert s.pro.cash == shift_size(1) * 50
+    assert s.caches.len() == 0
+    pass(mut s, 60 * 12)
+    assert s.horde[0].round == 2 && shift_size(2) > shift_size(1)
+    for r in 1..60u32 { assert shift_size(r) > 4 && shift_size(r) <= 80 && toughness(TEMP, r + 1) > toughness(TEMP, r) }
+}
+
+test "left alone, the night shift gets its dodo" {
+    let s = night(0)
+    for _i in 0..60 * 120u64 { s.tick(idle_intent()); if s.phase != .Raid { break } }
+    assert s.phase == .Lost && s.me.dead && s.tally.cause.len() > 0
+    // None of it is anybody's belongings.
+    assert s.pro.remains.len() == 0 && s.pro.deaths == 0
+}
+
+test "a set shift ends it, and endless does not" {
+    for goal in [0u32, 3] {
+        let s = night(goal)
+        for _i in 0..60 * 400u64 { s.me.hp = 100.0; s.tick(idle_intent()); if s.ticks % 20 == 0 { clear(mut s) }; if s.phase != .Raid || s.horde[0].round > 4 { break } }
+        if goal == 3 { assert s.phase == .Won && s.horde[0].round == 3 } else { assert s.phase == .Raid && s.horde[0].round == 5 }
+    }
+}
+
+test "rupees open gates, and too few do not" {
+    let s = night(0)
+    s.pro.cash = 499
+    s.me.x = -3.2
+    s.me.z = 7.0
+    let w = idle_intent()
+    s.tick(w)
+    assert s.focus == .Door
+    w.act = true
+    s.tick(w)
+    assert !s.is_open(0) && s.pro.cash == 499
+    s.pro.cash = 700
+    s.tick(w)
+    assert s.is_open(0) && s.pro.cash == 200 && s.focus != .Door
+}
+
+test "guns come off the wall, and their rounds cost less" {
+    let s = night(0)
+    s.pro.cash = 5000
+    use(mut s, S_RACK)
+    assert s.pro.worn[1].id == G_SHOT && s.pro.worn[0].id == G_PISTOL && s.me.slot == 1 && s.pro.cash == 4500
+    assert bag_count(s.pro.pack, A_SHELL) == RACKS[0].spare
+    // Full already: nothing is taken for nothing.
+    use(mut s, S_RACK)
+    assert s.pro.cash == 4500
+    let _ = bag_take(mut s.pro.pack, A_SHELL, 30)
+    use(mut s, S_RACK)
+    assert s.pro.cash < 4500 && s.pro.cash > 4000 && bag_count(s.pro.pack, A_SHELL) == RACKS[0].spare
+    // A third gun takes the place of the one in hand.
+    use(mut s, S_RACK + 1)
+    assert s.pro.worn[1].id == G_SMG && s.pro.worn[0].id == G_PISTOL
+}
+
+test "tea wants the engine, and does what it says" {
+    let s = night(0)
+    s.pro.cash = 20000
+    let full = s.max_hp()
+    use(mut s, S_TEA + TEA_HEALTH)
+    assert !s.tea(TEA_HEALTH) && s.pro.cash == 20000
+    use(mut s, S_ENGINE)
+    assert s.lit() && s.pro.cash == 20000
+    use(mut s, S_TEA + TEA_HEALTH)
+    assert s.tea(TEA_HEALTH) && s.max_hp() == full + 60.0
+    let slow = s.reload_time(s.held())
+    use(mut s, S_TEA + TEA_RELOAD)
+    assert s.reload_time(s.held()) < slow * 0.6
+    use(mut s, S_TEA + TEA_SECOND)
+    s.harm(9999.0, "Testing", 0.0, 1.0, true)
+    assert s.phase == .Raid && s.me.hp > 0.0 && !s.tea(TEA_SECOND)
+    s.harm(9999.0, "Testing", 0.0, 1.0, true)
+    assert s.phase == .Lost
+}
+
+test "the pot of second cups runs out, and each costs more" {
+    let s = night(0)
+    s.pro.cash = 20000
+    s.horde[0].power = true
+    let was: u32 = 0
+    for k in 0..4u32 {
+        let before = s.pro.cash
+        use(mut s, S_TEA + TEA_SECOND)
+        let paid = before - s.pro.cash
+        if k < 3 { assert paid > was; was = paid; let _ = s.second_cup() } else { assert paid == 0 && !s.tea(TEA_SECOND) }
+    }
+}
+
+test "the bench fits three parts and then stops" {
+    let s = night(0)
+    s.pro.cash = 20000
+    s.horde[0].power = true
+    for _i in 0..5u64 { use(mut s, S_BENCH) }
+    let it = s.pro.worn[0]
+    assert it.part(0) != 0 && it.part(1) != 0 && it.part(2) != 0 && good_fit(it) && s.pro.cash == 20000 - 900 * 3
+}
+
+test "eggs: one hit, full pockets, and Officially Extinct" {
+    let s = night(0)
+    s.horde[0].round = 8
+    s.horde[0].rest = 0.0
+    s.horde[0].left = 1
+    s.horde[0].due = 999.0
+    s.add_mob(TEMP, -18.0, 0.0, 0.0, 0.0, 2.0, 0)
+    s.add_mob(CHIEF, -18.0, 3.0, 0.0, 0.0, 2.0, 0)
+    s.add_mob(TEMP, -18.0, -1.5, 0.0, 0.0, 2.0, 0)
+    s.lay(E_SURE, s.me.x, s.me.z)
+    s.tick(idle_intent())
+    assert s.sure() && s.horde[0].eggs.len() == 0
+    s.hit_mob(0, 1.0, 1, false, 0.0, 1.0)
+    s.hit_mob(1, 1.0, 1, false, 0.0, 1.0)
+    assert s.mobs[0].mood == .Dead && s.mobs[1].mood != .Dead
+    let _ = bag_take(mut s.pro.pack, A_LIGHT, 80)
+    s.pro.worn[0].load = 0
+    s.lay(E_FULL, s.me.x, s.me.z)
+    s.tick(idle_intent())
+    assert s.pro.worn[0].load == 9 && bag_count(s.pro.pack, A_LIGHT) == 90 && bag_count(s.pro.pack, B_POWDER) == 3
+    let cash = s.pro.cash
+    let chief = s.mobs[1].hp
+    s.lay(E_EXTINCT, s.me.x, s.me.z)
+    s.tick(idle_intent())
+    assert s.mobs[2].mood == .Dead && s.mobs[1].mood != .Dead && s.mobs[1].hp < chief && s.horde[0].stamp > 2.0 && s.pro.cash == cash + 250
+}
+
+test "an egg left lying is lost" {
+    let s = night(0)
+    s.horde[0].rest = 999.0
+    s.lay(E_SURE, s.me.x + 5.0, s.me.z)
+    pass(mut s, (EGG_LIFE * 60.0).to_u64() + 5)
+    assert s.horde[0].eggs.len() == 0 && !s.sure()
+}
+
+test "bodies are cleared away and nothing grows for ever" {
+    let s = night(0)
+    for _i in 0..60 * 600u64 { s.me.hp = 100.0; s.tick(idle_intent()); s.events.clear(); s.notes.clear(); if s.ticks % 200 == 0 { clear(mut s) } }
+    assert s.horde[0].round > 9 && s.mobs.len() < 120 && s.tally.kills > 250
+}
+
+test "a night can be played back from a still" {
+    let s = night(0)
+    s.open_door(0)
+    s.pro.cash = 900
+    s.lay(E_SURE, -4.0, 4.0)
+    pass(mut s, 60 * 14)
+    let .Some(q) = from_still(s.still_text()) else { assert false; return }
+    let w = idle_intent()
+    w.mx = 0.7
+    w.fire = true
+    for i in 0..900u64 { w.fire = i % 20 < 10; w.ax = (i.to_f32() * 0.05).sin() * 20.0; s.tick(w); q.tick(w) }
+    assert s.still_text() == q.still_text()
+    // The mill without its shifts, or the shifts without the mill, is nobody's recording.
+    assert from_still(s.still_text().replace("\"map\":4,", "\"map\":2,")) is .None
+}
+
+/// A dodo of middling skill: backs away round the crusher, shoots what is nearest, spends when it can.
+priv fn middling(seed: u64, secs: u64) -> Sim {
+    let s = Sim.night_shift(seed, 0, 1)
+    let w = idle_intent()
+    let turn: f32 = 1.0
+    for n in 0..secs * 60 {
+        if s.phase != .Raid { break }
+        let best: f32 = 99.0
+        let who: i64 = -1
+        for i in 0..s.mobs.len() {
+            if s.mobs[i].mood == .Dead || !s.world.sees(s.me.x, s.me.z, s.mobs[i].x, s.mobs[i].z) { continue }
+            let d = dist(s.me.x, s.me.z, s.mobs[i].x, s.mobs[i].z)
+            if d < best { best = d; who = i.to_i64() }
+        }
+        // Round the crusher, the way that leads away from them.
+        let a = yaw_of(s.me.x + 12.0, s.me.z + 3.4)
+        let r = dist(s.me.x, s.me.z, -12.0, -3.4)
+        if who >= 0 && n % 40 == 0 { let m = who.to_u64(); turn = if wrap_pi(yaw_of(s.mobs[m].x + 12.0, s.mobs[m].z + 3.4) - a) > 0.0 { -1.0 } else { 1.0 } }
+        let to = a + turn * 0.5
+        let go = yaw_of(-12.0 + to.sin() * 5.6 - s.me.x, -3.4 + to.cos() * 5.6 - s.me.z)
+        let run = best < 7.0 || r > 8.0
+        w.mx = if run { go.sin() } else { 0.0 }
+        w.mz = if run { go.cos() } else { 0.0 }
+        w.act = false
+        w.reload = who < 0
+        w.fire = false
+        if who >= 0 {
+            let m = who.to_u64()
+            // Late and a little off, like a hand.
+            let off = (n.to_f32() * 0.07).sin() * 0.06 * best
+            w.ax = s.mobs[m].x + off
+            w.az = s.mobs[m].z - off
+            w.fire = best < 14.0 && n % 16 < 9
+        }
+        s.tick(w)
+        s.events.clear()
+        s.notes.clear()
+        // Shops between shifts, without walking there.
+        if s.horde[0].rest > 5.0 && s.horde[0].rest < 5.0 + TICK * 1.5 {
+            let (x, z) = (s.me.x, s.me.z)
+            let list: [u32; 7] = [S_RACK, S_RACK, S_RACK + 1, S_RACK + 1, S_TEA + TEA_HEALTH, S_TEA + TEA_SECOND, S_RACK + 2]
+            for k in list { if s.pro.worn[1].id != G_SMG || k != S_RACK { for i in 0..s.world.stations.len() { if s.world.stations[i].kind == k { let q = s.station_ask(i); if q.can && s.pro.cash >= q.price { s.buy_here(i) } } } } }
+            if s.horde[0].round == 5 { s.horde[0].power = true }
+            s.me.x = x
+            s.me.z = z
+        }
+    }
+    move s
+}
+
+test "a middling dodo lasts a few shifts, and not for ever" {
+    let all: u32 = 0
+    for seed in 1..9u64 {
+        let s = middling(seed, 1500)
+        all += s.horde[0].round
+    }
+    assert all >= 8 * 4 && all < 8 * 25
+}

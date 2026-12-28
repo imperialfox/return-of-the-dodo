@@ -19,6 +19,7 @@ These are the numbers on Fair. Gentle and Harsh change them; see [Settings and s
 | The Chief Bailiff | 380 | 2 | none | 14 m | 3.5 m a second | 0.95 s | 32 |
 | Tracker | 44 | none | none | 11 m | 5.3 m a second | 0.5 s | 15 |
 | The Cartographer | 300 | 1 | Ti-Kreol | 22 m | 3 m a second | 1.1 s | 11 |
+| Temp | 34 | none | none | 13 m | 3 m a second | 0.4 s | 21 |
 <!-- end -->
 
 ## Rat clerks
@@ -82,6 +83,11 @@ A mongoose in a deerstalker, met only in the [Ebony Highlands](highlands.md), wh
 - **Wait for heavy rain**, which washes trails away. Without rain a trail lasts 45 seconds.
 
 When it sees you it circles, crouches with a chatter for half a second, and leaps. Dodge the leap, or hit it while it crouches to spoil it. It has 44 health and no armour, but its call brings any clerk within 15 metres.
+
+## Temps
+<!-- also: temp temps paper hat ledger -->
+
+Hired by the night and met only in [horde mode](horde.md). No gun, no armour and no sense, but there are a great many of them.
 
 ## When they run
 <!-- also: flee run ran away flag surrender coward retreat white flag -->
