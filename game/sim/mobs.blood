@@ -612,7 +612,9 @@ pub fn Sim.bolt(mut s: Sim, i: u64) {
         if d < best && wrap_pi(yaw_of(s.mobs[k].x - x, s.mobs[k].z - z) - away).abs() < 1.7 { best = d; who = k.to_i64() }
     }
     if who >= 0 { let hx = s.mobs[who.to_u64()].x; let hz = s.mobs[who.to_u64()].z; s.head_for(i, hx, hz) } else {
-        for far in [15.0f32, 10.0, 6.0] { if !s.mobs[i].going { s.flee(i, s.me.x, s.me.z, far) } }
+        // Measured from close behind it, not from the dodo: hit from 20 m, a run that ends 15 m from the dodo is the wrong way.
+        let back = minf(dist(x, z, s.me.x, s.me.z), 4.0)
+        for far in [15.0f32, 10.0, 6.0] { if !s.mobs[i].going { s.flee(i, x - away.sin() * back, z - away.cos() * back, far + back) } }
         s.mobs[i].t = 0.0
     }
     if !s.mobs[i].going { s.turn_mood(i, .Combat); return }

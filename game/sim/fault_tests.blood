@@ -234,3 +234,45 @@ test "fitting, swapping and reloading never make or lose a part or a round" {
         assert stock(s) == had
     }
 }
+
+test "a runner always ends up further from the dodo, however far off it was hit" {
+    let ran: u32 = 0
+    let closer: u32 = 0
+    let r = Rng.new(5)
+    for n in 0..400u64 {
+        let s = Sim.new(1)
+        s.deploy(7)
+        s.mobs.clear()
+        let x = r.range(-45.0, 45.0)
+        let z = r.range(-45.0, 45.0)
+        let a = r.range(0.0, TAU)
+        let d = 4.0 + 6.0 * (n % 5).to_f32()
+        s.me.x = x + a.sin() * d
+        s.me.z = z + a.cos() * d
+        if !s.world.walkable(x, z) || s.world.blocked(x, z, 0.45) || !s.world.walkable(s.me.x, s.me.z) || !s.world.sees(x, z, s.me.x, s.me.z) { continue }
+        s.add_mob(CLERK, x, z, x, z, 0.1, 0)
+        s.mobs[0].mood = .Combat
+        s.bolt(0)
+        if s.mobs[0].mood != .Flee { continue }
+        ran += 1
+        if dist(s.mobs[0].gx, s.mobs[0].gz, s.me.x, s.me.z) < d + 0.5 { closer += 1 }
+    }
+    assert ran > 60
+    assert closer == 0
+}
+
+test "a raid saved while someone runs away carries on the same" {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.me.x = -20.0
+    s.me.z = 27.0
+    s.add_mob(CLERK, -20.0, 31.0, -20.0, 31.0, 0.1, 0)
+    s.bolt(0)
+    for _i in 0..20u64 { s.tick(idle_intent()) }
+    assert s.mobs[0].mood == .Flee
+    let q = Sim.new(9)
+    q.load_text(s.save_text())?
+    for _i in 0..60u64 { s.tick(idle_intent()); q.tick(idle_intent()) }
+    assert q.mobs[0].mood == s.mobs[0].mood && dist(q.mobs[0].x, q.mobs[0].z, s.mobs[0].x, s.mobs[0].z) < 0.05
+}
