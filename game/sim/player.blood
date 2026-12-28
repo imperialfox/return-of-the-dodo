@@ -345,6 +345,7 @@ pub fn Sim.mend_tick(mut s: Sim, want: Intent, dt: f32) {
     if s.me.heal > 0.0 {
         s.me.heal -= dt
         if want.fire { s.me.heal = 0.0; return }
+        if s.me.heal <= 0.0 && is_pot(s.me.heal_id) { s.laid(s.me.heal_id); return }
         if s.me.heal <= 0.0 && bag_take(mut s.pro.pack, s.me.heal_id, 1) == 1 {
             let d = s.me.heal_id.to_u64()
             if !s.is_food(s.me.heal_id) { s.me.hp = minf(s.me.hp + s.defs[d].a.to_f32(), s.max_hp()) }
@@ -378,7 +379,7 @@ pub fn Sim.use_med(mut s: Sim, id: u32) {
 }
 
 /// Seconds the current treatment takes in full, for the interface.
-pub fn mend_time(id: u32) -> f32 { if id == M_BAND { 1.7 } else if id == M_POULT { 3.0 } else if id == F_PURI || id == F_CAKE { 2.4 } else { 1.4 } }
+pub fn mend_time(id: u32) -> f32 { if id == M_BAND { 1.7 } else if id == M_POULT { 3.0 } else if id == F_PURI || id == F_CAKE { 2.4 } else if is_pot(id) { LAY_TIME } else { 1.4 } }
 
 /// How much of a hit gets through armour. Hard rounds beat soft plates; nothing makes anyone immune.
 pub fn soak(armour: u32, pen: u32) -> f32 {

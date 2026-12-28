@@ -223,6 +223,8 @@ priv fn Brain.choose(mut b: Brain, s: sim.Sim) {
             let e = s.world.exits[i]
             if b.shut[i] { continue }
             if e.kind == 1 && s.burden() > 0.5 { continue }
+            // Robots leave the engines alone.
+            if e.kind == 3 && !s.steaming() { continue }
             if e.kind == 2 && !s.paid && s.pro.cash < sim.FARE { continue }
             let d = sim.dist(e.x, e.z, s.me.x, s.me.z) + (if e.kind == 0 { 35.0 } else if e.kind == 2 { 15.0 } else { 0.0 }) + b.crowd(e.x, e.z, 12.0, s.t).to_f32() * 12.0
             let k = 1000.0 - d
@@ -595,7 +597,7 @@ pub fn Brain.play(mut b: Brain, mut s: sim.Sim) -> sim.Intent {
 
     // A lit tin nearby comes before everything.
     for p in s.pots {
-        if p.what == sim.POWDER && p.owner >= 0 && p.long - p.fuse > b.hands.lag.to_f32() * sim.TICK && sim.dist(p.tx, p.tz, s.me.x, s.me.z) < sim.BLAST_R + 0.4 {
+        if (p.what == sim.KEG || p.what == sim.POWDER && p.owner >= 0) && p.long - p.fuse > b.hands.lag.to_f32() * sim.TICK && sim.dist(p.tx, p.tz, s.me.x, s.me.z) < sim.BLAST_R + 0.4 {
             let l = sim.maxf(sim.dist(p.tx, p.tz, s.me.x, s.me.z), 0.1)
             w.mx = (s.me.x - p.tx) / l
             w.mz = (s.me.z - p.tz) / l

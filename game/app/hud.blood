@@ -266,8 +266,9 @@ priv fn App.throws(mut a: App, my: f32) {
     }
     for i in 0..a.sim.pots.len() {
         let q = a.sim.pots[i]
-        if q.what != sim.POWDER { continue }
-        let foe = q.owner >= 0
+        if q.what != sim.POWDER && q.what != sim.KEG { continue }
+        // A barrel does not care whose it was, and hurts whoever lit it.
+        let foe = q.owner >= 0 || q.what == sim.KEG
         let (x, z) = if q.down { (q.x, q.z) } else { (q.tx, q.tz) }
         let hex = if foe { RED } else { GOLD }
         a.hoop(x, z, sim.BLAST_R, INK, 0.7, 5.6)
@@ -349,10 +350,20 @@ priv fn App.hud(mut a: App) {
         let d = a.sim.world.doors[a.sim.focus_i]
         let (x, y, _w) = a.place(d.x, a.sim.world.y(mx, mz) + 1.9, d.z)
         let name = a.sim.defs[d.key.to_u64()].name
-        a.offer(x, sim.maxf(y - 26.0, a.ui.t + 40.0), if a.sim.has_key(a.sim.focus_i) { "Unlock with the $name" } else { "Locked. Needs the $name" })
+        a.offer(x, sim.maxf(y - 26.0, a.ui.t + 40.0), if d.key == 0 { "No keyhole. The mill's engine opens it" } else if a.sim.has_key(a.sim.focus_i) { "Unlock with the $name" } else { "Locked. Needs the $name" })
+    } else if a.sim.focus == .Trap && a.sim.focus_i < a.sim.traps.len() && a.sim.toss <= 0.0 {
+        let q = a.sim.traps[a.sim.focus_i]
+        let (x, y, _w) = a.place(q.x, a.sim.world.y(q.x, q.z) + 0.8, q.z)
+        a.offer(x, y - 22.0, "Take up the trap")
+    } else if a.sim.focus == .Works {
+        let q = a.sim.world.engines[a.sim.focus_i]
+        let (x, y, _w) = a.place(q.x, a.sim.world.y(q.x, q.z) + 2.3, q.z - 1.4)
+        a.offer(x, sim.maxf(y - 20.0, a.ui.t + 60.0), "Start the engine (very loud)")
     } else if a.sim.focus == .Bell { a.offer(w * 0.5, h * 0.36, sim.place_of(a.sim.world.map).ask) }
     else if a.sim.focus == .Friend { if a.sim.lift <= 0.0 { a.offer(w * 0.5, h * 0.36, "Help ${a.name_of(a.sim.focus_i)} up") } }
     else if a.sim.focus == .Pay { a.offer(w * 0.5, h * 0.36, "Pay the ${sim.place_of(a.sim.world.map).payee} ${sim.FARE} rupees") }
+    // A throw held back can be tied to a rope instead.
+    if raid && a.sim.toss > 0.0 && sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0 && a.sim.ready_pot() != 0 { a.offer(w * 0.5, h * 0.80, "Lay it on a rope instead") }
 
     if raid { a.friends(); a.crew_state() }
     a.exit_state()
@@ -557,7 +568,8 @@ priv fn App.exit_state(mut a: App) {
         a.ui.label(HEAD, 24.0, w * 0.5, y - 26.0, "Leaving by ${inside(sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0)}", LEAF, 1.0, .Mid)
         a.ui.bar(rect(w * 0.5 - 130.0, y, 260.0, 12.0), t, LEAF, 0.0)
         a.ui.label(HEAD, 26.0, w * 0.5, y + 32.0, tenth(sim.exit_time(e.kind) - a.sim.exit_t), CREAM, 1.0, .Mid)
-    } else if e.kind == 1 { a.ui.label(HEAD, 19.0, w * 0.5, y, sim.place_of(a.sim.world.map).heavy, 0xffb09e, 1.0, .Mid) }
+    } else if e.kind == 3 { a.ui.label(HEAD, 19.0, w * 0.5, y, if a.sim.warming() { "The flume is filling" } else { "Dry. The sawmill's engine fills it" }, 0xffb09e, 1.0, .Mid) }
+    else if e.kind == 1 { a.ui.label(HEAD, 19.0, w * 0.5, y, sim.place_of(a.sim.world.map).heavy, 0xffb09e, 1.0, .Mid) }
 }
 
 /// The errands you are on, from a corner down, and then the small jobs that can be done here. Answers where the list ends.
@@ -619,7 +631,7 @@ pub fn App.layout(a: App) -> Vec<Btn> {
         Btn { bit: T_WIKI, sym: S_EYE, x: x - 214.0, y: a.ui.t + 34.0, r: 24.0 },
         Btn { bit: T_SNEAK, sym: S_EYE, x: a.ui.l + 40.0, y: y - 206.0, r: 24.0 },
     ]
-    if a.sim.focus != .None { out.push(Btn { bit: T_ACT, sym: S_HAND, x: x - 232.0, y: y - 130.0, r: 33.0 }) }
+    if a.sim.focus != .None || a.sim.toss > 0.0 && sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0 { out.push(Btn { bit: T_ACT, sym: S_HAND, x: x - 232.0, y: y - 130.0, r: 33.0 }) }
     if a.sim.ready_pot() != 0 { out.push(Btn { bit: T_TOSS, sym: S_HAND, x: x - 234.0, y: y - 204.0, r: 27.0 }) }
     if a.pots_held() > 1 { out.push(Btn { bit: T_POT, sym: S_SWAP, x: x - 290.0, y: y - 178.0, r: 19.0 }) }
     // There is nothing to map in one mill, and no bandages in it.

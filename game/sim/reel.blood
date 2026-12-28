@@ -18,6 +18,7 @@ pub struct Still {
     // May be missing, so that recordings made before it can still be read.
     pub endless: Option<bool>,
     pub horde: Option<Horde>,
+    pub rig: Option<Rig>,
 }
 
 pub fn Sim.still_text(s: Sim) -> str {
@@ -30,6 +31,7 @@ pub fn Sim.still_text(s: Sim) -> str {
         swing: s.swing, swings: s.swings, span: s.span, land: s.land, shoves: s.shoves.clone(),
         endless: .Some(s.endless),
         horde: if s.horde.len() > 0 { .Some(s.horde[0].clone()) } else { .None },
+        rig: .Some(Rig { kegs: s.kegs, traps: s.traps.clone(), steam: s.steam }),
     })
 }
 
@@ -51,6 +53,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     // The mill and horde mode go together, or neither.
     let shifts: Vec<Horde> = []
     if got.horde is .Some(h) { if got.map != MILL || !h.sound() { return .None }; shifts.push(h.clone()) } else if got.map == MILL { return .None }
+    for q in got.pots { if q.what > KEG { return .None } }
     if !fair(got) { return .None }
     let s = Sim.new(got.seed)
     s.world = world_of(got.map)
@@ -91,6 +94,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     s.foe_pot = got.foe_pot
     s.scents = got.scents.clone()
     for i in 0..s.world.doors.len() { if (got.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
+    if got.rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam }
     s.horde = move shifts
     s.dirty = false
     .Some(move s)
@@ -98,11 +102,11 @@ pub fn from_still(text: str) -> Option<Sim> {
 
 priv fn fair(got: Still) -> bool {
     // What is in reach is looked for again on the first tick, but it may be acted on before that.
-    if got.focus == .Station && (got.map != MILL || got.focus_i >= mill().stations.len()) || got.focus == .Friend || got.focus == .Door && got.focus_i >= 3 { return false }
+    if got.focus == .Station && (got.map != MILL || got.focus_i >= mill().stations.len()) || got.focus == .Friend || got.focus == .Door && got.focus_i >= 4 || got.focus == .Trap && !(got.rig is .Some(_)) || got.focus == .Works && got.focus_i >= 1 { return false }
     let map = if got.map == LAB || got.map == MILL { 0u32 } else { got.map }
     sound(SaveBody { pro: got.pro.clone(), raid: [RaidSave {
         map, seed: got.seed, t: got.t, hour: got.hour, rng: got.rng, me: got.me.clone(), mobs: got.mobs.clone(), caches: got.caches.clone(),
-        boat: got.boat, paid: got.paid, tally: got.tally.clone(), visited: got.visited.clone(), doors: got.doors,
+        boat: got.boat, paid: got.paid, tally: got.tally.clone(), visited: got.visited.clone(), doors: got.doors, rig: got.rig.clone(),
     }] })
 }
 

@@ -2,6 +2,7 @@
 import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark';
+[EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -221,6 +222,19 @@ export class Sound {
     const o = this.out(Math.max(v, 0.12) * 1.25, p, 0.55), j = rnd(0.92, 1.06);
     this.hiss(o, 'lowpass', 5200 * j, 110, 0.6, 0.75, 1.3); this.tone(o, 'sine', 150 * j, 26, 0.6, 1.5); this.tone(o, 'triangle', 310, 40, 0.12, 0.8); this.hiss(o, 'lowpass', 480, 60, 0.7, 1.5, 0.8, 0.08, 0.05);
     for (let i = 0; i < 6; i++) this.hiss(o, 'bandpass', rnd(900, 3200), 700, 3, 0.04, 0.25, 0.35 + i * rnd(0.05, 0.13));
+  }
+  /** A barrel catching: a scratch, then a hiss that climbs. */
+  lit(v, p) { const o = this.out(Math.max(v, 0.15) * 0.7, p); this.hiss(o, 'highpass', 1800, 6200, 0.7, 0.62, 0.9, 0, 0.04); this.tone(o, 'triangle', 240, 520, 0.5, 0.35, 0.05, 0.05); }
+  /** Rope being drawn tight, and then the knot. */
+  lay(v, p, done) { const o = this.out(v * 0.4, p); if (done) { this.tone(o, 'triangle', 300, 420, 0.09, 0.7); this.hiss(o, 'bandpass', 2400, 1500, 3, 0.05, 0.7, 0.02); } else for (let i = 0; i < 4; i++) this.hiss(o, 'bandpass', rnd(900, 1400), 1900, 2, 0.16, 0.5, i * 0.33, 0.05); }
+  twang(v, p) { const o = this.out(v * 0.8, p, 0.1); for (const [f, g] of [[196, 0.8], [394, 0.4], [590, 0.2]]) this.tone(o, 'triangle', f * 1.12, f, 0.32, g); this.hiss(o, 'highpass', 2600, 4200, 0.8, 0.05, 0.5); }
+  /** 0 the lever and the first roar, 1 one turn of the wheel (`b` is how fast, 0 once it runs), 2 the whistle. */
+  engine(v, p, a, b) {
+    if (a === 1) { const o = this.out(v * 0.6, p, 0.2), k = 1 + b * 0.4; this.tone(o, 'sine', 92 * k, 44, 0.16, 1); this.hiss(o, 'bandpass', 620 * k, 260, 1, 0.2, 0.55, 0.03, 0.02); this.hiss(o, 'highpass', 2800, 1900, 0.7, 0.12, 0.2, 0.3, 0.03); return; }
+    const o = this.out(Math.max(v, 0.16), p, 0.5);
+    if (a === 0) { this.hiss(o, 'bandpass', 2600, 1500, 4, 0.05, 0.8); this.hiss(o, 'lowpass', 240, 900, 0.7, 1.7, 1.2, 0.08, 0.5); this.tone(o, 'sawtooth', 46, 74, 1.6, 0.4, 0.1, 0.4); this.tone(o, 'sine', 70, 38, 0.5, 1, 0.1); return; }
+    for (const [f, g] of [[587, 0.34], [740, 0.24], [880, 0.2]]) this.tone(o, 'triangle', f * 0.94, f, 1.1, g, 0, 0.09);
+    this.hiss(o, 'highpass', 2600, 3400, 0.7, 1.1, 0.35, 0, 0.08);
   }
   smash(v, p, a) {
     const o = this.out(v * 0.8, p, 0.15);

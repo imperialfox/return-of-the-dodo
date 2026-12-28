@@ -307,6 +307,8 @@ void main() {
     p += (r * q.x + u * q.y) * s;
   }
   gl_Position = uView * vec4(p, 1.0);
+  // A big flash stands on the ground, not in it: without this the near half of a blast is cut off along a straight line.
+  if (k > 3.5 && k < 5.5 && s > 1.0) { vec4 m = uView * vec4(iA.xyz + v * s * 0.9, 1.0); gl_Position.z = m.z / m.w * gl_Position.w; }
 }`,
   fs: HEAD + FRAME + `
 in vec2 vQ; in vec4 vC; flat in float vK; in float vS; out vec4 o;
