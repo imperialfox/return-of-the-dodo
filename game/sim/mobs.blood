@@ -5,7 +5,7 @@ namespace sim
 /// Make a sound. Animals within `r` turn to it, less keenly through walls.
 pub fn Sim.noise(mut s: Sim, x: f32, z: f32, r: f32, mine: bool) {
     if mine { s.me.loud = maxf(s.me.loud, r) }
-    if s.phase != .Raid { return }
+    if s.phase != .Raid && !(s.seats.len() > 0 && s.any_live()) { return }
     for i in 0..s.mobs.len() {
         let mood = s.mobs[i].mood
         if mood == .Dead || mood == .Charge || mood == .Windup || mood == .Dazed || mood == .Flee { continue }
@@ -72,7 +72,7 @@ pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
     }
     if s.mobs[i].sees {
         let ex = s.exposure(d)
-        let keen = if s.pro.level == 0 { 0.7 } else if s.pro.level == 1 { 1.0 } else { 1.35 }
+        let keen = if s.level() == 0 { 0.7 } else if s.level() == 1 { 1.0 } else { 1.35 }
         let rate = (0.35 + 2.4 * (1.0 - d / b.sight)) * ex * keen
         s.mobs[i].notice = minf(s.mobs[i].notice + maxf(rate, 0.12) * dt, 1.0)
         s.mobs[i].held += dt
@@ -124,9 +124,10 @@ pub fn Sim.mobs_tick(mut s: Sim, dt: f32) {
             s.mobs[i].reload -= dt
             if s.mobs[i].reload <= 0.0 { s.mobs[i].load = gun_of(breed(s.mobs[i].kind).gun).mag }
         }
+        s.mind(i, dt)
         s.perceive(i, dt)
         s.decide(i, dt)
-        if s.phase != .Raid { return }
+        if !s.any_live() { return }
     }
     // Animals do not stand inside one another.
     for i in 0..s.mobs.len() {
@@ -442,7 +443,7 @@ pub fn Sim.mob_fire(mut s: Sim, i: u64) {
     // First shots after spotting someone go wide; a moving dodo is harder to hit than a still one.
     let speed = (s.me.vx * s.me.vx + s.me.vz * s.me.vz).sqrt()
     let fresh = 1.0 + 1.6 * (1.0 - sat(s.mobs[i].held / 1.6))
-    let sp = b.spread * fresh * (1.0 + speed * 0.12) * (if s.pro.level == 2 { 0.8 } else { 1.0 })
+    let sp = b.spread * fresh * (1.0 + speed * 0.12) * (if s.level() == 2 { 0.8 } else { 1.0 })
     let base = turn_to(s.mobs[i].yaw, yaw_of(dx, dz), 0.35)
     let mx = s.mobs[i].x + base.sin() * 0.6
     let mz = s.mobs[i].z + base.cos() * 0.6
@@ -492,12 +493,14 @@ pub fn Sim.charge(mut s: Sim, i: u64, dt: f32) {
     s.mobs[i].x = q.x
     s.mobs[i].z = q.z
     s.mob_steps(i, speed * dt)
+    // Whoever is in the way will do.
+    s.nearest(q.x, q.z)
     if s.mobs[i].load == 0 && dist(q.x, q.z, s.me.x, s.me.z) < (if chief { 1.45 } else { 1.15 }) && s.me.dodge <= DODGE - DODGE_SAFE && s.world.sees(q.x, q.z, s.me.x, s.me.z) {
         s.mobs[i].load = 1
         s.harm(breed(s.mobs[i].kind).harm, if chief { "The Chief Bailiff at speed" } else { "A bailiff at speed" }, vx, vz, false)
         s.me.vx += vx * 9.0
         s.me.vz += vz * 9.0
-        if s.phase != .Raid { return }
+        if s.phase != .Raid && s.seats.len() == 0 { return }
     }
     if along < speed * dt * 0.35 && s.mobs[i].t > 0.1 {
         s.turn_mood(i, .Dazed)
@@ -690,8 +693,12 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 if t >= 0.0 && t < near { near = t; who = i.to_i64(); off = o }
             }
         } else {
-            let (t, _o) = cut(b.x, b.z, b.dx, b.dz, stop, s.me.x, s.me.z, 0.34)
-            if t >= 0.0 { near = t; who = 0 }
+            for i in 0..s.crew() {
+                if !s.live(i) { continue }
+                let p = s.spot(i)
+                let (t, _o) = cut(b.x, b.z, b.dx, b.dz, stop, p.x, p.z, 0.34)
+                if t >= 0.0 && (who < 0 || t < near) { near = t; who = i.to_i64() }
+            }
         }
         let hx = b.x + b.dx * near
         let hz = b.z + b.dz * near
@@ -701,12 +708,14 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
         if who >= 0 {
             done = true
             if b.owner < 0 {
+                s.sit_owner(b.owner)
                 // A steady shot through the middle counts double-ish: precision over volume.
                 s.hit_mob(who.to_u64(), b.dmg * fade, b.pen, b.steady && off < 0.13, b.dx, b.dz)
             } else {
                 let kind = s.mobs[b.owner.to_u64()].kind
+                s.sit(who.to_u64())
                 s.harm(b.dmg * fade, if kind == CLERK { "A Company clerk" } else if kind == AUDITOR { "An auditor" } else if kind == MACAQUE { "A macaque" } else { "The Factor" }, b.dx, b.dz, false)
-                if s.phase != .Raid { return }
+                if !s.any_live() { return }
             }
         } else if stop < len - 0.0001 {
             done = true

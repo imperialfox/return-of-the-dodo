@@ -49,13 +49,17 @@ pub fn Sim.stamp(mut s: Sim, i: u64) {
     s.mobs[i].hop = 1.0
     s.emit(.Crash, x, z, 1.0, 0.0)
     s.noise(x, z, 16.0, false)
-    let dx = s.me.x - x
-    let dz = s.me.z - z
-    let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
-    if d < STAMP_R && s.me.dodge <= DODGE - DODGE_SAFE && s.world.sees(x, z, s.me.x, s.me.z) {
-        s.me.vx += dx / d * 8.0
-        s.me.vz += dz / d * 8.0
-        s.harm(mix(28.0, 14.0, d / STAMP_R), "The Chief Bailiff's foot", dx / d, dz / d, false)
+    for k in 0..s.crew() {
+        if !s.live(k) { continue }
+        s.sit(k)
+        let dx = s.me.x - x
+        let dz = s.me.z - z
+        let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
+        if d < STAMP_R && s.me.dodge <= DODGE - DODGE_SAFE && s.world.sees(x, z, s.me.x, s.me.z) {
+            s.me.vx += dx / d * 8.0
+            s.me.vz += dz / d * 8.0
+            s.harm(mix(28.0, 14.0, d / STAMP_R), "The Chief Bailiff's foot", dx / d, dz / d, false)
+        }
     }
 }
 
@@ -63,7 +67,7 @@ pub fn Sim.stamp(mut s: Sim, i: u64) {
 pub fn Sim.whistle(mut s: Sim, i: u64) {
     let x = s.mobs[i].x
     let z = s.mobs[i].z
-    s.say("The Chief Bailiff whistles for his bailiffs.")
+    s.say_all("The Chief Bailiff whistles for his bailiffs.")
     s.emit(.Alert, x, z, CHIEF.to_f32(), 0.0)
     s.noise(x, z, 20.0, false)
     let came: u32 = 0

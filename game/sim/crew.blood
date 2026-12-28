@@ -1,0 +1,196 @@
+/// Several dodos in one raid.
+///
+/// The rules are written about one dodo: `me`, its `pro` and what it is busy with. The others wait in `seats`,
+/// and whoever a rule is about is sat down first. Alone there are no seats at all and nothing here costs anything.
+///
+/// Every copy of a shared raid must come out the same, so nothing may depend on who happens to be sitting:
+/// go through seats by number, and sit someone down before asking about `me`. Only `home` differs between copies.
+namespace sim
+
+pub const CREW: u64 = 4
+
+/// Everything in a raid that belongs to one dodo.
+pub struct Seat {
+    pub me: Player
+    pub pro: Profile
+    pub phase: Phase
+    pub focus: Focus
+    pub focus_i: u64
+    pub open: i32
+    pub paid: bool
+    pub exit: i32
+    pub exit_t: f32
+    pub tally: Tally
+    pub visited: Vec<bool>
+    pub last_zone: i32
+    pub notes: Vec<str>
+    pub dirty: bool
+    pub pot: u32
+    pub toss: f32
+    pub toss_was: bool
+    pub toss_x: f32
+    pub toss_z: f32
+}
+
+priv fn new_seat(at: P2, move pro: Profile) -> Seat {
+    Seat {
+        me: new_player(at), pro: move pro, phase: .Raid, focus: .None, focus_i: 0, open: -1, paid: false, exit: -1, exit_t: 0.0,
+        tally: blank_tally(), visited: Vec.filled<bool>(16, false), last_zone: -1, notes: [], dirty: true,
+        pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0,
+    }
+}
+
+/// How many dodos are in this raid, counting those already out of it.
+pub fn Sim.crew(s: Sim) -> u64 { if s.seats.len() == 0 { 1 } else { s.seats.len() } }
+
+/// Make `me` the dodo with this number.
+pub fn Sim.sit(mut s: Sim, i: u64) {
+    if i == s.at || i >= s.seats.len() { return }
+    std.mem.swap(mut s.me, mut s.seats[i].me)
+    std.mem.swap(mut s.pro, mut s.seats[i].pro)
+    std.mem.swap(mut s.phase, mut s.seats[i].phase)
+    std.mem.swap(mut s.focus, mut s.seats[i].focus)
+    std.mem.swap(mut s.focus_i, mut s.seats[i].focus_i)
+    std.mem.swap(mut s.open, mut s.seats[i].open)
+    std.mem.swap(mut s.paid, mut s.seats[i].paid)
+    std.mem.swap(mut s.exit, mut s.seats[i].exit)
+    std.mem.swap(mut s.exit_t, mut s.seats[i].exit_t)
+    std.mem.swap(mut s.tally, mut s.seats[i].tally)
+    std.mem.swap(mut s.visited, mut s.seats[i].visited)
+    std.mem.swap(mut s.last_zone, mut s.seats[i].last_zone)
+    std.mem.swap(mut s.notes, mut s.seats[i].notes)
+    std.mem.swap(mut s.dirty, mut s.seats[i].dirty)
+    std.mem.swap(mut s.pot, mut s.seats[i].pot)
+    std.mem.swap(mut s.toss, mut s.seats[i].toss)
+    std.mem.swap(mut s.toss_was, mut s.seats[i].toss_was)
+    std.mem.swap(mut s.toss_x, mut s.seats[i].toss_x)
+    std.mem.swap(mut s.toss_z, mut s.seats[i].toss_z)
+    // The seat just emptied is the new one's; whoever was sitting goes back to their own.
+    s.seats.swap(i, s.at)
+    s.at = i
+}
+
+/// Is this dodo still in the raid?
+pub fn Sim.live(s: Sim, i: u64) -> bool { if i == s.at { s.phase == .Raid } else { s.seats[i].phase == .Raid } }
+
+/// Is anybody?
+pub fn Sim.any_live(s: Sim) -> bool {
+    for i in 0..s.crew() { if s.live(i) { return true } }
+    false
+}
+
+/// Sit down the first dodo still in the raid, for rules that are about the island and nobody in particular.
+pub fn Sim.anyone(mut s: Sim) {
+    for i in 0..s.crew() { if s.live(i) { s.sit(i); return } }
+}
+
+/// Where a dodo is.
+pub fn Sim.spot(s: Sim, i: u64) -> P2 { if i == s.at { p2(s.me.x, s.me.z) } else { p2(s.seats[i].me.x, s.seats[i].me.z) } }
+
+/// The dodo nearest to a place, sat down.
+pub fn Sim.nearest(mut s: Sim, x: f32, z: f32) {
+    if s.seats.len() == 0 { return }
+    let best: f32 = 9999.0
+    let who = s.at
+    for i in 0..s.crew() {
+        if !s.live(i) { continue }
+        let p = s.spot(i)
+        let d = dist(x, z, p.x, p.z)
+        if d < best { best = d; who = i }
+    }
+    s.sit(who)
+}
+
+/// Tell everybody, not only whoever is sitting.
+pub fn Sim.say_all(mut s: Sim, text: str) {
+    s.say(text)
+    for i in 0..s.seats.len() { if i != s.at { s.seats[i].notes.push(text.clone()) } }
+}
+
+/// How shots and pots are marked: below 0 a dodo, otherwise the animal's number.
+pub fn Sim.mark(s: Sim) -> i32 { -1 - s.at.to_i32() }
+
+/// Did whoever is sitting do this?
+pub fn Sim.mine(s: Sim, owner: i32) -> bool { owner == s.mark() }
+
+/// Sit down the dodo that fired or threw something.
+pub fn Sim.sit_owner(mut s: Sim, owner: i32) { if owner < 0 { s.sit((-1 - owner).to_u64()) } }
+
+/// How hard the Company tries. A shared raid follows whoever started it.
+pub fn Sim.level(s: Sim) -> u32 { if s.seats.len() > 0 { s.host_level } else { s.pro.level } }
+
+/// Which raid this is, for the weather.
+pub fn Sim.raid_no(s: Sim) -> u32 { if s.seats.len() > 0 { s.host_raids } else { s.pro.raids } }
+
+/// Choose which dodo an animal minds, and sit it down. Whoever it was already after counts as closer than they are,
+/// and whoever it cannot see as further, so it neither dithers nor walks past one dodo to reach another.
+pub fn Sim.mind(mut s: Sim, i: u64, dt: f32) {
+    if s.seats.len() == 0 { return }
+    while s.after.len() < s.mobs.len() { s.after.push(99) }
+    let now = s.after[i].to_u64()
+    let settled = now < s.crew() && s.live(now)
+    if settled && s.mobs[i].think - dt > 0.0 { s.sit(now); return }
+    let best: f32 = 9999.0
+    let who = s.at
+    for k in 0..s.crew() {
+        if !s.live(k) { continue }
+        let p = s.spot(k)
+        let d = dist(s.mobs[i].x, s.mobs[i].z, p.x, p.z)
+        if !s.world.sees(s.mobs[i].x, s.mobs[i].z, p.x, p.z) { d = d * 2.0 + 4.0 }
+        if settled && k == now { d *= 0.7 }
+        if d < best { best = d; who = k }
+    }
+    s.after[i] = who.to_u32()
+    s.sit(who)
+}
+
+/// Start a raid for several. `home` is whose screen this copy is on; the rest must be the same in every copy.
+/// The first dodo is whoever started it: the weather and the difficulty are theirs.
+pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64) {
+    if crew.len() == 0 || crew.len() > CREW || home >= crew.len() { return }
+    s.seats.clear()
+    s.after.clear()
+    s.at = 0
+    s.home = 0
+    // Everybody starts from the same generator, whatever this copy was doing before.
+    s.pro = crew[0].clone()
+    s.ticks = 0
+    s.pot = 0
+    s.toss_x = 0.0
+    s.toss_z = 0.0
+    s.notes.clear()
+    s.events.clear()
+    s.focus_i = 0
+    s.host_level = crew[0].level
+    s.host_raids = crew[0].raids + 1
+    s.deploy(seed)
+    let at = p2(s.me.x, s.me.z)
+    // The first is already standing. Slot 0 only holds its place.
+    s.seats.push(new_seat(at, new_profile()))
+    for i in 1..crew.len() {
+        let p = at
+        // Beside each other, on ground that will take them.
+        for k in 0..16u64 {
+            let a = (i * 3 + k).to_f32() * 0.7
+            let q = p2(at.x + a.sin() * 1.3, at.z + a.cos() * 1.3)
+            if s.world.walkable(q.x, q.z) && !s.world.blocked(q.x, q.z, 0.4) && s.world.touches(at.x, at.z, q.x, q.z) { p = q; break }
+        }
+        s.seats.push(new_seat(p, crew[i].clone()))
+        s.sit(i)
+        s.pro.raids += 1
+        s.me.hp = s.max_hp()
+        s.me.yaw = PI
+        s.leave_remains()
+    }
+    s.home = home
+    s.sit(home)
+}
+
+/// Go back to being one dodo: the one on this screen.
+pub fn Sim.disband(mut s: Sim) {
+    s.sit(s.home)
+    s.seats.clear()
+    s.after.clear()
+    s.at = 0
+    s.home = 0
+}
