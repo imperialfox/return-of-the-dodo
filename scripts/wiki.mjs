@@ -11,7 +11,7 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 const wrong = [], stale = [];
 
 // ── the rules, read from the source ──
-const src = Object.fromEntries(['sim/items', 'sim/fittings', 'sim/state', 'sim/profile', 'sim/sim', 'sim/player', 'sim/pots', 'sim/mobs', 'sim/doors', 'sim/chief', 'sim/weather', 'sim/ship', 'sim/food', 'sim/melee', 'app/bind', 'app/panels'].map((n) => [n, read(`game/${n}.blood`)]));
+const src = Object.fromEntries(['sim/items', 'sim/fittings', 'sim/state', 'sim/profile', 'sim/sim', 'sim/player', 'sim/pots', 'sim/mobs', 'sim/doors', 'sim/chief', 'sim/weather', 'sim/ship', 'sim/food', 'sim/melee', 'sim/proofs', 'app/bind', 'app/panels'].map((n) => [n, read(`game/${n}.blood`)]));
 const rows = (file, re, want) => {
   const out = src[file].split('\n').flatMap((line) => [...line.matchAll(re)].map((m) => ({ m, skip: line.includes('wiki: skip') })));
   if (out.length < want) throw new Error(`game/${file}.blood: found ${out.length} rows for ${re}, expected at least ${want}. Has the table changed shape?`);
@@ -86,6 +86,7 @@ const tables = {
   upgrades: () => [['Improvement', 'Rupees', 'Materials', 'What you get'], ...upgrades.map((u) => ({ c: [`${['Workbench', 'Stash', 'Gizzard', 'Nest'][u.what]}, level ${u.to}`, u.cash, cost({ ...u, c: 0 }), [['More things to make', 'Everything there is to make'], ['42 places instead of 30', '60 places'], ['Two things kept safe instead of one', 'Three things kept safe'], ['112 health', '124 health']][u.what][u.to - 1]] }))],
   repairs: () => [['Part', 'From'], ...list('REPAIR_NAMES', 'sim/ship').map((name, i) => ({ c: [name, cost({ ...repairs[i], c: 0 })] }))],
   errands: () => [['Errand', 'What to do', 'Reward', 'Opens after'], ...errands.filter((e) => !e.skip).map((e) => ({ c: [e.name, e.text, `${e.cash} rupees, ${thing(e.gift, e.n)}`, e.after < 0 ? 'Open from the start' : errands[e.after].name] }))],
+  proofs: () => [['Proof', 'How to get it'], ...rows('sim/proofs', /Proof \{ name: "([^"]+)", text: "([^"]+)" \}/g, 24).map(({ m }) => ({ c: [m[1], m[2]] }))],
   keyboard: () => controls('ACTION_NAMES', 'HOME_KEYS', keyName, 'k'),
   controller: () => controls('BUTTON_NAMES', 'HOME_BUTTONS', (b) => BUTTONS[b], 'b'),
 };

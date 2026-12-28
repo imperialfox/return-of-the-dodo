@@ -232,13 +232,15 @@ test "saves from before there were melee weapons get a place for one" {
     let q = Sim.new(3)
     q.load_text(text) catch { _ => { assert false; return } }
     assert q.pro.worn.len() == WORN && q.pro.worn[LOOP].id == C_BAT
-    // The same dodo as version 6 would have written it.
+    // The same dodo as versions 6 and 7 would have written it.
     s.pro.worn.truncate(5)
     let old = s.save_text()
     let body = old[old.find_from("{", 0) catch { _ => 0u64 }..old.len()]
-    let six = "DODO 6 ${checksum(body)} $body"
-    q.load_text(six) catch { _ => { assert false; return } }
-    assert q.pro.worn.len() == WORN && q.pro.worn[LOOP].id == 0
+    for v in [6u32, 7] {
+        q.load_text(text) catch { _ => { assert false; return } }
+        q.load_text("DODO $v ${checksum(body)} $body") catch { _ => { assert false; return } }
+        assert q.pro.worn.len() == WORN && q.pro.worn[LOOP].id == 0
+    }
     // A gun in the wrong place never came from the game.
     s.pro.worn.push(loaded(G_PISTOL, 1.0))
     let held = q.pro.cash
@@ -344,4 +346,19 @@ test "two copies of a brawl with everything swinging stay the same" {
         marks[home] = s.print()
     }
     assert marks[0] == marks[1]
+}
+
+test "a trip recorded before there were melee weapons can still be watched" {
+    let s = Sim.new(4)
+    s.deploy(4)
+    for _i in 0..30u64 { s.tick(idle_intent()) }
+    let now = s.still_text()
+    s.pro.worn.truncate(5)
+    let text = s.still_text()
+    let a = text.find_from("\"swing\":", 0) catch { _ => { assert false; return } }
+    let b = text.find_from("\"endless\":", a) catch { _ => { assert false; return } }
+    let old = "${text[0..a]}${text[b..text.len()]}"
+    assert !old.contains("shoves")
+    let .Some(q) = from_still(old) else { assert false; return }
+    assert q.still_text() == now
 }

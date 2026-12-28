@@ -1,0 +1,173 @@
+namespace sim
+
+priv fn trip(map: u32) -> Sim {
+    let s = Sim.new(4)
+    s.pro.place = map
+    s.deploy(4)
+    s.mobs.clear()
+    s.notes.clear()
+    move s
+}
+
+priv fn heard(s: Sim, i: u32) -> u64 {
+    let n: u64 = 0
+    for t in s.notes { if t.contains(PROOFS[i.to_u64()].name) { n += 1 } }
+    n
+}
+
+test "a new dodo has proven nothing, and a trip remembers what it proved" {
+    let s = trip(0)
+    assert s.pro.proofs == 0
+    s.escape()
+    assert s.pro.proven(P_HOME) && s.tally.proofs == 1 && heard(s, P_HOME) == 0 && s.pro.proof_count() == 1
+    s.go_home()
+    s.deploy(9)
+    assert s.tally.proofs == 0
+    s.prove(P_DOOR)
+    s.prove(P_DOOR)
+    assert heard(s, P_DOOR) == 1
+    let q = Sim.new(1)
+    q.load_text(s.save_text())?
+    q.escape()
+    assert q.tally.proofs == 1u32 << P_DOOR
+}
+
+test "how a trip ended is what it proves" {
+    let s = trip(HIGH)
+    s.pro.level = 2
+    s.t = STORM_FULL + 1.0
+    s.exit = 1
+    s.tally.found = QUIET_FINDS
+    s.escape()
+    for i in [P_HIGH, P_HARSH, P_STORM, P_QUIET] { assert s.pro.proven(i) }
+    let kind = s.world.exits[1].kind
+    assert s.pro.proven(P_LIGHT) == (kind == 1) && s.pro.proven(P_FARE) == (kind == 2)
+    assert !s.pro.proven(P_LADEN) && !s.pro.proven(P_TEN)
+    let q = trip(0)
+    q.tally.found = 20
+    q.tally.kills = 1
+    q.pro.pack[0] = item(X_GEAR, 99)
+    while q.burden() < LADEN { q.pro.pack[0].n += 20 }
+    q.escape()
+    assert q.pro.proven(P_LADEN) && !q.pro.proven(P_QUIET) && !q.pro.proven(P_HIGH) && !q.pro.proven(P_STORM)
+}
+
+test "every way out proves the right thing" {
+    for map in [0u32, HIGH] {
+        for e in 0..trip(map).world.exits.len() {
+            let s = trip(map)
+            s.exit = e.to_i32()
+            let kind = s.world.exits[e].kind
+            s.escape()
+            assert s.pro.proven(P_LIGHT) == (kind == 1) && s.pro.proven(P_FARE) == (kind == 2)
+        }
+    }
+}
+
+test "who was retired, and what with" {
+    let s = trip(0)
+    for (kind, i) in [(FACTOR, P_FACTOR), (CHIEF, P_CHIEF), (CARTOGRAPHER, P_MAPS), (TRACKER, P_TRACKER)] {
+        s.mobs.clear()
+        s.add_mob(kind, 0.0, 30.0, 0.0, 30.0, 1.0, 0)
+        s.fell(0, 0.0, 1.0)
+        assert s.pro.proven(i)
+    }
+    assert !s.pro.proven(P_PECK) && !s.pro.proven(P_POWDER)
+    s.mobs.clear()
+    s.me.x = 0.0
+    s.me.z = 40.0
+    s.me.yaw = 0.0
+    s.add_mob(CLERK, 0.0, 41.0, 0.0, 41.0, 1.0, 0)
+    s.mobs[0].hp = 1.0
+    s.peck()
+    assert s.pro.proven(P_PECK) && !s.pro.proven(P_POWDER)
+    s.mobs.clear()
+    s.add_mob(CLERK, 0.0, 41.0, 0.0, 41.0, 1.0, 0)
+    s.mobs[0].hp = 1.0
+    s.blast(0.0, 41.5, s.mark())
+    assert s.pro.proven(P_POWDER) && !s.pro.proven(P_ROCKET)
+}
+
+test "his own rockets are held against him" {
+    let s = trip(HIGH)
+    s.me.x = -40.0
+    s.me.z = 40.0
+    s.add_mob(CARTOGRAPHER, 20.0, -28.0, 20.0, -28.0, 1.0, 0)
+    s.add_mob(CLERK, 32.0, -28.0, 32.0, -28.0, 1.0, 0)
+    s.mobs[1].hp = 1.0
+    s.blast(32.0, -27.5, 0)
+    assert s.mobs[1].mood == .Dead && s.pro.proven(P_ROCKET) && !s.pro.proven(P_POWDER)
+}
+
+test "lost property counts when it comes from the dodo's own remains" {
+    let s = trip(0)
+    for (kind, yes) in [(5u32, false), (6u32, true)] {
+        s.caches.clear()
+        let b = bag(4)
+        b[0] = item(X_GEAR, 1)
+        s.caches.push(Cache { kind, x: s.me.x, z: s.me.z, yaw: 0.0, items: move b, known: 4, search: 0.0, breed: 0 })
+        s.open = 0
+        assert s.quick(.Cache, 0)
+        assert s.pro.proven(P_REMAINS) == yes
+    }
+}
+
+test "tea and a meal together make a tea break" {
+    let s = trip(0)
+    s.swallowed(F_TEA)
+    assert !s.pro.proven(P_PICNIC)
+    s.swallowed(F_PURI)
+    assert s.pro.proven(P_PICNIC)
+}
+
+test "money, a finished Nest and the hen are noticed without being told" {
+    let s = Sim.new(2)
+    s.pro.cash = RICH
+    for l in mut s.pro.levels { l = 2 }
+    s.pro.errands[E_HOP].n = 1
+    for _i in 0..31u64 { s.tick(idle_intent()) }
+    for i in [P_RICH, P_NEST, P_HEN] { assert s.pro.proven(i) && heard(s, i) == 1 }
+    // Spent again, still proven.
+    s.pro.cash = 0
+    for _i in 0..31u64 { s.tick(idle_intent()) }
+    assert s.pro.proven(P_RICH)
+}
+
+test "the test room proves nothing" {
+    let s = Sim.test_room(3)
+    s.pro.cash = RICH
+    s.prove(P_DOOR)
+    s.fell(0, 0.0, 1.0)
+    for _i in 0..40u64 { s.tick(idle_intent()) }
+    assert s.pro.proofs == 0
+}
+
+test "an older dodo is given what it has already earned, quietly" {
+    let s = Sim.new(6)
+    s.pro.escapes = 12
+    s.pro.kills = 40
+    s.pro.errands[9].n = 1
+    s.pro.errands[7].done = true
+    let text = s.save_text()
+    let from = text.find_from("{", 0)?
+    let now = text[from..text.len()].clone()
+    let body = now.replace(",\"proofs\":0", "")
+    assert !body.contains("proofs")
+    let q = Sim.new(1)
+    q.load_text("DODO 6 ${checksum(body)} $body")?
+    for i in [P_HOME, P_TEN, P_STAFF, P_HIGH, P_FACTOR] { assert q.pro.proven(i) }
+    assert q.pro.proof_count() == 5
+    q.notes.clear()
+    for _i in 0..31u64 { q.tick(idle_intent()) }
+    assert q.notes.len() == 0
+    let r = Sim.new(1)
+    r.load_text(q.save_text())?
+    assert r.pro.proofs == q.pro.proofs
+}
+
+test "every proof has a name of its own and fits its line" {
+    for i in 0..PROOFS.len() {
+        assert PROOFS[i].name.len() > 3 && PROOFS[i].name.len() < 24 && PROOFS[i].text.len() < 60
+        for k in 0..i { assert PROOFS[k].name != PROOFS[i].name }
+    }
+}

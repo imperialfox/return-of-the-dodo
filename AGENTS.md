@@ -28,12 +28,14 @@
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
 | Recorded or home-made music | `node tests/music.cjs` |
 | Gun parts and old saves in a browser | `node tests/parts.cjs mouse`, `touch`, `pad` |
+| Proof of life in a browser | `node tests/proofs.cjs mouse`, `touch`, `pad` |
 | The hotbar in a browser | `node tests/bar.cjs mouse`, `touch`, `pad` |
 | Melee weapons in a browser | `node tests/melee.cjs mouse`, `touch`, `pad` |
 | Food and drink in a browser | `node tests/food.cjs mouse`, `touch`, `pad` |
 | Locked rooms in a browser | `node tests/doors.cjs mouse`, `touch`, `pad` |
 | The Chief Bailiff in a browser | `node tests/chief.cjs mouse`, `touch`, `pad` |
 | Walking with the pockets, a search or the map open | `node tests/roam.cjs mouse`, `touch`, `pad` |
+| What a find is worth beside yours, matching rounds, the load, the nearest way out | `node tests/compare.cjs mouse`, `touch`, `pad` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |
 | The wiki in a browser | `node tests/wiki.cjs mouse`, `touch`, `pad` |

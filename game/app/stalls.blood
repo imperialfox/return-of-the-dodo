@@ -140,6 +140,8 @@ priv fn App.ware(mut a: App, i: u64, r: Box) -> bool {
     let locked = a.sim.pro.escapes < w.after
     let cost = a.sim.price(w)
     let h = a.ui.spot(100 + i.to_u32(), r)
+    if h.hot && !locked { a.peek_at(if sim.is_gun(w.id) { sim.loaded(w.id, 0.9) } else { sim.item(w.id, w.n) }, .Stash, 0, r) }
+    if !h.hot && !locked && a.peek.goes(w.id) { a.ui.glow(r, CAL_WASH[a.peek.cal.to_u64()], 0.5, 10.0, 8.0) }
     a.ui.frame(r, INK2, if locked { BARE } else { CARD }, 10.0, if h.hot { 0xffffff } else { tint_of(a.sim.defs[d].rarity) }, if h.hot { 0.95 } else { 0.3 }, 1.5)
     let q = r.h - 4.0
     a.ui.item(rect(r.x + 2.0, r.y + 2.0, q, q), w.id, if locked { 0.16 } else { 1.0 })

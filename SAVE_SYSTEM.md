@@ -16,7 +16,9 @@ Raise `SAVE_VERSION`, and convert older versions in `load_text` before decoding.
 
 Version 6, the same day, gave the dodo in a raid a stomach: `fed`, `meal` and `brisk`, written in after `latch`, the last thing a dodo had. Older raids start as if it had just eaten.
 
-Version 7, the same day, gave the dodo a sixth place to wear things, for a melee weapon. It is the last in `worn`, so the first five keep their numbers; older dodos have it empty.
+Version 7, the same day, keeps a list of proofs: `proofs` in the profile, one bit each, written in after `wiser`, and another in the raid's tally for what that trip has proven. An older dodo is given those its numbers and errands show, without a word (`Profile.owed`). The places in `PROOFS` (`game/sim/proofs.blood`) are fixed; new ones go at the end.
+
+Version 8, the same day, gave the dodo a sixth place to wear things, for a melee weapon. It is the last in `worn`, so the first five keep their numbers; older dodos have it empty.
 
 ## Limits
 The checksum catches damage and casual edits, not a determined cheat. Browsers may clear storage for sites that are not visited; Safari does so after a while. If saving fails, the player is told once.
