@@ -295,6 +295,7 @@ pub fn App.bar_bag(mut a: App, b: Box) {
         // A controller has LB and RB, and must not walk down here by accident.
         let h = if a.ui.dev == .Pad { Hit { hot: false, click: false, alt: false, held: false } } else { a.ui.spot(CELL + k.to_u32(), r) }
         a.cell_up(k, r, a.drag.on && takes, h.hot || a.drag.on && r.has(a.ui.px, a.ui.py))
+        if h.hot { if k < GUNS { a.peek_at(a.sim.pro.worn[k], .Worn, k, r) } else { a.peek_at(sim.item(a.set.bar[k - GUNS], if a.stock_of(a.set.bar[k - GUNS]) > 1 { a.stock_of(a.set.bar[k - GUNS]) } else { 1 }), .Pack, 0, r) } }
         if a.ui.dev == .Touch { a.cap(r.x + 3.0, r.y + 3.0, "${k + 1}") }
         if a.ui.dev == .Pad { continue }
         if a.drag.on {
