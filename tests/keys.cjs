@@ -2,7 +2,7 @@
 // node tests/keys.cjs [mouse|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', pad = how === 'pad';
-const KEYS = 708, ROW = 1100, RESET = 1099, BAG = 2, PAUSE = 9, SETTINGS = 10, LIST = 13;
+const KEYS = 708, ROW = 1100, RESET = 1099, BAG = 2, PAUSE = 9, SETTINGS = 10, LIST = 14;
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  keys ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
 
@@ -45,6 +45,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  keys $
   for (const i of setId) { if (await screen() !== PAUSE) break; await hit(i); if (await screen() === SETTINGS) break; if (await screen() !== PAUSE) { await go(close); if (await screen() === 0) await go(menu); } }
   check(await screen() === SETTINGS, 'settings open', await screen());
   await hit(KEYS); check(await screen() === LIST, 'the list of keys opens', await screen());
+  check((await page.evaluate(() => dodo.state[5])) === 1, 'the world waits meanwhile');
   await g.shot(`${out}/keys_${how}.jpg`);
 
   // Pockets: row 14 on a keyboard, 13 on a controller. Swap it with the map.

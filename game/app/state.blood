@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Keys }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -82,6 +82,12 @@ pub struct App {
     /// The raid seed for the next trip, drawn when the hatch panel opens.
     pub next_seed: u64
     pub ticks: u64
+    /// The real game, set aside whole while the test room is open. Empty otherwise.
+    pub kept: Vec<sim.Sim>
+    /// The panel the test room was opened from.
+    pub lab_from: Screen
+    /// The item last chosen in the spawn menu.
+    pub lab_pick: u32
 }
 
 pub fn App.new(seed: u64) -> App {
@@ -89,12 +95,12 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0,
-        danger: 0.0, next_seed: seed, ticks: 0,
+        danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1,
     }
 }
 
 /// Is the world standing still behind a menu?
-pub fn App.paused(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Keys || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.paused(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Title && a.sim.phase == .Raid }
 
 pub fn App.open(mut a: App, s: Screen) {
     // Opening anything puts a raised tin away. Otherwise the control going dead reads as letting go.
@@ -209,7 +215,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
 
     // Progress is written the moment it matters, and every few seconds in a raid.
     a.save_t += dt
-    if a.has_save && (a.sim.dirty && a.save_t > 0.5 || a.sim.phase == .Raid && a.save_t > 8.0) { a.asks |= 1 }
+    if a.has_save && !a.testing() && (a.sim.dirty && a.save_t > 0.5 || a.sim.phase == .Raid && a.save_t > 8.0) { a.asks |= 1 }
     if a.asks & 1 == 1 { a.save_t = 0.0; a.sim.dirty = false }
 }
 
@@ -219,10 +225,10 @@ priv fn App.keys(mut a: App) {
     let map = a.pad.hit(letter('M')) || a.screen == .Play && a.pad.tap(13)
     let menu = a.pad.tap(9)
     if a.screen == .Play {
-        if bag { a.open(.Bag) } else if map { a.open(.Map) } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) || a.pad.hit(letter('H')) { a.from = .Pause; a.open(.Help) }
+        if bag { a.open(.Bag) } else if map { a.open(if a.testing() { .Lab } else { .Map }) } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) || a.pad.hit(letter('H')) { a.from = .Pause; a.open(.Help) }
     } else if a.screen == .Title || a.screen == .Over {
         if a.confirm != 0 && a.ui.back { a.confirm = 0 }
-    } else if a.ui.back || menu || bag && a.screen == .Bag || map && a.screen == .Map || a.screen != .Settings && a.screen != .Help && a.screen != .Keys && a.screen != .Pause && a.pad.hit(letter('F')) && a.ui.dev == .Mouse {
+    } else if a.ui.back || menu || bag && a.screen == .Bag || map && (a.screen == .Map || a.screen == .Lab) || a.screen != .Settings && a.screen != .Help && a.screen != .Keys && a.screen != .Pause && a.pad.hit(letter('F')) && a.ui.dev == .Mouse {
         if a.confirm != 0 { a.confirm = 0 } else { a.close() }
     }
     if a.screen == .Hatch || a.screen == .Bench || a.screen == .Trade { if a.ui.page != 0 { a.tab = 1 - (if a.tab > 1 { 1 } else { a.tab }); a.row = 0; a.line = 0; a.ui.clicks.push(1) } }
@@ -252,7 +258,7 @@ priv fn number(e: sim.Ev) -> f32 {
 }
 
 /// Pass this tick's events to the picture, the speakers and the interface.
-priv fn App.hear(mut a: App) {
+pub fn App.hear(mut a: App) {
     for i in 0..a.sim.events.len() {
         let e = a.sim.events[i]
         a.scene.react(a.sim, e)

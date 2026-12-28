@@ -59,7 +59,7 @@ pub const CARRY: f32 = 26.0
 pub fn Sim.weight(s: Sim) -> f32 { bag_weight(s.defs, s.pro.worn) + bag_weight(s.defs, s.pro.pack) + bag_weight(s.defs, s.pro.gizzard) }
 
 /// Load as a share of what a dodo can carry.
-pub fn Sim.burden(s: Sim) -> f32 { s.weight() / CARRY }
+pub fn Sim.burden(s: Sim) -> f32 { if s.god { 0.0 } else { s.weight() / CARRY } }
 
 /// 0 light, 1 normal, 2 heavy, 3 overloaded.
 pub fn load_band(k: f32) -> u32 { if k <= 0.35 { 0 } else if k <= 0.75 { 1 } else if k <= 1.0 { 2 } else { 3 } }

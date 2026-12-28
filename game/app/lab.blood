@@ -1,0 +1,146 @@
+/// The test room's way in and out, and the menu that hands out anything in the game.
+/// The real game is lifted out whole while the room is open and put back untouched afterwards.
+namespace app
+
+pub const LAB_TALL: f32 = 660.0
+priv const STAFF: [str; 5] = ["Clerk", "Auditor", "Macaque", "Boar", "The Factor"]
+
+pub fn App.testing(a: App) -> bool { a.kept.len() > 0 }
+
+/// The text to store: always the real game, even from inside the test room.
+pub fn App.keepsake(a: App) -> str { if a.kept.len() > 0 { a.kept[0].save_text() } else { a.sim.save_text() } }
+
+pub fn App.enter_lab(mut a: App) {
+    if a.testing() { return }
+    a.lab_from = a.screen
+    if a.has_save { a.asks |= 1 }
+    // Its own seed, so the real game's luck is not spent here.
+    let room = sim.Sim.test_room(a.next_seed ^ (a.ticks + 1))
+    let real = std.mem.replace(mut a.sim, move room)
+    a.kept.push(move real)
+    a.settle(.Play)
+    a.pad.face = sim.PI
+}
+
+pub fn App.leave_lab(mut a: App) {
+    let real = a.kept.pop() catch { _ => return }
+    a.sim = move real
+    a.settle(a.lab_from)
+}
+
+/// Forget everything on screen that belonged to the other world.
+priv fn App.settle(mut a: App, s: Screen) {
+    a.scene.snap = true
+    a.toasts.clear()
+    a.pings.clear()
+    a.hurts.clear()
+    a.hit_t = 0.0
+    a.hp_lag = 1.0
+    a.danger = 0.0
+    a.acc = 0.0
+    a.open(s)
+}
+
+/// Where the raid clock would be.
+pub fn App.lab_sign(mut a: App) {
+    let size: f32 = if a.ui.small { 15.0 } else { 19.0 }
+    let s = "Test room, god mode"
+    let w = a.ui.width(HEAD, size, s) + 28.0
+    let x = a.ui.w * 0.5 - w * 0.5
+    a.ui.fill(rect(x, a.ui.t + 10.0, w, size + 14.0), INK, 0.8, 11.0)
+    a.ui.text(HEAD, size, x + 14.0, a.ui.t + 17.0 + size * 0.5, s, GOLD, 1.0, .Left)
+    if a.sim.t > 12.0 || a.toasts.len() > 0 { return }
+    let tip = if a.ui.dev == .Touch { "The + button spawns items and enemies" } else { "${a.hint(T_MAP)} spawns items and enemies" }
+    a.ui.label(BODY, if a.ui.small { 14.0 } else { 17.0 }, a.ui.w * 0.5, a.ui.t + size + 40.0, tip, CREAM, 0.95, .Mid)
+}
+
+/// Say one thing at a time: the menu has little room for more.
+priv fn App.report(mut a: App, s: str) {
+    a.toasts.clear()
+    a.toasts.push(Toast { text: s.clone(), t: 0.0 })
+}
+
+priv fn App.lab_pocket(mut a: App, id: u32) {
+    a.toasts.clear()
+    if a.sim.conjure(id) { let n = a.sim.defs[id.to_u64()].stack; let name = a.sim.defs[id.to_u64()].name.clone(); a.report(if n > 1 { "$name x$n, in your pockets" } else { "$name, in your pockets" }) }
+}
+
+priv fn App.lab_use(mut a: App, id: u32) {
+    a.toasts.clear()
+    if a.sim.use_word(id).len() == 0 { a.lab_pocket(id); return }
+    if !a.sim.use_now(id) { return }
+    // Mending takes time, and time stands still in here.
+    if a.sim.defs[id.to_u64()].kind == .Med { a.open(.Play) } else { let name = a.sim.defs[id.to_u64()].name.clone(); a.report("$name, ready to go") }
+}
+
+pub fn App.lab_panel(mut a: App) {
+    let small = a.ui.small
+    let b = a.sheet("Spawn anything", 1000.0, LAB_TALL, false)
+    let gap: f32 = 5.0
+    let row: f32 = if small { 42.0 } else { 50.0 }
+    let foot: f32 = if small { 56.0 } else { 88.0 }
+    let room = b.h - row - foot - 16.0
+    // Every item on one page, however many there come to be: squares as large as will fit.
+    let n = (sim.ITEM_COUNT - 1).to_u64()
+    let s: f32 = 78.0
+    let cols: u64 = 1
+    loop {
+        cols = ((b.w + gap) / (s + gap)).to_u64()
+        let rows = (n + cols - 1) / cols
+        if s <= 41.0 || rows.to_f32() * (s + gap) - gap <= room { break }
+        s -= 1.0
+    }
+    // A controller starts on the goods rather than on the close button.
+    if a.ui.focus == 0 { a.ui.focus = 3000 + a.lab_pick }
+    if a.lab_pick == 0 || a.lab_pick >= sim.ITEM_COUNT { a.lab_pick = 1 }
+    for i in 0..n {
+        let id = i.to_u32() + 1
+        let q = rect(b.x + (i % cols).to_f32() * (s + gap), b.y + (i / cols).to_f32() * (s + gap), s, s)
+        let h = a.ui.spot(3000 + id, q)
+        if h.hot && a.ui.dev == .Pad { a.lab_pick = id }
+        let mine = a.lab_pick == id
+        a.ui.frame(q, INK2, 1.0, 8.0, if mine { GOLD } else if h.hot { 0xffffff } else { tint_of(a.sim.defs[id.to_u64()].rarity) }, if mine || h.hot { 1.0 } else { 0.5 }, if mine { 2.4 } else { 1.4 })
+        a.ui.item(q.shrink(s * 0.03), id, 1.0)
+        if h.alt { a.lab_pick = id; a.lab_use(id) }
+        else if h.click { if mine { a.lab_pocket(id) } else { a.lab_pick = id; a.ui.clicks.push(1) } }
+        if a.screen != .Lab { return }
+    }
+
+    // The chosen thing.
+    let id = a.lab_pick
+    let f = rect(b.x, b.y + b.h - row - 8.0 - foot, b.w, foot)
+    a.ui.frame(f, 0x0b1716, 0.9, 10.0, CREAM, 0.10, 1.2)
+    a.ui.item(rect(f.x + 5.0, f.y + 3.0, foot - 6.0, foot - 6.0), id, 1.0)
+    let it = if sim.is_gun(id) { sim.loaded(id, 1.0) } else { sim.item(id, a.sim.defs[id.to_u64()].stack) }
+    let x = f.x + foot + 8.0
+    let name = if it.n > 1 { "${a.sim.defs[id.to_u64()].name} x${it.n}" } else { a.sim.defs[id.to_u64()].name.clone() }
+    a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, f.y + foot * 0.32, name, tint_of(a.sim.defs[id.to_u64()].rarity), 1.0, .Left)
+    a.ui.text(BODY, if small { 13.0 } else { 15.0 }, x, f.y + foot * 0.70, a.stats_of(it), CREAM, 0.95, .Left)
+    let bw: f32 = if small { 92.0 } else { 120.0 }
+    let bh: f32 = if small { 42.0 } else { 50.0 }
+    let by = f.y + foot * 0.5 - bh * 0.5
+    let word = a.sim.use_word(id)
+    if a.ui.dev == .Pad {
+        // Walking to a button would choose something else on the way, so the pad acts on the square itself.
+        let cy = f.y + foot * 0.5
+        let k = f.x + f.w - (if small { 250.0 } else { 300.0 })
+        let w = a.key_cap(k, cy, "A")
+        a.ui.text(BODY, 16.0, k + w + 8.0, cy, "To pockets", CREAM, 1.0, .Left)
+        if word.len() > 0 { let e = k + w + a.ui.width(BODY, 16.0, "To pockets") + 34.0; let q = a.key_cap(e, cy, "X"); a.ui.text(BODY, 16.0, e + q + 8.0, cy, word, CREAM, 1.0, .Left) }
+    } else if a.ui.button(3100, rect(f.x + f.w - bw - 8.0, by, bw, bh), "To pockets", GOLD, true) { a.lab_pocket(id) }
+    if a.ui.dev != .Pad && word.len() > 0 { if a.ui.button(3101, rect(f.x + f.w - bw * 2.0 - 16.0, by, bw, bh), word, LEAF, true) { a.lab_use(id); if a.screen != .Lab { return } } }
+
+    // Company, and the way to be rid of it.
+    let cw = (b.w - 6.0 * 6.0) / 7.0
+    let y = b.y + b.h - row
+    for k in 0..5u32 {
+        if a.ui.button(3110 + k, rect(b.x + k.to_f32() * (cw + 6.0), y, cw, row), "+ ${STAFF[k.to_u64()]}", INK2, true) {
+            a.toasts.clear()
+            if a.sim.summon(k) { let c = a.sim.living(); a.report("${STAFF[k.to_u64()]} let in, $c in the room") }
+        }
+    }
+    if a.ui.button(3120, rect(b.x + 5.0 * (cw + 6.0), y, cw, row), "Clear room", RED, true) { a.sim.dismiss(); a.report("Room cleared") }
+    if a.ui.button(3121, rect(b.x + 6.0 * (cw + 6.0), y, cw, row), "Empty pockets", RED, true) { a.sim.turn_out(); a.report("Pockets emptied") }
+    // The clock is stopped, so nothing else will pass these sounds on.
+    a.hear()
+}
