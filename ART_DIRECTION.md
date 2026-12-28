@@ -11,6 +11,7 @@
 7. **One name for one thing.** What you carry is in your *pockets*; what adds pockets is a *bag*; things on the ground are *dropped goods*. Places keep their accents: Belle Misère.
 8. **An area that does something is drawn over that area, for as long as it does it.** Chilli is a dull red haze, fire is bright gold, so the two never pass for each other.
 9. **Keys look like keys.** On the raid screen, a prompt naming a key or a controller button uses the cream cap, never plain small text. Sentences in panels may name them in words.
+10. **What goes together is washed together.** In every menu a gun and the rounds it takes share a faint wash behind the picture: yellow for light, red for shells, blue for heavy (`CAL_WASH` in `game/app/kit.blood`). The edge still tells how rare a thing is.
 
 ## Pipeline
 Every model is written as shapes in Blood (`game/art`) and built at load; colour and roughness are per vertex, texture detail comes from generated noise in the shader. Item icons are photographs of the item models. Sounds are synthesised in `web/audio.js`. Gunfire can also be a recording for each of the five guns; Settings has the choice, and recordings are the default where a build has them. Music works the same way: El Choclo is the theme (title and Nest), Tchaikovsky's Symphony No. 5 is the quiet island, his Piano Concerto No. 1 a fight, Swan Lake the cyclone, and the little swans a safe return. The choice of piece is `App.tune` in `game/app/state.blood`.

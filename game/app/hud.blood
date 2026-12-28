@@ -151,7 +151,7 @@ priv fn App.gun_card(mut a: App) {
         return
     }
     let g = sim.fitted(it)
-    a.ui.item(rect(x + 4.0, y - h * 0.22, h * 1.4, h * 1.4), it.id, 1.0)
+    a.ui.picture(rect(x + 4.0, y - h * 0.22, h * 1.4, h * 1.4), it.id, 1.0)
     let spare: u32 = 0
     for q in a.sim.pro.pack { if q.id == it.round { spare += q.n } }
     let low = it.load * 4 <= g.mag
@@ -171,7 +171,7 @@ priv fn App.gun_card(mut a: App) {
     if it.cond < 0.35 { a.ui.text(BODY, 12.0, x + 12.0, y + h - 10.0, "worn", RED, 1.0, .Left) }
     // The other gun, smaller, behind.
     let o = a.sim.pro.worn[(1 - a.sim.me.slot).to_u64()]
-    if sim.is_gun(o.id) && !small { a.ui.item(rect(x + w - 62.0, y - 48.0, 58.0, 58.0), o.id, 0.6) }
+    if sim.is_gun(o.id) && !small { a.ui.picture(rect(x + w - 62.0, y - 48.0, 58.0, 58.0), o.id, 0.6) }
 }
 
 /// What is ready to throw, beside the gun.
@@ -184,7 +184,7 @@ priv fn App.pot_card(mut a: App) {
     let x = a.ui.w - a.ui.r - (if small { 168.0 } else { 236.0 }) - 22.0 - w - 8.0
     let y = a.ui.h - a.ui.b - h - (if small { 10.0 } else { 20.0 })
     a.ui.frame(rect(x, y, w, h), INK, 0.72, 12.0, if a.sim.toss > 0.0 { GOLD } else { CREAM }, if a.sim.toss > 0.0 { 0.9 } else { 0.14 }, 1.4)
-    a.ui.item(rect(x + w * 0.5 - h * 0.46, y + h * 0.02, h * 0.92, h * 0.92), id, 1.0)
+    a.ui.picture(rect(x + w * 0.5 - h * 0.46, y + h * 0.02, h * 0.92, h * 0.92), id, 1.0)
     let n = sim.bag_count(a.sim.pro.pack, id)
     a.ui.text(HEAD, if small { 14.0 } else { 18.0 }, x + w - 8.0, y + h - (if small { 11.0 } else { 14.0 }), "$n", CREAM, 1.0, .Right)
     let _ = a.key_cap(x + 6.0, y + 2.0, a.hint(T_TOSS))
@@ -579,7 +579,7 @@ priv fn App.touch_draw(mut a: App) {
         if b.bit == T_TOSS {
             let id = a.sim.ready_pot()
             let n = sim.bag_count(a.sim.pro.pack, id)
-            a.ui.item(rect(b.x - b.r, b.y - b.r, b.r * 2.0, b.r * 2.0), id, 1.0)
+            a.ui.picture(rect(b.x - b.r, b.y - b.r, b.r * 2.0, b.r * 2.0), id, 1.0)
             a.ui.fill(rect(b.x + b.r * 0.35, b.y + b.r * 0.35, 18.0, 18.0), CREAM, 1.0, 9.0)
             a.ui.text(HEAD, 12.0, b.x + b.r * 0.35 + 9.0, b.y + b.r * 0.35 + 9.0, "$n", INK, 1.0, .Mid)
             continue
