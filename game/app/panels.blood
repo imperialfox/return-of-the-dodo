@@ -10,6 +10,7 @@ priv const HOURS: [str; 3] = ["Morning", "Late afternoon", "Dusk"]
 
 pub fn App.panels(mut a: App) {
     // Behind these the raid goes on and the dodo walks, so nothing dims it.
+    a.peek.turn()
     // Nor behind a counter in the Nest, which is in pieces round whoever keeps it.
     if a.live() { a.live_hud() } else if !a.stalled() { a.ui.fill(rect(0.0, 0.0, a.ui.w, a.ui.h), 0x07100f, HUSH, 0.0) }
     match a.screen {
@@ -35,6 +36,7 @@ pub fn App.panels(mut a: App) {
         .Proofs => a.proofs_panel()
         _ => {}
     }
+    if a.screen == .Bag || a.screen == .Trade { a.peek_pane() }
     // Help and the wiki wait for the reader; anything said meanwhile is kept until they close.
     if a.screen == .Help || a.screen == .Wiki || a.screen == .Wrong { return }
     let step: f32 = if a.ui.small { 35.0 } else { 38.0 }
@@ -84,10 +86,13 @@ pub fn App.slot(mut a: App, area: sim.Area, i: u64, b: Box, ghost: u32) {
     let hidden = area == .Cache && i >= a.sim.caches[a.sim.open.to_u64()].known.to_u64()
     let mine = a.sel.on && a.sel.area == area && a.sel.i == i
     if h.hot && a.ui.dev == .Pad { a.sel = Pick { on: true, area, i } }
-    let edge = if mine { GOLD } else if h.hot { 0xffffff } else if it.id != 0 { tint_of(a.sim.defs[it.id.to_u64()].rarity) } else { CREAM }
-    let ea: f32 = if mine || h.hot { 1.0 } else if it.id != 0 { 0.5 } else { 0.10 }
+    if h.hot { a.peek_at(it, area, i, b) } else if mine { a.peek.light(it.id) }
+    let goes = !mine && !h.hot && a.peek.goes(it.id)
+    if goes { a.ui.glow(b, CAL_WASH[a.peek.cal.to_u64()], 0.55, 8.0, 8.0) }
+    let edge = if mine { GOLD } else if goes { CAL_WASH[a.peek.cal.to_u64()] } else if h.hot { 0xffffff } else if it.id != 0 { tint_of(a.sim.defs[it.id.to_u64()].rarity) } else { CREAM }
+    let ea: f32 = if mine || h.hot || goes { 1.0 } else if it.id != 0 { 0.5 } else { 0.10 }
     // The island shows through, most of all where there is nothing.
-    a.ui.frame(b, INK2, if it.id != 0 { CARD } else { BARE }, 8.0, edge, ea, if mine { 2.4 } else { 1.4 })
+    a.ui.frame(b, INK2, if it.id != 0 { CARD } else { BARE }, 8.0, edge, ea, if mine || goes { 2.4 } else { 1.4 })
     if hidden {
         // Still rummaging: the next slot fills as you search.
         let c = a.sim.open.to_u64()
@@ -228,8 +233,13 @@ priv fn App.detail(mut a: App, b: Box) {
     a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, b.y + (if small { 14.0 } else { 20.0 }), a.sim.defs[i].name, ink_of(a.sim.defs[i].rarity), 1.0, .Left)
     let stats = a.stats_of(it)
     let why = a.wanted(it.id)
+    // A mouse gets this in a pane of its own. What somebody still wants matters more than whether it is better.
+    let mine = if a.ui.dev == .Mouse || why.len() > 0 { sim.EMPTY } else { a.rival(it, a.sel.area, a.sel.i) }
+    let room = b.w - (if small { 64.0 } else { 94.0 }) - a.acts(it) - 14.0
     // A phone has room for one thing to say in two short lines; elsewhere there is a line for the numbers and one for the rest.
-    if small { let _ = a.ui.para(BODY, 12.5, x, b.y + 23.0, b.w - 64.0 - a.acts(it) - 14.0, if why.len() > 0 { why } else { stats }, if why.len() > 0 { LEAF } else { CREAM }, 1.0) } else {
+    if mine.id != 0 {
+        a.peek_lines(it, mine, x, b.y + (if small { 31.0 } else { 45.0 }), if small { 15.0 } else { 21.0 }, if small { 12.5 } else { 15.0 }, room)
+    } else if small { let _ = a.ui.para(BODY, 12.5, x, b.y + 23.0, room, if why.len() > 0 { why } else { stats }, if why.len() > 0 { LEAF } else { CREAM }, 1.0) } else {
     a.ui.text(BODY, 15.0, x, b.y + 44.0, stats, CREAM, 0.95, .Left)
     a.ui.text(BODY, 14.5, x, b.y + 66.0, if why.len() > 0 { why.clone() } else if it.fit != 0 { a.parts_of(it) } else if kind == .Fit && a.ui.dev == .Pad { "X fits it to the gun in your belt." } else { a.sim.defs[i].note.clone() }, if why.len() > 0 { LEAF } else { CREAM }, if why.len() > 0 { 1.0 } else { 0.75 }, .Left)
     }
@@ -396,8 +406,8 @@ priv fn App.bag_panel(mut a: App) {
     let band = sim.load_band(k)
     let kg = tenth(a.sim.weight())
     let by = b.y + b.h - pad - 6.0
-    a.ui.text(BODY, if small { 12.5 } else { 14.0 }, b.x + pad, by - 10.0, "$kg of 26 kg", if band > 1 { 0xffb09e } else { CREAM }, 0.9, .Left)
-    a.ui.bar(rect(b.x + pad, by, b.w - pad * 2.0, 6.0), k, if band > 1 { RED } else if band == 0 { LEAF } else { GOLD }, 0.0)
+    a.ui.text(BODY, if small { 12.5 } else { 14.0 }, b.x + pad, by - 10.0, "$kg of 26 kg", if band > 2 { 0xffb09e } else { load_ink(band) }, 0.9, .Left)
+    a.ui.bar(rect(b.x + pad, by, b.w - pad * 2.0, 6.0), k, if band > 1 { load_ink(band) } else { LEAF }, 0.0)
 
     // What the dodo wears, at the edge and thinner. What is in the gizzard survives the dodo, so it is kept apart, in gold.
     let ghosts: [u32; 5] = [sim.G_PISTOL, sim.G_CARB, sim.V_CANE, sim.H_POT, sim.P_SATCH]

@@ -34,7 +34,7 @@ You have eight pockets of your own. A bag adds more, and only one fits at a time
 ## Weight
 <!-- also: heavy slow load encumbered overloaded carry limit kilograms kg burden -->
 
-You can carry 26 kg. What you wear counts too.
+You can carry 26 kg. What you wear counts too. The weight on the screen turns amber when you are heavy, which is your warning, and red when you are overloaded. On a phone the pockets button changes colour as well.
 
 - **Light**, up to 35 %: you move a little faster.
 - **Steady**, up to 75 %: normal.

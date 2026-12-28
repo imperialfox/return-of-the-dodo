@@ -33,6 +33,7 @@
 | Locked rooms in a browser | `node tests/doors.cjs mouse`, `touch`, `pad` |
 | The Chief Bailiff in a browser | `node tests/chief.cjs mouse`, `touch`, `pad` |
 | Walking with the pockets, a search or the map open | `node tests/roam.cjs mouse`, `touch`, `pad` |
+| What a find is worth beside yours, matching rounds, the load, the nearest way out | `node tests/compare.cjs mouse`, `touch`, `pad` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |
 | The wiki in a browser | `node tests/wiki.cjs mouse`, `touch`, `pad` |
