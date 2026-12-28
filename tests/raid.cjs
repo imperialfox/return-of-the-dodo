@@ -63,7 +63,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${how}
 
   // The shop: a bandage is the second thing on sale.
   await goto(6, -0.9, S.Trade, 'the shop');
-  const cash = s.cash; await hit(101); s = await read();
+  if (touch) await hit(12); const cash = s.cash; await hit(101); s = await read();
   check(s.cash === cash - 25, 'buys a bandage for 25', s.cash);
   await shot('shop'); await back();
   await goto(-6.6, -3.1, S.Bag, 'the stash');
