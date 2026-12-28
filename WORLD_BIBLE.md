@@ -12,6 +12,6 @@ A made-up island, inspired by Mauritius and not a map of it.
 
 **The Company**, the animals that came on the ships and stayed as management: rat clerks and auditors, macaques, boar bailiffs, and the Factor, who keeps the extinction certificates in the mill.
 
-**Places.** The Nest, under an old cellar hatch. On Cane Coast: Trou Rouille, a village of painted tin; the Overseer's House; the Checkpoint; the Company Depot; Belle Misère Mill; the North Jetty, Smuggler's Cut and the Culvert.
+**Places.** The Nest, under an old cellar hatch. On Cane Coast: Trou Rouille, a village of painted tin; the Overseer's House; the Checkpoint; the Company Depot; Belle Misère Mill; the North Jetty, Smuggler's Cut and the Culvert. Three locked rooms: the vanilla shed, the pay office, and the Museum of the Late Dodo, which is about the hero and was opened too early.
 
 **Tone.** Deadpan. The joke is bureaucracy meeting survival. Colonial history is the background, and the target of the joke is always the Company, never the people it exploited. No real people, companies or tragedies are named.
