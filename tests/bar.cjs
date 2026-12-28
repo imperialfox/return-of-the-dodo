@@ -32,7 +32,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   // Settings as they were before there was a hotbar.
   await page.evaluate(() => { const s = JSON.parse(dodo.take(1)); delete s.bar; s.keys = s.keys.slice(0, 21); s.sfx = 0.25; dodo.give(1, JSON.stringify(s)); });
   let set = await page.evaluate(() => JSON.parse(dodo.take(1)));
-  check(set.sfx === 0.25 && set.keys.length === 29 && set.bar.join() === '11,12,49,50,36,37,38', 'older settings keep every choice and gain the usual bar', set);
+  check(set.sfx === 0.25 && set.keys.length === 30 && set.bar.join() === '11,12,49,50,36,37,38', 'older settings keep every choice and gain the usual bar', set);
 
   await raid([[TIN, 2], [BAND, 3], [TEA, 2], [CAKE, 2], [SCRAP, 3], [FLAME, 1], [POULT, 1]], { hp: 60 });
   await g.shot(`${out}/bar_${how}.jpg`);

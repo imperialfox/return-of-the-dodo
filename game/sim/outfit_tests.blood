@@ -78,3 +78,24 @@ test "errands know their place" {
     let t = errand_table()
     assert errand_at(t[4], 0) && !errand_at(t[4], HIGH) && errand_at(t[9], HIGH) && !errand_at(t[9], 0) && errand_at(t[7], 0) && !errand_at(t[7], HIGH) && !errand_at(t[3], 0) && errand_at(t[2], HIGH)
 }
+
+test "guns are filled from the stash first, each with the rounds it has" {
+    let s = Sim.new(9)
+    for i in 0..s.pro.stash.len() { s.pro.stash[i] = EMPTY }
+    for i in 0..s.pro.pack.len() { s.pro.pack[i] = EMPTY }
+    s.pro.worn[0].load = 3
+    s.pro.worn[0].round = A_LIGHT
+    s.pro.worn[1] = loaded(G_BOLT, 1.0)
+    s.pro.worn[1].load = 0
+    s.pro.worn[1].round = A_HEAVY
+    s.pro.stash[0] = item(A_LIGHT, 4)
+    s.pro.pack[0] = item(A_LIGHT, 40)
+    s.pro.stash[1] = item(A_HEAVY_AP, 30)
+    let room = fitted(s.pro.worn[0]).mag - 3 + fitted(s.pro.worn[1]).mag
+    assert s.unfilled() == room
+    assert s.fill_guns() == room
+    assert s.pro.worn[0].load == fitted(s.pro.worn[0]).mag && s.pro.worn[0].round == A_LIGHT
+    assert s.pro.worn[1].load == fitted(s.pro.worn[1]).mag && s.pro.worn[1].round == A_HEAVY_AP
+    assert bag_count(s.pro.stash, A_LIGHT) == 0 && bag_count(s.pro.pack, A_LIGHT) == 40 - (room - fitted(s.pro.worn[1]).mag - 4)
+    assert s.unfilled() == 0 && s.fill_guns() == 0
+}

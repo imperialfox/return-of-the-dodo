@@ -1,0 +1,96 @@
+/// Work left at the bench: it takes a trip to finish, however the trip ends, and makes more of less or what nothing else makes.
+namespace sim
+
+@derive(Copy)
+pub struct Job { pub out: u32, pub n: u32, pub level: u32, pub a: u32, pub an: u32, pub b: u32, pub bn: u32 }
+
+/// Kept in this order: a save holds the row.
+pub const JOBS: [Job; 8] = [
+    Job { out: 6, n: 90, level: 0, a: 25, an: 2, b: 24, bn: 2 },
+    Job { out: 8, n: 30, level: 0, a: 22, an: 2, b: 24, bn: 2 },
+    Job { out: 27, n: 4, level: 0, a: 23, an: 4, b: 0, bn: 0 },
+    Job { out: 12, n: 2, level: 0, a: 13, an: 1, b: 23, bn: 2 },
+    Job { out: 9, n: 60, level: 1, a: 25, an: 4, b: 24, bn: 2 },
+    Job { out: 26, n: 2, level: 1, a: 22, an: 8, b: 24, bn: 1 },
+    Job { out: 10, n: 40, level: 2, a: 9, an: 40, b: 22, bn: 3 },
+    Job { out: 13, n: 3, level: 1, a: 50, an: 2, b: 23, bn: 1 },
+]
+/// Room for this many at the best bench, one fewer for each level below it.
+pub const BENCHES: u32 = 3
+/// A trip shorter than this is no trip, seconds.
+pub const SHIFT: f32 = 90.0
+
+/// `Profile.jobs` holds a byte for each place: 0 for none, otherwise the row and one more, with the top bit set once it is done.
+priv const DONE: u32 = 128
+
+priv fn Profile.place_at(p: Profile, k: u32) -> u32 { p.jobs >> (k * 8) & 255 }
+
+/// The row in `JOBS` of what lies in place `k`, or -1.
+pub fn Profile.job(p: Profile, k: u32) -> i32 { (p.place_at(k) & 127).to_i32() - 1 }
+pub fn Profile.job_done(p: Profile, k: u32) -> bool { p.place_at(k) & DONE != 0 }
+
+priv fn Profile.lay(mut p: Profile, k: u32, v: u32) { p.jobs = p.jobs & ~(255u32 << (k * 8)) | v << (k * 8) }
+
+fn sound_jobs(all: u32) -> bool {
+    if all >> 24 != 0 { return false }
+    for k in 0..BENCHES { let v = all >> (k * 8) & 255; if (v & 127).to_u64() > JOBS.len() || v == DONE { return false } }
+    true
+}
+
+pub fn Sim.benches(s: Sim) -> u32 { s.pro.levels[0] + 1 }
+
+/// The first empty place, or -1.
+pub fn Sim.free_bench(s: Sim) -> i32 {
+    for k in 0..s.benches() { if s.pro.job(k) < 0 { return k.to_i32() } }
+    -1
+}
+
+pub fn Sim.jobs_done(s: Sim) -> u32 {
+    let n: u32 = 0
+    for k in 0..BENCHES { if s.pro.job_done(k) { n += 1 } }
+    n
+}
+
+pub fn Sim.can_start(s: Sim, i: u64) -> bool {
+    let j = JOBS[i]
+    s.phase == .Base && s.pro.levels[0] >= j.level && s.free_bench() >= 0 && s.owned(j.a) >= j.an && (j.b == 0 || s.owned(j.b) >= j.bn)
+}
+
+pub fn Sim.start_job(mut s: Sim, i: u64) -> bool {
+    if !s.can_start(i) { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    let j = JOBS[i]
+    s.spend(j.a, j.an)
+    if j.b != 0 { s.spend(j.b, j.bn) }
+    let k = s.free_bench().to_u32()
+    s.pro.lay(k, i.to_u32() + 1)
+    s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    true
+}
+
+/// Take what is ready, or take back what went into something that is not. All of it or none.
+pub fn Sim.clear_bench(mut s: Sim, k: u32) -> bool {
+    let i = s.pro.job(k)
+    if s.phase != .Base || i < 0 { return false }
+    let j = JOBS[i.to_u64()]
+    let due: [Item; 2] = if s.pro.job_done(k) { [item(j.out, j.n), EMPTY] } else { [item(j.a, j.an), item(j.b, j.bn)] }
+    let stash = s.pro.stash.clone()
+    let pack = s.pro.pack.clone()
+    for it in due {
+        if it.id == 0 { continue }
+        let rest = stash_add(s.defs, mut stash, it)
+        if rest.id != 0 && bag_add(s.defs, mut pack, rest).id != 0 { s.say("Nowhere to put it."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    }
+    s.pro.stash = stash
+    s.pro.pack = pack
+    s.pro.lay(k, 0)
+    s.emit(.Take, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    true
+}
+
+/// As a trip ends.
+fn Sim.finish_jobs(mut s: Sim) {
+    if s.god || s.t < SHIFT { return }
+    for k in 0..BENCHES { if s.pro.job(k) >= 0 { let v = s.pro.place_at(k); s.pro.lay(k, v | DONE) } }
+}

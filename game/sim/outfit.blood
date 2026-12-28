@@ -85,7 +85,7 @@ pub fn Sim.wear_kit(mut s: Sim, k: [u32], keep: [u32]) -> Option<Vec<(u32, u32)>
     }
     for it in extra { let rest = bag_add(s.defs, mut pack, it); if rest.id != 0 { heap.push(rest) } }
     let stash = bag(s.pro.stash.len())
-    for it in heap { if it.id != 0 { if bag_add(s.defs, mut stash, it).id != 0 { s.say("The stash has no room for what you would leave behind."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return .None } } }
+    for it in heap { if it.id != 0 { if bag_pile(mut stash, it, stash_cap(s.defs, heap, it.id)).id != 0 { s.say("The stash has no room for what you would leave behind."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return .None } } }
     s.pro.worn = worn
     s.pro.pack = pack
     s.pro.stash = stash
@@ -135,4 +135,49 @@ pub fn errand_at(d: ErrandDef, map: u32) -> bool {
         .Bring => (d.what != Q_LEDGER && d.what != Q_CERT) || map == 0,
         _ => false,
     }
+}
+
+/// Fill the guns that are worn, at home, out of the stash and then the pockets. Each keeps the rounds it has in it; an empty one takes what there is most of.
+/// Answers how many rounds went in.
+pub fn Sim.fill_guns(mut s: Sim) -> u32 {
+    let total: u32 = 0
+    if s.phase != .Base { return 0 }
+    for i in 0..2u64 {
+        let it = s.pro.worn[i]
+        if !is_gun(it.id) { continue }
+        let g = fitted(it)
+        if it.load >= g.mag { continue }
+        if it.load == 0 && s.owned(it.round) == 0 {
+            let most: u32 = 0
+            for id in 1..ITEM_COUNT { if s.defs[id.to_u64()].kind == .Ammo && s.defs[id.to_u64()].a == g.cal && s.owned(id) > most { most = s.owned(id); it.round = id } }
+        }
+        let got = bag_take(mut s.pro.stash, it.round, g.mag - it.load)
+        got += bag_take(mut s.pro.pack, it.round, g.mag - it.load - got)
+        it.load += got
+        s.pro.worn[i] = it
+        total += got
+    }
+    if total > 0 { s.emit(.Loaded, s.me.x, s.me.z, 0.0, 0.0); s.dirty = true }
+    total
+}
+
+/// How many rounds the guns that are worn could still take from what is at home.
+pub fn Sim.unfilled(s: Sim) -> u32 {
+    let n: u32 = 0
+    let had: u32 = 0
+    let last: u32 = 0
+    for i in 0..2u64 {
+        let it = s.pro.worn[i]
+        if !is_gun(it.id) { continue }
+        let g = fitted(it)
+        let spare: u32 = 0
+        for id in 1..ITEM_COUNT { if s.defs[id.to_u64()].kind == .Ammo && s.defs[id.to_u64()].a == g.cal && (it.load == 0 || id == it.round) { spare += s.owned(id) } }
+        // Two guns of one kind share what there is.
+        if i == 1 && had == g.cal + 1 { spare = if spare > last { spare - last } else { 0 } }
+        let room = if it.load < g.mag { g.mag - it.load } else { 0 }
+        last = if room < spare { room } else { spare }
+        had = g.cal + 1
+        n += last
+    }
+    n
 }

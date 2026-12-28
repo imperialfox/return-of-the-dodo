@@ -40,6 +40,9 @@
 | Same again, still to find, change underfoot, the end of a trip | `node tests/again.cjs mouse`, `touch`, `pad` |
 | Flags and the compass | `node tests/marks.cjs mouse`, `touch`, `pad` (two players: `together.cjs`) |
 | Insurance | `blood test game/sim`, `node tests/hatch.cjs mouse`, `touch`, `pad` |
+| Finding things in the stash, what came home, what the trader is short of, the list of ways out | `blood test game/sim`, `node tests/find.cjs mouse`, `touch`, `pad` |
+| Work left at the bench during a trip | `blood test game/sim`, `node tests/jobs.cjs mouse`, `touch`, `pad` |
+| What a thing is for, Fill guns, cases for the stash | `blood test game/sim`, `node tests/about.cjs mouse`, `touch`, `pad` |
 | Easier to see: colours, small print, soft flashes, damage numbers | `node tests/sight.cjs mouse`, `touch`, `pad` |
 | Up the hatch: kits, cures, the small map | `node tests/hatch.cjs mouse`, `touch`, `pad` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |

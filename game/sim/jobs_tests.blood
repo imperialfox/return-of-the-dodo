@@ -1,0 +1,67 @@
+namespace sim
+
+priv fn stocked() -> Sim {
+    let s = Sim.new(4)
+    for i in 0..s.pro.stash.len() { s.pro.stash[i] = EMPTY }
+    s.pro.stash[0] = item(25, 10)
+    s.pro.stash[1] = item(24, 10)
+    s.pro.stash[2] = item(22, 10)
+    s
+}
+
+test "work left at the bench is ready after a trip, and not before" {
+    let s = stocked()
+    assert s.start_job(0)
+    assert s.owned(25) == 8 && s.owned(24) == 8
+    assert s.pro.job(0) == 0 && !s.pro.job_done(0)
+    // One place at the first bench, and better work needs a better one.
+    assert !s.start_job(1) && !s.can_start(4)
+    let had = s.owned(A_LIGHT)
+    s.deploy(5)
+    s.t = SHIFT + 1.0
+    s.die("Something")
+    assert s.pro.job_done(0)
+    s.go_home()
+    s.pro.pack = bag(8)
+    assert s.clear_bench(0) && s.pro.jobs == 0
+    assert s.owned(A_LIGHT) == 90
+    assert had < 90 && !s.clear_bench(0)
+}
+
+test "stepping out and in again finishes nothing" {
+    let s = stocked()
+    let _ = s.start_job(0)
+    s.deploy(5)
+    s.abandon()
+    assert !s.pro.job_done(0) && s.pro.job(0) == 0
+}
+
+test "what is not ready gives back what went in, if there is room" {
+    let s = stocked()
+    let _ = s.start_job(0)
+    assert s.clear_bench(0)
+    assert s.owned(25) == 10 && s.owned(24) == 10 && s.pro.jobs == 0
+    let _ = s.start_job(0)
+    for i in 0..s.pro.stash.len() { s.pro.stash[i] = item(A_SHELL, 24) }
+    for i in 0..s.pro.pack.len() { s.pro.pack[i] = item(A_SHELL, 24) }
+    assert !s.clear_bench(0) && s.pro.job(0) == 0
+}
+
+test "a better bench has room for more, side by side" {
+    let s = stocked()
+    s.pro.levels[0] = 2
+    assert s.start_job(0) && s.start_job(1) && s.start_job(4)
+    assert s.pro.job(0) == 0 && s.pro.job(1) == 1 && s.pro.job(2) == 4 && s.free_bench() == -1
+    assert s.clear_bench(1) && s.pro.job(1) == -1 && s.pro.job(2) == 4 && s.free_bench() == 1
+    assert sound_jobs(s.pro.jobs) && !sound_jobs(200) && !sound_jobs(128) && !sound_jobs(1 << 24)
+}
+
+test "a save from before there were jobs loads with an empty bench" {
+    let s = Sim.new(3)
+    let body = std.json.encode(SaveBody { pro: s.pro.clone(), raid: [] }).replace("\"jobs\":0,", "")
+    assert !body.contains("jobs")
+    let q = stocked()
+    let _ = q.start_job(0)
+    q.load_text("DODO 9 ${checksum(body)} $body")?
+    assert q.pro.jobs == 0
+}

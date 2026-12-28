@@ -179,6 +179,13 @@ priv fn App.ware(mut a: App, i: u64, r: Box) -> bool {
 }
 
 /// Selling and mending: everything lies where it lies in the pockets, and the bargain is along the bottom.
+/// Drawn as a line of help while nothing is chosen.
+priv fn App.shortage(mut a: App, s: Stall) {
+    let q = sim.short_of(a.sim.pro.raids)
+    let (one, two, three) = (a.sim.defs[q[0].to_u64()].name.lower(), a.sim.defs[q[1].to_u64()].name.lower(), a.sim.defs[q[2].to_u64()].name.lower())
+    a.whisper(s, "Until your next trip he pays more for $one, $two and $three.")
+}
+
 priv fn App.counter(mut a: App, s: Stall) {
     let small = a.ui.small
     let card = a.card_box()
@@ -209,7 +216,7 @@ priv fn App.counter(mut a: App, s: Stall) {
     a.grid(.Stash, rect(t.x + s.pad, t.y + s.pad, t.w - s.pad * 2.0, t.h - s.pad * 2.0), c, "Stash", s.head)
 
     let it = if a.sel.on { a.sim.at(a.sel.area, a.sel.i) } else { sim.EMPTY }
-    if it.id == 0 { a.whisper(s, "Choose something to sell or mend. He pays less than it is worth and tells you so."); return }
+    if it.id == 0 { a.shortage(s); return }
     let d = it.id.to_u64()
     a.ui.pane(card, PICKED)
     let im = card.h - 6.0
@@ -221,9 +228,13 @@ priv fn App.counter(mut a: App, s: Stall) {
     let by = card.y + (card.h - bh) * 0.5
     let fix = a.sim.repair_cost(it)
     let mend = fix > 0 && it.cond <= 0.93
+    let asked = a.sim.defs[d].name.clone()
+    a.ask_about(it.id, rect(x - 4.0, card.y, card.x + card.w - x - 20.0 - (bw + 8.0) * (if mend { 2.0 } else { 1.0 }), card.h), x + a.ui.width(HEAD, if small { 16.0 } else { 20.0 }, asked), card.y + card.h * 0.30)
+    if a.screen == .About { return }
     let why = a.wanted(it.id)
+    if why.len() == 0 && a.sim.is_short(it.id) { why = "He is short of these, and pays more until your next trip." }
     let _ = a.ui.para(BODY, if small { 12.5 } else { 15.0 }, x, card.y + card.h * (if small { 0.44 } else { 0.50 }), card.x + card.w - x - 24.0 - bw * (if mend { 2.0 } else { 1.0 }), if why.len() > 0 { why } else { a.stats_of(it) }, if why.len() > 0 { LEAF } else { CREAM }, 1.0)
-    let worth = sim.sale_value(a.sim.defs, it)
+    let worth = a.sim.bid(it)
     let evidence = a.sim.defs[d].kind == .Quest
     let kept = a.keeps(it.id)
     let dear = a.dear(it, true)
@@ -232,7 +243,7 @@ priv fn App.counter(mut a: App, s: Stall) {
 }
 
 /// An ingredient: icon and have/need. Returns where the next one goes.
-priv fn App.need(mut a: App, x: f32, cy: f32, s: f32, id: u32, n: u32) -> f32 {
+pub fn App.need(mut a: App, x: f32, cy: f32, s: f32, id: u32, n: u32) -> f32 {
     if id == 0 || n == 0 { return x }
     let have = a.sim.owned(id)
     a.ui.item(rect(x, cy - s * 0.5, s, s), id, if have >= n { 1.0 } else { 0.45 })
@@ -243,8 +254,8 @@ priv fn App.need(mut a: App, x: f32, cy: f32, s: f32, id: u32, n: u32) -> f32 {
 }
 
 pub fn App.bench_panel(mut a: App) {
-    let s = a.stall("Workbench", [(0u32, "Make"), (1, "Improve the Nest")])
-    if a.tab == 0 { a.recipes(s) } else { a.improve(s) }
+    let s = a.stall("Workbench", [(0u32, "Make"), (1, "Improve the Nest"), (2, "While you are out")])
+    if a.tab == 0 { a.recipes(s) } else if a.tab == 1 { a.improve(s) } else { a.jobs(s) }
     a.till(.Bench, true)
 }
 

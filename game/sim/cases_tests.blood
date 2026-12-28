@@ -1,0 +1,59 @@
+namespace sim
+
+priv fn cleared() -> Sim {
+    let s = Sim.new(9)
+    for i in 0..s.pro.stash.len() { s.pro.stash[i] = EMPTY }
+    for i in 0..s.pro.pack.len() { s.pro.pack[i] = EMPTY }
+    s
+}
+
+test "a case makes its own kind pile deeper, in the stash and nowhere else" {
+    let s = cleared()
+    assert s.cap(.Stash, A_LIGHT) == 60
+    s.pro.stash[5] = item(O_CRATE, 1)
+    assert s.cap(.Stash, A_LIGHT) == 300 && s.cap(.Pack, A_LIGHT) == 60 && s.cap(.Stash, M_BAND) == 5
+    assert s.gift(item(A_LIGHT, 250))
+    assert s.pro.stash[0].n == 250
+    s.pro.pack[0] = item(A_LIGHT, 60)
+    assert s.quick(.Pack, 0)
+    assert s.pro.stash[0].n == 300 && s.pro.stash[1].n == 10 && s.pro.pack[0].id == 0
+}
+
+test "a squareful goes to the pockets and the rest stays" {
+    let s = cleared()
+    s.pro.stash[5] = item(O_CRATE, 1)
+    s.pro.stash[6] = item(O_HOOKS, 1)
+    s.pro.stash[0] = item(A_LIGHT, 250)
+    let key = D_SHED
+    s.pro.stash[1] = item(key, 3)
+    assert s.shift(.Stash, 0, .Pack, 0)
+    assert s.pro.pack[0].n == 60 && s.pro.stash[0].n == 190
+    assert s.quick(.Stash, 1) && s.quick(.Stash, 1)
+    assert s.pro.stash[1].n == 1 && bag_count(s.pro.pack, key) == 2
+    // Swapping a deep pile for something else would leave part of it nowhere.
+    s.pro.pack[4] = item(M_BAND, 1)
+    assert !s.shift(.Stash, 0, .Pack, 4) && !s.shift(.Pack, 4, .Stash, 0)
+    assert s.pro.stash[0].n == 190 && s.pro.pack[4].id == M_BAND
+    // Moving it about the stash keeps it whole.
+    assert s.shift(.Stash, 0, .Stash, 9) && s.pro.stash[9].n == 190
+}
+
+test "nothing is lost when the case goes" {
+    let s = cleared()
+    let n = s.pro.stash.len().to_u32()
+    for i in 1..s.pro.stash.len() { s.pro.stash[i] = item(A_LIGHT, 300) }
+    s.sort_stash([])
+    assert bag_count(s.pro.stash, A_LIGHT) == 300 * (n - 1)
+    s.pro.stash[0] = item(O_CRATE, 1)
+    s.sort_stash([])
+    assert bag_count(s.pro.stash, A_LIGHT) == 300 * (n - 1) && bag_count(s.pro.stash, O_CRATE) == 1
+}
+
+test "a kit is worn out of a stash with a case in it" {
+    let s = cleared()
+    s.pro.stash[0] = item(O_CRATE, 1)
+    for i in 1..s.pro.stash.len() { s.pro.stash[i] = item(A_LIGHT, 300) }
+    let k = s.kit_now()
+    match s.wear_kit(k, [0, 0]) { .Some(_) => {}, .None => { assert false } }
+    assert bag_count(s.pro.stash, A_LIGHT) == 300 * (s.pro.stash.len().to_u32() - 1)
+}

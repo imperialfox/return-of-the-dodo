@@ -1,0 +1,28 @@
+/// What Old Cylindraspis is short of: three things, for which he pays more until the next trip.
+namespace sim
+
+/// Things that turn up again and again, so that waiting for him to want one is worth it.
+priv const STAPLES: [u32; 18] = [7, 10, 12, 13, 22, 23, 24, 25, 26, 27, 29, 30, 31, 32, 36, 37, 38, 51]
+/// How much of the price he pays for those, where the rest fetches 0.55 of it.
+pub const EAGER: f32 = 0.8
+
+/// The same three for everybody who has been out so many times.
+pub fn short_of(raids: u32) -> [u32; 3] {
+    let n = STAPLES.len()
+    let r = Rng.new(raids.to_u64() * 7919 + 31)
+    let a = r.pick(n)
+    let b = (a + 1 + r.pick(n - 1)) % n
+    let c = r.pick(n)
+    while c == a || c == b { c = (c + 1) % n }
+    [STAPLES[a], STAPLES[b], STAPLES[c]]
+}
+
+pub fn Sim.is_short(s: Sim, id: u32) -> bool { among(short_of(s.pro.raids), id) }
+
+/// What he gives for it today.
+pub fn Sim.bid(s: Sim, it: Item) -> u32 {
+    let plain = sale_value(s.defs, it)
+    if it.id == 0 || !s.is_short(it.id) { return plain }
+    let all = (s.defs[it.id.to_u64()].value.to_f32() * it.n.to_f32() * EAGER * (0.35 + 0.65 * it.cond)).to_u32()
+    if all > plain { all } else { plain }
+}

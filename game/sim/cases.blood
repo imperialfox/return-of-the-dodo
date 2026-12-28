@@ -1,0 +1,41 @@
+/// Cases: things that lie in the stash and let one kind of thing be piled deeper there.
+/// They hold nothing themselves, so taking one away loses nothing: what is piled deep stays so until it is moved.
+namespace sim
+
+/// How many times deeper.
+pub const DEEPER: u32 = 5
+
+/// Which case keeps this kind of thing, or 0.
+pub fn case_for(d: ItemDef) -> u32 { match d.kind { .Ammo => O_CRATE, .Med | .Food => O_CHEST, .Key => O_HOOKS, _ => 0 } }
+
+/// How many of something go in one square of this stash.
+pub fn stash_cap(defs: [ItemDef], stash: [Item], id: u32) -> u32 {
+    let d = id.to_u64()
+    let c = case_for(defs[d])
+    if c != 0 && bag_count(stash, c) > 0 { defs[d].stack * DEEPER } else { defs[d].stack }
+}
+
+/// Into the stash; answers what did not fit.
+pub fn stash_add(defs: [ItemDef], mut stash: Vec<Item>, it: Item) -> Item {
+    if it.id == 0 { return EMPTY }
+    let cap = stash_cap(defs, stash, it.id)
+    bag_pile(mut stash, it, cap)
+}
+
+/// How many of something go in one square of a place.
+pub fn Sim.cap(s: Sim, a: Area, id: u32) -> u32 { if a == .Stash { stash_cap(s.defs, s.pro.stash, id) } else { s.defs[id.to_u64()].stack } }
+
+/// Sort by kind, then id, merging stacks. The kinds in `first` lead. Without its case a deep pile may need more squares than there are:
+/// then nothing moves, and the answer is no.
+pub fn stash_sort(defs: [ItemDef], mut b: Vec<Item>, first: [u32]) -> bool {
+    let out = bag(b.len())
+    for early in [true, false] {
+        for id in 1..ITEM_COUNT {
+            if among(first, id) != early { continue }
+            let cap = stash_cap(defs, b, id)
+            for i in 0..b.len() { if b[i].id == id { if bag_pile(mut out, b[i], cap).id != 0 { return false } } }
+        }
+    }
+    for i in 0..b.len() { b[i] = out[i] }
+    true
+}

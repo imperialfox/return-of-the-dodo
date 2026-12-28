@@ -20,6 +20,11 @@ A drain in the cliffs to the east. It is free and quiet, but you only fit if you
 
 At Smuggler's Cut in the far north. Pay 150 rupees from your purse and wait 4 seconds under the sacks. It takes any load.
 
+## List of exits
+<!-- also: list exits extracts extraction which available ready press key l tap clock available -->
+
+Press L, tap the clock on a touch screen, or hold LT and press View on a controller. A list comes up for a few seconds: every way out, the nearest first, which way, how far, and whether it would take you now. If not, it says what it wants. Press again to put the list away.
+
 ## Flags and signs
 <!-- also: compass mark marker pin ping waypoint flag direction north point out way arrow lost find friend show where -->
 

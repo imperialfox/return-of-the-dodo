@@ -1,0 +1,61 @@
+/// The workbench while nobody is at it: work that gets done during a trip. The rules are in game/sim/jobs.blood.
+namespace app
+
+pub fn App.jobs(mut a: App, s: Stall) {
+    let small = a.ui.small
+    let n = sim.JOBS.len()
+    // What lies on the bench, on the left, where a controller starts.
+    let w = if small { 292.0f32 } else { 400.0 }
+    let line: f32 = if small { 15.0 } else { 19.0 }
+    let bh: f32 = if small { 42.0 } else { 46.0 }
+    let rh: f32 = if small { 58.0 } else { 74.0 }
+    let note = "Leave work here and it is done when you are back, as long as you were out for a minute and a half. Even if you came back extinct."
+    let size: f32 = if small { 12.5 } else { 15.0 }
+    let tall = a.ui.para_tall(BODY, size, w - s.pad * 2.0, note)
+    let left = a.piece(s, rect(s.left, s.top, w, s.pad * 2.0 + s.head + sim.BENCHES.to_f32() * rh + tall + 4.0), MAIN, "On the bench")
+    for k in 0..sim.BENCHES {
+        let q = rect(left.x, left.y + k.to_f32() * rh, left.w, rh - 6.0)
+        let i = a.sim.pro.job(k)
+        let shut = k >= a.sim.benches()
+        let done = a.sim.pro.job_done(k)
+        a.ui.frame(q, INK2, if i >= 0 { CARD } else { BARE }, 10.0, if done { LEAF } else { CREAM }, if done { 0.8 } else { 0.14 }, 1.5)
+        if i < 0 { a.ui.text(BODY, line - 1.0, q.x + 12.0, q.y + q.h * 0.5, if shut { "Needs a level $k bench" } else { "Room for something" }, if shut { DIM } else { CREAM }, if shut { 1.0 } else { 0.8 }, .Left); continue }
+        let j = sim.JOBS[i.to_u64()]
+        let bw: f32 = if small { 88.0 } else { 116.0 }
+        a.ui.item(rect(q.x + 3.0, q.y + 3.0, q.h - 6.0, q.h - 6.0), j.out, 1.0)
+        let name = "${a.sim.defs[j.out.to_u64()].name} x${j.n}"
+        let room = q.w - q.h - bw - 18.0
+        a.ui.text(HEAD, a.ui.snug(HEAD, line, name, room), q.x + q.h + 2.0, q.y + q.h * 0.34, name, CREAM, 1.0, .Left)
+        a.ui.text(BODY, size, q.x + q.h + 2.0, q.y + q.h * 0.70, if done { "Ready" } else { "Go for a walk" }, if done { LEAF } else { CREAM }, 0.95, .Left)
+        if a.ui.button(3430 + k, rect(q.x + q.w - bw - 4.0, q.y + (q.h - bh) * 0.5, bw, bh), if done { "Collect" } else { "Take back" }, if done { LEAF } else { INK2 }, true) { let _ = a.sim.clear_bench(k) }
+    }
+    let _ = a.ui.para(BODY, size, left.x, left.y + sim.BENCHES.to_f32() * rh + 4.0, left.w, note, CREAM, 0.9)
+
+    // What can be left there.
+    let rw = sim.minf(s.right - s.left - w - s.gap, if small { 520.0 } else { 560.0 })
+    let rows = ((n + 1) / 2).to_f32()
+    let ch = sim.minf((s.foot - s.top - s.pad * 2.0 - s.head + 6.0) / rows - 6.0, 104.0)
+    let q = a.piece(s, rect(s.right - rw, s.top, rw, s.pad * 2.0 + s.head + rows * (ch + 6.0) - 6.0), MAIN, if a.sim.free_bench() >= 0 { "To leave there" } else { "To leave there, once there is room" })
+    let cw = (q.w - 6.0) * 0.5
+    for i in 0..n { a.job(i, rect(q.x + (i % 2).to_f32() * (cw + 6.0), q.y + (i / 2).to_f32() * (ch + 6.0), cw, ch)) }
+}
+
+/// The same square as a recipe has: what comes out on top, what goes in underneath.
+priv fn App.job(mut a: App, i: u64, q: Box) {
+    let j = sim.JOBS[i]
+    let locked = a.sim.pro.levels[0] < j.level
+    let can = a.sim.can_start(i)
+    let t = a.ui.spot(3440 + i.to_u32(), q)
+    a.ui.frame(q, INK2, if can { CARD } else { BARE }, 10.0, if t.hot { 0xffffff } else { CREAM }, if t.hot { 0.95 } else { 0.14 }, 1.5)
+    let s = q.h * 0.56
+    a.ui.item(rect(q.x + 4.0, q.y + 2.0, s, s), j.out, if locked { 0.16 } else { 1.0 })
+    let name = "${a.sim.defs[j.out.to_u64()].name} x${j.n}"
+    let size: f32 = if a.ui.small { 14.0 } else { 17.0 }
+    a.ui.text(HEAD, a.ui.snug(HEAD, size, name, q.w - s - 14.0), q.x + s + 9.0, q.y + s * 0.5 + 2.0, name, if locked { DIM } else { CREAM }, 1.0, .Left)
+    let y = q.y + q.h * 0.77
+    if locked { a.ui.text(BODY, if a.ui.small { 12.5 } else { 14.0 }, q.x + 10.0, y, "Needs a level ${j.level} bench", DIM, 1.0, .Left); return }
+    let p: f32 = if a.ui.small { 24.0 } else { 34.0 }
+    let x = a.need(q.x + 7.0, y, p, j.a, j.an)
+    let _ = a.need(x, y, p, j.b, j.bn)
+    if t.click { let _ = a.sim.start_job(i) }
+}
