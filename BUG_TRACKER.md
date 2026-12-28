@@ -10,6 +10,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| From the western cliffs of the highlands, the turned view showed an empty dark corner | It looks further out than the old one, past the last square of the valley floor. The outermost squares are now drawn far out. `tests/edge.cjs` stands all round both places and looks for it |
 | A roll began and ended with a jump, and stuttered on screens faster than 60 pictures a second | The walk and the crouch were switched off and on in one picture, and the roll and the melee swing were read from the last tick, not from the moment being drawn. Now both ease over, and the time since the tick is counted in |
 | Insurance paid for was forgotten when the page reloaded during a trip | Loading a trip first goes home to put the dodo's things together, and going home ends the cover. The saved state is now put back with the trip |
 | The stash could not be scrolled, so rows below the first few were out of reach | Searching the stash sends the view back to the top when what is found fits on one page. The pockets are drawn beside it by the same code, always fit, and did so in every picture. Now only the stash does that to its own view |

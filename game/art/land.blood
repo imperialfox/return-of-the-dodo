@@ -5,11 +5,16 @@ priv const SPAN: f32 = 86.0
 /// Walls are split here so the part above can vanish when you step inside.
 pub const CUT: f32 = 1.35
 
+/// The outermost line of the grid is drawn out to here, so the last row of squares covers the distance.
+priv fn rim(i: u64, n: u64, v: f32) -> f32 { if i == 0 { v - 90.0 } else if i == n { v + 90.0 } else { v } }
+
 /// Heightfield mesh, 1 m grid, reaching past the playable edge so the camera never sees its end.
 pub fn ground(w: sim.World) -> Mesh {
     let half: f32 = if !w.outdoors() { 26.0 } else { SPAN }
     let n = (half * 2.0).to_u64()
     let row = n + 1
+    // From the cliffs of the highlands you look down over the valley, a long way out.
+    let far = w.map == sim.HIGH
     let hs = Vec.with_capacity<f32>(row * row)
     for j in 0..row { for i in 0..row {
         let x = i.to_f32() - half
@@ -31,7 +36,7 @@ pub fn ground(w: sim.World) -> Mesh {
             // Red carries broad tonal drift; the shader does the rest from the splat map.
             p.r = sim.fbm(x * 0.06, z * 0.06, 91)
             p.g = if !w.outdoors() { 1.0 } else { sim.sat((2.2 - sim.cliff(x, z)) * 0.6) }
-            p.vert(x, hs[j * row + i], z, l - r, 2.0, u - d)
+            p.vert(if far { rim(i, n, x) } else { x }, hs[j * row + i], if far { rim(j, n, z) } else { z }, l - r, 2.0, u - d)
         }
     }
     for j in 0..n.to_u32() {
