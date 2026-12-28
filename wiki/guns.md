@@ -3,13 +3,14 @@
 
 You can wear two guns and swap between them. Each has a job, and none of them is good at all of it.
 
-## The five guns
+## The six guns
 <!-- also: compare stats list weapons -->
 
 - **Ti-Kreol**: the pistol you start with. Light, cheap and fairly quiet.
 - **Triplicate**: three rounds at a time. Good at middle distance and easy to feed.
 - **The Dissent**: a shotgun. Ends arguments indoors, useless across a field.
 - **Overseer**: an automatic carbine. The most damage while you hold it steady.
+- **Second Opinion**: a revolver. Six heavy shots, each worth taking. Two settle most clerks, and then it wants a long reload.
 - **Long Sunday**: a bolt rifle. One careful shot at a time, from very far away.
 
 <!-- table: guns -->
@@ -25,7 +26,7 @@ You can wear two guns and swap between them. Each has a job, and none of them is
 ## Rounds
 <!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo why cant i shoot no bullets click empty -->
 
-Light rounds fit the Ti-Kreol and the Triplicate. Shells fit The Dissent. Heavy rounds fit the Overseer and the Long Sunday. Press Change rounds to switch between plain and hard ones.
+Light rounds fit the Ti-Kreol and the Triplicate. Shells fit The Dissent. Heavy rounds fit the Overseer, the Long Sunday and the Second Opinion. Press Change rounds to switch between plain and hard ones.
 
 In every menu a gun and the rounds it takes have the same colour behind them: yellow for light, red for shells, blue for heavy.
 

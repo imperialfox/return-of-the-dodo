@@ -1,0 +1,41 @@
+/// The Second Opinion, the first gun whose id is not next to the others.
+namespace sim
+
+test "a revolver is a gun wherever guns are asked about" {
+    let s = Sim.new(1)
+    assert is_gun(G_REVOLVER) && !is_gun(G_REVOLVER - 1) && !is_gun(F_CAKE) && !is_gun(A_LIGHT)
+    assert s.defs[G_REVOLVER.to_u64()].kind == .Gun && s.defs[G_REVOLVER.to_u64()].a == gun_no(G_REVOLVER) - 1
+    for id in G_PISTOL..=G_BOLT { assert gun_no(id) == id && s.defs[id.to_u64()].a == id - 1 }
+    let g = loaded(G_REVOLVER, 1.0)
+    assert g.load == 6 && g.round == A_HEAVY
+    assert fitted(g.with_part(FIT_WORKS, K_BOX)).mag == 9 && good_fit(g.with_part(FIT_MUZZLE, K_COB))
+}
+
+test "a revolver fires six, one for each pull, and is heard as itself" {
+    let s = Sim.test_room(5)
+    s.dismiss()
+    s.pro.worn[0] = loaded(G_REVOLVER, 1.0)
+    s.me.slot = 0
+    let shots: u32 = 0
+    for t in 0..360u32 {
+        s.events.clear()
+        let i = REST
+        // Let go between pulls.
+        i.fire = t % 30 < 15
+        s.tick(i)
+        for e in s.events { if e.kind == .Shot && e.a < 10.0 { shots += 1; assert e.a == 6.0 } }
+        if shots == 6 { break }
+    }
+    assert shots == 6 && s.pro.worn[0].load == 0
+}
+
+test "the trader sells a revolver after two escapes" {
+    let s = Sim.new(1)
+    s.pro.cash = 5000
+    let at: u64 = 0
+    for i in 0..WARES.len() { if WARES[i].id == G_REVOLVER { at = i } }
+    s.pro.escapes = 1
+    assert !s.buy(at)
+    s.pro.escapes = 2
+    assert s.buy(at) && s.owned(G_REVOLVER) == 1
+}
