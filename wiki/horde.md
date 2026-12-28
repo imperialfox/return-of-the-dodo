@@ -4,7 +4,7 @@
 One dodo, one old mill, and a night shift that keeps coming. Open it with "Horde mode" on the title or in the pause menu at the Nest. Your own dodo waits where it is and loses nothing, and nothing you earn in the mill leaves it.
 
 ## Two kinds of night
-<!-- also: how long rounds endless ten win finish end best score record -->
+<!-- also: how long how many waves rounds endless ten win best score record -->
 
 - **Ten shifts**: get to the end of the tenth and you have won.
 - **Endless**: see how far you get. The game remembers your best of each.
@@ -12,7 +12,7 @@ One dodo, one old mill, and a night shift that keeps coming. Open it with "Horde
 A night is not saved part way. Leaving the mill, or closing the game, ends it.
 
 ## Shifts
-<!-- also: round rounds wave waves how many enemies next round spawn drains harder boss -->
+<!-- also: wave waves drains spawn between -->
 
 Staff come up through the drains, more of them each shift and tougher, and they all know where you are. The bar at the top says how many are left. When the last one is down you have 11 seconds to go shopping, and two powder tins are topped up. Every fifth shift brings the Chief Bailiff or the Factor. Only drains in rooms you could walk to are used, so every gate you open lets more in.
 
@@ -42,12 +42,12 @@ Four urns, one cup of each. A cup lasts until the night ends.
 - **Second cup**, 700: when you go down, you get up again, once, and everyone near you is dazed. Each one costs 500 more than the last, and there are three in the pot.
 
 ## Guns on the wall
-<!-- also: weapon weapons buy gun wall ammo ammunition refill upgrade bench -->
+<!-- also: wall rack racks refill -->
 
 You start with a pistol, a machete and two tins. Four guns hang on the walls, and a rack you have bought from fills you up again for a third of the price. A third gun takes the place of the one in your hand. Once the engine runs, the workbench by the vats fits parts to the gun you hold, up to three, for 900 rupees each.
 
 ## Eggs
-<!-- also: egg power up powerup drop drops insta kill nuke max ammo extinct certificate -->
+<!-- also: egg powerup powerups drop insta nuke certificate glass jaws -->
 
 Now and then somebody drops an egg. It lies there for 18 seconds and blinks before it goes, so choose your moment. Bosses always leave one.
 
