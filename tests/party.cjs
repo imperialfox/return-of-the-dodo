@@ -81,6 +81,23 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  party:
   const lone = await agree(30, [all[0], all[1], all[3]]);
   lone.ticks = (await read(all[0])).shared.ticks - from;
   check((await read(all[2])).phase === 3 && lone.ticks > 130 && lone.same > 1 && !lone.differs, 'one gives up and three carry on without a pause', lone);
+
+  // Then the rest give up too. All four are in one Nest, and out again together.
+  for (const g of [all[0], all[1], all[3]]) { await g.page.keyboard.press('Escape'); await pass(6); await press(g, 604); await pass(3); await press(g, 604); await pass(150); }
+  for (const g of all) { await press(g, 950); await pass(9); }
+  await pass(60);
+  const spots = [[1, 0.5], [-4.5, -1.5], [-3, 1.8], [4, 0.5]];
+  for (const [i, g] of all.entries()) await g.page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, 0), spots[i]);
+  await pass(90);
+  const about = await Promise.all(all.map((g) => g.page.evaluate(() => { const v = dodo.g.floats('mates', 13, 64), d = v.data, o = []; for (let i = 0; i < v.n; i += 3) o.push([d[i], d[i + 1]]); return { o, w: dodo.post.host.here() }; })));
+  await all[0].shot(`${out}/party_nest.jpg`); await all[1].shot(`${out}/party_nest_phone.jpg`);
+  check(about.every((q, i) => about.every((p, k) => k === i || Math.hypot(q.o[k][0] - p.w[0] / 100, q.o[k][1] - p.w[1] / 100) < 0.3)), 'four stand in one Nest', about);
+  for (const g of all) { await g.page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -0.6, 3.4, 0, 0)); await pass(9); await g.page.keyboard.press('f'); await pass(6); await press(g, 411); await pass(6); }
+  await pass(30); await all[1].shot(`${out}/party_again_phone.jpg`); await press(all[0], 1200); await pass(60);
+  const more = await Promise.all(all.map((g) => read(g)));
+  check(more.every((q, i) => q.phase === 1 && q.shared?.crew === 4 && q.shared.home === i), 'and all go again, in the same order', more);
+  const e = await agree(20);
+  check(e.same > 3 && !e.differs, 'and agree', e);
   check(all.every((g) => !g.errors.length), 'no errors in any page', all.flatMap((g) => g.errors));
   await browser.close();
   console.log(bad ? `party: ${bad} FAILED` : 'party: all passed');

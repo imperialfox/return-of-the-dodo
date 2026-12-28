@@ -490,6 +490,7 @@ priv fn suits(id: u32, d: f32) -> u32 {
         3 => if d < 7.0 { 5 } else if d < 10.0 { 2 } else { 0 },
         4 => if d < 20.0 { 4 } else { 3 },
         5 => if d < 8.0 { 1 } else { 4 },
+        sim.G_REVOLVER => if d < 16.0 { 3 } else { 2 },
         _ => 0,
     }
 }
@@ -523,7 +524,9 @@ priv fn Brain.rummage(mut b: Brain, mut s: sim.Sim) -> bool {
         let v = worth(s, it)
         // Better clothes go straight on.
         let slot = sim.worn_slot(d)
-        if slot >= 2 {
+        // One thing to hit people with is enough, and any will do.
+        if d == .Melee { if s.pro.worn[sim.LOOP].id == 0 && s.quick(.Cache, i) { b.found += v; return false } }
+        else if slot >= 2 {
             let have = s.pro.worn[slot.to_u64()]
             let old = if have.id == 0 { 0.0 } else { s.defs[have.id.to_u64()].a.to_f32() * (0.4 + 0.6 * have.cond) }
             if s.defs[it.id.to_u64()].a.to_f32() * (0.4 + 0.6 * it.cond) > old + 0.2 && s.shift(.Cache, i, .Worn, slot.to_u64()) {

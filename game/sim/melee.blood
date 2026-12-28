@@ -1,0 +1,255 @@
+/// Things to hit people with. They hang from a loop of their own, so no gun is given up for one,
+/// and the button that pecks swings them.
+///
+/// The beak keeps its place: whoever has not noticed the dodo and is near enough to peck is still pecked,
+/// because nothing else on the island kills as quietly.
+namespace sim
+
+/// Where on the dodo a melee weapon hangs, and how many places there are to wear things.
+pub const LOOP: u64 = 5
+pub const WORN: u64 = 6
+
+@derive(Copy)
+pub struct Melee {
+    pub dmg: f32
+    /// Seconds from one swing to the next, and from the press to the blow landing.
+    pub gap: f32
+    pub lead: f32
+    pub reach: f32
+    /// Half the width of the swing, radians.
+    pub arc: f32
+    /// Does it go through everyone in the way, or stop at the nearest?
+    pub sweep: bool
+    pub pen: u32
+    /// Metres it sends an ordinary animal back, and seconds it leaves them reeling.
+    pub shove: f32
+    pub reel: f32
+    /// Wind for a swing.
+    pub cost: f32
+    /// How far off the blow is heard.
+    pub noise: f32
+}
+
+pub const MELEES: [Melee; 5] = [
+    Melee { dmg: 36.0, gap: 0.45, lead: 0.09, reach: 1.95, arc: 0.80, sweep: false, pen: 2, shove: 0.2, reel: 0.30, cost: 7.0, noise: 5.0 },
+    Melee { dmg: 32.0, gap: 0.54, lead: 0.12, reach: 2.15, arc: 1.25, sweep: true, pen: 2, shove: 0.3, reel: 0.30, cost: 8.0, noise: 6.0 },
+    Melee { dmg: 30.0, gap: 0.62, lead: 0.15, reach: 2.05, arc: 0.95, sweep: false, pen: 1, shove: 2.2, reel: 0.90, cost: 9.0, noise: 9.0 },
+    Melee { dmg: 46.0, gap: 1.20, lead: 0.38, reach: 2.80, arc: 1.30, sweep: true, pen: 3, shove: 4.2, reel: 1.10, cost: 17.0, noise: 10.0 },
+    Melee { dmg: 58.0, gap: 0.62, lead: 0.12, reach: 1.85, arc: 0.80, sweep: false, pen: 1, shove: 0.6, reel: 1.60, cost: 7.0, noise: 14.0 },
+]
+
+pub fn is_melee(id: u32) -> bool { id >= C_MACHETE && id <= C_BOTTLE }
+pub fn melee_of(id: u32) -> Melee { MELEES[(id - C_MACHETE).to_u64()] }
+
+/// Something on its way backwards after a blow: below 0 a dodo (see `Sim.mark`), otherwise the animal's number.
+@derive(Copy, std.Json)
+pub struct Shove { pub who: i32, pub dx: f32, pub dz: f32, pub far: f32 }
+
+/// How long it takes to be knocked back the whole way.
+priv const FLIGHT: f32 = 0.09
+
+/// Has this animal no idea, or no way, to defend itself?
+pub fn Sim.unaware(s: Sim, i: u64) -> bool {
+    let m = s.mobs[i].mood
+    m == .Idle || m == .Wary || m == .Dazed || m == .Flee || m == .Investigate && !s.mobs[i].sees
+}
+
+/// The animal a beak would reach, or -1.
+pub fn Sim.in_beak(s: Sim) -> i64 {
+    let best: f32 = 1.75
+    let who: i64 = -1
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].mood == .Dead { continue }
+        let dx = s.mobs[i].x - s.me.x
+        let dz = s.mobs[i].z - s.me.z
+        let d = (dx * dx + dz * dz).sqrt() - breed(s.mobs[i].kind).r * 0.5
+        if d < best && wrap_pi(yaw_of(dx, dz) - s.me.yaw).abs() < 0.95 && s.world.sees(s.me.x, s.me.z, s.mobs[i].x, s.mobs[i].z) { best = d; who = i.to_i64() }
+    }
+    who
+}
+
+/// The close-quarters button: swing what is worn, or peck when there is nothing to swing or nobody is expecting it.
+pub fn Sim.strike(mut s: Sim) {
+    let id = s.pro.worn[LOOP].id
+    let who = s.in_beak()
+    if !is_melee(id) || who >= 0 && s.unaware(who.to_u64()) { s.peck(); return }
+    let m = melee_of(id)
+    // Out of wind, it still swings, only slower.
+    let tired: f32 = if s.me.wind < m.cost { 1.5 } else { 1.0 }
+    s.swing = id
+    s.swings += 1
+    s.span = m.gap * tired
+    s.land = m.lead * tired
+    s.me.peck = s.span
+    s.me.reload = 0.0
+    s.me.burst = 0
+    s.me.wind = maxf(s.me.wind - m.cost, 0.0)
+    s.emit(.Swing, s.me.x, s.me.z, id.to_f32(), 0.0)
+}
+
+/// A swing on its way. A dodge calls it off; so does going down.
+pub fn Sim.swing_tick(mut s: Sim, dt: f32) {
+    if s.land <= 0.0 { return }
+    if s.me.dodge > 0.0 || s.down > 0.0 || s.phase != .Raid { s.land = 0.0; return }
+    s.land -= dt
+    if s.land > 0.0 { return }
+    s.land = 0.0
+    s.blow(s.swing)
+}
+
+/// Is a spot inside the swing? `fat` is how much of whatever stands there sticks out.
+priv fn Sim.within(s: Sim, m: Melee, x: f32, z: f32, fat: f32) -> bool {
+    let dx = x - s.me.x
+    let dz = z - s.me.z
+    (dx * dx + dz * dz).sqrt() - fat < m.reach && wrap_pi(yaw_of(dx, dz) - s.me.yaw).abs() < m.arc && s.world.sees(s.me.x, s.me.z, x, z)
+}
+
+/// The moment it lands.
+priv fn Sim.blow(mut s: Sim, id: u32) {
+    let it = s.pro.worn[LOOP]
+    // Put away in the middle of the swing.
+    if it.id != id || !is_melee(id) { return }
+    let m = melee_of(id)
+    if id == C_BAT { s.bat_back(m) }
+    let dmg = m.dmg * (1.0 - maxf(0.6 - it.cond, 0.0))
+    // Everyone in the way, or only the nearest, friends too where that is allowed. A friend's number starts at 1000.
+    let hit: Vec<u64> = []
+    let near: f32 = 99.0
+    for i in 0..s.mobs.len() {
+        let fat = breed(s.mobs[i].kind).r * 0.5
+        if s.mobs[i].mood == .Dead || !s.within(m, s.mobs[i].x, s.mobs[i].z, fat) { continue }
+        let d = dist(s.me.x, s.me.z, s.mobs[i].x, s.mobs[i].z) - fat
+        if m.sweep { hit.push(i) } else if d < near { near = d; hit.clear(); hit.push(i) }
+    }
+    for i in 0..(if s.pvp { s.seats.len() } else { 0u64 }) {
+        if i == s.at || !s.up(i) { continue }
+        // Where whoever swings saw them, as with a shot, and not in the safe part of a roll.
+        let p = s.seen_by(s.at, i)
+        if p.safe || !s.within(m, p.x, p.z, 0.17) { continue }
+        let d = dist(s.me.x, s.me.z, p.x, p.z) - 0.17
+        if m.sweep { hit.push(1000 + i) } else if d < near { near = d; hit.clear(); hit.push(1000 + i) }
+    }
+    if hit.len() == 0 { return }
+    s.noise(s.me.x, s.me.z, m.noise, true)
+    if !s.endless { if id == C_BOTTLE { s.break_bottle() } else { s.pro.worn[LOOP].cond = maxf(it.cond - 0.006, 0.05) } }
+    let me = s.mark()
+    for h in hit {
+        let p = if h >= 1000 { let was = s.seen_by(s.at, h - 1000); p2(was.x, was.z) } else { p2(s.mobs[h].x, s.mobs[h].z) }
+        let d = maxf(dist(s.me.x, s.me.z, p.x, p.z), 0.05)
+        // Mostly away from the dodo, partly the way it was facing.
+        let yaw = yaw_of((p.x - s.me.x) / d + s.me.yaw.sin() * 0.5, (p.z - s.me.z) / d + s.me.yaw.cos() * 0.5)
+        let (dx, dz) = (yaw.sin(), yaw.cos())
+        s.emit(.Whack, p.x, p.z, id.to_f32(), yaw)
+        if id == C_BOTTLE {
+            s.emit(.Smash, p.x, p.z, 3.0, 0.0)
+            s.catch_fire(p, me)
+        }
+        if h >= 1000 {
+            let i = h - 1000
+            s.harm_friend(i, dmg, "A friend's ${s.defs[id.to_u64()].name.lower()}", p.x, p.z, dx, dz)
+            if !s.any_live() { return }
+            // Nothing knocks back a dodo that rolled out of the way, or one on the ground.
+            if s.up(i) && !s.rolling(i) { s.shoves.push(Shove { who: -1 - i.to_i32(), dx, dz, far: m.shove * 0.6 }) }
+            continue
+        }
+        let kind = s.mobs[h].kind
+        let mood = s.mobs[h].mood
+        s.hit_mob(h, dmg, m.pen, s.unaware(h), dx, dz)
+        let far = m.shove * (if is_boss(kind) { 0.15 } else if kind == BOAR { 0.45 } else { 1.0 })
+        // The last blow carries further. It is only polite to look.
+        if s.mobs[h].mood == .Dead { s.shoves.push(Shove { who: h.to_i32(), dx, dz, far: far * 1.6 }); continue }
+        s.shoves.push(Shove { who: h.to_i32(), dx, dz, far })
+        if is_boss(kind) { continue }
+        s.mobs[h].flinch = maxf(s.mobs[h].flinch, m.reel)
+        // An oar across the snout ends a charge.
+        if kind == BOAR && id == C_OAR && (mood == .Charge || mood == .Windup) { s.turn_mood(h, .Dazed) }
+    }
+}
+
+priv fn Sim.rolling(s: Sim, i: u64) -> bool { s.seats[i].me.dodge > 0.0 }
+
+/// Glass does not get a second go. The next one comes out of the pockets by itself.
+priv fn Sim.break_bottle(mut s: Sim) {
+    s.pro.worn[LOOP].n -= 1
+    if s.pro.worn[LOOP].n > 0 { return }
+    s.pro.worn[LOOP] = if bag_take(mut s.pro.pack, C_BOTTLE, 1) == 1 { item(C_BOTTLE, 1) } else { EMPTY }
+}
+
+/// What was left in the bottle goes up if there is anything burning nearby.
+priv fn Sim.catch_fire(mut s: Sim, at: P2, owner: i32) {
+    let lit = false
+    for q in s.patches { if q.what == FLAME && dist(q.x, q.z, at.x, at.z) < q.r + 1.5 && s.world.sees(q.x, q.z, at.x, at.z) { lit = true } }
+    if lit { s.patches.push(Patch { what: FLAME, x: at.x, z: at.z, r: 1.5, left: 3.5, age: 0.0, beat: 0.0, owner }) }
+}
+
+/// Anything thrown that comes within a bat's reach goes where the dodo is looking. Rockets are not cricket, or whatever this is.
+priv fn Sim.bat_back(mut s: Sim, m: Melee) {
+    for k in 0..s.pots.len() {
+        let p = s.pots[k]
+        if s.is_rocket(p.owner) || p.y > 2.2 { continue }
+        let near = dist(p.x, p.z, s.me.x, s.me.z) < 0.6
+        if !near && !s.within(m, p.x, p.z, 0.5) { continue }
+        let far = clampf(dist(s.me.x, s.me.z, s.me.aim_x, s.me.aim_z), 5.0, TOSS_FAR)
+        let from = p2(s.me.x, s.me.z)
+        let to = p2(from.x + s.me.yaw.sin() * far, from.z + s.me.yaw.cos() * far)
+        // It goes off as it arrives.
+        let time = 0.38 + far * 0.05 + 0.15
+        s.pots[k] = lob(p.what, from, to, s.mark(), if p.what == POWDER { time } else { 1.5 })
+        s.emit(.Whack, p.x, p.z, C_BAT.to_f32(), s.me.yaw)
+        s.noise(s.me.x, s.me.z, m.noise, true)
+    }
+}
+
+/// Move everyone who was knocked back, quickly at first. Walls stop them.
+pub fn Sim.shoves_tick(mut s: Sim, dt: f32) {
+    let k: u64 = 0
+    while k < s.shoves.len() {
+        let q = s.shoves[k]
+        let go = q.far * ease(1.0 / FLIGHT, dt)
+        if q.who < 0 {
+            let i = (-1 - q.who).to_u64()
+            if s.up(i) {
+                s.sit(i)
+                let to = s.world.slide(p2(s.me.x, s.me.z), q.dx * go, q.dz * go, 0.36)
+                s.me.x = to.x
+                s.me.z = to.z
+            }
+        } else {
+            let i = q.who.to_u64()
+            if i < s.mobs.len() {
+                let to = s.world.slide(p2(s.mobs[i].x, s.mobs[i].z), q.dx * go, q.dz * go, 0.35)
+                s.mobs[i].x = to.x
+                s.mobs[i].z = to.z
+                // What a body carries goes with it.
+                if s.mobs[i].mood == .Dead { for c in 0..s.caches.len() { if s.caches[c].kind == 5 && s.caches[c].breed.to_u64() == i { s.caches[c].x = to.x; s.caches[c].z = to.z } } }
+            }
+        }
+        s.shoves[k].far -= go
+        if s.shoves[k].far > 0.03 { k += 1; continue }
+        let last = s.shoves.len() - 1
+        s.shoves[k] = s.shoves[last]
+        s.shoves.truncate(last)
+    }
+}
+
+/// Two to four things to hit people with, in whatever was left empty. They have dice of their own, so everything else on the island stays where it was.
+pub fn Sim.lay_arms(mut s: Sim) {
+    let r = Rng.new(s.seed ^ 0xBA7BA7)
+    let left = 2 + r.pick(3)
+    for _try in 0..60u64 {
+        if left == 0 || s.caches.len() == 0 { return }
+        let c = r.pick(s.caches.len())
+        let k = r.f()
+        let cond = r.range(0.4, 0.95)
+        let two = r.chance(0.4)
+        if s.caches[c].kind > 4 { continue }
+        for i in 0..s.caches[c].items.len() {
+            if s.caches[c].items[i].id != 0 { continue }
+            let it = if k < 0.40 { item(C_BOTTLE, if two { 2 } else { 1 }) } else { item(if k < 0.62 { C_MACHETE } else if k < 0.77 { C_OAR } else if k < 0.89 { C_BAT } else { C_CUTLASS }, 1) }
+            if it.id != C_BOTTLE { it.cond = cond }
+            s.caches[c].items[i] = it
+            left -= 1
+            break
+        }
+    }
+}

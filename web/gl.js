@@ -128,7 +128,7 @@ export class Renderer {
     for (let i = 0, a = 0, o = 0; i < n; i++, a += 14, o += stride) {
       for (let k = 0; k < 3; k++) { const q = v[a + k]; f[o / 4 + k] = q; if (q < lo[k]) lo[k] = q; if (q > hi[k]) hi[k] = q; b[o + 12 + k] = Math.round(v[a + 3 + k] * 127); u[o + 16 + k] = c8(Math.sqrt(Math.max(v[a + 6 + k], 0))); }
       b[o + 15] = Math.round(v[a + 13] * 127);
-      u[o + 19] = c8(v[a + 9]); u[o + 20] = c8(v[a + 10]); u[o + 21] = c8(v[a + 11] / 8); u[o + 22] = c8(v[a + 12]);
+      u[o + 19] = c8(v[a + 9]); u[o + 20] = c8(v[a + 10]); u[o + 21] = c8(v[a + 11] / 8); u[o + 22] = c8(v[a + 12]); u[o + 23] = c8(-v[a + 12]);
       if (sea) { f[o / 4 + 6] = v[a + 6]; f[o / 4 + 7] = v[a + 7]; }
     }
     const vao = gl.createVertexArray();
@@ -197,10 +197,10 @@ export class Renderer {
     const gl = this.gl, r = f.runs;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     for (let i = 0; i < f.runCount; i += 4) {
-      if (only && !r[i + 3]) continue;
+      if (only && !(r[i + 3] & 1)) continue;
       const m = this.meshes.get(r[i]);
       if (!m) continue;
-      if (this.hero !== undefined && !only) { const id = r[i]; gl.uniform1f(this.hero, (id >= 50 && id < 84) || id === 85 || (id >= 89 && id < 99) || (id >= 167 && id < 170) ? 1 : 0); }
+      if (this.hero) gl.uniform1f(this.hero, r[i + 3] & 2);
       gl.bindVertexArray(m.vao);
       const o = r[i + 1] * 80;
       for (let k = 0; k < 5; k++) gl.vertexAttribPointer(4 + k, 4, gl.FLOAT, false, 80, o + k * 16);
@@ -251,7 +251,7 @@ export class Renderer {
     const dark = f.home;
     gl.clearColor(dark ? 0.004 : 0.02, dark ? 0.0035 : 0.09, dark ? 0.004 : 0.14, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    let u = this.use('mesh'); this.hero = u.uHero; this.light(u, f); this.runs(f, false);
+    let u = this.use('mesh'); this.hero = u.uHero; this.light(u, f); this.runs(f, false); this.hero = null;
     const land = this.meshes.get(f.world);
     u = this.use('ground'); this.light(u, f); this.bind(u.uSplat, 2, this.lands[f.map] || this.lands[0]);
     if (land) { gl.bindVertexArray(land.vao); gl.drawElements(gl.TRIANGLES, land.count, land.type, 0); this.stats.draws++; this.stats.tris += land.tris; }

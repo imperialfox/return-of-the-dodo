@@ -15,7 +15,7 @@ priv fn desks(n: u64) -> Vec<Desk> {
     let out: Vec<Desk> = []
     for i in 0..n {
         let s = Sim.new(i + 90)
-        s.deploy_crew(7, crew, i)
+        s.deploy_crew(7, crew, i, true)
         // Something to fight, the same for everyone.
         for k in 0..5u64 { let at = s.spot(0); s.add_mob(if k == 2 { BOAR } else { CLERK }, at.x + k.to_f32() * 2.0 - 4.0, at.z - 9.0, at.x, at.z - 9.0, 3.0, 0) }
         for k in 0..s.mobs.len() { s.mobs[k].hp = 12.0 }
@@ -43,7 +43,7 @@ priv fn doing(s: Sim, t: u64, seat: u64) -> Turn {
     if t % 90 == 30 { o.push(order(.Drop, .Pack, (t / 90 + seat) % 8)) }
     if t % 90 == 60 { o.push(simply(.TakeAll)) }
     if t % 150 == 20 { o.push(Order { deed: .Shift, a: .Pack, i: t % 8, b: .Pack, j: seat }) }
-    Turn { away: false, want: w, orders: move o }
+    Turn { away: false, seen: 0, want: w, orders: move o }
 }
 
 /// Play for a while. `slow` is the post in ticks, and it wavers. Turns go three to a letter.
@@ -90,12 +90,12 @@ test "a turn survives being sent" {
     w.toss = true
     w.slot = 1
     w.assist = 1.0
-    let t = Turn { away: false, want: w, orders: [Order { deed: .Shift, a: .Cache, i: 11, b: .Worn, j: 4 }, simply(.Close)] }
+    let t = Turn { away: false, seen: 17, want: w, orders: [Order { deed: .Shift, a: .Cache, i: 11, b: .Worn, j: 4 }, simply(.Close)] }
     let words: Vec<u32> = []
     t.pack(mut words)
     quiet_turn().pack(mut words)
     let .Some(got) = unpack(words) else { assert false; return }
-    assert words.len() == 8 && got.len() == 2
+    assert words.len() == 8 && got.len() == 2 && got[0].seen == 17 && got[1].seen == 0
     let g = got[0].want
     assert (g.mx + 0.5).abs() < 0.001 && (g.mz - 0.25).abs() < 0.001 && g.ax == -31.5 && g.az == 12.25
     assert g.fire && g.toss && !g.act && g.slot == 1 && g.assist == 1.0
@@ -192,4 +192,124 @@ test "somebody who dropped out comes back to the same raid" {
     // Too late: this copy has gone past the tick the others would agree on.
     d[0].p.leave(2)
     assert !d[0].p.back(2, 100)
+}
+
+/// Two dodos in the open, one shooting at the other, who darts about and rolls. Answers how many hits the shooter was
+/// shown at once, and how many of those there really were. With `then` it aims at where the other was last heard to be,
+/// as the screen draws it. Without, at where the other is guessed to be now, as it once did.
+priv fn shoot_out(slow: u64, then: bool, gun: u32) -> (u64, u64, u64) {
+    let d = desks(2)
+    for i in 0..2u64 {
+        d[i].p.truth.mobs.clear()
+        d[i].p.truth.after.clear()
+        for k in 0..2u64 {
+            d[i].p.truth.sit(k)
+            d[i].p.truth.me.x = -20.0
+            d[i].p.truth.me.z = 23.0 + k.to_f32() * 9.0
+            d[i].p.truth.me.hp = 1000000.0
+            d[i].p.truth.pro.worn[0] = item(gun, 1)
+            d[i].p.truth.pro.worn[0].load = 200
+        }
+        d[i].p.truth.sit(i)
+        // Both start from here, so the places written down before the first tick have to be these.
+        for k in 0..TRAIL { d[i].p.truth.ticks = k; d[i].p.truth.remember() }
+        d[i].p.truth.ticks = 0
+        d[i].guess = d[i].p.truth.clone()
+    }
+    let r = Rng.new(77)
+    let way: f32 = 0.0
+    let shown: u64 = 0
+    let real: u64 = 0
+    let both: u64 = 0
+    let waiting: Vec<u64> = []
+    let bags: Vec<Vec<u32>> = [[], []]
+    for t in 0..3000u64 {
+        for i in 0..2u64 {
+            let q = quiet_turn()
+            if i == 0 {
+                let at = d[0].p.truth.ticks
+                let old = if t >= at { t - at } else { 0 }
+                let p = if then { d[0].p.truth.spot(1) } else { d[0].guess.spot(1) }
+                q.seen = if then { old.to_u32() } else { 0 }
+                q.want.ax = p.x
+                q.want.az = p.z
+                q.want.aim = true
+                q.want.fire = t % 40 < 3
+            } else {
+                if r.chance(0.025) { way = r.range(0.0, PI * 2.0) }
+                // Back towards the middle, so that they stay in the open.
+                let p = d[1].guess.spot(1)
+                if dist(p.x, p.z, -20.0, 32.0) > 3.0 { way = yaw_of(-20.0 - p.x, 32.0 - p.z) }
+                q.want.mx = way.sin()
+                q.want.mz = way.cos()
+                q.want.ax = p.x
+                q.want.az = p.z + 5.0
+                q.want.dodge = r.chance(0.004)
+            }
+            let words = d[i].p.play(mut d[i].guess, q)
+            if i == 0 { for e in d[0].guess.events { if e.hint(0) { shown += 1; waiting.push(t) } }; d[0].guess.events.clear() }
+            for w in words { bags[i].push(w) }
+            if t % 2 == 1 {
+                d[1 - i].post.push(Letter { due: t + slow + (t / 2 * 7 + i) % 4, seat: i, from: t - 1, words: bags[i].clone() })
+                bags[i].clear()
+            }
+        }
+        for i in 0..2u64 { deliver(mut d[i], t) }
+        // What has become certain, matched with what was shown.
+        for e in d[0].p.events { if e.hint(0) { real += 1; if waiting.len() > 0 { let _ = waiting.try_remove(0); both += 1 } } }
+        d[0].p.events.clear()
+        while waiting.len() > 0 && t > waiting[0] + slow + 12 { let _ = waiting.try_remove(0) }
+    }
+    for i in 0..2u64 { deliver(mut d[i], 9000) }
+    assert d[0].p.truth.print() == d[1].p.truth.print()
+    (shown, real, both)
+}
+
+test "a hit that is seen is a hit" {
+    // The rest are rolls the shooter had not heard of yet: a roll in time beats a shot.
+    for slow in [4u64, 12, 18] {
+        let (shown, _r, both) = shoot_out(slow, true, G_PISTOL)
+        assert shown > 20 && both * 100 >= shown * 90
+    }
+}
+
+test "a shot is judged by what the shooter saw, up to a point" {
+    let s = desks(2)[0].guess.clone()
+    s.mobs.clear()
+    s.after.clear()
+    // Dodo 1 walks away from in front of the gun, a tenth of a metre each tick.
+    for t in 1..31u64 { s.ticks = t; s.seats[1].me.x = -20.0 + t.to_f32() * 0.1; s.seats[1].me.z = 30.0; s.remember() }
+    s.seen[0] = 20
+    let was = s.seen_by(0, 1)
+    assert (was.x + 19.0).abs() < 0.001 && !was.safe
+    // Its own view of others is its own business, and somebody with no lag sees the present.
+    assert (s.seen_by(1, 1).x + 17.0).abs() < 0.001
+    let hit = through(mut s.clone())
+    s.seen[0] = 0
+    assert hit && !through(mut s.clone())
+    // More than is fair is cut short.
+    let turns = [quiet_turn(), quiet_turn()]
+    turns[0].seen = 31
+    s.turn_all(turns)
+    assert s.seen[0] == SEEN && s.seen[1] == 0
+}
+
+/// Does a round through the spot at -19, 30 hit dodo 1?
+priv fn through(mut s: Sim) -> bool {
+    let hp = s.seats[1].me.hp
+    s.shots.push(Shot { x: -19.0, z: 29.0, dx: 0.0, dz: 1.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: -1, steady: false, over: false })
+    s.shots_tick(0.1)
+    s.sit(0)
+    s.seats[1].me.hp < hp
+}
+
+test "choosing what to throw can be sent, and only names a tin that is carried" {
+    let s = Sim.new(5)
+    s.pro.pack[0] = item(B_POWDER, 2)
+    s.pro.pack[1] = item(B_FLAME, 1)
+    let o = Order { deed: .Ready, a: .Pack, i: 0, b: .Pack, j: B_FLAME.to_u64() }
+    assert order_of(o.word()) == .Some(o)
+    assert s.obey(o) && s.ready_pot() == B_FLAME
+    for j in [B_PEPPER.to_u64(), M_BAND.to_u64(), 200] { assert !s.obey(Order { deed: .Ready, a: .Pack, i: 0, b: .Pack, j }) }
+    assert s.ready_pot() == B_FLAME
 }

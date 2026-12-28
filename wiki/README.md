@@ -4,9 +4,9 @@ Everything worth knowing about Return of the Dodo. The same pages are in the gam
 
 - [First trip](first-trip.md): What to do in your first ten minutes
 - [Controls](controls.md): Keys, buttons and thumbs
-- [Fighting](fighting.md): Shooting, dodging, pecking and staying alive
+- [Fighting](fighting.md): Shooting, dodging, pecking, swinging things and staying alive
 - [Sneaking](sneaking.md): Not being seen or heard
-- [Guns](guns.md): Five guns, their rounds and their parts
+- [Guns](guns.md): Six guns, their rounds and their parts
 - [Gear](gear.md): Armour, bags, weight and repairs
 - [Items](items.md): Mending, throwing, materials, valuables and keys
 - [The Company](company.md): Who is after you, and what to do about it

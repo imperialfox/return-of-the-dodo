@@ -28,10 +28,14 @@
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
 | Recorded or home-made music | `node tests/music.cjs` |
 | Gun parts and old saves in a browser | `node tests/parts.cjs mouse`, `touch`, `pad` |
+| Proof of life in a browser | `node tests/proofs.cjs mouse`, `touch`, `pad` |
+| The hotbar in a browser | `node tests/bar.cjs mouse`, `touch`, `pad` |
+| Melee weapons in a browser | `node tests/melee.cjs mouse`, `touch`, `pad` |
 | Food and drink in a browser | `node tests/food.cjs mouse`, `touch`, `pad` |
 | Locked rooms in a browser | `node tests/doors.cjs mouse`, `touch`, `pad` |
 | The Chief Bailiff in a browser | `node tests/chief.cjs mouse`, `touch`, `pad` |
 | Walking with the pockets, a search or the map open | `node tests/roam.cjs mouse`, `touch`, `pad` |
+| What a find is worth beside yours, matching rounds, the load, the nearest way out | `node tests/compare.cjs mouse`, `touch`, `pad` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |
 | The wiki in a browser | `node tests/wiki.cjs mouse`, `touch`, `pad` |
@@ -48,7 +52,7 @@
 | Faults already fixed | `node tests/faults.cjs` |
 | The highlands in a browser | `node tests/highlands.cjs mouse`, `touch`, `pad` |
 | The Tracker in a browser | `node tests/tracker.cjs mouse`, `touch`, `pad` |
-| Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs` |
+| Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs`, `node tests/nest.cjs` |
 | Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` |
 | Before and after pictures | `node tests/spots.cjs <published commit> --expect "what you meant to change"` (no server needed, about 3 minutes) |
 | How mouse, keyboard and controller feel | `node tests/feel.cjs`, `node tests/stick.cjs` |

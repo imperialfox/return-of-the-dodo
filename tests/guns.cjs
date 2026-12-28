@@ -45,7 +45,7 @@ const wav = (() => {
   let g = await enter(ctx);
   check((await g.set()).guns === 0, 'recordings are the default');
   const from = await g.page.evaluate(() => dodo.sound.tapes.slice(1).map((t) => t.from));
-  check(from.length === 5 && from.every((t) => t > 0.04 && t < 0.055), 'the silence before each shot is skipped', from);
+  check(from.length === 6 && from.every((t) => t > 0.04 && t < 0.055), 'the silence before each shot is skipped', from);
   await g.hit(902); await g.shot(`${out}/guns_desk.jpg`);
   check((await g.controls()).some((c) => c.id === 709), 'Settings offers the choice');
   await g.heard(); await g.hit(709);
@@ -76,6 +76,16 @@ const wav = (() => {
     const all = await g.controls(), small = all.filter((q) => Math.min(q.w, q.h) < 38), off = all.filter((q) => q.x < -1 || q.y < -1 || q.x + q.w > w + 1 || q.y + q.h > h2 + 1);
     check(all.some((q) => q.id === 709) && all.some((q) => q.id === 707) && (w < 874 || !small.length) && !off.length, `every setting fits a ${w} by ${h2} phone`, { small, off });
     await g.hit(709); check((await g.set()).guns === 1, 'a thumb can switch it'); await c.close();
+  }
+
+  // One recording missing: that gun is made by the game, and the others keep theirs.
+  const some = await place({ width: 1280, height: 720 }, false, true);
+  await some.route('**/guns/revolver.mp3', (r) => r.fulfill({ status: 404, body: '' }));
+  for (const [c, name, want] of [[ctx, 'the revolver has its recording', [1, 0]], [some, 'without its file the revolver is made by the game', [0, 1]]]) {
+    g = await enter(c); await g.page.evaluate(() => { dodo.sound.taped = true; dodo.sound.play(0, 1, 0, 6, 0); }); h = await g.heard();
+    check(h.tape === want[0] && h.made === want[1], name, h);
+    await g.page.evaluate(() => { dodo.sound.taped = true; dodo.sound.play(0, 1, 0, 1, 0); }); h = await g.heard(); check(h.tape === 1, 'and the pistol keeps its own', h);
+    await g.page.close();
   }
 
   g = await enter(await place({ width: 1280, height: 720 }, false, false)); await g.hit(902);

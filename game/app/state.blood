@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -33,9 +33,15 @@ pub struct Settings {
     pub readout: u32
     /// The player's zoom, from -1 all the way in to 1 all the way out.
     pub zoom: f32
+    /// Can dodos hurt each other on a trip this player starts? See `Sim.pvp`.
+    pub pvp: bool
+    /// What stands in places 3 to 9 of the hotbar, by item. 0 is nothing. See bar.blood.
+    pub bar: Vec<u32>
+    /// Controller: does the steady button turn to the nearest animal in view? See `Stick.hold`.
+    pub seek: bool
 }
 
-pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0 } }
+pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, bar: home_bar(), seek: true } }
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -63,6 +69,7 @@ pub struct App {
     pub ui: Ui
     pub pad: Pad
     pub set: Settings
+    pub bar: Bar
     /// Did this copy of the game come with gun recordings?
     pub taped: bool
     /// Did it come with recorded music?
@@ -73,6 +80,7 @@ pub struct App {
     pub has_save: bool
     pub sel: Pick
     pub drag: Pick
+    pub peek: Peek
     pub tab: u32
     pub row: u32
     pub line: u64
@@ -96,7 +104,7 @@ pub struct App {
     /// Sound cues for the host: kind, gain, pan, and two details.
     pub sounds: Vec<f32>
     pub air: Vec<f32>
-    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking, 512 keep a report, 1024 list what is on the shelf, 2048 do what was asked there (`App.errand`).
+    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking, 512 keep a report, 32768 stay with the others in the Nest, 1024 list what is on the shelf, 2048 do what was asked there (`App.errand`).
     pub asks: u32
     pub buzz: u32
     pub save_t: f32
@@ -130,12 +138,20 @@ pub struct App {
     pub news_from: u64
     /// What the players call themselves, by seat.
     pub slips: Vec<Slip>
+    /// Which tick of the truth the others are drawn at, and what keeps that steady; see `App.follow`.
+    pub then: Then
+    /// The others as the rules have them, while they are drawn as they were.
+    pub stood: Vec<sim.Player>
+    /// This player's hits that were shown before they were certain.
+    pub hinted: Vec<Hint>
     /// A pretended bad connection, for trying co-op on one: 0 is the real thing.
     pub rough: u32
     pub names: Vec<str>
     /// Can this copy reach other players at all? If not, nothing about them is offered.
     pub linked: bool
     pub lobby: Lobby
+    /// Does this player belong to a party? It lasts from one trip to the next, until they leave or go out alone.
+    pub company: bool
     /// Which of `HANDLES` this player goes by.
     pub handle: u64
     pub tape: Tape
@@ -148,10 +164,10 @@ pub struct App {
 pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
-        set: default_settings(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
+        set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0, zoom_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
-        party: [], orders: [], news: [], news_from: 0, names: [], slips: [], rough: 0, linked: false, lobby: empty_lobby(), handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
+        party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
 }
 
@@ -162,6 +178,10 @@ pub fn App.sheet_of(mut a: App, map: u32) -> sim.World {
     sim.world_of(map)
 }
 
+/// May the steady button find somebody? Never on a trip where dodos can hurt each other, whoever is in view:
+/// turning to staff would still be an edge over a friend who plays without.
+pub fn App.seeks(a: App) -> bool { a.set.seek && !(a.sim.pvp && a.sim.seats.len() > 0) }
+
 /// Is the world standing still behind a menu?
 /// Is this raid shared? Then the clock stops for nobody.
 pub fn App.together(a: App) -> bool { a.party.len() > 0 }
@@ -169,7 +189,7 @@ pub fn App.together(a: App) -> bool { a.party.len() > 0 }
 pub fn App.paused(a: App) -> bool { !a.together() && a.away() }
 
 /// Is a panel open that stops a raid played alone?
-pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Proofs || a.screen == .Title && a.sim.phase == .Raid }
 
 /// Is a panel open that the dodo can walk behind? What it carries and what it searches, and the map on a trip.
 /// Not at home on a phone, where the stash needs the whole screen and nothing is chasing anybody.
@@ -211,9 +231,10 @@ pub fn App.close(mut a: App) {
     if a.screen == .Wrong { let back = a.wrong.from; a.open(back); return }
     if a.screen == .Shelf { let back = a.shelf.from; a.open(back); return }
     if a.screen == .Settings || a.screen == .Help { a.asks |= 2; a.open(a.from); return }
+    if a.screen == .Proofs { a.open(a.from); return }
     if a.screen == .Title || a.screen == .Over { return }
     if a.screen == .Story { let to = a.tale_to; a.open(to); return }
-    if a.screen == .Crew { a.asks |= 256; a.lobby = empty_lobby(); let back = a.from; a.open(back); return }
+    if a.screen == .Crew { a.stay(); let back = a.from; a.open(back); return }
     if a.sim.open >= 0 { a.tell(sim.simply(.Close)) }
     a.open(.Play)
 }
@@ -245,6 +266,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.buzz = 0
     a.ui.begin(f[0], f[1], f[2], f[3], f[4], f[5], 0.8 + a.set.size * 0.4, dt)
     a.scene.aspect = f[0] / sim.maxf(f[1], 1.0)
+    a.pad.turn = a.scene.turn
     a.pad.read(mut a.ui, f, w, a.set.keys, a.set.buttons, a.set.zone, a.screen == .Play, a.live())
     if a.catching != 0 { a.catch_key() }
     a.pad.taps = 0
@@ -261,6 +283,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     }
     if !a.watching() && (a.sim.phase == .Won || a.sim.phase == .Lost) { if a.screen != .Over && !a.away() { a.open(.Over); a.over_t = 0.0 } }
 
+    a.keep_company(dt)
     let was = a.screen
     a.keys()
     // The press that shut a panel is spent: it must not also dodge, fire or search.
@@ -271,15 +294,17 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     want.ax = a.sim.me.aim_x
     want.az = a.sim.me.aim_z
     if play {
+        a.bar_keys(dt)
         if a.ui.dev == .Touch { a.touch_buttons(dt) } else {
             // Only the thumbs are let go. A run started with a controller goes on.
             let run = a.pad.sprint_lock
             a.pad.rest()
             a.pad.sprint_lock = run
         }
-        want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist, a.set.stick)
+        want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist, a.seeks(), a.set.stick)
     } else if a.live() { want = a.pad.stroll(a.ui, a.sim) } else { a.pad.forget() }
 
+    let view = a.view_age()
     if !a.paused() {
         a.acc = sim.minf(a.acc + dt * a.haste(), 0.1)
         while a.acc >= sim.TICK {
@@ -289,7 +314,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
             if a.together() && a.party[0].waiting() { break }
             if play || a.live() { a.pad.flush(a.sim, mut want) }
             let act = want.act
-            if a.together() { if !a.share(want) { break } } else { a.record(want); a.sim.tick(want) }
+            if a.together() { if !a.share(want, view) { break } } else { a.record(want); a.sim.tick(want) }
             a.ticks += 1
             if act { a.acted() }
             a.hear()
@@ -306,6 +331,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     }
     if a.together() {
         a.catch_up()
+        a.follow(dt)
         a.glide(dt)
     }
     // A container opens the bag beside it; walking off or closing it shuts both.
@@ -374,6 +400,7 @@ priv fn App.keys(mut a: App) {
     } else if a.ui.back || menu || bag && a.screen == .Bag || map && (a.screen == .Map || a.screen == .Lab) || a.screen != .Settings && a.screen != .Help && a.screen != .Keys && a.screen != .Credits && a.screen != .Pause && a.pad.hit(letter('F')) && a.ui.dev == .Mouse {
         if a.confirm != 0 { a.confirm = 0 } else { a.close() }
     }
+    if a.screen == .Bag { a.bar_sort() }
     if a.screen == .Hatch || a.screen == .Bench || a.screen == .Trade { if a.ui.page != 0 { a.tab = 1 - (if a.tab > 1 { 1 } else { a.tab }); a.row = 0; a.line = 0; a.ui.clicks.push(1) } }
 }
 
@@ -381,6 +408,7 @@ priv fn App.keys(mut a: App) {
 priv fn App.acted(mut a: App) {
     if a.sim.phase != .Base || a.sim.focus != .Station || a.screen != .Play { return }
     let k = a.sim.world.stations[a.sim.focus_i].kind
+    if k >= sim.THEIRS { a.toasts.push(Toast { text: "That chest is ${a.name_of((k - sim.THEIRS).to_u64())}'s. Yours has your things in it.", t: 0.0 }); return }
     if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); a.open(.Hatch) } else if k == 6 { a.open(.Ship) } else { a.open(.Nest) }
 }
 
@@ -396,7 +424,7 @@ pub fn number(e: sim.Ev) -> f32 {
         .Loaded => 10.0, .Peck => 11.0, .PeckHit => 12.0, .Notice => 13.0, .Alert => 14.0, .Lost => 15.0, .Snort => 16.0, .Crash => 17.0, .Open => 18.0, .Reveal => 19.0,
         .Take => 20.0, .Equip => 21.0, .Heal => 22.0, .Healed => 23.0, .Bell => 24.0, .Boat => 25.0, .Extract => 26.0, .Death => 27.0, .Thunder => 28.0, .Coin => 29.0,
         .Deny => 30.0, .Quest => 31.0, .Build => 32.0, .Rustle => 33.0, .Swap => 34.0, .Drop => 35.0, .Laser => 36.0,
-        .Toss => 37.0, .Blast => 38.0, .Smash => 39.0, .Sneeze => 40.0, .Panic => 41.0, .Rocket => 42.0,
+        .Toss => 37.0, .Blast => 38.0, .Smash => 39.0, .Sneeze => 40.0, .Panic => 41.0, .Rocket => 42.0, .Swing => 44.0, .Whack => 45.0,
     }
 }
 

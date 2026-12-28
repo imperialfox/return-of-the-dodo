@@ -1,0 +1,45 @@
+/// The hotbar: what may stand where, and what a controller finds when things run out.
+namespace app
+
+test "two things trade places, and nothing stands twice" {
+    let v = home_bar()
+    put_on_bar(mut v, 0, sim.B_FLAME)
+    assert v[0] == sim.B_FLAME && v[6] == sim.M_BAND
+    put_on_bar(mut v, 1, sim.F_CAKE)
+    assert v[1] == sim.F_CAKE && !v.contains(sim.M_POULT)
+}
+
+test "guns, armour and scrap never stand in 3 to 9" {
+    let s = default_settings()
+    s.bar[0] = sim.G_PISTOL
+    s.bar[1] = sim.X_TIN
+    s.bar[2] = 9999
+    s.bar[4] = sim.F_COCO
+    s.mend()
+    assert s.bar[0] == 0 && s.bar[1] == 0 && s.bar[2] == 0
+    assert s.bar[3] == sim.F_COCO && s.bar[4] == 0
+    assert s.bar[5] == sim.B_PEPPER
+}
+
+test "settings from before the hotbar get the usual one" {
+    let s = default_settings()
+    s.bar.clear()
+    s.mend()
+    assert s.bar.len() == FREE && s.bar[0] == sim.M_BAND
+    // Keys chosen before it keep their jobs, and a place whose number is taken gets a key nobody uses.
+    s.keys.truncate(21)
+    s.keys[5] = digit(4)
+    s.mend()
+    assert s.keys.len() == ACTIONS && s.keys[5] == digit(4) && s.keys[22] != digit(4) && s.keys[21] == digit(3)
+}
+
+test "when one kind of tin runs out the next tin comes before a bandage" {
+    let ids: Vec<u32> = home_bar()
+    let have: Vec<bool> = [true, false, false, false, false, false, true]
+    let pots: Vec<bool> = [false, false, false, false, true, true, true]
+    assert carried_from(ids, have, pots, 4) == 6
+    have[6] = false
+    assert carried_from(ids, have, pots, 4) == 0
+    have[0] = false
+    assert carried_from(ids, have, pots, 4) == -1
+}

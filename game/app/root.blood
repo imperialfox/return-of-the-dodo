@@ -47,11 +47,11 @@ pub fn dodo_font(h: u64, table: [f32]) -> u32 {
     1
 }
 
-/// Prepare text for the host to store: 0 the save, 1 the settings, 2 the wiki's question, 3 the titles it answers with, 4 this dodo, for sharing a raid, 5 what the player goes by, 6 a still of the raid (see `App.take_still`), 7 what the player says felt wrong, 8 what the raid that has just ended came to, 9 what was asked of the shelf, 10 what each gun has done this raid. Read it with `dodo_bytes`.
+/// Prepare text for the host to store: 0 the save, 1 the settings, 2 the wiki's question, 3 the titles it answers with, 4 this dodo, for sharing a raid, 5 what the player goes by, 6 a still of the raid (see `App.take_still`), 7 what the player says felt wrong, 8 what the raid that has just ended came to, 9 what was asked of the shelf, 10 what each gun has done this raid, 11 how this dodo looks to friends in the Nest. Read it with `dodo_bytes`.
 @export("dodo_write")
 pub fn dodo_write(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let text = if what == 0 { a.keepsake() } else if what == 2 { if a.screen == .Wrong { a.wrong.note.clone() } else if a.screen == .Shelf { a.shelf.note.clone() } else { a.wiki.query.clone() } } else if what == 6 { a.take_still() } else if what == 7 { a.wrong.says() } else if what == 8 { a.tale() } else if what == 9 { a.errand() } else if what == 10 { a.tools() } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else if what == 5 { HANDLES[a.handle].clone() } else { std.json.encode(a.set) }
+    let text = if what == 0 { a.keepsake() } else if what == 2 { if a.screen == .Wrong { a.wrong.note.clone() } else if a.screen == .Shelf { a.shelf.note.clone() } else { a.wiki.query.clone() } } else if what == 6 { a.take_still() } else if what == 7 { a.wrong.says() } else if what == 8 { a.tale() } else if what == 9 { a.errand() } else if what == 10 { a.tools() } else if what == 11 { std.json.encode(a.sim.looks()) } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else if what == 5 { HANDLES[a.handle].clone() } else { std.json.encode(a.set) }
     a.bytes.clear()
     for i in 0..text.len() { a.bytes.push(text.byte(i)) }
     let n = a.bytes.len().to_u32()
@@ -91,7 +91,7 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
     } else if what == 3 {
         let got = std.json.decode<Lobby>(text) catch { _ => empty_lobby() }
         for i in 0..got.seats.len() { let n = tidy(got.seats[i].name); got.seats[i].name = move n }
-        if a.screen == .Crew && got.seats.len() <= sim.CREW { a.lobby = got; ok = 1 }
+        if a.meet(got) { ok = 1 }
     } else {
         // Settings from before keys could be chosen end without them.
         let whole = if text.contains("\"keys\":") { text.clone() } else { text.trim().replace("}", ",\"keys\":[],\"buttons\":[]}") }
@@ -105,6 +105,12 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if !whole.contains("\"readout\":") { whole = whole.trim().replace("}", ",\"readout\":0}") }
         // And those from before the player could zoom.
         if !whole.contains("\"zoom\":") { whole = whole.trim().replace("}", ",\"zoom\":0.0}") }
+        // And those from before dodos could hurt each other.
+        if !whole.contains("\"pvp\":") { whole = whole.trim().replace("}", ",\"pvp\":true}") }
+        // And those from before the hotbar.
+        if !whole.contains("\"bar\":") { whole = whole.trim().replace("}", ",\"bar\":[]}") }
+        // And those from before the steady button could find somebody.
+        if !whole.contains("\"seek\":") { whole = whole.trim().replace("}", ",\"seek\":true}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
         got.mend()
         a.set = got
@@ -140,17 +146,18 @@ priv fn tidy(name: str) -> str {
     n[0..end].clone()
 }
 
-/// Start a shared raid: the seed, which dodo is this one, and everybody's name and profile as a JSON list. Answers 1 if it began.
+/// Start a shared raid: the seed, which dodo is this one, whether it is a second start (`again`, 1) and whether dodos can hurt each other (2), and everybody's name and profile as a JSON list. Answers 1 if it began.
 @export("dodo_set_out")
-pub fn dodo_set_out(h: u64, lo: u32, hi: u32, home: u32, again: u32, data: [u8]) -> u32 {
+pub fn dodo_set_out(h: u64, lo: u32, hi: u32, home: u32, how: u32, data: [u8]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let again = how & 1 == 1
     let who = std.json.decode<Vec<Guest>>(std.text.from_utf8_lossy(data)) catch { _ => [] }
     let crew: Vec<sim.Profile> = []
     let names: Vec<str> = []
     for g in who { crew.push(g.pro.clone()); names.push(tidy(g.name)) }
-    let ok = crew.len() > 1 && crew.len() <= sim.CREW && home.to_u64() < crew.len() && (again == 1 || a.sim.phase == .Base)
+    let ok = crew.len() > 1 && crew.len() <= sim.CREW && home.to_u64() < crew.len() && (again || a.sim.phase == .Base)
     for p in crew { if !p.sound() { ok = false } }
-    if ok { a.has_save = true; a.set_out((hi.to_u64() << 32) | lo.to_u64(), crew, names, home.to_u64(), again == 1) }
+    if ok { a.has_save = true; a.set_out((hi.to_u64() << 32) | lo.to_u64(), crew, names, home.to_u64(), again, how & 2 == 2) }
     std.hot.box_put<App>(h, move a)
     if ok { 1 } else { 0 }
 }
@@ -218,29 +225,6 @@ pub fn dodo_back(h: u64, seat: u32, at: u32) -> u32 {
 pub fn dodo_release(h: u64) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
     if a.together() { a.catch_up(); a.party[0].release(mut a.sim); a.scene.snap = true }
-    std.hot.box_put<App>(h, move a)
-    1
-}
-
-@export("dodo_debug_view")
-pub fn dodo_debug_view(h: u64, turn: f32, pitch: f32, glass: f32, span: f32, look: f32) -> u32 {
-    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    a.scene.turn = turn
-    a.scene.pitch = pitch
-    a.scene.glass = glass
-    a.scene.span = span
-    a.scene.look = look
-    a.pad.turn = turn
-    std.hot.box_put<App>(h, move a)
-    1
-}
-
-/// Trial: straight to walking.
-@export("dodo_debug_play")
-pub fn dodo_debug_play(h: u64) -> u32 {
-    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    a.sim.god = true
-    a.open(.Play)
     std.hot.box_put<App>(h, move a)
     1
 }
@@ -329,7 +313,7 @@ priv fn App.pointer(a: App) -> u32 {
 }
 
 priv fn screen_no(s: Screen) -> u32 {
-    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19, .Ship => 20, .Story => 21 }
+    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19, .Ship => 20, .Story => 21, .Proofs => 22 }
 }
 
 @export("dodo_bytes")
@@ -355,7 +339,7 @@ priv fn App.readout(a: App) -> Vec<f32> {
     move v
 }
 
-/// Is the player in control? Where the dodo is, how fast it tries to go, which way the player pushes, health, and seconds left if down.
+/// Is the player in control? Where the dodo is, how fast it tries to go, which way in the world the player pushes, health, and seconds left if down.
 priv fn App.sense(a: App) -> Vec<f32> {
     let (x, z): (f32, f32) = match a.ui.dev {
         .Touch => (a.pad.move_dx, a.pad.move_dy),
@@ -368,13 +352,15 @@ priv fn App.sense(a: App) -> Vec<f32> {
             (if right == left { 0.0 } else if right { 1.0 } else { -1.0 }, if near == far { 0.0 } else if near { 1.0 } else { -1.0 })
         }
     }
-    [a.sim.me.x, a.sim.me.z, a.sim.me.vx, a.sim.me.vz, x, z, a.sim.me.hp, a.sim.down]
+    let (gx, gz) = art.world_way(a.scene.turn, x, z)
+    [a.sim.me.x, a.sim.me.z, a.sim.me.vx, a.sim.me.vz, gx, gz, a.sim.me.hp, a.sim.down]
 }
 
 /// Every control on screen: the focused id, then id and box for each. Touch buttons are 2000 plus their number.
 priv fn App.controls(a: App) -> Vec<f32> {
     let v: Vec<f32> = [a.ui.focus.to_f32()]
     for x in a.ui.seen { v.push(x) }
+    if a.screen == .Play && !a.watching() { for c in a.bar_cells() { for q in [(CELL + c.k.to_u32()).to_f32(), c.b.x * a.ui.k, c.b.y * a.ui.k, c.b.w * a.ui.k, c.b.h * a.ui.k] { v.push(q) } } }
     if a.ui.dev == .Touch && a.screen == .Play {
         for b in a.layout() { for q in [2000.0 + b.bit.to_f32(), (b.x - b.r) * a.ui.k, (b.y - b.r) * a.ui.k, b.r * 2.0 * a.ui.k, b.r * 2.0 * a.ui.k] { v.push(q) } }
     }

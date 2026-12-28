@@ -8,7 +8,7 @@ priv fn pair(home: u64) -> Sim {
     b.raids = 9
     b.cash = 777
     let s = Sim.new(home + 40)
-    s.deploy_crew(7, [a, b], home)
+    s.deploy_crew(7, [a, b], home, true)
     move s
 }
 
@@ -172,6 +172,70 @@ test "one dodo's powder hurts them both" {
     assert hp_of(mut s, 0) < 100.0 && hp_of(mut s, 1) < 100.0
 }
 
+/// A round from dodo 0, a step short of dodo 1.
+priv fn round_at_friend(mut s: Sim) {
+    s.shots.push(Shot { x: -18.5, z: 27.0, dx: 1.0, dz: 0.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: -1, steady: false, over: false })
+    s.shots_tick(0.1)
+    s.sit(0)
+}
+
+test "a friend's bullet hurts, and only its owner hears that it landed" {
+    let s = quiet_pair()
+    s.events.clear()
+    round_at_friend(mut s)
+    assert hp_of(mut s, 0) == 100.0 && hp_of(mut s, 1) < 100.0 && s.shots.len() == 0
+    let told: u64 = 0
+    for e in s.events { if e.kind == .HitMob { told += 1; assert e.who == 0 && e.a > 0.0 } }
+    assert told == 1
+}
+
+test "a friend's beak hurts, and the one who pecked is still sitting" {
+    let s = quiet_pair()
+    place(mut s, 1, -19.0, 27.0)
+    s.me.yaw = yaw_of(1.0, 0.0)
+    s.peck()
+    assert s.at == 0 && hp_of(mut s, 0) == 100.0 && hp_of(mut s, 1) < 100.0
+}
+
+test "whoever is nearer stops the bullet, friend or not" {
+    let s = quiet_pair()
+    s.add_mob(CLERK, -17.8, 27.0, -17.8, 27.0, 0.1, 0)
+    let was = s.mobs[0].hp
+    round_at_friend(mut s)
+    assert s.mobs[0].hp < was && hp_of(mut s, 1) == 100.0
+}
+
+test "with PvP off nothing a friend does hurts, and your own powder still does" {
+    let s = quiet_pair()
+    s.pvp = false
+    round_at_friend(mut s)
+    place(mut s, 1, -19.0, 27.0)
+    s.me.yaw = yaw_of(1.0, 0.0)
+    s.peck()
+    s.patches.push(Patch { what: FLAME, x: -19.0, z: 27.0, r: 0.5, left: 5.0, age: 0.0, beat: 0.0, owner: -1 })
+    s.patches_tick(0.1)
+    s.sit(0)
+    s.blast(-19.5, 27.0, -1)
+    s.sit(0)
+    assert hp_of(mut s, 1) == 100.0 && hp_of(mut s, 0) < 100.0
+    // The staff's powder is nobody's friend.
+    s.blast(-19.0, 27.0, 0)
+    s.sit(0)
+    assert hp_of(mut s, 1) < 100.0
+}
+
+test "a dodo shot by a friend goes down and can be helped up" {
+    let s = quiet_pair()
+    s.sit(1)
+    s.me.hp = 2.0
+    s.sit(0)
+    round_at_friend(mut s)
+    assert s.fallen(1) && s.live(1) && s.up(0)
+    // Nobody kicks a dodo that is down, friends included.
+    round_at_friend(mut s)
+    assert s.fallen(1) && hp_of(mut s, 1) == 1.0
+}
+
 test "one falls and the other carries on, then gets away" {
     let s = quiet_pair()
     s.die("A test")
@@ -210,7 +274,7 @@ test "going home leaves the others behind" {
 test "four can go" {
     let p = new_profile()
     let s = Sim.new(3)
-    s.deploy_crew(11, [p.clone(), p.clone(), p.clone(), p], 2)
+    s.deploy_crew(11, [p.clone(), p.clone(), p.clone(), p], 2, true)
     for t in 0..300u64 { s.tick_all([busy(t, 0), busy(t, 1), busy(t, 2), busy(t, 3)]) }
     assert s.crew() == 4 && s.at == 2
 }
@@ -291,7 +355,7 @@ test "more dodos meet more staff and find more" {
             let crew: Vec<Profile> = [new_profile()]
             if k == 1 { for _i in 0..3u64 { crew.push(new_profile()) } }
             let s = Sim.new(1)
-            s.deploy_crew(seed, crew, 0)
+            s.deploy_crew(seed, crew, 0, true)
             staff[k] += s.mobs.len()
             for c in s.caches { for it in c.items { if it.id != 0 { finds[k] += 1 } } }
         }

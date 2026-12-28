@@ -38,6 +38,7 @@ pub struct Scene {
     // Camera.
     pub cx: f32, pub cz: f32, pub cy: f32
     pub lead_x: f32, pub lead_z: f32
+    pub turn: f32, pub pitch: f32
     pub zoom: f32
     /// The player's own zoom on top of it: above 1 shows more.
     pub wide: f32
@@ -58,8 +59,14 @@ pub struct Scene {
     pub stride: f32
     /// The same for each of the other dodos in a shared raid, and where each is drawn.
     pub mates: Vec<Mate>
+    /// Friends in the Nest, this player's place among them, and what has been done to the ship of whoever's Nest it is (`Sim.looks`), or -1 for the player's own.
+    pub guests: Vec<sim.Guest>
+    pub seat: u64
+    pub ship: i32
     /// Tails and scarves, by seat.
     pub sways: Vec<Sway>
+    /// The loose ends of their scarves, two to a seat, `BEADS` points to an end.
+    pub cloth: Vec<Bead>
     pub roofs: Vec<f32>
     /// How far each locked door has swung, 0 shut to 1 open.
     pub doors: Vec<f32>
@@ -69,13 +76,12 @@ pub struct Scene {
     pub flashes: Vec<Lamp>
     // Output.
     pub inst: Vec<f32>
-    /// Mesh, first instance, count, casts a shadow.
+    /// Mesh, first instance, count, and what it is: 1 casts a shadow, 2 is alive.
     pub runs: Vec<u32>
     pub dust: Vec<f32>
     pub lights: Vec<f32>
     pub frame: Vec<f32>
     pub rays: Vec<f32>
-    pub turn: f32, pub pitch: f32, pub glass: f32, pub look: f32, pub span: f32
 }
 
 pub const FRAME: u64 = 96
@@ -83,10 +89,10 @@ pub const RAYS: u64 = 256
 
 pub fn Scene.new() -> Scene {
     Scene {
-        stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], sways: [], roofs: [], doors: [], light_flash: 0.0,
+        stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
+        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0,
         rng: sim.Rng.new(77), bits: [], flashes: [],
-        inst: [], runs: [], dust: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS, 99.0), turn: 0.0, pitch: 0.93, glass: 3.7, look: 0.0, span: 21.0,
+        inst: [], runs: [], dust: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS, 99.0),
     }
 }
 
@@ -95,11 +101,14 @@ pub fn Scene.draw(mut c: Scene, mesh: u32, m: M, k: Look, shadow: bool) {
     let first = (c.inst.len() / INST).to_u32()
     for q in v { c.inst.push(q) }
     let n = c.runs.len()
-    let s: u32 = if shadow { 1 } else { 0 }
+    let s: u32 = (if shadow { 1 } else { 0 }) + (if living(mesh) { 2 } else { 0 })
     if n >= 4 && c.runs[n - 4] == mesh && c.runs[n - 1] == s { c.runs[n - 2] += 1 } else { c.runs.push(mesh); c.runs.push(first); c.runs.push(1); c.runs.push(s) }
 }
 
 // ── standing things ──────────────────────────────────────────────────────────────────
+
+/// The place has been furnished differently: look at it again.
+pub fn Scene.undress(mut c: Scene) { c.map = 9 }
 
 /// Lay out a map's scenery, sorted by model so each kind is one draw.
 pub fn Scene.dress(mut c: Scene, w: sim.World) {
@@ -107,6 +116,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     c.map = w.map
     c.snap = true
     c.sways.clear()
+    c.cloth.clear()
     c.bits.clear()
     c.lamps.clear()
     c.roofs = Vec.filled<f32>(w.buildings.len(), 1.0)
@@ -208,13 +218,22 @@ priv fn Scene.meadow(mut c: Scene, w: sim.World, mut bins: Vec<Vec<Still>>) {
 
 // ── camera ─────────────────────────────────────────────────────────────────────────────
 
-pub const PITCH: f32 = 0.93
+/// How far the camera stands round to the right of due south, and how steeply it looks down.
+/// Buildings run north to south, so a turned camera sees two sides of each and a corner between them.
+/// The rules know nothing of it. Whatever needs to know which way is up on the screen asks `Scene.turn` or uses `world_way` and `screen_way`.
+pub const TURN: f32 = 0.6
+pub const PITCH: f32 = 0.86
 priv const LENS: f32 = 3.7
 
-/// How far back the camera sits: tuned so about 13 m of ground fits top to bottom, more on narrow screens.
-pub fn Scene.back(c: Scene) -> f32 { (c.span * sim.maxf(1.0, 1.35 / c.aspect)) * c.zoom * c.wide }
+/// A direction on the screen, right and down, as a direction in the world.
+pub fn world_way(turn: f32, x: f32, y: f32) -> (f32, f32) { (x * turn.cos() + y * turn.sin(), y * turn.cos() - x * turn.sin()) }
+/// A direction in the world, east and south, as one on the screen.
+pub fn screen_way(turn: f32, x: f32, z: f32) -> (f32, f32) { (x * turn.cos() - z * turn.sin(), x * turn.sin() + z * turn.cos()) }
 
-/// Follow the player, leaning towards where they aim. `lx, lz` is the lean, length at most 1.
+/// How far back the camera sits: tuned so about 13 m of ground fits top to bottom, more on narrow screens.
+pub fn Scene.back(c: Scene) -> f32 { (21.0 * sim.maxf(1.0, 1.35 / c.aspect)) * c.zoom * c.wide }
+
+/// Follow the player, leaning towards where they aim. `lx, lz` is the lean on the screen, right and down, length at most 1.
 pub fn Scene.follow(mut c: Scene, px: f32, py: f32, pz: f32, lx: f32, lz: f32, ads: f32, dt: f32) {
     let k = sim.ease(7.0, dt)
     let far = sim.mix(2.1, 5.2, ads)
@@ -238,7 +257,6 @@ pub fn Scene.project(c: Scene, x: f32, y: f32, z: f32) -> (f32, f32, f32) {
 /// The point at height `h` under a screen position.
 pub fn Scene.pick(c: Scene, sx: f32, sy: f32, h: f32) -> sim.P2 {
     let (s, k) = (c.pitch.sin(), c.pitch.cos())
-    let LENS = c.glass
     let dx = sx * c.aspect / LENS
     let dy = sy / LENS
     // Ray = right * dx + up * dy - back.
@@ -248,21 +266,21 @@ pub fn Scene.pick(c: Scene, sx: f32, sy: f32, h: f32) -> sim.P2 {
     let ey = c.frame[33]
     let ez = c.frame[34]
     let t = (h - ey) / sim.minf(ry, -0.05)
-    let (st, ct) = (c.turn.sin(), c.turn.cos())
-    sim.p2(ex + (ct * dx + st * rz) * t, ez + (ct * rz - st * dx) * t)
+    let (gx, gz) = world_way(c.turn, dx, rz)
+    sim.p2(ex + gx * t, ez + gz * t)
 }
 
 /// Fill the uniform block. The layout is mirrored in `web/shaders.js`.
 pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     let (sn, cs) = (c.pitch.sin(), c.pitch.cos())
-    let LENS = c.glass
     let (st, ct) = (c.turn.sin(), c.turn.cos())
     let d = c.back()
     let j = c.shake * c.shake * 0.35 * c.strength
     c.jolt_x = (c.time * 91.0).sin() * j
     c.jolt_z = (c.time * 77.0 + 1.0).sin() * j
-    let tx = c.cx + c.lead_x * ct + c.lead_z * st + c.jolt_x
-    let tz = c.cz + c.lead_z * ct - c.lead_x * st + c.jolt_z
+    let (ox, oz) = world_way(c.turn, c.lead_x, c.lead_z)
+    let tx = c.cx + ox + c.jolt_x
+    let tz = c.cz + oz + c.jolt_z
     let ty = c.cy + 0.5
     let ex = tx + cs * d * st
     let ey = ty + sn * d
@@ -273,7 +291,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     let zb = 2.0 * far * near / (near - far)
     let sx = LENS / c.aspect
     let sy = LENS
-    // View rows: right (1,0,0), up (0,cs,-sn), back (0,sn,cs).
+    // View rows: right (ct,0,-st), up (-sn st,cs,-sn ct), back (cs st,sn,cs ct).
     let vy = 0.0 - (cs * ey - sn * (st * ex + ct * ez))
     let vz = 0.0 - (sn * ey + cs * (st * ex + ct * ez))
     let vp: [f32; 16] = [sx * ct, 0.0 - sy * sn * st, za * cs * st, 0.0 - cs * st, 0.0, sy * cs, za * sn, 0.0 - sn, 0.0 - sx * st, 0.0 - sy * sn * ct, za * cs * ct, 0.0 - cs * ct, 0.0 - sx * (ct * ex - st * ez), sy * vy, za * vz + zb, 0.0 - vz]
@@ -341,7 +359,6 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     for i in 0..44u64 { c.frame[32 + i] = rest[i] }
     c.frame[76] = st
     c.frame[77] = ct
-    c.frame[78] = c.look
     c.frame[80] = sn
     c.frame[81] = cs
     c.frame[82] = mist
@@ -427,8 +444,9 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         }
         c.draw(M_GOODS + sim.B_POWDER + q.what, M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.06, q.z).yaw(q.tx * 2.0 + q.tz).pitch(if q.down { 1.45 } else { spin }).size(0.72), PLAIN, true)
     }
-    c.dodo(s, s.home, px, py, pz, dt)
+    c.dodo(s, if s.phase == .Base { c.seat } else { s.home }, px, py, pz, dt)
     c.friends(mut s, alpha, dt)
+    if s.phase == .Base { c.callers(mut s, dt) }
     c.effects(s, px, py, pz, alpha, dt)
     c.shine(px, pz, !s.world.outdoors(), if !s.world.outdoors() { 1.0 } else if s.hour == 2 { 0.9 } else { 0.25 + s.storm() * 0.7 })
 }
@@ -436,13 +454,12 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
 /// Rough test against the patch of ground on screen.
 pub fn Scene.visible(c: Scene, x: f32, z: f32, reach: f32) -> bool {
     let d = c.back()
-    let hw = d * sim.maxf(c.aspect, 0.4) / c.glass * 1.22 + reach
-    let (st, ct) = (c.turn.sin(), c.turn.cos())
-    let ox = x - c.cx
-    let oz = z - c.cz
-    let dx = ox * ct - oz * st - c.lead_x
-    let dz = ox * st + oz * ct - c.lead_z
-    dx.abs() < hw * 1.16 && dz > -0.62 * d - reach && dz < 0.42 * d + reach
+    let (sx, sz) = screen_way(c.turn, x - c.cx, z - c.cz)
+    let dx = sx - c.lead_x
+    let dz = sz - c.lead_z
+    // The patch widens with distance.
+    let hw = (d - dz * c.pitch.cos()) * sim.maxf(c.aspect, 0.4) / LENS * 1.05 + reach
+    dx.abs() < hw && dz > -0.56 * d - reach && dz < 0.385 * d + reach
 }
 
 /// The eight lights that matter most from here.

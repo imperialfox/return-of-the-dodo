@@ -42,18 +42,21 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Safe place feels different | Lamplit Nest with its own music | Built | Music unheard |
 | Difficulty as a contract | Three levels, chosen each trip | Built | Untuned |
 | Strong silhouettes, clear ground | See ART_DIRECTION.md | Built | Screens reviewed |
-| A hero who reads at once whatever it wears | The dodo's plumage, eyes, scarf, springs and gun, rules 11 to 14 | Built | Seen at play distance in five sets of gear, still, running, rolling, aiming, firing and dead, and four in one raid |
+| A hero who reads at once whatever it wears | The dodo's plumage, eyes, scarf, springs and gun, rules 11 to 14 | Built | Seen at play distance in five sets of gear, still, walking, running, turning, aiming, firing, dead and in all four rolls, and four in one raid |
 | Responsive controls and feedback | Fixed step, held presses, shake, hit marks | Tested in part | Feel needs people |
 | Controller support | Every screen and action | Tested | Simulated controller |
 | Phone play | Twin thumbs, large buttons, safe areas | Tested in part | Not on a phone |
 | Many regions | Two: the coast and the highlands, chosen at the hatch | Tested | `highlands_tests.blood`, `tests/highlands.cjs`; balance not judged by a person |
 | Attachments and customisation | Six gun parts in three places, seen on the gun | Tested | `tests/parts.cjs` on three devices; balance untuned |
 | Throwables | Powder, chilli cloud, burning rum, each drawn where it acts; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
+| Achievements | Proof of life: 24 on two pages, no rewards, older saves credited | Tested | `proofs_tests.blood`, `tests/proofs.cjs` on three devices; not judged by a person |
+| Melee weapons | Five things to hit people with, in a place of their own, on the Peck key | Tested | `melee_tests.blood`, `tests/melee.cjs` on three devices, robots; not judged by a person |
 | Food and drink | Tea and coconuts for wind, meals for slow health, and a light penalty for neither | Tested | `food_tests.blood`, `tests/food.cjs` on three devices, robots; not judged by a person |
 | Recorded gunfire | One recording per gun by default, with a switch to the game's own in Settings | Tested | `tests/guns.cjs`; levels measured, not judged by ear |
 | Recorded music | El Choclo as the theme, Tchaikovsky elsewhere, by default, with a switch to the game's own in Settings and credits under How to play | Tested | `tests/music.cjs`; levels and joins measured, not judged by ear or in Safari |
 | A wiki, in the game and on GitHub | 13 pages from one source, a search that takes everyday words and typing slips, its own button on every device | Tested | `tests/wiki.cjs` on three devices, `wiki_tests.blood`; no real phone keyboard tried |
-| Rebinding | 21 keys and 15 controller buttons, changed from Settings | Tested | `tests/keys.cjs mouse`, `pad`; no real controller tried |
+| Hotbar | Nine places: two for guns only, seven for things to use or throw, arranged by the player | Tested | `tests/bar.cjs` on three devices, `bar_tests.blood`; no real controller or phone tried |
+| Rebinding | 28 keys and 15 controller buttons, changed from Settings | Tested | `tests/keys.cjs mouse`, `pad`; no real controller tried |
 | Reports of what went wrong | A button and a key, and by itself after a crash: the last half minute with a note, played back exactly in the same build. Owner's copy only | Tested | `tests/tape.cjs` on three devices, `reel_tests.blood`; not yet seen from the real page |
 | Watching trips again | The last twelve, whole, with jumps; also from a file. Owner's copy only | Tested | `tests/shelf.cjs` on three devices |
 | Kept moments | Eight, and one more for where you went back from. Owner's copy only | Tested | `tests/shelf.cjs` |

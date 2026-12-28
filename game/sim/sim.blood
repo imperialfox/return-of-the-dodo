@@ -8,14 +8,14 @@ pub fn Sim.new(seed: u64) -> Sim {
         world: move w, defs: item_table(), nav: Nav.new(), pro: new_profile(), phase: .Base, t: 0.0, seed,
         rng: Rng.new(seed), hour: 0, me: new_player(at), mobs: [], shots: [], caches: [], events: [], notes: [],
         focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0,
-        tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, last_zone: -1, dirty: true, ticks: 0, god: false, endless: false,
-        pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, foe_pot: 0.0, scents: [],
+        tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, last_zone: -1, dirty: true, ticks: 0, god: false, endless: false, pvp: false, past: [], seen: [],
+        pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, swing: 0, swings: 0, span: 0.0, land: 0.0, shoves: [], foe_pot: 0.0, scents: [],
         seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, lift_who: 0, host_level: 1, host_raids: 0,
     }
     move s
 }
 
-pub fn blank_tally() -> Tally { Tally { kills: 0, found: 0, cash: 0, time: 0.0, cause: "" } }
+pub fn blank_tally() -> Tally { Tally { kills: 0, found: 0, cash: 0, time: 0.0, cause: "", proofs: 0 } }
 
 /// Leave the hatch for the place the dodo has chosen. The seed decides loot, patrols, the time of day and where you surface.
 pub fn Sim.deploy(mut s: Sim, seed: u64) {
@@ -52,6 +52,7 @@ pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.fill_posts()
     s.fill_vaults()
     s.lay_table()
+    s.lay_arms()
     if s.world.map == 0 { s.post_chief() } else if s.world.map == HIGH { s.post_cartographer() }
     s.leave_remains()
     s.dirty = true
@@ -78,6 +79,10 @@ priv fn Sim.clear_pots(mut s: Sim) {
     s.scents.clear()
     s.toss = 0.0
     s.toss_was = false
+    s.swing = 0
+    s.swings = 0
+    s.land = 0.0
+    s.shoves.clear()
     s.foe_pot = 20.0
 }
 
@@ -146,7 +151,7 @@ pub fn Sim.roll_loot(mut s: Sim, tier: u32) -> Item {
     if s.rng.chance(0.2) { return s.stray_key(tier) }
     if s.rng.chance(0.22 + luck) { return item(K_COB + s.rng.pick(6).to_u32(), 1) }
     let k = s.rng.f() + luck
-    let id = if k < 0.2 { H_POT } else if k < 0.38 { P_SATCH } else if k < 0.52 { V_CANE } else if k < 0.64 { G_SHOT } else if k < 0.76 { G_SMG } else if k < 0.86 { V_TIN } else if k < 0.95 { P_RUCK } else if k < 1.04 { G_CARB } else if k < 1.10 { H_MORION } else { G_BOLT }
+    let id = if k < 0.2 { H_POT } else if k < 0.38 { P_SATCH } else if k < 0.52 { V_CANE } else if k < 0.61 { G_SHOT } else if k < 0.67 { G_REVOLVER } else if k < 0.76 { G_SMG } else if k < 0.86 { V_TIN } else if k < 0.95 { P_RUCK } else if k < 1.04 { G_CARB } else if k < 1.10 { H_MORION } else { G_BOLT }
     s.worn_item(id)
 }
 
@@ -227,11 +232,14 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         s.player_tick(if s.down > 0.0 { crawling(want) } else { want }, dt)
         s.lift_tick(dt)
         if s.phase == .Raid { s.tally.time = s.t }
+        if s.ticks % 30 == 0 { s.weigh() }
     }
+    s.remember()
     if s.any_live() {
         s.scent_tick()
         s.anyone()
         s.mobs_tick(dt)
+        s.shoves_tick(dt)
         s.anyone()
         s.shots_tick(dt)
         if s.any_live() { s.anyone(); s.pots_tick(dt) }
@@ -329,6 +337,7 @@ pub fn Sim.escape(mut s: Sim) {
     s.open = -1
     s.pro.escapes += 1
     s.errand_tick(.Escape, 0)
+    s.weigh_trip()
     for i in 0..s.world.zones.len() { if s.visited[i] { s.errand_tick(.Visit, i.to_u32() + (if s.world.map == HIGH { UPLAND } else { 0 })) } }
     // Loose rupees go straight into the purse.
     let c = bag_count(s.pro.pack, CASH)
@@ -353,7 +362,7 @@ pub fn Sim.die(mut s: Sim, cause: str) {
     for it in s.pro.pack { if it.id != 0 { kept.push(it) } }
     s.pro.remains.clear()
     if kept.len() > 0 { s.pro.remains.push(Remains { map: s.world.map, x: s.me.x, z: s.me.z, items: move kept }) }
-    s.pro.worn = bag(5)
+    s.pro.worn = bag(WORN)
     s.pro.pack = bag(POCKETS.to_u64())
     s.emit(.Death, s.me.x, s.me.z, 0.0, 0.0)
     s.dirty = true

@@ -1,9 +1,10 @@
 // Carries a shared raid between up to four players over the relay (relay/hall.js), which puts everything in one order.
 // A line that drops is taken up again; someone away for longer is told the whole raid from the start and walks back in.
 import { Rough } from './rough.js';
+import { seen } from './post.js';
 import { pace, settle, FRESH } from './pace.js';
 
-const EVERY = 50, VERSION = 1, ALONE = 30000, FULL = 200, KEPT = 1200;
+const EVERY = 50, VERSION = 1, ALONE = 30000, FULL = 200, KEPT = 1200, STEP = 100;
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // nothing that looks like something else
 
 const squeeze = async (s) => btoa(String.fromCharCode(...new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())));
@@ -20,7 +21,7 @@ const some = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (v) =>
 const SLOT = 'together';
 
 export class Wire {
-  /** `host` offers `name()`, `profile()`, `show(lobby)`, `begin(seed, home, crew, again)`, and the game as `g`. */
+  /** `host` offers `name()`, `profile()`, `pvp()`, `here()`, `show(lobby)`, `begin(seed, home, crew, pvp, again)`, and the game as `g`. */
   constructor(address, host, build) {
     this.address = address; this.host = host; this.build = build;
     this.sock = null; this.raid = null; this.lobby = null; this.wanted = false; this.last = 0; this.tried = 0; this.down = 0; this.rough = new Rough();
@@ -37,16 +38,29 @@ export class Wire {
   /** Look for the raid this page was in. Answers when it is known whether there is one, or after three seconds. */
   find() { if (this.lost) { this.wanted = true; this.call(-1); this.until = performance.now() + 3000; } }
 
-  /** Come in and be seen. */
-  open() {
-    if (this.raid) return;
+  /** Come in and be seen, ready to go. */
+  open() { this.join(2); }
+  /** Stay with the others in the Nest, without being ready. */
+  stay() { this.join(1); }
+
+  join(how) {
+    this.want = how;
+    if (this.raid) return; // when that is over
     this.code ??= some(6);
     history.replaceState(null, '', `#${this.code}`);
-    this.wanted = true; this.lobby = null; this.tell(0);
+    this.wanted = true;
+    if (this.sock?.readyState === 1 && this.lobby) { this.ready(); return; }
+    this.lobby = null; this.tell(0);
     this.call();
   }
 
-  close() { if (this.raid) return; this.wanted = false; this.hang(); }
+  /** Ready or not. Whoever is has to say what they bring. */
+  async ready() {
+    const r = this.want === 2 ? 1 : 0, s = this.sock, turn = this.turn = (this.turn || 0) + 1, p = r ? await squeeze(this.host.profile()) : undefined;
+    if (s === this.sock && turn === this.turn) this.say({ k: 'set', r, f: this.host.pvp(), n: this.host.name(), p });
+  }
+
+  close() { this.want = 0; if (this.raid) return; this.wanted = false; this.hang(); }
   hang() { const s = this.sock; this.sock = null; s?.close(); }
   go() { this.say({ k: 'go' }); }
   link() { return `${location.origin}${location.pathname}#${this.code}`; }
@@ -56,8 +70,8 @@ export class Wire {
   async call(at) {
     this.hang();
     this.tried = performance.now();
-    const s = this.sock = new WebSocket(`${this.address}/party/${this.code}`), n = this.host.name(), p = squeeze(this.host.profile());
-    s.onopen = async () => { const pro = await p; if (s === this.sock) this.say({ k: 'hi', v: VERSION, id: this.id, b: this.build, n, p: pro, at }); };
+    const s = this.sock = new WebSocket(`${this.address}/party/${this.code}`), n = this.host.name(), f = this.host.pvp(), p = squeeze(this.host.profile());
+    s.onopen = async () => { const pro = await p; if (s === this.sock) this.say({ k: 'hi', v: VERSION, id: this.id, b: this.build, n, f, p: pro, at, ...(at === undefined ? { r: this.want === 2 ? 1 : 0, h: 1 } : {}) }); };
     // One at a time: beginning a raid takes a moment, and what follows must wait for it.
     let line = Promise.resolve();
     s.onmessage = (e) => this.rough.pass(1, true, () => { line = line.then(() => (s === this.sock ? this.hear(JSON.parse(e.data)) : null)).catch((err) => console.warn('The relay said something odd.', err)); });
@@ -65,21 +79,22 @@ export class Wire {
   }
 
   tell(state, m) {
-    this.lobby = { state, me: m && m.me < 0 || state === 5 ? 9 : m?.me ?? 0, code: this.code ?? '', seats: (m?.seats ?? []).map((name) => ({ name: String(name).slice(0, 40) })) };
+    this.lobby = { state, me: m && m.me < 0 || state === 5 ? 9 : m?.me ?? 0, code: this.code ?? '', pvp: m?.pvp === 1, seats: (m?.seats ?? []).map((name, i) => ({ name: String(name).slice(0, 40), state: Number(m.s?.[i]) || 0, at: seen(m.w?.[i]) })) };
     if (this.wanted && !this.raid) this.host.show(this.lobby);
   }
 
   async hear(m) {
     const r = this.raid;
     if (m.k === 'lobby') { if (!r) this.tell(m.odd ? 3 : m.out ? 4 : 1, m); return; }
+    if (m.k === 'at') { const q = !r && this.lobby?.seats[m.i]; if (q) { q.at = seen(m.w); if (this.wanted) this.host.show(this.lobby); } return; }
     if (m.k === 'full') { this.tell(5); return; }
     if (m.k === 'over') { this.lost = false; if (r) this.alone(); else { this.keep(false); this.close(); } return; }
     if (m.k === 'go') {
       const crew = await Promise.all(m.crew.map(async (q) => ({ name: String(q.n).slice(0, 40), profile: await swell(q.p) })));
       this.lost = false;
-      if (!this.host.begin(m.s, m.home, crew, !!m.again)) { this.close(); return; }
+      if (!this.host.begin(m.s, m.home, crew, m.pvp === 1, !!m.again)) { this.close(); return; }
       this.raid = { home: m.home, heard: 0, post: [], mine: [], at: [], ahead: [], spoke: [], from: 0, live: !m.again, again: !!m.again, sent: 0 };
-      this.down = 0; this.keep(true);
+      this.down = 0; this.want = 0; this.keep(true);
       return;
     }
     if (!r) return;
@@ -141,7 +156,7 @@ export class Wire {
   tick(now) {
     if (this.lost && now > this.until) { this.lost = false; this.wanted = false; this.hang(); }
     const r = this.raid;
-    if (!r) return;
+    if (!r) return this.about(now);
     this.deliver();
     if (this.raid !== r) return;
     const how = this.host.g.shared(), news = how && this.host.g.news();
@@ -163,6 +178,20 @@ export class Wire {
     if (some.length && r.sent >= first && this.say({ k: 't', f: r.sent, w: pack(some) })) r.sent += some.length;
     else if (now - (r.beat ?? 0) > 1000) { r.beat = now; this.say({ k: '.' }); }
     // Home, one way or another, and everything before that has been said.
-    if (!how && r.sent >= first + r.mine.length && this.say({ k: 'home' })) { this.raid = null; this.wanted = false; this.keep(false); const s = this.sock; this.sock = null; setTimeout(() => s?.close(), 1000); }
+    if (!how && r.sent >= first + r.mine.length && this.say({ k: 'home' })) {
+      this.raid = null; this.keep(false);
+      if (this.want) { this.wanted = true; this.tell(0); this.ready(); return; }
+      this.wanted = false; const s = this.sock; this.sock = null; setTimeout(() => s?.close(), 1000);
+    }
+  }
+
+  /** Between raids: say where this dodo stands when it moves, and now and then when it does not. A line that drops is taken up again. */
+  about(now) {
+    if (!this.wanted || !this.want || this.lost || now - this.last < STEP) return;
+    this.last = now;
+    if (!this.sock) { if (this.lobby?.state !== 5 && now - this.tried > 3000) this.call(); return; }
+    if (this.lobby?.state !== 1) return;
+    const w = this.host.here?.(), text = JSON.stringify(w);
+    if (w && (text !== this.stood || now - (this.told ?? 0) > 2000) && this.say({ k: 'at', w })) { this.stood = text; this.told = now; }
   }
 }

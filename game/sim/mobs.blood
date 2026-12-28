@@ -585,6 +585,7 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
     s.pro.kills += 1
     s.tally.kills += 1
     s.errand_tick(.Kill, if kind == CHIEF { BOAR } else { kind })
+    s.weigh_kill(kind)
     let x = s.mobs[i].x
     let z = s.mobs[i].z
     s.emit(.Kill, x, z, kind.to_f32(), 0.0)
@@ -716,6 +717,8 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
         let len = minf(b.speed * dt, b.left)
         let stop = s.world.ray(b.x, b.z, b.dx, b.dz, len, if b.over { LOW } else { 0.7 }, 1.4 - b.gone)
         let who: i64 = -1
+        // Is `who` a dodo that another dodo has hit?
+        let friend = false
         let near = stop
         let off: f32 = 9.0
         if b.owner < 0 {
@@ -723,6 +726,14 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 if s.mobs[i].mood == .Dead { continue }
                 let (t, o) = cut(b.x, b.z, b.dx, b.dz, stop, s.mobs[i].x, s.mobs[i].z, breed(s.mobs[i].kind).r)
                 if t >= 0.0 && t < near { near = t; who = i.to_i64(); off = o }
+            }
+            for i in 0..(if s.pvp { s.seats.len() } else { 0u64 }) {
+                let by = (-1 - b.owner).to_u64()
+                if !s.up(i) || i == by { continue }
+                let p = s.seen_by(by, i)
+                if p.safe { continue }
+                let (t, _o) = cut(b.x, b.z, b.dx, b.dz, stop, p.x, p.z, 0.34)
+                if t >= 0.0 && t < near { near = t; who = i.to_i64(); friend = true }
             }
         } else {
             for i in 0..s.crew() {
@@ -741,8 +752,9 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
             done = true
             if b.owner < 0 {
                 s.sit_owner(b.owner)
+                if friend { s.harm_friend(who.to_u64(), b.dmg * fade, "A friend's bullet", hx, hz, b.dx, b.dz); if !s.any_live() { return } }
                 // A steady shot through the middle counts double-ish: precision over volume.
-                s.hit_mob(who.to_u64(), b.dmg * fade, b.pen, b.steady && off < 0.13, b.dx, b.dz)
+                else { s.hit_mob(who.to_u64(), b.dmg * fade, b.pen, b.steady && off < 0.13, b.dx, b.dz) }
             } else {
                 let kind = s.mobs[b.owner.to_u64()].kind
                 s.sit(who.to_u64())

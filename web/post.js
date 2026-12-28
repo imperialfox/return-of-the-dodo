@@ -4,7 +4,7 @@
 import { Rough } from './rough.js';
 import { pace, settle, FRESH } from './pace.js';
 
-const EVERY = 50, GONE = 6000, VERSION = 1;
+const EVERY = 33, GONE = 6000, DOZE = 15000, VERSION = 1;
 const SEATS = 2; // three or more need somebody to settle what a leaver did last; see TECHNICAL_ARCHITECTURE.md
 
 const squeeze = async (s) => btoa(String.fromCharCode(...new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())));
@@ -19,8 +19,11 @@ const unpack = (s) => new Uint32Array(Uint8Array.from(atob(s), (c) => c.charCode
 const count = (words) => { let n = 0; for (let i = 0; i < words.length; n++) i += 3 + (words[i] >>> 19); return n; };
 const stamp = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
+/** A place and a look, as `Sim.looks` gives them, from somebody else's machine. */
+export const seen = (w) => (Array.isArray(w) && w.length === 9 && w.every((v) => Number.isInteger(v) && Math.abs(v) < 1e6) ? w : []);
+
 export class Post {
-  /** `room` as `claude.use('room')` gives it. `host` offers `name()`, `profile()`, `show(lobby)`, `begin(seed, home, crew)`, and the game as `g`. */
+  /** `room` as `claude.use('room')` gives it. `host` offers `name()`, `profile()`, `pvp()`, `here()`, `show(lobby)`, `begin(seed, home, crew, pvp)`, and the game as `g`. */
   constructor(room, host, build) {
     this.room = room; this.host = host; this.build = build;
     this.peers = new Map(); this.me = ''; this.state = 0; this.note = null; this.raid = null; this.queue = [];
@@ -28,32 +31,41 @@ export class Post {
     room.onPeers(({ peers }) => this.rough.pass(1, false, () => this.look(peers)), () => { this.state = 2; this.tell(); });
   }
 
-  /** Come in and be seen. */
-  async open() {
+  /** Come in and be seen, ready to go. */
+  open() { return this.join(2); }
+  /** Stay with the others in the Nest, without being ready. */
+  stay() { return this.join(1); }
+
+  async join(how) {
+    this.want = how;
     // The last raid is still being told to the others. Come in when that is done.
-    if (this.raid) { this.again = true; return; }
-    const turn = this.turn = (this.turn || 0) + 1, p = await squeeze(this.host.profile());
+    if (this.raid) return;
+    const turn = this.turn = (this.turn || 0) + 1, p = how === 2 ? await squeeze(this.host.profile()) : null;
     if (turn !== this.turn || this.raid) return;
-    this.pro = p;
-    this.note = { v: VERSION, b: this.build, n: this.host.name(), j: this.note?.j ?? Date.now(), p, h: stamp(p) };
+    this.pro = p; this.j ??= Date.now();
+    this.note = { v: VERSION, b: this.build, n: this.host.name(), j: this.j, ...(p ? { p, h: stamp(p) } : {}), f: this.host.pvp(), ...this.about() };
     this.started = null;
     this.put(); this.tell();
   }
 
-  close() { this.again = false; if (this.raid) return; this.turn = (this.turn || 0) + 1; this.note = null; this.put(); }
+  /** Where this dodo stands in the Nest. The seconds show that somebody is still there. */
+  about() { return { w: this.host.here(), c: Math.floor(performance.now() / 1000) }; }
 
-  /** Everyone waiting, the first to come first. That one is in charge. */
-  waiting() {
-    const all = [...this.peers].filter(([, q]) => q.note?.p && !q.note.t && q.note.b === this.build).map(([id, q]) => ({ id, ...q.note }));
+  close() { this.want = 0; if (this.raid) return; this.j = null; this.turn = (this.turn || 0) + 1; this.note = null; this.bye = 8; this.put(); }
+
+  /** Everyone in the party, the first to come first. That one is in charge. Those still out keep their place. */
+  circle() {
+    const now = performance.now();
+    const all = [...this.peers].filter(([, q]) => q.note && q.note.b === this.build && (q.note.p || q.note.w || q.note.t) && now - q.at < DOZE).map(([id, q]) => ({ id, ...q.note }));
     if (this.note && this.me) all.push({ id: this.me, ...this.note });
     return all.sort((a, b) => a.j - b.j || (a.id < b.id ? -1 : 1)).slice(0, SEATS);
   }
 
   tell() {
     if (this.raid || !this.note) return;
-    const all = this.waiting(), me = all.findIndex((q) => q.id === this.me);
-    const odd = [...this.peers.values()].some((q) => q.note?.p && q.note.b !== this.build);
-    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : me < 0 ? 5 : odd ? 3 : 1, me: me < 0 ? 9 : me, code: '', seats: all.map((q) => ({ name: String(q.n).slice(0, 40) })) });
+    const all = this.circle(), me = all.findIndex((q) => q.id === this.me);
+    const odd = [...this.peers.values()].some((q) => q.note?.j && q.note.b !== this.build);
+    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : me < 0 ? 5 : odd ? 3 : 1, me: me < 0 ? 9 : me, code: '', pvp: all[0]?.f === 1, seats: all.map((q) => ({ name: String(q.n).slice(0, 40), state: q.t ? 2 : q.p ? 1 : 0, at: seen(q.w) })) });
   }
 
   look(peers) {
@@ -63,7 +75,9 @@ export class Post {
       if (p.sameTab || p.kind !== 'viewer') continue;
       here.add(p.peer);
       const q = this.peers.get(p.peer) ?? {}, note = p.presence?.note ?? null;
-      if (JSON.stringify(note) !== q.text) { q.text = JSON.stringify(note); q.at = now; }
+      // Once the raid has begun for somebody, only news of it counts: a dodo walking about at home is not in it any more.
+      const text = JSON.stringify(note), out = this.raid && q.took !== undefined && note?.t?.[0] !== this.raid.id;
+      if (text !== q.text) { q.text = text; if (!out) q.at = now; }
       q.note = note && note.v === VERSION ? note : null;
       this.peers.set(p.peer, q);
     }
@@ -75,9 +89,9 @@ export class Post {
 
   /** The one in charge says who goes, and with what. */
   go() {
-    const all = this.waiting();
-    if (all.length < 2 || all[0].id !== this.me) return;
-    this.note.go = { s: Array.from(crypto.getRandomValues(new Uint32Array(2))), who: all.map((q) => q.id), h: all.map((q) => q.h) };
+    const all = this.circle();
+    if (this.raid || all.length < 2 || all[0].id !== this.me || all.some((q) => !q.p || q.t)) return;
+    this.note.go = { s: Array.from(crypto.getRandomValues(new Uint32Array(2))), who: all.map((q) => q.id), h: all.map((q) => q.h), f: this.note.f };
     this.put();
     this.begin(this.note.go);
   }
@@ -91,9 +105,9 @@ export class Post {
     this.started = id;
     let crew;
     try { crew = await Promise.all(notes.map(async (q) => ({ name: String(q.n).slice(0, 40), profile: await swell(q.p) }))); } catch { crew = null; }
-    if (!crew || !this.host.begin(go.s, home, crew)) { this.started = null; return; }
+    if (!crew || !this.host.begin(go.s, home, crew, go.f === 1)) { this.started = null; return; }
     this.raid = { id, home, who: go.who, from: 0, left: new Set() };
-    this.queue = [];
+    this.queue = []; this.want = 0;
     // What they had confirmed belongs to the raid before. Their silence counts from here: a note does not change while its owner waits to set out.
     const now = performance.now();
     for (const q of this.peers.values()) { q.wants = q.took = q.ahead = q.said = undefined; q.at = now; }
@@ -126,8 +140,10 @@ export class Post {
   /** Once a frame: gather what this player did, and rewrite the note if it is time. */
   tick(now) {
     if (this.raid) this.send(now);
-    if (now - this.last < EVERY || !this.note) return;
+    // A farewell is said several times, since one that goes missing would leave a ghost in the Nest.
+    if (now - this.last < EVERY || !this.note && !(this.bye-- > 0)) return;
     this.last = now;
+    if (!this.raid && this.note) { this.note = { ...this.note, ...this.about() }; this.tell(); }
     this.put();
   }
 
@@ -158,7 +174,7 @@ export class Post {
     const begun = r.who.every((id, seat) => seat === r.home || r.left.has(seat) || Array.isArray(this.peers.get(id)?.wants));
     this.note = { v: VERSION, b: this.build, n: this.note.n, j: this.note.j, t: [r.id, r.from, words.length ? pack(words) : ''], a: r.next, x: [...r.left], c: Math.floor(now / 1000), ...(begun ? {} : { p: this.pro, h: this.note.h, go: this.note.go }), ...(r.out === undefined ? {} : { out: r.out }) };
     // Home again: stay long enough for the last of it to be heard.
-    if (r.out !== undefined && (!this.queue.length && now - r.bye > 1000 || now - r.bye > GONE)) { this.raid = null; this.note = null; this.put(); if (this.again) { this.again = false; this.open(); } }
+    if (r.out !== undefined && (!this.queue.length && now - r.bye > 1000 || now - r.bye > GONE)) { this.raid = null; if (this.want) { this.note = null; this.put(); this.join(this.want); } else this.close(); }
   }
 
   /** How fast this copy should run, 1 being normal. */

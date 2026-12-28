@@ -12,6 +12,9 @@ pub const LEAD: u64 = 60
 /// seconds further on, so when several do that at once the news of one can be far ahead of another's.
 const BACKLOG: u64 = 12000
 
+/// How many ticks of the truth are kept for drawing.
+pub const KEEP: u64 = 48
+
 pub struct Party {
     pub truth: Sim
     /// Each dodo's turns that the truth has not used yet; the first is for tick `truth.ticks`.
@@ -27,6 +30,8 @@ pub struct Party {
     /// What truly happened since this was last emptied.
     pub events: Vec<Event>
     pub notes: Vec<str>
+    /// Everybody as they were on the last `KEEP` ticks of the truth, the newest last: what a screen can show of the others without guessing.
+    pub past: Vec<Vec<Player>>
     /// A number for the whole raid at the last full second, to compare with the others'.
     pub mark: u32
     pub mark_at: u64
@@ -37,7 +42,15 @@ pub fn new_party(move truth: Sim) -> Party {
     let turns: Vec<Vec<Turn>> = []
     let last: Vec<Turn> = []
     for _i in 0..n { turns.push([]); last.push(quiet_turn()) }
-    Party { truth: move truth, turns: move turns, last: move last, gone: Vec.filled<bool>(n, false), hold: false, news: false, events: [], notes: [], mark: 0, mark_at: 0 }
+    let past: Vec<Vec<Player>> = []
+    past.push(truth.everybody())
+    Party { past: move past, truth: move truth, turns: move turns, last: move last, gone: Vec.filled<bool>(n, false), hold: false, news: false, events: [], notes: [], mark: 0, mark_at: 0 }
+}
+
+priv fn Sim.everybody(s: Sim) -> Vec<Player> {
+    let out: Vec<Player> = []
+    for i in 0..s.seats.len() { out.push(if i == s.at { s.me } else { s.seats[i].me }) }
+    move out
 }
 
 /// Everyone's turn at once: orders first, in seat order, then the tick itself.
@@ -45,6 +58,7 @@ pub fn Sim.turn_all(mut s: Sim, turns: [Turn]) {
     let wants: Vec<Intent> = []
     for i in 0..turns.len() {
         s.sit(i)
+        if i < s.seen.len() { s.seen[i] = if turns[i].seen < SEEN { turns[i].seen } else { SEEN } }
         if s.phase == .Raid { for o in turns[i].orders { if s.phase == .Raid { let _ = s.obey(o) } } }
         wants.push(turns[i].want)
     }
@@ -167,6 +181,8 @@ pub fn Party.settle(mut p: Party, mut guess: Sim) {
             if away || p.truth.away.len() > 0 { while p.truth.away.len() < p.turns.len() { p.truth.away.push(false) }; p.truth.away[i] = away }
         }
         p.truth.turn_all(now)
+        p.past.push(p.truth.everybody())
+        if p.past.len() > KEEP { let _ = p.past.try_remove(0) }
         for i in 0..p.turns.len() { if p.turns[i].len() > 0 { let _ = p.turns[i].try_remove(0) } }
         p.last = move now
         for e in p.truth.events { if p.events.len() < 400 { p.events.push(e) } }
@@ -198,14 +214,17 @@ pub fn Sim.print(mut s: Sim) -> u32 {
     for c in s.caches { h = stir(stir(h, c.known), c.search.to_bits()); for it in c.items { h = stir(stir(h, it.id), it.n) } }
     for i in 0..s.crew() {
         s.sit(i)
-        for v in [s.me.x, s.me.z, s.me.yaw, s.me.hp, s.me.wind, s.exit_t, s.down, s.lift, s.me.fed, s.me.meal, s.me.brisk] { h = stir(h, v.to_bits()) }
+        for v in [s.me.x, s.me.z, s.me.yaw, s.me.hp, s.me.wind, s.exit_t, s.down, s.lift, s.me.fed, s.me.meal, s.me.brisk, s.land] { h = stir(h, v.to_bits()) }
         for it in s.pro.pack { h = stir(stir(h, it.id), it.n) }
         for it in s.pro.worn { h = stir(stir(stir(h, it.id), it.load), it.cond.to_bits()) }
-        h = stir(stir(h, s.pro.kills), s.pro.cash)
+        h = stir(stir(stir(h, s.pro.kills), s.pro.cash), s.pro.proofs)
     }
     s.sit(s.home)
     stir(stir(h, s.doors), s.boat.to_bits())
 }
+
+/// Is this a hit by the dodo `home`? Shown at once, though it is only certain when the news is in.
+pub fn Event.hint(e: Event, home: u64) -> bool { e.who == home && (e.kind == .HitMob || e.kind == .Crit || e.kind == .PeckHit) }
 
 /// Is this something the dodo `home` did by itself, so that its own screen need not wait to show it?
 pub fn Event.own(e: Event, home: u64) -> bool {
@@ -213,7 +232,7 @@ pub fn Event.own(e: Event, home: u64) -> bool {
     match e.kind {
         .Shot | .Step => e.a < 10.0,
         .Reload => e.b == 0.0,
-        .Dry | .Dodge | .Loaded | .Peck | .Open | .Reveal | .Take | .Equip | .Heal | .Healed | .Coin | .Deny | .Rustle | .Swap | .Drop | .Laser => true,
+        .Dry | .Dodge | .Loaded | .Peck | .Open | .Reveal | .Take | .Equip | .Heal | .Healed | .Coin | .Deny | .Rustle | .Swap | .Drop | .Laser | .Swing => true,
         _ => false,
     }
 }
