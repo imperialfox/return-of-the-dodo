@@ -1,7 +1,7 @@
 # The Ebony Highlands
 <!-- also: second map second region new area highland mountain forest cloud where zone upland -->
 
-The other place the hatch can lead. A cloud forest, cut in two by a river, with cliffs behind it and a long drop in front. It is open from your first day, but it is rougher than the Cane Coast: more staff, more auditors and better loot. There is no boss and no locked room. Tall wild cane hides you here too, and it hides macaques and bailiffs.
+The other place the hatch can lead. A cloud forest, cut in two by a river, with cliffs behind it and a long drop in front. It is open from your first day, but it is rougher than the Cane Coast: more staff, more auditors and better loot. There is no boss and no locked room. Tall wild cane hides you here too, and it hides macaques and bailiffs. [Trackers](company.md) live only here, and follow where you have walked.
 
 ## Choosing where to go
 <!-- also: change map pick place region hatch select travel switch coast highlands -->
@@ -15,7 +15,7 @@ You cannot swim, so there are three ways over:
 
 - **The road bridge**, in the middle. The short way, and two clerks and an auditor always watch its east end.
 - **The north bridge**, just below the lake. Out of the way, with macaques often close by.
-- **The Ford**, in the south, where the river is thin enough to wade. Sometimes two clerks.
+- **The Ford**, in the south, where the river is thin enough to wade. It also loses a Tracker. Sometimes two clerks.
 
 You cannot fall off the edge of the plateau.
 
