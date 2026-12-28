@@ -54,7 +54,10 @@ pub struct Ui {
     pub px: f32, pub py: f32
     pub down: bool, pub press: bool, pub release: bool
     pub right: bool
+    /// Rows a list should move for the wheel or trackpad: -1, 0 or 1.
     pub wheel: f32
+    /// A new swipe, or a click of the wheel, began. True once however long it glides.
+    pub swiped: bool
     /// The wheel or trackpad again, as a distance in units, for things that scroll smoothly.
     pub roll: f32
     pub shift: bool
@@ -82,7 +85,7 @@ pub struct Ui {
 pub fn Ui.new() -> Ui {
     Ui {
         q: [], font: [], w: 1280.0, h: 720.0, k: 1.0, l: 0.0, t: 0.0, r: 0.0, b: 0.0, small: false, dev: .Mouse, time: 0.0, dt: 0.0,
-        px: -99.0, py: -99.0, down: false, press: false, release: false, right: false, wheel: 0.0, roll: 0.0, shift: false, gx: 0.0, gy: 0.0,
+        px: -99.0, py: -99.0, down: false, press: false, release: false, right: false, wheel: 0.0, swiped: false, roll: 0.0, shift: false, gx: 0.0, gy: 0.0,
         grab: 0, focus: 0, over: false, nav_x: 0, nav_y: 0, ok: false, alt: false, back: false, extra: false, page: 0, spots: [], seen: [], fingers: [], clicks: [], last_focus: 0, clip0: 0.0, clip1: 0.0, clipped: false,
     }
 }
@@ -340,6 +343,8 @@ pub fn Ui.slider(mut u: Ui, id: u32, b: Box, label: str, v: f32) -> f32 {
     let bar = rect(b.x + b.w * 0.46, b.y + b.h * 0.5 - 4.0, b.w * 0.42, 8.0)
     if u.dev != .Pad && u.down && u.grab == id { out = sim.sat((u.px - bar.x) / bar.w) }
     if u.focus == id && u.dev == .Pad && u.page != 0 { out = sim.sat(v + u.page.to_f32() * 0.1) }
+    // Left and right move a slider rather than the choice, which has nowhere to go sideways.
+    if u.focus == id && u.dev == .Pad && u.nav_x != 0 { out = sim.sat(v + u.nav_x.to_f32() * 0.05); u.nav_x = 0 }
     if h.click && u.dev == .Pad { out = if v > 0.95 { 0.0 } else { sim.sat(v + 0.1) } }
     if h.hot { u.frame(b, CREAM, 0.07, 8.0, CREAM, 0.5, 1.4) }
     u.text(BODY, 17.0, b.x + 12.0, b.y + b.h * 0.5, label, CREAM, 1.0, .Left)
