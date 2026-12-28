@@ -67,8 +67,12 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   // Lost, and again, and won.
   await hit(605); await fits('the title'); await hit(910); await hit(3460); await night(9, 0, 0, 9);
   for (let i = 0; i < 40 && (await read()).screen !== S.Over; i++) await g.step(120);
-  await g.step(150); s = await read(); check(s.phase === 3 && s.screen === S.Over && await says('9 of 10') && s.set.best[1] === 9, 'a lost night says how far it went, and it is written down', [s.phase, s.screen, s.set.best]); await fits('the last panel'); await shot('lost');
+  await g.step(150); s = await read(); check(s.phase === 3 && s.screen === S.Over && await says('9 of 10') && s.set.best[1] === 8, 'a lost night says how far it went, and it is written down', [s.phase, s.screen, s.set.best]); await fits('the last panel'); await shot('lost');
   check(body(s.own) === own, 'the real game has still not noticed');
+  // Dying on the last shift is not finishing it.
+  await hit(3462); await night(10, 0, 0, 9);
+  for (let i = 0; i < 40 && (await read()).screen !== S.Over; i++) await g.step(120);
+  await g.step(150); s = await read(); check(s.phase === 3 && await says('10 of 10') && s.set.best[1] === 9, 'dying on the tenth shift is not reaching the end of it', [s.phase, s.set.best]);
   await hit(3462); s = await read(); check(s.phase === 1 && s.screen === S.Play && s.cash === 0, 'another night starts from nothing', [s.phase, s.screen]);
   await night(10, 0, 1, 9);
   // The boss outlives one certificate, and the rest arrive a few at a time.
