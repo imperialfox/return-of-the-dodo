@@ -2,7 +2,7 @@
 namespace sim
 
 /// A dodo in an open yard, facing along +z, with something to swing.
-priv fn yard(id: u32) -> Sim {
+priv fn lawn(id: u32) -> Sim {
     let s = Sim.new(1)
     s.deploy(7)
     s.mobs.clear()
@@ -40,7 +40,7 @@ priv fn ahead() -> Intent {
 }
 
 test "a melee weapon has a place of its own, and no gun or vest goes there" {
-    let s = yard(0)
+    let s = lawn(0)
     s.pro.pack[4] = item(C_MACHETE, 1)
     s.pro.pack[5] = item(V_CANE, 1)
     let gun = s.pro.worn[0]
@@ -51,18 +51,18 @@ test "a melee weapon has a place of its own, and no gun or vest goes there" {
 }
 
 test "the button swings what is worn and pecks when there is nothing" {
-    let s = yard(C_MACHETE)
+    let s = lawn(C_MACHETE)
     let w = ahead()
     w.peck = true
     s.tick(w)
     assert s.swing == C_MACHETE && s.me.peck > 0.4 && s.events.len() > 0
-    let p = yard(0)
+    let p = lawn(0)
     p.tick(w)
     assert p.swing == 0 && p.me.peck > 0.4
 }
 
 test "whoever has not noticed is still pecked, quietly" {
-    let s = yard(C_OAR)
+    let s = lawn(C_OAR)
     let i = foe(mut s, CLERK, 1.3, 0.0)
     s.mobs[i].mood = .Idle
     s.mobs[i].sees = false
@@ -71,7 +71,7 @@ test "whoever has not noticed is still pecked, quietly" {
 }
 
 test "with no gun the trigger swings" {
-    let s = yard(C_BAT)
+    let s = lawn(C_BAT)
     s.pro.worn[0] = EMPTY
     s.pro.worn[1] = EMPTY
     let w = ahead()
@@ -81,7 +81,7 @@ test "with no gun the trigger swings" {
 }
 
 test "the blow lands after the wind up, once" {
-    let s = yard(C_OAR)
+    let s = lawn(C_OAR)
     let i = foe(mut s, FACTOR, 1.6, 0.0)
     let was = s.mobs[i].hp
     s.strike()
@@ -95,7 +95,7 @@ test "the blow lands after the wind up, once" {
 }
 
 test "a dodge calls a swing off" {
-    let s = yard(C_OAR)
+    let s = lawn(C_OAR)
     let i = foe(mut s, CLERK, 1.6, 0.0)
     s.strike()
     s.me.dodge = DODGE
@@ -107,7 +107,7 @@ test "a dodge calls a swing off" {
 
 test "a cutlass and an oar catch everyone in front, a machete only the nearest" {
     for id in [C_MACHETE, C_CUTLASS, C_BAT, C_OAR, C_BOTTLE] {
-        let s = yard(id)
+        let s = lawn(id)
         for aside in [-0.7f32, 0.0, 0.7] { let _ = foe(mut s, CLERK, 1.4, aside) }
         let _ = foe(mut s, CLERK, -1.4, 0.0)
         swing(mut s)
@@ -122,7 +122,7 @@ test "an oar sends a clerk a long way, a bailiff less, and the Factor hardly at 
     let gone: [f32; 3] = [0.0, 0.0, 0.0]
     let who: [u32; 3] = [CLERK, BOAR, FACTOR]
     for k in 0..3u64 {
-        let s = yard(C_OAR)
+        let s = lawn(C_OAR)
         let i = foe(mut s, who[k], 1.6, 0.0)
         swing(mut s)
         assert s.mobs[i].mood != .Dead
@@ -136,7 +136,7 @@ test "nobody is knocked through a wall" {
     for id in [C_BAT, C_OAR] {
         let hits: u32 = 0
         for k in 0..24u32 {
-            let s = yard(id)
+            let s = lawn(id)
             let at = s.world.spots[(k.to_u64() * 7) % s.world.spots.len()]
             s.me.x = at.x
             s.me.z = at.z
@@ -154,7 +154,7 @@ test "nobody is knocked through a wall" {
 }
 
 test "a body and what it carried land in the same place" {
-    let s = yard(C_BAT)
+    let s = lawn(C_BAT)
     let i = foe(mut s, CLERK, 1.4, 0.0)
     s.mobs[i].hp = 5.0
     swing(mut s)
@@ -163,7 +163,7 @@ test "a body and what it carried land in the same place" {
 }
 
 test "an oar across the snout ends a charge" {
-    let s = yard(C_OAR)
+    let s = lawn(C_OAR)
     let i = foe(mut s, BOAR, 1.8, 0.0)
     s.mobs[i].mood = .Charge
     swing(mut s)
@@ -171,7 +171,7 @@ test "an oar across the snout ends a charge" {
 }
 
 test "a bottle smashes on the first head, and the next one is taken out" {
-    let s = yard(C_BOTTLE)
+    let s = lawn(C_BOTTLE)
     s.pro.worn[LOOP].n = 2
     s.pro.pack[4] = item(C_BOTTLE, 1)
     let i = foe(mut s, FACTOR, 1.4, 0.0)
@@ -184,17 +184,17 @@ test "a bottle smashes on the first head, and the next one is taken out" {
 }
 
 test "a swing that hits nobody costs wind and nothing else" {
-    let s = yard(C_BOTTLE)
+    let s = lawn(C_BOTTLE)
     swing(mut s)
     assert s.pro.worn[LOOP].n == 1 && s.me.wind < 100.0
-    let b = yard(C_BAT)
+    let b = lawn(C_BAT)
     swing(mut b)
     assert b.pro.worn[LOOP].cond == 1.0
 }
 
 test "rum near a fire joins in" {
     for near in [true, false] {
-        let s = yard(C_BOTTLE)
+        let s = lawn(C_BOTTLE)
         let _ = foe(mut s, FACTOR, 1.4, 0.0)
         s.patches.push(Patch { what: FLAME, x: -20.0, z: if near { 31.0 } else { 40.0 }, r: FIRE_R, left: 5.0, age: 0.0, beat: 0.0, owner: -1 })
         swing(mut s)
@@ -203,7 +203,7 @@ test "rum near a fire joins in" {
 }
 
 test "a bat returns a tin of powder to whoever posted it" {
-    let s = yard(C_BAT)
+    let s = lawn(C_BAT)
     let i = foe(mut s, CLERK, 7.0, 0.0)
     s.me.aim_x = -20.0
     s.me.aim_z = 34.0
@@ -220,14 +220,14 @@ test "a bat returns a tin of powder to whoever posted it" {
 }
 
 test "out of wind, a swing is slower" {
-    let s = yard(C_OAR)
+    let s = lawn(C_OAR)
     s.me.wind = 3.0
     s.strike()
     assert s.me.peck > 1.7 && s.me.wind == 0.0
 }
 
 test "saves from before there were melee weapons get a place for one" {
-    let s = yard(C_BAT)
+    let s = lawn(C_BAT)
     let text = s.save_text()
     let q = Sim.new(3)
     q.load_text(text) catch { _ => { assert false; return } }
