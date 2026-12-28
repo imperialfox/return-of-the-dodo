@@ -323,3 +323,37 @@ test "the flume is dry until the sawmill's engine runs, and then it is a way hom
     stand_by(mut s, 300)
     assert s.phase == .Won
 }
+
+test "two copies agree about barrels, ropes and an engine, through slow post" {
+    let d = desks(2)
+    // A rope each, a barrel or two in the thick of it, and an engine already warm: the same for everyone.
+    for k in 0..2u64 {
+        for i in 0..2u64 { rig_up(mut d[k].guess, i) }
+        d[k].guess.start_works()
+        rig_up_truth(mut d[k].p)
+    }
+    play(mut d, 900, 9)
+    let a = d[0].p.truth.print()
+    assert a == d[1].p.truth.print() && d[0].guess.print() == a && d[1].guess.print() == a
+    assert d[0].p.truth.kegs != 0 && d[0].p.truth.steaming()
+    assert d[0].guess.world.solids[d[0].guess.world.kegs[7].solid].x == d[1].p.truth.world.solids[d[1].p.truth.world.kegs[7].solid].x
+}
+
+priv fn rig_up_truth(mut p: Party) {
+    for i in 0..2u64 { rig_up(mut p.truth, i) }
+    p.truth.start_works()
+}
+
+/// A rope laid by this dodo where the staff will come, and a barrel beside them.
+priv fn rig_up(mut s: Sim, i: u64) {
+    let home = s.at
+    let at = s.spot(0)
+    // One of the coast's own barrels is burning already.
+    s.light_keg(0, -1, 3.0)
+    s.world.keg(at.x + 3.0 - i.to_f32() * 6.0, at.z - 9.0)
+    s.world.index()
+    s.sit(i)
+    let z = at.z - 5.0 - i.to_f32()
+    s.traps.push(Trap { what: i.to_u32(), x: at.x, z, ax: at.x - 1.4, az: z, bx: at.x + 1.4, bz: z, owner: s.mark() })
+    s.sit(home)
+}
