@@ -214,9 +214,10 @@ pub fn Ui.tri(mut u: Ui, cx: f32, cy: f32, r: f32, turn: f32, hex: u32, a: f32) 
 /// The same with a slim, notched shape: for anything that shows a direction.
 pub fn Ui.dart(mut u: Ui, cx: f32, cy: f32, r: f32, turn: f32, hex: u32, a: f32) { u.quad(rect(cx - r, cy - r, r * 2.0, r * 2.0), hex, a, 0.0, 0.0, 0.0, 0.0, 4.0, turn, 1.0, 0.0) }
 pub fn Ui.picture(mut u: Ui, b: Box, id: u32, a: f32) {
-    let c = (id % 8).to_f32() / 8.0
-    let r = (id / 8).to_f32() / 8.0
-    u.quad(b, 0xffffff, a, c, r + 0.125, c + 0.125, r, 2.0, 0.0, 0.0, 0.0)
+    // Two pages of 8 by 8, side by side.
+    let c = (id % 8 + id / 64 * 8).to_f32() / 16.0
+    let r = (id % 64 / 8).to_f32() / 8.0
+    u.quad(b, 0xffffff, a, c, r + 0.125, c + 0.0625, r, 2.0, 0.0, 0.0, 0.0)
 }
 
 /// Which rounds an item is about, counting from 1: a gun or its rounds. 0 for everything else.

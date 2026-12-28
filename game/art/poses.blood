@@ -339,14 +339,14 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let body = root.go(0.0, 0.42 + bob, 0.0).roll(sway).pitch(lean + gait * 0.12 - hurt * 0.5).yaw(sway * 1.2)
     let breath = 1.0 + (t * 2.4).sin() * 0.015
     let fat: f32 = if kind == sim.FACTOR { 1.22 } else if kind == sim.AUDITOR || boss { 0.88 } else { 1.0 }
-    let coat = tinted(k, if boss { 0x2f5f5c } else if kind == sim.FACTOR { 0x7a1f2b } else if kind == sim.AUDITOR { 0x2b2d3a } else { 0x77805a })
+    let coat = tinted(k, if boss { 0x2f5f5c } else if kind == sim.FACTOR { 0x7a1f2b } else if kind == sim.AUDITOR { 0x2b2d3a } else if kind == sim.TEMP { 0xb9a98a } else { 0x77805a })
     let leg_id = if ape { M_MONKEY_LIMB } else { M_RAT_LEG }
     let arm_id = if ape { M_MONKEY_LIMB } else { M_ARM }
     c.draw(if ape { M_MONKEY_BODY } else { M_RAT_BODY }, body.grow(breath * fat, 1.0, breath * fat), if ape { k } else { coat }, true)
     let scan = if mood == .Idle { (t * 0.9).sin() * 0.55 } else if mood == .Investigate || mood == .Search { (t * 2.6).sin() * 0.7 } else { 0.0 }
     let head = body.go(0.0, if ape { 0.46 } else { 0.52 }, if ape { 0.1 } else { 0.05 }).pitch(0.0 - lean - gait * 0.1).yaw(scan * (1.0 - fall)).roll(aim * 0.14 - sway)
     c.draw(if ape { M_MONKEY_HEAD } else { M_RAT_HEAD }, head, k, true)
-    if boss { c.draw(M_SURVEY_HAT, head, k, true); c.draw(M_SURVEY_COAT, body, k, true) } else if !ape { c.draw(M_HAT + (if kind == sim.FACTOR { 2 } else { kind }), head, k, true) }
+    if boss { c.draw(M_SURVEY_HAT, head, k, true); c.draw(M_SURVEY_COAT, body, k, true) } else if kind == sim.TEMP { c.draw(M_PAPER_HAT, head, k, true) } else if !ape { c.draw(M_HAT + (if kind == sim.FACTOR { 2 } else { kind }), head, k, true) }
     for j in 0..2u32 {
         let q: f32 = if j == 0 { 1.0 } else { -1.0 }
         let swing = (ph + (if j == 0 { 0.0 } else { sim.PI })).sin()
@@ -357,12 +357,15 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
         // Semaphore: both arms over his head, a flag in each, working against one another.
         let wave = if calls { (s.mobs[i].t * 9.0 + q * 0.8).sin() } else { 0.0 }
         if calls { carry = 2.55 + wave * 0.35 }
+        // Arms out in front while they come, and the right one up with a ledger in it before the blow.
+        if kind == sim.TEMP && mood != .Dead { carry = if q > 0.0 { if mood == .Windup { 1.3 + sim.sat(s.mobs[i].t * 3.0) * 1.5 } else { 1.35 + swing * 0.12 } } else { 1.25 - swing * 0.12 } }
         if fall > 0.0 { carry = sim.mix(carry, 2.6, fall) }
         let arm = body.go(q * 0.225 * fat, 0.42, 0.03).pitch(0.0 - lean - carry - (if q > 0.0 { 0.14 } else { 0.0 })).yaw(if calls { 0.0 } else { q * -0.5 * (1.0 - fall) }).roll(if calls { q * (0.5 + wave * 0.45) } else { q * (0.1 + fall * 0.6) })
         c.draw(arm_id, arm, coat, true)
+        if kind == sim.TEMP && q > 0.0 && fall < 0.5 { c.draw(M_LEDGER, arm.go(0.0, -0.34, 0.02).pitch(sim.PI * 0.55), k, true) }
         if calls { c.draw(M_FLAG, root.go(q * (0.52 + wave * 0.16), 1.16, 0.12).roll(0.0 - q * (0.45 + wave * 0.4)).yaw(if q > 0.0 { 0.0 } else { sim.PI }), k, true) }
     }
-    if fall < 0.5 && !calls {
+    if fall < 0.5 && !calls && kind != sim.TEMP {
         let gun = sim.breed(kind).gun
         let load: f32 = if s.mobs[i].reload > 0.0 { 0.7 + (t * 10.0).sin() * 0.1 } else { 0.0 }
         // Barrel low until the shot is coming: that rise is the warning.

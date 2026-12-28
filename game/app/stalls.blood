@@ -288,6 +288,7 @@ priv fn App.recipe(mut a: App, i: u64, q: Box) {
     let locked = a.sim.pro.levels[0] < r.level
     let can = a.sim.can_make(r)
     let t = a.ui.spot(200 + i.to_u32(), q)
+    if t.hot { a.peek_at(if sim.is_gun(r.out) { sim.loaded(r.out, 1.0) } else { sim.item(r.out, r.n) }, .Stash, 0, q) }
     a.ui.frame(q, INK2, if can { CARD } else { BARE }, 10.0, if t.hot { 0xffffff } else { CREAM }, if t.hot { 0.95 } else { 0.14 }, 1.5)
     let s = q.h * 0.56
     a.ui.item(rect(q.x + 4.0, q.y + 2.0, s, s), r.out, if locked { 0.16 } else { 1.0 })
@@ -334,8 +335,8 @@ priv fn App.improve(mut a: App, s: Stall) {
 }
 
 pub fn App.board_panel(mut a: App) {
-    let s = a.stall("Madame Rale's errands", [])
-    a.errands(s)
+    let s = a.stall("Madame Rale", [(0u32, "Errands"), (1, "Small jobs")])
+    if a.tab == 1 { a.chores(s) } else { a.errands(s) }
     a.till(.Board, true)
 }
 

@@ -10,7 +10,7 @@ priv const HOURS: [str; 3] = ["Morning", "Late afternoon", "Dusk"]
 
 pub fn App.panels(mut a: App) {
     // Behind these the raid goes on and the dodo walks, so nothing dims it.
-    a.peek.turn()
+    a.peek.turn(a.ui.dt)
     // Nor behind a counter in the Nest, which is in pieces round whoever keeps it.
     if a.live() { a.live_hud() } else if !a.stalled() { a.ui.fill(rect(0.0, 0.0, a.ui.w, a.ui.h), 0x07100f, HUSH, 0.0) }
     match a.screen {
@@ -36,9 +36,10 @@ pub fn App.panels(mut a: App) {
         .Proofs => a.proofs_panel()
         .Sight => a.sight_panel()
         .About => a.about_panel()
+        .Shift => a.shift_panel()
         _ => {}
     }
-    if a.screen == .Bag || a.screen == .Trade { a.peek_pane() }
+    if a.screen == .Bag || a.screen == .Trade || a.screen == .Bench { a.tip_card() }
     // Help and the wiki wait for the reader; anything said meanwhile is kept until they close.
     if a.screen == .Help || a.screen == .Wiki || a.screen == .Wrong { return }
     let step: f32 = if a.ui.small { 35.0 } else { 38.0 }
@@ -225,7 +226,9 @@ pub fn App.grid(mut a: App, area: sim.Area, b: Box, s: f32, title: str, head: f3
     for i in top * cols..n {
         let r = i / cols - top
         if r >= room { break }
-        a.slot(area, list[i], rect(b.x + (i % cols).to_f32() * (s + gap), b.y + head + r.to_f32() * (s + gap), s, s), 0)
+        let q = rect(b.x + (i % cols).to_f32() * (s + gap), b.y + head + r.to_f32() * (s + gap), s, s)
+        a.slot(area, list[i], q, 0)
+        if q.has(a.ui.px, a.ui.py) { a.peek.by = b.shrink(if a.ui.small { -10.0 } else { -14.0 }) }
     }
 }
 
@@ -362,6 +365,8 @@ pub fn App.stats_of(a: App, it: sim.Item) -> str {
 pub fn App.wanted(a: App, id: u32) -> str {
     let t = sim.errand_table()
     for i in 0..t.len() { if a.sim.pro.errands[i].open && !a.sim.pro.errands[i].done && t[i].task == .Bring && t[i].what == id { return "Wanted for: ${t[i].name}" } }
+    let c = sim.chore_table()
+    for k in 0..a.sim.pro.chores.len() { let i = a.sim.pro.pinned(k); if i >= 0 && c[i.to_u64()].duty == .Bring && c[i.to_u64()].what == id { return "Wanted for: ${c[i.to_u64()].name}" } }
     for w in 0..4u32 {
         let k = a.sim.next_upgrade(w)
         if k >= 0 {
@@ -376,8 +381,8 @@ pub fn App.wanted(a: App, id: u32) -> str {
 /// The order things worn are shown in: what is held first, then what is put on.
 pub const WORN_ROWS: [u64; 6] = [0, 1, sim.LOOP, 2, 3, 4]
 priv const MELEE_BLURBS: [str; 5] = ["quick", "catches everyone in front", "knocks back, returns throws", "slow, sends them flying", "smashes on one hit"]
-priv const POT_BLURBS: [str; 3] = ["Goes off after a second and a half, 4 m round", "Blinds everyone in a 3 m cloud for 7 seconds", "Burns a 2 m patch for 6 seconds"]
-priv const FIT_BLURBS: [str; 6] = ["Muzzle: 60% quieter, shorter range", "Muzzle: 40% less kick, louder", "Sight: twice as steady aimed, longer range, slower to raise", "Sight: a third tighter from the hip", "Magazine: half as many rounds again, slower reload", "Magazine: reloads 30% faster"]
+pub const POT_BLURBS: [str; 3] = ["Goes off after a second and a half, 4 m round", "Blinds everyone in a 3 m cloud for 7 seconds", "Burns a 2 m patch for 6 seconds"]
+pub const FIT_BLURBS: [str; 6] = ["Muzzle: 60% quieter, shorter range", "Muzzle: 40% less kick, louder", "Sight: twice as steady aimed, longer range, slower to raise", "Sight: a third tighter from the hip", "Magazine: half as many rounds again, slower reload", "Magazine: reloads 30% faster"]
 pub const CASE_BLURBS: [str; 3] = ["Rounds", "Medicine and food", "Keys"]
 pub const UP_NAMES: [str; 4] = ["workbench", "stash", "gizzard", "nest"]
 
@@ -510,7 +515,7 @@ priv fn App.bag_panel(mut a: App) {
         a.ui.pane(b, LESSER)
         let _ = a.ui.para(BODY, 15.0, b.x + pad, b.y + pad, b.w - pad * 2.0, note, CREAM, 1.0)
         if a.ui.button(43, rect(b.x + pad, b.y + b.h - pad - bh, b.w - pad * 2.0, bh), "Spawn menu", GOLD, true) { a.open(.Lab); return }
-    } else if a.sim.open < 0 {
+    } else if a.sim.open < 0 && !a.milling() {
         // The same list as in play, in the same place where there is room for it.
         let tx = if small || touch { px - gap - 232.0 } else { a.ui.l + 18.0 }
         let end = a.tracker(tx, if small || touch { top } else { a.ui.t + 13.0 }, 6)
@@ -680,13 +685,13 @@ priv fn App.map_of(mut a: App, w: sim.World) {
 priv fn App.pause_panel(mut a: App) {
     let raid = a.sim.phase == .Raid
     let b = a.sheet("Paused", 420.0, if a.ui.small { 374.0 } else { 500.0 }, false)
-    let n: f32 = if a.testing() { 5.0 } else { 6.0 }
+    let n: f32 = if a.testing() || a.milling() { 5.0 } else { 6.0 }
     let bh = (b.h - 8.0 * (n - 1.0)) / n
     if a.ui.button(600, rect(b.x, b.y, b.w, bh), "Carry on", GOLD, true) { a.open(.Play); return }
     let hw = (b.w - 8.0) * 0.5
-    if a.ui.button(601, rect(b.x, b.y + (bh + 8.0), if a.testing() { b.w } else { hw }, bh), "Settings", INK2, true) { a.from = .Pause; a.open(.Settings); return }
+    if a.ui.button(601, rect(b.x, b.y + (bh + 8.0), if a.testing() || a.milling() { b.w } else { hw }, bh), "Settings", INK2, true) { a.from = .Pause; a.open(.Settings); return }
     // The test room proves nothing.
-    if !a.testing() { if a.ui.button(611, rect(b.x + hw + 8.0, b.y + (bh + 8.0), hw, bh), "Proof of life", INK2, true) { a.from = .Pause; a.open(.Proofs); return } }
+    if !a.testing() && !a.milling() { if a.ui.button(611, rect(b.x + hw + 8.0, b.y + (bh + 8.0), hw, bh), "Proof of life", INK2, true) { a.from = .Pause; a.open(.Proofs); return } }
     if a.ui.button(602, rect(b.x, b.y + (bh + 8.0) * 2.0, hw, bh), "How to play", INK2, true) { a.from = .Pause; a.open(.Help); return }
     if a.ui.button(608, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 2.0, hw, bh), "Wiki", INK2, true) { a.open_wiki(); return }
     if a.ui.button(603, rect(b.x, b.y + (bh + 8.0) * 3.0, if a.wrong.can { hw } else { b.w }, bh), "Full screen", INK2, true) { a.asks |= 16 }
@@ -696,6 +701,10 @@ priv fn App.pause_panel(mut a: App) {
         if a.ui.button(607, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 4.0, hw, bh), "Leave the test room", INK2, true) { a.leave_lab() }
         return
     }
+    if a.milling() {
+        if a.ui.button(612, rect(b.x, b.y + (bh + 8.0) * 4.0, b.w, bh), if a.confirm == 1 { "End this night?" } else { "Leave the mill" }, if a.confirm == 1 { RED } else { INK2 }, true) { if a.confirm == 1 { a.leave_lab() } else { a.confirm = 1 } }
+        return
+    }
     let shelf = a.wrong.can
     if a.ui.button(606, rect(b.x, b.y + (bh + 8.0) * 4.0, if shelf { hw } else { b.w }, bh), "Test room", INK2, !a.together()) { a.enter_lab(); return }
     if shelf { if a.ui.button(610, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 4.0, hw, bh), "Trips and saves", INK2, !a.together()) { a.open_shelf(); return } }
@@ -703,7 +712,8 @@ priv fn App.pause_panel(mut a: App) {
         if a.ui.button(604, rect(b.x, b.y + (bh + 8.0) * 5.0, b.w, bh), if a.confirm == 1 { "Lose what you carry?" } else { "Give up this trip" }, if a.confirm == 1 { RED } else { INK2 }, true) {
             if a.confirm == 1 { a.tell(sim.simply(.Abandon)); a.open(.Play) } else { a.confirm = 1 }
         }
-    } else if a.ui.button(605, rect(b.x, b.y + (bh + 8.0) * 5.0, b.w, bh), "Title screen", INK2, true) { a.asks |= 1; a.open(.Title) }
+    } else if a.ui.button(613, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 5.0, hw, bh), "Horde mode", INK2, !a.together()) { a.from = .Pause; a.open(.Shift) }
+    else if a.ui.button(605, rect(b.x, b.y + (bh + 8.0) * 5.0, hw, bh), "Title screen", INK2, true) { a.asks |= 1; a.open(.Title) }
 }
 
 priv fn App.settings_panel(mut a: App) {
@@ -844,8 +854,9 @@ pub fn App.title(mut a: App) {
         return
     }
     let n: f32 = 0.0
+    let tight = small && a.has_save
     if a.has_save {
-        if a.ui.button(900, rect(x, by, bw, bh), if a.sim.phase == .Raid { "Back to the trip" } else { "Carry on" }, GOLD, true) { a.open(.Play); if a.sim.phase == .Raid { a.open(.Pause) } }
+        if a.ui.button(900, rect(x, by, if tight { (bw - 8.0) * 0.5 } else { bw }, bh), if a.sim.phase == .Raid { "Back to the trip" } else { "Carry on" }, GOLD, true) { a.open(.Play); if a.sim.phase == .Raid { a.open(.Pause) } }
         n = 1.0
     }
     let hw = (bw - 8.0) * 0.5
@@ -853,6 +864,8 @@ pub fn App.title(mut a: App) {
     if a.ui.button(906, rect(x + hw + 8.0, by + n * (bh + 10.0), hw, bh), "Test room", INK2, !a.together()) { a.enter_lab(); return }
     if a.ui.button(902, rect(x, by + (n + 1.0) * (bh + 10.0), hw, bh), "Settings", INK2, true) { a.from = .Title; a.open(.Settings) }
     if a.ui.button(905, rect(x + hw + 8.0, by + (n + 1.0) * (bh + 10.0), hw, bh), "Load a copy", INK2, true) { a.asks |= 8 }
+    // Beside the first button where there is no room for another row.
+    if a.ui.button(910, if tight { rect(x + hw + 8.0, by, hw, bh) } else { rect(x, by + (n + 2.0) * (bh + 10.0), bw, bh) }, "Horde mode", INK2, !a.together()) { a.from = .Title; a.open(.Shift); return }
     a.toasts_up(h - a.ui.b - 44.0, 3)
     if a.scored && a.set.tunes == 0 { a.ui.label(BODY, if small { 13.0 } else { 16.0 }, w - a.ui.r - 20.0, h - a.ui.b - 18.0, "El Choclo, played by Gregor Quendel. www.classicals.de, CC BY-NC 4.0", CREAM, 0.8, .Right) }
 }

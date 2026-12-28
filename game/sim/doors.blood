@@ -2,9 +2,10 @@
 /// What is inside is rolled for every raid. Which doors are open is part of the raid, and is saved with it.
 namespace sim
 
-/// A doorway two metres wide in a south wall. `key` is the item that opens it, `solid` the thing standing in the way.
+/// A doorway two metres wide, in a south wall unless `along_x` is false. `key` is the item that opens it, `solid` the thing standing in the way.
+/// In the mill nothing has a key and everything has a `price`.
 @derive(Copy)
-pub struct Door { pub x: f32, pub z: f32, pub key: u32, pub solid: u64, pub room: Rect }
+pub struct Door { pub x: f32, pub z: f32, pub key: u32, pub solid: u64, pub room: Rect, pub along_x: bool, pub price: u32 }
 
 pub const DOOR_NAMES: [str; 4] = ["Vanilla shed", "Pay office", "Museum of the Late Dodo", "Map room"]
 
@@ -16,7 +17,7 @@ pub fn World.door(mut w: World, x: f32, key: u32) {
     let b = w.buildings.len() - 1
     let room = Rect { x0: w.buildings[b].x0, z0: w.buildings[b].z0, x1: w.buildings[b].x1, z1: w.buildings[b].z1 }
     let z = room.z1
-    w.doors.push(Door { x, z, key, solid: w.solids.len(), room })
+    w.doors.push(Door { x, z, key, solid: w.solids.len(), room, along_x: true, price: 0 })
     w.solids.push(Solid { x, z, hx: 1.0, hz: 0.1, r: 0.0, h: 2.4 })
 }
 

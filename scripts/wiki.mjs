@@ -11,7 +11,7 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 const wrong = [], stale = [];
 
 // ── the rules, read from the source ──
-const src = Object.fromEntries(['sim/items', 'sim/fittings', 'sim/state', 'sim/profile', 'sim/jobs', 'sim/sim', 'sim/player', 'sim/pots', 'sim/mobs', 'sim/doors', 'sim/chief', 'sim/weather', 'sim/ship', 'sim/food', 'sim/melee', 'sim/proofs', 'app/bind', 'app/panels'].map((n) => [n, read(`game/${n}.blood`)]));
+const src = Object.fromEntries(['sim/items', 'sim/fittings', 'sim/state', 'sim/profile', 'sim/jobs', 'sim/chores', 'sim/sim', 'sim/player', 'sim/pots', 'sim/mobs', 'sim/doors', 'sim/chief', 'sim/weather', 'sim/ship', 'sim/food', 'sim/melee', 'sim/proofs', 'app/bind', 'app/panels'].map((n) => [n, read(`game/${n}.blood`)]));
 const rows = (file, re, want) => {
   const out = src[file].split('\n').flatMap((line) => [...line.matchAll(re)].map((m) => ({ m, skip: line.includes('wiki: skip') })));
   if (out.length < want) throw new Error(`game/${file}.blood: found ${out.length} rows for ${re}, expected at least ${want}. Has the table changed shape?`);
@@ -26,6 +26,8 @@ const guns = structs('sim/items', 'GunDef', 5), breeds = structs('sim/state', 'B
 const wares = structs('sim/profile', 'Ware', 21), recipes = structs('sim/profile', 'Recipe', 15), upgrades = structs('sim/profile', 'Upgrade', 8), jobs = structs('sim/jobs', 'Job', 8), repairs = structs('sim/ship', 'Repair', 2);
 const ids = Object.fromEntries([...src['sim/items'].matchAll(/pub const (\w+): u32 = (\d+)/g)].map((m) => [m[1], +m[2]]));
 const errands = rows('sim/profile', /\berrand\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)", \.(\w+), ([^,]+), (\d+), (\d+), (\w+), (\d+), (-?\d+)\)/g, +src['sim/profile'].match(/pub const ERRANDS: u64 = (\d+)/)[1])
+  .map(({ m, skip }) => ({ skip, name: text(m[1]), text: text(m[2]), cash: +m[6], gift: ids[m[7]] ?? +m[7], n: +m[8], after: +m[9] }));
+const chores = rows('sim/chores', /\bchore\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)", \.(\w+), ([^,]+), (\d+), (\d+), (\w+), (\d+), (\d+), (\w+)\)/g, +src['sim/chores'].match(/pub const CHORES: u64 = (\d+)/)[1])
   .map(({ m, skip }) => ({ skip, name: text(m[1]), text: text(m[2]), cash: +m[6], gift: ids[m[7]] ?? +m[7], n: +m[8], after: +m[9] }));
 const list = (name, file = 'app/bind') => { const m = src[file].match(new RegExp(`${name}: \\[[^\\]]*\\] = \\[([^\\]]*)\\]`)); if (!m) throw new Error(`no ${name}`); return JSON.parse(`[${m[1]}]`); };
 
@@ -56,8 +58,8 @@ const cal = ['Light', 'Shells', 'Heavy'], places = ['Muzzle', 'Sight', 'Magazine
 const KEYS = { 36: 'Space', 37: 'Tab', 38: 'Esc', 39: 'Enter', 40: 'Shift' };
 const keyName = (k) => (k < 26 ? String.fromCharCode(65 + k) : k < 36 ? String(k - 26) : KEYS[k] || [',', '.', '/', ';', "'", '[', ']', '-', '=', '`'][k - 47]);
 const BUTTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'Left stick click', 'Right stick click', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right'];
-const FOES = ['Clerk', 'Auditor', 'Macaque', 'Bailiff', 'The Factor', 'The Chief Bailiff', 'Tracker', 'The Cartographer'];
-const FOE_ALSO = ['rat', 'rat rifle sniper laser', 'monkey', 'boar pig', 'boss rat', 'boss boar pig', 'mongoose smell scent trail dog hound', 'boss rat rockets flags bombs shells artillery'];
+const FOES = ['Clerk', 'Auditor', 'Macaque', 'Bailiff', 'The Factor', 'The Chief Bailiff', 'Tracker', 'The Cartographer', 'Temp'];
+const FOE_ALSO = ['rat', 'rat rifle sniper laser', 'monkey', 'boar pig', 'boss rat', 'boss boar pig', 'mongoose smell scent trail dog hound', 'boss rat rockets flags bombs shells artillery', 'rat ledger horde mode mill night shift temporary'];
 const PARTS = { K_COB: ['60 % quieter, almost no flash', '15 % of the range'], K_HORN: ['40 % less kick', '15 % louder'], K_GLASS: ['Twice as steady when aimed, 15 % more range', 'A little slower to raise'], K_RING: ['A third tighter from the hip', 'Nothing'], K_BOX: ['Half as many rounds again', '20 % slower to reload'], K_SPRING: ['30 % faster to reload', 'Nothing'] };
 // More to find an item by, for the search only.
 const ALSO = { C_MACHETE: 'knife blade sword', C_CUTLASS: 'pirate sword sabre blade', C_BAT: 'bat club baseball', C_OAR: 'paddle knockback heavy', C_BOTTLE: 'broken bottle smash glass', O_CRATE: 'ammo case box bullets storage', O_CHEST: 'meds case med box storage', O_HOOKS: 'keyring key ring case storage', K_COB: 'quiet silent silencer suppressor silence', K_HORN: 'recoil muzzle brake compensator', K_GLASS: 'scope sniper zoom optic', K_RING: 'hip fire iron sight laser', K_BOX: 'extended bigger magazine clip', K_SPRING: 'fast quick reload', B_POWDER: 'grenade bomb explosive powder tin', B_PEPPER: 'smoke gas flashbang blind', B_FLAME: 'molotov fire', M_BAND: 'heal bleed stop bleeding', M_POULT: 'heal medkit most health', M_RUM: 'stamina wind drink', F_TEA: 'stamina drink thirst thirsty breath energy', F_COCO: 'stamina drink water thirst thirsty', F_PURI: 'food eat hunger hungry bread', F_CAKE: 'food eat hunger hungry snack', G_PISTOL: 'pistol starting gun', G_SMG: 'smg submachine burst', G_SHOT: 'shotgun', G_CARB: 'automatic assault rifle carbine', G_BOLT: 'sniper rifle bolt', V_PLATE: 'best armour vest', P_FRAME: 'biggest best bag backpack', T_PORTRAIT: 'most valuable expensive' };
@@ -88,6 +90,7 @@ const tables = {
   upgrades: () => [['Improvement', 'Rupees', 'Materials', 'What you get'], ...upgrades.map((u) => ({ c: [`${['Workbench', 'Stash', 'Gizzard', 'Nest'][u.what]}, level ${u.to}`, u.cash, cost({ ...u, c: 0 }), [['More things to make', 'Everything there is to make'], ['42 places instead of 30', '60 places'], ['Two things kept safe instead of one', 'Three things kept safe'], ['112 health', '124 health']][u.what][u.to - 1]] }))],
   repairs: () => [['Part', 'From'], ...list('REPAIR_NAMES', 'sim/ship').map((name, i) => ({ c: [name, cost({ ...repairs[i], c: 0 })] }))],
   errands: () => [['Errand', 'What to do', 'Reward', 'Opens after'], ...errands.filter((e) => !e.skip).map((e) => ({ c: [e.name, e.text, `${e.cash} rupees, ${thing(e.gift, e.n)}`, e.after < 0 ? 'Open from the start' : errands[e.after].name] }))],
+  chores: () => [['Small job', 'What to do', 'Reward', 'Offered'], ...chores.filter((c) => !c.skip).map((c) => ({ c: [c.name, c.text, `${c.cash} rupees${c.gift ? `, ${thing(c.gift, c.n)}` : ''}`, trips(Math.max(c.after, 1)).replace(/^./, (q) => q.toUpperCase())] }))],
   proofs: () => [['Proof', 'How to get it'], ...rows('sim/proofs', /Proof \{ name: "([^"]+)", text: "([^"]+)" \}/g, 24).map(({ m }) => ({ c: [m[1], m[2]] }))],
   keyboard: () => controls('ACTION_NAMES', 'HOME_KEYS', keyName, 'k'),
   controller: () => controls('BUTTON_NAMES', 'HOME_BUTTONS', (b) => BUTTONS[b], 'b'),

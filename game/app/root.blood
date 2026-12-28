@@ -122,6 +122,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         // And those from before the steady button could find somebody.
         if !whole.contains("\"fresh\":") { whole = whole.trim().replace("}", ",\"fresh\":[]}") }
         if !whole.contains("\"seek\":") { whole = whole.trim().replace("}", ",\"seek\":true}") }
+        // And those from before horde mode.
+        if !whole.contains("\"best\":") { whole = whole.trim().replace("}", ",\"best\":[0,0]}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
         got.mend()
         a.set = got
@@ -240,6 +242,22 @@ pub fn dodo_release(h: u64) -> u32 {
     1
 }
 
+/// Skip ahead in horde mode: to the start of a shift, with this much money, the gates bought and the engine running, or not,
+/// and an egg of a kind underfoot, or 9 for none. Test builds only.
+@export("dodo_debug_night")
+pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    if a.sim.is_horde() {
+        a.sim.pro.cash = cash
+        if shift > 0 { a.sim.horde[0].round = shift - 1; a.sim.horde[0].left = 0; a.sim.horde[0].rest = 0.05 }
+        if on == 1 { a.sim.horde[0].power = true; for i in 0..3u64 { a.sim.open_door(i) } }
+        if egg < 3 { a.sim.lay(egg, a.sim.me.x, a.sim.me.z) }
+        a.tape.cut()
+    }
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
 /// Put the player somewhere, for looking at things. Test builds only.
 @export("dodo_debug_warp")
 pub fn dodo_debug_warp(h: u64, x: f32, z: f32, hour: u32, t: f32) -> u32 {
@@ -325,7 +343,7 @@ priv fn App.pointer(a: App) -> u32 {
 }
 
 priv fn screen_no(s: Screen) -> u32 {
-    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19, .Ship => 20, .Story => 21, .Proofs => 22, .Sight => 24, .About => 25 }
+    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19, .Ship => 20, .Story => 21, .Proofs => 22, .Sight => 24, .About => 25, .Shift => 27 }
 }
 
 @export("dodo_bytes")

@@ -35,6 +35,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Weather that changes how a raid is played | Clear, showers, mist, wind, with a forecast | Tested | `weather_tests.blood`, `tests/weather.cjs`; rain, frogs and far thunder measured for loudness, not heard by anyone |
 | Base upgrades open options | Four lines, two steps each | Tested | Sim test |
 | Quests teach the game | Fourteen errands in order | Tested in part | First claimed in browser |
+| Work that never runs out | Three small jobs at a time, from 24, on a second page of the errand board; fresh ones after each trip, no clock | Tested | Rules, and mouse, touch and controller in a browser; rewards not yet judged by a person |
 | The story: mend the ship, go back for the others | Opening, wreck in the Nest, two makeshift parts, first launch, a hen who packs bandages; then the Chief Bailiff's Pendulum, another gearbox, second launch, a family of three who forage | Both launches tested with mouse, touch and controller (`tests/ship.cjs`) | The second launch has not been played by a person. The third and the last are not built |
 | Items show why to keep them | "Wanted for" and "Needed to" notes | Built | |
 | Useful friction, not busywork | Search takes time; take all, store all, sort | Tested | Browser |
@@ -61,6 +62,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Watching trips again | The last twelve, whole, with jumps; also from a file. Owner's copy only | Tested | `tests/shelf.cjs` on three devices |
 | Kept moments | Eight, and one more for where you went back from. Owner's copy only | Tested | `tests/shelf.cjs` |
 | A record of balance | How each trip ended, where, with what, and what it was worth, in the page's database and added up in the game | Tested | `tests/shelf.cjs`; no real trips in it yet |
+| Horde mode | Ten shifts or endless in a mill of its own: gates, guns, an engine, teas, a bench, eggs, a new enemy | Tested | `horde_tests.blood`, `tests/horde.cjs` on three devices, a scripted player that lasts 4 to 7 shifts; one player only, not judged by a person |
 | Test room shortcuts | Every named place, both bosses, weather, light, slow and stopped time | Tested | `tests/lab.cjs` on three devices, `lab_tests.blood` |
 | Live readout | Frame rate, longest wait, device, what is held, press to picture, a friend's delay | Tested | `tests/tape.cjs`; the friend's delay waits for co-op to provide it |
 | Photo mode | | Not planned | |

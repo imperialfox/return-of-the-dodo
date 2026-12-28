@@ -311,16 +311,16 @@ export class Renderer {
    * until it is first drawn, and that must not fall in the middle of a raid. Plain edges and smoothed ones are prepared apart.
    */
   rehearse() {
-    const gl = this.gl, was = [this.quality, this.scale], worlds = [200, 300, 350];
+    const gl = this.gl, was = [this.quality, this.scale], worlds = [1000, 1100, 1150, 1200];
     const apart = new Set(worlds.flatMap((w) => [w, w + 1])), ids = [...this.meshes.keys()].filter((id) => !apart.has(id));
     const frame = new Float32Array(96), lamps = new Float32Array(64);
     frame[0] = frame[75] = 1; // the lens, which is divided by
     const f = { frame, lamps, lampCount: 8, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, rain: new Float32Array([1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1]), runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
     this.scale = 1;
     // Every model the first time; after that one stands for all, since only the effects differ.
-    for (const [q, w, n] of [[2, 200, f.runCount], [2, 300, 4], [2, 350, 4], [0, 200, 4]]) {
+    for (const [q, w, n] of [[2, 1000, f.runCount], [2, 1100, 4], [2, 1150, 4], [2, 1200, 4], [0, 1000, 4]]) {
       this.quality = q;
-      this.draw({ ...f, runCount: n, world: w, map: w === 350 ? 3 : 0 }, 64, 64);
+      this.draw({ ...f, runCount: n, world: w, map: w === 1150 ? 3 : 0 }, 64, 64);
     }
     this.drawUi(new Float32Array(16), 16, 64, 64);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // wait for it here, not later
@@ -340,27 +340,27 @@ export class Renderer {
     gl.disable(gl.BLEND);
   }
 
-  /** Photograph every pocketable thing once, into an 8 by 8 sheet. */
+  /** Photograph every pocketable thing once, into pages of 8 by 8, side by side on one sheet. */
   bakeIcons(first, count) {
-    const gl = this.gl, cell = 128, size = cell * 8;
+    const gl = this.gl, cell = 128, size = cell * 8, pages = count >> 6;
+    this.icons = this.texture(size * pages, size, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
     const big = this.texture(size * 2, size * 2, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR), d = this.texture(size * 2, size * 2, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST);
-    const f = this.target(big, d);
-    gl.viewport(0, 0, size * 2, size * 2); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
-    const u = this.use('icon');
-    for (let i = 0; i < count; i++) {
-      const m = this.meshes.get(first + i);
-      if (!m) continue;
-      const c = [0, 1, 2].map((k) => (m.lo[k] + m.hi[k]) / 2), e = [0, 1, 2].map((k) => (m.hi[k] - m.lo[k]) / 2);
-      gl.uniform4f(u.uFit, ...c, 0.94 / Math.max(e[0] * 0.82 + e[2] * 0.58, e[1] * 0.83 + (e[0] + e[2]) * 0.40));
-      gl.uniform4f(u.uTile, ((i % 8) + 0.5) / 4 - 1, ((i >> 3) + 0.5) / 4 - 1, 0.118, 0.118);
-      gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, m.type, 0);
+    const f = this.target(big, d), g = this.target(this.icons, null), u = this.use('icon');
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0);
+    for (let page = 0; page < pages; page++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.viewport(0, 0, size * 2, size * 2); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      for (let i = 0; i < 64; i++) {
+        const m = this.meshes.get(first + page * 64 + i);
+        if (!m) continue;
+        const c = [0, 1, 2].map((k) => (m.lo[k] + m.hi[k]) / 2), e = [0, 1, 2].map((k) => (m.hi[k] - m.lo[k]) / 2);
+        gl.uniform4f(u.uFit, ...c, 0.94 / Math.max(e[0] * 0.82 + e[2] * 0.58, e[1] * 0.83 + (e[0] + e[2]) * 0.40));
+        gl.uniform4f(u.uTile, ((i % 8) + 0.5) / 4 - 1, ((i >> 3) + 0.5) / 4 - 1, 0.118, 0.118);
+        gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.count, m.type, 0);
+      }
+      // Halve it for clean edges.
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, g);
+      gl.blitFramebuffer(0, 0, size * 2, size * 2, size * page, 0, size * (page + 1), size, gl.COLOR_BUFFER_BIT, gl.LINEAR);
     }
-    // Halve it for clean edges.
-    this.icons = this.texture(size, size, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
-    const g = this.target(this.icons, null);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, g);
-    gl.blitFramebuffer(0, 0, size * 2, size * 2, 0, 0, size, size, gl.COLOR_BUFFER_BIT, gl.LINEAR);
     gl.bindTexture(gl.TEXTURE_2D, this.icons); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.deleteFramebuffer(f); gl.deleteFramebuffer(g); gl.deleteTexture(big); gl.deleteTexture(d); gl.disable(gl.DEPTH_TEST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);

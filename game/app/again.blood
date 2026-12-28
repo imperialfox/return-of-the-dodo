@@ -138,7 +138,7 @@ pub fn App.spoils(mut a: App, b: Box, q: f32) {
     if n < list.len() { a.ui.text(HEAD, 16.0, b.x + pad + (n % across).to_f32() * (q + 5.0) + q * 0.5, top + (n / across).to_f32() * (q + 5.0) + q * 0.5, "+${list.len() - n}", CREAM, 1.0, .Mid) }
 }
 
-/// The errands that can be claimed now, in one line.
+/// The errands and small jobs that can be claimed now, in one line.
 pub fn App.claimable(a: App) -> str {
     let t = sim.errand_table()
     let s = ""
@@ -148,6 +148,12 @@ pub fn App.claimable(a: App) -> str {
     for i in 0..t.len() {
         if !a.sim.pro.errands[i].open || a.sim.pro.errands[i].done || a.sim.errand_have(t[i], i) < t[i].n { continue }
         s = if s.len() == made { "${s}Ready to claim: ${t[i].name}" } else { "$s, ${t[i].name}" }
+    }
+    let c = sim.chore_table()
+    for k in 0..a.sim.pro.chores.len() {
+        if !a.sim.chore_ready(c, k) { continue }
+        let name = c[a.sim.pro.pinned(k).to_u64()].name.clone()
+        s = if s.len() == made { "${s}Ready to claim: $name" } else { "$s, $name" }
     }
     s
 }
