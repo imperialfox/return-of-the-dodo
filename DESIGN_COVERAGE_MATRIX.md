@@ -32,7 +32,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Quests teach the game | Nine errands in order | Tested in part | First claimed in browser |
 | Items show why to keep them | "Wanted for" and "Needed to" notes | Built | |
 | Useful friction, not busywork | Search takes time; take all, store all, sort | Tested | Browser |
-| Status always readable | Health, wind, load, clock, rounds, bleeding | Tested | Browser screens |
+| Status always readable | Health, wind, load, clock, rounds, bleeding; health also in the heading of pockets and map, which do not stop the raid | Tested | Browser screens, `design.cjs` pictures |
 | Safe place feels different | Lamplit Nest with its own music | Built | Music unheard |
 | Difficulty as a contract | Three levels, chosen each trip | Built | Untuned |
 | Strong silhouettes, clear ground | See ART_DIRECTION.md | Built | Screens reviewed |

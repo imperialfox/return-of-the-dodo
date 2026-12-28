@@ -6,6 +6,7 @@
 - Nothing is "done" because its code exists. Run it, then update the status in `DESIGN_COVERAGE_MATRIX.md` and `BUG_TRACKER.md` with what was seen.
 - Original assets only. Nothing from Escape from Duckov or any other game: no models, names, maps, sounds or text.
 - Saves already in players' browsers must keep loading. See `SAVE_SYSTEM.md` before changing anything stored.
+- Say why in every pull request: the reason, what was ruled out, who decided. `DEVELOPMENT_LOG.md` is built from that by one thread; do not edit it alongside code.
 
 ## Toolchain
 - Blood **0.0.25**, linux-x86_64 release archive, SHA-256 checked. Reference source: `anomalyco/blood` at commit `f3debcfbd7e3a89b7097d254384a85dd083634ef`.
@@ -21,6 +22,7 @@
 | Serve | `node scripts/serve.mjs 8099` |
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
 | Saves in a browser | `node tests/saves.cjs` |
+| Design promises on a phone | `node tests/design.cjs` |
 | Logic speed | `node tests/speed.cjs` |
 
 ## Blood habits that save time

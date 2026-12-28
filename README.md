@@ -9,4 +9,4 @@ scripts/build.sh                  # needs Blood 0.0.25, clang and wasm-ld; write
 node scripts/serve.mjs 8080 dist  # then open http://localhost:8080/
 ```
 
-Start with [AGENTS.md](AGENTS.md) to work on it, [GAME_DESIGN_DOCUMENT.md](GAME_DESIGN_DOCUMENT.md) for what it is, and [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for where it stands.
+Start with [AGENTS.md](AGENTS.md) to work on it, [GAME_DESIGN_DOCUMENT.md](GAME_DESIGN_DOCUMENT.md) for what it is, and [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) for what changed, why, and who decided.

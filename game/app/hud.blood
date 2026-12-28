@@ -1,8 +1,8 @@
 /// What is on screen while you play: health, ammunition, the reticle, warnings and thumb controls.
 namespace app
 
-priv const CACHE_NAMES: [str; 8] = ["Crate", "Locker", "Drawers", "Strongbox", "Cabinet", "Body", "Your remains", "Dropped goods"]
-priv const STATION_NAMES: [str; 6] = ["Stash", "Old Cylindraspis, trader", "Workbench", "Errands", "The hatch", "Your nest"]
+pub const CACHE_NAMES: [str; 8] = ["Crate", "Locker", "Drawers", "Strongbox", "Cabinet", "Body", "Your remains", "Dropped goods"]
+priv const STATION_NAMES: [str; 6] = ["Stash", "Old Cylindraspis, trader", "Workbench", "Madame Rale, errands", "The hatch", "Your nest"]
 pub const EXIT_NAMES: [str; 3] = ["Pirogue", "The Culvert", "Smuggler's cart"]
 
 /// Symbols, in the order the host draws them into the atlas.
@@ -57,7 +57,6 @@ pub fn App.draw(mut a: App) {
         .Title => a.title()
         .Over => { a.toasts_up(a.ui.t + 60.0); a.over() }
         _ => {
-            if a.sim.phase == .Raid && a.screen == .Bag { a.vitals() }
             a.panels()
         }
     }
@@ -82,10 +81,25 @@ pub fn App.toasts_up(mut a: App, y0: f32) {
         let s = a.toasts[i].text.clone()
         let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
         let w = a.ui.width(BODY, size, s) + 34.0
-        a.ui.fill(rect(a.ui.w * 0.5 - w * 0.5, y - (1.0 - k) * 10.0, w, size + 14.0), INK, 0.82 * k, 10.0)
+        a.ui.frame(rect(a.ui.w * 0.5 - w * 0.5, y - (1.0 - k) * 10.0, w, size + 14.0), INK, (if a.screen == .Play { 0.82 } else { 0.96 }) * k, 10.0, CREAM, 0.22 * k, 1.2)
         a.ui.text(BODY, size, a.ui.w * 0.5, y - (1.0 - k) * 10.0 + size * 0.5 + 7.0, s, CREAM, k, .Mid)
         y += size + 20.0
     }
+}
+
+/// The heart and its bar. The number stays readable on the full and the empty part alike.
+pub fn App.pulse(mut a: App, x: f32, y: f32, w: f32, h: f32) {
+    let hp = a.sim.me.hp / a.sim.max_hp()
+    let low = hp < 0.35
+    let beat = if low { 1.0 + 0.14 * (a.ui.time * 8.0).sin() } else { 1.0 }
+    a.ui.sym(22.0 * beat, x - 18.0, y + h * 0.5, S_HEART, if low { RED } else { CREAM }, 1.0)
+    a.ui.bar(rect(x, y, w, h), hp, if low { RED } else { LEAF }, a.hp_lag)
+    let n = (a.sim.me.hp + 0.99).to_u32()
+    let size = h * 0.8
+    let half = a.ui.width(HEAD, size, "$n") * 0.5
+    // The bar still draining behind a fresh wound is pale, so dark figures suit it too.
+    let filled = w * sim.maxf(hp, a.hp_lag) > w * 0.5 + half
+    if filled { a.ui.text(HEAD, size, x + w * 0.5, y + h * 0.5, "$n", INK, 0.9, .Mid) } else { a.ui.label(HEAD, size, x + w * 0.5, y + h * 0.5, "$n", CREAM, 1.0, .Mid) }
 }
 
 /// Health, wind, load.
@@ -97,12 +111,7 @@ priv fn App.vitals(mut a: App) {
     let x = a.ui.l + (if small { 18.0 } else { 26.0 })
     let y = if touch || small { a.ui.t + 14.0 } else { a.ui.h - a.ui.b - 86.0 }
     a.ui.glow(rect(x - 4.0, y - 4.0, w + 40.0, if small { 50.0 } else { 62.0 }), INK, 0.62, 16.0, 12.0)
-    let hp = a.sim.me.hp / a.sim.max_hp()
-    let beat = if hp < 0.35 { 1.0 + 0.14 * (a.ui.time * 8.0).sin() } else { 1.0 }
-    a.ui.sym(22.0 * beat, x + 10.0, y + 9.0, S_HEART, if hp < 0.35 { RED } else { CREAM }, 1.0)
-    a.ui.bar(rect(x + 28.0, y, w, if small { 15.0 } else { 18.0 }), hp, if hp < 0.35 { RED } else { LEAF }, a.hp_lag)
-    let n = (a.sim.me.hp + 0.99).to_u32()
-    a.ui.text(HEAD, if small { 12.0 } else { 14.0 }, x + 28.0 + w * 0.5, y + (if small { 7.5 } else { 9.0 }), "$n", INK, 0.9, .Mid)
+    a.pulse(x + 28.0, y, w, if small { 15.0 } else { 18.0 })
     let y2 = y + (if small { 21.0 } else { 26.0 })
     a.ui.sym(15.0, x + 10.0, y2 + 4.0, S_WIND, SKY, 1.0)
     a.ui.bar(rect(x + 28.0, y2, w * 0.82, 7.0), a.sim.me.wind / 100.0, SKY, 0.0)

@@ -10,16 +10,17 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Dodge | Space | B | Double chevron |
 | Peck | V or middle button | LB | Beak |
 | Reload | R | X | Circling arrow |
-| Swap gun | 1, 2, wheel | Y | Two arrows |
+| Swap gun | 1, 2, wheel | Y, or D-pad left and right for one gun or the other | Two arrows |
 | Change rounds | T | D-pad up | Tap the gun card |
 | Mend | Q | RB | Cross |
-| Creep | C | Click right stick | Eye |
+| Creep | C or Ctrl | Click right stick | Eye |
 | Search, use | F or E | A | Gold hand |
 | Pockets, map, pause | Tab, M, Esc | View, D-pad down, Menu | Top right |
 
 Panels: pointer clicks, drags and right-clicks; controller walks between controls (A act, X use or split, Y take all, B back); touch taps, taps again, or drags.
 
 ## Behaviour worth knowing
+- On touch, small controls (close, tabs, scroll arrows, buttons) answer to about 44 points of glass even where they are drawn smaller. `tests/design.cjs` fails if anything drops under 38.
 - A press shorter than a frame still counts, and one press never does two things.
 - Losing focus releases every key. Hiding the page pauses the raid and saves.
 - Aim assist is for controller and touch only, and can be set to zero.
