@@ -33,7 +33,7 @@ A button at the top of Settings.
 - **Colours**: green, gold and red mean fine, look here and trouble all over the game. If two of them look alike to you, choose which pair, and others stand in. How rare a thing is gets the same care.
 - **Small print**: the smallest words grow most, in every menu and over the world. To make everything larger, use "Interface size" on the first page.
 - **Lightning and gunfire**: let them glow softly instead of flashing.
-- **Damage numbers** and the **signs to the ways out** can be turned off here.
+- **Damage numbers**, with the tally of a quick streak, and the **signs to the ways out** can be turned off here.
 
 If your device asks for less motion, the game starts with camera shake off and soft light.
 

@@ -1,0 +1,64 @@
+/// Rupees that jump up, spin, and fly into the dodo's pocket. The money was its own before the first one left the ground.
+namespace art
+
+@derive(Copy)
+pub struct Rupee { pub x: f32, pub y: f32, pub z: f32, pub vx: f32, pub vz: f32, pub t: f32, pub wait: f32, pub spin: f32 }
+
+/// Seconds a coin is up in the air, and seconds it then takes to get home.
+const LEAP: f32 = 0.34
+const HOME: f32 = 0.22
+/// Seconds between one coin and the next.
+pub const COIN_GAP: f32 = 0.045
+
+/// How many coins stand for a sum. The sound counts the same: `coin` in web/audio.js.
+pub fn coins_for(sum: f32) -> u32 { if sum < 8.0 { 2 } else if sum < 25.0 { 3 } else if sum < 60.0 { 5 } else if sum < 150.0 { 7 } else { 9 } }
+
+pub fn Scene.toss_coins(mut c: Scene, s: sim.Sim, e: sim.Event) {
+    let (x, z) = (e.x, e.z)
+    // At home it is the trader who pays, over the counter.
+    if s.phase == .Base { for q in s.world.stations { if q.kind == 1 { x = q.x; z = q.z } } }
+    let y = s.world.y(x, z) + 0.4
+    for i in 0..coins_for(e.a) {
+        if c.coins.len() >= 40 { return }
+        let a = c.rng.range(0.0, sim.TAU)
+        let v = c.rng.range(0.7, 1.7)
+        c.coins.push(Rupee { x, y, z, vx: a.sin() * v, vz: a.cos() * v, t: 0.0, wait: i.to_f32() * COIN_GAP, spin: c.rng.range(0.0, 6.0) })
+    }
+}
+
+/// One coin, larger than life so that it reads from above: a milled edge and a star, the same on both sides.
+pub fn Pen.rupee(mut p: Pen) {
+    p.paint(GOLD, 0.22)
+    p.m = M.at(0.0, -0.014, 0.0)
+    p.tube(0.125, 0.125, 0.028, 20)
+    p.paint(0xb9822a, 0.3)
+    for k in [1.0f32, -1.0] {
+        let face = M.at(0.0, k * 0.014, 0.0).pitch(if k > 0.0 { 0.0 } else { sim.PI })
+        p.m = face
+        p.lathe([(0.098, 0.0), (0.108, 0.010), (0.118, 0.0)], 20)
+        for i in 0..5u32 { p.m = face.yaw(i.to_f32() * sim.TAU / 5.0).go(0.0, 0.0, 0.03); p.ball(0.016, 0.009, 0.036, 6, 0.0) }
+    }
+}
+
+/// Move the coins and draw them. (px, py, pz) is where the dodo is drawn.
+pub fn Scene.pocket(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, dt: f32) {
+    let landed = false
+    for i in 0..c.coins.len() {
+        let q = c.coins[i]
+        if q.wait > 0.0 { q.wait -= dt; c.coins[i] = q; continue }
+        q.t += dt
+        c.coins[i] = q
+        if q.t >= LEAP + HOME { landed = true; continue }
+        let up = sim.minf(q.t / LEAP, 1.0)
+        // Up and out, hanging for a moment at the top.
+        let (x, y, z) = (q.x + q.vx * up * LEAP, q.y + 1.15 * (1.0 - (1.0 - up) * (1.0 - up)), q.z + q.vz * up * LEAP)
+        let k = sim.sat((q.t - LEAP) / HOME)
+        k *= k
+        let look = Look { r: 1.25, g: 1.12, b: 0.8, glow: 1.5, ..PLAIN }
+        c.draw(M_RUPEE, M.at(sim.mix(x, px, k), sim.mix(y, py + 0.55, k), sim.mix(z, pz, k)).yaw(q.spin + q.t * 21.0).pitch(1.45).size(1.0 - k * 0.4), look, true)
+    }
+    if landed {
+        c.coins.retain({ q => q.t < LEAP + HOME })
+        c.glint(px, py + 0.6, pz)
+    }
+}

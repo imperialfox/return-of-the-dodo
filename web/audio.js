@@ -3,7 +3,7 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder';
+EV[60] = 'farThunder'; EV[61] = 'twirl';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
@@ -195,7 +195,8 @@ export class Sound {
   impact(v, p) { const o = this.out(v * 0.5, p, 0.1); this.hiss(o, 'bandpass', rnd(900, 2200), 500, 1.2, 0.08, 0.8); this.tone(o, 'triangle', rnd(300, 520), 120, 0.05, 0.4); }
   hit(v, p) { const o = this.out(v * 0.7, p); this.hiss(o, 'lowpass', 1400, 300, 0.8, 0.07, 0.8); this.tone(o, 'sine', 230, 80, 0.08, 0.8); this.tone(this.out(0.16, 0), 'triangle', 1500, 1300, 0.035, 0.5); }
   crit(v, p) { this.hit(v, p); const o = this.out(0.26, 0); this.tone(o, 'triangle', 2350, 2300, 0.10, 0.5); this.tone(o, 'sine', 3520, 3500, 0.14, 0.3, 0.02); }
-  kill(v, p) { const o = this.out(Math.max(v, 0.4) * 0.5, p * 0.5); this.tone(o, 'sine', 170, 48, 0.24, 1); this.hiss(o, 'lowpass', 900, 160, 0.7, 0.2, 0.7); const q = this.out(0.22, 0); this.tone(q, 'triangle', 880, 880, 0.09, 0.5, 0.05); this.tone(q, 'triangle', 1318, 1318, 0.16, 0.5, 0.12); }
+  /** `b` is how many in a row: each one rings a step higher, up to the tenth. */
+  kill(v, p, a, b) { const o = this.out(Math.max(v, 0.4) * 0.5, p * 0.5); this.tone(o, 'sine', 170, 48, 0.24, 1); this.hiss(o, 'lowpass', 900, 160, 0.7, 0.2, 0.7); const q = this.out(0.22, 0); const k = 2 ** ([0, 0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(b || 0, 10)] / 12); this.tone(q, 'triangle', 880 * k, 880 * k, 0.09, 0.5, 0.05); this.tone(q, 'triangle', 1318 * k, 1318 * k, 0.16, 0.5, 0.12); }
   hurt(v, p) { const o = this.out(0.75, 0); this.tone(o, 'sine', 150, 55, 0.2, 1); this.hiss(o, 'lowpass', 1100, 200, 0.8, 0.12, 0.9); this.squawk(0.4, 0, 520, 300, 0.16); }
   /** Something heavy through the air: the longer it is, the lower and slower. 54 machete, cutlass, bat, oar, 58 bottle. */
   swing(v, p, a) { const [lo, hi, len, loud] = [[1100, 4200, 0.12, 0.5], [900, 4800, 0.15, 0.5], [420, 1700, 0.17, 0.75], [170, 760, 0.36, 1], [600, 2000, 0.13, 0.5]][a - 54] || [900, 3200, 0.12, 0.5], o = this.out(Math.max(v, 0.2) * loud, p), at = a === 57 ? 0.16 : 0.02;
@@ -225,7 +226,9 @@ export class Sound {
     else { this.tone(o, 'triangle', 210 * j, 95, 0.08, 0.9); this.hiss(o, 'bandpass', 800, 500, 1.5, 0.04, 0.4); }
     if (foe) this.tone(o, 'sine', 105, 60, 0.07, 0.6);
   }
-  dodge(v) { const o = this.out(0.5, 0); this.hiss(o, 'bandpass', 500, 1900, 0.9, 0.2, 0.7, 0, 0.05); this.hiss(o, 'lowpass', 700, 200, 0.8, 0.1, 0.7, 0.2); }
+  dodge(v, p, a) {
+    if (a === 1) { const o = this.out(Math.max(v, 0.2) * 0.55, p); this.hiss(o, 'bandpass', 700, 3000, 0.9, 0.24, 0.8, 0, 0.03); this.tone(o, 'sine', 130, 60, 0.09, 0.9); for (let i = 0; i < 3; i++) this.hiss(o, 'bandpass', rnd(1200, 2000), 700, 1.5, 0.035, 0.5, 0.03 + i * 0.05); return; } // off out of a roll
+    const o = this.out(0.5, 0); this.hiss(o, 'bandpass', 500, 1900, 0.9, 0.2, 0.7, 0, 0.05); this.hiss(o, 'lowpass', 700, 200, 0.8, 0.1, 0.7, 0.2); }
   /** `a` is an item id for a dodo, whose hands are heard step by step (see `hands`), and a gun number for the staff, who get two of them. */
   reload(v, p, a, b) { if (b) { this.hands(v, p, a, 0); this.hands(v, p, a, 1, 0.55); } }
   loaded(v, p, a) { if (a) this.hands(v, p, a === 53 ? 6 : a, 5); else { const o = this.out(v * 0.55, p); this.tone(o, 'triangle', 260, 150, 0.05, 0.8); this.hiss(o, 'bandpass', 3100, 2300, 5, 0.035, 1); } }
@@ -266,7 +269,22 @@ export class Sound {
   crash(v, p) { const o = this.out(v, p, 0.3); this.tone(o, 'sine', 110, 34, 0.35, 1.2); this.hiss(o, 'lowpass', 2400, 180, 0.7, 0.35, 1); for (let i = 0; i < 5; i++) this.hiss(o, 'bandpass', rnd(700, 2600), 600, 3, 0.05, 0.5, 0.05 + i * rnd(0.03, 0.07)); }
   open(v, p) { const o = this.out(0.5, p); this.tone(o, 'sawtooth', 130, 210, 0.16, 0.10, 0, 0.05); this.hiss(o, 'bandpass', 1000, 1700, 2.5, 0.16, 0.4, 0, 0.05); this.tone(o, 'triangle', 190, 100, 0.08, 0.7, 0.16); }
   reveal(v, p, a) { const o = this.out(0.24, 0), n = [72, 76, 79, 84][Math.round(a)] || 72; this.tone(o, 'triangle', hz(n), hz(n), 0.09 + a * 0.07, 0.6); if (a >= 2) this.tone(o, 'triangle', hz(n + 7), hz(n + 7), 0.3, 0.45, 0.07); if (a >= 3) this.tone(o, 'triangle', hz(n + 12), hz(n + 12), 0.5, 0.4, 0.15); }
-  take() { const o = this.out(0.4, 0); this.hiss(o, 'bandpass', 1300, 2300, 1, 0.07, 0.7, 0, 0.01); this.tone(o, 'triangle', 380, 520, 0.05, 0.35); }
+  /** Something into a pocket. `b` is what it is made of (`stuff` in game/app/fidget.blood), and in its tenths how many came just before: each a little higher. */
+  take(v, p, a, b) {
+    const o = this.out(0.42, 0), kind = Math.floor(b + 0.001), up = 2 ** (Math.round((b - kind) * 10) * 0.7 / 12), j = rnd(0.95, 1.05) * up;
+    const crunch = (n, lo, hi, q, gap, vol) => { for (let i = 0; i < n; i++) this.hiss(o, 'bandpass', rnd(lo, hi) * up, lo * 0.7, q, rnd(0.02, 0.04), vol * rnd(0.6, 1), i * gap * rnd(0.8, 1.2)); };
+    if (kind === 1) { for (let i = 0; i < 4; i++) this.tone(o, 'triangle', rnd(1900, 2900) * up, 1700, 0.045, 0.32, i * 0.028); crunch(4, 2600, 4200, 5, 0.026, 0.7); } // rounds: a rattle of brass
+    else if (kind === 2) { this.tone(o, 'triangle', 1480 * j, 1420 * j, 0.10, 0.4); this.tone(o, 'sine', 2960 * j, 2900 * j, 0.07, 0.2, 0.01); this.tone(o, 'sine', 260 * j, 170, 0.06, 0.7); crunch(2, 1500, 2300, 3, 0.04, 0.6); }
+    else if (kind === 3) { this.hiss(o, 'bandpass', 700 * j, 1700, 0.9, 0.13, 0.8, 0, 0.02); this.tone(o, 'sine', 150 * j, 80, 0.08, 0.8, 0.06); crunch(3, 1400, 2400, 2, 0.045, 0.5); }
+    else if (kind === 4) { crunch(6, 1500, 3800, 4, 0.022, 0.95); this.tone(o, 'triangle', 620 * j, 380, 0.05, 0.6); this.tone(o, 'triangle', 1130 * j, 860, 0.05, 0.35, 0.05); } // scrap: a good crunch
+    else if (kind === 5) { crunch(2, 1500, 2600, 2, 0.03, 0.6); this.tone(o, 'triangle', hz(88) * j, hz(88) * j, 0.12, 0.35, 0.03); this.tone(o, 'triangle', hz(95) * j, hz(95) * j, 0.22, 0.3, 0.09); }
+    else if (kind === 6) { this.tone(o, 'triangle', 240 * j, 130, 0.08, 1); crunch(3, 2200, 3400, 6, 0.05, 1); this.tone(o, 'square', 900 * j, 620, 0.02, 0.2, 0.05); }
+    else if (kind === 7) { crunch(5, 1100, 2400, 1.6, 0.035, 1); this.tone(o, 'sine', 210 * j, 130, 0.06, 0.5); }
+    else if (kind === 8) { this.hiss(o, 'highpass', 2600 * j, 4800, 0.6, 0.11, 0.5, 0, 0.02); crunch(4, 3000, 5200, 1.5, 0.03, 0.5); }
+    else { crunch(4, 1200, 2600, 1.8, 0.03, 0.8); this.tone(o, 'triangle', 380 * j, 520 * j, 0.05, 0.4); }
+  }
+  /** A turn for no reason: feathers, and a pleased word at the end of it. */
+  twirl(v, p, a) { const o = this.out(v * 0.34, p); this.hiss(o, 'bandpass', 600, 2100, 1, 0.3, 0.7, 0, 0.12); if (a === 2) for (let i = 0; i < 4; i++) this.hiss(o, 'bandpass', 900, 500, 1.2, 0.05, 0.7, 0.06 + i * 0.07, 0.01); this.squawk(v * 0.15, p, a === 1 ? 700 : 620, a === 2 ? 1010 : 880, 0.08, 0.40); this.tone(o, 'sine', 140, 80, 0.06, 0.7, 0.47); }
   equip() { const o = this.out(0.5, 0); this.hiss(o, 'bandpass', 800, 1700, 1, 0.14, 0.7, 0, 0.03); this.hiss(o, 'bandpass', 2700, 2100, 6, 0.04, 0.8, 0.13); }
   heal(v, p, a) { const o = this.out(0.4, 0);
     if (a === 49 || a === 50) { for (let i = 0; i < 3; i++) this.tone(o, 'sine', 260 + i * 25, 520 + i * 40, 0.09, 0.8, 0.25 + i * 0.34, 0.02); return; } // tea, coconut: gulps
@@ -306,7 +324,13 @@ export class Sound {
     let at = 0; for (let i = 0, n = 3 + Math.floor(rnd(0, 3)); i < n; i++) { this.roll(o, rnd(210, 330), 70, rnd(1.8, 3.2), rnd(0.5, 1) * (1 - i * 0.12), at, rnd(0.45, 0.9)); at += rnd(0.5, 1.2); }
   }
   mark(v, p, a) { const o = this.out(0.3, 0); this.tone(o, 'triangle', a ? 880 : 660, a ? 880 : 660, 0.09, 0.4); this.tone(o, 'triangle', a ? 1320 : 990, a ? 1320 : 990, 0.16, 0.4, 0.09); }
-  coin() { const o = this.out(0.3, 0); for (let i = 0; i < 3; i++) this.tone(o, 'triangle', rnd(2300, 3300), 2200, 0.09, 0.4, i * 0.05); }
+  /** Money coming in: the coins jump, then land in the pocket one after another. The count and the times are those of game/art/rupees.blood. */
+  coin(v, p, a, b) {
+    const o = this.out(0.3, 0); if (b !== 1) { for (let i = 0; i < 3; i++) this.tone(o, 'triangle', rnd(2300, 3300), 2200, 0.09, 0.4, i * 0.05); return; }
+    const n = a < 8 ? 2 : a < 25 ? 3 : a < 60 ? 5 : a < 150 ? 7 : 9;
+    this.tone(o, 'triangle', 2600, 3300, 0.07, 0.3); this.hiss(o, 'highpass', 5000, 7000, 0.8, 0.05, 0.25);
+    for (let i = 0; i < n; i++) { const f = hz(96 + [0, 2, 4, 7, 9, 12, 14, 16, 19][i]) * rnd(0.99, 1.01), t = 0.54 + i * 0.045; this.tone(o, 'triangle', f, f * 0.995, 0.11, 0.4, t); this.tone(o, 'sine', f * 2.7, f * 2.7, 0.05, 0.12, t); }
+  }
   deny() { const o = this.out(0.35, 0); this.tone(o, 'square', 170, 150, 0.07, 0.35); this.tone(o, 'square', 128, 112, 0.1, 0.35, 0.09); }
   quest(v, p, a) { const o = this.out(0.34, 0, 0.2); (a ? [67, 71, 74, 79] : [67, 74]).forEach((n, i) => this.tone(o, 'triangle', hz(n), hz(n), 0.35, 0.5, i * 0.1)); }
   build() { const o = this.out(0.5, 0); for (let i = 0; i < 3; i++) { this.tone(o, 'triangle', 330, 170, 0.06, 0.8, i * 0.15); this.hiss(o, 'bandpass', 2500, 1600, 2, 0.03, 0.7, i * 0.15); } }

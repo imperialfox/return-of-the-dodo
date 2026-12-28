@@ -1,6 +1,6 @@
 // How aiming with a controller feels, measured with a stick that trembles, drifts and springs back as a real one does.
 // node tests/stick.cjs [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099   (DIST=folder measures another build)
-const { open } = require('./driver.cjs');
+const { open, ACTIONS } = require('./driver.cjs');
 let bad = 0; const out = process.argv[2] || '/tmp';
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  stick: ${what}  (${JSON.stringify(more)})`); if (!ok) bad++; };
 const DEG = 180 / Math.PI, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -84,7 +84,7 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
     await g.shot(`${out}/stick_panel.jpg`);
     check(sc === 14 && got && was.seek && !now.seek && now.stick < was.stick && now.zone > was.zone, 'aiming speed, dead zone and LT aiming can be set with the controller itself', [sc, got, was.stick, now.stick, was.zone, now.zone]);
     await page.evaluate(() => dodo.give(1, dodo.take(1).replace(/,"stick":[^}]*/, ''))); const old = await page.evaluate(() => JSON.parse(dodo.take(1)));
-    check(old.seek && old.stick === 0.5 && old.keys.length === 30 && old.sfx === now.sfx, 'settings from before the sliders still load', [old.stick, old.zone, old.keys.length]);
+    check(old.seek && old.stick === 0.5 && old.keys.length === ACTIONS && old.sfx === now.sfx, 'settings from before the sliders still load', [old.stick, old.zone, old.keys.length]);
   }
   check(!g.errors.length, 'no errors', g.errors.slice(0, 3));
   await g.browser.close(); process.exit(bad ? 1 : 0);
