@@ -18,6 +18,9 @@ pub const DYES: [u32; 4] = [0xffa51f, 0x35a4f0, 0xff6aa8, 0x86cc3c]
 
 pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, dt: f32) {
     let me = s.me
+    // The rules count these down 60 times a second. A faster screen shows the moments between as well.
+    if me.dodge > 0.0 { me.dodge = sim.minf(me.dodge + c.late, sim.DODGE) }
+    if me.peck > 0.0 { me.peck += c.late }
     // Turned smoothly between ticks. The gun is drawn on this line; the body follows it in its own time.
     me.yaw = c.face
     // Down and dead look alike, but the one can still kick.
@@ -55,12 +58,13 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
 
     // ── how it is walking ──
     let wet = s.world.surface(x, z) == 5 && !rolling
-    w.go = sim.mix(w.go, sim.sat(speed / 3.6), sim.ease(16.0, dt))
+    // The walk fades out as a roll begins and back in after it, or the bird would drop a hand's width in one picture.
+    w.go = sim.mix(w.go, if rolling { 0.0 } else { sim.sat(speed / 3.6) }, sim.ease(if rolling { 24.0 } else { 16.0 }, dt))
     w.run = sim.mix(w.run, if me.sprint { 1.0 } else { 0.0 }, sim.ease(8.0, dt))
     w.creep = sim.mix(w.creep, if me.sneak { 1.0 } else { 0.0 }, sim.ease(9.0, dt))
     w.load = sim.mix(w.load, sim.smooth(0.35, 1.05, s.burden()), sim.ease(4.0, dt))
     w.wade = sim.mix(w.wade, if wet { 1.0 } else { 0.0 }, sim.ease(8.0, dt))
-    let gait = if flat || rolling { 0.0 } else { w.go }
+    let gait = if flat { 0.0 } else { w.go }
     let (run, creep, load, wade) = (w.run, w.creep, w.load, w.wade)
     // Turning on the spot takes small quick steps.
     let shuffle = if flat || rolling { 0.0 } else { sim.sat((spin.abs() - 1.5) / 4.0) * (1.0 - gait) }
@@ -128,11 +132,12 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         root = root.go(0.0, 0.62 + up, 0.0)
         root = if w.roll == 1 { root.pitch(round) } else if w.roll == 2 { root.pitch(0.0 - round) } else { root.roll(if w.roll == 3 { 0.0 - round } else { round }).pitch((t * sim.PI).sin() * 0.5) }
         root = root.go(0.0, -0.62, 0.0)
-        crouch = 0.12
+        // Tucked in by degrees, for the same reason.
+        crouch = sim.mix(crouch, 0.12, sim.smooth(0.0, 0.25, t) * (1.0 - sim.smooth(0.75, 1.0, t)))
     }
     let tuck = if rolling && w.roll != 2 { sim.smooth(0.42, 0.34, me.dodge) * sim.smooth(0.0, 0.1, me.dodge) } else { 0.0 }
     let swinging = s.swing != 0 && me.peck > 0.0 && !flat
-    let twist = if swinging { swing_pose(s).0 * 0.34 } else { 0.0 }
+    let twist = if swinging { swing_pose(s, me.peck).0 * 0.34 } else { 0.0 }
     let lunge = if me.peck > 0.0 && !swinging { sim.sat((me.peck - 0.5 + 0.22) / 0.22) } else { 0.0 }
     let jab = (lunge * sim.PI).sin()
 
