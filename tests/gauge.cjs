@@ -61,6 +61,11 @@ const { open } = require('./driver.cjs');
   await pg.evaluate(() => { window.real = navigator.getGamepads; navigator.getGamepads = () => [{ connected: true, axes: [0, 1, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }]; });
   odd = await play(1); is(!odd.length, 'a controller at work is no trouble', odd); await pg.evaluate(() => { navigator.getGamepads = () => [null]; });
   odd = await play(1); is(odd.length === 1 && odd[0].k === 'unplugged', 'a controller that drops out is written down', odd); await pg.mouse.down(); await pg.mouse.up(); await play(1); await clear();
+  const pal = await pg.evaluate(() => {
+    const was = dodo.g.shared, n = [40, 60, 900]; let i = 0; q.places = {}; q.friend = null; dodo.g.shared = () => ({}); dodo.post = { delay: () => n[i++ % 3], pace: 0.9, rough: { kind: 0 }, tick() {} };
+    play(4); q.save(); const a = q.doc.lines.at(-1).friend; dodo.post = { tick() {} }; play(4); q.save(); const b = q.doc.lines.at(-1).friend; dodo.g.shared = was; dodo.post = null; play(4); q.save(); return [a, b, q.doc.lines.at(-1).friend || null];
+  });
+  is(pal[0]?.news[0] === 60 && pal[0].news[2] === 900 && pal[0].slow === 100 && !pal[0].rough && pal[1]?.news[0] === null && !pal[2], 'a shared raid says how late the news was, an older one has none, and a raid alone says nothing', pal); await clear();
   // A game that hears the key but does not act on it.
   await pg.evaluate(() => { const f = dodo.g.floats.bind(dodo.g); dodo.g.floats = (n, w, k) => { const r = f(n, w, k); if (w === 12) { r.data[2] = r.data[3] = 0; r.data[4] = 1; } return r; }; });
   odd = await play(2); is(odd.length === 1 && odd[0].k === 'deaf', 'a direction held with no answer is written down', odd);
