@@ -169,8 +169,8 @@ pub fn Sim.fill_posts(mut s: Sim) {
     }
 }
 
-/// What an animal starts with: a gentle raid has weaker staff, a hard one tougher.
-pub fn Sim.full_hp(s: Sim, kind: u32) -> f32 { breed(kind).hp * (if s.level() == 0 { 0.8 } else if s.level() == 1 { 1.0 } else { 1.15 }) }
+/// What an animal starts with: a gentle raid has weaker staff, a hard one tougher. Bosses take half as much again for each extra dodo.
+pub fn Sim.full_hp(s: Sim, kind: u32) -> f32 { breed(kind).hp * (if is_boss(kind) { 1.0 + 0.5 * (s.crew() - 1).to_f32() } else { 1.0 }) * (if s.level() == 0 { 0.8 } else if s.level() == 1 { 1.0 } else { 1.15 }) }
 
 pub fn Sim.add_mob(mut s: Sim, kind: u32, x: f32, z: f32, hx: f32, hz: f32, hr: f32, post: u32) {
     let b = breed(kind)

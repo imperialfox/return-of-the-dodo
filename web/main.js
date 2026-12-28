@@ -72,7 +72,7 @@ class Host {
     this.post = room ? new Post(room, host, build) : new Wire(relay, host, build);
     this.input.linked = true;
     this.post.find?.();
-    if (this.post.invited) this.say(6);
+    if (this.post.invited && this.say(6)) this.post.open();
   }
 
   watch() {
@@ -91,7 +91,7 @@ class Host {
     return this.g.guard(() => this.g.x.dodo_read(this.g.h, what, b.ptr, d.length)) === 1;
   }
   take(what) { this.g.guard(() => this.g.x.dodo_write(this.g.h, what)); const t = this.g.bytes('out', 0); return decode.decode(t.data.slice(0, t.n)); }
-  say(n) { this.g.guard(() => this.g.x.dodo_say(this.g.h, n)); }
+  say(n) { return this.g.guard(() => this.g.x.dodo_say(this.g.h, n)) === 1; }
 
   async restore() {
     const set = await this.store.get('settings').catch(() => null);

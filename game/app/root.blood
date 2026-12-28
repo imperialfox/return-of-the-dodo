@@ -104,11 +104,12 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
 pub fn dodo_say(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
     let lines: [str; 6] = ["The save was damaged beyond reading. A new dodo it is.", "The last save was damaged. The one before it is fine.", "Copy loaded.", "That file is not a dodo, or not a whole one.", "This browser will not let the game save. Keep a copy from the Nest.", "In Safari, use Share, then Add to Home Screen, to play full screen."]
-    // Somebody followed an invitation.
-    if what == 6 { let back = a.screen; a.find_crew(back) }
+    // Somebody followed an invitation. Answers 0 if they are busy.
+    let ok: u32 = 1
+    if what == 6 { let back = a.screen; a.find_crew(back); if a.screen != .Crew { ok = 0 } }
     if what < 6 { let text: str = lines[what.to_u64()].clone(); a.toasts.push(Toast { text: move text, t: 0.0 }) }
     std.hot.box_put<App>(h, move a)
-    1
+    ok
 }
 
 /// A player as the host introduces them.

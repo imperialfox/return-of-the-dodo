@@ -217,8 +217,32 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64) {
         s.me.yaw = PI
         s.leave_remains()
     }
+    s.sit(0)
+    s.crowd()
     s.home = home
     s.sit(home)
+}
+
+/// More of everything for more dodos: each one after the first brings about a third more staff and one more find in half the places.
+priv fn Sim.crowd(mut s: Sim) {
+    let more = s.crew() - 1
+    for i in 0..s.mobs.len() {
+        let m = s.mobs[i]
+        let (kind, x, z, hx, hz, hr, post) = (m.kind, m.x, m.z, m.hx, m.hz, m.hr, m.post)
+        if is_boss(kind) { s.mobs[i].hp = s.full_hp(kind); continue }
+        for _k in 0..more {
+            if !s.rng.chance(0.35) { continue }
+            let q = p2(x + s.rng.range(-3.0, 3.0), z + s.rng.range(-3.0, 3.0))
+            if s.world.walkable(q.x, q.z) && !s.world.blocked(q.x, q.z, 0.6) && s.world.inside(q.x, q.z) == s.world.inside(x, z) { s.add_mob(kind, q.x, q.z, hx, hz, hr, post) }
+        }
+    }
+    for i in 0..s.world.spots.len() {
+        for _k in 0..more {
+            if !s.rng.chance(0.5) { continue }
+            let it = s.roll_loot(s.world.spots[i].tier)
+            for j in 0..s.caches[i].items.len() { if s.caches[i].items[j].id == 0 { s.caches[i].items[j] = it; break } }
+        }
+    }
 }
 
 /// Go back to being one dodo: the one on this screen.
