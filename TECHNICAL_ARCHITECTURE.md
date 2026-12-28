@@ -52,12 +52,20 @@ The rules handle up to four, and copies of the game can share one raid.
 - What a player does from a panel in a raid is an `Order` (`game/sim/order.blood`), given with `App.tell`. Alone it is carried out at once. In company it travels with that tick's intent.
 - A tick of one player's intent and orders is a `Turn`: three words and one more per order. Turns are all that is sent. Anything that comes from another copy is checked before use.
 - `Party` (`game/sim/party.blood`) keeps the copies in step. Its `truth` moves on once everybody's turns are in; the screen shows a guess carried on from there, so your own dodo never waits. News makes the guess again. After a second without news the raid waits, unless that player is known to have left.
-- The host side is six calls in `web/bridge.js`: `profile`, `setOut`, `news`, `heard`, `left` and `shared`. `shared().mark` must be the same number everywhere at the same tick.
+- The host side is eight calls in `web/bridge.js`: `profile`, `setOut`, `news`, `heard`, `left`, `back`, `release` and `shared`. `shared().mark` must be the same number everywhere at the same tick.
 - What your own dodo did is heard at once. Everything else is heard when it is certain, so a guess that was wrong makes no noise.
-- `web/post.js` carries it over the page's live room, which works only for people signed in and invited to that page. Without a room the game never mentions other players. Each player keeps one note there and rewrites it 20 times a second, with every turn the others have not confirmed, so a lost note costs nothing.
-- Two players for now. With three, one who drops out may have been heard further by one of the others than by the rest, and somebody has to settle where they stopped. A relay that puts messages in one order does.
+- Two ways to carry it, with the same face to `web/main.js`. Without either, the game never mentions other players.
+  - `web/post.js` uses the page's live room, for two people signed in and invited to a private page. Each player keeps one note there and rewrites it 20 times a second, with every turn the others have not confirmed, so a lost note costs nothing.
+  - `web/wire.js` uses the relay in `relay/`, for up to four, at the address in the page's `relay` meta tag (empty: not used). People meet by a link that ends in a code.
+- The relay (`relay/hall.js`, run by `relay/worker.js` on Cloudflare) knows nothing of the game. It puts every message in one order and keeps them until everybody has left. That order is what settles where somebody who dropped out stopped, and on which tick they are back.
+- Coming back, after a reload or a phone's nap, is a fresh copy told the whole raid from the start (`Party.hold`, `back`, `release`). Over the live room there is no coming back.
+- After six seconds of silence a player counts as gone. Their dodo stands there, staff ignore it, and it is no hope to a friend on the ground. Nobody waits for a player whose own trip is over.
+- The machines' clocks are kept level by slowing whoever is ahead (`web/pace.js`). Otherwise one of them would guess everything and the other nothing.
+- When news proves a guess wrong, dodos and animals are drawn going on as they were and glide to the right place (`App.slide`, `lean`, `unlean`). Only the picture moves; the rules never see it.
+- `web/rough.js` makes this machine's connection bad on purpose: late, losing messages, or cutting out. The switch is in the "Play together" panel on a private page.
+- More dodos meet more staff and find more (`Sim.crowd`), and bosses take half as much again for each extra one.
 - A dodo out of health in company goes down for 30 seconds, and a friend can help it up in 4. Alone nothing has changed.
-- A shared raid is saved as if played alone, so somebody who loses the page goes on with it by themselves. Coming back into it is still to do.
+- A shared raid is saved as if played alone, so if there is nothing to come back to, a player goes on with it by themselves.
 
 ## Known compromises
 - The save is a full JSON text of about 30 KB in a raid, written every 8 s. Fine now, worth revisiting if the world grows.

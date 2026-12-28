@@ -1,6 +1,9 @@
 // Carries a shared raid between players over the page's live room, where there is one.
 // Everyone keeps one small note on the wall and rewrites it many times a second. A note holds everything the others
 // have not confirmed yet, so one that goes missing costs nothing.
+import { Rough } from './rough.js';
+import { pace, settle } from './pace.js';
+
 const EVERY = 50, GONE = 6000, VERSION = 1;
 const SEATS = 2; // three or more need somebody to settle what a leaver did last; see TECHNICAL_ARCHITECTURE.md
 
@@ -13,6 +16,7 @@ const swell = async (s) => {
 };
 const pack = (words) => btoa(String.fromCharCode(...new Uint8Array(Uint32Array.from(words).buffer)));
 const unpack = (s) => new Uint32Array(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer);
+const count = (words) => { let n = 0; for (let i = 0; i < words.length; n++) i += 3 + (words[i] >>> 19); return n; };
 const stamp = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
 export class Post {
@@ -20,8 +24,8 @@ export class Post {
   constructor(room, host, build) {
     this.room = room; this.host = host; this.build = build;
     this.peers = new Map(); this.me = ''; this.state = 0; this.note = null; this.raid = null; this.queue = [];
-    this.last = 0;
-    room.onPeers(({ peers }) => this.look(peers), () => { this.state = 2; this.tell(); });
+    this.last = 0; this.rough = new Rough();
+    room.onPeers(({ peers }) => this.rough.pass(1, false, () => this.look(peers)), () => { this.state = 2; this.tell(); });
   }
 
   /** Come in and be seen. */
@@ -49,7 +53,7 @@ export class Post {
     if (this.raid || !this.note) return;
     const all = this.waiting(), me = all.findIndex((q) => q.id === this.me);
     const odd = [...this.peers.values()].some((q) => q.note?.p && q.note.b !== this.build);
-    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : me < 0 ? 4 : odd ? 3 : 1, me: me < 0 ? 9 : me, seats: all.map((q) => ({ name: String(q.n).slice(0, 40) })) });
+    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : me < 0 ? 5 : odd ? 3 : 1, me: me < 0 ? 9 : me, code: '', seats: all.map((q) => ({ name: String(q.n).slice(0, 40) })) });
   }
 
   look(peers) {
@@ -91,7 +95,7 @@ export class Post {
     this.raid = { id, home, who: go.who, from: 0, left: new Set() };
     this.queue = [];
     // What they had confirmed belongs to the raid before.
-    for (const q of this.peers.values()) q.wants = q.took = undefined;
+    for (const q of this.peers.values()) q.wants = q.took = q.ahead = undefined;
   }
 
   /** What is on the others' notes for this raid. */
@@ -106,6 +110,11 @@ export class Post {
       const q = this.peers.get(id), t = q?.note?.t;
       if (!t || t[0] !== r.id) return;
       if (t[2] && q.took !== t[2] + t[1]) { q.took = t[2] + t[1]; const w = unpack(t[2]), news = new Uint32Array(w.length + 1); news[0] = t[1]; news.set(w, 1); g.heard(seat, news); }
+      if (q.wants !== q.note.a && Array.isArray(q.note.a)) {
+        // How far this copy runs ahead of what it has heard, against the same for them: half the difference is the gap between the clocks.
+        const mine = r.from + this.queue.length, theirs = t[1] + (t[2] ? count(unpack(t[2])) : 0);
+        q.ahead = settle(q.ahead, ((mine - theirs) - (theirs - (Number(q.note.a[r.home]) || 0))) / 2);
+      }
       q.wants = q.note.a;
       // They went home, and everything they did before that is here.
       if (q.note.out !== undefined && (g.shared()?.next[seat] ?? 0) >= q.note.out) { r.left.add(seat); g.left(seat); }
@@ -130,7 +139,9 @@ export class Post {
       for (const [seat, id] of r.who.entries()) {
         if (seat === r.home || r.left.has(seat)) continue;
         const q = this.peers.get(id);
-        if (!q) { r.lost ??= now; if (now - r.lost > GONE) { r.left.add(seat); g.left(seat); } } else r.lost = null;
+        // Gone from the page, or here but silent, as a phone in a pocket is. Or they have already gone on without us.
+        if (!q) { r.lost ??= now; } else r.lost = null;
+        if (r.lost ? now - r.lost > GONE : now - q.at > GONE || q.note?.t?.[0] === r.id && q.note.x?.includes(r.home)) { r.left.add(seat); g.left(seat); }
       }
       this.how = how;
     } else if (r.out === undefined) { r.out = r.from + this.queue.length; r.bye = now; }
@@ -143,10 +154,24 @@ export class Post {
     const words = this.queue.flatMap((t) => Array.from(t));
     // The profile stays up until the others have it: they cannot begin without it.
     const begun = r.who.every((id, seat) => seat === r.home || r.left.has(seat) || Array.isArray(this.peers.get(id)?.wants));
-    this.note = { v: VERSION, b: this.build, n: this.note.n, j: this.note.j, t: [r.id, r.from, words.length ? pack(words) : ''], a: r.next, ...(begun ? {} : { p: this.pro, h: this.note.h, go: this.note.go }), ...(r.out === undefined ? {} : { out: r.out }) };
+    this.note = { v: VERSION, b: this.build, n: this.note.n, j: this.note.j, t: [r.id, r.from, words.length ? pack(words) : ''], a: r.next, x: [...r.left], c: Math.floor(now / 1000), ...(begun ? {} : { p: this.pro, h: this.note.h, go: this.note.go }), ...(r.out === undefined ? {} : { out: r.out }) };
     // Home again: stay long enough for the last of it to be heard.
     if (r.out !== undefined && (!this.queue.length && now - r.bye > 1000 || now - r.bye > GONE)) { this.raid = null; this.note = null; this.put(); if (this.again) { this.again = false; this.open(); } }
   }
 
-  put() { this.room.presence({ note: this.note }).catch(() => {}); }
+  /** How fast this copy should run, 1 being normal. */
+  get pace() {
+    const r = this.raid;
+    return r ? pace(Math.max(0, ...r.who.map((id, seat) => (seat === r.home || r.left.has(seat) ? 0 : this.peers.get(id)?.ahead ?? 0)))) : 1;
+  }
+
+  /** How old the latest news is, in milliseconds, from whoever is furthest behind. Null when not out together. */
+  delay() {
+    const r = this.raid, n = r && this.how?.next;
+    if (!n || r.out !== undefined) return null;
+    const others = n.filter((_, seat) => seat !== r.home && !r.left.has(seat));
+    return others.length ? Math.max(0, r.from + this.queue.length - Math.min(...others)) * 1000 / 60 : null;
+  }
+
+  put() { const note = this.note; this.rough.pass(0, !note?.t, () => this.room.presence({ note }).catch(() => {})); }
 }

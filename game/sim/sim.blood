@@ -10,7 +10,7 @@ pub fn Sim.new(seed: u64) -> Sim {
         focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0,
         tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, last_zone: -1, dirty: true, ticks: 0, god: false,
         pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, foe_pot: 0.0, scents: [],
-        seats: [], at: 0, home: 0, after: [], down: 0.0, lift: 0.0, lift_who: 0, host_level: 1, host_raids: 0,
+        seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, lift_who: 0, host_level: 1, host_raids: 0,
     }
     move s
 }
@@ -170,8 +170,8 @@ pub fn Sim.fill_posts(mut s: Sim) {
     }
 }
 
-/// What an animal starts with: a gentle raid has weaker staff, a hard one tougher.
-pub fn Sim.full_hp(s: Sim, kind: u32) -> f32 { breed(kind).hp * (if s.level() == 0 { 0.8 } else if s.level() == 1 { 1.0 } else { 1.15 }) }
+/// What an animal starts with: a gentle raid has weaker staff, a hard one tougher. Bosses take half as much again for each extra dodo.
+pub fn Sim.full_hp(s: Sim, kind: u32) -> f32 { breed(kind).hp * (if is_boss(kind) { 1.0 + 0.5 * (s.crew() - 1).to_f32() } else { 1.0 }) * (if s.level() == 0 { 0.8 } else if s.level() == 1 { 1.0 } else { 1.15 }) }
 
 pub fn Sim.add_mob(mut s: Sim, kind: u32, x: f32, z: f32, hx: f32, hz: f32, hr: f32, post: u32) {
     let b = breed(kind)

@@ -5,6 +5,7 @@ import { makeFont } from './font.js';
 import { Input, FLOATS, WORDS } from './input.js';
 import { Sound } from './audio.js';
 import { Post } from './post.js';
+import { Wire } from './wire.js';
 import { Gauge } from './gauge.js';
 import { Tape, Meter } from './tape.js';
 import { Store, download, pickFile } from './store.js';
@@ -65,10 +66,14 @@ class Host {
   /** Can other players be reached from this page? Only then does the game offer it. */
   async reach() {
     const room = await window.claude?.use?.('room').catch(() => null);
-    if (!room) return;
+    const relay = window.dodoRelay ?? document.querySelector('meta[name=relay]')?.content;
+    if (!room && !relay) return;
     const build = await this.g.build;
-    this.post = new Post(room, { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), show: (l) => this.give(3, JSON.stringify(l)), begin: (seed, home, crew) => this.g.setOut(seed, home, crew) }, build);
+    const host = { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), show: (l) => this.give(3, JSON.stringify(l)), begin: (...a) => this.g.setOut(...a) };
+    this.post = room ? new Post(room, host, build) : new Wire(relay, host, build);
     this.input.linked = true;
+    this.post.find?.();
+    if (this.post.invited && this.say(9)) this.post.open();
   }
 
   watch() {
@@ -87,7 +92,7 @@ class Host {
     return this.g.guard(() => this.g.x.dodo_read(this.g.h, what, b.ptr, d.length)) === 1;
   }
   take(what) { this.g.guard(() => this.g.x.dodo_write(this.g.h, what)); const t = this.g.bytes('out', 0); return decode.decode(t.data.slice(0, t.n)); }
-  say(n) { this.g.guard(() => this.g.x.dodo_say(this.g.h, n)); }
+  say(n) { return this.g.guard(() => this.g.x.dodo_say(this.g.h, n)) === 1; }
 
   async restore() {
     const set = await this.store.get('settings').catch(() => null);
@@ -114,6 +119,7 @@ class Host {
     if (asks & 128) this.post?.go();
     if (asks & 256) this.post?.close();
     if (asks & 512) { const ok = await this.tape?.wrong(JSON.parse(this.take(7))); this.say(ok ? 6 : 7); }
+    if (asks & 1024) navigator.clipboard?.writeText(this.post.link()).catch(() => {});
     if (asks & 32) { this.rung = this.stuck = this.before = this.fell = 0; this.times = []; this.settled = false; this.fast = this.quick > 7; }
   }
 
@@ -154,9 +160,10 @@ class Host {
     this.input.f.set([...this.meter.show, far ?? -1, document.hasFocus() ? 1 : 0], 56);
     if (this.tape?.can) this.input.w[8] |= 32;
     f.view.set(this.input.f); k.view.set(this.input.w);
-    g.guard(() => g.x.dodo_frame(g.h, dt, f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 11).data; this.state = Array.from(st.subarray(0, 11));
+    g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
+    const st = g.words('state', 2, 12).data; this.state = Array.from(st.subarray(0, 12));
     this.r.map = this.r.maps[st[9]] || this.r.maps[0];
+    if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
     if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }
     this.tell(() => this.tape.frame());

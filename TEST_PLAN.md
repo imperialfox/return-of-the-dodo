@@ -2,7 +2,7 @@
 
 | Suite | What it proves | Last run | Result |
 |---|---|---|---|
-| `blood test game/sim` | 119 rules and property tests, including 12 scripted raids, 8 random inventories, locked rooms, the test room, and up to four dodos in one raid whose copies must agree through slow post | 2026-12-28 | 119 pass |
+| `blood test game/sim` | 149 rules and property tests, including 12 scripted raids, 8 random inventories, locked rooms, the test room, and up to four dodos in one raid whose copies must agree through slow post | 2026-12-28 | 149 pass |
 | `tests/raid.cjs mouse` | Title to shop, bench, errands, hatch, a kill, looting, map, pause, extraction, home and a claimed errand, by real browser events | 2026-12-28 | 22 pass |
 | `tests/raid.cjs touch` | The same at 874 × 402 with multi-touch | 2026-12-28 | 22 pass |
 | `tests/raid.cjs pad` | The same with a simulated standard controller | 2026-12-28 | 22 pass |
@@ -30,6 +30,9 @@
 | `tests/foe.cjs` | A clerk who loses the dodo throws a tin after them, seen in the page | 2026-12-28 | pass |
 | `tests/together.cjs` | Two pages in one raid with 150 ms between them: they start side by side, your own dodo does not wait, panels do not stop the clock, both copies agree every second, and one leaving frees the other. The post is the script itself | 2026-12-28 | all pass |
 | `tests/highlands.cjs` mouse, touch, pad | The second place is chosen, shown on the map, crossed by its bridge, saved, taken up again and left by the goat track | 2026-12-28 | all pass |
+| `tests/smooth.cjs` | Two pages running by their own clocks, one started late, each darting about: how smoothly the friend is drawn, how level the clocks stay, and that the delay shown is sensible. `1`, `2` or `3` pretends a bad connection | 2026-12-28 | Pass. Before the fix of the same day a friend's speed changed by 360 m/s between two pictures; now under 9 |
+| `tests/hall.mjs` | The relay by itself: who may come in, one order for all, leaving, coming back, and nonsense turned away | 2026-12-28 | Pass |
+| `tests/party.cjs` | Four players, two with a mouse and two on phones, over the real relay running on this machine: they meet by a link, agree every second, one reloads and comes back, one loses the line, one falls asleep and comes back, one gives up. Needs `npm install` in `relay/` | 2026-12-28 | Pass. The relay has not run on Cloudflare yet |
 | `tests/lobby.cjs` | A mouse player and a phone player find each other, set out, agree every second while notes go missing, one gives up while the other plays on, they set out again, and a cut connection leaves each playing alone. The live room is a stand-in | 2026-12-28 | all pass |
 | `tests/spots.cjs <older commit>` | Before and after pictures: about 100 spots (both places, weather, the Nest, every screen on a desktop and a phone, each enemy) photographed in an older version and in this one. Fails when a spot changed that `--expect` did not name | 2026-12-28 | a version against itself: nothing differs; against the update that mended the floating shelves: finds them |
 | `tests/monkey.cjs mouse`, `touch`, `pad` | Random input, watching for traps, broken numbers and saves that will not load. Takes a seed and a number of rounds | 2026-12-28 | all pass |
