@@ -28,9 +28,10 @@ export class Input {
       this.held[k >> 5] |= 1 << (k & 31); this.hits[k >> 5] |= 1 << (k & 31);
     });
     on(window, 'keyup', (e) => { const k = KEYS[e.code]; if (k !== undefined) this.held[k >> 5] &= ~(1 << (k & 31)); if (e.key === 'Meta') this.held = [0, 0]; });
+    // A release that happened over another page or a system menu is never told, but the next move shows it.
     const point = (e) => { this.mx = e.clientX; this.my = e.clientY; };
-    on(window, 'mousemove', (e) => { point(e); if (e.movementX || e.movementY) this.moved = true; });
-    on(canvas, 'mousedown', (e) => { this.thumbs = false; wake(); point(e); e.preventDefault(); const b = [1, 4, 2][e.button] || 0; this.mouse |= b; this.clicks |= b; this.moved = true; });
+    on(window, 'mousemove', (e) => { point(e); if (!e.buttons) this.mouse = 0; if (e.movementX || e.movementY) this.moved = true; });
+    on(canvas, 'mousedown', (e) => { this.thumbs = false; wake(); point(e); e.preventDefault(); this.listen(field); const b = [1, 4, 2][e.button] || 0; this.mouse |= b; this.clicks |= b; this.moved = true; });
     on(window, 'mouseup', (e) => { point(e); this.mouse &= ~([1, 4, 2][e.button] || 0); wake(); });
     on(canvas, 'contextmenu', (e) => e.preventDefault());
     on(canvas, 'wheel', (e) => { e.preventDefault(); this.wheel += Math.sign(e.deltaY); this.roll += e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1); }, { passive: false });
@@ -50,6 +51,9 @@ export class Input {
     if (field) on(field, 'touchstart', () => { this.thumbs = true; wake(); }, { passive: true });
     on(window, 'blur', () => this.release());
   }
+
+  /** Inside another page the keys go to whichever page was clicked last, and a click we have claimed does not count as one. So ask for them. */
+  listen(field) { if (!document.hasFocus()) { window.focus(); if (document.activeElement === field) field?.focus({ preventScroll: true }); } }
 
   /** Let go of everything, so nothing sticks when the window loses focus. */
   release() { this.held = [0, 0]; this.mouse = 0; for (const t of this.touches.values()) t.done = true; }
