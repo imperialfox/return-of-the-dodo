@@ -747,3 +747,24 @@ test "nothing at home can be dropped from a trip" {
     let had = s.pro.stash[1]
     assert had.id != 0 && !s.obey(order(.Drop, .Stash, 1)) && s.pro.stash[1] == had
 }
+
+test "a dodo out of breath walks for a moment, and does not shake between a run and a walk" {
+    let s = Sim.new(5)
+    let w = idle_intent()
+    w.sprint = true
+    let changes: u32 = 0
+    let ran: u32 = 0
+    for t in 0u32..3600 {
+        let was = s.me.sprint
+        w.mx = if t / 60 % 2 == 0 { 1.0 } else { -1.0 }
+        w.ax = s.me.x + w.mx * 5.0
+        w.az = s.me.z
+        s.tick(w)
+        if s.me.sprint != was { changes += 1 }
+        if s.me.sprint { ran += 1 }
+    }
+    // It was 2,725 in this minute. About one run and one rest every three seconds is what it should be.
+    assert changes < 60
+    // Resting costs no running: the breath that comes back is the same.
+    assert ran > 2000
+}
