@@ -49,6 +49,26 @@ Three things you can make at the workbench make room. Lay one in the stash and e
 | Key hooks | Keys | A plank with nails in it. Each nail is marked "Not yours". | 150 | Any workbench: 3 Brass, Rope |
 <!-- end -->
 
+## The looking-glass
+<!-- also: clothes clothing outfit outfits costume wardrobe dress dress up skin skins cosmetic cosmetics mirror look looks appearance change hat shirt coat jersey -->
+
+In the corner by the stove. Clothes change nothing but your looks: they weigh nothing, stop nothing, and are never lost, whatever happens to the rest of you. Try on anything for as long as you like. What is yours goes on when you choose it.
+
+Some are bought and some are earned with a proof of life. A helmet goes on in place of the hat, and a vest goes over the rest; "With your armour" shows how that looks. Your scarf stays as it is, so that friends know you. They see what you wear.
+
+<!-- table: clothes -->
+| Outfit | About it | How to get it |
+|---|---|---|
+| Your own feathers | Waterproof, warm and out of print. | Yours already |
+| Deckhand's jersey | Knitted for a sailor with no neck. It fits. | 220 rupees |
+| Sunday shirt | Hibiscus on the shirt, straw on the head, nothing in the diary. | 380 rupees |
+| Cyclone oilskin | The cyclone will still find you. It will find you dry. | 560 rupees |
+| Naturalist's tweed | For studying Dutchmen in their habitat, from downwind. | 900 rupees |
+| White tie | Ten times expected at the funeral. Ten times home instead. | The proof "Habitual offender": Come home ten times. |
+| Flight suit | It was under the seat all along. The hen found it. | The proof "Not the last": Bring the hen home. |
+| Governor's coat | Whoever retires the Factor ought to look the part. | The proof "Above your station": Retire the Factor. |
+<!-- end -->
+
 ## The trader
 <!-- also: shop buy sell merchant vendor store tortoise cylindraspis prices best price demand short of pays more when to sell -->
 

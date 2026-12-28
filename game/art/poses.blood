@@ -83,7 +83,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     let step = (ph / sim.PI).floor().to_i32()
     let vary = 0.80 + 0.40 * sim.hash2(step, seat.to_i32(), 41)
     let skip: f32 = if sim.hash2(step, seat.to_i32(), 43) < 0.08 { stroll } else { 0.0 }
-    let armed = sim.is_gun(s.held().id) && !flat
+    let armed = sim.is_gun(s.held().id) && !flat && !(c.posing && c.bare && seat == c.seat && s.phase == .Base)
     let busy = me.ads > 0.1 || me.reload > 0.0 || me.heal > 0.0 || me.peck > 0.0 || me.dodge > 0.0 || c.recoil > 0.0 || s.toss > 0.0 || flat
 
     // ── what trails behind ──
@@ -149,9 +149,14 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     let land = (ph * 2.0).cos() * (0.022 + load * 0.022) * foot
     let fluff = breath + shake * 0.07
     let puff = body.grow(1.0 + fluff + land, 1.0 + breath * 1.5 + shake * 0.04 - land * 1.3 - c.squash * 0.1, 1.0 + fluff + land)
-    c.draw(M_DODO_BODY, puff, k, true)
+    // Clothes stand in for the feathers they cover. Before the glass whatever is being tried on goes over the rest, and armour comes off.
+    let mine = c.posing && seat == c.seat && s.phase == .Base
+    let dress = if mine { c.trying } else { s.pro.dressed() }
+    let own = dress == sim.O_NONE
+    let worn = s.pro.worn.clone()
+    if mine && c.bare { for i in 2..5u64 { worn[i] = sim.EMPTY } }
+    c.draw(if own { M_DODO_BODY } else { outfit_part(dress, 0) }, puff, k, true)
 
-    let worn = s.pro.worn
     if worn[2].id != 0 { c.draw(M_VEST + worn[2].id - sim.V_CANE, puff, k, true) }
     if worn[4].id != 0 { c.draw(M_PACK + worn[4].id - sim.P_SATCH, puff, k, true) }
     // The tail comes out under a pack, and over nothing.
@@ -170,7 +175,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         let kick = if flat { (c.time * 14.0 + q).sin() * 0.3 * (if s.down > 0.0 { 0.35 } else { 1.0 - sim.sat(me.swap) }) } else { 0.0 }
         let hip = root.go(q * (0.15 + load * 0.025), 0.40 + lift - crouch * 0.6 + bob * 0.4, -0.02)
         let leg = hip.pitch(0.0 - swing * reach * gait * fwd - idle + kick + air * (run * 0.55 * gait - wade * 0.45)).roll(swing * 0.4 * gait * side)
-        c.draw(M_DODO_LEG, leg, k, true)
+        c.draw(if own { M_DODO_LEG } else { outfit_part(dress, 2) }, leg, k, true)
         // Wings: the right holds the grip, the left steadies the barrel.
         let raise: f32 = if !armed { 0.15 + gait * 0.25 + (ph * 2.0).sin() * 0.12 * gait } else if q < 0.0 { 1.12 } else { 1.28 }
         if flat { raise = 0.2 }
@@ -182,7 +187,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         let out = if rolling { if w.roll == 2 { 1.7 } else { 0.15 } } else { 0.20 + shake * 0.5 + (if armed && q < 0.0 { 0.0 } else { gait * 0.10 + sim.maxf(0.0 - push, 0.0) * 1.6 + run * (0.42 + (ph * 2.0).sin() * 0.14) + wade * 0.45 * foot + skip * ph.sin().abs() * 0.9 + back * (0.30 + (ph * 2.0).sin() * 0.12) + shuffle * 0.35 }) }
         // Holding a gun, the shoulders come round to it before the body does.
         let wing = body.yaw(if armed || swinging { sim.clampf(gap, -1.2, 1.2) } else { 0.0 }).go(q * 0.34, 0.15, 0.1).roll(q * out).pitch(0.0 - raise).yaw(if !armed { 0.0 } else if q < 0.0 { 0.12 } else { -0.62 })
-        c.draw(M_DODO_WING, wing.size(1.08), k, true)
+        c.draw(if own { M_DODO_WING } else { outfit_part(dress, 1) }, wing.size(1.08), k, true)
     }
 
     // Head: steadier than the body, as with any bird. It turns first, and goes forward in steps.
@@ -195,7 +200,8 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     let head = neck.roll(0.0 - sway * 0.85 - (if flat { 0.0 } else { w.list.0 * 0.7 }) + me.ads * 0.12).yaw(look + shiver * 0.3).pitch(-0.05 - gait * 0.08 * fwd - lean * 0.7 - run * 0.14 - creep * 0.06 + load * 0.05 + tuck * 0.6 + jab * 0.75 + gulp + (if flat { -0.5 } else { 0.0 })).size(1.13)
     c.draw(M_DODO_HEAD, head, k, true)
     if worn[3].id != 0 { c.draw(M_HELM + worn[3].id - sim.H_POT, head.go(0.0, 0.06, -0.035).pitch(-0.17), k, true) }
-    else { c.draw(M_DODO_CREST, head.go(0.0, 0.49, 0.0).pitch(w.crest.0 + shake * 0.6).roll(shiver * 0.2), k, true) }
+    else if !own { c.draw(outfit_part(dress, 3), head.go(0.0, 0.0, 0.0), k, true) }
+    if worn[3].id == 0 && crest_shows(dress) { c.draw(M_DODO_CREST, head.go(0.0, 0.49, 0.0).pitch(w.crest.0 + shake * 0.6).roll(shiver * 0.2), k, true) }
 
     // Eyes: half shut by habit, narrow down the sights, wide when hurt, shut for good when it is over.
     let beat = (c.time + seat.to_f32() * 1.3) % 3.7
@@ -229,7 +235,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         }
     }
 
-    c.wield(s, root.yaw(gap), body, worn[4].id > sim.P_SATCH, k)
+    if !(mine && c.bare) { c.wield(s, root.yaw(gap), body, worn[4].id > sim.P_SATCH, k) }
     if armed && me.heal <= 0.0 && !swinging {
         let gun = s.held()
         let fill = if me.reload > 0.0 { sim.smooth(0.0, 0.25, me.reload) } else { 0.0 }
@@ -459,6 +465,7 @@ pub fn Scene.residents(mut c: Scene, s: sim.Sim) {
         let nod = (t * slow + i.to_f32()).sin()
         c.draw(id, M.at(x, 0.0, z).yaw(yaw).roll(nod * 0.02).pitch(nod * 0.02).grow(1.0, 1.0 + nod * 0.012, 1.0), PLAIN, true)
     }
+    c.draw(M_GLASS, M.at(sim.GLASS.0, 0.0, sim.GLASS.1).yaw(sim.PI * 0.5), PLAIN, true)
     // What has been done to the ship so far, drawn over the wreck that `sim.nest` put there.
     let at = M.at(6.2, 0.0, 3.7)
     // In a friend's Nest it is their ship.

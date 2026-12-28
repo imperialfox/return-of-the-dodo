@@ -75,6 +75,7 @@ pub const M_MELEE: u32 = 176
 pub const M_SHIP_ARCH: u32 = 188
 pub const M_SHIP_BOB: u32 = 189
 pub const M_FAMILY: u32 = 190
+/// Clothes and the looking-glass have numbers above the maps', from 600: see clothes.blood.
 /// World pieces: ground, sea, then three parts per building. The hideout's start 50 later.
 pub const M_WORLD: u32 = 200
 
@@ -174,6 +175,8 @@ pub fn model(id: u32) -> Mesh {
     else if id == M_FLAG { p.signal_flag() }
     else if id == M_ROCKET { p.rocket() }
     else if id >= M_MELEE && id < M_MELEE + 5 { p.melee(id - M_MELEE + sim.C_MACHETE) }
+    else if id >= M_CLOTHES && id < M_CLOTHES_END { p.outfit((id - M_CLOTHES) / 4, (id - M_CLOTHES) % 4) }
+    else if id == M_GLASS { p.looking_glass() }
     else if id == M_CHIEF { p.chief_sash() }
     else if id == M_DODO_TAIL { p.dodo_tail() }
     else if id == M_DODO_CREST { p.dodo_crest() }
@@ -216,4 +219,4 @@ pub fn world_mesh(w: sim.World, piece: u32) -> Mesh {
 }
 
 /// People and animals, which catch a thin line of light along their far side so they stand off the ground.
-pub fn living(id: u32) -> bool { id >= M_DODO_BODY && id < M_DOOR || id == M_CHIEF || id >= M_DODO_TAIL && id < M_GOODS || id >= M_HEN && id < M_FLAG }
+pub fn living(id: u32) -> bool { id >= M_DODO_BODY && id < M_DOOR || id == M_CHIEF || id >= M_DODO_TAIL && id < M_GOODS || id >= M_HEN && id < M_FLAG || id >= M_CLOTHES && id < M_CLOTHES_END }

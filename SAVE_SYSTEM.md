@@ -22,5 +22,7 @@ Version 8, the same day, gave the dodo a sixth place to wear things, for a melee
 
 Version 12, the same day, added the second launch's two errands and an item, the Pendulum, and no field. The last errand counts to two: one for the gearbox, two for the launch. Version 11 is Lost property: `aside` and `lent` in the profile (`before_loan`). `tests/data/save_v10_*` are from the build before it.
 
+Version 14, the same day, added clothes: one number, `clothes` in the profile (`before_clothes`). Its lowest eight bits say which outfit is on, and the bits above them which were bought; earned ones are read from the proofs. The places in `OUTFITS` (`game/sim/clothes.blood`) are fixed; new ones go at the end. The step looks for the field and not at the version, because 13 was given to another branch. `tests/data/save_v12_*` are from the build before it.
+
 ## Limits
 The checksum catches damage and casual edits, not a determined cheat. Browsers may clear storage for sites that are not visited; Safari does so after a while. If saving fails, the player is told once.

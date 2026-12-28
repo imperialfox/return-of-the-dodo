@@ -8,7 +8,7 @@ pub fn dodo_new(lo: u32, hi: u32) -> u64 { std.hot.box_new<App>(App.new((hi.to_u
 @export("dodo_mesh")
 pub fn dodo_mesh(h: u64, id: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    if id < art.M_WORLD { a.mesh = art.model(id) } else {
+    if id < art.M_WORLD || id >= art.M_CLOTHES { a.mesh = art.model(id) } else {
         let w = a.sheet_of((id - art.M_WORLD) / 50)
         a.mesh = art.world_mesh(w, (id - art.M_WORLD) % 50)
         a.atlas.push(move w)
@@ -324,7 +324,7 @@ priv fn App.pointer(a: App) -> u32 {
 }
 
 priv fn screen_no(s: Screen) -> u32 {
-    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19, .Ship => 20, .Story => 21, .Proofs => 22, .Sight => 24, .About => 25 }
+    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19, .Ship => 20, .Story => 21, .Proofs => 22, .Sight => 24, .About => 25, .Glass => 28 }
 }
 
 @export("dodo_bytes")

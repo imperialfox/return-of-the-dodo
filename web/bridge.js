@@ -131,6 +131,8 @@ export async function furnish(game, r, note = async () => {}) {
   for (let i = 200; i < 240; i++) ids.push(i);
   for (let i = 300; i < 305; i++) ids.push(i); // the test room
   for (let i = 350; i < 376; i++) ids.push(i); // the highlands
+  for (let i = 604; i < 632; i++) ids.push(i); // clothes, four parts to an outfit
+  ids.push(640); // the looking-glass
   const total = ids.length + 5;
   let done = 0;
   for (const id of ids) {

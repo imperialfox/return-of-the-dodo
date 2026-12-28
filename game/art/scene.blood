@@ -71,6 +71,10 @@ pub struct Scene {
     pub ship: i32
     /// Tails and scarves, by seat.
     pub sways: Vec<Sway>
+    /// In front of the looking-glass: how far the picture has closed in, 0 to 1, whether it is to, what is being tried on, and whether armour is off for it.
+    pub mirror: f32, pub posing: bool, pub trying: u32, pub bare: bool
+    /// How far it has turned round before the glass.
+    pub twirl: f32
     /// The loose ends of their scarves, two to a seat, `BEADS` points to an end.
     pub cloth: Vec<Bead>
     pub roofs: Vec<f32>
@@ -98,7 +102,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, calm: false,
+        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, calm: false,
         rng: sim.Rng.new(77), bits: [], flashes: [],
         inst: [], runs: [], dust: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -156,6 +160,8 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     if w.map == 1 {
         // Hanging lanterns keep the cellar honest.
         for q in [sim.p2(-5.0, -2.5), sim.p2(1.0, -3.0), sim.p2(6.0, -0.4), sim.p2(-5.5, 3.4)] { c.lamps.push(Lamp { x: q.x, y: 2.5, z: q.z, r: 1.0, g: 0.68, b: 0.34, reach: 7.5, life: 0.0 }) }
+        // The little lamp on the looking-glass, paler than the lanterns, so that colours look like themselves.
+        c.lamps.push(Lamp { x: sim.GLASS.0 + 0.55, y: 1.5, z: sim.GLASS.1 + 0.6, r: 0.36, g: 0.36, b: 0.36, reach: 4.5, life: 0.0 })
         // Daylight, through the hole the ship made.
         c.lamps.push(Lamp { x: 6.3, y: 3.2, z: 3.9, r: 0.86, g: 0.95, b: 1.0, reach: 8.0, life: 0.0 })
     }
@@ -240,6 +246,9 @@ pub fn screen_way(turn: f32, x: f32, z: f32) -> (f32, f32) { (x * turn.cos() - z
 
 /// How far back the camera sits: tuned so about 13 m of ground fits top to bottom, more on narrow screens.
 pub fn Scene.back(c: Scene) -> f32 { (21.0 * sim.maxf(1.0, 1.35 / c.aspect)) * c.zoom * c.wide }
+
+/// How many units of a screen `h` tall a metre takes up, in the middle of the picture.
+pub fn Scene.metre(c: Scene, h: f32) -> f32 { h * 0.5 * LENS / c.back() }
 
 /// Follow the player, leaning towards where they aim. `lx, lz` is the lean on the screen, right and down, length at most 1.
 pub fn Scene.follow(mut c: Scene, px: f32, py: f32, pz: f32, lx: f32, lz: f32, ads: f32, dt: f32) {
@@ -438,6 +447,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     if c.snap { c.face_from = s.me.yaw; c.face_to = s.me.yaw }
     c.late = (1.0 - sim.sat(alpha)) * sim.TICK
     c.face = sim.wrap_pi(c.face_from + sim.wrap_pi(c.face_to - c.face_from) * alpha)
+    c.pose(dt)
     c.follow(px, py, pz, lx, lz, s.me.ads, dt)
     c.lens(s, px, py, pz)
     c.gaps(s, alpha, px, pz)
@@ -498,6 +508,17 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     if s.phase == .Base { c.callers(mut s, dt) }
     c.effects(s, px, py, pz, alpha, dt)
     c.shine(px, pz, !s.world.outdoors(), if !s.world.outdoors() { 1.0 } else if s.hour == 2 { 0.9 } else { 0.25 + s.storm() * 0.7 })
+}
+
+/// Before the looking-glass the camera comes down to a dodo's height, and the dodo turns round slowly to be seen from all sides.
+priv fn Scene.pose(mut c: Scene, dt: f32) {
+    c.mirror = if c.snap && !c.posing { 0.0 } else { sim.mix(c.mirror, if c.posing { 1.0 } else { 0.0 }, sim.ease(5.0, dt)) }
+    if !c.posing && c.mirror < 0.003 { c.mirror = 0.0; c.twirl = 0.0 }
+    c.pitch = sim.mix(PITCH, 0.56, c.mirror)
+    if !c.posing { return }
+    c.twirl += dt * 0.55
+    // It starts by looking the player in the eye.
+    c.face = sim.wrap_pi(c.turn + 0.35 + c.twirl)
 }
 
 /// Rough test against the patch of ground on screen.
