@@ -1,0 +1,128 @@
+/// The catalogue: every model has a number, and the renderer asks for them by it.
+namespace art
+
+pub const PROPS: [sim.PropKind; 47] = [
+    .Palm, .Tree, .Ebony, .Filao, .Bush, .Fern, .Rock, .Basalt, .Cane, .Crate, .CrateStack, .Barrel, .Sandbag, .Fence,
+    .CartWreck, .Boat, .Lamp, .Sign, .Table, .Bed, .Shelf, .Crusher, .Vat, .Chimney, .Locker, .Strongbox, .Drawer,
+    .Workbench, .Chest, .Bell, .Jetty, .Pirogue, .Culvert, .Rug, .Stove, .Traveller, .Stump, .Barrier, .Tent, .Flag,
+    .NestBed, .Cart, .Counter, .Board, .Hatch, .Cabinet, .Remains,
+]
+
+pub const M_GRASS: u32 = 47
+pub const M_BLOOM: u32 = 48
+pub const M_REED: u32 = 49
+pub const M_DODO_BODY: u32 = 50
+pub const M_DODO_HEAD: u32 = 51
+pub const M_DODO_WING: u32 = 52
+pub const M_DODO_LEG: u32 = 53
+/// Three vests, two helmets, three packs and five guns follow in order.
+pub const M_VEST: u32 = 54
+pub const M_HELM: u32 = 57
+pub const M_PACK: u32 = 59
+pub const M_GUN: u32 = 62
+pub const M_RAT_BODY: u32 = 67
+pub const M_RAT_HEAD: u32 = 68
+pub const M_HAT: u32 = 69
+pub const M_ARM: u32 = 72
+pub const M_RAT_LEG: u32 = 73
+pub const M_MONKEY_BODY: u32 = 74
+pub const M_MONKEY_HEAD: u32 = 75
+pub const M_MONKEY_LIMB: u32 = 76
+pub const M_BOAR_BODY: u32 = 77
+pub const M_BOAR_HEAD: u32 = 78
+pub const M_BOAR_LEG: u32 = 79
+pub const M_TORTOISE: u32 = 80
+pub const M_RAIL: u32 = 81
+pub const M_SOLITAIRE: u32 = 82
+pub const M_SACK: u32 = 83
+/// One per item id.
+pub const M_GOODS: u32 = 100
+pub const M_MODELS: u32 = 136
+/// World pieces: ground, sea, then three parts per building. The hideout's start 50 later.
+pub const M_WORLD: u32 = 200
+
+pub fn prop_id(kind: sim.PropKind) -> u32 {
+    for i in 0..47u64 { if PROPS[i] == kind { return i.to_u32() } }
+    0
+}
+
+/// Build one of the fixed models. Numbers with nothing behind them give an empty mesh.
+pub fn model(id: u32) -> Mesh {
+    let p = pen()
+    if id < 47 { p.prop(PROPS[id.to_u64()]) }
+    else if id == M_GRASS {
+        p.wind = 1.0
+        p.rough = 0.8
+        for i in 0..11u32 {
+            let a = i.to_f32() * 2.4
+            let q = 0.03 + i.to_f32() * 0.022
+            p.m = M.at(a.cos() * q, -0.03, a.sin() * q).yaw(a + 1.0).pitch(0.22)
+            // White-ish: instances carry the meadow's colour.
+            p.ink(if i % 4 == 0 { 0xfff3c0 } else if i % 3 == 0 { 0xd8e8c0 } else { 0xeaf2d8 })
+            p.tint = 1.0
+            p.blade(0.045, 0.3 + (i % 3).to_f32() * 0.07, 0.55, 3)
+        }
+    } else if id == M_BLOOM {
+        p.wind = 1.0
+        for i in 0..5u32 {
+            let a = i.to_f32() * 2.4
+            p.m = M.at(a.cos() * 0.16, 0.0, a.sin() * 0.16)
+            let h = 0.2 + (i % 3).to_f32() * 0.07
+            p.ink(0x5f8f3c)
+            p.tint = 0.0
+            p.blade(0.02, h, 0.1, 2)
+            p.m = p.m.go(0.0, h * 0.97, 0.0)
+            p.ink(0xffffff)
+            p.tint = 1.0
+            p.ball(0.045, 0.02, 0.045, 6, 0.3)
+            p.tint = 0.0
+            p.ink(0xffd24a)
+            p.m = p.m.go(0.0, 0.015, 0.0)
+            p.ball(0.018, 0.014, 0.018, 5, 0.0)
+        }
+    } else if id == M_REED {
+        p.wind = 0.8
+        for i in 0..7u32 { p.m = ID.yaw(i.to_f32() * 2.4).pitch(0.2); p.ink(if i % 2 == 0 { 0xb7a95e } else { 0x8a9a4c }); p.blade(0.05, 0.8 - (i % 3).to_f32() * 0.14, 0.4, 4) }
+    }
+    else if id == M_DODO_BODY { p.dodo_body() }
+    else if id == M_DODO_HEAD { p.dodo_head() }
+    else if id == M_DODO_WING { p.dodo_wing() }
+    else if id == M_DODO_LEG { p.dodo_leg() }
+    else if id >= M_VEST && id < M_HELM { p.vest(id - M_VEST) }
+    else if id >= M_HELM && id < M_PACK { p.helmet(id - M_HELM) }
+    else if id >= M_PACK && id < M_GUN { p.pack(id - M_PACK) }
+    else if id >= M_GUN && id < M_RAT_BODY { p.gun(id - M_GUN + 1) }
+    else if id == M_RAT_BODY { p.rat_body(1.0) }
+    else if id == M_RAT_HEAD { p.rat_head() }
+    else if id >= M_HAT && id < M_ARM { p.hat(id - M_HAT) }
+    else if id == M_ARM { p.arm(0xdb9a8c) }
+    else if id == M_RAT_LEG { p.rat_leg() }
+    else if id == M_MONKEY_BODY { p.monkey_body() }
+    else if id == M_MONKEY_HEAD { p.monkey_head() }
+    else if id == M_MONKEY_LIMB { p.monkey_limb() }
+    else if id == M_BOAR_BODY { p.boar_body() }
+    else if id == M_BOAR_HEAD { p.boar_head() }
+    else if id == M_BOAR_LEG { p.boar_leg() }
+    else if id == M_TORTOISE { p.tortoise() }
+    else if id == M_RAIL { p.rail() }
+    else if id == M_SOLITAIRE { p.solitaire() }
+    else if id == M_SACK {
+        p.paint(0xb89a66, 0.97)
+        p.m = M.at(0.0, 0.14, 0.0)
+        p.ball(0.26, 0.17, 0.22, 12, 0.35)
+        p.paint(0x7a5438, 0.9)
+        p.m = M.at(0.0, 0.29, 0.0)
+        p.ball(0.08, 0.05, 0.08, 8, 0.3)
+    }
+    else if id >= M_GOODS && id < M_MODELS { p.goods(id - M_GOODS) }
+    move p.mesh
+}
+
+/// Build a piece of a map: 0 ground, 1 sea, then building parts.
+pub fn world_mesh(w: sim.World, piece: u32) -> Mesh {
+    if piece == 0 { return ground(w) }
+    if piece == 1 { return sea(w) }
+    let i = ((piece - 2) / 3).to_u64()
+    if i >= w.buildings.len() { return Mesh { v: [], i: [] } }
+    building(w, i, (piece - 2) % 3)
+}

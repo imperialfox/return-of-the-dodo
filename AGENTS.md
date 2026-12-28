@@ -1,0 +1,34 @@
+# Working on this repository
+
+## Rules that do not bend
+- All game logic is Blood. JavaScript in `web/` only touches browser APIs: WebGL, WebAudio, input events, storage, files. If a change needs a rule, a number or a decision, it goes in `game/`.
+- `game/sim` knows nothing about pictures, sound, input devices or the browser. `game/art` reads the simulation and never changes it. `game/app` joins them.
+- Nothing is "done" because its code exists. Run it, then update the status in `DESIGN_COVERAGE_MATRIX.md` and `BUG_TRACKER.md` with what was seen.
+- Original assets only. Nothing from Escape from Duckov or any other game: no models, names, maps, sounds or text.
+- Saves already in players' browsers must keep loading. See `SAVE_SYSTEM.md` before changing anything stored.
+
+## Toolchain
+- Blood **0.0.25**, linux-x86_64 release archive, SHA-256 checked. Reference source: `anomalyco/blood` at commit `f3debcfbd7e3a89b7097d254384a85dd083634ef`.
+- Unpack so that `blood` and `std-store` stay together. The build script looks for `blood` on the path, then in `~/.local/blood`.
+- `clang` and `wasm-ld` 18 for the web target. Node 22 and Playwright for browser tests.
+
+## Commands
+| Task | Command |
+|---|---|
+| Type check | `blood check` |
+| Simulation tests | `blood test game/sim` |
+| Build the page | `scripts/build.sh` |
+| Serve | `node scripts/serve.mjs 8099` |
+| Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
+| Saves in a browser | `node tests/saves.cjs` |
+| Logic speed | `node tests/speed.cjs` |
+
+## Blood habits that save time
+- No `use` imports: write `sim.PropKind` in full. Mutability goes before the name: `mut x: T`.
+- A closure that captures cannot be stored. Write the expression out, or a `priv fn`.
+- `Vec.remove` can fail; use `retain`. Take random numbers into a `let` before a call that also borrows the generator.
+- `priv fn` is private to its file, not its namespace.
+- A trap is reported by function and expression number; `web/bridge.js` prints both.
+
+## House style
+Plain words in names, comments and on screen. Dry humour in the game's own text; never in errors about saves. No exclamation marks unless something has seen you.

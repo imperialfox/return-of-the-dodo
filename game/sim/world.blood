@@ -1,0 +1,787 @@
+/// Fixed geography: the ground, everything solid on it, and the spatial queries rules ask of it.
+/// Layout never changes between raids; only loot and patrols do.
+namespace sim
+
+pub const HALF: f32 = 64.0
+priv const CELL: f32 = 4.0
+priv const CELLS: u64 = 32
+
+/// Things lower than this can be seen and shot over by anyone hugging them.
+pub const LOW: f32 = 1.2
+
+@derive(Copy)
+pub struct Solid {
+    pub x: f32
+    pub z: f32
+    /// Half extents of a box; a circle has `hx == 0` and uses `r`.
+    pub hx: f32
+    pub hz: f32
+    pub r: f32
+    pub h: f32
+}
+
+@derive(Copy, Eq)
+pub enum PropKind {
+    Palm, Tree, Ebony, Filao, Bush, Fern, Rock, Basalt, Cane, Crate, CrateStack, Barrel, Sandbag, Fence,
+    CartWreck, Boat, Lamp, Sign, Table, Bed, Shelf, Crusher, Vat, Chimney, Locker, Strongbox, Drawer,
+    Workbench, Chest, Bell, Jetty, Pirogue, Culvert, Rug, Stove, Traveller, Stump, Barrier, Tent, Flag,
+    NestBed, Cart, Counter, Board, Hatch, Cabinet, Remains,
+}
+
+@derive(Copy)
+pub struct Prop {
+    pub kind: PropKind
+    pub x: f32
+    pub z: f32
+    pub yaw: f32
+    pub s: f32
+    /// Per-prop variation in `[0, 1)`.
+    pub v: f32
+}
+
+/// A run of wall. `kind`: 0 full height, 1 window (low sill, open above), 2 doorway (open below a lintel).
+@derive(Copy)
+pub struct Span {
+    pub x0: f32
+    pub z0: f32
+    pub x1: f32
+    pub z1: f32
+    pub kind: u32
+}
+
+/// `style`: 0 plank shack, 1 mill stone, 2 Company warehouse, 3 plaster house, 4 cellar.
+pub struct Building {
+    pub x0: f32
+    pub z0: f32
+    pub x1: f32
+    pub z1: f32
+    pub h: f32
+    pub style: u32
+    pub spans: Vec<Span>
+}
+
+@derive(Copy)
+pub struct Road { pub ax: f32, pub az: f32, pub bx: f32, pub bz: f32, pub w: f32 }
+
+@derive(Copy)
+pub struct Rect { pub x0: f32, pub z0: f32, pub x1: f32, pub z1: f32 }
+
+pub fn Rect.has(r: Rect, x: f32, z: f32) -> bool { x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 }
+
+pub struct Zone { pub name: str, pub area: Rect }
+
+/// Where a container stands. `kind`: 0 crate, 1 locker, 2 drawer, 3 strongbox, 4 cabinet.
+@derive(Copy)
+pub struct Spot { pub kind: u32, pub x: f32, pub z: f32, pub yaw: f32, pub tier: u32 }
+
+/// A patrol's home. `mix`: 0 clerks, 1 clerks and an auditor, 2 macaques, 3 boar, 4 the Factor's guard.
+@derive(Copy)
+pub struct Post { pub x: f32, pub z: f32, pub r: f32, pub mix: u32, pub n: u32, pub chance: f32 }
+
+/// `kind`: 0 pirogue (ring the bell and wait), 1 culvert (light loads only), 2 smuggler's cart (costs rupees).
+@derive(Copy)
+pub struct Exit { pub kind: u32, pub x: f32, pub z: f32, pub r: f32 }
+
+/// `kind`: 0 chest, 1 trader, 2 workbench, 3 quest board, 4 hatch, 5 nest.
+@derive(Copy)
+pub struct Station { pub kind: u32, pub x: f32, pub z: f32 }
+
+pub struct World {
+    /// 0 is the island, 1 is the hideout.
+    pub map: u32
+    pub solids: Vec<Solid>
+    pub props: Vec<Prop>
+    pub buildings: Vec<Building>
+    pub roads: Vec<Road>
+    pub canes: Vec<Rect>
+    pub zones: Vec<Zone>
+    pub spots: Vec<Spot>
+    pub posts: Vec<Post>
+    pub exits: Vec<Exit>
+    pub stations: Vec<Station>
+    pub starts: Vec<P2>
+    pub jetty: Rect
+    /// Navigation: 1 m cells. Bit 1 is blocked, 2 a wall on the east edge, 4 a wall on the south edge.
+    pub nav: Vec<u8>
+    priv head: Vec<u32>
+    priv refs: Vec<u32>
+}
+
+priv fn blank(map: u32) -> World {
+    World {
+        map, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
+        exits: [], stations: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 },
+        nav: [], head: [], refs: [],
+    }
+}
+
+// ── ground ──────────────────────────────────────────────────────────────────────────────────────
+
+/// Metres inland from the waterline; negative is lagoon. The north and east edges are cliffs.
+pub fn shore(x: f32, z: f32) -> f32 {
+    let wob = (z * 0.071).sin() * 4.0 + (z * 0.19 + 1.0).sin() * 1.4
+    let sob = (x * 0.083).sin() * 3.0 + (x * 0.21).sin() * 1.2
+    let west = x + 46.0 + wob
+    let south = 55.0 - z + sob
+    // Round the corner where the two beaches meet.
+    let k: f32 = 9.0
+    let h = sat(0.5 + 0.5 * (south - west) / k)
+    mix(south, west, h) - k * h * (1.0 - h)
+}
+
+/// Metres inside the cliff line; negative is inside the rock.
+pub fn cliff(x: f32, z: f32) -> f32 {
+    let e = 59.0 - x + (z * 0.13).sin() * 1.5
+    let n = z + 60.0 + (x * 0.11).sin() * 1.5
+    minf(e, n)
+}
+
+pub fn World.on_jetty(w: World, x: f32, z: f32) -> bool { w.jetty.has(x, z) }
+
+pub fn World.walkable(w: World, x: f32, z: f32) -> bool {
+    if w.map == 1 { return x.abs() < 30.0 && z.abs() < 30.0 }
+    if w.jetty.has(x, z) { return true }
+    shore(x, z) > -0.9 && cliff(x, z) > 0.6 && x > -63.0 && z < 63.0
+}
+
+/// Height of the ground.
+pub fn World.y(w: World, x: f32, z: f32) -> f32 {
+    if w.map == 1 { return 0.0 }
+    if w.jetty.has(x, z) { return 0.42 }
+    let s = shore(x, z)
+    let c = cliff(x, z)
+    let rise = if c < 2.0 { minf((2.0 - c) * (0.8 + fbm(x * 0.2, z * 0.2, 9)), 6.0) } else { 0.0 }
+    // A shelving beach: waterline at 0.8 m, dry land by 7 m, then gentle ground.
+    if s < 0.8 { return maxf((s - 0.8) * 0.15, -3.0) + rise }
+    let roll = (fbm(x * 0.045, z * 0.045, 5) - 0.5) * 0.9 * smooth(4.0, 16.0, s)
+    0.4 * smooth(0.0, 1.0, (s - 0.8) / 8.0 + 0.0) + (s - 0.8) * 0.02 * (1.0 - smooth(0.0, 8.0, s - 0.8)) + roll * w.flat(x, z) + rise
+}
+
+/// 0 under and beside buildings so floors sit level, 1 in open country.
+pub fn World.flat(w: World, x: f32, z: f32) -> f32 {
+    let k: f32 = 1.0
+    for b in w.buildings {
+        let dx = maxf(maxf(b.x0 - x, x - b.x1), 0.0)
+        let dz = maxf(maxf(b.z0 - z, z - b.z1), 0.0)
+        k = minf(k, smooth(1.0, 6.0, (dx * dx + dz * dz).sqrt()))
+    }
+    k
+}
+
+pub fn seg_dist(r: Road, x: f32, z: f32) -> f32 {
+    let dx = r.bx - r.ax
+    let dz = r.bz - r.az
+    let t = sat(((x - r.ax) * dx + (z - r.az) * dz) / (dx * dx + dz * dz))
+    dist(x, z, r.ax + dx * t, r.az + dz * t)
+}
+
+/// Metres outside the nearest road's edge; negative is on a road.
+pub fn World.off_road(w: World, x: f32, z: f32) -> f32 {
+    let d: f32 = 99.0
+    for r in w.roads { d = minf(d, seg_dist(r, x, z) - r.w * 0.5) }
+    d
+}
+
+pub fn World.in_cane(w: World, x: f32, z: f32) -> bool {
+    for r in w.canes { if r.has(x, z) && w.off_road(x, z) > 0.3 { return true } }
+    false
+}
+
+/// Index of the building whose floor is underfoot, or -1.
+pub fn World.inside(w: World, x: f32, z: f32) -> i32 {
+    for i in 0..w.buildings.len() {
+        if x > w.buildings[i].x0 && x < w.buildings[i].x1 && z > w.buildings[i].z0 && z < w.buildings[i].z1 { return i.to_i32() }
+    }
+    -1
+}
+
+/// 0 grass, 1 dirt, 2 sand, 3 hard floor, 4 cane litter, 5 shallow water, 6 planks.
+pub fn World.surface(w: World, x: f32, z: f32) -> u32 {
+    if w.map == 1 { return 3 }
+    if w.jetty.has(x, z) { return 6 }
+    let s = shore(x, z)
+    if s < 0.6 { return 5 }
+    if s < 7.0 { return 2 }
+    if w.inside(x, z) >= 0 { return 6 }
+    if w.off_road(x, z) < 0.0 { return 1 }
+    if w.in_cane(x, z) { return 4 }
+    0
+}
+
+pub fn World.zone(w: World, x: f32, z: f32) -> i32 {
+    for i in 0..w.zones.len() { if w.zones[i].area.has(x, z) { return i.to_i32() } }
+    -1
+}
+
+// ── spatial index ───────────────────────────────────────────────────────────────────────────────
+
+priv fn cell_of(v: f32) -> u64 { clampf((v + HALF) / CELL, 0.0, 31.0).to_u64() }
+
+priv fn World.index(mut w: World) {
+    let counts = Vec.filled<u32>(CELLS * CELLS + 1, 0)
+    for s in w.solids {
+        let ex = s.hx + s.r
+        let ez = s.hz + s.r
+        for cz in cell_of(s.z - ez)..=cell_of(s.z + ez) {
+            for cx in cell_of(s.x - ex)..=cell_of(s.x + ex) { counts[cz * CELLS + cx + 1] += 1 }
+        }
+    }
+    for i in 1..counts.len() { counts[i] += counts[i - 1] }
+    let at = counts.clone()
+    let refs = Vec.filled<u32>(counts[CELLS * CELLS].to_u64(), 0)
+    for i in 0..w.solids.len() {
+        let s = w.solids[i]
+        let ex = s.hx + s.r
+        let ez = s.hz + s.r
+        for cz in cell_of(s.z - ez)..=cell_of(s.z + ez) {
+            for cx in cell_of(s.x - ex)..=cell_of(s.x + ex) {
+                let c = cz * CELLS + cx
+                refs[at[c].to_u64()] = i.to_u32()
+                at[c] += 1
+            }
+        }
+    }
+    w.head = move counts
+    w.refs = move refs
+    w.nav = Vec.filled<u8>(128 * 128, 0)
+    for gz in 0..128u64 {
+        for gx in 0..128u64 {
+            let x = gx.to_f32() - HALF + 0.5
+            let z = gz.to_f32() - HALF + 0.5
+            if !w.walkable(x, z) || w.blocked(x, z, 0.34) { w.nav[gz * 128 + gx] = 1 }
+            // Walls run along cell edges, so the edges have to be asked about too.
+            if w.blocked(x + 0.5, z, 0.3) { w.nav[gz * 128 + gx] |= 2 }
+            if w.blocked(x, z + 0.5, 0.3) { w.nav[gz * 128 + gx] |= 4 }
+        }
+    }
+}
+
+/// Distance along a ray to a solid, or `none` past the end.
+priv fn hit_solid(s: Solid, ox: f32, oz: f32, dx: f32, dz: f32, none: f32) -> f32 {
+    if s.hx == 0.0 {
+        let cx = s.x - ox
+        let cz = s.z - oz
+        let along = cx * dx + cz * dz
+        let off = cx * cx + cz * cz - along * along
+        let rr = s.r * s.r
+        if off > rr { return none }
+        let half = (rr - off).sqrt()
+        if along + half < 0.0 { return none }
+        return maxf(along - half, 0.0)
+    }
+    let ix = if dx.abs() < 0.000001 { 1000000.0 } else { 1.0 / dx }
+    let iz = if dz.abs() < 0.000001 { 1000000.0 } else { 1.0 / dz }
+    let tx0 = (s.x - s.hx - ox) * ix
+    let tx1 = (s.x + s.hx - ox) * ix
+    let tz0 = (s.z - s.hz - oz) * iz
+    let tz1 = (s.z + s.hz - oz) * iz
+    let near = maxf(minf(tx0, tx1), minf(tz0, tz1))
+    let far = minf(maxf(tx0, tx1), maxf(tz0, tz1))
+    if far < 0.0 || near > far { none } else { maxf(near, 0.0) }
+}
+
+/// How far a ray travels before something at least `min_h` tall stops it. Low cover within
+/// `hug` metres of the start is ignored, which is what lets a shooter fire over their own sandbag.
+pub fn World.ray(w: World, ox: f32, oz: f32, dx: f32, dz: f32, len: f32, min_h: f32, hug: f32) -> f32 {
+    let best = len
+    let cx = cell_of(ox).to_i32()
+    let cz = cell_of(oz).to_i32()
+    let sx: i32 = if dx > 0.0 { 1 } else { -1 }
+    let sz: i32 = if dz > 0.0 { 1 } else { -1 }
+    let adx = maxf(dx.abs(), 0.000001)
+    let adz = maxf(dz.abs(), 0.000001)
+    let bx = (cx + if sx > 0 { 1 } else { 0 }).to_f32() * CELL - HALF
+    let bz = (cz + if sz > 0 { 1 } else { 0 }).to_f32() * CELL - HALF
+    let tx = (bx - ox).abs() / adx
+    let tz = (bz - oz).abs() / adz
+    let walked: f32 = 0.0
+    while walked <= best && cx >= 0 && cz >= 0 && cx < 32 && cz < 32 {
+        let c = (cz * 32 + cx).to_u64()
+        for k in w.head[c].to_u64()..w.head[c + 1].to_u64() {
+            let s = w.solids[w.refs[k].to_u64()]
+            if s.h >= min_h {
+                let t = hit_solid(s, ox, oz, dx, dz, best)
+                if t < best && !(s.h < LOW && t < hug) { best = t }
+            }
+        }
+        if tx < tz {
+            walked = tx
+            tx += CELL / adx
+            cx += sx
+        } else {
+            walked = tz
+            tz += CELL / adz
+            cz += sz
+        }
+    }
+    best
+}
+
+/// Can eyes at `a` see something at `b`? Low cover never hides a standing animal.
+pub fn World.sees(w: World, ax: f32, az: f32, bx: f32, bz: f32) -> bool {
+    let d = dist(ax, az, bx, bz)
+    if d < 0.01 { return true }
+    w.ray(ax, az, (bx - ax) / d, (bz - az) / d, d, LOW, 0.0) >= d - 0.05
+}
+
+/// Is there nothing but the thing itself between a beak at `a` and an object at `b`? Stops looting through walls.
+pub fn World.touches(w: World, ax: f32, az: f32, bx: f32, bz: f32) -> bool {
+    let d = dist(ax, az, bx, bz)
+    if d < 0.44 { return true }
+    w.ray(ax, az, (bx - ax) / d, (bz - az) / d, d, LOW, 0.0) >= d - 0.44
+}
+
+pub fn World.blocked(w: World, x: f32, z: f32, r: f32) -> bool {
+    for cz in cell_of(z - r)..=cell_of(z + r) {
+        for cx in cell_of(x - r)..=cell_of(x + r) {
+            let c = cz * CELLS + cx
+            for k in w.head[c].to_u64()..w.head[c + 1].to_u64() {
+                let s = w.solids[w.refs[k].to_u64()]
+                if s.hx == 0.0 {
+                    if dist(x, z, s.x, s.z) < s.r + r { return true }
+                } else {
+                    let nx = clampf(x, s.x - s.hx, s.x + s.hx)
+                    let nz = clampf(z, s.z - s.hz, s.z + s.hz)
+                    if dist(x, z, nx, nz) < r { return true }
+                }
+            }
+        }
+    }
+    false
+}
+
+/// Move a circle, sliding along whatever it meets. Steps are short enough never to skip a wall.
+pub fn World.slide(w: World, from: P2, dx: f32, dz: f32, r: f32) -> P2 {
+    let steps = ((dx * dx + dz * dz).sqrt() / 0.2).ceil().to_u64()
+    let n = if steps < 1 { 1u64 } else { steps }
+    let p = from
+    for _i in 0..n {
+        let q = w.push_out(p2(p.x + dx / n.to_f32(), p.z + dz / n.to_f32()), r)
+        if w.walkable(q.x, q.z) {
+            p = q
+        } else if w.walkable(q.x, p.z) {
+            p.x = q.x
+        } else if w.walkable(p.x, q.z) {
+            p.z = q.z
+        }
+    }
+    p
+}
+
+priv fn World.push_out(w: World, at: P2, r: f32) -> P2 {
+    let p = at
+    for _pass in 0..2u64 {
+        for cz in cell_of(p.z - r)..=cell_of(p.z + r) {
+            for cx in cell_of(p.x - r)..=cell_of(p.x + r) {
+                let c = cz * CELLS + cx
+                for k in w.head[c].to_u64()..w.head[c + 1].to_u64() {
+                    let s = w.solids[w.refs[k].to_u64()]
+                    if s.hx == 0.0 {
+                        let d = dist(p.x, p.z, s.x, s.z)
+                        let need = s.r + r
+                        if d < need && d > 0.0001 {
+                            p.x = s.x + (p.x - s.x) / d * need
+                            p.z = s.z + (p.z - s.z) / d * need
+                        }
+                    } else {
+                        let nx = clampf(p.x, s.x - s.hx, s.x + s.hx)
+                        let nz = clampf(p.z, s.z - s.hz, s.z + s.hz)
+                        let d = dist(p.x, p.z, nx, nz)
+                        if d > 0.0001 {
+                            if d < r {
+                                p.x = nx + (p.x - nx) / d * r
+                                p.z = nz + (p.z - nz) / d * r
+                            }
+                        } else {
+                            // Centre is inside the box: leave by the nearest side.
+                            let l = p.x - (s.x - s.hx)
+                            let e = s.x + s.hx - p.x
+                            let t = p.z - (s.z - s.hz)
+                            let b = s.z + s.hz - p.z
+                            let m = minf(minf(l, e), minf(t, b))
+                            if m == l { p.x = s.x - s.hx - r } else if m == e { p.x = s.x + s.hx + r } else if m == t { p.z = s.z - s.hz - r } else { p.z = s.z + s.hz + r }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    p
+}
+
+// ── construction ────────────────────────────────────────────────────────────────────────────────
+
+priv fn World.box(mut w: World, x: f32, z: f32, hx: f32, hz: f32, h: f32) {
+    w.solids.push(Solid { x, z, hx, hz, r: 0.0, h })
+}
+
+priv fn World.put(mut w: World, kind: PropKind, x: f32, z: f32, yaw: f32, s: f32) {
+    w.props.push(Prop { kind, x, z, yaw, s, v: hash2((x * 10.0).to_i32(), (z * 10.0).to_i32(), 3) })
+}
+
+/// A prop with a round footprint.
+priv fn World.round(mut w: World, kind: PropKind, x: f32, z: f32, yaw: f32, s: f32, r: f32, h: f32) {
+    w.put(kind, x, z, yaw, s)
+    w.solids.push(Solid { x, z, hx: 0.0, hz: 0.0, r, h })
+}
+
+/// A prop with a box footprint, quarter turns only: `long` is the half size along x at yaw 0.
+priv fn World.square(mut w: World, kind: PropKind, x: f32, z: f32, quarter: u32, long: f32, deep: f32, h: f32) {
+    w.put(kind, x, z, quarter.to_f32() * PI * 0.5, 1.0)
+    if quarter % 2 == 0 { w.box(x, z, long, deep, h) } else { w.box(x, z, deep, long, h) }
+}
+
+priv fn World.spot(mut w: World, kind: u32, x: f32, z: f32, quarter: u32, tier: u32) {
+    w.spots.push(Spot { kind, x, z, yaw: quarter.to_f32() * PI * 0.5, tier })
+    let (long, deep, h): (f32, f32, f32) = if kind == 0 { (0.5, 0.42, 0.8) } else if kind == 1 { (0.42, 0.34, 1.8) } else if kind == 2 { (0.55, 0.34, 0.9) } else if kind == 3 { (0.42, 0.36, 0.7) } else { (0.7, 0.32, 1.8) }
+    if quarter % 2 == 0 { w.box(x, z, long, deep, h) } else { w.box(x, z, deep, long, h) }
+}
+
+/// One wall, a character per metre: `#` solid, `W` window, `D` doorway, anything else open.
+priv fn World.wall(mut w: World, x: f32, z: f32, along_x: bool, plan: str) {
+    let b = w.buildings.len() - 1
+    let n = plan.len()
+    let i: u64 = 0
+    while i < n {
+        let c = plan.byte(i)
+        let j = i
+        while j < n && plan.byte(j) == c { j += 1 }
+        let a = i.to_f32()
+        let e = j.to_f32()
+        let known = c == '#' || c == 'W' || c == 'D'
+        if known {
+            let kind: u32 = if c == '#' { 0 } else if c == 'W' { 1 } else { 2 }
+            let (x0, z0, x1, z1): (f32, f32, f32, f32) = if along_x { (x + a, z, x + e, z) } else { (x, z + a, x, z + e) }
+            w.buildings[b].spans.push(Span { x0, z0, x1, z1, kind })
+            if kind != 2 {
+                let h = if kind == 0 { 2.8 } else { 0.95 }
+                let half = (e - a) * 0.5
+                if along_x { w.box(x + a + half, z, half, 0.15, h) } else { w.box(x, z + a + half, 0.15, half, h) }
+            }
+        }
+        i = j
+    }
+}
+
+/// Four outer walls: north, south, west, east.
+priv fn World.house(mut w: World, x0: f32, z0: f32, h: f32, style: u32, n: str, s: str, we: str, ea: str) {
+    let x1 = x0 + n.len().to_f32()
+    let z1 = z0 + we.len().to_f32()
+    w.buildings.push(Building { x0, z0, x1, z1, h, style, spans: [] })
+    w.wall(x0, z0, true, n)
+    w.wall(x0, z1, true, s)
+    w.wall(x0, z0, false, we)
+    w.wall(x1, z0, false, ea)
+}
+
+priv fn World.zone_add(mut w: World, name: str, x0: f32, z0: f32, x1: f32, z1: f32) {
+    w.zones.push(Zone { name: name.clone(), area: Rect { x0, z0, x1, z1 } })
+}
+
+priv fn World.road(mut w: World, ax: f32, az: f32, bx: f32, bz: f32, width: f32) {
+    w.roads.push(Road { ax, az, bx, bz, w: width })
+}
+
+priv fn World.post(mut w: World, x: f32, z: f32, r: f32, mix: u32, n: u32, chance: f32) {
+    w.posts.push(Post { x, z, r, mix, n, chance })
+}
+
+/// Cane Coast, the first region.
+pub fn island() -> World {
+    let w = blank(0)
+    // Roads first: scatter and houses keep clear of them.
+    w.road(-38.0, 45.0, -18.0, 37.0, 3.0)
+    w.road(-18.0, 37.0, 0.0, 35.5, 3.2)
+    w.road(0.0, 35.5, 28.0, 36.0, 3.2)
+    w.road(28.0, 36.0, 46.0, 42.0, 2.8)
+    w.road(0.0, 35.5, 1.0, 16.0, 3.4)
+    w.road(1.0, 16.0, 0.0, 0.0, 3.6)
+    w.road(0.0, 0.0, -2.0, -26.0, 3.4)
+    w.road(-2.0, -26.0, 4.0, -53.0, 2.8)
+    w.road(0.0, 0.0, -24.0, -7.0, 3.2)
+    w.road(-24.0, -7.0, -42.0, -14.0, 3.0)
+    w.road(0.0, 0.0, 22.0, -8.0, 3.4)
+    w.road(22.0, -8.0, 31.0, -26.0, 3.6)
+    w.road(22.0, -8.0, 54.0, -3.0, 2.8)
+    w.road(-24.0, -7.0, -27.0, -28.0, 3.2)
+    w.road(20.0, 14.0, 22.0, -8.0, 1.8)
+    w.road(1.0, 16.0, 38.0, 14.0, 2.0)
+    w.road(38.0, 14.0, 44.0, 30.0, 2.2)
+    w.road(44.0, 30.0, 46.0, 42.0, 2.2)
+
+    w.canes.push(Rect { x0: 5.0, z0: 1.0, x1: 34.0, z1: 24.0 })
+    w.canes.push(Rect { x0: -36.0, z0: 6.0, x1: -8.0, z1: 21.0 })
+    w.canes.push(Rect { x0: 28.0, z0: -20.0, x1: 50.0, z1: -9.0 })
+
+    // Trou Rouille, the fishing village.
+    w.house(-14.0, 26.0, 2.6, 0, "###WW###", "##DD#W##", "##W###", "######")
+    w.house(6.0, 25.0, 2.6, 0, "#######", "#W##DD#", "######", "##WW##")
+    w.house(-13.0, 41.0, 2.6, 0, "##DD#W##", "########", "##W###", "###W##")
+    w.house(8.0, 41.0, 2.8, 3, "#W##DD##W#", "###WW#####", "#######", "##WW###")
+    w.wall(13.0, 41.0, false, "####DD#")
+    // The checkpoint hut.
+    w.house(5.0, -8.0, 2.6, 2, "#####", "#W#W#", "#DD##", "##W##")
+    // The Company depot.
+    w.house(-38.0, -43.0, 3.6, 2, "####WW####WW####", "###WW###DDD#WW##", "###WW##DD##W", "####WW######")
+    w.wall(-28.0, -43.0, false, "###DD###")
+    // The mill.
+    w.house(20.0, -48.0, 4.4, 1, "###WW####WW####WW#######", "####WW###DDD###WW###WW##", "####WW###DD#WW####", "###WW#####WW#DD###")
+    w.wall(20.0, -40.0, true, "#####DD#####")
+    w.wall(32.0, -48.0, false, "########DD########")
+    w.wall(32.0, -36.0, true, "####DD######")
+    // The overseer's house.
+    w.house(41.0, 15.0, 2.9, 3, "##WW##DD#W", "#W####WW##", "##DD###W", "##WW####")
+    w.wall(47.0, 15.0, false, "###DD###")
+
+    w.zone_add("Trou Rouille", -18.0, 23.0, 22.0, 50.0)
+    w.zone_add("The Checkpoint", -10.0, -12.0, 14.0, 7.0)
+    w.zone_add("Company Depot", -42.0, -47.0, -18.0, -24.0)
+    w.zone_add("Belle Misere Mill", 17.0, -52.0, 52.0, -24.0)
+    w.zone_add("Overseer's House", 37.0, 11.0, 55.0, 27.0)
+    w.zone_add("North Jetty", -64.0, -24.0, -36.0, -4.0)
+    w.zone_add("Smuggler's Cut", -6.0, -62.0, 14.0, -47.0)
+    w.zone_add("The Culvert", 48.0, -9.0, 62.0, 5.0)
+
+    // Village furniture.
+    w.spot(2, -12.8, 27.0, 0, 0)
+    w.spot(0, -8.0, 30.6, 0, 0)
+    w.square(.Bed, -8.0, 27.3, 0, 0.9, 0.6, 0.5)
+    w.square(.Table, -11.0, 30.0, 0, 0.7, 0.45, 0.75)
+    w.spot(4, 12.0, 25.7, 0, 0)
+    w.spot(2, 7.0, 27.5, 1, 0)
+    w.square(.Table, 9.6, 28.0, 0, 0.7, 0.45, 0.75)
+    w.spot(0, -6.2, 45.8, 0, 0)
+    w.spot(2, -12.0, 46.3, 2, 0)
+    w.square(.Bed, -9.0, 46.0, 0, 0.9, 0.6, 0.5)
+    w.square(.Counter, 10.6, 44.4, 0, 1.4, 0.4, 1.0)
+    w.spot(4, 9.4, 47.3, 2, 1)
+    w.spot(0, 11.8, 47.2, 0, 0)
+    w.spot(3, 16.8, 47.0, 0, 1)
+    w.spot(4, 15.0, 41.8, 0, 0)
+    w.round(.Barrel, 4.6, 30.0, 0.0, 1.0, 0.38, 0.95)
+    w.round(.Barrel, 5.2, 30.7, 1.0, 1.0, 0.38, 0.95)
+    w.round(.Barrel, -4.6, 41.4, 2.0, 1.0, 0.38, 0.95)
+    w.square(.CrateStack, -15.4, 30.0, 0, 0.6, 0.6, 1.6)
+    w.square(.Cart, 3.6, 40.6, 0, 1.3, 0.7, 1.0)
+    w.square(.Boat, -30.0, 47.0, 1, 1.9, 0.8, 0.9)
+    w.square(.Boat, -22.0, 51.0, 0, 1.9, 0.8, 0.9)
+    w.spot(0, -27.6, 47.6, 1, 0)
+    w.round(.Sign, -2.6, 33.0, 0.3, 1.0, 0.12, 1.6)
+    for i in 0..5u64 { w.square(.Fence, -16.0 + i.to_f32() * 2.0, 23.6, 0, 1.0, 0.08, 0.9) }
+    for i in 0..4u64 { w.square(.Fence, 18.6, 27.0 + i.to_f32() * 2.0, 1, 1.0, 0.08, 0.9) }
+
+    // The checkpoint: sandbags facing each road, a barrier, a flag.
+    w.square(.Sandbag, -4.4, 4.4, 0, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, 4.6, 4.6, 0, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, -5.6, -5.0, 1, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, -4.6, 0.2, 1, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, 5.6, 0.6, 1, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, 3.6, -9.6, 0, 1.2, 0.4, 0.9)
+    w.square(.Barrier, 0.2, 7.4, 0, 1.5, 0.12, 1.0)
+    w.round(.Flag, -3.4, -8.0, 0.0, 1.0, 0.14, 3.0)
+    w.square(.CrateStack, -8.6, -8.8, 0, 0.6, 0.6, 1.6)
+    w.spot(1, 9.3, -7.4, 0, 1)
+    w.spot(0, 9.2, -4.0, 1, 1)
+    w.square(.Table, 7.4, -3.4, 0, 0.7, 0.45, 0.75)
+    w.spot(0, -8.4, -6.8, 0, 1)
+    w.round(.Lamp, 4.2, -1.6, 0.0, 1.0, 0.12, 3.0)
+    w.round(.Barrel, 11.0, -6.6, 0.0, 1.0, 0.38, 0.95)
+    w.round(.Barrel, 11.2, -5.7, 0.0, 1.0, 0.38, 0.95)
+
+    // Depot interior: rows of crates make aisles.
+    w.square(.Shelf, -36.8, -40.0, 1, 1.6, 0.4, 1.9)
+    w.square(.Shelf, -36.8, -35.6, 1, 1.6, 0.4, 1.9)
+    w.square(.CrateStack, -33.6, -39.6, 0, 0.6, 0.6, 1.6)
+    w.square(.CrateStack, -32.3, -39.6, 0, 0.6, 0.6, 1.6)
+    w.square(.CrateStack, -33.6, -35.4, 0, 0.6, 0.6, 1.6)
+    w.square(.Crate, -30.4, -36.2, 0, 0.5, 0.5, 0.95)
+    w.spot(0, -30.0, -41.8, 0, 1)
+    w.spot(0, -34.6, -41.9, 0, 1)
+    w.spot(1, -31.6, -32.0, 2, 1)
+    w.spot(3, -23.0, -42.0, 0, 2)
+    w.spot(4, -26.4, -42.4, 0, 1)
+    w.spot(1, -22.7, -37.4, 3, 1)
+    w.square(.Table, -25.2, -39.2, 0, 0.7, 0.45, 0.75)
+    w.square(.Shelf, -23.2, -33.6, 1, 1.6, 0.4, 1.9)
+    w.square(.CrateStack, -40.4, -27.6, 0, 0.6, 0.6, 1.6)
+    w.square(.Sandbag, -32.4, -25.6, 0, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, -22.4, -26.4, 0, 1.2, 0.4, 0.9)
+    w.round(.Lamp, -30.6, -29.4, 0.0, 1.0, 0.12, 3.0)
+    w.round(.Flag, -20.6, -29.6, 0.0, 1.0, 0.14, 3.0)
+    w.spot(0, -19.0, -36.6, 1, 0)
+
+    // The mill floor.
+    w.square(.Crusher, 37.0, -31.6, 0, 2.2, 1.1, 1.9)
+    w.round(.Vat, 23.0, -32.4, 0.0, 1.0, 1.15, 1.5)
+    w.round(.Vat, 26.2, -33.6, 0.6, 1.0, 1.15, 1.5)
+    w.round(.Vat, 23.2, -36.2, 1.4, 1.0, 1.15, 1.5)
+    w.square(.CrateStack, 42.6, -33.6, 0, 0.6, 0.6, 1.6)
+    w.square(.Shelf, 21.0, -44.6, 1, 1.6, 0.4, 1.9)
+    w.square(.Crate, 28.0, -42.2, 0, 0.5, 0.5, 0.95)
+    w.spot(1, 25.0, -47.4, 0, 1)
+    w.spot(0, 30.8, -46.8, 0, 1)
+    w.spot(4, 28.0, -47.4, 0, 1)
+    w.spot(3, 42.8, -46.9, 0, 3)
+    w.spot(4, 38.4, -47.4, 0, 2)
+    w.spot(1, 33.0, -44.4, 1, 2)
+    w.square(.Counter, 38.6, -42.4, 0, 1.4, 0.4, 1.0)
+    w.square(.Rug, 38.6, -44.0, 0, 0.01, 0.01, 0.0)
+    w.spot(0, 43.0, -38.0, 0, 1)
+    w.spot(0, 21.4, -30.8, 0, 1)
+    w.round(.Chimney, 49.0, -40.0, 0.0, 1.0, 1.5, 9.0)
+    w.square(.Cart, 34.6, -25.6, 0, 1.3, 0.7, 1.0)
+    w.square(.Sandbag, 26.0, -26.6, 0, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, 36.6, -23.4, 0, 1.2, 0.4, 0.9)
+    w.round(.Lamp, 27.6, -28.6, 0.0, 1.0, 0.12, 3.0)
+    w.square(.CrateStack, 17.6, -33.0, 0, 0.6, 0.6, 1.6)
+    w.round(.Barrel, 18.2, -44.0, 0.0, 1.0, 0.38, 0.95)
+
+    // The overseer's house.
+    w.square(.Bed, 49.4, 21.6, 1, 0.9, 0.6, 0.5)
+    w.spot(4, 49.0, 15.8, 0, 1)
+    w.spot(2, 48.0, 22.4, 2, 1)
+    w.spot(3, 42.0, 22.2, 0, 2)
+    w.square(.Table, 44.0, 19.6, 0, 0.7, 0.45, 0.75)
+    w.square(.Rug, 44.0, 19.6, 0, 0.01, 0.01, 0.0)
+    w.round(.Lamp, 39.6, 18.6, 0.0, 1.0, 0.12, 3.0)
+
+    // Ways home.
+    w.jetty = Rect { x0: -60.0, z0: -15.6, x1: -41.0, z1: -12.8 }
+    w.put(.Jetty, -50.5, -14.2, 0.0, 1.0)
+    w.put(.Pirogue, -59.0, -17.4, 0.2, 1.0)
+    w.round(.Bell, -57.6, -13.2, 0.0, 1.0, 0.16, 1.8)
+    w.exits.push(Exit { kind: 0, x: -57.4, z: -14.3, r: 2.0 })
+    w.square(.Culvert, 57.2, -3.0, 3, 1.4, 0.5, 2.4)
+    w.exits.push(Exit { kind: 1, x: 55.0, z: -3.0, r: 1.8 })
+    w.square(.Cart, 6.6, -55.6, 0, 1.3, 0.7, 1.0)
+    w.square(.Tent, 1.6, -57.0, 0, 1.2, 1.0, 1.6)
+    w.round(.Lamp, 4.6, -56.8, 0.0, 1.0, 0.12, 3.0)
+    w.exits.push(Exit { kind: 2, x: 5.0, z: -53.4, r: 2.0 })
+
+    w.starts.push(p2(-37.0, 43.6))
+    w.starts.push(p2(47.0, 46.0))
+    w.starts.push(p2(-24.0, 46.6))
+
+    w.post(-2.0, 37.0, 9.0, 0, 2, 0.9)
+    w.post(12.0, 38.0, 7.0, 0, 1, 0.6)
+    w.post(1.0, 1.0, 6.0, 1, 3, 1.0)
+    w.post(-30.0, -27.0, 8.0, 1, 2, 1.0)
+    w.post(-26.0, -36.0, 5.0, 0, 2, 0.8)
+    w.post(-44.0, -10.0, 7.0, 0, 2, 0.6)
+    w.post(20.0, 12.0, 9.0, 2, 2, 0.9)
+    w.post(-22.0, 13.0, 9.0, 3, 1, 0.8)
+    w.post(38.0, -13.0, 9.0, 2, 2, 0.7)
+    w.post(30.0, -25.0, 6.0, 1, 2, 1.0)
+    w.post(38.0, -34.0, 4.0, 3, 1, 0.7)
+    w.post(38.0, -44.0, 2.5, 4, 3, 1.0)
+    w.post(45.0, 19.0, 6.0, 0, 2, 0.8)
+    w.post(-10.0, -46.0, 9.0, 2, 2, 0.6)
+    w.post(48.0, 33.0, 8.0, 3, 1, 0.6)
+
+    w.scatter()
+    w.index()
+    move w
+}
+
+/// Is a point far enough from everything built to grow something there?
+priv fn World.wild(w: World, x: f32, z: f32, gap: f32) -> bool {
+    for b in w.buildings { if x > b.x0 - gap && x < b.x1 + gap && z > b.z0 - gap && z < b.z1 + gap { return false } }
+    for s in w.starts { if dist(x, z, s.x, s.z) < 3.0 { return false } }
+    for e in w.exits { if dist(x, z, e.x, e.z) < 4.0 { return false } }
+    for s in w.solids { if (x - s.x).abs() < s.hx + s.r + gap && (z - s.z).abs() < s.hz + s.r + gap { return false } }
+    w.off_road(x, z) > gap * 0.5
+}
+
+/// Trees, rocks and cane, from a fixed seed so the map can be learned.
+priv fn World.scatter(mut w: World) {
+    let r = Rng.new(1598)
+    let step: f32 = 2.6
+    let gz: f32 = -62.0
+    while gz < 62.0 {
+        let gx: f32 = -62.0
+        while gx < 62.0 {
+            let x = gx + r.range(-1.1, 1.1)
+            let z = gz + r.range(-1.1, 1.1)
+            let roll = r.f()
+            let yaw = r.range(0.0, TAU)
+            let size = r.range(0.85, 1.25)
+            let s = shore(x, z)
+            let c = cliff(x, z)
+            let town = w.zone(x, z) >= 0
+            let wood = fbm(x * 0.055 + 3.0, z * 0.055, 21)
+            if s > 1.5 && c < 2.4 && c > -3.0 {
+                w.round(.Basalt, x, z, yaw, size * 1.5, 1.3 * size, 3.0)
+            } else if s > 2.0 && s < 8.0 && w.wild(x, z, 1.2) {
+                if roll < 0.13 { w.round(.Palm, x, z, yaw, size, 0.24, 5.0) } else if roll < 0.17 { w.round(.Rock, x, z, yaw, size, 0.55 * size, 0.8) } else if roll < 0.22 { w.put(.Fern, x, z, yaw, size) }
+            } else if s >= 8.0 && c > 2.4 && !w.in_cane(x, z) && w.wild(x, z, 1.3) {
+                let dense = if town { 0.05 } else { smooth(0.40, 0.66, wood) * 0.5 + 0.03 }
+                if roll < dense {
+                    if s < 14.0 { w.round(.Filao, x, z, yaw, size, 0.26, 6.0) } else if wood > 0.6 { w.round(.Ebony, x, z, yaw, size, 0.34, 6.0) } else if roll < dense * 0.16 { w.round(.Traveller, x, z, 0.3, size, 0.32, 5.0) } else { w.round(.Tree, x, z, yaw, size, 0.36, 6.0) }
+                } else if roll < dense + 0.05 {
+                    w.round(.Rock, x, z, yaw, size, 0.55 * size, 0.8)
+                } else if roll < dense + 0.17 {
+                    w.put(.Bush, x, z, yaw, size)
+                } else if roll < dense + 0.27 {
+                    w.put(.Fern, x, z, yaw, size)
+                } else if roll < dense + 0.28 {
+                    w.round(.Stump, x, z, yaw, size, 0.34, 0.5)
+                }
+            }
+            gx += step
+        }
+        gz += step
+    }
+    // Cane stands in rows.
+    for i in 0..w.canes.len() {
+        let c = w.canes[i]
+        let z = c.z0 + 0.5
+        while z < c.z1 {
+            let x = c.x0 + 0.4
+            while x < c.x1 {
+                let px = x + r.range(-0.22, 0.22)
+                let pz = z + r.range(-0.16, 0.16)
+                if w.off_road(px, pz) > 0.5 && r.f() < 0.93 && !w.near_solid(px, pz, 0.6) { w.put(.Cane, px, pz, r.range(0.0, TAU), r.range(0.85, 1.15)) }
+                x += 0.95
+            }
+            z += 1.25
+        }
+    }
+}
+
+priv fn World.near_solid(w: World, x: f32, z: f32, gap: f32) -> bool {
+    for s in w.solids { if (x - s.x).abs() < s.hx + s.r + gap && (z - s.z).abs() < s.hz + s.r + gap { return true } }
+    false
+}
+
+/// The Nest: a lime-kiln cellar under the swamp, home to the officially extinct.
+pub fn nest() -> World {
+    let w = blank(1)
+    w.house(-9.0, -6.0, 3.0, 4, "##################", "##################", "############", "############")
+    w.wall(3.0, -6.0, false, "####")
+    w.wall(3.0, 1.0, false, "#####")
+    w.square(.Chest, -6.6, -4.9, 0, 0.8, 0.45, 0.9)
+    w.stations.push(Station { kind: 0, x: -6.6, z: -3.9 })
+    w.square(.Counter, 6.0, -2.6, 0, 1.4, 0.4, 1.0)
+    w.stations.push(Station { kind: 1, x: 6.0, z: -1.7 })
+    w.square(.Shelf, 6.0, -5.4, 0, 1.6, 0.4, 1.9)
+    w.square(.Workbench, -1.6, -5.0, 0, 1.1, 0.5, 1.0)
+    w.stations.push(Station { kind: 2, x: -1.6, z: -4.0 })
+    w.square(.Board, 1.6, -5.6, 0, 0.7, 0.12, 1.6)
+    w.stations.push(Station { kind: 3, x: 1.4, z: -4.2 })
+    w.put(.Hatch, -0.6, 4.6, 0.0, 1.0)
+    w.stations.push(Station { kind: 4, x: -0.6, z: 4.2 })
+    w.round(.NestBed, -6.6, 2.4, 0.0, 1.0, 0.9, 0.4)
+    w.stations.push(Station { kind: 5, x: -5.0, z: 2.2 })
+    w.put(.Rug, -2.4, 0.2, 0.0, 1.4)
+    w.round(.Stove, -8.0, -1.2, 0.0, 1.0, 0.45, 1.3)
+    w.round(.Barrel, 8.2, 4.8, 0.0, 1.0, 0.38, 0.95)
+    w.round(.Barrel, 7.4, 5.2, 0.7, 1.0, 0.38, 0.95)
+    w.square(.CrateStack, 5.4, 5.0, 0, 0.6, 0.6, 1.6)
+    w.square(.Table, -2.6, 0.4, 0, 0.7, 0.45, 0.75)
+    w.round(.Lamp, 2.2, 1.8, 0.0, 1.0, 0.12, 3.0)
+    w.square(.Shelf, -8.4, 4.6, 1, 1.6, 0.4, 1.9)
+    w.zone_add("The Nest", -9.0, -6.0, 9.0, 6.0)
+    w.starts.push(p2(-1.6, 2.4))
+    w.index()
+    move w
+}

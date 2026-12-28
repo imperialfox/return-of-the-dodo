@@ -1,0 +1,17 @@
+# World
+
+A made-up island, inspired by Mauritius and not a map of it.
+
+**What happened.** Everyone agrees the dodo is extinct. There is a certificate. The dodo disagrees, and so do a few friends who are also supposed to be gone.
+
+**The residents**, all species lost from the Mascarenes:
+- **The dodo.** Says nothing. Files no paperwork.
+- **Old Cylindraspis**, giant tortoise, trader. Pays less than it is worth and tells you so.
+- **Madame Rale**, red rail, sets the errands. Has almost smiled.
+- **The solitaire**, at the workbench. Improves anything, for materials.
+
+**The Company**, the animals that came on the ships and stayed as management: rat clerks and auditors, macaques, boar bailiffs, and the Factor, who keeps the extinction certificates in the mill.
+
+**Places.** The Nest, under an old cellar hatch. On Cane Coast: Trou Rouille, a village of painted tin; the Overseer's House; the Checkpoint; the Company Depot; Belle Misère Mill; the North Jetty, Smuggler's Cut and the Culvert.
+
+**Tone.** Deadpan. The joke is bureaucracy meeting survival. Colonial history is the background, and the target of the joke is always the Company, never the people it exploited. No real people, companies or tragedies are named.

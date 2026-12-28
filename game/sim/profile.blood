@@ -1,0 +1,563 @@
+/// What survives a raid: belongings, the hideout, errands and the numbers that measure a dodo.
+namespace sim
+
+@derive(std.Json)
+pub struct Remains { pub x: f32, pub z: f32, pub items: Vec<Item> }
+
+@derive(Copy, Eq, std.Json)
+pub struct Errand { pub open: bool, pub done: bool, pub n: u32 }
+
+@derive(std.Json)
+pub struct Profile {
+    pub cash: u32
+    pub stash: Vec<Item>
+    /// 0 and 1 guns, 2 vest, 3 helmet, 4 pack.
+    pub worn: Vec<Item>
+    pub pack: Vec<Item>
+    /// The gizzard: whatever a dodo swallows is not lost with the rest of the dodo.
+    pub gizzard: Vec<Item>
+    /// Levels: 0 workbench, 1 chest, 2 gizzard, 3 nest.
+    pub levels: Vec<u32>
+    pub errands: Vec<Errand>
+    /// 0 gentle, 1 fair, 2 harsh.
+    pub level: u32
+    pub raids: u32
+    pub escapes: u32
+    pub deaths: u32
+    pub kills: u32
+    pub remains: Vec<Remains>
+    pub wiser: bool
+}
+
+pub const POCKETS: u32 = 8
+pub const STASH_SIZES: [u64; 3] = [30, 42, 60]
+
+pub fn new_profile() -> Profile {
+    let p = Profile {
+        cash: 120, stash: bag(STASH_SIZES[0]), worn: bag(5), pack: bag(POCKETS.to_u64()), gizzard: bag(1),
+        levels: Vec.filled<u32>(4, 0), errands: Vec.filled<Errand>(ERRANDS, Errand { open: false, done: false, n: 0 }),
+        level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], wiser: false,
+    }
+    p.worn[0] = loaded(G_PISTOL, 0.85)
+    p.pack[0] = item(A_LIGHT, 36)
+    p.pack[1] = item(M_BAND, 2)
+    p.stash[0] = item(M_BAND, 2)
+    p.stash[1] = item(A_LIGHT, 40)
+    p.stash[2] = item(X_CLOTH, 2)
+    p.stash[3] = item(P_SATCH, 1)
+    p.stash[4] = item(V_CANE, 1)
+    p.errands[0].open = true
+    p.errands[1].open = true
+    move p
+}
+
+// ── carrying ────────────────────────────────────────────────────────────────────────────────────
+
+pub const CARRY: f32 = 26.0
+
+pub fn Sim.weight(s: Sim) -> f32 { bag_weight(s.defs, s.pro.worn) + bag_weight(s.defs, s.pro.pack) + bag_weight(s.defs, s.pro.gizzard) }
+
+/// Load as a share of what a dodo can carry.
+pub fn Sim.burden(s: Sim) -> f32 { s.weight() / CARRY }
+
+/// 0 light, 1 normal, 2 heavy, 3 overloaded.
+pub fn load_band(k: f32) -> u32 { if k <= 0.35 { 0 } else if k <= 0.75 { 1 } else if k <= 1.0 { 2 } else { 3 } }
+
+pub fn pack_slots(defs: [ItemDef], worn: [Item]) -> u64 { (POCKETS + if worn[4].id != 0 { defs[worn[4].id.to_u64()].a } else { 0 }).to_u64() }
+
+/// Resize the pack after changing bags. Answers false, changing nothing, when the contents would not fit.
+pub fn Sim.refit(mut s: Sim, slots: u64) -> bool {
+    let used: u64 = 0
+    for it in s.pro.pack { if it.id != 0 { used += 1 } }
+    if used > slots { return false }
+    let next = bag(slots)
+    let k: u64 = 0
+    for it in s.pro.pack { if it.id != 0 { next[k] = it; k += 1 } }
+    s.pro.pack = move next
+    true
+}
+
+@derive(Copy, Eq)
+pub enum Area { Pack, Worn, Gizzard, Stash, Cache }
+
+pub fn Sim.area_len(s: Sim, a: Area) -> u64 {
+    match a {
+        .Pack => s.pro.pack.len(),
+        .Worn => s.pro.worn.len(),
+        .Gizzard => s.pro.gizzard.len(),
+        .Stash => s.pro.stash.len(),
+        .Cache => if s.open >= 0 { s.caches[s.open.to_u64()].items.len() } else { 0u64 },
+    }
+}
+
+pub fn Sim.at(s: Sim, a: Area, i: u64) -> Item {
+    if i >= s.area_len(a) { return EMPTY }
+    match a {
+        .Pack => s.pro.pack[i],
+        .Worn => s.pro.worn[i],
+        .Gizzard => s.pro.gizzard[i],
+        .Stash => s.pro.stash[i],
+        .Cache => {
+            let c = s.open.to_u64()
+            if i < s.caches[c].known.to_u64() { s.caches[c].items[i] } else { EMPTY }
+        }
+    }
+}
+
+pub fn Sim.set(mut s: Sim, a: Area, i: u64, it: Item) {
+    match a {
+        .Pack => { s.pro.pack[i] = it }
+        .Worn => { s.pro.worn[i] = it }
+        .Gizzard => { s.pro.gizzard[i] = it }
+        .Stash => { s.pro.stash[i] = it }
+        .Cache => { let c = s.open.to_u64(); s.caches[c].items[i] = it }
+    }
+}
+
+/// Which worn slot an item belongs in, or -1.
+pub fn worn_slot(kind: Kind) -> i32 {
+    match kind { .Gun => 0, .Vest => 2, .Helm => 3, .Pack => 4, _ => -1 }
+}
+
+/// May `it` sit in slot `i` of `a`? The gizzard takes small things only: no guns, armour or bags.
+pub fn Sim.fits(s: Sim, a: Area, i: u64, it: Item) -> bool {
+    if it.id == 0 { return true }
+    let k = s.defs[it.id.to_u64()].kind
+    match a {
+        .Worn => {
+            let w = worn_slot(k)
+            w == i.to_i32() || (w == 0 && i == 1)
+        }
+        .Gizzard => worn_slot(k) < 0 && s.defs[it.id.to_u64()].weight * it.n.to_f32() <= 1.6,
+        _ => true,
+    }
+}
+
+/// Move, stack or swap between any two slots. The single rule every device's inventory goes through.
+pub fn Sim.shift(mut s: Sim, fa: Area, fi: u64, ta: Area, ti: u64) -> bool {
+    if fa == ta && fi == ti { return false }
+    if fi >= s.area_len(fa) || ti >= s.area_len(ta) { return false }
+    if (fa == .Stash || ta == .Stash) && s.phase != .Base { return false }
+    let a = s.at(fa, fi)
+    let b = s.at(ta, ti)
+    if a.id == 0 { return false }
+    if !s.fits(ta, ti, a) || !s.fits(fa, fi, b) { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    let cap = s.defs[a.id.to_u64()].stack
+    // Changing bags changes how much the pack holds.
+    if ta == .Worn && ti == 4 || fa == .Worn && fi == 4 {
+        let pick = if ta == .Worn { a } else { b }
+        let slots = (POCKETS + if pick.id != 0 { s.defs[pick.id.to_u64()].a } else { 0 }).to_u64()
+        s.set(fa, fi, EMPTY)
+        s.set(ta, ti, EMPTY)
+        // Refitting closes gaps, so keep both bags in hand until it has settled.
+        if !s.refit(slots) {
+            s.set(fa, fi, a)
+            s.set(ta, ti, b)
+            s.say("Empty some pockets first.")
+            s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
+            return false
+        }
+        if ta == .Worn {
+            s.set(ta, ti, a)
+            if b.id != 0 {
+                if fa == .Pack { let _ = bag_add(s.defs, mut s.pro.pack, b) } else { s.set(fa, fi, b) }
+            }
+        } else {
+            if ta == .Pack {
+                let rest = bag_add(s.defs, mut s.pro.pack, a)
+                if rest.id != 0 {
+                    // No room for the bag inside itself: put it back on.
+                    s.set(.Worn, 4, a)
+                    let _ = s.refit(pack_slots(s.defs, s.pro.worn))
+                    s.say("No room to stow the bag.")
+                    return false
+                }
+            } else {
+                s.set(ta, ti, a)
+            }
+            if b.id != 0 { s.set(.Worn, 4, b) }
+        }
+        s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
+        s.dirty = true
+        return true
+    }
+    if a.id == b.id && cap > 1 {
+        let k = if cap - b.n < a.n { cap - b.n } else { a.n }
+        if k == 0 { return false }
+        if ta == .Gizzard && s.defs[a.id.to_u64()].weight * (b.n + k).to_f32() > 1.6 { return false }
+        let na = a
+        let nb = b
+        na.n -= k
+        nb.n += k
+        s.set(ta, ti, nb)
+        s.set(fa, fi, if na.n == 0 { EMPTY } else { na })
+    } else {
+        s.set(ta, ti, a)
+        s.set(fa, fi, b)
+    }
+    if fa == .Cache && a.id != 0 { s.tally.found += 1 }
+    if fa == .Worn || ta == .Worn { s.me.reload = 0.0; s.me.burst = 0 }
+    s.emit(if ta == .Worn { .Equip } else { .Take }, s.me.x, s.me.z, a.id.to_f32(), 0.0)
+    s.dirty = true
+    true
+}
+
+/// The one-tap move: loot goes to the pack, pack goes to the stash or the open container, gear goes on.
+pub fn Sim.quick(mut s: Sim, fa: Area, fi: u64) -> bool {
+    let it = s.at(fa, fi)
+    if it.id == 0 { return false }
+    let d = s.defs[it.id.to_u64()].kind
+    let w = worn_slot(d)
+    if fa != .Worn && w >= 0 {
+        // Wear it when the place for it is free.
+        if s.pro.worn[w.to_u64()].id == 0 { return s.shift(fa, fi, .Worn, w.to_u64()) }
+        if w == 0 && s.pro.worn[1].id == 0 { return s.shift(fa, fi, .Worn, 1) }
+    }
+    if d == .Cash && fa == .Cache {
+        let c = s.open.to_u64()
+        s.pro.cash += it.n
+        s.tally.cash += it.n
+        s.caches[c].items[fi] = EMPTY
+        s.emit(.Coin, s.me.x, s.me.z, it.n.to_f32(), 0.0)
+        s.dirty = true
+        return true
+    }
+    let to: Area = if fa == .Pack || fa == .Worn || fa == .Gizzard { if s.open >= 0 { .Cache } else if s.phase == .Base { .Stash } else if fa == .Pack { .Gizzard } else { .Pack } } else { .Pack }
+    // Top up matching stacks first, then use a gap.
+    let n = s.area_len(to)
+    let moved = false
+    let cap = s.defs[it.id.to_u64()].stack
+    if cap > 1 {
+        for i in 0..n {
+            let b = s.at(to, i)
+            if b.id == it.id && b.n < cap && s.at(fa, fi).id != 0 { if s.shift(fa, fi, to, i) { moved = true } }
+        }
+    }
+    if s.at(fa, fi).id == 0 { return true }
+    for i in 0..n {
+        let hidden = to == .Cache && i >= s.caches[s.open.to_u64()].known.to_u64()
+        if !hidden && s.at(to, i).id == 0 && s.fits(to, i, it) { return s.shift(fa, fi, to, i) }
+    }
+    if !moved { s.say(if to == .Pack { "Your pockets are full." } else { "No room there." }); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0) }
+    moved
+}
+
+/// Put half a stack into the first free slot of the same place.
+pub fn Sim.split(mut s: Sim, a: Area, i: u64) -> bool {
+    let it = s.at(a, i)
+    if it.n < 2 { return false }
+    for k in 0..s.area_len(a) {
+        if s.at(a, k).id == 0 && s.fits(a, k, it) {
+            let half = it
+            half.n = it.n / 2
+            let rest = it
+            rest.n = it.n - half.n
+            s.set(a, i, rest)
+            s.set(a, k, half)
+            s.dirty = true
+            return true
+        }
+    }
+    false
+}
+
+/// Leave something on the ground (in a raid) or sell nothing at all (at home it stays put).
+pub fn Sim.drop(mut s: Sim, a: Area, i: u64) -> bool {
+    let it = s.at(a, i)
+    if it.id == 0 || s.phase != .Raid || a == .Cache { return false }
+    if a == .Worn && i == 4 {
+        s.say("Take the bag off first.")
+        return false
+    }
+    s.set(a, i, EMPTY)
+    let c: i64 = -1
+    for k in 0..s.caches.len() {
+        if s.caches[k].kind == 7 && dist(s.caches[k].x, s.caches[k].z, s.me.x, s.me.z) < 1.5 { c = k.to_i64() }
+    }
+    if c >= 0 {
+        let rest = bag_add(s.defs, mut s.caches[c.to_u64()].items, it)
+        if rest.id != 0 { s.set(a, i, rest) }
+    } else {
+        let b = bag(8)
+        b[0] = it
+        s.caches.push(Cache { kind: 7, x: s.me.x, z: s.me.z, yaw: s.me.yaw, items: move b, known: 8, search: 0.0, breed: 0 })
+    }
+    s.emit(.Drop, s.me.x, s.me.z, 0.0, 0.0)
+    true
+}
+
+pub fn Sim.take_all(mut s: Sim) {
+    if s.open < 0 { return }
+    let n = s.area_len(.Cache)
+    for i in 0..n { if s.at(.Cache, i).id != 0 { let _ = s.quick(.Cache, i) } }
+}
+
+pub fn Sim.store_all(mut s: Sim) {
+    if s.phase != .Base { return }
+    for i in 0..s.pro.pack.len() {
+        let rest = bag_add(s.defs, mut s.pro.stash, s.pro.pack[i])
+        s.pro.pack[i] = rest
+    }
+    s.emit(.Take, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+}
+
+pub fn Sim.sort_stash(mut s: Sim) {
+    bag_sort(s.defs, mut s.pro.stash)
+    s.dirty = true
+}
+
+/// How many of something the player owns outside the gizzard and worn slots.
+pub fn Sim.owned(s: Sim, id: u32) -> u32 { bag_count(s.pro.stash, id) + bag_count(s.pro.pack, id) }
+
+pub fn Sim.spend(mut s: Sim, id: u32, n: u32) {
+    let got = bag_take(mut s.pro.pack, id, n)
+    if got < n { let _ = bag_take(mut s.pro.stash, id, n - got) }
+}
+
+/// Give the player something at home: stash first, then pockets.
+pub fn Sim.gift(mut s: Sim, it: Item) -> bool {
+    let rest = bag_add(s.defs, mut s.pro.stash, it)
+    if rest.id == 0 { return true }
+    bag_add(s.defs, mut s.pro.pack, rest).id == 0
+}
+
+
+priv fn free_slots(b: [Item]) -> u64 {
+    let n: u64 = 0
+    for it in b { if it.id == 0 { n += 1 } }
+    n
+}
+
+// ── the trader ──────────────────────────────────────────────────────────────────────────────────
+
+/// What Old Cylindraspis sells: item, how many at once, and how many escapes before it appears.
+@derive(Copy)
+pub struct Ware { pub id: u32, pub n: u32, pub after: u32 }
+
+pub const WARES: [Ware; 16] = [
+    Ware { id: 6, n: 30, after: 0 }, Ware { id: 11, n: 1, after: 0 }, Ware { id: 1, n: 1, after: 0 },
+    Ware { id: 8, n: 8, after: 0 }, Ware { id: 14, n: 1, after: 0 }, Ware { id: 17, n: 1, after: 0 },
+    Ware { id: 19, n: 1, after: 0 }, Ware { id: 12, n: 1, after: 1 }, Ware { id: 3, n: 1, after: 1 },
+    Ware { id: 2, n: 1, after: 2 }, Ware { id: 13, n: 1, after: 1 }, Ware { id: 15, n: 1, after: 2 },
+    Ware { id: 9, n: 20, after: 2 }, Ware { id: 7, n: 30, after: 3 }, Ware { id: 20, n: 1, after: 3 },
+    Ware { id: 4, n: 1, after: 4 },
+]
+
+pub fn Sim.price(s: Sim, w: Ware) -> u32 { s.defs[w.id.to_u64()].value * w.n }
+
+pub fn Sim.buy(mut s: Sim, i: u64) -> bool {
+    let w = WARES[i]
+    let cost = s.price(w)
+    if s.phase != .Base || s.pro.escapes < w.after || s.pro.cash < cost { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if free_slots(s.pro.stash) + free_slots(s.pro.pack) == 0 { s.say("Nowhere to put it."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    let it = if is_gun(w.id) { loaded(w.id, 0.9) } else { item(w.id, w.n) }
+    if !s.gift(it) { return false }
+    s.pro.cash -= cost
+    s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    true
+}
+
+pub fn Sim.sell(mut s: Sim, a: Area, i: u64) -> bool {
+    let it = s.at(a, i)
+    if s.phase != .Base || it.id == 0 || a == .Cache { return false }
+    if s.defs[it.id.to_u64()].kind == .Quest { s.say("Nobody will buy that. It is evidence."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if a == .Worn && i == 4 { s.say("Take the bag off first."); return false }
+    s.pro.cash += sale_value(s.defs, it)
+    s.set(a, i, EMPTY)
+    s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    true
+}
+
+pub fn Sim.repair_cost(s: Sim, it: Item) -> u32 {
+    if it.id == 0 || worn_slot(s.defs[it.id.to_u64()].kind) < 0 { return 0 }
+    ((1.0 - it.cond) * s.defs[it.id.to_u64()].value.to_f32() * 0.4).to_u32()
+}
+
+/// Mending brings worn gear most of the way back; age still shows.
+pub fn Sim.repair(mut s: Sim, a: Area, i: u64) -> bool {
+    let it = s.at(a, i)
+    let cost = s.repair_cost(it)
+    if s.phase != .Base || cost == 0 || it.cond > 0.93 || s.pro.cash < cost { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    s.pro.cash -= cost
+    it.cond = 0.95
+    s.set(a, i, it)
+    s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    true
+}
+
+/// A dodo with no gun and no money gets one on the house, so no run of bad luck is final.
+pub fn Sim.charity(mut s: Sim) -> bool {
+    if !s.destitute() { return false }
+    let _ = s.gift(loaded(G_PISTOL, 0.6))
+    let _ = s.gift(item(A_LIGHT, 27))
+    let _ = s.gift(item(M_BAND, 1))
+    s.say("\"On the house. Try not to be extinct about it.\"")
+    s.emit(.Take, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    true
+}
+
+pub fn Sim.destitute(s: Sim) -> bool {
+    if s.pro.cash >= 180 { return false }
+    for it in s.pro.stash { if is_gun(it.id) { return false } }
+    for it in s.pro.pack { if is_gun(it.id) { return false } }
+    !is_gun(s.pro.worn[0].id) && !is_gun(s.pro.worn[1].id)
+}
+
+// ── making and building ─────────────────────────────────────────────────────────────────────────
+
+/// Up to three ingredients; id 0 is unused.
+@derive(Copy)
+pub struct Recipe { pub out: u32, pub n: u32, pub level: u32, pub a: u32, pub an: u32, pub b: u32, pub bn: u32, pub c: u32, pub cn: u32 }
+
+pub const RECIPES: [Recipe; 10] = [
+    Recipe { out: 11, n: 2, level: 0, a: 23, an: 2, b: 0, bn: 0, c: 0, cn: 0 },
+    Recipe { out: 6, n: 30, level: 0, a: 25, an: 1, b: 24, bn: 1, c: 0, cn: 0 },
+    Recipe { out: 8, n: 10, level: 0, a: 22, an: 1, b: 24, bn: 1, c: 0, cn: 0 },
+    Recipe { out: 19, n: 1, level: 0, a: 23, an: 4, b: 27, bn: 1, c: 0, cn: 0 },
+    Recipe { out: 9, n: 20, level: 1, a: 25, an: 2, b: 24, bn: 1, c: 0, cn: 0 },
+    Recipe { out: 7, n: 30, level: 1, a: 25, an: 1, b: 24, bn: 1, c: 22, cn: 1 },
+    Recipe { out: 15, n: 1, level: 1, a: 22, an: 6, b: 27, bn: 2, c: 0, cn: 0 },
+    Recipe { out: 20, n: 1, level: 1, a: 23, an: 6, b: 27, bn: 3, c: 0, cn: 0 },
+    Recipe { out: 10, n: 20, level: 2, a: 25, an: 2, b: 24, bn: 2, c: 22, cn: 2 },
+    Recipe { out: 16, n: 1, level: 2, a: 22, an: 10, b: 26, bn: 3, c: 23, cn: 4 },
+]
+
+pub fn Sim.can_make(s: Sim, r: Recipe) -> bool {
+    s.pro.levels[0] >= r.level && s.owned(r.a) >= r.an && (r.b == 0 || s.owned(r.b) >= r.bn) && (r.c == 0 || s.owned(r.c) >= r.cn)
+}
+
+pub fn Sim.make(mut s: Sim, i: u64) -> bool {
+    let r = RECIPES[i]
+    if s.phase != .Base || !s.can_make(r) || free_slots(s.pro.stash) + free_slots(s.pro.pack) == 0 { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    s.spend(r.a, r.an)
+    if r.b != 0 { s.spend(r.b, r.bn) }
+    if r.c != 0 { s.spend(r.c, r.cn) }
+    let _ = s.gift(item(r.out, r.n))
+    s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    true
+}
+
+/// An improvement to the Nest: `what` indexes `Profile.levels`, `to` is the level it grants.
+@derive(Copy)
+pub struct Upgrade { pub what: u32, pub to: u32, pub cash: u32, pub a: u32, pub an: u32, pub b: u32, pub bn: u32 }
+
+pub const UPGRADES: [Upgrade; 8] = [
+    Upgrade { what: 0, to: 1, cash: 200, a: 22, an: 4, b: 26, bn: 1 },
+    Upgrade { what: 0, to: 2, cash: 800, a: 26, an: 4, b: 25, bn: 6 },
+    Upgrade { what: 1, to: 1, cash: 150, a: 22, an: 3, b: 27, bn: 2 },
+    Upgrade { what: 1, to: 2, cash: 600, a: 22, an: 8, b: 26, bn: 2 },
+    Upgrade { what: 2, to: 1, cash: 300, a: 13, an: 1, b: 29, bn: 1 },
+    Upgrade { what: 2, to: 2, cash: 1200, a: 13, an: 3, b: 31, bn: 1 },
+    Upgrade { what: 3, to: 1, cash: 200, a: 23, an: 5, b: 27, bn: 1 },
+    Upgrade { what: 3, to: 2, cash: 700, a: 23, an: 10, b: 12, bn: 2 },
+]
+
+/// The next step for one part of the Nest, or -1 when it is finished.
+pub fn Sim.next_upgrade(s: Sim, what: u32) -> i32 {
+    for i in 0..8u64 { if UPGRADES[i].what == what && UPGRADES[i].to == s.pro.levels[what.to_u64()] + 1 { return i.to_i32() } }
+    -1
+}
+
+pub fn Sim.can_build(s: Sim, u: Upgrade) -> bool { s.pro.cash >= u.cash && s.owned(u.a) >= u.an && s.owned(u.b) >= u.bn }
+
+pub fn Sim.build(mut s: Sim, i: u64) -> bool {
+    let u = UPGRADES[i]
+    if s.phase != .Base || s.pro.levels[u.what.to_u64()] + 1 != u.to || !s.can_build(u) { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    s.pro.cash -= u.cash
+    s.spend(u.a, u.an)
+    s.spend(u.b, u.bn)
+    s.pro.levels[u.what.to_u64()] = u.to
+    if u.what == 1 { while s.pro.stash.len() < STASH_SIZES[u.to.to_u64()] { s.pro.stash.push(EMPTY) } }
+    if u.what == 2 { s.pro.gizzard.push(EMPTY) }
+    if u.what == 3 { s.me.hp = s.max_hp() }
+    s.emit(.Build, s.me.x, s.me.z, 1.0, 0.0)
+    s.dirty = true
+    true
+}
+
+/// A better nest makes a sturdier dodo.
+pub fn Sim.max_hp(s: Sim) -> f32 { 100.0 + s.pro.levels[3].to_f32() * 12.0 }
+
+// ── errands ─────────────────────────────────────────────────────────────────────────────────────
+
+pub const ERRANDS: u64 = 9
+
+@derive(Copy, Eq)
+pub enum Task { Escape, Bring, Kill, Visit, Build }
+
+pub struct ErrandDef {
+    pub name: str
+    pub text: str
+    pub task: Task
+    /// Item, enemy kind (99 is any), zone or upgrade, by task.
+    pub what: u32
+    pub n: u32
+    pub cash: u32
+    pub gift: u32
+    pub gift_n: u32
+    /// The errand this one follows, or -1.
+    pub after: i32
+}
+
+priv fn errand(name: str, text: str, task: Task, what: u32, n: u32, cash: u32, gift: u32, gift_n: u32, after: i32) -> ErrandDef {
+    ErrandDef { name: name.clone(), text: text.clone(), task, what, n, cash, gift, gift_n, after }
+}
+
+pub fn errand_table() -> Vec<ErrandDef> {
+    [
+        errand("Prove them wrong", "Go up the hatch, look about, and come home alive. Officially this is impossible.", .Escape, 0, 1, 120, M_BAND, 2, -1),
+        errand("Roof money", "Bring four scrap tin. The ceiling is developing opinions.", .Bring, X_TIN, 4, 90, X_GEAR, 1, -1),
+        errand("Rat arithmetic", "Subtract five Company rats from the island.", .Kill, 0, 5, 160, A_LIGHT_AP, 30, 0),
+        errand("A proper bench", "Improve the workbench. The hammer is currently a rock.", .Build, 0, 1, 80, X_POWDER, 3, 1),
+        errand("Read the room", "Find the Company Depot and get back with your feathers.", .Visit, 2, 1, 200, G_SHOT, 1, 2),
+        errand("Pork futures", "The bailiffs are boars. Retire two of them.", .Kill, 3, 2, 260, V_TIN, 1, 4),
+        errand("Paid in full", "Bring the ledger from the mill office. It lists every egg.", .Bring, Q_LEDGER, 1, 600, G_CARB, 1, 4),
+        errand("Dead on paper", "The Factor keeps your extinction certificate. Take it from him.", .Bring, Q_CERT, 1, 900, P_FRAME, 1, 6),
+        errand("The return", "Escape five times. Let them update their museum.", .Escape, 0, 5, 1500, T_PORTRAIT, 1, 7),
+    ]
+}
+
+/// Progress towards an errand, counting goods owned right now.
+pub fn Sim.errand_have(s: Sim, d: ErrandDef, i: u64) -> u32 {
+    match d.task {
+        .Bring => s.owned(d.what),
+        .Build => s.pro.levels[d.what.to_u64()],
+        _ => s.pro.errands[i].n,
+    }
+}
+
+pub fn Sim.errand_tick(mut s: Sim, task: Task, what: u32) {
+    let t = errand_table()
+    for i in 0..t.len() {
+        if s.pro.errands[i].open && !s.pro.errands[i].done && t[i].task == task {
+            let hit = task == .Escape || t[i].what == what || t[i].what == 99 || (task == .Kill && t[i].what == 0 && (what == 1 || what == 4))
+            if hit && s.pro.errands[i].n < t[i].n {
+                s.pro.errands[i].n += 1
+                if s.pro.errands[i].n == t[i].n {
+                    s.say("Errand ready: ${t[i].name}")
+                    s.emit(.Quest, s.me.x, s.me.z, 0.0, 0.0)
+                }
+            }
+        }
+    }
+}
+
+pub fn Sim.claim(mut s: Sim, i: u64) -> bool {
+    let t = errand_table()
+    if s.phase != .Base || !s.pro.errands[i].open || s.pro.errands[i].done || s.errand_have(t[i], i) < t[i].n { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if free_slots(s.pro.stash) + free_slots(s.pro.pack) == 0 { s.say("Make some room for the reward first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if t[i].task == .Bring { s.spend(t[i].what, t[i].n) }
+    s.pro.errands[i].done = true
+    s.pro.cash += t[i].cash
+    if t[i].gift != 0 { let _ = s.gift(if is_gun(t[i].gift) { loaded(t[i].gift, 1.0) } else { item(t[i].gift, t[i].gift_n) }) }
+    for k in 0..t.len() { if t[k].after == i.to_i32() { s.pro.errands[k].open = true } }
+    s.emit(.Quest, s.me.x, s.me.z, 1.0, 0.0)
+    s.dirty = true
+    true
+}

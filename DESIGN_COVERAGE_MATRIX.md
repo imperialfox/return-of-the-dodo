@@ -1,0 +1,49 @@
+# Coverage of the research dossier
+
+Source: `research/Escape_From_Duckov_Visual_Study_Expanded.html`, read in full. Its screenshots are linked from other sites. Three could be opened (a daytime camp, a night storm, the warehouse screen) and were used for comparison only, never as assets. The rest were missing or on sites not reachable from here.
+
+What the three showed that this game lacked, since added: tracers bright enough to read at a glance, calmer ground with less grain, colour that changes completely in a storm, and numbers floating off hits.
+
+**Tested** means exercised in Chromium by a script or in a simulation test, as named. **Built** means present and seen running, without a test of its own. Neither means a person has judged it.
+
+| Finding in the dossier | What this game does | Status | Evidence |
+|---|---|---|---|
+| Leaving is a decision the player owns | Three exits, each with its own price | Tested | Sim tests for pirogue and culvert; culvert in browser |
+| Stakes are legible before leaving | Hatch panel lists kit, warnings and remains | Built | Screens reviewed |
+| Death starts a second kind of mission | Remains, one trip to recover | Tested | Sim test; `saves.cjs` |
+| A small safe slot softens loss | The gizzard, one slot to three | Tested | Sim test |
+| No death spiral | Charity pistol, culvert is free | Tested | Sim test |
+| Weight trades against movement | Four bands; overload allowed, noisy and slow | Tested | Sim test |
+| Fixed map, varied encounters | Fixed island, seeded enemies, loot and hour | Tested | Sim tests |
+| Time pressure from weather | Wind turns at 8 minutes, full cyclone at 13 | Built | Scripted raids only |
+| Enemies as readable states | Idle, wary, investigate, search, combat, dazed; the wounded break for cover, but nobody flees outright | Tested in part | Sim tests, except breaking for cover |
+| Tells before danger | Meter, "!", laser, snort and wind-up | Tested in part | Boar and clerk in sim tests |
+| Alerts spread, tracking is not perfect | Calls to neighbours, last known place only | Tested | Sim tests |
+| Senses: sight, sound, cover | Cone, noise by action and surface, cane hides | Tested | Sim tests |
+| Limited sight, sound as second channel | Darkened world, noise rings, panned sound | Built | Rings and dark reviewed; sound unheard |
+| Learnable recoil on the reticle | Kick, drift and settle per gun | Tested | Sim test |
+| Guns with distinct jobs | Five, three calibres | Built | Pistol only in browser |
+| Ammunition grades and armour | Hard rounds, classes, wear | Tested | Sim test |
+| Repair as an economy | Trader mends for a fee | Tested | Sim test |
+| Precise aim rewards | A steady shot through the middle does 1.75 times the damage | Built | |
+| Melee and stealth | Peck, decisive from behind | Tested | Sim test |
+| Boss with a way to read him | The Factor | Built | Not fought in browser |
+| Base upgrades open options | Four lines, two steps each | Tested | Sim test |
+| Quests teach the game | Nine errands in order | Tested in part | First claimed in browser |
+| Items show why to keep them | "Wanted for" and "Needed to" notes | Built | |
+| Useful friction, not busywork | Search takes time; take all, store all, sort | Tested | Browser |
+| Status always readable | Health, wind, load, clock, rounds, bleeding | Tested | Browser screens |
+| Safe place feels different | Lamplit Nest with its own music | Built | Music unheard |
+| Difficulty as a contract | Three levels, chosen each trip | Built | Untuned |
+| Strong silhouettes, clear ground | See ART_DIRECTION.md | Built | Screens reviewed |
+| Responsive controls and feedback | Fixed step, held presses, shake, hit marks | Tested in part | Feel needs people |
+| Controller support | Every screen and action | Tested | Simulated controller |
+| Phone play | Twin thumbs, large buttons, safe areas | Tested in part | Not on a phone |
+| Many regions | One region | Not started | |
+| Attachments and customisation | | Not started | |
+| Throwables | | Not started | |
+| Rebinding | | Not started | |
+| Photo mode | | Not planned | |
+
+## Where it departs on purpose
+Overload slows rather than stops. The loud exit rings a bell. The safe slot is small and grows. The hero has a beak and uses it.

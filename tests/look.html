@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#111}canvas{display:block;width:100vw;height:100vh}</style><canvas id="c"></canvas>
+<script type="module">
+import { Renderer } from '/web/gl.js'; import { Game, furnish } from '/web/bridge.js';
+const c = document.getElementById('c');
+window.boot = async () => {
+  const t0 = performance.now(); const g = await Game.load('/dist/dodo.wasm', [7, 0]); const r = new Renderer(c);
+  await furnish(g, r); window.g = g; window.r = r;
+  const inp = g.buf('in', 64, Float32Array), w = g.buf('wd', 16, Uint32Array);
+  window.shot = (o) => {
+    const W = innerWidth, H = innerHeight;
+    const step = (dt, dep) => { const i = g.buf('in', 64, Float32Array), k = g.buf('wd', 16, Uint32Array); i.view.set([W, H, o.mx || 0, o.mz || 0, o.ax ?? 3, o.az ?? 3, 0, 0]); k.view.set([o.fire ? 1 : 0, o.aim ? 1 : 0, dep ? 1 : 0, o.seed ?? 5]); g.guard(() => g.x.dodo_frame(g.h, dt, i.ptr, 64, k.ptr, 16)); };
+    if (o.raid) step(0.016, true);
+    if (o.x !== undefined) g.x.dodo_debug_warp(g.h, o.x, o.z, o.hour ?? 0, o.t ?? 0);
+    for (let i = 0; i < (o.n ?? 40); i++) step(1 / 60, false);
+    const f = g.picture(); r.draw(f, W, H); return { ...r.stats, inst: f.instCount / 20, dust: f.dustCount / 14 };
+  };
+  let bytes = 0, tris = 0; for (const m of r.meshes.values()) { bytes += m.bytes; tris += m.tris; }
+  return { ms: performance.now() - t0, bytes, tris, samples: r.samples, hdr: r.hdr[0], heap: g.x.memory.buffer.byteLength };
+};
+</script>

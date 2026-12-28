@@ -1,0 +1,474 @@
+/// What is on screen while you play: health, ammunition, the reticle, warnings and thumb controls.
+namespace app
+
+priv const CACHE_NAMES: [str; 8] = ["Crate", "Locker", "Drawers", "Strongbox", "Cabinet", "Body", "Your remains", "Dropped goods"]
+priv const STATION_NAMES: [str; 6] = ["Stash", "Old Cylindraspis, trader", "Workbench", "Errands", "The hatch", "Your nest"]
+pub const EXIT_NAMES: [str; 3] = ["Pirogue", "The Culvert", "Smuggler's cart"]
+
+/// Symbols, in the order the host draws them into the atlas.
+pub const S_HEART: u32 = 0
+pub const S_WIND: u32 = 1
+pub const S_DROP: u32 = 2
+pub const S_WEIGHT: u32 = 3
+pub const S_SKULL: u32 = 4
+pub const S_CLOCK: u32 = 5
+pub const S_HAND: u32 = 6
+pub const S_RELOAD: u32 = 7
+pub const S_DODGE: u32 = 8
+pub const S_BEAK: u32 = 9
+pub const S_EYE: u32 = 10
+pub const S_SWAP: u32 = 11
+pub const S_CROSS: u32 = 12
+pub const S_CLOSE: u32 = 13
+pub const S_CHECK: u32 = 14
+pub const S_COIN: u32 = 15
+pub const S_LOCK: u32 = 16
+pub const S_BAG: u32 = 17
+pub const S_MAP: u32 = 18
+pub const S_PAUSE: u32 = 19
+pub const S_STORM: u32 = 20
+pub const S_SHIELD: u32 = 21
+pub const S_ROUND: u32 = 22
+pub const S_EXIT: u32 = 23
+
+pub fn clock(t: f32) -> str {
+    let n = sim.maxf(t, 0.0).to_u32()
+    let m = n / 60
+    let s = n % 60
+    if s < 10 { "$m:0$s" } else { "$m:$s" }
+}
+
+/// One decimal place.
+pub fn tenth(x: f32) -> str {
+    let n = (x * 10.0 + 0.5).to_u32()
+    "${n / 10}.${n % 10}"
+}
+
+/// World to interface units. The last number is negative behind the camera.
+pub fn App.place(a: App, x: f32, y: f32, z: f32) -> (f32, f32, f32) {
+    let (nx, ny, w) = a.scene.project(x, y, z)
+    ((nx * 0.5 + 0.5) * a.ui.w, (0.5 - ny * 0.5) * a.ui.h, w)
+}
+
+pub fn App.draw(mut a: App) {
+    let home = a.sim.world.map == 1
+    match a.screen {
+        .Play => a.hud()
+        .Title => a.title()
+        .Over => { a.toasts_up(a.ui.t + 60.0); a.over() }
+        _ => {
+            if a.sim.phase == .Raid && a.screen == .Bag { a.vitals() }
+            a.panels()
+        }
+    }
+    if a.ui.dev == .Touch && a.ui.h > a.ui.w * 1.05 { a.turn_round() }
+}
+
+priv fn App.turn_round(mut a: App) {
+    let (w, h) = (a.ui.w, a.ui.h)
+    a.ui.fill(rect(0.0, 0.0, w, h), INK, 0.93, 0.0)
+    let t = (a.ui.time * 1.4).sin() * 0.5 + 0.5
+    a.ui.frame(rect(w * 0.5 - 40.0 - t * 26.0, h * 0.42 - 66.0 + t * 26.0, 80.0 + t * 52.0, 132.0 - t * 52.0), INK2, 1.0, 14.0, GOLD, 1.0, 4.0)
+    a.ui.text(HEAD, 34.0, w * 0.5, h * 0.60, "Turn the phone sideways", CREAM, 1.0, .Mid)
+    a.ui.text(BODY, 21.0, w * 0.5, h * 0.60 + 40.0, "Dodos are wider than they are tall.", DIM, 1.0, .Mid)
+}
+
+pub fn App.toasts_up(mut a: App, y0: f32) {
+    let y = y0
+    let first = if a.toasts.len() > 3 { a.toasts.len() - 3 } else { 0u64 }
+    for i in first..a.toasts.len() {
+        let t = a.toasts[i].t
+        let k = sim.smooth(0.0, 0.18, t) * (1.0 - sim.smooth(4.2, 5.0, t))
+        let s = a.toasts[i].text.clone()
+        let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
+        let w = a.ui.width(BODY, size, s) + 34.0
+        a.ui.fill(rect(a.ui.w * 0.5 - w * 0.5, y - (1.0 - k) * 10.0, w, size + 14.0), INK, 0.82 * k, 10.0)
+        a.ui.text(BODY, size, a.ui.w * 0.5, y - (1.0 - k) * 10.0 + size * 0.5 + 7.0, s, CREAM, k, .Mid)
+        y += size + 20.0
+    }
+}
+
+/// Health, wind, load.
+priv fn App.vitals(mut a: App) {
+    let raid = a.sim.phase == .Raid
+    let touch = a.ui.dev == .Touch
+    let small = a.ui.small
+    let w: f32 = if small { 172.0 } else { 250.0 }
+    let x = a.ui.l + (if small { 18.0 } else { 26.0 })
+    let y = if touch || small { a.ui.t + 14.0 } else { a.ui.h - a.ui.b - 86.0 }
+    a.ui.glow(rect(x - 4.0, y - 4.0, w + 40.0, if small { 50.0 } else { 62.0 }), INK, 0.62, 16.0, 12.0)
+    let hp = a.sim.me.hp / a.sim.max_hp()
+    let beat = if hp < 0.35 { 1.0 + 0.14 * (a.ui.time * 8.0).sin() } else { 1.0 }
+    a.ui.sym(22.0 * beat, x + 10.0, y + 9.0, S_HEART, if hp < 0.35 { RED } else { CREAM }, 1.0)
+    a.ui.bar(rect(x + 28.0, y, w, if small { 15.0 } else { 18.0 }), hp, if hp < 0.35 { RED } else { LEAF }, a.hp_lag)
+    let n = (a.sim.me.hp + 0.99).to_u32()
+    a.ui.text(HEAD, if small { 12.0 } else { 14.0 }, x + 28.0 + w * 0.5, y + (if small { 7.5 } else { 9.0 }), "$n", INK, 0.9, .Mid)
+    let y2 = y + (if small { 21.0 } else { 26.0 })
+    a.ui.sym(15.0, x + 10.0, y2 + 4.0, S_WIND, SKY, 1.0)
+    a.ui.bar(rect(x + 28.0, y2, w * 0.82, 7.0), a.sim.me.wind / 100.0, SKY, 0.0)
+    let k = a.sim.burden()
+    let band = sim.load_band(k)
+    let kg = tenth(a.sim.weight())
+    let name = if band == 0 { "light" } else if band == 1 { "steady" } else if band == 2 { "heavy" } else { "overloaded" }
+    let y3 = y2 + (if small { 19.0 } else { 24.0 })
+    a.ui.sym(15.0, x + 10.0, y3, S_WEIGHT, if band > 1 { RED } else { CREAM }, 0.9)
+    a.ui.label(BODY, if small { 13.0 } else { 15.0 }, x + 28.0, y3, "$kg kg, $name", if band > 1 { 0xffb09e } else { CREAM }, 0.95, .Left)
+    if a.sim.me.bleed > 0.0 {
+        let p = 0.65 + 0.35 * (a.ui.time * 7.0).sin()
+        a.ui.sym(17.0, x + w - 40.0, y3, S_DROP, RED, p)
+        a.ui.label(BODY, 14.0, x + w - 28.0, y3, "Bleeding", 0xffb09e, p, .Left)
+    }
+    if a.sim.me.sneak && raid { a.ui.sym(20.0, x + w + 48.0, y + 8.0, S_EYE, CREAM, 0.9) }
+}
+
+priv fn App.gun_card(mut a: App) {
+    let touch = a.ui.dev == .Touch
+    let small = a.ui.small
+    let it = a.sim.held()
+    let w: f32 = if small { 168.0 } else { 236.0 }
+    let h: f32 = if small { 48.0 } else { 74.0 }
+    let x = if touch { a.ui.w * 0.5 - w * 0.5 } else { a.ui.w - a.ui.r - w - 22.0 }
+    let y = a.ui.h - a.ui.b - h - (if small { 10.0 } else { 20.0 })
+    a.ui.frame(rect(x, y, w, h), INK, 0.72, 12.0, CREAM, 0.14, 1.2)
+    if !sim.is_gun(it.id) {
+        a.ui.sym(h * 0.6, x + h * 0.6, y + h * 0.5, S_BEAK, GOLD, 1.0)
+        a.ui.text(HEAD, if small { 17.0 } else { 22.0 }, x + h * 1.15, y + h * 0.5, "Beak", CREAM, 1.0, .Left)
+        return
+    }
+    let g = sim.gun_of(it.id)
+    a.ui.item(rect(x + 4.0, y - h * 0.22, h * 1.4, h * 1.4), it.id, 1.0)
+    let spare: u32 = 0
+    for q in a.sim.pro.pack { if q.id == it.round { spare += q.n } }
+    let low = it.load * 4 <= g.mag
+    let load = it.load
+    let size: f32 = if small { 27.0 } else { 40.0 }
+    let lw = a.ui.width(HEAD, size, "$load")
+    let nx = x + w - (if small { 62.0 } else { 88.0 })
+    a.ui.text(HEAD, size, nx, y + h * 0.42, "$load", if low { RED } else { CREAM }, 1.0, .Right)
+    a.ui.text(HEAD, size * 0.5, nx + 6.0, y + h * 0.48, "/ $spare", if spare == 0 { RED } else { DIM }, 1.0, .Left)
+    let hard = it.round == sim.A_LIGHT_AP || it.round == sim.A_HEAVY_AP
+    let kind = if it.round == sim.A_SHELL { "shells" } else if hard { "hard rounds" } else { "rounds" }
+    a.ui.text(BODY, if small { 11.0 } else { 14.0 }, x + w - 12.0, y + h - (if small { 9.0 } else { 14.0 }), kind, if hard { SKY } else { DIM }, 1.0, .Right)
+    if a.other_rounds(it) {
+        let ky = y - 15.0
+        if touch { a.ui.sym(15.0, x + w - 50.0, ky, S_SWAP, CREAM, 0.95); a.ui.label(BODY, 12.0, x + w - 39.0, ky, "tap", CREAM, 0.95, .Left) } else { let _ = a.key_cap(x + 6.0, y + h - 14.0, hint(a.ui.dev, T_AMMO)) }
+    }
+    if it.cond < 0.35 { a.ui.text(BODY, 12.0, x + 12.0, y + h - 10.0, "worn", RED, 1.0, .Left) }
+    // The other gun, smaller, behind.
+    let o = a.sim.pro.worn[(1 - a.sim.me.slot).to_u64()]
+    if sim.is_gun(o.id) && !small { a.ui.item(rect(x + w - 62.0, y - 48.0, 58.0, 58.0), o.id, 0.6) }
+}
+
+/// Is there another kind of round in the pack for this gun?
+priv fn App.other_rounds(a: App, it: sim.Item) -> bool {
+    let cal = sim.gun_of(it.id).cal
+    for q in a.sim.pro.pack { if q.id != 0 && q.id != it.round && a.sim.defs[q.id.to_u64()].kind == .Ammo && a.sim.defs[q.id.to_u64()].a == cal { return true } }
+    false
+}
+
+priv fn App.key_cap(mut a: App, x: f32, cy: f32, s: str) -> f32 {
+    let w = sim.maxf(a.ui.width(HEAD, 14.0, s) + 14.0, 24.0)
+    a.ui.fill(rect(x, cy - 12.0, w, 24.0), CREAM, 1.0, 6.0)
+    a.ui.text(HEAD, 14.0, x + w * 0.5, cy, s, INK, 1.0, .Mid)
+    w
+}
+
+/// A floating offer to do something, with the right key on it.
+priv fn App.offer(mut a: App, x: f32, y: f32, s: str) {
+    let k = hint(a.ui.dev, T_ACT)
+    let touch = a.ui.dev == .Touch
+    let kw = if touch { 0.0 } else { sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0) + 8.0 }
+    let w = a.ui.width(BODY, 17.0, s) + kw + 24.0
+    let l = sim.clampf(x - w * 0.5, a.ui.l + 8.0, a.ui.w - w - 8.0)
+    a.ui.fill(rect(l, y - 18.0, w, 36.0), INK, 0.84, 11.0)
+    if !touch { let _ = a.key_cap(l + 8.0, y, k) }
+    a.ui.text(BODY, 17.0, l + 12.0 + kw, y, s, CREAM, 1.0, .Left)
+}
+
+priv fn App.hud(mut a: App) {
+    let raid = a.sim.phase == .Raid
+    let (w, h) = (a.ui.w, a.ui.h)
+    let (mx, mz) = (a.sim.me.x, a.sim.me.z)
+    let my = a.sim.world.y(mx, mz)
+    let small = a.ui.small
+    a.marks(raid)
+    if raid {
+        a.vitals()
+        a.gun_card()
+        a.timer()
+        a.reticle(my)
+    } else {
+        // At home the purse matters more than the pulse.
+        let x = a.ui.l + 22.0
+        let y = a.ui.t + 28.0
+        a.ui.sym(22.0, x + 8.0, y, S_COIN, GOLD, 1.0)
+        a.ui.label(HEAD, 22.0, x + 26.0, y, "${a.sim.pro.cash}", CREAM, 1.0, .Left)
+        a.ui.label(BODY, 15.0, x, y + 28.0, "The Nest", DIM, 1.0, .Left)
+    }
+
+    // Something in reach.
+    if a.sim.focus == .Cache {
+        let i = a.sim.focus_i
+        let k = a.sim.caches[i].kind.to_u64()
+        let (x, y, _w) = a.place(a.sim.caches[i].x, a.sim.world.y(mx, mz) + 1.3, a.sim.caches[i].z)
+        let empty = a.sim.caches[i].known.to_u64() >= a.sim.caches[i].items.len()
+        for it in a.sim.caches[i].items { if it.id != 0 { empty = false } }
+        let name = CACHE_NAMES[k]
+        a.offer(x, y - 26.0, if empty { "$name (empty)" } else { "$name" })
+    } else if a.sim.focus == .Station {
+        let i = a.sim.focus_i
+        let (x, y, _w) = a.place(a.sim.world.stations[i].x, 1.6, a.sim.world.stations[i].z - 0.6)
+        a.offer(x, sim.maxf(y - 20.0, a.ui.t + 40.0), STATION_NAMES[a.sim.world.stations[i].kind.to_u64()])
+    } else if a.sim.focus == .Bell { a.offer(w * 0.5, h * 0.36, "Ring for the pirogue (loud)") }
+    else if a.sim.focus == .Pay { a.offer(w * 0.5, h * 0.36, "Pay the smuggler ${sim.FARE} rupees") }
+
+    a.exit_state()
+    a.toasts_up(a.ui.t + (if raid { 54.0 } else { 20.0 }))
+    if raid && !small && a.ui.dev != .Touch { a.tracker() }
+    if !raid && a.sim.pro.raids == 0 && a.sim.focus == .None { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, "The hatch is by the south wall. The other animals will sell, make and ask for things.", CREAM, 0.9, .Mid) }
+    if a.ui.dev == .Touch { a.touch_draw() }
+}
+
+/// Signs over enemies, noises out of sight, and where hurt came from.
+priv fn App.marks(mut a: App, raid: bool) {
+    if !raid { return }
+    let (mx, mz) = (a.sim.me.x, a.sim.me.z)
+    let (cx, cy, _w) = a.place(mx, a.sim.world.y(mx, mz) + 0.6, mz)
+    for i in 0..a.sim.mobs.len() {
+        let shown = a.sim.mobs[i].shown
+        let mood = a.sim.mobs[i].mood
+        if shown < 0.35 || mood == .Dead { continue }
+        let kind = a.sim.mobs[i].kind
+        let tall: f32 = if kind == sim.FACTOR { 2.5 } else if kind == sim.BOAR { 1.6 } else { 1.95 }
+        let (x, y, _d) = a.place(a.sim.mobs[i].x, a.sim.world.y(a.sim.mobs[i].x, a.sim.mobs[i].z) + tall, a.sim.mobs[i].z)
+        let full = sim.breed(kind).hp
+        if a.sim.mobs[i].hp < full - 0.5 {
+            let bw: f32 = if kind == sim.FACTOR { 90.0 } else { 46.0 }
+            a.ui.bar(rect(x - bw * 0.5, y + 14.0, bw, 5.0), a.sim.mobs[i].hp / full, RED, 0.0)
+        }
+        let n = a.sim.mobs[i].notice
+        if mood == .Combat && a.sim.mobs[i].t < 1.3 || mood == .Windup {
+            let pop = 1.0 + 0.5 * (1.0 - sim.smooth(0.0, 0.2, a.sim.mobs[i].t))
+            a.ui.label(HEAD, 30.0 * pop, x, y - 6.0, "!", RED, shown, .Mid)
+        } else if mood == .Investigate || mood == .Search { a.ui.label(HEAD, 26.0, x, y - 6.0, "?", GOLD, shown, .Mid) }
+        else if (mood == .Idle || mood == .Wary) && n > 0.04 {
+            a.ui.arc(x, y - 6.0, 11.0, 4.0, 0.0, 1.0, INK, 0.6 * shown)
+            a.ui.arc(x, y - 6.0, 11.0, 4.0, 0.0, sim.sat(n), GOLD, shown)
+        } else if mood == .Dazed { let t = a.ui.time * 5.0; for k in 0..3u32 { let q = t + k.to_f32() * 2.1; a.ui.fill(rect(x + q.sin() * 18.0 - 3.0, y + 6.0 + q.cos() * 5.0, 6.0, 6.0), GOLD, 1.0, 3.0) } }
+    }
+    for q in a.hurts {
+        let (x, y, _d) = a.place(q.x, a.sim.world.y(q.x, q.z) + 1.5 + q.t * 1.3, q.z)
+        let n = (q.n + 0.5).to_u32()
+        a.ui.label(HEAD, (if q.crit { 27.0 } else { 19.0 }) * (1.0 + 0.4 * (1.0 - sim.smooth(0.0, 0.12, q.t))), x + 16.0, y, "$n", if q.crit { GOLD } else { CREAM }, 1.0 - sim.smooth(0.45, 0.75, q.t), .Mid)
+    }
+    for p in a.pings {
+        let dx = p.x - mx
+        let dz = p.z - mz
+        let d = sim.maxf((dx * dx + dz * dz).sqrt(), 0.1)
+        let turn = dx.atan2(0.0 - dz) / sim.TAU
+        let k = 1.0 - sim.smooth(0.2, 1.3, p.t)
+        let r = 74.0 + sim.minf(d, 16.0) * 3.0 + p.t * 10.0
+        let arc = sim.mix(0.11, 0.04, sim.sat(d / 18.0))
+        a.ui.arc(cx, cy, r, if p.kind == 1 { 6.0 } else { 3.5 }, turn - arc * 0.5 + 1.0, arc, if p.kind == 1 { RED } else if p.kind == 2 { GOLD } else { CREAM }, k * 0.8)
+    }
+    if a.sim.me.hurt > 0.0 {
+        let t = a.sim.me.hurt_yaw
+        let r: f32 = 92.0
+        a.ui.arc(cx, cy, r, 9.0, (sim.PI - t) / sim.TAU - 0.06 + 1.0, 0.12, RED, sim.sat(a.sim.me.hurt * 3.0))
+    }
+    if a.sim.me.heal > 0.0 {
+        let t = 1.0 - a.sim.me.heal / sim.mend_time(a.sim.me.heal_id)
+        a.ui.arc(cx, cy, 46.0, 6.0, 0.0, 1.0, INK, 0.5)
+        a.ui.arc(cx, cy, 46.0, 6.0, 0.0, t, LEAF, 1.0)
+    }
+    // On the gentle setting the ways out stay in view.
+    if a.sim.pro.level == 0 || a.sim.boat < 900.0 {
+        for i in 0..a.sim.world.exits.len() {
+            let e = a.sim.world.exits[i]
+            if a.sim.pro.level != 0 && e.kind != 0 { continue }
+            let d = sim.dist(e.x, e.z, mx, mz)
+            if d < 6.0 { continue }
+            let (x, y, _v) = a.place(e.x, 0.8, e.z)
+            let qx = sim.clampf(x, a.ui.l + 60.0, a.ui.w - a.ui.r - 60.0)
+            let qy = sim.clampf(y, a.ui.t + (if a.ui.small { 92.0 } else if qx < a.ui.l + 280.0 { 150.0 } else { 70.0 }), a.ui.h - a.ui.b - 110.0)
+            let m = d.to_u32()
+            a.ui.sym(20.0, qx, qy, S_EXIT, LEAF, 0.9)
+            a.ui.label(BODY, 13.0, qx, qy + 18.0, "${m} m", CREAM, 0.9, .Mid)
+        }
+    }
+}
+
+priv fn App.reticle(mut a: App, my: f32) {
+    let me_x = a.sim.me.x
+    let me_z = a.sim.me.z
+    let armed = sim.is_gun(a.sim.held().id)
+    let (x, y, _w) = a.place(a.sim.me.aim_x, my + 0.72, a.sim.me.aim_z)
+    if a.ui.dev != .Mouse && !(a.ui.dev == .Touch && a.pad.aim_id != NO_FINGER) && !(a.ui.dev == .Pad && (a.pad.rx != 0.0 || a.pad.ry != 0.0 || a.pad.btn(6) || a.pad.btn(7))) { return }
+    // Spread drawn at true size: rounds land inside the ring.
+    let d = sim.dist(a.sim.me.aim_x, a.sim.me.aim_z, me_x, me_z)
+    let (ex, ey, _v) = a.place(a.sim.me.aim_x + 1.0, my + 0.72, a.sim.me.aim_z)
+    let r = sim.clampf(a.sim.spread() * d * (ex - x), 5.0, 120.0) + a.sim.me.climb * 14.0
+    let hex: u32 = if a.sim.me.reload > 0.0 { DIM } else { CREAM }
+    a.ui.fill(rect(x - 2.5, y - 2.5, 5.0, 5.0), 0x07100f, 0.7, 2.5)
+    a.ui.fill(rect(x - 1.5, y - 1.5, 3.0, 3.0), hex, 1.0, 1.5)
+    if armed {
+        for k in 0..4u32 {
+            let (sx, sy): (f32, f32) = if k == 0 { (1.0, 0.0) } else if k == 1 { (-1.0, 0.0) } else if k == 2 { (0.0, 1.0) } else { (0.0, -1.0) }
+            let l: f32 = 9.0
+            let bx = x + sx * (r + l * 0.5)
+            let by = y + sy * (r + l * 0.5)
+            let bw = if sx != 0.0 { l } else { 2.4 }
+            let bh = if sx != 0.0 { 2.4 } else { l }
+            a.ui.fill(rect(bx - bw * 0.5 - 1.0, by - bh * 0.5 - 1.0, bw + 2.0, bh + 2.0), 0x07100f, 0.55, 2.0)
+            a.ui.fill(rect(bx - bw * 0.5, by - bh * 0.5, bw, bh), hex, 1.0, 1.0)
+        }
+    } else { a.ui.arc(x, y, 13.0, 2.4, 0.0, 1.0, CREAM, 0.8) }
+    if a.sim.me.reload > 0.0 && armed {
+        let t = 1.0 - a.sim.me.reload / sim.gun_of(a.sim.held().id).reload
+        a.ui.arc(x, y, 24.0, 5.0, 0.0, 1.0, INK, 0.6)
+        a.ui.arc(x, y, 24.0, 5.0, 0.0, t, GOLD, 1.0)
+    }
+    if a.hit_t > 0.0 {
+        let c: u32 = if a.hit_kind == 2 { RED } else if a.hit_kind == 1 { GOLD } else { 0xffffff }
+        let s = 9.0 + a.hit_t * 30.0
+        for k in 0..4u32 {
+            let q = k.to_f32() * 1.5708 + 0.7854
+            a.ui.fill(rect(x + q.cos() * s - 3.0, y + q.sin() * s - 3.0, 6.0, 6.0), c, sim.sat(a.hit_t * 6.0), 3.0)
+        }
+    }
+    if armed && a.sim.held().load == 0 && a.sim.me.reload <= 0.0 { a.ui.label(HEAD, 15.0, x, y + 34.0, "Empty", RED, 1.0, .Mid) }
+}
+
+/// Time left before the weather turns, or how bad it is.
+priv fn App.timer(mut a: App) {
+    let left = sim.STORM_AT - a.sim.t
+    let storm = a.sim.storm()
+    let s = if left > 0.0 { clock(left) } else if storm < 1.0 { "Cyclone in ${clock(sim.STORM_FULL - a.sim.t)}" } else { "Cyclone ashore" }
+    let size: f32 = if a.ui.small { 16.0 } else { 20.0 }
+    let w = a.ui.width(HEAD, size, s) + 46.0
+    let x = a.ui.w * 0.5 - w * 0.5
+    let hot = left < 60.0
+    a.ui.fill(rect(x, a.ui.t + 10.0, w, size + 14.0), if left <= 0.0 { 0x5a1d18 } else { INK }, 0.8, 11.0)
+    a.ui.sym(size, x + 18.0, a.ui.t + 17.0 + size * 0.5, if left > 0.0 { S_CLOCK } else { S_STORM }, if hot { RED } else { GOLD }, 1.0)
+    a.ui.text(HEAD, size, x + 34.0, a.ui.t + 17.0 + size * 0.5, s, CREAM, 1.0, .Left)
+}
+
+/// The way out you are standing in.
+priv fn App.exit_state(mut a: App) {
+    if a.sim.phase != .Raid { return }
+    let (w, h) = (a.ui.w, a.ui.h)
+    if a.sim.boat < 900.0 && a.sim.boat > 0.0 {
+        let s = "Pirogue in ${clock(a.sim.boat + 0.9)}"
+        a.ui.label(HEAD, 18.0, w * 0.5, a.ui.t + (if a.ui.small { 52.0 } else { 62.0 }), s, LEAF, 1.0, .Mid)
+    }
+    if a.sim.exit < 0 { return }
+    let e = a.sim.world.exits[a.sim.exit.to_u64()]
+    let y = h * 0.27
+    if a.sim.exit_ready(a.sim.exit) {
+        let t = a.sim.exit_t / sim.exit_time(e.kind)
+        a.ui.label(HEAD, 24.0, w * 0.5, y - 26.0, "Leaving by ${EXIT_NAMES[e.kind.to_u64()]}", LEAF, 1.0, .Mid)
+        a.ui.bar(rect(w * 0.5 - 130.0, y, 260.0, 12.0), t, LEAF, 0.0)
+    } else if e.kind == 1 { a.ui.label(HEAD, 19.0, w * 0.5, y, "Too loaded for the culvert: carry half or less", 0xffb09e, 1.0, .Mid) }
+}
+
+/// The errands you are on.
+priv fn App.tracker(mut a: App) {
+    let t = sim.errand_table()
+    let y = a.ui.t + 26.0
+    let n: u32 = 0
+    for i in 0..t.len() {
+        if n >= 3 || !a.sim.pro.errands[i].open || a.sim.pro.errands[i].done { continue }
+        let have = a.sim.errand_have(t[i], i)
+        let need = t[i].n
+        let done = have >= need
+        let shown = if have > need { need } else { have }
+        a.ui.glow(rect(a.ui.l + 18.0, y - 13.0, 232.0, 26.0), INK, 0.62, 10.0, 6.0)
+        a.ui.text(BODY, 16.0, a.ui.l + 28.0, y, t[i].name, if done { LEAF } else { CREAM }, 1.0, .Left)
+        if done { a.ui.sym(15.0, a.ui.l + 234.0, y, S_CHECK, LEAF, 1.0) } else { a.ui.text(HEAD, 14.0, a.ui.l + 242.0, y, "$shown/$need", CREAM, 0.9, .Right) }
+        y += 34.0
+        n += 1
+    }
+}
+
+// ── thumbs ───────────────────────────────────────────────────────────────────────────
+
+@derive(Copy)
+pub struct Btn { pub bit: u32, pub sym: u32, pub x: f32, pub y: f32, pub r: f32 }
+
+/// Where the touch buttons sit, from the bottom right corner in, within a thumb's sweep.
+pub fn App.layout(a: App) -> Vec<Btn> {
+    let x = a.ui.w - a.ui.r
+    let y = a.ui.h - a.ui.b
+    let out: Vec<Btn> = [
+        Btn { bit: T_DODGE, sym: S_DODGE, x: x - 46.0, y: y - 206.0, r: 30.0 },
+        Btn { bit: T_RELOAD, sym: S_RELOAD, x: x - 208.0, y: y - 40.0, r: 26.0 },
+        Btn { bit: T_SWAP, sym: S_SWAP, x: x - 272.0, y: y - 40.0, r: 24.0 },
+        Btn { bit: T_PECK, sym: S_BEAK, x: x - 112.0, y: y - 218.0, r: 26.0 },
+        Btn { bit: T_HEAL, sym: S_CROSS, x: x - 172.0, y: y - 200.0, r: 24.0 },
+        Btn { bit: T_BAG, sym: S_BAG, x: x - 40.0, y: a.ui.t + 34.0, r: 24.0 },
+        Btn { bit: T_MAP, sym: S_MAP, x: x - 98.0, y: a.ui.t + 34.0, r: 24.0 },
+        Btn { bit: T_PAUSE, sym: S_PAUSE, x: x - 156.0, y: a.ui.t + 34.0, r: 24.0 },
+        Btn { bit: T_SNEAK, sym: S_EYE, x: a.ui.l + 40.0, y: y - 206.0, r: 24.0 },
+    ]
+    if a.sim.focus != .None { out.push(Btn { bit: T_ACT, sym: S_HAND, x: x - 232.0, y: y - 130.0, r: 33.0 }) }
+    if a.sim.phase == .Base { out.retain({ b => b.bit == T_ACT || b.bit == T_BAG || b.bit == T_PAUSE }) }
+    if a.set.lefty { for i in 0..out.len() { if out[i].y > a.ui.t + 60.0 { out[i].x = a.ui.w - out[i].x } } }
+    move out
+}
+
+/// Read the overlay: buttons first, then whatever fingers are left drive the sticks.
+pub fn App.touch_buttons(mut a: App, dt: f32) {
+    let all = a.layout()
+    let taken: Vec<Box> = []
+    for b in all {
+        taken.push(rect(b.x - b.r - 4.0, b.y - b.r - 4.0, b.r * 2.0 + 8.0, b.r * 2.0 + 8.0))
+        let (fresh, _held) = a.ui.thumb(b.x, b.y, b.r + 5.0)
+        if fresh { a.pad.taps |= b.bit; a.buzz = 8 }
+    }
+    // The gun card itself changes the rounds.
+    let card = rect(a.ui.w * 0.5 - 90.0, a.ui.h - a.ui.b - 64.0, 180.0, 64.0)
+    taken.push(card)
+    if a.sim.phase == .Raid { for g in a.ui.fingers { if g.fresh && card.has(g.x, g.y) { a.pad.taps |= T_AMMO; a.buzz = 8 } } }
+    a.pad.thumbs(a.ui, taken, dt)
+    // A panel opened by this touch must not take the same touch as a press of its own.
+    if a.pad.taps & (T_BAG | T_MAP | T_PAUSE) != 0 { a.ui.press = false }
+    if a.pad.taps & T_BAG != 0 { a.open(.Bag) }
+    else if a.pad.taps & T_MAP != 0 { a.open(.Map) }
+    else if a.pad.taps & T_PAUSE != 0 { a.open(.Pause) }
+}
+
+priv fn App.touch_draw(mut a: App) {
+    for b in a.layout() {
+        let (_f, held) = a.ui.thumb(b.x, b.y, b.r + 5.0)
+        let act = b.bit == T_ACT
+        let on = b.bit == T_SNEAK && a.sim.me.sneak
+        a.ui.frame(rect(b.x - b.r, b.y - b.r, b.r * 2.0, b.r * 2.0), if act { GOLD } else if on { LEAF } else { INK }, if act || on { 0.9 } else if held { 0.8 } else { 0.48 }, b.r, CREAM, if held { 0.9 } else { 0.4 }, 1.6)
+        a.ui.sym(b.r * 1.05, b.x, b.y, b.sym, if act || on { INK } else { CREAM }, 0.95)
+        if b.bit == T_HEAL {
+            let n: u32 = 0
+            for q in a.sim.pro.pack { if q.id == sim.M_BAND || q.id == sim.M_POULT { n += q.n } }
+            a.ui.fill(rect(b.x + b.r * 0.35, b.y + b.r * 0.35, 18.0, 18.0), if n == 0 { RED } else { CREAM }, 1.0, 9.0)
+            a.ui.text(HEAD, 12.0, b.x + b.r * 0.35 + 9.0, b.y + b.r * 0.35 + 9.0, "$n", INK, 1.0, .Mid)
+        }
+    }
+    let raid = a.sim.phase == .Raid
+    for s in 0..2u32 {
+        let on = if s == 0 { a.pad.move_id != NO_FINGER } else { a.pad.aim_id != NO_FINGER }
+        if s == 1 && !raid { continue }
+        let rest_y = a.ui.h - a.ui.b - 92.0
+        let x = if s == 0 { if on { a.pad.move_x } else { a.ui.l + 104.0 } } else if on { a.pad.aim_x } else { a.ui.w - a.ui.r - 96.0 }
+        let y = if on { if s == 0 { a.pad.move_y } else { a.pad.aim_y } } else { rest_y }
+        let dx = if s == 0 { a.pad.move_dx } else { a.pad.aim_dx }
+        let dy = if s == 0 { a.pad.move_dy } else { a.pad.aim_dy }
+        let l = (dx * dx + dy * dy).sqrt()
+        let k = if l > 1.0 { 1.0 / l } else { 1.0 }
+        let hot = s == 1 && l > TRIGGER
+        a.ui.arc(x, y, STICK, 2.0, 0.0, 1.0, if hot { RED } else { CREAM }, if on { 0.55 } else { 0.25 })
+        // The inner ring marks where aiming becomes shooting.
+        if s == 1 { a.ui.arc(x, y, STICK * TRIGGER, 1.2, 0.0, 1.0, RED, if on { 0.5 } else { 0.2 }) }
+        if s == 0 && a.pad.sprint_lock { a.ui.arc(x, y, STICK + 7.0, 3.0, 0.0, 1.0, SKY, 0.8) }
+        let tx = x + dx * k * STICK
+        let ty = y + dy * k * STICK
+        a.ui.frame(rect(tx - 25.0, ty - 25.0, 50.0, 50.0), if hot { RED } else { CREAM }, if on { 0.62 } else { 0.22 }, 25.0, CREAM, 0.6, 1.5)
+    }
+}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Return of the Dodo</title>
+<meta name="claude:search" content="A playable 3D top-down extraction survival game set on a fictional tropical island. The player is a dodo who leaves a hideout, searches for loot, fights rats, macaques and boars, and gets out before a cyclone. Works with keyboard and mouse, controller or touch.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Get in, find things, get out. An extraction survival game starring an animal that should not exist.">
+<meta name="theme-color" content="#10201f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dodo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="fonts/LilitaOne.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: "Lilita One"; src: url(fonts/LilitaOne.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; src: url(fonts/BarlowSemiCondensed-Medium.woff2) format("woff2"); font-display: block; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #10201f; color: #f6ecd2; overscroll-behavior: none; position: fixed; inset: 0; font: 500 18px "Barlow Semi Condensed", sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; opacity: 0; transition: opacity .5s; outline: none; }
+.ready canvas { opacity: 1; }
+[data-device="0"] canvas, [data-device="1"] canvas { cursor: none; }
+#safe { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#load, #fail { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 24px; transition: opacity .4s; }
+#load h1, #fail h1 { font: 400 clamp(30px, 6vmin, 52px)/1 "Lilita One", sans-serif; color: #f0b13e; margin: 0; }
+#load svg { width: clamp(90px, 22vmin, 170px); fill: #f0b13e; }
+#track { width: min(300px, 60vw); height: 8px; border-radius: 4px; background: #f6ecd226; overflow: hidden; }
+#bar { height: 100%; background: #9ccc5a; transform: scaleX(0); transform-origin: left; transition: transform .15s linear; }
+.ready #load { opacity: 0; pointer-events: none; }
+#fail { display: none; background: #1a0806f2; }
+.failed #fail { display: grid; }
+#fail p { max-width: 34em; margin: 0; } #why { opacity: .6; font-size: 14px; overflow-wrap: anywhere; }
+#fail button { font: 400 20px "Lilita One", sans-serif; color: #10201f; background: #f0b13e; border: 0; border-radius: 9px; padding: 12px 26px; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="The Return of the Dodo, a game drawn on this canvas"></canvas>
+<div id="safe"></div>
+<div id="load">
+  <svg viewBox="0 0 120 110" aria-hidden="true"><path d="M8 34C10 22 24 14 38 17C52 20 56 32 54 44C60 52 74 48 88 52C96 50 104 42 112 46C108 50 112 54 106 58C104 78 88 88 72 88L74 100L82 104H64L66 88L56 86L56 100L64 104H46L49 84C36 76 32 62 36 48C28 48 22 46 18 42C12 46 6 48 4 44C3 40 6 38 8 34ZM36 26a3 3 0 1 0 .1 0Z"/></svg>
+  <h1>Un-extincting</h1><div id="track"><div id="bar"></div></div>
+</div>
+<div id="fail" role="alert"><h1>The dodo has stopped</h1><p>Something broke. Your last save is untouched, so starting again picks up from there.</p><button onclick="location.reload()">Start again</button><p id="why"></p></div>
+<noscript>The game needs JavaScript to draw and to hear you.</noscript>
+<script type="module" src="main.js"></script>
+</body>
+</html>

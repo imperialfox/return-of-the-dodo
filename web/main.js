@@ -1,0 +1,151 @@
+// Starts the game and keeps the loop turning: devices in, Blood in the middle, picture and sound out.
+import { Renderer } from './gl.js';
+import { Game, furnish } from './bridge.js';
+import { makeFont } from './font.js';
+import { Input, FLOATS, WORDS } from './input.js';
+import { Sound } from './audio.js';
+import { Store, download, pickFile } from './store.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('game'), probe = $('safe');
+const params = new URLSearchParams(location.search);
+const encode = new TextEncoder(), decode = new TextDecoder();
+const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
+
+// Picture settings from best to plainest: [effects, share of the pixel budget].
+const LADDER = [[2, 1], [2, 0.75], [1, 0.7], [1, 0.5], [0, 0.45], [0, 0.3]];
+
+class Host {
+  async start() {
+    const bar = (v) => { $('bar').style.transform = `scaleX(${v})`; };
+    this.store = await Store.open();
+    this.sound = new Sound();
+    this.input = new Input(canvas, () => this.sound.wake?.());
+    this.r = new Renderer(canvas);
+    bar(0.05);
+    const seed = crypto.getRandomValues(new Uint32Array(2));
+    this.g = await Game.load(new URL('dodo.wasm', document.baseURI), seed);
+    await this.restore();
+    await this.dressUp((v) => bar(0.08 + v * 0.92));
+    this.watch();
+    this.last = performance.now(); this.rung = 0; this.times = []; this.calm = 0; this.ready = true;
+    document.body.classList.add('ready');
+    if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
+  }
+
+  /** Fill the graphics card. Runs again if the browser takes the card away. */
+  async dressUp(note) {
+    let mark = performance.now();
+    const font = await makeFont(this.r.gl);
+    this.r.font = font.texture;
+    const b = this.g.buf('font', font.table.length, Float32Array);
+    b.view.set(font.table); this.g.guard(() => this.g.x.dodo_font(this.g.h, b.ptr, font.table.length));
+    await furnish(this.g, this.r, async (i, n) => { note(i / n); if (performance.now() - mark > 24) { await pause(); mark = performance.now(); } });
+    this.r.map = this.r.image(this.g.paint(2), 512, 512, false);
+  }
+
+  watch() {
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.ready) { this.input.release(); this.frame(0.001, true); } else this.last = performance.now(); });
+    window.addEventListener('pagehide', () => { if (this.ready) this.frame(0.001, true); });
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
+    canvas.addEventListener('webglcontextrestored', async () => { this.r = new Renderer(canvas); await this.dressUp(() => {}); this.lost = false; });
+  }
+
+  // ── text in and out ──
+  give(what, text) {
+    const d = encode.encode(text), b = this.g.buf('text', d.length + 1, Uint8Array);
+    b.view.set(d);
+    return this.g.guard(() => this.g.x.dodo_read(this.g.h, what, b.ptr, d.length)) === 1;
+  }
+  take(what) { this.g.guard(() => this.g.x.dodo_write(this.g.h, what)); const t = this.g.bytes('out', 0); return decode.decode(t.data.slice(0, t.n)); }
+  say(n) { this.g.guard(() => this.g.x.dodo_say(this.g.h, n)); }
+
+  async restore() {
+    const set = await this.store.get('settings').catch(() => null);
+    if (typeof set === 'string') this.give(1, set);
+    else if (matchMedia('(prefers-reduced-motion: reduce)').matches) { const d = JSON.parse(this.take(1)); d.shake = 0; this.give(1, JSON.stringify(d)); }
+    const saves = await this.store.saves();
+    for (let i = 0; i < saves.length; i++) {
+      if (this.give(0, saves[i].text)) { this.store.trust(saves[i].slot); if (i) this.say(1); return; }
+    }
+    if (saves.length) { this.say(0); await this.store.put('damaged', saves[0].text).catch(() => {}); }
+  }
+
+  async obey(asks) {
+    if (asks & 1) this.store.save(this.take(0)).then(() => { this.saved = performance.now(); }, () => { if (!this.told) { this.told = true; this.say(4); } });
+    if (asks & 2) this.store.put('settings', this.take(1)).catch(() => {});
+    if (asks & 4) download(this.take(0));
+    if (asks & 8) { const t = await pickFile(); if (t !== null) { const ok = this.give(0, t.trim()); this.say(ok ? 2 : 3); if (ok) this.store.save(this.take(0)).catch(() => {}); } }
+    if (asks & 16) {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (document.fullscreenEnabled) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+      else this.say(5);
+    }
+    if (asks & 32) { this.rung = 0; this.times = []; this.stuck = 0; }
+  }
+
+  // ── the loop ──
+  loop(now) {
+    if (this.g.broken) return;
+    requestAnimationFrame((t) => this.loop(t));
+    const dt = Math.min((now - this.last) / 1000, 0.1);
+    this.last = now;
+    if (document.hidden || this.lost) return;
+    try { this.frame(dt, false); } catch (e) { fail(e); }
+    this.pace(dt);
+  }
+
+  frame(dt, hidden) {
+    const g = this.g, w = innerWidth, h = innerHeight, s = getComputedStyle(probe);
+    this.input.read(w, h, [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat), hidden);
+    const f = g.buf('in', FLOATS, Float32Array), k = g.buf('wd', WORDS, Uint32Array);
+    f.view.set(this.input.f); k.view.set(this.input.w);
+    g.guard(() => g.x.dodo_frame(g.h, dt, f.ptr, FLOATS, k.ptr, WORDS));
+    const st = g.words('state', 2, 8).data; this.state = Array.from(st.subarray(0, 8));
+    const [, asks, buzz, dev, quality] = this.state;
+    if (!hidden) {
+      this.input.buzz(buzz);
+      document.body.dataset.device = dev;
+      this.draw(w, h, quality);
+      const n = g.floats('snd', 7, 256).n, m = g.floats('air', 8, 16).n;
+      this.sound.tick(g.buf('snd', 1, Float32Array).view, n, g.buf('air', 1, Float32Array).view.slice(0, m));
+    }
+    if (asks) this.obey(asks);
+  }
+
+  draw(w, h, quality) {
+    const r = this.r, dpr = Math.min(devicePixelRatio || 1, 3), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+    // The world may be drawn smaller than the screen; the interface never is.
+    const [fx, share] = quality === 2 ? [0, 0.3] : LADDER[quality === 1 ? 0 : this.rung];
+    const budget = 2.4e6 * share;
+    r.quality = fx; r.scale = Math.min(1, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
+    r.draw(this.g.picture(), cw, ch);
+    const ui = this.g.floats('ui', 6, 16384);
+    r.drawUi(ui.data, ui.n, w, h);
+  }
+
+  /** Step the picture down when frames come late, and only try stepping up again after a long calm. */
+  pace(dt) {
+    if (this.state?.[4] !== 0) return;
+    this.times.push(dt);
+    if (this.times.length < 75) return;
+    const mid = this.times.sort((a, b) => a - b)[45] * 1000;
+    this.times = []; this.mid = mid;
+    if (mid > 19.5 && this.rung < LADDER.length - 1 && !(this.stuck > 1)) {
+      // A step that bought nothing means the limit is elsewhere, such as a phone saving power.
+      this.stuck = this.before && this.before < mid * 1.06 ? (this.stuck || 0) + 1 : 0;
+      if (this.stuck > 1) { this.rung = Math.max(0, this.rung - 2); return; }
+      this.before = mid; this.rung++; this.calm = 0; this.fell = this.rung;
+    } else if (mid < 17.5) { this.before = 0; if (this.rung > 0 && ++this.calm > 40 && this.rung > (this.fell || 0)) { this.rung--; this.calm = 0; } }
+  }
+}
+
+function fail(e) {
+  console.error(e);
+  $('why').textContent = e.message;
+  document.body.classList.add('failed');
+}
+
+const host = window.dodo = new Host();
+host.start().catch(fail);
+if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window && !params.has('nocache')) navigator.serviceWorker.register('sw.js').catch(() => {});

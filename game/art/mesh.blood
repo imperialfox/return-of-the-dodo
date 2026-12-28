@@ -1,0 +1,302 @@
+/// Model building: a transform, a pen that draws solid shapes, and the vertex layout.
+/// Every model in the game is made here from code, so every asset is original by construction.
+namespace art
+
+/// An affine transform: three axes and an origin.
+@derive(Copy)
+pub struct M {
+    pub ax: f32, pub ay: f32, pub az: f32
+    pub bx: f32, pub by: f32, pub bz: f32
+    pub cx: f32, pub cy: f32, pub cz: f32
+    pub x: f32, pub y: f32, pub z: f32
+}
+
+pub const ID: M = M { ax: 1.0, ay: 0.0, az: 0.0, bx: 0.0, by: 1.0, bz: 0.0, cx: 0.0, cy: 0.0, cz: 1.0, x: 0.0, y: 0.0, z: 0.0 }
+
+pub fn M.at(x: f32, y: f32, z: f32) -> M { M { x, y, z, ..ID } }
+
+/// `m.mul(n)` applies `n` first.
+pub fn M.mul(m: M, n: M) -> M {
+    M {
+        ax: m.ax * n.ax + m.bx * n.ay + m.cx * n.az, ay: m.ay * n.ax + m.by * n.ay + m.cy * n.az, az: m.az * n.ax + m.bz * n.ay + m.cz * n.az,
+        bx: m.ax * n.bx + m.bx * n.by + m.cx * n.bz, by: m.ay * n.bx + m.by * n.by + m.cy * n.bz, bz: m.az * n.bx + m.bz * n.by + m.cz * n.bz,
+        cx: m.ax * n.cx + m.bx * n.cy + m.cx * n.cz, cy: m.ay * n.cx + m.by * n.cy + m.cy * n.cz, cz: m.az * n.cx + m.bz * n.cy + m.cz * n.cz,
+        x: m.ax * n.x + m.bx * n.y + m.cx * n.z + m.x, y: m.ay * n.x + m.by * n.y + m.cy * n.z + m.y, z: m.az * n.x + m.bz * n.y + m.cz * n.z + m.z,
+    }
+}
+
+pub fn M.go(m: M, x: f32, y: f32, z: f32) -> M { M { x: m.ax * x + m.bx * y + m.cx * z + m.x, y: m.ay * x + m.by * y + m.cy * z + m.y, z: m.az * x + m.bz * y + m.cz * z + m.z, ..m } }
+
+/// Turn about the up axis; positive yaw swings +z towards +x.
+pub fn M.yaw(m: M, a: f32) -> M { let (s, c) = (a.sin(), a.cos()); m.mul(M { ax: c, az: 0.0 - s, cx: s, cz: c, ..ID }) }
+/// Tip about the x axis; positive pitch swings +y towards +z, which bows forward.
+pub fn M.pitch(m: M, a: f32) -> M { let (s, c) = (a.sin(), a.cos()); m.mul(M { by: c, bz: s, cy: 0.0 - s, cz: c, ..ID }) }
+/// Lean about the z axis; positive roll swings +x towards +y.
+pub fn M.roll(m: M, a: f32) -> M { let (s, c) = (a.sin(), a.cos()); m.mul(M { ax: c, ay: s, bx: 0.0 - s, by: c, ..ID }) }
+pub fn M.grow(m: M, x: f32, y: f32, z: f32) -> M { M { ax: m.ax * x, ay: m.ay * x, az: m.az * x, bx: m.bx * y, by: m.by * y, bz: m.bz * y, cx: m.cx * z, cy: m.cy * z, cz: m.cz * z, ..m } }
+pub fn M.size(m: M, s: f32) -> M { m.grow(s, s, s) }
+
+/// Floats per vertex: position 3, normal 3, colour 3, occlusion, roughness, glow, wind, tint share.
+pub const STRIDE: u64 = 14
+
+pub struct Mesh { pub v: Vec<f32>, pub i: Vec<u32> }
+
+/// Draws shapes into a mesh using a current transform, colour and surface.
+pub struct Pen {
+    pub mesh: Mesh
+    pub m: M
+    pub r: f32, pub g: f32, pub b: f32
+    pub rough: f32
+    pub glow: f32
+    pub wind: f32
+    pub tint: f32
+    pub ao: f32
+    /// Colour mottling strength, so flat shapes never look plastic.
+    pub grain: f32
+}
+
+pub fn pen() -> Pen { Pen { mesh: Mesh { v: [], i: [] }, m: ID, r: 1.0, g: 1.0, b: 1.0, rough: 0.85, glow: 0.0, wind: 0.0, tint: 0.0, ao: 1.0, grain: 0.05 } }
+
+/// sRGB channel to linear light.
+pub fn lin(c: f32) -> f32 { c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878) }
+
+pub fn Pen.ink(mut p: Pen, hex: u32) {
+    p.r = lin(((hex >> 16) & 255).to_f32() / 255.0)
+    p.g = lin(((hex >> 8) & 255).to_f32() / 255.0)
+    p.b = lin((hex & 255).to_f32() / 255.0)
+}
+
+/// Colour and roughness together.
+pub fn Pen.paint(mut p: Pen, hex: u32, rough: f32) { p.ink(hex); p.rough = rough }
+
+pub fn Pen.base(p: Pen) -> u32 { (p.mesh.v.len() / STRIDE).to_u32() }
+
+pub fn Pen.vert(mut p: Pen, x: f32, y: f32, z: f32, nx: f32, ny: f32, nz: f32) {
+    let m = p.m
+    let wx = m.ax * x + m.bx * y + m.cx * z + m.x
+    let wy = m.ay * x + m.by * y + m.cy * z + m.y
+    let wz = m.az * x + m.bz * y + m.cz * z + m.z
+    // Normals go through the cofactor matrix so squashed shapes still light correctly.
+    let ox = (m.by * m.cz - m.bz * m.cy) * nx + (m.cy * m.az - m.cz * m.ay) * ny + (m.ay * m.bz - m.az * m.by) * nz
+    let oy = (m.bz * m.cx - m.bx * m.cz) * nx + (m.cz * m.ax - m.cx * m.az) * ny + (m.az * m.bx - m.ax * m.bz) * nz
+    let oz = (m.bx * m.cy - m.by * m.cx) * nx + (m.cx * m.ay - m.cy * m.ax) * ny + (m.ax * m.by - m.ay * m.bx) * nz
+    let l = sim.maxf((ox * ox + oy * oy + oz * oz).sqrt(), 0.0000001)
+    let k = 1.0 + (sim.vnoise(wx * 3.1 + wy * 1.7, wz * 3.1 - wy * 2.3, 77) - 0.5) * 2.0 * p.grain
+    let v: [f32; 14] = [wx, wy, wz, ox / l, oy / l, oz / l, p.r * k, p.g * k, p.b * k, p.ao, p.rough, p.glow, p.wind, p.tint]
+    for q in v { p.mesh.v.push(q) }
+}
+
+pub fn Pen.tri(mut p: Pen, a: u32, b: u32, c: u32) { p.mesh.i.push(a); p.mesh.i.push(b); p.mesh.i.push(c) }
+pub fn Pen.quad(mut p: Pen, a: u32, b: u32, c: u32, d: u32) { p.tri(a, b, c); p.tri(a, c, d) }
+
+/// An ellipsoid centred on the pen. `lump` pushes the surface about for rocks and foliage.
+pub fn Pen.ball(mut p: Pen, rx: f32, ry: f32, rz: f32, seg: u32, lump: f32) {
+    let rings = seg / 2 + 1
+    let base = p.base()
+    let keep = p.m
+    p.m = p.m.grow(rx, ry, rz)
+    for j in 0..=rings {
+        let t = j.to_f32() / rings.to_f32() * sim.PI
+        for i in 0..=seg {
+            let a = (i % seg).to_f32() / seg.to_f32() * sim.TAU
+            let x = t.sin() * a.cos()
+            let y = t.cos()
+            let z = t.sin() * a.sin()
+            let k = 1.0 + (sim.vnoise(x * 1.9 + 5.0 + keep.x * 0.7, z * 1.9 + y * 2.3 + keep.z * 0.9, 31) - 0.5) * lump
+            p.vert(x * k, y * k, z * k, x, y, z)
+        }
+    }
+    for j in 0..rings {
+        for i in 0..seg {
+            let a = base + j * (seg + 1) + i
+            p.quad(a, a + 1, a + seg + 2, a + seg + 1)
+        }
+    }
+    p.m = keep
+}
+
+/// Spin a profile of (radius, height) pairs about the up axis, lowest first. Normals are smooth;
+/// repeat a point to make a hard edge.
+pub fn Pen.lathe(mut p: Pen, prof: [(f32, f32)], seg: u32) {
+    let base = p.base()
+    let n = prof.len()
+    for j in 0..n {
+        let a = prof[if j > 0 { j - 1 } else { 0u64 }]
+        let b = prof[if j + 1 < n { j + 1 } else { n - 1 }]
+        let here = prof[j]
+        let dr = b.0 - a.0
+        let dy = b.1 - a.1
+        // At a repeated point take the slope of the side that has length.
+        if j > 0 && prof[j - 1].0 == here.0 && prof[j - 1].1 == here.1 { dr = b.0 - here.0; dy = b.1 - here.1 }
+        if j + 1 < n && prof[j + 1].0 == here.0 && prof[j + 1].1 == here.1 { dr = here.0 - a.0; dy = here.1 - a.1 }
+        for i in 0..=seg {
+            let t = (i % seg).to_f32() / seg.to_f32() * sim.TAU
+            p.vert(here.0 * t.cos(), here.1, here.0 * t.sin(), dy * t.cos(), 0.0 - dr, dy * t.sin())
+        }
+    }
+    for j in 0..n.to_u32() - 1 {
+        for i in 0..seg {
+            let a = base + j * (seg + 1) + i
+            p.quad(a + seg + 1, a + seg + 2, a + 1, a)
+        }
+    }
+}
+
+pub fn Pen.tube(mut p: Pen, r0: f32, r1: f32, h: f32, seg: u32) { p.lathe([(0.0, 0.0), (r0, 0.0), (r0, 0.0), (r1, h), (r1, h), (0.0, h)], seg) }
+
+/// A tube along a bent path of (x, y, z, radius).
+pub fn Pen.limb(mut p: Pen, path: [(f32, f32, f32, f32)], seg: u32) {
+    let base = p.base()
+    let n = path.len()
+    for j in 0..n {
+        let a = path[if j > 0 { j - 1 } else { 0u64 }]
+        let b = path[if j + 1 < n { j + 1 } else { n - 1 }]
+        let c = path[j]
+        let tx = b.0 - a.0
+        let ty = b.1 - a.1
+        let tz = b.2 - a.2
+        let l = sim.maxf((tx * tx + ty * ty + tz * tz).sqrt(), 0.00001)
+        tx /= l
+        ty /= l
+        tz /= l
+        // Any side vector will do as long as neighbours agree.
+        let (ux, uy, uz): (f32, f32, f32) = if ty.abs() > 0.9 { (1.0, 0.0, 0.0) } else { (0.0, 1.0, 0.0) }
+        let sx = uy * tz - uz * ty
+        let sy = uz * tx - ux * tz
+        let sz = ux * ty - uy * tx
+        let sl = sim.maxf((sx * sx + sy * sy + sz * sz).sqrt(), 0.00001)
+        sx /= sl
+        sy /= sl
+        sz /= sl
+        let vx = ty * sz - tz * sy
+        let vy = tz * sx - tx * sz
+        let vz = tx * sy - ty * sx
+        for i in 0..=seg {
+            let t = (i % seg).to_f32() / seg.to_f32() * sim.TAU
+            let nx = sx * t.cos() + vx * t.sin()
+            let ny = sy * t.cos() + vy * t.sin()
+            let nz = sz * t.cos() + vz * t.sin()
+            p.vert(c.0 + nx * c.3, c.1 + ny * c.3, c.2 + nz * c.3, nx, ny, nz)
+        }
+    }
+    for j in 0..n.to_u32() - 1 {
+        for i in 0..seg {
+            let a = base + j * (seg + 1) + i
+            p.quad(a, a + 1, a + seg + 2, a + seg + 1)
+        }
+    }
+}
+
+/// A box with chamfered edges, centred on x and z and standing on y = 0.
+/// Face normals blend across the chamfer, which is what gives every prop its soft, chunky edge.
+pub fn Pen.box(mut p: Pen, w: f32, h: f32, d: f32, bevel: f32) {
+    let hx = w * 0.5
+    let hy = h * 0.5
+    let hz = d * 0.5
+    let b = sim.minf(bevel, sim.minf(hx, sim.minf(hy, hz)) * 0.9)
+    let base = p.base()
+    // Eight corners, three vertices each: one per face they belong to.
+    for k in 0..8u32 {
+        let sx: f32 = if k & 1 != 0 { 1.0 } else { -1.0 }
+        let sy: f32 = if k & 2 != 0 { 1.0 } else { -1.0 }
+        let sz: f32 = if k & 4 != 0 { 1.0 } else { -1.0 }
+        p.vert(sx * hx, hy + sy * (hy - b), sz * (hz - b), sx, 0.0, 0.0)
+        p.vert(sx * (hx - b), hy + sy * hy, sz * (hz - b), 0.0, sy, 0.0)
+        p.vert(sx * (hx - b), hy + sy * (hy - b), sz * hz, 0.0, 0.0, sz)
+    }
+    // Corner numbering is x + 2y + 4z; the renderer draws both sides, so winding is free.
+    let q: [u32; 24] = [0, 2, 6, 4, 1, 3, 7, 5, 0, 1, 5, 4, 2, 3, 7, 6, 0, 1, 3, 2, 4, 5, 7, 6]
+    for f in 0..6u64 {
+        let ax: u32 = if f < 2 { 0 } else if f < 4 { 1 } else { 2 }
+        p.quad(base + q[f * 4] * 3 + ax, base + q[f * 4 + 1] * 3 + ax, base + q[f * 4 + 2] * 3 + ax, base + q[f * 4 + 3] * 3 + ax)
+    }
+    for k in 0..8u32 {
+        p.tri(base + k * 3, base + k * 3 + 1, base + k * 3 + 2)
+        if k & 1 == 0 { let o = k + 1; p.quad(base + k * 3 + 1, base + o * 3 + 1, base + o * 3 + 2, base + k * 3 + 2) }
+        if k & 2 == 0 { let o = k + 2; p.quad(base + k * 3, base + o * 3, base + o * 3 + 2, base + k * 3 + 2) }
+        if k & 4 == 0 { let o = k + 4; p.quad(base + k * 3, base + o * 3, base + o * 3 + 1, base + k * 3 + 1) }
+    }
+}
+
+/// A box given by two corners in the pen's space.
+pub fn Pen.slab(mut p: Pen, x0: f32, y0: f32, z0: f32, x1: f32, y1: f32, z1: f32, bevel: f32) {
+    let keep = p.m
+    p.m = p.m.go((x0 + x1) * 0.5, y0, (z0 + z1) * 0.5)
+    p.box((x1 - x0).abs(), y1 - y0, (z1 - z0).abs(), bevel)
+    p.m = keep
+}
+
+/// A curved blade: grass, cane and palm leaves. `bend` leans the tip along +z.
+pub fn Pen.blade(mut p: Pen, w: f32, h: f32, bend: f32, steps: u32) {
+    let base = p.base()
+    let wind = p.wind
+    let ao = p.ao
+    for j in 0..=steps {
+        let t = j.to_f32() / steps.to_f32()
+        let half = w * 0.5 * (1.0 - t * t) + 0.002
+        let y = h * t * (1.0 - bend.abs() * 0.22 * t)
+        let z = bend * h * t * t
+        p.wind = wind * t
+        p.ao = ao * (0.45 + 0.55 * t)
+        p.vert(0.0 - half, y, z, -0.35, 0.75, 0.55)
+        p.vert(half, y, z, 0.35, 0.75, 0.55)
+    }
+    for j in 0..steps {
+        let a = base + j * 2
+        p.quad(a, a + 1, a + 3, a + 2)
+    }
+    p.wind = wind
+    p.ao = ao
+}
+
+/// Foliage: small leaves scattered over a lumpy ball, lit as if the ball were solid.
+/// That trick is what makes a canopy read as one soft mass instead of noise.
+pub fn Pen.foliage(mut p: Pen, rx: f32, ry: f32, rz: f32, leaves: u32, size: f32, dark: u32, light: u32, seed: u64) {
+    let r = sim.Rng.new(seed)
+    let keep = p.m
+    let wind = p.wind
+    for _i in 0..leaves {
+        let y = r.range(-0.75, 1.0)
+        let a = r.range(0.0, sim.TAU)
+        let q = (1.0 - y * y).sqrt()
+        let nx = q * a.cos()
+        let nz = q * a.sin()
+        let k = r.range(0.72, 1.04)
+        let s = size * r.range(0.7, 1.35)
+        // Undersides and the inside are dark, crowns catch the sun.
+        let up = sim.sat(y * 0.5 + 0.5) * sim.smooth(0.70, 1.0, k)
+        p.ink(dark)
+        let (dr, dg, db) = (p.r, p.g, p.b)
+        p.ink(light)
+        let u = 0.18 + 0.82 * up * r.range(0.65, 1.0)
+        p.r = sim.mix(dr, p.r, u)
+        p.g = sim.mix(dg, p.g, u)
+        p.b = sim.mix(db, p.b, u)
+        p.ao = 0.62 + 0.38 * up
+        p.wind = wind
+        let base = p.base()
+        let cx = nx * rx * k
+        let cy = y * ry * k
+        let cz = nz * rz * k
+        // A leaf plane roughly facing outwards, spun at random.
+        let spin = r.range(0.0, sim.TAU)
+        let tx = 0.0 - nz
+        let tz = nx
+        let bx = y * nx
+        let by = 0.0 - q
+        let bz = y * nz
+        let (c, sn) = (spin.cos() * s, spin.sin() * s)
+        let lift = r.range(-0.4, 0.4) * s
+        for e in 0..4u32 {
+            let (u1, v1): (f32, f32) = if e == 0 { (0.0, -1.0) } else if e == 1 { (0.62, 0.0) } else if e == 2 { (0.0, 1.0) } else { (-0.62, 0.0) }
+            let px = u1 * c - v1 * sn
+            let py = u1 * sn + v1 * c
+            let o = if e == 2 { lift } else { 0.0 }
+            p.vert(cx + tx * px + bx * py + nx * o, cy + by * py + y * o, cz + tz * px + bz * py + nz * o, nx * 0.85, y * 0.8 + 0.35, nz * 0.85)
+        }
+        p.quad(base, base + 1, base + 2, base + 3)
+    }
+    p.m = keep
+    p.ao = 1.0
+    p.wind = wind
+}

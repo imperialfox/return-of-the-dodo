@@ -1,0 +1,204 @@
+/// Animation. Every creature is a handful of rigid parts posed from simulation state each frame.
+namespace art
+
+priv fn tinted(k: Look, hex: u32) -> Look { Look { r: lin(((hex >> 16) & 255).to_f32() / 255.0), g: lin(((hex >> 8) & 255).to_f32() / 255.0), b: lin((hex & 255).to_f32() / 255.0), ..k } }
+
+pub fn Scene.dodo(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, dt: f32) {
+    let me = s.me
+    let k = PLAIN
+    k.flash = sim.sat(me.hurt * 2.5) * 0.7
+    let speed = (me.vx * me.vx + me.vz * me.vz).sqrt()
+    let gait = sim.sat(speed / 3.6)
+    c.stride += speed * dt * (if me.sneak { 4.6 } else { 3.7 })
+    let ph = c.stride
+    // Velocity in the bird's own frame, so it can back-pedal and side-step.
+    let fwd = (me.vx * me.yaw.sin() + me.vz * me.yaw.cos()) / sim.maxf(speed, 0.4)
+    let side = (me.vx * me.yaw.cos() - me.vz * me.yaw.sin()) / sim.maxf(speed, 0.4)
+    let bob = ph.sin().abs() * 0.065 * gait
+    let breath = (c.time * 2.1).sin() * 0.012
+    let crouch: f32 = if me.sneak { 0.1 } else { 0.0 }
+    let root = M.at(x, y, z).yaw(me.yaw)
+    let up: f32 = 0.0
+
+    if me.dead {
+        // On its back, feet in the air: a pose with precedent.
+        let t = sim.smooth(0.0, 0.55, me.swap)
+        root = root.go(0.0, t * 0.12, 0.0).pitch(0.0 - t * 1.62)
+        root = root.go(0.0, (t * sim.PI).sin() * 0.35, 0.0)
+        gait = 0.0
+        bob = 0.0
+    } else if me.dodge > 0.0 {
+        let t = 1.0 - me.dodge / sim.DODGE
+        up = (t * sim.PI).sin() * 0.28
+        root = root.go(0.0, 0.62 + up, 0.0).pitch(t * sim.TAU).go(0.0, -0.62, 0.0)
+        crouch = 0.12
+    }
+    let lunge = if me.peck > 0.0 { sim.sat((me.peck - 0.5 + 0.22) / 0.22) } else { 0.0 }
+    let jab = (lunge * sim.PI).sin()
+
+    // Waddle: weight swings over the standing leg.
+    let sway = ph.sin() * 0.13 * gait
+    let body = root.go(0.0, 0.64 + bob - crouch, jab * 0.16).roll(sway).pitch(0.05 + gait * 0.10 * fwd + (if me.sprint { 0.22 } else { 0.0 }) + jab * 0.35 - c.recoil * 0.07)
+    let puff = body.grow(1.0 + breath, 1.0 + breath * 1.5 - c.squash * 0.1, 1.0 + breath)
+    c.draw(M_DODO_BODY, puff, k, true)
+
+    let worn = s.pro.worn
+    if worn[2].id != 0 { c.draw(M_VEST + worn[2].id - sim.V_CANE, puff, k, true) }
+    if worn[4].id != 0 { c.draw(M_PACK + worn[4].id - sim.P_SATCH, puff, k, true) }
+
+    let gun = s.held()
+    let armed = sim.is_gun(gun.id) && !me.dead
+    for i in 0..2u32 {
+        let q: f32 = if i == 0 { 1.0 } else { -1.0 }
+        let swing = (ph + (if i == 0 { 0.0 } else { sim.PI })).sin()
+        let lift = sim.maxf((ph + (if i == 0 { 0.0 } else { sim.PI })).cos(), 0.0) * 0.11 * gait
+        let idle: f32 = if me.dead { 0.5 } else if me.dodge > 0.0 { 1.1 } else { 0.0 }
+        let kick = if me.dead { (c.time * 14.0 + q).sin() * 0.3 * (1.0 - sim.sat(me.swap)) } else { 0.0 }
+        let hip = root.go(q * 0.15, 0.40 + lift - crouch * 0.6 + bob * 0.4, -0.02)
+        let leg = hip.pitch(0.0 - swing * 0.62 * gait * fwd - idle + kick).roll(swing * 0.4 * gait * side)
+        c.draw(M_DODO_LEG, leg, k, true)
+        // Wings: the right holds the grip, the left steadies the barrel.
+        let raise: f32 = if !armed { 0.15 + gait * 0.25 + (ph * 2.0).sin() * 0.12 * gait } else if q < 0.0 { 1.0 } else { 1.18 }
+        if me.dead { raise = 0.2 }
+        if me.heal > 0.0 { raise = if q < 0.0 { 1.9 } else { 0.4 } }
+        let flap = if me.dodge > 0.0 { 1.1 } else { 0.18 }
+        let wing = body.go(q * 0.34, 0.14, 0.1).roll(q * flap).pitch(0.0 - raise).yaw(if armed { q * -0.35 } else { 0.0 })
+        c.draw(M_DODO_WING, wing, k, true)
+    }
+
+    // Head: steadier than the body, as with any bird.
+    let look = (c.time * 0.7).sin() * 0.25 * (1.0 - gait) * (1.0 - me.ads) * (if armed { 0.4 } else { 1.0 })
+    let gulp = if me.heal > 0.0 { -0.55 + (c.time * 9.0).sin() * 0.12 } else { 0.0 }
+    let nod = (ph * 2.0).sin() * 0.04 * gait
+    let head = body.go(0.0, 0.20 + nod - me.ads * 0.03, 0.24 + nod).roll(0.0 - sway * 0.8 + me.ads * 0.12).yaw(look).pitch(-0.05 - gait * 0.08 * fwd + jab * 0.75 + gulp + (if me.dead { -0.5 } else { 0.0 }))
+    c.draw(M_DODO_HEAD, head, k, true)
+    if worn[3].id != 0 { c.draw(M_HELM + worn[3].id - sim.H_POT, head, k, true) }
+
+    if armed && me.heal <= 0.0 {
+        let tuck = if me.reload > 0.0 { sim.smooth(0.0, 0.25, me.reload) } else { 0.0 }
+        let drawn = me.swap / 0.35
+        let run: f32 = if me.sprint { 0.55 } else { 0.0 }
+        // Level with the ground whatever the body is doing, so barrels point where shots go.
+        let hand = root.go(sim.mix(-0.21, -0.07, me.ads), 0.66 + bob * 0.5 - crouch + me.ads * 0.05, 0.40 - c.recoil * 0.12 + me.ads * 0.04)
+        let g = hand.pitch(0.0 - c.recoil * 0.16 + run + drawn * 0.9 - tuck * 0.35 * (1.0 + (c.time * 12.0).sin() * 0.15)).roll(tuck * 0.7).yaw(run * 0.6)
+        c.draw(M_GUN + gun.id - 1, g.size(1.12), k, true)
+    }
+    if me.heal > 0.0 {
+        let h = body.go(-0.14, 0.42, 0.62).pitch(-1.1)
+        c.draw(M_GOODS + me.heal_id, h.size(0.55), k, true)
+    }
+}
+
+pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f32) {
+    let kind = s.mobs[i].kind
+    let mood = s.mobs[i].mood
+    let k = PLAIN
+    k.flash = s.mobs[i].flash
+    k.fade = s.mobs[i].shown
+    let speed = s.mobs[i].speed
+    let gait = if mood == .Dead { 0.0 } else { sim.sat(speed / 2.4) }
+    let ph = s.mobs[i].walked * (if kind == sim.BOAR { 3.6 } else { 4.3 })
+    let fall = sim.smooth(0.0, 1.0, s.mobs[i].fall)
+    let hurt = s.mobs[i].flinch
+    let t = c.time + i.to_f32() * 1.7
+    let hop = (sim.sat(s.mobs[i].hop) * sim.PI).sin() * 0.35
+    let root = M.at(x, y + hop, z).yaw(s.mobs[i].yaw)
+    if kind == sim.BOAR { c.boar(k, root, mood, gait, ph, fall, t, s.mobs[i].t); return }
+
+    let size: f32 = if kind == sim.FACTOR { 1.5 } else if kind == sim.AUDITOR { 1.12 } else if kind == sim.MACAQUE { 1.08 } else { 1.05 }
+    let ape = kind == sim.MACAQUE
+    let aim = s.mobs[i].aim
+    let alert = mood == .Combat || mood == .Search || mood == .Investigate
+    root = root.size(size)
+    if fall > 0.0 { root = root.go(0.0, fall * 0.16, 0.0).pitch(0.0 - fall * 1.5).roll(fall * 0.3) }
+    let bob = ph.sin().abs() * 0.05 * gait
+    let sway = ph.sin() * 0.07 * gait
+    let lean: f32 = if ape { 0.28 } else { 0.06 }
+    let body = root.go(0.0, 0.42 + bob, 0.0).roll(sway).pitch(lean + gait * 0.12 - hurt * 0.5).yaw(sway * 1.2)
+    let breath = 1.0 + (t * 2.4).sin() * 0.015
+    let fat: f32 = if kind == sim.FACTOR { 1.22 } else if kind == sim.AUDITOR { 0.88 } else { 1.0 }
+    let coat = tinted(k, if kind == sim.FACTOR { 0x7a1f2b } else if kind == sim.AUDITOR { 0x2b2d3a } else { 0x77805a })
+    let leg_id = if ape { M_MONKEY_LIMB } else { M_RAT_LEG }
+    let arm_id = if ape { M_MONKEY_LIMB } else { M_ARM }
+    c.draw(if ape { M_MONKEY_BODY } else { M_RAT_BODY }, body.grow(breath * fat, 1.0, breath * fat), if ape { k } else { coat }, true)
+    let scan = if mood == .Idle { (t * 0.9).sin() * 0.55 } else if mood == .Investigate || mood == .Search { (t * 2.6).sin() * 0.7 } else { 0.0 }
+    let head = body.go(0.0, if ape { 0.46 } else { 0.52 }, if ape { 0.1 } else { 0.05 }).pitch(0.0 - lean - gait * 0.1).yaw(scan * (1.0 - fall)).roll(aim * 0.14 - sway)
+    c.draw(if ape { M_MONKEY_HEAD } else { M_RAT_HEAD }, head, k, true)
+    if !ape { c.draw(M_HAT + (if kind == sim.FACTOR { 2 } else { kind }), head, k, true) }
+    for j in 0..2u32 {
+        let q: f32 = if j == 0 { 1.0 } else { -1.0 }
+        let swing = (ph + (if j == 0 { 0.0 } else { sim.PI })).sin()
+        c.draw(leg_id, root.go(q * 0.11, 0.42 + bob * 0.3, 0.0).pitch(0.0 - swing * 0.7 * gait).roll(fall * q * 0.4), coat, true)
+        let carry: f32 = if alert || aim > 0.0 { 1.12 + aim * 0.32 } else { 0.62 }
+        if fall > 0.0 { carry = sim.mix(carry, 2.6, fall) }
+        let arm = body.go(q * 0.225 * fat, 0.42, 0.03).pitch(0.0 - lean - carry - (if q > 0.0 { 0.14 } else { 0.0 })).yaw(q * -0.5 * (1.0 - fall)).roll(q * (0.1 + fall * 0.6))
+        c.draw(arm_id, arm, coat, true)
+    }
+    if fall < 0.5 {
+        let gun = sim.breed(kind).gun
+        let load: f32 = if s.mobs[i].reload > 0.0 { 0.7 + (t * 10.0).sin() * 0.1 } else { 0.0 }
+        // Barrel low until the shot is coming: that rise is the warning.
+        let low = (if alert { 0.35 } else { 0.95 }) * (1.0 - aim)
+        let hand = root.go(-0.12, 0.70 + bob + aim * 0.07, 0.30).pitch(low - load - s.mobs[i].flash * 0.1).yaw(low * 0.5)
+        c.draw(M_GUN + gun - 1, hand.size(1.0 / size * 1.12), k, true)
+    }
+}
+
+priv fn Scene.boar(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32) {
+    let root = at
+    if fall > 0.0 { root = root.go(0.0, fall * 0.3, 0.0).roll(fall * 1.45).go(0.0, fall * -0.1, 0.0) }
+    let wind = mood == .Windup
+    let charge = mood == .Charge
+    let paw = if wind { (since * 13.0).sin() } else { 0.0 }
+    let bob = (ph * 1.0).sin() * 0.06 * gait * (if charge { 1.6 } else { 1.0 })
+    let body = root.go(0.0, 0.66 + bob, 0.0).pitch((if wind { 0.16 } else { 0.0 }) + (ph + 0.8).cos() * 0.06 * gait).roll(if mood == .Dazed { (t * 5.0).sin() * 0.12 } else { 0.0 })
+    c.draw(M_BOAR_BODY, body, k, true)
+    let droop: f32 = if wind { 0.42 } else if charge { 0.3 } else if mood == .Idle { 0.35 + (t * 0.8).sin() * 0.2 } else { 0.05 }
+    let head = body.go(0.0, 0.05, 0.52).pitch(droop).yaw(if mood == .Dazed { (t * 6.0).sin() * 0.4 } else if mood == .Idle { (t * 0.6).sin() * 0.3 } else { 0.0 })
+    c.draw(M_BOAR_HEAD, head, k, true)
+    for j in 0..4u32 {
+        let q: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
+        let front = j < 2
+        let phase = ph + (if front { 0.0 } else { 2.4 }) + (if j % 2 == 0 { 0.0 } else { if charge { 0.6 } else { sim.PI } })
+        let a = 0.0 - phase.sin() * 0.62 * gait
+        if j == 0 { a -= paw * 0.5 }
+        c.draw(M_BOAR_LEG, root.go(q * 0.21, 0.42 + sim.maxf(phase.cos(), 0.0) * 0.07 * gait, if front { 0.34 } else { -0.36 }).pitch(a), k, true)
+    }
+}
+
+/// Containers, bodies' satchels and dropped goods.
+pub fn Scene.loot(mut c: Scene, s: sim.Sim) {
+    for i in 0..s.caches.len() {
+        let x = s.caches[i].x
+        let z = s.caches[i].z
+        if !c.visible(x, z, 1.5) { continue }
+        let kind = s.caches[i].kind
+        let k = PLAIN
+        let near = s.focus == .Cache && s.focus_i == i || s.open == i.to_i32()
+        // A pulse on whatever is in reach.
+        if near { k.flash = 0.10 + 0.08 * (c.time * 6.0).sin() }
+        let m = M.at(x, s.world.y(x, z) + (if s.world.inside(x, z) >= 0 { 0.01 } else { 0.0 }), z).yaw(s.caches[i].yaw)
+        if kind == 0 { c.draw(9, m.size(0.86), k, true) }
+        else if kind == 1 { c.draw(24, m, k, true) }
+        else if kind == 2 { c.draw(26, m, k, true) }
+        else if kind == 3 { c.draw(25, m, k, true) }
+        else if kind == 4 { c.draw(45, m, k, true) }
+        else if kind == 5 { if s.caches[i].items.len() > 0 { c.draw(M_SACK, m.go(0.5, 0.0, 0.2), k, true) } }
+        else if kind == 6 { c.draw(46, m, k, true) }
+        else { c.draw(M_SACK, m, k, true) }
+    }
+}
+
+/// The other officially extinct animals, at home.
+pub fn Scene.residents(mut c: Scene, s: sim.Sim) {
+    let t = c.time
+    for i in 0..3u32 {
+        let (id, x, z, rest): (u32, f32, f32, f32) = if i == 0 { (M_TORTOISE, 6.0, -3.65, 0.0) } else if i == 1 { (M_RAIL, 2.45, -4.7, -0.5) } else { (M_SOLITAIRE, -3.35, -4.5, 0.9) }
+        let d = sim.dist(x, z, s.me.x, s.me.z)
+        let to = sim.wrap_pi(sim.yaw_of(s.me.x - x, s.me.z - z) - rest)
+        let yaw = rest + sim.clampf(to, -0.7, 0.7) * (1.0 - sim.smooth(3.0, 6.0, d))
+        let slow = if i == 0 { 0.6 } else { 1.7 }
+        let nod = (t * slow + i.to_f32()).sin()
+        c.draw(id, M.at(x, 0.0, z).yaw(yaw).roll(nod * 0.02).pitch(nod * 0.02).grow(1.0, 1.0 + nod * 0.012, 1.0), PLAIN, true)
+    }
+}

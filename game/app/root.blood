@@ -1,0 +1,190 @@
+/// The module's edge. The host passes device state in and copies flat arrays out; it never sees a rule.
+namespace app
+
+@export("dodo_new")
+pub fn dodo_new(lo: u32, hi: u32) -> u64 { std.hot.box_new<App>(App.new((hi.to_u64() << 32) | lo.to_u64())) }
+
+/// Build a model. Read it back with `dodo_floats(3)` and `dodo_words(1)`.
+@export("dodo_mesh")
+pub fn dodo_mesh(h: u64, id: u32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    a.mesh = if id < art.M_WORLD { art.model(id) } else {
+        let map = (id - art.M_WORLD) / 50
+        let w = if map == 0 { sim.island() } else { sim.nest() }
+        art.world_mesh(w, (id - art.M_WORLD) % 50)
+    }
+    let n = a.mesh.v.len().to_u32()
+    std.hot.box_put<App>(h, move a)
+    n
+}
+
+/// Build a texture's bytes: 0 the island's ground map, 1 noise, 2 the drawn map.
+@export("dodo_paint")
+pub fn dodo_paint(h: u64, what: u32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    a.bytes = if what == 0 { art.splat(sim.island()) } else if what == 1 { art.noise() } else { art.chart(sim.island()) }
+    let n = a.bytes.len().to_u32()
+    std.hot.box_put<App>(h, move a)
+    n
+}
+
+/// One picture: device state in, everything to draw and play left ready to copy out.
+@export("dodo_frame")
+pub fn dodo_frame(h: u64, dt: f32, input: [f32], words: [u32]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    a.frame(dt, input, words)
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
+/// The glyph table, measured by the host from the fonts it loaded.
+@export("dodo_font")
+pub fn dodo_font(h: u64, table: [f32]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    a.ui.font.clear()
+    for v in table { a.ui.font.push(v) }
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
+/// Prepare text for the host to store: 0 the save, 1 the settings. Read it with `dodo_bytes`.
+@export("dodo_write")
+pub fn dodo_write(h: u64, what: u32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let text = if what == 0 { a.sim.save_text() } else { std.json.encode(a.set) }
+    a.bytes.clear()
+    for i in 0..text.len() { a.bytes.push(text.byte(i)) }
+    let n = a.bytes.len().to_u32()
+    std.hot.box_put<App>(h, move a)
+    n
+}
+
+/// Take stored text back: 0 the save, 1 the settings. Answers 1 when it was sound; the game is unchanged when it was not.
+@export("dodo_read")
+pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let ok: u32 = 0
+    let text: str = std.text.from_utf8_lossy(data)
+    if what == 0 {
+        ok = 1
+        a.sim.load_text(text) catch { _ => { ok = 0 } }
+        if ok == 1 { a.has_save = true; a.scene.snap = true }
+    } else {
+        let got = std.json.decode<Settings>(text) catch { _ => default_settings() }
+        a.set = got
+        ok = 1
+    }
+    std.hot.box_put<App>(h, move a)
+    ok
+}
+
+/// Say something to the player from outside the game: 0 no working save found, 1 an older one was used, 2 copy loaded, 3 copy refused, 4 saving failed, 5 no full screen here.
+@export("dodo_say")
+pub fn dodo_say(h: u64, what: u32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let lines: [str; 6] = ["The save was damaged beyond reading. A new dodo it is.", "The last save was damaged. The one before it is fine.", "Copy loaded.", "That file is not a dodo, or not a whole one.", "This browser will not let the game save. Keep a copy from the Nest.", "In Safari, use Share, then Add to Home Screen, to play full screen."]
+    if what < 6 { let text: str = lines[what.to_u64()].clone(); a.toasts.push(Toast { text: move text, t: 0.0 }) }
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
+/// Put the player somewhere, for looking at things. Test builds only.
+@export("dodo_debug_warp")
+pub fn dodo_debug_warp(h: u64, x: f32, z: f32, hour: u32, t: f32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    a.sim.me.x = x
+    a.sim.me.z = z
+    a.sim.me.px = x
+    a.sim.me.pz = z
+    a.sim.hour = hour
+    a.sim.t = t
+    a.scene.snap = true
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
+priv fn pour(from: [f32], mut to: [f32]) -> u32 {
+    let n = if from.len() < to.len() { from.len() } else { to.len() }
+    for i in 0..n { to[i] = from[i] }
+    from.len().to_u32()
+}
+
+/// Copy a float array out: 0 uniforms, 1 instances, 2 particles, 3 mesh vertices, 4 lamps, 5 sight rays, 6 interface quads, 7 sounds, 8 air, 9 and 10 readouts for tests. Returns its true length.
+@export("dodo_floats")
+pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let n = match what {
+        0 => pour(a.scene.frame, mut out),
+        1 => pour(a.scene.inst, mut out),
+        2 => pour(a.scene.dust, mut out),
+        3 => pour(a.mesh.v, mut out),
+        4 => pour(a.scene.lights, mut out),
+        5 => pour(a.scene.rays, mut out),
+        6 => pour(a.ui.q, mut out),
+        7 => pour(a.sounds, mut out),
+        8 => pour(a.air, mut out),
+        9 => pour(a.readout(), mut out),
+        10 => pour(a.controls(), mut out),
+        _ => 0u32,
+    }
+    std.hot.box_put<App>(h, move a)
+    n
+}
+
+/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks).
+@export("dodo_words")
+pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let state: Vec<u32> = []
+    if what == 2 {
+        let dev: u32 = match a.ui.dev { .Mouse => 0u32, .Pad => 1, .Touch => 2 }
+        let phase: u32 = match a.sim.phase { .Base => 0u32, .Raid => 1, .Won => 2, .Lost => 3 }
+        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32()] { state.push(v) }
+    }
+    let all = match what { 0 => pour_words(a.scene.runs, mut out), 1 => pour_words(a.mesh.i, mut out), _ => pour_words(state, mut out) }
+    std.hot.box_put<App>(h, move a)
+    all
+}
+
+priv fn pour_words(from: [u32], mut to: [u32]) -> u32 {
+    let n = if from.len() < to.len() { from.len() } else { to.len() }
+    for i in 0..n { to[i] = from[i] }
+    from.len().to_u32()
+}
+
+priv fn screen_no(s: Screen) -> u32 {
+    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12 }
+}
+
+@export("dodo_bytes")
+pub fn dodo_bytes(h: u64, what: u32, mut out: [u8]) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    let n = if a.bytes.len() < out.len() { a.bytes.len() } else { out.len() }
+    for i in 0..n { out[i] = a.bytes[i] }
+    let all = a.bytes.len().to_u32()
+    std.hot.box_put<App>(h, move a)
+    all
+}
+
+@export("dodo_root")
+pub fn root(x: u32) -> u32 { if x == 0x424c4431 { 1 } else { 0 } }
+
+/// Where things are, for automated play: 12 numbers about the player, then 6 for each enemy.
+priv fn App.readout(a: App) -> Vec<f32> {
+    let v: Vec<f32> = [a.sim.me.x, a.sim.me.z, a.sim.me.hp, a.sim.me.yaw, a.sim.t, a.sim.pro.cash.to_f32(), a.sim.open.to_f32(), a.sim.burden(), a.sim.tally.kills.to_f32(), a.sim.pro.escapes.to_f32(), a.sim.pro.deaths.to_f32(), a.sim.mobs.len().to_f32()]
+    for i in 0..a.sim.mobs.len() {
+        let (sx, sy, _) = a.scene.project(a.sim.mobs[i].x, 0.7, a.sim.mobs[i].z)
+        for q in [a.sim.mobs[i].x, a.sim.mobs[i].z, a.sim.mobs[i].hp, a.sim.mobs[i].kind.to_f32(), sx, sy] { v.push(q) }
+    }
+    move v
+}
+
+/// Every control on screen: the focused id, then id and box for each. Touch buttons are 2000 plus their number.
+priv fn App.controls(a: App) -> Vec<f32> {
+    let v: Vec<f32> = [a.ui.focus.to_f32()]
+    for x in a.ui.seen { v.push(x) }
+    if a.ui.dev == .Touch && a.screen == .Play {
+        for b in a.layout() { for q in [2000.0 + b.bit.to_f32(), (b.x - b.r) * a.ui.k, (b.y - b.r) * a.ui.k, b.r * 2.0 * a.ui.k, b.r * 2.0 * a.ui.k] { v.push(q) } }
+    }
+    move v
+}
