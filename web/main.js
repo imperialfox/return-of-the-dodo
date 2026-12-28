@@ -25,7 +25,7 @@ const SIXTY = 1000 / 60, FAST = 1000 / 120, FAST_FLOOR = 4; // the last rung wor
 const GENTLE = 2; // down to here the softening is hard to see, so a few late pictures are reason enough
 const LOOK = 45, FEW = 5; // pictures looked at together, and how many of them may come late
 const CALM = 4, LONGEST = 120, SOON = 8; // seconds of quiet before trying sharper, the longest that wait grows, and how soon after a try trouble is blamed on it
-const AGAIN = 15; // seconds before doubting that softening does not help
+const AGAIN = 30, RARELY = 600; // seconds before doubting that softening does not help
 
 class Host {
   async start() {
@@ -232,7 +232,7 @@ class Host {
 
   /** Judge the screen and the card from the beginning, at the best picture. */
   afresh() {
-    this.times = []; this.ours = this.rung = this.since = this.quiet = this.stuck = this.before = 0;
+    this.times = []; this.ours = this.rung = this.since = this.quiet = this.first = 0; this.stuck = false;
     this.wait = CALM; this.again = AGAIN; this.rose = this.settled = false; this.fast = this.quick > 7;
   }
 
@@ -265,27 +265,25 @@ class Host {
     const slow = mid > goal * 1.17, well = mid < goal * 1.1, // Safari's pictures drift a little, so the best it does is not quite the goal
       uneven = late >= FEW && this.rung <= GENTLE;
     if ((!well || uneven) && this.rose && this.since < SOON) { // sharper was too much
-      this.wait = Math.min(LONGEST, this.wait * 2); this.before = 0;
+      this.wait = Math.min(LONGEST, this.wait * 2); this.first = 0;
       this.step(this.rung + 1);
     } else if (slow) {
-      // Steps that bought nothing mean the limit is elsewhere, such as a phone saving power.
-      // That can be a mistake, made while the browser was busy with something else, so it is looked into again later.
-      if (this.stuck > 1) {
+      if (this.stuck) { // softening did not help, but that can be a mistake, so it is looked into again later
         if (this.since < this.again) return;
-        this.again = Math.min(LONGEST, this.again * 2); this.stuck = this.before = 0;
+        this.again = Math.min(RARELY, this.again * 2); this.stuck = false; this.first = 0;
       }
-      if (this.before && this.before < mid * 1.06 && this.first < mid * 1.1) this.stuck++; else { this.stuck = 0; this.whence = this.rung; this.first = mid; }
-      if (reach && (this.stuck > 1 || this.rung === last)) { // out of reach: give the picture back and be content with 60
-        this.afresh(); this.fast = false; this.settled = true; return;
-      }
-      if (this.stuck > 1) { this.step(this.whence); return; }
+      if (!this.first) { this.first = mid; this.whence = this.rung; }
       this.wait = CALM; this.quiet = 0;
-      if (this.rung < last) { this.before = mid; this.step(this.rung < FAST_FLOOR ? Math.min(FAST_FLOOR, this.rung + 2) : this.rung + 1); }
+      if (this.rung < last) this.step(this.rung < FAST_FLOOR ? Math.min(FAST_FLOOR, this.rung + 2) : this.rung + 1);
+      else if (reach) { this.afresh(); this.fast = false; this.settled = true; } // out of reach: give the picture back and be content with 60
+      // Only the whole way down tells: on an iPhone the steps in the middle bought next to nothing, and the last ones a great deal.
+      // If even that did not help, the limit is elsewhere, such as a phone saving power.
+      else if (this.first < mid * 1.1 && this.whence < this.rung) { this.stuck = true; this.step(this.whence); }
     } else if (uneven) {
       this.quiet = 0;
-      if (this.rung < GENTLE && this.stuck < 2) { this.wait = CALM; this.step(this.rung + 1); }
+      if (this.rung < GENTLE && !this.stuck) { this.wait = CALM; this.step(this.rung + 1); }
     } else if (well) {
-      this.again = AGAIN; this.before = this.stuck = 0; this.quiet += spent;
+      this.again = AGAIN; this.stuck = false; this.first = 0; this.quiet += spent;
       if (this.rung > 0 && this.quiet > this.wait) this.step(this.rung - 1, true);
     }
   }
