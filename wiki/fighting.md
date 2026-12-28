@@ -21,7 +21,7 @@ A dodge costs 24 wind and nothing can hurt you for the first quarter of a second
 ## Pecking
 <!-- also: melee beak stab assassinate backstab takedown knife silent kill -->
 
-Your beak needs no rounds and makes hardly any noise. From the front it does 24 damage. Against someone who has not noticed you, who is dazed or who is running away, it does more than six times that, which is the end of any clerk, auditor or macaque.
+Your beak needs no rounds and makes hardly any noise. From the front it does 24 damage. Against someone who has not noticed you, who is dazed or who is running away, it does more than six times that, which is the end of any clerk, auditor, macaque or Tracker.
 
 ## Health and bleeding
 <!-- also: heal hp life hurt wound blood mend cure injured dying restore recover -->
