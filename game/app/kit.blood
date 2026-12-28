@@ -343,6 +343,8 @@ pub fn Ui.slider(mut u: Ui, id: u32, b: Box, label: str, v: f32) -> f32 {
     let bar = rect(b.x + b.w * 0.46, b.y + b.h * 0.5 - 4.0, b.w * 0.42, 8.0)
     if u.dev != .Pad && u.down && u.grab == id { out = sim.sat((u.px - bar.x) / bar.w) }
     if u.focus == id && u.dev == .Pad && u.page != 0 { out = sim.sat(v + u.page.to_f32() * 0.1) }
+    // Left and right move a slider rather than the choice, which has nowhere to go sideways.
+    if u.focus == id && u.dev == .Pad && u.nav_x != 0 { out = sim.sat(v + u.nav_x.to_f32() * 0.05); u.nav_x = 0 }
     if h.click && u.dev == .Pad { out = if v > 0.95 { 0.0 } else { sim.sat(v + 0.1) } }
     if h.hot { u.frame(b, CREAM, 0.07, 8.0, CREAM, 0.5, 1.4) }
     u.text(BODY, 17.0, b.x + 12.0, b.y + b.h * 0.5, label, CREAM, 1.0, .Left)

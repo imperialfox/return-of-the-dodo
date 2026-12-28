@@ -26,9 +26,12 @@ pub struct Settings {
     pub guns: u32
     /// Music: 0 the recordings, 1 made by the game. See `App.scored`.
     pub tunes: u32
+    /// Controller: how quickly the right stick turns the dodo, and how far the sticks may rest from their middle.
+    pub stick: f32
+    pub zone: f32
 }
 
-pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0 } }
+pub fn default_settings() -> Settings { Settings { sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4 } }
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -183,7 +186,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.buzz = 0
     a.ui.begin(f[0], f[1], f[2], f[3], f[4], f[5], 0.8 + a.set.size * 0.4, dt)
     a.scene.aspect = f[0] / sim.maxf(f[1], 1.0)
-    a.pad.read(mut a.ui, f, w, a.set.keys, a.set.buttons, a.screen == .Play)
+    a.pad.read(mut a.ui, f, w, a.set.keys, a.set.buttons, a.set.zone, a.screen == .Play)
     if a.catching != 0 { a.catch_key() }
     a.pad.taps = 0
     let hidden = w[8] & 2 == 2
@@ -208,7 +211,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     want.az = a.sim.me.aim_z
     if play {
         if a.ui.dev == .Touch { a.touch_buttons(dt) } else { a.pad.rest() }
-        want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist)
+        want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist, a.set.stick)
     } else { a.pad.forget() }
 
     if !a.paused() {

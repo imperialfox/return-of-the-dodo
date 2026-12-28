@@ -18,6 +18,8 @@
 | `tests/wiki.cjs` mouse, touch, pad | Its own button on each device, asking, slips, no answer, reading, scrolling, going back, keys staying out of the text box | 2026-12-28 | all pass |
 | `game/app/wiki_tests.blood` | 88 everyday questions each have the right page among the first three answers; every item has a row; old key lists are kept | 2026-12-28 | all pass |
 | `tests/weather.cjs` mouse, touch | The forecast is the weather outside, and each kind looks and sounds different | 2026-12-28 | all pass |
+| `tests/feel.cjs` | The ring stays under the hand, a swipe swaps guns once, presses a little too soon are kept, a flick and click hits the spot | 2026-12-28 | all pass |
+| `tests/stick.cjs` | Aiming with a simulated stick that trembles, drifts and springs back; help lingers on an enemy without jumping; the sliders | 2026-12-28 | all pass, not yet tried on a real controller |
 | `tests/pointer.cjs` | The pointer shows in menus and gives way to the reticle in a raid | 2026-12-28 | all pass |
 | `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |
 | `tests/design.cjs` | At 874 × 402 by touch: every control on every panel is thumb-sized and on the screen, panels close, the map does not stop the raid, the last page fits | 2026-12-28 | all pass |

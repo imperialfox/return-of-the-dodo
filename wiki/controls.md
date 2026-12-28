@@ -78,6 +78,6 @@ Ask in your own words, such as "how do I heal" or "quiet gun". If something is c
 ## Changing keys and buttons
 <!-- also: rebind remap change bind customise -->
 
-Open Settings, then Keys (or Buttons with a controller in hand). Pick a row and press what you want there. If something else already uses it, the two trade places.
+Open Settings, then Keys (or Controller with one in hand, where aiming speed, dead zone and aim assist are too). Pick a row and press what you want there. If something else already uses it, the two trade places.
 
 See also: [First trip](first-trip.md), [Settings and saves](settings.md)
