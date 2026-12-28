@@ -431,14 +431,16 @@ priv fn App.keys(mut a: App) {
         if a.confirm != 0 { a.confirm = 0 } else { a.close() }
     }
     if a.screen == .Bag { a.bar_sort() }
-    if a.screen == .Hatch || a.screen == .Bench || a.screen == .Trade { if a.ui.page != 0 { a.tab = 1 - (if a.tab > 1 { 1 } else { a.tab }); a.row = 0; a.line = 0; a.ui.clicks.push(1) } }
+    // A short screen has three pages at the trader, in the order they are drawn.
+    if a.screen == .Trade && a.ui.small { if a.ui.page != 0 { a.tab = if a.ui.page > 0 { if a.tab == 0 { GEAR } else { 1 } } else if a.tab == 1 { GEAR } else { 0 }; a.row = 0; a.line = 0; a.sel = NOTHING; a.ui.clicks.push(1) } }
+    else if a.screen == .Hatch || a.screen == .Bench || a.screen == .Trade { if a.ui.page != 0 { a.tab = 1 - (if a.tab > 1 { 1 } else { a.tab }); a.row = 0; a.line = 0; a.ui.clicks.push(1) } }
 }
 
 /// After an interact press: stations open their panels.
 priv fn App.acted(mut a: App) {
     if a.sim.phase != .Base || a.sim.focus != .Station || a.screen != .Play { return }
     let k = a.sim.world.stations[a.sim.focus_i].kind
-    if k >= sim.THEIRS { a.toasts.push(Toast { text: "That chest is ${a.name_of((k - sim.THEIRS).to_u64())}'s. Yours has your things in it.", t: 0.0 }); return }
+    if k >= sim.THEIRS { a.toasts.push(Toast { text: "That stash is ${a.name_of((k - sim.THEIRS).to_u64())}'s. Yours has your things in it.", t: 0.0 }); return }
     if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); a.open(.Hatch) } else if k == 6 { a.open(.Ship) } else { a.open(.Nest) }
 }
 
