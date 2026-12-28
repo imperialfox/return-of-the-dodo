@@ -150,6 +150,69 @@ const cases = {
     check(a.screen === 14 && b.screen === 10, 'picking up a controller while a key is awaited does not lock its buttons out', [a.screen, b.screen]);
     return g;
   },
+  async 'the keyboard in another page'() {
+    // The playable page shows the game in a frame. Keys go to the page outside until the game is clicked.
+    const http = require('http'), { chromium } = require('playwright');
+    const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<body style="margin:0"><textarea style="display:block;height:40px"></textarea><iframe src="http://127.0.0.1:8099/dist/index.html?still&seed=5" sandbox="allow-scripts allow-same-origin" style="width:1200px;height:600px;border:0"></iframe>'); });
+    await new Promise((r) => srv.listen(0, r));
+    const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage(), errors = [];
+    await page.goto(`http://localhost:${srv.address().port}/`);
+    const f = page.frames()[1]; await f.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 90000 });
+    await f.evaluate(() => document.querySelector('#load').remove());
+    const held = () => f.evaluate(() => dodo.input.held[0]), got = [];
+    for (let i = 0; i < 2; i++) { await page.mouse.click(30, 15); await page.mouse.click(600, 400); await page.keyboard.down('w'); got.push(await held()); await page.keyboard.up('w'); }
+    check(got.every((k) => k === 1 << 22), 'a click in the game brings the keys back to it', got);
+    srv.close(); return { browser, errors };
+  },
+  async 'a release nobody told us about'() {
+    const g = await begin(); await g.page.mouse.move(600, 300); await g.page.mouse.down();
+    await g.page.evaluate(() => window.dispatchEvent(new MouseEvent('mousemove', { clientX: 610, clientY: 300, buttons: 0 })));
+    const down = await g.page.evaluate(() => dodo.input.mouse); check(down === 0, 'a mouse button let go elsewhere does not stay down', down); await g.page.mouse.up();
+    return g;
+  },
+  async 'a controller lying about'() {
+    const g = await begin();
+    const pad = (x, ...b) => g.page.evaluate(([x, b]) => { navigator.getGamepads = () => [{ connected: true, axes: [x, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b.includes(i), value: b.includes(i) ? 1 : 0 })) }]; }, [x, b]);
+    const device = async () => (await g.step(3))[3];
+    await pad(-0.4); await g.step(3); const a = await read(g);
+    await g.page.keyboard.down('d'); await g.step(40); const with_keys = await device(), b = await read(g); await g.page.keyboard.up('d');
+    check(with_keys === 0 && b.x > a.x + 0.5, 'a stick that never centres does not take the keys away', [with_keys, a.x, b.x]);
+    await pad(-0.42); let d = await device(); check(d === 0, 'nor when it trembles', d);
+    await pad(-1); d = await device(); check(d === 1, 'but really moving it does change hands', d);
+    await pad(0); await g.key('d'); await pad(0, 0); d = await device(); check(d === 1, 'and so does a button', d);
+    return g;
+  },
+  async 'meeting others'() {
+    const g = await open(); await g.step(3);
+    const r = await g.page.evaluate(async () => {
+      const { Post } = await import('./post.js'), nap = () => new Promise((r) => setTimeout(r, 30)), wall = {}, out = {};
+      const join = (id) => {
+        const q = { id, seen: null, up: false, turn: 0 };
+        q.g = { shared: () => (q.up ? { next: [q.turn, 0] } : null), news: () => null, heard() {}, left() {} };
+        q.post = new Post({ onPeers: (fn) => { q.see = fn; }, presence: async (p) => { wall[id] = JSON.parse(JSON.stringify(p)); } }, { g: q.g, name: () => id, profile: () => '{}', show: (l) => { q.seen = l; }, begin: () => (q.up = true) }, 'x');
+        return q;
+      };
+      const all = ['a', 'b', 'c'].map(join), look = () => all.forEach((q) => q.see({ peers: all.map((o) => ({ peer: o.id, kind: 'viewer', sameTab: o === q, presence: wall[o.id] ?? {} })) }));
+      look(); for (const q of all) { await q.post.open(); await nap(); look(); }
+      out.seen = all.map((q) => [q.seen.me, q.seen.state, q.seen.seats.length]);
+      // The first two go, come home at the same moment, and the first looks for company again at once.
+      const [a, b] = all; a.post.go(); await nap(); look(); await nap(); out.began = [a.up, b.up];
+      let t = performance.now(); const pass = (ms) => { for (const end = t + ms; t < end; t += 60) { a.post.tick(t); b.post.tick(t); } look(); };
+      pass(300); a.up = b.up = false; pass(120); a.seen = null; await a.post.open(); await nap(); pass(9000); await nap(); pass(120);
+      out.again = [!!wall.a.note?.p, a.seen?.state, a.post.raid === null];
+      // Closing the panel before the dodo is packed.
+      const p = all[2].post; p.close(); const slow = p.open(); p.close(); await slow; await nap(); out.gone = p.note === null;
+      return out;
+    });
+    check(r.seen[0][0] === 0 && r.seen[1][0] === 1 && r.seen[2][0] > 1 && r.seen[2][1] === 4, 'a third player is told there is no room, not that they are in charge', r.seen);
+    check(r.began[0] && r.began[1] && r.again[0] && r.again[1] === 1 && r.again[2], 'looking for company again right after coming home works', [r.began, r.again]);
+    check(r.gone, 'closing the panel at once leaves nobody waiting', r.gone);
+    await g.page.evaluate(() => { dodo.input.linked = true; }); await g.step(2); await hit(g, 908); await g.step(2);
+    await g.page.evaluate(() => dodo.give(3, JSON.stringify({ state: 4, me: 9, seats: [{ name: 'One' }, { name: 'Two' }] }))); await g.step(3);
+    check((await read(g)).screen === 17 && await hit(g, 1200).then(() => g.page.evaluate(() => !(dodo.state[1] & 128)), () => true), 'and cannot set out for the others');
+    await g.shot('/tmp/full.jpg');
+    return g;
+  },
   async 'losing the graphics card'() {
     const g = await begin();
     await g.page.evaluate(() => { const x = dodo.r.gl.getExtension('WEBGL_lose_context'); window.x = x; x.loseContext(); });
