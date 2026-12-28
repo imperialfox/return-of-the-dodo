@@ -28,6 +28,9 @@ pub struct Profile {
     pub deaths: u32
     pub kills: u32
     pub remains: Vec<Remains>
+    /// What was left at home for a trip in lost property, and whether the box is empty: see loan.blood.
+    pub aside: Vec<Aside>
+    pub lent: bool
     /// Work left at the bench: see jobs.blood.
     pub jobs: u32
     /// Insurance for what is worn: see cover.blood.
@@ -44,7 +47,7 @@ pub fn new_profile() -> Profile {
     let p = Profile {
         place: 0, cash: 120, stash: bag(STASH_SIZES[0]), worn: bag(WORN), pack: bag(POCKETS.to_u64()), gizzard: bag(1),
         levels: Vec.filled<u32>(4, 0), errands: Vec.filled<Errand>(ERRANDS, Errand { open: false, done: false, n: 0 }),
-        level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], jobs: 0, insured: 0, wiser: false, proofs: 0,
+        level: 1, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], aside: [], lent: false, jobs: 0, insured: 0, wiser: false, proofs: 0,
     }
     p.worn[0] = loaded(G_PISTOL, 0.85)
     p.pack[0] = item(A_LIGHT, 36)
@@ -594,6 +597,7 @@ pub fn Sim.errand_have(s: Sim, d: ErrandDef, i: u64) -> u32 {
 }
 
 pub fn Sim.errand_tick(mut s: Sim, task: Task, what: u32) {
+    if s.on_loan() { return }
     let t = errand_table()
     for i in 0..t.len() {
         if s.pro.errands[i].open && !s.pro.errands[i].done && t[i].task == task {

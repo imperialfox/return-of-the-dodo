@@ -61,7 +61,7 @@ pub fn Sim.deploy(mut s: Sim, seed: u64) {
 
 /// Put what this dodo lost last time back where it fell.
 pub fn Sim.leave_remains(mut s: Sim) {
-    if s.pro.remains.len() > 0 && s.pro.remains[0].map == s.world.map {
+    if s.pro.remains.len() > 0 && s.pro.remains[0].map == s.world.map && !s.on_loan() {
         let b: Vec<Item> = []
         for it in s.pro.remains[0].items { b.push(it) }
         let n = b.len().to_u32()
@@ -102,6 +102,7 @@ pub fn Sim.go_home(mut s: Sim) {
     s.caches.clear()
     s.open = -1
     s.exit = -1
+    s.hand_back()
     s.dirty = true
 }
 
@@ -338,8 +339,9 @@ pub fn Sim.escape(mut s: Sim) {
     if s.god { s.exit_t = 0.0; s.say("That would have got you home."); return }
     s.phase = .Won
     s.open = -1
-    s.pro.escapes += 1
+    if !s.on_loan() { s.pro.escapes += 1 }
     s.finish_jobs()
+    s.fill_box()
     s.errand_tick(.Escape, 0)
     s.weigh_trip()
     for i in 0..s.world.zones.len() { if s.visited[i] { s.errand_tick(.Visit, i.to_u32() + (if s.world.map == HIGH { UPLAND } else { 0 })) } }
@@ -359,9 +361,18 @@ pub fn Sim.die(mut s: Sim, cause: str) {
     s.me.swap = 0.0
     s.me.hp = 0.0
     s.open = -1
-    s.pro.deaths += 1
     s.finish_jobs()
+    s.fill_box()
     s.tally.cause = cause.clone()
+    if s.on_loan() {
+        // None of it was the dodo's own, so nothing is left to fetch and nobody is counted.
+        s.pro.worn = bag(WORN)
+        s.pro.pack = bag(POCKETS.to_u64())
+        s.emit(.Death, s.me.x, s.me.z, 0.0, 0.0)
+        s.dirty = true
+        return
+    }
+    s.pro.deaths += 1
     let kept: Vec<Item> = []
     let back = s.posted()
     if back.len() == 0 { for it in s.pro.worn { if it.id != 0 { kept.push(it) } } }

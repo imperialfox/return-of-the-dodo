@@ -17,6 +17,13 @@ Whatever you may have forgotten is listed under what you are wearing, and most o
 
 Beside "Go up" is "Insure", with its price: about a quarter of what the trader would give for the things you wear. It is paid as you leave. If you go extinct, your guns, vest, hat and bag come back by post at 60 % of the condition they had, unloaded. Your pockets are not covered: they stay where you fell, and so do parts and rounds you were only carrying. Come home and the money is spent anyway, as with any insurance. It stays on for the next trip until you press it again.
 
+## Trips without risk
+<!-- also: property box free trip free run scav scavenger borrow borrowed random kit gear no risk riskless safe trip practise practice broke -->
+
+Up the hatch, choose "Lost property" in place of "Your own things" and you go out in whatever lies on top of Old Cylindraspis's box: always a gun that fires, some rounds, a bandage and a bag. Everything of your own stays in the Nest, except what is in your gizzard. Go extinct and you lose nothing. Come home and all you carry goes in your stash, borrowed gun included; what will not fit goes in your pockets, and the trader buys the rest.
+
+The museum does not count these trips. Errands do not get on, nothing is proven, and the trader brings out no new goods. Remains you left behind earlier stay where they are, for a trip of your own. The box is good for one trip, and fills up again while you are out in your own things for at least a minute and a half. You go alone.
+
 ## The stash
 <!-- also: chest storage store box keep items space fill my magazines magazine load guns -->
 
