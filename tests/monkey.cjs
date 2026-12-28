@@ -18,13 +18,21 @@ const pick = (a) => a[Math.floor(rnd() * a.length)];
   const fail = async (why) => { console.log(`FAIL  monkey ${how} ${seed}: ${why}\n  ${log.join('\n  ')}`); await g.browser.close(); process.exit(1); };
   const point = async () => { const s = await spots(); if (s.length && rnd() < 0.75) { const p = pick(s); return [p[0], p[1] + (rnd() - 0.5) * 6, p[2] + (rnd() - 0.5) * 6]; } return ['open', rnd() * size.width, rnd() * size.height]; };
   await step(10);
+  // Every other seed starts with full pockets: something to swing, to throw, to eat and to mend with.
+  if (seed % 2) {
+    const j = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'save_v6_home.txt'), 'utf8').replace(/^[^{]*/, '')), thing = (id, n) => ({ id, n, cond: 1, load: 0, round: 0, fit: 0 });
+    j.pro.worn.push(thing(54 + (seed >> 1) % 5, 1)); [36, 37, 38, 14, 11, 58].forEach((id, i) => { j.pro.pack[i] = thing(id, 3); });
+    const b = JSON.stringify(j); let h = 0xcbf29ce484222325n; for (const c of Buffer.from(b)) h = ((h ^ BigInt(c)) * 0x100000001b3n) & 0xffffffffffffffffn;
+    if (!await page.evaluate((t) => dodo.give(0, t), `DODO 6 ${h} ${b}`)) { console.log('FAIL  monkey: the prepared save was refused'); process.exit(1); }
+    await step(3);
+  }
   try {
     for (let n = 0; n < rounds; n++) {
       if (how === 'mouse') {
         const k = rnd();
         if (k < 0.35) { const [id, x, y] = await point(), b = rnd() < 0.8 ? 'left' : 'right'; say(`${b} ${id}`); await g.click(x, y, b); }
         else if (k < 0.5) { const a = await point(), b = await point(); say(`drag ${a[0]} to ${b[0]}`); await page.mouse.move(a[1], a[2]); await step(1); await page.mouse.down(); await step(1); await page.mouse.move((a[1] + b[1]) / 2, (a[2] + b[2]) / 2); await step(1); await page.mouse.move(b[1], b[2]); await step(1); await page.mouse.up(); await step(2); }
-        else { const c = pick(['w', 'a', 's', 'd', 'w', 'a', 's', 'd', 'f', 'f', 'e', 'r', 'q', 't', 'v', 'c', '1', '2', ' ', 'Tab', 'm', 'Escape', 'Enter', 'ArrowUp', 'ArrowDown', 'Shift', 'Control']); say(`key ${c}`); await page.keyboard.down(c); await step(1 + Math.floor(rnd() * 40)); await page.keyboard.up(c); }
+        else { const c = pick(['w', 'a', 's', 'd', 'w', 'a', 's', 'd', 'f', 'f', 'e', 'r', 'q', 't', 'v', 'c', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'g', 'x', ' ', 'Tab', 'm', 'Escape', 'Enter', 'ArrowUp', 'ArrowDown', 'Shift', 'Control']); say(`key ${c}`); await page.keyboard.down(c); await step(1 + Math.floor(rnd() * 40)); await page.keyboard.up(c); }
         if (rnd() < 0.1) { await page.mouse.wheel(0, rnd() < 0.5 ? 100 : -100); await step(1); }
       } else if (touch) {
         const k = rnd();

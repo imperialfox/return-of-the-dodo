@@ -54,6 +54,8 @@ pub struct Scene {
     /// Which way the dodo is drawn facing, between the last two ticks: the rules turn it 60 times a second, screens show more.
     pub face: f32
     face_from: f32, face_to: f32, face_tick: u64
+    /// Seconds from the moment this picture shows to the last tick.
+    pub late: f32
     /// How far the shaking has moved the picture.
     pub jolt_x: f32, pub jolt_z: f32
     // Animation that lives here because no rule depends on it.
@@ -96,7 +98,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, calm: false,
+        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, calm: false,
         rng: sim.Rng.new(77), bits: [], flashes: [],
         inst: [], runs: [], dust: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -434,6 +436,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     let py = s.world.y(px, pz)
     if s.ticks != c.face_tick { c.face_from = c.face_to; c.face_to = s.me.yaw; c.face_tick = s.ticks }
     if c.snap { c.face_from = s.me.yaw; c.face_to = s.me.yaw }
+    c.late = (1.0 - sim.sat(alpha)) * sim.TICK
     c.face = sim.wrap_pi(c.face_from + sim.wrap_pi(c.face_to - c.face_from) * alpha)
     c.follow(px, py, pz, lx, lz, s.me.ads, dt)
     c.lens(s, px, py, pz)
