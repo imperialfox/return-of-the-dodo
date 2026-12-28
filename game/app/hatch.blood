@@ -358,7 +358,7 @@ priv fn App.known(mut a: App, s: Stall, whole: Box, size: f32) {
     let t = sim.errand_table()
     let none = true
     let step = size + (if small { 5.0 } else { 8.0 })
-    for i in 0..t.len() {
+    for i in 0..(if a.loan { 0u64 } else { t.len() }) {
         if i >= a.sim.pro.errands.len() || !a.sim.pro.errands[i].open || a.sim.pro.errands[i].done || !sim.errand_at(t[i], a.sim.pro.place) { continue }
         if y + step > b.y + b.h - s.pad + 4.0 { break }
         none = false
@@ -369,7 +369,7 @@ priv fn App.known(mut a: App, s: Stall, whole: Box, size: f32) {
         a.ui.text(BODY, size, x + wide, y + step * 0.4, count, if have >= t[i].n { LEAF } else { CREAM }, 0.9, .Right)
         y += step
     }
-    if none { let _ = a.ui.para(BODY, size, x, y, wide, "No errand needs this place. Go for the air.", CREAM, 0.85); y += size * 2.8 }
+    if none { let _ = a.ui.para(BODY, size, x, y, wide, if a.loan { "Errands wait for a trip in your own things." } else { "No errand needs this place. Go for the air." }, CREAM, 0.85); y += size * 2.8 }
     y += 8.0
     a.shopping_list(rect(x, y, wide, b.y + b.h - s.pad - y))
 }

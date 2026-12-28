@@ -25,7 +25,7 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   s.pro.worn = s.pro.worn.map((_, i) => thing(i ? [0, 0] : [CARB])); s.pro.pack = Array.from({ length: 8 }, (_, i) => thing([[BAND, 2]][i])); s.pro.stash = s.pro.stash.map(() => thing()); s.pro.remains = []; s.pro.place = 0; s.pro.deaths = 0; s.pro.escapes = 3;
   await give(s); await enter(); await hatch();
   check(await has(OWN) && await has(BOX) && await has(INSURE), 'the hatch offers both', await text()); await shot('own');
-  await h.hit(BOX); check(/nobody came back for/.test((await text()).replaceAll(' | ', ' ')) && !await has(INSURE) && await has(UP), 'lost property says what it is, and needs no insurance', await text()); await shot('box');
+  await h.hit(BOX); check(/nobody came back for/.test((await text()).replaceAll(' | ', ' ')) && !await has(INSURE) && await has(UP), 'lost property says what it is, and needs no insurance', await text()); check(/Errands wait/.test((await text()).replaceAll(' | ', ' ')), 'no errand is promised for it', await text()); await shot('box');
   const { c } = await h.controls(); if (touch) check([OWN, BOX, UP].every((k) => c[k][2] >= 38 && c[k][3] >= 38), 'big enough for a thumb', [c[OWN], c[BOX], c[UP]]);
   await h.hit(UP); await step(90); await enter(); s = await save();
   check(s.raid.length === 1 && s.pro.aside.length === 1 && ids(s.pro.aside[0].worn)[0] === CARB && s.pro.worn[0].id > 0 && s.pro.worn[4].id > 0, 'out it goes in other things', [ids(s.pro.worn), s.pro.aside]); await shot('out');
@@ -45,7 +45,7 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   await bend((s) => { s.raid[0].mobs = []; s.raid[0].t = 200; s.pro.pack[6] = thing([DUCAT, 2]); });
   await page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, 200), [55, -3]);
   for (let i = 0; i < 14 && !/Home, against/.test(await text()); i++) await step(60); await step(200);
-  check(/yours now/.test(await text()), 'coming home says it is all yours', await text()); await shot('home');
+  check(/yours now/.test(await text()) && /not counting/.test(await text()), 'coming home says it is all yours', await text()); await shot('home');
   await h.hit(HOME); await step(5); s = await save(); check(s.pro.stash.some((q) => q.id === DUCAT) && s.pro.stash.some((q) => q.id > 0 && q.id !== DUCAT) && s.pro.worn[0].id === CARB && s.pro.escapes === 3, 'and it is in the stash', [ids(s.pro.stash).filter(Boolean), ids(s.pro.worn), s.pro.escapes]);
 
   console.log(bad ? `loan ${how}: ${bad} FAILED` : `loan ${how}: all passed`); await g.browser.close(); process.exit(bad ? 1 : 0);
