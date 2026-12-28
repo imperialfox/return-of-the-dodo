@@ -33,6 +33,9 @@ pub struct Pad {
     pub raw_was: u32
     /// Buttons still down from working a menu. They mean nothing in play until they have been let go.
     pub stale: u32
+    /// The same for mouse buttons, and for a right stick that was pushed when a panel opened or shut.
+    pub stale_mouse: u32
+    pub stale_stick: bool
     /// How the controller stood when the mouse or keys were last used. Until it changes, it is lying on a table.
     pub rest_pad: u32
     pub rest: [f32; 4]
@@ -144,7 +147,7 @@ pub const NO_FINGER: i32 = -1000000
 
 pub fn Pad.new() -> Pad {
     Pad {
-        keys: 0, hits: 0, mouse: 0, mouse_hits: 0, pad: 0, pad_was: 0, raw_hits: 0, raw_keys: 0, raw_pad: 0, raw_was: 0, stale: 0, rest_pad: 0, rest: [0.0; 4], lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0,
+        keys: 0, hits: 0, mouse: 0, mouse_hits: 0, pad: 0, pad_was: 0, raw_hits: 0, raw_keys: 0, raw_pad: 0, raw_was: 0, stale: 0, stale_mouse: 0, stale_stick: false, rest_pad: 0, rest: [0.0; 4], lx: 0.0, ly: 0.0, rx: 0.0, ry: 0.0,
         move_id: NO_FINGER, move_x: 0.0, move_y: 0.0, move_dx: 0.0, move_dy: 0.0, aim_id: NO_FINGER, aim_x: 0.0, aim_y: 0.0, aim_dx: 0.0, aim_dy: 0.0,
         aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, sprint_lock: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
         last_x: 0.0, last_z: 0.0, soon_dodge: 0.0, soon_peck: 0.0, soon_reload: 0.0, soon_fire: 0.0, trigger: false, run: false, pull: false,
@@ -172,8 +175,8 @@ priv fn dead(x: f32, y: f32, zone: f32) -> (f32, f32) {
 /// How far a stick may rest from its middle, as a share of its travel, for the setting of 0 to 1. A worn Xbox stick rests at up to about 0.15.
 pub fn zone_of(k: f32) -> f32 { 0.08 + 0.32 * sim.sat(k) }
 
-/// Read the host's arrays. Layout is documented in INPUT_DESIGN.md.
-pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons: [u32], zone: f32, play: bool) {
+/// Read the host's arrays. Layout is documented in INPUT_DESIGN.md. `live` is a panel the dodo can walk behind.
+pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons: [u32], zone: f32, play: bool, live: bool) {
     p.keys = w[0].to_u64() | (w[1].to_u64() << 32)
     p.hits = w[2].to_u64() | (w[3].to_u64() << 32)
     p.mouse = w[4]
@@ -185,14 +188,16 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     let (rx, ry) = dead(f[11], f[12], zone_of(zone))
     p.lx = lx
     p.ly = ly
-    p.rx = rx
-    p.ry = ry
+    if rx == 0.0 && ry == 0.0 { p.stale_stick = false }
+    p.rx = if p.stale_stick { 0.0 } else { rx }
+    p.ry = if p.stale_stick { 0.0 } else { ry }
     if f[13] > 0.35 { p.pad |= 1 << 6 }
     if f[14] > 0.35 { p.pad |= 1 << 7 }
     p.raw_hits = p.hits
     p.raw_keys = p.keys
     p.raw_pad = p.pad
     p.stale &= p.pad
+    p.stale_mouse &= p.mouse
 
     // Whoever was touched last is the device in use. A stick that never quite centres is not being touched.
     if p.hits != 0 || p.mouse_hits != 0 { p.rest_pad = p.pad; p.rest = [lx, ly, rx, ry] }
@@ -227,8 +232,12 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
         u.wheel = 0.0
         let was = u.down
         u.down = false
-        if u.fingers.len() > 0 {
-            let g = u.fingers[0]
+        // A thumb that is walking the dodo presses nothing.
+        if live { p.stride(u) }
+        let at: u64 = 0
+        while at < u.fingers.len() && live && u.fingers[at].id == p.move_id { at += 1 }
+        if at < u.fingers.len() {
+            let g = u.fingers[at]
             u.press = g.fresh
             u.release = g.ended
             if g.fresh { u.gx = g.x; u.gy = g.y; u.grab = 0 }
@@ -250,9 +259,10 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     }
     u.shift = p.key(K_SHIFT)
 
-    // Menu movement, with repeat while a direction is held.
-    let dx: i32 = if p.btn(15) || p.lx > 0.6 || p.key(K_RIGHT) { 1 } else if p.btn(14) || p.lx < -0.6 || p.key(K_LEFT) { -1 } else { 0 }
-    let dy: i32 = if p.btn(13) || p.ly > 0.6 || p.key(K_DOWN) { 1 } else if p.btn(12) || p.ly < -0.6 || p.key(K_UP) { -1 } else { 0 }
+    // Menu movement, with repeat while a direction is held. Behind a live panel the left stick walks, so the right one chooses.
+    let (sx, sy) = if live { (p.rx, p.ry) } else { (p.lx, p.ly) }
+    let dx: i32 = if p.btn(15) || sx > 0.6 || p.key(K_RIGHT) { 1 } else if p.btn(14) || sx < -0.6 || p.key(K_LEFT) { -1 } else { 0 }
+    let dy: i32 = if p.btn(13) || sy > 0.6 || p.key(K_DOWN) { 1 } else if p.btn(12) || sy < -0.6 || p.key(K_UP) { -1 } else { 0 }
     u.nav_x = 0
     u.nav_y = 0
     if dx == 0 && dy == 0 { p.repeat = 0.0 } else {
@@ -277,10 +287,24 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
         if p.cross != 0 { p.zoom_by += (if p.cross & (1 << 12) != 0 { -1.6 } else { 1.6 }) * u.dt }
         if p.key(K_MINUS) { p.zoom_by += 1.6 * u.dt }
         if p.key(K_PLUS) { p.zoom_by -= 1.6 * u.dt }
+        p.mouse &= ~p.stale_mouse
         p.pad &= ~p.stale
         p.pad_was = translate(p.pad_was.to_u64(), buttons, HOME_BUTTONS).to_u32()
         p.pad = translate(p.pad.to_u64(), buttons, HOME_BUTTONS).to_u32()
     }
+}
+
+/// Let go of everything but the walking, for when a live panel opens or shuts.
+pub fn Pad.ease_off(mut p: Pad) {
+    let (id, x, y, dx, dy, run) = (p.move_id, p.move_x, p.move_y, p.move_dx, p.move_dy, p.sprint_lock)
+    p.rest()
+    p.move_id = id
+    p.move_x = x
+    p.move_y = y
+    p.move_dx = dx
+    p.move_dy = dy
+    p.sprint_lock = run
+    p.stale_stick = true
 }
 
 /// Let go of the thumb sticks, for when a panel opens.
@@ -303,6 +327,8 @@ priv const MENU_BUTTONS: u32 = 0xF33F
 /// Play begins: a face button that chose or closed something must not fire or throw if the player has put that on it.
 pub fn Pad.resume(mut p: Pad) {
     p.stale = p.raw_pad & MENU_BUTTONS
+    // Walking away can shut a panel under a hand that is still dragging something.
+    p.stale_mouse = p.mouse
     p.pad &= ~p.stale
 }
 
@@ -318,6 +344,76 @@ pub fn Pad.spend(mut p: Pad) {
 pub const STICK: f32 = 58.0
 /// Past this share of the travel the aiming thumb also pulls the trigger.
 pub const TRIGGER: f32 = 0.74
+
+/// Follow the walking thumb.
+priv fn Pad.tow(mut p: Pad, g: Finger) {
+    p.move_dx = (g.x - p.move_x) / STICK
+    p.move_dy = (g.y - p.move_y) / STICK
+    let l = (p.move_dx * p.move_dx + p.move_dy * p.move_dy).sqrt()
+    p.sprint_lock = l > 1.45
+    // The base follows a thumb that wanders off.
+    if l > 1.6 { p.move_x += (g.x - p.move_x) * (1.0 - 1.6 / l); p.move_y += (g.y - p.move_y) * (1.0 - 1.6 / l) }
+}
+
+/// The corner kept clear for the walking thumb while a live panel is open.
+pub fn walk_box(u: Ui) -> Box { let y = u.t + 64.0; rect(0.0, y, u.l + 176.0, u.h - y) }
+
+/// The walking thumb behind a live panel. No pinching here: two fingers beside each other are one walking and one choosing.
+priv fn Pad.stride(mut p: Pad, u: Ui) {
+    let on = false
+    for g in u.fingers {
+        if g.fresh && p.move_id == NO_FINGER && walk_box(u).has(g.x, g.y) { p.move_id = g.id; p.move_x = g.x; p.move_y = g.y }
+        if g.id == p.move_id && !g.ended { on = true; p.tow(g) }
+    }
+    // The finger that is let go is still in the list this once, and must not press what is under it: `move_id` is cleared next time.
+    let gone = true
+    for g in u.fingers { if g.id == p.move_id { gone = false } }
+    if !on { p.move_dx = 0.0; p.move_dy = 0.0; p.sprint_lock = false }
+    if gone { p.move_id = NO_FINGER }
+}
+
+/// What the dodo does behind a live panel: walk, run and dodge, facing the way it goes. It never shoots from one.
+pub fn Pad.stroll(mut p: Pad, u: Ui, s: sim.Sim) -> sim.Intent {
+    let w = sim.idle_intent()
+    let e = sim.idle_intent()
+    e.dodge = p.held_over.dodge
+    if u.dev == .Touch {
+        let l = (p.move_dx * p.move_dx + p.move_dy * p.move_dy).sqrt()
+        if l > 0.14 { let k = sim.minf(l, 1.0) / l; w.mx = p.move_dx * k; w.mz = p.move_dy * k }
+        w.sprint = p.sprint_lock
+    } else if u.dev == .Pad {
+        w.mx = p.lx
+        w.mz = p.ly
+        w.sprint = p.jog()
+    } else {
+        // The arrows choose things here, so only the letters walk.
+        let (x, last_x) = versus(p.key(letter('A')), p.key(letter('D')), p.hit(letter('A')), p.hit(letter('D')), p.last_x)
+        let (z, last_z) = versus(p.key(letter('W')), p.key(letter('S')), p.hit(letter('W')), p.hit(letter('S')), p.last_z)
+        p.last_x = last_x
+        p.last_z = last_z
+        let l = (x * x + z * z).sqrt()
+        if l > 0.0 { w.mx = x / l; w.mz = z / l }
+        w.sprint = p.key(K_SHIFT)
+        e.dodge = e.dodge || p.hit(K_SPACE)
+    }
+    p.face = if w.mx * w.mx + w.mz * w.mz > 0.02 { sim.yaw_of(w.mx, w.mz) } else { s.me.yaw - s.me.kick }
+    p.stick.yaw = p.face
+    p.stick.tug = 0.0
+    w.ax = s.me.x + p.face.sin() * 4.0
+    w.az = s.me.z + p.face.cos() * 4.0
+    p.forget()
+    p.trigger = false
+    p.run = w.sprint
+    p.held_over = e
+    w
+}
+
+/// Running with a controller: a click of the stick starts it, and standing still or another click ends it.
+priv fn Pad.jog(mut p: Pad) -> bool {
+    if p.tap(10) { p.sprint_lock = !p.sprint_lock }
+    if p.lx * p.lx + p.ly * p.ly < 0.2 { p.sprint_lock = false }
+    p.sprint_lock
+}
 
 /// Follow the sticks. Fingers that landed on a button belong to the button.
 pub fn Pad.thumbs(mut p: Pad, u: Ui, taken: [Box], dt: f32) {
@@ -353,12 +449,7 @@ pub fn Pad.thumbs(mut p: Pad, u: Ui, taken: [Box], dt: f32) {
         if g.ended { continue }
         if g.id == p.move_id {
             has_move = true
-            p.move_dx = (g.x - p.move_x) / STICK
-            p.move_dy = (g.y - p.move_y) / STICK
-            let l = (p.move_dx * p.move_dx + p.move_dy * p.move_dy).sqrt()
-            p.sprint_lock = l > 1.45
-            // The base follows a thumb that wanders off.
-            if l > 1.6 { p.move_x += (g.x - p.move_x) * (1.0 - 1.6 / l); p.move_y += (g.y - p.move_y) * (1.0 - 1.6 / l) }
+            p.tow(g)
         }
         if g.id == p.aim_id {
             has_aim = true
@@ -523,9 +614,7 @@ pub fn Pad.intent(mut p: Pad, u: Ui, s: sim.Sim, c: art.Scene, assist: f32, spee
     } else if u.dev == .Pad {
         w.mx = p.lx
         w.mz = p.ly
-        if p.tap(10) { p.sprint_lock = !p.sprint_lock }
-        if p.lx * p.lx + p.ly * p.ly < 0.2 { p.sprint_lock = false }
-        w.sprint = p.sprint_lock
+        w.sprint = p.jog()
         p.steer(s, assist, speed, u.dt)
         w.ax = mx + p.face.sin() * p.stick.far
         w.az = mz + p.face.cos() * p.stick.far
