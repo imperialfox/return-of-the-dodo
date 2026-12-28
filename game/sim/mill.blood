@@ -1,0 +1,105 @@
+/// The old sugar mill at night, where horde mode is played: three rooms that make a loop once their gates are open.
+namespace sim
+
+pub const MILL: u32 = 4
+
+/// What can be used in the mill, by `Station.kind`. The Nest's own stop well below these.
+pub const S_ENGINE: u32 = 40
+/// Four urns, one for each of `TEAS`.
+pub const S_TEA: u32 = 41
+/// Four racks, one for each of `RACKS`.
+pub const S_RACK: u32 = 45
+pub const S_BENCH: u32 = 49
+
+pub const MILL_ROOMS: [str; 3] = ["Crushing floor", "Boiling house", "Engine room"]
+
+/// A gate two metres wide in a doorway of the last building, bought and not unlocked. `along_x` is the way its wall runs.
+priv fn World.gate(mut w: World, x: f32, z: f32, along_x: bool, price: u32) {
+    let b = w.buildings.len() - 1
+    // Nobody is let out of the mill by a room, so it has none worth the name.
+    let room = Rect { x0: w.buildings[b].x0 - 9.0, z0: w.buildings[b].z0 - 9.0, x1: w.buildings[b].x0 - 8.0, z1: w.buildings[b].z0 - 8.0 }
+    w.doors.push(Door { x, z, key: 0, solid: w.solids.len(), room, along_x, price })
+    w.solids.push(if along_x { Solid { x, z, hx: 1.0, hz: 0.1, r: 0.0, h: 2.4 } } else { Solid { x, z, hx: 0.1, hz: 1.0, r: 0.0, h: 2.4 } })
+}
+
+/// A way up for the staff. `mix` is the room it is in.
+priv fn World.drain(mut w: World, room: u32, x: f32, z: f32) {
+    w.posts.push(Post { x, z, r: 0.5, mix: room, n: 1, chance: 1.0 })
+    w.put(.Hatch, x, z, 0.0, 0.8)
+}
+
+pub fn mill() -> World {
+    let w = blank(MILL)
+    let long = "############################################"
+    let deep = "##############################"
+    w.house(-22.0, -15.0, 3.4, 1, long, long, deep, deep)
+    w.wall(-2.0, -15.0, false, "######DD#############DD#######")
+    w.wall(-2.0, 0.0, true, "#############DD#########")
+    w.gate(-2.0, 7.0, false, 500)
+    w.gate(12.0, 0.0, true, 800)
+    w.gate(-2.0, -8.0, false, 1000)
+
+    // The crushing floor. The crusher stands clear of every wall, so there is always a way round it.
+    w.square(.Crusher, -12.0, -3.4, 0, 2.2, 1.1, 1.9)
+    w.square(.CrateStack, -17.6, 5.2, 0, 0.6, 0.6, 1.6)
+    w.square(.CrateStack, -16.3, 5.2, 0, 0.6, 0.6, 1.6)
+    w.square(.Sandbag, -7.4, 4.2, 0, 1.2, 0.4, 0.9)
+    w.round(.Barrel, -7.0, -10.4, 0.0, 1.0, 0.38, 0.95)
+    w.round(.Barrel, -6.2, -10.0, 0.7, 1.0, 0.38, 0.95)
+    w.round(.Lamp, -17.4, -8.4, 0.0, 1.0, 0.12, 3.0)
+    w.round(.Lamp, -10.0, 8.6, 0.0, 1.0, 0.12, 3.0)
+    // The boiling house: three vats in a row, as sugar likes it.
+    w.round(.Vat, 3.6, 7.4, 0.0, 1.0, 1.15, 1.5)
+    w.round(.Vat, 9.2, 8.2, 0.6, 1.0, 1.15, 1.5)
+    w.round(.Vat, 14.8, 7.4, 1.4, 1.0, 1.15, 1.5)
+    w.square(.CrateStack, 19.4, 9.6, 0, 0.6, 0.6, 1.6)
+    // The engine room.
+    w.square(.Sandbag, 4.4, -6.2, 0, 1.2, 0.4, 0.9)
+    w.square(.CrateStack, 16.4, -6.8, 0, 0.6, 0.6, 1.6)
+    w.square(.CrateStack, 16.4, -5.5, 0, 0.6, 0.6, 1.6)
+    w.round(.Barrel, 19.6, -9.4, 0.4, 1.0, 0.38, 0.95)
+    w.round(.Lamp, 1.6, -10.6, 0.0, 1.0, 0.12, 3.0)
+
+    // Everything for sale stands along a north or a west wall, which the camera looks at.
+    w.stations.push(Station { kind: S_RACK, x: -14.0, z: -13.9 })
+    w.stations.push(Station { kind: S_RACK + 1, x: -20.9, z: 1.6 })
+    w.urn(0, -20.9, -6.6)
+    w.stations.push(Station { kind: S_RACK + 2, x: 5.4, z: 1.1 })
+    w.urn(1, 17.4, 1.1)
+    w.square(.Workbench, -1.2, 12.0, 1, 1.1, 0.5, 1.0)
+    w.stations.push(Station { kind: S_BENCH, x: -0.2, z: 12.0 })
+    w.stations.push(Station { kind: S_RACK + 3, x: -0.9, z: -3.6 })
+    w.urn(2, 17.2, -13.9)
+    w.urn(3, 1.4, -13.9)
+    w.box(9.4, -13.7, 1.7, 0.8, 1.7)
+    w.stations.push(Station { kind: S_ENGINE, x: 9.4, z: -12.2 })
+
+    w.drain(0, -20.4, -13.2)
+    w.drain(0, -4.0, -13.2)
+    w.drain(0, -20.4, 13.2)
+    w.drain(0, -4.0, 12.8)
+    w.drain(1, 20.4, 13.4)
+    w.drain(1, 5.6, 13.4)
+    w.drain(1, 20.4, 3.4)
+    w.drain(2, 20.4, -12.6)
+    w.drain(2, 20.4, -2.0)
+    w.drain(2, 6.4, -2.0)
+    w.zone_add(MILL_ROOMS[0], -22.0, -15.0, -2.0, 15.0)
+    w.zone_add(MILL_ROOMS[1], -2.0, 0.0, 22.0, 15.0)
+    w.zone_add(MILL_ROOMS[2], -2.0, -15.0, 22.0, 0.0)
+    w.starts.push(p2(-12.0, 2.0))
+    w.index()
+    move w
+}
+
+/// A tea urn on its stand, with room to stand in front of it.
+priv fn World.urn(mut w: World, tea: u32, x: f32, z: f32) {
+    w.stations.push(Station { kind: S_TEA + tea, x, z })
+    w.solids.push(Solid { x: if x < -20.0 { x - 0.74 } else { x }, z: if x < -20.0 { z } else { z - 0.74 }, hx: 0.0, hz: 0.0, r: 0.34, h: 1.5 })
+}
+
+/// Can the staff come up in this room yet? Only where the player could go too.
+pub fn Sim.mill_open(s: Sim, room: u32) -> bool {
+    let (ab, bc, ac) = (s.is_open(0), s.is_open(1), s.is_open(2))
+    if room == 0 { true } else if room == 1 { ab || ac && bc } else { ac || ab && bc }
+}
