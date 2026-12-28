@@ -21,7 +21,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  design
   };
   await step(20); await g.tap(5, 5); await fits('title');
   await hit(901);
-  const T = { act: 2064, bag: 2128, map: 2256, pause: 2512 };
+  const T = { act: 2064, bag: 2128, map: 2256, pause: 2512, wiki: 2000 + 8192 };
   for (const [x, z, name] of [[6, -0.9, 'trader'], [-6.6, -3.1, 'stash'], [1.4, -3.4, 'errands'], [-1.6, -3.2, 'workbench'], [-5, 1.4, 'nest']]) {
     await warp(x, z); await hit(T.act); await fits(name);
     if (name === 'trader' || name === 'workbench') { await hit(11); await fits(`${name}_2`); }
@@ -34,6 +34,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  design
   await step(1500); const h1 = await hp();
   check(h1 < h0 - 40, 'the cyclone has hurt', [h0, h1]);
   await fits('raid');
+  await hit(T.wiki); await fits('wiki'); await hit(1304); await fits('wiki_page'); await hit(1);
   await hit(T.map); await fits('map'); const h2 = await hp(); await step(60); check(await hp() < h2, 'the map does not stop the raid'); await hit(1);
   await hit(T.bag); await fits('bag'); await hit(1);
   await hit(T.pause); await fits('pause'); await hit(601); await fits('settings');

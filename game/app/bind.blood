@@ -3,10 +3,11 @@
 /// so nothing else has to know that anything was changed.
 namespace app
 
-pub const ACTIONS: u64 = 18
-pub const ACTION_NAMES: [str; 18] = ["Up", "Left", "Down", "Right", "Run", "Dodge", "Creep", "Peck", "Reload", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map", "First gun", "Second gun"]
-/// W A S D, Shift, Space, C, V, R, T, Q, G, X, F, Tab, M, 1, 2.
-pub const HOME_KEYS: [u32; 18] = [22, 0, 18, 3, 40, 36, 2, 21, 17, 19, 16, 6, 23, 5, 37, 12, 27, 28]
+pub const ACTIONS: u64 = 19
+pub const ACTION_NAMES: [str; 19] = ["Up", "Left", "Down", "Right", "Run", "Dodge", "Creep", "Peck", "Reload", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map", "First gun", "Second gun", "Wiki"]
+/// W A S D, Shift, Space, C, V, R, T, Q, G, X, F, Tab, M, 1, 2, K.
+pub const HOME_KEYS: [u32; 19] = [22, 0, 18, 3, 40, 36, 2, 21, 17, 19, 16, 6, 23, 5, 37, 12, 27, 28, 10]
+pub const K_WIKI: u32 = 10
 
 pub const BUTTON_ACTIONS: u64 = 15
 pub const BUTTON_NAMES: [str; 15] = ["Steady", "Fire", "Run", "Dodge", "Creep", "Peck", "Reload", "Swap gun", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map"]
@@ -43,6 +44,13 @@ pub fn Settings.mend(mut s: Settings) {
     s.shake = sim.sat(s.shake)
     s.assist = sim.sat(s.assist)
     s.size = sim.sat(s.size)
+    // Lists from before the wiki had a key keep every choice in them. The new action gets its own key, or the first nobody uses.
+    if s.keys.len() == ACTIONS - 1 && whole(s.keys, ACTIONS - 1, false) {
+        let k = K_WIKI
+        let next: u32 = 0
+        while s.keys.contains(k) || !free_key(k) { k = next; next += 1 }
+        s.keys.push(k)
+    }
     if !whole(s.keys, ACTIONS, false) { s.keys = home_keys() }
     if !whole(s.buttons, BUTTON_ACTIONS, true) { s.buttons = home_buttons() }
 }
@@ -89,9 +97,10 @@ pub fn App.button_for(a: App, home: u32) -> str {
 
 /// What to call a control on the device in hand.
 pub fn App.hint(a: App, what: u32) -> str {
+    if a.ui.dev == .Pad && what == T_WIKI { return "Hold Menu" }
     if a.ui.dev == .Pad { return a.button_for(match what { T_ACT => 0u32, T_RELOAD => 2, T_SWAP => 3, T_DODGE => 1, T_HEAL => 14, T_PECK => 4, T_TOSS => 5, T_POT => 15, T_BAG => 8, T_MAP => 13, T_AMMO => 12, T_SNEAK => 11, _ => 9 }) }
     if what == T_SWAP { return "${a.key_for(27)}/${a.key_for(28)}" }
-    a.key_for(match what { T_ACT => 5u32, T_RELOAD => 17, T_DODGE => K_SPACE, T_HEAL => 16, T_PECK => 21, T_TOSS => 6, T_POT => 23, T_BAG => K_TAB, T_MAP => 12, T_AMMO => 19, T_SNEAK => 2, _ => K_ESC })
+    a.key_for(match what { T_ACT => 5u32, T_RELOAD => 17, T_DODGE => K_SPACE, T_HEAL => 16, T_PECK => 21, T_TOSS => 6, T_POT => 23, T_BAG => K_TAB, T_MAP => 12, T_AMMO => 19, T_SNEAK => 2, T_WIKI => K_WIKI, _ => K_ESC })
 }
 
 /// While a row waits for its new key, the next press goes there and nowhere else.

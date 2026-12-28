@@ -1,0 +1,57 @@
+# Places
+<!-- also: map location locations where area zone region island -->
+
+This is the Cane Coast. North is up on the map, the sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
+
+## Trou Rouille
+<!-- also: village fishing south houses start town -->
+
+The fishing village in the south, close to where you surface. Small finds, and two or three clerks. One house has a strongbox.
+
+## The Checkpoint
+<!-- also: crossroads centre center middle roadblock -->
+
+Where all the roads meet, in the middle of the island. Two clerks and an auditor are always here. Walk round through the cane unless you want them.
+
+## Company Depot
+<!-- also: warehouse north west crates storage -->
+
+The warehouse in the north-west. Crates, lockers and a good strongbox, guarded by clerks and an auditor. The errand "Read the room" sends you here.
+
+## Belle Misère Mill
+<!-- also: mill factory sugar boss office north east ledger -->
+
+The sugar mill in the north-east, and the best and worst place on the island. The Factor's office is at the back, with the best strongbox. The mill ledger is always in it.
+
+## Overseer's House
+<!-- also: overseer house east mansion plantation -->
+
+A plaster house in the east with a good strongbox and two clerks at most. A fine second stop.
+
+## The cane fields
+<!-- also: cane sugar field grass hide boar monkeys -->
+
+Tall cane hides you, and it hides macaques and bailiffs too. There are three fields: west and east of the south road, and one south of the mill.
+
+## Locked rooms
+<!-- also: locked door key vault secret shed museum pay office open unlock -->
+
+Three small buildings with no windows and one door each. The first container in each always holds what the room is known for.
+
+- **Vanilla shed**, just east of Trou Rouille: three vanilla pods, and more of the same.
+- **Pay office**, behind the depot: 220 rupees, ducats and hard rounds. [The Chief Bailiff](company.md) often walks the yard outside, and carries a key to it.
+- **Museum of the Late Dodo**, north of the Overseer's House: a portrait of you, figurines and rare gear.
+
+The map marks a door while you have its key. Once you leave the island, the doors lock again.
+
+## Where to find keys
+<!-- also: key get keys shed paymaster curator -->
+
+The trader sells the shed key after one escape. Auditors sometimes carry the paymaster's key and the Factor often has the curator's. Any of them can turn up in a container, and better places have better ones.
+
+## Containers
+<!-- also: search loot crate locker drawer cabinet strongbox chest box -->
+
+You uncover what is in a container one thing at a time, so searching takes a moment. Bodies can be searched too. Strongboxes hold the best finds, and the ones in the depot, the mill and the Overseer's House are never empty.
+
+See also: [Ways out](ways-out.md), [The Company](company.md), [Items](items.md)

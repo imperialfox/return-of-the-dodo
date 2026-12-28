@@ -1,0 +1,58 @@
+# Guns
+<!-- also: weapon weapons firearm best gun which gun -->
+
+You can wear two guns and swap between them. Each has a job, and none of them is good at all of it.
+
+## The five guns
+<!-- also: compare stats list weapons -->
+
+- **Ti-Kreol**: the pistol you start with. Light, cheap and fairly quiet.
+- **Triplicate**: three rounds at a time. Good at middle distance and easy to feed.
+- **The Dissent**: a shotgun. Ends arguments indoors, useless across a field.
+- **Overseer**: an automatic carbine. The most damage while you hold it steady.
+- **Long Sunday**: a bolt rifle. One careful shot at a time, from very far away.
+
+<!-- table: guns -->
+| Gun | Damage | Fires | Holds | Rounds | Reload | Reach | Heard at | Weight | Price | Where |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Ti-Kreol | 19 | one at a time, up to 5.9 a second | 9 | Light | 1.25 s | 24 m | 22 m | 1.1 kg | 180 | Trader from the start; found |
+| Triplicate | 15 | 3 at a time, up to 13.3 a second | 24 | Light | 1.9 s | 20 m | 25 m | 2.6 kg | 520 | Trader after 2 escapes; found |
+| The Dissent | 13 each, 8 at once | one at a time, up to 2.9 a second | 2 | Shells | 1.7 s | 13 m | 34 m | 3.4 kg | 460 | Trader after 1 escape; found |
+| Overseer | 24 | while held, up to 8 a second | 20 | Heavy | 2.3 s | 32 m | 34 m | 3.9 kg | 980 | Trader after 4 escapes; found |
+| Long Sunday | 72 | one at a time, up to 0.9 a second | 5 | Heavy | 2.8 s | 46 m | 42 m | 4.4 kg | 1150 | Found |
+<!-- end -->
+
+## Rounds
+<!-- also: ammo ammunition bullets bullet cartridge calibre magazine out of ammo -->
+
+Light rounds fit the Ti-Kreol and the Triplicate. Shells fit The Dissent. Heavy rounds fit the Overseer and the Long Sunday. Press Change rounds to switch between plain and hard ones.
+
+<!-- table: rounds -->
+| Rounds | What they are | Get through armour | Per pocket | Weight of 10 | Price of 10 | Where |
+|---|---|---|---|---|---|---|
+| Light rounds | For the Ti-Kreol and the Triplicate. | Poorly | 60 | 0.12 kg | 30 | Trader from the start; any workbench: Brass, Black powder; found |
+| Light rounds, hard | Steel cored. Goes through tin. | Well | 60 | 0.14 kg | 80 | Trader after 3 escapes; workbench level 1: Brass, Black powder, Scrap tin; found |
+| Shells | Mostly nails and spite. | Poorly | 24 | 0.45 kg | 70 | Trader from the start; any workbench: Scrap tin, Black powder; found |
+| Heavy rounds | For the Overseer and the Long Sunday. | Fairly | 40 | 0.25 kg | 80 | Trader after 2 escapes; workbench level 1: 2 Brass, Black powder; found |
+| Heavy rounds, hard | The Company would prefer you did not have these. | Very well | 40 | 0.28 kg | 180 | Workbench level 2: 2 Brass, 2 Black powder, 2 Scrap tin; found in locked rooms |
+<!-- end -->
+
+## Gun parts
+<!-- also: attachment attachments mod mods upgrade gun scope improve customise -->
+
+A gun has three places: muzzle, sight and magazine. Any part fits any gun, one in each place, and you can change them whenever you like. Drag a part on to a gun in your pockets, or choose it and press Fit. Parts stay on the gun when it is dropped, sold or lost.
+
+<!-- table: parts -->
+| Part | Goes on | Gives | Costs you | Price | Where |
+|---|---|---|---|---|---|
+| Corn cob | Muzzle | 60 % quieter, almost no flash | 15 % of the range | 160 | Workbench level 1: 2 Sacking, Rope; found |
+| Market trumpet | Muzzle | 40 % less kick | 15 % louder | 210 | Found |
+| Monocle | Sight | Twice as steady when aimed, 15 % more range | A little slower to raise | 380 | Found |
+| Curtain ring | Sight | A third tighter from the hip | Nothing | 140 | Trader after 1 escape; found |
+| Biscuit tin | Magazine | Half as many rounds again | 20 % slower to reload | 260 | Workbench level 1: 4 Scrap tin, Mill gear; found |
+| Greased spring | Magazine | 30 % faster to reload | Nothing | 300 | Found |
+<!-- end -->
+
+The Factor's gun always has two parts on it. An auditor's sometimes has a monocle.
+
+See also: [Fighting](fighting.md), [Gear](gear.md), [The Nest](nest.md)

@@ -7,13 +7,21 @@ const WALK = new Set([0, 3, 18, 22, 36, 40, 42, 43, 44, 45]);
 export const FLOATS = 16 + 10 * 4, WORDS = 12;
 
 export class Input {
-  constructor(canvas, wake) {
+  constructor(canvas, wake, field) {
     this.held = [0, 0]; this.hits = [0, 0]; this.mouse = 0; this.clicks = 0; this.moved = false;
-    this.mx = -99; this.my = -99; this.wheel = 0; this.touches = new Map(); this.f = new Float32Array(FLOATS); this.w = new Uint32Array(WORDS);
+    this.mx = -99; this.my = -99; this.wheel = 0; this.roll = 0; this.touches = new Map(); this.f = new Float32Array(FLOATS); this.w = new Uint32Array(WORDS);
     const on = (t, n, f, o) => t.addEventListener(n, f, o);
     on(window, 'keydown', (e) => {
       wake();
       const k = KEYS[e.code];
+      // While a question is being typed only the keys that leave the text box are the game's.
+      if (field && document.activeElement === field) {
+        // The key that opened the wiki may still be down.
+        if (e.repeat && k !== undefined && this.held[k >> 5] >>> (k & 31) & 1) { e.preventDefault(); return; }
+        if (e.isComposing || ![38, 39, 42, 43].includes(k)) { if (k === 37) e.preventDefault(); return; }
+        // On a phone, Enter only puts the keyboard away, so the answers can be seen.
+        if (k === 39 && this.thumbs) { e.preventDefault(); field.blur(); return; }
+      }
       if (k === undefined || e.metaKey || e.altKey || (e.ctrlKey && k !== 41 && !WALK.has(k))) return;
       e.preventDefault();
       if (e.repeat) return;
@@ -22,11 +30,13 @@ export class Input {
     on(window, 'keyup', (e) => { const k = KEYS[e.code]; if (k !== undefined) this.held[k >> 5] &= ~(1 << (k & 31)); if (e.key === 'Meta') this.held = [0, 0]; });
     const point = (e) => { this.mx = e.clientX; this.my = e.clientY; };
     on(window, 'mousemove', (e) => { point(e); if (e.movementX || e.movementY) this.moved = true; });
-    on(canvas, 'mousedown', (e) => { wake(); point(e); e.preventDefault(); const b = [1, 4, 2][e.button] || 0; this.mouse |= b; this.clicks |= b; this.moved = true; });
+    on(canvas, 'mousedown', (e) => { this.thumbs = false; wake(); point(e); e.preventDefault(); const b = [1, 4, 2][e.button] || 0; this.mouse |= b; this.clicks |= b; this.moved = true; });
     on(window, 'mouseup', (e) => { point(e); this.mouse &= ~([1, 4, 2][e.button] || 0); wake(); });
     on(canvas, 'contextmenu', (e) => e.preventDefault());
-    on(canvas, 'wheel', (e) => { e.preventDefault(); this.wheel += Math.sign(e.deltaY); }, { passive: false });
+    on(canvas, 'wheel', (e) => { e.preventDefault(); this.wheel += Math.sign(e.deltaY); this.roll += e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1); }, { passive: false });
     const touch = (e) => {
+      this.thumbs = true;
+      if (e.type === 'touchstart') field?.blur();
       if (e.cancelable) e.preventDefault();
       for (const t of e.changedTouches) {
         const q = this.touches.get(t.identifier);
@@ -36,7 +46,8 @@ export class Input {
       if (e.type !== 'touchmove') wake();
     };
     for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) on(canvas, n, touch, { passive: false });
-    for (const n of ['gesturestart', 'dblclick', 'selectstart']) on(document, n, (e) => e.preventDefault());
+    for (const n of ['gesturestart', 'dblclick', 'selectstart']) on(document, n, (e) => { if (e.target !== field) e.preventDefault(); });
+    if (field) on(field, 'touchstart', () => { this.thumbs = true; wake(); }, { passive: true });
     on(window, 'blur', () => this.release());
   }
 
@@ -56,6 +67,7 @@ export class Input {
       pad.buttons.forEach((q, i) => { if (q.pressed && i < 17 && i !== 6 && i !== 7) b |= 1 << i; });
       w[6] = b;
     }
+    f[15] = this.roll;
     this.pad = pad || null;
     let n = 0;
     for (const [id, t] of this.touches) {
@@ -68,7 +80,7 @@ export class Input {
     }
     w[7] = n;
     w[8] = (this.moved && !n ? 1 : 0) | (hidden ? 2 : 0) | (taped ? 4 : 0) | (scored ? 8 : 0);
-    this.hits = [0, 0]; this.clicks = 0; this.moved = false; this.wheel = 0;
+    this.hits = [0, 0]; this.clicks = 0; this.moved = false; this.wheel = 0; this.roll = 0;
   }
 
   buzz(ms) {

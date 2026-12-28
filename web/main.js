@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('game'), probe = $('safe');
 const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
+const WIKI = 16;
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
 // Picture settings from best to plainest: [effects, share of the pixel budget].
@@ -21,7 +22,9 @@ class Host {
     this.store = await Store.open();
     this.sound = new Sound();
     this.canvas = canvas;
-    this.input = new Input(canvas, () => this.sound.wake?.());
+    this.ask = $('ask');
+    this.ask.addEventListener('input', () => { if (this.g && !this.g.broken) this.give(2, this.ask.value); });
+    this.input = new Input(canvas, () => this.sound.wake?.(), this.ask);
     this.r = new Renderer(canvas);
     bar(0.05);
     // Tests ask for a known island; everyone else gets a new one.
@@ -108,6 +111,7 @@ class Host {
     const st = g.words('state', 2, 9).data; this.state = Array.from(st.subarray(0, 9));
     const [, asks, buzz, dev, quality] = this.state;
     if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }
+    if (st[0] === WIKI || this.asking) this.lend(dev);
     if (!hidden) {
       this.input.buzz(buzz);
       document.body.dataset.device = dev;
@@ -116,6 +120,20 @@ class Host {
       this.sound.tick(g.buf('snd', 1, Float32Array).view, n, g.buf('air', 1, Float32Array).view.slice(0, m));
     }
     if (asks) this.obey(asks);
+  }
+
+  /** The wiki draws its own search box, but only the browser can bring up a phone's keyboard, so a bare text field lies over it. */
+  lend(dev) {
+    const [x, y, w, h, size, on, rev] = this.g.floats('ask', 11, 16).data, q = this.ask;
+    if (!!on !== !!this.asking) {
+      this.asking = !!on; q.classList.toggle('on', !!on);
+      // A phone's keyboard hides half the screen, so there it waits to be tapped.
+      if (!on) { q.blur(); window.scrollTo(0, 0); } else if (dev === 0) q.focus({ preventScroll: true });
+    }
+    if (!on) { this.at = ''; return; }
+    if (rev !== this.rev) { this.rev = rev; q.value = this.take(2); }
+    const at = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;font-size:${size}px`;
+    if (at !== this.at) { this.at = at; q.style.cssText = at; }
   }
 
   draw(w, h, quality) {
