@@ -109,11 +109,6 @@ vec3 place(out vec3 wn) {
     float gust = 0.6 + 0.4 * sin(t * 0.7 + p.x * 0.09 - p.z * 0.05);
     vec2 s = vec2(sin(t * 1.9 + ph) + 0.5 * sin(t * 4.7 + ph * 2.3), 0.6 * sin(t * 1.5 + ph * 1.3)) * 0.075 * g * gust + vec2(0.10, 0.035) * g * gust * g;
     p.xz += s * w;
-    // Grass and cane part around whoever pushes through them.
-    vec2 d = p.xz - uMe.xz;
-    float k = smoothstep(1.0, 0.25, length(d)) * w * step(p.y - uMe.y, 2.4);
-    p.xz += normalize(d + 0.001) * k * 0.34;
-    p.y -= k * 0.12;
   }
   // The loose ends of a dodo's feathers lift and shiver, by as much as the instance says.
   if (aMat.w > 0.0) {

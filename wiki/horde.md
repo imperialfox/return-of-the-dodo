@@ -9,7 +9,7 @@ One dodo, one old mill, and a night shift that keeps coming. Open it with "Horde
 - **Ten shifts**: get to the end of the tenth and you have won.
 - **Endless**: see how far you get. The game remembers your best of each.
 
-A night is not saved part way. Leaving the mill, or closing the game, ends it.
+Leaving the mill ends the night. If the page shuts or updates in the middle of one, the night waits for you under Horde mode, a few seconds behind at most.
 
 ## Shifts
 <!-- also: wave waves drains spawn between -->

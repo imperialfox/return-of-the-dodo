@@ -144,6 +144,8 @@ pub struct App {
     pub kept: Vec<sim.Sim>
     /// Horde mode: was the last night the best yet?
     pub record_shift: bool
+    /// A night to go back to, as a still: what is written down of the one going on, or what was left of one when the page shut. See `App.keep_night`.
+    pub night: Night
     /// The panel the test room was opened from.
     pub lab_from: Screen
     /// The item last chosen in the spawn menu.
@@ -200,7 +202,7 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, sounds: [], air: [], asks: 0, buzz: 0, save_t: 0.0, zoom_t: 0.0,
-        danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
+        danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
 }
@@ -325,6 +327,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
         a.asks |= 1
         if !a.away() { if a.sim.open >= 0 { a.tell(sim.simply(.Close)) }; a.open(.Pause) }
     }
+    if hidden && a.milling() && a.sim.phase == .Raid && !a.away() { a.open(.Pause) }
     if !a.watching() && (a.sim.phase == .Won || a.sim.phase == .Lost) { if a.screen != .Over && !a.away() { if a.milling() { a.log_shift() }; a.open(.Over); a.over_t = 0.0 } }
 
     a.keep_company(dt)
@@ -424,6 +427,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     let back = a.together() && a.party[0].hold
     if a.has_save && a.kept.len() == 0 && !back && (a.sim.dirty && a.save_t > 0.5 || a.sim.phase == .Raid && a.save_t > 8.0) { a.asks |= 1 }
     if a.asks & 1 == 1 { a.save_t = 0.0; a.sim.dirty = false }
+    a.keep_night(dt, hidden)
 }
 
 /// Keys and buttons that open and shut panels.
