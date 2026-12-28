@@ -11,7 +11,7 @@ Stand by a crate, a body or a bag and press Search. Take what you want, or press
 Rupees and scrap lying on the ground, on bodies and in bags the Company drops, come along by themselves when you walk over them. Scrap stays where it is if it would make you heavy or take your last pocket, and what you put down yourself stays down. Crates still have to be searched.
 
 ## Keeping things
-<!-- also: favourite favorite lock padlock protect star junk accident accidentally mistake sold by mistake hold button confirm -->
+<!-- also: favourite favorite lock locked padlock protect star junk accident accidentally mistake sold by mistake hold button confirm -->
 
 Choose a thing and press "Keep" on its picture, or press the right stick on a controller. A gold padlock marks every one of that kind. The trader cannot have what you keep, "Store pockets" leaves it with you, and sorting puts it first in the stash. Press "Kept" to let go of it. Making things at the workbench still uses up what a recipe needs, kept or not.
 

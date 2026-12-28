@@ -44,7 +44,7 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   const body = (kind, x, z, items, known = 8) => ({ kind, x, z, yaw: 0, items: Array.from({ length: 8 }, (_, i) => thing(items[i])), known, search: 0, breed: 0 });
   await load('save_v3_raid.txt', (s) => { s.pro.cash = 100; s.pro.pack = s.pro.pack.map(() => thing()); s.raid[0].caches = [body(7, -20, 30.3, [[CASH, 17], [TIN, 2], [BAND, 1]])]; }, -20, 30);
   p = await pro(); check(p.cash === 117 && count(p.pack, TIN) === 2 && count(p.pack, BAND) === 0, 'rupees and scrap are picked up underfoot', [p.cash, p.pack.map((q) => q.id)]); check(/17 rupees/.test(await text()), 'and said', await text()); await shot('underfoot');
-  await bag(); check(/Still wanted/.test(await text()), 'the pockets show what is still to find', await text()); await shot('list'); await shut();
+  await bag(); check(/Still to find/.test(await text()), 'the pockets show what is still to find', await text()); await shot('list'); await shut();
   await load('save_v3_raid.txt', (s) => { s.raid[0].caches = [body(0, -20, 30.8, [[TIN, 2], [BAND, 1], [GEAR, 1]])]; }, -20, 30); await use(); await step(10); check(await has(1000 + 4 * 200), 'a crate is open'); await shot('crate'); await shut();
 
   // What it came to: out by the smuggler's culvert, then lost.
