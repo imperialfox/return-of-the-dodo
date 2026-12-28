@@ -1,0 +1,53 @@
+/// The list of what has been proven, twelve to a page. The rules and the words are in game/sim/proofs.blood.
+namespace app
+
+/// How far along, for those that are a matter of counting.
+priv fn App.tally_of(a: App, i: u32) -> Option<(u32, u32)> {
+    let p = a.sim.pro.clone()
+    if i == sim.P_TEN { .Some((p.escapes, 10)) } else if i == sim.P_STAFF { .Some((p.kills, 10)) } else if i == sim.P_HUNDRED { .Some((p.kills, 100)) } else if i == sim.P_RICH { .Some((p.cash, sim.RICH)) } else { .None }
+}
+
+/// What this trip proved, for its last page: three by name, and the rest counted.
+pub fn App.proven_now(a: App) -> str {
+    let says = "Proof of life: "
+    let n: u32 = 0
+    for i in 0..sim.PROOFS.len() {
+        if (a.sim.tally.proofs >> i.to_u32()) & 1 == 0 { continue }
+        if n < 3 { says = if n == 0 { "$says${sim.PROOFS[i].name}" } else { "$says, ${sim.PROOFS[i].name}" } }
+        n += 1
+    }
+    if n > 3 { "$says and ${n - 3} more" } else { says }
+}
+
+pub fn App.proofs_panel(mut a: App) {
+    let small = a.ui.small
+    let b = a.sheet("Proof of life", 980.0, 600.0, false)
+    if a.screen != .Proofs { return }
+    let th: f32 = if small { 38.0 } else { 40.0 }
+    a.tabs(rect(b.x, b.y, sim.minf(b.w * 0.62, 420.0), th), "Coming home", "Being noticed")
+    let n = a.sim.pro.proof_count()
+    let all = sim.PROOFS.len()
+    a.ui.text(BODY, if small { 14.0 } else { 17.0 }, b.x + b.w - 4.0, b.y + th * 0.5, if n.to_u64() == all { "All $all. The museum has written to apologise." } else { "$n of $all" }, if n.to_u64() == all { GOLD } else { CREAM }, 1.0, .Right)
+    let top = b.y + th + 10.0
+    let gap: f32 = if small { 6.0 } else { 10.0 }
+    let cw = (b.w - gap * 2.0) / 3.0
+    let ch = (b.y + b.h - top - gap * 3.0) / 4.0
+    for k in 0..12u32 {
+        let i = a.tab * 12 + k
+        if i.to_u64() >= all { break }
+        let done = a.sim.pro.proven(i)
+        let q = rect(b.x + (k % 3).to_f32() * (cw + gap), top + (k / 3).to_f32() * (ch + gap), cw, ch)
+        a.ui.frame(q, INK2, if done { 1.0 } else { 0.5 }, 10.0, if done { GOLD } else { CREAM }, if done { 0.75 } else { 0.12 }, 1.4)
+        let s: f32 = if small { 22.0 } else { 30.0 }
+        let x = q.x + (if small { 9.0 } else { 14.0 })
+        let y = q.y + (if small { 15.0 } else { 26.0 })
+        a.ui.arc(x + s * 0.5, y + (if small { 6.0 } else { 6.0 }), s * 0.42, if small { 2.0 } else { 2.6 }, 0.0, 1.0, if done { GOLD } else { DIM }, if done { 1.0 } else { 0.45 })
+        if done { a.ui.sym(s * 0.56, x + s * 0.5, y + 6.0, S_CHECK, GOLD, 1.0) }
+        let tx = x + s + (if small { 7.0 } else { 12.0 })
+        a.ui.text(HEAD, if small { 14.0 } else { 19.0 }, tx, y, sim.PROOFS[i.to_u64()].name, if done { CREAM } else { DIM }, 1.0, .Left)
+        if !done {
+            if a.tally_of(i) is .Some(v) { let (have, need) = v; a.ui.text(BODY, if small { 12.0 } else { 14.0 }, q.x + cw - 9.0, y, "$have/$need", DIM, 1.0, .Right) }
+        }
+        let _ = a.ui.para(BODY, if small { 13.0 } else { 16.5 }, tx, y + (if small { 9.0 } else { 14.0 }), q.x + cw - tx - 8.0, sim.PROOFS[i.to_u64()].text, if done { CREAM } else { DIM }, 1.0)
+    }
+}

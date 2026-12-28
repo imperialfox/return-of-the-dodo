@@ -107,4 +107,38 @@ You can make a part before Madame Rale asks for it; the [errand](errands.md) cou
 
 A hen and her egg come home with you from the first launch, and take the spare nest. She puts a bandage in your pocket before every trip, if there is room, and gives you breakfast, so it is 9 minutes before you are peckish.
 
+## Proof of life
+<!-- also: proof proofs achievement achievements trophy trophies medal medals badge badges list goals completion 100 percent -->
+
+Officially you are extinct, so a list is kept of what you have done that an extinct bird could not. Open "Proof of life" from the pause menu, or from the bed in the Nest. The proofs pay nothing and nothing depends on them. Once proven, a thing stays proven, even if you die on the way home or spend the money. The test room proves nothing.
+
+<!-- table: proofs -->
+| Proof | How to get it |
+|---|---|
+| Still here | Come home from a trip. |
+| Habitual offender | Come home ten times. |
+| Under the weather | Come home after the cyclone has landed. |
+| Upland bird | Come home from the Ebony Highlands. |
+| Paying passenger | Buy your way out. |
+| Travelling light | Leave by the Culvert or the Goat track. |
+| Excess baggage | Come home with nearly all you can carry. |
+| Just browsing | Bring home eight finds and retire nobody. |
+| Harsh but fair | Come home with the Company on Harsh. |
+| Finders, keepers | Take your things back from where you fell. |
+| Tea break | Have a drink and a meal at the same time. |
+| Breaking and entering | Open a locked room. |
+| Redundancies | Retire ten of the Company's staff. |
+| Restructuring | Retire a hundred of them. |
+| Above your station | Retire the Factor. |
+| Pork barrel | Retire the Chief Bailiff. |
+| Off the map | Retire the Cartographer. |
+| Cold trail | Retire a Tracker. |
+| Beak first | Retire somebody with a peck. |
+| Say no more | Retire somebody with a Short answer. |
+| Own goal | Let the Cartographer's rockets retire a colleague. |
+| Comfortably off | Have 5,000 rupees in your purse. |
+| Desirable residence | Improve all of the Nest as far as it goes. |
+| Not the last | Bring the hen home. |
+<!-- end -->
+
 See also: [Items](items.md), [Errands](errands.md), [Gear](gear.md)

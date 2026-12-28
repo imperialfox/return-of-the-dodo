@@ -2,7 +2,7 @@
 /// The host stores the text and never looks inside it.
 namespace sim
 
-pub const SAVE_VERSION: u32 = 6
+pub const SAVE_VERSION: u32 = 7
 
 /// A raid caught mid-flight, for a tab that was closed or a phone that rang.
 @derive(std.Json)
@@ -73,9 +73,12 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     }
     // Before version 6 nobody ate. `latch` was the last thing in a dodo, and only dodos have one.
     if v < 6 { for on in ["true", "false"] { whole = whole.replace("\"latch\":$on}", "\"latch\":$on,\"fed\":360.0,\"meal\":0.0,\"brisk\":0.0}") } }
+    // Before version 7 nobody kept a list of proofs. `wiser` was the last thing in a profile.
+    if v < 7 && !whole.contains("\"proofs\":") { for on in ["true", "false"] { whole = whole.replace("\"wiser\":$on}", "\"wiser\":$on,\"proofs\":0}") }; whole = whole.replace("\"tally\":{", "\"tally\":{\"proofs\":0,") }
     let d = std.json.decode<SaveBody>(whole) catch { _ => fail BadSave { why: "The save could not be read." } }
     // New errands are added at the end, and open at once if the one they follow is finished.
     if v < SAVE_VERSION.to_u64() { d.pro.more_errands() }
+    if v < 7 && d.pro.errands.len() == ERRANDS { d.pro.proofs = d.pro.owed() }
     if !sound(d) { fail BadSave { why: "The save holds impossible things." } }
     s.pro = d.pro.clone()
     s.go_home()
