@@ -39,7 +39,7 @@ const { open } = require('./driver.cjs');
   const c = await open(), pg = c.page;
   await c.step(20); await c.click(...await pg.evaluate(() => { const d = dodo.g.floats('ctl', 10, 1024).data; let i = 1; while (d[i] !== 901) i += 5; return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; })); await c.step(60);
   const st0 = await pg.evaluate(async () => {
-    const { Gauge } = await import('./gauge.js'); const q = window.q = new Gauge(dodo, async () => null); dodo.gauge = q; q.shut = true; window.marks = []; dodo.tape = { mark: (k) => marks.push(k) };
+    const { Gauge } = await import('./gauge.js'); const q = window.q = new Gauge(dodo, async () => null); dodo.gauge = q; q.shut = true; window.marks = []; dodo.tape = { mark: (k) => marks.push(k), frame() {} };
     window.lost = false; document.hasFocus = () => !lost; q.listen(document.getElementById('game')); window.clockT = 1000;
     window.play = (secs, freeze) => { for (let i = 0; i < secs * 60; i++) { if (!freeze) dodo.frame(1 / 60, false); q.picture(clockT += 1000 / 60, 1); } return JSON.parse(JSON.stringify(q.doc.odd)); };
     play(1); return dodo.state;
