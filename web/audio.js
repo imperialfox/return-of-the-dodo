@@ -1,5 +1,7 @@
-// Every sound is synthesised here from short recipes. Blood decides what is heard, how loud, and from which side.
+// Every sound is synthesised here from short recipes, except gunfire where the build has recordings of it. Blood decides what is heard, how loud, and from which side.
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic'];
+// A recording for each gun, by item number, and how loud it plays. They are not in the repository: see scripts/build.sh.
+const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9]];
 const rnd = (a, b) => a + Math.random() * (b - a);
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 
@@ -27,6 +29,7 @@ export class Sound {
     this.drone();
     this.beat = 0; this.next = 0; this.pulse = 0; this.pulseNext = 0; this.birdAt = 3; this.pluckAt = 4; this.air = null;
     this.strings = new Map();
+    this.tapes = null; this.taped = false; this.fetchTapes();
     const wake = () => { if (c.state !== 'running') c.resume().catch(() => {}); };
     this.wake = wake;
     document.addEventListener('visibilitychange', () => { if (document.hidden) c.suspend().catch(() => {}); else wake(); });
@@ -87,6 +90,34 @@ export class Sound {
 
   string(to, n, vol, t) { const c = this.c, s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); s.buffer = this.pluck(n); f.type = 'lowpass'; f.frequency.value = 2600; g.gain.value = vol; s.connect(f); f.connect(g); g.connect(to); s.start(t); }
 
+  /** Fetch the gun recordings. Without the whole set there are none, and every shot is made here. */
+  async fetchTapes() {
+    const got = [];
+    try {
+      for (const row of TAPES) {
+        if (!row) { got.push(null); continue; }
+        const r = await fetch(new URL(`guns/${row[0]}.mp3`, document.baseURI));
+        if (!r.ok) return;
+        const data = await r.arrayBuffer(), buf = await new Promise((yes, no) => this.c.decodeAudioData(data, yes, no));
+        // The files open with a little silence. Skip it, or every shot is heard late.
+        const d = buf.getChannelData(0); let top = 0, i = 0;
+        for (const v of d) top = Math.max(top, Math.abs(v));
+        while (i < d.length && Math.abs(d[i]) < top * 0.08) i++;
+        got.push({ buf, from: Math.max(0, i / buf.sampleRate - 0.002), gain: row[1] });
+      }
+      this.tapes = got;
+    } catch { /* no recordings, or none this browser can read */ }
+  }
+
+  /** A recorded shot. Distance and walls dull it; a corn cob swallows most of it. */
+  tape(v, p, id, foe, cob, far) {
+    const c = this.c, k = this.tapes[id], s = c.createBufferSource(), f = c.createBiquadFilter();
+    const o = this.out(v * k.gain * (foe ? 0.9 : 0.8) * (cob ? 0.38 : 1), p, cob ? 0.08 : 0.12 + far * 0.8);
+    s.buffer = k.buf; s.playbackRate.value = rnd(0.97, 1.03);
+    f.type = 'lowpass'; f.frequency.value = (cob ? 1100 : 18000) * (1 - far * 0.85);
+    s.connect(f); f.connect(o); s.start(0, k.from);
+  }
+
   // ── recipes ──
   play(kind, gain, pan, a, b) {
     if (!this.c || this.c.state !== 'running') return;
@@ -96,6 +127,7 @@ export class Sound {
 
   shot(v, p, a, far) {
     const foe = a >= 10, id = Math.floor(a) % 10;
+    if (this.taped && this.tapes?.[id]) { this.tape(v, p, id, foe, !foe && a % 1 > 0.25, far); return; }
     if (!foe && a % 1 > 0.25) { // through a corn cob
       const o = this.out(v * 0.42, p, 0.1), j = rnd(0.94, 1.06);
       this.hiss(o, 'lowpass', 900 * j, 240, 0.8, 0.09, 1); this.tone(o, 'sine', 190 * j, 70, 0.07, 0.9); this.hiss(o, 'bandpass', 2600 * j, 1800, 3, 0.03, 0.35, 0.05);
@@ -183,6 +215,7 @@ export class Sound {
   // ── every frame ──
   tick(events, n, air) {
     if (!this.c) return;
+    this.taped = air[12] === 1;
     for (let i = 0; i + 4 < n; i += 5) this.play(events[i], events[i + 1], events[i + 2], events[i + 3], events[i + 4]);
     if (air.length < 12 || this.c.state !== 'running') return;
     const t = this.c.currentTime, [surf, wind, storm, birds, home, danger, low, still, sfx, music, amb, cane] = air;
