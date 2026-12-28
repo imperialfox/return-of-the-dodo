@@ -60,7 +60,9 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 - The right stick (`Pad.steer`): small movements are followed gently and big ones quickly; the less it is pushed the finer it is; letting go moves nothing. Near an animal the aim slows and leans to where a round would meet it, with no step at the edge. This happens before the `Intent`, so shared raids need to know nothing of it. Touch still uses the pull in `Sim.player_tick`.
 - All of this is measured by `tests/feel.cjs` and `tests/stick.cjs`.
 - Portrait phones are asked to turn sideways. A left-handed touch layout is in Settings.
-- Vibration is used where the browser has it. iPhone Safari does not.
+- Vibration is used where the browser has it. iPhone Safari has none, for the phone or for a controller. Safari on a Mac (16.4 and later) and Chrome shake a controller; Chrome (126 and later) also has the motors in an Xbox controller's triggers, where the controller and its connection offer them.
+- Each gun has its own kick (`JOLTS` in game/app/state.blood), at least 60 ms long because a motor needs about 40 to get going. "Rumble" under Settings, Controller turns it down or off.
+- The push a shot gives the picture is part of `jolt`, which is taken back out of the mouse's aim, so it never moves where shots go. It follows "Camera shake".
 
 ## Arrays passed each frame
 Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer, 8 wheel, 9–12 sticks, 13–14 triggers, 15 wheel or trackpad travel in CSS pixels, then from 16 four per finger: id, x, y, state (1 new, 2 held, 3 ended). Slot 62 is a trackpad pinch. Words: 0–1 keys held, 2–3 keys pressed, 4–5 mouse held and pressed, 6 controller buttons, 7 finger count, 8 flags (1 mouse moved, 2 hidden).

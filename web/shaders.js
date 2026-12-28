@@ -323,7 +323,7 @@ out vec2 vQ; out vec4 vC; flat out float vK; out float vS;
 void main() {
   vec3 p = iA.xyz; float s = iA.w, k = iB.w; vQ = aQ; vC = iC; vK = k; vS = iD.x;
   vec3 r = vec3(uTurn.y, 0.0, -uTurn.x), v = normalize(uEye.xyz - p), u = normalize(cross(v, r));
-  if (k > 0.5 && k < 1.5) {
+  if (k > 0.5 && k < 1.5 || k > 6.5) {
     vec3 d = iB.xyz - p; vec3 e = normalize(cross(d + vec3(0.0, 0.0001, 0.0), v));
     p += d * (aQ.y * 0.5 + 0.5) + e * aQ.x * s;
   } else if (k > 2.5 && k < 3.5) { p += vec3(aQ.x, 0.0, aQ.y) * s; }
@@ -348,6 +348,12 @@ void main() {
   else if (vK < 3.5) { a = smoothstep(0.16, 0.0, abs(r - 0.82)) * vC.a; add = 0.5; }
   else if (vK < 4.5) { float t = atan(vQ.y, vQ.x); float s = 0.42 + 0.5 * pow(abs(cos(t * 2.5 + vS)), 6.0); a = smoothstep(s, s * 0.25, r); add = 1.0; }
   else if (vK < 5.5) { a = pow(max(1.0 - r, 0.0), 2.0) * vC.a; add = 1.0; }
+  else if (vK > 6.5) {                  // a tongue of flame from its root to its tip, ragged, white inside and red at the edge
+    float t = vQ.y * 0.5 + 0.5, w = pow(t, 0.4) * (1.0 - t) * 1.75 * (1.0 + 0.26 * sin(t * 15.0 + vS * 5.0 + vQ.x * 2.0) + 0.16 * sin(t * 33.0 - vS * 9.0));
+    float e = 1.0 - abs(vQ.x) / max(w, 0.001), hot = e * (1.0 - t * 0.75);
+    a = smoothstep(0.0, 0.45, e) * vC.a; add = 1.0;
+    c = mix(c * vec3(0.75, 0.30, 0.12), c, smoothstep(0.05, 0.55, hot)) + c.r * vec3(0.5, 0.75, 0.7) * smoothstep(0.45, 0.9, hot);
+  }
   else { a = step(abs(vQ.x) * 2.3 + vQ.y * vQ.y, 0.9) * vC.a * (0.75 + 0.25 * step(0.06, abs(vQ.x))); c *= amb; }
   if (a < 0.004) discard;
   o = vec4(c * a, a * (1.0 - add));

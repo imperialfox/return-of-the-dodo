@@ -87,6 +87,8 @@ pub const M_LEDGER: u32 = 197
 /// A barrel of powder, and the flume off the edge of the highlands. See yard.blood.
 pub const M_KEG: u32 = 198
 pub const M_FLUME: u32 = 199
+/// A spent case, lying along z, one unit long. White, so each shot colours its own.
+pub const M_CASE: u32 = 220
 /// World pieces: ground, sea, then three parts per building. The next place's start 50 later. Everything below 800 is free for models.
 pub const M_WORLD: u32 = 1000
 
@@ -195,6 +197,12 @@ pub fn model(id: u32) -> Mesh {
     else if id == M_SURVEY_COAT { p.survey_coat() }
     else if id == M_FLAG { p.signal_flag() }
     else if id == M_ROCKET { p.rocket() }
+    else if id == M_CASE {
+        p.paint(0xffffff, 0.28)
+        p.tint = 1.0
+        p.m = M.at(0.0, 0.0, -0.5).pitch(1.5707964)
+        p.lathe([(0.0, 0.0), (0.24, 0.0), (0.24, 0.09), (0.18, 0.13), (0.21, 0.2), (0.21, 1.0), (0.13, 0.98), (0.0, 0.7)], 7)
+    }
     else if id >= M_MELEE && id < M_MELEE + 5 { p.melee(id - M_MELEE + sim.C_MACHETE) }
     else if id >= M_CLOTHES && id < M_CLOTHES_END { p.outfit((id - M_CLOTHES) / 4, (id - M_CLOTHES) % 4) }
     else if id == M_GLASS { p.looking_glass() }

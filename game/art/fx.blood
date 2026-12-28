@@ -2,7 +2,7 @@
 namespace art
 
 @derive(Copy, Eq)
-pub enum Puff { Smoke, Streak, Chip, Ring, Flash, Glow, Feather }
+pub enum Puff { Smoke, Streak, Chip, Ring, Flash, Glow, Feather, Flame }
 
 @derive(Copy)
 pub struct Bit {
@@ -13,13 +13,19 @@ pub struct Bit {
     pub size: f32, pub grow: f32
     pub r: f32, pub g: f32, pub b: f32, pub a: f32
     pub spin: f32, pub drag: f32, pub fall: f32
+    /// A flame reaches as far as it would drift in this many seconds.
+    pub long: f32
 }
 
-priv const BIT: Bit = Bit { kind: .Smoke, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, life: 1.0, max: 1.0, size: 0.2, grow: 0.0, r: 1.0, g: 1.0, b: 1.0, a: 1.0, spin: 0.0, drag: 1.0, fall: 0.0 }
+priv const BIT: Bit = Bit { kind: .Smoke, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, life: 1.0, max: 1.0, size: 0.2, grow: 0.0, r: 1.0, g: 1.0, b: 1.0, a: 1.0, spin: 0.0, drag: 1.0, fall: 0.0, long: 0.0 }
 
 pub const DUST: u64 = 14
+/// How many spent cases may lie about before the oldest goes. They are all one draw, so this costs next to nothing.
+pub const CASES: u64 = 160
+priv const CASE_BRASS: u32 = 0xe0a83c
+priv const CASE_PAPER: u32 = 0xc03a28
 
-priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow => 5.0, .Feather => 6.0 } }
+priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow => 5.0, .Feather => 6.0, .Flame => 7.0 } }
 
 priv fn Scene.spawn(mut c: Scene, b: Bit) { if c.bits.len() < 520 { c.bits.push(Bit { max: b.life, ..b }) } }
 
@@ -32,6 +38,83 @@ priv fn Scene.burst(mut c: Scene, base: Bit, n: u32, speed: f32, up: f32) {
 }
 
 priv fn Scene.light(mut c: Scene, x: f32, y: f32, z: f32, r: f32, g: f32, b: f32, reach: f32) { if c.flashes.len() < 5 { c.flashes.push(Lamp { x, y, z, r, g, b, reach, life: 1.0 }) } }
+
+/// Throw a spent case from (x, y, z) at the given speed.
+priv fn Scene.cast(mut c: Scene, x: f32, y: f32, z: f32, vx: f32, vy: f32, vz: f32, size: f32, dye: u32) {
+    let q = Case { x, y, z, vx, vy, vz, yaw: c.rng.range(0.0, sim.TAU), tilt: c.rng.range(0.0, sim.TAU), turn: c.rng.range(11.0, 24.0), size: size * c.rng.range(0.94, 1.06), dye, down: false }
+    if c.cases.len() < CASES { c.cases.push(q); return }
+    c.cases[c.cast_i % CASES] = q
+    c.cast_i += 1
+}
+
+/// Cases fall, bounce, roll and lie still.
+priv fn Scene.litter(mut c: Scene, s: sim.Sim, dt: f32) {
+    for i in 0..c.cases.len() {
+        let q = c.cases[i]
+        if !q.down {
+            q.vy -= 10.5 * dt
+            q.x += q.vx * dt
+            q.y += q.vy * dt
+            q.z += q.vz * dt
+            q.tilt += q.turn * dt
+            q.yaw += q.turn * 0.35 * dt
+            let floor = s.world.y(q.x, q.z)
+            if s.world.outdoors() && floor < -0.12 && q.y < 0.0 {
+                // Into the sea, out of mind.
+                if q.size > 0.0 { c.spawn(Bit { kind: .Ring, x: q.x, y: 0.03, z: q.z, life: 0.5, size: 0.05, grow: 0.7, r: 0.75, g: 0.9, b: 0.95, a: 0.6, ..BIT }) }
+                q.size = 0.0
+                q.down = true
+            } else if q.y < floor + q.size * 0.21 {
+                q.y = floor + q.size * 0.21
+                q.vx *= 0.55
+                q.vz *= 0.55
+                q.turn *= 0.6
+                if q.vy > -0.8 { q.down = true; q.tilt = 0.0 } else { q.vy = 0.0 - q.vy * 0.42 }
+            }
+            c.cases[i] = q
+        }
+        if q.size > 0.0 && c.visible(q.x, q.z, 0.3) { c.draw(M_CASE, M.at(q.x, q.y, q.z).yaw(q.yaw).pitch(q.tilt).size(q.size), tinted(PLAIN, q.dye), false) }
+    }
+}
+
+/// A gun's light. Shots from one place share a lamp, so a long burst flickers over a steady glow instead of going dark between rounds.
+priv fn Scene.gunlight(mut c: Scene, x: f32, y: f32, z: f32, power: f32, reach: f32) {
+    for i in 0..c.flashes.len() {
+        if sim.dist(c.flashes[i].x, c.flashes[i].z, x, z) < 1.2 {
+            c.flashes[i] = Lamp { x, y, z, r: 10.0 * power, g: 6.0 * power, b: 2.5 * power, reach, life: 1.0 }
+            return
+        }
+    }
+    c.light(x, y, z, 10.0 * power, 6.0 * power, 2.5 * power, reach)
+}
+
+/// How one gun's shot looks. None of it reaches the rules: how far the flame reaches and how wide it is in metres, how long it lasts,
+/// how many side flames and how far they turn from the barrel, sparks, puffs of smoke, light and its reach,
+/// how hard the gun jumps in the wing, how far the picture is pushed back, how warm the barrel gets, and the size of the spent case.
+priv struct Bang { long: f32, wide: f32, life: f32, arms: u32, turn: f32, sparks: u32, puffs: u32, light: f32, reach: f32, jump: f32, push: f32, warm: f32, brass: f32 }
+
+/// In the order of `sim.GUNS`.
+priv const BANGS: [Bang; 6] = [
+    Bang { long: 0.85, wide: 0.20, life: 0.060, arms: 0, turn: 0.0, sparks: 2, puffs: 2, light: 0.85, reach: 6.0, jump: 0.9, push: 0.05, warm: 0.10, brass: 0.10 },
+    Bang { long: 0.70, wide: 0.17, life: 0.050, arms: 1, turn: 0.75, sparks: 1, puffs: 1, light: 0.62, reach: 5.5, jump: 0.6, push: 0.03, warm: 0.07, brass: 0.09 },
+    Bang { long: 1.10, wide: 0.30, life: 0.095, arms: 4, turn: 0.42, sparks: 9, puffs: 7, light: 1.55, reach: 8.5, jump: 1.5, push: 0.15, warm: 0.34, brass: 0.0 },
+    Bang { long: 1.00, wide: 0.20, life: 0.060, arms: 2, turn: 1.0, sparks: 2, puffs: 2, light: 0.95, reach: 7.0, jump: 0.85, push: 0.045, warm: 0.09, brass: 0.13 },
+    Bang { long: 1.85, wide: 0.25, life: 0.100, arms: 2, turn: 1.3, sparks: 5, puffs: 6, light: 1.60, reach: 9.5, jump: 1.6, push: 0.18, warm: 0.42, brass: 0.17 },
+    Bang { long: 1.25, wide: 0.27, life: 0.085, arms: 0, turn: 0.0, sparks: 5, puffs: 5, light: 1.30, reach: 8.0, jump: 1.45, push: 0.12, warm: 0.24, brass: 0.0 },
+]
+
+/// A tongue of burning powder, out of `q` along `yaw`.
+priv fn Scene.flame(mut c: Scene, q: Bit, yaw: f32, long: f32, wide: f32, life: f32) {
+    let k: f32 = if c.calm { 0.3 } else { 1.0 }
+    c.spawn(Bit { kind: .Flame, vx: yaw.sin() * 3.0, vz: yaw.cos() * 3.0, long: long / 3.0, size: wide, life, drag: 0.0, r: 4.4 * k, g: 1.75 * k, b: 0.38 * k, spin: c.rng.range(0.0, 6.0), ..q })
+}
+
+/// The dodo's own gun has a trumpet on the end, or a friend's has.
+priv fn horned(s: sim.Sim, who: u64) -> bool {
+    if who == s.at || who >= s.seats.len() { return s.held().part(sim.FIT_MUZZLE) == sim.K_HORN }
+    let slot = s.seats[who].me.slot.to_u64()
+    slot < 2 && s.seats[who].pro.worn[slot].part(sim.FIT_MUZZLE) == sim.K_HORN
+}
 
 /// Is something at this spot in the player's view? Unseen enemies must not give themselves away by their sparks.
 priv fn in_view(s: sim.Sim, x: f32, z: f32) -> bool { s.phase != .Raid || s.can_see(x, z) }
@@ -46,27 +129,78 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             let id = if mine { e.a.to_u32() } else { e.a.to_u32() - 10 }
             // A corn cob on the end swallows the flash.
             let hush: f32 = if e.a - e.a.floor() > 0.25 { 0.35 } else { 1.0 }
-            let heavy: f32 = if id == 3 { 1.7 } else if id == 5 { 1.5 } else if id == 6 { 1.4 } else if id == 4 { 1.15 } else { 0.85 }
-            if mine && e.who != s.home { if e.who < c.mates.len() { c.mates[e.who].recoil = 1.0; c.mates[e.who].squash = 0.6 } } else if mine { c.recoil = 1.0; c.shake = sim.maxf(c.shake, 0.24 * heavy); c.squash = 0.6 }
+            let g = BANGS[(id.to_u64() + 5) % 6]
+            if mine && e.who != s.home { if e.who < c.mates.len() { c.mates[e.who].recoil = g.jump; c.mates[e.who].squash = 0.6 } }
+            else if mine {
+                c.recoil = g.jump
+                c.squash = 0.6
+                c.shake = sim.maxf(c.shake, 0.18 + g.push * 1.3)
+                c.push = sim.minf(c.push * 0.5 + g.push, 0.2)
+                c.push_yaw = e.b
+                if c.hot != id { c.hot = id; c.heat = 0.0 }
+                c.heat = sim.minf(c.heat + g.warm, 1.0)
+                c.rest = 0.0
+            }
             if !in_view(s, e.x, e.z) { return }
             let (dx, dz) = (e.b.sin(), e.b.cos())
             // From the end of the barrel: a dodo's is out to the right, and long guns reach further.
             let reach = if mine { MUZZLE[id.to_u64() - 1].1 * GUN_SIZE - 0.13 } else { 0.42 }
             let off: f32 = if mine { GUN_SIDE - s.me.ads * 0.1 } else { 0.0 }
             let q = Bit { x: e.x + dx * reach - dz * off, y: y + (if mine { 0.78 } else { 0.72 }), z: e.z + dz * reach + dx * off, ..BIT }
-            c.spawn(Bit { kind: .Flash, life: 0.075, size: 0.76 * heavy * hush, r: 6.0, g: 3.7, b: 1.3, spin: c.rng.range(0.0, 6.0), ..q })
-            c.spawn(Bit { kind: .Glow, life: 0.09, size: 1.15 * heavy * hush, r: 2.2, g: 1.2, b: 0.4, a: 0.7, ..q })
-            c.spawn(Bit { kind: .Streak, life: 0.07, size: 0.15 * heavy, vx: dx * 26.0, vz: dz * 26.0, r: 3.0, g: 1.9, b: 0.7, ..q })
-            for _i in 0..3u32 { let j = c.rng.range(-0.3, 0.3); c.spawn(Bit { life: c.rng.range(0.35, 0.8), size: 0.16 * heavy, grow: 0.7, vx: (e.b + j).sin() * 1.6, vz: (e.b + j).cos() * 1.6, vy: 0.5, r: 0.8, g: 0.78, b: 0.74, a: 0.34, drag: 2.5, ..q }) }
-            // The spent case. A revolver keeps its own until it is emptied.
-            if mine && id != 6 { c.spawn(Bit { kind: .Chip, life: 0.7, size: 0.045, vx: 0.0 - dz * 1.8, vz: dx * 1.8, vy: 2.4, r: 0.9, g: 0.62, b: 0.2, fall: 9.0, spin: 3.0, ..q }) }
-            c.light(q.x, y + 1.0, q.z, 9.0 * hush, 5.6 * hush, 2.4 * hush, 6.5)
+            // No two alike: most are ordinary, one in six catches more of the powder. Glowing softly, they are all the same.
+            let luck = if c.calm { 0.8 } else if c.rng.chance(0.17) { c.rng.range(1.25, 1.5) } else { c.rng.range(0.75, 1.1) }
+            let big = luck * hush
+            let horn: f32 = if mine && horned(s, e.who) { 1.5 } else { 1.0 }
+            let life = if c.calm { 0.14 } else { g.life }
+            c.flame(q, e.b + c.rng.range(-0.05, 0.05), g.long * big, g.wide * hush * horn * c.rng.range(0.85, 1.2), life)
+            for i in 0..g.arms {
+                // Side by side about the barrel; a single one takes either side by turns.
+                let side: f32 = if g.arms == 1 { if c.rng.chance(0.5) { 1.0 } else { -1.0 } } else { i.to_f32() / (g.arms - 1).to_f32() * 2.0 - 1.0 }
+                c.flame(q, e.b + side * g.turn * horn + c.rng.range(-0.12, 0.12), g.long * big * c.rng.range(0.4, 0.7), g.wide * hush * 0.62, life * 0.8)
+            }
+            // A revolver leaks at the cylinder as well.
+            if id == 6 { for side in [-1.4f32, 1.4] { c.flame(Bit { x: q.x - dx * 0.42, z: q.z - dz * 0.42, ..q }, e.b + side, 0.42 * big, 0.10 * hush, life * 0.7) } }
+            if c.calm { c.spawn(Bit { kind: .Glow, life, size: 0.6 * hush, r: 0.9, g: 0.5, b: 0.18, a: 0.6, ..q }) }
+            else {
+                c.spawn(Bit { kind: .Flash, life: 0.036, size: g.wide * 1.9 * big, r: 6.0, g: 4.2, b: 2.0, spin: c.rng.range(0.0, 6.0), ..q })
+                c.spawn(Bit { kind: .Glow, life: g.life * 1.2, size: (0.45 + g.long * 0.3) * big, x: q.x + dx * 0.25, y: q.y + 0.15, z: q.z + dz * 0.25, r: 1.7, g: 0.7, b: 0.18, a: 0.6, ..q })
+            }
+            // Burning grains thrown past the flame.
+            for _i in 0..(g.sparks.to_f32() * luck * hush + 0.5).to_u32() {
+                let j = e.b + c.rng.range(-1.0, 1.0) * (0.22 + g.turn * 0.3)
+                let v = c.rng.range(5.0, 13.0)
+                c.spawn(Bit { kind: .Streak, life: c.rng.range(0.10, 0.26), size: 0.022, vx: j.sin() * v, vz: j.cos() * v, vy: c.rng.range(-0.4, 2.2), r: 4.4, g: 2.3, b: 0.6, drag: 3.0, fall: 6.0, ..q })
+            }
+            // Smoke goes out with the shot, stops short and drifts off. The nearest of it is still lit from inside.
+            for i in 0..g.puffs {
+                let j = e.b + c.rng.range(-0.3, 0.3)
+                let v = c.rng.range(1.0, 2.4) + g.long * i.to_f32() * 0.55
+                c.spawn(Bit { life: c.rng.range(0.4, 0.75) + g.long * 0.22, size: 0.09 + g.wide * 0.35, grow: 0.42 + g.wide, vx: j.sin() * v, vz: j.cos() * v, vy: c.rng.range(0.25, 0.6), r: 0.8, g: 0.77, b: 0.72, a: 0.36, drag: 3.4, spin: c.rng.range(0.0, 6.0), ..q })
+            }
+            // The spent case, over the shoulder. Shotguns and revolvers keep theirs until they are emptied.
+            if mine && g.brass > 0.0 {
+                let v = c.rng.range(1.3, 2.4)
+                let back = c.rng.range(-0.9, 0.2)
+                c.cast(q.x - dx * reach * 0.7, q.y, q.z - dz * reach * 0.7, dx * back - dz * v, c.rng.range(2.0, 3.1), dz * back + dx * v, g.brass, CASE_BRASS)
+            }
+            c.gunlight(q.x + dx * 0.4, y + 0.95, q.z + dz * 0.4, g.light * big, g.reach * (0.6 + 0.4 * hush))
         }
-        .Reload => if e.b == 0.0 && e.a.to_u32() == sim.G_REVOLVER && in_view(s, e.x, e.z) {
-            c.burst(Bit { x: e.x, y: y + 0.7, z: e.z, kind: .Chip, life: 0.8, size: 0.05, r: 0.9, g: 0.62, b: 0.2, fall: 9.0, spin: 3.0, ..BIT }, 6, 0.8, 1.2)
+        .Reload => if e.b == 0.0 && in_view(s, e.x, e.z) {
+            let id = e.a.to_u32()
+            // Six cases out of a cylinder, or two paper hulls, red as the Company's ink.
+            let (n, size, dye): (u32, f32, u32) = if id == sim.G_REVOLVER { (6, 0.12, CASE_BRASS) } else if id == sim.G_SHOT { (2, 0.18, CASE_PAPER) } else { (0, 0.0, 0) }
+            for _i in 0..n {
+                let a = c.rng.range(0.0, sim.TAU)
+                let v = c.rng.range(0.3, 1.1)
+                let up = c.rng.range(0.8, 2.0)
+                c.cast(e.x, y + 0.7, e.z, a.sin() * v, up, a.cos() * v, size, dye)
+            }
         }
         .Impact => if in_view(s, e.x, e.z) {
             let soil = Bit { x: e.x, y: y + 0.6, z: e.z, ..BIT }
+            c.spawn(Bit { kind: .Glow, life: 0.07, size: 0.34, r: 2.4, g: 1.3, b: 0.45, a: if c.calm { 0.25 } else { 0.8 }, ..soil })
+            // Now and then one goes off somewhere else.
+            if c.rng.chance(0.2) { let j = e.b + c.rng.range(-1.1, 1.1); c.spawn(Bit { kind: .Streak, life: 0.22, size: 0.035, vx: j.sin() * 17.0, vz: j.cos() * 17.0, vy: c.rng.range(1.0, 5.0), r: 4.0, g: 2.5, b: 0.9, drag: 1.0, ..soil }) }
             c.burst(Bit { kind: .Streak, life: 0.16, size: 0.03, vx: e.b.sin() * 3.0, vz: e.b.cos() * 3.0, r: 2.6, g: 1.7, b: 0.7, fall: 6.0, ..soil }, 6, 3.4, 2.4)
             c.burst(Bit { life: 0.5, size: 0.13, grow: 0.6, r: 0.66, g: 0.58, b: 0.47, a: 0.5, drag: 3.0, ..soil }, 3, 0.7, 0.8)
             c.burst(Bit { kind: .Chip, life: 0.5, size: 0.05, vx: e.b.sin() * 1.6, vz: e.b.cos() * 1.6, r: 0.42, g: 0.32, b: 0.22, fall: 9.0, ..soil }, 4, 1.4, 2.8)
@@ -157,12 +291,23 @@ priv fn Scene.put_at(mut c: Scene, b: Bit, x: f32, y: f32, z: f32, a: f32) { c.p
 
 pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha: f32, dt: f32) {
     c.dust.clear()
-    for i in 0..c.flashes.len() { c.flashes[i].life -= dt * 16.0 }
+    c.litter(s, dt)
+    for i in 0..c.flashes.len() { c.flashes[i].life -= dt * sim.mix(13.0, 7.0, c.heat) }
     c.flashes.retain({ f => f.life > 0.0 })
     c.bits.retain({ b => b.life > dt })
     let storm = s.storm()
     let gale = s.gale()
     let outside = s.world.outdoors() && s.world.inside(px, pz) < 0
+
+    // A warm barrel smokes once it is left alone, and the hotter it was the longer it does.
+    c.rest += dt
+    c.heat = sim.maxf(c.heat - dt * 0.28, 0.0)
+    if c.heat > 0.12 && c.rest > 0.12 && s.phase == .Raid && sim.is_gun(s.held().id) && sim.gun_no(s.held().id) == c.hot && c.rng.chance(dt * (6.0 + c.heat * 20.0)) {
+        let (dx, dz) = (c.face.sin(), c.face.cos())
+        let reach = 0.42 + MUZZLE[c.hot.to_u64() - 1].1 * GUN_SIZE
+        let off = GUN_SIDE - s.me.ads * 0.1
+        c.spawn(Bit { x: px + dx * reach - dz * off, y: py + 0.8, z: pz + dz * reach + dx * off, vx: 0.15 + storm * 3.0 + gale * 2.0, vy: 0.6, vz: c.rng.range(-0.1, 0.1), life: c.rng.range(0.7, 1.2), size: 0.05, grow: 0.17, r: 0.85, g: 0.84, b: 0.82, a: 0.14 + 0.2 * c.heat, drag: 0.4, spin: c.rng.range(0.0, 6.0), ..BIT })
+    }
 
     // Loose leaves and seed fluff drift on the wind.
     if s.world.outdoors() && c.rng.chance(dt * (2.2 + storm * 40.0 + gale * 14.0)) {
@@ -194,7 +339,8 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         c.bits[i] = b
         let t = b.life / b.max
         let a = b.a * (if b.kind == .Smoke { sim.smooth(0.0, 0.75, t) } else { sim.smooth(0.0, 0.35, t) })
-        let l: f32 = if b.kind == .Streak { 0.035 } else { 0.0 }
+        // A streak trails behind itself; a flame reaches ahead.
+        let l: f32 = if b.kind == .Streak { 0.035 } else if b.kind == .Flame { 0.0 - b.long } else { 0.0 }
         c.put_bit(b, b.x - b.vx * l, b.y - b.vy * l, b.z - b.vz * l, a)
     }
 
@@ -241,7 +387,10 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
     // Rounds in flight.
     for q in s.shots {
         if q.owner >= 0 && !in_view(s, q.x, q.z) { continue }
-        let back = sim.minf(q.gone, 3.4)
+        // Shot is a handful of short sparks, a long gun's round one long line.
+        let ours = q.owner < 0
+        let shot = ours && q.range < 15.0
+        let back = sim.minf(q.gone, if shot { 1.7 } else if ours && q.speed > 65.0 { 6.0 } else { 3.4 })
         // A dodo's round leaves the barrel, out to its right, and is on its true line within a few metres.
         let near: f32 = if q.owner < 0 { GUN_SIDE * (1.0 - sim.sat(q.gone / 5.0)) } else { 0.0 }
         let tail: f32 = if q.owner < 0 { GUN_SIDE * (1.0 - sim.sat((q.gone - back) / 5.0)) } else { 0.0 }
@@ -253,9 +402,10 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         // Theirs burn red, yours gold: a bright core inside a softer halo, so a glance is enough.
         let (r, g, b): (f32, f32, f32) = if hot { (6.0, 1.1, 0.7) } else { (5.2, 3.6, 1.3) }
         let line = Bit { kind: .Streak, x, y, z, r, g, b, ..BIT }
-        c.put_bit(Bit { size: 0.17, r: r * 0.4, g: g * 0.4, b: b * 0.4, ..line }, bx, y, bz, 0.5)
-        c.put_bit(Bit { size: 0.06, ..line }, bx, y, bz, 1.0)
-        c.put_bit(Bit { kind: .Glow, size: 0.26, ..line }, x, y, z, 0.8)
+        let slim: f32 = if shot { 0.62 } else { 1.0 }
+        c.put_bit(Bit { size: 0.17 * slim, r: r * 0.4, g: g * 0.4, b: b * 0.4, ..line }, bx, y, bz, 0.5)
+        c.put_bit(Bit { size: 0.06 * slim, ..line }, bx, y, bz, 1.0)
+        c.put_bit(Bit { kind: .Glow, size: 0.26 * slim, ..line }, x, y, z, 0.8)
     }
     // An auditor's sight line, so the long shot is never a surprise.
     for i in 0..s.mobs.len() {
