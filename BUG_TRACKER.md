@@ -10,6 +10,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| The stash could not be scrolled, so rows below the first few were out of reach | Searching the stash sends the view back to the top when what is found fits on one page. The pockets are drawn beside it by the same code, always fit, and did so in every picture. Now only the stash does that to its own view |
 | The dodo shook very fast while running (seen by Ivan) | Running needed more than 1 wind, and one tick of walking gives that back. Out of wind with the key still held, it changed between a run and a walk about 45 times a second, and the body leans forward in a run. Now a run starts at 20 wind and ends at 1 |
 | With a worn controller stick and a small dead zone, aiming stayed dead after the pockets or the map were shut | A right stick that is pushed when a panel shuts is ignored until it comes back to nothing, and a worn one never does. Now near the middle is enough |
 | Trips recorded before there was food could no longer be watched | A recording holds the dodo as it stood, and only saves were given the numbers food needs. Now both are |
