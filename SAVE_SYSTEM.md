@@ -7,7 +7,7 @@ One line of text: `DODO <version> <checksum> <json>`. Made, checked and understo
 - **Loading.** Newest first. A save must pass the checksum, decode, and hold possible values (sizes, ids, positions) before anything is replaced. If the newest fails, the other is used and the player is told. If both fail, a new game starts and the damaged text is kept under `damaged`.
 - **Raids** resume where they stopped, paused.
 - **Copies.** The nest panel saves the same text as a file and loads it back.
-- **Settings** are separate, so a new game keeps them. Settings from before keys could be chosen get the usual keys, settings from before gunfire could be chosen get the recordings, the same goes for music, and all keep everything else (`dodo_read` in `game/app/root.blood`). A new field needs the same care, or everyone's settings fall back to the defaults.
+- **Settings** are separate, so a new game keeps them. Settings from before keys could be chosen get the usual keys, settings from before gunfire could be chosen get the recordings, the same goes for music, settings from before the hotbar get the usual one, and all keep everything else (`dodo_read` in `game/app/root.blood`). A new field needs the same care, or everyone's settings fall back to the defaults.
 - **The test room** is never saved. The real game is set aside whole while it is open, and that is what gets written if the page is hidden or closed.
 
 ## Changing the format
@@ -17,6 +17,8 @@ Raise `SAVE_VERSION`, and convert older versions in `load_text` before decoding.
 Version 6, the same day, gave the dodo in a raid a stomach: `fed`, `meal` and `brisk`, written in after `latch`, the last thing a dodo had. Older raids start as if it had just eaten.
 
 Version 7, the same day, keeps a list of proofs: `proofs` in the profile, one bit each, written in after `wiser`, and another in the raid's tally for what that trip has proven. An older dodo is given those its numbers and errands show, without a word (`Profile.owed`). The places in `PROOFS` (`game/sim/proofs.blood`) are fixed; new ones go at the end.
+
+Version 8, the same day, gave the dodo a sixth place to wear things, for a melee weapon. It is the last in `worn`, so the first five keep their numbers; older dodos have it empty. Added wherever the list is five long, in saves and recordings alike.
 
 ## Limits
 The checksum catches damage and casual edits, not a determined cheat. Browsers may clear storage for sites that are not visited; Safari does so after a while. If saving fails, the player is told once.

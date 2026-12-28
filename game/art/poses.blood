@@ -115,13 +115,15 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         root = root.go(0.0, 0.62 + up, 0.0).pitch(t * sim.TAU).go(0.0, -0.62, 0.0)
         crouch = 0.12
     }
-    let lunge = if me.peck > 0.0 { sim.sat((me.peck - 0.5 + 0.22) / 0.22) } else { 0.0 }
+    let swinging = s.swing != 0 && me.peck > 0.0 && !flat
+    let twist = if swinging { swing_pose(s).0 * 0.34 } else { 0.0 }
+    let lunge = if me.peck > 0.0 && !swinging { sim.sat((me.peck - 0.5 + 0.22) / 0.22) } else { 0.0 }
     let jab = (lunge * sim.PI).sin()
 
     // Waddle: weight swings over the standing leg, and the whole bird leans into a start and back from a stop.
     let sway = ph.sin() * 0.15 * gait
     let lean = if flat { 0.0 } else { push * 0.5 }
-    let body = root.go(ph.sin() * 0.022 * gait, 0.64 + bob - crouch, jab * 0.16).roll(sway - (if flat { 0.0 } else { shove * 0.45 }) + shiver * 0.07).yaw(shiver * 0.10).pitch(0.05 + gait * 0.10 * fwd + lean + (if me.sprint { 0.22 } else { 0.0 }) + jab * 0.35 - c.recoil * 0.09)
+    let body = root.go(ph.sin() * 0.022 * gait, 0.64 + bob - crouch, jab * 0.16).roll(sway - (if flat { 0.0 } else { shove * 0.45 }) + shiver * 0.07).yaw(shiver * 0.10 + twist).pitch(0.05 + gait * 0.10 * fwd + lean + (if me.sprint { 0.22 } else { 0.0 }) + jab * 0.35 - c.recoil * 0.09)
     // Squash as each foot lands, stretch between.
     let land = (ph * 2.0).cos() * 0.022 * gait
     let fluff = breath + shake * 0.07
@@ -149,6 +151,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         if flat { raise = 0.2 }
         if me.heal > 0.0 { raise = if q < 0.0 { 1.9 } else { 0.4 } }
         if s.toss > 0.0 && q > 0.0 && !flat { raise = 1.2 + s.toss * 1.6 }
+        if swinging { raise = 1.45 }
         // Held out for balance: at a run, on a hard stop, and all the way in a roll.
         let out = if me.dodge > 0.0 { 1.1 } else { 0.20 + shake * 0.5 + (if armed && q < 0.0 { 0.0 } else { gait * 0.10 + sim.maxf(0.0 - push, 0.0) * 1.6 + (if me.sprint { 0.32 + (ph * 2.0).sin() * 0.22 } else { 0.0 }) }) }
         let wing = body.go(q * 0.34, 0.15, 0.1).roll(q * out).pitch(0.0 - raise).yaw(if !armed { 0.0 } else if q < 0.0 { 0.12 } else { -0.62 })
@@ -190,7 +193,8 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         c.draw(M_DODO_HEM + 1, two, dye, true)
     }
 
-    if armed && me.heal <= 0.0 {
+    c.wield(s, root, body, worn[4].id > sim.P_SATCH, k)
+    if armed && me.heal <= 0.0 && !swinging {
         let gun = s.held()
         let tuck = if me.reload > 0.0 { sim.smooth(0.0, 0.25, me.reload) } else { 0.0 }
         let drawn = me.swap / 0.35
@@ -237,6 +241,30 @@ pub fn Scene.friends(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32) {
         c.mates[i] = Mate { x, z, yaw: s.me.yaw, recoil: c.recoil, squash: c.squash, stride: c.stride }
     }
     s.sit(s.home)
+    c.recoil = mine.recoil
+    c.squash = mine.squash
+    c.stride = mine.stride
+    c.face = face
+}
+
+/// Friends in the Nest. None of them is in this copy's rules, so each is dressed up in the hero's place for as long as it takes to draw them.
+pub fn Scene.callers(mut c: Scene, mut s: sim.Sim, dt: f32) {
+    let mine = Mate { x: 0.0, z: 0.0, yaw: 0.0, recoil: c.recoil, squash: c.squash, stride: c.stride }
+    let face = c.face
+    for i in 0..c.guests.len() {
+        let seat = c.guests[i].seat
+        while c.mates.len() <= seat { c.mates.push(Mate { x: 999.0, z: 999.0, yaw: 0.0, recoil: 0.0, squash: 0.0, stride: 0.0 }) }
+        std.mem.swap(mut s.me, mut c.guests[i].me)
+        std.mem.swap(mut s.pro, mut c.guests[i].pro)
+        c.recoil = 0.0
+        c.squash = 0.0
+        c.stride = c.mates[seat].stride
+        c.face = s.me.yaw
+        c.dodo(s, seat, s.me.x, 0.0, s.me.z, dt)
+        c.mates[seat] = Mate { x: s.me.x, z: s.me.z, yaw: s.me.yaw, recoil: 0.0, squash: 0.0, stride: c.stride }
+        std.mem.swap(mut s.me, mut c.guests[i].me)
+        std.mem.swap(mut s.pro, mut c.guests[i].pro)
+    }
     c.recoil = mine.recoil
     c.squash = mine.squash
     c.stride = mine.stride
@@ -397,9 +425,11 @@ pub fn Scene.residents(mut c: Scene, s: sim.Sim) {
     }
     // What has been done to the ship so far, drawn over the wreck that `sim.nest` put there.
     let at = M.at(6.2, 0.0, 3.7)
-    if s.pro.fitted(sim.R_HULL) { c.draw(M_SHIP_TIN, at, PLAIN, true) }
-    if s.pro.fitted(sim.R_GEARS) { c.draw(M_SHIP_GEARS, at, PLAIN, true) }
-    if s.pro.hopped() {
+    // In a friend's Nest it is their ship.
+    let on = if c.ship >= 0 { c.ship } else { s.looks()[8] }
+    if on & 1 != 0 { c.draw(M_SHIP_TIN, at, PLAIN, true) }
+    if on & 2 != 0 { c.draw(M_SHIP_GEARS, at, PLAIN, true) }
+    if on & 4 != 0 {
         let turn = 0.35 + (t * 0.31).sin() * 0.12
         c.draw(M_HEN, M.at(-3.9, 0.1, 3.8).yaw(turn).size(1.3).grow(1.0, 1.0 + (t * 1.5).sin() * 0.012, 1.0), PLAIN, true)
     }

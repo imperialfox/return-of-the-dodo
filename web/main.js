@@ -75,7 +75,7 @@ class Host {
     const relay = window.dodoRelay ?? document.querySelector('meta[name=relay]')?.content;
     if (!room && !relay) return;
     const build = await this.g.build;
-    const host = { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), pvp: () => (JSON.parse(this.take(1)).pvp ? 1 : 0), show: (l) => this.give(3, JSON.stringify(l)), begin: (...a) => this.g.setOut(...a) };
+    const host = { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), pvp: () => (JSON.parse(this.take(1)).pvp ? 1 : 0), here: () => JSON.parse(this.take(11)), show: (l) => this.give(3, JSON.stringify(l)), begin: (...a) => this.g.setOut(...a) };
     this.post = room ? new Post(room, host, build) : new Wire(relay, host, build);
     this.input.linked = true;
     this.post.find?.();
@@ -124,6 +124,7 @@ class Host {
     if (asks & 64) this.post?.open();
     if (asks & 128) this.post?.go();
     if (asks & 256) this.post?.close();
+    if (asks & 32768) this.post?.stay();
     if (asks & 512) { const ok = await this.tape?.wrong(JSON.parse(this.take(7))); this.say(ok ? 6 : 7); }
     if (asks & 1024) this.shelf.tell();
     if (asks & 2048) await this.shelf.obey(JSON.parse(this.take(9)));

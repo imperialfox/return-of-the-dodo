@@ -302,3 +302,14 @@ priv fn through(mut s: Sim) -> bool {
     s.sit(0)
     s.seats[1].me.hp < hp
 }
+
+test "choosing what to throw can be sent, and only names a tin that is carried" {
+    let s = Sim.new(5)
+    s.pro.pack[0] = item(B_POWDER, 2)
+    s.pro.pack[1] = item(B_FLAME, 1)
+    let o = Order { deed: .Ready, a: .Pack, i: 0, b: .Pack, j: B_FLAME.to_u64() }
+    assert order_of(o.word()) == .Some(o)
+    assert s.obey(o) && s.ready_pot() == B_FLAME
+    for j in [B_PEPPER.to_u64(), M_BAND.to_u64(), 200] { assert !s.obey(Order { deed: .Ready, a: .Pack, i: 0, b: .Pack, j }) }
+    assert s.ready_pot() == B_FLAME
+}

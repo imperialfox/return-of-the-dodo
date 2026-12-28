@@ -51,7 +51,7 @@ priv fn App.snags(a: App) -> Vec<Snag> {
     let out: Vec<Snag> = []
     let armed = sim.is_gun(a.sim.pro.worn[0].id) || sim.is_gun(a.sim.pro.worn[1].id)
     let rounds = a.rounds()
-    if !armed { let (_area, i) = a.spare_gun(); out.push(Snag { say: "No gun. The beak is quiet, at least.", word: if i >= 0 { "Take one" } else { "" }, cure: ARM }) }
+    if !armed { let (_area, i) = a.spare_gun(); out.push(Snag { say: if a.sim.pro.worn[sim.LOOP].id != 0 { "No gun. You will have to get close." } else { "No gun. The beak is quiet, at least." }, word: if i >= 0 { "Take one" } else { "" }, cure: ARM }) }
     else if rounds < ENOUGH { out.push(Snag { say: if rounds == 0 { "No rounds that fit." } else { "Only $rounds rounds that fit." }, word: a.supply(a.sim.feeds()), cure: FEED }) }
     if sim.bag_count(a.sim.pro.pack, sim.M_BAND) + sim.bag_count(a.sim.pro.pack, sim.M_POULT) == 0 { out.push(Snag { say: "Nothing to stop a bleed.", word: a.supply([sim.M_BAND, sim.M_POULT]), cure: DRESS }) }
     if a.sim.burden() > 0.75 { out.push(Snag { say: "Heavy already, before finding anything.", word: if a.spare_load() { "Unpack" } else { "" }, cure: EMPTY_OUT }) }
@@ -125,9 +125,9 @@ pub fn App.way_up(mut a: App, s: Stall) {
     let c = a.piece(s, rect(s.right - cw, s.top, cw, s.pad * 2.0 + s.head + g + 8.0 + kh + 8.0 + tall), MAIN, "Going with you")
     for i in 0..n {
         let r = rect(c.x + i.to_f32() * (g + 6.0), c.y, g, g)
-        let it = a.sim.pro.worn[i]
+        let it = a.sim.pro.worn[WORN_ROWS[i]]
         a.ui.frame(r, INK2, if it.id != 0 { CARD } else { BARE }, 9.0, CREAM, 0.16, 1.4)
-        if it.id != 0 { a.ui.item(r.shrink(2.0), it.id, 1.0); a.tags(it, r) } else if i < 5 { a.ui.text(BODY, 13.0, r.x + g * 0.5, r.y + g * 0.5, ["gun", "gun", "vest", "hat", "bag"][i], DIM, 0.8, .Mid) }
+        if it.id != 0 { a.ui.item(r.shrink(2.0), it.id, 1.0); a.tags(it, r) } else { a.ui.text(BODY, 13.0, r.x + g * 0.5, r.y + g * 0.5, ["gun", "gun", "blade", "vest", "hat", "bag"][i], DIM, 0.8, .Mid) }
     }
     a.kit_row(rect(c.x, c.y + g + 8.0, c.w, kh))
     let y = c.y + g + kh + 16.0

@@ -42,7 +42,7 @@ pub fn idle_intent() -> Intent {
 pub enum Ev {
     Shot, Dry, Impact, HitMob, Crit, Kill, Hurt, Step, Dodge, Reload, Loaded, Peck, PeckHit, Notice, Alert, Lost,
     Snort, Crash, Open, Reveal, Take, Equip, Heal, Healed, Bell, Boat, Extract, Death, Thunder, Coin, Deny, Quest,
-    Build, Rustle, Swap, Drop, Laser, Toss, Blast, Smash, Sneeze, Panic, Rocket, Mark,
+    Build, Rustle, Swap, Drop, Laser, Toss, Blast, Smash, Sneeze, Panic, Rocket, Swing, Whack, Mark,
 }
 
 /// Something that just happened, for sound and effects. `a` and `b` depend on `kind`, `who` is the dodo it concerns.
@@ -308,6 +308,13 @@ pub struct Sim {
     pub toss_was: bool
     pub toss_x: f32
     pub toss_z: f32
+    // Swinging, and being knocked back; see melee.blood. Not saved either.
+    /// The melee weapon in the wing and which swing this is; seconds the swing takes in all, and until it lands.
+    pub swing: u32
+    pub swings: u32
+    pub span: f32
+    pub land: f32
+    pub shoves: Vec<Shove>
     /// Seconds before the Company may throw again.
     pub foe_pot: f32
     /// Where dodos have walked, oldest first; see tracker.blood. Not saved: a trail is cold in under a minute.

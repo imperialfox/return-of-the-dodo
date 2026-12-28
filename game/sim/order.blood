@@ -6,12 +6,12 @@
 namespace sim
 
 @derive(Copy, Eq)
-pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Mark }
+pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark }
 
-const DEEDS: [Deed; 13] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Mark]
+const DEEDS: [Deed; 14] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark]
 const AREAS: [Area; 5] = [.Pack, .Worn, .Gizzard, .Stash, .Cache]
 
-/// `a` and `i` say which slot it is about. `b` and `j` say where to, which part of a gun, or which medicine or food.
+/// `a` and `i` say which slot it is about. `b` and `j` say where to, which part of a gun, or which medicine, food or thing to throw.
 @derive(Copy, Eq)
 pub struct Order { pub deed: Deed, pub a: Area, pub i: u64, pub b: Area, pub j: u64 }
 
@@ -39,6 +39,12 @@ pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
             let id = o.j.to_u32()
             if id >= ITEM_COUNT || s.defs[o.j].kind != .Med && s.defs[o.j].kind != .Food || bag_count(s.pro.pack, id) == 0 { return false }
             s.use_med(id)
+            true
+        }
+        .Ready => {
+            let id = o.j.to_u32()
+            if id >= ITEM_COUNT || !is_pot(id) || bag_count(s.pro.pack, id) == 0 { return false }
+            s.pot = id
             true
         }
         .Close => { s.open = -1; true }

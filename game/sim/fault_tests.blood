@@ -741,6 +741,18 @@ test "a trip recorded before there were proofs can still be watched" {
     assert q.still_text().len() == now.len() && q.pro.proofs == 0
 }
 
+test "a trip recorded before there were melee weapons can still be watched" {
+    let s = Sim.new(4)
+    s.deploy(4)
+    for _i in 0..30u64 { s.tick(idle_intent()) }
+    s.pro.worn.truncate(5)
+    let now = s.still_text()
+    let old = now.replace("\"swing\":0,\"swings\":0,\"span\":0.0,\"land\":0.0,\"shoves\":[],", "")
+    assert !old.contains("shoves") && old.len() < now.len()
+    let .Some(q) = from_still(old) else { assert false; return }
+    assert q.pro.worn.len() == WORN && q.pro.worn[LOOP].id == 0 && q.swing == 0
+}
+
 test "nothing at home can be dropped from a trip" {
     let s = Sim.new(1)
     s.deploy(3)

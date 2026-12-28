@@ -72,6 +72,10 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 - With more dodos there are more staff and more to find, and bosses take half as much again to beat.
 - A friend who falls silent for six seconds is let go, and the trip goes on without them.
 - The game does not pause for anyone in a shared trip.
+- Afterwards you all land in one Nest, that of whoever is in charge, and walk about there together. The gold button at the end of a trip leads straight back to the others.
+- Everybody has a chest of their own there. It holds your stash, and nobody else can get at it. The trader, the workbench and the errands serve you from your own purse and stash.
+- Nobody can be hurt in the Nest. The next trip starts when all have chosen "Go together" at the hatch.
+- "Leave" in "Play together" takes you back to your own Nest. So does going up the hatch alone.
 
 ## The test room
 <!-- also: practice restart reset god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->

@@ -3,10 +3,10 @@
 /// so nothing else has to know that anything was changed.
 namespace app
 
-pub const ACTIONS: u64 = 22
-pub const ACTION_NAMES: [str; 22] = ["Up", "Left", "Down", "Right", "Run", "Dodge", "Creep", "Peck", "Reload", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map", "First gun", "Second gun", "Wiki", "Steady", "That felt wrong", "Mark a place"]
-/// W A S D, Shift, Space, C, V, R, T, Q, G, X, F, Tab, M, 1, 2, K, Z, P, N.
-pub const HOME_KEYS: [u32; 22] = [22, 0, 18, 3, 40, 36, 2, 21, 17, 19, 16, 6, 23, 5, 37, 12, 27, 28, 10, 25, 15, 13]
+pub const ACTIONS: u64 = 29
+pub const ACTION_NAMES: [str; 29] = ["Up", "Left", "Down", "Right", "Run", "Dodge", "Creep", "Peck", "Reload", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map", "First gun", "Second gun", "Wiki", "Steady", "That felt wrong", "Slot 3", "Slot 4", "Slot 5", "Slot 6", "Slot 7", "Slot 8", "Slot 9", "Mark a place"]
+/// W A S D, Shift, Space, C, V, R, T, Q, G, X, F, Tab, M, 1, 2, K, Z, P, 3 to 9, N.
+pub const HOME_KEYS: [u32; 29] = [22, 0, 18, 3, 40, 36, 2, 21, 17, 19, 16, 6, 23, 5, 37, 12, 27, 28, 10, 25, 15, 29, 30, 31, 32, 33, 34, 35, 13]
 pub const K_WIKI: u32 = 10
 pub const K_STEADY: u32 = 25
 pub const K_WRONG: u32 = 15
@@ -14,7 +14,7 @@ pub const K_WRONG: u32 = 15
 priv const FIRST_KEYS: u64 = 18
 
 pub const BUTTON_ACTIONS: u64 = 15
-pub const BUTTON_NAMES: [str; 15] = ["Steady", "Fire", "Run", "Dodge", "Creep", "Peck", "Reload", "Swap gun", "Change rounds", "Mend", "Throw", "Swap throw", "Search, use", "Pockets", "Map"]
+pub const BUTTON_NAMES: [str; 15] = ["Steady", "Fire", "Run", "Dodge", "Creep", "Peck", "Reload", "Swap gun", "Change rounds", "Mend", "Use slot, throw", "Next slot", "Search, use", "Pockets", "Map"]
 pub const HOME_BUTTONS: [u32; 15] = [6, 7, 10, 1, 11, 4, 2, 3, 12, 14, 5, 15, 0, 8, 13]
 
 pub fn home_keys() -> Vec<u32> { let v: Vec<u32> = []; for k in HOME_KEYS { v.push(k) }; move v }
@@ -75,6 +75,14 @@ pub fn Settings.mend(mut s: Settings) {
         s.keys.push(k)
     }
     if !whole(s.keys, ACTIONS, false) { s.keys = home_keys() }
+    // The hotbar holds things to use, each at most once.
+    let t = sim.item_table()
+    if s.bar.len() != FREE { s.bar = home_bar() }
+    for i in 0..FREE {
+        let id = s.bar[i]
+        if id >= sim.ITEM_COUNT || !barable(t[id.to_u64()].kind) { s.bar[i] = 0 }
+        for j in 0..i { if s.bar[j] == id { s.bar[i] = 0 } }
+    }
     if !whole(s.buttons, BUTTON_ACTIONS, true) { s.buttons = home_buttons() }
 }
 
@@ -162,7 +170,9 @@ pub fn App.keys_panel(mut a: App) {
     let b = a.sheet(if pads { "Controller" } else { "Keys" }, 860.0, 620.0, false)
     let n = if pads { BUTTON_ACTIONS } else { ACTIONS }
     let foot: f32 = if small { 42.0 } else { 50.0 }
-    let rows = (n + 1) / 2
+    // More keys than buttons, so they stand in three columns.
+    let cols: u64 = if pads { 2 } else { 3 }
+    let rows = (n + cols - 1) / cols
     // A controller has sticks to tune as well.
     let sh: f32 = if !pads { 0.0 } else if small { 34.0 } else { 44.0 }
     if pads {
@@ -172,9 +182,9 @@ pub fn App.keys_panel(mut a: App) {
     }
     let top = b.y + sh * 3.0
     let rh = sim.minf((b.h - foot - 10.0 - sh * 3.0) / rows.to_f32(), 52.0)
-    let w = (b.w - 14.0) * 0.5
+    let w = (b.w + 10.0) / cols.to_f32() - 10.0
     for i in 0..n {
-        let r = rect(b.x + (i / rows).to_f32() * (w + 14.0), top + (i % rows).to_f32() * rh, w, rh - 4.0)
+        let r = rect(b.x + (i / rows).to_f32() * (w + 10.0), top + (i % rows).to_f32() * rh, w, rh - 4.0)
         let name = if pads { BUTTON_NAMES[i].clone() } else { ACTION_NAMES[i].clone() }
         let waiting = a.catching == i.to_u32() + 1
         let h = a.ui.spot(1100 + i.to_u32(), r)

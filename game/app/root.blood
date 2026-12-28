@@ -47,11 +47,11 @@ pub fn dodo_font(h: u64, table: [f32]) -> u32 {
     1
 }
 
-/// Prepare text for the host to store: 0 the save, 1 the settings, 2 the wiki's question, 3 the titles it answers with, 4 this dodo, for sharing a raid, 5 what the player goes by, 6 a still of the raid (see `App.take_still`), 7 what the player says felt wrong, 8 what the raid that has just ended came to, 9 what was asked of the shelf, 10 what each gun has done this raid. Read it with `dodo_bytes`.
+/// Prepare text for the host to store: 0 the save, 1 the settings, 2 the wiki's question, 3 the titles it answers with, 4 this dodo, for sharing a raid, 5 what the player goes by, 6 a still of the raid (see `App.take_still`), 7 what the player says felt wrong, 8 what the raid that has just ended came to, 9 what was asked of the shelf, 10 what each gun has done this raid, 11 how this dodo looks to friends in the Nest. Read it with `dodo_bytes`.
 @export("dodo_write")
 pub fn dodo_write(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let text = if what == 0 { a.keepsake() } else if what == 2 { if a.screen == .Wrong { a.wrong.note.clone() } else if a.screen == .Shelf { a.shelf.note.clone() } else { a.wiki.query.clone() } } else if what == 6 { a.take_still() } else if what == 7 { a.wrong.says() } else if what == 8 { a.tale() } else if what == 9 { a.errand() } else if what == 10 { a.tools() } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else if what == 5 { HANDLES[a.handle].clone() } else { std.json.encode(a.set) }
+    let text = if what == 0 { a.keepsake() } else if what == 2 { if a.screen == .Wrong { a.wrong.note.clone() } else if a.screen == .Shelf { a.shelf.note.clone() } else { a.wiki.query.clone() } } else if what == 6 { a.take_still() } else if what == 7 { a.wrong.says() } else if what == 8 { a.tale() } else if what == 9 { a.errand() } else if what == 10 { a.tools() } else if what == 11 { std.json.encode(a.sim.looks()) } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else if what == 5 { HANDLES[a.handle].clone() } else { std.json.encode(a.set) }
     a.bytes.clear()
     for i in 0..text.len() { a.bytes.push(text.byte(i)) }
     let n = a.bytes.len().to_u32()
@@ -91,7 +91,7 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
     } else if what == 3 {
         let got = std.json.decode<Lobby>(text) catch { _ => empty_lobby() }
         for i in 0..got.seats.len() { let n = tidy(got.seats[i].name); got.seats[i].name = move n }
-        if a.screen == .Crew && got.seats.len() <= sim.CREW { a.lobby = got; ok = 1 }
+        if a.meet(got) { ok = 1 }
     } else {
         // Settings from before keys could be chosen end without them.
         let whole = if text.contains("\"keys\":") { text.clone() } else { text.trim().replace("}", ",\"keys\":[],\"buttons\":[]}") }
@@ -117,6 +117,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if !whole.contains("\"compass\":") { whole = whole.trim().replace("}", ",\"compass\":1}") }
         // And those from before anything was easier to see.
         if !whole.contains("\"eyes\":") { whole = whole.trim().replace("}", ",\"eyes\":0,\"print\":0,\"calm\":0,\"tally\":1}") }
+        // And those from before the hotbar.
+        if !whole.contains("\"bar\":") { whole = whole.trim().replace("}", ",\"bar\":[]}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
         got.mend()
         a.set = got
@@ -365,6 +367,7 @@ priv fn App.sense(a: App) -> Vec<f32> {
 priv fn App.controls(a: App) -> Vec<f32> {
     let v: Vec<f32> = [a.ui.focus.to_f32()]
     for x in a.ui.seen { v.push(x) }
+    if a.screen == .Play && !a.watching() { for c in a.bar_cells() { for q in [(CELL + c.k.to_u32()).to_f32(), c.b.x * a.ui.k, c.b.y * a.ui.k, c.b.w * a.ui.k, c.b.h * a.ui.k] { v.push(q) } } }
     if a.ui.dev == .Touch && a.screen == .Play {
         for b in a.layout() { for q in [2000.0 + b.bit.to_f32(), (b.x - b.r) * a.ui.k, (b.y - b.r) * a.ui.k, b.r * 2.0 * a.ui.k, b.r * 2.0 * a.ui.k] { v.push(q) } }
     }
