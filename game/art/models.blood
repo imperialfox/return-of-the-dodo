@@ -54,9 +54,9 @@ pub const M_TRACK_BODY: u32 = 95
 pub const M_TRACK_HEAD: u32 = 96
 pub const M_TRACK_LEG: u32 = 97
 pub const M_TRACK_TAIL: u32 = 98
-/// One per item id.
-pub const M_GOODS: u32 = 100
-pub const M_MODELS: u32 = 163
+/// One per item id, up to 128 items. The picture sheet has as many places: see `Ui.picture` and `bakeIcons`.
+pub const M_GOODS: u32 = 800
+pub const M_MODELS: u32 = 928
 /// The ship, the parts that mend her, and the hen. See ship.blood.
 pub const M_WRECK: u32 = 164
 pub const M_SHIP_TIN: u32 = 165
@@ -75,8 +75,8 @@ pub const M_MELEE: u32 = 176
 pub const M_SHIP_ARCH: u32 = 188
 pub const M_SHIP_BOB: u32 = 189
 pub const M_FAMILY: u32 = 190
-/// World pieces: ground, sea, then three parts per building. The hideout's start 50 later.
-pub const M_WORLD: u32 = 200
+/// World pieces: ground, sea, then three parts per building. The next place's start 50 later. Everything below 800 is free for models.
+pub const M_WORLD: u32 = 1000
 
 /// The model of a gun, by its number.
 pub fn gun_model(no: u32) -> u32 { if no == 6 { M_REVOLVER } else { M_GUN + no - 1 } }
@@ -216,4 +216,4 @@ pub fn world_mesh(w: sim.World, piece: u32) -> Mesh {
 }
 
 /// People and animals, which catch a thin line of light along their far side so they stand off the ground.
-pub fn living(id: u32) -> bool { id >= M_DODO_BODY && id < M_DOOR || id == M_CHIEF || id >= M_DODO_TAIL && id < M_GOODS || id >= M_HEN && id < M_FLAG }
+pub fn living(id: u32) -> bool { id >= M_DODO_BODY && id < M_DOOR || id == M_CHIEF || id >= M_DODO_TAIL && id <= M_TRACK_TAIL || id == M_FAMILY || id >= M_HEN && id < M_FLAG }
