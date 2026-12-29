@@ -13,7 +13,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ears: 
     window.render = async (sec, cues) => {
       const was = window.AudioContext, dice = Math.random; let q = 7; Math.random = () => (q = (q * 48271) % 2147483647) / 2147483647;
       const c = new OfflineAudioContext(2, sec * R, R); window.AudioContext = function () { return c; };
-      const s = new Sound(); window.AudioContext = was; Object.defineProperty(c, 'state', { value: 'running', configurable: true });
+      const s = new Sound(); if (window.low) { s.dull(window.low, 0.0001); } window.AudioContext = was; Object.defineProperty(c, 'state', { value: 'running', configurable: true });
       const by = new Map(); for (const [t, ...cue] of cues) { const k = Math.round(t * R / 128) * 128 / R; by.set(k, [...(by.get(k) || []), cue]); }
       for (const [t, list] of by) { const go = () => { q = 99 + Math.round(t * 50) * 7; for (const k of list) s.play(...k); }; if (t === 0) go(); else c.suspend(t).then(() => { delete c.state; Object.defineProperty(c, 'state', { value: 'running', configurable: true }); go(); delete c.state; c.resume(); }); }
       delete c.state; const b = await c.startRendering(); Math.random = dice; return [b.getChannelData(0), b.getChannelData(1)];
@@ -52,10 +52,16 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ears: 
   const apart = []; for (const [i, p] of Object.keys(under).entries()) for (const q of Object.keys(under).slice(i + 1)) { const x = under[p], y = under[q]; if (Math.abs(x.oct - y.oct) < 0.6 && Math.max(x.ms / y.ms, y.ms / x.ms) < 1.8 && Math.max(x.loud / y.loud, y.loud / x.loud) < 4) apart.push([p, q, x, y]); }
   check(!apart.length, 'no two grounds sound alike underfoot', apart);
   check(under.moss.loud < under.sand.loud && under.sand.loud < under.stone.loud && under.earth.loud < under.stone.loud && under.earth.loud < under.mud.loud && under.earth.loud < under.planks.loud, 'and those that carry further are louder', under);
+  // Badly hurt: the dodo's own steps and shots go dull, and the tap in a clerk's tread, which says where they are, does not.
+  const hurt = await page.evaluate(async () => { const o = []; for (const low of [0, 0.3, 1]) { window.low = low; o.push([await measure(7, 0.6, 0, 3, 0.9), await measure(7, 0.6, 0.8, 11, 0.65, 0, 0, 0, 0), await measure(0, 1, 0, 1, 0)].map((q) => q.hi * q.all)); } window.low = 0; return o; });
+  check(hurt[2][0] < hurt[0][0] * 0.3 && hurt[2][2] < hurt[0][2] * 0.3 && hurt[1][2] < hurt[0][2] * 0.95, 'badly hurt, the world goes dull', hurt);
+  check(hurt[2][1] > hurt[0][1] * 0.7, 'but whoever is after the dodo stays clear', hurt);
+  const breath = await page.evaluate(async () => { const o = []; for (const a of [0, 1, 4, 5]) o.push(await voice(74, 1, 0, a, 0.62)); return o; });
+  check(breath[3].oct < breath[1].oct - 0.5 && breath[3].ms > breath[1].ms * 1.8 && breath[3].loud > breath[1].loud * 0.7 && breath[3].loud < breath[1].loud * 4, 'a hurt breath is deeper and longer than panting', breath);
   // Every kind of the staff can be told from the others by its feet.
   const feet = []; for (const k of [0, 2, 3, 4, 6]) feet.push((await step(0, -0.5, 0, 0, 0, 11 + k * 10)));
   check(feet[2].hi < feet[0].hi && feet[4].hi > feet[0].hi && feet[2].all > feet[4].all, 'a boar treads low and heavy, a Tracker high and light', feet.map((f) => [f.all, f.hi]));
-  for (const k of [0, 1, 2, 3, 4, 5, 7, 8]) for (const y of [0, 1]) { const q = await m(63, 0.5, 0.5, k, y, 0, 0, 0.2, 0); if (!(q.all > 0.5)) check(false, `kind ${k} murmurs`, q); }
+  for (const k of [0, 1, 2, 3, 4, 5, 7, 8]) for (const y of [0, 1, 2]) { const q = await m(63, 0.5, 0.5, k, y, 0, 0, 0.2, 0); if (!(q.all > (y === 2 ? 0.05 : 0.5))) check(false, `kind ${k} murmurs ${y}`, q); } // 2 is the squeak of somebody shoved: a tenth of a second, so less of it in all
   // Shots keep the loudness they had. The one in the dodo's own hand is untouched; one from the side is as loud as before all this, both ears together.
   if (process.env.SAY) console.log(JSON.stringify({ right, front, behind, wall, corner, off, house, hall, feet }));
   const own = await m(0, 1, 0, 1, 0, 0, 0, 0, 0), plain = await m(0, 1, 0, 1, 0);

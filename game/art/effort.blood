@@ -1,4 +1,4 @@
-/// What going about costs a dodo, for the eye and the ear: the kick a sprint begins with, puffing under a load, and panting when its wind is gone.
+/// What going about costs a dodo, for the eye and the ear: the kick a sprint begins with, puffing under a load, panting when its wind is gone, and a limp and hard, slow breath when it is badly hurt.
 /// Looks and sound only. The rules say how much wind there is and how fast a load may be carried, and hear none of this.
 namespace art
 
@@ -11,13 +11,15 @@ pub struct Effort {
     pub lungs: f32
     /// Seconds since it kicked off into a sprint.
     pub kick: f32
+    /// How badly hurt it goes about, 0 to 1.
+    pub hurt: f32
 }
 
-pub const RESTED: Effort = Effort { tired: 0.0, puff: 0.0, lungs: 0.0, kick: 9.0 }
+pub const RESTED: Effort = Effort { tired: 0.0, puff: 0.0, lungs: 0.0, kick: 9.0, hurt: 0.0 }
 
 /// One noise a body makes, for the ears to pick up.
 @derive(Copy, Eq)
-pub enum Huff { In, Out, Heave, Kick }
+pub enum Huff { In, Out, Heave, Kick, Draw, Rasp }
 
 @derive(Copy)
 pub struct Gasp { pub seat: u64, pub x: f32, pub z: f32, pub what: Huff, pub hard: f32 }
@@ -26,24 +28,37 @@ pub struct Gasp { pub seat: u64, pub x: f32, pub z: f32, pub what: Huff, pub har
 priv const SHORT: f32 = 42.0
 priv const GONE: f32 = 12.0
 
+/// The share of its health below which it begins to limp, and where it does so entirely. The sound of the world goes the same way: see `App.breathe`.
+priv const LAME: f32 = 0.40
+priv const BAD: f32 = 0.14
+
+pub fn badly_hurt(life: f32) -> f32 { sim.smooth(LAME, BAD, life) }
+
 pub fn worn_out(wind: f32) -> f32 { sim.smooth(SHORT, GONE, wind) }
 
-/// A picture's worth of breathing. `load` and `go` are how heavy the pack is and how fast it is carried, 0 to 1. Answers the breath that begins now, if it can be heard.
-pub fn Effort.breathe(mut e: Effort, wind: f32, load: f32, go: f32, dt: f32) -> Option<Huff> {
+/// A picture's worth of breathing. `life` is the share of its health that is left, `load` and `go` are how heavy the pack is and how fast it is carried, 0 to 1. Answers the breath that begins now, if it can be heard.
+pub fn Effort.breathe(mut e: Effort, wind: f32, life: f32, load: f32, go: f32, dt: f32) -> Option<Huff> {
     let spent = worn_out(wind)
     let heavy = load * go * 0.6
     // Wind comes back in a moment, breath does not.
     e.tired = sim.mix(e.tired, spent, sim.ease(if spent > e.tired { 4.0 } else { 0.9 }, dt))
-    let goal = sim.maxf(e.tired, heavy)
+    e.hurt = sim.mix(e.hurt, badly_hurt(life), sim.ease(2.5, dt))
+    let sore = e.hurt * 0.62
+    // Pain is slow and deep where a run is quick: whichever is the harder sets the pace.
+    let slow = sore > sim.maxf(e.tired, heavy)
+    let goal = sim.maxf(sim.maxf(e.tired, heavy), sore)
     e.puff = sim.mix(e.puff, goal, sim.ease(if goal > e.puff { 4.0 } else { 1.2 }, dt))
     let was = e.lungs
-    e.lungs += dt * (0.9 + e.puff * 1.5)
+    e.lungs += dt * (if slow { 0.44 + e.hurt * 0.12 } else { 0.9 + e.puff * 1.5 })
     let fresh = e.lungs >= 1.0
     if fresh { e.lungs = e.lungs % 1.0 }
     if e.puff < 0.16 { return .None }
-    if fresh { return .Some(if heavy > e.tired { .Heave } else { .Out }) }
-    if was < 0.5 && e.lungs >= 0.5 { .Some(.In) } else { .None }
+    if fresh { return .Some(if slow { .Rasp } else if heavy > e.tired { .Heave } else { .Out }) }
+    if was < 0.5 && e.lungs >= 0.5 { .Some(if slow { .Draw } else { .In }) } else { .None }
 }
+
+/// The limp: how much weight is on the bad foot, the left one, at this point `ph` of the stride. Smooth, and nothing on the good foot.
+pub fn Effort.limp(e: Effort, ph: f32, foot: f32) -> f32 { let k = sim.maxf(0.0 - ph.cos(), 0.0); k * k * e.hurt * foot }
 
 /// How far the bill is open for it, 0 to 1.
 pub fn Effort.gasping(e: Effort) -> f32 { sim.smooth(0.12, 0.7, e.puff) * (0.45 + 0.30 * (e.lungs * sim.TAU).sin()) }

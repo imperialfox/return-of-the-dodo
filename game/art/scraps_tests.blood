@@ -1,0 +1,49 @@
+/// Whatever is written hangs where it can be read, and in nobody's way.
+namespace art
+
+test "every scrap hangs on whole wall with nothing before it, or stands in open ground" {
+    let wrong = ""
+    for i in 0..SCRAPS.len() {
+        let q = SCRAPS[i]
+        let w = sim.world_of(q.map)
+        let (x, z) = q.at()
+        let why = ""
+        if q.kind == STAKE {
+            if w.inside(x, z) >= 0 { why = "$why indoors" }
+            if w.bank(x, z) < 0.6 && q.map != sim.SWAMP { why = "$why wet" }
+            for r in w.roads { if off_road(r, x, z) < 0.3 { why = "$why road" } }
+        } else {
+            let (px, pz) = (x + q.yaw.sin() * 0.25, z + q.yaw.cos() * 0.25)
+            let house = w.inside(px, pz)
+            if house < 0 { why = "$why outdoors" } else {
+                // Windows and doors, with half a paper's width to spare.
+                let on = false
+                for s in w.buildings[house.to_u64()].spans {
+                    let (x0, x1, z0, z1) = (sim.minf(s.x0, s.x1), sim.maxf(s.x0, s.x1), sim.minf(s.z0, s.z1), sim.maxf(s.z0, s.z1))
+                    let here = if q.yaw == 0.0 { (s.z0 - q.z).abs() < 0.1 && z1 - z0 < 0.1 && q.x > x0 - 0.25 && q.x < x1 + 0.25 } else { (s.x0 - q.x).abs() < 0.1 && x1 - x0 < 0.1 && q.z > z0 - 0.25 && q.z < z1 + 0.25 }
+                    if here { if s.kind == 0 { on = true } else { why = "$why opening" } }
+                }
+                if !on { why = "$why no-wall" }
+            }
+        }
+        for s in w.solids { if s.h > 1.0 && (s.x - x).abs() < s.hx + s.r + (if q.kind == STAKE { 0.3 } else { 0.2 }) && (s.z - z).abs() < s.hz + s.r + (if q.kind == STAKE { 0.3 } else { -0.1 }) + 0.2 && !(q.kind != STAKE && (s.hz < 0.2 || s.hx < 0.2) && s.r == 0.0 && s.h > 2.0) { why = "$why behind(${s.x},${s.z})" } }
+        // Nor does a cupboard keep whoever stands before it from reading.
+        if q.kind != STAKE && !w.sees(x + q.yaw.sin() * 1.2, z + q.yaw.cos() * 1.2, x + q.yaw.sin() * 0.15, z + q.yaw.cos() * 0.15) { why = "$why unseen" }
+        for s in w.spots { if sim.dist(s.x, s.z, x, z) < 0.75 { why = "$why spot(${s.x},${s.z})" } }
+        for g in sim.SIGNS { if q.kind == STAKE && g.0 == q.map && sim.dist(g.2, g.3, x, z) < 6.0 { why = "$why sign" } }
+        for e in w.exits { if sim.dist(e.x, e.z, x, z) < 4.0 { why = "$why exit" } }
+        for j in 0..i { if SCRAPS[j].map == q.map && sim.dist(SCRAPS[j].x, SCRAPS[j].z, q.x, q.z) < 6.0 { why = "$why near-$j" } }
+        if why.len() > 0 { wrong = "$wrong$i:$why; " }
+    }
+    assert wrong == ""
+}
+
+priv fn off_road(r: sim.Road, x: f32, z: f32) -> f32 {
+    let (dx, dz) = (r.bx - r.ax, r.bz - r.az)
+    let t = sim.sat(((x - r.ax) * dx + (z - r.az) * dz) / (dx * dx + dz * dz))
+    sim.dist(x, z, r.ax + dx * t, r.az + dz * t) - r.w * 0.5
+}
+
+test "all three have a shape, and Saver draws them too, because they can be read there as well" {
+    for k in 0..3u32 { assert model(M_SCRAP + k).i.len() > 0 && share(M_SCRAP + k, 0, 1.0) == 1.0 }
+}

@@ -68,7 +68,7 @@ pub const FIVED: u32 = 15
 pub const HUGGED: u32 = 16
 /// How near is near enough: each goes half of the way.
 pub const REACHES: f32 = 2.2
-/// Ticks that one lasts. Some go on until the dodo moves: see `lasting`.
+/// Ticks that one lasts. Some go on until the dodge button: see `lasting`.
 pub const EMOTE: u64 = 150
 /// Added to the number of one that goes wrong, how likely that is, and how many ticks longer it takes to get up again.
 pub const WRONG: u32 = 100
@@ -89,6 +89,39 @@ pub struct Pose {
     pub what: u32, pub since: u64
     /// Whose seat it is done with, for the two that take two.
     pub with: u64
+    /// What it was put on top of, the newest first, and since when: see `then`. 0 for nothing.
+    pub under: [(u32, u64); 2]
+}
+pub fn pose(what: u32, since: u64) -> Pose { Pose { what, since, with: 0, under: [(0, 0), (0, 0)] } }
+pub fn no_pose() -> Pose { pose(0, 0) }
+
+/// Another one begun within so many ticks of the last goes on top of it, and the two are done together.
+pub const STACKS: u64 = 140
+
+/// The next one, chosen at `ticks`.
+pub fn Pose.then(p: Pose, what: u32, ticks: u64) -> Pose {
+    let q = pose(what, ticks)
+    let was = p.what % WRONG
+    // Neither what two did together nor a dodo that is on its back by mistake can be built on.
+    if what == 0 || was == 0 || was > EMOTES.len().to_u32() || p.what > WRONG || ticks < p.since || ticks > p.since + STACKS { return q }
+    q.under = [(was, p.since), p.under[0]]
+    q
+}
+
+/// The same a moment later. One that is over leaves the newest of those underneath that go on for ever, or nothing.
+pub fn Pose.now(p: Pose, ticks: u64) -> Pose {
+    // A new trip counts from nought again.
+    if p.what == 0 || ticks < p.since { return pose(0, 0) }
+    if lasting(p.what) || ticks <= p.since + EMOTE + (if p.what > WRONG { TOPPLED } else { 0 }) { return p }
+    if lasting(p.under[0].0) { return Pose { what: p.under[0].0, since: p.under[0].1, with: 0, under: [p.under[1], (0, 0)] } }
+    if lasting(p.under[1].0) { return pose(p.under[1].0, p.under[1].1) }
+    pose(0, 0)
+}
+
+/// Playing dead, for longer than `secs`, whatever else is going on on top of that?
+pub fn Pose.lies(p: Pose, ticks: u64, secs: f32) -> bool {
+    for q in [(p.what, p.since), p.under[0], p.under[1]] { if q.0 == PLAYING_DEAD && ticks >= q.1 && (ticks - q.1).to_f32() * TICK >= secs { return true } }
+    false
 }
 
 pub struct House {
@@ -131,7 +164,7 @@ const NO_DEAL: Deal = Deal { to: NOONE, slot: 0, it: EMPTY, ok: false }
 pub fn new_house() -> House {
     House {
         host: 0, lab: false, cheats: false, allowed: [0, 0, 0, 0], void: [false, false, false, false], kicked: [false, false, false, false], gods: [false, false, false, false],
-        paused: NOONE, pace: 1.0, coats: [0, 1, 2, 3], poses: [Pose { what: 0, since: 0, with: 0 }, Pose { what: 0, since: 0, with: 0 }, Pose { what: 0, since: 0, with: 0 }, Pose { what: 0, since: 0, with: 0 }],
+        paused: NOONE, pace: 1.0, coats: [0, 1, 2, 3], poses: [pose(0, 0), pose(0, 0), pose(0, 0), pose(0, 0)],
         deals: [NO_DEAL, NO_DEAL, NO_DEAL, NO_DEAL], honked: [0, 0, 0, 0], drags: [NOONE, NOONE, NOONE, NOONE], game: no_match(), half: [[], [], [], []], lines: [], again: false, goes: 0,
     }
 }
@@ -271,10 +304,10 @@ priv fn Sim.heeded(mut s: Sim, o: Order, me: u64, to: u64) -> bool {
         if s.down > 0.0 || o.j > EMOTES.len() { return false }
         let which = o.j.to_u32()
         if which == HONKING && !s.blare(me) { return false }
-        s.house.poses[me] = Pose { what: if goes_wrong(which, s.ticks, me) { which + WRONG } else { which }, since: s.ticks, with: 0 }
-        // The rest join in if they were doing nothing better. The first step they take is the end of it.
+        s.house.poses[me] = s.house.poses[me].then(if goes_wrong(which, s.ticks, me) { which + WRONG } else { which }, s.ticks)
+        // The rest join in if they were doing nothing better.
         if to == ALL && o.j.to_u32() == DANCING {
-            for i in 0..s.seats.len() { if i == me || !s.up(i) { continue }; s.sit(i); if s.idle() { s.house.poses[i] = Pose { what: DANCING, since: s.ticks, with: 0 } } }
+            for i in 0..s.seats.len() { if i == me || !s.up(i) { continue }; s.sit(i); if s.idle() { s.house.poses[i] = pose(DANCING, s.ticks) } }
             s.sit(me)
             s.announce(what, ALL, o.j)
         }
@@ -422,8 +455,8 @@ pub fn Sim.greet_tick(mut s: Sim) {
             if what == 0 || !s.up(i) || !s.up(j) { continue }
             let (p, q) = (s.spot(i), s.spot(j))
             if dist(p.x, p.z, q.x, q.z) > REACHES || !s.world.reaches(p.x, p.z, q.x, q.z) { continue }
-            s.house.poses[i] = Pose { what: if goes_wrong(what, s.ticks, i) { what + WRONG } else { what }, since: s.ticks, with: j }
-            s.house.poses[j] = Pose { what: if goes_wrong(what, s.ticks, j) { what + WRONG } else { what }, since: s.ticks, with: i }
+            s.house.poses[i] = Pose { with: j, ..pose(if goes_wrong(what, s.ticks, i) { what + WRONG } else { what }, s.ticks) }
+            s.house.poses[j] = Pose { with: i, ..pose(if goes_wrong(what, s.ticks, j) { what + WRONG } else { what }, s.ticks) }
         }
     }
 }
@@ -431,7 +464,7 @@ pub fn Sim.greet_tick(mut s: Sim) {
 /// Is it one, gone wrong or not? The number may come from another machine.
 pub fn is_emote(what: u32) -> bool { let n = EMOTES.len().to_u32(); what > 0 && what <= n || what > WRONG && what <= WRONG + n }
 
-/// Does this one last until the dodo does something else?
+/// Does this one last until the dodo is told to stop?
 pub fn lasting(what: u32) -> bool { what == 5 || what == DANCING || what == PLAYING_DEAD || what == ASKS_FIVE || what == ASKS_HUG }
 
 /// Now and then a silly one goes wrong, and the dodo ends up on its back. Read off the clock, so that every copy sees the same fall.
@@ -439,14 +472,10 @@ pub fn goes_wrong(what: u32, ticks: u64, who: u64) -> bool {
     (what == FLAPPING || what == HONKING || what == PUFFED || what == FIVED) && hash2((ticks % 1000003).to_i32(), who.to_i32(), 71) < SLIP
 }
 
-/// Before the tick: whoever moves has stopped waving.
+/// Before the tick. Walking, running and shooting all go with it: only the dodge button ends one early, and being knocked out does.
 pub fn Sim.poses_tick(mut s: Sim, i: u64, want: Intent) {
-    let p = s.house.poses[i]
-    if p.what == 0 { return }
-    // A new trip counts from nought again.
-    if s.ticks < p.since { s.house.poses[i].what = 0; return }
-    let busy = want.mx * want.mx + want.mz * want.mz > 0.02 || want.fire || want.dodge || want.peck || want.toss || want.heal
-    if busy || !lasting(p.what) && s.ticks > p.since + EMOTE + (if p.what > WRONG { TOPPLED } else { 0 }) { s.house.poses[i].what = 0 }
+    if s.house.poses[i].what == 0 { return }
+    s.house.poses[i] = if want.dodge || s.me.dead || s.down > 0.0 || s.me.hid is .Some(_) { pose(0, 0) } else { s.house.poses[i].now(s.ticks) }
 }
 
 /// Everything stands still, and only what is said gets through.

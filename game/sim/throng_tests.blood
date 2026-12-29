@@ -93,3 +93,53 @@ test "a crowd gets through a door, and comes out of it faster than it went in" {
     assert most > 0.3 && fast > 3.15
     assert through == 16
 }
+
+test "a shove runs back through those who are packed behind, weaker each time, and not to anybody standing apart" {
+    let s = hall()
+    for i in 0..5u32 { let _ = stood(mut s, TEMP, -14.0 + i.to_f32() * 1.0, 5.0) }
+    let apart = stood(mut s, TEMP, -6.5, 5.0)
+    let beside = stood(mut s, TEMP, -15.2, 5.0)
+    s.pass_on(0, 1.0, 0.0, 1.0)
+    assert s.mobs[0].crush is .None && s.mobs[apart].crush is .None && s.mobs[beside].crush is .None
+    let was: (f32, f32) = (0.0, 9.0)
+    for i in 1..5u64 {
+        let q = s.mobs[i].crushed()
+        assert q.due > was.0 && q.rx > 0.0 && q.rx < was.1
+        was = (q.due, q.rx)
+    }
+    // A boss in the row takes it and stands.
+    let s = hall()
+    let _ = stood(mut s, TEMP, -14.0, 5.0)
+    let _ = stood(mut s, CHIEF, -12.9, 5.0)
+    let _ = stood(mut s, TEMP, -11.8, 5.0)
+    s.pass_on(0, 1.0, 0.0, 1.0)
+    assert s.mobs[2].crush is .None
+}
+
+test "those behind spill round both sides of those in front, and one with a free way goes straight" {
+    let s = hall()
+    s.world.solids.clear()
+    s.world.doors.clear()
+    s.world.buildings.clear()
+    s.world.index()
+    s.me.x = -6.0
+    s.me.z = 9.0
+    // Two at the front who do not move, six behind them in two files.
+    for i in 0..2u32 { let _ = stood(mut s, TEMP, -6.45 + i.to_f32() * 0.95, 7.0) }
+    for i in 0..6u32 { let _ = stood(mut s, TEMP, -6.45 + (i % 2).to_f32() * 0.95, 5.6 - (i / 2).to_f32() * 1.1) }
+    let (left, right): (f32, f32) = (0.0, 0.0)
+    for _t in 0..150u32 {
+        s.ticks += 1
+        s.nav.new_tick()
+        for i in 2..8u64 { if dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) > 1.3 { s.chase(i, 2.6, TICK) } }
+        s.elbow(TICK)
+        for i in 2..8u64 { left = minf(left, s.mobs[i].x + 6.0); right = maxf(right, s.mobs[i].x + 6.0) }
+    }
+    assert left < -1.2 && right > 1.2
+    let s = hall()
+    let _ = stood(mut s, TEMP, -6.0, 5.0)
+    s.me.x = -6.0
+    s.me.z = 11.0
+    for _t in 0..60u32 { s.ticks += 1; s.nav.new_tick(); s.chase(0, 2.6, TICK) }
+    assert (s.mobs[0].x + 6.0).abs() < 0.05 && s.mobs[0].z > 6.0
+}

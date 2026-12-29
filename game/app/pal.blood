@@ -45,13 +45,21 @@ fn App.pal_tick(mut a: App, dt: f32) {
     let theirs = a.sim.house.poses[0]
     let what = theirs.what % sim.WRONG
     if what > 0 && what <= 14 && theirs.since != p.seen { p.seen = theirs.since; p.reply = 1.1; p.what = ANSWERS[(what - 1).to_u64()]; p.at = 0; p.t = 0.0 }
-    // Somebody who has stopped dancing is not danced with.
-    if what != sim.DANCING && g.pose.what == sim.DANCING && p.reply < 0.0 { g.pose.what = 0 }
+    // Somebody who has stopped is not kept company at it.
+    if what == 0 && (g.pose.what == sim.DANCING || g.pose.under[0].0 != 0 && sim.lasting(g.pose.what)) && p.reply < 0.0 { g.pose = sim.pose(0, 0) }
     // Nor does it hold its wing out for ever.
-    if (g.pose.what == sim.ASKS_FIVE || g.pose.what == sim.ASKS_HUG) && p.t > 6.0 { g.pose.what = 0; p.t = 0.0 }
+    if (g.pose.what == sim.ASKS_FIVE || g.pose.what == sim.ASKS_HUG) && p.t > 6.0 { g.pose = sim.no_pose(); p.t = 0.0 }
     if p.reply >= 0.0 {
         p.reply -= dt
-        if p.reply < 0.0 { g.pose = sim.Pose { what: p.what, since: a.sim.ticks, with: 0 }; p.t = 0.0 }
+        if p.reply < 0.0 {
+            g.pose = sim.pose(p.what, a.sim.ticks)
+            // A mixture it does as well as it can, all in one go.
+            if what != 0 && theirs.since == p.seen && theirs.under[0].0 != 0 && p.what == ANSWERS[(what - 1).to_u64()] {
+                g.pose.what = what
+                for i in 0..2u64 { if theirs.under[i].0 != 0 { g.pose.under[i] = (theirs.under[i].0, if a.sim.ticks > 40 { a.sim.ticks - 40 } else { 0 }) } }
+            }
+            p.t = 0.0
+        }
     }
     let busy = p.reply >= 0.0 || g.pose.what != 0 && (sim.lasting(g.pose.what) || a.sim.ticks < g.pose.since + sim.EMOTE)
     // To meet a wing held out, or to hold out its own, it comes up close first.
@@ -65,7 +73,7 @@ fn App.pal_tick(mut a: App, dt: f32) {
     } else if p.at == 0 && !busy && p.t > 4.0 {
         p.at = 1
         p.t = 0.0
-        g.pose.what = 0
+        g.pose = sim.no_pose()
     }
     if p.at == 1 {
         p.x = me.x

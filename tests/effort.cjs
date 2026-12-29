@@ -1,9 +1,9 @@
-// What going about costs the dodo: one push into a sprint, panting when the wind is gone, and puffing under a full pack.
+// What going about costs the dodo: one push into a sprint, panting when the wind is gone, puffing under a full pack, and hard breath when badly hurt.
 // node tests/effort.cjs [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open } = require('./driver.cjs');
 const out = process.argv[2] || '/tmp'; let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  effort: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 300)}`); if (!ok) bad++; };
-const [IN, OUT, HEAVE, KICK] = [0, 1, 2, 3];
+const [IN, OUT, HEAVE, KICK, DRAW, RASP] = [0, 1, 2, 3, 4, 5];
 (async () => {
   const start = async (name) => {
     const g = await open({ url: `http://localhost:${process.env.PORT || 8099}/dist/index.html?still&brief&seed=5#try-${name}` }), { page, step } = g; await step(30);
@@ -28,5 +28,9 @@ const [IN, OUT, HEAVE, KICK] = [0, 1, 2, 3];
     const g = await start('heavy'); await g.walk(180); await g.shot(`${out}/effort_heavy.jpg`); let h = await g.heard(); check(count(h, HEAVE) > 1 && count(h, OUT, KICK) === 0, 'it puffs under a full pack', h);
     await g.stop(240); await g.heard(); await g.step(120); h = await g.heard(); check(h.length === 0, 'and not while it stands', h); check(!g.errors.length, 'no errors with the pack', g.errors); await g.browser.close();
   };
-  await Promise.all([light(), heavy()]); process.exit(bad ? 1 : 0);
+  const hurt = async () => {
+    const g = await start('low-health'); await g.step(500); const h = await g.heard(); check(count(h, DRAW) > 1 && count(h, RASP) > 1 && count(h, IN, OUT, HEAVE, KICK) === 0, 'badly hurt, it breathes hard even when it stands, and that is not panting', h);
+    await g.walk(40); await g.shot(`${out}/effort_hurt.jpg`); await g.stop(1); check(!g.errors.length, 'no errors when hurt', g.errors); await g.browser.close();
+  };
+  await Promise.all([light(), heavy(), hurt()]); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

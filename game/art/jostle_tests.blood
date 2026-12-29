@@ -1,0 +1,88 @@
+/// One of a crowd takes a shove.
+namespace art
+
+const DT: f32 = 0.016
+
+/// A dodo out on the coast, and temps standing at the given places.
+priv fn row(at: [(f32, f32)]) -> (sim.Sim, Scene) {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    s.mobs.clear()
+    for q in at { s.add_mob(sim.TEMP, s.me.x + q.0, s.me.z + q.1, 0.0, 0.0, 1.0, 0) }
+    for m in mut s.mobs { m.mood = .Combat }
+    (move s, Scene.new())
+}
+
+priv fn look(mut c: Scene, s: sim.Sim, i: u64) -> Jolt { c.jostling(DT); c.jostle(s, i, s.mobs[i].x, 0.0, s.mobs[i].z, DT) }
+
+priv fn nudge(mut s: sim.Sim, i: u64, far: f32) { let q = s.mobs[i].crushed(); q.rx = far; q.rz = 0.0; q.due = 0.05; s.mobs[i].crush = .Some(q) }
+priv fn arrive(mut s: sim.Sim, i: u64) { let q = s.mobs[i].crushed(); q.due = 0.0; s.mobs[i].crush = .Some(q) }
+
+test "a shove tips it over the way it went, throws something up, and it stands again" {
+    let (s, c) = row([(2.0, 0.0)])
+    assert look(mut c, s, 0).lean == 0.0
+    nudge(mut s, 0, 0.6)
+    let _ = look(mut c, s, 0)
+    assert c.bits.len() == 0
+    arrive(mut s, 0)
+    let _ = look(mut c, s, 0)
+    assert c.bits.len() > 0
+    let most: f32 = 0.0
+    let last: f32 = 0.0
+    let was: f32 = 0.0
+    for _i in 0..110u32 { let j = look(mut c, s, 0); most = sim.maxf(most, j.lean); assert (j.lean - was).abs() < 0.12; was = j.lean; last = j.lean; assert (j.a - sim.PI * 0.5).abs() < 0.01 }
+    assert most > 0.12 && last == 0.0
+}
+
+test "a harder shove throws up more, and what is far off is left alone" {
+    let much: Vec<u64> = []
+    for far in [0.15f32, 0.7] { let (s, c) = row([(2.0, 0.0)]); nudge(mut s, 0, far); let _ = look(mut c, s, 0); arrive(mut s, 0); let _ = look(mut c, s, 0); much.push(c.bits.len()) }
+    assert much[0] > 0 && much[1] > much[0]
+    let (s, c) = row([(20.0, 0.0)])
+    nudge(mut s, 0, 0.7)
+    let _ = look(mut c, s, 0)
+    arrive(mut s, 0)
+    assert look(mut c, s, 0).lean == 0.0 && c.bits.len() == 0 && c.jostles.len() == 0
+}
+
+test "nothing hides that it is about to strike" {
+    let (s, c) = row([(2.0, 0.0)])
+    nudge(mut s, 0, 0.7)
+    let _ = look(mut c, s, 0)
+    arrive(mut s, 0)
+    s.mobs[0].mood = .Windup
+    for _i in 0..80u32 { let j = look(mut c, s, 0); assert j.turn == 0.0 && j.nod == 0.0 && j.up == 0.0 && j.lean.abs() < 0.13 }
+    assert softness(.Windup, false) < softness(.Combat, false) && softness(.Combat, false) < softness(.Search, false)
+}
+
+test "a whole crowd shoved at once throws up no more than a few would, and squeaks once" {
+    let (s, c) = row([(2.0, 0.0), (2.0, 1.0), (2.0, 2.0), (2.0, -1.0), (3.0, 0.0), (3.0, 1.0), (3.0, 2.0), (3.0, -1.0), (4.0, 0.0), (4.0, 1.0)])
+    let n = s.mobs.len()
+    for i in 0..n { nudge(mut s, i, 0.7) }
+    c.jostling(DT)
+    for i in 0..n { let _ = c.jostle(s, i, s.mobs[i].x, 0.0, s.mobs[i].z, DT) }
+    for i in 0..n { arrive(mut s, i) }
+    c.jostling(DT)
+    for i in 0..n { let _ = c.jostle(s, i, s.mobs[i].x, 0.0, s.mobs[i].z, DT) }
+    assert c.bits.len() > 0 && c.bits.len() < 60
+    assert c.squeaks.len() <= 1
+}
+
+test "squeezed hard, one of them comes out at the top now and then, and lands" {
+    let (s, c) = row([(2.0, 0.0), (2.0, 1.0)])
+    c.crowd = 20
+    c.pop_for = 0.0
+    for i in 0..2u64 { let q = s.mobs[i].crushed(); q.k = 0.9; s.mobs[i].crush = .Some(q) }
+    let high: f32 = 0.0
+    let flat: f32 = 0.0
+    let both = false
+    for _i in 0..90u32 {
+        c.jostling(DT)
+        let a = c.jostle(s, 0, s.mobs[0].x, 0.0, s.mobs[0].z, DT)
+        let b = c.jostle(s, 1, s.mobs[1].x, 0.0, s.mobs[1].z, DT)
+        if a.up > 0.01 && b.up > 0.01 { both = true }
+        high = sim.maxf(high, a.up)
+        flat = sim.maxf(flat, a.flat)
+    }
+    assert high > 0.7 && flat > 0.2 && !both
+}

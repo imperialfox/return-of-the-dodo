@@ -47,6 +47,8 @@ pub struct Sway {
     /// How wet it is, and how much the worse for wear, 0 to 1.
     pub wet: f32, pub sore: f32
     pub mien: Mien
+    /// What it is showing its friends: see emote.blood.
+    pub act: Act
     pub fresh: bool
 }
 
@@ -70,7 +72,7 @@ pub fn Glance.watch(mut g: Glance, it: sim.Item, busy: bool, dt: f32) {
 /// How far it is looking, 0 to 1: down quickly, and up again a little slower.
 pub fn Glance.now(g: Glance) -> f32 { let k = g.t / PEEKING; sim.smooth(0.0, 0.25, k) * (1.0 - sim.smooth(0.6, 1.0, k)) }
 
-pub const STILL: Sway = Sway { glance: Glance { gun: 0, load: 0, t: PEEKING }, duck: 0.0, vx: 0.0, vz: 0.0, face: (0.0, 0.0), head: (0.0, 0.0), tip: (0.0, 0.0), list: (0.0, 0.0), nod: (0.0, 0.0), wag: (0.0, 0.0), crest: (0.0, 0.0), go: 0.0, run: 0.0, creep: 0.0, load: 0.0, wade: 0.0, ruffle: 0.0, roll: 0, whirl: 0.0, turn: 0, hold: 0.0, air: 0.0, tend: 0.0, tend_t: 0.0, shed: false, idle: 0.0, habit: NO_HABIT, brace: LOOSE, fell: (9.0, 0.0), effort: RESTED, stung: 0.0, peer: (0.0, 0.0), wet: 0.0, sore: 0.0, mien: EASY, fresh: true }
+pub const STILL: Sway = Sway { glance: Glance { gun: 0, load: 0, t: PEEKING }, duck: 0.0, vx: 0.0, vz: 0.0, face: (0.0, 0.0), head: (0.0, 0.0), tip: (0.0, 0.0), list: (0.0, 0.0), nod: (0.0, 0.0), wag: (0.0, 0.0), crest: (0.0, 0.0), go: 0.0, run: 0.0, creep: 0.0, load: 0.0, wade: 0.0, ruffle: 0.0, roll: 0, whirl: 0.0, turn: 0, hold: 0.0, air: 0.0, tend: 0.0, tend_t: 0.0, shed: false, idle: 0.0, habit: NO_HABIT, brace: LOOSE, fell: (9.0, 0.0), effort: RESTED, stung: 0.0, peer: (0.0, 0.0), wet: 0.0, sore: 0.0, mien: EASY, act: NO_ACT, fresh: true }
 
 /// A damped spring from `q` towards `goal`. Steps are kept short, so a slow machine gets the same swing and never a wild one.
 pub fn spring(q: (f32, f32), goal: f32, stiff: f32, damp: f32, dt: f32) -> (f32, f32) {
