@@ -66,7 +66,7 @@ Standing still, the dodo will twirl or hop if you ask it to. It does nothing for
 - **Touch**: tap with the thumb you walk with.
 
 ## Waving and other emotes
-<!-- also: emote emotes wave hello hi greet point thumbs up faint honk flap fly proud puff bow dance wheel gesture taunt sign friend bump squawk -->
+<!-- also: emote emotes wave hello hi greet point thumbs up faint honk flap fly proud puff bow dance wheel gesture dead pretend taunt sign friend bump squawk -->
 
 A quick press waves. Hold it for a wheel with the rest: thumbs up, point, big honk, fly, play dead, proud, bow and dance. Standing still only, and the first step ends it.
 

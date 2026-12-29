@@ -53,7 +53,7 @@ Boars in armour. One snorts, winds up, and charges in a straight line. Dodge to 
 If the charge hits you, about two times in five it stuns you too: you cannot walk or dodge for just under half a second, though you can still aim and shoot. After that you cannot be stunned again for six seconds. A dodge avoids all of it.
 
 ## The Factor
-<!-- also: factor boss chief big rat final hard shotgun red wedge cone purse wages overtime coin drawer tins -->
+<!-- also: factor boss chief big rat final hard shotgun red wedge cone purse wages overtime coin drawer tins smoke it out chases me when i hide in a room -->
 
 Runs the island from the office at [Belle Misère Mill](places.md), always with two clerks. He has 1290 health and armour, and he is slow. It is a long fight: bring a second gun and more rounds than you think, because a pistol alone may run dry. How the fight goes:
 
@@ -80,7 +80,7 @@ A very large boar in a top hat, who walks the yard outside the pay office on abo
 He leaves the paymaster's key, 180 rupees or more, two ducats, a Company plate and rum. After your first launch he also has the Pendulum of [your ship](nest.md), and he is there every time until you have it. With friends, there is one for each dodo who needs it.
 
 ## The Cartographer
-<!-- also: boss cartographer general flags rockets rocket shells shelling bombs falling from the sky semaphore signal highlands third map maker -->
+<!-- also: boss cartographer general flags rockets rocket shells shelling bombs falling from the sky semaphore signal highlands third map maker ring follow follows following creeps after me -->
 
 A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlands](highlands.md) on about two trips in three. He has 1020 health and real armour, and small wounds do not spoil his aim. As soon as he sees you he raises two flags, waves for a second, and the station sends four rockets. Below half health it sends three at a time, but hardly pauses between them. When a third of his health is gone, and again at two thirds, he calls for more without waving, so watch the ground. The red rings show where they come down. The first lands where you were heading, two seconds after his flags come down. About one ring in three creeps after you, slower than you can creep yourself, and settles half a second before the end. A rocket on top of you takes half your health.
 

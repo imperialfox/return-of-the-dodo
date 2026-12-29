@@ -25,11 +25,11 @@ A shot can send the birds up out of a tree near it. Nobody hears them, so they c
 Two retired within 2.5 seconds of each other belong to one streak, and a count such as "x4" shows under you. It pays nothing. "Damage numbers" under [Easier to see](settings.md) hides it.
 
 ## Cover
-<!-- also: hide wall sandbag protect crouch -->
+<!-- also: hide wall sandbag protect crouch bullets go through -->
 
 Stand right behind something low, such as sandbags, a fence or a crate, and no shot from the other side of it reaches you. You can still shoot out over it. A step or two back it no longer helps, and from the side or from behind it never does. Walls stop everything.
 
-Wood does not last for ever: see [Breaking wood](fighting.md). Sandbags, stone and walls do.
+Wood does not last for ever: see [Breaking wood](#breaking-wood). Sandbags, stone and walls do.
 
 The same goes for the staff: one tucked behind sandbags has to be shot from the side.
 
@@ -111,9 +111,9 @@ Friends cannot trip on yours, unless PvP is on. Then anyone may, and yours are h
 You start with 100 health, and a better nest raises it. When it runs low the edges of the picture turn red and beat, and the colours fade. A hard hit can leave you bleeding for up to 14 seconds, with a faint red at the very borders of the picture until it stops ([Easier to see](settings.md) has a switch for it). Health does not come back by itself on a trip unless you have [eaten](items.md), so press Mend: it picks a bandage or a poultice, whichever suits. You are slow while mending, and firing or being hit hard stops it. Going home heals you completely.
 
 ## Wind
-<!-- also: stamina breath energy tired run sprint cant run stopped running exhausted -->
+<!-- also: stamina breath energy tired run sprint cant run stopped running exhausted pant panting out of breath -->
 
-The blue bar is your wind. Running and dodging use it, and it comes back in a few seconds when you stop. Run until it is empty and you have to walk until a fifth of the bar is back, so stop a little before. A rum tonic fills it at once, and [tea or a coconut](items.md) makes it last.
+The blue bar is your wind. Running and dodging use it, and it comes back in a few seconds when you stop. Run until it is empty and you have to walk until a fifth of the bar is back, so stop a little before. When it runs low the dodo pants and hangs its head. That is only for show: nobody hears it, and it stops a few seconds after the wind is back. A rum tonic fills it at once, and [tea or a coconut](items.md) makes it last.
 
 ## Tough enemies
 <!-- also: armour penetrate pierce bullets do nothing -->

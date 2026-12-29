@@ -23,7 +23,7 @@ The ground has opinions about your feet, and shares them.
 - Sand is a quarter quieter than earth or grass.
 
 ## What they see
-<!-- also: vision sight spot detect notice meter eye cane grass dusk dark night -->
+<!-- also: vision sight spot detect notice meter eye cane grass dusk dark night fan fans cone cones lines when i crouch zoom out camera further -->
 
 They see what is in front of them. Creeping makes you harder to spot, and running makes you easier. Dusk and bad weather help you too.
 
