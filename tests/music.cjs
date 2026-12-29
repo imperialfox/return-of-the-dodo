@@ -107,8 +107,8 @@ const parts = [0, 1, 2].map(wav);
   await g.hit(710); h = await g.sounds(1); check(h.n === 1 && h.on === 1 && !h.sega, 'switching back gives the recording', h);
   await g.hit(1); await g.hit(901); check(await g.asked() === 1, 'the Nest has the theme too');
   await g.warp(-0.6, 3.4, 0); await g.step(20); await g.key('f', 6); await g.hit(410);
-  await g.shot(`${out}/music_help.jpg`); await g.hit(801); await g.shot(`${out}/music_credits.jpg`);
-  check(await g.page.evaluate(() => dodo.state[0]) === 15, 'How to play leads to the credits'); await g.hit(802); await g.hit(800);
+  await g.step(5); await g.key('Escape'); await g.hit(602); await g.shot(`${out}/music_help.jpg`); await g.hit(801); await g.shot(`${out}/music_credits.jpg`);
+  check(await g.page.evaluate(() => dodo.state[0]) === 15, 'How to play leads to the credits'); await g.hit(802); await g.hit(800); await g.hit(600);
   await g.warp(-20, 20, 5); check(await g.asked() === 2, 'a quiet island has the symphony', await g.asked());
   h = await g.sounds(2); check(h.n === 2 && h.on === 1, 'and it is playing', h);
   await g.warp(-20, 20, 790); check(await g.asked() === 4, 'the cyclone has Swan Lake', await g.asked());
@@ -138,7 +138,7 @@ const parts = [0, 1, 2].map(wav);
     const all = await g.controls(), small = all.filter((q) => Math.min(q.w, q.h) < 38), off = all.filter((q) => q.x < -1 || q.y < -1 || q.x + q.w > w + 1 || q.y + q.h > h2 + 1);
     check(all.some((q) => q.id === 710) && all.some((q) => q.id === 707) && (w < 874 || !small.length) && !off.length, `every setting fits a ${w} by ${h2} phone`, { small, off });
     await g.hit(710); check((await g.set()).tunes === 1, 'a thumb can switch it'); await g.hit(1);
-    await g.hit(901); await g.warp(-0.6, 3.4, 0); await g.step(20); await g.hit(2064); await g.hit(410); await g.shot(`${out}/music_help_${w}.jpg`); await g.hit(801); await g.shot(`${out}/music_credits_${w}.jpg`); await g.hit(802);
+    await g.hit(901); await g.warp(-0.6, 3.4, 0); await g.step(20); await g.hit(2064); await g.hit(410); await g.step(5); await g.hit(2512); await g.hit(602); await g.shot(`${out}/music_help_${w}.jpg`); await g.hit(801); await g.shot(`${out}/music_credits_${w}.jpg`); await g.hit(802);
     check(!g.errors.length, 'no page errors', g.errors); await c.close();
   }
 
