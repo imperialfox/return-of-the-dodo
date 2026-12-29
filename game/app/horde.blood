@@ -268,6 +268,8 @@ priv fn App.held_up(mut a: App) {
 priv fn App.lead(mut a: App, at: sim.P2, ink: u32, say: str, what: str, share: f32) {
     let (x, y, _w) = a.place(at.x, 1.9, at.z)
     let (px, py, off) = a.rim(x, y)
+    let wide = sim.maxf(a.ui.width(BODY, 13.0, what), if off { 84.0 } else { 42.0 })
+    py = a.below_messages(px - wide * 0.5, wide, if off { 42.0 } else { 22.0 }, py)
     if off {
         let l = sim.maxf(((x - px) * (x - px) + (y - py) * (y - py)).sqrt(), 1.0)
         a.ui.dart(px + (x - px) / l * 29.0, py + (y - py) / l * 29.0, 10.0, sim.PI - ((x - px) / l).atan2((y - py) / l), ink, 1.0)
@@ -301,7 +303,9 @@ pub fn App.for_sale(mut a: App) {
     let (wx, wz) = if door { (a.sim.world.doors[i].x, a.sim.world.doors[i].z) } else { (a.sim.world.stations[i].x, a.sim.world.stations[i].z) }
     let (x, py, _w) = a.place(wx, 2.3, wz)
     let y = sim.maxf(py - 20.0, a.ui.t + 84.0)
-    if !ask.can { a.ui.note(x, y, ask.say); return }
+    // Under the stamp, never through it.
+    if a.sim.horde[0].stamp >= 0.4 { y = a.ui.h * (if a.ui.small { 0.41 } else { 0.36 }) + (if a.ui.small { 72.0 } else { 150.0 }) * 0.62 + 26.0 }
+    if !ask.can { let w = a.ui.width(BODY, 16.0, ask.say) + 24.0; a.ui.note(x, a.below_messages(x - w * 0.5, w, 16.0, y), ask.say); return }
     let say = if ask.price == 0 { ask.say.clone() } else if a.sim.pro.cash < ask.price { "${ask.say}, ${ask.price} rupees. You have ${a.sim.pro.cash}" } else { "${ask.say}, ${ask.price} rupees" }
     a.offer(x, y, say)
 }

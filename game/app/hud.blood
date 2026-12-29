@@ -224,6 +224,32 @@ pub fn App.key_cap(mut a: App, x: f32, cy: f32, s: str) -> f32 {
     w
 }
 
+/// Keys on their caps with a word or two after each, and words of their own where a pair has no key. Without `show` it only measures.
+pub fn App.key_row(mut a: App, x0: f32, cy: f32, size: f32, list: Vec<(str, str)>, show: bool) -> f32 {
+    let x = x0
+    for (key, say) in list {
+        if key.len() > 0 { x += (if show { a.key_cap(x, cy, key) } else { sim.maxf(a.ui.width(HEAD, 14.0, key) + 14.0, 24.0) }) + 6.0 }
+        if show { a.ui.text(BODY, size, x, cy, say, CREAM, 1.0, .Left) }
+        x += a.ui.width(BODY, size, say) + 16.0
+    }
+    x - x0 - 16.0
+}
+
+/// Where something `w` wide and `tall` to either side of `y0` has to go so that no message lies on it: below them, but never down over the dodo.
+pub fn App.below_messages(a: App, l: f32, w: f32, tall: f32, y0: f32) -> f32 {
+    if a.shouting() { return y0 }
+    let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
+    let (top, most) = a.messages()
+    let n = if a.toasts.len() < most { a.toasts.len() } else { most }
+    let y = y0
+    for i in a.toasts.len() - n..a.toasts.len() {
+        let half = a.ui.width(BODY, size, a.toasts[i].text) * 0.5 + 21.0
+        let foot = top + (i + 1 + n - a.toasts.len()).to_f32() * (size + 20.0) + tall - 2.0
+        if y0 < foot && y0 + tall > top - size && l < a.ui.w * 0.5 + half && l + w > a.ui.w * 0.5 - half { y = sim.maxf(y, sim.minf(foot, a.ui.h * 0.42)) }
+    }
+    y
+}
+
 /// A floating offer to do something, with the right key on it.
 pub fn App.offer(mut a: App, x: f32, y0: f32, s: str) {
     let k = a.hint(T_ACT)
@@ -231,16 +257,10 @@ pub fn App.offer(mut a: App, x: f32, y0: f32, s: str) {
     let kw = if touch { 0.0 } else { sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0) + 8.0 }
     let w = a.ui.width(BODY, 17.0, s) + kw + 24.0
     let l = sim.clampf(x - w * 0.5, a.ui.l + 8.0, a.ui.w - w - 8.0)
-    // Below the messages, not under them, but never down over the dodo.
     let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
     let (top, most) = a.messages()
     let n = if a.toasts.len() < most { a.toasts.len() } else { most }
-    let y = y0
-    for i in a.toasts.len() - n..a.toasts.len() {
-        let half = a.ui.width(BODY, size, a.toasts[i].text) * 0.5 + 21.0
-        let foot = top + (i + 1 + n - a.toasts.len()).to_f32() * (size + 20.0) + 16.0
-        if y0 < foot && l < a.ui.w * 0.5 + half && l + w > a.ui.w * 0.5 - half { y = sim.maxf(y, sim.minf(foot, a.ui.h * 0.42)) }
-    }
+    let y = a.below_messages(l, w, 18.0, y0)
     y = a.clear_of_card(l + w * 0.5, w * 0.5, y)
     // With no room left below them, it goes beside them.
     for i in a.toasts.len() - n..a.toasts.len() {
@@ -339,7 +359,11 @@ priv fn App.hud(mut a: App) {
     if a.sim.is_horde() { a.eggs_up(); a.parts_up(); a.cry(); a.hatched(); a.stamp_up() }
     if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { let _ = a.tracker(a.ui.l + 18.0, a.ui.t + 13.0, 6) }
     let idle = !raid && a.sim.focus == .None && !a.learning()
-    if idle && a.sim.pro.raids == 0 { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, "The way out is the wooden hatch in the floor. The other animals will sell, make and ask for things.", CREAM, 0.9, .Mid) }
+    if idle && a.sim.pro.raids == 0 {
+        let say = "The way out is the wooden hatch in the floor. The other animals will sell, make and ask for things."
+        // Beside the walking thumb, not over it.
+        let mid = if a.ui.dev == .Touch { sim.maxf(w * 0.5, a.ui.l + 180.0 + a.ui.width(BODY, 18.0, say) * 0.5) } else { w * 0.5 }
+        a.ui.label(BODY, 18.0, mid, h - a.ui.b - 34.0, say, CREAM, 0.9, .Mid) }
     else if idle && a.sim.pro.errands[0].done && !a.sim.pro.made(sim.R_HULL) && !a.sim.pro.made(sim.R_GEARS) { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, SHIP_HINT, CREAM, 0.9, .Mid) }
     if a.watching() { a.watch_strip() } else if a.ui.dev == .Touch { a.touch_draw(); a.rope_ring() }
 }

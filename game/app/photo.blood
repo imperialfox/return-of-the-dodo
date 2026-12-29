@@ -249,14 +249,14 @@ pub fn App.photo_panel(mut a: App) {
     y += rh
     if a.ui.button(AGAIN, rect(x, y + 1.0, half, rh - 5.0), "Start over", INK2, true) { a.reframe(); a.photo.light = 0; a.photo.lit = 0; a.scene.studio.look = 0 }
     if a.ui.button(HIDE, rect(x + half + 8.0, y + 1.0, half, rh - 5.0), "Hide this", INK2, true) { a.photo.hidden = true }
-    let says = if a.ui.dev == .Touch { "Drag to go round, two fingers to move and zoom" } else if a.ui.dev == .Pad { "${a.button_for(7)} takes it. Sticks move and turn, ${a.button_for(4)} and ${a.button_for(5)} zoom, ${a.button_for(3)} hides this" } else { "Space takes it. Drag to go round, right button or W A S D to move, wheel to zoom, H hides this" }
+    let says: Vec<(str, str)> = if a.ui.dev == .Touch { [("", "Drag to go round, two fingers to move and zoom")] } else if a.ui.dev == .Pad { [(a.button_for(7), "Take it"), ("", "Sticks move and turn"), (a.button_for(4), ""), (a.button_for(5), "Zoom"), (a.button_for(3), "Hide this")] } else { [("Space", "Take it"), ("", "Drag to go round"), ("W A S D", "or right button to move"), ("", "Wheel to zoom"), ("H", "Hide this")] }
     let size: f32 = if small { 14.0 } else { 17.0 }
-    let long = a.ui.width(BODY, size, says) + 30.0
+    let long = a.key_row(0.0, 0.0, size, says, false) + 24.0
     // Along the top, clear of what a border says at the foot.
     let mid = a.ui.l + (b.x - a.ui.l) * 0.5
     let top = a.ui.t + (if small { 23.0 } else { 38.0 })
-    a.ui.frame(rect(mid - long * 0.5, top - 15.0, long, 30.0), INK, 0.72, 10.0, CREAM, 0.16, 1.2)
-    a.ui.text(BODY, size, mid, top, says, CREAM, 1.0, .Mid)
+    a.ui.frame(rect(mid - long * 0.5, top - 17.0, long, 34.0), INK, 0.72, 10.0, CREAM, 0.16, 1.2)
+    let _ = a.key_row(mid - long * 0.5 + 12.0, top, size, says, true)
 }
 
 /// What the picture is of.

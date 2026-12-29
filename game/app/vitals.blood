@@ -108,7 +108,9 @@ pub fn App.feather(mut a: App, x: f32, y: f32, long: f32, tall: f32, lean: f32, 
 /// Health as a figure, beating when there is little of it. `x` is its right end.
 priv fn App.figure(mut a: App, x: f32, y: f32, size: f32, low: bool) {
     let beat = if low { 1.0 + 0.10 * (a.ui.time * 8.0).sin() } else { 1.0 }
-    a.ui.label(HEAD, size * beat, x, y, "${(a.sim.me.hp + 0.99).to_u32()}", if low { WARN } else { CREAM }, 1.0, .Right)
+    let n = "${(a.sim.me.hp + 0.99).to_u32()}"
+    // Unhurtable in the test room, it has five figures.
+    a.ui.label(HEAD, a.ui.snug(HEAD, size, n, x - a.ui.l - 5.0) * beat, x, y, n, if low { WARN } else { CREAM }, 1.0, .Right)
 }
 
 /// Wind, and one word about the stomach, only when there is something to say.
