@@ -6,17 +6,17 @@
 namespace app
 
 /// What is being asked for. The number is written down with the settings, so these keep their order.
-pub const R_HATCH: u32 = 1
-pub const R_CRATE: u32 = 2
-pub const R_CLERK: u32 = 3
-pub const R_BODY: u32 = 4
-pub const R_MEND: u32 = 5
-pub const R_MAP: u32 = 6
-pub const R_OUT: u32 = 7
-pub const R_CLAIM: u32 = 8
-pub const R_SELL: u32 = 9
-pub const R_WEAR: u32 = 10
-pub const R_LAST: u32 = 11
+pub const ROPE_HATCH: u32 = 1
+pub const ROPE_CRATE: u32 = 2
+pub const ROPE_CLERK: u32 = 3
+pub const ROPE_BODY: u32 = 4
+pub const ROPE_MEND: u32 = 5
+pub const ROPE_MAP: u32 = 6
+pub const ROPE_OUT: u32 = 7
+pub const ROPE_CLAIM: u32 = 8
+pub const ROPE_SELL: u32 = 9
+pub const ROPE_WEAR: u32 = 10
+pub const ROPE_LAST: u32 = 11
 
 pub struct Ropes {
     /// 0 when nobody is being taught.
@@ -52,13 +52,13 @@ pub fn App.recall_ropes(mut a: App) {
     if a.ropes.again { return }
     let n = a.set.hints >> 8 & 0xFF
     a.ropes = no_ropes()
-    a.ropes.step = if n > R_LAST { 0 } else { n }
+    a.ropes.step = if n > ROPE_LAST { 0 } else { n }
 }
 
 pub fn App.learn(mut a: App) {
     // Whoever is shown round does not need the list of keys as well.
     if !a.ropes.again { a.set.hints |= 1 }
-    a.rope(R_HATCH)
+    a.rope(ROPE_HATCH)
 }
 
 pub fn App.stop_learning(mut a: App) { if a.ropes.again { a.leave_lab() } else { a.rope(0) } }
@@ -92,7 +92,7 @@ pub fn App.end_again(mut a: App) {
 }
 
 /// Up the hatch, if this is the trip it teaches. False when it is a trip like any other.
-pub fn App.first_up(mut a: App) -> bool { a.learning() && a.ropes.step == R_HATCH && a.sim.deploy_first(a.next_seed) }
+pub fn App.first_up(mut a: App) -> bool { a.learning() && a.ropes.step == ROPE_HATCH && a.sim.deploy_first(a.next_seed) }
 
 priv fn App.station_at(a: App, kind: u32) -> (f32, f32) {
     for q in a.sim.world.stations { if q.kind == kind { return (q.x, q.z) } }
@@ -103,8 +103,8 @@ priv fn App.station_at(a: App, kind: u32) -> (f32, f32) {
 priv fn App.rope_cache(a: App) -> i64 {
     for i in 0..a.sim.caches.len() {
         let c = a.sim.caches[i]
-        if a.ropes.step == R_CRATE && sim.dist(c.x, c.z, sim.FIRST_CRATE.0, sim.FIRST_CRATE.1) < 0.5 { return i.to_i64() }
-        if a.ropes.step == R_BODY && c.kind == 5 && a.sim.mobs.len() > 0 && sim.dist(c.x, c.z, a.sim.mobs[0].x, a.sim.mobs[0].z) < 3.0 { return i.to_i64() }
+        if a.ropes.step == ROPE_CRATE && sim.dist(c.x, c.z, sim.FIRST_CRATE.0, sim.FIRST_CRATE.1) < 0.5 { return i.to_i64() }
+        if a.ropes.step == ROPE_BODY && c.kind == 5 && a.sim.mobs.len() > 0 && sim.dist(c.x, c.z, a.sim.mobs[0].x, a.sim.mobs[0].z) < 3.0 { return i.to_i64() }
     }
     -1
 }
@@ -112,15 +112,15 @@ priv fn App.rope_cache(a: App) -> i64 {
 /// Where to go, if anywhere: the place, and how high over it the marker hangs.
 priv fn App.rope_goal(a: App) -> (bool, f32, f32, f32) {
     let s = a.ropes.step
-    if s == R_CRATE || s == R_BODY {
+    if s == ROPE_CRATE || s == ROPE_BODY {
         let i = a.rope_cache()
         if i < 0 { return (false, 0.0, 0.0, 0.0) }
         let c = a.sim.caches[i.to_u64()]
         return (true, c.x, c.z, 1.3)
     }
-    if s == R_CLERK && a.sim.mobs.len() > 0 { return (true, a.sim.mobs[0].x, a.sim.mobs[0].z, 2.7) }
-    if s == R_OUT { let e = a.sim.world.exits[sim.FIRST_EXIT]; return (true, e.x, e.z, 1.6) }
-    let kind: u32 = if s == R_HATCH { 4 } else if s == R_CLAIM { 3 } else if s == R_SELL { 1 } else if s == R_WEAR { 0 } else { return (false, 0.0, 0.0, 0.0) }
+    if s == ROPE_CLERK && a.sim.mobs.len() > 0 { return (true, a.sim.mobs[0].x, a.sim.mobs[0].z, 2.7) }
+    if s == ROPE_OUT { let e = a.sim.world.exits[sim.FIRST_EXIT]; return (true, e.x, e.z, 1.6) }
+    let kind: u32 = if s == ROPE_HATCH { 4 } else if s == ROPE_CLAIM { 3 } else if s == ROPE_SELL { 1 } else if s == ROPE_WEAR { 0 } else { return (false, 0.0, 0.0, 0.0) }
     let (x, z) = a.station_at(kind)
     (true, x, z, 2.1)
 }
@@ -140,32 +140,32 @@ pub fn App.teach(mut a: App, dt: f32) {
     if a.sim.phase != .Base && !raid { return }
     // The game may have moved on without the lesson: a lost trip, another save, another kind of trip.
     if !raid {
-        if a.sim.pro.raids > 1 || s == R_HATCH && a.sim.pro.raids > 0 { a.stop_learning(); return }
-        if s > R_HATCH && a.sim.pro.raids == 0 { a.rope(R_HATCH); return }
-        if s > R_HATCH && s < R_CLAIM { a.rope(R_CLAIM); return }
-    } else if s == R_HATCH || s >= R_CLAIM || !a.sim.is_first() { a.stop_learning(); return }
+        if a.sim.pro.raids > 1 || s == ROPE_HATCH && a.sim.pro.raids > 0 { a.stop_learning(); return }
+        if s > ROPE_HATCH && a.sim.pro.raids == 0 { a.rope(ROPE_HATCH); return }
+        if s > ROPE_HATCH && s < ROPE_CLAIM { a.rope(ROPE_CLAIM); return }
+    } else if s == ROPE_HATCH || s >= ROPE_CLAIM || !a.sim.is_first() { a.stop_learning(); return }
     let play = a.screen == .Play
     if !a.paused() { a.ropes.t += dt }
-    if s == R_CRATE || s == R_BODY {
+    if s == ROPE_CRATE || s == ROPE_BODY {
         let i = a.rope_cache()
         if i >= 0 && a.sim.open.to_i64() == i { a.ropes.seen = true }
         if play && a.ropes.seen && a.sim.open < 0 || i < 0 && a.ropes.t > 1.0 || a.rope_far() > 45.0 { a.rope(s + 1) }
-    } else if s == R_CLERK {
-        if a.sim.mobs.len() == 0 || a.sim.mobs[0].mood == .Dead { a.rope(R_BODY) } else if a.rope_far() > 45.0 { a.rope(R_MEND) }
-    } else if s == R_MEND {
-        if !a.sore() || a.ropes.t > 60.0 { a.rope(R_MAP) }
-    } else if s == R_MAP {
+    } else if s == ROPE_CLERK {
+        if a.sim.mobs.len() == 0 || a.sim.mobs[0].mood == .Dead { a.rope(ROPE_BODY) } else if a.rope_far() > 45.0 { a.rope(ROPE_MEND) }
+    } else if s == ROPE_MEND {
+        if !a.sore() || a.ropes.t > 60.0 { a.rope(ROPE_MAP) }
+    } else if s == ROPE_MAP {
         if a.screen == .Map { a.ropes.seen = true }
-        if play && a.ropes.seen || a.ropes.t > 60.0 { a.rope(R_OUT) }
-    } else if s == R_CLAIM {
-        if a.sim.pro.errands[0].done && play { a.rope(R_SELL) }
-    } else if s == R_SELL {
+        if play && a.ropes.seen || a.ropes.t > 60.0 { a.rope(ROPE_OUT) }
+    } else if s == ROPE_CLAIM {
+        if a.sim.pro.errands[0].done && play { a.rope(ROPE_SELL) }
+    } else if s == ROPE_SELL {
         if a.screen == .Trade { a.ropes.seen = true }
-        if play && a.ropes.seen { a.rope(R_WEAR) }
-    } else if s == R_WEAR {
+        if play && a.ropes.seen { a.rope(ROPE_WEAR) }
+    } else if s == ROPE_WEAR {
         if a.screen == .Bag { a.ropes.seen = true }
-        if play && (a.ropes.seen || a.sim.pro.worn[2].id != 0 && a.sim.pro.worn[4].id != 0) { a.rope(R_LAST) }
-    } else if s == R_LAST && play && a.ropes.t > 14.0 { a.stop_learning() }
+        if play && (a.ropes.seen || a.sim.pro.worn[2].id != 0 && a.sim.pro.worn[4].id != 0) { a.rope(ROPE_LAST) }
+    } else if s == ROPE_LAST && play && a.ropes.t > 14.0 { a.stop_learning() }
 }
 
 /// A line on the card: the control it needs, named only where there is a key or a button to name, and what it is for.
@@ -210,7 +210,7 @@ pub fn App.clear_of_card(a: App, x: f32, half: f32, y: f32) -> f32 {
 
 /// What is asked for now, over the world and under the clock. Not while something else is being said there.
 pub fn App.rope_card(mut a: App, top: f32) {
-    if !a.learning() || a.ways > 0.0 || a.sim.phase == .Raid && a.sim.exit >= 0 && a.ropes.step == R_OUT && a.sim.exit_ready(a.sim.exit) { a.ropes.tall = 0.0; return }
+    if !a.learning() || a.ways > 0.0 || a.sim.phase == .Raid && a.sim.exit >= 0 && a.ropes.step == ROPE_OUT && a.sim.exit_ready(a.sim.exit) { a.ropes.tall = 0.0; return }
     let small = a.ui.small
     let (title, cues) = a.rope_says()
     let size: f32 = if small { 15.0 } else { 18.0 }
@@ -245,9 +245,9 @@ pub fn App.rope_card(mut a: App, top: f32) {
 
 /// A gold marker over the thing itself, or at the rim of the picture on the side where it is.
 pub fn App.rope_mark(mut a: App) {
-    if !a.learning() || a.ropes.step == R_OUT { return }
+    if !a.learning() || a.ropes.step == ROPE_OUT { return }
     let (on, wx, wz, up) = a.rope_goal()
-    if !on || a.ropes.step != R_CLERK && a.rope_near() { return }
+    if !on || a.ropes.step != ROPE_CLERK && a.rope_near() { return }
     let (x, y, _w) = a.place(wx, a.sim.world.y(wx, wz) + up, wz)
     let (px, py, off) = a.rim(x, y)
     if off {
@@ -259,7 +259,7 @@ pub fn App.rope_mark(mut a: App) {
         let (dx, dy) = ((x - qx) / l, (y - qy) / l)
         a.ui.dart(qx + dx * 21.0, qy + dy * 21.0, 11.0, sim.PI - dx.atan2(dy), GOLD, 1.0)
         a.ui.fill(rect(qx - 15.0, qy - 15.0, 30.0, 30.0), GOLD, 1.0, 15.0)
-        a.ui.sym(19.0, qx, qy, if a.ropes.step == R_CLERK { S_BEAK } else { S_HAND }, INK, 1.0)
+        a.ui.sym(19.0, qx, qy, if a.ropes.step == ROPE_CLERK { S_BEAK } else { S_HAND }, INK, 1.0)
         return
     }
     let bob = if a.set.calm == 1 { 0.0 } else { (a.ui.time * 4.0).sin() * 4.0 }
@@ -271,8 +271,8 @@ pub fn App.rope_mark(mut a: App) {
 pub fn App.rope_ring(mut a: App) {
     if !a.learning() || a.ui.dev != .Touch { return }
     let s = a.ropes.step
-    let near = if s == R_CLERK { a.rope_far() < 2.4 } else { a.rope_near() }
-    let want = if s == R_CLERK { if a.sim.mobs.len() > 0 && a.sim.mobs[0].mood == .Combat { T_DODGE } else if near { T_PECK } else if !a.sim.me.sneak && a.rope_far() < 14.0 { T_SNEAK } else { 0u32 } } else if s == R_MEND { T_HEAL } else if s == R_MAP { T_MAP } else if s == R_OUT { if a.sim.burden() > 0.5 { T_BAG } else { 0 } } else if s == R_LAST { T_WIKI } else if near { T_ACT } else { 0 }
+    let near = if s == ROPE_CLERK { a.rope_far() < 2.4 } else { a.rope_near() }
+    let want = if s == ROPE_CLERK { if a.sim.mobs.len() > 0 && a.sim.mobs[0].mood == .Combat { T_DODGE } else if near { T_PECK } else if !a.sim.me.sneak && a.rope_far() < 14.0 { T_SNEAK } else { 0u32 } } else if s == ROPE_MEND { T_HEAL } else if s == ROPE_MAP { T_MAP } else if s == ROPE_OUT { if a.sim.burden() > 0.5 { T_BAG } else { 0 } } else if s == ROPE_LAST { T_WIKI } else if near { T_ACT } else { 0 }
     if want == 0 { return }
     let beat = if a.set.calm == 1 { 0.5 } else { 0.5 + 0.5 * (a.ui.time * 5.0).sin() }
     for b in a.layout() { if b.bit == want { a.ui.arc(b.x, b.y, b.r + 5.0 + beat * 4.0, 3.0, 0.0, 1.0, GOLD, 1.0 - beat * 0.4) } }

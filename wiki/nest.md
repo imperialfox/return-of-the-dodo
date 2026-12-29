@@ -230,7 +230,7 @@ Officially you are extinct, so a list is kept of what you have done that an exti
 | Travelling light | Leave by the Culvert or the Goat track. |
 | Excess baggage | Come home with nearly all you can carry. |
 | Just browsing | Bring home eight finds and retire nobody. |
-| Harsh but fair | Come home with the Company on Harsh. |
+| Harsh but fair | Come home with the Company on Harsh, nothing made easier. |
 | Finders, keepers | Take your things back from where you fell. |
 | Tea break | Have a drink and a meal at the same time. |
 | Breaking and entering | Open a locked room. |

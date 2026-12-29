@@ -15,8 +15,8 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('game'), probe = $('safe');
 const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
-const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29; // the screens with a text box
-const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
+const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29, TEXT = new Set([2, 3, 13, WIKI, WRONG, SHELF, LINE]); // the screens that have a text box, now and then or always
+const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, 13: ['Name: rifle, bandage, scope', 'Find an item'], [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
@@ -49,7 +49,7 @@ class Host {
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
     this.reach();
-    this.last = performance.now(); this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
+    this.last = performance.now(); this.due = 0; this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
   }
@@ -135,7 +135,15 @@ class Host {
     if (asks & 2048) await this.shelf.obey(JSON.parse(this.take(9)));
     if (asks & 4096) navigator.clipboard?.writeText(this.post.link()).catch(() => {});
     if (asks & 65536) this.store.put('night', this.take(12)).catch(() => {});
+    if (asks & 131072) this.snap();
+    if (asks & 262144) navigator.clipboard?.writeText(this.take(13)).catch(() => {}); // a room's code
     if (asks & 32) this.afresh();
+  }
+
+  /** Keep the picture just drawn. Drawn again here, because the canvas forgets it as soon as the browser has shown it. */
+  snap() {
+    this.draw(innerWidth, innerHeight, this.state[4]);
+    this.canvas.toBlob((b) => { if (b) download(b, 'dodo', 'png').catch(() => {}); }, 'image/png');
   }
 
   // ── the loop ──
@@ -144,7 +152,9 @@ class Host {
     if (this.g.broken) { this.broke(new Error(this.g.why || 'The game stopped.')); return; }
     requestAnimationFrame((t) => this.loop(t));
     // Saver never draws more than 60 a second, to keep a phone with a faster screen cool.
-    if (this.state?.[4] === 3 && now - this.last < SIXTY * 0.8) return;
+    // It keeps a time the next picture is due, so that a screen of 75 or 90 a second still gets its 60 and not every other one.
+    // A picture that is on time sets the clock by it, or a screen that is a hair off 60 or 120 would skip a beat now and then.
+    if (this.state?.[4] === 3) { if (now < this.due - 2) return; this.due = (Math.abs(now - this.due) < 1 ? now : Math.max(this.due, now - SIXTY)) + SIXTY; }
     const gap = now - this.last, dt = Math.min(gap / 1000, 0.1);
     this.last = now;
     if (document.hidden || this.lost) return;
@@ -181,15 +191,15 @@ class Host {
     f.view.set(this.input.f); k.view.set(this.input.w);
     const detail = this.level(this.state?.[4])[0]; if (detail !== this.detail) { this.detail = detail; g.guard(() => g.x.dodo_detail(g.h, detail)); }
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 14).data; this.state = Array.from(st.subarray(0, 14));
+    const st = g.words('state', 2, 16).data; this.state = Array.from(st.subarray(0, 16)); this.r.wire = st[15] === 1;
     this.r.map = this.r.maps[st[9]] || this.r.maps[0];
     if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
     if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }
     this.tell(() => this.tape.frame());
-    if (st[0] === WIKI || st[0] === WRONG || st[0] === SHELF || st[0] === LINE || this.asking) this.lend(dev);
+    if (TEXT.has(st[0]) || this.asking) this.lend(dev);
     if (!hidden) {
-      this.input.buzz(buzz, this.state[13], dev === 1);
+      dev === 1 ? this.input.shake(this.state[13], this.state[14]) : this.input.buzz(buzz);
       document.body.dataset.device = dev;
       this.draw(w, h, quality);
       const n = g.floats('snd', 7, 256).n, m = g.floats('air', 8, 32).n;

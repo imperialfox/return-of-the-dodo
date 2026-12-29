@@ -45,26 +45,15 @@ pub fn App.handle(mut a: App) {
         let n = if here { a.sim.going_in(it) } else { a.sim.going_from(a.sim.seats[i].pro.pack, it) }
         let at = a.sim.spot(i)
         for k in knacks(sim.gun_no(it.id), n, was, now) {
-            let (gain, pan) = a.ear(at.x, at.z)
-            a.cue(WORK, gain, pan, sim.gun_no(it.id).to_f32(), knack_no(k))
-            if i == a.sim.home && a.kick == 0 && (k == .In || k == .Round) { a.kick = tap_of(a.set.rumble) }
+            let h = a.listen(at.x, at.z, 15.0)
+            a.cue_at(WORK, h, sim.gun_no(it.id).to_f32(), knack_no(k))
+            if i == a.sim.home { a.handled(k) }
         }
     }
 }
 
 /// What web/audio.js knows this sound as.
 priv const WORK: f32 = 55.0
-
-/// How loud something quiet at (x, z) is, and from which side.
-priv fn App.ear(a: App, x: f32, z: f32) -> (f32, f32) {
-    let (dx, dz) = (x - a.sim.me.x, z - a.sim.me.z)
-    let d = (dx * dx + dz * dz).sqrt() / a.sim.carry(x, z, a.sim.me.x, a.sim.me.z)
-    let gain = sim.sat(1.0 - d / 15.0)
-    gain *= gain
-    if d > 1.0 && !a.sim.world.sees(a.sim.me.x, a.sim.me.z, x, z) { gain *= 0.55 }
-    let (across, _down) = art.screen_way(a.scene.turn, dx, dz)
-    (gain, sim.clampf(across / 14.0, -0.85, 0.85))
-}
 
 test "a magazine comes out, goes in, and is seen to" {
     assert knacks(1, 9, 0.0, 1.0).len() == 4
@@ -93,7 +82,7 @@ test "a reload is heard to its end, and one given up falls silent" {
     while a.sim.me.reload > 0.0 {
         a.sounds.clear()
         a.handle()
-        heard += (a.sounds.len() / 5).to_u32()
+        heard += (a.sounds.len() / CUE).to_u32()
         a.sim.me.reload -= 0.05
     }
     assert heard == 4
@@ -119,7 +108,7 @@ test "one shell in the pockets is heard going in once, though the gun has room f
     while a.sim.me.reload > 0.0 {
         a.sounds.clear()
         a.handle()
-        heard += (a.sounds.len() / 5).to_u32()
+        heard += (a.sounds.len() / CUE).to_u32()
         a.sim.me.reload -= 0.05
     }
     // The gun opening, and the one shell.

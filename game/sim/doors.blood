@@ -35,6 +35,16 @@ pub fn Sim.open_door(mut s: Sim, i: u64) {
     s.world.swing(i)
 }
 
+/// Shut one again. Only the test room does.
+pub fn Sim.shut_door(mut s: Sim, i: u64) {
+    if !s.is_open(i) { return }
+    s.doors &= ~(1u32 << i.to_u32())
+    let d = s.world.doors[i]
+    s.world.solids[d.solid].x = d.x
+    s.world.solids[d.solid].z = d.z
+    s.world.walk_anew(d.x, d.z)
+}
+
 /// Nobody is ever shut in: a room holding this point stands open.
 pub fn Sim.let_out(mut s: Sim, x: f32, z: f32) {
     for i in 0..s.world.doors.len() { if s.world.doors[i].room.has(x, z) { s.open_door(i) } }

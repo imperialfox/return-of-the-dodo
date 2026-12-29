@@ -7,7 +7,10 @@ pub const SHELF_TALL: f32 = 620.0
 /// What one trip came to.
 @derive(std.Json)
 pub struct Tale {
-    pub map: u32, pub seed: str, pub place: str, pub level: u32, pub sky: u32, pub trip: u32,
+    pub map: u32, pub seed: str, pub place: str, pub level: u32,
+    /// Changes on top of the level. Missing in trips from before there were any.
+    pub tweaks: Option<u32>,
+    pub sky: u32, pub trip: u32,
     pub won: bool, pub cause: str, pub x: f32, pub z: f32, pub time: f32,
     pub kills: u32, pub found: u32,
     /// What came home, or what was left lying there, in rupees at the trader's price.
@@ -94,7 +97,7 @@ pub fn App.tale(a: App) -> str {
     let used: Vec<Used> = []
     if a.shelf.seed == a.sim.seed { for u in a.shelf.used { used.push(Used { gun: u.gun.clone(), shots: u.shots, kills: u.kills }) } }
     std.json.encode(Tale {
-        map: a.sim.world.map, seed: if a.sim.is_horde() || a.ropes.again { "" } else { "${a.sim.seed}" }, place: where_of(a.sim), level: a.sim.pro.level, sky: a.sim.sky(), trip: a.sim.pro.raids,
+        map: a.sim.world.map, seed: if a.sim.is_horde() || a.ropes.again { "" } else { "${a.sim.seed}" }, place: where_of(a.sim), level: a.sim.pro.level, tweaks: .Some(a.sim.tweaks()), sky: a.sim.sky(), trip: a.sim.pro.raids,
         won, cause: a.sim.tally.cause.clone(), x: a.sim.me.x, z: a.sim.me.z, time: a.sim.tally.time, kills: a.sim.tally.kills, found: a.sim.tally.found, worth, guns: move used,
     })
 }

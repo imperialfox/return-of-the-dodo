@@ -21,7 +21,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Tells before danger | Meter, "!", laser, snort and wind-up | Tested in part | Boar and clerk in sim tests |
 | Alerts spread, tracking is not perfect | Calls to neighbours, last known place only | Tested | Sim tests |
 | Senses: sight, sound, cover | Cone, noise by action and surface, cane hides | Tested | Sim tests |
-| Limited sight, sound as second channel | Darkened world, noise rings, panned sound | Built | Rings and dark reviewed; sound unheard |
+| Limited sight, sound as second channel | Darkened world, noise rings, sound placed round the head, walls that muffle, a tread for each kind, murmurs, three echoes | Tested | `tests/ears.cjs` measures each ear, `hear_tests.blood`; rings and dark reviewed; not yet judged by ear |
 | Learnable recoil on the reticle | Kick, drift and settle per gun | Tested | Sim test |
 | Guns with distinct jobs | Five, three calibres | Built | Pistol only in browser |
 | Ammunition grades and armour | Hard rounds, classes, wear | Tested | Sim test |
@@ -42,7 +42,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Useful friction, not busywork | Search takes time; take all, store all, sort | Tested | Browser |
 | Status always readable | Health, wind, load, clock, rounds, bleeding; health also in the heading of pockets and map, which do not stop the raid | Tested | Browser screens, `design.cjs` pictures |
 | Safe place feels different | Lamplit Nest with its own music, which grows from a scrape in the earth to an island hut as it is improved | Built (`tests/home.cjs`) | Music unheard; level 2 only adds to the hut until there is a grander stage |
-| Difficulty as a contract | Three levels, chosen each trip | Built | Untuned |
+| Difficulty as a contract | Three levels, chosen each trip, and four tweaks on top | Built | Untuned |
 | Strong silhouettes, clear ground | See ART_DIRECTION.md | Built | Screens reviewed |
 | A hero who reads at once whatever it wears | The dodo's plumage, eyes, scarf, springs and gun, rules 11 to 14 | Built | Seen at play distance in five sets of gear, still, walking, running, turning, aiming, firing, dead and in all four rolls, and four in one raid |
 | Responsive controls and feedback | Fixed step, held presses, shake, hit marks | Tested in part | Feel needs people |

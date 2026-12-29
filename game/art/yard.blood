@@ -68,6 +68,12 @@ pub fn Pen.flume(mut p: Pen) {
     p.m = k
 }
 
+/// Two metres of the test room's own wall, cut off at the same height.
+pub fn Pen.own_wall(mut p: Pen) {
+    let b = sim.Building { x0: -1.0, z0: 0.0, x1: 1.0, z1: 8.0, h: 3.0, style: 4, spans: [] }
+    p.span(b, sim.Span { x0: -1.0, z0: 0.0, x1: 1.0, z1: 0.0, kind: 0 }, 0.0, 0.0, CUT, 7)
+}
+
 /// How far from another player's trap it can be made out. A friend's always can.
 priv const KEEN: f32 = 5.0
 
@@ -89,6 +95,14 @@ pub fn Scene.yard(mut c: Scene, s: sim.Sim, dt: f32) {
             at = at.go((t * 71.0).sin() * 0.025 * hot, 0.0, (t * 63.0).cos() * 0.025 * hot).size(1.0 + hot * 0.07)
         }
         c.draw(M_KEG, at, k, true)
+    }
+    // What the player has built in the test room. Crates are drawn with whatever else holds things.
+    for q in s.puts {
+        if q.kind() < sim.P_WALL || !c.visible(q.x, q.z, 2.0) { continue }
+        let turn: f32 = if q.turned() { sim.PI * 0.5 } else { 0.0 }
+        let k = PLAIN
+        k.seed = sim.hash2((q.x * 10.0).to_i32(), (q.z * 10.0).to_i32(), 3)
+        c.draw(if q.kind() == sim.P_WALL { M_OWN_WALL } else { stand_in(.Sandbag, k.seed) }, M.at(q.x, s.world.y(q.x, q.z), q.z).yaw(turn), k, true)
     }
     for q in s.traps {
         if !c.visible(q.x, q.z, 2.0) || !made_out(s, q) { continue }

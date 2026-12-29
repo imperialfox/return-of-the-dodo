@@ -43,13 +43,14 @@ pub fn Sim.rained(s: Sim) -> f32 {
 
 /// 0 clear to 1 thick. In the highlands a cloud drifts through every few minutes, whatever the day.
 pub fn Sim.mist(s: Sim) -> f32 {
+    if s.bent(C_FOG) && s.world.outdoors() { return 1.0 }
     let day = if s.sky() == MIST { s.day() } else { 0.0 }
     if s.phase == .Base || s.world.map != HIGH { return day }
     maxf(day, smooth(0.25, 0.95, (s.t * TAU / 190.0 - 0.9).sin()) * 0.6 * s.day())
 }
 
 /// 0 still to 1 blowing hard, always from west to east like the drifting leaves.
-pub fn Sim.gale(s: Sim) -> f32 { if s.sky() == WINDY { s.day() } else { 0.0 } }
+pub fn Sim.gale(s: Sim) -> f32 { if s.bent(C_GALE) && s.world.outdoors() { 1.0 } else if s.sky() == WINDY { s.day() } else { 0.0 } }
 
 /// How far a sound at one spot carries towards another, as a share of its reach on a still day.
 /// Rain drowns it everywhere. Wind takes it east and keeps it from the west.

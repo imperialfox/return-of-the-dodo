@@ -1,0 +1,117 @@
+/// Tweaks on top of the difficulty: what they change, what they leave alone, and who decides in company.
+namespace sim
+
+priv fn near(a: f32, b: f32) -> bool { (a - b).abs() < 0.01 }
+
+/// A profile number asking for `pct` of one thing.
+priv fn asking(k: u32, pct: u32) -> u32 {
+    let all: u32 = 0
+    while tweak_pct(all, k) != pct { all = turn_tweak(all, k, 1) }
+    all
+}
+
+test "each tweak goes round its steps, both ways, and leaves the others alone" {
+    for k in 0..TWEAKS {
+        let all = asking((k + 1) % TWEAKS, 150)
+        let was = all
+        for _i in 0..5u32 { all = turn_tweak(all, k, 1); assert sound_tweaks(all) && tweak_pct(all, (k + 1) % TWEAKS) == 150 }
+        assert all == was && turn_tweak(turn_tweak(all, k, 4), k, 1) == all
+        assert tweak_pct(turn_tweak(0, k, 1), k) == 125 && tweak_pct(turn_tweak(0, k, 4), k) == 75
+    }
+    assert !sound_tweaks(5) && !sound_tweaks(1u32 << (TWEAKS * 3))
+    assert !eased(0) && !eased(asking(TW_AIM, 150)) && eased(asking(TW_HURT, 75))
+}
+
+test "health and hits follow their own tweak, on top of the level" {
+    for level in 0..3u32 {
+        let a = Sim.new(3)
+        a.pro.level = level
+        a.deploy(3)
+        let b = Sim.new(3)
+        b.pro.level = level
+        b.pro.tweaks = asking(TW_TOUGH, 150) | asking(TW_HURT, 50)
+        b.deploy(3)
+        assert a.mobs.len() == b.mobs.len()
+        for i in 0..a.mobs.len() { assert near(b.mobs[i].hp, a.mobs[i].hp * 1.5) }
+        // The same luck, so the same place is hit.
+        b.rng = a.rng
+        let (ha, hb) = (a.me.hp, b.me.hp)
+        a.harm(10.0, "A test", 0.0, 1.0, false)
+        b.harm(10.0, "A test", 0.0, 1.0, false)
+        assert ha > a.me.hp && near(hb - b.me.hp, (ha - a.me.hp) * 0.5)
+        // Weather and blood loss are nobody's aim.
+        let was = b.me.hp
+        b.harm(3.0, "The cyclone", 0.0, 0.0, true)
+        assert near(was - b.me.hp, 3.0)
+    }
+}
+
+test "eyes and aim follow theirs" {
+    let seen: Vec<f32> = []
+    let wide: Vec<f32> = []
+    for pct in [50u32, 100, 150] {
+        let s = Sim.new(3)
+        s.pro.tweaks = asking(TW_EYES, pct) | asking(TW_AIM, pct)
+        s.deploy(3)
+        s.mobs.clear()
+        s.add_mob(CLERK, s.me.x, s.me.z - 5.0, s.me.x, s.me.z - 5.0, 3.0, 0)
+        s.mobs[0].sees = true
+        s.mobs[0].think = 1.0
+        s.mobs[0].notice = 0.0
+        s.perceive(0, 0.05)
+        seen.push(s.mobs[0].notice)
+        s.mobs[0].yaw = yaw_of(0.0, 1.0)
+        let off: f32 = 0.0
+        for _i in 0..200u32 { s.shots.clear(); s.mob_fire(0); off += s.shots[0].dx.abs() }
+        wide.push(off)
+    }
+    assert seen[0] < seen[1] && seen[1] < seen[2]
+    assert wide[0] > wide[1] * 1.6 && wide[1] > wide[2] * 1.3
+}
+
+test "in company the first dodo's tweaks count for all, in every copy" {
+    let a = new_profile()
+    a.tweaks = asking(TW_TOUGH, 50)
+    let b = new_profile()
+    b.tweaks = asking(TW_HURT, 150) | asking(TW_TOUGH, 150)
+    let s = Sim.new(1)
+    s.deploy_crew(7, [a.clone(), b.clone()], 0, true)
+    let q = Sim.new(2)
+    q.deploy_crew(7, [a.clone(), b], 1, true)
+    assert s.tweaks() == a.tweaks && q.tweaks() == a.tweaks && s.mobs.len() == q.mobs.len()
+    for i in 0..s.mobs.len() { assert s.mobs[i].hp == q.mobs[i].hp }
+    // Two dodos hurt each other alike, whoever chose what.
+    q.sit(0)
+    assert q.tweak(TW_HURT) == 1.0
+    q.sit(1)
+    assert q.tweak(TW_HURT) == 1.0
+    q.go_home()
+    assert tweak_pct(q.tweaks(), TW_HURT) == 150
+}
+
+test "Harsh made easier proves nothing, Harsh made harder does" {
+    for (pct, want) in [(75u32, false), (100, true), (125, true)] {
+        let s = Sim.new(3)
+        s.pro.level = 2
+        s.pro.tweaks = asking(TW_HURT, pct)
+        s.deploy(3)
+        s.escape()
+        assert s.pro.proven(P_HARSH) == want
+    }
+}
+
+test "tweaks are kept with the dodo, and impossible ones refused" {
+    let s = Sim.new(3)
+    s.pro.tweaks = asking(TW_AIM, 75)
+    let q = Sim.new(1)
+    q.load_text(s.save_text())?
+    assert q.pro.tweaks == s.pro.tweaks
+    s.pro.tweaks = 7
+    assert !s.pro.sound()
+    assert before_tweaks("{\"escapes\":0,\"clothes\":3}") == "{\"escapes\":0,\"tweaks\":0,\"clothes\":3}"
+    assert before_tweaks("{\"tweaks\":9,\"clothes\":3}") == "{\"tweaks\":9,\"clothes\":3}"
+}
+
+test "horde mode has none" {
+    assert Sim.night_shift(5, 0, 2).tweaks() == 0
+}
