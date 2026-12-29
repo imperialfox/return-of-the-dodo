@@ -64,7 +64,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   const alone = async (n) => { for (let i = 0; i < n; i++) { await night(0, 4000, 0, 2); await g.step(120); } };
   await stand(9.4, -12.1); check(await says('Engine: 3 parts to find'), 'the engine wants its parts'); await shot('bare');
   await night(0, 4000, 2, 9); await stand(6, -9); check(!(await says('/3')), 'nothing points to parts that are not close');
-  for (const [n, spots] of [[-19, -2.6, -14.8, 9.4, -8.4, 1], [1.6, 3.6, 12.2, 11.6, 18, 5.6], [0.4, -4.4, 18.6, -4, 11.4, -5.6]].entries()) {
+  for (const [n, spots] of [[-17, -0.6, -14.8, 9.4, -8.4, 1], [4.6, 4.2, 8.6, 11.6, 18, 5.6], [3.2, -2.6, 18.6, -4, 13.6, -3.2]].entries()) {
     let seen = false;
     for (let i = 0; i < 6; i += 2) { await stand(spots[i] + (i ? 2 : 2.2), spots[i + 1] + 0.8); if (!seen && await says(n + '/3')) { seen = true; await shot('gear' + n); } await stand(spots[i], spots[i + 1]); }
     check(seen, `a sign shows over engine part ${n + 1} from close by`);
