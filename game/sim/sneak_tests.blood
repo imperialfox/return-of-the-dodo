@@ -108,7 +108,7 @@ test "a search leaves alone what is far from where the dodo was last seen" {
     let h = by_hide(mut s, IN_BARREL)
     s.add_mob(CLERK, s.me.x, s.me.z, s.me.x, s.me.z, 0.5, 0)
     s.get_in(s.focus_i)
-    s.mobs[0].lx = h.x + LIDS + 1.0
+    s.mobs[0].lx = h.x + HUNCH + 1.0
     s.mobs[0].lz = h.z
     assert !s.peers_in(0)
     s.mobs[0].lx = h.x + 1.0
@@ -160,7 +160,7 @@ test "a blown out lantern leaves the dark behind and brings somebody to light it
     let lit = s.dark(q.x + 1.0, q.z)
     s.find_focus()
     assert s.focus == .Lantern
-    assert watcher(mut s, CLERK, 7.0)
+    assert watcher(mut s, CLERK, MATCHES - 1.0)
     s.tick(pressing())
     assert s.lamp_out(0)
     assert s.dark(q.x + 1.0, q.z) > lit + 0.8
@@ -170,6 +170,32 @@ test "a blown out lantern leaves the dark behind and brings somebody to light it
     s.me.z = 40.0
     let_pass(mut s, 900)
     assert !s.lamp_out(0) && s.mobs[0].mood == .Idle
+}
+
+test "from further off a light that goes out is worth a look and no more" {
+    let s = by_oneself(0)
+    s.hour = 2
+    let q = s.world.lamps[0]
+    s.me.x = q.x + 0.9
+    s.me.z = q.z
+    assert watcher(mut s, CLERK, MATCHES + 2.0)
+    s.me.x = 40.0
+    s.me.z = 40.0
+    s.snuff(0, false)
+    assert s.mobs[0].mood == .Wary
+    let_pass(mut s, 900)
+    assert s.lamp_out(0) && s.mobs[0].mood == .Idle
+}
+
+test "a dodo creeping under a lantern stands out until it is put out" {
+    let s = by_oneself(0)
+    s.hour = 2
+    s.me.x = s.world.lamps[0].x + 1.0
+    s.me.z = s.world.lamps[0].z
+    s.me.sneak = true
+    let lit = s.exposure(9.0)
+    s.snuff(0, false)
+    assert s.exposure(9.0) < lit * 0.3
 }
 
 test "a dark lantern is still dark after a save, and an older save has them all lit" {
