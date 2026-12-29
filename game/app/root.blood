@@ -99,44 +99,44 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if a.meet(got) { ok = 1 }
     } else {
         // Settings from before keys could be chosen end without them.
-        let whole = if text.contains("\"keys\":") { text.clone() } else { text.trim().replace("}", ",\"keys\":[],\"buttons\":[]}") }
+        let whole = if text.contains("\"keys\":") { text.clone() } else { ending(text, ",\"keys\":[],\"buttons\":[]}") }
         // And those from before gunfire could be chosen, without that.
-        if !whole.contains("\"guns\":") { whole = whole.trim().replace("}", ",\"guns\":0}") }
+        if !whole.contains("\"guns\":") { whole = ending(whole, ",\"guns\":0}") }
         // And those from before music could be chosen.
-        if !whole.contains("\"tunes\":") { whole = whole.trim().replace("}", ",\"tunes\":0}") }
+        if !whole.contains("\"tunes\":") { whole = ending(whole, ",\"tunes\":0}") }
         // And those from before the sticks could be tuned.
-        if !whole.contains("\"zone\":") { whole = whole.trim().replace("}", ",\"stick\":0.5,\"zone\":0.4}") }
+        if !whole.contains("\"zone\":") { whole = ending(whole, ",\"stick\":0.5,\"zone\":0.4}") }
         // And those from before the live readout.
-        if !whole.contains("\"readout\":") { whole = whole.trim().replace("}", ",\"readout\":0}") }
+        if !whole.contains("\"readout\":") { whole = ending(whole, ",\"readout\":0}") }
         // And those from before the player could zoom.
-        if !whole.contains("\"zoom\":") { whole = whole.trim().replace("}", ",\"zoom\":0.0}") }
+        if !whole.contains("\"zoom\":") { whole = ending(whole, ",\"zoom\":0.0}") }
         // And those from before dodos could hurt each other.
-        if !whole.contains("\"pvp\":") { whole = whole.trim().replace("}", ",\"pvp\":true}") }
+        if !whole.contains("\"pvp\":") { whole = ending(whole, ",\"pvp\":true}") }
         // And those from before anything could be kept.
-        if !whole.contains("\"keep\":") { whole = whole.trim().replace("}", ",\"keep\":[]}") }
+        if !whole.contains("\"keep\":") { whole = ending(whole, ",\"keep\":[]}") }
         // And those from before kits.
-        if !whole.contains("\"kits\":") { whole = whole.trim().replace("}", ",\"kits\":[[],[],[]],\"met\":[]}") }
+        if !whole.contains("\"kits\":") { whole = ending(whole, ",\"kits\":[[],[],[]],\"met\":[]}") }
         // And those from before the same could be bought again.
-        if !whole.contains("\"again\":") { whole = whole.trim().replace("}", ",\"again\":[],\"out\":[]}") }
+        if !whole.contains("\"again\":") { whole = ending(whole, ",\"again\":[],\"out\":[]}") }
         // And those from before the compass.
-        if !whole.contains("\"compass\":") { whole = whole.trim().replace("}", ",\"compass\":1}") }
+        if !whole.contains("\"compass\":") { whole = ending(whole, ",\"compass\":1}") }
         // And those from before anything was easier to see.
-        if !whole.contains("\"eyes\":") { whole = whole.trim().replace("}", ",\"eyes\":0,\"print\":0,\"calm\":0,\"tally\":1}") }
+        if !whole.contains("\"eyes\":") { whole = ending(whole, ",\"eyes\":0,\"print\":0,\"calm\":0,\"tally\":1}") }
         // And those from before the hotbar.
-        if !whole.contains("\"bar\":") { whole = whole.trim().replace("}", ",\"bar\":[]}") }
+        if !whole.contains("\"bar\":") { whole = ending(whole, ",\"bar\":[]}") }
         // And those from before the steady button could find somebody.
-        if !whole.contains("\"fresh\":") { whole = whole.trim().replace("}", ",\"fresh\":[]}") }
-        if !whole.contains("\"seek\":") { whole = whole.trim().replace("}", ",\"seek\":true}") }
+        if !whole.contains("\"fresh\":") { whole = ending(whole, ",\"fresh\":[]}") }
+        if !whole.contains("\"seek\":") { whole = ending(whole, ",\"seek\":true}") }
         // And those from before horde mode.
-        if !whole.contains("\"best\":") { whole = whole.trim().replace("}", ",\"best\":[0,0]}") }
+        if !whole.contains("\"best\":") { whole = ending(whole, ",\"best\":[0,0]}") }
         // And those from before the rumble could be set.
-        if !whole.contains("\"rumble\":") { whole = whole.trim().replace("}", ",\"rumble\":0.8}") }
+        if !whole.contains("\"rumble\":") { whole = ending(whole, ",\"rumble\":0.8}") }
         // And those from before the circle round the dodo could be set.
-        if !whole.contains("\"halo\":") { whole = whole.trim().replace("}", ",\"halo\":${art.HALO}}") }
+        if !whole.contains("\"halo\":") { whole = ending(whole, ",\"halo\":${art.HALO}}") }
         // And those from before the command line.
-        if !whole.contains("\"said\":") { whole = whole.trim().replace("}", ",\"said\":[],\"cmds\":[]}") }
+        if !whole.contains("\"said\":") { whole = ending(whole, ",\"said\":[],\"cmds\":[]}") }
         // And how dark it is out of sight.
-        if !whole.contains("\"shade\":") { whole = whole.trim().replace("}", ",\"shade\":0.5}") }
+        if !whole.contains("\"shade\":") { whole = ending(whole, ",\"shade\":0.5}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
         got.mend()
         a.set = got
@@ -157,6 +157,14 @@ pub fn dodo_say(h: u64, what: u32) -> u32 {
     if what < 15 { let text: str = lines[what.to_u64()].clone(); a.toasts.push(Toast { text: move text, t: 0.0 }) }
     std.hot.box_put<App>(h, move a)
     ok
+}
+
+/// Settings from before something was added, with that at their end. Only the last brace goes: a command somebody typed may hold one too.
+fn ending(old: str, more: str) -> str {
+    let t = old.trim()
+    if t.len() == 0 { return "" }
+    let kept: str = t[0..t.len() - 1]
+    "${kept}${more}"
 }
 
 /// A player as the host introduces them.
