@@ -75,7 +75,7 @@ A gun has three places: muzzle, sight and magazine. Any part fits any gun, one i
 The Factor's gun always has two parts on it. An auditor's sometimes has a monocle, and now and then a Limelight.
 
 ## The Limelight
-<!-- also: laser beam green line pointer sight dark hide find where -->
+<!-- also: laser beam green line pointer sight -->
 
 A rare find: strongboxes and other good boxes, locked rooms, and the rifles of auditors. It halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it.
 
