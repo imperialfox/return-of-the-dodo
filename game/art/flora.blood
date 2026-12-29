@@ -31,7 +31,7 @@ pub fn stand_in(kind: sim.PropKind, v: f32) -> u32 {
 }
 
 /// Two colours mixed, `k` of the second.
-priv fn blend(a: u32, b: u32, k: f32) -> u32 {
+priv fn tint(a: u32, b: u32, k: f32) -> u32 {
     let out: u32 = 0
     for q in 0..3u32 {
         let s = 16 - q * 8
@@ -67,7 +67,7 @@ pub fn Pen.crown(mut p: Pen, bark: u32, dark: u32, light: u32, fork: f32, h: f32
         // Sun on the crown turns it yellow; the skirts keep the blue of the shade.
         let sun: f32 = if ring == 0 { 0.22 } else if ring == 1 { r.range(0.04, 0.20) } else { 0.0 }
         let low: f32 = if ring == 2 { 0.26 } else { 0.0 }
-        p.foliage(s, s * flat, s, leaves, size, blend(dark, 0x0c2a2c, low), blend(blend(light, 0xe6dc5a, sun), dark, low), seed + 40 + i.to_u64())
+        p.foliage(s, s * flat, s, leaves, size, tint(dark, 0x0c2a2c, low), tint(tint(light, 0xe6dc5a, sun), dark, low), seed + 40 + i.to_u64())
     }
     p.m = k
     p.wind = 0.0
@@ -81,14 +81,14 @@ pub fn Pen.frond(mut p: Pen, top: M, len: f32, rise: f32, sag: f32, wide: f32, d
     let wind = p.wind
     p.m = top
     p.wind = wind * 0.7
-    p.paint(blend(light, 0xb9a25a, 0.5), 0.8)
+    p.paint(tint(light, 0xb9a25a, 0.5), 0.8)
     p.limb([(0.0, 0.0, 0.0, 0.035), (0.0, arch(rise, sag, 0.35), len * 0.35, 0.028), (0.0, arch(rise, sag, 0.7), len * 0.7, 0.018), (0.0, arch(rise, sag, 1.0), len, 0.008)], 4)
     for j in 0..n {
         let t = (j.to_f32() + 0.9) / n.to_f32()
         let lean = (rise - 2.0 * sag * t) / len
         for s in [-1.0f32, 1.0] {
             p.m = top.go(0.0, arch(rise, sag, t), len * t).pitch(0.0 - lean.atan()).yaw(s * (1.12 - t * 0.62)).pitch(1.30 + t * 0.22)
-            p.ink(blend(dark, light, 0.25 + 0.65 * t + (if j % 2 == 0 { 0.10 } else { -0.08 }) + (if s > 0.0 { 0.10 } else { 0.0 })))
+            p.ink(tint(dark, light, 0.25 + 0.65 * t + (if j % 2 == 0 { 0.10 } else { -0.08 }) + (if s > 0.0 { 0.10 } else { 0.0 })))
             p.wind = wind * (0.6 + 0.4 * t)
             p.blade(0.13, wide * (1.0 - (t - 0.42).abs() * 1.15), 0.34, 2)
         }
@@ -275,10 +275,10 @@ pub fn Pen.flora(mut p: Pen, id: u32) {
                 p.wind = 0.35
                 p.rough = 0.65
                 p.go(k, 0.16 + a.cos() * w * 0.62, y, a.sin() * w * 0.62)
-                p.foliage(w * 0.52, 0.27, w * 0.52, 74, 0.20, blend(0x1c4c2a, 0x0c2a2c, 0.25 - t.to_f32() * 0.12), blend(0x7fae3e, 0xe6dc5a, t.to_f32() * 0.10), 1500 + (t * 8 + i).to_u64())
+                p.foliage(w * 0.52, 0.27, w * 0.52, 74, 0.20, tint(0x1c4c2a, 0x0c2a2c, 0.25 - t.to_f32() * 0.12), tint(0x7fae3e, 0xe6dc5a, t.to_f32() * 0.10), 1500 + (t * 8 + i).to_u64())
             }
             p.go(k, 0.16, y + 0.08, 0.0)
-            p.foliage(w * 0.6, 0.3, w * 0.6, 84, 0.20, 0x1c4c2a, blend(0x7fae3e, 0xe6dc5a, t.to_f32() * 0.12), 1540 + t.to_u64())
+            p.foliage(w * 0.6, 0.3, w * 0.6, 84, 0.20, 0x1c4c2a, tint(0x7fae3e, 0xe6dc5a, t.to_f32() * 0.12), 1540 + t.to_u64())
         }
         for i in 0..14u32 {
             let a = i.to_f32() * 2.39996
