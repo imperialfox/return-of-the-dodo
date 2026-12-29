@@ -45,7 +45,7 @@ export class Renderer {
     for (const [k, p] of jobs) this.prog[k] = this.finishLink(k, p);
     this.frameBuf = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.frameBuf);
-    gl.bufferData(gl.UNIFORM_BUFFER, 400, gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.UNIFORM_BUFFER, 416, gl.DYNAMIC_DRAW);
     gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.frameBuf);
     this.instBuf = gl.createBuffer();
     // Never empty, so models drawn without instances still have something bound.

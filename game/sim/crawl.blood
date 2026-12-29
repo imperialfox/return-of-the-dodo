@@ -1,0 +1,78 @@
+/// Now and then a temp that is shot down keeps coming, flat on its front. It is slow and has not long to go,
+/// but the ledger still reaches an ankle. Only temps, only in the mill, and seldom.
+namespace sim
+
+/// How often, and how much more often each shift from `HURRY_FROM`.
+const CRAWL_ODDS: f32 = 0.04
+const CRAWL_MORE: f32 = 0.01
+const CRAWL_MOST: f32 = 0.12
+/// Never more than this many at once.
+const CRAWLERS: u32 = 3
+/// Metres a second, where a temp on its feet does two to four and a half.
+const CRAWL_PACE: f32 = 0.6
+/// Seconds to get going, and until it gives up on its own, so that a shift always ends.
+const CRAWL_DAZE: f32 = 0.9
+pub const CRAWL_LIFE: f32 = 25.0
+/// The share of its health it has left for this.
+const CRAWL_HP: f32 = 0.4
+const CRAWL_REACH: f32 = 0.95
+/// The share of a standing blow.
+const CRAWL_HARM: f32 = 0.6
+
+pub fn crawl_odds(round: u32) -> f32 { minf(CRAWL_ODDS + maxf(round.to_f32() - HURRY_FROM.to_f32() + 1.0, 0.0) * CRAWL_MORE, CRAWL_MOST) }
+
+/// Is this one down on the floor, alive or not?
+pub fn Sim.is_down(s: Sim, i: u64) -> bool { s.mobs[i].down is .Some(_) }
+
+/// Asked as it falls: does it go on at a crawl? Nothing is paid and nobody is counted until it is really done for.
+/// A hit worth more than all the health it ever had leaves nobody to crawl, and neither does an egg.
+fn Sim.goes_down(mut s: Sim, i: u64) -> bool {
+    if s.horde.len() == 0 || s.mobs[i].kind != TEMP || s.is_down(i) || s.horde[0].sweep || s.sure() { return false }
+    let full = s.full_hp(TEMP)
+    if s.mobs[i].hp < 0.0 - full { return false }
+    let n: u32 = 0
+    for m in s.mobs { if m.mood != .Dead && m.down is .Some(_) { n += 1 } }
+    if n >= CRAWLERS || !s.rng.chance(crawl_odds(s.horde[0].round)) { return false }
+    s.lay_low(i)
+    true
+}
+
+/// Off its feet, and not finished.
+pub fn Sim.lay_low(mut s: Sim, i: u64) {
+    s.mobs[i].down = .Some(0.0)
+    s.mobs[i].hp = s.full_hp(TEMP) * CRAWL_HP
+    s.mobs[i].speed = 0.0
+    s.mobs[i].hop = 0.0
+    s.mobs[i].aim = 0.0
+    s.turn_mood(i, .Combat)
+    s.horde[0].idle = 0.0
+}
+
+/// Everything it does while it is down.
+fn Sim.crawl(mut s: Sim, i: u64, dt: f32) {
+    let .Some(was) = s.mobs[i].down else { return }
+    let since = was + dt
+    s.mobs[i].down = .Some(since)
+    if since > CRAWL_LIFE { s.fell(i, 0.0, 1.0); return }
+    s.goad(i)
+    let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+    let near = s.world.touches(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+    if s.mobs[i].mood == .Windup {
+        s.halt(i, dt)
+        if s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.6; return }
+        if s.mobs[i].t < breed(TEMP).raise { return }
+        s.turn_mood(i, .Combat)
+        s.mobs[i].cool = 1.3
+        s.emit(.Swing, s.mobs[i].x, s.mobs[i].z, 0.0, 0.0)
+        if d < CRAWL_REACH + 0.3 && near && s.me.dodge <= DODGE - DODGE_SAFE { s.harm(breed(TEMP).harm * CRAWL_HARM, "A temp who would not lie down", s.me.x - s.mobs[i].x, s.me.z - s.mobs[i].z, false) }
+        return
+    }
+    if since < CRAWL_DAZE { s.halt(i, dt); return }
+    if d < CRAWL_REACH {
+        s.halt(i, dt)
+        s.face(i, s.me.x, s.me.z, 2.5, dt)
+        if s.mobs[i].cool <= 0.0 && s.mobs[i].flinch <= 0.0 && near { s.turn_mood(i, .Windup) }
+        return
+    }
+    s.chase(i, CRAWL_PACE, dt)
+}

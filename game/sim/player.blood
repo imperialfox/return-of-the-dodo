@@ -64,6 +64,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     if s.me.dodge < 0.0 { pace *= 1.0 - s.me.dodge / BURST * BURST_GAIN }
     if armed { pace *= mix(1.0, fitted(gun).handling * 0.62, s.me.ads) }
     if s.tea(TEA_PACE) { pace *= 1.14 }
+    pace *= s.bounce()
     if s.me.reload > 0.0 { pace *= 0.82 }
     if busy { pace *= 0.45 }
     if s.world.surface(s.me.x, s.me.z) == 5 { pace *= 0.72 }
@@ -251,7 +252,10 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let over = luck.chance(0.4)
     for _p in 0..g.pellets.to_u64() {
         let a = s.me.yaw + (luck.f() + luck.f() - 1.0) * sp
-        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over, through: g.bodies - 1, met: 0 })
+        let one = Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over, through: g.bodies - 1, met: 0 }
+        // Two for the price of one, side by side.
+        if s.doubled() { s.shots.push(Shot { x: mx + a.cos() * 0.11, z: mz - a.sin() * 0.11, ..one }); one.x -= a.cos() * 0.11; one.z += a.sin() * 0.11 }
+        s.shots.push(one)
     }
     let ease_k = if s.me.ads > 0.5 { 0.75 } else { 1.0 }
     s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (luck.f() - 0.5) * g.drift * 0.25
@@ -419,7 +423,8 @@ pub fn Sim.mend_tick(mut s: Sim, want: Intent, dt: f32) {
         }
         return
     }
-    if want.heal { s.use_med(0) }
+    // There is nothing to mend with in the mill, so there the same button spends the bar.
+    if want.heal { if s.is_horde() { s.go_double() } else { s.use_med(0) } }
 }
 
 /// Use a given med or food, or with 0 the one that suits: bandage a bleed, poultice a real wound, and unhurt, a bite or a drink.
@@ -450,6 +455,20 @@ pub fn soak(armour: u32, pen: u32) -> f32 {
     1.0 - clampf(armour.to_f32() * 0.05 + maxf(gap + 1.0, 0.0) * 0.17, 0.0, 0.72)
 }
 
+/// Was this roll begun only just now?
+pub fn Player.fresh(m: Player) -> bool { m.dodge > DODGE - DODGE_PERFECT }
+
+/// Where a dodo that has only just begun to roll would still be standing if it had not.
+pub fn Player.stood(m: Player) -> P2 { let t = DODGE - m.dodge; p2(m.x - m.vx * t, m.z - m.vz * t) }
+
+/// A blow from this spot, of this reach, is landing now. If it would have found the dodo but for a roll begun at the last moment, say so.
+/// It may be said more than once a roll; whoever listens takes the first.
+pub fn Sim.slip(mut s: Sim, x: f32, z: f32, reach: f32, dx: f32, dz: f32) {
+    if !s.me.fresh() || s.foil >= 0 { return }
+    let at = s.me.stood()
+    if dist(at.x, at.z, x, z) < reach && s.world.sees(x, z, at.x, at.z) { s.emit(.Slip, s.me.x, s.me.z, 0.0, yaw_of(dx, dz)) }
+}
+
 /// Hurt the player. `raw` damage skips armour and dodging: weather and blood loss.
 pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
     // Somebody else is standing where the dodo would be.
@@ -458,7 +477,11 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
     if s.phase != .Raid || s.down > 0.0 { return }
     let d = dmg
     if !raw {
-        if s.me.dodge > DODGE - DODGE_SAFE { return }
+        if s.me.dodge > DODGE - DODGE_SAFE {
+            // Standing in fire has no direction, and no moment to be right about.
+            if s.me.fresh() && (dx != 0.0 || dz != 0.0) { s.emit(.Slip, s.me.x, s.me.z, 0.0, yaw_of(dx, dz)) }
+            return
+        }
         let head = s.rng.chance(0.2)
         let slot: u64 = if head { 3 } else { 2 }
         if s.pro.worn[slot].id != 0 {

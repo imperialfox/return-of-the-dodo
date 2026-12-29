@@ -5,6 +5,16 @@ namespace art
 /// A gun in two pieces: what stays in the wing, and what a reload takes off, opens or slides. Six of each, by gun number.
 pub const M_STILL: u32 = 221
 pub const M_MOVES: u32 = 227
+/// The same guns made lighter, without screws or engraving: six whole, six of what stays, six of what moves. Staff carry these, and so does the dodo on the plainest pictures.
+pub const M_PLAIN_GUN: u32 = 680
+
+/// The model of the dodo's gun `no`: `piece` as in `Pen.gun_piece`.
+fn Scene.gun_look(c: Scene, no: u32, piece: u32) -> u32 {
+    if c.detail < 2 { M_PLAIN_GUN + piece * 6 + no - 1 }
+    else if piece == 0 { gun_model(no) }
+    else if piece == 1 { M_STILL + no - 1 }
+    else { M_MOVES + no - 1 }
+}
 
 /// Shotgun, rifle and revolver take their rounds one by one.
 pub fn singly(gun: u32) -> bool { gun == 3 || gun == 5 || gun == 6 }
@@ -97,6 +107,8 @@ pub fn M.opened(g: M, gun: u32, open: f32) -> M {
     if gun == 3 { g.go(0.0, 0.02, 0.10).pitch(open * 0.62).go(0.0, -0.02, -0.10) }
     else if gun == 5 { g.go(0.0, 0.06, 0.0 - open * 0.14).roll(open * 0.7).go(0.0, -0.06, 0.0) }
     else if gun == 6 { g.go(open * 0.085, open * -0.015, 0.0).roll(open * -0.4) }
+    // Out along a grip that leans back.
+    else if gun == 1 { g.go(0.0, 0.0 - open, open * -0.36) }
     else { g.go(0.0, 0.0 - open, 0.0) }
 }
 
@@ -150,4 +162,19 @@ test "a wing points where it is told and keeps its shape" {
     let t = r.go(0.0, 0.0 - WING, 0.0)
     assert far / WING > 1.85 || (t.x - 0.05).abs() + (t.y - 0.75).abs() + (t.z - 0.45).abs() < 0.01
     assert (r.ax * r.bx + r.ay * r.by + r.az * r.bz).abs() < 0.001 && (r.cx * r.cx + r.cy * r.cy + r.cz * r.cz - 1.0).abs() < 0.01
+}
+
+test "every gun comes apart in two, its light build is much lighter, and its barrel ends where the flash is drawn" {
+    for no in 1..=6u32 {
+        let whole = model(gun_model(no))
+        let (still, moves) = (model(M_STILL + no - 1), model(M_MOVES + no - 1))
+        assert still.i.len() > 0 && moves.i.len() > 0
+        assert model(M_PLAIN_GUN + no - 1).i.len() * 10 < whole.i.len() * 6
+        assert model(M_PLAIN_GUN + no + 5).i.len() < still.i.len() && model(M_PLAIN_GUN + no + 11).i.len() <= moves.i.len()
+        // How far out the metal goes: position is the first three numbers of each corner.
+        let far: f32 = 0.0
+        let n = whole.v.len() / 14
+        for j in 0..n { far = sim.maxf(far, whole.v[j * 14 + 2]) }
+        assert (far - MUZZLE[(no - 1).to_u64()].1).abs() < 0.05
+    }
 }

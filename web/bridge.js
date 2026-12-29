@@ -114,7 +114,7 @@ export class Game {
     const inst = this.floats('inst', 1, 40000), dust = this.floats('dust', 2, 8000), marks = this.floats('marks', 15, 2048), lamps = this.floats('lamps', 4, 96), rays = this.floats('rays', 5, 1024), frame = this.floats('frame', 0, 100), runs = this.words('runs', 0, 2048);
     this.floats('rain', 14, 12);
     const v = (n, T) => this.buf(n, 1, T).view;
-    const f = v('frame', Float32Array).subarray(0, 100);
+    const f = v('frame', Float32Array).subarray(0, 104);
     const home = f[59] > 0.5;
     return { inst: v('inst', Float32Array), instCount: inst.n, dust: v('dust', Float32Array), dustCount: dust.n, rain: v('rain', Float32Array).subarray(0, 12), marks: v('marks', Float32Array), markCount: marks.n, lamps: v('lamps', Float32Array), lampCount: Math.min(lamps.n, 96), rays: v('rays', Float32Array).subarray(0, 1024), frame: f, runs: v('runs', Uint32Array), runCount: runs.n, home, map: Math.round(f[83]), world: WORLD + 50 * Math.round(f[83]) };
   }

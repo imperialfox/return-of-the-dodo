@@ -41,7 +41,7 @@ const RULES = [
   [/^game\/sim\/(cases|demand|glean|cover)\.blood$/, 'rule', 'about find again hatch'], [/^game\/sim\/clothes\.blood$|^game\/art\/clothes\.blood$/, 'rule', 'glass'],
   [/^game\/sim\/(kegs|traps|works)\.blood$|^game\/art\/yard\.blood$/, 'rule', 'traps highlands'], [/^game\/sim\/pots\.blood$/, 'rule', 'throw'], [/^game\/(sim|art)\/mill\.blood$/, 'rule', 'horde'],
   [/^game\/sim\/(world|region)\.blood$/, 'rule', 'raid coast doors highlands edge traps flee horde together'],
-  [/^game\/art\/(land|props|mesh|models|part)\.blood$/, 'rule', 'graphics raid highlands edge pace speed'], [/^game\/art\/(beasts|poses|spine|macaque|rats|hogs|clay)\.blood$/, 'rule', 'wear raid foe chief tracker lab speed'],
+  [/^game\/art\/(land|props|mesh|models|part)\.blood$/, 'rule', 'graphics raid highlands edge pace speed'], [/^game\/art\/(beasts|poses|spine|macaque|rats|hogs|clay)\.blood$/, 'rule', 'wear raid foe chief tracker lab speed'], [/^game\/art\/(gunsmith|pistols|longarms)\.blood$/, 'rule', 'shots guns shelf raid speed'],
   [/^game\/art\/(dodo|gait)\.blood$/, 'rule', 'raid melee glass'], [/^game\/art\/nest\.blood$/, 'rule', 'home'], [/^game\/art\/rain\.blood$/, 'rule', 'weather pace'],
   [/^game\/art\/(goods|rupees)\.blood$/, 'rule', 'fidget compare'], [/^game\/art\/fx\.blood$/, 'rule', 'shots blood raid'], [/^game\/art\/(marks|lamplight|nooks|mood)\.blood$/, 'rule', 'blood shots marks'],
   [/^game\/art\/(scene|package)\.blood$|^web\/(gl|shaders|pace)\.js$/, 'rule', 'graphics raid shots weather sight pace edge highlands blood speed'],

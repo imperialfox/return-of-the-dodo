@@ -191,6 +191,13 @@ priv fn Scene.redden(mut c: Scene, s: sim.Sim, x: f32, z: f32) {
     c.rocks[who.to_u64()].red = 1.0
 }
 
+/// The picture flinches the way the thing went that has just missed. Camera shake in Settings turns it down, or off.
+pub fn Scene.slipped(mut c: Scene, yaw: f32) {
+    c.push = 0.24
+    c.push_yaw = yaw + sim.PI
+    c.shake = sim.maxf(c.shake, 0.3)
+}
+
 /// How far from a shot the birds in a tree will not put up with it, and how many seconds before others have settled there.
 const SHY: f32 = 13.0
 const SETTLE: f32 = 45.0

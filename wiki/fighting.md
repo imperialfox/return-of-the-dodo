@@ -30,9 +30,11 @@ Two retired within 2.5 seconds of each other belong to one streak, and a count s
 Low cover, such as sandbags and crates, stops most shots. Stand right against it and you can shoot over it. Walls stop everything.
 
 ## Dodging
-<!-- also: roll boost burst speed sprint dash avoid evade invincible block blocking parry guard -->
+<!-- also: roll boost burst speed sprint dash avoid evade invincible block blocking parry guard perfect -->
 
 A dodge costs 24 wind and nothing can hurt you for the first quarter of a second. It also interrupts reloading and mending. You cannot dodge when overloaded. There is no way to block a blow, so dodging and cover are what you have.
+
+Roll in the last eighth of a second before a hit would land and you know it: it rushes past your ear, a controller gives one sharp kick, and the picture flinches. An early roll is just as safe, but earns no such thing. [Settings](settings.md) can turn the flinch down or off.
 
 Keep running as you come out of a dodge and you leave it with a burst of speed: two fifths faster at first, gone in 0.6 seconds. It only works going roughly the way you dodged. Walking, aiming or firing ends it.
 
@@ -80,7 +82,7 @@ Friends cannot trip on yours, unless PvP is on. Then anyone may, and yours are h
 ## Health and bleeding
 <!-- also: heal hp life low screen going red edges hurt wound blood mend cure injured dying restore recover -->
 
-You start with 100 health, and a better nest raises it. When it runs low the edges of the picture turn red and beat, and the colours fade. A hard hit can leave you bleeding for up to 14 seconds. Health does not come back by itself on a trip unless you have [eaten](items.md), so press Mend: it picks a bandage or a poultice, whichever suits. You are slow while mending, and firing or being hit hard stops it. Going home heals you completely.
+You start with 100 health, and a better nest raises it. When it runs low the edges of the picture turn red and beat, and the colours fade. A hard hit can leave you bleeding for up to 14 seconds, with a faint red at the very borders of the picture until it stops ([Easier to see](settings.md) has a switch for it). Health does not come back by itself on a trip unless you have [eaten](items.md), so press Mend: it picks a bandage or a poultice, whichever suits. You are slow while mending, and firing or being hit hard stops it. Going home heals you completely.
 
 ## Wind
 <!-- also: stamina breath energy tired run sprint cant run stopped running exhausted -->
