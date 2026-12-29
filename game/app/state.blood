@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift, Glass, Line }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift, Glass, Line, Graphics }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -13,7 +13,7 @@ pub struct Settings {
     pub shake: f32
     pub assist: f32
     pub size: f32
-    /// 0 automatic, 1 high, 2 low.
+    /// Which of `PICTURES`. High and Low were there first, so the numbers are not in the order they are offered in.
     pub quality: u32
     /// Fire buttons and sticks swapped for left-handed thumbs.
     pub lefty: bool
@@ -67,9 +67,14 @@ pub struct Settings {
     pub halo: f32
     /// And how dark it is where the dodo cannot see, see `art.shade_of`.
     pub shade: f32
+    /// How much of the grass, flowers and litter the graphics level draws, from none to all of it.
+    pub scenery: f32
 }
 
-pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO, shade: 0.5 } }
+/// The graphics levels as they are saved: 0 automatic, 1 high, 2 low, 3 saver, 4 balanced, 5 ultra, 6 max. CHOSEN in web/main.js turns them into levels.
+pub const PICTURES: [u32; 7] = [0, 3, 2, 4, 1, 5, 6]
+
+pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO, shade: 0.5, scenery: 1.0 } }
 
 /// How each gun kicks in the hand, in the order of `sim.GUNS`: milliseconds, then the heavy motor, the light one and the right trigger, from 0 to 1.
 /// Motors take about 40 ms to get going, so anything shorter is hardly felt.
@@ -269,7 +274,7 @@ pub fn App.together(a: App) -> bool { a.party.len() > 0 }
 pub fn App.paused(a: App) -> bool { !a.together() && a.away() }
 
 /// Is a panel open that stops a raid played alone?
-pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Line || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Proofs || a.screen == .Sight || a.screen == .About || a.screen == .Shift || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Line || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Proofs || a.screen == .Sight || a.screen == .Graphics || a.screen == .About || a.screen == .Shift || a.screen == .Title && a.sim.phase == .Raid }
 
 /// Is a panel open that the dodo can walk behind? What it carries and what it searches, and the map on a trip.
 /// Not at home on a phone, where the stash needs the whole screen and nothing is chasing anybody.
@@ -310,7 +315,7 @@ pub fn App.open(mut a: App, s: Screen) {
 }
 
 pub fn App.close(mut a: App) {
-    if a.screen == .Keys || a.screen == .Sight { a.asks |= 2; a.open(.Settings); return }
+    if a.screen == .Keys || a.screen == .Sight || a.screen == .Graphics { a.asks |= 2; a.open(.Settings); return }
     if a.screen == .Wiki { let back = a.wiki.from; a.open(back); return }
     if a.screen == .Line { let back = a.cli.from; a.open(back); return }
     if a.screen == .Credits { a.open(.Help); return }
@@ -468,6 +473,8 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.scene.calm = a.set.calm == 1
     a.scene.halo = art.halo_of(a.set.halo)
     a.scene.shade = art.shade_of(a.set.shade)
+    a.scene.growth = a.set.scenery
+    a.scene.plain_foes = a.scene.detail < 2
     a.scene.posing = a.screen == .Glass
     a.scene.trying = a.line.to_u32()
     a.scene.bare = a.tab == 0

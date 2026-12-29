@@ -76,3 +76,31 @@ test "the sun goes down as a dusk trip goes on, and up in the morning" {
         assert if hour == 0 { c.frame[37] > first + 0.02 } else { c.frame[37] < first - 0.02 }
     }
 }
+
+test "each level of detail draws no less than the one below, and what can hide somebody is always drawn" {
+    for mesh in M_FLORA..F_FLAME {
+        for detail in 1..6u32 { assert(share(mesh, detail, 1.0) >= share(mesh, detail - 1, 1.0)) }
+        assert(share(mesh, 3, 1.0) == 1.0 && share(mesh, 5, 0.0) == 0.0 && share(mesh, 5, 0.5) == 0.5)
+    }
+    for detail in 0..6u32 { for mesh in [F_FLAME, F_FLAME + 1, M_WORLD] { assert(share(mesh, detail, 0.0) == 1.0) } }
+}
+
+test "with fewer lamps to a picture, the room keeps the light that fills it" {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    let b = s.world.buildings[0]
+    s.me.x = (b.x0 + b.x1) * 0.5
+    s.me.z = (b.z0 + b.z1) * 0.5
+    s.me.px = s.me.x
+    s.me.pz = s.me.z
+    for (detail, most) in [(0u32, 3u64), (1, 5), (3, 8)] {
+        let c = Scene.new()
+        c.detail = detail
+        for _i in 0..90u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
+        assert(c.lights.len() / 12 <= most)
+        let fills: u64 = 0
+        let i: u64 = 0
+        while i < c.lights.len() { if c.lights[i + 7] > 0.5 { fills += 1 }; i += 12 }
+        assert fills > 0
+    }
+}

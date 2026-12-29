@@ -28,16 +28,21 @@ float shadow(vec3 p, vec3 n) {
   vec3 c = q.xyz * 0.5 + 0.5;
   vec2 e = abs(q.xy);
   if (max(e.x, e.y) > 0.98 || c.z > 1.0) return 1.0;
-  float t = 1.0 / 2048.0, s = 0.0;
+#if PLAIN
+  float s = texture(uShadow, vec3(c.xy, c.z - 0.0014));
+#else
+  // One dot of the map, and the reach of the search, which stays the same on the ground however fine the map.
+  float t = 1.0 / DOTS, k = DOTS / 2048.0, s = 0.0;
   float a = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec2 r = vec2(cos(a), sin(a)) * t;
   if (uFine > 0.5) {
     // Sharp where a thing touches the ground, soft where its shadow falls from high up: first ask how far above the shade the thing is.
+    r *= k;
     vec4 z = vec4(texture(uCaster, c.xy + r * 9.0).r, texture(uCaster, c.xy - r * 9.0).r, texture(uCaster, c.xy + vec2(-r.y, r.x) * 5.0).r, texture(uCaster, c.xy + vec2(r.y, -r.x) * 5.0).r);
     vec4 on = step(z, vec4(c.z - 0.0012)); float n4 = dot(on, vec4(1.0));
     float wide = 1.2; int taps = 2;
-    if (n4 > 0.5) { taps = 8; wide = clamp((c.z - dot(z, on) / n4) * 68.0 * 0.050 * 1024.0 / uMisc.z, 1.2, 11.0); }
-    // Eight taps in a turned spiral, or two in open sun; the bias grows with the reach, or a slope would shade itself.
+    if (n4 > 0.5) { taps = TAPS; wide = clamp((c.z - dot(z, on) / n4) * 68.0 * 0.050 * 1024.0 / uMisc.z, 1.2, 11.0); }
+    // Many taps in a turned spiral, or two in open sun; the bias grows with the reach, or a slope would shade itself.
     float bias = 0.0007 + wide * 0.00016;
     for (int i = 0; i < taps; i++) {
       s += texture(uShadow, vec3(c.xy + r * wide * sqrt((float(i) + 0.5) / float(taps)), c.z - bias));
@@ -53,6 +58,7 @@ float shadow(vec3 p, vec3 n) {
     s += texture(uShadow, vec3(c.xy + vec2(r.y, -r.x), c.z - 0.0009));
     s *= 0.25;
   }
+#endif
   // Cloud shadows sliding over the island.
   if (uCone.w < 0.5) {
     float cl = texture(uNoise, p.xz * 0.0065 + uEye.w * vec2(0.0035, 0.0012)).r;
@@ -107,6 +113,11 @@ vec3 fogged(vec3 c, vec3 p) {
   return c;
 }`;
 
+// How much detail, as numbers the compiler sees, so that what a level leaves out costs nothing. DOTS is the side of the shadow map, as LEVELS in gl.js has it for that grade.
+export const GRADES = { plain: '#define PLAIN 1\n#define TAPS 8\n#define NOOKS 9\n#define DOTS 1024.0\n', full: '#define PLAIN 0\n#define TAPS 8\n#define NOOKS 9\n#define DOTS 2048.0\n', rich: '#define PLAIN 0\n#define TAPS 14\n#define NOOKS 16\n#define DOTS 4096.0\n' };
+/** An effect at one of those grades. */
+export const at = (src, grade) => ({ vs: src.vs, fs: src.fs.replace('#version 300 es\n', '#version 300 es\n' + GRADES[grade]) });
+
 const HEAD = '#version 300 es\nprecision highp float;precision highp int;\n';
 
 const VERTEX_IN = `
@@ -138,7 +149,7 @@ vec3 place(out vec3 wn) {
   vec3 p = vec3(dot(iA, q), dot(iB, q), dot(iC, q));
   wn = vec3(dot(iA.xyz, n), dot(iB.xyz, n), dot(iC.xyz, n));
   float w = aMat.z;
-  if (w > 0.0 && abs(aNor.w + 0.5) > 0.03) {
+  if (w > 0.0 && abs(aNor.w * 127.0 + 8.0) > 0.4) {
     float t = uEye.w, g = uBounce.w;
     float ph = p.x * 0.35 + p.z * 0.22 + iFx.z * 4.0;
     float gust = 0.6 + 0.4 * sin(t * 0.7 + p.x * 0.09 - p.z * 0.05);
@@ -148,7 +159,7 @@ vec3 place(out vec3 wn) {
     p.xz += s * w;
   }
   // Cloth flaps: waves run from where it is pinned to its free edge, growing as they go, and it streams out in a gale. Loose cloth only, marked in game/art/homely.blood.
-  if (w > 0.0 && abs(aNor.w + 0.5) < 0.03) {
+  if (w > 0.0 && abs(aNor.w * 127.0 + 8.0) < 0.4) {
     float t = uEye.w, g = uBounce.w, run = dot(p, vec3(1.9, 1.3, 1.9)) + iFx.z * 9.0;
     vec3 out_ = normalize(vec3(iA.z, iB.z, iC.z)), side = normalize(vec3(iA.x, iB.x, iC.x));
     float a = run * 3.1 - t * (4.2 + g * 2.6), b = run * 5.3 - t * (6.4 + g * 3.0), k = w * (0.05 + 0.10 * min(g, 2.0));
@@ -176,9 +187,8 @@ void main() {
   vMade = worn ? int(code) / 16 : 0; vLow = mod(code, 16.0) / 15.0; vWear = vec3(iTint.rg, worn ? min(-1.0 - iTint.b, 1.0) : -1.0); vQ = aPos; vO = aNor.xyz;
   vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), worn ? vec3(1.0) : iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
   vM = aMat; vF = iFx; vFlash = iTint.a;
-  // What it is made of (Pen.stuff in game/art/mesh.blood). Wood keeps its grain when the thing is turned.
-  // On an enemy the same number says something else, see vMade.
-  vStuff = worn ? 0 : int(max(-aNor.w, 0.0) * 16.0 + 0.5);
+  // What it is made of (Pen.stuff in game/art/mesh.blood): the numbers below sixteen. Those above are an enemy's clothes. Wood keeps its grain when the thing is turned.
+  vStuff = code < 15.5 ? int(code) : 0;
   if (vStuff > 0 && vStuff < 4) { vec3 g = abs(vec3(iA[vStuff - 1], iB[vStuff - 1], iC[vStuff - 1])); vStuff = g.x >= g.y && g.x >= g.z ? 1 : g.y >= g.z ? 2 : 3; }
   gl_Position = uView * vec4(p, 1.0);
 }`,
@@ -270,77 +280,70 @@ void main() {
   vec3 n = normalize(vN);
   float leaf = step(0.001, vM.z);
   if (!gl_FrontFacing && leaf < 0.5 && dot(n, uEye.xyz - vP) < 0.0) n = -n;
-  vec3 raw = vC.rgb; float gloss = vM.x;
-  if (vMade > 0 && aged(raw, gloss)) discard;
+  vec3 raw = vC.rgb; float made = vM.x;
+  if (vMade > 0 && aged(raw, made)) discard;
   if (vStuff > 0) {
+    // Two looks at the noise serve every material: each says where to look (g) and how finely (ka, kb). A look inside each branch would cost all of them at once on some machines.
+    vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy, ka = vec2(0.17), kb = vec2(0.83);
+    if (vStuff < 4) { g = vStuff == 1 ? vec2(vP.x, vP.y + vP.z) : vStuff == 2 ? vec2(vP.y, vP.x + vP.z) : vec2(vP.z, vP.x + vP.y); ka = vec2(0.055, 0.62); kb = vec2(0.16, 2.3); }
+    else if (vStuff == 5) { g = vP.xz; ka = vec2(0.9); }
+    else if (vStuff == 6) { ka = vec2(0.13); kb = vec2(0.71); }
+    else if (vStuff == 7) { ka = vec2(0.12); kb = f.y > 0.6 ? vec2(0.95) : vec2(0.95, 0.07); }
+    else if (vStuff == 8) { g = vP.xy; ka = vec2(1.3); }
+    else if (vStuff == 9) { g = vec2(f.x > f.z ? vP.z : vP.x + 3.7, vP.y); ka = vec2(0.9, 0.144); kb = vec2(0.33, 0.231); }
+    vec4 a = texture(uNoise, g * ka), b = texture(uNoise, g * kb + 0.37);
     if (vStuff < 4) {
       // Fibres run along the plank, with darker rings between them and now and then a knot.
-      vec2 g = vStuff == 1 ? vec2(vP.x, vP.y + vP.z) : vStuff == 2 ? vec2(vP.y, vP.x + vP.z) : vec2(vP.z, vP.x + vP.y);
-      vec4 a = texture(uNoise, g * vec2(0.055, 0.62)), b = texture(uNoise, g * vec2(0.16, 2.3) + 0.37);
       float ring = 0.5 + 0.5 * sin(g.y * 46.0 + a.g * 21.0);
       raw *= 0.60 + 0.52 * a.r + 0.30 * b.g - 0.16 * ring * ring;
-      raw *= mix(vec3(1.0), vec3(0.42, 0.34, 0.30), smoothstep(0.86, 0.97, texture(uNoise, g * vec2(0.07, 0.17)).a));
+      raw *= mix(vec3(1.0), vec3(0.42, 0.34, 0.30), smoothstep(0.86, 0.97, a.a));
       // Out in the salt wind paint cracks and comes away in long flakes, and the wood under it has gone grey.
       float paint = smoothstep(0.0, 0.05, max(vC.g, vC.b) - vC.r) * step(0.5, abs(uTiltK.w - 1.0));
-      float flake = smoothstep(0.56, 0.60, texture(uNoise, g * vec2(0.21, 0.55) + 0.13).r * 0.72 + b.g * 0.36);
-      raw = mix(raw, vec3(0.215, 0.165, 0.120) * (0.55 + 0.6 * b.g + 0.25 * a.r), paint * flake * 0.85);
-    } else if (vStuff < 5) {
+      raw = mix(raw, vec3(0.215, 0.165, 0.120) * (0.55 + 0.6 * b.g + 0.25 * a.r), paint * smoothstep(0.56, 0.60, a.b * 0.72 + b.g * 0.36) * 0.85);
+    } else if (vStuff == 4) {
       // Earth and stone: blotches, pits, and a surface that is not quite flat.
-      vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy;
-      vec4 a = texture(uNoise, g * 0.17), b = texture(uNoise, g * 0.83 + 0.21);
       raw *= 0.52 + 0.55 * a.r + 0.42 * b.g;
       raw *= mix(vec3(1.07, 1.0, 0.91), vec3(0.92, 0.99, 1.09), smoothstep(0.35, 0.65, a.b));
       raw *= 1.0 - 0.24 * smoothstep(0.66, 0.90, b.a);
       n = normalize(n + (b.rgb - 0.5) * 0.75);
+    } else if (vStuff == 5) {
+      // Over one thread, under the next. The threads go before they are too fine to draw.
+      vec2 h = vP.xz * 28.0; float fine = 1.0 - smoothstep(0.25, 0.6, fwidth(h.x) + fwidth(h.y) * 0.5);
+      vec2 t = abs(fract(h) - 0.5) * 2.0; float over = mod(floor(h.x) + floor(h.y), 2.0);
+      raw *= 0.86 + 0.28 * a.r - 0.34 * fine * mix(t.x * t.x, t.y * t.y, over);
     } else if (vStuff == 6) {
       // Tin: rust eats it from the seams, in blooms, and what is left still shines.
-      vec3 f = abs(n); vec2 g = f.y > 0.35 ? vP.xz : f.z > f.x ? vP.xy : vP.zy;
-      vec4 a = texture(uNoise, g * 0.13 + 0.4), b = texture(uNoise, g * 0.71);
       float rust = smoothstep(0.52, 0.68, a.r * 0.72 + b.g * 0.34);
       raw *= 0.80 + 0.40 * b.r;
       raw = mix(raw, mix(vec3(0.130, 0.042, 0.018), vec3(0.330, 0.125, 0.045), b.b), rust * 0.78);
-      gloss = mix(gloss * 0.85, 0.95, rust);
+      made = mix(made * 0.85, 0.95, rust);
     } else if (vStuff == 7) {
       // Lime plaster: rain draws grey streaks down it, damp blooms, and hairline cracks wander.
-      vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : vec2(f.z > f.x ? vP.x : vP.z, vP.y);
-      vec4 a = texture(uNoise, g * 0.12 + 0.1), b = texture(uNoise, g * vec2(0.95, 0.07));
       raw *= 0.86 + 0.24 * a.r;
       raw = mix(raw, raw * vec3(0.66, 0.66, 0.60), smoothstep(0.54, 0.74, b.r * 0.75 + a.g * 0.28) * 0.75);
-      float crack = abs(texture(uNoise, g * 0.24 + 0.6).r - texture(uNoise, g * 0.24 + 0.2).g);
-      raw *= 1.0 - 0.40 * smoothstep(0.014, 0.004, crack) * smoothstep(0.50, 0.62, a.b);
-    } else if (vStuff == 10) {
-      // A boulder: bands of old lava, chipped edges, pale lichen, and moss wherever rain can lie.
-      vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy;
-      vec4 a = texture(uNoise, g * 0.21), b = texture(uNoise, g * 0.93 + 0.21);
-      raw *= 0.50 + 0.52 * a.r + 0.50 * b.g;
-      raw *= 1.0 - 0.22 * smoothstep(0.55, 0.75, texture(uNoise, vec2(g.x * 0.05, vP.y * 0.9)).g);
-      raw = mix(raw, vec3(0.40, 0.41, 0.33), smoothstep(0.66, 0.74, b.r * 0.6 + a.g * 0.45) * 0.45);
-      float moss = smoothstep(0.62, 0.80, n.y * 0.62 + b.r * 0.42 + (a.b - 0.5) * 0.7);
-      raw = mix(raw, mix(vec3(0.034, 0.070, 0.016), vec3(0.150, 0.225, 0.045), b.g), moss * 0.92);
-      n = normalize(n + (b.rgb - 0.5) * mix(0.55, 0.9, moss));
-    } else if (vStuff == 9) {
+      raw *= 1.0 - 0.40 * smoothstep(0.012, 0.003, abs(a.r - a.g)) * smoothstep(0.50, 0.62, a.b);
+    } else if (vStuff == 8) raw *= 0.90 + 0.16 * a.r;
+    else if (vStuff == 9) {
       // Bark: furrows run up the trunk and split, moss climbs from the foot on the side away from the sun, and lichen dots the rest.
-      vec2 f = abs(n.xz) + 0.001; f = f * f / dot(f, f);
-      vec4 a = texture(uNoise, vec2(vP.z, vP.y * 0.16) * 0.9) * f.x + texture(uNoise, vec2(vP.x, vP.y * 0.16) * 0.9 + 0.3) * f.y;
-      vec4 b = texture(uNoise, vec2(vP.z, vP.y * 0.7) * 0.33) * f.x + texture(uNoise, vec2(vP.x, vP.y * 0.7) * 0.33 + 0.6) * f.y;
-      float rib = abs(a.r - 0.5) * 2.0, groove = smoothstep(0.24, 0.02, rib);
+      float groove = smoothstep(0.24, 0.02, abs(a.r - 0.5) * 2.0);
       raw *= (0.78 + 0.50 * a.g) * (1.0 - 0.62 * groove);
       raw = mix(raw, raw * 0.5 + vec3(0.175, 0.185, 0.140), smoothstep(0.60, 0.70, b.g) * 0.55);
       float moss = smoothstep(0.42, 0.66, b.r * 0.60 + a.b * 0.18 + max(n.y, 0.0) * 0.35 - dot(n.xz, uSunDir.xz) * 0.16 + 0.22 * smoothstep(1.7, 0.1, vP.y));
       raw = mix(raw, mix(vec3(0.030, 0.062, 0.014), vec3(0.120, 0.190, 0.040), a.g), moss * 0.85);
       n = normalize(n + (a.rgb - 0.5) * 0.7);
-    } else if (vStuff > 7) raw *= 0.90 + 0.16 * texture(uNoise, vP.xy * 1.3).r;
-    else {
-      // Over one thread, under the next. The threads go before they are too fine to draw.
-      vec2 g = vP.xz * 28.0; float fine = 1.0 - smoothstep(0.25, 0.6, fwidth(g.x) + fwidth(g.y) * 0.5);
-      vec2 t = abs(fract(g) - 0.5) * 2.0; float over = mod(floor(g.x) + floor(g.y), 2.0);
-      raw *= 0.86 + 0.28 * texture(uNoise, vP.xz * 0.9).r - 0.34 * fine * mix(t.x * t.x, t.y * t.y, over);
+    } else {
+      // A boulder: chipped faces, pale lichen, and moss wherever rain can lie.
+      raw *= 0.50 + 0.52 * a.r + 0.50 * b.g;
+      raw = mix(raw, vec3(0.40, 0.41, 0.33), smoothstep(0.66, 0.74, b.r * 0.6 + a.g * 0.45) * 0.45);
+      float moss = smoothstep(0.62, 0.80, n.y * 0.62 + b.r * 0.42 + (a.b - 0.5) * 0.7);
+      raw = mix(raw, mix(vec3(0.034, 0.070, 0.016), vec3(0.150, 0.225, 0.045), b.g), moss * 0.92);
+      n = normalize(n + (b.rgb - 0.5) * mix(0.55, 0.9, moss));
     }
   }
   // Whoever carries their own wet is as wet as that, and not as wet as the ground.
   float wet = vWear.z >= 0.0 ? 0.0 : uSky.w;
-  if (vWear.z > 0.0) soak(raw, gloss, n);
-  float rough = mix(gloss, gloss * 0.55, wet * smoothstep(0.2, 0.9, n.y));
+  if (vWear.z > 0.0) soak(raw, made, n);
+  float rough = mix(made, made * 0.55, wet * smoothstep(0.2, 0.9, n.y));
   vec3 base = raw * mix(1.0, 0.72, wet * (1.0 - leaf * 0.5));
   vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0);
   if (uHero > 0.5) {
@@ -390,7 +393,7 @@ void main() {
   mat2 r1 = mat2(0.829, 0.559, -0.559, 0.829), r2 = mat2(0.454, -0.891, 0.891, 0.454);
   vec4 n1 = texture(uNoise, r1 * w * 0.031), n2 = texture(uNoise, r2 * w * 0.133 + 0.3);
   vec3 n = normalize(vN);
-  vec3 c; float rough = 0.95, ao = 1.0;
+  vec3 c; float rough = 0.95, ao = 1.0, pud = 0.0, brim = 0.0;
   if (uCone.w > 0.5) {
     c = vec3(0.030, 0.024, 0.020) * (0.6 + n2.r * 0.8);
   } else {
@@ -398,9 +401,14 @@ void main() {
     ao = texture(uSplat, w / 128.0 + 0.5).a;
     // Earth and turf, painted in game/art/soil.blood. Each is laid twice, turned and shifted, and one gives way to the other in patches, so no eye finds the repeat.
     float swap = smoothstep(0.44, 0.56, n2.b);
+#if PLAIN
+    vec4 e = texture(uSoil, r1 * w * 0.34), g = texture(uTurf, r2 * w * 0.40);
+    e.ba = (e.ba - 0.5) * r1; g.ba = (g.ba - 0.5) * r2;
+#else
     vec4 e1 = texture(uSoil, r1 * w * 0.34), e2 = texture(uSoil, r2 * w * 0.29 + 0.37), g1 = texture(uTurf, r2 * w * 0.40), g2 = texture(uTurf, r1 * w * 0.35 + 0.61);
     e1.ba = (e1.ba - 0.5) * r1; e2.ba = (e2.ba - 0.5) * r2; g1.ba = (g1.ba - 0.5) * r2; g2.ba = (g2.ba - 0.5) * r1;
     vec4 e = mix(e1, e2, swap), g = mix(g1, g2, swap);
+#endif
     float stone = smoothstep(0.30, 0.42, e.g), high = step(2.5, uTiltK.w), t = vK.x;
     // Whichever stands higher at the border wins it, so grass ends in blades and stones stick out of it.
     float stand = (e.r - g.r) * 0.55;
@@ -458,13 +466,16 @@ void main() {
       c *= 1.0 + 1.4 * pow(1.0 - min(abs(k) * 5.0, 1.0), 4.0) * smoothstep(-2.5, -0.1, vP.y);
     }
     // Rain fills the low places first: puddles creep out from between the stones.
-    float pud = smoothstep(0.30, 0.50, uSky.w) * smoothstep(0.600, 0.635, n1.r + s.r * 0.035 + (0.42 - e.r) * 0.12) * (1.0 - shore) * (1.0 - crag);
-    c *= mix(1.0, 0.62, uSky.w); c = mix(c, c * 0.40 + uSky.rgb * vec3(0.040, 0.050, 0.060), pud); rough = mix(rough, 0.05, pud);
+    float low = n1.r * 0.60 + n2.r * 0.40 + s.r * 0.05 + (0.42 - e.r) * 0.10, dry = (1.0 - shore) * (1.0 - crag) * smoothstep(0.30, 0.50, uSky.w);
+    pud = dry * smoothstep(0.646, 0.659, low); brim = dry * smoothstep(0.612, 0.648, low);
+    c *= mix(1.0, 0.62, uSky.w); c *= 1.0 - 0.38 * brim; rough = mix(rough, 0.05, pud);
     n = normalize(n + vec3(tip.x, 0.0, tip.y) * 1.9 * rise * (1.0 - pud) * (1.0 - film * 0.85));
   }
   // Ground is the stage: less colour and less speckle than whoever stands on it.
   if (uCone.w < 0.5) { float q = dot(c, vec3(0.3, 0.55, 0.15)); vec3 calm = mix(vec3(q), c, 0.93); calm = calm * mix(1.0, pow(0.16 / max(q, 0.02), 0.20), 0.8); c = calm * 0.97; }
   vec3 done = lit(c, n, vP, rough, ao, 0.0, 0.0) * mix(0.72, 1.0, ao);
+  // Still water shows the sky, clouds and all, and a little of the mud under it.
+  done = mix(done, done * 0.45 + uSky.rgb * mix(vec3(0.17, 0.20, 0.23), vec3(0.40, 0.44, 0.47), smoothstep(0.35, 0.65, n2.b)) * ao, pud * 0.88);
   // Below the edge of the highlands lies cloud.
   if (uTiltK.w > 2.5) done = mix(done, (vec3(0.74, 0.80, 0.82) + (texture(uNoise, w * 0.02 + uEye.w * 0.004).r - 0.5) * 0.35) * (uSky.rgb * 0.7 + uSunCol.rgb * 0.2), smoothstep(-1.5, -8.0, vP.y) * 0.94);
   o = vec4(fogged(done, vP), 1.0);
@@ -770,7 +781,7 @@ const FULL = HEAD + `out vec2 vT; void main() { vec2 p = vec2((gl_VertexID << 1)
 export const occlude = {
   vs: FULL,
   fs: HEAD + FRAME + `
-in vec2 vT; uniform highp sampler2D uDepth; uniform highp sampler2DShadow uShadow; uniform vec4 uProj; out vec4 o;  // near, far, x scale, y scale
+in vec2 vT; uniform highp sampler2D uDepth; uniform highp sampler2DShadow uShadow; uniform vec4 uProj; uniform float uBeams; out vec4 o;  // near, far, x scale, y scale
 float z(vec2 t) { float d = texture(uDepth, t).r * 2.0 - 1.0; return 2.0 * uProj.x * uProj.y / (uProj.y + uProj.x - d * (uProj.y - uProj.x)); }
 vec3 at(vec2 t) { float d = z(t); return vec3((t * 2.0 - 1.0) * uProj.zw * d, d); }
 void main() {
@@ -779,8 +790,8 @@ void main() {
   if (n.z > 0.0) n = -n;
   float a = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float occ = 0.0;
-  for (int i = 0; i < 9; i++) {
-    float f = (float(i) + 0.5) / 9.0, r = f * 0.75;
+  for (int i = 0; i < NOOKS; i++) {
+    float f = (float(i) + 0.5) / float(NOOKS), r = f * 0.75;
     float t = a + float(i) * 2.4;
     vec2 q = vT + vec2(cos(t), sin(t)) * r / (p.z * uProj.zw * 2.0);
     vec3 d = at(q) - p;
@@ -788,7 +799,7 @@ void main() {
     occ += max(dot(n, d) / (l + 0.001) - 0.12, 0.0) * smoothstep(1.3, 0.3, l);
   }
   float beam = 0.0;
-  if (uMisc.x > 0.01) {
+  if (uBeams > 0.5 && uMisc.x > 0.01) {
     // From the ground up towards the eye, as far as the eaves, and only within the room: out of doors all air is lit, and would be haze. Air is only seen to be lit where what lies behind it is not.
     vec2 e = (vT * 2.0 - 1.0) * uProj.zw * p.z; float bk = -uTiltK.x * e.y - uTiltK.y * p.z;
     vec3 q = uEye.xyz + vec3(uTurn.y * e.x + uTurn.x * bk, uTiltK.y * e.y - uTiltK.x * p.z, -uTurn.x * e.x + uTurn.y * bk);
@@ -799,7 +810,7 @@ void main() {
     for (int i = 0; i < 8; i++, q += up) { vec4 s = uSunView * vec4(q, 1.0); vec2 w = max(uRoom.xy - q.xz, q.xz - uRoom.zw); if (max(max(w.x, w.y), q.y - uMe.y - 2.7) > 0.0) continue; vec3 c = s.xyz * 0.5 + 0.5; beam += min(textureLod(uShadow, c + vec3(0.0017, 0.0017, -0.001), 0.0), textureLod(uShadow, c - vec3(0.0017, 0.0017, 0.001), 0.0)); }
     beam /= 8.0;
   }
-  o = vec4(clamp(1.0 - occ / 9.0 * 2.3, 0.0, 1.0), beam, 0.0, 1.0);
+  o = vec4(clamp(1.0 - occ / float(NOOKS) * 2.3, 0.0, 1.0), beam, 0.0, 1.0);
 }`,
 };
 
@@ -839,9 +850,11 @@ float z(vec2 t) { float d = texture(uDepth, t).r * 2.0 - 1.0; return 2.0 * uProj
 vec3 film(vec3 x) { x *= 0.62; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main() {
   vec3 c = texture(uColor, vT).rgb;
+#if !PLAIN
   // Edges of the frame go soft, like a photograph of a model.
   float tilt = smoothstep(0.30, 0.52, abs(vT.y - 0.52)) * 0.75;
   c = mix(c, texture(uHalf, vT).rgb, tilt * uTone.x);
+#endif
   float d = z(vT);
   if (uTone.y > 0.5) {
     vec2 px = 1.0 / vec2(textureSize(uAo, 0));
@@ -872,7 +885,9 @@ void main() {
   float dim = (1.0 - seen) * min(uCone.z, 1.0), deep = max(uCone.z - 1.0, 0.0);
   float l = dot(c, vec3(0.3, 0.55, 0.15));
   c = mix(c, (vec3(l) * vec3(0.62, 0.80, 1.05) * 0.16 + c * 0.20) * (1.0 - deep), dim * (0.86 + 0.14 * deep));
+#if !PLAIN
   c += texture(uGlow, vT).rgb * 0.16;
+#endif
   c = film(c * uSunCol.w * 1.32);
   // Grade: warm lights, teal shadows, a little contrast.
   float g = dot(c, vec3(0.3, 0.55, 0.15));

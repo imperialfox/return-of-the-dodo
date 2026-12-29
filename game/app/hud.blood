@@ -107,6 +107,8 @@ priv fn App.messages(a: App) -> (f32, u64) {
     let raid = a.sim.phase == .Raid
     // By touch the Nest's messages go under its row of buttons, as they do outside: a long one is as wide as the picture has room for.
     let under = !raid && a.ui.dev == .Touch
+    // Below what there is to build with.
+    if a.lab.laying && a.testing() { return (a.ui.t + 124.0, 2) }
     let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
     (a.ui.t + (if raid { 54.0 } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }), if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
 }
@@ -311,8 +313,6 @@ pub fn App.offer(mut a: App, x: f32, y0: f32, s: str) {
     // Below the messages, not under them, but never down over the dodo.
     let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
     let (top, most) = a.messages()
-    // Below what there is to build with.
-    if a.lab.laying && a.testing() { top = sim.maxf(top, a.ui.t + 124.0) }
     let n = if a.toasts.len() < most { a.toasts.len() } else { most }
     let y = y0
     for i in a.toasts.len() - n..a.toasts.len() {

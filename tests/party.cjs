@@ -85,6 +85,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  party:
   // Then the rest give up too. All four are in one Nest, and out again together.
   // The staff may have finished somebody already, and then there is nothing left to give up.
   for (const g of [all[0], all[1], all[3]]) { if ((await read(g)).phase === 3) continue; await g.page.keyboard.press('Escape'); await pass(6); await press(g, 604); await pass(3); await press(g, 604); await pass(150); }
+  // Whoever fell only just now sees the picture go dark first; the button comes with the summary.
+  await pass(150);
   for (const g of all) { await press(g, 950); await pass(9); }
   await pass(60);
   const spots = [[1, 0.5], [-4.5, -1.5], [-3, 1.8], [4, 0.5]];

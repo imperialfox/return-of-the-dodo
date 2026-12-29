@@ -116,6 +116,19 @@ pub struct Plot { pub first: u32, pub count: u32, pub x: f32, pub z: f32, pub re
 /// How wide a plot is, in metres.
 priv const ACRE: f32 = 9.0
 
+/// How much of one kind of low growth is drawn at a level of detail. The painted ground carries what is missing. Trees, cane, ferns and bushes
+/// always stay whole, because the rules know them.
+pub fn share(mesh: u32, detail: u32, growth: f32) -> f32 {
+    // Washing, pots and whatever else stands along the walls: pictures only, so Saver goes without.
+    if mesh >= H_WASH && mesh <= H_LAST { return if detail == 0 { 0.0 } else { 1.0 } }
+    if mesh != M_GRASS && mesh != M_BLOOM && (mesh < M_FLORA || mesh >= F_FLAME) { return 1.0 }
+    growth * if detail > 2 { 1.0 }
+    else if detail == 0 { if mesh == F_TURF || mesh == M_GRASS { 0.33 } else { 0.0 } }
+    else if detail == 1 { if mesh == F_TURF || mesh == M_GRASS || mesh == F_SPROUT { 0.5 } else { 0.0 } }
+    else if mesh == F_TALL || mesh == F_LITTER || mesh == F_STONES || mesh == F_DAISY { 0.0 }
+    else { 1.0 }
+}
+
 /// Put what stands on the map in order, kind by kind and plot by plot within a kind.
 pub fn Scene.plant(mut c: Scene, bins: Vec<Vec<Still>>) {
     c.stills.clear()
@@ -140,6 +153,9 @@ pub fn Scene.plant(mut c: Scene, bins: Vec<Vec<Still>>) {
     c.leans = Vec.filled<Lean>(c.stills.len(), UPRIGHT)
 }
 
+/// A number from 0 to 1 that belongs to a place.
+priv fn lot(x: f32, z: f32) -> f32 { let k = x * 12.9898 + z * 78.233; k - k.floor() }
+
 priv fn acre(x: f32, z: f32, n: u64) -> u64 {
     let last = n.to_f32() - 1.0
     sim.clampf((z + 108.0) / ACRE, 0.0, last).to_u64() * n + sim.clampf((x + 108.0) / ACRE, 0.0, last).to_u64()
@@ -151,7 +167,10 @@ pub fn Scene.standing(mut c: Scene, dt: f32) {
         let plot = c.plots[p]
         // What is out of the picture waits as it is; it finishes swinging when somebody looks.
         if !c.visible(plot.x, plot.z, plot.reach + ACRE * 0.71) { continue }
-        let g = give(c.stills[plot.first.to_u64()].mesh)
+        let mesh = c.stills[plot.first.to_u64()].mesh
+        let some = share(mesh, c.detail, c.growth)
+        if some <= 0.0 { continue }
+        let g = give(mesh)
         // Is anybody near enough to this plot to push something in it?
         let near = false
         for w in c.wading { if (w.x - plot.x).abs() < ACRE * 0.5 + g.reach && (w.z - plot.z).abs() < ACRE * 0.5 + g.reach { near = true } }
@@ -169,7 +188,8 @@ pub fn Scene.standing(mut c: Scene, dt: f32) {
                 }
             }
             if hangs(q.mesh) { q.look.fade = c.roofs[q.look.seed.to_u64()] }
-            if seen { c.draw(q.mesh, q.m, q.look, casts(q.mesh)) }
+            // It thins out evenly, and always loses the same plants.
+            if seen && (some >= 1.0 || lot(q.x, q.z) < some) { c.draw(q.mesh, q.m, q.look, casts(q.mesh)) }
         }
     }
 }
