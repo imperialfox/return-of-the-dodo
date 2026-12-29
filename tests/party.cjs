@@ -25,7 +25,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  party:
   const all = [await make(false)];
   const pass = async (n, who = all) => { for (let i = 0; i < n; i += 3) { const t = Date.now(); await Promise.all(who.map((g) => g.step(3))); await nap(Math.max(0, 50 - (Date.now() - t))); } };
   const spot = (g, id) => g.page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id);
-  const press = async (g, id) => { const c = await spot(g, id); if (!c) throw new Error(`no control ${id}: ${JSON.stringify(await read(g))}`); await (g.touch ? g.tap(...c) : g.click(...c)); };
+  const press = async (g, id) => { let c = await spot(g, id); for (let i = 0; !c && i < 60; i++) { await pass(6); c = await spot(g, id); } /* the relay answers when it can: the link's button waits for it */ if (!c) throw new Error(`no control ${id}: ${JSON.stringify(await read(g))}`); await (g.touch ? g.tap(...c) : g.click(...c)); };
   const read = (g) => g.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 256), d = v.data; return { x: d[0], z: d[1], t: d[4], screen: dodo.state[0], phase: dodo.state[6], shared: dodo.g.shared() }; });
   const agree = async (rounds, who = all) => { const marks = new Map(); let same = 0, differs = 0; for (let i = 0; i < rounds; i++) { await pass(6, who); for (const g of who) { const s = (await read(g)).shared; if (!s?.markAt) continue; const was = marks.get(s.markAt); if (!was) marks.set(s.markAt, { mark: s.mark, by: new Set([g]) }); else if (!was.by.has(g)) { was.by.add(g); was.mark === s.mark ? same++ : differs++; } } } return { same, differs }; };
 
