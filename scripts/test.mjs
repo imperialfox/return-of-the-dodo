@@ -2,7 +2,7 @@
 // node scripts/test.mjs                    what changed since origin/main, plus a sanity check
 //   --plan        say which and why, run nothing        --full        every suite (once, on the joined game, before a page update)
 //   --since REF   compare with something else            --failed      only what failed last time
-//   --files a,b   as if these files had changed
+//   --files a,b   as if these files had changed          --pictures    draw every picture, not two a page
 //   --also a,b    add suites by name                     --runs 'a;b'  exactly these, as --matrix shares them out over several machines
 // Needs scripts/build.sh first. It starts its own server if none answers on 8099. Rule tests are separate: blood test
 import { execFileSync, spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { fileURLToPath } from 'node:url';
@@ -10,12 +10,12 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'); proc
 const argv = process.argv.slice(2), has = (n) => argv.includes(`--${n}`), opt = (n) => { const i = argv.indexOf(`--${n}`); return i < 0 ? null : argv[i + 1]; };
 
 const ALL = ['mouse', 'touch', 'pad'], S = {};
-/** A suite: seconds for one run on GitHub's machines, four at a time (a thread's own machine takes about a third), the ways it can be run, and what it needs. `alone`: it keeps real time, so a busy machine makes it fail falsely. */
+/** A suite: seconds for one run on GitHub's machines, four at a time (a thread's own machine takes about a third), the ways it can be run, and what it needs. `looks`: it measures its pictures, so all are drawn; `alone`: it keeps real time, so a busy machine makes it fail falsely. */
 const suite = (names, s, ways = ALL, more = {}) => { for (const n of names.split(' ')) S[n] = { s, ways, ...more }; };
 suite('about again chores compare find jobs keep loan marks roam sight graphics', 15); suite('hatch', 20); suite('line', 35); suite('home', 40); suite('zoom', 32);
 suite('doors food glass fidget parts tracker', 60); suite('bar blood cartographer chief highlands proofs throw wiki', 82);
 suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
-suite('wear', 25); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch']); suite('coast', 42, ['boat', 'cyclone', 'boss']);
+suite('wear', 25); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch'], { looks: true }); suite('coast', 42, ['boat', 'cyclone', 'boss']);
 suite('pace speed pointer shots ears', 18, ['']); suite('feel flee gauge stick', 35, ['']); suite('saves foe', 83, ['']); suite('guns', 130, ['']); suite('music', 170, ['']); suite('design', 200, ['']);
 suite('faults', 290, ['']); suite('edge', 220, ['coast', 'highlands']); suite('monkey', 27, ['touch 3 500']); suite('together', 70, ['', 'highlands']);
 suite('smooth', 16, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true });
@@ -43,7 +43,7 @@ const RULES = [
   [/^game\/sim\/(world|region)\.blood$/, 'rule', 'raid coast doors highlands edge traps flee horde together'],
   [/^game\/art\/(land|props|mesh|models|part)\.blood$/, 'rule', 'graphics raid highlands edge pace speed'], [/^game\/art\/(beasts|poses|spine|macaque|rats|hogs|clay)\.blood$/, 'rule', 'wear raid foe chief tracker lab speed'],
   [/^game\/art\/(dodo|gait)\.blood$/, 'rule', 'raid melee glass'], [/^game\/art\/nest\.blood$/, 'rule', 'home'], [/^game\/art\/rain\.blood$/, 'rule', 'weather pace'],
-  [/^game\/art\/(goods|rupees)\.blood$/, 'rule', 'fidget compare'], [/^game\/art\/fx\.blood$/, 'rule', 'shots blood raid'], [/^game\/art\/marks\.blood$/, 'rule', 'blood shots'],
+  [/^game\/art\/(goods|rupees)\.blood$/, 'rule', 'fidget compare'], [/^game\/art\/fx\.blood$/, 'rule', 'shots blood raid'], [/^game\/art\/(marks|lamplight)\.blood$/, 'rule', 'blood shots marks'],
   [/^game\/art\/(scene|package)\.blood$|^web\/(gl|shaders|pace)\.js$/, 'rule', 'graphics raid shots weather sight pace edge highlands blood speed'],
   [/^web\/(audio|tunes)\.js$/, 'rule', 'guns music shots ears'], [/^web\/(store|sw|bridge|main)\.js$|^web\/index\.html$/, 'rule', 'raid saves faults tape pace keys guns find'],
   [/^web\/gauge\.js$/, 'rule', 'gauge'], [/^web\/(tape|shelf)\.js$/, 'screen', 'tape shelf'], [/^web\/font\.js$|^web\/fonts\//, 'rule', 'design wiki'],
@@ -88,7 +88,7 @@ for (const n of (opt('also') || '').split(',').filter(Boolean)) { const [a, ...w
 const of = (k) => S[k.split(' ')[0]], cost = (k) => of(k).s, long = (a, b) => cost(b) - cost(a), keys = [...picked.keys()].sort(long);
 const spread = (ks, n) => { const bins = Array.from({ length: n }, () => ({ s: 0, ks: [] })); for (const k of ks) { const b = bins.reduce((a, c) => (c.s < a.s ? c : a)); b.ks.push(k); b.s += cost(k); } return bins.map((b) => b.ks).filter((b) => b.length); };
 const alone = keys.filter((k) => of(k).alone), rest = keys.filter((k) => !of(k).alone), total = (ks) => ks.reduce((a, k) => a + cost(k), 0);
-const shards = [...spread(rest, Math.min(has('full') ? 15 : 6, Math.ceil(total(rest) / 500))), ...spread(alone, Math.min(3, Math.ceil(total(alone) / 130)))];
+const shards = [...spread(rest, Math.min(has('full') ? 15 : 3, Math.ceil(total(rest) / 500))), ...spread(alone, Math.min(has('full') ? 3 : 1, Math.ceil(total(alone) / 130)))];
 if (has('matrix')) { console.log(JSON.stringify(shards.map((ks, i) => ({ n: i + 1, of: shards.length, runs: ks.join(';'), relay: ks.some((k) => of(k).relay) })))); process.exit(0); }
 if (has('plan')) { const by = new Map(); for (const k of keys) by.set(picked.get(k), [...(by.get(picked.get(k)) || []), k]); for (const [why, ks] of by) console.log(`${why}\n    ${ks.join(', ')}`); console.log(keys.length ? `${keys.length} browser runs, about ${Math.ceil((total(rest) / 12 + total(alone)) / 60)} min here` : 'No browser suite covers this change. blood test is enough.'); process.exit(0); }
 const mine = keys;
@@ -101,7 +101,7 @@ fs.mkdirSync('tests/out/logs', { recursive: true });
 const failed = [], began = Date.now();
 const run = (k) => new Promise((done) => {
   const [n, ...w] = k.split(' '), log = `tests/out/logs/${k.replace(/ /g, '_')}.log`, t = Date.now(), to = fs.createWriteStream(log);
-  const c = spawn(process.execPath, [`tests/${n}.${of(k).ext || 'cjs'}`, ...w], { stdio: ['ignore', 'pipe', 'pipe'] }), clock = setTimeout(() => { to.write('\nFAIL  took more than ten minutes\n'); c.kill('SIGKILL'); }, 6e5);
+  const c = spawn(process.execPath, [`tests/${n}.${of(k).ext || 'cjs'}`, ...w], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...(of(k).looks || has('pictures') ? {} : { PICTURES: 'few' }) } }), clock = setTimeout(() => { to.write('\nFAIL  took more than ten minutes\n'); c.kill('SIGKILL'); }, 6e5);
   c.stdout.pipe(to, { end: false }); c.stderr.pipe(to, { end: false });
   c.on('close', (code) => { clearTimeout(clock); to.end(() => { const s = Math.round((Date.now() - t) / 1000); console.log(`${code === 0 ? 'ok  ' : 'FAIL'}  ${k}  ${s} s`); if (code !== 0) { failed.push(k); const l = fs.readFileSync(log, 'utf8').split('\n').filter((q) => q && !/^pass/.test(q)); console.log(l.slice(0, 12).map((q) => `      ${q.slice(0, 400)}`).join('\n')); } done(); }); });
 });
