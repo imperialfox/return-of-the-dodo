@@ -91,3 +91,13 @@ test "on a borrowed trip they go back with everything else, and older remains st
     s.die("A test")
     assert s.pro.cash == 500 && s.pro.remains.len() == had
 }
+
+test "the guided first trip costs nothing" {
+    let s = Sim.new(4)
+    assert s.deploy_first(4)
+    let had = s.pro.cash
+    s.pro.cash += 80
+    s.tally.cash = 80
+    s.die("A test")
+    assert s.pro.cash == had + 80
+}
