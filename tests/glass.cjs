@@ -2,7 +2,7 @@
 // node tests/glass.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, hands } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
-const PLAY = 0, SCREEN = 28, CARD = 3470, BUY = 3480, ARMOUR = 3481, TAB = 10, TINT = 3900, LESS = 3911, MORE = 3914, READY = 3917, OUTSIDE = 3921, FULL = 3922, USUAL = 3923, ANY = 3924, VANILLA = 103494661, JERSEY = 1, OILSKIN = 3, TAILS = 5, GOVERNOR = 7, TEN_TIMES = 1;
+const PLAY = 0, SCREEN = 28, CARD = 3470, BUY = 3480, ARMOUR = 3481, TAB = 10, TINT = 3970, LESS = 3981, MORE = 3984, READY = 3987, OUTSIDE = 3991, FULL = 3992, USUAL = 3993, ANY = 3994, VANILLA = 103494661, JERSEY = 1, OILSKIN = 3, TAILS = 5, GOVERNOR = 7, TEN_TIMES = 1;
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  glass ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
 const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; };
