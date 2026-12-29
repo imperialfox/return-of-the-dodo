@@ -59,7 +59,7 @@ pub fn Sim.in_beak(s: Sim) -> i64 {
     let best: f32 = 1.75
     let who: i64 = -1
     for i in 0..s.mobs.len() {
-        if s.mobs[i].mood == .Dead { continue }
+        if s.mobs[i].mood == .Dead || s.friendly(i) { continue }
         let dx = s.mobs[i].x - s.me.x
         let dz = s.mobs[i].z - s.me.z
         let d = (dx * dx + dz * dz).sqrt() - breed(s.mobs[i].kind).r * 0.5
@@ -203,7 +203,7 @@ priv fn Sim.bat_back(mut s: Sim, m: Melee) {
 /// Whatever killed this one also throws it back, up to `far` metres. The heavier it was, the less it minds.
 pub fn Sim.hurl(mut s: Sim, i: u64, dx: f32, dz: f32, far: f32) {
     let kind = s.mobs[i].kind
-    let some = far * (if is_boss(kind) { 0.15 } else if tusked(kind) { 0.45 } else { 1.0 })
+    let some = far * (if s.bent(C_LOW) { 2.6 } else if s.bent(C_BOUNCE) { 1.7 } else { 1.0 }) * (if is_boss(kind) { 0.15 } else if tusked(kind) { 0.45 } else { 1.0 })
     if s.mobs[i].mood == .Dead && some > 0.0 { s.shoves.push(Shove { who: i.to_i32(), dx, dz, far: some }) }
 }
 

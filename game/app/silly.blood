@@ -1,0 +1,135 @@
+/// Phase four of the command line: the silly commands, and the three that change whose side anybody is on.
+/// What they do to the rules is in game/sim/sides.blood and cheats.blood, and what they do to the picture in game/art/silly.blood.
+namespace app
+
+fn App.about_silly(mut a: App, name: str, rest: str) -> Reply {
+    if name == "party" { let on = wanted(rest, a.scene.antics.party); a.scene.antics.party = on; return done(if on { "Everybody is invited" } else { "The party is over. Somebody has to sweep up" }) }
+    if name == "disco" { let on = wanted(rest, a.scene.antics.disco); a.scene.antics.disco = on; return done(if on { "The lights are lower and there are more of them" } else { "Ordinary light, for ordinary people" }) }
+    if name == "dance" { return a.flip(sim.C_DANCE, rest, "They were waiting for somebody to ask", "Back to work") }
+    if name == "honk" { a.sim.honk(); return done("") }
+    if name == "parade" { return a.flip(sim.C_PARADE, rest, "Walk, and they walk behind you", "Fall out") }
+    if name == "bighead" { let on = wanted(rest, a.scene.antics.heads); a.scene.antics.heads = on; return done(if on { "Everybody has had ideas" } else { "Heads back to size" }) }
+    if name == "tinyrats" { let on = wanted(rest, a.scene.antics.tiny); a.scene.antics.tiny = on; return done(if on { "They look smaller from here. They hit as hard as ever" } else { "Full size again" }) }
+    if name == "moonwalk" { let on = wanted(rest, a.scene.antics.moon); a.scene.antics.moon = on; return done(if on { "Forwards, backwards" } else { "Forwards, forwards" }) }
+    if name == "upsidedown" { let on = wanted(rest, a.scene.antics.flip); a.scene.antics.flip = on; return done(if on { "Up is down, and your feet have not been told" } else { "The right way up" }) }
+    if name == "lowgravity" { return a.flip(sim.C_LOW, rest, "Mind the ceiling, eventually", "Down is down again") }
+    if name == "bouncy" { return a.flip(sim.C_BOUNCE, rest, "Everything comes back, bullets included", "Things stay where they land") }
+    // The money is real; only the weather is for show.
+    let _ = a.sim.give(sim.CASH, 500)
+    a.scene.antics.rich = 4.0
+    done("500 rupees, with a chance of more")
+}
+
+fn App.sober_up(mut a: App) {
+    a.scene.antics = art.SOBER
+    a.sim.leave_host()
+    let _ = a.sim.make_peace()
+}
+
+/// What of all this is going on, a line each.
+fn App.antics_on(a: App, mut out: Vec<str>) {
+    let q = a.scene.antics
+    for (on, say) in [(q.party, "A party"), (q.disco, "Disco"), (a.sim.bent(sim.C_DANCE), "Everybody dances"), (a.sim.bent(sim.C_PARADE), "A parade"), (q.heads, "Big heads"), (q.tiny, "Tiny enemies"), (q.moon, "Moonwalking"), (q.flip, "Upside down"), (a.sim.bent(sim.C_LOW), "Low gravity"), (a.sim.bent(sim.C_BOUNCE), "Bouncy")] { if on { out.push(say.clone()) } }
+    let k = a.sim.host()
+    if k >= 0 { out.push("You are ${a_foe(a.sim.mobs[k.to_u64()].kind)}") }
+    let (n, red, blue): (u32, u32, u32) = (0, 0, 0)
+    for m in a.sim.mobs { if m.mood == .Dead { continue }; let t = m.whose(); if t == sim.FRIEND { n += 1 } else if t == sim.REDS { red += 1 } else if t == sim.BLUES { blue += 1 } }
+    if red + blue > 0 { out.push("A fight, $red against $blue") }
+    if n > 0 { out.push(if n == 1 { "One friend" } else { "$n friends" }) }
+}
+
+/// "a Bailiff", "an Auditor", "the Factor".
+fn a_foe(k: u32) -> str { let n = foe_name(k); if n.starts_with("The ") { inside(n) } else if n.starts_with("A") { "an $n" } else { "a $n" } }
+
+/// The one of this kind nearest to where the dodo aims, or of any kind with -1, that has not been spoken for.
+priv fn App.nearest_like(a: App, kind: i64) -> i64 {
+    let best: f32 = 9999.0
+    let who = -1i64
+    for i in 0..a.sim.mobs.len() {
+        let m = a.sim.mobs[i]
+        if m.mood == .Dead || kind >= 0 && m.kind.to_i64() != kind || m.whose() == sim.SELF { continue }
+        let d = sim.dist(m.x, m.z, a.sim.me.aim_x, a.sim.me.aim_z)
+        if d < best { best = d; who = i.to_i64() }
+    }
+    who
+}
+
+fn App.take_ally(mut a: App, rest: str) -> Reply {
+    if rest == "off" { let n = a.sim.make_peace(); return done(if n == 0 { "You had no friends to lose" } else { "They work for the Company again" }) }
+    if rest == "everybody" || rest == "all" {
+        let n: u32 = 0
+        for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].mood != .Dead && a.sim.mobs[i].whose() != sim.SELF { a.sim.enlist(i, sim.FRIEND); n += 1 } }
+        return if n == 0 { no("There is nobody here to be friends with") } else { done(if n == 1 { "One friend. It is a start" } else { "$n friends, all of a sudden" }) }
+    }
+    if rest.len() == 0 {
+        let k = a.nearest_like(-1)
+        if k < 0 { return no("There is nobody here. /ally monkey brings one") }
+        a.sim.enlist(k.to_u64(), sim.FRIEND)
+        return done("${foe_name(a.sim.mobs[k.to_u64()].kind)} is with you now")
+    }
+    let (what, n) = with_count(rest, 1.0)
+    let like = foes_like("@foe", what)
+    if like.len() == 0 { return no("Nobody is called \"$what\"") }
+    let came: u32 = 0
+    for _i in 0..sim.clampf(n, 1.0, 20.0).to_u32() { if a.sim.room_for_one() && a.sim.summon(like[0]) { a.sim.enlist(a.sim.mobs.len() - 1, sim.FRIEND); came += 1 } }
+    if came == 0 { return no("The room is full. Clear it first") }
+    done(if came == 1 { "${foe_name(like[0])}, on your side" } else { "$came of them, on your side" })
+}
+
+fn App.be_one(mut a: App, rest: str) -> Reply {
+    if rest == "off" || rest.len() == 0 && a.sim.host() >= 0 {
+        if a.sim.host() < 0 { return no("You are nobody but yourself") }
+        a.sim.leave_host()
+        return done("Yourself again. It would like a word")
+    }
+    let kind = -1i64
+    if rest.len() > 0 {
+        let like = foes_like("@foe", rest)
+        if like.len() == 0 { return no("Nobody is called \"$rest\"") }
+        kind = like[0].to_i64()
+    }
+    let k = a.nearest_like(kind)
+    if k < 0 {
+        if kind < 0 { return no("There is nobody here to be. /possess boar brings one") }
+        if !a.sim.summon(kind.to_u32()) { return no("The room is full. Clear it first") }
+        k = a.sim.mobs.len().to_i64() - 1
+    }
+    let _ = a.sim.possess(k.to_u64())
+    let what = a.sim.mobs[k.to_u64()].kind
+    done("You are ${a_foe(what)}. Fire is to ${knack(what)}, and nobody suspects a thing until you do")
+}
+
+/// What each of them does best, as a verb.
+fn knack(kind: u32) -> str { if sim.tusked(kind) { "charge" } else if kind == sim.TRACKER { "leap" } else if kind == sim.CARTOGRAPHER { "call a rocket" } else if kind == sim.TEMP { "hit" } else { "shoot" } }
+
+fn App.start_fight(mut a: App, rest: str) -> Reply {
+    let (what, n) = with_count(rest, 5.0)
+    // Some names are two words, so every way of cutting it in two is tried.
+    let words = what.split(" ")
+    let (one, two) = (-1i64, -1i64)
+    for cut in 1..words.len() {
+        let (l, r): (str, str) = ("", "")
+        for i in 0..words.len() { if i < cut { l = "$l ${words[i]}" } else { r = "$r ${words[i]}" } }
+        let (x, y) = (foes_like("@foe", l.trim()), foes_like("@foe", r.trim()))
+        if one < 0 && x.len() > 0 && y.len() > 0 { one = x[0].to_i64(); two = y[0].to_i64() }
+    }
+    if one < 0 { return no("Two names, please: /fight rats monkeys") }
+    let each = sim.clampf(n, 1.0, 15.0).to_u32()
+    let came = a.sim.stage_fight(one.to_u32(), two.to_u32(), each)
+    if came == 0 { return no("The room is full. Clear it first") }
+    done("${foe_name(one.to_u32())} against ${foe_name(two.to_u32())}, ${came / 2} a side. Best stand back")
+}
+priv const PAIRS: [str; 5] = ["Clerk Macaque", "Bailiff Tracker", "Temp Clerk", "Auditor Macaque", "Tracker Temp"]
+fn pairs() -> Vec<str> { let out: Vec<str> = []; for p in PAIRS { out.push(p.clone()) }; out }
+
+/// What the dodo has to work with while it is somebody else, where its gun would be.
+fn App.host_card(mut a: App, x: f32, y: f32, w: f32, h: f32) {
+    let i = a.sim.host().to_u64()
+    let small = a.ui.small
+    let (kind, load, wait) = (a.sim.mobs[i].kind, a.sim.mobs[i].load, a.sim.mobs[i].reload > 0.0)
+    a.ui.text(HEAD, if small { 16.0 } else { 22.0 }, x + 14.0, y + h * 0.34, foe_name(kind), CREAM, 1.0, .Left)
+    let verb = knack(kind)
+    a.ui.text(BODY, if small { 11.0 } else { 14.0 }, x + 14.0, y + h * 0.74, if wait { "Reloading" } else if sim.tusked(kind) { "Fire to charge" } else if kind == sim.CARTOGRAPHER { "Fire for a rocket" } else { "Fire to $verb" }, DIM, 1.0, .Left)
+    if a.sim.mobs[i].arms() > 0 && kind != sim.CARTOGRAPHER { a.ui.text(HEAD, if small { 24.0 } else { 36.0 }, x + w - 14.0, y + h * 0.42, "$load", if load < 3 { RED } else { CREAM }, 1.0, .Right) }
+    if a.sim.disguised() { a.ui.text(BODY, if small { 11.0 } else { 13.0 }, x + w - 14.0, y + h * 0.80, "Unnoticed", LEAF, 1.0, .Right) }
+}
