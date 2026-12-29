@@ -10,6 +10,18 @@ Steady your aim and stand still: both make your shots much tighter. Each shot ki
 
 A shot that kills throws the body back, a little further from a shotgun, rifle or revolver. What it carried lands with it.
 
+## What a shot leaves behind
+<!-- also: blood splatter pool gore marks holes hole stain bodies disappear birds bird flew fly tree pigeons echo -->
+
+Hits draw blood, and a pool spreads slowly under the dead. On a trip it stays until you leave, and so do bullet holes in walls, though with a great many the oldest go first. In the old mill all of it fades within half a minute. There is no setting for it. It is only for show: nobody follows it, and it gives nobody away.
+
+A shot can send the birds up out of a tree near it. Nobody hears them, so they cost you nothing, though the shot itself may. A [corn cob](guns.md) on the end of the gun leaves them where they are.
+
+## A quick streak
+<!-- also: combo multiplier x2 x3 x4 x5 number under dodo killstreak downsizing restructuring -->
+
+Two retired within 2.5 seconds of each other belong to one streak, and a count such as "x4" shows under you. It pays nothing. "Damage numbers" under [Easier to see](settings.md) hides it.
+
 ## Cover
 <!-- also: hide wall sandbag protect crouch -->
 
