@@ -546,7 +546,7 @@ void main() {
 
 // Whatever lies flat on a floor or a wall. The numbers are those in game/art/marks.blood: 0 a spray, 1 a pool, 2 a bullet hole, 3 a footprint.
 export const marks = {
-  vs: HEAD + FRAME + `
+  vs: HEAD + FRAME + ROLL + SWELL + `
 layout(location=0) in vec2 aQ;
 layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iC; layout(location=7) in vec2 iD;
 out vec2 vQ; out vec3 vP; flat out vec3 vN; flat out vec3 vT; flat out vec4 vK; flat out float vS;
@@ -556,6 +556,14 @@ void main() {
   vec3 a = normalize(d - n * dot(d, n)), b = cross(n, a);
   vec3 p = iA.xyz + (a * aQ.y + b * aQ.x) * iA.w * 1.3;
   vQ = aQ * 1.3; vP = p; vN = n; vT = a; vK = vec4(iB.w, iC.zw, iD.x);
+  // A footprint goes with the first wave that has climbed past it since it was made. Its age is where the others say how dry they are.
+  if (iB.w > 2.5 && iB.w < 3.5 && uTiltK.w < 0.5 && iA.y < 0.42) {
+    float roll = rolling(iA.xz); vec2 s = swell(roll, 0.0);
+    for (int k = 0; k < 20; k++) {
+      float high = swell(roll - float(k), 0.0).y, ago = s.x + float(k) - 0.26 * clamp(iA.y / high, 0.0, 1.0);
+      if (high > iA.y + 0.004 && ago > 0.0 && ago < iC.w * 0.13) vK.w *= 1.0 - smoothstep(0.0, 0.10, ago);
+    }
+  }
   // Judged a little nearer than it is, so boards, flagstones and the grain of the land do not swallow it.
   vec4 q = uView * vec4(p, 1.0), near = uView * vec4(p + normalize(uEye.xyz - p) * 0.07, 1.0);
   gl_Position = vec4(q.xy, near.z / near.w * q.w, q.w);
@@ -581,7 +589,7 @@ void main() {
     o = vec4(warm * vec3(1.0, 0.86, 0.72) * k * (0.75 + (g.r - 0.5) * 0.5), 0.0); return;
   }
   if (vK.x > 2.5) {
-    // Pressed into sand or mud: three toes and a heel for a bird, a pad and toes for a paw, two halves for a hoof. The far edge catches the light.
+    // Pressed into sand or mud: three toes and a heel for a bird, a pad and toes for a paw, two halves for a hoof. The far edge catches the light. A seed below 0 is mud.
     vec2 q = vec2(abs(vQ.x), vQ.y); float e;
     if (vS < 0.25) {
       vec2 m = vec2(vQ.x, vQ.y + 0.25), k = vec2(abs(m.x), m.y), t = vec2(0.62, 0.78);
@@ -593,7 +601,7 @@ void main() {
     float in_ = smoothstep(0.05, -0.08, e), rim = smoothstep(0.22, 0.04, e) * (1.0 - in_);
     a = max(in_ * 0.78, rim * 0.38) * vK.w; if (a < 0.01) discard;
     n = normalize(n + normalize(slope + vec3(1e-5)) * (in_ * smoothstep(-0.25, 0.0, e) - rim) * 0.8);
-    o = vec4(fogged(lit(mix(vec3(0.74, 0.60, 0.40), vec3(0.20, 0.13, 0.075), in_), n, vP, 0.95, 1.0, 0.0, 0.0), vP) * a, a); return;
+    o = vec4(fogged(lit(seed < 0.0 ? mix(vec3(0.25, 0.135, 0.085), vec3(0.050, 0.028, 0.018), in_) : mix(vec3(0.74, 0.60, 0.40), vec3(0.20, 0.13, 0.075), in_), n, vP, 0.95, 1.0, 0.0, 0.0), vP) * a, a); return;
   }
   if (vK.x > 1.5) {
     // A dark hole in a pale, splintered rim.
