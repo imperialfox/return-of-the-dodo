@@ -119,7 +119,7 @@ test "a hit while the purse is up and nobody is paid; the money is on the floor"
 test "below half he empties his drawer once, never at his own feet" {
     for gap in [2.5f32, 7.0] {
         let s = office(gap, 0)
-        s.hit_mob(0, 240.0, 9, false, 0.0, -1.0)
+        s.hit_mob(0, breed(FACTOR).hp * 0.58, 9, false, 0.0, -1.0)
         assert s.mobs[0].hp < s.whole(0) * 0.5 && s.pots.len() == 3
         for q in s.pots { assert dist(q.tx, q.tz, s.mobs[0].x, s.mobs[0].z) > BLAST_R && q.fuse >= FOE_FUSE }
         s.hit_mob(0, 20.0, 9, false, 0.0, -1.0)
@@ -164,9 +164,13 @@ test "his books are kept with the raid" {
     s.mobs.clear()
     s.add_mob(FACTOR, 38.0, -44.0, 38.0, -44.0, 2.0, 0)
     s.add_mob(CLERK, 36.0, -44.0, 38.0, -44.0, 2.0, 0)
-    s.hit_mob(0, 240.0, 9, false, 0.0, -1.0)
+    s.hit_mob(0, breed(FACTOR).hp * 0.58, 9, false, 0.0, -1.0)
     s.mobs[1].paid = .Some(4.0)
     let q = Sim.new(1)
     q.load_text(s.save_text()) catch { _ => assert false }
     assert q.mobs[0].desk_of().drawer && q.mobs[1].hurried()
+}
+
+test "in horde mode he is as tough as he always was" {
+    assert (breed(FACTOR).hp * MILL_SHARE - 330.0).abs() < 0.01
 }
