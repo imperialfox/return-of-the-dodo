@@ -6,6 +6,8 @@ EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
 EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land'; EV[70] = 'vault'; EV[71] = 'prank'; EV[74] = 'huff'; EV[72] = 'tune'; EV[73] = 'shatter';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 EV[75] = 'splinter'; EV[76] = 'hollow'; EV[77] = 'whizz';
+// Warnings, by number: they stay clear when low health muffles the rest. Peck, notice, alert, lost, snort, crash, laser, blast, panic, rocket, lit fuse, trip wire, murmur, own breath, a near miss.
+const KEEN = new Set([11, 13, 14, 15, 16, 17, 36, 38, 41, 42, 50, 52, 63, 74, 77]);
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -29,6 +31,8 @@ export class Sound {
     this.sfx = gain(0.8, this.master); this.music = gain(0, this.master); this.amb = gain(0, this.master);
     // Low health closes the world in; menus muffle it.
     this.veil = c.createBiquadFilter(); this.veil.type = 'lowpass'; this.veil.frequency.value = 18000; this.veil.connect(this.sfx);
+    // What a badly hurt dodo still hears well: whoever is after it, its own breath, and the buttons.
+    this.keen = c.createBiquadFilter(); this.keen.type = 'lowpass'; this.keen.frequency.value = 18000; this.keen.connect(this.sfx);
     this.white = this.noise(2, () => Math.random() * 2 - 1);
     let b = 0; this.brown = this.noise(6, () => (b = (b + (Math.random() * 2 - 1) * 0.04) * 0.985) * 5);
     // An outdoor tail: dense at first, thinning out.
@@ -95,7 +99,7 @@ export class Sound {
     let end = g;
     if (at && !at.here) end = this.ears(g, at);
     else if (c.createStereoPanner) { end = c.createStereoPanner(); end.pan.value = at ? 0 : pan; g.connect(end); }
-    end.connect(this.veil);
+    end.connect(this.near ? this.keen : this.veil);
     const send = (v, to) => { const w = c.createGain(); w.gain.value = v; end.connect(w); w.connect(to); };
     // Under a roof the room answers instead of the open air. The further off, the more of a sound is echo.
     if (at?.place && !shot) send((at.place === 2 ? 0.24 : 0.32) + wet * 0.5 + at.far * 0.5, at.place === 2 ? this.hall : this.room);
@@ -194,8 +198,10 @@ export class Sound {
   // ── recipes ──
   play(kind, gain, pan, a, b, ...where) {
     if (!this.c || this.c.state !== 'running') return;
+    this.near = kind >= 100 || KEEN.has(kind) || (kind === 0 || kind === 7) && a >= 10;
     if (kind >= 100) { const o = this.out(0.35, 0); if (kind === 101) this.tone(o, 'triangle', 900, 760, 0.03, 0.25); else if (kind === 102) { this.tone(o, 'triangle', 420, 260, 0.07, 0.7); this.hiss(o, 'highpass', 3000, 3000, 0.5, 0.02, 0.25); } else if (kind === 103) this.hiss(o, 'bandpass', 700, 2200, 0.8, 0.12, 0.45, 0, 0.03); else this.hiss(o, 'bandpass', 1900, 600, 0.8, 0.10, 0.4, 0, 0.02); return; }
     this[EV[kind]]?.(gain, where.length ? new Spot(pan, ...where) : pan, a, b);
+    this.near = false;
   }
 
   shot(v, p, a, how) {
@@ -274,10 +280,12 @@ export class Sound {
     this.step(v, p, a, 1); if (wet) this.step(v * 0.7, p, a, 1);
   }
 
-  /** The dodo's own breath, `b` how hard: 0 in, 1 out, 2 out under a load, 3 the push into a sprint. Close by and soft, as it comes round again and again. */
+  /** The dodo's own breath, `b` how hard: 0 in, 1 out, 2 out under a load, 3 the push into a sprint, 4 in and 5 out when badly hurt. Close by and soft, as it comes round again and again. */
   huff(v, p, a, b) {
     const o = this.out(v * (a === 3 ? 0.3 : 0.05 + 0.13 * b), p), j = rnd(0.92, 1.09);
     if (a === 3) { this.hiss(o, 'lowpass', 1500 * j, 320, 0.8, 0.1, 0.9, 0, 0.006); this.hiss(o, 'bandpass', 420 * j, 1250, 0.9, 0.17, 0.8, 0.03, 0.05); return; } // feet, then feathers
+    if (a === 4) { this.hiss(o, 'bandpass', 700 * j, 1150, 1.6, 0.5, 0.9, 0, 0.3); this.hiss(o, 'bandpass', 1900 * j, 2300, 3, 0.09, 0.35, 0.36, 0.03); return; } // drawn in slowly, with a catch at the top
+    if (a === 5) { this.hiss(o, 'lowpass', 1000 * j, 330, 1, 0.75, 1.5, 0, 0.07); for (let i = 0; i < 5; i++) this.tone(o, 'triangle', (150 - i * 6) * j, 120, 0.075, 0.42 - i * 0.05, 0.04 + i * 0.085, 0.02); return; } // let go again, shaking, from the chest
     if (a === 0) { this.hiss(o, 'bandpass', 1500 * j, 2300, 1.3, 0.13, 0.55, 0, 0.06); return; }
     this.hiss(o, 'bandpass', (a === 2 ? 900 : 1250) * j, a === 2 ? 420 : 640, 1.1, 0.2, 1, 0, 0.035);
     this.tone(o, 'triangle', (a === 2 ? 235 : 330) * j, a === 2 ? 170 : 265, 0.11, a === 2 ? 0.3 : 0.14, 0.01, 0.03);
@@ -563,6 +571,9 @@ export class Sound {
   panic(v, p, k) { const f = [980, 860, 760, 300, 260, 200, 1700, 400][k] || 900; for (let i = 0; i < 4; i++) this.squawk(v * 0.4, p, f * (i % 2 ? 1.3 : 1), f * (i % 2 ? 0.9 : 1.35), 0.09, i * 0.11); }
   sneeze(v, p, k) { const f = [600, 640, 520, 260, 210, 160, 1150, 350][k] || 600; this.squawk(v * 0.35, p, f, f * 1.25, 0.12); this.hiss(this.out(v * 0.6, p), 'bandpass', 2600, 1100, 0.9, 0.15, 1, 0.13); }
 
+  /** `low` is 0 at two fifths of the dodo's health and 1 at none. The world closes in by equal steps to an ear, and has closed in at a seventh. Whoever is after the dodo keeps the taps that say where they are. */
+  dull(low, ease = 0.35) { const k = Math.min(low * 1.5, 1), t = this.c.currentTime; this.veil.frequency.setTargetAtTime(18000 * 0.05 ** k, t, ease); this.keen.frequency.setTargetAtTime(18000 * 0.4 ** k, t, ease); }
+
   // ── every frame ──
   tick(events, n, air) {
     if (!this.c) return;
@@ -573,7 +584,7 @@ export class Sound {
     const t = this.c.currentTime, [surf, wind, storm, birds, home, danger, low, still, sfx, music, amb, cane] = air;
     const ease = (p, v, s = 0.4) => p.setTargetAtTime(v, t, s), room = 1 - (air[18] || 0) * 0.35 * (1 - danger * 0.6); // somebody unseen is about: make way
     ease(this.sfx.gain, sfx * sfx * 1.3, 0.05); ease(this.music.gain, music * music * 1.1 * (0.4 + still * 0.6) * room, 0.25); ease(this.amb.gain, amb * amb * 1.2 * still * room, 0.25);
-    ease(this.veil.frequency, 18000 * (1 - low * 0.93), 0.2);
+    this.dull(low);
     ease(this.beds.surf.gain, surf * (0.34 + 0.22 * Math.sin(t * 0.62) * Math.sin(t * 0.17 + 1)), 0.5); ease(this.beds.wind.gain, wind * 0.55); this.rains(air[14] || 0, air[15], storm); this.croaks(t, (air[16] || 0) * still); ease(this.beds.roar.gain, storm * 0.9); ease(this.beds.cane.gain, cane * (0.014 + wind * 0.05));
     // A recording takes the place of the tune made here. The heartbeat of a badly hurt dodo stays, because it is a warning.
     const rush = air[17] || 0; this.tunes.tick(air[13] || 0, rush, air[19] ?? 1); const rec = this.tunes.n > 0, own = rec ? 0 : 1, beat = rec ? air[20] || 0 : danger;

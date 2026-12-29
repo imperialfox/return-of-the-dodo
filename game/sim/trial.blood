@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will: the page asks by name.
-pub const TRIALS: [str; 37] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle", "gun-feel", "close-calls", "reloading", "hurt", "wreck-walk"]
+pub const TRIALS: [str; 38] = ["low-health", "rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle", "gun-feel", "close-calls", "reloading", "hurt", "wreck-walk"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -103,6 +103,17 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_SHOT)
         let _ = s.bend(C_MORTAL, true)
         s.say("Cross the planks to the wreck. The Battery fires at you on the way, and you can be hurt here.")
+        return .Some(move s)
+    }
+    if name == "low-health" {
+        // A sliver of life left on a quiet road, and one clerk far enough off to be listened to. God mode is on.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        let _ = s.bend(C_MORTAL, false)
+        s.put_at(2.0, 17.0)
+        s.on_duty(CLERK, 2.0, -2.0, 3.0, 0.0)
+        s.me.hp = s.max_hp() * 0.12
+        s.say("You are badly hurt, and nothing can finish you off. Walk about and listen, then use a bandage.")
         return .Some(move s)
     }
     if name == "sprint" || name == "heavy" {

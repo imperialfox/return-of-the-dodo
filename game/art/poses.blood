@@ -217,7 +217,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     let gait = if flat { 0.0 } else { w.go }
     // Nobody knows how much wind a friend has left.
     let known = seat == c.seat || s.seats.len() == 0
-    if flat { w.effort = RESTED } else if w.effort.breathe(if known { me.wind } else { 100.0 }, w.load, gait, dt) is .Some(h) { c.gasp(s, seat, x, z, h, w.effort.puff) }
+    if flat { w.effort = RESTED } else if w.effort.breathe(if known { me.wind } else { 100.0 }, me.hp / s.max_hp(), w.load, gait, dt) is .Some(h) { c.gasp(s, seat, x, z, h, w.effort.puff) }
     let (run, creep, load, wade) = (w.run, w.creep, w.load, w.wade)
     // Turning on the spot takes small quick steps.
     let shuffle = if flat || rolling { 0.0 } else { sim.sat((spin.abs() - 1.5) / 4.0) * (1.0 - gait) }
@@ -362,9 +362,11 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     // Waddle: weight swings over the standing leg, and the whole bird leans into a start and back from a stop.
     let sway = ph.sin() * (0.15 + load * 0.20 + droop * 0.05 - run * 0.05 - creep * 0.07 + back * 0.04) * foot * vary
     let lean = if flat { 0.0 } else { w.tip.0 }
+    // Badly hurt, it goes down on one foot at every other step and nods with it. The gun does not: aim is as it was.
+    let (limp, lame) = if flat || rolling || over { (0.0f32, 0.0f32) } else { (w.effort.limp(ph, foot), w.effort.hurt) }
     // Stunned, it rocks on its heels.
     let reel = if (s.stunned() || s.dazed()) && !flat { (c.time * 15.0).sin() * 0.22 } else { 0.0 }
-    let body = root.go(ph.sin() * (0.022 + load * 0.04) * foot, 0.64 + bob - crouch, jab * 0.16).roll(sway + (if flat { 0.0 } else { w.list.0 }) + shiver * 0.07 + reel - press * wall_s * 0.24 - rest * wall_s * 0.20 - peer_s * 0.55 - own_way.list).yaw(shiver * 0.10 - ph.sin() * 0.07 * stroll + twist - tend * 0.48).pitch(0.05 + gait * 0.10 * fwd + lean + run * 0.22 + kick * 0.30 + droop * 0.09 + creep * 0.12 + load * 0.13 + jab * 0.35 - c.recoil * 0.09 + press * wall_f * 0.26 - rest * sim.sat(0.0 - wall_f) * 0.32 + peer_f * 0.30 + own_way.bow)
+    let body = root.go(ph.sin() * (0.022 + load * 0.04) * foot, 0.64 + bob * (1.0 - lame * 0.4) - crouch - limp * 0.085, jab * 0.16).roll(sway + (if flat { 0.0 } else { w.list.0 }) + shiver * 0.07 + reel - press * wall_s * 0.24 - rest * wall_s * 0.20 - peer_s * 0.55 - own_way.list - limp * 0.24).yaw(shiver * 0.10 - ph.sin() * 0.07 * stroll + twist - tend * 0.48).pitch(0.05 + gait * 0.10 * fwd + lean + run * 0.22 + kick * 0.30 + droop * 0.09 + lame * 0.07 + limp * 0.10 + creep * 0.12 + load * 0.13 + jab * 0.35 - c.recoil * 0.09 + press * wall_f * 0.26 - rest * sim.sat(0.0 - wall_f) * 0.32 + peer_f * 0.30 + own_way.bow)
     if show.bow != 0.0 { body = body.pitch(show.bow) }
     // Squash as each foot lands, stretch between.
     let land = (ph * 2.0).cos() * (0.022 + load * 0.022) * foot
@@ -416,8 +418,9 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
         let swing = at.sin()
         // High and careful on tiptoe or in water, kicked up behind at a run, dragged under a load.
         let air = sim.maxf(at.cos(), 0.0) * foot
-        let lift = air * (0.13 + creep * 0.05 + wade * 0.13 + run * 0.05 - load * 0.06 + skip * 0.08)
-        let reach = 0.72 + run * 0.22 - creep * 0.14 - load * 0.14 - back * 0.14
+        let drag: f32 = if i == 0 { 1.0 - lame * 0.55 } else { 1.0 }
+        let lift = air * drag * (0.13 + creep * 0.05 + wade * 0.13 + run * 0.05 - load * 0.06 + skip * 0.08)
+        let reach = drag * 0.72 + run * 0.22 - creep * 0.14 - load * 0.14 - back * 0.14
         let idle: f32 = if flat { 0.5 } else if over { tucked * (0.95 + q * 0.18) } else if rolling { if w.roll == 2 { 0.7 } else { 1.1 } } else { 0.0 }
         let kick = if show.flop > 0.9 { sim.sat((c.time * 1.7 + q).sin() * 4.0 - 3.0) * (c.time * 30.0).sin() * 0.35 - 0.5 } else if flat { (c.time * 14.0 + q).sin() * 0.3 * (if s.down > 0.0 { 0.35 } else { 1.0 - sim.sat(me.swap) }) } else { 0.0 }
         // With its back to a wall, one foot goes up against it.
