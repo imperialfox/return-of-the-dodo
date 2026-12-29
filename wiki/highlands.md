@@ -4,7 +4,7 @@
 The other place the hatch can lead. A cloud forest, cut in two by a river, with cliffs behind it and a long drop in front. It is open from your first day, but it is rougher than the Cane Coast: more staff, more auditors and better loot. The [Cartographer](company.md) commands the Signal Station, and one [locked room](places.md) stands south of it. Tall wild cane hides you here too, and it hides macaques and bailiffs. [Trackers](company.md) live only here, and follow where you have walked.
 
 ## Choosing where to go
-<!-- also: change map pick place region hatch select travel switch coast highlands mangrove swamp wrecked third fourth new area padlock not open -->
+<!-- also: change map pick place region hatch select travel switch coast highlands mangrove swamp wrecked wreck shipwreck third fourth new area padlock not open -->
 
 Pick the Cane Coast or the Ebony Highlands at the hatch before you go up. In the Nest, the Map control shows whichever you picked. You surface in the south in both.
 

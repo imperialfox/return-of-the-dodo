@@ -1088,6 +1088,21 @@ void main() {
 }`,
 };
 
+/** The same with the player's own colours on top: a cube that says what becomes of every colour, then the vignette and the grain. The sums are in game/art/tint.blood. */
+export const tinted = {
+  vs: FULL,
+  fs: show.fs.replace('uniform sampler2D uTex;', 'uniform sampler2D uTex, uFilm; uniform highp sampler3D uCube; uniform vec4 uEdge, uGrain, uJump;')
+    .replace('  c += (fract(', `  if (vT.x >= uEdge.w) {
+    c = textureLod(uCube, clamp(c, 0.0, 1.0) * (31.0 / 32.0) + 0.5 / 32.0, 0.0).rgb;
+    c *= 1.0 - uEdge.x * smoothstep(uEdge.y, uEdge.z, length((vT - 0.5) * vec2(1.15, 1.0)));
+    if (uGrain.x > 0.0) {
+      vec4 g = (textureLod(uFilm, gl_FragCoord.xy * uGrain.z / 512.0 + uJump.xy, 0.0) - 0.5) * 5.0; float l = clamp(dot(c, vec3(0.3, 0.59, 0.11)), 0.0, 1.0);
+      c += mix(vec3(g.a), g.rgb, uGrain.y) * uGrain.x * (0.18 + 2.4 * pow(l, 0.7) * (1.0 - l));   // most in the middle tones, as on film
+    }
+  }
+  c += (fract(`),
+};
+
 // Icons: one light, no shadows, straight alpha.
 export const icon = {
   vs: HEAD + `

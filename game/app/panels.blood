@@ -11,6 +11,7 @@ priv const HOURS: [str; 3] = ["Morning", "Late afternoon", "Dusk"]
 pub fn App.panels(mut a: App) {
     // Nothing dims a picture that is being composed.
     if a.screen == .Photo { a.photo_panel(); return }
+    if a.screen == .Colour { a.colour_panel(); return }
     // Behind these the raid goes on and the dodo walks, so nothing dims it.
     a.peek.turn(a.ui.dt)
     // Nor behind a counter in the Nest, which is in pieces round whoever keeps it.
@@ -746,6 +747,8 @@ priv fn App.settings_panel(mut a: App) {
     // In the heading, because below it every bit of room is taken.
     let (tw, th): (f32, f32) = if a.ui.small { (150.0, 41.0) } else { (180.0, 44.0) }
     if a.ui.button(3419, rect(b.x + b.w - tw - 44.0, b.y - th - (if a.ui.small { 1.0 } else { 7.0 }), tw, th), "Make it easier", GOLD, true) { a.open(.Sight); return }
+    let dw: f32 = if a.ui.small { 108.0 } else { 124.0 }
+    if a.ui.button(COLOUR_DOOR, rect(b.x + b.w - tw - dw - 52.0, b.y - th - (if a.ui.small { 1.0 } else { 7.0 }), dw, th), "Colour", INK2, true) { a.open(.Colour); return }
     // Gunfire and music are only choices where there are recordings to choose, and share a row. On a short screen the last two rows then share one too, so that every row stays big enough for a thumb.
     let either = a.taped || a.scored
     let more: f32 = if either { 1.0 } else { 0.0 }
@@ -762,8 +765,12 @@ priv fn App.settings_panel(mut a: App) {
         if guns != a.set.guns { a.set.guns = guns; a.cue(number(.Shot), 0.7, 0.0, sim.G_PISTOL.to_f32(), 0.0) }
     }
     let y = b.y + more * rh
-    a.set.music = a.ui.slider(701, rect(b.x, y + 1.0 * rh, b.w, rh - 3.0), "Music volume", a.set.music)
-    a.set.ambience = a.ui.slider(702, rect(b.x, y + 2.0 * rh, b.w, rh - 3.0), "Wind and sea", a.set.ambience)
+    a.set.music = a.ui.slider(701, rect(b.x, y + 1.0 * rh, half, rh - 3.0), "Music volume", a.set.music)
+    a.set.grade = a.ui.choice(GRADED, rect(b.x + half + 8.0, y + 1.0 * rh, half, rh - 3.0), "Colour grade", ["Off", "On"], a.set.grade)
+    a.set.ambience = a.ui.slider(702, rect(b.x, y + 2.0 * rh, half, rh - 3.0), "Wind and sea", a.set.ambience)
+    // The grain is part of the grade, so with that off there is nothing to choose.
+    if a.set.grade == 1 { let v = a.ui.choice(GRAINED, rect(b.x + half + 8.0, y + 2.0 * rh, half, rh - 3.0), "Film grain", ["On High and up", "On", "Off"], a.set.grain); if v != a.set.grain { a.want_grain(v) } }
+    else { let _ = a.ui.choice(GRAINED, rect(b.x + half + 8.0, y + 2.0 * rh, half, rh - 3.0), "Film grain", ["Off with the grade", "Off with the grade"], 0) }
     // The health bar has half a row: beside the interface size, or beside the shaking where PvP has that place.
     let split = a.linked && tight
     a.set.shake = a.ui.slider(703, rect(b.x, y + 3.0 * rh, if split { half } else { b.w }, rh - 3.0), "Camera shake", a.set.shake)

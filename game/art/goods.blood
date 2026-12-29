@@ -32,6 +32,17 @@ pub fn Pen.goods(mut p: Pen, id: u32) {
     if sim.is_gun(id) { p.m = k.yaw(-1.5707964).size(1.3); p.coarse = 2.0; p.gun(sim.gun_no(id)); p.coarse = 1.0 }
     else if sim.is_melee(id) { p.melee_good(id) }
     else if id >= sim.O_CRATE && id <= sim.O_HOOKS { p.case(id) }
+    else if id == sim.STONE {
+        // Not an item: a pebble, for the wing and for the picture of what will be thrown.
+        p.grain = 0.16
+        p.paint(0x8f8a84, 0.95)
+        p.m = k.go(0.0, 0.13, 0.0).yaw(0.5)
+        p.ball(0.21, 0.13, 0.17, 12, 0.35)
+        p.paint(0xb9b2a6, 0.95)
+        p.m = k.go(0.05, 0.19, 0.05).yaw(0.5)
+        p.ball(0.12, 0.075, 0.10, 9, 0.35)
+        p.grain = 0.05
+    }
     else if id == sim.A_LIGHT { p.rounds(k, 0xb5764a, 0.26, 0.045) }
     else if id == sim.A_LIGHT_AP { p.rounds(k, 0x3a3f4a, 0.26, 0.045) }
     else if id == sim.A_HEAVY { p.rounds(k, 0xb5764a, 0.44, 0.05) }

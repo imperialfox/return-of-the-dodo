@@ -78,6 +78,8 @@ pub const M_FLUME: u32 = 199
 pub const M_OWN_WALL: u32 = 213
 /// The oil lamp on a table under a roof.
 pub const M_TABLE_LAMP: u32 = 236
+/// Soot on the glass of a lantern that has been blown out.
+pub const M_SOOT: u32 = 218
 /// A spent case, lying along z, one unit long. White, so each shot colours its own.
 pub const M_CASE: u32 = 220
 /// The enemies are 240 to 439, the same with fewer triangles to 529, and their mends to 599: people in macaque.blood and rats.blood, four-legged ones in hogs.blood.
@@ -228,6 +230,7 @@ pub fn model_as(id: u32, bird: Bird) -> Mesh {
     else if id >= M_MEND_LAST && id < M_MEND_LAST + 20 { p.mend(7 + (id - M_MEND_LAST) / 10, (id - M_MEND_LAST) % 10) }
     else if id >= M_FOE && id < M_FOE_END { p.foe((id - M_FOE) / 10 % 10, (id - M_FOE) % 10, if id >= M_FOE + 100 { 1.0 } else { 1.9 }) }
     else if id >= M_FOE + FOE_PLAIN && id < M_FOE + FOE_PLAIN + 90 { let k = id - M_FOE - FOE_PLAIN; p.foe(k / 10, k % 10, 3.8) }
+    else if id == M_SOOT { p.paint(0x1a1614, 0.35); p.m = ID.go(0.0, 0.025, 0.0); p.tube(0.078, 0.078, 0.22, 8) }
     else if id == M_TABLE_LAMP { p.lantern(ID, 0.0, 0.0, 0.0) }
     else if id >= M_GOODS && id < M_MODELS { p.goods(id - M_GOODS) }
     move p.mesh

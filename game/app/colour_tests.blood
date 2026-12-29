@@ -1,0 +1,137 @@
+/// The colour grade changes what it says it changes, and nothing that was kept can break it.
+namespace app
+
+priv fn near(a: f32, b: f32) -> bool { (a - b).abs() < 0.004 }
+priv fn dot(r: f32, g: f32, b: f32) -> art.Dot { art.Dot { r, g, b } }
+
+priv fn App.colour_drawn(mut a: App) {
+    let f: Vec<f32> = [1280.0, 720.0]
+    while f.len() < 63 { f.push(0.0) }
+    let w: Vec<u32> = []
+    while w.len() < 12 { w.push(0) }
+    a.frame(1.0 / 60.0, f, w)
+}
+
+test "a grade that was cleared leaves every colour alone and costs nothing" {
+    let blank = art.blank_grade()
+    for c in [dot(0.0, 0.0, 0.0), dot(1.0, 1.0, 1.0), dot(0.8, 0.3, 0.1), dot(0.1, 0.5, 0.9)] {
+        let q = art.graded(blank, c)
+        assert q.r == c.r && q.g == c.g && q.b == c.b
+    }
+    let a = App.new(5)
+    a.set.nodes = blank
+    a.colour_drawn()
+    assert a.look.out[0] == 0.0
+}
+
+test "each node does what its name says" {
+    let was = dot(0.6, 0.4, 0.2)
+    for k in 0..art.NODE_KINDS { assert art.sound_node(art.new_node(k)) && art.idle_node(art.new_node(k)) && !art.node_works(art.new_node(k)) }
+    let light = art.new_node(art.N_EXPOSURE)
+    light[3] = 40.0
+    assert art.graded([light.clone()], was).g > 0.5
+    // No colour left at all.
+    let grey = art.new_node(art.N_BALANCE)
+    grey[5] = -100.0
+    let q = art.graded([grey.clone()], was)
+    assert near(q.r, q.g) && near(q.g, q.b)
+    // A fade lifts black and nothing else does.
+    let fade = art.new_node(art.N_FADE)
+    fade[3] = 50.0
+    assert near(art.graded([fade.clone()], dot(0.0, 0.0, 0.0)).r, 0.14) && near(art.graded([fade.clone()], dot(1.0, 1.0, 1.0)).r, 1.0)
+    // Half as strong does half as much.
+    fade[art.N_MIX] = 50.0
+    assert near(art.graded([fade.clone()], dot(0.0, 0.0, 0.0)).r, 0.07)
+    // Greens can lose their colour while reds keep theirs.
+    let green = art.new_node(art.N_HSL)
+    green[3 + 4 * 3 + 1] = -100.0
+    let (red, leaf) = (art.graded([green.clone()], dot(0.8, 0.2, 0.2)), art.graded([green.clone()], dot(0.2, 0.6, 0.29)))
+    assert near(red.r, 0.8) && near(red.g, 0.2) && leaf.g - leaf.r < 0.1
+    // A tint in the shadows leaves the lights as they are.
+    let blue = art.new_node(art.N_SHADOW)
+    blue[4] = 100.0
+    blue[5] = 40.0
+    let (dark, bright) = (art.graded([blue.clone()], dot(0.1, 0.1, 0.1)), art.graded([blue.clone()], dot(0.9, 0.9, 0.9)))
+    assert dark.b > dark.r + 0.1 && near(bright.b, 0.9)
+}
+
+test "the cube holds the same colours the sums give" {
+    let nodes = art.first_grade()
+    let cube = art.cube(nodes)
+    assert cube.len() == 32 * 32 * 32 * 4
+    let q = art.graded(nodes, dot(20.0 / 31.0, 9.0 / 31.0, 4.0 / 31.0))
+    let at: u64 = ((4 * 32 + 9) * 32 + 20) * 4
+    assert (cube[at].to_f32() - q.r * 255.0).abs() < 1.0 && (cube[at + 1].to_f32() - q.g * 255.0).abs() < 1.0 && (cube[at + 2].to_f32() - q.b * 255.0).abs() < 1.0
+}
+
+test "the vignette never hides whoever stands at the edge" {
+    let n = art.new_node(art.N_VIGNETTE)
+    n[3] = 100.0
+    assert art.laid_over([n.clone()], true).edge < 0.6
+    assert art.laid_over([n.clone(), n.clone(), n.clone()], true).edge <= 0.6
+    // And below there it is as dark as it says.
+    n[3] = 60.0
+    n[art.N_MIX] = 59.0
+    assert near(art.laid_over([n.clone()], true).edge, 0.354)
+}
+
+test "the grain waits for High unless it is told otherwise" {
+    let a = App.new(5)
+    a.set.quality = 1
+    a.scene.detail = 3
+    a.colour_drawn()
+    assert a.look.out[4] > 0.0
+    a.scene.detail = 2
+    a.colour_drawn()
+    assert a.look.out[4] == 0.0 && a.look.out[0] > 0.0
+    a.want_grain(1)
+    a.colour_drawn()
+    assert a.look.out[4] > 0.0
+    a.want_grain(2)
+    a.scene.detail = 5
+    a.colour_drawn()
+    assert a.look.out[4] == 0.0
+    // Asked for where somebody took it away, it comes back, and last.
+    a.set.nodes = [art.new_node(art.N_VIGNETTE), art.new_node(art.N_FADE)]
+    a.want_grain(1)
+    assert a.set.nodes.len() == 3 && art.node_kind(a.set.nodes[2]) == art.N_GRAIN && art.node_works(a.set.nodes[2])
+}
+
+test "it moves as often as it says" {
+    let a = App.new(5)
+    a.scene.detail = 3
+    let moved: u32 = 0
+    for i in 0..60 { let x = a.look.jx; a.colour_drawn(); if a.look.jx != x { moved += 1 } }
+    assert moved >= 47 && moved <= 49
+}
+
+test "whatever was kept, the nodes are sound, in order and not too many" {
+    let odd = art.new_node(art.N_FADE)
+    odd[3] = 900.0
+    let bad: Vec<f32> = [3.0, 1.0]
+    let stranger: Vec<f32> = [44.0, 1.0, 100.0, 5.0]
+    let got = mend_nodes([art.new_node(art.N_GRAIN), bad, stranger, art.new_node(art.N_VIGNETTE), odd])
+    assert got.len() == 3 && art.node_kind(got[0]) == art.N_FADE && got[0][3] == 100.0
+    assert art.node_kind(got[1]) == art.N_VIGNETTE && art.node_kind(got[2]) == art.N_GRAIN
+    let many: Vec<Vec<f32>> = []
+    for i in 0..30 { many.push(art.new_node(art.N_HSL)) }
+    assert mend_nodes(many).len() == art.NODES_MOST
+    let a = App.new(5)
+    a.set.nodes = []
+    a.open(.Colour)
+    a.colour_drawn()
+    assert a.paused() && a.look.out[0] == 0.0
+}
+
+test "a new node goes after the chosen one, and never past the grain" {
+    let a = App.new(5)
+    a.set.nodes = art.blank_grade()
+    a.look.sel = 7
+    a.add_node(art.N_MIXER)
+    assert a.look.sel == 6 && art.node_kind(a.set.nodes[6]) == art.N_MIXER && a.set.nodes.len() == 9
+    a.look.sel = 0
+    a.add_node(art.N_LIGHT)
+    assert a.look.sel == 1 && art.node_kind(a.set.nodes[1]) == art.N_LIGHT && a.set.nodes.len() == 10
+    a.add_node(art.N_LIGHT)
+    assert a.set.nodes.len() == 10
+}
