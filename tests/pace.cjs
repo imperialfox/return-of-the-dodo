@@ -113,7 +113,7 @@ const { open } = require('./driver.cjs');
     const { furnish, hire } = await import('./bridge.js'), real = window.Worker, out = {};
     const run = async (n) => {
       const got = new Map(), sum = (b) => { let h = 7; for (const v of new Uint8Array(b.buffer || b, b.byteOffset || 0, b.byteLength)) h = Math.imul(h ^ v, 16777619) >>> 0; return h; };
-      const r = { gl: {}, addMesh: (id, m) => got.set(id, [sum(m.buf), sum(m.idx), ...m.lo, ...m.hi].join()), image: (d) => sum(d), texture: (...a) => sum(a[6]), bakeIcons() {} };
+      const r = { gl: { texParameteri() {} }, recolour() {}, addMesh: (id, m) => got.set(id, [sum(m.buf), sum(m.idx), ...m.lo, ...m.hi].join()), image: (d) => sum(d), texture: (...a) => sum(a[6]), bakeIcons() {} };
       const helped = await furnish(window.dodo.g, r, () => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }), hire(n));
       return { helped, all: JSON.stringify([[...got].sort((a, b) => a[0] - b[0]), r.noise, r.soil, r.turf, r.lands, r.maps, r.covers]), n: got.size };
     };
