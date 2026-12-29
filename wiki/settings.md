@@ -83,7 +83,7 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 - "Leave" in "Play together" takes you back to your own Nest. So does going up the hatch alone.
 
 ## The test room
-<!-- also: practice restart reset undo take back repeat favourite favourites search place enemies custom enemy gun health target dummy moving god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->
+<!-- also: practice restart reset undo repeat favourite favourites god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->
 
 Open it from the title screen or the pause menu. Nothing there can hurt you, nothing leaves with you, and your real game waits untouched. The Map control opens its menu, which has three pages. LB and RB turn them on a controller.
 
@@ -91,7 +91,7 @@ Open it from the title screen or the pause menu. Nothing there can hurt you, not
 - **Enemies:** choose who, how many, how healthy, with which gun, and what they do. They can do their job, stand still, walk to and fro or sleep. Whoever stands still or walks to and fro is a target and never falls over.
 - **Placing them:** with "Where I point" you click the floor, tap it, or aim and press RT, once for each. Everybody waits until you choose "Done", or press B.
 - **Places:** any named place, straight to a boss or a Tracker, the weather, the light, slow motion, and how worn the clerks are.
-- **Undo** takes back the last thing you did to the room, up to twenty times. **Reset** puts everybody back where they stood when you last arranged it, fills your guns and mends you. On a keyboard U undoes, Backspace resets, and J lets in the last lot again. On a touch screen there is a Reset button beside the action.
+- **Undo** reverses the last thing you did to the room, up to twenty times. **Reset** returns everybody to where they stood when you last arranged it, fills your guns and mends you. On a keyboard U undoes, Backspace resets, and J lets in the last lot again. On a touch screen there is a Reset button beside the action.
 - "Start again" in the pause menu begins the place anew, with the same gear in hand.
 
 ## The command line
