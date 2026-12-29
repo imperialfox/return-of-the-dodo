@@ -96,6 +96,12 @@ pub struct Scene {
     pub mirror: f32, pub posing: bool, pub trying: u32, pub bare: bool
     /// How far it has turned round before the glass.
     pub twirl: f32
+    /// How worn everybody is, 0 to 1, for the test room; below nothing each is as worn as it is.
+    pub scruff: f32
+    /// Draw enemies with under half of the triangles, and no mends.
+    pub plain_foes: bool
+    /// Hats that came off, and how many enemies were drawn in the last picture: see wear.blood.
+    pub hats: Vec<Hat>, pub crowd: u32
     /// The loose ends of their scarves, two to a seat, `BEADS` points to an end.
     pub cloth: Vec<Bead>
     pub roofs: Vec<f32>
@@ -148,7 +154,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, halo: halo_of(HALO), snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false,
+        aspect: 1.7, halo: halo_of(HALO), snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], stained: 0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -182,6 +188,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     c.bits.clear()
     c.coins.clear()
     c.cases.clear()
+    c.hats.clear()
     c.rocks.clear()
     c.stains.clear()
     c.lamps.clear()
@@ -550,11 +557,13 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.yard(s, dt)
     if s.world.map == 1 { c.residents(s) }
     if s.world.map == sim.MILL { c.pace = dt * 3.4; c.works(s) }
+    let seen: u32 = 0
     for i in 0..s.mobs.len() {
         let x = sim.mix(s.mobs[i].px, s.mobs[i].x, alpha)
         let z = sim.mix(s.mobs[i].pz, s.mobs[i].z, alpha)
-        if s.mobs[i].shown > 0.02 && c.visible(x, z, 2.0) { c.mob(s, i, x, s.world.y(x, z), z, dt) }
+        if s.mobs[i].shown > 0.02 && c.visible(x, z, 2.0) { c.mob(s, i, x, s.world.y(x, z), z, dt); seen += 1 }
     }
+    c.crowd = seen
     for q in s.pots {
         if q.what == sim.KEG { continue }
         if q.owner >= 0 && !s.shows(q.x, q.z) && sim.dist(q.x, q.z, px, pz) > 6.0 { continue }
