@@ -96,11 +96,12 @@ priv fn App.read_entry(mut a: App, e: u64) {
     if line != a.wiki.index.pages[page] { a.wiki.jump = line.to_i64(); a.wiki.lit = 1.6 }
 }
 
+/// To the top of a page, at rest.
+pub fn Wiki.rewind(mut w: Wiki) { w.scroll = 0.0; w.speed = 0.0; w.drag = false }
+
 priv fn App.read_page(mut a: App, p: u64) {
     a.wiki.page = p.to_i64()
-    a.wiki.scroll = 0.0
-    a.wiki.speed = 0.0
-    a.wiki.drag = false
+    a.wiki.rewind()
     a.wiki.jump = -1
     a.wiki.lit = 0.0
     a.ui.focus = 0
@@ -378,17 +379,21 @@ priv fn App.wiki_page(mut a: App) {
     let go = a.wiki_text(body, p, false)
     a.ui.unclip()
     a.wiki.lit = sim.maxf(a.wiki.lit - a.ui.dt, 0.0)
-    let far = a.wiki.tall - body.h
-    if far > 1.0 {
-        let long = sim.maxf(body.h * body.h / a.wiki.tall, 30.0)
-        a.ui.fill(rect(b.x + b.w - 5.0, b.y, 5.0, body.h), CREAM, 0.08, 2.5)
-        a.ui.fill(rect(b.x + b.w - 5.0, b.y + (body.h - long) * sim.sat(a.wiki.scroll / far), 5.0, long), CREAM, 0.5, 2.5)
-    }
+    a.scroll_mark(b)
     if go >= 0 { a.ui.clicks.push(2); a.read_page(go.to_u64()) }
 }
 
-/// Wheel, finger, arrow keys and stick all move the page.
-priv fn App.scrolling(mut a: App, b: Box) {
+/// Down the right of a page: how much of it there is, and where this is.
+pub fn App.scroll_mark(mut a: App, b: Box) {
+    let far = a.wiki.tall - b.h
+    if far <= 1.0 { return }
+    let long = sim.maxf(b.h * b.h / a.wiki.tall, 30.0)
+    a.ui.fill(rect(b.x + b.w - 5.0, b.y, 5.0, b.h), CREAM, 0.08, 2.5)
+    a.ui.fill(rect(b.x + b.w - 5.0, b.y + (b.h - long) * sim.sat(a.wiki.scroll / far), 5.0, long), CREAM, 0.5, 2.5)
+}
+
+/// Wheel, finger, arrow keys and stick all move the page. The ship's log scrolls by this too.
+pub fn App.scrolling(mut a: App, b: Box) {
     let dt = sim.maxf(a.ui.dt, 0.001)
     let push: f32 = 0.0
     if a.ui.dev == .Pad {
