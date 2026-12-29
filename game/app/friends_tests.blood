@@ -31,6 +31,8 @@ priv fn on(mut q: Two, n: u64) {
     }
     assert q.a.party[0].truth.print() == q.b.party[0].truth.print()
 }
+/// As if the place were a test room they share.
+priv fn lax(mut q: Two) { q.a.sim.house.lab = true; q.b.sim.house.lab = true; q.a.party[0].truth.house.lab = true; q.b.party[0].truth.house.lab = true }
 priv fn types(mut a: App, s: str) { a.open_line(); a.typed(s); a.run_line(s); if a.screen == .Line { a.close() } }
 priv fn reads(a: App, s: str) -> bool { for q in a.chat.said { if q.text.contains(s) { return true } }; false }
 
@@ -44,8 +46,19 @@ test "talk, and a whisper that is only for one" {
     assert q.a.cli.ok
 }
 
+test "on a real trip there are no cheats for anybody" {
+    let q = two()
+    for s in ["/cheats on", "/bring pigeon", "/bringall", "/tp pigeon", "/healall", "/give rifle", "/slowmo 50", "/allow pigeon give"] {
+        types(mut q.a, s)
+        assert !q.a.cli.ok && q.a.cli.word.contains("test room")
+    }
+    on(mut q, 5)
+    assert !q.a.sim.house.cheats && !q.a.voided() && !q.b.voided()
+}
+
 test "cheats need whoever is in charge, everybody is told, and nobody keeps any of it" {
     let q = two()
+    lax(mut q)
     let was = q.b.keepsake()
     types(mut q.b, "/give rifle")
     assert !q.b.cli.ok

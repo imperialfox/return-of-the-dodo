@@ -44,20 +44,16 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  friend
   await type(b, 'w pip only you'); q = [await lines(a), await lines(c)];
   check(/only you/.test(q[1]) && !/only you/.test(q[0]), 'a whisper goes to one', q);
   await type(c, 'colour red'); await type(a, 'emote wave', 12); await a.shot(`${out}/friends_wave.jpg`); await type(a, 'dance together', 30); await a.shot(`${out}/friends_dance.jpg`); await b.shot(`${out}/friends_phone.jpg`);
-  q = await type(b, 'cheats on'); check(/charge/i.test(q), 'only the one in charge turns cheats on', q);
-  q = await type(b, 'bring pip'); check(/cheat/i.test(q), 'nobody is moved without them', q);
-  await type(a, 'cheats on'); q = [await lines(b), await lines(c)];
-  check(q.every((s) => /cheats/i.test(s)), 'everybody is told when they come on', q);
-  await type(a, 'bringall', 60); const p = await Promise.all(all.map(read));
-  check(p.every((s) => Math.hypot(s.x - p[0].x, s.z - p[0].z) < 4), 'everybody is brought', p);
+  for (const word of ['cheats on', 'bring sam', 'give rifle']) { q = await type(a, word, 9); check(/test room/i.test(q), `/${word} is refused, even to whoever is in charge`, q); }
+  q = await type(b, 'pauseall', 9); check(/charge/i.test(q), 'and the others may not stop the trip', q);
   const t0 = (await read(b)).t; await type(a, 'pauseall', 90); const t1 = (await read(b)).t; await pass(60); const t2 = (await read(b)).t;
   await b.shot(`${out}/friends_stopped.jpg`); check(t2 - t1 < 0.1, 'the one in charge can stop everything', [t0, t1, t2]);
   await type(a, 'pauseall', 60); check((await read(b)).t > t2 + 0.3, 'and start it again', [t2, (await read(b)).t]);
   let m = await agree(20); check(m.same > 4 && !m.differs, 'three copies agree through all of it', m);
 
-  // Cheats are on, so nothing counts. One gives up, and watches the others.
+  // One gives up, and watches the others.
   await c.page.keyboard.press('Escape'); await pass(6); await press(c, 604); await pass(3); await press(c, 604); await pass(180);
-  await c.shot(`${out}/friends_over.jpg`); check(/nobody/i.test(await lines(c)), 'the summary says the trip counted for nobody', await lines(c));
+  await c.shot(`${out}/friends_over.jpg`);
   await press(c, 3610); await pass(30); await c.shot(`${out}/friends_watch.jpg`);
   const w0 = await lines(c); await press(c, 3611); await pass(9); const w1 = await lines(c);
   check(/With (Raphus|Sam)/.test(w0) && /With (Raphus|Sam)/.test(w1) && w0.match(/With \w+/)[0] !== w1.match(/With \w+/)[0], 'whose trip is over can watch the others in turn', [w0, w1]);

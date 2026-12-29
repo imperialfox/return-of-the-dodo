@@ -25,6 +25,9 @@ test "only whoever is in charge gives orders, and the charge passes on" {
 test "cheats need the one in charge, count for nobody, and can be shared out one at a time" {
     let s = table(2)
     let heal = call(CHEAT_HEAL, ALL, 0)
+    // On a real trip not even whoever is in charge has them.
+    assert !asks(mut s, 0, call(CALL_CHEATS, ALL, 1)) && !s.house.cheats && !s.house.void[0] && !asks(mut s, 0, heal) && !asks(mut s, 0, call(CALL_PACE, ALL, 25))
+    s.house.lab = true
     s.sit(1)
     s.me.hp = 10.0
     for who in 0..2u64 { assert !asks(mut s, who, heal) && !asks(mut s, who, call(CHEAT_TP, 1 - who, 0)) && !asks(mut s, who, call(CHEAT_GOD, who, 1)) }
@@ -48,6 +51,7 @@ test "cheats need the one in charge, count for nobody, and can be shared out one
 
 test "coming and going, once allowed" {
     let s = table(4)
+    s.house.lab = true
     let _ = asks(mut s, 0, call(CALL_CHEATS, ALL, 1))
     s.sit(3)
     let p = s.clear_spot(s.me.x + 30.0, s.me.z)

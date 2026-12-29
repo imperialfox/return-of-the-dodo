@@ -42,7 +42,8 @@ pub const COLOURS: [str; 8] = ["gold", "blue", "pink", "green", "red", "violet",
 /// What can be pointed out, by the number that travels with the mark.
 pub const CALLOUTS: [str; 5] = ["here", "enemy", "loot", "help", "ammo"]
 
-/// Commands of the test room that also work on a shared trip once cheats are on, and the number of each.
+priv const ONLY_LAB: str = "Cheats stay in the test room"
+/// Commands of the test room that also work among friends in a place where cheats are allowed (`House.lab`) and on, and the number of each.
 priv const SHARED: [(str, u64); 13] = [
     ("give", sim.CHEAT_GIVE), ("rupees", sim.CHEAT_GIVE), ("heal", sim.CHEAT_HEAL), ("revive", sim.CHEAT_REVIVE), ("godmode", sim.CHEAT_GOD), ("tp", sim.CHEAT_TP), ("bring", sim.CHEAT_BRING),
     ("spawn", sim.CHEAT_SPAWN), ("killall", sim.CHEAT_KILLALL), ("refill", sim.CHEAT_REFILL), ("feed", sim.CHEAT_FEED), ("repair", sim.CHEAT_REPAIR), ("healall", sim.CHEAT_HEAL),
@@ -63,6 +64,7 @@ pub fn App.would_do(a: App, c: Command) -> bool {
     let n = cheat_no(c.name)
     if n != 0 { return a.sim.may_cheat(me, n) }
     if c.name == "freeze" || c.name == "freezetime" || c.name == "slowmo" { return me == a.sim.keys() && a.sim.house.cheats }
+    if c.name == "cheats" || c.name == "allow" { return me == a.sim.keys() && a.sim.house.lab }
     if c.name == "restart" { return me == a.sim.keys() }
     c.free || c.name == "honk" || c.name == "dance"
 }
@@ -607,6 +609,7 @@ priv fn App.about_trip(mut a: App, name: str, rest: str) -> Reply {
     }
     if name == "cheats" || name == "pvp" || name == "friendlyfire" || name == "pauseall" || name == "restart" || name == "allow" || name == "freeze" || name == "freezetime" || name == "slowmo" {
         if !host { return no("$boss is in charge, and only they can do that") }
+        if !a.sim.house.lab && name != "pvp" && name != "friendlyfire" && name != "pauseall" && name != "restart" { return no(ONLY_LAB) }
         if name == "cheats" {
             let on = wanted(rest, a.sim.house.cheats)
             if on == a.sim.house.cheats { return no(if on { "They are on already" } else { "They are off already" }) }
@@ -637,6 +640,7 @@ priv fn App.about_trip(mut a: App, name: str, rest: str) -> Reply {
     }
     let what = cheat_no(name)
     if what == 0 { return no("Not on a shared trip") }
+    if !a.sim.house.lab { return no(ONLY_LAB) }
     if !a.sim.house.cheats { return no(if host { "/$name is a cheat. /cheats on first, and then the trip counts for nobody" } else { "/$name is a cheat, and $boss has not turned them on" }) }
     if !a.sim.may_cheat(me, what) { return no("Ask $boss for /allow ${plain(a.name_of(me))} $name") }
     a.conjure_up(name, rest, what)

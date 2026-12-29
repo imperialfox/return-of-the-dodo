@@ -234,12 +234,11 @@ The command line again, for when you are not alone. Names can be shortened, and 
 - **Keeping up:** `follow sam` walks after them until you move. `spectate sam` shows you what they are up to, and when your own trip is over "Watch the others" does the same.
 
 ## Leading the party
-<!-- also: host kick lock leader boss of the party cheats with friends cheat together allow give permission pause for everybody restart banned remove player -->
+<!-- also: host kick lock leader boss of the party cheats with friends cheat together pause for everybody restart banned remove player -->
 
 Whoever began the party is in charge of it. They can type a few things nobody else can.
 
 - `kick sam` sends somebody home with everything they set out with. `lock` lets nobody else in, `host sam` puts a friend in charge instead, `pvp off` keeps you safe from each other, `pauseall` stops everything and `restart` takes everybody back to the start.
-- `cheats on` allows the test room's cheats on this trip, for you alone. Everybody is told. From then on the trip counts for nobody: at the end each of you has exactly what you set out with, even if you turn them off again.
-- With cheats on you can also `tp sam`, `bring sam`, `bringall`, `revive sam` and `healall`, and slow or freeze time for everybody. `allow sam give` lets a friend use one cheat, and `allow sam give off` takes it back. Nobody else can move, heal or change another player.
+- There are no cheats on a shared trip, not even for you. They stay in the test room, which is for one so far, so nobody can move, heal or change another player.
 
 See also: [Controls](controls.md), [First trip](first-trip.md)
