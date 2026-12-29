@@ -146,17 +146,21 @@ pub fn App.chart_names(mut a: App, c: Chart, w: sim.World) {
         a.ui.text(TYPED, 10.0 * k, b.x + b.w * 0.5, b.y + 40.0 * k, "Dodos: none (verified)", TYPE_INK, 1.0, .Mid)
         a.ui.fill(rect(b.x + 14.0 * k, b.y + 46.5 * k, b.w - 28.0 * k, 1.6), RED_PENCIL, 0.9, 0.8)
         a.ui.penned(25.0 * k, b.x + b.w * 0.24, b.y - 11.0 * k, "NONE??")
-        for e in w.exits { let (s, dx, dy) = scrawl(w.map, e.kind); let (x, y) = c.at(e.x, e.z); a.ui.penned(23.0 * k, x + dx / SHOWN * m.w, y + dy / SHOWN * m.h, s) }
+        for i in 0..w.exits.len() { if !a.on_chart(w, i) { continue }; let e = w.exits[i]; let (s, dx, dy) = scrawl(w.map, e.kind); let (x, y) = c.at(e.x, e.z); a.ui.penned(23.0 * k, x + dx / SHOWN * m.w, y + dy / SHOWN * m.h, s) }
     }
 }
 
 /// Is this way out, on a map of `w`, the one that is shut on this trip?
 pub fn App.no_way(a: App, w: sim.World, i: u64) -> bool { a.sim.phase != .Base && w.map == a.sim.world.map && i.to_i32() == a.sim.barred }
 
-/// The ways out. The scanner stands a light on each, the painter a pin, and the dodo's own pencil has already been round them.
+/// Does the map show this way out? Those the dodo has seen, all of them on Gentle, and the one a first trip is led to.
+pub fn App.on_chart(a: App, w: sim.World, i: u64) -> bool { a.testing() || a.sim.pro.charted(w.map, i) || a.learning() && i == sim.FIRST_EXIT }
+
+/// The ways out. The scanner stands a light on each, the painter a pin, and the dodo's own pencil goes round them.
 pub fn App.chart_exits(mut a: App, c: Chart, w: sim.World) {
     let k = c.unit()
     for i in 0..w.exits.len() {
+        if !a.on_chart(w, i) { continue }
         let e = w.exits[i]
         let (x, y) = c.at(e.x, e.z)
         if a.no_way(w, i) {
@@ -165,7 +169,7 @@ pub fn App.chart_exits(mut a: App, c: Chart, w: sim.World) {
             a.ui.sym(12.0 * k, x - 0.5, y, S_LOCK, RED, 1.0)
             continue
         }
-        if a.set.chart == art.SURVEY { a.ui.sym(15.0 * k, x - 0.5, y, S_EXIT, RED_PENCIL, 1.0); continue }
+        if a.set.chart == art.SURVEY { a.ui.arc(x, y, 12.0 * k, 2.0 * k, 0.0, 1.0, RED_PENCIL, 0.95); a.ui.sym(15.0 * k, x - 0.5, y, S_EXIT, RED_PENCIL, 1.0); continue }
         if a.set.chart == art.PAINT {
             a.ui.tri(x, y - 6.0 * k, 7.0 * k, sim.PI, INK, 1.0)
             a.ui.fill(rect(x - 11.0 * k, y - 28.0 * k, 22.0 * k, 22.0 * k), INK, 1.0, 11.0 * k)
