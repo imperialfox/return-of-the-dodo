@@ -377,14 +377,14 @@ pub fn App.lab_panel(mut a: App) {
     if told { a.lab_told(b.x, y + h * 0.5, lead - 8.0) }
     let x = b.x + lead
     let caps = a.ui.dev == .Pad && !small
-    if caps { x += a.key_cap(x, y + h * 0.5, "LB") + 6.0 }
+    if caps { x += a.key_cap(x, y + h * 0.5, a.ui.grips("LB")) + 6.0 }
     for i in 0..TABS.len() {
         let on = a.lab.page == i.to_u32()
         let w = a.ui.width(HEAD, sim.minf(h * 0.46, 19.0), TABS[i].0) + (if small { 22.0 } else { 26.0 })
         if a.ui.button(TABS[i].1, rect(x, y, w, h), TABS[i].0, if on { GOLD } else { INK2 }, true) && !on { a.turn_to(i.to_u32()); return }
         x += w + 5.0
     }
-    if caps { let _ = a.key_cap(x + 1.0, y + h * 0.5, "RB") }
+    if caps { let _ = a.key_cap(x + 1.0, y + h * 0.5, a.ui.grips("RB")) }
     let right = b.x + b.w - (if small { 40.0 } else { 46.0 })
     let some = a.lab.past.len() > 0
     let w: f32 = if small { 64.0 } else { 78.0 }
