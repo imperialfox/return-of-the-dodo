@@ -169,6 +169,11 @@ pub fn App.near_exit(a: App) -> i32 {
     who
 }
 
+/// Would a line of words from `l`, `w` wide, lie on one of the thumb's buttons?
+priv fn App.on_button(a: App, l: f32, y: f32, w: f32) -> bool {
+    a.layout().any({ b => b.x + b.r > l && b.x - b.r < l + w && (b.y - y).abs() < b.r + 9.0 })
+}
+
 /// An arrow round the dodo towards the way out, how far it is, and what it still wants.
 pub fn App.way_out(mut a: App, cx: f32, cy: f32) {
     let i = a.near_exit()
@@ -194,6 +199,19 @@ pub fn App.way_out(mut a: App, cx: f32, cy: f32) {
     let tx = cx + ux * (r + 26.0)
     let ty = cy + uy * (r + 24.0) - (if wants.len() > 0 { 8.0 } else { 0.0 })
     let side: Align = if ux > 0.4 { .Left } else if ux < -0.4 { .Right } else { .Mid }
-    a.ui.label(HEAD, size, tx, ty, "$name, ${m} m", CREAM, k, side)
+    let say = "$name, ${m} m"
+    // Words that would run in under a thumb's button stand over the arrow instead, or under it.
+    if a.ui.dev == .Touch {
+        let w = sim.maxf(a.ui.width(HEAD, size, say), a.ui.width(BODY, size - 1.0, wants))
+        let l = match side { .Left => tx, .Right => tx - w, _ => tx - w * 0.5 }
+        if a.on_button(l, ty, w) {
+            let mid = cx + ux * r
+            let up = cy + uy * r - (if wants.len() > 0 { 40.0 } else { 25.0 })
+            tx = mid
+            side = .Mid
+            ty = if a.on_button(mid - w * 0.5, up, w) { cy + uy * r + 25.0 } else { up }
+        }
+    }
+    a.ui.label(HEAD, size, tx, ty, say, CREAM, k, side)
     if wants.len() > 0 { a.ui.label(BODY, size - 1.0, tx, ty + size + 2.0, wants, CREAM, k, side) }
 }
