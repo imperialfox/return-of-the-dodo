@@ -23,6 +23,8 @@ pub struct Cue {
     pub turn: f32, pub aim: f32, pub hurt: f32
     /// Lost health and lost breath, 0 to 1.
     pub sore: f32, pub spent: f32
+    /// How far a hard breath has the bill open.
+    pub pant: f32
     pub eating: bool, pub cheer: f32, pub jab: f32
     /// Out cold or gone, and standing still for a picture.
     pub flat: bool, pub still: bool
@@ -49,9 +51,8 @@ pub fn Mien.live(mut f: Mien, q: Cue, t: f32, seat: u32, dt: f32) {
     let quick = sim.ease(26.0, dt)
     f.gaze = (sim.mix(f.gaze.0, to_x, quick), sim.mix(f.gaze.1, to_y, quick))
     let brow = sim.clampf(0.35 + q.hurt * 1.6 + q.sore * 0.45 + q.spent * 0.4 + q.cheer * 0.45 - q.aim * 1.30 - q.jab * 1.1, -1.0, 1.0)
-    let pant = sim.smooth(0.35, 0.9, q.spent) * (0.45 + 0.30 * (t * 11.0).sin())
     let chew = if q.eating { 0.26 + 0.26 * (t * 13.0).sin() } else { 0.0 }
-    let gape = sim.sat(sim.maxf(sim.maxf(sim.maxf(pant, chew), q.hurt * 1.3), sim.maxf(sim.sat(q.cheer * 2.0 - 1.0) * (0.55 + 0.35 * (t * 15.0).sin()), q.jab * 0.5)))
+    let gape = sim.sat(sim.maxf(sim.maxf(sim.maxf(q.pant, chew), q.hurt * 1.3), sim.maxf(sim.sat(q.cheer * 2.0 - 1.0) * (0.55 + 0.35 * (t * 15.0).sin()), q.jab * 0.5)))
     if q.flat { brow = 0.35; gape = 0.30 }
     f.brow = sim.mix(f.brow, brow, sim.ease(if q.hurt > 0.3 { 30.0 } else { 9.0 }, dt))
     f.gape = sim.mix(f.gape, gape, sim.ease(30.0, dt))

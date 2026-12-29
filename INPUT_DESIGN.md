@@ -27,7 +27,9 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 
 Gun parts: drag one on to a gun, or choose it and press Fit. Choose a gun to see its three places; press a full one to take the part off, an empty one to fill it from the pockets. On a controller, X on a part fits it and X on a gun takes one off. The line under a gun names what is fitted, or on a controller what X will take off.
 
-Panels: pointer clicks, drags and right-clicks; controller walks between controls (A act, X use or split, Y take all, B back); touch taps, taps again, or drags.
+Panels: pointer clicks, drags, right-clicks and Shift-clicks; controller walks between controls (A act, X use or split, Y take all, RT the valuables, B back); touch taps, taps again, or drags.
+
+Taking a lot at once (`App.gather`, game/app/loot.blood): Search held from the press that opened something takes everything as it turns up and shuts what it has emptied; V or RT held takes only the valuables. By touch both are buttons that go on for as long as they are held, because a finger that is already down on the gold hand cannot be told from one that is aiming. Each thing taken is an order of its own, so friends' copies and recordings need to know nothing new.
 
 While the pockets, a search or the map is open the dodo still walks (`App.live`, `Pad.stroll`):
 

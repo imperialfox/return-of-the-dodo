@@ -52,6 +52,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Walking with the pockets, a search or the map open | `node tests/roam.cjs mouse`, `touch`, `pad` |
 | The card a mouse gets on any item, what a find is worth beside yours, matching rounds, the load, the nearest way out | `node tests/compare.cjs mouse`, `touch`, `pad` |
 | Keeping things, and holding a button before something dear goes | `node tests/keep.cjs mouse`, `touch`, `pad` |
+| Prices and marks on squares, sorting two ways, holding on to take a crate or its valuables | `blood test game/sim/tidy_tests.blood game/app/loot_tests.blood`, `node tests/loot.cjs mouse`, `touch`, `pad` |
 | Same again, still to find, change underfoot, the end of a trip | `node tests/again.cjs mouse`, `touch`, `pad` |
 | Flags and the compass | `node tests/marks.cjs mouse`, `touch`, `pad` (two players: `together.cjs`) |
 | Insurance | `blood test game/sim`, `node tests/hatch.cjs mouse`, `touch`, `pad` |
@@ -73,6 +74,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | What the dodo does at a wall: bump, push, slide, lean, peek round the end | `blood test game/art game/sim/peep_tests.blood`, `node tests/walls.cjs` |
 | Coming down off a roll, dust and splashes by the ground, steps in time with the feet, the picture running on ahead | `blood test game/art/footing_tests.blood`, `node tests/footing.cjs` |
 | Emotes, their wheel, and two dodos bumping into each other | `blood test game/app/emotes_tests.blood`, `node tests/emotes.cjs mouse`, `touch`, `pad`; between two players `node tests/nest.cjs` |
+| The kick into a sprint, puffing under a load, panting when the wind is gone | `blood test game/art/effort_tests.blood`, `node tests/effort.cjs` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
 | Marks on the map and its three styles | `node tests/marks.cjs mouse`, `touch`, `pad` |
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |
@@ -83,12 +85,14 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Chosen keys and buttons in a browser | `node tests/keys.cjs mouse`, `pad` |
 | Enemies running away | `node tests/flee.cjs` |
 | Boat, cyclone, boss | `node tests/coast.cjs boat`, `cyclone`, `boss` |
+| Crates, barrels and fences shot to pieces, and what is left of them | `blood test game/sim/frail_tests.blood`, `node tests/breakables.cjs mouse`, `touch`, `pad` |
 | Powder barrels, boobytraps, the mill's engine | `blood test game/sim`, `node tests/traps.cjs mouse`, `touch`, `pad` (the flume is in `tests/highlands.cjs`) |
 | Blood and other marks on floors and walls | `blood test game/app/blood_tests.blood`, `node tests/blood.cjs mouse`, `touch`, `pad` |
 | Horde mode, its boiler and its engine | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
 | How enemies' bodies bend | `blood test game/art`, `node tests/foe.cjs`, `node tests/spots.cjs <older commit> --expect "enemy"` |
 | How worn enemies look, with a sheet of the four levels | `blood test game/art`, `node tests/wear.cjs mouse <folder>`, `touch`, `pad` |
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
+| What each of the staff drops, its ribbon and its card | `blood test game/sim/trial_tests.blood`, `node tests/trial.cjs mouse` (the `drops` try) |
 | Opening straight into something to try out (`#try-rum-still`), without touching the player's own game | `blood test game/sim/trial_tests.blood`, `node tests/trial.cjs mouse`, `touch` |
 | Vaulting over low things | `blood test game/sim/over_tests.blood`, `node tests/over.cjs mouse`, `touch`, `pad` |
 | Command line in a browser | `node tests/line.cjs mouse`, `touch`, `pad` |

@@ -18,6 +18,10 @@ test "the still can be paid for and the engine only wants lighting" {
     assert s.lit() && s.pro.cash >= RUM_PRICE && dist(s.me.x, s.me.z, 0.45, 1.9) < 2.5
     let .Some(e) = Sim.trial("engine", 5, 1) else { assert false; return }
     assert !e.lit() && e.gears_left() == 0 && e.motor_ask().can
+    let .Some(l) = Sim.trial("lights", 5, 1) else { assert false; return }
+    assert !l.lit() && l.steam_share() == 1.0 && l.motor_ask().can
+    l.work_motor()
+    assert l.lit()
 }
 
 /// One step of walking there, quietly or not.
@@ -67,6 +71,22 @@ test "the search goes by the barrel" {
     }
 }
 
+test "the drops' try has one of each ribbon, and what has been searched or emptied counts as gone through" {
+    let .Some(s) = Sim.trial("drops", 7919, 1) else { assert false; return }
+    assert s.mobs.len() == 6 && s.caches.len() == 6
+    let seen: [bool; 4] = [false, false, false, false]
+    for i in 0..6u64 {
+        assert s.caches[i].kind == 5 && s.mobs[s.caches[i].breed.to_u64()].mood == .Dead && !s.gone_through(i)
+        seen[s.defs[s.best_of(i).id.to_u64()].rarity.to_u64()] = true
+    }
+    for k in seen { assert k }
+    s.caches[0].known = 1
+    s.caches[1].items = [item(0, 0), item(CASH, 9)]
+    s.caches[2].items = [item(0, 0)]
+    // Money is the best of it only where there is nothing else.
+    assert s.gone_through(0) && !s.gone_through(1) && s.best_of(1).id == CASH && s.gone_through(2)
+}
+
 test "a sticky tin can be put on the bailiff from where its try begins, and the Limelight's try has its line lit" {
     let .Some(s) = Sim.trial("sticky-tins", 7919, 1) else { assert false; return }
     assert s.mobs.len() == 3 && s.ready_throw() == B_STICKY && bag_count(s.pro.pack, B_STICKY) == 6
@@ -83,4 +103,20 @@ test "a sticky tin can be put on the bailiff from where its try begins, and the 
     let .Some(q) = Sim.trial("limelight", 7919, 1) else { assert false; return }
     for _i in 0..60u32 { q.tick(idle_intent()) }
     assert q.lime_lit() && q.gloom() == 0.0 && q.mobs.len() == 3
+}
+
+test "the first crate of the looting try is within reach, and all three are there" {
+    let .Some(s) = Sim.trial("looting", 7919, 1) else { assert false; return }
+    s.tick(idle_intent())
+    assert s.focus == .Cache && s.mobs.len() == 0 && s.pro.pack.len() == 14
+    let wants = false
+    for w in s.needed() { if w.id == X_GEAR { wants = true } }
+    assert wants
+}
+
+test "the heavy pack weighs something, but not too much to run with, and the light one next to nothing" {
+    let .Some(h) = Sim.trial("heavy", 5, 1) else { assert false; return }
+    assert load_band(h.burden()) == 2
+    let .Some(l) = Sim.trial("sprint", 5, 1) else { assert false; return }
+    assert load_band(l.burden()) == 0 && l.mobs.len() == 0
 }

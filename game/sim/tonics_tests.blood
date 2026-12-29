@@ -1,0 +1,119 @@
+namespace sim
+
+priv fn abroad(id: u32, n: u32) -> Sim {
+    let s = Sim.new(5)
+    s.deploy(5)
+    s.mobs.clear()
+    s.pro.pack = bag(8)
+    s.pro.pack[0] = item(id, n)
+    move s
+}
+
+priv fn tonic_wait(mut s: Sim, seconds: f32) { for _i in 0..(seconds / TICK).to_u64() { s.tick(idle_intent()) } }
+
+priv fn dose_up(id: u32) -> Order { Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: id.to_u64() } }
+
+test "a tonic works unhurt, for its time, and one takes the place of another" {
+    let s = abroad(M_PORTER, 2)
+    s.pro.pack[1] = item(M_RUNNER, 1)
+    let was = s.burden()
+    assert s.obey(dose_up(M_PORTER))
+    tonic_wait(mut s, 1.6)
+    assert s.me.on(M_PORTER) && s.burden() < was && s.can_carry() == CARRY + PORTER_KG
+    // Another of the same while this one lasts would be wasted.
+    let _ = s.obey(dose_up(M_PORTER))
+    assert s.me.heal <= 0.0
+    let _ = s.obey(dose_up(M_RUNNER))
+    tonic_wait(mut s, 1.6)
+    assert s.me.on(M_RUNNER) && s.can_carry() == CARRY && bag_count(s.pro.pack, M_PORTER) == 1
+    s.notes.clear()
+    tonic_wait(mut s, 46.0)
+    assert s.me.dose() == 0.0 && s.notes.len() > 0
+}
+
+priv fn climb(id: u32) -> f32 {
+    let s = abroad(id, 1)
+    s.pro.worn[0] = loaded(G_BOLT, 1.0)
+    s.me.slot = 0
+    if id != 0 { s.dose(id) }
+    s.fire(0, fitted(s.pro.worn[0]))
+    s.me.climb
+}
+
+test "a gunner's tonic takes the edge off a gun" {
+    assert (climb(M_GUNNER) - climb(0) * GUNNER_KICK).abs() < 0.001
+}
+
+test "a tonic is saved, and a made-up one is not believed" {
+    let s = abroad(0, 0)
+    s.dose(M_GUNNER)
+    let q = Sim.new(1)
+    q.load_text(s.save_text())?
+    assert q.me.on(M_GUNNER) && q.me.dose() == 60.0
+    s.me.tonic = .Some(Tonic { id: G_BOLT, left: 9000.0 })
+    assert !s.me.dosed()
+}
+
+test "what is left of a coconut is a hat, and then lunch" {
+    let s = abroad(F_COCO, 1)
+    s.pro.worn[3] = EMPTY
+    assert s.obey(dose_up(F_COCO))
+    tonic_wait(mut s, 2.0)
+    assert bag_count(s.pro.pack, H_COCO) == 1
+    assert s.shift(.Pack, 0, .Worn, 3) && s.pro.worn[3].id == H_COCO
+    s.me.hp = 60.0
+    assert s.obey(dose_up(H_COCO))
+    tonic_wait(mut s, 40.0)
+    assert s.pro.worn[3].id == 0 && (s.me.hp - 60.0 - COCO_MEAL).abs() < 0.5
+}
+
+test "with no room, the other half is left behind" {
+    let s = abroad(F_COCO, 2)
+    for k in 1..8u64 { s.pro.pack[k] = item(X_GEAR, 5) }
+    assert s.obey(dose_up(F_COCO))
+    tonic_wait(mut s, 2.0)
+    assert bag_count(s.pro.pack, F_COCO) == 1 && bag_count(s.pro.pack, H_COCO) == 0
+}
+
+test "a page is read once, on a trip or at home, and what it taught is kept" {
+    let s = abroad(R_PORTER, 1)
+    assert !s.knows(M_PORTER) && s.knows(V_TIN)
+    assert s.obey(order(.Read, .Pack, 0))
+    assert s.pro.pack[0].id == 0 && s.knows(M_PORTER) && !s.knows(M_GUNNER)
+    s.pro.pack[0] = item(R_PORTER, 1)
+    assert !s.obey(order(.Read, .Pack, 0)) && s.pro.pack[0].id == R_PORTER
+    // Whatever becomes of the dodo.
+    s.die("Curiosity")
+    s.go_home()
+    let q = Sim.new(1)
+    q.load_text(s.save_text())?
+    assert q.knows(M_PORTER)
+    q.pro.stash = bag(30)
+    q.pro.stash[0] = item(M_RUM, 1)
+    q.pro.stash[1] = item(X_ROPE, 1)
+    for i in 0..RECIPES.len() {
+        if RECIPES[i].out == M_GUNNER { assert !q.make(i) }
+        if RECIPES[i].out == M_PORTER { assert q.make(i) && q.owned(M_PORTER) == 2 }
+    }
+}
+
+test "every page teaches something that can be made, and an order to read survives the wire" {
+    let s = Sim.new(1)
+    for id in R_PORTER..R_PORTER + PAGE_COUNT {
+        let n: u32 = 0
+        for r in RECIPES { if r.out == s.defs[id.to_u64()].a { n += 1 } }
+        assert n == 1 && s.defs[id.to_u64()].kind == .Page
+    }
+    let o = order(.Read, .Stash, 41)
+    assert if order_of(o.word()) is .Some(q) { q == o } else { false }
+}
+
+test "tonics and pages turn up on a trip, not every time" {
+    let (jars, pages) = (0u32, 0u32)
+    for seed in 1..41u64 {
+        let s = Sim.new(seed)
+        s.deploy(seed)
+        for c in s.caches { for id in M_PORTER..M_RUNNER + 1 { jars += bag_count(c.items, id) }; for id in R_PORTER..R_PORTER + PAGE_COUNT { pages += bag_count(c.items, id) } }
+    }
+    assert jars > 60 && jars < 110 && pages > 10 && pages < 30
+}

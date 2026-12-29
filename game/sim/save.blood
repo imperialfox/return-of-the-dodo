@@ -45,7 +45,7 @@ pub fn Sim.save_text(s: Sim) -> str {
     if s.phase == .Raid {
         raid.push(RaidSave {
             map: s.world.map, seed: s.seed, t: s.t, hour: s.hour, rng: s.rng, me: s.me.clone(), mobs: s.mobs.clone(), caches: s.caches.clone(),
-            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, rig: .Some(Rig { kegs: s.kegs, traps: s.own_traps(), steam: s.steam, snuffed: .Some(s.snuffed), barred: s.barred_text(), closed: s.closed_text(), today: s.today_text() }),
+            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, rig: .Some(Rig { kegs: s.kegs, traps: s.own_traps(), steam: s.steam, snuffed: .Some(s.snuffed), barred: s.barred_text(), closed: s.closed_text(), today: s.today_text(), dents: s.world.dents() }),
         })
     }
     let body = std.json.encode(SaveBody { pro: s.pro.clone(), raid: move raid })
@@ -142,7 +142,7 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
             for i in 0..s.caches.len() { s.let_out(s.caches[i].x, s.caches[i].z) }
             s.fill_vaults()
         }
-        if d.raid[0].rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam; s.snuffed = g.out(); s.barred = g.shut() } else if v >= 3 {
+        if d.raid[0].rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam; s.snuffed = g.out(); s.barred = g.shut(); s.world.set_dents(g.dents) } else if v >= 3 {
             // The same goes for the strongroom, which came later. The other rooms have had their things put in, and stay as they are.
             for i in 0..s.world.doors.len() {
                 if s.world.doors[i].key != 0 { continue }
@@ -190,6 +190,7 @@ pub fn Rig.sound(r: Rig) -> bool {
     // Every place has three ways out that can be shut.
     if r.barred is .Some(k) { if k > 2 { return false } }
     if r.closed is .Some(k) { if k.to_u64() >= blocks().len() { return false } }
+    if !sound_dents(r.dents) { return false }
     for q in r.traps { if q.what >= POT_KINDS || q.owner != -1 { return false }; for v in [q.x, q.z, q.ax, q.az, q.bx, q.bz] { if !(v.abs() < 66.0) { return false } } }
     true
 }
@@ -199,7 +200,7 @@ fn sound(d: SaveBody) -> bool {
     if d.raid.len() > 1 { return false }
     for r in d.raid {
         if r.rig is .Some(g) { if !g.sound() { return false } }
-        if !is_region(r.map) || r.hour > 2 || r.doors > 15 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || !r.me.leap_fits() || r.me.heal_id >= ITEM_COUNT || !(r.me.fed >= 0.0 && r.me.fed < 10000.0) || !(r.me.meal >= 0.0 && r.me.meal < 1000.0) || !(r.me.brisk >= 0.0 && r.me.brisk < 10000.0) || r.mobs.len() > 200 { return false }
+        if !is_region(r.map) || r.hour > 2 || r.doors > 15 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || !r.me.leap_fits() || r.me.heal_id >= ITEM_COUNT || !(r.me.fed >= 0.0 && r.me.fed < 10000.0) || !(r.me.meal >= 0.0 && r.me.meal < 1000.0) || !(r.me.brisk >= 0.0 && r.me.brisk < 10000.0) || !r.me.dosed() || r.mobs.len() > 200 { return false }
         for m in r.mobs { if m.kind >= BREEDS.len().to_u32() || !m.in_order() || !(m.x.abs() < 70.0) || !(m.z.abs() < 70.0) || !(m.yaw.abs() < 10.0) || (m.path.len() > 0 && m.step >= m.path.len()) { return false } }
         for c in r.caches { if !good_bag(c.items) || c.known.to_u64() > c.items.len() || c.kind > 7 || (c.kind == 5 && c.breed.to_u64() >= r.mobs.len()) { return false } }
     }

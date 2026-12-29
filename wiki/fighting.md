@@ -29,6 +29,8 @@ Two retired within 2.5 seconds of each other belong to one streak, and a count s
 
 Stand right behind something low, such as sandbags, a fence or a crate, and no shot from the other side of it reaches you. You can still shoot out over it. A step or two back it no longer helps, and from the side or from behind it never does. Walls stop everything.
 
+Wood does not last for ever: see [Breaking wood](fighting.md). Sandbags, stone and walls do.
+
 The same goes for the staff: one tucked behind sandbags has to be shot from the side.
 
 They know it too. After a few seconds of shooting at your cover, one of them stops and walks round to where you are open. On Gentle only one does this at a time, otherwise up to two. A clerk may throw something instead. So cover buys you time, not a home. Move when you hear steps to one side.
@@ -80,10 +82,19 @@ A melee weapon has a place of its own, so it never costs you a gun. The Peck key
 
 Each trip has two to four of these lying about in boxes. With friends, they hurt each other only when PvP is on.
 
+## Breaking wood
+<!-- also: break breakable destroy destructible smash shoot crates boxes fence barrel planks splinter damage cover falls apart -->
+
+Crates knocked together from pale slats, stacked crates, plain brown barrels and fences can be shot to pieces, by you and by the staff, and any blast tears at them too. First they splinter, then they are half gone, and then they are a heap of planks that covers nobody. A fence gives way first, then a barrel, then a crate, and a stack of crates lasts longest. A stack that is half gone has lost its top crate, so it hides you only if you crouch right behind it.
+
+Aim at the thing itself to hit it. Aim past it and your shots go over, as they always did. With a controller or on a phone, hold fire with nobody in view and the aim settles on the wood in front of you.
+
+Nothing else breaks. The dark crates you can search, sandbags, logs, stone, iron and walls stay as they are. In horde mode wood splinters but never falls apart. A trip remembers what you broke, and your friends see the same.
+
 ## Powder barrels
 <!-- also: explosive barrel exploding barrels red explode explosion keg kegs blow up shoot tnt -->
 
-A red barrel with a pale band is full of powder. Shoot it and it hisses for 0.6 seconds, then goes off like a [powder tin](items.md), hurting everyone within 4.2 metres, you included. Fire lights one too, and so does any blast, so barrels standing together go one after another. A barrel you are leaning on is safe from your own shots, though not from theirs. Plain brown barrels are only barrels. Staff do not know the difference, so let them come and stand beside a red one.
+A red barrel with a pale band is full of powder. Shoot it and it hisses for 0.6 seconds, then goes off like a [powder tin](items.md), hurting everyone within 4.2 metres, you included. Fire lights one too, and so does any blast, so barrels standing together go one after another. A barrel you are leaning on is safe from your own shots, though not from theirs. Plain brown barrels are only barrels, and fall apart without a bang. Staff do not know the difference, so let them come and stand beside a red one.
 
 ## Boobytraps
 <!-- also: boobytrap booby trap tripwire trip wire mine trap traps lay rope snare claymore -->

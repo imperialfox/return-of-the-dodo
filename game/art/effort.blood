@@ -1,0 +1,72 @@
+/// What going about costs a dodo, for the eye and the ear: the kick a sprint begins with, puffing under a load, and panting when its wind is gone.
+/// Looks and sound only. The rules say how much wind there is and how fast a load may be carried, and hear none of this.
+namespace art
+
+/// What a body remembers of its own effort.
+@derive(Copy)
+pub struct Effort {
+    /// How worn out it looks, and how hard it breathes for whatever reason, 0 to 1. Both come quickly and go slowly.
+    pub tired: f32, pub puff: f32
+    /// Where it is in a breath, 0 to 1: out in the first half and in during the second.
+    pub lungs: f32
+    /// Seconds since it kicked off into a sprint.
+    pub kick: f32
+}
+
+pub const RESTED: Effort = Effort { tired: 0.0, puff: 0.0, lungs: 0.0, kick: 9.0 }
+
+/// One noise a body makes, for the ears to pick up.
+@derive(Copy, Eq)
+pub enum Huff { In, Out, Heave, Kick }
+
+@derive(Copy)
+pub struct Gasp { pub seat: u64, pub x: f32, pub z: f32, pub what: Huff, pub hard: f32 }
+
+/// Below this much wind it begins to show, and here it shows entirely.
+priv const SHORT: f32 = 42.0
+priv const GONE: f32 = 12.0
+
+pub fn worn_out(wind: f32) -> f32 { sim.smooth(SHORT, GONE, wind) }
+
+/// A picture's worth of breathing. `load` and `go` are how heavy the pack is and how fast it is carried, 0 to 1. Answers the breath that begins now, if it can be heard.
+pub fn Effort.breathe(mut e: Effort, wind: f32, load: f32, go: f32, dt: f32) -> Option<Huff> {
+    let spent = worn_out(wind)
+    let heavy = load * go * 0.6
+    // Wind comes back in a moment, breath does not.
+    e.tired = sim.mix(e.tired, spent, sim.ease(if spent > e.tired { 4.0 } else { 0.9 }, dt))
+    let goal = sim.maxf(e.tired, heavy)
+    e.puff = sim.mix(e.puff, goal, sim.ease(if goal > e.puff { 4.0 } else { 1.2 }, dt))
+    let was = e.lungs
+    e.lungs += dt * (0.9 + e.puff * 1.5)
+    let fresh = e.lungs >= 1.0
+    if fresh { e.lungs = e.lungs % 1.0 }
+    if e.puff < 0.16 { return .None }
+    if fresh { return .Some(if heavy > e.tired { .Heave } else { .Out }) }
+    if was < 0.5 && e.lungs >= 0.5 { .Some(.In) } else { .None }
+}
+
+/// How far the bill is open for it, 0 to 1.
+pub fn Effort.gasping(e: Effort) -> f32 { sim.smooth(0.12, 0.7, e.puff) * (0.45 + 0.30 * (e.lungs * sim.TAU).sin()) }
+
+/// How far the chest is out, -1 to 1 at its hardest.
+pub fn Effort.chest(e: Effort) -> f32 { 0.0 - (e.lungs * sim.TAU).sin() * e.puff }
+
+/// Did it break into a sprint just now? `run` is how much of a runner it already looks: letting go of the key for a moment begins nothing new.
+pub fn Effort.kicks(mut e: Effort, sprint: bool, run: f32, speed: f32, dt: f32) -> bool {
+    e.kick = sim.minf(e.kick + dt, 9.0)
+    if !sprint || run > 0.25 || speed < 1.0 || e.kick < 0.9 { return false }
+    e.kick = 0.0
+    true
+}
+
+/// How far into the kick it is thrown forward, 0 to 1, and how far down it gets first.
+pub fn kick_at(t: f32) -> (f32, f32) {
+    if t > 0.9 { return (0.0, 0.0) }
+    (sim.smooth(0.02, 0.12, t) * (1.0 - sim.smooth(0.16, 0.75, t)), (sim.sat(t / 0.16) * sim.PI).sin())
+}
+
+/// Let the ears know. Anybody who is hiding or creeping holds its breath as well as it can.
+fn Scene.gasp(mut c: Scene, s: sim.Sim, seat: u64, x: f32, z: f32, what: Huff, hard: f32) {
+    let quiet: f32 = if s.me.sneak || s.me.hid is .Some(_) { 0.4 } else { 1.0 }
+    if c.gasps.len() < 8 { c.gasps.push(Gasp { seat, x, z, what, hard: hard * quiet }) }
+}

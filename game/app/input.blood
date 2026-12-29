@@ -681,6 +681,8 @@ pub fn Pad.steer(mut p: Pad, s: sim.Sim, c: art.Scene, help: f32, seek: bool, sp
             }
         }
     }
+    // Nobody to shoot at: then the first low wood on the line is meant, as for a thumb in game/sim/player.blood.
+    if q.who < 0 && help > 0.0 && p.btn(7) { far = s.world.wood_ahead(s.me.x, s.me.z, p.face, far) }
     q.tug += (goal - q.tug) * sim.ease(if q.who >= 0 { 14.0 } else { 7.0 }, dt)
     q.far = sim.mix(q.far, far, sim.ease(8.0, dt))
     p.stick = q
