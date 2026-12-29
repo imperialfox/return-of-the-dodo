@@ -76,9 +76,9 @@ The rope goes across the way you are facing, from wall to wall in a doorway. The
 Friends cannot trip on yours, unless PvP is on. Then anyone may, and yours are hard to see from further than 5 metres. Creeping steps over a rope.
 
 ## Health and bleeding
-<!-- also: heal hp life hurt wound blood mend cure injured dying restore recover -->
+<!-- also: heal hp life low screen going red edges hurt wound blood mend cure injured dying restore recover -->
 
-You start with 100 health, and a better nest raises it. A hard hit can leave you bleeding for up to 14 seconds. Health does not come back by itself on a trip unless you have [eaten](items.md), so press Mend: it picks a bandage or a poultice, whichever suits. You are slow while mending, and firing or being hit hard stops it. Going home heals you completely.
+You start with 100 health, and a better nest raises it. When it runs low the edges of the picture turn red and beat, and the colours fade. A hard hit can leave you bleeding for up to 14 seconds. Health does not come back by itself on a trip unless you have [eaten](items.md), so press Mend: it picks a bandage or a poultice, whichever suits. You are slow while mending, and firing or being hit hard stops it. Going home heals you completely.
 
 ## Wind
 <!-- also: stamina breath energy tired run sprint cant run stopped running exhausted -->

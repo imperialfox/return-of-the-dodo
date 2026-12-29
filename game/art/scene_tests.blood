@@ -29,3 +29,50 @@ test "a crowd is one draw of each kind, and nobody is lost or changed" {
     }
     assert(next == all && c.inst.len() == all.to_u64() * INST)
 }
+
+/// Twelve numbers a lamp: which of them hold at most this room.
+fn held(c: Scene) -> u64 {
+    let n: u64 = 0
+    let i: u64 = 0
+    while i < c.lights.len() { if c.lights[i + 8] > -900.0 { n += 1 }; i += 12 }
+    n
+}
+
+test "a roof lifted off to look inside still shades the room" {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    let b = s.world.buildings[0]
+    s.me.x = (b.x0 + b.x1) * 0.5
+    s.me.z = (b.z0 + b.z1) * 0.5
+    s.me.px = s.me.x
+    s.me.pz = s.me.z
+    let c = Scene.new()
+    for _i in 0..90u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
+    let shade: u32 = 0
+    let seen: u32 = 0
+    let i: u64 = 0
+    while i < c.runs.len() {
+        let part = c.runs[i] == M_WORLD + 3 || c.runs[i] == M_WORLD + 4
+        if part && c.runs[i + 3] == 5 { shade += c.runs[i + 2] }
+        if part && c.runs[i + 3] != 5 { seen += 1 }
+        i += 4
+    }
+    assert shade == 2 && seen == 0
+    // Daylight fills the room and stops at its walls.
+    assert c.lights.len() % 12 == 0 && c.lights.len() <= 96 && held(c) >= 1
+}
+
+test "the sun goes down as a dusk trip goes on, and up in the morning" {
+    for hour in 0..3u32 {
+        let s = sim.Sim.new(5)
+        s.deploy(5)
+        s.hour = hour
+        s.t = 0.0
+        let c = Scene.new()
+        c.build(mut s, 1.0, 0.016, 0.0, 0.0)
+        let first = c.frame[37]
+        s.t = sim.STORM_AT
+        c.build(mut s, 1.0, 0.016, 0.0, 0.0)
+        assert if hour == 0 { c.frame[37] > first + 0.02 } else { c.frame[37] < first - 0.02 }
+    }
+}

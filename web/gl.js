@@ -30,7 +30,7 @@ export class Renderer {
     for (const [k, p] of jobs) this.prog[k] = this.finishLink(k, p);
     this.frameBuf = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.frameBuf);
-    gl.bufferData(gl.UNIFORM_BUFFER, 384, gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.UNIFORM_BUFFER, 400, gl.DYNAMIC_DRAW);
     gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.frameBuf);
     this.instBuf = gl.createBuffer();
     // Never empty, so models drawn without instances still have something bound.
@@ -50,10 +50,14 @@ export class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
     this.shadowFbo = this.target(null, this.shadowTex);
+    // The same map read as plain distances, to tell how far a shadow has fallen.
+    this.plain = gl.createSampler();
+    for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(this.plain, k, v);
+    gl.bindSampler(7, this.plain);
     this.rays = this.texture(256, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     this.blank = this.texture(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST, new Uint8Array([255, 255, 255, 255]));
-    this.font = this.icons = this.map = this.noise = this.blank;
+    this.font = this.icons = this.map = this.noise = this.soil = this.turf = this.blank;
   }
 
   compile(src) {
@@ -186,7 +190,7 @@ export class Renderer {
     }
     const t = tex(this.chain[0].w, this.chain[0].h, ...this.hdr, gl.LINEAR);
     this.halfTex = { t, f: fbo(t, null) };
-    const a = tex(this.chain[0].w, this.chain[0].h, gl.R8, gl.RED, gl.UNSIGNED_BYTE, gl.NEAREST);
+    const a = tex(this.chain[0].w, this.chain[0].h, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, gl.NEAREST);
     this.ao = { t: a, f: fbo(a, null) };
   }
 
@@ -200,7 +204,7 @@ export class Renderer {
     const gl = this.gl, r = f.runs;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     for (let i = 0; i < f.runCount; i += 4) {
-      if (only && !(r[i + 3] & 1)) continue;
+      if (only ? !(r[i + 3] & 1) : r[i + 3] & 4) continue;
       const m = this.meshes.get(r[i]);
       if (!m) continue;
       if (this.hero) gl.uniform1f(this.hero, r[i + 3] & 2);
@@ -216,7 +220,8 @@ export class Renderer {
     const gl = this.gl;
     this.bind(u.uShadow, 0, this.shadowTex);
     this.bind(u.uNoise, 1, this.noise);
-    gl.uniform1i(u.uLampCount, f.lampCount >> 3);
+    this.bind(u.uCaster, 7, this.shadowTex); gl.uniform1f(u.uFine, this.quality > 1 ? 1 : 0);
+    gl.uniform1i(u.uLampCount, f.lampCount / 12);
     if (f.lampCount) gl.uniform4fv(u.uLamps, f.lamps.subarray(0, f.lampCount));
   }
 
@@ -257,7 +262,7 @@ export class Renderer {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let u = this.use('mesh'); this.hero = u.uHero; this.light(u, f); this.runs(f, false); this.hero = null;
     const land = this.meshes.get(f.world);
-    u = this.use('ground'); this.light(u, f); this.bind(u.uSplat, 2, this.lands[f.map] || this.lands[0]);
+    u = this.use('ground'); this.light(u, f); this.bind(u.uSplat, 2, this.lands[f.map] || this.lands[0]); this.bind(u.uSoil, 3, this.soil); this.bind(u.uTurf, 4, this.turf);
     if (land) { gl.bindVertexArray(land.vao); gl.drawElements(gl.TRIANGLES, land.count, land.type, 0); this.stats.draws++; this.stats.tris += land.tris; }
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if (f.markCount) { u = this.use('marks'); this.light(u, f); gl.depthMask(false); gl.bindVertexArray(this.markVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.markCount / 14); gl.depthMask(true); this.stats.draws++; }
@@ -281,7 +286,7 @@ export class Renderer {
     const c = this.chain;
     if (this.quality > 1) {
       this.onto(this.ao.f, c[0].w, c[0].h);
-      u = this.use('occlude'); this.bind(u.uDepth, 0, this.depthTex); gl.uniform4fv(u.uProj, proj); this.full();
+      u = this.use('occlude'); this.bind(u.uDepth, 0, this.depthTex); this.bind(u.uShadow, 1, this.shadowTex); gl.uniform4fv(u.uProj, proj); this.full();
     }
     // Bloom, and a soft half-size copy for the blurred edges of the frame.
     u = this.use('down');
@@ -317,9 +322,9 @@ export class Renderer {
   rehearse() {
     const gl = this.gl, was = [this.quality, this.scale], worlds = [1000, 1100, 1150, 1200];
     const apart = new Set(worlds.flatMap((w) => [w, w + 1])), ids = [...this.meshes.keys()].filter((id) => !apart.has(id));
-    const frame = new Float32Array(96), lamps = new Float32Array(64);
+    const frame = new Float32Array(100), lamps = new Float32Array(96);
     frame[0] = frame[75] = 1; // the lens, which is divided by
-    const f = { frame, lamps, lampCount: 8, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, rain: new Float32Array([1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1]), marks: new Float32Array(14), markCount: 14, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
+    const f = { frame, lamps, lampCount: 12, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, rain: new Float32Array([1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1]), marks: new Float32Array(14), markCount: 14, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
     this.scale = 1;
     // Every model the first time; after that one stands for all, since only the effects differ.
     for (const [q, w, n] of [[2, 1000, f.runCount], [2, 1100, 4], [2, 1150, 4], [2, 1200, 4], [0, 1000, 4]]) {
