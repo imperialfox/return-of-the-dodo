@@ -39,6 +39,8 @@ const parts = [0, 1, 2].map(wav);
     g.warp = async (x, z, t) => { await page.evaluate(([x, z, t]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, t), [x, z, t]); await g.step(5); };
     // What is heard: the piece, how many parts of it sound now (the next is booked up to 9 s ahead, which a slow machine gets to), and whether the tune made by the game is let through.
     g.heard = async () => { await page.waitForTimeout(350); await g.step(2); return page.evaluate(() => { const s = dodo.sound; return { n: s.tunes.n, on: s.tunes.seat ? s.tunes.seat.on.filter((q) => s.tunes.when(s.tunes.seat, s.tunes.begins(s.tunes.seat, q.k)) < s.c.currentTime + 0.5).length : 0, sega: s.next > 0, state: s.c.state }; }); };
+    // The same, once piece `n` sounds: its first part has to be fetched and unpacked, and between two rounds of a piece there are 2.5 s of rest. After ten seconds it is given as it is.
+    g.sounds = async (n) => { const t = Date.now(); let h = await g.heard(); while (!(h.n === n && h.on === 1) && Date.now() - t < 10000) h = await g.heard(); return h; };
     return g;
   };
 
@@ -76,15 +78,15 @@ const parts = [0, 1, 2].map(wav);
   check((await g.set()).tunes === 0 && await g.asked() === 1, 'recordings are the default, and El Choclo is on the title');
   await g.shot(`${out}/music_title.jpg`);
   await g.hit(902); await g.shot(`${out}/music_desk.jpg`);
-  let h = await g.heard(); check(h.state === 'running' && h.n === 1 && h.on === 1 && !h.sega, 'the theme is playing, and the game holds its own tune back', h);
+  let h = await g.sounds(1); check(h.state === 'running' && h.n === 1 && h.on === 1 && !h.sega, 'the theme is playing, and the game holds its own tune back', h);
   await g.hit(710); h = await g.heard(); check(h.n === 0 && h.sega && (await g.set()).tunes === 1, 'switching gives the tune made by the game', h);
-  await g.hit(710); h = await g.heard(); check(h.n === 1 && h.on === 1 && !h.sega, 'switching back gives the recording', h);
+  await g.hit(710); h = await g.sounds(1); check(h.n === 1 && h.on === 1 && !h.sega, 'switching back gives the recording', h);
   await g.hit(1); await g.hit(901); check(await g.asked() === 1, 'the Nest has the theme too');
   await g.warp(-0.6, 3.4, 0); await g.step(20); await g.key('f', 6); await g.hit(410);
   await g.shot(`${out}/music_help.jpg`); await g.hit(801); await g.shot(`${out}/music_credits.jpg`);
   check(await g.page.evaluate(() => dodo.state[0]) === 15, 'How to play leads to the credits'); await g.hit(802); await g.hit(800);
   await g.warp(-20, 20, 5); check(await g.asked() === 2, 'a quiet island has the symphony', await g.asked());
-  h = await g.heard(); check(h.n === 2 && h.on === 1, 'and it is playing', h);
+  h = await g.sounds(2); check(h.n === 2 && h.on === 1, 'and it is playing', h);
   await g.warp(-20, 20, 790); check(await g.asked() === 4, 'the cyclone has Swan Lake', await g.asked());
   ctx.gone = 'swan'; await g.heard(); await g.page.evaluate(() => { const t = dodo.sound.tunes; t.stop(0); t.n = 0; }); await g.step(2); await g.page.waitForTimeout(2200); h = await g.heard();
   check(h.n === 0, 'a part that will not load gives way to the music made by the game', h); ctx.gone = '';
