@@ -30,14 +30,20 @@ pub const P_ROCKET: u32 = 20
 pub const P_RICH: u32 = 21
 pub const P_NEST: u32 = 22
 pub const P_HEN: u32 = 23
+pub const P_ROLL: u32 = 24
+pub const P_ARMED: u32 = 25
+pub const P_BARREL: u32 = 26
+pub const P_SHIFT: u32 = 27
+pub const P_KIN: u32 = 28
+pub const P_PHOTO: u32 = 29
 
 /// How much of each it takes, for the words here and the rules below.
 pub const LADEN: f32 = 0.9
 pub const QUIET_FINDS: u32 = 8
 pub const RICH: u32 = 5000
 
-/// The first twelve are about getting home, the other twelve about the staff and the Nest: a page each.
-pub const PROOFS: [Proof; 24] = [
+/// The first twelve are about getting home, the next twelve about the staff and the Nest, the rest about showing off: a page each. There is room for two more.
+pub const PROOFS: [Proof; 30] = [
     Proof { name: "Still here", text: "Come home from a trip." },
     Proof { name: "Habitual offender", text: "Come home ten times." },
     Proof { name: "Under the weather", text: "Come home after the cyclone has landed." },
@@ -62,6 +68,12 @@ pub const PROOFS: [Proof; 24] = [
     Proof { name: "Comfortably off", text: "Have 5,000 rupees in your purse." },
     Proof { name: "Desirable residence", text: "Improve all of the Nest as far as it goes." },
     Proof { name: "Not the last", text: "Bring the hen home." },
+    Proof { name: "Previous engagement", text: "Roll out of the way of a hit at the very last moment." },
+    Proof { name: "Blunt feedback", text: "Retire somebody with a melee weapon." },
+    Proof { name: "Keep away from flames", text: "Retire somebody with a powder barrel." },
+    Proof { name: "Working late", text: "Reach shift 10 at the Old Mill." },
+    Proof { name: "Next of kin", text: "Bring the family home." },
+    Proof { name: "Exhibit A", text: "Take a photograph." },
 ]
 
 pub fn Profile.proven(p: Profile, i: u32) -> bool { (p.proofs >> i) & 1 == 1 }
@@ -91,7 +103,7 @@ pub fn Profile.evident(p: Profile) -> u32 {
     let best = true
     for l in p.levels { if l < 2 { best = false } }
     mark(p.escapes >= 1, P_HOME) | mark(p.escapes >= 10, P_TEN) | mark(p.kills >= 10, P_STAFF) | mark(p.kills >= 100, P_HUNDRED)
-        | mark(p.cash >= RICH, P_RICH) | mark(best, P_NEST) | mark(p.hopped(), P_HEN)
+        | mark(p.cash >= RICH, P_RICH) | mark(best, P_NEST) | mark(p.hopped(), P_HEN) | mark(p.been_far(), P_KIN)
 }
 
 /// What a dodo from before there was a list is owed, as far as its errands remember.

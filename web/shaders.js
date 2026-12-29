@@ -15,7 +15,7 @@ layout(std140) uniform Frame {
   vec4 uMisc;     // how plainly sunbeams show, daylight indoors, shadow half width, lens
   vec4 uTurn; /* sin and cos of the camera's turn, how wide treetops part round a dodo indoors, width over height of the picture */ vec4 uTiltK; /* tilt 2, mist, map */ vec4 uGaps[3]; // the same as uHole for three animals in sight
   vec4 uRoom;     // the walls round the dodo: least x and z, greatest x and z
-  vec4 uEdge;     // the borders of the picture: how red they are for bleeding; the rest is free
+  vec4 uEdge;     // the borders of the picture: how red they are for bleeding, and how far they have closed in while aiming; the rest is free
 };`;
 
 const LIGHT = `
@@ -1011,6 +1011,9 @@ void main() {
   c *= 1.0 - vig * 0.62;
   float beat = 0.6 + 0.4 * sin(uEye.w * 6.5);
   c = mix(c, vec3(0.50, 0.03, 0.02), smoothstep(0.16, 0.62, vig * 1.35) * clamp(uHurt.x * 0.9 + uHurt.y * 0.5 * beat, 0.0, 0.85));
+  // Aiming: the soft dark edges close in. They only ever take a share of the light, so whoever stands there still stands out as much.
+  float far = length(v * vec2(mix(uTurn.w, 1.0, 0.65), 1.0)) * 2.0, from = mix(1.25, 0.62, uEdge.y);
+  c *= 1.0 - smoothstep(from, from + 0.75, far) * uEdge.z;
   // Bleeding: a little red at the very rim, an eighth of the picture's height wide. A boss's dark edges are drawn later, by the interface.
   vec2 rim = (0.5 - abs(v)) * vec2(uTurn.w, 1.0);
   float thin = 1.0 - min(smoothstep(0.0, 0.13, rim.x), smoothstep(0.0, 0.13, rim.y));

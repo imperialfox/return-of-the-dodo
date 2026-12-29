@@ -1,6 +1,7 @@
 // Horde mode: in from the Nest and from the title, a gate, a gun, the engine and a cup of tea bought, eggs picked up, a night lost,
 // another begun, one won, and the player's own game untouched by any of it.
 // node tests/horde.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
+const SHIFT_TEN = 27; // its place in PROOFS
 const { open, hands, words } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
 const S = { Play: 0, Title: 1, Pause: 9, Over: 12, Shift: 27 }, W = touch ? 874 : 1280, H = touch ? 402 : 720;
@@ -112,7 +113,9 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   // The boss outlives one certificate, and the rest arrive a few at a time.
   for (let i = 0; i < 60 && (await read()).phase === 1; i++) { await night(0, 0, 1, 2); await g.step(60); await stand(i % 2 ? 9 : -12, i % 2 ? 3 : 6); }
   await g.step(560); s = await read(); check(s.phase === 2 && await says('Clocked off') && s.set.best[1] === 10, 'the tenth shift ends it', [s.phase, s.screen, s.set.best]); await shot('won');
-  await hit(3463); s = await read(); check(s.screen === S.Title && s.phase === 0 && body(s.own) === own, 'and the title is where it was left', [s.screen, s.phase]);
+  await hit(3463); s = await read(); const earned = JSON.parse(body(s.own)), was = JSON.parse(own), proven = earned.pro.proofs ^ was.pro.proofs; earned.pro.proofs = was.pro.proofs;
+  check(s.screen === S.Title && s.phase === 0, 'and the title is where it was left', [s.screen, s.phase]);
+  check(proven === 1 << SHIFT_TEN && JSON.stringify(earned) === JSON.stringify(was), 'the real game gains the proof of a tenth shift and nothing else', proven);
 
   // Preferences from before there was a horde mode.
   const old = { ...s.set, sfx: 0.3 }; delete old.best;

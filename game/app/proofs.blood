@@ -1,15 +1,17 @@
-/// The list of what has been proven, twelve to a page. The rules and the words are in game/sim/proofs.blood.
+/// The list of what has been proven, up to twelve to a page, and the moment when something is. The rules and the words are in game/sim/proofs.blood.
 namespace app
 
 /// How far along, for those that are a matter of counting.
 priv fn App.tally_of(a: App, i: u32) -> Option<(u32, u32)> {
     let p = a.sim.pro.clone()
-    if i == sim.P_TEN { .Some((p.escapes, 10)) } else if i == sim.P_STAFF { .Some((p.kills, 10)) } else if i == sim.P_HUNDRED { .Some((p.kills, 100)) } else if i == sim.P_RICH { .Some((p.cash, sim.RICH)) } else { .None }
+    if i == sim.P_TEN { .Some((p.escapes, 10)) } else if i == sim.P_STAFF { .Some((p.kills, 10)) } else if i == sim.P_HUNDRED { .Some((p.kills, 100)) } else if i == sim.P_RICH { .Some((p.cash, sim.RICH)) }
+    else if i == sim.P_SHIFT { .Some((a.best_shift(), LAST_SHIFT)) }
+    else if i == sim.P_NEST { let n: u32 = 0; for l in p.levels { n += if l > 2 { 2 } else { l } }; .Some((n, p.levels.len().to_u32() * 2)) } else { .None }
 }
 
 /// What this trip proved, for its last page: three by name, and the rest counted.
 pub fn App.proven_now(a: App) -> str {
-    let says = "Proof of life: "
+    let says = "$PROVEN"
     let n: u32 = 0
     for i in 0..sim.PROOFS.len() {
         if (a.sim.tally.proofs >> i.to_u32()) & 1 == 0 { continue }
@@ -19,15 +21,71 @@ pub fn App.proven_now(a: App) -> str {
     if n > 3 { "$says and ${n - 3} more" } else { says }
 }
 
-/// Two tabs side by side; `a.tab` holds the choice.
-priv fn App.tabs(mut a: App, b: Box, one: str, two: str) {
-    let names = [one.clone(), two.clone()]
-    for i in 0..2u32 {
-        let r = rect(b.x + i.to_f32() * (b.w * 0.5), b.y, b.w * 0.5 - 6.0, b.h)
+/// The furthest shift reached in either kind of night. It is kept with the settings, as the dodo's own game stays out of the mill.
+priv fn App.best_shift(a: App) -> u32 { if a.set.best[0] > a.set.best[1] { a.set.best[0] } else { a.set.best[1] } }
+
+/// Something was done that the rules of a trip know nothing of: a photograph, or a night at the mill.
+/// Only for a dodo on its own, in its own game: in company every copy has to agree on what is proven.
+pub fn App.vouch(mut a: App, i: u32) {
+    if a.together() || a.watching() || a.kept.len() > 0 || a.sim.pro.proven(i) { return }
+    a.tape.cut()
+    a.sim.prove(i)
+}
+
+/// In the Nest again after the mill: how late did it get?
+pub fn App.vouch_shift(mut a: App) { if a.sim.phase == .Base && a.has_save && a.best_shift() >= LAST_SHIFT { a.vouch(sim.P_SHIFT) } }
+
+/// The picture on each medal.
+priv const MEDALS: [u32; 30] = [S_EXIT, S_CLOCK, S_STORM, S_MIST, S_COIN, S_MAP, S_WEIGHT, S_BAG, S_SHIELD, S_HAND, S_HEART, S_LOCK,
+    S_SKULL, S_SKULL, S_BOSS, S_BOSS, S_MAP, S_EYE, S_BEAK, S_ROUND, S_CROSS, S_COIN, S_CHECK, S_HEART,
+    S_DODGE, S_SWAP, S_STORM, S_CLOCK, S_HEART, S_EYE]
+
+/// A medal: struck in gold once it is earned, and only its outline before.
+priv fn Ui.medal(mut u: Ui, cx: f32, cy: f32, r: f32, i: u32, done: bool, a: f32) {
+    let sym = MEDALS[i.to_u64()]
+    if !done { u.arc(cx, cy, r * 0.94, r * 0.09, 0.0, 1.0, DIM, 0.45 * a); u.sym(r * 1.05, cx, cy, sym, DIM, 0.55 * a); return }
+    u.glow(rect(cx - r, cy - r + r * 0.12, r * 2.0, r * 2.0), 0x000000, 0.35 * a, r, r * 0.3)
+    u.fill(rect(cx - r, cy - r, r * 2.0, r * 2.0), GOLD, a, r)
+    u.arc(cx, cy, r * 0.80, r * 0.07, 0.0, 1.0, INK, 0.45 * a)
+    u.sym(r * 1.02, cx, cy, sym, INK, a)
+}
+
+priv const PROVEN: str = "Proof of life: "
+
+/// Which proof a message is about, or -1.
+pub fn proof_in(s: str) -> i32 {
+    if !s.starts_with(PROVEN) { return -1 }
+    for i in 0..sim.PROOFS.len() { if s == "$PROVEN${sim.PROOFS[i].name}" { return i.to_i32() } }
+    -1
+}
+
+/// The message that something has been proven, with its medal: struck with a small knock. Returns how tall it is.
+pub fn App.proof_up(mut a: App, i: u32, cx: f32, y: f32, k: f32, t: f32) -> f32 {
+    let small = a.ui.small
+    let h: f32 = if small { 44.0 } else { 58.0 }
+    let q = sim.PROOFS[i.to_u64()].clone()
+    let big: f32 = if small { 17.0 } else { 22.0 }
+    let low: f32 = if small { 13.0 } else { 16.0 }
+    let one = a.ui.width(HEAD, big, q.name)
+    let two = a.ui.width(BODY, low, q.text)
+    let w = h + 26.0 + (if one > two { one } else { two })
+    let b = rect(cx - w * 0.5, y, w, h)
+    a.ui.frame(b, INK, (if a.screen == .Play { 0.86 } else { 0.96 }) * k, 12.0, GOLD, 0.75 * k, 1.6)
+    let hop = if a.set.calm == 1 { 1.0 } else { 1.0 + 0.7 * (1.0 - sim.smooth(0.0, 0.22, t)) }
+    a.ui.medal(b.x + h * 0.5 + 3.0, y + h * 0.5, h * 0.36 * hop, i, true, k)
+    a.ui.text(HEAD, big, b.x + h + 8.0, y + h * 0.33, q.name, GOLD, k, .Left)
+    a.ui.text(BODY, low, b.x + h + 8.0, y + h * 0.72, q.text, CREAM, k, .Left)
+    h
+}
+
+/// Three tabs side by side; `a.tab` holds the choice.
+priv fn App.tabs(mut a: App, b: Box, names: [str; 3]) {
+    for i in 0..3u32 {
+        let r = rect(b.x + i.to_f32() * (b.w / 3.0), b.y, b.w / 3.0 - 6.0, b.h)
         let h = a.ui.nub(10 + i, r)
         let on = a.tab == i
         a.ui.frame(r, if on { GOLD } else { INK2 }, if on { 1.0 } else { CARD }, 9.0, CREAM, if h.hot { 0.8 } else { 0.12 }, 1.4)
-        a.ui.text(HEAD, 17.0, r.x + r.w * 0.5, r.y + r.h * 0.5, names[i.to_u64()], if on { INK } else { CREAM }, 1.0, .Mid)
+        a.ui.text(HEAD, if a.ui.small { 15.0 } else { 17.0 }, r.x + r.w * 0.5, r.y + r.h * 0.5, names[i.to_u64()], if on { INK } else { CREAM }, 1.0, .Mid)
         if h.click && !on { a.tab = i; a.ui.clicks.push(1) }
     }
 }
@@ -37,7 +95,7 @@ pub fn App.proofs_panel(mut a: App) {
     let b = a.sheet("Proof of life", 980.0, 600.0, false)
     if a.screen != .Proofs { return }
     let th: f32 = if small { 38.0 } else { 40.0 }
-    a.tabs(rect(b.x, b.y, sim.minf(b.w * 0.62, 420.0), th), "Coming home", "Being noticed")
+    a.tabs(rect(b.x, b.y, sim.minf(b.w * 0.72, 560.0), th), ["Coming home", "Being noticed", "Showing off"])
     let n = a.sim.pro.proof_count()
     let all = sim.PROOFS.len()
     a.ui.text(BODY, if small { 14.0 } else { 17.0 }, b.x + b.w - 4.0, b.y + th * 0.5, if n.to_u64() == all { "All $all. The museum has written to apologise." } else { "$n of $all" }, if n.to_u64() == all { GOLD } else { CREAM }, 1.0, .Right)
@@ -51,16 +109,29 @@ pub fn App.proofs_panel(mut a: App) {
         let done = a.sim.pro.proven(i)
         let q = rect(b.x + (k % 3).to_f32() * (cw + gap), top + (k / 3).to_f32() * (ch + gap), cw, ch)
         a.ui.frame(q, INK2, if done { CARD } else { BARE }, 10.0, if done { GOLD } else { CREAM }, if done { 0.75 } else { 0.12 }, 1.4)
-        let s: f32 = if small { 22.0 } else { 30.0 }
-        let x = q.x + (if small { 9.0 } else { 14.0 })
+        let s: f32 = if small { 28.0 } else { 44.0 }
+        let x = q.x + (if small { 8.0 } else { 13.0 })
         let y = q.y + (if small { 15.0 } else { 26.0 })
-        a.ui.arc(x + s * 0.5, y + (if small { 6.0 } else { 6.0 }), s * 0.42, if small { 2.0 } else { 2.6 }, 0.0, 1.0, if done { GOLD } else { DIM }, if done { 1.0 } else { 0.45 })
-        if done { a.ui.sym(s * 0.56, x + s * 0.5, y + 6.0, S_CHECK, GOLD, 1.0) }
-        let tx = x + s + (if small { 7.0 } else { 12.0 })
-        a.ui.text(HEAD, if small { 14.0 } else { 19.0 }, tx, y, sim.PROOFS[i.to_u64()].name, if done { CREAM } else { DIM }, 1.0, .Left)
+        a.ui.medal(x + s * 0.5, q.y + ch * 0.5, s * 0.5, i, done, 1.0)
+        let tx = x + s + (if small { 8.0 } else { 13.0 })
+        let room = q.x + cw - tx - 9.0
+        let note = ""
         if !done {
-            if a.tally_of(i) is .Some(v) { let (have, need) = v; a.ui.text(BODY, if small { 12.0 } else { 14.0 }, q.x + cw - 9.0, y, "$have/$need", DIM, 1.0, .Right) }
+            if a.tally_of(i) is .Some(v) {
+                let (have, need) = v
+                note = "$have of $need"
+                // How far along, on the lower edge.
+                let track = rect(tx, q.y + ch - (if small { 6.0 } else { 10.0 }), room, if small { 3.0 } else { 4.0 })
+                a.ui.fill(track, CREAM, 0.14, 2.0)
+                let far = sim.sat(have.to_f32() / need.to_f32())
+                if far > 0.0 { a.ui.fill(rect(track.x, track.y, sim.maxf(track.w * far, 4.0), track.h), GOLD, 0.9, 2.0) }
+            }
         }
-        let _ = a.ui.para(BODY, if small { 13.0 } else { 16.5 }, tx, y + (if small { 9.0 } else { 14.0 }), q.x + cw - tx - 8.0, sim.PROOFS[i.to_u64()].text, if done { CREAM } else { DIM }, 1.0)
+        let ns: f32 = if small { 12.0 } else { 14.0 }
+        let nw = if note.len() > 0 { a.ui.width(BODY, ns, note) + 8.0 } else { 0.0 }
+        let name = sim.PROOFS[i.to_u64()].name
+        a.ui.text(HEAD, a.ui.snug(HEAD, if small { 14.0 } else { 19.0 }, name, room - nw), tx, y, name, if done { CREAM } else { DIM }, 1.0, .Left)
+        if note.len() > 0 { a.ui.text(BODY, ns, q.x + cw - 9.0, y, note, DIM, 1.0, .Right) }
+        let _ = a.ui.para(BODY, if small { 13.0 } else { 16.5 }, tx, y + (if small { 9.0 } else { 14.0 }), room, sim.PROOFS[i.to_u64()].text, if done { CREAM } else { DIM }, 1.0)
     }
 }
