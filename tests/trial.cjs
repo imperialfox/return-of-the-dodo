@@ -23,7 +23,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  trial 
   await go(''); const own = (await read()).own; let s = await read(); check(s.screen === S.Title && !s.held, 'an ordinary address opens the title', s.screen);
   await go('#try-nothing-like-it'); s = await read(); check(s.screen === S.Title && !s.held, 'and so does one that names nothing', [s.screen, s.held]);
 
-  const LOOK = { 'rum-still': '% damage, ', engine: 'light the fire', 'motion-blur': 'Roll, turn quickly', sneaking: 'Checkpoint at dusk', 'sneak-coat': 'coat', 'sneak-lantern': 'Put out the lantern', 'sneak-barrel': 'into the barrel', 'sneak-pebble': 'Throw a pebble', cartographer: 'just ahead', factor: 'in his office', 'sticky-tins': 'stays on whoever', limelight: 'green line', moving: 'Nobody is about' };
+  const LOOK = { friends: 'Your friend walks into you', 'rum-still': '% damage, ', engine: 'light the fire', 'motion-blur': 'Roll, turn quickly', sneaking: 'Checkpoint at dusk', 'sneak-coat': 'coat', 'sneak-lantern': 'Put out the lantern', 'sneak-barrel': 'into the barrel', 'sneak-pebble': 'Throw a pebble', cartographer: 'just ahead', factor: 'in his office', 'sticky-tins': 'stays on whoever', limelight: 'green line', moving: 'Nobody is about', vaulting: 'you vault over', 'new-island': 'closed road' };
   for (const [name, word] of Object.entries(LOOK)) {
     await go(`#try-${name}`); s = await read(); check(s.screen === S.Play && s.phase === 1 && s.on === 1 && s.held, `${name} opens at once`, s);
     check(await says(word), `${name} says what there is to do`, (await words(page)).map((w) => w.s)); await g.shot(`${out}/trial_${how}_${name}.jpg`);

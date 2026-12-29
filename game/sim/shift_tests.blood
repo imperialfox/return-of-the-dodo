@@ -1,0 +1,200 @@
+/// The island changes from trip to trip, and stays fair, learnable and the same for everyone on it.
+namespace sim
+
+/// A trip by a dodo that has been out before.
+priv fn later(seed: u64, map: u32) -> Sim {
+    let s = Sim.new(seed)
+    s.pro.place = map
+    s.pro.raids = 9
+    s.deploy(seed * 7717)
+    move s
+}
+
+test "whatever moves about is on the map and has room in all its places" {
+    let bad: u32 = 0
+    for map in REGIONS {
+        let w = world_of(map)
+        let n = Nav.new()
+        for t in LEFT_ABOUT {
+            if t.0 != map { continue }
+            let found = false
+            for p in w.spots { if p.x == t.1 && p.z == t.2 { found = true; assert p.kind == 0 || p.kind == 3 } }
+            if !found { dbg("no crate at ${t.1} ${t.2}"); bad += 1 }
+            for q in [p2(t.3, t.4), p2(t.5, t.6)] {
+                let near = false
+                for e in w.exits { if dist(e.x, e.z, q.x, q.z) < 4.0 { near = true } }
+                for e in w.starts { if dist(e.x, e.z, q.x, q.z) < 4.0 { near = true } }
+                if near || w.blocked(q.x, q.z, 1.0) || !w.walkable(q.x, q.z) || w.inside(q.x, q.z) >= 0 || n.route(w, w.starts[0], q).len() == 0 { dbg("crate $map ${q.x} ${q.z}"); bad += 1 }
+            }
+        }
+        for t in HAUNTS {
+            if t.0 != map { continue }
+            let found = false
+            for p in w.posts { if p.x == t.1 && p.z == t.2 { found = true } }
+            if !found { dbg("no post at ${t.1} ${t.2}"); bad += 1 }
+            for q in [p2(t.3, t.4), p2(t.5, t.6)] { if w.blocked(q.x, q.z, 0.6) || !w.walkable(q.x, q.z) || w.inside(q.x, q.z) >= 0 || n.route(w, w.starts[0], q).len() == 0 { dbg("post $map ${q.x} ${q.z}"); bad += 1 } }
+        }
+        for b in blocks() { if b.map == map { let q = b.stand(); if b.picket && (w.blocked(q.x, q.z, 0.6) || !w.walkable(q.x, q.z)) { dbg("guard ${q.x} ${q.z}"); bad += 1 } } }
+    }
+    assert bad == 0
+}
+
+test "a closed road is closed, cuts nothing off and makes the way longer" {
+    let bad: u32 = 0
+    let all = blocks()
+    for k in 0..all.len() {
+        let w = world_of(all[k].map)
+        let n = Nav.new()
+        let along_x = all[k].az == all[k].bz
+        let m = all[k].middle()
+        let (a, b) = if along_x { (p2(m.x, m.z - 5.0), p2(m.x, m.z + 5.0)) } else { (p2(m.x - 5.0, m.z), p2(m.x + 5.0, m.z)) }
+        let before = n.route(w, a, b).len()
+        w.close_road(k)
+        assert w.closed == k.to_i32()
+        let after = n.route(w, a, b).len()
+        dbg("${all[k].says} $before $after")
+        if after < before + 3 { dbg("hardly closed"); bad += 1 }
+        for at in w.starts {
+            if !w.passable(mut n, at) { dbg("shut in"); bad += 1 }
+            // One post is where the logs lie: `rearrange` moves it, and the test after this one looks for it.
+            for p in w.posts { if dist(p.x, p.z, m.x, m.z) > 6.0 && n.route(w, at, p2(p.x, p.z)).len() == 0 { dbg("post ${p.x} ${p.z}"); bad += 1 } }
+            for p in w.spots { if n.route(w, at, p2(p.x, p.z)).len() == 0 { dbg("crate ${p.x} ${p.z}"); bad += 1 } }
+        }
+    }
+    assert bad == 0
+}
+
+test "every changed trip keeps the rules on the coast" { keeps_rules(0) }
+test "every changed trip keeps the rules in the highlands" { keeps_rules(HIGH) }
+test "every changed trip keeps the rules on the reef" { keeps_rules(REEF) }
+
+fn keeps_rules(map: u32) {
+    let usual = world_of(map)
+    let staff: u64 = 0
+    let shifted: u32 = 0
+    for seed in 1..60u64 {
+        let s = later(seed, map)
+        let at = p2(s.me.x, s.me.z)
+        assert s.world.moved != 0 && s.world.closed >= 0
+        let shut = blocks()[s.world.closed.to_u64()].middle()
+        assert dist(shut.x, shut.z, at.x, at.z) > CLEAR
+        // At least two ways out, on foot.
+        let ways: u32 = 0
+        for i in 0..s.world.exits.len() { if i.to_i32() != s.barred && s.nav.route(s.world, at, p2(s.world.exits[i].x, s.world.exits[i].z)).len() > 0 { ways += 1 } }
+        assert ways >= 2
+        for m in s.mobs {
+            if dist(m.x, m.z, at.x, at.z) < CLEAR || !s.world.walkable(m.x, m.z) || s.world.blocked(m.x, m.z, 0.3) && !usual.blocked(m.x, m.z, 0.3) { dbg("$map $seed kind ${m.kind} post ${m.post} ${m.x} ${m.z} home ${m.hx} ${m.hz} r ${m.hr} start ${at.x} ${at.z}"); assert false }
+        }
+        staff += s.mobs.len()
+        for p in s.world.posts { assert s.nav.route(s.world, at, p2(p.x, p.z)).len() > 0 }
+        for i in 0..s.world.spots.len() {
+            let p = s.world.spots[i]
+            assert s.caches[i].x == p.x && s.caches[i].z == p.z && s.caches[i].kind == p.kind
+            assert s.nav.route(s.world, at, p2(p.x, p.z)).len() > 0
+            if p.tier >= 2 { assert dist(p.x, p.z, at.x, at.z) >= WORTH_A_WALK }
+            if p.x != usual.spots[i].x { shifted += 1 }
+        }
+        // What a dodo learns is where it was.
+        for i in 0..usual.buildings.len() { assert s.world.buildings[i].x0 == usual.buildings[i].x0 && s.world.buildings[i].z0 == usual.buildings[i].z0 }
+        for i in 0..usual.exits.len() { assert s.world.exits[i].x == usual.exits[i].x && s.world.exits[i].z == usual.exits[i].z }
+        assert s.world.lamps.len() == usual.lamps.len() && s.world.doors.len() == usual.doors.len() && s.world.kegs.len() == usual.kegs.len()
+    }
+    let _ = dbg("$map staff ${staff / 59} crates moved ${shifted / 59} of ${usual.spots.len()}")
+}
+
+test "two trips in a row are seldom alike, and every road gets its turn" {
+    for map in REGIONS {
+        let roads: Vec<i32> = []
+        let same: u32 = 0
+        let was: Vec<P2> = []
+        for seed in 1..60u64 {
+            let s = later(seed, map)
+            if !roads.contains(s.world.closed) { roads.push(s.world.closed) }
+            let alike = was.len() > 0
+            for i in 0..was.len() { if was[i].x != s.world.spots[i].x { alike = false } }
+            if alike { same += 1 }
+            was.clear()
+            for p in s.world.spots { was.push(p2(p.x, p.z)) }
+        }
+        let n: u64 = 0
+        for b in blocks() { if b.map == map { n += 1 } }
+        assert roads.len() == n && same == 0
+    }
+}
+
+test "new dodos, their friends, the guided trip and the test room find everything as it always was" {
+    for trip in 0..GENTLE_TRIPS {
+        let s = Sim.new(3)
+        s.pro.raids = trip
+        s.deploy(99 + trip.to_u64())
+        assert s.world.moved == 0 && s.world.closed == ALL_OPEN
+    }
+    let s = Sim.new(4)
+    assert s.deploy_first(4) && s.world.moved == 0
+    let old = new_profile()
+    old.raids = 40
+    let c = Sim.new(1)
+    c.deploy_crew(8, [old.clone(), new_profile()], 0, false)
+    assert c.world.moved == 0
+    let r = Sim.test_room(5)
+    r.visit(0, 0, 0)
+    assert r.world.moved == 0
+}
+
+test "friends on one trip share the changes" {
+    let old = new_profile()
+    old.raids = 40
+    for map in REGIONS { for seed in 1..9u64 {
+        old.place = map
+        let a = Sim.new(1)
+        let b = Sim.new(2)
+        a.deploy_crew(seed, [old.clone(), old.clone()], 0, false)
+        b.deploy_crew(seed, [old.clone(), old.clone()], 1, false)
+        assert a.world.moved != 0 && a.world.moved == b.world.moved && a.world.closed == b.world.closed && a.mobs.len() == b.mobs.len()
+        for i in 0..a.world.spots.len() { assert a.world.spots[i].x == b.world.spots[i].x }
+        for i in 0..a.mobs.len() { assert a.mobs[i].x == b.mobs[i].x && dist(a.mobs[i].x, a.mobs[i].z, a.me.x, a.me.z) >= CLEAR - 3.0 }
+    } }
+}
+
+test "a saved trip and a recorded one come back to the same island" {
+    for map in REGIONS { for seed in 1..12u64 {
+        let s = later(seed, map)
+        let q = Sim.new(1)
+        q.load_text(s.save_text()) catch { _ => { assert false } }
+        let .Some(r) = from_still(s.still_text()) else { assert false; return }
+        for o in [q.world.clone(), r.world.clone()] {
+            assert o.closed == s.world.closed && o.moved != 0 && o.solids.len() == s.world.solids.len()
+            for i in 0..o.solids.len() { assert o.solids[i].x == s.world.solids[i].x && o.solids[i].z == s.world.solids[i].z }
+            for i in 0..o.nav.len() { assert o.nav[i] == s.world.nav[i] }
+        }
+        // And a recording plays on alike.
+        let w = idle_intent()
+        w.mz = -0.7
+        for _i in 0..240u32 { s.tick(w); r.tick(w) }
+        assert s.me.x == r.me.x && s.me.z == r.me.z && s.rng == r.rng
+    } }
+}
+
+test "a trip saved before roads were closed goes on as it was" {
+    let s = Sim.new(6)
+    s.deploy(6)
+    let text = s.still_text()
+    assert s.closed_text() is .None
+    let old = text.replace(",\"closed\":null", "")
+    let .Some(r) = from_still(old) else { assert false; return }
+    assert r.world.moved == 0 && r.world.closed == ALL_OPEN
+}
+
+test "what a dodo lost can still be fetched wherever it fell" {
+    for k in 0..blocks().len() {
+        let b = blocks()[k]
+        for seed in 1..12u64 {
+            let s = Sim.new(seed)
+            s.pro.place = b.map
+            s.pro.raids = 9
+            s.pro.remains.push(Remains { map: b.map, x: b.middle().x, z: b.middle().z, items: [item(T_DUCAT, 1)] })
+            s.deploy(seed * 31)
+            for c in s.caches { if c.kind == 6 { assert s.nav.route(s.world, p2(s.me.x, s.me.z), p2(c.x, c.z)).len() > 0 && !s.world.blocked(c.x, c.z, 0.2) } }
+        }
+    }
+}

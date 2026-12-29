@@ -36,10 +36,11 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
 
     s.food_tick(dt)
 
-    // Dodge first: it overrides walking.
+    // Dodge first: it overrides walking. Something low in the way is gone over instead.
     if want.sneak { s.me.sneak = !s.me.sneak }
+    let low: Option<Leap> = if want.dodge { s.over_what(want) } else { .None }
     let mlen = (want.mx * want.mx + want.mz * want.mz).sqrt()
-    if want.dodge && s.me.dodge <= 0.0 && (s.me.wind >= 22.0 || s.bent(C_ROLL)) && band < 3 {
+    if want.dodge && low is .None && !s.me.airborne() && s.me.dodge <= 0.0 && (s.me.wind >= 22.0 || s.bent(C_ROLL)) && band < 3 {
         let l = maxf(mlen, 0.001)
         if mlen > 0.15 { s.me.ddx = want.mx / l; s.me.ddz = want.mz / l } else { s.me.ddx = -s.me.yaw.sin(); s.me.ddz = -s.me.yaw.cos() }
         s.me.dodge = DODGE
@@ -55,12 +56,13 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let busy = s.me.heal > 0.0
     // A dodo that ran out of wind walks until it has some back. With one limit for both it would change its mind every tick.
     let least: f32 = if s.me.sprint { 1.0 } else { WINDED }
-    let running = want.sprint && mlen > 0.4 && s.me.wind > least && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0
+    let running = want.sprint && mlen > 0.4 && s.me.wind > least && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0 && !s.me.airborne()
     if running { s.me.sneak = false }
-    s.me.sprint = running
+    // A run goes on where it comes down.
+    if !s.me.airborne() { s.me.sprint = running }
     // A burst belongs to the run it began. Walking, aiming or firing ends it.
     if s.me.dodge < 0.0 { s.me.dodge = if running { minf(s.me.dodge + dt, 0.0) } else { 0.0 } }
-    s.me.wind = clampf(s.me.wind + (if running { -s.me.wind_cost() * (if s.tea(TEA_PACE) { 0.6 } else { 1.0 }) } else if s.me.dodge > 0.0 { 0.0 } else { s.me.wind_gain() }) * dt, 0.0, 100.0)
+    s.me.wind = clampf(s.me.wind + (if running { -s.me.wind_cost() * (if s.tea(TEA_PACE) { 0.6 } else { 1.0 }) } else if s.me.dodge > 0.0 || s.me.airborne() { 0.0 } else { s.me.wind_gain() }) * dt, 0.0, 100.0)
 
     let pace: f32 = if running { 5.9 } else if s.me.sneak { 1.9 } else { 3.9 }
     pace *= if band == 0 { 1.08 } else if band == 1 { 1.0 } else if band == 2 { 0.76 } else { 0.42 }
@@ -73,7 +75,10 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     if busy { pace *= 0.45 }
     if s.world.surface(s.me.x, s.me.z) == 5 { pace *= 0.72 }
     if s.god { pace *= s.cheat.pace }
-    if s.me.dodge > 0.0 {
+    if low is .Some(q) { s.go_over(q, pace) }
+    let air = s.me.leap
+    if air is .Some(_) {
+    } else if s.me.dodge > 0.0 {
         s.me.dodge = maxf(s.me.dodge - dt, 0.0)
         let push = (if band == 2 { 6.0 } else { 9.0 }) * smooth(0.0, 0.2, s.me.dodge + 0.05)
         s.me.vx = s.me.ddx * push
@@ -96,11 +101,13 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
         s.me.vx = v.x
         s.me.vz = v.z
     }
+    if air is .Some(q) { s.leap_tick(q, dt) } else {
     let to = if s.bent(C_GHOST) { s.drift(s.me.vx * dt, s.me.vz * dt) } else { s.world.slide(p2(s.me.x, s.me.z), s.me.vx * dt, s.me.vz * dt, 0.36) }
     let moved = dist(s.me.x, s.me.z, to.x, to.z)
     s.me.x = to.x
     s.me.z = to.z
     s.footsteps(moved)
+    }
 
     // Aim. A stick or thumb gets a gentle pull towards whoever is in view; a mouse gets none.
     let tx = want.ax - s.me.x
@@ -119,9 +126,11 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let out = reach * (1.0 + s.me.climb)
     s.me.aim_x = s.me.x + s.me.yaw.sin() * out
     s.me.aim_z = s.me.z + s.me.yaw.cos() * out
-    let steady = want.aim && armed && !running && s.me.dodge <= 0.0 && s.me.reload <= 0.0 && !busy && s.toss <= 0.0
+    let steady = want.aim && armed && !running && air is .None && s.me.dodge <= 0.0 && s.me.reload <= 0.0 && !busy && s.toss <= 0.0
     s.me.ads = clampf(s.me.ads + (if steady { dt * 5.0 * (if armed { fitted(gun).handling } else { 1.0 }) } else { -dt * 7.0 }), 0.0, 1.0)
 
+    // Its wings are busy.
+    if air is .Some(_) { s.toss = 0.0; s.me.latch = want.fire; return }
     s.toss_tick(want, dt)
     s.swing_tick(dt)
     s.weapon_tick(want, dt)
@@ -516,7 +525,7 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
     }
     if s.safe() { return }
     s.me.hp -= d
-    if s.me.hp <= 0.0 { s.me.hid = .None; s.me.guise = .None; s.me.peep = .None }
+    if s.me.hp <= 0.0 { s.me.touch_down(); s.me.hid = .None; s.me.guise = .None; s.me.peep = .None }
     if s.me.hp <= 0.0 && s.falls_out() { return }
     if s.me.hp <= 0.0 && s.god { s.stand_up(cause); return }
     if s.me.hp <= 0.0 && s.second_cup() { return }
