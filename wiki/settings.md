@@ -10,6 +10,16 @@ You choose at the hatch, and can change your mind before every trip.
 - **Fair**: as intended.
 - **Harsh**: hits do 30 % more damage and enemies have 15 % more health. They notice you sooner and aim better.
 
+## Tweaks
+<!-- also: tweak tweaks custom adjust finer percent multiplier -->
+
+"Tweak", beside Harsh, changes four things on top of whichever you chose: enemy health, the damage you take, how soon they notice you, and how well they aim. Each can be 50, 75, 125 or 150 % of the usual. A press moves one on, and "All usual" puts them back. They stay until you change them.
+
+- Damage is what hits do. Bleeding and the cyclone are as they were.
+- Harsh with anything made easier does not count for [the proof of life](nest.md) that asks for Harsh. Making it harder still does.
+- On a shared trip the level and the tweaks of whoever started it count for everyone, also for shots between dodos. The others are told as the trip begins.
+- [Horde mode](horde.md) uses the level but not the tweaks, so that its records can be compared.
+
 ## Saving
 <!-- also: save saves progress copy backup transfer phone load lost browser -->
 

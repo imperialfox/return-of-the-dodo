@@ -2,7 +2,7 @@
 /// The host stores the text and never looks inside it.
 namespace sim
 
-pub const SAVE_VERSION: u32 = 14
+pub const SAVE_VERSION: u32 = 15
 
 /// A raid caught mid-flight, for a tab that was closed or a phone that rang.
 @derive(std.Json)
@@ -97,7 +97,7 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     // Before version 6 nobody ate. `latch` was the last thing in a dodo, and only dodos have one.
     if v < 6 { whole = before_food(whole) }
     if v < 7 { whole = before_proofs(whole) }
-    whole = before_clothes(before_chores(before_loan(before_jobs(before_cover(whole)))))
+    whole = before_tweaks(before_clothes(before_chores(before_loan(before_jobs(before_cover(whole))))))
     let d = std.json.decode<SaveBody>(whole) catch { _ => fail BadSave { why: "The save could not be read." } }
     // New errands are added at the end, and open at once if the one they follow is finished.
     if v < SAVE_VERSION.to_u64() { d.pro.more_errands() }
@@ -172,7 +172,7 @@ priv fn good_worn(b: [Item]) -> bool {
 /// Would these numbers crash or break the rules? Every index the game later trusts is checked here.
 /// Could this profile have come from the game? Friends' profiles are checked the same way.
 pub fn Profile.sound(p: Profile) -> bool {
-    if p.worn.len() != WORN || p.pack.len() < 8 || p.pack.len() > 64 || p.levels.len() != 4 || p.errands.len() != ERRANDS || p.gizzard.len() < 1 || p.gizzard.len() > 3 || p.level > 2 || p.insured > COVERED || !sound_jobs(p.jobs) || !sound_chores(p.chores) || !sound_clothes(p.clothes) || !is_region(p.place) { return false }
+    if p.worn.len() != WORN || p.pack.len() < 8 || p.pack.len() > 64 || p.levels.len() != 4 || p.errands.len() != ERRANDS || p.gizzard.len() < 1 || p.gizzard.len() > 3 || p.level > 2 || !sound_tweaks(p.tweaks) || p.insured > COVERED || !sound_jobs(p.jobs) || !sound_chores(p.chores) || !sound_clothes(p.clothes) || !is_region(p.place) { return false }
     if p.stash.len() < 30 || p.stash.len() > 60 { return false }
     for l in p.levels { if l > 2 { return false } }
     if !good_bag(p.stash) || !good_worn(p.worn) || !good_bag(p.pack) || !good_bag(p.gizzard) { return false }
