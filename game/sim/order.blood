@@ -6,9 +6,9 @@
 namespace sim
 
 @derive(Copy, Eq)
-pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark, Lay, Twirl, Dress, Call, Word }
+pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark, Lay, Twirl, Dress, Call, Word, Lime }
 
-const DEEDS: [Deed; 19] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark, .Lay, .Twirl, .Dress, .Call, .Word]
+const DEEDS: [Deed; 20] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark, .Lay, .Twirl, .Dress, .Call, .Word, .Lime]
 const AREAS: [Area; 5] = [.Pack, .Worn, .Gizzard, .Stash, .Cache]
 
 /// Where an order is not about things, the same few bits say which dodo it is about, or how much.
@@ -66,6 +66,7 @@ pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
             true
         }
         .Dress => s.borrow_coat(),
+        .Lime => s.flick(),
         .Close => { s.open = -1; true }
         .Lower => { s.toss = 0.0; true }
         .Abandon => { s.abandon(); true }

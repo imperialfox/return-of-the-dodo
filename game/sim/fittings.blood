@@ -9,19 +9,27 @@ pub const FIT_WORKS: u32 = 2
 pub fn is_fit(id: u32) -> bool { id >= K_COB && id <= K_SPRING || id == K_LIME }
 pub fn fit_place(id: u32) -> u32 { if id == K_LIME { FIT_SIGHT } else { (id - K_COB) / 2 } }
 
+/// Set in the byte of `Item.fit` that no part uses, beside the one in rum.blood: the Limelight on this gun is switched off.
+const UNLIT: u32 = 33554432
+/// How fast the green line is noticed by whoever it rests on, a second: quick to puzzle them, then slower while they work out where it comes from.
+const GLARE: f32 = 3.2
+const PUZZLED: f32 = 0.45
+const TRACES: f32 = 0.66
+
 /// The part in one place on a gun, or 0. `Item.fit` keeps one item id in each byte.
 pub fn Item.part(it: Item, place: u32) -> u32 { (it.fit >> (place * 8)) & 255 }
 
 pub fn Item.with_part(it: Item, place: u32, id: u32) -> Item {
     let out = it
     out.fit = (it.fit & ~(255u32 << (place * 8))) | (id << (place * 8))
+    if place == FIT_SIGHT { out.fit &= ~UNLIT }
     out
 }
 
 /// Would these bytes be a gun this game could have made?
 pub fn good_fit(it: Item) -> bool {
     if it.fit == 0 { return true }
-    if !is_gun(it.id) || it.fit >> 24 > 1 { return false }
+    if !is_gun(it.id) || it.fit >> 24 > 3 || it.fit & UNLIT != 0 && it.part(FIT_SIGHT) != K_LIME { return false }
     for k in 0..3u32 { let p = it.part(k); if p != 0 && (!is_fit(p) || fit_place(p) != k) { return false } }
     true
 }
@@ -38,7 +46,8 @@ pub fn fitted(it: Item) -> GunDef {
     if s == K_GLASS { g.ads *= 0.5; g.range *= 1.15; g.handling *= 0.92 }
     if s == K_RING { g.hip *= 0.65 }
     // Better than either of the others. On the island it gives the dodo away in the dark, and is seldom found.
-    if s == K_LIME { g.hip *= 0.5; g.ads *= 0.5; g.range *= 1.15 }
+    // Switched off, it is so much brass.
+    if s == K_LIME && it.fit & UNLIT == 0 { g.hip *= 0.5; g.ads *= 0.5; g.range *= 1.15 }
     if w == K_BOX { g.mag = (g.mag * 3 + 1) / 2; g.reload *= 1.2 }
     if w == K_SPRING { g.reload *= 0.7 }
     g
@@ -50,27 +59,61 @@ pub fn Sim.stray_part(mut s: Sim, rich: bool) -> u32 {
     if rich && (n / 6) % 3 == 0 { K_LIME } else { K_COB + (n % 6).to_u32() }
 }
 
+/// Is there a Limelight on the gun in hand, lit or not?
+pub fn Sim.has_lime(s: Sim) -> bool { s.held().part(FIT_SIGHT) == K_LIME }
+/// Is the one in hand switched off?
+pub fn Sim.lime_off(s: Sim) -> bool { s.has_lime() && s.held().fit & UNLIT != 0 }
+
+/// Switch the Limelight in hand off, or on again. It stays that way, on that gun.
+pub fn Sim.flick(mut s: Sim) -> bool {
+    if !s.has_lime() || s.phase != .Raid { return false }
+    let i = s.me.slot.to_u64()
+    s.pro.worn[i].fit ^= UNLIT
+    s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
+    s.say(if s.lime_off() { "Green line off." } else { "Green line on." })
+    s.dirty = true
+    true
+}
+
+/// Whoever the green line rests on is puzzled at once, looks where it comes from, and a second later knows.
+/// Take it off them before that and they only come to see. Sim.perceive forgets a little meanwhile, which `TRACES` allows for.
+pub fn Sim.glare(mut s: Sim, dt: f32) {
+    if !s.lime_lit() || s.bent(C_HIDDEN) { return }
+    let (_far, who) = s.beam_on()
+    if who < 0 { return }
+    let i = who.to_u64()
+    let mood = s.mobs[i].mood
+    if mood != .Idle && mood != .Wary && mood != .Investigate && mood != .Search { return }
+    s.mobs[i].notice = minf(s.mobs[i].notice + (if s.mobs[i].notice < PUZZLED { GLARE } else { TRACES }) * dt, 1.0)
+    s.mobs[i].lx = s.me.x
+    s.mobs[i].lz = s.me.z
+}
+
 /// Is there a green line in front of the dodo? Out while the gun points elsewhere: a reload included.
 pub fn Sim.lime_lit(s: Sim) -> bool {
-    s.phase == .Raid && s.held().part(FIT_SIGHT) == K_LIME && s.me.hid is .None && s.me.dodge <= 0.0 && s.me.heal <= 0.0 && s.me.swap <= 0.0 && s.me.reload <= 0.0 && s.swing == 0
+    s.phase == .Raid && s.has_lime() && s.held().fit & UNLIT == 0 && s.me.hid is .None && s.me.dodge <= 0.0 && s.me.heal <= 0.0 && s.me.swap <= 0.0 && s.me.reload <= 0.0 && s.swing == 0
 }
 
 /// Where the light of a Limelight stops: how far along the line of fire, and whether somebody is standing there.
 /// Measured the way a round is, so what it touches is what a shot down the middle would hit.
-pub fn Sim.beam(s: Sim) -> (f32, bool) {
+pub fn Sim.beam(s: Sim) -> (f32, bool) { let (far, who) = s.beam_on(); (far, who >= 0) }
+
+/// The same, and which animal it is, or -1.
+fn Sim.beam_on(s: Sim) -> (f32, i32) {
     let (dx, dz) = (s.me.yaw.sin(), s.me.yaw.cos())
     let (x, z) = (s.me.x + dx * 0.55, s.me.z + dz * 0.55)
     let far = s.world.ray(x, z, dx, dz, fitted(s.held()).range * 1.35, LOW, 0.0)
-    let on = false
-    for m in s.mobs {
+    let who: i32 = -1
+    for i in 0..s.mobs.len() {
+        let m = s.mobs[i]
         if m.mood == .Dead { continue }
         let (t, _off) = cut(x, z, dx, dz, far, m.x, m.z, breed(m.kind).r)
         if t < 0.0 || t >= far { continue }
         let c = s.world.shelter(m.x, m.z, dx, dz, t)
         far = if c >= 0.0 { maxf(t - c, 0.0) } else { t }
-        on = c < 0.0
+        who = if c < 0.0 { i.to_i32() } else { -1 }
     }
-    (far, on)
+    (far, who)
 }
 
 /// Rounds that no longer go in once `now` replaces `was`, back to a pocket. False if there is no pocket.

@@ -43,6 +43,7 @@ Aim with the mouse. The left button fires, and the right button steadies your ai
 | Ways out | L | Tap the clock |
 | Twirl | Y | Standing still, tap with the left thumb |
 | Wave, emotes | B | - |
+| Limelight on, off | H | Green dot, while you hold one |
 <!-- end -->
 
 ## The hotbar

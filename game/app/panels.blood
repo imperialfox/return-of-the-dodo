@@ -397,7 +397,7 @@ pub const WORN_ROWS: [u64; 6] = [0, 1, sim.LOOP, 2, 3, 4]
 priv const MELEE_BLURBS: [str; 5] = ["quick", "catches everyone in front", "knocks back, returns throws", "slow, sends them flying", "smashes on one hit"]
 pub const POT_BLURBS: [str; 4] = ["Goes off after a second and a half, 4 m round", "Blinds everyone in a 3 m cloud for 7 seconds", "Burns a 2 m patch for 6 seconds", "Sticks to whatever it hits, goes off a second later, 4 m round"]
 priv const FIT_BLURBS: [str; 6] = ["Muzzle: 60% quieter, shorter range", "Muzzle: 40% less kick, louder", "Sight: twice as steady aimed, longer range, slower to raise", "Sight: a third tighter from the hip", "Magazine: half as many rounds again, slower reload", "Magazine: reloads 30% faster"]
-pub fn fit_blurb(id: u32) -> str { if id == sim.K_LIME { "Sight: half the spread, and a green line to where it will hit. The dark no longer hides you" } else { FIT_BLURBS[(id - sim.K_COB).to_u64()].clone() } }
+pub fn fit_blurb(id: u32) -> str { if id == sim.K_LIME { "Sight: half the spread, and a green line to where it will hit. Whoever it touches comes for you" } else { FIT_BLURBS[(id - sim.K_COB).to_u64()].clone() } }
 pub const CASE_BLURBS: [str; 3] = ["Rounds", "Medicine and food", "Keys"]
 pub const UP_NAMES: [str; 4] = ["workbench", "stash", "gizzard", "nest"]
 
@@ -814,7 +814,7 @@ priv fn App.help_panel(mut a: App) {
     let d = a.ui.dev
     let touch = d == .Touch
     let pad = d == .Pad
-    let rows: [(str, str); 18] = [
+    let rows: [(str, str); 19] = [
         ("Move", if touch { "Left thumb. Push further to run" } else if pad { "Left stick. ${a.button_for(10)} to run" } else { "${a.key_for(22)} ${a.key_for(0)} ${a.key_for(18)} ${a.key_for(3)}. ${a.key_for(K_SHIFT)} to run" }),
         ("Aim and shoot", if touch { "Right thumb. Past the red ring fires" } else if pad { "Right stick, ${a.button_for(6)} to steady, ${a.button_for(7)} to fire" } else { "Mouse. Right button or ${a.key_for(K_STEADY)} steadies, left fires" }),
         ("Dodge, vault", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
@@ -833,8 +833,9 @@ priv fn App.help_panel(mut a: App) {
         ("Zoom", if touch { "Pinch with two fingers" } else if pad { "Hold ${a.button_for(6)}, D-pad up or down" } else { "Wheel, pinch or two-finger drag" }),
         ("Twirl", if touch { "Standing still, tap with the left thumb" } else if pad { "Standing still, ${a.button_for(10)}" } else { "Standing still, ${a.key_for(K_TWIRL)}" }),
         ("Wave, emotes", if touch { "Hi, when friends are about. Hold for the wheel" } else if pad { "Standing still, hold ${a.button_for(10)}" } else { "${a.key_for(K_WAVE)}. Hold it for the wheel" }),
+        ("Limelight on, off", if touch { "The green dot, while you hold one" } else if pad { "Hold ${a.button_for(6)}, D-pad left" } else { a.key_for(K_LIMELIGHT) }),
     ]
-    let rh: f32 = if small { 17.2 } else { 26.8 }
+    let rh: f32 = if small { 16.3 } else { 25.4 }
     let half = b.w * 0.56
     for i in 0..rows.len() {
         let (n, t) = rows[i]

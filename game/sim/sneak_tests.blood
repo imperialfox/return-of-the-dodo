@@ -388,3 +388,55 @@ test "the coat says how it is doing" {
     s.mobs[1].sees = true
     assert s.cover() is .Known
 }
+
+/// Nobody about but a clerk 12 m off with its back turned, and a dodo that aims at it with a Limelight.
+priv fn green_on() -> Sim {
+    let s = by_oneself(0)
+    s.hour = 2
+    s.pro.worn[0] = loaded(G_CARB, 1.0).with_part(FIT_SIGHT, K_LIME)
+    s.me.slot = 0
+    assert watcher(mut s, CLERK, 12.0)
+    s.mobs[0].yaw = wrap_pi(s.mobs[0].yaw + PI)
+    let_pass(mut s, 1)
+    move s
+}
+
+priv fn aiming_at(s: Sim) -> Intent { let w = idle_intent(); w.ax = s.mobs[0].x; w.az = s.mobs[0].z; w }
+
+test "whoever the green line rests on is puzzled at once, and comes about a second later" {
+    let s = green_on()
+    let (puzzled, sure) = (0u32, 0u32)
+    for t in 1..240u32 {
+        s.tick(aiming_at(s))
+        if puzzled == 0 && s.mobs[0].mood == .Wary { puzzled = t }
+        if sure == 0 && s.mobs[0].mood == .Combat { sure = t }
+    }
+    assert puzzled > 0 && puzzled <= 15
+    assert sure >= puzzled + 30 && sure <= puzzled + 90
+}
+
+test "taken off in time, the green line only brings them to look" {
+    let s = green_on()
+    for _t in 0..20u32 { s.tick(aiming_at(s)) }
+    assert s.mobs[0].mood == .Wary
+    assert s.flick() && s.lime_off()
+    let looked = false
+    for _t in 0..90u32 { s.tick(aiming_at(s)); if s.mobs[0].mood == .Investigate { looked = true }; if s.mobs[0].mood == .Combat { break } }
+    assert looked
+}
+
+test "a Limelight that is switched off gives nobody away, helps nobody aim, and stays off on that gun" {
+    let s = green_on()
+    let (tight, plain) = (fitted(s.held()).hip, gun_of(G_CARB).hip)
+    assert tight < plain && s.obey(simply(.Lime))
+    assert s.lime_off() && !s.lime_lit() && s.gloom() > 0.0 && fitted(s.held()).hip == plain && good_fit(s.held())
+    for _t in 0..75u32 { s.tick(aiming_at(s)) }
+    assert s.mobs[0].mood == .Idle
+    assert s.flick() && s.lime_lit() && fitted(s.held()).hip == tight
+    // The switch goes with the sight, and a gun without one has none.
+    let off = s.flick()
+    let bare = s.held().with_part(FIT_SIGHT, 0)
+    assert off && bare.fit == 0
+    s.pro.worn[0] = bare
+    assert !s.flick() && !s.lime_off()
+}
