@@ -174,6 +174,7 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 - Dodos can hurt each other: bullets, beaks, powder and burning rum. "PvP together" in Settings turns it off for trips you start. Whoever is in charge of the trip decides for everyone.
 - A dodo out of health lies there for 30 seconds. A friend can stand close, press Search and stay for 4 seconds to help it up. If nobody is left standing, the trip is over for all.
 - Hold Search instead and you take them by the scruff and drag them somewhere better, at about half your pace. You cannot run, but your gun works as usual. Press Search once to let go and start helping. A roll or a vault lets go too, and the 30 seconds go on while you drag.
+- Every shared trip has [a piano](#the-piano) in it. It takes two.
 - Each dodo wears a scarf in its own colour, the same as the name over it.
 - With more dodos there are more staff and more to find, and bosses take half as much again to beat.
 - A friend who falls silent for six seconds is let go, and the trip goes on without them.
@@ -184,6 +185,19 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 - Everybody has a stash of their own there, and nobody else can get at it. The trader, the workbench and the errands serve you from your own purse and stash.
 - Nobody can be hurt in the Nest. The next trip starts when all have chosen "Go together" at the hatch.
 - "Leave" in "Play together" takes you back to your own Nest. So does going up the hatch alone.
+
+## The piano
+<!-- also: grand piano music carry heavy lift together two people job for two teamwork swan lake tchaikovsky deliver madame rale reward -->
+
+On a shared trip a grand piano stands somewhere on the island. The map shows where. Madame Rale wants it, and has not said why.
+
+- **Carrying it:** one of you presses Search at each end, then walk the same way. It goes at a little over half your pace, and nobody can run.
+- **Neither of you can shoot.** Shooting, throwing, pecking, eating or rolling drops it, and everyone near hears that. A third friend can cover you. Search puts it down quietly.
+- **It plays as it goes**, and staff come to listen. They are not there for the music.
+- **Alone** you can shove it along, very slowly and out of tune.
+- **Getting it home:** take it into a way out with you, and everybody still on the trip gets 350 rupees at once. It does not fit through the narrow way out of any place.
+
+There is no piano when you go alone.
 
 ## The test room
 <!-- also: practice shooting range dps timer compare build own room level editor share code custom challenge restart reset undo repeat favourite favourites god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->

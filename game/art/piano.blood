@@ -1,0 +1,131 @@
+/// The grand piano that takes two: see game/sim/heavy.blood. Its lid was lost on the way here, so from above it is all gold and strings.
+namespace art
+
+pub const M_PIANO: u32 = 143
+
+/// The case seen from above, as (x, z), the keys at the near end and the long side on the left.
+const CASE_LINE: [(f32, f32); 15] = [(0.66, -0.78), (-0.66, -0.78), (-0.66, 0.50), (-0.63, 0.66), (-0.53, 0.77), (-0.38, 0.82), (-0.20, 0.79), (-0.06, 0.68), (0.03, 0.50), (0.12, 0.28), (0.24, 0.10), (0.40, -0.04), (0.55, -0.15), (0.63, -0.26), (0.66, -0.40)]
+
+/// A flat piece cut to that line, drawn in towards the middle by `k`, between two heights.
+priv fn Pen.grand_plate(mut p: Pen, k: f32, y0: f32, y1: f32) {
+    let n = CASE_LINE.len()
+    let (cx, cz): (f32, f32) = (-0.20, -0.10)
+    let at: Vec<(f32, f32)> = []
+    for q in CASE_LINE { at.push((cx + (q.0 - cx) * k, cz + (q.1 - cz) * k)) }
+    let base = p.base()
+    p.vert(cx, y1, cz, 0.0, 1.0, 0.0)
+    for q in at { p.vert(q.0, y1, q.1, 0.0, 1.0, 0.0) }
+    for i in 0..n { let j = (i + 1) % n; p.tri(base, base + 1 + i.to_u32(), base + 1 + j.to_u32()) }
+    for i in 0..n {
+        let (a, b) = (at[i], at[(i + 1) % n])
+        let (nx, nz) = (0.0 - (b.1 - a.1), b.0 - a.0)
+        let base = p.base()
+        p.vert(a.0, y0, a.1, nx, 0.0, nz)
+        p.vert(b.0, y0, b.1, nx, 0.0, nz)
+        p.vert(b.0, y1, b.1, nx, 0.0, nz)
+        p.vert(a.0, y1, a.1, nx, 0.0, nz)
+        p.quad(base, base + 1, base + 2, base + 3)
+    }
+}
+
+pub fn Pen.piano(mut p: Pen) {
+    let black: u32 = 0x241c1e
+    // Three legs on brass wheels, and the pedals between them.
+    for (x, z) in [(-0.52f32, -0.62f32), (0.52, -0.62), (-0.34, 0.56)] {
+        p.paint(black, 0.28)
+        p.m = M.at(x, 0.07, z)
+        p.lathe([(0.0, 0.0), (0.045, 0.0), (0.05, 0.12), (0.085, 0.42), (0.085, 0.48), (0.0, 0.48)], 8)
+        p.paint(0xd8a53a, 0.35)
+        p.m = M.at(x, 0.04, z)
+        p.ball(0.05, 0.045, 0.05, 8, 0.0)
+    }
+    p.m = ID
+    p.paint(black, 0.28)
+    p.slab(-0.03, 0.12, -0.52, 0.03, 0.52, -0.46, 0.01)
+    p.paint(0xd8a53a, 0.35)
+    for i in 0..3u32 { let x = i.to_f32() * 0.07 - 0.07; p.slab(x - 0.02, 0.10, -0.66, x + 0.02, 0.125, -0.47, 0.005) }
+    // The case, and inside its rim the gilt frame.
+    p.paint(black, 0.22)
+    p.grand_plate(1.0, 0.50, 0.80)
+    p.paint(0x3c2a26, 0.30)
+    p.grand_plate(0.965, 0.80, 0.815)
+    p.paint(0xd9a441, 0.42)
+    p.grand_plate(0.86, 0.815, 0.825)
+    // Strings fan out towards the tail, the long ones on the left, with dark felt across them.
+    p.grain = 0.0
+    for i in 0..13u32 {
+        let t = i.to_f32() / 12.0
+        let (x0, x1) = (sim.mix(-0.50, 0.46, t), sim.mix(-0.50, 0.34, t))
+        let z1 = if t < 0.45 { 0.60 - t * 0.35 } else { 0.44 - (t - 0.45) * 1.25 }
+        p.paint(if i < 5 { 0x9a5a34 } else { 0xf0e6c8 }, 0.35)
+        p.limb([(x0, 0.838, -0.36, 0.007), (x1, 0.838, z1, 0.007)], 4)
+    }
+    p.paint(0x8c2f2f, 0.95)
+    p.slab(-0.54, 0.826, -0.30, 0.48, 0.856, -0.24, 0.008)
+    // The keys, a rest for the music, and a sheet of it that has come all this way.
+    p.paint(black, 0.22)
+    p.slab(-0.64, 0.80, -0.53, 0.64, 0.90, -0.47, 0.012)
+    p.slab(-0.66, 0.80, -0.80, -0.56, 0.86, -0.50, 0.012)
+    p.slab(0.56, 0.80, -0.80, 0.66, 0.86, -0.50, 0.012)
+    for i in 0..14u32 {
+        let x = -0.56 + i.to_f32() * 0.08
+        p.paint(if i == 9 { 0xcdb98a } else { 0xf7f0dd }, 0.4)
+        p.slab(x + 0.003, 0.80, -0.79, x + 0.077, 0.838, -0.53, 0.006)
+        if i % 7 != 2 && i % 7 != 6 { p.paint(0x1b1718, 0.3); p.slab(x + 0.056, 0.836, -0.68, x + 0.104, 0.868, -0.53, 0.006) }
+    }
+    p.paint(0xf4ead0, 0.9)
+    p.m = M.at(0.02, 0.89, -0.45).pitch(0.35)
+    p.slab(-0.17, 0.0, -0.006, 0.17, 0.24, 0.006, 0.0)
+    p.paint(0x4a3a34, 0.9)
+    for i in 0..4u32 { let y = 0.05 + i.to_f32() * 0.045; p.slab(-0.14, y, -0.010, 0.14, y + 0.012, -0.005, 0.0) }
+    p.m = ID
+}
+
+/// Where the piano is drawn: x, z, which way it faces, how far it is off the ground, and how far it leans towards whoever has the other end.
+@derive(Copy)
+pub struct Grand { pub on: bool, x: f32, z: f32, yaw: f32, up: f32, lean: f32, way: f32 }
+pub const NO_GRAND: Grand = Grand { on: false, x: 0.0, z: 0.0, yaw: 0.0, up: 0.0, lean: 0.0, way: 0.0 }
+
+/// Between those who carry it as they are drawn, which among several is not quite where the rules have them.
+pub fn Scene.piano(mut c: Scene, s: sim.Sim, alpha: f32, hx: f32, hz: f32, dt: f32) {
+    let .Some(p) = s.piano() else { c.grand.on = false; return }
+    let g = c.grand
+    let (x, z, yaw) = (sim.mix(p.px, p.x, alpha), sim.mix(p.pz, p.z, alpha), p.pyaw + sim.wrap_pi(p.yaw - p.pyaw) * alpha)
+    let at: [sim.P2; 2] = [sim.p2(x, z), sim.p2(x, z)]
+    let held: u32 = 0
+    for k in 0..2u64 {
+        let i = p.ends[k]
+        if i >= s.seats.len() { continue }
+        held += 1
+        at[k] = if i == s.at { sim.p2(hx, hz) } else { sim.p2(sim.mix(s.seats[i].me.px, s.seats[i].me.x, alpha), sim.mix(s.seats[i].me.pz, s.seats[i].me.z, alpha)) }
+    }
+    if held == 2 && sim.dist(at[0].x, at[0].z, at[1].x, at[1].z) > 1.0 {
+        x = (at[0].x + at[1].x) * 0.5
+        z = (at[0].z + at[1].z) * 0.5
+        yaw = sim.yaw_of(at[0].x - at[1].x, at[0].z - at[1].z)
+    }
+    let e = if !g.on || sim.dist(g.x, g.z, x, z) > 2.0 { 1.0 } else { sim.ease(20.0, dt) }
+    let went = sim.dist(g.x, g.z, sim.mix(g.x, x, e), sim.mix(g.z, z, e))
+    g.x = sim.mix(g.x, x, e)
+    g.z = sim.mix(g.z, z, e)
+    g.yaw = sim.wrap_pi(g.yaw + sim.wrap_pi(yaw - g.yaw) * e)
+    g.way = if g.on { g.way + sim.minf(went, 0.3) } else { 0.0 }
+    let soft = if g.on { sim.ease(9.0, dt) } else { 1.0 }
+    g.up = sim.mix(g.up, if held == 2 { 0.17 } else if held == 1 { 0.05 } else { 0.0 }, soft)
+    g.lean = sim.mix(g.lean, if held != 1 { 0.0 } else if p.ends[0] < sim.CREW { -0.07 } else { 0.07 }, soft)
+    g.on = true
+    c.grand = g
+    if !c.visible(g.x, g.z, 2.0) { return }
+    let k = PLAIN
+    k.flash = if s.focus == .Piano && held < 2 && s.end_of(s.home) is .None { WARM_FLASH * (0.6 + 0.4 * (c.time * 4.0).sin()) } else { 0.0 }
+    // It sways with the steps of those underneath it.
+    let sway = if held == 2 { (g.way * 4.2).sin() } else { 0.0 }
+    c.draw(M_PIANO, M.at(g.x, s.world.y(g.x, g.z) + g.up + sway.abs() * 0.025, g.z).yaw(g.yaw).pitch(g.lean).roll(sway * 0.035), k, true)
+}
+
+/// Where a wing takes hold: `k` which end, `side` how far to the right of whoever stands there, facing it.
+pub fn Grand.edge(g: Grand, k: u64, side: f32) -> (f32, f32) {
+    let q: f32 = if k == 0 { 1.0 } else { -1.0 }
+    let (sx, cx) = (g.yaw.sin(), g.yaw.cos())
+    (g.x + (sx * 0.74 - cx * side) * q, g.z + (cx * 0.74 + sx * side) * q)
+}
