@@ -127,14 +127,26 @@ pub fn Scene.bleed(mut c: Scene, s: sim.Sim, x: f32, z: f32, yaw: f32, dmg: f32,
     c.mark(Stain { what: SPRAY, x: px, y, z: pz, nx: 0.0 - sx / l, ny: 1.0 / l, nz: 0.0 - sz / l, dx, dz, size, goal: size, seed: c.rng.f(), age: 0.0 - FLIGHT, left: stay(s, SPRAY), seen, soft: 0.0, worn: 0.0 })
 }
 
-/// Somebody of this kind lies dead here.
+/// How hard whoever stands here was hit in this moment. A shotgun's pellets count together.
+pub fn Scene.wound(mut c: Scene, s: sim.Sim, x: f32, z: f32, dmg: f32) {
+    let same = c.blow_at == s.ticks && sim.dist(c.blow_x, c.blow_z, x, z) < 0.6
+    c.blow = if same { c.blow + dmg } else { dmg }
+    c.blow_at = s.ticks
+    c.blow_x = x
+    c.blow_z = z
+}
+
+/// Somebody of this kind lies dead here. Big ones and hard kills leave more, and the rest is luck: mostly modest, now and then a lake.
+/// On average a pool covers no more floor than when all were one size, so that a crowd costs no more to draw.
 pub fn Scene.pool(mut c: Scene, s: sim.Sim, x: f32, z: f32, kind: u32, seen: bool) {
-    let want = sim.breed(kind).r * 1.9 * c.rng.range(0.9, 1.15)
+    let hard = if c.blow_at == s.ticks && sim.dist(c.blow_x, c.blow_z, x, z) < 0.6 { sim.clampf(c.blow / 90.0, 0.0, 1.0) } else { 0.3 }
+    let luck = c.rng.f()
+    let want = sim.minf(sim.breed(kind).r * 1.9 * (0.8 + hard * 0.4) * (0.5 + luck * luck * 1.25), 1.9)
     // Two on top of each other share one.
     for i in 0..c.stains.len() {
         let q = c.stains[i]
         if q.what == POOL && q.left > FADE && sim.dist(q.x, q.z, x, z) < 0.55 {
-            let (_y, _sx, _sz, fits) = floor_at(s.world, q.x, q.z, sim.minf((q.goal * q.goal + want * want * 0.6).sqrt(), 1.6))
+            let (_y, _sx, _sz, fits) = floor_at(s.world, q.x, q.z, sim.minf((q.goal * q.goal + want * want * 0.6).sqrt(), sim.maxf(q.goal, 1.6)))
             c.stains[i].goal = sim.maxf(q.goal, fits)
             c.stains[i].left = stay(s, POOL)
             c.stains[i].age = sim.minf(q.age, 4.0)

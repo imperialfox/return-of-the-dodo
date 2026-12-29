@@ -13,7 +13,7 @@ A shot that kills throws the body back, a little further from a shotgun, rifle o
 ## What a shot leaves behind
 <!-- also: blood splatter pool gore marks holes hole stain bodies disappear birds bird flew fly tree pigeons echo -->
 
-Hits draw blood, and a pool spreads slowly under the dead. On a trip it stays until you leave, and so do bullet holes in walls, though with a great many the oldest go first. In the old mill all of it fades within half a minute. There is no setting for it. It is only for show: nobody follows it, and it gives nobody away.
+Hits draw blood, and a pool spreads slowly under the dead, bigger for big enemies and hard kills. On a trip it stays until you leave, and so do bullet holes in walls, though with a great many the oldest go first. In the old mill all of it fades within half a minute. There is no setting for it. It is only for show: nobody follows it, and it gives nobody away.
 
 A shot can send the birds up out of a tree near it. Nobody hears them, so they cost you nothing, though the shot itself may. A [corn cob](guns.md) on the end of the gun leaves them where they are.
 

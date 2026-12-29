@@ -176,3 +176,41 @@ test "with PvP on, no other player leaves a trail, and Saver draws none at all" 
     stroll(mut c, mut s, 0)
     assert c.stains.len() == 0
 }
+
+/// The size a pool will have in the end, after a hit this hard on somebody of this kind.
+priv fn pool_after(mut c: art.Scene, mut s: sim.Sim, kind: f32, dmg: f32) -> f32 {
+    // Hits in one tick count together.
+    s.ticks += 1
+    c.stains.clear()
+    if dmg > 0.0 { c.react(s, event(.HitMob, -20.0, 30.0, dmg, 0.0)) }
+    c.react(s, event(.Kill, -20.0, 30.0, kind, 0.0))
+    for q in c.stains { if q.what == art.POOL { return q.goal } }
+    0.0
+}
+
+test "pools come in many sizes, and together cover no more floor than when they were all alike" {
+    let s = outside()
+    let c = scene_at(mut s)
+    let (least, most, floor): (f32, f32, f32) = (9.0, 0.0, 0.0)
+    for _i in 0..400u32 {
+        let r = pool_after(mut c, mut s, 0.0, 30.0)
+        least = sim.minf(least, r)
+        most = sim.maxf(most, r)
+        floor += r * r / 400.0
+    }
+    let alike = sim.breed(0).r * 1.9 * 1.025
+    assert most > least * 2.5
+    assert floor < alike * alike && floor > alike * alike * 0.6
+}
+
+test "a hard kill and a big enemy leave more" {
+    let s = outside()
+    let c = scene_at(mut s)
+    let (soft, hard, big): (f32, f32, f32) = (0.0, 0.0, 0.0)
+    for _i in 0..300u32 {
+        soft += pool_after(mut c, mut s, 0.0, 6.0)
+        hard += pool_after(mut c, mut s, 0.0, 95.0)
+        big += pool_after(mut c, mut s, 3.0, 6.0)
+    }
+    assert hard > soft * 1.2 && big > soft * 1.2
+}
