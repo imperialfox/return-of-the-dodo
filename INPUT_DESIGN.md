@@ -79,6 +79,7 @@ Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer,
 
 - Using a place sends an order, `.Mend` or `.Ready`, and a throw then goes through `Intent.toss`. Both already travel in shared raids and recordings.
 - D-pad left is still Mend and RB still throws while a tin is chosen, so nothing learned before the hotbar stopped working. D-pad right goes one way round, past what is not carried, because every button of a controller was taken.
+- In horde mode a place that the mill can never fill is left out and the rest close up (`App.on_bar`). Bandages and powder tins keep theirs when they run out, so the bar holds still in a fight. Numbers stay with their places: tins are on 7 there too.
 - When a tin runs out, RB goes on to the next tin before anything else. Held on after the last bandage, it does nothing until pressed again.
 - With the pockets open: drag, or point and press the number; LB and RB on a controller. Right-click empties a place.
 - Places 1 and 2 are twice as wide and show the gun, what is loaded (red when low) and what is left for it. They replaced the gun panel in the corner. There too: the reload as a gold line, the key for other rounds, "worn", and hard rounds in blue. With no gun in hand the close-combat square is gold.
