@@ -56,25 +56,36 @@ pub fn Sim.bounce(s: Sim) -> f32 {
     1.0 + minof(q.chain + 1 - CHAIN_FROM, SPRINGS).to_f32() * SPRING
 }
 
-/// Seconds in which more of the same blast is not another hit, or a miss: a gun that throws many at once is judged by the lot of them.
-priv fn Sim.blast_gap(s: Sim) -> f32 {
-    let g = s.held().id
-    if is_gun(g) && gun_of(g).pellets > 1 { 0.3 } else if s.doubled() { 0.06 } else { 0.03 }
-}
+/// Seconds in which another hit is the same one: a swing that finds three of them at once.
+const SAME_HIT: f32 = 0.03
 
-fn Sim.landed(mut s: Sim) {
+/// Somebody was hit. `again` when what hit them, or something fired with it, had hit somebody already.
+fn Sim.landed(mut s: Sim, again: bool) {
     if s.horde.len() == 0 { return }
     let q = s.run()
-    if q.hit_t >= s.blast_gap() { q.hits += 1 }
+    if !again && q.hit_t >= SAME_HIT { q.hits += 1 }
     q.hit_t = 0.0
     s.horde[0].run = .Some(q)
 }
 
-/// A shot that met nobody at all.
-fn Sim.missed(mut s: Sim) {
+/// Shot `k` is about to hit somebody. Whatever was fired with it is let off, however long it flies on. Answers whether one of them had hit already.
+fn Sim.vouch(mut s: Sim, k: u64) -> bool {
+    let b = s.shots[k]
+    let .Some(lot) = b.lot else { return b.met != 0 }
+    if lot == 0 { return true }
+    for i in 0..s.shots.len() { if s.shots[i].owner == b.owner && s.shots[i].lot == .Some(lot) { s.shots[i].lot = .Some(0) } }
+    false
+}
+
+/// Shot `k` has come down and met nobody at all. Where several were fired at once that counts when the last of them does so.
+fn Sim.missed(mut s: Sim, k: u64) {
     if s.horde.len() == 0 { return }
+    let b = s.shots[k]
+    if b.lot is .Some(lot) {
+        if lot == 0 { return }
+        for i in 0..s.shots.len() { if i != k && s.shots[i].owner == b.owner && s.shots[i].lot == .Some(lot) { return } }
+    }
     let q = s.run()
-    if q.hits == 0 || q.hit_t < s.blast_gap() { return }
     q.hits = 0
     s.horde[0].run = .Some(q)
 }
