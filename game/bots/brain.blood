@@ -638,7 +638,7 @@ pub fn Brain.play(mut b: Brain, mut s: sim.Sim) -> sim.Intent {
             } else {
                 if (there || !seen) && s.me.hp < s.max_hp() - 15.0 && cures(s) > 0 && s.me.heal <= 0.0 && s.me.reload <= 0.0 { w.heal = true }
                 let g = s.held()
-                if there && s.me.heal <= 0.0 && s.me.reload <= 0.0 && sim.is_gun(g.id) && g.load < sim.fitted(g).mag && rounds(s, s.me.slot.to_u64()) > g.load { w.reload = true }
+                if there && s.me.heal <= 0.0 && s.me.reload <= 0.0 && sim.is_gun(g.id) && g.load < sim.fitted(g).mag && rounds(s, s.me.slot.to_u64()) > g.load && s.worth_loading(g) { w.reload = true }
                 if there && !seen && s.me.heal <= 0.0 && s.me.reload <= 0.0 && !w.heal && !w.reload { b.hide_for = 0 }
                 b.face_worry(s, mut w)
                 b.unstick(s, mut w)
@@ -673,7 +673,7 @@ pub fn Brain.play(mut b: Brain, mut s: sim.Sim) -> sim.Intent {
         }
     }
     let g = s.held()
-    if sim.is_gun(g.id) && s.me.reload <= 0.0 && g.load * 2 < sim.fitted(g).mag + 1 && rounds(s, s.me.slot.to_u64()) > g.load { w.reload = true }
+    if sim.is_gun(g.id) && s.me.reload <= 0.0 && g.load * 2 < sim.fitted(g).mag + 1 && rounds(s, s.me.slot.to_u64()) > g.load && s.worth_loading(g) { w.reload = true }
 
     if b.goal is .None { b.choose(s); b.replan = 0; b.wait = 0 }
     if b.goal is .Some(go) { b.pursue(mut s, mut w, go, danger) }

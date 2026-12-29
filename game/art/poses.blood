@@ -129,8 +129,8 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     // Quickly to it, and back to the grip a little slower.
     w.tend = if !armed || flat { 0.0 } else { sim.mix(w.tend, if loading { 1.0 } else { 0.0 }, sim.ease(if loading { 20.0 } else { 13.0 }, dt)) }
     if w.tend < 0.004 && !loading { w.tend = 0.0 }
-    let mag = if armed { sim.fitted(held).mag } else { 1 }
-    let q = tending(gun_no, if mag > held.load { mag - held.load } else { 1 }, w.tend_t, long)
+    let rounds = if armed { s.going_in(held) } else { 1 }
+    let q = tending(gun_no, rounds, w.tend_t, long)
     let tend = w.tend
     c.sways[seat] = w
     k.seed = w.ruffle
