@@ -277,11 +277,10 @@ class Host {
     r.quality = fx; r.scale = Math.min(quality === DECK ? 1 : LEVELS[fx].top, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
     const timed = this.note(() => this.gauge.start(r.gl));
     let f = this.g.picture();
-    this.look ??= this.state[18]; if (this.look !== this.state[17]) this.refit(f); this.kin(f);
-    // Making a model may move the game's memory, and then the picture is asked for again.
-    if (!f.runs.length) f = this.g.picture();
-    // A colour slider moved. Making the cube may move the game's memory too.
+    // A colour slider moved. Making the cube may move the game's memory, so the picture is asked for again.
     if (f.tint[0] && f.tint[0] !== r.cubeRev) { const rev = f.tint[0]; r.recolour(this.g.paint(9), rev); f = this.g.picture(); }
+    // Models that had to be made may have moved it too.
+    this.look ??= this.state[18]; this.made = false; if (this.look !== this.state[17]) this.refit(f); this.kin(f); if (this.made) f = this.g.picture();
     r.draw(f, cw, ch);
     if (timed) this.note(() => this.gauge.stop(r.gl));
     const ui = this.g.floats('ui', 6, 16384);
@@ -299,14 +298,14 @@ class Host {
     if (!this.unfit.size) this.look = this.fitting;
   }
 
-  refresh(id) { const m = make(this.g, OWN + id); if (m) this.r.addMesh(id, m); }
+  refresh(id) { const m = make(this.g, OWN + id); this.made = true; if (m) this.r.addMesh(id, m); }
 
   /** Friends whose look is not the player's have models of their own, a thousand numbers to a seat, made when they are first seen: one a picture. */
   kin(seen) {
     for (let i = 0; i < seen.runCount; i += 4) {
       const id = seen.runs[i], seat = Math.floor((id - KIN) / 1000), look = this.state[19 + seat];
       if (id < KIN || this.kins.get(id) === look) continue;
-      this.kins.set(id, look); const m = make(this.g, id); if (m) this.r.addMesh(id, m);
+      this.kins.set(id, look); const m = make(this.g, id); this.made = true; if (m) this.r.addMesh(id, m);
       return;
     }
   }

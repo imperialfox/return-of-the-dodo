@@ -61,7 +61,7 @@ Three things you can make at the workbench make room. Lay one in the stash and e
 <!-- end -->
 
 ## The looking-glass
-<!-- also: colour color colours customise customize custom character dodo cute cuter eyes slider clothes clothing outfit outfits costume wardrobe naked bare buy dress dress up skin skins cosmetic cosmetics mirror look looks appearance change hat shirt coat jersey -->
+<!-- also: colour color colours customise customize custom character dodo cute cuter slider clothes clothing outfit outfits costume wardrobe naked bare buy dress dress up skin skins cosmetic cosmetics mirror look looks appearance change hat shirt coat jersey -->
 
 In the corner by the stove. Clothes change nothing but your looks: they weigh nothing, stop nothing, and are never lost, whatever happens to the rest of you. Try on anything for as long as you like. What is yours goes on when you choose it.
 
