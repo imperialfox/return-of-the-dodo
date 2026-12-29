@@ -1039,3 +1039,36 @@ test "a shut door or gate keeps no mark, because it will not always be there" {
         }
     }
 }
+
+test "a reload never leaves the gun with less in it than it had" {
+    let s = Sim.new(7)
+    s.deploy(7)
+    s.pro.worn[0] = loaded(G_BOLT, 1.0)
+    s.pro.worn[0].load = 4
+    s.pro.worn[0].round = A_HEAVY
+    s.me.slot = 0
+    for i in 0..s.pro.pack.len() { s.pro.pack[i] = EMPTY }
+    // One round of another kind is no trade for four. Five are, though.
+    s.pro.pack[0] = item(A_HEAVY_AP, 1)
+    let w = idle_intent()
+    w.reload = true
+    s.tick(w)
+    assert s.me.reload == 0.0 && s.pro.worn[0].load == 4 && s.pro.worn[0].round == A_HEAVY && bag_count(s.pro.pack, A_HEAVY_AP) == 1
+}
+
+test "a reload knows how many rounds it will put in" {
+    let s = Sim.new(7)
+    s.deploy(7)
+    s.me.slot = 0
+    let g = loaded(G_SHOT, 1.0)
+    for i in 0..s.pro.pack.len() { s.pro.pack[i] = EMPTY }
+    g.load = 0
+    s.pro.pack[0] = item(g.round, 1)
+    assert s.going_in(g) == 1
+    s.pro.pack[0] = item(g.round, 20)
+    assert s.going_in(g) == 2
+    g.load = 1
+    assert s.going_in(g) == 1
+    s.pro.pack[0] = EMPTY
+    assert s.going_in(g) == 0
+}

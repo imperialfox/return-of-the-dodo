@@ -10,6 +10,8 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| Reloading with only a round or two of another kind in the pockets emptied the gun to put them in | A reload takes the other kind when there is no more of what is loaded, and never asked how much of it there was. Now it is refused, with a word, unless it leaves more in the gun than before. Changing kind on purpose still works, since that is a choice. Mixing kinds in one magazine was ruled out: the rules keep one kind to a gun |
+| Two shells were seen and heard going in when the pockets held one | The picture and the sound counted the room in the gun, not the rounds there were to fill it. Both now ask the rules how many will go in |
 | The Limelight's green line hung in the air beside a gun being reloaded | The line was drawn from where the gun points when it is ready, and reloading now tips the gun away. It goes out for a reload, as it did for a dodge, a bandage or a change of gun |
 | Bullet holes in a locked door or a bought gate hung in the air once it was open | A shot asks what it hit by looking for the piece of building there, and a doorway is one of those pieces, so the door standing in it was taken for wall. A doorway no longer counts, so a door throws off splinters and keeps no hole. Taking holes away when a door opens was ruled out: blood already leaves doors alone, and the two should follow one rule |
 | The wiki said the Limelight can be found on trips | Its table takes every part for something found about the island. Only the bench in the old mill has this one, and now it says so |
