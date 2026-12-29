@@ -5,6 +5,13 @@ namespace art
 /// 720 to 729.
 pub const H_WASH: u32 = 720
 pub const H_BUNTING: u32 = 721
+/// These four go with the wall they hang on: see `hangs`.
+pub const H_NETS: u32 = 722
+pub const H_CLIMB: u32 = 723
+pub const H_IVY: u32 = 724
+pub const H_LOGS: u32 = 725
+pub const H_POTS: u32 = 726
+pub const H_BASKETS: u32 = 727
 pub const H_LAST: u32 = 729
 
 /// Cloth, which the wind flaps: `wind` is how loose it is, 0 where it is pinned to 1 at the free edge. See `place` in web/shaders.js.
@@ -164,6 +171,184 @@ pub fn household(w: sim.World) -> Vec<Still> {
                     last = at
                 }
                 at += 0.5
+            }
+        }
+    }
+    move out
+}
+
+/// What stands and hangs along the walls. The pen is at the foot of the wall, on its middle line, and z points out of the house.
+pub fn Pen.clutter(mut p: Pen, id: u32) {
+    let k = p.m
+    let r = sim.Rng.new(4400 + id.to_u64())
+    if id == H_NETS {
+        // A fishing net hung up to dry, its floats, and a pair of oars.
+        p.paint(0x6a4f38, 0.9)
+        p.slab(-0.95, 1.92, 0.14, 0.75, 1.98, 0.24, 0.01)
+        for i in 0..10u32 {
+            let x = -0.90 + i.to_f32() * 0.165
+            let low = 0.78 + (i.to_f32() * 0.9).sin() * 0.22
+            p.paint(if i % 2 == 0 { 0x8f8a66 } else { 0x777455 }, 0.95)
+            p.limb([(x, 1.95, 0.24, 0.011), (x + 0.03, 1.5, 0.27, 0.011), (x + r.range(-0.08, 0.08), low, 0.25, 0.011)], 3)
+        }
+        for j in 0..6u32 {
+            let y = 1.82 - j.to_f32() * 0.17
+            p.limb([(-0.90, y, 0.25, 0.010), (-0.35, y - 0.10, 0.28, 0.010), (0.15, y - 0.07, 0.28, 0.010), (0.60, y + 0.02, 0.25, 0.010)], 3)
+        }
+        for i in 0..5u32 {
+            p.m = k.go(-0.82 + i.to_f32() * 0.34, 0.92 + r.range(-0.12, 0.12), 0.29)
+            p.paint(if i % 2 == 0 { 0xd9622f } else { 0xe6d6ae }, 0.6)
+            p.ball(0.075, 0.075, 0.06, 7, 0.05)
+        }
+        for s in [0.0f32, 1.0] {
+            p.m = k.go(0.98 + s * 0.17, 0.0, 0.40 - s * 0.05).pitch(-0.10).roll(0.05 - s * 0.11)
+            p.paint(0xa9855a, 0.8)
+            p.stuff = 2
+            p.limb([(0.0, 0.0, 0.0, 0.026), (0.0, 1.5, 0.0, 0.026)], 6)
+            p.paint(if s > 0.5 { 0x3f8fa8 } else { 0xc4472f }, 0.7)
+            p.stuff = 2
+            p.slab(-0.085, 1.48, -0.018, 0.085, 2.05, 0.018, 0.015)
+        }
+    } else if id == H_CLIMB || id == H_IVY {
+        // A climber: bougainvillea by the houses, ivy on the old stone.
+        let ivy = id == H_IVY
+        let hue: u32 = if ivy { 0x4b4033 } else { 0x6f5843 }
+        for i in 0..4u32 {
+            let s = i.to_f32() - 1.5
+            p.paint(hue, 0.95)
+            p.limb([(s * 0.05, -0.05, 0.27, 0.040), (s * 0.12 + 0.05, 0.6, 0.23, 0.030), (s * 0.34, 1.3, 0.22, 0.022), (s * 0.52, 2.0, 0.22, 0.012)], 5)
+        }
+        let all: Vec<Clump> = []
+        for i in 0..(if ivy { 11u32 } else { 12u32 }) {
+            let t = i.to_f32() / 11.0
+            let y = if ivy { 0.30 + t * 1.75 } else { 0.85 + t * 1.30 }
+            let w = if ivy { 0.72 - (t - 0.4).abs() * 0.4 } else { 0.35 + t * 0.55 }
+            all.push(Clump { x: r.range(-1.0, 1.0) * w, y, z: r.range(0.62, 0.86), r: r.range(0.26, 0.42), t: r.range(0.22, 0.34), sun: t * 0.12, low: 0.18 - t * 0.18 })
+        }
+        // Pressed flat against the wall.
+        p.m = k.go(0.0, 0.0, 0.02).grow(1.0, 1.0, 0.36)
+        p.wind = 0.10
+        p.rough = 0.95
+        p.canopy(all, if ivy { 150.0 } else { 130.0 }, 0.115, 1.1, if ivy { 0x16382a } else { 0x1b4527 }, if ivy { 0x4a7f48 } else { 0x6d9f3b }, true, 4500 + id.to_u64())
+        if !ivy {
+            p.wind = 0.10
+            let red: Vec<Clump> = []
+            for i in 3..12u64 { let q = all[i]; q.r *= 1.05; q.t *= 1.05; q.y += 0.05; if i % 3 != 1 { red.push(q) } }
+            p.canopy(red, 120.0, 0.085, 1.25, 0x8a1650, 0xf04f97, false, 4600)
+        }
+    } else if id == H_LOGS {
+        // Firewood, split and stacked, with a chopping block's worth of odd ends.
+        for row in 0..4u32 {
+            let n = 7 - row
+            for i in 0..n {
+                let q = 0.088 * r.range(0.86, 1.08)
+                p.m = k.go((i.to_f32() - (n.to_f32() - 1.0) * 0.5) * 0.185, 0.085 + row.to_f32() * 0.150, 0.18).pitch(1.5707964).yaw(r.range(0.0, 3.0))
+                p.paint(if i % 3 == 0 { 0x4f3b2c } else { 0x624a37 }, 0.95)
+                p.stuff = BARKY
+                let long = r.range(0.32, 0.40)
+                p.lathe([(q, 0.0), (q, long)], 7)
+                p.paint(0xe0b46e, 0.9)
+                p.lathe([(q, long), (q * 0.55, long + 0.006), (q * 0.5, long + 0.004), (0.0, long + 0.008)], 7)
+            }
+        }
+    } else if id == H_POTS {
+        // Three clay pots: a flower, a herb and an aloe.
+        for i in 0..3u32 {
+            let s: f32 = if i == 0 { 1.0 } else if i == 1 { 0.78 } else { 0.62 }
+            let x: f32 = if i == 0 { -0.30 } else if i == 1 { 0.12 } else { 0.44 }
+            p.m = k.go(x, 0.0, 0.40 + i.to_f32() * 0.03)
+            p.paint(if i == 1 { 0x3f8fa8 } else { 0xb0603c }, 0.75)
+            p.lathe([(0.0, 0.0), (0.11 * s, 0.0), (0.18 * s, 0.24 * s), (0.18 * s, 0.24 * s), (0.205 * s, 0.24 * s), (0.205 * s, 0.30 * s), (0.17 * s, 0.30 * s), (0.16 * s, 0.26 * s), (0.0, 0.26 * s)], 12)
+            p.wind = 0.15
+            if i < 2 {
+                p.m = k.go(x, 0.40 * s, 0.40 + i.to_f32() * 0.03)
+                p.rough = 0.95
+                p.foliage(0.21 * s, 0.19 * s, 0.21 * s, if i == 0 { 60 } else { 46 }, 0.075, 0x1f4b28, if i == 0 { 0x6d9f3b } else { 0x9db36a }, 4700 + i.to_u64())
+                if i == 0 {
+                    for f in 0..8u32 {
+                        let a = f.to_f32() * 2.39996
+                        let q = f.to_f32().sqrt() * 0.065
+                        p.m = k.go(x + a.cos() * q, 0.60 - q * 0.35, 0.40 + a.sin() * q)
+                        p.paint(if f % 3 == 0 { 0xffe08a } else { 0xe2503f }, 0.8)
+                        p.wind = 0.15
+                        p.ball(0.036, 0.026, 0.036, 6, 0.2)
+                    }
+                }
+            } else {
+                for f in 0..9u32 {
+                    p.m = k.go(x, 0.16, 0.46).yaw(f.to_f32() * 2.39996).pitch(0.18 + f.to_f32() * 0.09)
+                    p.ink(if f % 2 == 0 { 0x6f9f7a } else { 0x8fb98a })
+                    p.blade(0.05, 0.27, 0.2, 2)
+                }
+            }
+            p.wind = 0.0
+        }
+    } else if id == H_BASKETS {
+        // Baskets from the market, one of mangoes, and a jar.
+        for i in 0..2u32 {
+            let x: f32 = if i == 0 { -0.28 } else { 0.20 }
+            let s: f32 = if i == 0 { 1.0 } else { 0.8 }
+            p.m = k.go(x, 0.0, 0.42)
+            p.paint(if i == 0 { 0xc49a5c } else { 0xa97f48 }, 0.95)
+            p.stuff = WOVEN
+            p.lathe([(0.0, 0.0), (0.16 * s, 0.0), (0.235 * s, 0.20 * s), (0.235 * s, 0.20 * s), (0.25 * s, 0.23 * s), (0.22 * s, 0.25 * s), (0.20 * s, 0.18 * s), (0.0, 0.17 * s)], 14)
+            if i == 0 {
+                for f in 0..9u32 {
+                    let a = f.to_f32() * 2.39996
+                    let q = f.to_f32().sqrt() * 0.055
+                    p.m = k.go(x + a.cos() * q, 0.27 - q * 0.35, 0.42 + a.sin() * q).yaw(a)
+                    p.paint(if f % 3 == 0 { 0xd9622f } else if f % 3 == 1 { 0xe8b23c } else { 0x9aa83e }, 0.45)
+                    p.ball(0.052, 0.045, 0.068, 7, 0.05)
+                }
+            }
+        }
+        p.m = k.go(0.60, 0.0, 0.38)
+        p.paint(0x8f4f35, 0.5)
+        p.lathe([(0.0, 0.0), (0.09, 0.0), (0.17, 0.16), (0.16, 0.30), (0.08, 0.40), (0.08, 0.40), (0.105, 0.45), (0.07, 0.45), (0.0, 0.40)], 12)
+    }
+    p.m = k
+    p.wind = 0.0
+}
+
+/// Which of them hang high enough to go when the wall is lifted off to look inside.
+pub fn hangs(mesh: u32) -> bool { mesh >= H_WASH && mesh <= H_IVY }
+
+/// A thing for every free stretch of wall that the camera sees: never before a door, over a window, or where something already stands.
+pub fn along_walls(w: sim.World) -> Vec<Still> {
+    let out: Vec<Still> = []
+    for i in 0..w.buildings.len() {
+        let b = w.buildings[i]
+        let r = sim.Rng.new(8800 + i)
+        let old = b.style == 1 || b.style == 4
+        for face in 0..2u32 {
+            let long = if face == 0 { b.x1 - b.x0 } else { b.z1 - b.z0 }
+            let at: f32 = 1.0 + r.range(0.0, 0.5)
+            let was: u32 = 0
+            while at <= long - 0.9 {
+                let (x, z) = if face == 0 { (b.x0 + at, b.z1) } else { (b.x1, b.z0 + at) }
+                let (ox, oz): (f32, f32) = if face == 0 { (0.0, 1.0) } else { (1.0, 0.0) }
+                let pick = r.f()
+                let size = r.range(0.92, 1.10)
+                at += r.range(1.5, 2.5)
+                let door = false
+                let window = false
+                for s in b.spans {
+                    if sim.dist((s.x0 + s.x1) * 0.5, (s.z0 + s.z1) * 0.5, x, z) < 1.9 {
+                        if s.kind == 2 { door = true }
+                        if s.kind == 1 { window = true }
+                    }
+                }
+                if door || w.blocked(x + ox * 0.80, z + oz * 0.80, 0.35) || !w.walkable(x + ox * 0.9, z + oz * 0.9) { continue }
+                let id = if old { if pick < 0.50 && !window { H_IVY } else if pick < 0.62 { H_LOGS } else { 0u32 } }
+                    else if b.style == 2 { if pick < 0.28 && !window { H_NETS } else if pick < 0.42 { H_BASKETS } else if pick < 0.56 { H_LOGS } else if pick < 0.70 && !window { H_IVY } else { 0u32 } }
+                    else { if pick < 0.24 && !window { H_CLIMB } else if pick < 0.34 && !window { H_NETS } else if pick < 0.56 { H_POTS } else if pick < 0.72 { H_LOGS } else if pick < 0.86 { H_BASKETS } else { 0u32 } }
+                if id == 0 || id == was { continue }
+                was = id
+                let k = PLAIN
+                k.seed = i.to_f32() + 0.9 * sim.hash2(i.to_i32(), (at * 10.0).to_i32(), 6)
+                if hangs(id) { k.cut = 1.0 }
+                let y = w.y(x + ox * 0.4, z + oz * 0.4)
+                out.push(Still { mesh: id, x, z, reach: 2.4, m: M.at(x, y, z).yaw(if face == 0 { 0.0 } else { 1.5707964 }).size(size), look: k })
             }
         }
     }

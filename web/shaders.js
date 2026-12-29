@@ -238,6 +238,16 @@ void main() {
       raw = mix(raw, raw * vec3(0.66, 0.66, 0.60), smoothstep(0.54, 0.74, b.r * 0.75 + a.g * 0.28) * 0.75);
       float crack = abs(texture(uNoise, g * 0.24 + 0.6).r - texture(uNoise, g * 0.24 + 0.2).g);
       raw *= 1.0 - 0.40 * smoothstep(0.014, 0.004, crack) * smoothstep(0.50, 0.62, a.b);
+    } else if (vStuff == 10) {
+      // A boulder: bands of old lava, chipped edges, pale lichen, and moss wherever rain can lie.
+      vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy;
+      vec4 a = texture(uNoise, g * 0.21), b = texture(uNoise, g * 0.93 + 0.21);
+      raw *= 0.50 + 0.52 * a.r + 0.50 * b.g;
+      raw *= 1.0 - 0.22 * smoothstep(0.55, 0.75, texture(uNoise, vec2(g.x * 0.05, vP.y * 0.9)).g);
+      raw = mix(raw, vec3(0.40, 0.41, 0.33), smoothstep(0.66, 0.74, b.r * 0.6 + a.g * 0.45) * 0.45);
+      float moss = smoothstep(0.62, 0.80, n.y * 0.62 + b.r * 0.42 + (a.b - 0.5) * 0.7);
+      raw = mix(raw, mix(vec3(0.034, 0.070, 0.016), vec3(0.150, 0.225, 0.045), b.g), moss * 0.92);
+      n = normalize(n + (b.rgb - 0.5) * mix(0.55, 0.9, moss));
     } else if (vStuff == 9) {
       // Bark: furrows run up the trunk and split, moss climbs from the foot on the side away from the sun, and lichen dots the rest.
       vec2 f = abs(n.xz) + 0.001; f = f * f / dot(f, f);

@@ -111,3 +111,7 @@ By sums from the two earlier measurements, the sea, houses and wildlife are abou
 ### Trees with rounded leaves (2026-12-29)
 
 Leaves went from two triangles to four, and a leaf inside a neighbouring clump is no longer made. Before and after, both with the new lighting, sea and houses, taking turns in a software-drawn browser at 1280 by 720, middle of five pictures: meadow 1,103 to 1,118 ms, village 1,212 to 1,235, beach 1,155 to 1,150, wood 1,662 to 1,776, highland forest 1,333 to 1,423. Triangles in the wood went from 956,000 to 1,118,000. Not measured on the Mac or an iPhone. If it is slow: fewer and larger leaves, the two numbers each tree gives `Pen.canopy`.
+
+### Things along the walls, and boulders (2026-12-29)
+
+Measured together with the trees above, against the build before both, same method on a busier machine: meadow 1,093 to 1,152 ms, village 1,229 to 1,277, beach 1,167 to 1,178, wood 1,787 to 1,856, highland forest 1,479 to 1,553, so 1 to 5% for the two together. Up to 6 more draws in the village. Not measured on the Mac or an iPhone.
