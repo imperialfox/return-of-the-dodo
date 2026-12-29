@@ -454,8 +454,8 @@ pub fn Scene.drop(mut c: Scene, s: sim.Sim, i: u64, m: M, k: Look) {
     let aside: f32 = if kind == sim.CHIEF { 1.55 } else if kind == sim.BOAR { 1.15 } else if sim.is_boss(kind) { 0.95 } else if kind == sim.TRACKER { 0.75 } else { 0.62 }
     let m = m.go(aside, 0.0, 0.3)
     let at = m.size(q.3)
-    // The third way: shut until somebody goes through it.
-    let open = c.drops == 2 || c.drops == 3 && s.caches[i].known > 0
+    // The way Ivan chose: shut until somebody goes through it, so that a glance tells which are done.
+    let open = c.drops == 2 || c.drops == 3 && s.gone_through(i)
     c.draw((if open { M_SPILT } else { M_DROP }) + kind, at, k, true)
     if !c.ribbons { return }
     let g = grade(s, i)
