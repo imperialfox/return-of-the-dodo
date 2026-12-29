@@ -14,8 +14,6 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ropes 
   const warp = async (x, z, n = 20) => { await page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, 5), [x, z]); await step(n); };
   const act = async () => { if (touch) await h.hit(ACT); else if (pad) await h.press(0); else await g.key('f'); await step(4); };
   const thumb = async (bit) => h.hit(2000 + bit), back = async () => { if (touch) await h.hit(1); else if (pad) await h.press(1); else await g.key('Escape'); await step(4); };
-  /** A short push of the left thumb, so that the dodo faces that way: a peck goes where it looks. */
-  const nudge = (sx, sy) => page.evaluate(([sx, sy]) => { const c = document.querySelector('canvas'), go = (n, x, y) => { const t = new Touch({ identifier: 77, target: c, clientX: x, clientY: y }); c.dispatchEvent(new TouchEvent(n, { changedTouches: [t], touches: n === 'touchend' ? [] : [t], bubbles: true, cancelable: true })); }; go('touchstart', 150, 260); go('touchmove', 150 + sx * 40, 260 + sy * 40); window.lift = () => go('touchend', 150, 260); }, [sx, sy]).then(() => step(5)).then(() => page.evaluate(() => window.lift())).then(() => step(1));
   const pause = async () => { if (touch) await thumb(512); else if (pad) await h.press(9); else await g.key('Escape'); await step(4); if (await state() !== PAUSE) throw new Error(`no pause: ${await state()}`); };
   const says = async (re, what) => { const t = await text(); check(re.test(t), what, t); };
   /** Up to the choice every new dodo gets. */
@@ -43,14 +41,21 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ropes 
   await warp(-26.6, 46.9); await act(); await step(100); check(await state() === BAG, 'the crate opens', await state()); await shot('crate');
   await back(); check(await at() === 3, 'and then the clerk', await at()); await step(60); await says(/looking the other way/, 'who has not noticed'); await shot('clerk');
   // Up behind him, facing him.
+  const cdp = touch && await g.ctx.newCDPSession(page); let tries = 0;
   for (let i = 0; i < 12 && await at() === 3; i++) {
-    const m = (await save()).raid[0].mobs[0], x = m.x - Math.sin(m.yaw) * 1.1, z = m.z - Math.cos(m.yaw) * 1.1; await warp(x, z, 2);
-    const [sx, sy] = await g.way(Math.sin(m.yaw), Math.cos(m.yaw));
+    const m = (await save()).raid[0].mobs[0], off = touch ? 2.4 : 1.1, x = m.x - Math.sin(m.yaw) * off, z = m.z - Math.cos(m.yaw) * off; await warp(x, z, 2);
+    tries++; const [sx, sy] = await g.way(Math.sin(m.yaw), Math.cos(m.yaw));
     if (how === 'mouse') { await page.mouse.move(640 + sx * 60, 360 + sy * 60 - 10); await step(3); if (i === 0) await shot('behind'); await g.key('v', 25); }
     else if (pad) { await page.evaluate(([x, y]) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, x, y], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: false, value: 0 })) }]; }, [sx, sy]); await step(8); await h.press(4, 25); }
-    else { await nudge(sx, sy); if (i === 0) await shot('behind'); await thumb(16); await step(25); }
+    else {
+      // Walk up to him, or the dodo pecks the way it last looked and it takes a brawl to get this far.
+      if (i === 0) await shot('behind');
+      const finger = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.length ? [{ id: 1, x: p[0], y: p[1] }] : [] });
+      await finger('touchStart', 150, 300); await step(2); for (let k = 1; k <= 5; k++) { await finger('touchMove', 150 + sx * k * 10, 300 + sy * k * 10); await step(1); } await step(10); await finger('touchEnd');
+      await thumb(16); await step(25);
+    }
   }
-  check(await at() === 4, 'a peck in the back is enough', await at()); await says(/not be needing it/, 'then what he had on him'); await shot('body');
+  check(await at() === 4, 'a peck in the back is enough', [await at(), tries]); await says(/not be needing it/, 'then what he had on him'); await shot('body');
   s = await save(); const body = s.raid[0].caches.find((c) => c.kind === 5); check(!!body, 'he leaves something');
   await warp(body.x + 0.6, body.z + 0.6); await act(); await step(60); check(await state() === BAG, 'which opens too', await state()); await back(); await step(3);
   if (await at() === 5) { await says(/looks sore/, 'a hurt dodo is told to mend'); await step(3700); }
