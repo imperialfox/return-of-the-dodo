@@ -297,7 +297,7 @@ priv fn App.hud(mut a: App) {
         let name = CACHE_NAMES[k]
         a.offer(x, y - 26.0, if empty { "$name (empty)" } else { "$name" })
     } else if a.sim.is_horde() && (a.sim.focus == .Station || a.sim.focus == .Door) { a.for_sale() }
-    else if a.sim.can_hurry() { a.offer(w * 0.5, h * 0.36, "Start shift ${a.sim.horde[0].round + 1} now") }
+    else if a.sim.can_hurry() && a.sim.horde[0].stamp < 0.4 { a.offer(w * 0.5, h * 0.36, "Start shift ${a.sim.horde[0].round + 1} now") }
     else if a.sim.focus == .Station {
         let i = a.sim.focus_i
         let (x, y, _w) = a.place(a.sim.world.stations[i].x, 1.6, a.sim.world.stations[i].z - 0.6)
@@ -328,7 +328,7 @@ priv fn App.hud(mut a: App) {
     let (above, _n) = a.messages()
     a.rope_card(above - a.ropes.tall)
     let (top, most) = a.messages()
-    a.toasts_up(top, most)
+    if !a.shouting() { a.toasts_up(top, most) }
     a.row_up()
     if a.sim.is_horde() { a.eggs_up(); a.parts_up(); a.cry(); a.hatched(); a.stamp_up() }
     if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { let _ = a.tracker(a.ui.l + 18.0, a.ui.t + 13.0, 6) }
