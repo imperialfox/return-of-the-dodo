@@ -123,7 +123,9 @@ test "every copy of a raid agrees, whoever is watching" {
     }
     assert a.at == 0 && b.at == 1
     // It has to have been a fight for this to prove anything.
-    assert a.pro.kills + b.pro.kills > 0
+    let hurt = false
+    for m in a.mobs { if m.hp < breed(m.kind).hp { hurt = true } }
+    assert hurt
     assert a.me.hp < 4000.0 && b.me.hp < 4000.0
     assert portrait(mut a) == portrait(mut b)
 }
@@ -131,7 +133,7 @@ test "every copy of a raid agrees, whoever is watching" {
 test "a bullet meant for one can be stopped by the other" {
     let s = quiet_pair()
     s.add_mob(CLERK, -17.0, 40.0, -17.0, 40.0, 0.1, 0)
-    s.shots.push(Shot { x: -17.0, z: 29.0, dx: 0.0, dz: -1.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: 0, steady: false, over: false, through: 0, met: 0, lot: .None })
+    s.shots.push(Shot { x: -17.0, z: 29.0, dx: 0.0, dz: -1.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: 0, steady: false, through: 0, met: 0, lot: .None, rum: .None })
     s.shots_tick(0.1)
     s.sit(0)
     assert hp_of(mut s, 0) == s.max_hp()
@@ -158,7 +160,7 @@ test "a kill counts for whoever made it" {
     let s = quiet_pair()
     s.add_mob(CLERK, -17.0, 33.0, -17.0, 33.0, 0.1, 0)
     s.mobs[0].hp = 1.0
-    s.shots.push(Shot { x: -17.0, z: 31.0, dx: 0.0, dz: 1.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: -2, steady: false, over: false, through: 0, met: 0, lot: .None })
+    s.shots.push(Shot { x: -17.0, z: 31.0, dx: 0.0, dz: 1.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: -2, steady: false, through: 0, met: 0, lot: .None, rum: .None })
     s.shots_tick(0.1)
     s.sit(0)
     assert s.mobs[0].mood == .Dead && s.pro.kills == 0
@@ -174,7 +176,7 @@ test "one dodo's powder hurts them both" {
 
 /// A round from dodo 0, a step short of dodo 1.
 priv fn round_at_friend(mut s: Sim) {
-    s.shots.push(Shot { x: -18.5, z: 27.0, dx: 1.0, dz: 0.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: -1, steady: false, over: false, through: 0, met: 0, lot: .None })
+    s.shots.push(Shot { x: -18.5, z: 27.0, dx: 1.0, dz: 0.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: -1, steady: false, through: 0, met: 0, lot: .None, rum: .None })
     s.shots_tick(0.1)
     s.sit(0)
 }

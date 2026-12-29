@@ -93,7 +93,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   // The bench and the Rum Still each keep the gun until it is fetched.
   await alone(1); await night(0, 9000, 1, 9); await stand(0, 12); check(await says('Fit a Limelight, 2 seconds'), 'with power the bench is quick'); await act(); s = await read(); check(s.cash === 8100 && await says('Overseer: '), 'and keeps the gun'); await shot('vice');
   await g.step(150); check(await says('Take your'), 'until it is taken'); await act(); await stand(3.4, 11); await shot('lamp');
-  await stand(0.7, 2.2); check(await says('Distil it into') && await says('2500 rupees'), 'the still offers a flavour'); await shot('still'); await act(); s = await read(); check(s.cash === 5600, 'for a price', s.cash); await g.step(280); await shot('distilled');
+  await stand(0.7, 2.2); check(await says('Distil it into') && await says('4000 rupees'), 'the still offers a flavour'); await shot('still'); await act(); s = await read(); check(s.cash === 4100, 'for a price', s.cash); await g.step(280); await shot('distilled');
   check(await says('Take your'), 'and that waits as well'); await act(); await g.step(3); check(await says('had enough'), 'once a gun'); await night(1, 4000, 0, 2); await g.step(30); await night(0, 4000, 0, 9);
 
   // A full bar, spent on the button that mends out on the island.

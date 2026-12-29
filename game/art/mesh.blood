@@ -108,8 +108,10 @@ pub fn Pen.vert(mut p: Pen, x: f32, y: f32, z: f32, nx: f32, ny: f32, nz: f32) {
 
 /// What it is made of and how prone it is to dirt, in one small number: sixteens and ones, over 127.
 priv fn Pen.made_code(p: Pen, y: f32) -> f32 {
+    if p.made == OF_DYED { return (0.0 - 112.0) / 127.0 }
     let prone = if p.made == OF_HEM { p.prone } else { 1.0 - sim.smooth(0.02, 0.46, p.stand + y) }
-    0.0 - (p.made.to_f32() * 16.0 + (sim.sat(prone) * 15.0 + 0.5).floor()) / 127.0
+    let low = (sim.sat(prone) * 15.0 + 0.5).floor()
+    0.0 - (p.made.to_f32() * 16.0 + (if p.made == OF_DOWN { sim.maxf(low, 1.0) } else { low })) / 127.0
 }
 
 pub fn Pen.tri(mut p: Pen, a: u32, b: u32, c: u32) { p.mesh.i.push(a); p.mesh.i.push(b); p.mesh.i.push(c) }

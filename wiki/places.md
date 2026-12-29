@@ -22,7 +22,7 @@ The fishing village in the south, close to where you surface. Small finds, and t
 ## The Checkpoint
 <!-- also: crossroads centre center middle roadblock -->
 
-Where all the roads meet, in the middle of the island. Two clerks and an auditor are always here. Walk round through the cane unless you want them.
+Where all the roads meet, in the middle of the island. A clerk, an auditor and a bailiff are always here. Walk round through the cane unless you want them.
 
 ## Company Depot
 <!-- also: warehouse north west crates storage -->
@@ -44,7 +44,7 @@ Everyone within 60 metres hears it start, and it goes on banging while it warms 
 ## Overseer's House
 <!-- also: overseer house east mansion plantation -->
 
-A plaster house in the east with a good strongbox and two clerks at most. A fine second stop.
+A plaster house in the east with a good strongbox, and a bailiff with a clerk on about half of all trips. A fine second stop.
 
 ## The cane fields
 <!-- also: cane sugar field grass hide boar monkeys moves bends parts rustle -->

@@ -49,12 +49,15 @@ pub fn fitted(it: Item) -> GunDef {
 pub fn Sim.beam(s: Sim) -> (f32, bool) {
     let (dx, dz) = (s.me.yaw.sin(), s.me.yaw.cos())
     let (x, z) = (s.me.x + dx * 0.55, s.me.z + dz * 0.55)
-    let far = s.world.ray(x, z, dx, dz, fitted(s.held()).range * 1.35, 0.7, 1.4)
+    let far = s.world.ray(x, z, dx, dz, fitted(s.held()).range * 1.35, LOW, 0.0)
     let on = false
     for m in s.mobs {
         if m.mood == .Dead { continue }
         let (t, _off) = cut(x, z, dx, dz, far, m.x, m.z, breed(m.kind).r)
-        if t >= 0.0 && t < far { far = t; on = true }
+        if t < 0.0 || t >= far { continue }
+        let c = s.world.shelter(m.x, m.z, dx, dz, t)
+        far = if c >= 0.0 { maxf(t - c, 0.0) } else { t }
+        on = c < 0.0
     }
     (far, on)
 }

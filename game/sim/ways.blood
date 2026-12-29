@@ -69,12 +69,7 @@ priv fn answers(m: Mob) -> bool {
 
 /// Off to have a look at a place, and to look round it.
 pub fn Sim.send(mut s: Sim, i: u64, x: f32, z: f32) {
-    s.mobs[i].lx = x
-    s.mobs[i].lz = z
-    s.mobs[i].notice = maxf(s.mobs[i].notice, 0.45)
-    s.turn_mood(i, .Investigate)
-    let q = s.fan_out(i, x, z, i.to_u32())
-    s.head_for(i, q.x, q.z)
+    if !s.send_to(i, x, z) { return }
     // Time enough to get there before losing interest.
     let far = dist(s.mobs[i].x, s.mobs[i].z, x, z) * 1.4 / (breed(s.mobs[i].kind).walk * 1.7)
     s.mobs[i].t = minf(0.0, 10.0 - far)

@@ -222,6 +222,31 @@ test "the Rum Still wants the engine, takes a gun once, and gives it back hittin
     assert s.called(loaded(G_SHOT, 1.0).steeped()) == "Overproof Dissent" && s.called(loaded(G_BOLT, 1.0).steeped()) == "Dark Spiced Long Sunday" && s.called(loaded(G_PISTOL, 1.0)) == "Ti-Kreol"
 }
 
+test "a shot keeps the rum of the gun it came from" {
+    let s = unstaffed()
+    s.me.x = -12.0
+    s.me.z = 5.0
+    s.add_mob(TEMP, -12.0, 11.0, -12.0, 11.0, 2.0, 0)
+    s.mobs[0].hp = 9000.0
+    s.pro.worn[0] = loaded(G_CARB, 1.0).steeped()
+    s.pro.worn[1] = loaded(G_PISTOL, 1.0)
+    s.me.slot = 0
+    s.me.yaw = 0.0
+    s.fire(0, fitted(s.pro.worn[0]))
+    s.me.slot = 1
+    pass(mut s, 30)
+    assert s.mobs[0].hp < 9000.0 && s.alight(0)
+    // And one from a plain gun has none.
+    s.mobs[0].burn = .None
+    s.me.yaw = yaw_of(s.mobs[0].x - s.me.x, s.mobs[0].z - s.me.z)
+    s.shots.clear()
+    let was = s.mobs[0].hp
+    s.fire(1, fitted(s.pro.worn[1]))
+    s.me.slot = 0
+    pass(mut s, 30)
+    assert s.mobs[0].hp < was && !s.alight(0)
+}
+
 test "spiced burns, overproof has them hit each other, coconut knocks back, and a boss holds his drink" {
     let s = unstaffed()
     s.me.x = -12.0
@@ -674,7 +699,7 @@ test "the green line ends where a shot would" {
     assert on && far < wall * 0.5 && far > wall * 0.5 - 1.0
     // A shot down the middle hits the one it is on.
     let had = s.mobs[i].hp
-    s.shots.push(Shot { x: s.me.x + dx * 0.55, z: s.me.z + dz * 0.55, dx, dz, speed: 60.0, left: 40.0, gone: 0.0, dmg: 5.0, range: 30.0, pen: 0, owner: -1, steady: false, over: false, through: 0, met: 0, lot: .None })
+    s.shots.push(Shot { x: s.me.x + dx * 0.55, z: s.me.z + dz * 0.55, dx, dz, speed: 60.0, left: 40.0, gone: 0.0, dmg: 5.0, range: 30.0, pen: 0, owner: -1, steady: false, through: 0, met: 0, lot: .None, rum: .None })
     for _t in 0..30 { s.shots_tick(TICK) }
     assert s.mobs[i].hp < had
     // Once down, they are no longer in the way of it.

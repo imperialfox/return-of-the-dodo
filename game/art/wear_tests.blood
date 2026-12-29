@@ -249,3 +249,21 @@ test "rain soaks whoever stands in it, nobody under a roof, and it dries afterwa
     d.weather_on(s, 0.0)
     assert d.wear(s, 0).wet == 1.0 && d.wear(s, 1).wet == 0.0
 }
+
+test "a dodo gets wet in the rain, and shakes itself dry" {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    while s.sky() != sim.SHOWERS { s.pro.raids += 1 }
+    let c = Scene.new()
+    s.t = 0.0
+    while s.rain() < 0.3 { s.t += 0.5 }
+    let wet: f32 = 0.0
+    for _i in 0..300u32 { let w = c.drench(s, wet, -20.0, 30.0, 0.0, 0.1); assert w >= wet && w - wet < 0.02; wet = w }
+    assert wet == 1.0
+    // Under a roof it dries slowly by itself, and much faster when it shakes.
+    let b = s.world.buildings[0]
+    let (ix, iz) = ((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
+    let (still, shaken) = (wet, wet)
+    for _i in 0..10u32 { still = c.drench(s, still, ix, iz, 0.0, 0.1); shaken = c.drench(s, shaken, ix, iz, 1.0, 0.1) }
+    assert still > 0.95 && shaken < 0.4
+}
