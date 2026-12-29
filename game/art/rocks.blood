@@ -1,0 +1,193 @@
+/// Broken stone: the three piles a rock of the rules can be, and what has come off the cliffs and lies at their feet.
+/// Pictures only. A pile stands where the rules have a rock and is as big as they say. Rubble stays below a shin, so nobody takes it for cover.
+namespace art
+
+/// 940 to 945. A pile of split boulders is the rules' own `.Rock`, model 6; these two stand in for it.
+pub const R_SLABS: u32 = 940
+pub const R_CLEFT: u32 = 941
+/// Bits of basalt column at the foot of a cliff, grey stones at the foot of a rock, and a scatter of half-sunk ones on open ground.
+pub const R_CHIPS: u32 = 942
+pub const R_RUBBLE: u32 = 943
+pub const R_SCREE: u32 = 944
+pub const R_LAST: u32 = 945
+
+priv const STONY: [u32; 4] = [0x84817f, 0x76757a, 0x918a80, 0x6d6e76]
+priv const SLATY: [u32; 3] = [0x5d5c66, 0x504f59, 0x6b6870]
+
+/// A stone broken out of a bigger one: flat faces that meet in edges. It is what is left of a block after `faces` cuts, so it has no more corners than it needs.
+/// `at` is its middle, and `rx`, `ry`, `rz` are about half its size.
+pub fn Pen.hewn(mut p: Pen, at: M, rx: f32, ry: f32, rz: f32, hex: u32, seed: u32) {
+    let cuts: Vec<(f32, f32, f32, f32)> = []
+    // A top that is never quite level, a bottom, six sides, and the corners knocked off.
+    cuts.push(facet(sim.hash2(0, 1, seed) * 0.5 - 0.25, 1.0, sim.hash2(0, 2, seed) * 0.5 - 0.25, 0.80 + sim.hash2(0, 3, seed) * 0.16))
+    cuts.push((0.0, -1.0, 0.0, 0.9))
+    for i in 1..7i32 {
+        let a = (i.to_f32() + sim.hash2(i, 1, seed) * 0.62) / 6.0 * sim.TAU
+        cuts.push(facet(a.cos(), sim.hash2(i, 2, seed) * 0.44 - 0.06, a.sin(), 0.76 + sim.hash2(i, 3, seed) * 0.24))
+    }
+    for i in 7..12i32 {
+        let a = (i.to_f32() + sim.hash2(i, 1, seed) * 0.8) / 5.0 * sim.TAU
+        cuts.push(facet(a.cos(), 0.75 + sim.hash2(i, 2, seed) * 0.6, a.sin(), 0.86 + sim.hash2(i, 3, seed) * 0.13))
+    }
+    p.m = at
+    for i in 0..cuts.len() {
+        if i == 1 { continue }
+        let c = cuts[i]
+        // Two directions along the face.
+        let (ux, uz) = if c.1.abs() > 0.99 { (1.0f32, 0.0f32) } else { let l = (c.0 * c.0 + c.2 * c.2).sqrt(); (c.2 / l, 0.0 - c.0 / l) }
+        let (vx, vy, vz) = (c.1 * uz, c.2 * ux - c.0 * uz, 0.0 - c.1 * ux)
+        let ring: Vec<(f32, f32, f32)> = []
+        for q in [(-3.0f32, -3.0f32), (3.0, -3.0), (3.0, 3.0), (-3.0, 3.0)] { ring.push((c.0 * c.3 + ux * q.0 + vx * q.1, c.1 * c.3 + vy * q.1, c.2 * c.3 + uz * q.0 + vz * q.1)) }
+        for j in 0..cuts.len() { if j != i { ring = pared(ring, cuts[j]) } }
+        if ring.len() < 3 { continue }
+        p.shade(hex, 0.90 + sim.hash2(i.to_i32(), 7, seed) * 0.20, 0.95)
+        p.stuff = MOSSY
+        let base = p.base()
+        for q in ring {
+            // Worn a little at the edges, and dark where it goes into the ground or into its neighbour.
+            p.ao = sim.mix(0.55, 1.0, sim.smooth(-0.75, 0.25, q.1))
+            p.vert(q.0 * rx, q.1 * ry, q.2 * rz, sim.mix(c.0, q.0, 0.16) / rx, sim.mix(c.1, q.1, 0.16) / ry, sim.mix(c.2, q.2, 0.16) / rz)
+        }
+        // Which way round the ring goes decides which side is seen.
+        let (a, b, d) = (ring[0], ring[1], ring[2])
+        let (e, f, g) = (b.0 - a.0, b.1 - a.1, b.2 - a.2)
+        let (l, m, n) = (d.0 - a.0, d.1 - a.1, d.2 - a.2)
+        let out = (f * n - g * m) * c.0 + (g * l - e * n) * c.1 + (e * m - f * l) * c.2
+        for k in 1..(ring.len() - 1).to_u32() { if out > 0.0 { p.tri(base, base + k, base + k + 1) } else { p.tri(base, base + k + 1, base + k) } }
+    }
+    p.ao = 1.0
+    p.stuff = 0
+}
+
+priv fn facet(x: f32, y: f32, z: f32, far: f32) -> (f32, f32, f32, f32) { let l = (x * x + y * y + z * z).sqrt(); (x / l, y / l, z / l, far) }
+
+/// What is left of a flat shape on the near side of a cut.
+priv fn pared(ring: Vec<(f32, f32, f32)>, c: (f32, f32, f32, f32)) -> Vec<(f32, f32, f32)> {
+    let out: Vec<(f32, f32, f32)> = []
+    for i in 0..ring.len() {
+        let (a, b) = (ring[i], ring[(i + 1) % ring.len()])
+        let (s, t) = (a.0 * c.0 + a.1 * c.1 + a.2 * c.2 - c.3, b.0 * c.0 + b.1 * c.1 + b.2 * c.2 - c.3)
+        if s <= 0.0 { out.push(a) }
+        if (s < 0.0 && t > 0.0) || (s > 0.0 && t < 0.0) { let k = s / (s - t); out.push((sim.mix(a.0, b.0, k), sim.mix(a.1, b.1, k), sim.mix(a.2, b.2, k))) }
+    }
+    move out
+}
+
+/// Small stones round the foot of something, from `from` to `to` metres out, the smallest furthest.
+priv fn Pen.crumbs(mut p: Pen, k: M, n: u32, from: f32, to: f32, big: f32, seed: u32) {
+    for i in 0..n {
+        let t = sim.hash2(i.to_i32(), 41, seed)
+        let a = i.to_f32() * 2.39996 + t
+        let s = big * (1.15 - t * 0.75)
+        p.hewn(k.go(a.cos() * sim.mix(from, to, t), s * 0.30, a.sin() * sim.mix(from, to, t)).yaw(a * 3.0), s * 1.25, s * 0.75, s, STONY[(i % 4).to_u64()], seed + 100 + i)
+    }
+}
+
+/// Three boulders split from one, the small ones where they rolled to.
+pub fn Pen.split_rock(mut p: Pen) {
+    let k = p.m
+    p.grain = 0.12
+    p.hewn(k.go(-0.10, 0.24, -0.06).yaw(0.4).roll(0.12), 0.56, 0.58, 0.48, STONY[1], 61)
+    p.hewn(k.go(0.40, 0.14, 0.20).yaw(1.7).roll(-0.26), 0.38, 0.36, 0.30, STONY[0], 62)
+    p.hewn(k.go(-0.40, 0.10, 0.36).yaw(2.5).roll(0.30), 0.30, 0.26, 0.24, STONY[2], 63)
+    p.hewn(k.go(0.12, 0.10, 0.52).yaw(0.8), 0.20, 0.18, 0.16, STONY[3], 64)
+    p.hewn(k.go(0.30, 0.10, -0.44).yaw(2.0).pitch(0.2), 0.26, 0.22, 0.20, STONY[2], 65)
+    p.crumbs(k, 8, 0.62, 0.92, 0.085, 66)
+    p.grain = 0.05
+}
+
+pub fn Pen.stony(mut p: Pen, id: u32) {
+    let k = p.m
+    let r = sim.Rng.new(9400 + id.to_u64())
+    p.grain = 0.12
+    if id == R_SLABS {
+        // Flat stones off one bed, slid down on each other like dropped books.
+        p.hewn(k.go(0.02, 0.10, 0.0).yaw(0.2), 0.66, 0.20, 0.52, STONY[3], 11)
+        p.hewn(k.go(-0.08, 0.34, -0.05).yaw(0.7).roll(0.10), 0.56, 0.17, 0.44, STONY[0], 12)
+        p.hewn(k.go(0.04, 0.55, -0.08).yaw(1.5).roll(-0.13).pitch(0.06), 0.45, 0.15, 0.37, STONY[2], 13)
+        p.hewn(k.go(-0.05, 0.73, -0.10).yaw(2.4).roll(0.07), 0.30, 0.11, 0.26, STONY[1], 14)
+        // One that did not stay up.
+        p.hewn(k.go(0.52, 0.22, 0.30).yaw(-0.7).roll(-0.85), 0.34, 0.09, 0.26, STONY[0], 15)
+        p.hewn(k.go(-0.50, 0.08, 0.40).yaw(0.9).roll(0.12), 0.28, 0.10, 0.20, STONY[2], 16)
+        p.crumbs(k, 7, 0.64, 0.92, 0.075, 17)
+    } else if id == R_CLEFT {
+        // One great stone, split down the middle by a root that is long gone. Grass has the crack now.
+        p.hewn(k.go(-0.25, 0.26, 0.02).yaw(0.1).roll(0.16), 0.36, 0.62, 0.50, STONY[0], 21)
+        p.hewn(k.go(0.30, 0.20, -0.02).yaw(3.0).roll(0.20), 0.34, 0.50, 0.47, STONY[1], 22)
+        p.hewn(k.go(0.10, 0.08, 0.52).yaw(1.1), 0.24, 0.18, 0.18, STONY[2], 23)
+        p.hewn(k.go(-0.56, 0.08, -0.26).yaw(0.4).roll(0.2), 0.22, 0.18, 0.20, STONY[3], 24)
+        p.wind = 0.7
+        p.rough = 0.85
+        for i in 0..9u32 { p.m = k.go(0.03 + r.range(-0.04, 0.04), 0.05, -0.32 + i.to_f32() * 0.085).yaw(r.range(-1.5, 1.5)).pitch(r.range(0.05, 0.35)); p.ink(if i % 3 == 0 { 0x9dbb52 } else { 0x5f8f3c }); p.blade(0.045, r.range(0.36, 0.62), 0.5, 3) }
+        p.wind = 0.0
+        p.crumbs(k, 7, 0.60, 0.90, 0.080, 25)
+    } else if id == R_CHIPS {
+        // Lengths of column that came down, six-sided still, sunk where they fell.
+        for i in 0..3u32 {
+            let a = i.to_f32() * 2.2 + 0.4
+            let s = r.range(0.11, 0.17)
+            let l = r.range(0.22, 0.46)
+            p.m = k.go(a.cos() * 0.34, s * 0.30, a.sin() * 0.30).yaw(r.range(0.0, 3.0)).roll(sim.PI * 0.5 + r.range(-0.08, 0.08)).go(0.0, l * -0.5, 0.0)
+            p.paint(SLATY[i.to_u64()], 0.92)
+            p.lathe([(0.0, 0.0), (s * 0.9, 0.0), (s * 0.9, 0.0), (s, 0.02), (s, 0.02), (s, l - 0.02), (s, l - 0.02), (s * 0.9, l), (s * 0.9, l), (0.0, l)], 6)
+        }
+        for i in 0..7u32 {
+            let a = i.to_f32() * 2.39996
+            let q = 0.20 + i.to_f32() * 0.07
+            let s = r.range(0.045, 0.10)
+            p.hewn(k.go(a.cos() * q, s * 0.25, a.sin() * q).yaw(a), s * 1.2, s * 0.8, s, SLATY[(i % 3).to_u64()], 31 + i)
+        }
+    } else if id == R_RUBBLE {
+        for i in 0..8u32 {
+            let a = i.to_f32() * 2.39996
+            let q = i.to_f32().sqrt() * 0.19
+            let s = if i == 0 { 0.17 } else { r.range(0.05, 0.12) }
+            p.hewn(k.go(a.cos() * q, s * 0.22, a.sin() * q).yaw(a * 2.0).roll(r.range(-0.15, 0.15)), s * 1.3, s * 0.8, s, STONY[(i % 4).to_u64()], 51 + i)
+        }
+    } else if id == R_SCREE {
+        // The tops of stones that go down a long way.
+        p.hewn(k.go(0.0, 0.0, 0.0).yaw(0.3), 0.42, 0.20, 0.30, STONY[0], 71)
+        p.hewn(k.go(0.44, 0.0, 0.22).yaw(1.4), 0.22, 0.15, 0.17, STONY[2], 72)
+        p.hewn(k.go(-0.34, -0.01, 0.30).yaw(2.2), 0.17, 0.12, 0.13, STONY[3], 73)
+        for i in 0..5u32 { let a = i.to_f32() * 2.39996 + 0.9; let s = r.range(0.035, 0.07); p.hewn(k.go(a.cos() * r.range(0.45, 0.72), s * 0.2, a.sin() * r.range(0.40, 0.62)).yaw(a), s * 1.3, s * 0.8, s, STONY[(i % 4).to_u64()], 74 + i) }
+    }
+    p.grain = 0.05
+}
+
+/// What has come down: at the foot of the cliffs, round the rocks, and further out on the ground below a cliff, thinner the further it is.
+pub fn rubble(w: sim.World) -> Vec<Still> {
+    let out: Vec<Still> = []
+    let r = sim.Rng.new(4400)
+    for q in w.props {
+        let cliff = q.kind == .Basalt
+        if !cliff && q.kind != .Rock { continue }
+        for _i in 0..(if cliff { 5u32 } else { 2 }) {
+            let a = r.range(0.0, sim.TAU)
+            let far = if cliff { q.s * 0.87 + r.range(0.25, 1.0) } else { q.s * 0.55 + r.range(0.35, 0.8) }
+            let size = r.range(0.75, 1.2)
+            let what = if cliff && r.f() < 0.7 { R_CHIPS } else { R_RUBBLE }
+            lay_stone(w, mut out, what, q.x + a.cos() * far, q.z + a.sin() * far, size, mut r)
+        }
+    }
+    let z: f32 = -64.0
+    while z < 60.0 {
+        let x: f32 = -62.0
+        while x < 64.0 {
+            let (px, pz, roll, size) = (x + r.range(-0.6, 0.6), z + r.range(-0.6, 0.6), r.f(), r.range(0.8, 1.35))
+            x += 1.5
+            let c = w.crag(px, pz)
+            if c < 2.4 || c > 9.0 { continue }
+            if roll < 0.20 * (1.0 - sim.smooth(3.0, 9.0, c)) { lay_stone(w, mut out, R_SCREE, px, pz, size, mut r) }
+        }
+        z += 1.5
+    }
+    move out
+}
+
+priv fn lay_stone(w: sim.World, mut out: Vec<Still>, mesh: u32, x: f32, z: f32, size: f32, mut r: sim.Rng) {
+    let yaw = r.range(0.0, sim.TAU)
+    if room(w, x, z, 0.2) { out.push(Still { mesh, x, z, reach: 1.2, m: M.at(x, w.y(x, z), z).yaw(yaw).size(size), look: PLAIN }) }
+}
+
+/// Stones that lie loose, as against the ones the rules know.
+pub fn lies_loose(mesh: u32) -> bool { mesh >= R_CHIPS && mesh <= R_LAST }

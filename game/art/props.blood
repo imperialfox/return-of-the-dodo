@@ -300,18 +300,8 @@ pub fn Pen.prop(mut p: Pen, kind: sim.PropKind) {
             p.wind = 0.0
         }
         .Rock => {
-            p.paint(0x77767a, 0.95)
-            p.grain = 0.22
-            // Three split boulders leaning together, moss in the seams, and what broke off lying about.
-            p.boulder(k.go(-0.06, 0.18, 0.0).yaw(0.3).roll(0.10), 0.60, 0.56, 0.48, 61)
-            p.boulder(k.go(0.44, 0.08, 0.24).yaw(1.4).roll(-0.22), 0.34, 0.34, 0.30, 62)
-            p.boulder(k.go(-0.42, 0.04, 0.32).yaw(2.3).roll(0.25), 0.24, 0.22, 0.20, 63)
-            for i in 0..5u32 {
-                let a = i.to_f32() * 2.1 + 0.6
-                let s = r.range(0.05, 0.10)
-                p.boulder(k.go(a.cos() * r.range(0.62, 0.80), 0.01, a.sin() * r.range(0.55, 0.72)).yaw(a), s * 1.3, s, s, 70 + i)
-            }
-            p.grain = 0.05
+            // See rocks.blood.
+            p.split_rock()
         }
         .Basalt => {
             // Hexagonal columns, the island's own architecture.
@@ -331,22 +321,23 @@ pub fn Pen.prop(mut p: Pen, kind: sim.PropKind) {
             p.wind = 0.0
         }
         .Cane => {
-            p.wind = 0.9
-            for i in 0..5u32 {
-                let a = i.to_f32() * 2.4
-                let q = 0.1 + i.to_f32() * 0.055
+            // Eight canes with broad leaves from the knee up. The stalks are three-sided and the low leaves have one bend: nobody sees more of them
+            // through that many, and it is what pays for twice the leaves (see `Pen.undercane` for what fills the rows).
+            for i in 0..8u32 {
+                let a = i.to_f32() * 2.39996
+                let q = 0.06 + i.to_f32().sqrt() * 0.155
                 p.go(k, a.cos() * q, 0.0, a.sin() * q)
                 let foot = p.m.roll(a.cos() * -0.08).pitch(a.sin() * 0.08)
                 p.m = foot
-                let h = 1.75 + r.range(-0.25, 0.3)
+                let h = 1.75 + r.range(-0.30, 0.32)
                 p.paint(if i % 2 == 0 { 0xa8a348 } else { 0x9c7d55 }, 0.7)
                 p.wind = 0.45
-                p.limb([(0.0, 0.0, 0.0, 0.028), (0.0, h * 0.5, 0.0, 0.026), (0.0, h, 0.0, 0.02)], 5)
+                p.limb([(0.0, 0.0, 0.0, 0.028), (0.0, h, 0.0, 0.02)], 3)
                 for j in 0..5u32 {
-                    p.m = foot.go(0.0, h * (0.42 + j.to_f32() * 0.145), 0.0).yaw(j.to_f32() * 2.6 + a).pitch(0.55)
-                    p.ink(if j == 0 { 0xb39c52 } else if (i + j) % 3 == 0 { 0xb7cf5a } else { 0x79a83f })
+                    p.m = foot.go(0.0, h * (0.30 + j.to_f32() * 0.172), 0.0).yaw(j.to_f32() * 2.6 + a).pitch(0.55 - (j / 4).to_f32() * 0.25)
+                    p.ink(if j == 0 { 0xb39c52 } else if (i + j) % 3 == 0 { 0xb7cf5a } else if j == 1 { 0x5f8d38 } else { 0x79a83f })
                     p.wind = 1.0
-                    p.blade(0.075, 0.95, 0.75, 4)
+                    p.blade(0.092, 0.95, 0.75, if j < 2 { 2 } else { 3 })
                 }
             }
             p.wind = 0.0
@@ -837,38 +828,4 @@ pub fn Pen.prop(mut p: Pen, kind: sim.PropKind) {
         .Bow | .Half | .Spar | .Cannon | .Boardwalk | .Mangrove | .Knees => {}
     }
     p.m = k
-}
-
-/// A stone with flat broken faces: a ball pushed in by planes, each face its own shade. Moss lies on what looks up (`MOSSY`).
-priv fn Pen.boulder(mut p: Pen, at: M, rx: f32, ry: f32, rz: f32, seed: u32) {
-    p.m = at
-    let cuts: Vec<(f32, f32, f32, f32)> = []
-    for i in 0..11i32 {
-        let y = 1.0 - (i.to_f32() + 0.5) / 11.0 * 1.55
-        let a = i.to_f32() * 2.39996 + sim.hash2(i, 1, seed) * 1.3
-        let q = (1.0 - y * y).sqrt()
-        cuts.push((q * a.cos(), y, q * a.sin(), 0.70 + 0.22 * sim.hash2(i, 2, seed)))
-    }
-    let n: u32 = if rx > 0.2 { 14 } else { 7 }
-    let rows: u32 = if rx > 0.2 { 8 } else { 4 }
-    p.paint(0x77767a, 0.95)
-    p.stuff = MOSSY
-    let base = p.base()
-    for j in 0..=rows {
-        let v = j.to_f32() / rows.to_f32() * 2.5
-        for i in 0..=n {
-            let a = (i % n).to_f32() / n.to_f32() * sim.TAU
-            let (x, y, z) = (v.sin() * a.cos(), v.cos(), v.sin() * a.sin())
-            let far: f32 = 1.0
-            let face: (f32, f32, f32, f32) = (x, y, z, 1.0)
-            for c in cuts {
-                let d = x * c.0 + y * c.1 + z * c.2
-                if d > 0.05 && c.3 / d < far { far = c.3 / d; face = c }
-            }
-            // The face's own normal, softened a little so that edges look worn.
-            p.vert(x * far * rx, y * far * ry, z * far * rz, sim.mix(face.0, x, 0.28), sim.mix(face.1, y, 0.28), sim.mix(face.2, z, 0.28))
-        }
-    }
-    for j in 0..rows { for i in 0..n { let a = base + j * (n + 1) + i; p.quad(a, a + 1, a + n + 2, a + n + 1) } }
-    p.stuff = 0
 }
