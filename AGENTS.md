@@ -80,7 +80,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Boat, cyclone, boss | `node tests/coast.cjs boat`, `cyclone`, `boss` |
 | Powder barrels, boobytraps, the mill's engine | `blood test game/sim`, `node tests/traps.cjs mouse`, `touch`, `pad` (the flume is in `tests/highlands.cjs`) |
 | Blood and other marks on floors and walls | `blood test game/app/blood_tests.blood`, `node tests/blood.cjs mouse`, `touch`, `pad` |
-| Horde mode | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
+| Horde mode, its boiler and its engine | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
 | How enemies' bodies bend | `blood test game/art`, `node tests/foe.cjs`, `node tests/spots.cjs <older commit> --expect "enemy"` |
 | How worn enemies look, with a sheet of the four levels | `blood test game/art`, `node tests/wear.cjs mouse <folder>`, `touch`, `pad` |
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
@@ -92,7 +92,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The highlands in a browser | `node tests/highlands.cjs mouse`, `touch`, `pad` |
 | The Tracker in a browser | `node tests/tracker.cjs mouse`, `touch`, `pad` |
 | Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs`, `node tests/nest.cjs` |
-| Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` |
+| Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` and, for commands between friends, `node tests/friends.cjs` |
 | Nowhere can you see past the end of the land | `node tests/edge.cjs` (or only `coast`, `highlands`, and after it `wide` or `phone`) |
 | Before and after pictures | `node tests/spots.cjs <published commit> --expect "what you meant to change"` (no server needed, about 3 minutes) |
 | How mouse, keyboard and controller feel | `node tests/feel.cjs`, `node tests/stick.cjs` |

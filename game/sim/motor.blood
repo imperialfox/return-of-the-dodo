@@ -1,0 +1,104 @@
+/// The engine of the old mill in horde mode, and what it takes to start it: three things to find, one in each room,
+/// a fire to light, steam to hold it for (see drill.blood), and then the lever.
+namespace sim
+
+/// Where its missing pieces are, and how far along it is.
+@derive(Copy, std.Json)
+pub struct Motor {
+    /// Which of `GEAR_SPOTS` each piece lies on, a row to a piece.
+    pub lever: u32
+    pub dial: u32
+    pub wheel: u32
+    /// One bit for each piece picked up.
+    pub got: u32
+    /// Is there steam enough, with only the lever to throw?
+    pub ready: bool
+}
+pub const GEARS: [str; 3] = ["starting lever", "pressure dial", "flywheel"]
+/// One row to a room, in the order of `MILL_ROOMS`: the lever on the crushing floor, the dial in the boiling house, and the
+/// flywheel in the engine room, because nobody could carry it far.
+pub const GEAR_SPOTS: [(f32, f32); 9] = [
+    (-17.0, -0.6), (-14.8, 9.4), (-8.4, 1.0),
+    (4.6, 4.2), (8.6, 11.6), (18.0, 5.6),
+    (3.2, -2.6), (18.6, -4.0), (13.6, -3.2),
+]
+const GEAR_REACH: f32 = 1.3
+
+pub fn new_motor(seed: u64) -> Motor { Motor { lever: (seed / 27 % 3).to_u32(), dial: (seed / 81 % 3).to_u32(), wheel: (seed / 243 % 3).to_u32(), got: 0, ready: false } }
+
+/// Has this piece been picked up? A night kept from before any were missing has them all.
+pub fn Sim.has_gear(s: Sim, k: u32) -> bool { s.lit() || (if s.horde[0].motor is .Some(m) { (m.got >> k) & 1 == 1 } else { true }) }
+pub fn Sim.gears_left(s: Sim) -> u32 { let n: u32 = 0; for k in 0..3u32 { if !s.has_gear(k) { n += 1 } }; n }
+/// Where a piece lies.
+pub fn Sim.gear_at(s: Sim, k: u32) -> P2 {
+    let q = GEAR_SPOTS[(k * 3 + (if s.horde[0].motor is .Some(m) { if k == 0 { m.lever } else if k == 1 { m.dial } else { m.wheel } } else { 0 })).to_u64()]
+    p2(q.0, q.1)
+}
+
+/// How near a part has to be, and in plain sight, before anything points it out.
+const CLOSE: f32 = 4.0
+pub fn Sim.close_by(s: Sim, q: P2) -> bool { dist(q.x, q.z, s.me.x, s.me.z) < CLOSE && s.world.sees(s.me.x, s.me.z, q.x, q.z) }
+
+/// Is there a fire in it, with the lever still to throw?
+pub fn Sim.firing(s: Sim) -> bool { !s.lit() && (s.drill(S_ENGINE) is .Some(_) || s.horde[0].motor is .Some(_) && s.steamed()) }
+priv fn Sim.steamed(s: Sim) -> bool { if s.horde[0].motor is .Some(m) { m.ready } else { true } }
+/// How much of the steam there is, 0 to 1.
+pub fn Sim.steam_share(s: Sim) -> f32 { if s.lit() || s.steamed() { 1.0 } else { s.drill_share(S_ENGINE) } }
+
+/// What is said in front of something that is being held.
+pub fn Sim.drill_ask(s: Sim, kind: u32, what: str) -> Ask {
+    if !s.drilling(kind) { return Ask { say: "Get it going again", price: 0, can: true } }
+    Ask { say: "$what ${(s.drill_share(kind) * 100.0).to_u32()}%. Keep them off it", price: 0, can: false }
+}
+
+/// What the engine says to whoever stands in front of it.
+pub fn Sim.motor_ask(s: Sim) -> Ask {
+    if s.lit() { return Ask { say: "The engine is running", price: 0, can: false } }
+    let n = s.gears_left()
+    if n > 0 { return Ask { say: "Engine: ${n} ${if n == 1 { "part" } else { "parts" }} to find", price: 0, can: false } }
+    if s.steamed() { return Ask { say: if s.horde[0].motor is .Some(_) { "Throw the lever" } else { "Start the engine" }, price: 0, can: true } }
+    if s.firing() { return s.drill_ask(S_ENGINE, "Steam") }
+    Ask { say: "Fit the parts and light the fire", price: 0, can: true }
+}
+
+/// The button, pressed when `motor_ask` allows it.
+pub fn Sim.work_motor(mut s: Sim) {
+    if s.steamed() {
+        s.horde[0].power = true
+        s.say("The engine turns over. Lights, tea and the bench.")
+        s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
+        s.emit(.Engine, s.me.x, s.me.z, 2.0, 0.0)
+        return
+    }
+    if s.firing() { s.restart(S_ENGINE); return }
+    s.begin_drill(S_ENGINE)
+    s.say("The fire is lit, and they have heard it. Keep them off the engine until there is steam.")
+    s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
+    s.emit(.Engine, s.me.x, s.me.z, 0.0, 0.0)
+}
+
+/// The engine has been held for long enough.
+fn Sim.full_steam(mut s: Sim) {
+    let .Some(m) = s.horde[0].motor else { return }
+    m.ready = true
+    s.horde[0].motor = .Some(m)
+    s.say("Full steam. Throw the lever.")
+}
+
+/// Walking over a piece is enough to have it.
+pub fn Sim.motor_tick(mut s: Sim) {
+    if s.me.dead || s.lit() { return }
+    let .Some(m) = s.horde[0].motor else { return }
+    for k in 0..3u32 {
+        let q = s.gear_at(k)
+        if (m.got >> k) & 1 == 1 || dist(q.x, q.z, s.me.x, s.me.z) > GEAR_REACH { continue }
+        m.got |= 1u32 << k
+        s.horde[0].motor = .Some(m)
+        let n = s.gears_left()
+        s.say(if n > 0 { "The ${GEARS[k.to_u64()]} for the engine. ${n} more to find." } else { "The ${GEARS[k.to_u64()]}. That is all of it: get the engine going." })
+        s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
+    }
+}
+
+/// Could a recording hold these numbers?
+pub fn Motor.sound(m: Motor) -> bool { m.lever < 3 && m.dial < 3 && m.wheel < 3 && m.got <= 7 && (!m.ready || m.got == 7) }
