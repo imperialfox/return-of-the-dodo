@@ -130,3 +130,36 @@ test "in a crowd the small mends are left out" {
     }
     assert far > 0 && far * 2 < near
 }
+
+test "rain soaks whoever stands in it, nobody under a roof, and it dries afterwards" {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    while s.sky() != sim.SHOWERS { s.pro.raids += 1 }
+    let b = s.world.buildings[0]
+    let (ix, iz) = ((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
+    s.mobs.clear()
+    s.add_mob(sim.CLERK, -20.0, 30.0, -20.0, 30.0, 1.0, 0)
+    s.add_mob(sim.CLERK, ix, iz, ix, iz, 1.0, 0)
+    assert s.world.roofed(ix, iz) && !s.world.roofed(-20.0, 30.0)
+    let c = Scene.new()
+    s.t = 0.0
+    while s.rain() < 0.3 { assert c.wear(s, 0).wet == 0.0; s.t += 0.5 }
+    // It comes on bit by bit, not at once.
+    c.damp = [0.0f32, 0.0]
+    let last: f32 = 0.0
+    for _i in 0..300u32 { c.weather_on(s, 0.1); let w = c.wear(s, 0).wet; assert w >= last && w - last < 0.02; last = w }
+    assert last == 1.0 && c.wear(s, 1).wet == 0.0
+    // In at the door: it dries, slowly.
+    s.mobs[0].x = ix
+    s.mobs[0].z = iz
+    for _i in 0..100u32 { c.weather_on(s, 0.1) }
+    assert c.wear(s, 0).wet > 0.6 && c.wear(s, 0).wet < 0.9
+    for _i in 0..600u32 { c.weather_on(s, 0.1) }
+    assert c.wear(s, 0).wet == 0.0
+    // A raid opened in the middle of a shower finds them soaked already, those outside.
+    let d = Scene.new()
+    s.mobs[0].x = -20.0
+    s.mobs[0].z = 30.0
+    d.weather_on(s, 0.0)
+    assert d.wear(s, 0).wet == 1.0 && d.wear(s, 1).wet == 0.0
+}
