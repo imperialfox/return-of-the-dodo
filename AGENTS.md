@@ -33,6 +33,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Serve | `node scripts/serve.mjs 8099` |
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
+| Which side a sound comes from, walls, distance and echoes, measured in each ear; with a folder, a sample to listen to | `blood test game/app/hear_tests.blood`, `node tests/ears.cjs` |
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
 | What a shot looks and feels like: flames, light, spent cases, rumble, bullet holes, birds leaving the trees, shots under a roof, the steps of a reload and the gun in pieces | `blood test game/art`, `node tests/shots.cjs` |
 | Recorded or home-made music | `node tests/music.cjs` |
