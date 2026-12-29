@@ -40,7 +40,7 @@ const fingers = async (page) => { const c = await page.context().newCDPSession(p
   await hit(901); await step(5); await warp(-0.6, 3.4); await act(); await hit(421); await hit(410); if ((await read()).screen === 11) await hit(800);
   await step(10); const start = await text(), body = start.slice(start.indexOf('{')), one = body.match(/"mobs":\[(\{[^}]*\})/)[1], v = start.split(' ')[1];
   const begin = async (x, z, me, more = {}) => {
-    const who = JSON.stringify({ ...JSON.parse(one), kind: 7, x, z, px: x, pz: z, hx: x, hz: z, gx: x, gz: z, lx: x, lz: z, hr: 2, hp: 300, yaw: 0, notice: 0, cool: 0, held: 0, side: 1, load: 0, going: false, path: [], step: 0, mood: 'Idle', ...more }).replace(/"(x|z|px|pz|hx|hz|gx|gz|lx|lz|hr|hp|yaw|notice|cool|held|side|t)":(-?\d+)(?=[,}])/g, '"$1":$2.0');
+    const who = JSON.stringify({ ...JSON.parse(one), arm: null, kind: 7, x, z, px: x, pz: z, hx: x, hz: z, gx: x, gz: z, lx: x, lz: z, hr: 2, hp: 300, yaw: 0, notice: 0, cool: 0, held: 0, side: 1, load: 0, going: false, path: [], step: 0, mood: 'Idle', ...more }).replace(/"(x|z|px|pz|hx|hz|gx|gz|lx|lz|hr|hp|yaw|notice|cool|held|side|t)":(-?\d+)(?=[,}])/g, '"$1":$2.0');
     const q = body.replace(/"mobs":\[.*\],"caches"/, () => `"mobs":[${who}],"caches"`).replace(/"breed":\d+/g, '"breed":0');
     check(await page.evaluate((t) => dodo.give(0, t), `DODO ${v} ${sum(q)} ${q}`), 'a trip with him in it loads');
     await step(5); for (let i = 0; i < 6 && (await read()).screen !== 0; i++) { const c = (await controls()).c; await hit([900, 600].find((k) => c[k])); await step(4); }
