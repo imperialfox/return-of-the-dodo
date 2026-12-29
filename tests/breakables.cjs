@@ -27,7 +27,10 @@ const THINGS = [['crate', -24.6, 2, 132], ['barrel', -22.9, 1, 11], ['stack', -2
     if (pad) await con([], [0, 0, 0, 0], 3); else if (touch) await fingers('touchEnd', [], 3); else await page.mouse.up(); await step(10); after = await look(x);
     return now;
   };
-  for (const [name, x, , whole] of THINGS) check(await look(x) === whole, `the ${name} starts whole`, await look(x));
+  for (const [name, x, , whole] of THINGS) {
+    let first = await look(x); for (let i = 0; i < 40 && !first; i++) { await step(3); first = await look(x); } // only what is on the screen is listed, and on a slow machine the view may still be on its way there
+    check(first === whole, `the ${name} starts whole`, first);
+  }
   await g.shot(`${out}/breakables_${how}_0.jpg`);
   const after_ = {}; // a round still in the air may take a thing a step further once the trigger is let go
   for (let stage = 1; stage <= 3; stage++) {
