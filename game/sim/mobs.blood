@@ -406,6 +406,7 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
     if !s.mobs[i].sees && s.mobs[i].held == 0.0 {
         // Lost them: go and look, then search. One goes straight there, another may go round.
         s.lower(i, dt)
+        if s.kept_out(i, dt) { return }
         if !s.mobs[i].going && s.try_flank(i) { return }
         if !s.mobs[i].going { let lx = s.mobs[i].lx; let lz = s.mobs[i].lz; s.head_for(i, lx, lz) }
         let hurt = s.mobs[i].hp < s.whole(i) * 0.4 && !is_boss(kind)
