@@ -654,6 +654,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         a.chart_engine(sheet, x, y, a.sim.phase == .Raid && a.sim.steam < 900.0)
     }
     a.chart_names(sheet, w)
+    a.chart_closed(sheet, w)
     a.chart_exits(sheet, w)
     // A press puts a mark there. A controller has no pointer, so it marks where the dodo is.
     if a.sim.phase == .Raid && !a.watching() {
@@ -816,7 +817,7 @@ priv fn App.help_panel(mut a: App) {
     let rows: [(str, str); 18] = [
         ("Move", if touch { "Left thumb. Push further to run" } else if pad { "Left stick. ${a.button_for(10)} to run" } else { "${a.key_for(22)} ${a.key_for(0)} ${a.key_for(18)} ${a.key_for(3)}. ${a.key_for(K_SHIFT)} to run" }),
         ("Aim and shoot", if touch { "Right thumb. Past the red ring fires" } else if pad { "Right stick, ${a.button_for(6)} to steady, ${a.button_for(7)} to fire" } else { "Mouse. Right button or ${a.key_for(K_STEADY)} steadies, left fires" }),
-        ("Dodge", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
+        ("Dodge, vault", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
         ("Peck", if touch { "Beak button" } else { a.hint(T_PECK) }),
         ("Reload, swap gun", if touch { "The buttons beside the aim stick" } else if pad { "${a.hint(T_RELOAD)}, ${a.hint(T_SWAP)}" } else { "${a.hint(T_RELOAD)}, ${a.key_for(27)} and ${a.key_for(28)}" }),
         ("Change rounds", if touch { "Tap the gun in hand on the hotbar" } else { a.hint(T_AMMO) }),

@@ -293,8 +293,30 @@ pub fn App.below_messages(a: App, l: f32, w: f32, tall: f32, y0: f32) -> f32 {
 pub fn App.offer(mut a: App, x: f32, y0: f32, s: str) { a.offer_for(x, y0, s, CREAM, 0) }
 
 /// The same with a price after it, unless that is 0.
-pub fn App.offer_for(mut a: App, x: f32, y0: f32, s: str, ink: u32, price: u32) {
-    let k = a.hint(T_ACT)
+pub fn App.offer_for(mut a: App, x: f32, y0: f32, s: str, ink: u32, price: u32) { a.offer_on(T_ACT, x, y0, s, ink, price) }
+
+/// What the button that rolls would go over now, by the way the dodo is going.
+pub fn App.vaulting(a: App) -> Option<sim.Leap> {
+    let w = sim.idle_intent()
+    let v = (a.sim.me.vx * a.sim.me.vx + a.sim.me.vz * a.sim.me.vz).sqrt()
+    if v > 0.4 { w.mx = a.sim.me.vx / v; w.mz = a.sim.me.vz / v }
+    w.aim = a.sim.me.ads > 0.1
+    a.sim.over_what(w)
+}
+
+/// On the thing itself, until it has been done once. By touch the button says it.
+priv fn App.vault_offer(mut a: App) {
+    if a.sim.me.airborne() { a.know(N_VAULT) }
+    if a.ui.dev == .Touch || a.set.hints & N_VAULT != 0 && !a.trying() || a.watching() { return }
+    let .Some(q) = a.vaulting() else { return }
+    let (x, z) = ((q.x0 + q.x1) * 0.5, (q.z0 + q.z1) * 0.5)
+    let (px, py, _w) = a.place(x, a.sim.world.y(x, z) + 1.9, z)
+    a.offer_on(T_DODGE, px, sim.maxf(py - 26.0, a.ui.t + 40.0), "Vault", CREAM, 0)
+}
+
+/// The same for another button than the one that uses things.
+priv fn App.offer_on(mut a: App, bit: u32, x: f32, y0: f32, s: str, ink: u32, price: u32) {
+    let k = a.hint(bit)
     let touch = a.ui.dev == .Touch
     let kw = if touch { 0.0 } else { sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0) + 8.0 }
     let (sw, cost) = (a.ui.width(BODY, 17.0, s), "$price")
@@ -397,7 +419,8 @@ priv fn App.hud(mut a: App) {
     } else if a.sim.focus == .Bell { a.offer(w * 0.5, h * 0.36, sim.place_of(a.sim.world.map).ask) }
     else if a.sim.focus == .Friend { a.drag_words() }
     else if a.sim.focus == .Pay { a.offer(w * 0.5, h * 0.36, "Pay the ${sim.place_of(a.sim.world.map).payee} ${sim.FARE} rupees") }
-    if a.sim.focus == .None && a.screen == .Play { a.asking() }
+    else if a.screen == .Play && a.asked() is .Some(_) { a.asking() }
+    else if raid { a.vault_offer() }
     // A throw held back can be tied to a rope instead.
     if raid && a.sim.toss > 0.0 && sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0 && sim.is_snag(a.sim.ready_throw()) { a.offer(w * 0.5, if a.ui.dev == .Touch { h * 0.70 - a.ui.b } else { h * 0.80 }, "Lay it on a rope instead") }
 
@@ -774,7 +797,7 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
     // A panel opened by this touch must not take the same touch as a press of its own.
     if a.pad.taps & (T_BAG | T_MAP | T_PAUSE | T_WIKI | T_LINE) != 0 { a.ui.press = false }
     if a.pad.taps & T_BAG != 0 { a.open(.Bag) }
-    else if a.pad.taps & T_MAP != 0 { a.open(if a.testing() { .Lab } else { .Map }) }
+    else if a.pad.taps & T_MAP != 0 { a.open(if a.no_map() { .Lab } else { .Map }) }
     else if a.pad.taps & T_PAUSE != 0 { a.open(.Pause) }
     else if a.pad.taps & T_WIKI != 0 { a.open_wiki() }
     else if a.pad.taps & T_LINE != 0 { a.open_line() }
@@ -783,9 +806,11 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
 }
 
 priv fn App.touch_draw(mut a: App) {
+    let low = a.vaulting() is .Some(_)
     for b in a.layout() {
         let (_f, held) = a.ui.thumb(b.x, b.y, b.r + 5.0)
-        let act = b.bit == T_ACT
+        // Gold like the hand while there is something to go over.
+        let act = b.bit == T_ACT || b.bit == T_DODGE && low
         let on = b.bit == T_SNEAK && a.sim.me.sneak
         a.ui.frame(rect(b.x - b.r, b.y - b.r, b.r * 2.0, b.r * 2.0), if act { GOLD } else if on { LEAF } else { INK }, if act || on { 0.9 } else if held { 0.8 } else { 0.48 }, b.r, CREAM, if held { 0.9 } else { 0.4 }, 1.6)
         if b.bit == T_TOSS {
@@ -797,7 +822,7 @@ priv fn App.touch_draw(mut a: App) {
             a.ui.text(HEAD, 12.0, b.x + b.r * 0.35 + 9.0, b.y + b.r * 0.35 + 9.0, "$n", INK, 1.0, .Mid)
             continue
         }
-        if b.bit == T_MAP && a.testing() { a.ui.text(HEAD, b.r * 1.5, b.x, b.y, "+", CREAM, 0.95, .Mid); continue }
+        if b.bit == T_MAP && a.no_map() { a.ui.text(HEAD, b.r * 1.5, b.x, b.y, "+", CREAM, 0.95, .Mid); continue }
         if b.bit == T_HEAL && a.sim.is_horde() { a.ui.text(HEAD, b.r * 1.0, b.x, b.y, "x2", GOLD, 1.0, .Mid); continue }
         if b.bit == T_LINE { a.ui.text(HEAD, b.r * 1.25, b.x, b.y, "/", CREAM, 0.95, .Mid); continue }
         if b.bit == T_RESET { a.ui.text(HEAD, b.r * 0.62, b.x, b.y, if a.trying() { "Again" } else { "Reset" }, CREAM, 0.95, .Mid); continue }

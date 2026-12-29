@@ -23,7 +23,7 @@ pub fn Sim.dragged_by(s: Sim, i: u64) -> Option<u64> {
 fn Sim.take_hold(mut s: Sim, who: u64) -> bool {
     let me = s.at
     if s.house.drags[me] == who { s.house.drags[me] = NOONE; return true }
-    if !s.up(me) || !s.fallen(who) || s.me.dodge > 0.0 || s.me.hid is .Some(_) || s.dragged_by(who) is .Some(_) { return false }
+    if !s.up(me) || !s.fallen(who) || s.me.dodge > 0.0 || s.me.airborne() || s.me.hid is .Some(_) || s.dragged_by(who) is .Some(_) { return false }
     let p = s.spot(who)
     if dist(s.me.x, s.me.z, p.x, p.z) > TAKE_R || !s.world.reaches(s.me.x, s.me.z, p.x, p.z) { return false }
     s.house.drags[me] = who
@@ -32,13 +32,13 @@ fn Sim.take_hold(mut s: Sim, who: u64) -> bool {
     true
 }
 
-/// When everybody has moved: whoever is pulled comes along behind. A roll lets go, and so does a corner that they catch on.
+/// When everybody has moved: whoever is pulled comes along behind. A roll or a vault lets go, and so does a corner that they catch on.
 pub fn Sim.drag_tick(mut s: Sim) {
     for i in 0..s.seats.len() {
         let who = s.house.drags[i]
         if who >= CREW { continue }
         s.sit(i)
-        if !s.up(i) || !s.fallen(who) || s.me.dodge > 0.0 || s.me.hid is .Some(_) { s.house.drags[i] = NOONE; continue }
+        if !s.up(i) || !s.fallen(who) || s.me.dodge > 0.0 || s.me.airborne() || s.me.hid is .Some(_) { s.house.drags[i] = NOONE; continue }
         let p = s.spot(who)
         let (hx, hz) = (s.me.x + s.me.yaw.cos() * ASIDE, s.me.z - s.me.yaw.sin() * ASIDE)
         let far = dist(hx, hz, p.x, p.z)

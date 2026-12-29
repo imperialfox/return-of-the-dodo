@@ -6,6 +6,9 @@ namespace app
 /// Is a trial on?
 pub fn App.trying(a: App) -> bool { a.trial.len() > 0 && a.kept.len() > 0 }
 
+/// The test room has things to hand out where a trip has its map. The try that is about the island needs the map.
+pub fn App.no_map(a: App) -> bool { a.testing() && !(a.trying() && a.trial == "new-island") }
+
 /// How often it has been tried, and how the go that is on is doing.
 @derive(Copy)
 pub struct Tries {
@@ -56,7 +59,8 @@ pub fn App.try_again(mut a: App) {
     let was = a.tries
     let how = if !sim.is_sneaky(a.trial) { "" } else if was.seen >= 0.0 { " Last time you were seen after ${was.seen.to_u32()} s." } else { " Nobody saw you last time." }
     let name = a.trial.clone()
-    if !a.try_from(name, was.seed) { return }
+    // There the question is what changes, so it does.
+    if !a.try_from(name, if name == "new-island" { was.seed + was.n.to_u64() } else { was.seed }) { return }
     a.tries = Tries { seed: was.seed, n: was.n + 1, seen: -1.0, fell: false }
     a.pad.spend()
     a.toasts.push(Toast { text: "${if was.fell { "Down. " } else { "" }}Try ${was.n + 1}.$how", t: 0.0 })
