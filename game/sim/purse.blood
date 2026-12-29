@@ -1,0 +1,16 @@
+/// Rupees found on a trip are only the dodo's own once they are home. Until then they are in the purse to spend, and stay behind if it falls.
+namespace sim
+
+/// How much of the purse was found on this trip and is still there. A fare comes out of what was found first, so savings go last.
+pub fn Sim.unbanked(s: Sim) -> u32 {
+    let spent = if s.paid { FARE } else { 0 }
+    minof(if s.tally.cash > spent { s.tally.cash - spent } else { 0 }, s.pro.cash)
+}
+
+/// What a dodo that falls leaves of its purse. A new dodo keeps all of it for as long as its trips are gentle.
+pub fn Sim.spill(mut s: Sim) -> u32 {
+    if s.pro.raids <= GENTLE_TRIPS { return 0 }
+    let n = s.unbanked()
+    s.pro.cash -= n
+    n
+}

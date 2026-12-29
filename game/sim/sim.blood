@@ -396,6 +396,7 @@ pub fn Sim.die(mut s: Sim, cause: str) {
     s.tally.cause = cause.clone()
     if s.on_loan() {
         // None of it was the dodo's own, so nothing is left to fetch and nobody is counted.
+        let _ = s.spill()
         s.pro.worn = bag(WORN)
         s.pro.pack = bag(POCKETS.to_u64())
         s.emit(.Death, s.me.x, s.me.z, 0.0, 0.0)
@@ -407,6 +408,8 @@ pub fn Sim.die(mut s: Sim, cause: str) {
     let back = s.posted()
     if back.len() == 0 { for it in s.pro.worn { if it.id != 0 { kept.push(it) } } }
     for it in s.pro.pack { if it.id != 0 { kept.push(it) } }
+    let rupees = s.spill()
+    if rupees > 0 { kept.push(item(CASH, rupees)) }
     s.pro.remains.clear()
     if kept.len() > 0 { s.pro.remains.push(Remains { map: s.world.map, x: s.me.x, z: s.me.z, items: move kept }) }
     s.pro.worn = if back.len() > 0 { move back } else { bag(WORN) }

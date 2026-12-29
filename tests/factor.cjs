@@ -21,7 +21,7 @@ const fingers = async (page) => { const c = await page.context().newCDPSession(p
   await step(5); await give(fs.readFileSync(path.join(__dirname, 'data', 'save_v1_raid.txt'), 'utf8').trim());
   const t = await text(), body = t.slice(t.indexOf('{')), one = body.match(/"mobs":\[(\{[^}]*\})/)[1];
   // Him in his office, with the dodo on the mill side of it.
-  const AT = [38, -45], one_of = (more) => JSON.stringify({ ...JSON.parse(one), kind: 4, x: AT[0], z: AT[1], px: AT[0], pz: AT[1], hx: AT[0], hz: AT[1], gx: AT[0], gz: AT[1], lx: AT[0], lz: AT[1] + 3, hr: 3, hp: 430, yaw: 0, notice: 1, load: 2, reload: 0, mood: 'Combat', ...more }).replace(/"(x|z|px|pz|hx|hz|gx|gz|lx|lz|hr|hp|yaw|notice|reload)":(-?\d+)(?=[,}])/g, '"$1":$2.0');
+  const AT = [38, -45], one_of = (more) => JSON.stringify({ ...JSON.parse(one), kind: 4, x: AT[0], z: AT[1], px: AT[0], pz: AT[1], hx: AT[0], hz: AT[1], gx: AT[0], gz: AT[1], lx: AT[0], lz: AT[1] + 3, hr: 3, hp: 1290, yaw: 0, notice: 1, load: 2, reload: 0, mood: 'Combat', ...more }).replace(/"(x|z|px|pz|hx|hz|gx|gz|lx|lz|hr|hp|yaw|notice|reload)":(-?\d+)(?=[,}])/g, '"$1":$2.0');
   const clerk = (x) => one_of({ kind: 0, x, px: x, hp: 62, load: 9 });
   const begin = async (hp, gap, more, extra = []) => {
     const q = body.replace(/"mobs":\[.*\],"caches"/, () => `"mobs":[${[one_of({ hp, ...more }), ...extra].join(',')}],"caches"`).replace(/"breed":\d+/g, '"breed":0');
@@ -51,17 +51,17 @@ const fingers = async (page) => { const c = await page.context().newCDPSession(p
   };
   const hold = (axes, b) => page.evaluate(([axes, b]) => { navigator.getGamepads = () => [{ connected: true, axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b.includes(i), value: b.includes(i) ? 1 : 0 })) }]; }, [axes, b]);
 
-  await begin(430, 5);
+  await begin(1290, 5);
   check(await until((m) => m.aim > 0.66), 'he makes up his mind before he shoots'); const yaw = (await him()).yaw; await g.shot(`${out}/factor_${how}_wedge.jpg`);
   check(await until((m) => m.load < 2) && Math.abs((await him()).yaw - yaw) < 0.4, 'and shoots there');
   check(await until((m) => m.reload > 0, 160), 'after two he opens his gun'); await g.shot(`${out}/factor_${how}_open.jpg`);
 
-  await begin(430, 5, {}, [clerk(35), clerk(41)]);
+  await begin(1290, 5, {}, [clerk(35), clerk(41)]);
   check(await until((m) => m.mood === 'Windup'), 'with clerks about he holds up their wages'); await step(24); await g.shot(`${out}/factor_${how}_purse.jpg`);
   const paid = async () => (await save()).raid[0].mobs.filter((m) => m.paid > 0).length;
   await until((m) => m.mood !== 'Windup'); check(await paid() === 2, 'and pays two of them', await paid()); await g.shot(`${out}/factor_${how}_paid.jpg`);
 
-  await begin(217, 5, { reload: 6.4, load: 0 });
+  await begin(647, 5, { reload: 6.4, load: 0 });
   check(await shoot((r) => r.mobs[0].desk && r.mobs[0].desk.drawer), 'shot to half his health he empties his drawer'); await g.shot(`${out}/factor_${how}_drawer.jpg`);
   await begin(4, 5, { reload: 6.4, load: 0 });
   check(await shoot((r) => r.mobs[0].mood === 'Dead'), 'and he can be shot dead'); await step(60);

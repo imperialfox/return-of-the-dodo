@@ -75,9 +75,9 @@ A temp pays 40 rupees, other staff 55 and a boss 300. There is never enough for 
 
 The engine is in the last room. It turns on the lights, heats the tea urns and the Rum Still, and drives the tools at the workbench. It costs nothing, but it takes some doing:
 
-1. **Find its three parts**, one in each room: the starting lever on the crushing floor, the pressure dial in the boiling house and the flywheel in the engine room. Nothing points the way: they glow faintly, a sign shows over one only when you are within a few steps of it, and walking over one picks it up. They lie somewhere else every night.
+1. **Find its three parts**, one in each room: the starting lever on the crushing floor, the pressure dial in the boiling house and the flywheel in the engine room. Nothing points the way: they glow faintly, brighten slowly with a sign once you are within a few steps, and are picked up by walking right onto them. They lie somewhere else every night.
 2. **Fit them and light the fire**, with the action button at the engine.
-3. **Hold the engine** for 45 seconds while it raises steam. See below: they will come for it.
+3. **Hold the engine** for 50 to 55 seconds while it raises steam. See below: they will come for it.
 4. **Throw the lever** at full steam.
 
 The engine says how many you still lack. The parts mean opening all three rooms. The cheapest way is through the boiling house, 1300 rupees in all, so make a start early.
@@ -85,14 +85,16 @@ The engine says how many you still lack. The parts mean opening all three rooms.
 ## Holding the engine and the boiler
 <!-- also: defend protect drill jam jammed restart attack attacked progress stops stopped red ring safe building build timer -->
 
-Lighting either fire makes a noise, and any break between shifts is cut to three seconds while it runs. It gets on by itself, wherever you are, and a sign counts up how far it is. But some of the temps now leave you alone and go for it instead: two at once, or three from shift 6. They have a red ring over their heads. Three blows jam it. Then nothing more happens until you go back and press the action button to restart it, and it carries on from where it stopped.
+Lighting either fire makes a noise, and any break between shifts is cut to three seconds while it runs. It gets on by itself, wherever you are, and a sign shows how far it is. The engine's dial is no clock: it rushes, crawls and all but stops, differently every time. But some of the temps now leave you alone and go for it instead: two at once, or three from shift 6. They have a red ring over their heads. Three blows jam it. Then nothing more happens until you go back and press the action button to restart it, and it carries on from where it stopped.
+
+Waiting for a quiet moment does not help. Light the engine with fewer than half a shift left, and more of them come up until it is half a shift again. That is checked again a third and two thirds of the way through.
 
 Shoot the ones with the ring first. One who can reach you hits you before the machine, so standing in the way works too, at a price. Nobody bothers with a machine that is already jammed, so you can clear the room before you restart it.
 
 ## The syrup boiler
 <!-- also: more health station build parts pan pipe tap syrup fat round padding max health increase builder's brew -->
 
-You start a night with 80 health instead of 100, because the mill is hard work on an empty stomach. Three parts of a syrup boiler lie about the crushing floor, the room you start in: a copper pan, a pipe and a brass tap. They glow faintly, a sign shows over one only when you are within a few steps of it, and walking over one picks it up. Take all three to the brick hearth on the west wall and press the action button to light it, which costs nothing and needs no engine. It has to be held for 8 seconds, in the same way as the engine, and then it stays built all night.
+You start a night with 80 health instead of 100, because the mill is hard work on an empty stomach. Three parts of a syrup boiler lie about the crushing floor, the room you start in: a copper pan, a pipe and a brass tap. They glow faintly. Stay within a few steps of one and it slowly brightens and a sign comes up. Walk right onto it to pick it up; running past is not enough. Take all three to the brick hearth on the west wall and press the action button to light it, which costs nothing and needs no engine. It has to be held for 8 seconds, in the same way as the engine, and then it stays built all night.
 
 - **Thick syrup**, 600: 80 more health, once a night. Dodos fattened up for the lean season, and yours gets visibly rounder.
 
