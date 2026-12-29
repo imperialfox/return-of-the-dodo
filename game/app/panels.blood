@@ -963,7 +963,7 @@ pub fn App.over(mut a: App) {
     let worth: u32 = 0
     for it in a.sim.pro.pack { worth += sim.sale_value(a.sim.defs, it) }
     let lost: u32 = 0
-    if left { for it in a.sim.pro.remains[0].items { lost += sim.sale_value(a.sim.defs, it) } }
+    if left { for it in a.sim.pro.remains[0].items { lost += if it.id == sim.CASH { it.n } else { sim.sale_value(a.sim.defs, it) } } }
     let t = a.sim.tally.kills
     let f = a.sim.tally.found
     let rows: [(str, str); 5] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), ("Rupees picked up", "${a.sim.tally.cash}"), if won { ("Pockets worth", "$worth") } else if loan { ("Of your own, lost", "nothing") } else { ("Left behind, worth", "$lost") }]

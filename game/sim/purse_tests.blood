@@ -1,0 +1,93 @@
+/// What happens to rupees found on a trip.
+namespace sim
+
+/// A dodo with savings, on a trip, that has picked up this much.
+priv fn richer(raids: u32, found: u32) -> Sim {
+    let s = Sim.new(4)
+    s.pro.raids = raids
+    s.pro.cash = 500
+    s.deploy(4)
+    s.mobs.clear()
+    s.caches.push(Cache { kind: 7, x: s.me.x, z: s.me.z, yaw: 0.0, items: [item(CASH, found)], known: 1, search: 0.0, breed: 0 })
+    s.glean()
+    move s
+}
+
+test "found rupees stay with the remains, savings do not" {
+    let s = richer(9, 200)
+    assert s.pro.cash == 700 && s.unbanked() == 200
+    s.die("A test")
+    assert s.pro.cash == 500 && bag_count(s.pro.remains[0].items, CASH) == 200
+}
+
+test "there is one try to fetch them, and home makes them safe" {
+    let s = richer(9, 200)
+    s.die("A test")
+    s.go_home()
+    s.deploy(5)
+    let c = s.caches.len() - 1
+    assert s.caches[c].kind == 6 && s.pro.cash == 500 && s.unbanked() == 0
+    s.open = c.to_i32()
+    for i in 0..s.caches[c].items.len() { if s.caches[c].items[i].id == CASH { assert s.quick(.Cache, i) } }
+    assert s.pro.cash == 700 && s.unbanked() == 200
+    s.escape()
+    assert s.pro.cash == 700
+    s.go_home()
+    s.deploy(6)
+    s.die("A test")
+    assert s.pro.cash == 700
+}
+
+test "remains with rupees outlast a save" {
+    let s = richer(9, 5000)
+    let q = Sim.new(1)
+    q.load_text(s.save_text()) catch { _ => { assert false } }
+    assert q.unbanked() == 5000
+    q.die("A test")
+    q.go_home()
+    let r = Sim.new(1)
+    r.load_text(q.save_text()) catch { _ => { assert false } }
+    assert r.pro.cash == 500 && bag_count(r.pro.remains[0].items, CASH) == 5000
+}
+
+test "the fare comes out of what was found, and never makes savings pay twice" {
+    let s = richer(9, 200)
+    s.pro.cash -= FARE
+    s.paid = true
+    assert s.unbanked() == 50
+    s.die("A test")
+    assert s.pro.cash == 500
+    let q = richer(9, 40)
+    q.pro.cash -= FARE
+    q.paid = true
+    q.die("A test")
+    assert q.pro.cash == 390
+    // All of it given to a friend: nothing below nought.
+    let g = richer(9, 200)
+    g.pro.cash = 30
+    g.die("A test")
+    assert g.pro.cash == 0
+}
+
+test "a new dodo keeps them for three trips" {
+    for raids in 0..4u32 {
+        let s = richer(raids, 200)
+        s.die("A test")
+        assert s.pro.cash == (if raids < 3 { 700 } else { 500 })
+    }
+}
+
+test "on a borrowed trip they go back with everything else, and older remains stay" {
+    let s = Sim.new(4)
+    s.pro.raids = 9
+    s.pro.cash = 500
+    s.deploy(4)
+    s.die("A test")
+    s.go_home()
+    let had = s.pro.remains.len()
+    assert s.deploy_lent(5)
+    s.pro.cash += 80
+    s.tally.cash = 80
+    s.die("A test")
+    assert s.pro.cash == 500 && s.pro.remains.len() == had
+}
