@@ -23,7 +23,19 @@ You choose at the hatch, and can change your mind before every trip.
 ## Saving
 <!-- also: save saves progress copy backup transfer phone load lost browser -->
 
-The game saves itself in this browser: after everything you do in the Nest, every few seconds on a trip, and when you close the page. Your nest can write a copy to a file and load it back, which is how you move to another device or stay safe before clearing your browser.
+The game saves itself in this browser: after everything you do in the Nest, every few seconds on a trip, and when you close the page. Your nest can write a copy to a file and load it back, which keeps you safe before clearing your browser.
+
+## Moving to another device
+<!-- also: qr code scan phone iphone ipad mac steam deck transfer move save carry over switch device type code sync -->
+
+In its owner's copy of the game, "Move to another device" in your nest and "Move this save" in the pause menu show a square code to scan and six letters and figures to type. A trip goes along as it stands.
+
+- Scan the code with the other device, which leads to the game. A save sent in the last half hour is offered on the title screen.
+- Or choose "Move a save" on the title screen there and type the code. It works for a day.
+- You see both games side by side and choose. The one that was there is kept under "Trips and saves", so you can go back to it.
+- Both devices then have the game. What you do on one does not follow to the other until you move it again.
+
+Every other copy of the game moves by file: "Keep a copy" in the nest, then "Load a copy" on the other device.
 
 ## Sound and music
 <!-- also: audio volume mute gun sounds recorded music -->
