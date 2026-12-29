@@ -66,7 +66,8 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     if !s.me.airborne() { s.me.sprint = running }
     // A burst belongs to the run it began. Walking, aiming or firing ends it.
     if s.me.dodge < 0.0 { s.me.dodge = if running { minf(s.me.dodge + dt, 0.0) } else { 0.0 } }
-    s.me.wind = clampf(s.me.wind + (if running { -s.me.wind_cost() * (if s.tea(TEA_PACE) { 0.6 } else { 1.0 }) } else if s.me.dodge > 0.0 || s.me.airborne() { 0.0 } else { s.me.wind_gain() }) * dt, 0.0, 100.0)
+    if running { s.me.wind = maxf(s.me.wind - s.me.wind_cost() * (if s.tea(TEA_PACE) { 0.6 } else { 1.0 }) * dt, 0.0) }
+    else if s.me.dodge <= 0.0 && !s.me.airborne() { s.me.wind = s.me.rested(band >= 2 && mlen > 0.4, dt) }
 
     let pace: f32 = if running { 5.9 } else if s.me.sneak { 1.9 } else { 3.9 }
     pace *= if band == 0 { 1.08 } else if band == 1 { 1.0 } else if band == 2 { 0.76 } else { 0.42 }

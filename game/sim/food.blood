@@ -29,6 +29,16 @@ pub const WINDED: f32 = 20.0
 pub fn Player.wind_cost(p: Player) -> f32 { if p.brisk > 0.0 { 8.5 } else { 13.0 } }
 pub fn Player.wind_gain(p: Player) -> f32 { if p.brisk > 0.0 { 22.0 } else if p.peckish() { 14.0 } else { 17.0 } }
 
+/// What a walk under a heavy pack takes, a second, and the wind it leaves: enough to run away or roll, and too much to pant.
+pub const TRUDGE: f32 = 0.7
+pub const TRUDGE_LEAVES: f32 = 50.0
+
+/// The wind after `dt` of not running. It comes back, except to a dodo that walks about with a full pack: that one gets back half and slowly walks off the rest.
+pub fn Player.rested(p: Player, trudging: bool, dt: f32) -> f32 {
+    let more = minf(p.wind + p.wind_gain() * dt, 100.0)
+    if !trudging { more } else if p.wind > TRUDGE_LEAVES { maxf(p.wind - TRUDGE * dt, TRUDGE_LEAVES) } else { minf(more, TRUDGE_LEAVES) }
+}
+
 /// Still busy with the last one? Then another would be wasted.
 pub fn Sim.full_up(s: Sim, id: u32) -> bool {
     if is_tonic(id) { return s.me.on(id) && s.me.dose() > tonic_time(id) * 0.5 }

@@ -113,7 +113,7 @@ You start with 100 health, and a better nest raises it. When it runs low the edg
 ## Wind
 <!-- also: stamina breath energy tired run sprint cant run stopped running exhausted -->
 
-The blue bar is your wind. Running and dodging use it, and it comes back in a few seconds when you stop. Run until it is empty and you have to walk until a fifth of the bar is back, so stop a little before. A rum tonic fills it at once, and [tea or a coconut](items.md) makes it last.
+The blue bar is your wind. Running and dodging use it, and it comes back in a few seconds when you stop. Run until it is empty and you have to walk until a fifth of the bar is back, so stop a little before. With a heavy pack even walking uses a very little, down to half the bar, and you have to stand still to get the rest back. A rum tonic fills it at once, and [tea or a coconut](items.md) makes it last.
 
 ## Tough enemies
 <!-- also: armour penetrate pierce bullets do nothing -->
