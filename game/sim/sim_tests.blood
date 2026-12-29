@@ -122,6 +122,29 @@ test "reloading takes time and draws from the pack" {
     assert s.pro.worn[0].load == 9 && bag_count(s.pro.pack, A_LIGHT) == 29
 }
 
+test "reloading slows the dodo a little, walking or running" {
+    for running in [false, true] {
+        let far: [f32; 2] = [0.0, 0.0]
+        for k in 0..2 {
+            let s = quiet(0.0, 20.0)
+            s.pro.worn[0].load = 2
+            let w = idle_intent()
+            w.mz = 1.0
+            w.sprint = running
+            w.reload = k == 1
+            s.tick(w)
+            w.reload = false
+            run(mut s, w, 20)
+            let z = s.me.z
+            run(mut s, w, 30)
+            assert (s.me.reload > 0.0) == (k == 1)
+            far[k] = (s.me.z - z).abs()
+        }
+        let left = far[1] / far[0]
+        assert far[0] > 1.0 && left > 0.88 && left < 0.92
+    }
+}
+
 test "armour soaks, hard rounds beat it, nothing is immune" {
     assert soak(0, 1) == 1.0
     assert soak(3, 1) < soak(2, 1) && soak(3, 3) > soak(3, 1) && soak(9, 0) >= 0.27

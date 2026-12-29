@@ -66,7 +66,8 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     if armed { pace *= mix(1.0, fitted(gun).handling * 0.62, s.me.ads) }
     if s.tea(TEA_PACE) { pace *= 1.14 }
     pace *= s.bounce()
-    if s.me.reload > 0.0 { pace *= 0.82 }
+    // Enough to feel, never enough to be caught by: horde mode is mostly reloading on the move.
+    if s.me.reload > 0.0 { pace *= 0.9 }
     if busy { pace *= 0.45 }
     if s.world.surface(s.me.x, s.me.z) == 5 { pace *= 0.72 }
     if s.god { pace *= s.cheat.pace }
