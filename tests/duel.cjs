@@ -37,7 +37,7 @@ const round = async (browser, first) => {
       const beat = n % 26, on = fires && beat >= 1 && beat < 4;
       mouse('mousemove', on ? 1 : 0); if (fires && beat === 1) mouse('mousedown', 1); if (fires && beat === 4) mouse('mouseup', 0);
       dodo.frame(dt, false);
-      const s = dodo.g.floats('noise', 7, 1024); for (let k = 0; k < s.n; k += 5) { const kind = s.data[k]; if (kind === 3 || kind === 4) window.count.shown++; if (kind === 6) window.count.sure++; if (kind === 0) window.count.shots++; }
+      const s = dodo.g.floats('noise', 7, 1024); for (let k = 0; k < s.n; k += 9) { const kind = s.data[k]; if (kind === 3 || kind === 4) window.count.shown++; if (kind === 6) window.count.sure++; if (kind === 0) window.count.shots++; }
     }, 1000 / 60);
   }, fires);
   const [gun, prey] = first ? [one, two] : [two, one];
