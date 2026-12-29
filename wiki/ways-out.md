@@ -1,7 +1,7 @@
 # Ways out
 <!-- also: exit extract extraction leave cant leave escape go home evacuate evac end finish trip return -->
 
-Each way home asks for something different: noise, light pockets or money. All of them are marked on the map. These are the Cane Coast's three; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way, and a timber flume that wants an engine started.
+Each way home asks for something different: noise, light pockets or money. All of them are marked on the map. These are the Cane Coast's three; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way, and a timber flume that wants an engine started. The [Wrecked Ship](wreck.md) has a barge, a raft and a rum runner.
 
 Within 30 metres of a way out an arrow points to it and says how far it is. Green means it will take you now. Gold means it still wants something: a bell rung, less weight or more money. Stand in it and the seconds left are counted down.
 
@@ -45,7 +45,7 @@ The wind turns after 8 minutes, and by 13 minutes the cyclone is ashore. From th
 ## If you die
 <!-- also: death died dead killed lose lost remains body corpse get back recover stuff extinct -->
 
-You drop everything you wear and carry, except what is in your gizzard and what is [insured](nest.md). Your remains wait where you fell, marked with a skull on the map, and you have exactly one trip back to that place to fetch them. They wait while you go to the other one, but die anywhere and they are gone. Your stash, your rupees and your errands are safe.
+You drop everything you wear and carry, except what is in your gizzard and what is [insured](nest.md). Your remains wait where you fell, marked with a skull on the map, and you have exactly one trip back to that place to fetch them. They wait while you go to another one, but die anywhere and they are gone. Your stash, your rupees and your errands are safe.
 
 ## Giving up
 <!-- also: quit abandon stop surrender leave the game close tab window come back later -->

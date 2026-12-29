@@ -83,7 +83,7 @@ His rockets do not know their colleagues, so let his guards stand in the rings. 
 ## Trackers
 <!-- also: tracker mongoose smell scent sniff nose trail following followed hunted hunting picked up footprints lose shake dog hound found find finds finding me jump jumping leap leaping -->
 
-A mongoose in a deerstalker, met only in the [Ebony Highlands](highlands.md), where up to four of them make wide rounds. It sees badly and does not need to: it follows where you have walked. That is how one finds you behind a wall.
+A mongoose in a deerstalker, met in the [Ebony Highlands](highlands.md), where up to four of them make wide rounds, and now and then on the beach before [the wreck](wreck.md). It sees badly and does not need to: it follows where you have walked. That is how one finds you behind a wall.
 
 "Something has picked up your trail" means one has crossed your path and set off along it. To lose it:
 
