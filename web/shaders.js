@@ -96,11 +96,24 @@ layout(location=4) in vec4 iA;
 layout(location=5) in vec4 iB;
 layout(location=6) in vec4 iC;
 layout(location=7) in vec4 iTint;  // rgb, flash
-layout(location=8) in vec4 iFx;    // fade, cutaway, seed, glow
+layout(location=8) in vec4 iFx;    // fade, cutaway, seed, glow; a cutaway below nothing is a bent back
+// An animal's back, bent along an even curve. The same sum as M.along in game/art/spine.blood, which places its head and limbs.
+void spine(inout vec3 p, inout vec3 n) {
+  bool lengthwise = iFx.y < -2.5;
+  float side = (-iFx.y - (lengthwise ? 3.5 : 1.5)) * 2.0, high = floor(iFx.z / 4096.0), tip = (high - 2048.0) / 1000.0, twist = (iFx.z - high * 4096.0 - 2048.0) / 1000.0;
+  float at = lengthwise ? p.z : p.y, u = clamp(at / 0.5, lengthwise ? -1.0 : 0.0, 1.0), all = length(vec2(tip, side)) + 0.0001;
+  vec3 w = lengthwise ? vec3(tip, side, 0.0) / all : vec3(tip, 0.0, side) / all, on = lengthwise ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+  p -= on * u * 0.5;
+  if (!lengthwise) { float s = sin(twist * u), c = cos(twist * u); p.xz = vec2(c * p.x + s * p.z, c * p.z - s * p.x); n.xz = vec2(c * n.x + s * n.z, c * n.z - s * n.x); }
+  float s = sin(all * u), c = cos(all * u);
+  p = p * c + cross(w, p) * s + w * dot(w, p) * (1.0 - c) + (on * s + cross(w, on) * (1.0 - c)) / all * 0.5;
+  n = n * c + cross(w, n) * s + w * dot(w, n) * (1.0 - c);
+}
 vec3 place(out vec3 wn) {
-  vec4 q = vec4(aPos, 1.0);
+  vec3 n = aNor.xyz, at = aPos;
+  if (iFx.y < -0.5) spine(at, n);
+  vec4 q = vec4(at, 1.0);
   vec3 p = vec3(dot(iA, q), dot(iB, q), dot(iC, q));
-  vec3 n = aNor.xyz;
   wn = vec3(dot(iA.xyz, n), dot(iB.xyz, n), dot(iC.xyz, n));
   float w = aMat.z;
   if (w > 0.0) {

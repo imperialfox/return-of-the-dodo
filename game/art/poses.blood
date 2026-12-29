@@ -352,9 +352,9 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     if rock.far > 0.0 { c.rocks[i].far = if mood == .Dead || rock.far < 0.004 { 0.0 } else { sim.mix(rock.far, 0.0, sim.ease(9.0, dt)) } }
     let heavy: f32 = if sim.is_boss(kind) || sim.tusked(kind) { 0.4 } else { 1.0 }
     let root = M.at(x, y + hop, z).yaw(rock.yaw).pitch(rock.far * heavy).yaw(s.mobs[i].yaw - rock.yaw)
-    if kind == sim.CHIEF { c.boar(tinted(k, 0xd8c8c0), root.size(1.5), mood, gait, ph, fall, t, s.mobs[i].t, 1, s.mobs[i].stamping()); return }
-    if kind == sim.TRACKER { c.mongoose(k, root, mood, gait, ph * 1.5, fall, t, s.mobs[i].t); return }
-    if kind == sim.BOAR { c.boar(k, root, mood, gait, ph, fall, t, s.mobs[i].t, 0, false); return }
+    if kind == sim.CHIEF { c.boar(tinted(k, 0xd8c8c0), root.size(1.5), mood, gait, ph, fall, t, s.mobs[i].t, 1, s.mobs[i].stamping(), hurt); return }
+    if kind == sim.TRACKER { c.mongoose(k, root, mood, gait, ph * 1.5, fall, t, s.mobs[i].t, hurt); return }
+    if kind == sim.BOAR { c.boar(k, root, mood, gait, ph, fall, t, s.mobs[i].t, 0, false, hurt); return }
 
     let boss = kind == sim.CARTOGRAPHER
     let calls = boss && mood == .Windup
@@ -367,17 +367,27 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let bob = ph.sin().abs() * 0.05 * gait
     let sway = ph.sin() * 0.07 * gait
     let lean: f32 = if ape { 0.28 } else { 0.06 }
-    let body = root.go(0.0, 0.42 + bob, 0.0).roll(sway).pitch(lean + gait * 0.12 - hurt * 0.5).yaw(sway * 1.2)
+    let scan = if mood == .Idle { (t * 0.9).sin() * 0.55 } else if mood == .Investigate || mood == .Search { (t * 2.6).sin() * 0.7 } else { 0.0 }
+    let body = root.go(0.0, 0.42 + bob, 0.0).roll(sway).pitch(lean + gait * 0.03 - hurt * 0.2).yaw(sway * 1.6)
+    // The hips go with the legs and the shoulders go against them. Standing, it shifts its weight and turns to look; hit, it folds back.
+    let b = Spine { tip: 0.05 + gait * 0.24 - hurt * 0.75 - aim * 0.05, side: 0.0 - sway * 3.2 + (t * 0.7).sin() * 0.09 * (1.0 - gait), twist: ph.sin() * -0.34 * gait + scan * 0.45, long: false }
+    if ape { b.tip += (ph * 2.0).sin() * 0.16 * gait + 0.08; b.twist *= 1.2 }
+    // The Factor and the Cartographer hold themselves like people with a title.
+    if kind == sim.FACTOR || boss { b.tip -= 0.10; b.side *= 0.7; b.twist *= 0.7 }
+    if kind == sim.TEMP { b.tip += 0.12 + (t * 1.3).sin() * 0.05; b.side += (t * 1.9).sin() * 0.14 }
+    if calls { b.side += (s.mobs[i].t * 9.0).sin() * 0.16; b.twist = 0.0 }
+    if fall > 0.0 { b = Spine { tip: sim.mix(b.tip, 0.12, fall), side: sim.mix(b.side, if i % 2 == 0 { 0.42 } else { -0.42 }, fall), twist: sim.mix(b.twist, if i % 2 == 0 { 0.2 } else { -0.2 }, fall), long: false } }
     let breath = 1.0 + (t * 2.4).sin() * 0.015
     let fat: f32 = if kind == sim.FACTOR { 1.22 } else if kind == sim.AUDITOR || boss { 0.88 } else { 1.0 }
     let coat = tinted(k, if boss { 0x2f5f5c } else if kind == sim.FACTOR { 0x7a1f2b } else if kind == sim.AUDITOR { 0x2b2d3a } else if kind == sim.TEMP { 0xb9a98a } else { 0x77805a })
     let leg_id = if ape { M_MONKEY_LIMB } else { M_RAT_LEG }
     let arm_id = if ape { M_MONKEY_LIMB } else { M_ARM }
-    c.draw(if ape { M_MONKEY_BODY } else { M_RAT_BODY }, body.grow(breath * fat, 1.0, breath * fat), if ape { k } else { coat }, true)
-    let scan = if mood == .Idle { (t * 0.9).sin() * 0.55 } else if mood == .Investigate || mood == .Search { (t * 2.6).sin() * 0.7 } else { 0.0 }
-    let head = body.go(0.0, if ape { 0.46 } else { 0.52 }, if ape { 0.1 } else { 0.05 }).pitch(0.0 - lean - gait * 0.1).yaw(scan * (1.0 - fall)).roll(aim * 0.14 - sway)
+    c.draw(if ape { M_MONKEY_BODY } else { M_RAT_BODY }, body.grow(breath * fat, 1.0, breath * fat), (if ape { k } else { coat }).bent(b), true)
+    // The head stays level, whatever the back is doing.
+    let up = 1.0 - fall
+    let head = body.along(b, if ape { 0.46 } else { 0.52 }).go(0.0, 0.0, if ape { 0.1 } else { 0.05 }).yaw(0.0 - b.twist * up).roll(0.0 - b.side * 0.8 * up).pitch((0.0 - lean - b.tip * 0.85) * up).yaw(scan * up).roll(aim * 0.14 - sway)
     c.draw(if ape { M_MONKEY_HEAD } else { M_RAT_HEAD }, head, k, true)
-    if boss { c.draw(M_SURVEY_HAT, head, k, true); c.draw(M_SURVEY_COAT, body, k, true) } else if kind == sim.TEMP { c.draw(M_PAPER_HAT, head, k, true) } else if !ape { c.draw(M_HAT + (if kind == sim.FACTOR { 2 } else { kind }), head, k, true) }
+    if boss { c.draw(M_SURVEY_HAT, head, k, true); c.draw(M_SURVEY_COAT, body, k.bent(b), true) } else if kind == sim.TEMP { c.draw(M_PAPER_HAT, head, k, true) } else if !ape { c.draw(M_HAT + (if kind == sim.FACTOR { 2 } else { kind }), head, k, true) }
     for j in 0..2u32 {
         let q: f32 = if j == 0 { 1.0 } else { -1.0 }
         let swing = (ph + (if j == 0 { 0.0 } else { sim.PI })).sin()
@@ -391,7 +401,7 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
         // Arms out in front while they come, and the right one up with a ledger in it before the blow.
         if kind == sim.TEMP && mood != .Dead { carry = if q > 0.0 { if mood == .Windup { 1.3 + sim.sat(s.mobs[i].t * 3.0) * 1.5 } else { 1.35 + swing * 0.12 } } else { 1.25 - swing * 0.12 } }
         if fall > 0.0 { carry = sim.mix(carry, 2.6, fall) }
-        let arm = body.go(q * 0.225 * fat, 0.42, 0.03).pitch(0.0 - lean - carry - (if q > 0.0 { 0.14 } else { 0.0 })).yaw(if calls { 0.0 } else { q * -0.5 * (1.0 - fall) }).roll(if calls { q * (0.5 + wave * 0.45) } else { q * (0.1 + fall * 0.6) })
+        let arm = body.along(b, 0.42).go(q * 0.225 * fat, 0.0, 0.03).yaw(b.twist * -0.7 * up).pitch(0.0 - lean - b.tip * 0.84 * up - carry - (if q > 0.0 { 0.14 } else { 0.0 })).yaw(if calls { 0.0 } else { q * -0.5 * (1.0 - fall) }).roll(if calls { q * (0.5 + wave * 0.45) } else { q * (0.1 + fall * 0.6) })
         c.draw(arm_id, arm, coat, true)
         if kind == sim.TEMP && q > 0.0 && fall < 0.5 { c.draw(M_LEDGER, arm.go(0.0, -0.34, 0.02).pitch(sim.PI * 0.55), k, true) }
         if calls { c.draw(M_FLAG, root.go(q * (0.52 + wave * 0.16), 1.16, 0.12).roll(0.0 - q * (0.45 + wave * 0.4)).yaw(if q > 0.0 { 0.0 } else { sim.PI }), k, true) }
@@ -406,7 +416,7 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     }
 }
 
-priv fn Scene.boar(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32, rank: u32, rear: bool) {
+priv fn Scene.boar(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32, rank: u32, rear: bool, hurt: f32) {
     let root = at
     if fall > 0.0 { root = root.go(0.0, fall * 0.3, 0.0).roll(fall * 1.45).go(0.0, fall * -0.1, 0.0) }
     // Up on his hind legs before a stamp.
@@ -416,10 +426,19 @@ priv fn Scene.boar(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: 
     let paw = if wind { (since * 13.0).sin() } else { 0.0 }
     let bob = (ph * 1.0).sin() * 0.06 * gait * (if charge { 1.6 } else { 1.0 })
     let body = root.go(0.0, 0.66 + bob, 0.0).pitch((if wind { 0.16 } else { 0.0 }) + (ph + 0.8).cos() * 0.06 * gait).roll(if mood == .Dazed { (t * 5.0).sin() * 0.12 } else { 0.0 })
-    c.draw(M_BOAR_BODY, body, k, true)
-    if rank > 0 { c.draw(M_CHIEF, body, untinted(k), true) }
+    // It rocks along its back as it runs, bunches up before a charge, and curls round a blow.
+    let b = Spine { tip: 0.04 + (ph + 0.4).sin() * (if charge { 0.30 } else { 0.10 }) * gait, side: ph.sin() * (if charge { 0.05 } else { 0.20 }) * gait + (t * 0.6).sin() * 0.13 * (1.0 - gait) + hurt * 0.7, twist: 0.0, long: true }
+    if wind { b.tip += 0.34 * sim.smooth(0.0, 0.3, since); b.side = paw * 0.05 }
+    if rear { b.tip = -0.28 * sim.smooth(0.0, 0.5, since); b.side = 0.0 }
+    if mood == .Dazed { b.side = (t * 5.0).sin() * 0.30 }
+    if fall > 0.0 { b.tip = sim.mix(b.tip, 0.30, fall); b.side = sim.mix(b.side, 0.16, fall) }
+    // Arching takes both ends down, so the middle goes up and the feet stay on the ground.
+    let (hip, shoulder) = (ID.along(b, -0.36), ID.along(b, 0.34))
+    body = body.go(0.0, 0.0 - shoulder.y, 0.0)
+    c.draw(M_BOAR_BODY, body, k.bent(b), true)
+    if rank > 0 { c.draw(M_CHIEF, body, untinted(k).bent(b), true) }
     let droop: f32 = if wind { 0.42 } else if charge { 0.3 } else if mood == .Idle { 0.35 + (t * 0.8).sin() * 0.2 } else { 0.05 }
-    let head = body.go(0.0, 0.05, 0.52).pitch(droop).yaw(if mood == .Dazed { (t * 6.0).sin() * 0.4 } else if mood == .Idle { (t * 0.6).sin() * 0.3 } else { 0.0 })
+    let head = body.along(b, 0.52).go(0.0, 0.05, 0.0).pitch(droop - b.tip * 0.7 * (1.0 - fall)).yaw(b.side * -0.5 * (1.0 - fall) + if mood == .Dazed { (t * 6.0).sin() * 0.4 } else if mood == .Idle { (t * 0.6).sin() * 0.3 } else { 0.0 })
     c.draw(M_BOAR_HEAD, head, k, true)
     if rank > 0 { c.draw(M_HAT + 1, head.go(0.0, 0.02, 0.02).size(1.15), untinted(k), true) }
     for j in 0..4u32 {
@@ -428,12 +447,12 @@ priv fn Scene.boar(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: 
         let phase = ph + (if front { 0.0 } else { 2.4 }) + (if j % 2 == 0 { 0.0 } else { if charge { 0.6 } else { sim.PI } })
         let a = 0.0 - phase.sin() * 0.62 * gait
         if j == 0 { a -= paw * 0.5 }
-        c.draw(M_BOAR_LEG, root.go(q * 0.21, 0.42 + sim.maxf(phase.cos(), 0.0) * 0.07 * gait, if front { 0.34 } else { -0.36 }).pitch(a), k, true)
+        c.draw(M_BOAR_LEG, root.go(q * 0.21 + (if front { shoulder.x } else { hip.x }), 0.42 + sim.maxf(phase.cos(), 0.0) * 0.07 * gait, if front { 0.34 } else { -0.36 }).pitch(a), k, true)
     }
 }
 
 /// Nose to the ground while it is working, flat to the ground when it is about to spring.
-priv fn Scene.mongoose(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32) {
+priv fn Scene.mongoose(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32, hurt: f32) {
     let root = at.size(1.2)
     if fall > 0.0 { root = root.go(0.0, fall * 0.14, 0.0).roll(fall * 1.5).go(0.0, fall * -0.14, 0.0) }
     let crouch = if mood == .Windup { sim.smooth(0.0, 0.2, since) } else { 0.0 }
@@ -442,19 +461,27 @@ priv fn Scene.mongoose(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, 
     let run = gait * (1.0 - leap)
     let wag = crouch * (t * 22.0).sin() * 0.12
     let body = root.go(0.0, 0.34 - crouch * 0.12 + ph.sin().abs() * 0.05 * run, 0.0).yaw(wag + ph.sin() * 0.06 * run).pitch((ph + 0.6).sin() * 0.10 * run + crouch * 0.12 - leap * 0.22)
-    c.draw(M_TRACK_BODY, body, k, true)
     let sweep = if nosing { (t * 5.5).sin() * 0.38 } else { 0.0 }
+    // All back: it loops along when it runs, swings after its nose when it searches, gathers itself to spring and stretches out in the air.
+    let b = Spine { tip: 0.10 + (ph + 1.1).sin() * 0.62 * run + crouch * 0.45 - leap * 0.30, side: sweep * 0.75 * (1.0 - fall) + ph.sin() * 0.10 * run - wag * 2.0 + hurt * 0.8, twist: 0.0, long: true }
+    if fall > 0.0 { b.tip = sim.mix(b.tip, 0.65, fall) }
+    body = body.go(0.0, 0.0 - ID.along(b, 0.27).y, 0.0)
+    c.draw(M_TRACK_BODY, body, k.bent(b), true)
     let nod: f32 = if nosing { 0.62 + (t * 13.0).sin() * 0.05 } else if crouch > 0.0 { 0.0 - 0.1 } else { 0.04 }
-    c.draw(M_TRACK_HEAD, body.go(0.0, 0.09, 0.44).yaw(sweep * (1.0 - fall)).pitch(nod * (1.0 - fall)).size(1.22), k, true)
+    c.draw(M_TRACK_HEAD, body.along(b, 0.44).go(0.0, 0.09, 0.0).yaw((sweep * 0.7 - b.side * 0.3) * (1.0 - fall)).pitch((nod - b.tip * 0.8) * (1.0 - fall)).size(1.22), k, true)
     let up: f32 = if nosing { 0.75 } else if crouch > 0.0 { 0.15 } else { 0.35 }
-    c.draw(M_TRACK_TAIL, body.go(0.0, 0.03, -0.42).pitch(up * (1.0 - leap) * (1.0 - fall)).yaw((t * (if nosing { 7.0 } else { 3.0 })).sin() * 0.3 * (1.0 - fall)), k, true)
+    let lash = (t * (if nosing { 7.0 } else { 3.0 })).sin()
+    let tail = Spine { tip: -0.35 * (1.0 - leap) - (ph + 0.2).sin() * 0.45 * run, side: lash * -0.45 * (1.0 - fall) + fall * 0.5, twist: 0.0, long: true }
+    c.draw(M_TRACK_TAIL, body.along(b, -0.42).go(0.0, 0.03, 0.0).pitch((up + b.tip * 0.6) * (1.0 - leap) * (1.0 - fall)).yaw(lash * 0.18 * (1.0 - fall)), k.bent(tail), true)
     for j in 0..4u32 {
         let q: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
         let front = j < 2
         // A bounding run: the pairs move together, a little out of step.
         let phase = ph + (if front { 0.0 } else { 2.2 }) + (if j % 2 == 0 { 0.0 } else { 0.5 })
         let a = 0.0 - phase.sin() * 0.75 * run - leap * (if front { 1.2 } else { -1.1 }) - crouch * (if front { 0.5 } else { -0.5 })
-        c.draw(M_TRACK_LEG, body.go(q * 0.1, -0.03 + crouch * 0.08, if front { 0.27 } else { -0.28 }).pitch(a).roll(fall * q * 0.4), k, true)
+        let at: f32 = if front { 0.27 } else { -0.28 }
+        // Straight under it, however the back is bent.
+        c.draw(M_TRACK_LEG, body.along(b, at).go(q * 0.1, -0.03 + crouch * 0.08, 0.0).pitch(a - b.tip * at / BACK * 0.85 * (1.0 - fall)).roll(fall * q * 0.4), k, true)
     }
 }
 
