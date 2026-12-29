@@ -61,7 +61,7 @@ pub fn App.panels(mut a: App) {
     else if a.stalled() { a.toasts_up(a.top, 1) }
     // Under a story's buttons a phone has room for one.
     else if a.screen == .Story && a.ui.small { a.toasts_up(a.ui.h - a.ui.b - 34.0, 1) }
-    else if a.live() || a.screen == .Story { a.toasts_up(a.ui.h - a.ui.b - 26.0 - n * step, 3) }
+    else if a.live() || a.screen == .Story { a.toasts_by(a.ui.h - a.ui.b - 26.0 - n * step, 3, a.map_edge()) }
     else if a.ui.h - a.ui.b - a.foot > n * step + 8.0 { a.toasts_up(a.foot + 10.0, 3) }
     else { a.toasts_by(a.top + (if a.ui.small { 7.0 } else { 13.0 }), 1, a.shut - 4.0) }
 }
@@ -595,7 +595,7 @@ pub fn App.depart(mut a: App) {
     a.tape.cut()
     a.scene.snap = true
     a.toasts.clear()
-    a.toasts.push(Toast { text: "${HOURS[a.sim.hour.to_u64()]} ${if a.sim.world.map == 0 { "on" } else if a.sim.world.map == sim.REEF { "at" } else { "in" }} the ${sim.place_of(a.sim.world.map).name}", t: 0.0 })
+    a.toasts.push(Toast { text: "${HOURS[a.sim.hour.to_u64()]} ${sim.whereabouts(a.sim.world.map)}", t: 0.0 })
     let sky = a.sim.sky().to_u64()
     if sky != 0 { a.toasts.push(Toast { text: "${SKY_SAYS[sky]}.", t: 0.0 }) }
     a.pings.clear()
