@@ -86,18 +86,22 @@ pub fn inside(name: str) -> str {
     "t$rest"
 }
 
-pub fn App.toasts_up(mut a: App, y0: f32, most: u64) {
+pub fn App.toasts_up(mut a: App, y0: f32, most: u64) { a.toasts_by(y0, most, a.ui.w) }
+
+/// The same, ending left of `edge`, where a button begins.
+pub fn App.toasts_by(mut a: App, y0: f32, most: u64, edge: f32) {
     let y = y0
-    let cx = if a.stalled() && a.mid > 0.0 { a.mid } else { a.ui.w * 0.5 }
+    let mid = if a.stalled() && a.mid > 0.0 { a.mid } else { a.ui.w * 0.5 }
     let first = if a.toasts.len() > most { a.toasts.len() - most } else { 0u64 }
     for i in first..a.toasts.len() {
         let t = a.toasts[i].t
         let k = sim.smooth(0.0, 0.18, t) * (1.0 - sim.smooth(4.2, 5.0, t))
         let s = a.toasts[i].text.clone()
         let proof = proof_in(s)
-        if proof >= 0 { y += a.proof_up(proof.to_u32(), cx, y - (1.0 - k) * 10.0, k, t) + 6.0; continue }
+        if proof >= 0 { y += a.proof_up(proof.to_u32(), mid, y - (1.0 - k) * 10.0, k, t) + 6.0; continue }
         let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
         let w = a.ui.width(BODY, size, s) + 34.0
+        let cx = sim.minf(mid, edge - w * 0.5)
         a.ui.frame(rect(cx - w * 0.5, y - (1.0 - k) * 10.0, w, size + 14.0), INK, (if a.screen == .Play { 0.82 } else { 0.96 }) * k, 10.0, CREAM, 0.22 * k, 1.2)
         a.ui.text(BODY, size, cx, y - (1.0 - k) * 10.0 + size * 0.5 + 7.0, s, CREAM, k, .Mid)
         y += size + 20.0
@@ -622,6 +626,13 @@ priv fn App.timer(mut a: App) {
 }
 
 /// The way out you are standing in.
+/// The middle for something that reaches `half` to its right: the picture's own, or further left so that an open map does not lie on it.
+priv fn App.left_of_map(a: App, half: f32) -> f32 {
+    if a.screen != .Map { return a.ui.w * 0.5 }
+    let tall = a.ui.h - a.ui.b - a.ui.t - (if a.ui.small { 68.0 } else { 92.0 })
+    sim.minf(a.ui.w * 0.5, a.ui.w - a.ui.r - sim.minf(tall, a.ui.w * 0.43) - (if a.ui.small { 36.0 } else { 58.0 }) - half)
+}
+
 priv fn App.exit_state(mut a: App) {
     if a.sim.phase != .Raid { return }
     if a.ways_list() { return }
@@ -635,16 +646,22 @@ priv fn App.exit_state(mut a: App) {
     // Below the messages, however many there are, so that it stays where it is as they come and go.
     let (top, most) = a.messages()
     let y = sim.clampf(top + most.to_f32() * (if a.ui.small { 35.0 } else { 38.0 }) + 40.0, h * 0.27, h * 0.42)
-    if a.sim.exit == a.sim.barred { a.ui.label(HEAD, 19.0, w * 0.5, y, "Shut today. Find another way out", 0xffb09e, 1.0, .Mid) }
-    else if a.sim.exit_ready(a.sim.exit) {
-        let t = a.sim.exit_t / sim.exit_time(e.kind)
-        a.ui.label(HEAD, 24.0, w * 0.5, y - 26.0, "Leaving by ${inside(sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0)}", LEAF, 1.0, .Mid)
-        a.ui.bar(rect(w * 0.5 - 130.0, y, 260.0, 12.0), t, LEAF, 0.0)
-        let left = tenth(sim.exit_time(e.kind) - a.sim.exit_t)
-        // On a phone the dodo is just below.
-        if a.ui.small { a.ui.label(HEAD, 24.0, w * 0.5 + 142.0, y + 6.0, left, CREAM, 1.0, .Left) } else { a.ui.label(HEAD, 26.0, w * 0.5, y + 32.0, left, CREAM, 1.0, .Mid) }
-    } else if e.kind == 3 { a.ui.label(HEAD, 19.0, w * 0.5, y, if a.sim.warming() { "The flume is filling" } else { "Dry. The sawmill's engine fills it" }, 0xffb09e, 1.0, .Mid) }
-    else if e.kind == 1 { a.ui.label(HEAD, 19.0, w * 0.5, y, "${sim.place_of(a.sim.world.map).heavy}: ${tenth(a.sim.pocket_weight())} of ${sim.SLIM} kg", 0xffb09e, 1.0, .Mid) }
+    let say = if a.sim.exit == a.sim.barred { "Shut today. Find another way out" }
+        else if a.sim.exit_ready(a.sim.exit) { "" }
+        else if e.kind == 3 { if a.sim.warming() { "The flume is filling" } else { "Dry. The sawmill's engine fills it" } }
+        else if e.kind == 1 { "${sim.place_of(a.sim.world.map).heavy}: ${tenth(a.sim.pocket_weight())} of ${sim.SLIM} kg" }
+        else { "" }
+    if say.len() > 0 { a.ui.label(HEAD, 19.0, a.left_of_map(a.ui.width(HEAD, 19.0, say) * 0.5), y, say, 0xffb09e, 1.0, .Mid) }
+    if a.sim.exit == a.sim.barred || !a.sim.exit_ready(a.sim.exit) { return }
+    let t = a.sim.exit_t / sim.exit_time(e.kind)
+    let name = "Leaving by ${inside(sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0)}"
+    a.ui.label(HEAD, 24.0, a.left_of_map(a.ui.width(HEAD, 24.0, name) * 0.5), y - 26.0, name, LEAF, 1.0, .Mid)
+    let half: f32 = if a.ui.small && a.screen == .Map { 95.0 } else { 130.0 }
+    // On a phone the dodo is just below, so the seconds go beside the bar.
+    let mid = a.left_of_map(half + (if a.ui.small { 58.0 } else { 0.0 }))
+    a.ui.bar(rect(mid - half, y, half * 2.0, 12.0), t, LEAF, 0.0)
+    let left = tenth(sim.exit_time(e.kind) - a.sim.exit_t)
+    if a.ui.small { a.ui.label(HEAD, 24.0, mid + half + 12.0, y + 6.0, left, CREAM, 1.0, .Left) } else { a.ui.label(HEAD, 26.0, mid, y + 32.0, left, CREAM, 1.0, .Mid) }
 }
 
 /// The errands you are on, from a corner down, and then the small jobs that can be done here. Answers where the list ends.
