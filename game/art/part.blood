@@ -28,6 +28,7 @@ pub fn give(mesh: u32) -> Give {
     if mesh == 8 { Give { reach: 1.75, most: 0.86, stiff: 15.0, calm: 2.2 } } // cane
     else if mesh == M_GRASS || mesh == M_BLOOM { Give { reach: 0.85, most: 0.85, stiff: 34.0, calm: 3.6 } }
     else if mesh == F_TALL || mesh == F_DAISY || grows_wild(mesh) { Give { reach: 0.90, most: 0.85, stiff: 30.0, calm: 3.2 } }
+    else if mesh == F_BRAKE { Give { reach: 1.35, most: 0.95, stiff: 26.0, calm: 2.8 } }
     else if mesh == F_TURF || mesh == F_SPROUT { Give { reach: 0.70, most: 0.60, stiff: 40.0, calm: 4.0 } }
     else if mesh == M_REED { Give { reach: 1.00, most: 0.80, stiff: 28.0, calm: 3.0 } }
     else if mesh == 5 { Give { reach: 1.10, most: 0.60, stiff: 40.0, calm: 3.6 } } // fern
@@ -36,7 +37,7 @@ pub fn give(mesh: u32) -> Give {
 }
 
 /// The low growth throws no shadow of its own: it is in the painted turf already, and the shadow pass is not free.
-priv fn casts(mesh: u32) -> bool { !lies_flat(mesh) && !lies_loose(mesh) && !grows_wild(mesh) && mesh != M_GRASS && mesh != M_BLOOM && (mesh < M_FLORA || mesh == F_SPROUT || mesh >= F_FLAME) }
+priv fn casts(mesh: u32) -> bool { !lies_flat(mesh) && !lies_loose(mesh) && !grows_wild(mesh) && mesh != F_BRAKE && mesh != M_GRASS && mesh != M_BLOOM && (mesh < M_FLORA || mesh == F_SPROUT || mesh >= F_FLAME) }
 
 /// Which way a plant with its root at `x, z` is pushed, and how hard, 0 to 1. `seed` settles which side it falls when somebody walks straight at it.
 pub fn part_way(who: Vec<Wader>, x: f32, z: f32, reach: f32, seed: f32) -> (f32, f32) {
@@ -122,12 +123,14 @@ pub fn share(mesh: u32, detail: u32, growth: f32) -> f32 {
     // Washing, pots and whatever else stands along the walls: pictures only, so Saver goes without.
     if mesh >= H_WASH && mesh <= H_LAST { return if detail == 0 { 0.0 } else { 1.0 } }
     if mesh >= O_BOARD && mesh <= O_LAST || belongs_indoors(mesh) { return if detail == 0 { 0.0 } else { 1.0 } }
+    if mesh == F_BRAKE { return growth * if detail == 0 { 0.0 } else if detail == 1 { 0.6 } else { 1.0 } }
     if lies_loose(mesh) { return if detail == 0 { 0.0 } else if detail == 1 { 0.5 } else { 1.0 } }
     if mesh != M_GRASS && mesh != M_BLOOM && !grows_wild(mesh) && (mesh < M_FLORA || mesh >= F_FLAME) { return 1.0 }
     growth * if detail > 2 { 1.0 }
-    else if detail == 0 { if mesh == F_TURF || mesh == M_GRASS { 0.33 } else { 0.0 } }
-    else if detail == 1 { if mesh == F_TURF || mesh == M_GRASS || mesh == F_SPROUT { 0.5 } else { 0.0 } }
-    else if mesh == F_TALL || mesh == F_LITTER || mesh == F_STONES || mesh == F_DAISY || grows_wild(mesh) { 0.0 }
+    else if detail == 0 { if mesh == F_TURF || mesh == F_TALL || mesh == M_GRASS { 0.33 } else { 0.0 } }
+    else if detail == 1 { if mesh == F_TURF || mesh == F_TALL || mesh == M_GRASS || mesh == F_SPROUT { 0.5 } else { 0.0 } }
+    else if mesh == F_TALL { 0.75 }
+    else if mesh == F_LITTER || mesh == F_STONES || mesh == F_DAISY || grows_wild(mesh) { 0.0 }
     else { 1.0 }
 }
 
@@ -137,13 +140,22 @@ pub fn Scene.plant(mut c: Scene, bins: Vec<Vec<Still>>) {
     c.plots.clear()
     let n: u64 = 24
     let heads = Vec.filled<u32>(n * n, 0)
-    for b in bins {
-        if b.len() == 0 { continue }
+    // Nearest the camera first, always: what a leaf in front has covered then costs nothing to paint. The camera never turns, so once is enough.
+    let (st, ct) = (TURN.sin(), TURN.cos())
+    let acres: Vec<(f32, f32)> = []
+    for i in 0..n * n { acres.push(((i % n).to_f32() * ACRE, (i / n).to_f32() * ACRE)) }
+    let order = nearest_first(acres, 160.0, st, ct)
+    for raw in bins {
+        if raw.len() == 0 { continue }
+        let feet: Vec<(f32, f32)> = []
+        for q in raw { feet.push((q.x, q.z)) }
+        let b: Vec<Still> = []
+        for i in nearest_first(feet, 0.0, st, ct) { b.push(raw[i]) }
         // Count, then lay them out: no sorting, however many there are.
         for i in 0..n * n { heads[i] = 0 }
         for q in b { heads[acre(q.x, q.z, n)] += 1 }
         let at = c.stills.len().to_u32()
-        for i in 0..n * n {
+        for i in order {
             let m = heads[i]
             if m > 0 { c.plots.push(Plot { first: at, count: m, x: ((i % n).to_f32() + 0.5) * ACRE - 108.0, z: ((i / n).to_f32() + 0.5) * ACRE - 108.0, reach: b[0].reach }) }
             heads[i] = at
@@ -154,6 +166,19 @@ pub fn Scene.plant(mut c: Scene, bins: Vec<Vec<Still>>) {
     }
     c.leans = Vec.filled<Lean>(c.stills.len(), UPRIGHT)
 }
+
+/// The numbers of these places, the one nearest the camera first, to half a metre. `mid` is what lies in the middle of the picture along the view.
+priv fn nearest_first(all: Vec<(f32, f32)>, mid: f32, st: f32, ct: f32) -> Vec<u64> {
+    let steps: u64 = 640
+    let heads = Vec.filled<u32>(steps + 1, 0)
+    for q in all { heads[shelf_of(q, mid, st, ct) + 1] += 1 }
+    for i in 0..steps { heads[i + 1] += heads[i] }
+    let out = Vec.filled<u64>(all.len(), 0)
+    for i in 0..all.len() { let s = shelf_of(all[i], mid, st, ct); out[heads[s].to_u64()] = i; heads[s] += 1 }
+    move out
+}
+
+priv fn shelf_of(q: (f32, f32), mid: f32, st: f32, ct: f32) -> u64 { sim.clampf((160.0 + mid - q.0 * st - q.1 * ct) * 2.0, 0.0, 639.0).to_u64() }
 
 /// A number from 0 to 1 that belongs to a place.
 priv fn lot(x: f32, z: f32) -> f32 { let k = x * 12.9898 + z * 78.233; k - k.floor() }
@@ -191,8 +216,8 @@ pub fn Scene.standing(mut c: Scene, dt: f32) {
                 }
             }
             if hangs(q.mesh) { q.look.fade = c.roofs[q.look.seed.to_u64()] }
-            // It thins out evenly, and always loses the same plants.
-            if seen && (some >= 1.0 || lot(q.x, q.z) < some) { c.draw(q.mesh, q.m, q.look, casts(q.mesh)) }
+            // It thins out evenly, and always loses the same plants. Half the cane is shade enough for all of it.
+            if seen && (some >= 1.0 || lot(q.x, q.z) < some) { c.draw(q.mesh, q.m, q.look, casts(q.mesh) && (mesh != prop_id(.Cane) || lot(q.z, q.x) < 0.55)) }
         }
     }
 }
