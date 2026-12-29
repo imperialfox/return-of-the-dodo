@@ -516,3 +516,37 @@ test "the Company's houses have stone floors, and a road is mud only while it is
     for i in 0..220u32 { s.t = i.to_f32(); let g = s.underfoot(road.0, road.1); assert g == 1 || g == MUD; if g == MUD { wet += 1 } }
     assert wet > 40 && wet < 200
 }
+
+test "a clerk drawn off by a noise goes back, looks round near its post for ten seconds, and calms down" {
+    for seed in 1..5u64 {
+        let .Some(s) = Sim.trial("sneak-pebble", seed * 7919, 1) else { assert false; return }
+        // Out of the way, so that there is nothing to find.
+        s.me.x = 40.0
+        s.me.z = 40.0
+        let (hx, hz) = (s.mobs[0].hx, s.mobs[0].hz)
+        s.noise(4.0, 1.0, CLATTER, false)
+        let (stood, edge, far) = (0.0f32, 0.0f32, 0.0f32)
+        for _k in 0..2700u32 {
+            s.tick(idle_intent())
+            if s.mobs[0].mood == .Investigate && !s.mobs[0].going { stood += 1.0 / 60.0 }
+            if s.mobs[0].on_edge() { edge += 1.0 / 60.0; far = maxf(far, dist(s.mobs[0].x, s.mobs[0].z, hx, hz)) }
+        }
+        assert (stood - STAY).abs() < 0.2 && (edge - EDGE).abs() < 0.2
+        assert far > 3.0 && far < 12.0
+        assert s.mobs[0].mood == .Idle && s.mobs[0].edgy is .None && dist(s.mobs[0].x, s.mobs[0].z, hx, hz) < 2.0
+    }
+}
+
+test "a clerk whose eye is caught on the way back is still wary at its post, not where it stopped" {
+    let .Some(s) = Sim.trial("sneak-pebble", 7919, 1) else { assert false; return }
+    s.me.x = 40.0
+    s.me.z = 40.0
+    s.noise(4.0, 1.0, CLATTER, false)
+    let k = 0u32
+    while k < 1800 && !(s.mobs[0].mood == .Idle && s.mobs[0].edgy is .Some(_)) { s.tick(idle_intent()); k += 1 }
+    for _k in 0..20u32 { s.tick(idle_intent()) }
+    s.mobs[0].going = false
+    k = 0
+    while k < 1800 && !s.mobs[0].on_edge() { s.tick(idle_intent()); k += 1 }
+    assert s.mobs[0].on_edge() && dist(s.mobs[0].x, s.mobs[0].z, s.mobs[0].hx, s.mobs[0].hz) < 1.6
+}
