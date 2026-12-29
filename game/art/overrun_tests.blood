@@ -21,8 +21,15 @@ test "nothing the day shift left stands in the way, or on something to be found"
             for d in w.doors { assert sim.dist(at.x, at.z, d.x, d.z) > 0.85 }
             for t in w.stations { assert sim.dist(at.x, at.z, t.x, t.z) > 0.8 }
         }
-        if q.mesh == O_SCRAPES || q.mesh == O_SUGAR || q.mesh == O_LITTER || q.mesh == O_SYRUP || q.mesh == O_CANE || q.mesh == O_DROPPED { continue }
+        // The busiest of it stays off whatever has to be found on a floor.
+        if q.mesh == O_PAPERS || q.mesh == O_SMASHED || q.mesh == O_SHARDS {
+            for t in sim.PART_SPOTS { assert sim.dist(q.x, q.z, t.0, t.1) > 1.7 }
+            for t in sim.GEAR_SPOTS { assert sim.dist(q.x, q.z, t.0, t.1) > 1.7 }
+            for t in sim.DRESSINGS { assert sim.dist(q.x, q.z, t.1, t.2) > 1.7 }
+        }
+        if q.mesh == O_SCRAPES || q.mesh == O_STAMPEDE || q.mesh == O_SUGAR || q.mesh == O_LITTER || q.mesh == O_SYRUP || q.mesh == O_CANE || q.mesh == O_DROPPED { continue }
         for t in sim.PART_SPOTS { assert sim.dist(q.x, q.z, t.0, t.1) > 1.0 }
+        for t in sim.GEAR_SPOTS { assert sim.dist(q.x, q.z, t.0, t.1) > 1.0 }
     }
 }
 
