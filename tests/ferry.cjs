@@ -44,7 +44,7 @@ const data = (n) => fs.readFileSync(path.join(__dirname, 'data', n), 'utf8').tri
   check(/From your Mac, just now/.test(card2) && /On a trip/.test(card2) && /On this iPhone now/.test(card2) && /At home in the Nest/.test(card2), 'both games are described', card2);
   check(has(await text(c), 'cash') === has(mine, 'cash') && !/"raid":\[\{/.test(await text(c)), 'and nothing has been replaced');
   await c.hit(3822); await c.step(3); check((await state(c))[0] === S.Title && !/"raid":\[\{/.test(await text(c)), 'it can be left', await state(c));
-  await c.page.close(); c = await visit(PHONE, b.ctx); await c.step(4);
+  await c.page.waitForTimeout(150); await c.page.close(); c = await visit(PHONE, b.ctx); await c.step(4);
   check((await state(c))[0] === S.Title, 'and is not offered twice', await state(c));
 
   // By hand: a wrong code, no connection, and the right one, typed carelessly.
