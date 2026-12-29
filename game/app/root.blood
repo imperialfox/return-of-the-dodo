@@ -168,6 +168,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if !whole.contains("\"pace\":") { whole = ending(whole, ",\"ring\":0,\"words\":0,\"press_run\":0,\"press_aim\":0,\"pace\":0}") }
         // And those from before the player could grade the picture.
         if !whole.contains("\"nodes\":") { whole = ending(whole, ",\"grade\":1,\"nodes\":${std.json.encode(art.first_grade())},\"grain\":0}") }
+        // And those from before fast things were smeared.
+        if !whole.contains("\"blur\":") { whole = ending(whole, ",\"blur\":0}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
         got.mend()
         a.set = got
@@ -371,13 +373,14 @@ pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
         14 => pour(a.scene.rain, mut out),
         15 => pour(a.scene.marks, mut out),
         16 => pour(a.look.out, mut out),
+        17 => pour(a.scene.trails.out, mut out),
         _ => 0u32,
     }
     std.hot.box_put<App>(h, move a)
     n
 }
 
-/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer, the place on the map panel and 16 for each step in the map's style, the recording: 0 none, 1 going on, 2 the next still is due, 3 it starts afresh and needs a still, 4 one is being watched; how bad the connection should pretend to be; how often the recording being watched had to be put right; how hard each motor of a controller turns and for how many milliseconds, see `Rumble`; whether to draw outlines only; the most pictures a second, or 0), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number, then the next tick wanted from each dodo), 5 what was recorded since last asked.
+/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer, the place on the map panel and 16 for each step in the map's style, the recording: 0 none, 1 going on, 2 the next still is due, 3 it starts afresh and needs a still, 4 one is being watched; how bad the connection should pretend to be; how often the recording being watched had to be put right; how hard each motor of a controller turns and for how many milliseconds, see `Rumble`; whether to draw outlines only; the most pictures a second, or 0), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number, then the next tick wanted from each dodo), 5 what was recorded since last asked, 6 draw runs of what is smeared.
 @export("dodo_words")
 pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -395,7 +398,7 @@ pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     }
     let tape: Vec<u32> = []
     if what == 5 { std.mem.swap(mut tape, mut a.tape.words) }
-    let all = match what { 5 => pour_words(tape, mut out), 0 => pour_words(a.scene.runs, mut out), 1 => pour_words(a.mesh.i, mut out), _ => pour_words(state, mut out) }
+    let all = match what { 5 => pour_words(tape, mut out), 0 => pour_words(a.scene.runs, mut out), 1 => pour_words(a.mesh.i, mut out), 6 => pour_words(a.scene.trails.runs, mut out), _ => pour_words(state, mut out) }
     std.hot.box_put<App>(h, move a)
     all
 }
