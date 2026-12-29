@@ -256,6 +256,8 @@ pub struct App {
     pub ropes: Ropes
     /// Controls named when they are needed, and why the dodo died: see advice.blood.
     pub advice: Advice
+    /// Has the end of this trip been dealt with? Its last page can be left, to watch the others, and come back to.
+    pub summed: bool
     pub wiki: Wiki
     pub cli: Cli
     pub spy: Spy
@@ -301,7 +303,7 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], mirror: new_mirror(), atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, shut: 0.0, mid: 0.0, pings: [], heard: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
-        log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), wheel: no_wheel(), pal: no_pal(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), advice: no_advice(), wiki: Wiki.new(),
+        log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), wheel: no_wheel(), pal: no_pal(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), advice: no_advice(), summed: false, wiki: Wiki.new(),
         cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), photo: new_photo(), look: new_look(), show: [], chat: new_chat(),
     }
 }
@@ -453,7 +455,19 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
         if !a.away() { if a.sim.open >= 0 { a.tell(sim.simply(.Close)) }; a.open(.Pause) }
     }
     if hidden && a.milling() && a.sim.phase == .Raid && !a.away() { a.open(.Pause) }
-    if !a.watching() && (a.sim.phase == .Won || a.sim.phase == .Lost) { if a.screen != .Over && !a.away() && a.chat.eye < 0 { if a.milling() { if a.trying() { a.record_shift = false } else { a.log_shift() } }; a.fell(); a.open(.Over); a.over_t = 0.0 } }
+    if !a.watching() {
+        let ended = a.sim.phase == .Won || a.sim.phase == .Lost
+        if !ended { a.summed = false }
+        if ended && a.screen != .Over && !a.away() && a.chat.eye < 0 {
+            // Back from watching the others: the page as it was, and nothing about the end is counted a second time.
+            let again = a.summed
+            if !again && a.milling() { if a.trying() { a.record_shift = false } else { a.log_shift() } }
+            if !again { a.fell() }
+            a.summed = true
+            a.open(.Over)
+            a.over_t = if again { 9.0 } else { 0.0 }
+        }
+    }
 
     a.keep_company(dt)
     a.hush_up(dt)
@@ -565,6 +579,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.sim.hour = hour
     a.bumped()
     a.pranks_heard()
+    a.alight()
     a.clear_glass()
     a.lay_colour(dt)
 
