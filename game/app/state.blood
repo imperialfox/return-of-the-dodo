@@ -58,7 +58,7 @@ pub struct Settings {
     pub bar: Vec<u32>
     /// Controller: does the steady button turn to the nearest animal in view? See `Stick.hold`.
     pub seek: bool
-    /// How hard the controller shakes; 0 is not at all.
+    /// How hard the controller shakes, one of `NOTCHES`; 0 is not at all.
     pub rumble: f32
     /// The command line: what was typed there, newest last, and what it was told to keep, such as kits. See commands.blood.
     pub said: Vec<str>
@@ -76,22 +76,8 @@ pub const PICTURES: [u32; 7] = [0, 3, 2, 4, 1, 5, 6]
 
 pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO, shade: 0.5, scenery: 1.0 } }
 
-/// How each gun kicks in the hand, in the order of `sim.GUNS`: milliseconds, then the heavy motor, the light one and the right trigger, from 0 to 1.
-/// Motors take about 40 ms to get going, so anything shorter is hardly felt.
-priv const JOLTS: [(f32, f32, f32, f32); 6] = [(75.0, 0.40, 0.65, 0.55), (60.0, 0.30, 0.50, 0.40), (170.0, 1.0, 0.75, 1.0), (80.0, 0.60, 0.55, 0.60), (210.0, 1.0, 0.85, 1.0), (150.0, 0.90, 0.75, 0.90)]
-
-/// The tap of a round or a magazine going home, felt on the light motor alone.
-pub fn tap_of(rumble: f32) -> u32 { if rumble <= 0.0 { 0 } else { 28 | ((sim.sat(rumble) * 0.34 * 255.0).to_u32() << 16) } }
-
-/// One shot, from the event's own number: whole for the gun, and a half more with a corn cob on the end, which softens it.
-pub fn kick_of(shot: f32, rumble: f32) -> u32 {
-    let k = sim.sat(rumble) * 1.25 * (if shot - shot.floor() > 0.25 { 0.7 } else { 1.0 })
-    if k <= 0.0 { return 0 }
-    let q = JOLTS[(shot.to_u64() + 5) % 6]
-    let part = q.0.to_u32()
-    for (v, by) in [(q.1, 8u32), (q.2, 16), (q.3, 24)] { part |= (sim.sat(v * k) * 255.0).to_u32() << by }
-    part
-}
+/// How hard a phone knocks for each gun, in the order of `sim.GUNS`.
+priv const KNOCKS: [f32; 6] = [0.40, 0.30, 1.0, 0.60, 1.0, 0.90]
 
 pub struct Toast { pub text: str, pub t: f32 }
 
@@ -170,8 +156,8 @@ pub struct App {
     /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking, 512 keep a report, 131072 keep a picture, 32768 stay with the others in the Nest, 1024 list what is on the shelf, 2048 do what was asked there (`App.errand`).
     pub asks: u32
     pub buzz: u32
-    /// What a shot feels like in a controller: four bytes for how long in milliseconds, the heavy motor, the light one and the trigger. See `kick_of`.
-    pub kick: u32
+    /// What a controller feels like, see rumble.blood. `buzz` is for a phone.
+    pub rumble: Rumble
     /// How far along each dodo's reload was when it was last listened to: see hands.blood.
     pub hands: Vec<f32>
     pub save_t: f32
@@ -251,7 +237,7 @@ pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false,
-        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, kick: 0, hands: [], save_t: 0.0, zoom_t: 0.0,
+        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
@@ -371,7 +357,6 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.sounds.clear()
     a.asks = 0
     a.buzz = 0
-    a.kick = 0
     a.ui.begin(f[0], f[1], f[2], f[3], f[4], f[5], 0.8 + a.set.size * 0.4, dt)
     a.ui.eyes = a.set.eyes
     a.ui.big = a.set.print == 1
@@ -509,6 +494,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     for k in a.ui.clicks { a.cue(100.0 + k.to_f32(), 0.5, 0.0, 0.0, 0.0) }
     a.ui.clicks.clear()
     a.breathe(dt)
+    a.shake(dt)
 
     // Progress is written the moment it matters, and every few seconds in a raid.
     a.save_t += dt
@@ -615,12 +601,13 @@ pub fn App.hear(mut a: App) {
             for j in 0..a.hurts.len() { if !joined && !luck && !a.hurts[j].luck && a.hurts[j].t < 0.06 && sim.dist(a.hurts[j].x, a.hurts[j].z, e.x, e.z) < 1.0 { a.hurts[j].n += e.a; joined = true } }
             if !joined && (a.set.tally == 1 || luck || a.seeing(SEE_HARM)) && a.hurts.len() < 24 { a.hurts.push(Tick { x: e.x, z: e.z, n: e.a, t: 0.0, crit: e.kind == .Crit, luck }) }
         }
+        a.felt(e, d, walled, mine)
         match e.kind {
             .HitMob => if mine { a.hit_t = 0.2; a.hit_kind = 0 }
             .Crit => if mine { a.hit_t = 0.28; a.hit_kind = 1 }
             .Kill => if mine { a.hit_t = 0.4; a.hit_kind = 2; a.buzz = 30; a.count(false) }
             .Hurt => if mine { a.buzz = 40; a.danger = 1.0 }
-            .Shot => { a.danger = 1.0; if mine && e.a < 10.0 { a.gun_t = 0.0; a.count(true); a.kick = kick_of(e.a, a.set.rumble); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * JOLTS[(e.a.to_u64() + 5) % 6].1).to_u32() } }
+            .Shot => { a.danger = 1.0; if mine && e.a < 10.0 { a.gun_t = 0.0; a.count(true); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * KNOCKS[e.a.to_u64() % 6]).to_u32() } }
             .Alert => { a.danger = 1.0 }
             .Blast => { a.danger = 1.0; if d < 14.0 { a.buzz = 90 } }
             .Death => if mine { a.buzz = 200 }

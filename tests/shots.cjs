@@ -46,19 +46,22 @@ const longest = (a) => Math.max(0, ...a.flatMap((f) => f.fl.map((q) => q.long)))
   const cases = await g.page.evaluate((CASE) => { const q = dodo.g.words('runs', 0, 2048), got = []; for (let i = 0; i + 3 < q.n; i += 4) if (q.data[i] === CASE) got.push(q.data[i + 2]); return got; }, 220);
   check(cases.length === 1 && cases[0] >= 6, 'spent cases lie where they fell, in one draw', cases);
 
-  // A controller feels each gun, harder for a heavier one, in the trigger too where there is a motor there, and not at all when turned off.
+  // A controller feels each gun as a strike and a tail, more of it for a heavier one, in the trigger too where there is a motor there, and not at all when turned off.
   const feel = async (gun, effects, rumble = 0.8) => {
     await arm(g, h, gun, 0); await g.page.evaluate((r) => { const s = JSON.parse(dodo.take(1)); s.rumble = r; dodo.give(1, JSON.stringify(s)); }, rumble);
     return g.page.evaluate((effects) => {
-      const felt = [], act = { playEffect: (type, o) => { felt.push({ type, ...o }); return Promise.resolve('complete'); } }; if (effects) act.effects = effects;
+      const felt = []; let at = 0; const act = { playEffect: (type, o) => { felt.push({ type, at, ...o }); return Promise.resolve('complete'); }, reset: () => { felt.push({ type: 'stop', at }); return Promise.resolve('complete'); } }; if (effects) act.effects = effects;
       const hold = (v) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 1, 0], vibrationActuator: act, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 7 && v > 0, value: i === 7 ? v : 0 })) }]; };
-      hold(0); for (let i = 0; i < 30; i++) dodo.frame(1 / 60, false); felt.length = 0; hold(1); for (let i = 0; i < 6; i++) dodo.frame(1 / 60, false); hold(0); for (let i = 0; i < 20; i++) dodo.frame(1 / 60, false); return felt;
+      const run = (n) => { for (let i = 0; i < n; i++) { at++; dodo.frame(1 / 60, false); } };
+      hold(0); run(30); felt.length = 0; at = 0; hold(1); run(3); hold(0); run(50); return felt;
     }, effects);
   };
-  const [light] = await feel(GUNS.smg), [heavy] = await feel(GUNS.rifle), [trig] = await feel(GUNS.rifle, ['dual-rumble', 'trigger-rumble']), none = await feel(GUNS.rifle, null, 0);
-  check(light && heavy && heavy.type === 'dual-rumble' && heavy.duration > light.duration * 2 && heavy.strongMagnitude > light.strongMagnitude * 2 && light.duration >= 50, 'a heavy gun shakes the controller harder and longer', [light, heavy]);
-  check(trig && trig.type === 'trigger-rumble' && trig.rightTrigger > 0.9 && trig.leftTrigger === 0, 'the trigger kicks where it can', trig);
-  check(none.length === 0, 'and nothing shakes with the rumble at nought', none);
+  const strike = (a) => Math.max(...a.map((q) => q.strongMagnitude || 0)), over = (a) => a.find((q) => q.type === 'stop')?.at;
+  const both = ['dual-rumble', 'trigger-rumble'], light = await feel(GUNS.pistol), heavy = await feel(GUNS.rifle), trig = await feel(GUNS.rifle, both), low = await feel(GUNS.rifle, null, 0.4), high = await feel(GUNS.rifle, null, 1), none = await feel(GUNS.rifle, null, 0);
+  check(heavy[0]?.type === 'dual-rumble' && strike(heavy) > strike(light) * 1.5 && over(heavy) > over(light) * 1.8, 'a heavy gun shakes the controller harder and longer', [light, heavy]);
+  check(heavy.filter((q) => q.type === 'stop').length === 1 && heavy.at(-1).type === 'stop' && heavy.length > 3 && heavy.at(-2).strongMagnitude < heavy[0].strongMagnitude * 0.5, 'a strike dies away and then stops', heavy);
+  check(trig[0]?.type === 'trigger-rumble' && trig[0].rightTrigger > 0.7 && trig[0].leftTrigger === 0, 'the trigger kicks where it can', trig);
+  check(strike(low) > 0.2 && strike(low) < strike(heavy) && strike(heavy) < strike(high) && none.length === 0, 'Low, Medium and High each shake harder, and Off not at all', [strike(low), strike(heavy), strike(high), none]);
 
   // A round that meets a wall leaves a hole there, and it is still there a minute later.
   const holes = () => g.page.evaluate(() => { const v = dodo.g.floats('look', 15, 4096), d = v.data, q = []; for (let i = 0; i + 13 < v.n; i += 14) if (d[i + 7] === 2) q.push({ x: d[i], z: d[i + 2], nx: d[i + 4], nz: d[i + 6] }); return q; });
