@@ -61,7 +61,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Work left at the bench during a trip | `blood test game/sim`, `node tests/jobs.cjs mouse`, `touch`, `pad` |
 | Small jobs, which never run out | `blood test game/sim`, `node tests/chores.cjs mouse`, `touch`, `pad` |
 | Being shown round, controls named when needed, advice after a death | `blood test game/sim`, `blood test game/app/advice_tests.blood`, `node tests/ropes.cjs mouse`, `touch`, `pad` |
-| What changes on the island between trips, and the closed road | `blood test game/sim/shift_tests.blood`, `node tests/marks.cjs mouse`, `node tests/trial.cjs mouse` |
+| What changes on the island between trips: patrols, crates, the closed road, cut cane, and what there is to come across (`shift.blood`, `sights.blood`) | `blood test game/sim/shift_tests.blood`, `node tests/marks.cjs mouse`, `node tests/trial.cjs mouse` |
 | Lost property, the trip that risks nothing | `blood test game/sim`, `node tests/loan.cjs mouse`, `touch`, `pad` |
 | What a thing is for, Fill guns, cases for the stash | `blood test game/sim`, `node tests/about.cjs mouse`, `touch`, `pad` |
 | The three health bars and the switch between them | `node tests/vitals.cjs mouse`, `touch`, `pad` |
