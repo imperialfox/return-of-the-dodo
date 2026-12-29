@@ -28,6 +28,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lobby:
   await press(one, 908); await pass(12); await press(two, 908); await pass(24);
   await one.shot(`${out}/lobby_one.jpg`); await two.shot(`${out}/lobby_two.jpg`);
   check(await press(two, 1200).then(() => false, () => true), 'only the one in charge can set out');
+  await pass(12); // the pictures can take a slow machine several seconds, and 15 without a word counts as asleep
   await nap(7000); // people talk before they go: longer than the silence that counts as gone
   await press(one, 1200); await pass(45);
   const a = await read(one), b = await read(two);
