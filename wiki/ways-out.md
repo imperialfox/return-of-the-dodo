@@ -11,9 +11,9 @@ Within 30 metres of a way out an arrow points to it and says how far it is. Gree
 From your fourth trip on, the way out nearest to where you came up is shut, so you always have to cross some of the island. A line at the start says which, it is red on the map and in the list, and a barrier stands in it. On Gentle all of them are always open.
 
 ## A closed road
-<!-- also: roadblock road block blocked bridge trees fallen sandbags detour barricade way round causeway ford -->
+<!-- also: roadblock road block blocked bridge trees logs fallen sandbags detour barricade way round causeway ford -->
 
-From your fourth trip on, one road, bridge or ford is closed each time, so the way you always take may not be the way today. A line at the start names it and the map shows a red bar across it. Fallen trees are only in the way. Sandbags are the Company's, and somebody is minding them. There is always another way round, and every way out can still be walked to.
+From your fourth trip on, one road, bridge or ford is closed each time, so the way you always take may not be the way today. A line at the start names it and the map shows a red bar across it. Logs are only in the way. Sandbags are the Company's, and somebody is minding them. There is always another way round, and every way out can still be walked to.
 
 ## The pirogue
 <!-- also: boat bell jetty ship sea ferry canoe rang ring guards came -->

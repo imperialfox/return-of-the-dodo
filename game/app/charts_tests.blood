@@ -40,3 +40,18 @@ test "the scan counts the named places of this trip, and nothing seen from the h
     s.phase = .Base
     assert scanned(s, s.world) == 0
 }
+
+test "the word beside a closed road covers no name" {
+    let c = Chart { m: rect(0.0, 0.0, 480.0, 480.0), turn: art.TURN }
+    for b in sim.blocks() {
+        let m = b.middle()
+        let (x, y) = c.at(m.x, m.z)
+        for flat in [true, false] {
+            let up = shut_word(b.map, c, x, y, 1.0, flat)
+            for t in titles(b.map) {
+                let (tx, ty) = ((t.x / SHOWN + 0.5) * 480.0, ((if flat { t.flat } else { t.tall }) / SHOWN + 0.5) * 480.0)
+                assert (tx - x).abs() >= 24.0 + t.name.len().to_f32() * 3.8 || (ty - y - up).abs() >= 14.0
+            }
+        }
+    }
+}

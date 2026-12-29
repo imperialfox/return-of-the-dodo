@@ -81,7 +81,7 @@ priv const LEFT_ABOUT: [(u32, f32, f32, f32, f32, f32, f32); 40] = [
 pub struct Block {
     pub map: u32
     pub ax: f32, pub az: f32, pub bx: f32, pub bz: f32
-    /// The Company did it, with sandbags and a barrier, and somebody stands guard. Otherwise it is trees.
+    /// The Company did it, with sandbags and a barrier, and somebody stands guard. Otherwise it is logs.
     pub picket: bool
     /// Said as the trip begins.
     pub says: str
@@ -89,14 +89,14 @@ pub struct Block {
 
 pub fn blocks() -> [Block; 10] {
     [
-        Block { map: 0, ax: -5.6, az: 28.6, bx: 5.6, bz: 28.6, picket: false, says: "Trees are down across the village road today." },
-        Block { map: 0, ax: 18.2, az: 34.4, bx: 18.2, bz: 40.8, picket: false, says: "Trees are down across the south road today." },
+        Block { map: 0, ax: -5.6, az: 28.6, bx: 5.6, bz: 28.6, picket: false, says: "Logs are blocking the village road today." },
+        Block { map: 0, ax: 18.2, az: 34.4, bx: 18.2, bz: 40.8, picket: false, says: "Logs are blocking the south road today." },
         Block { map: 0, ax: 18.6, az: -15.0, bx: 31.0, bz: -15.0, picket: true, says: "The Company has closed the mill road today." },
         Block { map: 0, ax: -8.0, az: -20.0, bx: 5.6, bz: -20.0, picket: true, says: "The Company has closed the north road today." },
         Block { map: 0, ax: -33.0, az: -17.0, bx: -33.0, bz: -4.4, picket: true, says: "The Company has closed the jetty road today." },
         Block { map: HIGH, ax: -1.2, az: 2.4, bx: -1.2, bz: 5.6, picket: false, says: "The main bridge is blocked today." },
         Block { map: HIGH, ax: -0.8, az: -18.6, bx: -0.8, bz: -15.4, picket: false, says: "The north bridge is blocked today." },
-        Block { map: HIGH, ax: -12.0, az: 33.0, bx: -12.0, bz: 42.4, picket: false, says: "Trees have come down in the ford today." },
+        Block { map: HIGH, ax: -12.0, az: 33.0, bx: -12.0, bz: 42.4, picket: false, says: "Logs have jammed the ford today." },
         Block { map: REEF, ax: -9.0, az: 20.0, bx: -6.0, bz: 20.0, picket: false, says: "The causeway is blocked today. The sandbars are not." },
         Block { map: REEF, ax: 23.6, az: 31.0, bx: 39.4, bz: 31.0, picket: false, says: "Wreckage has closed the sandbars today. The causeway is clear." },
     ]
@@ -152,7 +152,7 @@ pub fn World.rearrange(mut w: World, seed: u64, at: P2) {
     if here.len() == 0 { return }
     let k = here[r.pick(here.len())]
     w.close_road(k)
-    // Whoever had their post where the trees came down stands beside them.
+    // Whoever had their post where the logs lie stands beside them.
     for i in 0..w.posts.len() { if w.blocked(w.posts[i].x, w.posts[i].z, 0.4) && dist(w.posts[i].x, w.posts[i].z, all[k].middle().x, all[k].middle().z) < 6.0 { w.posts[i].x = all[k].stand().x; w.posts[i].z = all[k].stand().z } }
     if all[k].picket { w.post_picket(all[k], at, free) }
 }
@@ -198,7 +198,12 @@ fn World.close_road(mut w: World, k: u64) {
         let t = if n < 2.0 { len * 0.5 } else { half + (len - half * 2.0) * i.to_f32() / (n - 1.0) }
         let (x, z) = if along_x { (b.ax + t, b.az) } else { (b.ax, b.az + t) }
         let turn: u32 = if along_x { 0 } else { 1 }
-        if b.picket { w.square(.Sandbag, x, z, turn, 1.2, 0.4, 0.9) } else { w.square(.Logs, x, z, turn, 1.9, 0.9, 1.3) }
+        if b.picket { w.square(.Sandbag, x, z, turn, 1.2, 0.4, 0.9) } else {
+            w.square(.Logs, x, z, turn, 1.9, 0.9, 1.3)
+            // Nobody stacked them, so none lies quite straight. What stops a dodo stays square.
+            let last = w.props.len() - 1
+            w.props[last].yaw += (i % 3).to_f32() * 0.16 - 0.14
+        }
     }
     w.list_solids()
     let t: f32 = 0.0

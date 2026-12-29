@@ -153,6 +153,20 @@ pub fn App.chart_names(mut a: App, c: Chart, w: sim.World) {
 /// Is this way out, on a map of `w`, the one that is shut on this trip?
 pub fn App.no_way(a: App, w: sim.World, i: u64) -> bool { a.sim.phase != .Base && w.map == a.sim.world.map && i.to_i32() == a.sim.barred }
 
+/// How far below the middle of the bar the word goes, or above it if less than nothing: clear of the names if it can be.
+fn shut_word(map: u32, c: Chart, x: f32, y: f32, k: f32, flat: bool) -> f32 {
+    let list = titles(map)
+    for d in [-15.0f32, 17.0, -27.0, 29.0] {
+        let free = true
+        for t in list {
+            let (tx, ty) = (c.m.x + (t.x / SHOWN + 0.5) * c.m.w, c.m.y + ((if flat { t.flat } else { t.tall }) / SHOWN + 0.5) * c.m.w)
+            if (tx - x).abs() < (24.0 + t.name.len().to_f32() * 3.8) * k && (ty - y - d * k).abs() < 14.0 * k { free = false }
+        }
+        if free { return d * k }
+    }
+    -15.0 * k
+}
+
 /// The road that is closed on this trip: a red bar across it, and the word beside it. In the dodo's own pencil on the Company's map.
 pub fn App.chart_closed(mut a: App, c: Chart, w: sim.World) {
     if a.sim.phase == .Base || w.map != a.sim.world.map || a.sim.world.closed < 0 { return }
@@ -168,7 +182,9 @@ pub fn App.chart_closed(mut a: App, c: Chart, w: sim.World) {
     for (size, hex) in [(8.0f32, if pencil { PAPER } else { INK }), (4.5, if pencil { RED_PENCIL } else { RED })] {
         for i in 0..25u32 { let t = (i.to_f32() / 12.0 - 1.0) * grow; a.ui.fill(rect(x + dx * t - size * k * 0.5, y + dy * t - size * k * 0.5, size * k, size * k), hex, 1.0, size * k * 0.5) }
     }
-    if pencil { a.ui.penned(23.0 * k, x, y - 17.0 * k, "closed!") } else { a.ui.edged(HEAD, 13.0 * k, x, y - 15.0 * k, "Closed", 0xffb3a6, INK, 1.4, .Mid) }
+    // Above the bar, unless a name is written there.
+    let up = shut_word(w.map, c, x, y, k, pencil)
+    if pencil { a.ui.penned(23.0 * k, x, y + up, "closed!") } else { a.ui.edged(HEAD, 13.0 * k, x, y + up, "Closed", 0xffb3a6, INK, 1.4, .Mid) }
 }
 
 /// The ways out. The scanner stands a light on each, the painter a pin, and the dodo's own pencil has already been round them.
