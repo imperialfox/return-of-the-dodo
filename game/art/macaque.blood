@@ -1,0 +1,552 @@
+/// The macaque, and everything the people among the enemies share: elbows and knees that bend, hands that go to the gun, and how they move.
+/// The rats are in rats.blood, the four-legged ones in hogs.blood.
+namespace art
+
+/// Ten numbers for each enemy, by its kind in the rules. A hundred later is the same with every detail, for a page that shows them up close; the game never asks for those.
+pub const M_FOE: u32 = 240
+pub const M_FOE_END: u32 = 440
+
+priv const BODY: u32 = 0
+priv const HEAD: u32 = 1
+priv const UPPER: u32 = 2
+priv const FORE: u32 = 3
+priv const THIGH: u32 = 4
+priv const SHIN: u32 = 5
+priv const TAIL: u32 = 6
+priv const SKIRT: u32 = 7
+
+priv const GILT: u32 = 0xd9a441
+priv const HIDE: u32 = 0x6b4226
+
+/// How one of them is put together, in its own metres.
+pub struct Ape {
+    pub size: f32
+    pub hip: f32, pub leg_x: f32, pub thigh: f32, pub shin: f32, pub ankle: f32
+    pub arm_x: f32, pub arm_y: f32, pub upper: f32, pub fore: f32
+    pub neck: f32, pub neck_z: f32
+    pub lean: f32
+    pub tail_y: f32, pub tail_z: f32
+    /// Where the gun is held, on its right, and how high.
+    pub grip_x: f32, pub grip_y: f32, pub grip_z: f32
+    /// How far along the barrel the other hand goes.
+    pub reach: f32
+    /// How heavily it treads, 0 to 1, how big its head is, and whether a coat hangs over its legs.
+    pub heft: f32, pub head: f32, pub skirt: bool
+}
+
+pub fn ape(kind: u32) -> Ape {
+    if kind != sim.MACAQUE { return rat(kind) }
+    Ape { size: 1.10, hip: 0.355, leg_x: 0.115, thigh: 0.16, shin: 0.14, ankle: 0.05, arm_x: 0.215, arm_y: 0.375, upper: 0.21, fore: 0.215, neck: 0.435, neck_z: 0.06, lean: 0.17, tail_y: 0.02, tail_z: -0.15, grip_x: -0.13, grip_y: 0.58, grip_z: 0.31, reach: 0.20, heft: 0.6, head: 1.05, skirt: false }
+}
+
+// ── models ───────────────────────────────────────────────────────────────────────
+
+/// One part of an enemy. From where the game sees them a wider net does.
+pub fn Pen.foe(mut p: Pen, kind: u32, part: u32, near: bool) {
+    p.coarse = if near { 1.0 } else { 1.9 }
+    let k = p.m
+    if sim.tusked(kind) || kind == sim.TRACKER { p.beast(kind, part) }
+    else if kind != sim.MACAQUE { p.rat_part(kind, part) }
+    else if part == BODY { p.ape_body() }
+    else if part == HEAD { p.ape_head() }
+    else if part == TAIL { p.ape_tail() }
+    else if part < TAIL { p.ape_limb(part) }
+    p.m = k
+}
+
+/// Fur, and the darker skin of hands and feet.
+priv const PELT: u32 = 0x74553b
+priv const PALM: u32 = 0x5c4032
+
+/// The body under the clothes, hips at the middle.
+priv fn torso() -> Clay {
+    let c = clay(PELT, 0.9, 0.017)
+    c.twin = true
+    c.fur = 0.8
+    c.egg(0.0, 0.03, 0.0, 0.18, 0.15, 0.155, 0.0)
+    c.egg(0.0, 0.26, 0.0, 0.195, 0.19, 0.16, 0.10)
+    c.egg(0.14, 0.365, 0.0, 0.095, 0.085, 0.09, 0.07)
+    c.bone(0.0, 0.36, 0.0, 0.11, 0.0, 0.45, 0.04, 0.105, 0.05)
+    move c
+}
+
+/// A strip of cloth or leather round a body, between two heights.
+fn band(from: Clay, by: f32, hex: u32, rough: f32, y0: f32, y1: f32, cell: f32) -> Clay {
+    let c = from.over(by, hex, rough, cell)
+    c.block(0.0, (y0 + y1) * 0.5, 0.0, 0.6, (y1 - y0) * 0.5, 0.6, 0.006, 0.010)
+    c.trim()
+    move c
+}
+
+fn Pen.buckle(mut p: Pen, k: M, s: f32) {
+    p.m = k
+    p.paint(GILT, 0.3)
+    p.slab(-0.034 * s, -0.026 * s, -0.004, 0.034 * s, 0.026 * s, 0.012 * s, 0.006 * s)
+    p.paint(0x3a2416, 0.7)
+    p.slab(-0.018 * s, -0.012 * s, 0.0, 0.018 * s, 0.012 * s, 0.0145 * s, 0.002)
+}
+
+/// An eye that looks straight ahead, under a lid that slants down to the nose.
+fn Pen.glare(mut p: Pen, k: M, x: f32, y: f32, z: f32, r: f32, iris: u32) {
+    for s in [-1.0f32, 1.0] {
+        p.m = k.go(s * x, y, z).yaw(s * 0.28)
+        let e = p.m
+        p.paint(0xf3e8d2, 0.25)
+        p.ball(r, r * 1.02, r * 0.75, if p.coarse > 1.0 { 12 } else { 22 }, 0.0)
+        p.m = e.go(0.0 - s * r * 0.10, 0.0 - r * 0.04, r * 0.46)
+        p.paint(iris, 0.2)
+        p.ball(r * 0.72, r * 0.76, r * 0.42, if p.coarse > 1.0 { 12 } else { 22 }, 0.0)
+        p.m = e.go(0.0 - s * r * 0.12, 0.0 - r * 0.04, r * 0.70)
+        p.paint(0x0c0808, 0.08)
+        p.ball(r * 0.42, r * 0.46, r * 0.26, if p.coarse > 1.0 { 8 } else { 18 }, 0.0)
+        p.m = e.go(0.0 - r * 0.30, r * 0.26, r * 0.90)
+        p.ink(0xffffff)
+        p.glow = 0.25
+        p.ball(r * 0.15, r * 0.15, r * 0.10, 8, 0.0)
+        p.glow = 0.0
+    }
+    p.m = k
+}
+
+/// A mouth as a thin dark line laid on an egg-shaped muzzle.
+fn Pen.smile(mut p: Pen, k: M, y: f32, ez: f32, rx: f32, ry: f32, rz: f32, wide: f32, drop: f32, up: f32) {
+    p.m = k
+    p.paint(0x4a2a1e, 0.8)
+    let way: Vec<(f32, f32, f32, f32)> = []
+    for i in 0..13u32 {
+        let t = i.to_f32() / 6.0 - 1.0
+        let x = t * wide
+        let h = drop + t * t * up
+        let q = sim.maxf(1.0 - (x / rx) * (x / rx) - (h / ry) * (h / ry), 0.02).sqrt()
+        way.push((x, y + h, ez + rz * q, 0.0052 * (1.0 - t * t * 0.75)))
+    }
+    p.limb(way, 6)
+}
+
+/// A fist closed round something that lies along z, wrist at the top.
+fn Clay.fist(mut c: Clay, y: f32, s: f32) {
+    c.egg(0.0, y, -0.004 * s, 0.062 * s, 0.060 * s, 0.056 * s, 0.03)
+    for i in 0..4u32 {
+        let z = (i.to_f32() - 1.5) * 0.030 * s
+        c.bone(-0.052 * s, y - 0.016 * s, z, 0.0185 * s, 0.022 * s, y - 0.060 * s, z * 0.92, 0.0175 * s, 0.006)
+    }
+    c.bone(0.045 * s, y + 0.010 * s, 0.020 * s, 0.021 * s, 0.050 * s, y - 0.042 * s, 0.050 * s, 0.018 * s, 0.012)
+}
+
+/// Pivot at the joint, hanging down. Elbows and knees are round, so that they stay closed when they bend.
+priv fn Pen.ape_limb(mut p: Pen, part: u32) {
+    let q = ape(sim.MACAQUE)
+    let fat: f32 = 0.90
+    let all: Vec<Clay> = []
+    let c = clay(PELT, 0.9, 0.015)
+    c.fur = 0.8
+    if part == UPPER {
+        c.bone(0.0, 0.0, 0.0, 0.074 * fat, 0.0, 0.0 - q.upper, 0.0, 0.058 * fat, 0.0)
+        c.egg(0.0, -0.07, 0.006, 0.076 * fat, 0.09, 0.076 * fat, 0.04)
+        let sleeve = c.over(0.014, 0x6a5d3d, 0.93, 0.014)
+        let end: f32 = -0.055
+        sleeve.block(0.0, 0.2 + end, 0.0, 0.3, 0.2, 0.3, 0.004, 0.010)
+        sleeve.trim()
+        let cuff = c.over(0.021, 0x7a6b48, 0.93, 0.011)
+        cuff.block(0.0, end + 0.008, 0.0, 0.3, 0.013, 0.3, 0.004, 0.006)
+        cuff.trim()
+        all.push(move sleeve)
+        all.push(move cuff)
+        all.push(move c)
+    } else if part == FORE {
+        c.bone(0.0, 0.0, 0.0, 0.057 * fat, 0.0, 0.05 - q.fore, 0.0, 0.050 * fat, 0.0)
+        c.egg(0.0, -0.07, 0.0, 0.070 * fat, 0.085, 0.068 * fat, 0.04)
+        let f = clay(PALM, 0.85, 0.0105)
+        f.fist(0.0 - q.fore, 1.05)
+        f.bone(0.0, 0.055 - q.fore, 0.0, 0.040 * fat, 0.0, 0.0 - q.fore, 0.0, 0.045 * fat, 0.02)
+        all.push(move c)
+        all.push(move f)
+    } else if part == THIGH {
+        c.bone(0.0, 0.0, 0.0, 0.098 * fat, 0.0, 0.0 - q.thigh, 0.0, 0.076 * fat, 0.0)
+        all.push(move c)
+    } else {
+        c.bone(0.0, 0.0, 0.0, 0.075 * fat, 0.0, 0.0 - q.shin, -0.004, 0.056 * fat, 0.0)
+        // Flat feet with four toes and a thumb.
+        let s: f32 = 0.95
+        let f = clay(PALM, 0.85, 0.0115)
+        let y = 0.0 - q.shin - q.ankle + 0.034 * s
+        f.egg(0.0, y + 0.012, 0.030 * s, 0.060 * s, 0.044 * s, 0.085 * s, 0.0)
+        for i in 0..4u32 {
+            let t = i.to_f32() - 1.5
+            f.egg(t * 0.031 * s, y - 0.008 * s, (0.115 - t * t * 0.006) * s, 0.0185 * s, 0.021 * s, 0.032 * s, 0.010)
+        }
+        f.egg(-0.062 * s, y - 0.008 * s, 0.055 * s, 0.020 * s, 0.021 * s, 0.038 * s, 0.014)
+        f.block(0.0, y + 0.2 - 0.030 * s, 0.0, 0.3, 0.2, 0.3, 0.002, 0.012)
+        f.trim()
+        all.push(move c)
+        all.push(move f)
+    }
+    p.cast(all)
+}
+
+/// One lock of fur: broad and tucked in at the root, coming to a point, fuller in the middle. Hangs down from the pen and stands out along +z.
+fn Pen.lock(mut p: Pen, s: f32, a: u32, b: u32, mixed: f32) {
+    p.ink(a)
+    let (ar, ag, ab) = (p.r, p.g, p.b)
+    p.ink(b)
+    let (br, bg, bb) = (p.r, p.g, p.b)
+    let base = p.base()
+    for (y, w, z, t) in [(0.25f32, 0.40f32, -0.12f32, 0.0f32), (-0.30, 0.52, 0.10, 0.45), (-0.78, 0.34, 0.16, 0.85)] {
+        let q = sim.sat(t * 0.8 + mixed * 0.35)
+        p.r = sim.mix(ar, br, q)
+        p.g = sim.mix(ag, bg, q)
+        p.b = sim.mix(ab, bb, q)
+        p.ao = 0.62 + 0.38 * sim.sat(t * 1.6)
+        for e in [-1.0f32, 0.0, 1.0] { p.vert(e * w * s, y * s, (z + (if e == 0.0 { 0.10 } else { 0.0 })) * s, e * 0.55, 0.12, 1.0) }
+    }
+    p.vert(0.0, -1.18 * s, 0.13 * s, 0.0, 0.0, 1.0)
+    p.ao = 1.0
+    for j in 0..2u32 { for i in 0..2u32 { let o = base + j * 3 + i; p.quad(o, o + 1, o + 4, o + 3) } }
+    p.tri(base + 6, base + 7, base + 9)
+    p.tri(base + 7, base + 8, base + 9)
+}
+
+/// Locks over a sculpted shape, wherever `room` allows, swept back and down. They sit on the skin of whatever is there.
+fn Pen.pelt(mut p: Pen, on: Clay, x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32, n: u32, size: f32, a: u32, b: u32, sweep: f32, y0: f32, y1: f32, front: f32, seed: u64) {
+    let k = p.m
+    p.rough = 0.95
+    let rng = sim.Rng.new(seed)
+    for i in 0..n {
+        // Top first, so that upper locks lie over lower ones.
+        let h = y1 + (y0 - y1) * (i.to_f32() + 0.5) / n.to_f32()
+        let q = sim.maxf(1.0 - h * h, 0.0).sqrt()
+        let t = i.to_f32() * 2.39996
+        let (ux, uz) = (q * t.cos(), q * t.sin())
+        if uz > front { continue }
+        // Walk out along the ray to the skin.
+        let s: f32 = 1.5
+        for _j in 0..14u32 { s -= sim.clampf(on.off(x + ux * rx * s, y + h * ry * s, z + uz * rz * s) / sim.minf(rx, sim.minf(ry, rz)), -0.3, 0.3) * 0.8 }
+        let (px, py, pz) = (x + ux * rx * s, y + h * ry * s, z + uz * rz * s)
+        let e: f32 = 0.006
+        let gx = on.off(px + e, py, pz) - on.off(px - e, py, pz)
+        let gy = on.off(px, py + e, pz) - on.off(px, py - e, pz)
+        let gz = on.off(px, py, pz + e) - on.off(px, py, pz - e)
+        p.m = k.mul(growing(px, py, pz, gx, gy, gz, sweep))
+        p.lock(size * rng.range(0.85, 1.2), a, b, rng.f())
+    }
+    p.m = k
+}
+
+/// A place on a skin: +z straight out of it, and -y down and back along it.
+fn growing(x: f32, y: f32, z: f32, nx: f32, ny: f32, nz: f32, sweep: f32) -> M {
+    let l = sim.maxf((nx * nx + ny * ny + nz * nz).sqrt(), 0.000001)
+    let (cx, cy, cz) = (nx / l, ny / l, nz / l)
+    // Up the coat is up and forward.
+    let (ux, uy, uz): (f32, f32, f32) = (0.0, 1.0, sweep)
+    let d = ux * cx + uy * cy + uz * cz
+    ux -= d * cx
+    uy -= d * cy
+    uz -= d * cz
+    let m = sim.maxf((ux * ux + uy * uy + uz * uz).sqrt(), 0.0001)
+    ux /= m
+    uy /= m
+    uz /= m
+    M { ax: uy * cz - uz * cy, ay: uz * cx - ux * cz, az: ux * cy - uy * cx, bx: ux, by: uy, bz: uz, cx, cy, cz, x, y, z }
+}
+
+priv fn Pen.ape_tail(mut p: Pen) {
+    p.paint(PELT, 0.92)
+    // One long hook, with a dark brush at the end.
+    p.rope([(0.0, 0.0, 0.05, 0.040), (0.0, 0.0, -0.10, 0.036), (0.0, 0.10, -0.26, 0.032), (0.0, 0.30, -0.35, 0.030), (0.0, 0.50, -0.33, 0.029), (0.0, 0.62, -0.22, 0.030)], 7, 12)
+    p.shade(PELT, 0.55, 0.95)
+    p.rope([(0.0, 0.565, -0.29, 0.026), (0.0, 0.62, -0.22, 0.040), (0.0, 0.625, -0.14, 0.036), (0.0, 0.585, -0.09, 0.014)], 5, 12)
+}
+
+/// A belt of rounds from its left shoulder to its right hip, lying on whatever is under it.
+fn Pen.bandolier(mut p: Pen, on: Clay, out: f32, tilt: f32, y: f32) {
+    let k = p.m
+    let strap = on.over(out, 0x54331f, 0.65, 0.0125)
+    strap.twin = false
+    strap.m = M.at(0.0, y, 0.0).roll(tilt)
+    strap.block(0.0, 0.0, 0.0, 0.6, 0.027, 0.6, 0.006, 0.008)
+    strap.trim()
+    let line = strap.m
+    p.paint(GILT, 0.28)
+    for i in 0..9u32 {
+        // Out from the middle of the strap until the skin.
+        let a = (i.to_f32() - 4.0) * 0.235
+        let (dx, dz) = (a.sin(), a.cos())
+        let s: f32 = 0.35
+        for _j in 0..20u32 { let q = line.go(dx * s, 0.0, dz * s); s -= sim.clampf(on.off(q.x, q.y, q.z) - out, -0.08, 0.08) * 0.8 }
+        p.m = k.mul(line).go(dx * (s + 0.006), -0.030, dz * (s + 0.006)).yaw(a)
+        p.lathe([(0.0, 0.0), (0.0125, 0.0), (0.0125, 0.042), (0.009, 0.054), (0.0, 0.066)], 8)
+    }
+    p.m = k
+    p.cast([strap])
+}
+
+priv fn Pen.ape_body(mut p: Pen) {
+    let k = p.m
+    let body = torso()
+    body.spot(0.0, 0.24, 0.17, 0.17, 0xcbb083, 0.9)
+    let olive: u32 = 0x6e6140
+    let vest = body.over(0.018, olive, 0.93, 0.014)
+    vest.block(0.0, 0.23, 0.0, 0.6, 0.185, 0.6, 0.01, 0.012)
+    vest.trim()
+    // Worn open: nobody has found the buttons.
+    vest.m = M.at(0.0, 0.24, 0.2)
+    vest.block(0.0, 0.0, 0.0, 0.070, 0.4, 0.17, 0.02, 0.012)
+    vest.cut()
+    vest.m = M.at(0.0, 0.42, 0.18).roll(0.785)
+    vest.block(0.0, 0.0, 0.0, 0.088, 0.088, 0.15, 0.01, 0.02)
+    vest.cut()
+    let hem = body.over(0.025, 0x857550, 0.93, 0.011)
+    hem.block(0.0, 0.062, 0.0, 0.6, 0.013, 0.6, 0.004, 0.006)
+    hem.trim()
+    hem.block(0.0, 0.06, 0.2, 0.070, 0.4, 0.17, 0.02, 0.012)
+    hem.cut()
+    let belt = band(body, 0.024, HIDE, 0.55, -0.012, 0.038, 0.012)
+    let pouch = clay(0x7a4c2b, 0.7, 0.012)
+    pouch.twin = true
+    pouch.m = M.at(0.150, 0.010, 0.130).yaw(0.8)
+    pouch.block(0.0, 0.0, 0.0, 0.036, 0.038, 0.024, 0.012, 0.0)
+    pouch.block(0.0, 0.021, 0.004, 0.040, 0.020, 0.026, 0.010, 0.004)
+    let straps = body.over(0.036, 0x6b4226, 0.7, 0.012)
+    straps.block(0.125, 0.33, 0.0, 0.017, 0.21, 0.6, 0.006, 0.010)
+    straps.trim()
+    // A smaller pack, with a blanket rolled on top.
+    let bag = clay(0x857650, 0.95, 0.015)
+    bag.twin = true
+    bag.block(0.0, 0.215, -0.235, 0.140, 0.135, 0.075, 0.055, 0.0)
+    let lid = clay(0x94845e, 0.95, 0.013)
+    lid.twin = true
+    lid.block(0.0, 0.300, -0.243, 0.148, 0.050, 0.086, 0.034, 0.0)
+    let pocket = clay(0x7d6e49, 0.95, 0.012)
+    pocket.twin = true
+    pocket.block(0.0, 0.165, -0.318, 0.095, 0.056, 0.026, 0.022, 0.0)
+    let roll = clay(0xb49a68, 0.95, 0.013)
+    roll.twin = true
+    roll.bone(0.0, 0.385, -0.215, 0.055, 0.180, 0.385, -0.215, 0.055, 0.0)
+    roll.block(0.0, 0.385, -0.215, 0.215, 0.1, 0.1, 0.005, 0.012)
+    roll.trim()
+    let ties = clay(0x5a3820, 0.7, 0.011)
+    ties.twin = true
+    ties.bone(0.100, 0.385, -0.215, 0.0615, 0.103, 0.385, -0.215, 0.0615, 0.0)
+    ties.block(0.100, 0.385, -0.215, 0.012, 0.1, 0.1, 0.003, 0.004)
+    ties.trim()
+    let all: Vec<Clay> = []
+    all.push(move vest)
+    all.push(move hem)
+    all.push(move belt)
+    all.push(move pouch)
+    all.push(move straps)
+    all.push(move bag)
+    all.push(move lid)
+    all.push(move pocket)
+    all.push(move roll)
+    all.push(move ties)
+    let under = torso()
+    all.push(move body)
+    p.cast(all)
+    p.bandolier(under, 0.030, -0.62, 0.245)
+    p.buckle(k.go(0.0, 0.012, 0.177), 1.0)
+    // A chest of real fur in the opening.
+    p.m = k
+    for i in 0..15u32 {
+        let y = 0.36 - (i / 3).to_f32() * 0.052
+        let x = ((i % 3).to_f32() - 1.0) * 0.036 + (if (i / 3) % 2 == 0 { 0.012 } else { -0.012 })
+        let z: f32 = 0.3
+        for _j in 0..20u32 { z -= sim.clampf(under.off(x, y, z), -0.05, 0.05) * 0.8 }
+        p.rough = 0.95
+        p.m = k.mul(growing(x, y, z, x * 2.0, 0.05, 1.0, 0.0))
+        p.lock(0.045, 0x9a7a4e, 0xd8bf92, (i % 4).to_f32() * 0.25)
+    }
+    p.m = k
+    p.paint(GILT, 0.3)
+    for s in [-1.0f32, 1.0] { p.orb(k, s * 0.055, 0.215, -0.345, 0.011, 0.011, 0.007, 8) }
+}
+
+priv fn Pen.ape_head(mut p: Pen) {
+    let k = p.m
+    let (fur, skin) = (PELT, 0xd09b75u32)
+    let skull = clay(fur, 0.9, 0.0145)
+    skull.twin = true
+    skull.fur = 0.8
+    skull.egg(0.0, 0.205, 0.0, 0.186, 0.178, 0.180, 0.0)
+    skull.egg(0.055, 0.105, 0.035, 0.118, 0.105, 0.130, 0.08)
+    let bare = skull.over(0.0, fur, 0.9, 0.0145)
+    let band = skull.over(0.020, 0xa3231f, 0.95, 0.0125)
+    band.m = M.at(0.0, 0.283, 0.0).pitch(-0.12)
+    band.block(0.0, 0.0, 0.0, 0.6, 0.036, 0.6, 0.010, 0.012)
+    band.trim()
+    band.spot(0.0, 0.30, -0.2, 0.2, 0x851a18, 0.7)
+    let brow = clay(0x654729, 0.95, 0.0100)
+    brow.twin = true
+    brow.bone(0.024, 0.249, 0.172, 0.014, 0.112, 0.246, 0.128, 0.015, 0.0)
+    let face = clay(skin, 0.72, 0.0105)
+    face.twin = true
+    face.egg(0.066, 0.185, 0.105, 0.080, 0.072, 0.077, 0.0)
+    face.egg(0.0, 0.155, 0.135, 0.05, 0.065, 0.065, 0.04)
+    face.egg(0.0, 0.082, 0.152, 0.110, 0.080, 0.096, 0.035)
+    face.egg(0.0, 0.136, 0.222, 0.030, 0.020, 0.025, 0.020)
+    face.egg(0.065, 0.189, 0.182, 0.037, 0.034, 0.022, 0.016)
+    face.cut()
+    face.spot(0.07, 0.19, 0.18, 0.072, 0xa86d4c, 0.7)
+    face.spot(0.0, 0.05, 0.24, 0.10, 0xe3b48c, 0.6)
+    let lid = clay(0x9a6846, 0.8, 0.0085)
+    lid.twin = true
+    lid.m = M.at(0.065, 0.188, 0.1635).yaw(0.28).roll(-0.05)
+    lid.egg(0.0, 0.0, 0.0, 0.0395, 0.0395, 0.0315, 0.0)
+    lid.block(0.0, 0.119, 0.0, 0.2, 0.1, 0.2, 0.002, 0.004)
+    lid.trim()
+    let ear = clay(0xc08660, 0.75, 0.0115)
+    ear.twin = true
+    ear.m = M.at(0.206, 0.195, -0.005).yaw(0.45).roll(-0.10)
+    ear.egg(0.0, 0.0, 0.0, 0.066, 0.074, 0.029, 0.0)
+    ear.egg(-0.045, -0.01, 0.0, 0.045, 0.045, 0.029, 0.03)
+    ear.egg(0.005, -0.002, 0.033, 0.044, 0.052, 0.029, 0.013)
+    ear.cut()
+    ear.spot(0.218, 0.195, 0.02, 0.05, 0xdc9a74, 0.9)
+    let knot = clay(0xa3231f, 0.85, 0.0115)
+    knot.m = M.at(0.030, 0.262, -0.205)
+    knot.egg(0.0, 0.0, 0.0, 0.034, 0.030, 0.026, 0.0)
+    knot.m = M.at(0.060, 0.200, -0.232).roll(0.50).pitch(0.35)
+    knot.block(0.0, 0.0, 0.0, 0.025, 0.075, 0.008, 0.007, 0.018)
+    knot.m = M.at(-0.005, 0.190, -0.236).roll(-0.35).pitch(0.40)
+    knot.block(0.0, 0.0, 0.0, 0.023, 0.085, 0.008, 0.007, 0.018)
+    let all: Vec<Clay> = []
+    all.push(move skull)
+    all.push(move band)
+    all.push(move brow)
+    all.push(move face)
+    all.push(move lid)
+    all.push(move ear)
+    all.push(move knot)
+    p.cast(all)
+    // Hair out of the top of the band, and whiskers down the cheeks.
+    p.m = k
+    p.pelt(bare, 0.0, 0.205, 0.0, 0.186, 0.178, 0.180, 78, 0.060, 0x573d2a, 0x957350, 0.9, 0.74, 0.995, 2.0, 71)
+    p.pelt(bare, 0.0, 0.13, 0.02, 0.17, 0.15, 0.165, 78, 0.055, 0x573d2a, 0x8a6a49, 0.5, -0.55, 0.62, 0.45, 72)
+    p.glare(k, 0.065, 0.188, 0.163, 0.035, 0xc9781f)
+    p.smile(k, 0.082, 0.152, 0.111, 0.081, 0.0975, 0.056, -0.024, 0.003)
+    p.paint(0x3a1f16, 0.8)
+    for s in [-1.0f32, 1.0] { p.orb(k, s * 0.012, 0.127, 0.243, 0.006, 0.005, 0.005, 6) }
+}
+
+// ── movement ─────────────────────────────────────────────────────────────────────
+
+/// A bone from one joint to the next, hanging along -y, its front turned as near `front` as it can be.
+fn hung(ax: f32, ay: f32, az: f32, bx: f32, by: f32, bz: f32, fx: f32, fy: f32, fz: f32) -> M {
+    let (ux, uy, uz) = (ax - bx, ay - by, az - bz)
+    let l = sim.maxf((ux * ux + uy * uy + uz * uz).sqrt(), 0.0001)
+    ux /= l
+    uy /= l
+    uz /= l
+    let d = fx * ux + fy * uy + fz * uz
+    let (cx, cy, cz) = (fx - ux * d, fy - uy * d, fz - uz * d)
+    let m = sim.maxf((cx * cx + cy * cy + cz * cz).sqrt(), 0.0001)
+    cx /= m
+    cy /= m
+    cz /= m
+    M { ax: uy * cz - uz * cy, ay: uz * cx - ux * cz, az: ux * cy - uy * cx, bx: ux, by: uy, bz: uz, cx, cy, cz, x: ax, y: ay, z: az }
+}
+
+/// Two bones from a joint towards a point, bending towards `(px, py, pz)`. Out of reach, they point at it.
+fn bend(s: M, tx: f32, ty: f32, tz: f32, l1: f32, l2: f32, px: f32, py: f32, pz: f32, fx: f32, fy: f32, fz: f32) -> (M, M) {
+    let (dx, dy, dz) = (tx - s.x, ty - s.y, tz - s.z)
+    let far = sim.maxf((dx * dx + dy * dy + dz * dz).sqrt(), 0.0001)
+    let (ux, uy, uz) = (dx / far, dy / far, dz / far)
+    let l = sim.clampf(far, (l1 - l2).abs() + 0.02, (l1 + l2) * 0.995)
+    let on = (l1 * l1 - l2 * l2 + l * l) / (2.0 * l)
+    let off = sim.maxf(l1 * l1 - on * on, 0.0).sqrt()
+    let d = px * ux + py * uy + pz * uz
+    let (qx, qy, qz) = (px - ux * d, py - uy * d, pz - uz * d)
+    let m = sim.maxf((qx * qx + qy * qy + qz * qz).sqrt(), 0.0001)
+    let (ex, ey, ez) = (s.x + ux * on + qx / m * off, s.y + uy * on + qy / m * off, s.z + uz * on + qz / m * off)
+    let (hx, hy, hz) = (s.x + ux * l, s.y + uy * l, s.z + uz * l)
+    (hung(s.x, s.y, s.z, ex, ey, ez, fx, fy, fz), hung(ex, ey, ez, hx, hy, hz, fx, fy, fz))
+}
+
+/// `at` is where it stands, before its size. Everything is worked out in its own space, so a hand is on the gun wherever the gun is.
+pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, aim: f32, hurt: f32, load: f32, gun: u32, side: bool, since: f32) {
+    let q = ape(kind)
+    let model = M_FOE + kind * 10
+    let root = at.size(q.size)
+    if fall > 0.0 { root = root.go(0.0, fall * 0.16, 0.0).pitch(0.0 - fall * 1.5).roll(fall * 0.3) }
+    let up = 1.0 - fall
+    let alert = mood == .Combat || mood == .Search || mood == .Investigate || aim > 0.0
+    // A heavy one rolls from foot to foot; a light one bounds.
+    let heft = q.heft
+    let bob = ph.sin().abs() * (0.05 - heft * 0.012) * gait
+    let sway = ph.sin() * (0.06 + heft * 0.05) * gait
+    let breath = (t * 2.4).sin()
+    let scan = if mood == .Idle { (t * 0.9).sin() * 0.55 } else if mood == .Investigate || mood == .Search { (t * 2.6).sin() * 0.7 } else { 0.0 }
+    let body = ID.go(sway * 0.12, q.hip + bob, 0.0).roll(sway).pitch(q.lean + gait * 0.05 - hurt * 0.2).yaw(sway * 1.4)
+    let b = Spine { tip: 0.10 + gait * 0.24 + (ph * 2.0).sin() * 0.14 * gait - hurt * 0.75 - aim * 0.05, side: 0.0 - sway * 2.6 + (t * 0.7).sin() * 0.08 * (1.0 - gait), twist: ph.sin() * -0.38 * gait + scan * 0.45, long: false }
+    // People with a title hold themselves straight. Temps never quite do.
+    if kind == sim.FACTOR || kind == sim.CARTOGRAPHER { b.tip -= 0.09; b.side *= 0.7; b.twist *= 0.7 }
+    if kind == sim.TEMP { b.tip += 0.10 + (t * 1.3).sin() * 0.05; b.side += (t * 1.9).sin() * 0.12 }
+    let calls = kind == sim.CARTOGRAPHER && mood == .Windup
+    if calls { b.side += (since * 9.0).sin() * 0.16; b.twist = 0.0 }
+    if fall > 0.0 { let e: f32 = if side { 1.0 } else { -1.0 }; b = Spine { tip: sim.mix(b.tip, 0.12, fall), side: sim.mix(b.side, 0.42 * e, fall), twist: sim.mix(b.twist, 0.2 * e, fall), long: false } }
+    c.draw(model + BODY, root.mul(body).grow(1.0 + breath * 0.010, 1.0, 1.0 + breath * 0.014), k.bent(b), true)
+    let head = body.along(b, q.neck).go(0.0, 0.0, q.neck_z).yaw(0.0 - b.twist * up).roll(0.0 - b.side * 0.8 * up - sway * 0.8).pitch((0.0 - q.lean - gait * 0.05 - b.tip * 0.85) * up).yaw(scan * up).roll(aim * 0.12).size(q.head)
+    c.draw(model + HEAD, root.mul(head), k, true)
+    // The tail balances: it swings against the hips and hangs when there is nothing left to balance.
+    let tail = Spine { tip: -0.10 - (ph + 0.5).sin() * 0.22 * gait, side: (t * 1.7).sin() * 0.30 * up - sway * 2.0, twist: 0.0, long: true }
+    c.draw(model + TAIL, root.mul(body.go(0.0, q.tail_y, q.tail_z).pitch(fall * 0.8 - gait * 0.25)), k.bent(tail), true)
+
+    // Where the gun is. Not looking for anyone, they hold it across them.
+    let ready = if alert { 1.0f32 } else { 0.0 }
+    let low = (if alert { 0.35 } else { 0.62 }) * (1.0 - aim)
+    let hold = ID.go(q.grip_x + sway * 0.2, q.grip_y + bob + aim * 0.06 + breath * 0.004, q.grip_z).pitch(low - load - k.flash * 0.1).yaw(low * 0.75)
+    let armed = fall < 0.5 && !calls && kind != sim.TEMP
+    let scale = 1.12 / q.size
+    if armed { c.draw(gun, root.mul(hold).size(scale), k, true) }
+
+    for j in 0..2u32 {
+        let e: f32 = if j == 0 { 1.0 } else { -1.0 }
+        let step = ph + (if j == 0 { 0.0 } else { sim.PI })
+        // Legs: a foot goes back on the ground and comes forward through the air.
+        let hip = ID.go(e * q.leg_x, q.hip + bob * 0.4, 0.0)
+        let leg = q.thigh + q.shin
+        let foot = ID.go(e * (q.leg_x + 0.018 + heft * 0.012), q.ankle + sim.maxf((step + 1.2).sin(), 0.0) * leg * 0.42 * gait, step.sin() * leg * 0.62 * gait + 0.005)
+        if fall > 0.0 { foot = blend(foot, ID.go(e * (q.leg_x + 0.12), q.ankle + 0.03, 0.10 - e * 0.05), fall) }
+        let (thigh, shin) = bend(hip, foot.x, foot.y, foot.z, q.thigh, q.shin, e * 0.25, 0.0, 1.0, e * 0.22, 0.0, 1.0)
+        c.draw(model + THIGH, root.mul(thigh).grow(e, 1.0, 1.0), k, true)
+        // Each half of the coat goes some of the way with its leg.
+        if q.skirt {
+            let tilt = 0.0 - q.lean * 0.7 - sim.clampf((shin.z - hip.z) * 1.12 + sim.maxf(foot.z - hip.z, 0.0) * 0.25, -0.17, 0.21) / q.thigh * up
+            // Leaning, not turning, so that the waist stays under the belt.
+            let h = body.roll(e * 0.03 * gait)
+            c.draw(model + SKIRT, root.mul(M { bx: h.bx + h.cx * tilt, by: h.by + h.cy * tilt, bz: h.bz + h.cz * tilt, ..h }).grow(e, 1.0, 1.0), k, true)
+        }
+        // The foot is flat when it is down.
+        c.draw(model + SHIN, root.mul(shin).grow(e, 1.0, 1.0), k, true)
+
+        let arm = body.along(b, q.arm_y).go(e * q.arm_x, 0.0, 0.0)
+        let swing = (step + sim.PI).sin() * gait
+        // A hand with nothing in it hangs clear of the body, knuckles out, like the ape it is.
+        let idle = ID.go(arm.x + e * (0.115 + heft * 0.03), arm.y - (q.upper + q.fore) * 0.88 + breath * 0.004, arm.z + 0.06 + swing * 0.16)
+        let want = idle
+        if e < 0.0 { want = hold.go(0.0, -0.035 * scale, -0.055 * scale) } else { want = hold.go(0.0, -0.005, q.reach * scale) }
+        if mood == .Flee && e > 0.0 { want = ID.go(arm.x + 0.13, arm.y + 0.33 + (t * 13.0).sin() * 0.05, arm.z + 0.05) }
+        if !armed && mood != .Flee { want = idle }
+        // Arms out in front while they come, and one up with a ledger in it before the blow.
+        if kind == sim.TEMP {
+            let lift = if mood == .Windup { sim.smooth(0.0, 0.3, since) } else { 0.0 }
+            want = if e > 0.0 { ID.go(0.15, arm.y - 0.10 + lift * 0.42 + swing * 0.02, arm.z + 0.25 - lift * 0.12) } else if ready > 0.0 || lift > 0.0 { ID.go(-0.17, arm.y - 0.03 - swing * 0.03, arm.z + 0.29) } else { idle }
+        }
+        // Semaphore: a flag in each hand, working against one another.
+        let wave = if calls { (since * 9.0 + e * 0.8).sin() } else { 0.0 }
+        if calls { want = ID.go(e * (0.33 + wave * 0.10), arm.y + 0.21 + wave * 0.05, arm.z + 0.08) }
+        if fall > 0.0 { want = blend(want, ID.go(arm.x + e * 0.30, arm.y + 0.22, arm.z - 0.02), fall) }
+        let (upper, fore) = bend(arm, want.x, want.y, want.z, q.upper, q.fore, e * 0.85, -0.55, -0.45, e * -0.35, 0.0, 1.0)
+        c.draw(model + UPPER, root.mul(upper).grow(e, 1.0, 1.0), k, true)
+        c.draw(model + FORE, root.mul(fore).grow(e, 1.0, 1.0), k, true)
+        if kind == sim.TEMP && e > 0.0 && fall < 0.5 { c.draw(M_LEDGER, root.mul(fore.go(0.0, 0.0 - q.fore - 0.03, 0.0).pitch(sim.PI * 0.55)), k, true) }
+        if calls { let h = fore.go(0.0, 0.0 - q.fore - 0.02, 0.0); c.draw(M_FLAG, root.mul(ID.go(h.x, h.y, h.z).roll(0.0 - e * (0.45 + wave * 0.4)).yaw(if e > 0.0 { 0.0 } else { sim.PI })).size(0.9), k, true) }
+    }
+}
+
+/// Between two places. Close enough for things that are about to be turned anyway.
+fn blend(a: M, b: M, t: f32) -> M {
+    if t <= 0.0 { return a }
+    if t >= 1.0 { return b }
+    M { x: sim.mix(a.x, b.x, t), y: sim.mix(a.y, b.y, t), z: sim.mix(a.z, b.z, t), ..b }
+}

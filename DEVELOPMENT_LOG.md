@@ -12,7 +12,7 @@ What changed, why, what else was considered, and who decided. For how the game w
 - Times are UTC.
 
 ## Where it stands
-*As of 2026-12-29 04:00, after PR 152.*
+*As of 2026-12-29 07:00, after PR 153.*
 
 - **Phase 0, research and validation:** complete, apart from what is listed as untested in [TEST_PLAN.md](TEST_PLAN.md).
 - **Phase 1, playable foundation:** every feature exists and passes scripted tests in Chromium. Not signed off (D11).
@@ -20,12 +20,15 @@ What changed, why, what else was considered, and who decided. For how the game w
 - **Also in:** a second place to raid (D45), a hotbar (D59), food and drink (D58), proofs of life (D62), insurance and trips without risk (D63), horde mode (D66), small jobs that never run out (D67), a card for any item (D68), a test room, controls the player can choose, a wiki, and recorded gunfire and music where a build has the files.
 - **The new story:** two launches are in (D50). Ivan was happy with the first and has not reported on the second. The third waits for that.
 - **Since the evening:** clothes, powder barrels, boobytraps and engines (D69), new rain, a Nest that grows (D70), livelier shooting (D71), blood (D72), things to fidget with (D74), enemies with a backbone (D75), and reloads done by hand (D76). Horde mode has had two more rounds (D66).
-- **Shown, not in the game:** three new monkeys for Ivan to choose from (D77).
+- **Being built:** all nine enemies in a new style (D77), and better light, ground, plants, water and wildlife (D79).
 - **Saves** are at version 14.
 - **Co-op:** two players can raid together on the main page since 20:28 (D73). Ivan has, on a Mac and an iPhone: it works, but friends jittered on each other's screens. A fix is merged and waits for word from real devices. Dodos can now hurt each other (D57), and share a Nest between trips (D61). Four players need a relay that is not running anywhere yet (D54).
 - **Learning from play:** the private page records speed and moments when control is lost, and can keep the last half minute when something feels wrong (D40, D46). It can also keep whole trips to watch again (D53). Robots play thousands of raids to look for unfair or stuck places (D47).
 
 ## Changes
+
+### 2026-12-29 · [PR 153](https://github.com/imperialfox/return-of-the-dodo/pull/153) · Changelog update
+Merged 04:00. Commit `47fae40`.
 
 ### 2026-12-29 · [PR 152](https://github.com/imperialfox/return-of-the-dodo/pull/152) · A reload never leaves less in the gun
 Merged 01:41. Commit `94e96c6`. Twenty-third bug round.
@@ -895,8 +898,11 @@ Ivan asked for a spine in the body of every enemy. Claude read that as bodies th
 **D76. Reloading is done by the wings, in time with the noises.** 2026-12-28 16:48, asked for by Ivan; the movements were Claude's. Built in PR 146.
 Each round is seen going in when it is heard. The dodo turns its head aside, which also keeps the beak from hiding the gun. *Ruled out:* a magazine dropped on the ground, which Ivan did not want; and holding the gun before the chest, which the beak covers from above. How long a reload takes is unchanged.
 
-**D77. The enemies are to be redesigned from Ivan's sheet of rough designs.** 2026-12-28 23:59, Ivan. *Open.*
-Ivan asked for the monkey first, in three versions: close to the sheet, half way, and today's monkey improved. All three have been shown and none is in the game. Claude recommended the first, because it matches where the others are going and stands out most from the play camera. They have about five times the detail of today's, so speed on the iPhone and Mac is to be checked before one goes in.
+**D77. The enemies are redesigned, half way between Ivan's sheet and what they are now.** 2026-12-28 23:59 to 2026-12-29 06:50, Ivan. *Being built.*
+Ivan sent a sheet of rough designs and asked for the monkey first, in three versions: close to the sheet, half way, and today's monkey improved. Claude recommended the first, because it stands out most from the play camera. Ivan chose the half way one, with a natural face that is neither too angry nor too happy, and asked for the other eight in the same way, then two rounds of checking and improving. The new monkeys have about five times the detail of today's, so speed is to be measured before they go in.
+
+**D79. The island gets better light, and becomes denser and more alive.** 2026-12-29 06:54, Ivan. *Being built.*
+The list was kept from a call the evening before: richer ground, denser plants, better trees, water and building materials, wildlife, and more that moves in the wind. Real dirt textures were on it. Ivan changed that at 06:55: the dirt stays true to the game's art direction, and must still look better than now. The light and the rest are separate pieces of work, with the drawing code divided between them, and the rest lands in parts, ground and plants first.
 
 **D73. One page for playing alone and together.** 2026-12-28, asked by Ivan. In place since 20:28.
 The separate page for two stays as it was and gets no more updates, and what was earned there stays there. The main page holds the gun recordings, so a friend must get a copy without them.
@@ -922,6 +928,6 @@ The separate page for two stays as it was and gets no more updates, and what was
 - **Is horde mode the right difficulty now?** Ivan found the first version very easy to escape. Scripted players reach the seventh shift on average. No person has reported on the solid crowds.
 - **How should work reach the page faster?** Ivan asked for an analysis at 23:28. Across 30 features, a finished one waited 7 minutes around midday and 84 in the evening, while building took 15 and then 26. One machine does all the release tests. Claude proposed spreading them over GitHub's machines and building about three features at a time. Ivan has not answered.
 - **What runs while Ivan sleeps?** Asked at 23:29. Claude offered a plan with hourly checks and a morning summary, and it waits for a yes.
-- **When does the picture get its next round?** Ivan has a list of wishes for better ground, plants, trees, water and materials. It is kept for later.
+- **Where may typed commands be used?** Ivan asked at 06:58 on 29 December for a line to type commands in, as Minecraft has, and for a better test room, and wants to see the list before anything is built. Claude sent one, and suggested keeping commands that cheat to the test room so that the real save stays safe. Waiting for Ivan.
 - **Does the turned camera feel right, and run well under thick trees?** Not reported on yet.
 - **Do shots between two players land as they look?** Better by measurement, not reported on from real devices.

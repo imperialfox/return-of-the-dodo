@@ -31,7 +31,7 @@ pub fn stand_in(kind: sim.PropKind, v: f32) -> u32 {
 }
 
 /// Two colours mixed, `k` of the second.
-pub fn blend(a: u32, b: u32, k: f32) -> u32 {
+pub fn tint(a: u32, b: u32, k: f32) -> u32 {
     let out: u32 = 0
     for q in 0..3u32 {
         let s = 16 - q * 8
@@ -79,14 +79,14 @@ pub fn Pen.frond(mut p: Pen, top: M, len: f32, rise: f32, sag: f32, wide: f32, d
     let wind = p.wind
     p.m = top
     p.wind = wind * 0.7
-    p.paint(blend(light, 0xb9a25a, 0.5), 0.8)
+    p.paint(tint(light, 0xb9a25a, 0.5), 0.8)
     p.limb([(0.0, 0.0, 0.0, 0.035), (0.0, arch(rise, sag, 0.35), len * 0.35, 0.028), (0.0, arch(rise, sag, 0.7), len * 0.7, 0.018), (0.0, arch(rise, sag, 1.0), len, 0.008)], 4)
     for j in 0..n {
         let t = (j.to_f32() + 0.9) / n.to_f32()
         let lean = (rise - 2.0 * sag * t) / len
         for s in [-1.0f32, 1.0] {
             p.m = top.go(0.0, arch(rise, sag, t), len * t).pitch(0.0 - lean.atan()).yaw(s * (1.12 - t * 0.62)).pitch(1.30 + t * 0.22)
-            p.ink(blend(dark, light, 0.25 + 0.65 * t + (if j % 2 == 0 { 0.10 } else { -0.08 }) + (if s > 0.0 { 0.10 } else { 0.0 })))
+            p.ink(tint(dark, light, 0.25 + 0.65 * t + (if j % 2 == 0 { 0.10 } else { -0.08 }) + (if s > 0.0 { 0.10 } else { 0.0 })))
             p.wind = wind * (0.6 + 0.4 * t)
             p.blade(0.13, wide * (1.0 - (t - 0.42).abs() * 1.15), 0.34, 2)
         }
