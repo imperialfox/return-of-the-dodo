@@ -22,8 +22,8 @@ priv const BIT: Bit = Bit { kind: .Smoke, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0
 pub const DUST: u64 = 14
 /// How many spent cases may lie about before the oldest goes. They are all one draw, so this costs next to nothing.
 pub const CASES: u64 = 160
-priv const CASE_BRASS: u32 = 0xe0a83c
-priv const CASE_PAPER: u32 = 0xc03a28
+pub const CASE_BRASS: u32 = 0xe0a83c
+pub const CASE_PAPER: u32 = 0xc03a28
 
 priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow => 5.0, .Feather => 6.0, .Flame => 7.0, .Drop => 9.0, .Bird => 10.0 } }
 
@@ -582,8 +582,8 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         c.put_bit(Bit { size: 0.06 * slim, ..line }, bx, y, bz, 1.0)
         c.put_bit(Bit { kind: .Glow, size: 0.26 * slim, ..line }, x, y, z, 0.8)
     }
-    // A Limelight's line, from the lantern to whatever a shot would meet, and a spot where it lands.
-    if s.phase == .Raid && s.held().part(sim.FIT_SIGHT) == sim.K_LIME && s.me.dodge <= 0.0 && s.me.heal <= 0.0 && s.me.swap <= 0.0 && s.swing == 0 {
+    // A Limelight's line, from the lantern to whatever a shot would meet, and a spot where it lands. Out while the gun points elsewhere: a reload included.
+    if s.phase == .Raid && s.held().part(sim.FIT_SIGHT) == sim.K_LIME && s.me.dodge <= 0.0 && s.me.heal <= 0.0 && s.me.swap <= 0.0 && s.me.reload <= 0.0 && s.swing == 0 {
         let (far, on) = s.beam()
         let (dx, dz) = (s.me.yaw.sin(), s.me.yaw.cos())
         let side = GUN_SIDE - s.me.ads * 0.1

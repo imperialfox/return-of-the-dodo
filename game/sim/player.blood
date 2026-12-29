@@ -266,15 +266,41 @@ pub fn Sim.start_reload(mut s: Sim, i: u64) {
         s.emit(.Dry, s.me.x, s.me.z, 0.0, 0.0)
         return
     }
+    if !s.worth_loading(it) {
+        s.say("Too few of the other rounds to change over.")
+        s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
+        return
+    }
     s.me.reload = s.reload_time(it)
     s.me.burst = 0
     s.emit(.Reload, s.me.x, s.me.z, it.id.to_f32(), 0.0)
 }
 
+/// How many rounds a reload of `it` will put in: no more than there are in the pockets.
+pub fn Sim.going_in(s: Sim, it: Item) -> u32 { s.going_from(s.pro.pack, it) }
+
+/// The same out of `pack`, which may be a friend's.
+pub fn Sim.going_from(s: Sim, pack: [Item], it: Item) -> u32 {
+    let g = fitted(it)
+    let r = s.best_in(pack, g.cal, it.round)
+    if r == 0 { return 0 }
+    // Another kind takes the place of what is in there, so all of it is new.
+    let room = if r != it.round { g.mag } else if g.mag > it.load { g.mag - it.load } else { 0 }
+    minu(room, bag_count(pack, r))
+}
+
+/// Whether a reload would leave more in it than there is. Changing over to a kind there is less of would not.
+pub fn Sim.worth_loading(s: Sim, it: Item) -> bool {
+    if it.load == 0 || s.best_round(fitted(it).cal, it.round) == it.round { return true }
+    s.going_in(it) > it.load
+}
+
 /// Prefer what is already loaded, then anything else that fits.
-pub fn Sim.best_round(s: Sim, cal: u32, like: u32) -> u32 {
-    if like != 0 && bag_count(s.pro.pack, like) > 0 { return like }
-    for q in s.pro.pack { if q.id != 0 && s.defs[q.id.to_u64()].kind == .Ammo && s.defs[q.id.to_u64()].a == cal { return q.id } }
+pub fn Sim.best_round(s: Sim, cal: u32, like: u32) -> u32 { s.best_in(s.pro.pack, cal, like) }
+
+priv fn Sim.best_in(s: Sim, pack: [Item], cal: u32, like: u32) -> u32 {
+    if like != 0 && bag_count(pack, like) > 0 { return like }
+    for q in pack { if q.id != 0 && s.defs[q.id.to_u64()].kind == .Ammo && s.defs[q.id.to_u64()].a == cal { return q.id } }
     0
 }
 
@@ -284,7 +310,7 @@ pub fn Sim.finish_reload(mut s: Sim, i: u64) {
     if !is_gun(it.id) { return }
     let g = fitted(it)
     let r = s.best_round(g.cal, it.round)
-    if r == 0 { return }
+    if r == 0 || !s.worth_loading(it) { return }
     if r != it.round && it.load > 0 {
         // Mixed magazines are not a thing: the old rounds go back in a pocket, once the new ones have left it.
         let old = item(it.round, it.load)

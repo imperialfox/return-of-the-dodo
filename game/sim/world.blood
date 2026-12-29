@@ -409,7 +409,8 @@ pub fn World.face(w: World, x: f32, z: f32, dx: f32, dz: f32) -> Face {
     }
     for b in w.buildings {
         for q in b.spans {
-            if at.x < q.x0 - 0.01 || at.x > q.x1 + 0.01 || at.z < q.z0 - 0.01 || at.z > q.z1 + 0.01 { continue }
+            // What fills a doorway is a door, and a door is not always there.
+            if q.kind == 2 || at.x < q.x0 - 0.01 || at.x > q.x1 + 0.01 || at.z < q.z0 - 0.01 || at.z > q.z1 + 0.01 { continue }
             f.stuff = if b.style == 0 { .Wood } else if b.style == 2 { .Iron } else if b.style == 3 { .Plaster } else { .Stone }
             f.keeps = true
             return f

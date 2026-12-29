@@ -6,7 +6,7 @@ You are a dodo. Officially you are extinct, and the Company would like to keep i
 ## The idea
 <!-- also: goal loop point objective win -->
 
-Each trip goes the same way. Leave the Nest by the hatch, search houses and crates, then reach one of three [ways out](ways-out.md) before the cyclone does. What you carry home is yours. Die, and you drop everything except what is in your gizzard and what you [insured](nest.md).
+Each trip goes the same way. Leave the Nest by the hatch, search houses and crates, then reach one of the [ways out](ways-out.md) before the cyclone does. What you carry home is yours. Die, and you drop everything except what is in your gizzard and what you [insured](nest.md).
 
 The question is always the same one: one more building, or home now?
 

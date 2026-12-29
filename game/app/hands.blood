@@ -1,5 +1,5 @@
 /// The sound of a gun being loaded. The rules only know how long a reload has left, so each step of it is heard as the
-/// time for it comes. A quicker reload is heard quicker, and one that is given up stops there.
+/// time for it comes. The wings keep the same time: see game/art/reload.blood. A quicker reload is heard quicker, and one that is given up stops there.
 namespace app
 
 /// What hands do to a gun, as web/audio.js numbers it. `Snap` is the end of every reload, and comes with `Loaded`.
@@ -12,10 +12,9 @@ pub fn knack_no(k: Knack) -> f32 { match k { .Out => 0.0, .In => 1.0, .Slap => 2
 /// Shotgun, rifle and revolver take their rounds one by one, `n` of them.
 pub fn knacks(gun: u32, n: u32, was: f32, now: f32) -> Vec<Knack> {
     let out: Vec<Knack> = []
-    let singly = gun == 3 || gun == 5 || gun == 6
     if due(was, now, 0.02) { out.push(.Out) }
-    if singly {
-        for i in 0..n { if due(was, now, 0.24 + 0.60 * (i.to_f32() + 0.5) / n.to_f32()) { out.push(.Round) } }
+    if art.singly(gun) {
+        for i in 0..n { if due(was, now, art.round_at(i, n)) { out.push(.Round) } }
     } else {
         if due(was, now, 0.52) { out.push(.In) }
         if due(was, now, 0.62) { out.push(.Slap) }
@@ -42,9 +41,10 @@ pub fn App.handle(mut a: App) {
         if now <= was && now > was - 0.3 { continue }
         if now <= was { was = 0.0 }
         a.hands[i] = now
-        let mag = sim.fitted(it).mag
+        // As many as really go in, which the dodo's own pockets decide.
+        let n = if here { a.sim.going_in(it) } else { a.sim.going_from(a.sim.seats[i].pro.pack, it) }
         let at = a.sim.spot(i)
-        for k in knacks(sim.gun_no(it.id), if mag > it.load { mag - it.load } else { 1 }, was, now) {
+        for k in knacks(sim.gun_no(it.id), n, was, now) {
             let (gain, pan) = a.ear(at.x, at.z)
             a.cue(WORK, gain, pan, sim.gun_no(it.id).to_f32(), knack_no(k))
             if i == a.sim.home && a.kick == 0 && (k == .In || k == .Round) { a.kick = tap_of(a.set.rumble) }
@@ -103,4 +103,25 @@ test "a reload is heard to its end, and one given up falls silent" {
     a.sim.me.reload = 0.0
     a.handle()
     assert a.sounds.len() == 0
+}
+
+test "one shell in the pockets is heard going in once, though the gun has room for two" {
+    let a = App.new(7)
+    a.sim.deploy(7)
+    let gun = sim.loaded(sim.G_SHOT, 1.0)
+    gun.load = 0
+    a.sim.pro.worn[0] = gun
+    a.sim.me.slot = 0
+    for i in 0..a.sim.pro.pack.len() { a.sim.pro.pack[i] = sim.EMPTY }
+    a.sim.pro.pack[0] = sim.item(gun.round, 1)
+    let heard: u32 = 0
+    a.sim.me.reload = a.sim.reload_time(gun)
+    while a.sim.me.reload > 0.0 {
+        a.sounds.clear()
+        a.handle()
+        heard += (a.sounds.len() / 5).to_u32()
+        a.sim.me.reload -= 0.05
+    }
+    // The gun opening, and the one shell.
+    assert heard == 2
 }
