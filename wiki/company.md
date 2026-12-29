@@ -52,6 +52,13 @@ Boars in armour. One snorts, winds up, and charges in a straight line. Dodge to 
 
 If the charge hits you, about two times in five it stuns you too: you cannot walk or dodge for just under half a second, though you can still aim and shoot. After that you cannot be stunned again for six seconds. A dodge avoids all of it.
 
+## Getting close to a boss
+<!-- also: bosses swing swings butt tusks dazed daze -->
+
+The Factor, the Chief Bailiff and the Cartographer all swing at a dodo that comes far too close, about a step and a half away. The two rats use the butt of their gun and the Chief his tusks. A red ! shows while he draws back, for just under half a second, so step away or roll. If it lands it costs you about 10 health and throws you back a step, and four times in ten it leaves you dazed: for 2 seconds you walk at half your pace and cannot run. You can still roll, aim and shoot. He needs about two and a half seconds before he can swing again. He doesn't do it while he is dazed himself, and the Factor doesn't while his gun is open. In [horde mode](horde.md) no boss does it.
+
+Bosses have a bigger health bar than anybody else. With a controller you feel a long, hard rumble the first time on a trip that each of them sees you.
+
 ## The Factor
 <!-- also: factor boss chief big rat final hard shotgun red wedge cone purse wages overtime coin drawer tins -->
 
@@ -87,7 +94,7 @@ A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlan
 - **Turn round.** The first rocket is meant for where you were going.
 - **Get under a roof.** He never calls for rockets on anyone indoors.
 - **Hit him hard while he waves**, with a rifle, a well-aimed shot or a powder tin, and he loses count for a moment.
-- **Go to him.** He will not call them closer than 6 metres to himself. Then he only has a pistol.
+- **Go to him, but not too near.** He will not call them closer than 6 metres to himself. Then he only has a pistol, and the butt of it if you are within a step or two.
 
 His rockets do not know their colleagues, so let his guards stand in the rings. He leaves the cartographer's key, 160 rupees or more, a Long Sunday with a monocle, and hard rounds.
 

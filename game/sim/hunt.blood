@@ -33,7 +33,7 @@ pub fn Mob.mind_of(m: Mob) -> Wits { if m.wits is .Some(w) { w } else { FRESH } 
 /// Could the game have made these? A broken number would send somebody nowhere for ever.
 pub fn Mob.sane(m: Mob) -> bool {
     if m.looked is .Some(q) { if q.len() > GLANCES { return false }; for p in q { if !(p.x.abs() < 99.0 && p.z.abs() < 99.0) { return false } } }
-    if !m.crushed().sane() || !m.desk_sane() { return false }
+    if !m.crushed().sane() || !m.desk_sane() || !m.swipe_sane() { return false }
     let w = m.mind_of()
     for v in [w.wx, w.wz, w.look, w.bx, w.bz, w.stuck, w.jx, w.jz, w.aside, w.flank, w.rest] { if !(v.abs() < 999.0) { return false } }
     w.jams <= JAMS

@@ -10,7 +10,7 @@ pub fn Sim.new(seed: u64) -> Sim {
         focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0, barred: NONE_SHUT,
         tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, kegs: 0, traps: [], steam: COLD, snuffed: 0, last_zone: -1, dirty: true, ticks: 0, god: false, endless: false, cheat: FAIR_PLAY, puts: [], pvp: false, past: [], seen: [],
         pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, swing: 0, swings: 0, span: 0.0, land: 0.0, shoves: [], foe_pot: 0.0, foil: -1, acting: 0, blame: -1, scents: [],
-        seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, stun: 0.0, lift_who: 0, host_level: 1, host_tweaks: 0, host_raids: 0, horde: [], house: new_house(),
+        seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, stun: 0.0, daze: 0.0, lift_who: 0, host_level: 1, host_tweaks: 0, host_raids: 0, horde: [], house: new_house(),
     }
     move s
 }
@@ -105,6 +105,7 @@ priv fn Sim.clear_pots(mut s: Sim) {
     s.swings = 0
     s.land = 0.0
     s.stun = 0.0
+    s.daze = 0.0
     s.shoves.clear()
     s.foe_pot = 20.0
 }
@@ -222,7 +223,7 @@ pub fn Sim.add_mob(mut s: Sim, kind: u32, x: f32, z: f32, hx: f32, hz: f32, hr: 
     let b = breed(kind)
     let yaw = s.rng.range(-PI, PI)
     s.mobs.push(Mob {
-        down: .None, burn: .None, tipsy: .None, desk: .None, paid: .None, edition: .None,
+        down: .None, burn: .None, tipsy: .None, desk: .None, paid: .None, edition: .None, swipe: .None,
         kind, x, z, px: x, pz: z, yaw, hp: s.full_hp(kind), mood: .Idle, t: s.rng.range(0.0, 3.0), notice: 0.0, lx: x, lz: z,
         hx, hz, hr, gx: x, gz: z, going: false, path: [], step: 0, think: s.rng.f() * 0.2, repath: 0.0, sees: false,
         held: 0.0, cool: 0.0, burst: 0, load: if b.gun > 0 { gun_of(b.gun).mag } else { 0 }, reload: 0.0, aim: 0.0,
