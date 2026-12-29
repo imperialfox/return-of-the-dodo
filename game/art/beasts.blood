@@ -639,7 +639,12 @@ pub fn Pen.chief_sash(mut p: Pen) {
         let a = (i.to_f32() - 6.0) * 0.27
         p.m = k.go(0.0, 0.02, 0.08).roll(a)
         p.paint(0x8c1f2a, 0.85)
-        p.slab(-0.072, 0.45, -0.24, 0.072, 0.49, 0.24, 0.012)
+        // One sheet with a row of points every 12 cm, so that it lies along a bent back instead of cutting the corner through the armour.
+        for (x0, y0, x1, y1, nx, ny) in [(-0.072f32, 0.45f32, -0.072f32, 0.503f32, -1.0f32, 0.0f32), (-0.072, 0.503, 0.072, 0.503, 0.0, 1.0), (0.072, 0.503, 0.072, 0.45, 1.0, 0.0)] {
+            let b = p.base()
+            for j in 0..5u32 { let z = j.to_f32() * 0.12 - 0.24; p.vert(x0, y0, z, nx, ny, 0.0); p.vert(x1, y1, z, nx, ny, 0.0) }
+            for j in 0..4u32 { let o = b + j * 2; p.quad(o, o + 1, o + 3, o + 2) }
+        }
         p.paint(BRASS2, 0.3)
         for s in [-1.0f32, 1.0] { p.slab(-0.072, 0.45, s * 0.25 - 0.025, 0.072, 0.5, s * 0.25 + 0.025, 0.01) }
     }

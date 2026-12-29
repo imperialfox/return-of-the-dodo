@@ -1,0 +1,45 @@
+/// Backbones. A body is one mesh, and the shader bends it along an even curve; whatever hangs on it asks here where that part of the back has got to.
+/// `spine` in web/shaders.js does the same sum for every corner of the body: change both or neither.
+namespace art
+
+/// How a back is bent, in radians from one end to the other. On a standing animal it runs up from the hips, which stay put.
+/// On one that goes on four legs it runs both ways from the middle, so that the two ends curl towards each other.
+pub struct Spine {
+    /// Bowing forward, or arching the back.
+    pub tip: f32
+    /// To its left or right.
+    pub side: f32
+    /// Shoulders turned against hips. Standing animals only.
+    pub twist: f32
+    pub long: bool
+}
+
+/// From the hips to the neck, or from the middle to either end.
+pub const BACK: f32 = 0.5
+
+/// Where the back has got to `at` along it, and which way it faces there.
+pub fn M.along(m: M, b: Spine, at: f32) -> M {
+    let u = sim.clampf(at / BACK, if b.long { -1.0 } else { 0.0 }, 1.0)
+    let past = at - u * BACK
+    // Never quite straight, so that nothing is divided by nothing.
+    let all = (b.tip * b.tip + b.side * b.side).sqrt() + 0.0001
+    let (p, q) = (b.tip / all, b.side / all)
+    let (s, c) = ((all * u).sin(), (all * u).cos())
+    let k = 1.0 - c
+    // Along the back as it was, and across it the way it bends.
+    let on = s / all * BACK
+    let over = k / all * BACK
+    if b.long {
+        let r = M { ax: c + p * p * k, ay: p * q * k, az: 0.0 - q * s, bx: p * q * k, by: c + q * q * k, bz: p * s, cx: q * s, cy: 0.0 - p * s, cz: c, x: q * over, y: 0.0 - p * over, z: on }
+        return m.mul(r).go(0.0, 0.0, past)
+    }
+    let r = M { ax: c + p * p * k, ay: q * s, az: p * q * k, bx: 0.0 - q * s, by: c, bz: p * s, cx: p * q * k, cy: 0.0 - p * s, cz: c + q * q * k, x: 0.0 - q * over, y: on, z: p * over }
+    m.mul(r).go(0.0, past, 0.0).yaw(b.twist * u)
+}
+
+/// The same bend for the shader. It travels in two numbers no animal uses: `cut` says which kind of back and how far to the side, `seed` carries the other two.
+pub fn Look.bent(k: Look, b: Spine) -> Look {
+    let tip = (sim.clampf(b.tip, -2.0, 2.0) * 1000.0 + 2048.0).floor()
+    let twist = (sim.clampf(b.twist, -2.0, 2.0) * 1000.0 + 2048.0).floor()
+    Look { cut: 0.0 - (if b.long { 3.5 } else { 1.5 }) - sim.clampf(b.side, -0.9, 0.9) * 0.5, seed: tip * 4096.0 + twist, ..k }
+}
