@@ -187,7 +187,13 @@ pub fn Pen.dodo_head(mut p: Pen) {
     let l = p.bird
     let h = l.dyes()
     let c = skull(l)
-    p.cast([skull(l), dodo_skin(l), dodo_bill(l), dodo_jaw(l)])
+    p.cast([skull(l), dodo_skin(l), dodo_bill(l), ghostly(dodo_jaw(l))])
+    // The dark at the back of an open bill.
+    p.m = k.go(0.0, 0.222, 0.205)
+    p.paint(0x4a1a18, 0.7)
+    p.made = OF_SKIN
+    p.ball(0.062, 0.040, 0.075, 10, 0.0)
+    p.m = k
     p.rough = 0.66
     p.plumage(c, M.at(0.0, 0.31, 0.02).pitch(-0.12), 13, 0.080, 0.98, 2.68, .Hood)
     // Nostrils, long and slanted, with a dark inside.
@@ -204,26 +210,6 @@ pub fn Pen.dodo_head(mut p: Pen) {
     for s in [-1.0f32, 1.0] {
         let (at, big) = (l.eye(), l.eye_r())
         let e = k.go(s * at.0, at.1, at.2).yaw(s * l.eye_turn()).pitch(-0.42)
-        p.m = e
-        // One smooth ball, coloured in rings from the pupil out, so that every edge in it is clean.
-        p.m = e.yaw(s * -0.10).pitch(1.5707964)
-        // The dark of it is wider in a big eye, as a chick's is.
-        let (w, o) = (0.43 + l.eyes * 0.17, 0.86 + l.eyes * 0.10)
-        let mid = (w + o) * 0.5 + 0.015
-        // White only as far as the rim of the lids: further round it would come through them in specks.
-        let rings: [(f32, f32, u32, u32); 7] = [(0.0, w, 0x08080c, 0x08080c), (w, mid, 0xe0962a, 0xc87418), (mid, o, 0xb8620f, 0x7a3a0c), (o, o + 0.09, 0x2c160a, 0x2c160a), (o + 0.09, o + 0.24, 0xb9b0a2, 0xe6dfd0), (o + 0.24, 1.30, 0xe6dfd0, 0xd8cfc0), (1.30, 2.1, h.lid, h.lid)]
-        for q in rings {
-            let base = p.base()
-            for j in 0..=3u32 {
-                let t = sim.mix(q.0, q.1, j.to_f32() / 3.0)
-                // The clear front stands out a little.
-                let r = big * (1.0 + 0.05 * (1.0 - sim.smooth(0.5, 1.0, t)))
-                p.blend(q.2, q.3, j.to_f32() / 3.0)
-                p.rough = 0.10
-                for i in 0..=22u32 { let a = (i % 22).to_f32() / 22.0 * sim.TAU; p.vert(t.sin() * a.cos() * r, t.cos() * r * 0.92, t.sin() * a.sin() * r, t.sin() * a.cos(), t.cos(), t.sin() * a.sin()) }
-            }
-            for j in 0..3u32 { for i in 0..22u32 { let a = base + j * 23 + i; p.quad(a, a + 1, a + 24, a + 23) } }
-        }
         // The rim of the lids, all the way round.
         p.m = e.go(0.0, 0.0, big * 0.20).pitch(1.5707964)
         p.paint(h.lid, 0.80)
@@ -237,6 +223,75 @@ pub fn Pen.dodo_head(mut p: Pen) {
         p.m = e.go(s * -0.30 * big, big * -0.26, big * 0.96)
         p.ball(big * (0.07 + l.eyes * 0.04), big * (0.07 + l.eyes * 0.04), big * 0.05, 6, 0.0)
         p.glow = 0.0
+    }
+    p.m = k
+}
+
+/// One eyeball, looking along +z, so that it can turn in its socket. The glints stay with the head, as they belong to the light.
+pub fn Pen.dodo_eye(mut p: Pen) {
+    let k = p.m
+    let l = p.bird
+    let h = l.dyes()
+    let big = l.eye_r()
+    // One smooth ball, coloured in rings from the pupil out, so that every edge in it is clean.
+    p.m = k.pitch(1.5707964)
+    // The dark of it is wider in a big eye, as a chick's is.
+    let (w, o) = (0.43 + l.eyes * 0.17, 0.86 + l.eyes * 0.10)
+    let mid = (w + o) * 0.5 + 0.015
+    // White only as far as the rim of the lids: further round it would come through them in specks.
+    let rings: [(f32, f32, u32, u32); 7] = [(0.0, w, 0x08080c, 0x08080c), (w, mid, 0xe0962a, 0xc87418), (mid, o, 0xb8620f, 0x7a3a0c), (o, o + 0.09, 0x2c160a, 0x2c160a), (o + 0.09, o + 0.24, 0xb9b0a2, 0xe6dfd0), (o + 0.24, 1.30, 0xe6dfd0, 0xd8cfc0), (1.30, 2.1, h.lid, h.lid)]
+    for n in 0..7u64 {
+        let q = rings[n]
+        let base = p.base()
+        for j in 0..=3u32 {
+            let t = sim.mix(q.0, q.1, j.to_f32() / 3.0)
+            // The clear front stands out a little.
+            let r = big * (1.0 + 0.05 * (1.0 - sim.smooth(0.5, 1.0, t)))
+            p.blend(q.2, q.3, j.to_f32() / 3.0)
+            p.rough = 0.10
+            let (r0, g0, b0) = (p.r, p.g, p.b)
+            for i in 0..=44u32 {
+                let a = (i % 44).to_f32() / 44.0 * sim.TAU
+                // Fine spokes in the coloured part, and light gathered on the side away from the sky, as in a real eye.
+                let tone: f32 = if n == 1 || n == 2 { (0.80 + sim.hash2((i % 44).to_i32(), 7, 61) * 0.42) * (1.0 + a.sin() * 0.30) } else { 1.0 }
+                p.r = r0 * tone
+                p.g = g0 * tone
+                p.b = b0 * tone
+                p.vert(t.sin() * a.cos() * r, t.cos() * r * 0.92, t.sin() * a.sin() * r, t.sin() * a.cos(), t.cos(), t.sin() * a.sin())
+            }
+        }
+        for j in 0..3u32 { for i in 0..44u32 { let a = base + j * 45 + i; p.quad(a, a + 1, a + 46, a + 45) } }
+    }
+    p.m = k
+}
+
+/// Where the lower half of the bill hinges: up and forward from the base of the neck.
+pub const JAW: (f32, f32) = (0.205, 0.135)
+
+/// The lower half of the bill with the tongue in it. Pivot at the hinge.
+pub fn Pen.dodo_chin(mut p: Pen) {
+    let k = p.m
+    let l = p.bird
+    p.m = k.go(0.0, 0.0 - JAW.0, 0.0 - JAW.1)
+    let on = p.m
+    p.cast([dodo_jaw(l), ghostly(dodo_bill(l)), ghostly(skull(l))])
+    p.paint(0xa8504a, 0.72)
+    p.made = OF_SKIN
+    p.m = on.go(0.0, 0.240, l.reach(0.300)).pitch(-0.04)
+    p.ball(0.030, 0.012, 0.105 * (1.0 - l.baby * 0.35), 10, 0.0)
+    p.m = k
+}
+
+/// A brow: a few short dark feathers in a fan, lying along +z from its inner end.
+pub fn Pen.dodo_brow(mut p: Pen) {
+    let k = p.m
+    let h = p.bird.dyes()
+    let r = p.bird.eye_r()
+    for i in 0..5u32 {
+        let f = i.to_f32() - 2.0
+        p.m = k.go(f * r * 0.045, 0.0, i.to_f32() * r * 0.20).yaw(f * 0.05).pitch(-0.10 - (i % 2).to_f32() * 0.12)
+        p.rough = 0.66
+        p.quill(Quill { wide: r * 0.34, long: r * (0.62 + (i % 2).to_f32() * 0.10), lift: 0.18, cup: 0.16, root: dye(h.inky), tip: dye(h.inky).to(dye(h.storm_tip), 0.35), edge: 0.30, no: 40 + i, fine: true, both: true, stir: 0.4 })
     }
     p.m = k
 }

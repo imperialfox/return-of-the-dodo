@@ -18,7 +18,7 @@ const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
 const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29, FERRY = 31, TEXT = new Set([2, 3, 13, WIKI, WRONG, SHELF, LINE, FERRY]); // the screens that have a text box, now and then or always
 const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, 13: ['Name: rifle, bandage, scope', 'Find an item'], [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [FERRY]: ['Code', 'The code from the other device'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
-const OWN = 10000, KIN = 20000, OF_DODO = [[50, 62], [89, 95], [600, 636]].flatMap(([a, b]) => Array.from({ length: b - a }, (_, i) => a + i)); // its models, with what it wears: see game/art/models.blood
+const OWN = 10000, KIN = 20000, OF_DODO = [[50, 62], [89, 98], [600, 636]].flatMap(([a, b]) => Array.from({ length: b - a }, (_, i) => a + i)); // its models, with what it wears: see game/art/models.blood
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.

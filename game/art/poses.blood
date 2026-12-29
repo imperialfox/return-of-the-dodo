@@ -353,11 +353,11 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     let beat = (c.time + seat.to_f32() * 1.3) % 3.7
     let blink: f32 = if beat < 0.16 && !c.studio.on { (beat / 0.16 * sim.PI).sin() } else { 0.0 }
     let shut = if flat { if s.down > 0.0 { 0.75 } else { sim.sat(me.swap * 2.0) } } else { sim.maxf(sim.maxf(sim.maxf(blink, brace.wince()), sim.maxf(shake, daze) * 0.9), sim.sat(0.20 * (1.0 - l.eyes * 0.8) + me.ads * 0.30 * (1.0 - l.eyes * 0.6) + run * 0.1 - me.hurt * 1.2)) }
-    for q in [-1.0f32, 1.0] {
-        let (ex, ey, ez) = l.eye()
-        let lid = head.go(q * ex, ey, ez).yaw(q * l.eye_turn()).pitch(-0.42).roll(q * (0.24 - l.eyes * 0.42) * (1.0 - shut)).pitch(sim.mix(-0.85 - l.eyes * 0.40, 1.35, shut))
-        c.draw(M_DODO_LID, lid, own_k, true)
-    }
+    let cheer = sim.maxf(sim.maxf(show.wave.0, show.wave.1), if show.dance || flap > 0.0 || c.lively(s) { 0.8 } else { 0.0 }) + (if mine { 0.45 } else { 0.0 })
+    let cue = Cue { turn: if rolling { 0.0 } else { sim.wrap_pi(goal - w.head.0) }, aim: me.ads, hurt: me.hurt, sore: w.sore, spent: if seat == c.seat || s.seats.len() == 0 { 1.0 - sim.sat(me.wind / 100.0) } else { 0.0 }, eating: me.heal > 0.0 && !me.laying(), cheer: sim.minf(cheer, 1.0), jab, flat, still: c.studio.on, ease: (1.0 - me.ads) * (1.0 - tend) }
+    w.mien.live(cue, c.time, seat.to_u32(), dt)
+    c.sways[seat].mien = w.mien
+    c.face(head, l, w.mien, shut, worn[3].id == 0 && crest_shows(dress), own_k)
 
     // The scarf, in the colour of its seat.
     let dye = tinted(k, DYES[(c.hues[seat % 4] % 8).to_u64()])
