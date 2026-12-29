@@ -57,6 +57,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The Nest's stages, and improving it while you stand in it | `node tests/home.cjs mouse`, `touch`, `pad` |
 | Work left at the bench during a trip | `blood test game/sim`, `node tests/jobs.cjs mouse`, `touch`, `pad` |
 | Small jobs, which never run out | `blood test game/sim`, `node tests/chores.cjs mouse`, `touch`, `pad` |
+| Being shown round: the first trip and the Nest after it | `blood test game/sim`, `node tests/ropes.cjs mouse`, `touch`, `pad` |
 | Lost property, the trip that risks nothing | `blood test game/sim`, `node tests/loan.cjs mouse`, `touch`, `pad` |
 | What a thing is for, Fill guns, cases for the stash | `blood test game/sim`, `node tests/about.cjs mouse`, `touch`, `pad` |
 | Easier to see: colours, small print, soft flashes, damage numbers | `node tests/sight.cjs mouse`, `touch`, `pad` |
@@ -87,13 +88,14 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The Tracker in a browser | `node tests/tracker.cjs mouse`, `touch`, `pad` |
 | Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs`, `node tests/nest.cjs` |
 | Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` |
-| Nowhere can you see past the end of the land | `node tests/edge.cjs` (or only `coast`, `highlands`) |
+| Nowhere can you see past the end of the land | `node tests/edge.cjs` (or only `coast`, `highlands`, and after it `wide` or `phone`) |
 | Before and after pictures | `node tests/spots.cjs <published commit> --expect "what you meant to change"` (no server needed, about 3 minutes) |
 | How mouse, keyboard and controller feel | `node tests/feel.cjs`, `node tests/stick.cjs` |
 | Random input | `node tests/monkey.cjs touch 3 500` |
 | Logic speed | `node tests/speed.cjs` |
 | Quality ladder | `node tests/pace.cjs` |
 | Measuring play | `node tests/gauge.cjs` |
+| Moving a save to another device | `blood test game/app`, `node tests/ferry.cjs mouse`, `touch`, `pad` |
 | Whole trips, kept moments and what they add up to | `node tests/shelf.cjs mouse`, `touch`, `pad` |
 | Robot playtesters | `blood test game/bots`, then `node scripts/robots.mjs` (3,840 raids in about a minute; the report is `dist/robots/index.html`) |
 | Reports, play-back and the live readout | `node tests/tape.cjs mouse`, `touch`, `pad` |

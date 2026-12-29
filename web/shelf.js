@@ -7,6 +7,9 @@ import { download, pickFile } from './store.js';
 const FILMS = 12, TALES = 300, SAVES = 8, EVERY = 4; // recordings, trips and moments kept; a still to jump to for every so many stretches
 const LAB = 2; // the test room's place number
 const UNDO = 'Before going back';
+/** What was on this device before a save came from another one. The last few of these are kept. */
+export const MOVED = 'Before the move';
+const MOVES = 3;
 const day = (at) => new Date(at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const fresh = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const BLANK = { map: 0, seed: '', place: '', level: 1, sky: 0, trip: 0, won: false, cause: '', x: 0, z: 0, time: 0, kills: 0, found: 0, worth: 0, guns: [] };
@@ -93,13 +96,24 @@ export class Shelf {
     this.saves.unshift({ id: fresh(), at: new Date().toISOString(), name: String(name).slice(0, 60), text });
   }
 
+  /** Put the game as it is now on the shelf, under this name. False if it could not be written down. */
+  async putBy(name) {
+    const was = [...this.saves];
+    try {
+      this.keep(name);
+      let n = 0; this.saves = this.saves.filter((s) => s.name !== name || ++n <= MOVES);
+      await this.host.store.put('moments', this.saves);
+      return true;
+    } catch (e) { console.warn('shelf', e); this.saves = was; return false; }
+  }
+
   async obey({ act, id, name }) {
     const h = this.host;
     try {
       if (act === 'watch') { if (!await this.show(await this.film(id))) h.say(12); return; }
       if (act === 'file') { const f = await this.film(id); if (f) await download(JSON.stringify(f), 'dodo-trip'); else h.say(11); return; }
       if (act === 'open') { const t = await pickFile(); if (t !== null) { let f = null; try { f = JSON.parse(t); } catch { /* some other file */ } if (!await this.show(f).catch(() => false)) h.say(12); } return; }
-      if (act === 'keep') { if (this.saves.filter((s) => s.name !== UNDO).length >= SAVES) { h.say(14); return; } this.keep(name); await h.store.put('moments', this.saves); h.say(9); }
+      if (act === 'keep') { if (this.saves.filter((s) => s.name !== UNDO && s.name !== MOVED).length >= SAVES) { h.say(14); return; } this.keep(name); await h.store.put('moments', this.saves); h.say(9); }
       if (act === 'drop') { this.saves = this.saves.filter((s) => s.id !== id); await h.store.put('moments', this.saves); }
       if (act === 'back') {
         const s = this.saves.find((q) => q.id === id);
@@ -108,7 +122,7 @@ export class Shelf {
         if (!h.give(0, s.text)) { h.say(11); return; }
         // The moment may belong to a trip that is already over, or to another one: then that one is recorded anew, as one gone back to.
         const seed = /"raid":\[\{.*?"seed":"?(\d+)/.exec(s.text)?.[1];
-        if (this.now?.seed === seed) this.now.back = (this.now.back || 0) + 1; else this.went = seed;
+        if (this.now && this.now.seed === seed) this.now.back = (this.now.back || 0) + 1; else this.went = seed;
         h.say(10); h.store.save(h.take(0)).catch(() => {});
         return;
       }

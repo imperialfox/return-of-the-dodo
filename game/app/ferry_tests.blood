@@ -1,0 +1,38 @@
+/// Moving a save: the code to scan, the code to type, and what an arriving save may do.
+namespace app
+
+test "a square code has its corners, and long text is refused" {
+    let .Some(q) = qr_of("https://example.org/a/ABCDEFGHJKLMNPQRST#no-app") else { assert false; return }
+    assert q.n == 33
+    assert q.at(0, 0) && !q.at(1, 1) && q.at(3, 3) && !q.at(7, 7)
+    assert q.at(32, 0) && q.at(0, 32) && q.at(8, 25)
+    let long = ""
+    for _i in 0..107u32 { long = "${long}x" }
+    assert qr_of(long) is .None
+    let most: str = long[0..106].clone()
+    assert !(qr_of(most) is .None)
+}
+
+test "a code may be typed in any way" {
+    assert code_in("k7m 2qp") == "K7M2QP"
+    assert code_in(" K7M-2QP ") == "K7M2QP"
+    assert code_in("K7M2Q") == ""
+    assert code_in("K7M2QPX") == ""
+}
+
+test "what arrives replaces nothing, and rubbish is refused" {
+    let a = App.new(3)
+    let b = sim.Sim.new(9)
+    b.pro.cash = 4321
+    a.sim.pro.cash = 55
+    a.has_save = true
+    let text = b.save_text()
+    assert a.ferry_in(std.json.encode(Parcel { from: "Mac", when: "just now", code: "K7M2QP", text: text.clone() }))
+    assert a.screen == .Ferry && a.sim.pro.cash == 55
+    assert !a.ferry_in(std.json.encode(Parcel { from: "Mac", when: "just now", code: "K7M2QP", text: text.replace("4321", "9321") }))
+    assert a.sim.pro.cash == 55
+    // Somebody in the middle of something is left alone.
+    a.open(.Play)
+    assert a.ferry_in(std.json.encode(Parcel { from: "Mac", when: "just now", code: "K7M2QP", text }))
+    assert a.screen == .Play
+}

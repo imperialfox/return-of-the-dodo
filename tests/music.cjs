@@ -74,6 +74,30 @@ const parts = [0, 1, 2].map(wav);
   const [slow, fast, back] = [[20, 70], [200, 270], [370, 410]].map(([x, y]) => mean(hurry.pitch.slice(x, y)));
   check(Math.abs(slow - 200) < 3 && Math.abs(fast - 232) < 4 && Math.abs(back - 200) < 3, 'it goes a sixth faster and comes back', [slow, fast, back]);
 
+  // Drawn back while somebody is near, and let forward again: never louder than the recording, and no jump on the way.
+  const drawn = await g.page.evaluate(async () => {
+    const { Tunes } = await import(new URL('tunes.js', document.baseURI)), r = 8000, c = new OfflineAudioContext(1, r * 30, r), t = new Tunes(c, c.destination);
+    while (!t.list) await new Promise((k) => setTimeout(k, 10));
+    for (let s = 0; s < 30; s += 0.25) c.suspend(s).then(async () => { t.tick(1, 0, s < 8 ? 1 : s < 13 ? 1 - (s - 8) / 5 : s < 18 ? 0 : 1); while (t.seat?.wait) await new Promise((k) => setTimeout(k, 2)); c.resume(); });
+    const d = (await c.startRendering()).getChannelData(0), level = [];
+    for (let i = 0; i + 800 <= d.length; i += 800) { let e = 0; for (let k = 0; k < 800; k++) e += d[i + k] ** 2; level.push(Math.sqrt(e / 800)); }
+    return level; // ten a second
+  });
+  const full = mean(drawn.slice(20, 80)), step = Math.max(...drawn.slice(11).map((v, i) => Math.abs(v - drawn[i + 10]))) / full;
+  check(mean(drawn.slice(165, 179)) < full * 0.45 && Math.max(...drawn) < full * 1.03 && Math.abs(mean(drawn.slice(220, 290)) / full - 1) < 0.03 && step < 0.2, 'a piece draws back, comes forward again and is never louder than recorded', [full, mean(drawn.slice(165, 179)), step]);
+
+  // Out of a fight: the loudness goes down and up again without a jump, and the fight can still be heard two seconds on.
+  const after = await g.page.evaluate(async () => {
+    const { Tunes } = await import(new URL('tunes.js', document.baseURI)), r = 8000, c = new OfflineAudioContext(1, r * 40, r), t = new Tunes(c, c.destination);
+    while (!t.list) await new Promise((k) => setTimeout(k, 10));
+    for (let s = 0; s < 40; s += 0.25) c.suspend(s).then(async () => { t.tick(s < 10 ? 3 : s < 25 ? 2 : s < 32 ? 3 : 1); while (t.seat?.wait) await new Promise((k) => setTimeout(k, 2)); c.resume(); });
+    const d = (await c.startRendering()).getChannelData(0), level = [];
+    for (let i = 0; i + 800 <= d.length; i += 800) { let e = 0; for (let k = 0; k < 800; k++) e += d[i + k] ** 2; level.push(Math.sqrt(e / 800)); }
+    return level; // ten a second
+  });
+  const loud = mean(after.slice(50, 95)), jump = (a, b) => Math.max(...after.slice(a, b).map((v, i) => Math.abs(v - after[a + i - 1]))) / loud;
+  check(after[120] > loud * 0.2 && after[120] < loud * 0.5 && jump(95, 200) < 0.12 && jump(315, 395) < 0.12, 'a fight dies away slowly, to a quiet island or to the Nest', [loud, after[120], jump(95, 200), jump(315, 395)]);
+
   // ── in the game ──
   check((await g.set()).tunes === 0 && await g.asked() === 1, 'recordings are the default, and El Choclo is on the title');
   await g.shot(`${out}/music_title.jpg`);
@@ -105,6 +129,7 @@ const parts = [0, 1, 2].map(wav);
     await g.warp(at[0] + 2.5, at[1], 5);
     for (let k = 0; k < 8 && !turned && await g.page.evaluate(() => dodo.state[0]) === 0; k++) { await g.step(30); turned = await g.asked() === 3; }
   }
+  const [danger, near, beat] = await g.page.evaluate(() => { const d = dodo.g.floats('air', 8, 32).data; return [d[5], d[19], d[20]]; }); check(danger > 0.15 && near > 0.1 && beat === 0, 'which comes forward with the danger, without the drum', [danger, near, beat]);
   h = await g.heard(); check(turned && h.n === 3, 'a fight has the concerto', h); await g.page.close();
 
   for (const [w, h2] of [[874, 402], [667, 375]]) {

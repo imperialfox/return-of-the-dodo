@@ -103,14 +103,14 @@ pub fn App.toasts_up(mut a: App, y0: f32, most: u64) {
 }
 
 /// Where the messages start while the dodo is up and about, and how many are shown at once.
-priv fn App.messages(a: App) -> (f32, u64) {
+pub fn App.messages(a: App) -> (f32, u64) {
     let raid = a.sim.phase == .Raid
     // By touch the Nest's messages go under its row of buttons, as they do outside: a long one is as wide as the picture has room for.
     let under = !raid && a.ui.dev == .Touch
     // Below what there is to build with.
     if a.lab.laying && a.testing() { return (a.ui.t + 124.0, 2) }
     let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
-    (a.ui.t + (if raid { 54.0 } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }), if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
+    (a.ui.t + (if raid { if a.learning() && a.ui.dev == .Touch { 64.0 } else { 54.0 } } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }) + a.ropes.tall, if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
 }
 
 /// The heart and its bar. The number stays readable on the full and the empty part alike.
@@ -320,6 +320,7 @@ pub fn App.offer(mut a: App, x: f32, y0: f32, s: str) {
         let foot = top + (i + 1 + n - a.toasts.len()).to_f32() * (size + 20.0) + 16.0
         if y0 < foot && l < a.ui.w * 0.5 + half && l + w > a.ui.w * 0.5 - half { y = sim.maxf(y, sim.minf(foot, a.ui.h * 0.42)) }
     }
+    y = a.clear_of_card(l + w * 0.5, w * 0.5, y)
     a.ui.fill(rect(l, y - 18.0, w, 36.0), INK, 0.84, 11.0)
     if !touch { let _ = a.key_cap(l + 8.0, y, k) }
     a.ui.text(BODY, 17.0, l + 12.0 + kw, y, s, CREAM, 1.0, .Left)
@@ -391,14 +392,18 @@ priv fn App.hud(mut a: App) {
 
     if raid { a.friends(); a.crew_state() }
     a.exit_state()
+    a.rope_mark()
+    let (above, _n) = a.messages()
+    a.rope_card(above - a.ropes.tall)
     let (top, most) = a.messages()
     a.toasts_up(top, most)
     a.row_up()
     if a.sim.is_horde() { a.eggs_up(); a.cry(); a.hatched(); a.stamp_up() }
     if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { let _ = a.tracker(a.ui.l + 18.0, a.ui.t + 13.0, 6) }
-    if !raid && a.sim.pro.raids == 0 && a.sim.focus == .None { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, "The way out is the wooden hatch in the floor. The other animals will sell, make and ask for things.", CREAM, 0.9, .Mid) }
-    else if !raid && a.sim.focus == .None && a.sim.pro.errands[0].done && !a.sim.pro.made(sim.R_HULL) && !a.sim.pro.made(sim.R_GEARS) { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, SHIP_HINT, CREAM, 0.9, .Mid) }
-    if a.watching() { a.watch_strip() } else if a.ui.dev == .Touch { a.touch_draw() }
+    let idle = !raid && a.sim.focus == .None && !a.learning()
+    if idle && a.sim.pro.raids == 0 { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, "The way out is the wooden hatch in the floor. The other animals will sell, make and ask for things.", CREAM, 0.9, .Mid) }
+    else if idle && a.sim.pro.errands[0].done && !a.sim.pro.made(sim.R_HULL) && !a.sim.pro.made(sim.R_GEARS) { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, SHIP_HINT, CREAM, 0.9, .Mid) }
+    if a.watching() { a.watch_strip() } else if a.ui.dev == .Touch { a.touch_draw(); a.rope_ring() }
 }
 
 /// What stays on show while the dodo walks about behind an open panel: everything that warns, and its health.
@@ -501,8 +506,12 @@ priv fn App.marks(mut a: App, raid: bool) {
             let (x, y, _v) = a.place(e.x, 0.8, e.z)
             let qx = sim.clampf(x, a.ui.l + 60.0, a.ui.w - a.ui.r - 60.0)
             let qy = sim.clampf(y, a.ui.t + (if a.ui.small { 92.0 } else if qx < a.ui.l + 280.0 { 150.0 } else { 70.0 }), a.ui.h - a.ui.b - 110.0)
+            qy = a.clear_of_card(qx, 14.0, qy)
             let m = d.to_u32()
-            a.ui.sym(20.0, qx, qy, S_EXIT, LEAF, 0.9)
+            // The one the lesson leads to is gold, and beats.
+            let led = a.learning() && a.ropes.step == ROPE_OUT && i == sim.FIRST_EXIT
+            if led { let beat = 0.5 + 0.5 * (a.ui.time * 4.0).sin(); a.ui.arc(qx, qy, 18.0 + beat * 5.0, 2.5, 0.0, 1.0, GOLD, 1.0 - beat * 0.5) }
+            a.ui.sym(if led { 24.0 } else { 20.0 }, qx, qy, S_EXIT, if led { GOLD } else { LEAF }, 0.9)
             a.ui.label(BODY, 13.0, qx, qy + 18.0, "${m} m", CREAM, 0.9, .Mid)
         }
     }

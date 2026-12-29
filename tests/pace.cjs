@@ -3,9 +3,9 @@ const { open } = require('./driver.cjs');
 (async () => {
   const g = await open(); let bad = 0; await g.step(2);
   // `cost` is the milliseconds a picture takes at each rung, or a function of rung and seconds; `extra` may add to a picture, and say how much was our own work.
-  const run = (cost, hz, seconds = 60, extra = '() => [0, 0]', drift = false, untouched = false) => g.page.evaluate(([cost, hz, seconds, extra, drift, untouched]) => {
+  const run = (cost, hz, seconds = 60, extra = '() => [0, 0]', drift = false, untouched = false, level = 0) => g.page.evaluate(([cost, hz, seconds, extra, drift, untouched, level]) => {
     const d = window.dodo, tick = 1000 / hz, more = eval(extra), of = typeof cost === 'string' ? eval(cost) : (r) => cost[r];
-    d.state[4] = 0; d.greeted = () => !untouched; d.quick = hz > 60 ? 9 : 0; d.obey(32);
+    d.state[4] = level; d.greeted = () => !untouched; d.quick = hz > 60 ? 9 : 0; d.obey(32);
     const seen = [0], when = [0], spent = [];
     for (let i = 0, t = 0; t < seconds; i++) {
       const [add, ours] = more(i, d.rung), c = of(d.rung, t) * (0.94 + 0.12 * ((i * 7) % 10) / 10) + add; // pictures vary a little
@@ -16,7 +16,7 @@ const { open } = require('./driver.cjs');
     }
     let rung = 0; spent.forEach((v, k) => { if (v > (spent[rung] || 0)) rung = k; });
     return { rung, seen, when, end: d.rung }; // rung: where it spent most of the second half
-  }, [typeof cost === 'function' ? String(cost) : cost, hz, seconds, String(extra), drift, untouched]);
+  }, [typeof cost === 'function' ? String(cost) : cost, hz, seconds, String(extra), drift, untouched, level]);
   const check = (ok, name, r) => { if (!ok) bad++; console.log(ok ? 'pass ' : 'FAIL ', `pace: ${name}`, `(settles at ${r.rung}, by way of ${r.seen} at ${r.when} s)`); };
   const is = async (name, cost, hz, want) => { const r = await run(cost, hz); check(r.rung === want, name, r); };
   const quick = [6, 5.5, 5, 4.5, 4, 4, 3, 2], heavy = [40, 36, 33, 29, 26, 22, 15, 10];
@@ -62,6 +62,39 @@ const { open } = require('./driver.cjs');
     const s = await drawnAt(3, hz), full = await drawnAt(1, hz), ok = s.rate > 58.8 && s.rate < 62 && s.longest < Math.ceil(hz / 60 - 0.05) * 1000 / hz + 1 && Math.abs(full.rate - hz) < 0.1;
     if (!ok) bad++; console.log(ok ? 'pass ' : 'FAIL ', `pace: Saver on a ${hz} screen draws 60 a second, High all of it`, JSON.stringify([s, full]));
   }
+
+  // On a level somebody chose, only the dots give way, and only while pictures come late.
+  r = await run(quick, 60, 60, undefined, false, false, 1);
+  check(r.seen.length === 1, 'a chosen level the card can manage is never touched', r);
+  r = await run(quick, 120, 60, undefined, false, false, 1);
+  check(r.seen.length === 1, 'a chosen level gives nothing up for more than 60 a second', r);
+  r = await run((k, t) => (t > 10 && t < 20 ? [22, 19, 15.5, 13, 11][k] : 12), 60, 60, undefined, false, false, 1);
+  check(Math.max(...r.seen) === 2 && r.end === 0, 'a chosen level softens in a busy fight and comes all the way back', r);
+  r = await run(heavy, 60, 60, undefined, false, false, 5);
+  check(Math.max(...r.seen) <= 4, 'a chosen level never goes below half the dots', r);
+  const held = await g.page.evaluate(() => { const d = window.dodo, was = [d.state[4], d.rung], out = []; for (const s of [1, 5, 6]) for (const k of [0, 4]) { d.state[4] = s; d.rung = k; out.push(d.level(s)[0]); } [d.state[4], d.rung] = was; return out.join(); });
+  if (held !== '3,3,4,4,5,5') bad++; console.log(held === '3,3,4,4,5,5' ? 'pass ' : 'FAIL ', 'pace: a chosen level keeps all its effects, however few the dots', held);
+
+  // A limit the player set. The Deck's screen shows 90 a second. `limited` runs the real loop on a made-up screen where a picture takes `cost` ms at each rung, and says how many are drawn and how far the picture eased.
+  const limited = (cap, hz, cost, quality = 7) => g.page.evaluate(([cap, hz, cost, quality]) => {
+    const d = window.dodo, ask = window.requestAnimationFrame, start = performance.now() + 1000, tick = 1000 / hz; let n = 0, worst = 0, was = 0; const gaps = [];
+    window.requestAnimationFrame = () => 0; d.frame = () => { n++; }; d.meter.picture = (t) => { if (was) gaps.push(t - was); was = t; };
+    const pace = d.pace; d.pace = function (dt) { pace.call(this, dt, 0); worst = Math.max(worst, this.rung); };
+    d.state[4] = quality; d.state[16] = cap; d.quick = hz > 60 ? 9 : 0; d.obey(32); d.last = start; d.due = 0;
+    let t = start; while (t < start + 30000) { const before = n; t += tick; d.loop(t); if (n > before) t += Math.max(0, Math.ceil(cost[Math.min(d.rung, cost.length - 1)] / tick) - 1) * tick; }
+    window.requestAnimationFrame = ask; delete d.frame; delete d.pace; delete d.meter.picture; d.state[16] = 0; d.state[4] = 0; d.last = performance.now(); d.due = 0; d.obey(32);
+    return { rate: Math.round(n / 3) / 10, worst, even: gaps.slice(5).every((v) => Math.abs(v - gaps[9]) < 1) };
+  }, [cap, hz, cost, quality]);
+  const limit = async (name, args, ok) => { const s = await limited(...args), fine = ok(s); if (!fine) bad++; console.log(fine ? 'pass ' : 'FAIL ', `pace: ${name}`, JSON.stringify(s)); };
+  await limit('45 on a screen of 90 comes evenly and gives nothing up', [45, 90, [15]], (s) => Math.abs(s.rate - 45) < 0.5 && s.even && !s.worst);
+  await limit('60 on a screen of 90 averages 60 and gives nothing up', [60, 90, [9]], (s) => Math.abs(s.rate - 60) < 1 && !s.worst);
+  await limit('Saver on a screen of 90 gives nothing up either', [0, 90, [6], 3], (s) => Math.abs(s.rate - 60) < 1 && !s.worst);
+  await limit('30 on a screen of 60 is not taken for a slow card', [30, 60, [12], 0], (s) => Math.abs(s.rate - 30) < 0.5 && !s.worst);
+  await limit('no limit on a screen of 90 is not taken for missing 120', [0, 90, [9], 7], (s) => Math.abs(s.rate - 90) < 0.5 && !s.worst);
+  await limit('a card too slow for 45 gives up dots to get there, where it would draw 30', [45, 90, [30, 28, 26, 20, 18]], (s) => s.worst >= 3 && s.rate > 40);
+  // Asleep for a while without a word, as a Steam Deck is, and awake again.
+  const woke = await g.page.evaluate(() => { const d = window.dodo, ask = window.requestAnimationFrame, seen = [], t = performance.now(); window.requestAnimationFrame = () => 0; d.frame = (dt, hidden) => { seen.push(hidden); }; d.last = t; d.due = 0; for (const s of [17, 34, 60034, 60051]) d.loop(t + s); window.requestAnimationFrame = ask; delete d.frame; d.last = performance.now(); return seen.join(); });
+  if (woke !== 'false,false,true,false') bad++; console.log(woke === 'false,false,true,false' ? 'pass ' : 'FAIL ', 'pace: a machine that slept wakes to a paused game', woke);
 
   // The practice drawing: everything the card holds, with every effect, before anyone sees a picture.
   const drawn = await g.page.evaluate(() => {

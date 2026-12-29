@@ -29,7 +29,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  party:
   const read = (g) => g.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 256), d = v.data; return { x: d[0], z: d[1], t: d[4], screen: dodo.state[0], phase: dodo.state[6], shared: dodo.g.shared() }; });
   const agree = async (rounds, who = all) => { const marks = new Map(); let same = 0, differs = 0; for (let i = 0; i < rounds; i++) { await pass(6, who); for (const g of who) { const s = (await read(g)).shared; if (!s?.markAt) continue; const was = marks.get(s.markAt); if (!was) marks.set(s.markAt, { mark: s.mark, by: new Set([g]) }); else if (!was.by.has(g)) { was.by.add(g); was.mark === s.mark ? same++ : differs++; } } } return { same, differs }; };
 
-  await pass(6); await press(all[0], 908); await pass(30); await press(all[0], 1202); await pass(6);
+  await pass(6); await press(all[0], 908); for (let i = 0; i < 60 && !await spot(all[0], 1202); i++) await pass(6); await press(all[0], 1202); await pass(6);
   const link = await all[0].page.evaluate(() => navigator.clipboard.readText()), hash = new URL(link).hash;
   check(/^#[A-Z2-9]{6}$/.test(hash), 'the first gets a link to send', link);
   for (const touch of [true, false, true]) all.push(await make(touch, hash));

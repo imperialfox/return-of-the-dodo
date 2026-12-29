@@ -57,7 +57,7 @@ pub fn Lab.new() -> Lab {
     Lab { page: 0, sort: 0, say: "", asking: false, field: [], recent: [], past: [], mark: "", due: false, who: sim.plain_recruit(0), many: 1, lots: false, last: [], laying: false, by_hand: false, tap: NO_FINGER, tap_x: 0.0, tap_y: 0.0, tap_t: 0.0, told: false, gauge: Gauge.new(false), brush: B_FOE, turn: false, quest: [], times: [], copy: "", sure: 0, catching: 0 }
 }
 
-pub fn App.testing(a: App) -> bool { a.kept.len() > 0 && !a.watching() && !a.sim.is_horde() }
+pub fn App.testing(a: App) -> bool { a.kept.len() > 0 && !a.watching() && !a.sim.is_horde() && !a.ropes.again }
 
 /// The text to store: always the real game, even from inside the test room.
 pub fn App.keepsake(a: App) -> str { if a.kept.len() > 0 { a.kept[0].save_text() } else { a.sim.save_text() } }
@@ -81,6 +81,7 @@ pub fn App.leave_lab(mut a: App) {
     if a.watching() { a.stop_watching(); return }
     let real = a.kept.pop() catch { _ => return }
     a.sim = move real
+    a.end_again()
     a.lab = Lab.new()
     a.lab_time = 1.0
     a.scene.scruff = -1.0
@@ -99,7 +100,7 @@ pub fn App.settle(mut a: App, s: Screen) {
     a.hurts.clear()
     a.hit_t = 0.0
     a.hp_lag = 1.0
-    a.danger = 0.0
+    a.calm_down()
     a.acc = 0.0
     a.open(s)
 }
@@ -377,14 +378,14 @@ pub fn App.lab_panel(mut a: App) {
     if told { a.lab_told(b.x, y + h * 0.5, lead - 8.0) }
     let x = b.x + lead
     let caps = a.ui.dev == .Pad && !small
-    if caps { x += a.key_cap(x, y + h * 0.5, "LB") + 6.0 }
+    if caps { x += a.key_cap(x, y + h * 0.5, a.ui.grips("LB")) + 6.0 }
     for i in 0..TABS.len() {
         let on = a.lab.page == i.to_u32()
         let w = a.ui.width(HEAD, sim.minf(h * 0.46, 19.0), TABS[i].0) + (if small { 22.0 } else { 26.0 })
         if a.ui.button(TABS[i].1, rect(x, y, w, h), TABS[i].0, if on { GOLD } else { INK2 }, true) && !on { a.turn_to(i.to_u32()); return }
         x += w + 5.0
     }
-    if caps { let _ = a.key_cap(x + 1.0, y + h * 0.5, "RB") }
+    if caps { let _ = a.key_cap(x + 1.0, y + h * 0.5, a.ui.grips("RB")) }
     let right = b.x + b.w - (if small { 40.0 } else { 46.0 })
     let some = a.lab.past.len() > 0
     let w: f32 = if small { 64.0 } else { 78.0 }

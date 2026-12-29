@@ -1,0 +1,60 @@
+/// The first trip: quiet, full where it should be, free to fail, and counted when it works.
+namespace sim
+
+priv fn shown(seed: u64) -> Sim { let s = Sim.new(seed); assert s.deploy_first(seed * 31); move s }
+
+test "the first trip is quiet and the crate is full" {
+    for seed in 1..40u64 {
+        let s = shown(seed)
+        assert s.is_first() && s.phase == .Raid && s.world.map == 0 && s.sky() == FAIR
+        assert s.mobs[0].kind == CLERK && s.world.walkable(s.mobs[0].x, s.mobs[0].z) && !s.world.blocked(s.mobs[0].x, s.mobs[0].z, 0.5)
+        for i in 1..s.mobs.len() { assert dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) > 35.0 }
+        let full = false
+        for c in s.caches { if dist(c.x, c.z, FIRST_CRATE.0, FIRST_CRATE.1) < 0.5 { full = c.items[0].id == T_VANILLA } }
+        assert full
+        let e = s.world.exits[FIRST_EXIT]
+        assert e.kind == 1
+        // Nobody stands beside the way there: the road along the south, then up past the overseer's house.
+        for p in [p2(28.0, 36.0), p2(44.0, 30.0), p2(40.0, 13.0), p2(e.x, e.z)] { for i in 1..s.mobs.len() { assert dist(s.mobs[i].x, s.mobs[i].z, p.x, p.z) > 12.0 } }
+    }
+}
+
+test "dying on it costs nothing and it can be done again" {
+    let s = shown(3)
+    let before = Sim.new(3)
+    s.die("A clerk")
+    assert s.phase == .Lost && s.pro.deaths == 0 && s.pro.remains.len() == 0
+    s.go_home()
+    assert s.pro.raids == 0 && s.pro.level == 1 && !s.on_loan()
+    assert bag_count(s.pro.pack, A_LIGHT) == bag_count(before.pro.pack, A_LIGHT) && s.pro.worn[0].id == G_PISTOL && s.pro.cash == before.pro.cash
+    assert s.deploy_first(9)
+}
+
+test "coming home from it counts" {
+    let s = shown(4)
+    let _ = bag_add(s.defs, mut s.pro.pack, item(T_VANILLA, 1))
+    s.escape()
+    assert s.phase == .Won && !s.on_loan() && s.pro.escapes == 1 && s.pro.level == 1
+    s.go_home()
+    assert s.pro.raids == 1 && bag_count(s.pro.pack, T_VANILLA) == 1 && s.any_claim() && s.claim(0)
+    // Only ever once.
+    assert !s.deploy_first(5)
+}
+
+test "a save in the middle of it goes on with it" {
+    let s = shown(6)
+    let text = s.save_text()
+    let q = Sim.new(1)
+    q.load_text(text) catch { _ => { assert false } }
+    assert q.is_first() && q.phase == .Raid && q.mobs[0].kind == CLERK
+    q.die("A clerk")
+    // Shut on the last panel: the trip is over, and still cost nothing.
+    let r = Sim.new(2)
+    r.load_text(q.save_text()) catch { _ => { assert false } }
+    assert r.phase == .Base && r.pro.raids == 0 && r.pro.worn[0].id == G_PISTOL && !r.on_loan()
+}
+
+test "lost property is not mistaken for it" {
+    let s = Sim.new(5)
+    assert s.deploy_lent(5) && s.on_loan() && !s.is_first()
+}

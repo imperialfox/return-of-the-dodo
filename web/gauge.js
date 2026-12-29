@@ -28,7 +28,7 @@ export class Gauge {
   /** What it runs on. Asked once, after the first picture. */
   device() {
     const h = this.host, gl = h.r.gl, x = gl.getExtension('WEBGL_debug_renderer_info');
-    return { browser: navigator.userAgent.slice(0, 200), touch: navigator.maxTouchPoints, card: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 120), screen: [screen.width, screen.height], dpr: devicePixelRatio, quick: h.quick, loaded: Math.round(h.last) };
+    return { browser: navigator.userAgent.slice(0, 200), touch: navigator.maxTouchPoints, card: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 120), screen: [screen.width, screen.height], dpr: devicePixelRatio, quick: h.quick, deck: h.deck, loaded: Math.round(h.last) };
   }
 
   /** The page was away, so the wait since the last picture says nothing. */
@@ -169,7 +169,7 @@ export class Gauge {
       let late = 0; for (let i = Math.ceil(mid * 1.5 / STEP); i <= BINS; i++) late += g.bins[i];
       this.doc.lines.push({ t: at, place, n: g.n, fps: r1(1000 * g.n / g.sum), mid: r1(mid), p95: r1(g.at(0.95)), p99: r1(g.at(0.99)), max: Math.round(g.max), late,
         busy: [r1(p.busy.at(0.5)), r1(p.busy.at(0.99))], card: p.card.n ? [r1(p.card.at(0.5)), r1(p.card.max)] : null, draws: Math.round(p.draws / g.n), ktris: Math.round(p.tris / g.n / 1000),
-        rung: h.rung, low: p.low, setting: h.state[4], size: [...h.r.size], window: [innerWidth, innerHeight], keys: this.keys, clicks: this.clicks, moves: this.moves, off: Math.round(this.off / 1000), went: Math.round(this.went), dev: h.state[3], pad: !!h.input.pad, ...(friend ? { friend } : {}) });
+        rung: h.rung, low: p.low, setting: h.state[4], cap: h.state[16], size: [...h.r.size], window: [innerWidth, innerHeight], keys: this.keys, clicks: this.clicks, moves: this.moves, off: Math.round(this.off / 1000), went: Math.round(this.went), dev: h.state[3], pad: !!h.input.pad, ...(friend ? { friend } : {}) });
       this.keys = this.clicks = this.moves = this.off = this.went = 0;
     }
     this.places = {}; this.place = null; this.spent = 0;

@@ -1,0 +1,35 @@
+namespace app
+
+test "a Deck gets its settings once, and what the player chose is left alone" {
+    let a = App.new(5)
+    a.fit_deck(true)
+    assert a.set.quality == DECK && a.set.cap == 45 && a.set.print == 1 && a.asks & 34 == 34
+    a.set.quality = 1
+    a.set.cap = 0
+    a.asks = 0
+    a.fit_deck(true)
+    assert a.set.quality == 1 && a.set.cap == 0 && a.asks == 0
+    let b = App.new(5)
+    b.set.quality = 3
+    b.fit_deck(false)
+    assert b.set.quality == 3 && b.set.cap == 60
+}
+
+test "a number of pictures nobody offers is put right" {
+    let s = default_settings()
+    s.cap = 7
+    s.quality = 8
+    s.mend()
+    assert s.cap == 0 && s.quality == 0
+    s.cap = 45
+    s.quality = DECK
+    s.mend()
+    assert s.cap == 45 && s.quality == DECK && s.level() == 7 && cap_place(45) == 3
+}
+
+test "shoulder buttons go by the names on the device" {
+    let u = Ui.new()
+    assert u.grips("Hold LT, then RB") == "Hold LT, then RB"
+    u.deck = true
+    assert u.grips("Hold LT, then RB") == "Hold L2, then R1" && u.grips("Left stick click") == "L3"
+}

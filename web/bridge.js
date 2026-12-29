@@ -150,7 +150,7 @@ export async function furnish(game, r, note = async () => {}) {
   r.soil = r.image(game.paint(7), 512, 512, true); await note(++done, total);
   r.turf = r.image(game.paint(8), 512, 512, true); await note(++done, total);
   r.lands = {}; r.maps = {}; r.covers = {}; // by map number
-  const hand = game.words('state', 2, 16).data[9] >> 4;
+  const hand = game.words('state', 2, 32).data[9] >> 4;
   for (const [map, splat, cover] of [[0, 0, 5], [3, 3, 6]]) {
     r.covers[map] = r.texture(256, 256, r.gl.RGBA8, r.gl.RGBA, r.gl.UNSIGNED_BYTE, r.gl.NEAREST, game.paint(cover)); await note(++done, total);
     r.lands[map] = r.image(game.paint(splat), 512, 512, false); await note(++done, total);

@@ -49,7 +49,19 @@ A plaster house in the east with a good strongbox and two clerks at most. A fine
 ## The cane fields
 <!-- also: cane sugar field grass hide boar monkeys moves bends parts rustle -->
 
-Tall cane hides you, and it hides macaques and bailiffs too. It leans aside as you push through and swings back behind you, which is only for show: nobody sees you any sooner for it. If a clump or a bush shakes by itself, something is in there. Mostly it is a lizard, and it runs out. If nothing does, be careful. There are three fields: west and east of the south road, and one south of the mill.
+Tall cane hides you, and it hides macaques and bailiffs too. It leans aside as you push through and swings back behind you, which is only for show: nobody sees you any sooner for it. If a clump shakes by itself, see [Small animals](#small-animals). There are three fields: west and east of the south road, and one south of the mill.
+
+## Small animals
+<!-- also: animals wildlife crab crabs gull gulls seagull seagulls birds butterfly butterflies dragonfly firefly fireflies bat bats gecko lizard fish bush bushes rustle rustles rustling shakes moved creature creatures -->
+
+Crabs and gulls keep to the coast. Butterflies and dragonflies are out in fair weather, and fireflies and bats at dusk. None of them can be shot, caught or eaten, and they give nobody away.
+
+A bush that shakes by itself is the one thing to watch. Mostly it is a lizard, and it runs out. If nothing runs out, somebody you cannot see may be within 13 metres. It is never another dodo.
+
+## Footprints
+<!-- also: footprint footprints prints tracks sand mud paw hoof -->
+
+Everybody leaves footprints in sand, and in mud after rain: a bird's foot for a dodo, paws for most of the staff, hooves for the boars. Read them to see who went by. No enemy reads yours. A [Tracker](company.md) follows where you walked on any ground, prints or none.
 
 ## Locked rooms
 <!-- also: locked door key vault secret shed museum pay office open unlock -->
