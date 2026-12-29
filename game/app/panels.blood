@@ -31,6 +31,7 @@ pub fn App.panels(mut a: App) {
         .Crew => a.crew_panel()
         .Wrong => a.wrong_panel()
         .Shelf => a.shelf_panel()
+        .Ferry => a.ferry_panel()
         .Ship => a.ship_panel()
         .Story => a.story_panel()
         .Proofs => a.proofs_panel()
@@ -586,10 +587,11 @@ priv fn App.nest_panel(mut a: App) {
         a.ui.text(HEAD, 18.0, b.x + b.w * 0.55, y, "$n", GOLD, 1.0, .Right)
     }
     let y = b.y + 14.0 + 5.0 * rh + 6.0
-    let _ = a.ui.para(BODY, if small { 13.5 } else { 16.0 }, b.x + 6.0, y, b.w - 12.0, "Your progress saves itself in this browser. Keep a copy if you clear your browsing data or change phones.", DIM, 1.0)
+    let _ = a.ui.para(BODY, if small { 13.5 } else { 16.0 }, b.x + 6.0, y, b.w - 12.0, if a.wrong.can { "Your progress saves itself in this browser. Keep a copy before you clear your browsing data." } else { "Your progress saves itself in this browser. Keep a copy if you clear your browsing data or change phones." }, DIM, 1.0)
     let bh: f32 = if small { 42.0 } else { 52.0 }
     let bw = (b.w - 24.0) / 4.0
     let by = b.y + b.h - bh
+    if a.wrong.can { if a.ui.button(3664, rect(b.x, by - bh - 8.0, b.w, bh), "Move to another device", LEAF, !a.together()) { a.open_ferry(true); return } }
     if a.ui.button(500, rect(b.x, by, bw, bh), "Keep a copy", GOLD, true) { a.asks |= 4 }
     if a.ui.button(501, rect(b.x + bw + 8.0, by, bw, bh), "Load a copy", INK2, true) { a.asks |= 8 }
     if a.ui.button(502, rect(b.x + (bw + 8.0) * 2.0, by, bw, bh), "Settings", INK2, true) { a.from = .Nest; a.open(.Settings); return }
@@ -725,7 +727,9 @@ priv fn App.pause_panel(mut a: App) {
     if a.ui.button(606, rect(b.x, b.y + (bh + 8.0) * 4.0, if shelf { hw } else { b.w }, bh), "Test room", INK2, !a.together()) { a.enter_lab(); return }
     if shelf { if a.ui.button(610, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 4.0, hw, bh), "Trips and saves", INK2, !a.together()) { a.open_shelf(); return } }
     if raid {
-        if a.ui.button(604, rect(b.x, b.y + (bh + 8.0) * 5.0, b.w, bh), if a.confirm == 1 { "Lose what you carry?" } else { "Give up this trip" }, if a.confirm == 1 { RED } else { INK2 }, true) {
+        let move_on = a.wrong.can && !a.together()
+        if move_on { if a.ui.button(3664, rect(b.x, b.y + (bh + 8.0) * 5.0, hw, bh), "Move this save", INK2, true) { a.open_ferry(true); return } }
+        if a.ui.button(604, rect(if move_on { b.x + hw + 8.0 } else { b.x }, b.y + (bh + 8.0) * 5.0, if move_on { hw } else { b.w }, bh), if a.confirm == 1 { "Lose what you carry?" } else { "Give up this trip" }, if a.confirm == 1 { RED } else { INK2 }, true) {
             if a.confirm == 1 { a.tell(sim.simply(.Abandon)); a.open(.Play) } else { a.confirm = 1 }
         }
     } else if a.ui.button(613, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 5.0, hw, bh), "Horde mode", INK2, !a.together()) { a.from = .Pause; a.open(.Shift) }
@@ -879,7 +883,7 @@ pub fn App.title(mut a: App) {
     if a.ui.button(901, rect(x, by + n * (bh + 10.0), hw, bh), "New dodo", if a.has_save { INK2 } else { GOLD }, true) { if a.has_save { a.confirm = 2 } else { a.fresh() } }
     if a.ui.button(906, rect(x + hw + 8.0, by + n * (bh + 10.0), hw, bh), "Test room", INK2, !a.together()) { a.enter_lab(); return }
     if a.ui.button(902, rect(x, by + (n + 1.0) * (bh + 10.0), hw, bh), "Settings", INK2, true) { a.from = .Title; a.open(.Settings) }
-    if a.ui.button(905, rect(x + hw + 8.0, by + (n + 1.0) * (bh + 10.0), hw, bh), "Load a copy", INK2, true) { a.asks |= 8 }
+    if a.ui.button(905, rect(x + hw + 8.0, by + (n + 1.0) * (bh + 10.0), hw, bh), if a.wrong.can { "Move a save" } else { "Load a copy" }, INK2, true) { if a.wrong.can { a.open_ferry(false); return }; a.asks |= 8 }
     // Beside the first button where there is no room for another row.
     if a.ui.button(910, if tight { rect(x + hw + 8.0, by, hw, bh) } else { rect(x, by + (n + 2.0) * (bh + 10.0), bw, bh) }, if a.night.text.len() == 0 { "Horde mode" } else if tight { "Your night" } else { "Horde mode: your night" }, if a.night.text.len() > 0 { GOLD } else { INK2 }, !a.together()) { a.from = .Title; a.open(.Shift); return }
     a.toasts_up(h - a.ui.b - 44.0, 3)

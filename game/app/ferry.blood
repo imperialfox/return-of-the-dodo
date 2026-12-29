@@ -1,0 +1,210 @@
+/// Moving a save to another device: a code to scan or type there, and what has arrived from elsewhere.
+/// The host carries it, through the page's own private store. What arrives is shown beside what is here, and nothing
+/// is replaced until the player says so. What it replaces is put on the shelf first.
+namespace app
+
+priv const FERRY: u32 = 3660
+/// Letters and figures in a code. The host makes it, without I, O, 0 and 1.
+priv const CODE: u64 = 6
+
+/// A save from another device, and in words what is in it.
+priv struct Arrival { from: str, when: str, code: str, text: str, says: (str, str), trips: u32 }
+
+@derive(std.Json)
+priv struct Parcel { from: str, when: str, code: str, text: str }
+
+/// What the host tells about the code: 0 there is none, 1 being made, 2 ready, 3 it could not be made;
+/// and about looking for one: 0 nothing, 1 looking, 2 none found, 3 no connection, 4 what was here could not be put away.
+@derive(std.Json)
+priv struct Desk { device: str, code: str, link: str, sent: u32, look: u32 }
+
+@derive(std.Json)
+priv struct Deed { act: str, code: str, keep: bool }
+
+pub struct Ferry {
+    pub from: Screen
+    pub note: str
+    pub field: Vec<f32>
+    desk: Desk
+    qr: Vec<Qr>
+    guest: Vec<Arrival>
+    act: str
+    asked: str
+    /// It arrived, but this copy of the game cannot read it.
+    odd: bool
+    /// A whole code has been typed since the last picture.
+    due: bool
+}
+
+pub fn Ferry.new() -> Ferry { Ferry { from: .Title, note: "", field: [], desk: Desk { device: "device", code: "", link: "", sent: 0, look: 0 }, qr: [], guest: [], act: "", asked: "", odd: false, due: false } }
+
+/// What the player asked for, for the host to do.
+pub fn App.ferry_deed(a: App) -> str { std.json.encode(Deed { act: a.ferry.act.clone(), code: a.ferry.asked.clone(), keep: a.has_save }) }
+
+priv fn App.ferry_ask(mut a: App, act: str) { a.toasts.clear(); a.ferry.act = act.clone(); a.asks |= 262144 }
+
+/// `send`: whoever opened this came to take the game elsewhere, so a code is made at once.
+pub fn App.open_ferry(mut a: App, send: bool) {
+    a.ferry.from = a.screen
+    a.ferry.note = ""
+    a.ferry.asked = ""
+    a.ferry.odd = false
+    a.ferry.guest.clear()
+    a.ferry.qr.clear()
+    a.ferry.desk.code = ""
+    a.ferry.desk.sent = 0
+    a.ferry.desk.look = 0
+    a.wiki.rev += 1
+    a.open(.Ferry)
+    a.ferry_ask(if send && a.can_send() { "send" } else { "look" })
+}
+
+priv fn App.can_send(a: App) -> bool { a.has_save && !a.together() }
+
+pub fn App.ferry_desk(mut a: App, text: str) -> bool {
+    let got = std.json.decode<Desk>(text) catch { _ => return false }
+    if got.link != a.ferry.desk.link || got.link.len() > 0 && a.ferry.qr.len() == 0 {
+        a.ferry.qr.clear()
+        if got.link.len() > 0 { let q = qr_of(got.link); if q is .Some(v) { a.ferry.qr.push(v) } }
+    }
+    a.ferry.desk = move got
+    true
+}
+
+/// Something has arrived. It is only looked at here. False if it cannot be read.
+pub fn App.ferry_in(mut a: App, text: str) -> bool {
+    let p = std.json.decode<Parcel>(text) catch { _ => return false }
+    let s = sim.Sim.new(1)
+    let ok = true
+    s.load_text(p.text) catch { _ => { ok = false } }
+    // While the page was still loading. Only from the title: nobody is pulled out of a game for this.
+    if a.screen == .Title && a.confirm == 0 { a.ferry.from = .Title; a.ferry.note = ""; a.ferry.asked = ""; a.wiki.rev += 1; a.open(.Ferry) }
+    a.ferry.odd = !ok
+    a.ferry.desk.look = 0
+    if !ok { return false }
+    a.ferry.guest = [Arrival { from: p.from.clone(), when: p.when.clone(), code: p.code.clone(), text: p.text.clone(), says: gist(s), trips: s.pro.raids }]
+    true
+}
+
+/// A save in two lines.
+priv fn gist(s: sim.Sim) -> (str, str) {
+    let at = if s.phase == .Raid { "On a trip: ${where_of(s)}, ${clock(s.t)}" } else { "At home in the Nest" }
+    (move at, "${s.pro.cash} rupees, ${s.pro.raids} ${if s.pro.raids == 1 { "trip" } else { "trips" }}")
+}
+
+/// Only what may stand in a code, in capitals. Empty until there is a whole one.
+pub fn code_in(typed: str) -> str {
+    let out: Vec<u8> = []
+    for i in 0..typed.len() {
+        let c = typed.byte(i)
+        if c >= 'a' && c <= 'z' { c -= 32 }
+        if c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' { out.push(c) }
+    }
+    if out.len() == CODE { std.text.from_utf8_lossy(out) } else { "" }
+}
+
+/// Typing is enough: a whole code is looked up by itself.
+pub fn App.ferry_typed(mut a: App, text: str) {
+    a.ferry.note = text.clone()
+    let code = code_in(text)
+    if code.len() == 0 { a.ferry.asked = ""; if a.ferry.desk.look == 2 { a.ferry.desk.look = 0 } }
+    else if code != a.ferry.asked { a.ferry.asked = move code; a.ferry.desk.look = 1; a.ferry.odd = false; a.ferry.due = true }
+}
+
+pub fn App.ferry_panel(mut a: App) {
+    a.ferry.field.clear()
+    let small = a.ui.small
+    let b = a.sheet("Move your save", 900.0, 520.0, false)
+    if a.screen != .Ferry { return }
+    // Typed since the last picture. What a picture asks for is forgotten when the next begins, so it is asked for here.
+    if a.ferry.due { a.ferry.due = false; a.ferry_ask("find") }
+    let lw = b.w * (if small { 0.42 } else { 0.44 })
+    a.ui.fill(rect(b.x + lw + 13.0, b.y + 4.0, 1.4, b.h - 8.0), CREAM, 0.18, 0.0)
+    a.ferry_out(rect(b.x, b.y, lw, b.h))
+    if a.screen != .Ferry { return }
+    a.ferry_home(rect(b.x + lw + 28.0, b.y, b.w - lw - 28.0, b.h))
+}
+
+/// The left half: this save, for another device.
+priv fn App.ferry_out(mut a: App, b: Box) {
+    let small = a.ui.small
+    let size: f32 = if small { 14.0 } else { 17.0 }
+    let bh: f32 = if small { 42.0 } else { 52.0 }
+    a.ui.text(HEAD, if small { 17.0 } else { 21.0 }, b.x + 4.0, b.y + 10.0, "To another device", GOLD, 1.0, .Left)
+    let y = b.y + (if small { 26.0 } else { 34.0 })
+    if !a.can_send() { let _ = a.ui.para(BODY, size, b.x + 4.0, y, b.w - 8.0, if a.has_save { "Not while you are out with friends." } else { "There is no dodo here to send yet." }, CREAM, 1.0); return }
+    if a.ferry.desk.sent != 2 {
+        let line = if a.ferry.desk.sent == 1 { "Making a code..." } else if a.ferry.desk.sent == 3 { "The code could not be made. Check the connection and try again." } else { "Get a code for this save, as it is right now. This device keeps its own." }
+        let used = a.ui.para(BODY, size, b.x + 4.0, y, b.w - 8.0, line, CREAM, 1.0)
+        if a.ferry.desk.sent != 1 { if a.ui.button(FERRY, rect(b.x, y + used + 14.0, b.w, bh), if a.ferry.desk.sent == 3 { "Try again" } else { "Show the code" }, GOLD, true) { a.ferry.desk.sent = 1; a.ferry_ask("send") } }
+        return
+    }
+    let code: str = a.ferry.desk.code.clone()
+    let split = if code.len() == CODE { "${code[0..3]} ${code[3..6]}" } else { code.clone() }
+    let cs: f32 = if small { 30.0 } else { 40.0 }
+    let line = if a.ferry.qr.len() > 0 { "Scan it with the other device, or type the code there." } else { "On the other device, open the game and this panel, then type the code there." }
+    let words = a.ui.para_tall(BODY, size, b.w - 8.0, line)
+    let foot = b.y + b.h - words
+    if a.ferry.qr.len() > 0 {
+        let s = sim.minf(b.w, foot - cs * 1.25 - y - 4.0)
+        let q = a.ferry.qr.remove(0) catch { _ => return }
+        a.ui.qr(rect(b.x + (b.w - s) * 0.5, y, s, s), q)
+        a.ferry.qr.push(move q)
+        a.ui.text(HEAD, cs, b.x + b.w * 0.5, foot - cs * 0.62, split, CREAM, 1.0, .Mid)
+        let _ = a.ui.para(BODY, size, b.x + 4.0, foot, b.w - 8.0, line, CREAM, 1.0)
+    } else {
+        a.ui.text(HEAD, cs * 1.5, b.x + b.w * 0.5, y + cs * 1.4, split, CREAM, 1.0, .Mid)
+        let _ = a.ui.para(BODY, size, b.x + 4.0, y + cs * 2.8, b.w - 8.0, line, CREAM, 1.0)
+    }
+}
+
+/// The right half: a save from another device, for this one.
+priv fn App.ferry_home(mut a: App, b: Box) {
+    let small = a.ui.small
+    let size: f32 = if small { 14.0 } else { 17.0 }
+    let bh: f32 = if small { 42.0 } else { 52.0 }
+    a.ui.text(HEAD, if small { 17.0 } else { 21.0 }, b.x + 4.0, b.y + 10.0, "To this ${a.ferry.desk.device}", GOLD, 1.0, .Left)
+    let y = b.y + (if small { 26.0 } else { 34.0 })
+    if a.ferry.guest.len() > 0 {
+        let from: str = a.ferry.guest[0].from.clone()
+        let there = a.ferry.guest[0].says.clone()
+        let more = a.ferry.guest[0].trips
+        let ch: f32 = if small { 74.0 } else { 92.0 }
+        a.ferry_card(rect(b.x, y, b.w, ch), "From your $from, ${a.ferry.guest[0].when}", there, LEAF)
+        let s = if a.kept.len() > 0 { a.kept[0].pro.raids } else { a.sim.pro.raids }
+        let here = if a.has_save { if a.kept.len() > 0 { gist(a.kept[0]) } else { gist(a.sim) } } else { ("Nothing yet", "") }
+        a.ferry_card(rect(b.x, y + ch + 8.0, b.w, ch), "On this ${a.ferry.desk.device} now", here, CREAM)
+        let ty = y + (ch + 8.0) * 2.0
+        let line = if a.ferry.desk.look == 4 { "What is here could not be put away safely, so nothing was changed." } else if a.has_save && s > more { "The one here has made more trips. It will be kept under Trips and saves." } else if a.has_save { "The one here will be kept under Trips and saves, so you can go back to it." } else { "" }
+        let _ = a.ui.para(BODY, size, b.x + 4.0, ty, b.w - 8.0, line, if a.ferry.desk.look == 4 || a.has_save && s > more { 0xffb09e } else { CREAM }, 1.0)
+        let hw = (b.w - 8.0) * 0.5
+        let by = b.y + b.h - bh
+        if a.ui.button(FERRY + 1, rect(b.x, by, hw, bh), "Play the one from there", GOLD, !a.together()) { a.ferry.asked = a.ferry.guest[0].code.clone(); a.ferry_ask("take") }
+        if a.ui.button(FERRY + 2, rect(b.x + hw + 8.0, by, hw, bh), if a.has_save { "Keep the one here" } else { "Not now" }, INK2, true) { a.ferry.asked = a.ferry.guest[0].code.clone(); a.ferry_ask("leave"); a.close() }
+        return
+    }
+    let typing = a.ui.dev != .Pad
+    let used = a.ui.para(BODY, size, b.x + 4.0, y, b.w - 8.0, if typing { "On the other device, open this panel to get a code. Then type it here." } else { "On the other device, open this panel to get a code. Then look for it here." }, CREAM, 1.0)
+    let at = y + used + 12.0
+    if typing {
+        let box = rect(b.x, at, b.w, bh)
+        a.ui.frame(box, 0x07100f, 0.7, 10.0, CREAM, 0.35, 1.4)
+        a.ferry.field = [(box.x + 14.0) * a.ui.k, box.y * a.ui.k, (box.w - 28.0) * a.ui.k, bh * a.ui.k, sim.maxf(24.0 * a.ui.k, 16.0)]
+        at += bh + 10.0
+    }
+    if a.ui.button(FERRY + 3, rect(b.x, at, b.w, bh), "Look for one without a code", INK2, a.ferry.desk.look != 1) { a.ferry.asked = ""; a.ferry.odd = false; a.ferry.desk.look = 1; a.ferry_ask("newest") }
+    let line = if a.ferry.odd { "That save cannot be read here. This page may be older than the other one: load it again and try once more." } else { match a.ferry.desk.look { 1 => "Looking...", 2 => if a.ferry.asked.len() > 0 { "Nothing under that code. It may be mistyped or more than a day old." } else { "Nothing has been sent from another device in the last day." }, 3 => "Your saves could not be reached. Check the connection and try again.", _ => "" } }
+    let _ = a.ui.para(BODY, size, b.x + 4.0, at + bh + 12.0, b.w - 8.0, line, if a.ferry.odd || a.ferry.desk.look > 1 { 0xffb09e } else { CREAM }, 1.0)
+    if a.ui.button(905, rect(b.x, b.y + b.h - bh, b.w, bh), "Load a copy from a file", INK2, !a.together()) { a.asks |= 8 }
+}
+
+priv fn App.ferry_card(mut a: App, b: Box, head: str, says: (str, str), hex: u32) {
+    let small = a.ui.small
+    let size: f32 = if small { 14.0 } else { 17.0 }
+    a.ui.frame(b, INK2, CARD, 9.0, hex, 0.5, 1.4)
+    let room = b.w - 24.0
+    let hs = size + 2.0
+    a.ui.text(HEAD, hs * sim.minf(1.0, room / sim.maxf(a.ui.width(HEAD, hs, head), 1.0)), b.x + 12.0, b.y + b.h * 0.22, head, hex, 1.0, .Left)
+    a.ui.text(BODY, size * sim.minf(1.0, room / sim.maxf(a.ui.width(BODY, size, says.0), 1.0)), b.x + 12.0, b.y + b.h * 0.52, says.0, CREAM, 1.0, .Left)
+    a.ui.text(BODY, size, b.x + 12.0, b.y + b.h * 0.8, says.1, CREAM, 1.0, .Left)
+}
