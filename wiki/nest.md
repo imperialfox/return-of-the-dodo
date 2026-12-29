@@ -3,6 +3,17 @@
 
 A hollow in the earth under an old cellar hatch, with what is left of your ship. Nothing can hurt you here, and time stands still outside.
 
+## Who lives here
+<!-- also: who characters people neighbours residents tortoise rail solitaire madame rale old cylindraspis friends npc talk -->
+
+Three others are officially extinct too, and were hiding in the cellar when you came through its roof.
+
+- **Old Cylindraspis**, a giant tortoise, is [the trader](nest.md).
+- **Madame Rale**, a red rail, sets [the errands](errands.md) and the small jobs.
+- **The solitaire** keeps the workbench. It makes things, fits parts and improves the Nest.
+
+The dodos you bring home move in as well.
+
 ## Up the hatch
 <!-- also: hatch kit kits loadout loadouts preset presets outfit set aside equip quickly prepare pack ready warnings fix trip menu -->
 
@@ -25,7 +36,7 @@ Up the hatch, choose "Lost property" in place of "Your own things" and you go ou
 The museum does not count these trips. Errands do not get on, nothing is proven, and the trader brings out no new goods. Remains you left behind earlier stay where they are, for a trip of your own. The box is good for one trip, and fills up again while you are out in your own things for at least a minute and a half. You go alone.
 
 ## The stash
-<!-- also: chest storage store box keep items space fill top up my magazines magazine load guns -->
+<!-- also: chest storage store box keep items space bigger stash fill top up my magazines magazine load guns -->
 
 Everything in it is safe for good. "Store pockets" empties your pockets into it. It has 30 places to begin with. "Fill guns" loads the guns you wear, from the stash first, each with the rounds already in it.
 
@@ -70,7 +81,7 @@ Some are bought and some are earned with a proof of life. A helmet goes on in pl
 <!-- end -->
 
 ## The trader
-<!-- also: shop buy sell merchant vendor store tortoise cylindraspis prices best price demand short of pays more when to sell -->
+<!-- also: shop buy sell stuff merchant vendor store tortoise cylindraspis prices best price demand short of pays more when to sell -->
 
 Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear each time you come home alive. The trader pays 55 % of an item's price, and less when it is worn. He is always short of three things, though, and pays 80 % for those until your next trip. Under "Sell and mend" a coin marks them, and "What is it for?" says so too. "Same again" buys everything you bought on your last visit in one press.
 
