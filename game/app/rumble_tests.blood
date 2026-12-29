@@ -165,3 +165,51 @@ test "each boss rumbles as hard as it goes the first time he sees the dodo, and 
         assert if kind == sim.CLERK { a.rumble.on.len() == 0 } else { a.rumble.on.len() == 2 }
     }
 }
+
+/// How often sound `no` was asked for.
+priv fn asked(a: App, no: f32) -> u32 { let n: u32 = 0; for i in 0..a.sounds.len() { if i % 9 == 0 && a.sounds[i] == no { n += 1 } }; n }
+
+test "a near miss is a whizz and a small flinch, smaller than a perfect roll, and a volley is one" {
+    let a = App.new(5)
+    a.sounds.clear()
+    a.sim.events.clear()
+    let me = a.sim.home
+    let (x, z) = (a.sim.me.x + 0.5, a.sim.me.z)
+    for who in [me + 1, me, me, me] { a.sim.events.push(sim.Event { kind: .Whizz, x, z, a: 1.0, b: 0.0, who }) }
+    a.hear()
+    assert asked(a, 77.0) == 1 && a.scene.push > 0.08 && a.scene.push < 0.12
+    // Fire that goes on is felt less and less.
+    a.scene.push = 0.0
+    a.near_t = 0.2
+    a.sim.events.push(sim.Event { kind: .Whizz, x, z, a: 1.0, b: 0.0, who: me })
+    a.hear()
+    assert asked(a, 77.0) == 2 && a.scene.push > 0.0 && a.scene.push < 0.05
+    // The next one hit: that says enough.
+    a.near_t = 9.0
+    a.scene.push = 0.0
+    a.sim.events.push(sim.Event { kind: .Whizz, x, z, a: 1.0, b: 0.0, who: me })
+    a.sim.events.push(sim.Event { kind: .Hurt, x, z, a: 5.0, b: 0.0, who: me })
+    a.hear()
+    assert asked(a, 77.0) == 2
+}
+
+test "the last few rounds of a magazine sound hollow, the very last most of all, and none while nothing runs out" {
+    for (load, want) in [(9u32, 0u32), (4, 0), (3, 1), (1, 1), (0, 1)] {
+        let a = App.new(5)
+        a.sim = sim.Sim.test_room(3)
+        a.sim.endless = false
+        let it = sim.loaded(sim.G_PISTOL, 1.0)
+        it.load = load
+        a.sim.pro.worn[0] = it
+        a.sim.me.slot = 0
+        a.sim.events.clear()
+        a.sounds.clear()
+        a.sim.events.push(sim.Event { kind: .Shot, x: a.sim.me.x, z: a.sim.me.z, a: 1.0, b: 0.0, who: a.sim.home })
+        a.hear()
+        assert asked(a, HOLLOW) == want
+        a.sim.endless = true
+        a.sim.events.push(sim.Event { kind: .Shot, x: a.sim.me.x, z: a.sim.me.z, a: 1.0, b: 0.0, who: a.sim.home })
+        a.hear()
+        assert asked(a, HOLLOW) == want
+    }
+}

@@ -558,3 +558,28 @@ test "a temp's blow can be slipped at the last moment too" {
         assert (if n > 0 { 1u32 } else { 0 }) == want && s.me.hp == 100.0
     }
 }
+
+/// Close calls reported for a round that goes by `off` metres to one side.
+priv fn whizzes(off: f32, roll: bool) -> (u32, f32) {
+    let s = quiet(-10.0, 33.0)
+    s.add_mob(CLERK, -10.0, 43.0, -10.0, 43.0, 0.0, 0)
+    s.mobs[0].post = ASLEEP
+    s.shots.push(Shot { x: -10.0 + off, z: 39.0, dx: 0.0, dz: -1.0, speed: 30.0, left: 20.0, dmg: 10.0, pen: 0, range: 30.0, gone: 0.0, owner: 0, steady: false, through: 0, met: 0, lot: .None, rum: .None })
+    let n: u32 = 0
+    for i in 0..40u32 {
+        let w = idle_intent()
+        if roll && i == 8 { w.dodge = true; w.mx = 1.0 }
+        s.tick(w)
+        for e in s.events { if e.kind == .Whizz { n += 1 } }
+        s.events.clear()
+    }
+    (n, s.me.hp)
+}
+
+test "a round that only just misses is a close call, once, and one that hits, goes wide or is rolled under is none" {
+    assert whizzes(0.6, false) == (1, 100.0)
+    assert whizzes(-0.6, false) == (1, 100.0)
+    assert whizzes(1.6, false) == (0, 100.0)
+    assert whizzes(0.0, false).0 == 0 && whizzes(0.0, false).1 < 100.0
+    assert whizzes(0.0, true) == (0, 100.0)
+}

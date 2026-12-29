@@ -97,10 +97,10 @@ priv struct Bang { long: f32, wide: f32, life: f32, arms: u32, turn: f32, sparks
 priv const BANGS: [Bang; 6] = [
     Bang { long: 0.85, wide: 0.20, life: 0.060, arms: 0, turn: 0.0, sparks: 2, puffs: 2, light: 0.85, reach: 6.0, jump: 0.9, push: 0.05, warm: 0.10, brass: 0.10 },
     Bang { long: 0.70, wide: 0.17, life: 0.050, arms: 1, turn: 0.75, sparks: 1, puffs: 1, light: 0.62, reach: 5.5, jump: 0.6, push: 0.03, warm: 0.07, brass: 0.09 },
-    Bang { long: 1.10, wide: 0.30, life: 0.095, arms: 4, turn: 0.42, sparks: 9, puffs: 7, light: 1.55, reach: 8.5, jump: 1.5, push: 0.15, warm: 0.34, brass: 0.0 },
-    Bang { long: 1.00, wide: 0.20, life: 0.060, arms: 2, turn: 1.0, sparks: 2, puffs: 2, light: 0.95, reach: 7.0, jump: 0.85, push: 0.045, warm: 0.09, brass: 0.13 },
-    Bang { long: 1.85, wide: 0.25, life: 0.100, arms: 2, turn: 1.3, sparks: 5, puffs: 6, light: 1.60, reach: 9.5, jump: 1.6, push: 0.18, warm: 0.42, brass: 0.17 },
-    Bang { long: 1.25, wide: 0.27, life: 0.085, arms: 0, turn: 0.0, sparks: 5, puffs: 5, light: 1.30, reach: 8.0, jump: 1.45, push: 0.12, warm: 0.24, brass: 0.0 },
+    Bang { long: 1.10, wide: 0.30, life: 0.095, arms: 4, turn: 0.42, sparks: 9, puffs: 7, light: 1.55, reach: 8.5, jump: 1.8, push: 0.18, warm: 0.34, brass: 0.0 },
+    Bang { long: 1.00, wide: 0.20, life: 0.060, arms: 2, turn: 1.0, sparks: 2, puffs: 2, light: 0.95, reach: 7.0, jump: 1.0, push: 0.055, warm: 0.09, brass: 0.13 },
+    Bang { long: 1.85, wide: 0.25, life: 0.100, arms: 2, turn: 1.3, sparks: 5, puffs: 6, light: 1.60, reach: 9.5, jump: 2.0, push: 0.22, warm: 0.42, brass: 0.17 },
+    Bang { long: 1.25, wide: 0.27, life: 0.085, arms: 0, turn: 0.0, sparks: 5, puffs: 5, light: 1.30, reach: 8.0, jump: 1.6, push: 0.135, warm: 0.24, brass: 0.0 },
 ]
 
 /// A tongue of burning powder, out of `q` along `yaw`.
@@ -162,6 +162,69 @@ pub struct Rock {
     pub yaw: f32, pub far: f32
     /// Just hit where it hurts most: 1 fades to 0 with the flash, which is red as long as this lasts.
     pub red: f32
+    /// Seconds left of standing stock still for having been hit, where that is, and how far along its stride it was; seconds until it may again.
+    pub hold: f32, pub at: (f32, f32, f32), pub rest: f32
+    /// How far it is drawn from where it is, and behind in its stride. It makes that up in a moment.
+    pub off: (f32, f32, f32)
+    /// How late it goes down, dead of it.
+    pub late: f32
+}
+
+pub const UNROCKED: Rock = Rock { yaw: 0.0, far: 0.0, red: 0.0, hold: 0.0, at: (0.0, 0.0, 0.0), rest: 0.0, off: (0.0, 0.0, 0.0), late: 0.0 }
+
+/// The tiny pause when a shot of yours lands, in seconds: a hit, a critical one, the last one. Only the one that was hit stops, and the gun with it.
+/// The game itself goes on, so nothing stutters in a crowd and friends stay in step.
+const PAUSE: f32 = 0.055
+const PAUSE_CRIT: f32 = 0.075
+const PAUSE_KILL: f32 = 0.105
+/// Nobody is stopped more often than this, or an automatic would nail them to the ground, and the gun no more often either.
+const PAUSE_REST: f32 = 0.34
+
+/// Stop whoever was hit at (x, z).
+priv fn Scene.halt(mut c: Scene, s: sim.Sim, x: f32, z: f32, long: f32) {
+    if c.stop_rest <= 0.0 || long >= PAUSE_KILL { c.stop = sim.minf(long, PAUSE_CRIT); c.stop_rest = PAUSE_REST }
+    let near: f32 = 0.7
+    let who: i64 = -1
+    for i in 0..s.mobs.len() {
+        let d = sim.dist(s.mobs[i].x, s.mobs[i].z, x, z)
+        // One that has lain there for a while is not who this is about.
+        if d < near && (s.mobs[i].mood != .Dead || s.mobs[i].t < 0.1) { near = d; who = i.to_i64() }
+    }
+    if who < 0 { return }
+    while c.rocks.len() < s.mobs.len() { c.rocks.push(UNROCKED) }
+    let k = who.to_u64()
+    let r = c.rocks[k]
+    let last = long >= PAUSE_KILL
+    if r.rest > 0.0 && !last { return }
+    if r.hold <= 0.0 { r.at = (s.mobs[k].px + r.off.0, s.mobs[k].pz + r.off.1, s.mobs[k].walked + r.off.2) }
+    r.hold = long
+    r.rest = PAUSE_REST
+    if last { r.late = long }
+    c.rocks[k] = r
+}
+
+/// Where to draw enemy `i`, which is at (x, z): the same spot while it is stopped, and after that quickly up to where it has got to. Also how far behind its stride is.
+fn Scene.stopped(mut c: Scene, s: sim.Sim, i: u64, x: f32, z: f32, dt: f32) -> (f32, f32, f32) {
+    if i >= c.rocks.len() { return (x, z, 0.0) }
+    let r = c.rocks[i]
+    r.rest = sim.maxf(r.rest - dt, 0.0)
+    if r.hold > 0.0 {
+        r.hold -= dt
+        r.off = (r.at.0 - x, r.at.1 - z, r.at.2 - s.mobs[i].walked)
+        // Somebody else has its number now.
+        if r.off.0.abs() + r.off.1.abs() > 1.5 { r.off = (0.0, 0.0, 0.0); r.hold = 0.0 }
+    } else { let k = 1.0 - sim.ease(20.0, dt); r.off = (r.off.0 * k, r.off.1 * k, r.off.2 * k) }
+    c.rocks[i] = r
+    (x + r.off.0, z + r.off.1, r.off.2)
+}
+
+/// A round went past just now, on a line `yaw`, with (x, z) the nearest it came: the picture ducks away from it, across the line and not along it as after a perfect roll.
+pub fn Scene.flinched(mut c: Scene, s: sim.Sim, x: f32, z: f32, hard: f32) {
+    // A gun of its own going off has the picture already.
+    let k = 0.105 * hard
+    if c.push >= k { return }
+    c.push = k
+    c.push_yaw = sim.yaw_of(x - s.me.x, z - s.me.z)
 }
 
 priv fn Scene.rock(mut c: Scene, s: sim.Sim, x: f32, z: f32, yaw: f32, hurt: f32) {
@@ -172,7 +235,7 @@ priv fn Scene.rock(mut c: Scene, s: sim.Sim, x: f32, z: f32, yaw: f32, hurt: f32
         if d < near && s.mobs[i].mood != .Dead { near = d; who = i.to_i64() }
     }
     if who < 0 { return }
-    while c.rocks.len() < s.mobs.len() { c.rocks.push(Rock { yaw: 0.0, far: 0.0, red: 0.0 }) }
+    while c.rocks.len() < s.mobs.len() { c.rocks.push(UNROCKED) }
     let k = who.to_u64()
     c.rocks[k].yaw = yaw
     c.rocks[k].far = sim.minf(c.rocks[k].far * 0.6 + 0.13 + hurt * 0.006, 0.5)
@@ -187,7 +250,7 @@ priv fn Scene.redden(mut c: Scene, s: sim.Sim, x: f32, z: f32) {
         if d < near && s.mobs[i].flash > 0.5 { near = d; who = i.to_i64() }
     }
     if who < 0 { return }
-    while c.rocks.len() < s.mobs.len() { c.rocks.push(Rock { yaw: 0.0, far: 0.0, red: 0.0 }) }
+    while c.rocks.len() < s.mobs.len() { c.rocks.push(UNROCKED) }
     c.rocks[who.to_u64()].red = 1.0
 }
 
@@ -258,7 +321,7 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
                 c.recoil = g.jump
                 c.squash = 0.6
                 c.shake = sim.maxf(c.shake, 0.18 + g.push * 1.3)
-                c.push = sim.minf(c.push * 0.5 + g.push, 0.2)
+                c.push = sim.minf(c.push * 0.5 + g.push, 0.24)
                 c.push_yaw = e.b
                 if c.hot != id { c.hot = id; c.heat = 0.0 }
                 c.heat = sim.minf(c.heat + g.warm, 1.0)
@@ -349,6 +412,7 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
         }
         .Impact => if in_view(s, e.x, e.z) { c.strike(s, e.x, y, e.z, e.b) }
         .HitMob | .Crit => {
+            if e.who == s.home { c.halt(s, e.x, e.z, if e.kind == .Crit { PAUSE_CRIT } else { PAUSE }) }
             c.rock(s, e.x, e.z, e.b, e.a * (if e.kind == .Crit { 1.4 } else { 1.0 }))
             if e.kind == .Crit { c.redden(s, e.x, e.z) }
             c.wound(s, e.x, e.z, e.a)
@@ -371,7 +435,9 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             for i in 0..3u32 { c.spawn(Bit { kind: .Ring, x: e.x, y: y + 0.9, z: e.z, life: 0.5 + i.to_f32() * 0.16, size: 0.3, grow: 7.0, r: 1.3, g: 1.1, b: 0.6, a: 0.55, ..BIT }) }
             c.burst(Bit { kind: .Feather, x: e.x, y: y + 0.9, z: e.z, life: 1.3, size: 0.11, r: 0.58, g: 0.65, b: 0.75, drag: 2.0, fall: 1.6, ..BIT }, 5, 1.8, 2.0)
         }
+        .Whizz => if e.who < c.sways.len() && c.sways[e.who].duck <= 0.0 { c.sways[e.who].duck = 1.0 }
         .Kill => {
+            if e.who == s.home { c.halt(s, e.x, e.z, PAUSE_KILL) }
             if c.antics.party && s.god { c.confetti(e.x, y + 0.8, e.z, 34, 0.2, 5.0) }
             c.pool(s, e.x, e.z, e.a.to_u32(), in_view(s, e.x, e.z))
             let q = Bit { x: e.x, y: y + 0.4, z: e.z, ..BIT }

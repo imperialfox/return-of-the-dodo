@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will: the page asks by name.
-pub const TRIALS: [str; 32] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle"]
+pub const TRIALS: [str; 34] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle", "gun-feel", "close-calls"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -222,6 +222,38 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.put_at(1.5, 11.0)
         s.with_friend_down(1.5, 9.4)
         s.say("Griff is down. Drag them out of the way, and shoot back as you go.")
+        return .Some(move s)
+    }
+    if name == "gun-feel" {
+        // The lightest gun and the heaviest, on an open road by day, with somebody to try them on who cannot hurt back.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        s.on_duty(CLERK, 0.5, 8.5, 1.0, PI)
+        s.on_duty(CLERK, 4.0, 5.0, 1.5, PI)
+        s.on_duty(CLERK, -2.5, 1.0, 1.5, PI)
+        s.on_duty(CLERK, 1.0, -4.0, 1.5, PI)
+        s.on_duty(AUDITOR, 3.0, -7.0, 1.0, PI)
+        // No shots to dodge and no pot on its head: this is about its own gun, and about where it looks.
+        let _ = s.bend(C_DISARM, true)
+        s.pro.worn[3] = item(0, 0)
+        s.pro.worn[0] = loaded(G_PISTOL, 1.0)
+        s.pro.worn[1] = loaded(G_BOLT, 1.0)
+        for g in [G_SHOT, G_CARB, G_BOLT] { s.stock(g) }
+        let _ = s.bend(C_MORTAL, false)
+        s.put_at(1.5, 15.0)
+        s.say("A light gun and a heavy one. Fire each until it is empty, and turn right round with each. Nothing hurts you.")
+        return .Some(move s)
+    }
+    if name == "close-calls" {
+        // Three of them far enough off to miss a good deal. Nothing hurts, so that one can stand and listen.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        s.on_duty(CLERK, 4.0, 1.0, 1.0, 0.0)
+        s.on_duty(CLERK, -2.5, -1.0, 1.0, 0.0)
+        s.on_duty(CLERK, 1.0, -3.0, 1.0, 0.0)
+        let _ = s.bend(C_MORTAL, false)
+        s.put_at(1.5, 15.0)
+        s.say("Let them see you, then move about without shooting back. Nothing hurts you.")
         return .Some(move s)
     }
     if name == "limelight" {

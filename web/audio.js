@@ -5,7 +5,7 @@ EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
 EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land'; EV[70] = 'vault'; EV[71] = 'prank'; EV[74] = 'huff'; EV[72] = 'tune'; EV[73] = 'shatter';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
-EV[75] = 'splinter';
+EV[75] = 'splinter'; EV[76] = 'hollow'; EV[77] = 'whizz';
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -229,6 +229,19 @@ export class Sound {
     this.hiss(o, 'bandpass', 2300 * j, 1900, 5, 0.018, 0.5); // the trigger
     this.hiss(o, 'bandpass', 3700 * j, 2900, 6, 0.03, 1.1, 0.035); this.tone(o, 'triangle', 1150 * j, 760, 0.03, 0.4, 0.035, 0.001); this.tone(o, 'sine', 310 * j, 210, 0.05, 0.35, 0.035, 0.002); // the pin, and the hollow behind it
   }
+  /** What a gun with little left in it adds to a shot: a click with nothing behind it, lower and emptier as `a` goes from 0 to 1. `b` is the last one, and the works stay open. */
+  hollow(v, p, a, b) {
+    const o = this.out(v * (0.24 + 0.22 * a), p), j = rnd(0.98, 1.02), at = 0.035;
+    this.hiss(o, 'bandpass', (3300 - 1200 * a) * j, 1900, 6, 0.022, 0.9, at, 0.0005);
+    this.tone(o, 'triangle', (980 - 420 * a) * j, (760 - 340 * a) * j, 0.05 + 0.05 * a, 0.55, at, 0.001); this.tone(o, 'sine', (430 - 190 * a) * j, (330 - 150 * a) * j, 0.07 + 0.09 * a, 0.6, at, 0.002);
+    if (b) { this.hiss(o, 'bandpass', 2500 * j, 1700, 5, 0.03, 1.1, at + 0.075, 0.0005); this.tone(o, 'triangle', 640 * j, 520, 0.09, 0.5, at + 0.075, 0.001); }
+  }
+  /** One that only just missed: a thin crack and a whine that falls away, gone sooner than the rush of a perfect roll, which rises. `a` is how close, 0 to 1. */
+  whizz(v, p, a) {
+    const o = this.out(v * (1.5 + 0.9 * a), p * 0.9), j = rnd(0.88, 1.12);
+    this.hiss(o, 'highpass', 5600, 7600, 0.8, 0.012, 0.9, 0, 0.0005);
+    this.hiss(o, 'bandpass', 5200 * j, 1500 * j, 5, 0.12, 1.5, 0.002, 0.006); this.tone(o, 'sine', 3300 * j, 1250 * j, 0.11, 0.13, 0.002, 0.005);
+  }
   impact(v, p) { const o = this.out(v * 0.5, p, 0.1); this.hiss(o, 'bandpass', rnd(900, 2200), 500, 1.2, 0.08, 0.8); this.tone(o, 'triangle', rnd(300, 520), 120, 0.05, 0.4); }
   hit(v, p) { const o = this.out(v * 0.7, p); this.hiss(o, 'lowpass', 1400, 300, 0.8, 0.07, 0.8); this.tone(o, 'sine', 230, 80, 0.08, 0.8); }
   /** Your shot landed: a thin, bright tick, sharp at the front and gone at once. A critical hit ticks twice, the second one higher. */
@@ -278,7 +291,12 @@ export class Sound {
   }
   crit(v, p) { this.hit(v, p); const o = this.out(0.26, 0); this.tone(o, 'triangle', 2350, 2300, 0.10, 0.5); this.tone(o, 'sine', 3520, 3500, 0.14, 0.3, 0.02); }
   /** `b` is how many in a row: each one rings a step higher, up to the tenth. */
-  kill(v, p, a, b) { const o = this.out(Math.max(v, 0.4) * 0.5, p * 0.5); this.tone(o, 'sine', 170, 48, 0.24, 1); this.hiss(o, 'lowpass', 900, 160, 0.7, 0.2, 0.7); const q = this.out(0.22, 0); const k = 2 ** ([0, 0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(b || 0, 10)] / 12); this.tone(q, 'triangle', 880 * k, 880 * k, 0.09, 0.5, 0.05); this.tone(q, 'triangle', 1318 * k, 1318 * k, 0.16, 0.5, 0.12); }
+  kill(v, p, a, b) {
+    // A thunk: a knock with a hard front, and the weight that goes down behind it. Several at once are one heavy one and some lighter.
+    const now = this.c.currentTime, more = now - (this.thunked ?? -1) < 0.05; this.thunked = now;
+    const o = this.out(Math.max(v, 0.4) * (more ? 0.45 : 1.05), p * 0.5), j = rnd(0.95, 1.05);
+    this.tone(o, 'triangle', 330 * j, 82, 0.055, 0.9, 0, 0.0008); this.tone(o, 'sine', 128 * j, 38, 0.32, 1.25, 0.004, 0.002); this.hiss(o, 'lowpass', 1500, 140, 0.8, 0.14, 0.95, 0, 0.001);
+    const q = this.out(0.22, 0); const k = 2 ** ([0, 0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(b || 0, 10)] / 12); this.tone(q, 'triangle', 880 * k, 880 * k, 0.09, 0.5, 0.05); this.tone(q, 'triangle', 1318 * k, 1318 * k, 0.16, 0.5, 0.12); }
   hurt(v, p) { const o = this.out(0.75, 0); this.tone(o, 'sine', 150, 55, 0.2, 1); this.hiss(o, 'lowpass', 1100, 200, 0.8, 0.12, 0.9); this.squawk(0.4, 0, 520, 300, 0.16); }
   /** Something heavy through the air: the longer it is, the lower and slower. 54 machete, cutlass, bat, oar, 58 bottle. */
   swing(v, p, a) { const [lo, hi, len, loud] = [[1100, 4200, 0.12, 0.5], [900, 4800, 0.15, 0.5], [420, 1700, 0.17, 0.75], [170, 760, 0.36, 1], [600, 2000, 0.13, 0.5]][a - 54] || [900, 3200, 0.12, 0.5], o = this.out(Math.max(v, 0.2) * loud, p), at = a === 57 ? 0.16 : 0.02;

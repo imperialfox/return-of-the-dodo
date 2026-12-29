@@ -206,6 +206,14 @@ pub fn App.felt(mut a: App, e: sim.Event, d: f32, walled: bool, mine: bool) {
     }
 }
 
+/// A round went by on the side `across`, -1 left to 1 right: a flick of the lighter motor, and of the trigger on that side.
+pub fn App.graze(mut a: App, hard: f32, across: f32) {
+    let q = throb(R_NEAR, 0.0, 0.42 * hard, 0.0, 0.02, 0.05)
+    if across > -0.2 { q.peak.right = 0.35 * hard }
+    if across < 0.2 { q.peak.left = 0.35 * hard }
+    a.rumble.feel(q)
+}
+
 /// Which row of a table in the order of `sim.GUNS` a shot belongs to. The rules count guns from 1, see `sim.gun_no`.
 pub fn gun_row(shot: f32) -> u64 { (shot.to_u64() + 5) % 6 }
 
