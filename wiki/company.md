@@ -27,8 +27,6 @@ These are the numbers on Fair. Gentle and Harsh change them; see [Settings and s
 
 Ordinary guards with pistols, and most of the people you will meet. They call others within 15 metres. Use cover, or creep up and peck one before it notices.
 
-The Company pays for one uniform each, so some are fresh and some are mostly patches. It makes no difference to how they fight. A hit sometimes knocks a hat off, a well-aimed one more often. The temp's paper hat goes most easily, and the bosses keep theirs longest. Like all the Company's staff they get soaked in the rain, unless they have a roof over them, and take a while to dry.
-
 ## Rat auditors
 <!-- also: auditor sniper laser rifle red line -->
 
@@ -92,6 +90,13 @@ When it sees you it circles, crouches with a chatter for half a second, and leap
 <!-- also: temp temps paper hat ledger -->
 
 Hired by the night and met only in [horde mode](horde.md). No gun, no armour and no sense, but there are a great many of them.
+
+## What they wear
+<!-- also: hat hats cap bareheaded scruffy patched patches worn uniform clothes wet soaked rain look looks -->
+
+The Company pays for one uniform each, so some are fresh and some are mostly patches. It makes no difference to how they fight, and what they carry does not depend on it.
+
+A hit sometimes sends a hat flying, a well-aimed one more often. The temp's paper hat goes most easily, and the bosses keep theirs longest. Like all the Company's staff they get soaked in the rain, unless they have a roof over them, and take a while to dry.
 
 ## When they run
 <!-- also: flee run ran away flag surrender coward retreat white flag -->

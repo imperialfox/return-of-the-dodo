@@ -12,7 +12,7 @@ What changed, why, what else was considered, and who decided. For how the game w
 - Times are UTC.
 
 ## Where it stands
-*As of 2026-12-29 07:00, after PR 153.*
+*As of 2026-12-29 10:00, after PR 175.*
 
 - **Phase 0, research and validation:** complete, apart from what is listed as untested in [TEST_PLAN.md](TEST_PLAN.md).
 - **Phase 1, playable foundation:** every feature exists and passes scripted tests in Chromium. Not signed off (D11).
@@ -20,12 +20,66 @@ What changed, why, what else was considered, and who decided. For how the game w
 - **Also in:** a second place to raid (D45), a hotbar (D59), food and drink (D58), proofs of life (D62), insurance and trips without risk (D63), horde mode (D66), small jobs that never run out (D67), a card for any item (D68), a test room, controls the player can choose, a wiki, and recorded gunfire and music where a build has the files.
 - **The new story:** two launches are in (D50). Ivan was happy with the first and has not reported on the second. The third waits for that.
 - **Since the evening:** clothes, powder barrels, boobytraps and engines (D69), new rain, a Nest that grows (D70), livelier shooting (D71), blood (D72), things to fidget with (D74), enemies with a backbone (D75), and reloads done by hand (D76). Horde mode has had two more rounds (D66).
-- **Being built:** all nine enemies in a new style (D77), and better light, ground, plants, water and wildlife (D79).
-- **Saves** are at version 14.
+- **Since the morning of 29 December:** all nine enemies in a new style (D77), with wear, rain and hats that come off (D83); better light, ground, plants, water and wildlife (D79); a command line and a much larger test room (D81); six graphics levels (D82); more zoom and two sliders for the dark (D84); enemies that can be heard, and a new rumble (D85); and tweaks on top of the difficulty (D86).
+- **Built, not merged:** [PR 172](https://github.com/imperialfox/return-of-the-dodo/pull/172) music that follows danger, [PR 174](https://github.com/imperialfox/return-of-the-dodo/pull/174) moving a save to another device (D88), [PR 176](https://github.com/imperialfox/return-of-the-dodo/pull/176) lamplight in windows at dusk, [PR 177](https://github.com/imperialfox/return-of-the-dodo/pull/177) a guided first trip (D89), [PR 179](https://github.com/imperialfox/return-of-the-dodo/pull/179) sharper pictures and levels that ease in busy fights, [PR 180](https://github.com/imperialfox/return-of-the-dodo/pull/180) Steam Deck, [PR 182](https://github.com/imperialfox/return-of-the-dodo/pull/182) footprints that wear away. What comes after is in D87.
+- **Saves** are at version 15.
 - **Co-op:** two players can raid together on the main page since 20:28 (D73). Ivan has, on a Mac and an iPhone: it works, but friends jittered on each other's screens. A fix is merged and waits for word from real devices. Dodos can now hurt each other (D57), and share a Nest between trips (D61). Four players need a relay that is not running anywhere yet (D54).
 - **Learning from play:** the private page records speed and moments when control is lost, and can keep the last half minute when something feels wrong (D40, D46). It can also keep whole trips to watch again (D53). Robots play thousands of raids to look for unfair or stuck places (D47).
 
 ## Changes
+
+### 2026-12-29 · [PR 175](https://github.com/imperialfox/return-of-the-dodo/pull/175) · Hearing enemies, a new rumble, a bigger test room, and difficulty tweaks
+Merged 09:59. Commit `3c8791c`. Joins five pieces of work, so that they need one full test run instead of five.
+- **What.**
+  - [PR 170](https://github.com/imperialfox/return-of-the-dodo/pull/170): enemies out of sight can be heard, with direction, walls, echoes and a tread for each kind (D85).
+  - [PR 169](https://github.com/imperialfox/return-of-the-dodo/pull/169): the controller rumble rebuilt, with Off, Low, Medium and High (D85).
+  - [PR 167](https://github.com/imperialfox/return-of-the-dodo/pull/167): 15 test room upgrades, among them undo, a shooting range, rooms of your own and challenges, and the second half of the command line (D81). It also puts the search box on the page in the stash and at the trader. It had never been there: its test switched the box on by itself and so did not notice.
+  - [PR 171](https://github.com/imperialfox/return-of-the-dodo/pull/171): four tweaks on top of the difficulty (D86). Save version 15.
+  - [PR 168](https://github.com/imperialfox/return-of-the-dodo/pull/168): an icon with today's dodo. The old one was a flat bird from before the dodo was modelled. Safari still shows Claude's icon for the private link, because that page is not the game's own.
+- **Why.** Ivan asked for each of them.
+- **Ruled out.** For the hearing, the browser's own 3D sound, which differs between browsers and is weak at front and back. For the icon, a public address, which Ivan has not agreed to.
+- **Checked.** 535 rule tests and the full browser set. One suite failed through a mistake in the test, and passes since that was mended. *Not checked:* a real controller, a real iPhone, headphones.
+
+### 2026-12-29 · [PR 178](https://github.com/imperialfox/return-of-the-dodo/pull/178) · The command key drawn as a key
+Merged 09:57. Commit `1204679`. Design round over everything since PR 166. In the test room's hint the `/` ran into the sentence. It now stands on a key cap like every other key.
+
+### 2026-12-29 · [PR 173](https://github.com/imperialfox/return-of-the-dodo/pull/173) · Saver draws 60 pictures a second on every screen
+Merged 09:40. Commit `0a09cbd`. Bug round.
+- **What.** On screens that show 75, 90, 100 or 144 pictures a second, Saver drew 45, 50 or 72. It now keeps the time the next picture is due.
+- **Ruled out.** Drawing every picture on screens under 120, because Saver is there to keep a device cool. A little slack in the time, because it put longer gaps into screens of 120, which were fine.
+- **Checked.** A new test with made-up screens of seven speeds, which fails without the fix. Not tried on a real screen of 90.
+
+### 2026-12-29 · [PR 165](https://github.com/imperialfox/return-of-the-dodo/pull/165) · Graphics levels, command line, sea and wildlife, worn enemies, more zoom
+Merged 09:29. Commit `287939f`. Joins five pieces of work that touch the same files.
+- **What.**
+  - [PR 163](https://github.com/imperialfox/return-of-the-dodo/pull/163): six graphics levels from Saver to Max, a "Scenery amount" slider, and soft shadows worked out twice as fast (D82).
+  - [PR 155](https://github.com/imperialfox/return-of-the-dodo/pull/155): better trees, a living sea, weathered houses, washing lines, footprints, puddles and small wildlife (D79).
+  - [PR 159](https://github.com/imperialfox/return-of-the-dodo/pull/159): the first half of the command line (D81).
+  - [PR 161](https://github.com/imperialfox/return-of-the-dodo/pull/161): four states of wear for every enemy, hats that can be shot off, and rain that soaks (D83).
+  - [PR 162](https://github.com/imperialfox/return-of-the-dodo/pull/162): zoom much closer and further, and a slider for the darkness out of sight (D84).
+- **Checked.** The full browser set. On Ivan's M1 Pro the levels' build took 5.5 ms a picture in the mill instead of 10.8, and the scenery added 0 to 5 %. The joined build was not measured there, and nothing was measured on an iPhone. In a browser that draws without a graphics card it is a third slower than before, and it was let through on the Mac's figures.
+
+### 2026-12-29 · [PR 166](https://github.com/imperialfox/return-of-the-dodo/pull/166) · Engine marks no longer cover place names
+Merged 08:14. Commit `6649086`. Design round 20. On a phone the engine marks on the map lay over two names, and the words by an arrow ran in under the list of ways out. A sentence on the Limelight that a merge had moved to the wrong place in the wiki is back.
+
+### 2026-12-29 · [PR 164](https://github.com/imperialfox/return-of-the-dodo/pull/164) · Tests wait as long for a reload as for the first load
+Merged 08:05. Commit `61000f0`. One suite had failed once and then passed. Reloading took 4 seconds alone and up to 26 on a busy machine, close to the limit of 30, which is now 90. That this was the cause is likely, not proven.
+
+### 2026-12-29 · [PR 160](https://github.com/imperialfox/return-of-the-dodo/pull/160) · New light, new ground and plants, and all nine enemies redrawn
+Merged 07:53. Commit `02d5ebd`. Joins four pieces of work that touch the same shader and scene.
+- **What.**
+  - [PR 157](https://github.com/imperialfox/return-of-the-dodo/pull/157): soft shadows, sunbeams in rooms, oil lamps, and a sun that moves (D79). Also a smaller circle of light round the dodo, with a slider (D84).
+  - [PR 155](https://github.com/imperialfox/return-of-the-dodo/pull/155), first part: painted ground, undergrowth and fuller trees (D79).
+  - [PR 158](https://github.com/imperialfox/return-of-the-dodo/pull/158): all nine enemies redrawn with calm faces (D77).
+  - [PR 154](https://github.com/imperialfox/return-of-the-dodo/pull/154): wiki and changelog update.
+- **Ruled out.** Sunbeams out of doors, which greyed the whole island. Beams through every crack, which shimmered. Shadows cast by lamps, too dear for a phone. Enemies with a third less detail, which lost the Clerk's badge.
+- **Checked.** The full browser set. Speed on a Mac or an iPhone was not measured before it went in; PR 163 then won much of it back on the Mac.
+
+### 2026-12-29 · [PR 156](https://github.com/imperialfox/return-of-the-dodo/pull/156) · Only the tests a change needs, on GitHub's machines
+Merged 07:31. Commit `9735362`.
+- **What.** Each pull request runs the browser suites that cover the files it touches, spread over several of GitHub's machines. The full set runs once, on the joined game, and takes under 6 minutes instead of 13.
+- **Why.** Ivan asked to stop tests holding work back. See D80.
+- **Ruled out.** Skipping the full set before a page update, because it has caught real faults. More suites at once on one machine, because the two-player ones then fail falsely.
 
 ### 2026-12-29 · [PR 153](https://github.com/imperialfox/return-of-the-dodo/pull/153) · Changelog update
 Merged 04:00. Commit `47fae40`.
@@ -691,6 +745,12 @@ D13 named only the build and bug threads. PR 4 was merged once on Claude's own c
 **D78. Look at what the game has before suggesting more.** 2026-12-28 21:29, Ivan.
 Claude had offered doors that cost rupees for horde mode, which already had them. The wiki is the quickest place to look.
 
+**D80. Tests run only where they are justified.** 2026-12-29 07:07, Ivan; the form was Claude's. Built in PR 156.
+An analysis Ivan had asked for found that finished features waited longest for the release tests: 78 of 97 minutes one evening. A change now runs the suites that cover it, and the full set runs once on the joined game. No test was dropped. The first joined update after that still came about 80 minutes after its first feature was ready, because late additions restarted the full run. Since then a batch closes when its full run starts.
+
+**D87. The next work goes in seven phases.** 2026-12-29 09:19, Ivan; the order was Claude's proposal.
+Smoother first, because that makes room for new looks. Then Steam Deck, looks that cost little, bigger looks such as water that reacts, deeper speed work that is kept only where it measurably helps, extras such as achievements and photo mode, and online saves last. Online saves need an account, so Ivan is asked again before that phase. Some things on the list turned out to be in the game already.
+
 ### How it is built
 
 **D1. All game logic is in Blood; JavaScript only reaches the browser.** 2026-12-28. The language is Ivan's requirement; the exact boundary was Claude's.
@@ -898,11 +958,35 @@ Ivan asked for a spine in the body of every enemy. Claude read that as bodies th
 **D76. Reloading is done by the wings, in time with the noises.** 2026-12-28 16:48, asked for by Ivan; the movements were Claude's. Built in PR 146.
 Each round is seen going in when it is heard. The dodo turns its head aside, which also keeps the beak from hiding the gun. *Ruled out:* a magazine dropped on the ground, which Ivan did not want; and holding the gun before the chest, which the beak covers from above. How long a reload takes is unchanged.
 
-**D77. The enemies are redesigned, half way between Ivan's sheet and what they are now.** 2026-12-28 23:59 to 2026-12-29 06:50, Ivan. *Being built.*
-Ivan sent a sheet of rough designs and asked for the monkey first, in three versions: close to the sheet, half way, and today's monkey improved. Claude recommended the first, because it stands out most from the play camera. Ivan chose the half way one, with a natural face that is neither too angry nor too happy, and asked for the other eight in the same way, then two rounds of checking and improving. The new monkeys have about five times the detail of today's, so speed is to be measured before they go in.
+**D77. The enemies are redesigned, half way between Ivan's sheet and what they are now.** 2026-12-28 23:59 to 2026-12-29 06:50, Ivan; the other eight designs were Claude's. Built in PR 158.
+Ivan sent a sheet of rough designs and asked for the monkey first, in three versions: close to the sheet, half way, and today's monkey improved. Claude recommended the first, because it stands out most from the play camera. Ivan chose the half way one, with a natural face that is neither too angry nor too happy, and asked for the other eight in the same way, then two rounds of checking and improving. The new monkeys have about five times the detail of today's, so speed was to be measured before they went in. It was measured only in a test browser, where forty enemies took about two thirds longer to draw, and not on a Mac or an iPhone.
 
-**D79. The island gets better light, and becomes denser and more alive.** 2026-12-29 06:54, Ivan. *Being built.*
-The list was kept from a call the evening before: richer ground, denser plants, better trees, water and building materials, wildlife, and more that moves in the wind. Real dirt textures were on it. Ivan changed that at 06:55: the dirt stays true to the game's art direction, and must still look better than now. The light and the rest are separate pieces of work, with the drawing code divided between them, and the rest lands in parts, ground and plants first.
+**D79. The island gets better light, and becomes denser and more alive.** 2026-12-29 06:54, Ivan; the details were Claude's. Built in PRs 155 and 157.
+The list was kept from a call the evening before: richer ground, denser plants, better trees, water and building materials, wildlife, and more that moves in the wind. Real dirt textures were on it. Ivan changed that at 06:55: the dirt stays true to the game's art direction, and must still look better than now. The light and the rest are separate pieces of work, with the drawing code divided between them, and the rest landed in parts, ground and plants first. At 07:39 Ivan asked for light and detail to go on improving within the art direction, without the game slowing down (D82). Things along walls stay low, so that nothing looks like cover that is not.
+
+**D81. A command line, with cheats in the test room only.** 2026-12-29 06:58 to 07:09, Ivan; the form was Claude's. Built in PRs 159 and 167.
+Ivan asked for a line to type in, as Minecraft has, and for a better test room, and saw the lists before anything was built. Commands that cheat work only in the test room "for now", with the real game as an option for later. The rules check this themselves, so a slip in the typing line cannot reach a real save. Everything can also be picked from a list, because typing on a phone or with a controller is slow. 36 extra silly commands were left out. Commands for playing together are agreed and not built. *Ruled out:* a separate console outside the game's own panels; and new fields in the save.
+
+**D82. Players choose how much is drawn, and new looks may not quietly slow the game.** 2026-12-29 07:37 to 07:39, Ivan; the contents were Claude's. Built in PR 163.
+Ivan asked for levels from Saver, smooth on a phone without heating it, up to Max. Recent looks had added 28 to 46 % to a picture before anybody saw it, so every change to the looks is now timed against the version before. Going past that check needs a stated reason. Trees, cane and bushes are drawn at every level, because they hide things and the rules know them.
+
+**D83. Enemies show wear by rules laid over one model.** 2026-12-29, Ivan; the numbers were Claude's. Built in PR 161.
+Ivan wanted wear that never means redrawing an enemy when something changes, and added hats that can be shot off, and rain that soaks only those out in it. It was tried on the Clerk first. Ivan said it looked real good, which was read as a yes to the other eight. *Ruled out:* four versions of each enemy, which would be 36 models to redo at every change. All of it is for looks.
+
+**D84. How dark, how close and how far is the player's choice.** 2026-12-29 07:42 to 07:46, Ivan; the limits were Claude's. Built in PRs 157 and 162.
+Ivan wanted a smaller circle of light round the dodo, a slider for the dark beyond it, and zoom to go closer and quite a bit further, tastefully. Only the picture changes: enemies are noticed at the same distance as before, and whoever cannot be seen stays hidden at any setting.
+
+**D85. Enemies can be placed by ear, and the controller is felt properly.** 2026-12-29 09:10, Ivan; the choices were Claude's. Built in PRs 169 and 170.
+Up the screen counts as in front, because the player looks at the screen and not through the dodo's eyes. Trackers never murmur, since quiet is how they work. Other players get no louder steps, to stay fair. For the rumble, a browser plays one effect at a time and a new one cuts off the last, so everything felt is mixed first. The slider became four choices, because with a controller the slider could not be reached. *Ruled out:* a constant hum for weather or engines, which tires the hands.
+
+**D86. The difficulty keeps its three levels, with tweaks on top.** 2026-12-29 09:18, Ivan; the choice of tweaks was Claude's. Built in PR 171.
+Enemy health, damage taken, how soon enemies notice and how well they aim can each be set from half to one and a half. They sit where the level is chosen. Whoever starts a shared trip decides for all. Horde mode leaves them out, so that its records can be compared.
+
+**D88. A save moves between devices by QR code or a typed one.** 2026-12-29 09:17, Ivan; the form was Claude's. *Built in PR 174, not merged.*
+Ivan asked for a QR code with a code to type below it. A whole save is too long for either, so it travels through the private page's own storage, for a day at most, and the codes only point the way. Nothing is replaced until the player chooses. *Ruled out:* a camera inside the game, which needs a new permission.
+
+**D89. New players learn by a short guided first trip.** 2026-12-29 09:18, Ivan; the lesson was Claude's. *Built in PR 177, not merged.*
+Ivan asked for help in the way Escape from Tarkov and Escape from Duckov give it. Both open with a short mission that teaches by doing, and then introduce the base. The words, places and tone here are the game's own. Losing on that trip costs nothing, and it is never forced on an existing save.
 
 **D73. One page for playing alone and together.** 2026-12-28, asked by Ivan. In place since 20:28.
 The separate page for two stays as it was and gets no more updates, and what was earned there stays there. The main page holds the gun recordings, so a friend must get a copy without them.
@@ -926,8 +1010,9 @@ The separate page for two stays as it was and gets no more updates, and what was
 - **Which other game modes, if any?** Horde mode is built (D66). A duel and escorting the hen are written down as ideas, and not approved to build.
 - **How big should the crowds in horde mode get?** Today 24 are up at once. They grow to 40 from the ninth shift, which was Claude's choice, and Ivan has not said. The rules hold about 300 on a test machine; a real graphics card has not been measured.
 - **Is horde mode the right difficulty now?** Ivan found the first version very easy to escape. Scripted players reach the seventh shift on average. No person has reported on the solid crowds.
-- **How should work reach the page faster?** Ivan asked for an analysis at 23:28. Across 30 features, a finished one waited 7 minutes around midday and 84 in the evening, while building took 15 and then 26. One machine does all the release tests. Claude proposed spreading them over GitHub's machines and building about three features at a time. Ivan has not answered.
 - **What runs while Ivan sleeps?** Asked at 23:29. Claude offered a plan with hourly checks and a morning summary, and it waits for a yes.
-- **Where may typed commands be used?** Ivan asked at 06:58 on 29 December for a line to type commands in, as Minecraft has, and for a better test room, and wants to see the list before anything is built. Claude sent one, and suggested keeping commands that cheat to the test room so that the real save stays safe. Waiting for Ivan.
+- **How should the island map look?** Asked about at 09:47. Claude mocked up four styles: an explorer's chart, a painted island, a stolen Company map and a ship's scanner, and recommends the painted island. Waiting for Ivan.
+- **How do the new looks run on an iPhone, and in a crowd on the Mac?** Not measured. Ivan has a speed test page to run on both.
+- **Where might more sounds come from?** Ivan asked at 09:59 to keep one tool in mind that makes sounds on their own Mac. Nothing is decided.
 - **Does the turned camera feel right, and run well under thick trees?** Not reported on yet.
 - **Do shots between two players land as they look?** Better by measurement, not reported on from real devices.
