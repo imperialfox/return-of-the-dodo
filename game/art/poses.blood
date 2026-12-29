@@ -338,7 +338,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     let sway = ph.sin() * (0.15 + load * 0.20 + droop * 0.05 - run * 0.05 - creep * 0.07 + back * 0.04) * foot * vary
     let lean = if flat { 0.0 } else { w.tip.0 }
     // Stunned, it rocks on its heels.
-    let reel = if s.stunned() && !flat { (c.time * 15.0).sin() * 0.22 } else { 0.0 }
+    let reel = if (s.stunned() || s.dazed()) && !flat { (c.time * 15.0).sin() * 0.22 } else { 0.0 }
     let body = root.go(ph.sin() * (0.022 + load * 0.04) * foot, 0.64 + bob - crouch, jab * 0.16).roll(sway + (if flat { 0.0 } else { w.list.0 }) + shiver * 0.07 + reel - press * wall_s * 0.24 - rest * wall_s * 0.20 - peer_s * 0.55).yaw(shiver * 0.10 - ph.sin() * 0.07 * stroll + twist - tend * 0.48).pitch(0.05 + gait * 0.10 * fwd + lean + run * 0.22 + kick * 0.30 + droop * 0.09 + creep * 0.12 + load * 0.13 + jab * 0.35 - c.recoil * 0.09 + press * wall_f * 0.26 - rest * sim.sat(0.0 - wall_f) * 0.32 + peer_f * 0.30)
     if show.bow != 0.0 { body = body.pitch(show.bow) }
     // Squash as each foot lands, stretch between.
@@ -630,12 +630,13 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let wear = c.wear(s, i)
     if wear.wet > 0.45 { c.drip(x, y + hop, z, if sim.tusked(kind) || kind == sim.TRACKER { 0.9 } else { 1.35 }, wear.wet, dt) }
     let bare = s.mobs[i].bare == .Some(true)
-    if sim.tusked(kind) { let chief = kind == sim.CHIEF; c.hog(chief, k, if chief { root.size(1.5) } else { root }, mood, gait, ph, fall, t, s.mobs[i].t, chief && s.mobs[i].stamping(), hurt, wear, bare); return }
+    let blow: f32 = if s.mobs[i].swinging() is .Some(q) { q } else { -1.0 }
+    if sim.tusked(kind) { let chief = kind == sim.CHIEF; c.hog(chief, k, if chief { root.size(1.5) } else { root }, mood, gait, ph, fall, t, s.mobs[i].t, chief && s.mobs[i].stamping(), hurt, wear, bare, blow); return }
     if kind == sim.TRACKER { c.tracker(k, root, mood, gait, ph * 1.5, fall, t, s.mobs[i].t, hurt, wear, bare); return }
     let load: f32 = if s.mobs[i].reload > 0.0 { 0.7 + (t * 10.0).sin() * 0.1 } else { 0.0 }
     if s.mobs[i].down is .Some(since) { c.crawler(dressed(kind, s.world.map), k, M.at(x, y, z).yaw(s.mobs[i].yaw), since, s.mobs[i].walked, fall, if mood == .Windup { sim.smooth(0.0, 0.3, s.mobs[i].t) } else { 0.0 }, hurt, t, wear, bare); return }
     let gun = sim.gun_no(s.mobs[i].arms())
-    c.folk(dressed(kind, s.world.map), k, root, mood, gait, ph, fall, t, s.mobs[i].aim, hurt, load, M_PLAIN_GUN + (if gun > 0 { gun } else { 1 }) - 1, i % 2 == 0, s.mobs[i].t, wear, bare)
+    c.folk(dressed(kind, s.world.map), k, root, mood, gait, ph, fall, t, s.mobs[i].aim, hurt, load, M_PLAIN_GUN + (if gun > 0 { gun } else { 1 }) - 1, i % 2 == 0, s.mobs[i].t, wear, bare, blow)
 }
 
 /// Containers, bodies' satchels and dropped goods.

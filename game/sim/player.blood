@@ -27,6 +27,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     s.me.peck = maxf(s.me.peck - dt, 0.0)
     s.me.hurt = maxf(s.me.hurt - dt, 0.0)
     s.stun = maxf(s.stun - dt, 0.0)
+    s.daze = maxf(s.daze - dt, 0.0)
     s.me.loud = maxf(s.me.loud - dt * 26.0, 0.0)
     if s.me.bleed > 0.0 {
         s.me.bleed = maxf(s.me.bleed - dt, 0.0)
@@ -59,7 +60,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let busy = s.me.heal > 0.0
     // A dodo that ran out of wind walks until it has some back. With one limit for both it would change its mind every tick.
     let least: f32 = if s.me.sprint { 1.0 } else { WINDED }
-    let running = want.sprint && mlen > 0.4 && s.me.wind > least && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0 && !s.me.airborne() && !s.dragging()
+    let running = want.sprint && !s.dazed() && mlen > 0.4 && s.me.wind > least && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0 && !s.me.airborne() && !s.dragging()
     if running { s.me.sneak = false }
     // A run goes on where it comes down.
     if !s.me.airborne() { s.me.sprint = running }
@@ -78,6 +79,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     if s.me.reload > 0.0 { pace *= 0.9 }
     if busy { pace *= 0.45 }
     if s.dragging() { pace *= TOWING }
+    if s.dazed() { pace *= DAZE_PACE }
     if s.world.surface(s.me.x, s.me.z) == 5 { pace *= 0.72 }
     if s.god { pace *= s.cheat.pace }
     if low is .Some(q) { s.go_over(q, pace) }

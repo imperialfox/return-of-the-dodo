@@ -1,0 +1,77 @@
+/// What every boss does to a dodo that comes much too close: he swings whatever he is holding, or his tusks.
+/// It hurts a little, throws the dodo back a step, and now and then leaves it dazed, which is slow feet and nothing worse.
+/// He raises it first, so a step back or a roll is enough. Not in horde mode, where the crowd sees to that.
+namespace sim
+
+/// When the blow lands, when he is ready for anything else, and when he may swing again, all in seconds from the start of it.
+pub const SWIPE_UP: f32 = 0.45
+pub const SWIPE_END: f32 = 0.85
+pub const SWIPE_REST: f32 = 2.6
+priv const SWIPE_HARM: f32 = 10.0
+/// How fast the dodo is thrown. It comes to a little under a metre.
+priv const SWIPE_SHOVE: f32 = 12.0
+
+/// How often a blow that lands dazes, for how many seconds, and what that leaves of the dodo's pace.
+pub const DAZE_CHANCE: f32 = 0.4
+pub const DAZE: f32 = 2.0
+pub const DAZE_PACE: f32 = 0.5
+
+/// How near is much too near. The Chief Bailiff is a good deal longer than the others.
+pub fn swipe_from(kind: u32) -> f32 { if kind == CHIEF { 1.9 } else { 1.6 } }
+
+/// Seconds into a swing, while there is anything of it to see.
+pub fn Mob.swinging(m: Mob) -> Option<f32> { if m.swipe is .Some(t) { if t < SWIPE_END && m.mood == .Combat { return .Some(t) } }; .None }
+/// Is a blow on its way that can still be got away from?
+pub fn Mob.raising(m: Mob) -> bool { if m.swinging() is .Some(t) { t < SWIPE_UP } else { false } }
+fn Mob.swipe_sane(m: Mob) -> bool { if m.swipe is .Some(t) { t >= 0.0 && t <= SWIPE_REST } else { true } }
+
+/// Is the dodo slow on its feet from a blow?
+pub fn Sim.dazed(s: Sim) -> bool { s.daze > 0.0 }
+
+/// Answers whether he is busy swinging.
+fn Sim.swipe(mut s: Sim, i: u64, dt: f32) -> bool {
+    let m = s.mobs[i].clone()
+    if m.swipe is .Some(was) {
+        let t = was + dt
+        s.mobs[i].swipe = if t >= SWIPE_REST || m.mood == .Dead { .None } else { .Some(t) }
+        // Something else has come over him, such as a wall. What is left of it is only the rest.
+        if m.mood != .Combat { if t < SWIPE_END { s.mobs[i].swipe = .Some(SWIPE_END) }; return false }
+        if t >= SWIPE_END { return false }
+        s.halt(i, dt)
+        // He turns with the dodo while he raises it, and not once it is on its way.
+        if t < SWIPE_UP * 0.7 { s.face(i, s.me.x, s.me.z, 7.0, dt) }
+        if was < SWIPE_UP && t >= SWIPE_UP { s.swipe_lands(i) }
+        return true
+    }
+    if m.mood != .Combat || !m.sees || m.open_gun() || m.committed() || m.burst > 0 || is_target(m.post) { return false }
+    if s.phase != .Raid || s.down > 0.0 || dist(m.x, m.z, s.me.x, s.me.z) >= swipe_from(m.kind) || !s.world.touches(m.x, m.z, s.me.x, s.me.z) { return false }
+    s.mobs[i].swipe = .Some(0.0)
+    s.mobs[i].aim = 0.0
+    s.mobs[i].going = false
+    if m.kind == CHIEF { s.emit(.Snort, m.x, m.z, 0.0, 0.0) }
+    true
+}
+
+priv fn Sim.swipe_lands(mut s: Sim, i: u64) {
+    let m = s.mobs[i].clone()
+    let far = swipe_from(m.kind) + 0.4
+    s.mobs[i].cool = maxf(m.cool, 0.7)
+    s.emit(.Swing, m.x, m.z, 0.0, 0.0)
+    let by = if m.kind == FACTOR { "The butt of the Factor's gun" } else if m.kind == CHIEF { "The Chief Bailiff's tusks" } else { "The butt of the Cartographer's gun" }
+    for k in 0..s.crew() {
+        if !s.live(k) { continue }
+        s.sit(k)
+        let dx = s.me.x - m.x
+        let dz = s.me.z - m.z
+        let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
+        // In front of him, or so near that it makes no odds.
+        if d > 0.5 && (dx * m.yaw.sin() + dz * m.yaw.cos()) / d < 0.2 { continue }
+        s.slip(m.x, m.z, far, dx, dz)
+        if d >= far || s.down > 0.0 || s.me.dodge > DODGE - DODGE_SAFE || !s.world.touches(m.x, m.z, s.me.x, s.me.z) { continue }
+        s.harm(SWIPE_HARM, by, dx / d, dz / d, false)
+        if s.phase != .Raid || s.down > 0.0 || s.me.dead || s.foil >= 0 { continue }
+        s.me.vx += dx / d * SWIPE_SHOVE
+        s.me.vz += dz / d * SWIPE_SHOVE
+        if s.rng.chance(DAZE_CHANCE) { s.daze = DAZE; s.me.sprint = false }
+    }
+}
