@@ -1,0 +1,357 @@
+/// How the staff hunt together: where they look for a dodo they have lost, which ground each kind likes to cross,
+/// what they do when their feet get them nowhere, and who goes round while somebody else keeps the dodo busy.
+/// They only ever use what they have seen or heard: `lx`, `lz` and the way the dodo was running at the time.
+namespace sim
+
+/// What one of them keeps in mind on the move. Missing in raids saved before there was any.
+@derive(Copy, std.Json)
+pub struct Wits {
+    /// The way the dodo was going when it was last seen, in metres a second.
+    pub wx: f32
+    pub wz: f32
+    /// Seconds left of looking about at one spot in a search.
+    pub look: f32
+    /// Where it last got anywhere, the tick it last tried to, and for how many seconds it has not.
+    pub bx: f32
+    pub bz: f32
+    pub tick: u32
+    pub stuck: f32
+    /// How many times running it has been stuck, where the last of them was, and seconds left of stepping aside.
+    pub jams: u32
+    pub jx: f32
+    pub jz: f32
+    pub aside: f32
+    /// Seconds left of going round to the dodo's side, and until it may think of that again.
+    pub flank: f32
+    pub rest: f32
+}
+
+priv const FRESH: Wits = Wits { wx: 0.0, wz: 0.0, look: 0.0, bx: 0.0, bz: 0.0, tick: 0, stuck: 0.0, jams: 0, jx: 0.0, jz: 0.0, aside: 0.0, flank: 0.0, rest: 0.0 }
+
+pub fn Mob.mind_of(m: Mob) -> Wits { if m.wits is .Some(w) { w } else { FRESH } }
+
+/// Could the game have made these? A broken number would send somebody nowhere for ever.
+pub fn Mob.sane(m: Mob) -> bool {
+    if m.looked is .Some(q) { if q.len() > GLANCES { return false }; for p in q { if !(p.x.abs() < 99.0 && p.z.abs() < 99.0) { return false } } }
+    let w = m.mind_of()
+    for v in [w.wx, w.wz, w.look, w.bx, w.bz, w.stuck, w.jx, w.jz, w.aside, w.flank, w.rest] { if !(v.abs() < 999.0) { return false } }
+    w.jams <= JAMS
+}
+
+// ── searching ───────────────────────────────────────────────────────────────────────────────────
+
+/// How long a search lasts, and how many places one of them remembers having looked at.
+pub const SEARCH: f32 = 15.0
+const GLANCES: u64 = 8
+/// Those who search the same trouble: how far from it they may be.
+priv const PARTY: f32 = 24.0
+
+/// The place this one would look next: somewhere a dodo could be that it cannot see from here, towards where the dodo was running,
+/// and not where it or a colleague has been or is going.
+pub fn Sim.next_look(mut s: Sim, i: u64) -> Option<P2> {
+    let w = s.mobs[i].mind_of()
+    let (x, z, lx, lz) = (s.mobs[i].x, s.mobs[i].z, s.mobs[i].lx, s.mobs[i].lz)
+    let done: u64 = if s.mobs[i].looked is .Some(q) { q.len() } else { 0 }
+    let run = (w.wx * w.wx + w.wz * w.wz).sqrt()
+    let best: f32 = -99.0
+    let at = p2(x, z)
+    for _k in 0..18u32 {
+        let a = s.rng.range(0.0, TAU)
+        // Wider as it goes on: the dodo has had time to get further.
+        let r = s.rng.range(1.5, minf(5.0 + done.to_f32() * 1.6, 11.0))
+        let (dx, dz) = (a.sin(), a.cos())
+        let q = p2(lx + dx * r, lz + dz * r)
+        if !s.world.walkable(q.x, q.z) || s.world.blocked(q.x, q.z, 0.4) { continue }
+        let score = 0.0 - dist(x, z, q.x, q.z) * 0.16
+        if s.world.in_cane(q.x, q.z) { score += 2.2 }
+        if s.world.inside(q.x, q.z) >= 0 { score += 0.8 }
+        if s.world.blocked(q.x, q.z, 0.9) { score += 0.8 }
+        // What it can see from here is empty.
+        if s.world.sees(x, z, q.x, q.z) { score -= 1.6 }
+        if run > 1.0 { score += 1.5 * (dx * w.wx + dz * w.wz) / run }
+        score -= s.looked_at(i, q) * 1.4
+        for k in 0..s.mobs.len() {
+            if k == i || !s.searching(k) || !kin(s.mobs[i].kind, s.mobs[k].kind) || dist(s.mobs[k].lx, s.mobs[k].lz, lx, lz) > PARTY { continue }
+            if s.mobs[k].going { score -= maxf(5.0 - dist(s.mobs[k].gx, s.mobs[k].gz, q.x, q.z), 0.0) * 0.8 }
+            score -= s.looked_at(k, q)
+        }
+        if score > best { best = score; at = q }
+    }
+    if best > -90.0 { .Some(at) } else { .None }
+}
+
+priv fn Sim.searching(s: Sim, i: u64) -> bool { s.mobs[i].mood == .Search || s.mobs[i].mood == .Investigate }
+
+/// How sure `k` is that nobody is at `q`: 0 for never having been near it.
+priv fn Sim.looked_at(s: Sim, k: u64, q: P2) -> f32 {
+    let sure: f32 = 0.0
+    if s.mobs[k].looked is .Some(all) { for p in all { sure = maxf(sure, 3.2 - dist(p.x, p.z, q.x, q.z)) } }
+    sure
+}
+
+/// One of them has looked here.
+priv fn Sim.tick_off(mut s: Sim, i: u64) {
+    let all: Vec<P2> = if s.mobs[i].looked is .Some(q) { q.clone() } else { [] }
+    if all.len() >= GLANCES { let _ = all.try_remove(0) }
+    all.push(p2(s.mobs[i].x, s.mobs[i].z))
+    s.mobs[i].looked = .Some(move all)
+}
+
+/// Begin to look for a dodo that has got away.
+pub fn Sim.start_search(mut s: Sim, i: u64) {
+    s.turn_mood(i, .Search)
+    s.mobs[i].looked = .None
+    s.tick_off(i)
+    let w = s.mobs[i].mind_of()
+    w.look = 0.7
+    s.mobs[i].wits = .Some(w)
+}
+
+/// From one likely place to the next, with a look round at each.
+pub fn Sim.search(mut s: Sim, i: u64, dt: f32) {
+    s.lower(i, dt)
+    let w = s.mobs[i].mind_of()
+    if s.mobs[i].going {
+        if s.travel(i, breed(s.mobs[i].kind).run * 0.6, dt) {
+            s.mobs[i].going = false
+            s.tick_off(i)
+            w = s.mobs[i].mind_of()
+            w.look = s.rng.range(0.8, 1.4)
+            s.mobs[i].wits = .Some(w)
+        }
+    } else {
+        s.halt(i, dt)
+        s.mobs[i].yaw = wrap_pi(s.mobs[i].yaw + (s.mobs[i].t * 2.1).sin() * dt * 2.6)
+        w.look -= dt
+        s.mobs[i].wits = .Some(w)
+        if w.look <= 0.0 && s.mobs[i].t < SEARCH { if s.next_look(i) is .Some(q) { s.head_for(i, q.x, q.z) } }
+    }
+    // A place already chosen is still looked at, but not for ever.
+    if s.mobs[i].t > (if s.mobs[i].going { SEARCH + 3.0 } else { SEARCH }) { s.mobs[i].looked = .None; s.give_up(i) }
+}
+
+/// Is a colleague fighting or searching about the same thing near here?
+pub fn Sim.joined(s: Sim, i: u64) -> bool {
+    for k in 0..s.mobs.len() {
+        let mood = s.mobs[k].mood
+        if k != i && (mood == .Search || mood == .Combat) && kin(s.mobs[i].kind, s.mobs[k].kind) && s.mobs[k].whose() == s.mobs[i].whose() && dist(s.mobs[k].lx, s.mobs[k].lz, s.mobs[i].lx, s.mobs[i].lz) < 9.0 { return true }
+    }
+    false
+}
+
+// ── the ground ──────────────────────────────────────────────────────────────────────────────────
+
+/// What crossing a metre of each kind of ground feels like: open, road, cane, floor, wet or sand. The best of them is 1.
+/// `beside` multiplies it next to something solid, and round `x`, `z` it is worse still.
+@derive(Copy)
+pub struct Taste {
+    pub open: f32
+    pub road: f32
+    pub cane: f32
+    pub floor: f32
+    pub wet: f32
+    pub beside: f32
+    /// Every sort of ground the same, and nowhere to keep out of: the straight way is the best.
+    pub plain: bool
+    pub x: f32
+    pub z: f32
+    pub r: f32
+    pub worse: f32
+}
+
+pub const PLAIN: Taste = Taste { open: 1.0, road: 1.0, cane: 1.0, floor: 1.0, wet: 1.0, beside: 1.0, plain: true, x: 0.0, z: 0.0, r: 0.0, worse: 0.0 }
+
+/// Row by enemy kind.
+priv const TASTES: [Taste; 9] = [
+    // A clerk keeps his shoes clean.
+    Taste { open: 1.35, road: 1.0, cane: 2.2, floor: 1.0, wet: 2.0, plain: false, ..PLAIN },
+    // An auditor goes from one thing to stand behind to the next.
+    Taste { open: 2.0, road: 2.4, cane: 1.6, floor: 1.4, wet: 2.6, beside: 0.7, plain: false, ..PLAIN },
+    // A macaque comes through the cane if there is any.
+    Taste { open: 1.3, road: 1.9, cane: 1.0, floor: 1.4, wet: 1.6, plain: false, ..PLAIN },
+    // A bailiff goes through whatever it is, but not where it is tight.
+    Taste { beside: 1.5, plain: false, ..PLAIN },
+    Taste { open: 1.5, road: 1.0, cane: 2.6, floor: 1.0, wet: 2.6, plain: false, ..PLAIN },
+    Taste { beside: 1.5, plain: false, ..PLAIN },
+    PLAIN,
+    Taste { open: 1.2, road: 1.0, cane: 2.2, floor: 1.0, wet: 2.0, plain: false, ..PLAIN },
+    PLAIN,
+]
+
+/// What this one thinks of the ground now. In plain sight of a dodo it is after it does not care; in the mill nobody does.
+pub fn Sim.taste(s: Sim, i: u64) -> Taste {
+    let w = s.mobs[i].mind_of()
+    let mood = s.mobs[i].mood
+    let t = if s.horde.len() > 0 || !s.world.outdoors() || mood == .Combat && s.mobs[i].sees && !s.mobs[i].going { PLAIN } else { TASTES[s.mobs[i].kind.to_u64()] }
+    if w.flank > 0.0 { t.x = s.mobs[i].lx; t.z = s.mobs[i].lz; t.r = 7.0; t.worse = 5.0; t.plain = false }
+    // Not that way again.
+    else if w.jams > 0 { t.x = w.jx; t.z = w.jz; t.r = 1.3; t.worse = 6.0; t.plain = false }
+    t
+}
+
+/// What a metre of one sort of ground costs, by the number `ground_cell` gave it.
+pub fn Taste.price(t: Taste, g: u8) -> f32 {
+    let k = g & 7
+    let c = if k == 1 { t.road } else if k == 2 { t.cane } else if k == 3 { t.floor } else if k == 4 { t.wet } else { t.open }
+    if g & 8 != 0 { maxf(c * t.beside, 1.0) } else { c }
+}
+
+/// And what it costs on top, close to the place to keep out of.
+pub fn Taste.shunned(t: Taste, id: u64) -> f32 {
+    if t.r <= 0.0 { return 0.0 }
+    let p = centre(id.to_u32())
+    let d = dist(p.x, p.z, t.x, t.z)
+    if d < t.r { t.worse * (1.0 - d / t.r) } else { 0.0 }
+}
+
+/// What a metre costs in one cell of the grid.
+pub fn World.toll_in(w: World, id: u64, t: Taste) -> f32 { t.price(w.ground[id]) + t.shunned(id) }
+
+/// What the straight way from `a` to `b` costs.
+pub fn World.toll(w: World, ax: f32, az: f32, bx: f32, bz: f32, t: Taste) -> f32 {
+    let d = dist(ax, az, bx, bz)
+    if t.plain { return d }
+    let n = clampf(d.ceil(), 1.0, 200.0)
+    let sum: f32 = 0.0
+    for k in 0..n.to_u32() { let q = (k.to_f32() + 0.5) / n; sum += w.toll_in(cell_at(mix(ax, bx, q), mix(az, bz, q)), t) }
+    sum * d / n
+}
+
+/// Sort one cell of the ground: 0 open, 1 road, 2 cane, 3 a floor, 4 wet or sand; and 8 more beside something solid.
+pub fn World.ground_cell(mut w: World, gx: u64, gz: u64) {
+    let x = gx.to_f32() - HALF + 0.5
+    let z = gz.to_f32() - HALF + 0.5
+    let g: u8 = match w.surface(x, z) { 1 => 1, 4 => 2, 3 => 3, 6 => 3, 2 => 4, 5 => 4, _ => 0 }
+    if w.blocked(x, z, 0.95) { g |= 8 }
+    w.ground[gz * 128 + gx] = g
+}
+
+// ── stuck ───────────────────────────────────────────────────────────────────────────────────────
+
+/// Seconds of walking that lead nowhere before one of them notices, and how often it tries something else before it gives up on the place.
+priv const STUCK: f32 = 1.1
+const JAMS: u32 = 4
+
+/// Is it getting anywhere? Called whenever it walks. Answers true when it is time to give up on where it was going.
+pub fn Sim.jammed(mut s: Sim, i: u64, dt: f32) -> bool {
+    let w = s.mobs[i].mind_of()
+    let (x, z) = (s.mobs[i].x, s.mobs[i].z)
+    let now = (s.ticks & 0xFFFFFF).to_u32()
+    let idle = now < w.tick || now - w.tick > 6
+    w.tick = now
+    if idle || dist(x, z, w.bx, w.bz) > 0.4 {
+        w.bx = x
+        w.bz = z
+        w.stuck = 0.0
+        if idle && w.aside <= 0.0 || dist(x, z, w.jx, w.jz) > 3.0 { w.jams = 0 }
+    } else if s.mobs[i].flinch <= 0.0 && w.aside <= 0.0 { w.stuck += dt }
+    let lost = false
+    if w.stuck > STUCK {
+        w.stuck = 0.0
+        w.jams += 1
+        w.jx = x + s.mobs[i].yaw.sin() * 0.7
+        w.jz = z + s.mobs[i].yaw.cos() * 0.7
+        w.aside = 0.45
+        s.mobs[i].repath = 0.0
+        if w.jams >= JAMS { w.jams = 0; w.aside = 0.0; lost = true }
+    }
+    s.mobs[i].wits = .Some(w)
+    lost
+}
+
+/// A step to one side of where it was going, to the other side the next time. Answers whether it is taking one.
+pub fn Sim.step_aside(mut s: Sim, i: u64, speed: f32, dt: f32) -> bool {
+    let w = s.mobs[i].mind_of()
+    if w.aside <= 0.0 { return false }
+    w.aside -= dt
+    s.mobs[i].wits = .Some(w)
+    let a = yaw_of(w.jx - s.mobs[i].x, w.jz - s.mobs[i].z)
+    let k: f32 = if (i + w.jams.to_u64()) % 2 == 0 { 1.7 } else { -1.7 }
+    let (x, z) = (s.mobs[i].x, s.mobs[i].z)
+    if s.world.blocked(x + (a + k).sin() * 0.5, z + (a + k).cos() * 0.5, 0.3) { k = 0.0 - k }
+    let _ = s.stride(i, x + (a + k).sin() * 2.0, z + (a + k).cos() * 2.0, maxf(speed, 1.6), true, dt)
+    true
+}
+
+// ── going round ─────────────────────────────────────────────────────────────────────────────────
+
+/// How long one of them keeps at it, and how long before it thinks of it again.
+priv const ROUND: f32 = 9.0
+priv const AGAIN: f32 = 5.0
+
+/// While a colleague keeps the dodo busy, go round to its side, out of its way. One at a time on Gentle, two otherwise.
+/// It does not shoot on the way, and it can be heard, so a dodo that listens knows.
+pub fn Sim.try_flank(mut s: Sim, i: u64) -> bool {
+    let kind = s.mobs[i].kind
+    let w = s.mobs[i].mind_of()
+    if s.horde.len() > 0 || (kind != CLERK && kind != MACAQUE) || w.flank > 0.0 || w.rest > 0.0 || s.mobs[i].hp < s.whole(i) * 0.4 { return false }
+    let (lx, lz) = (s.mobs[i].lx, s.mobs[i].lz)
+    let front: i64 = -1
+    let near: f32 = 26.0
+    let round: u32 = 0
+    let taken: f32 = 0.0
+    for k in 0..s.mobs.len() {
+        let mood = s.mobs[k].mood
+        if k == i || mood != .Combat && mood != .Windup && mood != .Charge || s.mobs[k].whose() != s.mobs[i].whose() || !s.same_dodo(i, k) { continue }
+        let d = dist(s.mobs[k].x, s.mobs[k].z, lx, lz)
+        if d > 26.0 { continue }
+        if s.mobs[k].mind_of().flank > 0.0 { round += 1; taken = yaw_of(s.mobs[k].gx - lx, s.mobs[k].gz - lz) } else if d < near { near = d; front = k.to_i64() }
+    }
+    if front < 0 || round >= (if s.level() == 0 { 1u32 } else { 2 }) { return false }
+    let f = front.to_u64()
+    let ahead = yaw_of(s.mobs[f].x - lx, s.mobs[f].z - lz)
+    // The side it is on already, unless somebody else has that one.
+    let hand: f32 = if wrap_pi(yaw_of(s.mobs[i].x - lx, s.mobs[i].z - lz) - ahead) >= 0.0 { 1.0 } else { -1.0 }
+    if round > 0 { hand = if wrap_pi(taken - ahead) >= 0.0 { -1.0 } else { 1.0 } }
+    let b = breed(kind)
+    for way in [hand, 0.0 - hand] {
+        if round > 0 && way != hand { break }
+        for turn in [1.7f32, 1.3, 2.2] {
+            for r in [(b.near + b.far) * 0.5, b.near + 0.5, b.far] {
+                let a = ahead + way * turn
+                let (qx, qz) = (lx + a.sin() * r, lz + a.cos() * r)
+                if !s.world.walkable(qx, qz) || s.world.blocked(qx, qz, 0.45) || !s.world.sees(qx, qz, lx, lz) { continue }
+                w.flank = ROUND
+                w.rest = AGAIN
+                s.mobs[i].wits = .Some(w)
+                s.mobs[i].t = 0.0
+                s.head_for(i, qx, qz)
+                return true
+            }
+        }
+    }
+    false
+}
+
+/// Are these two after the same dodo? Alone there is only the one.
+priv fn Sim.same_dodo(s: Sim, i: u64, k: u64) -> bool { s.seats.len() == 0 || i < s.after.len() && k < s.after.len() && s.after[i] == s.after[k] }
+
+/// On the way round. Answers false once it is there, or has thought better of it.
+pub fn Sim.flanking(mut s: Sim, i: u64, dt: f32) -> bool {
+    let w = s.mobs[i].mind_of()
+    if w.flank <= 0.0 { w.rest = maxf(w.rest - dt, 0.0); s.mobs[i].wits = .Some(w); return false }
+    w.flank -= dt
+    s.mobs[i].wits = .Some(w)
+    s.lower(i, dt)
+    let b = breed(s.mobs[i].kind)
+    // Walked into, shot at, or gone from where it was: that is the end of the plan.
+    let off = s.mobs[i].sees && dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) < b.near * 0.7 || s.mobs[i].flinch > 0.0 || dist(s.mobs[i].lx, s.mobs[i].lz, s.mobs[i].gx, s.mobs[i].gz) > b.far + 6.0
+    if w.flank > 0.0 && s.mobs[i].going && !off && !s.travel(i, b.run, dt) { return true }
+    w = s.mobs[i].mind_of()
+    w.flank = 0.0
+    s.mobs[i].wits = .Some(w)
+    s.mobs[i].going = false
+    s.mobs[i].t = 0.0
+    false
+}
+
+/// Where the `n`th colleague called to trouble goes to look: the first straight there, the next ones from either side.
+pub fn Sim.fan_out(s: Sim, i: u64, x: f32, z: f32, n: u32) -> P2 {
+    if n == 0 || s.horde.len() > 0 { return p2(x, z) }
+    let a = yaw_of(s.mobs[i].x - x, s.mobs[i].z - z) + (if n % 2 == 1 { 1.4 } else { -1.4 })
+    for r in [5.5f32, 4.0] {
+        let q = p2(x + a.sin() * r, z + a.cos() * r)
+        if s.world.walkable(q.x, q.z) && !s.world.blocked(q.x, q.z, 0.45) && s.world.sees(q.x, q.z, x, z) { return q }
+    }
+    p2(x, z)
+}

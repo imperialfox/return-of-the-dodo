@@ -23,9 +23,9 @@ These are the numbers on Fair. Gentle and Harsh change them; see [Settings and s
 <!-- end -->
 
 ## Rat clerks
-<!-- also: clerk clerks guard pistol rat -->
+<!-- also: clerk clerks guard pistol rat flank flanking flanked behind side sneak -->
 
-Ordinary guards with pistols, and most of the people you will meet. They call others within 15 metres. Use cover, or creep up and peck one before it notices.
+Ordinary guards with pistols, and most of the people you will meet. They call others within 15 metres, and while one keeps you busy, another may go round to your side. On Gentle only one at a time does that. It does not shoot on the way, so listen for steps. Use cover, or creep up and peck one before it notices.
 
 ## Rat auditors
 <!-- also: auditor sniper laser rifle red line -->
@@ -35,7 +35,7 @@ Rifles, at a distance. A laser line points at you for a little over a second bef
 ## Macaques
 <!-- also: macaque monkey monkeys fast flank smg -->
 
-Fast, close and never still. They come at you from the side with a burst gun. Put your back to a wall and let them come to you.
+Fast, close and never still. They come at you from the side with a burst gun, out of the cane if there is any. Put your back to a wall and let them come to you.
 
 ## Bailiffs
 <!-- also: bailiff boar pig charge armoured ram stun -->

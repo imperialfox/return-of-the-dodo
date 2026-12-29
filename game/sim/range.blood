@@ -22,6 +22,7 @@ pub fn Mob.arms(m: Mob) -> u32 { if m.arm is .Some(g) { g } else { breed(m.kind)
 
 /// Could the game have made this one? A gun that is no gun would stop it at the first shot.
 pub fn Mob.in_order(m: Mob) -> bool {
+    if !m.sane() { return false }
     if m.arm is .Some(g) { if !is_gun(g) || breed(m.kind).gun == 0 { return false } }
     if m.team is .Some(t) { if t > SELF { return false } }
     if m.stout is .Some(k) { if !(k >= 0.1 && k <= 20.0) { return false } }
