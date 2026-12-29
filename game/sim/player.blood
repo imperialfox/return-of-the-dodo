@@ -470,7 +470,8 @@ pub fn Sim.slip(mut s: Sim, x: f32, z: f32, reach: f32, dx: f32, dz: f32) {
     if dist(at.x, at.z, x, z) < reach && s.world.sees(x, z, at.x, at.z) { s.slipped(dx, dz) }
 }
 
-priv fn Sim.slipped(mut s: Sim, dx: f32, dz: f32) { s.emit(.Slip, s.me.x, s.me.z, 0.0, yaw_of(dx, dz)); s.prove(P_ROLL) }
+/// Out of the way at the last moment, and everything that comes of it.
+fn Sim.slipped(mut s: Sim, dx: f32, dz: f32) { s.emit(.Slip, s.me.x, s.me.z, 0.0, yaw_of(dx, dz)); s.prove(P_ROLL) }
 
 /// Hurt the player. `raw` damage skips armour and dodging: weather and blood loss.
 pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {

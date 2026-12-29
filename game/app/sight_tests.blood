@@ -59,3 +59,17 @@ test "a slower pace is for a trip made alone, and nowhere else" {
     a.sim = sim.Sim.night_shift(3, 0, 1)
     assert a.haste() == 1.0
 }
+
+test "a setting with more choices than this build knows does not break the page it is on" {
+    let s = default_settings()
+    s.ring = 9
+    s.words = 9
+    s.press_run = 9
+    s.press_aim = 9
+    s.pace = 9
+    s.mend()
+    assert s.ring == 0 && s.words == 0 && s.press_run == 0 && s.press_aim == 0 && s.pace == 0
+    s.pace = 2
+    s.mend()
+    assert s.pace == 2
+}
