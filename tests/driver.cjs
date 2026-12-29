@@ -12,7 +12,7 @@ exports.open = async (opts = {}) => {
   const page = await ctx.newPage(), errors = [];
   page.setDefaultTimeout(90000); // the page takes 4 s to load alone, but over 20 on a busy machine without a graphics card
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/\/(guns|music)\//.test(m.location().url)) errors.push(m.text()); });
-  await page.goto(url);
+  await page.goto(url.replace('?still', '?still&unrehearsed')); // tests/pace.cjs rehearses for itself
   await page.waitForFunction(() => document.body.classList.contains('ready') || document.body.classList.contains('failed'), null, { timeout: 90000 });
   if (await page.evaluate(() => document.body.classList.contains('failed'))) throw new Error('page failed: ' + await page.evaluate(() => document.getElementById('why').textContent));
   await page.evaluate(() => { const d = window.dodo; d.realDraw = d.draw; d.draw = () => {}; document.querySelector('#load').remove(); document.querySelector('canvas').style.transition = 'none'; });
