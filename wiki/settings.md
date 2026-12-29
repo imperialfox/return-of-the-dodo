@@ -86,7 +86,7 @@ On the Deck's own screen the game chooses the Steam Deck level, a limit of 45 pi
 "Make it easier" at the top of Settings has three pages. This is the first, "See".
 
 - **Circle round the dodo**: how big the circle of light around you is on a trip. It changes only the picture. You still notice anyone within about four metres, whichever way you face, even where it is dark.
-- **Darkness out of sight**: how dark the island is where the dodo cannot see. 50 is usual. Whoever you cannot see stays hidden, however light it is.
+- **Darkness out of sight**: how dark the island is where the dodo cannot see. 50 is usual. Lower also evens out the light in front of the dodo, which is brightest in the middle. Whoever you cannot see stays hidden, however light it is.
 - **Colours**: green, gold and red mean fine, look here and trouble all over the game. If two of them look alike to you, choose which pair, and others stand in. How rare a thing is gets the same care.
 - **Small print**: the smallest words grow most, in every menu and over the world. To make everything larger, use "Interface size" on the first page.
 - **Red edges when bleeding**: the faint red at the borders of the picture while you bleed. On unless you turn it off.
