@@ -351,6 +351,32 @@ pub fn Pen.prop(mut p: Pen, kind: sim.PropKind) {
             }
             p.wind = 0.0
         }
+        .Stubble => {
+            for i in 0..5u32 {
+                let a = i.to_f32() * 2.4
+                let q = 0.1 + i.to_f32() * 0.055
+                p.m = k.go(a.cos() * q, 0.0, a.sin() * q).roll(a.cos() * -0.16).pitch(a.sin() * 0.16)
+                p.paint(if i % 2 == 0 { 0xb7a25a } else { 0x9c7d55 }, 0.85)
+                p.limb([(0.0, 0.0, 0.0, 0.03), (0.0, 0.14 + r.range(0.0, 0.14), 0.0, 0.027)], 5)
+            }
+            // The leaves were stripped where the cane fell.
+            for i in 0..4u32 {
+                p.m = k.go(r.range(-0.4, 0.4), 0.03, r.range(-0.4, 0.4)).yaw(r.range(0.0, 6.2)).pitch(1.45)
+                p.ink(if i % 2 == 0 { 0xc9b26a } else { 0xa9924e })
+                p.blade(0.05, 0.75, 0.1, 2)
+            }
+        }
+        .Sheaf => {
+            // Eleven canes laid side by side and tied, thinner at the top.
+            for i in 0..11u32 {
+                let a = i.to_f32() * 2.4
+                let q = 0.05 * i.to_f32().sqrt()
+                p.m = k.go(a.cos() * q, 0.2 + a.sin() * q, -0.85).pitch(1.5708)
+                p.paint(if i % 3 == 0 { 0xa8a348 } else if i % 3 == 1 { 0x9c7d55 } else { 0xb39c52 }, 0.75)
+                p.limb([(0.0, 0.0, 0.0, 0.03), (0.0, 1.5 + r.range(0.0, 0.3), 0.0, 0.024)], 5)
+            }
+            for z in [-0.45f32, 0.35] { p.m = k.go(0.0, 0.2, z).pitch(1.5708); p.paint(0xd8c79a, 0.95); p.tube(0.205, 0.205, 0.05, 10) }
+        }
         .Crate => p.crate(1.0, 0.95, 1.0, WOOD, 3)
         .CrateStack => {
             p.crate(1.15, 0.85, 1.1, WOOD, 4)

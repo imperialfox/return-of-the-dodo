@@ -26,7 +26,7 @@ pub enum PropKind {
     CartWreck, Boat, Lamp, Sign, Table, Bed, Shelf, Crusher, Vat, Chimney, Locker, Strongbox, Drawer,
     Workbench, Chest, Bell, Jetty, Pirogue, Culvert, Rug, Stove, Traveller, Stump, Barrier, Tent, Flag,
     NestBed, Cart, Counter, Board, Hatch, Cabinet, Remains, Bridge, Logs, Mast, Wreck, Flume,
-    Bow, Half, Spar, Cannon, Boardwalk,
+    Bow, Half, Spar, Cannon, Boardwalk, Stubble, Sheaf,
 }
 
 @derive(Copy)
@@ -95,6 +95,8 @@ pub struct World {
     /// 0 for a place as it is always built, otherwise a number for the way this trip has changed it, and which road is closed: see shift.blood.
     pub moved: u32
     pub closed: i32
+    /// Which cane has been cut and what there is to come across, in one number: see sights.blood.
+    pub today: u32
     pub solids: Vec<Solid>
     pub props: Vec<Prop>
     pub buildings: Vec<Building>
@@ -129,7 +131,7 @@ pub struct World {
 
 pub fn blank(map: u32) -> World {
     World {
-        map, bare: false, moved: 0, closed: ALL_OPEN, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
+        map, bare: false, moved: 0, closed: ALL_OPEN, today: 0, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
         exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], hides: [], lamps: [], lush: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
         nav: [], ground: [], head: [], refs: [],
     }
@@ -224,7 +226,17 @@ pub fn World.off_road(w: World, x: f32, z: f32) -> f32 {
     d
 }
 
+/// Is there cane standing here, tall enough to hide in?
 pub fn World.in_cane(w: World, x: f32, z: f32) -> bool {
+    for i in 0..w.canes.len() { if w.canes[i].has(x, z) && !w.is_cut(i) && w.off_road(x, z) > 0.3 { return true } }
+    false
+}
+
+/// Has this field been cut?
+pub fn World.is_cut(w: World, field: u64) -> bool { field < 3 && (w.today >> field.to_u32()) & 1 == 1 }
+
+/// A field of cane, standing or cut.
+pub fn World.on_field(w: World, x: f32, z: f32) -> bool {
     for r in w.canes { if r.has(x, z) && w.off_road(x, z) > 0.3 { return true } }
     false
 }
@@ -249,7 +261,7 @@ pub fn World.surface(w: World, x: f32, z: f32) -> u32 {
     if w.sandy(x, z, s) && (w.map == 0 || w.inside(x, z) < 0) { return 2 }
     if w.inside(x, z) >= 0 { return 6 }
     if w.off_road(x, z) < 0.0 { return 1 }
-    if w.in_cane(x, z) { return 4 }
+    if w.on_field(x, z) { return 4 }
     let on = w.lush_at(x, z)
     if on == LEAVES { 7 } else if on == MOSS { 8 } else { 0 }
 }
