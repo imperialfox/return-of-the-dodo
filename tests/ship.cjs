@@ -2,7 +2,7 @@
 // node tests/ship.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
-const PLAY = 0, HATCH = 6, HELP = 11, SHIP = 20, STORY = 21, TIN = 22, BRASS = 25, GEAR = 26, ROPE = 27, BAND = 11, PENDULUM = 62, ROPES = 31;
+const PLAY = 0, HATCH = 6, HELP = 11, SHIP = 20, STORY = 21, TIN = 22, BRASS = 25, GEAR = 26, ROPE = 27, BAND = 11, PENDULUM = 62, ROPES = 32;
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ship ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
 const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; };
@@ -36,7 +36,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   await hit(901); check(await screen() === STORY, 'a new dodo begins with the story', await screen());
   await step(80); await shot('opening1');
   for (let i = 0; i < 3; i++) { await hit(820); check(await screen() === STORY, `page ${i + 2}`, await screen()); await shot(`opening${i + 2}`); }
-  await hit(820); check(await screen() === ROPES, 'and is offered a first trip', await screen()); await hit(3801); check(await screen() === PLAY, 'and then the Nest', await screen());
+  await hit(820); check(await screen() === ROPES, 'and is offered a first trip', await screen()); await hit(3881); check(await screen() === PLAY, 'and then the Nest', await screen());
   await step(80); await shot('nest');
 
   // The ship, before anything is mended.

@@ -2,7 +2,7 @@
 // node tests/ropes.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, hands, words } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
-const PLAY = 0, BAG = 2, TRADE = 3, BOARD = 5, HATCH = 6, MAP = 8, PAUSE = 9, HELP = 11, OVER = 12, ROPES = 31, ACT = 2064, HOME = 950, VANILLA = 30;
+const PLAY = 0, BAG = 2, TRADE = 3, BOARD = 5, HATCH = 6, MAP = 8, PAUSE = 9, HELP = 11, OVER = 12, ROPES = 32, ACT = 2064, HOME = 950, VANILLA = 30;
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ropes ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 500)}`); if (!ok) bad++; };
 
@@ -22,12 +22,12 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ropes 
 
   await step(20); if (pad) await h.press(1); if (touch) await g.tap(5, 5);
   await begin(); check(await state() === ROPES, 'a new dodo is asked whether to be shown', await state()); await shot('asked');
-  { const { c } = await h.controls(); if (touch) check([3800, 3801].every((k) => c[k][2] >= 44 && c[k][3] >= 44), 'big enough for a thumb', c); }
-  await h.hit(3801); check(await state() === PLAY && await at() === 0, 'and may say no', [await state(), await at()]);
+  { const { c } = await h.controls(); if (touch) check([3880, 3881].every((k) => c[k][2] >= 44 && c[k][3] >= 44), 'big enough for a thumb', c); }
+  await h.hit(3881); check(await state() === PLAY && await at() === 0, 'and may say no', [await state(), await at()]);
   await step(20); await says(/The way out is the wooden hatch/, 'then the Nest is as it always was');
   await warp(-0.6, 3.4); await act(); check(await state() === HATCH, 'and the hatch asks where to', await state()); await back();
 
-  await toTitle(); await begin(); await h.hit(3800); await step(30);
+  await toTitle(); await begin(); await h.hit(3880); await step(30);
   check(await state() === PLAY && await at() === 1, 'or say yes', [await state(), await at()]); await says(/Your first trip/, 'and is told to go to the hatch'); await shot('nest');
   await warp(-0.6, 3.4); await says(/[Gg]o up the hatch/, 'and to go up'); await act(); await step(60);
   let s = await save(); check(s.raid.length === 1 && await at() === 2 && await state() === PLAY, 'up it goes, with no list of keys', [s.raid.length, await at(), await state()]);
@@ -66,18 +66,18 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ropes 
   await step(900); check(await at() === 0, 'the last card goes by itself', await at());
 
   // Taken again: the real game is not touched, whatever happens.
-  const mine = await raw(); await pause(); await h.hit(602); check((await h.controls()).c[3802] !== undefined, 'How to play offers it again'); await shot('help'); await h.hit(3802); await step(20);
+  const mine = await raw(); await pause(); await h.hit(602); check((await h.controls()).c[3882] !== undefined, 'How to play offers it again'); await shot('help'); await h.hit(3882); await step(20);
   check(await state() === PLAY && await raw() === mine, 'with the real game set aside'); await says(/Your first trip/, 'from the beginning');
   await warp(-0.6, 3.4); await act(); await step(60); await says(/Find something/, 'up it goes again'); await pause(); await shot('pause');
-  { const { c } = await h.controls(); check(c[3803] && !c[606] && !c[605] && !c[613], 'and only the way back is offered', Object.keys(c)); }
-  await h.hit(3803); await step(5); const now = await raw(); check(now === mine && await at() === 0, 'leaving it gives the real game back as it was', [now.length, mine.length]);
+  { const { c } = await h.controls(); check(c[3883] && !c[606] && !c[605] && !c[613], 'and only the way back is offered', Object.keys(c)); }
+  await h.hit(3883); await step(5); const now = await raw(); check(now === mine && await at() === 0, 'leaving it gives the real game back as it was', [now.length, mine.length]);
 
   // Lost, by a new dodo: nothing is.
-  await step(5); if (await state() !== PLAY) await back(); await toTitle(); await begin(); await h.hit(3800); await step(10); const before = (await save()).pro;
+  await step(5); if (await state() !== PLAY) await back(); await toTitle(); await begin(); await h.hit(3880); await step(10); const before = (await save()).pro;
   await warp(-0.6, 3.4); await act(); await step(30); await pause(); await shot('skip'); await h.hit(604); await h.hit(604); await step(300);
   check(await state() === OVER, 'given up', await state()); await says(/practice/, 'it was only practice'); await shot('lost'); await h.hit(HOME); await step(20);
   s = await save(); check(JSON.stringify([s.pro.worn, s.pro.pack, s.pro.cash, s.pro.deaths, s.pro.raids]) === JSON.stringify([before.worn, before.pack, before.cash, 0, 0]) && await at() === 1, 'and it can go again', [s.pro.raids, s.pro.deaths, await at()]);
-  await pause(); await h.hit(3803); await step(5); check(await at() === 0 && await state() === PLAY, 'or skip the rest', await at());
+  await pause(); await h.hit(3883); await step(5); check(await at() === 0 && await state() === PLAY, 'or skip the rest', await at());
 
   check(!g.errors.length, 'no errors', g.errors);
   console.log(bad ? `ropes ${how}: ${bad} FAILED` : `ropes ${how}: all passed`); await g.browser.close(); process.exit(bad ? 1 : 0);
