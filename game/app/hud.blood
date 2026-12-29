@@ -102,6 +102,15 @@ pub fn App.toasts_up(mut a: App, y0: f32, most: u64) {
     }
 }
 
+/// Where the messages start while the dodo is up and about, and how many are shown at once.
+priv fn App.messages(a: App) -> (f32, u64) {
+    let raid = a.sim.phase == .Raid
+    // By touch the Nest's messages go under its row of buttons, as they do outside: a long one is as wide as the picture has room for.
+    let under = !raid && a.ui.dev == .Touch
+    let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
+    (a.ui.t + (if raid { 54.0 } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }), if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
+}
+
 /// The heart and its bar. The number stays readable on the full and the empty part alike.
 pub fn App.pulse(mut a: App, x: f32, y: f32, w: f32, h: f32) {
     let hp = a.sim.me.hp / a.sim.max_hp()
@@ -293,12 +302,22 @@ pub fn App.key_cap(mut a: App, x: f32, cy: f32, s: str) -> f32 {
 }
 
 /// A floating offer to do something, with the right key on it.
-pub fn App.offer(mut a: App, x: f32, y: f32, s: str) {
+pub fn App.offer(mut a: App, x: f32, y0: f32, s: str) {
     let k = a.hint(T_ACT)
     let touch = a.ui.dev == .Touch
     let kw = if touch { 0.0 } else { sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0) + 8.0 }
     let w = a.ui.width(BODY, 17.0, s) + kw + 24.0
     let l = sim.clampf(x - w * 0.5, a.ui.l + 8.0, a.ui.w - w - 8.0)
+    // Below the messages, not under them, but never down over the dodo.
+    let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
+    let (top, most) = a.messages()
+    let n = if a.toasts.len() < most { a.toasts.len() } else { most }
+    let y = y0
+    for i in a.toasts.len() - n..a.toasts.len() {
+        let half = a.ui.width(BODY, size, a.toasts[i].text) * 0.5 + 21.0
+        let foot = top + (i + 1 + n - a.toasts.len()).to_f32() * (size + 20.0) + 16.0
+        if y0 < foot && l < a.ui.w * 0.5 + half && l + w > a.ui.w * 0.5 - half { y = sim.maxf(y, sim.minf(foot, a.ui.h * 0.42)) }
+    }
     a.ui.fill(rect(l, y - 18.0, w, 36.0), INK, 0.84, 11.0)
     if !touch { let _ = a.key_cap(l + 8.0, y, k) }
     a.ui.text(BODY, 17.0, l + 12.0 + kw, y, s, CREAM, 1.0, .Left)
@@ -364,14 +383,12 @@ priv fn App.hud(mut a: App) {
     else if a.sim.focus == .Friend { if a.sim.lift <= 0.0 { a.offer(w * 0.5, h * 0.36, "Help ${a.name_of(a.sim.focus_i)} up") } }
     else if a.sim.focus == .Pay { a.offer(w * 0.5, h * 0.36, "Pay the ${sim.place_of(a.sim.world.map).payee} ${sim.FARE} rupees") }
     // A throw held back can be tied to a rope instead.
-    if raid && a.sim.toss > 0.0 && sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0 && a.sim.ready_pot() != 0 { a.offer(w * 0.5, h * 0.80, "Lay it on a rope instead") }
+    if raid && a.sim.toss > 0.0 && sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0 && a.sim.ready_pot() != 0 { a.offer(w * 0.5, if a.ui.dev == .Touch { h * 0.70 - a.ui.b } else { h * 0.80 }, "Lay it on a rope instead") }
 
     if raid { a.friends(); a.crew_state() }
     a.exit_state()
-    let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
-    // By touch the Nest's messages go under its row of buttons, as they do outside: a long one is as wide as the picture has room for.
-    let under = !raid && a.ui.dev == .Touch
-    a.toasts_up(a.ui.t + (if raid { 54.0 } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }), if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
+    let (top, most) = a.messages()
+    a.toasts_up(top, most)
     a.row_up()
     if a.sim.is_horde() { a.eggs_up(); a.cry(); a.hatched(); a.stamp_up() }
     if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { let _ = a.tracker(a.ui.l + 18.0, a.ui.t + 13.0, 6) }

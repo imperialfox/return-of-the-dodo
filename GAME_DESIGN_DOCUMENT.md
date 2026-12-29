@@ -3,7 +3,7 @@
 Get in, find things, get out. Die and you drop everything but what is in your gizzard.
 
 ## The loop
-The Nest (sell, make, improve, take errands) → the hatch (loadout, difficulty) → Cane Coast or the Ebony Highlands (search, fight, avoid, decide) → one of three ways out, or not → the Nest.
+The Nest (sell, make, improve, take errands) → the hatch (loadout, difficulty) → Cane Coast or the Ebony Highlands (search, fight, avoid, decide) → one of the ways out, or not → the Nest.
 
 The decision the game is built round: **one more building, or home now?** Weight, the clock, noise, health and an unclaimed errand all pull on it.
 
