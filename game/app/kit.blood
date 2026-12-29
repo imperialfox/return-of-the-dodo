@@ -293,6 +293,14 @@ pub fn Ui.label(mut u: Ui, font: u32, size: f32, x: f32, cy: f32, s: str, hex: u
 
 pub fn Ui.sym(mut u: Ui, size: f32, cx: f32, cy: f32, code: u32, hex: u32, a: f32) { let _ = u.put(SYM, size, cx - size * 0.5, cy + size * 0.5, 32 + code, hex, a) }
 
+/// One of the host's drawings (web/font.js) laid over `b`, its own colours times `hex`. Only the part between `from` and `to`, counted across it from 0 to 1.
+pub fn Ui.art(mut u: Ui, b: Box, drawing: u32, hex: u32, a: f32, from: f32, to: f32) {
+    let g = glyph_at(SYM, 32 + drawing)
+    if g + 9 > u.font.len() || to <= from { return }
+    let (u0, u1) = (u.font[g + 5], u.font[g + 7])
+    u.quad(rect(b.x + b.w * from, b.y, b.w * (to - from), b.h), hex, a, sim.mix(u0, u1, from), u.font[g + 6], sim.mix(u0, u1, to), u.font[g + 8], 6.0, 0.0, 0.0, 0.0)
+}
+
 /// The height `para` would use.
 pub fn Ui.para_tall(mut u: Ui, font: u32, size: f32, w: f32, s: str) -> f32 {
     let (c0, c1, was) = (u.clip0, u.clip1, u.clipped)

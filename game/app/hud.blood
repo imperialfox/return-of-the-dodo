@@ -113,56 +113,6 @@ pub fn App.messages(a: App) -> (f32, u64) {
     (a.ui.t + (if raid { if a.learning() && a.ui.dev == .Touch { 64.0 } else { 54.0 } } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }) + (if a.sim.is_horde() { 20.0 } else { 0.0 }) + (if a.sim.doubled() { 34.0 } else { 0.0 }) + a.ropes.tall, if raid && a.ui.small && a.sim.exit >= 0 { 1 } else if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
 }
 
-/// The heart and its bar. The number stays readable on the full and the empty part alike.
-pub fn App.pulse(mut a: App, x: f32, y: f32, w: f32, h: f32) {
-    let hp = a.sim.me.hp / a.sim.max_hp()
-    let low = hp < 0.35
-    let beat = if low { 1.0 + 0.14 * (a.ui.time * 8.0).sin() } else { 1.0 }
-    a.ui.sym(22.0 * beat, x - 18.0, y + h * 0.5, S_HEART, if low { RED } else { CREAM }, 1.0)
-    a.ui.bar(rect(x, y, w, h), hp, if low { RED } else { LEAF }, a.hp_lag)
-    let n = (a.sim.me.hp + 0.99).to_u32()
-    let size = h * 0.8
-    let half = a.ui.width(HEAD, size, "$n") * 0.5
-    // The bar still draining behind a fresh wound is pale, so dark figures suit it too.
-    let filled = w * sim.maxf(hp, a.hp_lag) > w * 0.5 + half
-    if filled { a.ui.text(HEAD, size, x + w * 0.5, y + h * 0.5, "$n", INK, 0.9, .Mid) } else { a.ui.label(HEAD, size, x + w * 0.5, y + h * 0.5, "$n", CREAM, 1.0, .Mid) }
-}
-
-/// Health, wind, load.
-priv fn App.vitals(mut a: App) {
-    let raid = a.sim.phase == .Raid
-    let touch = a.ui.dev == .Touch
-    let small = a.ui.small
-    let w: f32 = if small { 172.0 } else { 250.0 }
-    let x = a.ui.l + (if small { 18.0 } else { 26.0 })
-    let y = if touch || small { a.ui.t + 14.0 } else { a.ui.h - a.ui.b - 86.0 }
-    a.ui.glow(rect(x - 4.0, y - 4.0, w + 40.0, if small { 50.0 } else { 62.0 }), INK, 0.62, 16.0, 12.0)
-    a.pulse(x + 28.0, y, w, if small { 15.0 } else { 18.0 })
-    let y2 = y + (if small { 21.0 } else { 26.0 })
-    a.ui.sym(15.0, x + 10.0, y2 + 4.0, S_WIND, SKY, 1.0)
-    a.ui.bar(rect(x + 28.0, y2, w * 0.82, 7.0), a.sim.me.wind / 100.0, SKY, 0.0)
-    // One word about the stomach, and only when there is something to say.
-    if raid {
-        let me = a.sim.me.clone()
-        let (word, ink) = if me.brisk > 0.0 { ("Easy wind", SKY) } else if me.meal > 0.0 { ("Fed", LEAF) } else if me.peckish() { ("Peckish", CREAM) } else { ("", CREAM) }
-        if word.len() > 0 { a.ui.label(BODY, if small { 12.0 } else { 14.0 }, x + 34.0 + w * 0.82, y2 + 3.5, word, ink, if me.peckish() { 0.75 } else { 0.95 }, .Left) }
-    }
-    let k = a.sim.burden()
-    let band = sim.load_band(k)
-    let kg = tenth(a.sim.weight())
-    let name = if band == 0 { "light" } else if band == 1 { "steady" } else if band == 2 { "heavy" } else { "overloaded" }
-    let y3 = y2 + (if small { 19.0 } else { 24.0 })
-    if a.sim.is_horde() { a.cups_up(x, y3); return }
-    a.ui.sym(15.0, x + 10.0, y3, S_WEIGHT, load_ink(band), 0.9)
-    a.ui.label(BODY, if small { 13.0 } else { 15.0 }, x + 28.0, y3, "$kg kg, $name", if band > 2 { 0xffb09e } else { load_ink(band) }, 0.95, .Left)
-    if a.sim.me.bleed > 0.0 {
-        let p = 0.65 + 0.35 * (a.ui.time * 7.0).sin()
-        a.ui.sym(17.0, x + w - 40.0, y3, S_DROP, RED, p)
-        a.ui.label(BODY, 14.0, x + w - 28.0, y3, "Bleeding", 0xffb09e, p, .Left)
-    }
-    if a.sim.me.sneak && raid { a.ui.sym(20.0, x + w + 48.0, y + 8.0, S_EYE, CREAM, 0.9) }
-}
-
 /// Who the dodo has got into, in the corner. Its own guns, and their rounds, are on the hotbar.
 priv fn App.guest_card(mut a: App) {
     let small = a.ui.small
