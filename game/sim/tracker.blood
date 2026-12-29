@@ -162,6 +162,7 @@ pub fn Sim.pounce(mut s: Sim, i: u64, dt: f32) {
     s.mobs[i].x = q.x
     s.mobs[i].z = q.z
     s.nearest(q.x, q.z)
+    if s.mobs[i].load == 0 { s.slip(q.x, q.z, 0.85, vx, vz) }
     if s.mobs[i].load == 0 && dist(q.x, q.z, s.me.x, s.me.z) < 0.85 && s.me.dodge <= DODGE - DODGE_SAFE && s.world.sees(q.x, q.z, s.me.x, s.me.z) {
         s.mobs[i].load = 1
         s.harm(breed(TRACKER).harm, "A Tracker's teeth", vx, vz, false)
