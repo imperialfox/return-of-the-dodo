@@ -14,13 +14,15 @@ Nobody knows where you are until they see or hear you. Keep it that way and most
 - Bumping into a wall is a thud for you alone. Nobody comes to look, however hard you hit it.
 
 ## What you walk on
-<!-- also: surface ground floor leaves leaf moss boards planks deck creak creaky squeak sand rustle underfoot quiet loud -->
+<!-- also: surface ground floor leaves leaf moss boards planks deck stone flagstones mud muddy creak creaky squeak sand rustle underfoot quiet loud -->
 
 The ground has opinions about your feet, and shares them.
 
 - Dry leaves lie under every big tree and carry a step almost half as far again. Boards are nearly as bad, and now and then one creaks. In the [Mangrove Swamp](swamp.md) they are worse still.
+- Stone floors, as the Company lays them, carry a step a fifth further. So does mud, nearly, which is what rain makes of the roads.
 - Moss halves it. It grows in green cushions on open ground, and is worth a detour.
-- Sand is a quarter quieter than earth or grass.
+- Sand is a quarter quieter than earth or grass, but it gives way and slows you a little.
+- Water slows you by more than a quarter.
 
 ## What they see
 <!-- also: vision sight spot detect notice meter eye cane grass dusk dark night -->

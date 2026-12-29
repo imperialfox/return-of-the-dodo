@@ -301,14 +301,15 @@ export class Sound {
   step(v, p, a, b) {
     const foe = a >= 10, s = Math.round(a) % 10, who = foe ? Math.floor(a / 10) - 1 : -1, o = this.out(v * (0.1 + b * 0.34) * (foe ? 1.35 : 0.8), p), j = rnd(0.88, 1.14);
     if (s === 0) this.hiss(o, 'bandpass', 1500 * j, 900, 0.8, 0.07, 0.6, 0, 0.012);
-    else if (s === 1) this.hiss(o, 'lowpass', 900 * j, 300, 0.8, 0.07, 0.9, 0, 0.004);
-    else if (s === 2) this.hiss(o, 'bandpass', 2300 * j, 1300, 0.6, 0.09, 0.45, 0, 0.02);
-    else if (s === 3) { this.hiss(o, 'bandpass', 1900 * j, 1200, 2, 0.03, 0.7); this.tone(o, 'sine', 170 * j, 90, 0.05, 0.5); }
+    else if (s === 1) { this.hiss(o, 'lowpass', 1000 * j, 300, 0.8, 0.08, 1.7, 0, 0.004); this.tone(o, 'sine', 150 * j, 80, 0.05, 0.3); }
+    else if (s === 2) { this.hiss(o, 'bandpass', 2600 * j, 1400, 0.7, 0.17, 0.19, 0, 0.045); this.hiss(o, 'bandpass', 4200 * j, 3000, 1, 0.09, 0.08, 0.07, 0.03); } // sand gives, and runs back into the hole
+    else if (s === 3) { for (const [t, k] of [[0, 1], [0.022, 0.6]]) { this.hiss(o, 'bandpass', 3300 * j, 2600, 3, 0.02, 2.2 * k, t, 0.001); this.tone(o, 'triangle', 1050 * j, 880, 0.035, 0.6 * k, t, 0.001); } this.tone(o, 'sine', 170 * j, 90, 0.04, 0.35); } // stone: claws, and nothing gives
     else if (s === 4) { this.hiss(o, 'highpass', 2800 * j, 4000, 0.7, 0.09, 0.5, 0, 0.01); this.hiss(o, 'highpass', 3600, 5000, 0.7, 0.05, 0.3, 0.05); }
-    else if (s === 5) { this.hiss(o, 'bandpass', 700 * j, 1700, 1.4, 0.16, 0.9, 0, 0.02); this.tone(o, 'sine', 380 * j, 720, 0.07, 0.2, 0.05); }
+    else if (s === 5) { if (b > 0.6) { this.hiss(o, 'lowpass', 1400 * j, 380, 0.7, 0.2, 0.9, 0, 0.012); for (let i = 0; i < 3; i++) this.hiss(o, 'bandpass', rnd(1800, 3600), 1500, 5, 0.03, 0.5, 0.1 + i * rnd(0.03, 0.06)); } this.hiss(o, 'bandpass', 700 * j, 1700, 1.4, 0.16, 0.9, 0, 0.02); this.tone(o, 'sine', 380 * j, 720, 0.07, 0.2, 0.05); }
     else if (s === 7) { this.hiss(o, 'highpass', 2400 * j, 3600, 0.8, 0.05, 0.8, 0, 0.004); for (let i = 0; i < 4; i++) this.hiss(o, 'bandpass', rnd(2600, 5200), 2200, 3, 0.018, rnd(0.5, 1.1), 0.02 + i * rnd(0.014, 0.03), 0.002); } // dry leaves
-    else if (s === 8) this.hiss(o, 'lowpass', 420 * j, 180, 0.7, 0.1, 0.5, 0, 0.02); // moss
-    else { this.tone(o, 'triangle', 210 * j, 95, 0.08, 0.9); this.hiss(o, 'bandpass', 800, 500, 1.5, 0.04, 0.4); if (Math.random() < 0.22) { this.tone(o, 'sawtooth', 340 * j, 460 * j, 0.13, 0.07, 0.05, 0.04); this.tone(o, 'sawtooth', 460 * j, 390 * j, 0.09, 0.05, 0.17, 0.02); } } // boards, and now and then one that creaks
+    else if (s === 8) this.hiss(o, 'lowpass', 420 * j, 180, 0.7, 0.1, 1, 0, 0.02); // moss
+    else if (s === 9) { this.hiss(o, 'lowpass', 620 * j, 190, 0.8, 0.09, 0.95, 0, 0.006); this.hiss(o, 'bandpass', 380 * j, 1500, 5, 0.13, 0.95, 0.07, 0.05); this.tone(o, 'sine', 240 * j, 560, 0.05, 0.3, 0.15, 0.01); } // mud: in it goes, and then it has to come out again
+    else { this.tone(o, 'sine', 104 * j, 52, 0.13, 0.7 + 0.6 * b, 0.004); this.tone(o, 'triangle', 330 * j, 205, 0.09, 1.6, 0, 0.002); this.hiss(o, 'bandpass', 800, 500, 1.5, 0.04, 1); if (Math.random() < 0.22) { this.tone(o, 'sawtooth', 340 * j, 460 * j, 0.13, 0.07, 0.05, 0.04); this.tone(o, 'sawtooth', 460 * j, 390 * j, 0.09, 0.05, 0.17, 0.02); } } // boards, and now and then one that creaks
     if (foe) this.tread(o, who, j);
   }
   tread(o, who, j) {

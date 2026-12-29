@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will: the page asks by name.
-pub const TRIALS: [str; 29] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "swamp", "clerks-coast", "clerks-hills", "clerks-ship"]
+pub const TRIALS: [str; 32] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -130,13 +130,23 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.say(if map == 0 { "Two clerks of the coast, with pistols. You can be hurt here." } else if map == HIGH { "Two clerks of the highlands, with carbines. You can be hurt here." } else { "Two clerks of the wreck, with shotguns. You can be hurt here." })
         return .Some(move s)
     }
-    if name == "moving" {
+    if name == "moving" || name == "ground" || name == "idle" {
         // Where road, grass, sand, planks and shallow water lie close together, with nobody about.
         let s = Sim.on_the_quiet(seed, 0)
         s.mobs.clear()
         let j = s.world.jetty
         s.put_at((j.x0 + j.x1) * 0.5, (j.z0 + j.z1) * 0.5)
-        s.say("Nobody is about. Run, roll and turn on sand, planks, grass and in the shallows.")
+        s.say(if name == "ground" { "Planks here, water on either side, sand and grass on the shore. Try each of them." } else if name == "idle" { "Nobody is about. Stand still for half a minute and watch." } else { "Nobody is about. Run, roll and turn on sand, planks, grass and in the shallows." })
+        return .Some(move s)
+    }
+    if name == "steps" {
+        // In a shower, on the road that ends at the big mill: mud here, flagstones through the door, grass and moss beside it.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        s.pro.raids = 2
+        s.t = 40.0
+        s.put_at(31.0, -27.0)
+        s.say("The rain has made this road mud. The big mill ahead has a stone floor, and there is grass beside you.")
         return .Some(move s)
     }
     if name == "factor" {
