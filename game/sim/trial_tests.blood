@@ -136,3 +136,21 @@ test "a muddy road and a stone floor lie close together to try the feet on" {
     for i in 0..40u32 { let z = s.me.z - i.to_f32() * 0.5; if stone > 90.0 && s.underfoot(s.me.x, z) == 3 { stone = s.me.z - z } }
     assert stone < 14.0
 }
+
+test "a blow pushes a dodo a little, once, the way it went, and not in the mill" {
+    let .Some(s) = Sim.trial("hurt", 5, 1) else { assert false; return }
+    let hp = s.me.hp
+    let x = s.me.x
+    // Eight pellets at once are one push.
+    for _i in 0..8u32 { s.harm(13.0, "A test", 1.0, 0.0, false) }
+    assert s.shoves.len() == 1
+    for _i in 0..60u32 { s.shoves_tick(TICK) }
+    assert s.me.x - x > 0.08 && s.me.x - x < 0.35 && s.me.hp == hp && s.shoves.len() == 0
+    // Fire has no direction.
+    s.harm(7.0, "A test", 0.0, 0.0, false)
+    assert s.shoves.len() == 0
+    assert knock_of(200.0) < 0.35
+    let .Some(h) = Sim.trial("horde-night", 5, 1) else { assert false; return }
+    h.harm(16.0, "A test", 1.0, 0.0, false)
+    assert h.shoves.len() == 0
+}
