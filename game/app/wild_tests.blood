@@ -1,0 +1,55 @@
+/// The small life: each keeps to its own place and hour, nothing in the rules notices it, and a rustle never gives a friend away.
+namespace app
+
+priv fn watch(mut s: sim.Sim, seconds: u32) -> art.Scene {
+    let c = art.Scene.new()
+    c.aspect = 16.0 / 9.0
+    for _i in 0..seconds * 60 { c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0) }
+    move c
+}
+
+priv fn beach(hour: u32) -> sim.Sim {
+    let s = sim.Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.hour = hour
+    s.me.x = -44.0
+    s.me.z = 20.0
+    s.me.px = -44.0
+    s.me.pz = 20.0
+    move s
+}
+
+test "crabs keep to the sand and gulls to the sea" {
+    let s = beach(0)
+    let c = watch(mut s, 12)
+    let crabs: u32 = 0
+    let gulls: u32 = 0
+    for q in c.critters {
+        if q.kind == 2 { crabs += 1; assert s.world.surface(q.x, q.z) == 2 }
+        if q.kind == 3 { gulls += 1; assert s.world.bank(q.gx, q.gz) < 0.0 }
+    }
+    assert crabs > 0 && crabs <= 6 && gulls > 0
+    assert c.critters.len() < 60
+}
+
+test "butterflies fly by day, fireflies and bats at dusk" {
+    let s = beach(0)
+    s.me.x = 36.0
+    s.me.z = 22.0
+    let c = watch(mut s, 12)
+    let day: u32 = 0
+    for q in c.critters { assert q.kind != 4 && q.kind != 5; if q.kind == 0 { day += 1 } }
+    assert day > 0
+    s.hour = 2
+    let e = watch(mut s, 12)
+    let night: u32 = 0
+    for q in e.critters { assert q.kind != 0 && q.kind != 1; if q.kind == 4 { night += 1 } }
+    assert night > 5
+}
+
+test "nothing small lives indoors" {
+    let s = sim.Sim.new(1)
+    let c = watch(mut s, 6)
+    assert c.critters.len() == 0 && c.rustling.len() == 0
+}

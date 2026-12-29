@@ -15,7 +15,7 @@ const suite = (names, s, ways = ALL, more = {}) => { for (const n of names.split
 suite('about again chores compare find jobs keep loan marks roam sight', 15); suite('hatch', 20); suite('line', 35); suite('home', 40); suite('zoom', 32);
 suite('doors food glass fidget parts tracker', 60); suite('bar blood cartographer chief highlands proofs throw wiki', 82);
 suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
-suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch']); suite('coast', 42, ['boat', 'cyclone', 'boss']);
+suite('wear', 25); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch']); suite('coast', 42, ['boat', 'cyclone', 'boss']);
 suite('pace speed pointer shots', 18, ['']); suite('feel flee gauge stick', 35, ['']); suite('saves foe', 83, ['']); suite('guns', 130, ['']); suite('music', 170, ['']); suite('design', 200, ['']);
 suite('faults', 290, ['']); suite('edge', 220, ['coast', 'highlands']); suite('monkey', 27, ['touch 3 500']); suite('together', 70, ['', 'highlands']);
 suite('smooth', 16, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true });
@@ -24,7 +24,7 @@ const SHARED = 'together lobby nest smooth duel party wire hall';
 
 // Which suites cover which files. The first word of a rule says how: "screen" runs every way of playing, "rule" runs the mouse only.
 const RULES = [
-  [/^game\/(sim|app|art)\/(cartographer|chief|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|ship|tracker|weather|about|again|bar|compare|hatch|keep|lab|line|marks|shelf|sight|tape|wiki|fidget)(_tests)?\.blood$/, 'own'],
+  [/^game\/(sim|app|art)\/(cartographer|chief|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|ship|tracker|weather|about|again|bar|compare|hatch|keep|lab|line|marks|shelf|sight|tape|wiki|fidget|wear)(_tests)?\.blood$/, 'own'],
   [/^game\/app\/(kit|input|bind)\.blood$|^web\/input\.js$/, 'screen', 'raid keys bar pointer stick feel design monkey zoom roam throw'],
   [/^game\/app\/panels\.blood$/, 'screen', 'raid compare keep roam find design saves'], [/^game\/app\/hud\.blood$/, 'screen', 'raid bar compare marks design'],
   [/^game\/app\/stalls\.blood$/, 'screen', 'again hatch jobs chores design'], [/^game\/app\/(state|root)\.blood$/, 'rule', 'raid saves tape shelf lab faults monkey pace'],
@@ -40,7 +40,7 @@ const RULES = [
   [/^game\/sim\/(cases|demand|glean|cover)\.blood$/, 'rule', 'about find again hatch'], [/^game\/sim\/clothes\.blood$|^game\/art\/clothes\.blood$/, 'rule', 'glass'],
   [/^game\/sim\/(kegs|traps|works)\.blood$|^game\/art\/yard\.blood$/, 'rule', 'traps highlands'], [/^game\/sim\/pots\.blood$/, 'rule', 'throw'], [/^game\/(sim|art)\/mill\.blood$/, 'rule', 'horde'],
   [/^game\/sim\/(world|region)\.blood$/, 'rule', 'raid coast doors highlands edge traps flee horde together'],
-  [/^game\/art\/(land|props|mesh|models|part)\.blood$/, 'rule', 'raid highlands edge pace speed'], [/^game\/art\/(beasts|poses|spine)\.blood$/, 'rule', 'raid foe chief tracker lab speed'],
+  [/^game\/art\/(land|props|mesh|models|part)\.blood$/, 'rule', 'raid highlands edge pace speed'], [/^game\/art\/(beasts|poses|spine|macaque|rats|hogs|clay)\.blood$/, 'rule', 'wear raid foe chief tracker lab speed'],
   [/^game\/art\/(dodo|gait)\.blood$/, 'rule', 'raid melee glass'], [/^game\/art\/nest\.blood$/, 'rule', 'home'], [/^game\/art\/rain\.blood$/, 'rule', 'weather pace'],
   [/^game\/art\/(goods|rupees)\.blood$/, 'rule', 'fidget compare'], [/^game\/art\/fx\.blood$/, 'rule', 'shots blood raid'], [/^game\/art\/marks\.blood$/, 'rule', 'blood shots'],
   [/^game\/art\/(scene|package)\.blood$|^web\/(gl|shaders|pace)\.js$/, 'rule', 'raid shots weather sight pace edge highlands blood speed'],

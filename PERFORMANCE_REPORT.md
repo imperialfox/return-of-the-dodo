@@ -64,6 +64,8 @@ Set Picture quality to Low. For work on it, on the evidence of the Mac: draw few
 
 Measured at six places (beach, village, mill, cane, highland bridge, highland cane), 1280 × 720, software drawing in Chromium. All the way out against the usual distance: 3 to 10% more time a picture, up to 25% more triangles in five places and 80% more at the highland cane, which cost 6% more time there. Time spent in Blood did not change. Pixels are still the cost, and zooming adds none. Not measured on Ivan's Mac.
 
+Since 2026-12-29 the player can go twice as far back as usual, and close in to about a third. In the same kind of browser the furthest zoom took 67% longer than the usual one in the village and 17% longer by the cane, and 54% longer in the village at the iPhone's shape, with 1.6 to 4.2 times the triangles. The closest took 9 to 28% less. Before the new scenery, one run each. Not measured on the Mac or the iPhone. If the furthest is slow, turn down `WIDEST` in game/app/state.blood.
+
 ## Soft shadows, sunbeams and rooms, 2026-12-29
 Old and new build taking turns in a software-drawn browser at 960 by 540, middle of five pictures. Such a browser makes triangles and pixels look dearer than a graphics card does. Not measured on the Mac or the iPhone yet.
 
@@ -93,3 +95,25 @@ Old build (94e96c6) against new, turn about on the same pictures, 1280 × 720, s
 | Highland forest | 1,013 | 1,250 | 0.43 | 0.35 | 312,000 | 537,000 |
 
 A software renderer pays far more for triangles than a graphics card does. Blood got quicker because plants now stand in plots nine metres wide (`Scene.plant`), and a plot out of the picture is passed over in one look. Loading takes about 0.2 s longer. If it is slow: fewer leaves in `Pen.crown` first, then a wider step in `undergrowth`, then one tile instead of two in the `ground` shader.
+
+## Sea, houses and wildlife, 2026-12-29
+
+94e96c6 against everything together: the ground and plants above, the new lighting (PR 157), then sea, houses and wildlife. Same way of measuring. Not measured on the Mac or an iPhone.
+
+| Place | Picture before | after | Blood before | after |
+|---|---|---|---|---|
+| Meadow | 847 ms | 1,089 ms | 0.33 ms | 0.27 ms |
+| Village | 893 | 1,234 | 0.36 | 0.27 |
+| Beach | 879 | 1,143 | 0.33 | 0.17 |
+| Wood | 1,115 | 1,661 | 0.40 | 0.34 |
+| Highland forest | 990 | 1,347 | 0.42 | 0.34 |
+
+By sums from the two earlier measurements, the sea, houses and wildlife are about 3 to 7% of that; the rest is plants and light. Wildlife is at most about 50 small things: the flyers join the one draw for dust, and crabs and geckos are one draw each.
+
+### Trees with rounded leaves (2026-12-29)
+
+Leaves went from two triangles to four, and a leaf inside a neighbouring clump is no longer made. Before and after, both with the new lighting, sea and houses, taking turns in a software-drawn browser at 1280 by 720, middle of five pictures: meadow 1,103 to 1,118 ms, village 1,212 to 1,235, beach 1,155 to 1,150, wood 1,662 to 1,776, highland forest 1,333 to 1,423. Triangles in the wood went from 956,000 to 1,118,000. Not measured on the Mac or an iPhone. If it is slow: fewer and larger leaves, the two numbers each tree gives `Pen.canopy`.
+
+### Things along the walls, and boulders (2026-12-29)
+
+Measured together with the trees above, against the build before both, same method on a busier machine: meadow 1,093 to 1,152 ms, village 1,229 to 1,277, beach 1,167 to 1,178, wood 1,787 to 1,856, highland forest 1,479 to 1,553, so 1 to 5% for the two together. Up to 6 more draws in the village. Not measured on the Mac or an iPhone.

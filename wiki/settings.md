@@ -31,6 +31,7 @@ Picture quality adjusts itself unless you fix it on High or Low. There is no lim
 A button at the top of Settings.
 
 - **Circle round the dodo**: how big the circle of light around you is on a trip. It changes only the picture. You still notice anyone within about four metres, whichever way you face, even where it is dark.
+- **Darkness out of sight**: how dark the island is where the dodo cannot see. 50 is usual. Whoever you cannot see stays hidden, however light it is.
 - **Colours**: green, gold and red mean fine, look here and trouble all over the game. If two of them look alike to you, choose which pair, and others stand in. How rare a thing is gets the same care.
 - **Small print**: the smallest words grow most, in every menu and over the world. To make everything larger, use "Interface size" on the first page.
 - **Lightning and gunfire**: let them glow softly instead of flashing.
@@ -84,7 +85,7 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 ## The test room
 <!-- also: practice restart reset god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->
 
-Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss or a Tracker, sets the weather and the light, and slows time down or stops it. The switch "Unlimited ammo" at the top of the menu keeps every gun full: no reloading, no wear. "Start again" in the pause menu puts everyone back where they were and mends you, with the same gear in hand. Nothing leaves with you, and your real game waits untouched.
+Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss or a Tracker, sets the weather and the light, slows time down or stops it, and has a slider for how worn the clerks are. The switch "Unlimited ammo" at the top of the menu keeps every gun full: no reloading, no wear. "Start again" in the pause menu puts everyone back where they were and mends you, with the same gear in hand. Nothing leaves with you, and your real game waits untouched.
 
 ## The command line
 <!-- also: commands console slash type typing cheats cheat codes chat give spawn teleport tp godmode kit summon dev tools minecraft seed fog barrel crate hitboxes hitbox screenshot picture photo camera freecam bind alias shortcut macro savepoint replay fps -->

@@ -596,7 +596,7 @@ pub fn Sim.try_luck(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32,
     s.strike_mob(i, dmg, pen, crit, luck, dx, dz)
 }
 
-priv fn Sim.strike_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, aimed: bool, luck: bool, dx: f32, dz: f32) {
+fn Sim.strike_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, aimed: bool, luck: bool, dx: f32, dz: f32) {
     if s.mobs[i].mood == .Dead { return }
     let crit = aimed || luck
     let b = breed(s.mobs[i].kind)
@@ -616,6 +616,7 @@ priv fn Sim.strike_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, aimed: bool, luck
     s.mobs[i].x = q.x
     s.mobs[i].z = q.z
     s.emit(if crit { .Crit } else { .HitMob }, q.x, q.z, d, yaw_of(dx, dz) + (if luck { LUCKY_TURNS } else { 0.0 }))
+    s.doff(i, aimed, s.mobs[i].hp <= 0.0, yaw_of(dx, dz))
     if s.mobs[i].hp <= 0.0 { s.fell(i, dx, dz); return }
     let full = s.full_hp(s.mobs[i].kind)
     if s.mobs[i].kind == CHIEF && was >= full * 0.5 && s.mobs[i].hp < full * 0.5 && s.mobs[i].hp > 0.0 { if s.horde.len() == 0 || s.horde[0].round >= WHISTLE_FROM { s.whistle(i) } }
@@ -630,6 +631,23 @@ priv fn Sim.strike_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, aimed: bool, luck
     }
     // Whoever hurt it has its attention.
     if s.after.len() > i { s.after[i] = s.at.to_u32() }
+}
+
+/// How often a hat comes off: for a hit that leaves its owner standing, and for one that does not. Well aimed, more often. 0 has none that can.
+pub fn hat_odds(kind: u32) -> (f32, f32) {
+    if kind == MACAQUE || kind == BOAR { return (0.0, 0.0) }
+    // Paper goes in any wind. The ones with a title take many more hits, so theirs hold on longer.
+    if kind == TEMP { (0.15, 0.50) } else if is_boss(kind) { (0.03, 0.50) } else { (0.10, 0.35) }
+}
+
+/// Whether this hit takes the hat. Dice of its own, thrown from what everybody's copy has in common, so that no other luck is changed by it,
+/// and one throw for all the shot of a blast.
+priv fn Sim.doff(mut s: Sim, i: u64, aimed: bool, dead: bool, yaw: f32) {
+    let (hit, kill) = hat_odds(s.mobs[i].kind)
+    let odds = (if dead { kill } else { hit }) * (if aimed { 1.75 } else { 1.0 })
+    if s.mobs[i].bare == .Some(true) || hash2(i.to_i32() + (s.ticks & 0xFFFFFF).to_i32() * 64, (s.seed & 0xFFFFFF).to_i32(), if dead { 7202 } else { 7201 }) >= odds { return }
+    s.mobs[i].bare = .Some(true)
+    s.emit(.Hat, s.mobs[i].x, s.mobs[i].z, i.to_f32(), yaw)
 }
 
 pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {

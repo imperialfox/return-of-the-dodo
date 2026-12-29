@@ -17,7 +17,7 @@ pub struct Bit {
     pub long: f32
 }
 
-priv const BIT: Bit = Bit { kind: .Smoke, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, life: 1.0, max: 1.0, size: 0.2, grow: 0.0, r: 1.0, g: 1.0, b: 1.0, a: 1.0, spin: 0.0, drag: 1.0, fall: 0.0, long: 0.0 }
+pub const BIT: Bit = Bit { kind: .Smoke, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vy: 0.0, vz: 0.0, life: 1.0, max: 1.0, size: 0.2, grow: 0.0, r: 1.0, g: 1.0, b: 1.0, a: 1.0, spin: 0.0, drag: 1.0, fall: 0.0, long: 0.0 }
 
 pub const DUST: u64 = 14
 /// How many spent cases may lie about before the oldest goes. They are all one draw, so this costs next to nothing.
@@ -27,7 +27,7 @@ pub const CASE_PAPER: u32 = 0xc03a28
 
 priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow => 5.0, .Feather => 6.0, .Flame => 7.0, .Drop => 9.0, .Bird => 10.0 } }
 
-priv fn Scene.spawn(mut c: Scene, b: Bit) { if c.bits.len() < 520 { c.bits.push(Bit { max: b.life, ..b }) } }
+pub fn Scene.spawn(mut c: Scene, b: Bit) { if c.bits.len() < 520 { c.bits.push(Bit { max: b.life, ..b }) } }
 
 priv fn Scene.burst(mut c: Scene, base: Bit, n: u32, speed: f32, up: f32) {
     for _i in 0..n {
@@ -184,6 +184,7 @@ pub struct Roost { pub x: f32, pub z: f32, pub t: f32 }
 /// The two nearest trees in the picture empty themselves, away from the noise. For show: nobody in the rules sees or hears them.
 priv fn Scene.startle(mut c: Scene, s: sim.Sim, x: f32, z: f32) {
     if !s.world.outdoors() { return }
+    c.hush(x, z)
     for _k in 0..2u32 {
         let best = SHY
         let at: i64 = -1
@@ -220,6 +221,7 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
     let y = s.world.y(e.x, e.z)
     let far = sim.dist(e.x, e.z, s.me.x, s.me.z)
     match e.kind {
+        .Hat => c.unhat(s, e.a.to_u64(), e.b),
         .Shot => {
             let mine = e.a < 10.0
             let id = if mine { e.a.to_u32() } else { e.a.to_u32() - 10 }
@@ -426,7 +428,7 @@ priv fn Scene.put_bit(mut c: Scene, b: Bit, ex: f32, ey: f32, ez: f32, a: f32) {
 }
 
 /// The same for anything that is a spot and not a line.
-priv fn Scene.put_at(mut c: Scene, b: Bit, x: f32, y: f32, z: f32, a: f32) { c.put_bit(Bit { x, y, z, ..b }, x, y, z, a) }
+pub fn Scene.put_at(mut c: Scene, b: Bit, x: f32, y: f32, z: f32, a: f32) { c.put_bit(Bit { x, y, z, ..b }, x, y, z, a) }
 
 /// The light of an egg, by what is in it.
 priv fn egg_light(kind: u32) -> (f32, f32, f32) { if kind == 0 { (3.4, 0.9, 0.5) } else if kind == 1 { (0.7, 2.4, 3.6) } else { (3.6, 2.3, 0.5) } }
@@ -452,6 +454,7 @@ priv fn Scene.prizes(mut c: Scene, s: sim.Sim, dt: f32) {
 pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha: f32, dt: f32) {
     c.dust.clear()
     c.litter(s, dt)
+    c.fly_hats(s, dt)
     for i in 0..c.flashes.len() { c.flashes[i].life -= dt * sim.mix(13.0, 7.0, c.heat) }
     c.flashes.retain({ f => f.life > 0.0 })
     c.bits.retain({ b => b.life > dt })
@@ -472,11 +475,21 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
     }
 
     // Loose leaves and seed fluff drift on the wind.
-    if s.world.outdoors() && c.rng.chance(dt * (2.2 + storm * 40.0 + gale * 14.0)) {
-        let x = px + c.rng.range(-16.0, 12.0)
-        let z = pz + c.rng.range(-12.0, 9.0)
-        c.spawn(Bit { kind: if storm > 0.2 || gale > 0.0 && c.rng.chance(0.6) { .Chip } else { .Feather }, x, y: s.world.y(x, z) + c.rng.range(0.6, 3.2), z, vx: 1.3 + storm * 9.0 + gale * 6.5, vy: 0.2, vz: 0.4 + storm * 3.0, life: c.rng.range(2.0, 4.0), size: 0.07, r: 0.72, g: 0.74, b: 0.38, fall: 0.35, drag: 0.1, spin: c.rng.range(0.0, 6.0), ..BIT })
+    if s.world.outdoors() && c.whim.chance(dt * (4.0 + storm * 40.0 + gale * 16.0)) {
+        // Green ones mostly, and what the sea almonds and the flame trees let go.
+        let roll = c.whim.f()
+        let (r, g, b): (f32, f32, f32) = if roll < 0.6 { (0.52, 0.62, 0.22) } else if roll < 0.85 { (0.80, 0.52, 0.16) } else { (0.74, 0.24, 0.10) }
+        let x = px + c.whim.range(-16.0, 12.0)
+        let z = pz + c.whim.range(-12.0, 9.0)
+        c.spawn(Bit { kind: if storm > 0.2 || c.whim.chance(0.6) { .Chip } else { .Feather }, x, y: s.world.y(x, z) + c.whim.range(0.6, 3.2), z, vx: 1.3 + storm * 9.0 + gale * 6.5, vy: 0.2, vz: 0.4 + storm * 3.0, life: c.whim.range(2.0, 4.0), size: 0.08, r, g, b, fall: 0.35, drag: 0.1, spin: c.whim.range(0.0, 6.0), ..BIT })
     }
+    // Dust and pollen hang in the sun.
+    if s.world.outdoors() && storm < 0.1 && s.rain() < 0.2 && c.whim.chance(dt * 10.0) {
+        let x = px + c.whim.range(-9.0, 9.0)
+        let z = pz + c.whim.range(-7.0, 6.0)
+        if s.world.inside(x, z) < 0 { c.spawn(Bit { kind: .Glow, x, y: s.world.y(x, z) + c.whim.range(0.4, 2.4), z, vx: 0.16 + gale, vz: c.whim.range(-0.08, 0.08), vy: c.whim.range(-0.03, 0.07), life: c.whim.range(3.0, 5.0), size: c.whim.range(0.020, 0.036), r: 1.0, g: 0.86, b: 0.58, a: 0.62, drag: 0.0, ..BIT }) }
+    }
+    if s.world.map == 0 { c.kitchens(s.world, storm + gale * 0.5, dt) }
     // The mill still smokes; so does the Factor.
     if s.world.map == 0 && c.rng.chance(dt * 5.0) && c.visible(49.0, -40.0, 14.0) { c.spawn(Bit { x: 49.0, y: 9.6, z: -40.0, vx: 1.2 + storm * 5.0 + gale * 3.5, vy: 1.4, vz: 0.5, life: 4.0, size: 0.8, grow: 0.6, r: 0.42, g: 0.40, b: 0.40, a: 0.42, spin: c.rng.range(0.0, 6.0), drag: 0.1, ..BIT }) }
     if s.world.map == 1 && c.rng.chance(dt * 3.0) { c.spawn(Bit { kind: .Glow, x: c.rng.range(-8.0, 8.0), y: c.rng.range(0.3, 2.2), z: c.rng.range(-5.0, 5.0), vx: 0.1, vy: 0.12, life: 3.5, size: 0.022, r: 0.9, g: 0.65, b: 0.35, a: 0.7, drag: 0.0, ..BIT }) }
