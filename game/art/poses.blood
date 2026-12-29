@@ -15,8 +15,28 @@ pub const GUN_SIDE: f32 = 0.27
 const GLINT: f32 = 0.28
 const GLINT_RED: f32 = 0.6
 
+/// How a dodo stands to show its friends something: how far it bows, crouches and hops, which wings are up, and its head going from side to side.
+struct Showing { bow: f32, crouch: f32, hop: f32, wave: (f32, f32), shake: f32, dance: bool }
+const AT_EASE: Showing = Showing { bow: 0.0, crouch: 0.0, hop: 0.0, wave: (0.0, 0.0), shake: 0.0, dance: false }
+
+/// By its number in `sim.EMOTES`, and how long it has been at it.
+fn shown_by(s: sim.Sim, seat: u64) -> Showing {
+    let p = s.house.poses[seat % 4]
+    if p.what == 0 || s.ticks < p.since { return AT_EASE }
+    let t = (s.ticks - p.since).to_f32() * sim.TICK
+    let k = sim.smooth(0.0, 0.2, t) * (if p.what < 5 { 1.0 - sim.smooth(2.2, 2.5, t) } else { 1.0 })
+    match p.what {
+        1 => Showing { wave: (k, 0.0), ..AT_EASE },
+        2 => Showing { bow: k * 0.75, crouch: k * 0.05, ..AT_EASE },
+        3 => Showing { hop: (t * 9.0).sin().abs() * 0.22 * k, wave: (k, k), ..AT_EASE },
+        4 => Showing { shake: (t * 9.0).sin() * 0.6 * k, ..AT_EASE },
+        5 => Showing { crouch: k * 0.24, ..AT_EASE },
+        _ => Showing { dance: true, ..AT_EASE },
+    }
+}
+
 /// Scarves, one colour a seat. They match the names over friends, `COATS` in game/app/party.blood, deepened as dyed cloth has to be.
-pub const DYES: [u32; 4] = [0xffa51f, 0x35a4f0, 0xff6aa8, 0x86cc3c]
+pub const DYES: [u32; 8] = [0xffa51f, 0x35a4f0, 0xff6aa8, 0x86cc3c, 0xe8452f, 0x9a62e8, 0xe9e2cf, 0xf07018]
 
 /// A dodo in the look that is its own. The player's is what the plain models are made of. A friend with another has models apart, from `M_KIN` on.
 pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, dt: f32) {
@@ -104,6 +124,10 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     w.whirl = if flat || rolling { 0.0 } else { sim.maxf(w.whirl - dt * (if calm { 1.0 } else { 4.0 }), 0.0) }
     let (round, hop, flap) = if w.whirl > 0.0 { whirl_at(w.turn, 1.0 - w.whirl / WHIRL) } else { (0.0f32, 0.0f32, 0.0f32) }
     if calm && w.whirl <= 0.0 && c.lively(s) { let (up, turn, _over) = c.jig(0.0); hop = up; round = turn; flap = turn }
+    // On a shared trip: something shown to the others.
+    let show = if calm && w.whirl <= 0.0 && s.seats.len() > 0 { shown_by(s, seat) } else { AT_EASE }
+    if show.dance { let (up, turn, _over) = c.jig(seat.to_f32() * 3.0); hop = up; round = turn; flap = turn }
+    hop += show.hop
     if whirling && w.whirl <= 0.0 && calm { c.squash = 1.0; w.nod.1 += 3.0; w.crest.1 -= 3.0 }
 
     // ── how it is walking ──
@@ -185,7 +209,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
 
     let bob = ph.sin().abs() * (0.072 + run * 0.045 - creep * 0.045 - load * 0.035 + skip * 0.11) * foot * vary
     let breath = (c.time * 2.1).sin() * 0.014
-    let crouch = creep * 0.11 + wade * 0.05 * foot + load * 0.03
+    let crouch = creep * 0.11 + wade * 0.05 * foot + load * 0.03 + show.crouch
     // The chest stops at the wall, and gives; the back goes all the way to it.
     let brace = w.brace
     let off = brace.near * sim.sat(wall_f) * 0.20 + press * sim.sat(wall_f) * 0.05 - rest * w.brace.gap
@@ -227,6 +251,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     // Stunned, it rocks on its heels.
     let reel = if s.stunned() && !flat { (c.time * 15.0).sin() * 0.22 } else { 0.0 }
     let body = root.go(ph.sin() * (0.022 + load * 0.02) * foot, 0.64 + bob - crouch, jab * 0.16).roll(sway + (if flat { 0.0 } else { w.list.0 }) + shiver * 0.07 + reel - press * wall_s * 0.24 - rest * wall_s * 0.20 - peer_s * 0.55).yaw(shiver * 0.10 - ph.sin() * 0.07 * stroll + twist - tend * 0.48).pitch(0.05 + gait * 0.10 * fwd + lean + run * 0.22 + creep * 0.12 + load * 0.13 + jab * 0.35 - c.recoil * 0.09 + press * wall_f * 0.26 - rest * sim.sat(0.0 - wall_f) * 0.32 + peer_f * 0.30)
+    if show.bow > 0.0 { body = body.pitch(show.bow) }
     // Squash as each foot lands, stretch between.
     let land = (ph * 2.0).cos() * (0.022 + load * 0.022) * foot
     let fluff = breath + shake * 0.07
@@ -295,6 +320,9 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
         let beat = if rolling && beats(w.roll, q) { beat_at(1.0 - me.dodge / sim.DODGE).0 } else { 0.0 }
         out = sim.mix(out, 2.25, beat)
         raise = sim.mix(raise, 0.10, beat)
+        // The free wing waves; both go up for a cheer.
+        let up = if q > 0.0 { show.wave.0 } else { show.wave.1 }
+        if up > 0.0 { out = sim.mix(out, 2.3 + (c.time * 11.0).sin() * 0.45, up); raise = sim.mix(raise, 0.10, up) }
         // Holding a gun, the shoulders come round to it before the body does.
         let wing = body.yaw(if armed || swinging { sim.clampf(gap, -1.2, 1.2) } else { 0.0 }).go(q * 0.34 * (1.0 + fat), 0.15, 0.1).roll(q * (out + fat * 0.8)).pitch(0.0 - raise).yaw(if !armed { 0.0 } else if q < 0.0 { 0.12 } else { -0.62 })
         if tend > 0.0 {
@@ -310,7 +338,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     // In a twirl it looks where it is going round to.
     let ahead = if rolling { 0.0 } else { sim.wrap_pi(w.head.0 - w.face.0) + (if w.turn == 2 { 0.0 } else if w.turn == 0 { flap * 0.5 } else { flap * -0.5 }) }
     let daze = brace.daze() * (if busy { 0.0 } else { 1.0 })
-    let look = ahead + (c.time * 33.0).sin() * daze * 0.55 + press * sim.sat(wall_f) * brace.cheek * 0.95 * (1.0 - me.ads) + ((c.time * 0.7).sin() * 0.25 * (1.0 - gait) + (c.time * 1.3).sin() * 0.16 * stroll + (c.time * 2.0).sin() * 0.22 * creep) * (1.0 - me.ads) * (if armed { 0.4 } else { 1.0 }) * (1.0 - tend) + tend * (0.62 - q.away * 0.25)
+    let look = ahead + show.shake + (c.time * 33.0).sin() * daze * 0.55 + press * sim.sat(wall_f) * brace.cheek * 0.95 * (1.0 - me.ads) + ((c.time * 0.7).sin() * 0.25 * (1.0 - gait) + (c.time * 1.3).sin() * 0.16 * stroll + (c.time * 2.0).sin() * 0.22 * creep) * (1.0 - me.ads) * (if armed { 0.4 } else { 1.0 }) * (1.0 - tend) + tend * (0.62 - q.away * 0.25)
     let gulp = if me.laying() { 0.55 + (c.time * 5.0).sin() * 0.08 } else if me.heal > 0.0 { -0.55 + (c.time * 9.0).sin() * 0.12 } else { 0.0 }
     let nod = (ph * 2.0).sin() * (0.04 - run * 0.02) * foot
     let thrust = (ph * 2.0).sin() * (0.038 - run * 0.02) * foot + run * 0.05 + creep * 0.05 - tuck * 0.10
@@ -332,7 +360,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     }
 
     // The scarf, in the colour of its seat.
-    let dye = tinted(k, DYES[seat % 4])
+    let dye = tinted(k, DYES[(c.hues[seat % 4] % 8).to_u64()])
     let collar = body.go(0.0, 0.215, 0.20 + thrust * 0.5).pitch(0.16).go(0.0, 0.0, l.stout() * 0.10).size(1.0 + l.stout() * 0.75)
     c.draw(M_DODO_SCARF, collar, dye, true)
     // Two loose ends over the left shoulder, each a strip of cloth that falls and blows.
@@ -361,6 +389,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     if !(mine && c.bare) { c.wield(s, root.yaw(gap), body, worn[4].id > sim.P_SATCH, k) }
     if armed && me.heal <= 0.0 && !swinging {
         let gun = s.held()
+        let k = rummed(k, gun)
         // In one piece, or in two while it is being loaded.
         let moving = g
         if loading {
@@ -410,7 +439,12 @@ pub fn Scene.friends(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32) {
         c.squash = sim.maxf(m.squash - dt * 4.0, 0.0)
         c.stride = m.stride
         c.face = s.me.yaw
-        if c.visible(x, z, 2.0) { c.dodo(s, i, x, s.world.y(x, z), z, dt) }
+        if c.visible(x, z, 2.0) {
+            let first = c.inst.len()
+            let run = c.runs.len()
+            c.dodo(s, i, x, s.world.y(x, z), z, dt)
+            c.body(dodo_no(i), first, run, dt)
+        }
         c.mates[i] = Mate { x, z, yaw: s.me.yaw, recoil: c.recoil, squash: c.squash, stride: c.stride }
     }
     s.sit(s.home)
@@ -482,6 +516,8 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let t0 = i.to_f32()
     if mood == .Dead { hop = c.tumble(s, s.mobs[i].t, hop) } else { hop += c.loft(s, gait, ph, t0 * 1.7) }
     let (turn, over) = if mood != .Dead && (mood == .Idle || s.bent(sim.C_DANCE)) && c.lively(s) && speed < 0.5 { let (up, turn, over) = c.jig(t0); hop += up; (turn, over) } else { (0.0f32, 0.0f32) }
+    // Drunk, it cannot find upright.
+    if s.drunk(i) && mood != .Dead { over = over + (t * 4.6).sin() * 0.24 }
     let root = M.at(x, y + hop, z).squeezed(s.mobs[i].crushed(), heavy).yaw(rock.yaw).pitch(rock.far * heavy).yaw(s.mobs[i].yaw - rock.yaw + turn).roll(over)
     let wear = c.wear(s, i)
     if wear.wet > 0.45 { c.drip(x, y + hop, z, if sim.tusked(kind) || kind == sim.TRACKER { 0.9 } else { 1.35 }, wear.wet, dt) }

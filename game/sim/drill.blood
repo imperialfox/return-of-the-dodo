@@ -1,0 +1,185 @@
+/// Holding something in the mill while it gets going, as a safe is held while the drill works: it goes by itself against a clock,
+/// some of the temps leave the dodo alone and go for it, and enough blows jam it until the dodo comes back to restart it.
+namespace sim
+
+@derive(std.Json)
+pub struct Drill {
+    /// The station it is about: the engine, or the hearth of the syrup boiler.
+    pub kind: u32
+    /// Seconds it has run.
+    pub t: f32
+    pub jam: bool
+    /// Blows it has taken since it was last started, and seconds until the next temp goes for it.
+    pub blows: u32
+    pub next: f32
+    /// Who is after it, by number.
+    pub who: Vec<i32>
+}
+
+/// Seconds each has to run. The boiler is meant to be quick.
+pub const RAISE_STEAM: f32 = 30.0
+pub const HEAT_UP: f32 = 8.0
+pub fn drill_time(kind: u32) -> f32 { if kind == S_ENGINE { RAISE_STEAM } else { HEAT_UP } }
+/// This many blows stop it.
+pub const JAMS_AT: u32 = 3
+/// How many temps go for it at once, and one more from a shift on; and how long after one the next makes up its mind.
+const WRECKERS: u64 = 2
+const MORE_FROM: u32 = 6
+const MIND: f32 = 5.0
+/// It makes a noise: no break between shifts is longer than this while it runs.
+const HUSH: f32 = 3.0
+/// How near a temp has to be to hit it.
+const REACH: f32 = 1.1
+
+/// Which of the drills is about this station, or -1.
+fn Sim.drill_no(s: Sim, kind: u32) -> i64 {
+    if s.horde.len() == 0 { return -1 }
+    if s.horde[0].drills is .Some(l) { for i in 0..l.len() { if l[i].kind == kind { return i.to_i64() } } }
+    -1
+}
+pub fn Sim.drill(s: Sim, kind: u32) -> Option<Drill> {
+    let i = s.drill_no(kind)
+    if i < 0 { return .None }
+    if s.horde[0].drills is .Some(l) { .Some(l[i.to_u64()].clone()) } else { .None }
+}
+/// Is it going, and not jammed?
+pub fn Sim.drilling(s: Sim, kind: u32) -> bool { if s.drill(kind) is .Some(d) { !d.jam } else { false } }
+pub fn Sim.drill_share(s: Sim, kind: u32) -> f32 { if s.drill(kind) is .Some(d) { sat(d.t / drill_time(kind)) } else { 0.0 } }
+
+/// Set one going.
+pub fn Sim.begin_drill(mut s: Sim, kind: u32) {
+    if s.drill_no(kind) >= 0 { return }
+    let list = s.horde[0].drills.clone() ?? []
+    list.push(Drill { kind, t: 0.0, jam: false, blows: 0, next: 1.0, who: [] })
+    s.horde[0].drills = .Some(move list)
+}
+priv fn Sim.keep_drill(mut s: Sim, d: Drill) {
+    let list = s.horde[0].drills.clone() ?? []
+    list.retain({ q => q.kind != d.kind })
+    list.push(d.clone())
+    s.horde[0].drills = .Some(move list)
+}
+priv fn Sim.end_drill(mut s: Sim, kind: u32) {
+    let list = s.horde[0].drills.clone() ?? []
+    list.retain({ q => q.kind != kind })
+    s.horde[0].drills = .Some(move list)
+}
+
+/// Knock whatever they have bent straight again.
+pub fn Sim.restart(mut s: Sim, kind: u32) {
+    let .Some(d) = s.drill(kind) else { return }
+    d.jam = false
+    d.blows = 0
+    d.next = MIND * 0.5
+    s.keep_drill(d)
+    s.say("Going again.")
+    s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
+}
+
+fn Sim.stall(s: Sim, kind: u32) -> P2 { for q in s.world.stations { if q.kind == kind { return p2(q.x, q.z) } }; p2(0.0, 0.0) }
+
+/// The station this one is after, if any, and where it stands to hit it.
+priv fn Sim.prey_of(s: Sim, i: u64) -> Option<(u32, P2)> {
+    if s.horde.len() == 0 { return .None }
+    let .Some(l) = s.horde[0].drills else { return .None }
+    for d in l {
+        if d.jam { continue }
+        for k in 0..d.who.len() {
+            if d.who[k] != i.to_i32() { continue }
+            let q = s.stall(d.kind)
+            // Side by side along the front of it.
+            let off = [-1.2f32, 1.2, 0.0][k % 3]
+            return .Some((d.kind, if d.kind == S_ENGINE { p2(q.x + off, q.z) } else { p2(q.x, q.z + off) }))
+        }
+    }
+    .None
+}
+/// Is this one after the works and not the dodo?
+pub fn Sim.wrecks(s: Sim, i: u64) -> bool { s.prey_of(i) is .Some(_) }
+
+/// A temp on its way to the works, or at them. A dodo within reach is still hit first, so standing in the way is a defence of a kind.
+pub fn Sim.wreck(mut s: Sim, i: u64, dt: f32) -> bool {
+    let .Some(p) = s.prey_of(i) else { return false }
+    let at = p.1
+    if dist(s.mobs[i].x, s.mobs[i].z, at.x, at.z) > REACH {
+        if dist(s.mobs[i].gx, s.mobs[i].gz, at.x, at.z) > 0.3 { s.mobs[i].gx = at.x; s.mobs[i].gz = at.z; s.mobs[i].repath = 0.0 }
+        let pace = s.mobs[i].hr
+        let _ = s.travel(i, pace, dt)
+        return true
+    }
+    if s.mobs[i].cool <= 0.0 && s.mobs[i].flinch <= 0.0 { s.turn_mood(i, .Windup); return true }
+    s.halt(i, dt)
+    let q = s.blow_at(i)
+    s.face(i, q.x, q.z, 7.0, dt)
+    true
+}
+
+/// Where this one's next blow will land: on the dodo, unless it is after the works and the dodo is out of reach.
+pub fn Sim.blow_at(s: Sim, i: u64) -> P2 {
+    if dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) >= breed(TEMP).far && s.prey_of(i) is .Some(p) {
+        return if p.0 == S_ENGINE { p2(p.1.x, p.1.z - 2.0) } else { p2(p.1.x - 2.0, p.1.z) }
+    }
+    p2(s.me.x, s.me.z)
+}
+
+/// The arm has come down. Answers whether it was the works that were hit.
+pub fn Sim.dent(mut s: Sim, i: u64) -> bool {
+    let .Some(p) = s.prey_of(i) else { return false }
+    if dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) < breed(TEMP).far || dist(s.mobs[i].x, s.mobs[i].z, p.1.x, p.1.z) > REACH + 0.4 { return false }
+    let .Some(d) = s.drill(p.0) else { return false }
+    d.blows += 1
+    d.jam = d.blows >= JAMS_AT
+    let at = s.blow_at(i)
+    if s.events.len() < 200 { s.events.push(Event { kind: .Whack, x: mix(s.mobs[i].x, at.x, 0.4), z: mix(s.mobs[i].z, at.z, 0.4), a: C_BAT.to_f32(), b: s.mobs[i].yaw, who: NOBODY }) }
+    if d.jam {
+        s.emit(.Crash, at.x, at.z, 0.0, 0.0)
+        s.say(if p.0 == S_ENGINE { "They have jammed the engine. Get back to it." } else { "They have put the boiler's fire out. Get back to it." })
+    }
+    s.keep_drill(d)
+    true
+}
+
+/// Everything that is being held. When one is done, it does what it was for.
+pub fn Sim.drill_tick(mut s: Sim, dt: f32) {
+    if s.me.dead { return }
+    let .Some(list) = s.horde[0].drills.clone() else { return }
+    for d0 in list {
+        let d = d0.clone()
+        let kind = d.kind
+        let all = drill_time(kind)
+        if d.jam { continue }
+        if s.horde[0].rest > HUSH { s.horde[0].rest = HUSH }
+        let was = d.t
+        d.t = minf(d.t + dt, all)
+        let at = s.stall(kind)
+        if (was / 0.75).floor() != (d.t / 0.75).floor() { s.emit(.Engine, at.x, at.z, 1.0, d.t / all) }
+        if d.t >= all {
+            s.end_drill(kind)
+            if kind == S_ENGINE { s.full_steam() } else {
+                s.put_together()
+                s.say("It boils. A dodo fattens up for the lean season, and this is it.")
+                s.emit(.Build, at.x, at.z, 0.0, 0.0)
+            }
+            continue
+        }
+        // Whoever has been dealt with is off it, and the nearest temp not already busy with something makes up its mind.
+        d.who.retain({ k => k >= 0 && k.to_u64() < s.mobs.len() && s.mobs[k.to_u64()].kind == TEMP && s.mobs[k.to_u64()].mood != .Dead && !s.is_down(k.to_u64()) })
+        d.next -= dt
+        let most = if s.horde[0].round >= MORE_FROM { WRECKERS + 1 } else { WRECKERS }
+        if d.next <= 0.0 && d.who.len() < most {
+            let near: f32 = 999.0
+            let who: i64 = -1
+            for i in 0..s.mobs.len() {
+                let m = s.mobs[i]
+                if m.kind != TEMP || m.mood == .Dead || m.down is .Some(_) || s.wrecks(i) { continue }
+                let far = dist(m.x, m.z, at.x, at.z)
+                if far < near { near = far; who = i.to_i64() }
+            }
+            if who >= 0 { d.who.push(who.to_i32()); d.next = MIND }
+        }
+        s.keep_drill(d)
+    }
+}
+
+/// Could a recording hold these numbers?
+pub fn Drill.sound(d: Drill) -> bool { (d.kind == S_ENGINE || d.kind == S_TEA) && d.t >= 0.0 && d.t <= RAISE_STEAM && d.blows <= JAMS_AT && d.who.len() < 8 && d.next < 60.0 }

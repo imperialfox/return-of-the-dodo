@@ -76,8 +76,9 @@ pub fn App.tips(a: App, it: sim.Item, mine: sim.Item) -> Vec<Tip> {
             if it.fit != 0 {
                 let on: Vec<str> = []
                 for k in 0..3u32 { if it.part(k) != 0 { on.push(a.sim.defs[it.part(k).to_u64()].name.clone()) } }
-                out.push(words("Fitted: ${few(on)}", CREAM))
+                if on.len() > 0 { out.push(words("Fitted: ${few(on)}", CREAM)) }
             }
+            if it.rum() { out.push(words("From the Rum Still: ${sim.rum_does(it.id)}", GOLD)) }
         }
         .Ammo => {
             out.push(figure("Goes through", "class $q armour", CREAM))
@@ -131,7 +132,7 @@ pub fn App.tip_card(mut a: App) {
     let w: f32 = if small { 226.0 } else { 288.0 }
     let room = w - pad * 2.0
     let list = a.tips(it, mine)
-    let name = if it.n > 1 { "${a.sim.defs[d].name} x${it.n}" } else { a.sim.defs[d].name.clone() }
+    let name = if it.n > 1 { "${a.sim.defs[d].name} x${it.n}" } else { a.sim.called(it) }
     let note = a.sim.defs[d].note.clone()
     let sort = a.sort_of(it.id)
     let title = size + 4.0

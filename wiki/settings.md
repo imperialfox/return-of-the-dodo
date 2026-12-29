@@ -42,9 +42,11 @@ Every other copy of the game moves by file: "Keep a copy" in the nest, then "Loa
 
 "Health bar" in Settings changes how your health is shown, also in the middle of a trip. All three tell you the same.
 
-- **Tail plume**: a white tail feather. Hits strip it back to the bare quill.
-- **Long dodo**: one very long dodo. Hits pluck it, from the tail end up, and its face shows how it feels about that.
+- **Tail plume**: a tail feather in the colours of your dodo. Hits strip it back to the bare quill.
+- **Long dodo**: one very long dodo, in the colours of yours. Hits pluck it, from the tail end up, and its face shows how it feels about that.
 - **Quiet one**: a figure and a slim bar, each block 20 health.
+
+Pick the colour at the [looking-glass](nest.md) in the Nest. Whatever it is, the bar turns red when little health is left.
 
 With the last two, a small feather shows your load as well: the fuller it is, the more you carry. Amber is heavy, red is overloaded.
 
@@ -69,6 +71,11 @@ Sounds, music, and wind and sea each have their own level in Settings. If your c
 "Scenery amount" on the same page thins the grass, flowers and litter further. It is only for looks: anything that hides you, or an enemy, is always drawn.
 
 "Pictures a second", also on that page, holds the frame rate to 90, 60, 45 or 30, to save a battery or keep a device cool. It is off unless you turn it on, and the game then draws as often as your screen and browser allow. Pictures come most evenly when the limit goes into your screen's own rate a whole number of times: 60 or 30 on a screen of 60, 90 or 45 on one of 90. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
+
+## Motion blur
+<!-- also: motionblur blurred smear smeared streak trail -->
+
+"Motion blur" on the Graphics page leaves a light smear behind whatever moves fast: a dodo in a roll or a run, a charging boar, a coconut in the air. The island itself stays sharp, and so does whoever walks. It shows on High and up. It can also be on at every level, or off.
 
 ## On a Steam Deck
 <!-- also: steam deck handheld valve steamos console portable gaming mode l1 r1 l2 r2 grip trackpad -->
@@ -95,7 +102,7 @@ On the Deck's own screen the game chooses the Steam Deck level, a limit of 45 pi
 - **Ring round enemies**: everyone of the staff you can see stands in a ring, red once they are after you.
 - **Damage numbers**, with the tally of a quick streak, and the **signs to the ways out** can be turned off here.
 
-If your device asks for less motion, the game starts with camera shake off and soft light.
+If your device asks for less motion, the game starts with camera shake off, soft light and no motion blur.
 
 ## Easier to hear
 <!-- also: accessibility deaf cant hear well hard of hearing captions caption subtitles subtitle closed text for sounds mute muted no sound silent hear footsteps -->
@@ -221,5 +228,44 @@ More of the command line, for the test room only.
 - **Sides:** `ally monkey` lets in one that fights for you, and plain `ally` wins over whoever you are aiming at. Friends have a heart over their heads and follow you about. `fight rats monkeys` sets two crowds on each other, red flags against blue.
 - **Being somebody else:** `possess boar` puts you inside one. You walk and aim as usual, and fire does whatever it does best: a boar charges, a Tracker leaps, a clerk shoots. The others suspect nothing until you hurt one of them. `possess` again makes you yourself, and so does being shot down.
 - **Silly:** `party`, `disco`, `dance`, `honk`, `parade`, `bighead`, `tinyrats`, `moonwalk`, `lowgravity`, `bouncy`, `rainrupees` and `upsidedown`. They mix, most go off when you type them again, and `reset` clears up after all of them. Upside down turns only the picture, so the controls stay the way they were.
+
+## Commands with friends
+<!-- also: say whisper chat message talk type to my friend emote wave bow cheer trade offer pay rupees gift spectate watch ready invite code name colour vote callout ping -->
+
+The command line again, for when you are not alone. Names can be shortened, and with only one friend about you can leave the name out.
+
+- **Talking:** `say behind you` to everybody, `w sam behind you` to one. `callout enemy` marks what you are aiming at for all of you, `needammo` tells them which rounds you are short of, and `honk` needs no explaining.
+- **Showing off:** `emote wave`, `bow`, `cheer`, `no` and `sit`. `dance together` asks everybody at once.
+- **Getting together:** `invite` gives you the link, `join` and a code takes you to a friend. `name` and `colour` change what floats over your head. `ready`, `who`, `ping` and `leave` do what they say, and `vote highlands` picks the next place once more than half agree. `rematch` is the same trip again, from the start.
+- **Sharing:** stand beside a friend for `gift bandage sam`, `pay sam 200` or `trade sam rifle`. A trade happens only when both have offered something and both have said `trade yes`.
+- **Keeping up:** `follow sam` walks after them until you move. `spectate sam` shows you what they are up to, and when your own trip is over "Watch the others" does the same.
+
+## Leading the party
+<!-- also: host kick lock leader boss of the party cheats with friends cheat together pause for everybody restart banned remove player -->
+
+Whoever began the party is in charge of it. They can type a few things nobody else can.
+
+- `kick sam` sends somebody home with everything they set out with. `lock` lets nobody else in, `host sam` puts a friend in charge instead, `pvp off` keeps you safe from each other, `pauseall` stops everything and `restart` takes everybody back to the start.
+- There are no cheats on a shared trip, not even for you. They stay in the test room, which is for one so far, so nobody can move, heal or change another player.
+
+## Duels and scores
+<!-- also: duel fight a friend 1v1 one on one versus free for all ffa deathmatch gun game king of the hill score scoreboard best of first to handicap bounty swap guns arena -->
+
+Whoever leads the party can turn a shared trip into a game. The staff go home, the ways out shut, nobody loses anything, and from then on the trip counts for nobody. Fights happen inside a gold ring on the ground around whoever started it, and going down only costs you a few seconds.
+
+- `duel sam` is you against one friend, first to two rounds. The others watch.
+- `ffa` is everyone for themselves, first to ten. `gungame` hands you a new gun for everybody you put down, and whoever gets through all five wins. In `kingofthehill` you stand in the green ring alone for thirty seconds in all.
+- **Rules:** `bestof 5` and `firstto 20` change how long it takes. `guns pistols` gives everybody the same, and `guns own` gives theirs back. `swapguns` passes every gun one dodo along. `handicap sam 20` takes a fifth of the health off somebody who is too good, and `bounty sam` makes them worth three points in `ffa`.
+- `score` says who is ahead, and anybody may ask. `rematch` plays the same game again, `endgame` calls it off.
+
+## Party games
+<!-- also: tag it hide and seek hiding infected zombie race minigame mini games chase -->
+
+No shooting in these. One dodo is it, a red ring round their feet says who, and they take turns. Add a name, as in `tag sam`, to choose. Whoever leads the party starts them.
+
+- `tag`: touch somebody and they are it. After two minutes, whoever was it for the shortest time wins.
+- `hideandseek`: twenty seconds to hide while the seeker sees nothing at all, then two minutes to be found in. Barrels and cane are allowed.
+- `infected`: whoever is caught joins the catchers. The last one free wins.
+- `race`: first to the nearest way out worth running to.
 
 See also: [Controls](controls.md), [First trip](first-trip.md)

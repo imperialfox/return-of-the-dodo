@@ -154,6 +154,7 @@ pub fn App.tags(mut a: App, it: sim.Item, b: Box) {
     if it.fit != 0 {
         let y = b.y + 5.0
         for k in 0..3u32 { if it.part(k) != 0 { a.ui.fill(rect(b.x + 5.0, y, 6.0, 6.0), 0x07100f, 0.9, 3.0); a.ui.fill(rect(b.x + 6.0, y + 1.0, 4.0, 4.0), LEAF, 1.0, 2.0); y += 8.0 } }
+        if it.rum() { a.ui.fill(rect(b.x + 5.0, y, 6.0, 6.0), 0x07100f, 0.9, 3.0); a.ui.fill(rect(b.x + 6.0, y + 1.0, 4.0, 4.0), 0xe08a4a, 1.0, 2.0) }
     }
     let size = sim.clampf(b.h * 0.27, 12.0, 17.0)
     // At the counter a coin says that he pays more for it today; elsewhere at home an arrow says that it came back with you last time.
@@ -272,8 +273,8 @@ priv fn App.detail(mut a: App, b: Box) {
     let small = a.ui.small
     a.keeper(it, rect(b.x + 6.0, b.y + b.h * 0.5 - (if small { 26.0 } else { 38.0 }), if small { 52.0 } else { 76.0 }, if small { 52.0 } else { 76.0 }))
     let x = b.x + (if small { 64.0 } else { 94.0 })
-    a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, b.y + (if small { 14.0 } else { 20.0 }), a.sim.defs[i].name, ink_of(a.sim.defs[i].rarity), 1.0, .Left)
-    let asked = a.sim.defs[i].name.clone()
+    a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, b.y + (if small { 14.0 } else { 20.0 }), a.sim.called(it), ink_of(a.sim.defs[i].rarity), 1.0, .Left)
+    let asked = a.sim.called(it)
     a.ask_about(it.id, rect(x - 4.0, b.y, b.w - (x - b.x) - a.acts(it) - 8.0, b.h), x + a.ui.width(HEAD, if small { 16.0 } else { 20.0 }, asked), b.y + (if small { 14.0 } else { 20.0 }))
     if a.screen == .About { return }
     let stats = a.stats_of(it)
@@ -325,8 +326,8 @@ priv fn App.detail(mut a: App, b: Box) {
 
 /// The names of what is bolted on to a gun. A controller has no boxes to press, so it is told what X does.
 priv fn App.parts_of(a: App, it: sim.Item) -> str {
-    let s = ""
-    let first = true
+    let s = if it.rum() { "From the Rum Still: ${sim.rum_does(it.id)}" } else { "" }
+    let first = !it.rum()
     for k in 0..3u32 {
         let p = it.part(k)
         if p == 0 { continue }
@@ -671,7 +672,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
             let p = a.sim.spot(i)
             let (x, y) = sheet.at(p.x, p.z)
             a.ui.fill(rect(x - 7.0, y - 7.0, 14.0, 14.0), INK, 0.9, 7.0)
-            a.ui.fill(rect(x - 5.0, y - 5.0, 10.0, 10.0), COATS[i], 1.0, 5.0)
+            a.ui.fill(rect(x - 5.0, y - 5.0, 10.0, 10.0), a.coat_of(i), 1.0, 5.0)
         }
     } else if !a.sim.on_loan() && a.sim.pro.remains.len() > 0 && a.sim.pro.remains[0].map == w.map {
         let (x, y) = sheet.at(a.sim.pro.remains[0].x, a.sim.pro.remains[0].z)
@@ -933,6 +934,7 @@ priv fn App.fresh(mut a: App) {
 pub fn App.over(mut a: App) {
     a.over_t += a.ui.dt
     let won = a.sim.phase == .Won
+    let sent = a.together() && a.sim.house.kicked[a.sim.home]
     let k = sim.smooth(if won { 0.4 } else { 1.1 }, if won { 0.9 } else { 1.8 }, a.over_t)
     a.ui.fill(rect(0.0, 0.0, a.ui.w, a.ui.h), if won { 0x0b1716 } else { 0x1a0806 }, 0.62 * k, 0.0)
     if k < 0.98 { return }
@@ -942,12 +944,13 @@ pub fn App.over(mut a: App) {
     let b = rect(a.ui.w * 0.5 - bw * 0.5, a.ui.h * 0.5 - bh * 0.5, bw, bh)
     a.ui.panel(b)
     let cx = a.ui.w * 0.5
-    a.ui.text(HEAD, if small { 30.0 } else { 44.0 }, cx, b.y + (if small { 32.0 } else { 52.0 }), if won { "Home, against all evidence" } else { "Extinct, again" }, if won { GOLD } else { RED }, 1.0, .Mid)
+    a.ui.text(HEAD, if small { 30.0 } else { 44.0 }, cx, b.y + (if small { 32.0 } else { 52.0 }), if sent { "Sent home" } else if won { "Home, against all evidence" } else { "Extinct, again" }, if won { GOLD } else { RED }, 1.0, .Mid)
     // What did it goes on its own line: some causes are long, and together the two run past the panel's edges.
     let loan = a.sim.on_loan()
-    let left = !won && !loan && a.sim.pro.remains.len() > 0
-    let post = !won && a.sim.pro.insured == sim.COVERED
-    let sub = if won && loan { "The museum was not counting." } else if won { "The museum will have to change the label." } else { "${a.sim.tally.cause} got you." }
+    let void = a.voided()
+    let left = !void && !won && !loan && a.sim.pro.remains.len() > 0
+    let post = !void && !won && a.sim.pro.insured == sim.COVERED
+    let sub = if void { if sent { "By whoever is in charge. You have all you set out with." } else { "That one counted for nobody. You have all you set out with." } } else if won && loan { "The museum was not counting." } else if won { "The museum will have to change the label." } else { "${a.sim.tally.cause} got you." }
     let size: f32 = if small { 15.0 } else { 18.0 }
     let sy = b.y + (if small { 60.0 } else { 92.0 })
     a.ui.text(BODY, size, cx, sy, sub, CREAM, 0.95, .Mid)
@@ -959,8 +962,8 @@ pub fn App.over(mut a: App) {
     let t = a.sim.tally.kills
     let f = a.sim.tally.found
     let rows: [(str, str); 5] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), ("Rupees picked up", "${a.sim.tally.cash}"), if won { ("Pockets worth", "$worth") } else if loan { ("Of your own, lost", "nothing") } else { ("Left behind, worth", "$lost") }]
-    let rh: f32 = if small { 27.0 } else { 42.0 }
-    let ry = b.y + (if small { 86.0 } else { 134.0 }) + (if left || post || loan { size * 1.28 } else { 0.0 })
+    let rh: f32 = if small { 27.0 } else { 40.0 }
+    let ry = b.y + (if small { 86.0 } else { 130.0 }) + (if left || post || loan { size * 1.28 } else { 0.0 })
     let half = bw * 0.5 - 16.0
     for i in 0..5u64 {
         let (n, v) = rows[i]
@@ -969,9 +972,9 @@ pub fn App.over(mut a: App) {
         a.ui.text(BODY, if small { 16.0 } else { 18.0 }, b.x + 28.0, y, n, DIM, q, .Left)
         a.ui.text(HEAD, if small { 17.0 } else { 20.0 }, b.x + half, y, v, CREAM, q, .Right)
     }
-    a.spoils(rect(b.x + half + 24.0, ry, bw - half - 48.0, rh * 5.0), if small { 44.0 } else { 58.0 })
+    if !void { a.spoils(rect(b.x + half + 24.0, ry, bw - half - 48.0, rh * 5.0), if small { 44.0 } else { 58.0 }) }
     // Under the table there is room for two lines, or one after a death: a proof before an errand.
-    let y = ry + rh * 5.0 + (if small { 12.0 } else { 24.0 })
+    let y = ry + rh * 5.0 + (if small { 12.0 } else { 20.0 })
     if a.sim.tally.proofs != 0 {
         a.ui.text(BODY, size, cx, y, a.proven_now(), GOLD, sim.smooth(1.7, 2.0, a.over_t - (if won { 0.0 } else { 0.8 })), .Mid)
         y += size * 1.15
@@ -983,19 +986,23 @@ pub fn App.over(mut a: App) {
     let h: f32 = if small { 46.0 } else { 58.0 }
     // Only a trip made alone is recorded.
     let film = a.wrong.can && !a.together() && !a.ropes.again
-    let fw = if film { (bw - 48.0) / 3.0 } else { 0.0 }
+    // While somebody else is still out there, their trip can be watched.
+    let eye = if a.together() && !sent && !film { a.next_eye(a.sim.home) } else { -1 }
+    let more = film || eye >= 0
+    let fw = if more { (bw - 48.0) / 3.0 } else { 0.0 }
     if a.ui.focus == 0 { a.ui.focus = 950 }
     if film { if a.ui.button(951, rect(b.x + 20.0, b.y + bh - h - 18.0, fw, h), "Watch it again", INK2, true) { a.fetch("watch", "last") } }
+    if eye >= 0 { if a.ui.button(3610, rect(b.x + 20.0, b.y + bh - h - 18.0, fw, h), "Watch the others", INK2, true) { a.chat.eye = eye; a.open(.Play); return } }
     // After a shared trip the others are one press away.
     let crew = a.company
-    let wide = bw - 40.0 - (if film { fw + 8.0 } else { 0.0 })
+    let wide = bw - 40.0 - (if more { fw + 8.0 } else { 0.0 })
     let nw = if crew { (wide - 8.0) * 0.5 } else { wide }
-    let on = crew && a.ui.button(952, rect(b.x + 20.0 + wide - nw, b.y + bh - h - 18.0, nw, h), "Go again", GOLD, true)
-    if a.ui.button(950, rect(b.x + 20.0 + (if film { fw + 8.0 } else { 0.0 }), b.y + bh - h - 18.0, nw, h), "Back to the Nest", if crew { INK2 } else { GOLD }, true) || on {
+    let on = crew && !sent && a.ui.button(952, rect(b.x + bw - 20.0 - nw, b.y + bh - h - 18.0, nw, h), "Go again", GOLD, true)
+    if a.ui.button(950, rect(b.x + 20.0 + (if more { fw + 8.0 } else { 0.0 }), b.y + bh - h - 18.0, nw, h), "Back to the Nest", if crew { INK2 } else { GOLD }, true) || on {
         let seat = a.sim.home
-        a.brought()
-        a.sim.go_home()
-        a.sim.forage()
+        // As if it had never been: that is the bargain with cheats.
+        if void { a.sim.pro = a.chat.before[0].clone(); a.sim.go_home() } else { a.brought(); a.sim.go_home(); a.sim.forage() }
+        if sent { a.part(); crew = false; on = false }
         // Nobody lands on anybody else.
         a.sim.me.x += [0.0f32, 1.3, -1.3, 2.6][seat]
         a.sim.me.px = a.sim.me.x

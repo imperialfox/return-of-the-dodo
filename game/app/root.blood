@@ -60,7 +60,7 @@ pub fn dodo_detail(h: u64, n: u32) -> u32 {
 @export("dodo_write")
 pub fn dodo_write(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let text = if what == 0 { a.keepsake() } else if what == 2 { if a.screen == .Wrong { a.wrong.note.clone() } else if a.screen == .Shelf { a.shelf.note.clone() } else if a.screen == .Ferry { a.ferry.note.clone() } else if a.screen == .Bag || a.screen == .Trade { a.sift.say.clone() } else if a.screen == .Lab { a.lab.say.clone() } else if a.screen == .Line { a.cli.text.clone() } else { a.wiki.query.clone() } } else if what == 6 { a.take_still() } else if what == 20 { a.ferry_deed() } else if what == 12 { a.night.text.clone() } else if what == 7 { a.wrong.says() } else if what == 8 { a.tale() } else if what == 9 { a.errand() } else if what == 10 { a.tools() } else if what == 11 { std.json.encode(a.sim.looks()) } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else if what == 13 { a.lab.copy.clone() } else if what == 14 { a.grade_text() } else if what == 5 { HANDLES[a.handle].clone() } else { std.json.encode(a.set) }
+    let text = if what == 0 { a.keepsake() } else if what == 2 { if a.screen == .Wrong { a.wrong.note.clone() } else if a.screen == .Shelf { a.shelf.note.clone() } else if a.screen == .Ferry { a.ferry.note.clone() } else if a.screen == .Bag || a.screen == .Trade { a.sift.say.clone() } else if a.screen == .Lab { a.lab.say.clone() } else if a.screen == .Line { a.cli.text.clone() } else { a.wiki.query.clone() } } else if what == 6 { a.take_still() } else if what == 20 { a.ferry_deed() } else if what == 12 { a.night.text.clone() } else if what == 7 { a.wrong.says() } else if what == 8 { a.tale() } else if what == 9 { a.errand() } else if what == 10 { a.tools() } else if what == 11 { std.json.encode(a.sim.looks()) } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else if what == 13 { a.lab.copy.clone() } else if what == 14 { a.grade_text() } else if what == 5 { a.called() } else if what == 16 { a.badge() } else if what == 15 { a.chat.act.clone() } else { std.json.encode(a.set) }
     a.bytes.clear()
     for i in 0..text.len() { a.bytes.push(text.byte(i)) }
     let n = a.bytes.len().to_u32()
@@ -168,6 +168,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if !whole.contains("\"pace\":") { whole = ending(whole, ",\"ring\":0,\"words\":0,\"press_run\":0,\"press_aim\":0,\"pace\":0}") }
         // And those from before the player could grade the picture.
         if !whole.contains("\"nodes\":") { whole = ending(whole, ",\"grade\":1,\"nodes\":${std.json.encode(art.first_grade())},\"grain\":0}") }
+        // And those from before fast things were smeared.
+        if !whole.contains("\"blur\":") { whole = ending(whole, ",\"blur\":0}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
         got.mend()
         a.set = got
@@ -297,18 +299,21 @@ pub fn dodo_release(h: u64) -> u32 {
     1
 }
 
-/// Skip ahead in horde mode: to the start of a shift, with this much money, the gates bought and the engine running, or not,
-/// and an egg of a kind underfoot, with 10 more to the kind a few steps off, or 9 for none. 20 shoots one temp off its feet, and 21 fills the bar and the streak. Test builds only.
+/// Skip ahead in horde mode: to the start of a shift, with this much money, the gates bought and the engine running (1), only the gates between the rooms (2), or neither,
+/// and an egg of a kind underfoot, with 10 more to the kind a few steps off, or 9 for none. 20 shoots one temp off its feet, 21 fills the bar and the streak, 22 leaves a bandage in the first place it can lie, and 23 puts the held gun through the Rum Still. Test builds only.
 @export("dodo_debug_night")
 pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
     if a.sim.is_horde() {
         a.sim.pro.cash = cash
         if shift > 0 { a.sim.horde[0].round = shift - 1; a.sim.horde[0].left = 0; a.sim.horde[0].rest = 0.05 }
-        if on == 1 { a.sim.horde[0].power = true; a.sim.put_together(); for i in 0..4u64 { a.sim.open_door(i) } }
+        if on == 1 { a.sim.horde[0].power = true; a.sim.put_together() }
+        if on > 0 { for i in 0..(if on == 1 { 4u64 } else { 3 }) { a.sim.open_door(i) } }
         if egg < 3 { a.sim.lay(egg, a.sim.me.x, a.sim.me.z) } else if egg > 9 && egg < 13 { a.sim.lay(egg - 10, a.sim.me.x + 3.5, a.sim.me.z - 1.0) }
         if egg == 20 { for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].kind == sim.TEMP && a.sim.mobs[i].mood != .Dead && !a.sim.is_down(i) { a.sim.lay_low(i); break } } }
         if egg == 21 { a.sim.fill_bar() }
+        if egg == 22 { a.sim.horde[0].lint = .Some(0) }
+        if egg == 23 { let k = a.sim.me.slot.to_u64(); if k < 2 && a.sim.pro.worn[k].id != 0 { a.sim.pro.worn[k] = a.sim.pro.worn[k].steeped() } }
         a.tape.cut()
     }
     std.hot.box_put<App>(h, move a)
@@ -369,13 +374,14 @@ pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
         14 => pour(a.scene.rain, mut out),
         15 => pour(a.scene.marks, mut out),
         16 => pour(a.look.out, mut out),
+        17 => pour(a.scene.trails.out, mut out),
         _ => 0u32,
     }
     std.hot.box_put<App>(h, move a)
     n
 }
 
-/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer, the place on the map panel and 16 for each step in the map's style, the recording: 0 none, 1 going on, 2 the next still is due, 3 it starts afresh and needs a still, 4 one is being watched; how bad the connection should pretend to be; how often the recording being watched had to be put right; how hard each motor of a controller turns and for how many milliseconds, see `Rumble`; whether to draw outlines only; the most pictures a second, or 0), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number, then the next tick wanted from each dodo), 5 what was recorded since last asked.
+/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer, the place on the map panel and 16 for each step in the map's style, the recording: 0 none, 1 going on, 2 the next still is due, 3 it starts afresh and needs a still, 4 one is being watched; how bad the connection should pretend to be; how often the recording being watched had to be put right; how hard each motor of a controller turns and for how many milliseconds, see `Rumble`; whether to draw outlines only; the most pictures a second, or 0), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number, then the next tick wanted from each dodo), 5 what was recorded since last asked, 6 draw runs of what is smeared.
 @export("dodo_words")
 pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -393,7 +399,7 @@ pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     }
     let tape: Vec<u32> = []
     if what == 5 { std.mem.swap(mut tape, mut a.tape.words) }
-    let all = match what { 5 => pour_words(tape, mut out), 0 => pour_words(a.scene.runs, mut out), 1 => pour_words(a.mesh.i, mut out), _ => pour_words(state, mut out) }
+    let all = match what { 5 => pour_words(tape, mut out), 0 => pour_words(a.scene.runs, mut out), 1 => pour_words(a.mesh.i, mut out), 6 => pour_words(a.scene.trails.runs, mut out), _ => pour_words(state, mut out) }
     std.hot.box_put<App>(h, move a)
     all
 }

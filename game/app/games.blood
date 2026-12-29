@@ -1,0 +1,189 @@
+/// Games between friends as the screen shows them: the commands, the score, the ring on the ground and who has won. The rules are in game/sim/match.blood.
+namespace app
+
+/// What each is called, by its number.
+const PLAY_NAMES: [str; 9] = ["", "A duel", "Everyone for themselves", "The gun game", "King of the hill", "Tag", "Hide and seek", "Infected", "A race"]
+/// What to do, for the moment before it starts.
+const PLAY_HOW: [str; 9] = ["", "Put the other one down", "Put anybody down", "A new gun for everyone you put down", "Stand on the hill, alone", "Whoever is it, run after them. Everybody else, run", "Hide", "Whoever is caught joins in", "First to the way out"]
+const PLAY_WORDS: [(str, u32); 8] = [("duel", 1), ("ffa", 2), ("gungame", 3), ("kingofthehill", 4), ("tag", 5), ("hideandseek", 6), ("infected", 7), ("race", 8)]
+const GUN_WORDS: [str; 6] = ["own", "pistols", "bursts", "shotguns", "carbines", "rifles"]
+
+fn App.game(a: App) -> sim.Match { a.sim.house.game.clone() }
+/// Is there a game to show, going on or just over?
+pub fn App.gaming(a: App) -> bool { a.together() && a.sim.house.game.stage != sim.NO_PLAY }
+
+pub fn App.about_games(mut a: App, name: str, rest: str) -> Reply {
+    if !a.together() || a.sim.phase != .Raid { return no("Set out together first. Games are played on a trip") }
+    let g = a.game()
+    if name == "score" {
+        if g.stage == sim.NO_PLAY { return no("No game is on. /duel, /ffa or /tag starts one") }
+        let out: Vec<str> = [PLAY_NAMES[g.kind.to_u64()]]
+        for i in 0..a.sim.seats.len() { if g.plays[i] { out.push("${a.name_of(i)}: ${a.count_of_play(i)}") } }
+        return tell(move out)
+    }
+    let boss = a.sim.keys()
+    if boss != a.sim.home { return no("${a.name_of(boss)} is in charge, and only they can do that") }
+    if name == "endgame" || rest == "off" && name != "bounty" && name != "guns" {
+        if g.stage == sim.NO_PLAY { return no("No game is on") }
+        a.tell(sim.call(sim.CALL_PLAY, sim.ALL, 0))
+        return done("")
+    }
+    for q in PLAY_WORDS {
+        if q.0 != name { continue }
+        if !a.sim.world.outdoors() { return no("There is no room for it here") }
+        let to = if name == "race" { -1 } else { a.friend_called(rest) }
+        if to < 0 && rest.len() > 0 && name != "race" { return nobody(rest) }
+        if name == "duel" && to < 0 { return no("Against whom? /duel sam") }
+        // In the chases a name says who is it. Without one they take turns.
+        a.tell(sim.call(sim.CALL_PLAY, if to >= 0 && (name == "duel" || rest.len() > 0) { to.to_u64() } else { sim.ALL }, q.1.to_u64()))
+        return done("")
+    }
+    if name == "bestof" || name == "firstto" {
+        let .Some(k) = number_of(rest) else { return no(if name == "bestof" { "/bestof 5" } else { "/firstto 10" }) }
+        let n = sim.clampf(k, 1.0, if name == "bestof" { 99.0 } else { 50.0 }).to_u64()
+        if name == "bestof" { n = n / 2 + 1 }
+        a.tell(sim.call(sim.CALL_NEED, sim.ALL, n))
+        return done("")
+    }
+    if name == "handicap" {
+        let (whole, much) = with_count(rest, -1.0)
+        let who = if whole == "me" { a.sim.home.to_i64() } else { a.friend_called(whole) }
+        if who < 0 { return nobody(whole) }
+        if much < 0.0 { return no("/handicap ${plain(a.name_of(who.to_u64()))} 20 takes a fifth of their health away, and 0 gives it back") }
+        a.tell(sim.call(sim.CALL_HANDICAP, who.to_u64(), sim.clampf(much, 0.0, 90.0).to_u64()))
+        return done("")
+    }
+    if name == "guns" {
+        for i in 0..GUN_WORDS.len() { if rest.len() > 0 && (GUN_WORDS[i].starts_with(rest) || rest.starts_with(GUN_WORDS[i])) || i == 0 && rest == "off" { a.tell(sim.call(sim.CALL_GUNS, sim.ALL, i)); return done(if g.on() { "" } else { "For the next game" }) } }
+        return no("Own, pistols, bursts, shotguns, carbines or rifles")
+    }
+    if name == "swapguns" {
+        if !g.on() || !sim.shoots(g.kind) || g.kind == sim.PLAY_GUNS { return no("Only in the middle of a duel, /ffa or /kingofthehill") }
+        a.tell(sim.call(sim.CALL_SWAP, sim.ALL, 0))
+        return done("")
+    }
+    if name == "bounty" {
+        if rest == "off" { a.tell(sim.call(sim.CALL_BOUNTY, sim.ALL, 0)); return done("") }
+        let who = if rest == "me" { a.sim.home.to_i64() } else { a.friend_called(rest) }
+        if who < 0 { return nobody(rest) }
+        a.tell(sim.call(sim.CALL_BOUNTY, who.to_u64(), 0))
+        return done("")
+    }
+    no("No such game")
+}
+
+/// What a game has to say for itself, in words. Empty for anything else.
+pub fn App.told_of_game(a: App, q: sim.Word) -> str {
+    let home = a.sim.home
+    let who = if q.who == home { "You" } else { a.name_of(q.who) }
+    let whom = if q.to == home { "you" } else if q.to < sim.CREW { a.name_of(q.to) } else { "everybody" }
+    let w = q.what
+    if w == sim.CALL_PLAY {
+        if q.n == 0 { return "$who called the game off" }
+        let name = PLAY_NAMES[if q.n < 9 { q.n } else { 0 }]
+        return if q.n == sim.PLAY_DUEL.to_u64() { "$name: $who against $whom" } else { name.clone() }
+    }
+    if w == sim.CALL_NEED { return if q.n == 0 { "" } else { "First to ${q.n}" } }
+    if w == sim.CALL_HANDICAP { return if q.n == 0 { "No handicap for $whom" } else { "$who took ${q.n} % of the health off $whom" } }
+    if w == sim.CALL_GUNS { return if q.n == 0 { "Everybody uses their own guns" } else { "Only ${GUN_WORDS[if q.n < 6 { q.n } else { 0 }]}" } }
+    if w == sim.CALL_SWAP { return "Everybody has the next one's guns now" }
+    if w == sim.CALL_BOUNTY { return if q.to >= sim.CREW { "Nobody has a price on their head any more" } else if q.to == home { "There is a price on your head. You are worth three" } else { "There is a price on $whom, worth three" } }
+    if w == sim.SAID_FELL { return if q.to < sim.CREW { "${if q.to == home { "You" } else { a.name_of(q.to) }} put ${if q.who == home { "you" } else { a.name_of(q.who) }} down" } else { "$who went down without any help" } }
+    if w == sim.SAID_CAUGHT { return if a.sim.house.game.kind == sim.PLAY_TAG { "${if q.to == home { "You are" } else { "${a.name_of(q.to)} is" }} it" } else { "$who caught $whom" } }
+    if w == sim.SAID_WON { return if q.to == home { "You won" } else if q.to < sim.CREW { "${a.name_of(q.to)} won" } else if q.n == sim.PLAY_HIDE.to_u64() || q.n == sim.PLAY_CATCH.to_u64() { "Time is up. Everybody still out there won" } else { "Nobody won that one" } }
+    ""
+}
+
+/// One dodo's score the way this game counts.
+priv fn App.count_of_play(a: App, i: u64) -> str {
+    let g = a.sim.house.game
+    let n = g.score[i].to_u32()
+    if g.kind == sim.PLAY_TAG { return "$n s as it" }
+    if g.kind == sim.PLAY_HILL { return "$n s" }
+    if g.kind == sim.PLAY_HIDE || g.kind == sim.PLAY_CATCH { return if g.side[i] == 0 { "free" } else if g.side[i] == 2 { "found" } else if g.kind == sim.PLAY_HIDE { "seeking" } else { "caught" } }
+    if g.kind == sim.PLAY_RACE { let p = a.sim.spot(i); return if g.winner == i { "there" } else { "${sim.dist(p.x, p.z, g.x, g.z).to_u32()} m" } }
+    "$n"
+}
+
+/// The one who seeks sees nothing at all until the others have hidden, names included.
+fn App.eyes_shut(a: App) -> bool { let g = a.sim.house.game; g.stage == sim.GET_READY && g.kind == sim.PLAY_HIDE && g.side[a.sim.home] == 1 }
+
+/// Should the name over a friend stay away? Whoever is hunted is not to be found by reading.
+pub fn App.nameless(a: App, i: u64) -> bool {
+    let g = a.sim.house.game
+    if a.eyes_shut() { return true }
+    if !g.on() || a.chat.eye >= 0 && a.sim.phase != .Raid || g.kind == sim.PLAY_TAG || g.kind == sim.PLAY_RACE { return false }
+    let p = a.sim.spot(i)
+    a.sim.benched(i) || a.sim.seats[i].me.hid is .Some(_) || sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z) > 20.0 || !a.sim.world.sees(a.sim.me.x, a.sim.me.z, p.x, p.z)
+}
+
+/// The edge of it, the hill, and the end of a race. Under everything else.
+pub fn App.pitch_up(mut a: App) {
+    let g = a.game()
+    if !g.on() { return }
+    if g.kind != sim.PLAY_RACE { a.hoop(g.x, g.z, sim.PITCH_R, INK, 0.6, 5.0); a.hoop(g.x, g.z, sim.PITCH_R, GOLD, 0.9, 3.0) }
+    if g.kind == sim.PLAY_HILL { a.hoop(g.x, g.z, sim.HILL_R, INK, 0.7, 5.6); a.hoop(g.x, g.z, sim.HILL_R, LEAF, 1.0, 3.8) }
+    if g.kind == sim.PLAY_RACE { a.hoop(g.x, g.z, 3.0, INK, 0.7, 5.6); a.hoop(g.x, g.z, 3.0, LEAF, 1.0, 3.8) }
+    // Somebody it, or caught, has a ring round their feet.
+    for i in 0..a.sim.seats.len() {
+        if g.side[i] != 1 || !a.sim.live(i) || i != a.sim.home && a.nameless(i) { continue }
+        let p = a.sim.spot(i)
+        a.hoop(p.x, p.z, 0.8, RED, 1.0, 3.0)
+    }
+}
+
+/// The score, in place of the trip's clock, and whatever has to be said in the middle.
+pub fn App.score_up(mut a: App) {
+    let g = a.game()
+    let small = a.ui.small
+    let home = a.sim.home
+    let size: f32 = if small { 14.0 } else { 18.0 }
+    let row = size + 14.0
+    let names: Vec<(str, u32)> = []
+    let wide: f32 = 16.0
+    for i in 0..a.sim.seats.len() {
+        if !g.plays[i] { continue }
+        let s = "${a.name_of(i)}  ${a.count_of_play(i)}"
+        wide += a.ui.width(HEAD, size, s) + 18.0
+        names.push((s, if a.sim.live(i) { a.coat_of(i) } else { DIM }))
+    }
+    // What it takes, or how long there is, on the same plate: messages come up right under it.
+    let under: str = if g.stage == sim.GOING && g.left > 0.0 { clock(g.left) } else if g.need > 0.0 && g.stage != sim.ALL_OVER { "First to ${g.need.to_u32()}${if g.kind == sim.PLAY_HILL { " s" } else { "" }}" } else { "" }
+    if under.len() > 0 { wide += a.ui.width(BODY, size, under) + 18.0 }
+    let top = a.ui.t + 10.0
+    let x = a.ui.w * 0.5 - wide * 0.5
+    a.ui.fill(rect(x, top, wide, row), INK, 0.8, 11.0)
+    let at = x + 17.0
+    for q in names { a.ui.text(HEAD, size, at, top + row * 0.5, q.0, q.1, 1.0, .Left); at += a.ui.width(HEAD, size, q.0) + 18.0 }
+    if under.len() > 0 { a.ui.text(BODY, size, at, top + row * 0.5, under, if g.left > 0.0 && g.left < 10.0 && g.stage == sim.GOING { RED } else { CREAM }, 1.0, .Left) }
+    if g.kind == sim.PLAY_RACE && g.stage != sim.ALL_OVER {
+        let (px, py, off) = { let (sx, sy, _w) = a.place(g.x, 0.6, g.z); a.rim(sx, sy) }
+        let _ = off
+        a.ui.label(HEAD, size, px, py, "${sim.dist(g.x, g.z, a.sim.me.x, a.sim.me.z).to_u32()} m", LEAF, 1.0, .Mid)
+    }
+
+    let blind = a.eyes_shut()
+    if blind { a.ui.fill(rect(0.0, 0.0, a.ui.w, a.ui.h), INK, 1.0, 0.0) }
+    let cy = a.ui.h * 0.27
+    let big: f32 = if small { 34.0 } else { 52.0 }
+    let less: f32 = if small { 16.0 } else { 21.0 }
+    let n = (g.left + 0.99).to_u32()
+    let one: str = if g.stage == sim.GET_READY { "$n" } else if g.stage == sim.ALL_OVER && a.chat.crow > 0.0 { a.crowing(g) } else if g.stage == sim.ROUND_OVER || a.sim.benched(home) && g.on() { "Down" } else if g.stage == sim.GOING && g.gone < 0.8 { "Go" } else { "" }
+    let two: str = if g.stage == sim.GET_READY { if blind { "Eyes shut while the others hide" } else if g.kind == sim.PLAY_HIDE { "Hide" } else if g.kind == sim.PLAY_TAG || g.kind == sim.PLAY_CATCH { if g.side[home] == 1 { if g.kind == sim.PLAY_TAG { "You are it. Touch somebody" } else { "Catch them" } } else { "Run" } } else if g.plays[home] { PLAY_HOW[g.kind.to_u64()] } else { "You are watching" } }
+        else if g.stage == sim.ALL_OVER && a.chat.crow > 0.0 { if home == a.sim.keys() { "/rematch plays it again" } else { "" } }
+        else if a.sim.benched(home) && g.stage == sim.GOING { "Back in ${(g.out[home] + 0.99).to_u32()}" } else { "" }
+    if g.stage == sim.ROUND_OVER { one = if a.sim.benched(home) { "Down" } else if g.plays[home] { "Yours" } else { "" }; two = "The next round is coming" }
+    if one.len() > 0 { a.ui.label(HEAD, big, a.ui.w * 0.5, cy, one, if one == "Down" { RED } else { GOLD }, 1.0, .Mid) }
+    if two.len() > 0 { a.ui.label(BODY, less, a.ui.w * 0.5, cy + big * 0.8, two, CREAM, 1.0, .Mid) }
+}
+
+priv fn App.crowing(a: App, g: sim.Match) -> str {
+    if g.winner < sim.CREW { return if g.winner == a.sim.home { "You win" } else { "${a.name_of(g.winner)} wins" } }
+    if g.kind == sim.PLAY_HIDE || g.kind == sim.PLAY_CATCH { if g.side[a.sim.home] == 0 { "Nobody found you" } else { "Time is up" } } else { "Nobody wins" }
+}
+
+/// Once a picture. Who won stays up for a while.
+pub fn App.crow_on(mut a: App, dt: f32) {
+    let over = a.together() && a.sim.house.game.stage == sim.ALL_OVER
+    if !over { a.chat.crow = 6.0 } else { a.chat.crow = sim.maxf(a.chat.crow - dt, 0.0) }
+}
