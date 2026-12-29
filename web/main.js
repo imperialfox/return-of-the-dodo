@@ -181,7 +181,7 @@ class Host {
     f.view.set(this.input.f); k.view.set(this.input.w);
     const detail = this.level(this.state?.[4])[0]; if (detail !== this.detail) { this.detail = detail; g.guard(() => g.x.dodo_detail(g.h, detail)); }
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 14).data; this.state = Array.from(st.subarray(0, 14));
+    const st = g.words('state', 2, 15).data; this.state = Array.from(st.subarray(0, 15));
     this.r.map = this.r.maps[st[9]] || this.r.maps[0];
     if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
@@ -189,7 +189,7 @@ class Host {
     this.tell(() => this.tape.frame());
     if (st[0] === WIKI || st[0] === WRONG || st[0] === SHELF || st[0] === LINE || this.asking) this.lend(dev);
     if (!hidden) {
-      this.input.buzz(buzz, this.state[13], dev === 1);
+      dev === 1 ? this.input.shake(this.state[13], this.state[14]) : this.input.buzz(buzz);
       document.body.dataset.device = dev;
       this.draw(w, h, quality);
       const n = g.floats('snd', 7, 256).n, m = g.floats('air', 8, 32).n;

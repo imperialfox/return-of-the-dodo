@@ -64,7 +64,9 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 - All of this is measured by `tests/feel.cjs` and `tests/stick.cjs`.
 - Portrait phones are asked to turn sideways. A left-handed touch layout is in Settings.
 - Vibration is used where the browser has it. iPhone Safari has none, for the phone or for a controller. Safari on a Mac (16.4 and later) and Chrome shake a controller; Chrome (126 and later) also has the motors in an Xbox controller's triggers, where the controller and its connection offer them.
-- Each gun has its own kick (`JOLTS` in game/app/state.blood), at least 60 ms long because a motor needs about 40 to get going. "Rumble" under Settings, Controller turns it down or off.
+- What a controller feels like is mixed in game/app/rumble.blood. A browser plays one effect at a time, so a second would cut off the first; everything felt is a `Throb` (a strike, then a tail), and all of them are laid together into one level for each motor. The page only passes the levels on.
+- The heavy motor is weight and slow to start, the light one and the triggers are quick. Each gun has its own kick (`KICKS`), and an automatic's is over before its next round. A kill is the only thing with two beats. A new feeling is a line in `App.felt`.
+- "Rumble" under Settings, Controller is Off, Low, Medium or High (`NOTCHES`; saved as the number the old slider used). Low also leaves out what only goes on around the dodo: heavy feet, thunder and the heartbeat.
 - The push a shot gives the picture is part of `jolt`, which is taken back out of the mouse's aim, so it never moves where shots go. It follows "Camera shake".
 
 - A twirl (`App.fidgets`) shares the run click and the walking thumb, because with the stick at rest neither did anything. On a keyboard it has a key of its own: tapping Shift would do, but five taps of it bring up a Windows dialogue. It is an order (`Deed.Twirl`) that only makes an event, so friends and recordings see it and no rule does.
