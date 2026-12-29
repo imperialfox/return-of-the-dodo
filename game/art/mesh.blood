@@ -56,6 +56,10 @@ pub struct Pen {
     /// What it is made of, for the finer detail the shader adds: 0 nothing in particular, 1 to 3 wood or straw with its grain along x, y or z, 4 earth or stone, 5 weave, 6 tin, 7 plaster, 8 loose cloth, 9 bark, 10 a boulder with moss.
     /// Choosing a colour goes back to 0. How each looks: `vStuff` in web/shaders.js.
     pub stuff: u32
+    /// The same for the enemies, who are worn by rule: one of the names in wear.blood, and how high above the ground the pen's middle stands (0 for everything else).
+    pub made: u32, pub stand: f32
+    /// How soon a hem frays here, 0 to 1. Elsewhere it is worked out from how low a point is, because mud comes from below.
+    pub prone: f32
     /// How much wider the net of sculpted pieces is than they ask for: 1 to be looked at closely, more for play. See clay.blood.
     pub coarse: f32
 }
@@ -67,13 +71,14 @@ pub const PLASTERY: u32 = 7
 pub const BARKY: u32 = 9
 pub const MOSSY: u32 = 10
 
-pub fn pen() -> Pen { Pen { mesh: Mesh { v: [], i: [] }, m: ID, r: 1.0, g: 1.0, b: 1.0, rough: 0.85, glow: 0.0, wind: 0.0, tint: 0.0, ao: 1.0, grain: 0.05, stuff: 0, coarse: 1.0 } }
+pub fn pen() -> Pen { Pen { mesh: Mesh { v: [], i: [] }, m: ID, r: 1.0, g: 1.0, b: 1.0, rough: 0.85, glow: 0.0, wind: 0.0, tint: 0.0, ao: 1.0, grain: 0.05, stuff: 0, made: 0, stand: 0.0, prone: 0.0, coarse: 1.0 } }
 
 /// sRGB channel to linear light.
 pub fn lin(c: f32) -> f32 { c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878) }
 
 pub fn Pen.ink(mut p: Pen, hex: u32) {
     p.stuff = 0
+    p.made = 0
     p.r = lin(((hex >> 16) & 255).to_f32() / 255.0)
     p.g = lin(((hex >> 8) & 255).to_f32() / 255.0)
     p.b = lin((hex & 255).to_f32() / 255.0)
@@ -95,8 +100,14 @@ pub fn Pen.vert(mut p: Pen, x: f32, y: f32, z: f32, nx: f32, ny: f32, nz: f32) {
     let oz = (m.bx * m.cy - m.by * m.cx) * nx + (m.cx * m.ay - m.cy * m.ax) * ny + (m.ax * m.by - m.ay * m.bx) * nz
     let l = sim.maxf((ox * ox + oy * oy + oz * oz).sqrt(), 0.0000001)
     let k = 1.0 + (sim.vnoise(wx * 3.1 + wy * 1.7, wz * 3.1 - wy * 2.3, 77) - 0.5) * 2.0 * p.grain
-    let v: [f32; 14] = [wx, wy, wz, ox / l, oy / l, oz / l, p.r * k, p.g * k, p.b * k, p.ao, p.rough, p.glow, p.wind, if p.stuff > 0 { p.stuff.to_f32() * -0.0625 } else { p.tint }]
+    let v: [f32; 14] = [wx, wy, wz, ox / l, oy / l, oz / l, p.r * k, p.g * k, p.b * k, p.ao, p.rough, p.glow, p.wind, if p.made > 0 && p.stand > 0.0 { p.made_code(wy) } else if p.stuff > 0 { p.stuff.to_f32() * -0.0625 } else { p.tint }]
     for q in v { p.mesh.v.push(q) }
+}
+
+/// What it is made of and how prone it is to dirt, in one small number: sixteens and ones, over 127.
+priv fn Pen.made_code(p: Pen, y: f32) -> f32 {
+    let prone = if p.made == OF_HEM { p.prone } else { 1.0 - sim.smooth(0.02, 0.46, p.stand + y) }
+    0.0 - (p.made.to_f32() * 16.0 + (sim.sat(prone) * 15.0 + 0.5).floor()) / 127.0
 }
 
 pub fn Pen.tri(mut p: Pen, a: u32, b: u32, c: u32) { p.mesh.i.push(a); p.mesh.i.push(b); p.mesh.i.push(c) }

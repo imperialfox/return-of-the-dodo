@@ -167,19 +167,88 @@ vec3 place(out vec3 wn) {
 export const mesh = {
   vs: HEAD + FRAME + VERTEX_IN + `
 out vec3 vP; out vec3 vN; out vec4 vC; out vec4 vM; out vec4 vF; out float vFlash; flat out int vStuff;
+out vec3 vQ; out vec3 vO; out float vLow; flat out int vMade; flat out vec3 vWear;
 void main() {
   vec3 n; vec3 p = place(n);
   vP = p; vN = n;
-  vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
+  // An enemy who has seen some wear says so with a blue below nothing: red is how much, green is its own number, and how far below, how wet. See game/art/wear.blood.
+  bool worn = iTint.b < -0.5; float code = floor(max(-aNor.w, 0.0) * 127.0 + 0.5);
+  vMade = worn ? int(code) / 16 : 0; vLow = mod(code, 16.0) / 15.0; vWear = vec3(iTint.rg, worn ? min(-1.0 - iTint.b, 1.0) : -1.0); vQ = aPos; vO = aNor.xyz;
+  vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), worn ? vec3(1.0) : iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
   vM = aMat; vF = iFx; vFlash = iTint.a;
   // What it is made of (Pen.stuff in game/art/mesh.blood). Wood keeps its grain when the thing is turned.
-  vStuff = int(max(-aNor.w, 0.0) * 16.0 + 0.5);
+  // On an enemy the same number says something else, see vMade.
+  vStuff = worn ? 0 : int(max(-aNor.w, 0.0) * 16.0 + 0.5);
   if (vStuff > 0 && vStuff < 4) { vec3 g = abs(vec3(iA[vStuff - 1], iB[vStuff - 1], iC[vStuff - 1])); vStuff = g.x >= g.y && g.x >= g.z ? 1 : g.y >= g.z ? 2 : 3; }
   gl_Position = uView * vec4(p, 1.0);
 }`,
   fs: HEAD + FRAME + LIGHT + `
 in vec3 vP; in vec3 vN; in vec4 vC; in vec4 vM; in vec4 vF; in float vFlash; flat in int vStuff;
+in vec3 vQ; in vec3 vO; in float vLow; flat in int vMade; flat in vec3 vWear;
 out vec4 o; uniform float uHero;
+// Noise that sticks to a body however it moves: from three sides, by which way the surface faced when it was made.
+vec4 grime(vec3 q, float k) {
+  vec3 w = abs(vO); w *= w; w *= w; w /= w.x + w.y + w.z;
+  return texture(uNoise, q.zy * k) * w.x + texture(uNoise, q.xz * k + 0.3) * w.y + texture(uNoise, q.xy * k + 0.7) * w.z;
+}
+// Wear by rule: nothing here knows whose coat it is, only what it is made of (vMade) and how near the mud (vLow). True where the cloth is gone.
+bool aged(inout vec3 raw, inout float rough) {
+  float w = vWear.x, w2 = w * w; if (w < 0.01) return false;
+  vec3 q = vQ + vWear.y * vec3(3.7, 1.9, 5.3);
+  vec4 a = grime(q, 1.3), b = grime(q, 5.1);
+  float grey = dot(raw, vec3(0.30, 0.59, 0.11));
+  float mud = vLow;
+  if (vMade == 1 || vMade == 6) {
+    if (vMade == 6) {
+      // A hem frays from the edge upwards, and in the end has holes.
+      if (vLow + (b.r - 0.5) * 0.55 + (a.g - 0.5) * 0.45 > 1.16 - 0.36 * w2) return true;
+      float hole = grime(q, 0.6).a * step(0.8, w) * step(0.2, vLow) * smoothstep(1.0, 0.75, vLow) - 1.02 + w * 0.10;
+      if (hole > 0.0) return true;
+      raw *= 1.0 - 0.5 * smoothstep(-0.06, 0.0, hole);
+      raw *= 1.0 - 0.45 * w * smoothstep(0.30, 0.0, 1.16 - 0.36 * w2 - vLow - (b.r - 0.5) * 0.55 - (a.g - 0.5) * 0.45);
+      mud = 0.35 + vLow * 0.65;
+    }
+    // The sun takes the colour out, unevenly. Then what was spilt.
+    raw = mix(raw, mix(vec3(grey), raw, 0.55) * 1.30 + 0.012, w * clamp(0.42 + 1.1 * (a.r - 0.3), 0.0, 0.9));
+    float spill = a.b + (b.b - 0.5) * 0.16 + 0.10 * w;
+    raw *= mix(vec3(1.0), vec3(0.62, 0.50, 0.36), w * 0.75 * smoothstep(0.64, 0.86, spill) + w * 0.25 * smoothstep(0.03, 0.0, abs(spill - 0.70)));
+  } else if (vMade == 2) {
+    float s = smoothstep(0.60, 0.72, grime(q * vec3(1.0, 3.5, 1.0), 4.0).g);
+    raw = mix(raw, vec3(grey * 1.6 + 0.05) * vec3(1.15, 1.0, 0.85), w * 0.55 * s); rough = mix(rough, 0.9, w * 0.7);
+  } else if (vMade == 3) {
+    float s = smoothstep(0.62 - 0.30 * w, 0.75 - 0.22 * w, a.g * 0.6 + b.r * 0.4);
+    raw = mix(raw, raw * vec3(0.34, 0.33, 0.26) + vec3(0.0, 0.008, 0.004), w * 0.85 * s); rough = mix(rough, 0.75, w * 0.8);
+  } else if (vMade == 4) {
+    raw = mix(raw, vec3(grey), 0.22 * w) * (1.0 - 0.32 * w * smoothstep(0.42, 0.72, b.r));
+  } else raw *= 1.0 - 0.35 * w * smoothstep(0.50, 0.66, b.g);
+  // Mud, from below, and a little of it anywhere.
+  float d = smoothstep(0.92, 0.55, a.r * 0.55 + b.g * 0.35 + (1.0 - mud) * 0.62 + (1.0 - w) * 0.30);
+  raw = mix(raw, vec3(0.115, 0.078, 0.046) * (0.7 + 0.7 * b.r), d * min(w * 1.4, 0.85)); rough = mix(rough, 0.97, d * w);
+  return false;
+}
+// Rain. It starts on whatever faces the sky and soaks down from there; cloth and fur drink it, the rest shines. Runs of water go down the sides.
+void soak(inout vec3 raw, inout float rough, inout vec3 n) {
+  float up = n.y * 0.5 + 0.5;
+  vec4 a = grime(vQ + vWear.y, 1.9);
+  float s = smoothstep(0.0, 0.35, vWear.z * 1.75 - (1.0 - up) * 0.75 - a.r * 0.65);
+  if (s <= 0.0) return;
+  // How much it drinks, and how smooth the water lies on it.
+  float drinks = vMade == 1 || vMade == 6 ? 0.52 : vMade == 4 ? 0.46 : vMade == 2 ? 0.25 : vMade == 5 ? 0.14 : 0.10;
+  float lies = vMade == 1 || vMade == 6 ? 0.56 : vMade == 4 ? 0.34 : 0.13;
+  // Wet things are darker, and their colour is deeper.
+  float grey = dot(raw, vec3(0.30, 0.59, 0.11));
+  raw = mix(raw, max(mix(vec3(grey), raw, 1.22), 0.0) * (1.0 - drinks), s);
+  if (vMade == 4) {
+    // Fur clings together in points.
+    float lock = texture(uNoise, vec2((vQ.x + vQ.z) * 9.0, vQ.y * 1.7) + vWear.y).g;
+    raw *= 1.0 - 0.36 * s * smoothstep(0.45, 0.62, lock); n = normalize(n + (lock - 0.5) * s * vec3(0.9, 0.0, 0.9));
+  }
+  rough = mix(rough, min(rough, lies), s);
+  float side = 1.0 - abs(n.y), lane = (abs(vO.x) > abs(vO.z) ? vQ.z : vQ.x) * 5.5;
+  vec4 r = texture(uNoise, vec2(lane, vQ.y * 0.55 + uEye.w * 0.16) + vWear.y);
+  float run = smoothstep(0.66, 0.74, r.b) * side * smoothstep(0.5, 1.0, vWear.z);
+  rough = mix(rough, 0.06, run); raw *= 1.0 - 0.18 * run; n = normalize(n + (r.rgb - 0.5) * run * 1.3);
+}
 void main() {
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float keep = vF.x;
@@ -202,6 +271,7 @@ void main() {
   float leaf = step(0.001, vM.z);
   if (!gl_FrontFacing && leaf < 0.5 && dot(n, uEye.xyz - vP) < 0.0) n = -n;
   vec3 raw = vC.rgb; float gloss = vM.x;
+  if (vMade > 0 && aged(raw, gloss)) discard;
   if (vStuff > 0) {
     if (vStuff < 4) {
       // Fibres run along the plank, with darker rings between them and now and then a knot.
@@ -267,8 +337,11 @@ void main() {
       raw *= 0.86 + 0.28 * texture(uNoise, vP.xz * 0.9).r - 0.34 * fine * mix(t.x * t.x, t.y * t.y, over);
     }
   }
-  float rough = mix(gloss, gloss * 0.55, uSky.w * smoothstep(0.2, 0.9, n.y));
-  vec3 base = raw * mix(1.0, 0.72, uSky.w * (1.0 - leaf * 0.5));
+  // Whoever carries their own wet is as wet as that, and not as wet as the ground.
+  float wet = vWear.z >= 0.0 ? 0.0 : uSky.w;
+  if (vWear.z > 0.0) soak(raw, gloss, n);
+  float rough = mix(gloss, gloss * 0.55, wet * smoothstep(0.2, 0.9, n.y));
+  vec3 base = raw * mix(1.0, 0.72, wet * (1.0 - leaf * 0.5));
   vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0);
   if (uHero > 0.5) {
     vec3 v = normalize(uEye.xyz - vP); float e = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.2);

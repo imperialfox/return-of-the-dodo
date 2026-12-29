@@ -1,0 +1,274 @@
+/// How worn an enemy is. One model serves for all of it: dirt, fading, scuffs and holes are painted by rule in the shader (`worn` in web/shaders.js),
+/// from what each surface is made of, and mends come out of one kit and are laid on named places. Change a coat and its wear follows.
+namespace art
+
+/// What a surface of an enemy is made of. Sculpted pieces know it from how rough they are; say so by hand where that is wrong.
+pub const OF_CLOTH: u32 = 1
+pub const OF_LEATHER: u32 = 2
+pub const OF_METAL: u32 = 3
+pub const OF_FUR: u32 = 4
+pub const OF_SKIN: u32 = 5
+/// Cloth with a loose edge that can fray away: `Pen.prone` runs from 0 to 1 at the edge.
+pub const OF_HEM: u32 = 6
+
+/// The mends, ten numbers to a kind, in the order of its places. There is room for seven kinds before the clothes begin at 600; 650 to 699 are free for the other two.
+pub const M_MEND: u32 = 530
+pub const M_MEND_END: u32 = 600
+
+/// `much` is 0 fresh from the stores to 1 falling apart; `seed`, 0 to 1, is this one animal's own.
+@derive(Copy)
+pub struct Wear {
+    pub much: f32, pub seed: f32
+    /// 0 dry to 1 soaked.
+    pub wet: f32
+}
+
+pub const FRESH: Wear = Wear { much: 0.0, seed: 0.0, wet: 0.0 }
+pub const LEVELS: [(str, f32); 4] = [("Clean", 0.0), ("Standard", 0.33), ("Worn", 0.67), ("Scruffy", 1.0)]
+
+/// Whose wear is made so far. The rest stay as they came from the stores.
+pub fn wears(kind: u32) -> bool { kind == sim.CLERK }
+
+/// How worn the `i`th animal is. Out of the raid's own number, so that every dodo in it sees the same, and nothing has to be saved.
+pub fn Scene.wear(c: Scene, s: sim.Sim, i: u64) -> Wear {
+    let kind = s.mobs[i].kind
+    let n = (s.seed & 0xFFFFFF).to_i32()
+    let seed = sim.hash2(i.to_i32(), n, 7101)
+    let wet = if c.soaked >= 0.0 { c.soaked } else if i < c.damp.len() { c.damp[i] } else { 0.0 }
+    if !wears(kind) { return Wear { much: 0.0, seed, wet } }
+    if c.scruff >= 0.0 { return Wear { much: c.scruff, seed, wet } }
+    let q = sim.hash2(i.to_i32(), n, 7102)
+    // Most are ordinary; one in seven is fresh from the stores and one in eight past saving.
+    let at = if q < 0.15 { 0u64 } else if q < 0.57 { 1 } else if q < 0.875 { 2 } else { 3 }
+    Wear { much: LEVELS[at].1, seed, wet }
+}
+
+/// The shader reads wear out of the colour an enemy's parts are never tinted with; a blue below nothing says that it is there, and how far below, how wet it is.
+pub fn Look.aged(k: Look, w: Wear) -> Look { Look { r: w.much, g: w.seed, b: -1.0 - w.wet, ..k } }
+
+/// Seconds in a downpour until it is soaked through, and seconds to dry again.
+priv const SOAKS: f32 = 14.0
+priv const DRIES: f32 = 50.0
+
+/// Rain falls on whoever has no roof over them. Everybody else dries, slowly.
+fn Scene.weather_on(mut c: Scene, s: sim.Sim, dt: f32) {
+    let rain = s.rain()
+    // Whoever is here when the picture begins has been out in it already.
+    let was = sim.maxf(sim.smooth(0.0, 0.3, rain), s.rained())
+    while c.damp.len() > s.mobs.len() { let _ = c.damp.pop() catch { _ => return } }
+    while c.damp.len() < s.mobs.len() { let i = c.damp.len(); c.damp.push(if was > 0.0 && !s.world.roofed(s.mobs[i].x, s.mobs[i].z) { was } else { 0.0 }) }
+    for i in 0..c.damp.len() {
+        if rain > 0.02 && !s.world.roofed(s.mobs[i].x, s.mobs[i].z) { c.damp[i] = sim.minf(c.damp[i] + dt / SOAKS * sim.minf(rain * 1.7, 1.0), 1.0) }
+        else if c.damp[i] > 0.0 { c.damp[i] = sim.maxf(c.damp[i] - dt / DRIES, 0.0) }
+    }
+}
+
+/// Water running off the brim and the hem of somebody soaked.
+fn Scene.drip(mut c: Scene, x: f32, y: f32, z: f32, high: f32, wet: f32, dt: f32) {
+    if c.crowd > CROWD || !c.rng.chance(dt * 7.0 * sim.smooth(0.45, 1.0, wet)) { return }
+    let a = c.rng.range(0.0, sim.TAU)
+    let up = if c.rng.chance(0.5) { high } else { high * 0.33 }
+    c.spawn(Bit { kind: .Drop, x: x + a.sin() * high * 0.16, y: y + up, z: z + a.cos() * high * 0.16, vy: -0.2, life: 0.5, size: 0.018, r: 0.42, g: 0.52, b: 0.58, drag: 0.3, fall: 10.0, ..BIT })
+}
+
+/// One mend: which part it sits on, how worn its owner is before it shows, and how many of those have it.
+priv struct Mend { part: u32, from: f32, share: f32 }
+
+/// The places of each kind, by number. Their shapes are in `Pen.mend`.
+priv const CLERK_MENDS: [Mend; 8] = [
+    // Left shoulder, seen from above; the back; the chest; an elbow; the side of the skirt; the crown of the cap; an odd button; string for a belt.
+    Mend { part: BODY, from: 0.60, share: 0.80 },
+    Mend { part: BODY, from: 0.60, share: 0.75 },
+    Mend { part: BODY, from: 0.90, share: 0.85 },
+    Mend { part: UPPER, from: 0.50, share: 0.85 },
+    Mend { part: SKIRT, from: 0.60, share: 0.75 },
+    Mend { part: CAP, from: 0.60, share: 0.75 },
+    Mend { part: BODY, from: 0.50, share: 0.80 },
+    Mend { part: BODY, from: 0.90, share: 0.70 },
+]
+
+/// Cloth that was to hand.
+priv const RAGS: [u32; 5] = [0x6e4f36, 0x4e586a, 0x5e3630, 0x7c6c4c, 0x38432e]
+
+/// Lay on `part` whatever this one has had mended there. `e` is the side the part is on. In a crowd only the large ones are drawn.
+fn Scene.mends(mut c: Scene, kind: u32, part: u32, m: M, k: Look, b: Spine, w: Wear, e: f32) {
+    if w.much < 0.45 || !wears(kind) || c.plain_foes { return }
+    let n = (w.seed * 65536.0).to_i32()
+    for j in 0..CLERK_MENDS.len() {
+        let q = CLERK_MENDS[j]
+        if q.part != part || w.much < q.from || sim.hash2(n, j.to_i32(), 7103) > q.share { continue }
+        if c.crowd > CROWD && j > 1 && j != 5 { continue }
+        // Either side will do for a patch, but not for a button.
+        let f: f32 = if j >= 6 || sim.hash2(n, j.to_i32(), 7104) < 0.5 { 1.0 } else { -1.0 }
+        if part != BODY && part != CAP && f != e { continue }
+        let cloth = RAGS[(sim.hash2(n, j.to_i32(), 7105) * 4.99).to_u64()]
+        let q = tinted(k, if j == 6 { 0xb9a88a } else if j == 7 { 0x7e6c4a } else { cloth })
+        // Rags soak up more than anything.
+        let dim = 1.0 - 0.45 * w.wet
+        let q = Look { r: q.r * dim, g: q.g * dim, b: q.b * dim, ..q }
+        let at = if part == BODY || part == CAP { m.grow(f, 1.0, 1.0) } else { m }
+        c.draw(M_MEND + kind * 10 + j.to_u32(), at, if part == BODY { q.bent(Spine { side: b.side * f, twist: b.twist * f, ..b }) } else { q }, true)
+    }
+}
+
+/// More of them in sight than this and the small mends are left out.
+priv const CROWD: u32 = 14
+
+/// A piece of the kit, shaped to whatever is at its place now.
+pub fn Pen.mend(mut p: Pen, kind: u32, j: u32) {
+    if !wears(kind) { return }
+    let trunk = rat_trunk(kind)
+    let coat = trunk.over(0.020, 0, 0.9, 0.02)
+    let q = rat(kind)
+    if j == 0 { p.patch(coat, M.at(0.165, 0.33, -0.02).roll(-0.95).pitch(-1.5707964).roll(0.3), 0.046, 0.040) }
+    else if j == 1 { p.patch(coat, M.at(0.055, 0.225, 0.0).yaw(sim.PI).roll(0.16), 0.050, 0.056) }
+    else if j == 2 { p.patch(coat, M.at(0.105, 0.225, 0.0).yaw(0.45).roll(-0.12), 0.034, 0.040) }
+    else if j == 3 {
+        let arm = clay(0, 0.9, 0.02)
+        arm.bone(0.0, 0.0, 0.0, 0.071, 0.0, 0.0 - q.upper, 0.0, 0.060, 0.0)
+        arm.egg(0.0, -0.05, 0.0, 0.075, 0.09, 0.074, 0.03)
+        p.patch(arm, M.at(0.0, -0.095, 0.0).yaw(1.9).roll(0.1), 0.034, 0.042)
+    } else if j == 4 { p.patch(skirt_shape(kind), M.at(0.0, -0.075, 0.0).yaw(1.75).roll(0.2), 0.044, 0.048) }
+    else if j == 5 { p.patch(cap_crown(), M.at(0.070, 0.335, 0.045).pitch(-1.5707964).roll(0.5), 0.048, 0.040) }
+    else if j == 6 {
+        // Bigger than the one it stands in for, and sewn on by somebody in a hurry.
+        let z = front_of(trunk, 0.028, 0.154) + 0.036
+        p.paint(0xffffff, 0.6)
+        p.tint = 1.0
+        let m = p.m
+        p.orb(m, 0.028, 0.154, z, 0.019, 0.019, 0.009, 10)
+        p.tint = 0.0
+        p.paint(0x3a2a20, 0.9)
+        for s in [-1.0f32, 1.0] { p.orb(m, 0.028 + s * 0.006, 0.154, z + 0.008, 0.0032, 0.0032, 0.003, 5) }
+    } else if j == 7 {
+        // String, twice round, and a bow of sorts.
+        p.paint(0xffffff, 0.95)
+        p.tint = 1.0
+        for r in 0..2u32 {
+            let way: Vec<(f32, f32, f32, f32)> = []
+            let y0 = 0.062 + r.to_f32() * 0.014
+            for i in 0..=20u32 {
+                let a = i.to_f32() / 20.0 * sim.TAU
+                let y = y0 + (a + r.to_f32()).sin() * 0.010
+                let d = skin_at(coat, M.at(0.0, y, 0.0).yaw(a))
+                way.push((a.sin() * (d + 0.006), y, a.cos() * (d + 0.006), 0.0065))
+            }
+            p.limb(way, 5)
+        }
+        let z = skin_at(coat, M.at(0.0, 0.066, 0.0)) + 0.012
+        for s in [-1.0f32, 1.0] {
+            p.limb([(0.0, 0.068, z, 0.007), (s * 0.026, 0.084, z + 0.010, 0.006), (s * 0.040, 0.066, z + 0.008, 0.006), (0.0, 0.066, z, 0.006)], 5)
+            p.limb([(0.0, 0.066, z, 0.006), (s * 0.018, 0.034, z + 0.012, 0.0055), (s * 0.024, 0.004, z + 0.012, 0.005)], 5)
+        }
+    }
+    p.tint = 0.0
+}
+
+/// How far out along +z of `k` the skin is. From well outside, so that it is the outermost.
+fn skin_at(on: Clay, k: M) -> f32 {
+    let z: f32 = 0.45
+    for _j in 0..26u32 { let q = k.go(0.0, 0.0, z); z -= sim.clampf(on.off(q.x, q.y, q.z), -0.05, 0.07) * 0.85 }
+    z
+}
+
+/// A square of somebody else's trousers, pressed on to a surface from in front of `k` and sewn round. Half its width and height.
+priv fn Pen.patch(mut p: Pen, on: Clay, k: M, w: f32, h: f32) {
+    let n: u32 = 4
+    let keep = p.m
+    let base = p.base()
+    p.paint(0xffffff, 0.95)
+    p.tint = 1.0
+    for j in 0..=n + 2 { for i in 0..=n + 2 {
+        // The outermost ring goes down to the coat, so that it has a thickness.
+        let rim = i == 0 || j == 0 || i == n + 2 || j == n + 2
+        let u = (sim.clampf(i.to_f32() - 1.0, 0.0, n.to_f32()) / n.to_f32() * 2.0 - 1.0) * (if rim { 1.03 } else { 1.0 })
+        let v = (sim.clampf(j.to_f32() - 1.0, 0.0, n.to_f32()) / n.to_f32() * 2.0 - 1.0) * (if rim { 1.03 } else { 1.0 })
+        // Cut by eye.
+        let q = k.go(u * w * (1.0 + v * 0.08), v * h * (1.0 - u * 0.07), 0.0)
+        let z = skin_at(on, q)
+        let a = q.go(0.0, 0.0, z)
+        let e: f32 = 0.006
+        let (gx, gy, gz) = (on.off(a.x + e, a.y, a.z) - on.off(a.x - e, a.y, a.z), on.off(a.x, a.y + e, a.z) - on.off(a.x, a.y - e, a.z), on.off(a.x, a.y, a.z + e) - on.off(a.x, a.y, a.z - e))
+        let l = sim.maxf((gx * gx + gy * gy + gz * gz).sqrt(), 0.000001)
+        let up: f32 = if rim { -0.004 } else { 0.0065 }
+        p.ao = if rim { 0.6 } else { 1.0 }
+        p.vert(a.x + gx / l * up, a.y + gy / l * up, a.z + gz / l * up, gx / l, gy / l, gz / l)
+    } }
+    p.ao = 1.0
+    let row = n + 3
+    for j in 0..n + 2 { for i in 0..n + 2 { let a = base + j * row + i; p.quad(a, a + 1, a + row + 1, a + row) } }
+    p.tint = 0.0
+    // Big stitches, across the edge.
+    p.paint(0xb8a684, 0.9)
+    for side in 0..4u32 { for i in 0..3u32 {
+        let t = (i.to_f32() - 1.0) * 0.62
+        let (u, v) = if side == 0 { (t, 1.0f32) } else if side == 1 { (t, -1.0f32) } else if side == 2 { (1.0f32, t) } else { (-1.0f32, t) }
+        let q = k.go(u * w, v * h, 0.0)
+        let z = skin_at(on, q)
+        p.m = keep.mul(q.go(0.0, 0.0, z + 0.004).roll((if side < 2 { 0.0 } else { 1.5707964 }) + t * 0.35))
+        p.slab(-0.0032, -0.012, -0.002, 0.0032, 0.012, 0.0068, 0.0)
+    } }
+    p.m = keep
+}
+
+// ── hats ─────────────────────────────────────────────────────────────────────────
+
+/// A hat on its own way through the world, and then on the ground.
+@derive(Copy)
+pub struct Hat { pub kind: u32, pub x: f32, pub y: f32, pub z: f32, pub vx: f32, pub vy: f32, pub vz: f32, pub yaw: f32, pub tilt: f32, pub turn: f32, pub size: f32, pub t: f32, pub down: bool, pub wear: Wear }
+
+/// How many may lie about, and for how long.
+priv const HATS: u64 = 16
+priv const HAT_LIES: f32 = 45.0
+
+/// Off it comes, the way the round went.
+pub fn Scene.unhat(mut c: Scene, s: sim.Sim, i: u64, yaw: f32) {
+    if i >= s.mobs.len() || !in_view(s, s.mobs[i].x, s.mobs[i].z) { return }
+    let q = ape(s.mobs[i].kind)
+    let far = c.rng.range(1.5, 2.7)
+    let h = Hat { kind: s.mobs[i].kind, x: s.mobs[i].x, y: s.world.y(s.mobs[i].x, s.mobs[i].z) + (q.hip + q.neck + HAT_AT) * q.size, z: s.mobs[i].z, vx: yaw.sin() * far, vy: c.rng.range(2.6, 3.6), vz: yaw.cos() * far, yaw: s.mobs[i].yaw, tilt: 0.0, turn: c.rng.range(5.0, 9.0), size: q.size * q.head, t: 0.0, down: false, wear: c.wear(s, i) }
+    if c.hats.len() >= HATS { let _ = c.hats.remove(0) catch { _ => return } }
+    c.hats.push(h)
+}
+
+/// How high the middle of a hat is over the neck it sits on.
+priv const HAT_AT: f32 = 0.30
+
+fn Scene.fly_hats(mut c: Scene, s: sim.Sim, dt: f32) {
+    c.hats.retain(|h| h.t < HAT_LIES)
+    for i in 0..c.hats.len() {
+        let h = c.hats[i]
+        h.t += dt
+        if !h.down {
+            h.vy -= 9.0 * dt
+            let slow = sim.ease(0.9, dt)
+            h.vx -= h.vx * slow
+            h.vz -= h.vz * slow
+            // Walls stop it.
+            if s.world.blocked(h.x + h.vx * dt * 2.0, h.z + h.vz * dt * 2.0, 0.1) && h.y < 2.0 { h.vx *= -0.25; h.vz *= -0.25 }
+            h.x += h.vx * dt
+            h.y += h.vy * dt
+            h.z += h.vz * dt
+            h.tilt += h.turn * dt
+            h.yaw += h.turn * 0.3 * dt
+            let floor = s.world.y(h.x, h.z) + 0.065 * h.size
+            if s.world.outdoors() && floor < 0.0 { floor = 0.0 }
+            if h.y < floor {
+                h.y = floor
+                h.vx *= 0.45
+                h.vz *= 0.45
+                // It settles the right way up or upside down, whichever is nearer.
+                if h.vy > -1.0 { h.down = true } else { h.vy *= -0.32; h.turn *= 0.5 }
+            }
+        } else { let flat = (h.tilt / sim.PI + 0.5).floor() * sim.PI; h.tilt = sim.mix(h.tilt, flat + 0.10, sim.ease(11.0, dt)) }
+        c.hats[i] = h
+        if !c.visible(h.x, h.z, 0.6) || !in_view(s, h.x, h.z) { continue }
+        // Sinks out of sight at the last.
+        let gone = sim.smooth(HAT_LIES - 1.2, HAT_LIES, h.t)
+        let m = M.at(h.x, h.y - gone * 0.2, h.z).yaw(h.yaw).pitch(h.tilt).size(h.size).go(0.0, 0.0 - HAT_AT, 0.0)
+        let k = PLAIN
+        k.fade = 1.0 - gone
+        c.draw(c.foe_model(h.kind) + CAP, m, k.aged(h.wear), true)
+        c.mends(h.kind, CAP, m, k, Spine { tip: 0.0, side: 0.0, twist: 0.0, long: false }, h.wear, 1.0)
+    }
+}

@@ -529,7 +529,7 @@ priv fn Pen.fox_tail(mut p: Pen) {
 
 /// Worked out in the animal's own space, like `Scene.folk`: the feet go where the ground is, and the back does what it likes over them.
 pub fn Scene.hog(mut c: Scene, chief: bool, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32, rear: bool, hurt: f32) {
-    let model = M_FOE + (if chief { sim.CHIEF } else { sim.BOAR }) * 10
+    let model = c.foe_model(if chief { sim.CHIEF } else { sim.BOAR })
     let root = at
     let up = 1.0 - fall
     if fall > 0.0 { root = root.go(0.0, fall * 0.3, 0.0).roll(fall * 1.45).go(0.0, fall * -0.1, 0.0) }
@@ -570,7 +570,7 @@ pub fn Scene.hog(mut c: Scene, chief: bool, k: Look, at: M, mood: sim.Mood, gait
 
 /// Nose to the ground while it is working, flat to the ground when it is about to spring.
 pub fn Scene.tracker(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32, hurt: f32) {
-    let model = M_FOE + sim.TRACKER * 10
+    let model = c.foe_model(sim.TRACKER)
     let root = at.size(1.25)
     let up = 1.0 - fall
     if fall > 0.0 { root = root.go(0.0, fall * 0.14, 0.0).roll(fall * 1.5).go(0.0, fall * -0.14, 0.0) }
