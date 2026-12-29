@@ -11,13 +11,11 @@ pub struct Wheel {
     pub pick: i32
     /// The finger on the button.
     pub finger: i32
-    /// Chosen while still walking: it waits this long for the dodo to stop.
-    next: u32, wait: f32
     /// The last one done in the Nest and how many there have been, which is how the others hear of it.
     pub shown: u32, pub count: u32
 }
 
-pub fn no_wheel() -> Wheel { Wheel { on: false, t: 0.0, x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, pick: -1, finger: NO_FINGER, next: 0, wait: 0.0, shown: 0, count: 0 } }
+pub fn no_wheel() -> Wheel { Wheel { on: false, t: 0.0, x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, pick: -1, finger: NO_FINGER, shown: 0, count: 0 } }
 
 const WAVING: u32 = 1
 /// From the top, clockwise, by number in `sim.EMOTES`.
@@ -83,8 +81,8 @@ fn App.greet_guests(mut a: App) {
         let g = a.scene.guests[i].clone()
         let what = sim.together_do(a.sim.house.poses[0].what, g.pose.what)
         if what == 0 || sim.dist(me.x, me.z, g.me.x, g.me.z) > sim.REACHES || !a.sim.world.reaches(me.x, me.z, g.me.x, g.me.z) { continue }
-        a.sim.house.poses[0] = sim.Pose { what, since: a.sim.ticks, with: g.seat }
-        a.scene.guests[i].pose = sim.Pose { what, since: a.sim.ticks, with: a.scene.seat }
+        a.sim.house.poses[0] = sim.Pose { with: g.seat, ..sim.pose(what, a.sim.ticks) }
+        a.scene.guests[i].pose = sim.Pose { with: a.scene.seat, ..sim.pose(what, a.sim.ticks) }
     }
 }
 
@@ -106,10 +104,13 @@ pub fn spoke_at(dx: f32, dy: f32) -> i32 {
 
 fn App.wheel_tick(mut a: App, want: sim.Intent, play: bool, dt: f32) {
     a.greet_guests()
+    for i in 0..a.scene.guests.len() { a.scene.guests[i].pose = a.scene.guests[i].pose.now(a.sim.ticks) }
+    // In the Nest a roll has to be told, or the others would watch it dance for ever.
+    if a.sim.phase == .Base && a.wheel.shown != 0 && a.sim.house.poses[0].what == 0 { a.wheel.shown = 0; a.wheel.count = a.wheel.count % 9999 + 1 }
     let q = a.wheel
     let still = want.mx * want.mx + want.mz * want.mz < 0.02
     let ready = play && !a.sim.me.dead && a.sim.down <= 0.0 && a.sim.host() < 0
-    if !ready { a.wheel = Wheel { on: false, finger: NO_FINGER, pick: -1, next: 0, ..q }; return }
+    if !ready { a.wheel = Wheel { on: false, finger: NO_FINGER, pick: -1, ..q }; return }
     // A click of the stick at rest is a twirl once it is let go, unless the wheel came up first.
     let stick = a.ui.dev == .Pad && a.pad.whirl
     if stick { a.pad.whirl = false }
@@ -118,7 +119,8 @@ fn App.wheel_tick(mut a: App, want: sim.Intent, play: bool, dt: f32) {
     if a.ui.dev == .Pad { held = stick || q.on && a.pad.btn(10) }
     else if a.ui.dev == .Mouse { held = if q.on { a.pad.key(K_WAVE) } else { a.pad.hit(K_WAVE) } }
     else if q.finger != NO_FINGER { for g in a.ui.fingers { if g.id == q.finger { held = !g.ended; px = g.x; py = g.y } } }
-    if held && !q.on { q.on = true; q.t = 0.0; q.x = px; q.y = py; q.dx = 0.0; q.dy = 0.0; q.pick = -1; q.next = 0 }
+    if held && !q.on { q.on = true; q.t = 0.0; q.x = px; q.y = py; q.dx = 0.0; q.dy = 0.0; q.pick = -1 }
+    let next: u32 = 0
     if q.on {
         q.t += dt
         if a.ui.dev != .Pad { q.dx = px - q.x; q.dy = py - q.y }
@@ -127,27 +129,17 @@ fn App.wheel_tick(mut a: App, want: sim.Intent, play: bool, dt: f32) {
         if q.t > OPENS && (to >= 0 || a.ui.dev != .Pad) { if to != q.pick && to >= 0 { a.ui.clicks.push(1) }; q.pick = to }
         // Pressed and pulled in one go, without waiting for the wheel.
         if !held && q.t <= OPENS && a.ui.dev != .Pad { q.pick = if q.dx * q.dx + q.dy * q.dy > 3600.0 { to } else { -1 } }
-        if a.ui.dev == .Pad && !still { q.on = false; q.finger = NO_FINGER }
+        // Pushed off straight away, the click was for the sprint.
+        if a.ui.dev == .Pad && !still && q.t <= OPENS { q.on = false; q.finger = NO_FINGER }
         else if !held {
             q.on = false
-            if a.ui.dev == .Pad && q.t < OPENS { a.pad.whirl = true } else {
-                q.next = if q.pick >= 0 { SPOKES[q.pick.to_u64()].0 } else { WAVING }
-                q.wait = 0.7
-            }
+            if a.ui.dev == .Pad && q.t < OPENS { a.pad.whirl = true } else { next = if q.pick >= 0 { SPOKES[q.pick.to_u64()].0 } else { WAVING } }
         }
     }
     if !held { q.finger = NO_FINGER }
     a.wheel = q
-    if q.next == 0 { return }
-    a.wheel.wait -= dt
-    let me = a.sim.me
-    if still && me.vx * me.vx + me.vz * me.vz < 0.5 && !want.fire && !want.toss {
-        a.wheel.next = 0
-        // A wave at somebody who holds out a wing takes it.
-        if q.next == WAVING && a.take_up() { return }
-        a.show_off(q.next)
-    }
-    else if a.wheel.wait <= 0.0 { a.wheel.next = 0 }
+    // A wave at somebody who holds out a wing takes it.
+    if next != 0 && !(next == WAVING && a.take_up()) { a.show_off(next) }
 }
 
 /// The wheel itself, in the middle of the picture, where the dodo is.

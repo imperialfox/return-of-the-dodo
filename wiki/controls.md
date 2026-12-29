@@ -69,11 +69,13 @@ Standing still, the dodo will twirl or hop if you ask it to. It does nothing for
 ## Waving and other emotes
 <!-- also: emote emotes wave hello hi greet point thumbs up faint honk flap fly proud puff bow dance wheel gesture dead pretend taunt sign friend bump squawk high-five highfive hug cuddle -->
 
-A quick press waves. Hold it for a wheel with the rest: thumbs up, point, big honk, fly, play dead, proud, bow dance, high five and hug. Standing still only, and the first step ends it.
+A quick press waves. Hold it for a wheel with the rest: thumbs up, point, big honk, fly, play dead, proud, bow dance, high five and hug. The dodo goes on with it while it walks, runs or shoots. Some end by themselves, some never do, and the dodge button stops any of them.
 
 - **Keyboard**: press B, or hold it and move the mouse towards the one you want, then let go.
-- **Controller**: standing still, hold the left stick in and push the right stick. Let go of both without choosing to wave.
+- **Controller**: standing still, hold the left stick in and push the right stick. You can walk off while you choose. Let go of both without choosing to wave.
 - **Touch**: the "Hi" button on the left, there when friends are about. Tap it, or hold it and drag.
+- Pick another within two seconds or so and it goes on top of the first. Bow and then play dead, and the dodo falls over still bowing. Proud and then dance is a serious dance. Three can be stacked, and the same one twice is meant twice as much.
+- Playing dead while walking is possible. It is not dignified.
 - Flying has not worked since the ancestors gave it up. It, the honk and the proud one sometimes go wrong altogether.
 - Playing dead fools nobody who is paid to check. The staff do hear the honk, a long way off. The rest they do not.
 

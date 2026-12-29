@@ -20,13 +20,15 @@ pub struct Fun {
     hush: f32, lately: f32
     /// What each seat was last seen doing, since when, and how much of that has been drawn: 1 the start, 2 the fall.
     seen: Vec<(u32, u64, u32)>
+    /// How many of the noises in the middle of that have been made.
+    told: Vec<u32>
     /// Where each seat stood in the last picture.
     at: Vec<(f32, f32)>
     /// Where each seat last gave off dust while it was pulled along.
     scraped: Vec<(f32, f32)>
 }
 
-pub fn no_fun() -> Fun { Fun { pranks: [], pairs: [], hush: 0.0, lately: 0.0, seen: [], at: [], scraped: [] } }
+pub fn no_fun() -> Fun { Fun { pranks: [], pairs: [], hush: 0.0, lately: 0.0, seen: [], told: [], at: [], scraped: [] } }
 
 /// Where that seat is, or right here if nobody has seen it.
 fn Fun.where_is(f: Fun, seat: u64, x: f32, z: f32) -> (f32, f32) { if seat < f.at.len() { f.at[seat] } else { (x, z) } }
@@ -121,12 +123,12 @@ priv fn Scene.moult(mut c: Scene, look: u32, i: u32, x: f32, y: f32, z: f32, far
 
 /// Whoever is being drawn may have begun something, or be just about to fall over. `calm` is whether it can be seen to.
 fn Scene.prank(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, calm: bool) {
-    while c.fun.seen.len() <= seat { c.fun.seen.push((0, 0, 0)) }
+    while c.fun.seen.len() <= seat { c.fun.seen.push((0, 0, 0)); c.fun.told.push(0) }
     let p = s.house.poses[if s.seats.len() == 0 { 0 } else { seat % 4 }]
     let was = c.fun.seen[seat]
     if p.what == 0 || !calm || s.ticks < p.since { if p.what != was.0 { c.fun.seen[seat] = (p.what, p.since, 9) }; return }
     let t = (s.ticks - p.since).to_f32() * sim.TICK
-    if was.0 != p.what || was.1 != p.since { was = (p.what, p.since, 0) }
+    if was.0 != p.what || was.1 != p.since { was = (p.what, p.since, 0); c.fun.told[seat] = 0 }
     let wrong = p.what > sim.WRONG
     let what = if wrong { p.what - sim.WRONG } else { p.what }
     if was.2 == 0 {
@@ -146,7 +148,7 @@ fn Scene.prank(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, calm
             if c.fun.pranks.len() < 8 { c.fun.pranks.push(Prank { what, seat, x: mx, z: mz, hard: 1.0 }) }
         }
     }
-    let falls = if what == sim.PLAYING_DEAD { 0.26 } else if wrong { SLIPS + 0.24 } else if what == sim.FLAPPING { 1.5 } else { 99.0 }
+    let falls = if what == sim.PLAYING_DEAD { LANDS } else if wrong { SLIPS + 0.24 } else if what == sim.FLAPPING { DROPS } else { 99.0 }
     if (was.2 == 1 || was.2 == 3) && t >= falls {
         was.2 = 2
         c.squash = 1.0
@@ -158,7 +160,23 @@ fn Scene.prank(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, calm
         }
     }
     c.fun.seen[seat] = was
+    // What happens halfway through: a beak in the ground and out again, a leak, and a long way down.
+    let mixed = p.under[0].0 != 0
+    let marks: [(f32, u32); 2] = if what == 2 && !mixed { [(STUCK, TOCK), (FREED, POP)] } else if what == sim.PUFFED && (!mixed || p.under[0].0 == what) { [(LEAKS, LEAK), (99.0, 0)] } else if what == sim.FLAPPING && !mixed { [(HANGS + 0.06, WHISTLE), (99.0, 0)] } else if what == sim.PLAYING_DEAD { if p.under[0].0 == sim.PUFFED { [(LANDS + 0.2, LEAK), (99.0, 0)] } else if mixed { [(REELS - 0.1, WHISTLE), (99.0, 0)] } else { [(99.0, 0), (99.0, 0)] } } else { [(99.0, 0), (99.0, 0)] }
+    let n = c.fun.told[seat]
+    if n > 1 || wrong && t >= SLIPS || t < marks[n.to_u64()].0 { return }
+    c.fun.told[seat] = n + 1
+    if t > marks[n.to_u64()].0 + 0.3 || c.fun.pranks.len() >= 8 { return }
+    let q = marks[n.to_u64()].1
+    c.fun.pranks.push(Prank { what: q, seat, x, z, hard: 1.0 })
+    if q == TOCK || q == POP { let f = c.sways[seat].face.0; c.kick_up(s, x + f.sin() * 0.62, z + f.cos() * 0.62, 0.0, 0.0, 3.0, 0.2); c.squash = 0.5 }
 }
+
+/// A beak going into the ground, and out of it. Air going out of a dodo. And the noise of coming down again.
+pub const TOCK: u32 = 53
+pub const POP: u32 = 54
+pub const LEAK: u32 = 55
+pub const WHISTLE: u32 = 56
 
 /// Pulled along the ground by a friend.
 pub const SCRAPE: u32 = 52
