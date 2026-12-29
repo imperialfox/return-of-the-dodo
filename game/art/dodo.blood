@@ -190,21 +190,6 @@ pub fn Pen.dodo_head(mut p: Pen) {
     p.cast([skull(l), dodo_skin(l), dodo_bill(l), dodo_jaw(l)])
     p.rough = 0.66
     p.plumage(c, M.at(0.0, 0.31, 0.02).pitch(-0.12), 13, 0.080, 0.98, 2.68, .Hood)
-    // The coat runs out at the back of the head. Shorter feathers lie down over that place, crown to nape, as they do on a hen.
-    let crown = M.at(0.0, 0.31, 0.02).pitch(-1.5707964)
-    for j in 0..8u32 {
-        let row = j.to_f32()
-        for i in 0..7u32 {
-            let a = (i.to_f32() - 3.0 + (j % 2).to_f32() * 0.5) * 0.235
-            let no = i * 7 + j * 5
-            let at = c.perch(crown, 0.70 + row * 0.190, a)
-            p.m = k.mul(at).yaw((sim.hash2(i.to_i32(), j.to_i32(), 71) - 0.5) * 0.10).go(0.0, 0.008 - a.abs() * 0.006, 0.0)
-            let q = coat_of(l.dyes(), .Hood, at, no * 37, 0.094)
-            q.lift = 0.02
-            q.cup = 0.05
-            p.quill(q)
-        }
-    }
     // Nostrils, long and slanted, with a dark inside.
     for s in [-1.0f32, 1.0] {
         p.m = k.go(s * (0.094 + l.baby * 0.004), 0.356, l.reach(0.318)).yaw(s * -0.22).pitch(0.30)
