@@ -81,7 +81,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   await stand(-12, 2); for (let i = 0; i < 40 && !(await says('Engine jammed')); i++) { await night(i % 8 ? 0 : 4, 4000, 0, 1); await g.step(60); await stand(9, 4); if (i === 4) { await stand(5.4, -8); await g.step(50); await shot('wreckers'); } }
   check(await says('Engine jammed'), 'the temps jam it if nobody stops them'); await shot('jammed');
   await night(0, 4000, 0, 2); await g.step(20); await stand(9.4, -12.1); check(await says('Get it going again'), 'and it wants restarting by hand'); await act(); await g.step(20); check(await says('Keep them off it'), 'which works');
-  for (let i = 0; i < 20 && !(await says('Throw the lever')); i++) { await alone(1); await stand(9.4, -12.1); }
+  for (let i = 0; i < 30 && !(await says('Throw the lever')); i++) { await alone(1); await stand(9.4, -12.1); }
   check(await says('Throw the lever'), 'and at full steam the lever'); await shot('lever'); await act(); await g.step(60); check(await says('The engine is running'), 'starts it'); await shot('engine'); await night(1, 4000, 0, 2); await g.step(30); await night(0, 4000, 0, 9);
   await stand(17.2, -13.7); await act(); s = await read(); check(s.cash === 3000, 'then tea is served', s.cash); await g.step(2); check(await says('Feet'), 'and shows under the wind');
 

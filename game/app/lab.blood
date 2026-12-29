@@ -82,6 +82,7 @@ pub fn App.leave_lab(mut a: App) {
     let real = a.kept.pop() catch { _ => return }
     a.sim = move real
     a.trial = ""
+    a.tries = no_tries()
     a.end_again()
     a.lab = Lab.new()
     a.lab_time = 1.0
@@ -110,7 +111,7 @@ pub fn App.settle(mut a: App, s: Screen) {
 /// Where the raid clock would be.
 pub fn App.lab_sign(mut a: App) {
     let size: f32 = if a.ui.small { 15.0 } else { 19.0 }
-    let s = if a.spy_sign().len() > 0 { a.spy_sign() } else if a.lab.quest.len() > 0 { a.quest_sign() } else if a.lab_time == 0.0 { "Test room, time stopped" } else if a.lab_time < 1.0 { "Test room, slow motion" } else if a.sim.bent(sim.C_MORTAL) { "Test room, god mode off" } else { "Test room, god mode" }
+    let s = if a.spy_sign().len() > 0 { a.spy_sign() } else if a.lab.quest.len() > 0 { a.quest_sign() } else if a.trying() { a.trial_word() } else if a.lab_time == 0.0 { "Test room, time stopped" } else if a.lab_time < 1.0 { "Test room, slow motion" } else if a.sim.bent(sim.C_MORTAL) { "Test room, god mode off" } else { "Test room, god mode" }
     let w = a.ui.width(HEAD, size, s) + 28.0
     let x = a.ui.w * 0.5 - w * 0.5
     a.ui.fill(rect(x, a.ui.t + 10.0, w, size + 14.0), INK, 0.8, 11.0)

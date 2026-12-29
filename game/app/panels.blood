@@ -707,8 +707,9 @@ priv fn App.pause_panel(mut a: App) {
     let bh = (b.h - 8.0 * (n - 1.0)) / n
     let hw = (b.w - 8.0) * 0.5
     let taught = a.learning() && !a.ropes.again
-    if a.ui.button(600, rect(b.x, b.y, if taught { hw } else { b.w }, bh), "Carry on", GOLD, true) { a.open(.Play); return }
+    if a.ui.button(600, rect(b.x, b.y, if taught || a.trying() { hw } else { b.w }, bh), "Carry on", GOLD, true) { a.open(.Play); return }
     if taught { if a.ui.button(3883, rect(b.x + hw + 8.0, b.y, hw, bh), "Skip the lesson", INK2, true) { a.stop_learning(); a.open(.Play); return } }
+    if a.trying() { if a.ui.button(3415, rect(b.x + hw + 8.0, b.y, hw, bh), "Try again", GOLD, true) { a.try_again(); return } }
     let tw = (b.w - 16.0) / 3.0
     if a.ui.button(601, rect(b.x, b.y + (bh + 8.0), if apart { hw } else { tw }, bh), "Settings", INK2, true) { a.from = .Pause; a.open(.Settings); return }
     // The test room proves nothing.
@@ -721,6 +722,10 @@ priv fn App.pause_panel(mut a: App) {
     if a.ui.button(PHOTO_DOOR, rect(b.x, b.y + (bh + 8.0) * 3.0, fw, bh), "Photograph", INK2, a.may_pose()) { a.open_photo(); return }
     if a.ui.button(603, rect(b.x + fw + 8.0, b.y + (bh + 8.0) * 3.0, fw, bh), "Full screen", INK2, true) { a.asks |= 16 }
     if a.wrong.can { if a.ui.button(609, rect(b.x + (tw + 8.0) * 2.0, b.y + (bh + 8.0) * 3.0, tw, bh), "That felt wrong", INK2, true) { a.open_wrong(); return } }
+    if a.testing() && a.trying() {
+        if a.ui.button(607, rect(b.x, b.y + (bh + 8.0) * 4.0, b.w, bh), "Stop trying", INK2, true) { a.leave_lab() }
+        return
+    }
     if a.testing() {
         if a.ui.button(3415, rect(b.x, b.y + (bh + 8.0) * 4.0, hw, bh), "Start again", INK2, true) { a.lab_again(); return }
         if a.ui.button(607, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 4.0, hw, bh), "Leave the test room", INK2, true) { a.leave_lab() }
