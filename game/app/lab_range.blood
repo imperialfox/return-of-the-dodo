@@ -1,0 +1,323 @@
+/// The test room's shooting range: what each gun really does, against what it says on paper, and every hit written down.
+/// All of it is read off what the rules report, so the rules know nothing about it.
+namespace app
+
+/// Not from either gun: a beak, a bat, a bottle, a barrel.
+priv const OTHER: u64 = 2
+/// Hits remembered, and hits shown with the live readings.
+priv const LOG_MOST: u64 = 400
+
+/// One gun's record. `busy` is the time spent shooting, with the pauses for thought taken out and the reloading left in.
+@derive(Copy)
+pub struct Score { gun: u32, fit: u32, pub shots: u32, pub hits: u32, pub good: u32, pub dealt: f32, pub busy: f32, last: f32, pub best: f32, pub downs: u32 }
+
+priv fn no_score() -> Score { Score { gun: 0, fit: 0, shots: 0, hits: 0, good: 0, dealt: 0.0, busy: 0.0, last: -99.0, best: -1.0, downs: 0 } }
+
+/// One line of the log. Pellets that arrive together are one hit.
+@derive(Copy)
+pub struct Struck { pub t: f32, pub gun: u32, pub kind: u32, pub far: f32, pub harm: f32, pub n: u32, pub good: bool, pub down: bool, i: u64 }
+
+/// Somebody being shot at: when it began, and what they have taken since.
+@derive(Copy)
+struct Wound { i: u64, from: f32, last: f32, took: f32, hits: u32 }
+
+pub struct Gauge {
+    /// Whether the readings are on the screen.
+    pub on: bool
+    pub hands: Vec<Score>
+    /// The bout going on now, whichever gun it is.
+    pub now: Score
+    pub log: Vec<Struck>
+    wounds: Vec<Wound>
+    /// The last to go down: seconds from the first hit, and how many hits. Below 0 for none yet.
+    pub down: f32
+    pub down_hits: u32
+    pub back: u64
+    shot_t: f32
+}
+
+pub fn Gauge.new(on: bool) -> Gauge { Gauge { on, hands: [no_score(), no_score()], now: no_score(), log: [], wounds: [], down: -1.0, down_hits: 0, back: 0, shot_t: -99.0 } }
+
+/// Damage a second, over the time spent shooting.
+pub fn Score.rate(c: Score) -> f32 { if c.busy > 0.0 { c.dealt / c.busy } else { 0.0 } }
+
+/// A shot at `t`: the wait before it counts, unless it was so long that nobody was shooting.
+priv fn Score.shot(mut c: Score, t: f32, g: sim.GunDef) {
+    let d = t - c.last
+    c.busy += if d < 0.0 || d > g.reload * 1.2 + 1.0 { g.gap } else { d }
+    c.last = t
+    c.shots += 1
+}
+
+priv fn Score.hit(mut c: Score, harm: f32, good: bool, first: bool) { c.dealt += harm; if first { c.hits += 1; if good { c.good += 1 } } }
+
+/// Read what happened off this tick's events, before anything else is done with them.
+pub fn App.gauge_hear(mut a: App) {
+    if !a.testing() || a.sim.events.len() == 0 { return }
+    a.quest_hear()
+    let t = a.sim.t
+    let hand = a.sim.me.slot.to_u64() % 2
+    let it = a.sim.pro.worn[hand]
+    let other = !sim.is_gun(it.id)
+    for e in a.sim.events { if e.kind == .Blast || e.kind == .Whack || e.kind == .PeckHit { other = true } }
+    if sim.is_gun(it.id) && (a.lab.gauge.hands[hand].gun != it.id || a.lab.gauge.hands[hand].fit != it.fit) {
+        a.lab.gauge.hands[hand] = no_score()
+        a.lab.gauge.hands[hand].gun = it.id
+        a.lab.gauge.hands[hand].fit = it.fit
+    }
+    let g = if sim.is_gun(it.id) { sim.fitted(it) } else { sim.gun_of(sim.G_PISTOL) }
+    for k in 0..a.sim.events.len() {
+        let e = a.sim.events[k]
+        if e.who != a.sim.home { continue }
+        if e.kind == .Shot && e.a < 10.0 {
+            a.lab.gauge.hands[hand].shot(t, g)
+            let d = t - a.lab.gauge.now.last
+            if a.lab.gauge.now.gun != it.id || d < 0.0 || d > g.reload * 1.2 + 1.0 { a.lab.gauge.now = no_score(); a.lab.gauge.now.gun = it.id }
+            a.lab.gauge.now.shot(t, g)
+            a.lab.gauge.shot_t = t
+            continue
+        }
+        let hit = e.kind == .HitMob || e.kind == .Crit
+        if !hit && e.kind != .Kill { continue }
+        let i = a.struck_at(e.x, e.z)
+        if i < 0 { continue }
+        let i = i.to_u64()
+        // Fire goes on hurting long after anything was thrown.
+        let from = if other || t - a.lab.gauge.shot_t > 2.0 || t < a.lab.gauge.shot_t { OTHER } else { hand }
+        if hit { a.write_hit(i, t, e.a, e.kind == .Crit, from, it.id) }
+        let whole = a.sim.whole(i)
+        for w in 0..a.lab.gauge.wounds.len() {
+            let q = a.lab.gauge.wounds[w]
+            if q.i != i { continue }
+            // A target never falls, so it says when it would have.
+            if e.kind == .Kill || sim.is_target(a.sim.mobs[i].post) && q.took >= whole { a.went_down(w, t, from) }
+            break
+        }
+    }
+}
+
+priv fn App.struck_at(a: App, x: f32, z: f32) -> i64 {
+    let best: f32 = 0.6
+    let who = -1i64
+    for i in 0..a.sim.mobs.len() { let d = sim.dist(a.sim.mobs[i].x, a.sim.mobs[i].z, x, z); if d < best { best = d; who = i.to_i64() } }
+    who
+}
+
+priv fn App.write_hit(mut a: App, i: u64, t: f32, harm: f32, good: bool, from: u64, gun: u32) {
+    let n = a.lab.gauge.log.len()
+    let same = n > 0 && a.lab.gauge.log[n - 1].i == i && a.lab.gauge.log[n - 1].t == t
+    if same {
+        a.lab.gauge.log[n - 1].harm += harm
+        a.lab.gauge.log[n - 1].n += 1
+        a.lab.gauge.log[n - 1].good = a.lab.gauge.log[n - 1].good || good
+    } else {
+        let far = sim.dist(a.sim.me.x, a.sim.me.z, a.sim.mobs[i].x, a.sim.mobs[i].z)
+        a.lab.gauge.log.push(Struck { t, gun: if from == OTHER { 0 } else { gun }, kind: a.sim.mobs[i].kind, far, harm, n: 1, good, down: false, i })
+        while a.lab.gauge.log.len() > LOG_MOST { let _ = a.lab.gauge.log.try_remove(0) }
+        a.lab.gauge.back = 0
+    }
+    if from != OTHER { a.lab.gauge.hands[from].hit(harm, good, !same); a.lab.gauge.now.hit(harm, good, !same) }
+    for w in 0..a.lab.gauge.wounds.len() {
+        let q = a.lab.gauge.wounds[w]
+        if q.i != i { continue }
+        if t < q.last || t - q.last > 6.0 { a.lab.gauge.wounds[w] = Wound { i, from: t, last: t, took: harm, hits: 1 }; return }
+        a.lab.gauge.wounds[w] = Wound { i, from: q.from, last: t, took: q.took + harm, hits: q.hits + (if same { 0 } else { 1 }) }
+        return
+    }
+    a.lab.gauge.wounds.push(Wound { i, from: t, last: t, took: harm, hits: 1 })
+}
+
+priv fn App.went_down(mut a: App, w: u64, t: f32, from: u64) {
+    let q = a.lab.gauge.wounds[w]
+    let _ = a.lab.gauge.wounds.try_remove(w)
+    a.lab.gauge.down = t - q.from
+    a.lab.gauge.down_hits = q.hits
+    let n = a.lab.gauge.log.len()
+    if n > 0 { a.lab.gauge.log[n - 1].down = true }
+    if from == OTHER { return }
+    let c = a.lab.gauge.hands[from]
+    a.lab.gauge.hands[from].downs += 1
+    if c.best < 0.0 || t - q.from < c.best { a.lab.gauge.hands[from].best = t - q.from }
+}
+
+/// Targets at five to twenty metres, and the dodo where it should stand.
+pub fn App.open_range(mut a: App, moving: bool) {
+    a.lab_change()
+    if a.sim.world.map != sim.LAB {
+        let (worn, pack) = (a.sim.pro.worn.clone(), a.sim.pro.pack.clone())
+        a.leave_lab_for_room()
+        a.sim.pro.worn = move worn
+        a.sim.pro.pack = move pack
+    }
+    if a.lab.laying { a.stop_laying() }
+    let _ = a.sim.set_range(moving)
+    a.lab.gauge = Gauge.new(true)
+    a.settle(.Play)
+    a.pad.face = -sim.PI * 0.5
+    a.report(if moving { "Moving targets at 5, 10, 15 and 20 metres" } else { "Targets at 5, 10, 15 and 20 metres" })
+}
+
+/// The live readings, and how far off each target is.
+pub fn App.gauge_up(mut a: App) {
+    if !a.lab.gauge.on || !a.testing() { return }
+    for i in 0..a.sim.mobs.len() {
+        if !sim.is_target(a.sim.mobs[i].post) || !a.sim.shows(a.sim.mobs[i].x, a.sim.mobs[i].z) { continue }
+        let (mx, mz) = (a.sim.mobs[i].x, a.sim.mobs[i].z)
+        let (x, y, w) = a.place(mx, a.sim.world.y(mx, mz), mz)
+        if w > 0.0 { a.ui.label(HEAD, 14.0, x, y + 16.0, "${(sim.dist(a.sim.me.x, a.sim.me.z, mx, mz) + 0.5).to_u32()} m", CREAM, 0.9, .Mid) }
+    }
+    let small = a.ui.small || a.ui.dev == .Touch
+    let c = a.lab.gauge.now
+    let have = a.lab.gauge.log.len()
+    let most: u64 = if small { 2 } else { 6 }
+    let lines = if have < most { have } else { most }
+    let row: f32 = if small { 15.0 } else { 19.0 }
+    let head: f32 = if small { 48.0 } else { 74.0 }
+    // On the side the targets are not, where there are no buttons in the way.
+    let wide: f32 = if small { 172.0 } else { 236.0 }
+    let q = rect(if a.ui.dev == .Touch { a.ui.l + 14.0 } else { a.ui.w - wide - 14.0 }, a.ui.t + (if a.ui.dev == .Touch { 64.0 } else { 14.0 }), wide, head + row * lines.to_f32() + 6.0)
+    a.ui.pane(q, CARD)
+    let x = q.x + 10.0
+    let big: f32 = if small { 20.0 } else { 28.0 }
+    let n = "${(c.rate() + 0.5).to_u32()}"
+    a.ui.text(HEAD, big, x, q.y + big * 0.72, n, GOLD, 1.0, .Left)
+    a.ui.text(BODY, big * 0.6, x + a.ui.width(HEAD, big, n) + 6.0, q.y + big * 0.78, "damage a second", CREAM, 1.0, .Left)
+    let size: f32 = if small { 12.0 } else { 15.0 }
+    let hits = "${c.hits} of ${c.shots} hit"
+    let fell = if a.lab.gauge.down < 0.0 { "" } else if a.lab.gauge.down < 0.05 { "down at once" } else { "down in ${tenth(a.lab.gauge.down)} s" }
+    if small { a.ui.text(BODY, size, x, q.y + 35.0, if fell.len() > 0 { "$hits, $fell" } else { hits }, CREAM, 1.0, .Left) }
+    else { a.ui.text(BODY, size, x, q.y + 42.0, hits, CREAM, 1.0, .Left); a.ui.text(BODY, size, x, q.y + 61.0, if fell.len() > 0 { "Last one $fell, ${a.lab.gauge.down_hits} hits" } else { "Nobody down yet" }, CREAM, 1.0, .Left) }
+    for i in 0..lines {
+        let h = a.lab.gauge.log[have - 1 - i]
+        a.log_line(h, x, q.y + head + row * (i.to_f32() + 0.5), q.w - 20.0, size, false)
+    }
+}
+
+priv fn App.log_line(mut a: App, h: Struck, x: f32, y: f32, w: f32, size: f32, long: bool) {
+    let tint = if h.down { RED } else if h.good { GOLD } else { CREAM }
+    let harm = if h.n > 1 { "${(h.harm + 0.5).to_u32()} (${h.n})" } else { "${(h.harm + 0.5).to_u32()}" }
+    let far = "${(h.far + 0.5).to_u32()} m"
+    if !long { a.ui.text(HEAD, size, x, y, harm, tint, 1.0, .Left); a.ui.text(BODY, size, x + w * 0.36, y, far, CREAM, 0.9, .Left); a.ui.text(BODY, size, x + w, y, if h.down { "down" } else if h.good { "good hit" } else { "" }, tint, 1.0, .Right); return }
+    a.ui.text(BODY, size, x, y, "${tenth(h.t)}", CREAM, 0.75, .Left)
+    a.ui.text(HEAD, size, x + w * 0.15, y, harm, tint, 1.0, .Left)
+    a.ui.text(BODY, size, x + w * 0.33, y, far, CREAM, 0.9, .Left)
+    let gun = if h.gun == 0 { "not a gun" } else { a.sim.defs[h.gun.to_u64()].name.clone() }
+    a.ui.text(BODY, size, x + w * 0.45, y, gun, CREAM, 0.9, .Left)
+    a.ui.text(BODY, size, x + w, y, if h.down { "${foe_name(h.kind)} down" } else { foe_name(h.kind).clone() }, tint, 1.0, .Right)
+}
+
+priv const MAKES: [u32; 6] = [sim.G_PISTOL, sim.G_SMG, sim.G_SHOT, sim.G_CARB, sim.G_BOLT, sim.G_REVOLVER]
+
+/// Another gun in this hand.
+priv fn App.swap_gun(mut a: App, hand: u64, by: u64) {
+    a.lab_note()
+    let at: u64 = 0
+    for i in 0..MAKES.len() { if MAKES[i] == a.sim.pro.worn[hand].id { at = i } }
+    let was = a.sim.me.slot
+    a.sim.me.slot = hand.to_u32()
+    let _ = a.sim.use_now(MAKES[(at + by) % MAKES.len()])
+    a.sim.me.slot = was
+    a.sim.steady_hands()
+}
+
+/// What is measured, for each hand, and which is better: 1 for more, -1 for less, 0 for neither.
+struct Match { what: str, a: str, b: str, best: i32, seen: bool }
+
+priv fn measured(v: f32, unit: str, fine: bool) -> str { if v < 0.0 { "-" } else if fine { "${tenth(v)}$unit" } else { "${(v + 0.5).to_u32()}$unit" } }
+
+priv fn pair(what: str, x: f32, y: f32, unit: str, fine: bool, more: bool, seen: bool) -> Match {
+    let best: i32 = if x < 0.0 || y < 0.0 || (x - y).abs() < (if fine { 0.05 } else { 0.5 }) { 0 } else if (x > y) == more { 1 } else { 2 }
+    Match { what: what.clone(), a: measured(x, unit, fine), b: measured(y, unit, fine), best, seen }
+}
+
+/// Both guns, line by line. What was measured comes last.
+fn App.matches(a: App) -> Vec<Match> {
+    let out: Vec<Match> = []
+    let (p, q) = (a.sim.pro.worn[0], a.sim.pro.worn[1])
+    if !sim.is_gun(p.id) || !sim.is_gun(q.id) { return out }
+    let (g, h) = (sim.fitted(p), sim.fitted(q))
+    out.push(pair("Damage a shot", g.dmg * g.pellets.to_f32(), h.dmg * h.pellets.to_f32(), "", false, true, false))
+    out.push(pair("Shots a second", 1.0 / g.gap, 1.0 / h.gap, "", true, true, false))
+    out.push(pair("Rounds in it", g.mag.to_f32(), h.mag.to_f32(), "", false, true, false))
+    out.push(pair("Reload", g.reload, h.reload, " s", true, false, false))
+    out.push(pair("Reach", g.range, h.range, " m", false, true, false))
+    out.push(pair("Damage a second", force(g), force(h), "", false, true, false))
+    let kind = if a.lab.who.kind == ANYBODY { 0u32 } else { a.lab.who.kind }
+    let ((m, s), (n, t)) = (a.sim.paper_down(p, kind), a.sim.paper_down(q, kind))
+    out.push(pair("Shots for one ${foe_name(kind)}", m.to_f32(), n.to_f32(), "", false, false, false))
+    out.push(pair("Time for one", s, t, " s", true, false, false))
+    let (c, d) = (a.lab.gauge.hands[0], a.lab.gauge.hands[1])
+    let (c, d) = (if c.gun == p.id { c } else { no_score() }, if d.gun == q.id { d } else { no_score() })
+    out.push(pair("You: damage a second", if c.shots > 0 { c.rate() } else { -1.0 }, if d.shots > 0 { d.rate() } else { -1.0 }, "", false, true, true))
+    out.push(pair("You: shots that hit", if c.shots > 0 { sim.minf(c.hits.to_f32() / c.shots.to_f32(), 1.0) * 100.0 } else { -1.0 }, if d.shots > 0 { sim.minf(d.hits.to_f32() / d.shots.to_f32(), 1.0) * 100.0 } else { -1.0 }, "%", false, true, true))
+    out.push(pair("You: quickest down", c.best, d.best, " s", true, false, true))
+    move out
+}
+
+fn App.lab_range(mut a: App, b: Box) {
+    if a.ui.focus == 0 { a.ui.focus = 3710 }
+    let small = a.ui.small
+    let gap: f32 = if small { 6.0 } else { 8.0 }
+    let bar: f32 = if small { 40.0 } else { 48.0 }
+    let w = (b.w + gap) / 4.0 - gap
+    if a.ui.button(3710, rect(b.x, b.y, w, bar), "Standing targets", GOLD, true) { a.open_range(false); return }
+    if a.ui.button(3711, rect(b.x + w + gap, b.y, w, bar), "Moving targets", GOLD, true) { a.open_range(true); return }
+    let on = a.lab.gauge.on
+    if a.ui.button(3713, rect(b.x + (w + gap) * 2.0, b.y, w, bar), if on { "Readings: on" } else { "Readings: off" }, if on { GOLD } else { INK2 }, true) { a.lab.gauge.on = !on }
+    if a.ui.button(3714, rect(b.x + (w + gap) * 3.0, b.y, w, bar), "Clear readings", INK2, a.lab.gauge.log.len() > 0 || a.lab.gauge.now.shots > 0) { a.lab.gauge = Gauge.new(on) }
+
+    // The two guns in hand, side by side.
+    let top = b.y + bar + gap
+    let tall = b.h - bar - gap
+    let left = rect(b.x, top, b.w * 0.56, tall)
+    a.ui.pane(left, CARD)
+    let col = left.w * 0.31
+    let lead = left.w - col * 2.0
+    let head: f32 = if small { 58.0 } else { 104.0 }
+    let bw: f32 = if small { 38.0 } else { 40.0 }
+    let size: f32 = if small { 12.5 } else { 16.0 }
+    for i in 0..2u64 {
+        let x = left.x + lead + col * i.to_f32()
+        let it = a.sim.pro.worn[i]
+        let name = if sim.is_gun(it.id) { a.sim.defs[it.id.to_u64()].name.clone() } else { "No gun" }
+        let id = 3720 + i.to_u32() * 2
+        let y = left.y + (if small { 4.0 } else { 24.0 })
+        if a.ui.button(id, rect(x + 2.0, y, bw, bw), "<", INK2, true) { a.swap_gun(i, MAKES.len() - 1) }
+        if a.ui.button(id + 1, rect(x + col - bw - 6.0, y, bw, bw), ">", INK2, true) { a.swap_gun(i, 1) }
+        let s = sim.minf(col - bw * 2.0 - 12.0, if small { 36.0 } else { 74.0 })
+        if it.id != 0 { a.ui.item(rect(x + col * 0.5 - s * 0.5 - 2.0, left.y + 4.0, s, s), it.id, 1.0) }
+        a.ui.text(HEAD, size, x + col * 0.5 - 2.0, left.y + head - 10.0, name, GOLD, 1.0, .Mid)
+    }
+    a.ui.text(HEAD, size, left.x + 10.0, left.y + head * 0.5, "Your two guns", CREAM, 1.0, .Left)
+    let all = a.matches()
+    if all.len() == 0 { a.ui.text(BODY, size, left.x + 10.0, left.y + head + 20.0, "Put a gun in each hand to compare them", CREAM, 1.0, .Left) }
+    let row = sim.minf((left.h - head - 6.0) / 11.0, 38.0)
+    for i in 0..all.len() {
+        let y = left.y + head + row * (i.to_f32() + 0.5)
+        if all[i].seen { a.ui.fill(rect(left.x + 4.0, y - row * 0.5 + 0.5, left.w - 8.0, row - 1.0), GOLD, 0.10, 4.0) }
+        a.ui.text(BODY, size, left.x + 10.0, y, all[i].what, CREAM, 1.0, .Left)
+        a.ui.text(HEAD, size, left.x + lead + col * 0.5, y, all[i].a, if all[i].best == 1 { GOLD } else { CREAM }, 1.0, .Mid)
+        a.ui.text(HEAD, size, left.x + lead + col * 1.5, y, all[i].b, if all[i].best == 2 { GOLD } else { CREAM }, 1.0, .Mid)
+    }
+
+    // Every hit, the newest first.
+    let q = rect(left.x + left.w + gap, top, b.w - left.w - gap, tall)
+    a.ui.pane(q, CARD)
+    let have = a.lab.gauge.log.len()
+    a.ui.text(HEAD, size, q.x + 10.0, q.y + (if small { 23.0 } else { 26.0 }), if have == 1 { "1 hit" } else { "$have hits" }, CREAM, 1.0, .Left)
+    let step: f32 = if small { 19.0 } else { 25.0 }
+    let room = ((q.h - 54.0) / step).to_u64()
+    if a.lab.gauge.back >= have { a.lab.gauge.back = 0 }
+    let back = a.lab.gauge.back
+    if have > room {
+        let k: f32 = if small { 64.0 } else { 76.0 }
+        if a.ui.button(3730, rect(q.x + q.w - k * 2.0 - 10.0, q.y + 4.0, k, bw), "Newer", INK2, back > 0) { a.lab.gauge.back = if back > room { back - room } else { 0 } }
+        if a.ui.button(3731, rect(q.x + q.w - k - 5.0, q.y + 4.0, k, bw), "Older", INK2, back + room < have) { a.lab.gauge.back = back + room }
+    }
+    if have == 0 { a.ui.text(BODY, size, q.x + q.w * 0.5, q.y + q.h * 0.5, "Every hit is written down here", CREAM, 0.9, .Mid) }
+    for i in 0..room {
+        if back + i >= have { break }
+        let h = a.lab.gauge.log[have - 1 - back - i]
+        a.log_line(h, q.x + 10.0, q.y + 50.0 + step * (i.to_f32() + 0.5), q.w - 20.0, size * 0.95, true)
+    }
+}
