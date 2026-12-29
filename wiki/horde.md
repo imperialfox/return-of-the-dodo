@@ -54,16 +54,16 @@ In the mill about one hit in twelve is lucky, and does three times the damage. I
 Land shot after shot without a miss and each does a little more: 10% extra to start with, then 20%, then 30% at most, shown beside the crosshair, or beside the dodo without a mouse. Shift 1 asks for 5 hits a step, and later shifts ask for more. A miss, or 2 seconds without a hit, and it is gone. A shotgun blast counts as one shot, and only misses if every pellet does.
 
 ## Double entry
-<!-- also: kill bar streak meter power-up powerup double shot two bullets special -->
+<!-- also: bar streak meter power-up powerup double shot two bullets special -->
 
-Kills fill the bar under the shift number. Once it is full, spend it when you like: for 4 seconds every shot fires two and uses one round. The button is the one that mends you on the island: Q, D-pad left, or the x2 button on a touch screen. The bar takes 12 kills in the first shift and 2 more each shift after, so it comes round about once a shift. Kills close together, from the third on, also make you run up to 6% faster for a moment.
+Everyone you put down fills the bar under the shift number a little. Once it is full, spend it when you like: for 4 seconds every shot fires two and uses one round. The button is the one that mends you on the island: Q, D-pad left, or the x2 button on a touch screen. The bar takes 12 of them in the first shift and 2 more each shift after, so it comes round about once a shift. Put several down close together and, from the third on, you also run up to 6% faster for a moment.
 
 ## Temps
 <!-- also: temp temps rat paper hat ledger zombie zombies crawler crawlers crawl crawling -->
 
 Most of the night shift are temps: rats in paper hats, with a ledger to hit you with. They have no gun and only walk at first. By shift 8 they run, and from shift 15 they run a little faster each time. The arm goes up before the blow, and a step back or a dodge avoids it. Keep moving in a wide circle and never let them get behind you.
 
-Now and then one that you shoot down keeps coming on its front. It is very slow and gives up after 25 seconds, but it can still catch your ankles for a little over half a blow, so look before you back away. It is paid for once, when it is finished. That is rare, and from shift 15 a little less rare each time. A shot that would have killed it twice over leaves nobody to crawl.
+Now and then one that you shoot down keeps coming on its front. It is very slow and gives up after 25 seconds, but it can still catch your ankles for a little over half a blow, so look before you back away. It is paid for once, when it is finished. That is rare, and from shift 15 a little less rare each time. A really heavy hit leaves nobody to crawl.
 
 ## Rupees and gates
 <!-- also: money cash points earn door doors open gate price -->
