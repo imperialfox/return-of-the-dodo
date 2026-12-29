@@ -12,7 +12,7 @@ const argv = process.argv.slice(2), has = (n) => argv.includes(`--${n}`), opt = 
 const ALL = ['mouse', 'touch', 'pad'], S = {};
 /** A suite: seconds for one run on GitHub's machines, four at a time (a thread's own machine takes about a third), the ways it can be run, and what it needs. `looks`: it measures its pictures, so all are drawn; `alone`: it keeps real time, so a busy machine makes it fail falsely. */
 const suite = (names, s, ways = ALL, more = {}) => { for (const n of names.split(' ')) S[n] = { s, ways, ...more }; };
-suite('about again chores compare find jobs keep loan marks roam sight graphics ferry log', 15); suite('deck', 30, ['']); suite('hatch', 20); suite('line', 35); suite('home', 40); suite('zoom', 32);
+suite('about again chores compare find jobs keep loan marks roam sight vitals graphics ferry log', 15); suite('deck', 30, ['']); suite('hatch', 20); suite('line', 35); suite('home', 40); suite('zoom', 32);
 suite('doors food glass fidget parts tracker', 60); suite('bar blood cartographer chief highlands proofs throw wiki', 82);
 suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
 suite('ropes', 60); suite('wear', 25); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch'], { looks: true }); suite('coast', 42, ['boat', 'cyclone', 'boss']);
@@ -26,7 +26,7 @@ const SHARED = 'together lobby nest smooth duel party wire hall';
 const RULES = [
   [/^game\/(sim|app|art)\/(cartographer|chief|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|ship|tracker|weather|about|again|bar|compare|hatch|keep|lab|line|marks|shelf|ferry|sight|tape|wiki|fidget|wear|graphics|log)(_tests)?\.blood$/, 'own'],
   [/^game\/app\/(kit|input|bind)\.blood$|^web\/input\.js$/, 'screen', 'raid keys bar pointer stick feel design monkey zoom roam throw'],
-  [/^game\/app\/panels\.blood$/, 'screen', 'raid compare keep roam find design saves'], [/^game\/app\/hud\.blood$/, 'screen', 'raid bar compare marks design'],
+  [/^game\/app\/panels\.blood$/, 'screen', 'raid compare keep roam find design saves'], [/^game\/app\/hud\.blood$/, 'screen', 'raid bar compare marks design'], [/^game\/app\/vitals\.blood$/, 'screen', 'vitals compare'],
   [/^game\/(app|art)\/charts\.blood$/, 'screen', 'marks hatch highlands design'], [/^game\/app\/stalls\.blood$/, 'screen', 'again hatch jobs chores design'], [/^game\/app\/(state|root)\.blood$/, 'rule', 'raid saves tape shelf lab faults monkey pace ears'],
   [/^game\/app\/lab_(goods|foes|lay|range|rooms|tests)\.blood$/, 'screen', 'lab'], [/^game\/sim\/(range|rooms)(_tests)?\.blood$/, 'rule', 'lab line'],
   [/^game\/app\/(commands|spy|silly)(_tests)?\.blood$/, 'screen', 'line'], [/^game\/sim\/(cheats|sides)(_tests)?\.blood$|^game\/art\/silly\.blood$/, 'rule', 'line lab'],
@@ -49,7 +49,7 @@ const RULES = [
   [/^web\/(audio|tunes)\.js$/, 'rule', 'guns music shots ears'], [/^web\/(store|sw|bridge|crew|main)\.js$|^web\/index\.html$/, 'rule', 'raid saves faults tape pace keys guns find deck'],
   [/^game\/app\/news\.blood$/, 'rule', 'log'],
   [/^game\/app\/deck\.blood$/, 'rule', 'deck graphics'],
-  [/^game\/app\/qr\.blood$|^web\/ferry\.js$/, 'screen', 'ferry'], [/^web\/gauge\.js$/, 'rule', 'gauge'], [/^web\/(tape|shelf)\.js$/, 'screen', 'tape shelf'], [/^web\/font\.js$|^web\/fonts\//, 'rule', 'design wiki marks'],
+  [/^game\/app\/qr\.blood$|^web\/ferry\.js$/, 'screen', 'ferry'], [/^web\/gauge\.js$/, 'rule', 'gauge'], [/^web\/(tape|shelf)\.js$/, 'screen', 'tape shelf'], [/^web\/font\.js$|^web\/fonts\//, 'rule', 'design wiki marks vitals'],
   [/^tests\/driver\.cjs$/, 'rule', 'raid saves design'], [/^tests\/data\//, 'rule', 'saves parts'], [/^scripts\/(build\.sh|serve\.mjs|test\.mjs)$|^\.github\//, 'rule', 'raid'],
 ];
 /** Nothing on the page comes from these, or the rule tests cover them. */

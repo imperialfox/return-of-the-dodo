@@ -1150,7 +1150,8 @@ void main() {
       if (vF.z > 0.5) { float w = fract(c.b - atan(d.x, -d.y) / 6.2831853); t += vec3(0.20, 0.62, 0.56) * (pow(1.0 - w, 6.0) * 0.42 + smoothstep(0.004, 0.0, w) * 0.35) * smoothstep(0.0, 0.25, r); }
       t *= 0.95 + 0.05 * sin(vL.y * 2.1);
     }
-    c = vec4(t, c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y))); }
+    c = vec4(t, c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y)));
+  } else { vec4 t = texture(uFont, vT, -0.7); c = vec4(t.rgb / max(t.a, 0.001) * c.rgb, t.a * c.a); }   // a drawing with colours of its own, times the one asked for
   if (c.a < 0.003) discard;
   o = vec4(c.rgb * c.a, c.a);
 }`,

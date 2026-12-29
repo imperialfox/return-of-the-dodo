@@ -37,6 +37,17 @@ In its owner's copy of the game, "Move to another device" in your nest and "Move
 
 Every other copy of the game moves by file: "Keep a copy" in the nest, then "Load a copy" on the other device.
 
+## The health bar
+<!-- also: health bar hp life feather plume long dodo quiet hud style look plucked -->
+
+"Health bar" in Settings changes how your health is shown, also in the middle of a trip. All three tell you the same.
+
+- **Tail plume**: a white tail feather. Hits strip it back to the bare quill.
+- **Long dodo**: one very long dodo. Hits pluck it, from the tail end up, and its face shows how it feels about that.
+- **Quiet one**: a figure and a slim bar, each block 20 health.
+
+With the last two, a small feather shows your load as well: the fuller it is, the more you carry. Amber is heavy, red is overloaded.
+
 ## Sound and music
 <!-- also: audio volume mute gun sounds recorded music -->
 
