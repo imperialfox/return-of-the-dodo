@@ -186,3 +186,24 @@ test "games are started by typing, and every copy keeps the same score" {
     on(mut q, 5)
     assert !q.a.gaming() && !q.b.gaming() && reads(q.b, "called the game off")
 }
+
+/// One picture of a game, with nothing pressed.
+priv fn look(mut a: App) { let f = Vec.filled<f32>(80, 0.0); let w = Vec.filled<u32>(16, 0); f[0] = 1280.0; f[1] = 720.0; a.frame(1.0 / 60.0, f, w) }
+
+test "a death is counted once, also after watching the others" {
+    let q = two()
+    look(mut q.a)
+    q.a.sim.tally.cause = "Shot by a clerk"
+    q.a.sim.phase = .Lost
+    look(mut q.a)
+    assert q.a.screen == .Over && q.a.over_t < 1.0 && !q.a.advice.open
+    q.a.chat.eye = 1
+    q.a.open(.Play)
+    look(mut q.a)
+    assert q.a.screen == .Play
+    // The friend is done as well.
+    q.a.sim.seats[1].phase = .Won
+    look(mut q.a)
+    look(mut q.a)
+    assert q.a.screen == .Over && q.a.over_t > 2.0 && !q.a.advice.open && q.a.set.hints >> 16 & 0xFF == 1
+}
