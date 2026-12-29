@@ -92,7 +92,7 @@ Hold Throw, or its number on the [hotbar](controls.md), to aim, then let go. You
 <!-- end -->
 
 ## Valuables
-<!-- also: sell money treasure worth expensive rich earn cash -->
+<!-- also: make money fast sell money treasure worth expensive rich earn cash -->
 
 These are only for selling, and they are most of your income. Look at what they fetch for their weight.
 

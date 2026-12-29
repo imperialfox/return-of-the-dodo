@@ -63,9 +63,11 @@ pub struct Settings {
     /// The command line: what was typed there, newest last, and what it was told to keep, such as kits. See commands.blood.
     pub said: Vec<str>
     pub cmds: Vec<str>
+    /// How big the circle of light round the dodo is on a trip, see `art.halo_of`.
+    pub halo: f32
 }
 
-pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8 } }
+pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO } }
 
 /// How each gun kicks in the hand, in the order of `sim.GUNS`: milliseconds, then the heavy motor, the light one and the right trigger, from 0 to 1.
 /// Motors take about 40 ms to get going, so anything shorter is hardly felt.
@@ -449,6 +451,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if a.zooming(dt) { a.asks |= 2 }
     a.scene.strength = a.set.shake * 1.25
     a.scene.calm = a.set.calm == 1
+    a.scene.halo = art.halo_of(a.set.halo)
     a.scene.posing = a.screen == .Glass
     a.scene.trying = a.line.to_u32()
     a.scene.bare = a.tab == 0

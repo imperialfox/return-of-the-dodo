@@ -63,7 +63,7 @@ priv fn Pen.barrel(mut p: Pen, r: f32, h: f32, hex: u32) {
     }
 }
 
-priv fn Pen.trunk(mut p: Pen, hex: u32, r: f32, h: f32, lean: f32) {
+pub fn Pen.trunk(mut p: Pen, hex: u32, r: f32, h: f32, lean: f32) {
     p.paint(hex, 0.95)
     p.grain = 0.16
     p.limb([(0.0, -0.3, 0.0, r * 1.7), (0.0, 0.12, 0.0, r * 1.15), (lean * 0.2, h * 0.35, 0.0, r * 0.9), (lean * 0.6, h * 0.7, lean * 0.2, r * 0.72), (lean, h, lean * 0.3, r * 0.5)], 8)
@@ -89,22 +89,10 @@ priv fn Pen.palm(mut p: Pen) {
     }
     let top = k.go(1.0, 4.62, 0.27)
     p.wind = 0.8
-    for i in 0..13u32 {
-        let a = i.to_f32() * 2.4
-        let tier = i.to_f32() / 13.0
-        // A frond is a bent spine with leaflets hanging from both sides.
-        let len = 2.1 + tier * 0.4
-        for j in 0..9u32 {
-            let t = (j.to_f32() + 0.6) / 9.0
-            let out = len * t
-            let drop = (0.55 - tier * 0.75) * t - t * t * (0.35 + (1.0 - tier) * 1.1)
-            let at = top.yaw(a).go(0.0, 0.0 - drop * -1.0, out)
-            for s in [-1.0f32, 1.0] {
-                p.m = at.yaw(s * (0.95 - t * 0.45)).pitch(1.15 + t * 0.35)
-                p.ink(if (i + j) % 3 == 0 { 0x7fb24a } else if tier < 0.35 { 0x5c8a35 } else { 0x4f9440 })
-                p.blade(0.15, 0.78 * (1.0 - (t - 0.45).abs() * 0.8), 0.3, 2)
-            }
-        }
+    // Young leaves stand up in the middle, old ones hang about the trunk.
+    for i in 0..16u32 {
+        let t = i.to_f32() / 15.0
+        p.frond(top.yaw(i.to_f32() * 2.39996), 2.15 + t * 0.35, -0.10 + t * 1.75, 1.75 - t * 0.35, 0.86, if t < 0.2 { 0x6e7a34 } else { 0x2f6e38 }, if t < 0.2 { 0xb7ab4e } else { 0x86bd48 })
     }
     p.wind = 0.1
     p.paint(0x6d4a2c, 0.8)
@@ -117,25 +105,9 @@ priv fn Pen.palm(mut p: Pen) {
 }
 
 priv fn Pen.tree(mut p: Pen, bark: u32, dark: u32, light: u32, h: f32, w: f32, seed: u64) {
-    let k = p.m
-    let r = sim.Rng.new(seed)
     p.trunk(bark, 0.2, h * 0.62, 0.3)
-    for i in 0..4u32 {
-        let a = i.to_f32() * 1.7 + 0.3
-        p.paint(bark, 0.95)
-        p.limb([(0.2, h * 0.45, 0.06, 0.09), (0.2 + a.cos() * w * 0.35, h * 0.62, a.sin() * w * 0.35, 0.06), (0.2 + a.cos() * w * 0.6, h * 0.75, a.sin() * w * 0.6, 0.03)], 5)
-    }
     p.wind = 0.35
-    p.rough = 0.8
-    for i in 0..6u32 {
-        let a = i.to_f32() * 1.26 + r.range(-0.2, 0.2)
-        let q = if i == 5 { 0.0 } else { w * 0.55 }
-        let s = if i == 5 { 0.95 } else { r.range(0.62, 0.85) }
-        p.go(k, 0.25 + a.cos() * q, h * (if i == 5 { 0.92 } else { r.range(0.68, 0.8) }), a.sin() * q)
-        p.foliage(w * s * 0.72, w * s * 0.5, w * s * 0.72, 210, 0.165, dark, light, seed + i.to_u64())
-    }
-    p.m = k
-    p.wind = 0.0
+    p.crown(bark, dark, light, h * 0.42, h, w, 0.74, 165, 0.205, seed)
 }
 
 priv fn Pen.sack(mut p: Pen, k: M, x: f32, y: f32, z: f32, yaw: f32, hex: u32) {
@@ -265,7 +237,7 @@ pub fn Pen.prop(mut p: Pen, kind: sim.PropKind) {
                 let t = i.to_f32() / 9.0
                 let a = i.to_f32() * 2.4
                 p.go(k, 0.25 + a.cos() * (0.75 - t * 0.6), 1.9 + t * 3.0, a.sin() * (0.75 - t * 0.6))
-                p.foliage(0.8 - t * 0.3, 0.62, 0.8 - t * 0.3, 110, 0.13, 0x2f5240, 0x8fae6a, 200 + i.to_u64())
+                p.foliage(0.8 - t * 0.3, 0.62, 0.8 - t * 0.3, 135, 0.145, 0x2f5240, 0x8fae6a, 200 + i.to_u64())
             }
             p.wind = 0.0
         }
@@ -273,9 +245,11 @@ pub fn Pen.prop(mut p: Pen, kind: sim.PropKind) {
             p.wind = 0.3
             p.rough = 0.8
             p.go(k, 0.0, 0.32, 0.0)
-            p.foliage(0.62, 0.44, 0.56, 170, 0.13, 0x1f4d2b, 0x82b645, 31)
+            p.foliage(0.62, 0.44, 0.56, 210, 0.135, 0x1f4d2b, 0x82b645, 31)
             p.go(k, 0.42, 0.22, 0.26)
-            p.foliage(0.36, 0.3, 0.36, 80, 0.12, 0x24552d, 0x97c04e, 32)
+            p.foliage(0.36, 0.3, 0.36, 100, 0.12, 0x24552d, 0x97c04e, 32)
+            p.go(k, -0.36, 0.2, -0.24)
+            p.foliage(0.34, 0.27, 0.34, 84, 0.12, 0x1f4d2b, 0x7bab42, 33)
             // Hibiscus.
             for i in 0..6u32 {
                 let a = i.to_f32() * 2.1
@@ -323,7 +297,7 @@ pub fn Pen.prop(mut p: Pen, kind: sim.PropKind) {
             }
             p.wind = 0.3
             p.go(k, 0.2, 3.1, 0.2)
-            p.foliage(0.8, 0.32, 0.7, 130, 0.13, 0x24512f, 0x86b34a, 88)
+            p.foliage(0.8, 0.32, 0.7, 170, 0.14, 0x24512f, 0x86b34a, 88)
             p.wind = 0.0
         }
         .Cane => {
@@ -645,6 +619,17 @@ pub fn Pen.prop(mut p: Pen, kind: sim.PropKind) {
                 p.m = p.m.go(0.0, 1.2, 0.0)
                 p.ink(if i % 3 == 0 { 0x8bbd4d } else { 0x4c9a48 })
                 p.blade(0.62, 2.0, 0.25, 5)
+                // The rib, and the tears the wind has made along it.
+                p.ink(0xc4d484)
+                p.m = p.m.go(0.0, 0.0, 0.012)
+                p.blade(0.045, 1.9, 0.25, 4)
+                p.ink(0x2f6f3c)
+                for j in 0..4u32 {
+                    let t = 0.24 + j.to_f32() * 0.17
+                    let at = p.m
+                    for s in [-1.0f32, 1.0] { p.m = at.go(s * 0.05, 2.0 * t, 0.5 * t * t + 0.004).roll(s * -1.05); p.blade(0.022, 0.27 * (1.0 - t * t), 0.05, 1) }
+                    p.m = at
+                }
             }
             p.wind = 0.0
         }

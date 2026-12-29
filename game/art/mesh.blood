@@ -56,12 +56,14 @@ pub struct Pen {
     /// What it is made of, for the finer detail the shader adds: 0 nothing in particular, 1 to 3 wood or straw with its grain along x, y or z, 4 earth or stone, 5 weave.
     /// Choosing a colour goes back to 0. The renderer only shows it in the Nest: see `vStuff` in web/shaders.js.
     pub stuff: u32
+    /// How much wider the net of sculpted pieces is than they ask for: 1 to be looked at closely, more for play. See clay.blood.
+    pub coarse: f32
 }
 
 pub const EARTHY: u32 = 4
 pub const WOVEN: u32 = 5
 
-pub fn pen() -> Pen { Pen { mesh: Mesh { v: [], i: [] }, m: ID, r: 1.0, g: 1.0, b: 1.0, rough: 0.85, glow: 0.0, wind: 0.0, tint: 0.0, ao: 1.0, grain: 0.05, stuff: 0 } }
+pub fn pen() -> Pen { Pen { mesh: Mesh { v: [], i: [] }, m: ID, r: 1.0, g: 1.0, b: 1.0, rough: 0.85, glow: 0.0, wind: 0.0, tint: 0.0, ao: 1.0, grain: 0.05, stuff: 0, coarse: 1.0 } }
 
 /// sRGB channel to linear light.
 pub fn lin(c: f32) -> f32 { c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878) }
@@ -264,29 +266,47 @@ pub fn Pen.blade(mut p: Pen, w: f32, h: f32, bend: f32, steps: u32) {
 }
 
 /// Foliage: small leaves scattered over a lumpy ball, lit as if the ball were solid.
-/// That trick is what makes a canopy read as one soft mass instead of noise.
+/// That trick is what makes a canopy read as one soft mass instead of noise. A dark heart fills the gaps, so no daylight shows through the middle.
 pub fn Pen.foliage(mut p: Pen, rx: f32, ry: f32, rz: f32, leaves: u32, size: f32, dark: u32, light: u32, seed: u64) {
     let r = sim.Rng.new(seed)
-    let keep = p.m
+    p.ink(dark)
+    let (ao, rough) = (p.ao, p.rough)
+    p.ao = 0.5
+    p.rough = 1.0
+    let (dr, dg, db) = (p.r, p.g, p.b)
+    p.ink(light)
+    p.r = sim.mix(dr, p.r, 0.22)
+    p.g = sim.mix(dg, p.g, 0.22)
+    p.b = sim.mix(db, p.b, 0.22)
+    p.ball(rx * 0.68, ry * 0.68, rz * 0.68, 8, 0.35)
+    p.ao = ao
+    p.rough = rough
+    p.leaves(rx, ry, rz, leaves, size, dark, light, r)
+}
+
+/// The same without the heart, to lie over other leaves: flowers on a tree.
+pub fn Pen.blossom(mut p: Pen, rx: f32, ry: f32, rz: f32, leaves: u32, size: f32, dark: u32, light: u32, seed: u64) { p.leaves(rx, ry, rz, leaves, size, dark, light, sim.Rng.new(seed)) }
+
+priv fn Pen.leaves(mut p: Pen, rx: f32, ry: f32, rz: f32, leaves: u32, size: f32, dark: u32, light: u32, from: sim.Rng) {
+    let r = from
     let wind = p.wind
+    p.ink(dark)
+    let (dr, dg, db) = (p.r, p.g, p.b)
+    p.ink(light)
+    let (lr, lg, lb) = (p.r, p.g, p.b)
     for _i in 0..leaves {
-        let y = r.range(-0.75, 1.0)
+        // Few underneath: the camera only ever looks down.
+        let y = r.range(-0.38, 1.0)
         let a = r.range(0.0, sim.TAU)
         let q = (1.0 - y * y).sqrt()
         let nx = q * a.cos()
         let nz = q * a.sin()
-        let k = r.range(0.72, 1.04)
-        let s = size * r.range(0.7, 1.35)
+        let k = r.range(0.74, 1.05)
+        let s = size * r.range(0.75, 1.3)
         // Undersides and the inside are dark, crowns catch the sun.
         let up = sim.sat(y * 0.5 + 0.5) * sim.smooth(0.70, 1.0, k)
-        p.ink(dark)
-        let (dr, dg, db) = (p.r, p.g, p.b)
-        p.ink(light)
-        let u = 0.18 + 0.82 * up * r.range(0.65, 1.0)
-        p.r = sim.mix(dr, p.r, u)
-        p.g = sim.mix(dg, p.g, u)
-        p.b = sim.mix(db, p.b, u)
-        p.ao = 0.62 + 0.38 * up
+        let u = 0.16 + 0.84 * up * r.range(0.62, 1.0)
+        p.ao = 0.60 + 0.40 * up
         p.wind = wind
         let base = p.base()
         let cx = nx * rx * k
@@ -300,17 +320,24 @@ pub fn Pen.foliage(mut p: Pen, rx: f32, ry: f32, rz: f32, leaves: u32, size: f32
         let by = 0.0 - q
         let bz = y * nz
         let (c, sn) = (spin.cos() * s, spin.sin() * s)
-        let lift = r.range(-0.4, 0.4) * s
-        for e in 0..4u32 {
-            let (u1, v1): (f32, f32) = if e == 0 { (0.0, -1.0) } else if e == 1 { (0.62, 0.0) } else if e == 2 { (0.0, 1.0) } else { (-0.62, 0.0) }
-            let px = u1 * c - v1 * sn
-            let py = u1 * sn + v1 * c
-            let o = if e == 2 { lift } else { 0.0 }
-            p.vert(cx + tx * px + bx * py + nx * o, cy + by * py + y * o, cz + tz * px + bz * py + nz * o, nx * 0.85, y * 0.8 + 0.35, nz * 0.85)
+        let lift = r.range(-0.45, 0.45) * s
+        // Folded along its rib: the two halves take the light differently, which is what makes it a leaf and not a scrap of paper.
+        for half in 0..2u32 {
+            let f: f32 = if half == 0 { 1.0 } else { -1.0 }
+            let shade: f32 = if half == 0 { 1.10 } else { 0.80 }
+            p.r = sim.mix(dr, lr, u) * shade
+            p.g = sim.mix(dg, lg, u) * shade
+            p.b = sim.mix(db, lb, u) * shade
+            for e in 0..3u32 {
+                let (u1, v1, o): (f32, f32, f32) = if e == 0 { (0.0, -0.95, 0.0) } else if e == 1 { (0.62 * f, -0.10, 0.16 * s) } else { (0.0, 1.10, lift) }
+                let px = u1 * c - v1 * sn
+                let py = u1 * sn + v1 * c
+                p.vert(cx + tx * px + bx * py + nx * o, cy + by * py + y * o, cz + tz * px + bz * py + nz * o, nx * 0.85 - tx * f * 0.15, y * 0.8 + 0.35, nz * 0.85 - tz * f * 0.15)
+            }
         }
-        p.quad(base, base + 1, base + 2, base + 3)
+        p.tri(base, base + 1, base + 2)
+        p.tri(base + 3, base + 4, base + 5)
     }
-    p.m = keep
     p.ao = 1.0
     p.wind = wind
 }

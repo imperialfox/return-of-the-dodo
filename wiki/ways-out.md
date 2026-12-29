@@ -1,5 +1,5 @@
 # Ways out
-<!-- also: exit extract extraction leave escape go home evacuate evac end finish trip return -->
+<!-- also: exit extract extraction leave cant leave escape go home evacuate evac end finish trip return -->
 
 Each way home asks for something different: noise, weight or money. All of them are marked on the map. These are the Cane Coast's three; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way, and a timber flume that wants an engine started.
 
@@ -33,7 +33,7 @@ Small signs round the edge of the picture point to the ways out and to your rema
 Put down a flag of your own by pressing the map, or with N where you aim. On a controller hold LT and press right on the D-pad, or press A on the map to mark where you stand. The flag shows how far it is. Press the same place again to take it away. Friends on your trip see and hear it, in your colour, and each of you has one.
 
 ## The cyclone
-<!-- also: storm time timer clock how long limit wind rain hurricane violet purple light sky -->
+<!-- also: storm time timer clock how long does a trip last limit wind rain hurricane violet purple light sky -->
 
 The wind turns after 8 minutes, and by 13 minutes the cyclone is ashore. From then on it hurts you whenever you are outdoors, and it does not stop. Buildings keep it off you, but they do not take you home. Until then a storm is useful: everyone sees and hears less.
 
@@ -43,7 +43,7 @@ The wind turns after 8 minutes, and by 13 minutes the cyclone is ashore. From th
 You drop everything you wear and carry, except what is in your gizzard and what is [insured](nest.md). Your remains wait where you fell, marked with a skull on the map, and you have exactly one trip back to that place to fetch them. They wait while you go to the other one, but die anywhere and they are gone. Your stash, your rupees and your errands are safe.
 
 ## Giving up
-<!-- also: quit abandon stop surrender -->
+<!-- also: quit abandon stop surrender leave the game close tab window come back later -->
 
 "Give up this trip" in the pause menu counts as dying. You can also just close the game: it saves as you go, and the trip will be waiting for you.
 

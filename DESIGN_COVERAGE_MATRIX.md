@@ -33,6 +33,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | A second boss who asks for something else | The Chief Bailiff: use the ground, not only bullets | Tested | `tests/chief.cjs`, `chief_tests.blood`; fairness needs people |
 | Enemies that belong to a place | The Tracker hunts by scent, in the highlands only | Tested | `tests/tracker.cjs`, `tracker_tests.blood`; fairness needs people |
 | Weather that changes how a raid is played | Clear, showers, mist, wind, with a forecast | Tested | `weather_tests.blood`, `tests/weather.cjs`; rain, frogs and far thunder measured for loudness, not heard by anyone |
+| Lighting and shadow (left open by the dossier) | Shadows soft with height, sunbeams and daylight in rooms, lamps held in by walls, a sun that moves during a trip | Tested | `game/art/scene_tests.blood`, `tests/spots.cjs`, pictures of 15 places looked over; not judged by a person, speed not measured on a real card |
 | Base upgrades open options | Four lines, two steps each | Tested | Sim test |
 | Quests teach the game | Fourteen errands in order | Tested in part | First claimed in browser |
 | Work that never runs out | Three small jobs at a time, from 24, on a second page of the errand board; fresh ones after each trip, no clock | Tested | Rules, and mouse, touch and controller in a browser; rewards not yet judged by a person |
