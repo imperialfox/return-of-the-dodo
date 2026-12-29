@@ -80,6 +80,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Live readout | Frame rate, longest wait, device, what is held, press to picture, a friend's delay | Tested | `tests/tape.cjs`; the friend's delay waits for co-op to provide it |
 | Photo mode | From the pause menu or `/photo`: the world waits, the camera goes round the dodo, four ways to look, four lights, three borders | Tested | `photo_tests.blood`, `tests/photo.cjs` on three devices; not tried on a real iPhone or controller |
 | Light motion blur, fast things only | A smear behind the dodo in a roll or a run, a charging boar, a thrown coconut; the island stays sharp. High and up, with a switch under Graphics | Tested | `trail_tests.blood`, `tests/graphics.cjs`; compared with the example Ivan picked; not timed on an iPhone |
+| Short writing during trips | 44 notes, notices and stakes in four places, two lines each that take turns by trip, and staff who talk to themselves; never in a fight, in horde mode or with friends | Tested | `scraps_tests.blood` in `game/art` and `game/app`, `tests/scraps.cjs` on three devices; the wording is waiting for Ivan's opinion |
 
 ## Where it departs on purpose
 Overload slows rather than stops. The loud exit rings a bell. The safe slot is small and grows. The hero has a beak and uses it.

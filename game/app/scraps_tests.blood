@@ -1,0 +1,82 @@
+/// Short writing on the way is short, belongs to a place, and never comes between a dodo and a fight.
+namespace app
+
+priv fn before(i: u64) -> App {
+    let a = App.new(7)
+    a.sim.pro.raids = 5
+    a.sim.deploy(7)
+    a.screen = .Play
+    a.sim.mobs.clear()
+    let (x, z) = art.SCRAPS[i].at()
+    a.sim.me.x = x
+    a.sim.me.z = z + 1.0
+    move a
+}
+
+test "every line is short, plain and different, and never shouts" {
+    let all: Vec<str> = []
+    for i in 0..WRITTEN.len() { for q in WRITTEN[i] { all.push(q.clone()) } }
+    for q in IDLE_CLERK { all.push(q.clone()) }
+    for q in IDLE_APE { all.push(q.clone()) }
+    for q in IDLE_HOG { all.push(q.clone()) }
+    for q in SEEKING { all.push(q.clone()) }
+    for i in 0..all.len() {
+        assert all[i].len() > 3 && all[i].len() <= 104 && !all[i].contains("!")
+        // The letters the game's own faces have.
+        for k in 0..all[i].len() { assert all[i].byte(k) >= 32 && all[i].byte(k) < 127 }
+        for j in 0..i { assert all[i] != all[j] }
+    }
+    assert WRITTEN.len() == art.SCRAPS.len()
+}
+
+test "a note is read from in front of it, and says something else on the next trip" {
+    let a = before(0)
+    assert a.reading() == 0
+    a.sim.me.z -= 2.4
+    assert a.reading() == -1
+    a.sim.me.z += 6.0
+    assert a.reading() == -1
+    for i in 0..WRITTEN.len() { assert written(i, 4) != written(i, 5) && written(i, 4) == written(i, 6) }
+}
+
+test "the card comes up, goes when the dodo walks on, and stays away in a fight" {
+    let a = before(1)
+    for _i in 0..30 { a.scraps_on(1.0 / 60.0) }
+    assert a.scraps.at == 1 && a.scraps.up == 1.0
+    a.sim.me.z += 4.0
+    for _i in 0..30 { a.scraps_on(1.0 / 60.0) }
+    assert a.scraps.at == -1 && a.scraps.up == 0.0
+    a.sim.me.z -= 4.0
+    a.fight = true
+    for _i in 0..30 { a.scraps_on(1.0 / 60.0) }
+    assert a.scraps.up == 0.0
+}
+
+/// A minute beside one of the staff: how many lines are heard.
+priv fn overheard(kind: u32, mood: sim.Mood, shown: f32) -> u32 {
+    let a = App.new(7)
+    a.sim.pro.raids = 5
+    a.sim.deploy(7)
+    a.screen = .Play
+    a.sim.me.x = 0.0
+    a.sim.me.z = 20.0
+    let m = a.sim.mobs[0].clone()
+    m.kind = kind
+    m.mood = mood
+    m.shown = shown
+    m.notice = 0.0
+    m.x = 0.0
+    m.z = 25.0
+    a.sim.mobs = [move m]
+    for _i in 0..3600 { a.scraps_on(1.0 / 60.0) }
+    a.scraps.heard
+}
+
+test "staff in plain view talk to themselves now and then, and nobody gives a hiding place away" {
+    let n = overheard(sim.CLERK, .Idle, 1.0)
+    assert n >= 2 && n <= 4
+    assert overheard(sim.BOAR, .Search, 1.0) >= 2
+    assert overheard(sim.CLERK, .Idle, 0.0) == 0
+    assert overheard(sim.CLERK, .Combat, 1.0) == 0
+    assert overheard(sim.TRACKER, .Idle, 1.0) == 0
+}
