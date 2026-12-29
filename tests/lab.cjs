@@ -138,7 +138,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${
   // Start again: the same place, everybody back, the same things in hand.
   await go(3141); await go(spots[1]); await g.step(90); const t5 = await read(); await pause(); await shot('again'); await hit(3415); s = await read();
   check(s.screen === S.Play && s.phase === 1 && s.t < t5.t && Math.abs(s.z - t5.z) < 3, 'start again begins the same place anew', [t5.t, s.t, t5.z, s.z]);
-  s = await go(3142);
+  s = await go(3143);
 
   // Unlimited ammo, from the top of either page: longer in a fight than the pockets would last.
   const back = async () => { if ((await read()).screen === S.Lab) { if (pad) await press(1); else await hit(1); } };
