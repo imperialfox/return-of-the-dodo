@@ -22,9 +22,11 @@ pub struct Fun {
     seen: Vec<(u32, u64, u32)>
     /// Where each seat stood in the last picture.
     at: Vec<(f32, f32)>
+    /// Where each seat last gave off dust while it was pulled along.
+    scraped: Vec<(f32, f32)>
 }
 
-pub fn no_fun() -> Fun { Fun { pranks: [], pairs: [], hush: 0.0, lately: 0.0, seen: [], at: [] } }
+pub fn no_fun() -> Fun { Fun { pranks: [], pairs: [], hush: 0.0, lately: 0.0, seen: [], at: [], scraped: [] } }
 
 /// Where that seat is, or right here if nobody has seen it.
 fn Fun.where_is(f: Fun, seat: u64, x: f32, z: f32) -> (f32, f32) { if seat < f.at.len() { f.at[seat] } else { (x, z) } }
@@ -156,6 +158,20 @@ fn Scene.prank(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, calm
         }
     }
     c.fun.seen[seat] = was
+}
+
+/// Pulled along the ground by a friend.
+pub const SCRAPE: u32 = 52
+
+/// What a dodo leaves behind when it is dragged: a trail of dust, and now and then a feather.
+fn Scene.towed(mut c: Scene, s: sim.Sim, seat: u64, x: f32, z: f32) {
+    while c.fun.scraped.len() <= seat { c.fun.scraped.push((x, z)) }
+    if sim.dist(x, z, c.fun.scraped[seat].0, c.fun.scraped[seat].1) > 0.42 {
+        c.fun.scraped[seat] = (x, z)
+        c.kick_up(s, x, z, 0.0, 0.0, 3.0, 0.22)
+        if c.rng.range(0.0, 1.0) < 0.22 { c.moult(s.pro.look, 1, x, s.world.y(x, z) + 0.3, z, 0.7) }
+        if c.fun.pranks.len() < 8 { c.fun.pranks.push(Prank { what: SCRAPE, seat, x, z, hard: 0.6 }) }
+    }
 }
 
 /// It is on its back, or down from a very short flight.

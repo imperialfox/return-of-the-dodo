@@ -25,6 +25,8 @@ pub const CALL_PAY: u64 = 23
 pub const CALL_OFFER: u64 = 24
 pub const CALL_AGREE: u64 = 25
 pub const CALL_REFUSE: u64 = 26
+/// Take hold of a friend who is down, or let go.
+pub const CALL_DRAG: u64 = 27
 /// These need cheats to be on, and either being in charge or having been allowed that one.
 pub const CALL_CHEAT: u64 = 32
 pub const CHEAT_GIVE: u64 = 32
@@ -111,6 +113,8 @@ pub struct House {
     pub poses: [Pose; 4]
     pub deals: [Deal; 4]
     pub honked: [u64; 4]
+    /// Whom each dodo is pulling along, or `NOONE`: see drag.blood.
+    pub drags: [u64; 4]
     /// The game that is on, if any: see match.blood.
     pub game: Match
     /// What each is halfway through saying.
@@ -128,7 +132,7 @@ pub fn new_house() -> House {
     House {
         host: 0, lab: false, cheats: false, allowed: [0, 0, 0, 0], void: [false, false, false, false], kicked: [false, false, false, false], gods: [false, false, false, false],
         paused: NOONE, pace: 1.0, coats: [0, 1, 2, 3], poses: [Pose { what: 0, since: 0, with: 0 }, Pose { what: 0, since: 0, with: 0 }, Pose { what: 0, since: 0, with: 0 }, Pose { what: 0, since: 0, with: 0 }],
-        deals: [NO_DEAL, NO_DEAL, NO_DEAL, NO_DEAL], honked: [0, 0, 0, 0], game: no_match(), half: [[], [], [], []], lines: [], again: false, goes: 0,
+        deals: [NO_DEAL, NO_DEAL, NO_DEAL, NO_DEAL], honked: [0, 0, 0, 0], drags: [NOONE, NOONE, NOONE, NOONE], game: no_match(), half: [[], [], [], []], lines: [], again: false, goes: 0,
     }
 }
 
@@ -276,6 +280,7 @@ priv fn Sim.heeded(mut s: Sim, o: Order, me: u64, to: u64) -> bool {
         }
         return true
     }
+    if what == CALL_DRAG { return friend && s.take_hold(to) }
     if what == CALL_HONK {
         return s.down <= 0.0 && s.blare(me)
     }
@@ -487,6 +492,6 @@ struct Over { seat: u64, me: Player, pro: Profile, phase: Phase, tally: Tally }
 /// All of it that has to be the same in every copy, as one number.
 pub fn House.print(h: House) -> u32 {
     let v = (h.host & 7).to_u32() | bit(h.cheats, 3) | bit(h.lab, 31) | (h.paused & 15).to_u32() << 4 | (h.goes & 255) << 8
-    for i in 0..4u64 { v = v ^ (h.allowed[i] << i.to_u32() * 3) ^ bit(h.void[i], 16 + i.to_u32()) ^ bit(h.kicked[i], 20 + i.to_u32()) ^ bit(h.gods[i], 24 + i.to_u32()) ^ h.coats[i] << 28 }
+    for i in 0..4u64 { v = v ^ (h.allowed[i] << i.to_u32() * 3) ^ bit(h.void[i], 16 + i.to_u32()) ^ bit(h.kicked[i], 20 + i.to_u32()) ^ bit(h.gods[i], 24 + i.to_u32()) ^ h.coats[i] << 28 ^ (h.drags[i] & 15).to_u32() << 9 + i.to_u32() * 4 }
     v ^ h.pace.to_bits() ^ h.game.print()
 }

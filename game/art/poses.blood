@@ -143,6 +143,10 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     // The aim then swings back from the way of the dodge to the pointer. Neither body nor gun shows that detour.
     w.hold = if rolling || sim.wrap_pi(me.yaw - w.face.0).abs() < 0.4 { 0.0 } else { sim.maxf(w.hold - dt, 0.0) }
     if w.hold > 0.0 { goal = w.face.0 }
+    // On its back with its head towards whoever is pulling. The wing that pulls is the one without the gun.
+    let tow: Option<u64> = if s.seats.len() == 0 || flat && !(s.down > 0.0) { .None } else if flat { s.dragged_by(seat) } else if s.dragging() { .Some(s.house.drags[seat]) } else { .None }
+    let towing: Option<u64> = if flat { .None } else { tow }
+    if flat { if tow is .Some(by) { let p = s.spot(by); let yaw = if by == s.at { s.me.yaw } else { s.seats[by].me.yaw }; goal = sim.yaw_of(x - p.x - yaw.cos() * sim.ASIDE, z - p.z + yaw.sin() * sim.ASIDE); c.towed(s, seat, x, z) } }
     w.turn(goal, 1.0 + me.ads * 0.5 + (if me.peck > 0.0 || rolling { 0.8 } else { 0.0 }), dt)
     // From the body round to the gun. In a roll the gun goes with the body.
     let gap = if rolling || gliding || w.hold > 0.0 { 0.0 } else { sim.wrap_pi(me.yaw - w.face.0) }
@@ -390,6 +394,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
         if show.chest > 0.0 && show.bill <= 0.0 && show.wave.0 <= 0.0 { out = sim.mix(out, 0.75, sim.sat(show.chest)); raise = sim.mix(raise, -0.35, sim.sat(show.chest)) }
         if show.hug > 0.0 { out = sim.mix(out, 0.72, sim.sat(show.hug * 2.0)); raise = sim.mix(raise, 1.45, show.hug) }
         if show.flop > 0.0 { out = sim.mix(out, 1.35, show.flop); raise = sim.mix(raise, 0.2, show.flop) }
+        if q > 0.0 && towing is .Some(_) { out = 0.6; raise = -0.7 }
         // Holding a gun, the shoulders come round to it before the body does.
         let wing = body.yaw(if armed || swinging { sim.clampf(gap, -1.2, 1.2) } else { 0.0 }).go(q * 0.34 * (1.0 + fat), 0.15, 0.1).roll(q * (out + fat * 0.8)).pitch(0.0 - raise).yaw(if !armed { 0.0 } else if q < 0.0 { 0.12 } else { -0.62 })
         if tend > 0.0 {
@@ -398,6 +403,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
             let clear: f32 = if q > 0.0 { 0.78 } else { 1.0 }
             wing = if q > 0.0 { wing.reaching(sim.mix(wing.x, paw.x, clear), sim.mix(wing.y, paw.y, clear), sim.mix(wing.z, paw.z, clear), tend) } else { wing.reaching(grip.x, grip.y, grip.z, tend * 0.5) }
         }
+        if q > 0.0 { if towing is .Some(who) { let p = s.spot(who); let far = sim.maxf(sim.dist(x, z, p.x, p.z), 0.1); wing = wing.reaching(p.x + (x - p.x) / far * 1.0, y + 0.22, p.z + (z - p.z) / far * 1.0, 1.0).size(1.15) } }
         c.draw(if own { M_DODO_WING } else { outfit_part(dress, 1) }, wing.size(1.08 + beat * 0.42 + (if q > 0.0 { show.out * 0.55 } else { 0.0 }) + show.hug * 0.35 + show.beat * 0.25), own_k, true)
     }
 

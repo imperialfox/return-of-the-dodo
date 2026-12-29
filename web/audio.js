@@ -381,6 +381,7 @@ export class Sound {
     if (what === 0) { thud(0.5 * b); feathers(0.5, 0.22, 0.03); say(0.26 + 0.2 * b, 560, 1180, 0.09, 0.02); say(0.22 + 0.16 * b, 1020, 430, 0.2, 0.13); } // affronted
     else if (what === 50) { thud(0.35 * b); feathers(0.35, 0.18); }
     else if (what === 51) { thud(0.9 * b); feathers(0.5, 0.3, 0.02); say(0.12 * b, 520, 300, 0.16, 0.06); }
+    else if (what === 52) { this.hiss(o, 'bandpass', 380 * j, 260, 0.9, 0.22, 0.7 * b, 0, 0.05); this.hiss(o, 'highpass', 2600, 1800, 0.6, 0.12, 0.14 * b, 0.05, 0.03); } // a heavy bird over gravel
     else if (what === 1) { say(0.13, 660, 940, 0.09, 0.05); say(0.12, 760, 1080, 0.12, 0.2); }
     else if (what === 7) { for (let i = 0; i < 9; i++) feathers(0.75 - i * 0.03, 0.07, 0.3 + i * 0.125); say(0.13, 480, 1050, 0.5, 0.75); }
     else if (what === 13 || what === 14) say(0.12, 600, 900, 0.13, 0.1);
