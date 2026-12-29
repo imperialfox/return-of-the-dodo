@@ -163,53 +163,25 @@ priv fn App.vitals(mut a: App) {
     if a.sim.me.sneak && raid { a.ui.sym(20.0, x + w + 48.0, y + 8.0, S_EYE, CREAM, 0.9) }
 }
 
-priv fn App.gun_card(mut a: App) {
-    let touch = a.ui.dev == .Touch
+/// Who the dodo has got into, in the corner. Its own guns, and their rounds, are on the hotbar.
+priv fn App.guest_card(mut a: App) {
     let small = a.ui.small
-    let it = a.sim.held()
     let w: f32 = if small { 168.0 } else { 236.0 }
     let h: f32 = if small { 48.0 } else { 74.0 }
-    let x = if touch { a.ui.w * 0.5 - w * 0.5 } else { a.ui.w - a.ui.r - w - 22.0 }
+    let x = if a.ui.dev == .Touch { a.ui.w * 0.5 - w * 0.5 } else { a.ui.w - a.ui.r - w - 22.0 }
     let y = a.ui.h - a.ui.b - h - (if small { 10.0 } else { 20.0 })
     a.ui.frame(rect(x, y, w, h), INK, 0.72, 12.0, CREAM, 0.14, 1.2)
-    if a.sim.host() >= 0 { a.host_card(x, y, w, h); return }
-    if !sim.is_gun(it.id) {
-        a.ui.sym(h * 0.6, x + h * 0.6, y + h * 0.5, S_BEAK, GOLD, 1.0)
-        a.ui.text(HEAD, if small { 17.0 } else { 22.0 }, x + h * 1.15, y + h * 0.5, "Beak", CREAM, 1.0, .Left)
-        return
-    }
-    let g = sim.fitted(it)
-    a.ui.picture(rect(x + 4.0, y - h * 0.22, h * 1.4, h * 1.4), it.id, 1.0)
-    let spare: u32 = 0
-    for q in a.sim.pro.pack { if q.id == it.round { spare += q.n } }
-    let low = it.load * 4 <= g.mag
-    let load = it.load
-    let size: f32 = if small { 27.0 } else { 40.0 }
-    let lw = a.ui.width(HEAD, size, "$load")
-    let nx = x + w - (if small { 62.0 } else { 88.0 })
-    a.ui.text(HEAD, size, nx, y + h * 0.42, "$load", if low { RED } else { CREAM }, 1.0, .Right)
-    if !a.sim.endless { a.ui.text(HEAD, size * 0.5, nx + 6.0, y + h * 0.48, "/ $spare", if spare == 0 { RED } else { DIM }, 1.0, .Left) }
-    let hard = it.round == sim.A_LIGHT_AP || it.round == sim.A_HEAVY_AP
-    let kind = if a.sim.endless { "unlimited" } else if it.round == sim.A_SHELL { "shells" } else if hard { "hard rounds" } else { "rounds" }
-    a.ui.text(BODY, if small { 11.0 } else { 14.0 }, x + w - 12.0, y + h - (if small { 9.0 } else { 14.0 }), kind, if hard { SKY } else { DIM }, 1.0, .Right)
-    if a.other_rounds(it) {
-        let ky = y - 15.0
-        if touch { a.ui.sym(15.0, x + w - 50.0, ky, S_SWAP, CREAM, 0.95); a.ui.label(BODY, 12.0, x + w - 39.0, ky, "tap", CREAM, 0.95, .Left) } else { let _ = a.key_cap(x + 6.0, y + h - 14.0, a.hint(T_AMMO)) }
-    }
-    if it.cond < 0.35 { a.ui.text(BODY, 12.0, x + 12.0, y + h - 10.0, "worn", RED, 1.0, .Left) }
-    // The other gun, smaller, behind.
-    let o = a.sim.pro.worn[(1 - a.sim.me.slot).to_u64()]
-    if sim.is_gun(o.id) && !small { a.ui.picture(rect(x + w - 62.0, y - 48.0, 58.0, 58.0), o.id, 0.6) }
+    a.host_card(x, y, w, h)
 }
 
-/// What is ready to throw, beside the gun.
+/// What is ready to throw, when it has no place on the hotbar.
 priv fn App.pot_card(mut a: App) {
     let id = a.sim.ready_pot()
     if id == 0 || a.sim.host() >= 0 { return }
     let small = a.ui.small
     let h: f32 = if small { 48.0 } else { 74.0 }
     let w = h * 1.12
-    let x = a.ui.w - a.ui.r - (if small { 168.0 } else { 236.0 }) - 22.0 - w - 8.0
+    let x = a.ui.w - a.ui.r - 22.0 - w
     let y = a.ui.h - a.ui.b - h - (if small { 10.0 } else { 20.0 })
     a.ui.frame(rect(x, y, w, h), INK, 0.72, 12.0, if a.sim.toss > 0.0 { GOLD } else { CREAM }, if a.sim.toss > 0.0 { 0.9 } else { 0.14 }, 1.4)
     a.ui.picture(rect(x + w * 0.5 - h * 0.46, y + h * 0.02, h * 0.92, h * 0.92), id, 1.0)
@@ -291,7 +263,7 @@ priv fn App.throws(mut a: App, my: f32) {
 }
 
 /// Is there another kind of round in the pack for this gun?
-priv fn App.other_rounds(a: App, it: sim.Item) -> bool {
+pub fn App.other_rounds(a: App, it: sim.Item) -> bool {
     let cal = sim.fitted(it).cal
     for q in a.sim.pro.pack { if q.id != 0 && q.id != it.round && a.sim.defs[q.id.to_u64()].kind == .Ammo && a.sim.defs[q.id.to_u64()].a == cal { return true } }
     false
@@ -346,7 +318,7 @@ priv fn App.hud(mut a: App) {
         a.throws(my)
         a.spy_draw()
         a.vitals()
-        a.gun_card()
+        if a.sim.host() >= 0 { a.guest_card() }
         if a.loose_pot() { a.pot_card() }
         a.bar_up()
         if a.testing() { if a.lab.laying { a.lay_up() } else { a.lab_sign(); a.gauge_up() } } else if a.sim.is_horde() { a.shift_sign() } else if !a.watching() { a.timer() }
@@ -722,16 +694,12 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
     let dragging = false
     for g in a.ui.fingers { if g.id == a.pad.toss_id && !g.ended { dragging = true; a.pad.toss_dx = (g.x - a.pad.toss_x) / STICK; a.pad.toss_dy = (g.y - a.pad.toss_y) / STICK } }
     if !dragging { a.pad.toss_id = NO_FINGER; a.pad.toss_dx = 0.0; a.pad.toss_dy = 0.0 }
-    // The gun card itself changes the rounds.
-    let card = rect(a.ui.w * 0.5 - 90.0, a.ui.h - a.ui.b - 64.0, 180.0, 64.0)
-    taken.push(card)
     a.bar_touch(mut taken)
     if a.sim.phase == .Raid && !a.testing() && !a.milling() {
         let clock_box = rect(a.ui.w * 0.5 - 70.0, a.ui.t, 140.0, 46.0)
         taken.push(clock_box)
         for g in a.ui.fingers { if g.fresh && clock_box.has(g.x, g.y) { a.pad.taps |= T_WAYS; a.buzz = 8 } }
     }
-    if a.sim.phase == .Raid { for g in a.ui.fingers { if g.fresh && card.has(g.x, g.y) { a.pad.taps |= T_AMMO; a.buzz = 8 } } }
     a.pad.thumbs(a.ui, taken, dt)
     // A panel opened by this touch must not take the same touch as a press of its own.
     if a.pad.taps & (T_BAG | T_MAP | T_PAUSE | T_WIKI | T_LINE) != 0 { a.ui.press = false }
