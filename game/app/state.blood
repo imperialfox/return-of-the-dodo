@@ -127,6 +127,8 @@ pub struct App {
     pub confirm: u32
     /// Going up in lost property and not in its own things: see loan.blood in the rules.
     pub loan: bool
+    /// At the hatch: the tweaks stand where the small map was.
+    pub tweaking: bool
     /// The row of the keys panel waiting for a press, counted from 1, and whether it wants a button.
     pub catching: u32
     pub catch_pad: bool
@@ -236,7 +238,7 @@ pub struct App {
 pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
-        set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false,
+        set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
@@ -579,6 +581,7 @@ pub fn App.hear(mut a: App) {
         // Loud things carry; walls take the edge off.
         let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic || e.kind == .Scratch || e.kind == .Twang || e.kind == .Lit { 24.0 } else if e.kind == .Engine { if e.a == 1.0 { 30.0 } else { 90.0 } } else if staff { 20.0 } else { 15.0 }
         let h = a.listen(e.x, e.z, carry)
+        let walled = h.dull > 0.0
         let d = sim.dist(e.x, e.z, a.sim.me.x, a.sim.me.z) / a.sim.carry(e.x, e.z, a.sim.me.x, a.sim.me.z)
         if e.kind == .Thunder { h = Heard { gain: 1.0, dull: 0.0, far: 0.0, place: 0.0, ..h } }
         // An egg is good news, and good news is heard in every room.
@@ -589,7 +592,7 @@ pub fn App.hear(mut a: App) {
         // A step nobody can see is worth more than one they can.
         if hidden && staff { h.gain *= 1.4 }
         // A shot has always told its own distance and walls: see `bang` in web/audio.js. It needs only the direction.
-        let much = if e.kind == .Shot { (if h.dull > 0.0 { 1.0 } else { sim.minf(d / carry, 1.0) }) + (if a.sim.world.roofed(e.x, e.z) { 2.0 } else { 0.0 }) } else if mine && (e.kind == .Take || e.kind == .Kill) { a.in_a_row(e) } else { e.b }
+        let much = if e.kind == .Shot { (if walled { 1.0 } else { sim.minf(d / carry, 1.0) }) + (if a.sim.world.roofed(e.x, e.z) { 2.0 } else { 0.0 }) } else if mine && (e.kind == .Take || e.kind == .Kill) { a.in_a_row(e) } else { e.b }
         if e.kind == .Shot { h.dull = 0.0; h.far = 0.0 }
         a.cue_at(number(e.kind), h, if staff { e.a + 10.0 * a.treader(e.x, e.z).to_f32() } else { e.a }, much)
         if a.scene.flushed > 0.0 { h.gain *= a.scene.flushed; a.cue_at(48.0, h, 0.0, 0.0); a.scene.flushed = 0.0 }

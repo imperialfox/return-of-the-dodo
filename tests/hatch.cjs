@@ -61,9 +61,15 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   check(/To do there/.test(await text()), 'errands are listed'); await h.hit(MAP); check(await state() === 8, 'the map opens', await state());
   if (touch) await h.hit(1); else if (pad) await h.press(1); else await g.key('Escape'); await step(3); check(await state() === 6, 'and shuts to the hatch', await state());
   await h.hit(420); await h.hit(401); p = await pro(); check(p.place === 0 && p.level === 1, 'place and roughness are still chosen', [p.place, p.level]);
+  // Tweaks, on top of the level. The last check of all controls is made with their cards open.
+  const TWEAK = 3800, OPEN = 3806; await h.hit(OPEN); check(await has(TWEAK) && await has(TWEAK + 3) && !await has(MAP) && !await has(TWEAK + 4), 'the tweaks stand where the map was, all as usual', Object.keys((await h.controls()).c));
+  await h.hit(TWEAK); for (let i = 0; i < 4; i++) await h.hit(TWEAK + 1); p = await pro(); check(p.tweaks === (1 | 4 << 3) && p.level === 1, 'each is changed by itself and kept', [p.tweaks, p.level]);
+  check(/enemy health 125 %, damage to you 75 %/.test(await text()), 'and the hatch says so', await text()); await shot('tweaks');
+  await h.hit(TWEAK + 4); check((await pro()).tweaks === 0 && /As intended/.test(await text()), 'one press puts all back'); await h.hit(TWEAK + 2);
   const { c } = await h.controls(), v = page.viewportSize(), over = Object.entries(c).filter(([, q]) => q[0] < 0 || q[1] < 0 || q[0] + q[2] > v.width + 1 || q[1] + q[3] > v.height + 1); check(!over.length, 'every control is on the glass', over);
   const list = Object.entries(c), hits = []; for (const [a, q] of list) for (const [b, r] of list) if (+a < +b && q[0] < r[0] + r[2] - 1 && r[0] < q[0] + q[2] - 1 && q[1] < r[1] + r[3] - 1 && r[1] < q[1] + q[3] - 1) hits.push([a, b]); check(!hits.length, 'and none lies on another', hits);
   const due = parseInt((await text()).match(/(\d+) rupees/)[1], 10), had = (await pro()).cash;
+  await h.hit(OPEN); check(await has(MAP) && !await has(TWEAK), 'and the map comes back');
   await h.hit(410); check(await state() !== 6, 'and off it goes', await state()); p = await pro(); check(p.insured === 2 && p.cash === had - due, 'the insurance is paid on the way', [p.insured, had, due, p.cash]);
   if (await state() === 11) await h.hit(800);
   await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -20, 20, 0, 800)); for (let i = 0; i < 60 && await state() !== 12; i++) await step(120);
