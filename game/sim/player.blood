@@ -148,8 +148,11 @@ fn Sim.drawn(s: Sim, assist: f32, yaw: f32, reach: f32) -> (f32, f32) {
     (wrap_pi(pull), far)
 }
 
+/// Metres from one step to the next.
+pub fn Player.step_long(p: Player) -> f32 { if p.sprint { 1.15 } else if p.sneak { 0.62 } else { 0.82 } }
+
 pub fn Sim.footsteps(mut s: Sim, moved: f32) {
-    let stride: f32 = if s.me.sprint { 1.15 } else if s.me.sneak { 0.62 } else { 0.82 }
+    let stride = s.me.step_long()
     let was = (s.me.walked / stride).floor()
     s.me.walked += moved
     if (s.me.walked / stride).floor() == was || s.me.dodge > 0.0 { return }

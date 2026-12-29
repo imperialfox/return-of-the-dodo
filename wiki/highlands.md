@@ -49,7 +49,7 @@ In the north-west, where the Company took its measurements. A strongbox in what 
 ## Leaving the highlands
 <!-- also: exit highlands -->
 
-Four ways, all marked on the map, with [the nearest one shut](ways-out.md) from your fourth trip on: the log hoist costs noise, the goat track wants light pockets, the tea porter costs money and the timber flume wants its engine started first.
+Four ways, each on the map [once you have seen it](ways-out.md), with [the nearest one shut](ways-out.md) from your fourth trip on: the log hoist costs noise, the goat track wants light pockets, the tea porter costs money and the timber flume wants its engine started first.
 
 ## The log hoist
 <!-- also: bell lift crane hoist -->

@@ -31,9 +31,9 @@ const part = (it, k) => (it.fit >> (8 * k)) & 255;
   for (const f of ['save_v1_home', 'save_v1_raid', 'save_v2_home', 'save_v2_raid', 'save_v3_home', 'save_v3_raid', 'save_v4_home', 'save_v4_raid', 'save_v5_home', 'save_v5_raid', 'save_v6_home', 'save_v6_raid', 'save_v10_home', 'save_v10_raid', 'save_v12_home', 'save_v12_raid', 'save_v14_home', 'save_v14_raid', 'save_v15_home']) {
     const text = fs.readFileSync(path.join(__dirname, 'data', `${f}.txt`), 'utf8').trim(), was = JSON.parse(text.slice(text.indexOf('{')));
     const ok = await give(text), now = ok && await save();
-    // What later versions added: parts on a gun, a choice of places, seven more errands, a list of proofs, and somewhere to hang a machete.
-    const bare = (o) => JSON.stringify(o, (k, v) => ['fit', 'place', 'map', 'proofs', 'insured', 'jobs', 'aside', 'lent', 'chores', 'clothes', 'tweaks', 'look', 'known'].includes(k) ? undefined : k === 'errands' ? v.slice(0, 9) : k === 'worn' ? v.slice(0, 5) : v);
-    if (ok) check(now.pro.place === 0 && now.pro.errands.length === 16 && now.pro.worn.length === 6 && now.pro.worn[5].id === 0 && now.pro.clothes === 0 && now.pro.tweaks === (f === 'save_v15_home' ? was.pro.tweaks : 0) && now.pro.look === 103494661 && now.pro.remains.every((r) => r.map === 0), `${f} belongs to the coast`, [now.pro.place, now.pro.errands.length]);
+    // What later versions added: parts on a gun, a choice of places, seven more errands, a list of proofs, somewhere to hang a machete, and which ways out have been seen, and recipes read.
+    const bare = (o) => JSON.stringify(o, (k, v) => ['fit', 'place', 'map', 'proofs', 'insured', 'jobs', 'aside', 'lent', 'chores', 'clothes', 'tweaks', 'look', 'ways', 'known'].includes(k) ? undefined : k === 'errands' ? v.slice(0, 9) : k === 'worn' ? v.slice(0, 5) : v);
+    if (ok) check(now.pro.place === 0 && now.pro.errands.length === 16 && now.pro.worn.length === 6 && now.pro.worn[5].id === 0 && now.pro.clothes === 0 && now.pro.tweaks === (f === 'save_v15_home' ? was.pro.tweaks : 0) && now.pro.look === 103494661 && now.pro.ways === null && now.pro.remains.every((r) => r.map === 0), `${f} belongs to the coast`, [now.pro.place, now.pro.errands.length]);
     check(ok && bare(now.pro) === bare(was.pro) && now.raid.length === was.raid.length, `${f} still loads, nothing lost`, ok && bare(now.pro).slice(0, 150));
   }
 

@@ -6,7 +6,7 @@ The hatch leads to three places. This page is the Cane Coast; the others are [th
 ## Reading the map
 <!-- also: where am i lost find my way arrow marker marked navigate direction which way north south compass turned tilted angle rotated style styles scanner radar painted painting company survey change map look rings scan percent percentage complete -->
 
-The Map control opens it, and the trip goes on while you look. The map is turned the way your view is: up the screen is up the map, and the small N shows north. The arrow is you, pointing the way you face. A door sign marks each way out, a red skull is what you left when you died, a gold padlock is a door you have the key for, and a wheel is an [engine](places.md) you can start.
+The Map control opens it, and the trip goes on while you look. The map is turned the way your view is: up the screen is up the map, and the small N shows north. The arrow is you, pointing the way you face. A door sign marks each way out [you have found](ways-out.md), a red skull is what you left when you died, a gold padlock is a door you have the key for, and a wheel is an [engine](places.md) you can start.
 
 The button above the map changes which map you hold. All three show the same things, and the game remembers your choice.
 

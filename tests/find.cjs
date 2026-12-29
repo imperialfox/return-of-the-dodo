@@ -22,10 +22,13 @@ const thing = ([id, n = 1] = [0, 0]) => ({ id, n, cond: 1, load: 0, round: 0, fi
   const old = await settings(); delete old.fresh; await page.evaluate((t) => dodo.give(1, t), JSON.stringify(old)); await step(1); check(JSON.stringify((await settings()).fresh) === '[]', 'old settings load, with nothing marked', (await settings()).fresh);
 
   // Out on the island: the list of ways out.
-  let r = await file('save_v5_raid.txt'); r.raid[0].mobs = []; r.raid[0].caches = []; r.raid[0].t = 100; Object.assign(r.raid[0].me, { x: -20, z: 30, bleed: 0, hp: 100 }); r.pro.pack = r.pro.pack.map(() => thing()); r.pro.raids = 4; await give(r); await enter(); await step(90); await enter(); await step(3);
+  let r = await file('save_v5_raid.txt'); r.raid[0].mobs = []; r.raid[0].caches = []; r.raid[0].t = 100; Object.assign(r.raid[0].me, { x: -20, z: 30, bleed: 0, hp: 100 }); r.pro.pack = r.pro.pack.map(() => thing()); r.pro.raids = 4; r.pro.ways = 15; await give(r); await enter(); await step(90); await enter(); await step(3);
   const list = async () => { if (touch) await g.tap(437, 22); else if (pad) { await down([6]); await step(3); await down([6, 8]); await step(3); await down([6]); await step(2); await down([]); await step(2); } else await g.key('l'); await step(10); };
   await list(); let t = await text(); check(await state() === 0 && /open/.test(t) && /not called yet/.test(t) && /150 rupees/.test(t) && /\d+ m/.test(t), 'the ways out are listed, with what each wants', [await state(), t]); await shot('ways');
+  check(!/more to find/.test(t), 'none is missing for a dodo that has seen them all', t);
   await list(); await step(40); check(!/not called yet/.test(await text()), 'and put away again', await text());
+
+  delete r.pro.ways; await give(r); await enter(); await step(90); await enter(); await step(3); await list(); t = await text(); check(/3 more to find/.test(t) && !/not called yet/.test(t), 'and one that has seen none is told how many', t); await list();
 
   // Home, with the stash full of this and that.
   let s = await file('save_v5_home.txt'); const stash = [[LIGHT, 60], [BAND, 5], [SHED], [BRASS, 4], [1], [14], [7, 30]]; s.pro.stash = s.pro.stash.map((_, i) => thing(stash[i])); s.pro.pack = s.pro.pack.map(() => thing()); await give(s);
