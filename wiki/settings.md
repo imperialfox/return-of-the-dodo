@@ -26,10 +26,11 @@ Sounds, music, and wind and sea each have their own level in Settings. If your c
 Picture quality adjusts itself unless you fix it on High or Low. There is no limit on the frame rate: the game draws as often as your screen and browser allow. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
 
 ## Easier to see
-<!-- also: accessibility colourblind colorblind color colour blind red green blue yellow tritan deutan protan font text bigger larger small print read letters flash flashing lights epilepsy photosensitive lightning strobe damage numbers hide off -->
+<!-- also: accessibility colourblind colorblind color colour blind red green blue yellow tritan deutan protan font text bigger larger small print read letters flash flashing lights epilepsy photosensitive lightning strobe damage numbers hide off circle spotlight halo light around me smaller bigger dark darkness -->
 
 A button at the top of Settings.
 
+- **Circle round the dodo**: how big the circle of light around you is on a trip. It changes only the picture. You still notice anyone within about four metres, whichever way you face, even where it is dark.
 - **Colours**: green, gold and red mean fine, look here and trouble all over the game. If two of them look alike to you, choose which pair, and others stand in. How rare a thing is gets the same care.
 - **Small print**: the smallest words grow most, in every menu and over the world. To make everything larger, use "Interface size" on the first page.
 - **Lightning and gunfire**: let them glow softly instead of flashing.
