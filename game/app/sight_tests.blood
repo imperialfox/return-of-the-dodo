@@ -49,3 +49,13 @@ test "small print grows and headings do not" {
     assert grown(12.0, true) < grown(15.0, true) // and what was larger stays larger
     assert grown(26.0, true) == 26.0
 }
+
+test "a slower pace is for a trip made alone, and nowhere else" {
+    let a = App.new(7)
+    a.set.pace = 2
+    assert a.haste() == 1.0
+    a.sim.deploy(7)
+    assert a.haste() < 0.71 && a.haste() > 0.69
+    a.sim = sim.Sim.night_shift(3, 0, 1)
+    assert a.haste() == 1.0
+}

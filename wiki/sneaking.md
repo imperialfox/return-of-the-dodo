@@ -12,6 +12,15 @@ Nobody knows where you are until they see or hear you. Keep it that way and most
 - Opening a container makes a small noise. Ringing the bell for the boat is heard 46 metres away.
 - Walls muffle sound, and so does the storm.
 
+## What you walk on
+<!-- also: surface ground floor leaves leaf moss boards planks deck creak creaky squeak sand rustle underfoot quiet loud -->
+
+The ground has opinions about your feet, and shares them.
+
+- Dry leaves lie under every big tree and carry a step almost half as far again. Boards are nearly as bad, and now and then one creaks.
+- Moss halves it. It grows in green cushions on open ground, and is worth a detour.
+- Sand is a quarter quieter than earth or grass.
+
 ## What they see
 <!-- also: vision sight spot detect notice meter eye cane grass dusk dark night -->
 
@@ -19,15 +28,44 @@ They see what is in front of them. Creeping makes you harder to spot, and runnin
 
 Tall cane is the best place to hide. Walking through it you are hard to see, and standing still in it you nearly vanish unless they are close enough to trip over you.
 
+Offices and stores are the Company's own. Anybody who sees you in one makes up their mind a third faster.
+
+## Barrels, crates and nests
+<!-- also: hide hiding spot spots place inside barrel crate nest ordinary bird pretend still climb in get in disguise -->
+
+Stand beside a plain barrel, a stack of crates or a nest and press Use to get in. Use again, a step, a shot or a peck gets you out.
+
+- In a barrel or among crates nobody sees you. The hat shows, and nobody has ever remarked on it.
+- On a nest you sit still and are an ordinary bird. Clerks, macaques and Bailiffs believe it until they are about two and a half metres away. Auditors, Trackers and bosses do not believe it at all.
+- Get in while somebody is watching and it does not count.
+- Whoever is searching for you may stop and look inside.
+
+## The dark
+<!-- also: shadow shadows light lantern lanterns lamp lamps blow out dark night darkness moon -->
+
+In full dark you are close to half as easy to see. It is dark at dusk, dim indoors at any hour, and a little dim under trees. A lantern spoils it for 7 metres round.
+
+So blow the lantern out: stand under it and press Use, or hit the post with a pebble from further off. Clerks, auditors and the Factor carry matches. One who sees a light go out comes to see why, and lights it again.
+
+A small moon beside the eye in your health corner means that you are standing in the dark.
+
+## Pebbles and bait
+<!-- also: distract distraction distractions lure pebble pebbles stone rock throw fruit coconut bait noise decoy whistle -->
+
+When you carry nothing else to throw, Throw throws a pebble. There is always another. With tins in your pockets, Swap throw goes on past them to the pebble; on a controller it comes after the last thing on the hotbar.
+
+- A pebble is heard 9 metres from where it lands, and whoever hears it goes there to look. The pale ring shows how far.
+- After the pebble comes a green coconut, if you carry one. Left lying, it draws a hungry clerk, macaque or Bailiff from 13 metres. They take about 7 seconds over it and see half as well meanwhile. Auditors do not eat at work.
+
 ## Morning, afternoon and dusk
 <!-- also: time day hour sun sunset evening light lamps lantern night getting dark -->
 
-A trip starts in the morning, in the afternoon or at dusk, and stays there: only the sun creeps on a little. At dusk you are a quarter harder to spot. After eight minutes the cyclone darkens the sky at any hour. How dark the island looks to you is a setting, under [Easier to see](settings.md).
+A trip starts in the morning, in the afternoon or at dusk, and stays there: only the sun creeps on a little. Dusk is [dark](#the-dark), except near a lantern. After eight minutes the cyclone darkens the sky at any hour. How dark the island looks to you is a setting, under [Easier to see](settings.md).
 
 ## When you are noticed
 <!-- also: alert spotted chase lose escape exclamation question mark -->
 
-A meter fills over the head of anyone who is starting to notice you. Get out of sight before it fills. If they do lose you, they [search](#when-they-lose-you). A [Tracker](company.md) is the exception: hiding does not lose it, but water does.
+An eye opens and fills over the head of anyone who is starting to notice you, gold at first and red when they are nearly sure. Get out of sight before it is full. The eye in your health corner shows the surest of them, even one you cannot see yourself. It is shut while you are hidden. If they do lose you, they [search](#when-they-lose-you). A [Tracker](company.md) is the exception: hiding does not lose it, but water does.
 
 ## When they lose you
 <!-- also: searching looking hunt hunting stop chasing -->
@@ -37,6 +75,7 @@ They go to where they last saw you, look round, and then search for about 15 sec
 - They look where they cannot see from where they stand: in cane, in houses, behind things.
 - They remember which way you were running and look there first. Turn once you are out of sight.
 - Two who search divide the places between them, and somebody who was only called over joins in.
+- Some of them look inside barrels and crates.
 - Standing still in cane still works, until one of them walks right up to you. Keep moving away from where you were seen.
 
 ## The way they walk

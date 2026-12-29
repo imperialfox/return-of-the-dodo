@@ -83,17 +83,45 @@ On the Deck's own screen the game chooses the Steam Deck level, a limit of 45 pi
 ## Easier to see
 <!-- also: accessibility colourblind colorblind color colour blind red green blue yellow tritan deutan protan font text bigger larger small print read letters flash flashing lights epilepsy photosensitive lightning strobe damage numbers hide off circle spotlight halo light around me smaller bigger dark darkness -->
 
-A button at the top of Settings.
+"Make it easier" at the top of Settings has three pages. This is the first, "See".
 
 - **Circle round the dodo**: how big the circle of light around you is on a trip. It changes only the picture. You still notice anyone within about four metres, whichever way you face, even where it is dark.
 - **Darkness out of sight**: how dark the island is where the dodo cannot see. 50 is usual. Whoever you cannot see stays hidden, however light it is.
 - **Colours**: green, gold and red mean fine, look here and trouble all over the game. If two of them look alike to you, choose which pair, and others stand in. How rare a thing is gets the same care.
 - **Small print**: the smallest words grow most, in every menu and over the world. To make everything larger, use "Interface size" on the first page.
 - **Red edges when bleeding**: the faint red at the borders of the picture while you bleed. On unless you turn it off.
+- **Dark edges when aiming**: the picture darkens softly towards its borders while you hold your aim, and clears when you let go. It is only for show and hides nobody. On unless you turn it off.
 - **Lightning and gunfire**: let them glow softly instead of flashing.
+- **Ring round enemies**: everyone of the staff you can see stands in a ring, red once they are after you.
 - **Damage numbers**, with the tally of a quick streak, and the **signs to the ways out** can be turned off here.
 
 If your device asks for less motion, the game starts with camera shake off and soft light.
+
+## Easier to hear
+<!-- also: accessibility deaf hard of hearing captions caption subtitles subtitle closed text for sounds mute muted no sound silent hear footsteps -->
+
+The second page of "Make it easier". With **Sounds in words** on, what you hear from out of sight is written at the left of the screen: footsteps, hooves, voices, shots, a hissing fuse. A dart beside each word points to where it came from. Only what could be heard is written, so walls, distance and weather count as they do for the ears.
+
+## Easier to control
+<!-- also: accessibility motor one hand hold toggle press once instead of holding slow slower speed pace game speed reaction time tired hands -->
+
+The third page of "Make it easier".
+
+- **Running, on a keyboard**: hold the key, or press it once and run until you stand still or press again.
+- **Taking careful aim**: hold the button, or press it once and the gun stays up until you press again, start to run or open a panel.
+- **Pace of a trip**: everybody slows down together, by about a seventh or by nearly a third. Not on a shared trip, nor at the mill.
+
+## Taking photographs
+<!-- also: photo mode photograph photographs photo picture pictures snapshot postcard pose selfie frame border -->
+Choose Photograph in the pause menu, or type `/photo`. The world holds still for as long as you like, on a trip or in the Nest, and nothing can happen to you meanwhile.
+
+- **Where you stand:** drag to go round the dodo, scroll or pinch to come nearer. To move along, use the right mouse button, W A S D or two fingers. On a controller the sticks do both, and the shoulder buttons zoom. It stays within nine metres of the dodo.
+- **The dodo looks:** as it was, at you, to the side or away.
+- **Border:** a postcard, a museum label or the black bars of a film.
+- **Light** and **Out of sight**, out of doors only: another hour of the day, and the places the dodo cannot see lit up. Whoever it cannot see stays out of the picture all the same.
+- **Take the picture** saves it as a file, without the panel. Space or the right trigger does the same.
+
+A shared trip has no photo mode, because the others would not hold still.
 
 ## The live readout
 <!-- also: show fps counter frame rate ping latency monitor overlay -->

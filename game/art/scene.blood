@@ -125,6 +125,12 @@ pub struct Scene {
     pub calm: bool
     /// Do the borders of the picture turn faintly red while the dodo bleeds, and how far have they got?
     pub rims: bool
+    /// How dark the edges get while the dodo aims, 0 to 1, and how long it has to aim first: a thumb on glass aims at every shot.
+    pub close: f32
+    pub patience: f32
+    /// Seconds of aiming, or below 0 since; and how far the edges have closed in.
+    aimed: f32
+    pub focus: f32
     pub rim: f32
     /// From the command line, for the test room: how big the dodo is drawn, and whether it sees in the dark.
     pub dodo_size: f32
@@ -137,6 +143,8 @@ pub struct Scene {
     pub antics: Antics, pub swell: f32, pub nape: (f32, f32, f32), pub downpour: Vec<Rupee>, pub flipped: bool, floor_lit: bool
     /// The camera has been let go, and is over this spot.
     pub adrift: bool, pub fly_x: f32, pub fly_z: f32
+    /// Photo mode's own camera: see studio.blood.
+    pub studio: Studio
     /// How far round the dodo the picture is lit whichever way it looks, metres. The player chooses it; what is noticed there stays `sim.VIEW_NEAR`.
     pub halo: f32
     /// How dark it is where the dodo cannot see: 1 is usual, 0 not at all, and above 1 goes towards black.
@@ -193,13 +201,15 @@ pub struct Scene {
     pub rays: Vec<f32>
 }
 
+/// The most light the edges lose while the dodo aims.
+const AIM_EDGE: f32 = 0.34
 pub const FRAME: u64 = 104
 pub const RAYS: u64 = 256
 
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, mood: NO_MOOD, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, plump: 0.0, bird: GROWN, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, rims: true, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0,
+        antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, plump: 0.0, bird: GROWN, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, blow: 0.0, blow_at: 0, blow_x: 0.0, blow_z: 0.0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -354,7 +364,7 @@ pub fn Scene.back(c: Scene) -> f32 { (21.0 * sim.maxf(1.0, 1.35 / c.aspect)) * c
 pub fn Scene.half(c: Scene) -> f32 { c.back() * c.aspect / LENS }
 
 /// How far up the picture the ground goes on, as a share of `back`. The lower the camera looks, the further.
-pub fn Scene.ahead(c: Scene) -> f32 { 0.56 + sim.maxf(PITCH - c.pitch, 0.0) * 1.2 }
+pub fn Scene.ahead(c: Scene) -> f32 { if c.studio.on { return reach_up(c.pitch) }; 0.56 + sim.maxf(PITCH - c.pitch, 0.0) * 1.2 }
 
 /// How many units of a screen `h` tall a metre takes up, in the middle of the picture.
 pub fn Scene.metre(c: Scene, h: f32) -> f32 { h * 0.5 * LENS / c.back() }
@@ -514,6 +524,8 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     c.frame[83] = s.world.map.to_f32()
     let room = [c.room.x0, c.room.z0, c.room.x1, c.room.z1]
     for i in 0..4u64 { c.frame[96 + i] = room[i] }
+    c.frame[101] = sim.smooth(0.0, 1.0, c.focus)
+    c.frame[102] = c.frame[101] * c.close * AIM_EDGE
     c.frame[100] = c.rim * (if c.calm { 0.7 } else { 0.8 + 0.2 * (c.time * 2.0).sin() })
 }
 
@@ -680,6 +692,10 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     // While one is up they come back only part of the way.
     let out = sim.maxf(s.blackout(c.calm), if s.boss_up() { 0.28 } else { 0.0 })
     c.dead = if out > c.dead { out } else if c.calm || s.is_horde() && s.horde[0].rest <= 0.0 { sim.maxf(c.dead - dt * 0.8, out) } else { out }
+    // Aiming has to last a moment before the edges close in, and to stop for one before they open, or they would pump with every shot.
+    let aims = s.phase == .Raid && s.me.ads > 0.6 && !s.me.dead
+    c.aimed = if aims { sim.maxf(c.aimed, 0.0) + dt } else if c.aimed > 0.0 { 0.0 } else { c.aimed - dt }
+    if aims && (c.aimed > c.patience || c.focus > 0.05) { c.focus = sim.minf(c.focus + dt * 2.2, 1.0) } else if !aims && c.aimed < -0.3 || s.phase != .Raid { c.focus = sim.maxf(c.focus - dt * 1.8, 0.0) }
     // Creeps in, and is gone as soon as the bleeding is.
     let bleeds = c.rims && s.phase == .Raid && s.me.bleed > 0.0 && !s.me.dead
     c.rim = if bleeds { sim.mix(c.rim, 1.0, sim.ease(3.0, dt)) } else { sim.maxf(c.rim - dt * 3.0, 0.0) }
@@ -706,6 +722,7 @@ pub fn Scene.grow(mut c: Scene, first: u64, x: f32, y: f32, z: f32, k: f32) {
 
 /// Before the looking-glass the camera comes down to a dodo's height, and the dodo turns round slowly to be seen from all sides.
 priv fn Scene.pose(mut c: Scene, dt: f32) {
+    if c.studio.on { c.pitch = c.studio.tilt; return }
     c.mirror = if c.snap && !c.posing { 0.0 } else { sim.mix(c.mirror, if c.posing { 1.0 } else { 0.0 }, sim.ease(5.0, dt)) }
     if !c.posing && c.mirror < 0.003 { c.mirror = 0.0; c.twirl = 0.0 }
     c.pitch = sim.mix(sim.mix(LOW_PITCH, PITCH, sim.smooth(0.36, 0.85, c.wide)), 0.56, c.mirror)

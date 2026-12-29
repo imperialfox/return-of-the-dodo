@@ -120,6 +120,59 @@ pub fn App.murmurs(mut a: App, dt: f32) {
     a.cue_at(MURMUR, h, kind.to_f32(), if a.sim.mobs[i].mood == .Idle { 0.0 } else { 1.0 })
     a.ears.hark = sim.maxf(a.ears.hark, 0.7)
     if sim.dist(x, z, a.sim.me.x, a.sim.me.z) < 10.0 { a.echo_ring(x, z, 0) }
+    if h.gain > 0.03 { a.put_in_words(if a.sim.mobs[i].mood == .Idle { "Humming" } else { "Muttering" }, x, z) }
     // More of them talk more often, but never all at once.
     a.ears.hum = a.scene.rng.range(3.5, 6.5) / sim.minf(1.0 + 0.35 * (able.len() - 1).to_f32(), 2.0)
+}
+
+/// A sound from out of sight, in words, for whoever cannot hear it or plays without sound. It tells no more than the sound does.
+pub struct Caption { pub text: str, pub x: f32, pub z: f32, pub t: f32 }
+
+/// Seconds a caption stays.
+pub const FADES: f32 = 2.6
+
+/// What to call a sound, or nothing for those that need no words.
+pub fn sound_word(e: sim.Event, staff: bool, who: u32) -> str {
+    if staff { return if sim.tusked(who) { "Hooves" } else if who == sim.MACAQUE { "Scampering" } else if who == sim.TRACKER { "Paws" } else { "Footsteps" } }
+    match e.kind {
+        .Shot => if e.a >= 10.0 { "Gunshot" } else { "" }
+        .Alert => "A shout"
+        .Notice => "A puzzled noise"
+        .Lost => "A sigh"
+        .Snort => "A snort"
+        .Panic => "Panic"
+        .Crash => "A crash"
+        .Blast => "An explosion"
+        .Lit => "A hissing fuse"
+        .Twang => "A tripwire"
+        .Scratch => "Scratching"
+        .Puff => if e.a > 0.0 { "A match" } else { "" }
+        _ => ""
+    }
+}
+
+pub fn App.put_in_words(mut a: App, s: str, x: f32, z: f32) {
+    if a.set.words == 0 || s.len() == 0 { return }
+    // The same sound again from about there moves its caption instead of adding one.
+    for i in 0..a.heard.len() { if a.heard[i].text == s && sim.dist(a.heard[i].x, a.heard[i].z, x, z) < 6.0 { a.heard[i].x = x; a.heard[i].z = z; a.heard[i].t = 0.0; return } }
+    if a.heard.len() >= 3 { let _ = a.heard.try_remove(0) }
+    a.heard.push(Caption { text: s.clone(), x, z, t: 0.0 })
+}
+
+/// The captions, down the left side: a dart that points to where the sound came from, and the word for it.
+pub fn App.captions(mut a: App) {
+    let small = a.ui.small
+    let size: f32 = if small { 15.0 } else { 19.0 }
+    let h = size + 13.0
+    let x = a.ui.l + (if small { 12.0 } else { 18.0 })
+    let y = if a.ui.dev == .Touch { a.ui.t + 76.0 } else { a.ui.h * 0.40 }
+    for i in 0..a.heard.len() {
+        let q = a.heard[i].clone()
+        let k = sim.smooth(0.0, 0.1, q.t) * (1.0 - sim.smooth(FADES - 0.5, FADES, q.t))
+        let (dx, dz) = art.screen_way(a.scene.turn, q.x - a.sim.me.x, q.z - a.sim.me.z)
+        a.ui.frame(rect(x, y, a.ui.width(BODY, size, q.text) + h + 14.0, h), INK, 0.80 * k, 9.0, CREAM, 0.18 * k, 1.2)
+        a.ui.dart(x + h * 0.55, y + h * 0.5, h * 0.40, dx.atan2(0.0 - dz), GOLD, k)
+        a.ui.text(BODY, size, x + h + 4.0, y + h * 0.5, q.text, CREAM, k, .Left)
+        y += h + 5.0
+    }
 }
