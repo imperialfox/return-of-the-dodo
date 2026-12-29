@@ -42,9 +42,11 @@ Every other copy of the game moves by file: "Keep a copy" in the nest, then "Loa
 
 "Health bar" in Settings changes how your health is shown, also in the middle of a trip. All three tell you the same.
 
-- **Tail plume**: a white tail feather. Hits strip it back to the bare quill.
-- **Long dodo**: one very long dodo. Hits pluck it, from the tail end up, and its face shows how it feels about that.
+- **Tail plume**: a tail feather in the colours of your dodo. Hits strip it back to the bare quill.
+- **Long dodo**: one very long dodo, in the colours of yours. Hits pluck it, from the tail end up, and its face shows how it feels about that.
 - **Quiet one**: a figure and a slim bar, each block 20 health.
+
+Pick the colour at the [looking-glass](nest.md) in the Nest. Whatever it is, the bar turns red when little health is left.
 
 With the last two, a small feather shows your load as well: the fuller it is, the more you carry. Amber is heavy, red is overloaded.
 

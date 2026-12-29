@@ -1,5 +1,5 @@
 // Rasterises the typefaces and the drawn symbols into one sheet, and measures it for the Blood side.
-const W = 2048, H = 1408, GLYPHS = 224;
+const W = 2048, H = 1664, GLYPHS = 224;
 // The display face is large, so it carries only the accents the island's French and Creole names use.
 const ACCENTS = 'àâçèéêëîïôùûÈÉ';
 
@@ -39,21 +39,25 @@ const SYMBOLS = [
 
 // Drawings with colours of their own, for the health bar: how wide and high in the interface's units, then the strokes of a pen. In the order of the D_ constants in
 // game/app/vitals.blood, from place FIRST among the symbols. The host only holds the pictures; which one, where and how much of it is the game's affair.
-const FIRST = 96, INK = '#10201f', BLUE = '#5f86ad', DEEP = '#38567c', PALE = '#a9c6de', GOLD = '#f0b13e';
+const FIRST = 96, INK = '#10201f', GOLD = '#f0b13e';
 /** `d` filled, then lined. */
 const shape = (g, d, fill, line, width) => { const p = new Path2D(d); if (fill) { g.fillStyle = fill; g.fill(p); } if (line) { g.strokeStyle = line; g.lineWidth = width; g.stroke(p); } };
 const dot = (g, x, y, r, fill) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = fill; g.fill(); };
-/** The dodo's head, looking left: calm, worried or dizzy. Three separate heads, because a face is no place for a slider. */
+/** The feathers of the dodo's head, looking left, in greys to be coloured. The face goes over them. */
+const nape = (g) => {
+  g.translate(102, 9); g.scale(-1, 1);
+  shape(g, 'M12 36C2 34 -4 26 -5 18C1 22 6 22 10 21C5 14 5 6 8 0C12 7 17 11 22 12C23 4 28 -3 35 -5C33 2 35 9 40 15Z', '#fff', INK, 2.4);
+  shape(g, 'M8 74C0 40 12 12 38 12C56 12 62 26 60 44C58 60 58 70 62 80C46 90 20 88 8 74Z', '#d8d8d8', INK, 2.6);
+  shape(g, 'M10 70C4 46 12 24 26 16C18 34 20 58 32 80C22 82 14 78 10 70Z', '#8f8f8f'); shape(g, 'M16 40q6 6 11 0M14 52q6 7 12 0M17 64q6 7 12 0', null, '#fff', 2.2);
+};
+/** Its face and what it wears: calm, worried or dizzy. Three separate heads, because a face is no place for a slider. */
 const head = (mood) => (g) => {
   g.translate(102, 9); g.scale(-1, 1);
-  shape(g, 'M12 36C2 34 -4 26 -5 18C1 22 6 22 10 21C5 14 5 6 8 0C12 7 17 11 22 12C23 4 28 -3 35 -5C33 2 35 9 40 15Z', '#f4f1ea', INK, 2.4);
-  shape(g, 'M8 74C0 40 12 12 38 12C56 12 62 26 60 44C58 60 58 70 62 80C46 90 20 88 8 74Z', BLUE, INK, 2.6);
-  shape(g, 'M10 70C4 46 12 24 26 16C18 34 20 58 32 80C22 82 14 78 10 70Z', DEEP); shape(g, 'M16 40q6 6 11 0M14 52q6 7 12 0M17 64q6 7 12 0', null, PALE, 2.2);
   shape(g, 'M46 34C62 24 84 28 92 44C98 56 94 68 88 74C84 62 74 60 62 62C50 64 42 50 46 34Z', '#f6c93d', INK, 2.6);
   shape(g, 'M72 30C86 32 94 42 95 54C95 64 92 70 88 74C84 63 77 60 70 61C77 52 78 40 72 30Z', '#a83a1e'); shape(g, 'M80 37C87 41 90 48 90 55', null, '#e58a62', 3);
   shape(g, 'M50 61C58 64 68 62 76 63C70 71 56 72 48 66Z', '#dca02c', INK, 2.2); dot(g, 61, 40, 1.8, INK);
   dot(g, 40, 34, 13.2, INK); dot(g, 40, 34, 10.8, '#fffdf5');
-  if (mood < 2) { dot(g, 43 - mood, 35 + mood, 6.6, '#ef9a22'); dot(g, 44 - mood, 35 + mood, 3.6, INK); dot(g, 45.5 - mood, 33 + mood, 1.4, '#fff'); shape(g, mood ? 'M27 31Q38 17 53 21L53 27Q40 25 28 36Z' : 'M28 26Q39 16 52 25L52 28Q40 22 28 31Z', DEEP, INK, 1.6); }
+  if (mood < 2) { dot(g, 43 - mood, 35 + mood, 6.6, '#ef9a22'); dot(g, 44 - mood, 35 + mood, 3.6, INK); dot(g, 45.5 - mood, 33 + mood, 1.4, '#fff'); shape(g, mood ? 'M27 31Q38 17 53 21L53 27Q40 25 28 36Z' : 'M28 26Q39 16 52 25L52 28Q40 22 28 31Z', '#3a3f4a', INK, 1.6); }
   else shape(g, 'M34 28L46 40M46 28L34 40', null, INK, 3.6);
   if (mood) { g.save(); g.translate(22, 62); g.rotate(-0.42); shape(g, 'M-10 -5H11V4H-10Z', '#f3dcb4', INK, 1.6); shape(g, 'M-3 -4v7M4 -4v7', null, '#c9a878', 1.4); g.restore(); }
   shape(g, 'M4 76C20 88 46 90 66 80L69 91C46 102 16 100 1 88Z', mood === 2 ? '#e0573f' : GOLD, INK, 2.6);
@@ -70,6 +74,7 @@ const DRAWINGS = [
   [22, 20, (g) => { shape(g, 'M11 3v12m-6 0h12', null, '#07100f', 7.4); shape(g, 'M11 3v12m-6 0h12', null, GOLD, 4); }],
   // One stroke of a feather from the upper side of its quill, and one from the lower, which is in the shade. In greys, to be coloured.
   ...['#fff', '#d2d2d2'].map((fill, i) => [32, 21, (g) => { if (i) { g.translate(0, 21); g.scale(1, -1); } shape(g, 'M2 20C5 6 15 2 29 2C30 9 19 14 11 20Z', fill, '#8b8b8b', 1); }]),
+  [108, 112, nape],
 ];
 
 export async function makeFont(gl) {

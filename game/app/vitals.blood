@@ -15,14 +15,58 @@ priv const D_SKIN: u32 = 100
 priv const D_TAIL: u32 = 101
 priv const D_FOOT: u32 = 102
 priv const D_VANE: u32 = 103
+priv const D_NAPE: u32 = 105
 
 priv const NIGHT: u32 = 0x07100f
 priv const QUILL: u32 = 0xe9c98a
-priv const COAT: u32 = 0x7ba2c4
 priv const WARN: u32 = 0xffb09e
 
 /// Below this share of health everything turns red.
 pub const LOW: f32 = 0.35
+
+/// The colours of a feather, from its down to its tip.
+@derive(Copy)
+pub struct Vane { pub down: u32, pub mid: u32, pub tip: u32 }
+
+pub fn plain_vane(hex: u32) -> Vane { Vane { down: hex, mid: hex, tip: hex } }
+
+/// A place `t` along a feather. The down gives way early, and the tip pales slowly.
+pub fn Vane.at(v: Vane, t: f32) -> u32 { if t < 0.5 { blended(v.down, v.mid, sim.smooth(0.08, 0.40, t)) } else { blended(v.mid, v.tip, sim.smooth(0.5, 1.0, t)) } }
+
+priv fn channel(hex: u32, by: u32) -> f32 { ((hex >> by) & 255).to_f32() }
+priv fn joined(r: f32, g: f32, b: f32) -> u32 { (sim.clampf(r, 0.0, 255.0) + 0.5).to_u32() << 16 | (sim.clampf(g, 0.0, 255.0) + 0.5).to_u32() << 8 | (sim.clampf(b, 0.0, 255.0) + 0.5).to_u32() }
+priv fn blended(a: u32, b: u32, t: f32) -> u32 { joined(sim.mix(channel(a, 16), channel(b, 16), t), sim.mix(channel(a, 8), channel(b, 8), t), sim.mix(channel(a, 0), channel(b, 0), t)) }
+
+/// How light a colour looks, from 0 to 255.
+pub fn lightness(hex: u32) -> f32 { channel(hex, 16) * 0.30 + channel(hex, 8) * 0.59 + channel(hex, 0) * 0.11 }
+
+/// The same colour as light as `want`. Coats are painted dull for the sun, and nothing shines on the interface.
+pub fn lit(hex: u32, want: f32) -> u32 {
+    let k = want / sim.maxf(lightness(hex), 1.0)
+    let c = joined(channel(hex, 16) * k, channel(hex, 8) * k, channel(hex, 0) * k)
+    // What a full channel could not take is made up with white.
+    let short = want - lightness(c)
+    if short > 1.0 { blended(c, 0xffffff, short / (255.0 - lightness(c))) } else { c }
+}
+
+/// The same colour with more, or less, of its own hue in it.
+fn vivid(hex: u32, k: f32) -> u32 {
+    let g = lightness(hex)
+    joined(sim.mix(g, channel(hex, 16), k), sim.mix(g, channel(hex, 8), k), sim.mix(g, channel(hex, 0), k))
+}
+
+/// The coat of a dodo with this look as the interface shows it: brighter than on the island, but a dark coat stays the darker one.
+pub fn coat_of(look: u32) -> u32 {
+    let c = art.bird_of(look).dyes()
+    lit(vivid(c.storm_tip, 1.45), 60.0 + lightness(c.storm_tip) * 0.75)
+}
+
+/// A tail feather off a dodo with this look: its bright feathers for down, then its coat, then its pale ends.
+pub fn vane_of(look: u32) -> Vane {
+    let c = art.bird_of(look).dyes()
+    let mid = coat_of(look)
+    Vane { down: lit(c.teal_tip, 178.0), mid, tip: lit(blended(mid, c.plume_end, 0.35), 228.0) }
+}
 
 /// Where a feather's quill runs, a share `t` along it.
 priv fn bend(t: f32, y: f32, lift: f32, sag: f32) -> f32 { y - lift * (t * 2.8).sin() + sag * t * t }
@@ -32,7 +76,7 @@ priv fn stroke(x: f32, mid: f32, w: f32, h: f32, side: u32, grow: f32) -> Box { 
 
 /// A feather lying from left to right, its quill beginning at (`x`, `y`): full of its strokes up to `v`, bare from there on, and pale where it lost them just now, up to `back`.
 /// `tall` is how far a stroke reaches to either side, `lean` how far along, and `sag` how much the tip hangs.
-pub fn App.feather(mut a: App, x: f32, y: f32, long: f32, tall: f32, lean: f32, n: u32, v: f32, back: f32, hex: u32, sag: f32) {
+pub fn App.feather(mut a: App, x: f32, y: f32, long: f32, tall: f32, lean: f32, n: u32, v: f32, back: f32, vane: Vane, sag: f32) {
     let step = long / n.to_f32()
     let foot = step * 0.62
     let lift = tall * 0.3
@@ -44,6 +88,7 @@ pub fn App.feather(mut a: App, x: f32, y: f32, long: f32, tall: f32, lean: f32, 
         let full = sim.sat(v * n.to_f32() - i)
         let gone = sim.sat(back * n.to_f32() - i)
         let mid = bend(t, y, lift, sag)
+        let hex = vane.at(t)
         for side in 0..2u32 {
             let h = tall * wide
             let w = lean + foot * 2.0
@@ -90,7 +135,7 @@ priv fn App.burden_up(mut a: App, x: f32, y: f32, plume: f32, q: f32) {
     a.ui.sym(15.0 * q, x + 7.0 * q, y, S_WEIGHT, load_ink(band), 0.9)
     let at = x + 20.0 * q
     if plume > 0.0 {
-        a.feather(at + 6.0 * q, y, plume, 8.5 * q, 12.0 * q, 14, k, 0.0, load_ink(band), [0.0f32, 1.5, 4.0, 6.0][band.to_u64()] * q)
+        a.feather(at + 6.0 * q, y, plume, 8.5 * q, 12.0 * q, 14, k, 0.0, plain_vane(load_ink(band)), [0.0f32, 1.5, 4.0, 6.0][band.to_u64()] * q)
         at += plume + 21.0 * q
     }
     a.ui.label(BODY, sim.maxf(15.0 * q, 13.0), at, y, "${tenth(a.sim.weight())} kg, $name", ink, 0.95, .Left)
@@ -120,12 +165,12 @@ pub fn App.vitals(mut a: App) {
 
 priv fn App.creeping(mut a: App, x: f32, y: f32, q: f32) { if a.sim.me.sneak && a.sim.phase == .Raid { a.ui.sym(20.0 * q, x, y, S_EYE, CREAM, 0.9) } }
 
-/// One white tail plume: hits strip it back to the bare quill.
+/// One tail plume in the colours of the dodo it came from: hits strip it back to the bare quill.
 priv fn App.tail_plume(mut a: App, x: f32, y: f32, q: f32, hp: f32, low: bool, more: f32) {
     let long = (178.0 + 24.0 * more) * q
     a.figure(x + 48.0 * q, y + 23.0 * q, 28.0 * q, low)
     // A stroke on each side for every five.
-    a.feather(x + 66.0 * q, y + 23.0 * q, long, 18.0 * q, 25.0 * q, (a.sim.max_hp() / 5.0 + 0.5).to_u32(), hp, a.hp_lag, if low { RED } else { 0xfffaf0 }, -4.0 * q)
+    a.feather(x + 66.0 * q, y + 23.0 * q, long, 18.0 * q, 25.0 * q, (a.sim.max_hp() / 5.0 + 0.5).to_u32(), hp, a.hp_lag, if low { plain_vane(RED) } else { vane_of(a.sim.pro.look) }, -4.0 * q)
     a.breath(x, y + 47.0 * q, 180.0 * q, q)
     a.burden_up(x, y + 70.0 * q, 0.0, q)
     a.bleeding(x + 142.0 * q, y + 70.0 * q, q)
@@ -142,18 +187,21 @@ priv fn App.long_dodo(mut a: App, x: f32, y: f32, q: f32, hp: f32, low: bool, mo
     let all = 228.0 * q
     let skin = rect(bx + w - all, by, all, h)
     let start = 1.0 - (w + 20.0 * q) / all
+    let coat = coat_of(a.sim.pro.look)
     for k in [0.3f32, 0.72] { a.ui.art(rect(bx + w * k - 11.0 * q, by + h - 6.0 * q, 22.0 * q, 20.0 * q), D_FOOT, 0xffffff, 1.0, 0.0, 1.0) }
     a.ui.art(rect(bx + w - 14.0 * q, y + 5.0 * q, 52.0 * q, 50.0 * q), D_TAIL, 0xffffff, 1.0, 0.0, 1.0)
     a.ui.fill(rect(bx - 20.0 * q, by - 3.0 * q, w + 23.0 * q, h + 6.0 * q), INK, 1.0, 18.0 * q)
     a.ui.art(skin, D_SKIN, 0xffffff, 1.0, start, 1.0)
     let full = 1.0 - (1.0 - hp) * w / all
     if a.hp_lag > hp { a.ui.art(skin, D_COAT, 0xffffff, 0.8, full, 1.0 - (1.0 - a.hp_lag) * w / all) }
-    a.ui.art(skin, D_COAT, if low { RED } else { COAT }, 1.0, start, full)
+    a.ui.art(skin, D_COAT, if low { RED } else { coat }, 1.0, start, full)
     // It winces while a wound is fresh.
     let hurt = if a.hp_lag > hp + 0.01 { (a.ui.time * 55.0).sin() * 1.3 * q } else { 0.0 }
     let beat = if low { 1.0 + 0.04 * (a.ui.time * 8.0).sin() } else { 1.0 }
     let (hw, hh) = (108.0 * 0.72 * q * beat, 112.0 * 0.72 * q * beat)
-    a.ui.art(rect(x + 34.0 * q - hw * 0.5 + hurt, y + 36.0 * q - hh * 0.5, hw, hh), D_HEAD + (if low { 2u32 } else if hp < 0.7 { 1 } else { 0 }), 0xffffff, 1.0, 0.0, 1.0)
+    let face = rect(x + 34.0 * q - hw * 0.5 + hurt, y + 36.0 * q - hh * 0.5, hw, hh)
+    a.ui.art(face, D_NAPE, coat, 1.0, 0.0, 1.0)
+    a.ui.art(face, D_HEAD + (if low { 2u32 } else if hp < 0.7 { 1 } else { 0 }), 0xffffff, 1.0, 0.0, 1.0)
     a.ui.label(HEAD, 24.0 * q, bx + w - 11.0 * q, by + h * 0.5, "${(a.sim.me.hp + 0.99).to_u32()}", CREAM, 1.0, .Right)
     a.breath(x + 66.0 * q, y + 69.0 * q, 128.0 * q, q)
     a.burden_up(x + 54.0 * q, y + 90.0 * q, 74.0 * q, q)
