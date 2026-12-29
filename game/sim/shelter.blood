@@ -33,6 +33,7 @@ pub fn World.cover_face(w: World, b: Shot, near: f32) -> f32 {
 
 /// Is the dodo safe behind low cover from somebody standing here?
 pub fn Sim.under_cover(s: Sim, x: f32, z: f32) -> bool {
+    if s.me.airborne() { return false }
     let d = dist(x, z, s.me.x, s.me.z)
     d > 0.6 && s.world.sees(x, z, s.me.x, s.me.z) && s.world.shelter(s.me.x, s.me.z, (s.me.x - x) / d, (s.me.z - z) / d, d - 0.6) >= 0.0
 }

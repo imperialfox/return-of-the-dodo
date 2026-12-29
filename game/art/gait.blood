@@ -23,6 +23,8 @@ pub struct Sway {
     pub whirl: f32, pub turn: u32
     /// Seconds left of holding still after one.
     pub hold: f32
+    /// How high off the ground, going over something: see `hop_at`.
+    pub air: f32
     /// How far both wings have gone over to loading, and how far that has got.
     pub tend: f32, pub tend_t: f32
     pub idle: f32
@@ -38,7 +40,7 @@ pub struct Sway {
     pub fresh: bool
 }
 
-pub const STILL: Sway = Sway { vx: 0.0, vz: 0.0, face: (0.0, 0.0), head: (0.0, 0.0), tip: (0.0, 0.0), list: (0.0, 0.0), nod: (0.0, 0.0), wag: (0.0, 0.0), crest: (0.0, 0.0), go: 0.0, run: 0.0, creep: 0.0, load: 0.0, wade: 0.0, ruffle: 0.0, roll: 0, whirl: 0.0, turn: 0, hold: 0.0, tend: 0.0, tend_t: 0.0, idle: 0.0, brace: LOOSE, fell: (9.0, 0.0), peer: (0.0, 0.0), wet: 0.0, sore: 0.0, mien: EASY, fresh: true }
+pub const STILL: Sway = Sway { vx: 0.0, vz: 0.0, face: (0.0, 0.0), head: (0.0, 0.0), tip: (0.0, 0.0), list: (0.0, 0.0), nod: (0.0, 0.0), wag: (0.0, 0.0), crest: (0.0, 0.0), go: 0.0, run: 0.0, creep: 0.0, load: 0.0, wade: 0.0, ruffle: 0.0, roll: 0, whirl: 0.0, turn: 0, hold: 0.0, air: 0.0, tend: 0.0, tend_t: 0.0, idle: 0.0, brace: LOOSE, fell: (9.0, 0.0), peer: (0.0, 0.0), wet: 0.0, sore: 0.0, mien: EASY, fresh: true }
 
 /// A damped spring from `q` towards `goal`. Steps are kept short, so a slow machine gets the same swing and never a wild one.
 pub fn spring(q: (f32, f32), goal: f32, stiff: f32, damp: f32, dt: f32) -> (f32, f32) {
@@ -81,6 +83,15 @@ pub fn Sway.turn(mut w: Sway, goal: f32, hurry: f32, dt: f32) {
     // Held short of half a turn, so the two never go round opposite ways.
     let off = sim.wrap_pi(w.head.0 - w.face.0)
     if off.abs() > NECK { w.head = (sim.wrap_pi(w.face.0 + (if off > 0.0 { NECK } else { 0.0 - NECK })), w.face.1) }
+}
+
+/// Where somebody going over something is when drawn at (x, z): how high off the ground, and how far along, 0 to 1.
+/// Up quickly and down quickly, so that its feet clear the near edge as well as the far one.
+pub fn hop_at(p: sim.Player, x: f32, z: f32) -> (f32, f32) {
+    let .Some(q) = p.leap else { return (0.0, 1.0) }
+    let k = sim.sat(sim.dist(q.x0, q.z0, x, z) / sim.maxf(sim.dist(q.x0, q.z0, q.x1, q.z1), 0.01))
+    let m = (2.0 * k - 1.0).abs()
+    ((q.h * 0.9 + 0.14) * (1.0 - m * m * m.sqrt()), k)
 }
 
 /// Which roll a dodge is, from the angle between where the body faces and where it goes.

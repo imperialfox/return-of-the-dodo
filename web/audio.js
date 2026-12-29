@@ -3,7 +3,7 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land';
+EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land'; EV[70] = 'vault'; EV[71] = 'prank';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 EV[74] = 'splinter';
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
@@ -312,6 +312,12 @@ export class Sound {
   dodge(v, p, a) {
     if (a === 1) { const o = this.out(Math.max(v, 0.2) * 0.55, p); this.hiss(o, 'bandpass', 700, 3000, 0.9, 0.24, 0.8, 0, 0.03); this.tone(o, 'sine', 130, 60, 0.09, 0.9); for (let i = 0; i < 3; i++) this.hiss(o, 'bandpass', rnd(1200, 2000), 700, 1.5, 0.035, 0.5, 0.03 + i * 0.05); return; } // off out of a roll
     const o = this.out(0.5, 0); this.hiss(o, 'bandpass', 500, 1900, 0.9, 0.2, 0.7, 0, 0.05); this.hiss(o, 'lowpass', 700, 200, 0.8, 0.1, 0.7, 0.2); }
+  /** Over something low: a push off the ground and two beats of short wings. Coming down (`a` is 1) is a landing like any other, and not heard from here. */
+  vault(v, p, a) {
+    if (a) return; const o = this.out(Math.max(v, 0.2) * 0.6, p), j = rnd(0.94, 1.06);
+    this.tone(o, 'sine', 120 * j, 70, 0.07, 0.6); this.hiss(o, 'bandpass', 1300 * j, 700, 1.2, 0.05, 0.5);
+    for (const t of [0.05, 0.17]) { this.hiss(o, 'bandpass', 520 * j, 1500, 0.9, 0.09, 0.9 - t, t, 0.03); this.hiss(o, 'lowpass', 420, 190, 0.8, 0.08, 0.7, t + 0.04, 0.02); }
+  }
   /** `a` is an item id for a dodo, whose hands are heard step by step (see `hands`), and a gun number for the staff, who get two of them. */
   reload(v, p, a, b) { if (b) { this.hands(v, p, a, 0); this.hands(v, p, a, 1, 0.55); } }
   loaded(v, p, a) { if (a) this.hands(v, p, a === 53 ? 6 : a, 5); else { const o = this.out(v * 0.55, p); this.tone(o, 'triangle', 260, 150, 0.05, 0.8); this.hiss(o, 'bandpass', 3100, 2300, 5, 0.035, 1); } }
@@ -382,6 +388,19 @@ export class Sound {
   /** A turn for no reason: feathers, and a pleased word at the end of it. */
   hat(v, p) { const o = this.out(v * 0.3, p); this.hiss(o, 'bandpass', 500, 1700, 1.1, 0.34, 0.6, 0, 0.1); this.hiss(o, 'lowpass', 420, 160, 0.8, 0.07, 0.5, 0.62, 0.01); }
   twirl(v, p, a) { const o = this.out(v * 0.34, p); this.hiss(o, 'bandpass', 600, 2100, 1, 0.3, 0.7, 0, 0.12); if (a === 2) for (let i = 0; i < 4; i++) this.hiss(o, 'bandpass', 900, 500, 1.2, 0.05, 0.7, 0.06 + i * 0.07, 0.01); this.squawk(v * 0.15, p, a === 1 ? 700 : 620, a === 2 ? 1010 : 880, 0.08, 0.40); this.tone(o, 'sine', 140, 80, 0.06, 0.7, 0.47); }
+  /** Two dodos meeting, and the little noises of an emote. The tenths of `a` say who, as no two dodos sound quite alike. */
+  prank(v, p, a, b) {
+    const what = Math.floor(a + 0.001), j = [1, 1.16, 0.88, 1.3][Math.round((a - what) * 10)] * rnd(0.95, 1.06), o = this.out(v * 0.4, p), say = (g, f, t, l, at) => this.squawk(v * g, p, f * j, t * j, l, at);
+    const feathers = (g, len, at = 0) => this.hiss(o, 'bandpass', 620, 1700, 1, len, g, at, 0.03), thud = (g, at = 0) => { this.tone(o, 'sine', 130, 50, 0.12, g, at); this.hiss(o, 'lowpass', 700, 180, 0.7, 0.09, g * 0.8, at, 0.004); };
+    if (what === 0) { thud(0.5 * b); feathers(0.5, 0.22, 0.03); say(0.26 + 0.2 * b, 560, 1180, 0.09, 0.02); say(0.22 + 0.16 * b, 1020, 430, 0.2, 0.13); } // affronted
+    else if (what === 50) { thud(0.35 * b); feathers(0.35, 0.18); }
+    else if (what === 51) { thud(0.9 * b); feathers(0.5, 0.3, 0.02); say(0.12 * b, 520, 300, 0.16, 0.06); }
+    else if (what === 1) { say(0.13, 660, 940, 0.09, 0.05); say(0.12, 760, 1080, 0.12, 0.2); }
+    else if (what === 7) { for (let i = 0; i < 9; i++) feathers(0.75 - i * 0.03, 0.07, 0.3 + i * 0.125); say(0.13, 480, 1050, 0.5, 0.75); }
+    else if (what === 9) say(0.12, 820, 1150, 0.08, 0.15);
+    else if (what === 10) say(0.2, 980, 210, 0.5, 0);
+    else if (what === 12) { feathers(0.6, 0.3); say(0.13, 330, 420, 0.28, 0.2); }
+  }
   /** The loudest thing a dodo can say, twice: two reeds that do not agree. */
   honk(v, p) { const o = this.out(Math.max(v, 0.3) * 0.8, p, 0.35), j = rnd(0.94, 1.06); for (const [t, l] of [[0, 0.15], [0.21, 0.36]]) { for (const [f, g] of [[233, 0.5], [294, 0.42], [471, 0.14]]) this.tone(o, 'sawtooth', f * j, f * j * 0.9, l, g, t, 0.02); this.hiss(o, 'bandpass', 900, 620, 3, l, 0.35, t, 0.02); } }
   equip() { const o = this.out(0.5, 0); this.hiss(o, 'bandpass', 800, 1700, 1, 0.14, 0.7, 0, 0.03); this.hiss(o, 'bandpass', 2700, 2100, 6, 0.04, 0.8, 0.13); }

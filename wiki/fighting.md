@@ -44,6 +44,17 @@ Roll in the last eighth of a second before a hit would land and you know it: it 
 
 Keep running as you come out of a dodge and you leave it with a burst of speed: two fifths faster at first, gone in 0.6 seconds. It only works going roughly the way you dodged. Walking, aiming or firing ends it.
 
+## Vaulting
+<!-- also: vault jump jumping hop climb over fence sandbags crate hurdle leap across obstacle space -->
+
+Next to something low, such as sandbags, a fence or a crate, the dodge button takes you over it instead. Go towards it and press: a sign shows you until you have done it once, and on a touch screen the button turns gold. You lose only a tenth of your speed and a run goes on when you land.
+
+- It costs 12 wind, half as much as a dodge.
+- You can be hit on the way over, and what you are going over does not shelter you. You cannot shoot, and it interrupts reloading and mending.
+- Going along your cover, you still dodge and stay behind it. You also dodge while you take aim, or stand still in a fight.
+- There has to be room to come down on the other side. Walls, windows and anything taller than your cover are too much for a dodo, and so is a full load.
+- The staff cannot do it. They have to go round.
+
 ## Pecking
 <!-- also: beak stab assassinate backstab takedown silent kill -->
 

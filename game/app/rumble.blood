@@ -172,6 +172,8 @@ pub fn App.felt(mut a: App, e: sim.Event, d: f32, walled: bool, mine: bool) {
             a.rumble.feel(throb(R_BODY, 0.0, 0.35, 0.0, 0.05, 0.12))
             if e.a == 0.0 { let land = throb(R_BODY + 1, 0.42, 0.15, 0.0, 0.05, 0.08); land.wait = sim.DODGE * 0.8; a.rumble.feel(land) }
         }
+        // The same going over something, with the landing when it comes.
+        .Vault => if mine { a.rumble.feel(if e.a == 0.0 { throb(R_BODY, 0.0, 0.4, 0.0, 0.05, 0.10) } else { throb(R_BODY + 1, 0.45, 0.15, 0.0, 0.05, 0.09) }) }
         // Sharp and gone: nothing else in a roll is this hard.
         .Slip => { let q = throb(R_SLIP, 0.75, 1.0, 0.7, 0.05, 0.06); q.peak.left = 0.7; a.rumble.feel(q) }
         .Death => if mine { let q = throb(R_HURT, 1.0, 0.8, 0.6, 0.30, 1.0); q.peak.left = 0.6; a.rumble.feel(q) }

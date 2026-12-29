@@ -898,7 +898,7 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                     if p.safe { continue }
                     let (t, _o) = cut(b.x, b.z, b.dx, b.dz, stop, p.x, p.z, 0.34)
                     if t < 0.0 || t >= near { continue }
-                    let c = s.world.shelter(p.x, p.z, b.dx, b.dz, b.gone + t)
+                    let c = if s.aloft(i) { -1.0 } else { s.world.shelter(p.x, p.z, b.dx, b.dz, b.gone + t) }
                     if c >= 0.0 { near = maxf(t - c, 0.0); who = -1; shut = true; continue }
                     near = t; who = i.to_i64(); friend = true; shut = false
                 }
@@ -909,7 +909,7 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                     let p = s.spot(i)
                     let (t, _o) = cut(b.x, b.z, b.dx, b.dz, stop, p.x, p.z, 0.34)
                     if t < 0.0 || t >= near && (who >= 0 || shut) { continue }
-                    let c = s.world.shelter(p.x, p.z, b.dx, b.dz, b.gone + t)
+                    let c = if s.aloft(i) { -1.0 } else { s.world.shelter(p.x, p.z, b.dx, b.dz, b.gone + t) }
                     if c >= 0.0 { near = maxf(t - c, 0.0); who = -1; shut = true; continue }
                     near = t; who = i.to_i64(); shut = false
                 }

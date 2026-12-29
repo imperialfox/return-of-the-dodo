@@ -1,0 +1,79 @@
+namespace app
+
+priv fn after(mut a: App, secs: f32) {
+    for _i in 0..(secs * 60.0).to_u32() { a.sim.tick(sim.idle_intent()); a.ticks += 1; a.pal_tick(sim.TICK); a.scene.build(mut a.sim, 1.0, sim.TICK, 0.0, 0.0) }
+}
+
+test "the wheel reads the way it is pulled" {
+    assert spoke_at(0.0, 0.0) == -1 && spoke_at(20.0, 20.0) == -1
+    assert spoke_at(0.0, -80.0) == 0 && spoke_at(80.0, -80.0) == 1 && spoke_at(80.0, 0.0) == 2 && spoke_at(0.0, 80.0) == 4 && spoke_at(-80.0, 0.0) == 6 && spoke_at(-80.0, -80.0) == 7
+    for q in SPOKES { assert sim.is_emote(q.0) }
+}
+
+test "alone, an emote ends by itself or with the first step, and the honk needs breath" {
+    let a = App.new(11)
+    assert a.try_out("friends") && a.somebody()
+    a.show_off(1)
+    assert a.sim.house.poses[0].what == 1
+    after(mut a, 3.0)
+    assert a.sim.house.poses[0].what == 0
+    a.show_off(sim.PLAYING_DEAD)
+    after(mut a, 8.0)
+    assert a.sim.house.poses[0].what == sim.PLAYING_DEAD && !a.sim.me.dead
+    let w = sim.idle_intent()
+    w.mx = 1.0
+    a.sim.tick(w)
+    assert a.sim.house.poses[0].what == 0
+    a.show_off(sim.HONKING)
+    let t = a.sim.house.poses[0].since
+    after(mut a, 0.5)
+    a.show_off(sim.HONKING)
+    assert a.sim.house.poses[0].since == t
+}
+
+test "silly ones go wrong now and then, the rest never" {
+    let n: u32 = 0
+    for t in 0..2000u64 { if sim.goes_wrong(sim.FLAPPING, t, 0) { n += 1 }; assert !sim.goes_wrong(1, t, 0) && !sim.goes_wrong(sim.PLAYING_DEAD, t, 0) }
+    assert n > 180 && n < 400
+}
+
+test "the friend in the try walks into the player, squawks once, and answers a wave" {
+    let a = App.new(11)
+    assert a.try_out("friends")
+    let (loud, soft, met) = (0u32, 0u32, 0u32)
+    for _i in 0..60 * 20u32 {
+        after(mut a, 0.02)
+        for q in a.scene.fun.pranks { if q.what == art.SQUAWK { loud += 1 }; if q.what == art.BRUSH { soft += 1 } }
+        a.scene.fun.pranks.clear()
+    }
+    met = loud + soft
+    assert met >= 2 && met <= 6 && loud >= 1
+    a.show_off(1)
+    after(mut a, 1.5)
+    assert a.scene.guests[0].pose.what == 1
+    a.leave_lab()
+    a.pal_tick(0.02)
+    assert !a.pal.on && a.scene.guests.len() == 0 && !a.somebody()
+}
+
+priv fn seen_with(me: Waiting, sam: Waiting) -> Lobby { Lobby { state: 1, me: 0, code: "", pvp: true, locked: false, seats: [me.clone(), sam.clone()] } }
+
+test "in the Nest the others see it, and only new ones" {
+    let a = App.new(5)
+    a.company = true
+    a.has_save = true
+    a.screen = .Play
+    a.sim.ticks = 50
+    a.show_off(2)
+    assert a.wheel.shown == 2 && badge_of(a.badge()).shown == 2 && badge_of(a.badge()).count == 1
+    let me = Waiting { name: "Raphus", state: 0, at: [], tag: a.badge() }
+    let sam = Waiting { name: "Sam", state: 0, at: a.sim.looks(), tag: "3;;0;4;;1;5" }
+    assert a.meet(seen_with(me, sam))
+    a.keep_company(0.02)
+    assert a.scene.guests.len() == 1 && a.scene.guests[0].pose.what == 0
+    sam.tag = "3;;0;4;;12;6"
+    assert a.meet(seen_with(me, sam)) && a.scene.guests[0].pose.what == 12
+    // Another machine may say anything.
+    sam.tag = "3;;0;4;;99;7"
+    assert a.meet(seen_with(me, sam)) && a.scene.guests[0].pose.what == 12
+}

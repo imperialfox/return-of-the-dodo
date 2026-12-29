@@ -1,0 +1,125 @@
+/// Going over low things.
+namespace sim
+
+/// South of the sandbags at (4.6, 4.6), which run east to west, with nobody about.
+priv fn at_bags() -> Sim {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.pro.worn[4] = EMPTY
+    s.pro.pack = Vec.filled<Item>(s.pro.pack.len(), EMPTY)
+    stand(mut s, 4.6, 5.45)
+    move s
+}
+
+priv fn stand(mut s: Sim, x: f32, z: f32) { s.me.x = x; s.me.z = z; s.me.px = x; s.me.pz = z; s.me.vx = 0.0; s.me.vz = 0.0; s.me.wind = 100.0 }
+
+priv fn heading(mx: f32, mz: f32, s: Sim) -> Intent { let w = idle_intent(); w.mx = mx; w.mz = mz; w.ax = s.me.x + mx * 6.0; w.az = s.me.z + mz * 6.0; w }
+
+/// Press the button, let the dodo carry on for `n` ticks, and say whether it was ever in the air.
+priv fn bound(mut s: Sim, w: Intent, n: u32) -> bool {
+    let q = w
+    q.dodge = true
+    s.tick(q)
+    let up = s.me.airborne()
+    for _i in 0..n { s.tick(w) }
+    up
+}
+
+test "walking at sandbags, the button goes over them, and in the open it rolls" {
+    let s = at_bags()
+    let w = heading(0.0, -1.0, s)
+    assert bound(mut s, w, 40)
+    assert !s.me.airborne() && s.me.z < 3.9 && !s.world.blocked(s.me.x, s.me.z, 0.3)
+    assert s.me.wind > 85.0
+    stand(mut s, 0.0, 12.0)
+    assert !bound(mut s, heading(0.0, -1.0, s), 0)
+    assert s.me.dodge > 0.0
+}
+
+test "it takes a tenth off a run, and the run goes on" {
+    let s = at_bags()
+    stand(mut s, 4.6, 9.0)
+    let w = heading(0.0, -1.0, s)
+    w.sprint = true
+    while s.me.z > 5.9 { s.tick(w) }
+    let pace = 0.0 - s.me.vz
+    assert pace > 5.0
+    let q = w
+    q.dodge = true
+    s.tick(q)
+    assert s.me.airborne()
+    s.tick(w)
+    let over = (s.me.pz - s.me.z) / TICK
+    assert over > pace * 0.88 && over < pace * 0.92
+    while s.me.airborne() { s.tick(w) }
+    s.tick(w)
+    s.tick(w)
+    assert s.me.sprint && (s.me.pz - s.me.z) / TICK > pace * 0.88
+}
+
+test "along the sandbags it rolls and stays behind them" {
+    let s = at_bags()
+    assert !bound(mut s, heading(1.0, 0.0, s), 0) && s.me.dodge > 0.0
+    s.me.dodge = 0.0
+    stand(mut s, 4.0, 5.45)
+    assert !bound(mut s, heading(0.87, -0.49, s), 0) && s.me.dodge > 0.0
+}
+
+test "standing still it goes over what it looks at, but not out of a fight" {
+    let s = at_bags()
+    let w = idle_intent()
+    w.ax = s.me.x
+    w.az = s.me.z - 6.0
+    for _i in 0..30u32 { s.tick(w) }
+    assert bound(mut s, w, 40) && s.me.z < 3.9
+    stand(mut s, 4.6, 5.45)
+    for _i in 0..30u32 { s.tick(w) }
+    // Behind its own cover, taking aim: the button is for getting back.
+    let a = w
+    a.aim = true
+    assert !bound(mut s, a, 30) && s.me.z > 5.45
+    stand(mut s, 4.6, 5.45)
+    s.add_mob(CLERK, 4.6, -4.0, 4.6, -4.0, 2.0, 0)
+    s.mobs[0].mood = .Combat
+    assert !bound(mut s, w, 0) && s.me.dodge > 0.0
+}
+
+test "nobody goes over a wall, through a window, or into something" {
+    let s = at_bags()
+    for b in s.world.buildings { for q in b.spans {
+        if q.kind == 2 { continue }
+        let (cx, cz) = ((q.x0 + q.x1) * 0.5, (q.z0 + q.z1) * 0.5)
+        let (nx, nz): (f32, f32) = if q.x0 == q.x1 { (1.0, 0.0) } else { (0.0, 1.0) }
+        for k in [1.0f32, -1.0] { assert s.world.way_over(cx + nx * 0.55 * k, cz + nz * 0.55 * k, 0.0 - nx * k, 0.0 - nz * k, 0.5) is .None }
+    } }
+    // Sandbags with a wall right behind them.
+    s.world.box(4.6, 3.6, 1.4, 0.2, 2.8)
+    s.world.index()
+    assert !bound(mut s, heading(0.0, -1.0, s), 0)
+}
+
+test "too heavy, too tired or shot on the way" {
+    let s = at_bags()
+    s.me.wind = 5.0
+    assert !bound(mut s, heading(0.0, -1.0, s), 0) && s.me.dodge <= 0.0
+    stand(mut s, 4.6, 5.45)
+    let w = heading(0.0, -1.0, s)
+    assert bound(mut s, w, 2) && s.me.airborne()
+    // Nothing shelters it up there, and it is no roll that nothing can touch.
+    assert !s.under_cover(4.6, -4.0)
+    let hp = s.me.hp
+    s.harm(10.0, "A test", 0.0, 1.0, false)
+    assert s.me.hp < hp && s.me.airborne()
+    s.harm(9999.0, "A test", 0.0, 1.0, false)
+    assert !s.me.airborne() && !s.world.blocked(s.me.x, s.me.z, 0.3)
+}
+
+test "a game saved in the air comes down when it is opened" {
+    let s = at_bags()
+    let w = heading(0.0, -1.0, s)
+    assert bound(mut s, w, 3) && s.me.airborne()
+    let .Some(q) = from_still(s.still_text()) else { assert false; return }
+    for _i in 0..60u32 { s.tick(w); q.tick(w) }
+    assert !q.me.airborne() && q.me.x == s.me.x && q.me.z == s.me.z
+}
