@@ -1,0 +1,211 @@
+/// The test room's page of things: every item there is, by kind, by name, or the ones used most.
+namespace app
+
+/// The first three are not kinds. The rest are those of the stash, by the same numbers less two: see `sort_of`.
+priv const CHIPS: [str; 9] = ["All", "Favourites", "Recent", "Rounds", "Medicine", "Keys", "Weapons", "Clothes", "Materials"]
+priv const C_FAVS: u64 = 1
+priv const C_RECENT: u64 = 2
+priv const LATELY: u64 = 16
+
+/// Favourites are kept as one line among those of the command line, so they need no setting of their own.
+pub fn App.favourites(a: App) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for c in a.set.cmds {
+        if !c.starts_with("fav ") { continue }
+        for w in c.split(" ") { if number_of(w) is .Some(n) { let id = n.to_u32(); if id > 0 && id < sim.ITEM_COUNT && !out.contains(id) { out.push(id) } } }
+    }
+    out
+}
+
+pub fn App.favour(mut a: App, id: u32) {
+    let all = a.favourites()
+    if all.contains(id) { all.retain({ k => k != id }) } else { all.push(id) }
+    a.set.cmds.retain({ c => !c.starts_with("fav ") })
+    let line = "fav"
+    for k in all { line = "$line $k" }
+    if all.len() > 0 { a.set.cmds.push(line) }
+    a.asks |= 2
+    a.ui.clicks.push(1)
+}
+
+priv fn App.lately(mut a: App, id: u32) {
+    let all: Vec<u32> = [id]
+    for k in a.lab.recent { if k != id && all.len() < LATELY { all.push(k) } }
+    a.lab.recent = move all
+}
+
+/// Open or shut the box to type in.
+pub fn App.lab_ask(mut a: App, on: bool) {
+    a.lab.asking = on
+    a.lab.say = ""
+    if on { a.lab.sort = 0 }
+    a.wiki.rev += 1
+    a.ui.clicks.push(1)
+}
+
+/// What is on show, in the order it is shown.
+pub fn App.lab_stock(a: App) -> Vec<u32> {
+    let want = plain(a.lab.say)
+    if want.trim().len() > 0 { return a.items_like("@item", want.trim()) }
+    if a.lab.sort == C_FAVS { return a.favourites() }
+    if a.lab.sort == C_RECENT { return a.lab.recent.clone() }
+    let out: Vec<u32> = []
+    for id in 1..sim.ITEM_COUNT { if a.lab.sort == 0 || sort_of(a.sim.defs[id.to_u64()]) == a.lab.sort - C_RECENT { out.push(id) } }
+    out
+}
+
+priv fn App.lab_pocket(mut a: App, id: u32) {
+    a.toasts.clear()
+    a.lab_note()
+    a.lately(id)
+    if a.sim.conjure(id) { let n = a.sim.defs[id.to_u64()].stack; let name = a.sim.defs[id.to_u64()].name.clone(); a.report(if n > 1 { "$name x$n, in your pockets" } else { "$name, in your pockets" }) }
+}
+
+priv fn App.lab_use(mut a: App, id: u32) {
+    a.toasts.clear()
+    if a.sim.use_word(id).len() == 0 { a.lab_pocket(id); return }
+    a.lab_note()
+    if !a.sim.use_now(id) { return }
+    a.lately(id)
+    // Mending takes time, and time stands still in here.
+    if a.sim.defs[id.to_u64()].kind == .Med || a.sim.is_food(id) { a.open(.Play) } else { let name = a.sim.defs[id.to_u64()].name.clone(); a.report("$name, ready to go") }
+}
+
+/// Kinds along the top, the search, and the switch for rounds without end.
+priv fn App.lab_chips(mut a: App, b: Box) {
+    let small = a.ui.small
+    let size: f32 = if small { 13.0 } else { 15.0 }
+    let aw: f32 = if small { 148.0 } else { 176.0 }
+    let endless = a.sim.endless
+    if a.ui.button(3131, rect(b.x + b.w - aw, b.y, aw, b.h), if endless { "Unlimited ammo: on" } else { "Unlimited ammo: off" }, if endless { GOLD } else { INK2 }, true) { a.lab_note(); a.sim.set_endless(!endless); a.toasts.clear() }
+    let x = b.x
+    // A controller has nothing to type with, and gets the kinds alone.
+    if a.ui.dev != .Pad {
+        let g = rect(x, b.y, b.h + 6.0, b.h)
+        let t = a.ui.spot(3660, g)
+        a.ui.frame(g, INK2, CARD, 9.0, CREAM, if t.hot { 0.9 } else { 0.25 }, 1.3)
+        let (cx, cy) = (g.x + g.w * 0.5, g.y + g.h * 0.5)
+        if a.lab.asking { a.ui.sym(14.0, cx, cy, S_CLOSE, CREAM, 0.9) } else {
+            a.ui.arc(cx - 2.0, cy - 2.0, 7.0, 2.4, 0.0, 1.0, GOLD, 1.0)
+            for i in 0..4u32 { a.ui.fill(rect(cx + 2.0 + i.to_f32() * 1.7, cy + 2.0 + i.to_f32() * 1.7, 3.0, 3.0), GOLD, 1.0, 1.5) }
+        }
+        if t.click { let on = !a.lab.asking; a.lab_ask(on) }
+        x += g.w + 5.0
+    }
+    if a.lab.asking && a.ui.dev != .Pad {
+        let q = rect(x, b.y, b.x + b.w - aw - 8.0 - x, b.h)
+        a.ui.frame(q, 0x07100f, 0.7, 9.0, GOLD, 0.8, 1.5)
+        a.lab.field = [(q.x + 12.0) * a.ui.k, q.y * a.ui.k, (q.w - 24.0) * a.ui.k, q.h * a.ui.k, sim.maxf(17.0 * a.ui.k, 16.0)]
+        return
+    }
+    // As wide as their words, and what is left over shared between them.
+    let all: f32 = 0.0
+    for c in CHIPS { all += a.ui.width(HEAD, size, c) }
+    let spare = (b.x + b.w - aw - 3.0 - x - all) / CHIPS.len().to_f32() - 5.0
+    for i in 0..CHIPS.len() {
+        let w = a.ui.width(HEAD, size, CHIPS[i]) + spare
+        let q = rect(x, b.y, w, b.h)
+        let t = a.ui.spot(3650 + i.to_u32(), q)
+        let on = a.lab.sort == i
+        a.ui.frame(q, if on { GOLD } else { INK2 }, if on { 0.95 } else { CARD }, 9.0, if t.hot { 0xffffff } else { CREAM }, if t.hot { 0.95 } else { 0.18 }, if t.hot { 2.0 } else { 1.2 })
+        a.ui.text(HEAD, size, q.x + w * 0.5, q.y + b.h * 0.5, CHIPS[i], if on { INK } else { CREAM }, 1.0, .Mid)
+        if t.click { a.lab.sort = i; a.ui.clicks.push(1) }
+        x += w + 5.0
+    }
+}
+
+fn App.lab_goods(mut a: App, b: Box) {
+    let small = a.ui.small
+    let gap: f32 = 5.0
+    let row: f32 = if small { 40.0 } else { 48.0 }
+    let foot: f32 = if small { 54.0 } else { 80.0 }
+    let bar: f32 = if small { 40.0 } else { 40.0 }
+    a.lab_chips(rect(b.x, b.y, b.w, bar))
+    let top = b.y + bar + 7.0
+    let room = b.y + b.h - row - foot - 14.0 - top
+    // Everything on one page, however much there comes to be: squares as large as will fit all of it, so that they do not
+    // change size from one kind to the next.
+    let n = (sim.ITEM_COUNT - 1).to_u64()
+    let s: f32 = 78.0
+    let cols: u64 = 1
+    loop {
+        cols = ((b.w + gap) / (s + gap)).to_u64()
+        let rows = (n + cols - 1) / cols
+        if s <= 38.0 || rows.to_f32() * (s + gap) - gap <= room { break }
+        s -= 1.0
+    }
+    let show = a.lab_stock()
+    let favs = a.favourites()
+    if a.lab_pick == 0 || a.lab_pick >= sim.ITEM_COUNT { a.lab_pick = 1 }
+    // While somebody looks for something, the first that answers is the one meant.
+    if show.len() > 0 && !show.contains(a.lab_pick) { a.lab_pick = show[0] }
+    // A controller starts on the goods rather than on the close button.
+    if a.ui.focus == 0 { a.ui.focus = if show.len() > 0 { 3000 + a.lab_pick } else { 3650 + a.lab.sort.to_u32() } }
+    if show.len() == 0 {
+        let say = if a.lab.asking { "Nothing is called that" } else if a.lab.sort == C_FAVS { "No favourites yet. Choose something, then Favourite" } else { "Whatever you take turns up here" }
+        a.ui.text(BODY, 18.0, b.x + b.w * 0.5, top + room * 0.5, say, CREAM, 0.95, .Mid)
+    }
+    for i in 0..show.len() {
+        let id = show[i]
+        let q = rect(b.x + (i % cols).to_f32() * (s + gap), top + (i / cols).to_f32() * (s + gap), s, s)
+        let h = a.ui.spot(3000 + id, q)
+        if h.hot && a.ui.dev == .Pad { a.lab_pick = id }
+        let mine = a.lab_pick == id
+        a.ui.frame(q, INK2, CARD, 8.0, if mine { GOLD } else if h.hot { 0xffffff } else { tint_of(a.sim.defs[id.to_u64()].rarity) }, if mine || h.hot { 1.0 } else { 0.5 }, if mine { 2.4 } else { 1.4 })
+        a.ui.item(q.shrink(s * 0.03), id, 1.0)
+        if favs.contains(id) { a.ui.sym(12.0, q.x + s - 9.0, q.y + 9.0, S_HEART, GOLD, 1.0) }
+        if h.alt { a.lab_pick = id; a.lab_use(id) }
+        else if h.click { if mine { a.lab_pocket(id) } else { a.lab_pick = id; a.ui.clicks.push(1) } }
+        if a.screen != .Lab { return }
+    }
+
+    // The chosen thing.
+    let id = a.lab_pick
+    let f = rect(b.x, b.y + b.h - row - 7.0 - foot, b.w, foot)
+    a.ui.frame(f, INK, BARE, 10.0, CREAM, 0.10, 1.2)
+    a.ui.item(rect(f.x + 5.0, f.y + 3.0, foot - 6.0, foot - 6.0), id, 1.0)
+    let it = if sim.is_gun(id) { sim.loaded(id, 1.0) } else { sim.item(id, a.sim.defs[id.to_u64()].stack) }
+    let x = f.x + foot + 8.0
+    let name = if it.n > 1 { "${a.sim.defs[id.to_u64()].name} x${it.n}" } else { a.sim.defs[id.to_u64()].name.clone() }
+    a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, f.y + foot * 0.32, name, ink_of(a.sim.defs[id.to_u64()].rarity), 1.0, .Left)
+    a.ui.text(BODY, if small { 13.0 } else { 15.0 }, x, f.y + foot * 0.70, a.stats_of(it), CREAM, 0.95, .Left)
+    let bw: f32 = if small { 100.0 } else { 120.0 }
+    let bh: f32 = if small { 42.0 } else { 50.0 }
+    let by = f.y + foot * 0.5 - bh * 0.5
+    let word = a.sim.use_word(id)
+    let liked = favs.contains(id)
+    if a.ui.dev == .Pad {
+        // Walking to a button would choose something else on the way, so the pad acts on the square itself.
+        let cy = f.y + foot * 0.5
+        let k = f.x + f.w - (if small { 380.0 } else { 440.0 })
+        for (key, say) in [("A", "To pockets"), ("X", word), ("RS", if liked { "Not a favourite" } else { "Favourite" })] {
+            if say.len() == 0 { continue }
+            let w = a.key_cap(k, cy, key)
+            a.ui.text(BODY, 16.0, k + w + 6.0, cy, say, CREAM, 1.0, .Left)
+            k += w + a.ui.width(BODY, 16.0, say) + 24.0
+        }
+        if a.ui.mark && show.contains(id) { a.favour(id) }
+    } else {
+        if a.ui.button(3100, rect(f.x + f.w - bw - 8.0, by, bw, bh), "To pockets", GOLD, true) { a.lab_pocket(id) }
+        if word.len() > 0 { if a.ui.button(3101, rect(f.x + f.w - bw * 2.0 - 16.0, by, bw, bh), word, LEAF, true) { a.lab_use(id); if a.screen != .Lab { return } } }
+        // Beside the others whether there is a use for the thing or not, so that it stays where it was.
+        let q = rect(f.x + f.w - bw * 2.0 - 24.0 - bh, by, bh, bh)
+        let t = a.ui.spot(3661, q)
+        a.ui.frame(q, INK2, CARD, 9.0, if t.hot { 0xffffff } else if liked { GOLD } else { CREAM }, if t.hot || liked { 1.0 } else { 0.3 }, 1.4)
+        a.ui.sym(bh * 0.5, q.x + bh * 0.5, q.y + bh * 0.5, S_HEART, if liked { GOLD } else { CREAM }, if liked { 1.0 } else { 0.6 })
+        if t.click { a.favour(id) }
+    }
+
+    // Company as it usually is, and the way to be rid of it. The page of enemies has every choice.
+    let cw = (b.w - 6.0 * 9.0) / 10.0
+    let y = b.y + b.h - row
+    // The Cartographer needs the open air: see the page of places.
+    for n in 0..8u32 {
+        let k = if n == 7 { sim.TEMP } else { n }
+        if a.ui.button(3110 + k, rect(b.x + n.to_f32() * (cw + 6.0), y, cw, row), "+ ${foe_name(k)}", INK2, true) { a.let_in(sim.plain_recruit(k), 1, .None) }
+    }
+    if a.ui.button(3120, rect(b.x + 8.0 * (cw + 6.0), y, cw, row), "Clear room", RED, true) { a.lab_clear() }
+    if a.ui.button(3121, rect(b.x + 9.0 * (cw + 6.0), y, cw, row), "Empty pockets", RED, true) { a.lab_note(); a.sim.turn_out(); a.report("Pockets emptied") }
+}
+
+pub fn App.lab_clear(mut a: App) { a.lab_change(); a.sim.dismiss(); a.report("Room cleared") }

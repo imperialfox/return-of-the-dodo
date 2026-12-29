@@ -46,7 +46,7 @@ pub const PROOFS: [Proof; 24] = [
     Proof { name: "Travelling light", text: "Leave by the Culvert or the Goat track." },
     Proof { name: "Excess baggage", text: "Come home with nearly all you can carry." },
     Proof { name: "Just browsing", text: "Bring home eight finds and retire nobody." },
-    Proof { name: "Harsh but fair", text: "Come home with the Company on Harsh." },
+    Proof { name: "Harsh but fair", text: "Come home with the Company on Harsh, nothing made easier." },
     Proof { name: "Finders, keepers", text: "Take your things back from where you fell." },
     Proof { name: "Tea break", text: "Have a drink and a meal at the same time." },
     Proof { name: "Breaking and entering", text: "Open a locked room." },
@@ -117,7 +117,7 @@ pub fn Sim.weigh_trip(mut s: Sim) {
     }
     if s.burden() >= LADEN { s.prove(P_LADEN) }
     if s.tally.found >= QUIET_FINDS && s.tally.kills == 0 { s.prove(P_QUIET) }
-    if s.level() == 2 { s.prove(P_HARSH) }
+    if s.level() == 2 && !eased(s.tweaks()) { s.prove(P_HARSH) }
 }
 
 /// One of the staff has been retired.

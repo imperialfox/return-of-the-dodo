@@ -10,6 +10,16 @@ You choose at the hatch, and can change your mind before every trip.
 - **Fair**: as intended.
 - **Harsh**: hits do 30 % more damage and enemies have 15 % more health. They notice you sooner and aim better.
 
+## Tweaks
+<!-- also: tweak tweaks custom adjust finer percent multiplier -->
+
+"Tweak", beside Harsh, changes four things on top of whichever you chose: enemy health, the damage you take, how soon they notice you, and how well they aim. Each can be 50, 75, 125 or 150 % of the usual. A press moves one on, and "All usual" puts them back. They stay until you change them.
+
+- Damage is what hits do. Bleeding and the cyclone are as they were.
+- Harsh with anything made easier does not count for [the proof of life](nest.md) that asks for Harsh. Making it harder still does.
+- On a shared trip the level and the tweaks of whoever started it count for everyone, also for shots between dodos. The others are told as the trip begins.
+- [Horde mode](horde.md) uses the level but not the tweaks, so that its records can be compared.
+
 ## Saving
 <!-- also: save saves progress copy backup transfer phone load lost browser -->
 
@@ -94,12 +104,22 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 - "Leave" in "Play together" takes you back to your own Nest. So does going up the hatch alone.
 
 ## The test room
-<!-- also: practice restart reset god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->
+<!-- also: practice shooting range dps timer compare build own room level editor share code custom challenge restart reset undo repeat favourite favourites god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->
 
-Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss or a Tracker, sets the weather and the light, slows time down or stops it, and has a slider for how worn the clerks are. The switch "Unlimited ammo" at the top of the menu keeps every gun full: no reloading, no wear. "Start again" in the pause menu puts everyone back where they were and mends you, with the same gear in hand. Nothing leaves with you, and your real game waits untouched.
+Open it from the title screen or the pause menu. Nothing there can hurt you, nothing leaves with you, and your real game waits untouched. The Map control opens its menu, which has five pages. LB and RB turn them on a controller.
+
+- **Items:** everything in the game, to hold, wear, eat or pocket. The magnifying glass finds things by any name people use for them. The heart keeps a favourite, and "Recent" has what you used last. "Unlimited ammo" keeps every gun full: no reloading, no wear.
+- **Enemies:** choose who, how many, how healthy, with which gun, and what they do. They can do their job, stand still, walk to and fro or sleep. Whoever stands still or walks to and fro is a target and never falls over.
+- **Placing them:** with "Where I point" you click the floor, tap it, or aim and press RT, once for each. Everybody waits until you choose "Done", or press B.
+- **Range:** targets at 5, 10, 15 and 20 metres, standing or moving, with your place to shoot from. While the readings are on, the screen shows your damage a second, your share of hits, and how long the last one took to go down. The page itself sets both guns side by side, first on paper and then as you shoot them, with a list of what landed. The arrows put another gun in either hand.
+- **Rooms:** "Build" puts up walls, sandbags, crates and powder barrels where you point, and "Take away" removes them again. R turns a wall, X on a controller. "Keep this room" saves it, with everybody in it, and one press brings it back. "Share" copies the room as a short code, and "Type a code" makes a room out of one. The buttons on the right are shortcuts, and on a keyboard each can have its own key.
+- **Challenges:** "Random challenge" makes up a fight in which you can be hurt, and times it. Each has a number, and the same number is the same fight: `challenge 42`.
+- **Places:** any named place, straight to a boss or a Tracker, the weather, the light, slow motion, and how worn the clerks are.
+- **Undo** reverses the last thing you did to the room, up to twenty times. **Reset** returns everybody to where they stood when you last arranged it, fills your guns and mends you. On a keyboard U undoes, Backspace resets, and J lets in the last lot again. On a touch screen there is a Reset button beside the action.
+- "Start again" in the pause menu begins the place anew, with the same gear in hand.
 
 ## The command line
-<!-- also: commands console slash type typing cheats cheat codes chat give spawn teleport tp godmode kit summon dev tools minecraft -->
+<!-- also: commands console slash type typing cheats cheat codes chat give spawn teleport tp godmode kit summon dev tools minecraft seed fog barrel crate hitboxes hitbox screenshot picture photo camera freecam bind alias shortcut macro savepoint replay fps -->
 
 Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button under the bag in the test room. Type what you want, such as `give rifle`, `spawn monkey 3` or `tp boss`, and press Enter. The game guesses while you type, so half a word is usually enough. Tab fills in the guess, and the up arrow brings back what you typed before.
 
@@ -109,6 +129,10 @@ Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button 
 - **Items:** any item, ready-made kits, your own kits, repairs, rupees.
 - **Enemies:** let them in, freeze them, send them to sleep, or put up a dummy that never falls over.
 - **Getting around:** any named place, the bosses, `back`, and homes you name yourself.
-- Cheats work only in the test room, and nothing they make leaves it. On a real trip you can still use the harmless ones, such as `pos` and `places`. A solo trip waits while you type.
+- **World:** light, weather, fog, slow motion, barrels, crates, traps and all the locked doors. `seed 42` goes on a trip that is the same every time, and any word does as well as a number.
+- **Tools:** `hitboxes`, `sight`, `paths` and `damage` draw what the game knows. `freecam` lets the camera go for a walk without you: move as usual, and type it again to come back. `savepoint` remembers this moment and `load` returns to it. `record` and `replay` show you what you just did, from the outside.
+- **Shortcuts:** `alias boss tp boss` makes a word of your own, and an upright bar between two commands does both. `bind h boss` puts it on a key nothing else uses. `repeat` does the last thing again.
+- **Pictures:** `screenshot` saves one, `screenshot clean` leaves out the buttons, and `hideui` puts them away until you type it again or tap the screen.
+- Cheats work only in the test room, and nothing they make leaves it. On a real trip you can still use the harmless ones, such as `pos`, `fps`, `zoom` and `screenshot`. A solo trip waits while you type.
 
 See also: [Controls](controls.md), [First trip](first-trip.md)
