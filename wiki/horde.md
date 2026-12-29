@@ -14,9 +14,19 @@ Leaving the mill ends the night. If the page shuts or updates in the middle of o
 ## Shifts
 <!-- also: wave waves drains spawn between -->
 
-Staff come up through the drains, more of them each shift, and they all know where you are. Everyone has a little more health than on the shift before: 4% of what they start with, every time. The bar at the top says how many are left. When the last one is down you have 11 seconds to go shopping, and two powder tins are topped up. In endless, every fifth shift is followed by a longer break of 30 seconds, and you can start the next shift early with the action button. Every third shift brings the Chief Bailiff or the Factor, and so does the last of the ten. The first of them bring less health than on the island and more each time, and before shift 9 the Chief Bailiff calls nobody to help him. You can see every one of the staff wherever they are, even behind you or behind a wall, but aiming help still only finds those in your own sight. Only drains in rooms you could walk to are used, so every gate you open lets more in.
+Staff come up through the drains, more of them each shift, and they all know where you are. Everyone has a little more health than on the shift before: 4% of what they start with, every time. The bar at the top says how many are left. When the last one is down you have 11 seconds to go shopping, and two powder tins are topped up. In endless, every fifth shift is followed by a longer break of 30 seconds, and you can start the next shift early with the action button. You can see every one of the staff wherever they are, even behind you or behind a wall, but aiming help still only finds those in your own sight. Only drains in rooms you could walk to are used, so every gate you open lets more in.
+
+Every third shift brings the Chief Bailiff or the Factor, and so does the last of the ten. The first of them bring less health than on the island and more each time, and before shift 9 the Chief Bailiff calls nobody to help him.
 
 Few of the staff bring a gun, and no more than two of those are up at once, not counting a boss. The rest have to come right up to you. At most 24 are up at once until shift 8. After that there are two more each shift, up to 40.
+
+## Warnings
+<!-- also: lights went out dark flicker power cut boss coming scratching noise drain last hiding cannot find missing music faster -->
+
+- **The lights die**: a boss is next.
+- **Scratching in a drain**: somebody comes out of it a moment later. From shift 6 some come up ahead of you when you are on the run.
+- **It goes quiet**: only one is left, and it is hiding. Go and find it, or wait a quarter of a minute and it will come to you. Bosses and bailiffs never hide.
+- **The music hurries**: the room is filling up.
 
 ## Crowds
 <!-- also: solid collision block blocked trapped surrounded stuck overwhelmed push shove -->
@@ -27,8 +37,6 @@ In the mill nobody walks through anybody. Enough of the staff can close a ring r
 <!-- also: sticky grenade grenades semtex molasses bomb throw stick -->
 
 The molasses barrel on the north wall of the crushing floor costs 400 rupees, once a night. Every powder tin you throw after that sticks to whatever it hits first, staff, wall or floor, and goes off about a second later. Somebody with a tin on them still walks towards you, so step away. It fills you up to three tins as well.
-
-You can hear somebody scratching in a drain a moment before they come out of it. From shift 6 some come up ahead of you when you are on the run. When only one is left, unless it is a boss or a bailiff, it goes quiet and hides. Go and find it, or wait a quarter of a minute and it will come to you. Before a boss the lights die. The music hurries as the room fills up.
 
 ## Narrow rooms
 <!-- also: choke point chokepoint store room trap corridor narrow gap -->
@@ -84,9 +92,9 @@ Now and then somebody drops an egg. It stands in a shaft of its own light for 22
 
 There are no bandages. Go four and a half seconds without being hurt and your health comes back by itself. Nothing makes you bleed, nothing wears out and nothing weighs you down.
 
-See also: [Fighting](fighting.md), [Guns](guns.md), [The Company](company.md)
-
 ## When it ends
-<!-- also: die death died dead game over stats score results summary -->
+<!-- also: die death died dead game over slow motion skip zoom stats score results summary -->
 
 When the mill gets you, time drags, the staff step back to look, and the night is counted out line by line: the time, the rupees, the staff you retired, the shift you reached and whether it is your best. Press anything once the words are up to see it all at once.
+
+See also: [Fighting](fighting.md), [Guns](guns.md), [The Company](company.md)
