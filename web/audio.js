@@ -242,7 +242,7 @@ export class Sound {
     this.hiss(o, 'highpass', 5600, 7600, 0.8, 0.012, 0.9, 0, 0.0005);
     this.hiss(o, 'bandpass', 5200 * j, 1500 * j, 5, 0.12, 1.5, 0.002, 0.006); this.tone(o, 'sine', 3300 * j, 1250 * j, 0.11, 0.13, 0.002, 0.005);
   }
-  impact(v, p) { const o = this.out(v * 0.5, p, 0.1); this.hiss(o, 'bandpass', rnd(900, 2200), 500, 1.2, 0.08, 0.8); this.tone(o, 'triangle', rnd(300, 520), 120, 0.05, 0.4); }
+  impact(v, p, a) { if (a) { this.thock(v, p, a - 1); return; } const o = this.out(v * 0.5, p, 0.1); this.hiss(o, 'bandpass', rnd(900, 2200), 500, 1.2, 0.08, 0.8); this.tone(o, 'triangle', rnd(300, 520), 120, 0.05, 0.4); }
   hit(v, p) { const o = this.out(v * 0.7, p); this.hiss(o, 'lowpass', 1400, 300, 0.8, 0.07, 0.8); this.tone(o, 'sine', 230, 80, 0.08, 0.8); }
   /** Your shot landed: a thin, bright tick, sharp at the front and gone at once. A critical hit ticks twice, the second one higher. */
   marker(v, p, a) {
@@ -399,12 +399,32 @@ export class Sound {
     if (a === 2) { for (let i = 0; i < 6; i++) this.squawk(v * (0.3 + i * 0.06), p, 1500 + i * 130, 1100 + i * 130, 0.045, i * 0.07); return; } // a Tracker about to spring
     const o = this.out(v * 0.9, p); for (const t of [0, 0.22]) { this.hiss(o, 'bandpass', 520, 240, 1.6, 0.17, 1.2, t, 0.02); this.tone(o, 'sawtooth', 92, 62, 0.16, 0.35, t); } }
   crash(v, p) { const o = this.out(v, p, 0.3); this.tone(o, 'sine', 110, 34, 0.35, 1.2); this.hiss(o, 'lowpass', 2400, 180, 0.7, 0.35, 1); for (let i = 0; i < 5; i++) this.hiss(o, 'bandpass', rnd(700, 2600), 600, 3, 0.05, 0.5, 0.05 + i * rnd(0.03, 0.07)); }
-  /** Wood giving way: `a` what (0 a fence, 1 a barrel, 2 a crate, 3 a stack), `b` how far gone it is now. At 3 it comes down. */
+  /** One piece of wood struck: a hollow note, a second one that does not agree with it, and the click of the blow. */
+  knock(o, f, len, vol, at = 0) {
+    this.tone(o, 'triangle', f, f * 0.92, len, vol, at, 0.001); this.tone(o, 'sine', f * 2.63, f * 2.5, len * 0.5, vol * 0.5, at, 0.001);
+    this.hiss(o, 'bandpass', f * 4.5, f * 2.5, 1.2, 0.022, vol * 0.9, at);
+  }
+  /** A round goes into wood that breaks. `a`: 0 a fence, 1 a barrel, 2 a crate, 3 a stack. */
+  thock(v, p, a) {
+    const o = this.out(v * 0.75, p, 0.08), f = [560, 270, 340, 300][a] * rnd(0.9, 1.1);
+    this.knock(o, f, 0.09, 0.9, 0.012); this.hiss(o, 'highpass', 3200, 2200, 0.8, 0.03, 0.4, 0.012);
+  }
+  /**
+   * Wood giving way: `a` what, as above, and `b` how far gone it is now. 1 cracks, 2 cracks and lets go of some planks, 3 comes down.
+   * The shot that did it covers the first moment, so the crack is there at once but most of it comes just after.
+   */
   splinter(v, p, a, b) {
-    const o = this.out(v * (b >= 3 ? 0.85 : 0.6), p, 0.12), low = [1.35, 1.1, 1, 0.82][a] || 1, n = b >= 3 ? 7 : 3;
-    this.hiss(o, 'bandpass', 2700 * low, 900, 1.6, 0.05, 1.1); this.tone(o, 'triangle', 420 * low, 130, 0.06, 0.8);
-    for (let i = 0; i < n; i++) { const at = 0.02 + i * rnd(0.025, 0.055), f = rnd(500, 1500) * low; this.hiss(o, 'bandpass', f * 1.6, f, 5, 0.035, 0.8, at); this.tone(o, 'triangle', f * 0.6, f * 0.35, 0.05, 0.35, at); }
-    if (b >= 3) { this.tone(o, 'sine', 150 * low, 55, 0.16, 0.9, 0.04); this.hiss(o, 'lowpass', 1300, 250, 0.7, 0.4, 0.5, 0.06, 0.03); }
+    const t = this.c.currentTime, busy = t - (this.wood ?? -1) < 0.06; this.wood = t; // a blast takes several at once: the first has all its planks
+    const o = this.out(v * [0, 0.9, 0.9, 0.7][b] * (busy ? 0.6 : 1), p, 0.14), f = [560, 270, 330, 260][a] * rnd(0.95, 1.05), down = b >= 3;
+    // The crack: a hard edge, then the grain tearing in quick, uneven snaps.
+    for (const at of down ? [0, 0.075] : [0, 0.06]) { this.hiss(o, 'highpass', 1900, 1100, 0.7, 0.035, 1, at, 0.0005); this.hiss(o, 'bandpass', 1500, 600, 1, 0.09, 1.1, at); this.knock(o, f * 1.5, 0.08, 0.9, at); }
+    for (let i = 0, at = 0.1; i < (busy ? 2 : 3 + b * 2); i++, at += rnd(0.016, 0.05)) this.hiss(o, 'bandpass', rnd(1500, 3600), 1200, 3.5, 0.022, rnd(0.6, 1.1), at, 0.0005);
+    if (b >= 2) { this.tone(o, 'sine', 165, 58, 0.16, 1, 0.05); for (let i = 0; i < (busy || down ? 0 : 3); i++) this.knock(o, f * rnd(0.8, 1.5), 0.1, 0.7 - i * 0.12, 0.2 + i * rnd(0.07, 0.11)); }
+    if (!down) return;
+    // Down it comes: the weight of it, the rush of splinters, and planks that go on landing for most of a second.
+    this.tone(o, 'sine', 118, 36, 0.36, 1.5, 0.09); this.hiss(o, 'lowpass', 3000, 260, 0.6, 0.42, 1.2, 0.09, 0.006); this.hiss(o, 'bandpass', 2400, 900, 0.7, 0.5, 0.35, 0.14, 0.03);
+    for (let i = 0, at = 0.2; i < (busy ? 3 : 9); i++, at += rnd(0.045, 0.085) * (1 + i * 0.09)) this.knock(o, f * rnd(0.7, 1.7), rnd(0.07, 0.13), 0.95 * 0.88 ** i, at);
+    if (a === 1) for (const [r, g] of [[1270, 0.2], [1910, 0.13], [3040, 0.08]]) this.tone(o, 'sine', r, r * 0.995, 0.75, g, 0.34, 0.002); // its hoop rings on the ground
   }
   open(v, p) { const o = this.out(0.5, p); this.tone(o, 'sawtooth', 130, 210, 0.16, 0.10, 0, 0.05); this.hiss(o, 'bandpass', 1000, 1700, 2.5, 0.16, 0.4, 0, 0.05); this.tone(o, 'triangle', 190, 100, 0.08, 0.7, 0.16); }
   reveal(v, p, a) { const o = this.out(0.24, 0), n = [72, 76, 79, 84][Math.round(a)] || 72; this.tone(o, 'triangle', hz(n), hz(n), 0.09 + a * 0.07, 0.6); if (a >= 2) this.tone(o, 'triangle', hz(n + 7), hz(n + 7), 0.3, 0.45, 0.07); if (a >= 3) this.tone(o, 'triangle', hz(n + 12), hz(n + 12), 0.5, 0.4, 0.15); }

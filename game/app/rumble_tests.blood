@@ -213,3 +213,22 @@ test "the last few rounds of a magazine sound hollow, the very last most of all,
         assert asked(a, HOLLOW) == want
     }
 }
+
+/// How hard wood is felt breaking `d` metres off, `b` as in the event. It never comes in the same moment as the gun.
+priv fn cracking(b: f32, d: f32) -> f32 {
+    let a = App.new(1)
+    a.set.rumble = 1.0
+    a.felt(sim.Event { kind: .Break, x: 0.0, z: 0.0, a: 2.0, b, who: 0 }, d, false, true)
+    assert a.rumble.on[0].wait > 0.0
+    let m = a.rumble.on[0].peak
+    m.heavy + m.light
+}
+
+test "wood is felt giving way, harder each time and less from afar" {
+    let last: f32 = 0.0
+    for b in [1.0f32, 2.0, 3.0] {
+        let near = cracking(b, 6.0)
+        assert near > last + 0.2 && cracking(b, 14.0) < near
+        last = near
+    }
+}
