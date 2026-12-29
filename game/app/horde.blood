@@ -309,7 +309,7 @@ pub fn App.cups_up(mut a: App, x: f32, y: f32) {
     }
 }
 
-/// What is for sale in front of the dodo.
+/// What is for sale in front of the dodo: what you get, then a rupee and the price, which is red for as long as the purse cannot meet it.
 pub fn App.for_sale(mut a: App) {
     let door = a.sim.focus == .Door
     let i = a.sim.focus_i
@@ -321,8 +321,8 @@ pub fn App.for_sale(mut a: App) {
     // Under the stamp, never through it.
     if a.sim.horde[0].stamp >= 0.4 { y = a.ui.h * (if a.ui.small { 0.41 } else { 0.36 }) + (if a.ui.small { 72.0 } else { 150.0 }) * 0.62 + 26.0 }
     if !ask.can { let w = a.ui.width(BODY, 16.0, ask.say) + 24.0; a.ui.note(x, a.below_messages(x - w * 0.5, w, 16.0, y), ask.say); return }
-    let say = if ask.price == 0 { ask.say.clone() } else if a.sim.pro.cash < ask.price { "${ask.say}, ${ask.price} rupees. You have ${a.sim.pro.cash}" } else { "${ask.say}, ${ask.price} rupees" }
-    a.offer(x, y, say)
+    let health = !door && ask.price > 0 && a.sim.world.stations[i].kind == sim.S_TEA + sim.TEA_HEALTH
+    a.offer_for(x, y, ask.say, if health { LEAF } else { CREAM }, ask.price)
 }
 
 /// A remark over something, with no key on it.

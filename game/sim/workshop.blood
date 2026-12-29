@@ -66,11 +66,11 @@ fn Sim.shop_ask(s: Sim, kind: u32) -> Ask {
     if !is_gun(it.id) { return remark("Bring a gun") }
     if kind == S_STILL {
         if it.rum() { return remark("That one has had enough") }
-        return Ask { say: "Distil it into ${s.called(it.steeped())}: hits much harder, ${rum_does(it.id)}", price: RUM_PRICE, can: true }
+        return Ask { say: "+${((RUM_DMG - 1.0) * 100.0 + 0.5).to_u32()}% damage, ${rum_does(it.id)}", price: RUM_PRICE, can: true }
     }
     let p = next_part(it)
     if p == 0 { return remark("Nothing left to improve on that one") }
-    Ask { say: "Fit a ${s.defs[p.to_u64()].name}, ${craft_time(kind, s.lit()).to_u32()} seconds", price: FIT_PRICE + FIT_MORE * parts_on(it), can: true }
+    Ask { say: "${s.defs[p.to_u64()].name}, ${craft_time(kind, s.lit()).to_u32()} seconds", price: FIT_PRICE + FIT_MORE * parts_on(it), can: true }
 }
 
 /// The hand a finished gun goes to: the one it came from if that is empty, then the other, and otherwise in place of what is held.

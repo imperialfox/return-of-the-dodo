@@ -1,5 +1,6 @@
 /// The Cartographer: he has mapped the highlands, and now corrects them. He waves his flags and the station's rockets land where you stand.
 /// Three things beat him: a roof, a hard hit while his arms are up, and standing so near that he would have to shell himself.
+/// He begins with rockets, and a third and two thirds of the way through he calls for more without waving first: the rings are the warning.
 namespace sim
 
 /// Nearer than this he will not call for rockets, for reasons of his own.
@@ -16,8 +17,31 @@ pub fn Sim.is_rocket(s: Sim, owner: i32) -> bool { owner >= 0 && owner.to_u64() 
 /// Can he drop something on this dodo? Not through a roof.
 priv fn Sim.in_the_open(s: Sim) -> bool { s.world.inside(s.me.x, s.me.z) < 0 }
 
+/// Seconds between volleys, before and after he has lost half his health, and after a wave was knocked out of him.
+priv const LULL: f32 = 6.0
+priv const LULL_ANGRY: f32 = 4.5
+pub const LOST_COUNT: f32 = 2.5
+
+/// Which edition of his map this is: 0 before he has seen a dodo, then 1, and one more for each third of his health gone.
+priv fn Sim.edition_due(s: Sim, i: u64) -> u32 {
+    let left = s.mobs[i].hp / s.whole(i)
+    if left < 0.34 { 3 } else if left < 0.67 { 2 } else { 1 }
+}
+
 pub fn Sim.cartographer(mut s: Sim, i: u64, dt: f32) {
     let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+    let had = if s.mobs[i].edition is .Some(n) { n } else { 0u32 }
+    let due = s.edition_due(i)
+    if due > had && s.mobs[i].sees {
+        s.mobs[i].edition = .Some(due)
+        // Whatever else the staff threw, he is ready for the first dodo he sees.
+        if had == 0 { s.foe_pot = 0.0 } else if d > ROCKET_SAFE && s.in_the_open() {
+            s.emit(.Alert, s.mobs[i].x, s.mobs[i].z, CARTOGRAPHER.to_f32(), 0.0)
+            s.say_all("The Cartographer issues a revised edition.")
+            s.shell(i)
+            return
+        }
+    }
     if s.foe_pot <= 0.0 && s.mobs[i].sees && s.mobs[i].burst == 0 && s.mobs[i].flinch <= 0.0 && s.mobs[i].reload <= 0.0 && d > ROCKET_SAFE && d < 24.0 && s.in_the_open() {
         s.turn_mood(i, .Windup)
         s.mobs[i].aim = 0.0
@@ -33,9 +57,9 @@ pub fn Sim.shell(mut s: Sim, i: u64) {
     s.turn_mood(i, .Combat)
     s.mobs[i].cool = 1.0
     let angry = s.mobs[i].hp < s.whole(i) * 0.5
-    s.foe_pot = if angry { 5.0 } else { 7.5 }
+    s.foe_pot = if angry { LULL_ANGRY } else { LULL }
     if !s.in_the_open() { return }
-    let n: u32 = if angry { 5 } else { 3 }
+    let n: u32 = if angry { 6 } else { 4 }
     let turn = s.rng.range(0.0, TAU)
     for k in 0..n {
         let f = k.to_f32()
