@@ -66,12 +66,15 @@ priv fn Pen.barrel(mut p: Pen, r: f32, h: f32, hex: u32) {
 pub fn Pen.trunk(mut p: Pen, hex: u32, r: f32, h: f32, lean: f32) {
     p.paint(hex, 0.95)
     p.grain = 0.16
-    p.limb([(0.0, -0.3, 0.0, r * 1.7), (0.0, 0.12, 0.0, r * 1.15), (lean * 0.2, h * 0.35, 0.0, r * 0.9), (lean * 0.6, h * 0.7, lean * 0.2, r * 0.72), (lean, h, lean * 0.3, r * 0.5)], 8)
-    // Roots.
-    for i in 0..4u32 {
-        let a = i.to_f32() * 1.57 + 0.4
-        p.limb([(a.cos() * r * 0.6, 0.22, a.sin() * r * 0.6, r * 0.5), (a.cos() * r * 2.0, 0.03, a.sin() * r * 2.0, r * 0.3), (a.cos() * r * 3.0, -0.12, a.sin() * r * 3.0, r * 0.12)], 5)
+    p.stuff = BARKY
+    p.limb([(0.0, -0.3, 0.0, r * 1.9), (0.0, 0.10, 0.0, r * 1.28), (lean * 0.04, h * 0.14, lean * -0.10, r * 1.0), (lean * 0.2, h * 0.35, lean * -0.12, r * 0.88), (lean * 0.6, h * 0.7, lean * 0.2, r * 0.72), (lean, h, lean * 0.3, r * 0.5)], 10)
+    // Roots: they leave the trunk high, run out unevenly, and dive.
+    for i in 0..6u32 {
+        let a = i.to_f32() * 1.047 + 0.4 + sim.hash2(i.to_i32(), 3, 31) * 0.5
+        let far = r * (2.4 + sim.hash2(i.to_i32(), 7, 32) * 1.7)
+        p.limb([(a.cos() * r * 0.55, 0.34, a.sin() * r * 0.55, r * 0.42), (a.cos() * r * 1.45, 0.10, a.sin() * r * 1.45, r * 0.34), (a.cos() * far * 0.75, 0.015, a.sin() * far * 0.75, r * 0.22), (a.cos() * far, -0.12, a.sin() * far, r * 0.10)], 5)
     }
+    p.stuff = 0
     p.grain = 0.05
 }
 
@@ -107,7 +110,7 @@ priv fn Pen.palm(mut p: Pen) {
 priv fn Pen.tree(mut p: Pen, bark: u32, dark: u32, light: u32, h: f32, w: f32, seed: u64) {
     p.trunk(bark, 0.2, h * 0.62, 0.3)
     p.wind = 0.35
-    p.crown(bark, dark, light, h * 0.42, h, w, 0.74, 165, 0.205, seed)
+    p.crown(bark, dark, light, h * 0.42, h, w, 0.74, 88.0, 0.175, seed)
 }
 
 priv fn Pen.sack(mut p: Pen, k: M, x: f32, y: f32, z: f32, yaw: f32, hex: u32) {
@@ -233,23 +236,26 @@ pub fn Pen.prop(mut p: Pen, kind: sim.PropKind) {
         .Filao => {
             p.trunk(0x6d5b4c, 0.15, 3.6, 0.35)
             p.wind = 0.7
-            for i in 0..9u32 {
-                let t = i.to_f32() / 9.0
+            let all: Vec<Clump> = []
+            for i in 0..13u32 {
+                let t = i.to_f32() / 13.0
                 let a = i.to_f32() * 2.4
-                p.go(k, 0.25 + a.cos() * (0.75 - t * 0.6), 1.9 + t * 3.0, a.sin() * (0.75 - t * 0.6))
-                p.foliage(0.8 - t * 0.3, 0.62, 0.8 - t * 0.3, 135, 0.145, 0x2f5240, 0x8fae6a, 200 + i.to_u64())
+                let q = 0.80 - t * 0.66
+                all.push(Clump { x: 0.25 + a.cos() * q, y: 1.7 + t * 3.3, z: a.sin() * q, r: 0.74 - t * 0.34, t: 0.50 - t * 0.06, sun: t * 0.14, low: 0.20 - t * 0.20 })
             }
+            p.rough = 0.95
+            p.canopy(all, 125.0, 0.19, 0.42, 0x284a3a, 0x86a562, true, 200)
             p.wind = 0.0
         }
         .Bush => {
             p.wind = 0.3
-            p.rough = 0.8
+            p.rough = 0.95
             p.go(k, 0.0, 0.32, 0.0)
-            p.foliage(0.62, 0.44, 0.56, 210, 0.135, 0x1f4d2b, 0x82b645, 31)
+            p.foliage(0.62, 0.44, 0.56, 210, 0.135, 0x1b4527, 0x6d9f3b, 31)
             p.go(k, 0.42, 0.22, 0.26)
-            p.foliage(0.36, 0.3, 0.36, 100, 0.12, 0x24552d, 0x97c04e, 32)
+            p.foliage(0.36, 0.3, 0.36, 100, 0.12, 0x1f4b28, 0x7ca842, 32)
             p.go(k, -0.36, 0.2, -0.24)
-            p.foliage(0.34, 0.27, 0.34, 84, 0.12, 0x1f4d2b, 0x7bab42, 33)
+            p.foliage(0.34, 0.27, 0.34, 84, 0.12, 0x1b4527, 0x67963a, 33)
             // Hibiscus.
             for i in 0..6u32 {
                 let a = i.to_f32() * 2.1

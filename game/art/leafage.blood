@@ -1,0 +1,109 @@
+/// Leaves. A canopy is a heap of clumps, each a dark heart with rounded leaves laid over it like tiles, tips down and out.
+namespace art
+
+/// One rounded mass of leaves: where it sits, how wide and how tall, and how much sun or shade it has of its own.
+@derive(Copy)
+pub struct Clump { pub x: f32, pub y: f32, pub z: f32, pub r: f32, pub t: f32, pub sun: f32, pub low: f32 }
+
+/// How deep a point is in the others: below nothing it is inside one of them.
+priv fn clear_of(all: [Clump], me: u64, x: f32, y: f32, z: f32) -> f32 {
+    let best: f32 = 9.0
+    for j in 0..all.len() {
+        if j != me {
+            let q = all[j]
+            let (dx, dy, dz) = ((x - q.x) / q.r, (y - q.y) / q.t, (z - q.z) / q.r)
+            best = sim.minf(best, (dx * dx + dy * dy + dz * dz).sqrt() - 1.0)
+        }
+    }
+    best
+}
+
+/// A canopy about the pen. `leaves` is how many a clump one metre across gets, `slim` how wide a leaf is for its length. A leaf that would sit inside a neighbour is never made,
+/// so the leaves that are drawn are the ones that are seen, and the folds between the clumps are dark.
+pub fn Pen.canopy(mut p: Pen, all: [Clump], leaves: f32, size: f32, slim: f32, dark: u32, light: u32, heart: bool, seed: u64) {
+    let k = p.m
+    let r = sim.Rng.new(seed)
+    let (ao, wind, rough) = (p.ao, p.wind, p.rough)
+    let (floor_, roof): (f32, f32) = (99.0, -99.0)
+    for q in all {
+        floor_ = sim.minf(floor_, q.y - q.t)
+        roof = sim.maxf(roof, q.y + q.t)
+    }
+    for j in 0..all.len() {
+        let q = all[j]
+        // Sun on the crown turns it yellow; the skirts keep the blue of the shade.
+        let shade = blend(dark, 0x0c2a2c, q.low)
+        p.ink(shade)
+        let (dr, dg, db) = (p.r, p.g, p.b)
+        p.ink(blend(blend(light, 0xe6dc5a, q.sun), dark, q.low))
+        let (lr, lg, lb) = (p.r, p.g, p.b)
+        if heart {
+            p.m = k.go(q.x, q.y, q.z)
+            p.ao = 0.45
+            p.rough = 1.0
+            p.r = sim.mix(dr, lr, 0.14)
+            p.g = sim.mix(dg, lg, 0.14)
+            p.b = sim.mix(db, lb, 0.14)
+            p.ball(q.r * 0.78, q.t * 0.78, q.r * 0.78, 8, 0.25)
+        }
+        p.m = k
+        p.rough = rough
+        let n = (leaves * q.r * (q.r + q.t) * 2.0).to_u32()
+        for i in 0..n {
+            // Spread evenly, few underneath: the camera only ever looks down.
+            let y = sim.mix(1.0, -0.32, (i.to_f32() + r.f()) / n.to_f32())
+            let a = i.to_f32() * 2.39996 + r.range(-0.5, 0.5)
+            let c0 = sim.maxf(1.0 - y * y, 0.0004).sqrt()
+            let (ca, sa) = (a.cos(), a.sin())
+            let (nx, nz) = (c0 * ca, c0 * sa)
+            let out = r.range(0.84, 1.04)
+            let (cx, cy, cz) = (q.x + nx * q.r * out, q.y + y * q.t * out, q.z + nz * q.r * out)
+            let s = size * r.range(0.78, 1.25)
+            let spin = r.range(-0.95, 0.95)
+            let (warm, lift, cup) = (r.range(-0.17, 0.15), r.range(-0.05, 0.40) * s, r.range(0.05, 0.22) * s)
+            let gap = clear_of(all, j, cx, cy, cz)
+            if gap > -0.05 {
+                let fold = sim.smooth(-0.10, 0.30, gap)
+                let high = sim.sat((cy - floor_) / sim.maxf(roof - floor_, 0.1))
+                let up = sim.sat(y * 0.55 + 0.45)
+                let tone = (0.12 + 0.44 * up + 0.30 * high) * (0.40 + 0.60 * fold) + warm
+                p.ao = ao * (0.50 + 0.50 * fold) * (0.72 + 0.28 * up)
+                p.wind = wind
+                // Along the leaf: down the clump and out. Across it: round the clump.
+                let (c, sn) = (spin.cos(), spin.sin())
+                let (bx, by, bz) = (y * ca, 0.0 - c0, y * sa)
+                let (tx, tz) = (0.0 - sa, ca)
+                let (ex, ey, ez) = (bx * c + tx * sn, by * c, bz * c + tz * sn)
+                let (fx, fy, fz) = (tx * c - bx * sn, 0.0 - by * sn, tz * c - bz * sn)
+                let base = p.base()
+                for e in 0..6u32 {
+                    let (u, v, o, g): (f32, f32, f32, f32) = if e == 0 { (0.0, -0.95, -0.10 * s, -0.36) }
+                        else if e == 1 { (-0.50, -0.30, cup, -0.12) }
+                        else if e == 2 { (0.50, -0.30, cup, -0.02) }
+                        else if e == 3 { (-0.44, 0.40, cup + lift * 0.5, 0.02) }
+                        else if e == 4 { (0.44, 0.40, cup + lift * 0.5, 0.13) }
+                        else { (0.0, 1.05, lift, 0.22) }
+                    let w = sim.clampf(tone + g, 0.0, 1.08)
+                    p.r = sim.mix(dr, lr, w)
+                    p.g = sim.mix(dg, lg, w)
+                    p.b = sim.mix(db, lb, w)
+                    let (uu, vv) = (u * s * slim, v * s)
+                    // Lit as if the clump were solid, with a little of the leaf's own curl.
+                    p.vert(cx + ex * vv + fx * uu + nx * o, cy + ey * vv + fy * uu + y * o, cz + ez * vv + fz * uu + nz * o, nx * 0.85 - fx * u * 0.35 + ex * v * 0.16, y * 0.85 + 0.30 - fy * u * 0.35 + ey * v * 0.16, nz * 0.85 - fz * u * 0.35 + ez * v * 0.16)
+                }
+                p.tri(base, base + 1, base + 2)
+                p.quad(base + 1, base + 3, base + 4, base + 2)
+                p.tri(base + 3, base + 5, base + 4)
+            }
+        }
+    }
+    p.m = k
+    p.ao = 1.0
+    p.wind = wind
+}
+
+/// One clump by itself, for bushes and shelves of leaves. `leaves` is how many it gets.
+pub fn Pen.foliage(mut p: Pen, rx: f32, ry: f32, rz: f32, leaves: u32, size: f32, dark: u32, light: u32, seed: u64) {
+    let r = (rx + rz) * 0.5
+    p.canopy([Clump { x: 0.0, y: 0.0, z: 0.0, r, t: ry, sun: 0.0, low: 0.0 }], leaves.to_f32() / (r * (r + ry) * 2.0), size, 1.0, dark, light, true, seed)
+}

@@ -138,7 +138,7 @@ vec3 place(out vec3 wn) {
   vec3 p = vec3(dot(iA, q), dot(iB, q), dot(iC, q));
   wn = vec3(dot(iA.xyz, n), dot(iB.xyz, n), dot(iC.xyz, n));
   float w = aMat.z;
-  if (w > 0.0 && aNor.w > -0.95) {
+  if (w > 0.0 && abs(aNor.w + 0.5) > 0.03) {
     float t = uEye.w, g = uBounce.w;
     float ph = p.x * 0.35 + p.z * 0.22 + iFx.z * 4.0;
     float gust = 0.6 + 0.4 * sin(t * 0.7 + p.x * 0.09 - p.z * 0.05);
@@ -148,7 +148,7 @@ vec3 place(out vec3 wn) {
     p.xz += s * w;
   }
   // Cloth flaps: waves run from where it is pinned to its free edge, growing as they go, and it streams out in a gale. Loose cloth only, marked in game/art/homely.blood.
-  if (w > 0.0 && aNor.w < -0.95) {
+  if (w > 0.0 && abs(aNor.w + 0.5) < 0.03) {
     float t = uEye.w, g = uBounce.w, run = dot(p, vec3(1.9, 1.3, 1.9)) + iFx.z * 9.0;
     vec3 out_ = normalize(vec3(iA.z, iB.z, iC.z)), side = normalize(vec3(iA.x, iB.x, iC.x));
     float a = run * 3.1 - t * (4.2 + g * 2.6), b = run * 5.3 - t * (6.4 + g * 3.0), k = w * (0.05 + 0.10 * min(g, 2.0));
@@ -173,7 +173,7 @@ void main() {
   vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
   vM = aMat; vF = iFx; vFlash = iTint.a;
   // What it is made of (Pen.stuff in game/art/mesh.blood). Wood keeps its grain when the thing is turned.
-  vStuff = int(max(-aNor.w, 0.0) * 8.0 + 0.5);
+  vStuff = int(max(-aNor.w, 0.0) * 16.0 + 0.5);
   if (vStuff > 0 && vStuff < 4) { vec3 g = abs(vec3(iA[vStuff - 1], iB[vStuff - 1], iC[vStuff - 1])); vStuff = g.x >= g.y && g.x >= g.z ? 1 : g.y >= g.z ? 2 : 3; }
   gl_Position = uView * vec4(p, 1.0);
 }`,
@@ -238,6 +238,17 @@ void main() {
       raw = mix(raw, raw * vec3(0.66, 0.66, 0.60), smoothstep(0.54, 0.74, b.r * 0.75 + a.g * 0.28) * 0.75);
       float crack = abs(texture(uNoise, g * 0.24 + 0.6).r - texture(uNoise, g * 0.24 + 0.2).g);
       raw *= 1.0 - 0.40 * smoothstep(0.014, 0.004, crack) * smoothstep(0.50, 0.62, a.b);
+    } else if (vStuff == 9) {
+      // Bark: furrows run up the trunk and split, moss climbs from the foot on the side away from the sun, and lichen dots the rest.
+      vec2 f = abs(n.xz) + 0.001; f = f * f / dot(f, f);
+      vec4 a = texture(uNoise, vec2(vP.z, vP.y * 0.16) * 0.9) * f.x + texture(uNoise, vec2(vP.x, vP.y * 0.16) * 0.9 + 0.3) * f.y;
+      vec4 b = texture(uNoise, vec2(vP.z, vP.y * 0.7) * 0.33) * f.x + texture(uNoise, vec2(vP.x, vP.y * 0.7) * 0.33 + 0.6) * f.y;
+      float rib = abs(a.r - 0.5) * 2.0, groove = smoothstep(0.24, 0.02, rib);
+      raw *= (0.78 + 0.50 * a.g) * (1.0 - 0.62 * groove);
+      raw = mix(raw, raw * 0.5 + vec3(0.175, 0.185, 0.140), smoothstep(0.60, 0.70, b.g) * 0.55);
+      float moss = smoothstep(0.42, 0.66, b.r * 0.60 + a.b * 0.18 + max(n.y, 0.0) * 0.35 - dot(n.xz, uSunDir.xz) * 0.16 + 0.22 * smoothstep(1.7, 0.1, vP.y));
+      raw = mix(raw, mix(vec3(0.030, 0.062, 0.014), vec3(0.120, 0.190, 0.040), a.g), moss * 0.85);
+      n = normalize(n + (a.rgb - 0.5) * 0.7);
     } else if (vStuff > 7) raw *= 0.90 + 0.16 * texture(uNoise, vP.xy * 1.3).r;
     else {
       // Over one thread, under the next. The threads go before they are too fine to draw.
