@@ -429,6 +429,7 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     if sim.tusked(kind) { let chief = kind == sim.CHIEF; c.hog(chief, k, if chief { root.size(1.5) } else { root }, mood, gait, ph, fall, t, s.mobs[i].t, chief && s.mobs[i].stamping(), hurt, wear, bare); return }
     if kind == sim.TRACKER { c.tracker(k, root, mood, gait, ph * 1.5, fall, t, s.mobs[i].t, hurt, wear, bare); return }
     let load: f32 = if s.mobs[i].reload > 0.0 { 0.7 + (t * 10.0).sin() * 0.1 } else { 0.0 }
+    if s.mobs[i].down is .Some(since) { c.crawler(kind, k, M.at(x, y, z).yaw(s.mobs[i].yaw), since, s.mobs[i].walked, fall, if mood == .Windup { sim.smooth(0.0, 0.3, s.mobs[i].t) } else { 0.0 }, hurt, t, wear, bare); return }
     let gun = sim.gun_no(s.mobs[i].arms())
     c.folk(kind, k, root, mood, gait, ph, fall, t, s.mobs[i].aim, hurt, load, gun_model(if gun > 0 { gun } else { 1 }), i % 2 == 0, s.mobs[i].t, wear, bare)
 }

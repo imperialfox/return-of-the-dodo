@@ -43,6 +43,8 @@ pub struct Horde {
     pub brim: Option<f32>
     /// The syrup boiler. A night kept from before there was one has it built already.
     pub boiler: Option<Boiler>
+    /// What keeping at it has earned: see streak.blood.
+    pub run: Option<Run>
 }
 
 /// Three parts lie about the first room. Put together they boil syrup, and syrup is padding: dodos fattened up for the lean season.
@@ -160,7 +162,7 @@ pub fn Sim.night_shift(seed: u64, goal: u32, level: u32) -> Sim {
     s.pro.worn[4] = item(P_FRAME, 1)
     s.pro.worn[LOOP] = item(C_MACHETE, 1)
     s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
-    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }) })
+    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }) })
     s.me.hp = s.max_hp()
     s.stock(G_PISTOL)
     let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, 2))
@@ -302,7 +304,7 @@ priv fn Sim.way_up(mut s: Sim) -> P2 {
 pub fn Sim.hushed(s: Sim) -> bool {
     if s.horde.len() == 0 || s.horde[0].rest > 0.0 || s.horde[0].left > 0 { return false }
     let n: u32 = 0
-    for m in s.mobs { if m.mood != .Dead { n += 1; if n > 1 || is_boss(m.kind) { return false } } }
+    for m in s.mobs { if m.mood != .Dead { n += 1; if n > 1 || is_boss(m.kind) || m.down is .Some(_) { return false } } }
     n == 1
 }
 
@@ -328,6 +330,13 @@ pub fn Sim.lurk(mut s: Sim, i: u64, dt: f32) -> bool {
     s.halt(i, dt)
     s.face(i, s.me.x, s.me.z, 3.0, dt)
     true
+}
+
+/// Is a boss up and about?
+pub fn Sim.boss_up(s: Sim) -> bool {
+    if s.horde.len() == 0 { return false }
+    for m in s.mobs { if m.mood != .Dead && is_boss(m.kind) { return true } }
+    false
 }
 
 /// How dead the lights are, 0 to 1. They go before a boss comes up and stay out until it has. `softly` leaves out the flicker.
@@ -386,6 +395,7 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     // Being left alone is the only bandage in the mill.
     s.horde[0].calm = if s.me.hurt > 0.45 { 0.0 } else { s.horde[0].calm + dt }
     if s.horde[0].calm > CALM && s.me.hp < s.max_hp() { s.me.hp = minf(s.me.hp + 24.0 * dt, s.max_hp()) }
+    s.run_tick(dt)
     s.eggs_tick(dt)
     s.parts_tick()
     let up = s.living()
@@ -411,7 +421,7 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     if s.horde[0].idle > 30.0 {
         s.horde[0].idle = 0.0
         for i in 0..s.mobs.len() {
-            if s.mobs[i].mood == .Dead || dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) < 12.0 { continue }
+            if s.mobs[i].mood == .Dead || s.is_down(i) || dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) < 12.0 { continue }
             let p = s.drain_for()
             s.mobs[i].x = p.x + s.rng.range(-0.25, 0.25)
             s.mobs[i].z = p.z + s.rng.range(-0.25, 0.25)
@@ -468,7 +478,7 @@ pub fn Sim.luck_on(s: Sim, i: u64, d: f32) -> f32 {
     if is_boss(kind) { d + minf(d * (LUCKY - 1.0), s.full_hp(kind) * 0.1) } else { d * LUCKY }
 }
 
-priv fn minof(a: u32, b: u32) -> u32 { if a < b { a } else { b } }
+fn minof(a: u32, b: u32) -> u32 { if a < b { a } else { b } }
 
 /// Everyone in the mill knows where the dodo is and why they came. Asked before each decides anything.
 pub fn Sim.goad(mut s: Sim, i: u64) {
@@ -517,6 +527,7 @@ pub fn Sim.clout(mut s: Sim, i: u64) {
 pub fn Sim.horde_fell(mut s: Sim, i: u64, kind: u32) {
     s.horde[0].idle = 0.0
     if s.horde[0].sweep { return }
+    s.felled()
     s.earn(if is_boss(kind) { PAY_BOSS } else if kind == TEMP { PAY } else { PAY_STAFF })
     s.horde[0].dry += 1
     let (x, z) = (s.mobs[i].x, s.mobs[i].z)
@@ -788,6 +799,7 @@ pub fn Sim.stock(mut s: Sim, id: u32) {
 pub fn Horde.sound(h: Horde) -> bool {
     if h.round > 100000 || h.goal > 100000 || h.left > 1000 || h.teas > 31 || h.cups > CUPS || h.eggs.len() > 12 { return false }
     for e in h.eggs { if e.kind > E_EXTINCT { return false } }
+    if h.run is .Some(q) { if !q.sound() { return false } }
     if h.boiler is .Some(b) { if b.got > 7 || b.built && b.got != 7 { return false }; if b.pan > 2 || b.pipe > 2 || b.tap > 2 { return false } }
     true
 }

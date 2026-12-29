@@ -673,7 +673,8 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.treads(s)
     c.smear(s, dt)
     // Before a boss the lights die, engine or no engine. Without one there is only the glow of the place itself to lose.
-    let out = s.blackout(c.calm)
+    // While one is up they come back only part of the way.
+    let out = sim.maxf(s.blackout(c.calm), if s.boss_up() { 0.28 } else { 0.0 })
     c.dead = if out > c.dead { out } else if c.calm || s.is_horde() && s.horde[0].rest <= 0.0 { sim.maxf(c.dead - dt * 0.8, out) } else { out }
     // Creeps in, and is gone as soon as the bleeding is.
     let bleeds = c.rims && s.phase == .Raid && s.me.bleed > 0.0 && !s.me.dead

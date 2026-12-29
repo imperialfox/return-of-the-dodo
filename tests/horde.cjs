@@ -65,6 +65,12 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   // The Overseer has a gate of its own.
   await night(0, 4000, 0, 9); await stand(2, -9.2); check(await says('Clear the way, 700 rupees'), 'the strong room has a gate'); await shot('strong'); await act(); await stand(0.6, -13.7); check(await says('Overseer, 2800 rupees'), 'and one thing in it'); await shot('overseer'); await act(); s = await read(); check(s.cash === 500, 'which takes some saving', s.cash);
 
+  // A full bar, spent on the button that mends out on the island.
+  await stand(9, 3); check(!(await says('Double entry')), 'the bar starts empty'); await night(0, 500, 0, 21); await g.step(2);
+  check(await says('Double entry'), 'a full bar says so'); if (touch) await fits('a full bar'); await shot('bar');
+  if (pad) await press(14); else if (touch) await hit(2008); else await g.key('q'); await g.step(3); check(await says('every shot counts twice'), 'and is spent on the mending button'); await shot('double');
+  await g.step(60 * 4.3); check(!(await says('Double entry')), 'for a few seconds');
+
   // A louder night, with an egg of each kind.
   await stand(9, 3); await night(6, 3000, 1, 0); await g.step(150); check(await says('Glass jaws'), 'the first egg makes one hit enough'); await shot('fight');
   const k0 = (await read()).kills; await romp(8); await night(0, 3000, 1, 2); await g.step(14);

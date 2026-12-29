@@ -110,7 +110,7 @@ pub fn App.messages(a: App) -> (f32, u64) {
     // Below what there is to build with.
     if a.lab.laying && a.testing() { return (a.ui.t + 124.0, 2) }
     let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
-    (a.ui.t + (if raid { if a.learning() && a.ui.dev == .Touch { 64.0 } else { 54.0 } } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }) + a.ropes.tall, if raid && a.ui.small && a.sim.exit >= 0 { 1 } else if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
+    (a.ui.t + (if raid { if a.learning() && a.ui.dev == .Touch { 64.0 } else { 54.0 } } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }) + (if a.sim.is_horde() { 20.0 } else { 0.0 }) + (if a.sim.doubled() { 34.0 } else { 0.0 }) + a.ropes.tall, if raid && a.ui.small && a.sim.exit >= 0 { 1 } else if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
 }
 
 /// The heart and its bar. The number stays readable on the full and the empty part alike.
@@ -312,6 +312,7 @@ priv fn App.hud(mut a: App) {
     let (mx, mz) = (a.sim.me.x, a.sim.me.z)
     let my = a.sim.world.y(mx, mz)
     let small = a.ui.small
+    a.boss_edges()
     a.marks(raid)
     if raid {
         // Rings lie on the ground, so everything else goes over them.
@@ -322,7 +323,7 @@ priv fn App.hud(mut a: App) {
         if a.loose_pot() { a.pot_card() }
         a.bar_up()
         if a.testing() { if a.lab.laying { a.lay_up() } else { a.lab_sign(); a.gauge_up() } } else if a.sim.is_horde() { a.shift_sign() } else if !a.watching() { a.timer() }
-        if a.sim.toss <= 0.0 && !a.lab.laying { a.reticle(my) }
+        if a.sim.toss <= 0.0 && !a.lab.laying { a.reticle(my); a.streak_up(my) }
     } else {
         // At home the purse matters more than the pulse.
         let x = a.ui.l + 22.0
@@ -416,7 +417,7 @@ priv fn App.marks(mut a: App, raid: bool) {
         let team = if a.testing() { a.sim.mobs[i].whose() } else { sim.COMPANY }
         if team == sim.SELF { continue }
         let kind = a.sim.mobs[i].kind
-        let tall: f32 = if kind == sim.FACTOR { 2.5 } else if kind == sim.CHIEF { 2.4 } else if kind == sim.BOAR { 1.6 } else if kind == sim.TRACKER { 1.15 } else if kind == sim.CARTOGRAPHER { 2.6 } else { 1.95 }
+        let tall: f32 = if a.sim.is_down(i) { 1.2 } else if kind == sim.FACTOR { 2.5 } else if kind == sim.CHIEF { 2.4 } else if kind == sim.BOAR { 1.6 } else if kind == sim.TRACKER { 1.15 } else if kind == sim.CARTOGRAPHER { 2.6 } else { 1.95 }
         let (x, y, _d) = a.place(a.sim.mobs[i].x, a.sim.world.y(a.sim.mobs[i].x, a.sim.mobs[i].z) + tall * a.scene.shrunk(a.sim), a.sim.mobs[i].z)
         if sim.is_boss(kind) && !a.testing() && !a.sim.is_horde() && !a.set.met.contains(kind) { a.set.met.push(kind); a.asks |= 2 }
         let full = a.sim.whole(i)
@@ -505,7 +506,7 @@ priv fn App.marks(mut a: App, raid: bool) {
 
 /// Where to draw the ring. The rules move the aim 60 times a second and a moving camera leaves it behind,
 /// so with a mouse the ring goes where the hand is now, thrown off by recoil exactly as the gun is.
-priv fn App.aimed(a: App, my: f32) -> sim.P2 {
+fn App.aimed(a: App, my: f32) -> sim.P2 {
     let me = a.sim.me.clone()
     // A recording is aimed by the one who made it, not by the hand on the mouse now.
     if a.watching() { return sim.p2(me.aim_x, me.aim_z) }
@@ -672,8 +673,8 @@ pub fn App.layout(a: App) -> Vec<Btn> {
     if a.sim.focus != .None || a.sim.toss > 0.0 && sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0 || a.sim.can_hurry() { out.push(Btn { bit: T_ACT, sym: S_HAND, x: x - 232.0, y: y - 130.0, r: 33.0 }) }
     if a.sim.ready_pot() != 0 { out.push(Btn { bit: T_TOSS, sym: S_HAND, x: x - 234.0, y: y - 204.0, r: 27.0 }) }
     if a.pots_held() > 1 { out.push(Btn { bit: T_POT, sym: S_SWAP, x: x - 290.0, y: y - 178.0, r: 19.0 }) }
-    // There is nothing to map in one mill, and no bandages in it.
-    if a.milling() { out.retain({ b => b.bit != T_MAP && b.bit != T_HEAL }) }
+    // There is nothing to map in one mill, and no bandages in it: there the cross is for spending a full bar.
+    if a.milling() { out.retain({ b => b.bit != T_MAP && (b.bit != T_HEAL || a.sim.bar_full()) }) }
     if a.sim.phase == .Base { out.retain({ b => b.bit == T_ACT || b.bit == T_BAG || b.bit == T_PAUSE || b.bit == T_WIKI }) }
     // Under the others, since only the test room has it.
     if a.testing() { out.push(Btn { bit: T_LINE, sym: S_EYE, x: x - 40.0, y: a.ui.t + 92.0, r: 24.0 }); out.push(Btn { bit: T_RESET, sym: S_RELOAD, x: x - 98.0, y: a.ui.t + 92.0, r: 24.0 }) }
@@ -730,6 +731,7 @@ priv fn App.touch_draw(mut a: App) {
             continue
         }
         if b.bit == T_MAP && a.testing() { a.ui.text(HEAD, b.r * 1.5, b.x, b.y, "+", CREAM, 0.95, .Mid); continue }
+        if b.bit == T_HEAL && a.sim.is_horde() { a.ui.text(HEAD, b.r * 1.0, b.x, b.y, "x2", GOLD, 1.0, .Mid); continue }
         if b.bit == T_LINE { a.ui.text(HEAD, b.r * 1.25, b.x, b.y, "/", CREAM, 0.95, .Mid); continue }
         if b.bit == T_RESET { a.ui.text(HEAD, b.r * 0.62, b.x, b.y, "Reset", CREAM, 0.95, .Mid); continue }
         if b.bit == T_WIKI { a.ui.text(HEAD, b.r * 1.25, b.x, b.y, "?", CREAM, 0.95, .Mid); continue }

@@ -1,0 +1,53 @@
+/// A temp that has been shot off its feet and comes on along the floor: flat on its front, one arm over the other, legs left to follow.
+/// It is made of the same parts as `Scene.folk` draws standing.
+namespace art
+
+/// `at` is where it lies, before its size. `since` is how long it has been down, `limp` how dead it is, `lift` how far the ledger is up, all 0 to 1 but the first.
+fn Scene.crawler(mut c: Scene, kind: u32, k: Look, at: M, since: f32, walked: f32, limp: f32, lift: f32, hurt: f32, t: f32, w: Wear, bare: bool) {
+    let clean = Look { r: 1.0, g: 1.0, b: 1.0, ..k }
+    let k = k.aged(w)
+    let q = ape(kind)
+    let model = c.foe_model(kind)
+    let root = at.size(q.size)
+    // From its feet to its front.
+    let low = sim.smooth(0.0, 0.42, since)
+    let up = 1.0 - limp
+    let ph = walked * 9.0
+    let heave = ph.sin() * up
+    let flat = 1.42 + limp * 0.10
+    let body = ID.go(0.0, sim.mix(q.hip, 0.125, low), -0.24 * low).yaw(heave * 0.10 * low).roll(heave * 0.07 * low).pitch(sim.mix(q.lean, flat, low))
+    // Chest off the floor for as long as it cares.
+    let b = Spine { tip: (-0.42 * up + 0.05 - hurt * 0.3) * low, side: heave * 0.20 * low, twist: heave * -0.22 * low, long: false }
+    c.draw(model + BODY, root.mul(body), k.bent(b), true)
+    c.mends(kind, BODY, root.mul(body), clean, b, w, 1.0)
+    let nod = (t * 2.1).sin() * 0.06 * up
+    let head = body.along(b, q.neck).go(0.0, 0.0, q.neck_z).yaw(limp * 0.9).pitch((0.0 - flat + 0.62) * low * up + nod - 0.35 * limp).roll((t * 1.3).sin() * 0.10 * up).size(q.head)
+    c.draw(model + HEAD, root.mul(head), k, true)
+    c.mends(kind, HEAD, root.mul(head), clean, b, w, 1.0)
+    if !bare && doffs(kind) { c.draw(model + CAP, root.mul(head), k, true); c.mends(kind, CAP, root.mul(head), clean, b, w, 1.0) }
+    let tail = Spine { tip: 0.10, side: heave * -0.35 + 0.12, twist: 0.0, long: true }
+    let rear = root.mul(ID.go(0.0, body.y + 0.02, body.z - 0.10).pitch(0.10))
+    c.draw(model + TAIL, rear, k.bent(tail), true)
+    for j in 0..2u32 {
+        let e: f32 = if j == 0 { 1.0 } else { -1.0 }
+        let step = ph + (if j == 0 { 0.0 } else { sim.PI })
+        let hip = body.go(e * q.leg_x, 0.0, 0.0)
+        let leg = q.thigh + q.shin
+        // The legs trail, and shift a little with the pull of the arms.
+        let foot = blend(ID.go(e * q.leg_x, q.ankle, 0.0), ID.go(e * (q.leg_x + 0.05) + heave * 0.03, 0.055, hip.z - leg * (0.98 - 0.05 * e * heave)), low)
+        let (thigh, shin) = bend(hip, foot.x, foot.y, foot.z, q.thigh, q.shin, e * 0.7, 0.3, 0.2, e * 0.22, -0.6 * low, 1.0 - low)
+        c.draw(model + THIGH, root.mul(thigh).grow(e, 1.0, 1.0), k, true)
+        if q.skirt { c.draw(model + SKIRT, root.mul(body.roll(e * 0.05)).grow(e, 1.0, 1.0), k, true) }
+        c.draw(model + SHIN, root.mul(shin).grow(e, 1.0, 1.0), k, true)
+        let arm = body.along(b, q.arm_y).go(e * q.arm_x, 0.0, 0.0)
+        // Reach out through the air, take hold, and pull back along the floor.
+        let out = 0.25 + step.cos() * 0.10 * up
+        let hand = ID.go(arm.x + e * 0.05, 0.05 + sim.maxf(0.0 - step.sin(), 0.0) * 0.09 * up, arm.z + out)
+        if e > 0.0 && lift > 0.0 { hand = blend(hand, ID.go(arm.x + 0.05, arm.y + 0.26, arm.z + 0.12), lift) }
+        hand = blend(ID.go(arm.x + e * 0.08, arm.y - 0.2, arm.z + 0.2), hand, low)
+        let (upper, fore) = bend(arm, hand.x, hand.y, hand.z, q.upper, q.fore, e * 0.9, 0.5, -0.1, e * -0.35, 1.0, 0.0)
+        c.draw(model + UPPER, root.mul(upper).grow(e, 1.0, 1.0), k, true)
+        c.draw(model + FORE, root.mul(fore).grow(e, 1.0, 1.0), k, true)
+        if e > 0.0 { c.draw(M_LEDGER, root.mul(fore.go(0.0, 0.0 - q.fore - 0.03, 0.0).pitch(sim.PI * 0.55)), clean, true) }
+    }
+}

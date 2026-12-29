@@ -18,8 +18,8 @@ fn bulk(kind: u32) -> f32 { breed(kind).r * 0.9 }
 /// Too heavy for a dodo to put aside, even rolling.
 pub fn heavy(kind: u32) -> bool { tusked(kind) || is_boss(kind) }
 
-/// Is this one in the way? Not while it leaps or charges: those go through, and hurt.
-priv fn Sim.solid(s: Sim, i: u64) -> bool { s.mobs[i].mood != .Dead && s.mobs[i].mood != .Charge }
+/// Is this one in the way? Not while it leaps or charges: those go through, and hurt. One on the floor is stepped over.
+priv fn Sim.solid(s: Sim, i: u64) -> bool { s.mobs[i].mood != .Dead && s.mobs[i].mood != .Charge && !s.is_down(i) }
 
 /// What a crowd leaves of the dodo's speed this tick.
 pub fn Sim.wade(mut s: Sim, vx: f32, vz: f32) -> P2 {
@@ -160,7 +160,9 @@ pub fn Sim.elbow(mut s: Sim, dt: f32) {
     for i in 0..s.mobs.len() {
         if s.mobs[i].mood == .Dead { continue }
         let wide = bulk(s.mobs[i].kind)
+        if s.is_down(i) { continue }
         for k in i + 1..s.mobs.len() {
+            if s.is_down(k) { continue }
             let dx = s.mobs[k].x - s.mobs[i].x
             let dz = s.mobs[k].z - s.mobs[i].z
             if dx.abs() >= 2.2 || dz.abs() >= 2.2 || s.mobs[k].mood == .Dead { continue }
