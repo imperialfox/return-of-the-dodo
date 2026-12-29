@@ -10,6 +10,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| On a phone, the map's engine marks covered "The Sawmill" and the end of "Belle Misère Mill", and the words by the arrow to a way out ran in under the list of them | Marks go under the names, and the engine's was drawn after them. Now it is drawn first and the name stands beside it. With the map open the arrow stays and its words go, because the list says the same |
 | Reloading with only a round or two of another kind in the pockets emptied the gun to put them in | A reload takes the other kind when there is no more of what is loaded, and never asked how much of it there was. Now it is refused, with a word, unless it leaves more in the gun than before. Changing kind on purpose still works, since that is a choice. Mixing kinds in one magazine was ruled out: the rules keep one kind to a gun |
 | Two shells were seen and heard going in when the pockets held one | The picture and the sound counted the room in the gun, not the rounds there were to fill it. Both now ask the rules how many will go in |
 | The Limelight's green line hung in the air beside a gun being reloaded | The line was drawn from where the gun points when it is ready, and reloading now tips the gun away. It goes out for a reload, as it did for a dodge, a bandage or a change of gun |
