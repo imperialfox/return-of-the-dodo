@@ -64,6 +64,8 @@ Set Picture quality to Low. For work on it, on the evidence of the Mac: draw few
 
 Measured at six places (beach, village, mill, cane, highland bridge, highland cane), 1280 × 720, software drawing in Chromium. All the way out against the usual distance: 3 to 10% more time a picture, up to 25% more triangles in five places and 80% more at the highland cane, which cost 6% more time there. Time spent in Blood did not change. Pixels are still the cost, and zooming adds none. Not measured on Ivan's Mac.
 
+Since 2026-12-29 the player can go twice as far back as usual, and close in to about a third. In the same kind of browser the furthest zoom took 67% longer than the usual one in the village and 17% longer by the cane, and 54% longer in the village at the iPhone's shape, with 1.6 to 4.2 times the triangles. The closest took 9 to 28% less. Before the new scenery, one run each. Not measured on the Mac or the iPhone. If the furthest is slow, turn down `WIDEST` in game/app/state.blood.
+
 ## Soft shadows, sunbeams and rooms, 2026-12-29
 Old and new build taking turns in a software-drawn browser at 960 by 540, middle of five pictures. Such a browser makes triangles and pixels look dearer than a graphics card does. Not measured on the Mac or the iPhone yet.
 
