@@ -47,7 +47,7 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   await bag(); await choose(PACK + 1); await mark(); check((await settings()).keep.join() === `${CANE}`, 'the vest is kept', (await settings()).keep); await shot('kept');
   check(/Kept/.test(await text()), 'and says so', await text());
   if (pad) await under(41, STASH); await h.hit(41); let s = await save(); check(s.pro.pack[1].id === CANE && s.pro.pack[0].id === 0, 'storing the pockets leaves it there', s.pro.pack.map((q) => q.id));
-  if (pad) await under(42, STASH + 6); await h.hit(42); s = await save(); check(s.pro.stash[0].id === CANE, 'sorting puts its kind first', s.pro.stash.slice(0, 4).map((q) => q.id));
+  if (pad) await under(42, STASH + 6); await h.hit(42); s = await save(); check(s.pro.stash[1].id === CANE, 'sorting leaves its kind where it is', s.pro.stash.slice(0, 4).map((q) => q.id));
   await shut();
 
   // At the counter.
@@ -68,9 +68,11 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
 
   // Out on the island.
   await load('save_v5_raid.txt', [undefined, undefined, undefined, undefined, undefined, [BAND, 2], undefined, [CANE]], []); await bag();
-  await choose(PACK + 7); await hold(DROP, 4); if (pad) check((await h.controls()).focus === DROP, 'one button goes down to what can be done with it', (await h.controls()).focus); check((await pack())[7] === CANE, 'what is kept is not dropped by a quick press', await pack());
+  await choose(PACK + 7); check(!(await h.controls()).c[DROP], 'what is kept has no button to drop it');
   if (!pad) { const q = (await h.controls()).c[PACK + 7], x = q[0] + 20, y = q[1] + 20; if (touch) { await finger('touchstart', x, y); await step(1); await finger('touchmove', 440, 250); await step(2); await finger('touchend', 440, 250); } else { await page.mouse.move(x, y); await step(1); await page.mouse.down(); await step(1); await page.mouse.move(600, 500); await step(2); await page.mouse.up(); } await step(3); check((await pack())[7] === CANE, 'nor dragged on to the ground', await pack()); }
-  if (pad) await choose(PACK + 7); await hold(DROP, 60); check((await pack())[7] === 0, 'but it can be, by holding', await pack());
+  if (pad) await choose(PACK + 7); await mark();
+  if (pad) { await h.press(5); for (let i = 0; i < 4 && (await h.controls()).focus !== DROP; i++) await h.press(14); check((await h.controls()).focus === DROP, 'one button goes down to what can be done with it', (await h.controls()).focus); await steer(PACK + 7); }
+  await hold(DROP, 4); check((await pack())[7] === 0, 'kept no longer, it can be dropped', await pack());
   await choose(PACK + 5); await hold(DROP, 3); check((await pack())[5] === 0, 'a bandage drops at once', await pack());
   check(g.errors.length === 0, 'no errors on the page', g.errors);
   await g.browser.close(); console.log(bad ? `keep ${how}: ${bad} FAILED` : `keep ${how}: all passed`); process.exit(bad ? 1 : 0);

@@ -35,6 +35,8 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     }
 
     s.food_tick(dt)
+    s.tonic_tick(dt)
+    s.damp(dt)
 
     // Dodge first: it overrides walking. Something low in the way is gone over instead.
     if want.sneak { s.me.sneak = !s.me.sneak }
@@ -51,6 +53,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
         s.me.sneak = false
         s.emit(.Dodge, s.me.x, s.me.z, 0.0, 0.0)
         s.noise(s.me.x, s.me.z, 6.0, true)
+        s.rattle()
     }
 
     let busy = s.me.heal > 0.0
@@ -69,6 +72,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     if s.me.dodge < 0.0 { pace *= 1.0 - s.me.dodge / BURST * BURST_GAIN }
     if armed { pace *= mix(1.0, fitted(gun).handling * 0.62, s.me.ads) }
     if s.tea(TEA_PACE) { pace *= 1.14 }
+    if s.me.on(M_RUNNER) { pace *= RUNNER_PACE }
     pace *= s.bounce()
     // Enough to feel. In the mill, a temp at the average steady pace gains about half a metre on a walking dodo in a 2.8 second reload.
     if s.me.reload > 0.0 { pace *= 0.9 }
@@ -168,6 +172,7 @@ pub fn Sim.footsteps(mut s: Sim, moved: f32) {
     let r: f32 = if s.me.sprint { 11.0 } else if s.me.sneak { 1.6 } else { 5.0 }
     if band >= 2 { r *= 1.35 }
     r *= TREAD[ground.to_u64()]
+    if s.me.sprint && bag_count(s.pro.pack, T_MUSIC) > 0 { r = maxf(r, TUNE_R); s.emit(.Tune, s.me.x, s.me.z, (s.me.walked / stride).floor() % 16.0, 0.0) }
     if ground == 4 || ground == 7 { s.emit(.Rustle, s.me.x, s.me.z, r / 12.0, 0.0) }
     s.emit(.Step, s.me.x, s.me.z, ground.to_f32(), sat(r / 12.0))
     s.noise(s.me.x, s.me.z, r, true)
@@ -275,7 +280,7 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
         if s.doubled() { s.shots.push(Shot { x: mx + a.cos() * 0.11, z: mz - a.sin() * 0.11, ..one }); one.x -= a.cos() * 0.11; one.z += a.sin() * 0.11 }
         s.shots.push(one)
     }
-    let ease_k = if s.me.ads > 0.5 { 0.75 } else { 1.0 }
+    let ease_k = (if s.me.ads > 0.5 { 0.75 } else { 1.0 }) * (if s.me.on(M_GUNNER) { GUNNER_KICK } else { 1.0 })
     s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (luck.f() - 0.5) * g.drift * 0.25
     if s.seats.len() == 0 { s.rng = luck }
     s.me.climb = minf(s.me.climb + g.kick * ease_k, 0.6)
@@ -431,13 +436,14 @@ pub fn Sim.mend_tick(mut s: Sim, want: Intent, dt: f32) {
         s.me.heal -= dt
         if want.fire { s.me.heal = 0.0; return }
         if s.me.heal <= 0.0 && is_pot(s.me.heal_id) { s.laid(s.me.heal_id); return }
-        if s.me.heal <= 0.0 && bag_take(mut s.pro.pack, s.me.heal_id, 1) == 1 {
+        if s.me.heal <= 0.0 && s.take_dose(s.me.heal_id) {
             let d = s.me.heal_id.to_u64()
-            if !s.is_food(s.me.heal_id) { s.me.hp = minf(s.me.hp + s.defs[d].a.to_f32(), s.max_hp()) }
+            if !s.is_food(s.me.heal_id) && s.me.heal_id != H_COCO { s.me.hp = minf(s.me.hp + s.defs[d].a.to_f32(), s.max_hp()) }
             if s.defs[d].b == 1 { s.me.bleed = 0.0 }
             if s.me.heal_id == M_BAND { s.dressed() }
             if s.me.heal_id == M_RUM { s.me.wind = 100.0; s.me.fed = maxf(s.me.fed, FED) }
-            if s.is_food(s.me.heal_id) { s.swallowed(s.me.heal_id) }
+            if s.is_food(s.me.heal_id) || s.me.heal_id == H_COCO { s.swallowed(s.me.heal_id) }
+            if is_tonic(s.me.heal_id) { s.dose(s.me.heal_id) }
             s.emit(.Healed, s.me.x, s.me.z, 0.0, 0.0)
         }
         return
@@ -455,8 +461,8 @@ pub fn Sim.use_med(mut s: Sim, id: u32) {
     let bite = if id == 0 && (fine || !have_b && !have_p) { s.snack(fine) } else { 0u32 }
     let pick = if id != 0 { id } else if bite != 0 { bite } else if s.me.bleed > 0.0 && have_b && gap < 45.0 { M_BAND } else if gap > 34.0 && have_p { M_POULT } else if have_b { M_BAND } else if have_p { M_POULT } else { 0u32 }
     if pick == 0 { s.say("Nothing left to mend with."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
-    if !s.god && s.is_food(pick) && s.full_up(pick) { s.say("You have not finished the last one."); return }
-    if !s.god && pick != M_RUM && !s.is_food(pick) && fine { s.say("You are fine. Mostly."); return }
+    if !s.god && (s.is_food(pick) || is_tonic(pick) || pick == H_COCO) && s.full_up(pick) { s.say("You have not finished the last one."); return }
+    if !s.god && pick != M_RUM && !s.is_food(pick) && !is_tonic(pick) && pick != H_COCO && fine { s.say("You are fine. Mostly."); return }
     if s.me.dodge > 0.0 || s.me.heal > 0.0 { return }
     s.me.heal_id = pick
     s.me.heal = mend_time(pick)
@@ -466,7 +472,7 @@ pub fn Sim.use_med(mut s: Sim, id: u32) {
 }
 
 /// Seconds the current treatment takes in full, for the interface.
-pub fn mend_time(id: u32) -> f32 { if id == M_BAND { 1.7 } else if id == M_POULT { 3.0 } else if id == F_PURI || id == F_CAKE { 2.4 } else if is_pot(id) { LAY_TIME } else { 1.4 } }
+pub fn mend_time(id: u32) -> f32 { if id == M_BAND { 1.7 } else if id == M_POULT { 3.0 } else if id == F_PURI || id == F_CAKE || id == H_COCO { 2.4 } else if is_pot(id) { LAY_TIME } else { 1.4 } }
 
 /// How much of a hit gets through armour. Hard rounds beat soft plates; nothing makes anyone immune.
 pub fn soak(armour: u32, pen: u32) -> f32 {
@@ -510,7 +516,7 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
         if s.pro.worn[slot].id != 0 {
             let ac = s.defs[s.pro.worn[slot].id.to_u64()].a
             d *= mix(1.0, soak(ac, 1), 0.4 + 0.6 * s.pro.worn[slot].cond)
-            s.pro.worn[slot].cond = maxf(s.pro.worn[slot].cond - dmg * 0.0022, 0.0)
+            s.pro.worn[slot].cond = maxf(s.pro.worn[slot].cond - dmg * 0.0022 * (if s.pro.worn[slot].id == H_COCO { COCO_WEAR } else { 1.0 }), 0.0)
         }
         if head { d *= 1.25 }
         d *= if s.level() == 0 { 0.6 } else if s.level() == 1 { 1.0 } else { 1.3 }

@@ -62,6 +62,8 @@ Runs the island from the office at [Belle Misère Mill](places.md), always with 
 - **Wages.** While he has a clerk near he holds up a purse every so often. Hit him while it is up and he drops it, with 80 rupees in it for whoever picks it up. If you don't, two clerks get overtime: for 8 seconds they are quicker and nothing puts them off.
 - **The drawer.** Once, as he drops below half health, he throws three powder tins at once and goes where you can't see him. Don't stay behind your cover. From then on he fires both barrels one after the other.
 
+- **Hiding.** A room is no way out of this fight. He and his clerks look for you three times as long as others do, going through the rooms one by one. If he knows which room you are in and can't see you, he says "Smoke it out", throws up to three tins into the corners he can't see, and then comes in. His clerks keep out of the way meanwhile. Leave by another door when you hear it, and creep: he goes by what he last saw or heard.
+
 He won't stand in the yard to be shot at. From far off he goes back to his office and waits for you with the gun up, and comes out after a while if you don't. There is a powder barrel in that office, and it doesn't care who shoots it.
 
 The Factor drops your extinction certificate, two ducats, a morion and an improved shotgun, and often the curator's key. In [horde mode](horde.md) he has only the gun: the same wedge, and the same wait while he loads.

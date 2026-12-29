@@ -1,0 +1,90 @@
+namespace sim
+
+priv fn finds_trip(place: u32, seed: u64) -> Sim {
+    let s = Sim.new(seed)
+    s.pro.place = place
+    s.pro.raids = 9
+    s.deploy(seed)
+    s.mobs.clear()
+    s.pro.pack = bag(8)
+    move s
+}
+
+priv fn lying(s: Sim, id: u32) -> u32 {
+    let n: u32 = 0
+    for c in s.caches { n += bag_count(c.items, id) }
+    n
+}
+
+test "every find turns up where it belongs, about half the time, and nowhere else" {
+    let seen = Vec.filled<u32>(FINDS.len(), 0)
+    for map in [0u32, HIGH, REEF] {
+        for seed in 1..41u64 {
+            let s = finds_trip(map, seed)
+            for f in 0..FINDS.len() {
+                for c in s.caches {
+                    if bag_count(c.items, FINDS[f].id) == 0 { continue }
+                    let z = s.world.zone(c.x, c.z)
+                    assert z >= 0 && s.world.zones[z.to_u64()].name == FINDS[f].place && c.kind <= 4
+                    seen[f] += 1
+                }
+                assert lying(s, FINDS[f].id) <= 1
+            }
+        }
+    }
+    for n in seen { assert n >= 10 && n <= 30 }
+}
+
+test "the rest of a trip is what its seed made it" {
+    let s = finds_trip(0, 5)
+    let q = finds_trip(0, 5)
+    let dice = q.rng.next()
+    assert s.rng.next() == dice && s.print() == q.print()
+}
+
+test "a roll breaks thin glass in the pockets and nothing in the gizzard" {
+    let s = finds_trip(0, 5)
+    s.pro.pack[0] = item(T_FLOAT, 1)
+    s.pro.pack[1] = item(T_SPOON, 1)
+    s.pro.gizzard[0] = item(T_TEAPOT, 1)
+    let w = idle_intent()
+    w.dodge = true
+    s.tick(w)
+    assert s.pro.pack[0].id == 0 && s.pro.pack[1].id == T_SPOON && s.pro.gizzard[0].id == T_TEAPOT
+}
+
+test "sugar melts in the rain, never quite away, and keeps in the gizzard" {
+    let s = finds_trip(0, 5)
+    s.pro.raids = 2
+    s.t = 0.0
+    while s.rain() < 0.9 && s.t < 600.0 { s.t += 1.0 }
+    assert s.rain() >= 0.9
+    s.me.x = 0.0
+    s.me.z = 40.0
+    assert !s.world.roofed(0.0, 40.0)
+    s.pro.pack[0] = item(T_SUGAR, 1)
+    s.pro.gizzard[0] = item(T_SUGAR, 1)
+    for _i in 0..600u32 { s.damp(TICK) }
+    let some = s.pro.pack[0].cond
+    assert some < 0.95 && some > 0.5
+    for _i in 0..12000u32 { s.damp(TICK) }
+    assert (s.pro.pack[0].cond - STUMP).abs() < 0.01 && s.pro.gizzard[0].cond == 1.0
+    assert sale_value(s.defs, s.pro.pack[0]) < sale_value(s.defs, s.pro.gizzard[0])
+}
+
+/// Notes played in a second and a half of walking or running on the spot.
+priv fn notes_in(mut s: Sim, run: bool) -> u32 {
+    let w = idle_intent()
+    w.sprint = run
+    w.mx = 1.0
+    let n: u32 = 0
+    for _i in 0..90u32 { s.events.clear(); s.me.x = 0.0; s.me.z = 40.0; s.me.wind = 100.0; s.player_tick(w, TICK); for e in s.events { if e.kind == .Tune { n += 1 } } }
+    n
+}
+
+test "a music box plays when its dodo runs, and only then" {
+    let s = finds_trip(0, 5)
+    assert notes_in(mut s, true) == 0
+    s.pro.pack[0] = item(T_MUSIC, 1)
+    assert notes_in(mut s, false) == 0 && notes_in(mut s, true) > 3
+}

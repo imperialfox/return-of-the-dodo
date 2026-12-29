@@ -220,7 +220,7 @@ test "fitting, swapping and reloading never make or lose a part or a round" {
                 4 => { let k = r.pick(2); if is_gun(s.pro.worn[k].id) { s.swap_round(k) } }
                 5 => { s.finish_reload(r.pick(2)) }
                 6 => { let _ = s.split(a, i) }
-                7 => { s.sort_stash([]) }
+                7 => { s.sort_stash([], false) }
                 _ => { let _ = s.shift(a, i, b, j) }
             }
             for area in areas {
@@ -726,7 +726,7 @@ test "a trip recorded before there was food can still be watched" {
     for _i in 0..30u64 { s.tick(idle_intent()) }
     s.me.fed = 360.0
     let now = s.still_text()
-    let old = now.replace(",\"fed\":360.0,\"meal\":0.0,\"brisk\":0.0,\"hid\":null,\"guise\":null,\"peep\":null,\"leap\":null", "")
+    let old = now.replace(",\"fed\":360.0,\"meal\":0.0,\"brisk\":0.0,\"hid\":null,\"guise\":null,\"peep\":null,\"leap\":null,\"tonic\":null", "")
     assert old.len() < now.len()
     let .Some(q) = from_still(old) else { assert false; return }
     assert q.still_text() == now
@@ -737,7 +737,7 @@ test "a trip recorded before there were proofs can still be watched" {
     s.deploy(4)
     for _i in 0..30u64 { s.tick(idle_intent()) }
     let now = s.still_text()
-    let old = now.replace(",\"proofs\":0", "").replace("\"proofs\":0,", "")
+    let old = now.replace(",\"proofs\":0,\"known\":null", "").replace(",\"proofs\":0", "").replace("\"proofs\":0,", "")
     assert !old.contains("proofs")
     let .Some(q) = from_still(old) else { assert false; return }
     assert q.still_text().len() == now.len() && q.pro.proofs == 0
@@ -840,7 +840,7 @@ test "moving things about at home at random neither loses nor makes any, and alw
                 0 | 1 | 2 => { let _ = s.shift(a, i, b, j) }
                 3 | 4 => { let _ = s.quick(a, i) }
                 5 => { let _ = s.split(a, i) }
-                6 => { if r.chance(0.3) { s.store_all([M_BAND]) } else { s.sort_stash([A_LIGHT]) } }
+                6 => { if r.chance(0.3) { s.store_all([M_BAND]) } else { s.sort_stash([A_LIGHT], r.chance(0.5)) } }
                 8 => { let _ = s.unmount(a, i, r.pick(3).to_u32()) }
                 7 => { let _ = s.wear_kit(kit, [M_BAND]) }
                 _ => { let got = s.kit_now(); if r.chance(0.1) { kit = got } }

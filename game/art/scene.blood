@@ -88,6 +88,8 @@ pub struct Scene {
     pub squash: f32
     /// Dodos that came down on their feet in this picture, for the speakers.
     pub falls: Vec<Fall>
+    /// Breaths and kicks since the ears last asked: see effort.blood.
+    pub gasps: Vec<Gasp>
     /// How far the picture has run on ahead of the dodo, right and down the screen, each a length and a speed.
     pub drift_x: (f32, f32), pub drift_z: (f32, f32)
     /// How far the syrup has gone to its middle, 0 to 1.
@@ -135,8 +137,13 @@ pub struct Scene {
     pub light_flash: f32
     /// The old mill: how bright its lamps burn, how far its wheel has turned, and how far it turns this frame.
     pub bright: f32, pub dead: f32, pub turned: f32, pub pace: f32
+    /// Seconds since its engine was started, for lamps that come on room by room: see lights.blood.
+    pub woke: f32
     /// Lightning, gunfire and hits glow instead of flashing.
     pub calm: bool
+    /// What the staff leave behind: 0 a sack, 1 something of their own, 2 the same spilled open; and does a ribbon say how good it is?
+    pub drops: u32
+    pub ribbons: bool
     /// What the dodo is close enough to take, or was a moment ago: see `Scene.warmth`.
     pub warm: Vec<Warm>
     /// Do the borders of the picture turn faintly red while the dodo bleeds, and how far have they got?
@@ -231,7 +238,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, mood: NO_MOOD, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        hues: [0, 1, 2, 3], locked: false, antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, peer: (0.0, 0.0), face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, falls: [], drift_x: (0.0, 0.0), drift_z: (0.0, 0.0), plump: 0.0, kin: [sim.USUAL, sim.USUAL, sim.USUAL, sim.USUAL], own: sim.USUAL, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, warm: [], rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
+        hues: [0, 1, 2, 3], locked: false, antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, peer: (0.0, 0.0), face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, falls: [], gasps: [], drift_x: (0.0, 0.0), drift_z: (0.0, 0.0), plump: 0.0, kin: [sim.USUAL, sim.USUAL, sim.USUAL, sim.USUAL], own: sim.USUAL, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, woke: ALL_LIT, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, drops: 3, ribbons: true, warm: [], rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, knocks: [], fun: no_fun(), struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, blow: 0.0, blow_at: 0, blow_x: 0.0, blow_z: 0.0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], trails: no_trails(), dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -261,6 +268,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     let map = w.map + (if w.bare { 100 } else { 0 }) + w.moved * 1000
     if c.map == map { return }
     c.map = map
+    c.woke = ALL_LIT
     c.snap = true
     c.sways.clear()
     c.cloth.clear()
@@ -487,7 +495,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     ly /= ll
     lz /= ll
     let (sr, sg, sb): (f32, f32, f32) = if nest { (0.50, 0.36, 0.23) } else if home { (0.10, 0.09, 0.08) } else if s.hour == 0 { (3.55, 2.90 + late * 0.15, 2.00 + late * 0.35) } else if s.hour == 1 { (3.95, 2.70 - late * 0.15, 1.45 - late * 0.20) } else { (3.1, 1.45 - late * 0.12, 0.74) }
-    let (ar, ag, ab): (f32, f32, f32) = if s.world.map == sim.MILL { let k = (1.0 + c.bright * 0.75) * (1.0 - c.dead * 0.6); (0.20 * k, 0.21 * k, 0.28 * k) } else if nest { (0.17, 0.19, 0.29) } else if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.44, 0.62, 0.90) } else if s.hour == 1 { (0.44, 0.53, 0.84) } else { (0.31, 0.37, 0.72) }
+    let (ar, ag, ab): (f32, f32, f32) = if s.world.map == sim.MILL { let k = (1.0 + c.bright * mill_lit(c.woke) * 0.75) * (1.0 - c.dead * 0.6); (0.20 * k, 0.21 * k, 0.28 * k) } else if nest { (0.17, 0.19, 0.29) } else if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.44, 0.62, 0.90) } else if s.hour == 1 { (0.44, 0.53, 0.84) } else { (0.31, 0.37, 0.72) }
     if c.unlit && s.god && !s.world.outdoors() { ar *= 0.4; ag *= 0.4; ab *= 0.5 }
     let club: f32 = if c.antics.disco && s.god { 0.34 } else { 1.0 }
     ar *= club; ag *= club; ab *= club
@@ -747,7 +755,10 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     // Creeps in, and is gone as soon as the bleeding is.
     let bleeds = c.rims && s.phase == .Raid && s.me.bleed > 0.0 && !s.me.dead
     c.rim = if bleeds { sim.mix(c.rim, 1.0, sim.ease(3.0, dt)) } else { sim.maxf(c.rim - dt * 3.0, 0.0) }
-    c.bright = if s.lit() { sim.minf(sim.mix(c.bright, 1.0, sim.ease(1.6, dt)), 1.0 - c.dead) } else { 0.0 }
+    // While the rooms light up one by one, each lamp sees to itself.
+    let waking = c.woke < ALL_LIT
+    c.woke = if s.lit() { sim.minf(c.woke + dt, ALL_LIT) } else { 0.0 }
+    c.bright = if !s.lit() { 0.0 } else if waking { 1.0 - c.dead } else { sim.minf(sim.mix(c.bright, 1.0, sim.ease(1.6, dt)), 1.0 - c.dead) }
     c.floor_lit = s.god
     c.snuffed = s.snuffed
     c.shine(s.world, px, pz, !s.world.outdoors(), if c.unlit && s.god { 0.0 } else if !s.world.outdoors() { 1.0 } else if s.hour == 2 { 2.2 } else { 0.40 + s.storm() * 0.8 })
@@ -883,14 +894,14 @@ priv fn Scene.shine(mut c: Scene, w: sim.World, px: f32, pz: f32, home: bool, po
         let best: f32 = 24.0
         let who: i64 = -1
         for i in 0..c.lamps.len() {
-            if c.lamps[i].life > 0.0 && c.bright <= 0.02 || c.snuffed != 0 && c.doused(w, c.lamps[i]) { continue }
+            if c.lamps[i].life > 0.0 && c.bright * lamp_on(c.lamps[i].x, c.lamps[i].z, c.woke, c.calm) <= 0.02 || c.snuffed != 0 && c.doused(w, c.lamps[i]) { continue }
             let d = sim.dist(c.lamps[i].x, c.lamps[i].z, px, pz)
             if d > near && d < best { best = d; who = i.to_i64() }
         }
         if who < 0 { break }
         near = best
         let q = c.lamps[who.to_u64()]
-        let flick = (0.92 + 0.08 * (c.time * 9.0 + q.x * 3.0).sin() * (c.time * 5.3 + q.z).sin()) * power * (1.0 - sim.smooth(19.0, 24.0, best)) * (if home { 3.4 } else { 4.2 }) * (if q.life > 0.0 { c.bright * 1.35 } else { 1.0 })
+        let flick = (0.92 + 0.08 * (c.time * 9.0 + q.x * 3.0).sin() * (c.time * 5.3 + q.z).sin()) * power * (1.0 - sim.smooth(19.0, 24.0, best)) * (if home { 3.4 } else { 4.2 }) * (if q.life > 0.0 { c.bright * lamp_on(q.x, q.z, c.woke, c.calm) * 1.35 } else { 1.0 })
         // Too far out of the picture to light anything in it: it keeps its place among the few, and costs nothing.
         if !c.visible(q.x, q.z, q.reach) { continue }
         let i = if home { -1 } else { w.inside(q.x, q.z) }

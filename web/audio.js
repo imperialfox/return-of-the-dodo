@@ -3,9 +3,9 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land'; EV[70] = 'vault'; EV[71] = 'prank';
+EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land'; EV[70] = 'vault'; EV[71] = 'prank'; EV[74] = 'huff'; EV[72] = 'tune'; EV[73] = 'shatter';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
-EV[74] = 'splinter';
+EV[75] = 'splinter';
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -261,6 +261,15 @@ export class Sound {
     this.step(v, p, a, 1); if (wet) this.step(v * 0.7, p, a, 1);
   }
 
+  /** The dodo's own breath, `b` how hard: 0 in, 1 out, 2 out under a load, 3 the push into a sprint. Close by and soft, as it comes round again and again. */
+  huff(v, p, a, b) {
+    const o = this.out(v * (a === 3 ? 0.3 : 0.05 + 0.13 * b), p), j = rnd(0.92, 1.09);
+    if (a === 3) { this.hiss(o, 'lowpass', 1500 * j, 320, 0.8, 0.1, 0.9, 0, 0.006); this.hiss(o, 'bandpass', 420 * j, 1250, 0.9, 0.17, 0.8, 0.03, 0.05); return; } // feet, then feathers
+    if (a === 0) { this.hiss(o, 'bandpass', 1500 * j, 2300, 1.3, 0.13, 0.55, 0, 0.06); return; }
+    this.hiss(o, 'bandpass', (a === 2 ? 900 : 1250) * j, a === 2 ? 420 : 640, 1.1, 0.2, 1, 0, 0.035);
+    this.tone(o, 'triangle', (a === 2 ? 235 : 330) * j, a === 2 ? 170 : 265, 0.11, a === 2 ? 0.3 : 0.14, 0.01, 0.03);
+  }
+
   /** A lantern: 0 blown out, a breath and then nothing, 1 lit again, a match that scratches and catches. */
   puff(v, p, a) {
     const o = this.out(Math.max(v, 0.15) * 0.7, p);
@@ -479,6 +488,18 @@ export class Sound {
     const o = this.out(Math.max(v, 0.12) * 1.25, p, 0.55), j = rnd(0.92, 1.06);
     this.hiss(o, 'lowpass', 5200 * j, 110, 0.6, 0.75, 1.3); this.tone(o, 'sine', 150 * j, 26, 0.6, 1.5); this.tone(o, 'triangle', 310, 40, 0.12, 0.8); this.hiss(o, 'lowpass', 480, 60, 0.7, 1.5, 0.8, 0.08, 0.05);
     for (let i = 0; i < 6; i++) this.hiss(o, 'bandpass', rnd(900, 3200), 700, 3, 0.04, 0.25, 0.35 + i * rnd(0.05, 0.13));
+  }
+  /** A music box in a pocket: one note a step, always the same sixteen, and a comb with a tooth missing. */
+  tune(v, p, i) {
+    const n = [76, 79, 84, 83, 79, 76, 77, 74, 72, 76, 79, 77, 74, 0, 71, 72][i & 15], o = this.out(Math.max(v, 0.2) * 0.42, p, 0.12);
+    this.hiss(o, 'bandpass', 4200, 3600, 6, 0.012, 0.35);
+    if (n) { this.tone(o, 'sine', hz(n + 12), hz(n + 12), 0.5, 0.6, 0, 0.002); this.tone(o, 'triangle', hz(n + 24) * 1.004, hz(n + 24), 0.22, 0.22, 0, 0.002); }
+  }
+  /** Something thin and round that was whole a moment ago. */
+  shatter(v, p) {
+    const o = this.out(Math.max(v, 0.3) * 0.7, p, 0.1);
+    this.hiss(o, 'highpass', 3400, 5600, 0.8, 0.07, 0.8);
+    for (let i = 0; i < 7; i++) this.tone(o, 'triangle', rnd(2600, 5600), rnd(2000, 3400), 0.06, 0.26, 0.01 + i * rnd(0.012, 0.035));
   }
   smash(v, p, a) {
     const o = this.out(v * 0.8, p, 0.15);

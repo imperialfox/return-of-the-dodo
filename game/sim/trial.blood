@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will: the page asks by name.
-pub const TRIALS: [str; 19] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "breakables", "vaulting", "friends", "new-island"]
+pub const TRIALS: [str; 24] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -26,6 +26,15 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.pro.cash = 600
         s.put_at(9.4, -10.6)
         s.say("You have every part. Light the engine and hold it for ${STEAM_LEAST.to_u32()} to ${RAISE_STEAM.to_u32()} seconds.")
+        return .Some(move s)
+    }
+    if name == "lights" {
+        // The same, with the steam already up: only the lever is left.
+        let s = Sim.late_night(seed, level, 3, 30.0)
+        if s.horde[0].motor is .Some(m) { let n = m; n.got = 7; n.ready = true; s.horde[0].motor = .Some(n) }
+        s.pro.cash = 600
+        s.put_at(9.4, -10.6)
+        s.say("Full steam. Throw the lever and watch the lights.")
         return .Some(move s)
     }
     if name == "motion-blur" {
@@ -73,6 +82,23 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_CARB)
         s.stock(G_SHOT)
         s.say("The wreck is at the far end of the planks. Nothing hurts you here, so look round.")
+        return .Some(move s)
+    }
+    if name == "sprint" || name == "heavy" {
+        // The road along the coast, with nobody on it.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        s.put_at(2.0, 17.0)
+        // Bareheaded, so that its face can be seen.
+        s.pro.worn[3] = EMPTY
+        if name == "heavy" {
+            let _ = s.bend(C_LADEN, true)
+            s.pro.worn[4] = item(P_FRAME, 1)
+            s.pro.pack = Vec.filled<Item>(pack_slots(s.defs, s.pro.worn), EMPTY)
+            // One stack after another, until one more would be too much to run with.
+            for i in 0..s.pro.pack.len() { if s.weight() + 6.0 < CARRY { s.pro.pack[i] = item(X_TIN, 9) } }
+            s.say("The pack is nearly as full as you can carry. Walk about with it, then drop some and feel the difference.")
+        } else { s.say("Walk, then sprint. Keep going until you are out of breath.") }
         return .Some(move s)
     }
     if name == "moving" {
@@ -132,6 +158,22 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.say("Your friend walks into you now and then. Walk into them as well, and try every emote.")
         return .Some(move s)
     }
+    if name == "drops" {
+        // Six of the staff already down along the road, with one of everything a ribbon can say.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        s.caches.clear()
+        let lie: [(u32, f32, f32, u32); 6] = [(CLERK, 3.2, 11.5, M_RUM), (MACAQUE, 0.0, 10.5, X_TIN), (AUDITOR, 3.4, 7.5, T_PORTRAIT), (TEMP, 0.2, 6.5, M_BAND), (TRACKER, 3.2, 3.5, T_DUCAT), (BOAR, 0.0, 1.5, T_VANILLA)]
+        for (kind, x, z, best) in lie {
+            s.on_duty(kind, x, z, 1.0, 0.0)
+            s.fell(s.mobs.len() - 1, 0.0, 1.0)
+            let n = s.caches.len()
+            if n > 0 { s.caches[n - 1].items = [item(best, 1), item(M_BAND, 1), item(CASH, 9)] }
+        }
+        s.put_at(1.5, 15.0)
+        s.say("Six of them are down. Walk up to each drop to see its best item, then search it.")
+        return .Some(move s)
+    }
     if name == "limelight" {
         // At dusk, where the line shows best and costs most.
         let s = Sim.on_the_quiet(seed, 2)
@@ -143,6 +185,30 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_CARB)
         s.put_at(1.5, 15.0)
         s.say("The green line shows where you will hit. It also shows them where you are.")
+        return .Some(move s)
+    }
+    if name == "looting" {
+        // Three crates in a row on a quiet road, and pockets with a little of everything and not much room.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        s.pro.worn[4] = item(P_SATCH, 1)
+        s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
+        let mine: [(u32, u32); 5] = [(X_CLOTH, 2), (A_LIGHT, 30), (T_SPOON, 1), (X_ROPE, 1), (M_BAND, 2)]
+        for i in 0..5u64 { s.pro.pack[i] = item(mine[i].0, mine[i].1) }
+        for i in 0..s.pro.errands.len() { if errand_table()[i].task == .Bring && errand_table()[i].what == X_GEAR { s.pro.errands[i].open = true; s.pro.errands[i].done = false } }
+        let full: [[(u32, u32); 5]; 3] = [
+            [(X_BRASS, 2), (T_VANILLA, 2), (X_CLOTH, 3), (CASH, 64), (F_CAKE, 2)],
+            [(X_TIN, 1), (T_DUCAT, 1), (F_COCO, 1), (X_GEAR, 1), (K_RING, 1)],
+            [(T_FIGURE, 1), (X_POWDER, 2), (T_SPOON, 2), (A_SHELL, 8), (B_PEPPER, 1)],
+        ]
+        for k in 0..3u64 {
+            let p = s.clear_spot(1.5, 12.0 - k.to_f32() * 4.0)
+            let b = bag(8)
+            for i in 0..5u64 { b[i] = item(full[k][i].0, full[k][i].1) }
+            s.caches.push(Cache { kind: 0, x: p.x, z: p.z, yaw: 0.0, items: move b, known: 0, search: 0.0, breed: 0 })
+        }
+        s.put_at(1.5, 13.4)
+        s.say("Three crates up the road. Hold Search on one to take it all, or only the valuables from inside.")
         return .Some(move s)
     }
     if name == "breakables" {
