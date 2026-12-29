@@ -611,6 +611,8 @@ pub fn Sim.hit_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, 
 pub fn Sim.try_luck(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, dz: f32) {
     if s.mobs[i].mood == .Dead { return }
     let luck = s.lucky(dmg)
+    let dmg = dmg * s.keen()
+    s.landed()
     s.strike_mob(i, dmg, pen, crit, luck, dx, dz)
 }
 
@@ -914,6 +916,7 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 s.light_keg(keg.to_u64(), b.owner, KEG_FUSE)
             } else if stop < len - 0.0001 {
                 done = true
+                if b.owner < 0 && b.met == 0 { s.missed() }
                 s.emit(.Impact, hx, hz, 0.0, yaw_of(-b.dx, -b.dz))
                 if s.bent(C_BOUNCE) && b.left - near > 3.0 {
                     // Off the wall as a ball would, with a little less in it.
@@ -931,7 +934,7 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                         turned = true
                     }
                 }
-            } else if b.left <= len || b.x.abs() > 66.0 || b.z.abs() > 66.0 { done = true }
+            } else if b.left <= len || b.x.abs() > 66.0 || b.z.abs() > 66.0 { done = true; if b.owner < 0 && b.met == 0 { s.missed() } }
             break
         }
         if turned { k += 1; continue }

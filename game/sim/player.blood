@@ -64,6 +64,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     if s.me.dodge < 0.0 { pace *= 1.0 - s.me.dodge / BURST * BURST_GAIN }
     if armed { pace *= mix(1.0, fitted(gun).handling * 0.62, s.me.ads) }
     if s.tea(TEA_PACE) { pace *= 1.14 }
+    pace *= s.bounce()
     if s.me.reload > 0.0 { pace *= 0.82 }
     if busy { pace *= 0.45 }
     if s.world.surface(s.me.x, s.me.z) == 5 { pace *= 0.72 }
@@ -251,7 +252,10 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let over = luck.chance(0.4)
     for _p in 0..g.pellets.to_u64() {
         let a = s.me.yaw + (luck.f() + luck.f() - 1.0) * sp
-        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over, through: g.bodies - 1, met: 0 })
+        let one = Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over, through: g.bodies - 1, met: 0 }
+        // Two for the price of one, side by side.
+        if s.doubled() { s.shots.push(Shot { x: mx + a.cos() * 0.11, z: mz - a.sin() * 0.11, ..one }); one.x -= a.cos() * 0.11; one.z += a.sin() * 0.11 }
+        s.shots.push(one)
     }
     let ease_k = if s.me.ads > 0.5 { 0.75 } else { 1.0 }
     s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (luck.f() - 0.5) * g.drift * 0.25
@@ -419,7 +423,8 @@ pub fn Sim.mend_tick(mut s: Sim, want: Intent, dt: f32) {
         }
         return
     }
-    if want.heal { s.use_med(0) }
+    // There is nothing to mend with in the mill, so there the same button spends the bar.
+    if want.heal { if s.is_horde() { s.go_double() } else { s.use_med(0) } }
 }
 
 /// Use a given med or food, or with 0 the one that suits: bandage a bleed, poultice a real wound, and unhurt, a bite or a drink.
