@@ -28,16 +28,21 @@ float shadow(vec3 p, vec3 n) {
   vec3 c = q.xyz * 0.5 + 0.5;
   vec2 e = abs(q.xy);
   if (max(e.x, e.y) > 0.98 || c.z > 1.0) return 1.0;
-  float t = 1.0 / 2048.0, s = 0.0;
+#if PLAIN
+  float s = texture(uShadow, vec3(c.xy, c.z - 0.0014));
+#else
+  // t is one dot of the map, k how many of them lie where the standard map has one.
+  float t = 1.0 / float(textureSize(uShadow, 0).x), k = 1.0 / (2048.0 * t), s = 0.0;
   float a = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec2 r = vec2(cos(a), sin(a)) * t;
   if (uFine > 0.5) {
     // Sharp where a thing touches the ground, soft where its shadow falls from high up: first ask how far above the shade the thing is.
+    r *= k;
     vec4 z = vec4(texture(uCaster, c.xy + r * 9.0).r, texture(uCaster, c.xy - r * 9.0).r, texture(uCaster, c.xy + vec2(-r.y, r.x) * 5.0).r, texture(uCaster, c.xy + vec2(r.y, -r.x) * 5.0).r);
     vec4 on = step(z, vec4(c.z - 0.0012)); float n4 = dot(on, vec4(1.0));
     float wide = 1.2; int taps = 2;
-    if (n4 > 0.5) { taps = 8; wide = clamp((c.z - dot(z, on) / n4) * 68.0 * 0.050 * 1024.0 / uMisc.z, 1.2, 11.0); }
-    // Eight taps in a turned spiral, or two in open sun; the bias grows with the reach, or a slope would shade itself.
+    if (n4 > 0.5) { taps = TAPS; wide = clamp((c.z - dot(z, on) / n4) * 68.0 * 0.050 * 1024.0 / uMisc.z, 1.2, 11.0); }
+    // Many taps in a turned spiral, or two in open sun; the bias grows with the reach, or a slope would shade itself.
     float bias = 0.0007 + wide * 0.00016;
     for (int i = 0; i < taps; i++) {
       s += texture(uShadow, vec3(c.xy + r * wide * sqrt((float(i) + 0.5) / float(taps)), c.z - bias));
@@ -53,6 +58,7 @@ float shadow(vec3 p, vec3 n) {
     s += texture(uShadow, vec3(c.xy + vec2(r.y, -r.x), c.z - 0.0009));
     s *= 0.25;
   }
+#endif
   // Cloud shadows sliding over the island.
   if (uCone.w < 0.5) {
     float cl = texture(uNoise, p.xz * 0.0065 + uEye.w * vec2(0.0035, 0.0012)).r;
@@ -106,6 +112,11 @@ vec3 fogged(vec3 c, vec3 p) {
   }
   return c;
 }`;
+
+// How much detail, as numbers the compiler sees, so that what a level leaves out costs nothing. See LEVELS in gl.js.
+export const GRADES = { plain: '#define PLAIN 1\n#define TAPS 8\n#define NOOKS 9\n', full: '#define PLAIN 0\n#define TAPS 8\n#define NOOKS 9\n', rich: '#define PLAIN 0\n#define TAPS 14\n#define NOOKS 16\n' };
+/** An effect at one of those grades. */
+export const at = (src, grade) => ({ vs: src.vs, fs: src.fs.replace('#version 300 es\n', '#version 300 es\n' + GRADES[grade]) });
 
 const HEAD = '#version 300 es\nprecision highp float;precision highp int;\n';
 
@@ -262,9 +273,14 @@ void main() {
     ao = texture(uSplat, w / 128.0 + 0.5).a;
     // Earth and turf, painted in game/art/soil.blood. Each is laid twice, turned and shifted, and one gives way to the other in patches, so no eye finds the repeat.
     float swap = smoothstep(0.44, 0.56, n2.b);
+#if PLAIN
+    vec4 e = texture(uSoil, r1 * w * 0.34), g = texture(uTurf, r2 * w * 0.40);
+    e.ba = (e.ba - 0.5) * r1; g.ba = (g.ba - 0.5) * r2;
+#else
     vec4 e1 = texture(uSoil, r1 * w * 0.34), e2 = texture(uSoil, r2 * w * 0.29 + 0.37), g1 = texture(uTurf, r2 * w * 0.40), g2 = texture(uTurf, r1 * w * 0.35 + 0.61);
     e1.ba = (e1.ba - 0.5) * r1; e2.ba = (e2.ba - 0.5) * r2; g1.ba = (g1.ba - 0.5) * r2; g2.ba = (g2.ba - 0.5) * r1;
     vec4 e = mix(e1, e2, swap), g = mix(g1, g2, swap);
+#endif
     float stone = smoothstep(0.30, 0.42, e.g), high = step(2.5, uTiltK.w), t = vK.x;
     // Whichever stands higher at the border wins it, so grass ends in blades and stones stick out of it.
     float stand = (e.r - g.r) * 0.55;
@@ -564,7 +580,7 @@ const FULL = HEAD + `out vec2 vT; void main() { vec2 p = vec2((gl_VertexID << 1)
 export const occlude = {
   vs: FULL,
   fs: HEAD + FRAME + `
-in vec2 vT; uniform highp sampler2D uDepth; uniform highp sampler2DShadow uShadow; uniform vec4 uProj; out vec4 o;  // near, far, x scale, y scale
+in vec2 vT; uniform highp sampler2D uDepth; uniform highp sampler2DShadow uShadow; uniform vec4 uProj; uniform float uBeams; out vec4 o;  // near, far, x scale, y scale
 float z(vec2 t) { float d = texture(uDepth, t).r * 2.0 - 1.0; return 2.0 * uProj.x * uProj.y / (uProj.y + uProj.x - d * (uProj.y - uProj.x)); }
 vec3 at(vec2 t) { float d = z(t); return vec3((t * 2.0 - 1.0) * uProj.zw * d, d); }
 void main() {
@@ -573,8 +589,8 @@ void main() {
   if (n.z > 0.0) n = -n;
   float a = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float occ = 0.0;
-  for (int i = 0; i < 9; i++) {
-    float f = (float(i) + 0.5) / 9.0, r = f * 0.75;
+  for (int i = 0; i < NOOKS; i++) {
+    float f = (float(i) + 0.5) / float(NOOKS), r = f * 0.75;
     float t = a + float(i) * 2.4;
     vec2 q = vT + vec2(cos(t), sin(t)) * r / (p.z * uProj.zw * 2.0);
     vec3 d = at(q) - p;
@@ -582,7 +598,7 @@ void main() {
     occ += max(dot(n, d) / (l + 0.001) - 0.12, 0.0) * smoothstep(1.3, 0.3, l);
   }
   float beam = 0.0;
-  if (uMisc.x > 0.01) {
+  if (uBeams > 0.5 && uMisc.x > 0.01) {
     // From the ground up towards the eye, as far as the eaves, and only within the room: out of doors all air is lit, and would be haze. Air is only seen to be lit where what lies behind it is not.
     vec2 e = (vT * 2.0 - 1.0) * uProj.zw * p.z; float bk = -uTiltK.x * e.y - uTiltK.y * p.z;
     vec3 q = uEye.xyz + vec3(uTurn.y * e.x + uTurn.x * bk, uTiltK.y * e.y - uTiltK.x * p.z, -uTurn.x * e.x + uTurn.y * bk);
@@ -593,7 +609,7 @@ void main() {
     for (int i = 0; i < 8; i++, q += up) { vec4 s = uSunView * vec4(q, 1.0); vec2 w = max(uRoom.xy - q.xz, q.xz - uRoom.zw); if (max(max(w.x, w.y), q.y - uMe.y - 2.7) > 0.0) continue; vec3 c = s.xyz * 0.5 + 0.5; beam += min(textureLod(uShadow, c + vec3(0.0017, 0.0017, -0.001), 0.0), textureLod(uShadow, c - vec3(0.0017, 0.0017, 0.001), 0.0)); }
     beam /= 8.0;
   }
-  o = vec4(clamp(1.0 - occ / 9.0 * 2.3, 0.0, 1.0), beam, 0.0, 1.0);
+  o = vec4(clamp(1.0 - occ / float(NOOKS) * 2.3, 0.0, 1.0), beam, 0.0, 1.0);
 }`,
 };
 
@@ -633,9 +649,11 @@ float z(vec2 t) { float d = texture(uDepth, t).r * 2.0 - 1.0; return 2.0 * uProj
 vec3 film(vec3 x) { x *= 0.62; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main() {
   vec3 c = texture(uColor, vT).rgb;
+#if !PLAIN
   // Edges of the frame go soft, like a photograph of a model.
   float tilt = smoothstep(0.30, 0.52, abs(vT.y - 0.52)) * 0.75;
   c = mix(c, texture(uHalf, vT).rgb, tilt * uTone.x);
+#endif
   float d = z(vT);
   if (uTone.y > 0.5) {
     vec2 px = 1.0 / vec2(textureSize(uAo, 0));
@@ -666,7 +684,9 @@ void main() {
   float dim = (1.0 - seen) * uCone.z;
   float l = dot(c, vec3(0.3, 0.55, 0.15));
   c = mix(c, vec3(l) * vec3(0.62, 0.80, 1.05) * 0.16 + c * 0.20, dim * 0.86);
+#if !PLAIN
   c += texture(uGlow, vT).rgb * 0.16;
+#endif
   c = film(c * uSunCol.w * 1.32);
   // Grade: warm lights, teal shadows, a little contrast.
   float g = dot(c, vec3(0.3, 0.55, 0.15));

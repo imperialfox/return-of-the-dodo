@@ -108,6 +108,10 @@ pub struct Scene {
     pub calm: bool
     /// How far round the dodo the picture is lit whichever way it looks, metres. The player chooses it; what is noticed there stays `sim.VIEW_NEAR`.
     pub halo: f32
+    /// How much of the scene is drawn, 0 Saver to 5 Max: a place in LEVELS in web/gl.js. Looks only: nothing the rules know about is ever left out.
+    pub detail: u32
+    /// How much of what the level draws of the low growth is drawn, from none to all: the player's "Scenery amount".
+    pub growth: f32
     pub rng: sim.Rng
     pub bits: Vec<Bit>
     /// Rupees on their way into a pocket.
@@ -148,7 +152,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, halo: halo_of(HALO), snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false,
+        aspect: 1.7, halo: halo_of(HALO), detail: 3, growth: 1.0, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], stained: 0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -655,7 +659,10 @@ priv fn Scene.lamp(mut c: Scene, x: f32, y: f32, z: f32, reach: f32, r: f32, g: 
 
 /// The eight lights that matter most from here.
 priv fn Scene.shine(mut c: Scene, w: sim.World, px: f32, pz: f32, home: bool, power: f32) {
-    let left: u32 = 8
+    let left: u32 = if c.detail == 0 { 3 } else if c.detail == 1 { 5 } else { 8 }
+    // The light that fills a room has its place whatever else burns: without it a room is black by day.
+    let fill = c.indoors > 0.02 && !home
+    if fill { left -= 1 }
     let flashes: Vec<Lamp> = []
     for f in c.flashes {
         if left > 0 && f.life > 0.0 {
@@ -668,8 +675,7 @@ priv fn Scene.shine(mut c: Scene, w: sim.World, px: f32, pz: f32, home: bool, po
     }
     for f in flashes { c.lamp(f.x, f.y, f.z, f.reach, f.r, f.g, f.b, 0.0, OPEN) }
     // Sun on the floor and sky in the windows come back off the walls and fill the room.
-    if c.indoors > 0.02 && !home && left > 0 {
-        left -= 1
+    if fill {
         let b = c.room
         let k = c.indoors * INDOORS
         let (fx, fz) = ((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
@@ -696,6 +702,8 @@ priv fn Scene.shine(mut c: Scene, w: sim.World, px: f32, pz: f32, home: bool, po
         near = best
         let q = c.lamps[who.to_u64()]
         let flick = (0.92 + 0.08 * (c.time * 9.0 + q.x * 3.0).sin() * (c.time * 5.3 + q.z).sin()) * power * (1.0 - sim.smooth(19.0, 24.0, best)) * (if home { 3.4 } else { 4.2 }) * (if q.life > 0.0 { c.bright * 1.35 } else { 1.0 })
+        // Too far out of the picture to light anything in it: it keeps its place among the few, and costs nothing.
+        if !c.visible(q.x, q.z, q.reach) { continue }
         let i = if home { -1 } else { w.inside(q.x, q.z) }
         let room = if i < 0 { OPEN } else { let b = w.buildings[i.to_u64()]; sim.Rect { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1 } }
         // Walls throw it back, so a room needs less.

@@ -35,6 +35,7 @@ pub fn App.panels(mut a: App) {
         .Story => a.story_panel()
         .Proofs => a.proofs_panel()
         .Sight => a.sight_panel()
+        .Graphics => a.graphics_panel()
         .About => a.about_panel()
         .Glass => a.glass_panel()
         .Shift => a.shift_panel()
@@ -737,7 +738,6 @@ priv fn App.settings_panel(mut a: App) {
     let more: f32 = if either { 1.0 } else { 0.0 }
     let tight = either && b.h / 9.0 < 44.0
     let rh = sim.minf(b.h / (if tight { 8.0 } else { 8.0 + more }), 54.0)
-    let was = a.set.quality
     a.set.sfx = a.ui.slider(700, rect(b.x, b.y + 0.0 * rh, b.w, rh - 3.0), "Sounds", a.set.sfx)
     let half = b.w * 0.5 - 4.0
     if a.scored {
@@ -758,14 +758,14 @@ priv fn App.settings_panel(mut a: App) {
     a.set.size = a.ui.slider(705, rect(b.x, y + 5.0 * rh, if split { half } else { b.w }, rh - 3.0), "Interface size", a.set.size)
     // On a short screen three share the last row.
     let w = if tight { (b.w - 16.0) / 3.0 } else { half }
-    a.set.quality = a.ui.choice(706, rect(b.x, y + 6.0 * rh, w, rh - 3.0), "Picture quality", ["Automatic", "High", "Low"], a.set.quality)
+    // It leads to a page of its own, and says here what is chosen there.
+    if a.ui.choice(706, rect(b.x, y + 6.0 * rh, w, rh - 3.0), "Graphics", [GRADE_NAMES[a.set.level()], GRADE_NAMES[a.set.level()]], 0) == 1 { a.open(.Graphics); return }
     a.set.readout = a.ui.choice(711, rect(b.x + w + 8.0, y + 6.0 * rh, w, rh - 3.0), "Live readout", ["Off", "On"], a.set.readout)
     // Whichever suits the device in hand: a thumb has no keys, and a keyboard has no thumbs.
     let last = if tight { rect(b.x + (w + 8.0) * 2.0, y + 6.0 * rh, w, rh - 3.0) } else { rect(b.x, y + 7.0 * rh, if a.linked { half } else { b.w }, rh - 3.0) }
     if a.linked { a.set.pvp = a.ui.choice(712, rect(b.x + half + 8.0, y + (if tight { 5.0 } else { 7.0 }) * rh, half, rh - 3.0), "PvP together", ["Off", "On"], if a.set.pvp { 1 } else { 0 }) == 1 }
     if a.ui.dev != .Touch { if a.ui.choice(708, last, if a.ui.dev == .Pad { "Controller" } else { "Keys" }, ["Change", "Change "], 0) == 1 { a.open(.Keys) } }
     else { a.set.lefty = a.ui.choice(707, last, "Touch layout", ["Right-handed", "Left-handed"], if a.set.lefty { 1 } else { 0 }) == 1 }
-    if was != a.set.quality { a.asks |= 32 }
 }
 
 priv fn App.help_panel(mut a: App) {
