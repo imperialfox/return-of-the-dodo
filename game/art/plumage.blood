@@ -1,0 +1,169 @@
+/// Feathers, laid on whatever has been sculpted under them, so that the bird keeps its shape: every one finds the skin, stands on it,
+/// and lies the way the coat runs. They are modelled, not painted: a shaft, two vanes that fall away from it, and an edge that has seen use.
+namespace art
+
+/// A colour as light.
+@derive(Copy)
+pub struct Dye { pub r: f32, pub g: f32, pub b: f32 }
+
+pub fn dye(hex: u32) -> Dye { Dye { r: lin(((hex >> 16) & 255).to_f32() / 255.0), g: lin(((hex >> 8) & 255).to_f32() / 255.0), b: lin((hex & 255).to_f32() / 255.0) } }
+pub fn Dye.to(a: Dye, b: Dye, t: f32) -> Dye { Dye { r: sim.mix(a.r, b.r, t), g: sim.mix(a.g, b.g, t), b: sim.mix(a.b, b.b, t) } }
+pub fn Dye.by(a: Dye, k: f32) -> Dye { Dye { r: a.r * k, g: a.g * k, b: a.b * k } }
+
+/// One feather, before it is laid.
+@derive(Copy)
+pub struct Quill {
+    pub wide: f32, pub long: f32
+    /// How far its end stands off, as a share of its length, and how far the vanes fall away from the shaft, as a share of its width.
+    pub lift: f32, pub cup: f32
+    pub root: Dye, pub tip: Dye
+    /// How much of its end is pale, 0 to 1.
+    pub edge: f32
+    /// Which one it is: it settles where the vane has parted.
+    pub no: u32
+    /// Small and many: made with fewer corners.
+    pub fine: bool
+    /// Seen from behind as well, so it is lit on both faces.
+    pub both: bool
+}
+
+/// One feather lying along +z, its root at the pen, its face towards +y. Dark at the root and pale at the edge, so that a coat of them
+/// shows as scallops even from far off. Its end is loose: below nothing, `wind` says how far it stirs (`place` in web/shaders.js).
+pub fn Pen.quill(mut p: Pen, q: Quill) {
+    // How far along, and how wide there. The end is blunt and round.
+    let rows: [(f32, f32); 7] = [(0.0, 0.17), (0.22, 0.40), (0.48, 0.50), (0.72, 0.47), (0.88, 0.34), (0.97, 0.17), (1.0, 0.04)]
+    let few: [(f32, f32); 5] = [(0.0, 0.20), (0.40, 0.49), (0.74, 0.46), (0.93, 0.25), (1.0, 0.04)]
+    let n: u64 = if q.fine { 5 } else { 7 }
+    let across: u32 = if q.fine { 3 } else { 5 }
+    for face in 0..(if q.both { 2u32 } else { 1 }) {
+    let up: f32 = if face == 0 { 1.0 } else { -1.0 }
+    let base = p.base()
+    let split = q.no % 5
+    for j in 0..n {
+        let (t, half) = if q.fine { few[j] } else { rows[j] }
+        for i in 0..across {
+            let u = i.to_f32() / (across - 1).to_f32() * 2.0 - 1.0
+            // Barbs come apart here and there, on one side or the other.
+            let torn: f32 = if j + 3 == n && (split == 1 && i == 0 || split == 3 && i + 1 == across) { 0.72 } else { 1.0 }
+            let x = u * 2.0 * half * q.wide * torn
+            let y = q.lift * q.long * t * t + (0.35 - u * u) * q.cup * q.wide * (half * 2.0)
+            let pale = sim.maxf(sim.smooth(1.0 - q.edge, 1.0, t), u * u * sim.smooth(0.30, 0.85, t) * 0.65)
+            let c = q.root.to(q.tip, pale)
+            // The shaft is a pale line down the middle.
+            if u == 0.0 && !q.fine { c = c.to(q.tip, 0.30 * (1.0 - t)) }
+            p.r = c.r
+            p.g = c.g
+            p.b = c.b
+            p.ao = 0.50 + 0.50 * sim.sat(t * 1.7)
+            p.wind = 0.0 - sim.minf(t * t * q.long * 2.6, 1.0)
+            p.vert(x, y - 0.002 * (1.0 - up), t * q.long, u * q.cup * 2.0 * up, up, (0.0 - q.lift * t * 1.4) * up)
+        }
+    }
+    for j in 0..n.to_u32() - 1 { for i in 0..across - 1 { let a = base + j * across + i; p.quad(a, a + 1, a + across + 1, a + across) } }
+    }
+    p.ao = 1.0
+    p.wind = 0.0
+}
+
+/// How far out the skin is from inside, along a direction.
+fn Clay.out(c: Clay, x: f32, y: f32, z: f32, dx: f32, dy: f32, dz: f32) -> f32 {
+    let r: f32 = 0.75
+    for _i in 0..40u32 {
+        let d = c.off(x + dx * r, y + dy * r, z + dz * r)
+        if d.abs() < 0.0008 { break }
+        r = sim.maxf(r - d * 0.8, 0.01)
+    }
+    r
+}
+
+/// `t` away from +z, `a` round it.
+priv fn M.ray(on: M, t: f32, a: f32) -> (f32, f32, f32) {
+    let (sx, sy, sz) = (t.sin() * a.sin(), t.sin() * a.cos(), t.cos())
+    (on.ax * sx + on.bx * sy + on.cx * sz, on.ay * sx + on.by * sy + on.cy * sz, on.az * sx + on.bz * sy + on.cz * sz)
+}
+
+/// Stand on the skin at the end of a direction: +y out of it, +z along it, towards the way the coat runs.
+fn Clay.perch(c: Clay, on: M, t: f32, a: f32) -> M {
+    let (dx, dy, dz) = on.ray(t, a)
+    let r = c.out(on.x, on.y, on.z, dx, dy, dz)
+    let (ex, ey, ez) = on.ray(t + 0.06, a)
+    let q = c.out(on.x, on.y, on.z, ex, ey, ez)
+    let (x, y, z) = (on.x + dx * r, on.y + dy * r, on.z + dz * r)
+    let (fx, fy, fz) = (on.x + ex * q - x, on.y + ey * q - y, on.z + ez * q - z)
+    let e: f32 = 0.012
+    let (nx, ny, nz) = (c.off(x + e, y, z) - c.off(x - e, y, z), c.off(x, y + e, z) - c.off(x, y - e, z), c.off(x, y, z + e) - c.off(x, y, z - e))
+    let nl = sim.maxf((nx * nx + ny * ny + nz * nz).sqrt(), 0.000001)
+    nx /= nl
+    ny /= nl
+    nz /= nl
+    let along = fx * nx + fy * ny + fz * nz
+    fx -= nx * along
+    fy -= ny * along
+    fz -= nz * along
+    let fl = sim.maxf((fx * fx + fy * fy + fz * fz).sqrt(), 0.000001)
+    fx /= fl
+    fy /= fl
+    fz /= fl
+    M { ax: ny * fz - nz * fy, ay: nz * fx - nx * fz, az: nx * fy - ny * fx, bx: nx, by: ny, bz: nz, cx: fx, cy: fy, cz: fz, x, y, z }
+}
+
+/// Which feathers grow where.
+@derive(Copy, std.Eq)
+pub enum Patch { Body, Hood, Leg, Wing }
+
+/// Cover a sculpted shape in rows of feathers. `on` stands in the middle of it and its +z is where the coat begins; the rows go from
+/// `t0` to `t1`, in radians from there, each half a step round from the last.
+pub fn Pen.plumage(mut p: Pen, c: Clay, on: M, rows: u32, size: f32, t0: f32, t1: f32, patch: Patch) {
+    let k = p.m
+    let r = sim.Rng.new(rows.to_u64() * 31 + 5)
+    for j in 0..rows {
+        let f = (j.to_f32() + 0.5) / rows.to_f32()
+        let t = sim.mix(t0, t1, f)
+        // How far it is round here, by eight steps.
+        let far: f32 = 0.0
+        for i in 0..8u32 {
+            let (m, n) = (c.perch(on, t, i.to_f32() * sim.TAU / 8.0), c.perch(on, t, (i + 1).to_f32() * sim.TAU / 8.0))
+            far += ((m.x - n.x) * (m.x - n.x) + (m.y - n.y) * (m.y - n.y) + (m.z - n.z) * (m.z - n.z)).sqrt()
+        }
+        // Small ones at the front, full ones over the back.
+        let s0 = size * (if patch == .Body || patch == .Hood { 0.74 + 0.36 * sim.smooth(0.0, 0.55, f) } else { 1.0 })
+        let round = sim.maxf(4.0, (far / (s0 * 0.72)).floor())
+        for i in 0..round.to_u32() {
+            let a = (i.to_f32() + (j % 2).to_f32() * 0.5 + r.range(-0.09, 0.09)) / round * sim.TAU
+            let at = c.perch(on, t + r.range(-0.03, 0.03), a)
+            let s = s0 * r.range(0.90, 1.12)
+            let no = r.pick(1000).to_u32()
+            // None where the scarf lies, or they would stick out through it.
+            if patch == .Body && at.y > 0.16 && at.x * at.x + (at.z - 0.20) * (at.z - 0.20) < 0.056 || patch == .Hood && at.y < 0.10 { continue }
+            let q = coat_of(patch, at, no, s)
+            p.m = k.mul(at).yaw(r.range(-0.10, 0.10)).go(0.0, 0.002, 0.0)
+            p.quill(q)
+        }
+    }
+    p.m = k
+}
+
+/// Colour, size and stand of the feather at a place.
+priv fn coat_of(patch: Patch, at: M, no: u32, s: f32) -> Quill {
+    // Two chances out of one number.
+    let (one, two) = ((no % 31).to_f32() / 31.0, (no % 37).to_f32() / 37.0)
+    let worn = 0.90 + 0.20 * one
+    match patch {
+        .Body => {
+            // Cream below and at the breast, storm blue above, darker down the spine, with a petrol sheen across the shoulders.
+            let pale = sim.smooth(0.16, -0.22, at.by - at.bz * 0.42 + (one - 0.5) * 0.16)
+            let sheen = sim.smooth(0.25, 0.75, at.by) * sim.smooth(-0.34, 0.0, at.z) * (if two < 0.42 { 1.0 } else { 0.25 })
+            let spine = sim.smooth(0.15, 0.0, at.x.abs()) * sim.smooth(0.5, 0.95, at.by)
+            let root = dye(STORM).to(dye(INKY), spine * 0.7).to(dye(TEAL), sheen).to(dye(CREAMY), pale)
+            let tip = dye(STORM_TIP).to(dye(INKY_TIP), spine * 0.4).to(dye(TEAL_TIP), sheen).to(dye(CREAMY_TIP), pale)
+            Quill { wide: s, long: s * 1.42, lift: 0.15 + two * 0.07, cup: 0.17, root: root.by(worn), tip: tip.by(worn), edge: 0.30, no, fine: false, both: false }
+        }
+        .Hood => {
+            // Finer and glossier; bluer on the cheeks than on the crown.
+            let low = sim.smooth(0.55, -0.35, at.by)
+            Quill { wide: s, long: s * 1.45, lift: 0.17 + two * 0.09, cup: 0.18, root: dye(INKY).to(dye(STORM), low * 0.4).by(worn), tip: dye(INKY_TIP).to(dye(STORM_TIP), low * 0.35).to(dye(TEAL_TIP), if two < 0.2 { 0.40 } else { 0.0 }).by(worn), edge: 0.32, no, fine: true, both: false }
+        }
+        .Leg => Quill { wide: s, long: s * 1.5, lift: 0.18, cup: 0.18, root: dye(STORM).to(dye(CREAMY), 0.25).by(worn), tip: dye(STORM_TIP).to(dye(CREAMY_TIP), 0.45).by(worn), edge: 0.32, no, fine: true, both: false }
+        .Wing => Quill { wide: s, long: s * 1.35, lift: 0.05, cup: 0.18, root: dye(STORM).to(dye(TEAL), if two < 0.3 { 0.8 } else { 0.1 }).by(worn), tip: dye(STORM_TIP).to(dye(TEAL_TIP), if two < 0.3 { 0.8 } else { 0.1 }).by(worn), edge: 0.30, no, fine: false, both: false }
+    }
+}
