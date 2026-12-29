@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will: the page asks by name.
-pub const TRIALS: [str; 11] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor"]
+pub const TRIALS: [str; 14] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "sticky-tins", "limelight"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -50,6 +50,15 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.say("The Cartographer is just ahead. You can be hurt here.")
         return .Some(move s)
     }
+    if name == "wreck" {
+        // To walk about in, so the test room's rule that nothing hurts stays on.
+        let s = Sim.test_room(seed)
+        s.visit(REEF, 4, 0)
+        s.stock(G_CARB)
+        s.stock(G_SHOT)
+        s.say("The wreck is at the far end of the planks. Nothing hurts you here, so look round.")
+        return .Some(move s)
+    }
     if name == "factor" {
         // On the mill floor, with his office door ahead and both his clerks at work.
         let s = Sim.test_room(seed)
@@ -63,6 +72,32 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_SHOT)
         let _ = s.bend(C_MORTAL, true)
         s.say("The Factor is in his office, just ahead. You can be hurt here.")
+        return .Some(move s)
+    }
+    if name == "sticky-tins" {
+        // The road by the Checkpoint in daylight, with one big target and two small ones.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        s.on_duty(BOAR, 1.5, 5.0, 1.0, PI)
+        s.on_duty(CLERK, 4.0, 1.0, 1.5, PI)
+        s.on_duty(CLERK, -2.5, 0.0, 1.5, PI)
+        for _i in 0..2u32 { let _ = s.conjure(B_STICKY) }
+        s.pot = B_STICKY
+        s.put_at(1.5, 15.0)
+        s.say("Hold Throw and aim. A sticky tin stays on whoever it hits, so do not let them near.")
+        return .Some(move s)
+    }
+    if name == "limelight" {
+        // At dusk, where the line shows best and costs most.
+        let s = Sim.on_the_quiet(seed, 2)
+        s.mobs.clear()
+        s.on_duty(CLERK, 4.0, 3.0, 1.5, PI)
+        s.on_duty(CLERK, -2.5, -3.0, 1.5, PI)
+        s.on_duty(AUDITOR, 1.0, -8.0, 1.0, 0.0)
+        s.pro.worn[0] = loaded(G_CARB, 1.0).with_part(FIT_SIGHT, K_LIME)
+        s.stock(G_CARB)
+        s.put_at(1.5, 15.0)
+        s.say("The green line shows where you will hit. It also shows them where you are.")
         return .Some(move s)
     }
     if name == "sneaking" {

@@ -130,7 +130,7 @@ pub fn Sim.feeds(s: Sim) -> Vec<u32> {
 pub fn errand_at(d: ErrandDef, map: u32) -> bool {
     match d.task {
         .Escape | .Kill => true,
-        .Visit => (d.what >= UPLAND) == (map == HIGH),
+        .Visit => d.what >= first_zone(map) && d.what < first_zone(map) + 16,
         // The ledger and the certificate are on the coast. Tin is everywhere.
         .Bring => (d.what != Q_LEDGER && d.what != Q_CERT) || map == 0,
         // The Pendulum is on the coast too, on the Chief Bailiff. The rest of the ship is seen to at home.

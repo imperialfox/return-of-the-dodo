@@ -1,14 +1,14 @@
 # The Ebony Highlands
 <!-- also: second map second region new area highland mountain forest cloud where zone upland -->
 
-The other place the hatch can lead. A cloud forest, cut in two by a river, with cliffs behind it and a long drop in front. It is open from your first day, but it is rougher than the Cane Coast: more staff, more auditors and better loot. The [Cartographer](company.md) commands the Signal Station, and one [locked room](places.md) stands south of it. Tall wild cane hides you here too, and it hides macaques and bailiffs. [Trackers](company.md) live only here, and follow where you have walked.
+The second place the hatch can lead. A cloud forest, cut in two by a river, with cliffs behind it and a long drop in front. It is open from your first day, but it is rougher than the Cane Coast: more staff, more auditors and better loot. The [Cartographer](company.md) commands the Signal Station, and one [locked room](places.md) stands south of it. Tall wild cane hides you here too, and it hides macaques and bailiffs. [Trackers](company.md) live here, and follow where you have walked.
 
 ## Choosing where to go
 <!-- also: change map pick place region hatch select travel switch coast highlands mangrove swamp wrecked wreck shipwreck third fourth new area padlock not open -->
 
-Pick the Cane Coast or the Ebony Highlands at the hatch before you go up. In the Nest, the Map control shows whichever you picked. You surface in the south in both.
+Pick the Cane Coast, the Ebony Highlands or [the Wrecked Ship](wreck.md) at the hatch before you go up. In the Nest, the Map control shows whichever you picked. You surface in the south in all of them.
 
-Two more places are named there with a padlock, the Wrecked Ship and the Mangrove Swamp. Neither is open yet. Press one and it says what it will be.
+The Wrecked Ship has a padlock until [the Cartographer](company.md) is retired, because he has the only chart of the reef. The Mangrove Swamp has one too, and that is not open yet. Press either and it says so.
 
 ## Crossing the river
 <!-- also: bridge bridges ford water wade swim across -->

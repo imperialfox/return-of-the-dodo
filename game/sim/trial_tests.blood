@@ -66,3 +66,21 @@ test "the search goes by the barrel" {
         assert s.me.hid is .Some(_) && s.mobs[0].mood == .Idle
     }
 }
+
+test "a sticky tin can be put on the bailiff from where its try begins, and the Limelight's try has its line lit" {
+    let .Some(s) = Sim.trial("sticky-tins", 7919, 1) else { assert false; return }
+    assert s.mobs.len() == 3 && s.ready_throw() == B_STICKY && bag_count(s.pro.pack, B_STICKY) == 6
+    let on = false
+    for t in 0..240u32 {
+        let w = idle_intent()
+        w.ax = s.mobs[0].x
+        w.az = s.mobs[0].z
+        w.toss = t < 30
+        s.tick(w)
+        if s.pots.len() > 0 && s.pots[0].grip == .Some(0) { on = true }
+    }
+    assert on && s.mobs[0].hp < s.full_hp(BOAR) - 60.0
+    let .Some(q) = Sim.trial("limelight", 7919, 1) else { assert false; return }
+    for _i in 0..60u32 { q.tick(idle_intent()) }
+    assert q.lime_lit() && q.gloom() == 0.0 && q.mobs.len() == 3
+}

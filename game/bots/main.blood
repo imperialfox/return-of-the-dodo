@@ -26,7 +26,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         s.pro.level = level
         let luck = sim.Rng.new(seed * 7919 + 13)
         for trip in 0..trips {
-            s.pro.place = if place != MIXED { place } else if s.pro.escapes < 2 || luck.chance(0.5) { 0 } else { sim.HIGH }
+            s.pro.place = if place != MIXED { place } else if s.pro.escapes < 2 || luck.chance(0.5) { 0 } else if s.pro.may_go(sim.REEF) && luck.chance(0.5) { sim.REEF } else { sim.HIGH }
             let begged = s.destitute()
             ready(mut s)
             let greed = luck.f()
