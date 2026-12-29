@@ -142,6 +142,11 @@ Open it from the title screen or the pause menu. Nothing there can hurt you, not
 - **Undo** reverses the last thing you did to the room, up to twenty times. **Reset** returns everybody to where they stood when you last arranged it, fills your guns and mends you. On a keyboard U undoes, Backspace resets, and J lets in the last lot again. On a touch screen there is a Reset button beside the action.
 - "Start again" in the pause menu begins the place anew, with the same gear in hand.
 
+## Ship's Log
+<!-- also: what's new whats new news newest changelog changes changed update updates updated patch notes release version latest recent -->
+
+What has changed in the game, newest first, kept by your ship. Open it from the title screen or the pause menu. The button is gold when there is something you have not read, and those entries are marked "New".
+
 ## The command line
 <!-- also: commands console slash type typing cheats cheat codes chat give myself spawn teleport tp godmode kit summon dev tools minecraft seed fog barrel crate hitboxes hitbox screenshot picture photo camera freecam bind alias shortcut macro savepoint replay fps -->
 
