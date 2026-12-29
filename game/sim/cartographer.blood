@@ -1,6 +1,7 @@
 /// The Cartographer: he has mapped the highlands, and now corrects them. He waves his flags and the station's rockets land where you stand.
 /// Three things beat him: a roof, a hard hit while his arms are up, and standing so near that he would have to shell himself.
 /// He begins with rockets, and a third and two thirds of the way through he calls for more without waving first: the rings are the warning.
+/// Below half his health there are fewer in a volley and far less time between them. One rocket in three leans after the dodo a little.
 namespace sim
 
 /// Nearer than this he will not call for rockets, for reasons of his own.
@@ -17,10 +18,17 @@ pub fn Sim.is_rocket(s: Sim, owner: i32) -> bool { owner >= 0 && owner.to_u64() 
 /// Can he drop something on this dodo? Not through a roof.
 priv fn Sim.in_the_open(s: Sim) -> bool { s.world.inside(s.me.x, s.me.z) < 0 }
 
-/// Seconds between volleys, before and after he has lost half his health, and after a wave was knocked out of him.
+/// Seconds between volleys and rockets in each, before and after he has lost half his health, and the seconds after a wave was knocked out of him.
 priv const LULL: f32 = 6.0
-priv const LULL_ANGRY: f32 = 4.5
+priv const LULL_ANGRY: f32 = 2.4
+priv const VOLLEY: u32 = 4
+priv const VOLLEY_ANGRY: u32 = 3
 pub const LOST_COUNT: f32 = 2.5
+/// How often a rocket follows, how fast its ring creeps after the nearest dodo, in metres a second, and how long before the end it stops.
+/// Slower than a creeping dodo, and settled in time for a last step or a dodge.
+priv const FOLLOWS: f32 = 0.33
+priv const CREEP: f32 = 0.9
+priv const SETTLES: f32 = 0.55
 
 /// Which edition of his map this is: 0 before he has seen a dodo, then 1, and one more for each third of his health gone.
 priv fn Sim.edition_due(s: Sim, i: u64) -> u32 {
@@ -59,7 +67,7 @@ pub fn Sim.shell(mut s: Sim, i: u64) {
     let angry = s.mobs[i].hp < s.whole(i) * 0.5
     s.foe_pot = if angry { LULL_ANGRY } else { LULL }
     if !s.in_the_open() { return }
-    let n: u32 = if angry { 6 } else { 4 }
+    let n = if angry { VOLLEY_ANGRY } else { VOLLEY }
     let turn = s.rng.range(0.0, TAU)
     for k in 0..n {
         let f = k.to_f32()
@@ -70,9 +78,38 @@ pub fn Sim.shell(mut s: Sim, i: u64) {
         if !s.world.walkable(x, z) || s.world.inside(x, z) >= 0 || dist(x, z, s.mobs[i].x, s.mobs[i].z) < BLAST_R + 0.5 { continue }
         let fuse = ROCKET_FUSE + f * 0.35
         // It falls for about a second and a half, so later ones start higher up.
-        s.pots.push(Pot { what: POWDER, x, z, y: ROCKET_HIGH, vx: 0.0, vz: 0.0, vy: 0.5 * POT_GRAVITY * (fuse - 0.1) - ROCKET_HIGH / (fuse - 0.1), fuse, long: fuse, owner: i.to_i32(), down: false, tx: x, tz: z, grip: .None })
+        // One that moves sideways at all is one that follows: see `lean`.
+        let vx = if s.rng.chance(FOLLOWS) { 0.001 } else { 0.0f32 }
+        s.pots.push(Pot { what: POWDER, x, z, y: ROCKET_HIGH, vx, vz: 0.0, vy: 0.5 * POT_GRAVITY * (fuse - 0.1) - ROCKET_HIGH / (fuse - 0.1), fuse, long: fuse, owner: i.to_i32(), down: false, tx: x, tz: z, grip: .None })
         s.emit(.Rocket, x, z, fuse, 0.0)
     }
+}
+
+/// A rocket that follows, before each step it falls: towards the nearest dodo out of doors, and never on to a roof, into the sea or on to him.
+pub fn Sim.lean(mut s: Sim, mut p: Pot, dt: f32) {
+    if p.vx == 0.0 && p.vz == 0.0 { return }
+    p.vx = 0.0
+    p.vz = 0.0
+    if p.fuse < SETTLES { return }
+    let near: f32 = 12.0
+    let to = p2(p.x, p.z)
+    for i in 0..s.crew() {
+        if !s.live(i) { continue }
+        let q = s.spot(i)
+        let d = dist(p.x, p.z, q.x, q.z)
+        if d < near && s.world.inside(q.x, q.z) < 0 { near = d; to = q }
+    }
+    // Nobody to follow just now, or right above one: it waits.
+    p.vx = 0.001
+    if near >= 12.0 || near < 0.1 { return }
+    let x = p.x + (to.x - p.x) / near * CREEP * dt
+    let z = p.z + (to.z - p.z) / near * CREEP * dt
+    let him = s.mobs[p.owner.to_u64()]
+    if !s.world.walkable(x, z) || s.world.inside(x, z) >= 0 || dist(x, z, him.x, him.z) < BLAST_R + 0.5 { return }
+    p.x = x
+    p.z = z
+    p.tx = x
+    p.tz = z
 }
 
 /// He inspects the station on most days. His own dice, as for the Chief Bailiff.

@@ -16,8 +16,7 @@ priv fn nearest_foe(s: Sim, at: P2) -> f32 {
     best
 }
 
-test "nobody stands within thirty metres on the first three trips, and they do after that" {
-    let close = 0u32
+test "nobody stands within thirty metres on the first three trips, nor later on an island that has changed" {
     for seed in 1..17u64 { for map in REGIONS {
         for trip in 1..=GENTLE_TRIPS {
             let s = nth(seed, map, trip)
@@ -27,9 +26,8 @@ test "nobody stands within thirty metres on the first three trips, and they do a
             assert s.mobs.len() > 8
         }
         let s = nth(seed, map, GENTLE_TRIPS + 1)
-        if nearest_foe(s, p2(s.me.x, s.me.z)) < CLEAR { close += 1 }
+        assert s.world.moved != 0 && nearest_foe(s, p2(s.me.x, s.me.z)) >= CLEAR
     } }
-    assert close > 5
 }
 
 test "nobody wanders over in the first half minute either" {
