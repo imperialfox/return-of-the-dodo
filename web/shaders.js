@@ -565,6 +565,21 @@ in vec2 vQ; in vec3 vP; flat in vec3 vN; flat in vec3 vT; flat in vec4 vK; flat 
 vec3 hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 void main() {
   float seed = vK.y, dry = vK.z, r = length(vQ), a, thick; vec3 n = vN;
+  if (vK.x > 3.5) {
+    // Lamplight. It is added to what is there and hides nothing, so nobody behind a window goes unseen.
+    vec3 warm = vec3(1.25, 0.40, 0.05) * vK.w;
+    if (vK.x > 4.5) {
+      vec2 e = smoothstep(vec2(vK.y, vK.z), vec2(vK.y, vK.z) - 0.10, abs(vQ));
+      // The lamp stands somewhere in the room: brightest low down and off to one side, and the corners keep their dark.
+      vec2 m = (vQ - vec2(vS, 0.18)) / vec2(vK.y, vK.z); float d = dot(m, m);
+      o = vec4(warm * e.x * e.y * (0.05 + 0.34 * exp(-d * 0.9) + 1.5 * exp(-d * 9.0)), 0.0); return;
+    }
+    // On the ground it is as wide as the window at the wall, and wider and weaker further out.
+    float t = vQ.y / 2.6 + 0.5, w = mix(0.62, 1.22, t);
+    float k = smoothstep(w, w * 0.35, abs(vQ.x)) * smoothstep(0.0, 0.05, t) * pow(1.0 - t, 1.4);
+    vec4 g = texture(uNoise, vP.xz * 0.9 + seed);
+    o = vec4(warm * vec3(1.0, 0.86, 0.72) * k * (0.75 + (g.r - 0.5) * 0.5), 0.0); return;
+  }
   if (vK.x > 2.5) {
     // Pressed into sand or mud: three toes and a heel for a bird, a pad and toes for a paw, two halves for a hoof. The far edge catches the light.
     vec2 q = vec2(abs(vQ.x), vQ.y); float e;
@@ -578,14 +593,14 @@ void main() {
     float in_ = smoothstep(0.05, -0.08, e), rim = smoothstep(0.22, 0.04, e) * (1.0 - in_);
     a = max(in_ * 0.78, rim * 0.38) * vK.w; if (a < 0.01) discard;
     n = normalize(n + normalize(slope + vec3(1e-5)) * (in_ * smoothstep(-0.25, 0.0, e) - rim) * 0.8);
-    o = vec4(fogged(lit(mix(vec3(0.74, 0.60, 0.40), vec3(0.20, 0.13, 0.075), in_), n, vP, 0.95, 1.0, 0.0, 0.0), vP), a); return;
+    o = vec4(fogged(lit(mix(vec3(0.74, 0.60, 0.40), vec3(0.20, 0.13, 0.075), in_), n, vP, 0.95, 1.0, 0.0, 0.0), vP) * a, a); return;
   }
   if (vK.x > 1.5) {
     // A dark hole in a pale, splintered rim.
     float t = atan(vQ.y, vQ.x), q = r * (1.0 + 0.16 * sin(t * 5.0 + seed * 40.0) + 0.10 * sin(t * 9.0 - seed * 70.0));
     a = smoothstep(1.0, mix(0.86, 0.1, vS), q) * vK.w; if (a < 0.01) discard;
     vec3 c = mix(vec3(0.010, 0.008, 0.007), vec3(0.20, 0.16, 0.12), smoothstep(0.52, 0.66, q) * (1.0 - vS));
-    o = vec4(fogged(lit(c, n, vP, 0.95, 1.0, 0.0, 0.0), vP), a); return;
+    o = vec4(fogged(lit(c, n, vP, 0.95, 1.0, 0.0, 0.0), vP) * a, a); return;
   }
   vec2 w = vN.y > 0.5 ? vP.xz : vec2(vP.x + vP.z, vP.y);
   vec4 big = texture(uNoise, w * 0.23 + seed), fine = texture(uNoise, w * 0.9 + seed);
@@ -613,7 +628,7 @@ void main() {
   a *= vK.w * mix(0.80, 0.95, thick);
   if (a < 0.01) discard;
   vec3 c = mix(mix(vec3(0.20, 0.006, 0.006), vec3(0.085, 0.002, 0.003), thick), vec3(0.062, 0.008, 0.007), dry);
-  o = vec4(fogged(lit(c, n, vP, mix(0.10, 0.75, dry), 1.0, 0.0, 0.0), vP), a);
+  o = vec4(fogged(lit(c, n, vP, mix(0.10, 0.75, dry), 1.0, 0.0, 0.0), vP) * a, a);
 }`,
 };
 
