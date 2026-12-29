@@ -10,7 +10,7 @@ The Map control opens it, and the trip goes on while you look. The map is turned
 
 The button above the map changes which map you hold. All three show the same things, and the game remembers your choice.
 
-- **Ship's scanner**: what the time ship can make out. A beam turns round you, and the rings are 25 metres apart. Choosing "Glow softly" under "Easier to see" in Settings stops the beam.
+- **Ship's scanner**: what the time ship can make out. A beam turns round you, and the rings are 25 metres apart. The scan in the corner counts the named places you have been to on this trip. Choosing "Glow softly" under "Easier to see" in Settings stops the beam.
 - **Painted island**: every roof, tree and beach in colour.
 - **Company map**: the Company's own survey, stolen, with your notes in red pencil.
 
