@@ -301,3 +301,14 @@ test "a shot gives the coat away, and so does standing too close" {
     let_pass(mut s, 200)
     assert s.me.guise is .None
 }
+
+test "a dodo put somewhere else is not hiding there" {
+    let s = by_oneself(0)
+    let h = by_hide(mut s, IN_BARREL)
+    s.get_in(s.focus_i)
+    assert s.me.hid is .Some(_)
+    s.god = true
+    s.put(h.x + 20.0, h.z)
+    assert s.me.hid is .None
+    assert s.me.peep is .None
+}

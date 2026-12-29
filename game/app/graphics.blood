@@ -3,6 +3,8 @@
 namespace app
 
 priv const GRAPHICS: u32 = 3620
+/// The level from which fast things are smeared unless the player says otherwise: High.
+pub const BLUR_FROM: u32 = 3
 
 /// In the order of `PICTURES`.
 pub const GRADE_NAMES: [str; 8] = ["Automatic", "Saver", "Low", "Balanced", "High", "Ultra", "Max", "Steam Deck"]
@@ -41,10 +43,11 @@ pub fn App.graphics_panel(mut a: App) {
     let y = b.y + 3.0 * (rh + gap)
     a.ui.para(BODY, if small { 15.0 } else { 17.0 }, b.x + 4.0, y + 2.0, b.w - 8.0, GRADE_WORDS[now], CREAM, 0.9)
     let foot = sim.minf(y + 62.0, b.y + b.h - 2.0 * rh - gap)
-    // Each has a row of its own: left and right move a slider, so a controller could not get from it to anything beside it.
+    // The slider has a row of its own: left and right move it, so a controller could not get from it to anything beside it.
     a.set.scenery = a.ui.slider(GRAPHICS + 8, rect(b.x, foot, b.w, rh), "Scenery amount", a.set.scenery)
     let was = cap_place(a.set.cap)
-    let next = a.ui.choice(GRAPHICS + 9, rect(b.x, foot + rh + gap, b.w, rh), "Pictures a second", CAP_NAMES, was)
+    let next = a.ui.choice(GRAPHICS + 9, rect(b.x, foot + rh + gap, half, rh), "Pictures a second", CAP_NAMES, was)
     // Whether pictures come late depends on how many are asked for, so that is judged afresh.
     if next != was { a.set.cap = CAPS[next.to_u64()]; a.asks |= 32 }
+    a.set.blur = a.ui.choice(GRAPHICS + 10, rect(b.x + half + gap, foot + rh + gap, half, rh), "Motion blur", ["On High and up", "On", "Off"], a.set.blur)
 }
