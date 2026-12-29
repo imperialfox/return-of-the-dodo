@@ -11,7 +11,7 @@ You choose at the hatch, and can change your mind before every trip.
 - **Harsh**: hits do 30 % more damage and enemies have 15 % more health. They notice you sooner and aim better.
 
 ## Tweaks
-<!-- also: tweak tweaks custom adjust finer percent multiplier -->
+<!-- also: tweak tweaks custom adjust finer percent multiplier weaker tougher stronger -->
 
 "Tweak", beside Harsh, changes four things on top of whichever you chose: enemy health, the damage you take, how soon they notice you, and how well they aim. Each can be 50, 75, 125 or 150 % of the usual. A press moves one on, and "All usual" puts them back. They stay until you change them.
 
@@ -119,7 +119,7 @@ Open it from the title screen or the pause menu. Nothing there can hurt you, not
 - "Start again" in the pause menu begins the place anew, with the same gear in hand.
 
 ## The command line
-<!-- also: commands console slash type typing cheats cheat codes chat give spawn teleport tp godmode kit summon dev tools minecraft seed fog barrel crate hitboxes hitbox screenshot picture photo camera freecam bind alias shortcut macro savepoint replay fps -->
+<!-- also: commands console slash type typing cheats cheat codes chat give myself spawn teleport tp godmode kit summon dev tools minecraft seed fog barrel crate hitboxes hitbox screenshot picture photo camera freecam bind alias shortcut macro savepoint replay fps -->
 
 Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button under the bag in the test room. Type what you want, such as `give rifle`, `spawn monkey 3` or `tp boss`, and press Enter. The game guesses while you type, so half a word is usually enough. Tab fills in the guess, and the up arrow brings back what you typed before.
 
