@@ -300,7 +300,7 @@ pub fn dodo_release(h: u64) -> u32 {
 }
 
 /// Skip ahead in horde mode: to the start of a shift, with this much money, the gates bought and the engine running (1), only the gates between the rooms (2), or neither,
-/// and an egg of a kind underfoot, with 10 more to the kind a few steps off, or 9 for none. 20 shoots one temp off its feet, 21 fills the bar and the streak, and 22 leaves a bandage in the first place it can lie. Test builds only.
+/// and an egg of a kind underfoot, with 10 more to the kind a few steps off, or 9 for none. 20 shoots one temp off its feet, 21 fills the bar and the streak, 22 leaves a bandage in the first place it can lie, and 23 puts the held gun through the Rum Still. Test builds only.
 @export("dodo_debug_night")
 pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -313,6 +313,7 @@ pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32
         if egg == 20 { for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].kind == sim.TEMP && a.sim.mobs[i].mood != .Dead && !a.sim.is_down(i) { a.sim.lay_low(i); break } } }
         if egg == 21 { a.sim.fill_bar() }
         if egg == 22 { a.sim.horde[0].lint = .Some(0) }
+        if egg == 23 { let k = a.sim.me.slot.to_u64(); if k < 2 && a.sim.pro.worn[k].id != 0 { a.sim.pro.worn[k] = a.sim.pro.worn[k].steeped() } }
         a.tape.cut()
     }
     std.hot.box_put<App>(h, move a)

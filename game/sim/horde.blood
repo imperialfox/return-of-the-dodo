@@ -2,7 +2,7 @@
 ///
 /// It is a raid of its own, like the test room, and shares nothing with the player's real game.
 /// Staff are paid for in rupees, rupees open gates and buy guns, and the engine in the last room, once it is put together, starts the lights,
-/// the tea urns and the bench. Every shift is larger than the one before. It ends at a chosen shift, or never.
+/// the tea urns and the Rum Still. Every shift is larger than the one before. It ends at a chosen shift, or never.
 namespace sim
 
 /// Something left behind by the late staff that is worth running for.
@@ -51,6 +51,8 @@ pub struct Horde {
     pub motor: Option<Motor>
     /// What is being held while it gets going: see drill.blood.
     pub drills: Option<Vec<Drill>>
+    /// The guns left with the bench and the still: see workshop.blood.
+    pub shops: Option<Vec<Craft>>
 }
 
 /// Three parts lie about the first room. Put together they boil syrup, and syrup is padding: dodos fattened up for the lean season.
@@ -131,9 +133,6 @@ pub const RACKS: [Rack; 4] = [
     Rack { gun: G_CARB, price: 2800, spare: 160 },
     Rack { gun: G_BOLT, price: 1500, spare: 45 },
 ]
-/// The first part for a gun, and how much more each after it costs.
-const FIT_PRICE: u32 = 900
-const FIT_MORE: u32 = 400
 
 /// How many of the staff are up at once. The rest wait their turn below.
 pub const FLOOR: u32 = 24
@@ -180,7 +179,7 @@ pub fn Sim.night_shift(seed: u64, goal: u32, level: u32) -> Sim {
     s.pro.worn[4] = item(P_FRAME, 1)
     s.pro.worn[LOOP] = item(C_MACHETE, 1)
     s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
-    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, lint: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }), motor: .Some(new_motor(seed)), drills: .None })
+    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, lint: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }), motor: .Some(new_motor(seed)), drills: .None, shops: .None })
     s.me.hp = s.max_hp()
     s.stock(G_PISTOL)
     let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, 2))
@@ -420,6 +419,7 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     s.lint_tick()
     s.motor_tick()
     s.drill_tick(dt)
+    s.shops_tick(dt)
     let up = s.living()
     if s.horde[0].rest > 0.0 {
         s.horde[0].rest -= dt
@@ -719,7 +719,7 @@ pub fn Sim.second_cup(mut s: Sim) -> bool {
 /// What something in the mill offers. With `can` false it is only a remark.
 pub struct Ask { pub say: str, pub price: u32, pub can: bool }
 
-priv fn remark(say: str) -> Ask { Ask { say: say.clone(), price: 0, can: false } }
+fn remark(say: str) -> Ask { Ask { say: say.clone(), price: 0, can: false } }
 
 pub fn Sim.gate_ask(s: Sim, i: u64) -> Ask { Ask { say: "Clear the way", price: s.world.doors[i].price, can: true } }
 
@@ -732,18 +732,9 @@ priv fn larder(id: u32) -> u32 {
     90
 }
 
-/// The part the bench would fit next, or 0.
-priv fn next_part(it: Item) -> u32 {
-    if !is_gun(it.id) { return 0 }
-    for p in [K_LIME, K_SPRING, K_HORN] { if it.part(fit_place(p)) == 0 { return p } }
-    0
-}
-
-priv fn parts_on(it: Item) -> u32 { let n: u32 = 0; for k in 0..3u32 { if it.part(k) != 0 { n += 1 } }; n }
-
 pub fn Sim.station_ask(s: Sim, i: u64) -> Ask {
     let k = s.world.stations[i].kind
-    if s.horde.len() == 0 || k < S_ENGINE || k > S_DIP { return remark("") }
+    if s.horde.len() == 0 || k < S_ENGINE || k > S_STILL { return remark("") }
     let lit = s.horde[0].power
     if k == S_DIP { return if s.tea(DIPPED) { remark("Your tins are sticky already") } else { Ask { say: "Dip your tins in molasses: they stick to whatever they hit", price: DIP_PRICE, can: true } } }
     if k == S_ENGINE { return s.motor_ask() }
@@ -765,16 +756,14 @@ pub fn Sim.station_ask(s: Sim, i: u64) -> Ask {
         let r = RACKS[(k - S_RACK).to_u64()]
         let name = s.defs[r.gun.to_u64()].name.clone()
         let h = s.hand_with(r.gun)
+        let at = s.left_at(r.gun)
+        if h < 0 && at != 0 { return remark("$name: yours is at the ${shop_name(at)}") }
         if h < 0 { return Ask { say: move name, price: r.price, can: true } }
         let it = s.pro.worn[h.to_u64()]
         if it.load >= fitted(it).mag && bag_count(s.pro.pack, it.round) >= r.spare { return remark("$name: you are full up") }
         return Ask { say: "Rounds for $name", price: minof(r.price / 3, FILL_MOST), can: true }
     }
-    if !lit { return remark("The bench has no light. Start the engine") }
-    let p = next_part(s.held())
-    if !is_gun(s.held().id) { return remark("Bring a gun") }
-    if p == 0 { return remark("Nothing left to improve on that one") }
-    Ask { say: "Fit a ${s.defs[p.to_u64()].name}", price: FIT_PRICE + FIT_MORE * parts_on(s.held()), can: true }
+    s.shop_ask(k)
 }
 
 /// Take the money, if there is enough of it.
@@ -827,19 +816,12 @@ pub fn Sim.buy_here(mut s: Sim, i: u64) {
             // Into the empty hand if there is one, or in place of what is held.
             let to = if !is_gun(s.pro.worn[1].id) { 1u32 } else if !is_gun(s.pro.worn[0].id) { 0 } else { s.me.slot }
             s.pro.worn[to.to_u64()] = loaded(id, 1.0)
-            s.me.slot = to
-            s.me.reload = 0.0
-            s.me.burst = 0
-            s.me.ads = 0.0
-            s.me.swap = 0.35
+            s.to_hand(to)
         } else { s.pro.worn[h.to_u64()].load = fitted(s.pro.worn[h.to_u64()]).mag }
         s.stock(id)
         s.emit(.Equip, s.me.x, s.me.z, id.to_f32(), 0.0)
     } else {
-        let h = s.me.slot.to_u64()
-        let p = next_part(s.pro.worn[h])
-        s.pro.worn[h] = s.pro.worn[h].with_part(fit_place(p), p)
-        s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
+        s.use_shop(k)
     }
 }
 
@@ -858,6 +840,7 @@ pub fn Horde.sound(h: Horde) -> bool {
     if h.lint is .Some(k) { if k.to_u64() >= DRESSINGS.len() { return false } }
     if h.run is .Some(q) { if !q.sound() { return false } }
     if h.drills is .Some(l) { if l.len() > 2 { return false }; for d in l { if !d.sound() { return false } } }
+    if h.shops is .Some(l) { if l.len() > 2 || l.len() == 2 && l[0].kind == l[1].kind { return false }; for q in l { if !q.sound() { return false } } }
     if h.motor is .Some(m) { if !m.sound() { return false } }
     if h.boiler is .Some(b) { if b.got > 7 || b.built && b.got != 7 { return false }; if b.pan > 2 || b.pipe > 2 || b.tap > 2 { return false } }
     true

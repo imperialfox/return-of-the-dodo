@@ -73,7 +73,7 @@ A temp pays 40 rupees, other staff 55 and a boss 300. There is never enough for 
 ## Start the engine
 <!-- also: power turn on the power electricity lights generator engine parts lever dial gauge flywheel steam pressure fire -->
 
-The engine is in the last room. It turns on the lights, heats the tea urns and gives the workbench light to work by. It costs nothing, but it takes some doing:
+The engine is in the last room. It turns on the lights, heats the tea urns and the Rum Still, and drives the tools at the workbench. It costs nothing, but it takes some doing:
 
 1. **Find its three parts**, one in each room: the starting lever on the crushing floor, the pressure dial in the boiling house and the flywheel in the engine room. Nothing points the way: they glow faintly, a sign shows over one only when you are within a few steps of it, and walking over one picks it up. They lie somewhere else every night.
 2. **Fit them and light the fire**, with the action button at the engine.
@@ -108,7 +108,29 @@ Three urns, one cup of each. A cup lasts until the night ends.
 ## Guns on the wall
 <!-- also: wall rack racks refill best gun weapon buy horde mode -->
 
-You start with a pistol, a machete, two tins and one bandage. Four guns hang on the walls, and a rack you have bought from fills you up again for a third of the price, or 500 if that is less. The Overseer costs 2800 and has a gate of its own, so it is something to save for. A third gun takes the place of the one in your hand. Once the engine runs, the workbench by the vats fits parts to the gun you hold, up to three, for 900 rupees, then 1300, then 1700. The first is a Limelight, which only the mill has: it halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it. The other two are a faster reload and less kick.
+You start with a pistol, a machete, two tins and one bandage. Four guns hang on the walls, and a rack you have bought from fills you up again for a third of the price, or 500 if that is less. The Overseer costs 2800 and has a gate of its own, so it is something to save for. A third gun takes the place of the one in your hand.
+
+## The workbench
+<!-- also: bench upgrade gun parts limelight laser attachment craft crafting lamp wait collect take away vice -->
+
+The workbench in the boiling house fits parts to the gun you hold, up to three, for 900 rupees, then 1300, then 1700. The first is a Limelight, which only the mill has: it halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it. The other two are a faster reload and less kick.
+
+It keeps the gun while it works, and you have to come back to collect it. By hand that takes 10 seconds. Once the engine runs it takes 2. The big lamp on top of the bench tells you which: dark means no power, lit means the engine is running. Until you have the gun back you fight with your other gun, your blade and your tins, so do not leave your only gun there in the middle of a shift. A sign shows how long it still needs, and the gun comes back fully loaded. It waits for you as long as you like. If you have filled both hands meanwhile, it takes the place of the gun you are holding.
+
+## The Rum Still
+<!-- also: pack a punch pack-a-punch upgrade second tier rum flavour flavor distil distill copper machine overproof spiced coconut white dark burning fire drunk damage strongest gun -->
+
+The copper still in the corner of the boiling house is cold until the engine runs. Then it takes the gun you hold and 2500 rupees, rattles for 4 seconds, and gives back something meaner for you to collect. Every gun that has been through it does 50% more damage, and each has a flavour of its own:
+
+- **Coconut Ti-Kreol**: knocks them back.
+- **White Triplicate**: fires a third faster.
+- **Overproof Dissent**: gets them drunk.
+- **Spiced Overseer**: sets them alight.
+- **Dark Spiced Long Sunday**: sets them alight, up to three with one shot.
+
+Whoever is alight goes on burning for 3 seconds after the last hit. Whoever is drunk is no trouble to you: for 4 seconds they forget about you, reel about and hit whichever colleague is nearest. You are paid for those too. Bosses and bailiffs can hold their drink.
+
+A gun goes through once. Parts from the workbench stay on it, and more can be fitted afterwards. A gun from the still keeps a coppery shine, and its shots have a colour of their own.
 
 ## Eggs
 <!-- also: egg powerup powerups drop insta nuke certificate glass jaws -->
