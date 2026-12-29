@@ -79,6 +79,8 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     k.flash = if c.locked && c.posing && seat == c.seat && s.phase == .Base { BLANK } else { sim.sat(me.hurt * 2.5) * 0.7 }
     let speed = (me.vx * me.vx + me.vz * me.vz).sqrt()
     let rolling = me.dodge > 0.0 && !flat
+    // On its way over something: how far along, by where this picture has it, and how high. It goes on facing its aim, whichever way it hops.
+    let over = me.leap is .Some(_) && !flat
 
     // ── which way it is drawn facing ──
     while c.sways.len() <= seat { c.sways.push(STILL) }
@@ -101,6 +103,10 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
         w.hold = 0.16
     }
     // The aim then swings back from the way of the dodge to the pointer. Neither body nor gun shows that detour.
+    let (air, crossing) = if over { hop_at(me, x, z) } else { (0.0f32, 1.0f32) }
+    // The last of the way down goes on for a picture or two after the rules have it standing.
+    w.air = if flat { 0.0 } else if over { air } else { sim.maxf(w.air - dt * 6.0, 0.0) }
+    let tucked = if over { sim.sat(air * 1.6) } else { 0.0 }
     w.hold = if rolling || sim.wrap_pi(me.yaw - w.face.0).abs() < 0.4 { 0.0 } else { sim.maxf(w.hold - dt, 0.0) }
     if w.hold > 0.0 { goal = w.face.0 }
     w.turn(goal, 1.0 + me.ads * 0.5 + (if me.peck > 0.0 || rolling { 0.8 } else { 0.0 }), dt)
@@ -110,8 +116,8 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
 
     // ── against a wall ──
     // The rules let it slide along one but still say how fast it means to go. The legs go by what is left of that.
-    let b = c.brace(s, seat, me, mut w.brace, w.idle, flat, rolling, dt)
-    if !rolling { me.vx = b.vx; me.vz = b.vz; speed = (me.vx * me.vx + me.vz * me.vz).sqrt() }
+    let b = c.brace(s, seat, me, mut w.brace, w.idle, flat || over, rolling, dt)
+    if !rolling && !over { me.vx = b.vx; me.vz = b.vz; speed = (me.vx * me.vx + me.vz * me.vz).sqrt() }
     let (press, rest) = (w.brace.press, w.brace.rest)
     // Where the wall is from where the body faces: ahead or behind, and to which side.
     let (wall_f, wall_s) = (0.0 - w.brace.nx * w.face.0.sin() - w.brace.nz * w.face.0.cos(), w.brace.nz * w.face.0.sin() - w.brace.nx * w.face.0.cos())
@@ -120,7 +126,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
 
     // ── a twirl, for no reason ──
     // Anything that matters ends it: the gun is back on its line at once, and the body hurries round to join it.
-    let calm = speed < 0.9 && press < 0.1 && !rolling && !flat && me.ads < 0.1 && c.recoil <= 0.0 && me.reload <= 0.0 && me.heal <= 0.0 && me.peck <= 0.0 && s.toss <= 0.0 && s.swing == 0
+    let calm = !over && speed < 0.9 && press < 0.1 && !rolling && !flat && me.ads < 0.1 && c.recoil <= 0.0 && me.reload <= 0.0 && me.heal <= 0.0 && me.peck <= 0.0 && s.toss <= 0.0 && s.swing == 0
     let whirling = w.whirl > 0.0
     w.whirl = if flat || rolling { 0.0 } else { sim.maxf(w.whirl - dt * (if calm { 1.0 } else { 4.0 }), 0.0) }
     let (round, hop, flap) = if w.whirl > 0.0 { whirl_at(w.turn, 1.0 - w.whirl / WHIRL) } else { (0.0f32, 0.0f32, 0.0f32) }
@@ -128,13 +134,13 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     // On a shared trip: something shown to the others.
     let show = if calm && w.whirl <= 0.0 && s.seats.len() > 0 { shown_by(s, seat) } else { AT_EASE }
     if show.dance { let (up, turn, _over) = c.jig(seat.to_f32() * 3.0); hop = up; round = turn; flap = turn }
-    hop += show.hop
+    hop += show.hop + w.air
     if whirling && w.whirl <= 0.0 && calm { c.squash = 1.0; w.nod.1 += 3.0; w.crest.1 -= 3.0 }
 
     // ── how it is walking ──
-    let wet = s.world.surface(x, z) == 5 && !rolling
+    let wet = s.world.surface(x, z) == 5 && !rolling && !over
     // The walk fades out as a roll begins and back in after it, or the bird would drop a hand's width in one picture.
-    w.go = sim.mix(w.go, if rolling { 0.0 } else { sim.sat(speed / 3.6) }, sim.ease(if rolling { 24.0 } else { 16.0 }, dt))
+    w.go = sim.mix(w.go, if rolling || over { 0.0 } else { sim.sat(speed / 3.6) }, sim.ease(if rolling || over { 24.0 } else { 16.0 }, dt))
     w.run = sim.mix(w.run, if me.sprint { sim.sat(speed / 4.0) } else { 0.0 }, sim.ease(8.0, dt))
     w.creep = sim.mix(w.creep, if me.sneak { 1.0 } else { 0.0 }, sim.ease(9.0, dt))
     w.load = sim.mix(w.load, sim.smooth(0.35, 1.05, s.burden()), sim.ease(4.0, dt))
@@ -145,7 +151,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     let shuffle = if flat || rolling { 0.0 } else { sim.sat((spin.abs() - 1.5) / 4.0) * (1.0 - gait) }
     // Long strides at a run, short ones on tiptoe. Never so many a second that they blur.
     c.stride += speed * dt * (3.35 - run * 0.8 + creep * 1.5 + load * 0.5) + shuffle * dt * 13.0 + press * dt * (7.0 + b.into * 1.5)
-    if !flat && !rolling && speed > 0.3 && shuffle < 0.1 { c.stride += in_step(c.stride, me.walked - quick * c.late, me.step_long(), speed * dt * 3.35, dt) }
+    if !flat && !rolling && !over && speed > 0.3 && shuffle < 0.1 { c.stride += in_step(c.stride, me.walked - quick * c.late, me.step_long(), speed * dt * 3.35, dt) }
     let ph = c.stride
     let foot = sim.maxf(sim.maxf(gait, shuffle * 0.5), press * 0.6)
     let (ys, yc) = (w.face.0.sin(), w.face.0.cos())
@@ -160,7 +166,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     let vary = 0.80 + 0.40 * sim.hash2(step, seat.to_i32(), 41)
     let skip: f32 = if sim.hash2(step, seat.to_i32(), 43) < 0.08 { stroll } else { 0.0 }
     let armed = sim.is_gun(s.held().id) && !flat && !(c.posing && c.bare && seat == c.seat && s.phase == .Base)
-    let busy = me.ads > 0.1 || me.reload > 0.0 || me.heal > 0.0 || me.peck > 0.0 || me.dodge > 0.0 || c.recoil > 0.0 || s.toss > 0.0 || flat
+    let busy = me.ads > 0.1 || me.reload > 0.0 || me.heal > 0.0 || me.peck > 0.0 || me.dodge > 0.0 || over || c.recoil > 0.0 || s.toss > 0.0 || flat
 
     // ── what trails behind ──
     // How hard it is speeding up or slowing, from a velocity that follows a moment late.
@@ -244,6 +250,11 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
         // Tucked in by degrees, for the same reason.
         crouch = sim.mix(crouch, 0.12, sim.smooth(0.15, 0.40, t) * (1.0 - sim.smooth(0.75, 1.0, t)))
     }
+    if over {
+        // Up breast first and down tail first, leaning the way it goes.
+        let nose = (crossing * sim.PI).cos() * -0.34 * tucked
+        root = root.go(0.0, 0.5, 0.0).pitch(nose * fwd).roll(nose * side * -0.8).go(0.0, -0.5, 0.0)
+    }
     let tuck = if rolling && w.roll != 2 { sim.smooth(0.36, 0.28, me.dodge) * sim.smooth(0.0, 0.1, me.dodge) } else { 0.0 }
     let swinging = s.swing != 0 && me.peck > 0.0 && !flat
     let twist = if swinging { swing_pose(s, me.peck).0 * 0.34 } else { 0.0 }
@@ -305,11 +316,11 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
         let air = sim.maxf(at.cos(), 0.0) * foot
         let lift = air * (0.13 + creep * 0.05 + wade * 0.13 + run * 0.05 - load * 0.06 + skip * 0.08)
         let reach = 0.72 + run * 0.22 - creep * 0.14 - load * 0.14 - back * 0.14
-        let idle: f32 = if flat { 0.5 } else if rolling { if w.roll == 2 { 0.7 } else { 1.1 } } else { 0.0 }
+        let idle: f32 = if flat { 0.5 } else if over { tucked * (0.95 + q * 0.18) } else if rolling { if w.roll == 2 { 0.7 } else { 1.1 } } else { 0.0 }
         let kick = if flat { (c.time * 14.0 + q).sin() * 0.3 * (if s.down > 0.0 { 0.35 } else { 1.0 - sim.sat(me.swap) }) } else { 0.0 }
         // With its back to a wall, one foot goes up against it.
         let up = if i == 0 { rest * sim.sat(0.0 - wall_f * 1.4) } else { 0.0 }
-        let hip = root.go(q * (0.15 + load * 0.025), 0.40 + lift + up * 0.10 - crouch * 0.6 + bob * 0.4, -0.02)
+        let hip = root.go(q * (0.15 + load * 0.025), 0.40 + lift + up * 0.10 + tucked * 0.12 - crouch * 0.6 + bob * 0.4, -0.02)
         let leg = hip.pitch(0.0 - swing * reach * (gait * fwd + press * 0.8 * wall_f) - idle + kick + up * 0.85 + air * (run * 0.55 * gait - wade * 0.45)).roll(swing * 0.4 * (gait * side + press * wall_s))
         c.draw(if own { M_DODO_LEG } else { outfit_part(dress, 2) }, leg, own_k, true)
         // Wings: the right holds the grip, the left steadies the barrel.
@@ -325,6 +336,8 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
         let beat = if rolling && beats(w.roll, q) { beat_at(1.0 - me.dodge / sim.DODGE).0 } else { 0.0 }
         out = sim.mix(out, 2.25, beat)
         raise = sim.mix(raise, 0.10, beat)
+        // Going over, the free wing beats twice and the one with the gun is only held out.
+        if tucked > 0.0 { let k = tucked * (if armed && q < 0.0 { 0.25 } else { 1.0 }); out = sim.mix(out, 1.55 + (crossing * sim.TAU * 2.0).cos() * 0.75, k); raise = sim.mix(raise, 0.10, k) }
         // The free wing waves; both go up for a cheer.
         let up = if q > 0.0 { show.wave.0 } else { show.wave.1 }
         if up > 0.0 { out = sim.mix(out, 2.3 + (c.time * 11.0).sin() * 0.45, up); raise = sim.mix(raise, 0.10, up) }

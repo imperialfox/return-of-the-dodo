@@ -375,6 +375,49 @@ pub fn World.ray(w: World, ox: f32, oz: f32, dx: f32, dz: f32, len: f32, min_h: 
     best
 }
 
+/// The front of something low enough to go over: how far off, which way it faces and how tall it is.
+@derive(Copy)
+pub struct Front { pub far: f32, pub nx: f32, pub nz: f32, pub h: f32 }
+
+/// The first low thing straight ahead within `reach`.
+pub fn World.low_front(w: World, x: f32, z: f32, dx: f32, dz: f32, reach: f32) -> Option<Front> {
+    let best = reach
+    let on: Option<Solid> = .None
+    for cz in cell_of(z - reach)..=cell_of(z + reach) {
+        for cx in cell_of(x - reach)..=cell_of(x + reach) {
+            let c = cz * CELLS + cx
+            for k in w.head[c].to_u64()..w.head[c + 1].to_u64() {
+                let s = w.solids[w.refs[k].to_u64()]
+                if s.h < KNEE || s.h >= LOW { continue }
+                let t = hit_solid(s, x, z, dx, dz, best)
+                if t < best { best = t; on = .Some(s) }
+            }
+        }
+    }
+    let .Some(s) = on else { return .None }
+    let (ox, oz) = (x + dx * best - s.x, z + dz * best - s.z)
+    if s.hx == 0.0 { let d = maxf((ox * ox + oz * oz).sqrt(), 0.0001); return .Some(Front { far: best, nx: ox / d, nz: oz / d, h: s.h }) }
+    // The side the ray came in by is the one the point lies on.
+    let side = ox.abs() - s.hx > oz.abs() - s.hz
+    .Some(Front { far: best, nx: if !side { 0.0 } else if ox < 0.0 { -1.0 } else { 1.0 }, nz: if side { 0.0 } else if oz < 0.0 { -1.0 } else { 1.0 }, h: s.h })
+}
+
+/// Is somebody `r` round at (x, z) in the way of something too tall to go over?
+pub fn World.tall_at(w: World, x: f32, z: f32, r: f32) -> bool {
+    for cz in cell_of(z - r)..=cell_of(z + r) {
+        for cx in cell_of(x - r)..=cell_of(x + r) {
+            let c = cz * CELLS + cx
+            for k in w.head[c].to_u64()..w.head[c + 1].to_u64() {
+                let s = w.solids[w.refs[k].to_u64()]
+                if s.h < LOW { continue }
+                let d = if s.hx == 0.0 { dist(x, z, s.x, s.z) - s.r } else { dist(x, z, clampf(x, s.x - s.hx, s.x + s.hx), clampf(z, s.z - s.hz, s.z + s.hz)) }
+                if d < r { return true }
+            }
+        }
+    }
+    false
+}
+
 /// What a thing is made of, for whoever draws a hit on it.
 @derive(Copy, Eq)
 pub enum Stuff { Wood, Stone, Plaster, Iron, Sand }
