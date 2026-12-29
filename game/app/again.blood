@@ -7,13 +7,13 @@ pub struct Visit { pub last: Vec<u32>, pub now: Vec<u32> }
 /// More than this in one visit is not remembered.
 pub const BASKET: u64 = 30
 
-pub fn App.visit(mut a: App) { a.shop = Visit { last: a.set.again.clone(), now: [] } }
+/// In a lesson taken again the list belongs to the real game, which is not at this trader's.
+pub fn App.visit(mut a: App) { a.shop = Visit { last: if a.ropes.again { [] } else { a.set.again.clone() }, now: [] } }
 
 pub fn App.buy(mut a: App, i: u64) -> bool {
     if !a.sim.buy(i) { return false }
     if a.shop.now.len() < BASKET { a.shop.now.push(sim.WARES[i].id) }
-    a.set.again = a.shop.now.clone()
-    a.asks |= 2
+    if !a.ropes.again { a.set.again = a.shop.now.clone(); a.asks |= 2 }
     true
 }
 
