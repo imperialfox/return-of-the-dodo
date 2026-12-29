@@ -367,18 +367,25 @@ pub fn App.lab_panel(mut a: App) {
         a.turn_to((a.lab.page + (if a.ui.page > 0 { 1 } else { n - 1 })) % n)
         a.ui.page = 0
     }
-    let b = a.sheet("Test room", 1000.0, LAB_TALL, false)
+    // On a phone the whole heading is buttons, and a message may not cover one, so it takes the title's place.
+    let told = small && a.toasts.len() > 0
+    let b = a.sheet(if told { "" } else { "Test room" }, 1000.0, LAB_TALL, false)
     if a.screen != .Lab { return }
     // Tabs, and what can be done from any of them, in the heading: below it every bit of room is taken.
     let h: f32 = if small { 34.0 } else { 42.0 }
     let y = b.y - h - (if small { 4.0 } else { 8.0 })
-    let x = b.x + (if small { 112.0 } else { 160.0 })
+    let lead: f32 = if small { 130.0 } else { 160.0 }
+    if told { a.lab_told(b.x, y + h * 0.5, lead - 8.0) }
+    let x = b.x + lead
+    let caps = a.ui.dev == .Pad && !small
+    if caps { x += a.key_cap(x, y + h * 0.5, "LB") + 6.0 }
     for i in 0..TABS.len() {
         let on = a.lab.page == i.to_u32()
         let w = a.ui.width(HEAD, sim.minf(h * 0.46, 19.0), TABS[i].0) + (if small { 22.0 } else { 26.0 })
         if a.ui.button(TABS[i].1, rect(x, y, w, h), TABS[i].0, if on { GOLD } else { INK2 }, true) && !on { a.turn_to(i.to_u32()); return }
         x += w + 5.0
     }
+    if caps { let _ = a.key_cap(x + 1.0, y + h * 0.5, "RB") }
     let right = b.x + b.w - (if small { 40.0 } else { 46.0 })
     let some = a.lab.past.len() > 0
     let w: f32 = if small { 64.0 } else { 78.0 }
@@ -388,6 +395,16 @@ pub fn App.lab_panel(mut a: App) {
     if a.lab.page == L_PLACES { a.lab_travel(b) } else if a.lab.page == L_FOES { a.lab_foes(b) } else if a.lab.page == L_RANGE { a.lab_range(b) } else if a.lab.page == L_ROOMS { a.lab_rooms(b) } else { a.lab_goods(b) }
     // The clock is stopped, so nothing else will pass these sounds on.
     a.hear()
+}
+
+/// The newest message, on two lines at most, where the title was.
+priv fn App.lab_told(mut a: App, x: f32, cy: f32, w: f32) {
+    let last = a.toasts.len() - 1
+    let t = a.toasts[last].t
+    let k = sim.smooth(0.0, 0.18, t) * (1.0 - sim.smooth(4.2, 5.0, t))
+    let s = a.toasts[last].text.clone()
+    let tall = a.ui.para_tall(BODY, 14.0, w, s)
+    let _ = a.ui.para(BODY, 14.0, x, cy - tall * 0.5, w, s, GOLD, k)
 }
 
 priv fn App.turn_to(mut a: App, page: u32) {

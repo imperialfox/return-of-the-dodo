@@ -11,7 +11,7 @@ priv fn shape(q: Throb) -> (u32, f32) {
 }
 
 test "a heavy gun is felt longer and harder, and a corn cob softens it" {
-    let (light, heavy, soft) = (shape(kick_of(1.0)), shape(kick_of(4.0)), shape(kick_of(4.5)))
+    let (light, heavy, soft) = (shape(kick_of(2.0)), shape(kick_of(5.0)), shape(kick_of(5.5)))
     assert heavy.0 > light.0 * 3 && heavy.1 > light.1 * 5.0
     assert soft.1 < heavy.1 * 0.75
 }
@@ -19,7 +19,7 @@ test "a heavy gun is felt longer and harder, and a corn cob softens it" {
 test "rounds of an automatic are felt one by one" {
     for g in [1u64, 3] {
         let r = new_rumble()
-        r.feel(kick_of(g.to_f32()))
+        r.feel(kick_of(g.to_f32() + 1.0))
         let t: f32 = 0.0
         while t < sim.GUNS[g].gap - 0.006 { r.tick(0.005, 2); t += 0.005 }
         assert r.mix().light < 0.15
@@ -66,13 +66,13 @@ test "each choice is stronger than the one before, off is still, and any older s
     let last: f32 = 0.0
     for l in 1..4u32 {
         let r = new_rumble()
-        r.feel(kick_of(0.0))
+        r.feel(kick_of(1.0))
         r.tick(0.016, l)
         assert r.hold > 0 && r.sent.heavy > last
         last = r.sent.heavy
     }
     let r = new_rumble()
-    r.feel(kick_of(4.0))
+    r.feel(kick_of(5.0))
     r.tick(0.016, 0)
     assert r.hold == 0
     for (v, n) in [(0.0f32, 0u32), (0.05, 1), (0.4, 1), (0.8, 2), (0.7, 2), (1.0, 3)] { assert notch(v) == n }
@@ -81,7 +81,7 @@ test "each choice is stronger than the one before, off is still, and any older s
 
 test "the host is told at once of a push, seldom of the rest, and once to stop" {
     let r = new_rumble()
-    r.feel(kick_of(4.0))
+    r.feel(kick_of(5.0))
     r.tick(0.004, 3)
     assert r.hold > 0 && r.levels & 255 == 255
     let (told, stops) = (0u32, 0u32)
@@ -105,4 +105,20 @@ priv fn beats(life: f32, set: f32, dev: Device) -> u32 {
 test "a heart beats when life is short, but not on Low, nor for a mouse" {
     assert beats(0.15, 0.8, .Pad) > 3
     assert beats(0.6, 0.8, .Pad) == 0 && beats(0.15, 0.4, .Pad) == 0 && beats(0.15, 0.8, .Mouse) == 0
+}
+
+test "each gun kicks like itself, by the number the rules give its shots" {
+    // How hard the heavy motor strikes for each, and for how long: the rifle the longest, the quick gun the least.
+    for (id, heavy, hold) in [(sim.G_PISTOL, 0.45f32, 0.050f32), (sim.G_SMG, 0.30, 0.032), (sim.G_SHOT, 1.0, 0.100), (sim.G_CARB, 0.65, 0.048), (sim.G_BOLT, 1.0, 0.120), (sim.G_REVOLVER, 0.90, 0.080)] {
+        let a = App.new(7)
+        a.ui.dev = .Pad
+        a.sim = sim.Sim.test_room(3)
+        a.sim.pro.worn[0] = sim.loaded(id, 1.0)
+        a.sim.me.slot = 0
+        let want = sim.idle_intent()
+        want.fire = true
+        for _k in 0..120u32 { if a.rumble.on.len() == 0 { a.sim.tick(want); for e in a.sim.events.clone() { if e.kind == .Shot { a.felt(e, 0.0, false, true) } } } }
+        assert a.rumble.on.len() == 1
+        assert a.rumble.on[0].peak.heavy == heavy && a.rumble.on[0].hold == hold
+    }
 }
