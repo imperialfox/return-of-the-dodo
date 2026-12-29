@@ -108,6 +108,16 @@ test "copies stay in step through cheats, a stop, a fresh start and somebody sen
     for q in d { let own: u64 = 0; for l in q.p.lines { if l.about.who == 2 && l.text == "over here" { own += 1 } }; assert own == 8 }
 }
 
+test "copies keep the same score through a fight and a chase" {
+    for kind in [PLAY_FFA, PLAY_CATCH, PLAY_HILL] {
+        let d = desks(3)
+        for i in 0..3u64 { let w = call(CALL_PLAY, ALL, kind.to_u64()); d[i].p.truth.sit(0); assert d[i].p.truth.obey(w); d[i].p.truth.sit(i); d[i].guess = d[i].p.truth.clone(); for k in 0..3u64 { d[i].p.truth.sit(k); d[i].p.truth.me.hp = 30.0 }; d[i].p.truth.sit(i) }
+        play(mut d, 900, 11)
+        for i in 1..3u64 { assert d[i].p.truth.print() == d[0].p.truth.print() && d[i].p.truth.ticks > 880 }
+        assert d[0].p.truth.house.game.stage != GET_READY
+    }
+}
+
 /// Hand over what is due, in order for each sender, as a connection does.
 priv fn deliver(mut d: Desk, now: u64) {
     let held = Vec.filled<bool>(CREW, false)

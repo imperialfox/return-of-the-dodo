@@ -483,7 +483,7 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
     // Somebody else is standing where the dodo would be.
     if s.foil >= 0 { if !raw { s.stand_in_for(dmg, dx, dz) }; return }
     // Nobody kicks a dodo that is down.
-    if s.phase != .Raid || s.down > 0.0 { return }
+    if s.phase != .Raid || s.down > 0.0 || s.spared() { return }
     let d = dmg
     if !raw {
         if s.me.dodge > DODGE - DODGE_SAFE {
@@ -515,6 +515,7 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
     if s.safe() { return }
     s.me.hp -= d
     if s.me.hp <= 0.0 { s.me.hid = .None; s.me.guise = .None; s.me.peep = .None }
+    if s.me.hp <= 0.0 && s.falls_out() { return }
     if s.me.hp <= 0.0 && s.god { s.stand_up(cause); return }
     if s.me.hp <= 0.0 && s.second_cup() { return }
     if s.me.hp <= 0.0 { if s.helped() { s.go_down(cause) } else { s.die(cause) } }

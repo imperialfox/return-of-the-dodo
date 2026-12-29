@@ -111,7 +111,7 @@ fn App.think(mut a: App) {
         let c = command(i.to_u64())
         for q in a.offers(c, rest) {
             // Those that need something after a name wait for it.
-            let more = c.group == FRIENDS && c.args.contains("> <")
+            let more = (c.group == FRIENDS || c.group == GAMES) && c.args.contains("> <")
             a.cli.ideas.push(Idea { fill: "${c.name} ${plain(q.0)}", name: q.0.clone(), say: if c.words == "@command" { command(which_command(q.0).to_u64()).say.clone() } else { "" }, item: q.1, runs: !more, more, free: a.would_do(c) })
         }
         return

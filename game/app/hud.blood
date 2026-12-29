@@ -271,7 +271,7 @@ priv fn App.hud(mut a: App) {
         if a.sim.host() >= 0 { a.guest_card() }
         if a.loose_pot() { a.pot_card() }
         a.bar_up()
-        if a.testing() { if a.lab.laying { a.lay_up() } else { a.lab_sign(); a.gauge_up() } } else if a.sim.is_horde() { a.shift_sign() } else if !a.watching() { a.timer() }
+        if a.testing() { if a.lab.laying { a.lay_up() } else { a.lab_sign(); a.gauge_up() } } else if a.sim.is_horde() { a.shift_sign() } else if a.gaming() { a.pitch_up(); a.score_up() } else if !a.watching() { a.timer() }
         if a.sim.toss <= 0.0 && !a.lab.laying { a.reticle(my); a.streak_up(my) }
     } else {
         // At home the purse matters more than the pulse.
@@ -350,7 +350,7 @@ pub fn App.live_hud(mut a: App) {
         a.marks(true)
         a.throws(a.sim.world.y(a.sim.me.x, a.sim.me.z))
         a.vitals()
-        if a.testing() { a.lab_sign() } else if a.sim.is_horde() { a.shift_sign() } else { a.timer() }
+        if a.testing() { a.lab_sign() } else if a.sim.is_horde() { a.shift_sign() } else if a.gaming() { a.score_up() } else { a.timer() }
         a.friends()
         a.crew_state()
         a.exit_state()
@@ -443,7 +443,7 @@ priv fn App.marks(mut a: App, raid: bool) {
     a.way_out(cx, cy)
     let near = a.near_exit()
     // On the gentle setting the ways out stay in view.
-    if a.sim.pro.level == 0 || a.sim.boat < 900.0 {
+    if !a.sim.house.game.on() && (a.sim.pro.level == 0 || a.sim.boat < 900.0) {
         for i in 0..a.sim.world.exits.len() {
             let e = a.sim.world.exits[i]
             if a.sim.pro.level != 0 && e.kind != 0 || i.to_i32() == near { continue }
