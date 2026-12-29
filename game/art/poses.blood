@@ -301,10 +301,10 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
             moving = g.opened(gun_no, q.open)
             // A magazine goes where the wing goes.
             if !singly(gun_no) { moving = M { x: moving.x + paw.x - near.x, y: moving.y + paw.y - near.y, z: moving.z + paw.z - near.z, ..moving }.size(1.0 + q.away * 0.3) }
-            c.draw(M_STILL + gun_no - 1, g, k, true)
-            if q.shown { c.draw(M_MOVES + gun_no - 1, moving, k, true) }
+            c.draw(c.gun_look(gun_no, 1), g, k, true)
+            if q.shown { c.draw(c.gun_look(gun_no, 2), moving, k, true) }
             if q.holds == 2 { c.draw(M_CASE, M { x: paw.x, y: paw.y, z: paw.z, ..g }.size(if gun_no == 3 { 0.20 } else { 0.16 }), tinted(k, if gun_no == 3 { CASE_PAPER } else { CASE_BRASS }), true) }
-        } else { c.draw(gun_model(gun_no), g, k, true) }
+        } else { c.draw(c.gun_look(gun_no, 0), g, k, true) }
         if gun.fit != 0 {
             // Where the muzzle, sight and magazine are on each gun, in its own metres.
             let i = (gun_no - 1).to_u64()
@@ -424,7 +424,7 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     if kind == sim.TRACKER { c.tracker(k, root, mood, gait, ph * 1.5, fall, t, s.mobs[i].t, hurt, wear, bare); return }
     let load: f32 = if s.mobs[i].reload > 0.0 { 0.7 + (t * 10.0).sin() * 0.1 } else { 0.0 }
     let gun = sim.gun_no(s.mobs[i].arms())
-    c.folk(kind, k, root, mood, gait, ph, fall, t, s.mobs[i].aim, hurt, load, gun_model(if gun > 0 { gun } else { 1 }), i % 2 == 0, s.mobs[i].t, wear, bare)
+    c.folk(kind, k, root, mood, gait, ph, fall, t, s.mobs[i].aim, hurt, load, M_PLAIN_GUN + (if gun > 0 { gun } else { 1 }) - 1, i % 2 == 0, s.mobs[i].t, wear, bare)
 }
 
 /// Containers, bodies' satchels and dropped goods.
