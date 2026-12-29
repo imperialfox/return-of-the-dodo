@@ -52,9 +52,9 @@ Everyone within 60 metres hears it start, and it goes on banging while it warms 
 A plaster house in the east with a good strongbox, and a bailiff with a clerk on about half of all trips. A fine second stop.
 
 ## The cane fields
-<!-- also: cane sugar field grass hide boar monkeys moves bends parts rustle -->
+<!-- also: cane sugar field grass hide boar monkeys moves bends parts rustle flowers wildflowers meadow cut stubble -->
 
-Tall cane hides you, and it hides macaques and bailiffs too. It leans aside as you push through and swings back behind you, which is only for show: nobody sees you any sooner for it. If a clump shakes by itself, see [Small animals](#small-animals). There are three fields: west and east of the south road, and one south of the mill.
+Tall cane hides you, and it hides macaques and bailiffs too. It leans aside as you push through and swings back behind you, which is only for show: nobody sees you any sooner for it. If a clump shakes by itself, see [Small animals](#small-animals). Meadow grass and wildflowers hide nobody, and nor does cane that has been [cut](#what-changes-between-trips). There are three fields: west and east of the south road, and one south of the mill.
 
 ## Small animals
 <!-- also: animals wildlife crab crabs gull gulls seagull seagulls birds butterfly butterflies dragonfly firefly fireflies bat bats gecko lizard fish bush bushes rustle rustles rustling shakes moved creature creatures -->
