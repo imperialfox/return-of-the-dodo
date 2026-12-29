@@ -630,25 +630,27 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         a.ui.fill(rect(x - 19.0 - wide, y - size * 0.7, wide + 12.0, size * 1.4), INK, 0.7, 5.0)
         a.ui.label(HEAD, size, x - 14.0, y, sim.DOOR_NAMES[w.doors[i].name().to_u64()], GOLD, 1.0, .Right)
     }
+    // What an engine opens is no use without knowing where the engine is. Also before the names.
+    for q in w.engines {
+        let (x, y) = sheet.at(q.x, q.z)
+        a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
+        a.ui.sym(15.0, x, y, S_RELOAD, if a.sim.phase == .Raid && a.sim.steam < 900.0 { LEAF } else { GOLD }, 1.0)
+        a.ui.label(HEAD, if small { 10.5 } else { 13.0 }, x, y + 19.0, "Engine", GOLD, 1.0, .Mid)
+    }
     for z in w.zones {
         let (x, y) = sheet.at((z.area.x0 + z.area.x1) * 0.5, (z.area.z0 + z.area.z1) * 0.5)
         // Keep clear of the exit badges.
         for e in w.exits { let (ex, ey) = sheet.at(e.x, e.z); if (ex - x).abs() < 60.0 && (ey - y).abs() < 16.0 { y = ey + 21.0 } }
         let size: f32 = if small { 10.5 } else { 15.0 }
         let room = a.ui.width(HEAD, size, z.name) * 0.5 + 6.0
+        // And beside an engine's, on whichever side it already was.
+        for q in w.engines { let (ex, ey) = sheet.at(q.x, q.z); let far = room + 9.0; if (ex - x).abs() < far && y > ey - 18.0 && y < ey + 30.0 { x = if x < ex { ex - far } else { ex + far } } }
         a.ui.label(HEAD, size, sim.clampf(x, m.x + room, m.x + s - room), y, z.name, CREAM, 1.0, .Mid)
     }
     for e in w.exits {
         let (x, y) = sheet.at(e.x, e.z)
         a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
         a.ui.sym(16.0, x, y, S_EXIT, LEAF, 1.0)
-    }
-    // What an engine opens is no use without knowing where the engine is.
-    for q in w.engines {
-        let (x, y) = sheet.at(q.x, q.z)
-        a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
-        a.ui.sym(15.0, x, y, S_RELOAD, if a.sim.phase == .Raid && a.sim.steam < 900.0 { LEAF } else { GOLD }, 1.0)
-        a.ui.label(HEAD, if small { 10.5 } else { 13.0 }, x, y + 19.0, "Engine", GOLD, 1.0, .Mid)
     }
     // A press puts a mark there. A controller has no pointer, so it marks where the dodo is.
     if a.sim.phase == .Raid && !a.watching() {
