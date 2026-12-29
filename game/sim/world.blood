@@ -26,6 +26,7 @@ pub enum PropKind {
     CartWreck, Boat, Lamp, Sign, Table, Bed, Shelf, Crusher, Vat, Chimney, Locker, Strongbox, Drawer,
     Workbench, Chest, Bell, Jetty, Pirogue, Culvert, Rug, Stove, Traveller, Stump, Barrier, Tent, Flag,
     NestBed, Cart, Counter, Board, Hatch, Cabinet, Remains, Bridge, Logs, Mast, Wreck, Flume,
+    Bow, Half, Spar, Cannon, Boardwalk,
 }
 
 @derive(Copy)
@@ -49,7 +50,7 @@ pub struct Span {
     pub kind: u32
 }
 
-/// `style`: 0 plank shack, 1 mill stone, 2 Company warehouse, 3 plaster house, 4 cellar.
+/// `style`: 0 plank shack, 1 mill stone, 2 Company warehouse, 3 plaster house, 4 cellar, 5 the hull of a ship.
 pub struct Building {
     pub x0: f32
     pub z0: f32
@@ -87,7 +88,7 @@ pub struct Exit { pub kind: u32, pub x: f32, pub z: f32, pub r: f32 }
 pub struct Station { pub kind: u32, pub x: f32, pub z: f32 }
 
 pub struct World {
-    /// 0 is the Cane Coast, 1 the hideout, 2 the test room, 3 the Ebony Highlands, 4 the mill of horde mode.
+    /// 0 is the Cane Coast, 1 the hideout, 2 the test room, 3 the Ebony Highlands, 4 the mill of horde mode, 5 the Wrecked Ship.
     pub map: u32
     /// The test room without its furniture.
     pub bare: bool
@@ -159,10 +160,13 @@ pub fn World.on_jetty(w: World, x: f32, z: f32) -> bool {
 }
 
 /// Under the sky, where there is weather and a way home.
-pub fn World.outdoors(w: World) -> bool { w.map == 0 || w.map == HIGH }
+pub fn World.outdoors(w: World) -> bool { is_region(w.map) }
 
 /// Metres from the water's edge; negative is in it.
-pub fn World.bank(w: World, x: f32, z: f32) -> f32 { if w.map == HIGH { stream(x, z) } else { shore(x, z) } }
+pub fn World.bank(w: World, x: f32, z: f32) -> f32 { if w.map == HIGH { stream(x, z) } else if w.map == REEF { tide(x, z) } else { shore(x, z) } }
+
+/// Metres from the foot of the cliffs; negative is inside the rock. There is only water round the reef.
+pub fn World.crag(w: World, x: f32, z: f32) -> f32 { if w.map == REEF { 99.0 } else { cliff(x, z) } }
 
 /// Metres from where the ground falls away. The coast has no such place.
 pub fn World.lip(w: World, x: f32, z: f32) -> f32 { if w.map == HIGH { brink(x, z) } else { 99.0 } }
@@ -170,7 +174,7 @@ pub fn World.lip(w: World, x: f32, z: f32) -> f32 { if w.map == HIGH { brink(x, 
 pub fn World.walkable(w: World, x: f32, z: f32) -> bool {
     if !w.outdoors() { return x.abs() < 30.0 && z.abs() < 30.0 }
     if w.on_jetty(x, z) { return true }
-    w.bank(x, z) > -0.9 && cliff(x, z) > 0.6 && w.lip(x, z) > 0.8 && x > -63.0 && z < 63.0
+    w.bank(x, z) > -0.9 && w.crag(x, z) > 0.6 && w.lip(x, z) > 0.8 && x.abs() < 63.0 && z < 63.0
 }
 
 /// Height of the ground.
@@ -183,8 +187,8 @@ pub fn World.y(w: World, x: f32, z: f32) -> f32 {
 /// The ground itself, also where a jetty or a bridge stands over it.
 pub fn World.earth(w: World, x: f32, z: f32) -> f32 {
     if w.map == HIGH { return w.hill(x, z) }
-    let s = shore(x, z)
-    let c = cliff(x, z)
+    let s = w.bank(x, z)
+    let c = w.crag(x, z)
     let rise = if c < 2.0 { minf((2.0 - c) * (0.8 + fbm(x * 0.2, z * 0.2, 9)), 6.0) } else { 0.0 }
     // A shelving beach: waterline at 0.8 m, dry land by 7 m, then gentle ground.
     if s < 0.8 { return maxf((s - 0.8) * 0.15, -3.0) + rise }
@@ -239,7 +243,7 @@ pub fn World.surface(w: World, x: f32, z: f32) -> u32 {
     if w.on_jetty(x, z) { return 6 }
     let s = w.bank(x, z)
     if s < 0.6 { return 5 }
-    if s < 7.0 && w.map == 0 { return 2 }
+    if w.sandy(x, z, s) && (w.map == 0 || w.inside(x, z) < 0) { return 2 }
     if w.inside(x, z) >= 0 { return 6 }
     if w.off_road(x, z) < 0.0 { return 1 }
     if w.in_cane(x, z) { return 4 }
@@ -423,8 +427,9 @@ pub fn World.face(w: World, x: f32, z: f32, dx: f32, dz: f32) -> Face {
         for q in b.spans {
             // What fills a doorway is a door, and a door is not always there.
             if q.kind == 2 || at.x < q.x0 - 0.01 || at.x > q.x1 + 0.01 || at.z < q.z0 - 0.01 || at.z > q.z1 + 0.01 { continue }
-            f.stuff = if b.style == 0 { .Wood } else if b.style == 2 { .Iron } else if b.style == 3 { .Plaster } else { .Stone }
-            f.keeps = true
+            f.stuff = if b.style == 0 || b.style == 5 { .Wood } else if b.style == 2 { .Iron } else if b.style == 3 { .Plaster } else { .Stone }
+            // A ship's side bulges, so a mark on it would hang in the air.
+            f.keeps = b.style != 5
             return f
         }
     }
@@ -480,6 +485,7 @@ pub fn World.touch(w: World, x: f32, z: f32, r: f32, vx: f32, vz: f32) -> Touch 
 priv fn stuff_of(k: PropKind) -> Stuff {
     match k {
         .Rock | .Basalt | .Chimney | .Culvert => .Stone,
+        .Cannon | .Half => .Iron,
         .Crusher | .Vat | .Lamp | .Locker | .Strongbox | .Bell | .Stove | .Wreck | .Cabinet => .Iron,
         .Sandbag | .Tent => .Sand,
         _ => .Wood,
@@ -1126,4 +1132,4 @@ pub fn lab_of(bare: bool) -> World {
 pub const LAB: u32 = 2
 
 /// A place by its number.
-pub fn world_of(map: u32) -> World { if map == 0 { island() } else if map == LAB { lab() } else if map == HIGH { highlands() } else if map == MILL { mill() } else { nest() } }
+pub fn world_of(map: u32) -> World { if map == 0 { island() } else if map == LAB { lab() } else if map == HIGH { highlands() } else if map == REEF { reef() } else if map == MILL { mill() } else { nest() } }

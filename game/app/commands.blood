@@ -178,7 +178,7 @@ pub const HARMLESS: [Command; 66] = [
     Command { name: "colour", args: "<which>", say: "The colour of your name and your scarf", group: FRIENDS, free: true, words: "gold blue pink green red violet white orange" },
     Command { name: "leave", args: "[yes]", say: "Out of the trip, or out of the party", group: FRIENDS, free: true, words: "yes" },
     Command { name: "rematch", args: "", say: "The same again, from the start", group: FRIENDS, free: true, words: "" },
-    Command { name: "vote", args: "<place>", say: "Where to go next. More than half of you decide it", group: FRIENDS, free: true, words: "coast highlands" },
+    Command { name: "vote", args: "<place>", say: "Where to go next. More than half of you decide it", group: FRIENDS, free: true, words: "coast highlands wreck" },
     Command { name: "emote", args: "<which>", say: "Wave, bow, cheer, shake your head or sit down", group: FRIENDS, free: true, words: "wave bow cheer no sit dance" },
     Command { name: "callout", args: "[enemy, loot, help or here]", say: "Point it out to everybody", group: FRIENDS, free: true, words: "enemy loot help here" },
     Command { name: "needammo", args: "", say: "Tell your friends which rounds you are short of", group: FRIENDS, free: true, words: "" },
@@ -400,7 +400,7 @@ pub fn App.offers(mut a: App, c: Command, typed: str) -> Vec<(str, u32)> {
 
 pub struct Landing { pub name: str, pub map: u32, pub x: f32, pub z: f32 }
 
-/// The names on both maps. Building a place takes a moment, so it is done once, when somebody first asks.
+/// The names on every map. Building a place takes a moment, so it is done once, when somebody first asks.
 pub fn App.learn_places(mut a: App) {
     if a.cli.places.len() > 0 { return }
     for map in sim.REGIONS {
@@ -446,6 +446,7 @@ priv fn App.to_boss(mut a: App, kind: u32) -> Reply {
 priv fn App.go(mut a: App, where: str) -> Reply {
     if where == "back" { return a.go_back() }
     if where == "cursor" { let (x, z) = (a.sim.me.aim_x, a.sim.me.aim_z); a.leap(a.sim.world.map, x, z); return done("There you are") }
+    if where == "boss" && a.sim.world.map == sim.REEF { return no("Nobody is in charge out here") }
     if where == "boss" { return a.to_boss(if a.sim.world.map == sim.HIGH { sim.CARTOGRAPHER } else { sim.FACTOR }) }
     if where == "friend" { return no("Nobody else is here") }
     if where == "random" {
@@ -493,7 +494,7 @@ priv fn App.go(mut a: App, where: str) -> Reply {
             if likeness(a.cli.places[i].name, where) != rank { continue }
             let (map, x, z) = (a.cli.places[i].map, a.cli.places[i].x, a.cli.places[i].z)
             a.leap(map, x, z)
-            a.lab_last = (map, if map == 0 { i } else { i - a.cli.first_high() }, 0)
+            a.lab_last = (map, i - a.cli.first_of(map), 0)
             return done(a.cli.places[i].name)
         }
     }

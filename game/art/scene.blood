@@ -277,7 +277,8 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
         let y = w.y(q.x, q.z)
         let tall = q.kind == .Palm || q.kind == .Tree || q.kind == .Ebony || q.kind == .Filao || q.kind == .Traveller || q.kind == .Basalt || q.kind == .Chimney || q.kind == .Mast || q.kind == .Shelf
         // A bridge stands at the height of the water, and its deck at the height of a jetty's.
-        if q.kind == .Bridge { y = 0.0 }
+        if q.kind == .Bridge || q.kind == .Boardwalk { y = 0.0 }
+        let vast = q.kind == .Bow || q.kind == .Half || q.kind == .Spar
         let m = M.at(q.x, y, q.z).yaw(q.yaw).size(q.s)
         let k = PLAIN
         k.seed = q.v
@@ -288,7 +289,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
             k.g = 0.92 + (q.v * 7.0).fract() * 0.16
             k.b = 0.84 + (q.v * 13.0).fract() * 0.2
         }
-        bins[id.to_u64()].push(Still { mesh: id, x: q.x, z: q.z, reach: if tall { 6.0 } else if q.kind == .Jetty || q.kind == .Bridge || q.kind == .Flume { 12.0 } else { 2.5 }, m, look: k })
+        bins[id.to_u64()].push(Still { mesh: id, x: q.x, z: q.z, reach: if vast { 13.0 } else if tall { 6.0 } else if q.kind == .Jetty || q.kind == .Bridge || q.kind == .Flume { 12.0 } else { 2.5 }, m, look: k })
         if q.kind == .Lamp { let p = m.go(0.48, 2.5, 0.0); c.lamps.push(Lamp { x: p.x, y: p.y, z: p.z, r: 1.0, g: 0.62, b: 0.26, reach: 8.0, life: 0.0 }) }
         // A table under a roof has a lamp on it.
         if w.outdoors() && (q.kind == .Table || q.kind == .Counter) && w.inside(q.x, q.z) >= 0 {
@@ -340,7 +341,7 @@ priv fn Scene.meadow(mut c: Scene, w: sim.World, mut bins: Vec<Vec<Still>>) {
             let k = PLAIN
             k.seed = r.f()
             if s > 6.6 {
-                if roll < 0.03 && sim.cliff(px, pz) < -1.5 && w.inside(px, pz) < 0 {
+                if roll < 0.03 && w.crag(px, pz) < -1.5 && w.inside(px, pz) < 0 {
                     let kind = stand_in(if roll < 0.015 { .Tree } else if roll < 0.022 { .Ebony } else { .Bush }, k.seed)
                     k.r = 0.9
                     k.cut = if roll < 0.022 { 1.0 } else { 0.0 }

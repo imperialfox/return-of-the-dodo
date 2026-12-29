@@ -1,7 +1,7 @@
 # Places
 <!-- also: map location locations where area zone region island -->
 
-The hatch leads to two places. This page is the Cane Coast; the other is [the Ebony Highlands](highlands.md). The sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
+The hatch leads to three places. This page is the Cane Coast; the others are [the Ebony Highlands](highlands.md) and, once you have earned it, [the Wrecked Ship](wreck.md). The sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
 
 ## Reading the map
 <!-- also: where am i lost find my way arrow marker marked navigate direction which way north south compass turned tilted angle rotated style styles scanner radar painted painting company survey change map look rings scan percent percentage complete -->

@@ -145,6 +145,8 @@ priv fn App.count_votes(mut a: App) {
         let sum: u64 = 0
         for i in 0..n { let v = if i.to_u32() == a.lobby.me { a.chat.vote.clone() } else { badge_of(a.lobby.seats[i].tag).vote }; if v.len() > 0 && a.region_called(v) == map.to_i32() { sum += 1 } }
         if sum * 2 <= n { continue }
+        // Whoever is in charge has to know the way.
+        if a.lobby.me == 0 && !a.sim.pro.may_go(map) { a.put_line(sim.TO_EARN, GOLD); return }
         if a.lobby.me == 0 { a.sim.pro.place = map; a.sim.dirty = true }
         a.put_line("It is ${sim.place_of(map).name}, then", GOLD)
         return

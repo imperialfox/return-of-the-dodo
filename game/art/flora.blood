@@ -356,7 +356,7 @@ priv fn put(mut out: Vec<Still>, w: sim.World, mesh: u32, x: f32, z: f32, size: 
 /// Room for a plant: dry land outside the houses, off the roads, clear of anything solid.
 priv fn room(w: sim.World, x: f32, z: f32, off: f32) -> bool {
     let s = if w.map == sim.HIGH { w.bank(x, z) + 5.6 } else { w.bank(x, z) }
-    s > 6.4 && w.lip(x, z) > 0.4 && w.inside(x, z) < 0 && !w.on_jetty(x, z) && w.off_road(x, z) > off && !w.in_cane(x, z) && !w.blocked(x, z, 0.05)
+    s > 6.4 && (w.map != sim.REEF || z > 40.0) && w.lip(x, z) > 0.4 && w.inside(x, z) < 0 && !w.on_jetty(x, z) && w.off_road(x, z) > off && !w.in_cane(x, z) && !w.blocked(x, z, 0.05)
 }
 
 /// Everything small that grows or lies about, for one map. Always the same for the same map.
@@ -377,7 +377,7 @@ pub fn undergrowth(w: sim.World) -> Vec<Still> {
             let lush = sim.fbm(px * 0.11, pz * 0.11, 63)
             let s = if high { w.bank(px, pz) + 5.6 } else { w.bank(px, pz) }
             if s < 3.4 || w.lip(px, pz) < 0.4 { continue }
-            if s < 7.0 && !high {
+            if !high && w.sandy(px, pz, s) {
                 // The top of the beach.
                 if roll < 0.035 && w.inside(px, pz) < 0 && !w.on_jetty(px, pz) && !w.blocked(px, pz, 0.05) {
                     let look = PLAIN
@@ -388,7 +388,7 @@ pub fn undergrowth(w: sim.World) -> Vec<Still> {
                 }
                 continue
             }
-            if sim.cliff(px, pz) < -1.5 { continue }
+            if w.crag(px, pz) < -1.5 { continue }
             let off = w.off_road(px, pz)
             if off < 0.1 {
                 // Along the edges of the road, stones kicked aside.
@@ -444,7 +444,7 @@ pub fn undergrowth(w: sim.World) -> Vec<Still> {
     }
     // Weeds along the foot of every wall, where nobody treads.
     for b in w.buildings {
-        if b.style == 4 && !high { continue }
+        if b.style == 4 && !high || b.style == 5 { continue }
         let (wx, wz) = (b.x1 - b.x0, b.z1 - b.z0)
         let n = ((wx + wz) * 2.6).to_u32()
         for _i in 0..n {

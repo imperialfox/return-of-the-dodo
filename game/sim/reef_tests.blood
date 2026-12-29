@@ -1,0 +1,138 @@
+/// The third region: that all of it can be reached, on foot or up to the knees, that it can be left and saved, and that it has to be earned.
+namespace sim
+
+priv fn offshore(seed: u64) -> Sim {
+    let s = Sim.new(1)
+    s.pro.place = REEF
+    s.deploy(seed)
+    move s
+}
+
+priv fn adrift(x: f32, z: f32) -> Sim {
+    let s = offshore(7)
+    s.mobs.clear()
+    s.me.x = x
+    s.me.z = z
+    move s
+}
+
+priv fn drift(mut s: Sim, mx: f32, mz: f32, ticks: u64) {
+    let w = idle_intent()
+    w.mx = mx
+    w.mz = mz
+    for _i in 0..ticks { s.tick(w) }
+}
+
+test "every start, exit, patrol and container at the wreck can be reached" {
+    let w = reef()
+    let n = Nav.new()
+    let from = w.starts[0]
+    let missed: u32 = 0
+    for p in w.starts { if w.blocked(p.x, p.z, 0.36) || !w.walkable(p.x, p.z) || n.route(w, from, p).len() == 0 && p != from { dbg((p.x, p.z)); missed += 1 } }
+    for e in w.exits { if w.blocked(e.x, e.z, 0.36) || n.route(w, from, p2(e.x, e.z)).len() == 0 { dbg((e.x, e.z)); missed += 1 } }
+    for p in w.posts { if n.route(w, from, p2(p.x, p.z)).len() == 0 { dbg("post ${p.x} ${p.z}"); missed += 1 } }
+    for c in w.spots {
+        let r = n.route(w, from, p2(c.x, c.z))
+        if r.len() == 0 { dbg("no way ${c.x} ${c.z}"); missed += 1 } else {
+            let q = r[r.len() - 1]
+            if dist(q.x, q.z, c.x, c.z) > 1.9 || !w.reaches(q.x, q.z, c.x, c.z) { dbg("far ${c.x} ${c.z} from ${q.x} ${q.z}"); missed += 1 }
+        }
+    }
+    assert missed == 0
+    assert w.zones.len() <= 16 && w.exits.len() == 3 && w.lamps.len() <= 32
+    for i in 0..w.exits.len() { assert w.exits[i].kind.to_u64() == i }
+}
+
+test "there are three ways across: the causeway, the sandbars and nothing else" {
+    // Along the planks, dry all the way.
+    let a = adrift(-7.5, 46.0)
+    a.world.solids.clear()
+    a.world.index()
+    drift(mut a, 0.0, -1.0, 60 * 12)
+    assert a.me.z < 0.0
+    // Straight out from the beach in the west there is only the deep.
+    let b = adrift(-28.0, 50.0)
+    b.world.solids.clear()
+    b.world.index()
+    drift(mut b, 0.0, -1.0, 60 * 12)
+    assert b.me.z > 36.0 && b.world.surface(b.me.x, b.me.z) == 5
+    // Through the shallows the water never ends, and never closes over anybody.
+    let w = reef()
+    assert w.dry(32.0, 43.0, 31.0, 28.0, 0.5) && w.dry(31.0, 27.0, 39.0, 10.0, 0.5) && w.dry(37.0, 9.0, 26.0, -6.0, 0.5)
+    assert w.surface(32.0, 36.0) == 5 && w.y(32.0, 36.0) > -0.3
+}
+
+test "the hold falls into two rooms, and the way between goes round her tail" {
+    let w = reef()
+    let n = Nav.new()
+    let r = n.route(w, p2(-5.0, -15.0), p2(5.6, -14.0))
+    assert r.len() > 0
+    assert !w.sees(-3.0, -13.0, 5.0, -13.0)
+    assert w.inside(-5.0, -15.0) == 0 && w.inside(5.6, -14.0) == 0 && w.inside(18.0, -15.0) == 1
+}
+
+test "the staff of the wreck stand on something, and none of them is a boss" {
+    let most: u64 = 0
+    for seed in 1..12u64 {
+        let s = offshore(seed)
+        most = if s.mobs.len() > most { s.mobs.len() } else { most }
+        for m in s.mobs { assert s.world.walkable(m.x, m.z) && m.kind != FACTOR && m.kind != CHIEF && m.kind != CARTOGRAPHER }
+        for c in s.caches { for it in c.items { assert it.id != Q_LEDGER } }
+    }
+    assert most > 20
+}
+
+test "each way off the reef works, and says its own name" {
+    let s = adrift(-45.4, -42.0)
+    s.tick(idle_intent())
+    assert s.focus == .Bell
+    let w = idle_intent()
+    w.act = true
+    s.tick(w)
+    assert s.boat < 23.0 && s.notes[s.notes.len() - 1].contains("salvage barge")
+    s.mobs.clear()
+    drift(mut s, 0.0, 0.0, 60 * 26)
+    assert s.phase == .Won
+    let g = adrift(-51.0, 3.2)
+    drift(mut g, 0.0, 0.0, 60 * 6)
+    assert g.phase == .Won
+    let p = adrift(47.0, -42.4)
+    p.pro.cash = 200
+    p.tick(idle_intent())
+    p.tick(w)
+    p.mobs.clear()
+    drift(mut p, 0.0, 0.0, 60 * 11)
+    assert p.phase == .Won && p.pro.cash == 200 - FARE
+}
+
+test "the reef is earned from the Cartographer, and nothing else is" {
+    let s = Sim.new(3)
+    assert s.pro.may_go(0) && s.pro.may_go(HIGH) && !s.pro.may_go(REEF)
+    // Nor is there work on the board for a place nobody can get to.
+    s.pro.escapes = 9
+    let t = chore_table()
+    for seed in 1..60u64 { s.pro.chores.clear(); s.pin_chores(seed, []); for k in 0..NAILS { assert t[s.pro.pinned(k).to_u64()].map != REEF } }
+    s.prove(P_MAPS)
+    assert s.pro.may_go(REEF)
+    let some = false
+    for seed in 1..60u64 { s.pro.chores.clear(); s.pin_chores(seed, []); for k in 0..NAILS { some = some || t[s.pro.pinned(k).to_u64()].map == REEF } }
+    assert some
+}
+
+test "a trip to the wreck survives saving, and plays back the same" {
+    let s = offshore(5)
+    for _i in 0..90u64 { s.tick(idle_intent()) }
+    let t = Sim.new(9)
+    let ok = true
+    t.load_text(s.save_text()) catch { _ => { ok = false } }
+    assert ok && t.world.map == REEF && t.phase == .Raid && t.me.x == s.me.x && t.mobs.len() == s.mobs.len() && t.pro.place == REEF
+}
+
+test "a visit to the Great Cabin counts for the job that asks for it" {
+    let s = adrift(24.4, -13.0)
+    s.pro.chores = [Chore { row: 25, n: 0 }, Chore { row: 0, n: 0 }, Chore { row: 0, n: 0 }]
+    s.tick(idle_intent())
+    assert s.visited[1]
+    s.escape()
+    assert s.pro.chores[0].n == 1
+}
