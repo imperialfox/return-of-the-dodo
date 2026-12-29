@@ -54,6 +54,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The Nest's stages, and improving it while you stand in it | `node tests/home.cjs mouse`, `touch`, `pad` |
 | Work left at the bench during a trip | `blood test game/sim`, `node tests/jobs.cjs mouse`, `touch`, `pad` |
 | Small jobs, which never run out | `blood test game/sim`, `node tests/chores.cjs mouse`, `touch`, `pad` |
+| Being shown round: the first trip and the Nest after it | `blood test game/sim`, `node tests/ropes.cjs mouse`, `touch`, `pad` |
 | Lost property, the trip that risks nothing | `blood test game/sim`, `node tests/loan.cjs mouse`, `touch`, `pad` |
 | What a thing is for, Fill guns, cases for the stash | `blood test game/sim`, `node tests/about.cjs mouse`, `touch`, `pad` |
 | Easier to see: colours, small print, soft flashes, damage numbers | `node tests/sight.cjs mouse`, `touch`, `pad` |

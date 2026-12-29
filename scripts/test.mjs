@@ -15,7 +15,7 @@ const suite = (names, s, ways = ALL, more = {}) => { for (const n of names.split
 suite('about again chores compare find jobs keep loan marks roam sight graphics', 15); suite('hatch', 20); suite('line', 35); suite('home', 40); suite('zoom', 32);
 suite('doors food glass fidget parts tracker', 60); suite('bar blood cartographer chief highlands proofs throw wiki', 82);
 suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
-suite('wear', 25); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch']); suite('coast', 42, ['boat', 'cyclone', 'boss']);
+suite('ropes', 60); suite('wear', 25); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch']); suite('coast', 42, ['boat', 'cyclone', 'boss']);
 suite('pace speed pointer shots', 18, ['']); suite('feel flee gauge stick', 35, ['']); suite('saves foe', 83, ['']); suite('guns', 130, ['']); suite('music', 170, ['']); suite('design', 200, ['']);
 suite('faults', 290, ['']); suite('edge', 220, ['coast', 'highlands']); suite('monkey', 27, ['touch 3 500']); suite('together', 70, ['', 'highlands']);
 suite('smooth', 16, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true });
@@ -30,7 +30,7 @@ const RULES = [
   [/^game\/app\/stalls\.blood$/, 'screen', 'again hatch jobs chores design'], [/^game\/app\/(state|root)\.blood$/, 'rule', 'raid saves tape shelf lab faults monkey pace'],
   [/^game\/app\/commands\.blood$/, 'screen', 'line'], [/^game\/sim\/cheats\.blood$/, 'rule', 'line lab'],
   [/^game\/app\/(sift|exits)\.blood$/, 'screen', 'find'], [/^game\/app\/tip\.blood$/, 'screen', 'compare about'], [/^game\/app\/watch\.blood$/, 'screen', 'shelf tape'],
-  [/^game\/app\/story\.blood$/, 'screen', 'ship'], [/^game\/app\/(crew|party)\.blood$/, 'rule', SHARED], [/^game\/app\/fall\.blood$/, 'rule', 'horde'],
+  [/^game\/(app\/ropes|sim\/first)\.blood$/, 'screen', 'ropes'], [/^game\/app\/story\.blood$/, 'screen', 'ship ropes'], [/^game\/app\/(crew|party)\.blood$/, 'rule', SHARED], [/^game\/app\/fall\.blood$/, 'rule', 'horde'],
   [/^game\/app\/hands\.blood$|^game\/art\/reload\.blood$/, 'rule', 'shots guns'], [/^game\/app\/(pages|search|wiki)\.blood$|^wiki\//, 'rule', 'wiki'],
   [/^game\/sim\/(crew|party|company|order)\.blood$|^relay\/|^web\/(wire|post|rough)\.js$/, 'rule', SHARED],
   [/^game\/sim\/(save|profile|state)\.blood$/, 'rule', `saves parts shelf tape raid ship lab together wire`], [/^game\/sim\/reel\.blood$/, 'rule', 'tape shelf wire'],
