@@ -20,25 +20,12 @@ pub const M_VEST: u32 = 54
 pub const M_HELM: u32 = 57
 pub const M_PACK: u32 = 59
 pub const M_GUN: u32 = 62
-pub const M_RAT_BODY: u32 = 67
-pub const M_RAT_HEAD: u32 = 68
-pub const M_HAT: u32 = 69
-pub const M_ARM: u32 = 72
-pub const M_RAT_LEG: u32 = 73
-pub const M_MONKEY_BODY: u32 = 74
-pub const M_MONKEY_HEAD: u32 = 75
-pub const M_MONKEY_LIMB: u32 = 76
-pub const M_BOAR_BODY: u32 = 77
-pub const M_BOAR_HEAD: u32 = 78
-pub const M_BOAR_LEG: u32 = 79
 pub const M_TORTOISE: u32 = 80
 pub const M_RAIL: u32 = 81
 pub const M_SOLITAIRE: u32 = 82
 pub const M_SACK: u32 = 83
 /// One leaf of a locked door, hinged at its left edge.
 pub const M_DOOR: u32 = 84
-/// The Chief Bailiff's sash and seal of office, worn over a boar's body.
-pub const M_CHIEF: u32 = 85
 /// Props that came after the first 47.
 pub const M_BRIDGE: u32 = 86
 pub const M_LOGS: u32 = 87
@@ -49,11 +36,6 @@ pub const M_DODO_CREST: u32 = 90
 pub const M_DODO_LID: u32 = 91
 pub const M_DODO_SCARF: u32 = 92
 pub const M_DODO_HEM: u32 = 93
-/// The Tracker, a mongoose in a deerstalker.
-pub const M_TRACK_BODY: u32 = 95
-pub const M_TRACK_HEAD: u32 = 96
-pub const M_TRACK_LEG: u32 = 97
-pub const M_TRACK_TAIL: u32 = 98
 /// One per item id, up to 128 items. The picture sheet has as many places: see `Ui.picture` and `bakeIcons`.
 pub const M_GOODS: u32 = 800
 pub const M_MODELS: u32 = 928
@@ -62,9 +44,7 @@ pub const M_WRECK: u32 = 164
 pub const M_SHIP_TIN: u32 = 165
 pub const M_SHIP_GEARS: u32 = 166
 pub const M_HEN: u32 = 167
-/// The Cartographer's hat and coat, one of his flags, and what they bring down. See cartographer.blood.
-pub const M_SURVEY_HAT: u32 = 168
-pub const M_SURVEY_COAT: u32 = 169
+/// One of the Cartographer's flags, and what they bring down. See cartographer.blood.
 pub const M_FLAG: u32 = 170
 pub const M_ROCKET: u32 = 171
 /// One coin on its way to a pocket. See rupees.blood.
@@ -77,13 +57,12 @@ pub const M_MELEE: u32 = 176
 pub const M_SHIP_ARCH: u32 = 188
 pub const M_SHIP_BOB: u32 = 189
 pub const M_FAMILY: u32 = 190
-/// The old mill's fittings, and what its temps wear and carry. See mill.blood.
+/// The old mill's fittings, and what its temps carry. See mill.blood.
 pub const M_ENGINE: u32 = 191
 pub const M_FLYWHEEL: u32 = 192
 pub const M_URN: u32 = 193
 pub const M_RACK: u32 = 194
 pub const M_EGG: u32 = 195
-pub const M_PAPER_HAT: u32 = 196
 pub const M_LEDGER: u32 = 197
 /// The molasses barrel, and what of it clings to a tin.
 pub const M_DIP: u32 = 210
@@ -96,6 +75,7 @@ pub const M_FLUME: u32 = 199
 pub const M_TABLE_LAMP: u32 = 236
 /// A spent case, lying along z, one unit long. White, so each shot colours its own.
 pub const M_CASE: u32 = 220
+/// The enemies are 240 to 439: people in macaque.blood and rats.blood, four-legged ones in hogs.blood.
 /// Guns in pieces, for a reload, are 221 to 232: see reload.blood.
 /// World pieces: ground, sea, then three parts per building. The next place's start 50 later. Everything below 800 is free for models.
 pub const M_WORLD: u32 = 1000
@@ -158,19 +138,8 @@ pub fn model(id: u32) -> Mesh {
     else if id >= M_VEST && id < M_HELM { p.vest(id - M_VEST) }
     else if id >= M_HELM && id < M_PACK { p.helmet(id - M_HELM) }
     else if id >= M_PACK && id < M_GUN { p.pack(id - M_PACK) }
-    else if id >= M_GUN && id < M_RAT_BODY { p.gun(id - M_GUN + 1) }
+    else if id >= M_GUN && id < M_GUN + 5 { p.gun(id - M_GUN + 1) }
     else if id == M_REVOLVER { p.gun(6) }
-    else if id == M_RAT_BODY { p.rat_body(1.0) }
-    else if id == M_RAT_HEAD { p.rat_head() }
-    else if id >= M_HAT && id < M_ARM { p.hat(id - M_HAT) }
-    else if id == M_ARM { p.arm(0xdb9a8c) }
-    else if id == M_RAT_LEG { p.rat_leg() }
-    else if id == M_MONKEY_BODY { p.monkey_body() }
-    else if id == M_MONKEY_HEAD { p.monkey_head() }
-    else if id == M_MONKEY_LIMB { p.monkey_limb() }
-    else if id == M_BOAR_BODY { p.boar_body() }
-    else if id == M_BOAR_HEAD { p.boar_head() }
-    else if id == M_BOAR_LEG { p.boar_leg() }
     else if id == M_TORTOISE { p.tortoise() }
     else if id == M_RAIL { p.rail() }
     else if id == M_SOLITAIRE { p.solitaire() }
@@ -197,14 +166,11 @@ pub fn model(id: u32) -> Mesh {
     else if id == M_URN { p.urn() }
     else if id == M_RACK { p.rack() }
     else if id == M_EGG { p.prize_egg() }
-    else if id == M_PAPER_HAT { p.paper_hat() }
     else if id == M_LEDGER { p.ledger() }
     else if id == M_DIP { p.dip() }
     else if id == M_GOO { p.goo() }
     else if id == M_KEG { p.keg() }
     else if id == M_FLUME { p.flume() }
-    else if id == M_SURVEY_HAT { p.survey_hat() }
-    else if id == M_SURVEY_COAT { p.survey_coat() }
     else if id == M_FLAG { p.signal_flag() }
     else if id == M_ROCKET { p.rocket() }
     else if id >= M_STILL && id < M_MOVES { p.gun_piece(id - M_STILL + 1, 1) }
@@ -218,16 +184,11 @@ pub fn model(id: u32) -> Mesh {
     else if id >= M_MELEE && id < M_MELEE + 5 { p.melee(id - M_MELEE + sim.C_MACHETE) }
     else if id >= M_CLOTHES && id < M_CLOTHES_END { p.outfit((id - M_CLOTHES) / 4, (id - M_CLOTHES) % 4) }
     else if id == M_GLASS { p.looking_glass() }
-    else if id == M_CHIEF { p.chief_sash() }
     else if id == M_DODO_TAIL { p.dodo_tail() }
     else if id == M_DODO_CREST { p.dodo_crest() }
     else if id == M_DODO_LID { p.dodo_lid() }
     else if id == M_DODO_SCARF { p.dodo_scarf() }
     else if id == M_DODO_HEM || id == M_DODO_HEM + 1 { p.dodo_hem(id == M_DODO_HEM) }
-    else if id == M_TRACK_BODY { p.track_body() }
-    else if id == M_TRACK_HEAD { p.track_head() }
-    else if id == M_TRACK_LEG { p.track_leg() }
-    else if id == M_TRACK_TAIL { p.track_tail() }
     else if id == M_DOOR {
         let r = sim.Rng.new(84)
         for i in 0..5u32 {
@@ -249,6 +210,7 @@ pub fn model(id: u32) -> Mesh {
     else if id >= M_FLORA && id < M_FLORA + 100 { p.flora(id) }
     else if id == M_RUPEE { p.rupee() }
     else if id == M_TABLE_LAMP { p.lantern(ID, 0.0, 0.0, 0.0) }
+    else if id >= M_FOE && id < M_FOE_END { p.foe((id - M_FOE) / 10 % 10, (id - M_FOE) % 10, id >= M_FOE + 100) }
     else if id >= M_GOODS && id < M_MODELS { p.goods(id - M_GOODS) }
     move p.mesh
 }
@@ -265,4 +227,4 @@ pub fn world_mesh(w: sim.World, piece: u32) -> Mesh {
 }
 
 /// People and animals, which catch a thin line of light along their far side so they stand off the ground.
-pub fn living(id: u32) -> bool { id >= M_DODO_BODY && id < M_DOOR || id == M_CHIEF || id >= M_DODO_TAIL && id <= M_TRACK_TAIL || id == M_FAMILY || id >= M_HEN && id < M_FLAG || id == M_PAPER_HAT || id >= M_CLOTHES && id < M_CLOTHES_END }
+pub fn living(id: u32) -> bool { id >= M_DODO_BODY && id < M_DOOR || id >= M_DODO_TAIL && id <= M_DODO_HEM + 1 || id == M_FAMILY || id == M_HEN || id >= M_FOE && id < M_FOE_END || id >= M_CLOTHES && id < M_CLOTHES_END }

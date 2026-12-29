@@ -222,7 +222,10 @@ void main() {
     vec3 v = normalize(uEye.xyz - vP); float e = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.2);
     vec2 up = -vec2(uTurn.x, uTurn.y);
     float away = smoothstep(-0.2, 0.7, dot(n.xz, up) + n.y * 0.35);
-    c += (uSunCol.rgb * 0.34 + uSky.rgb * 0.40) * e * away * 1.1 * (1.0 - smoothstep(0.25, 0.7, base.g));
+    // On pure colours the line takes the colour, or a broad red back turns pink.
+    vec3 hue = base / max(max(base.r, max(base.g, base.b)), 0.004);
+    hue = mix(vec3(1.0), hue, smoothstep(0.85, 0.97, 1.0 - min(hue.r, min(hue.g, hue.b))));
+    c += hue * (uSunCol.rgb * 0.34 + uSky.rgb * 0.40) * e * away * 1.1 * (1.0 - smoothstep(0.25, 0.7, base.g));
   }
   c += vC.rgb * vM.y * 8.0 * vF.w;
   c = mix(c, vec3(2.6, 2.3, 1.9), clamp(vFlash, 0.0, 1.0) * 0.75);
