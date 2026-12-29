@@ -27,6 +27,8 @@ const THINGS = [['crate', -24.6, 2, 132], ['barrel', -22.9, 1, 11], ['stack', -2
     if (pad) await con([], [0, 0, 0, 0], 3); else if (touch) await fingers('touchEnd', [], 3); else await page.mouse.up(); await step(10); after = await look(x);
     return now;
   };
+  // On a slow machine the camera may still be on its way to them.
+  for (let i = 0; i < 60; i++) { let all = true; for (const [, x] of THINGS) if (!await look(x)) all = false; if (all) break; await step(5); }
   for (const [name, x, , whole] of THINGS) check(await look(x) === whole, `the ${name} starts whole`, await look(x));
   await g.shot(`${out}/breakables_${how}_0.jpg`);
   const after_ = {}; // a round still in the air may take a thing a step further once the trigger is let go
