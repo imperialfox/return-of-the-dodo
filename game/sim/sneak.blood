@@ -319,8 +319,18 @@ pub fn World.strew(mut w: World) {
     }
 }
 
-/// How far a step carries on each sort of ground, by the number `World.surface` gives it.
-pub const TREAD: [f32; 9] = [1.0, 1.0, 0.75, 1.0, 1.3, 1.2, 1.35, 1.45, 0.5]
+/// Not a ground of its own: what rain makes of a road, and a river of its banks.
+pub const MUD: u32 = 9
+
+/// What a foot finds at (x, z): `World.surface`, and mud where it is wet enough.
+pub fn Sim.underfoot(s: Sim, x: f32, z: f32) -> u32 {
+    let g = s.world.surface(x, z)
+    if g > 1 || !s.world.outdoors() { return g }
+    if g == 1 && (s.rain() > 0.3 || s.rained() > 0.3) || s.world.bank(x, z) < 2.4 { MUD } else { g }
+}
+
+/// How far a step carries on each sort of ground, by the number `Sim.underfoot` gives it.
+pub const TREAD: [f32; 10] = [1.0, 1.0, 0.75, 1.2, 1.3, 1.2, 1.35, 1.45, 0.5, 1.15]
 
 // ── things to throw that break nothing ──────────────────────────────────────────────────────────
 

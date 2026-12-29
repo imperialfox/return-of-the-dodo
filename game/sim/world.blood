@@ -242,19 +242,23 @@ pub fn World.inside(w: World, x: f32, z: f32) -> i32 {
 /// Would a shot fired here ring off walls and a ceiling?
 pub fn World.roofed(w: World, x: f32, z: f32) -> bool { !w.outdoors() || w.inside(x, z) >= 0 }
 
-/// 0 grass, 1 dirt, 2 sand, 3 hard floor, 4 cane litter, 5 shallow water, 6 planks, 7 dry leaves, 8 moss.
+/// 0 grass, 1 dirt, 2 sand, 3 stone, 4 cane litter, 5 shallow water, 6 planks, 7 dry leaves, 8 moss. What a foot finds can also be 9, mud: see `Sim.underfoot`.
 pub fn World.surface(w: World, x: f32, z: f32) -> u32 {
     if !w.outdoors() { return 3 }
     if w.on_jetty(x, z) { return 6 }
     let s = w.bank(x, z)
     if s < 0.6 { return 5 }
     if w.sandy(x, z, s) && (w.map == 0 || w.inside(x, z) < 0) { return 2 }
-    if w.inside(x, z) >= 0 { return 6 }
+    let house = w.inside(x, z)
+    if house >= 0 { return if w.buildings[house.to_u64()].flagged() { 3 } else { 6 } }
     if w.off_road(x, z) < 0.0 { return 1 }
     if w.in_cane(x, z) { return 4 }
     let on = w.lush_at(x, z)
     if on == LEAVES { 7 } else if on == MOSS { 8 } else { 0 }
 }
+
+/// The Company builds in stone, and lays flagstones in it. Everybody else has boards.
+pub fn Building.flagged(b: Building) -> bool { b.style == 1 || b.style == 4 }
 
 /// How fast this ground lets a dodo go, as a share of its usual pace. Water drags at the legs, and sand gives way a little.
 pub fn World.going(w: World, x: f32, z: f32) -> f32 { match w.surface(x, z) { 5 => 0.72, 2 => 0.95, _ => 1.0 } }

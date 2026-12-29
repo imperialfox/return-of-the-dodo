@@ -388,3 +388,28 @@ test "the coat says how it is doing" {
     s.mobs[1].sees = true
     assert s.cover() is .Known
 }
+
+test "stone, mud and boards carry a step further than earth, and earth further than sand and moss" {
+    assert TREAD[8] < TREAD[2] && TREAD[2] < TREAD[1] && TREAD[1] < TREAD[9] && TREAD[9] < TREAD[3] && TREAD[3] < TREAD[6]
+}
+
+test "the Company's houses have stone floors, and a road is mud only while it is wet" {
+    let s = by_oneself(0)
+    let stone = 0u32
+    let boards = 0u32
+    for b in s.world.buildings {
+        let (x, z) = ((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
+        let g = s.underfoot(x, z)
+        if b.flagged() { assert g == 3; stone += 1 } else if g == 6 { boards += 1 }
+    }
+    assert stone > 0 && boards > 0
+    let road: (f32, f32) = (99.0, 99.0)
+    for i in 0..120u32 { for j in 0..120u32 { let (x, z) = (i.to_f32() - 60.0, j.to_f32() - 60.0); if s.world.surface(x, z) == 1 { road = (x, z) } } }
+    assert road.0 < 90.0
+    s.pro.raids = 1
+    assert s.underfoot(road.0, road.1) == 1
+    s.pro.raids = 2
+    let wet = 0u32
+    for i in 0..220u32 { s.t = i.to_f32(); let g = s.underfoot(road.0, road.1); assert g == 1 || g == MUD; if g == MUD { wet += 1 } }
+    assert wet > 40 && wet < 200
+}
