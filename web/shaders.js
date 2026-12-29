@@ -215,12 +215,23 @@ void main() { vec3 n; vec3 p = place(n); vKeep = iFx.x; gl_Position = uSunView *
   fs: HEAD + `in float vKeep; void main() { if (vKeep < 0.5) discard; }`,
 };
 
+// Waves come in sets. x is how far through its wave this spot is, 0 as the crest passes; y how high that wave will climb the sand, in metres.
+// Ground and sea both ask, so the foam that breaks offshore is the foam that runs up the beach.
+const SWELL = `
+vec2 swell(vec2 w, float d) {
+  float q = uEye.w * 0.13 + texture(uNoise, w * 0.0055 + 0.2).r * 2.1 + d * 0.62, id = floor(q);
+  return vec2(q - id, (0.10 + 0.17 * fract(sin(id * 12.99) * 437.58)) * (1.0 + uSunDir.w * 0.45));
+}
+// How far up it is now: quick to come, slow to go.
+float climb(vec2 s) { return s.y * smoothstep(0.0, 0.26, s.x) * (1.0 - smoothstep(0.30, 0.94, s.x)); }
+`;
+
 export const ground = {
   vs: HEAD + FRAME + `
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNor; layout(location=2) in vec4 aCol;
 out vec3 vP; out vec3 vN; out vec2 vK;
 void main() { vP = aPos; vN = aNor.xyz; vK = aCol.rg * aCol.rg; gl_Position = uView * vec4(aPos, 1.0); }`,
-  fs: HEAD + FRAME + LIGHT + `
+  fs: HEAD + FRAME + LIGHT + SWELL + `
 in vec3 vP; in vec3 vN; in vec2 vK;
 uniform sampler2D uSplat, uSoil, uTurf;
 out vec4 o;
@@ -273,18 +284,31 @@ void main() {
     vec3 rock = mix(vec3(0.070, 0.067, 0.074), vec3(0.19, 0.175, 0.165), n2.r) * mix(0.6, 1.35, smoothstep(0.2, 0.7, e.r));
     float crag = clamp(vK.y + smoothstep(0.86, 0.68, n.y), 0.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, n.y) * 0.4);
     c = mix(c, rock, crag);
-    // Wet sand, then caustics under the shallows.
-    float wash = 0.10 + 0.07 * sin(uEye.w * 0.9 + n1.r * 9.0);
-    float wet = smoothstep(wash + 0.16, wash - 0.04, vP.y);
+    // Sand the waves reach stays dark, and each wave runs up it as a thin sheet with a lace of foam, then drains back.
+    float film = 0.0, froth = 0.0;
+    float wet = smoothstep(0.34, 0.16, vP.y + (n1.r - 0.5) * 0.10);
+    if (vP.y < 0.45 && high < 0.5) {
+      vec2 sw = swell(w, 0.0);
+      float deep = climb(sw) - vP.y - (n2.r - 0.5) * 0.045 - (e.r - 0.42) * 0.02;
+      film = smoothstep(0.0, 0.014, deep);
+      float lace = texture(uNoise, w * 0.42 + vec2(0.0, uEye.w * 0.02)).r - texture(uNoise, w * 0.37 + 0.5 - vec2(uEye.w * 0.015, 0.0)).g;
+      froth = film * max(smoothstep(0.045, 0.004, deep + lace * 0.05), smoothstep(0.075, 0.02, abs(lace)) * smoothstep(0.80, 0.20, sw.x) * 0.50);
+      // What a wave leaves behind at its highest: a thin line of foam, going out.
+      float line = sw.y - vP.y - (n2.r - 0.5) * 0.045;
+      froth = max(froth, smoothstep(0.012, 0.0, abs(line)) * smoothstep(0.28, 0.34, sw.x) * smoothstep(0.9, 0.4, sw.x) * smoothstep(0.35, 0.6, e.r + n2.g * 0.3) * 0.5);
+      wet = max(wet, film);
+    } else if (high > 0.5) wet = smoothstep(0.22, 0.02, vP.y);
     c *= mix(1.0, 0.52, wet); rough = mix(rough, 0.28, wet);
+    c = mix(c, c * vec3(0.70, 0.92, 0.90) + vec3(0.0, 0.030, 0.032), film); rough = mix(rough, 0.07, film);
+    c = mix(c, vec3(0.86, 0.90, 0.90), froth * 0.85);
     if (vP.y < 0.05) {
       float k = texture(uNoise, w * 0.22 + uEye.w * vec2(0.021, 0.013)).r - texture(uNoise, w * 0.22 - uEye.w * vec2(0.017, 0.022) + 0.4).r;
       c *= 1.0 + 1.4 * pow(1.0 - min(abs(k) * 5.0, 1.0), 4.0) * smoothstep(-2.5, -0.1, vP.y);
     }
     // Rain fills the low places first: puddles creep out from between the stones.
-    float pud = uSky.w * smoothstep(0.54, 0.60, n1.r + s.r * 0.06 + (0.42 - e.r) * 0.10) * (1.0 - shore) * (1.0 - crag);
-    c *= mix(1.0, 0.62, uSky.w); c = mix(c, c * 0.62 + vec3(0.010, 0.014, 0.018), pud); rough = mix(rough, 0.05, pud);
-    n = normalize(n + vec3(tip.x, 0.0, tip.y) * 1.9 * rise * (1.0 - pud));
+    float pud = smoothstep(0.30, 0.50, uSky.w) * smoothstep(0.600, 0.635, n1.r + s.r * 0.035 + (0.42 - e.r) * 0.12) * (1.0 - shore) * (1.0 - crag);
+    c *= mix(1.0, 0.62, uSky.w); c = mix(c, c * 0.40 + uSky.rgb * vec3(0.040, 0.050, 0.060), pud); rough = mix(rough, 0.05, pud);
+    n = normalize(n + vec3(tip.x, 0.0, tip.y) * 1.9 * rise * (1.0 - pud) * (1.0 - film * 0.85));
   }
   // Ground is the stage: less colour and less speckle than whoever stands on it.
   if (uCone.w < 0.5) { float q = dot(c, vec3(0.3, 0.55, 0.15)); vec3 calm = mix(vec3(q), c, 0.93); calm = calm * mix(1.0, pow(0.16 / max(q, 0.02), 0.20), 0.8); c = calm * 0.97; }
@@ -305,7 +329,7 @@ void main() {
   p.y += (sin(p.x * 0.42 + uEye.w * 1.1) * 0.05 + sin(p.z * 0.33 - uEye.w * 0.9 + p.x * 0.13) * 0.05) * h * (1.0 + uSunDir.w * 2.5);
   vP = p; vK = aDeep; gl_Position = uView * vec4(p, 1.0);
 }`,
-  fs: HEAD + FRAME + LIGHT + `
+  fs: HEAD + FRAME + LIGHT + SWELL + `
 in vec3 vP; in vec2 vK; out vec4 o;
 void main() {
   if (vK.x < -0.12) discard;
@@ -313,11 +337,24 @@ void main() {
   float a = texture(uNoise, w * 0.055 + t * vec2(0.008, 0.005)).r;
   float b = texture(uNoise, w * 0.12 - t * vec2(0.013, -0.009)).g;
   float c2 = texture(uNoise, w * 0.31 + t * vec2(0.02, 0.026)).b;
-  vec3 n = normalize(vec3((a - b) * 0.8 + (c2 - 0.5) * 0.35, 1.0, (b - c2) * 0.55));
-  float d = max(vK.x, 0.0);
-  vec3 body = mix(vec3(0.10, 0.52, 0.47), vec3(0.010, 0.135, 0.215), smoothstep(0.1, 2.7, d + (a - 0.5)));
+  float d = max(vK.x, 0.0), high = step(2.5, uTiltK.w);
+  vec2 sw = swell(w, d + (b - 0.5) * 0.35);
+  // Which way is out to sea, from how the depth changes across the picture.
+  vec2 wx = dFdx(w), wy = dFdy(w); float dx = dFdx(vK.x), dy = dFdy(vK.x), det = wx.x * wy.y - wx.y * wy.x;
+  vec2 out_ = vec2(wy.y * dx - wx.y * dy, wx.x * dy - wy.x * dx) / (abs(det) < 1e-9 ? 1e-9 : det); out_ /= max(length(out_), 1e-4);
+  // The face of a wave leans to the land and its back to the sea.
+  float lift = smoothstep(0.80, 0.99, sw.x);
+  float back = smoothstep(0.30, 0.02, sw.x), tall = smoothstep(2.6, 0.7, d) * smoothstep(0.02, 0.2, d) * (1.0 - high);
+  vec2 lean = out_ * (back * 0.22 - lift * 0.42) * tall;
+  vec3 n = normalize(vec3((a - b) * 0.8 + (c2 - 0.5) * 0.35 + lean.x, 1.0, (b - c2) * 0.55 + lean.y));
+  // Pale over the sand, turquoise in the lagoon, ink past the reef; dark heads of coral show through, and light comes through a wave about to break.
+  float far = d + (a - 0.5) * 0.7;
+  vec3 body = mix(vec3(0.16, 0.62, 0.53), vec3(0.020, 0.300, 0.340), smoothstep(0.1, 1.3, far));
+  body = mix(body, vec3(0.006, 0.090, 0.180), smoothstep(1.2, 3.0, far));
+  float coral = texture(uNoise, w * 0.045 + 0.7).g + (texture(uNoise, w * 0.19 + 0.1).r - 0.5) * 0.35;
+  body *= 1.0 - 0.45 * smoothstep(0.56, 0.64, coral) * smoothstep(0.5, 1.0, d) * smoothstep(3.4, 2.0, d) * (1.0 - high);
+  body += vec3(0.05, 0.20, 0.15) * lift * tall;
   // Mountain water: clear brown over the stones, black in the deep, and hardly any surf.
-  float high = step(2.5, uTiltK.w);
   body = mix(body, mix(vec3(0.115, 0.150, 0.085), vec3(0.008, 0.040, 0.046), smoothstep(0.1, 1.5, d + (a - 0.5) * 0.4)), high);
   body *= mix(1.0, 0.5, uSunDir.w);
   float sh = shadow(vP, vec3(0.0, 1.0, 0.0));
@@ -326,10 +363,12 @@ void main() {
   float sp = pow(max(dot(n, h), 0.0), 260.0) * 7.0 * sh;
   float fr = 0.03 + 0.5 * pow(1.0 - max(dot(n, v), 0.0), 4.0);
   vec3 c = body * (uSky.rgb * 0.8 + uSunCol.rgb * 0.42 * (0.4 + 0.6 * sh)) + uSky.rgb * fr + uSunCol.rgb * sp;
-  // Swash: foam bands that run up the beach and dissolve, and broken water on the reef.
-  float swash = sin(d * 7.0 + t * 1.15 + a * 7.0) * 0.5 + 0.5;
-  float foam = smoothstep(0.62, 0.9, swash + (c2 - 0.5) * 0.9) * smoothstep(0.75, 0.05, d);
-  foam = max(foam, smoothstep(0.17, 0.02, d + (b - 0.5) * 0.16));
+  // Each wave lifts as it comes in, whitens as it breaks, and trails torn foam behind it.
+  float lace = abs(a - b + (c2 - 0.5) * 0.30), breaking = smoothstep(1.35, 0.45, d);
+  float foam = smoothstep(0.13, 0.02, sw.x + (c2 - 0.5) * 0.12) * breaking * step(0.0, sw.x);
+  foam = max(foam, smoothstep(0.075, 0.02, lace) * smoothstep(0.62, 0.05, sw.x) * smoothstep(1.7, 0.3, d) * 0.72);
+  foam = max(foam, smoothstep(0.10, 0.0, d - climb(swell(w, 0.0)) * 0.2 + (c2 - 0.5) * 0.10) * 0.55);
+  // Broken water on the reef, further out.
   foam = max(foam, smoothstep(0.60, 0.72, b * 0.6 + a * 0.55 + sin(d * 2.1 - t * 0.7) * 0.05) * smoothstep(1.7, 2.5, d) * 0.55);
   // The river runs south, and only breaks up where it is thin or falling.
   float run = texture(uNoise, vec2(w.x * 0.34, w.y * 0.07 - t * 0.11)).r;
@@ -341,7 +380,7 @@ void main() {
 }`,
 };
 
-// Whatever lies flat on a floor or a wall. The numbers are those in game/art/marks.blood: 0 a spray, 1 a pool, 2 a bullet hole.
+// Whatever lies flat on a floor or a wall. The numbers are those in game/art/marks.blood: 0 a spray, 1 a pool, 2 a bullet hole, 3 a footprint.
 export const marks = {
   vs: HEAD + FRAME + `
 layout(location=0) in vec2 aQ;
@@ -362,6 +401,21 @@ in vec2 vQ; in vec3 vP; flat in vec3 vN; flat in vec3 vT; flat in vec4 vK; flat 
 vec3 hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 void main() {
   float seed = vK.y, dry = vK.z, r = length(vQ), a, thick; vec3 n = vN;
+  if (vK.x > 2.5) {
+    // Pressed into sand or mud: three toes and a heel for a bird, a pad and toes for a paw, two halves for a hoof. The far edge catches the light.
+    vec2 q = vec2(abs(vQ.x), vQ.y); float e;
+    if (vS < 0.25) {
+      vec2 m = vec2(vQ.x, vQ.y + 0.25), k = vec2(abs(m.x), m.y), t = vec2(0.62, 0.78);
+      e = min(length(m - vec2(0.0, clamp(m.y, -0.45, 1.1))) - 0.13 + 0.05 * m.y, length(k - t * clamp(dot(k, t) / dot(t, t), 0.0, 1.0)) - 0.12);
+    } else if (vS < 0.75) e = min(length((vQ + vec2(0.0, 0.28)) * vec2(0.9, 1.15)) - 0.42, min(length(q - vec2(0.17, 0.62)) - 0.17, length(q - vec2(0.50, 0.32)) - 0.16));
+    else e = length((q - vec2(0.27, 0.05)) * vec2(1.8, 0.85)) - 0.42;
+    e += (texture(uNoise, vP.xz * 1.7 + seed).r - 0.5) * 0.14;
+    vec2 g = vec2(dFdx(e), dFdy(e)); vec3 slope = dFdx(vP) * g.x + dFdy(vP) * g.y;
+    float in_ = smoothstep(0.05, -0.08, e), rim = smoothstep(0.22, 0.04, e) * (1.0 - in_);
+    a = max(in_ * 0.50, rim * 0.26) * vK.w; if (a < 0.01) discard;
+    n = normalize(n + normalize(slope + vec3(1e-5)) * (in_ * smoothstep(-0.25, 0.0, e) - rim) * 0.8);
+    o = vec4(fogged(lit(mix(vec3(0.74, 0.60, 0.40), vec3(0.20, 0.13, 0.075), in_), n, vP, 0.95, 1.0, 0.0, 0.0), vP), a); return;
+  }
   if (vK.x > 1.5) {
     // A dark hole in a pale, splintered rim.
     float t = atan(vQ.y, vQ.x), q = r * (1.0 + 0.16 * sin(t * 5.0 + seed * 40.0) + 0.10 * sin(t * 9.0 - seed * 70.0));

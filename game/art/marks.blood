@@ -7,12 +7,14 @@ pub const SPRAY: u32 = 0
 pub const POOL: u32 = 1
 /// Where a round went in.
 pub const HOLE: u32 = 2
+/// Where somebody trod in sand, or in mud after rain.
+pub const PRINT: u32 = 3
 
 /// Floats per mark: place and size, the way the surface faces and what it is, which way the mark runs, its seed, how dry it is, how solid, and how soft its edge.
 pub const MARK: u64 = 14
 
 /// How many of each there can be. Past that the oldest fades to make room.
-priv const MOST: [u64; 3] = [90, 40, 120]
+priv const MOST: [u64; 4] = [90, 40, 120, 90]
 /// Horde mode mops up: seconds until a mark starts to go.
 priv const HORDE_STAY: [f32; 3] = [9.0, 14.0, 20.0]
 priv const FADE: f32 = 3.0
@@ -36,13 +38,13 @@ pub struct Stain {
     pub left: f32
     /// A mark made out of sight shows once somebody has looked.
     pub seen: bool
-    /// Holes only: 0 a clean edge to 1 a smudge.
+    /// Holes: 0 a clean edge to 1 a smudge. Footprints: whose, 0 a bird's, 0.5 a paw, 1 a hoof.
     pub soft: f32
 }
 
 priv const FOREVER: f32 = 1000000.0
 
-priv fn stay(s: sim.Sim, what: u32) -> f32 { if s.is_horde() { HORDE_STAY[what.to_u64()] + FADE } else { FOREVER } }
+priv fn stay(s: sim.Sim, what: u32) -> f32 { if what == PRINT { KEPT } else if s.is_horde() { HORDE_STAY[what.to_u64()] + FADE } else { FOREVER } }
 
 /// Put a mark down, and let the oldest of its kind go if there are too many.
 pub fn Scene.mark(mut c: Scene, q: Stain) {
@@ -51,7 +53,7 @@ pub fn Scene.mark(mut c: Scene, q: Stain) {
     for i in 0..c.stains.len() { if c.stains[i].what == q.what && c.stains[i].left > FADE { n += 1; if old < 0 { old = i.to_i32() } } }
     if n >= MOST[q.what.to_u64()] && old >= 0 { c.stains[old.to_u64()].left = FADE }
     // Those on their way out count for nothing above, so a storm of them needs a stop of its own.
-    if c.stains.len() < 330 { c.stains.push(q) }
+    if c.stains.len() < 430 { c.stains.push(q) }
 }
 
 /// A flat patch of floor to lie on: its height, its slope, and how big a mark fits before it hangs over an edge or comes out behind a wall.
@@ -167,4 +169,48 @@ pub fn Scene.smear(mut c: Scene, s: sim.Sim, dt: f32) {
         c.stains[i] = q
     }
     c.stains.retain({ q => q.left > 0.0 })
+}
+
+/// The last place each walker trod, and with which foot.
+@derive(Copy)
+pub struct Tread { pub x: f32, pub z: f32, pub left: bool }
+
+/// Seconds a footprint lasts in dry sand, and where waves reach.
+priv const KEPT: f32 = 75.0
+priv const WASHED: f32 = 5.0
+
+/// Footprints. Everyone leaves them, so a line of paws on a beach says who went by. They are looks only: no enemy reads them.
+pub fn Scene.treads(mut c: Scene, s: sim.Sim) {
+    if s.phase != .Raid || !s.world.outdoors() { return }
+    if !s.me.dead && s.me.dodge <= 0.0 { c.tread(s, 0, s.me.x, s.me.z, 0.0, 0.17, 0.42) }
+    for i in 0..c.mates.len() { c.tread(s, 1 + i, c.mates[i].x, c.mates[i].z, 0.0, 0.17, 0.42) }
+    let at = 1 + c.mates.len()
+    for i in 0..s.mobs.len() {
+        let m = s.mobs[i]
+        if m.mood == .Dead { continue }
+        let hoof = sim.tusked(m.kind)
+        let r = sim.breed(m.kind).r
+        c.tread(s, at + i, m.x, m.z, if hoof { 1.0 } else { 0.5 }, sim.clampf(r * 0.32, 0.11, 0.26), sim.clampf(r * 1.1, 0.35, 0.8))
+    }
+}
+
+priv fn Scene.tread(mut c: Scene, s: sim.Sim, who: u64, x: f32, z: f32, foot: f32, size: f32, stride: f32) {
+    while c.trod.len() <= who { c.trod.push(Tread { x: 999.0, z: 999.0, left: false }) }
+    let t = c.trod[who]
+    let gone = sim.dist(t.x, t.z, x, z)
+    if gone < stride { return }
+    c.trod[who] = Tread { x, z, left: !t.left }
+    // Somebody else has this number now, or was put somewhere else.
+    if gone > 2.0 { return }
+    let on = s.world.surface(x, z)
+    if on != 2 && !(on == 1 && c.damp > 0.45) { return }
+    let (dx, dz) = ((x - t.x) / gone, (z - t.z) / gone)
+    let side = if t.left { size * 0.75 } else { 0.0 - size * 0.75 }
+    let (px, pz) = (x + dz * side, z - dx * side)
+    let w = s.world
+    let y = w.y(px, pz)
+    let (sx, sz) = ((w.y(px + 0.25, pz) - w.y(px - 0.25, pz)) * 2.0, (w.y(px, pz + 0.25) - w.y(px, pz - 0.25)) * 2.0)
+    let l = (sx * sx + sz * sz + 1.0).sqrt()
+    let left = if on == 2 && y < 0.24 { WASHED } else { stay(s, PRINT) }
+    c.mark(Stain { what: PRINT, x: px, y, z: pz, nx: 0.0 - sx / l, ny: 1.0 / l, nz: 0.0 - sz / l, dx, dz, size, goal: size, seed: c.rng.f(), age: 0.0, left, seen: in_view(s, x, z), soft: foot })
 }
