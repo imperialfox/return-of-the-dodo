@@ -60,7 +60,7 @@ When the wind has blown for a while, it uncovers two strongboxes that nobody cou
 ## If you die
 <!-- also: death died dead killed lose lost remains body corpse get back recover stuff extinct -->
 
-You drop everything you wear and carry, except what is in your gizzard and what is [insured](nest.md). Your remains wait where you fell, marked with a skull on the map, and you have exactly one trip back to that place to fetch them. They wait while you go to another one, but die anywhere and they are gone. Your stash, your rupees and your errands are safe.
+You drop everything you wear and carry, except what is in your gizzard and what is [insured](nest.md). The rupees you found on that trip stay behind too, from your fourth trip on. What you had saved before it is safe. Your remains wait where you fell, marked with a skull on the map, and you have exactly one trip back to that place to fetch them. They wait while you go to another one, but die anywhere and they are gone. Your stash, your saved rupees and your errands are safe.
 
 ## Giving up
 <!-- also: quit abandon stop surrender leave the game close tab window come back later -->

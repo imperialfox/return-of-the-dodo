@@ -40,3 +40,14 @@ test "being seen is noted, and falling starts it again" {
     a.trial_tick()
     assert a.tries.n == 2 && a.tries.seen < 0.0 && stood(a) == first
 }
+
+test "a dodo that creeps sees further round it" {
+    let a = App.new(11)
+    assert a.try_out("sneak-pebble") && a.furtive()
+    for _i in 0..120 { let _ = a.zooming(1.0 / 60.0) }
+    let far = a.scene.wide
+    a.sim.me.sneak = false
+    assert !a.furtive()
+    for _i in 0..120 { let _ = a.zooming(1.0 / 60.0) }
+    assert far > a.scene.wide * 1.3
+}
