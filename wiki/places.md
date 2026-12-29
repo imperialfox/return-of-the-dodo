@@ -4,9 +4,9 @@
 The hatch leads to three places. This page is the Cane Coast; the others are [the Ebony Highlands](highlands.md) and, once you have earned it, [the Wrecked Ship](wreck.md). The sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
 
 ## What changes between trips
-<!-- also: different same random seed new layout moved move crates patrols shuffle again replay -->
+<!-- also: different same random seed new layout moved move cane cut stubble harvest field camp tent cart powder logs boat ashore crates patrols shuffle again replay -->
 
-Buildings, ways out and the guards of the big places are always where you learned them. From your fourth trip on, some of the patrols and some of the crates are somewhere else each time, and [one road is closed](ways-out.md#a-closed-road). Nobody starts within 30 metres of you, and the best strongboxes are never beside the start. Friends on one trip all have the same island, and if one of you is new, it is the usual one.
+Buildings, ways out and the guards of the big places are always where you learned them. From your fourth trip on, some of the patrols and some of the crates are somewhere else each time, and [one road is closed](ways-out.md#a-closed-road). Some of the cane has been cut to stubble, which hides nobody; the map still draws it as a field. Along the way there are three things that were not there before: a Company camp, a lost cart, old nests, a powder store, felled trees or a boat washed ashore. Each has a crate beside it. The camp and the powder store have a guard, and the nests and barrels are good for hiding in. Nobody starts within 30 metres of you, and the best strongboxes are never beside the start. Friends on one trip all have the same island, and if one of you is new, it is the usual one.
 
 ## Reading the map
 <!-- also: where am i lost find my way arrow marker marked navigate direction which way north south compass turned tilted angle rotated style styles scanner radar painted painting company survey change map look rings scan percent percentage complete -->
