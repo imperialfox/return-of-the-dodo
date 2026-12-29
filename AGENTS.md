@@ -60,6 +60,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Work left at the bench during a trip | `blood test game/sim`, `node tests/jobs.cjs mouse`, `touch`, `pad` |
 | Small jobs, which never run out | `blood test game/sim`, `node tests/chores.cjs mouse`, `touch`, `pad` |
 | Being shown round, controls named when needed, advice after a death | `blood test game/sim`, `blood test game/app/advice_tests.blood`, `node tests/ropes.cjs mouse`, `touch`, `pad` |
+| What changes on the island between trips, and the closed road | `blood test game/sim/shift_tests.blood`, `node tests/marks.cjs mouse`, `node tests/trial.cjs mouse` |
 | Lost property, the trip that risks nothing | `blood test game/sim`, `node tests/loan.cjs mouse`, `touch`, `pad` |
 | What a thing is for, Fill guns, cases for the stash | `blood test game/sim`, `node tests/about.cjs mouse`, `touch`, `pad` |
 | The three health bars and the switch between them | `node tests/vitals.cjs mouse`, `touch`, `pad` |
@@ -71,6 +72,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Twirl, burst out of a roll, kills in a row, rupees and pick-ups | `blood test game/sim`, `node tests/fidget.cjs mouse`, `touch`, `pad` |
 | What the dodo does at a wall: bump, push, slide, lean, peek round the end | `blood test game/art game/sim/peep_tests.blood`, `node tests/walls.cjs` |
 | Coming down off a roll, dust and splashes by the ground, steps in time with the feet, the picture running on ahead | `blood test game/art/footing_tests.blood`, `node tests/footing.cjs` |
+| Emotes, their wheel, and two dodos bumping into each other | `blood test game/app/emotes_tests.blood`, `node tests/emotes.cjs mouse`, `touch`, `pad`; between two players `node tests/nest.cjs` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
 | Marks on the map and its three styles | `node tests/marks.cjs mouse`, `touch`, `pad` |
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |
@@ -88,6 +90,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | How worn enemies look, with a sheet of the four levels | `blood test game/art`, `node tests/wear.cjs mouse <folder>`, `touch`, `pad` |
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
 | Opening straight into something to try out (`#try-rum-still`), without touching the player's own game | `blood test game/sim/trial_tests.blood`, `node tests/trial.cjs mouse`, `touch` |
+| Vaulting over low things | `blood test game/sim/over_tests.blood`, `node tests/over.cjs mouse`, `touch`, `pad` |
 | Command line in a browser | `node tests/line.cjs mouse`, `touch`, `pad` |
 | Menu pointer | `node tests/pointer.cjs` |
 | Saves in a browser | `node tests/saves.cjs` |
