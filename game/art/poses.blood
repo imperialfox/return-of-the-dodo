@@ -618,7 +618,12 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let (turn, over) = if mood != .Dead && (mood == .Idle || s.bent(sim.C_DANCE)) && c.lively(s) && speed < 0.5 { let (up, turn, over) = c.jig(t0); hop += up; (turn, over) } else { (0.0f32, 0.0f32) }
     // Drunk, it cannot find upright.
     if s.drunk(i) && mood != .Dead { over = over + (t * 4.6).sin() * 0.24 }
-    let root = M.at(x, y + hop, z).squeezed(s.mobs[i].crushed(), heavy).yaw(rock.yaw).pitch(rock.far * heavy).yaw(s.mobs[i].yaw - rock.yaw + turn).roll(over)
+    let j = c.jostle(s, i, x, y, z, dt)
+    ph += j.step
+    hop += j.up
+    // Pushed over by a shove along the way it went, and flat for a moment after coming down.
+    let root = M.at(x, y + hop, z).squeezed(s.mobs[i].crushed(), heavy * j.soft).yaw(rock.yaw).pitch(rock.far * heavy).yaw(0.0 - rock.yaw + j.a).pitch(j.lean).yaw(s.mobs[i].yaw - j.a + turn + j.turn).pitch(j.nod).roll(over)
+    if j.flat.abs() > 0.01 { root = root.grow(1.0 + 0.12 * j.flat, 1.0 - 0.22 * j.flat, 1.0 + 0.12 * j.flat) }
     let wear = c.wear(s, i)
     if wear.wet > 0.45 { c.drip(x, y + hop, z, if sim.tusked(kind) || kind == sim.TRACKER { 0.9 } else { 1.35 }, wear.wet, dt) }
     let bare = s.mobs[i].bare == .Some(true)

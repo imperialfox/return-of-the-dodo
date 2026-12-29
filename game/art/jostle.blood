@@ -1,0 +1,136 @@
+/// One of a crowd: how it takes a shove, stands its ground, comes down off a hop, and now and then gets squeezed out at the top.
+/// Looks and one small sound. Where everybody stands, and whom they can hit, is up to throng.blood in game/sim.
+namespace art
+
+/// What one of the staff was doing a picture ago, and what is left of the last shove.
+@derive(Copy)
+pub struct Jostle {
+    /// Whether a push was on its way to it, and whether it was off the ground.
+    due: bool, up: bool
+    /// Seconds since the last push came, how hard it was (0 to 1) and which way it went.
+    since: f32, hard: f32, a: f32
+    /// Seconds since it came down, and since it was squeezed out at the top.
+    land: f32, pop: f32
+    /// How firmly it has dug its heels in, 0 to 1, and seconds to the next scrape.
+    dig: f32, scuff: f32
+}
+
+pub const UNSHOVED: Jostle = Jostle { due: false, up: false, since: 9.0, hard: 0.0, a: 0.0, land: 9.0, pop: 9.0, dig: 0.0, scuff: 0.0 }
+
+/// What the drawing needs: how high up, how far it leans and which way, how far it has turned, how far it nods and stoops, how flat it is
+/// from landing, how much of a stumbling step to add to the legs, and how much of the squeeze shows.
+@derive(Copy)
+pub struct Jolt { pub up: f32, pub lean: f32, pub a: f32, pub turn: f32, pub nod: f32, pub flat: f32, pub step: f32, pub soft: f32 }
+
+pub const NO_JOLT: Jolt = Jolt { up: 0.0, lean: 0.0, a: 0.0, turn: 0.0, nod: 0.0, flat: 0.0, step: 0.0, soft: 1.0 }
+
+/// A squeak out of the crowd: where, whose, and how hard the shove was.
+@derive(Copy)
+pub struct Squeak { pub x: f32, pub z: f32, pub kind: u32, pub hard: f32 }
+
+/// Further off than this only the squeeze itself is drawn, and beyond the second nothing comes loose either.
+const CLOSE: f32 = 13.0
+const CLOSER: f32 = 8.0
+/// How many shoves at most throw something up in one picture, and how long one of them is off the ground.
+const TUFTS: u32 = 3
+const POP: f32 = 0.6
+/// Squeezed at least this hard to come out at the top.
+const TIGHT: f32 = 0.6
+
+/// How much of a squeeze shows: the angry are stiff, the lost and the drunk are soft.
+pub fn softness(mood: sim.Mood, drunk: bool) -> f32 {
+    if drunk { 1.35 } else if mood == .Windup || mood == .Charge { 0.55 } else if mood == .Combat { 1.0 } else { 1.2 }
+}
+
+/// Up quickly, a little past upright on the way back, and still. 0 at the start and after a second and a half.
+pub fn reel(t: f32, hard: f32) -> f32 { if t >= 1.5 { 0.0 } else { hard * sim.smooth(0.0, 0.07, t) * (0.0 - t * 3.4).exp() * (t * 6.5).cos() } }
+
+/// A quick look round at whoever that was, and two pecks: how far it has turned (0 to 1), and how far the bill is down.
+pub fn cross_look(t: f32) -> (f32, f32) {
+    let on = sim.smooth(0.3, 0.42, t) * (1.0 - sim.smooth(0.85, 1.05, t))
+    let peck: f32 = if t > 0.45 && t < 0.85 { ((t - 0.45) / 0.2 * sim.PI).sin().abs() } else { 0.0 }
+    (on, on * peck)
+}
+
+/// One picture's worth of it for the `i`th of the staff.
+fn Scene.jostle(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f32) -> Jolt {
+    let m = s.mobs[i].mood
+    let q = s.mobs[i].crushed()
+    let kind = s.mobs[i].kind
+    if m == .Dead || s.is_down(i) { if i < c.jostles.len() { c.jostles[i] = UNSHOVED }; return NO_JOLT }
+    let out = Jolt { soft: softness(m, s.drunk(i)), ..NO_JOLT }
+    let d = sim.dist(x, z, s.me.x, s.me.z)
+    if d > CLOSE { if i < c.jostles.len() { c.jostles[i] = UNSHOVED }; return out }
+    while c.jostles.len() < s.mobs.len() { c.jostles.push(UNSHOVED) }
+    let b = c.jostles[i]
+    let big = sim.is_boss(kind) || sim.tusked(kind)
+    // What it is about to do has to be read at a glance, so nothing else shows on it then.
+    let busy = m == .Windup || m == .Charge || s.mobs[i].aim > 0.0 || s.mobs[i].swinging() is .Some(_)
+    if dt > 0.0 {
+        b.since = sim.minf(b.since + dt, 9.0)
+        b.land = sim.minf(b.land + dt, 9.0)
+        b.pop = sim.minf(b.pop + dt, 9.0)
+        if b.due && q.due <= 0.0 {
+            b.hard = sim.sat((q.rx * q.rx + q.rz * q.rz).sqrt() * 1.5) * (if big { 0.3 } else { 1.0 })
+            if b.hard > 0.05 { b.since = 0.0; b.a = sim.yaw_of(q.rx, q.rz); c.ruffled(s, i, x, y, z, b, d) }
+        }
+        b.due = q.due > 0.0
+        let up = s.mobs[i].hop > 0.0 || b.pop < POP
+        if b.up && !up { b.land = 0.0; if d < CLOSER { c.kick_up(s, x, z, 0.0, 0.0, 2.0, 0.25) } }
+        b.up = up
+        let held = if busy || big { 0.0 } else { sim.smooth(0.2, 0.6, q.k) * (1.0 - sim.sat(s.mobs[i].speed / 3.0) * 0.5) }
+        b.dig = sim.mix(b.dig, held, sim.ease(9.0, dt))
+        // Heels slip now and then.
+        b.scuff -= dt
+        if b.dig > 0.5 && b.scuff <= 0.0 {
+            b.scuff = c.rng.range(0.7, 1.6)
+            if d < CLOSER && c.loose < TUFTS { c.loose += 1; c.kick_up(s, x, z, 0.0 - s.mobs[i].yaw.sin() * 0.6, 0.0 - s.mobs[i].yaw.cos() * 0.6, 1.6, 0.12) }
+        }
+        // One at a time, and not often: it is only funny when it is rare.
+        if c.pop_for <= 0.0 && q.k > TIGHT && !busy && !big && d < CLOSER + 2.0 && c.crowd > 6 { b.pop = 0.0; c.pop_for = c.rng.range(9.0, 18.0); c.squeal(x, z, kind, 0.8) }
+    }
+    c.jostles[i] = b
+    if b.pop < POP { out.up = (b.pop / POP * sim.PI).sin() * 0.85; out.nod = (b.pop * 26.0).sin() * 0.12 }
+    out.flat = pressed_by(b.land, 0.8)
+    let lean = reel(b.since, b.hard) * 0.42
+    out.a = b.a
+    out.lean = if busy { lean * 0.3 } else { lean }
+    if busy { return out }
+    // One whole step, so that the legs are back where they were.
+    out.step = if b.hard > 0.2 { sim.smooth(0.0, 0.5, b.since) * sim.TAU } else { 0.0 }
+    out.nod += b.dig * 0.15
+    // About one in three takes it personally.
+    if b.hard > 0.25 && b.since < 1.1 && sim.hash2(i.to_i32(), (s.ticks / 240).to_i32(), 7219) < 0.35 {
+        let (on, peck) = cross_look(b.since)
+        out.turn = sim.clampf(sim.wrap_pi(b.a + sim.PI - s.mobs[i].yaw), -2.2, 2.2) * on
+        out.nod += peck * 0.34
+    }
+    out
+}
+
+/// Straw, fluff and dust off somebody who has just been shoved, more for a harder one.
+priv fn Scene.ruffled(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, b: Jostle, d: f32) {
+    let kind = s.mobs[i].kind
+    if c.rng.chance(0.12 + b.hard * 0.25) { c.squeal(x, z, kind, b.hard) }
+    if d > CLOSER || c.loose >= TUFTS { return }
+    c.loose += 1
+    let (vx, vz) = (b.a.sin(), b.a.cos())
+    // Straw off a paper hat's lining, or fur.
+    let (r, g, bl): (f32, f32, f32) = if kind == sim.TEMP { (0.86, 0.78, 0.55) } else if kind == sim.MACAQUE { (0.52, 0.40, 0.28) } else { (0.58, 0.53, 0.47) }
+    c.burst(Bit { kind: .Feather, x, y: y + 0.8, z, vx: vx * 0.9, vz: vz * 0.9, life: 1.1, size: 0.075, r, g, b: bl, drag: 2.2, fall: 1.8, ..BIT }, 1 + (b.hard * 4.0).to_u32(), 0.9, 1.7)
+    if b.hard > 0.25 { c.kick_up(s, x, z, vx * 0.8, vz * 0.8, 1.0 + b.hard * 3.0, b.hard * 0.5) }
+}
+
+/// Somebody squeaks, unless somebody else has only just done so.
+priv fn Scene.squeal(mut c: Scene, x: f32, z: f32, kind: u32, hard: f32) {
+    if c.squeak_for > 0.0 || kind == sim.TRACKER { return }
+    c.squeak_for = c.rng.range(1.8, 3.6)
+    c.squeaks.push(Squeak { x, z, kind, hard })
+}
+
+/// Once a picture, before anybody is drawn.
+fn Scene.jostling(mut c: Scene, dt: f32) {
+    c.loose = 0
+    c.pop_for = sim.maxf(c.pop_for - dt, 0.0)
+    c.squeak_for = sim.maxf(c.squeak_for - dt, 0.0)
+}
