@@ -63,7 +63,7 @@ Stand still at the end of a wall or behind a tree and aim past it. The dodo puts
 - In the mill there is no peeking.
 
 ## The dark
-<!-- also: shadow shadows light lantern lanterns lamp lamps blow out dark night darkness moon -->
+<!-- also: shadow shadows light lights lantern lanterns lamp lamps blow out put out dark night darkness moon -->
 
 In full dark you are close to half as easy to see. It is dark at dusk, dim indoors at any hour, and a little dim under trees. A lantern spoils it for 7 metres round.
 

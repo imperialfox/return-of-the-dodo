@@ -36,7 +36,7 @@ The game says little unless you ask.
 - Pick where to go and how rough it will be [at the hatch](nest.md). Start with the Cane Coast. Gentle also marks the ways out.
 
 ## Your first ten minutes
-<!-- also: strategy advice -->
+<!-- also: strategy advice start quiet empty nobody around -->
 
 1. You surface on the south shore, near the fishing village of Trou Rouille. Open the map.
 2. Search the village houses. Two or three clerks are usually about, so look before you walk in.
