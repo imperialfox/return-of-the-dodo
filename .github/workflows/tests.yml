@@ -26,6 +26,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      looks: ${{ steps.plan.outputs.looks }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -42,6 +43,7 @@ jobs:
           [ -z "$ALSO" ] || args="$args --also $ALSO"
           node scripts/test.mjs $args --plan | tee -a "$GITHUB_STEP_SUMMARY"
           echo "matrix=$(node scripts/test.mjs $args --matrix)" >> "$GITHUB_OUTPUT"
+          echo "looks=$(git diff --name-only origin/main...HEAD -- game/art web/gl.js web/shaders.js tests/cost.cjs | grep -v _tests | head -1)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         id: blood
         with: { path: ~/.local/blood, key: 'blood-${{ env.BLOOD }}' }
@@ -94,9 +96,30 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: 'logs-${{ matrix.part.n }}', path: tests/out/logs, retention-days: 7 }
+  # Slow changes are caught here, before they reach the page: this version and main draw the same places by turns.
+  cost:
+    needs: build
+    if: ${{ github.event_name == 'pull_request' && needs.build.outputs.looks != '' && !contains(github.event.pull_request.labels.*.name, 'heavier') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - uses: actions/cache/restore@v4
+        with: { path: ~/.local/blood, key: 'blood-${{ env.BLOOD }}', fail-on-cache-miss: true }
+      - run: command -v wasm-ld || { command -v wasm-ld-18 && sudo ln -s "$(command -v wasm-ld-18)" /usr/local/bin/wasm-ld; } || { sudo apt-get update -q && sudo apt-get install -yq lld-18 && sudo ln -sf /usr/bin/wasm-ld-18 /usr/local/bin/wasm-ld; }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/ms-playwright, key: 'playwright-${{ env.PLAYWRIGHT }}' }
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@$PLAYWRIGHT && npx playwright install chromium
+      - run: node tests/cost.cjs origin/main | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
   result:
-    needs: [build, rules, browser]
+    needs: [build, rules, browser, cost]
     if: ${{ !cancelled() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-24.04
     steps:
-      - run: '[ "${{ needs.build.result }}" = success ] && [ "${{ needs.rules.result }}" = success ] && { [ "${{ needs.browser.result }}" = success ] || [ "${{ needs.browser.result }}" = skipped ]; }'
+      - run: '[ "${{ needs.build.result }}" = success ] && [ "${{ needs.rules.result }}" = success ] && { [ "${{ needs.browser.result }}" = success ] || [ "${{ needs.browser.result }}" = skipped ]; } && { [ "${{ needs.cost.result }}" = success ] || [ "${{ needs.cost.result }}" = skipped ]; }'

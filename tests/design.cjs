@@ -44,7 +44,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  design
   await hit(T.wiki); await fits('wiki'); await hit(1304); await fits('wiki_page'); await hit(1);
   await hit(T.map); await fits('map'); const h2 = await hp(); await step(60); check(await hp() < h2, 'the map does not stop the raid'); await hit(1);
   await hit(T.bag); await fits('bag'); await hit(1);
-  await hit(T.pause); await fits('pause'); await hit(601); await fits('settings'); await hit(3419); await fits('sight'); await hit(1);
+  await hit(T.pause); await fits('pause'); await hit(601); await fits('settings'); await hit(706); await fits('graphics'); await hit(1); await hit(3419); await fits('sight'); await hit(1);
   // The cyclone finishes what it started; the last page has to fit too.
   await hit(1); if ((await controls()).some((q) => q.id === 600)) await hit(600);
   for (let i = 0; i < 60 && await screen() !== 12; i++) await step(120);

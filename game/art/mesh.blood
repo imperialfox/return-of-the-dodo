@@ -36,7 +36,7 @@ pub fn M.roll(m: M, a: f32) -> M { let (s, c) = (a.sin(), a.cos()); m.mul(M { ax
 pub fn M.grow(m: M, x: f32, y: f32, z: f32) -> M { M { ax: m.ax * x, ay: m.ay * x, az: m.az * x, bx: m.bx * y, by: m.by * y, bz: m.bz * y, cx: m.cx * z, cy: m.cy * z, cz: m.cz * z, ..m } }
 pub fn M.size(m: M, s: f32) -> M { m.grow(s, s, s) }
 
-/// Floats per vertex: position 3, normal 3, colour 3, occlusion, roughness, glow, wind, tint share. A tint share below nothing says what it is made of, in sixteenths: see `Pen.stuff`.
+/// Floats per vertex: position 3, normal 3, colour 3, occlusion, roughness, glow, wind, tint share. A tint share below nothing says what it is made of, over 127, below sixteen: see `Pen.stuff`.
 pub const STRIDE: u64 = 14
 
 pub struct Mesh { pub v: Vec<f32>, pub i: Vec<u32> }
@@ -100,7 +100,7 @@ pub fn Pen.vert(mut p: Pen, x: f32, y: f32, z: f32, nx: f32, ny: f32, nz: f32) {
     let oz = (m.bx * m.cy - m.by * m.cx) * nx + (m.cx * m.ay - m.cy * m.ax) * ny + (m.ax * m.by - m.ay * m.bx) * nz
     let l = sim.maxf((ox * ox + oy * oy + oz * oz).sqrt(), 0.0000001)
     let k = 1.0 + (sim.vnoise(wx * 3.1 + wy * 1.7, wz * 3.1 - wy * 2.3, 77) - 0.5) * 2.0 * p.grain
-    let v: [f32; 14] = [wx, wy, wz, ox / l, oy / l, oz / l, p.r * k, p.g * k, p.b * k, p.ao, p.rough, p.glow, p.wind, if p.made > 0 && p.stand > 0.0 { p.made_code(wy) } else if p.stuff > 0 { p.stuff.to_f32() * -0.0625 } else { p.tint }]
+    let v: [f32; 14] = [wx, wy, wz, ox / l, oy / l, oz / l, p.r * k, p.g * k, p.b * k, p.ao, p.rough, p.glow, p.wind, if p.made > 0 && p.stand > 0.0 { p.made_code(wy) } else if p.stuff > 0 { p.stuff.to_f32() / -127.0 } else { p.tint }]
     for q in v { p.mesh.v.push(q) }
 }
 

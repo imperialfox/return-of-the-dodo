@@ -57,8 +57,28 @@ One dodo at the same spot, 1280 × 720, old build against new, middle of 12 alte
 
 Records of 2026-12-28 from 20:28 to 23:33 UTC, about an hour and a half of play on the Mac with Picture quality on High: 60 pictures a second throughout. The one uneven moment (12 late pictures in nine seconds) came with 508 draw calls a picture. Animals were drawn part by part, one animal at a time. `Scene.gather` now puts everything of one kind together: a full mill in horde mode went from 163 runs to 37 before shadows, with 119 comparison pictures the same.
 
+## Graphics levels, 2026-12-29
+Settings has a Graphics page with six levels and Automatic. `LEVELS` in `web/gl.js` says what each draws, `share` in `game/art/part.blood` how much of the low growth, `Scene.shine` how many lamps. A richer thing goes on High and is left out further down, never the other way round.
+
+| | Saver | Low | Balanced | High | Ultra | Max |
+|---|---|---|---|---|---|---|
+| Pixels, millions at most | 0.6 | 1.1 | 1.9 | 3.6 | 5.8 | 9.6 |
+| Edges smoothed | once | once | 4 samples | 4 samples | 4 samples | 4 samples |
+| Shadows | 1 look, 1024 | 4 looks, 2048 | soft, 2048 | soft, 2048 | soft, 4096 | soft, 4096 |
+| Corners darkened, sunbeams | no, no | no, no | yes, no | yes, yes | yes, yes | yes, yes |
+| Undergrowth | a third of the turf | half | without tall grass, litter, stones, daisies | all | all | all |
+| Lamps | 3 | 5 | 8 | 8 | 8 | 8 |
+| Enemies | light | light | full | full | full | full |
+| Pictures a second | 60 at most | free | free | free | free | free |
+| Village at 1920 x 1080, ms in software | 262 | 562 | 1179 | 2009 | 2742 | 4470 |
+
+Automatic starts at High, softens the picture in small steps, and only then goes to Balanced, Low and Saver. No level has been timed on the Mac or an iPhone, and heat on a phone is unknown.
+
+## Before anything that changes the looks is merged
+`node tests/cost.cjs origin/main` draws seven places in the older version and in this one, by turns in one browser, and fails if one takes more than 10% longer or has more than 20% more triangles. GitHub runs it on every pull request that touches `game/art`, `web/gl.js` or `web/shaders.js`. Where a change is worth more than that, say so in the pull request and give it the label `heavier`. It draws in software: good for comparing two versions, no guide to what a graphics card finds dear.
+
 ## If it is slow
-Set Picture quality to Low. For work on it, on the evidence of the Mac: draw fewer pixels first, then use 2 samples instead of 4 (0.3 to 0.5 ms). Grass, the shadow map and ambient occlusion each cost little there.
+Set Graphics to Low, or Saver on a phone. For work on it, on the evidence of the Mac: draw fewer pixels first, then use 2 samples instead of 4 (0.3 to 0.5 ms). Grass, the shadow map and ambient occlusion each cost little there.
 
 ## The player's zoom, 2026-12-28
 
@@ -117,3 +137,7 @@ Leaves went from two triangles to four, and a leaf inside a neighbouring clump i
 ### Things along the walls, and boulders (2026-12-29)
 
 Measured together with the trees above, against the build before both, same method on a busier machine: meadow 1,093 to 1,152 ms, village 1,229 to 1,277, beach 1,167 to 1,178, wood 1,787 to 1,856, highland forest 1,479 to 1,553, so 1 to 5% for the two together. Up to 6 more draws in the village. Not measured on the Mac or an iPhone.
+
+### The same scenery, made cheaper (2026-12-29)
+
+`tests/cost.cjs` found the second round of scenery up to 26% slower (the tea house). Each material looked up the noise inside its own branch, and a machine that runs all branches pays for all of them. Now every material shares two looks. Trees have fewer, larger leaves, climbers a third fewer, boulders a third of the triangles. In the last run the seven places came out 3 to 12% slower than the graphics levels without this scenery (garden 12%, tea house 11%, mill 10%), with 6 to 18% more triangles. The test swings by about 5% from run to run. Not measured on the Mac or an iPhone. On Saver nothing stands along the walls and no small animals come, on Low half as many come.

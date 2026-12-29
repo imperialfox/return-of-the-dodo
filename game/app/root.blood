@@ -47,6 +47,15 @@ pub fn dodo_font(h: u64, table: [f32]) -> u32 {
     1
 }
 
+/// How much of the scene to draw, 0 Saver to 5 Max. The host decides, because on Automatic only it knows how the card is doing.
+@export("dodo_detail")
+pub fn dodo_detail(h: u64, n: u32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    a.scene.detail = if n > 5 { 3 } else { n }
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
 /// Prepare text for the host to store: 0 the save, 1 the settings, 2 the wiki's question, 3 the titles it answers with, 4 this dodo, for sharing a raid, 5 what the player goes by, 6 a still of the raid (see `App.take_still`), 7 what the player says felt wrong, 8 what the raid that has just ended came to, 9 what was asked of the shelf, 10 what each gun has done this raid, 11 how this dodo looks to friends in the Nest. Read it with `dodo_bytes`.
 @export("dodo_write")
 pub fn dodo_write(h: u64, what: u32) -> u32 {
@@ -137,6 +146,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if !whole.contains("\"said\":") { whole = ending(whole, ",\"said\":[],\"cmds\":[]}") }
         // And how dark it is out of sight.
         if !whole.contains("\"shade\":") { whole = ending(whole, ",\"shade\":0.5}") }
+        // And those from before the scenery could be thinned.
+        if !whole.contains("\"scenery\":") { whole = ending(whole, ",\"scenery\":1.0}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
         got.mend()
         a.set = got
@@ -375,7 +386,7 @@ priv fn App.pointer(a: App) -> u32 {
 }
 
 priv fn screen_no(s: Screen) -> u32 {
-    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19, .Ship => 20, .Story => 21, .Proofs => 22, .Sight => 24, .About => 25, .Shift => 27, .Glass => 28, .Line => 29 }
+    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19, .Ship => 20, .Story => 21, .Proofs => 22, .Sight => 24, .About => 25, .Shift => 27, .Glass => 28, .Line => 29, .Graphics => 30 }
 }
 
 @export("dodo_bytes")
