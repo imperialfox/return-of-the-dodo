@@ -20,7 +20,7 @@ Aim with the mouse. The left button fires, and the right button steadies your ai
 | Creep | C | Eye |
 | Peck | V | Beak |
 | Reload | R | Circling arrow |
-| Change rounds | T | Tap the gun card |
+| Change rounds | T | Tap the gun in hand on the hotbar |
 | Mend | Q | Cross |
 | Throw | G | Drag its button and let go, or tap |
 | Swap throw | X | Small arrows beside the throw button |
@@ -45,9 +45,9 @@ Aim with the mouse. The left button fires, and the right button steadies your ai
 <!-- end -->
 
 ## The hotbar
-<!-- also: hotbar quickbar quick slot slots bar number numbers assign shortcut belt equip bottom -->
+<!-- also: hotbar quickbar quick slot slots bar number numbers assign shortcut belt equip bottom ammo counter rounds left -->
 
-The row of nine squares at the bottom of the screen. Slots 1 and 2 are your two guns and take nothing else. Slots 3 to 9 hold things to use or throw: medicine, food, drink and tins. A slot stands for a kind of thing, so it finds the next bandage by itself, and turns pale when you have none.
+The row of nine squares at the bottom of the screen. Slots 1 and 2 are your two guns and take nothing else. Each shows the rounds loaded and, under them, the rounds left for it in your pockets; red means nearly out. Slots 3 to 9 hold things to use or throw: medicine, food, drink and tins. A slot stands for a kind of thing, so it finds the next bandage by itself, and turns pale when you have none. In [horde mode](horde.md) slots the mill has no use for are left out.
 
 - **Keyboard**: press the number. For something to throw, hold the number, aim with the mouse and let go.
 - **Controller**: D-pad right moves to the next thing you carry, and RB uses it. For something to throw, hold RB, aim and let go. Y still swaps guns, and D-pad left still mends.
@@ -94,7 +94,7 @@ The controller shakes for what happens to you: every gun has its own kick, a kil
 | Peck | LB | Beak |
 | Reload | X | Circling arrow |
 | Swap gun | Y | Two arrows |
-| Change rounds | D-pad up | Tap the gun card |
+| Change rounds | D-pad up | Tap the gun in hand on the hotbar |
 | Mend | D-pad left | Cross |
 | Use slot, throw | RB | Tap it on the hotbar, or drag to throw |
 | Next slot | D-pad right | Tap the one you want |

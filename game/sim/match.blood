@@ -1,0 +1,520 @@
+/// Dodo against dodo: duels, everyone for themselves, and party games. One frame for all of them, and what each kind does with it.
+///
+/// Whoever is in charge starts one, where they stand. From then on the trip counts for nobody, the staff are gone, the
+/// ways out are shut and nobody dies of anything. All of it is part of the shared rules, so every copy keeps the same score.
+namespace sim
+
+/// They travel, so a number keeps its meaning.
+pub const PLAY_DUEL: u32 = 1
+pub const PLAY_FFA: u32 = 2
+pub const PLAY_GUNS: u32 = 3
+pub const PLAY_HILL: u32 = 4
+pub const PLAY_TAG: u32 = 5
+pub const PLAY_HIDE: u32 = 6
+pub const PLAY_CATCH: u32 = 7
+pub const PLAY_RACE: u32 = 8
+const PLAYS: u32 = 8
+
+/// Where a game has got to: ready, going, between two rounds, and won.
+pub const NO_PLAY: u32 = 0
+pub const GET_READY: u32 = 1
+pub const GOING: u32 = 2
+pub const ROUND_OVER: u32 = 3
+pub const ALL_OVER: u32 = 4
+
+/// For whoever is in charge, like the other calls below 20.
+pub const CALL_PLAY: u64 = 11
+pub const CALL_NEED: u64 = 12
+pub const CALL_HANDICAP: u64 = 13
+pub const CALL_GUNS: u64 = 14
+pub const CALL_SWAP: u64 = 15
+pub const CALL_BOUNTY: u64 = 16
+/// Nobody asks for these. They are only announced.
+pub const SAID_FELL: u64 = 17
+pub const SAID_CAUGHT: u64 = 18
+pub const SAID_WON: u64 = 19
+
+/// How far the ground of a game goes, and how big the hill in the middle is.
+pub const PITCH_R: f32 = 24.0
+pub const HILL_R: f32 = 4.0
+const READY_FOR: f32 = 3.0
+/// How long the others have to hide, and how long a game of chase lasts.
+const HIDE_FOR: f32 = 20.0
+const CHASE_FOR: f32 = 120.0
+const RACE_FOR: f32 = 300.0
+const BACK_IN: f32 = 2.5
+const SPARED: f32 = 1.5
+const TOUCH: f32 = 1.15
+/// Who hurt somebody last counts for this many ticks.
+const BLAME: u64 = 600
+/// The gun for each point in the gun game. The last one has to be used too.
+pub const LADDER: [u32; 5] = [G_PISTOL, G_SMG, G_SHOT, G_CARB, G_BOLT]
+
+pub struct Match {
+    pub kind: u32
+    pub stage: u32
+    /// Seconds left of this stage, where it has an end, and how long the round has gone on.
+    pub left: f32
+    pub gone: f32
+    /// The middle of it, or where a race ends.
+    pub x: f32
+    pub z: f32
+    /// Who takes part.
+    pub plays: [bool; 4]
+    pub score: [f32; 4]
+    pub need: f32
+    /// 1 for whoever is it, seeks, or has been caught by them.
+    pub side: [u32; 4]
+    /// Seconds until each is back on its feet, and after that until it can be hurt or caught.
+    pub out: [f32; 4]
+    pub spared: [f32; 4]
+    pub blame: [u64; 4]
+    pub blamed: [u64; 4]
+    /// `NOBODY` until somebody has won, or if nobody did.
+    pub winner: u64
+    pub rounds: u32
+    /// These last from one game to the next: hearts taken off, which gun everybody has (0 is their own), who is worth three, and the score to reach (0 is the usual).
+    pub hand: [u32; 4]
+    pub guns: u32
+    pub bounty: u64
+    pub goal: u32
+    /// Whether dodos could hurt each other before.
+    pub was: bool
+}
+
+pub fn no_match() -> Match {
+    Match { kind: 0, stage: NO_PLAY, left: 0.0, gone: 0.0, x: 0.0, z: 0.0, plays: [false, false, false, false], score: [0.0, 0.0, 0.0, 0.0], need: 0.0, side: [0, 0, 0, 0], out: [0.0, 0.0, 0.0, 0.0], spared: [0.0, 0.0, 0.0, 0.0],
+        blame: [NOBODY, NOBODY, NOBODY, NOBODY], blamed: [0, 0, 0, 0], winner: NOBODY, rounds: 0, hand: [0, 0, 0, 0], guns: 0, bounty: NOBODY, goal: 0, was: false }
+}
+
+/// Is a game on, or just over? Then there are no staff and no way home.
+pub fn Match.on(m: Match) -> bool { m.stage != NO_PLAY && m.stage != ALL_OVER }
+pub fn shoots(kind: u32) -> bool { kind >= PLAY_DUEL && kind <= PLAY_HILL }
+/// Nobody may leave the ground these are played on.
+pub fn Match.fenced(m: Match) -> bool { m.on() && m.kind != PLAY_RACE }
+/// Lying there, waiting to be back.
+pub fn Sim.benched(s: Sim, i: u64) -> bool { i < 4 && s.house.game.on() && s.house.game.out[i] > 0.0 }
+priv fn Sim.takes_part(s: Sim, i: u64) -> bool { i < s.seats.len() && s.house.game.plays[i] && s.live(i) && !(i < s.away.len() && s.away[i]) }
+priv fn Sim.players(s: Sim) -> u64 { let n: u64 = 0; for i in 0..s.seats.len() { if s.takes_part(i) { n += 1 } }; n }
+
+/// Does nothing hurt whoever is sitting just now?
+pub fn Sim.spared(s: Sim) -> bool {
+    let g = s.house.game
+    if g.stage == NO_PLAY { return false }
+    g.stage != GOING || !shoots(g.kind) || !g.plays[s.at] || g.out[s.at] > 0.0 || g.spared[s.at] > 0.0
+}
+
+/// What a dodo gets to do of what it wants to.
+pub fn Sim.leashed(s: Sim, i: u64, want: Intent) -> Intent {
+    let g = s.house.game
+    if !g.on() { return want }
+    if g.out[i] > 0.0 { let w = idle_intent(); w.ax = want.ax; w.az = want.az; return w }
+    let w = want
+    // One hides while the other waits. Everywhere else all wait alike.
+    let held = g.plays[i] && (g.stage == GET_READY && (g.kind != PLAY_HIDE || g.side[i] == 1))
+    if held { w = rooted(w) }
+    if g.stage != GOING || !shoots(g.kind) || !g.plays[i] { w.fire = false; w.peck = false; w.toss = false }
+    w
+}
+
+// ── starting and stopping ──────────────────────────────────────────────────────────────
+
+/// What whoever is in charge asked for about games. `me` is sitting.
+pub fn Sim.heed_match(mut s: Sim, what: u64, me: u64, to: u64, j: u64) -> bool {
+    let friend = to < s.seats.len() && s.live(to)
+    if what == CALL_PLAY {
+        if j == 0 { if s.house.game.stage == NO_PLAY { return false }; s.call_off(); s.announce(what, ALL, 0); return true }
+        if j > PLAYS.to_u64() || !s.world.outdoors() || !s.begin_match(j.to_u32(), me, to) { return false }
+        s.sit(me)
+        s.announce(what, to, j)
+        return true
+    }
+    if what == CALL_NEED { if j > 50 { return false }; s.house.game.goal = j.to_u32(); if j > 0 && s.house.game.on() && s.house.game.kind != PLAY_GUNS && shoots(s.house.game.kind) { s.house.game.need = j.to_f32() }; s.announce(what, ALL, j); return true }
+    if what == CALL_HANDICAP { if !friend || j > 90 { return false }; s.house.game.hand[to] = j.to_u32(); s.announce(what, to, j); return true }
+    if what == CALL_BOUNTY { if to != ALL && !friend { return false }; s.house.game.bounty = if to == ALL { NOBODY } else { to }; s.announce(what, to, 0); return true }
+    // Guns are given out for a game, and only there: anywhere else it would be a way to have what one has not found.
+    if what == CALL_GUNS {
+        if j > 5 { return false }
+        s.house.game.guns = j.to_u32()
+        if s.house.game.on() && shoots(s.house.game.kind) && s.house.game.kind != PLAY_GUNS { for i in 0..s.seats.len() { if s.takes_part(i) { s.sit(i); s.arm() } } }
+        s.sit(me)
+        s.announce(what, ALL, j)
+        return true
+    }
+    if what == CALL_SWAP {
+        if !s.house.game.on() || !shoots(s.house.game.kind) || s.house.game.kind == PLAY_GUNS || s.players() < 2 { return false }
+        let ring: Vec<u64> = []
+        for i in 0..s.seats.len() { if s.takes_part(i) { ring.push(i) } }
+        let held: Vec<Item> = []
+        for i in ring { s.sit(i); held.push(s.pro.worn[0]); held.push(s.pro.worn[1]) }
+        for k in 0..ring.len() {
+            s.sit(ring[k])
+            let from = (k + ring.len() - 1) % ring.len()
+            s.pro.worn[0] = held[from * 2]
+            s.pro.worn[1] = held[from * 2 + 1]
+            s.stock_up()
+        }
+        s.sit(me)
+        s.announce(what, ALL, 0)
+        return true
+    }
+    false
+}
+
+priv fn Sim.begin_match(mut s: Sim, kind: u32, me: u64, to: u64) -> bool {
+    let old = s.house.game
+    let g = no_match()
+    g.kind = kind
+    g.hand = old.hand
+    g.guns = old.guns
+    g.bounty = old.bounty
+    g.goal = old.goal
+    g.rounds = old.rounds + 1
+    g.was = if old.stage == NO_PLAY { s.pvp } else { old.was }
+    let n: u64 = 0
+    for i in 0..s.seats.len() { g.plays[i] = s.live(i) && !(i < s.away.len() && s.away[i]) && (kind != PLAY_DUEL || i == me || i == to); if g.plays[i] { n += 1 } }
+    if n < 2 { return false }
+    s.sit(me)
+    g.x = s.me.x
+    g.z = s.me.z
+    if kind == PLAY_RACE {
+        // The nearest way out that is still a run.
+        let best: f32 = 9999.0
+        for e in s.world.exits { let d = dist(s.me.x, s.me.z, e.x, e.z); if d > 30.0 && d < best { best = d; g.x = e.x; g.z = e.z } }
+        if best > 9000.0 { return false }
+    }
+    g.need = if kind == PLAY_GUNS { LADDER.len().to_f32() } else if !shoots(kind) { 0.0 } else if g.goal > 0 { g.goal.to_f32() } else if kind == PLAY_DUEL { 2.0 } else if kind == PLAY_FFA { 10.0 } else { 30.0 }
+    if kind >= PLAY_TAG && kind <= PLAY_CATCH {
+        // A different one each time.
+        let k = g.rounds.to_u64() % s.seats.len()
+        while !g.plays[k] { k = (k + 1) % s.seats.len() }
+        if to < s.seats.len() && to != me && g.plays[to] { k = to }
+        g.side[k] = 1
+    }
+    s.house.game = g
+    s.void_all()
+    s.pvp = shoots(kind)
+    s.mobs.clear()
+    s.after.clear()
+    s.shots.clear()
+    s.pots.clear()
+    s.patches.clear()
+    // Whoever is on the ground gets up for it, and nobody plays in a borrowed coat.
+    for i in 0..s.seats.len() { if s.takes_part(i) { s.sit(i); s.down = 0.0; s.lift = 0.0; s.me.guise = .None } }
+    s.line_up()
+    true
+}
+
+/// Everybody to their places, whole again, and a moment to get ready.
+priv fn Sim.line_up(mut s: Sim) {
+    let kind = s.house.game.kind
+    let n = s.players()
+    let k: u64 = 0
+    for i in 0..s.seats.len() {
+        s.house.game.out[i] = 0.0
+        s.house.game.spared[i] = 0.0
+        s.house.game.blame[i] = NOBODY
+        if !s.takes_part(i) { continue }
+        s.sit(i)
+        if shoots(kind) {
+            let q = TAU * k.to_f32() / n.to_f32() + 0.8
+            let p = s.pitch_spot(s.house.game.x + q.sin() * PITCH_R * 0.62, s.house.game.z + q.cos() * PITCH_R * 0.62)
+            s.stand_at(p)
+            s.arm()
+        } else { s.hearty() }
+        k += 1
+    }
+    s.house.game.stage = GET_READY
+    s.house.game.left = if kind == PLAY_HIDE { HIDE_FOR } else { READY_FOR }
+    s.house.game.gone = 0.0
+}
+
+/// The end of it, whoever won. The trip goes on, still for nobody.
+priv fn Sim.call_off(mut s: Sim) {
+    for i in 0..s.seats.len() { if s.house.game.plays[i] && s.live(i) { s.sit(i); s.hearty() } }
+    s.pvp = s.house.game.was
+    let old = s.house.game
+    let g = no_match()
+    g.hand = old.hand
+    g.guns = old.guns
+    g.bounty = old.bounty
+    g.goal = old.goal
+    g.rounds = old.rounds
+    g.kind = old.kind
+    s.house.game = g
+}
+
+/// Ground near here that can be walked to from the middle.
+priv fn Sim.pitch_spot(mut s: Sim, x: f32, z: f32) -> P2 {
+    let (cx, cz) = (s.house.game.x, s.house.game.z)
+    for k in 0..5u32 {
+        // Closer in each time, until it is the middle itself, where somebody was standing.
+        let f = 1.0 - k.to_f32() * 0.2
+        let p = s.clear_spot(cx + (x - cx) * f, cz + (z - cz) * f)
+        if dist(p.x, p.z, cx, cz) < PITCH_R - 1.0 && s.world.inside(p.x, p.z) == s.world.inside(cx, cz) && (s.world.touches(cx, cz, p.x, p.z) || s.nav.route(s.world, p2(cx, cz), p).len() > 0) { return p }
+    }
+    p2(cx, cz)
+}
+
+priv fn Sim.stand_at(mut s: Sim, p: P2) {
+    s.land_at(p)
+    s.me.hid = .None
+    s.me.peep = .None
+    s.me.yaw = yaw_of(s.house.game.x - p.x, s.house.game.z - p.z)
+}
+
+/// On its feet, unhurt and rested.
+priv fn Sim.hearty(mut s: Sim) {
+    s.me.dead = false
+    s.me.swap = 0.0
+    s.me.bleed = 0.0
+    s.me.reload = 0.0
+    s.me.heal = 0.0
+    s.me.dodge = 0.0
+    s.me.wind = 100.0
+    s.stun = 0.0
+    s.me.hp = s.max_hp()
+}
+
+/// Whole, less any handicap, and with the gun this game is played with.
+priv fn Sim.arm(mut s: Sim) {
+    s.hearty()
+    s.me.hp *= 1.0 - s.house.game.hand[s.at].to_f32() * 0.01
+    let g = s.house.game
+    let gun = if g.kind == PLAY_GUNS { LADDER[minof(g.score[s.at].to_u32(), LADDER.len().to_u32() - 1).to_u64()] } else { g.guns }
+    if gun != 0 { s.pro.worn[0] = loaded(gun, 1.0); s.pro.worn[1] = EMPTY; s.me.slot = 0 }
+    if !is_gun(s.pro.worn[0].id) && !is_gun(s.pro.worn[1].id) { s.pro.worn[0] = loaded(G_PISTOL, 1.0); s.me.slot = 0 }
+    s.stock_up()
+}
+
+/// Full guns, whole clothes, and enough rounds in the pockets.
+priv fn Sim.stock_up(mut s: Sim) {
+    s.me.reload = 0.0
+    if !is_gun(s.pro.worn[s.me.slot.to_u64()].id) { s.me.slot = if is_gun(s.pro.worn[0].id) { 0 } else { 1 } }
+    for i in 0..2u64 {
+        let it = s.pro.worn[i]
+        if !is_gun(it.id) { continue }
+        let round = if it.round != 0 { it.round } else { plain_round(gun_of(it.id).cal) }
+        s.pro.worn[i].round = round
+        s.pro.worn[i].load = fitted(it).mag
+        let most = s.defs[round.to_u64()].stack
+        let has = bag_count(s.pro.pack, round)
+        if has >= most { continue }
+        let rest = bag_add(s.defs, mut s.pro.pack, item(round, most - has))
+        // Full pockets make room: it all comes back afterwards.
+        if rest.id != 0 && s.pro.pack.len() > i { let last = s.pro.pack.len() - 1 - i; s.pro.pack[last] = item(round, most) }
+    }
+    for it in mut s.pro.worn { it.cond = 1.0 }
+}
+
+// ── playing ────────────────────────────────────────────────────────────────────────────
+
+/// Whoever is sitting was hurt by this dodo.
+pub fn Sim.blame(mut s: Sim, by: u64) { if by < 4 && by != s.at { s.house.game.blame[s.at] = by; s.house.game.blamed[s.at] = s.ticks } }
+
+/// Whoever is sitting has nothing left, in a game. False if there is none on.
+pub fn Sim.falls_out(mut s: Sim) -> bool {
+    if s.house.game.stage != GOING || !s.house.game.plays[s.at] { return false }
+    let me = s.at
+    s.me.hp = 0.0
+    s.me.bleed = 0.0
+    s.me.heal = 0.0
+    s.me.reload = 0.0
+    s.me.burst = 0
+    s.me.hid = .None
+    s.me.dead = true
+    s.me.swap = 0.0
+    s.open = -1
+    s.toss = 0.0
+    s.emit(.Death, s.me.x, s.me.z, 0.0, 0.0)
+    let by = if s.house.game.blame[me] < 4 && s.ticks < s.house.game.blamed[me] + BLAME { s.house.game.blame[me] } else { NOBODY }
+    s.house.game.out[me] = BACK_IN
+    s.house.game.blame[me] = NOBODY
+    s.announce(SAID_FELL, if by < 4 { by } else { ALL }, 0)
+    let kind = s.house.game.kind
+    if kind == PLAY_DUEL {
+        // The other one has the round, whatever did it.
+        for i in 0..s.seats.len() { if i != me && s.house.game.plays[i] { s.point(i, me) } }
+        if s.house.game.stage == GOING { s.house.game.stage = ROUND_OVER; s.house.game.left = BACK_IN; s.house.game.out[me] = BACK_IN + 1.0 }
+    } else if by < 4 && kind != PLAY_HILL { s.point(by, me) }
+    true
+}
+
+/// For putting somebody down, who may have a price on their head.
+priv fn Sim.point(mut s: Sim, i: u64, whom: u64) {
+    let kind = s.house.game.kind
+    s.house.game.score[i] += if kind == PLAY_FFA && s.house.game.bounty == whom { 3.0 } else { 1.0 }
+    if s.house.game.score[i] >= s.house.game.need { s.won(i); return }
+    if kind == PLAY_GUNS { let was = s.at; let hp = 0.0; s.sit(i); hp = s.me.hp; let gun = LADDER[s.house.game.score[i].to_u64()]; s.pro.worn[0] = loaded(gun, 1.0); s.me.slot = 0; s.stock_up(); s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0); s.me.hp = hp; s.sit(was) }
+}
+
+priv fn Sim.won(mut s: Sim, who: u64) {
+    s.house.game.winner = who
+    s.house.game.stage = ALL_OVER
+    s.house.game.left = 0.0
+    s.pvp = s.house.game.was
+    let was = s.at
+    for i in 0..s.seats.len() { if s.house.game.plays[i] && s.live(i) { s.house.game.out[i] = 0.0; s.sit(i); s.hearty() } }
+    s.sit(was)
+    s.announce(SAID_WON, if who < 4 { who } else { ALL }, s.house.game.kind.to_u64())
+}
+
+/// After everything else on a tick. Leaves whoever it likes sitting.
+pub fn Sim.match_tick(mut s: Sim, dt: f32) {
+    if s.house.game.stage == NO_PLAY { return }
+    if s.mobs.len() > 0 { s.mobs.clear(); s.after.clear() }
+    if s.house.game.stage == ALL_OVER { return }
+    let kind = s.house.game.kind
+    let n = s.players()
+    // The others have gone home.
+    if n < 2 { let last = NOBODY; for i in 0..s.seats.len() { if s.takes_part(i) { last = i } }; s.won(last); return }
+    s.fence()
+    for i in 0..s.seats.len() { s.house.game.spared[i] = maxf(s.house.game.spared[i] - dt, 0.0) }
+    let stage = s.house.game.stage
+    s.house.game.left -= dt
+    if stage == GET_READY {
+        if s.house.game.left > 0.0 { return }
+        s.house.game.stage = GOING
+        s.house.game.left = if kind == PLAY_RACE { RACE_FOR } else if shoots(kind) { 0.0 } else { CHASE_FOR }
+        return
+    }
+    if stage == ROUND_OVER { if s.house.game.left <= 0.0 { s.line_up() }; return }
+    s.house.game.gone += dt
+    if kind != PLAY_DUEL { s.come_back(dt) }
+    if kind == PLAY_HILL { s.hill_tick(dt) }
+    if kind == PLAY_TAG { s.tag_tick(dt) }
+    if kind == PLAY_HIDE || kind == PLAY_CATCH { s.catch_tick(dt) }
+    if kind == PLAY_RACE { s.race_tick() }
+}
+
+/// Nobody walks out of it. The edge is drawn on the ground.
+priv fn Sim.fence(mut s: Sim) {
+    if !s.house.game.fenced() { return }
+    let (cx, cz) = (s.house.game.x, s.house.game.z)
+    for i in 0..s.seats.len() {
+        if !s.takes_part(i) { continue }
+        s.sit(i)
+        let d = dist(s.me.x, s.me.z, cx, cz)
+        if d <= PITCH_R { continue }
+        let (x, z) = (cx + (s.me.x - cx) / d * PITCH_R, cz + (s.me.z - cz) / d * PITCH_R)
+        if s.world.walkable(x, z) && !s.world.blocked(x, z, 0.3) || d > PITCH_R + 2.0 { let p = if d > PITCH_R + 2.0 { s.pitch_spot(x, z) } else { p2(x, z) }; s.me.x = p.x; s.me.z = p.z }
+        s.me.vx = 0.0
+        s.me.vz = 0.0
+    }
+}
+
+/// Back on its feet, as far from the others as there is room.
+priv fn Sim.come_back(mut s: Sim, dt: f32) {
+    for i in 0..s.seats.len() {
+        if s.house.game.out[i] <= 0.0 { continue }
+        s.house.game.out[i] -= dt
+        if s.house.game.out[i] > 0.0 || !s.takes_part(i) { continue }
+        s.house.game.out[i] = 0.0
+        let best = p2(s.house.game.x, s.house.game.z)
+        let far: f32 = -1.0
+        for k in 0..8u32 {
+            let q = TAU * k.to_f32() / 8.0
+            let p = s.pitch_spot(s.house.game.x + q.sin() * PITCH_R * 0.75, s.house.game.z + q.cos() * PITCH_R * 0.75)
+            let d: f32 = 999.0
+            for j in 0..s.seats.len() { if j != i && s.takes_part(j) && s.house.game.out[j] <= 0.0 { let o = s.spot(j); d = minf(d, dist(o.x, o.z, p.x, p.z)) } }
+            if d > far { far = d; best = p }
+        }
+        s.sit(i)
+        s.stand_at(best)
+        s.arm()
+        s.house.game.spared[i] = SPARED
+    }
+}
+
+/// A second on the hill by yourself is a point. Two of them there, and it is nobody's.
+priv fn Sim.hill_tick(mut s: Sim, dt: f32) {
+    let who = NOBODY
+    for i in 0..s.seats.len() {
+        if !s.takes_part(i) || s.house.game.out[i] > 0.0 { continue }
+        let p = s.spot(i)
+        if dist(p.x, p.z, s.house.game.x, s.house.game.z) > HILL_R { continue }
+        if who != NOBODY { return }
+        who = i
+    }
+    if who == NOBODY { return }
+    s.house.game.score[who] += dt
+    if s.house.game.score[who] >= s.house.game.need { s.won(who) }
+}
+
+/// Within a wing's reach, with no wall between.
+priv fn Sim.touching(s: Sim, i: u64, j: u64) -> bool {
+    let (p, q) = (s.spot(i), s.spot(j))
+    dist(p.x, p.z, q.x, q.z) < TOUCH && s.world.touches(p.x, p.z, q.x, q.z)
+}
+
+/// The score is the time spent being it, and the least of it wins.
+priv fn Sim.tag_tick(mut s: Sim, dt: f32) {
+    let it = NOBODY
+    for i in 0..s.seats.len() { if s.house.game.side[i] == 1 && s.takes_part(i) { it = i } }
+    // Whoever was it has gone home.
+    if it == NOBODY { for i in 0..s.seats.len() { s.house.game.side[i] = 0 }; for i in 0..s.seats.len() { if s.takes_part(i) { it = i } }; s.house.game.side[it] = 1 }
+    s.house.game.score[it] += dt
+    if s.house.game.spared[it] <= 0.0 {
+        for i in 0..s.seats.len() {
+            if i == it || !s.takes_part(i) || !s.touching(it, i) { continue }
+            s.house.game.side[it] = 0
+            s.house.game.side[i] = 1
+            // A moment for the others to get away.
+            s.house.game.spared[i] = SPARED
+            s.sit(it)
+            s.emit(.Mark, s.me.x, s.me.z, 0.0, 0.0)
+            s.announce(SAID_CAUGHT, i, 0)
+            break
+        }
+    }
+    if s.house.game.left > 0.0 { return }
+    let best = NOBODY
+    for i in 0..s.seats.len() { if s.takes_part(i) && (best == NOBODY || s.house.game.score[i] < s.house.game.score[best]) { best = i } }
+    s.won(best)
+}
+
+/// Hiding and being caught. In the one the found are out of it, in the other they join in.
+priv fn Sim.catch_tick(mut s: Sim, dt: f32) {
+    let hide = s.house.game.kind == PLAY_HIDE
+    let left: u64 = 0
+    let seekers: u64 = 0
+    for i in 0..s.seats.len() { if s.takes_part(i) { if s.house.game.side[i] == 0 { left += 1; s.house.game.score[i] += dt } else if s.house.game.side[i] == 1 { seekers += 1 } } }
+    if seekers == 0 { s.won(NOBODY); return }
+    for i in 0..s.seats.len() {
+        if s.house.game.side[i] != 1 || !s.takes_part(i) || s.house.game.spared[i] > 0.0 { continue }
+        for j in 0..s.seats.len() {
+            if s.house.game.side[j] != 0 || !s.takes_part(j) || !s.touching(i, j) { continue }
+            s.house.game.side[j] = if hide { 2 } else { 1 }
+            s.house.game.spared[j] = SPARED
+            left -= 1
+            s.sit(j)
+            if s.me.hid is .Some(_) { s.get_out() }
+            s.sit(i)
+            s.emit(.Mark, s.me.x, s.me.z, 0.0, 0.0)
+            s.announce(SAID_CAUGHT, j, left)
+            if left == 0 { s.won(if hide { i } else { j }); return }
+        }
+    }
+    if s.house.game.left > 0.0 { return }
+    // Whoever is still out there has won, and if that is more than one, all of them.
+    let who = NOBODY
+    for i in 0..s.seats.len() { if s.takes_part(i) && s.house.game.side[i] == 0 { who = if who == NOBODY && left == 1 { i } else { NOBODY } } }
+    s.won(who)
+}
+
+/// First through the way out. How far each still has to go is on the screen, not in the score.
+priv fn Sim.race_tick(mut s: Sim) {
+    for i in 0..s.seats.len() {
+        if !s.takes_part(i) { continue }
+        let p = s.spot(i)
+        if dist(p.x, p.z, s.house.game.x, s.house.game.z) < 3.0 { s.house.game.score[i] = 1.0; s.won(i); return }
+    }
+    if s.house.game.left <= 0.0 { s.won(NOBODY) }
+}
+
+/// All of it that has to be the same in every copy, as one number.
+pub fn Match.print(m: Match) -> u32 {
+    let h = m.kind | m.stage << 4 | m.guns << 8 | m.goal << 12 ^ m.left.to_bits() ^ (if m.winner < 4 { m.winner.to_u32() } else { 15 }) << 28
+    for i in 0..4u64 { h = (h << 5 | h >> 27) ^ m.score[i].to_bits() ^ m.side[i] << 9 ^ m.out[i].to_bits() ^ m.hand[i] << 3 }
+    h
+}

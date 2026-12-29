@@ -29,6 +29,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Repair as an economy | Trader mends for a fee | Tested | Sim test |
 | Precise aim rewards | A steady shot through the middle does 1.75 times the damage | Built | |
 | Melee and stealth | Peck, decisive from behind | Tested | Sim test |
+| Hiding places, lanterns, pebbles and bait, noisy ground | Hide, make a noise, or make it dark | Tested | Sim tests, `tests/sneak.cjs` |
 | Boss with a way to read him | The Factor | Tested | `tests/coast.cjs boss`; fairness needs people |
 | A third boss who asks for something else again | The Cartographer: a roof, a hit at the right moment, or nerve | Tested | `tests/cartographer.cjs`, `cartographer_tests.blood`; fairness needs people |
 | A second boss who asks for something else | The Chief Bailiff: use the ground, not only bullets | Tested | `tests/chief.cjs`, `chief_tests.blood`; fairness needs people |
@@ -52,7 +53,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Many regions | Two: the coast and the highlands, chosen at the hatch | Tested | `highlands_tests.blood`, `tests/highlands.cjs`; balance not judged by a person |
 | Attachments and customisation | Six gun parts in three places, seen on the gun | Tested | `tests/parts.cjs` on three devices; balance untuned |
 | Throwables | Powder, chilli cloud, burning rum, each drawn where it acts; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
-| Achievements | Proof of life: 24 on two pages, no rewards, older saves credited | Tested | `proofs_tests.blood`, `tests/proofs.cjs` on three devices; not judged by a person |
+| Achievements | Proof of life: 30 on three pages, a medal for each, no rewards, older saves credited | Tested | `proofs_tests.blood`, `tests/proofs.cjs` on three devices; not judged by a person |
 | Clothes | Seven outfits, four sold and three earned by proofs, looks only | Tested | `clothes_tests.blood`, `tests/glass.cjs` on three devices; not judged by a person |
 | Melee weapons | Five things to hit people with, in a place of their own, on the Peck key | Tested | `melee_tests.blood`, `tests/melee.cjs` on three devices, robots; not judged by a person |
 | Food and drink | Tea and coconuts for wind, meals for slow health, and a light penalty for neither | Tested | `food_tests.blood`, `tests/food.cjs` on three devices, robots; not judged by a person |
@@ -62,6 +63,8 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | A wiki, in the game and on GitHub | 13 pages from one source, a search that takes everyday words and typing slips, its own button on every device | Tested | `tests/wiki.cjs` on three devices, `wiki_tests.blood`; no real phone keyboard tried |
 | Hotbar | Nine places: two for guns only, seven for things to use or throw, arranged by the player | Tested | `tests/bar.cjs` on three devices, `bar_tests.blood`; no real controller or phone tried |
 | Things to fidget with | A twirl while standing still, a burst out of a roll, kills in a row, rupees that spin into the pocket, pick-ups that sound like what they are | Tested | `tests/fidget.cjs` on three devices, `burst_tests.blood`, `fidget_tests.blood`; robots saw no change in balance; the sounds have not been judged by ear, nor a real controller or phone tried |
+| A dodo that feels walls | Bump, push, slide and lean, with a thud for each of five materials and a nudge in the controller | Built | `walls_tests.blood`, `tests/walls.cjs`, and seen up close and at play distance; the sounds have not been judged by ear, nor a real controller tried |
+| Peeking round a corner | Aim at the end of a wall: head out, picture over, noticed at 40 % of the speed, a shot steps out first | Built | `peep_tests.blood`, `tests/walls.cjs`, and seen up close and at play distance; balance not tried by a person |
 | Rebinding | 31 keys and 15 controller buttons, changed from Settings | Tested | `tests/keys.cjs mouse`, `pad`; no real controller tried |
 | Reports of what went wrong | A button and a key, and by itself after a crash: the last half minute with a note, played back exactly in the same build. Owner's copy only | Tested | `tests/tape.cjs` on three devices, `reel_tests.blood`; not yet seen from the real page |
 | Watching trips again | The last twelve, whole, with jumps; also from a file. Owner's copy only | Tested | `tests/shelf.cjs` on three devices |
@@ -74,7 +77,8 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Horde mode | Ten shifts or endless in a mill of its own: gates, guns, an engine, teas, a bench, eggs, a new enemy | Tested | `horde_tests.blood`, `tests/horde.cjs` on three devices, a scripted player that lasts 4 to 7 shifts; one player only, not judged by a person |
 | Test room shortcuts | Every named place, both bosses, weather, light, slow and stopped time | Tested | `tests/lab.cjs` on three devices, `lab_tests.blood` |
 | Live readout | Frame rate, longest wait, device, what is held, press to picture, a friend's delay | Tested | `tests/tape.cjs`; the friend's delay waits for co-op to provide it |
-| Photo mode | | Not planned | |
+| Photo mode | From the pause menu or `/photo`: the world waits, the camera goes round the dodo, four ways to look, four lights, three borders | Tested | `photo_tests.blood`, `tests/photo.cjs` on three devices; not tried on a real iPhone or controller |
+| Light motion blur, fast things only | A smear behind the dodo in a roll or a run, a charging boar, a thrown coconut; the island stays sharp. High and up, with a switch under Graphics | Tested | `trail_tests.blood`, `tests/graphics.cjs`; compared with the example Ivan picked; not timed on an iPhone |
 
 ## Where it departs on purpose
 Overload slows rather than stops. The loud exit rings a bell. The safe slot is small and grows. The hero has a beak and uses it.

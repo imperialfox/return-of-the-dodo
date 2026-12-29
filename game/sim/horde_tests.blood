@@ -26,6 +26,9 @@ test "nobody is ever shut in, and everything for sale can be stood in front of" 
     let at = p2(s.me.x, s.me.z)
     for p in s.world.posts { assert (s.nav.route(s.world, at, p2(p.x, p.z)).len() > 0) == (p.mix == 0) }
     for i in 0..3u64 { s.open_door(i) }
+    for q in s.world.stations { assert (s.nav.route(s.world, at, p2(q.x, q.z)).len() > 0) == (q.kind != S_RACK + 2) }
+    // The Overseer has a door of its own.
+    s.open_door(3)
     for p in s.world.posts { assert s.nav.route(s.world, at, p2(p.x, p.z)).len() > 0 }
     for q in s.world.stations { assert s.nav.route(s.world, at, p2(q.x, q.z)).len() > 0 }
 }
@@ -49,7 +52,7 @@ test "a shift begins, is worked, and is followed by a larger one" {
     s.me.hp = 1000000.0
     for _i in 0..4000u64 { s.tick(idle_intent()); if s.ticks % 30 == 0 { clear(mut s) }; if s.horde[0].rest > 0.0 { break } }
     assert s.tally.kills == s.shift_size(1)
-    assert s.pro.cash == s.shift_size(1) * 50
+    assert s.pro.cash == s.shift_size(1) * 40
     assert s.caches.len() == 0
     pass(mut s, 60 * 12)
     assert s.horde[0].round == 2 && s.shift_size(2) > s.shift_size(1)
@@ -109,12 +112,13 @@ test "tea wants the engine, and does what it says" {
     let s = night(0)
     s.pro.cash = 20000
     let full = s.max_hp()
-    use(mut s, S_TEA + TEA_HEALTH)
-    assert !s.tea(TEA_HEALTH) && s.pro.cash == 20000
+    use(mut s, S_TEA + TEA_PACE)
+    assert !s.tea(TEA_PACE) && s.pro.cash == 20000
+    s.horde[0].motor = .None
     use(mut s, S_ENGINE)
     assert s.lit() && s.pro.cash == 20000
     use(mut s, S_TEA + TEA_HEALTH)
-    assert s.tea(TEA_HEALTH) && s.max_hp() == full + 60.0
+    assert !s.tea(TEA_HEALTH) && s.max_hp() == full && s.pro.cash == 20000
     let slow = s.reload_time(s.held())
     use(mut s, S_TEA + TEA_RELOAD)
     assert s.reload_time(s.held()) < slow * 0.6
@@ -139,12 +143,116 @@ test "the pot of second cups runs out, and each costs more" {
 }
 
 test "the bench fits three parts and then stops" {
-    let s = night(0)
+    let s = unstaffed()
     s.pro.cash = 20000
     s.horde[0].power = true
-    for _i in 0..5u64 { use(mut s, S_BENCH) }
+    for _i in 0..5u64 { use(mut s, S_BENCH); pass(mut s, 130); if s.craft(S_BENCH) is .Some(_) { use(mut s, S_BENCH) } }
     let it = s.pro.worn[0]
-    assert it.part(0) != 0 && it.part(1) != 0 && it.part(2) != 0 && good_fit(it) && s.pro.cash == 20000 - 900 * 3
+    assert it.part(0) != 0 && it.part(1) != 0 && it.part(2) != 0 && good_fit(it) && s.pro.cash == 20000 - 900 - 1300 - 1700
+}
+
+/// A mill with nobody in it and nobody on the way.
+priv fn unstaffed() -> Sim {
+    let s = night(0)
+    s.horde[0].rest = 900.0
+    move s
+}
+
+test "a gun left at the bench is gone until it is collected, and the engine makes short work of it" {
+    let s = unstaffed()
+    s.pro.cash = 9000
+    s.pro.worn[1] = loaded(G_SMG, 1.0)
+    use(mut s, S_BENCH)
+    assert s.pro.cash == 8100 && s.pro.worn[0].id == 0 && s.held().id == G_SMG
+    // Nobody is sold a second one meanwhile, and the bench is taken.
+    use(mut s, S_BENCH)
+    assert s.pro.cash == 8100 && s.held().id == G_SMG
+    pass(mut s, 60 * 9)
+    use(mut s, S_BENCH)
+    assert s.pro.worn[0].id == 0
+    // A page that shuts loses neither the gun nor the work.
+    let .Some(q) = from_still(s.still_text()) else { assert false; return }
+    assert q.craft(S_BENCH) is .Some(j) && j.gun.id == G_PISTOL
+    pass(mut s, 60 * 2)
+    use(mut s, S_BENCH)
+    assert s.held().id == G_PISTOL && s.held().part(FIT_SIGHT) == K_LIME && s.pro.worn[1].id == G_SMG && s.craft(S_BENCH) is .None
+    // By steam, two seconds; and a bench caught in the middle by the engine is no slower than that.
+    use(mut s, S_BENCH)
+    pass(mut s, 60)
+    s.horde[0].power = true
+    pass(mut s, 125)
+    use(mut s, S_BENCH)
+    assert s.held().part(FIT_WORKS) == K_SPRING
+}
+
+test "a finished gun takes the place of the one in hand when both hands are full, as a rack does" {
+    let s = unstaffed()
+    s.pro.cash = 9000
+    use(mut s, S_BENCH)
+    assert !is_gun(s.held().id)
+    use(mut s, S_RACK + 1)
+    use(mut s, S_RACK)
+    assert is_gun(s.pro.worn[0].id) && is_gun(s.pro.worn[1].id)
+    pass(mut s, 600)
+    let was = s.held().id
+    use(mut s, S_BENCH)
+    assert s.held().id == G_PISTOL && s.pro.worn[0].id != was && s.pro.worn[1].id != was
+}
+
+test "the Rum Still wants the engine, takes a gun once, and gives it back hitting harder" {
+    let s = unstaffed()
+    s.pro.cash = 9000
+    use(mut s, S_STILL)
+    assert s.pro.cash == 9000 && is_gun(s.held().id)
+    s.horde[0].power = true
+    for id in [G_PISTOL, G_SMG, G_SHOT, G_CARB, G_BOLT] {
+        s.pro.cash = 9000
+        s.pro.worn[0] = loaded(id, 1.0)
+        s.pro.worn[1] = EMPTY
+        s.me.slot = 0
+        use(mut s, S_STILL)
+        assert s.pro.cash == 9000 - RUM_PRICE && s.pro.worn[0].id == 0
+        pass(mut s, 60 * 5)
+        use(mut s, S_STILL)
+        let it = s.held()
+        assert it.id == id && it.rum() && good_fit(it) && it.flavour() != 0 && fitted(it).dmg > gun_of(id).dmg * 1.45
+        use(mut s, S_STILL)
+        assert s.pro.cash == 9000 - RUM_PRICE && s.held().rum()
+    }
+    assert s.called(loaded(G_SHOT, 1.0).steeped()) == "Overproof Dissent" && s.called(loaded(G_BOLT, 1.0).steeped()) == "Dark Spiced Long Sunday" && s.called(loaded(G_PISTOL, 1.0)) == "Ti-Kreol"
+}
+
+test "spiced burns, overproof has them hit each other, coconut knocks back, and a boss holds his drink" {
+    let s = unstaffed()
+    s.me.x = -12.0
+    s.me.z = 5.0
+    for x in [-12.0f32, -11.0, -6.0] { s.add_mob(TEMP, x, 11.0, x, 11.0, 2.0, 0) }
+    s.add_mob(FACTOR, -19.0, 11.0, -19.0, 11.0, 2.0, 0)
+    let full = s.mobs[2].hp
+    s.spike(2, SPICED, 0.0, 1.0)
+    assert s.alight(2)
+    pass(mut s, 60)
+    assert s.mobs[2].hp < full - 5.0
+    s.spike(3, OVERPROOF, 0.0, 1.0)
+    assert !s.drunk(3)
+    // All of them drunk round a dodo: every blow is for a colleague, and it is paid for all the same.
+    let r = ringed(6, 1)
+    r.horde[0].rest = 900.0
+    for i in 0..6u64 { r.spike(i, OVERPROOF, 0.0, 1.0) }
+    r.me.hp = 50.0
+    let cash = r.pro.cash
+    let before: f32 = 0.0
+    for m in r.mobs { before += m.hp }
+    pass(mut r, 60 * 4)
+    let after: f32 = 0.0
+    for m in r.mobs { after += maxf(m.hp, 0.0) }
+    assert after < before * 0.75 && r.me.hp >= 50.0 && (r.living() == 6 || r.pro.cash > cash)
+    pass(mut r, 70)
+    for i in 0..r.mobs.len() { assert !r.drunk(i) || r.mobs[i].mood == .Dead }
+    s.spike(0, COCONUT, 0.0, 1.0)
+    let z = s.mobs[0].z
+    pass(mut s, 6)
+    assert s.mobs[0].z > z + 0.3
 }
 
 test "eggs: one hit, full pockets, and Officially Extinct" {
@@ -171,7 +279,7 @@ test "eggs: one hit, full pockets, and Officially Extinct" {
     let chief = s.mobs[1].hp
     s.lay(E_EXTINCT, s.me.x, s.me.z)
     s.tick(idle_intent())
-    assert s.mobs[2].mood == .Dead && s.mobs[1].mood != .Dead && s.mobs[1].hp < chief && s.horde[0].stamp > 2.0 && s.pro.cash == cash + 400
+    assert s.mobs[2].mood == .Dead && s.mobs[1].mood != .Dead && s.mobs[1].hp < chief && s.horde[0].stamp > 2.0 && s.pro.cash == cash + 200
 }
 
 test "an egg left lying is lost" {
@@ -243,6 +351,7 @@ priv fn middling(seed: u64, secs: u64) -> Sim {
         s.notes.clear()
         // Shops between shifts, without walking there.
         if s.horde[0].rest > 5.0 && s.horde[0].rest < 5.0 + TICK * 1.5 {
+            if s.horde[0].round == 2 { s.put_together() }
             let (x, z) = (s.me.x, s.me.z)
             let list: [u32; 7] = [S_RACK, S_RACK, S_RACK + 1, S_RACK + 1, S_TEA + TEA_HEALTH, S_TEA + TEA_SECOND, S_RACK + 2]
             for k in list { if s.pro.worn[1].id != G_SMG || k != S_RACK { for i in 0..s.world.stations.len() { if s.world.stations[i].kind == k { let q = s.station_ask(i); if q.can && s.pro.cash >= q.price { s.buy_here(i) } } } } }
@@ -565,7 +674,7 @@ test "the green line ends where a shot would" {
     assert on && far < wall * 0.5 && far > wall * 0.5 - 1.0
     // A shot down the middle hits the one it is on.
     let had = s.mobs[i].hp
-    s.shots.push(Shot { x: s.me.x + dx * 0.55, z: s.me.z + dz * 0.55, dx, dz, speed: 60.0, left: 40.0, gone: 0.0, dmg: 5.0, range: 30.0, pen: 0, owner: -1, steady: false, over: false, through: 0, met: 0 })
+    s.shots.push(Shot { x: s.me.x + dx * 0.55, z: s.me.z + dz * 0.55, dx, dz, speed: 60.0, left: 40.0, gone: 0.0, dmg: 5.0, range: 30.0, pen: 0, owner: -1, steady: false, over: false, through: 0, met: 0, lot: .None })
     for _t in 0..30 { s.shots_tick(TICK) }
     assert s.mobs[i].hp < had
     // Once down, they are no longer in the way of it.
@@ -599,4 +708,324 @@ test "a night kept from before a wall was built finds its feet" {
     let .Some(q) = from_still(s.still_text()) else { assert false; return }
     assert !q.world.blocked(q.me.x, q.me.z, 0.3) && !q.world.blocked(q.mobs[0].x, q.mobs[0].z, 0.3)
     assert dist(q.me.x, q.me.z, s.me.x, s.me.z) < 1.5
+}
+
+/// Pistol hits to finish somebody off, luck and careful aim aside.
+priv fn hits_for(mut s: Sim, kind: u32) -> u32 {
+    s.mobs.clear()
+    s.add_mob(kind, 0.0, 8.0, 0.0, 8.0, 0.0, 0)
+    let n: u32 = 0
+    while s.mobs[0].mood != .Dead && n < 99 { s.hit_mob(0, gun_of(G_PISTOL).dmg, 0, false, 0.0, 1.0); n += 1 }
+    n
+}
+
+test "the hard ones of a shift without a boss take some killing" {
+    for level in 0..3u32 {
+        let s = Sim.night_shift(7, 0, level)
+        s.horde[0].round = 5
+        let (temp, dog, clerk) = (hits_for(mut s, TEMP), hits_for(mut s, TRACKER), hits_for(mut s, CLERK))
+        // On Gentle, Fair and Harsh. Before they were hardened: 3, 4 and 4 for a Tracker, 4, 5 and 6 for a clerk.
+        assert dog == [4u32, 5, 6][level.to_u64()] && clerk == [6u32, 7, 8][level.to_u64()] && temp <= 3
+        // Never less on a later shift, and by the twentieth nothing out of the ordinary.
+        for r in 1..40u32 { s.horde[0].round = r; let was = s.full_hp(TRACKER); s.horde[0].round = r + 1; assert s.full_hp(TRACKER) > was - 0.01 }
+        // Nobody becomes a boss by it.
+        s.horde[0].round = 6
+        assert s.full_hp(CLERK) < s.full_hp(FACTOR)
+    }
+    // On the island they are what they were.
+    let t = Sim.new(7)
+    t.pro.level = 1
+    assert t.full_hp(TRACKER) == breed(TRACKER).hp && t.full_hp(CLERK) == breed(CLERK).hp
+}
+
+test "the syrup boiler is found, built, and only then of any use" {
+    for seed in 0..27u64 {
+        let s = Sim.night_shift(seed, 0, 1)
+        assert s.max_hp() == 80.0 && s.me.hp == 80.0 && s.parts_left() == 3 && !s.boils() && s.horde[0].sound()
+        s.pro.cash = 1000
+        use(mut s, S_TEA + TEA_HEALTH)
+        assert !s.boils() && s.max_hp() == 80.0
+        for k in 0..3u32 {
+            let q = s.part_at(k)
+            // Each lies where a dodo can stand and walk to, and not underfoot at the start.
+            assert !s.world.blocked(q.x, q.z, 0.36) && s.nav.route(s.world, s.world.starts[0], q).len() > 0 && dist(q.x, q.z, s.world.starts[0].x, s.world.starts[0].z) > 3.0
+            s.me.x = q.x
+            s.me.z = q.z
+            s.tick(idle_intent())
+            assert s.has_part(k) && s.parts_left() == 2 - k
+        }
+        use(mut s, S_TEA + TEA_HEALTH)
+        assert !s.boils() && s.drilling(S_TEA)
+        // It is quick, and early on nobody gets there in time.
+        s.me.hp = 1000.0
+        pass(mut s, 60 * 8)
+        s.me.hp = 80.0
+        assert s.boils() && s.max_hp() == 80.0 && s.pro.cash == 1000
+        // No engine is wanted: it has a fire of its own.
+        use(mut s, S_TEA + TEA_HEALTH)
+        assert s.tea(TEA_HEALTH) && s.max_hp() == 160.0 && s.me.hp == 160.0 && s.pro.cash == 400
+    }
+    // A night kept from before there was a boiler has one, and a trip has never heard of it.
+    let old = night(0)
+    old.horde[0].boiler = .None
+    assert old.boils() && old.parts_left() == 0 && old.horde[0].sound()
+    assert Sim.new(7).max_hp() == 100.0
+}
+
+test "one bandage to start with, and the rest have to be found" {
+    for i in 0..DRESSINGS.len() {
+        let s = night(0)
+        for d in 0..4u64 { s.open_door(d) }
+        s.horde[0].lint = .Some(i.to_u32())
+        let .Some(q) = s.lint_at() else { assert false; return }
+        assert !s.world.blocked(q.x, q.z, 0.36) && s.nav.route(s.world, s.world.starts[0], q).len() > 0 && s.horde[0].sound()
+        s.me.x = q.x
+        s.me.z = q.z
+        s.tick(idle_intent())
+        assert bag_count(s.pro.pack, M_BAND) == 2 && s.lint_at() is .None
+    }
+    // One before each boss, only in the room that is open, and no second while the first lies there.
+    let s = night(0)
+    assert bag_count(s.pro.pack, M_BAND) == 1
+    for r in 1..12u32 {
+        let lay = s.horde[0].lint is .Some(_)
+        s.horde[0].round = r - 1
+        s.horde[0].left = 0
+        s.horde[0].rest = 0.01
+        s.tick(idle_intent())
+        assert (s.horde[0].lint is .Some(_)) == (lay || r % 3 == 2)
+        if s.horde[0].lint is .Some(k) { let (room, _x, _z) = DRESSINGS[k.to_u64()]; assert room == 0; if r % 2 == 0 { s.horde[0].lint = .None } }
+    }
+}
+
+test "a bandage saves the wait in the mill" {
+    let s = night(0)
+    s.horde[0].rest = 999.0
+    s.me.hp = 30.0
+    s.use_med(M_BAND)
+    pass(mut s, 110)
+    assert bag_count(s.pro.pack, M_BAND) == 0 && s.me.hp > 42.0
+    let t = night(0)
+    t.horde[0].rest = 999.0
+    t.me.hp = 30.0
+    pass(mut t, 110)
+    assert t.me.hp == 30.0
+}
+
+test "the staff hold their pace until shift 15, and then hurry by degrees" {
+    for r in 1..60u32 {
+        assert pace_at(r + 1) >= pace_at(r) && pace_at(r + 1) - pace_at(r) < 0.25 && pace_at(r) < 4.51
+        if r >= 8 && r < 14 { assert pace_at(r) == pace_at(14) }
+        if r >= 14 && r < 24 { assert pace_at(r + 1) > pace_at(r) }
+    }
+    assert pace_at(14) < 4.3 * 0.9
+}
+
+test "now and then a temp that is shot down crawls on, slowly, and the shift still ends" {
+    assert crawl_odds(1) == crawl_odds(14) && crawl_odds(15) > crawl_odds(14) && crawl_odds(16) > crawl_odds(15)
+    assert crawl_odds(1) >= 0.02 && crawl_odds(99) <= 0.15
+    let s = night(0)
+    pass(mut s, 60 * 8)
+    s.me.hp = 1000000.0
+    s.horde[0].left = 0
+    s.mobs.truncate(1)
+    s.mobs[0].kind = TEMP
+    // A clean kill never does. Only a temp does, and not for ever.
+    let (kills, cash) = (s.tally.kills, s.pro.cash)
+    let tries: u32 = 0
+    while !s.is_down(0) {
+        tries += 1
+        assert tries < 400
+        s.mobs[0].mood = .Combat
+        s.mobs[0].hp = 1.0
+        s.tally.kills = kills
+        s.pro.cash = cash
+        s.hit_mob(0, 10.0, 4, false, 0.0, 1.0)
+    }
+    assert tries > 2
+    assert s.mobs[0].mood == .Combat && s.living() == 1 && s.tally.kills == kills && s.pro.cash == cash
+    // It comes on, much slower than one on its feet, and it can still reach an ankle.
+    s.mobs[0].x = s.me.x
+    s.mobs[0].z = s.me.z - 3.0
+    let far = dist(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z)
+    pass(mut s, 60 * 3)
+    let now = dist(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z)
+    assert now < far - 0.5 && now > far - 2.0
+    let hp = s.me.hp
+    pass(mut s, 60 * 5)
+    assert s.me.hp < hp
+    // It is kept with the night, and nobody can be held up by it.
+    let still = s.clone()
+    assert still.is_down(0)
+    pass(mut s, (CRAWL_LIFE * 60.0).to_u64())
+    assert s.mobs.len() == 0 || s.mobs[0].mood == .Dead
+    assert s.tally.kills == kills + 1 && s.pro.cash == cash + PAY
+    assert s.horde[0].rest > 0.0 || s.horde[0].round > 1
+}
+
+test "nobody but a temp crawls, and none after a blow worth twice its life" {
+    let s = night(0)
+    pass(mut s, 60 * 8)
+    for k in 0..300u32 {
+        s.mobs[0].kind = if k % 2 == 0 { TEMP } else { CLERK }
+        s.mobs[0].mood = .Combat
+        s.mobs[0].hp = 5.0
+        s.hit_mob(0, if k % 2 == 0 { 400.0 } else { 20.0 }, 4, false, 0.0, 1.0)
+        assert !s.is_down(0) && s.mobs[0].mood == .Dead
+    }
+}
+
+test "the engine wants three parts, a fire, steam and the lever, in that order" {
+    let seen: u32 = 0
+    for n in 0..27u64 {
+        let s = Sim.night_shift(n * 27 + 5, 0, 1)
+        s.me.hp = 1000000.0
+        for i in 0..3u64 { s.open_door(i) }
+        assert !s.lit() && s.gears_left() == 3 && s.horde[0].sound()
+        use(mut s, S_ENGINE)
+        assert !s.lit() && !s.firing()
+        for k in 0..3u32 {
+            let q = s.gear_at(k)
+            // Each can be walked to, lies in its own room, and is clear of the boiler's, the drains and the counters.
+            assert !s.world.blocked(q.x, q.z, 0.36) && s.nav.route(s.world, s.world.starts[0], q).len() > 0 && dist(q.x, q.z, s.world.starts[0].x, s.world.starts[0].z) > 3.0
+            assert (q.x > -2.0) == (k > 0) && (k == 0 || (q.z > 0.0) == (k == 1))
+            for j in PART_SPOTS { assert dist(q.x, q.z, j.0, j.1) > 2.6 }
+            for j in s.world.posts { assert dist(q.x, q.z, j.x, j.z) > 2.0 }
+            for j in s.world.stations { assert dist(q.x, q.z, j.x, j.z) > 1.8 }
+            s.me.x = q.x
+            s.me.z = q.z
+            s.tick(idle_intent())
+            assert s.has_gear(k) && s.gears_left() == 2 - k
+        }
+        if n > 0 { continue }
+        use(mut s, S_ENGINE)
+        assert s.firing() && !s.lit() && s.horde[0].sound()
+        // No steam, no lever.
+        use(mut s, S_ENGINE)
+        assert !s.lit()
+        // Left alone it goes by itself, wherever the dodo is, and the break is over.
+        assert s.horde[0].rest <= 3.0
+        s.horde[0].round = 1
+        s.horde[0].left = 0
+        s.horde[0].rest = 0.0
+        s.mobs.clear()
+        s.add_mob(CLERK, -12.0, -8.0, -12.0, -8.0, 0.0, 0)
+        for _i in 0..60 * 31u64 { s.mobs[0].cool = 9.0; s.tick(idle_intent()) }
+        assert s.steam_share() == 1.0 && !s.lit() && s.drill(S_ENGINE) is .None && s.horde[0].sound()
+        use(mut s, S_ENGINE)
+        assert s.lit() && !s.firing() && s.gears_left() == 0
+        seen += 1
+    }
+    assert seen == 1
+    // A night kept from before starts with one press, and a trip has never heard of any of it.
+    let old = night(0)
+    old.horde[0].motor = .None
+    assert old.gears_left() == 0 && !old.firing() && old.horde[0].sound()
+    use(mut old, S_ENGINE)
+    assert old.lit()
+    assert Sim.new(7).lit() && !Sim.new(7).firing() && Sim.new(7).gears_left() == 0
+}
+
+/// A mill with every gate open and the engine's fire lit, `round` shifts in, and a dodo that cannot die.
+priv fn holding(round: u32) -> Sim {
+    let s = night(0)
+    for i in 0..3u64 { s.open_door(i) }
+    s.horde[0].motor = .Some(Motor { got: 7, ..new_motor(7) })
+    s.put_together()
+    s.horde[0].round = round - 1
+    s.me.hp = 1000000.0
+    s.begin_drill(S_ENGINE)
+    move s
+}
+
+test "left to themselves they jam it, and it stays so until the dodo restarts it" {
+    let s = holding(4)
+    s.me.x = -12.0
+    s.me.z = 2.0
+    let t: u32 = 0
+    while s.drilling(S_ENGINE) { s.me.x = -12.0; s.me.z = 2.0; s.me.hp = 1000000.0; s.tick(idle_intent()); t += 1; assert t < 60 * 30 }
+    // There is time to do something about it first.
+    assert t > 60 * 6
+    let got = s.steam_share()
+    assert got > 0.1 && got < 1.0 && s.firing() && s.horde[0].sound()
+    for _i in 0..600u32 { s.me.hp = 1000000.0; s.tick(idle_intent()) }
+    assert s.steam_share() == got
+    // Nobody is after a thing that is broken, and it is all kept with the night.
+    for i in 0..s.mobs.len() { assert !s.wrecks(i) }
+    let .Some(again) = from_still(s.still_text()) else { assert false; return }
+    assert again.firing() && !again.drilling(S_ENGINE) && again.steam_share() == got
+    for i in 0..s.mobs.len() { s.mobs[i].mood = .Dead }
+    use(mut s, S_ENGINE)
+    assert s.drilling(S_ENGINE) && s.steam_share() >= got
+    pass(mut s, 60)
+    assert s.steam_share() > got
+}
+
+test "never more than a few go for it, and only temps" {
+    for r in [2u32, 7, 14] {
+        let s = holding(r)
+        for _i in 0..60 * 20u32 {
+            s.me.hp = 1000000.0
+            s.tick(idle_intent())
+            let n: u32 = 0
+            for i in 0..s.mobs.len() { if s.mobs[i].mood != .Dead && s.wrecks(i) { assert s.mobs[i].kind == TEMP; n += 1 } }
+            assert n <= (if r >= 6 { 3u32 } else { 2 })
+        }
+    }
+}
+
+/// Seconds a middling defender takes to see it through at this shift, and how often it was jammed: stands off a little, shoots whoever is
+/// after the engine first and whoever is nearest next, late and a little off, and runs back to restart it.
+priv fn held_for(round: u32, seed: u64) -> (f32, u32) {
+    let s = holding(round)
+    s.rng = Rng.new(seed)
+    s.pro.worn[1] = loaded(G_SMG, 1.0)
+    s.me.slot = 1
+    s.stock(G_SMG)
+    s.me.x = 8.6
+    s.me.z = -9.0
+    let jams: u32 = 0
+    let was = true
+    for n in 0..60 * 300u32 {
+        s.me.hp = 1000000.0
+        if n % 300 == 0 { s.stock(G_SMG) }
+        let w = idle_intent()
+        let on = s.drilling(S_ENGINE)
+        if was && !on && !s.horde_ready() { jams += 1 }
+        was = on
+        if s.horde_ready() { return (n.to_f32() / 60.0, jams) }
+        let who: i64 = -1
+        let best: f32 = 999.0
+        for i in 0..s.mobs.len() {
+            if s.mobs[i].mood == .Dead || s.mobs[i].shown < 0.5 || !s.world.sees(s.me.x, s.me.z, s.mobs[i].x, s.mobs[i].z) { continue }
+            let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) + (if s.wrecks(i) { 0.0 } else { 6.0 })
+            if d < best { best = d; who = i.to_i64() }
+        }
+        let (tx, tz) = if on { (8.6f32, -9.0f32) } else { (9.4f32, -12.0f32) }
+        let far = dist(tx, tz, s.me.x, s.me.z)
+        if far > 0.4 { w.mx = (tx - s.me.x) / far; w.mz = (tz - s.me.z) / far }
+        if !on && far < 0.9 { w.act = n % 20 == 0 }
+        w.reload = who < 0
+        if who >= 0 {
+            let m = who.to_u64()
+            let off = (n.to_f32() * 0.07).sin() * 0.06 * best
+            w.ax = s.mobs[m].x + off
+            w.az = s.mobs[m].z - off
+            w.fire = n % 16 < 9
+        }
+        s.tick(w)
+        s.events.clear()
+        s.notes.clear()
+    }
+    (300.0, jams)
+}
+priv fn Sim.horde_ready(s: Sim) -> bool { s.drill(S_ENGINE) is .None }
+
+test "holding the engine can be done, and is harder late in the night" {
+    // Measured 2026-12-29 with a defender who cannot die: 30 seconds and no jams at shifts 2 and 5, 33 seconds and one or two jams at 13.
+    let jams: [u32; 2] = [0, 0]
+    for j in 0..2u64 {
+        for k in 1..4u64 { let q = held_for([2u32, 13][j], k); jams[j] += q.1; assert q.0 < 60.0 }
+    }
+    assert jams[0] <= 1 && jams[1] > jams[0]
 }

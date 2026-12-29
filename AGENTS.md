@@ -34,6 +34,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Build the page | `scripts/build.sh` |
 | Serve | `node scripts/serve.mjs 8099` |
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
+| Hiding, lanterns, pebbles, the eye | `blood test game/sim -k sneak`, `node tests/sneak.cjs mouse`, `touch`, `pad` |
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
 | Which side a sound comes from, walls, distance and echoes, measured in each ear; with a folder, a sample to listen to | `blood test game/app/hear_tests.blood`, `node tests/ears.cjs` |
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
@@ -60,9 +61,14 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Being shown round: the first trip and the Nest after it | `blood test game/sim`, `node tests/ropes.cjs mouse`, `touch`, `pad` |
 | Lost property, the trip that risks nothing | `blood test game/sim`, `node tests/loan.cjs mouse`, `touch`, `pad` |
 | What a thing is for, Fill guns, cases for the stash | `blood test game/sim`, `node tests/about.cjs mouse`, `touch`, `pad` |
-| Easier to see: colours, small print, soft flashes, damage numbers | `node tests/sight.cjs mouse`, `touch`, `pad` |
+| The three health bars and the switch between them | `node tests/vitals.cjs mouse`, `touch`, `pad` |
+| Make it easier: colours, small print, soft flashes, sounds in words, press instead of hold, pace | `node tests/sight.cjs mouse`, `touch`, `pad` |
+| Photo mode | `blood test game/app`, `node tests/photo.cjs mouse`, `touch`, `pad` |
+| The colour panel, its nodes and the grain | `blood test game/app`, `node tests/colour.cjs mouse`, `touch`, `pad` |
+| Motion blur | `blood test game/art -k smear`, `node tests/graphics.cjs mouse` |
 | Up the hatch: kits, cures, the small map, tweaks to the difficulty | `node tests/hatch.cjs mouse`, `touch`, `pad` |
 | Twirl, burst out of a roll, kills in a row, rupees and pick-ups | `blood test game/sim`, `node tests/fidget.cjs mouse`, `touch`, `pad` |
+| What the dodo does at a wall: bump, push, slide, lean, peek round the end | `blood test game/art game/sim/peep_tests.blood`, `node tests/walls.cjs` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
 | Marks on the map and its three styles | `node tests/marks.cjs mouse`, `touch`, `pad` |
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |
@@ -75,7 +81,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Boat, cyclone, boss | `node tests/coast.cjs boat`, `cyclone`, `boss` |
 | Powder barrels, boobytraps, the mill's engine | `blood test game/sim`, `node tests/traps.cjs mouse`, `touch`, `pad` (the flume is in `tests/highlands.cjs`) |
 | Blood and other marks on floors and walls | `blood test game/app/blood_tests.blood`, `node tests/blood.cjs mouse`, `touch`, `pad` |
-| Horde mode | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
+| Horde mode, its boiler and its engine | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
 | How enemies' bodies bend | `blood test game/art`, `node tests/foe.cjs`, `node tests/spots.cjs <older commit> --expect "enemy"` |
 | How worn enemies look, with a sheet of the four levels | `blood test game/art`, `node tests/wear.cjs mouse <folder>`, `touch`, `pad` |
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
@@ -87,7 +93,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The highlands in a browser | `node tests/highlands.cjs mouse`, `touch`, `pad` |
 | The Tracker in a browser | `node tests/tracker.cjs mouse`, `touch`, `pad` |
 | Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs`, `node tests/nest.cjs` |
-| Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` |
+| Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` and, for commands between friends, `node tests/friends.cjs` |
 | Nowhere can you see past the end of the land | `node tests/edge.cjs` (or only `coast`, `highlands`, and after it `wide` or `phone`) |
 | Before and after pictures | `node tests/spots.cjs <published commit> --expect "what you meant to change"` (no server needed, about 3 minutes) |
 | How mouse, keyboard and controller feel | `node tests/feel.cjs`, `node tests/stick.cjs` |
@@ -95,6 +101,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Logic speed | `node tests/speed.cjs` |
 | Quality ladder | `node tests/pace.cjs` |
 | Measuring play | `node tests/gauge.cjs` |
+| The Ship's Log, what is new | `blood test game/app/log_tests.blood`, `node tests/log.cjs mouse`, `touch`, `pad` |
 | Moving a save to another device | `blood test game/app`, `node tests/ferry.cjs mouse`, `touch`, `pad` |
 | Whole trips, kept moments and what they add up to | `node tests/shelf.cjs mouse`, `touch`, `pad` |
 | Robot playtesters | `blood test game/bots`, then `node scripts/robots.mjs` (3,840 raids in about a minute; the report is `dist/robots/index.html`) |
@@ -113,6 +120,13 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 - Prose is by hand. `wiki/facts.json` ties a sentence to the line of code it depends on, and the script complains when that line changes.
 - New things need a line of prose where they belong, other words for them in `wiki/words.txt` or an `also:` comment, and a question in `game/app/wiki_tests.blood`.
 - A row ending in the comment `wiki: skip` is left out.
+
+## The Ship's Log
+The page in the game that says what is new, on the title screen and in the pause menu. Its entries are the text in `game/app/news.blood`, newest first.
+- Every page update adds an entry on top, written in the pull request that joins it: a day, a name, and a line for each thing the player will notice. No version numbers, tests or documents.
+- A feature's own pull request may say in its text what its line should be, but leaves the file alone, so that features do not clash there.
+- Never mention a surprise that was put in for the player to find.
+- Entries already on the page are never taken away or joined: the game counts them to know what has been read.
 
 ## Blood habits that save time
 - No `use` imports: write `sim.PropKind` in full. Mutability goes before the name: `mut x: T`.

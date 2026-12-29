@@ -21,14 +21,14 @@ pub fn Item.with_part(it: Item, place: u32, id: u32) -> Item {
 /// Would these bytes be a gun this game could have made?
 pub fn good_fit(it: Item) -> bool {
     if it.fit == 0 { return true }
-    if !is_gun(it.id) || it.fit >> 24 != 0 { return false }
+    if !is_gun(it.id) || it.fit >> 24 > 1 { return false }
     for k in 0..3u32 { let p = it.part(k); if p != 0 && (!is_fit(p) || fit_place(p) != k) { return false } }
     true
 }
 
 /// How a gun behaves with everything bolted on to it.
 pub fn fitted(it: Item) -> GunDef {
-    let g = gun_of(it.id)
+    let g = proofed(it, gun_of(it.id))
     if it.fit == 0 { return g }
     let m = it.part(FIT_MUZZLE)
     let s = it.part(FIT_SIGHT)

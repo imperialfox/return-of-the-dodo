@@ -37,6 +37,19 @@ In its owner's copy of the game, "Move to another device" in your nest and "Move
 
 Every other copy of the game moves by file: "Keep a copy" in the nest, then "Load a copy" on the other device.
 
+## The health bar
+<!-- also: health bar hp life feather plume long dodo quiet hud style look plucked -->
+
+"Health bar" in Settings changes how your health is shown, also in the middle of a trip. All three tell you the same.
+
+- **Tail plume**: a tail feather in the colours of your dodo. Hits strip it back to the bare quill.
+- **Long dodo**: one very long dodo, in the colours of yours. Hits pluck it, from the tail end up, and its face shows how it feels about that.
+- **Quiet one**: a figure and a slim bar, each block 20 health.
+
+Pick the colour at the [looking-glass](nest.md) in the Nest. Whatever it is, the bar turns red when little health is left.
+
+With the last two, a small feather shows your load as well: the fuller it is, the more you carry. Amber is heavy, red is overloaded.
+
 ## Sound and music
 <!-- also: audio volume mute gun sounds recorded music -->
 
@@ -59,6 +72,11 @@ Sounds, music, and wind and sea each have their own level in Settings. If your c
 
 "Pictures a second", also on that page, holds the frame rate to 90, 60, 45 or 30, to save a battery or keep a device cool. It is off unless you turn it on, and the game then draws as often as your screen and browser allow. Pictures come most evenly when the limit goes into your screen's own rate a whole number of times: 60 or 30 on a screen of 60, 90 or 45 on one of 90. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
 
+## Motion blur
+<!-- also: motionblur blurred smear smeared streak trail -->
+
+"Motion blur" on the Graphics page leaves a light smear behind whatever moves fast: a dodo in a roll or a run, a charging boar, a coconut in the air. The island itself stays sharp, and so does whoever walks. It shows on High and up. It can also be on at every level, or off.
+
 ## On a Steam Deck
 <!-- also: steam deck handheld valve steamos console portable gaming mode l1 r1 l2 r2 grip trackpad -->
 
@@ -72,16 +90,55 @@ On the Deck's own screen the game chooses the Steam Deck level, a limit of 45 pi
 ## Easier to see
 <!-- also: accessibility colourblind colorblind color colour blind red green blue yellow tritan deutan protan font text bigger larger small print read letters flash flashing lights epilepsy photosensitive lightning strobe damage numbers hide off circle spotlight halo light around me smaller bigger dark darkness -->
 
-A button at the top of Settings.
+"Make it easier" at the top of Settings has three pages. This is the first, "See".
 
 - **Circle round the dodo**: how big the circle of light around you is on a trip. It changes only the picture. You still notice anyone within about four metres, whichever way you face, even where it is dark.
-- **Darkness out of sight**: how dark the island is where the dodo cannot see. 50 is usual. Whoever you cannot see stays hidden, however light it is.
+- **Darkness out of sight**: how dark the island is where the dodo cannot see. 50 is usual. Lower also evens out the light in front of the dodo, which is brightest in the middle. Whoever you cannot see stays hidden, however light it is.
 - **Colours**: green, gold and red mean fine, look here and trouble all over the game. If two of them look alike to you, choose which pair, and others stand in. How rare a thing is gets the same care.
 - **Small print**: the smallest words grow most, in every menu and over the world. To make everything larger, use "Interface size" on the first page.
+- **Red edges when bleeding**: the faint red at the borders of the picture while you bleed. On unless you turn it off.
+- **Dark edges when aiming**: the picture darkens softly towards its borders while you hold your aim, and clears when you let go. It is only for show and hides nobody. On unless you turn it off.
 - **Lightning and gunfire**: let them glow softly instead of flashing.
+- **Ring round enemies**: everyone of the staff you can see stands in a ring, red once they are after you.
 - **Damage numbers**, with the tally of a quick streak, and the **signs to the ways out** can be turned off here.
 
-If your device asks for less motion, the game starts with camera shake off and soft light.
+If your device asks for less motion, the game starts with camera shake off, soft light and no motion blur.
+
+## Easier to hear
+<!-- also: accessibility deaf cant hear well hard of hearing captions caption subtitles subtitle closed text for sounds mute muted no sound silent hear footsteps -->
+
+The second page of "Make it easier". With **Sounds in words** on, what you hear from out of sight is written at the left of the screen: footsteps, hooves, voices, shots, a hissing fuse. A dart beside each word points to where it came from. Only what could be heard is written, so walls, distance and weather count as they do for the ears.
+
+## Easier to control
+<!-- also: accessibility motor one hand hold toggle press once instead of holding slow slower speed pace game speed reaction time tired hands -->
+
+The third page of "Make it easier".
+
+- **Running, on a keyboard**: hold the key, or press it once and run until you stand still or press again.
+- **Taking careful aim**: hold the button, or press it once and the gun stays up until you press again, start to run or open a panel.
+- **Pace of a trip**: everybody slows down together, by about a seventh or by nearly a third. Not on a shared trip, nor at the mill.
+
+## Colours of your own
+<!-- also: colour color grade grading grain film noise vignette hsl hue saturation warmth contrast exposure tint fade node nodes lut filter grainy compare -->
+"Colour" at the top of Settings lays your own colours over the finished picture. The game's own colours stay as they are underneath, and nothing about the menus changes.
+
+The colours are made by nodes in a row, each of which does one thing: exposure, balance, wheels, one colour at a time, a tint in the shadows or the highlights, a channel mixer, a fade, a vignette and film grain. Switch a node off to see what it does. **A/B** puts a line across the picture that you can slide, with the game as it is on the left and yours on the right. "Copy" gives you every number as text.
+
+Press a slider's name twice to put it back. On a keyboard the arrows turn the slider under the mouse one step at a time. With a controller the shoulder buttons go from node to node. There is room for ten nodes; the vignette and the grain always go last.
+
+The grain shows on High and up, because that is where a device has power to spare. "Film grain" in Settings turns it on or off everywhere, and "Colour grade" beside it does the same for all of it.
+
+## Taking photographs
+<!-- also: photo mode photograph photographs photo picture pictures snapshot postcard pose selfie frame border -->
+Choose Photograph in the pause menu, or type `/photo`. The world holds still for as long as you like, on a trip or in the Nest, and nothing can happen to you meanwhile.
+
+- **Where you stand:** drag to go round the dodo, scroll or pinch to come nearer. To move along, use the right mouse button, W A S D or two fingers. On a controller the sticks do both, and the shoulder buttons zoom. It stays within nine metres of the dodo.
+- **The dodo looks:** as it was, at you, to the side or away.
+- **Border:** a postcard, a museum label or the black bars of a film.
+- **Light** and **Out of sight**, out of doors only: another hour of the day, and the places the dodo cannot see lit up. Whoever it cannot see stays out of the picture all the same.
+- **Take the picture** saves it as a file, without the panel. Space or the right trigger does the same.
+
+A shared trip has no photo mode, because the others would not hold still.
 
 ## The live readout
 <!-- also: show fps counter frame rate ping latency monitor overlay -->
@@ -141,6 +198,11 @@ Open it from the title screen or the pause menu. Nothing there can hurt you, not
 - **Undo** reverses the last thing you did to the room, up to twenty times. **Reset** returns everybody to where they stood when you last arranged it, fills your guns and mends you. On a keyboard U undoes, Backspace resets, and J lets in the last lot again. On a touch screen there is a Reset button beside the action.
 - "Start again" in the pause menu begins the place anew, with the same gear in hand.
 
+## Ship's Log
+<!-- also: what's new whats new news newest changelog changes changed update updates updated patch notes release version latest recent -->
+
+What has changed in the game, newest first, kept by your ship. Open it from the title screen or the pause menu. The button is gold when there is something you have not read, and those entries are marked "New".
+
 ## The command line
 <!-- also: commands console slash type typing cheats cheat codes chat give myself spawn teleport tp godmode kit summon dev tools minecraft seed fog barrel crate hitboxes hitbox screenshot picture photo camera freecam bind alias shortcut macro savepoint replay fps -->
 
@@ -159,12 +221,51 @@ Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button 
 - Cheats work only in the test room, and nothing they make leaves it. On a real trip you can still use the harmless ones, such as `pos`, `fps`, `zoom` and `screenshot`. A solo trip waits while you type.
 
 ## Silly commands
-<!-- also: ally possess become boar play as fight each other party disco dance honk parade bighead big heads tinyrats moonwalk lowgravity low gravity bouncy rainrupees upsidedown upside down silly -->
+<!-- also: ally possess become into boar play as fight each other party disco dance honk parade bighead big heads tinyrats moonwalk lowgravity low gravity bouncy rainrupees upsidedown upside down silly -->
 
 More of the command line, for the test room only.
 
 - **Sides:** `ally monkey` lets in one that fights for you, and plain `ally` wins over whoever you are aiming at. Friends have a heart over their heads and follow you about. `fight rats monkeys` sets two crowds on each other, red flags against blue.
 - **Being somebody else:** `possess boar` puts you inside one. You walk and aim as usual, and fire does whatever it does best: a boar charges, a Tracker leaps, a clerk shoots. The others suspect nothing until you hurt one of them. `possess` again makes you yourself, and so does being shot down.
 - **Silly:** `party`, `disco`, `dance`, `honk`, `parade`, `bighead`, `tinyrats`, `moonwalk`, `lowgravity`, `bouncy`, `rainrupees` and `upsidedown`. They mix, most go off when you type them again, and `reset` clears up after all of them. Upside down turns only the picture, so the controls stay the way they were.
+
+## Commands with friends
+<!-- also: say whisper chat message talk type to my friend emote wave bow cheer trade offer pay rupees gift spectate watch ready invite code name colour vote callout ping -->
+
+The command line again, for when you are not alone. Names can be shortened, and with only one friend about you can leave the name out.
+
+- **Talking:** `say behind you` to everybody, `w sam behind you` to one. `callout enemy` marks what you are aiming at for all of you, `needammo` tells them which rounds you are short of, and `honk` needs no explaining.
+- **Showing off:** `emote wave`, `bow`, `cheer`, `no` and `sit`. `dance together` asks everybody at once.
+- **Getting together:** `invite` gives you the link, `join` and a code takes you to a friend. `name` and `colour` change what floats over your head. `ready`, `who`, `ping` and `leave` do what they say, and `vote highlands` picks the next place once more than half agree. `rematch` is the same trip again, from the start.
+- **Sharing:** stand beside a friend for `gift bandage sam`, `pay sam 200` or `trade sam rifle`. A trade happens only when both have offered something and both have said `trade yes`.
+- **Keeping up:** `follow sam` walks after them until you move. `spectate sam` shows you what they are up to, and when your own trip is over "Watch the others" does the same.
+
+## Leading the party
+<!-- also: host kick lock leader boss of the party cheats with friends cheat together pause for everybody restart banned remove player -->
+
+Whoever began the party is in charge of it. They can type a few things nobody else can.
+
+- `kick sam` sends somebody home with everything they set out with. `lock` lets nobody else in, `host sam` puts a friend in charge instead, `pvp off` keeps you safe from each other, `pauseall` stops everything and `restart` takes everybody back to the start.
+- There are no cheats on a shared trip, not even for you. They stay in the test room, which is for one so far, so nobody can move, heal or change another player.
+
+## Duels and scores
+<!-- also: duel fight a friend 1v1 one on one versus free for all ffa deathmatch gun game king of the hill score scoreboard best of first to handicap bounty swap guns arena -->
+
+Whoever leads the party can turn a shared trip into a game. The staff go home, the ways out shut, nobody loses anything, and from then on the trip counts for nobody. Fights happen inside a gold ring on the ground around whoever started it, and going down only costs you a few seconds.
+
+- `duel sam` is you against one friend, first to two rounds. The others watch.
+- `ffa` is everyone for themselves, first to ten. `gungame` hands you a new gun for everybody you put down, and whoever gets through all five wins. In `kingofthehill` you stand in the green ring alone for thirty seconds in all.
+- **Rules:** `bestof 5` and `firstto 20` change how long it takes. `guns pistols` gives everybody the same, and `guns own` gives theirs back. `swapguns` passes every gun one dodo along. `handicap sam 20` takes a fifth of the health off somebody who is too good, and `bounty sam` makes them worth three points in `ffa`.
+- `score` says who is ahead, and anybody may ask. `rematch` plays the same game again, `endgame` calls it off.
+
+## Party games
+<!-- also: tag it hide and seek hiding infected zombie race minigame mini games chase -->
+
+No shooting in these. One dodo is it, a red ring round their feet says who, and they take turns. Add a name, as in `tag sam`, to choose. Whoever leads the party starts them.
+
+- `tag`: touch somebody and they are it. After two minutes, whoever was it for the shortest time wins.
+- `hideandseek`: twenty seconds to hide while the seeker sees nothing at all, then two minutes to be found in. Barrels and cane are allowed.
+- `infected`: whoever is caught joins the catchers. The last one free wins.
+- `race`: first to the nearest way out worth running to.
 
 See also: [Controls](controls.md), [First trip](first-trip.md)

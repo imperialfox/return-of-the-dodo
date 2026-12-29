@@ -307,7 +307,7 @@ test "an old raid leaves nobody and nothing walled up in a room built since" {
     let text = s.save_text()
     let from = text.find_from("{", 0)?
     let now = text[from..text.len()].clone()
-    let body = now.replace(",\"doors\":0,\"rig\":{\"kegs\":0,\"traps\":[],\"steam\":999.0}}]}", "}]}")
+    let body = now.replace(",\"doors\":0,\"rig\":{\"kegs\":0,\"traps\":[],\"steam\":999.0,\"snuffed\":0}}]}", "}]}")
     assert body.len() < now.len()
     let q = Sim.new(1)
     q.load_text("DODO 2 ${checksum(body)} $body")?
@@ -725,7 +725,7 @@ test "a trip recorded before there was food can still be watched" {
     for _i in 0..30u64 { s.tick(idle_intent()) }
     s.me.fed = 360.0
     let now = s.still_text()
-    let old = now.replace(",\"fed\":360.0,\"meal\":0.0,\"brisk\":0.0", "")
+    let old = now.replace(",\"fed\":360.0,\"meal\":0.0,\"brisk\":0.0,\"hid\":null,\"guise\":null,\"peep\":null", "")
     assert old.len() < now.len()
     let .Some(q) = from_still(old) else { assert false; return }
     assert q.still_text() == now

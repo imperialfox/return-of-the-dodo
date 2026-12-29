@@ -1,0 +1,445 @@
+/// The colour panel: the player's own grade, laid out as nodes in a row the way an editor of films would have it. Each node can be
+/// switched off to see what it does, and a line slides across the picture with the game's own colours at its left and the grade at its right.
+/// The sums are in game/art/tint.blood; here is only what is turned, and what the shader is told about it.
+namespace app
+
+/// In Settings: the way in, the grade as a whole and the grain.
+pub const COLOUR_DOOR: u32 = 3900
+pub const GRADED: u32 = 3901
+pub const GRAINED: u32 = 3902
+priv const WHOLE: u32 = 3905
+priv const AB: u32 = 3906
+priv const COPY: u32 = 3907
+priv const START_OVER: u32 = 3908
+priv const CLEAR: u32 = 3909
+priv const ADD: u32 = 3910
+priv const NODE_ON: u32 = 3911
+priv const EARLIER: u32 = 3912
+priv const LATER: u32 = 3913
+priv const PUT_BACK: u32 = 3914
+priv const REMOVE: u32 = 3915
+priv const STRENGTH: u32 = 3916
+priv const DIALS: u32 = 3920
+priv const CHIP: u32 = 3930
+priv const NODES: u32 = 3940
+priv const SWITCHES: u32 = 3950
+priv const KINDS: u32 = 3960
+
+pub const NODE_NAMES: [str; 10] = ["Exposure", "Balance", "Wheels", "HSL", "Shadow tint", "Highlight tint", "RGB mixer", "Fade", "Vignette", "Film grain"]
+priv const NODE_SHORT: [str; 10] = ["Exposure", "Balance", "Wheels", "HSL", "Shadows", "Highlights", "Mixer", "Fade", "Vignette", "Grain"]
+priv const NODE_WORDS: [str; 10] = ["Light, contrast and tones", "Warmth and saturation", "Lift, gamma, gain, offset", "One colour at a time", "A colour in the darks", "A colour in the brights", "Trade the channels", "Washed blacks and whites", "Darker or lighter edges", "From 16mm to 35mm"]
+priv const WHEELS: [str; 4] = ["Lift", "Gamma", "Gain", "Offset"]
+priv const BANDS: [str; 7] = ["All", "Reds", "Oranges", "Yellows", "Greens", "Blues", "Purples"]
+priv const BAND_INK: [u32; 7] = [0, 0xe0573f, 0xe8924a, 0xeed04d, 0x7fbf4a, 0x55aede, 0xb277dc]
+priv const CHANNELS: [str; 3] = ["Red out", "Green out", "Blue out"]
+/// A short screen has no room for all nine dials of Exposure at once.
+priv const HALVES: [str; 2] = ["Light", "Tones"]
+
+/// The graphics level from which Automatic shows the grain: High, in LEVELS in web/gl.js.
+priv const GRAIN_FROM: u32 = 3
+
+pub struct Look {
+    /// The node being turned, which of its chips, and the half of Exposure a short screen shows.
+    pub sel: u64, pub chip: u64, half: u64
+    /// Choosing a kind of node to add.
+    pub adding: bool
+    /// The line that compares: is it there, where, from 0 to 1, and is somebody holding it?
+    pub ab: bool, pub at: f32, held: bool
+    /// The dial last tapped by its name and when, and how many steps an arrow has been held for.
+    tapped: u32, tapped_t: f32, steps: u32, steps_t: f32
+    /// What the cube was last made from, and which cube that is.
+    made: Vec<f32>, rev: u32
+    /// How much of the next change of grain has passed, and where on the film the picture lies now.
+    owed: f32, jx: f32, jy: f32, luck: sim.Rng
+    /// For the shader: the number of the cube, or 0 for no grade at all; the vignette, how strong, from and to; the grain, how strong,
+    /// its share of colour, the height of a picture on the film and where on it; and where the line is, or below 0.
+    pub out: [f32; 10]
+}
+
+pub fn new_look() -> Look { Look { sel: 0, chip: 0, half: 0, adding: false, ab: false, at: 0.5, held: false, tapped: 0, tapped_t: 9.0, steps: 0, steps_t: 9.0, made: [], rev: 1, owed: 0.0, jx: 0.37, jy: 0.61, luck: sim.Rng.new(35), out: [0.0; 10] } }
+
+/// Every node sound and inside its limits, and the two that go last in their places.
+pub fn mend_nodes(was: Vec<Vec<f32>>) -> Vec<Vec<f32>> {
+    let out: Vec<Vec<f32>> = []
+    for turn in 0..3u32 {
+        for n in was {
+            if !art.sound_node(n) { continue }
+            let k = art.node_kind(n)
+            if turn_of(k) == turn && out.len() < art.NODES_MOST { out.push(art.mend_node(n.clone())) }
+        }
+    }
+    out
+}
+/// Colours first, then the vignette, then the grain.
+priv fn turn_of(kind: u32) -> u32 { if art.in_cube(kind) { 0 } else if kind == art.N_VIGNETTE { 1 } else { 2 } }
+
+/// Is the grain to be seen? Automatic leaves it out below High.
+pub fn App.grainy(a: App) -> bool { a.set.grain == 1 || a.set.grain == 0 && a.scene.detail >= GRAIN_FROM }
+
+/// Say on or off for the grain. Asked for where there is none, it comes as the game first had it.
+pub fn App.want_grain(mut a: App, n: u32) {
+    a.set.grain = n
+    if n != 1 { return }
+    for i in 0..a.set.nodes.len() {
+        if art.node_kind(a.set.nodes[i]) == art.N_GRAIN && !art.idle_node(a.set.nodes[i]) {
+            a.set.nodes[i][art.N_ON] = 1.0
+            if a.set.nodes[i][art.N_MIX] == 0.0 { a.set.nodes[i][art.N_MIX] = 100.0 }
+            return
+        }
+    }
+    a.set.nodes.retain({ n => art.node_kind(n) != art.N_GRAIN })
+    if a.set.nodes.len() >= art.NODES_MOST { return }
+    for n in art.first_grade() { if art.node_kind(n) == art.N_GRAIN { a.set.nodes.push(n.clone()) } }
+}
+
+/// What the picture just built is to be put through. Looks only: nothing here is told to the rules.
+pub fn App.lay_colour(mut a: App, dt: f32) {
+    let made: Vec<f32> = []
+    let any = false
+    for n in a.set.nodes {
+        if !art.node_works(n) { continue }
+        any = true
+        if art.in_cube(art.node_kind(n)) { for v in n { made.push(v) } }
+    }
+    let same = made.len() == a.look.made.len()
+    if same { for i in 0..made.len() { if made[i] != a.look.made[i] { same = false } } }
+    if !same { a.look.made = move made; a.look.rev = a.look.rev % 100000 + 1 }
+    let q = art.laid_over(a.set.nodes, a.grainy())
+    // New grain so many times a second, however many pictures there are; at 0 it stands still.
+    a.look.owed += q.fps * sim.minf(dt, 0.1)
+    if a.look.owed >= 1.0 { a.look.owed -= a.look.owed.floor(); a.look.jx = a.look.luck.f(); a.look.jy = a.look.luck.f() }
+    let on = a.set.grade == 1 && any
+    a.look.out = [if on { a.look.rev.to_f32() } else { 0.0 }, q.edge, q.from, q.to, q.amp, q.dye, q.tall, a.look.jx, a.look.jy, if a.screen == .Colour && a.look.ab { a.look.at } else { -1.0 }]
+}
+
+/// The grade in words, to keep or to send.
+pub fn App.grade_text(a: App) -> str {
+    let out = "Whole grade: ${if a.set.grade == 1 { "on" } else { "off" }}"
+    for i in 0..a.set.nodes.len() {
+        let n = a.set.nodes[i].clone()
+        let k = art.node_kind(n)
+        let d = art.dials(k)
+        out = "$out\n${i + 1}. ${NODE_NAMES[k.to_u64()]} (${if n[art.N_ON] > 0.5 { "on" } else { "off" }}, strength ${n[art.N_MIX].to_i32()}): "
+        if art.idle_node(n) { out = "${out}no change"; continue }
+        for c in 0..art.chips_in(k) {
+            if c > 0 { out = "$out; " }
+            if art.chips_in(k) > 1 { out = "$out${chip_name(k, c)}: " }
+            for j in 0..d.len() { out = "$out${if j > 0 { ", " } else { "" }}${d[j].name} ${n[art.N_DIALS + c * d.len() + j].to_i32()}" }
+        }
+    }
+    out
+}
+
+priv fn chip_name(kind: u32, c: u64) -> str { if kind == art.N_WHEELS { WHEELS[c].clone() } else if kind == art.N_HSL { BANDS[c].clone() } else { CHANNELS[c].clone() } }
+priv fn chip_ink(kind: u32, c: u64) -> u32 { if kind == art.N_HSL { BAND_INK[c] } else if kind == art.N_MIXER { ([0xe0573fu32, 0x7fbf4a, 0x55aede])[c] } else { 0 } }
+
+// ── the panel ────────────────────────────────────────────────────────────────────────
+
+priv fn App.colour_side(a: App) -> f32 { if a.ui.small { 350.0 } else { 400.0 } }
+priv fn App.colour_gap(a: App) -> f32 { if a.ui.small { 8.0 } else { 18.0 } }
+priv fn App.colour_strip(a: App) -> Box {
+    let m = a.colour_gap()
+    let h: f32 = if a.ui.small { 76.0 } else { 88.0 }
+    rect(a.ui.l + m, a.ui.h - a.ui.b - m - h, a.ui.w - a.ui.l - a.ui.r - 2.0 * m, h)
+}
+priv fn App.colour_top(a: App) -> Box {
+    let m = a.colour_gap()
+    let room = a.ui.w - a.ui.l - a.ui.r - a.colour_side() - 3.0 * m
+    rect(a.ui.l + m, a.ui.t + m, sim.minf(room, 620.0), if a.ui.small { 50.0 } else { 58.0 })
+}
+
+/// Choose a node, from its beginning.
+priv fn App.pick_node(mut a: App, i: u64) { if i != a.look.sel { a.look.chip = 0; a.look.half = 0 }; a.look.sel = i; a.look.adding = false }
+
+pub fn App.colour_panel(mut a: App) {
+    a.look.tapped_t += a.ui.dt
+    a.look.steps_t += a.ui.dt
+    let n = a.set.nodes.len()
+    if a.look.sel >= n { a.look.sel = if n > 0 { n - 1 } else { 0 }; a.look.chip = 0 }
+    // A controller goes from node to node without leaving the dial it is at.
+    if a.ui.page != 0 && n > 0 && !a.look.adding { let i = (a.look.sel + (if a.ui.page > 0 { 1 } else { n - 1 })) % n; a.pick_node(i); a.ui.clicks.push(1) }
+    if a.ui.dev == .Pad && a.ui.extra && n > 0 { let i = a.look.sel; a.flip_node(i); a.ui.clicks.push(2) }
+    let top = a.colour_top()
+    let strip = a.colour_strip()
+    let side = a.side_box(strip)
+    a.compare_line([top, strip, side])
+    a.colour_bar(top)
+    if a.screen != .Colour { return }
+    if a.look.adding { a.kinds_pane(side) } else if a.set.nodes.len() > 0 { a.node_pane(side) }
+    a.node_strip(strip)
+    let y = top.y + top.h + 10.0
+    if a.ui.dev == .Pad {
+        let says: Vec<(str, str)> = [(a.button_for(4), ""), (a.button_for(5), "Choose a node"), (a.button_for(3), "On or off"), (a.button_for(2), "Put a slider back")]
+        if a.look.ab { says.push(("Right stick", "Move the line")) }
+        let size: f32 = if a.ui.small { 14.0 } else { 16.0 }
+        a.ui.frame(rect(top.x, y, a.key_row(0.0, 0.0, size, says, false) + 20.0, 34.0), INK, 0.72, 9.0, CREAM, 0.14, 1.0)
+        let _ = a.key_row(top.x + 8.0, y + 17.0, size, says, true)
+        y += 44.0
+    }
+    a.mid = 0.0
+    a.toasts_up(y, 1)
+}
+
+/// The line, under everything else, and whoever drags it. Anywhere on the picture will do to take hold of it.
+priv fn App.compare_line(mut a: App, panes: [Box]) {
+    if !a.look.ab { a.look.held = false; return }
+    if a.ui.dev == .Pad { a.look.at = sim.sat(a.look.at + a.pad.rx * 0.5 * a.ui.dt) } else {
+        if a.ui.press { a.look.held = true; for b in panes { if b.has(a.ui.px, a.ui.py) { a.look.held = false } } }
+        if a.look.held { a.look.at = sim.clampf(a.ui.px / a.ui.w, 0.01, 0.99) }
+        if !a.ui.down { a.look.held = false }
+    }
+    let x = a.look.at * a.ui.w
+    let y = a.ui.h * 0.62
+    let small = a.ui.small
+    let size: f32 = if small { 15.0 } else { 18.0 }
+    a.ui.fill(rect(x - 1.0, 0.0, 2.0, a.ui.h), CREAM, 0.95, 0.0)
+    let r: f32 = if small { 18.0 } else { 21.0 }
+    a.ui.fill(rect(x - r, y - r, r * 2.0, r * 2.0), CREAM, 1.0, r)
+    a.ui.text(HEAD, size, x, y, "A|B", INK, 1.0, .Mid)
+    for (word, way) in [("Without", -1.0f32), ("With", 1.0)] {
+        let w = a.ui.width(HEAD, size, word) + 20.0
+        let q = rect(if way < 0.0 { x - r - 8.0 - w } else { x + r + 8.0 }, y - size * 0.5 - 6.0, w, size + 12.0)
+        a.ui.fill(q, INK, CARD, 8.0)
+        a.ui.text(HEAD, size, q.x + w * 0.5, y, word, CREAM, 1.0, .Mid)
+    }
+}
+
+/// On or off, for something named beside it.
+priv fn Ui.switch(mut u: Ui, id: u32, b: Box, on: bool) -> bool {
+    let h = u.spot(id, b)
+    let w = sim.minf(b.w - 4.0, 42.0)
+    let q = rect(b.x + (b.w - w) * 0.5, b.y + b.h * 0.5 - 11.0, w, 22.0)
+    u.frame(q, if on { LEAF } else { INK2 }, 0.95, 11.0, if h.hot { 0xffffff } else { CREAM }, if h.hot { 0.95 } else { 0.25 }, if h.hot { 2.0 } else { 1.2 })
+    u.fill(rect(if on { q.x + q.w - 20.0 } else { q.x + 2.0 }, q.y + 2.0, 18.0, 18.0), if on { INK } else { DIM }, 1.0, 9.0)
+    if h.click { u.clicks.push(2) }
+    h.click
+}
+
+/// The whole grade: on or off, the line, the words for it, back to how the game came, and out.
+priv fn App.colour_bar(mut a: App, b: Box) {
+    a.ui.pane(b, MAIN)
+    let small = a.ui.small
+    let mid = b.y + b.h * 0.5
+    let x = b.x + 14.0
+    if !small { a.ui.text(HEAD, 24.0, x, mid, "Colour", CREAM, 1.0, .Left); x += a.ui.width(HEAD, 24.0, "Colour") + 18.0 }
+    let word = if small { "Grade" } else { "Whole grade" }
+    a.ui.text(BODY, 16.0, x, mid, word, CREAM, 1.0, .Left)
+    x += a.ui.width(BODY, 16.0, word) + 4.0
+    if a.ui.switch(WHOLE, rect(x, b.y + 5.0, 50.0, b.h - 10.0), a.set.grade == 1) { a.set.grade = 1 - a.set.grade }
+    x += 56.0
+    let c = rect(b.x + b.w - b.h + 5.0, b.y + 5.0, b.h - 10.0, b.h - 10.0)
+    // What is left goes to the buttons, by how long their words are.
+    let part = (c.x - 6.0 - x - 18.0) / 4.6
+    let (y, h) = (b.y + 6.0, b.h - 12.0)
+    if a.ui.button(AB, rect(x, y, part * 0.8, h), "A/B", if a.look.ab { GOLD } else { INK2 }, true) { a.look.ab = !a.look.ab }
+    x += part * 0.8 + 6.0
+    if a.ui.button(COPY, rect(x, y, part, h), "Copy", INK2, true) { a.asks |= 1048576 }
+    x += part + 6.0
+    if a.ui.button(START_OVER, rect(x, y, part * 1.7, h), if a.confirm == 1 { "Lose yours?" } else { "Start over" }, if a.confirm == 1 { RED } else { INK2 }, true) { if a.confirm == 1 { a.set.nodes = art.first_grade(); a.set.grade = 1; a.pick_node(0); a.confirm = 0 } else { a.confirm = 1 } }
+    x += part * 1.7 + 6.0
+    if a.ui.button(CLEAR, rect(x, y, part * 1.1, h), if a.confirm == 2 { "Sure?" } else { "Clear" }, if a.confirm == 2 { RED } else { INK2 }, true) { if a.confirm == 2 { a.set.nodes = art.blank_grade(); a.set.grade = 1; a.pick_node(0); a.confirm = 0 } else { a.confirm = 2 } }
+    let hit = a.ui.nub(1, c)
+    if hit.hot { a.ui.fill(c, CREAM, 0.12, 10.0) }
+    a.ui.sym(20.0, c.x + c.w * 0.5, mid, S_CLOSE, CREAM, 0.9)
+    if hit.click { a.close() }
+}
+
+priv fn App.flip_node(mut a: App, i: u64) { a.set.nodes[i][art.N_ON] = 1.0 - a.set.nodes[i][art.N_ON] }
+
+/// The chain, from the game at the left to the screen at the right.
+priv fn App.node_strip(mut a: App, b: Box) {
+    a.ui.pane(b, MAIN)
+    let small = a.ui.small
+    let n = a.set.nodes.len()
+    let more: f32 = if small { 62.0 } else { 104.0 }
+    let wire: f32 = if small { 8.0 } else { 14.0 }
+    let w = sim.minf((b.w - 12.0 - more) / n.to_f32().max(1.0), if small { 104.0 } else { 150.0 })
+    let mid = b.y + b.h * 0.5
+    let end = b.x + n.to_f32() * w + wire
+    a.ui.fill(rect(b.x, mid - 1.0, end - b.x + 6.0, 2.0), CREAM, 0.35, 0.0)
+    let chosen: i64 = -1
+    let flipped: i64 = -1
+    for i in 0..n {
+        let k = art.node_kind(a.set.nodes[i]).to_u64()
+        let on = a.set.nodes[i][art.N_ON] > 0.5
+        let q = rect(b.x + wire + i.to_f32() * w, b.y + 6.0, w - wire, b.h - 12.0)
+        let picked = i == a.look.sel && !a.look.adding
+        let half = q.h * 0.5
+        let h = a.ui.spot(NODES + i.to_u32(), rect(q.x, q.y, q.w, half))
+        a.ui.frame(q, INK2, if picked { PICKED + 0.2 } else { CARD }, 9.0, if picked { GOLD } else { CREAM }, if picked || h.hot { 1.0 } else { 0.2 }, if picked || h.hot { 2.0 } else { 1.2 })
+        // Where the wire goes in and comes out.
+        for (x, ink) in [(q.x, 0x6fb7d8u32), (q.x + q.w, LEAF)] { a.ui.fill(rect(x - 4.0, mid - 4.0, 8.0, 8.0), if on { ink } else { DIM }, 1.0, 4.0) }
+        let name = "${i + 1} ${NODE_SHORT[k]}"
+        let size = a.ui.snug(HEAD, if small { 14.0 } else { 17.0 }, name, q.w - 8.0)
+        a.ui.text(HEAD, size, q.x + q.w * 0.5, q.y + half * 0.56, name, if on { CREAM } else { DIM }, 1.0, .Mid)
+        if a.ui.switch(SWITCHES + i.to_u32(), rect(q.x, q.y + half, q.w, half), on) { flipped = i.to_i64() }
+        if h.click { chosen = i.to_i64(); a.ui.clicks.push(2) }
+    }
+    if flipped >= 0 { let i = flipped.to_u64(); a.flip_node(i); a.pick_node(i) }
+    if chosen >= 0 {
+        a.pick_node(chosen.to_u64())
+        // A controller is taken to what it chose: from the middle of the row nothing leads there.
+        if a.ui.dev == .Pad { a.ui.focus = DIALS + a.dials_shown(art.node_kind(a.set.nodes[a.look.sel])).0.to_u32() }
+    }
+    let bh: f32 = if small { 42.0 } else { 46.0 }
+    if a.ui.button(ADD, rect(b.x + b.w - more + 2.0, mid - bh * 0.5, more - 10.0, bh), if a.look.adding { "Not now" } else if small { "Add" } else { "Add node" }, if a.look.adding { GOLD } else { INK2 }, n < art.NODES_MOST || a.look.adding) { a.look.adding = !a.look.adding }
+}
+
+/// The dials a node shows now: which are its first and one past its last.
+priv fn App.dials_shown(a: App, kind: u32) -> (u64, u64) { if kind == art.N_EXPOSURE && a.ui.small { if a.look.half == 0 { (0, 5) } else { (5, 9) } } else { (0, art.dials(kind).len()) } }
+priv fn App.chips_shown(a: App, kind: u32) -> u64 { if kind == art.N_EXPOSURE && a.ui.small { 2 } else if art.chips_in(kind) > 1 { art.chips_in(kind) } else { 0 } }
+
+priv fn App.side_box(a: App, strip: Box) -> Box {
+    let m = a.colour_gap()
+    let most = strip.y - 8.0 - a.ui.t - m
+    let w = a.colour_side()
+    let x = a.ui.w - a.ui.r - m - w
+    if a.ui.small || a.look.adding || a.set.nodes.len() == 0 { return rect(x, a.ui.t + m, w, if a.ui.small { most } else { sim.minf(most, 440.0) }) }
+    let k = art.node_kind(a.set.nodes[a.look.sel])
+    let (from, to) = a.dials_shown(k)
+    let rows = (to - from).to_f32() + (if k == art.N_GRAIN { 2.0 } else { 1.0 })
+    rect(x, a.ui.t + m, w, sim.minf(most, 52.0 + rows * 40.0 + (if a.chips_shown(k) > 4 { 88.0 } else if a.chips_shown(k) > 0 { 46.0 } else { 0.0 }) + 56.0))
+}
+
+/// Everything there could be, one more of which can go in after the chosen one.
+priv fn App.kinds_pane(mut a: App, b: Box) {
+    a.ui.pane(b, MAIN)
+    let small = a.ui.small
+    let head: f32 = if small { 34.0 } else { 50.0 }
+    a.ui.text(HEAD, if small { 19.0 } else { 23.0 }, b.x + 16.0, b.y + head * 0.5 + 2.0, "Add a node", CREAM, 1.0, .Left)
+    let (w, h) = ((b.w - 28.0) / 2.0, (b.h - head - 10.0) / 5.0)
+    for k in 0..art.NODE_KINDS {
+        let q = rect(b.x + 10.0 + (k % 2).to_f32() * (w + 8.0), b.y + head + (k / 2).to_f32() * h, w, h - 6.0)
+        let t = a.ui.spot(KINDS + k, q)
+        a.ui.frame(q, INK2, CARD, 9.0, CREAM, if t.hot { 0.95 } else { 0.18 }, if t.hot { 2.0 } else { 1.2 })
+        a.ui.text(HEAD, if small { 15.0 } else { 18.0 }, q.x + 12.0, q.y + q.h * 0.32, NODE_NAMES[k.to_u64()], CREAM, 1.0, .Left)
+        a.ui.text(BODY, a.ui.snug(BODY, if small { 12.5 } else { 14.5 }, NODE_WORDS[k.to_u64()], w - 20.0), q.x + 12.0, q.y + q.h * 0.72, NODE_WORDS[k.to_u64()], DIM, 1.0, .Left)
+        if t.click { a.add_node(k); a.ui.clicks.push(2); return }
+    }
+}
+
+/// After the chosen one, but never past a vignette or grain it has to come before.
+pub fn App.add_node(mut a: App, kind: u32) {
+    let nodes: Vec<Vec<f32>> = []
+    let n = a.set.nodes.len()
+    if n >= art.NODES_MOST { return }
+    let last: u64 = 0
+    for q in a.set.nodes { if turn_of(art.node_kind(q)) <= turn_of(kind) { last += 1 } }
+    let at = if turn_of(kind) == 0 && n > 0 && a.look.sel + 1 < last { a.look.sel + 1 } else { last }
+    for i in 0..n { if i == at { nodes.push(art.new_node(kind)) }; nodes.push(a.set.nodes[i].clone()) }
+    if at == n { nodes.push(art.new_node(kind)) }
+    a.set.nodes = move nodes
+    a.look.sel = at
+    a.look.chip = 0
+    a.look.half = 0
+    a.look.adding = false
+    if a.ui.dev == .Pad { a.ui.focus = DIALS }
+}
+
+/// Everything about one node.
+priv fn App.node_pane(mut a: App, b: Box) {
+    a.ui.pane(b, MAIN)
+    let small = a.ui.small
+    let i = a.look.sel
+    let k = art.node_kind(a.set.nodes[i])
+    let head: f32 = if small { 38.0 } else { 50.0 }
+    a.ui.text(HEAD, if small { 19.0 } else { 23.0 }, b.x + 16.0, b.y + head * 0.5 + 2.0, "${i + 1}. ${NODE_NAMES[k.to_u64()]}", CREAM, 1.0, .Left)
+    if a.ui.switch(NODE_ON, rect(b.x + b.w - 66.0, b.y + 1.0, 56.0, head), a.set.nodes[i][art.N_ON] > 0.5) { a.flip_node(i) }
+    let y = b.y + head + 2.0
+    let x = b.x + 8.0
+    let w = b.w - 16.0
+    let foot: f32 = if small { 42.0 } else { 52.0 }
+    // The chips: one set of dials each. Seven are too many for one row where there is room for two.
+    let chips = a.chips_shown(k)
+    if chips > 0 {
+        let across = if chips > 4 && !small { 4u64 } else { chips }
+        let ch: f32 = if small { 36.0 } else { 38.0 }
+        let cw = (w + 4.0) / across.to_f32()
+        for c in 0..chips {
+            let q = rect(x + (c % across).to_f32() * cw, y + (c / across).to_f32() * (ch + 4.0), cw - 4.0, ch)
+            let halves = k == art.N_EXPOSURE
+            let on = if halves { a.look.half == c } else { a.look.chip == c }
+            let t = a.ui.spot(CHIP + c.to_u32(), q)
+            a.ui.frame(q, if on { GOLD } else { INK2 }, if on { 1.0 } else { CARD }, 8.0, if t.hot { 0xffffff } else { CREAM }, if t.hot { 0.95 } else { 0.18 }, if t.hot { 2.0 } else { 1.2 })
+            let ink = if halves { 0u32 } else { chip_ink(k, c) }
+            let name = if halves { HALVES[c].clone() } else { chip_name(k, c) }
+            let size = a.ui.snug(HEAD, if small { 13.0 } else { 15.0 }, name, q.w - 6.0)
+            a.ui.text(HEAD, size, q.x + q.w * 0.5, q.y + ch * (if ink != 0 { 0.42 } else { 0.5 }), name, if on { INK } else { CREAM }, 1.0, .Mid)
+            if ink != 0 { a.ui.fill(rect(q.x + q.w * 0.2, q.y + ch - 9.0, q.w * 0.6, 4.0), ink, 1.0, 2.0) }
+            if t.click { if halves { a.look.half = c } else { a.look.chip = c }; a.ui.clicks.push(2) }
+        }
+        y += ((chips + across - 1) / across).to_f32() * (ch + 4.0) + 2.0
+    }
+    let (from, to) = a.dials_shown(k)
+    let d = art.dials(k)
+    let rows = (to - from).to_f32() + (if k == art.N_GRAIN { 2.0 } else { 1.0 })
+    let rh = sim.minf((b.y + b.h - foot - y) / rows, if small { 42.0 } else { 40.0 })
+    let base = art.N_DIALS + a.look.chip * d.len()
+    for j in from..to {
+        a.set.nodes[i][base + j] = a.turn_dial(DIALS + j.to_u32(), rect(x, y, w, rh - 1.0), d[j], a.set.nodes[i][base + j], art.dial_home(k, a.look.chip, j))
+        y += rh
+    }
+    let mix = art.Dial { name: "Strength", lo: 0.0, hi: 100.0, home: 100.0, unit: "%", bar: 0 }
+    a.set.nodes[i][art.N_MIX] = a.turn_dial(STRENGTH, rect(x, y, w, rh - 1.0), mix, a.set.nodes[i][art.N_MIX], 100.0)
+    y += rh
+    // Turned here with nothing to show for it, the grain would seem broken, so its own switch is here too.
+    if k == art.N_GRAIN { let v = a.ui.choice(GRAINED, rect(x, y, w, rh - 1.0), "Shown", [if a.scene.detail < GRAIN_FROM { "From High up: off now" } else { "From High up" }, "Always", "Never"], a.set.grain); if v != a.set.grain { a.set.grain = v } }
+    let fw = (w - 18.0) / 4.0
+    let fy = b.y + b.h - foot + 1.0
+    let fh = foot - 8.0
+    let free = art.in_cube(k)
+    let n = a.set.nodes.len()
+    if a.ui.button(EARLIER, rect(x, fy, fw, fh), "Earlier", INK2, free && i > 0) { a.set.nodes.swap(i, i - 1); a.look.sel = i - 1; return }
+    if a.ui.button(LATER, rect(x + fw + 6.0, fy, fw, fh), "Later", INK2, free && i + 1 < n && art.in_cube(art.node_kind(a.set.nodes[if i + 1 < n { i + 1 } else { i }]))) { a.set.nodes.swap(i, i + 1); a.look.sel = i + 1; return }
+    if a.ui.button(PUT_BACK, rect(x + (fw + 6.0) * 2.0, fy, fw, fh), "Reset", INK2, true) { let on = a.set.nodes[i][art.N_ON]; a.set.nodes[i] = art.new_node(k); a.set.nodes[i][art.N_ON] = on }
+    if a.ui.button(REMOVE, rect(x + (fw + 6.0) * 3.0, fy, fw, fh), "Remove", INK2, true) { let out: Vec<Vec<f32>> = []; for j in 0..n { if j != i { out.push(a.set.nodes[j].clone()) } }; a.set.nodes = move out; if a.look.sel > 0 { a.look.sel -= 1 }; a.look.chip = 0 }
+}
+
+/// The colours of a bar at `t`, from 0 at its left to 1.
+priv fn bar_ink(bar: u32, t: f32) -> u32 {
+    if bar == 1 { let c = art.of_hsl(sim.minf(t, 0.999) * 360.0, 0.78, 0.58); return (c.r * 255.0).to_u32() << 16 | (c.g * 255.0).to_u32() << 8 | (c.b * 255.0).to_u32() }
+    let (lo, mid, hi): (u32, u32, u32) = if bar == 2 { (0x4a9be0, 0xdddddd, 0xf0a03e) } else if bar == 3 { (0x55cc55, 0xdddddd, 0xdd55cc) } else if bar == 4 { (0x777777, 0xaa6a5c, 0xe0573f) } else { (0x1a1a1a, 0x808080, 0xeeeeee) }
+    let (a, b, k) = if t < 0.5 { (lo, mid, t * 2.0) } else { (mid, hi, t * 2.0 - 1.0) }
+    let out: u32 = 0
+    for s in [16u32, 8, 0] { out |= sim.mix(((a >> s) & 255).to_f32(), ((b >> s) & 255).to_f32(), k).to_u32() << s }
+    out
+}
+
+/// One dial. Its bar is dragged; the arrows and a controller go one step at a time and faster when held; twice on its name, or the right button, puts it back.
+priv fn App.turn_dial(mut a: App, id: u32, b: Box, d: art.Dial, v: f32, home: f32) -> f32 {
+    let h = a.ui.spot(id, b)
+    let out = v
+    let span = d.hi - d.lo
+    let bar = rect(b.x + b.w * 0.42, b.y + b.h * 0.5 - 4.0, b.w * 0.37, 8.0)
+    let on_bar = a.ui.gx >= bar.x - 16.0
+    if a.ui.dev != .Pad && a.ui.down && a.ui.grab == id && on_bar { out = (d.lo + sim.sat((a.ui.px - bar.x) / bar.w) * span + 1000.5).floor() - 1000.0 }
+    if a.ui.dev != .Touch && a.ui.focus == id && a.ui.nav_x != 0 {
+        if a.look.steps_t > 0.4 { a.look.steps = 0 }
+        a.look.steps += 1
+        a.look.steps_t = 0.0
+        out = sim.clampf(v + a.ui.nav_x.to_f32() * (if a.look.steps > 8 { 5.0 } else { 1.0 }), d.lo, d.hi)
+        a.ui.nav_x = 0
+    }
+    if h.alt { out = home; a.ui.clicks.push(2) }
+    if h.click && a.ui.dev != .Pad && !on_bar {
+        if a.look.tapped == id && a.look.tapped_t < 0.4 { out = home; a.look.tapped = 0; a.ui.clicks.push(2) } else { a.look.tapped = id; a.look.tapped_t = 0.0 }
+    }
+    if h.hot { a.ui.frame(b, CREAM, 0.07, 8.0, CREAM, 0.5, 1.4) }
+    let mid = b.y + b.h * 0.5
+    a.ui.text(BODY, a.ui.snug(BODY, 16.0, d.name, bar.x - b.x - 22.0), b.x + 8.0, mid, d.name, CREAM, 1.0, .Left)
+    let t = (out - d.lo) / span
+    if d.bar == 0 {
+        a.ui.fill(bar, CREAM, 0.18, 4.0)
+        // From where it does nothing, so that less and more both show.
+        let z = sim.sat((0.0 - d.lo) / span)
+        a.ui.fill(rect(bar.x + bar.w * sim.minf(t, z), bar.y, bar.w * (t - z).abs(), bar.h), GOLD, 1.0, 4.0)
+    } else {
+        let parts: u64 = if d.bar == 1 { 24 } else { 12 }
+        let pw = bar.w / parts.to_f32()
+        for i in 0..parts { a.ui.fill(rect(bar.x + i.to_f32() * pw, bar.y, pw + 0.5, bar.h), bar_ink(d.bar, (i.to_f32() + 0.5) / parts.to_f32()), 0.9, 0.0) }
+    }
+    a.ui.fill(rect(bar.x + bar.w * t - 9.0, bar.y - 5.0, 18.0, 18.0), CREAM, 1.0, 9.0)
+    let says = "${out.to_i32()}${d.unit}"
+    a.ui.text(HEAD, a.ui.snug(HEAD, 15.0, says, b.x + b.w - bar.x - bar.w - 18.0), b.x + b.w - 8.0, mid, says, if out == home { DIM } else { GOLD }, 1.0, .Right)
+    out
+}

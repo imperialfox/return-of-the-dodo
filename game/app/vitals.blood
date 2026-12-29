@@ -1,0 +1,267 @@
+/// The health corner in three hands: a tail plume, a long dodo that gets plucked, and a quiet one.
+/// All three say the same: health and what a hit just took, wind, food, load, bleeding, creeping, and on a night at the mill the cups drunk.
+namespace app
+
+pub const PULSE: u32 = 3850
+pub const PULSES: [str; 3] = ["Tail plume", "Long dodo", "Quiet one"]
+pub const PLUME: u32 = 0
+pub const LONG: u32 = 1
+pub const QUIET: u32 = 2
+
+// The host's drawings, in the order of DRAWINGS in web/font.js, from its FIRST on.
+priv const D_HEAD: u32 = 96
+priv const D_COAT: u32 = 99
+priv const D_SKIN: u32 = 100
+priv const D_TAIL: u32 = 101
+priv const D_FOOT: u32 = 102
+priv const D_VANE: u32 = 103
+priv const D_NAPE: u32 = 105
+
+priv const NIGHT: u32 = 0x07100f
+priv const QUILL: u32 = 0xe9c98a
+priv const WARN: u32 = 0xffb09e
+
+/// Below this share of health everything turns red.
+pub const LOW: f32 = 0.35
+
+/// The colours of a feather, from its down to its tip.
+@derive(Copy)
+pub struct Vane { pub down: u32, pub mid: u32, pub tip: u32 }
+
+pub fn plain_vane(hex: u32) -> Vane { Vane { down: hex, mid: hex, tip: hex } }
+
+/// A place `t` along a feather. The down gives way early, and the tip pales slowly.
+pub fn Vane.at(v: Vane, t: f32) -> u32 { if t < 0.5 { blended(v.down, v.mid, sim.smooth(0.08, 0.40, t)) } else { blended(v.mid, v.tip, sim.smooth(0.5, 1.0, t)) } }
+
+priv fn channel(hex: u32, by: u32) -> f32 { ((hex >> by) & 255).to_f32() }
+priv fn joined(r: f32, g: f32, b: f32) -> u32 { (sim.clampf(r, 0.0, 255.0) + 0.5).to_u32() << 16 | (sim.clampf(g, 0.0, 255.0) + 0.5).to_u32() << 8 | (sim.clampf(b, 0.0, 255.0) + 0.5).to_u32() }
+priv fn blended(a: u32, b: u32, t: f32) -> u32 { joined(sim.mix(channel(a, 16), channel(b, 16), t), sim.mix(channel(a, 8), channel(b, 8), t), sim.mix(channel(a, 0), channel(b, 0), t)) }
+
+/// How light a colour looks, from 0 to 255.
+pub fn lightness(hex: u32) -> f32 { channel(hex, 16) * 0.30 + channel(hex, 8) * 0.59 + channel(hex, 0) * 0.11 }
+
+/// The same colour as light as `want`. Coats are painted dull for the sun, and nothing shines on the interface.
+pub fn lit(hex: u32, want: f32) -> u32 {
+    let k = want / sim.maxf(lightness(hex), 1.0)
+    let c = joined(channel(hex, 16) * k, channel(hex, 8) * k, channel(hex, 0) * k)
+    // What a full channel could not take is made up with white.
+    let short = want - lightness(c)
+    if short > 1.0 { blended(c, 0xffffff, short / (255.0 - lightness(c))) } else { c }
+}
+
+/// The same colour with more, or less, of its own hue in it.
+fn vivid(hex: u32, k: f32) -> u32 {
+    let g = lightness(hex)
+    joined(sim.mix(g, channel(hex, 16), k), sim.mix(g, channel(hex, 8), k), sim.mix(g, channel(hex, 0), k))
+}
+
+/// The coat of a dodo with this look as the interface shows it: brighter than on the island, but a dark coat stays the darker one.
+pub fn coat_of(look: u32) -> u32 {
+    let c = art.bird_of(look).dyes()
+    lit(vivid(c.storm_tip, 1.45), 60.0 + lightness(c.storm_tip) * 0.75)
+}
+
+/// A tail feather off a dodo with this look: its bright feathers for down, then its coat, then its pale ends.
+pub fn vane_of(look: u32) -> Vane {
+    let c = art.bird_of(look).dyes()
+    let mid = coat_of(look)
+    Vane { down: lit(c.teal_tip, 178.0), mid, tip: lit(blended(mid, c.plume_end, 0.35), 228.0) }
+}
+
+/// Where a feather's quill runs, a share `t` along it.
+priv fn bend(t: f32, y: f32, lift: f32, sag: f32) -> f32 { y - lift * (t * 2.8).sin() + sag * t * t }
+
+/// The room for one stroke of a feather, above its quill (0) or below it.
+priv fn stroke(x: f32, mid: f32, w: f32, h: f32, side: u32, grow: f32) -> Box { rect(x, mid - (if side == 0 { h * grow } else { 0.0 }), w * grow, h * grow) }
+
+/// A feather lying from left to right, its quill beginning at (`x`, `y`): full of its strokes up to `v`, bare from there on, and pale where it lost them just now, up to `back`.
+/// `tall` is how far a stroke reaches to either side, `lean` how far along, and `sag` how much the tip hangs.
+pub fn App.feather(mut a: App, x: f32, y: f32, long: f32, tall: f32, lean: f32, n: u32, v: f32, back: f32, vane: Vane, sag: f32) {
+    let step = long / n.to_f32()
+    let foot = step * 0.62
+    let lift = tall * 0.3
+    for k in 0..n {
+        // From the tip in, so that each stroke lies over the next one out.
+        let i = (n - 1 - k).to_f32()
+        let t = (i + 0.3) / n.to_f32()
+        let wide = if t < 0.12 { 0.5 + t * 4.1 } else if t > 0.73 { let q = (t - 0.73) / 0.27; 1.0 - q * q * 0.62 } else { 1.0 }
+        let full = sim.sat(v * n.to_f32() - i)
+        let gone = sim.sat(back * n.to_f32() - i)
+        let mid = bend(t, y, lift, sag)
+        let hex = vane.at(t)
+        for side in 0..2u32 {
+            let h = tall * wide
+            let w = lean + foot * 2.0
+            if full < 1.0 { a.ui.art(stroke(x + long * t - foot, mid, w, h, side, 1.0), D_VANE + side, NIGHT, 0.6, 0.0, 1.0) }
+            if full > 0.0 { a.ui.art(stroke(x + long * t - foot, mid, w, h, side, 0.45 + 0.55 * full), D_VANE + side, hex, 1.0, 0.0, 1.0) } else if gone > 0.0 { a.ui.art(stroke(x + long * t - foot, mid, w, h, side, 0.9 * gone), D_VANE + side, 0xffffff, 0.5, 0.0, 1.0) }
+        }
+    }
+    let thick = sim.maxf(tall * 0.15, 1.7)
+    for (extra, ink, al) in [(1.3f32, NIGHT, 0.55f32), (0.0f32, QUILL, 1.0f32)] {
+        for i in 0..26u32 {
+            let t = i.to_f32() / 25.0 * 1.06 - 0.08
+            a.ui.fill(rect(x + long * t, bend(t, y, lift, sag) - thick * 0.5 - extra, long / 25.0 + 1.5, thick + extra * 2.0), ink, al, thick * 0.5)
+        }
+    }
+}
+
+/// Health as a figure, beating when there is little of it. `x` is its right end.
+priv fn App.figure(mut a: App, x: f32, y: f32, size: f32, low: bool) {
+    let beat = if low { 1.0 + 0.10 * (a.ui.time * 8.0).sin() } else { 1.0 }
+    let n = "${(a.sim.me.hp + 0.99).to_u32()}"
+    // Unhurtable in the test room, it has five figures.
+    a.ui.label(HEAD, a.ui.snug(HEAD, size, n, x - a.ui.l - 5.0) * beat, x, y, n, if low { WARN } else { CREAM }, 1.0, .Right)
+}
+
+/// Wind, and one word about the stomach, only when there is something to say.
+priv fn App.breath(mut a: App, x: f32, y: f32, w: f32, q: f32) {
+    a.ui.sym(15.0 * q, x + 7.0 * q, y + 3.5 * q, S_WIND, SKY, 1.0)
+    a.ui.bar(rect(x + 20.0 * q, y, w, 7.0 * q), a.sim.me.wind / 100.0, SKY, 0.0)
+    a.stomach(x + 27.0 * q + w, y + 3.5 * q, q)
+}
+
+priv fn App.stomach(mut a: App, x: f32, y: f32, q: f32) {
+    if a.sim.phase != .Raid { return }
+    let me = a.sim.me.clone()
+    let (word, ink) = if me.brisk > 0.0 { ("Easy wind", SKY) } else if me.meal > 0.0 { ("Fed", LEAF) } else if me.peckish() { ("Peckish", CREAM) } else { ("", CREAM) }
+    if word.len() > 0 { a.ui.label(BODY, sim.maxf(14.0 * q, 12.0), x, y, word, ink, if me.peckish() { 0.75 } else { 0.95 }, .Left) }
+}
+
+/// What the dodo carries, in words and, with `plume`, as a feather that fills, sags and reddens. A night at the mill has nothing to weigh, but cups to count.
+priv fn App.burden_up(mut a: App, x: f32, y: f32, plume: f32, q: f32) {
+    if a.sim.is_horde() { a.cups_up(x - 8.0, y); return }
+    let k = a.sim.burden()
+    let band = sim.load_band(k)
+    let ink = if band > 2 { WARN } else { load_ink(band) }
+    let name = ["light", "steady", "heavy", "overloaded"][band.to_u64()]
+    a.ui.sym(15.0 * q, x + 7.0 * q, y, S_WEIGHT, load_ink(band), 0.9)
+    let at = x + 20.0 * q
+    if plume > 0.0 {
+        a.feather(at + 6.0 * q, y, plume, 8.5 * q, 12.0 * q, 14, k, 0.0, plain_vane(load_ink(band)), [0.0f32, 1.5, 4.0, 6.0][band.to_u64()] * q)
+        at += plume + 21.0 * q
+    }
+    a.ui.label(BODY, sim.maxf(15.0 * q, 13.0), at, y, "${tenth(a.sim.weight())} kg, $name", ink, 0.95, .Left)
+}
+
+priv fn App.bleeding(mut a: App, x: f32, y: f32, q: f32) {
+    if a.sim.me.bleed <= 0.0 { return }
+    let p = 0.65 + 0.35 * (a.ui.time * 7.0).sin()
+    a.ui.sym(17.0 * q, x + 7.0 * q, y, S_DROP, RED, p)
+    a.ui.label(BODY, sim.maxf(14.0 * q, 12.5), x + 18.0 * q, y, "Bleeding", WARN, p, .Left)
+}
+
+/// The health corner, as the player chose it.
+pub fn App.vitals(mut a: App) {
+    let small = a.ui.small
+    let q: f32 = if small { 0.86 } else { 1.0 }
+    let tall = [84.0f32, 100.0, 66.0][a.set.pulse.to_u64()]
+    let x = a.ui.l + (if small { 16.0 } else { 26.0 })
+    let y = if a.ui.dev == .Touch || small { a.ui.t + 10.0 } else { a.ui.h - a.ui.b - 12.0 - tall }
+    let hp = sim.sat(a.sim.me.hp / a.sim.max_hp())
+    let low = hp < LOW
+    // More health is a longer bar, up to where the hotbar begins.
+    let more = sim.sat((a.sim.max_hp() - 100.0) / 60.0)
+    a.ui.glow(rect(x - 6.0, y - 4.0, (264.0 + 30.0 * more) * q, (tall - 4.0) * q), INK, 0.55, 16.0, 14.0)
+    if a.set.pulse == LONG { a.long_dodo(x, y, q, hp, low, more) } else if a.set.pulse == QUIET { a.quiet(x, y, q, hp, low, more) } else { a.tail_plume(x, y, q, hp, low, more) }
+}
+
+/// Is anybody on to the dodo? An eye that opens and fills as the surest of them grows sure, shut while it is hidden, with a moon beside it in the dark.
+priv fn App.creeping(mut a: App, x: f32, y: f32, q: f32) {
+    if a.sim.phase != .Raid || a.sim.is_horde() { return }
+    let hid = a.sim.me.hid is .Some(_) || a.sim.me.guise is .Some(_)
+    let n = a.sim.spied()
+    if !a.sim.me.sneak && !hid && n <= 0.04 { return }
+    a.watchful(x, y, 12.0 * q, if hid && n <= 0.04 { 0.0 } else { 0.35 + 0.65 * sim.sat(n) }, n, 0.95)
+    if a.sim.dark(a.sim.me.x, a.sim.me.z) < 0.5 { return }
+    let r = 6.0 * q
+    let mx = x + 24.0 * q
+    // Slices of a crescent: what is left of one disc when another is laid over it.
+    for k in 0..12u32 {
+        let v = (k.to_f32() + 0.5) / 6.0 - 1.0
+        let half = (1.0 - v * v).sqrt() * r
+        let bite = 1.0 - (v / 0.86) * (v / 0.86)
+        let to = if bite > 0.0 { sim.minf(r * 0.5 - bite.sqrt() * r * 0.86, half) } else { half }
+        if to > 0.0 - half { a.ui.fill(rect(mx - half, y + v * r - r / 12.0, to + half, r / 6.0 + 0.4), CREAM, 0.95, 0.0) }
+    }
+}
+
+/// An eye, `open` from 0, shut, to 1, filled from below as far as `n`.
+pub fn App.watchful(mut a: App, x: f32, y: f32, r: f32, open: f32, n: f32, al: f32) {
+    let ink = if n > 0.75 { RED } else { GOLD }
+    let steps: u32 = 13
+    let wide = 2.0 * r / steps.to_f32()
+    let tall = r * 0.68 * open
+    for pass in 0..2u32 {
+        for k in 0..steps {
+            let u = (k.to_f32() + 0.5) / steps.to_f32() * 2.0 - 1.0
+            let h = tall * (1.0 - u * u) + r * 0.08
+            let cx = x + u * r
+            if pass == 0 { a.ui.fill(rect(cx - wide * 0.5 - 1.6, y - h - 1.8, wide + 3.2, h * 2.0 + 3.6), INK, 0.85 * al, 1.5); continue }
+            a.ui.fill(rect(cx - wide * 0.5, y - h, wide + 1.0, h * 2.0), CREAM, al, 0.0)
+            let top = sim.maxf(y - h, y + tall - 2.0 * tall * sim.sat(n))
+            if n > 0.04 && top < y + h { a.ui.fill(rect(cx - wide * 0.5, top, wide + 1.0, y + h - top), ink, al, 0.0) }
+        }
+    }
+    let p = sim.minf(r * 0.34, tall * 0.8)
+    if p > 1.0 { a.ui.fill(rect(x - p, y - p, p * 2.0, p * 2.0), INK, al, p) }
+}
+
+/// One tail plume in the colours of the dodo it came from: hits strip it back to the bare quill.
+priv fn App.tail_plume(mut a: App, x: f32, y: f32, q: f32, hp: f32, low: bool, more: f32) {
+    let long = (178.0 + 24.0 * more) * q
+    a.figure(x + 48.0 * q, y + 23.0 * q, 28.0 * q, low)
+    // A stroke on each side for every five.
+    a.feather(x + 66.0 * q, y + 23.0 * q, long, 18.0 * q, 25.0 * q, (a.sim.max_hp() / 5.0 + 0.5).to_u32(), hp, a.hp_lag, if low { plain_vane(RED) } else { vane_of(a.sim.pro.look) }, -4.0 * q)
+    a.breath(x, y + 47.0 * q, 180.0 * q, q)
+    a.burden_up(x, y + 70.0 * q, 0.0, q)
+    a.bleeding(x + 142.0 * q, y + 70.0 * q, q)
+    a.creeping(x + 232.0 * q, y + 70.0 * q, q)
+}
+
+/// One very long dodo, plucked from the tail end up.
+priv fn App.long_dodo(mut a: App, x: f32, y: f32, q: f32, hp: f32, low: bool, more: f32) {
+    let w = (172.0 + 24.0 * more) * q
+    let bx = x + 58.0 * q
+    let by = y + 20.0 * q
+    let h = 31.0 * q
+    // The drawings of coat and skin are longer than the body and end where it ends; what is too long hides behind the head.
+    let all = 228.0 * q
+    let skin = rect(bx + w - all, by, all, h)
+    let start = 1.0 - (w + 20.0 * q) / all
+    let coat = coat_of(a.sim.pro.look)
+    for k in [0.3f32, 0.72] { a.ui.art(rect(bx + w * k - 11.0 * q, by + h - 6.0 * q, 22.0 * q, 20.0 * q), D_FOOT, 0xffffff, 1.0, 0.0, 1.0) }
+    a.ui.art(rect(bx + w - 14.0 * q, y + 5.0 * q, 52.0 * q, 50.0 * q), D_TAIL, 0xffffff, 1.0, 0.0, 1.0)
+    a.ui.fill(rect(bx - 20.0 * q, by - 3.0 * q, w + 23.0 * q, h + 6.0 * q), INK, 1.0, 18.0 * q)
+    a.ui.art(skin, D_SKIN, 0xffffff, 1.0, start, 1.0)
+    let full = 1.0 - (1.0 - hp) * w / all
+    if a.hp_lag > hp { a.ui.art(skin, D_COAT, 0xffffff, 0.8, full, 1.0 - (1.0 - a.hp_lag) * w / all) }
+    a.ui.art(skin, D_COAT, if low { RED } else { coat }, 1.0, start, full)
+    // It winces while a wound is fresh.
+    let hurt = if a.hp_lag > hp + 0.01 { (a.ui.time * 55.0).sin() * 1.3 * q } else { 0.0 }
+    let beat = if low { 1.0 + 0.04 * (a.ui.time * 8.0).sin() } else { 1.0 }
+    let (hw, hh) = (108.0 * 0.72 * q * beat, 112.0 * 0.72 * q * beat)
+    let face = rect(x + 34.0 * q - hw * 0.5 + hurt, y + 36.0 * q - hh * 0.5, hw, hh)
+    a.ui.art(face, D_NAPE, coat, 1.0, 0.0, 1.0)
+    a.ui.art(face, D_HEAD + (if low { 2u32 } else if hp < 0.7 { 1 } else { 0 }), 0xffffff, 1.0, 0.0, 1.0)
+    a.ui.label(HEAD, 24.0 * q, bx + w - 11.0 * q, by + h * 0.5, "${(a.sim.me.hp + 0.99).to_u32()}", CREAM, 1.0, .Right)
+    a.breath(x + 66.0 * q, y + 69.0 * q, 128.0 * q, q)
+    a.burden_up(x + 54.0 * q, y + 90.0 * q, 74.0 * q, q)
+    a.bleeding(x + 78.0 * q, y + 7.0 * q, q)
+    a.creeping(x + 172.0 * q, y + 7.0 * q, q)
+}
+
+/// No portrait: a figure, a slim bar in blocks of twenty, wind under it, and the load.
+priv fn App.quiet(mut a: App, x: f32, y: f32, q: f32, hp: f32, low: bool, more: f32) {
+    let w = (178.0 + 30.0 * more) * q
+    let b = rect(x + 60.0 * q, y + 14.0 * q, w, 13.0 * q)
+    a.figure(x + 48.0 * q, y + 23.0 * q, 28.0 * q, low)
+    a.ui.bar(b, hp, if low { RED } else { LEAF }, a.hp_lag)
+    let most = a.sim.max_hp()
+    let mark: f32 = 20.0
+    while mark < most - 1.0 { a.ui.fill(rect(b.x + w * mark / most - 1.0, b.y, 2.0, b.h), INK, 0.8, 0.0); mark += 20.0 }
+    a.ui.bar(rect(b.x, y + 32.0 * q, w, 4.0 * q), a.sim.me.wind / 100.0, SKY, 0.0)
+    a.stomach(x + 172.0 * q, y + 4.0 * q, q)
+    a.burden_up(x + 40.0 * q, y + 53.0 * q, 74.0 * q, q)
+    a.bleeding(x + 60.0 * q, y + 4.0 * q, q)
+    a.creeping(x + 148.0 * q, y + 4.0 * q, q)
+}

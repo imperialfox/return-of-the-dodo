@@ -40,12 +40,12 @@ pub const FAST: i32 = -2
 /// Seconds from sticking to the bang.
 pub const STUCK_FUSE: f32 = 1.1
 
-/// Something left on the ground: `PEPPER` or `FLAME`.
+/// Something left on the ground: `PEPPER`, `FLAME` or `BAIT`.
 @derive(Copy, std.Json)
 pub struct Patch { pub what: u32, pub x: f32, pub z: f32, pub r: f32, pub left: f32, pub age: f32, pub beat: f32, pub owner: i32 }
 
 /// How far each kind reaches, for the ring that shows it.
-pub fn pot_reach(what: u32) -> f32 { if what == POWDER || what == KEG { BLAST_R } else if what == PEPPER { CLOUD_R } else { FIRE_R } }
+pub fn pot_reach(what: u32) -> f32 { if what == POWDER || what == KEG { BLAST_R } else if what == PEPPER { CLOUD_R } else if what == FLAME { FIRE_R } else { 0.5 } }
 
 pub fn is_pot(id: u32) -> bool { id >= B_POWDER && id < B_POWDER + POT_KINDS }
 
@@ -101,35 +101,34 @@ pub fn Sim.ready_pot(s: Sim) -> u32 {
     0
 }
 
-/// Choose the next kind the pack holds.
+/// Choose the next thing there is to throw.
 pub fn Sim.next_pot(mut s: Sim) {
-    let now = s.ready_pot()
-    if now == 0 { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
-    for k in 1..=POT_KINDS {
-        let id = B_POWDER + (now - B_POWDER + k) % POT_KINDS
-        if bag_count(s.pro.pack, id) > 0 {
-            if id != now { s.say(s.defs[id.to_u64()].name); s.emit(.Swap, s.me.x, s.me.z, 0.0, 0.0) }
-            s.pot = id
-            return
-        }
-    }
+    let all = s.throws()
+    if all.len() == 0 { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
+    let now = s.ready_throw()
+    let at: u64 = 0
+    for k in 0..all.len() { if all[k] == now { at = k } }
+    let id = all[(at + 1) % all.len()]
+    if id != now { s.say(s.throw_name(id)); s.emit(.Swap, s.me.x, s.me.z, 0.0, 0.0) }
+    s.pot = id
 }
 
 /// Where a throw at this spot would really go: within reach of a wing.
 pub fn Sim.toss_at(s: Sim, x: f32, z: f32) -> P2 {
-    let dx = x - s.me.x
-    let dz = z - s.me.z
+    let e = s.eye()
+    let dx = x - e.x
+    let dz = z - e.z
     let d = (dx * dx + dz * dz).sqrt()
-    if d < 0.01 { return p2(s.me.x + s.me.yaw.sin() * TOSS_NEAR, s.me.z + s.me.yaw.cos() * TOSS_NEAR) }
+    if d < 0.01 { return p2(e.x + s.me.yaw.sin() * TOSS_NEAR, e.z + s.me.yaw.cos() * TOSS_NEAR) }
     let k = clampf(d, TOSS_NEAR, TOSS_FAR) / d
-    p2(s.me.x + dx * k, s.me.z + dz * k)
+    p2(e.x + dx * k, e.z + dz * k)
 }
 
 /// Holding winds up and aims, letting go throws. A dodge, a peck or a bandage calls it off.
 pub fn Sim.toss_tick(mut s: Sim, want: Intent, dt: f32) {
     if s.phase != .Raid { s.toss = 0.0; return }
     if want.pot { s.next_pot() }
-    let id = s.ready_pot()
+    let id = s.ready_throw()
     let free = s.me.dodge <= 0.0 && s.me.heal <= 0.0 && s.me.peck <= 0.0
     if want.toss && !s.toss_was && id == 0 { s.say("Nothing to throw."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0) }
     if !free || id == 0 { s.toss = 0.0; s.toss_was = want.toss; return }
@@ -142,22 +141,23 @@ pub fn Sim.toss_tick(mut s: Sim, want: Intent, dt: f32) {
             s.toss_z = q.z
             s.me.reload = 0.0
             s.me.burst = 0
-            if want.act { s.toss_was = true; s.lay_trap(id); return }
+            if want.act && is_pot(id) { s.toss_was = true; s.lay_trap(id); return }
         }
     } else if s.toss > 0.0 {
         // A quick tap still gets its full swing.
         s.toss = minf(s.toss + dt * 4.5, 1.0)
         if s.toss >= 1.0 {
             s.toss = 0.0
-            if bag_take(mut s.pro.pack, id, 1) == 1 {
+            if id == STONE || bag_take(mut s.pro.pack, id, 1) == 1 {
                 let to = s.toss_at(s.toss_x, s.toss_z)
-                s.pot = id
-                let q = lob(id - B_POWDER, p2(s.me.x, s.me.z), to, s.mark(), 1.5)
+                // A pebble thrown for want of anything better is not a choice.
+                if id != STONE { s.pot = id }
+                let q = lob(thrown_as(id), s.eye(), to, s.mark(), 1.5)
                 if q.what == POWDER && s.tea(DIPPED) { q.grip = .Some(LOOSE) }
                 s.pots.push(q)
                 s.me.cool = maxf(s.me.cool, 0.25)
-                s.emit(.Toss, s.me.x, s.me.z, (id - B_POWDER).to_f32(), 0.0)
-                s.noise(s.me.x, s.me.z, 3.0, true)
+                s.emit(.Toss, s.me.x, s.me.z, thrown_as(id).to_f32(), 0.0)
+                s.noise(s.me.x, s.me.z, if is_pot(id) { 3.0 } else { 1.5 }, true)
             }
         }
     }
@@ -185,7 +185,7 @@ pub fn Sim.pots_tick(mut s: Sim, dt: f32) {
         s.pots[k] = s.pots[last]
         s.pots.truncate(last)
         s.sit_owner(p.owner)
-        if p.what == POWDER { s.blast(p.x, p.z, p.owner) } else if p.what == KEG { s.keg_bang(p.x, p.z, p.owner) } else {
+        if p.what == POWDER { s.blast(p.x, p.z, p.owner) } else if p.what == KEG { s.keg_bang(p.x, p.z, p.owner) } else if p.what == PEBBLE || p.what == BAIT { s.touch_down(p) } else {
             let wet = 1.0 - 0.45 * s.rain()
             s.emit(.Smash, p.x, p.z, p.what.to_f32(), 0.0)
             s.noise(p.x, p.z, 12.0, false)
@@ -294,7 +294,7 @@ pub fn Sim.bang(mut s: Sim, x: f32, z: f32, owner: i32, keg: bool) {
         let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
         if d > BLAST_R || !s.world.sees(x, z, s.mobs[i].x, s.mobs[i].z) { continue }
         s.hit_mob(i, mix(105.0, 24.0, d / BLAST_R), 4, false, dx / d, dz / d)
-        if s.mobs[i].mood == .Dead { s.hurl(i, dx / d, dz / d, 2.4 * force); if rocket { s.prove(P_ROCKET) } else if s.mine(owner) && !keg { s.prove(P_POWDER) }; continue }
+        if s.mobs[i].mood == .Dead { s.hurl(i, dx / d, dz / d, 2.4 * force); if rocket { s.prove(P_ROCKET) } else if s.mine(owner) { s.prove(if keg { P_BARREL } else { P_POWDER }) }; continue }
         s.mobs[i].flinch = 0.9
         s.mobs[i].aim = 0.0
         s.mobs[i].burst = 0
@@ -308,6 +308,7 @@ pub fn Sim.bang(mut s: Sim, x: f32, z: f32, owner: i32, keg: bool) {
         let dz = s.me.z - z
         let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
         if d < BLAST_R && s.world.sees(x, z, s.me.x, s.me.z) {
+            if owner < 0 && !s.spared() { s.blame((-1 - owner).to_u64()) }
             s.harm(mix(72.0, 12.0, d / BLAST_R) * force, if rocket { "The Cartographer's rockets" } else if keg { if s.mine(owner) { "A powder barrel you lit yourself" } else { "A powder barrel" } } else if s.mine(owner) { "Your own tin of powder" } else if owner < 0 { "A friend's tin of powder" } else { "A tin of Company powder" }, dx / d, dz / d, false)
             s.me.vx += dx / d * 6.0
             s.me.vz += dz / d * 6.0
@@ -333,6 +334,7 @@ pub fn Sim.patches_tick(mut s: Sim, dt: f32) {
         k += 1
         if q.beat > 0.0 { continue }
         s.patches[k - 1].beat = 0.4
+        if q.what == BAIT { continue }
         s.sit_owner(q.owner)
         if q.what == FLAME { s.light_near(q.x, q.z, q.r, q.owner, KEG_FUSE) }
         for i in 0..s.mobs.len() {
@@ -347,6 +349,7 @@ pub fn Sim.patches_tick(mut s: Sim, dt: f32) {
             if q.what != FLAME || !s.live(i) { continue }
             s.sit(i)
             if s.may_hurt(q.owner) && dist(q.x, q.z, s.me.x, s.me.z) < q.r && s.world.sees(q.x, q.z, s.me.x, s.me.z) {
+                if q.owner < 0 && !s.spared() { s.blame((-1 - q.owner).to_u64()) }
                 s.harm(7.0, if s.mine(q.owner) { "Your own burning rum" } else { "Burning rum" }, 0.0, 0.0, false)
                 if !s.any_live() { return }
             }

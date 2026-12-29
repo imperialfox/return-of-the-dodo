@@ -41,16 +41,17 @@ export class Renderer {
     this.samples = n && n.length ? Math.min(4, n[0]) : (half ? 0 : 4);
     this.prog = {};
     // Compile everything first, then link-check, so drivers can work in parallel.
-    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, nooks: S.nooks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, show: S.show, icon: S.icon, ui: S.ui }).flatMap(([k, v]) => (GRADED.includes(k) ? (k === 'occlude' ? ['full'] : ['full', 'plain']).map((q) => [`${k} ${q}`, this.compile(S.at(v, q))]) : [[k, this.compile(v)]]));
+    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, nooks: S.nooks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, streak: S.streak, show: S.show, tinted: S.tinted, icon: S.icon, ui: S.ui }).flatMap(([k, v]) => (GRADED.includes(k) ? (k === 'occlude' ? ['full'] : ['full', 'plain']).map((q) => [`${k} ${q}`, this.compile(S.at(v, q))]) : [[k, this.compile(v)]]));
     for (const [k, p] of jobs) this.prog[k] = this.finishLink(k, p);
     this.frameBuf = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.frameBuf);
-    gl.bufferData(gl.UNIFORM_BUFFER, 400, gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.UNIFORM_BUFFER, 416, gl.DYNAMIC_DRAW);
     gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.frameBuf);
     this.instBuf = gl.createBuffer();
     // Never empty, so models drawn without instances still have something bound.
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf); gl.bufferData(gl.ARRAY_BUFFER, 80, gl.STREAM_DRAW);
     this.dustBuf = gl.createBuffer();
+    this.trailBuf = gl.createBuffer();
     this.markBuf = gl.createBuffer();
     this.uiBuf = gl.createBuffer();
     this.quad = gl.createBuffer();
@@ -139,6 +140,8 @@ export class Renderer {
   /** Upload a model that `pack` has squeezed. */
   addMesh(id, { buf, idx, lo, hi, sea, small }) {
     const gl = this.gl, stride = sea ? 32 : 24;
+    const old = this.meshes.get(id);
+    if (old) { gl.deleteVertexArray(old.vao); gl.deleteBuffer(old.vb); gl.deleteBuffer(old.ib); }
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const vb = gl.createBuffer(), ib = gl.createBuffer();
@@ -152,7 +155,7 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     for (let k = 4; k < 9; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 80, (k - 4) * 16); gl.vertexAttribDivisor(k, 1); }
     gl.bindVertexArray(null);
-    this.meshes.set(id, { vao, ib, count: idx.length, type: small ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, lo, hi, bytes: buf.byteLength + idx.length * (small ? 2 : 4), tris: idx.length / 3 });
+    this.meshes.set(id, { vao, vb, ib, count: idx.length, type: small ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, lo, hi, bytes: buf.byteLength + idx.length * (small ? 2 : 4), tris: idx.length / 3 });
   }
 
   resize(w, h) {
@@ -183,7 +186,7 @@ export class Renderer {
     const done = tex(rw, rh, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
     this.done = { t: done, f: fbo(done, null) };
     const even = tex(rw, rh, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
-    this.even = { t: even, f: fbo(even, null) };
+    this.even = { t: even, f: fbo(even, null), deep: fbo(even, this.depthTex) }; // the second also knows how far everything is, for `streaks`
     this.chain = [];
     for (let i = 1; i <= 5; i++) {
       const w1 = Math.max(2, rw >> i), h1 = Math.max(2, rh >> i), t = tex(w1, h1, ...this.hdr, gl.LINEAR);
@@ -331,12 +334,54 @@ export class Renderer {
     gl.uniform4fv(u.uProj, proj); gl.uniform4f(u.uTone, 1, lv.nooks, 0, 0);
     this.full();
     // Edges are smoothed at every quality level, at the size the world was drawn; only then is the picture brought up to the size of the screen.
-    this.onto(this.even.f, rw, rh);
+    const fast = f.trailRunCount > 0;
+    this.onto(fast ? this.even.deep : this.even.f, rw, rh);
     u = this.use('smooth'); this.bind(u.uTex, 0, this.done.t); gl.uniform3f(u.uStep, 1 / rw, 1 / rh, 0); this.full();
+    if (fast) this.streaks(f, rw, rh);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
     // Fewer dots than the screen has are sharpened, the more so the fewer they are, until fine detail stands out as it would in the full picture. Saver goes without.
     const part = rw / w, crisp = part < 1 && this.quality ? 1 - 0.6 * part : 0;
-    u = this.use('show'); this.bind(u.uTex, 0, this.even.t); gl.uniform1f(u.uCrisp, crisp); gl.uniform2f(u.uPixel, 1 / rw, 1 / rh); gl.uniform1f(u.uSeed, f.frame[35] % 1); this.full();
+    u = f.tint?.[0] ? this.colours(f.tint, w, h) : this.use('show'); this.bind(u.uTex, 0, this.even.t); gl.uniform1f(u.uCrisp, crisp); gl.uniform2f(u.uPixel, 1 / rw, 1 / rh); gl.uniform1f(u.uSeed, f.frame[35] % 1); this.full();
+  }
+
+  /** Smear what moves fast over the finished picture, from the one before its edges were smoothed. See `streak` in shaders.js. */
+  streaks(f, rw, rh) {
+    const gl = this.gl, r = f.trailRuns, u = this.use('streak');
+    this.bind(u.uTex, 0, this.done.t); gl.uniform2f(u.uPixel, 1 / rw, 1 / rh);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.trailBuf); gl.bufferData(gl.ARRAY_BUFFER, f.trail.subarray(0, f.trailCount), gl.STREAM_DRAW);
+    // Behind whatever it is behind, and a little nearer than itself.
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -8);
+    for (let i = 0; i < f.trailRunCount; i += 4) {
+      const m = this.meshes.get(r[i]); if (!m) continue;
+      const at = r[i + 1] * 112, n = r[i + 2]; gl.bindVertexArray(m.vao);
+      // Where it is, its fade and seed, and the way it came.
+      for (const [k, o] of [[4, 0], [5, 16], [6, 32], [8, 48], [9, 64], [10, 80], [11, 96]]) { gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 112, at + o); if (k > 8) { gl.enableVertexAttribArray(k); gl.vertexAttribDivisor(k, 1); } }
+      for (const then of [1, 0]) { gl.uniform1f(u.uThen, then); gl.drawElementsInstanced(gl.TRIANGLES, m.count, m.type, 0, n); }
+      for (let k = 9; k < 12; k++) gl.disableVertexAttribArray(k);
+      this.stats.draws += 2; this.stats.tris += m.tris * n * 2;
+    }
+    gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.DEPTH_TEST); gl.depthMask(true);
+    gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);
+  }
+
+  /** Ready the last step for the player's own colours, as `Look.out` in game/app/colour.blood gives them. */
+  colours([, edge, from, to, amp, dye, tall, jx, jy, line], w, h) {
+    const gl = this.gl, u = this.use('tinted');
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, this.cube); gl.uniform1i(u.uCube, 1); this.bind(u.uFilm, 2, this.film);
+    gl.uniform4f(u.uEdge, edge, from, to, line);
+    // Half a clump of grain, 0.018 mm across, in dots of this screen: a picture on the film is `tall` mm high.
+    gl.uniform4f(u.uGrain, amp, dye, 1 / Math.max(0.018 / tall * Math.max(h, w * 9 / 16) / 2, 0.7), 0); gl.uniform4f(u.uJump, jx, jy, 0, 0);
+    return u;
+  }
+
+  /** Take over a new cube of colours, 32 to a side. */
+  recolour(bytes, rev) {
+    const gl = this.gl; this.cubeRev = rev; gl.activeTexture(gl.TEXTURE1);
+    if (!this.cube) {
+      this.cube = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, this.cube);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
+    } else gl.bindTexture(gl.TEXTURE_3D, this.cube);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 32, 32, 32, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
   }
 
   /** The glow round bright things, and the soft copy for the edges of the frame. */
@@ -372,7 +417,7 @@ export class Renderer {
     // Every model the first time; after that one stands for all, since only the effects differ.
     for (const [q, w, n] of [[3, 1000, f.runCount], [3, 1100, 4], [3, 1150, 4], [3, 1200, 4], [1, 1000, 4], [0, 1000, 4]]) {
       this.quality = q;
-      this.draw({ ...f, runCount: n, world: w, map: w === 1150 ? 3 : 0 }, 64, 64);
+      this.draw({ ...f, trail: new Float32Array(28), trailCount: 28, trailRuns: new Uint32Array([ids[0], 0, 1, 0]), trailRunCount: n > 4 ? 4 : 0, runCount: n, world: w, map: w === 1150 ? 3 : 0, tint: n > 4 ? [1, 0, 0, 1, 0.01, 0, 16, 0, 0, -1] : null }, 64, 64);
     }
     this.drawUi(new Float32Array(16), 16, 64, 64);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // wait for it here, not later

@@ -11,6 +11,16 @@ Nobody knows where you are until they see or hear you. Keep it that way and most
 - Shots carry 22 to 42 metres, depending on the gun. A corn cob on the muzzle cuts that by more than half.
 - Opening a container makes a small noise. Ringing the bell for the boat is heard 46 metres away.
 - Walls muffle sound, and so does the storm.
+- Bumping into a wall is a thud for you alone. Nobody comes to look, however hard you hit it.
+
+## What you walk on
+<!-- also: surface ground floor leaves leaf moss boards planks deck creak creaky squeak sand rustle underfoot quiet loud -->
+
+The ground has opinions about your feet, and shares them.
+
+- Dry leaves lie under every big tree and carry a step almost half as far again. Boards are nearly as bad, and now and then one creaks.
+- Moss halves it. It grows in green cushions on open ground, and is worth a detour.
+- Sand is a quarter quieter than earth or grass.
 
 ## What they see
 <!-- also: vision sight spot detect notice meter eye cane grass dusk dark night -->
@@ -19,24 +29,75 @@ They see what is in front of them. Creeping makes you harder to spot, and runnin
 
 Tall cane is the best place to hide. Walking through it you are hard to see, and standing still in it you nearly vanish unless they are close enough to trip over you.
 
+Offices and stores are the Company's own. Anybody who sees you in one makes up their mind a third faster.
+
+## Barrels, crates and nests
+<!-- also: hide hiding spot spots place inside barrel crate nest ordinary bird pretend still climb in get in -->
+
+Stand beside a plain barrel, a stack of crates or a nest and press Use to get in. Use again, a step, a shot or a peck gets you out.
+
+- In a barrel or among crates nobody sees you. The hat shows, and nobody has ever remarked on it.
+- On a nest you sit still and are an ordinary bird. Clerks, macaques and Bailiffs believe it until they are about two and a half metres away. Auditors, Trackers and bosses do not believe it at all.
+- Get in while somebody is watching and it does not count.
+- Whoever is searching for you may stop and look inside.
+
+## Disguises
+<!-- also: disguise myself dress up costume uniform clerks uniform put on the coat blend in borrowed coat cap clerk pretend blend in wear their clothes undercover -->
+
+Search the body of a clerk or an auditor and press "Put on the coat". It goes over whatever you are wearing, cap included, and one body has one coat. Nobody may be looking while you change.
+
+- Clerks, macaques and Bailiffs now take you for a colleague. The Company has never looked closely at its clerks.
+- They look closely within two and a half metres, and slowly work out the beak. Do not stand about. Nor do clerks run.
+- A shot, a peck or a tin thrown is remembered against the coat for 4 seconds.
+- Auditors, Trackers and bosses see a dodo in a coat.
+- Once somebody is sure, the coat is no more use and comes off. Otherwise it lasts until the trip ends. The eye in your health corner stays shut while they believe it.
+
+## Round a corner
+<!-- also: peek peeking peep lean leaning look past wall edge cover tree -->
+
+Stand still at the end of a wall or behind a tree and aim past it. The dodo puts its head round, and the picture moves over with it. Let go, or walk, and the head comes back.
+
+- Whoever could see only your head notices you much more slowly. Somebody you are already fighting goes by your body, so they come round to look for you.
+- Firing is not free: the dodo steps out first, and stays out until you walk back.
+- A throw starts from the head, so you can lob a pebble without showing the rest of you.
+- In the mill there is no peeking.
+
+## The dark
+<!-- also: shadow shadows light lantern lanterns lamp lamps blow out dark night darkness moon -->
+
+In full dark you are close to half as easy to see. It is dark at dusk, dim indoors at any hour, and a little dim under trees. A lantern spoils it for 7 metres round.
+
+So blow the lantern out: stand under it and press Use, or hit the post with a pebble from further off. Clerks, auditors and the Factor carry matches. One who sees a light go out comes to see why, and lights it again.
+
+A small moon beside the eye in your health corner means that you are standing in the dark.
+
+## Pebbles and bait
+<!-- also: distract distraction distractions lure pebble pebbles stone rock throw fruit coconut bait noise decoy whistle -->
+
+When you carry nothing else to throw, Throw throws a pebble. There is always another. With tins in your pockets, Swap throw goes on past them to the pebble; on a controller it comes after the last thing on the hotbar.
+
+- A pebble is heard 9 metres from where it lands, and whoever hears it goes there to look. The pale ring shows how far.
+- After the pebble comes a green coconut, if you carry one. Left lying, it draws a hungry clerk, macaque or Bailiff from 13 metres. They take about 7 seconds over it and see half as well meanwhile. Auditors do not eat at work.
+
 ## Morning, afternoon and dusk
 <!-- also: time day hour sun sunset evening light lamps lantern night getting dark -->
 
-A trip starts in the morning, in the afternoon or at dusk, and stays there: only the sun creeps on a little. At dusk you are a quarter harder to spot. After eight minutes the cyclone darkens the sky at any hour. How dark the island looks to you is a setting, under [Easier to see](settings.md).
+A trip starts in the morning, in the afternoon or at dusk, and stays there: only the sun creeps on a little. Dusk is [dark](#the-dark), except near a lantern. After eight minutes the cyclone darkens the sky at any hour. How dark the island looks to you is a setting, under [Easier to see](settings.md).
 
 ## When you are noticed
-<!-- also: alert spotted chase lose escape exclamation question mark -->
+<!-- also: alert spotted chase lose escape exclamation question mark what is the eye over their heads -->
 
-A meter fills over the head of anyone who is starting to notice you. Get out of sight before it fills. If they do lose you, they [search](#when-they-lose-you). A [Tracker](company.md) is the exception: hiding does not lose it, but water does.
+An eye opens and fills over the head of anyone who is starting to notice you, gold at first and red when they are nearly sure. Get out of sight before it is full. The eye in your health corner shows the surest of them, even one you cannot see yourself. It is shut while you are hidden. If they do lose you, they [search](#when-they-lose-you). A [Tracker](company.md) is the exception: hiding does not lose it, but water does.
 
 ## When they lose you
-<!-- also: searching looking hunt hunting stop chasing -->
+<!-- also: searching search bushes looking hunt hunting stop chasing -->
 
 They go to where they last saw you, look round, and then search for about 15 seconds before they go back to work.
 
 - They look where they cannot see from where they stand: in cane, in houses, behind things.
 - They remember which way you were running and look there first. Turn once you are out of sight.
 - Two who search divide the places between them, and somebody who was only called over joins in.
+- Some of them look inside barrels and crates.
 - Standing still in cane still works, until one of them walks right up to you. Keep moving away from where you were seen.
 
 ## The way they walk
@@ -74,10 +135,10 @@ Headphones help most, because they give each ear its own sound.
 You only see what you face, plus a small circle around you. The rings that appear around you are noises from things you cannot see.
 
 ## What the music knows
-<!-- also: music tense tension drum drums danger calm quiet warning soundtrack -->
+<!-- also: music tense tension drum drums danger calm quiet warning soundtrack gives away -->
 
-On a trip the music follows the danger. It draws back and a slow drum starts when somebody is near, the drum quickens as they come closer, and a fight has a piece of its own. Afterwards it takes a few seconds to settle.
+On a trip the music follows the danger. It draws back and a slow drum starts when somebody is near, the drum quickens as they come closer, and a fight has a piece of its own. Afterwards it takes up to 20 seconds to settle.
 
-It only knows what you could see or hear yourself. Quiet music does not mean there is nobody behind you.
+It only knows what you could see or hear yourself, so it never gives anybody away. Quiet music does not mean there is nobody behind you.
 
 See also: [Fighting](fighting.md), [Guns](guns.md), [The Company](company.md)

@@ -1,0 +1,196 @@
+/// Duels and party games, played by dodos who do as they are told.
+namespace sim
+
+priv fn pitch(n: u64) -> Sim {
+    let crew: Vec<Profile> = []
+    for _i in 0..n { let p = new_profile(); p.cash = 500; crew.push(p) }
+    let s = Sim.new(5)
+    s.deploy_crew(7, crew, 0, false)
+    move s
+}
+priv fn says(mut s: Sim, who: u64, o: Order) -> bool { s.sit(who); s.obey(o) }
+priv fn play_on(mut s: Sim, seconds: f32) { let n = (seconds / TICK).to_u32(); for _k in 0..n { let w: Vec<Intent> = []; for _i in 0..s.seats.len() { w.push(idle_intent()) }; s.tick_all(w) } }
+/// Put a dodo beside another.
+priv fn beside(mut s: Sim, i: u64, j: u64) { let p = s.spot(j); s.sit(i); s.me.x = p.x + 0.5; s.me.z = p.z; s.me.px = s.me.x; s.me.pz = s.me.z }
+priv fn at_place(mut s: Sim, i: u64, x: f32, z: f32) { s.sit(i); s.me.x = x; s.me.z = z }
+/// One puts another down.
+priv fn fells(mut s: Sim, by: u64, i: u64) { s.sit(by); let p = s.spot(i); s.harm_friend(i, 500.0, "A test", p.x, p.z, 1.0, 0.0) }
+
+test "a duel: best of three, nobody dies of it, and nobody keeps anything" {
+    let s = pitch(3)
+    assert !says(mut s, 1, call(CALL_PLAY, 0, 1)) && says(mut s, 0, call(CALL_PLAY, 1, 1))
+    assert s.house.void[0] && s.house.void[2] && s.mobs.len() == 0 && s.pvp && s.house.game.stage == GET_READY
+    // Nothing lands before it has begun, nor on somebody who only looks on.
+    fells(mut s, 0, 1)
+    assert s.house.game.out[1] == 0.0
+    play_on(mut s, 3.2)
+    assert s.house.game.stage == GOING
+    fells(mut s, 0, 2)
+    assert s.live(2) && s.up(2) && s.house.game.score[0] == 0.0
+    fells(mut s, 0, 1)
+    assert s.live(1) && !s.up(1) && s.house.game.score[0] == 1.0 && s.house.game.stage == ROUND_OVER
+    play_on(mut s, 6.0)
+    assert s.house.game.stage == GOING && s.up(1)
+    fells(mut s, 1, 0)
+    play_on(mut s, 6.0)
+    fells(mut s, 1, 0)
+    assert s.house.game.stage == ALL_OVER && s.house.game.winner == 1 && !s.pvp && s.up(0) && s.live(0)
+    // The same again, and enough of it.
+    assert says(mut s, 0, call(CALL_PLAY, 1, 1)) && s.house.game.score[1] == 0.0
+    assert says(mut s, 0, call(CALL_PLAY, ALL, 0)) && s.house.game.stage == NO_PLAY && !says(mut s, 0, call(CALL_PLAY, ALL, 0))
+}
+
+test "everyone for themselves: back after a moment, a price on one head, and less health for the strongest" {
+    let s = pitch(3)
+    let _ = says(mut s, 0, call(CALL_NEED, ALL, 5))
+    let _ = says(mut s, 0, call(CALL_BOUNTY, 2, 0))
+    let _ = says(mut s, 0, call(CALL_HANDICAP, 0, 40))
+    let _ = says(mut s, 0, call(CALL_GUNS, ALL, G_SHOT.to_u64()))
+    assert !says(mut s, 0, call(CALL_SWAP, ALL, 0)) && s.pro.worn[0].id != G_SHOT
+    assert says(mut s, 0, call(CALL_PLAY, ALL, PLAY_FFA.to_u64()))
+    s.sit(0)
+    assert (s.me.hp - s.max_hp() * 0.6).abs() < 0.01 && s.pro.worn[0].id == G_SHOT && s.pro.worn[0].load > 0 && bag_count(s.pro.pack, A_SHELL) > 0
+    play_on(mut s, 3.2)
+    fells(mut s, 1, 2)
+    assert s.house.game.score[1] == 3.0 && !s.up(2)
+    play_on(mut s, 3.0)
+    assert s.up(2)
+    // Spared for a moment, then not.
+    fells(mut s, 1, 2)
+    assert s.up(2)
+    play_on(mut s, 1.5)
+    fells(mut s, 1, 0)
+    assert s.house.game.score[1] == 4.0
+    play_on(mut s, 5.0)
+    fells(mut s, 1, 2)
+    assert s.house.game.stage == ALL_OVER && s.house.game.winner == 1
+}
+
+test "guns go round, and nobody walks out of the ring" {
+    let s = pitch(2)
+    s.sit(1)
+    s.pro.worn[0] = loaded(G_BOLT, 1.0)
+    assert says(mut s, 0, call(CALL_PLAY, ALL, PLAY_FFA.to_u64())) && says(mut s, 0, call(CALL_SWAP, ALL, 0))
+    s.sit(0)
+    assert s.pro.worn[0].id == G_BOLT && bag_count(s.pro.pack, A_HEAVY) > 0
+    play_on(mut s, 3.2)
+    let g = s.house.game
+    at_place(mut s, 0, g.x + PITCH_R + 0.6, g.z)
+    play_on(mut s, 0.1)
+    let p = s.spot(0)
+    assert dist(p.x, p.z, g.x, g.z) < PITCH_R + 1.0
+}
+
+test "a new gun for everybody you put down" {
+    let s = pitch(2)
+    assert says(mut s, 0, call(CALL_PLAY, ALL, PLAY_GUNS.to_u64()))
+    play_on(mut s, 3.2)
+    for k in 0..LADDER.len() {
+        s.sit(0)
+        assert s.pro.worn[0].id == LADDER[k] && s.house.game.stage == GOING
+        fells(mut s, 0, 1)
+        play_on(mut s, 4.5)
+    }
+    assert s.house.game.stage == ALL_OVER && s.house.game.winner == 0
+}
+
+test "the hill pays whoever is on it alone" {
+    let s = pitch(3)
+    let _ = says(mut s, 0, call(CALL_NEED, ALL, 10))
+    assert says(mut s, 0, call(CALL_PLAY, ALL, PLAY_HILL.to_u64()))
+    play_on(mut s, 3.2)
+    let g = s.house.game
+    at_place(mut s, 1, g.x, g.z)
+    play_on(mut s, 4.0)
+    assert (s.house.game.score[1] - 4.0).abs() < 0.2 && s.house.game.score[0] == 0.0
+    at_place(mut s, 2, g.x + 1.0, g.z)
+    play_on(mut s, 3.0)
+    assert s.house.game.score[1] < 4.3 && s.house.game.score[2] == 0.0
+    fells(mut s, 1, 2)
+    at_place(mut s, 1, g.x, g.z)
+    play_on(mut s, 6.5)
+    assert s.house.game.stage == ALL_OVER && s.house.game.winner == 1
+}
+
+test "tag goes from one to the next, and the least time as it wins" {
+    let s = pitch(3)
+    assert says(mut s, 0, call(CALL_PLAY, 1, PLAY_TAG.to_u64())) && s.house.game.side[1] == 1
+    for i in 0..3u64 { at_place(mut s, i, s.house.game.x, s.house.game.z) }
+    let g = s.house.game
+    let far = s.clear_spot(g.x + 12.0, g.z)
+    at_place(mut s, 0, far.x, far.z)
+    let off = s.clear_spot(g.x - 12.0, g.z)
+    at_place(mut s, 2, off.x, off.z)
+    play_on(mut s, 6.0)
+    assert s.house.game.side[1] == 1
+    beside(mut s, 1, 2)
+    play_on(mut s, 0.1)
+    assert s.house.game.side[2] == 1 && s.house.game.side[1] == 0
+    // No tagging straight back.
+    play_on(mut s, 0.5)
+    assert s.house.game.side[2] == 1
+    at_place(mut s, 1, g.x, g.z)
+    play_on(mut s, 120.0)
+    assert s.house.game.stage == ALL_OVER && s.house.game.winner == 0
+}
+
+test "hide and seek: one waits, the others hide, and the found are out of it" {
+    let s = pitch(3)
+    assert says(mut s, 0, call(CALL_PLAY, 1, PLAY_HIDE.to_u64()))
+    let w = idle_intent()
+    w.mx = 1.0
+    assert s.leashed(1, w).mx == 0.0 && s.leashed(0, w).mx == 1.0
+    let g = s.house.game
+    let far = s.clear_spot(g.x + 12.0, g.z)
+    at_place(mut s, 0, far.x, far.z)
+    let off = s.clear_spot(g.x - 12.0, g.z)
+    at_place(mut s, 2, off.x, off.z)
+    at_place(mut s, 1, g.x, g.z)
+    play_on(mut s, 20.1)
+    assert s.house.game.stage == GOING && s.leashed(1, w).mx == 1.0
+    beside(mut s, 1, 2)
+    play_on(mut s, 0.1)
+    assert s.house.game.side[2] == 2 && s.house.game.stage == GOING
+    beside(mut s, 1, 0)
+    play_on(mut s, 0.1)
+    assert s.house.game.stage == ALL_OVER && s.house.game.winner == 1
+}
+
+test "infected: whoever is caught changes sides, and the last one out wins" {
+    let s = pitch(4)
+    assert says(mut s, 0, call(CALL_PLAY, 3, PLAY_CATCH.to_u64()))
+    let g = s.house.game
+    for i in 0..4u64 { let q = s.clear_spot(g.x + [12.0f32, -12.0, 0.0, 0.0][i], g.z + [0.0f32, 0.0, -12.0, 0.0][i]); at_place(mut s, i, q.x, q.z) }
+    play_on(mut s, 3.2)
+    beside(mut s, 3, 0)
+    play_on(mut s, 0.1)
+    assert s.house.game.side[0] == 1 && s.house.game.stage == GOING
+    play_on(mut s, 2.0)
+    beside(mut s, 0, 1)
+    play_on(mut s, 0.1)
+    assert s.house.game.side[1] == 1 && s.house.game.stage == GOING
+    beside(mut s, 3, 2)
+    play_on(mut s, 0.1)
+    assert s.house.game.stage == ALL_OVER && s.house.game.winner == 2
+}
+
+test "a race is won by whoever gets there first, and the trip goes on" {
+    let s = pitch(2)
+    assert says(mut s, 0, call(CALL_PLAY, ALL, PLAY_RACE.to_u64()))
+    let g = s.house.game
+    assert dist(s.spot(0).x, s.spot(0).z, g.x, g.z) > 30.0
+    let t = s.t
+    play_on(mut s, 3.2)
+    at_place(mut s, 1, g.x, g.z)
+    play_on(mut s, 0.1)
+    assert s.house.game.stage == ALL_OVER && s.house.game.winner == 1 && s.live(1) && s.t == t
+}
+
+test "with nobody left to play against it is over" {
+    let s = pitch(2)
+    assert says(mut s, 0, call(CALL_PLAY, 1, PLAY_DUEL.to_u64()))
+    play_on(mut s, 3.2)
+    assert says(mut s, 1, simply(.Abandon))
+    play_on(mut s, 0.1)
+    assert s.house.game.stage == ALL_OVER && s.house.game.winner == 0 && s.live(0) && !s.live(1)
+}

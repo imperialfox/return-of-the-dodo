@@ -118,18 +118,61 @@ pub fn App.shift_sign(mut a: App) {
     if ww > 0.0 { a.ui.text(BODY, size, x + 30.0 + sw, y, who, CREAM, 0.85, .Left) }
     a.ui.text(HEAD, size, x + w - 14.0, y, cash, GOLD, 1.0, .Right)
     a.ui.sym(size * 0.9, x + w - 14.0 - cw - size * 0.6, y, S_COIN, GOLD, 1.0)
-    let y = a.ui.t + size + 40.0
-    if h.sure > 0.0 { a.power(y, sim.E_SURE, h.sure, sim.SURE); y += size + 26.0 }
-    if a.sim.brimming() > 0.0 { a.power(y, sim.E_FULL, a.sim.brimming(), sim.BRIM) }
+    a.bar_of_kills(a.ui.t + size + 30.0)
+    let y = a.ui.t + size + 60.0
+    if a.sim.doubled() { a.power(y, GOLD, "Double entry: every shot counts twice", a.sim.run().twice, sim.TWICE); y += size + 26.0 }
+    if h.sure > 0.0 { a.power(y, art.EGG_INK[0], "Glass jaws: one hit is enough", h.sure, sim.SURE); y += size + 26.0 }
+    if a.sim.brimming() > 0.0 { a.power(y, art.EGG_INK[1], "Full pockets: nothing runs dry", a.sim.brimming(), sim.BRIM) }
 }
 
-/// What an egg is still doing: its name, how long it has left, and a rim of its colour round the picture.
-priv fn App.power(mut a: App, y: f32, kind: u32, left: f32, all: f32) {
-    let ink = art.EGG_INK[kind.to_u64()]
+/// Kills fill it. Full, it says which button spends it.
+priv fn App.bar_of_kills(mut a: App, y: f32) {
+    if a.sim.doubled() || a.sim.phase != .Raid { return }
+    let r = a.sim.horde[0].round
+    let full = a.sim.bar_full()
+    let w: f32 = if a.ui.small { 150.0 } else { 200.0 }
+    let x = a.ui.w * 0.5
+    if !full {
+        a.ui.fill(rect(x - w * 0.5 - 4.0, y - 4.0, w + 8.0, 14.0), INK, 0.7, 7.0)
+        a.ui.bar(rect(x - w * 0.5, y, w, 6.0), a.sim.run().bar.to_f32() / sim.bar_size(r).to_f32(), GOLD, 0.0)
+        return
+    }
+    let size: f32 = if a.ui.small { 14.0 } else { 16.0 }
+    let say = if a.ui.dev == .Touch { "Double entry is ready" } else { "${a.hint(T_HEAL)}  Double entry" }
+    let k = if a.scene.calm { 1.0 } else { 0.9 + 0.1 * (a.ui.time * 5.0).sin() }
+    let l = a.ui.width(HEAD, size, say) + 24.0
+    a.ui.fill(rect(x - l * 0.5, y - 4.0, l, size + 10.0), INK, 0.8, 9.0)
+    a.ui.text(HEAD, size, x, y + size * 0.5 + 1.0, say, GOLD, k, .Mid)
+}
+
+/// What a streak is worth, small, beside the crosshair or the dodo.
+pub fn App.streak_up(mut a: App, my: f32) {
+    let n = a.sim.streak()
+    if n == 0 || a.sim.phase != .Raid { return }
+    // By thumb the crosshair comes and goes, so there it stays with the dodo.
+    let at = if a.ui.dev == .Mouse { a.aimed(my) } else { sim.p2(a.sim.me.x, a.sim.me.z) }
+    let (x, y, _w) = a.place(at.x, my + 0.72, at.z)
+    a.ui.label(HEAD, if a.ui.small { 13.0 } else { 15.0 }, x + (if a.ui.dev == .Mouse { 30.0 } else { 42.0 }), y - 20.0, "x1.$n", GOLD, 0.55 + n.to_f32() * 0.12, .Left)
+}
+
+/// While a boss is alive the edges of the picture are a little darker. They go when it does.
+pub fn App.boss_edges(mut a: App) {
+    let on = a.sim.phase == .Raid && a.sim.boss_up()
+    a.gloom = if on { sim.minf(a.gloom + a.ui.dt * 0.7, 1.0) } else { sim.maxf(a.gloom - a.ui.dt * 0.9, 0.0) }
+    // The red edges of a bleeding dodo have to show through.
+    let k = sim.smooth(0.0, 1.0, a.gloom) * BOSS_EDGE * (1.0 - 0.5 * a.scene.rim)
+    if k <= 0.0 || !a.sim.is_horde() { return }
+    let (w, h) = (a.ui.w, a.ui.h)
+    let d = h * 0.17
+    for b in [rect(-300.0, -300.0, w + 600.0, 300.0), rect(-300.0, h, w + 600.0, 300.0), rect(-300.0, -300.0, 300.0, h + 600.0), rect(w, -300.0, 300.0, h + 600.0)] { a.ui.glow(b, 0x04060c, k, 4.0, d) }
+}
+priv const BOSS_EDGE: f32 = 0.7
+
+/// What an egg or a full bar is still doing: its name, how long it has left, and a rim of its colour round the picture.
+priv fn App.power(mut a: App, y: f32, ink: u32, say: str, left: f32, all: f32) {
     let size: f32 = if a.ui.small { 17.0 } else { 22.0 }
     // The last seconds breathe, slowly.
     let k = if left < 4.0 && !a.scene.calm { 0.65 + 0.35 * (left * sim.PI * 2.0).cos() } else { 1.0 }
-    let say = ["Glass jaws: one hit is enough", "Full pockets: nothing runs dry", ""][kind.to_u64()]
     let w = a.ui.width(HEAD, size, say) + 28.0
     let x = a.ui.w * 0.5 - w * 0.5
     a.ui.fill(rect(x, y - size * 0.7, w, size * 1.4 + 9.0), INK, 0.72, 10.0)
@@ -181,6 +224,77 @@ pub fn App.eggs_up(mut a: App) {
     }
 }
 
+/// The colour of the engine's own sign. Nothing else in the mill is this pale.
+priv const STEEL: u32 = 0xc8dce6
+
+/// A sign over a part of the syrup boiler or the engine, but only when the dodo is nearly on it: finding them is the player's job,
+/// and so is remembering where the hearth and the engine stand.
+pub fn App.parts_up(mut a: App) {
+    if a.sim.phase != .Raid { return }
+    a.held_up()
+    if a.sim.horde[0].eggs.len() > 0 { return }
+    for k in 0..3u32 {
+        let q = a.sim.part_at(k)
+        if !a.sim.has_part(k) && a.sim.close_by(q) { a.lead(q, art.TEA_INK[0], "${3 - a.sim.parts_left()}/3", "Boiler", 1.0) }
+        let q = a.sim.gear_at(k)
+        if !a.sim.has_gear(k) && a.sim.close_by(q) { a.lead(q, STEEL, "${3 - a.sim.gears_left()}/3", "Engine", 1.0) }
+    }
+}
+
+/// How far along the engine or the boiler is while it has to be held, from anywhere in the mill, and a red ring over whoever is after it.
+priv fn App.held_up(mut a: App) {
+    a.left_up()
+    let list = a.sim.horde[0].drills.clone() ?? []
+    for d in list {
+        for q in a.sim.world.stations.clone() {
+            // Close by, its own offer says the rest.
+            if q.kind != d.kind || sim.dist(q.x, q.z, a.sim.me.x, a.sim.me.z) < 2.5 { continue }
+            let what = if d.kind == sim.S_ENGINE { "Engine" } else { "Boiler" }
+            let share = a.sim.drill_share(d.kind)
+            let ink = if d.jam || d.blows > 0 { RED } else if d.kind == sim.S_ENGINE { STEEL } else { art.TEA_INK[0] }
+            a.lead(sim.p2(q.x, q.z), ink, if d.jam { "!" } else { "${(share * 100.0).to_u32()}%" }, if d.jam { "$what jammed" } else if d.blows > 0 { "$what under attack" } else { what }, share)
+        }
+        if d.jam { continue }
+        for k in d.who {
+            let i = k.to_u64()
+            if i >= a.sim.mobs.len() || a.sim.mobs[i].mood == .Dead { continue }
+            let (x, y, _w) = a.place(a.sim.mobs[i].x, 1.75, a.sim.mobs[i].z)
+            a.ui.fill(rect(x - 8.0, y - 8.0, 16.0, 16.0), INK, 0.6, 8.0)
+            a.ui.arc(x, y, 8.0, 3.0, 0.0, 1.0, RED, 1.0)
+        }
+    }
+}
+
+/// A gun left with the bench or the still: how long it will be, and then that it is ready.
+priv fn App.left_up(mut a: App) {
+    let list = a.sim.horde[0].shops.clone() ?? []
+    for q in list {
+        for p in a.sim.world.stations.clone() {
+            if p.kind != q.kind || sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z) < 2.0 { continue }
+            let ink: u32 = if q.kind == sim.S_STILL { 0xe08a4a } else { 0xffd28a }
+            let all = sim.craft_time(q.kind, a.sim.lit())
+            a.lead(sim.p2(p.x, p.z), ink, if q.t > 0.0 { "${q.t.ceil().to_u32()}" } else { "Ready" }, a.sim.called(q.gun), if q.t > 0.0 { sim.sat(1.0 - q.t / all) } else { 1.0 })
+        }
+    }
+}
+
+/// A round sign over a place, or at the edge of the picture with an arrow that says the way. `share` is how much of its ring is filled.
+priv fn App.lead(mut a: App, at: sim.P2, ink: u32, say: str, what: str, share: f32) {
+    let (x, y, _w) = a.place(at.x, 1.9, at.z)
+    let (px, py, off) = a.rim(x, y)
+    let wide = sim.maxf(a.ui.width(BODY, 13.0, what), if off { 84.0 } else { 42.0 })
+    py = a.below_messages(px - wide * 0.5, wide, if off { 42.0 } else { 22.0 }, py)
+    if off {
+        let l = sim.maxf(((x - px) * (x - px) + (y - py) * (y - py)).sqrt(), 1.0)
+        a.ui.dart(px + (x - px) / l * 29.0, py + (y - py) / l * 29.0, 10.0, sim.PI - ((x - px) / l).atan2((y - py) / l), ink, 1.0)
+    }
+    a.ui.fill(rect(px - 17.0, py - 17.0, 34.0, 34.0), INK, 0.7, 17.0)
+    a.ui.arc(px, py, 19.0, 3.0, 0.0, 1.0, ink, if share < 1.0 { 0.25 } else { 1.0 })
+    if share < 1.0 { a.ui.arc(px, py, 19.0, 3.0, 0.0, share, ink, 1.0) }
+    a.ui.label(HEAD, if say.len() > 3 { 12.0 } else { 15.0 }, px, py, say, CREAM, 1.0, .Mid)
+    a.ui.label(BODY, 13.0, px, py + 30.0, what, CREAM, 0.9, .Mid)
+}
+
 /// The cups drunk, under the wind, where the load would be: nothing weighs anything here.
 pub fn App.cups_up(mut a: App, x: f32, y: f32) {
     let q = x + 28.0
@@ -203,7 +317,9 @@ pub fn App.for_sale(mut a: App) {
     let (wx, wz) = if door { (a.sim.world.doors[i].x, a.sim.world.doors[i].z) } else { (a.sim.world.stations[i].x, a.sim.world.stations[i].z) }
     let (x, py, _w) = a.place(wx, 2.3, wz)
     let y = sim.maxf(py - 20.0, a.ui.t + 84.0)
-    if !ask.can { a.ui.note(x, y, ask.say); return }
+    // Under the stamp, never through it.
+    if a.sim.horde[0].stamp >= 0.4 { y = a.ui.h * (if a.ui.small { 0.41 } else { 0.36 }) + (if a.ui.small { 72.0 } else { 150.0 }) * 0.62 + 26.0 }
+    if !ask.can { let w = a.ui.width(BODY, 16.0, ask.say) + 24.0; a.ui.note(x, a.below_messages(x - w * 0.5, w, 16.0, y), ask.say); return }
     let say = if ask.price == 0 { ask.say.clone() } else if a.sim.pro.cash < ask.price { "${ask.say}, ${ask.price} rupees. You have ${a.sim.pro.cash}" } else { "${ask.say}, ${ask.price} rupees" }
     a.offer(x, y, say)
 }
@@ -219,6 +335,13 @@ priv fn Ui.note(mut u: Ui, x: f32, y: f32, s: str) {
 /// How long a new shift is announced for.
 pub const CRY: f32 = 2.4
 
+/// Is something being said in letters nobody can miss? The small messages wait for it, and go on afterwards.
+pub fn App.shouting(a: App) -> bool {
+    if a.screen != .Play || !a.sim.is_horde() || a.sim.phase != .Raid { return false }
+    let h = a.sim.horde[0]
+    h.stamp > 0.0 || h.rest <= 0.0 && h.round > 0 && a.cried == h.round && a.cried_t < CRY || a.egg != sim.E_EXTINCT && a.egg_t < HATCHED
+}
+
 /// A shift begins, in letters nobody can miss. They stand above the dodo with nothing behind them, so whoever is coming still shows.
 pub fn App.cry(mut a: App) {
     let h = a.sim.horde[0].clone()
@@ -231,7 +354,9 @@ pub fn App.cry(mut a: App) {
     let k = sim.smooth(0.0, 0.12, t) * (1.0 - sim.smooth(CRY - 0.7, CRY, t))
     // It lands from close up, a boss's harder.
     let size = (if a.ui.small { 58.0f32 } else { 108.0 }) * (if boss { 1.15 } else { 1.0 }) * (1.0 + (if boss { 1.3 } else { 0.7 }) * (1.0 - sim.smooth(0.0, 0.16, t)))
-    let (cx, cy) = (a.ui.w * 0.5, a.ui.h * (if a.ui.small { 0.265 } else { 0.25 }))
+    // Clear of whatever an egg is still doing.
+    let (top, _n) = a.messages()
+    let (cx, cy) = (a.ui.w * 0.5, sim.maxf(a.ui.h * (if a.ui.small { 0.265 } else { 0.25 }), top + (if a.ui.small { 32.0 } else { 60.0 })))
     let ink = if boss { RED } else { GOLD }
     a.ui.label(HEAD, size, cx, cy, "SHIFT ${h.round}", ink, 0.86 * k, .Mid)
     let best = a.set.best[if h.goal > 0 { 1u64 } else { 0 }]
@@ -246,9 +371,9 @@ pub fn App.stamp_up(mut a: App) {
     if a.sim.horde[0].stamp <= 0.0 { return }
     let k = sim.smooth(0.0, 0.14, t) * (1.0 - sim.smooth(sim.STAMP - 0.6, sim.STAMP, t))
     // It comes down from above, as stamps do.
-    let big = (if a.ui.small { 84.0f32 } else { 150.0 }) * (1.0 + 0.8 * (1.0 - sim.smooth(0.0, 0.14, t)))
+    let big = (if a.ui.small { 72.0f32 } else { 150.0 }) * (1.0 + 0.8 * (1.0 - sim.smooth(0.0, 0.14, t)))
     let w = a.ui.width(HEAD, big, "EXTINCT") + big * 0.5
-    let (cx, cy) = (a.ui.w * 0.5, a.ui.h * 0.36)
+    let (cx, cy) = (a.ui.w * 0.5, a.ui.h * (if a.ui.small { 0.41 } else { 0.36 }))
     let b = rect(cx - w * 0.5, cy - big * 0.62, w, big * 1.24)
     a.ui.frame(b, 0x2a0a08, 0.42 * k, big * 0.12, RED, 0.95 * k, big * 0.05)
     a.ui.frame(rect(b.x + big * 0.1, b.y + big * 0.1, b.w - big * 0.2, b.h - big * 0.2), 0x2a0a08, 0.0, big * 0.07, RED, 0.8 * k, big * 0.018)

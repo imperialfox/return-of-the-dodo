@@ -7,12 +7,16 @@ pub const VIEW_CONE: f32 = 1.12
 pub const VIEW_NEAR: f32 = 4.2
 pub const VIEW_FAR: f32 = 30.0
 
-/// Is a spot in the player's view right now?
+/// Is a spot in the player's view right now? A head round a corner sees from there as well.
 pub fn Sim.can_see(s: Sim, x: f32, z: f32) -> bool {
-    let d = dist(x, z, s.me.x, s.me.z)
+    s.looks_from(p2(s.me.x, s.me.z), x, z) || s.me.peeping() > 0.0 && s.looks_from(s.eye(), x, z)
+}
+
+fn Sim.looks_from(s: Sim, e: P2, x: f32, z: f32) -> bool {
+    let d = dist(x, z, e.x, e.z)
     if d > s.view_far() { return false }
-    if d > VIEW_NEAR && wrap_pi(yaw_of(x - s.me.x, z - s.me.z) - s.me.yaw).abs() > VIEW_CONE { return false }
-    s.world.sees(s.me.x, s.me.z, x, z) && !s.clouded(s.me.x, s.me.z, x, z)
+    if d > VIEW_NEAR && wrap_pi(yaw_of(x - e.x, z - e.z) - s.me.yaw).abs() > VIEW_CONE { return false }
+    s.world.sees(e.x, e.z, x, z) && !s.clouded(e.x, e.z, x, z)
 }
 
 /// Is a spot shown to the player? In the mill all of it is, wherever the dodo looks and whatever stands between.

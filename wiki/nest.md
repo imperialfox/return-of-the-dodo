@@ -61,11 +61,13 @@ Three things you can make at the workbench make room. Lay one in the stash and e
 <!-- end -->
 
 ## The looking-glass
-<!-- also: clothes clothing outfit outfits costume wardrobe naked bare buy dress dress up skin skins cosmetic cosmetics mirror look looks appearance change hat shirt coat jersey -->
+<!-- also: colour color colours customise customize custom character dodo cute cuter slider clothes clothing outfit outfits costume wardrobe naked bare buy dress dress up skin skins cosmetic cosmetics mirror look looks appearance change hat shirt coat jersey -->
 
 In the corner by the stove. Clothes change nothing but your looks: they weigh nothing, stop nothing, and are never lost, whatever happens to the rest of you. Try on anything for as long as you like. What is yours goes on when you choose it.
 
 Some are bought and some are earned with a proof of life. A helmet goes on in place of the hat, and a vest goes over the rest; "With your armour" shows how that looks. Your scarf stays as it is, so that friends know you. They see what you wear.
+
+The other two pages are the dodo itself. "Colour" has eight coats of feathers. "Shape" has three sliders: big eyes, baby face and roundness. All of it is free, changes nothing but your looks, and goes with you everywhere, so friends see it too. "See it outside" shows you on the island in morning light. Drag to turn round. "Back to default" brings back the vanilla dodo everybody begins with.
 
 <!-- table: clothes -->
 | Outfit | About it | How to get it |
@@ -217,7 +219,7 @@ A family of three comes home with you from the second launch, and takes the nest
 ## Proof of life
 <!-- also: proof proofs achievement achievements trophy trophies medal medals badge badges list goals completion 100 percent -->
 
-Officially you are extinct, so a list is kept of what you have done that an extinct bird could not. Open "Proof of life" from the pause menu, or from the bed in the Nest. The proofs pay nothing and nothing depends on them. Once proven, a thing stays proven, even if you die on the way home or spend the money. The test room proves nothing.
+Officially you are extinct, so a list is kept of what you have done that an extinct bird could not. Open "Proof of life" from the pause menu, or from the bed in the Nest. Each has a medal, and where there is something to count, a line shows how far along you are. The proofs pay nothing and nothing depends on them. Once proven, a thing stays proven, even if you die on the way home or spend the money. The test room proves nothing.
 
 <!-- table: proofs -->
 | Proof | How to get it |
@@ -246,6 +248,12 @@ Officially you are extinct, so a list is kept of what you have done that an exti
 | Comfortably off | Have 5,000 rupees in your purse. |
 | Desirable residence | Improve all of the Nest as far as it goes. |
 | Not the last | Bring the hen home. |
+| Previous engagement | Roll out of the way of a hit at the very last moment. |
+| Blunt feedback | Retire somebody with a melee weapon. |
+| Keep away from flames | Retire somebody with a powder barrel. |
+| Working late | Reach shift 10 at the Old Mill. |
+| Next of kin | Bring the family home. |
+| Exhibit A | Take a photograph. |
 <!-- end -->
 
 See also: [Items](items.md), [Errands](errands.md), [Gear](gear.md)

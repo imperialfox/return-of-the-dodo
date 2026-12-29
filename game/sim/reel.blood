@@ -35,7 +35,7 @@ pub fn Sim.still_text(s: Sim) -> str {
         swing: s.swing, swings: s.swings, span: s.span, land: s.land, shoves: s.shoves.clone(),
         endless: .Some(s.endless),
         horde: if s.horde.len() > 0 { .Some(s.horde[0].clone()) } else { .None },
-        rig: .Some(Rig { kegs: s.kegs, traps: s.traps.clone(), steam: s.steam }),
+        rig: .Some(Rig { kegs: s.kegs, traps: s.traps.clone(), steam: s.steam, snuffed: .Some(s.snuffed) }),
         stun: .Some(s.stun),
         cheat: if s.god { .Some(s.cheat) } else { .None },
         puts: if s.puts.len() > 0 { .Some(s.puts.clone()) } else { .None },
@@ -57,17 +57,17 @@ priv fn before_lines(text: str) -> str {
 
 /// The raid a still was taken of, or nothing if the text makes no sense.
 pub fn from_still(text: str) -> Option<Sim> {
-    let got = std.json.decode<Still>(before_melee(before_tweaks(before_clothes(before_chores(before_loan(before_jobs(before_cover(before_proofs(before_food(before_lines(text))))))))))) catch { _ => return .None }
+    let got = std.json.decode<Still>(before_melee(before_look(before_tweaks(before_clothes(before_chores(before_loan(before_jobs(before_cover(before_proofs(before_food(before_lines(text)))))))))))) catch { _ => return .None }
     if got.pro.worn.len() == 5 { got.pro.worn.push(EMPTY) }
     // Errands written since are not begun.
     if got.pro.errands.len() < ERRANDS { got.pro.more_errands() }
     // The parts a save has too are checked as one, so a damaged recording cannot do what a damaged save cannot.
-    if !is_region(got.map) && got.map != LAB && got.map != MILL || got.pot >= ITEM_COUNT || got.shots.len() > 2000 || got.pots.len() > 200 || got.patches.len() > 200 || got.shoves.len() > 200 || got.swing != 0 && !is_melee(got.swing) || got.scents.len().to_u32() > 1000 { return .None }
+    if !is_region(got.map) && got.map != LAB && got.map != MILL || got.pot >= ITEM_COUNT && got.pot != STONE || got.shots.len() > 2000 || got.pots.len() > 200 || got.patches.len() > 200 || got.shoves.len() > 200 || got.swing != 0 && !is_melee(got.swing) || got.scents.len().to_u32() > 1000 { return .None }
     if got.open >= got.caches.len().to_i32() || got.exit >= 8 || got.focus == .Cache && got.focus_i >= got.caches.len() { return .None }
     // The mill and horde mode go together, or neither.
     let shifts: Vec<Horde> = []
     if got.horde is .Some(h) { if got.map != MILL || !h.sound() { return .None }; shifts.push(h.clone()) } else if got.map == MILL { return .None }
-    for q in got.pots { if q.what > KEG { return .None } }
+    for q in got.pots { if q.what > BAIT { return .None } }
     if !fair(got) { return .None }
     let s = Sim.new(got.seed)
     s.world = if got.map == LAB { lab_of(got.bare is .Some(true)) } else { world_of(got.map) }
@@ -110,7 +110,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     // Before anything is told which barrels have gone.
     if got.puts is .Some(q) { if got.god { for p in q { if !p.in_order() { return .None } }; s.stand(q) } }
     for i in 0..s.world.doors.len() { if (got.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
-    if got.rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam }
+    if got.rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam; s.snuffed = g.out() }
     s.horde = move shifts
     if got.cheat is .Some(c) { if got.god { s.cheat = c.sound() } }
     if got.stun is .Some(q) { s.stun = clampf(q, 0.0, STUN_REST + STUN) }

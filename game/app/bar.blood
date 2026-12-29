@@ -22,12 +22,14 @@ pub struct Bar {
     pub said: f32
     /// The number key holding up a throw, from 0, or -1.
     pub held: i32
+    /// What the button throws once it has gone past the last place: a pebble, or a coconut as bait. 0 while it is on a place.
+    pub loose: u32
     /// What the mouse is over in the bag.
     pub over: Pick
 }
 
 /// A controller starts on the first thing to throw, because that is what its button always did.
-pub fn new_bar() -> Bar { Bar { at: 4, said: 0.0, held: -1, over: NOTHING } }
+pub fn new_bar() -> Bar { Bar { at: 4, said: 0.0, held: -1, loose: 0, over: NOTHING } }
 
 @derive(Copy)
 pub struct Cell { pub k: u64, pub b: Box }
@@ -60,12 +62,22 @@ pub fn App.chosen(a: App) -> i32 {
     carried_from(a.set.bar, have, alike, a.bar.at)
 }
 
+/// Is this place worth showing? On a trip all nine are. The mill has bandages and powder tins and next to nothing else,
+/// so there a place that could only ever be empty is left out and the rest close up. Those two stay when they run out, so the bar holds still in a fight.
+/// A place keeps its number, which is a key the fingers know.
+pub fn App.on_bar(a: App, k: u64) -> bool {
+    if !a.sim.is_horde() || k == 0 { return true }
+    if k < GUNS { return a.sim.pro.worn[k].id != 0 }
+    let id = a.set.bar[k - GUNS]
+    id == sim.M_BAND || id == sim.B_POWDER || a.stock_of(id) > 0
+}
+
 priv fn App.remark(mut a: App, s: str) { a.toasts.push(Toast { text: s.clone(), t: 0.0 }) }
 
 /// Use what stands in one of the seven places. Answers whether it is to be thrown, which takes holding and letting go.
 priv fn App.use_slot(mut a: App, k: u64) -> bool {
     let id = a.set.bar[k]
-    if id == 0 { return false }
+    if id == 0 || !a.on_bar(k + GUNS) { return false }
     if a.stock_of(id) == 0 { a.remark("${a.sim.defs[id.to_u64()].name}: none left."); return false }
     let pot = sim.is_pot(id)
     a.tell(sim.Order { deed: if pot { .Ready } else { .Mend }, a: .Pack, i: 0, b: .Pack, j: id.to_u64() })
@@ -79,10 +91,12 @@ pub fn App.bar_keys(mut a: App, dt: f32) {
     if a.ui.dev == .Pad {
         a.bar.held = -1
         a.pad.hurl = false
+        if a.bar.loose != 0 && !a.sim.throwable(a.bar.loose) { a.bar.loose = 0 }
         if a.pad.tap(15) { a.step_bar() }
         // Held on after the last bandage, the button must not go on to wind up a throw.
         if !a.pad.btn(5) { a.pad.palm = false }
-        if a.pad.tap(5) {
+        if a.pad.tap(5) && a.bar.loose != 0 { a.ready_loose() }
+        else if a.pad.tap(5) {
             let k = a.chosen()
             if k >= 0 { a.bar.at = k.to_u64(); a.pad.palm = !a.use_slot(k.to_u64()) }
         }
@@ -105,20 +119,24 @@ pub fn App.bar_keys(mut a: App, dt: f32) {
 /// On to the next thing carried.
 priv fn App.step_bar(mut a: App) {
     let now = a.chosen()
-    if now < 0 { a.remark("Nothing in the hotbar to use."); return }
-    for i in 1..=FREE {
-        let k = (now.to_u64() + i) % FREE
-        if a.stock_of(a.set.bar[k]) == 0 { continue }
-        a.bar.at = k
-        a.bar.said = 1.6
-        a.ui.clicks.push(1)
-        return
-    }
+    let extra = !a.sim.is_horde()
+    if now < 0 && !extra { a.remark("Nothing in the hotbar to use."); return }
+    a.bar.said = 1.6
+    a.ui.clicks.push(1)
+    // Past the last place come the things that need none: a pebble, then a coconut for bait.
+    let from: u64 = if a.bar.loose != 0 { 0 } else if now < 0 { FREE } else { now.to_u64() + 1 }
+    if a.bar.loose == sim.STONE && a.stock_of(sim.F_COCO) > 0 { a.bar.loose = sim.F_COCO; a.ready_loose(); return }
+    a.bar.loose = 0
+    for k in from..FREE { if a.stock_of(a.set.bar[k]) > 0 { a.bar.at = k; return } }
+    if extra { a.bar.loose = sim.STONE; a.ready_loose(); return }
+    for k in 0..FREE { if a.stock_of(a.set.bar[k]) > 0 { a.bar.at = k; return } }
 }
+
+priv fn App.ready_loose(mut a: App) { a.tell(sim.Order { deed: .Ready, a: .Pack, i: 0, b: .Pack, j: a.bar.loose.to_u64() }) }
 
 // ── where it is ──────────────────────────────────────────────────────────────────────
 
-/// The places on show in play. A thumb gets only what is carried, in a row over the gun card: guns have that card and their own button.
+/// The places on show in play. The guns' are twice as wide, for their rounds. A thumb gets only what is carried: the guns at the bottom and the rest in a row over them.
 pub fn App.bar_cells(a: App) -> Vec<Cell> {
     let out: Vec<Cell> = []
     if a.sim.phase != .Raid || a.sim.down > 0.0 { return move out }
@@ -132,28 +150,48 @@ pub fn App.bar_cells(a: App) -> Vec<Cell> {
         let x = sim.minf(a.ui.w * 0.5 - w * 0.5, a.ui.w - a.ui.r - 278.0 - w)
         if a.set.lefty { x = a.ui.w - x - w }
         for k in 0..FREE { if a.stock_of(a.set.bar[k]) > 0 { out.push(Cell { k: k + GUNS, b: rect(x, foot - 66.0 - s, s, s) }); x += s + 4.0 } }
+        // In somebody else's body there is a card about that instead.
+        if a.sim.host() >= 0 { return move out }
+        let guns: f32 = 0.0
+        for k in 0..GUNS { if a.sim.pro.worn[k].id != 0 { guns += 1.0 } }
+        let wide = guns * 96.0 - 4.0
+        let gx = sim.minf(a.ui.w * 0.5 - wide * 0.5, a.ui.w - a.ui.r - 304.0 - wide)
+        if a.set.lefty { gx = a.ui.w - gx - wide }
+        for k in 0..GUNS { if a.sim.pro.worn[k].id != 0 { out.push(Cell { k, b: rect(gx, foot - 58.0, 92.0, 48.0) }); gx += 96.0 } }
         return move out
     }
-    // Between the health corner and the gun card, and over them where the window is too narrow.
+    // In the middle, pushed aside by the health corner or by a card on the right, and over them where the window is too narrow.
     let small = a.ui.small
     let left = if small { a.ui.l + 12.0 } else { a.ui.l + 326.0 }
-    let right = a.ui.w - a.ui.r - (if small { 202.0 } else { 270.0 }) - (if a.loose_pot() { if small { 62.0 } else { 91.0 } } else { 0.0 })
-    let mid = a.ui.w * 0.5
-    let half = sim.minf(mid - left, right - mid)
+    let card: f32 = if a.sim.host() >= 0 { if small { 180.0 } else { 248.0 } } else if a.loose_pot() { if small { 62.0 } else { 91.0 } } else if a.ui.dev == .Pad { 100.0 } else { 0.0 }
+    let right = a.ui.w - a.ui.r - (if small { 12.0 } else { 22.0 }) - card
     let gap: f32 = 5.0
-    // Ten squares: the close one stands before the first gun.
-    let s = sim.minf((half * 2.0 - 8.0 + gap) / 10.0 - gap, if small { 42.0 } else { 54.0 })
+    // Twelve squares' worth: the close one, two guns of two each, and seven.
+    let s = sim.minf((right - left - 8.0 * gap - 13.0) / 12.0, if small { 42.0 } else { 54.0 })
     let y = foot - (if small { 10.0 } else { 20.0 })
-    if s < 40.0 { s = 42.0; y -= if small { 58.0 } else { 100.0 } }
-    let x = mid - (10.0 * (s + gap) - gap + 8.0) * 0.5 + s + gap + 8.0
-    for k in 0..SLOTS { out.push(Cell { k, b: rect(x + k.to_f32() * (s + gap), y - s, s, s) }) }
+    let over = s < 40.0
+    if over { s = sim.minf(42.0, (a.ui.w - a.ui.l - a.ui.r - 77.0) / 12.0); y -= if small { 58.0 } else { 100.0 } }
+    let all = s + 13.0 - gap
+    for k in 0..SLOTS { if a.on_bar(k) { all += (if k < GUNS { s * 2.0 } else { s }) + gap } }
+    let x = a.ui.w * 0.5 - all * 0.5
+    if !over { x = sim.clampf(x, left, right - all) }
+    x += s + 13.0
+    for k in 0..SLOTS {
+        if !a.on_bar(k) { continue }
+        let w = if k < GUNS { s * 2.0 } else { s }
+        out.push(Cell { k, b: rect(x, y - s, w, s) })
+        x += w + gap
+    }
     move out
 }
 
 /// Is the thing ready to throw one that has no place on the bar? Then it keeps a card of its own.
 pub fn App.loose_pot(a: App) -> bool {
-    let id = a.sim.ready_pot()
-    id != 0 && !a.set.bar.contains(id) && (a.ui.dev == .Mouse || a.ui.dev == .Pad && a.chosen() < 0)
+    let id = a.sim.ready_throw()
+    if id == 0 { return false }
+    if a.ui.dev == .Pad { return a.bar.loose != 0 || a.chosen() < 0 }
+    // A pebble is always to hand, so it keeps quiet until it is chosen, thrown, or might be wanted.
+    a.ui.dev == .Mouse && !a.set.bar.contains(id) && (id != sim.STONE || a.sim.pot == sim.STONE || a.sim.toss > 0.0 || a.sim.me.sneak)
 }
 
 // ── how it looks ─────────────────────────────────────────────────────────────────────
@@ -179,14 +217,49 @@ priv fn App.cell_up(mut a: App, k: u64, b: Box, gold: bool, hot: bool) {
     if n > 1 || full && k >= GUNS { a.ui.label(HEAD, sim.clampf(b.h * 0.29, 12.0, 16.0), b.x + b.w - 4.0, b.y + b.h - 9.0, "$n", CREAM, 1.0, .Right) }
 }
 
+/// A gun's place in play: the gun, what is loaded in it and what is left for it in the pockets.
+priv fn App.gun_up(mut a: App, k: u64, b: Box, hand: bool) {
+    let it = a.sim.pro.worn[k]
+    let gun = sim.is_gun(it.id)
+    let touch = a.ui.dev == .Touch
+    a.ui.frame(b, INK2, if gun { CARD } else { BARE }, 8.0, if hand { GOLD } else { CREAM }, if hand { 1.0 } else if gun { 0.30 } else { 0.12 }, if hand { 2.4 } else { 1.4 })
+    if gun {
+        a.ui.item(rect(b.x + 2.0, b.y + 2.0, b.h - 4.0, b.h - 4.0), it.id, 1.0)
+        let spare: u32 = 0
+        for q in a.sim.pro.pack { if q.id == it.round { spare += q.n } }
+        let busy = hand && a.sim.me.reload > 0.0
+        let far = b.x + b.w - 7.0
+        let ink = if busy { DIM } else if it.load * 4 <= sim.fitted(it).mag { RED } else { CREAM }
+        a.ui.label(HEAD, b.h * 0.48, far, b.y + b.h * (if a.sim.endless { 0.5 } else { 0.34 }), "${it.load}", ink, 1.0, .Right)
+        // Hard rounds are blue, as they are in the pockets.
+        let hard = it.round == sim.A_LIGHT_AP || it.round == sim.A_HEAVY_AP
+        if !a.sim.endless { a.ui.label(HEAD, sim.maxf(b.h * 0.30, 13.0), far, b.y + b.h * 0.76, "/ $spare", if spare == 0 { RED } else if hard { SKY } else { CREAM }, 0.9, .Right) }
+        let foot = b.y + b.h - 13.0
+        if it.cond < 0.35 { a.ui.label(BODY, 12.0, b.x + 6.0, foot, "worn", RED, 1.0, .Left); foot -= 12.0 }
+        if hard { a.ui.label(BODY, 12.0, b.x + 6.0, foot, "hard", SKY, 1.0, .Left) }
+        if busy {
+            let t = 1.0 - a.sim.me.reload / a.sim.reload_time(it)
+            a.ui.fill(rect(b.x + 6.0, b.y + b.h - 5.0, (b.w - 12.0) * sim.sat(t), 3.0), GOLD, 1.0, 1.5)
+        }
+        // Another kind of round fits, and this changes to it.
+        if hand && a.other_rounds(it) {
+            if touch { a.ui.sym(14.0, b.x + 11.0, b.y + 11.0, S_SWAP, CREAM, 0.95) } else {
+                a.ui.sym(14.0, b.x + 7.0, b.y - 13.5, S_SWAP, CREAM, 0.95)
+                a.cap(b.x + 18.0, b.y - 21.0, a.hint(T_AMMO))
+            }
+        }
+    }
+    if a.ui.dev == .Mouse { a.cap(b.x + 3.0, b.y + 3.0, a.slot_key(k)) }
+}
+
 /// The bar in play.
 pub fn App.bar_up(mut a: App) {
     let cells = a.bar_cells()
     if cells.len() == 0 { return }
     let touch = a.ui.dev == .Touch
     let pad = a.ui.dev == .Pad
-    let ready = a.sim.ready_pot()
-    let pick = if pad { a.chosen() } else { -1 }
+    let ready = a.sim.ready_throw()
+    let pick = if pad && a.bar.loose == 0 { a.chosen() } else { -1 }
     let many: u32 = 0
     for id in a.set.bar { if a.stock_of(id) > 0 { many += 1 } }
     for c in cells {
@@ -195,7 +268,8 @@ pub fn App.bar_up(mut a: App) {
         let using = a.sim.toss > 0.0 && id != 0 && id == ready || a.sim.me.heal > 0.0 && id != 0 && id == a.sim.me.heal_id
         let hand = c.k < GUNS && c.k == a.sim.me.slot.to_u64() && a.sim.pro.worn[c.k].id != 0
         let b = if chosen { rect(c.b.x, c.b.y - 5.0, c.b.w, c.b.h) } else { c.b }
-        a.cell_up(c.k, b, hand || chosen || using, false)
+        if c.k < GUNS { a.gun_up(c.k, b, hand); continue }
+        a.cell_up(c.k, b, chosen || using, false)
         // The button that uses it, over the one it would use.
         if chosen || !pad && !touch && id != 0 && id == ready {
             let s = a.hint(T_TOSS)
@@ -207,27 +281,30 @@ pub fn App.bar_up(mut a: App) {
     if touch { return }
     // For close quarters: the beak, or what is worn for the purpose.
     let first = cells[0].b
-    let q = rect(first.x - first.w - 13.0, first.y, first.w, first.h)
+    let q = rect(first.x - first.h - 13.0, first.y, first.h, first.h)
     let blade = if a.sim.pro.worn.len() > 5 { a.sim.pro.worn[5].id } else { 0u32 }
-    a.ui.frame(q, INK2, CARD, 8.0, CREAM, 0.30, 1.4)
+    // Gold when there is no gun in hand: this is what the dodo has left.
+    let bare = a.sim.host() < 0 && !sim.is_gun(a.sim.held().id)
+    a.ui.frame(q, INK2, CARD, 8.0, if bare { GOLD } else { CREAM }, if bare { 1.0 } else { 0.30 }, if bare { 2.4 } else { 1.4 })
     if blade != 0 { a.ui.item(q.shrink(q.h * 0.03), blade, 1.0) } else { a.ui.sym(q.h * 0.56, q.x + q.w * 0.5, q.y + q.h * 0.56, S_BEAK, CREAM, 0.95) }
     a.cap(q.x + 3.0, q.y + 3.0, a.hint(T_PECK))
     if pad && many > 1 {
-        // Over the guns, which are never what it chooses, so it stays clear of the other key and the name.
-        let s = a.hint(T_POT)
-        a.ui.sym(14.0, first.x + 7.0, first.y - 13.5, S_SWAP, CREAM, 0.95)
-        a.cap(first.x + 18.0, first.y - 21.0, s)
+        // At the far end, the way it goes.
+        let last = cells[cells.len() - 1].b
+        a.ui.sym(14.0, last.x + last.w + 15.0, last.y + last.h * 0.5, S_SWAP, CREAM, 0.95)
+        a.cap(last.x + last.w + 26.0, last.y + last.h * 0.5 - 7.5, a.hint(T_POT))
     }
 }
 
-/// Fingers on the bar. A thing to throw is dragged and let go like the throw button; anything else is used at a touch.
+/// Fingers on the bar. A thing to throw is dragged and let go like the throw button; anything else is used at a touch. The gun in hand changes its rounds, the other one is taken up.
 pub fn App.bar_touch(mut a: App, mut taken: Vec<Box>) {
     for c in a.bar_cells() {
         taken.push(c.b)
         for g in a.ui.fingers {
             if !g.fresh || !c.b.has(g.x, g.y) { continue }
             a.buzz = 8
-            if c.k >= GUNS && a.pad.toss_id == NO_FINGER && a.use_slot(c.k - GUNS) { a.pad.toss_id = g.id; a.pad.toss_x = g.x; a.pad.toss_y = g.y }
+            if c.k < GUNS { a.pad.taps |= if c.k == a.sim.me.slot.to_u64() { T_AMMO } else { T_SWAP }; continue }
+            if a.pad.toss_id == NO_FINGER && a.use_slot(c.k - GUNS) { a.pad.toss_id = g.id; a.pad.toss_x = g.x; a.pad.toss_y = g.y }
         }
     }
 }

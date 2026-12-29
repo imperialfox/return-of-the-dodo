@@ -1,0 +1,137 @@
+/// What the Rum Still does to a gun. Each gun has one flavour of its own, a name to go with it, and hits much harder;
+/// the flavour decides what happens to whoever is hit and lives.
+namespace sim
+
+/// Set in the byte of `Item.fit` that no part uses.
+const RUM: u32 = 16777216
+/// How much harder every distilled gun hits.
+pub const RUM_DMG: f32 = 1.5
+
+/// Spiced: burns. Overproof: makes them drunk. Coconut: knocks them back. White: fires faster.
+pub const SPICED: u32 = 1
+pub const OVERPROOF: u32 = 2
+pub const COCONUT: u32 = 3
+pub const WHITE: u32 = 4
+/// The colour of each, for whatever shows it.
+pub const RUM_INK: [u32; 5] = [0xffffff, 0xff8a34, 0xd9a2ff, 0xf4efe0, 0x9fe8ff]
+
+/// The time between shots of a white one, against what it was.
+const QUICK: f32 = 0.75
+/// Seconds a body burns after the last hit, and what that costs it each second.
+pub const BURNS: f32 = 3.0
+const BURN: f32 = 7.0
+/// Seconds somebody is drunk for, the share of their pace they have left, and how near a colleague has to be to be hit.
+pub const DRUNK: f32 = 4.0
+const REEL: f32 = 0.55
+const SWING: f32 = 1.35
+const PICKS_ON: f32 = 6.0
+/// Metres a coconut one knocks somebody back.
+const KNOCK: f32 = 0.8
+
+/// Has this gun been through the still?
+pub fn Item.rum(it: Item) -> bool { is_gun(it.id) && it.fit & RUM != 0 }
+pub fn Item.steeped(it: Item) -> Item { let out = it; out.fit = it.fit | RUM; out }
+
+pub fn rum_of(id: u32) -> u32 { if id == G_SHOT { OVERPROOF } else if id == G_SMG { WHITE } else if id == G_CARB || id == G_BOLT { SPICED } else { COCONUT } }
+/// The flavour of a gun as it is now, or 0.
+pub fn Item.flavour(it: Item) -> u32 { if it.rum() { rum_of(it.id) } else { 0 } }
+pub fn rum_does(id: u32) -> str { let k = rum_of(id); if k == SPICED { "sets them alight" } else if k == OVERPROOF { "gets them drunk" } else if k == COCONUT { "knocks them back" } else { "fires faster" } }
+
+/// What a thing is called, rum and all.
+pub fn Sim.called(s: Sim, it: Item) -> str {
+    let name: str = s.defs[it.id.to_u64()].name
+    if !it.rum() { return name.clone() }
+    let first = if it.id == G_BOLT { "Dark Spiced" } else { ["", "Spiced", "Overproof", "Coconut", "White"][rum_of(it.id).to_u64()] }
+    "${first} ${if name.starts_with("The ") { name[4..name.len()] } else { name }}"
+}
+
+/// How a gun shoots once it has been through the still. Asked by `fitted`.
+fn proofed(it: Item, g: GunDef) -> GunDef {
+    if !it.rum() { return g }
+    let out = g
+    out.dmg *= RUM_DMG
+    if rum_of(it.id) == WHITE { out.gap *= QUICK }
+    out
+}
+
+/// Somebody has been hit by a distilled gun and is still up.
+fn Sim.spike(mut s: Sim, i: u64, flavour: u32, dx: f32, dz: f32) {
+    if flavour == 0 || s.mobs[i].mood == .Dead || is_target(s.mobs[i].post) { return }
+    let kind = s.mobs[i].kind
+    if flavour == SPICED { s.mobs[i].burn = .Some(BURNS) }
+    else if flavour == OVERPROOF {
+        // Boars and bosses can hold it.
+        if heavy(kind) || s.is_down(i) { return }
+        if !s.drunk(i) {
+            s.mobs[i].aim = 0.0
+            s.mobs[i].burst = 0
+            s.mobs[i].going = false
+            s.turn_mood(i, .Combat)
+        }
+        s.mobs[i].tipsy = .Some(DRUNK)
+    } else if flavour == COCONUT {
+        s.mobs[i].flinch = maxf(s.mobs[i].flinch, 0.4)
+        s.shoves.push(Shove { who: i.to_i32(), dx, dz, far: KNOCK * (if heavy(kind) { 0.15 } else { 1.0 }) })
+    }
+}
+
+pub fn Sim.drunk(s: Sim, i: u64) -> bool { if s.mobs[i].tipsy is .Some(t) { t > 0.0 } else { false } }
+pub fn Sim.alight(s: Sim, i: u64) -> bool { if s.mobs[i].burn is .Some(t) { t > 0.0 && s.mobs[i].mood != .Dead } else { false } }
+
+/// Fire goes on hurting after the shot. It neither staggers nor counts as a hit.
+fn Sim.smoulder(mut s: Sim, i: u64, dt: f32) {
+    let .Some(t) = s.mobs[i].burn else { return }
+    s.mobs[i].burn = if t > dt { .Some(t - dt) } else { .None }
+    let was = s.mobs[i].hp
+    s.mobs[i].hp = was - BURN * dt
+    s.halfway(i, was)
+    if s.mobs[i].hp <= 0.0 { s.fell(i, s.mobs[i].yaw.sin(), s.mobs[i].yaw.cos()) }
+}
+
+/// One drunk's turn: it reels towards the nearest colleague and hits them, or towards nothing much. The dodo is quite safe from it.
+/// Answers whether it was drunk.
+fn Sim.reel(mut s: Sim, i: u64, dt: f32) -> bool {
+    let .Some(t) = s.mobs[i].tipsy else { return false }
+    s.mobs[i].tipsy = if t > dt { .Some(t - dt) } else { .None }
+    if s.is_down(i) { s.mobs[i].tipsy = .None; return false }
+    s.lower(i, dt)
+    let (x, z) = (s.mobs[i].x, s.mobs[i].z)
+    let near: f32 = PICKS_ON
+    let who = -1i64
+    for k in 0..s.mobs.len() {
+        if k == i || s.mobs[k].mood == .Dead { continue }
+        let d = dist(x, z, s.mobs[k].x, s.mobs[k].z)
+        if d < near && s.world.sees(x, z, s.mobs[k].x, s.mobs[k].z) { near = d; who = k.to_i64() }
+    }
+    // Never quite the way it meant to go.
+    let sway = (t * 5.2 + i.to_f32() * 1.7).sin() * 0.9
+    let pace = maxf(s.mobs[i].hr, 2.0) * REEL
+    if who < 0 {
+        let a = s.mobs[i].yaw + sway * dt * 3.0
+        s.mobs[i].yaw = a
+        s.stumble(i, a, pace, dt)
+        return true
+    }
+    let k = who.to_u64()
+    let (dx, dz) = (s.mobs[k].x - x, s.mobs[k].z - z)
+    if near > SWING + (if heavy(s.mobs[k].kind) { 0.4 } else { 0.0 }) {
+        let a = yaw_of(dx, dz) + sway * 0.7
+        s.mobs[i].yaw = turn_to(s.mobs[i].yaw, a, dt * 6.0)
+        s.stumble(i, a, pace, dt)
+        return true
+    }
+    s.halt(i, dt)
+    s.face(i, s.mobs[k].x, s.mobs[k].z, 7.0, dt)
+    if s.mobs[i].cool > 0.0 || s.mobs[i].flinch > 0.0 { return true }
+    s.mobs[i].cool = 0.9
+    s.mobs[i].hop = 0.7
+    s.emit(.Swing, x, z, 0.0, 0.0)
+    s.maul(i, k, breed(TEMP).harm, dx, dz)
+    true
+}
+
+/// A step that way, whichever way it is looking.
+priv fn Sim.stumble(mut s: Sim, i: u64, a: f32, pace: f32, dt: f32) {
+    let (x, z) = (s.mobs[i].x + a.sin() * 2.0, s.mobs[i].z + a.cos() * 2.0)
+    let _ = s.stride(i, x, z, pace, true, dt)
+}

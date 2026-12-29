@@ -1,0 +1,45 @@
+/// The dodo's own look: kept, checked, and told to friends.
+namespace sim
+
+test "the usual look is the one that was mixed" { assert USUAL == look_of(6, 43, 52, 5) && sound_look(USUAL) && new_profile().look == USUAL }
+
+test "a look is kept in a save, and an older save gets the usual one" {
+    let s = Sim.new(3)
+    assert s.set_look(look_of(4, 100, 0, 77))
+    let text = s.save_text()
+    let q = Sim.new(9)
+    q.load_text(text)?
+    assert q.pro.look == look_of(4, 100, 0, 77)
+    assert before_look("{\"tweaks\":0}") == "{\"look\":$USUAL,\"tweaks\":0}"
+    assert before_look("{\"look\":5,\"tweaks\":0}") == "{\"look\":5,\"tweaks\":0}"
+}
+
+test "a look that cannot be is refused" {
+    let s = Sim.new(3)
+    for v in [look_of(8, 0, 0, 0), look_of(1, 101, 0, 0), look_of(1, 0, 101, 0), look_of(1, 0, 0, 255)] { assert !s.set_look(v) }
+    assert s.pro.look == USUAL
+    s.pro.look = look_of(9, 0, 0, 0)
+    assert !s.pro.sound()
+}
+
+test "nobody changes on a trip" {
+    let s = Sim.new(3)
+    s.deploy(5)
+    assert !s.set_look(look_of(1, 0, 0, 0))
+}
+
+test "a friend is seen in their own look, and nonsense is the usual one" {
+    let s = Sim.new(4)
+    let _ = s.set_look(look_of(7, 100, 99, 98))
+    let g = new_guest(1)
+    g.told(s.looks())
+    assert g.pro.look == look_of(7, 100, 99, 98)
+    let v = s.looks()
+    v[10] = 900
+    g.told(v)
+    assert g.pro.look == USUAL
+    v[10] = -4
+    v[11] = -70000
+    g.told(v)
+    assert g.pro.look == USUAL
+}

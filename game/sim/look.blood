@@ -1,0 +1,24 @@
+/// Which dodo it is, apart from its clothes: the colour of its coat, how big its eyes are, how much of a chick's face it has, and how
+/// round it is. No rule reads any of it. A profile keeps it as one number: the coat, then the three in hundredths, eight bits each.
+/// What the numbers look like is in game/art/bird.blood.
+namespace sim
+
+pub const COAT_COUNT: u32 = 8
+
+pub fn look_of(coat: u32, eyes: u32, baby: u32, round: u32) -> u32 { coat << 24 | eyes << 16 | baby << 8 | round }
+
+/// The look everybody begins with, picked on 2026-12-29: vanilla, with big eyes and a young face.
+pub const USUAL: u32 = 103494661
+
+/// Could this number have come from the looking-glass?
+pub fn sound_look(v: u32) -> bool { v >> 24 < COAT_COUNT && (v >> 16) & 255 <= 100 && (v >> 8) & 255 <= 100 && v & 255 <= 100 }
+
+/// Take on another look, at home before the glass.
+pub fn Sim.set_look(mut s: Sim, v: u32) -> bool {
+    if s.phase != .Base || !sound_look(v) { return false }
+    if s.pro.look != v { s.pro.look = v; s.dirty = true }
+    true
+}
+
+/// A profile written down when all dodos were alike. It has been through `before_tweaks`.
+pub fn before_look(text: str) -> str { if text.contains("\"look\":") { text.clone() } else { text.replace("\"tweaks\":", "\"look\":$USUAL,\"tweaks\":") } }

@@ -37,6 +37,8 @@ pub fn notch(v: f32) -> u32 { if v <= 0.02 { 0 } else if v < 0.6 { 1 } else if v
 priv const R_GUN: u32 = 0
 priv const R_HIT: u32 = 1
 priv const R_KILL: u32 = 2
+/// A hit dodged at the last moment.
+priv const R_SLIP: u32 = 3
 priv const R_HURT: u32 = 4
 priv const R_BLAST: u32 = 5
 priv const R_BODY: u32 = 6
@@ -169,6 +171,8 @@ pub fn App.felt(mut a: App, e: sim.Event, d: f32, walled: bool, mine: bool) {
             a.rumble.feel(throb(R_BODY, 0.0, 0.35, 0.0, 0.05, 0.12))
             if e.a == 0.0 { let land = throb(R_BODY + 1, 0.42, 0.15, 0.0, 0.05, 0.08); land.wait = sim.DODGE * 0.8; a.rumble.feel(land) }
         }
+        // Sharp and gone: nothing else in a roll is this hard.
+        .Slip => { let q = throb(R_SLIP, 0.75, 1.0, 0.7, 0.05, 0.06); q.peak.left = 0.7; a.rumble.feel(q) }
         .Death => if mine { let q = throb(R_HURT, 1.0, 0.8, 0.6, 0.30, 1.0); q.peak.left = 0.6; a.rumble.feel(q) }
         .Extract => if mine { a.rumble.feel(throb(R_BODY, 0.25, 0.4, 0.0, 0.10, 0.5)) }
         _ => {}
@@ -199,6 +203,9 @@ pub fn App.handled(mut a: App, k: Knack) {
 
 /// A heavy thing coming down on the screen, such as the board at the end of a night.
 pub fn App.thud(mut a: App, k: f32) { a.rumble.feel(throb(R_BLAST, k, k * 0.6, 0.0, 0.10, 0.3 * k)) }
+
+/// The dodo walked into a wall: dull, short, and more in the heavy motor than anything it does by itself.
+pub fn App.nudged(mut a: App, hard: f32) { a.rumble.feel(throb(R_BODY, 0.25 + 0.45 * hard, 0.10 + 0.25 * hard, 0.0, 0.045, 0.06 + 0.08 * hard)) }
 
 /// The choice in Settings. It answers with a shot of the revolver, so that the choice is made by feel.
 pub fn App.rumble_row(mut a: App, b: Box) {

@@ -6,7 +6,7 @@ namespace art
 
 /// Four to an outfit: body, wing, leg, hat.
 pub const M_CLOTHES: u32 = 600
-pub const M_CLOTHES_END: u32 = 632
+pub const M_CLOTHES_END: u32 = 636
 /// The looking-glass in the Nest.
 pub const M_GLASS: u32 = 640
 
@@ -14,6 +14,9 @@ pub fn outfit_part(outfit: u32, part: u32) -> u32 { M_CLOTHES + outfit * 4 + par
 
 /// Does the crest show with it?
 pub fn crest_shows(outfit: u32) -> bool { outfit == sim.O_NONE || outfit == sim.O_TAILS }
+
+/// Not in the wardrobe: a Company clerk's coat, borrowed for a trip (see game/sim/sneak.blood).
+pub const O_STAFF: u32 = 8
 
 priv const NAVY: u32 = 0x24406b
 priv const KNIT: u32 = 0xcabf9f
@@ -68,6 +71,7 @@ priv fn cloth(kind: u32, u: f32, v: f32, i: u32, j: u32) -> (u32, f32) {
     }
     if kind == sim.O_TAILS { return (if low < 0.34 * (1.0 - v * 1.25) { LINEN } else { COAL }, 0.5) }
     if kind == sim.O_FLIGHT { return (if j == 7 || j == 8 { SILVER } else if low < 0.03 { 0x3a3f45 } else { FLAME }, if j == 7 || j == 8 { 0.28 } else { 0.62 }) }
+    if kind == O_STAFF { return (if j == 11 || j == 12 { 0x33271f } else if low < 0.16 * (1.0 - v * 1.5) { LINEN } else if low < 0.03 { 0x4f552d } else { 0x687040 }, 0.9) }
     (if low < 0.20 * (1.0 - v * 1.1) { LINEN } else { PLUM }, 0.7)
 }
 
@@ -111,7 +115,7 @@ priv fn Pen.button(mut p: Pen, k: M, a: f32, t: f32, r: f32) {
 /// Pivot as the body.
 priv fn Pen.dressed_body(mut p: Pen, kind: u32) {
     let k = p.m
-    p.paint(STORM, 0.8)
+    p.paint(p.bird.dyes().storm, 0.8)
     p.orb(k, 0.0, 0.0, 0.0, 0.38, 0.37, 0.44, 16)
     // Only the rump is still in feathers. They begin under the hem.
     p.rough = 0.72
@@ -122,7 +126,7 @@ priv fn Pen.dressed_body(mut p: Pen, kind: u32) {
     let (neck, rough) = cloth(kind, 0.0, 0.0, 1, 0)
     p.paint(neck, rough)
     p.orb(k, 0.0, 0.16, 0.17, 0.245, 0.26, 0.225, 16)
-    p.paint(if kind == sim.O_JERSEY { NAVY } else if kind == sim.O_SHIRT { 0xd0922c } else if kind == sim.O_OILSKIN { 0x86690a } else if kind == sim.O_TWEED { 0x5e4527 } else if kind == sim.O_TAILS { 0x2b3044 } else if kind == sim.O_FLIGHT { 0x3a3f45 } else { BRAID }, if kind == sim.O_GOVERNOR { 0.3 } else { 0.7 })
+    p.paint(if kind == sim.O_JERSEY { NAVY } else if kind == sim.O_SHIRT { 0xd0922c } else if kind == sim.O_OILSKIN { 0x86690a } else if kind == sim.O_TWEED { 0x5e4527 } else if kind == sim.O_TAILS { 0x2b3044 } else if kind == sim.O_FLIGHT { 0x3a3f45 } else if kind == O_STAFF { 0x4f552d } else { BRAID }, if kind == sim.O_GOVERNOR { 0.3 } else { 0.7 })
     p.cord(0.0 - sim.PI, HEM, sim.PI, HEM, if kind == sim.O_JERSEY { 0.024 } else { 0.017 })
 
     if kind == sim.O_SHIRT {
@@ -250,7 +254,7 @@ priv fn Pen.dressed_wing(mut p: Pen, kind: u32) {
     let short = kind == sim.O_SHIRT
     let end: f32 = if short { -0.125 } else { -0.235 }
     let bell: f32 = if short { 0.128 } else if kind == sim.O_OILSKIN || kind == sim.O_GOVERNOR { 0.112 } else { 0.098 }
-    if short { p.paint(STORM, 0.75); p.m = k.go(0.0, -0.11, 0.0); p.ball(0.065, 0.17, 0.115, 10, 0.0); p.wing_feathers(k, 2) }
+    if short { p.paint(p.bird.dyes().storm, 0.75); p.m = k.go(0.0, -0.11, 0.0); p.ball(0.065, 0.17, 0.115, 10, 0.0); p.wing_feathers(k, 2) }
     p.m = slim
     let n: u32 = 8
     for j in 0..n {
@@ -268,7 +272,7 @@ priv fn Pen.dressed_wing(mut p: Pen, kind: u32) {
     p.m = slim.go(0.0, end - 0.012, 0.0)
     // The cuff.
     let c = bell + 0.012
-    p.paint(if kind == sim.O_JERSEY { NAVY } else if short { 0xd0922c } else if kind == sim.O_OILSKIN { 0x86690a } else if kind == sim.O_TWEED { 0x5e4527 } else if kind == sim.O_TAILS { LINEN } else if kind == sim.O_FLIGHT { 0x3a3f45 } else { BRAID }, if kind == sim.O_GOVERNOR { 0.3 } else { 0.7 })
+    p.paint(if kind == sim.O_JERSEY { NAVY } else if short { 0xd0922c } else if kind == sim.O_OILSKIN { 0x86690a } else if kind == sim.O_TWEED { 0x5e4527 } else if kind == sim.O_TAILS { LINEN } else if kind == sim.O_FLIGHT { 0x3a3f45 } else if kind == O_STAFF { 0x4f552d } else { BRAID }, if kind == sim.O_GOVERNOR { 0.3 } else { 0.7 })
     p.lathe([(c - 0.02, 0.0), (c, 0.0), (c + 0.006, 0.014), (c, 0.030), (c - 0.02, 0.034)], 14)
     if kind == sim.O_TWEED {
         p.paint(0x4d3018, 0.6)
@@ -285,12 +289,12 @@ priv fn Pen.dressed_leg(mut p: Pen, kind: u32) {
     let k = p.m
     if kind != sim.O_OILSKIN && kind != sim.O_FLIGHT { p.dodo_leg(); return }
     if kind == sim.O_OILSKIN {
-        p.paint(STORM, 0.8)
+        p.paint(p.bird.dyes().storm, 0.8)
         p.orb(k, 0.0, -0.02, 0.0, 0.12, 0.13, 0.13, 10)
         p.m = k.go(0.0, -0.02, 0.0).pitch(1.5707964)
         p.coat(0.125, 0.13, 0.13, 3, 0.085, 0.7, 1.9, .Leg)
         p.m = k
-        p.paint(SHANK, 0.45)
+        p.paint(p.bird.dyes().shank, 0.45)
         p.limb([(0.0, -0.1, 0.0, 0.052), (0.0, -0.2, -0.01, 0.05)], 9)
     } else {
         p.paint(FLAME, 0.62)
@@ -404,10 +408,11 @@ priv fn Pen.dressed_hat(mut p: Pen, kind: u32) {
         p.feather(0.075, 0.26, 0.35, 0x9c2f2a, 0xcf9c38)
     } else if kind == sim.O_TAILS {
         // Only an eyeglass, on its cord. The crest is formal enough.
-        let e = k.go(EYE.0, EYE.1, EYE.2).yaw(0.62).pitch(-0.42)
+        let (at, big) = (p.bird.eye(), p.bird.eye_r())
+        let e = k.go(at.0, at.1, at.2).yaw(p.bird.eye_turn()).pitch(-0.42)
         p.paint(BRAID, 0.2)
         let path: Vec<(f32, f32, f32, f32)> = []
-        for i in 0..=20u32 { let a = i.to_f32() / 20.0 * sim.TAU; path.push((a.cos() * EYE_R * 1.22, a.sin() * EYE_R * 1.22, EYE_R * 0.72, 0.0115)) }
+        for i in 0..=20u32 { let a = i.to_f32() / 20.0 * sim.TAU; path.push((a.cos() * big * 1.22, a.sin() * big * 1.22, big * 0.72, 0.0115)) }
         p.m = e
         p.limb(path, 6)
         p.paint(0x1d2130, 0.6)
@@ -438,6 +443,19 @@ priv fn Pen.dressed_hat(mut p: Pen, kind: u32) {
         p.m = cap.go(0.0, 0.108, 0.212).pitch(0.92)
         p.paint(SILVER, 0.3)
         p.ball(0.022, 0.014, 0.012, 6, 0.0)
+    } else if kind == O_STAFF {
+        // The clerks' cap: a soft crown wider than its band, a leather peak and a badge.
+        p.paint(0x3b4526, 0.9)
+        p.lathe([(0.200, 0.0), (0.214, 0.006), (0.214, 0.060), (0.205, 0.068)], 24)
+        p.paint(0x5c6a3a, 0.95)
+        p.lathe([(0.205, 0.062), (0.262, 0.094), (0.268, 0.112), (0.225, 0.136), (0.11, 0.150), (0.0, 0.152)], 24)
+        p.paint(0x2a2320, 0.35)
+        p.m = on.go(0.0, 0.006, 0.185).pitch(0.30)
+        p.ball(0.165, 0.014, 0.115, 16, 0.0)
+        p.paint(BRAID, 0.3)
+        p.m = on.go(0.0, 0.048, 0.212)
+        p.ball(0.026, 0.026, 0.010, 10, 0.0)
+        p.m = on
     } else if kind == sim.O_GOVERNOR {
         // Two horns, worn side to side, with braid along the top of both leaves and a cockade.
         p.m = on.go(0.0, 0.0, -0.03)

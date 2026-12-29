@@ -136,3 +136,66 @@ test "houses with a lamp in them light their windows at dusk, and not by day or 
     assert dusk > 1 && on_dusk > 1
     assert within == 0 && on_within > 1
 }
+
+test "bleeding reddens the borders a little, until it stops or if it is switched off" {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    let c = Scene.new()
+    for _i in 0..30u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
+    assert c.frame[100] == 0.0
+    s.me.bleed = 14.0
+    let (least, most): (f32, f32) = (9.0, 0.0)
+    for i in 0..120u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0); if i > 50 { least = sim.minf(least, c.frame[100]); most = sim.maxf(most, c.frame[100]) } }
+    assert least > 0.5 && most <= 1.0 && most > least + 0.2
+    // Softer lights hold it still.
+    c.calm = true
+    c.build(mut s, 1.0, 0.05, 0.0, 0.0)
+    let still = c.frame[100]
+    for _i in 0..20u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0); assert (c.frame[100] - still).abs() < 0.01 }
+    s.me.bleed = 0.0
+    for _i in 0..10u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
+    assert c.frame[100] == 0.0
+    s.me.bleed = 14.0
+    c.rims = false
+    for _i in 0..30u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
+    assert c.frame[100] == 0.0
+}
+
+test "a dodge begins with a beat of the right wings" {
+    let (rest, still) = beat_at(0.0)
+    assert rest == 0.0 && still == 0.0
+    // Out within the first twentieth of a second, and the roll waits for it.
+    let (out, round) = beat_at(0.06 / sim.DODGE)
+    assert out > 0.95 && round == 0.0
+    let (home, whole) = beat_at(1.0)
+    assert home == 0.0 && whole > 0.999
+    // Forwards and backwards both, sideways only the one on that side. Left is towards +x.
+    assert beats(1, 1.0) && beats(1, -1.0) && beats(2, 1.0) && beats(2, -1.0)
+    assert beats(3, 1.0) && !beats(3, -1.0) && !beats(4, 1.0) && beats(4, -1.0)
+    assert roll_kind(1.57) == 3 && sim.yaw_of(1.0, 0.0) > 0.0
+}
+
+test "the edges close in while the dodo keeps aiming, and not for a moment's aim" {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    let c = Scene.new()
+    c.patience = 0.6
+    c.build(mut s, 1.0, 0.05, 0.0, 0.0)
+    assert c.frame[102] == 0.0
+    // Quick shots with a thumb: aimed for a third of a second, let go for as long.
+    for i in 0..60u32 { s.me.ads = if i % 14 < 7 { 1.0 } else { 0.0 }; c.build(mut s, 1.0, 0.05, 0.0, 0.0); assert c.frame[102] == 0.0 }
+    s.me.ads = 1.0
+    for _i in 0..40u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
+    // Never so dark that somebody standing there is lost.
+    assert c.frame[101] == 1.0 && c.frame[102] > 0.25 && c.frame[102] < 0.4
+    // Let go for a blink and it stays, for longer and it opens.
+    s.me.ads = 0.0
+    for _i in 0..4u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
+    assert c.frame[101] == 1.0
+    for _i in 0..30u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
+    assert c.frame[101] == 0.0 && c.frame[102] == 0.0
+    s.me.ads = 1.0
+    c.close = 0.0
+    for _i in 0..40u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
+    assert c.frame[102] == 0.0
+}

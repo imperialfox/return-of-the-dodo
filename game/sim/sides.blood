@@ -292,7 +292,7 @@ pub fn Sim.ride(mut s: Sim, i: u64, asked: Intent, dt: f32) {
         let over = s.rng.chance(0.4)
         for _p in 0..g.pellets.to_u64() {
             let a = s.me.yaw + (s.rng.f() + s.rng.f() - 1.0) * (if s.bent(C_AIM) { 0.0 } else { mix(g.hip, g.ads, 0.6) })
-            s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen: 2, owner: s.mark(), steady: false, over, through: 0, met: 0 })
+            s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen: 2, owner: s.mark(), steady: false, over, through: 0, met: 0, lot: .None })
         }
         s.emit(.Shot, mx, mz, gun_no(gun).to_f32() + 10.0, s.me.yaw)
         s.noise(s.me.x, s.me.z, g.noise, true)
@@ -385,7 +385,7 @@ pub fn Sim.fall_in(mut s: Sim, i: u64, dt: f32) {
 
 /// The loudest thing a dodo can say. Everybody in earshot turns round to see who said it.
 pub fn Sim.honk(mut s: Sim) {
-    if !s.god { return }
+    if !s.god && s.seats.len() == 0 { return }
     s.emit(.Honk, s.me.x, s.me.z, 0.0, 0.0)
     s.noise(s.me.x, s.me.z, 30.0, true)
     for i in 0..s.mobs.len() {

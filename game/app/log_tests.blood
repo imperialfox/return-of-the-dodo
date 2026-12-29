@@ -1,0 +1,35 @@
+/// The Ship's Log is typed by hand at every update, so this reads it for slips.
+namespace app
+
+test "every entry has a day, a name and something to tell" {
+    let told: u32 = 1
+    let entries: u32 = 0
+    for l in NEWS.lines() {
+        if l.len() == 0 { continue }
+        let whole = l.clone()
+        if whole.starts_with("= ") {
+            assert told > 0
+            assert part(whole, 2, 0).len() > 0 && part(whole, 2, 1).len() > 0 && part(whole, 2, 2).len() == 0
+            entries += 1
+            told = 0
+        } else {
+            assert entries > 0 && whole.starts_with("- ") && whole.len() > 12
+            told += 1
+        }
+        // The letters the game can draw stop at U+00FF.
+        for i in 0..whole.len() { assert whole.byte(i) < 0xC4 }
+    }
+    assert told > 0 && entries == log_size() && entries > 5
+}
+
+test "opening it counts as reading it, and it goes back to where it was opened" {
+    let a = App.new(5)
+    assert !a.unread()
+    a.set.log = log_size() - 1
+    assert a.unread()
+    a.open(.Pause)
+    a.open_log()
+    assert !a.unread() && a.screen == .Log && a.log_read == log_size() - 1 && a.asks & 2 == 2
+    a.close()
+    assert a.screen == .Pause
+}

@@ -160,3 +160,25 @@ test "a hidden boar is known by its tread, and another dodo only by the ground" 
     assert b.sounds.len() == CUE && b.sounds[3] == 1.0 && b.ears.hark == 0.0 && b.pings.len() == 0
     assert b.sounds[1] < a.sounds[1]
 }
+
+test "sounds in words: only out of sight, only the staff, and never twice for one" {
+    let a = beside(6.0, 0.0)
+    let step = sim.Event { kind: .Step, x: 6.0, z: 20.0, a: 11.0, b: 1.0, who: 0 }
+    a.sim.events.push(step)
+    a.hear()
+    // Off until it is asked for.
+    assert a.heard.len() == 0
+    a.set.words = 1
+    a.sim.events.push(step)
+    a.sim.events.push(step)
+    a.hear()
+    assert a.heard.len() == 1 && a.heard[0].text == "Footsteps"
+    for q in [("One", 30.0f32), ("Two", -30.0), ("Three", 60.0)] { a.put_in_words(q.0, q.1, 0.0) }
+    assert a.heard.len() == 3 && a.heard[0].text == "One"
+    // Another dodo is nobody's business.
+    let b = beside(6.0, 0.0)
+    b.set.words = 1
+    b.sim.events.push(sim.Event { kind: .Step, x: 6.0, z: 20.0, a: 1.0, b: 1.0, who: 1 })
+    b.hear()
+    assert b.heard.len() == 0
+}

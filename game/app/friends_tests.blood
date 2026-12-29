@@ -1,0 +1,188 @@
+/// Two whole games on one trip, and what is typed into them.
+namespace app
+
+struct Two { a: App, b: App }
+
+priv fn two() -> Two {
+    let q = Two { a: App.new(5), b: App.new(6) }
+    let one = q.a.sim.pro.clone()
+    let other = q.b.sim.pro.clone()
+    one.pack[0] = sim.item(sim.M_BAND, 6)
+    one.cash = 900
+    q.a.has_save = true
+    q.b.has_save = true
+    q.a.sim.pro = one.clone()
+    q.b.sim.pro = other.clone()
+    q.a.set_out(7, [one.clone(), other.clone()], ["Raphus", "Big Pigeon"], 0, false, false)
+    q.b.set_out(7, [one.clone(), other.clone()], ["Raphus", "Big Pigeon"], 1, false, false)
+    move q
+}
+/// Both play on, with the post coming at once.
+priv fn on(mut q: Two, n: u64) {
+    for _i in 0..n {
+        assert q.a.share(sim.idle_intent(), 0) && q.b.share(sim.idle_intent(), 0)
+        let (x, y) = (q.a.news.clone(), q.b.news.clone())
+        let (fx, fy) = (q.a.news_from, q.b.news_from)
+        q.a.news.clear()
+        q.b.news.clear()
+        assert q.b.party[0].hear(0, fx, x) && q.a.party[0].hear(1, fy, y)
+        q.a.catch_up()
+        q.b.catch_up()
+    }
+    assert q.a.party[0].truth.print() == q.b.party[0].truth.print()
+}
+/// As if the place were a test room they share.
+priv fn lax(mut q: Two) { q.a.sim.house.lab = true; q.b.sim.house.lab = true; q.a.party[0].truth.house.lab = true; q.b.party[0].truth.house.lab = true }
+priv fn types(mut a: App, s: str) { a.open_line(); a.typed(s); a.run_line(s); if a.screen == .Line { a.close() } }
+priv fn reads(a: App, s: str) -> bool { for q in a.chat.said { if q.text.contains(s) { return true } }; false }
+
+test "talk, and a whisper that is only for one" {
+    let q = two()
+    types(mut q.a, "/say Hello there, Pigeon!")
+    types(mut q.b, "/w raphus It's me")
+    on(mut q, 40)
+    assert reads(q.b, "Raphus: Hello there, Pigeon!") && reads(q.a, "Big Pigeon whispers: It's me") && reads(q.b, "To Raphus: It's me")
+    types(mut q.a, "/who")
+    assert q.a.cli.ok
+}
+
+test "on a real trip there are no cheats for anybody" {
+    let q = two()
+    for s in ["/cheats on", "/bring pigeon", "/bringall", "/tp pigeon", "/healall", "/give rifle", "/slowmo 50", "/allow pigeon give"] {
+        types(mut q.a, s)
+        assert !q.a.cli.ok && q.a.cli.word.contains("test room")
+    }
+    on(mut q, 5)
+    assert !q.a.sim.house.cheats && !q.a.voided() && !q.b.voided()
+}
+
+test "cheats need whoever is in charge, everybody is told, and nobody keeps any of it" {
+    let q = two()
+    lax(mut q)
+    let was = q.b.keepsake()
+    types(mut q.b, "/give rifle")
+    assert !q.b.cli.ok
+    types(mut q.b, "/cheats on")
+    assert !q.b.cli.ok
+    types(mut q.a, "/heal")
+    assert !q.a.cli.ok && q.a.cli.word.contains("/cheats on")
+    on(mut q, 5)
+    assert !q.b.voided() && q.b.keepsake() != was
+    types(mut q.a, "/cheats on")
+    on(mut q, 5)
+    assert reads(q.b, "Raphus turned cheats on") && q.a.voided() && q.b.voided()
+    // From this moment what is written down is what they set out with.
+    let kept = sim.Sim.new(1)
+    kept.load_text(q.b.keepsake()) catch { _ => { assert false } }
+    assert kept.phase == .Base && kept.pro.raids == 0
+    types(mut q.b, "/give rifle")
+    assert !q.b.cli.ok
+    types(mut q.a, "/allow pigeon give")
+    on(mut q, 5)
+    types(mut q.b, "/give light rounds 120")
+    types(mut q.a, "/bring pigeon")
+    types(mut q.a, "/spawn rat 3")
+    types(mut q.a, "/slowmo 50")
+    on(mut q, 10)
+    assert q.b.cli.ok && sim.bag_count(q.b.sim.pro.pack, sim.A_LIGHT) >= 120 && q.a.haste() == 0.5 && q.b.haste() == 0.5
+    // Sent home, with everything it came with.
+    types(mut q.a, "/kick pigeon")
+    on(mut q, 5)
+    assert q.b.sim.phase == .Won && q.b.sim.house.kicked[1] && q.a.sim.phase == .Raid && q.b.voided()
+}
+
+test "gifts, purses and swaps by name" {
+    let q = two()
+    types(mut q.a, "/gift bandage 2 pigeon")
+    types(mut q.a, "/pay pigeon 250")
+    on(mut q, 5)
+    assert q.a.cli.ok
+    assert sim.bag_count(q.b.sim.pro.pack, sim.M_BAND) >= 2 && q.a.sim.pro.cash == 650 && reads(q.b, "Raphus gave you 2 x")
+    types(mut q.a, "/pay pigeon 99999")
+    assert !q.a.cli.ok
+    types(mut q.a, "/trade pigeon bandage")
+    on(mut q, 5)
+    assert reads(q.b, "offers you")
+    types(mut q.b, "/trade raphus yes")
+    assert !q.b.cli.ok
+}
+
+test "stopping, starting over, and pointing" {
+    let q = two()
+    types(mut q.a, "/pauseall")
+    on(mut q, 5)
+    let t = q.a.sim.t
+    on(mut q, 20)
+    assert q.a.sim.t == t && q.b.sim.halted()
+    types(mut q.a, "/pauseall")
+    on(mut q, 200)
+    assert q.a.sim.t > t + 3.0
+    types(mut q.b, "/callout help")
+    types(mut q.b, "/needammo")
+    on(mut q, 5)
+    assert reads(q.a, "Big Pigeon needs help") && reads(q.a, "Big Pigeon needs ") && q.a.marks.len() == 1
+    types(mut q.a, "/restart")
+    on(mut q, 10)
+    assert q.a.sim.t < 1.0 && q.b.sim.t < 1.0 && q.a.sim.pro.raids == 1 && q.a.marks.len() == 0
+    types(mut q.b, "/leave")
+    assert !q.b.cli.ok
+    types(mut q.b, "/colour red")
+    types(mut q.b, "/emote wave")
+    on(mut q, 3)
+    assert q.a.sim.house.coats[1] == 4 && q.a.sim.house.poses[1].what == 1
+}
+
+test "what is said in the Nest goes with where a dodo stands" {
+    let a = App.new(5)
+    a.company = true
+    a.has_save = true
+    a.screen = .Play
+    a.linked = true
+    let seat = Waiting { name: "Raphus", state: 0, at: [], tag: a.badge() }
+    let sam = Waiting { name: "Sam", state: 0, at: [], tag: "3;;0;4;" }
+    assert a.meet(Lobby { state: 1, me: 0, code: "", pvp: true, locked: false, seats: [seat.clone(), sam.clone()] })
+    types(mut a, "/say Hello; both")
+    assert badge_of(a.badge()).text == "Hello, both"
+    sam.tag = "3;highlands;77;0;psst"
+    a.sim.pro.place = 0
+    assert a.meet(Lobby { state: 1, me: 0, code: "", pvp: true, locked: false, seats: [seat.clone(), sam.clone()] })
+    assert reads(a, "Sam whispers: psst") && reads(a, "Sam votes for highlands") && a.sim.pro.place == 0 && a.coat_no(1) == 3
+    types(mut a, "/vote highlands")
+    assert a.sim.pro.place == sim.HIGH
+    types(mut a, "/kick sam")
+    assert a.chat.act == "kick 1" && a.asks & 2097152 != 0
+    // Nonsense from somebody else's machine does nothing.
+    for t in ["", ";;;;;;;", "99;x;y;z;w", "-4;;-1;-9;~", "a"] {
+        sam.tag = t.clone()
+        assert a.meet(Lobby { state: 1, me: 0, code: "", pvp: true, locked: false, seats: [seat.clone(), sam.clone()] })
+    }
+    types(mut a, "/name sir sam")
+    assert a.called() == "Sir Sam"
+}
+
+test "games are started by typing, and every copy keeps the same score" {
+    let q = two()
+    types(mut q.b, "/ffa")
+    assert !q.b.cli.ok && q.b.cli.word.contains("in charge")
+    types(mut q.a, "/score")
+    assert !q.a.cli.ok
+    types(mut q.a, "/guns shot")
+    types(mut q.a, "/bestof 5")
+    types(mut q.a, "/handicap pigeon 20")
+    types(mut q.a, "/duel pigeon")
+    on(mut q, 5)
+    let g = q.b.sim.house.game
+    assert g.kind == sim.PLAY_DUEL && g.need == 3.0 && g.hand[1] == 20 && q.b.sim.pro.worn[0].id == sim.G_SHOT && q.a.voided() && q.b.voided()
+    assert reads(q.b, "A duel: Raphus against you") && reads(q.a, "Only shotguns")
+    on(mut q, 190)
+    assert q.a.sim.house.game.stage == sim.GOING && q.b.gaming()
+    types(mut q.b, "/score")
+    assert q.b.cli.ok && q.b.cli.lines.len() == 3
+    types(mut q.a, "/tag pigeon")
+    on(mut q, 5)
+    assert q.a.sim.house.game.side[1] == 1 && reads(q.b, "Tag")
+    for s in ["/hideandseek", "/infected", "/race exit", "/kingofthehill", "/gungame", "/ffa"] { types(mut q.a, s); on(mut q, 5); assert q.a.cli.ok && q.b.sim.house.game.stage == sim.GET_READY }
+    types(mut q.a, "/endgame")
+    on(mut q, 5)
+    assert !q.a.gaming() && !q.b.gaming() && reads(q.b, "called the game off")
+}

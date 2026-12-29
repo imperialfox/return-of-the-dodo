@@ -7,7 +7,7 @@ pub const INST: u64 = 20
 @derive(Copy)
 pub struct Look {
     pub r: f32, pub g: f32, pub b: f32
-    /// White flash when hit.
+    /// White flash when hit; below nothing, a red one.
     pub flash: f32
     /// 0 invisible to 1 solid, dithered.
     pub fade: f32
@@ -72,6 +72,8 @@ pub struct Scene {
     pub strength: f32
     pub aspect: f32
     pub snap: bool
+    /// How far the dodo's eyes are from its feet, along x and z: it looks round corners.
+    pub peer: (f32, f32)
     /// Which way the dodo is drawn facing, between the last two ticks: the rules turn it 60 times a second, screens show more.
     pub face: f32
     face_from: f32, face_to: f32, face_tick: u64
@@ -82,6 +84,12 @@ pub struct Scene {
     // Animation that lives here because no rule depends on it.
     pub recoil: f32
     pub squash: f32
+    /// How far the syrup has gone to its middle, 0 to 1.
+    pub plump: f32
+    /// The look of the dodo in each seat, as last drawn: see bird.blood.
+    pub kin: [u32; 4]
+    /// And of the player's own.
+    pub own: u32
     /// The last shot's push on the picture, against the way it went; how warm the barrel is, whose barrel, and how long since.
     pub push: f32, pub push_yaw: f32
     pub heat: f32, pub hot: u32, pub rest: f32
@@ -92,6 +100,8 @@ pub struct Scene {
     /// Friends in the Nest, this player's place among them, and what has been done to the ship of whoever's Nest it is (`Sim.looks`), or -1 for the player's own.
     pub guests: Vec<sim.Guest>
     pub seat: u64
+    /// Which of `DYES` each seat's scarf has.
+    pub hues: [u32; 4]
     pub ship: i32
     /// How far that Nest has been improved, which decides what it is built of: see nest.blood.
     pub stage: u32
@@ -119,15 +129,28 @@ pub struct Scene {
     pub bright: f32, pub dead: f32, pub turned: f32, pub pace: f32
     /// Lightning, gunfire and hits glow instead of flashing.
     pub calm: bool
+    /// Do the borders of the picture turn faintly red while the dodo bleeds, and how far have they got?
+    pub rims: bool
+    /// How dark the edges get while the dodo aims, 0 to 1, and how long it has to aim first: a thumb on glass aims at every shot.
+    pub close: f32
+    pub patience: f32
+    /// Seconds of aiming, or below 0 since; and how far the edges have closed in.
+    aimed: f32
+    pub focus: f32
+    pub rim: f32
     /// From the command line, for the test room: how big the dodo is drawn, and whether it sees in the dark.
     pub dodo_size: f32
     pub owl: bool
     /// And whether somebody has put the lamps out.
     pub unlit: bool
+    /// The lanterns that have been blown out, as the rules keep them.
+    pub snuffed: u32
     /// The silly ones: see silly.blood. How much too big heads are while somebody is being drawn, and where the last neck was.
     pub antics: Antics, pub swell: f32, pub nape: (f32, f32, f32), pub downpour: Vec<Rupee>, pub flipped: bool, floor_lit: bool
     /// The camera has been let go, and is over this spot.
     pub adrift: bool, pub fly_x: f32, pub fly_z: f32
+    /// Photo mode's own camera: see studio.blood.
+    pub studio: Studio
     /// How far round the dodo the picture is lit whichever way it looks, metres. The player chooses it; what is noticed there stays `sim.VIEW_NEAR`.
     pub halo: f32
     /// How dark it is where the dodo cannot see: 1 is usual, 0 not at all, and above 1 goes towards black.
@@ -148,6 +171,8 @@ pub struct Scene {
     /// Trees whose birds have left, and how loudly some did since last asked: see `startle`.
     pub roosts: Vec<Roost>
     pub flushed: f32
+    /// Walls walked into since last asked, for whoever makes the noise.
+    pub knocks: Vec<Knock>
     /// The tick in which a round last met something solid.
     pub struck: u64
     /// Blood on floors and walls, oldest first, and the tick they were last looked after.
@@ -175,6 +200,8 @@ pub struct Scene {
     /// Room for putting them in order, kept from picture to picture.
     spare_inst: Vec<f32>
     spare_runs: Vec<u32>
+    /// What moves fast enough to be smeared: see trail.blood.
+    pub trails: Trails
     pub dust: Vec<f32>
     /// What the rain shader is told, `RAIN` numbers; the first is how many drops.
     pub rain: Vec<f32>
@@ -184,15 +211,17 @@ pub struct Scene {
     pub rays: Vec<f32>
 }
 
-pub const FRAME: u64 = 100
+/// The most light the edges lose while the dodo aims.
+const AIM_EDGE: f32 = 0.34
+pub const FRAME: u64 = 104
 pub const RAYS: u64 = 256
 
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, mood: NO_MOOD, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, dodo_size: 1.0, owl: false, unlit: false, adrift: false, fly_x: 0.0, fly_z: 0.0,
-        rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, blow: 0.0, blow_at: 0, blow_x: 0.0, blow_z: 0.0, flashes: [],
-        inst: [], runs: [], spare_inst: [], spare_runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
+        hues: [0, 1, 2, 3], antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, peer: (0.0, 0.0), face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, plump: 0.0, kin: [sim.USUAL, sim.USUAL, sim.USUAL, sim.USUAL], own: sim.USUAL, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
+        rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, knocks: [], struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, blow: 0.0, blow_at: 0, blow_x: 0.0, blow_z: 0.0, flashes: [],
+        inst: [], runs: [], spare_inst: [], spare_runs: [], trails: no_trails(), dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
 }
 
@@ -240,7 +269,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     for q in w.props {
         // The Nest has rugs of its own: see nest.blood.
         if w.map == 1 && q.kind == .Rug { continue }
-        let id = stand_in(q.kind, q.v)
+        let id = if w.map == sim.MILL && q.kind == .Workbench { M_MILL_BENCH } else { stand_in(q.kind, q.v) }
         let y = w.y(q.x, q.z)
         let tall = q.kind == .Palm || q.kind == .Tree || q.kind == .Ebony || q.kind == .Filao || q.kind == .Traveller || q.kind == .Basalt || q.kind == .Chimney || q.kind == .Mast || q.kind == .Shelf
         // A bridge stands at the height of the water, and its deck at the height of a jetty's.
@@ -264,7 +293,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
             bins[M_TABLE_LAMP.to_u64()].push(Still { mesh: M_TABLE_LAMP, x: q.x, z: q.z, reach: 2.5, m: l, look: PLAIN })
         }
         if q.kind == .Stove { let p = m.go(0.0, 0.5, 0.9); c.lamps.push(Lamp { x: p.x, y: p.y, z: p.z, r: 1.0, g: 0.42, b: 0.14, reach: 6.5, life: 0.0 }) }
-        if q.kind == .Workbench { let p = m.go(-0.8, 1.3, 0.3); c.lamps.push(Lamp { x: p.x, y: p.y, z: p.z, r: 1.0, g: 0.62, b: 0.26, reach: 6.0, life: 0.0 }) }
+        if q.kind == .Workbench && w.map != sim.MILL { let p = m.go(-0.8, 1.3, 0.3); c.lamps.push(Lamp { x: p.x, y: p.y, z: p.z, r: 1.0, g: 0.62, b: 0.26, reach: 6.0, life: 0.0 }) }
         if q.kind == .Vat { let p = m.go(0.0, 0.3, 1.6); c.lamps.push(Lamp { x: p.x, y: p.y, z: p.z, r: 0.9, g: 0.35, b: 0.1, reach: 4.5, life: 0.0 }) }
     }
     if w.map == 1 {
@@ -281,6 +310,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
         // What the engine lights. Until it runs there are only the oil lamps; see `shine`.
         for q in [sim.p2(-12.0, -9.0), sim.p2(-18.0, 1.5), sim.p2(-6.0, 2.0), sim.p2(-12.0, 9.5), sim.p2(3.0, 3.0), sim.p2(16.5, 3.2), sim.p2(2.0, 11.5), sim.p2(17.0, 11.5), sim.p2(4.0, -11.0), sim.p2(11.0, -10.0), sim.p2(18.0, -10.0), sim.p2(2.5, -4.0), sim.p2(13.0, -3.5)] { c.lamps.push(Lamp { x: q.x, y: 2.9, z: q.z, r: 1.0, g: 0.84, b: 0.58, reach: 9.5, life: 1.0 }) }
     }
+    if w.map == sim.MILL { c.lamps.push(Lamp { x: BULB.0 + 0.5, y: BULB.1, z: BULB.2, r: 1.0, g: 0.70, b: 0.34, reach: 7.0, life: 1.0 }) }
     if w.outdoors() { c.meadow(w, mut bins) }
     c.plant(bins)
 }
@@ -345,10 +375,13 @@ pub fn Scene.back(c: Scene) -> f32 { (21.0 * sim.maxf(1.0, 1.35 / c.aspect)) * c
 pub fn Scene.half(c: Scene) -> f32 { c.back() * c.aspect / LENS }
 
 /// How far up the picture the ground goes on, as a share of `back`. The lower the camera looks, the further.
-pub fn Scene.ahead(c: Scene) -> f32 { 0.56 + sim.maxf(PITCH - c.pitch, 0.0) * 1.2 }
+pub fn Scene.ahead(c: Scene) -> f32 { if c.studio.on { return reach_up(c.pitch) }; 0.56 + sim.maxf(PITCH - c.pitch, 0.0) * 1.2 }
 
 /// How many units of a screen `h` tall a metre takes up, in the middle of the picture.
 pub fn Scene.metre(c: Scene, h: f32) -> f32 { h * 0.5 * LENS / c.back() }
+
+/// The picture goes over with a head round a corner, this many times as far.
+pub const OVER: f32 = 2.4
 
 /// Follow the player, leaning towards where they aim. `lx, lz` is the lean on the screen, right and down, length at most 1.
 pub fn Scene.follow(mut c: Scene, px: f32, py: f32, pz: f32, lx: f32, lz: f32, ads: f32, dt: f32) {
@@ -505,6 +538,9 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     c.frame[83] = s.world.map.to_f32()
     let room = [c.room.x0, c.room.z0, c.room.x1, c.room.z1]
     for i in 0..4u64 { c.frame[96 + i] = room[i] }
+    c.frame[101] = sim.smooth(0.0, 1.0, c.focus)
+    c.frame[102] = c.frame[101] * c.close * AIM_EDGE
+    c.frame[100] = c.rim * (if c.calm { 0.7 } else { 0.8 + 0.2 * (c.time * 2.0).sin() })
 }
 
 /// How much larger than usual the openings are: they keep to the size of a dodo as it grows and shrinks on the screen.
@@ -560,7 +596,9 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.time += dt
     c.inst.clear()
     c.runs.clear()
+    c.new_trails()
     c.lights.clear()
+    c.own = s.pro.look
     c.recoil = sim.maxf(c.recoil - dt * 7.0, 0.0)
     c.squash = sim.maxf(c.squash - dt * 4.0, 0.0)
     c.light_flash = sim.maxf(c.light_flash - dt * 2.6, 0.0)
@@ -571,12 +609,14 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     if c.snap { c.face_from = s.me.yaw; c.face_to = s.me.yaw; c.damp.clear() }
     c.late = (1.0 - sim.sat(alpha)) * sim.TICK
     c.face = sim.wrap_pi(c.face_from + sim.wrap_pi(c.face_to - c.face_from) * alpha)
+    if c.snap { c.peer = (0.0, 0.0) }
+    c.peer = towards(c.peer, s.me, dt)
     c.pose(dt)
     if c.adrift { c.feel(s.world, c.fly_x, c.fly_z, dt) } else { c.feel(s.world, px, pz, dt) }
-    if c.adrift { c.follow(c.fly_x, s.world.y(c.fly_x, c.fly_z), c.fly_z, 0.0, 0.0, 0.0, dt) } else { c.follow(px, py, pz, lx, lz, s.me.ads, dt) }
+    if c.adrift { c.follow(c.fly_x, s.world.y(c.fly_x, c.fly_z), c.fly_z, 0.0, 0.0, 0.0, dt) } else { c.follow(px + c.peer.0 * OVER, py, pz + c.peer.1 * OVER, lx, lz, s.me.ads, dt) }
     c.lens(s, px, py, pz)
     c.gaps(s, alpha, px, pz)
-    c.sweep(s.world, px, pz, s.phase == .Raid && !c.adrift)
+    c.sweep(s.world, px + c.peer.0, pz + c.peer.1, s.phase == .Raid && !c.adrift)
 
     // Buildings: step inside one and its top comes off.
     let here = s.world.inside(px, pz)
@@ -628,33 +668,42 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         let z = sim.mix(s.mobs[i].pz, s.mobs[i].z, alpha)
         if s.mobs[i].shown > 0.02 && c.visible(x, z, 2.0) {
             let first = c.inst.len()
+            let run = c.runs.len()
             c.swell = c.swollen(s)
             c.mob(s, i, x, s.world.y(x, z), z, dt)
             c.swell = 1.0
             if c.shrunk(s) != 1.0 { c.grow(first, x, s.world.y(x, z), z, c.shrunk(s)) }
+            c.body(foe_no(i, s.mobs[i].kind), first, run, dt)
             seen += 1
         }
     }
     c.crowd = seen
-    for q in s.pots {
+    for i in 0..s.pots.len() {
+        let q = s.pots[i]
         if q.what == sim.KEG { continue }
         if q.owner >= 0 && !s.shows(q.x, q.z) && sim.dist(q.x, q.z, px, pz) > 6.0 { continue }
         let t = q.long - q.fuse
         let spin = if q.down { q.x * 3.0 } else { t * 11.0 }
+        let first = c.inst.len()
+        let run = c.runs.len()
         if s.is_rocket(q.owner) {
             // Nose first until it hits, then stuck in the ground, fizzing.
             c.draw(M_ROCKET, M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.3, q.z).yaw(q.tx).pitch(if q.down { 0.3 } else { 0.0 }).size(1.5), PLAIN, true)
+            c.body(pot_no(i, q.what), first, run, dt)
             continue
         }
-        c.draw(M_GOODS + sim.B_POWDER + q.what, M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.06, q.z).yaw(q.tx * 2.0 + q.tz).pitch(if q.down { 1.45 } else { spin }).size(0.72), PLAIN, true)
+        c.draw(M_GOODS + sim.pot_item(q.what), M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.06, q.z).yaw(q.tx * 2.0 + q.tz).pitch(if q.down { 1.45 } else { spin }).size(0.72), PLAIN, true)
         if q.grip is .Some(_) { c.draw(M_GOO, M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.1, q.z).yaw(q.tx), PLAIN, true) }
+        c.body(pot_no(i, q.what), first, run, dt)
     }
     let first = c.inst.len()
+    let run = c.runs.len()
     // While it is being somebody else there is no dodo to see.
     c.swell = c.swollen(s)
     if s.host() < 0 { c.dodo(s, if s.phase == .Base { c.seat } else { s.home }, px, py, pz, dt) }
     c.swell = 1.0
     if c.dodo_size != 1.0 && s.god { c.grow(first, px, py, pz, c.dodo_size) }
+    c.body(dodo_no(s.home), first, run, dt)
     c.antics_on(s, px, py, pz, dt)
     c.friends(mut s, alpha, dt)
     if s.phase == .Base { c.callers(mut s, dt) }
@@ -667,16 +716,26 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.treads(s)
     c.smear(s, dt)
     // Before a boss the lights die, engine or no engine. Without one there is only the glow of the place itself to lose.
-    let out = s.blackout(c.calm)
+    // While one is up they come back only part of the way.
+    let out = sim.maxf(s.blackout(c.calm), if s.boss_up() { 0.28 } else { 0.0 })
     c.dead = if out > c.dead { out } else if c.calm || s.is_horde() && s.horde[0].rest <= 0.0 { sim.maxf(c.dead - dt * 0.8, out) } else { out }
+    // Aiming has to last a moment before the edges close in, and to stop for one before they open, or they would pump with every shot.
+    let aims = s.phase == .Raid && s.me.ads > 0.6 && !s.me.dead
+    c.aimed = if aims { sim.maxf(c.aimed, 0.0) + dt } else if c.aimed > 0.0 { 0.0 } else { c.aimed - dt }
+    if aims && (c.aimed > c.patience || c.focus > 0.05) { c.focus = sim.minf(c.focus + dt * 2.2, 1.0) } else if !aims && c.aimed < -0.3 || s.phase != .Raid { c.focus = sim.maxf(c.focus - dt * 1.8, 0.0) }
+    // Creeps in, and is gone as soon as the bleeding is.
+    let bleeds = c.rims && s.phase == .Raid && s.me.bleed > 0.0 && !s.me.dead
+    c.rim = if bleeds { sim.mix(c.rim, 1.0, sim.ease(3.0, dt)) } else { sim.maxf(c.rim - dt * 3.0, 0.0) }
     c.bright = if s.lit() { sim.minf(sim.mix(c.bright, 1.0, sim.ease(1.6, dt)), 1.0 - c.dead) } else { 0.0 }
     c.floor_lit = s.god
+    c.snuffed = s.snuffed
     c.shine(s.world, px, pz, !s.world.outdoors(), if c.unlit && s.god { 0.0 } else if !s.world.outdoors() { 1.0 } else if s.hour == 2 { 2.2 } else { 0.40 + s.storm() * 0.8 })
+    c.end_trails()
     c.gather()
 }
 
 /// Draw everything from `first` on larger or smaller, about a spot on the ground.
-priv fn Scene.grow(mut c: Scene, first: u64, x: f32, y: f32, z: f32, k: f32) {
+pub fn Scene.grow(mut c: Scene, first: u64, x: f32, y: f32, z: f32, k: f32) {
     let at: [f32; 3] = [x, y, z]
     let i = first
     while i + INST <= c.inst.len() {
@@ -691,6 +750,7 @@ priv fn Scene.grow(mut c: Scene, first: u64, x: f32, y: f32, z: f32, k: f32) {
 
 /// Before the looking-glass the camera comes down to a dodo's height, and the dodo turns round slowly to be seen from all sides.
 priv fn Scene.pose(mut c: Scene, dt: f32) {
+    if c.studio.on { c.pitch = c.studio.tilt; return }
     c.mirror = if c.snap && !c.posing { 0.0 } else { sim.mix(c.mirror, if c.posing { 1.0 } else { 0.0 }, sim.ease(5.0, dt)) }
     if !c.posing && c.mirror < 0.003 { c.mirror = 0.0; c.twirl = 0.0 }
     c.pitch = sim.mix(sim.mix(LOW_PITCH, PITCH, sim.smooth(0.36, 0.85, c.wide)), 0.56, c.mirror)
@@ -759,6 +819,12 @@ fn Scene.lamp(mut c: Scene, x: f32, y: f32, z: f32, reach: f32, r: f32, g: f32, 
 }
 
 /// The eight lights that matter most from here.
+/// Is this the light of a lantern that has been blown out?
+priv fn Scene.doused(c: Scene, w: sim.World, q: Lamp) -> bool {
+    for k in 0..w.lamps.len() { if (c.snuffed >> k.to_u32()) & 1 == 1 && sim.dist(w.lamps[k].x, w.lamps[k].z, q.x, q.z) < 0.6 { return true } }
+    false
+}
+
 priv fn Scene.shine(mut c: Scene, w: sim.World, px: f32, pz: f32, home: bool, power: f32) {
     let left: u32 = if c.detail == 0 { 3 } else if c.detail == 1 { 5 } else { 8 }
     // The light that fills a room has its place whatever else burns: without it a room is black by day.
@@ -786,7 +852,7 @@ priv fn Scene.shine(mut c: Scene, w: sim.World, px: f32, pz: f32, home: bool, po
     }
     // The little lamp on the looking-glass, paler than the lanterns, so that colours look like themselves. Only while somebody
     // stands before it: there is light for eight lamps, and it would put out the furthest.
-    if c.mirror > 0.0 && left > 0 {
+    if c.mirror > 0.0 && left > 0 && w.map == 1 {
         left -= 1
         let on = 1.2 * c.mirror
         c.lamp(sim.GLASS.0 + 0.55, 1.5, sim.GLASS.1 + 0.6, 4.5, on, on, on, 0.0, OPEN)
@@ -796,7 +862,7 @@ priv fn Scene.shine(mut c: Scene, w: sim.World, px: f32, pz: f32, home: bool, po
         let best: f32 = 24.0
         let who: i64 = -1
         for i in 0..c.lamps.len() {
-            if c.lamps[i].life > 0.0 && c.bright <= 0.02 { continue }
+            if c.lamps[i].life > 0.0 && c.bright <= 0.02 || c.snuffed != 0 && c.doused(w, c.lamps[i]) { continue }
             let d = sim.dist(c.lamps[i].x, c.lamps[i].z, px, pz)
             if d > near && d < best { best = d; who = i.to_i64() }
         }

@@ -2,7 +2,7 @@
 /// The host stores the text and never looks inside it.
 namespace sim
 
-pub const SAVE_VERSION: u32 = 15
+pub const SAVE_VERSION: u32 = 16
 
 /// A raid caught mid-flight, for a tab that was closed or a phone that rang.
 @derive(std.Json)
@@ -45,7 +45,7 @@ pub fn Sim.save_text(s: Sim) -> str {
     if s.phase == .Raid {
         raid.push(RaidSave {
             map: s.world.map, seed: s.seed, t: s.t, hour: s.hour, rng: s.rng, me: s.me.clone(), mobs: s.mobs.clone(), caches: s.caches.clone(),
-            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, rig: .Some(Rig { kegs: s.kegs, traps: s.own_traps(), steam: s.steam }),
+            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, rig: .Some(Rig { kegs: s.kegs, traps: s.own_traps(), steam: s.steam, snuffed: .Some(s.snuffed) }),
         })
     }
     let body = std.json.encode(SaveBody { pro: s.pro.clone(), raid: move raid })
@@ -97,7 +97,7 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     // Before version 6 nobody ate. `latch` was the last thing in a dodo, and only dodos have one.
     if v < 6 { whole = before_food(whole) }
     if v < 7 { whole = before_proofs(whole) }
-    whole = before_tweaks(before_clothes(before_chores(before_loan(before_jobs(before_cover(whole))))))
+    whole = before_look(before_tweaks(before_clothes(before_chores(before_loan(before_jobs(before_cover(whole)))))))
     let d = std.json.decode<SaveBody>(whole) catch { _ => fail BadSave { why: "The save could not be read." } }
     // New errands are added at the end, and open at once if the one they follow is finished.
     if v < SAVE_VERSION.to_u64() { d.pro.more_errands() }
@@ -140,7 +140,7 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
             for i in 0..s.caches.len() { s.let_out(s.caches[i].x, s.caches[i].z) }
             s.fill_vaults()
         }
-        if d.raid[0].rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam } else if v >= 3 {
+        if d.raid[0].rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam; s.snuffed = g.out() } else if v >= 3 {
             // The same goes for the strongroom, which came later. The other rooms have had their things put in, and stay as they are.
             for i in 0..s.world.doors.len() {
                 if s.world.doors[i].key != 0 { continue }
@@ -158,7 +158,7 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     }
 }
 
-priv fn good_bag(b: [Item]) -> bool {
+fn good_bag(b: [Item]) -> bool {
     for it in b { if it.id >= ITEM_COUNT || it.round >= ITEM_COUNT || !(it.cond >= 0.0 && it.cond <= 1.0) || (it.id != 0 && it.n == 0) || !good_fit(it) { return false } }
     true
 }
@@ -172,7 +172,7 @@ priv fn good_worn(b: [Item]) -> bool {
 /// Would these numbers crash or break the rules? Every index the game later trusts is checked here.
 /// Could this profile have come from the game? Friends' profiles are checked the same way.
 pub fn Profile.sound(p: Profile) -> bool {
-    if p.worn.len() != WORN || p.pack.len() < 8 || p.pack.len() > 64 || p.levels.len() != 4 || p.errands.len() != ERRANDS || p.gizzard.len() < 1 || p.gizzard.len() > 3 || p.level > 2 || !sound_tweaks(p.tweaks) || p.insured > COVERED || !sound_jobs(p.jobs) || !sound_chores(p.chores) || !sound_clothes(p.clothes) || !is_region(p.place) { return false }
+    if p.worn.len() != WORN || p.pack.len() < 8 || p.pack.len() > 64 || p.levels.len() != 4 || p.errands.len() != ERRANDS || p.gizzard.len() < 1 || p.gizzard.len() > 3 || p.level > 2 || !sound_tweaks(p.tweaks) || !sound_look(p.look) || p.insured > COVERED || !sound_jobs(p.jobs) || !sound_chores(p.chores) || !sound_clothes(p.clothes) || !is_region(p.place) { return false }
     if p.stash.len() < 30 || p.stash.len() > 60 { return false }
     for l in p.levels { if l > 2 { return false } }
     if !good_bag(p.stash) || !good_worn(p.worn) || !good_bag(p.pack) || !good_bag(p.gizzard) { return false }

@@ -6,7 +6,7 @@ namespace app
 
 /// Whose it is, where, and how long it has been there.
 @derive(Copy)
-pub struct Flag { pub who: u64, pub x: f32, pub z: f32, pub t: f32 }
+pub struct Flag { pub who: u64, pub what: u64, pub x: f32, pub z: f32, pub t: f32 }
 
 /// Pressing this near to a mark takes it away again.
 priv const UNMARK: f32 = 2.5
@@ -16,7 +16,7 @@ priv const FRESH: f32 = 4.0
 /// Put a mark there, or take it away if it is there already.
 pub fn App.mark_at(mut a: App, x: f32, z: f32) {
     if a.sim.phase != .Raid || a.watching() { return }
-    a.tell(sim.point_out(x, z))
+    a.tell(sim.point_out(x, z, 0))
     a.ui.clicks.push(1)
 }
 
@@ -26,11 +26,24 @@ pub fn App.marked(mut a: App, e: sim.Event) {
     let near = false
     for m in a.marks { if m.who == e.who && sim.dist(m.x, m.z, e.x, e.z) < UNMARK { near = true } }
     a.marks.retain({ m => m.who != e.who })
-    if near && was > 0 { return }
-    a.marks.push(Flag { who: e.who, x: e.x, z: e.z, t: 0.0 })
+    let what = e.a.to_u64()
+    // Pointing at a thing is news every time. Only a plain mark is taken away again.
+    if near && was > 0 && what == 0 { return }
+    if what > 0 && what < CALLOUTS.len() && a.together() { a.put_line(a.pointed(e.who, what), a.coat_of(e.who)) }
+    a.marks.push(Flag { who: e.who, what, x: e.x, z: e.z, t: 0.0 })
 }
 
-priv fn App.coat(a: App, who: u64) -> u32 { if a.together() && who < COATS.len() { COATS[who] } else { GOLD } }
+/// What somebody pointed out, in words.
+priv fn App.pointed(a: App, who: u64, what: u64) -> str {
+    let name = a.name_of(who)
+    if what == 1 { return "$name sees an enemy" }
+    if what == 2 { return "$name found something worth having" }
+    if what == 3 { return "$name needs help" }
+    let gun = if who == a.sim.at { a.sim.held().id } else { a.sim.seats[who].pro.worn[a.sim.seats[who].me.slot.to_u64()].id }
+    if sim.is_gun(gun) { "$name needs ${a.sim.defs[sim.plain_round(sim.gun_of(gun).cal).to_u64()].name}" } else { "$name needs ammunition" }
+}
+
+priv fn App.coat(a: App, who: u64) -> u32 { if a.together() && who < sim.CREW { a.coat_of(who) } else { GOLD } }
 
 /// How many metres a map shows from side to side: the whole place, turned to match the picture, and a little sea.
 pub const SHOWN: f32 = art.SHEET
@@ -95,7 +108,8 @@ pub fn App.compass(mut a: App) {
         if fresh > 0.0 { let beat = 0.5 + 0.5 * (q.t * 7.0).sin(); a.ui.arc(px, py, 18.0 + beat * 7.0, 2.5, 0.0, 1.0, hex, fresh * (1.0 - beat * 0.6)) }
         if d > 3.0 { a.ui.label(BODY, 13.0, px, py + 23.0, "${m} m", CREAM, 0.95, .Mid) }
     }
-    if a.set.compass == 0 { return }
+    // A game has shut the ways out, and a race marks its own.
+    if a.set.compass == 0 || a.sim.house.game.on() { return }
     let told = a.sim.pro.level == 0
     let near = a.near_exit()
     for i in 0..a.sim.world.exits.len() {

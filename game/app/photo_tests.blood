@@ -1,0 +1,72 @@
+/// Photo mode may move the picture and nothing else.
+namespace app
+
+/// One picture, with nobody touching anything.
+priv fn App.drawn(mut a: App) {
+    let f: Vec<f32> = [1280.0, 720.0]
+    while f.len() < 63 { f.push(0.0) }
+    let w: Vec<u32> = []
+    while w.len() < 12 { w.push(0) }
+    a.frame(1.0 / 60.0, f, w)
+}
+
+priv fn posing() -> App {
+    let a = App.new(5)
+    a.has_save = true
+    for i in 0..3 { a.drawn() }
+    a.open(.Pause)
+    for i in 0..3 { a.drawn() }
+    a
+}
+
+test "a picture leaves the world, the hour and the camera as they were" {
+    let a = posing()
+    let (x, z, wide, hour, t) = (a.scene.cx, a.scene.cz, a.scene.wide, a.sim.hour, a.sim.t)
+    a.open_photo()
+    assert a.screen == .Photo && a.paused()
+    a.photo.light = 3
+    a.photo.lit = 1
+    a.photo.x = 5.0
+    a.photo.goal = 25.0
+    a.scene.studio.look = 1
+    for i in 0..40 { a.drawn() }
+    assert a.sim.hour == hour && a.sim.t == t
+    assert (a.scene.cx - x).abs() > 1.0
+    a.close()
+    assert a.screen == .Pause && !a.scene.studio.on
+    assert a.scene.cx == x && a.scene.cz == z && a.scene.wide == wide
+}
+
+test "the camera stays near the dodo, off the ground, and inside a room" {
+    let a = posing()
+    a.open_photo()
+    a.photo.x = 400.0
+    a.photo.z = -300.0
+    a.photo.tilt = -2.0
+    a.photo.turn = 3.0
+    a.drawn()
+    let far = (a.photo.x * a.photo.x + a.photo.z * a.photo.z).sqrt()
+    assert far < 9.01 && a.photo.tilt >= art.lowest(a.photo.back)
+    // The Nest is indoors.
+    assert (a.photo.turn - art.TURN).abs() < 0.71
+}
+
+test "a picture is kept once, and only after the panel has gone" {
+    let a = posing()
+    a.open_photo()
+    a.drawn()
+    a.shoot_photo()
+    let kept: u32 = 0
+    for i in 0..12 {
+        a.drawn()
+        if a.asks & 131072 != 0 { kept += 1; assert a.photo.snap == 0 }
+    }
+    assert kept == 1 && a.photo.taken == 1
+}
+
+test "there is no holding still on a shared trip, or before there is a dodo" {
+    let a = App.new(5)
+    assert !a.may_pose()
+    a.has_save = true
+    assert a.may_pose()
+}

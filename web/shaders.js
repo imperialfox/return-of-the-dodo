@@ -15,6 +15,7 @@ layout(std140) uniform Frame {
   vec4 uMisc;     // how plainly sunbeams show, daylight indoors, shadow half width, lens
   vec4 uTurn; /* sin and cos of the camera's turn, how wide treetops part round a dodo indoors, width over height of the picture */ vec4 uTiltK; /* tilt 2, mist, map */ vec4 uGaps[3]; // the same as uHole for three animals in sight
   vec4 uRoom;     // the walls round the dodo: least x and z, greatest x and z
+  vec4 uEdge;     // the borders of the picture: how red they are for bleeding, and how far they have closed in while aiming; the rest is free
 };`;
 
 const LIGHT = `
@@ -61,7 +62,8 @@ float shadow(vec3 p, vec3 n) {
   }
   return s;
 }
-vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim) {
+// The glint is the colour and strength of the highlight, the edge how much light gathers along the outline: cloth has next to none, metal has it all.
+vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim, vec3 glint, float edge) {
   vec3 v = normalize(uEye.xyz - p);
   float nl = dot(n, uSunDir.xyz);
   // What faces away from the sun is dark whether or not something stands in between.
@@ -72,10 +74,10 @@ vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim
   vec3 h = normalize(v + uSunDir.xyz);
   float g = mix(120.0, 4.0, sqrt(rough));
   float spec = pow(max(dot(n, h), 0.0), g) * (g + 8.0) * 0.04 * (1.0 - rough) * step(0.0, nl) * sh;
-  float fr = pow(1.0 - min(abs(dot(n, v)), 1.0), 4.0) * (1.0 - leaf * 0.85);
+  float fr = pow(1.0 - min(abs(dot(n, v)), 1.0), 4.0) * (1.0 - leaf * 0.85) * edge;
   // Shade keeps the colour of the sky instead of going black.
   hemi += (1.0 - uCone.w) * uSky.rgb * vec3(0.60, 0.66, 0.92) * 0.36 * ao * (1.0 - sh * max(nl, 0.0));
-  vec3 c = base * (sun + hemi) + uSunCol.rgb * spec * 0.55 + uSky.rgb * fr * (0.10 + (1.0 - rough) * 0.5) * ao;
+  vec3 c = base * (sun + hemi) + uSunCol.rgb * glint * spec * 0.55 + uSky.rgb * fr * (0.10 + (1.0 - rough) * 0.5) * ao;
   c += base * uSunCol.rgb * leaf * sh * pow(max(dot(-v, uSunDir.xyz), 0.0), 3.0) * 0.5;
   c += rim * fr * uSunCol.rgb * 0.25;
   for (int i = 0; i < uLampCount; i++) {
@@ -92,6 +94,7 @@ vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim
   }
   return c;
 }
+vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim) { return lit(base, n, p, rough, ao, leaf, rim, vec3(1.0), 1.0); }
 vec3 fogged(vec3 c, vec3 p) {
   float d = length(uEye.xyz - p) - uFog.w;
   float f = 1.0 - exp(-max(d + 6.0, 0.0) * uHurt.w * 2.2);
@@ -181,7 +184,7 @@ void main() {
   vP = p; vN = n;
   // An enemy who has seen some wear says so with a blue below nothing: red is how much, green is its own number, and how far below, how wet. See game/art/wear.blood.
   bool worn = iTint.b < -0.5; float code = floor(max(-aNor.w, 0.0) * 127.0 + 0.5);
-  vMade = worn ? int(code) / 16 : 0; vLow = mod(code, 16.0) / 15.0; vWear = vec3(iTint.rg, worn ? min(-1.0 - iTint.b, 1.0) : -1.0); vQ = aPos; vO = aNor.xyz;
+  vMade = int(code) / 16; vLow = mod(code, 16.0) / 15.0; vWear = vec3(worn ? iTint.rg : vec2(0.0), worn ? min(-1.0 - iTint.b, 1.0) : -1.0); vQ = aPos; vO = aNor.xyz;
   vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), worn ? vec3(1.0) : iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
   vM = aMat; vF = iFx; vFlash = iTint.a;
   // What it is made of (Pen.stuff in game/art/mesh.blood): the numbers below sixteen. Those above are an enemy's clothes. Wood keeps its grain when the thing is turned.
@@ -197,6 +200,34 @@ out vec4 o; uniform float uHero;
 vec4 grime(vec3 q, float k) {
   vec3 w = abs(vO); w *= w; w *= w; w /= w.x + w.y + w.z;
   return texture(uNoise, q.zy * k) * w.x + texture(uNoise, q.xz * k + 0.3) * w.y + texture(uNoise, q.xy * k + 0.7) * w.z;
+}
+// What clothes are made of, by touch: cloth is woven and dull, leather has a grain and a soft sheen, metal shines in its own colour, fur and skin hardly shine.
+// Threads sit on the cloth however the body moves, and go before they are too fine to draw. Slubs, thicker than a thread, are what is left of them from the play camera.
+void woven(inout vec3 raw, inout float rough, out vec3 glint, out float edge) {
+  bool cloth = vMade == 1 || vMade == 6;
+  glint = vec3(1.0); edge = 1.0;
+#if PLAIN
+  // On Saver nothing is woven, but it is as dull or as bright as it should be.
+  if (cloth) { rough = 1.0; glint = vec3(0.0); edge = 0.12; }
+  else if (vMade == 2) { rough = 0.38; glint = vec3(1.5); edge = 0.50; }
+  else if (vMade != 3) edge = 0.35;
+#else
+  vec3 f = abs(vO); vec2 q = f.y > 0.65 ? vQ.xz : f.z > f.x ? vQ.xy : vQ.zy;
+  vec4 a = texture(uNoise, cloth ? q * vec2(3.1, 0.55) : q * 4.3), b = texture(uNoise, q.yx * vec2(3.1, 0.55) + 0.41);
+  vec2 h = q * 170.0; float fine = 1.0 - smoothstep(0.30, 0.75, max(fwidth(h.x), fwidth(h.y)));
+  if (cloth) {
+    // Wool is a twill, whose ribs run aslant; thinner stuff goes over one thread and under the next.
+    vec2 t = abs(fract(h) - 0.5) * 2.0; float over = mod(floor(h.x) + floor(h.y), 2.0);
+    float rib = abs(fract((h.x + h.y) * 0.5) - 0.5) * 2.0, plain_ = mix(t.x * t.x, t.y * t.y, over), wool = step(0.86, rough);
+    raw *= 1.0 + fine * (0.10 - 0.27 * mix(plain_, rib * rib * (0.75 + 0.25 * t.x), wool));
+    raw *= 0.80 + 0.22 * a.r + 0.18 * b.g;
+    rough = 1.0; glint = vec3(0.0); edge = 0.12;
+  } else if (vMade == 2) {
+    float grain = smoothstep(0.35, 0.62, a.g);
+    raw *= 0.80 + 0.28 * grain; rough = mix(0.46, 0.30, grain); glint = vec3(1.5); edge = 0.50;
+  } else if (vMade == 3) glint = mix(vec3(1.0), raw / max(max(raw.r, max(raw.g, raw.b)), 0.02), 0.7) * 1.5;
+  else edge = vMade == 4 ? 0.30 : 0.38;
+#endif
 }
 // Wear by rule: nothing here knows whose coat it is, only what it is made of (vMade) and how near the mud (vLow). True where the cloth is gone.
 bool aged(inout vec3 raw, inout float rough) {
@@ -241,7 +272,7 @@ void soak(inout vec3 raw, inout float rough, inout vec3 n) {
   if (s <= 0.0) return;
   // How much it drinks, and how smooth the water lies on it.
   float drinks = vMade == 1 || vMade == 6 ? 0.52 : vMade == 4 ? 0.46 : vMade == 2 ? 0.25 : vMade == 5 ? 0.14 : 0.10;
-  float lies = vMade == 1 || vMade == 6 ? 0.56 : vMade == 4 ? 0.34 : 0.13;
+  float lies = vMade == 1 || vMade == 6 ? 0.80 : vMade == 4 ? 0.34 : 0.13;
   // Wet things are darker, and their colour is deeper.
   float grey = dot(raw, vec3(0.30, 0.59, 0.11));
   raw = mix(raw, max(mix(vec3(grey), raw, 1.22), 0.0) * (1.0 - drinks), s);
@@ -278,6 +309,8 @@ void main() {
   float leaf = step(0.001, vM.z);
   if (!gl_FrontFacing && leaf < 0.5 && dot(n, uEye.xyz - vP) < 0.0) n = -n;
   vec3 raw = vC.rgb; float made = vM.x, sheen = 0.0;
+  vec3 glint = vec3(1.0); float edge = 1.0;
+  if (vMade > 0) woven(raw, made, glint, edge);
   if (vMade > 0 && aged(raw, made)) discard;
   if (vStuff > 0) {
     // Two looks at the noise serve every material: each says where to look (g) and how finely (ka, kb). A look inside each branch would cost all of them at once on some machines.
@@ -345,7 +378,7 @@ void main() {
   if (vWear.z > 0.0) soak(raw, made, n);
   float rough = mix(made, made * 0.55, wet * smoothstep(0.2, 0.9, n.y));
   vec3 base = raw * mix(1.0, 0.72, wet * (1.0 - leaf * 0.5));
-  vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0);
+  vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0, glint, edge);
   // Wet stone and tin show a little of the sky, in patches.
   c += uSky.rgb * sheen * wet * smoothstep(0.35, 0.95, n.y) * vC.a * 0.10;
   if (uHero > 0.5) {
@@ -358,7 +391,7 @@ void main() {
     c += hue * (uSunCol.rgb * 0.34 + uSky.rgb * 0.40) * e * away * 1.1 * (1.0 - smoothstep(0.25, 0.7, base.g));
   }
   c += vC.rgb * vM.y * 8.0 * vF.w;
-  c = mix(c, vec3(2.6, 2.3, 1.9), clamp(vFlash, 0.0, 1.0) * 0.75);
+  c = mix(c, vFlash < 0.0 ? vec3(2.4, 0.05, 0.03) : vec3(2.6, 2.3, 1.9), min(abs(vFlash), 1.0) * 0.75);
   o = vec4(fogged(c, vP), 1.0);
 }`,
 };
@@ -960,6 +993,10 @@ void main() {
     else if (r < q.z + 1.8) for (int i = -3; i <= 4; i++) open += smoothstep(1.8, 0.35, r - texelFetch(uRays, ivec2((int(j) + i) & 255, 0), 0).r) * (i == -3 ? 1.0 - x : i == 4 ? x : 1.0);
   }
   float seen = eyes * open / 7.0;
+  // The dodo's sight is lit like the beam of a torch: a hot middle, weaker light round it, and all of it fading with distance.
+  // Nothing in it goes darker than about half, so whoever stands at the side can still be made out. Close by it is even all round.
+  float side = off / uCone.x, away = 1.0 / (1.0 + r * r / 110.0), beam = 0.50 + away * (0.12 + 0.95 * exp(-side * side * 6.5));
+  c *= mix(1.0, mix(beam, 1.0, smoothstep(3.0, 0.4, r)), seen * min(uCone.z, 1.0));
   float dim = (1.0 - seen) * min(uCone.z, 1.0), deep = max(uCone.z - 1.0, 0.0);
   float l = dot(c, vec3(0.3, 0.55, 0.15));
   c = mix(c, (vec3(l) * vec3(0.62, 0.80, 1.05) * 0.16 + c * 0.20) * (1.0 - deep), dim * (0.86 + 0.14 * deep));
@@ -978,6 +1015,14 @@ void main() {
   c *= 1.0 - vig * 0.62;
   float beat = 0.6 + 0.4 * sin(uEye.w * 6.5);
   c = mix(c, vec3(0.50, 0.03, 0.02), smoothstep(0.16, 0.62, vig * 1.35) * clamp(uHurt.x * 0.9 + uHurt.y * 0.5 * beat, 0.0, 0.85));
+  // Aiming: the soft dark edges close in. They only ever take a share of the light, so whoever stands there still stands out as much.
+  float far = length(v * vec2(mix(uTurn.w, 1.0, 0.65), 1.0)) * 2.0, from = mix(1.25, 0.62, uEdge.y);
+  c *= 1.0 - smoothstep(from, from + 0.75, far) * uEdge.z;
+  // Bleeding: a little red at the very rim, an eighth of the picture's height wide. A boss's dark edges are drawn later, by the interface.
+  vec2 rim = (0.5 - abs(v)) * vec2(uTurn.w, 1.0);
+  float thin = 1.0 - min(smoothstep(0.0, 0.13, rim.x), smoothstep(0.0, 0.13, rim.y));
+  // Fainter where the picture is dark, as in the mill, or the same red would glow there.
+  c = mix(c, vec3(0.58, 0.05, 0.03), thin * thin * uEdge.x * mix(0.17, 0.42, smoothstep(0.04, 0.36, dot(c, vec3(0.3, 0.55, 0.15)))));
   // Brightness rides along for the edge pass.
   o = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
 }`,
@@ -1024,6 +1069,38 @@ void main() {
 };
 
 /**
+ * Motion blur, for what game/art/trail.blood lists and nothing else. Each part is drawn where it is and once more where it was when
+ * the picture opened, and every dot of both takes the average of the finished picture along the way between. So it costs by the size
+ * of what moves, and a picture in which nothing is fast costs nothing. The taps are written out: a loop is slow on Apple's chips.
+ */
+export const streak = {
+  vs: HEAD + FRAME + VERTEX_IN + `
+layout(location=9) in vec4 iU;     // what to add to where it is, to get where it was
+layout(location=10) in vec4 iV;
+layout(location=11) in vec4 iW;
+uniform float uThen; uniform vec2 uPixel; out vec3 vNow; out vec3 vWas;
+void main() {
+  vec3 n; vec3 p = place(n), at = aPos; n = aNor.xyz;
+  if (iFx.y < -0.5) spine(at, n);
+  vec4 q = vec4(at, 1.0), a = uView * vec4(p, 1.0), b = uView * vec4(p + vec3(dot(iU, q), dot(iV, q), dot(iW, q)), 1.0);
+  vNow = a.xyw; vWas = b.xyw;
+  // Two dots further on than it is, or the smoothed edge in front would stay behind as a sharp line.
+  vec2 d = (a.xy / a.w - b.xy / b.w) / uPixel; a.xy += d * uPixel * min(1.0, 4.0 / max(length(d), 1e-3)) * a.w;
+  gl_Position = uThen > 0.5 ? b : a;
+}`,
+  fs: HEAD + `
+in vec3 vNow; in vec3 vWas; out vec4 o; uniform sampler2D uTex; uniform vec2 uPixel;
+vec3 tap(vec2 t) { vec3 c = textureLod(uTex, t, 0.0).rgb; return c * c; }
+void main() {
+  // From where it was to where it is, as a part of the picture, and never further than a sixteenth of its height.
+  vec2 t = gl_FragCoord.xy * uPixel, way = (vNow.xy / vNow.z - vWas.xy / vWas.z) * 0.5, tall = way * vec2(uPixel.y / uPixel.x, 1.0);
+  way *= min(1.0, 0.0625 / max(length(tall), 1e-5));
+  vec3 c = tap(t) + tap(t + way * 0.2) + tap(t + way * 0.4) + tap(t + way * 0.6) + tap(t + way * 0.8) + tap(t + way);
+  o = vec4(sqrt(c / 6.0), 1.0);
+}`,
+};
+
+/**
  * Up to the size of the screen, with a little grain. A picture drawn with fewer dots than the screen has is sharpened on the way,
  * after the sharpening half (RCAS) of AMD FidelityFX Super Resolution 1.0, Copyright (c) 2021 Advanced Micro Devices, Inc., MIT licence.
  * Its other half, which enlarges along edges, was tried: on an M1 Pro it costs more than drawing enough dots to look as good.
@@ -1045,6 +1122,21 @@ void main() {
   c += (fract(sin(dot(gl_FragCoord.xy + uSeed * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018;
   o = vec4(c, 1.0);
 }`,
+};
+
+/** The same with the player's own colours on top: a cube that says what becomes of every colour, then the vignette and the grain. The sums are in game/art/tint.blood. */
+export const tinted = {
+  vs: FULL,
+  fs: show.fs.replace('uniform sampler2D uTex;', 'uniform sampler2D uTex, uFilm; uniform highp sampler3D uCube; uniform vec4 uEdge, uGrain, uJump;')
+    .replace('  c += (fract(', `  if (vT.x >= uEdge.w) {
+    c = textureLod(uCube, clamp(c, 0.0, 1.0) * (31.0 / 32.0) + 0.5 / 32.0, 0.0).rgb;
+    c *= 1.0 - uEdge.x * smoothstep(uEdge.y, uEdge.z, length((vT - 0.5) * vec2(1.15, 1.0)));
+    if (uGrain.x > 0.0) {
+      vec4 g = (textureLod(uFilm, gl_FragCoord.xy * uGrain.z / 512.0 + uJump.xy, 0.0) - 0.5) * 5.0; float l = clamp(dot(c, vec3(0.3, 0.59, 0.11)), 0.0, 1.0);
+      c += mix(vec3(g.a), g.rgb, uGrain.y) * uGrain.x * (0.18 + 2.4 * pow(l, 0.7) * (1.0 - l));   // most in the middle tones, as on film
+    }
+  }
+  c += (fract(`),
 };
 
 // Icons: one light, no shadows, straight alpha.
@@ -1112,7 +1204,8 @@ void main() {
       if (vF.z > 0.5) { float w = fract(c.b - atan(d.x, -d.y) / 6.2831853); t += vec3(0.20, 0.62, 0.56) * (pow(1.0 - w, 6.0) * 0.42 + smoothstep(0.004, 0.0, w) * 0.35) * smoothstep(0.0, 0.25, r); }
       t *= 0.95 + 0.05 * sin(vL.y * 2.1);
     }
-    c = vec4(t, c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y))); }
+    c = vec4(t, c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y)));
+  } else { vec4 t = texture(uFont, vT, -0.7); c = vec4(t.rgb / max(t.a, 0.001) * c.rgb, t.a * c.a); }   // a drawing with colours of its own, times the one asked for
   if (c.a < 0.003) discard;
   o = vec4(c.rgb * c.a, c.a);
 }`,

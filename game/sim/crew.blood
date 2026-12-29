@@ -96,7 +96,7 @@ pub fn Sim.live(s: Sim, i: u64) -> bool { s.phase_of(i) == .Raid }
 pub fn Sim.fallen(s: Sim, i: u64) -> bool { s.live(i) && (if i == s.at { s.down } else { s.seats[i].down }) > 0.0 }
 
 /// Is this dodo in the raid, on its feet, and is anybody there to move it?
-pub fn Sim.up(s: Sim, i: u64) -> bool { s.live(i) && !s.fallen(i) && !(i < s.away.len() && s.away[i]) }
+pub fn Sim.up(s: Sim, i: u64) -> bool { s.live(i) && !s.fallen(i) && !s.benched(i) && !(i < s.away.len() && s.away[i]) }
 
 /// Is anybody still in it?
 pub fn Sim.any_live(s: Sim) -> bool {
@@ -197,7 +197,7 @@ pub fn Sim.seen_by(s: Sim, by: u64, i: u64) -> Was {
 }
 
 @overflow(wrap)
-priv fn blend(seed: u64, tick: u64, seat: u64) -> u64 { ((seed ^ (tick * 0x9E3779B97F4A7C15)) + seat + 1) * 0xBF58476D1CE4E5B9 }
+fn blend(seed: u64, tick: u64, seat: u64) -> u64 { ((seed ^ (tick * 0x9E3779B97F4A7C15)) + seat + 1) * 0xBF58476D1CE4E5B9 }
 
 /// The luck of one shot. In company it hangs on the tick and the dodo alone: the shooter's own copy fires before it has
 /// all the news, and must still send every pellet where the others will.
@@ -213,6 +213,7 @@ pub fn Sim.harm_friend(mut s: Sim, i: u64, dmg: f32, cause: str, x: f32, z: f32,
     let by = s.at
     s.sit(i)
     let was = s.me.hp
+    if !s.spared() { s.blame(by) }
     s.harm(dmg, cause, dx, dz, false)
     let lost = was - s.me.hp
     s.sit(by)
@@ -272,6 +273,8 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64, pvp: b
     s.events.clear()
     s.focus_i = 0
     s.pvp = pvp
+    s.house = new_house()
+    s.cheat = FAIR_PLAY
     s.host_level = crew[0].level
     s.host_tweaks = crew[0].tweaks
     s.host_raids = crew[0].raids + 1
@@ -338,7 +341,9 @@ pub fn Sim.disband(mut s: Sim) {
     s.sit(s.home)
     s.past.clear()
     s.seen.clear()
+    if s.seats.len() > 0 { s.cheat = FAIR_PLAY }
     s.seats.clear()
+    s.house = new_house()
     s.after.clear()
     s.away.clear()
     s.at = 0

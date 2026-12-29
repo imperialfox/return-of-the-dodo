@@ -32,24 +32,37 @@ pub fn Pen.engine(mut p: Pen) {
     p.glow = 1.6
     for i in 0..3u32 { p.slab(-0.15, -0.12 + i.to_f32() * 0.1, 0.06, 0.15, -0.07 + i.to_f32() * 0.1, 0.085, 0.005) }
     p.glow = 0.0
-    // The bearing for the wheel, and the lever.
+    // The bearing for the wheel, and the foot of the lever.
     p.m = k
     p.paint(MILL_IRON, 0.5)
     p.slab(0.85, 0.3, -0.42, 1.25, 1.12, -0.18, 0.03)
     p.slab(0.7, 0.3, 0.42, 0.86, 0.8, 0.56, 0.02)
-    p.go(k, 0.78, 0.75, 0.5)
-    p.limb([(0.0, 0.0, 0.0, 0.03), (0.12, 0.42, 0.06, 0.025)], 8)
-    p.go(k, 0.9, 1.2, 0.56)
-    p.paint(0xc8452e, 0.4)
-    p.ball(0.08, 0.08, 0.08, 10, 0.0)
-    // A dial, optimistic.
-    p.go(k, -0.05, 1.42, 0.38)
-    p.paint(0xd8a53a, 0.3)
-    p.m = p.m.pitch(1.1)
-    p.tube(0.15, 0.15, 0.06, 16)
-    p.paint(0xf4efe0, 0.6)
-    p.m = p.m.go(0.0, 0.062, 0.0)
-    p.tube(0.12, 0.12, 0.008, 16)
+    p.m = k
+}
+
+/// Middle of each loose piece of the engine, and how much larger or smaller it lies about than it is fitted.
+pub const GEAR_MID: [(f32, f32, f32); 3] = [(0.84, 0.98, 0.53), (-0.05, 1.44, 0.41), (0.0, 0.0, 0.0)]
+priv const GEAR_SIZE: [f32; 3] = [1.6, 2.3, 0.62]
+
+/// Lever, dial.
+pub fn Pen.engine_gear(mut p: Pen, part: u32) {
+    let k = p.m
+    if part == 0 {
+        p.go(k, 0.78, 0.75, 0.5)
+        p.limb([(0.0, 0.0, 0.0, 0.03), (0.12, 0.42, 0.06, 0.025)], 8)
+        p.go(k, 0.9, 1.2, 0.56)
+        p.paint(0xc8452e, 0.4)
+        p.ball(0.08, 0.08, 0.08, 10, 0.0)
+    } else {
+        // A dial, optimistic.
+        p.go(k, -0.05, 1.42, 0.38)
+        p.paint(0xd8a53a, 0.3)
+        p.m = p.m.pitch(1.1)
+        p.tube(0.15, 0.15, 0.06, 16)
+        p.paint(0xf4efe0, 0.6)
+        p.m = p.m.go(0.0, 0.062, 0.0)
+        p.tube(0.12, 0.12, 0.008, 16)
+    }
     p.m = k
 }
 
@@ -89,6 +102,60 @@ pub fn Pen.urn(mut p: Pen) {
     p.go(k, 0.0, 0.7, 0.28)
     p.paint(0xf4efe0, 0.3)
     p.lathe([(0.0, 0.01), (0.1, 0.015), (0.11, 0.025), (0.04, 0.02), (0.045, 0.03), (0.075, 0.07), (0.08, 0.11), (0.08, 0.11), (0.07, 0.11), (0.06, 0.05), (0.0, 0.04)], 14)
+    p.m = k
+}
+
+/// The brick hearth of the syrup boiler, cold, with a hole in the top where the pan goes.
+pub fn Pen.hearth(mut p: Pen) {
+    let k = p.m
+    let r = sim.Rng.new(214)
+    for row in 0..5u32 {
+        let y = row.to_f32() * 0.14
+        for i in 0..4u32 {
+            let x = -0.46 + i.to_f32() * 0.23 + (if row % 2 == 1 { 0.05 } else { 0.0 })
+            // The fire mouth is left out of the front.
+            if row > 0 && row < 3 && (i == 1 || i == 2) { p.shade(0x8a4b38, r.range(0.8, 1.1), 0.9); p.slab(x, y, -0.36, x + 0.22, y + 0.13, -0.1, 0.012); continue }
+            p.shade(0x9a5540, r.range(0.8, 1.15), 0.9)
+            p.slab(x, y, -0.36, x + 0.22, y + 0.13, 0.36, 0.012)
+        }
+    }
+    // Wood laid ready.
+    p.paint(MILL_WOOD, 0.9)
+    for i in 0..3u32 { p.go(k, -0.2, 0.2 + (i % 2).to_f32() * 0.08, 0.0 + i.to_f32() * 0.1); p.limb([(0.0, 0.0, 0.0, 0.04), (0.4, 0.02, 0.03, 0.035)], 7) }
+    p.go(k, 0.0, 0.7, 0.0)
+    p.paint(MILL_IRON, 0.5)
+    p.lathe([(0.3, 0.0), (0.4, 0.0), (0.4, 0.0), (0.4, 0.03), (0.4, 0.03), (0.3, 0.03)], 20)
+    p.m = k
+}
+
+/// Middle of each part, so that it can lie about on its own.
+pub const PART_MID: [(f32, f32, f32); 3] = [(0.0, 0.88, 0.0), (0.0, 1.45, -0.2), (0.0, 0.86, 0.5)]
+
+/// Pan, pipe, tap.
+pub fn Pen.boiler_part(mut p: Pen, part: u32) {
+    let k = p.m
+    if part == 0 {
+        p.go(k, 0.0, 0.7, 0.0)
+        p.paint(COPPER, 0.28)
+        p.lathe([(0.0, 0.0), (0.26, 0.02), (0.38, 0.14), (0.41, 0.36), (0.45, 0.38), (0.45, 0.41), (0.4, 0.41), (0.36, 0.3), (0.0, 0.29)], 24)
+        // What is in it catches the light.
+        p.paint(0x9a4a12, 0.06)
+        p.lathe([(0.375, 0.32), (0.15, 0.335), (0.0, 0.34)], 20)
+        for q in [-1.0f32, 1.0] { p.go(k, q * 0.42, 0.98, 0.0); p.paint(0xc9a060, 0.3); p.limb([(0.0, 0.0, -0.1, 0.02), (q * 0.1, 0.04, -0.07, 0.022), (q * 0.1, 0.04, 0.07, 0.022), (0.0, 0.0, 0.1, 0.02)], 7) }
+    } else if part == 1 {
+        p.go(k, 0.0, 0.0, 0.0)
+        p.paint(0xb87848, 0.3)
+        p.limb([(0.24, 0.98, -0.24, 0.07), (0.24, 1.5, -0.26, 0.07), (0.16, 1.74, -0.26, 0.07), (-0.08, 1.8, -0.26, 0.07), (-0.24, 1.66, -0.26, 0.07), (-0.26, 1.3, -0.26, 0.07)], 12)
+        p.paint(0xd8a53a, 0.3)
+        for q in [(0.24f32, 1.02f32, -0.24f32), (0.24, 1.48, -0.26), (-0.26, 1.32, -0.26)] { p.go(k, q.0, q.1 - 0.03, q.2); p.tube(0.095, 0.095, 0.06, 12) }
+    } else {
+        p.go(k, 0.0, 0.86, 0.36)
+        p.paint(0xd8a53a, 0.25)
+        p.limb([(0.0, 0.0, 0.0, 0.055), (0.0, 0.0, 0.18, 0.05), (0.0, -0.04, 0.25, 0.045), (0.0, -0.13, 0.26, 0.04)], 10)
+        p.go(k, 0.0, 0.9, 0.5)
+        p.limb([(0.0, 0.0, 0.0, 0.028), (0.0, 0.1, 0.0, 0.028)], 8)
+        p.limb([(-0.11, 0.11, 0.0, 0.03), (0.11, 0.11, 0.0, 0.03)], 8)
+    }
     p.m = k
 }
 
@@ -190,7 +257,7 @@ pub fn Pen.goo(mut p: Pen) {
 }
 
 /// The colour of each tea, and of each egg.
-pub const TEA_INK: [u32; 4] = [0xc84a32, 0x5fa54a, 0x4a9ec8, 0xe0a83a]
+pub const TEA_INK: [u32; 4] = [0xc8702a, 0x5fa54a, 0x4a9ec8, 0xe0a83a]
 pub const EGG_INK: [u32; 3] = [0xff5a40, 0x58c8f0, 0xffc23a]
 
 /// Which way something against a wall faces: into the room.
@@ -206,11 +273,20 @@ pub fn Scene.works(mut c: Scene, s: sim.Sim) {
         // Stations are where the dodo stands; the thing itself is a step nearer the wall.
         let at = M.at(q.x, 0.0, q.z).yaw(face)
         if q.kind == sim.S_ENGINE {
-            c.turned = c.turned + (if s.lit() { c.pace } else { 0.0 })
+            c.turned = c.turned + (if s.lit() { c.pace } else if s.firing() { if s.drilling(sim.S_ENGINE) || s.steam_share() >= 1.0 { c.pace * (0.1 + 0.3 * s.steam_share()) } else { 0.0 } } else { 0.0 })
             let shake = if s.lit() { (t * 23.0).sin() * 0.006 } else { 0.0 }
             let e = at.go(0.0, shake, -1.5)
             c.draw(M_ENGINE, e, k, true)
-            c.draw(M_FLYWHEEL, e.go(1.05, 1.12, 0.0).roll(c.turned), k, true)
+            // Built up piece by piece, like the boiler.
+            for n in 0..2u32 { if s.has_gear(n) { c.draw(M_GEAR + n, e, k, true) } }
+            if s.has_gear(2) { c.draw(M_FLYWHEEL, e.go(1.05, 1.12, 0.0).roll(c.turned), k, true) }
+            if s.firing() && c.visible(q.x, q.z, 3.0) { c.steam(e.go(-1.3, 3.2, -0.25)) }
+        } else if q.kind == sim.S_TEA {
+            // Built up part by part as they are found, so it always shows what is missing.
+            let e = at.go(0.0, 0.0, -0.8)
+            c.draw(M_HEARTH, e, k, true)
+            if s.is_horde() { for n in 0..3u32 { if s.has_part(n) { c.draw(M_BOILER + n, e, k, true) } } }
+            if s.boils() && c.visible(q.x, q.z, 2.0) { c.steam(e.go(0.0, 1.15, 0.0)) }
         } else if q.kind < sim.S_RACK {
             let had = s.tea(q.kind - sim.S_TEA)
             k = tinted(k, TEA_INK[(q.kind - sim.S_TEA).to_u64()])
@@ -222,9 +298,22 @@ pub fn Scene.works(mut c: Scene, s: sim.Sim) {
             c.draw(gun_model(sim.gun_no(gun)), at.go(-0.45, 1.36, -0.72).yaw(sim.PI * 0.5).size(1.55), k, true)
         } else if q.kind == sim.S_DIP {
             c.draw(M_DIP, at.go(0.0, 0.0, -0.85), k, true)
-        }
+        } else if q.kind == sim.S_BENCH { c.at_bench(s) } else if q.kind == sim.S_STILL { c.at_still(s) }
     }
     if !s.is_horde() { return }
+    for n in 0..3u32 {
+        if s.has_part(n) { continue }
+        let q = s.part_at(n)
+        let mid = PART_MID[n.to_u64()]
+        c.draw(M_BOILER + n, M.at(q.x, 0.62 + (t * 2.2 + q.x).sin() * 0.07, q.z).yaw(t * 1.1).pitch(0.25).size([0.95f32, 0.85, 1.9][n.to_u64()]).go(0.0 - mid.0, 0.0 - mid.1, 0.0 - mid.2), PLAIN, true)
+    }
+    if s.lint_at() is .Some(q) { c.draw(M_GOODS + sim.M_BAND, M.at(q.x, 0.5 + (t * 2.2 + q.x).sin() * 0.07, q.z).yaw(t * 1.1).size(1.3), PLAIN, true) }
+    for n in 0..3u32 {
+        if s.has_gear(n) { continue }
+        let q = s.gear_at(n)
+        let mid = GEAR_MID[n.to_u64()]
+        c.draw(if n == 2 { M_FLYWHEEL } else { M_GEAR + n }, M.at(q.x, 0.66 + (t * 2.2 + q.x).sin() * 0.07, q.z).yaw(t * 1.1).pitch(0.25).size(GEAR_SIZE[n.to_u64()]).go(0.0 - mid.0, 0.0 - mid.1, 0.0 - mid.2), PLAIN, true)
+    }
     for e in s.horde[0].eggs {
         let ink = EGG_INK[e.kind.to_u64()]
         let k = tinted(PLAIN, ink)

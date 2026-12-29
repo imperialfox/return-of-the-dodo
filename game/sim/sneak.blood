@@ -1,0 +1,408 @@
+/// Not being seen, and making the staff look somewhere else: hiding places, lanterns that can be blown out, how dark and how
+/// loud a spot is, pebbles, and a coconut left where somebody hungry will find it.
+/// None of it works on a horde, so the mill has no hiding places and nothing to throw but what is carried.
+namespace sim
+
+// ── hiding places ───────────────────────────────────────────────────────────────────────────────
+
+/// Somewhere to get into. `kind`: 0 a barrel, 1 a stack of crates, 2 a nest, where a dodo sits still and is an ordinary bird.
+@derive(Copy)
+pub struct Hide { pub x: f32, pub z: f32, pub r: f32, pub kind: u32 }
+
+/// What a dodo that has got into one keeps in mind. `known` when somebody watched it get in, and `free` once it has stopped
+/// walking, because the step that brought it there must not take it out again.
+@derive(Copy, std.Json)
+pub struct Hid { pub spot: u32, pub known: bool, pub free: bool }
+
+pub const IN_BARREL: u32 = 0
+pub const IN_CRATES: u32 = 1
+pub const IN_NEST: u32 = 2
+
+/// How near somebody has to come to an ordinary bird before it stops being one.
+pub const NEST_NEAR: f32 = 2.4
+/// How near a search has to stop to look inside something.
+priv const PEER: f32 = 1.9
+
+/// Where whoever is sitting hides, if it does.
+pub fn Sim.hideout(s: Sim) -> Option<Hide> { s.world.hide_of(s.me) }
+
+pub fn World.hide_of(w: World, p: Player) -> Option<Hide> {
+    if p.hid is .Some(q) { if q.spot.to_u64() < w.hides.len() { return .Some(w.hides[q.spot.to_u64()]) } }
+    .None
+}
+
+/// Get in. Anybody who is looking will remember where.
+pub fn Sim.get_in(mut s: Sim, i: u64) {
+    if i >= s.world.hides.len() || s.phase != .Raid || s.me.dodge > 0.0 { return }
+    let known = false
+    for k in 0..s.mobs.len() { if s.mobs[k].mood != .Dead && s.mobs[k].sees && s.minds(k) { known = true } }
+    s.me.hid = .Some(Hid { spot: i.to_u32(), known, free: false })
+    s.me.vx = 0.0
+    s.me.vz = 0.0
+    s.me.sprint = false
+    s.me.reload = 0.0
+    s.me.burst = 0
+    s.toss = 0.0
+    s.emit(.Rustle, s.me.x, s.me.z, 1.0, 0.0)
+    s.noise(s.me.x, s.me.z, 2.0, true)
+    if known { s.say("Somebody saw you get in.") }
+}
+
+pub fn Sim.get_out(mut s: Sim) {
+    s.me.hid = .None
+    s.emit(.Rustle, s.me.x, s.me.z, 1.0, 0.0)
+}
+
+/// Is this animal after whoever is sitting?
+fn Sim.minds(s: Sim, k: u64) -> bool { s.seats.len() == 0 || k < s.after.len() && s.after[k].to_u64() == s.at }
+
+/// What a hidden dodo's hands may still do. Anything sudden brings it out, and so does walking off.
+pub fn Sim.sit_tight(mut s: Sim, want: Intent) -> Intent {
+    let .Some(q) = s.me.hid else { return want }
+    let far = (want.mx * want.mx + want.mz * want.mz).sqrt()
+    if far < 0.2 && !q.free { q.free = true; s.me.hid = .Some(q) }
+    if want.dodge || want.peck || want.fire || want.toss && !s.toss_was || far > 0.5 && q.free { s.get_out(); return want }
+    let w = want
+    w.mx = 0.0
+    w.mz = 0.0
+    w.sprint = false
+    w.sneak = false
+    w.aim = false
+    w
+}
+
+/// Those who know a dodo when they see one.
+fn keen(kind: u32) -> bool { kind == AUDITOR || kind == TRACKER || is_boss(kind) }
+
+/// Does its hiding place keep the dodo from this one's eyes?
+pub fn Sim.tucked(s: Sim, i: u64, d: f32) -> bool {
+    let .Some(q) = s.me.hid else { return false }
+    let .Some(h) = s.hideout() else { return false }
+    if q.known { return false }
+    let kind = s.mobs[i].kind
+    if h.kind == IN_NEST { return !keen(kind) && d > NEST_NEAR }
+    kind != TRACKER || d > 2.0
+}
+
+/// A search has stopped here for a look. Answers true if there was a dodo in the barrel.
+pub fn Sim.peers_in(mut s: Sim, i: u64) -> bool {
+    let .Some(q) = s.me.hid else { return false }
+    let .Some(h) = s.hideout() else { return false }
+    if q.known || dist(s.mobs[i].x, s.mobs[i].z, h.x, h.z) > h.r + PEER { return false }
+    if !s.world.touches(s.mobs[i].x, s.mobs[i].z, h.x, h.z) { return false }
+    q.known = true
+    s.me.hid = .Some(q)
+    s.mobs[i].lx = s.me.x
+    s.mobs[i].lz = s.me.z
+    s.mobs[i].sees = true
+    s.say(if h.kind == IN_NEST { "It has met ordinary birds. You are not one." } else { "It looked inside." })
+    s.alarm(i)
+    true
+}
+
+/// Where to stand to look into one, coming from this side. Nothing if there is no room.
+pub fn World.beside(w: World, h: Hide, x: f32, z: f32) -> Option<P2> {
+    let a = yaw_of(x - h.x, z - h.z)
+    for k in [0.0f32, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.1] {
+        let q = p2(h.x + (a + k).sin() * (h.r + 0.6), h.z + (a + k).cos() * (h.r + 0.6))
+        if w.walkable(q.x, q.z) && !w.blocked(q.x, q.z, 0.36) { return .Some(q) }
+    }
+    .None
+}
+
+/// A hiding place or a lantern in reach, once nothing better is.
+pub fn Sim.find_nook(mut s: Sim) {
+    if s.phase != .Raid || s.horde.len() > 0 { return }
+    if s.me.hid is .Some(q) { s.focus = .Hide; s.focus_i = q.spot.to_u64(); return }
+    if s.focus != .None || s.exit >= 0 { return }
+    let best: f32 = 1.15
+    for i in 0..s.world.hides.len() {
+        let h = s.world.hides[i]
+        let d = dist(s.me.x, s.me.z, h.x, h.z) - h.r
+        if d < best && s.world.reaches(s.me.x, s.me.z, h.x, h.z) { best = d; s.focus = .Hide; s.focus_i = i }
+    }
+    for i in 0..s.world.lamps.len() {
+        let q = s.world.lamps[i]
+        let d = dist(s.me.x, s.me.z, q.x, q.z)
+        if d < best && !s.lamp_out(i) { best = d; s.focus = .Lantern; s.focus_i = i }
+    }
+}
+
+// ── somebody else's coat ────────────────────────────────────────────────────────────────────────
+
+/// The coat of a Company clerk, on a dodo. `hot` counts down after doing something no clerk would.
+@derive(Copy, std.Json)
+pub struct Guise { pub hot: f32 }
+
+/// Near enough to notice the beak.
+pub const BEAK: f32 = 2.5
+/// How long a shot or a peck is remembered against the coat.
+const SCANDAL: f32 = 4.0
+
+/// The body whose pockets are open, if it still has a coat that would do.
+pub fn Sim.coat_here(s: Sim) -> Option<u64> {
+    if s.open < 0 || s.phase != .Raid || s.horde.len() > 0 || s.me.guise is .Some(_) { return .None }
+    let c = s.open.to_u64()
+    if c >= s.caches.len() || s.caches[c].kind != 5 { return .None }
+    let i = s.caches[c].breed.to_u64()
+    if i >= s.mobs.len() || s.mobs[i].kind != CLERK && s.mobs[i].kind != AUDITOR || s.mobs[i].coatless is .Some(_) { return .None }
+    .Some(i)
+}
+
+/// Put it on, if nobody is looking.
+pub fn Sim.borrow_coat(mut s: Sim) -> bool {
+    let .Some(i) = s.coat_here() else { return false }
+    for k in 0..s.mobs.len() {
+        if s.mobs[k].mood != .Dead && s.mobs[k].sees && s.minds(k) { s.say("Not while somebody is watching."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    }
+    s.mobs[i].coatless = .Some(true)
+    s.me.guise = .Some(Guise { hot: 0.0 })
+    s.open = -1
+    s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
+    s.say("You are now a clerk. Walk like one.")
+    true
+}
+
+fn Sim.guise_tick(mut s: Sim, want: Intent, dt: f32) {
+    let .Some(g) = s.me.guise else { return }
+    g.hot = if want.fire || want.peck || s.toss > 0.0 && is_pot(s.ready_throw()) { SCANDAL } else { maxf(g.hot - dt, 0.0) }
+    s.me.guise = .Some(g)
+}
+
+/// Does this one take the dodo for a colleague?
+pub fn Sim.fooled(s: Sim, i: u64, d: f32) -> bool {
+    let .Some(g) = s.me.guise else { return false }
+    if g.hot > 0.0 || s.me.sprint || d < BEAK || keen(s.mobs[i].kind) { return false }
+    s.mobs[i].mood != .Combat && s.mobs[i].mood != .Windup
+}
+
+/// How fast it makes up its mind about a dodo in a coat that is behaving itself, or was until now.
+fn Sim.doubt(s: Sim, i: u64) -> f32 {
+    let .Some(g) = s.me.guise else { return 1.0 }
+    if g.hot > 0.0 || keen(s.mobs[i].kind) { 1.0 } else { 0.25 }
+}
+
+/// This one has seen the dodo for what it is, and says so.
+fn Sim.see_through(mut s: Sim, i: u64) {
+    if s.me.guise is .None || !s.mobs[i].sees || !s.minds(i) { return }
+    s.me.guise = .None
+    s.say("They have seen through the coat.")
+    s.emit(.Rustle, s.me.x, s.me.z, 1.0, 0.0)
+}
+
+// ── light ───────────────────────────────────────────────────────────────────────────────────────
+
+/// How far a lantern spoils the dark round it.
+pub const GLOW: f32 = 7.0
+/// How much harder a dodo is to make out in full darkness.
+pub const DARK_HIDES: f32 = 0.45
+
+pub fn Sim.lamp_out(s: Sim, i: u64) -> bool { (s.snuffed >> i.to_u32()) & 1 == 1 }
+
+/// 0 in plain light to 1 in the dark. Dusk is dark except near a lantern, and a room is dim at any hour.
+pub fn Sim.dark(s: Sim, x: f32, z: f32) -> f32 {
+    if !s.world.outdoors() && s.world.map != LAB { return 0.0 }
+    let k: f32 = if s.hour == 2 { 1.0 } else if s.world.inside(x, z) >= 0 { 0.5 } else if s.world.lush_at(x, z) == LEAVES { 0.4 } else { 0.0 }
+    if k <= 0.0 { return 0.0 }
+    for i in 0..s.world.lamps.len() {
+        if s.lamp_out(i) { continue }
+        k *= smooth(GLOW * 0.35, GLOW, dist(x, z, s.world.lamps[i].x, s.world.lamps[i].z))
+    }
+    k
+}
+
+/// Somewhere only the Company has any business.
+pub fn World.private(w: World, x: f32, z: f32) -> bool {
+    let i = w.inside(x, z)
+    if i < 0 || !w.outdoors() { return false }
+    let style = w.buildings[i.to_u64()].style
+    style == 1 || style == 2
+}
+
+/// Put a lantern out. Whoever sees it go comes to see why.
+pub fn Sim.snuff(mut s: Sim, i: u64, by_hand: bool) {
+    if i >= s.world.lamps.len() || s.lamp_out(i) { return }
+    s.snuffed |= 1u32 << i.to_u32()
+    let q = s.world.lamps[i]
+    s.emit(.Puff, q.x, q.z, 0.0, 0.0)
+    if by_hand { s.noise(q.x, q.z, 1.5, true) }
+    for k in 0..s.mobs.len() {
+        let d = dist(q.x, q.z, s.mobs[k].x, s.mobs[k].z)
+        if s.mobs[k].mood != .Idle || !tidy(s.mobs[k].kind) || s.mobs[k].whose() != COMPANY || d > 15.0 || !s.world.touches(s.mobs[k].x, s.mobs[k].z, q.x, q.z) { continue }
+        s.mobs[k].lx = q.x
+        s.mobs[k].lz = q.z
+        s.mobs[k].notice = maxf(s.mobs[k].notice, 0.45)
+        s.turn_mood(k, .Wary)
+        s.emit(.Notice, s.mobs[k].x, s.mobs[k].z, s.mobs[k].kind.to_f32(), 0.0)
+    }
+}
+
+/// Those who carry matches.
+fn tidy(kind: u32) -> bool { kind == CLERK || kind == AUDITOR || kind == FACTOR || kind == CARTOGRAPHER }
+
+/// Somebody who has come to look at a dark lantern lights it again. Answers whether it did.
+pub fn Sim.relight(mut s: Sim, i: u64) -> bool {
+    if s.snuffed == 0 || !tidy(s.mobs[i].kind) { return false }
+    for k in 0..s.world.lamps.len() {
+        let q = s.world.lamps[k]
+        if !s.lamp_out(k) || dist(q.x, q.z, s.mobs[i].x, s.mobs[i].z) > 1.8 { continue }
+        s.snuffed ^= 1u32 << k.to_u32()
+        s.emit(.Puff, q.x, q.z, 1.0, 0.0)
+        return true
+    }
+    false
+}
+
+// ── underfoot ───────────────────────────────────────────────────────────────────────────────────
+
+/// What lies on open ground, by the square metre: nothing, dry leaves under a tree, or moss.
+pub const LEAVES: u8 = 1
+pub const MOSS: u8 = 2
+
+pub fn World.lush_at(w: World, x: f32, z: f32) -> u8 {
+    if w.lush.len() == 0 || !(x.abs() < HALF) || !(z.abs() < HALF) { return 0 }
+    w.lush[(z + HALF).to_u64() * 128 + (x + HALF).to_u64()]
+}
+
+/// Trees drop their leaves, and where no tree does there is moss in the damp hollows.
+pub fn World.strew(mut w: World) {
+    w.lush = Vec.filled<u8>(128 * 128, 0)
+    if !w.outdoors() { return }
+    for gz in 0..128u64 {
+        for gx in 0..128u64 {
+            let (x, z) = (gx.to_f32() - HALF + 0.5, gz.to_f32() - HALF + 0.5)
+            if fbm(x * 0.13, z * 0.13, 91) > 0.64 && w.surface(x, z) == 0 { w.lush[gz * 128 + gx] = MOSS }
+        }
+    }
+    for q in w.props {
+        if q.kind != .Tree && q.kind != .Ebony && q.kind != .Filao && q.kind != .Traveller { continue }
+        for dz in 0..5u32 {
+            for dx in 0..5u32 {
+                let (x, z) = ((q.x + dx.to_f32() - 2.0).floor() + 0.5, (q.z + dz.to_f32() - 2.0).floor() + 0.5)
+                if x.abs() < HALF && z.abs() < HALF && dist(x, z, q.x, q.z) < 2.1 { w.lush[(z + HALF).to_u64() * 128 + (x + HALF).to_u64()] = LEAVES }
+            }
+        }
+    }
+}
+
+/// How far a step carries on each sort of ground, by the number `World.surface` gives it.
+pub const TREAD: [f32; 9] = [1.0, 1.0, 0.75, 1.0, 1.3, 1.2, 1.35, 1.45, 0.5]
+
+// ── things to throw that break nothing ──────────────────────────────────────────────────────────
+
+/// Beside the pots and the powder barrel, as `Pot.what`.
+pub const PEBBLE: u32 = 4
+pub const BAIT: u32 = 5
+/// What stands for a pebble where an item's number is wanted. The island is made of them, so none is ever carried.
+pub const STONE: u32 = 120
+/// How far off a pebble is heard, and how near a lantern it has to come down to put it out.
+pub const CLATTER: f32 = 9.0
+priv const SMACK: f32 = 1.0
+/// How far off fruit is noticed, how long it lies, and how long it takes to eat.
+pub const SMELL: f32 = 13.0
+pub const RIPE: f32 = 45.0
+const MUNCH: f32 = 7.0
+
+/// The number a throw has as a pot.
+pub fn thrown_as(id: u32) -> u32 { if id == STONE { PEBBLE } else if id == F_COCO { BAIT } else { id - B_POWDER } }
+
+/// And the other way about, for whoever draws it.
+pub fn pot_item(what: u32) -> u32 { if what == PEBBLE { STONE } else if what == BAIT { F_COCO } else { B_POWDER + what } }
+
+/// What the next throw will be: what was chosen, or a pot if there is one, or a pebble. 0 is nothing, and only in the mill.
+pub fn Sim.ready_throw(s: Sim) -> u32 {
+    if s.horde.len() > 0 { return s.ready_pot() }
+    if s.pot == STONE || s.pot == F_COCO && bag_count(s.pro.pack, F_COCO) > 0 { return s.pot }
+    let id = s.ready_pot()
+    if id != 0 { id } else { STONE }
+}
+
+/// Everything there is to throw now, in the order the button goes through it.
+pub fn Sim.throws(s: Sim) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for k in 0..POT_KINDS { if bag_count(s.pro.pack, B_POWDER + k) > 0 { out.push(B_POWDER + k) } }
+    if s.horde.len() > 0 { return move out }
+    out.push(STONE)
+    if bag_count(s.pro.pack, F_COCO) > 0 { out.push(F_COCO) }
+    move out
+}
+
+/// May this be chosen to throw?
+pub fn Sim.throwable(s: Sim, id: u32) -> bool { s.throws().contains(id) }
+
+pub fn Sim.throw_name(s: Sim, id: u32) -> str { if id == STONE { "Pebble".clone() } else { s.defs[id.to_u64()].name.clone() } }
+
+/// A pebble or a coconut has come down.
+pub fn Sim.touch_down(mut s: Sim, p: Pot) {
+    s.emit(.Impact, p.x, p.z, 0.0, 0.0)
+    if p.what == PEBBLE {
+        s.noise(p.x, p.z, CLATTER, false)
+        for i in 0..s.world.lamps.len() { if dist(p.x, p.z, s.world.lamps[i].x, s.world.lamps[i].z) < SMACK { s.snuff(i, false) } }
+        return
+    }
+    s.noise(p.x, p.z, 5.0, false)
+    s.patches.push(Patch { what: BAIT, x: p.x, z: p.z, r: 0.3, left: RIPE, age: 0.0, beat: 0.0, owner: p.owner })
+}
+
+/// Who cannot leave a coconut alone. An auditor would want a receipt.
+fn peckish_kind(kind: u32) -> bool { kind == MACAQUE || kind == BOAR || kind == CLERK }
+
+/// The fruit this one is after, or -1. One each: whoever is nearest gets it.
+priv fn Sim.fruit_for(s: Sim, i: u64) -> i64 {
+    let best = SMELL
+    let which: i64 = -1
+    for k in 0..s.patches.len() {
+        let q = s.patches[k]
+        if q.what != BAIT { continue }
+        let d = dist(q.x, q.z, s.mobs[i].x, s.mobs[i].z)
+        if d >= best { continue }
+        let first = true
+        for j in 0..s.mobs.len() {
+            if j != i && s.mobs[j].mood == .Idle && peckish_kind(s.mobs[j].kind) && dist(q.x, q.z, s.mobs[j].x, s.mobs[j].z) < d { first = false }
+        }
+        if first { best = d; which = k.to_i64() }
+    }
+    which
+}
+
+/// Busy with its lunch, and with eyes for little else.
+pub fn Sim.eating(s: Sim, i: u64) -> bool {
+    if s.patches.len() == 0 || s.mobs[i].mood != .Idle || s.mobs[i].going || !peckish_kind(s.mobs[i].kind) { return false }
+    for q in s.patches { if q.what == BAIT && dist(q.x, q.z, s.mobs[i].x, s.mobs[i].z) < 1.0 { return true } }
+    false
+}
+
+/// With nothing on its mind: is there fruit about? Goes to it and eats it. Answers whether that is what it is doing.
+pub fn Sim.tempted(mut s: Sim, i: u64, dt: f32) -> bool {
+    if s.patches.len() == 0 || !peckish_kind(s.mobs[i].kind) { return false }
+    let k = s.fruit_for(i)
+    if k < 0 { return false }
+    let q = s.patches[k.to_u64()]
+    if dist(q.x, q.z, s.mobs[i].x, s.mobs[i].z) > 0.95 {
+        if !s.mobs[i].going || dist(s.mobs[i].gx, s.mobs[i].gz, q.x, q.z) > 0.1 { s.head_for(i, q.x, q.z) }
+        // No way there, or none it can find: forget it.
+        if s.travel(i, breed(s.mobs[i].kind).walk * 1.5, dt) { s.mobs[i].going = false; s.mobs[i].t = 0.0; if dist(q.x, q.z, s.mobs[i].x, s.mobs[i].z) > 0.95 { s.patches[k.to_u64()].left = 0.0 } }
+        return true
+    }
+    s.mobs[i].going = false
+    s.mobs[i].t = 0.0
+    s.halt(i, dt)
+    s.face(i, q.x, q.z, 5.0, dt)
+    let was = q.left
+    s.patches[k.to_u64()].left = q.left - dt * RIPE / MUNCH
+    if (was / 5.0).floor() != ((was - dt * RIPE / MUNCH) / 5.0).floor() { s.emit(.Rustle, q.x, q.z, 0.8, 0.0) }
+    true
+}
+
+// ── what the dodo is told ───────────────────────────────────────────────────────────────────────
+
+/// How sure the surest of those with eyes on the dodo is, 0 to 1. It says that somebody is watching and not who.
+pub fn Sim.spied(s: Sim) -> f32 {
+    let most: f32 = 0.0
+    for i in 0..s.mobs.len() {
+        let mood = s.mobs[i].mood
+        if mood == .Dead || !s.mobs[i].sees || !s.minds(i) || s.mobs[i].whose() != COMPANY { continue }
+        most = maxf(most, s.mobs[i].notice)
+    }
+    most
+}

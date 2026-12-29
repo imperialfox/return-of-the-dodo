@@ -122,6 +122,29 @@ test "reloading takes time and draws from the pack" {
     assert s.pro.worn[0].load == 9 && bag_count(s.pro.pack, A_LIGHT) == 29
 }
 
+test "reloading slows the dodo a little, walking or running" {
+    for running in [false, true] {
+        let far: [f32; 2] = [0.0, 0.0]
+        for k in 0..2 {
+            let s = quiet(0.0, 20.0)
+            s.pro.worn[0].load = 2
+            let w = idle_intent()
+            w.mz = 1.0
+            w.sprint = running
+            w.reload = k == 1
+            s.tick(w)
+            w.reload = false
+            run(mut s, w, 20)
+            let z = s.me.z
+            run(mut s, w, 30)
+            assert (s.me.reload > 0.0) == (k == 1)
+            far[k] = (s.me.z - z).abs()
+        }
+        let left = far[1] / far[0]
+        assert far[0] > 1.0 && left > 0.88 && left < 0.92
+    }
+}
+
 test "armour soaks, hard rounds beat it, nothing is immune" {
     assert soak(0, 1) == 1.0
     assert soak(3, 1) < soak(2, 1) && soak(3, 3) > soak(3, 1) && soak(9, 0) >= 0.27
@@ -485,4 +508,51 @@ test "a recording taken while stunned carries on stunned" {
     let s = quiet(-10.0, 33.0)
     s.stun = STUN_REST + 0.3
     if from_still(s.still_text()) is .Some(q) { assert q.stunned() } else { assert false }
+}
+
+/// How many times a perfect dodge is reported when a clerk's round, `far` seconds away, meets a roll to the side begun now.
+priv fn slips(wait: u32, off: f32, roll: bool) -> (u32, f32) {
+    let s = quiet(-10.0, 33.0)
+    s.add_mob(CLERK, -10.0, 43.0, -10.0, 43.0, 0.0, 0)
+    s.mobs[0].post = ASLEEP
+    s.shots.push(Shot { x: -10.0 + off, z: 39.0, dx: 0.0, dz: -1.0, speed: 30.0, left: 20.0, dmg: 10.0, pen: 0, range: 30.0, gone: 0.0, over: false, owner: 0, steady: false, through: 0, met: 0, lot: .None })
+    let n: u32 = 0
+    for i in 0..40u32 {
+        let w = idle_intent()
+        if roll && i == wait { w.dodge = true; w.mx = 1.0 }
+        s.tick(w)
+        for e in s.events { if e.kind == .Slip { n += 1 } }
+        s.events.clear()
+    }
+    // Whatever is felt and heard as one also counts as one in the list of proofs.
+    assert s.pro.proven(P_ROLL) == (n > 0)
+    (n, s.me.hp)
+}
+
+test "only a roll at the last moment is a perfect one" {
+    // It is 6 metres off and does 30 a second: it arrives on the twelfth tick.
+    let (none, hurt) = slips(0, 0.0, false)
+    assert none == 0 && hurt < 100.0
+    let (early, whole) = slips(0, 0.0, true)
+    assert early == 0 && whole == 100.0
+    for at in 6..11u32 { let (n, hp) = slips(at, 0.0, true); assert n > 0 && hp == 100.0 }
+    // Too late is too late, and a round that was going to miss is nothing to be proud of.
+    let (late, hit) = slips(14, 0.0, true)
+    assert late == 0 && hit < 100.0
+    let (wide, _hp) = slips(8, -0.8, true)
+    assert wide == 0
+}
+
+test "a temp's blow can be slipped at the last moment too" {
+    for (ago, want) in [(0.05f32, 1u32), (0.2, 0)] {
+        let s = quiet(-10.0, 33.0)
+        s.add_mob(TEMP, -10.0, 34.2, -10.0, 34.2, 0.0, 0)
+        s.me.dodge = DODGE - ago
+        s.me.vz = -9.0
+        s.me.z -= 9.0 * ago
+        s.clout(0)
+        let n: u32 = 0
+        for e in s.events { if e.kind == .Slip { n += 1 } }
+        assert (if n > 0 { 1u32 } else { 0 }) == want && s.me.hp == 100.0
+    }
 }

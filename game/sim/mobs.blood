@@ -52,7 +52,9 @@ pub fn Sim.exposure(s: Sim, d: f32) -> f32 {
         let still = s.me.vx * s.me.vx + s.me.vz * s.me.vz < 0.3
         k *= if still { 0.12 } else { 0.4 }
     }
-    if s.hour == 2 { k *= 0.75 }
+    // Dark helps, and being where only the Company belongs does not.
+    k *= 1.0 - DARK_HIDES * s.dark(s.me.x, s.me.z)
+    if s.world.private(s.me.x, s.me.z) { k *= 1.35 }
     k * (1.0 - 0.45 * s.rain())
 }
 
@@ -60,9 +62,9 @@ pub fn Sim.exposure(s: Sim, d: f32) -> f32 {
 pub fn Sim.outlook(s: Sim, i: u64) -> (f32, f32) {
     let b = breed(s.mobs[i].kind)
     let fighting = s.mobs[i].mood == .Combat || s.mobs[i].mood == .Windup
-    let reach = b.sight * (if fighting { 1.35 } else { 1.0 }) * (1.0 - 0.4 * s.mist())
+    let reach = b.sight * (if fighting { 1.35 } else { 1.0 }) * (1.0 - 0.4 * s.mist()) * (if s.eating(i) { 0.45 } else { 1.0 })
     // Never from further off than the dodo could see them back: in mist an auditor would be shooting from nowhere.
-    (minf(reach * minf(s.exposure(dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)) + 0.25, 1.1), s.view_far()), if fighting { 2.2 } else { b.cone })
+    (minf(reach * minf(s.exposure(dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)) * s.showing(s.mobs[i].x, s.mobs[i].z) + 0.25, 1.1), s.view_far()), if fighting { 2.2 } else { b.cone })
 }
 
 pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
@@ -76,10 +78,10 @@ pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
         s.mobs[i].think = 0.1
         let (reach, cone) = s.outlook(i)
         let facing = wrap_pi(yaw_of(dx, dz) - s.mobs[i].yaw).abs() < cone || d < 1.6
-        s.mobs[i].sees = (s.foil >= 0 || !s.bent(C_HIDDEN) && !s.disguised()) && d < reach && facing && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+        s.mobs[i].sees = (s.foil >= 0 || !s.bent(C_HIDDEN) && !s.disguised() && !s.tucked(i, d) && !s.fooled(i, d)) && d < reach && facing && s.spots(s.mobs[i].x, s.mobs[i].z, fighting) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
     }
     if s.mobs[i].sees {
-        let ex = s.exposure(d)
+        let ex = s.exposure(d) * s.doubt(i) * s.showing(s.mobs[i].x, s.mobs[i].z)
         let keen = if s.level() == 0 { 0.7 } else if s.level() == 1 { 1.0 } else { 1.35 }
         let rate = (0.35 + 2.4 * (1.0 - d / b.sight)) * ex * keen * s.tweak(TW_EYES)
         s.mobs[i].notice = minf(s.mobs[i].notice + maxf(rate, 0.12) * dt, 1.0)
@@ -94,6 +96,7 @@ pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
 /// Join the fight and tell the others.
 pub fn Sim.alarm(mut s: Sim, i: u64) {
     s.mobs[i].notice = 1.0
+    s.see_through(i)
     s.turn_mood(i, .Combat)
     s.mobs[i].cool = maxf(s.mobs[i].cool, 0.35)
     s.emit(.Alert, s.mobs[i].x, s.mobs[i].z, s.mobs[i].kind.to_f32(), 0.0)
@@ -136,11 +139,14 @@ pub fn Sim.mobs_tick(mut s: Sim, dt: f32) {
             s.mobs[i].reload -= dt
             if s.mobs[i].reload <= 0.0 { s.mobs[i].load = gun_of(s.mobs[i].arms()).mag }
         }
+        if s.mobs[i].burn is .Some(_) { s.smoulder(i, dt); if s.mobs[i].mood == .Dead { continue } }
         if s.spellbound(i, dt) { continue }
         if split && s.takes_sides(i, dt) { continue }
         s.mind(i, dt)
         s.perceive(i, dt)
         if s.horde.len() > 0 {
+            if s.is_down(i) { s.crawl(i, dt); if !s.any_live() { return }; continue }
+            if s.reel(i, dt) { continue }
             if s.lurk(i, dt) { continue }
             s.goad(i)
         }
@@ -188,6 +194,7 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
                 s.emit(.Notice, s.mobs[i].x, s.mobs[i].z, s.mobs[i].kind.to_f32(), 0.0)
                 return
             }
+            if s.tempted(i, dt) { return }
             if s.mobs[i].going {
                 if s.travel(i, b.walk, dt) { s.mobs[i].going = false; s.mobs[i].t = 0.0 }
             } else {
@@ -223,6 +230,7 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
             } else {
                 s.halt(i, dt)
                 if s.mobs[i].t < 0.5 { s.face(i, s.mobs[i].lx, s.mobs[i].lz, 6.0, dt) } else { s.mobs[i].yaw = wrap_pi(s.mobs[i].yaw + (s.mobs[i].t * 1.7).sin() * dt * 2.2) }
+                if s.mobs[i].t > 1.6 && (s.mobs[i].t - dt) <= 1.6 { let _ = s.relight(i) }
                 // Nothing here. Help whoever called, if they have lost it too.
                 if s.mobs[i].t > 1.2 && s.joined(i) { s.start_search(i) } else if s.mobs[i].t > 3.2 { s.give_up(i) }
             }
@@ -231,7 +239,8 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
         .Combat => if s.mobs[i].kind == CHIEF { s.chief(i, dt) } else if s.mobs[i].kind == BOAR { s.boar(i, dt) } else if s.mobs[i].kind == TRACKER { s.tracker(i, dt) } else if s.mobs[i].kind == CARTOGRAPHER { s.cartographer(i, dt) } else if s.mobs[i].kind == TEMP { s.temp(i, dt) } else { s.gunner(i, dt) },
         .Windup => {
             s.halt(i, dt)
-            s.face(i, s.me.x, s.me.z, if s.mobs[i].kind == TRACKER { 9.0 } else { 3.0 }, dt)
+            let at = if s.mobs[i].kind == TEMP { s.blow_at(i) } else { p2(s.me.x, s.me.z) }
+            s.face(i, at.x, at.z, if s.mobs[i].kind == TRACKER { 9.0 } else { 3.0 }, dt)
             if s.mobs[i].kind == TEMP && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.4; return }
             if s.mobs[i].kind == TRACKER && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.9; return }
             // A hard enough knock and he loses count of his flags.
@@ -509,7 +518,7 @@ pub fn Sim.mob_fire(mut s: Sim, i: u64) {
     let over = s.rng.chance(0.4)
     for _p in 0..g.pellets.to_u64() {
         let a = base + (s.rng.f() + s.rng.f() - 1.0) * sp
-        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed * 0.72, left: g.range * 1.3, gone: 0.0, dmg: harm, range: g.range, pen: 1, owner: i.to_i32(), steady: false, over, through: 0, met: 0 })
+        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed * 0.72, left: g.range * 1.3, gone: 0.0, dmg: harm, range: g.range, pen: 1, owner: i.to_i32(), steady: false, over, through: 0, met: 0, lot: .None })
     }
     s.emit(.Shot, mx, mz, gun_no(gun).to_f32() + 10.0, base)
     let x = s.mobs[i].x
@@ -527,6 +536,7 @@ pub fn Sim.boar(mut s: Sim, i: u64, dt: f32) {
         s.emit(.Snort, s.mobs[i].x, s.mobs[i].z, 0.0, 0.0)
         return
     }
+    if s.mobs[i].cool <= 0.0 { s.slip(s.mobs[i].x, s.mobs[i].z, 1.5, s.me.x - s.mobs[i].x, s.me.z - s.mobs[i].z) }
     if d < 1.5 && s.mobs[i].cool <= 0.0 && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) {
         s.mobs[i].cool = 1.3
         s.mobs[i].hop = 1.0
@@ -580,6 +590,7 @@ pub fn Sim.charge(mut s: Sim, i: u64, dt: f32) {
     s.mob_steps(i, speed * dt)
     // Whoever is in the way will do.
     s.nearest(q.x, q.z)
+    if s.mobs[i].load == 0 { s.slip(q.x, q.z, if chief { 1.45 } else { 1.15 }, vx, vz) }
     if s.mobs[i].load == 0 && dist(q.x, q.z, s.me.x, s.me.z) < (if chief { 1.45 } else { 1.15 }) && s.me.dodge <= DODGE - DODGE_SAFE && s.world.sees(q.x, q.z, s.me.x, s.me.z) {
         s.mobs[i].load = 1
         s.harm(breed(s.mobs[i].kind).harm, if chief { "The Chief Bailiff at speed" } else { "A bailiff at speed" }, vx, vz, false)
@@ -608,9 +619,11 @@ pub fn Sim.charge(mut s: Sim, i: u64, dt: f32) {
 pub fn Sim.hit_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, dz: f32) { s.strike_mob(i, dmg, pen, crit, false, dx, dz) }
 
 /// The same from the dodo's own gun, beak or bat, which in the mill is now and then lucky.
-pub fn Sim.try_luck(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, dz: f32) {
+pub fn Sim.try_luck(mut s: Sim, i: u64, dmg: f32, pen: u32, crit: bool, dx: f32, dz: f32, again: bool) {
     if s.mobs[i].mood == .Dead { return }
     let luck = s.lucky(dmg)
+    let dmg = dmg * s.keen()
+    s.landed(again)
     s.strike_mob(i, dmg, pen, crit, luck, dx, dz)
 }
 
@@ -643,7 +656,7 @@ fn Sim.strike_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, aimed: bool, luck: boo
     s.doff(i, aimed, s.mobs[i].hp <= 0.0, yaw_of(dx, dz))
     if s.mobs[i].hp <= 0.0 { s.fell(i, dx, dz); return }
     let full = s.whole(i)
-    if s.mobs[i].kind == CHIEF && was >= full * 0.5 && s.mobs[i].hp < full * 0.5 && s.mobs[i].hp > 0.0 { if s.horde.len() == 0 || s.horde[0].round >= WHISTLE_FROM { s.whistle(i) } }
+    s.halfway(i, was)
     let mood = s.mobs[i].mood
     if mood == .Flee { return }
     // Asked once, as the wound is taken, so nobody dithers.
@@ -655,6 +668,12 @@ fn Sim.strike_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, aimed: bool, luck: boo
     }
     // Whoever hurt it has its attention.
     if s.after.len() > i { s.after[i] = s.at.to_u32() }
+}
+
+/// Half dead, the Chief Bailiff whistles for help, whatever took him there.
+fn Sim.halfway(mut s: Sim, i: u64, was: f32) {
+    let half = s.whole(i) * 0.5
+    if s.mobs[i].kind == CHIEF && was >= half && s.mobs[i].hp < half && s.mobs[i].hp > 0.0 { if s.horde.len() == 0 || s.horde[0].round >= WHISTLE_FROM { s.whistle(i) } }
 }
 
 /// How often a hat comes off: for a hit that leaves its owner standing, and for one that does not. Well aimed, more often. 0 has none that can.
@@ -675,10 +694,12 @@ priv fn Sim.doff(mut s: Sim, i: u64, aimed: bool, dead: bool, yaw: f32) {
 }
 
 pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
+    if s.goes_down(i) { return }
+    let lay = s.mobs[i].yaw
     let kind = s.mobs[i].kind
     s.mobs[i].mood = .Dead
     s.mobs[i].t = 0.0
-    s.mobs[i].yaw = yaw_of(-dx, -dz)
+    s.mobs[i].yaw = if s.is_down(i) { lay } else { yaw_of(-dx, -dz) }
     s.mobs[i].going = false
     if s.blame < 0 {
         if !s.on_loan() { s.pro.kills += 1 }
@@ -878,6 +899,15 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
             }
             let (to, keg) = s.keg_in_way(b, near)
             if keg >= 0 { near = to; who = -1 }
+            // Rolled out of its way at the last moment: it crosses the spot where a dodo stood, and nothing was in between.
+            for i in 0..(if b.owner >= 0 { s.crew() } else { 0u64 }) {
+                if !s.up(i) || !rival && who == i.to_i64() { continue }
+                let me = if i == s.at { s.me } else { s.seats[i].me }
+                if !me.fresh() || s.god && s.friendly(b.owner.to_u64()) { continue }
+                let at = me.stood()
+                let (t, _o) = cut(b.x, b.z, b.dx, b.dz, stop, at.x, at.z, 0.34)
+                if t >= 0.0 && t <= near { let was = s.at; s.sit(i); s.slipped(b.dx, b.dz); s.sit(was) }
+            }
             let hx = b.x + b.dx * near
             let hz = b.z + b.dz * near
             // Damage holds to effective range, then fades.
@@ -888,9 +918,12 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                     if friend { s.harm_friend(who.to_u64(), b.dmg * fade, "A friend's bullet", hx, hz, b.dx, b.dz); if !s.any_live() { return } }
                     // A steady shot through the middle counts double-ish: precision over volume.
                     else {
-                        s.try_luck(who.to_u64(), b.dmg * fade, b.pen, b.steady && off < 0.13, b.dx, b.dz)
+                        let again = s.vouch(k)
+                        b.lot = s.shots[k].lot
+                        s.try_luck(who.to_u64(), b.dmg * fade, b.pen, b.steady && off < 0.13, b.dx, b.dz, again)
                         // Killed by it: off their feet, and further from a gun that kicks.
                         let gun = s.held().id
+                        s.spike(who.to_u64(), s.held().flavour(), b.dx, b.dz)
                         s.hurl(who.to_u64(), b.dx, b.dz, 0.8 + (if is_gun(gun) { gun_of(gun).shove * 0.45 } else { 0.0 }))
                     }
                 } else if rival { s.maul(b.owner.to_u64(), who.to_u64(), b.dmg * fade, b.dx, b.dz) } else {
@@ -912,6 +945,7 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 s.light_keg(keg.to_u64(), b.owner, KEG_FUSE)
             } else if stop < len - 0.0001 {
                 done = true
+                if b.owner < 0 && b.met == 0 { s.missed(k) }
                 s.emit(.Impact, hx, hz, 0.0, yaw_of(-b.dx, -b.dz))
                 if s.bent(C_BOUNCE) && b.left - near > 3.0 {
                     // Off the wall as a ball would, with a little less in it.
@@ -929,7 +963,7 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                         turned = true
                     }
                 }
-            } else if b.left <= len || b.x.abs() > 66.0 || b.z.abs() > 66.0 { done = true }
+            } else if b.left <= len || b.x.abs() > 66.0 || b.z.abs() > 66.0 { done = true; if b.owner < 0 && b.met == 0 { s.missed(k) } }
             break
         }
         if turned { k += 1; continue }

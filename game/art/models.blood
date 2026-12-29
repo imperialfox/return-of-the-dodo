@@ -67,6 +67,16 @@ pub const M_LEDGER: u32 = 197
 /// The molasses barrel, and what of it clings to a tin.
 pub const M_DIP: u32 = 210
 pub const M_GOO: u32 = 211
+/// The syrup boiler: its hearth, and then its three parts, each where it belongs on the hearth.
+pub const M_HEARTH: u32 = 214
+pub const M_BOILER: u32 = 215
+/// What the mill's engine is found without, besides its flywheel: the lever, then the dial, each where it belongs on the engine.
+pub const M_GEAR: u32 = 233
+/// The Rum Still, and the mill's workbench with its lamp out; then the lamp's light and the still's fire. See still.blood.
+pub const M_RUM_STILL: u32 = 219
+pub const M_MILL_BENCH: u32 = 235
+pub const M_BULB: u32 = 237
+pub const M_STILL_FIRE: u32 = 238
 /// Clothes and the looking-glass are from 600: see clothes.blood.
 /// A barrel of powder, and the flume off the edge of the highlands. See yard.blood.
 pub const M_KEG: u32 = 198
@@ -75,10 +85,12 @@ pub const M_FLUME: u32 = 199
 pub const M_OWN_WALL: u32 = 213
 /// The oil lamp on a table under a roof.
 pub const M_TABLE_LAMP: u32 = 236
+/// Soot on the glass of a lantern that has been blown out.
+pub const M_SOOT: u32 = 218
 /// A spent case, lying along z, one unit long. White, so each shot colours its own.
 pub const M_CASE: u32 = 220
 /// The enemies are 240 to 439, the same with fewer triangles to 529, and their mends to 599: people in macaque.blood and rats.blood, four-legged ones in hogs.blood.
-/// Guns in pieces, for a reload, are 221 to 232: see reload.blood.
+/// Guns in pieces, for a reload, are 221 to 232, and the lighter guns 680 to 697: see reload.blood.
 /// World pieces: ground, sea, then three parts per building. The next place's start 50 later. Everything below 800 is free for models.
 pub const M_WORLD: u32 = 1000
 
@@ -96,8 +108,18 @@ pub fn prop_id(kind: sim.PropKind) -> u32 {
 }
 
 /// Build one of the fixed models. Numbers with nothing behind them give an empty mesh.
-pub fn model(id: u32) -> Mesh {
+/// Models that change with the look of a dodo: its own parts and what it wears. The host makes them again when the look changes (`OF_DODO` in web/main.js).
+pub fn of_dodo(id: u32) -> bool { id >= M_DODO_BODY && id < M_GUN || id >= M_DODO_TAIL && id <= M_DODO_HEM + 1 || id >= M_CLOTHES && id < M_CLOTHES_END }
+/// The same for the player's own look, whatever it is, and from `M_KIN` on for the look in each seat, a thousand apart.
+pub const M_OWN: u32 = 10000
+pub const M_KIN: u32 = 20000
+
+pub fn model(id: u32) -> Mesh { model_as(id, GROWN) }
+
+/// The same for a dodo of another look.
+pub fn model_as(id: u32, bird: Bird) -> Mesh {
     let p = pen()
+    p.bird = bird
     if id < 47 { p.prop(PROPS[id.to_u64()]) }
     else if id == M_GRASS {
         p.wind = 1.0
@@ -165,12 +187,15 @@ pub fn model(id: u32) -> Mesh {
     else if id == M_FAMILY { p.family() }
     else if id == M_ENGINE { p.engine() }
     else if id == M_FLYWHEEL { p.flywheel() }
+    else if id == M_GEAR || id == M_GEAR + 1 { p.engine_gear(id - M_GEAR) }
     else if id == M_URN { p.urn() }
     else if id == M_RACK { p.rack() }
     else if id == M_EGG { p.prize_egg() }
     else if id == M_LEDGER { p.ledger() }
     else if id == M_DIP { p.dip() }
     else if id == M_GOO { p.goo() }
+    else if id == M_HEARTH { p.hearth() }
+    else if id >= M_BOILER && id < M_BOILER + 3 { p.boiler_part(id - M_BOILER) }
     else if id == M_KEG { p.keg() }
     else if id == M_OWN_WALL { p.own_wall() }
     else if id == M_FLUME { p.flume() }
@@ -178,6 +203,7 @@ pub fn model(id: u32) -> Mesh {
     else if id == M_ROCKET { p.rocket() }
     else if id >= M_STILL && id < M_MOVES { p.gun_piece(id - M_STILL + 1, 1) }
     else if id >= M_MOVES && id < M_MOVES + 6 { p.gun_piece(id - M_MOVES + 1, 2) }
+    else if id >= M_PLAIN_GUN && id < M_PLAIN_GUN + 18 { p.coarse = 2.0; p.gun_piece((id - M_PLAIN_GUN) % 6 + 1, (id - M_PLAIN_GUN) / 6) }
     else if id == M_CASE {
         p.paint(0xffffff, 0.28)
         p.tint = 1.0
@@ -218,6 +244,11 @@ pub fn model(id: u32) -> Mesh {
     else if id >= M_MEND_LAST && id < M_MEND_LAST + 20 { p.mend(7 + (id - M_MEND_LAST) / 10, (id - M_MEND_LAST) % 10) }
     else if id >= M_FOE && id < M_FOE_END { p.foe((id - M_FOE) / 10 % 10, (id - M_FOE) % 10, if id >= M_FOE + 100 { 1.0 } else { 1.9 }) }
     else if id >= M_FOE + FOE_PLAIN && id < M_FOE + FOE_PLAIN + 90 { let k = id - M_FOE - FOE_PLAIN; p.foe(k / 10, k % 10, 3.8) }
+    else if id == M_SOOT { p.paint(0x1a1614, 0.35); p.m = ID.go(0.0, 0.025, 0.0); p.tube(0.078, 0.078, 0.22, 8) }
+    else if id == M_RUM_STILL { p.rum_still() }
+    else if id == M_STILL_FIRE { p.still_fire() }
+    else if id == M_MILL_BENCH { p.workbench(false); p.bench_lamp() }
+    else if id == M_BULB { p.bulb() }
     else if id == M_TABLE_LAMP { p.lantern(ID, 0.0, 0.0, 0.0) }
     else if id >= M_GOODS && id < M_MODELS { p.goods(id - M_GOODS) }
     move p.mesh
