@@ -4,7 +4,7 @@
 You can wear two guns and swap between them. Each has a job, and none of them is good at all of it.
 
 ## The six guns
-<!-- also: compare stats list weapons two several multiple targets lined up through -->
+<!-- also: compare stats list weapons turning hollow click swing round two several multiple targets lined up through -->
 
 - **Ti-Kreol**: the pistol you start with. Light, cheap and fairly quiet.
 - **Triplicate**: three rounds at a time. Good at middle distance and easy to feed.
@@ -17,7 +17,7 @@ The shotgun, the rifle and the revolver also push you back a few centimetres. Yo
 
 Big guns take longer to swing round. Half a turn takes the pistol about an eighth of a second and the rifle twice that; small corrections are as quick with any of them.
 
-A gun that is nearly out sounds hollow, more so with every round, and the dodo looks down at it.
+A gun that is nearly out clicks hollow, more so with every round, and the dodo looks down at it.
 
 <!-- table: guns -->
 | Gun | Damage | Fires | Holds | Rounds | Reload | Reach | Heard at | Weight | Price | Where |
