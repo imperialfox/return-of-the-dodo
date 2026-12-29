@@ -36,6 +36,18 @@ The hatch tells you the weather before you go, and it is always right. It works 
 
 A slow roll after a flicker in the sky is thunder far off, never a gun. You hear it in showers, and on any day from a minute and a half before the wind turns.
 
+## Listening for them
+<!-- also: headphones earphones stereo direction footsteps hear echo surround left right behind muffled -->
+
+Headphones help most, because they give each ear its own sound.
+
+- Left and right are left and right on the screen. Something further up the screen sounds bright, and something further down it sounds duller, as if it were behind you.
+- A wall muffles what is behind it. It clears a little when you are near a corner that sound can come round.
+- Everybody has a tread. Rats tap in office shoes, macaques patter, Bailiffs thump, the Factor jingles, and a Tracker is only a scratch of claws.
+- Staff you cannot see hum while they stand about and mutter while they search. A Tracker never does, and nobody hums in a fight.
+- The open air, a house and a big hall each have their own echo, so you can tell when a step was made indoors.
+- When you hear somebody you cannot see, the music and the wind drop for a moment.
+
 ## Rings on the ground
 <!-- also: circle ring marks ping noise indicator -->
 

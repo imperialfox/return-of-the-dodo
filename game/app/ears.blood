@@ -1,0 +1,125 @@
+/// Hearing: which side a sound comes from, how far off it is, what stands between, and what sort of room it is made in.
+/// Everything here is for the player's ears. No rule reads any of it, and nothing it says is about another dodo.
+namespace app
+
+/// One sound as it reaches the dodo. Up the screen is in front of it and down the screen is behind it, whichever way it looks.
+@derive(Copy)
+pub struct Heard {
+    pub gain: f32
+    /// -1 left to 1 right.
+    pub pan: f32
+    /// -1 in front to 1 behind.
+    pub back: f32
+    /// How much of a wall is in the way, 0 to 1.
+    pub dull: f32
+    /// 0 beside the dodo to 1 a long way off.
+    pub far: f32
+    /// Where it is made: 0 under the sky, 1 in a room, 2 in a hall.
+    pub place: f32
+}
+
+/// What the ears keep from one picture to the next.
+@derive(Copy)
+pub struct Ears {
+    /// 1 when somebody out of sight has just been heard, fading. The music and the wind make way for it.
+    pub hark: f32
+    /// Seconds until somebody idle hums or grumbles.
+    pub hum: f32
+}
+
+pub fn new_ears() -> Ears { Ears { hark: 0.0, hum: 4.0 } }
+
+/// Somebody of the staff talking to itself: `x` is its kind, `y` 1 when it is looking for something. Not in the rules, so it has a number of its own.
+pub const MURMUR: f32 = 63.0
+const MURMUR_REACH: f32 = 16.0
+/// A floor larger than this many square metres rings like a hall.
+const HALL: f32 = 110.0
+
+/// The sort of room a spot is in.
+pub fn place_of(w: sim.World, x: f32, z: f32) -> f32 {
+    if w.map == sim.MILL { return 2.0 }
+    let i = w.inside(x, z)
+    if i >= 0 { let b = w.buildings[i.to_u64()]; return if (b.x1 - b.x0) * (b.z1 - b.z0) > HALL { 2.0 } else { 1.0 } }
+    if w.outdoors() { 0.0 } else { 1.0 }
+}
+
+/// How much stands between the dodo and a sound. Half a step to either side is tried too, so that it opens up at a corner instead of all at once.
+priv fn App.wall_to(a: App, x: f32, z: f32, d: f32) -> f32 {
+    let (mx, mz) = (a.sim.me.x, a.sim.me.z)
+    if d <= 1.0 || a.sim.world.sees(mx, mz, x, z) { return 0.0 }
+    let (sx, sz) = ((z - mz) / d, (mx - x) / d)
+    let shut: f32 = 1.0
+    for side in [0.9f32, -0.9] {
+        let (px, pz) = (mx + sx * side, mz + sz * side)
+        if a.sim.world.sees(mx, mz, px, pz) && a.sim.world.sees(px, pz, x, z) { shut -= 0.35 }
+    }
+    shut
+}
+
+/// A sound at (x, z) that dies away after `carry` metres.
+pub fn App.listen(a: App, x: f32, z: f32, carry: f32) -> Heard {
+    let (dx, dz) = (x - a.sim.me.x, z - a.sim.me.z)
+    let true_d = (dx * dx + dz * dz).sqrt()
+    // Rain and wind do to the dodo's ears what they do to the staff's: a sound seems nearer or further than it is.
+    let d = true_d / a.sim.carry(x, z, a.sim.me.x, a.sim.me.z)
+    let gain = sim.sat(1.0 - d / carry)
+    let dull = a.wall_to(x, z, true_d)
+    // Left and right in the ears are left and right on the screen. It goes by the direction alone: somebody three metres
+    // to the right is as much to the right as somebody at twelve. Underfoot there is no direction.
+    let (across, down) = art.screen_way(a.scene.turn, dx, dz)
+    let k = sim.minf(true_d / 2.0, 1.0) / sim.maxf(true_d, 0.01)
+    Heard { gain: gain * gain * (1.0 - 0.45 * dull), pan: across * k, back: down * k, dull, far: sim.sat((d - 2.0) / 28.0), place: place_of(a.sim.world, x, z) }
+}
+
+/// Play a sound where it was heard.
+pub fn App.cue_at(mut a: App, kind: f32, h: Heard, x: f32, y: f32) {
+    if h.gain > 0.004 && a.sounds.len() < CUES { for v in [kind, h.gain, h.pan, x, y, h.back, h.dull, h.far, h.place] { a.sounds.push(v) } }
+}
+
+/// Numbers to a sound, and the most of them in one picture.
+pub const CUE: u64 = 9
+pub const CUES: u64 = 360
+
+/// Is this one hidden from the player? In the mill everyone in the picture is shown.
+pub fn App.unseen(a: App, x: f32, z: f32) -> bool { !a.sim.can_see(x, z) && !(a.sim.is_horde() && a.scene.visible(x, z, 0.0)) }
+
+/// Whose foot that was: each kind has a tread of its own.
+pub fn App.treader(a: App, x: f32, z: f32) -> u32 {
+    let near: f32 = 1.5
+    let kind = sim.CLERK
+    for m in a.sim.mobs { if m.mood != .Dead { let d = sim.dist(m.x, m.z, x, z); if d < near { near = d; kind = m.kind } } }
+    kind
+}
+
+/// Show a ring on the ground where somebody out of sight was heard. `kind` 0 a step, 1 a shot, 2 a voice.
+pub fn App.echo_ring(mut a: App, x: f32, z: f32, kind: u32) {
+    let known = false
+    for j in 0..a.pings.len() { if a.pings[j].kind == kind && sim.dist(a.pings[j].x, a.pings[j].z, x, z) < 3.0 { a.pings[j].t = sim.minf(a.pings[j].t, 0.15); a.pings[j].x = x; a.pings[j].z = z; known = true } }
+    if !known && a.pings.len() < 12 { a.pings.push(Ping { x, z, t: 0.0, kind }) }
+}
+
+/// Staff who stand about hum, and those who search mutter, so that a room can be listened to before it is walked into.
+/// Never a Tracker, which gives itself away only by its feet, nor the last of a shift, nor anybody who is already fighting.
+pub fn App.murmurs(mut a: App, dt: f32) {
+    a.ears.hark = sim.maxf(a.ears.hark - dt * 0.8, 0.0)
+    if a.paused() || a.sim.phase != .Raid { return }
+    a.ears.hum -= dt
+    if a.ears.hum > 0.0 { return }
+    a.ears.hum = 0.5
+    if a.sim.hushed() { return }
+    let able: Vec<u64> = []
+    for i in 0..a.sim.mobs.len() {
+        let m = a.sim.mobs[i].mood
+        if m != .Idle && m != .Wary && m != .Investigate && m != .Search || a.sim.mobs[i].kind == sim.TRACKER { continue }
+        if sim.dist(a.sim.mobs[i].x, a.sim.mobs[i].z, a.sim.me.x, a.sim.me.z) < MURMUR_REACH && a.unseen(a.sim.mobs[i].x, a.sim.mobs[i].z) { able.push(i) }
+    }
+    if able.len() == 0 { return }
+    let i = able[a.scene.rng.pick(able.len())]
+    let (x, z, kind) = (a.sim.mobs[i].x, a.sim.mobs[i].z, a.sim.mobs[i].kind)
+    let h = a.listen(x, z, MURMUR_REACH)
+    a.cue_at(MURMUR, h, kind.to_f32(), if a.sim.mobs[i].mood == .Idle { 0.0 } else { 1.0 })
+    a.ears.hark = sim.maxf(a.ears.hark, 0.7)
+    if sim.dist(x, z, a.sim.me.x, a.sim.me.z) < 10.0 { a.echo_ring(x, z, 0) }
+    // More of them talk more often, but never all at once.
+    a.ears.hum = a.scene.rng.range(3.5, 6.5) / sim.minf(1.0 + 0.35 * (able.len() - 1).to_f32(), 2.0)
+}

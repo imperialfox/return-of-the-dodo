@@ -163,9 +163,10 @@ pub struct App {
     /// Seconds to the next far thunder, and from its flicker to its sound.
     pub far_t: f32
     pub far_in: f32
-    /// Sound cues for the host: kind, gain, pan, and two details.
+    /// Sound cues for the host, `CUE` numbers each: kind, gain, pan, two details, and then the rest of `Heard`: behind, dull, far, place.
     pub sounds: Vec<f32>
     pub air: Vec<f32>
+    pub ears: Ears
     /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking, 512 keep a report, 131072 keep a picture, 32768 stay with the others in the Nest, 1024 list what is on the shelf, 2048 do what was asked there (`App.errand`).
     pub asks: u32
     pub buzz: u32
@@ -250,7 +251,7 @@ pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false,
-        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], asks: 0, buzz: 0, kick: 0, hands: [], save_t: 0.0, zoom_t: 0.0,
+        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, kick: 0, hands: [], save_t: 0.0, zoom_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
@@ -559,7 +560,7 @@ priv fn App.acted(mut a: App) {
 // ── sound and feedback ───────────────────────────────────────────────────────────────
 
 pub fn App.cue(mut a: App, kind: f32, gain: f32, pan: f32, x: f32, y: f32) {
-    if gain > 0.004 && a.sounds.len() < 200 { for v in [kind, gain, pan, x, y] { a.sounds.push(v) } }
+    if gain > 0.004 && a.sounds.len() < CUES { for v in [kind, gain, pan, x, y, 0.0, 0.0, 0.0, 0.0] { a.sounds.push(v) } }
 }
 
 /// Not something that happens in the rules, so it has a number of its own among the sounds.
@@ -588,30 +589,25 @@ pub fn App.hear(mut a: App) {
         // The last of a shift makes no sound at all.
         if hush && (e.kind == .Step && e.a >= 10.0 || e.kind == .Alert || e.kind == .Notice || e.kind == .Snort || e.kind == .Lost || e.kind == .Panic) { continue }
         let mine = e.who == a.sim.home
-        let dx = e.x - a.sim.me.x
-        let dz = e.z - a.sim.me.z
-        // Rain and wind do to the dodo's ears what they do to the staff's: a sound seems nearer or further than it is.
-        let d = (dx * dx + dz * dz).sqrt() / a.sim.carry(e.x, e.z, a.sim.me.x, a.sim.me.z)
+        let staff = e.kind == .Step && e.a >= 10.0
         // Loud things carry; walls take the edge off.
-        let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic || e.kind == .Scratch || e.kind == .Twang || e.kind == .Lit { 24.0 } else if e.kind == .Engine { if e.a == 1.0 { 30.0 } else { 90.0 } } else { 15.0 }
-        let gain = sim.sat(1.0 - d / carry)
-        gain *= gain
-        let walled = d > 1.0 && !a.sim.world.sees(a.sim.me.x, a.sim.me.z, e.x, e.z)
-        if walled { gain *= 0.55 }
-        if e.kind == .Thunder { gain = 1.0 }
+        let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic || e.kind == .Scratch || e.kind == .Twang || e.kind == .Lit { 24.0 } else if e.kind == .Engine { if e.a == 1.0 { 30.0 } else { 90.0 } } else if staff { 20.0 } else { 15.0 }
+        let h = a.listen(e.x, e.z, carry)
+        let d = sim.dist(e.x, e.z, a.sim.me.x, a.sim.me.z) / a.sim.carry(e.x, e.z, a.sim.me.x, a.sim.me.z)
+        if e.kind == .Thunder { h = Heard { gain: 1.0, dull: 0.0, far: 0.0, place: 0.0, ..h } }
         // An egg is good news, and good news is heard in every room.
-        if e.kind == .Egg { gain = if e.b > 0.0 { a.egg = e.a.to_u32(); a.egg_t = 0.0; 1.0 } else { sim.maxf(gain, 0.5) } }
-        // Left and right in the ears are left and right on the screen.
-        let (across, _down) = art.screen_way(a.scene.turn, dx, dz)
-        a.cue(number(e.kind), gain, sim.clampf(across / 14.0, -0.85, 0.85), e.a, if e.kind == .Shot { (if walled { 1.0 } else { sim.minf(d / carry, 1.0) }) + (if a.sim.world.roofed(e.x, e.z) { 2.0 } else { 0.0 }) } else if mine && (e.kind == .Take || e.kind == .Kill) { a.in_a_row(e) } else { e.b })
-        if a.scene.flushed > 0.0 { a.cue(48.0, a.scene.flushed * gain, sim.clampf(across / 14.0, -0.85, 0.85), 0.0, 0.0); a.scene.flushed = 0.0 }
-        let foe = e.kind == .Step && e.a >= 10.0 || e.kind == .Shot && e.a >= 10.0 || e.kind == .Alert || e.kind == .Notice || e.kind == .Snort || e.kind == .Lost
-        if foe && d < (if e.kind == .Shot { 40.0 } else if e.kind == .Step { 10.0 } else { 20.0 }) && !a.sim.can_see(e.x, e.z) && !(a.sim.is_horde() && a.scene.visible(e.x, e.z, 0.0)) {
-            let k: u32 = if e.kind == .Step { 0 } else if e.kind == .Shot { 1 } else { 2 }
-            let known = false
-            for j in 0..a.pings.len() { if a.pings[j].kind == k && sim.dist(a.pings[j].x, a.pings[j].z, e.x, e.z) < 3.0 { a.pings[j].t = sim.minf(a.pings[j].t, 0.15); a.pings[j].x = e.x; a.pings[j].z = e.z; known = true } }
-            if !known && a.pings.len() < 12 { a.pings.push(Ping { x: e.x, z: e.z, t: 0.0, kind: k }) }
-        }
+        if e.kind == .Egg { h.gain = if e.b > 0.0 { a.egg = e.a.to_u32(); a.egg_t = 0.0; 1.0 } else { sim.maxf(h.gain, 0.5) } }
+        let foe = staff || e.kind == .Shot && e.a >= 10.0 || e.kind == .Alert || e.kind == .Notice || e.kind == .Snort || e.kind == .Lost
+        let hidden = foe && a.unseen(e.x, e.z)
+        if hidden && h.gain > 0.03 { a.ears.hark = 1.0 }
+        // A step nobody can see is worth more than one they can.
+        if hidden && staff { h.gain *= 1.4 }
+        // A shot has always told its own distance and walls: see `bang` in web/audio.js. It needs only the direction.
+        let much = if e.kind == .Shot { (if h.dull > 0.0 { 1.0 } else { sim.minf(d / carry, 1.0) }) + (if a.sim.world.roofed(e.x, e.z) { 2.0 } else { 0.0 }) } else if mine && (e.kind == .Take || e.kind == .Kill) { a.in_a_row(e) } else { e.b }
+        if e.kind == .Shot { h.dull = 0.0; h.far = 0.0 }
+        a.cue_at(number(e.kind), h, if staff { e.a + 10.0 * a.treader(e.x, e.z).to_f32() } else { e.a }, much)
+        if a.scene.flushed > 0.0 { h.gain *= a.scene.flushed; a.cue_at(48.0, h, 0.0, 0.0); a.scene.flushed = 0.0 }
+        if hidden && d < (if e.kind == .Shot { 40.0 } else if staff { 10.0 } else { 20.0 }) { a.echo_ring(e.x, e.z, if staff { 0 } else if e.kind == .Shot { 1 } else { 2 }) }
         if mine && (e.kind == .HitMob || e.kind == .Crit) && a.sim.shows(e.x, e.z) {
             let luck = e.kind == .Crit && e.b > 50.0
             // Pellets that land together add up to one number.
@@ -680,12 +676,13 @@ priv fn App.breathe(mut a: App, dt: f32) {
     a.danger = if fight { 1.0 } else { sim.maxf(a.danger - dt * 0.12, 0.0) }
     let low = if a.sim.phase == .Raid { sim.sat(1.0 - a.sim.me.hp / a.sim.max_hp() / 0.4) } else { 0.0 }
     a.grumble(dt)
+    a.murmurs(dt)
     a.air.clear()
     let still = if a.paused() { 0.35f32 } else { 1.0 }
     for v in [
         shore * inside * (0.5 + s * 0.5), (if raid { sim.maxf(0.22 + s * 0.78, a.sim.gale() * 0.75) } else { 0.03 }) * inside, s * inside, if raid { (1.0 - a.sim.rain()) * (1.0 - a.sim.mist() * 0.5) * (1.0 - a.danger * 0.6) * inside } else { 0.0 },
         if raid { 0.0 } else { 1.0 }, a.danger, low, still, a.set.sfx, a.set.music, a.set.ambience, if a.sim.world.in_cane(a.sim.me.x, a.sim.me.z) { 1.0 } else { 0.0 },
         if a.taped && a.set.guns == 0 { 1.0 } else { 0.0 }, if a.scored && a.set.tunes == 0 { a.tune().to_f32() } else { 0.0 }, a.sim.rain() * inside,
-        if inside < 1.0 { 1.0 } else { 0.0 }, a.sim.rained() * inside * (1.0 - a.danger) * (1.0 - shore * 0.6), a.rush(),
+        if inside < 1.0 { 1.0 } else { 0.0 }, a.sim.rained() * inside * (1.0 - a.danger) * (1.0 - shore * 0.6), a.rush(), a.ears.hark,
     ] { a.air.push(v) }
 }
