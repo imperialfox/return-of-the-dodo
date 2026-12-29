@@ -1,0 +1,99 @@
+/// The first few trips are kinder: nobody stands near where the dodo comes up, and there is something to find before anyone to fight.
+/// Everything further off is as it always was, so what is learned here still holds later. Nothing is said about it.
+namespace sim
+
+/// How many trips this lasts, and how far off the staff keep, in metres: further than any of them can see.
+pub const GENTLE_TRIPS: u32 = 3
+pub const CLEAR: f32 = 30.0
+/// A container no further than this to walk to holds the find. Where there is none, a parcel lies this far along the way inland.
+const NEAR: f32 = 20.0
+const PARCEL: f32 = 9.0
+
+/// How new the newest dodo on this trip is, counting trips from 1. A friend's first trip is a first trip for everyone on it.
+priv fn Sim.newest(s: Sim) -> u32 {
+    let n = s.pro.raids
+    for i in 0..s.seats.len() { if i != s.at && s.seats[i].pro.raids < n { n = s.seats[i].pro.raids } }
+    n
+}
+
+/// Called once everybody and everything is in place. The guided first trip has an arrangement of its own.
+pub fn Sim.ease_in(mut s: Sim) {
+    let trip = s.newest()
+    if trip == 0 || trip > GENTLE_TRIPS || s.god || s.is_first() { return }
+    let at = p2(s.me.x, s.me.z)
+    s.clear_start(at)
+    s.leave_find(at, trip)
+}
+
+/// Staff posted within reach of the start are somewhere else today, and the rest do not stroll into it.
+priv fn Sim.clear_start(mut s: Sim, at: P2) {
+    s.mobs.retain({ m => dist(m.hx, m.hz, at.x, at.z) > CLEAR + 2.0 || is_boss(m.kind) })
+    for m in mut s.mobs {
+        if is_boss(m.kind) { continue }
+        m.hr = minf(m.hr, dist(m.hx, m.hz, at.x, at.z) - CLEAR)
+        if dist(m.x, m.z, at.x, at.z) > CLEAR { continue }
+        m.x = m.hx
+        m.z = m.hz
+        m.px = m.hx
+        m.pz = m.hz
+        m.lx = m.hx
+        m.lz = m.hz
+        m.gx = m.hx
+        m.gz = m.hz
+    }
+}
+
+/// Something worth having, before the first fight. It does not touch the trip's dice, so the rest is what its seed makes it.
+priv fn Sim.leave_find(mut s: Sim, at: P2, trip: u32) {
+    let best = NEAR
+    let c: i64 = -1
+    for i in 0..s.world.spots.len() {
+        let p = s.world.spots[i]
+        if dist(p.x, p.z, at.x, at.z) >= best { continue }
+        let far = along(at, s.nav.route(s.world, at, p2(p.x, p.z)))
+        if far > 0.0 && far < best { best = far; c = i.to_i64() }
+    }
+    if c < 0 {
+        let q = s.inland(at)
+        s.caches.push(Cache { kind: 7, x: q.x, z: q.z, yaw: 0.6, items: bag(8), known: 0, search: 0.0, breed: 0 })
+        c = s.caches.len().to_i64() - 1
+    }
+    for it in find_of(trip) {
+        for k in 0..s.caches[c.to_u64()].items.len() {
+            if s.caches[c.to_u64()].items[k].id == 0 { s.caches[c.to_u64()].items[k] = it; break }
+        }
+    }
+}
+
+/// The first is worth money, the second is a way to win a fight, the third is something to wear.
+priv fn find_of(trip: u32) -> Vec<Item> {
+    if trip == 1 { return [item(T_VANILLA, 1), item(M_BAND, 1)] }
+    if trip == 2 { return [item(B_POWDER, 2), item(A_LIGHT, 18)] }
+    let pot = item(H_POT, 1)
+    pot.cond = 0.8
+    [pot, item(M_BAND, 1)]
+}
+
+/// How long a walk is, or 0 if there is none.
+priv fn along(from: P2, way: Vec<P2>) -> f32 {
+    let at = from
+    let sum: f32 = 0.0
+    for q in way { sum += dist(at.x, at.z, q.x, q.z); at = q }
+    sum
+}
+
+/// A few steps along the way to the middle of the island, where a dodo is going anyway.
+priv fn Sim.inland(mut s: Sim, from: P2) -> P2 {
+    let left = PARCEL
+    let at = from
+    let good = from
+    for q in s.nav.route(s.world, from, p2(0.0, 0.0)) {
+        while left > 0.0 && dist(at.x, at.z, q.x, q.z) > 0.5 {
+            let d = dist(at.x, at.z, q.x, q.z)
+            at = p2(at.x + (q.x - at.x) / d * 0.5, at.z + (q.z - at.z) / d * 0.5)
+            left -= 0.5
+            if s.world.walkable(at.x, at.z) && !s.world.blocked(at.x, at.z, 0.4) { good = at }
+        }
+    }
+    good
+}

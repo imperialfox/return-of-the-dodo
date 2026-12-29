@@ -1,0 +1,82 @@
+/// The first three trips: a quiet start with something in it, and nothing else changed.
+namespace sim
+
+/// The trip with this number, counting from 1.
+priv fn nth(seed: u64, map: u32, trip: u32) -> Sim {
+    let s = Sim.new(seed)
+    s.pro.place = map
+    s.pro.raids = trip - 1
+    s.deploy(seed * 7717)
+    move s
+}
+
+priv fn nearest_foe(s: Sim, at: P2) -> f32 {
+    let best: f32 = 999.0
+    for m in s.mobs { best = minf(best, dist(m.x, m.z, at.x, at.z)) }
+    best
+}
+
+test "nobody stands within thirty metres on the first three trips, and they do after that" {
+    let close = 0u32
+    for seed in 1..25u64 { for map in REGIONS {
+        for trip in 1..=GENTLE_TRIPS {
+            let s = nth(seed, map, trip)
+            assert nearest_foe(s, p2(s.me.x, s.me.z)) >= CLEAR
+            for m in s.mobs { assert s.world.walkable(m.x, m.z) && m.hr >= 0.0 }
+            // The rest of the staff still turned up.
+            assert s.mobs.len() > 8
+        }
+        let s = nth(seed, map, GENTLE_TRIPS + 1)
+        if nearest_foe(s, p2(s.me.x, s.me.z)) < CLEAR { close += 1 }
+    } }
+    assert close > 5
+}
+
+test "nobody wanders over in the first half minute either" {
+    for seed in 1..5u64 { for map in REGIONS {
+        let s = nth(seed, map, 1)
+        for _i in 0..1800u64 { s.tick(idle_intent()) }
+        assert s.me.hp >= 100.0 && nearest_foe(s, p2(s.me.x, s.me.z)) > 24.0
+    } }
+}
+
+test "a find waits a short walk from every start" {
+    for seed in 1..25u64 { for map in REGIONS { for trip in 1..=GENTLE_TRIPS {
+        let s = nth(seed, map, trip)
+        let want = find_of(trip)[0].id
+        let near: f32 = 999.0
+        for c in s.caches {
+            for it in c.items {
+                if it.id != want || dist(c.x, c.z, s.me.x, s.me.z) > NEAR { continue }
+                let way = s.nav.route(s.world, p2(s.me.x, s.me.z), p2(c.x, c.z))
+                if way.len() > 0 { near = minf(near, along(p2(s.me.x, s.me.z), way)) }
+            }
+        }
+        assert near <= NEAR
+        for c in s.caches { if c.kind == 7 { assert s.world.walkable(c.x, c.z) && !s.world.blocked(c.x, c.z, 0.3) } }
+    } } }
+}
+
+test "a friend's first trip is a first trip for everyone, in every copy" {
+    for seed in 1..8u64 {
+        let old = new_profile()
+        old.raids = 9
+        let crew = [old.clone(), new_profile()]
+        let a = Sim.new(1)
+        let b = Sim.new(2)
+        a.deploy_crew(seed, crew, 0, false)
+        b.deploy_crew(seed, crew, 1, false)
+        assert a.mobs.len() == b.mobs.len() && a.caches.len() == b.caches.len()
+        for i in 0..a.mobs.len() { assert a.mobs[i].x == b.mobs[i].x && a.mobs[i].z == b.mobs[i].z && a.mobs[i].hr == b.mobs[i].hr }
+        assert nearest_foe(a, a.spot(0)) >= CLEAR
+        for q in 0..a.caches.len() { for k in 0..a.caches[q].items.len() { assert a.caches[q].items[k].id == b.caches[q].items[k].id } }
+    }
+}
+
+test "the test room, the guided trip and old hands are left alone" {
+    let s = Sim.new(4)
+    assert s.deploy_first(4)
+    for c in s.caches { assert c.kind != 7 }
+    let q = nth(4, 0, 9)
+    for c in q.caches { assert c.kind != 7 }
+}
