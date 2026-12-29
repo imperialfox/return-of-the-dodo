@@ -11,7 +11,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${
   const read = () => g.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 512), d = Array.from(v.data.slice(0, v.n)); return { x: d[0], z: d[1], hp: d[2], t: d[4], cash: d[5], kills: d[8], mobs: d[11], alive: Array.from({ length: d[11] }, (_, i) => d[14 + i * 6]).filter((h) => h > 0).length, screen: dodo.state[0], phase: dodo.state[6], text: dodo.take(0) }; });
   /** Hold, wear, load or take it: a button beside it, or X on a controller. */
   const use = async (id) => { if (pad) return hit(id, 2); await hit(id); await hit(3101); };
-  const shot = (n) => g.shot(`${out}/lab_${how}_${n}.jpg`);
+  // Drawing is three quarters of this test's time, so unless a folder is named it draws each kind of page once, to see that nothing breaks.
+  const DRAWN = ['room', 'menu', 'foes', 'range_page', 'building', 'places', 'highlands'], shot = async (n) => { if (process.argv[3] || DRAWN.includes(n)) await g.shot(`${out}/lab_${how}_${n}.jpg`); };
   const settle = () => g.page.evaluate(async () => { while (dodo.store.busy) await dodo.store.busy; });
   const menu = async () => { if (pad) await press(13); else if (touch) await hit(2256); else await g.key('m'); };
   const pause = async () => { if (pad) await press(9); else if (touch) await hit(2512); else await g.key('Escape'); };
