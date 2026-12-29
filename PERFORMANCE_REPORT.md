@@ -64,6 +64,18 @@ Set Picture quality to Low. For work on it, on the evidence of the Mac: draw few
 
 Measured at six places (beach, village, mill, cane, highland bridge, highland cane), 1280 × 720, software drawing in Chromium. All the way out against the usual distance: 3 to 10% more time a picture, up to 25% more triangles in five places and 80% more at the highland cane, which cost 6% more time there. Time spent in Blood did not change. Pixels are still the cost, and zooming adds none. Not measured on Ivan's Mac.
 
+## Soft shadows, sunbeams and rooms, 2026-12-29
+Old and new build taking turns in a software-drawn browser at 960 by 540, middle of five pictures. Such a browser makes triangles and pixels look dearer than a graphics card does. Not measured on the Mac or the iPhone yet.
+
+| Place | Full quality | Plainest step |
+|---|---|---|
+| Village | 11% longer | 6% |
+| Highland forest | 13% | 2% |
+| Inside a small house | 20% | 11% |
+| Inside the mill | 36% | 25% |
+
+Indoors most of it is the roof and upper walls, which are now drawn into the shadow map there as they always were from outside. If it is slow, take the eight taps in `shadow` down to six first, then the beams (`uMisc.x`).
+
 ## The turned camera and the softer light, 2026-12-28
 
 Old build against new, three alternating runs, 1280 × 720, software drawing in Chromium, middle of 13 pictures. The village took 983 ms before and 984 after. Under the big tree at the mill it went from 1,218 to 1,371 ms, 13% more, because leaves now test whether they stand before an animal in view. Working out a picture stays at 0.3 to 0.4 ms, and triangles are within 1%. Not measured on the Mac or an iPhone: compare the next records there, in woods above all. If woods are slow, the first thing to drop is `uGaps` (the openings round enemies), then the soft edge of sight.
