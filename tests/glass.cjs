@@ -1,8 +1,8 @@
-// The looking-glass by real browser events: trying clothes on, buying, earning, wearing, armour on and off, and what the save keeps.
+// The looking-glass by real browser events: trying clothes on, buying, earning, wearing, armour on and off, colours, shape, the look outside, and what the save keeps.
 // node tests/glass.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, hands } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
-const PLAY = 0, SCREEN = 28, CARD = 3470, BUY = 3480, ARMOUR = 3481, JERSEY = 1, OILSKIN = 3, TAILS = 5, GOVERNOR = 7, TEN_TIMES = 1;
+const PLAY = 0, SCREEN = 28, CARD = 3470, BUY = 3480, ARMOUR = 3481, TAB = 10, TINT = 3900, LESS = 3911, MORE = 3914, READY = 3917, OUTSIDE = 3921, FULL = 3922, USUAL = 3923, ANY = 3924, VANILLA = 103494661, JERSEY = 1, OILSKIN = 3, TAILS = 5, GOVERNOR = 7, TEN_TIMES = 1;
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  glass ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
 const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; };
@@ -30,8 +30,18 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   await hit(CARD + TAILS); p = await pro(); check((p.clothes & 255) === TAILS && p.cash === 80, 'white tie is there for whoever came home ten times', p.clothes); await step(20); await shot('tails');
   await hit(ARMOUR); await step(20); await shot('armour'); await hit(ARMOUR);
   await hit(CARD); check(((await pro()).clothes & 255) === 0, 'back to feathers'); await hit(CARD + JERSEY); check(((await pro()).clothes & 255) === JERSEY, 'and to the jersey again, for nothing');
+
+  const look = async () => (await pro()).look, parts = (v) => [v >>> 24, v >> 16 & 255, v >> 8 & 255, v & 255];
+  await hit(TAB + 1); check(await look() === VANILLA, 'an old save has the usual look', await look()); await step(20); await shot('colour');
+  await hit(TINT + 5); check((await look() >>> 24) === 4, 'another colour goes on', parts(await look())); check((await look() & 0xffffff) === (VANILLA & 0xffffff), 'on the same shape', parts(await look()));
+  const wore = (await pro()).clothes; await hit(FULL); await step(20); await shot('dressed'); await hit(FULL); check((await pro()).clothes === wore, 'looking at it with clothes on changes no clothes');
+  await hit(TAB + 2); await hit(READY + 3); check(parts(await look()).join() === '4,100,100,100', 'very cute, in the same colour', parts(await look())); await step(30); await shot('shape');
+  if (!pad) { await hit(LESS); await hit(LESS + 1); await hit(LESS + 1); check(parts(await look()).join() === '4,99,98,100', 'one step at a time', parts(await look())); await hit(MORE + 2); check((await look() & 255) === 100, 'and no further than the end', parts(await look())); }
+  await hit(OUTSIDE); await step(30); await shot('outside'); check(await screen() === SCREEN && (await save()).raid.length === 0, 'seen outside without leaving home'); await hit(OUTSIDE);
+  await hit(USUAL); check(parts(await look()).join() === '4,43,52,5', 'back to the usual shape, not the usual colour', parts(await look()));
+  await hit(ANY); const made = await look(); check(made >>> 24 === 4 && parts(made).slice(1).every((v) => v <= 100), 'a surprise stays inside the sliders', parts(made));
   await back(); check(await screen() === PLAY, 'closed', await screen()); await step(60); await shot('after');
-  const text = await page.evaluate(() => dodo.take(0)); check(await give(text) && (await pro()).clothes === (JERSEY | 1 << (8 + JERSEY)), 'the save keeps it', (await pro()).clothes);
+  const text = await page.evaluate(() => dodo.take(0)); check(await give(text) && (await pro()).clothes === (JERSEY | 1 << (8 + JERSEY)), 'the save keeps it', (await pro()).clothes); check(await look() === made, 'and the look', parts(await look()));
   check(g.errors.length === 0, 'no page errors', g.errors);
   await g.browser.close(); console.log(bad ? `glass ${how}: ${bad} FAILED` : `glass ${how}: all passed`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(`FAIL  glass ${how}: ${String(e.stack || e).slice(0, 900)}`); process.exit(1); });

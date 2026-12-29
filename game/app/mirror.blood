@@ -18,15 +18,15 @@ pub fn new_mirror() -> Mirror { Mirror { out: false, full: false, yard: [], from
 pub const HUES: u32 = 1
 pub const SHAPE: u32 = 2
 
-priv const TINT: u32 = 3848
-priv const DIAL: u32 = 3856
-priv const LESS: u32 = 3859
-priv const MORE: u32 = 3862
-priv const READY: u32 = 3865
-priv const OUTSIDE: u32 = 3869
-priv const FULL: u32 = 3870
-priv const USUAL: u32 = 3871
-priv const ANY: u32 = 3872
+priv const TINT: u32 = 3900
+priv const DIAL: u32 = 3908
+priv const LESS: u32 = 3911
+priv const MORE: u32 = 3914
+priv const READY: u32 = 3917
+priv const OUTSIDE: u32 = 3921
+priv const FULL: u32 = 3922
+priv const USUAL: u32 = 3923
+priv const ANY: u32 = 3924
 
 /// The coats in the order they hang: the usual one first. The numbers are places in `art.COATS_OF`.
 priv const RAIL: [u32; 8] = [6, 0, 1, 2, 3, 4, 5, 7]
@@ -62,6 +62,7 @@ pub fn App.elsewhere(mut a: App, dt: f32, lx: f32, lz: f32) -> bool {
     if a.mirror.yard.len() == 0 { a.mirror.yard.push(yard()) }
     let .Some(s) = a.mirror.yard.try_remove(0) else { return false }
     s.pro.clothes = a.sim.pro.clothes
+    s.pro.look = a.sim.pro.look
     s.pro.worn = a.sim.pro.worn.clone()
     a.scene.build(mut s, 1.0, dt, lx, lz)
     a.mirror.yard.push(move s)
@@ -92,7 +93,7 @@ pub fn App.hues(mut a: App, s: Stall, wide: f32) {
     for i in 0..n {
         let coat = RAIL[i]
         let r = rect(b.x + s.pad + (i % 2).to_f32() * (cw + gap), b.y + s.pad + (i / 2).to_f32() * (ch + gap), cw, ch)
-        let on = a.scene.bird.coat == coat
+        let on = a.sim.pro.look >> 24 == coat
         let h = a.ui.spot(TINT + i.to_u32(), r)
         a.ui.frame(r, INK2, CARD, 10.0, if on { GOLD } else if h.hot { 0xffffff } else { CREAM }, if on || h.hot { 0.95 } else { 0.14 }, if on { 2.0 } else { 1.4 })
         // Four feathers of it: the coat, the head, the bright ones and the bill.
@@ -102,9 +103,13 @@ pub fn App.hues(mut a: App, s: Stall, wide: f32) {
         for q in 0..4u64 { a.ui.frame(rect(r.x + 10.0 + q.to_f32() * (fw + 3.0), r.y + 9.0, fw, fh), tones[q], 1.0, sim.minf(fw * 0.42, fh * 0.42), CREAM, 0.30, 1.0) }
         a.ui.text(HEAD, if small { 14.0 } else { 17.0 }, r.x + 10.0, r.y + r.h - 15.0, COAT_NAMES[coat.to_u64()].0, CREAM, 1.0, .Left)
         if on { a.ui.sym(15.0, r.x + r.w - 16.0, r.y + r.h - 15.0, S_CHECK, LEAF, 1.0) }
-        if h.click && !on { a.scene.bird.coat = coat; a.ui.clicks.push(1) }
+        if h.click && !on { a.recolour(coat); a.ui.clicks.push(1) }
     }
 }
+
+/// The same dodo in another coat, and the same coat on another shape.
+priv fn App.recolour(mut a: App, coat: u32) { let _ = a.sim.set_look(coat << 24 | a.sim.pro.look & 0xffffff) }
+priv fn App.reshape(mut a: App, v: u32) { let _ = a.sim.set_look(a.sim.pro.look & 0xff000000 | v & 0xffffff) }
 
 pub fn App.shape(mut a: App, s: Stall, wide: f32) {
     let small = a.ui.small
@@ -116,7 +121,7 @@ pub fn App.shape(mut a: App, s: Stall, wide: f32) {
     let foot: f32 = if small { 4.0 } else { 24.0 }
     let b = rect(s.left, s.top, wide, pad * 2.0 + rh * 3.0 + bh * 2.0 + 8.0)
     a.ui.pane(b, MAIN)
-    let l = a.scene.bird
+    let l = art.bird_of(a.sim.pro.look)
     let now: [f32; 3] = [l.eyes, l.baby, l.round]
     for i in 0..3u64 {
         let y = b.y + pad + i.to_f32() * rh
@@ -137,16 +142,14 @@ pub fn App.shape(mut a: App, s: Stall, wide: f32) {
         let on = (now[0] - v).abs() + (now[1] - v).abs() + (now[2] - v).abs() < 0.004
         if a.ui.button(READY + i.to_u32(), rect(b.x + pad + (i % 2).to_f32() * (half + 8.0), b.y + pad + rh * 3.0 + (i / 2).to_f32() * (bh + 8.0), half, bh), READY_MADE[i].0, if on { GOLD } else { INK2 }, true) { for k in 0..3u64 { now[k] = v } }
     }
-    a.scene.bird.eyes = now[0]
-    a.scene.bird.baby = now[1]
-    a.scene.bird.round = now[2]
+    let _ = a.sim.set_look(sim.look_of(l.coat, (now[0] * 100.0).round().to_u32(), (now[1] * 100.0).round().to_u32(), (now[2] * 100.0).round().to_u32()))
 }
 
 /// On the right of both: what has been chosen, and what else to do with it.
 pub fn App.whole_bird(mut a: App, s: Stall, wide: f32) {
     let small = a.ui.small
-    let bird = a.scene.bird
-    let (name, text) = if a.tab == HUES { COAT_NAMES[bird.coat.to_u64()] } else { ("Shape", "Looks only. You are as easy to hit as ever.") }
+    let coat = a.sim.pro.look >> 24
+    let (name, text) = if a.tab == HUES { COAT_NAMES[coat.to_u64()] } else { ("Shape", "Looks only. You are as easy to hit as ever.") }
     let size: f32 = if small { 14.5 } else { 17.0 }
     let bh: f32 = if small { 40.0 } else { 50.0 }
     let w = wide - s.pad * 2.0
@@ -159,14 +162,10 @@ pub fn App.whole_bird(mut a: App, s: Stall, wide: f32) {
     if a.ui.button(ANY, rect(q.x, y + (bh + 8.0) * 2.0, w, bh), "Surprise me", INK2, true) {
         // Any number that is not the same twice will do: nobody's luck hangs on it.
         let t = (a.ui.time * 1000.0).to_i32()
-        if a.tab == HUES { a.scene.bird.coat = (bird.coat + 1 + (sim.hash2(t, 1, 7) * 6.99).to_u32()) % art.COAT_COUNT } else {
-            a.scene.bird.eyes = (sim.hash2(t, 2, 7) * 100.0).floor() / 100.0
-            a.scene.bird.baby = (sim.hash2(t, 3, 7) * 100.0).floor() / 100.0
-            a.scene.bird.round = (sim.hash2(t, 4, 7) * 100.0).floor() / 100.0
-        }
+        if a.tab == HUES { a.recolour((coat + 1 + (sim.hash2(t, 1, 7) * 6.99).to_u32()) % sim.COAT_COUNT) } else { a.reshape(sim.look_of(0, (sim.hash2(t, 2, 7) * 100.0).to_u32(), (sim.hash2(t, 3, 7) * 100.0).to_u32(), (sim.hash2(t, 4, 7) * 100.0).to_u32())) }
     }
-    let same = if a.tab == HUES { bird.coat == art.GROWN.coat } else { art.packed(bird) & 0xffffff == art.packed(art.GROWN) & 0xffffff }
-    if a.ui.button(USUAL, rect(q.x, y + (bh + 8.0) * 3.0, w, bh), "Back to default", INK2, !same) { if a.tab == HUES { a.scene.bird.coat = art.GROWN.coat } else { a.scene.bird = art.Bird { coat: bird.coat, ..art.GROWN } } }
+    let same = if a.tab == HUES { coat == sim.USUAL >> 24 } else { a.sim.pro.look & 0xffffff == sim.USUAL & 0xffffff }
+    if a.ui.button(USUAL, rect(q.x, y + (bh + 8.0) * 3.0, w, bh), "Back to default", INK2, !same) { if a.tab == HUES { a.recolour(sim.USUAL >> 24) } else { a.reshape(sim.USUAL) } }
 }
 
 /// A slider with its name and number over the bar. `side` is the room left at each end for a button.

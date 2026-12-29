@@ -9,11 +9,11 @@ pub struct Bird {
     pub eyes: f32, pub baby: f32, pub round: f32
 }
 
-/// Ivan's own mix of 2026-12-29: the look the game starts with.
+/// `sim.USUAL`, the look everybody begins with. Models are made with it unless another is asked for.
 pub const GROWN: Bird = Bird { coat: 6, eyes: 0.43, baby: 0.52, round: 0.05 }
 
-/// A look in one number: the coat, then eyes, head and roundness in hundredths, eight bits each.
-pub fn packed(l: Bird) -> u32 { l.coat << 24 | (l.eyes * 100.0 + 0.5).to_u32() << 16 | (l.baby * 100.0 + 0.5).to_u32() << 8 | (l.round * 100.0 + 0.5).to_u32() }
+/// The look a profile keeps as one number (game/sim/look.blood).
+pub fn bird_of(v: u32) -> Bird { Bird { coat: (v >> 24) & 255, eyes: ((v >> 16) & 255).to_f32() * 0.01, baby: ((v >> 8) & 255).to_f32() * 0.01, round: (v & 255).to_f32() * 0.01 } }
 
 /// Feathers dark at the root and pale at the edge: the coat, the darker head and spine, the bright ones in wing and crest, and the belly.
 @derive(Copy)
@@ -25,7 +25,6 @@ pub struct Coat {
     pub plume: u32, pub plume_tip: u32, pub plume_end: u32, pub cheek: u32, pub jaw: u32, pub keel: u32
 }
 
-pub const COAT_COUNT: u32 = 8
 /// Storm, blush, lagoon, sky, jacaranda, mango, vanilla and ash. Pale ones are kept dull, because the morning sun burns them out.
 pub const COATS_OF: [Coat; 8] = [
     Coat { storm: 0x31465d, storm_tip: 0x7089a0, inky: 0x1b2636, inky_tip: 0x47607a, teal: 0x1c5560, teal_tip: 0x57a3a1, creamy: 0x8d8068, creamy_tip: 0xcabda2, bill: 0xe39a2c, glow: 0xb8481a, horn: 0x4a2118, shank: 0xc9762a, skin: 0xa99d8c, lid: 0x37333f, plume: 0x3d4a5b, plume_tip: 0xa9adb0, plume_end: 0xb8b1a2, cheek: 0xb59a80, jaw: 0xb87c34, keel: 0x95602a },
@@ -38,7 +37,7 @@ pub const COATS_OF: [Coat; 8] = [
     Coat { storm: 0x55504b, storm_tip: 0x8f8881, inky: 0x383431, inky_tip: 0x6c655f, teal: 0x5e4a38, teal_tip: 0xa08468, creamy: 0x857a6a, creamy_tip: 0xbcb09c, bill: 0xb0a05e, glow: 0x7a7a4a, horn: 0x2c2c24, shank: 0xa88a4a, skin: 0xa09484, lid: 0x3a3532, plume: 0x55504b, plume_tip: 0xa09a92, plume_end: 0xb0a694, cheek: 0xa8917e, jaw: 0x968850, keel: 0x6e683e },
 ]
 
-pub fn Bird.dyes(l: Bird) -> Coat { COATS_OF[(l.coat % COAT_COUNT).to_u64()] }
+pub fn Bird.dyes(l: Bird) -> Coat { COATS_OF[(l.coat % sim.COAT_COUNT).to_u64()] }
 
 /// Where each eye sits, on the +x side, how big it is and how far it is turned out.
 pub fn Bird.eye(l: Bird) -> (f32, f32, f32) { (EYE.0 + l.eyes * 0.004, EYE.1 - l.baby * 0.030 - l.eyes * 0.004, EYE.2 + l.eyes * 0.014) }
