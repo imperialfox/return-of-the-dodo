@@ -349,6 +349,10 @@ priv fn App.errands(mut a: App, s: Stall) {
     for i in 0..t.len() { if a.sim.pro.errands[i].done { list.push(i) } }
     if list.len() == 0 { return }
     if a.line >= list.len() { a.line = 0 }
+    // A controller starts on a reward that is waiting: from the list, the way there leads past other errands, and each opens as it is passed.
+    if a.ui.focus == 0 && a.ui.dev == .Pad {
+        for k in 0..list.len() { let i = list[k]; if a.ui.focus == 0 && !a.sim.pro.errands[i].done && a.sim.errand_have(t[i], i) >= t[i].n { a.line = k; a.ui.focus = 330 } }
+    }
     // A long list goes in two columns, so that every row stays big enough for a thumb.
     let room = s.foot - s.top - s.pad * 2.0
     let least: f32 = if small { 43.0 } else { 46.0 }

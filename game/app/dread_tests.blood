@@ -1,0 +1,114 @@
+/// The music follows the danger the dodo knows about, and nothing else.
+namespace app
+
+/// A trip with one enemy `far` metres north of a dodo that looks that way, or the other way.
+priv fn meet(far: f32, mood: sim.Mood, facing: bool) -> App {
+    let a = App.new(7)
+    a.sim.pro.raids = 0
+    a.sim.deploy(7)
+    a.screen = .Play
+    a.sim.me.x = 0.0
+    a.sim.me.z = 20.0
+    a.sim.mobs.truncate(1)
+    a.sim.mobs[0].kind = sim.CLERK
+    a.sim.mobs[0].x = 0.0
+    a.sim.mobs[0].z = 20.0 + far
+    a.sim.mobs[0].mood = mood
+    a.sim.mobs[0].shown = 0.0
+    a.sim.me.yaw = if facing { 0.0 } else { sim.PI }
+    a.calm_down()
+    a
+}
+
+/// That many seconds of standing there, with the eyes open and nobody moving.
+priv fn wait(mut a: App, secs: f32) {
+    for _i in 0..(secs * 30.0).to_u32() { a.sim.sight_tick(1.0 / 30.0); a.dread(1.0 / 30.0) }
+}
+
+priv fn noise(mut a: App, kind: sim.Ev, x: f32, z: f32, v: f32, who: u64) {
+    a.sim.events.clear()
+    a.sim.events.push(sim.Event { kind, x, z, a: v, b: 0.0, who })
+    a.hear()
+}
+
+test "danger builds as somebody comes nearer, without bringing the fight music in" {
+    let last: f32 = 0.0
+    for far in [18.0f32, 12.0, 6.0] {
+        let a = meet(far, .Idle, true)
+        a.sim.mobs[0].shown = 1.0
+        for _i in 0..300u32 { a.dread(1.0 / 30.0) }
+        assert a.danger > last + 0.05 && !a.fight && a.tune() == 2
+        last = a.danger
+    }
+    // And over seconds, not at once.
+    let a = meet(6.0, .Investigate, true)
+    a.sim.mobs[0].shown = 1.0
+    for _i in 0..30u32 { a.dread(1.0 / 30.0) }
+    assert a.danger > 0.1 && a.danger < 0.2
+    assert a.open_up() < 1.0 && a.open_up() > 0.6
+}
+
+test "a fight brings its own music at once, and it settles over seconds without flickering" {
+    let a = meet(8.0, .Combat, true)
+    a.sim.mobs[0].shown = 1.0
+    for _i in 0..15u32 { a.dread(1.0 / 30.0) }
+    assert a.fight && a.tune() == 3
+    a.sim.mobs.clear()
+    let turns: u32 = 0
+    let was = true
+    let secs: f32 = 0.0
+    for _i in 0..600u32 {
+        a.dread(1.0 / 30.0)
+        if a.fight { secs += 1.0 / 30.0 }
+        if a.fight != was { turns += 1; was = a.fight }
+    }
+    assert turns == 1 && secs > 9.0 && secs < 14.0
+    assert a.danger == 0.0 && a.tune() == 2 && a.open_up() == 1.0 && a.throb() == 0.0
+}
+
+test "the fight music lets go although somebody calm is still in view" {
+    let a = meet(6.0, .Combat, true)
+    a.sim.mobs[0].shown = 1.0
+    for _i in 0..30u32 { a.dread(1.0 / 30.0) }
+    a.sim.mobs[0].mood = .Search
+    for _i in 0..300u32 { a.dread(1.0 / 30.0) }
+    assert a.fight
+    for _i in 0..300u32 { a.dread(1.0 / 30.0) }
+    assert !a.fight && a.danger > FIGHT_OFF
+}
+
+test "an enemy behind the dodo is not given away, even when it is hunting" {
+    let a = meet(9.0, .Combat, false)
+    wait(mut a, 5.0)
+    assert a.sim.mobs[0].shown == 0.0 && a.danger == 0.0 && !a.fight
+}
+
+test "another player is not given away by walking, only by what everybody hears" {
+    let a = App.new(7)
+    let me = a.sim.pro.clone()
+    a.set_out(7, [me.clone(), me.clone()], ["One", "Two"], 0, true, true)
+    a.screen = .Play
+    a.sim.mobs.clear()
+    a.calm_down()
+    let (x, z) = (a.sim.me.x, a.sim.me.z)
+    noise(mut a, .Step, x + 3.0, z, 1.0, 1)
+    wait(mut a, 1.0)
+    assert a.danger == 0.0
+    noise(mut a, .Hurt, x + 3.0, z, 1.0, 1)
+    assert a.alarm == 0.0
+    noise(mut a, .Shot, x + 3.0, z, 1.0, 1)
+    wait(mut a, 0.5)
+    assert a.fight
+}
+
+test "a shot across the island is only a worry, and one out of earshot is nothing" {
+    let a = meet(9.0, .Idle, false)
+    a.sim.mobs.clear()
+    noise(mut a, .Shot, 0.0, 120.0, 10.0, 0)
+    assert a.alarm == 0.0
+    noise(mut a, .Shot, 0.0, 50.0, 10.0, 0)
+    assert a.alarm > 0.2 && a.alarm < FIGHT_ON
+    noise(mut a, .Alert, 0.0, 120.0, 0.0, 0)
+    noise(mut a, .Hurt, 0.0, 20.0, 5.0, a.sim.home)
+    assert a.alarm == 1.0
+}

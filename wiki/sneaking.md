@@ -19,6 +19,11 @@ They see what is in front of them. Creeping makes you harder to spot, and runnin
 
 Tall cane is the best place to hide. Walking through it you are hard to see, and standing still in it you nearly vanish unless they are close enough to trip over you.
 
+## Morning, afternoon and dusk
+<!-- also: time day hour sun sunset evening light lamps lantern night getting dark -->
+
+A trip starts in the morning, in the afternoon or at dusk, and stays there: only the sun creeps on a little. At dusk you are a quarter harder to spot. After eight minutes the cyclone darkens the sky at any hour. How dark the island looks to you is a setting, under [Easier to see](settings.md).
+
 ## When you are noticed
 <!-- also: alert spotted chase lose escape exclamation question mark -->
 
@@ -37,7 +42,7 @@ The hatch tells you the weather before you go, and it is always right. It works 
 A slow roll after a flicker in the sky is thunder far off, never a gun. You hear it in showers, and on any day from a minute and a half before the wind turns.
 
 ## Listening for them
-<!-- also: headphones earphones stereo direction footsteps hear echo surround left right behind muffled -->
+<!-- also: sound headphones earphones stereo direction footsteps hear echo surround left right behind muffled -->
 
 Headphones help most, because they give each ear its own sound.
 
@@ -52,5 +57,12 @@ Headphones help most, because they give each ear its own sound.
 <!-- also: circle ring marks ping noise indicator -->
 
 You only see what you face, plus a small circle around you. The rings that appear around you are noises from things you cannot see.
+
+## What the music knows
+<!-- also: music tense tension drum drums danger calm quiet warning soundtrack -->
+
+On a trip the music follows the danger. It draws back and a slow drum starts when somebody is near, the drum quickens as they come closer, and a fight has a piece of its own. Afterwards it takes a few seconds to settle.
+
+It only knows what you could see or hear yourself. Quiet music does not mean there is nobody behind you.
 
 See also: [Fighting](fighting.md), [Guns](guns.md), [The Company](company.md)
