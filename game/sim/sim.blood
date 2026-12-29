@@ -75,6 +75,17 @@ pub fn Sim.set_out(mut s: Sim, seed: u64, trip: u32) {
     s.dirty = true
 }
 
+/// The nearest place to stand, for something that was pushed off the boards and over deep water.
+fn World.dry_near(w: World, p: P2) -> P2 {
+    for k in 0..49u32 {
+        let r = ((k + 7) / 8).to_f32() * 0.7
+        let a = k.to_f32() * TAU / 8.0
+        let q = p2(p.x + a.sin() * r, p.z + a.cos() * r)
+        if w.walkable(q.x, q.z) && !w.blocked(q.x, q.z, 0.3) { return q }
+    }
+    p
+}
+
 /// Put what this dodo lost last time back where it fell.
 pub fn Sim.leave_remains(mut s: Sim) {
     if s.pro.remains.len() > 0 && s.pro.remains[0].map == s.world.map && !s.on_loan() {
@@ -84,7 +95,7 @@ pub fn Sim.leave_remains(mut s: Sim) {
         s.let_out(s.pro.remains[0].x, s.pro.remains[0].z)
         // Something may lie there today that did not when the dodo fell.
         let fell = p2(s.pro.remains[0].x, s.pro.remains[0].z)
-        let at = if s.world.moved != 0 { s.world.push_out(fell, 0.4) } else { fell }
+        let at = if s.world.moved != 0 { s.world.dry_near(s.world.push_out(fell, 0.4)) } else { fell }
         // Pushed clear of one thing it may be in the next.
         if s.world.moved != 0 && s.world.blocked(at.x, at.z, 0.3) { at = s.world.gap_near(at, 0.3) }
         s.caches.push(Cache { kind: 6, x: at.x, z: at.z, yaw: 0.4, items: move b, known: n, search: 0.0, breed: 0 })

@@ -172,7 +172,7 @@ pub fn Sim.footsteps(mut s: Sim, moved: f32) {
     let band = load_band(s.burden())
     let r: f32 = if s.me.sprint { 11.0 } else if s.me.sneak { 1.6 } else { 5.0 }
     if band >= 2 { r *= 1.35 }
-    r *= TREAD[ground.to_u64()]
+    r *= s.world.tread(ground)
     if s.me.sprint && bag_count(s.pro.pack, T_MUSIC) > 0 { r = maxf(r, TUNE_R); s.emit(.Tune, s.me.x, s.me.z, (s.me.walked / stride).floor() % 16.0, 0.0) }
     if ground == 4 || ground == 7 { s.emit(.Rustle, s.me.x, s.me.z, r / 12.0, 0.0) }
     s.emit(.Step, s.me.x, s.me.z, ground.to_f32(), sat(r / 12.0))

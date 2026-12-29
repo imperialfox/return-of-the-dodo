@@ -44,7 +44,7 @@ priv fn let_pass(mut s: Sim, ticks: u32) { for _i in 0..ticks { s.tick(idle_inte
 priv fn pressing() -> Intent { let w = idle_intent(); w.act = true; w }
 
 test "every place to raid has somewhere to hide and lanterns, and the mill has neither" {
-    for map in [0u32, HIGH, REEF] {
+    for map in [0u32, HIGH, REEF, SWAMP] {
         let w = world_of(map)
         assert w.hides.len() >= 6 && w.lamps.len() >= 5 && w.lamps.len() <= 32
         let kinds: [u32; 3] = [0, 0, 0]
@@ -224,7 +224,7 @@ test "the dark hides, and the Company's own rooms do not" {
 }
 
 test "leaves and moss lie on both islands, moss on a twentieth of the open ground or so" {
-    for map in [0u32, HIGH, REEF] {
+    for map in [0u32, HIGH, REEF, SWAMP] {
         let w = world_of(map)
         let n: [u32; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
         for gz in 4..124u64 { for gx in 4..124u64 { let (x, z) = (gx.to_f32() - 63.5, gz.to_f32() - 63.5); if w.walkable(x, z) { n[w.surface(x, z).to_u64()] += 1 } } }

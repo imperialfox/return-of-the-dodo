@@ -355,14 +355,14 @@ priv fn put(mut out: Vec<Still>, w: sim.World, mesh: u32, x: f32, z: f32, size: 
 
 /// Room for a plant: dry land outside the houses, off the roads, clear of anything solid.
 priv fn room(w: sim.World, x: f32, z: f32, off: f32) -> bool {
-    let s = if w.map == sim.HIGH { w.bank(x, z) + 5.6 } else { w.bank(x, z) }
+    let s = if w.map == sim.HIGH || w.map == sim.SWAMP { w.bank(x, z) + 5.6 } else { w.bank(x, z) }
     s > 6.4 && (w.map != sim.REEF || z > 40.0) && w.lip(x, z) > 0.4 && w.inside(x, z) < 0 && !w.on_jetty(x, z) && w.off_road(x, z) > off && !w.in_cane(x, z) && !w.blocked(x, z, 0.05)
 }
 
 /// Everything small that grows or lies about, for one map. Always the same for the same map.
 pub fn undergrowth(w: sim.World) -> Vec<Still> {
     let out: Vec<Still> = []
-    let high = w.map == sim.HIGH
+    let high = w.map == sim.HIGH || w.map == sim.SWAMP
     let r = sim.Rng.new(5150)
     // The meadow. Thick where the land is lush, with bare ground between, so that it has a shape.
     let z: f32 = -66.0

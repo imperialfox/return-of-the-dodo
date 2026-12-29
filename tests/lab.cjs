@@ -133,12 +133,12 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${
   await go(3203); if ((await read()).screen === S.Lab) { if (pad) await press(1); else await hit(1); }
   const t2 = (await read()).t; await g.step(60); check((await read()).t === t2, 'stopped is stopped'); await shot('stopped');
   await go(3200); await go(3141); s = await go(3150); check(s.phase === 1 && s.screen === S.Play, 'the highlands too', s.phase); await g.step(20); await shot('highlands');
-  s = await go(3143); check(s.mobs === 5 && Math.abs(s.z - 7) < 1, 'and back to the room', [s.mobs, s.z]);
+  s = await go(3144); check(s.mobs === 5 && Math.abs(s.z - 7) < 1, 'and back to the room', [s.mobs, s.z]);
 
   // Start again: the same place, everybody back, the same things in hand.
   await go(3141); await go(spots[1]); await g.step(90); const t5 = await read(); await pause(); await shot('again'); await hit(3415); s = await read();
   check(s.screen === S.Play && s.phase === 1 && s.t < t5.t && Math.abs(s.z - t5.z) < 3, 'start again begins the same place anew', [t5.t, s.t, t5.z, s.z]);
-  s = await go(3143);
+  s = await go(3144);
 
   // Unlimited ammo, from the top of either page: longer in a fight than the pockets would last.
   const back = async () => { if ((await read()).screen === S.Lab) { if (pad) await press(1); else await hit(1); } };
