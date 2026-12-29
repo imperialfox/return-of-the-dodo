@@ -61,7 +61,8 @@ float shadow(vec3 p, vec3 n) {
   }
   return s;
 }
-vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim) {
+// The glint is the colour and strength of the highlight, the edge how much light gathers along the outline: cloth has next to none, metal has it all.
+vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim, vec3 glint, float edge) {
   vec3 v = normalize(uEye.xyz - p);
   float nl = dot(n, uSunDir.xyz);
   // What faces away from the sun is dark whether or not something stands in between.
@@ -72,10 +73,10 @@ vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim
   vec3 h = normalize(v + uSunDir.xyz);
   float g = mix(120.0, 4.0, sqrt(rough));
   float spec = pow(max(dot(n, h), 0.0), g) * (g + 8.0) * 0.04 * (1.0 - rough) * step(0.0, nl) * sh;
-  float fr = pow(1.0 - min(abs(dot(n, v)), 1.0), 4.0) * (1.0 - leaf * 0.85);
+  float fr = pow(1.0 - min(abs(dot(n, v)), 1.0), 4.0) * (1.0 - leaf * 0.85) * edge;
   // Shade keeps the colour of the sky instead of going black.
   hemi += (1.0 - uCone.w) * uSky.rgb * vec3(0.60, 0.66, 0.92) * 0.36 * ao * (1.0 - sh * max(nl, 0.0));
-  vec3 c = base * (sun + hemi) + uSunCol.rgb * spec * 0.55 + uSky.rgb * fr * (0.10 + (1.0 - rough) * 0.5) * ao;
+  vec3 c = base * (sun + hemi) + uSunCol.rgb * glint * spec * 0.55 + uSky.rgb * fr * (0.10 + (1.0 - rough) * 0.5) * ao;
   c += base * uSunCol.rgb * leaf * sh * pow(max(dot(-v, uSunDir.xyz), 0.0), 3.0) * 0.5;
   c += rim * fr * uSunCol.rgb * 0.25;
   for (int i = 0; i < uLampCount; i++) {
@@ -92,6 +93,7 @@ vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim
   }
   return c;
 }
+vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim) { return lit(base, n, p, rough, ao, leaf, rim, vec3(1.0), 1.0); }
 vec3 fogged(vec3 c, vec3 p) {
   float d = length(uEye.xyz - p) - uFog.w;
   float f = 1.0 - exp(-max(d + 6.0, 0.0) * uHurt.w * 2.2);
@@ -181,7 +183,7 @@ void main() {
   vP = p; vN = n;
   // An enemy who has seen some wear says so with a blue below nothing: red is how much, green is its own number, and how far below, how wet. See game/art/wear.blood.
   bool worn = iTint.b < -0.5; float code = floor(max(-aNor.w, 0.0) * 127.0 + 0.5);
-  vMade = worn ? int(code) / 16 : 0; vLow = mod(code, 16.0) / 15.0; vWear = vec3(iTint.rg, worn ? min(-1.0 - iTint.b, 1.0) : -1.0); vQ = aPos; vO = aNor.xyz;
+  vMade = int(code) / 16; vLow = mod(code, 16.0) / 15.0; vWear = vec3(worn ? iTint.rg : vec2(0.0), worn ? min(-1.0 - iTint.b, 1.0) : -1.0); vQ = aPos; vO = aNor.xyz;
   vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), worn ? vec3(1.0) : iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
   vM = aMat; vF = iFx; vFlash = iTint.a;
   // What it is made of (Pen.stuff in game/art/mesh.blood): the numbers below sixteen. Those above are an enemy's clothes. Wood keeps its grain when the thing is turned.
@@ -197,6 +199,34 @@ out vec4 o; uniform float uHero;
 vec4 grime(vec3 q, float k) {
   vec3 w = abs(vO); w *= w; w *= w; w /= w.x + w.y + w.z;
   return texture(uNoise, q.zy * k) * w.x + texture(uNoise, q.xz * k + 0.3) * w.y + texture(uNoise, q.xy * k + 0.7) * w.z;
+}
+// What clothes are made of, by touch: cloth is woven and dull, leather has a grain and a soft sheen, metal shines in its own colour, fur and skin hardly shine.
+// Threads sit on the cloth however the body moves, and go before they are too fine to draw. Slubs, thicker than a thread, are what is left of them from the play camera.
+void woven(inout vec3 raw, inout float rough, out vec3 glint, out float edge) {
+  bool cloth = vMade == 1 || vMade == 6;
+  glint = vec3(1.0); edge = 1.0;
+#if PLAIN
+  // On Saver nothing is woven, but it is as dull or as bright as it should be.
+  if (cloth) { rough = 1.0; glint = vec3(0.0); edge = 0.12; }
+  else if (vMade == 2) { rough = 0.38; glint = vec3(1.5); edge = 0.50; }
+  else if (vMade != 3) edge = 0.35;
+#else
+  vec3 f = abs(vO); vec2 q = f.y > 0.65 ? vQ.xz : f.z > f.x ? vQ.xy : vQ.zy;
+  vec4 a = texture(uNoise, cloth ? q * vec2(3.1, 0.55) : q * 4.3), b = texture(uNoise, q.yx * vec2(3.1, 0.55) + 0.41);
+  vec2 h = q * 170.0; float fine = 1.0 - smoothstep(0.30, 0.75, max(fwidth(h.x), fwidth(h.y)));
+  if (cloth) {
+    // Wool is a twill, whose ribs run aslant; thinner stuff goes over one thread and under the next.
+    vec2 t = abs(fract(h) - 0.5) * 2.0; float over = mod(floor(h.x) + floor(h.y), 2.0);
+    float rib = abs(fract((h.x + h.y) * 0.5) - 0.5) * 2.0, plain_ = mix(t.x * t.x, t.y * t.y, over), wool = step(0.86, rough);
+    raw *= 1.0 + fine * (0.10 - 0.27 * mix(plain_, rib * rib * (0.75 + 0.25 * t.x), wool));
+    raw *= 0.80 + 0.22 * a.r + 0.18 * b.g;
+    rough = 1.0; glint = vec3(0.0); edge = 0.12;
+  } else if (vMade == 2) {
+    float grain = smoothstep(0.35, 0.62, a.g);
+    raw *= 0.80 + 0.28 * grain; rough = mix(0.46, 0.30, grain); glint = vec3(1.5); edge = 0.50;
+  } else if (vMade == 3) glint = mix(vec3(1.0), raw / max(max(raw.r, max(raw.g, raw.b)), 0.02), 0.7) * 1.5;
+  else edge = vMade == 4 ? 0.30 : 0.38;
+#endif
 }
 // Wear by rule: nothing here knows whose coat it is, only what it is made of (vMade) and how near the mud (vLow). True where the cloth is gone.
 bool aged(inout vec3 raw, inout float rough) {
@@ -241,7 +271,7 @@ void soak(inout vec3 raw, inout float rough, inout vec3 n) {
   if (s <= 0.0) return;
   // How much it drinks, and how smooth the water lies on it.
   float drinks = vMade == 1 || vMade == 6 ? 0.52 : vMade == 4 ? 0.46 : vMade == 2 ? 0.25 : vMade == 5 ? 0.14 : 0.10;
-  float lies = vMade == 1 || vMade == 6 ? 0.56 : vMade == 4 ? 0.34 : 0.13;
+  float lies = vMade == 1 || vMade == 6 ? 0.80 : vMade == 4 ? 0.34 : 0.13;
   // Wet things are darker, and their colour is deeper.
   float grey = dot(raw, vec3(0.30, 0.59, 0.11));
   raw = mix(raw, max(mix(vec3(grey), raw, 1.22), 0.0) * (1.0 - drinks), s);
@@ -278,6 +308,8 @@ void main() {
   float leaf = step(0.001, vM.z);
   if (!gl_FrontFacing && leaf < 0.5 && dot(n, uEye.xyz - vP) < 0.0) n = -n;
   vec3 raw = vC.rgb; float made = vM.x, sheen = 0.0;
+  vec3 glint = vec3(1.0); float edge = 1.0;
+  if (vMade > 0) woven(raw, made, glint, edge);
   if (vMade > 0 && aged(raw, made)) discard;
   if (vStuff > 0) {
     // Two looks at the noise serve every material: each says where to look (g) and how finely (ka, kb). A look inside each branch would cost all of them at once on some machines.
@@ -345,7 +377,7 @@ void main() {
   if (vWear.z > 0.0) soak(raw, made, n);
   float rough = mix(made, made * 0.55, wet * smoothstep(0.2, 0.9, n.y));
   vec3 base = raw * mix(1.0, 0.72, wet * (1.0 - leaf * 0.5));
-  vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0);
+  vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0, glint, edge);
   // Wet stone and tin show a little of the sky, in patches.
   c += uSky.rgb * sheen * wet * smoothstep(0.35, 0.95, n.y) * vC.a * 0.10;
   if (uHero > 0.5) {
