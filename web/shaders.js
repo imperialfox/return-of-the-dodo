@@ -1069,6 +1069,38 @@ void main() {
 };
 
 /**
+ * Motion blur, for what game/art/trail.blood lists and nothing else. Each part is drawn where it is and once more where it was when
+ * the picture opened, and every dot of both takes the average of the finished picture along the way between. So it costs by the size
+ * of what moves, and a picture in which nothing is fast costs nothing. The taps are written out: a loop is slow on Apple's chips.
+ */
+export const streak = {
+  vs: HEAD + FRAME + VERTEX_IN + `
+layout(location=9) in vec4 iU;     // what to add to where it is, to get where it was
+layout(location=10) in vec4 iV;
+layout(location=11) in vec4 iW;
+uniform float uThen; uniform vec2 uPixel; out vec3 vNow; out vec3 vWas;
+void main() {
+  vec3 n; vec3 p = place(n), at = aPos; n = aNor.xyz;
+  if (iFx.y < -0.5) spine(at, n);
+  vec4 q = vec4(at, 1.0), a = uView * vec4(p, 1.0), b = uView * vec4(p + vec3(dot(iU, q), dot(iV, q), dot(iW, q)), 1.0);
+  vNow = a.xyw; vWas = b.xyw;
+  // Two dots further on than it is, or the smoothed edge in front would stay behind as a sharp line.
+  vec2 d = (a.xy / a.w - b.xy / b.w) / uPixel; a.xy += d * uPixel * min(1.0, 4.0 / max(length(d), 1e-3)) * a.w;
+  gl_Position = uThen > 0.5 ? b : a;
+}`,
+  fs: HEAD + `
+in vec3 vNow; in vec3 vWas; out vec4 o; uniform sampler2D uTex; uniform vec2 uPixel;
+vec3 tap(vec2 t) { vec3 c = textureLod(uTex, t, 0.0).rgb; return c * c; }
+void main() {
+  // From where it was to where it is, as a part of the picture, and never further than a sixteenth of its height.
+  vec2 t = gl_FragCoord.xy * uPixel, way = (vNow.xy / vNow.z - vWas.xy / vWas.z) * 0.5, tall = way * vec2(uPixel.y / uPixel.x, 1.0);
+  way *= min(1.0, 0.0625 / max(length(tall), 1e-5));
+  vec3 c = tap(t) + tap(t + way * 0.2) + tap(t + way * 0.4) + tap(t + way * 0.6) + tap(t + way * 0.8) + tap(t + way);
+  o = vec4(sqrt(c / 6.0), 1.0);
+}`,
+};
+
+/**
  * Up to the size of the screen, with a little grain. A picture drawn with fewer dots than the screen has is sharpened on the way,
  * after the sharpening half (RCAS) of AMD FidelityFX Super Resolution 1.0, Copyright (c) 2021 Advanced Micro Devices, Inc., MIT licence.
  * Its other half, which enlarges along edges, was tried: on an M1 Pro it costs more than drawing enough dots to look as good.
