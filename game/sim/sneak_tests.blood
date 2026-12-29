@@ -243,3 +243,61 @@ test "a macaque leaves its post for a coconut, eats it and goes back" {
     s.mobs[0].kind = AUDITOR
     assert !s.tempted(0, TICK)
 }
+
+/// Beside the body of a clerk, with its pockets open.
+priv fn over_a_body(kind: u32) -> Sim {
+    let s = by_oneself(0)
+    s.me.x = -3.0
+    s.me.z = -1.0
+    s.add_mob(kind, -3.0, -0.4, -3.0, -0.4, 0.5, 0)
+    s.mobs[0].hp = 0.0
+    s.fell(0, 0.0, 1.0)
+    for i in 0..s.caches.len() { if s.caches[i].kind == 5 { s.open = i.to_i32() } }
+    assert s.open >= 0
+    move s
+}
+
+test "a clerk's coat fools clerks and not auditors, and there is one to a body" {
+    for kind in [CLERK, AUDITOR] {
+        let s = over_a_body(CLERK)
+        assert s.obey(simply(.Dress)) && s.me.guise is .Some(_) && s.open < 0
+        for i in 0..s.caches.len() { if s.caches[i].kind == 5 { s.open = i.to_i32() } }
+        s.me.guise = .None
+        assert !s.obey(simply(.Dress))
+        s.open = -1
+        s.me.guise = .Some(Guise { hot: 0.0 })
+        assert watcher(mut s, kind, 7.0)
+        let_pass(mut s, 60)
+        assert (s.mobs[1].notice > 0.05) == (kind == AUDITOR)
+    }
+}
+
+test "a boar has no coat to lend" {
+    let s = over_a_body(BOAR)
+    assert !s.obey(simply(.Dress)) && s.me.guise is .None
+}
+
+test "nobody changes while being watched" {
+    let s = over_a_body(CLERK)
+    assert watcher(mut s, CLERK, 6.0)
+    s.mobs[1].sees = true
+    assert !s.obey(simply(.Dress)) && s.me.guise is .None
+}
+
+test "a shot gives the coat away, and so does standing too close" {
+    let s = over_a_body(CLERK)
+    let _ok = s.obey(simply(.Dress))
+    assert watcher(mut s, CLERK, 7.0)
+    let w = idle_intent()
+    w.peck = true
+    s.tick(w)
+    let_pass(mut s, 200)
+    assert s.me.guise is .None
+    let s = over_a_body(CLERK)
+    let _ok = s.obey(simply(.Dress))
+    assert watcher(mut s, CLERK, 2.0)
+    let_pass(mut s, 20)
+    assert s.me.guise is .Some(_)
+    let_pass(mut s, 200)
+    assert s.me.guise is .None
+}

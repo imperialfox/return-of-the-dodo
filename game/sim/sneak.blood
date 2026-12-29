@@ -128,6 +128,68 @@ pub fn Sim.find_nook(mut s: Sim) {
     }
 }
 
+// ── somebody else's coat ────────────────────────────────────────────────────────────────────────
+
+/// The coat of a Company clerk, on a dodo. `hot` counts down after doing something no clerk would.
+@derive(Copy, std.Json)
+pub struct Guise { pub hot: f32 }
+
+/// Near enough to notice the beak.
+pub const BEAK: f32 = 2.5
+/// How long a shot or a peck is remembered against the coat.
+const SCANDAL: f32 = 4.0
+
+/// The body whose pockets are open, if it still has a coat that would do.
+pub fn Sim.coat_here(s: Sim) -> Option<u64> {
+    if s.open < 0 || s.phase != .Raid || s.horde.len() > 0 || s.me.guise is .Some(_) { return .None }
+    let c = s.open.to_u64()
+    if c >= s.caches.len() || s.caches[c].kind != 5 { return .None }
+    let i = s.caches[c].breed.to_u64()
+    if i >= s.mobs.len() || s.mobs[i].kind != CLERK && s.mobs[i].kind != AUDITOR || s.mobs[i].coatless is .Some(_) { return .None }
+    .Some(i)
+}
+
+/// Put it on, if nobody is looking.
+pub fn Sim.borrow_coat(mut s: Sim) -> bool {
+    let .Some(i) = s.coat_here() else { return false }
+    for k in 0..s.mobs.len() {
+        if s.mobs[k].mood != .Dead && s.mobs[k].sees && s.minds(k) { s.say("Not while somebody is watching."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    }
+    s.mobs[i].coatless = .Some(true)
+    s.me.guise = .Some(Guise { hot: 0.0 })
+    s.open = -1
+    s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
+    s.say("You are now a clerk. Walk like one.")
+    true
+}
+
+fn Sim.guise_tick(mut s: Sim, want: Intent, dt: f32) {
+    let .Some(g) = s.me.guise else { return }
+    g.hot = if want.fire || want.peck || s.toss > 0.0 && is_pot(s.ready_throw()) { SCANDAL } else { maxf(g.hot - dt, 0.0) }
+    s.me.guise = .Some(g)
+}
+
+/// Does this one take the dodo for a colleague?
+pub fn Sim.fooled(s: Sim, i: u64, d: f32) -> bool {
+    let .Some(g) = s.me.guise else { return false }
+    if g.hot > 0.0 || s.me.sprint || d < BEAK || keen(s.mobs[i].kind) { return false }
+    s.mobs[i].mood != .Combat && s.mobs[i].mood != .Windup
+}
+
+/// How fast it makes up its mind about a dodo in a coat that is behaving itself, or was until now.
+fn Sim.doubt(s: Sim, i: u64) -> f32 {
+    let .Some(g) = s.me.guise else { return 1.0 }
+    if g.hot > 0.0 || keen(s.mobs[i].kind) { 1.0 } else { 0.25 }
+}
+
+/// This one has seen the dodo for what it is, and says so.
+fn Sim.see_through(mut s: Sim, i: u64) {
+    if s.me.guise is .None || !s.mobs[i].sees || !s.minds(i) { return }
+    s.me.guise = .None
+    s.say("They have seen through the coat.")
+    s.emit(.Rustle, s.me.x, s.me.z, 1.0, 0.0)
+}
+
 // ── light ───────────────────────────────────────────────────────────────────────────────────────
 
 /// How far a lantern spoils the dark round it.

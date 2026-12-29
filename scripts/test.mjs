@@ -37,7 +37,7 @@ const RULES = [
   [/^game\/sim\/(save|profile|state)\.blood$/, 'rule', `saves parts shelf tape raid ship lab together wire`], [/^game\/sim\/reel\.blood$/, 'rule', 'tape shelf wire'],
   [/^game\/sim\/(sim|player|util)\.blood$/, 'rule', 'raid coast throw melee flee lab saves shelf monkey faults together wire'],
   [/^game\/sim\/(mobs|hunt|sight|nav|throng)\.blood$/, 'rule', 'raid flee foe chief tracker cartographer horde coast lab'],
-  [/^game\/sim\/sneak\.blood$/, 'screen', 'sneak throw'],
+  [/^game\/sim\/sneak\.blood$/, 'screen', 'sneak throw'], [/^game\/sim\/peep(_tests)?\.blood$/, 'rule', 'walls sneak throw'],
   [/^game\/sim\/items\.blood$/, 'rule', 'raid parts lab compare about find'], [/^game\/sim\/fittings\.blood$/, 'rule', 'parts shots'], [/^game\/sim\/outfit\.blood$|^game\/(app|sim)\/tweaks(_tests)?\.blood$/, 'screen', 'hatch'],
   [/^game\/sim\/(cases|demand|glean|cover)\.blood$/, 'rule', 'about find again hatch'], [/^game\/sim\/clothes\.blood$|^game\/art\/clothes\.blood$/, 'rule', 'glass'],
   [/^game\/sim\/(kegs|traps|works)\.blood$|^game\/art\/yard\.blood$/, 'rule', 'traps highlands'], [/^game\/sim\/pots\.blood$/, 'rule', 'throw'], [/^game\/(sim|art)\/mill\.blood$|^game\/sim\/(motor|drill)\.blood$/, 'rule', 'horde'],

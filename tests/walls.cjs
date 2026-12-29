@@ -1,4 +1,4 @@
-// A dodo and a wall: it bumps once, pushes with slipping feet, slides along at a slant, and is heard doing it.
+// A dodo and a wall: it bumps once, pushes with slipping feet, slides along at a slant, is heard doing it, and looks round the end.
 // node tests/walls.cjs [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, hands } = require('./driver.cjs');
 const out = process.argv[2] || '/tmp'; let bad = 0;
@@ -36,5 +36,12 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
 
   // Back to the wall, with nothing to do.
   await warp(18.55, 46.8); await face(1, 0.2); await step(240); await g.shot(`${out}/walls_lean.jpg`); h = await heard(); check(!h.bumps.length && !h.feet.length, 'leaning is quiet', h);
+  // Round the south-east corner: only while it aims, steadily, and with its feet where they were.
+  const west = () => page.evaluate(() => dodo.g.floats('rays', 5, 1024).data[192 * 4]);
+  await face(-1, 0.05); await warp(18.62, 47.75); const feet = await me(), shut = await west();
+  await page.mouse.down({ button: 'right' }); await step(25); let least = 99; for (let i = 0; i < 40; i++) { await step(2); least = Math.min(least, await west()); }
+  await g.shot(`${out}/walls_peek.jpg`); const at = await me(); check(shut < 1 && least > 4, 'aiming at the end of a wall sees past it, without a flicker', { shut, least });
+  check(Math.hypot(at.x - feet.x, at.z - feet.z) < 0.02, 'and only the head goes', { feet, at });
+  await page.mouse.up({ button: 'right' }); await step(30); check(await west() < 1, 'letting go brings the head back', await west());
   check(!g.errors.length, 'no errors', g.errors); await g.browser.close(); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
