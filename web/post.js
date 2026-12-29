@@ -52,7 +52,7 @@ export class Post {
   }
 
   /** Where this dodo stands in the Nest. The seconds show that somebody is still there. */
-  about() { return { w: this.host.here(), g: this.host.tag(), c: Math.floor(performance.now() / 1000) }; }
+  about() { return { w: this.host.here(), g: (this.host.tag?.() ?? ''), c: Math.floor(performance.now() / 1000) }; }
 
   close() { this.want = 0; this.rule = null; if (this.raid) return; this.j = null; this.turn = (this.turn || 0) + 1; this.note = null; this.bye = 8; this.put(); }
 
