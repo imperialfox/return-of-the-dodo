@@ -13,7 +13,7 @@ const ALL = ['mouse', 'touch', 'pad'], S = {};
 /** A suite: seconds for one run on GitHub's machines, four at a time (a thread's own machine takes about a third), the ways it can be run, and what it needs. `looks`: it measures its pictures, so all are drawn; `alone`: it keeps real time, so a busy machine makes it fail falsely. */
 const suite = (names, s, ways = ALL, more = {}) => { for (const n of names.split(' ')) S[n] = { s, ways, ...more }; };
 suite('about again chores compare find jobs keep loan marks roam sight graphics ferry', 15); suite('deck', 30, ['']); suite('hatch', 20); suite('line', 35); suite('home', 40); suite('zoom', 32);
-suite('doors food glass fidget parts tracker', 60); suite('bar blood cartographer chief highlands proofs throw wiki', 82);
+suite('doors food glass fidget parts tracker', 60); suite('bar blood cartographer chief highlands proofs wiki', 82); suite('throw', 82, ALL, { looks: true });
 suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
 suite('ropes', 60); suite('wear', 25); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch'], { looks: true }); suite('coast', 42, ['boat', 'cyclone', 'boss']);
 suite('pace speed pointer shots ears', 18, ['']); suite('feel flee gauge stick', 35, ['']); suite('saves foe', 83, ['']); suite('guns', 130, ['']); suite('music', 170, ['']); suite('design', 200, ['']);

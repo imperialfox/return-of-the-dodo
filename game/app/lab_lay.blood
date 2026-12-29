@@ -115,12 +115,25 @@ pub fn App.lay_up(mut a: App) {
     let bh = b.h - 10.0
     let how = if a.ui.dev == .Touch { "Tap the floor" } else if a.ui.dev == .Pad { a.ui.grips(if long { "RT places, X turns, B is done" } else { "RT places, B is done" }) } else if long { "Click the floor. R turns it" } else { "Click the floor" }
     let size: f32 = if a.ui.small { 16.0 } else { 19.0 }
-    a.ui.text(HEAD, size, b.x + 14.0, b.y + b.h * 0.33, name, GOLD, 1.0, .Left)
-    a.ui.text(BODY, size * 0.8, b.x + 14.0, b.y + b.h * 0.72, how, CREAM, 1.0, .Left)
+    a.ui.text(HEAD, size, b.x + 14.0, b.y + b.h * (if a.ui.dev == .Pad { 0.5 } else { 0.33 }), name, GOLD, 1.0, .Left)
+    if a.ui.dev == .Pad {
+        // Keys on their caps, at the far end, where the others have their buttons.
+        let at = b.x + b.w - 14.0
+        for (key, say) in [("B", "Done"), ("X", if long { "Turn" } else { "" }), (a.ui.grips("RT"), if brush == B_AWAY { "Take away" } else { "Place" })] {
+            if say.len() == 0 { continue }
+            at -= a.ui.width(BODY, 16.0, say)
+            a.ui.text(BODY, 16.0, at, b.y + b.h * 0.5, say, CREAM, 1.0, .Left)
+            at -= sim.maxf(a.ui.width(HEAD, 14.0, key) + 14.0, 24.0) + 6.0
+            let _ = a.key_cap(at, b.y + b.h * 0.5, key)
+            at -= 18.0
+        }
+    } else { a.ui.text(BODY, size * 0.8, b.x + 14.0, b.y + b.h * 0.72, how, CREAM, 1.0, .Left) }
     if build {
         // One press from any of them to any other.
         let bh: f32 = if a.ui.small { 42.0 } else { 46.0 }
         let w = (b.w + 5.0) / BRUSHES.len().to_f32() - 5.0
+        // A controller goes along them with the shoulders.
+        if a.ui.dev == .Pad { let mid = b.y + b.h + 6.0 + bh * 0.5; let _ = a.key_cap(b.x - 38.0, mid, a.ui.grips("LB")); let _ = a.key_cap(b.x + b.w + 6.0, mid, a.ui.grips("RB")) }
         for i in 0..BRUSHES.len() {
             let q = rect(b.x + i.to_f32() * (w + 5.0), b.y + b.h + 6.0, w, bh)
             let on = brush == i.to_u32()
