@@ -122,7 +122,7 @@ pub fn Scene.yard(mut c: Scene, s: sim.Sim, dt: f32) {
         if !c.visible(q.x, q.z, 2.0) || !made_out(s, q) { continue }
         let near = s.focus == .Trap && s.focus_i < s.traps.len() && s.traps[s.focus_i].x == q.x && s.traps[s.focus_i].z == q.z
         let k = PLAIN
-        if near { k.flash = 0.10 + 0.08 * (t * 6.0).sin() }
+        k.flash = c.warmth(q.x, q.z, near) * WARM_FLASH
         c.draw(M_GOODS + sim.B_POWDER + q.what, M.at(q.x, s.world.y(q.x, q.z) + 0.04, q.z).yaw(q.x + q.z).size(0.85), k, true)
     }
     // Lanterns that are out: soot over the glass, which is part of the post.
@@ -144,7 +144,7 @@ pub fn Scene.yard(mut c: Scene, s: sim.Sim, dt: f32) {
         c.turned = c.turned + dt * 3.6 * fast
         let e = M.at(q.x, y + (t * 23.0).sin() * 0.008 * fast, q.z - 1.4)
         let k = PLAIN
-        if s.focus == .Works { k.flash = 0.07 + 0.05 * (t * 6.0).sin() }
+        k.flash = c.warmth(q.x, q.z, s.focus == .Works) * 0.07
         c.draw(M_ENGINE, e, k, true)
         for n in 0..2u32 { c.draw(M_GEAR + n, e, k, true) }
         c.draw(M_FLYWHEEL, e.go(1.05, 1.12, 0.0).roll(c.turned), k, true)
