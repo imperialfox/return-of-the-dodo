@@ -53,7 +53,7 @@ export class Renderer {
     this.rays = this.texture(256, 1, gl.RGBA32F, gl.RGBA, gl.FLOAT, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     this.blank = this.texture(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST, new Uint8Array([255, 255, 255, 255]));
-    this.font = this.icons = this.map = this.noise = this.blank;
+    this.font = this.icons = this.map = this.noise = this.soil = this.turf = this.blank;
   }
 
   compile(src) {
@@ -257,7 +257,7 @@ export class Renderer {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     let u = this.use('mesh'); this.hero = u.uHero; this.light(u, f); this.runs(f, false); this.hero = null;
     const land = this.meshes.get(f.world);
-    u = this.use('ground'); this.light(u, f); this.bind(u.uSplat, 2, this.lands[f.map] || this.lands[0]);
+    u = this.use('ground'); this.light(u, f); this.bind(u.uSplat, 2, this.lands[f.map] || this.lands[0]); this.bind(u.uSoil, 3, this.soil); this.bind(u.uTurf, 4, this.turf);
     if (land) { gl.bindVertexArray(land.vao); gl.drawElements(gl.TRIANGLES, land.count, land.type, 0); this.stats.draws++; this.stats.tris += land.tris; }
     gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     if (f.markCount) { u = this.use('marks'); this.light(u, f); gl.depthMask(false); gl.bindVertexArray(this.markVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.markCount / 14); gl.depthMask(true); this.stats.draws++; }

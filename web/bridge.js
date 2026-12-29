@@ -129,7 +129,7 @@ export async function furnish(game, r, note = async () => {}) {
   const ids = [], some = (from, to) => { for (let i = from; i < to; i++) ids.push(i); };
   some(0, GOODS + 128);
   for (const [map, parts] of [[1, 13], [0, 40], [2, 5], [3, 26], [4, 5]]) some(WORLD + map * 50, WORLD + map * 50 + parts); // the Nest, the coast, the test room, the highlands, the mill of horde mode
-  const total = ids.length + 7;
+  const total = ids.length + 9;
   let done = 0;
   for (const id of ids) {
     const m = game.mesh(id);
@@ -137,6 +137,8 @@ export async function furnish(game, r, note = async () => {}) {
     await note(++done, total);
   }
   r.noise = r.image(game.paint(1), 256, 256, true); await note(++done, total);
+  r.soil = r.image(game.paint(7), 512, 512, true); await note(++done, total);
+  r.turf = r.image(game.paint(8), 512, 512, true); await note(++done, total);
   r.lands = {}; r.maps = {}; r.covers = {}; // by map number
   for (const [map, splat, chart, cover] of [[0, 0, 2, 5], [3, 3, 4, 6]]) {
     r.covers[map] = r.texture(256, 256, r.gl.RGBA8, r.gl.RGBA, r.gl.UNSIGNED_BYTE, r.gl.NEAREST, game.paint(cover)); await note(++done, total);

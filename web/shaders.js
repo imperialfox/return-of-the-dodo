@@ -222,12 +222,12 @@ out vec3 vP; out vec3 vN; out vec2 vK;
 void main() { vP = aPos; vN = aNor.xyz; vK = aCol.rg * aCol.rg; gl_Position = uView * vec4(aPos, 1.0); }`,
   fs: HEAD + FRAME + LIGHT + `
 in vec3 vP; in vec3 vN; in vec2 vK;
-uniform sampler2D uSplat;
+uniform sampler2D uSplat, uSoil, uTurf;
 out vec4 o;
 void main() {
   vec2 w = vP.xz;
   mat2 r1 = mat2(0.829, 0.559, -0.559, 0.829), r2 = mat2(0.454, -0.891, 0.891, 0.454);
-  vec4 n1 = texture(uNoise, r1 * w * 0.031), n2 = texture(uNoise, r2 * w * 0.133 + 0.3), n3 = texture(uNoise, r1 * w * 0.61);
+  vec4 n1 = texture(uNoise, r1 * w * 0.031), n2 = texture(uNoise, r2 * w * 0.133 + 0.3);
   vec3 n = normalize(vN);
   vec3 c; float rough = 0.95, ao = 1.0;
   if (uCone.w > 0.5) {
@@ -235,31 +235,44 @@ void main() {
   } else {
     vec4 s = texture(uSplat, (w + (n2.rg - 0.5) * 0.9) / 128.0 + 0.5);
     ao = texture(uSplat, w / 128.0 + 0.5).a;
-    float t = vK.x;
-    vec3 grass = mix(vec3(0.070, 0.128, 0.034), vec3(0.205, 0.205, 0.062), smoothstep(0.25, 0.75, t * 0.75 + n1.r * 0.35));
-    grass *= 0.74 + 0.5 * n3.r * n2.g + 0.16 * n3.g;
-    grass *= 0.90 + 0.22 * smoothstep(0.3, 0.8, texture(uNoise, r2 * w * vec2(1.9, 0.9)).b);
+    // Earth and turf, painted in game/art/soil.blood. Each is laid twice, turned and shifted, and one gives way to the other in patches, so no eye finds the repeat.
+    float swap = smoothstep(0.44, 0.56, n2.b);
+    vec4 e1 = texture(uSoil, r1 * w * 0.34), e2 = texture(uSoil, r2 * w * 0.29 + 0.37), g1 = texture(uTurf, r2 * w * 0.40), g2 = texture(uTurf, r1 * w * 0.35 + 0.61);
+    e1.ba = (e1.ba - 0.5) * r1; e2.ba = (e2.ba - 0.5) * r2; g1.ba = (g1.ba - 0.5) * r2; g2.ba = (g2.ba - 0.5) * r1;
+    vec4 e = mix(e1, e2, swap), g = mix(g1, g2, swap);
+    float stone = smoothstep(0.30, 0.42, e.g), high = step(2.5, uTiltK.w), t = vK.x;
+    // Whichever stands higher at the border wins it, so grass ends in blades and stones stick out of it.
+    float stand = (e.r - g.r) * 0.55;
+    vec3 grass = mix(vec3(0.062, 0.122, 0.030), vec3(0.190, 0.200, 0.055), smoothstep(0.25, 0.75, t * 0.75 + n1.r * 0.35));
+    vec3 blades = grass * mix(0.42, 1.42, smoothstep(0.10, 0.95, g.r)) * mix(vec3(0.86, 1.0, 0.92), vec3(1.22, 1.06, 0.84), g.g);
     // The highlands are greener and darker, and moss takes the bare places.
-    float high = step(2.5, uTiltK.w);
-    grass = mix(grass, vec3(grass.r * 0.55, grass.g * 0.84, grass.b * 0.95), high);
+    blades = mix(blades, blades * vec3(0.55, 0.84, 0.95), high);
+    vec3 earth = mix(vec3(0.235, 0.105, 0.052), vec3(0.40, 0.205, 0.105), n2.r) * mix(0.60, 1.30, smoothstep(0.16, 0.58, e.r));
+    vec3 pebble = mix(vec3(0.27, 0.205, 0.155), vec3(0.50, 0.41, 0.31), smoothstep(0.42, 1.0, e.g)) * mix(0.62, 1.12, smoothstep(0.40, 0.80, e.r));
+    earth = mix(earth, pebble, stone * 0.92);
     // Bare red earth shows through where the grass is thin.
-    vec3 dirt = mix(vec3(0.235, 0.105, 0.052), vec3(0.40, 0.205, 0.105), n2.r) * (0.88 + 0.24 * n3.b);
-    float bare = smoothstep(0.60, 0.74, n1.g + (n3.r - 0.5) * 0.25);
-    c = mix(grass, dirt, bare * mix(0.75, 0.45, high));
-    vec3 straw = mix(vec3(0.21, 0.145, 0.060), vec3(0.38, 0.29, 0.13), n3.g) * (0.7 + 0.5 * n3.r);
-    c = mix(c, straw, s.b * smoothstep(0.25, 0.55, n2.b + 0.2));
-    float d = smoothstep(0.35, 0.65, s.r + (n3.g - 0.5) * 0.5);
-    // Cart ruts and pebbles.
-    vec3 road = dirt * mix(0.88, 1.18, n1.b);
-    float peb = smoothstep(0.80, 0.90, texture(uNoise, r2 * w * 0.42).a) * smoothstep(0.45, 0.6, n2.b);
-    road = mix(road, vec3(0.40, 0.32, 0.25) * (0.7 + 0.5 * n3.r), peb * 0.75);
-    c = mix(c, road, d);
-    vec3 sand = mix(vec3(0.62, 0.47, 0.285), vec3(0.80, 0.655, 0.44), n2.g) * (0.92 + 0.13 * n3.r);
-    sand *= 0.94 + 0.09 * sin((w.x * 0.6 + w.y * 2.6) * 1.5 + n1.r * 14.0);
-    sand = mix(sand, vec3(0.115, 0.095, 0.08) * (0.7 + 0.7 * n3.r), high);
-    c = mix(c, sand, smoothstep(0.35, 0.65, s.g + (n3.b - 0.5) * 0.35));
-    vec3 rock = mix(vec3(0.075, 0.072, 0.078), vec3(0.17, 0.155, 0.15), n2.r) * (0.7 + 0.6 * n3.g);
-    c = mix(c, rock, clamp(vK.y + smoothstep(0.86, 0.68, n.y), 0.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, n.y) * 0.4));
+    float bare = smoothstep(-0.05, 0.05, n1.g - mix(0.68, 0.73, high) + stand * 0.42);
+    float road = smoothstep(-0.10, 0.10, s.r - 0.5 + stand * 0.75);
+    float open = max(road, bare);
+    c = mix(blades, mix(earth, earth * mix(0.90, 1.14, n1.b), road), open);
+    // The turf is thicker than the road, and throws a thin shade on it.
+    c *= 1.0 - 0.34 * open * smoothstep(0.30, 0.0, max(s.r - 0.5, n1.g - mix(0.68, 0.73, high)) * 2.0 + stand * 0.4);
+    vec3 straw = mix(vec3(0.17, 0.110, 0.046), vec3(0.42, 0.32, 0.145), smoothstep(0.1, 0.95, g.r)) * mix(0.85, 1.15, g.g);
+    float husk = s.b * smoothstep(0.02, 0.14, n2.b - 0.38 + (g.r - 0.5) * 0.3);
+    c = mix(c, straw, husk);
+    float rise = mix(0.80, 1.5, open);
+    vec2 tip = mix(g.ba, e.ba, open * (1.0 - husk));
+    // Sand: long ripples that wander and fork, and now and then something washed up.
+    float bank = (w.x * 0.6 + w.y * 2.6) * 1.5 + n1.r * 14.0 + n2.g * 5.0, dune = sin(bank);
+    float shore = smoothstep(-0.10, 0.10, s.g - 0.5 + (mix(e.r, g.r, step(0.5, s.g)) - 0.42) * 0.35);
+    vec3 sand = mix(vec3(0.62, 0.47, 0.285), vec3(0.80, 0.655, 0.44), n2.g) * (0.94 + 0.075 * dune) * mix(0.93, 1.05, smoothstep(0.2, 0.55, e.r));
+    sand = mix(sand, mix(vec3(0.74, 0.62, 0.50), vec3(0.92, 0.86, 0.76), fract(e.g * 7.0)), stone * step(0.74, e.g) * 0.8);
+    sand = mix(sand, mix(vec3(0.085, 0.072, 0.064), vec3(0.19, 0.165, 0.145), smoothstep(0.25, 0.75, e.r)), high);
+    c = mix(c, sand, shore);
+    tip = mix(tip, e.ba * mix(0.45, 1.3, high) + vec2(0.22, 0.97) * cos(bank) * 0.05 * (1.0 - high), shore);
+    vec3 rock = mix(vec3(0.070, 0.067, 0.074), vec3(0.19, 0.175, 0.165), n2.r) * mix(0.6, 1.35, smoothstep(0.2, 0.7, e.r));
+    float crag = clamp(vK.y + smoothstep(0.86, 0.68, n.y), 0.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, n.y) * 0.4);
+    c = mix(c, rock, crag);
     // Wet sand, then caustics under the shallows.
     float wash = 0.10 + 0.07 * sin(uEye.w * 0.9 + n1.r * 9.0);
     float wet = smoothstep(wash + 0.16, wash - 0.04, vP.y);
@@ -268,10 +281,10 @@ void main() {
       float k = texture(uNoise, w * 0.22 + uEye.w * vec2(0.021, 0.013)).r - texture(uNoise, w * 0.22 - uEye.w * vec2(0.017, 0.022) + 0.4).r;
       c *= 1.0 + 1.4 * pow(1.0 - min(abs(k) * 5.0, 1.0), 4.0) * smoothstep(-2.5, -0.1, vP.y);
     }
-    // Rain makes puddles where the noise says the ground is low.
-    float pud = uSky.w * smoothstep(0.56, 0.66, n1.r + s.r * 0.06);
-    c *= mix(1.0, 0.62, uSky.w); rough = mix(rough, 0.08, pud);
-    n = normalize(n + vec3(n3.r - n3.g, 0.0, n3.b - n3.r) * 0.55 * (1.0 - pud));
+    // Rain fills the low places first: puddles creep out from between the stones.
+    float pud = uSky.w * smoothstep(0.54, 0.60, n1.r + s.r * 0.06 + (0.42 - e.r) * 0.10) * (1.0 - shore) * (1.0 - crag);
+    c *= mix(1.0, 0.62, uSky.w); c = mix(c, c * 0.62 + vec3(0.010, 0.014, 0.018), pud); rough = mix(rough, 0.05, pud);
+    n = normalize(n + vec3(tip.x, 0.0, tip.y) * 1.9 * rise * (1.0 - pud));
   }
   // Ground is the stage: less colour and less speckle than whoever stands on it.
   if (uCone.w < 0.5) { float q = dot(c, vec3(0.3, 0.55, 0.15)); vec3 calm = mix(vec3(q), c, 0.93); calm = calm * mix(1.0, pow(0.16 / max(q, 0.02), 0.20), 0.8); c = calm * 0.97; }

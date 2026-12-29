@@ -67,3 +67,17 @@ Measured at six places (beach, village, mill, cane, highland bridge, highland ca
 ## The turned camera and the softer light, 2026-12-28
 
 Old build against new, three alternating runs, 1280 × 720, software drawing in Chromium, middle of 13 pictures. The village took 983 ms before and 984 after. Under the big tree at the mill it went from 1,218 to 1,371 ms, 13% more, because leaves now test whether they stand before an animal in view. Working out a picture stays at 0.3 to 0.4 ms, and triangles are within 1%. Not measured on the Mac or an iPhone: compare the next records there, in woods above all. If woods are slow, the first thing to drop is `uGaps` (the openings round enemies), then the soft edge of sight.
+
+## Denser ground, undergrowth and trees, 2026-12-29
+
+Old build (94e96c6) against new, turn about on the same pictures, 1280 × 720, software drawing in Chromium, middle of five. Not measured on the Mac or an iPhone: compare the next records there.
+
+| Place | Picture before | after | Blood before | after | Triangles before | after |
+|---|---|---|---|---|---|---|
+| Meadow | 835 ms | 991 ms | 0.39 ms | 0.26 ms | 157,000 | 206,000 |
+| Village | 881 | 1,030 | 0.32 | 0.25 | 441,000 | 496,000 |
+| Beach | 901 | 985 | 0.36 | 0.21 | 127,000 | 156,000 |
+| Wood | 1,111 | 1,432 | 0.39 | 0.40 | 747,000 | 956,000 |
+| Highland forest | 1,013 | 1,250 | 0.43 | 0.35 | 312,000 | 537,000 |
+
+A software renderer pays far more for triangles than a graphics card does. Blood got quicker because plants now stand in plots nine metres wide (`Scene.plant`), and a plot out of the picture is passed over in one look. Loading takes about 0.2 s longer. If it is slow: fewer leaves in `Pen.crown` first, then a wider step in `undergrowth`, then one tile instead of two in the `ground` shader.
