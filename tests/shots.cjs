@@ -86,6 +86,12 @@ const longest = (a) => Math.max(0, ...a.flatMap((f) => f.fl.map((q) => q.long)))
   check(steps(mag) === 'start 0 1 2 3 done', 'a magazine out, in, tapped, and the slide', mag);
   check(steps(shells) === 'start 0 4 done' && steps(wheel) === 'start 0 4 4 4 done', 'loose rounds one by one, as many as are missing', [shells, wheel]);
   check(steps(quit).startsWith('start 0') && !steps(quit).includes('done') && quit.length < 5, 'a reload given up falls silent', quit);
+  // The gun comes apart while it is loaded, in the same time, and is whole again after it, or as soon as it is given up.
+  const parts = () => g.page.evaluate(() => { dodo.frame(1 / 60, false); const q = dodo.g.words('runs', 0, 2048), got = []; for (let i = 0; i + 3 < q.n; i += 4) if (q.data[i] >= 221 && q.data[i] < 233) got.push(q.data[i]); return got.sort().join(' '); });
+  await arm(g, h, [4, 8, 3], 0); const whole = await parts(); await g.page.keyboard.down('r'); await g.step(4); await g.page.keyboard.up('r'); const out_ = await parts(); await g.step(38); const belt = await parts(); await g.step(110); const shut = await parts();
+  check(whole === '' && out_ === '224 230' && belt === '224' && shut === '', 'a magazine leaves the gun, goes to the belt and comes back', [whole, out_, belt, shut]);
+  await arm(g, h, [3, 7, 0], 0); await g.page.keyboard.down('r'); await g.step(30); await g.page.keyboard.up('r'); const broke = await parts(); await g.page.keyboard.press('Space'); await g.step(30); const gone = await parts();
+  check(broke === '223 229' && gone === '', 'a shotgun breaks open, and is whole when the reload is given up', [broke, gone]);
   const before = await g.page.evaluate(() => { dodo.give(1, dodo.take(1).replace(/,"rumble":[^}]*/, '')); return JSON.parse(dodo.take(1)); });
   check(before.rumble > 0.79 && before.rumble < 0.81 && before.bar.length > 0, 'settings from before the rumble still load', before.rumble);
   check(g.errors.length === 0, 'no errors', g.errors);
