@@ -65,7 +65,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  line $
     if (!touch) {
       await run('freecam'); const a = await probe(); await g.page.keyboard.down('d'); await g.step(30); await g.page.keyboard.up('d'); const b = await probe();
       check(Math.hypot(a.x - b.x, a.z - b.z) < 0.05 && /Free camera/.test(await said()), 'the camera goes without the dodo', [a, b, await said()]); await shot('freecam'); await run('freecam off');
-      await run('bind h rupees 777'); const m = (await probe()).cash; await g.key('h'); await g.step(2); check((await probe()).cash !== m, 'a bound key runs its command', [m, (await probe()).cash]); await run('bind h off');
+      await run('bind j rupees 777'); const m = (await probe()).cash; await g.key('j'); await g.step(2); check((await probe()).cash !== m, 'a bound key runs its command', [m, (await probe()).cash]); await run('bind j off');
       const file = g.page.waitForEvent('download', { timeout: 15000 }).catch(() => null); await run('screenshot'); await g.step(4); const d = await file; check(d && /^dodo.*\.png$/.test(d.suggestedFilename()), 'a picture is saved', d && d.suggestedFilename());
     }
     await run('hideui'); await g.step(200); check(!/Test room/.test(await said()), 'the interface is out of the picture', await said());
