@@ -59,7 +59,10 @@ const fingers = async (page) => { const c = await page.context().newCDPSession(p
   check(low < full - 15, 'and it hurts to wait for what comes down', [full, low]); check((await read()).phase === 1, 'but one salvo is not the end');
 
   await begin(40.5, 28, [40, 19], { ...fight, lx: 40, lz: 19, yaw: 3.1 });
-  check(!await until((m) => m.mood === 'Windup', 420), 'nobody is shelled under a roof'); await g.shot(`${out}/survey_${how}_roof.jpg`);
+  // It ends early once his staff, which hurts twice as much since 2026-12-29, has all but beaten somebody who only stands there.
+  let flags = false, hp = 100;
+  for (let i = 0; i < 420 && !flags && hp > 35; i++) { await step(3); flags = (await it()).mood === 'Windup'; hp = (await read()).hp; }
+  check(hp < 100, 'he finds somebody under a roof', hp); check(!flags, 'nobody is shelled under a roof'); await g.shot(`${out}/survey_${how}_roof.jpg`);
 
   // Aims at him and shoots, a round at a time, until `f` is so.
   const size = page.viewportSize(), finger = touch ? await fingers(page) : null;
