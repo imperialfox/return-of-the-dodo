@@ -1,0 +1,104 @@
+/// Rooms of one's own, their codes, and rooms made up from a number.
+namespace sim
+
+priv fn built() -> Sim {
+    let s = Sim.test_room(5)
+    s.dismiss()
+    assert s.set_wall(P_WALL, 3.1, -1.9, false) && s.set_wall(P_WALL, -4.0, 0.0, true) && s.set_wall(P_BAGS, -2.0, 4.0, false)
+    assert s.set_keg(-8.0, 2.0) && s.set_crate(-8.0, -4.0, 1)
+    assert s.recruit(Recruit { kind: AUDITOR, gun: G_SHOT, stout: 2.0, post: 0 }, .Some(p2(-6.0, -7.0)))
+    assert s.recruit(Recruit { kind: BOAR, gun: 0, stout: 1.0, post: ASLEEP }, .Some(p2(2.0, 5.0)))
+    move s
+}
+
+test "a wall stops feet and rounds, and stands there again in a recording" {
+    let s = built()
+    assert s.world.blocked(3.0, -2.0, 0.2) && !s.world.sees(3.0, 0.0, 3.0, -4.0) && s.world.sees(5.5, 0.0, 5.5, -3.9)
+    let .Some(q) = from_still(s.still_text()) else { assert false; return }
+    assert q.puts.len() == s.puts.len() && q.world.blocked(3.0, -2.0, 0.2) && !q.world.sees(3.0, 0.0, 3.0, -4.0)
+    // Not on anybody, not twice in one place, and not through the outer wall.
+    assert !s.set_wall(P_WALL, s.me.x, s.me.z, false) && !s.set_wall(P_WALL, 3.0, -2.0, false) && !s.set_wall(P_WALL, 13.8, 0.0, false)
+    s.puts[0].what = .Some(9)
+    assert !(from_still(s.still_text()) is .Some(_))
+}
+
+test "what was put there can be taken away, and the rest stays" {
+    let s = built()
+    let n = s.puts.len()
+    assert !s.take_up(12.0, -5.0)
+    assert s.take_up(3.4, -2.0) && s.puts.len() == n - 1 && !s.world.blocked(3.0, -2.0, 0.2)
+    let boxes = s.caches.len()
+    assert s.take_up(-8.0, -4.0) && s.caches.len() == boxes - 1 && s.world.blocked(-4.0, 0.0, 0.2)
+    assert s.take_up(-6.0, -7.0) && s.mobs.len() == 1
+    for _i in 0..60u32 { s.tick(idle_intent()) }
+}
+
+test "the furniture goes and comes back, also in a recording" {
+    let s = built()
+    assert s.world.blocked(-6.0, -5.4, 0.1)
+    assert s.furnish(false) && !s.world.blocked(-6.0, -5.4, 0.1) && s.world.blocked(3.0, -2.0, 0.2)
+    let .Some(q) = from_still(s.still_text()) else { assert false; return }
+    assert q.world.bare && !q.world.blocked(-6.0, -5.4, 0.1)
+    assert s.furnish(true) && s.world.blocked(-6.0, -5.4, 0.1)
+}
+
+test "a room survives being a code, however it is typed" {
+    let s = built()
+    let _ = s.furnish(false)
+    let .Some(l) = s.layout() else { assert false; return }
+    let code = l.code()
+    assert code.len() > 20 && code.len() < 120
+    let .Some(m) = read_code("  ${code.upper()[0..9]}-${code[9..code.len()]}\n") else { assert false; return }
+    assert m.code() == code && m.bare && m.guns == l.guns
+    let t = Sim.test_room(9)
+    assert t.arrange(m)
+    assert t.puts.len() == s.puts.len() && t.mobs.len() == 2 && t.mobs[0].arms() == G_SHOT && t.mobs[1].post == ASLEEP
+    assert t.whole(0) == t.full_hp(AUDITOR) * 2.0 && t.world.blocked(3.0, -2.0, 0.2) && t.pro.worn[0].id == s.pro.worn[0].id
+    for i in 0..2u64 { assert dist(t.mobs[i].x, t.mobs[i].z, s.mobs[i].x, s.mobs[i].z) < 1.0 }
+    let .Some(again) = t.layout() else { assert false; return }
+    assert again.puts.len() == l.puts.len()
+}
+
+test "a code with a slip in it is refused, and rubbish does no harm" {
+    let .Some(l) = built().layout() else { assert false; return }
+    let code = l.code()
+    let caught = 0u32
+    for i in 0..code.len() {
+        let other = if code.byte(i) == '7' { "8" } else { "7" }
+        if !(read_code("${code[0..i]}$other${code[i + 1..code.len()]}") is .Some(_)) { caught += 1 }
+    }
+    // One in a thousand slips through any check of this length.
+    assert caught.to_u64() + 1 >= code.len()
+    assert !(read_code(code[0..code.len() - 2]) is .Some(_)) && !(read_code("") is .Some(_)) && !(read_code("give rifle") is .Some(_)) && !(read_code("${code}77") is .Some(_))
+    let r = Rng.new(8)
+    for _i in 0..500u32 {
+        let v: Vec<u8> = []
+        for _k in 0..8 + r.pick(80) { v.push("0123456789abcdefghjkmnpqrstvwxyz".byte(r.pick(32))) }
+        if read_code(std.text.from_utf8_lossy(v)) is .Some(got) { let s = Sim.test_room(1); assert s.arrange(got); for _k in 0..30u32 { s.tick(idle_intent()) } }
+    }
+}
+
+test "the fullest room fits where rooms are kept" {
+    let l = Layout { bare: true, at: p2(0.0, 7.0), guns: [G_SMG, G_BOLT], puts: [], foes: [] }
+    for i in 0..60u32 { l.puts.push(put_of(P_WALL, (i % 10).to_f32(), (i / 10).to_f32(), true)); l.foes.push((plain_recruit(CLERK), p2((i % 10).to_f32(), (i / 10).to_f32()))) }
+    assert l.code().len() < 700
+    let .Some(m) = read_code(l.code()) else { assert false; return }
+    assert m.puts.len() == 60 && m.foes.len() == 60
+}
+
+test "every challenge can be fought: a number is a fight, and the same one each time" {
+    let kinds = 0u32
+    for n in 1..60u32 {
+        let l = challenge(n)
+        assert l.code() == challenge(n).code()
+        let s = Sim.test_room(2)
+        assert s.arrange(l) && s.living() == l.foes.len().to_u32() && s.living() > 0
+        assert is_gun(s.pro.worn[0].id) && is_gun(s.pro.worn[1].id) && s.pro.worn[0].id != s.pro.worn[1].id
+        for m in s.mobs { assert dist(m.x, m.z, s.me.x, s.me.z) > 4.0 && !s.world.blocked(m.x, m.z, 0.2); kinds |= 1u32 << m.kind }
+        assert !s.world.blocked(s.me.x, s.me.z, 0.2)
+        // Nobody is walled in.
+        for m in s.mobs { let way = s.world.walkable(m.x, m.z); assert way }
+        for _i in 0..60u32 { s.tick(idle_intent()) }
+    }
+    assert kinds > 63
+}
