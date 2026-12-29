@@ -164,6 +164,12 @@ Leaves went from two triangles to four, and a leaf inside a neighbouring clump i
 
 Measured together with the trees above, against the build before both, same method on a busier machine: meadow 1,093 to 1,152 ms, village 1,229 to 1,277, beach 1,167 to 1,178, wood 1,787 to 1,856, highland forest 1,479 to 1,553, so 1 to 5% for the two together. Up to 6 more draws in the village. Not measured on the Mac or an iPhone.
 
+### Water that reacts, and soft reflections (2026-12-29)
+
+Software-drawn browser, 1280 by 720, milliseconds a picture without and with (two rounds by turns, each the fourth fastest of eleven): sea 1137, 1119 and 1174, 1184; beach 1100, 1081 and 1097, 1111; rain 1462, 1442 and 1446, 1450; a lamp in the rain at dusk 1352, 1352 and 1359, 1353. So about 5% more at sea and nothing to tell from noise elsewhere. `tests/cost.cjs`, which only looks at dry places on land: 1% on average. Not measured on the Mac or an iPhone.
+
+The rings and the lamps' reflections are flat patches drawn with the dust, from Balanced up. The damp sand, the flakes of sun and the sheen are a few sums in shaders that were running anyway, and are drawn at every level.
+
 ### Footprints that wear away (2026-12-29)
 
 211 footprints in and around one picture took 1108 ms against 1074 ms with none, about 3%, in a software-drawn browser at 1280 by 720 (middle of nine, by turns). There may be 200 at High, 60 at Low and none on Saver. Not measured on the Mac or an iPhone.

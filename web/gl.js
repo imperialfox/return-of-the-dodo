@@ -304,7 +304,7 @@ export class Renderer {
     const water = this.meshes.get(f.world + 1);
     if (water) { u = this.use('sea'); this.light(u, f); gl.bindVertexArray(water.vao); gl.depthMask(false); gl.drawElements(gl.TRIANGLES, water.count, water.type, 0); this.stats.draws++; }
     gl.depthMask(false);
-    if (f.dustCount) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = this.use('dust'); this.bind(u.uShadow, 0, this.shadowTex); gl.bindVertexArray(this.dustVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.dustCount / 14); this.stats.draws++; }
+    if (f.dustCount) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = this.use('dust'); this.bind(u.uShadow, 0, this.shadowTex); this.bind(u.uNoise, 1, this.noise); gl.bindVertexArray(this.dustVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.dustCount / 14); this.stats.draws++; }
     if (f.rain[0] > 0) {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = this.use('rain'); this.bind(u.uCover, 0, this.covers?.[f.map] || this.blank);
       gl.uniform4fv(u.uRain, f.rain); gl.uniform1f(u.uPixel, 1 / (f.frame[75] * rh));

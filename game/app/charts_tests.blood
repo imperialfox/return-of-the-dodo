@@ -25,3 +25,18 @@ test "a map chosen from beyond the three goes back to the scanner" {
     s.mend()
     assert s.chart == art.SURVEY
 }
+
+test "the scan counts the named places of this trip, and nothing seen from the hatch" {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    s.visited = Vec.filled<bool>(16, false)
+    assert scanned(s, s.world) == 0
+    s.visited[0] = true
+    s.visited[1] = true
+    assert scanned(s, s.world) == 25
+    assert scanned(s, sim.world_of(3)) == 0
+    for i in 0..s.world.zones.len() { s.visited[i] = true }
+    assert scanned(s, s.world) == 100
+    s.phase = .Base
+    assert scanned(s, s.world) == 0
+}
