@@ -29,9 +29,9 @@ Few of the staff bring a gun, and no more than two of those are up at once, not 
 - **The music hurries**: the room is filling up.
 
 ## Crowds
-<!-- also: solid collision block blocked trapped surrounded stuck overwhelmed push shove -->
+<!-- also: solid collision block blocked trapped surrounded stuck overwhelmed push shove doorway bunch squash -->
 
-In the mill nobody walks through anybody. Enough of the staff can close a ring round you, and walking into them gets you almost nowhere. A dodge roll shoulders through a thin row and leaves them staggered, but each one you hit slows it, so it will not get you out of a deep crowd by itself. Whoever falls leaves a gap. Bailiffs and bosses are too heavy to put aside. Keep some wind for a roll, and do not get backed into a corner. On trips you can still slip between people.
+In the mill nobody walks through anybody. Enough of the staff can close a ring round you, and walking into them gets you almost nowhere. A dodge roll shoulders through a thin row and leaves them staggered, but each one you hit slows it, so it will not get you out of a deep crowd by itself. Whoever falls leaves a gap. Bailiffs and bosses are too heavy to put aside. They push one another too: the closer they are packed the harder they shove, and the big ones barge the small ones aside. At a doorway they bunch up, then spill through together, so a door is a good place to aim at. A powder tin or a barrel going off sends a shove outwards through the whole crowd. Keep some wind for a roll, and do not get backed into a corner. On trips you can still slip between people.
 
 ## Sticky tins
 <!-- also: sticky grenade grenades semtex molasses bomb throw stick -->
