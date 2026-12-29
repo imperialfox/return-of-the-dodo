@@ -85,7 +85,7 @@ The Factor's gun always has two parts on it. An auditor's sometimes has a monocl
 
 A rare find: strongboxes and other good boxes, locked rooms, and the rifles of auditors. It halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it.
 
-A line has two ends. Whoever it rests on is puzzled at once and turns to see where it comes from. Leave it on them for about a second more and they know, and come for you. Take it off in time and they only come to look. While it is lit, [the dark](sneaking.md) does not hide you either.
+A line has two ends. Whoever it rests on is puzzled at once and turns to see where it comes from, unless their back is turned: then they feel nothing. But anybody else who sees the line on them is puzzled just the same, and calls the others. Leave it on them for about a second more and they know, and come for you. Take it off in time and they only come to look. While it is lit, [the dark](sneaking.md) does not hide you either.
 
 So it has a switch. Off, nobody sees it and the dark hides you again, but the gun shoots as if it had no sight. It stays as you left it, on that gun.
 
