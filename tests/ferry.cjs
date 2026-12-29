@@ -25,7 +25,7 @@ const data = (n) => fs.readFileSync(path.join(__dirname, 'data', n), 'utf8').tri
   const a = await visit(MAC); await share(a, JSON.stringify({ 'ferry/home': { at: '', link: LINK }, 'ferry/OLDOLD': { at: new Date(Date.now() - 2 * 864e5).toISOString(), by: 'x', from: 'Mac', text: '' } }));
   if (pad) await a.press(0); await give(a, 'save_v12_raid.txt'); await a.step(3); await a.hit(900); await a.step(3); const sent = await text(a);
   check((await state(a))[0] === S.Pause, 'a trip can be paused', await state(a));
-  await a.hit(3664); check(await until(a, () => dodo.ferry.desk.sent === 2), 'a code is made at once'); await a.step(3); await shot(a, 'code');
+  await a.hit(3824); check(await until(a, () => dodo.ferry.desk.sent === 2), 'a code is made at once'); await a.step(3); await shot(a, 'code');
   const code = await a.page.evaluate(() => dodo.ferry.desk.code), all = JSON.parse(await db(a));
   check(/^[A-HJ-NP-Z2-9]{6}$/.test(code) && (await says(a)).includes(`${code.slice(0, 3)} ${code.slice(3)}`), 'and shown to be typed', code);
   check(all[`ferry/${code}`]?.text.length < 6000 && !all['ferry/OLDOLD'] && all['ferry/home'], 'it is small, and old ones are cleared away', Object.keys(all));
@@ -43,7 +43,7 @@ const data = (n) => fs.readFileSync(path.join(__dirname, 'data', n), 'utf8').tri
   check((await state(c))[0] === S.Ferry, 'opened after scanning, it offers what was sent', await state(c)); const card2 = await says(c); await shot(c, 'offer');
   check(/From your Mac, just now/.test(card2) && /On a trip/.test(card2) && /On this iPhone now/.test(card2) && /At home in the Nest/.test(card2), 'both games are described', card2);
   check(has(await text(c), 'cash') === has(mine, 'cash') && !/"raid":\[\{/.test(await text(c)), 'and nothing has been replaced');
-  await c.hit(3662); await c.step(3); check((await state(c))[0] === S.Title && !/"raid":\[\{/.test(await text(c)), 'it can be left', await state(c));
+  await c.hit(3822); await c.step(3); check((await state(c))[0] === S.Title && !/"raid":\[\{/.test(await text(c)), 'it can be left', await state(c));
   await c.page.close(); c = await visit(PHONE, b.ctx); await c.step(4);
   check((await state(c))[0] === S.Title, 'and is not offered twice', await state(c));
 
@@ -53,14 +53,14 @@ const data = (n) => fs.readFileSync(path.join(__dirname, 'data', n), 'utf8').tri
     await type(c, 'zzz zzz'); check(await until(c, () => dodo.ferry.desk.look === 2) && /Nothing under that code/.test(await says(c)), 'a wrong code is said to be wrong'); await shot(c, 'wrong');
     await c.page.evaluate(() => { dodo.ferry.real = dodo.ferry.db; dodo.ferry.db = { collection: () => { throw new Error('away'); } }; }); await type(c, 'yyyyyy'); check(await until(c, () => dodo.ferry.desk.look === 3) && /could not be reached/.test(await says(c)), 'and no connection is called that');
     await c.page.evaluate(() => { dodo.ferry.db = dodo.ferry.real; }); await type(c, ` ${code.slice(0, 3).toLowerCase()}-${code.slice(3)}`);
-  } else await c.hit(3663);
+  } else await c.hit(3823);
   check(await until(c, () => dodo.ferry.held), 'the save is found', await says(c));
   await c.step(2);
   // A device that cannot write down what it has must not lose it.
-  await c.page.evaluate(() => { const s = dodo.store; s.realPut = s.put; s.put = async (k, v) => { if (k === 'moments') throw new Error('full'); return s.realPut(k, v); }; }); await c.hit(3661); await c.page.waitForTimeout(150); await c.step(2);
+  await c.page.evaluate(() => { const s = dodo.store; s.realPut = s.put; s.put = async (k, v) => { if (k === 'moments') throw new Error('full'); return s.realPut(k, v); }; }); await c.hit(3821); await c.page.waitForTimeout(150); await c.step(2);
   check(/nothing was changed/.test(await says(c)) && has(await text(c), 'cash') === has(mine, 'cash') && (await c.page.evaluate(() => dodo.shelf.saves.length)) === 0, 'when the old game cannot be kept, it is not replaced');
   await c.page.evaluate(() => { dodo.store.put = dodo.store.realPut; });
-  await c.hit(3661); check(await until(c, () => dodo.state[0] === 9), 'taken, the trip goes on where it was, paused', await state(c));
+  await c.hit(3821); check(await until(c, () => dodo.state[0] === 9), 'taken, the trip goes on where it was, paused', await state(c));
   const got = await text(c); check(has(got, 'cash') === has(sent, 'cash') && /"raid":\[\{/.test(got) && has(got, 'seed') === has(sent, 'seed'), 'it is the same trip'); await shot(c, 'there');
   const kept = await c.page.evaluate(async () => (await dodo.store.get('moments')).map((m) => [m.name, m.text])); check(kept.length === 1 && kept[0][0] === 'Before the move' && has(kept[0][1], 'cash') === has(mine, 'cash'), 'the old game is on the shelf', kept.map((k) => k[0]));
   await c.page.waitForTimeout(150); check(await c.page.evaluate(async () => /"raid":\[\{/.test((await dodo.store.saves())[0].text)), 'and the new one is written to this device');
@@ -72,7 +72,7 @@ const data = (n) => fs.readFileSync(path.join(__dirname, 'data', n), 'utf8').tri
   // The Nest leads there as well.
   if ((await state(c))[0] === S.Pause) await c.hit(600); await c.page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -5, 1.4, 0, 0)); await c.step(20);
   if (pad) await c.press(0, 4); else if (touch) await c.hit(2064); else await c.key('f', 4);
-  check((await state(c))[0] === S.Nest, 'the nest opens', await state(c)); await shot(c, 'nest'); await c.hit(3664); check(await until(c, () => dodo.ferry.desk.sent === 2), 'and makes a code too');
+  check((await state(c))[0] === S.Nest, 'the nest opens', await state(c)); await shot(c, 'nest'); await c.hit(3824); check(await until(c, () => dodo.ferry.desk.sent === 2), 'and makes a code too');
 
   // Every old save makes the trip too.
   const old = fs.readdirSync(path.join(__dirname, 'data')).filter((f) => /^save_v\d+_/.test(f)), lost = [];
