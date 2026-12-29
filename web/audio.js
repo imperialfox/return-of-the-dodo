@@ -433,7 +433,7 @@ export class Sound {
     ease(this.beds.surf.gain, surf * (0.34 + 0.22 * Math.sin(t * 0.62) * Math.sin(t * 0.17 + 1)), 0.5); ease(this.beds.wind.gain, wind * 0.55); this.rains(air[14] || 0, air[15], storm); this.croaks(t, (air[16] || 0) * still); ease(this.beds.roar.gain, storm * 0.9); ease(this.beds.cane.gain, cane * (0.014 + wind * 0.05));
     // A recording takes the place of the tune made here. The heartbeat of a badly hurt dodo stays, because it is a warning.
     const rush = air[17] || 0; this.tunes.tick(air[13] || 0, rush, air[19] ?? 1); const rec = this.tunes.n > 0, own = rec ? 0 : 1, beat = rec ? air[20] || 0 : danger;
-    ease(this.home.gain, home * 0.8 * own, rec ? 0.3 : 0.8); ease(this.field.gain, (1 - home) * (0.55 - danger * 0.2) * own, rec ? 0.4 : 1.2); ease(this.fear.gain, (1 - home) * Math.max(beat, low * 0.7), beat > 0.5 ? 0.3 : 1);
+    ease(this.home.gain, home * 0.8 * own, rec ? 0.3 : 0.8); ease(this.field.gain, (1 - home) * (0.55 - danger * 0.2) * own, rec ? 0.4 : 1.2); ease(this.fear.gain, (1 - home) * Math.max(beat, low * 0.7), beat > 0.5 ? 0.3 : 1.8);
     if (birds > 0.05 && t > this.birdAt) { this.birdAt = t + rnd(1.5, 7); this.bird(birds * amb); }
     if (home > 0.5 && !rec) this.sega(t); else this.next = 0;
     if (home < 0.5 && danger < 0.5 && !rec && t > this.pluckAt) { this.pluckAt = t + rnd(3.5, 9) * (1 + danger * 2); const s = [50, 53, 55, 57, 60, 62, 65]; let n = s[Math.floor(rnd(0, 7))]; const k = 1 + Math.floor(rnd(0, 3)); for (let i = 0; i < k; i++) { this.string(this.field, n, 0.5, t + 0.05 + i * rnd(0.24, 0.4)); n = s[Math.max(0, Math.min(6, s.indexOf(n) + Math.round(rnd(-2, 2))))]; } }

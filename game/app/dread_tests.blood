@@ -62,8 +62,19 @@ test "a fight brings its own music at once, and it settles over seconds without 
         if a.fight { secs += 1.0 / 30.0 }
         if a.fight != was { turns += 1; was = a.fight }
     }
-    assert turns == 1 && secs > 4.0 && secs < 9.0
+    assert turns == 1 && secs > 9.0 && secs < 14.0
     assert a.danger == 0.0 && a.tune() == 2 && a.open_up() == 1.0 && a.throb() == 0.0
+}
+
+test "the fight music lets go although somebody calm is still in view" {
+    let a = meet(6.0, .Combat, true)
+    a.sim.mobs[0].shown = 1.0
+    for _i in 0..30u32 { a.dread(1.0 / 30.0) }
+    a.sim.mobs[0].mood = .Search
+    for _i in 0..300u32 { a.dread(1.0 / 30.0) }
+    assert a.fight
+    for _i in 0..300u32 { a.dread(1.0 / 30.0) }
+    assert !a.fight && a.danger > FIGHT_OFF
 }
 
 test "an enemy behind the dodo is not given away, even when it is hunting" {

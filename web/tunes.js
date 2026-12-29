@@ -5,13 +5,14 @@ const PART = 20, LAP = [0.2, 0.3], REST = 2.5;
 const RUSH = 0.16;
 // How a piece sounds when it has drawn right back: how loud, and the highest note that gets through.
 const BACK = [0.35, 420];
+// The fight, by number. Coming out of it, in seconds: how slowly it goes, how long the next piece waits, and how slowly that comes.
+const FIGHT = 3, EASE = { go: 1.8, wait: 2.5, come: 2.2 };
 // By number, as in App.tune (game/app/state.blood): file name, loudness, and how many seconds away before it starts over.
 const TUNES = [null, ['choclo', 0.75, 60], ['symphony', 0.46, Infinity], ['concerto', 0.85, 45], ['swan', 0.55, 90], ['cygnets', 0.5, 0]];
 
 export class Tunes {
   constructor(c, to) {
-    this.c = c; this.open = 1; this.to = c.createBiquadFilter(); this.to.type = 'lowpass'; this.to.frequency.value = 20000; this.to.Q.value = 0;
-    this.near = c.createGain(); this.to.connect(this.near); this.near.connect(to);
+    this.c = c; this.to = to; this.open = 1; this.tail = null;
     this.list = null; this.n = 0; this.seat = null; this.left = []; this.bad = []; this.kept = new Map(); this.rate = 1; this.turned = 0; this.find();
   }
 
@@ -47,29 +48,39 @@ export class Tunes {
   /** Every frame: the piece that should be playing, or 0, how hurried it is, and how near it sounds: 1 is as recorded, 0 is through a wall. */
   tick(n, rush = 0, open = 1) {
     const t = this.c.currentTime;
-    if (Math.abs(open - this.open) > 0.004) { this.open = open; this.near.gain.setTargetAtTime(BACK[0] + (1 - BACK[0]) * open, t, 0.35); this.to.frequency.setTargetAtTime(BACK[1] * (20000 / BACK[1]) ** open, t, 0.35); }
-    // One small step at a time, so nobody hears it change, only that it has.
+        // One small step at a time, so nobody hears it change, only that it has.
     if (t - this.turned > 0.6 || t < this.turned) { const to = 1 + RUSH * Math.round(rush * 10) / 10, d = to - this.rate; if (Math.abs(d) > 0.004) { this.turned = t; this.pace(this.rate + Math.sign(d) * Math.min(Math.abs(d), 0.012)); } }
     if (!this.has(n)) n = 0;
-    if (n !== this.n) { this.stop(t); this.n = n; if (n) this.start(n, t); }
+    // Out of a fight the old piece takes its time to go, and the next one waits for it and comes in gently.
+    if (n !== this.n) { const slow = this.n === FIGHT && n > 0; this.open = open; this.stop(t, slow); this.n = n; if (n) this.start(n, t, slow); }
+    // Only the piece that is wanted moves: one that is on its way out keeps the place it had.
+    if (this.seat && Math.abs(open - this.open) > 0.004) { this.open = open; const [v, f] = this.at(open); this.seat.near.gain.setTargetAtTime(v, t, 0.35); this.seat.far.frequency.setTargetAtTime(f, t, 0.35); }
     if (this.seat) this.feed(this.seat, t);
   }
 
-  start(n, t) {
+  /** Loudness and highest note of a piece that sounds this near. */
+  at(open) { return [BACK[0] + (1 - BACK[0]) * open, BACK[1] * (20000 / BACK[1]) ** open]; }
+
+  start(n, t, slow) {
     const [name, loud, away] = TUNES[n], [parts, len] = this.list[name], was = this.left[n], g = this.c.createGain();
     const p = was && t - was.t < away ? was.p : 0;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + (p ? 1.6 : 0.15)); g.connect(this.to);
+    const far = this.c.createBiquadFilter(), near = this.c.createGain(), [v, f] = this.at(this.open);
+    far.type = 'lowpass'; far.Q.value = 0; far.frequency.value = f; near.gain.value = v; g.connect(far); far.connect(near); near.connect(this.to);
+    g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(loud, t + (slow ? EASE.wait : 0), slow ? EASE.come : p ? 0.5 : 0.05);
+    // A fight that starts again before the last one has died away must not be heard twice over.
+    if (!slow && this.tail && t < this.tail.end) this.tail.g.gain.setTargetAtTime(0, t, 0.3);
     // At `t0` the piece had got to `p0`, and since then it has gone at `rate`. `k` counts parts, through as many repeats as it takes.
-    this.seat = { n, g, parts, len, p, t0: 0, p0: p, rate: this.rate, k: Math.floor(p / PART), fresh: true, on: [], wait: false };
+    this.seat = { n, g, far, near, parts, len, p, t0: 0, p0: p, rate: this.rate, k: Math.floor(p / PART), fresh: true, on: [], wait: false };
   }
 
-  stop(t) {
+  stop(t, slow) {
     const s = this.seat; this.seat = null; if (!s) return;
     this.left[s.n] = { t, p: s.fresh ? s.p : this.where(s, t) % (s.len + REST) };
     if (this.left[s.n].p > s.len - 1) this.left[s.n].p = 0;
-    s.g.gain.cancelScheduledValues(t); s.g.gain.setTargetAtTime(0, t, 0.45);
-    for (const q of s.on) q.src.stop(t + 3);
-    setTimeout(() => s.g.disconnect(), 4000);
+    s.g.gain.cancelScheduledValues(t); s.g.gain.setTargetAtTime(0, t, slow ? EASE.go : 0.45);
+    const last = slow ? 8.5 : 3; for (const q of s.on) q.src.stop(t + last);
+    if (slow) this.tail = { g: s.g, end: t + last };
+    setTimeout(() => s.near.disconnect(), last * 1000 + 1000);
     for (const key of this.kept.keys()) if (key.startsWith(`${s.n}-`)) this.kept.delete(key);
   }
 
