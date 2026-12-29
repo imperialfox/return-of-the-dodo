@@ -25,7 +25,7 @@ The ground has opinions about your feet, and shares them.
 ## What they see
 <!-- also: vision sight spot detect notice meter eye cane grass dusk dark night -->
 
-They see what is in front of them. Creeping makes you harder to spot, and running makes you easier. Dusk and bad weather help you too.
+They see what is in front of them. Creeping makes you about a third as easy to spot as walking, and running makes you easier. Come straight at a clerk by day and it is sure of you at about 11 metres if you walk, and about 6 if you creep. Dusk and bad weather help you too.
 
 While you creep, hide or wear a clerk's coat, you see more than twice as far round you, and a fan on the ground shows which way everybody in sight is looking and how far they would make you out where you stand. It shrinks when you creep or step into the dark. Red means they are looking at you, and green that they take you for a clerk. Anybody within 28 metres whom you cannot see is a small ring, with a tail that points where they look.
 

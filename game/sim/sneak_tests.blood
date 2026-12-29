@@ -466,3 +466,28 @@ test "a Limelight that is switched off gives nobody away, helps nobody aim, and 
     s.pro.worn[0] = bare
     assert !s.flick() && !s.lime_off()
 }
+
+/// How near a dodo walks or creeps up to a clerk that faces it, by day, before the clerk is sure.
+fn sure_at(creep: bool) -> f32 {
+    let .Some(s) = Sim.trial("sneak-coat", 77, 1) else { return -1.0 }
+    s.me.guise = .None
+    s.hour = 0
+    s.mobs.clear()
+    s.add_mob(CLERK, 1.5, -16.0, 1.5, -16.0, 0.0, 0)
+    s.me.x = 1.5
+    s.me.z = 6.5
+    for _i in 0..1500u32 {
+        if s.mobs[0].mood == .Idle { s.mobs[0].yaw = 0.0 }
+        let w = idle_intent()
+        w.mz = -1.0
+        w.sneak = creep != s.me.sneak
+        s.tick(w)
+        if s.mobs[0].mood == .Combat { return dist(s.me.x, s.me.z, s.mobs[0].x, s.mobs[0].z) }
+    }
+    0.0
+}
+
+test "a dodo that creeps gets much nearer in plain daylight than one that walks" {
+    let up = sure_at(false)
+    assert up > 8.0 && sure_at(true) < up * 0.65
+}
