@@ -30,7 +30,7 @@ test "he waves first, then rockets fall where the dodo stood" {
         if s.pots.len() > most { most = s.pots.len(); if first == 0.0 { first = s.pots[0].fuse } }
         if s.me.hp < 80.0 || most > 0 && s.pots.len() == 0 { break }
     }
-    assert waved > 0.9 && most == 3 && first > 1.8
+    assert waved > 0.9 && most == 4 && first > 1.8
     assert s.me.hp < 80.0 && !s.me.dead
 }
 
@@ -38,7 +38,7 @@ test "whoever keeps walking is missed by the first rocket" {
     // Meant for where the dodo was going: turning round is enough.
     let s = survey(11.0)
     for _i in 0..400u64 { s.tick(idle_intent()); if s.pots.len() > 0 { break } }
-    assert s.pots.len() == 3
+    assert s.pots.len() == 4
     let q = s.pots[0]
     let far: f32 = 0.0
     let w = idle_intent()
@@ -81,7 +81,7 @@ test "below half health he asks for more, and beaten he gives up his key" {
     s.mobs[0].hp = 120.0
     let most: u64 = 0
     for _i in 0..300u64 { s.me.hp = 100.0; s.tick(idle_intent()); if s.pots.len() > most { most = s.pots.len() } }
-    assert most > 3
+    assert most > 4
     s.hit_mob(0, 900.0, 4, false, 0.0, -1.0)
     assert s.mobs[0].mood == .Dead
     let keys: u32 = 0
@@ -131,4 +131,37 @@ test "a raid with him in it is saved and played back" {
     let q = Sim.new(1)
     q.load_text(s.save_text()) catch { _ => assert false }
     assert q.mobs.len() == 1 && q.mobs[0].kind == CARTOGRAPHER
+}
+
+test "he is ready for the first dodo he sees, whatever the staff threw before" {
+    let s = survey(11.0)
+    s.foe_pot = 20.0
+    for _i in 0..180u64 { s.me.hp = 100.0; s.tick(idle_intent()); if s.pots.len() > 0 { break } }
+    assert s.pots.len() > 0
+}
+
+test "each third of his health brings rockets without a wave, once" {
+    let s = survey(11.0)
+    for _i in 0..180u64 { s.me.hp = 100.0; s.tick(idle_intent()); if s.pots.len() > 0 { break } }
+    for left in [0.6f32, 0.3f32] {
+        s.pots.clear()
+        s.foe_pot = 99.0
+        s.turn_mood(0, .Combat)
+        s.mobs[0].hp = s.whole(0) * left
+        let waved = false
+        for _i in 0..90u64 { s.me.hp = 100.0; s.tick(idle_intent()); if s.mobs[0].mood == .Windup { waved = true }; if s.pots.len() > 0 { break } }
+        assert s.pots.len() > 0 && !waved
+        s.pots.clear()
+        s.foe_pot = 99.0
+        for _i in 0..90u64 { s.me.hp = 100.0; s.tick(idle_intent()) }
+        assert s.pots.len() == 0
+    }
+}
+
+test "small wounds do not spoil his aim" {
+    let s = survey(11.0)
+    s.tick(idle_intent())
+    s.turn_mood(0, .Combat)
+    s.hit_mob(0, 24.0, 2, true, 0.0, -1.0)
+    assert s.mobs[0].flinch == 0.0
 }
