@@ -689,18 +689,23 @@ priv fn App.map_of(mut a: App, w: sim.World) {
     let ww: f32 = if live { if small { 206.0 } else { 236.0 } } else { b.x + b.w - x }
     if ww < 120.0 { return }
     let y = b.y + (if live && small { 22.0 } else { 10.0 })
+    let more: u64 = 0
+    for k in 0..w.exits.len() { if !a.on_chart(w, k) { more += 1 } }
     if live {
         let tall: f32 = 14.0
-        for k in 0..w.exits.len() { let (_n, t) = place.ways[k]; tall += 20.0 + a.ui.para_tall(BODY, size, ww, t) + gap }
+        for k in 0..w.exits.len() { if !a.on_chart(w, k) { continue }; let (_n, t) = place.ways[k]; tall += 20.0 + a.ui.para_tall(BODY, size, ww, t) + gap }
+        if more > 0 { tall += 24.0 }
         a.ui.pane(rect(x - 12.0, y - 10.0, ww + 24.0, tall), LESSER)
     }
     for k in 0..w.exits.len() {
+        if !a.on_chart(w, k) { continue }
         let (n, t) = place.ways[k]
         let shut = a.no_way(w, k)
         a.ui.sym(17.0, x + 8.0, y + 6.0, S_EXIT, if shut { RED } else { LEAF }, 1.0)
         a.ui.text(HEAD, 17.0, x + 22.0, y + 6.0, if shut { "$n, shut today" } else { n }, CREAM, 1.0, .Left)
         y += 20.0 + a.ui.para(BODY, size, x, y + 18.0, ww, t, if live { CREAM } else { DIM }, if live { 0.85 } else { 1.0 }) + gap
     }
+    if more > 0 { a.ui.text(BODY, size, x, y + 4.0, unfound(more), DIM, 1.0, .Left) }
 }
 
 priv fn App.pause_panel(mut a: App) {
