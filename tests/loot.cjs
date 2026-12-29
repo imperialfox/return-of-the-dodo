@@ -18,7 +18,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  loot $
   const count = async (id) => (await pack()).filter((q) => q[0] === id).reduce((n, q) => n + q[1], 0);
   /** Hold the way this device takes everything (or the valuables) for so many ticks. */
   const hold = async (id, n) => {
-    if (pad) { await pads([id === ALL ? 3 : 7]); await step(n); await pads([]); await step(3); return; }
+    if (pad) { if (id === PRIZES) { for (let k = 0; k < 30 && (await h.controls()).focus !== PRIZES; k++) await h.press((await h.controls()).focus === ALL ? 15 : 13, 1); check((await h.controls()).focus === PRIZES, 'the valuables button can be reached'); } await pads([id === ALL ? 3 : 0]); await step(n); await pads([]); await step(3); return; }
     if (touch) { const q = (await h.controls()).c[id], x = q[0] + q[2] / 2, y = q[1] + q[3] / 2; await finger('touchstart', x, y); await step(n); await finger('touchend', x, y); await step(3); return; }
     if (id === ALL) { const q = (await h.controls()).c[id]; await page.mouse.move(q[0] + 20, q[1] + 15); await step(1); await page.mouse.down(); await step(n); await page.mouse.up(); await step(3); return; }
     await page.keyboard.down('v'); await step(n); await page.keyboard.up('v'); await step(3);
@@ -33,6 +33,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  loot $
 
   // The first crate: a tap opens and takes nothing; the valuables come one after another as they turn up.
   const before = await pack(); await crate(0); await search(); check(await state() === 2 && JSON.stringify(await pack()) === JSON.stringify(before), 'a tap opens the crate and takes nothing', await pack());
+  if (pad) { await pads([7]); await step(60); await pads([]); await step(3); check(JSON.stringify(await pack()) === JSON.stringify(before) && await state() === 2, 'the trigger does nothing in a crate', await pack()); }
   await hold(PRIZES, 150); check(await count(VANILLA) === 2 && await count(COCO) === 0, 'holding for the valuables takes the vanilla', await pack()); check(!(await pack()).some((q) => q[0] === 52), 'and leaves the chilli cakes', await pack());
   const t = await text(); check(/worth \d+/.test(t), 'the pockets say what they are worth', t); if (!touch) check(/ kg/.test(t) && /154/.test(t), 'squares say what things fetch and weigh', t); else check(/154/.test(t), 'squares say what things fetch', t); await shot('valuables');
   const sizes = (await h.controls()).c; if (touch) check([ALL, PRIZES, TIDY].every((i) => sizes[i][3] >= 38), 'the buttons are big enough for a thumb', [ALL, PRIZES, TIDY].map((i) => sizes[i]));
@@ -40,7 +41,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  loot $
 
   // The second: held from the start where there is a button for it.
   await crate(1);
-  if (touch) { await search(); await hold(ALL, 200); await shut(); } else { if (pad) await pads([0]); else await page.keyboard.down('f'); await step(220); check(await state() === 0, 'emptied, it shuts by itself', await state()); if (pad) await pads([]); else await page.keyboard.up('f'); await step(5); check(await state() === 0, 'and stays shut'); }
+  if (touch) { await search(); await hold(ALL, 200); await shut(); } else { if (pad) await pads([0]); else await page.keyboard.down('f'); await step(260); check(await state() === 0, 'emptied, it shuts by itself', await state()); if (pad) await pads([]); else await page.keyboard.up('f'); await step(5); check(await state() === 0, 'and stays shut'); }
   check(await count(DUCAT) === 1, 'holding on takes it all', await pack());
 
   // The third with no room left.

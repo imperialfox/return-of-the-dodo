@@ -15,6 +15,10 @@ You can wear two guns and swap between them. Each has a job, and none of them is
 
 The shotgun, the rifle and the revolver also push you back a few centimetres. Your aim stays where it was.
 
+Big guns take longer to swing round. Half a turn takes the pistol about an eighth of a second and the rifle twice that; small corrections are as quick with any of them.
+
+A gun that is nearly out sounds hollow, more so with every round, and the dodo looks down at it.
+
 <!-- table: guns -->
 | Gun | Damage | Fires | Holds | Rounds | Reload | Reach | Heard at | Weight | Price | Where |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -32,14 +36,16 @@ The shotgun, the rifle and the revolver also push you back a few centimetres. Yo
 Point at a gun, or choose it, and it is set against the one in your hand: damage, damage a second with reloading counted, range, rounds, reload, how far off it is heard, condition and weight. Green is better and red is worse. The verdict on top goes by damage and range only, so a gun can be better and still wake the whole estate. Armour and bags are compared with what you wear, and the trader's goods with what you have.
 
 ## Reloading
-<!-- also: reload wont nothing happens cancel stop interrupt slow magazine load shells half full while running walking -->
+<!-- also: reload wont nothing happens cancel stop interrupt slow magazine load shells half full while running walking tactical chambered round left empty dropped quicker -->
+
+A round still in the gun makes it quicker: a gun with a magazine takes a fifth less, because nothing has to be pulled back at the end, and one that takes loose rounds needs less time the fewer are missing. Run it dry and it takes all of the time in the table, and an empty magazine stays on the ground.
 
 Reload tops the gun up from your pockets, and pulling the trigger on an empty one starts it for you. You can walk or run on, about a tenth slower. A dodge, a peck or a swing, mending or changing guns stops it, and so does firing what is still in the gun. Then no rounds are lost, but none have gone in either: they all count at the end. Being shot does not stop it. The green line of a Limelight goes out until you are done.
 
 If a reload is refused, you have no rounds that fit, or too few of another kind. A gun holds one kind at a time, so changing over takes the old ones out first, and the dodo will not do that to end up with fewer. To change anyway, press Change rounds.
 
 ## Rounds
-<!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo why cant i shoot no bullets click empty -->
+<!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo why cant i shoot no bullets click empty more bullets -->
 
 Light rounds fit the Ti-Kreol and the Triplicate. Shells fit The Dissent. Heavy rounds fit the Overseer, the Long Sunday and the Second Opinion. Press Change rounds to switch between plain and hard ones.
 

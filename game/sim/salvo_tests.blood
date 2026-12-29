@@ -1,0 +1,54 @@
+/// The Battery's gun: whom it fires at, how to live through it, and what stops it.
+namespace sim
+
+/// A dodo on the planks, and whoever works at the Battery.
+priv fn crossing(x: f32, z: f32, gunners: bool) -> Sim {
+    let s = Sim.new(1)
+    s.pro.place = REEF
+    s.pro.raids = 5
+    s.deploy(7)
+    s.set_sky(0)
+    s.mobs.retain({ m => gunners && dist(m.hx, m.hz, -43.4, 5.0) < 9.0 })
+    s.pots.clear()
+    s.me.x = x
+    s.me.z = z
+    move s
+}
+
+/// How many balls are fired in ten seconds at a dodo who does this.
+priv fn fired(mut s: Sim, w: Intent, ticks: u32) -> u32 {
+    let n: u32 = 0
+    for _i in 0..ticks { let had = s.pots.len(); s.tick(w); if s.pots.len() > had { n += (s.pots.len() - had).to_u32() } }
+    n
+}
+
+test "the gun fires on the planks and leaves the beach, the shelters and an empty Battery alone" {
+    let out = crossing(-7.5, 24.0, true)
+    assert out.manned()
+    assert fired(mut out, idle_intent(), 600) >= 2
+    for (x, z) in [(-7.5f32, 46.0f32), (-11.6, 27.4), (-3.6, 14.2)] {
+        let s = crossing(x, z, true)
+        assert fired(mut s, idle_intent(), 600) == 0
+    }
+    let quiet = crossing(-7.5, 24.0, false)
+    assert !quiet.manned() && fired(mut quiet, idle_intent(), 600) == 0
+}
+
+test "whoever stands about is hit, and one ball is not the end" {
+    let s = crossing(-7.5, 24.0, true)
+    let n: u32 = 0
+    while s.me.hp >= 100.0 && n < 900 { s.tick(idle_intent()); n += 1 }
+    assert s.me.hp < 100.0 && s.me.hp > 40.0
+    assert s.phase == .Raid
+}
+
+test "the broken stretches are waded, and the shelters can be walked into" {
+    let w = reef()
+    assert w.surface(-7.5, 33.0) == 5 && w.surface(-7.5, 19.0) == 5 && w.surface(-7.5, 25.0) == 6
+    let n = Nav.new()
+    for q in SHELTERS { assert n.route(w, w.starts[0], p2((q.x0 + q.x1) * 0.5, (q.z0 + q.z1) * 0.5)).len() > 0 }
+}
+
+test "the planks can be tried with the staff in it" {
+    if Sim.trial("wreck-walk", 5, 1) is .Some(s) { assert s.world.map == REEF && s.manned() && s.bent(C_MORTAL) } else { assert false }
+}

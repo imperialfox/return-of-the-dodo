@@ -4,7 +4,7 @@
 Prices are what the trader asks for one. The trader pays a little over half of that.
 
 ## Taking and dropping
-<!-- also: ribbon bow tag satchel pick up grab drop stuff loot search open drop throw away get rid put down discard take all through wall window outside reach drawer cannot -->
+<!-- also: ribbon bow tag satchel dropped drops leaves behind body pick up grab drop stuff loot search open drop throw away get rid put down discard take all through wall window outside reach drawer cannot -->
 
 Stand by a crate, a body or a bag and press Search. Take what you want, or press "Take all". You cannot reach through a wall or a window, so go round to the door. To drop something on a trip, open your pockets, choose it and press "Drop", or drag it on to open ground. It stays where it fell until the trip ends.
 
@@ -15,8 +15,8 @@ Rupees and scrap lying on the ground, on bodies and in bags the Company drops, c
 ## Taking a lot at once
 <!-- also: loot fast looting quick grab everything valuables only hold key take all auto speed up -->
 
-- **Everything**: keep Search held as you open a crate or a body. After a moment it all comes to you, piece by piece as it turns up, and the crate shuts by itself when it is empty. A tap only opens it. "Take all" does the same for what has turned up so far, and goes on while you hold it.
-- **Only the valuables**: hold V, or RT on a controller, or the "Valuables" button. That takes treasure, keys, papers, money, anything rare, whatever is wanted or kept, and any square that fetches 60 rupees or more.
+- **Everything**: keep Search held as you open a crate or a body. The valuables come first, as they turn up. Then there is a short wait, the rest follows, and the crate shuts by itself when it is empty. A tap only opens it. "Take all" does the same for what has turned up so far, and goes on while you hold it.
+- **Only the valuables**: let go of Search in that short wait, while the light creeps across "Take all". With the crate already open, hold V or the "Valuables" button instead. On a controller, go to the button and hold A. That takes treasure, keys, papers, money, anything rare, whatever is wanted or kept, and any square that fetches 60 rupees or more.
 - **One thing**: Shift-click or right-click it. By touch, tap it twice. On a controller, press A.
 
 ## What a square tells you

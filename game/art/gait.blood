@@ -27,6 +27,8 @@ pub struct Sway {
     pub air: f32
     /// How far both wings have gone over to loading, and how far that has got.
     pub tend: f32, pub tend_t: f32
+    /// Whether this reload has dropped what it drops.
+    pub shed: bool
     pub idle: f32, pub habit: Habit
     /// What it is doing about a wall: see walls.blood.
     pub brace: Brace
@@ -34,6 +36,12 @@ pub struct Sway {
     pub fell: (f32, f32)
     /// Breath, and the kick into a sprint: see effort.blood.
     pub effort: Effort
+    /// A look down at a gun that is nearly out.
+    pub glance: Glance
+    /// Head down because something went past it: 1 to 0.
+    pub duck: f32
+    /// How fresh the last hurt was a picture ago, to tell a new one.
+    pub stung: f32
     /// How far its head is round a corner, along x and z.
     pub peer: (f32, f32)
     /// How wet it is, and how much the worse for wear, 0 to 1.
@@ -42,7 +50,27 @@ pub struct Sway {
     pub fresh: bool
 }
 
-pub const STILL: Sway = Sway { vx: 0.0, vz: 0.0, face: (0.0, 0.0), head: (0.0, 0.0), tip: (0.0, 0.0), list: (0.0, 0.0), nod: (0.0, 0.0), wag: (0.0, 0.0), crest: (0.0, 0.0), go: 0.0, run: 0.0, creep: 0.0, load: 0.0, wade: 0.0, ruffle: 0.0, roll: 0, whirl: 0.0, turn: 0, hold: 0.0, air: 0.0, tend: 0.0, tend_t: 0.0, idle: 0.0, habit: NO_HABIT, brace: LOOSE, fell: (9.0, 0.0), effort: RESTED, peer: (0.0, 0.0), wet: 0.0, sore: 0.0, mien: EASY, fresh: true }
+/// Which gun was in its wings and with how many rounds, and how long ago it last looked at it for want of them.
+@derive(Copy)
+pub struct Glance { pub gun: u32, pub load: u32, pub t: f32 }
+
+pub const PEEKING: f32 = 0.42
+
+/// Look when a shot begins the last few rounds, and again when there are none. Not for a gun that was like that when it was taken up, and not with its wings full.
+pub fn Glance.watch(mut g: Glance, it: sim.Item, busy: bool, dt: f32) {
+    g.t = if busy { PEEKING } else { sim.minf(g.t + dt, PEEKING) }
+    if !busy && it.id == g.gun && it.load < g.load {
+        let low = sim.nearly_out(it)
+        if it.load == 0 || it.load <= low && g.load > low { g.t = 0.0 }
+    }
+    g.gun = it.id
+    g.load = it.load
+}
+
+/// How far it is looking, 0 to 1: down quickly, and up again a little slower.
+pub fn Glance.now(g: Glance) -> f32 { let k = g.t / PEEKING; sim.smooth(0.0, 0.25, k) * (1.0 - sim.smooth(0.6, 1.0, k)) }
+
+pub const STILL: Sway = Sway { glance: Glance { gun: 0, load: 0, t: PEEKING }, duck: 0.0, vx: 0.0, vz: 0.0, face: (0.0, 0.0), head: (0.0, 0.0), tip: (0.0, 0.0), list: (0.0, 0.0), nod: (0.0, 0.0), wag: (0.0, 0.0), crest: (0.0, 0.0), go: 0.0, run: 0.0, creep: 0.0, load: 0.0, wade: 0.0, ruffle: 0.0, roll: 0, whirl: 0.0, turn: 0, hold: 0.0, air: 0.0, tend: 0.0, tend_t: 0.0, shed: false, idle: 0.0, habit: NO_HABIT, brace: LOOSE, fell: (9.0, 0.0), effort: RESTED, stung: 0.0, peer: (0.0, 0.0), wet: 0.0, sore: 0.0, mien: EASY, fresh: true }
 
 /// A damped spring from `q` towards `goal`. Steps are kept short, so a slow machine gets the same swing and never a wild one.
 pub fn spring(q: (f32, f32), goal: f32, stiff: f32, damp: f32, dt: f32) -> (f32, f32) {

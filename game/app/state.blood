@@ -185,6 +185,8 @@ pub struct App {
     pub hit_kind: u32
     /// Seconds since a hit was dodged at the last moment. One roll dodges one hit, however many pellets that was.
     pub slip_t: f32
+    /// And since a round last only just missed.
+    pub near_t: f32
     pub hp_lag: f32
     pub gun_t: f32
     /// Seconds to the next far thunder, and from its flicker to its sound.
@@ -304,7 +306,7 @@ pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], mirror: new_mirror(), atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], loot: new_loot(), grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
-        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, shut: 0.0, mid: 0.0, pings: [], heard: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
+        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, shut: 0.0, mid: 0.0, pings: [], heard: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, near_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
         log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), wheel: no_wheel(), pal: no_pal(), tug: no_tug(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), advice: no_advice(), summed: false, wiki: Wiki.new(),
         cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), photo: new_photo(), look: new_look(), show: [], chat: new_chat(),
     }
@@ -344,8 +346,6 @@ pub fn App.open(mut a: App, s: Screen) {
     a.catching = 0
     if s == .Play {
         a.pad.resume()
-        // Nor does the trigger that was taking the valuables go on to fire.
-        if a.loot.grab == .Prizes { a.pad.stale |= 128; a.pad.pad &= ~a.pad.stale }
     }
     // What has already been read, such as the name of a place, does not follow the player into the pockets.
     if s == .Bag { a.toasts.retain({ q => q.t < 1.0 }) }
@@ -616,6 +616,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.sim.notes.clear()
     a.hit_t = sim.maxf(a.hit_t - dt, 0.0)
     a.slip_t = sim.minf(a.slip_t + dt, 9.0)
+    a.near_t = sim.minf(a.near_t + dt, 9.0)
     a.gun_t += dt
     let hp = a.sim.me.hp / a.sim.max_hp()
     a.hp_lag = if a.hp_lag < hp { hp } else { sim.maxf(a.hp_lag - dt * 0.35, hp) }
@@ -691,6 +692,8 @@ pub fn App.cue(mut a: App, kind: f32, gain: f32, pan: f32, x: f32, y: f32) {
 pub const FAR_THUNDER: f32 = 60.0
 /// The tick that says a shot of yours landed, in the ear and not in the world, so that it is heard however far off that was.
 pub const MARKER: f32 = 65.0
+/// The emptiness behind the last few rounds in a magazine, with every shot that has them left.
+pub const HOLLOW: f32 = 76.0
 
 pub fn number(e: sim.Ev) -> f32 {
     match e {
@@ -699,7 +702,7 @@ pub fn number(e: sim.Ev) -> f32 {
         .Take => 20.0, .Equip => 21.0, .Heal => 22.0, .Healed => 23.0, .Bell => 24.0, .Boat => 25.0, .Extract => 26.0, .Death => 27.0, .Thunder => 28.0, .Coin => 29.0,
         .Deny => 30.0, .Quest => 31.0, .Build => 32.0, .Rustle => 33.0, .Swap => 34.0, .Drop => 35.0, .Laser => 36.0,
         .Toss => 37.0, .Blast => 38.0, .Smash => 39.0, .Sneeze => 40.0, .Panic => 41.0, .Rocket => 42.0, .Swing => 44.0, .Whack => 45.0, .Mark => 47.0, .Scratch => 59.0, .Egg => 56.0,
-        .Lit => 50.0, .Lay => 51.0, .Twang => 52.0, .Engine => 53.0, .Twirl => 61.0, .Hat => 62.0, .Honk => 64.0, .Slip => 66.0, .Puff => 67.0, .Vault => 70.0, .Tune => 72.0, .Shatter => 73.0, .Break => 75.0,
+        .Lit => 50.0, .Lay => 51.0, .Twang => 52.0, .Engine => 53.0, .Twirl => 61.0, .Hat => 62.0, .Honk => 64.0, .Slip => 66.0, .Puff => 67.0, .Vault => 70.0, .Tune => 72.0, .Shatter => 73.0, .Break => 75.0, .Whizz => 77.0,
     }
 }
 
@@ -729,9 +732,14 @@ pub fn App.hear(mut a: App) {
             }
             continue
         }
+        // One that only just missed. The screen and the ear have it, unless the next one did not miss.
+        if e.kind == .Whizz {
+            if mine { a.brushed(e) }
+            continue
+        }
         let staff = e.kind == .Step && e.a >= 10.0
         // Loud things carry; walls take the edge off.
-        let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic || e.kind == .Scratch || e.kind == .Twang || e.kind == .Lit || e.kind == .Puff || e.kind == .Break && e.b == 3.0 { 24.0 } else if e.kind == .Engine { if e.a == 1.0 { 30.0 } else { 90.0 } } else if staff { 20.0 } else { 15.0 }
+        let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic || e.kind == .Scratch || e.kind == .Twang || e.kind == .Lit || e.kind == .Puff || e.kind == .Impact && e.a > 0.0 { 24.0 } else if e.kind == .Break { if e.b == 3.0 { 46.0 } else { 34.0 } } else if e.kind == .Engine { if e.a == 1.0 { 30.0 } else { 90.0 } } else if staff { 20.0 } else { 15.0 }
         let h = a.listen(e.x, e.z, carry)
         let walled = h.dull > 0.0
         let d = sim.dist(e.x, e.z, a.sim.me.x, a.sim.me.z) / a.sim.carry(e.x, e.z, a.sim.me.x, a.sim.me.z)
@@ -764,14 +772,36 @@ pub fn App.hear(mut a: App) {
             .Crit => if mine { a.hit_t = 0.28; a.hit_kind = 1; landed = 2.0 }
             .Kill => if mine { a.hit_t = 0.4; a.hit_kind = 2; a.buzz = 30; a.count(false) }
             .Hurt => if mine { a.buzz = 40 }
-            .Shot => if mine && e.a < 10.0 { a.gun_t = 0.0; a.count(true); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * KNOCKS[gun_row(e.a)]).to_u32() }
+            .Shot => if mine && e.a < 10.0 { a.run_dry(); a.gun_t = 0.0; a.count(true); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * KNOCKS[gun_row(e.a)]).to_u32() }
             .Blast => if d < 14.0 { a.buzz = 90 }
+            .Break => if d < 14.0 { a.buzz = sim.maxf(a.buzz.to_f32(), 15.0 + 20.0 * e.b).to_u32() }
             .Death => if mine { a.buzz = 200 }
             _ => {}
         }
     }
     if landed > 0.0 { a.cue(MARKER, 1.0, 0.0, landed - 1.0, 0.0) }
     a.sim.events.clear()
+}
+
+/// A shot of its own has just gone. With few left behind it the gun sounds hollow, and the more so the fewer there are.
+priv fn App.run_dry(mut a: App) {
+    let it = a.sim.held()
+    // Nothing runs out while nothing is used up.
+    if !sim.is_gun(it.id) || a.sim.endless || a.sim.brimming() > 0.0 { return }
+    let low = sim.nearly_out(it)
+    if it.load <= low { a.cue(HOLLOW, 1.0, 0.0, 1.0 - it.load.to_f32() / (low + 1).to_f32(), if it.load == 0 { 1.0 } else { 0.0 }) }
+}
+
+/// The whizz and the flinch of a round that only just missed. The first is felt in full; under steady fire they come smaller, so a crowd is no earthquake.
+priv fn App.brushed(mut a: App, e: sim.Event) {
+    for q in a.sim.events { if q.kind == .Hurt && q.who == e.who { return } }
+    if a.near_t < 0.09 { return }
+    let hard = (0.55 + 0.45 * e.a) * sim.clampf(a.near_t / 0.9, 0.3, 1.0)
+    a.near_t = 0.0
+    a.scene.flinched(a.sim, e.x, e.z, hard)
+    let (across, _down) = art.screen_way(a.scene.turn, e.x - a.sim.me.x, e.z - a.sim.me.z)
+    a.cue(number(.Whizz), 0.5 + 0.5 * hard, sim.clampf(across * 1.4, -1.0, 1.0), e.a, 0.0)
+    a.graze(hard, across)
 }
 
 /// The recorded piece for this moment, by its number in web/tunes.js.

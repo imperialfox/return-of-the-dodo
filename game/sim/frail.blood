@@ -110,6 +110,9 @@ pub fn sound_dents(list: Option<Vec<Dent>>) -> bool {
     true
 }
 
+/// The kinds by number, for the picture and the speakers.
+fn wood_no(kind: PropKind) -> f32 { match kind { .Fence => 0.0, .Barrel => 1.0, .Crate => 2.0, _ => 3.0 } }
+
 /// Wear one down. In the old mill they splinter and no more: a whole night has to be got through behind them.
 pub fn Sim.batter(mut s: Sim, i: u64, dmg: f32) {
     let f = s.world.frail[i]
@@ -119,7 +122,7 @@ pub fn Sim.batter(mut s: Sim, i: u64, dmg: f32) {
     s.world.frail[i].hurt = minf(f.hurt + dmg, if s.world.map == MILL { full * (GAPES - 0.01) } else { full })
     let now = s.world.frail[i].stage()
     if now == was { return }
-    s.emit(.Break, f.x, f.z, (match f.kind { .Fence => 0.0, .Barrel => 1.0, .Crate => 2.0, _ => 3.0 }), now.to_f32())
+    s.emit(.Break, f.x, f.z, wood_no(f.kind), now.to_f32())
     if now >= HALF_GONE && f.hide >= 0 {
         // Whoever sat in it is sitting in the open.
         let at = s.at
@@ -132,10 +135,12 @@ pub fn Sim.batter(mut s: Sim, i: u64, dmg: f32) {
     s.world.settle(i)
 }
 
-/// A round has stopped here.
-pub fn Sim.chip(mut s: Sim, x: f32, z: f32, dmg: f32) {
+/// A round has stopped here. Says what wood it struck: 1 a fence, 2 a barrel, 3 a crate, 4 a stack, or 0 for anything that does not break.
+pub fn Sim.chip(mut s: Sim, x: f32, z: f32, dmg: f32) -> f32 {
     let i = s.world.frail_at(x, z)
-    if i >= 0 { s.batter(i.to_u64(), dmg) }
+    if i < 0 { return 0.0 }
+    s.batter(i.to_u64(), dmg)
+    1.0 + wood_no(s.world.frail[i.to_u64()].kind)
 }
 
 /// A blast reaches all the wood it can see.

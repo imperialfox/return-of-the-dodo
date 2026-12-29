@@ -1,0 +1,29 @@
+/// The look down at a gun that is nearly out.
+namespace art
+
+test "it looks as the last few rounds begin and when there are none, and not at a gun taken up like that" {
+    let it = sim.loaded(sim.G_PISTOL, 1.0)
+    let g = STILL.glance
+    let looks: Vec<u32> = []
+    g.watch(it, false, 0.1)
+    while it.load > 0 {
+        it.load -= 1
+        g.watch(it, false, 0.1)
+        if g.t == 0.0 { looks.push(it.load) }
+        for _i in 0..6u32 { g.watch(it, false, 0.1) }
+        assert g.now() == 0.0
+    }
+    assert looks.len() == 2 && looks[0] == sim.nearly_out(it) && looks[1] == 0
+    // Changed for another with one round in it.
+    let two = sim.loaded(sim.G_SHOT, 1.0)
+    two.load = 0
+    g.watch(two, false, 0.1)
+    assert g.t > 0.0
+}
+
+test "one round is nearly out for a gun of two, and a bigger magazine warns sooner" {
+    let q = sim.loaded(sim.G_SHOT, 1.0)
+    assert sim.nearly_out(q) == 1
+    let c = sim.loaded(sim.G_CARB, 1.0)
+    assert sim.nearly_out(c) == 5 && sim.nearly_out(c.with_part(sim.FIT_WORKS, sim.K_BOX)) == 8
+}

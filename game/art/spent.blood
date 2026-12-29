@@ -1,0 +1,77 @@
+/// Magazines dropped empty. They fall, bounce once and lie there for a while. For show: no rule knows of them.
+namespace art
+
+/// How many may lie about before the oldest goes, and for how many seconds each stays, in the mill for fewer.
+pub const LITTER: u64 = 14
+pub const LIES: f32 = 45.0
+pub const LIES_MILL: f32 = 18.0
+
+/// One of them: `model` is the piece that came out of the gun, and (cx, cy, cz) its middle in the gun's own metres.
+@derive(Copy)
+pub struct Dropped { pub model: u32, pub x: f32, pub y: f32, pub z: f32, pub vx: f32, pub vy: f32, pub vz: f32, pub yaw: f32, pub tilt: f32, pub turn: f32, pub mid: (f32, f32, f32), pub flat: f32, pub age: f32, pub down: bool }
+
+/// The middle of each magazine and half its thickness, in the gun's own metres. Pistol, submachine gun and carbine; the rest have none.
+priv fn middle(gun: u32) -> ((f32, f32, f32), f32) { if gun == 1 { ((0.0, -0.03, -0.065), 0.018) } else if gun == 2 { ((0.0, -0.10, 0.11), 0.019) } else { ((0.0, -0.09, 0.10), 0.018) } }
+
+/// Let go of the magazine of gun number `gun`, drawn as `m` until now, by somebody moving at (vx, vz).
+pub fn Scene.discard(mut c: Scene, gun: u32, m: M, vx: f32, vz: f32) {
+    let (mid, flat) = middle(gun)
+    let at = m.go(mid.0, mid.1, mid.2)
+    let a = c.rng.range(0.0, sim.TAU)
+    let q = Dropped { model: c.gun_look(gun, 2), x: at.x, y: at.y, z: at.z, vx: vx * 0.5 + a.sin() * 0.25, vy: -0.6, vz: vz * 0.5 + a.cos() * 0.25, yaw: sim.yaw_of(m.cx, m.cz), tilt: 0.0, turn: c.rng.range(3.0, 5.5) * (if c.rng.chance(0.5) { 1.0 } else { -1.0 }), mid, flat: flat * GUN_SIZE, age: 0.0, down: false }
+    if c.dropped.len() < LITTER { c.dropped.push(q); return }
+    for i in 1..LITTER { c.dropped[i - 1] = c.dropped[i] }
+    c.dropped[LITTER - 1] = q
+}
+
+fn Scene.lie_about(mut c: Scene, s: sim.Sim, dt: f32) {
+    let stay = if s.world.map == sim.MILL { LIES_MILL } else { LIES }
+    for i in 0..c.dropped.len() {
+        let q = c.dropped[i]
+        q.age += dt
+        if !q.down {
+            q.vy -= (if s.bent(sim.C_LOW) { 1.6 } else { 10.5 }) * dt
+            q.x += q.vx * dt
+            q.y += q.vy * dt
+            q.z += q.vz * dt
+            q.tilt += q.turn * dt
+            let floor = s.world.y(q.x, q.z)
+            if s.world.outdoors() && floor < -0.12 && q.y < 0.0 {
+                c.spawn(Bit { kind: .Ring, x: q.x, y: 0.03, z: q.z, life: 0.6, size: 0.08, grow: 1.0, r: 0.75, g: 0.9, b: 0.95, a: 0.6, ..BIT })
+                q.down = true
+                q.age = stay + 9.0
+            } else if q.y < floor + q.flat {
+                q.y = floor + q.flat
+                if q.vy > -1.2 { q.down = true } else {
+                    q.vy = q.vy * -0.26
+                    q.vx *= 0.5
+                    q.vz *= 0.5
+                    c.burst(Bit { x: q.x, y: floor + 0.03, z: q.z, life: 0.35, size: 0.05, grow: 0.35, r: 0.6, g: 0.54, b: 0.44, a: 0.3, drag: 3.0, ..BIT }, 3, 0.5, 0.3)
+                }
+            }
+        }
+        // On its side, whichever side that is: turned there by the time it stops.
+        if q.down || q.vy > 0.0 { q.tilt = sim.mix(q.tilt, FLAT * (if q.turn > 0.0 { 1.0 } else { -1.0 }), sim.ease(26.0, dt)) }
+        c.dropped[i] = q
+        // The last second it sinks away.
+        let k = 1.0 - sim.smooth(stay - 1.0, stay, q.age)
+        if k > 0.0 && c.visible(q.x, q.z, 0.4) { c.draw(q.model, M.at(q.x, q.y - (1.0 - k) * 0.08, q.z).yaw(q.yaw).roll(q.tilt).size(GUN_SIZE).go(0.0 - q.mid.0, 0.0 - q.mid.1, 0.0 - q.mid.2), PLAIN, false) }
+    }
+    c.dropped.retain({ q => q.age < stay })
+}
+
+priv const FLAT: f32 = 1.5707964
+
+test "a dropped magazine falls, lies on its side and is gone after a while, and there are never many" {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    let c = Scene.new()
+    c.discard(4, M.at(s.me.x, s.world.y(s.me.x, s.me.z) + 0.8, s.me.z), 0.0, 0.0)
+    for _i in 0..90u32 { c.lie_about(s, 1.0 / 60.0) }
+    let q = c.dropped[0]
+    assert q.down && (q.tilt.abs() - FLAT).abs() < 0.05 && (q.y - s.world.y(q.x, q.z)).abs() < 0.08 && sim.dist(q.x, q.z, s.me.x, s.me.z) < 0.8
+    for _i in 0..60 * 44u32 { c.lie_about(s, 1.0 / 60.0) }
+    assert c.dropped.len() == 0
+    for _i in 0..40u32 { c.discard(1, M.at(0.0, 1.0, 0.0), 0.0, 0.0) }
+    assert c.dropped.len() == LITTER
+}

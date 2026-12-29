@@ -86,16 +86,24 @@ const longest = (a) => Math.max(0, ...a.flatMap((f) => f.fl.map((q) => q.long)))
     await g.page.keyboard.down('r'); await run(2); await g.page.keyboard.up('r'); await run(frames); if (stop) { await g.page.keyboard.press('Space'); await run(150); } return g.page.evaluate(() => work);
   };
   const steps = (w) => w.map((q) => q[0] > 8 ? { 9: 'start', 10: 'done' }[q[0]] : q[1]).join(' ');
-  const mag = await load(GUNS.pistol, 4, 120), shells = await load(GUNS.shotgun, 1, 160), wheel = await load(GUNS.revolver, 3, 200), quit = await load(GUNS.rifle, 3, 50, true);
-  check(steps(mag) === 'start 0 1 2 3 done', 'a magazine out, in, tapped, and the slide', mag);
-  check(steps(shells) === 'start 0 4 done' && steps(wheel) === 'start 0 4 4 4 done', 'loose rounds one by one, as many as are missing', [shells, wheel]);
+  const mag = await load(GUNS.pistol, 9, 120), kept = await load(GUNS.pistol, 4, 120), shells = await load(GUNS.shotgun, 1, 160), wheel = await load(GUNS.revolver, 3, 200), quit = await load(GUNS.rifle, 3, 50, true);
+  const soft_ = (s) => s.replace(/\b7\b/g, '6'), took = (w) => w.at(-1)[2] - w[0][2];
+  check(soft_(steps(mag)) === 'start 0 6 1 2 3 done', 'an empty magazine out and on the ground, a full one in, tapped, and the slide', mag);
+  check(steps(kept) === 'start 0 1 2 done' && Math.abs(took(kept) / took(mag) - 0.8) < 0.03, 'with rounds left nothing falls, there is no slide, and it is a fifth quicker', [took(kept), took(mag), kept]);
+  check(soft_(steps(shells)) === 'start 0 6 4 done' && soft_(steps(wheel)) === 'start 0 6 4 4 4 done', 'loose rounds one by one, as many as are missing', [shells, wheel]);
   check(steps(quit).startsWith('start 0') && !steps(quit).includes('done') && quit.length < 5, 'a reload given up falls silent', quit);
   // The gun comes apart while it is loaded, in the same time, and is whole again after it, or as soon as it is given up.
   const parts = () => g.page.evaluate(() => { dodo.frame(1 / 60, false); const q = dodo.g.words('runs', 0, 2048), got = []; for (let i = 0; i + 3 < q.n; i += 4) if (q.data[i] >= 221 && q.data[i] < 233) got.push(q.data[i]); return got.sort().join(' '); });
+  await g.step(60 * 46); // until the magazines dropped above are gone
   await arm(g, h, [4, 8, 3], 0); const whole = await parts(); await g.page.keyboard.down('r'); await g.step(4); await g.page.keyboard.up('r'); const out_ = await parts(); await g.step(38); const belt = await parts(); await g.step(110); const shut = await parts();
   check(whole === '' && out_ === '224 230' && belt === '224' && shut === '', 'a magazine leaves the gun, goes to the belt and comes back', [whole, out_, belt, shut]);
   await arm(g, h, [3, 7, 0], 0); await g.page.keyboard.down('r'); await g.step(30); await g.page.keyboard.up('r'); const broke = await parts(); await g.page.keyboard.press('Space'); await g.step(30); const gone = await parts();
   check(broke === '223 229' && gone === '', 'a shotgun breaks open, and is whole when the reload is given up', [broke, gone]);
+  // An empty magazine is let go of, lies where it fell for a while and is then gone. One with rounds in it is kept.
+  const lying = async () => (await parts()).split(' ').filter((q) => q === '230').length;
+  await arm(g, h, [4, 8, 0], 0); await g.page.keyboard.down('r'); await g.step(4); await g.page.keyboard.up('r'); await g.step(200); const left = await lying(); await g.step(60 * 46); const later_ = await lying();
+  await arm(g, h, [4, 8, 3], 0); await g.page.keyboard.down('r'); await g.step(4); await g.page.keyboard.up('r'); await g.step(200); const none_ = await lying();
+  check(left === 1 && later_ === 0 && none_ === 0, 'an empty magazine lies there for a while, and one with rounds in it does not', [left, later_, none_]);
   // A Limelight's line shows where the next shot goes, so it goes out while the gun points at the belt.
   const beam = () => g.page.evaluate(() => { dodo.frame(1 / 60, false); const q = dodo.g.floats('dust', 2, 8000), d = q.data; let n = 0; for (let k = 0; k + 13 < q.n; k += 14) if (d[k + 7] === 1 && Array.from(d.slice(k, k + 14)).some((v) => Math.abs(v - 2.6) < 0.01) && Array.from(d.slice(k, k + 14)).some((v) => Math.abs(v - 0.35) < 0.001)) n++; return n; });
   await arm(g, h, [4, 8, 3], 0, 63 << 8); const lit = await beam(); await g.page.keyboard.down('r'); await g.step(20); await g.page.keyboard.up('r'); const dark = await beam(); await g.step(150); const back = await beam();

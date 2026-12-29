@@ -25,7 +25,7 @@ The ground has opinions about your feet, and shares them.
 - Water slows you by more than a quarter.
 
 ## What they see
-<!-- also: vision sight spot detect notice meter eye cane grass dusk dark night -->
+<!-- also: vision sight spot detect notice meter eye cane grass dusk dark night fan fans cone cones lines when i crouch zoom out camera further -->
 
 They see what is in front of them. Creeping makes you about a third as easy to spot as walking, and running makes you easier. Come straight at a clerk by day and it is sure of you at about 11 metres if you walk, and about 6 if you creep. Dusk and bad weather help you too.
 

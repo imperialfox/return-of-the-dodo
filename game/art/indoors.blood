@@ -1,0 +1,1096 @@
+/// The insides of the houses: what whoever lived or worked there left lying about, so that a room says whose it was.
+/// Pictures only, and the rules know none of it. What stands higher than an ankle keeps to a wall or to something that was solid already,
+/// so nothing is walked through, nothing is cover that is not, and no door is blocked. Nothing here has a lid, a drawer or a lock: those are for
+/// things that can be searched. See indoors_tests.blood.
+///
+/// The camera looks over the south and the east walls, and what stands at their feet is behind them. So things go along the other two.
+namespace art
+
+/// 960 to 999.
+pub const I_MAT: u32 = 960
+pub const I_RUNNER: u32 = 961
+pub const I_STOOLS: u32 = 962
+pub const I_SUPPER: u32 = 963
+pub const I_NET: u32 = 964
+pub const I_TOYS: u32 = 965
+pub const I_BOOTS: u32 = 966
+pub const I_CASE: u32 = 967
+pub const I_HEARTH: u32 = 968
+pub const I_JARS: u32 = 969
+pub const I_FISH: u32 = 970
+pub const I_CARVER: u32 = 971
+pub const I_DODOS: u32 = 972
+pub const I_BOTTLES: u32 = 973
+pub const I_CANDLES: u32 = 974
+pub const I_SACKS: u32 = 975
+pub const I_MANGOES: u32 = 976
+pub const I_ROPES: u32 = 977
+pub const I_LOST: u32 = 978
+pub const I_CARDS: u32 = 979
+pub const I_FEATHERS: u32 = 980
+pub const I_BOOKS: u32 = 981
+pub const I_PORTRAIT: u32 = 982
+pub const I_GLOBE: u32 = 983
+pub const I_BEDROLL: u32 = 984
+pub const I_CANE: u32 = 985
+pub const I_TOOLS: u32 = 986
+pub const I_BONES: u32 = 987
+pub const I_PLANKS: u32 = 988
+pub const I_SAWDUST: u32 = 989
+pub const I_SOCKS: u32 = 990
+pub const I_FLAGS: u32 = 991
+pub const I_SCOPE: u32 = 992
+pub const I_ROLLS: u32 = 993
+pub const I_MAPS: u32 = 994
+pub const I_TEA: u32 = 995
+pub const I_LEAVES: u32 = 996
+pub const I_DRAWINGS: u32 = 997
+pub const I_SURVEY: u32 = 998
+pub const I_LAST: u32 = 999
+
+priv const PLANK: u32 = 0x7a5638
+priv const PALE: u32 = 0xb08a5e
+priv const FOOLSCAP: u32 = 0xe2d5b2
+priv const SEPIA: u32 = 0x5b4d3c
+priv const SACKING: u32 = 0xb99b69
+priv const DULL_BRASS: u32 = 0xc9963c
+priv const IRONY: u32 = 0x3d454c
+priv const CLAYEY: u32 = 0xa8583a
+
+/// Lies so flat that it throws no shadow worth drawing.
+pub fn lies_flat(mesh: u32) -> bool { mesh == I_MAT || mesh == I_RUNNER || mesh == I_MAPS || mesh == I_DRAWINGS || mesh == I_LEAVES || mesh == O_PAPERS }
+
+// ── small things that come back ───────────────────────────────────────────────────────
+
+/// A little wooden dodo looking along z, `s` high.
+priv fn Pen.idol(mut p: Pen, k: M, s: f32, hex: u32) {
+    p.m = k.size(s)
+    p.paint(hex, 0.75)
+    p.stuff = 2
+    p.slab(-0.24, 0.0, -0.26, 0.24, 0.08, 0.26, 0.02)
+    p.limb([(-0.09, 0.06, 0.0, 0.045), (-0.09, 0.26, 0.0, 0.05)], 6)
+    p.limb([(0.09, 0.06, 0.0, 0.045), (0.09, 0.26, 0.0, 0.05)], 6)
+    p.m = k.size(s).go(0.0, 0.42, -0.03)
+    p.ball(0.24, 0.22, 0.31, 10, 0.0)
+    p.m = k.size(s)
+    p.limb([(0.0, 0.50, 0.12, 0.13), (0.0, 0.68, 0.19, 0.09), (0.0, 0.84, 0.18, 0.12)], 8)
+    p.limb([(0.0, 0.52, -0.26, 0.07), (0.0, 0.66, -0.38, 0.06), (0.0, 0.64, -0.46, 0.02)], 6)
+    p.m = k.size(s).go(0.0, 0.87, 0.19)
+    p.ball(0.13, 0.13, 0.14, 8, 0.0)
+    p.m = k.size(s)
+    p.limb([(0.0, 0.86, 0.28, 0.085), (0.0, 0.85, 0.42, 0.07), (0.0, 0.77, 0.52, 0.02)], 7)
+}
+
+/// A bottle standing on the pen, or lying where the pen lies.
+priv fn Pen.bottle(mut p: Pen, k: M, hex: u32, s: f32) {
+    p.m = k.size(s)
+    p.paint(hex, 0.14)
+    p.lathe([(0.0, 0.0), (0.055, 0.0), (0.058, 0.17), (0.022, 0.24), (0.020, 0.32), (0.0, 0.32)], 9)
+}
+
+/// A clay pot with a mouth, `r` wide and `h` high, with something in it if `full` is a colour.
+priv fn Pen.crock(mut p: Pen, k: M, r: f32, h: f32, hex: u32, full: u32) {
+    p.m = k
+    p.paint(hex, 0.6)
+    p.lathe([(0.0, 0.0), (r * 0.62, 0.0), (r, h * 0.42), (r * 0.90, h * 0.75), (r * 0.60, h * 0.90), (r * 0.70, h), (r * 0.58, h), (r * 0.50, h * 0.88), (0.0, h * 0.86)], 12)
+    if full != 0 { p.m = k.go(0.0, h * 0.87, 0.0); p.paint(full, 0.8); p.ball(r * 0.52, h * 0.08, r * 0.52, 8, 0.3) }
+}
+
+/// A closed book lying flat.
+priv fn Pen.tome(mut p: Pen, k: M, hex: u32, w: f32, d: f32, h: f32) {
+    p.m = k
+    p.paint(hex, 0.75)
+    p.slab(w * -0.5, 0.0, d * -0.5, w * 0.5, 0.012, d * 0.5, 0.003)
+    p.slab(w * -0.5, h - 0.012, d * -0.5, w * 0.5, h, d * 0.5, 0.003)
+    p.slab(w * -0.5, 0.0, d * -0.5, w * -0.5 + 0.015, h, d * 0.5, 0.004)
+    p.paint(FOOLSCAP, 0.95)
+    p.slab(w * -0.48, 0.012, d * -0.47, w * 0.47, h - 0.012, d * 0.47, 0.002)
+}
+
+/// A sack standing open with its neck rolled down, and what is in it.
+priv fn Pen.open_sack(mut p: Pen, k: M, r: f32, h: f32, full: u32, lit: f32) {
+    p.m = k
+    p.shade(SACKING, lit, 0.97)
+    p.stuff = WOVEN
+    p.lathe([(0.0, 0.0), (r * 0.85, 0.0), (r * 1.05, h * 0.25), (r, h * 0.75), (r * 0.92, h * 0.92), (r * 1.06, h * 0.93), (r * 1.08, h), (r * 0.90, h * 1.03), (r * 0.84, h * 0.92), (0.0, h * 0.90)], 13)
+    p.m = k.go(0.0, h * 0.90, 0.0)
+    p.paint(full, 0.95)
+    p.grain = 0.22
+    p.ball(r * 0.84, h * 0.17, r * 0.84, 12, 0.12)
+    p.grain = 0.05
+}
+
+/// One boot, its toe along z.
+priv fn Pen.boot(mut p: Pen, k: M, hex: u32) {
+    p.m = k
+    p.paint(hex, 0.55)
+    p.limb([(0.0, 0.27, -0.01, 0.072), (0.0, 0.12, 0.0, 0.062), (0.0, 0.055, 0.03, 0.062), (0.0, 0.045, 0.17, 0.052), (0.0, 0.04, 0.21, 0.02)], 8)
+    p.paint(0x2a211b, 0.9)
+    p.slab(-0.058, 0.0, -0.06, 0.058, 0.022, 0.22, 0.008)
+}
+
+/// A candle that has burnt a while, with its flame.
+priv fn Pen.candle(mut p: Pen, k: M, h: f32) {
+    p.m = k
+    p.paint(0xf1e6c8, 0.6)
+    p.lathe([(0.0, 0.0), (0.062, 0.0), (0.050, 0.014), (0.030, 0.024), (0.026, h), (0.0, h - 0.006)], 8)
+    p.m = k.go(0.0, h + 0.028, 0.0)
+    p.paint(0xffb84a, 0.5)
+    p.glow = 2.4
+    p.ball(0.014, 0.032, 0.014, 6, 0.0)
+    p.glow = 0.0
+}
+
+/// Three legs and a seat.
+priv fn Pen.stool(mut p: Pen, k: M, lit: f32) {
+    p.m = k.go(0.0, 0.41, 0.0)
+    p.shade(PALE, lit, 0.85)
+    p.tube(0.17, 0.175, 0.045, 12)
+    for l in 0..3u32 { let a = l.to_f32() * 2.094 + 0.5; p.m = k; p.limb([(a.cos() * 0.10, 0.42, a.sin() * 0.10, 0.021), (a.cos() * 0.16, 0.0, a.sin() * 0.16, 0.017)], 5) }
+}
+
+/// Loose curls or straws, flat on the floor within `reach`.
+priv fn Pen.shavings(mut p: Pen, k: M, n: u32, reach: f32, hex: u32, seed: u64) {
+    let r = sim.Rng.new(seed)
+    for i in 0..n {
+        let (a, d) = (r.range(0.0, sim.TAU), r.range(0.0, 1.0).sqrt() * reach)
+        let l = r.range(0.03, 0.075)
+        p.shade(hex, r.range(0.75, 1.15), 0.95)
+        p.m = k.go(a.cos() * d, 0.022 + (i % 4).to_f32() * 0.004, a.sin() * d * 0.8).yaw(r.range(0.0, sim.TAU)).pitch(sim.PI * -0.5)
+        p.stroke(-l, 0.0, l, 0.02, 0.014, 0.008)
+    }
+}
+
+/// A feather lying down, its quill towards -z.
+priv fn Pen.lost_feather(mut p: Pen, k: M, l: f32, hex: u32, lit: f32) {
+    p.m = k.pitch(sim.PI * -0.5)
+    p.shade(hex, lit, 0.95)
+    let a = p.base()
+    p.vert(0.0, l * -0.5, 0.0, 0.0, 0.0, 1.0)
+    for q in [(-0.12f32, -0.18f32), (-0.15, 0.15), (0.0, 0.5), (0.15, 0.15), (0.12, -0.18)] { p.vert(q.0 * l, q.1 * l, 0.004, q.0, 0.0, 1.0) }
+    p.tri(a, a + 1, a + 5)
+    p.quad(a + 1, a + 2, a + 4, a + 5)
+    p.tri(a + 2, a + 3, a + 4)
+    p.m = p.m.go(0.0, 0.0, 0.007)
+    p.paint(0xf1ead8, 0.8)
+    p.stroke(0.0, l * -0.62, 0.0, l * 0.3, 0.005, 0.002)
+}
+
+// ── the things ────────────────────────────────────────────────────────────────────────
+
+/// What goes along a wall has the pen at the foot of the wall's face, z into the room. What lies on a floor or a table has it in the middle.
+pub fn Pen.indoors(mut p: Pen, id: u32) {
+    let k = p.m
+    let r = sim.Rng.new(9000 + id.to_u64())
+    if id == I_MAT {
+        // Plaited palm, coiled from the middle. Pale, so that whoever lays it can dye it.
+        for ring in 0..7u32 {
+            let q = 1.12 - ring.to_f32() * 0.16
+            p.shade(if ring == 1 || ring == 4 { 0xa4593a } else if ring == 2 { 0x3d6f74 } else { 0xcbb07a }, r.range(0.92, 1.06), 0.98)
+            p.stuff = WOVEN
+            p.m = k.go(0.0, 0.016 + ring.to_f32() * 0.0015, 0.0)
+            p.lathe([(q, 0.0), (q - 0.02, 0.012), (sim.maxf(q - 0.16, 0.0), 0.012)], 28)
+        }
+    } else if id == I_RUNNER {
+        // A long carpet from somewhere richer, worn through at one end.
+        p.paint(0x7e2f2c, 0.98)
+        p.stuff = WOVEN
+        p.slab(-1.35, 0.014, -0.55, 1.35, 0.030, 0.55, 0.005)
+        for q in [(1.22f32, 0.42f32, 0xd2a552u32), (1.12, 0.33, 0x2c4d58), (0.98, 0.20, 0x8f3a32)] { p.paint(q.2, 0.98); p.stuff = WOVEN; p.slab(-q.0, 0.028, -q.1, q.0, 0.032 + (1.3 - q.0) * 0.012, q.1, 0.002) }
+        for i in 0..5u32 { p.m = k.go(-0.72 + i.to_f32() * 0.36, 0.0368, 0.0).yaw(sim.PI * 0.25).pitch(sim.PI * -0.5); p.paint(if i % 2 == 0 { 0xd2a552 } else { 0xe0cfa0 }, 0.98); p.slab(-0.075, -0.075, 0.0, 0.075, 0.075, 0.003, 0.001) }
+        p.m = k
+        for s in [-1.0f32, 1.0] { for i in 0..12u32 { let z = -0.50 + i.to_f32() * 0.091; p.m = k.go(s * 1.35, 0.022, z).pitch(sim.PI * -0.5); p.paint(0xd9c490, 0.98); p.stroke(0.0, 0.0, s * r.range(0.07, 0.12), r.range(-0.02, 0.02), 0.009, 0.005) } }
+    } else if id == I_STOOLS {
+        // Four round a table of 1.4 by 0.9, one of them pushed back.
+        for q in [(-0.38f32, 0.62f32), (0.36, 0.64), (-0.34, -0.62), (0.98, -0.12)] { p.stool(k.go(q.0, 0.0, q.1).yaw(q.0 * 3.0), r.range(0.85, 1.05)) }
+    } else if id == I_SUPPER {
+        // On the free end of a table: a plate with bread, an empty one with its spoon, a pan of beans.
+        for q in [(-0.52f32, -0.16f32), (0.42, -0.24)] {
+            p.m = k.go(q.0, 0.0, q.1)
+            p.paint(0xcfd6d4, 0.4)
+            p.lathe([(0.0, 0.012), (0.10, 0.012), (0.145, 0.030), (0.15, 0.026), (0.10, 0.0), (0.0, 0.0)], 14)
+        }
+        p.m = k.go(-0.52, 0.05, -0.16)
+        p.paint(0xb9772f, 0.9)
+        p.ball(0.095, 0.055, 0.065, 9, 0.06)
+        p.m = k
+        p.paint(0x9aa3a6, 0.35)
+        p.limb([(0.40, 0.030, -0.33, 0.007), (0.43, 0.034, -0.22, 0.006), (0.44, 0.026, -0.18, 0.022)], 5)
+        p.m = k.go(-0.52, 0.0, 0.24)
+        p.paint(IRONY, 0.5)
+        p.lathe([(0.0, 0.0), (0.10, 0.0), (0.125, 0.06), (0.112, 0.06), (0.10, 0.035), (0.0, 0.035)], 12)
+        p.paint(0x8e3b22, 0.6)
+        p.m = k.go(-0.52, 0.036, 0.24)
+        p.ball(0.10, 0.018, 0.10, 10, 0.3)
+        p.m = k
+        p.paint(IRONY, 0.5)
+        p.limb([(-0.40, 0.05, 0.24, 0.012), (-0.22, 0.065, 0.27, 0.012)], 5)
+    } else if id == I_NET {
+        // A net being mended: hung from two pegs, its foot out over the floor with the floats on it, and the needle left where it stopped.
+        for q in [-0.80f32, 0.0, 0.80] { p.m = k; p.paint(PLANK, 0.9); p.limb([(q, 1.26, 0.0, 0.022), (q, 1.29, 0.13, 0.018)], 5) }
+        let knots: Vec<(f32, f32, f32)> = []
+        for v in 0..9u32 { for u in 0..11u32 {
+            let x = -0.80 + u.to_f32() * 0.16
+            let hang = 1.24 - ((x.abs() - 0.40) * (x.abs() - 0.40) - 0.16).abs() * 0.7 - v.to_f32() * 0.19
+            // What reaches the floor runs out along it.
+            if hang > 0.03 { knots.push((x * (1.0 - v.to_f32() * 0.012), hang, 0.06 + v.to_f32() * 0.018)) } else { knots.push((x + r.range(-0.05, 0.05), 0.022, 0.18 + (0.03 - hang) * 1.1 + r.range(-0.03, 0.03))) }
+        } }
+        p.m = k
+        for v in 0..8u32 { for u in 0..10u32 {
+            // The hole that wants mending.
+            if v > 3 && v < 6 && u > 6 && u < 9 { continue }
+            let at = (v * 11 + u).to_u64()
+            let (a, b, c, d) = (knots[at], knots[at + 1], knots[at + 11], knots[at + 12])
+            p.shade(0xb9b184, 0.86 + (u % 3).to_f32() * 0.08, 0.98)
+            p.limb([(a.0, a.1, a.2, 0.0085), (d.0, d.1, d.2, 0.0085)], 3)
+            p.limb([(b.0, b.1, b.2, 0.0085), (c.0, c.1, c.2, 0.0085)], 3)
+        } }
+        for i in 0..5u32 {
+            let q = knots[(88 + i * 2 + 1).to_u64()]
+            p.m = k.go(q.0, 0.065, q.2 + 0.03)
+            p.paint(if i % 2 == 0 { 0xd9622f } else { 0xe6d6ae }, 0.6)
+            p.ball(0.075, 0.065, 0.065, 8, 0.05)
+        }
+        p.m = k
+        p.paint(0xe8dcc0, 0.4)
+        p.limb([(0.34, 0.03, 0.74, 0.012), (0.56, 0.03, 0.80, 0.009)], 5)
+        p.m = k.go(0.86, 0.0, 0.26)
+        p.paint(PALE, 0.95)
+        p.tube(0.10, 0.10, 0.10, 10)
+        p.paint(0xc9b48a, 0.95)
+        p.m = k.go(0.86, 0.018, 0.26)
+        p.tube(0.115, 0.115, 0.065, 10)
+    } else if id == I_TOYS {
+        // A child's corner: a boat, a ball, blocks in a tower that nobody knocked down, and a dodo on wheels.
+        p.m = k.go(-0.42, 0.055, 0.42).yaw(0.5)
+        p.paint(0xc4472f, 0.75)
+        p.ball(0.10, 0.055, 0.21, 10, 0.0)
+        p.paint(PALE, 0.8)
+        p.slab(-0.075, 0.03, -0.14, 0.075, 0.048, 0.14, 0.006)
+        p.limb([(0.0, 0.04, 0.02, 0.009), (0.0, 0.36, 0.02, 0.007)], 5)
+        p.m = p.m.go(0.0, 0.34, 0.01).yaw(1.35)
+        p.paint(0xf1ead8, 0.95)
+        let a = p.base()
+        p.vert(0.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+        p.vert(0.0, -0.25, 0.0, 0.0, 0.0, 1.0)
+        p.vert(0.18, -0.23, 0.02, 0.0, 0.0, 1.0)
+        p.tri(a, a + 1, a + 2)
+        for q in [(0.02f32, 0.0f32, 0xe8b23cu32, 0.1f32), (0.14, 0.0, 0x3f8fa8, 0.5), (0.08, 0.10, 0xc4472f, 0.25), (0.09, 0.20, 0x6f9a4a, 0.7), (0.34, 0.0, 0xf1ead8, 0.9)] {
+            p.m = k.go(q.0, q.1, 0.20 + (if q.0 > 0.3 { 0.28 } else { 0.0 })).yaw(q.3)
+            p.paint(q.2, 0.8)
+            p.box(0.10, 0.098, 0.10, 0.010)
+        }
+        p.m = k.go(-0.14, 0.095, 0.56)
+        p.paint(0xe8b23c, 0.7)
+        p.ball(0.095, 0.095, 0.095, 12, 0.0)
+        p.paint(0xc4472f, 0.7)
+        p.ball(0.097, 0.030, 0.097, 12, 0.0)
+        p.idol(k.go(0.52, 0.055, 0.26).yaw(-0.5), 0.36, 0x5f86a8)
+        p.paint(0x3a2c22, 0.8)
+        for q in [(-0.11f32, -0.07f32), (0.11, -0.07), (-0.11, 0.07), (0.11, 0.07)] { p.m = k.go(0.52, 0.04, 0.26).yaw(-0.5).go(q.0 - 0.01, 0.0, q.1).roll(sim.PI * -0.5); p.tube(0.04, 0.04, 0.02, 9) }
+    } else if id == I_BOOTS {
+        // Three pairs in a row by order of size. Nobody has come for the smallest.
+        for i in 0..3u32 {
+            let s = 1.0 - i.to_f32() * 0.17
+            let x = -0.44 + i.to_f32() * 0.42
+            for f in [-1.0f32, 1.0] { p.boot(k.go(x + f * 0.085 * s, 0.0, 0.16).yaw(f * 0.10 + r.range(-0.08, 0.08)).size(s), if i == 1 { 0x3a322c } else { 0x6a4329 }) }
+        }
+    } else if id == I_CASE {
+        // A travelling case, open, half packed: two shirts, a hat on top, and a sleeve over the side.
+        p.paint(0x7b4a2c, 0.7)
+        p.slab(-0.36, 0.0, -0.24, 0.36, 0.15, 0.24, 0.02)
+        p.paint(0xd8c69a, 0.95)
+        p.slab(-0.33, 0.13, -0.21, 0.33, 0.156, 0.21, 0.004)
+        p.m = k.go(0.0, 0.14, -0.24).pitch(-0.35)
+        p.paint(0x7b4a2c, 0.7)
+        p.slab(-0.36, 0.0, -0.05, 0.36, 0.42, 0.0, 0.015)
+        p.paint(0xc9b88c, 0.95)
+        p.slab(-0.32, 0.03, -0.002, 0.32, 0.39, 0.006, 0.002)
+        for q in [(-0.16f32, 0.0f32, 0x5fa3b8u32), (0.15, 0.02, 0xe9e0cc), (-0.02, 0.05, 0xb5533c)] { p.m = k.go(q.0, 0.15 + q.1, 0.0).yaw(q.0 * 0.6); p.paint(q.2, 0.97); p.stuff = WOVEN; p.slab(-0.15, 0.0, -0.17, 0.15, 0.06, 0.17, 0.025) }
+        p.m = k
+        p.paint(0x5fa3b8, 0.97)
+        p.limb([(-0.24, 0.19, 0.12, 0.045), (-0.29, 0.17, 0.25, 0.045), (-0.31, 0.05, 0.29, 0.04)], 6)
+        p.m = k.go(0.06, 0.26, 0.01)
+        p.paint(0xd2b26a, 0.95)
+        p.stuff = WOVEN
+        p.lathe([(0.20, 0.0), (0.20, 0.012), (0.10, 0.018), (0.085, 0.09), (0.0, 0.10)], 14)
+    } else if id == I_HEARTH {
+        // A clay stove with a pot on, wood beside it, chillies and garlic hung to dry on the wall over it.
+        p.paint(0x9a5a3e, 0.95)
+        p.stuff = EARTHY
+        p.slab(-0.42, 0.0, 0.03, 0.42, 0.34, 0.56, 0.06)
+        p.paint(0x1f1814, 1.0)
+        p.slab(-0.20, 0.03, 0.50, 0.20, 0.24, 0.572, 0.03)
+        p.glow = 2.6
+        for i in 0..6u32 { p.m = k.go(-0.14 + i.to_f32() * 0.056, 0.06, 0.565); p.paint(if i % 2 == 0 { 0xff6a1e } else { 0xffa23c }, 0.8); p.ball(0.036, 0.026, 0.022, 6, 0.3) }
+        p.glow = 0.0
+        p.m = k.go(0.0, 0.34, 0.29)
+        p.paint(0x33302e, 0.55)
+        p.lathe([(0.0, 0.0), (0.15, 0.0), (0.215, 0.08), (0.215, 0.20), (0.235, 0.215), (0.20, 0.215), (0.19, 0.17), (0.0, 0.17)], 14)
+        p.m = k.go(0.0, 0.515, 0.29)
+        p.paint(0xc07a26, 0.35)
+        p.ball(0.185, 0.02, 0.185, 12, 0.2)
+        p.m = k
+        p.paint(PALE, 0.85)
+        p.limb([(0.05, 0.50, 0.25, 0.020), (0.24, 0.72, 0.16, 0.013)], 6)
+        // Firewood.
+        for i in 0..6u32 {
+            let row = if i < 3 { 0u32 } else if i < 5 { 1 } else { 2 }
+            p.m = k.go(0.60 + (i - [0u32, 3, 5][row.to_u64()]).to_f32() * 0.13 + row.to_f32() * 0.065, 0.065 + row.to_f32() * 0.11, 0.08).pitch(sim.PI * 0.5)
+            p.paint(0x5a4433, 0.95)
+            p.stuff = BARKY
+            p.lathe([(0.062, 0.0), (0.062, 0.40)], 7)
+            p.paint(0xd9ad6a, 0.9)
+            p.lathe([(0.062, 0.40), (0.0, 0.405)], 7)
+        }
+        // Strings on the wall.
+        for q in [(-0.62f32, 0u32), (-0.40, 1), (0.38, 0), (0.66, 0)] {
+            p.m = k
+            p.paint(0xc9b48a, 0.95)
+            p.limb([(q.0, 1.24, 0.03, 0.008), (q.0, 0.72, 0.04, 0.008)], 4)
+            for i in 0..8u32 {
+                let s: f32 = if i % 2 == 0 { 1.0 } else { -1.0 }
+                p.m = k.go(q.0 + s * 0.035, 1.18 - i.to_f32() * 0.058, 0.06).roll(s * 0.8)
+                if q.1 == 0 { p.paint(if i % 3 == 0 { 0xe0562a } else { 0xb3271f }, 0.4); p.ball(0.017, 0.058, 0.017, 6, 0.0) } else { p.paint(0xeee4d0, 0.7); p.ball(0.038, 0.036, 0.036, 7, 0.1) }
+            }
+        }
+    } else if id == I_JARS {
+        // A low shelf on two stones: jars above, crocks below, and one with a cloth tied over it.
+        for x in [-0.55f32, 0.55] { p.paint(0x837a70, 0.95); p.stuff = EARTHY; p.slab(x - 0.09, 0.0, 0.04, x + 0.09, 0.38, 0.30, 0.03) }
+        p.paint(PLANK, 0.9)
+        p.wooden(1.0, 0.1, 0.1)
+        p.slab(-0.78, 0.38, 0.02, 0.78, 0.42, 0.33, 0.008)
+        for i in 0..6u32 {
+            let s = r.range(0.85, 1.15)
+            let hue = [0xb06c14u32, 0x8e3b22, 0xd9b04a, 0x5f7a38, 0xc9c1a4, 0xa03a2a][i.to_u64()]
+            p.m = k.go(-0.64 + i.to_f32() * 0.25, 0.42, 0.17 + r.range(-0.03, 0.03))
+            p.paint(hue, 0.18)
+            p.lathe([(0.0, 0.0), (0.075 * s, 0.0), (0.082 * s, 0.05), (0.078 * s, 0.17 * s), (0.055 * s, 0.20 * s), (0.0, 0.20 * s)], 10)
+            p.m = p.m.go(0.0, 0.20 * s, 0.0)
+            p.paint(if i % 2 == 0 { FOOLSCAP } else { 0xb5533c }, 0.95)
+            p.tube(0.064 * s, 0.056 * s, 0.028, 10)
+        }
+        p.crock(k.go(-0.26, 0.0, 0.20), 0.15, 0.32, CLAYEY, 0)
+        p.crock(k.go(0.10, 0.0, 0.18), 0.13, 0.26, 0x6f7f74, 0xe9dcc0)
+        p.crock(k.go(0.92, 0.0, 0.24), 0.17, 0.44, 0x8f4f35, 0)
+        p.m = k.go(0.92, 0.40, 0.24)
+        p.paint(0xe6dcc6, 0.97)
+        p.stuff = WOVEN
+        p.lathe([(0.15, -0.03), (0.125, 0.035), (0.10, 0.052), (0.0, 0.058)], 12)
+    } else if id == I_FISH {
+        // The morning's catch on banana leaves, one already opened, and a bucket for the rest of it.
+        for i in 0..4u32 { p.m = k.go(-0.42 + i.to_f32() * 0.28, 0.018 + i.to_f32() * 0.002, 0.0).yaw(r.range(-0.12, 0.12)); p.paint(if i % 2 == 0 { 0x4f7a3a } else { 0x648f45 }, 0.6); p.slab(-0.17, 0.0, -0.36, 0.17, 0.008, 0.36, 0.003); p.paint(0x9db36a, 0.7); p.slab(-0.010, 0.008, -0.36, 0.010, 0.013, 0.36, 0.002) }
+        for i in 0..5u32 {
+            let s = r.range(0.85, 1.12)
+            p.m = k.go(-0.46 + i.to_f32() * 0.21, 0.055, r.range(-0.05, 0.05)).yaw(r.range(-0.2, 0.2)).size(s)
+            p.paint([0x7d9aa6u32, 0xc9705a, 0x8fb0a8, 0x7d9aa6, 0xd8a24a][i.to_u64()], 0.25)
+            p.ball(0.055, 0.030, 0.17, 9, 0.0)
+            p.slab(-0.075, -0.006, -0.25, 0.075, 0.006, -0.15, 0.004)
+            p.paint(0x1c1c1e, 0.2)
+            p.m = p.m.go(0.030, 0.022, 0.115)
+            p.ball(0.009, 0.008, 0.009, 5, 0.0)
+        }
+        p.m = k.go(0.62, 0.035, 0.20).yaw(0.7)
+        p.paint(0xb9c0c2, 0.3)
+        p.slab(-0.016, 0.0, -0.17, 0.016, 0.008, 0.02, 0.003)
+        p.paint(0x4a3426, 0.8)
+        p.slab(-0.018, -0.006, 0.02, 0.018, 0.016, 0.13, 0.005)
+    } else if id == I_CARVER {
+        // Somebody here still knows what they looked like. The block, the knife, the shavings, and one half out of the wood.
+        p.m = k.go(0.0, 0.0, 0.30)
+        p.paint(0x5a4433, 0.95)
+        p.stuff = BARKY
+        p.lathe([(0.24, 0.0), (0.22, 0.14), (0.215, 0.36)], 12)
+        p.paint(0xc79a5e, 0.9)
+        p.lathe([(0.215, 0.36), (0.0, 0.365)], 12)
+        p.m = k.go(-0.02, 0.365, 0.28)
+        p.paint(0xc79a5e, 0.9)
+        p.wooden(0.1, 1.0, 0.1)
+        p.slab(-0.12, 0.0, -0.13, 0.12, 0.13, 0.13, 0.02)
+        p.idol(k.go(-0.02, 0.36, 0.28).yaw(0.5), 0.42, 0xd2a56a)
+        p.m = k.go(0.15, 0.375, 0.40).yaw(1.1)
+        p.paint(0xb9c0c2, 0.3)
+        p.slab(-0.010, 0.0, -0.09, 0.010, 0.010, 0.02, 0.002)
+        p.paint(0x8a3a2a, 0.7)
+        p.slab(-0.014, -0.003, 0.02, 0.014, 0.018, 0.11, 0.005)
+        p.shavings(k.go(0.05, 0.0, 0.66), 46, 0.72, 0xdcb57c, 71)
+        // Billets waiting their turn.
+        for i in 0..3u32 { p.m = k.go(-0.50 + (i % 2).to_f32() * 0.15, 0.065 + (i / 2).to_f32() * 0.12, 0.08 + i.to_f32() * 0.01).pitch(sim.PI * 0.5); p.paint(0x6a4f38, 0.95); p.stuff = BARKY; p.lathe([(0.066, 0.0), (0.066, 0.34)], 8); p.paint(0xd2a56a, 0.9); p.lathe([(0.066, 0.34), (0.0, 0.345)], 8) }
+    } else if id == I_DODOS {
+        // The ones that are finished, on a plank along the wall, all looking the same way. No two are alike.
+        for x in [-0.62f32, 0.62] { p.paint(PLANK, 0.9); p.wooden(0.1, 1.0, 0.1); p.slab(x - 0.05, 0.0, 0.06, x + 0.05, 0.30, 0.30, 0.012) }
+        p.paint(PALE, 0.9)
+        p.wooden(1.0, 0.1, 0.1)
+        p.slab(-0.80, 0.30, 0.03, 0.80, 0.34, 0.34, 0.008)
+        for i in 0..5u32 { p.idol(k.go(-0.62 + i.to_f32() * 0.31, 0.34, 0.17).yaw(0.45 + r.range(-0.12, 0.12)), [0.46f32, 0.36, 0.42, 0.30, 0.38][i.to_u64()], [0xc79a5eu32, 0x5f86a8, 0x8a5a38, 0xe0c690, 0xa9713f][i.to_u64()]) }
+        p.idol(k.go(-0.18, 0.0, 0.24).yaw(0.2), 0.30, 0x7a5638)
+        p.idol(k.go(0.16, 0.0, 0.26).yaw(0.9), 0.24, 0xd2a56a)
+    } else if id == I_BOTTLES {
+        // Empties, in order, until the order was lost.
+        for i in 0..7u32 { p.bottle(k.go(-0.72 + i.to_f32() * 0.15, 0.0, 0.10 + r.range(-0.02, 0.03)), [0x3f7a52u32, 0x3f7a52, 0x7a4a1c, 0x3f7a52, 0x4f7f8f, 0x7a4a1c, 0x3f7a52][i.to_u64()], r.range(0.88, 1.12)) }
+        p.bottle(k.go(0.52, 0.056, 0.26).yaw(1.0).pitch(sim.PI * 0.5), 0x3f7a52, 1.0)
+        p.bottle(k.go(0.10, 0.056, 0.48).yaw(-0.6).pitch(sim.PI * 0.5), 0x7a4a1c, 1.0)
+        p.m = k.go(0.66, 0.02, 0.62)
+        p.paint(0x5a2c1a, 0.15)
+        p.spill(0.17, 0.12, 0.006, 41)
+        p.m = k.go(0.78, 0.0, 0.14)
+        p.paint(0xc27a48, 0.6)
+        p.lathe([(0.0, 0.0), (0.045, 0.0), (0.055, 0.10), (0.045, 0.10), (0.04, 0.02), (0.0, 0.02)], 9)
+    } else if id == I_CANDLES {
+        // Stubs run together on the floor, a feather stood in a cup, and what somebody thought it might like.
+        p.m = k.go(0.0, 0.018, 0.24)
+        p.paint(0xe9dcb8, 0.6)
+        p.spill(0.44, 0.17, 0.022, 61)
+        for q in [(-0.32f32, 0.22f32, 0.10f32), (-0.18, 0.15, 0.22), (-0.05, 0.27, 0.07), (0.20, 0.17, 0.16), (0.33, 0.27, 0.09)] { p.candle(k.go(q.0, 0.024, q.1), q.2) }
+        p.m = k.go(0.06, 0.02, 0.12)
+        p.paint(CLAYEY, 0.6)
+        p.lathe([(0.0, 0.0), (0.045, 0.0), (0.06, 0.12), (0.05, 0.12), (0.0, 0.10)], 10)
+        p.lost_feather(k.go(0.06, 0.32, 0.12).pitch(sim.PI * 0.5).roll(0.12), 0.40, 0x7f98b5, 1.0)
+        for i in 0..3u32 { p.m = k.go(-0.06 + i.to_f32() * 0.09, 0.055, 0.46 + (i % 2).to_f32() * 0.05); p.paint(if i == 1 { 0xe8b23c } else { 0xc4602f }, 0.5); p.ball(0.045, 0.040, 0.05, 8, 0.05) }
+    } else if id == I_SACKS {
+        // Rice, lentils and chilli by the scoop, with a slate for the prices. The lentils have been got at.
+        p.open_sack(k.go(-0.58, 0.0, 0.31), 0.25, 0.46, 0xeee6d2, 1.0)
+        p.open_sack(k.go(0.0, 0.0, 0.29), 0.24, 0.40, 0xb5622c, 0.9)
+        p.open_sack(k.go(0.55, 0.0, 0.31), 0.24, 0.44, 0xa3251c, 1.06)
+        p.m = k.go(-0.50, 0.50, 0.36).yaw(0.7).roll(0.35)
+        p.paint(PALE, 0.85)
+        p.limb([(0.0, 0.0, 0.0, 0.012), (0.18, 0.03, 0.0, 0.012)], 5)
+        p.ball(0.07, 0.03, 0.045, 8, 0.0)
+        p.m = k.go(0.02, 0.018, 0.62)
+        p.paint(0xb5622c, 0.95)
+        p.spill(0.24, 0.12, 0.018, 81)
+        for _i in 0..14u32 { p.m = k.go(r.range(-0.35, 0.40), 0.024, 0.66 + r.range(-0.12, 0.20)); p.ball(0.012, 0.007, 0.012, 5, 0.0) }
+        p.m = k.go(0.0, 0.54, 0.055).pitch(-0.12)
+        p.paint(PLANK, 0.85)
+        p.slab(-0.20, 0.0, -0.01, 0.20, 0.34, 0.015, 0.006)
+        p.paint(0x2c3436, 0.9)
+        p.slab(-0.175, 0.025, 0.0, 0.175, 0.315, 0.019, 0.003)
+        p.m = p.m.go(0.0, 0.0, 0.022)
+        p.paint(0xe6e2d2, 0.95)
+        for i in 0..4u32 { let y = 0.27 - i.to_f32() * 0.062; p.stroke(-0.14, y, 0.02 + r.range(-0.03, 0.03), y, 0.009, 0.008); p.stroke(0.08, y, 0.13, y, 0.009, 0.008) }
+    } else if id == I_MANGOES {
+        // For a counter: a pyramid of mangoes on a cloth, and a hand of bananas.
+        p.paint(0x3f7f88, 0.97)
+        p.stuff = WOVEN
+        p.slab(-0.24, 0.0, -0.22, 0.24, 0.010, 0.22, 0.003)
+        for i in 0..14u32 {
+            let (x, y, z): (f32, f32, f32) = if i < 9 { ((i % 3).to_f32() - 1.0, 0.0, (i / 3).to_f32() - 1.0) } else if i < 13 { ((i % 2).to_f32() - 0.5, 1.0, (((i - 9) / 2) % 2).to_f32() - 0.5) } else { (0.0, 2.0, 0.0) }
+            p.m = k.go(x * 0.105, 0.055 + y * 0.075, z * 0.105).yaw(r.range(0.0, 6.0))
+            p.paint([0xd9622fu32, 0xe8b23c, 0x9aa83e][(i % 3).to_u64()], 0.45)
+            p.ball(0.052, 0.046, 0.060, 7, 0.05)
+        }
+        for i in 0..5u32 { p.m = k.go(0.40, 0.03, 0.02).yaw(-0.5 + i.to_f32() * 0.25); p.paint(0xe6c23c, 0.55); p.limb([(0.0, 0.02, -0.13, 0.012), (0.0, 0.0, -0.05, 0.024), (0.0, 0.0, 0.05, 0.024), (0.0, 0.03, 0.12, 0.010)], 6) }
+    } else if id == I_ROPES {
+        // Two coils on the floor, a third on its peg, a block and its hook.
+        for q in [(-0.34f32, 0.0f32, 0.23f32, 0xb99b69u32), (0.24, 0.0, 0.19, 0x8f7a54)] {
+            for i in 0..4u32 { p.m = k.go(q.0, 0.03 + i.to_f32() * 0.052, 0.30); p.shade(q.3, 0.9 + (i % 2).to_f32() * 0.18, 0.97); p.stuff = WOVEN; let s = q.2 - i.to_f32() * 0.006; p.lathe([(s - 0.03, 0.0), (s, -0.028), (s + 0.03, 0.0), (s, 0.028), (s - 0.03, 0.0)], 18) }
+        }
+        p.m = k
+        p.paint(0xb99b69, 0.97)
+        p.limb([(-0.13, 0.03, 0.36, 0.024), (0.02, 0.028, 0.52, 0.024), (0.30, 0.028, 0.60, 0.024), (0.48, 0.028, 0.50, 0.022)], 6)
+        p.paint(PLANK, 0.85)
+        p.limb([(-0.04, 1.16, 0.0, 0.022), (-0.04, 1.19, 0.12, 0.024)], 6)
+        for i in 0..3u32 {
+            let path: Vec<(f32, f32, f32, f32)> = []
+            for j in 0..=14u32 { let a = j.to_f32() / 14.0 * sim.TAU; path.push((-0.04 + a.sin() * (0.13 + i.to_f32() * 0.012), 0.95 + a.cos() * 0.22, 0.05 + i.to_f32() * 0.028, 0.017)) }
+            p.paint(if i == 1 { 0xa58858 } else { 0xc6a873 }, 0.97)
+            p.limb(path, 5)
+        }
+        p.m = k.go(0.62, 0.10, 0.20).yaw(0.3)
+        p.paint(PLANK, 0.8)
+        p.ball(0.085, 0.10, 0.06, 9, 0.0)
+        p.paint(IRONY, 0.4)
+        p.limb([(0.0, 0.09, 0.0, 0.014), (0.0, 0.17, 0.0, 0.014), (0.05, 0.21, 0.0, 0.013), (0.085, 0.16, 0.0, 0.010)], 6)
+    } else if id == I_LOST {
+        // Taken off travellers at the checkpoint: a birdcage, umbrellas, fishing rods, a drum, one sandal. All of it tagged.
+        p.m = k.go(-0.46, 0.0, 0.26)
+        p.paint(DULL_BRASS, 0.35)
+        p.tube(0.17, 0.17, 0.03, 14)
+        for i in 0..12u32 { let a = i.to_f32() / 12.0 * sim.TAU; p.limb([(a.cos() * 0.155, 0.03, a.sin() * 0.155, 0.006), (a.cos() * 0.155, 0.27, a.sin() * 0.155, 0.006), (a.cos() * 0.09, 0.38, a.sin() * 0.09, 0.006), (0.0, 0.42, 0.0, 0.006)], 4) }
+        p.m = k.go(0.02, 0.0, 0.27)
+        p.paint(0xb5432f, 0.7)
+        p.tube(0.18, 0.18, 0.24, 14)
+        p.paint(0xe6d9ba, 0.8)
+        p.m = k.go(0.02, 0.235, 0.27)
+        p.lathe([(0.19, -0.02), (0.19, 0.012), (0.175, 0.018), (0.0, 0.020)], 14)
+        p.m = k.go(0.02, 0.0, 0.27)
+        p.paint(FOOLSCAP, 0.8)
+        for i in 0..8u32 { let a = i.to_f32() / 8.0 * sim.TAU; let b = a + 0.39; p.limb([(a.cos() * 0.186, 0.02, a.sin() * 0.186, 0.006), (b.cos() * 0.186, 0.22, b.sin() * 0.186, 0.006)], 3) }
+        for i in 0..3u32 { p.m = k; let x = 0.36 + i.to_f32() * 0.09; p.paint(0x8a6a3f, 0.7); p.limb([(x, 0.0, 0.36, 0.014), (x + 0.10, 1.26, 0.04, 0.007)], 5) }
+        for i in 0..2u32 {
+            p.m = k.go(-0.74 + i.to_f32() * 0.12, 0.02, 0.20 + i.to_f32() * 0.04).pitch(-0.14).roll(-0.08 - i.to_f32() * 0.06)
+            p.paint(if i == 0 { 0x2f4f5c } else { 0x7a2f3a }, 0.9)
+            p.lathe([(0.008, 0.0), (0.018, 0.08), (0.055, 0.50), (0.02, 0.60), (0.012, 0.62), (0.012, 0.74)], 8)
+        }
+        p.m = k.go(0.26, 0.025, 0.58).yaw(0.8)
+        p.paint(0x8a5a38, 0.85)
+        p.slab(-0.05, 0.0, -0.13, 0.05, 0.022, 0.13, 0.010)
+        p.paint(0xc4472f, 0.8)
+        p.limb([(-0.05, 0.02, 0.0, 0.010), (0.0, 0.06, 0.03, 0.012), (0.05, 0.02, 0.0, 0.010)], 5)
+        for q in [(-0.46f32, 0.20f32, 0.44f32), (0.02, 0.16, 0.468), (0.40, 0.45, 0.30), (-0.70, 0.42, 0.29)] { p.m = k.go(q.0, q.1, q.2).roll(r.range(-0.4, 0.4)); p.paint(FOOLSCAP, 0.95); p.slab(-0.035, -0.055, 0.0, 0.035, 0.02, 0.006, 0.001); p.m = p.m.go(0.0, -0.015, 0.009); p.paint(0xb5332a, 0.9); p.stroke(-0.018, 0.0, 0.018, 0.0, 0.006, 0.006) }
+    } else if id == I_CARDS {
+        // A game on a blanket. Beans for money; one player had a great many beans, and a sixth card under the blanket.
+        p.paint(0x55694c, 0.98)
+        p.stuff = WOVEN
+        p.m = k.yaw(0.2)
+        p.slab(-0.72, 0.016, -0.55, 0.72, 0.030, 0.55, 0.006)
+        for q in [(-0.45f32, 0.0f32, 1.57f32), (0.45, 0.05, -1.45), (0.05, 0.38, 3.0)] {
+            for i in 0..5u32 {
+                p.m = k.go(q.0, 0.034 + i.to_f32() * 0.0015, q.1).yaw(q.2 + 0.36 - i.to_f32() * 0.18).go(0.0, 0.0, 0.06).pitch(sim.PI * -0.5)
+                p.paint(if q.0 > 0.3 { 0x8a3a34 } else { 0xf4efe0 }, 0.7)
+                p.slab(-0.042, -0.06, 0.0, 0.042, 0.06, 0.003, 0.0005)
+                if q.0 < 0.3 { p.m = p.m.go(0.0, 0.0, 0.005); p.paint(if i % 2 == 0 { 0xc4472f } else { 0x1d1a18 }, 0.8); p.stroke(0.0, -0.016, 0.0, 0.016, 0.014, 0.004) }
+            }
+        }
+        for i in 0..26u32 { let mine = i < 19; let a = r.range(0.0, 6.2); let d = r.range(0.0, 0.10); p.m = k.go((if mine { -0.42 } else { 0.05 }) + a.cos() * d, 0.040 + (if mine { 0.10 - d } else { 0.0 }) * 0.2, (if mine { 0.34 } else { 0.02 }) + a.sin() * d); p.paint(if i % 3 == 0 { 0xe9dcc0 } else { 0x6a3324 }, 0.4); p.ball(0.015, 0.010, 0.021, 5, 0.0) }
+        p.m = k.go(-0.70, 0.013, -0.30).yaw(1.2).pitch(sim.PI * -0.5)
+        p.paint(0xf4efe0, 0.7)
+        p.slab(-0.042, -0.06, 0.0, 0.042, 0.06, 0.003, 0.0005)
+        p.m = k.go(0.62, 0.03, -0.32)
+        p.paint(0x4f8fa0, 0.4)
+        p.lathe([(0.0, 0.0), (0.05, 0.0), (0.053, 0.11), (0.043, 0.11), (0.040, 0.02), (0.0, 0.02)], 10)
+    } else if id == I_FEATHERS {
+        // Goods for export. One sack has split, and the feathers are blue, and grey, and large.
+        for q in [(-0.40f32, 0.0f32, 0.30f32, 1.05f32), (0.22, 0.0, 0.29, 0.95)] {
+            p.m = k.go(q.0, q.1, q.2).size(q.3)
+            p.shade(SACKING, 0.95 + q.0 * 0.2, 0.97)
+            p.stuff = WOVEN
+            p.lathe([(0.0, 0.0), (0.24, 0.0), (0.31, 0.10), (0.33, 0.30), (0.28, 0.52), (0.12, 0.64), (0.07, 0.68), (0.13, 0.77), (0.0, 0.74)], 14)
+            p.paint(0x7a5438, 0.9)
+            p.m = p.m.go(0.0, 0.66, 0.0)
+            p.lathe([(0.075, 0.0), (0.10, 0.02), (0.075, 0.04)], 10)
+        }
+        // The Company's mark, and a number that ought to make a dodo think.
+        p.m = k.go(-0.40, 0.45, 0.655).pitch(-0.10)
+        p.paint(0x33422f, 0.95)
+        p.write("NO 41", 0.11, 0.010, 0.1, 5)
+        p.m = k.go(0.26, 0.28, 0.585)
+        p.paint(0x4a3a28, 1.0)
+        p.stroke(-0.08, 0.12, 0.05, -0.10, 0.016, 0.030)
+        for i in 0..44u32 {
+            let t = i.to_f32() / 44.0
+            let (a, d) = (r.range(-1.2, 1.2), 0.05 + t.sqrt() * 0.85)
+            let heap = sim.maxf(0.0, 0.17 - d * 0.36)
+            p.lost_feather(k.go(0.30 + a.sin() * d, 0.024 + r.range(0.0, 1.0) * heap + (i % 5).to_f32() * 0.003, 0.62 + a.cos() * d * 0.62).yaw(r.range(0.0, sim.TAU)).pitch(r.range(-0.15, 0.15) * (1.0 - t)), r.range(0.14, 0.27), if i % 4 == 0 { 0xdfe3e4 } else if i % 4 == 1 { 0x55708f } else { 0x7f98b5 }, r.range(0.8, 1.1))
+        }
+    } else if id == I_BOOKS {
+        // Ledgers. Stacked, then leaned, then dropped, with a ribbon in the one that matters.
+        let hues: [u32; 6] = [0x7b2f2a, 0x35566a, 0x4f5f38, 0x8a6a3a, 0x5a3a50, 0x3a3530]
+        let y: f32 = 0.0
+        for i in 0..7u32 { let h = r.range(0.045, 0.085); p.tome(k.go(-0.42 + r.range(-0.02, 0.02), y, 0.22).yaw(r.range(-0.16, 0.16)), hues[(i % 6).to_u64()], r.range(0.28, 0.36), r.range(0.22, 0.28), h); y += h }
+        y = 0.0
+        for i in 0..4u32 { let h = r.range(0.05, 0.08); p.tome(k.go(0.04 + r.range(-0.02, 0.02), y, 0.20).yaw(1.57 + r.range(-0.2, 0.2)), hues[((i + 3) % 6).to_u64()], 0.30, 0.24, h); y += h }
+        for i in 0..4u32 { p.tome(k.go(0.34 + i.to_f32() * 0.075, 0.13, 0.16).roll(1.50 - i.to_f32() * 0.10), hues[((i + 1) % 6).to_u64()], 0.27, 0.22, 0.06) }
+        // One lies open.
+        p.m = k.go(-0.02, 0.018, 0.62).yaw(0.4)
+        p.paint(0x7b2f2a, 0.8)
+        p.slab(-0.27, 0.0, -0.18, 0.27, 0.014, 0.18, 0.005)
+        for s in [-1.0f32, 1.0] {
+            p.m = k.go(-0.02, 0.034, 0.62).yaw(0.4).go(s * 0.128, 0.0, 0.0).roll(s * -0.10)
+            p.paint(FOOLSCAP, 0.95)
+            p.slab(-0.12, -0.012, -0.16, 0.12, 0.014, 0.16, 0.004)
+            p.m = p.m.go(0.0, 0.017, 0.0).pitch(sim.PI * -0.5)
+            p.paint(SEPIA, 0.95)
+            for i in 0..6u32 { let v = 0.12 - i.to_f32() * 0.045; p.stroke(-0.09, v, if i == 5 { 0.0 } else { 0.09 }, v, 0.005, 0.005) }
+        }
+    } else if id == I_PORTRAIT {
+        // The founder, taken down and stood on the floor. Behind him a smaller picture, of a bird, face out.
+        p.m = k.go(-0.24, 0.0, 0.17).pitch(-0.13)
+        p.paint(DULL_BRASS, 0.4)
+        p.slab(-0.34, 0.0, 0.0, 0.34, 0.86, 0.05, 0.02)
+        p.paint(0x2f3a34, 0.8)
+        p.slab(-0.27, 0.07, 0.04, 0.27, 0.79, 0.056, 0.004)
+        let f = p.m
+        p.m = f.go(0.0, 0.25, 0.056).grow(1.0, 1.0, 0.10)
+        p.paint(0x8e2a26, 0.9)
+        p.ball(0.235, 0.17, 0.10, 12, 0.0)
+        p.m = f.go(0.0, 0.50, 0.060).grow(1.0, 1.0, 0.14)
+        p.paint(0x8a7360, 0.9)
+        p.ball(0.125, 0.145, 0.10, 12, 0.0)
+        for s in [-1.0f32, 1.0] { p.m = f.go(s * 0.12, 0.60, 0.058).grow(1.0, 1.0, 0.14); p.ball(0.055, 0.055, 0.08, 8, 0.0); p.m = f.go(s * 0.115, 0.46, 0.066).grow(1.0, 1.0, 0.16); p.paint(0xe6e0d0, 0.95); p.ball(0.05, 0.13, 0.10, 8, 0.1); p.paint(0x8a7360, 0.9) }
+        p.m = f.go(0.0, 0.60, 0.064).grow(1.0, 1.0, 0.14)
+        p.paint(0xe6e0d0, 0.95)
+        p.ball(0.12, 0.05, 0.10, 10, 0.2)
+        p.m = f.go(0.0, 0.0, 0.082)
+        p.paint(0x1d1a18, 0.8)
+        for s in [-1.0f32, 1.0] { p.stroke(s * 0.045, 0.525, s * 0.045, 0.515, 0.011, 0.011) }
+        p.stroke(-0.03, 0.44, 0.03, 0.445, 0.006, 0.006)
+        // Somebody's opinion of him.
+        p.paint(0xe6e2d2, 0.95)
+        p.stroke(-0.09, 0.47, -0.01, 0.455, 0.010, 0.014)
+        p.stroke(0.09, 0.47, 0.01, 0.455, 0.010, 0.014)
+        p.m = k.go(0.38, 0.0, 0.13).pitch(-0.16).roll(0.04)
+        p.paint(PLANK, 0.8)
+        p.slab(-0.22, 0.0, 0.0, 0.22, 0.50, 0.035, 0.012)
+        p.paint(0xd9cda6, 0.9)
+        p.slab(-0.18, 0.04, 0.03, 0.18, 0.46, 0.040, 0.003)
+        p.idol(p.m.go(0.0, 0.08, 0.043).grow(1.0, 1.0, 0.12).yaw(0.9), 0.34, 0x5f86a8)
+    } else if id == I_GLOBE {
+        // The world, with the island ringed in red, and somewhere to sit and look at it.
+        p.m = k.go(0.0, 0.0, 0.30)
+        p.paint(PLANK, 0.7)
+        for l in 0..3u32 { let a = l.to_f32() * 2.094; p.m = k.go(0.0, 0.0, 0.30); p.limb([(a.cos() * 0.20, 0.0, a.sin() * 0.20, 0.018), (a.cos() * 0.05, 0.22, a.sin() * 0.05, 0.022), (a.cos() * 0.10, 0.38, a.sin() * 0.10, 0.018)], 6) }
+        p.m = k.go(0.0, 0.42, 0.30)
+        p.paint(DULL_BRASS, 0.35)
+        p.lathe([(0.245, -0.015), (0.275, -0.015), (0.275, 0.015), (0.245, 0.015)], 20)
+        p.m = k.go(0.0, 0.46, 0.30).roll(0.38)
+        p.paint(0x4a7f8c, 0.35)
+        p.ball(0.225, 0.225, 0.225, 18, 0.0)
+        p.paint(0xc9b06a, 0.6)
+        for q in [(0.3f32, 0.5f32, 0.09f32, 0.07f32), (1.2, 0.2, 0.08, 0.11), (2.1, 0.55, 0.10, 0.06), (1.75, -0.35, 0.05, 0.08), (0.1, -0.3, 0.06, 0.06), (3.6, 0.3, 0.10, 0.10), (5.0, 0.1, 0.09, 0.07)] {
+            let m = k.go(0.0, 0.46, 0.30).roll(0.38).yaw(q.0).pitch(0.0 - q.1)
+            p.m = m.go(0.0, 0.0, 0.215).grow(1.0, 1.0, 0.25)
+            p.ball(q.2, q.3, 0.06, 8, 0.5)
+        }
+        p.m = k.go(0.0, 0.46, 0.30).roll(0.38).yaw(0.75).pitch(-0.15).go(0.0, 0.0, 0.229).pitch(sim.PI * 0.5)
+        p.paint(0xc4302a, 0.7)
+        p.lathe([(0.022, 0.0), (0.032, 0.0), (0.032, 0.004), (0.022, 0.004)], 10)
+    } else if id == I_BEDROLL {
+        // Somebody sleeps at work: a pallet along the wall, a blanket kicked off, a coat for a pillow.
+        p.paint(0xb79a66, 0.98)
+        p.stuff = WOVEN
+        p.slab(-0.82, 0.0, 0.05, 0.82, 0.10, 0.60, 0.04)
+        p.m = k.go(0.30, 0.085, 0.34).yaw(0.15)
+        p.paint(0x6d4a50, 0.98)
+        p.stuff = WOVEN
+        p.ball(0.52, 0.085, 0.27, 14, 0.6)
+        p.m = k.go(0.62, 0.05, 0.60)
+        p.ball(0.26, 0.06, 0.16, 10, 0.5)
+        p.m = k.go(-0.62, 0.14, 0.32)
+        p.paint(0x4f6a52, 0.97)
+        p.stuff = WOVEN
+        p.ball(0.17, 0.07, 0.22, 10, 0.4)
+        p.candle(k.go(-1.02, 0.0, 0.18), 0.07)
+        p.tome(k.go(-0.20, 0.102, 0.20).yaw(0.6), 0x35566a, 0.18, 0.13, 0.03)
+    } else if id == I_CANE {
+        // Cut cane waiting for the rollers, tied in bundles, with the loose ends of the last one.
+        for b in 0..3u32 {
+            let (y, z): (f32, f32) = if b == 2 { (0.40, 0.33) } else { (0.14, 0.19 + b.to_f32() * 0.27) }
+            for i in 0..9u32 {
+                let a = i.to_f32() * 2.39996
+                let q = i.to_f32().sqrt() * 0.043
+                p.m = k
+                p.paint([0x9c7d55u32, 0xa8a348, 0x8f8a40][(i % 3).to_u64()], 0.7)
+                p.limb([(-0.95 + r.range(-0.12, 0.05), y + a.sin() * q, z + a.cos() * q, 0.028), (0.95 + r.range(-0.05, 0.14), y + a.sin() * q, z + a.cos() * q, 0.028)], 5)
+            }
+            for x in [-0.5f32, 0.5] { p.m = k.go(x, y, z).roll(sim.PI * 0.5); p.paint(0xc9b48a, 0.95); p.lathe([(0.155, -0.02), (0.172, 0.0), (0.155, 0.02)], 12) }
+        }
+        for i in 0..5u32 { let x = r.range(-0.8, 0.6); let a = r.range(-0.4, 0.4); p.m = k; p.paint(if i % 2 == 0 { 0xa8a348 } else { 0x9c7d55 }, 0.7); p.limb([(x, 0.045, 0.72 + i.to_f32() * 0.06, 0.024), (x + 0.42, 0.045, 0.72 + i.to_f32() * 0.06 + a * 0.3, 0.024)], 5) }
+    } else if id == I_TOOLS {
+        // What leans on a wall until Monday: a broom, a spade, a two-handed saw, gloves over a bucket.
+        p.m = k.go(-0.62, 0.0, 0.32).pitch(-0.20)
+        p.paint(0xa9855a, 0.8)
+        p.limb([(0.0, 0.18, 0.0, 0.016), (0.0, 1.26, 0.0, 0.015)], 6)
+        p.paint(0xc9a24e, 0.98)
+        p.stuff = 2
+        p.lathe([(0.13, 0.0), (0.09, 0.14), (0.035, 0.26), (0.0, 0.28)], 9)
+        p.m = k.go(-0.32, 0.0, 0.30).pitch(-0.19).roll(0.05)
+        p.paint(0xa9855a, 0.8)
+        p.limb([(0.0, 0.28, 0.0, 0.017), (0.0, 1.12, 0.0, 0.016)], 6)
+        p.slab(-0.07, 1.11, -0.014, 0.07, 1.14, 0.014, 0.008)
+        p.paint(0x7c858a, 0.4)
+        p.slab(-0.10, 0.0, -0.010, 0.10, 0.31, 0.010, 0.008)
+        p.m = k.go(0.30, 0.10, 0.09).pitch(-0.10).roll(0.12)
+        p.paint(0x98a1a5, 0.35)
+        p.slab(-0.46, 0.10, 0.0, 0.46, 0.26, 0.012, 0.003)
+        for i in 0..18u32 { let x = -0.44 + i.to_f32() * 0.0515; let a = p.base(); p.vert(x - 0.022, 0.105, 0.006, 0.0, 0.0, 1.0); p.vert(x + 0.022, 0.105, 0.006, 0.0, 0.0, 1.0); p.vert(x, 0.06, 0.006, 0.0, 0.0, 1.0); p.tri(a, a + 1, a + 2) }
+        p.paint(0x8a4f32, 0.75)
+        for s in [-1.0f32, 1.0] { p.limb([(s * 0.48, 0.10, 0.006, 0.020), (s * 0.49, 0.36, 0.006, 0.020)], 7) }
+        p.m = k.go(0.02, 0.0, 0.34)
+        p.paint(0x7f8b8c, 0.45)
+        p.lathe([(0.0, 0.0), (0.11, 0.0), (0.145, 0.24), (0.155, 0.25), (0.135, 0.24), (0.10, 0.04), (0.0, 0.04)], 13)
+        p.paint(0xc79a4e, 0.95)
+        for s in [-1.0f32, 1.0] { p.m = k.go(0.02 + s * 0.05, 0.24, 0.45).pitch(0.3).roll(s * 0.2); p.ball(0.045, 0.09, 0.022, 7, 0.2) }
+    } else if id == I_BONES {
+        // The museum's own: a thigh bone, an egg under glass, and a card that is sure of its facts.
+        p.paint(PLANK, 0.7)
+        p.wooden(1.0, 0.1, 0.1)
+        p.slab(-0.82, 0.0, 0.04, 0.82, 0.44, 0.44, 0.02)
+        p.paint(0x6b2430, 0.95)
+        p.slab(-0.80, 0.44, 0.06, 0.80, 0.462, 0.42, 0.006)
+        p.m = k
+        p.paint(0xe9dfc4, 0.7)
+        p.limb([(-0.66, 0.50, 0.20, 0.030), (-0.62, 0.50, 0.21, 0.046), (-0.52, 0.50, 0.22, 0.024), (-0.30, 0.50, 0.25, 0.022), (-0.21, 0.50, 0.26, 0.044), (-0.16, 0.50, 0.265, 0.030)], 7)
+        p.m = k.go(0.18, 0.462, 0.23)
+        p.paint(PLANK, 0.6)
+        p.tube(0.145, 0.135, 0.03, 16)
+        p.paint(0xe6dcc0, 0.6)
+        p.m = k.go(0.18, 0.57, 0.23)
+        p.ball(0.062, 0.085, 0.062, 12, 0.0)
+        // The glass is only its rim and its knob: nothing here can be seen through.
+        p.paint(0xbfd6d8, 0.05)
+        for i in 0..4u32 { let a = i.to_f32() * 1.5708 + 0.78; p.m = k.go(0.18, 0.49, 0.23); p.limb([(a.cos() * 0.12, 0.0, a.sin() * 0.12, 0.004), (a.cos() * 0.12, 0.15, a.sin() * 0.12, 0.004), (a.cos() * 0.07, 0.24, a.sin() * 0.07, 0.004), (0.0, 0.26, 0.0, 0.004)], 4) }
+        p.m = k.go(0.18, 0.765, 0.23)
+        p.paint(DULL_BRASS, 0.3)
+        p.ball(0.02, 0.02, 0.02, 7, 0.0)
+        p.idol(k.go(0.58, 0.462, 0.23).yaw(0.4), 0.46, 0xe9dfc4)
+        p.m = k.go(-0.30, 0.22, 0.446)
+        p.paint(FOOLSCAP, 0.95)
+        p.slab(-0.36, -0.13, 0.0, 0.36, 0.15, 0.006, 0.002)
+        p.m = p.m.go(0.0, 0.11, 0.009)
+        p.paint(0x3a2c22, 0.95)
+        p.write("THE LAST/ONE", 0.085, 0.009, 0.0, 7)
+    } else if id == I_PLANKS {
+        // Offcuts along the wall, longest at the back, with somebody's sum on one of them.
+        for i in 0..9u32 {
+            let layer = i / 3
+            let long = r.range(1.3, 2.1)
+            let x = r.range(-0.12, 0.12)
+            p.shade(if i % 2 == 0 { 0xc79a5e } else { 0xa8743f }, r.range(0.85, 1.1), 0.9)
+            p.wooden(1.0, 0.1, 0.1)
+            p.slab(x - long * 0.5, layer.to_f32() * 0.075, 0.05 + (i % 3).to_f32() * 0.155, x + long * 0.5, layer.to_f32() * 0.075 + 0.062, 0.19 + (i % 3).to_f32() * 0.155, 0.006)
+        }
+        for i in 0..4u32 { p.m = k.go(-0.80 + i.to_f32() * 0.20, 0.22, 0.26).pitch(-0.20).roll(r.range(-0.07, 0.07)); p.shade(if i % 2 == 0 { 0xb58a56 } else { 0x8f6238 }, r.range(0.9, 1.1), 0.9); p.wooden(0.1, 1.0, 0.1); p.slab(-0.075, 0.0, -0.02, 0.075, r.range(0.68, 1.02), 0.02, 0.005) }
+        p.m = k.go(0.35, 0.226, 0.29).pitch(sim.PI * -0.5)
+        p.paint(0x2a2421, 0.95)
+        p.write("144", 0.12, 0.008, 0.6, 14)
+    } else if id == I_SAWDUST {
+        // A heap by the saws, with a shovel stood in it.
+        p.m = k
+        p.shade(0xd8ae6c, 1.0, 0.98)
+        p.grain = 0.16
+        p.lathe([(0.52, 0.0), (0.34, 0.09), (0.16, 0.22), (0.0, 0.28)], 14)
+        p.m = k.go(0.35, 0.016, 0.30)
+        p.spill(0.70, 0.42, 0.020, 91)
+        p.grain = 0.05
+        p.shavings(k.go(0.25, 0.008, 0.40), 34, 0.85, 0xe0bd84, 92)
+        p.m = k.go(-0.05, 0.10, 0.0).roll(0.32).pitch(-0.12)
+        p.paint(0xa9855a, 0.8)
+        p.limb([(0.0, 0.10, 0.0, 0.017), (0.0, 0.92, 0.0, 0.016)], 6)
+        p.slab(-0.06, 0.91, -0.013, 0.06, 0.94, 0.013, 0.006)
+        p.paint(0x7c858a, 0.4)
+        p.slab(-0.09, -0.08, -0.008, 0.09, 0.16, 0.008, 0.006)
+    } else if id == I_SOCKS {
+        // A line over the wall by the stove: socks, all of them odd. A tub under it.
+        for x in [-0.95f32, 0.95] { p.paint(PLANK, 0.9); p.limb([(x, 1.22, 0.0, 0.018), (x, 1.24, 0.16, 0.018)], 5) }
+        p.paint(0xc9b48a, 0.95)
+        p.limb([(-0.95, 1.23, 0.14, 0.008), (-0.4, 1.19, 0.14, 0.008), (0.4, 1.19, 0.14, 0.008), (0.95, 1.23, 0.14, 0.008)], 4)
+        for i in 0..7u32 {
+            let x = -0.74 + i.to_f32() * 0.24
+            let l = r.range(0.22, 0.34)
+            p.m = k
+            p.paint([0xc4472fu32, 0xe9e0cc, 0x3f8fa8, 0xe8b23c, 0x6f9a4a, 0x8a5a6a, 0xe9e0cc][i.to_u64()], 0.97)
+            p.stuff = WOVEN
+            p.limb([(x, 1.19, 0.14, 0.036), (x, 1.19 - l, 0.14, 0.034), (x + 0.03, 1.15 - l, 0.15, 0.036), (x + 0.11, 1.13 - l, 0.16, 0.024)], 6)
+        }
+        p.m = k.go(0.30, 0.0, 0.32)
+        p.paint(PALE, 0.85)
+        p.stuff = 2
+        p.lathe([(0.0, 0.0), (0.25, 0.0), (0.30, 0.24), (0.275, 0.24), (0.25, 0.17), (0.0, 0.17)], 16)
+        p.paint(IRONY, 0.4)
+        p.lathe([(0.262, 0.04), (0.274, 0.05), (0.268, 0.08)], 16)
+        p.m = k.go(0.30, 0.17, 0.32)
+        p.paint(0xb8ccd0, 0.1)
+        p.tube(0.262, 0.262, 0.008, 16)
+        p.paint(0xeef2ee, 0.6)
+        for i in 0..7u32 { let a = i.to_f32() * 2.4; p.m = k.go(0.30 + a.cos() * 0.12, 0.185, 0.32 + a.sin() * 0.12); p.ball(0.05, 0.025, 0.05, 7, 0.2) }
+    } else if id == I_FLAGS {
+        // Signal flags in their pigeonholes, one pulled out, and the lamp that says the same thing at night.
+        p.paint(PLANK, 0.85)
+        p.wooden(1.0, 0.1, 0.1)
+        for y in [0.0f32, 0.32, 0.64] { p.slab(-0.72, y, 0.02, 0.72, y + 0.035, 0.32, 0.006) }
+        p.wooden(0.1, 1.0, 0.1)
+        for i in 0..5u32 { let x = -0.72 + i.to_f32() * 0.36; p.slab(x - 0.016, 0.0, 0.03, x + 0.016, 0.66, 0.31, 0.005) }
+        for i in 0..8u32 {
+            if i == 5 { continue }
+            p.m = k.go(-0.54 + (i % 4).to_f32() * 0.36, 0.13 + (i / 4).to_f32() * 0.32, 0.17)
+            p.paint([0xc4472fu32, 0xe8b23c, 0x2f5f86, 0xe9e0cc][((i * 3 + i / 4) % 4).to_u64()], 0.97)
+            p.stuff = WOVEN
+            p.ball(0.125, 0.085, 0.15, 9, 0.25)
+        }
+        // The one that is out, over the front of the shelf and along the floor.
+        for q in [(0u32, 0xe9e0ccu32), (1, 0x2f5f86), (2, 0xe9e0cc)] { let s = q.0.to_f32(); p.m = k.go(-0.18 + 0.36 + s * 0.02, 0.30 - s * 0.10, 0.34 + s * 0.02); p.paint(q.1, 0.97); p.stuff = WOVEN; p.slab(-0.13, -0.10, 0.0, 0.13, 0.02, 0.018, 0.006) }
+        p.m = k.go(0.22, 0.022, 0.62).yaw(0.25)
+        p.paint(0xe9e0cc, 0.97)
+        p.stuff = WOVEN
+        p.slab(-0.30, 0.0, -0.20, 0.30, 0.010, 0.20, 0.003)
+        p.paint(0x2f5f86, 0.97)
+        p.slab(-0.12, 0.010, -0.09, 0.12, 0.015, 0.09, 0.002)
+        p.m = k.go(-0.42, 0.675, 0.17)
+        p.paint(DULL_BRASS, 0.3)
+        p.tube(0.10, 0.10, 0.04, 12)
+        p.m = k.go(-0.42, 0.715, 0.17)
+        p.paint(0xe9a83c, 0.2)
+        p.glow = 0.5
+        p.tube(0.075, 0.075, 0.13, 10)
+        p.glow = 0.0
+        p.m = k.go(-0.42, 0.845, 0.17)
+        p.paint(DULL_BRASS, 0.3)
+        p.lathe([(0.10, 0.0), (0.09, 0.03), (0.035, 0.08), (0.03, 0.11), (0.0, 0.11)], 12)
+    } else if id == I_SCOPE {
+        // A brass telescope on three legs, trained on nothing for some time: there is a cobweb of string and a cup on it.
+        for l in 0..3u32 { let a = l.to_f32() * 2.094 + 0.5; p.m = k.go(0.0, 0.0, 0.32); p.paint(PLANK, 0.8); p.limb([(a.cos() * 0.26, 0.0, a.sin() * 0.24, 0.014), (a.cos() * 0.03, 0.78, a.sin() * 0.03, 0.020)], 6) }
+        p.m = k.go(0.0, 0.78, 0.32)
+        p.paint(IRONY, 0.4)
+        p.tube(0.05, 0.04, 0.07, 9)
+        p.m = k.go(0.0, 0.88, 0.32).roll(-0.16)
+        p.paint(DULL_BRASS, 0.25)
+        p.limb([(-0.42, 0.0, 0.0, 0.030), (-0.16, 0.0, 0.0, 0.030)], 10)
+        p.limb([(-0.17, 0.0, 0.0, 0.040), (0.16, 0.0, 0.0, 0.040)], 10)
+        p.paint(0x5a2e22, 0.6)
+        p.limb([(0.15, 0.0, 0.0, 0.050), (0.46, 0.0, 0.0, 0.053)], 10)
+        p.paint(DULL_BRASS, 0.25)
+        p.limb([(0.44, 0.0, 0.0, 0.060), (0.50, 0.0, 0.0, 0.062)], 10)
+        p.m = k.go(0.56, 0.0, 0.22)
+        p.paint(PALE, 0.85)
+        p.tube(0.16, 0.16, 0.30, 12)
+        p.m = k.go(0.52, 0.30, 0.20)
+        p.paint(0x4f8fa0, 0.4)
+        p.lathe([(0.0, 0.0), (0.045, 0.0), (0.048, 0.10), (0.040, 0.10), (0.036, 0.02), (0.0, 0.02)], 10)
+        p.page(k, 0.05, 0.022, 0.62, 0.3)
+        p.page(k, -0.32, 0.022, 0.60, -0.5)
+    } else if id == I_ROLLS {
+        // Charts, stood in a basket and in a boot, and two that rolled away.
+        p.m = k.go(-0.20, 0.0, 0.26)
+        p.paint(0xb08a52, 0.96)
+        p.stuff = WOVEN
+        p.lathe([(0.0, 0.0), (0.19, 0.0), (0.23, 0.36), (0.245, 0.38), (0.21, 0.38), (0.19, 0.10), (0.0, 0.10)], 14)
+        for i in 0..8u32 {
+            let a = i.to_f32() * 2.39996
+            let q = i.to_f32().sqrt() * 0.055
+            p.m = k.go(-0.20 + a.cos() * q, 0.10, 0.26 + a.sin() * q).pitch(a.sin() * 0.11).roll(a.cos() * -0.11)
+            p.shade(0xc9ae7a, r.range(0.80, 1.02), 0.95)
+            let h = r.range(0.55, 0.88)
+            p.lathe([(0.036, 0.0), (0.036, h), (0.036, h), (0.018, h), (0.018, h - 0.03), (0.0, h - 0.03)], 9)
+            if i % 3 == 0 { p.paint(0xb5332a, 0.8); p.m = p.m.go(0.0, h * 0.72, 0.0); p.lathe([(0.038, -0.012), (0.041, 0.0), (0.038, 0.012)], 9) }
+        }
+        p.boot(k.go(0.22, 0.0, 0.22).yaw(0.4), 0x4a3426)
+        for i in 0..2u32 { p.m = k.go(0.21 + i.to_f32() * 0.03, 0.18, 0.21).roll(-0.10 + i.to_f32() * 0.22); p.paint(FOOLSCAP, 0.95); p.tube(0.030, 0.030, 0.50 + i.to_f32() * 0.08, 8) }
+        for q in [(0.45f32, 0.42f32, 0.5f32), (0.10, 0.62, -0.2)] { p.m = k.go(q.0, 0.055, q.1).yaw(q.2).roll(sim.PI * 0.5).go(0.0, -0.25, 0.0); p.shade(FOOLSCAP, 0.98, 0.95); p.tube(0.034, 0.034, 0.52, 9) }
+    } else if id == I_MAPS {
+        // The island on the floor, weighed down at the corners, with a string from everywhere to one place.
+        p.m = k.go(0.0, 0.018, 0.0)
+        p.paint(0xd9c896, 0.96)
+        p.slab(-0.85, 0.0, -0.62, 0.85, 0.008, 0.62, 0.002)
+        p.m = k.go(0.05, 0.027, 0.0)
+        p.paint(0x8fae9a, 0.96)
+        p.spill(0.56, 0.42, 0.002, 23)
+        p.m = k.go(0.03, 0.030, 0.02)
+        p.paint(0xb9a368, 0.96)
+        p.spill(0.46, 0.33, 0.002, 23)
+        p.m = k.go(0.0, 0.035, 0.0).pitch(sim.PI * -0.5)
+        p.paint(SEPIA, 0.95)
+        for q in [(-0.3f32, 0.1f32), (-0.05, 0.2), (0.16, 0.06), (0.30, -0.10), (0.04, -0.12)] { p.stroke(q.0 - 0.04, q.1 - 0.03, q.0, q.1 + 0.03, 0.006, 0.006); p.stroke(q.0, q.1 + 0.03, q.0 + 0.04, q.1 - 0.03, 0.006, 0.006) }
+        let to = (0.24f32, 0.10f32)
+        for q in [(-0.62f32, 0.40f32), (-0.52, -0.38), (0.0, 0.46), (0.66, -0.36), (0.62, 0.34)] {
+            p.m = k.go(0.0, 0.040, 0.0).pitch(sim.PI * -0.5)
+            p.paint(0xb5332a, 0.9)
+            p.stroke(q.0, q.1, to.0, to.1, 0.005, 0.005)
+            p.m = k.go(q.0, 0.044, 0.0 - q.1)
+            p.paint(0xe8b23c, 0.4)
+            p.ball(0.018, 0.018, 0.018, 6, 0.0)
+        }
+        p.m = k.go(to.0, 0.050, 0.0 - to.1)
+        p.paint(0xc4302a, 0.4)
+        p.ball(0.028, 0.028, 0.028, 8, 0.0)
+        p.m = k.go(-0.78, 0.028, -0.54)
+        p.paint(0x7b8587, 0.9)
+        p.ball(0.07, 0.045, 0.06, 7, 0.4)
+        p.tome(k.go(0.72, 0.028, 0.50).yaw(0.3), 0x35566a, 0.22, 0.16, 0.05)
+        p.m = k.go(-0.70, 0.028, 0.50)
+        p.paint(0xc27a48, 0.5)
+        p.lathe([(0.0, 0.0), (0.045, 0.0), (0.052, 0.09), (0.042, 0.09), (0.038, 0.02), (0.0, 0.02)], 10)
+    } else if id == I_TEA {
+        // Cushions round a tray. Everybody got up at once, and only the guest knocked anything over.
+        for q in [(-0.72f32, 0.05f32, 0xc4472fu32), (0.05, -0.72, 0xe0a83c), (0.74, -0.06, 0x2f7f86), (0.12, 0.74, 0x8a3f5c)] {
+            p.m = k.go(q.0, 0.075, q.1).yaw(q.0 * 2.0 + 0.4)
+            p.paint(q.2, 0.97)
+            p.stuff = WOVEN
+            p.slab(-0.23, -0.060, -0.23, 0.23, 0.060, 0.23, 0.055)
+            p.m = p.m.go(0.0, 0.058, 0.0)
+            p.paint(0xf0dfae, 0.8)
+            p.ball(0.022, 0.012, 0.022, 7, 0.0)
+        }
+        p.m = k.go(0.0, 0.02, 0.0)
+        p.paint(0x9c6a3e, 0.7)
+        p.lathe([(0.0, 0.0), (0.36, 0.0), (0.39, 0.05), (0.37, 0.05), (0.35, 0.018), (0.0, 0.018)], 22)
+        p.m = k.go(-0.05, 0.038, -0.03)
+        p.paint(0x2f6f78, 0.25)
+        p.lathe([(0.0, 0.0), (0.06, 0.0), (0.10, 0.05), (0.095, 0.10), (0.05, 0.13), (0.018, 0.135), (0.022, 0.155), (0.0, 0.16)], 14)
+        p.limb([(0.08, 0.05, 0.0, 0.018), (0.14, 0.09, 0.0, 0.012), (0.16, 0.13, 0.0, 0.010)], 6)
+        p.limb([(-0.08, 0.10, 0.0, 0.010), (-0.15, 0.10, 0.0, 0.010), (-0.14, 0.04, 0.0, 0.010), (-0.09, 0.035, 0.0, 0.010)], 5)
+        for q in [(-0.24f32, 0.12f32), (0.03, -0.25), (0.25, -0.04)] { p.m = k.go(q.0, 0.038, q.1); p.paint(0xe9efec, 0.3); p.lathe([(0.0, 0.0), (0.025, 0.0), (0.046, 0.05), (0.040, 0.05), (0.0, 0.034)], 10); p.paint(0x8a4f1c, 0.15); p.m = k.go(q.0, 0.074, q.1); p.tube(0.036, 0.036, 0.004, 10) }
+        p.m = k.go(0.14, 0.066, 0.20).yaw(0.6).pitch(1.5)
+        p.paint(0xe9efec, 0.3)
+        p.lathe([(0.0, 0.0), (0.025, 0.0), (0.046, 0.05), (0.040, 0.05), (0.0, 0.010)], 10)
+        p.m = k.go(0.24, 0.020, 0.46)
+        p.paint(0x7a4a1c, 0.12)
+        p.spill(0.15, 0.10, 0.005, 33)
+    } else if id == I_LEAVES {
+        // Tea, spread on trays to dry: three stages of it, and somebody's hand print in the last.
+        for i in 0..3u32 {
+            let x = -0.80 + i.to_f32() * 0.80
+            p.m = k.go(x, 0.018, 0.0).yaw(r.range(-0.06, 0.06))
+            p.paint(0xb8945a, 0.95)
+            p.stuff = WOVEN
+            p.slab(-0.36, 0.0, -0.52, 0.36, 0.030, 0.52, 0.008)
+            for s in [-1.0f32, 1.0] { p.paint(0x8f6a3c, 0.9); p.slab(s * 0.36 - 0.018, 0.0, -0.54, s * 0.36 + 0.018, 0.055, 0.54, 0.006); p.slab(-0.37, 0.0, s * 0.53 - 0.018, 0.37, 0.055, s * 0.53 + 0.018, 0.006) }
+            p.paint([0x5f8f3au32, 0x5a6630, 0x3f3324][i.to_u64()], 0.95)
+            p.grain = 0.25
+            p.m = p.m.go(0.0, 0.026, 0.0)
+            p.spill(0.31, 0.45, 0.022, 200 + i.to_u64())
+            p.grain = 0.05
+            let bed = p.m
+            for _j in 0..26u32 { p.m = bed.go(r.range(-0.27, 0.27), 0.026, r.range(-0.42, 0.42)).yaw(r.range(0.0, 6.0)).pitch(sim.PI * -0.5 + r.range(-0.3, 0.3)); p.shade([0x79ad48u32, 0x76803c, 0x5c4a33][i.to_u64()], r.range(0.7, 1.15), 0.9); p.stroke(-0.035, 0.0, 0.035, 0.0, 0.013, 0.004) }
+        }
+    } else if id == I_DRAWINGS {
+        // The same bird over and over, from memory, getting better.
+        for i in 0..9u32 {
+            let (a, d) = (i.to_f32() * 2.39996, 0.12 + i.to_f32().sqrt() * 0.27)
+            p.m = k.go(a.cos() * d, 0.019 + i.to_f32() * 0.0016, a.sin() * d * 0.85).yaw(r.range(-0.6, 0.6)).pitch(sim.PI * -0.5)
+            p.shade(FOOLSCAP, r.range(0.9, 1.05), 0.95)
+            p.slab(-0.15, -0.20, 0.0, 0.15, 0.20, 0.005, 0.001)
+            p.m = p.m.go(0.0, -0.02, 0.008)
+            p.paint(0x33404f, 0.95)
+            let w = r.range(0.008, 0.012)
+            // Belly, back, neck, head, bill, tail and legs, in one go.
+            let way: [(f32, f32); 11] = [(-0.09, 0.02), (-0.04, -0.07), (0.04, -0.07), (0.07, 0.0), (0.055, 0.07), (0.085, 0.125), (0.05, 0.145), (0.02, 0.10), (-0.01, 0.04), (-0.07, 0.055), (-0.09, 0.02)]
+            for j in 0..10u64 { p.stroke(way[j].0, way[j].1, way[j + 1].0, way[j + 1].1, w, w) }
+            p.stroke(0.08, 0.12, 0.125, 0.10, w * 1.4, 0.003)
+            p.stroke(-0.09, 0.02, -0.125, 0.075, w, 0.004)
+            for x in [-0.015f32, 0.025] { p.stroke(x, -0.07, x, -0.13, w * 0.8, w * 0.8); p.stroke(x, -0.13, x + 0.03, -0.135, w * 0.8, 0.003) }
+        }
+        p.m = k.go(0.62, 0.028, 0.30).yaw(0.8)
+        p.paint(0x20242c, 0.9)
+        p.limb([(0.0, 0.0, -0.05, 0.009), (0.0, 0.0, 0.05, 0.008)], 5)
+    } else if id == I_SURVEY {
+        // Round an empty nest: pegs, a string, a measuring stick, and a label with a number. The Company was thorough.
+        let last: Option<(f32, f32)> = .None
+        for i in 0..=6u32 {
+            let a = (i % 6).to_f32() / 6.0 * sim.TAU + 0.3
+            let (x, z) = (a.cos() * 1.18, a.sin() * 1.18)
+            p.m = k
+            if i < 6 { p.paint(0xd9b27a, 0.9); p.wooden(0.1, 1.0, 0.1); p.slab(x - 0.022, 0.0, z - 0.022, x + 0.022, 0.19, z + 0.022, 0.006); p.paint(0xc4472f, 0.9); p.slab(x - 0.024, 0.13, z - 0.024, x + 0.024, 0.19, z + 0.024, 0.006) }
+            if last is .Some(b) { p.paint(0xf1ead8, 0.95); p.limb([(b.0, 0.15, b.1, 0.007), ((b.0 + x) * 0.5, 0.125, (b.1 + z) * 0.5, 0.007), (x, 0.15, z, 0.007)], 4) }
+            last = .Some((x, z))
+        }
+        for i in 0..8u32 { p.m = k.go(-0.55 + i.to_f32() * 0.15, 0.018, 1.42); p.paint(if i % 2 == 0 { 0xf1ead8 } else { 0x2a2421 }, 0.85); p.slab(-0.075, 0.0, -0.025, 0.075, 0.018, 0.025, 0.003) }
+        p.m = k.go(0.92, 0.03, 1.22).yaw(-0.4).pitch(sim.PI * -0.5)
+        p.paint(FOOLSCAP, 0.95)
+        p.slab(-0.17, -0.11, 0.0, 0.17, 0.11, 0.008, 0.002)
+        p.m = p.m.go(0.0, 0.07, 0.011)
+        p.paint(0xb5332a, 0.9)
+        p.write("NO 41", 0.10, 0.009, 0.1, 9)
+    }
+    p.m = k
+    p.glow = 0.0
+    p.grain = 0.05
+}
+
+// ── whose room is whose ───────────────────────────────────────────────────────────────
+
+/// How far a wall's face stands out from its middle line.
+priv const PLASTER: f32 = 0.20
+/// The walls that the camera sees the face of.
+priv const N: f32 = 0.0
+priv const W: f32 = 1.5707964
+
+/// Along the walls of the Cane Coast: what, where on the wall's middle line, and which wall.
+pub const COAST_WALLS: [(u32, f32, f32, f32); 38] = [
+    // A fisher's family, gone in a hurry: the net half mended, the toys left behind.
+    (I_NET, -11.4, 26.0, N), (I_TOYS, -14.0, 28.9, W), (I_BOOTS, -14.0, 30.9, W),
+    // The best kitchen in the village.
+    (I_HEARTH, 8.1, 25.0, N), (I_JARS, 9.9, 25.0, N), (H_BASKETS, 6.0, 29.6, W),
+    // The old one who carves what everybody else says never lived here.
+    (I_CARVER, -13.0, 42.0, W), (I_DODOS, -13.0, 44.7, W), (I_BOTTLES, -6.7, 41.0, N),
+    // The shop, and its back room.
+    (I_SACKS, 10.3, 41.0, N), (I_JARS, 8.0, 43.6, W), (H_BASKETS, 8.0, 45.6, W), (O_SACKS, 13.0, 43.6, W), (I_ROPES, 16.8, 41.0, N),
+    // The checkpoint, where everything is confiscated pending a form.
+    (I_LOST, 7.2, -8.0, N), (I_BOOTS, 5.0, -4.0, W),
+    // The depot. See what it exports.
+    (I_FEATHERS, -32.3, -43.0, N), (I_ROPES, -36.6, -43.0, N), (I_TOOLS, -38.0, -32.4, W), (I_BOOKS, -28.0, -36.7, W), (I_PORTRAIT, -24.7, -43.0, N), (I_BOTTLES, -28.0, -41.5, W),
+    // The mill by day: supper on a bench, a bed by the vats, cane for the rollers, and the office.
+    (O_SACKS, 22.9, -48.0, N), (O_BENCH, 20.0, -41.6, W), (O_SACKS, 29.7, -40.0, N), (O_TALLY, 23.5, -40.0, N), (I_BEDROLL, 20.0, -38.4, W), (O_CASK, 20.0, -34.4, W),
+    (I_CANE, 34.0, -36.0, N), (O_SACKS, 40.4, -36.0, N), (I_BOOKS, 35.8, -48.0, N), (I_PORTRAIT, 40.7, -48.0, N), (I_GLOBE, 32.0, -42.4, W),
+    // The overseer reads, or has books.
+    (I_BOOKS, 42.0, 15.0, N), (I_PORTRAIT, 45.8, 15.0, N), (I_GLOBE, 41.0, 20.3, W), (I_BOTTLES, 47.0, 16.6, W),
+    // Behind a locked door: the museum's proof that there are no more dodos.
+    (I_BONES, 44.0, 7.6, W),
+]
+/// On its floors and tables: what, where, how it is turned, how high, and its dye, which is a place in `DYE`.
+pub const COAST_FLOORS: [(u32, f32, f32, f32, f32, u32); 27] = [
+    (I_MAT, -10.1, 28.3, 0.0, 0.0, 0), (I_STOOLS, -11.0, 30.0, 0.0, 0.0, 0), (I_SUPPER, -11.0, 30.0, 0.0, 0.75, 0), (I_CASE, -9.32, 27.3, -1.5707964, 0.0, 0),
+    (I_MAT, 9.6, 28.0, 0.5, 0.0, 1), (I_STOOLS, 9.6, 28.0, 0.0, 0.0, 0), (I_FISH, 11.6, 27.6, 0.4, 0.0, 0), (I_SUPPER, 9.6, 28.0, 0.0, 0.75, 0),
+    (I_MAT, -8.8, 43.7, 0.0, 0.0, 2), (I_DRAWINGS, -6.8, 43.6, 0.4, 0.0, 0),
+    (I_MANGOES, 10.35, 44.45, 0.0, 1.0, 0), (I_RUNNER, 15.7, 44.7, 1.57, 0.0, 0),
+    (I_CARDS, 7.4, -5.5, 0.4, 0.0, 0), (I_SUPPER, 7.4, -3.5, 0.0, 0.75, 0),
+    (O_SMASHED, -31.2, -33.8, 0.6, 0.0, 0), (O_PAPERS, -25.3, -37.3, 0.4, 0.0, 0), (I_SUPPER, -25.2, -39.2, 0.0, 0.75, 0),
+    (I_CARDS, 24.0, -42.6, 0.2, 0.0, 0), (O_CANE, 37.0, -31.6, 3.1415927, 0.0, 0), (O_PAPERS, 35.6, -39.8, 1.0, 0.0, 0), (O_LEDGER, 38.05, -42.4, 0.0, 1.0, 0),
+    (I_STOOLS, 44.0, 19.6, 0.0, 0.0, 0), (I_SUPPER, 44.0, 19.6, 0.0, 0.75, 0), (I_RUNNER, 49.2, 18.8, 0.0, 0.0, 0), (I_CASE, 48.42, 21.0, -1.5707964, 0.0, 0),
+    (O_PAPERS, -16.9, -43.7, 0.2, 0.0, 0), (I_FISH, 23.4, 30.2, 0.2, 0.0, 0),
+]
+
+pub const HIGH_WALLS: [(u32, f32, f32, f32); 24] = [
+    // The sawmill, stopped for the day.
+    (I_PLANKS, -43.0, -8.0, N), (I_TOOLS, -48.0, -6.5, W), (I_BOOTS, -38.0, -5.4, W), (O_TALLY, -34.4, -8.0, N),
+    // The bunkhouse: three beds, seven socks.
+    (I_SOCKS, -40.5, 16.0, N), (I_BOTTLES, -42.2, 16.0, N),
+    // The signal station, and the room behind it where the island is being measured.
+    (I_FLAGS, 37.2, -51.0, N), (I_ROLLS, 33.0, -48.8, W), (I_SCOPE, 33.0, -44.6, W), (I_ROLLS, 42.0, -47.2, W), (I_GLOBE, 42.0, -49.0, W), (I_PORTRAIT, 45.9, -51.0, N), (I_BOOKS, 42.0, -42.0, W),
+    // The tea house and its drying shed.
+    (I_SACKS, 36.0, 16.6, W), (I_JARS, 36.0, 21.0, W), (I_BOOKS, 43.0, 18.3, W), (I_BOOTS, 47.2, 15.0, N), (I_SACKS, 38.0, 34.6, W), (I_JARS, 45.0, 33.0, N),
+    // The hermit counted the days, and kept a light for somebody.
+    (I_CANDLES, -46.6, 42.0, N), (O_TALLY, -48.0, 44.1, W), (I_DODOS, -48.0, 45.3, W),
+    // The nesting ground.
+    (I_CANDLES, -40.6, -48.0, N),
+    // The map room.
+    (I_ROLLS, 19.5, -42.9, W),
+]
+pub const HIGH_FLOORS: [(u32, f32, f32, f32, f32, u32); 23] = [
+    (I_SAWDUST, -42.0, -1.75, 0.0, 0.0, 0), (I_SAWDUST, -44.4, -5.0, 2.8, 0.0, 0), (I_STOOLS, -34.0, -3.4, 0.0, 0.0, 0), (I_SUPPER, -34.0, -3.4, 0.0, 0.75, 0),
+    (I_CARDS, -41.6, 19.5, 0.3, 0.0, 0), (I_BOOTS, -45.7, 18.1, 1.57, 0.0, 0), (I_RUNNER, -44.6, 20.6, 1.57, 0.0, 3), (I_CASE, -45.2, 21.6, 1.5, 0.0, 0),
+    (I_MAPS, 39.0, -46.6, 0.3, 0.0, 0), (I_STOOLS, 36.4, -47.0, 0.0, 0.0, 0), (I_MAPS, 45.4, -43.2, -0.2, 0.0, 0), (O_LEDGER, 45.25, -46.4, 0.0, 1.0, 0), (O_PAPERS, 44.6, -48.6, 0.7, 0.0, 0),
+    (I_TEA, 38.3, 18.7, 0.3, 0.0, 0), (I_MAT, 38.3, 18.7, 0.0, 0.0, 2), (I_MANGOES, 38.55, 21.65, 0.0, 1.0, 0), (I_TEA, 46.0, 19.6, 1.1, 0.02, 0),
+    (I_LEAVES, 43.0, 35.6, 0.0, 0.0, 0), (I_LEAVES, 43.2, 37.2, 1.57, 0.0, 0),
+    (I_DRAWINGS, -45.0, 44.9, 0.2, 0.0, 0),
+    (I_SURVEY, -44.6, -45.0, 0.0, 0.0, 0), (I_SURVEY, -39.4, -43.4, 0.9, 0.0, 0),
+    (I_MAPS, 22.7, -42.7, 0.1, 0.0, 0),
+]
+
+/// Dyes for mats, so that one model does for several houses.
+priv const DYE: [(f32, f32, f32); 4] = [(1.0, 1.0, 1.0), (0.72, 0.92, 0.95), (1.0, 0.72, 0.60), (0.66, 0.80, 1.0)]
+
+/// Everything in the houses of this place.
+pub fn lived_in(w: sim.World) -> Vec<Still> {
+    let out: Vec<Still> = []
+    let high = w.map == sim.HIGH
+    if !high && w.map != 0 { return out }
+    let look = PLAIN
+    for q in (if high { HIGH_WALLS[..] } else { COAST_WALLS[..] }) { lay(w, mut out, q.0, q.1, q.2, M.at(q.1, 0.0, q.2).yaw(q.3).go(0.0, 0.0, PLASTER), look) }
+    for q in (if high { HIGH_FLOORS[..] } else { COAST_FLOORS[..] }) {
+        let d = DYE[q.5.to_u64()]
+        look.r = d.0
+        look.g = d.1
+        look.b = d.2
+        lay(w, mut out, q.0, q.1, q.2, M.at(q.1, q.4, q.2).yaw(q.3), look)
+    }
+    look = PLAIN
+    if !high { for q in w.props { if q.kind == .Vat { lay(w, mut out, O_SYRUP, q.x, q.z, M.at(q.x, 0.0, q.z).yaw(sim.PI + q.yaw * 0.4), look) } } }
+    move out
+}
+
+/// `seed` says whose house it is in, for `at_home`.
+priv fn lay(w: sim.World, mut out: Vec<Still>, mesh: u32, x: f32, z: f32, m: M, look: Look) {
+    let house = w.inside(x + m.cx * 0.3, z + m.cz * 0.3)
+    if house < 0 { return }
+    let b = w.buildings[house.to_u64()]
+    let k = look
+    k.seed = house.to_f32()
+    out.push(Still { mesh, x, z, reach: 2.6, m: M { y: m.y + w.y((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5), ..m }, look: k })
+}
+
+/// A roof that is on hides all of it but what shows at a door, and nobody makes that out from across the yard.
+pub fn Scene.shut_in(c: Scene, q: Still) -> bool {
+    let i = q.look.seed.to_u64()
+    belongs_indoors(q.mesh) && i < c.roofs.len() && c.roofs[i] >= 0.999 && (c.detail < 3 || sim.dist(q.x, q.z, c.cx, c.cz) > 9.0)
+}
+
+/// The stove and the candles give light: two or three on a map.
+pub fn Scene.kindle(mut c: Scene, q: Still) {
+    if q.mesh != I_HEARTH && q.mesh != I_CANDLES { return }
+    let p = q.m.go(0.0, if q.mesh == I_HEARTH { 0.45 } else { 0.40 }, 0.85)
+    c.lamps.push(Lamp { x: p.x, y: p.y, z: p.z, r: 0.9, g: if q.mesh == I_HEARTH { 0.40 } else { 0.52 }, b: if q.mesh == I_HEARTH { 0.13 } else { 0.20 }, reach: 5.0, life: 0.0 })
+}
+
+/// Is it one of these?
+pub fn belongs_indoors(mesh: u32) -> bool { mesh >= I_MAT && mesh <= I_LAST }

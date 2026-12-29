@@ -122,6 +122,29 @@ test "reloading takes time and draws from the pack" {
     assert s.pro.worn[0].load == 9 && bag_count(s.pro.pack, A_LIGHT) == 29
 }
 
+test "with a round left a reload is quicker, never from empty, and a change of rounds takes all of the time" {
+    let s = quiet(0.0, 20.0)
+    for id in [G_PISTOL, G_SMG, G_SHOT, G_CARB, G_BOLT, G_REVOLVER] {
+        let it = loaded(id, 1.0)
+        s.pro.pack[0] = item(it.round, 40)
+        let (full, mag) = (fitted(it).reload, fitted(it).mag)
+        it.load = 0
+        assert s.reload_time(it) == full
+        let was = full
+        for n in 1..mag {
+            it.load = n
+            let now = s.reload_time(it)
+            assert now < full && now <= was && now > full * 0.5
+            was = now
+        }
+        // Firing one and loading one must not beat emptying the gun, or that is all anybody would do.
+        let g = fitted(it)
+        assert 1.0 / maxf(s.reload_time(it), g.gap) < mag.to_f32() / ((mag - 1).to_f32() * g.gap + full)
+        s.pro.pack = Vec.filled<Item>(s.pro.pack.len(), EMPTY)
+        assert s.reload_time(it) == full
+    }
+}
+
 test "reloading slows the dodo a little, walking or running" {
     for running in [false, true] {
         let far: [f32; 2] = [0.0, 0.0]
@@ -557,4 +580,29 @@ test "a temp's blow can be slipped at the last moment too" {
         for e in s.events { if e.kind == .Slip { n += 1 } }
         assert (if n > 0 { 1u32 } else { 0 }) == want && s.me.hp == 100.0
     }
+}
+
+/// Close calls reported for a round that goes by `off` metres to one side.
+priv fn whizzes(off: f32, roll: bool) -> (u32, f32) {
+    let s = quiet(-10.0, 33.0)
+    s.add_mob(CLERK, -10.0, 43.0, -10.0, 43.0, 0.0, 0)
+    s.mobs[0].post = ASLEEP
+    s.shots.push(Shot { x: -10.0 + off, z: 39.0, dx: 0.0, dz: -1.0, speed: 30.0, left: 20.0, dmg: 10.0, pen: 0, range: 30.0, gone: 0.0, owner: 0, steady: false, through: 0, met: 0, lot: .None, rum: .None })
+    let n: u32 = 0
+    for i in 0..40u32 {
+        let w = idle_intent()
+        if roll && i == 8 { w.dodge = true; w.mx = 1.0 }
+        s.tick(w)
+        for e in s.events { if e.kind == .Whizz { n += 1 } }
+        s.events.clear()
+    }
+    (n, s.me.hp)
+}
+
+test "a round that only just misses is a close call, once, and one that hits, goes wide or is rolled under is none" {
+    assert whizzes(0.6, false) == (1, 100.0)
+    assert whizzes(-0.6, false) == (1, 100.0)
+    assert whizzes(1.6, false) == (0, 100.0)
+    assert whizzes(0.0, false).0 == 0 && whizzes(0.0, false).1 < 100.0
+    assert whizzes(0.0, true) == (0, 100.0)
 }

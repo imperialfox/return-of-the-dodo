@@ -29,6 +29,7 @@ pub fn stand_in(kind: sim.PropKind, v: f32) -> u32 {
     if kind == .Tree { if v < 0.13 { F_FLAME } else if v < 0.42 { F_ALMOND } else { prop_id(kind) } }
     else if kind == .Ebony && v < 0.4 { F_EBONY }
     else if kind == .Palm && v < 0.3 { F_BOTTLE }
+    else if kind == .Rock && v > 0.36 { if v < 0.70 { R_SLABS } else { R_CLEFT } }
     else { prop_id(kind) }
 }
 
@@ -354,9 +355,9 @@ priv fn put(mut out: Vec<Still>, w: sim.World, mesh: u32, x: f32, z: f32, size: 
 }
 
 /// Room for a plant: dry land outside the houses, off the roads, clear of anything solid.
-priv fn room(w: sim.World, x: f32, z: f32, off: f32) -> bool {
+fn room(w: sim.World, x: f32, z: f32, off: f32) -> bool {
     let s = if w.map == sim.HIGH || w.map == sim.SWAMP { w.bank(x, z) + 5.6 } else { w.bank(x, z) }
-    s > 6.4 && (w.map != sim.REEF || z > 40.0) && w.lip(x, z) > 0.4 && w.inside(x, z) < 0 && !w.on_jetty(x, z) && w.off_road(x, z) > off && !w.in_cane(x, z) && !w.blocked(x, z, 0.05)
+    s > 6.4 && (w.map != sim.REEF || z > 40.0) && w.lip(x, z) > 0.4 && w.inside(x, z) < 0 && !w.on_jetty(x, z) && w.off_road(x, z) > off && !w.on_field(x, z) && !w.blocked(x, z, 0.05)
 }
 
 /// Everything small that grows or lies about, for one map. Always the same for the same map.

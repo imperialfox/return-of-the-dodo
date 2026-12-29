@@ -38,7 +38,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
 | Which side a sound comes from, walls, distance and echoes, measured in each ear; with a folder, a sample to listen to | `blood test game/app/hear_tests.blood`, `node tests/ears.cjs` |
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
-| What a shot looks and feels like: flames, light, spent cases, rumble, bullet holes, birds leaving the trees, shots under a roof, the steps of a reload and the gun in pieces | `blood test game/art`, `node tests/shots.cjs` |
+| What a shot looks and feels like: flames, light, spent cases, rumble, bullet holes, birds leaving the trees, shots under a roof, the steps of a reload, the gun in pieces and what it drops | `blood test game/art`, `node tests/shots.cjs` |
 | Recorded or home-made music | `node tests/music.cjs` |
 | Gun parts and old saves in a browser | `node tests/parts.cjs mouse`, `touch`, `pad` |
 | Proof of life in a browser | `node tests/proofs.cjs mouse`, `touch`, `pad` |
@@ -61,13 +61,14 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Work left at the bench during a trip | `blood test game/sim`, `node tests/jobs.cjs mouse`, `touch`, `pad` |
 | Small jobs, which never run out | `blood test game/sim`, `node tests/chores.cjs mouse`, `touch`, `pad` |
 | Being shown round, controls named when needed, advice after a death | `blood test game/sim`, `blood test game/app/advice_tests.blood`, `node tests/ropes.cjs mouse`, `touch`, `pad` |
-| What changes on the island between trips, and the closed road | `blood test game/sim/shift_tests.blood`, `node tests/marks.cjs mouse`, `node tests/trial.cjs mouse` |
+| What changes on the island between trips: patrols, crates, the closed road, cut cane, and what there is to come across (`shift.blood`, `sights.blood`) | `blood test game/sim/shift_tests.blood`, `node tests/marks.cjs mouse`, `node tests/trial.cjs mouse` |
 | Lost property, the trip that risks nothing | `blood test game/sim`, `node tests/loan.cjs mouse`, `touch`, `pad` |
 | What a thing is for, Fill guns, cases for the stash | `blood test game/sim`, `node tests/about.cjs mouse`, `touch`, `pad` |
 | The three health bars and the switch between them | `node tests/vitals.cjs mouse`, `touch`, `pad` |
 | Make it easier: colours, small print, soft flashes, sounds in words, press instead of hold, pace | `node tests/sight.cjs mouse`, `touch`, `pad` |
 | Photo mode | `blood test game/app`, `node tests/photo.cjs mouse`, `touch`, `pad` |
 | The colour panel, its nodes and the grain | `blood test game/app`, `node tests/colour.cjs mouse`, `touch`, `pad` |
+| The pause on a hit, the hollow last rounds and the glance at the gun, how heavy each gun is to turn, rounds that just miss | `blood test game/sim/trial_tests.blood game/app/rumble_tests.blood game/art/glance_tests.blood`, `node tests/shots.cjs`, `node tests/trial.cjs mouse` |
 | Motion blur | `blood test game/art -k smear`, `node tests/graphics.cjs mouse` |
 | Up the hatch: kits, cures, the small map, tweaks to the difficulty | `node tests/hatch.cjs mouse`, `touch`, `pad` |
 | Twirl, burst out of a roll, kills in a row, rupees and pick-ups | `blood test game/sim`, `node tests/fidget.cjs mouse`, `touch`, `pad` |

@@ -940,6 +940,20 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 let (t, _o) = cut(b.x, b.z, b.dx, b.dz, stop, at.x, at.z, 0.34)
                 if t >= 0.0 && t <= near { let was = s.at; s.sit(i); s.slipped(b.dx, b.dz); s.sit(was) }
             }
+            // Or it only just goes past somebody, on this stretch of its way. Whoever is rolling is told of it by the roll.
+            for i in 0..s.crew() {
+                if !s.up(i) || b.owner < 0 && (!s.pvp || i == (-1 - b.owner).to_u64()) || who == i.to_i64() && !rival { continue }
+                let p = s.spot(i)
+                let along = (p.x - b.x) * b.dx + (p.z - b.z) * b.dz
+                let off = ((p.x - b.x) * b.dz - (p.z - b.z) * b.dx).abs()
+                if along < 0.0 || along >= near || off <= 0.34 || off > NEAR_MISS { continue }
+                let me = if i == s.at { s.me } else { s.seats[i].me }
+                if me.dodge > 0.0 || b.owner >= 0 && s.god && s.friendly(b.owner.to_u64()) { continue }
+                let was = s.at
+                s.sit(i)
+                s.close_call(b.x + b.dx * along, b.z + b.dz * along, off, b.dx, b.dz)
+                s.sit(was)
+            }
             let hx = b.x + b.dx * near
             let hz = b.z + b.dz * near
             // Damage holds to effective range, then fades.
@@ -977,9 +991,9 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 s.light_keg(keg.to_u64(), b.owner, KEG_FUSE)
             } else if shut || stop < len - 0.0001 {
                 done = true
-                s.chip(hx, hz, b.dmg * fade)
+                let wood = s.chip(hx, hz, b.dmg * fade)
                 if b.owner < 0 && b.met == 0 { s.missed(k) }
-                s.emit(.Impact, hx, hz, 0.0, yaw_of(-b.dx, -b.dz))
+                s.emit(.Impact, hx, hz, wood, yaw_of(-b.dx, -b.dz))
                 if s.bent(C_BOUNCE) && b.left - near > 3.0 {
                     // Off the wall as a ball would, with a little less in it.
                     let f = s.world.face(hx, hz, b.dx, b.dz)

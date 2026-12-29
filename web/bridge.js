@@ -177,7 +177,7 @@ export async function furnish(game, r, note = async () => {}, crew = []) {
   const hand = game.words('state', 2, 32).data[9] >> 4, drawn = (map) => 'p' + (256 + map + hand * 16); // the style the map is drawn in
   const jobs = ['p10', 'p7', 'p1', 'p0', drawn(0), drawn(3), drawn(5), drawn(6), 'p3', 'p11', 'p13', 'p8', 'p5', 'p6', 'p12', 'p14'], some = (from, to) => { for (let i = from; i < to; i++) jobs.push(String(i)); };
   for (const [map, parts] of [[1, 13], [0, 40], [2, 5], [3, 26], [4, 5], [5, 11], [6, 26]]) some(WORLD + map * 50, WORLD + map * 50 + parts); // the Nest, the coast, the test room, the highlands, the mill of horde mode, the reef, the swamp
-  some(0, GOODS + 128);
+  some(0, WORLD);
   some(LOCAL, LOCAL + 120); // the clerks as four places dress them; the fourth is the swamp
   const total = jobs.length, made = new Set(), out = new Set(), got = [], paints = {};
   let next = 0, helped = 0, wake = () => {};

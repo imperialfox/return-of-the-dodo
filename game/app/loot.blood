@@ -11,8 +11,8 @@ priv const HANG_ON: f32 = 0.35
 priv const PRIZES: u32 = 3998
 pub const TIDY_STASH: u32 = 42
 priv const TIDY_PACK: u32 = 3996
-/// The trigger that takes the valuables, as a controller numbers it.
-priv const TRIGGER_BUTTON: u32 = 7
+/// Held from the opening, the valuables come first. How long it then waits before the rest, so that there is time to let go and leave it.
+priv const THINK_AGAIN: f32 = 0.6
 
 @derive(Copy, Eq)
 pub enum Grab { No, All, Prizes }
@@ -30,13 +30,16 @@ pub struct Loot {
     cache: i32
     /// The button that opened it has not been let go since.
     opening: bool
+    /// Held from the opening: how long since the last of the valuables, and whether the rest is being taken now.
+    since: f32
+    pub rest: bool
     full: bool
     /// The way things were last put in order, by worth or not, and whether the pockets and the stash were since the panel opened.
     pub dear: bool
     pub tidied: [bool; 2]
 }
 
-pub fn new_loot() -> Loot { Loot { best: 0, find: 0, worst: 0, due: [], grab: .No, held: 0.0, at: 0, cache: -1, opening: false, full: false, dear: false, tidied: [false, false] } }
+pub fn new_loot() -> Loot { Loot { best: 0, find: 0, worst: 0, due: [], grab: .No, held: 0.0, at: 0, cache: -1, opening: false, since: 0.0, rest: false, full: false, dear: false, tidied: [false, false] } }
 
 // ── what is what ─────────────────────────────────────────────────────────────────────
 
@@ -214,18 +217,24 @@ pub fn App.gather(mut a: App, dt: f32) {
     }
     if !act { a.loot.opening = false }
     let on = if a.ui.dev != .Pad && a.ui.down { a.ui.grab } else { 0u32 }
+    // The triggers stay out of this: they aim and shoot.
+    let on_it = a.ui.dev == .Pad && a.pad.btn(0)
     let want: Grab = if a.loot.opening { .All }
-        else if on == PRIZES || a.ui.dev == .Mouse && (a.pad.key(letter('V')) || a.pad.hit(letter('V'))) || a.ui.dev == .Pad && a.pad.btn(TRIGGER_BUTTON) { .Prizes }
-        else if on == 40 || a.ui.dev == .Pad && a.pad.btn(3) { .All } else { .No }
-    if want != a.loot.grab { a.loot.grab = want; a.loot.held = 0.0; a.loot.at = 0; a.loot.full = false }
+        else if on == PRIZES || a.ui.dev == .Mouse && (a.pad.key(letter('V')) || a.pad.hit(letter('V'))) || on_it && a.ui.focus == PRIZES { .Prizes }
+        else if on == 40 || on_it && a.ui.focus == 40 || a.ui.dev == .Pad && a.pad.btn(3) { .All } else { .No }
+    if want != a.loot.grab { a.loot.grab = want; a.loot.held = 0.0; a.loot.since = 0.0; a.loot.rest = false; a.loot.at = 0; a.loot.full = false }
     if want == .No { return }
     a.loot.held += dt
     if want == .All && a.loot.held < HANG_ON { return }
-    a.snatch(want == .All)
+    a.snatch(want == .All && (!a.loot.opening || a.loot.rest))
     // Nothing left in it, and the button that opened it still down: on to the next.
     if !a.loot.opening || a.loot.at < a.sim.area_len(.Cache) { return }
-    for i in 0..a.sim.area_len(.Cache) { if a.sim.at(.Cache, i).id != 0 { return } }
-    a.close()
+    let bare = true
+    for i in 0..a.sim.area_len(.Cache) { if a.sim.at(.Cache, i).id != 0 { bare = false } }
+    if bare { a.close(); return }
+    if a.loot.rest { return }
+    a.loot.since += dt
+    if a.loot.since >= THINK_AGAIN { a.loot.rest = true; a.loot.at = 0; a.loot.full = false }
 }
 
 priv fn App.snatch(mut a: App, all: bool) {
@@ -251,14 +260,19 @@ pub fn App.grab_buttons(mut a: App, r: Box) {
     let left = rect(r.x, r.y, w, r.h)
     let right = rect(r.x + w + 8.0, r.y, w, r.h)
     if a.key_button(40, left, if pad { "Y" } else { "" }, "Take all", LEAF) || a.ui.extra { a.tell(sim.simply(.TakeAll)) }
-    if a.key_button(PRIZES, right, if pad { a.ui.grips("RT") } else if a.ui.dev == .Mouse { a.key_for(letter('V')) } else { "" }, "Valuables", GOLD) { a.loot.at = 0; a.loot.full = false; a.snatch(false) }
-    let on = if a.loot.grab == .All { left } else { right }
-    if a.loot.grab != .No { a.ui.fill(rect(on.x, on.y, on.w * (if a.loot.grab == .All { sim.sat(a.loot.held / HANG_ON) } else { 1.0 }), on.h), CREAM, 0.35, 9.0) }
+    if a.key_button(PRIZES, right, if a.ui.dev == .Mouse { a.key_for(letter('V')) } else { "" }, "Valuables", GOLD) { a.loot.at = 0; a.loot.full = false; a.snatch(false) }
+    if a.loot.grab == .No { return }
+    // Held from the opening, the light goes over the valuables first and then creeps across the other button.
+    let first = a.loot.opening && !a.loot.rest
+    let on = if a.loot.grab == .All && !first { left } else { right }
+    let full = if a.loot.grab == .All && !a.loot.rest { sim.sat(a.loot.held / HANG_ON) } else { 1.0 }
+    a.ui.fill(rect(on.x, on.y, on.w * full, on.h), CREAM, 0.35, 9.0)
+    if first && a.loot.since > 0.0 { a.ui.fill(rect(left.x, left.y, left.w * sim.sat(a.loot.since / THINK_AGAIN), left.h), CREAM, 0.35, 9.0) }
 }
 
 /// The line along the bottom while something is open and nothing is chosen.
 pub fn App.grab_help(a: App) -> Vec<(str, str)> {
-    if a.ui.dev == .Pad { [("A", "Send one across"), (a.button_for(0), "Hold while opening: take all"), (a.ui.grips("RT"), "Hold: valuables"), ("B", "Close")] }
+    if a.ui.dev == .Pad { [("A", "Send one across"), (a.button_for(0), "Hold while opening: valuables, then the rest"), ("B", "Close")] }
     else if a.ui.dev == .Touch { [("", "Tap to choose, tap again to send it across. Hold a button to go on taking.")] }
-    else { [("Shift-click", "Send one across"), (a.key_for(letter('F')), "Hold while opening: take all"), (a.key_for(letter('V')), "Hold: valuables")] }
+    else { [("Shift-click", "Send one across"), (a.key_for(letter('F')), "Hold while opening: valuables, then the rest")] }
 }
