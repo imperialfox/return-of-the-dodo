@@ -1,0 +1,27 @@
+/// Opened straight into one thing to look at, from an address such as `#try-rum-still`. The games themselves are in game/sim/trial.blood.
+/// The real game is set aside whole, as for the test room, and the host writes no save, night or trip while a trial is on:
+/// the same dodo may well be out on a trip in another tab, and an older copy of it must not be written over that one.
+namespace app
+
+/// Is a trial on?
+pub fn App.trying(a: App) -> bool { a.trial.len() > 0 && a.kept.len() > 0 }
+
+/// Begin one, or the same one again. False if there is no such thing, or if it is a bad moment.
+pub fn App.try_out(mut a: App, name: str) -> bool {
+    if a.together() || a.watching() || a.ropes.again || a.kept.len() > 0 && !a.trying() { return false }
+    // Only from the title: whatever else is open belongs to somebody who is playing.
+    if a.kept.len() == 0 && a.screen != .Title { return false }
+    let level = if a.kept.len() > 0 { a.kept[0].pro.level } else { a.sim.pro.level }
+    let .Some(s) = sim.Sim.trial(name, a.next_seed ^ (a.ticks * 7919 + 77), level) else { return false }
+    if a.kept.len() == 0 {
+        a.lab_from = .Title
+        let real = std.mem.replace(mut a.sim, move s)
+        a.kept.push(move real)
+    } else { a.sim = move s }
+    a.trial = name.clone()
+    a.lab = Lab.new()
+    a.settle(.Play)
+    a.pad.face = sim.PI
+    a.toasts.push(Toast { text: "Only a try. Your own dodo is not in this.", t: 0.0 })
+    true
+}
