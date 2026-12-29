@@ -197,7 +197,7 @@ pub fn Sim.seen_by(s: Sim, by: u64, i: u64) -> Was {
 }
 
 @overflow(wrap)
-priv fn blend(seed: u64, tick: u64, seat: u64) -> u64 { ((seed ^ (tick * 0x9E3779B97F4A7C15)) + seat + 1) * 0xBF58476D1CE4E5B9 }
+fn blend(seed: u64, tick: u64, seat: u64) -> u64 { ((seed ^ (tick * 0x9E3779B97F4A7C15)) + seat + 1) * 0xBF58476D1CE4E5B9 }
 
 /// The luck of one shot. In company it hangs on the tick and the dodo alone: the shooter's own copy fires before it has
 /// all the news, and must still send every pellet where the others will.
@@ -272,6 +272,8 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64, pvp: b
     s.events.clear()
     s.focus_i = 0
     s.pvp = pvp
+    s.house = new_house()
+    s.cheat = FAIR_PLAY
     s.host_level = crew[0].level
     s.host_tweaks = crew[0].tweaks
     s.host_raids = crew[0].raids + 1
@@ -338,7 +340,9 @@ pub fn Sim.disband(mut s: Sim) {
     s.sit(s.home)
     s.past.clear()
     s.seen.clear()
+    if s.seats.len() > 0 { s.cheat = FAIR_PLAY }
     s.seats.clear()
+    s.house = new_house()
     s.after.clear()
     s.away.clear()
     s.at = 0

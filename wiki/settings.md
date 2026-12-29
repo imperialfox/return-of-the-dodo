@@ -224,4 +224,23 @@ More of the command line, for the test room only.
 - **Being somebody else:** `possess boar` puts you inside one. You walk and aim as usual, and fire does whatever it does best: a boar charges, a Tracker leaps, a clerk shoots. The others suspect nothing until you hurt one of them. `possess` again makes you yourself, and so does being shot down.
 - **Silly:** `party`, `disco`, `dance`, `honk`, `parade`, `bighead`, `tinyrats`, `moonwalk`, `lowgravity`, `bouncy`, `rainrupees` and `upsidedown`. They mix, most go off when you type them again, and `reset` clears up after all of them. Upside down turns only the picture, so the controls stay the way they were.
 
+## Commands with friends
+<!-- also: say whisper chat message talk type to my friend emote wave bow cheer trade offer pay rupees gift spectate watch ready invite code name colour vote callout ping -->
+
+The command line again, for when you are not alone. Names can be shortened, and with only one friend about you can leave the name out.
+
+- **Talking:** `say behind you` to everybody, `w sam behind you` to one. `callout enemy` marks what you are aiming at for all of you, `needammo` tells them which rounds you are short of, and `honk` needs no explaining.
+- **Showing off:** `emote wave`, `bow`, `cheer`, `no` and `sit`. `dance together` asks everybody at once.
+- **Getting together:** `invite` gives you the link, `join` and a code takes you to a friend. `name` and `colour` change what floats over your head. `ready`, `who`, `ping` and `leave` do what they say, and `vote highlands` picks the next place once more than half agree. `rematch` is the same trip again, from the start.
+- **Sharing:** stand beside a friend for `gift bandage sam`, `pay sam 200` or `trade sam rifle`. A trade happens only when both have offered something and both have said `trade yes`.
+- **Keeping up:** `follow sam` walks after them until you move. `spectate sam` shows you what they are up to, and when your own trip is over "Watch the others" does the same.
+
+## Leading the party
+<!-- also: host kick lock leader boss of the party cheats with friends cheat together pause for everybody restart banned remove player -->
+
+Whoever began the party is in charge of it. They can type a few things nobody else can.
+
+- `kick sam` sends somebody home with everything they set out with. `lock` lets nobody else in, `host sam` puts a friend in charge instead, `pvp off` keeps you safe from each other, `pauseall` stops everything and `restart` takes everybody back to the start.
+- There are no cheats on a shared trip, not even for you. They stay in the test room, which is for one so far, so nobody can move, heal or change another player.
+
 See also: [Controls](controls.md), [First trip](first-trip.md)
