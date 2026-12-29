@@ -51,6 +51,7 @@ priv fn heap_pop(mut h: Vec<(f32, u32)>) -> u32 {
 }
 
 priv fn grid(v: f32) -> u64 { clampf(v + HALF, 0.0, 127.0).to_u64() }
+fn cell_at(x: f32, z: f32) -> u64 { grid(z) * 128 + grid(x) }
 fn centre(i: u32) -> P2 { p2((i % 128).to_f32() - HALF + 0.5, (i / 128).to_f32() - HALF + 0.5) }
 
 /// Nearest open cell to a point, so goals inside furniture still work.
@@ -100,7 +101,10 @@ pub fn World.clear_walk(w: World, ax: f32, az: f32, bx: f32, bz: f32, r: f32) ->
 }
 
 /// A* with octile steps. Answers waypoints ending at the goal, or none when it cannot be reached.
-pub fn Nav.route(mut n: Nav, w: World, from: P2, to: P2) -> Vec<P2> {
+pub fn Nav.route(mut n: Nav, w: World, from: P2, to: P2) -> Vec<P2> { n.route_for(w, from, to, PLAIN) }
+
+/// The same for somebody who would rather walk on some ground than on other: see hunt.blood. No ground may cost less than 1.
+pub fn Nav.route_for(mut n: Nav, w: World, from: P2, to: P2, taste: Taste) -> Vec<P2> {
     let start = open_near(w, from.x, from.z)
     let goal = open_near(w, to.x, to.z)
     let out: Vec<P2> = []
@@ -141,7 +145,7 @@ pub fn Nav.route(mut n: Nav, w: World, from: P2, to: P2) -> Vec<P2> {
                 let id = (nz * 128 + nx).to_u64()
                 if w.nav[id] & 1 != 0 { continue }
                 if !(if dx != 0 && dz != 0 { slant_ok(w, cx, cz, dx, dz) } else { step_ok(w, cx, cz, dx, dz) }) { continue }
-                let c = base + if dx != 0 && dz != 0 { 1.414 } else { 1.0 }
+                let c = base + (if dx != 0 && dz != 0 { 1.414 } else { 1.0 }) * (if taste.plain { 1.0 } else { w.toll_in(id, taste) })
                 if n.mark[id] != n.turn || c < n.cost[id] - 0.001 {
                     n.mark[id] = n.turn
                     n.cost[id] = c
