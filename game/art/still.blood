@@ -108,7 +108,7 @@ pub fn Pen.bulb(mut p: Pen) {
 
 /// The bench's lamp when there is power, and whatever has been left there.
 fn Scene.at_bench(mut c: Scene, s: sim.Sim) {
-    if s.lit() { c.draw(M_BULB, M.at(BULB.0, BULB.1, BULB.2), PLAIN, false) }
+    if s.lit() && lamp_on(BULB.0 + 0.5, BULB.2, c.woke, c.calm) > 0.3 { c.draw(M_BULB, M.at(BULB.0, BULB.1, BULB.2), PLAIN, false) }
     if s.craft(sim.S_BENCH) is .Some(q) {
         // Held in the vice, and rattled about until it is done.
         let busy = q.t > 0.0

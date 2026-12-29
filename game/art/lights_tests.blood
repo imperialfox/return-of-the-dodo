@@ -1,0 +1,45 @@
+/// The mill's lamps, one room after another.
+namespace art
+
+test "the rooms light up one after another, and everything is lit in the end" {
+    // One lamp of each room: engine room, boiling house, crushing floor.
+    let spots: [(f32, f32); 3] = [(11.0, -10.0), (3.0, 3.0), (-12.0, -9.0)]
+    for calm in [false, true] {
+        let done: [f32; 3] = [99.0, 99.0, 99.0]
+        let begun: [f32; 3] = [99.0, 99.0, 99.0]
+        for n in 0..600u32 {
+            let t = n.to_f32() / 60.0
+            for k in 0..3u64 {
+                let on = lamp_on(spots[k].0, spots[k].1, t, calm)
+                assert on >= 0.0 && on <= 1.0
+                if on > 0.0 { begun[k] = sim.minf(begun[k], t) }
+                if on >= 1.0 { done[k] = sim.minf(done[k], t) }
+            }
+        }
+        // A room has settled before the next one begins.
+        for k in 0..2u64 { assert done[k] < begun[k + 1] }
+        assert done[2] < ALL_LIT
+        for p in spots { assert lamp_on(p.0, p.1, 0.0, calm) == 0.0 && lamp_on(p.0, p.1, ALL_LIT, calm) == 1.0 }
+    }
+    assert mill_lit(0.0) == 0.0 && mill_lit(ALL_LIT) == 1.0
+}
+
+test "a lamp fails twice before it holds, and only rises for whoever wants no flashes" {
+    let (falls, was, soft) = (0u32, 0.0f32, 0.0f32)
+    let down = false
+    for n in 0..120u32 {
+        let t = n.to_f32() / 60.0
+        let on = catching(t, false)
+        if on < was && !down { falls += 1 }
+        down = on < was
+        was = on
+        assert catching(t, true) >= soft
+        soft = catching(t, true)
+    }
+    assert falls == 2
+}
+
+test "the light that is everywhere never dips" {
+    let was: f32 = 0.0
+    for n in 0..600u32 { let k = mill_lit(n.to_f32() / 60.0); assert k >= was; was = k }
+}
