@@ -72,7 +72,7 @@ In full dark you are close to half as easy to see, and under a third if you cree
 
 So blow the lantern out: stand under it and press Use, or hit the post with a pebble from further off. Clerks, auditors and the Factor carry matches. One who sees a light go out comes to see why, and lights it again.
 
-A small moon beside the eye in your health corner means that you are standing in the dark, and that it is hiding you. The green line of a [Limelight](guns.md) undoes that for as long as it is lit.
+A small moon beside the eye in your health corner means that you are standing in the dark, and that it is hiding you. The green line of a [Limelight](guns.md) undoes that for as long as it is lit, and whoever it rests on comes for you. It has a switch.
 
 ## Pebbles and bait
 <!-- also: distract distraction distractions lure pebble pebbles stone rock throw fruit coconut bait noise decoy whistle -->

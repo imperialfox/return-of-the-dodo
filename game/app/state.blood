@@ -444,6 +444,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.pad.turn = a.scene.turn
     a.pad.press_run = a.set.press_run == 1
     a.pad.press_aim = a.set.press_aim == 1
+    a.pad.limed = a.sim.phase == .Raid && a.sim.has_lime()
     a.pad.read(mut a.ui, f, w, a.set.keys, a.set.buttons, a.set.zone, a.screen == .Play, a.live())
     if a.catching != 0 { a.catch_key() }
     a.pad.taps = 0
@@ -649,10 +650,11 @@ priv fn App.keys(mut a: App) {
     let bag = a.pad.hit(K_TAB) || a.pad.hit(letter('I')) || a.pad.tap(8)
     if a.screen == .Play && a.sim.phase == .Raid && (a.pad.hit(letter('L')) || a.pad.ways) { a.show_ways() }
     if a.screen == .Play && (a.pad.hit(letter('N')) || a.pad.flag) { a.mark_at(a.sim.me.aim_x, a.sim.me.aim_z); return }
+    if a.screen == .Play && a.pad.limed && !a.watching() && (a.pad.hit(K_LIMELIGHT) || a.pad.flick) { a.tell(sim.simply(.Lime)) }
     let map = a.pad.hit(letter('M')) || a.screen == .Play && a.pad.tap(13)
     let menu = a.pad.tap(9)
     if a.screen == .Play {
-        if bag { a.open(.Bag) } else if map { if !a.milling() { a.open(if a.no_map() { .Lab } else { .Map }) } } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) || a.pad.hit(letter('H')) { a.from = .Pause; a.open(.Help) }
+        if bag { a.open(.Bag) } else if map { if !a.milling() { a.open(if a.no_map() { .Lab } else { .Map }) } } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) { a.from = .Pause; a.open(.Help) }
     } else if a.screen == .Title || a.screen == .Over {
         if a.confirm != 0 && a.ui.back { a.confirm = 0 }
     } else if a.ui.back || menu || bag && a.screen == .Bag || map && (a.screen == .Map || a.screen == .Lab) || a.screen != .Settings && a.screen != .Help && a.screen != .Keys && a.screen != .Credits && a.screen != .Pause && a.screen != .Ropes && a.pad.hit(letter('F')) && a.ui.dev == .Mouse {
