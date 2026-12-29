@@ -1014,7 +1014,8 @@ void main() {
   // Bleeding: a little red at the very rim, an eighth of the picture's height wide. A boss's dark edges are drawn later, by the interface.
   vec2 rim = (0.5 - abs(v)) * vec2(uTurn.w, 1.0);
   float thin = 1.0 - min(smoothstep(0.0, 0.13, rim.x), smoothstep(0.0, 0.13, rim.y));
-  c = mix(c, vec3(0.58, 0.05, 0.03), thin * thin * uEdge.x * 0.42);
+  // Fainter where the picture is dark, as in the mill, or the same red would glow there.
+  c = mix(c, vec3(0.58, 0.05, 0.03), thin * thin * uEdge.x * mix(0.17, 0.42, smoothstep(0.04, 0.36, dot(c, vec3(0.3, 0.55, 0.15)))));
   // Brightness rides along for the edge pass.
   o = vec4(c, dot(c, vec3(0.299, 0.587, 0.114)));
 }`,
