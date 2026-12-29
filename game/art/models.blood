@@ -148,10 +148,10 @@ pub fn model_as(id: u32, bird: Bird) -> Mesh {
         p.wind = 0.8
         for i in 0..7u32 { p.m = ID.yaw(i.to_f32() * 2.4).pitch(0.2); p.ink(if i % 2 == 0 { 0xb7a95e } else { 0x8a9a4c }); p.blade(0.05, 0.8 - (i % 3).to_f32() * 0.14, 0.4, 4) }
     }
-    else if id == M_DODO_BODY { p.dodo_body() }
-    else if id == M_DODO_HEAD { p.dodo_head() }
-    else if id == M_DODO_WING { p.dodo_wing() }
-    else if id == M_DODO_LEG { p.dodo_leg() }
+    else if id == M_DODO_BODY { p.stand = 0.64; p.dodo_body() }
+    else if id == M_DODO_HEAD { p.stand = 0.86; p.dodo_head() }
+    else if id == M_DODO_WING { p.stand = 0.79; p.dodo_wing() }
+    else if id == M_DODO_LEG { p.stand = 0.36; p.dodo_leg() }
     else if id >= M_VEST && id < M_HELM { p.vest(id - M_VEST) }
     else if id >= M_HELM && id < M_PACK { p.helmet(id - M_HELM) }
     else if id >= M_PACK && id < M_GUN { p.pack(id - M_PACK) }
@@ -203,13 +203,13 @@ pub fn model_as(id: u32, bird: Bird) -> Mesh {
         p.lathe([(0.0, 0.0), (0.24, 0.0), (0.24, 0.09), (0.18, 0.13), (0.21, 0.2), (0.21, 1.0), (0.13, 0.98), (0.0, 0.7)], 7)
     }
     else if id >= M_MELEE && id < M_MELEE + 5 { p.melee(id - M_MELEE + sim.C_MACHETE) }
-    else if id >= M_CLOTHES && id < M_CLOTHES_END { p.outfit((id - M_CLOTHES) / 4, (id - M_CLOTHES) % 4) }
+    else if id >= M_CLOTHES && id < M_CLOTHES_END { p.stand = [0.64f32, 0.79, 0.36, 0.86][((id - M_CLOTHES) % 4).to_u64()]; p.outfit((id - M_CLOTHES) / 4, (id - M_CLOTHES) % 4) }
     else if id == M_GLASS { p.looking_glass() }
-    else if id == M_DODO_TAIL { p.dodo_tail() }
-    else if id == M_DODO_CREST { p.dodo_crest() }
-    else if id == M_DODO_LID { p.dodo_lid() }
-    else if id == M_DODO_SCARF { p.dodo_scarf() }
-    else if id == M_DODO_HEM || id == M_DODO_HEM + 1 { p.dodo_hem(id == M_DODO_HEM) }
+    else if id == M_DODO_TAIL { p.stand = 0.79; p.dodo_tail() }
+    else if id == M_DODO_CREST { p.stand = 1.3; p.dodo_crest() }
+    else if id == M_DODO_LID { p.stand = 1.2; p.dodo_lid() }
+    else if id == M_DODO_SCARF { p.stand = 0.86; p.dodo_scarf() }
+    else if id == M_DODO_HEM || id == M_DODO_HEM + 1 { p.stand = 0.6; p.dodo_hem(id == M_DODO_HEM) }
     else if id == M_DOOR {
         let r = sim.Rng.new(84)
         for i in 0..5u32 {
