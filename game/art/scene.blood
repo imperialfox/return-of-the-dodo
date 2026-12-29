@@ -643,10 +643,11 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         let k = PLAIN
         if s.world.map == 1 { c.draw(base + M_HOME + c.stage, ID, k, true); continue }
         let id = base + 2 + i.to_u32() * 3
-        c.draw(id, ID, k, true)
+        // The roof goes first: whatever it hides then costs nothing to paint, and that is most of a house.
         k.cut = 1.0
         k.fade = if b.style == 4 { 0.0 } else { c.roofs[i] }
         if k.fade > 0.01 { c.draw(id + 1, ID, k, false); c.draw(id + 2, ID, k, false) }
+        c.draw(id, ID, PLAIN, true)
         // Lifted off to look inside, a roof still shades the room, and the sun comes in by the windows and the door.
         if b.style != 4 { c.shadow_of(id + 1, ID); c.shadow_of(id + 2, ID) }
     }
@@ -690,6 +691,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         }
     }
     c.crowd = seen
+    c.gulls(s, px, pz)
     for i in 0..s.pots.len() {
         let q = s.pots[i]
         if q.what == sim.KEG { continue }
@@ -698,6 +700,11 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         let spin = if q.down { q.x * 3.0 } else { t * 11.0 }
         let first = c.inst.len()
         let run = c.runs.len()
+        if sim.is_ball(q.owner) {
+            c.draw(M_BALL, M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.2, q.z).pitch(spin), PLAIN, true)
+            c.body(pot_no(i, q.what), first, run, dt)
+            continue
+        }
         if s.is_rocket(q.owner) {
             // Nose first until it hits, then stuck in the ground, fizzing.
             c.draw(M_ROCKET, M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.3, q.z).yaw(q.tx).pitch(if q.down { 0.3 } else { 0.0 }).size(1.5), PLAIN, true)

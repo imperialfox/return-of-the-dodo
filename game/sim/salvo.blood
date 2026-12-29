@@ -1,0 +1,45 @@
+/// The Battery beside the reef: as long as anybody mans it, its gun fires on whoever is out on the causeway.
+/// The ring says where a ball comes down. The crates on the two stages are in its way, and with nobody left there it is quiet.
+namespace sim
+
+/// Whose balls these are. No member of the staff has this number, so nobody is asked about it.
+pub const GUNNERS: i32 = 9999
+/// Seconds between shots, on Gentle and otherwise, and how long the ring lies there first.
+pub const SHOT_EVERY: (f32, f32) = (5.0, 3.4)
+pub const BALL_FUSE: f32 = 1.9
+/// What the gun can reach: the planks and the water beside them, not the beach and not the camp.
+pub const LANE: Rect = Rect { x0: -17.0, z0: 5.0, x1: 2.0, z1: 39.0 }
+/// The stages, where stacked crates stand between a dodo and the gun.
+pub const SHELTERS: [Rect; 2] = [Rect { x0: -14.0, z0: 26.0, x1: -9.0, z1: 29.0 }, Rect { x0: -6.0, z0: 12.0, x1: -1.0, z1: 15.0 }]
+priv const GUN_AT: P2 = P2 { x: -43.4, z: 5.0 }
+
+pub fn is_ball(owner: i32) -> bool { owner == GUNNERS }
+
+pub fn sheltered(x: f32, z: f32) -> bool { SHELTERS.any({ q => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 }) }
+
+/// Is anybody at the gun? Whoever belongs to the Battery and is on their feet, and not off chasing somebody.
+pub fn Sim.manned(s: Sim) -> bool { s.world.map == REEF && s.mobs.any({ m => m.mood != .Dead && dist(m.hx, m.hz, GUN_AT.x, GUN_AT.z) < 9.0 && dist(m.x, m.z, GUN_AT.x, GUN_AT.z) < 14.0 }) }
+
+/// The clock says when, so there is nothing to remember. Every other ball falls behind the dodo, for whoever thinks of stopping.
+pub fn Sim.salvo(mut s: Sim, before: f32) {
+    if s.world.map != REEF || s.house.game.on() { return }
+    let every = if s.level() == 0 { SHOT_EVERY.0 } else { SHOT_EVERY.1 }
+    let n = (s.t / every).floor()
+    if (before / every).floor() == n || s.mist() > 0.6 || !s.manned() { return }
+    let kept = s.at
+    for i in 0..s.crew() {
+        if !s.live(i) { continue }
+        s.sit(i)
+        let (x, z) = (s.me.x, s.me.z)
+        if x < LANE.x0 || x > LANE.x1 || z < LANE.z0 || z > LANE.z1 || sheltered(x, z) { continue }
+        s.ball(x + s.me.vx * 1.5, z + s.me.vz * 1.5, BALL_FUSE)
+        if n.to_u32() % 2 == 1 && s.level() > 0 { s.ball(x - s.me.vx * 0.5, z - s.me.vz * 0.5, BALL_FUSE + 0.5) }
+        if z > 30.0 { s.say("The Battery has seen you. Stay out of the rings, or get behind the crates.") }
+    }
+    s.sit(kept)
+}
+
+priv fn Sim.ball(mut s: Sim, x: f32, z: f32, fuse: f32) {
+    s.pots.push(Pot { what: POWDER, x, z, y: ROCKET_HIGH, vx: 0.0, vz: 0.0, vy: 0.5 * POT_GRAVITY * (fuse - 0.1) - ROCKET_HIGH / (fuse - 0.1), fuse, long: fuse, owner: GUNNERS, down: false, tx: x, tz: z, grip: .None })
+    s.emit(.Rocket, x, z, fuse, 0.0)
+}

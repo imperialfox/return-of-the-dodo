@@ -297,7 +297,8 @@ pub fn Sim.bang(mut s: Sim, x: f32, z: f32, owner: i32, keg: bool) {
     s.emit(.Blast, x, z, 0.0, 0.0)
     // The station's rockets are mostly noise and paper. One is survivable; standing about for all of them is not.
     let rocket = !keg && s.is_rocket(owner)
-    let force: f32 = if rocket { 0.7 } else { 1.0 }
+    let ball = !keg && is_ball(owner)
+    let force: f32 = if rocket { 0.7 } else if ball { 0.55 } else { 1.0 }
     s.noise(x, z, 44.0, false)
     for i in 0..s.mobs.len() {
         if s.mobs[i].mood == .Dead { continue }
@@ -321,7 +322,7 @@ pub fn Sim.bang(mut s: Sim, x: f32, z: f32, owner: i32, keg: bool) {
         let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
         if d < BLAST_R && s.world.sees(x, z, s.me.x, s.me.z) {
             if owner < 0 && !s.spared() { s.blame((-1 - owner).to_u64()) }
-            s.harm(mix(72.0, 12.0, d / BLAST_R) * force, if rocket { "The Cartographer's rockets" } else if keg { if s.mine(owner) { "A powder barrel you lit yourself" } else { "A powder barrel" } } else if s.mine(owner) { "Your own tin of powder" } else if owner < 0 { "A friend's tin of powder" } else { "A tin of Company powder" }, dx / d, dz / d, false)
+            s.harm(mix(72.0, 12.0, d / BLAST_R) * force, if rocket { "The Cartographer's rockets" } else if ball { "The Battery's gun" } else if keg { if s.mine(owner) { "A powder barrel you lit yourself" } else { "A powder barrel" } } else if s.mine(owner) { "Your own tin of powder" } else if owner < 0 { "A friend's tin of powder" } else { "A tin of Company powder" }, dx / d, dz / d, false)
             s.me.vx += dx / d * 6.0
             s.me.vz += dz / d * 6.0
         }
