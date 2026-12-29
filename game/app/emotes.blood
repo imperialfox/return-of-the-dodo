@@ -21,7 +21,7 @@ pub fn no_wheel() -> Wheel { Wheel { on: false, t: 0.0, x: 0.0, y: 0.0, dx: 0.0,
 
 const WAVING: u32 = 1
 /// From the top, clockwise, by number in `sim.EMOTES`.
-pub const SPOKES: [(u32, str); 8] = [(9, "Thumbs up"), (8, "Point"), (11, "Big honk"), (7, "Fly"), (10, "Play dead"), (12, "Proud"), (2, "Bow"), (6, "Dance")]
+pub const SPOKES: [(u32, str); 10] = [(9, "Thumbs up"), (13, "High five"), (8, "Point"), (11, "Big honk"), (7, "Fly"), (10, "Play dead"), (12, "Proud"), (2, "Bow"), (14, "Hug"), (6, "Dance")]
 /// Held for this long it is no press any more, and the wheel is there.
 pub const OPENS: f32 = 0.20
 
@@ -37,6 +37,57 @@ pub fn App.show_off(mut a: App, what: u32) {
     a.wheel.count = a.wheel.count % 9999 + 1
 }
 
+/// Near enough to take a wing.
+priv fn App.in_reach(a: App, x: f32, z: f32) -> bool { sim.dist(x, z, a.sim.me.x, a.sim.me.z) <= sim.REACHES && a.sim.world.reaches(a.sim.me.x, a.sim.me.z, x, z) }
+
+/// Who near by is holding out a wing to be taken, and for what.
+pub fn App.asked(a: App) -> Option<(u64, u32)> {
+    if a.sim.me.dead || a.sim.down > 0.0 || !a.somebody() { return .None }
+    let me = a.sim.me
+    let mine = a.sim.house.poses[if a.sim.seats.len() == 0 { 0 } else { a.sim.home }].what
+    if mine == sim.FIVED || mine == sim.HUGGED { return .None }
+    if a.sim.seats.len() > 0 {
+        for i in 0..a.sim.seats.len() {
+            let w = a.sim.house.poses[i].what
+            if i == a.sim.home || w != sim.ASKS_FIVE && w != sim.ASKS_HUG || w == mine || !a.sim.up(i) { continue }
+            let p = a.sim.spot(i)
+            if a.in_reach(p.x, p.z) { return .Some((i, w)) }
+        }
+    } else {
+        for g in a.scene.guests { let w = g.pose.what; if (w == sim.ASKS_FIVE || w == sim.ASKS_HUG) && w != mine && a.in_reach(g.me.x, g.me.z) { return .Some((g.seat, w)) } }
+    }
+    .None
+}
+
+/// Say yes to them, by doing the same. False if nobody asks.
+pub fn App.take_up(mut a: App) -> bool {
+    let .Some(q) = a.asked() else { return false }
+    a.show_off(q.1)
+    true
+}
+
+/// What to call a friend, the one in the try too.
+pub fn App.friend_name(a: App, seat: u64) -> str { if a.pal.on && a.sim.seats.len() == 0 { PAL_NAME.clone() } else { a.name_of(seat) } }
+
+/// The words for taking it.
+pub fn App.asking(mut a: App) {
+    let .Some(q) = a.asked() else { return }
+    a.offer(a.ui.w * 0.5, a.ui.h * 0.36, "${if q.1 == sim.ASKS_FIVE { "High five" } else { "Hug" }} ${a.friend_name(q.0)}")
+}
+
+/// In the Nest and in the try the others are in nobody's rules, so each copy sees for itself that two wings have met.
+fn App.greet_guests(mut a: App) {
+    if a.sim.seats.len() > 0 { return }
+    let me = a.sim.me
+    for i in 0..a.scene.guests.len() {
+        let g = a.scene.guests[i].clone()
+        let what = sim.together_do(a.sim.house.poses[0].what, g.pose.what)
+        if what == 0 || sim.dist(me.x, me.z, g.me.x, g.me.z) > sim.REACHES || !a.sim.world.reaches(me.x, me.z, g.me.x, g.me.z) { continue }
+        a.sim.house.poses[0] = sim.Pose { what, since: a.sim.ticks, with: g.seat }
+        a.scene.guests[i].pose = sim.Pose { what, since: a.sim.ticks, with: a.scene.seat }
+    }
+}
+
 /// Before the pads are read as movement: with a controller the right stick chooses while the wheel is there, and aims at nothing.
 fn App.wheel_grip(mut a: App) {
     if !a.wheel.on || a.ui.dev != .Pad { return }
@@ -49,11 +100,12 @@ fn App.wheel_grip(mut a: App) {
 /// Which spoke lies that way, or -1 for none.
 pub fn spoke_at(dx: f32, dy: f32) -> i32 {
     if dx * dx + dy * dy < 34.0 * 34.0 { return -1 }
-    let k = (sim.yaw_of(dx, 0.0 - dy) / sim.TAU * 8.0).round().to_i32()
-    (k + 16) % 8
+    let k = (sim.yaw_of(dx, 0.0 - dy) / sim.TAU * 10.0).round().to_i32()
+    (k + 20) % 10
 }
 
 fn App.wheel_tick(mut a: App, want: sim.Intent, play: bool, dt: f32) {
+    a.greet_guests()
     let q = a.wheel
     let still = want.mx * want.mx + want.mz * want.mz < 0.02
     let ready = play && !a.sim.me.dead && a.sim.down <= 0.0 && a.sim.host() < 0
@@ -89,7 +141,12 @@ fn App.wheel_tick(mut a: App, want: sim.Intent, play: bool, dt: f32) {
     if q.next == 0 { return }
     a.wheel.wait -= dt
     let me = a.sim.me
-    if still && me.vx * me.vx + me.vz * me.vz < 0.5 && !want.fire && !want.toss { a.wheel.next = 0; a.show_off(q.next) }
+    if still && me.vx * me.vx + me.vz * me.vz < 0.5 && !want.fire && !want.toss {
+        a.wheel.next = 0
+        // A wave at somebody who holds out a wing takes it.
+        if q.next == WAVING && a.take_up() { return }
+        a.show_off(q.next)
+    }
     else if a.wheel.wait <= 0.0 { a.wheel.next = 0 }
 }
 
@@ -103,13 +160,13 @@ fn App.wheel_up(mut a: App) {
     let (x, y) = (a.ui.w * 0.5, a.ui.h * (if small { 0.47 } else { 0.5 }))
     let r: f32 = (if small { 104.0 } else { 158.0 }) * (0.85 + 0.15 * k)
     let size: f32 = if small { 14.0 } else { 17.0 }
-    for i in 0..8u64 {
+    for i in 0..SPOKES.len() {
         let on = q.pick == i.to_i32()
-        let a0 = i.to_f32() / 8.0 * sim.TAU
+        let a0 = i.to_f32() / 10.0 * sim.TAU
         let w = a.ui.width(HEAD, size, SPOKES[i].1) + 26.0
         let h: f32 = if small { 30.0 } else { 36.0 }
         // Wider than it is high, as the words are.
-        let (cx, cy) = (x + a0.sin() * r * (if small { 1.25 } else { 1.12 }), y - a0.cos() * r * (if small { 0.95 } else { 0.88 }))
+        let (cx, cy) = (x + a0.sin() * r * (if small { 1.55 } else { 1.30 }), y - a0.cos() * r * (if small { 0.95 } else { 0.88 }))
         a.ui.frame(rect(cx - w * 0.5, cy - h * 0.5, w, h), if on { GOLD } else { INK }, (if on { 0.95 } else { 0.62 }) * k, h * 0.5, CREAM, (if on { 0.9 } else { 0.3 }) * k, 1.5)
         a.ui.text(HEAD, size, cx, cy, SPOKES[i].1, if on { INK } else { CREAM }, k, .Mid)
     }

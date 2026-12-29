@@ -261,11 +261,12 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         s.sit(i)
         if s.phase == .Won || s.phase == .Lost { continue }
         let want = s.leashed(i, if i < wants.len() { wants[i] } else { idle_intent() })
-        s.player_tick(if s.down > 0.0 { crawling(want) } else if s.stunned() { rooted(want) } else { want }, dt)
+        s.player_tick(if s.down > 0.0 { if s.dragged_by(i) is .Some(_) { rooted(crawling(want)) } else { crawling(want) } } else if s.stunned() { rooted(want) } else { want }, dt)
         s.lift_tick(dt)
         if s.phase == .Raid { s.tally.time = s.t }
         if s.ticks % 30 == 0 { s.weigh() }
     }
+    s.drag_tick()
     s.remember()
     if s.any_live() {
         s.scent_tick()
@@ -526,7 +527,7 @@ pub fn Sim.act(mut s: Sim) {
         .Hide => if s.me.hid is .Some(_) { s.get_out() } else { s.get_in(s.focus_i) }
         .Lantern => { s.snuff(s.focus_i, true) }
         // Pressing again out of impatience does not start over.
-        .Friend => if s.lift <= 0.0 || s.lift_who != s.focus_i { s.lift = 0.001; s.lift_who = s.focus_i }
+        .Friend => { s.house.drags[s.at] = NOONE; if s.lift <= 0.0 || s.lift_who != s.focus_i { s.lift = 0.001; s.lift_who = s.focus_i } }
         // Stations open panels, which belong to the interface. The mill's are shops with no panel.
         .Station => { s.buy_here(s.focus_i) }
     }

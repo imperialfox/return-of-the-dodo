@@ -1,0 +1,72 @@
+/// Pulling a friend who is down to somewhere better. It takes one wing and most of the pace, and leaves the other for the gun.
+namespace sim
+
+/// How near to take hold, how far behind a friend is pulled, and how far off is too far to hold on.
+const TAKE_R: f32 = 1.8
+pub const BEHIND: f32 = 1.35
+/// They are held on the side without the gun, which also keeps them in the picture: seen from above, whoever is straight behind is hidden.
+pub const ASIDE: f32 = 0.60
+const SNAG_R: f32 = 2.7
+/// What is left of the pace. Nobody runs with a dodo in tow.
+pub const TOWING: f32 = 0.55
+
+/// Is whoever is sitting pulling somebody along?
+pub fn Sim.dragging(s: Sim) -> bool { s.seats.len() > 0 && s.house.drags[s.at] < CREW }
+
+/// Who has hold of this dodo, if anybody.
+pub fn Sim.dragged_by(s: Sim, i: u64) -> Option<u64> {
+    for k in 0..s.seats.len() { if s.house.drags[k] == i { return .Some(k) } }
+    .None
+}
+
+/// Whoever is sitting takes hold of a friend on the ground, or lets go of them. Leaves them sitting.
+fn Sim.take_hold(mut s: Sim, who: u64) -> bool {
+    let me = s.at
+    if s.house.drags[me] == who { s.house.drags[me] = NOONE; return true }
+    if !s.up(me) || !s.fallen(who) || s.me.dodge > 0.0 || s.me.airborne() || s.me.hid is .Some(_) || s.dragged_by(who) is .Some(_) { return false }
+    let p = s.spot(who)
+    if dist(s.me.x, s.me.z, p.x, p.z) > TAKE_R || !s.world.reaches(s.me.x, s.me.z, p.x, p.z) { return false }
+    s.house.drags[me] = who
+    // It is one or the other.
+    s.lift = 0.0
+    true
+}
+
+/// When everybody has moved: whoever is pulled comes along behind. A roll or a vault lets go, and so does a corner that they catch on.
+pub fn Sim.drag_tick(mut s: Sim) {
+    for i in 0..s.seats.len() {
+        let who = s.house.drags[i]
+        if who >= CREW { continue }
+        s.sit(i)
+        if !s.up(i) || !s.fallen(who) || s.me.dodge > 0.0 || s.me.airborne() || s.me.hid is .Some(_) { s.house.drags[i] = NOONE; continue }
+        let p = s.spot(who)
+        let (hx, hz) = (s.me.x + s.me.yaw.cos() * ASIDE, s.me.z - s.me.yaw.sin() * ASIDE)
+        let far = dist(hx, hz, p.x, p.z)
+        if far > BEHIND {
+            let k = (far - BEHIND) / far
+            let to = s.world.slide(p, (hx - p.x) * k, (hz - p.z) * k, 0.36)
+            s.seats[who].me.x = to.x
+            s.seats[who].me.z = to.z
+            p = to
+        }
+        if dist(s.me.x, s.me.z, p.x, p.z) > SNAG_R || s.world.walled(s.me.x, s.me.z, p.x, p.z, -1) { s.house.drags[i] = NOONE }
+    }
+    s.sit(s.home)
+}
+
+/// A friend on the ground beside a dodo that is alone, for trying out what is meant for two.
+fn Sim.with_friend_down(mut s: Sim, x: f32, z: f32) {
+    let at = s.clear_spot(x, z)
+    s.seats.clear()
+    s.seats.push(new_seat(at, new_profile()))
+    s.seats.push(new_seat(at, new_profile()))
+    s.at = 0
+    s.home = 0
+    s.house = new_house()
+    s.host_level = s.pro.level
+    s.host_raids = s.pro.raids
+    s.seen = Vec.filled<u32>(2, 0)
+    s.past.clear()
+    s.seats[1].down = DOWN
+    s.seats[1].me.hp = 1.0
+}

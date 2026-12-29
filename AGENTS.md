@@ -75,6 +75,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Coming down off a roll, dust and splashes by the ground, steps in time with the feet, the picture running on ahead | `blood test game/art/footing_tests.blood`, `node tests/footing.cjs` |
 | Emotes, their wheel, and two dodos bumping into each other | `blood test game/app/emotes_tests.blood`, `node tests/emotes.cjs mouse`, `touch`, `pad`; between two players `node tests/nest.cjs` |
 | The kick into a sprint, puffing under a load, panting when the wind is gone | `blood test game/art/effort_tests.blood`, `node tests/effort.cjs` |
+| Dragging a friend who is down, and helping them up | `blood test game/sim/crew_tests.blood`, `node tests/drag.cjs mouse`, `touch`, `pad` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
 | Marks on the map and its three styles | `node tests/marks.cjs mouse`, `touch`, `pad` |
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |
