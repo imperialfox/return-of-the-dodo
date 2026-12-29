@@ -26,6 +26,7 @@ const SHARED = 'together nightcrew lobby nest smooth duel party friends wire hal
 const RULES = [
   [/^game\/sim\/(nightcrew(_tests)?|horde|throng)\.blood$|^game\/app\/horde\.blood$/, 'rule', 'nightcrew horde'],
   [/^game\/(sim|app|art)\/(cartographer|chief|factor|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|reef|swamp|ship|tracker|weather|about|again|bar|compare|hatch|keep|loot|lab|line|marks|shelf|ferry|sight|tape|wiki|fidget|over|wear|graphics|log|photo|walls|footing|effort|colour|trial|emotes|drag)(_tests)?\.blood$/, 'own'],
+  [/^game\/app\/asks\.blood$/, 'screen', 'trial'],
   [/^game\/(app|art)\/scraps(_tests)?\.blood$/, 'screen', 'scraps'],
   [/^game\/((sim|app)\/heavy(_tests)?|art\/piano)\.blood$/, 'screen', 'piano'],
   [/^game\/app\/(kit|input|bind)\.blood$|^web\/input\.js$/, 'screen', 'raid keys bar pointer stick feel design monkey zoom roam throw'],

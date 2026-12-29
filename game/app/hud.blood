@@ -101,6 +101,7 @@ pub fn App.toasts_by(mut a: App, y0: f32, most: u64, edge: f32) {
     let y = y0
     let mid = if a.stalled() && a.mid > 0.0 { a.mid } else { a.ui.w * 0.5 }
     let first = if a.toasts.len() > most { a.toasts.len() - most } else { 0u64 }
+    let pinned = a.ask_box()
     for i in first..a.toasts.len() {
         let t = a.toasts[i].t
         let k = sim.smooth(0.0, 0.18, t) * (1.0 - sim.smooth(4.2, 5.0, t))
@@ -109,7 +110,11 @@ pub fn App.toasts_by(mut a: App, y0: f32, most: u64, edge: f32) {
         if proof >= 0 { y += a.proof_up(proof.to_u32(), mid, y - (1.0 - k) * 10.0, k, t) + 6.0; continue }
         let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
         let w = a.ui.width(BODY, size, s) + 34.0
-        let cx = sim.minf(mid, edge - w * 0.5)
+        // Beside what is pinned in the corner, or under it where there is too little room, but never over it.
+        let past = pinned.x + pinned.w + 10.0
+        let by = a.screen == .Play && pinned.w > 0.0 && y + size + 14.0 > pinned.y && y < pinned.y + pinned.h
+        if by && past + w > edge - (if a.ui.dev == .Touch { 126.0 } else { 6.0 }) && mid - w * 0.5 < past { y = pinned.y + pinned.h + 6.0; by = false }
+        let cx = sim.maxf(sim.minf(mid, edge - w * 0.5), if by { past + w * 0.5 } else { 0.0 })
         a.ui.frame(rect(cx - w * 0.5, y - (1.0 - k) * 10.0, w, size + 14.0), INK, (if a.screen == .Play { 0.82 } else { 0.96 }) * k, 10.0, CREAM, 0.22 * k, 1.2)
         a.ui.text(BODY, size, cx, y - (1.0 - k) * 10.0 + size * 0.5 + 7.0, s, CREAM, k, .Mid)
         y += size + 20.0
@@ -422,6 +427,7 @@ priv fn App.hud(mut a: App) {
         a.bar_up()
         if a.testing() { if a.lab.laying { a.lay_up() } else { a.lab_sign(); a.gauge_up() } } else if a.sim.is_horde() { a.shift_sign() } else if a.gaming() { a.pitch_up(); a.score_up() } else if !a.watching() { a.timer() }
         a.trial_sign()
+        a.ask_up()
         a.pal_up()
         if a.sim.toss <= 0.0 && !a.sim.sits_out(a.sim.home) && !a.lab.laying { a.reticle(my); a.streak_up(my) }
     } else {

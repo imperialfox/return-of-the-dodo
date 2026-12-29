@@ -1,0 +1,83 @@
+/// What is being tried out, pinned to the top left where a trip has its errands, for as long as the try is on.
+/// Ivan asked for it on 2026-12-29: whoever opens a try from the testing hub should see what is being tested without going back to look.
+namespace app
+
+/// For every name in `sim.TRIALS`, in the same order: what is being tested, what to do, and what we would like to know.
+/// Say what to press by what it does, never by a key: it is read with a mouse, a controller and a thumb.
+pub const ASKS: [(str, str, str, str); 40] = [
+    ("rum-still", "The Rum Still", "Buy a treatment for your gun, then use it on the next shift.", "Is it worth the money?"),
+    ("engine", "Lighting the engine", "Light the engine and defend it until the steam is up.", "Is holding it tense, but fair?"),
+    ("sneaking", "Sneaking", "Get past the Checkpoint without being seen.", "Is it hard, but fair?"),
+    ("sneak-coat", "Sneaking: the clerk's coat", "Walk past all of them in the coat. Do not run.", "Can you tell that it works?"),
+    ("sneak-lantern", "Sneaking: put out the lantern", "Hit the lantern with a pebble, then creep past.", "Is putting it out worth it?"),
+    ("sneak-barrel", "Sneaking: hide in the barrel", "Get in and wait until the search ends.", "Do they look inside about often enough?"),
+    ("sneak-pebble", "Sneaking: see far enough to plan", "Creep, look ahead, then throw a pebble and slip past.", "Can you see enough to plan?"),
+    ("motion-blur", "Motion blur", "Roll, turn quickly and fire.", "Does fast movement look right?"),
+    ("horde-night", "A night in the mill", "Play from the first shift.", "Does it get harder at a good pace?"),
+    ("cartographer", "Up close to the Cartographer", "Stand right next to him and let him swing.", "Is the swing fair, and does the first meeting shake hard enough?"),
+    ("factor", "Up close to the Factor", "Stand right next to him and let him swing.", "Is the swing fair, and does the first meeting shake hard enough?"),
+    ("wreck", "The look of the wrecked ship", "Cross the planks and look round.", "Does it look right, and is it fun to walk about in?"),
+    ("moving", "How moving feels", "Run, roll and turn on each kind of ground.", "Does it feel good?"),
+    ("sticky-tins", "Sticky tins", "Throw one at the big target and one at the clerks.", "Are they fun to use?"),
+    ("limelight", "The Limelight, with a switch", "Rest the line on a clerk, then switch it off and creep.", "Do they notice it at the right speed?"),
+    ("vaulting", "Vaulting", "Run at the sandbags and dodge.", "Does going over feel good?"),
+    ("friends", "Emotes, high fives and hugs", "Pick two emotes quickly and they mix. Try a high five and a hug as well.", "Is it funny enough?"),
+    ("new-island", "The island changes more", "Walk about, then try again for a different island.", "Is each one different enough?"),
+    ("looting", "Emptying a crate", "Hold Search: the valuables come first. Let go early to leave the junk.", "Is the wait in between right?"),
+    ("sprint", "Sprinting", "Sprint until you are out of breath.", "Does it feel good?"),
+    ("heavy", "A heavy pack tires you", "Walk about, then stand still.", "Is the stamina it takes little enough?"),
+    ("breakables", "Hear and feel the wood break", "Shoot the crates, the barrel and the fence to pieces.", "Can you hear and feel each hit?"),
+    ("lights", "The mill lights up", "Throw the lever and watch.", "Do the rooms light up the way you want?"),
+    ("drops", "What the fallen drop", "Walk up to each drop, then search it.", "Is it clear what is worth taking?"),
+    ("drag", "Drag a friend to safety", "Drag Griff behind the hut, shooting as you go, then help them up.", "How does it feel?"),
+    ("piano", "The piano for two", "Carry it to the boat with Griff.", "Is it fun to carry together?"),
+    ("swamp", "The Mangrove Swamp", "Walk along the boards and through the village.", "Does it look right, and is it fun to walk around?"),
+    ("clerks-coast", "Clerks of the coast", "Fight the two of them.", "Do their pistols feel fair?"),
+    ("clerks-hills", "Clerks of the highlands", "Fight the two of them.", "Do their carbines feel fair?"),
+    ("clerks-ship", "Clerks of the wreck", "Fight the two of them.", "Do their shotguns feel fair?"),
+    ("ground", "Footsteps on different ground", "Walk on planks, sand, grass and water, with the sound on.", "Can you tell them apart by ear?"),
+    ("steps", "Footsteps on different ground", "Walk on mud, stone and grass, with the sound on.", "Can you tell them apart by ear?"),
+    ("idle", "A dodo with nothing to do", "Stand still for half a minute.", "Do you like what your dodo does?"),
+    ("gun-feel", "How the guns feel", "Hit and kill a few with each gun, empty it, and turn right round.", "Do the hits, the hollow click and the weight feel good?"),
+    ("close-calls", "Close calls", "Let them shoot past you, and don't shoot back.", "Are the whizz and the flinch right?"),
+    ("reloading", "Reloading you can feel", "Reload both guns empty, then again with rounds left.", "Does it feel physical?"),
+    ("hurt", "Getting hit", "Let the clerk and the macaque hit you.", "Can you feel it without losing your aim?"),
+    ("wreck-walk", "The walk to the wrecked ship", "Cross the planks under the Battery's fire.", "Is it a good challenge?"),
+    ("writing", "Writing on the walls", "Read the note, then listen to the two outside.", "Is it the right voice for the island?"),
+    ("low-health", "Badly hurt", "Walk about and listen. Then use a bandage.", "Do the dull sound, the limp and the breathing feel right?"),
+]
+
+/// The words for what is being tried, or none.
+pub fn App.testing_what(a: App) -> Option<(str, str, str)> {
+    if !a.trying() { return .None }
+    for q in ASKS { if q.0 == a.trial { return .Some((q.1.clone(), q.2.clone(), q.3.clone())) } }
+    .None
+}
+
+/// Where the card lies. Without one it takes no room.
+pub fn App.ask_box(mut a: App) -> Box {
+    let (small, touch) = (a.ui.small, a.ui.dev == .Touch)
+    // By touch the health bar has the corner, so it goes under that, and beside the wave button if there is one.
+    let x = a.ui.l + (if !touch { 18.0 } else if a.somebody() { 72.0 } else { 12.0 })
+    let y = a.ui.t + (if touch { 76.0 } else { 13.0 })
+    let .Some(q) = a.testing_what() else { return rect(x, y, 0.0, 0.0) }
+    let w: f32 = if small || touch { 212.0 } else { 290.0 }
+    let (head, body, pad) = a.ask_sizes()
+    let h = a.ui.para_tall(HEAD, head, w - pad * 2.0, q.0) + a.ui.para_tall(BODY, body, w - pad * 2.0, q.1) + a.ui.para_tall(BODY, body, w - pad * 2.0, q.2) + pad * 2.0 + 6.0
+    rect(x, y, w, h)
+}
+
+priv fn App.ask_sizes(a: App) -> (f32, f32, f32) { if a.ui.small || a.ui.dev == .Touch { (15.0, 13.0, 9.0) } else { (19.0, 16.0, 12.0) } }
+
+/// The name of it in gold, what to do, and the question.
+pub fn App.ask_up(mut a: App) {
+    let .Some(q) = a.testing_what() else { return }
+    let b = a.ask_box()
+    let (head, body, pad) = a.ask_sizes()
+    a.ui.fill(b, INK, 0.78, 11.0)
+    let (x, w) = (b.x + pad, b.w - pad * 2.0)
+    let y = b.y + pad
+    y += a.ui.para(HEAD, head, x, y, w, q.0, GOLD, 1.0) + 2.0
+    y += a.ui.para(BODY, body, x, y, w, q.1, CREAM, 0.95) + 4.0
+    let _ = a.ui.para(BODY, body, x, y, w, q.2, LEAF, 1.0)
+}

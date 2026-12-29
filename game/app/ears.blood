@@ -173,7 +173,8 @@ pub fn App.captions(mut a: App) {
     let size: f32 = if small { 15.0 } else { 19.0 }
     let h = size + 13.0
     let x = a.ui.l + (if small { 12.0 } else { 18.0 })
-    let y = if a.ui.dev == .Touch { a.ui.t + 76.0 } else { a.ui.h * 0.40 }
+    let pinned = a.ask_box()
+    let y = sim.maxf(if a.ui.dev == .Touch { a.ui.t + 76.0 } else { a.ui.h * 0.40 }, pinned.y + pinned.h + 8.0)
     for i in 0..a.heard.len() {
         let q = a.heard[i].clone()
         let k = sim.smooth(0.0, 0.1, q.t) * (1.0 - sim.smooth(FADES - 0.5, FADES, q.t))
