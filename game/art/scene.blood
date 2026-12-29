@@ -864,7 +864,10 @@ pub fn Scene.gather(mut c: Scene) {
                 }
                 j += 4
             }
-            c.spare_runs.push(mesh); c.spare_runs.push(first); c.spare_runs.push(count); c.spare_runs.push(s)
+            // There are many mangroves, and nobody can tell from its shadow how many leaves one has.
+            let stand_in = mesh == M_SWAMP && s & 5 == 1
+            c.spare_runs.push(mesh); c.spare_runs.push(first); c.spare_runs.push(count); c.spare_runs.push(if stand_in { s - 1 } else { s })
+            if stand_in { c.spare_runs.push(M_SWAMP_SHADE); c.spare_runs.push(first); c.spare_runs.push(count); c.spare_runs.push(s + 4) }
         }
         i += 4
     }
