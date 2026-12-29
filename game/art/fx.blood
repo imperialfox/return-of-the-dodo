@@ -2,7 +2,7 @@
 namespace art
 
 @derive(Copy, Eq)
-pub enum Puff { Smoke, Streak, Chip, Ring, Flash, Glow, Feather, Flame, Drop, Bird, Mote }
+pub enum Puff { Smoke, Streak, Chip, Ring, Flash, Glow, Feather, Flame, Drop, Bird, Mote, Ripple, Gleam }
 
 @derive(Copy)
 pub struct Bit {
@@ -25,7 +25,7 @@ pub const CASES: u64 = 160
 pub const CASE_BRASS: u32 = 0xe0a83c
 pub const CASE_PAPER: u32 = 0xc03a28
 
-priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow | .Mote => 5.0, .Feather => 6.0, .Flame => 7.0, .Drop => 9.0, .Bird => 10.0 } }
+priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow | .Mote => 5.0, .Feather => 6.0, .Flame => 7.0, .Drop => 9.0, .Bird => 10.0, .Ripple => 16.0, .Gleam => 17.0 } }
 
 pub fn Scene.spawn(mut c: Scene, b: Bit) { if c.bits.len() < 520 { c.bits.push(Bit { max: b.life, ..b }) } }
 
@@ -355,7 +355,9 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             if e.who == s.home { c.shake = sim.maxf(c.shake, sim.minf(0.3 + e.a * 0.016, 0.9)) }
         }
         .Step => {
-            if e.a == 5.0 { c.spawn(Bit { kind: .Ring, x: e.x, y: 0.05, z: e.z, life: 0.7, size: 0.18, grow: 1.4, r: 0.75, g: 0.9, b: 0.95, a: 0.6, ..BIT }) }
+            if e.a == 5.0 { c.ripple(e.x, e.z, 1.0) }
+            // Rings from an animal nobody sees would give it away.
+            else if e.a == 15.0 { if in_view(s, e.x, e.z) { c.ripple(e.x, e.z, 0.7 + e.b * 0.5) } }
             else if (e.a == 1.0 || e.a == 2.0) && e.b > 0.25 { c.burst(Bit { x: e.x, y: y + 0.08, z: e.z, life: 0.55, size: 0.12, grow: 0.5, r: 0.75, g: 0.58, b: 0.42, a: 0.34, drag: 3.0, ..BIT }, 2, 0.6, 0.6) }
         }
         .Rustle => for _i in 0..2u32 { c.spawn(Bit { kind: .Chip, x: e.x + c.rng.range(-0.4, 0.4), y: y + c.rng.range(0.6, 1.4), z: e.z + c.rng.range(-0.4, 0.4), life: 1.0, size: 0.07, vx: c.rng.range(-0.7, 0.7), vz: c.rng.range(-0.7, 0.7), vy: 0.6, r: 0.55, g: 0.6, b: 0.2, drag: 1.6, fall: 2.4, spin: c.rng.range(0.0, 6.0), ..BIT }) }
@@ -635,4 +637,35 @@ pub fn Scene.line(mut c: Scene, x: f32, y: f32, z: f32, ex: f32, ey: f32, ez: f3
 pub fn Scene.steam(mut c: Scene, m: M) {
     if c.rng.f() > c.pace { return }
     c.spawn(Bit { x: m.x, y: m.y, z: m.z, life: 1.3, size: 0.09, grow: 0.3, vx: c.rng.range(-0.12, 0.12), vz: c.rng.range(-0.12, 0.12), vy: 0.55, r: 0.9, g: 0.9, b: 0.88, a: 0.3, drag: 0.6, ..BIT })
+}
+
+/// Rings on the water round whoever trod there. On Saver and Low it is the one plain ring.
+pub fn Scene.ripple(mut c: Scene, x: f32, z: f32, big: f32) {
+    if c.detail < 2 { c.spawn(Bit { kind: .Ring, x, y: 0.05, z, life: 0.7, size: 0.18, grow: 1.4, r: 0.75, g: 0.9, b: 0.95, a: 0.6, ..BIT }); return }
+    c.spawn(Bit { kind: .Ripple, x, y: 0.05, z, life: 1.7, size: 0.30 * big, grow: 0.95 * big, a: 1.0, ..BIT })
+}
+
+/// The water is never quite still round a dodo who stands in it.
+pub fn Scene.lap(mut c: Scene, s: sim.Sim, dt: f32) {
+    if c.detail < 2 || s.phase != .Raid || s.me.dead || s.world.surface(s.me.x, s.me.z) != 5 { return }
+    if c.whim.chance(dt * 0.9) { c.ripple(s.me.x, s.me.z, 0.7) }
+}
+
+/// A light seen again in the wet under it: in the river at any time, on the ground once there are puddles. Balanced and up.
+/// It lies where a mirror would show it, on the line from the light to the eye.
+pub fn Scene.gleam(mut c: Scene, w: sim.World, x: f32, y: f32, z: f32, r: f32, g: f32, b: f32) {
+    if c.detail < 2 || !w.outdoors() { return }
+    let (ex, ey, ez) = (c.frame[32], c.frame[33], c.frame[34])
+    let up = sim.maxf(y - w.y(x, z), 0.2)
+    let far = sim.maxf(sim.dist(x, z, ex, ez), 0.1)
+    let (dx, dz) = ((ex - x) / far, (ez - z) / far)
+    let at = far * up / (sim.maxf(ey - w.y(x, z), 1.0) + up)
+    let (px, pz) = (x + dx * at, z + dz * at)
+    let water = w.surface(px, pz) == 5
+    let k: f32 = if water { 0.12 } else { 0.14 * sim.smooth(0.30, 0.55, c.muddy) }
+    if k < 0.004 || w.inside(px, pz) >= 0 || !c.visible(px, pz, 2.0) { return }
+    let half = 0.45 + up * 0.38
+    let (ax, az, bx, bz) = (px - dx * half, pz - dz * half, px + dx * half, pz + dz * half)
+    let (ay, by): (f32, f32) = if water { (0.06, 0.06) } else { (w.y(ax, az) + 0.05, w.y(bx, bz) + 0.05) }
+    c.put_bit(Bit { kind: .Gleam, x: ax, y: ay, z: az, size: 0.42 + up * 0.05, r, g: g * 0.62, b: b * 0.35, spin: if water { 1.0 } else { 0.0 }, ..BIT }, bx, by, bz, k)
 }
