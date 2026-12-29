@@ -1,0 +1,39 @@
+/// What the day shift left behind stays out of the way of the fight.
+namespace art
+
+test "nothing the day shift left stands in the way, or on something to be found" {
+    let w = sim.mill()
+    for q in strewn(w) {
+        if q.mesh < O_BOARD || q.mesh > O_LAST { assert w.inside(q.x, q.z) < 0; continue }
+        let m = model(q.mesh)
+        assert m.i.len() > 0
+        for i in 0..m.v.len() / STRIDE {
+            let at = q.m.go(m.v[i * STRIDE], m.v[i * STRIDE + 1], m.v[i * STRIDE + 2])
+            assert at.x > -22.4 && at.x < 22.4 && at.z > -15.4 && at.z < 15.4 && at.y > -0.03
+            // The corner of the Rum Still.
+            assert sim.dist(at.x, at.z, -0.6, 1.2) > 2.3
+            if at.y < 0.2 { continue }
+            // Higher than an ankle: within 66 cm of a wall or of something solid, which is as near as a body gets with its middle.
+            let near = false
+            for s in w.solids { if (at.x - s.x).abs() < s.hx + s.r + 0.66 && (at.z - s.z).abs() < s.hz + s.r + 0.66 { near = true } }
+            assert near
+            // And in no open gate, and before nothing that is for sale.
+            for d in w.doors { assert sim.dist(at.x, at.z, d.x, d.z) > 0.85 }
+            for t in w.stations { assert sim.dist(at.x, at.z, t.x, t.z) > 0.8 }
+        }
+        // The busiest of it stays off whatever has to be found on a floor.
+        if q.mesh == O_PAPERS || q.mesh == O_SMASHED || q.mesh == O_SHARDS {
+            for t in sim.PART_SPOTS { assert sim.dist(q.x, q.z, t.0, t.1) > 1.7 }
+            for t in sim.GEAR_SPOTS { assert sim.dist(q.x, q.z, t.0, t.1) > 1.7 }
+            for t in sim.DRESSINGS { assert sim.dist(q.x, q.z, t.1, t.2) > 1.7 }
+        }
+        if q.mesh == O_SCRAPES || q.mesh == O_STAMPEDE || q.mesh == O_SUGAR || q.mesh == O_LITTER || q.mesh == O_SYRUP || q.mesh == O_CANE || q.mesh == O_DROPPED { continue }
+        for t in sim.PART_SPOTS { assert sim.dist(q.x, q.z, t.0, t.1) > 1.0 }
+        for t in sim.GEAR_SPOTS { assert sim.dist(q.x, q.z, t.0, t.1) > 1.0 }
+    }
+}
+
+test "every letter that is chalked up can be written, and Saver goes without" {
+    for s in SCRAWLS { for i in 0..s.len() { let c = s.byte(i); assert c == ' ' || c == '/' || strokes(c).len() > 1 } }
+    for id in O_BOARD..=O_LAST { assert share(id, 0, 1.0) == 0.0 && share(id, 1, 1.0) == 1.0 }
+}
