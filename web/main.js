@@ -1,6 +1,6 @@
 // Starts the game and keeps the loop turning: devices in, Blood in the middle, picture and sound out.
 import { LEVELS, Renderer } from './gl.js';
-import { Game, furnish, hire, sheet } from './bridge.js';
+import { Game, furnish, hire, make, sheet } from './bridge.js';
 import { makeFont } from './font.js';
 import { Input, FLOATS, WORDS } from './input.js';
 import { Sound } from './audio.js';
@@ -18,6 +18,7 @@ const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
 const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29, FERRY = 31, TEXT = new Set([2, 3, 13, WIKI, WRONG, SHELF, LINE, FERRY]); // the screens that have a text box, now and then or always
 const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, 13: ['Name: rifle, bandage, scope', 'Find an item'], [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [FERRY]: ['Code', 'The code from the other device'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
+const OWN = 10000, KIN = 20000, OF_DODO = [[50, 62], [89, 95], [600, 636]].flatMap(([a, b]) => Array.from({ length: b - a }, (_, i) => a + i)); // its models, with what it wears: see game/art/models.blood
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
@@ -80,6 +81,7 @@ class Host {
 
   /** Fill the graphics card. Runs again if the browser takes the card away. */
   async dressUp(note) {
+    this.look = this.unfit = undefined; this.kins = new Map(); // the models are made in the usual look
     let mark = performance.now();
     const font = await makeFont(this.r.gl);
     this.r.font = font.texture;
@@ -176,7 +178,8 @@ class Host {
     // A picture that is on time sets the clock by it, or a screen that is a hair off 60 or 120 would skip a beat now and then.
     const every = this.every();
     if (every) { if (now < this.due - 2) return; this.due = (Math.abs(now - this.due) < 1 ? now : Math.max(this.due, now - every)) + every; }
-    const gap = now - this.last, dt = Math.min(gap / 1000, 0.1);
+    // The first picture can be stamped earlier than the end of loading, and time that runs backwards throws the camera and the feathers far away.
+    const gap = Math.max(now - this.last, 0), dt = Math.min(gap / 1000, 0.1);
     this.last = now;
     if (document.hidden || this.lost) return;
     const t = performance.now();
@@ -217,7 +220,7 @@ class Host {
     f.view.set(this.input.f); k.view.set(this.input.w);
     const detail = this.level(this.state?.[4])[0]; if (detail !== this.detail) { this.detail = detail; g.guard(() => g.x.dodo_detail(g.h, detail)); }
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 32).data; this.state = Array.from(st.subarray(0, 17)); this.r.wire = st[15] === 1;
+    const st = g.words('state', 2, 32).data; this.state = Array.from(st.subarray(0, 23)); this.r.wire = st[15] === 1;
     this.r.map = sheet(g, this.r, st[9]);
     if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
@@ -277,10 +280,35 @@ class Host {
     let f = this.g.picture();
     // A colour slider moved. Making the cube may move the game's memory, so the picture is asked for again.
     if (f.tint[0] && f.tint[0] !== r.cubeRev) { const rev = f.tint[0]; r.recolour(this.g.paint(9), rev); f = this.g.picture(); }
+    // Models that had to be made may have moved it too.
+    this.look ??= this.state[18]; this.made = false; if (this.look !== this.state[17]) this.refit(f); this.kin(f); if (this.made) f = this.g.picture();
     r.draw(f, cw, ch);
     if (timed) this.note(() => this.gauge.stop(r.gl));
     const ui = this.g.floats('ui', 6, 16384);
     r.drawUi(ui.data, ui.n, w, h);
+  }
+
+  /** The dodo has been given another look: build again whatever of it is in the picture, and the rest when it is first seen. */
+  refit(seen) {
+    const from = performance.now(), waits = () => { for (let i = 0; i < seen.runCount; i += 4) if (this.unfit.has(seen.runs[i])) return seen.runs[i]; };
+    // While a slider moves, what is in the picture is finished before a newer look begins, or the last of it would never get its turn.
+    if (!this.unfit || this.fitting !== this.state[17] && waits() === undefined) { this.fitting = this.state[17]; this.unfit = new Set(OF_DODO); }
+    for (let id; performance.now() - from < 12 && (id = waits()) !== undefined;) { this.unfit.delete(id); this.refresh(id); }
+    // Then what nobody sees yet, one a picture.
+    if (performance.now() - from < 2) for (const id of this.unfit) { this.unfit.delete(id); this.refresh(id); break; }
+    if (!this.unfit.size) this.look = this.fitting;
+  }
+
+  refresh(id) { const m = make(this.g, OWN + id); this.made = true; if (m) this.r.addMesh(id, m); }
+
+  /** Friends whose look is not the player's have models of their own, a thousand numbers to a seat, made when they are first seen: one a picture. */
+  kin(seen) {
+    for (let i = 0; i < seen.runCount; i += 4) {
+      const id = seen.runs[i], seat = Math.floor((id - KIN) / 1000), look = this.state[19 + seat];
+      if (id < KIN || this.kins.get(id) === look) continue;
+      this.kins.set(id, look); const m = make(this.g, id); this.made = true; if (m) this.r.addMesh(id, m);
+      return;
+    }
   }
 
   /** Judge the screen and the card from the beginning, at the best picture. */

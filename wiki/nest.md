@@ -61,11 +61,13 @@ Three things you can make at the workbench make room. Lay one in the stash and e
 <!-- end -->
 
 ## The looking-glass
-<!-- also: clothes clothing outfit outfits costume wardrobe naked bare buy dress dress up skin skins cosmetic cosmetics mirror look looks appearance change hat shirt coat jersey -->
+<!-- also: colour color colours customise customize custom character dodo cute cuter slider clothes clothing outfit outfits costume wardrobe naked bare buy dress dress up skin skins cosmetic cosmetics mirror look looks appearance change hat shirt coat jersey -->
 
 In the corner by the stove. Clothes change nothing but your looks: they weigh nothing, stop nothing, and are never lost, whatever happens to the rest of you. Try on anything for as long as you like. What is yours goes on when you choose it.
 
 Some are bought and some are earned with a proof of life. A helmet goes on in place of the hat, and a vest goes over the rest; "With your armour" shows how that looks. Your scarf stays as it is, so that friends know you. They see what you wear.
+
+The other two pages are the dodo itself. "Colour" has eight coats of feathers. "Shape" has three sliders: big eyes, baby face and roundness. All of it is free, changes nothing but your looks, and goes with you everywhere, so friends see it too. "See it outside" shows you on the island in morning light. Drag to turn round. "Back to default" brings back the vanilla dodo everybody begins with.
 
 <!-- table: clothes -->
 | Outfit | About it | How to get it |

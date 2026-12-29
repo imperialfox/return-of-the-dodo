@@ -454,11 +454,15 @@ priv fn App.bag_panel(mut a: App) {
     if a.sim.open >= 0 {
         let c = a.sim.open.to_u64()
         let rows = (a.sim.area_len(.Cache) + cols - 1) / cols
-        let b = rect(ox, top, wide, sim.minf(pad * 2.0 + head + step * rows.to_f32() - 5.0 + bh + 10.0, room))
+        // A clerk that needs its coat no longer means one more button.
+        let coat = a.sim.coat_here() is .Some(_)
+        let lines: f32 = if coat { 2.0 } else { 1.0 }
+        let b = rect(ox, top, wide, sim.minf(pad * 2.0 + head + step * rows.to_f32() - 5.0 + (bh + 10.0) * lines, room))
         solid.push(b)
         a.ui.pane(b, MAIN)
-        a.grid(.Cache, rect(b.x + pad, b.y + pad, b.w - pad * 2.0, b.h - pad * 2.0 - bh - 10.0), s, CACHE_NAMES[a.sim.caches[c].kind.to_u64()], head)
+        a.grid(.Cache, rect(b.x + pad, b.y + pad, b.w - pad * 2.0, b.h - pad * 2.0 - (bh + 10.0) * lines), s, CACHE_NAMES[a.sim.caches[c].kind.to_u64()], head)
         if a.ui.button(40, rect(b.x + pad, b.y + b.h - pad - bh, b.w - pad * 2.0, bh), if a.ui.dev == .Pad { "Take all (Y)" } else { "Take all" }, LEAF, true) || a.ui.extra { a.tell(sim.simply(.TakeAll)) }
+        if coat && a.ui.button(44, rect(b.x + pad, b.y + b.h - pad - bh * 2.0 - 10.0, b.w - pad * 2.0, bh), "Put on the coat", GOLD, true) { a.tell(sim.simply(.Dress)) }
     }
     let rows = (a.sim.area_len(.Pack) + cols - 1) / cols
     let foot: f32 = if small { 24.0 } else { 30.0 }

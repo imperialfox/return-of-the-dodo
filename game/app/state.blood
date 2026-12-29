@@ -125,6 +125,7 @@ pub struct App {
     pub scene: art.Scene
     pub mesh: art.Mesh
     pub bytes: Vec<u8>
+    pub mirror: Mirror
     /// The last place that was built only to be looked at, because building one takes a while.
     pub atlas: Vec<sim.World>
     pub acc: f32
@@ -285,7 +286,7 @@ pub struct App {
 
 pub fn App.new(seed: u64) -> App {
     App {
-        sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
+        sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], mirror: new_mirror(), atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], heard: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
         log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), wiki: Wiki.new(),
@@ -528,14 +529,14 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.scene.plain_foes = a.scene.detail < 2
     a.scene.posing = a.screen == .Glass
     for i in 0..sim.CREW { a.scene.hues[i] = a.coat_no(i) }
-    a.scene.trying = a.line.to_u32()
-    a.scene.bare = a.tab == 0
+    a.scene.trying = a.tried()
+    a.scene.bare = a.tab != 0 || !a.mirror.full
     let drawn = if a.together() { a.lean() } else { [] }
     a.aim_photo(dt)
     // A picture may borrow another hour of the day, for as long as it takes to draw it.
     let hour = a.sim.hour
     a.sim.hour = a.photo_hour()
-    a.scene.build(mut a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt * a.haste() }, lx, lz)
+    if !a.elsewhere(dt, lx, lz) { a.scene.build(mut a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt * a.haste() }, lx, lz) }
     a.sim.hour = hour
     a.bumped()
     a.clear_glass()
