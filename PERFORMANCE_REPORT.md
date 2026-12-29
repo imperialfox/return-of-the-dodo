@@ -140,4 +140,19 @@ Measured together with the trees above, against the build before both, same meth
 
 ### The same scenery, made cheaper (2026-12-29)
 
-`tests/cost.cjs` found the second round of scenery up to 26% slower (the tea house). Each material looked up the noise inside its own branch, and a machine that runs all branches pays for all of them. Now every material shares two looks. Trees have fewer, larger leaves, climbers a third fewer, boulders a third of the triangles. In the last run the seven places came out 3 to 12% slower than the graphics levels without this scenery (garden 12%, tea house 11%, mill 10%), with 6 to 18% more triangles. The test swings by about 5% from run to run. Not measured on the Mac or an iPhone. On Saver nothing stands along the walls and no small animals come, on Low half as many come.
+`tests/cost.cjs` found the second round of scenery up to 26% slower (the tea house). Each material looked up the noise inside its own branch, and a machine that runs all branches pays for all of them. Now every material shares two looks. Trees have fewer, larger leaves, climbers a third fewer, boulders a third of the triangles. With the shadow taps of the graphics levels written out, the seven places came out 1 to 9% slower than those levels without this scenery, 7% on average, with 6 to 18% more triangles. The test swings by about 5% from run to run. On Saver nothing stands along the walls and no small animals come, on Low half as many come.
+
+GitHub's machine disagreed: 29 to 41% slower than main (6649086), cause unknown. So it was measured on the M1 Pro, High at 3024 by 1724, nine rounds by turns, lower quartile, milliseconds a picture. "Before" is the graphics levels (01efa51), "after" adds this scenery (f1180ed).
+
+| Place | Before | After |
+|---|---|---|
+| Village | 10.0 | 10.55 |
+| Cane | 8.13 | 8.17 |
+| Village house | 7.47 | 7.75 |
+| Mill | 7.19 | 7.56 |
+| Garden | 7.80 | 7.93 |
+| Forest | 7.75 | 7.65 |
+| Tea house | 7.89 | 8.24 |
+| Crowd of 32 | 10.28 | 10.54 |
+
+About 0 to 5% more there. The surface materials cost up to 7% inside the mill; the waves on the sand could not be told from noise. The look-up behind the waves was moved to the corners of the mesh afterwards (e466cf3), which was not measured on the Mac. No iPhone has been measured.
