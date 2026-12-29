@@ -16,6 +16,13 @@
 - Unpack so that `blood` and `std-store` stay together. The build script looks for `blood` on the path, then in `~/.local/blood`.
 - `clang` and `wasm-ld` 18 for the web target. Node 22 and Playwright for browser tests.
 
+## Which tests
+Tests cost everyone time, so run what the change needs and no more. Every game change: `scripts/build.sh` and `blood test`, then `node scripts/test.mjs`, which runs only the browser suites that cover the files touched (`--plan` shows them first, `--also horde` adds one).
+- With a pull request open, GitHub's machines run that same choice. Leave it to them and don't repeat it here.
+- After a failure, `node scripts/test.mjs --failed`. Don't rerun what passed when nothing it covers has changed.
+- The full set runs once, on the joined game, before a page update: put the label `full` on that pull request. Nowhere else.
+- A new suite must be listed in `scripts/test.mjs`, and a new file in `game/` or `web/` needs a rule there saying which suites cover it.
+
 ## Commands
 | Task | Command |
 |---|---|
@@ -73,7 +80,7 @@
 | The Tracker in a browser | `node tests/tracker.cjs mouse`, `touch`, `pad` |
 | Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs`, `node tests/nest.cjs` |
 | Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` |
-| Nowhere can you see past the end of the land | `node tests/edge.cjs` |
+| Nowhere can you see past the end of the land | `node tests/edge.cjs` (or only `coast`, `highlands`) |
 | Before and after pictures | `node tests/spots.cjs <published commit> --expect "what you meant to change"` (no server needed, about 3 minutes) |
 | How mouse, keyboard and controller feel | `node tests/feel.cjs`, `node tests/stick.cjs` |
 | Random input | `node tests/monkey.cjs touch 3 500` |
