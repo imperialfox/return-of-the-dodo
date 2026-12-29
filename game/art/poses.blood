@@ -175,7 +175,10 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     // Squash as each foot lands, stretch between.
     let land = (ph * 2.0).cos() * (0.022 + load * 0.022) * foot
     let fluff = breath + shake * 0.07
-    let puff = body.grow(1.0 + fluff + land, 1.0 + breath * 1.5 + shake * 0.04 - land * 1.3 - c.squash * 0.1, 1.0 + fluff + land)
+    // Syrup settles all round. Whatever is worn over the body goes out with it.
+    if seat == c.seat { c.plump += ((if s.tea(sim.TEA_HEALTH) { 1.0f32 } else { 0.0 }) - c.plump) * sim.sat(dt * 2.5) }
+    let fat = if seat == c.seat { c.plump * PLUMP } else { 0.0 }
+    let puff = body.grow(1.0 + fluff + land + fat, 1.0 + breath * 1.5 + shake * 0.04 - land * 1.3 - c.squash * 0.1 + fat * 0.25, 1.0 + fluff + land + fat)
     // Clothes stand in for the feathers they cover. Before the glass whatever is being tried on goes over the rest, and armour comes off.
     let mine = c.posing && seat == c.seat && s.phase == .Base
     let dress = if mine { c.trying } else { s.pro.dressed() }
@@ -229,7 +232,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         // Also in water, over a skip, and when stepping backwards blind.
         let out = if rolling { if w.roll == 2 { 1.7 } else { 0.15 } } else { 0.20 + shake * 0.5 + (if armed && q < 0.0 { 0.0 } else { gait * 0.10 + sim.maxf(0.0 - push, 0.0) * 1.6 + run * (0.42 + (ph * 2.0).sin() * 0.14) + wade * 0.45 * foot + skip * ph.sin().abs() * 0.9 + back * (0.30 + (ph * 2.0).sin() * 0.12) + shuffle * 0.35 }) + flap * (if w.turn == 2 { 1.25 + (c.time * 38.0).sin() * 0.35 } else { 0.95 }) }
         // Holding a gun, the shoulders come round to it before the body does.
-        let wing = body.yaw(if armed || swinging { sim.clampf(gap, -1.2, 1.2) } else { 0.0 }).go(q * 0.34, 0.15, 0.1).roll(q * out).pitch(0.0 - raise).yaw(if !armed { 0.0 } else if q < 0.0 { 0.12 } else { -0.62 })
+        let wing = body.yaw(if armed || swinging { sim.clampf(gap, -1.2, 1.2) } else { 0.0 }).go(q * 0.34 * (1.0 + fat), 0.15, 0.1).roll(q * (out + fat * 0.8)).pitch(0.0 - raise).yaw(if !armed { 0.0 } else if q < 0.0 { 0.12 } else { -0.62 })
         if tend > 0.0 {
             let grip = g.go(0.0, -0.06, -0.07)
             // What the free one holds stands clear of the feathers, or nobody would see it.
@@ -317,6 +320,9 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         c.draw(M_GOODS + me.heal_id, h.size(0.55), k, true)
     }
 }
+
+/// How much rounder a dodo full of syrup is.
+const PLUMP: f32 = 0.28
 
 /// Everyone else in a shared raid. Never hidden: friends know where each other are.
 pub fn Scene.friends(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32) {

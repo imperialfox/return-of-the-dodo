@@ -14,7 +14,7 @@ Leaving the mill ends the night. If the page shuts or updates in the middle of o
 ## Shifts
 <!-- also: wave waves drains spawn between -->
 
-Staff come up through the drains, more of them each shift, and they all know where you are. Everyone has a little more health than on the shift before: 4% of what they start with, every time. The bar at the top says how many are left. When the last one is down you have 11 seconds to go shopping, and two powder tins are topped up. In endless, every fifth shift is followed by a longer break of 30 seconds, and you can start the next shift early with the action button. You can see every one of the staff wherever they are, even behind you or behind a wall, but aiming help still only finds those in your own sight. Only drains in rooms you could walk to are used, so every gate you open lets more in.
+Staff come up through the drains, more of them each shift, and they all know where you are. Everyone has a little more health than on the shift before: 4% of what they start with, every time. Trackers and clerks are the hard ones, and have 50% more health than on the island. From shift 6 they wait for the rest to catch up. The bar at the top says how many are left. When the last one is down you have 11 seconds to go shopping, and two powder tins are topped up. In endless, every fifth shift is followed by a longer break of 30 seconds, and you can start the next shift early with the action button. You can see every one of the staff wherever they are, even behind you or behind a wall, but aiming help still only finds those in your own sight. Only drains in rooms you could walk to are used, so every gate you open lets more in.
 
 Every third shift brings the Chief Bailiff or the Factor, and so does the last of the ten. The first of them bring less health than on the island and more each time, and before shift 9 the Chief Bailiff calls nobody to help him.
 
@@ -51,32 +51,38 @@ In the mill about one hit in twelve is lucky, and does three times the damage. I
 ## Temps
 <!-- also: temp temps rat paper hat ledger zombie zombies -->
 
-Most of the night shift are temps: rats in paper hats, with a ledger to hit you with. They have no gun and only walk at first. By the later shifts they run. The arm goes up before the blow, and a step back or a dodge avoids it. Keep moving in a wide circle and never let them get behind you.
+Most of the night shift are temps: rats in paper hats, with a ledger to hit you with. They have no gun and only walk at first. By shift 8 they run, and from shift 15 they run a little faster each time. The arm goes up before the blow, and a step back or a dodge avoids it. Keep moving in a wide circle and never let them get behind you.
 
 ## Rupees and gates
 <!-- also: money cash points earn door doors open gate price -->
 
-A temp pays 50 rupees, other staff 70 and a boss 500. The way into the boiling house costs 500, and the way on to the engine room 800 from there, or 1000 straight from the crushing floor. With all three open you can run right round the mill, which is the best thing money can buy.
+A temp pays 40 rupees, other staff 55 and a boss 300. There is never enough for everything, so choose. The way into the boiling house costs 500, and the way on to the engine room 800 from there, or 1000 straight from the crushing floor. With all three open you can run right round the mill, which is the best thing money can buy. The strong room, in a corner of the engine room, has a fourth gate for 700 and only the Overseer behind it.
 
 ## Start the engine
 <!-- also: power turn on the power electricity lights generator engine -->
 
 The engine is in the last room and costs nothing to start. It turns on the lights, heats the tea urns and gives the workbench light to work by. Get to it early.
 
+## The syrup boiler
+<!-- also: more health station build parts pan pipe tap syrup fat round padding max health increase builder's brew -->
+
+You start a night with 80 health instead of 100, because the mill is hard work on an empty stomach. Three parts of a syrup boiler lie about the crushing floor, the room you start in: a copper pan, a pipe and a brass tap. They glow, a sign points to the nearest, and walking over one picks it up. Take all three to the brick hearth on the west wall and press the action button to build it, which costs nothing and needs no engine. It stays built all night.
+
+- **Thick syrup**, 600: 80 more health, once a night. Dodos fattened up for the lean season, and yours gets visibly rounder.
+
 ## Tea
 <!-- also: perk perks tea cup health reload speed revive self second cup urn -->
 
-Four urns, one cup of each. A cup lasts until the night ends.
+Three urns, one cup of each. A cup lasts until the night ends.
 
-- **Builder's brew**, 1200: 60 more health.
-- **Green gunpowder**, 1000: reloads in half the time.
-- **Lapsang sprint**, 900: faster feet, and wind that lasts longer.
+- **Green gunpowder**, 1200: reloads in half the time.
+- **Lapsang sprint**, 1000: faster feet, and wind that lasts longer.
 - **Second cup**, 700: when you go down, you get up again, once, and everyone near you is dazed. Each one costs 500 more than the last, and there are three in the pot.
 
 ## Guns on the wall
 <!-- also: wall rack racks refill best gun weapon buy horde mode -->
 
-You start with a pistol, a machete and two tins. Four guns hang on the walls, and a rack you have bought from fills you up again for a third of the price. A third gun takes the place of the one in your hand. Once the engine runs, the workbench by the vats fits parts to the gun you hold, up to three, for 900 rupees each. The first is a Limelight, which only the mill has: it halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it. The other two are a faster reload and less kick.
+You start with a pistol, a machete and two tins. Four guns hang on the walls, and a rack you have bought from fills you up again for a third of the price, or 500 if that is less. The Overseer costs 2800 and has a gate of its own, so it is something to save for. A third gun takes the place of the one in your hand. Once the engine runs, the workbench by the vats fits parts to the gun you hold, up to three, for 900 rupees, then 1300, then 1700. The first is a Limelight, which only the mill has: it halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it. The other two are a faster reload and less kick.
 
 ## Eggs
 <!-- also: egg powerup powerups drop insta nuke certificate glass jaws -->
@@ -85,7 +91,7 @@ Now and then somebody drops an egg. It stands in a shaft of its own light for 22
 
 - **Red, Glass jaws**: for 25 seconds one hit is enough for anyone but a boss.
 - **Blue, Full pockets**: health, every gun and every tin, full, and for 12 seconds your guns use no rounds.
-- **Gold, Officially Extinct**: the Company files all its own staff at once. Bosses have it appealed, and only lose a third of their health. You are paid 400 rupees.
+- **Gold, Officially Extinct**: the Company files all its own staff at once. Bosses have it appealed, and only lose a third of their health. You are paid 200 rupees.
 
 ## Staying alive
 <!-- also: heal healing health back regenerate bandage bleeding tips strategy -->

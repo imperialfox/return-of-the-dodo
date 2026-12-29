@@ -344,7 +344,11 @@ export class Sound {
     if (a === 51 || a === 52) { for (let i = 0; i < 6; i++) this.hiss(o, 'bandpass', rnd(1500, 2600), 900, 2.5, 0.06, 0.9, i * 0.36, 0.005); return; } // puri, cakes: crunching
     for (let i = 0; i < 3; i++) this.hiss(o, 'bandpass', 1500 + i * 300, 2500, 1, 0.13, 0.5, i * 0.2, 0.05); }
   healed() { const o = this.out(0.3, 0); [67, 71, 74].forEach((n, i) => this.tone(o, 'triangle', hz(n), hz(n), 0.28, 0.5, i * 0.07)); }
-  bell(v, p) { const o = this.out(v * 0.6, p, 0.6); for (let k = 0; k < 4; k++) for (const [r, g, l] of [[1, 0.6, 1.8], [2.01, 0.4, 1.2], [2.76, 0.35, 0.9], [5.4, 0.2, 0.4]]) this.tone(o, 'sine', 620 * r, 618 * r, l, g, k * 0.42, 0.002); }
+  /** The boat's bell, or with `a` the shift bell in the mill: thinner in the body, with more ring on top. */
+  bell(v, p, a) {
+    const o = this.out(v * 0.6, p, 0.6), rings = a ? [[1, 0.44, 1.7], [2.01, 0.36, 1.2], [2.76, 0.38, 1], [5.4, 0.3, 0.7], [8.1, 0.17, 0.5], [11.3, 0.09, 0.32]] : [[1, 0.6, 1.8], [2.01, 0.4, 1.2], [2.76, 0.35, 0.9], [5.4, 0.2, 0.4]];
+    for (let k = 0; k < 4; k++) { for (const [r, g, l] of rings) this.tone(o, 'sine', 620 * r, 618 * r, l, g, k * 0.42, 0.002); if (a) this.hiss(o, 'highpass', 5200, 6500, 0.7, 0.02, 0.16, k * 0.42); }
+  }
   boat(v, p) { const o = this.out(Math.max(v, 0.25) * 0.8, p, 0.6), c = this.c; for (const t of [0, 0.7]) for (const f of [174, 175.6, 262]) this.tone(o, 'sawtooth', f, f * 0.985, 0.55, 0.16, t, 0.07); }
   extract() { const o = this.out(0.4, 0, 0.3); [60, 64, 67, 72, 76].forEach((n, i) => { this.tone(o, 'triangle', hz(n), hz(n), 0.6, 0.45, i * 0.11); this.tone(o, 'sine', hz(n + 12), hz(n + 12), 0.5, 0.16, i * 0.11); }); }
   death() { const o = this.out(0.7, 0, 0.5); this.squawk(0.6, 0, 700, 170, 0.7); this.tone(o, 'sine', 130, 30, 1.3, 1, 0.1); [57, 53, 50, 45].forEach((n, i) => this.tone(o, 'triangle', hz(n), hz(n) * 0.99, 0.9, 0.35, 0.5 + i * 0.28)); }
