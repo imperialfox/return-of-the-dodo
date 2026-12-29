@@ -24,6 +24,9 @@ pub const NEST_NEAR: f32 = 2.4
 priv const PEER: f32 = 1.9
 /// A search lifts lids only this near to where it last knew the dodo to be. Further off, a barrel is a barrel.
 pub const LIDS: f32 = 5.0
+/// Now and then one goes further for a barrel: as far as this, and this often at each look round.
+pub const HUNCH: f32 = 12.0
+pub const HUNCHES: f32 = 0.05
 /// How sure somebody must be of what it saw for getting in to be no use.
 const GLIMPSE: f32 = 0.5
 
@@ -92,7 +95,7 @@ pub fn Sim.tucked(s: Sim, i: u64, d: f32) -> bool {
 pub fn Sim.peers_in(mut s: Sim, i: u64) -> bool {
     let .Some(q) = s.me.hid else { return false }
     let .Some(h) = s.hideout() else { return false }
-    if q.known || dist(s.mobs[i].x, s.mobs[i].z, h.x, h.z) > h.r + PEER || dist(s.mobs[i].lx, s.mobs[i].lz, h.x, h.z) > LIDS { return false }
+    if q.known || dist(s.mobs[i].x, s.mobs[i].z, h.x, h.z) > h.r + PEER || dist(s.mobs[i].lx, s.mobs[i].lz, h.x, h.z) > HUNCH { return false }
     if !s.world.touches(s.mobs[i].x, s.mobs[i].z, h.x, h.z) { return false }
     q.known = true
     s.me.hid = .Some(q)
@@ -227,6 +230,10 @@ pub const GLOW: f32 = 7.0
 pub const DARK_HIDES: f32 = 0.45
 /// And one that creeps through it, low down.
 pub const DARK_CREEP: f32 = 0.7
+/// How much easier one that creeps is to make out right under a lantern at dusk. It is what makes the lantern worth putting out.
+pub const LAMPLIT: f32 = 0.5
+/// How near a lantern has to be for whoever carries matches to come over and light it again. From further off a light that goes out is worth a look and a shrug.
+pub const MATCHES: f32 = 5.0
 
 pub fn Sim.lamp_out(s: Sim, i: u64) -> bool { (s.snuffed >> i.to_u32()) & 1 == 1 }
 
@@ -242,6 +249,9 @@ pub fn Sim.dark(s: Sim, x: f32, z: f32) -> f32 {
     k
 }
 
+/// How much of a lantern's light falls on the dodo at dusk, 0 to 1.
+pub fn Sim.lamplight(s: Sim) -> f32 { if s.hour == 2 && s.world.outdoors() { 1.0 - s.dark(s.me.x, s.me.z) } else { 0.0 } }
+
 /// How much of that dark hides the dodo. None of it while a Limelight is lit: a line of light has two ends.
 pub fn Sim.gloom(s: Sim) -> f32 { if s.lime_lit() { 0.0 } else { s.dark(s.me.x, s.me.z) } }
 
@@ -253,7 +263,7 @@ pub fn World.private(w: World, x: f32, z: f32) -> bool {
     style == 1 || style == 2 || style == 5
 }
 
-/// Put a lantern out. Whoever sees it go comes to see why.
+/// Put a lantern out. Whoever sees it go looks that way, and comes over if it is only a few steps.
 pub fn Sim.snuff(mut s: Sim, i: u64, by_hand: bool) {
     if i >= s.world.lamps.len() || s.lamp_out(i) { return }
     s.snuffed |= 1u32 << i.to_u32()
@@ -265,7 +275,8 @@ pub fn Sim.snuff(mut s: Sim, i: u64, by_hand: bool) {
         if s.mobs[k].mood != .Idle || !tidy(s.mobs[k].kind) || s.mobs[k].whose() != COMPANY || d > 15.0 || !s.world.touches(s.mobs[k].x, s.mobs[k].z, q.x, q.z) { continue }
         s.mobs[k].lx = q.x
         s.mobs[k].lz = q.z
-        s.mobs[k].notice = maxf(s.mobs[k].notice, 0.45)
+        // Above 0.2 it goes on from looking to walking there.
+        if d < MATCHES { s.mobs[k].notice = maxf(s.mobs[k].notice, 0.45) }
         s.turn_mood(k, .Wary)
         s.emit(.Notice, s.mobs[k].x, s.mobs[k].z, s.mobs[k].kind.to_f32(), 0.0)
     }
@@ -371,8 +382,9 @@ pub fn Sim.throw_name(s: Sim, id: u32) -> str { if id == STONE { "Pebble".clone(
 pub fn Sim.touch_down(mut s: Sim, p: Pot) {
     s.emit(.Impact, p.x, p.z, 0.0, 0.0)
     if p.what == PEBBLE {
+        // Glass makes less of a noise than a stone on the road, and the dark that follows is what they look at.
+        for i in 0..s.world.lamps.len() { if !s.lamp_out(i) && dist(p.x, p.z, s.world.lamps[i].x, s.world.lamps[i].z) < SMACK { s.snuff(i, false); return } }
         s.noise(p.x, p.z, CLATTER, false)
-        for i in 0..s.world.lamps.len() { if dist(p.x, p.z, s.world.lamps[i].x, s.world.lamps[i].z) < SMACK { s.snuff(i, false) } }
         return
     }
     s.noise(p.x, p.z, 5.0, false)

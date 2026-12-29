@@ -54,6 +54,7 @@ pub fn Sim.exposure(s: Sim, d: f32) -> f32 {
     }
     // Dark helps, and being where only the Company belongs does not.
     k *= 1.0 - (if s.me.sneak { DARK_CREEP } else { DARK_HIDES }) * s.gloom()
+    if s.me.sneak { k *= 1.0 + LAMPLIT * s.lamplight() }
     if s.world.private(s.me.x, s.me.z) { k *= 1.35 }
     k * (1.0 - 0.45 * s.rain())
 }
