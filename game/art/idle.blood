@@ -16,7 +16,7 @@ pub const NO_HABIT: Habit = Habit { what: 0, q: 0.0, side: 1.0, much: 0.0 }
 /// Seconds of standing about before the first shake, and from one to the next. A habit has the middle of each.
 pub const SETTLED: f32 = 3.5
 pub const EVERY: f32 = 8.0
-priv const PAUSE: f32 = 2.6
+priv const BETWEEN: f32 = 2.6
 priv const LASTS: [f32; 4] = [1.0, 3.0, 3.6, 2.2]
 
 /// What it is up to after `idle` seconds. Never the same twice running. With a wing on a gun only the left side is free.
@@ -27,7 +27,7 @@ pub fn habit_at(idle: f32, seat: u32, armed: bool) -> Habit {
     let what = ((n + seat.to_i32()) % 3 + 1).to_u32()
     // The second time round looking and preening change places.
     if ((n + seat.to_i32()) / 3) % 2 == 1 && what < 3 { what = 3 - what }
-    let q = (t % EVERY - PAUSE) / LASTS[what.to_u64()]
+    let q = (t % EVERY - BETWEEN) / LASTS[what.to_u64()]
     if q <= 0.0 || q >= 1.0 { return NO_HABIT }
     let side: f32 = if armed && what != 1 || sim.hash2(n, seat.to_i32(), 307) < 0.5 { 1.0 } else { -1.0 }
     Habit { what, q, side, much: 1.0 }
