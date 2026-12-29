@@ -16,8 +16,8 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('game'), probe = $('safe');
 const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
-const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29, FERRY = 31; // the screens with a text box
-const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [FERRY]: ['Code', 'The code from the other device'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
+const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29, FERRY = 31, TEXT = new Set([2, 3, 13, WIKI, WRONG, SHELF, LINE, FERRY]); // the screens that have a text box, now and then or always
+const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, 13: ['Name: rifle, bandage, scope', 'Find an item'], [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [FERRY]: ['Code', 'The code from the other device'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
@@ -134,10 +134,18 @@ class Host {
     if (asks & 512) { const ok = await this.tape?.wrong(JSON.parse(this.take(7))); this.say(ok ? 6 : 7); }
     if (asks & 1024) this.shelf.tell();
     if (asks & 2048) await this.shelf.obey(JSON.parse(this.take(9)));
-    if (asks & 262144) await this.ferry.obey(JSON.parse(this.take(20)));
+    if (asks & 524288) await this.ferry.obey(JSON.parse(this.take(20)));
     if (asks & 4096) navigator.clipboard?.writeText(this.post.link()).catch(() => {});
     if (asks & 65536) this.store.put('night', this.take(12)).catch(() => {});
+    if (asks & 131072) this.snap();
+    if (asks & 262144) navigator.clipboard?.writeText(this.take(13)).catch(() => {}); // a room's code
     if (asks & 32) this.afresh();
+  }
+
+  /** Keep the picture just drawn. Drawn again here, because the canvas forgets it as soon as the browser has shown it. */
+  snap() {
+    this.draw(innerWidth, innerHeight, this.state[4]);
+    this.canvas.toBlob((b) => { if (b) download(b, 'dodo', 'png').catch(() => {}); }, 'image/png');
   }
 
   // ── the loop ──
@@ -185,15 +193,15 @@ class Host {
     f.view.set(this.input.f); k.view.set(this.input.w);
     const detail = this.level(this.state?.[4])[0]; if (detail !== this.detail) { this.detail = detail; g.guard(() => g.x.dodo_detail(g.h, detail)); }
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 14).data; this.state = Array.from(st.subarray(0, 14));
+    const st = g.words('state', 2, 16).data; this.state = Array.from(st.subarray(0, 16)); this.r.wire = st[15] === 1;
     this.r.map = this.r.maps[st[9]] || this.r.maps[0];
     if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
     if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }
     this.tell(() => this.tape.frame());
-    if (st[0] === WIKI || st[0] === WRONG || st[0] === SHELF || st[0] === FERRY || st[0] === LINE || this.asking) this.lend(dev);
+    if (TEXT.has(st[0]) || this.asking) this.lend(dev);
     if (!hidden) {
-      this.input.buzz(buzz, this.state[13], dev === 1);
+      dev === 1 ? this.input.shake(this.state[13], this.state[14]) : this.input.buzz(buzz);
       document.body.dataset.device = dev;
       this.draw(w, h, quality);
       const n = g.floats('snd', 7, 256).n, m = g.floats('air', 8, 32).n;

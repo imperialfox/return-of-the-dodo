@@ -12,6 +12,8 @@ pub struct Tape {
     pub given: Vec<sim.Order>
     /// The raid has changed by something other than a tick, or has only just begun: nothing recorded means anything before the next still.
     adrift: bool
+    /// The same, for a recording made in the test room: see spy.blood.
+    pub torn: bool
     /// Where the last still was taken, and the tick this recording has reached.
     from: u64
     at: u64
@@ -20,10 +22,11 @@ pub struct Tape {
     last: u64
 }
 
-pub fn Tape.new() -> Tape { Tape { reel: sim.Reel.new(), words: [], given: [], adrift: true, from: 0, at: 0, seed: 0, last: std.hot.box_new<Vec<u32>>([]) } }
+pub fn Tape.new() -> Tape { Tape { reel: sim.Reel.new(), words: [], given: [], adrift: true, torn: true, from: 0, at: 0, seed: 0, last: std.hot.box_new<Vec<u32>>([]) } }
 
 pub fn Tape.cut(mut t: Tape) {
     t.adrift = true
+    t.torn = true
     t.given.clear()
 }
 
@@ -158,7 +161,7 @@ priv const HANDS: [str; 3] = ["Mouse and keys", "Controller", "Touch"]
 /// Frame rate, input and, with company, how far behind they are. In the corner nothing else uses.
 pub fn App.readout_up(mut a: App, f: [f32]) {
     // On a short screen a panel needs that corner for its close button.
-    if f.len() < LIVE + 6 || (a.ui.small && a.screen != .Play) { return }
+    if a.uncluttered() || f.len() < LIVE + 6 || (a.ui.small && a.screen != .Play) { return }
     let rows: Vec<(str, str, u32)> = []
     let (fps, worst, press, far, eyes) = (f[LIVE], f[LIVE + 1], f[LIVE + 2], f[LIVE + 3], f[LIVE + 4])
     if fps > 0.0 { rows.push(("Pictures a second", "${(fps + 0.5).to_u32()}", if fps < 45.0 { RED } else { CREAM })); rows.push(("Longest wait", "${(worst + 0.5).to_u32()} ms", if worst > 45.0 { RED } else { CREAM })) }
@@ -167,6 +170,7 @@ pub fn App.readout_up(mut a: App, f: [f32]) {
     rows.push(("Held", a.held_now(), CREAM))
     if press >= 0.0 { rows.push(("Press to picture", "${(press + 0.5).to_u32()} ms", if press > 60.0 { RED } else { CREAM })) }
     if a.together() { rows.push(("Friend's news", if far < 0.0 { "none yet" } else { "${(far + 0.5).to_u32()} ms old" }, if far > 250.0 { RED } else { CREAM })); if f[LIVE + 5] > 0.0 { rows.push(("Connection", "bad on purpose", GOLD)) } }
+    if a.seeing(SEE_STATS) { for q in a.stats() { rows.push((q.0.clone(), q.1.clone(), CREAM)) } }
     let size: f32 = if a.ui.small { 12.0 } else { 14.0 }
     let w: f32 = if a.ui.small { 190.0 } else { 230.0 }
     let x = a.ui.w - a.ui.r - w - 12.0

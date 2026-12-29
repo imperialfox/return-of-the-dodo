@@ -126,6 +126,10 @@ fn App.think(mut a: App) {
             if r == rank { a.cli.ideas.push(idea_of(c)) }
         }
     }
+    // The player's own words, before anything they only resemble.
+    let mine: Vec<Idea> = []
+    for q in a.all_stored("alias") { if q.0.starts_with(word) { mine.push(Idea { fill: q.0.clone(), name: "/${q.0}", say: "Yours: /${q.1}", item: 0, runs: true, more: false, free: true }) } }
+    if mine.len() > 0 { for q in a.cli.ideas { mine.push(q.clone()) }; a.cli.ideas = move mine }
     // What works here comes first.
     if help { let some: Vec<Idea> = []; for pass in [true, false] { for q in a.cli.ideas { if q.free == pass { some.push(q.clone()) } } }; a.cli.ideas = move some }
 }
@@ -146,9 +150,22 @@ pub fn App.run_line(mut a: App, typed: str) {
     let text = bare(plain(typed))
     if text.len() == 0 { return }
     a.remember_line(text)
+    a.carry_out(text)
+}
+
+/// The same for a line that nobody typed just now, such as one on a key.
+pub fn App.carry_out(mut a: App, text: str) {
     a.cli.lines.clear()
-    let r = a.obey_line(text)
+    a.spy.left = 200
+    a.spy.deep = 0
+    let noted = a.lab_before(text)
+    let r = a.obey_all(text)
+    if noted && !r.ok { a.lab_forget() }
     a.cli.ok = r.ok
+    if a.screen != .Line && (!r.ok || r.stay) {
+        if r.ok { a.open_line(); for q in r.lines { a.cli.lines.push(q.clone()) } } else { a.cli.word = r.say.clone(); a.report(r.say) }
+        return
+    }
     if !r.ok { a.cli.word = r.say.clone(); a.sim.emit(.Deny, a.sim.me.x, a.sim.me.z, 0.0, 0.0); a.hear(); return }
     if r.stay {
         for l in r.lines { a.cli.lines.push(l.clone()) }
@@ -318,7 +335,7 @@ priv fn App.line_nothing(mut a: App, x: f32, y: f32, w: f32) {
     let text = bare(plain(a.cli.text))
     let (word, _r) = halves(text)
     let i = which_command(word)
-    let s = if a.cli.group == 4 && text.len() == 0 { "Weather and the like are still being built." } else if i >= 0 { let c = command(i.to_u64()); "/${c.name} ${c.args}  ${c.say}" } else { "No command for that. Try a plainer word, or /help." }
+    let s = if i >= 0 { let c = command(i.to_u64()); "/${c.name} ${c.args}  ${c.say}" } else { "No command for that. Try a plainer word, or /help." }
     a.ui.pane(rect(x, y, w, 44.0), MAIN)
     let cut = a.ui.fit(BODY, 17.0, s, w - 28.0)
     a.ui.text(BODY, 17.0, x + 14.0, y + 22.0, cut, CREAM, 0.95, .Left)
