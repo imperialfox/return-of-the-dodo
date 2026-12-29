@@ -362,6 +362,11 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let ape = kind == sim.MACAQUE
     let aim = s.mobs[i].aim
     let alert = mood == .Combat || mood == .Search || mood == .Investigate
+    if ape && c.ape > 0 {
+        let load: f32 = if s.mobs[i].reload > 0.0 { 0.7 + (t * 10.0).sin() * 0.1 } else { 0.0 }
+        c.macaque(c.ape % 10, c.ape < 10, k, root, mood, gait, ph, fall, t, aim, hurt, load, gun_model(sim.gun_no(sim.breed(kind).gun)), i % 2 == 0)
+        return
+    }
     root = root.size(size)
     if fall > 0.0 { root = root.go(0.0, fall * 0.16, 0.0).pitch(0.0 - fall * 1.5).roll(fall * 0.3) }
     let bob = ph.sin().abs() * 0.05 * gait

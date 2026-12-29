@@ -1,0 +1,331 @@
+/// Sculpting. Shapes that melt into one another and are skinned in one piece, for animals that should look modelled rather than put together.
+/// A `Clay` is a list of lumps, added, cut away or trimmed to; `Pen.cast` finds the surface, lights the creases and leaves out what another piece hides.
+namespace art
+
+priv const EGG: u32 = 0
+priv const BONE: u32 = 1
+priv const BLOCK: u32 = 2
+priv const ADD: u32 = 0
+priv const SCOOP: u32 = 1
+priv const TRIM: u32 = 2
+
+@derive(Copy)
+pub struct Lump {
+    pub shape: u32, pub how: u32
+    /// Where it is and which way it faces. Never stretched: sizes are below.
+    pub m: M
+    /// An egg's radii, the far end of a bone, or half of a block.
+    pub a: f32, pub b: f32, pub c: f32
+    /// A bone's two radii, or a block's rounding.
+    pub r0: f32, pub r1: f32
+    /// How softly it joins what is there.
+    pub k: f32
+}
+
+/// A patch of another colour, fading out from its middle.
+@derive(Copy)
+pub struct Spot { pub x: f32, pub y: f32, pub z: f32, pub r: f32, pub hex: u32, pub much: f32 }
+
+pub struct Clay {
+    pub lumps: Vec<Lump>
+    pub spots: Vec<Spot>
+    pub m: M
+    /// The same on both sides: only the side towards +x is described.
+    pub twin: bool
+    pub hex: u32, pub rough: f32
+    /// Size of the net laid over it, in metres: smaller is finer and costs more.
+    pub cell: f32
+    /// Streaks along the fur, 0 to 1.
+    pub fur: f32
+    /// Made only to hide or shade the others, never drawn.
+    pub ghost: bool
+}
+
+pub fn clay(hex: u32, rough: f32, cell: f32) -> Clay { Clay { lumps: [], spots: [], m: ID, twin: false, hex, rough, cell, fur: 0.0, ghost: false } }
+
+priv fn Clay.put(mut c: Clay, shape: u32, m: M, a: f32, b: f32, d: f32, r0: f32, r1: f32, k: f32) { c.lumps.push(Lump { shape, how: ADD, m, a, b, c: d, r0, r1, k }) }
+pub fn Clay.egg(mut c: Clay, x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32, k: f32) { let m = c.m.go(x, y, z); c.put(EGG, m, rx, ry, rz, 0.0, 0.0, k) }
+/// A round bar from one point to another, as thick as each end says.
+pub fn Clay.bone(mut c: Clay, x: f32, y: f32, z: f32, r0: f32, x1: f32, y1: f32, z1: f32, r1: f32, k: f32) { let m = c.m.go(x, y, z); c.put(BONE, m, x1 - x, y1 - y, z1 - z, r0, r1, k) }
+/// A box with rounded edges, by its half sizes.
+pub fn Clay.block(mut c: Clay, x: f32, y: f32, z: f32, hx: f32, hy: f32, hz: f32, round: f32, k: f32) { let m = c.m.go(x, y, z); c.put(BLOCK, m, hx, hy, hz, round, 0.0, k) }
+/// The last lump is taken away instead of added.
+pub fn Clay.cut(mut c: Clay) { let n = c.lumps.len() - 1; c.lumps[n].how = SCOOP }
+/// Only what is inside the last lump stays.
+pub fn Clay.trim(mut c: Clay) { let n = c.lumps.len() - 1; c.lumps[n].how = TRIM }
+pub fn Clay.spot(mut c: Clay, x: f32, y: f32, z: f32, r: f32, hex: u32, much: f32) { c.spots.push(Spot { x, y, z, r, hex, much }) }
+
+/// The same shape a little fatter, in another colour: cloth over a body.
+pub fn Clay.over(c: Clay, by: f32, hex: u32, rough: f32, cell: f32) -> Clay {
+    let q = clay(hex, rough, cell)
+    q.twin = c.twin
+    for l in c.lumps {
+        let n = l
+        let s: f32 = if l.how == SCOOP { 0.0 - by } else { by }
+        if l.shape == EGG || l.shape == BLOCK { n.a += s; n.b += s; n.c += s; n.r0 += s } else { n.r0 += s; n.r1 += s }
+        q.lumps.push(n)
+    }
+    move q
+}
+
+/// How far a point is from one lump's skin; below nothing is inside.
+priv fn Lump.off(l: Lump, x: f32, y: f32, z: f32) -> f32 {
+    let (dx, dy, dz) = (x - l.m.x, y - l.m.y, z - l.m.z)
+    let px = dx * l.m.ax + dy * l.m.ay + dz * l.m.az
+    let py = dx * l.m.bx + dy * l.m.by + dz * l.m.bz
+    let pz = dx * l.m.cx + dy * l.m.cy + dz * l.m.cz
+    if l.shape == EGG {
+        let (ux, uy, uz) = (px / l.a, py / l.b, pz / l.c)
+        let far = (ux * ux + uy * uy + uz * uz).sqrt()
+        let (vx, vy, vz) = (ux / l.a, uy / l.b, uz / l.c)
+        let slope = (vx * vx + vy * vy + vz * vz).sqrt()
+        if slope < 0.0001 { return 0.0 - sim.minf(l.a, sim.minf(l.b, l.c)) }
+        return far * (far - 1.0) / slope
+    }
+    if l.shape == BONE {
+        let t = sim.sat((px * l.a + py * l.b + pz * l.c) / sim.maxf(l.a * l.a + l.b * l.b + l.c * l.c, 0.0000001))
+        let (qx, qy, qz) = (px - l.a * t, py - l.b * t, pz - l.c * t)
+        return (qx * qx + qy * qy + qz * qz).sqrt() - sim.mix(l.r0, l.r1, t)
+    }
+    let r = sim.minf(l.r0, sim.minf(l.a, sim.minf(l.b, l.c)))
+    let (qx, qy, qz) = (px.abs() - l.a + r, py.abs() - l.b + r, pz.abs() - l.c + r)
+    let (ox, oy, oz) = (sim.maxf(qx, 0.0), sim.maxf(qy, 0.0), sim.maxf(qz, 0.0))
+    (ox * ox + oy * oy + oz * oz).sqrt() + sim.minf(sim.maxf(qx, sim.maxf(qy, qz)), 0.0) - r
+}
+
+/// The lower of two, rounded where they meet.
+priv fn melt(a: f32, b: f32, k: f32) -> f32 {
+    let h = sim.maxf(k - (a - b).abs(), 0.0)
+    sim.minf(a, b) - if h > 0.0 { h * h * 0.25 / k } else { 0.0 }
+}
+
+pub fn Clay.off(c: Clay, x: f32, y: f32, z: f32) -> f32 {
+    let q = if c.twin { x.abs() } else { x }
+    let d: f32 = 9.0
+    for i in 0..c.lumps.len() {
+        let l = c.lumps[i]
+        let e = l.off(q, y, z)
+        d = if l.how == ADD { melt(d, e, l.k) } else if l.how == SCOOP { 0.0 - melt(0.0 - d, e, l.k) } else { 0.0 - melt(0.0 - d, 0.0 - e, l.k) }
+    }
+    d
+}
+
+/// The box all of it fits in: lowest corner, then highest.
+priv fn Clay.room(c: Clay) -> [f32; 6] {
+    let v: [f32; 6] = [9.0, 9.0, 9.0, -9.0, -9.0, -9.0]
+    for l in c.lumps {
+        if l.how == SCOOP { continue }
+        let w: [f32; 6] = [9.0, 9.0, 9.0, -9.0, -9.0, -9.0]
+        for i in 0..8u32 {
+            let (sx, sy, sz): (f32, f32, f32) = (if i & 1 == 0 { -1.0 } else { 1.0 }, if i & 2 == 0 { -1.0 } else { 1.0 }, if i & 4 == 0 { -1.0 } else { 1.0 })
+            let e = i & 1 == 0
+            let r = if e { l.r0 } else { l.r1 }
+            let p = if l.shape == BONE { if e { l.m } else { l.m.go(l.a, l.b, l.c) } } else { l.m.go(l.a * sx, l.b * sy, l.c * sz) }
+            let o = if l.shape == BONE { r } else { 0.0 }
+            let at: [f32; 3] = [p.x, p.y, p.z]
+            for j in 0..3u64 { w[j] = sim.minf(w[j], at[j] - o); w[j + 3] = sim.maxf(w[j + 3], at[j] + o) }
+        }
+        let pad: f32 = if l.how == ADD { l.k * 0.25 } else { 0.0 }
+        for j in 0..3u64 {
+            if l.how == TRIM {
+                // The mirrored half has to be let in as well.
+                let lo = if c.twin && j == 0 { 0.0 - w[3] } else { w[j] }
+                v[j] = sim.maxf(v[j], lo)
+                v[j + 3] = sim.minf(v[j + 3], w[j + 3])
+            } else {
+                let lo = if c.twin && j == 0 { sim.minf(w[0], 0.0 - w[3]) } else { w[j] }
+                v[j] = sim.minf(v[j], lo - pad)
+                v[j + 3] = sim.maxf(v[j + 3], w[j + 3] + pad)
+            }
+        }
+    }
+    v
+}
+
+/// Skin every piece at the pen. Creases, and places close under another piece, come out darker.
+pub fn Pen.cast(mut p: Pen, all: [Clay]) {
+    let rooms: Vec<[f32; 6]> = []
+    for i in 0..all.len() { rooms.push(all[i].room()) }
+    for i in 0..all.len() { if !all[i].ghost { p.skin(all, rooms, i) } }
+    p.ao = 1.0
+}
+
+/// The nearest skin of any piece but one, seen from a point.
+priv fn others(all: [Clay], rooms: Vec<[f32; 6]>, but: u64, x: f32, y: f32, z: f32) -> f32 {
+    let d: f32 = 9.0
+    for i in 0..all.len() {
+        if i == but { continue }
+        let r = rooms[i]
+        if x < r[0] - 0.08 || y < r[1] - 0.08 || z < r[2] - 0.08 || x > r[3] + 0.08 || y > r[4] + 0.08 || z > r[5] + 0.08 { continue }
+        d = sim.minf(d, all[i].off(x, y, z))
+    }
+    d
+}
+
+priv fn Pen.skin(mut p: Pen, all: [Clay], rooms: Vec<[f32; 6]>, me: u64) {
+    let h = all[me].cell * p.coarse
+    let r = rooms[me]
+    let (x0, y0, z0) = (r[0] - h * 1.5, r[1] - h * 1.5, r[2] - h * 1.5)
+    let nx = ((r[3] - x0) / h).to_i32().to_u64() + 3
+    let ny = ((r[4] - y0) / h).to_i32().to_u64() + 3
+    let nz = ((r[5] - z0) / h).to_i32().to_u64() + 3
+    if nx * ny * nz > 2000000 { return }
+    let d: Vec<f32> = Vec.filled<f32>(nx * ny * nz, 0.0)
+    for k in 0..nz { for j in 0..ny {
+        let row = (k * ny + j) * nx
+        let i: u64 = 0
+        while i < nx {
+            let e = all[me].off(x0 + i.to_f32() * h, y0 + j.to_f32() * h, z0 + k.to_f32() * h)
+            d[row + i] = e
+            i += 1
+            // Far from the skin nothing can change for a while.
+            let skip = ((e.abs() * 0.45) / h).to_i32()
+            for _s in 0..skip { if i < nx { d[row + i] = e; i += 1 } }
+        }
+    } }
+    let at: Vec<u32> = Vec.filled<u32>(nx * ny * nz, 0)
+    let hid: Vec<bool> = []
+    let base = p.base()
+    p.ink(all[me].hex)
+    let (r0, g0, b0) = (p.r, p.g, p.b)
+    p.rough = all[me].rough
+    let step: [u64; 3] = [1, nx, nx * ny]
+    for k in 0..nz - 1 { for j in 0..ny - 1 { for i in 0..nx - 1 {
+        let o = (k * ny + j) * nx + i
+        // One point for each little cube the skin passes through, in the middle of where it crosses the edges.
+        let (sx, sy, sz, n): (f32, f32, f32, f32) = (0.0, 0.0, 0.0, 0.0)
+        for ax in 0..3u64 {
+            let (u, v) = ((ax + 1) % 3, (ax + 2) % 3)
+            for q in 0..4u64 {
+                let (cu, cv) = (q % 2, q / 2)
+                let a = o + step[u] * cu + step[v] * cv
+                let (e0, e1) = (d[a], d[a + step[ax]])
+                if (e0 < 0.0) == (e1 < 0.0) { continue }
+                let t = e0 / (e0 - e1)
+                let w: [f32; 3] = [0.0, 0.0, 0.0]
+                w[ax] = t
+                w[u] = cu.to_f32()
+                w[v] = cv.to_f32()
+                sx += w[0]
+                sy += w[1]
+                sz += w[2]
+                n += 1.0
+            }
+        }
+        if n == 0.0 { continue }
+        let x = x0 + (i.to_f32() + sx / n) * h
+        let y = y0 + (j.to_f32() + sy / n) * h
+        let z = z0 + (k.to_f32() + sz / n) * h
+        let (gx, gy, gz): (f32, f32, f32) = (0.0, 1.0, 0.0)
+        for turn in 0..2u32 {
+            let e = h * 0.4
+            gx = all[me].off(x + e, y, z) - all[me].off(x - e, y, z)
+            gy = all[me].off(x, y + e, z) - all[me].off(x, y - e, z)
+            gz = all[me].off(x, y, z + e) - all[me].off(x, y, z - e)
+            let l = sim.maxf((gx * gx + gy * gy + gz * gz).sqrt(), 0.000001)
+            gx /= l
+            gy /= l
+            gz /= l
+            if turn == 0 {
+                // Pulled the rest of the way on to the skin.
+                let off = sim.clampf(all[me].off(x, y, z), h * -0.5, h * 0.5)
+                x -= gx * off
+                y -= gy * off
+                z -= gz * off
+            }
+        }
+        let shut = others(all, rooms, me, x, y, z)
+        at[o] = p.base() - base + 1
+        hid.push(shut < -0.006)
+        // Open sky just off the skin, near and a little further.
+        let ao: f32 = 1.0
+        for (far, much) in [(0.018f32, 0.30f32), (0.05, 0.42)] {
+            let (qx, qy, qz) = (x + gx * far, y + gy * far, z + gz * far)
+            let near = sim.minf(all[me].off(qx, qy, qz), others(all, rooms, me, qx, qy, qz))
+            ao -= sim.sat(1.0 - near / far) * much
+        }
+        p.ao = sim.maxf(ao, 0.22)
+        let tone: f32 = 1.0
+        if all[me].fur > 0.0 {
+            // Long thin streaks, down the coat.
+            let s = (x + z * 0.6) * 46.0
+            let c = (z - x * 0.6) * 46.0
+            tone = 1.0 + all[me].fur * ((sim.vnoise(s + y * 5.0, c - y * 7.0, 5) - 0.5) * 0.75 + (sim.vnoise(s * 0.3, c * 0.3 + y * 9.0, 6) - 0.5) * 0.4)
+        }
+        let (cr, cg, cb) = (r0 * tone, g0 * tone, b0 * tone)
+        for s in all[me].spots {
+            let (ex, ey, ez) = ((if all[me].twin { x.abs() } else { x }) - s.x, y - s.y, z - s.z)
+            let w = s.much * (1.0 - sim.smooth(s.r * 0.55, s.r, (ex * ex + ey * ey + ez * ez).sqrt()))
+            if w <= 0.0 { continue }
+            p.ink(s.hex)
+            cr = sim.mix(cr, p.r * tone, w)
+            cg = sim.mix(cg, p.g * tone, w)
+            cb = sim.mix(cb, p.b * tone, w)
+        }
+        p.r = cr
+        p.g = cg
+        p.b = cb
+        p.vert(x, y, z, gx, gy, gz)
+    } } }
+    // A square across every edge the skin crosses.
+    for k in 1..nz - 1 { for j in 1..ny - 1 { for i in 1..nx - 1 {
+        let o = (k * ny + j) * nx + i
+        for ax in 0..3u64 {
+            if (d[o] < 0.0) == (d[o + step[ax]] < 0.0) { continue }
+            let (u, v) = (step[(ax + 1) % 3], step[(ax + 2) % 3])
+            let c: [u32; 4] = [at[o], at[o - u], at[o - u - v], at[o - v]]
+            if c[0] == 0 || c[1] == 0 || c[2] == 0 || c[3] == 0 { continue }
+            if hid[(c[0] - 1).to_u64()] && hid[(c[1] - 1).to_u64()] && hid[(c[2] - 1).to_u64()] && hid[(c[3] - 1).to_u64()] { continue }
+            p.quad(base + c[0] - 1, base + c[1] - 1, base + c[2] - 1, base + c[3] - 1)
+        }
+    } } }
+}
+
+/// A smooth rope through points of (x, y, z, radius), rounded at its end.
+pub fn Pen.rope(mut p: Pen, way: [(f32, f32, f32, f32)], steps: u32, seg: u32) {
+    let path: Vec<(f32, f32, f32, f32)> = []
+    let n = way.len()
+    for i in 0..n - 1 {
+        let a = way[if i > 0 { i - 1 } else { 0u64 }]
+        let b = way[i]
+        let c = way[i + 1]
+        let d = way[if i + 2 < n { i + 2 } else { n - 1 }]
+        for s in 0..steps {
+            let t = s.to_f32() / steps.to_f32()
+            path.push((between(a.0, b.0, c.0, d.0, t), between(a.1, b.1, c.1, d.1, t), between(a.2, b.2, c.2, d.2, t), sim.mix(b.3, c.3, t)))
+        }
+    }
+    let e = way[n - 1]
+    let f = path[path.len() - 1]
+    let (dx, dy, dz) = (e.0 - f.0, e.1 - f.1, e.2 - f.2)
+    let l = sim.maxf((dx * dx + dy * dy + dz * dz).sqrt(), 0.0001)
+    for q in 0..4u32 {
+        let t = q.to_f32() / 3.0 * 1.45
+        path.push((e.0 + dx / l * e.3 * t.sin(), e.1 + dy / l * e.3 * t.sin(), e.2 + dz / l * e.3 * t.sin(), e.3 * t.cos()))
+    }
+    // Its own sweep, because `limb` turns its seam where a path goes from level to upright, which pinches a curl.
+    let base = p.base()
+    let m = path.len()
+    for j in 0..m {
+        let a = path[if j > 0 { j - 1 } else { 0u64 }]
+        let b = path[if j + 1 < m { j + 1 } else { m - 1 }]
+        let c = path[j]
+        let (tx, ty, tz) = (b.0 - a.0, b.1 - a.1, b.2 - a.2)
+        let l = sim.maxf((tx * tx + ty * ty + tz * tz).sqrt(), 0.00001)
+        tx /= l
+        ty /= l
+        tz /= l
+        // Tails curl up and down, never sideways, so one side vector serves all the way.
+        let r = sim.maxf((1.0 - tx * tx).sqrt(), 0.001)
+        let (sx, sy, sz) = ((1.0 - tx * tx) / r, 0.0 - tx * ty / r, 0.0 - tx * tz / r)
+        let (vx, vy, vz) = (ty * sz - tz * sy, tz * sx - tx * sz, tx * sy - ty * sx)
+        for i in 0..=seg {
+            let t = (i % seg).to_f32() / seg.to_f32() * sim.TAU
+            let (nx, ny, nz) = (sx * t.cos() + vx * t.sin(), sy * t.cos() + vy * t.sin(), sz * t.cos() + vz * t.sin())
+            p.vert(c.0 + nx * c.3, c.1 + ny * c.3, c.2 + nz * c.3, nx, ny, nz)
+        }
+    }
+    for j in 0..m.to_u32() - 1 { for i in 0..seg { let a = base + j * (seg + 1) + i; p.quad(a, a + 1, a + seg + 2, a + seg + 1) } }
+}
+
+priv fn between(a: f32, b: f32, c: f32, d: f32, t: f32) -> f32 { b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a))) }
