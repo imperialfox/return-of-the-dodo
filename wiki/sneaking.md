@@ -37,7 +37,7 @@ The hatch tells you the weather before you go, and it is always right. It works 
 A slow roll after a flicker in the sky is thunder far off, never a gun. You hear it in showers, and on any day from a minute and a half before the wind turns.
 
 ## Listening for them
-<!-- also: headphones earphones stereo direction footsteps enemy hear where echo surround left right behind muffled -->
+<!-- also: headphones earphones stereo direction footsteps hear echo surround left right behind muffled -->
 
 Headphones help most, because they give each ear its own sound.
 
