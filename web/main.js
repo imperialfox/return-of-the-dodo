@@ -1,6 +1,6 @@
 // Starts the game and keeps the loop turning: devices in, Blood in the middle, picture and sound out.
 import { LEVELS, Renderer } from './gl.js';
-import { Game, furnish } from './bridge.js';
+import { Game, furnish, sheet } from './bridge.js';
 import { makeFont } from './font.js';
 import { Input, FLOATS, WORDS } from './input.js';
 import { Sound } from './audio.js';
@@ -28,6 +28,8 @@ const DECK = 7, DECK_DOTS = 1.1e6; // the Steam Deck's own level: Balanced, dot 
 const ASLEEP = 5000; // no picture for this long means the machine slept or the page was covered
 const SIXTY = 1000 / 60, FAST = 1000 / 120, FAST_FLOOR = 4; // the last rung worth stepping down to for more than 60 a second
 const GENTLE = 2; // down to here the softening is hard to see, so a few late pictures are reason enough
+// Copies of the game that help while loading. Each takes some 50 MB until then, so a phone gets fewer; one core stays free for this program.
+const HELPERS = Math.max(0, Math.min(matchMedia('(pointer: coarse)').matches ? 2 : 3, (navigator.hardwareConcurrency || 2) - 1));
 const LOOK = 45, FEW = 5; // pictures looked at together, and how many of them may come late
 const CALM = 4, LONGEST = 120, SOON = 8; // seconds of quiet before trying sharper, the longest that wait grows, and how soon after a try trouble is blamed on it
 const AGAIN = 30, RARELY = 600; // seconds before doubting that softening does not help
@@ -79,7 +81,7 @@ class Host {
     this.r.font = font.texture;
     const b = this.g.buf('font', font.table.length, Float32Array);
     b.view.set(font.table); this.g.guard(() => this.g.x.dodo_font(this.g.h, b.ptr, font.table.length));
-    await furnish(this.g, this.r, async (i, n) => { note(i / n); if (performance.now() - mark > 24) { await pause(); mark = performance.now(); } });
+    this.helped = await furnish(this.g, this.r, async (i, n) => { note(i / n); if (performance.now() - mark > 24) { await pause(); mark = performance.now(); } }, HELPERS);
     if (!params.has('unrehearsed')) this.r.rehearse(); // tests rarely draw, and without a graphics card this is half of loading
   }
 
@@ -210,7 +212,7 @@ class Host {
     const detail = this.level(this.state?.[4])[0]; if (detail !== this.detail) { this.detail = detail; g.guard(() => g.x.dodo_detail(g.h, detail)); }
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
     const st = g.words('state', 2, 32).data; this.state = Array.from(st.subarray(0, 17)); this.r.wire = st[15] === 1;
-    this.r.map = this.r.maps[st[9]] || this.r.maps[0];
+    this.r.map = sheet(g, this.r, st[9]);
     if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
     if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }

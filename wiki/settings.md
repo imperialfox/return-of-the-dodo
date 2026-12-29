@@ -151,11 +151,20 @@ Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button 
 - **You:** health, speed, wind, size, weight and god mode. With `godmode off` you can be hurt, and get straight back up.
 - **Items:** any item, ready-made kits, your own kits, repairs, rupees.
 - **Enemies:** let them in, freeze them, send them to sleep, or put up a dummy that never falls over.
-- **Getting around:** any named place, the bosses, `back`, and homes you name yourself.
+- **Places:** any named place, the bosses, `back`, and homes you name yourself.
 - **World:** light, weather, fog, slow motion, barrels, crates, traps and all the locked doors. `seed 42` goes on a trip that is the same every time, and any word does as well as a number.
 - **Tools:** `hitboxes`, `sight`, `paths` and `damage` draw what the game knows. `freecam` lets the camera go for a walk without you: move as usual, and type it again to come back. `savepoint` remembers this moment and `load` returns to it. `record` and `replay` show you what you just did, from the outside.
 - **Shortcuts:** `alias boss tp boss` makes a word of your own, and an upright bar between two commands does both. `bind h boss` puts it on a key nothing else uses. `repeat` does the last thing again.
 - **Pictures:** `screenshot` saves one, `screenshot clean` leaves out the buttons, and `hideui` puts them away until you type it again or tap the screen.
 - Cheats work only in the test room, and nothing they make leaves it. On a real trip you can still use the harmless ones, such as `pos`, `fps`, `zoom` and `screenshot`. A solo trip waits while you type.
+
+## Silly commands
+<!-- also: ally possess become boar play as fight each other party disco dance honk parade bighead big heads tinyrats moonwalk lowgravity low gravity bouncy rainrupees upsidedown upside down silly -->
+
+More of the command line, for the test room only.
+
+- **Sides:** `ally monkey` lets in one that fights for you, and plain `ally` wins over whoever you are aiming at. Friends have a heart over their heads and follow you about. `fight rats monkeys` sets two crowds on each other, red flags against blue.
+- **Being somebody else:** `possess boar` puts you inside one. You walk and aim as usual, and fire does whatever it does best: a boar charges, a Tracker leaps, a clerk shoots. The others suspect nothing until you hurt one of them. `possess` again makes you yourself, and so does being shot down.
+- **Silly:** `party`, `disco`, `dance`, `honk`, `parade`, `bighead`, `tinyrats`, `moonwalk`, `lowgravity`, `bouncy`, `rainrupees` and `upsidedown`. They mix, most go off when you type them again, and `reset` clears up after all of them. Upside down turns only the picture, so the controls stay the way they were.
 
 See also: [Controls](controls.md), [First trip](first-trip.md)

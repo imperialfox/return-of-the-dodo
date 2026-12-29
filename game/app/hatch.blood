@@ -267,6 +267,9 @@ priv fn App.lacking(a: App, i: u64, short: [(u32, u32)]) -> str {
     "$s."
 }
 
+/// The first of the places that are not open yet.
+priv const UNOPENED: u32 = 3845
+
 /// The place, how rough it is, and what is known of it.
 priv fn App.where_to(mut a: App, s: Stall, size: f32) {
     let small = a.ui.small
@@ -277,7 +280,12 @@ priv fn App.where_to(mut a: App, s: Stall, size: f32) {
     // A phone has room for the map or for the words, and the map says more.
     let about = if small { "" } else { sim.place_of(a.sim.pro.place).about }
     let words = if small { 0.0 } else { a.ui.para_tall(BODY, size, w - s.pad * 2.0, about) }
-    let q = a.piece(s, rect(s.left, s.top, w, s.pad * 2.0 + th + 8.0 + words + line), MAIN, "")
+    // Places that are not open yet stand in a lower row under the ones that are.
+    let uh: f32 = if small { 40.0 } else { 34.0 }
+    // The tweaks need their room on a phone.
+    let later = !(small && a.tweaking)
+    let row = if later { uh + 6.0 } else { 0.0 }
+    let q = a.piece(s, rect(s.left, s.top, w, s.pad * 2.0 + th + row + 8.0 + words + line), MAIN, "")
     let n = sim.REGIONS.len()
     let tw = (q.w - 6.0 * (n - 1).to_f32()) / n.to_f32()
     for i in 0..n {
@@ -288,7 +296,13 @@ priv fn App.where_to(mut a: App, s: Stall, size: f32) {
         a.ui.text(HEAD, if small { 15.0 } else { 19.0 }, r.x + tw * 0.5, r.y + th * 0.5, sim.place_of(sim.REGIONS[i]).name, if on { GOLD } else { CREAM }, 1.0, .Mid)
         if h.click { a.sim.pro.place = sim.REGIONS[i]; a.sim.dirty = true; a.ui.clicks.push(2) }
     }
-    let y = q.y + th + 8.0
+    let shut = sim.unopened()
+    let sw = (q.w - 6.0 * (shut.len() - 1).to_f32()) / shut.len().to_f32()
+    for i in 0..(if later { shut.len() } else { 0 }) {
+        let r = rect(q.x + i.to_f32() * (sw + 6.0), q.y + th + 6.0, sw, uh)
+        if a.not_open(UNOPENED + i.to_u32(), r, shut[i].name) { a.no(shut[i].about) }
+    }
+    let y = q.y + th + row + 8.0
     if !small { y += a.ui.para(BODY, size, q.x, y, q.w, about, CREAM, 0.95) }
     if sky != 0 { a.ui.sym(size + 3.0, q.x + size * 0.6, y + line * 0.6, SKY_SYM[sky], SKY, 1.0) }
     a.ui.text(HEAD, size, q.x + (if sky != 0 { size + 10.0 } else { 0.0 }), y + line * 0.6, SKY_SAYS[sky], if sky == 0 { CREAM } else { SKY }, 1.0, .Left)
@@ -312,6 +326,23 @@ priv fn App.where_to(mut a: App, s: Stall, size: f32) {
     a.ui.text(BODY, a.ui.snug(BODY, size, say, e.w), e.x, e.y + rh + line * 0.6, say, if tweaks == 0 { CREAM } else { GOLD }, 0.95, .Left)
     let rest = rect(s.left, e.y + e.h + s.pad + s.gap, w, s.foot - e.y - e.h - s.pad - s.gap)
     if a.tweaking { a.tweak_cards(s, rest, size) } else { a.known(s, rest, size) }
+}
+
+/// A place that cannot be chosen yet: dim, with a padlock. A press only says what it will be.
+priv fn App.not_open(mut a: App, id: u32, r: Box, name: str) -> bool {
+    let h = a.ui.spot(id, r)
+    a.ui.frame(r, INK2, BARE, 8.0, if h.hot { 0xffffff } else { CREAM }, if h.hot { 0.9 } else { 0.14 }, 1.2)
+    let size: f32 = if a.ui.small { 13.0 } else { 15.0 }
+    let x = r.x + 10.0
+    let y = r.y + r.h * 0.5
+    a.ui.sym(size, x + size * 0.5, y, S_LOCK, DIM, 1.0)
+    let nw = a.ui.width(HEAD, size, name)
+    a.ui.text(HEAD, size, x + size + 6.0, y, name, DIM, 1.0, .Left)
+    let room = r.w - 20.0 - size - 6.0 - nw - 8.0
+    let says = "Not yet"
+    a.ui.text(BODY, a.ui.snug(BODY, size - 1.0, says, room), r.x + r.w - 10.0, y, says, DIM, 1.0, .Right)
+    if h.click { a.ui.clicks.push(2) }
+    h.click
 }
 
 /// Where the bosses of a place stand, if the player has seen them or been told.

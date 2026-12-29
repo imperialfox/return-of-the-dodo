@@ -4,9 +4,15 @@
 The hatch leads to two places. This page is the Cane Coast; the other is [the Ebony Highlands](highlands.md). The sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
 
 ## Reading the map
-<!-- also: where am i lost find my way arrow marker marked navigate direction which way north south compass turned tilted angle rotated -->
+<!-- also: where am i lost find my way arrow marker marked navigate direction which way north south compass turned tilted angle rotated style styles scanner radar painted painting company survey change map look rings -->
 
-The Map control opens it, and the trip goes on while you look. The map is turned the way your view is: up the screen is up the map, and the small N shows north. The gold arrow is you, pointing the way you face. Green badges are the ways out, a red skull is what you left when you died, and a gold padlock is a door you have the key for, and a gold wheel is an [engine](places.md) you can start.
+The Map control opens it, and the trip goes on while you look. The map is turned the way your view is: up the screen is up the map, and the small N shows north. The arrow is you, pointing the way you face. A door sign marks each way out, a red skull is what you left when you died, a gold padlock is a door you have the key for, and a wheel is an [engine](places.md) you can start.
+
+The button above the map changes which map you hold. All three show the same things, and the game remembers your choice.
+
+- **Ship's scanner**: what the time ship can make out. A beam turns round you, and the rings are 25 metres apart. The scan in the corner counts the named places you have been to on this trip. Choosing "Glow softly" under "Easier to see" in Settings stops the beam.
+- **Painted island**: every roof, tree and beach in colour.
+- **Company map**: the Company's own survey, stolen, with your notes in red pencil.
 
 ## Trou Rouille
 <!-- also: village fishing south houses start town -->

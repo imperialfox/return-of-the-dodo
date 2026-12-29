@@ -2,7 +2,7 @@
 namespace art
 
 @derive(Copy, Eq)
-pub enum Puff { Smoke, Streak, Chip, Ring, Flash, Glow, Feather, Flame, Drop, Bird }
+pub enum Puff { Smoke, Streak, Chip, Ring, Flash, Glow, Feather, Flame, Drop, Bird, Mote, Ripple, Gleam }
 
 @derive(Copy)
 pub struct Bit {
@@ -25,7 +25,7 @@ pub const CASES: u64 = 160
 pub const CASE_BRASS: u32 = 0xe0a83c
 pub const CASE_PAPER: u32 = 0xc03a28
 
-priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow => 5.0, .Feather => 6.0, .Flame => 7.0, .Drop => 9.0, .Bird => 10.0 } }
+priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow | .Mote => 5.0, .Feather => 6.0, .Flame => 7.0, .Drop => 9.0, .Bird => 10.0, .Ripple => 16.0, .Gleam => 17.0 } }
 
 pub fn Scene.spawn(mut c: Scene, b: Bit) { if c.bits.len() < 520 { c.bits.push(Bit { max: b.life, ..b }) } }
 
@@ -52,7 +52,7 @@ priv fn Scene.litter(mut c: Scene, s: sim.Sim, dt: f32) {
     for i in 0..c.cases.len() {
         let q = c.cases[i]
         if !q.down {
-            q.vy -= 10.5 * dt
+            q.vy -= (if s.bent(sim.C_LOW) { 1.6 } else { 10.5 }) * dt
             q.x += q.vx * dt
             q.y += q.vy * dt
             q.z += q.vz * dt
@@ -69,7 +69,7 @@ priv fn Scene.litter(mut c: Scene, s: sim.Sim, dt: f32) {
                 q.vx *= 0.55
                 q.vz *= 0.55
                 q.turn *= 0.6
-                if q.vy > -0.8 { q.down = true; q.tilt = 0.0 } else { q.vy = 0.0 - q.vy * 0.42 }
+                if q.vy > (if s.bent(sim.C_LOW) { -0.4 } else { -0.8 }) { q.down = true; q.tilt = 0.0 } else { q.vy = 0.0 - q.vy * (if s.bent(sim.C_BOUNCE) { 0.86 } else { 0.42 }) }
             }
             c.cases[i] = q
         }
@@ -158,7 +158,11 @@ priv fn Scene.strike(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, yaw: f32)
 
 /// How far a round rocks an enemy, and which way. For show: what they do next is up to the rules.
 @derive(Copy)
-pub struct Rock { pub yaw: f32, pub far: f32 }
+pub struct Rock {
+    pub yaw: f32, pub far: f32
+    /// Just hit where it hurts most: 1 fades to 0 with the flash, which is red as long as this lasts.
+    pub red: f32
+}
 
 priv fn Scene.rock(mut c: Scene, s: sim.Sim, x: f32, z: f32, yaw: f32, hurt: f32) {
     let near: f32 = 0.7
@@ -168,9 +172,23 @@ priv fn Scene.rock(mut c: Scene, s: sim.Sim, x: f32, z: f32, yaw: f32, hurt: f32
         if d < near && s.mobs[i].mood != .Dead { near = d; who = i.to_i64() }
     }
     if who < 0 { return }
-    while c.rocks.len() < s.mobs.len() { c.rocks.push(Rock { yaw: 0.0, far: 0.0 }) }
+    while c.rocks.len() < s.mobs.len() { c.rocks.push(Rock { yaw: 0.0, far: 0.0, red: 0.0 }) }
     let k = who.to_u64()
-    c.rocks[k] = Rock { yaw, far: sim.minf(c.rocks[k].far * 0.6 + 0.13 + hurt * 0.006, 0.5) }
+    c.rocks[k].yaw = yaw
+    c.rocks[k].far = sim.minf(c.rocks[k].far * 0.6 + 0.13 + hurt * 0.006, 0.5)
+}
+
+/// Whoever took a critical hit here, dead of it or not, flashes red.
+priv fn Scene.redden(mut c: Scene, s: sim.Sim, x: f32, z: f32) {
+    let near: f32 = 0.7
+    let who: i64 = -1
+    for i in 0..s.mobs.len() {
+        let d = sim.dist(s.mobs[i].x, s.mobs[i].z, x, z)
+        if d < near && s.mobs[i].flash > 0.5 { near = d; who = i.to_i64() }
+    }
+    if who < 0 { return }
+    while c.rocks.len() < s.mobs.len() { c.rocks.push(Rock { yaw: 0.0, far: 0.0, red: 0.0 }) }
+    c.rocks[who.to_u64()].red = 1.0
 }
 
 /// How far from a shot the birds in a tree will not put up with it, and how many seconds before others have settled there.
@@ -249,21 +267,24 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             let q = Bit { x: e.x + dx * reach - dz * off, y: y + (if mine { 0.78 } else { 0.72 }), z: e.z + dz * reach + dx * off, ..BIT }
             // No two alike: most are ordinary, one in six catches more of the powder. Glowing softly, they are all the same.
             let luck = if c.calm { 0.8 } else if c.rng.chance(0.17) { c.rng.range(1.25, 1.5) } else { c.rng.range(0.75, 1.1) }
-            let big = luck * hush
+            // The dodo's own is larger than life, because Ivan wants to see every shot. Enemies keep theirs, so theirs still read as danger and not as glare.
+            let flare: f32 = if mine && !c.calm { 1.35 } else { 1.0 }
+            let big = luck * hush * flare
+            let wide = g.wide * hush * flare
             let horn: f32 = if mine && horned(s, e.who) { 1.5 } else { 1.0 }
-            let life = if c.calm { 0.14 } else { g.life }
-            c.flame(q, e.b + c.rng.range(-0.05, 0.05), g.long * big, g.wide * hush * horn * c.rng.range(0.85, 1.2), life)
+            let life = if c.calm { 0.14 } else { g.life * sim.mix(1.0, flare, 0.7) }
+            c.flame(q, e.b + c.rng.range(-0.05, 0.05), g.long * big, wide * horn * c.rng.range(0.85, 1.2), life)
             for i in 0..g.arms {
                 // Side by side about the barrel; a single one takes either side by turns.
                 let side: f32 = if g.arms == 1 { if c.rng.chance(0.5) { 1.0 } else { -1.0 } } else { i.to_f32() / (g.arms - 1).to_f32() * 2.0 - 1.0 }
-                c.flame(q, e.b + side * g.turn * horn + c.rng.range(-0.12, 0.12), g.long * big * c.rng.range(0.4, 0.7), g.wide * hush * 0.62, life * 0.8)
+                c.flame(q, e.b + side * g.turn * horn + c.rng.range(-0.12, 0.12), g.long * big * c.rng.range(0.4, 0.7), wide * 0.62, life * 0.8)
             }
             // A revolver leaks at the cylinder as well.
             if id == 6 { for side in [-1.4f32, 1.4] { c.flame(Bit { x: q.x - dx * 0.42, z: q.z - dz * 0.42, ..q }, e.b + side, 0.42 * big, 0.10 * hush, life * 0.7) } }
             if c.calm { c.spawn(Bit { kind: .Glow, life, size: 0.6 * hush, r: 0.9, g: 0.5, b: 0.18, a: 0.6, ..q }) }
             else {
-                c.spawn(Bit { kind: .Flash, life: 0.036, size: g.wide * 1.9 * big, r: 6.0, g: 4.2, b: 2.0, spin: c.rng.range(0.0, 6.0), ..q })
-                c.spawn(Bit { kind: .Glow, life: g.life * 1.2, size: (0.45 + g.long * 0.3) * big, x: q.x + dx * 0.25, y: q.y + 0.15, z: q.z + dz * 0.25, r: 1.7, g: 0.7, b: 0.18, a: 0.6, ..q })
+                c.spawn(Bit { kind: .Flash, life: 0.036 * flare, size: g.wide * 1.9 * big * flare, r: 6.0, g: 4.2, b: 2.0, spin: c.rng.range(0.0, 6.0), ..q })
+                c.spawn(Bit { kind: .Glow, life: life * 1.2, size: (0.45 + g.long * 0.3) * big, x: q.x + dx * 0.25, y: q.y + 0.15, z: q.z + dz * 0.25, r: 1.7, g: 0.7, b: 0.18, a: 0.6, ..q })
             }
             // Burning grains thrown past the flame.
             for _i in 0..(g.sparks.to_f32() * luck * hush + 0.5).to_u32() {
@@ -322,6 +343,8 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
         .Impact => if in_view(s, e.x, e.z) { c.strike(s, e.x, y, e.z, e.b) }
         .HitMob | .Crit => {
             c.rock(s, e.x, e.z, e.b, e.a * (if e.kind == .Crit { 1.4 } else { 1.0 }))
+            if e.kind == .Crit { c.redden(s, e.x, e.z) }
+            c.wound(s, e.x, e.z, e.a)
             c.bleed(s, e.x, e.z, e.b, if e.kind == .Crit { e.a * 1.3 } else { e.a }, in_view(s, e.x, e.z))
             let q = Bit { x: e.x, y: y + 0.7, z: e.z, vx: e.b.sin() * 2.4, vz: e.b.cos() * 2.4, ..BIT }
             let n: u32 = if e.kind == .Crit { 12 } else { 6 }
@@ -336,7 +359,13 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             }
             if e.kind == .Crit { c.spawn(Bit { kind: .Ring, life: 0.22, size: 0.25, grow: 4.0, r: 2.2, g: 1.6, b: 0.7, vx: 0.0, vz: 0.0, ..q }) }
         }
+        .Honk => {
+            c.squash = 1.0
+            for i in 0..3u32 { c.spawn(Bit { kind: .Ring, x: e.x, y: y + 0.9, z: e.z, life: 0.5 + i.to_f32() * 0.16, size: 0.3, grow: 7.0, r: 1.3, g: 1.1, b: 0.6, a: 0.55, ..BIT }) }
+            c.burst(Bit { kind: .Feather, x: e.x, y: y + 0.9, z: e.z, life: 1.3, size: 0.11, r: 0.58, g: 0.65, b: 0.75, drag: 2.0, fall: 1.6, ..BIT }, 5, 1.8, 2.0)
+        }
         .Kill => {
+            if c.antics.party && s.god { c.confetti(e.x, y + 0.8, e.z, 34, 0.2, 5.0) }
             c.pool(s, e.x, e.z, e.a.to_u32(), in_view(s, e.x, e.z))
             let q = Bit { x: e.x, y: y + 0.4, z: e.z, ..BIT }
             c.burst(Bit { life: 0.7, size: 0.3, grow: 0.9, r: 0.72, g: 0.64, b: 0.52, a: 0.4, drag: 2.6, ..q }, 7, 1.8, 0.7)
@@ -349,7 +378,9 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             if e.who == s.home { c.shake = sim.maxf(c.shake, sim.minf(0.3 + e.a * 0.016, 0.9)) }
         }
         .Step => {
-            if e.a == 5.0 { c.spawn(Bit { kind: .Ring, x: e.x, y: 0.05, z: e.z, life: 0.7, size: 0.18, grow: 1.4, r: 0.75, g: 0.9, b: 0.95, a: 0.6, ..BIT }) }
+            if e.a == 5.0 { c.ripple(e.x, e.z, 1.0) }
+            // Rings from an animal nobody sees would give it away.
+            else if e.a == 15.0 { if in_view(s, e.x, e.z) { c.ripple(e.x, e.z, 0.7 + e.b * 0.5) } }
             else if (e.a == 1.0 || e.a == 2.0) && e.b > 0.25 { c.burst(Bit { x: e.x, y: y + 0.08, z: e.z, life: 0.55, size: 0.12, grow: 0.5, r: 0.75, g: 0.58, b: 0.42, a: 0.34, drag: 3.0, ..BIT }, 2, 0.6, 0.6) }
         }
         .Rustle => for _i in 0..2u32 { c.spawn(Bit { kind: .Chip, x: e.x + c.rng.range(-0.4, 0.4), y: y + c.rng.range(0.6, 1.4), z: e.z + c.rng.range(-0.4, 0.4), life: 1.0, size: 0.07, vx: c.rng.range(-0.7, 0.7), vz: c.rng.range(-0.7, 0.7), vy: 0.6, r: 0.55, g: 0.6, b: 0.2, drag: 1.6, fall: 2.4, spin: c.rng.range(0.0, 6.0), ..BIT }) }
@@ -424,7 +455,7 @@ fn Scene.glint(mut c: Scene, x: f32, y: f32, z: f32) { c.burst(Bit { kind: .Glow
 
 /// A line runs from the bit's own place to (ex, ey, ez).
 priv fn Scene.put_bit(mut c: Scene, b: Bit, ex: f32, ey: f32, ez: f32, a: f32) {
-    for v in [b.x, b.y, b.z, b.size, ex, ey, ez, kind_no(b.kind), b.r, b.g, b.b, a, b.spin, 0.0f32] { c.dust.push(v) }
+    for v in [b.x, b.y, b.z, b.size, ex, ey, ez, kind_no(b.kind), b.r, b.g, b.b, a, b.spin, if b.kind == .Mote { 1.0 } else { 0.0f32 }] { c.dust.push(v) }
 }
 
 /// The same for anything that is a spot and not a line.
@@ -436,6 +467,23 @@ priv fn egg_light(kind: u32) -> (f32, f32, f32) { if kind == 0 { (3.4, 0.9, 0.5)
 /// Every egg stands in a shaft of its own light, so it can be seen across a room.
 priv fn Scene.prizes(mut c: Scene, s: sim.Sim, dt: f32) {
     if !s.is_horde() { return }
+    // The parts of the boiler glow too, softly: they are in no hurry. So does its fire, once it is lit.
+    for n in 0..3u32 {
+        if s.has_part(n) { continue }
+        let q = s.part_at(n)
+        if !c.visible(q.x, q.z, 3.0) { continue }
+        c.put_bit(Bit { kind: .Streak, x: q.x, y: 0.05, z: q.z, size: 0.22, r: 1.5, g: 0.8, b: 0.3, ..BIT }, q.x, 3.2, q.z, 0.4)
+        c.put_at(Bit { kind: .Glow, size: 0.8, r: 1.5, g: 0.8, b: 0.3, ..BIT }, q.x, 0.6, q.z, 0.5)
+        c.put_at(Bit { kind: .Ring, size: 0.7, r: 2.4, g: 1.3, b: 0.5, ..BIT }, q.x, 0.05, q.z, 0.5)
+    }
+    if s.boils() {
+        for q in s.world.stations {
+            if q.kind != sim.S_TEA || !c.visible(q.x, q.z, 3.0) { continue }
+            let k = 0.85 + 0.15 * (c.time * 9.0).sin() * (c.time * 5.3).sin()
+            c.put_at(Bit { kind: .Glow, size: 0.42, r: 3.4, g: 1.3, b: 0.3, ..BIT }, q.x - 0.5, 0.3, q.z, 0.8 * k)
+            if c.flashes.len() < 5 { c.flashes.push(Lamp { x: q.x - 0.2, y: 0.7, z: q.z, r: 1.5 * k, g: 0.85 * k, b: 0.35 * k, reach: 4.5, life: 1.0 }) }
+        }
+    }
     for e in s.horde[0].eggs {
         if !c.visible(e.x, e.z, 3.0) { continue }
         let (r, g, b) = egg_light(e.kind)
@@ -481,14 +529,10 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         let (r, g, b): (f32, f32, f32) = if roll < 0.6 { (0.52, 0.62, 0.22) } else if roll < 0.85 { (0.80, 0.52, 0.16) } else { (0.74, 0.24, 0.10) }
         let x = px + c.whim.range(-16.0, 12.0)
         let z = pz + c.whim.range(-12.0, 9.0)
-        c.spawn(Bit { kind: if storm > 0.2 || c.whim.chance(0.6) { .Chip } else { .Feather }, x, y: s.world.y(x, z) + c.whim.range(0.6, 3.2), z, vx: 1.3 + storm * 9.0 + gale * 6.5, vy: 0.2, vz: 0.4 + storm * 3.0, life: c.whim.range(2.0, 4.0), size: 0.08, r, g, b, fall: 0.35, drag: 0.1, spin: c.whim.range(0.0, 6.0), ..BIT })
+        // Not under a roof.
+        if s.world.inside(x, z) < 0 { c.spawn(Bit { kind: if storm > 0.2 || c.whim.chance(0.6) { .Chip } else { .Feather }, x, y: s.world.y(x, z) + c.whim.range(0.6, 3.2), z, vx: 1.3 + storm * 9.0 + gale * 6.5, vy: 0.2, vz: 0.4 + storm * 3.0, life: c.whim.range(2.0, 4.0), size: 0.08, r, g, b, fall: 0.35, drag: 0.1, spin: c.whim.range(0.0, 6.0), ..BIT }) }
     }
-    // Dust and pollen hang in the sun.
-    if s.world.outdoors() && storm < 0.1 && s.rain() < 0.2 && c.whim.chance(dt * 10.0) {
-        let x = px + c.whim.range(-9.0, 9.0)
-        let z = pz + c.whim.range(-7.0, 6.0)
-        if s.world.inside(x, z) < 0 { c.spawn(Bit { kind: .Glow, x, y: s.world.y(x, z) + c.whim.range(0.4, 2.4), z, vx: 0.16 + gale, vz: c.whim.range(-0.08, 0.08), vy: c.whim.range(-0.03, 0.07), life: c.whim.range(3.0, 5.0), size: c.whim.range(0.020, 0.036), r: 1.0, g: 0.86, b: 0.58, a: 0.62, drag: 0.0, ..BIT }) }
-    }
+    if s.world.outdoors() { c.motes(s, px, pz, gale, dt) }
     if s.world.map == 0 { c.kitchens(s.world, storm + gale * 0.5, dt) }
     // The mill still smokes; so does the Factor.
     if s.world.map == 0 && c.rng.chance(dt * 5.0) && c.visible(49.0, -40.0, 14.0) { c.spawn(Bit { x: 49.0, y: 9.6, z: -40.0, vx: 1.2 + storm * 5.0 + gale * 3.5, vy: 1.4, vz: 0.5, life: 4.0, size: 0.8, grow: 0.6, r: 0.42, g: 0.40, b: 0.40, a: 0.42, spin: c.rng.range(0.0, 6.0), drag: 0.1, ..BIT }) }
@@ -501,7 +545,7 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         let k = sim.maxf(1.0 - b.drag * dt, 0.0)
         b.vx *= k
         b.vz *= k
-        b.vy = b.vy * k - b.fall * dt
+        b.vy = b.vy * k - b.fall * (if s.bent(sim.C_LOW) { 0.2 } else { 1.0 }) * dt
         b.x += b.vx * dt
         b.y += b.vy * dt
         b.z += b.vz * dt
@@ -633,4 +677,35 @@ pub fn Scene.line(mut c: Scene, x: f32, y: f32, z: f32, ex: f32, ey: f32, ez: f3
 pub fn Scene.steam(mut c: Scene, m: M) {
     if c.rng.f() > c.pace { return }
     c.spawn(Bit { x: m.x, y: m.y, z: m.z, life: 1.3, size: 0.09, grow: 0.3, vx: c.rng.range(-0.12, 0.12), vz: c.rng.range(-0.12, 0.12), vy: 0.55, r: 0.9, g: 0.9, b: 0.88, a: 0.3, drag: 0.6, ..BIT })
+}
+
+/// Rings on the water round whoever trod there. On Saver and Low it is the one plain ring.
+pub fn Scene.ripple(mut c: Scene, x: f32, z: f32, big: f32) {
+    if c.detail < 2 { c.spawn(Bit { kind: .Ring, x, y: 0.05, z, life: 0.7, size: 0.18, grow: 1.4, r: 0.75, g: 0.9, b: 0.95, a: 0.6, ..BIT }); return }
+    c.spawn(Bit { kind: .Ripple, x, y: 0.05, z, life: 1.7, size: 0.30 * big, grow: 0.95 * big, a: 1.0, ..BIT })
+}
+
+/// The water is never quite still round a dodo who stands in it.
+pub fn Scene.lap(mut c: Scene, s: sim.Sim, dt: f32) {
+    if c.detail < 2 || s.phase != .Raid || s.me.dead || s.world.surface(s.me.x, s.me.z) != 5 { return }
+    if c.whim.chance(dt * 0.9) { c.ripple(s.me.x, s.me.z, 0.7) }
+}
+
+/// A light seen again in the wet under it: in the river at any time, on the ground once there are puddles. Balanced and up.
+/// It lies where a mirror would show it, on the line from the light to the eye.
+pub fn Scene.gleam(mut c: Scene, w: sim.World, x: f32, y: f32, z: f32, r: f32, g: f32, b: f32) {
+    if c.detail < 2 || !w.outdoors() { return }
+    let (ex, ey, ez) = (c.frame[32], c.frame[33], c.frame[34])
+    let up = sim.maxf(y - w.y(x, z), 0.2)
+    let far = sim.maxf(sim.dist(x, z, ex, ez), 0.1)
+    let (dx, dz) = ((ex - x) / far, (ez - z) / far)
+    let at = far * up / (sim.maxf(ey - w.y(x, z), 1.0) + up)
+    let (px, pz) = (x + dx * at, z + dz * at)
+    let water = w.surface(px, pz) == 5
+    let k: f32 = if water { 0.12 } else { 0.14 * sim.smooth(0.30, 0.55, c.muddy) }
+    if k < 0.004 || w.inside(px, pz) >= 0 || !c.visible(px, pz, 2.0) { return }
+    let half = 0.45 + up * 0.38
+    let (ax, az, bx, bz) = (px - dx * half, pz - dz * half, px + dx * half, pz + dz * half)
+    let (ay, by): (f32, f32) = if water { (0.06, 0.06) } else { (w.y(ax, az) + 0.05, w.y(bx, bz) + 0.05) }
+    c.put_bit(Bit { kind: .Gleam, x: ax, y: ay, z: az, size: 0.42 + up * 0.05, r, g: g * 0.62, b: b * 0.35, spin: if water { 1.0 } else { 0.0 }, ..BIT }, bx, by, bz, k)
 }

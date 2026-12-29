@@ -1,0 +1,199 @@
+/// The map in whichever hand the player chose: the names, the pins and the pencil that go on top of the sheet.
+/// The sheets themselves are drawn once each in game/art/charts.blood.
+namespace app
+
+/// What each is called on the button that changes it, in the order of `art.SCAN`, `art.PAINT` and `art.SURVEY`.
+pub const CHARTS: [str; 3] = ["Ship's scanner", "Painted island", "Company map"]
+/// The control that changes it.
+pub const RESTYLE: u32 = 3840
+
+/// Typewriter and pencil, for the Company's map. Their glyphs come after the symbols'.
+pub const TYPED: u32 = 3
+pub const PENCIL: u32 = 4
+
+priv const SEA_GLASS: u32 = 0x6df5e6
+priv const BEACON: u32 = 0xb6ff6a
+priv const TYPE_INK: u32 = 0x26231e
+priv const PAPER: u32 = 0xf3ecd7
+priv const RED_PENCIL: u32 = 0xc8281e
+/// How the Company numbers its squares.
+priv const SQUARES: [(str, str); 6] = [("A", "1"), ("B", "2"), ("C", "3"), ("D", "4"), ("E", "5"), ("F", "6")]
+
+/// Where a name is written, in metres from the middle of the sheet, right and down. Placed by hand, clear of houses and ways out.
+/// The first height is for the Company's map, where nothing stands up from the sheet; the second is for the other two.
+pub struct Title { pub name: str, pub typed: str, pub x: f32, pub flat: f32, pub tall: f32 }
+
+priv fn title(name: str, typed: str, x: f32, flat: f32, tall: f32) -> Title { Title { name: name.clone(), typed: typed.clone(), x, flat, tall } }
+
+pub fn titles(map: u32) -> Vec<Title> {
+    if map == 3 {
+        return [
+            title("The Old Nesting Ground", "THE OLD NESTING GROUND", 24.0, -62.0, -62.0), title("The Signal Station", "THE SIGNAL STATION", 51.5, -28.5, -30.0),
+            title("The Sawmill", "THE SAWMILL", -33.0, -39.5, -40.5), title("The Tea House", "THE TEA HOUSE", 47.0, 47.0, 47.0), title("The Crater Lake", "THE CRATER LAKE", 14.5, -37.0, -37.0),
+            title("The Ford", "THE FORD", -42.0, 26.0, 26.0), title("The Log Hoist", "THE LOG HOIST", -36.0, -55.0, -63.5), title("The Bunkhouse", "THE BUNKHOUSE", -46.0, 2.0, 2.0),
+        ]
+    }
+    [
+        title("Trou Rouille", "TROU ROUILLE", -10.0, 51.0, 51.0), title("The Checkpoint", "THE CHECKPOINT", 21.0, -6.5, -6.5), title("Company Depot", "COMPANY DEPOT", -2.0, -60.0, -62.0),
+        title("Belle Misère Mill", "BELLE MISÈRE MILL", 52.0, -34.0, -35.0), title("Overseer's House", "OVERSEER'S HOUSE", 29.0, 51.5, 51.5), title("North Jetty", "NORTH JETTY", -41.0, -50.5, -59.0),
+        title("Smuggler's Cut", "SMUGGLER'S CUT", 37.0, -52.0, -57.5), title("The Culvert", "THE CULVERT", 52.0, 35.0, 35.0),
+    ]
+}
+
+/// What the dodo wrote beside each way out, by `Exit.kind`, and how far from it, in metres.
+priv fn scrawl(map: u32, kind: u32) -> (str, f32, f32) {
+    if map == 3 { return match kind { 0 => ("bell! LOUD", -1.0, -13.0), 1 => ("goats only", 14.0, -6.0), 2 => ("a basket??", 15.5, -4.5), _ => ("start engine 1st", 21.0, 3.0) } }
+    match kind { 0 => ("bell! LOUD", -3.0, -12.5), 1 => ("tight squeeze", -2.0, -6.0), _ => ("${sim.FARE} rupees??", 19.0, 1.0) }
+}
+
+/// The size of things on a sheet this wide, 1 at 480 units.
+priv fn Chart.unit(c: Chart) -> f32 { sim.clampf(c.m.w / 480.0, 0.72, 1.3) }
+
+/// Words with an edge all round, so that they read on any sheet.
+priv fn Ui.edged(mut u: Ui, font: u32, size: f32, x: f32, y: f32, s: str, hex: u32, edge: u32, wide: f32, align: Align) {
+    for (dx, dy) in [(-1.0f32, 0.0f32), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (-0.7, -0.7), (0.7, 0.7), (0.7, -0.7), (-0.7, 0.7)] { u.text(font, size, x + dx * wide, y + dy * wide, s, edge, 0.55, align) }
+    u.text(font, size, x, y, s, hex, 1.0, align)
+}
+
+/// The dodo's own hand, gone over twice because the pencil is a thin one.
+priv fn Ui.penned(mut u: Ui, size: f32, x: f32, y: f32, s: str) {
+    u.edged(PENCIL, size, x, y, s, RED_PENCIL, PAPER, 1.3, .Mid)
+    u.text(PENCIL, size, x + 0.5, y + 0.2, s, RED_PENCIL, 1.0, .Mid)
+}
+
+/// An engine, which is no use to anyone who does not know where it is.
+pub fn App.chart_engine(mut a: App, c: Chart, x: f32, y: f32, going: bool) {
+    let size: f32 = if a.ui.small { 10.5 } else { 13.0 }
+    if a.set.chart == art.SURVEY {
+        a.ui.sym(17.0 * c.unit(), x, y, S_RELOAD, TYPE_INK, 1.0)
+        a.ui.edged(TYPED, size * 0.86, x, y + 16.0 * c.unit(), "ENGINE", TYPE_INK, PAPER, 1.4, .Mid)
+        return
+    }
+    a.ui.fill(rect(x - 11.0, y - 11.0, 22.0, 22.0), INK, 0.85, 11.0)
+    a.ui.sym(15.0, x, y, S_RELOAD, if going { LEAF } else { GOLD }, 1.0)
+    a.ui.edged(HEAD, size, x, y + 19.0, "Engine", GOLD, INK, 1.2, .Mid)
+}
+
+/// The sheet, and north in its corner: the buildings go by the compass and the picture does not.
+pub fn App.chart_up(mut a: App, m: Box, al: f32) -> Chart {
+    let hand = a.set.chart
+    let sheet = Chart { m, turn: a.scene.turn }
+    // The scanner listens outward from whoever carries it, or from the middle when nobody is out there.
+    let (cx, cy) = if a.sim.phase == .Raid { sheet.at(a.sim.me.x, a.sim.me.z) } else { (m.x + m.w * 0.5, m.y + m.h * 0.5) }
+    let live: f32 = if hand != art.SCAN { 0.0 } else if a.set.calm == 1 { 0.5 } else { 1.0 }
+    a.ui.chart(m, (cx - m.x) / m.w, (cy - m.y) / m.h, (a.ui.time * 0.16).fract(), live, al)
+    let r = sim.clampf(m.w * 0.032, 8.0, 17.0)
+    let (x, y) = (m.x + sim.maxf(m.w * 0.075, r * 2.0), m.y + sim.maxf(m.w * 0.08, r * 2.2))
+    let (nx, ny) = art.screen_way(a.scene.turn, 0.0, -1.0)
+    let (ink, edge) = if hand == art.SURVEY { (TYPE_INK, PAPER) } else { (CREAM, INK) }
+    a.ui.dart(x + nx * r * 0.8, y + ny * r * 0.8, r * 0.95, sim.PI - nx.atan2(ny), edge, al * 0.8)
+    a.ui.dart(x + nx * r * 0.8, y + ny * r * 0.8, r * 0.75, sim.PI - nx.atan2(ny), ink, al)
+    a.ui.edged(if hand == art.SURVEY { TYPED } else { HEAD }, r, x - nx * r * 0.5, y - ny * r * 0.5, "N", ink, edge, 1.0, .Mid)
+    sheet
+}
+
+/// How much of a place the scanner has been carried round on this trip, in hundredths: its named places, which the trip's save remembers.
+/// The hatch shows places nobody is out in, and those are not scanned at all.
+pub fn scanned(s: sim.Sim, w: sim.World) -> u32 {
+    if s.phase != .Raid || s.world.map != w.map || w.zones.len() == 0 { return 0 }
+    let n: u64 = 0
+    for i in 0..w.zones.len() { if s.visited[i] { n += 1 } }
+    (n * 100 / w.zones.len()).to_u32()
+}
+
+/// The names on it, and what each hand adds in the margin. Not on the hatch's small one, where nobody could read them.
+pub fn App.chart_names(mut a: App, c: Chart, w: sim.World) {
+    let hand = a.set.chart
+    let k = c.unit()
+    let (m, k0) = (c.m, c.m.w / 1500.0)
+    for t in titles(w.map) {
+        let size = if hand == art.SCAN { 15.5 * k } else { 14.0 * k }
+        let (x, y) = (m.x + (t.x / SHOWN + 0.5) * m.w, m.y + ((if hand == art.SURVEY { t.flat } else { t.tall }) / SHOWN + 0.5) * m.w)
+        if hand == art.SCAN { a.ui.edged(BODY, size, x, y, t.name, 0xe6fffb, 0x03161c, 1.3, .Mid) }
+        else if hand == art.PAINT { a.ui.edged(HEAD, size, x, y, t.name, 0xfff3d6, 0x20312f, 1.6, .Mid) }
+        else { a.ui.edged(TYPED, size * 0.86, x, y, t.typed, TYPE_INK, PAPER, 1.4, .Mid) }
+    }
+    if hand == art.SCAN {
+        // Corners of a screen, and what the ship makes of where it is.
+        let (o, l) = (34.0 * k0, 60.0 * k0)
+        for (x, y, sx, sy) in [(m.x + o, m.y + o, 0.0f32, 0.0f32), (m.x + m.w - o, m.y + o, 1.0, 0.0), (m.x + o, m.y + m.h - o, 0.0, 1.0), (m.x + m.w - o, m.y + m.h - o, 1.0, 1.0)] {
+            a.ui.fill(rect(x - l * sx, y - 1.5 * sy, l, 1.5), SEA_GLASS, 0.9, 0.0)
+            a.ui.fill(rect(x - 1.5 * sx, y - l * sy, 1.5, l), SEA_GLASS, 0.9, 0.0)
+        }
+        let size = 12.5 * k
+        let done = scanned(a.sim, w)
+        a.ui.text(BODY, size, m.x + 62.0 * k0, m.y + m.h - 50.0 * k0 - size * 1.75, if done == 100 { "SCAN COMPLETE" } else { "SCAN ${done}% COMPLETE" }, SEA_GLASS, 0.95, .Left)
+        a.ui.text(BODY, size, m.x + 62.0 * k0, m.y + m.h - 50.0 * k0 - size * 0.5, "YEAR: PROBABLY 1680", SEA_GLASS, 0.95, .Left)
+    } else if hand == art.SURVEY {
+        for i in 0..6u32 {
+            let t = (i.to_f32() + 0.5) * m.w / 6.0
+            let edge = 21.0 * k0
+            let (letter, digit) = SQUARES[i.to_u64()]
+            for v in [edge, m.w - edge] { a.ui.text(TYPED, 10.0 * k, m.x + t, m.y + v, letter, TYPE_INK, 1.0, .Mid); a.ui.text(TYPED, 10.0 * k, m.x + v, m.y + t, digit, TYPE_INK, 1.0, .Mid) }
+        }
+        let b = rect(m.x + 58.0 * k0, m.y + m.h - 58.0 * k0 - 54.0 * k, 138.0 * k, 54.0 * k)
+        a.ui.frame(b, PAPER, 1.0, 0.0, TYPE_INK, 1.0, 1.2)
+        a.ui.text(TYPED, 9.0 * k, b.x + b.w * 0.5, b.y + 11.0 * k, "PROPERTY OF THE COMPANY", TYPE_INK, 1.0, .Mid)
+        a.ui.text(TYPED, 11.0 * k, b.x + b.w * 0.5, b.y + 25.0 * k, if w.map == 3 { "Sheet 2: Highlands" } else { "Sheet 1: Cane Coast" }, TYPE_INK, 1.0, .Mid)
+        a.ui.text(TYPED, 10.0 * k, b.x + b.w * 0.5, b.y + 40.0 * k, "Dodos: none (verified)", TYPE_INK, 1.0, .Mid)
+        a.ui.fill(rect(b.x + 14.0 * k, b.y + 46.5 * k, b.w - 28.0 * k, 1.6), RED_PENCIL, 0.9, 0.8)
+        a.ui.penned(25.0 * k, b.x + b.w * 0.24, b.y - 11.0 * k, "NONE??")
+        for e in w.exits { let (s, dx, dy) = scrawl(w.map, e.kind); let (x, y) = c.at(e.x, e.z); a.ui.penned(23.0 * k, x + dx / SHOWN * m.w, y + dy / SHOWN * m.h, s) }
+    }
+}
+
+/// The ways out. The scanner stands a light on each, the painter a pin, and the dodo's own pencil has already been round them.
+pub fn App.chart_exits(mut a: App, c: Chart, w: sim.World) {
+    let k = c.unit()
+    for i in 0..w.exits.len() {
+        let e = w.exits[i]
+        let (x, y) = c.at(e.x, e.z)
+        if a.set.chart == art.SURVEY { a.ui.sym(15.0 * k, x - 0.5, y, S_EXIT, RED_PENCIL, 1.0); continue }
+        if a.set.chart == art.PAINT {
+            a.ui.tri(x, y - 6.0 * k, 7.0 * k, sim.PI, INK, 1.0)
+            a.ui.fill(rect(x - 11.0 * k, y - 28.0 * k, 22.0 * k, 22.0 * k), INK, 1.0, 11.0 * k)
+            a.ui.fill(rect(x - 9.0 * k, y - 26.0 * k, 18.0 * k, 18.0 * k), LEAF, 1.0, 9.0 * k)
+            a.ui.sym(12.5 * k, x - 0.5, y - 17.0 * k, S_EXIT, INK, 1.0)
+            continue
+        }
+        let hex = if a.ui.eyes == 0 { BEACON } else { LEAF }
+        let beat = if a.set.calm == 1 { 0.45 } else { (a.ui.time * 0.55 + i.to_f32() * 0.37).fract() }
+        for j in 0..7u32 { let t = j.to_f32() / 7.0; a.ui.fill(rect(x - 2.6 * k, y - 38.0 * k * (t + 1.0 / 7.0), 5.2 * k, 38.0 * k / 7.0 + 0.4), hex, 0.75 * (1.0 - t), 0.0) }
+        a.ui.arc(x, y, 4.5 * k, 1.5 * k, 0.0, 1.0, hex, 1.0)
+        a.ui.arc(x, y, (5.0 + 12.0 * beat) * k, 1.5 * k, 0.0, 1.0, hex, 0.9 * (1.0 - beat))
+        a.ui.frame(rect(x - 9.5 * k, y - 28.0 * k, 19.0 * k, 19.0 * k), 0x0a2a20, 1.0, 9.5 * k, tone(hex, a.ui.eyes), 1.0, 1.5)
+        a.ui.sym(12.0 * k, x - 0.5, y - 18.5 * k, S_EXIT, hex, 1.0)
+    }
+}
+
+/// The dodo on its own map, which way it faces, and a ring that beats so that it is found at once.
+pub fn App.chart_me(mut a: App, c: Chart) {
+    let k = c.unit()
+    let (x, y) = c.at(a.sim.me.x, a.sim.me.z)
+    let beat = 0.5 + 0.5 * (a.ui.time * 4.0).sin()
+    let turn = sim.PI - a.sim.me.yaw + a.scene.turn
+    if a.set.chart == art.SURVEY {
+        a.ui.arc(x, y, 14.0 + beat * 2.0, 2.0, 0.0, 1.0, RED_PENCIL, 0.95)
+        a.ui.dart(x, y, 11.0, turn, RED_PENCIL, 1.0)
+        let side: f32 = if x < c.m.x + c.m.w * 0.12 { 1.0 } else { -1.0 }
+        a.ui.penned(24.0 * k, x + side * 25.0, y - 2.0, "me")
+        return
+    }
+    if a.set.chart == art.SCAN { a.ui.glow(rect(x - 9.0, y - 9.0, 18.0, 18.0), GOLD, 0.35, 9.0, 14.0) }
+    a.ui.arc(x, y, 15.0 + beat * 5.0, 2.0, 0.0, 1.0, GOLD, 1.0 - beat * 0.7)
+    a.ui.dart(x, y, 15.0, turn, INK, 0.9)
+    a.ui.dart(x, y, 12.0, turn, GOLD, 1.0)
+}
+
+/// The button that takes up the next map, with its right end at `right`.
+pub fn App.restyle(mut a: App, right: f32, y: f32, tall: f32) {
+    let s = CHARTS[a.set.chart.to_u64()]
+    let size: f32 = if a.ui.small { 13.5 } else { 16.0 }
+    let wide = 38.0 + a.ui.width(HEAD, size, CHARTS[1])
+    let b = rect(right - wide, y, wide, tall)
+    let h = a.ui.nub(RESTYLE, b)
+    a.ui.frame(b, INK, 0.6, 12.0, CREAM, if h.hot { 0.9 } else { 0.2 }, 1.3)
+    a.ui.sym(size + 2.0, b.x + 17.0, b.y + tall * 0.5, S_MAP, GOLD, 1.0)
+    a.ui.text(HEAD, size, b.x + 31.0 + (wide - 38.0) * 0.5, b.y + tall * 0.5, s, CREAM, 1.0, .Mid)
+    if h.click { a.ui.clicks.push(2); a.set.chart = (a.set.chart + 1) % CHARTS.len().to_u32(); a.asks |= 2 }
+}

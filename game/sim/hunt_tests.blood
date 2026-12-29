@@ -1,0 +1,185 @@
+/// Searching, getting unstuck, choosing ground and going round.
+namespace sim
+
+/// A dodo far from everybody on the Cane Coast, and nobody about but who a test puts there.
+priv fn alone(x: f32, z: f32) -> Sim {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.me.x = x
+    s.me.z = z
+    move s
+}
+
+priv fn seek(mut s: Sim, i: u64, lx: f32, lz: f32) { s.mobs[i].lx = lx; s.mobs[i].lz = lz; s.start_search(i) }
+
+test "a search looks at several places, and then ends" {
+    let s = alone(50.0, 50.0)
+    s.add_mob(CLERK, 15.0, 11.0, 15.0, 11.0, 0.5, 0)
+    seek(mut s, 0, 15.0, 13.0)
+    let most: u64 = 0
+    let t: u32 = 0
+    while s.mobs[0].mood == .Search && t < 2000 { s.tick(idle_intent()); t += 1; if s.mobs[0].looked is .Some(q) { if q.len() > most { most = q.len() } } }
+    assert s.mobs[0].mood == .Idle && s.mobs[0].looked is .None
+    assert most >= 3
+    assert t > 800 && t < 1200
+}
+
+test "beside a cane field, a search goes into the cane" {
+    let cane: u32 = 0
+    for n in 0..20u64 {
+        let s = alone(50.0, 50.0)
+        s.add_mob(CLERK, 15.0, 11.0, 15.0, 11.0, 0.5, 0)
+        s.rng = Rng.new(n + 1)
+        seek(mut s, 0, 15.0, 13.0)
+        if s.next_look(0) is .Some(q) { if s.world.in_cane(q.x, q.z) { cane += 1 } }
+    }
+    assert cane >= 15
+}
+
+test "a search goes the way the dodo ran" {
+    let on: u32 = 0
+    for n in 0..20u64 {
+        let s = alone(50.0, 50.0)
+        s.world.solids.clear()
+        s.world.canes.clear()
+        s.world.index()
+        s.add_mob(CLERK, 15.0, 11.0, 15.0, 11.0, 0.5, 0)
+        s.rng = Rng.new(n + 1)
+        seek(mut s, 0, 15.0, 11.0)
+        let w = s.mobs[0].mind_of()
+        w.wx = 5.0
+        s.mobs[0].wits = .Some(w)
+        if s.next_look(0) is .Some(q) { if q.x > 15.5 { on += 1 } }
+    }
+    assert on >= 15
+}
+
+test "two who search look in different places" {
+    let apart: f32 = 0.0
+    for n in 0..20u64 {
+        let s = alone(50.0, 50.0)
+        s.add_mob(CLERK, 15.0, 11.0, 15.0, 11.0, 0.5, 0)
+        s.add_mob(CLERK, 14.0, 11.0, 14.0, 11.0, 0.5, 0)
+        s.rng = Rng.new(n + 1)
+        seek(mut s, 0, 15.0, 13.0)
+        seek(mut s, 1, 15.0, 13.0)
+        for i in 0..2u64 { if s.next_look(i) is .Some(q) { s.head_for(i, q.x, q.z) } }
+        apart += dist(s.mobs[0].gx, s.mobs[0].gz, s.mobs[1].gx, s.mobs[1].gz) / 20.0
+    }
+    assert apart > 4.0
+}
+
+test "somebody whose feet lead nowhere tries another way, and in the end lets it go" {
+    let s = alone(50.0, 50.0)
+    s.add_mob(CLERK, 15.0, 9.0, 15.0, 9.0, 0.5, 0)
+    s.mobs[0].gx = 15.0
+    s.mobs[0].gz = -9.0
+    let gave_up = false
+    let tries: u32 = 0
+    for _i in 0..1200u32 {
+        s.ticks += 1
+        if s.travel(0, 2.0, TICK) { gave_up = true; break }
+        let j = s.mobs[0].mind_of().jams
+        if j > tries { tries = j }
+        // Held by the collar.
+        s.mobs[0].x = 15.0
+        s.mobs[0].z = 9.0
+    }
+    assert gave_up && tries == 3
+}
+
+test "someone who is walking is never thought stuck" {
+    let s = alone(50.0, 50.0)
+    s.add_mob(FACTOR, -30.0, 38.0, -30.0, 38.0, 0.5, 0)
+    s.mobs[0].gx = 20.0
+    s.mobs[0].gz = 40.0
+    let n: u32 = 0
+    while n < 6000 && !s.travel(0, 0.9, TICK) { s.ticks += 1; n += 1; assert s.mobs[0].mind_of().jams == 0 }
+    assert dist(s.mobs[0].x, s.mobs[0].z, 20.0, 40.0) < 1.5
+}
+
+/// The share of a way that lies in cane.
+priv fn canes(w: World, path: Vec<P2>) -> f32 {
+    let n: f32 = 0.0
+    for p in path { if w.in_cane(p.x, p.z) { n += 1.0 } }
+    n / maxf(path.len().to_f32(), 1.0)
+}
+
+test "a clerk goes round a cane field and a macaque goes through it" {
+    let s = alone(50.0, 50.0)
+    s.add_mob(CLERK, 4.0, 23.0, 4.0, 23.0, 0.5, 0)
+    s.add_mob(MACAQUE, 4.0, 23.0, 4.0, 23.0, 0.5, 0)
+    let a = s.nav.route_for(s.world, p2(4.0, 23.0), p2(27.0, 28.0), s.taste(0))
+    let b = s.nav.route_for(s.world, p2(4.0, 23.0), p2(27.0, 28.0), s.taste(1))
+    assert a.len() > 0 && b.len() > 0
+    assert canes(s.world, a) < 0.3 && canes(s.world, b) > 0.5
+}
+
+test "whoever cares about the ground still gets everywhere the others do" {
+    let s = alone(50.0, 50.0)
+    for kind in 0..9u32 {
+        s.mobs.clear()
+        s.add_mob(kind, 0.0, 0.0, 0.0, 0.0, 0.5, 0)
+        for p in s.world.posts {
+            let from = s.world.starts[0]
+            assert (s.nav.route(s.world, from, p2(p.x, p.z)).len() > 0) == (s.nav.route_for(s.world, from, p2(p.x, p.z), s.taste(0)).len() > 0)
+        }
+    }
+}
+
+/// Open ground, one clerk in front of the dodo and as many more behind the first.
+priv fn line_up(n: u64) -> Sim {
+    let s = alone(-20.0, 27.0)
+    s.world.solids.clear()
+    s.world.canes.clear()
+    s.world.index()
+    for i in 0..n {
+        s.add_mob(CLERK, -20.0 + i.to_f32() * 1.5, 37.0 + i.to_f32(), -20.0, 37.0, 0.1, 0)
+        s.mobs[i].mood = .Combat
+        s.mobs[i].lx = -20.0
+        s.mobs[i].lz = 27.0
+    }
+    move s
+}
+
+test "one alone never goes round, a second does, a third takes the other side" {
+    let s = line_up(1)
+    assert !s.try_flank(0)
+    let s = line_up(4)
+    s.pro.level = 1
+    assert s.try_flank(1) && s.try_flank(2) && !s.try_flank(3)
+    let a = wrap_pi(yaw_of(s.mobs[1].gx + 20.0, s.mobs[1].gz - 27.0))
+    let b = wrap_pi(yaw_of(s.mobs[2].gx + 20.0, s.mobs[2].gz - 27.0))
+    assert a * b < 0.0 && a.abs() > 1.0 && b.abs() > 1.0
+    let s = line_up(4)
+    s.pro.level = 0
+    assert s.try_flank(1) && !s.try_flank(2)
+}
+
+test "going round keeps out of the dodo's way, and gets there" {
+    let s = line_up(2)
+    s.me.hp = 100000.0
+    assert s.try_flank(1)
+    let (gx, gz) = (s.mobs[1].gx, s.mobs[1].gz)
+    let near: f32 = 99.0
+    let n: u32 = 0
+    while s.flanking(1, TICK) && n < 700 { s.ticks += 1; n += 1; near = minf(near, dist(s.mobs[1].x, s.mobs[1].z, -20.0, 27.0)) }
+    assert dist(s.mobs[1].x, s.mobs[1].z, gx, gz) < 1.2
+    assert near > 5.0
+}
+
+test "minds are kept in a save and a recording, and broken ones are refused" {
+    let s = line_up(2)
+    assert s.try_flank(1)
+    s.start_search(0)
+    let .Some(q) = from_still(s.still_text()) else { assert false; return }
+    assert q.mobs[1].mind_of().flank == s.mobs[1].mind_of().flank
+    assert q.mobs[0].looked is .Some(_)
+    let m = s.mobs[1].clone()
+    assert m.in_order()
+    let w = m.mind_of()
+    w.flank = 5.0e9
+    m.wits = .Some(w)
+    assert !m.in_order()
+}

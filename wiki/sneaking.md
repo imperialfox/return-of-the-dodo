@@ -27,7 +27,22 @@ A trip starts in the morning, in the afternoon or at dusk, and stays there: only
 ## When you are noticed
 <!-- also: alert spotted chase lose escape exclamation question mark -->
 
-A meter fills over the head of anyone who is starting to notice you. Get out of sight before it fills. If they do lose you, they search where they last saw you for about 13 seconds and then go back to work. A [Tracker](company.md) is the exception: hiding does not lose it, but water does.
+A meter fills over the head of anyone who is starting to notice you. Get out of sight before it fills. If they do lose you, they [search](#when-they-lose-you). A [Tracker](company.md) is the exception: hiding does not lose it, but water does.
+
+## When they lose you
+<!-- also: searching looking hunt hunting stop chasing -->
+
+They go to where they last saw you, look round, and then search for about 15 seconds before they go back to work.
+
+- They look where they cannot see from where they stand: in cane, in houses, behind things.
+- They remember which way you were running and look there first. Turn once you are out of sight.
+- Two who search divide the places between them, and somebody who was only called over joins in.
+- Standing still in cane still works, until one of them walks right up to you. Keep moving away from where you were seen.
+
+## The way they walk
+<!-- also: route path patrol road -->
+
+Clerks keep to roads and floors and go round cane. Macaques like the cane. Auditors go from one thing to stand behind to the next. Bailiffs go straight through anything, but keep out of tight places when they can.
 
 ## The weather
 <!-- also: weather rain showers frogs frog croaking thunder rumble mist fog wind windy clear forecast sky -->

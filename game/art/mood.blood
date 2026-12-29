@@ -1,0 +1,80 @@
+/// A mood for each place: the mill warm and dusty, the shore cool and hazy, the forest of the highlands darker and greener.
+/// Only the colours of sun, sky, ground light and haze lean a little, so it costs the picture nothing and is there on every level.
+/// Looks only, and for the dodo whose picture it is: the rules know nothing of it.
+namespace art
+
+/// How much of each place there is in the air here, 0 to 1.
+@derive(Copy)
+pub struct Mood { pub mill: f32, pub shore: f32, pub wood: f32 }
+
+pub const NO_MOOD: Mood = Mood { mill: 0.0, shore: 0.0, wood: 0.0 }
+
+/// What a place does to a colour: sun, sky and the light off the ground are multiplied by these, haze is pulled towards one.
+priv struct Tone { sun: (f32, f32, f32), sky: (f32, f32, f32), low: (f32, f32, f32), haze: (f32, f32, f32), thick: f32 }
+
+priv const MILL_TONE: Tone = Tone { sun: (1.05, 0.98, 0.86), sky: (1.33, 1.04, 0.75), low: (1.26, 1.03, 0.80), haze: (1.00, 0.84, 0.62), thick: 0.0035 }
+priv const SHORE_TONE: Tone = Tone { sun: (0.93, 1.00, 1.08), sky: (0.94, 1.07, 1.12), low: (0.92, 1.02, 1.10), haze: (0.72, 0.90, 0.98), thick: 0.0060 }
+priv const WOOD_TONE: Tone = Tone { sun: (0.92, 0.94, 0.74), sky: (0.98, 0.95, 0.80), low: (0.92, 0.99, 0.72), haze: (0.60, 0.74, 0.56), thick: 0.0025 }
+
+/// How far inside a place this is: 1 in it, falling to nothing `soft` metres outside.
+priv fn reaches(r: sim.Rect, x: f32, z: f32, soft: f32) -> f32 {
+    1.0 - sim.smooth(0.0, soft, sim.dist(x, z, sim.clampf(x, r.x0, r.x1), sim.clampf(z, r.z0, r.z1)))
+}
+
+/// The mood of a spot.
+pub fn mood_at(w: sim.World, x: f32, z: f32) -> Mood {
+    if w.map == 0 {
+        // Named as the map names it.
+        let mill: f32 = 0.0
+        for q in w.zones { if q.name == "Belle Misère Mill" { mill = reaches(q.area, x, z, 9.0) } }
+        Mood { mill, shore: (1.0 - sim.smooth(3.0, 13.0, sim.shore(x, z))) * (1.0 - mill), wood: 0.0 }
+    } else if w.map == sim.HIGH {
+        // Deepest between the camps, where nobody has cleared anything.
+        let camp: f32 = 0.0
+        for q in w.zones { camp = sim.maxf(camp, reaches(q.area, x, z, 7.0)) }
+        Mood { wood: 1.0 - camp * 0.55, ..NO_MOOD }
+    } else { NO_MOOD }
+}
+
+/// Drift towards the mood of this place, slowly enough that nobody sees it change.
+pub fn Scene.feel(mut c: Scene, w: sim.World, x: f32, z: f32, dt: f32) {
+    let to = mood_at(w, x, z)
+    let k = if c.snap { 1.0 } else { sim.ease(0.9, dt) }
+    c.mood = Mood { mill: sim.mix(c.mood.mill, to.mill, k), shore: sim.mix(c.mood.shore, to.shore, k), wood: sim.mix(c.mood.wood, to.wood, k) }
+}
+
+/// Lean the light of this picture. The cyclone has colours of its own, so the mood gives way to it.
+fn Scene.tinge(mut c: Scene, storm: f32) {
+    let calm = 1.0 - storm
+    for (much, t) in [(c.mood.mill * calm, MILL_TONE), (c.mood.shore * calm, SHORE_TONE), (c.mood.wood * calm, WOOD_TONE)] {
+        if much < 0.002 { continue }
+        let by = [t.sun.0, t.sun.1, t.sun.2, 1.0, t.sky.0, t.sky.1, t.sky.2, 1.0, t.low.0, t.low.1, t.low.2]
+        for i in 0..11u64 { c.frame[40 + i] *= sim.mix(1.0, by[i], much) }
+        let air = [t.haze.0, t.haze.1, t.haze.2]
+        for i in 0..3u64 { c.frame[64 + i] = sim.mix(c.frame[64 + i], air[i], much) }
+        c.frame[63] += t.thick * much
+    }
+}
+
+/// Specks in the air, seen only where the sun falls on them: chaff at the mill, spores in the forest, salt by the sea, and dust in every room.
+pub fn Scene.motes(mut c: Scene, s: sim.Sim, px: f32, pz: f32, wind: f32, dt: f32) {
+    if s.storm() >= 0.1 || s.rain() >= 0.2 { return }
+    let here = s.world.inside(px, pz)
+    let m = c.mood
+    // A picture full of them for the price of a few leaves; the plainest level keeps what it had.
+    let many: f32 = if c.detail == 0 { 10.0 } else if here >= 0 { 34.0 } else { 12.0 + 12.0 * m.mill + 10.0 * m.wood }
+    if !c.whim.chance(dt * many) { return }
+    let x = px + c.whim.range(-9.0, 9.0)
+    let z = pz + c.whim.range(-7.0, 6.0)
+    if here >= 0 {
+        // Room dust stays in its room.
+        let b = s.world.buildings[here.to_u64()]
+        x = c.whim.range(sim.maxf(b.x0 + 0.4, px - 8.0), sim.minf(b.x1 - 0.4, px + 8.0))
+        z = c.whim.range(sim.maxf(b.z0 + 0.4, pz - 8.0), sim.minf(b.z1 - 0.4, pz + 8.0))
+    } else if s.world.inside(x, z) >= 0 { return }
+    let still = here >= 0
+    let (r, g, b): (f32, f32, f32) = (1.0 - 0.45 * m.wood - 0.15 * m.shore, 0.86 + 0.08 * m.wood + 0.06 * m.shore, 0.58 - 0.12 * m.mill - 0.18 * m.wood + 0.36 * m.shore)
+    // Against a sunlit floor a speck has to be brighter than the floor.
+    let glint: f32 = if still { 2.4 } else { 1.0 }
+    c.spawn(Bit { kind: .Mote, x, y: s.world.y(x, z) + c.whim.range(0.3, 2.4), z, vx: if still { c.whim.range(-0.06, 0.06) } else { 0.16 + wind }, vz: c.whim.range(-0.08, 0.08), vy: c.whim.range(-0.03, 0.07) + 0.05 * m.wood, life: c.whim.range(3.0, 5.0), size: if still { c.whim.range(0.035, 0.062) } else { c.whim.range(0.020, 0.036) }, r: r * glint, g: g * glint, b: b * glint, a: if still { 1.0 } else { 0.62 }, drag: 0.0, ..BIT })
+}

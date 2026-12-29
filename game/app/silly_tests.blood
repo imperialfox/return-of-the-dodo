@@ -1,0 +1,46 @@
+/// The silly commands, and whose side everybody is on, as they are typed.
+namespace app
+
+priv fn on_side(a: App, team: u32) -> u32 { let n: u32 = 0; for m in a.sim.mobs { if m.mood != .Dead && m.whose() == team { n += 1 } }; n }
+
+test "every silly command does something, and reset takes it back" {
+    let a = lab_app()
+    for s in ["party", "disco", "dance", "parade", "bighead", "tinyrats", "moonwalk", "lowgravity", "bouncy", "upsidedown"] { a.run_line(s); assert a.cli.ok }
+    let q = a.scene.antics
+    assert q.party && q.disco && q.heads && q.tiny && q.moon && q.flip
+    for c in [sim.C_DANCE, sim.C_PARADE, sim.C_LOW, sim.C_BOUNCE] { assert a.sim.bent(c) }
+    let had = a.sim.pro.cash
+    a.run_line("rainrupees")
+    assert a.sim.pro.cash == had + 500 && a.scene.antics.rich > 0.0
+    a.run_line("status")
+    let said: Vec<str> = []
+    a.antics_on(mut said)
+    assert said.len() == 10
+    a.run_line("disco off")
+    assert !a.scene.antics.disco && a.scene.antics.party
+    a.run_line("reset")
+    let r = a.scene.antics
+    assert !r.party && !r.heads && !r.tiny && !r.moon && !r.flip && r.rich == 0.0 && !a.sim.bent(sim.C_LOW)
+}
+
+test "friends, crowds and being somebody else, as they are typed" {
+    let a = lab_app()
+    a.run_line("ally monkeys 3")
+    assert a.cli.ok && on_side(a, sim.FRIEND) == 3
+    a.run_line("ally off")
+    assert on_side(a, sim.FRIEND) == 0
+    a.run_line("clear")
+    a.run_line("fight rats monkeys 4")
+    assert a.cli.ok && on_side(a, sim.REDS) == 4 && on_side(a, sim.BLUES) == 4
+    a.run_line("fight rats")
+    assert !a.cli.ok
+    a.run_line("possess boar")
+    assert a.cli.ok && a.sim.host() >= 0 && sim.tusked(a.sim.mobs[a.sim.host().to_u64()].kind)
+    a.run_line("possess")
+    assert a.cli.ok && a.sim.host() < 0
+    a.run_line("possess zebra")
+    assert !a.cli.ok
+    // Two-word names, whole.
+    a.run_line("fight ${foe_name(sim.TRACKER)} ${foe_name(sim.TEMP)} 1")
+    assert a.cli.ok
+}

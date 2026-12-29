@@ -14,8 +14,8 @@ const FAST = 1 / 120, PISTOL = 1, SMG = 2, CARB = 4, K = 0.9;
   const me = async () => (await save()).raid[0].me;
   const spot = (id) => page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id);
   const hit = async (id) => { await g.click(...await spot(id)); };
-  // The ring's middle: the only square five units wide, black, at 0.7.
-  const ring = () => page.evaluate((K) => { const v = dodo.g.floats('ui', 6, 16384), d = v.data; for (let i = 0; i + 15 <= v.n; i += 15) for (let o = 0; o < 15; o++) if (Math.abs(d[i + o + 2] - 5 * K) < 0.02 && Math.abs(d[i + o + 3] - 5 * K) < 0.02 && Math.abs(d[i + o + 7] - 0.7) < 0.01) return [d[i + o] + 2.5 * K, d[i + o + 1] + 2.5 * K]; return null; }, K);
+  // The ring's middle: the only square five units wide, black, at 0.7 of how solid the crosshair is (SHEER in hud.blood).
+  const ring = () => page.evaluate((K) => { const v = dodo.g.floats('ui', 6, 16384), d = v.data; for (let i = 0; i + 15 <= v.n; i += 15) for (let o = 0; o < 15; o++) if (Math.abs(d[i + o + 2] - 5 * K) < 0.02 && Math.abs(d[i + o + 3] - 5 * K) < 0.02 && Math.abs(d[i + o + 7] - 0.7 * 0.65) < 0.01) return [d[i + o] + 2.5 * K, d[i + o + 1] + 2.5 * K]; return null; }, K);
   const face = () => page.evaluate(() => dodo.g.floats('frame', 0, 128).data[55]);
   const turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 

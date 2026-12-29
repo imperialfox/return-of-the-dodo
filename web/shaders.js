@@ -277,7 +277,7 @@ void main() {
   vec3 n = normalize(vN);
   float leaf = step(0.001, vM.z);
   if (!gl_FrontFacing && leaf < 0.5 && dot(n, uEye.xyz - vP) < 0.0) n = -n;
-  vec3 raw = vC.rgb; float made = vM.x;
+  vec3 raw = vC.rgb; float made = vM.x, sheen = 0.0;
   if (vMade > 0 && aged(raw, made)) discard;
   if (vStuff > 0) {
     // Two looks at the noise serve every material: each says where to look (g) and how finely (ka, kb). A look inside each branch would cost all of them at once on some machines.
@@ -303,6 +303,7 @@ void main() {
       raw *= mix(vec3(1.07, 1.0, 0.91), vec3(0.92, 0.99, 1.09), smoothstep(0.35, 0.65, a.b));
       raw *= 1.0 - 0.24 * smoothstep(0.66, 0.90, b.a);
       n = normalize(n + (b.rgb - 0.5) * 0.75);
+      sheen = smoothstep(0.40, 0.62, b.r);
     } else if (vStuff == 5) {
       // Over one thread, under the next. The threads go before they are too fine to draw.
       vec2 h = vP.xz * 28.0; float fine = 1.0 - smoothstep(0.25, 0.6, fwidth(h.x) + fwidth(h.y) * 0.5);
@@ -314,6 +315,7 @@ void main() {
       raw *= 0.80 + 0.40 * b.r;
       raw = mix(raw, mix(vec3(0.130, 0.042, 0.018), vec3(0.330, 0.125, 0.045), b.b), rust * 0.78);
       made = mix(made * 0.85, 0.95, rust);
+      sheen = (1.0 - rust) * smoothstep(0.35, 0.65, b.g);
     } else if (vStuff == 7) {
       // Lime plaster: rain draws grey streaks down it, damp blooms, and hairline cracks wander.
       raw *= 0.86 + 0.24 * a.r;
@@ -335,6 +337,7 @@ void main() {
       float moss = smoothstep(0.62, 0.80, n.y * 0.62 + b.r * 0.42 + (a.b - 0.5) * 0.7);
       raw = mix(raw, mix(vec3(0.034, 0.070, 0.016), vec3(0.150, 0.225, 0.045), b.g), moss * 0.92);
       n = normalize(n + (b.rgb - 0.5) * mix(0.55, 0.9, moss));
+      sheen = (1.0 - moss) * smoothstep(0.40, 0.62, b.r);
     }
   }
   // Whoever carries their own wet is as wet as that, and not as wet as the ground.
@@ -343,6 +346,8 @@ void main() {
   float rough = mix(made, made * 0.55, wet * smoothstep(0.2, 0.9, n.y));
   vec3 base = raw * mix(1.0, 0.72, wet * (1.0 - leaf * 0.5));
   vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0);
+  // Wet stone and tin show a little of the sky, in patches.
+  c += uSky.rgb * sheen * wet * smoothstep(0.35, 0.95, n.y) * vC.a * 0.10;
   if (uHero > 0.5) {
     vec3 v = normalize(uEye.xyz - vP); float e = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.2);
     vec2 up = -vec2(uTurn.x, uTurn.y);
@@ -353,7 +358,7 @@ void main() {
     c += hue * (uSunCol.rgb * 0.34 + uSky.rgb * 0.40) * e * away * 1.1 * (1.0 - smoothstep(0.25, 0.7, base.g));
   }
   c += vC.rgb * vM.y * 8.0 * vF.w;
-  c = mix(c, vec3(2.6, 2.3, 1.9), clamp(vFlash, 0.0, 1.0) * 0.75);
+  c = mix(c, vFlash < 0.0 ? vec3(2.4, 0.05, 0.03) : vec3(2.6, 2.3, 1.9), min(abs(vFlash), 1.0) * 0.75);
   o = vec4(fogged(c, vP), 1.0);
 }`,
 };
@@ -393,7 +398,7 @@ void main() {
   mat2 r1 = mat2(0.829, 0.559, -0.559, 0.829), r2 = mat2(0.454, -0.891, 0.891, 0.454);
   vec4 n1 = texture(uNoise, r1 * w * 0.031), n2 = texture(uNoise, r2 * w * 0.133 + 0.3);
   vec3 n = normalize(vN);
-  vec3 c; float rough = 0.95, ao = 1.0, pud = 0.0, brim = 0.0;
+  vec3 c; float rough = 0.95, ao = 1.0, pud = 0.0, brim = 0.0, gloss = 0.0;
   if (uCone.w > 0.5) {
     c = vec3(0.030, 0.024, 0.020) * (0.6 + n2.r * 0.8);
   } else {
@@ -444,7 +449,7 @@ void main() {
     c = mix(c, rock, crag);
     // Sand the waves reach stays dark, and each wave runs up it as a thin sheet with a lace of foam, then drains back.
     float film = 0.0, froth = 0.0;
-    float wet = smoothstep(0.34, 0.16, vP.y + (n1.r - 0.5) * 0.10);
+    float wet = smoothstep(0.17, 0.05, vP.y + (n1.r - 0.5) * 0.06), mirror = 0.0;
     // Only where there is sand: a hollow inland is not the beach.
     float strand = smoothstep(0.25, 0.65, s.g); wet *= strand;
     if (vP.y < 0.45 && high < 0.5 && strand > 0.0) {
@@ -457,8 +462,13 @@ void main() {
       float line = sw.y - vP.y - (n2.r - 0.5) * 0.045;
       froth = max(froth, smoothstep(0.012, 0.0, abs(line)) * smoothstep(0.28, 0.34, sw.x) * smoothstep(0.9, 0.4, sw.x) * smoothstep(0.35, 0.6, e.r + n2.g * 0.3) * 0.5);
       wet = max(wet, film);
+      // Sand is darkest where a wave has just been, shines for a moment as the water drains out of it, and dries before the third wave after.
+      float level = vP.y + (n2.r - 0.5) * 0.045, b1 = swell(vRoll - 1.0, 0.0).y, b2 = swell(vRoll - 2.0, 0.0).y;
+      vec3 been = smoothstep(vec3(-0.004), vec3(0.016), vec3(sw.y * smoothstep(0.0, 0.26, sw.x), b1, b2) - level) * max(1.0 - (sw.x + vec3(0.0, 1.0, 2.0)) * 0.38, 0.0);
+      float damp = max(been.x, max(been.y, been.z)) * strand;
+      wet = max(wet, damp); mirror = smoothstep(0.62, 0.92, damp) * (1.0 - film);
     } else if (high > 0.5) wet = smoothstep(0.22, 0.02, vP.y);
-    c *= mix(1.0, 0.52, wet); rough = mix(rough, 0.28, wet);
+    c *= mix(1.0, 0.52, wet); rough = mix(rough, 0.28, wet); gloss = mirror;
     c = mix(c, c * vec3(0.70, 0.92, 0.90) + vec3(0.0, 0.030, 0.032), film); rough = mix(rough, 0.07, film);
     c = mix(c, vec3(0.86, 0.90, 0.90), froth * 0.85);
     if (vP.y < 0.05) {
@@ -475,7 +485,7 @@ void main() {
   if (uCone.w < 0.5) { float q = dot(c, vec3(0.3, 0.55, 0.15)); vec3 calm = mix(vec3(q), c, 0.93); calm = calm * mix(1.0, pow(0.16 / max(q, 0.02), 0.20), 0.8); c = calm * 0.97; }
   vec3 done = lit(c, n, vP, rough, ao, 0.0, 0.0) * mix(0.72, 1.0, ao);
   // Still water shows the sky, clouds and all, and a little of the mud under it.
-  done = mix(done, done * 0.45 + uSky.rgb * mix(vec3(0.17, 0.20, 0.23), vec3(0.40, 0.44, 0.47), smoothstep(0.35, 0.65, n2.b)) * ao, pud * 0.88);
+  done = mix(done, done * 0.45 + uSky.rgb * mix(vec3(0.17, 0.20, 0.23), vec3(0.40, 0.44, 0.47), smoothstep(0.35, 0.65, n2.b)) * ao, max(pud * 0.88, gloss * 0.34));
   // Below the edge of the highlands lies cloud.
   if (uTiltK.w > 2.5) done = mix(done, (vec3(0.74, 0.80, 0.82) + (texture(uNoise, w * 0.02 + uEye.w * 0.004).r - 0.5) * 0.35) * (uSky.rgb * 0.7 + uSunCol.rgb * 0.2), smoothstep(-1.5, -8.0, vP.y) * 0.94);
   o = vec4(fogged(done, vP), 1.0);
@@ -526,6 +536,10 @@ void main() {
   vec3 h = normalize(v + uSunDir.xyz);
   float sp = pow(max(dot(n, h), 0.0), 260.0) * 7.0 * sh;
   float fr = 0.03 + 0.5 * pow(1.0 - max(dot(n, v), 0.0), 4.0);
+  // The sun on the water: small flakes of light on whichever faces lean to it, more of them out where it is deep. Never a mirror.
+  float flake = texture(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * w * vec2(0.62, 1.05) + t * vec2(0.05, 0.03)).r + (c2 - 0.5) * 0.75 + (a - 0.5) * 0.9;
+  flake = smoothstep(0.80, 0.98, flake) * smoothstep(-0.02, 0.14, dot(n.xz, normalize(uSunDir.xz + 1e-4)));
+  sp += flake * 0.34 * sh * (1.0 - uSunDir.w) * mix(0.45, 1.0, smoothstep(0.4, 1.8, d));
   vec3 c = body * (uSky.rgb * 0.8 + uSunCol.rgb * 0.42 * (0.4 + 0.6 * sh)) + uSky.rgb * fr + uSunCol.rgb * sp;
   // Each wave lifts as it comes in, whitens as it breaks, and trails torn foam behind it.
   float lace = abs(a - b + (c2 - 0.5) * 0.30), breaking = smoothstep(1.35, 0.45, d);
@@ -544,9 +558,17 @@ void main() {
 }`,
 };
 
+/** The shade of a room leaves this out: it needs a texture the shade never asks for. */
+const WASHED = `  // A footprint goes with the first wave that has climbed past it since it was made. Its age is where the others say how dry they are.
+  if (iB.w > 2.5 && iB.w < 3.5 && uTiltK.w < 0.5 && iA.y < 0.42) {
+    float roll = rolling(iA.xz); vec2 s = swell(roll, 0.0);
+    for (int k = 0; k < 20; k++) {
+      float high = swell(roll - float(k), 0.0).y, ago = s.x + float(k) - 0.26 * clamp(iA.y / high, 0.0, 1.0);
+      if (high > iA.y + 0.004 && ago > 0.0 && ago < iC.w * 0.13) vK.w *= 1.0 - smoothstep(0.0, 0.10, ago);
+    }
+  }`;
 // Whatever lies flat on a floor or a wall. The numbers are those in game/art/marks.blood: 0 a spray, 1 a pool, 2 a bullet hole, 3 a footprint.
-export const marks = {
-  vs: HEAD + FRAME + ROLL + SWELL + `
+const markVs = (nook) => HEAD + FRAME + (nook ? '' : ROLL + SWELL) + `
 layout(location=0) in vec2 aQ;
 layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iC; layout(location=7) in vec2 iD;
 out vec2 vQ; out vec3 vP; flat out vec3 vN; flat out vec3 vT; flat out vec4 vK; flat out float vS;
@@ -556,18 +578,14 @@ void main() {
   vec3 a = normalize(d - n * dot(d, n)), b = cross(n, a);
   vec3 p = iA.xyz + (a * aQ.y + b * aQ.x) * iA.w * 1.3;
   vQ = aQ * 1.3; vP = p; vN = n; vT = a; vK = vec4(iB.w, iC.zw, iD.x);
-  // A footprint goes with the first wave that has climbed past it since it was made. Its age is where the others say how dry they are.
-  if (iB.w > 2.5 && iB.w < 3.5 && uTiltK.w < 0.5 && iA.y < 0.42) {
-    float roll = rolling(iA.xz); vec2 s = swell(roll, 0.0);
-    for (int k = 0; k < 20; k++) {
-      float high = swell(roll - float(k), 0.0).y, ago = s.x + float(k) - 0.26 * clamp(iA.y / high, 0.0, 1.0);
-      if (high > iA.y + 0.004 && ago > 0.0 && ago < iC.w * 0.13) vK.w *= 1.0 - smoothstep(0.0, 0.10, ago);
-    }
-  }
+${nook ? '' : WASHED}
   // Judged a little nearer than it is, so boards, flagstones and the grain of the land do not swallow it.
   vec4 q = uView * vec4(p, 1.0), near = uView * vec4(p + normalize(uEye.xyz - p) * 0.07, 1.0);
   gl_Position = vec4(q.xy, near.z / near.w * q.w, q.w);
-}`,
+  if ((iB.w > 5.5) != ${nook}) gl_Position = vec4(0.0, 0.0, -2.0, 1.0); // the other program's
+}`;
+export const marks = {
+  vs: markVs(false),
   fs: HEAD + FRAME + LIGHT + `
 in vec2 vQ; in vec3 vP; flat in vec3 vN; flat in vec3 vT; flat in vec4 vK; flat in float vS; out vec4 o;
 vec3 hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
@@ -640,15 +658,31 @@ void main() {
 }`,
 };
 
+// Shade in a room: round the foot of a thing, or in from the walls. It only darkens what is there. A program of its own, because it covers whole floors and the one for marks is long.
+export const nooks = {
+  vs: markVs(true),
+  fs: HEAD + `
+in vec2 vQ; flat in vec4 vK; flat in float vS; out vec4 o;
+void main() {
+  vec2 e = abs(vQ) - vK.yz; float d = vK.x > 6.5 ? -max(e.x, e.y) : length(max(e, 0.0));
+  float k = d < 0.0 ? 0.0 : 1.0 - min(d / vS, 1.0);
+  o = vec4(0.0, 0.0, 0.0, k * k * vK.w);
+}`,
+};
+
 export const dust = {
   vs: HEAD + FRAME + `
-layout(location=0) in vec2 aQ;
+layout(location=0) in vec2 aQ; uniform highp sampler2DShadow uShadow;
 layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iC; layout(location=7) in vec2 iD;
-out vec2 vQ; out vec4 vC; flat out float vK; out float vS;
+out vec2 vQ; out vec4 vC; flat out float vK; out float vS; out vec2 vW;
 void main() {
   vec3 p = iA.xyz; float s = iA.w, k = iB.w; vQ = aQ; vC = iC; vK = k; vS = iD.x;
   vec3 r = vec3(uTurn.y, 0.0, -uTurn.x), v = normalize(uEye.xyz - p), u = normalize(cross(v, r));
-  if (k > 0.5 && k < 1.5 || k > 6.5) {
+  if (k > 16.5) {
+    vec3 d = iB.xyz - p; vec2 e = normalize(d.xz + vec2(0.0, 0.0001));
+    p += d * (aQ.y * 0.5 + 0.5) + vec3(-e.y, 0.0, e.x) * aQ.x * s;
+  } else if (k > 15.5) { p += vec3(aQ.x, 0.0, aQ.y) * s; }
+  else if (k > 0.5 && k < 1.5 || k > 6.5) {
     vec3 d = iB.xyz - p; vec3 e = normalize(cross(d + vec3(0.0, 0.0001, 0.0), v));
     p += d * (aQ.y * 0.5 + 0.5) + e * aQ.x * s;
   } else if (k > 2.5 && k < 3.5) { p += vec3(aQ.x, 0.0, aQ.y) * s; }
@@ -658,13 +692,33 @@ void main() {
     if (k > 1.5 && k < 2.5 || k > 5.5) { q.y *= 0.35 + 0.65 * abs(sin(iD.x * 1.7)); }
     p += (r * q.x + u * q.y) * s;
   }
-  gl_Position = uView * vec4(p, 1.0);
+  vW = p.xz; gl_Position = uView * vec4(p, 1.0);
+  // A mote is only seen where the sun falls on it. Asked once for each, not at every dot.
+  if (iD.y > 0.5) { vec3 q = (uSunView * vec4(iA.xyz, 1.0)).xyz * 0.5 + 0.5; vC.a *= 0.02 + 0.98 * textureLod(uShadow, vec3(q.xy, q.z - 0.0012), 0.0); }
   // A big flash stands on the ground, not in it: without this the near half of a blast is cut off along a straight line.
   if (k > 3.5 && k < 5.5 && s > 1.0) { vec4 m = uView * vec4(iA.xyz + v * s * 0.9, 1.0); gl_Position.z = m.z / m.w * gl_Position.w; }
 }`,
   fs: HEAD + FRAME + `
-in vec2 vQ; in vec4 vC; flat in float vK; in float vS; out vec4 o;
+in vec2 vQ; in vec4 vC; flat in float vK; in float vS; in vec2 vW; out vec4 o;
+uniform highp sampler2D uNoise;
 void main() {
+  if (vK > 16.5) {
+    // A light in the wet, drawn out toward whoever looks: whole on water, on land only where the puddles lie. They are the same sums as in the ground shader.
+    float t = uEye.w; vec4 m = texture(uNoise, vW * 0.42 + t * vec2(0.03, 0.05));
+    float x = vQ.x + sin(vQ.y * 13.0 + t * 1.7) * 0.10 + (m.r - 0.5) * 0.45, k = exp(-x * x * 7.0) * pow(max(1.0 - vQ.y * vQ.y, 0.0), 1.5) * (0.72 + 0.28 * sin(vQ.y * 25.0 + m.g * 7.0 - t * 2.3));
+    if (vS < 0.5) {
+      mat2 r1 = mat2(0.829, 0.559, -0.559, 0.829), r2 = mat2(0.454, -0.891, 0.891, 0.454);
+      float low = texture(uNoise, r1 * vW * 0.031).r * 0.60 + texture(uNoise, r2 * vW * 0.133 + 0.3).r * 0.40;
+      k *= 0.20 + 0.80 * smoothstep(0.622, 0.652, low);
+    } else k *= 0.35 + 0.65 * smoothstep(0.40, 0.58, m.g);
+    o = vec4(vC.rgb * vC.a * k, 0.0); return;
+  }
+  if (vK > 15.5) {
+    // Rings on water: the side of each that leans to the sun is light, the other dark.
+    float r = length(vQ), torn = 0.55 + 0.9 * (texture(uNoise, vW * 0.7).r - 0.2);
+    float w = sin(r * 17.0) * smoothstep(1.0, 0.72, r) * smoothstep(0.12, 0.45, r) * dot(vQ / max(r, 0.01), normalize(uSunDir.xz + 1e-4)) * vC.a * torn;
+    o = vec4((uSky.rgb * 0.55 + uSunCol.rgb * 0.30) * max(w, 0.0), max(-w, 0.0) * 0.42); return;
+  }
   float r = length(vQ), a; vec3 c = vC.rgb; float add = 0.0;
   vec3 amb = uSky.rgb * 0.75 + uSunCol.rgb * 0.4;
   if (vK < 0.5) { a = smoothstep(1.0, 0.1, r); a *= a * vC.a; c *= amb; }
@@ -1050,10 +1104,15 @@ void main() {
     c.a *= ring * (vF.w >= 1.0 ? 1.0 : step(a, vF.w));
   } else if (k < 4.5) {                 // triangle pointing up, turned clockwise by y; with z a slim one with a notch, which shows its direction at any angle
     vec2 p = vL / vR.xy; float d = vF.z > 0.5 ? max(p.y - 0.55 - abs(p.x) * 0.6, abs(p.x) * 1.25 - p.y * 0.5 - 0.5) : max(p.y - 1.0, abs(p.x) * 0.9 - p.y * 0.5 - 0.5); c.a *= smoothstep(0.08, -0.08, d);
-  } else if (k < 5.5) {                 // the map, turned by z
-    float s = sin(vF.z), q = cos(vF.z); vec2 m = vec2(vT.x * q + vT.y * s, vT.y * q - vT.x * s); vec4 t = texture(uMap, clamp(m + 0.5, 0.002, 0.998));
-    t.rgb = mix(t.rgb, vec3(0.055, 0.115, 0.115), smoothstep(0.490, 0.498, max(abs(m.x), abs(m.y)))); // past the edge of the sheet
-    c = vec4(t.rgb * c.rgb, t.a * c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y))); }
+  } else if (k < 5.5) {                 // the map. With z a scanner's: rings and, past a half, a beam that goes round from c.rg as c.b runs from 0 to 1
+    vec3 t = texture(uMap, vT, -0.4).rgb;
+    if (vF.z > 0.0) {
+      vec2 d = vT - c.rg; float r = length(d) * 6.0, px = 3.0 / vR.x;   // a ring every 25 metres
+      t += vec3(0.30, 0.80, 0.76) * smoothstep(px, 0.0, abs(fract(r + 0.5) - 0.5)) * step(0.5, r) * 0.16;
+      if (vF.z > 0.5) { float w = fract(c.b - atan(d.x, -d.y) / 6.2831853); t += vec3(0.20, 0.62, 0.56) * (pow(1.0 - w, 6.0) * 0.42 + smoothstep(0.004, 0.0, w) * 0.35) * smoothstep(0.0, 0.25, r); }
+      t *= 0.95 + 0.05 * sin(vL.y * 2.1);
+    }
+    c = vec4(t, c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y))); }
   if (c.a < 0.003) discard;
   o = vec4(c.rgb * c.a, c.a);
 }`,

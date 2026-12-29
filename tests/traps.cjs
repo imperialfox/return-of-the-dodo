@@ -14,7 +14,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   const trip = async () => { const { o } = await save(), r = o.raid; return Array.isArray(r) ? r[0] : r; };
   const rig = async () => (await trip()).rig;
   const held = async (id) => (await save()).o.pro.pack.filter((q) => q.id === id).reduce((a, q) => a + q.n, 0);
-  const state = () => page.evaluate(() => ({ screen: dodo.state[0], phase: dodo.state[6], chart: dodo.state[9] }));
+  const state = () => page.evaluate(() => ({ screen: dodo.state[0], phase: dodo.state[6], chart: (dodo.state[9] & 15) }));
   const says = async (s) => (await words(page)).some((w) => w.s.includes(s));
   const warp = async (x, z, n = 10) => { await page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, 30), [x, z]); await step(n); };
   const act = async () => { if (pad) await press(0, 3); else if (touch) await hit(2064); else await g.key('f', 3); };

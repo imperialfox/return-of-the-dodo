@@ -1,0 +1,42 @@
+/// The three maps: every place is named on each, no name leaves the sheet, and an old player's settings get the scanner.
+namespace app
+
+test "every place on the island has a name on the map, and only those" {
+    for map in [0u32, 3u32] {
+        let w = sim.world_of(map)
+        let list = titles(map)
+        assert list.len() == w.zones.len()
+        for z in w.zones {
+            let found = false
+            for t in list { if t.name == z.name { found = true } }
+            assert found
+        }
+        for t in list { assert t.x.abs() < SHOWN * 0.5 - 12.0 && t.flat.abs() < SHOWN * 0.5 - 5.0 && t.tall.abs() < SHOWN * 0.5 - 5.0 }
+    }
+}
+
+test "a map chosen from beyond the three goes back to the scanner" {
+    let s = default_settings()
+    assert s.chart == art.SCAN
+    s.chart = 7
+    s.mend()
+    assert s.chart == art.SCAN
+    s.chart = art.SURVEY
+    s.mend()
+    assert s.chart == art.SURVEY
+}
+
+test "the scan counts the named places of this trip, and nothing seen from the hatch" {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    s.visited = Vec.filled<bool>(16, false)
+    assert scanned(s, s.world) == 0
+    s.visited[0] = true
+    s.visited[1] = true
+    assert scanned(s, s.world) == 25
+    assert scanned(s, sim.world_of(3)) == 0
+    for i in 0..s.world.zones.len() { s.visited[i] = true }
+    assert scanned(s, s.world) == 100
+    s.phase = .Base
+    assert scanned(s, s.world) == 0
+}

@@ -276,6 +276,9 @@ priv fn App.inspect(mut a: App) {
         say.push("Health ${short(m.hp)} of ${short(a.sim.whole(k.to_u64()))}")
         say.push("Has noticed you: ${(m.notice * 100.0 + 0.5).to_u32()} %")
         say.push("${short(sim.dist(m.x, m.z, a.sim.me.x, a.sim.me.z))} m away")
+        let w = m.mind_of()
+        if w.flank > 0.0 { say.push("Going round to your side") }
+        if w.jams > 0 { say.push("Stuck, trying another way") }
     } else {
         for c in a.sim.caches {
             if say.len() > 0 || sim.dist(c.x, c.z, x, z) > 1.2 { continue }

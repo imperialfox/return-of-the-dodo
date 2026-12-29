@@ -176,3 +176,82 @@ test "with PvP on, no other player leaves a trail, and Saver draws none at all" 
     stroll(mut c, mut s, 0)
     assert c.stains.len() == 0
 }
+
+/// The size a pool will have in the end, after a hit this hard on somebody of this kind.
+priv fn pool_after(mut c: art.Scene, mut s: sim.Sim, kind: f32, dmg: f32) -> f32 {
+    // Hits in one tick count together.
+    s.ticks += 1
+    c.stains.clear()
+    if dmg > 0.0 { c.react(s, event(.HitMob, -20.0, 30.0, dmg, 0.0)) }
+    c.react(s, event(.Kill, -20.0, 30.0, kind, 0.0))
+    for q in c.stains { if q.what == art.POOL { return q.goal } }
+    0.0
+}
+
+test "pools come in many sizes, and together cover no more floor than when they were all alike" {
+    let s = outside()
+    let c = scene_at(mut s)
+    let (least, most, floor): (f32, f32, f32) = (9.0, 0.0, 0.0)
+    for _i in 0..400u32 {
+        let r = pool_after(mut c, mut s, 0.0, 30.0)
+        least = sim.minf(least, r)
+        most = sim.maxf(most, r)
+        floor += r * r / 400.0
+    }
+    let alike = sim.breed(0).r * 1.9 * 1.025
+    assert most > least * 2.5
+    assert floor < alike * alike && floor > alike * alike * 0.6
+}
+
+test "a hard kill and a big enemy leave more" {
+    let s = outside()
+    let c = scene_at(mut s)
+    let (soft, hard, big): (f32, f32, f32) = (0.0, 0.0, 0.0)
+    for _i in 0..300u32 {
+        soft += pool_after(mut c, mut s, 0.0, 6.0)
+        hard += pool_after(mut c, mut s, 0.0, 95.0)
+        big += pool_after(mut c, mut s, 3.0, 6.0)
+    }
+    assert hard > soft * 1.2 && big > soft * 1.2
+}
+
+test "whoever wades leaves rings, but an animal nobody sees does not" {
+    let s = outside()
+    let c = scene_at(mut s)
+    c.bits.clear()
+    c.react(s, event(.Step, -52.0, 36.0, 5.0, 0.5))
+    assert c.bits.len() == 1 && c.bits[0].kind == .Ripple
+    // Behind the dodo's back and far off.
+    c.react(s, event(.Step, 40.0, -40.0, 15.0, 0.65))
+    assert c.bits.len() == 1
+    c.react(s, event(.Step, s.me.x, s.me.z + 0.5, 15.0, 0.65))
+    assert c.bits.len() == 2
+    // The two plainest levels keep to one plain ring.
+    c.detail = 1
+    c.react(s, event(.Step, -52.0, 36.0, 5.0, 0.5))
+    assert c.bits[2].kind == .Ring
+}
+
+test "a hit glints white and a critical one red, and a volley makes one tick" {
+    let s = sim.Sim.new(1)
+    s.deploy(7)
+    let first = s.mobs[0].clone()
+    s.mobs.clear()
+    s.mobs.push(first)
+    s.mobs[0].x = -20.0
+    s.mobs[0].z = 30.0
+    s.mobs[0].flash = 1.0
+    let c = scene_at(mut s)
+    c.react(s, event(.HitMob, -20.0, 30.0, 20.0, 0.0))
+    assert c.rocks[0].red == 0.0
+    c.react(s, event(.Crit, -20.0, 30.0, 20.0, 0.0))
+    assert c.rocks[0].red == 1.0
+    let a = App.new(5)
+    a.sounds.clear()
+    a.sim.events.clear()
+    for _i in 0..8u32 { a.sim.events.push(sim.Event { kind: .HitMob, x: 90.0, z: 90.0, a: 5.0, b: 0.0, who: a.sim.home }) }
+    a.hear()
+    let ticks: u32 = 0
+    for i in 0..a.sounds.len() { if i % 9 == 0 && a.sounds[i] == MARKER { ticks += 1 } }
+    assert ticks == 1
+}

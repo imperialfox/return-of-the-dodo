@@ -18,11 +18,11 @@ pub fn dodo_mesh(h: u64, id: u32) -> u32 {
     n
 }
 
-/// Build a texture's bytes: 0 the coast's ground map, 1 noise, 2 the coast's drawn map, 3 and 4 the same two for the highlands, 5 and 6 what rain lands on, on the coast and in the highlands.
+/// Build a texture's bytes: 0 the coast's ground map, 1 noise, 3 the same for the highlands, 5 and 6 what rain lands on, on the coast and in the highlands, 7 and 8 earth and turf. From 256 on, the map of place `what & 15` in the hand `what >> 4 & 15`, see game/art/charts.blood.
 @export("dodo_paint")
 pub fn dodo_paint(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    a.bytes = if what == 0 { art.splat(sim.island()) } else if what == 1 { art.noise() } else if what == 2 { art.chart(sim.island()) } else if what == 3 { art.splat(sim.highlands()) } else if what == 5 { art.cover(sim.island()) } else if what == 6 { art.cover(sim.highlands()) } else if what == 7 { art.soil() } else if what == 8 { art.turf() } else { art.chart(sim.highlands()) }
+    a.bytes = if what == 0 { art.splat(sim.island()) } else if what == 1 { art.noise() } else if what == 3 { art.splat(sim.highlands()) } else if what == 5 { art.cover(sim.island()) } else if what == 6 { art.cover(sim.highlands()) } else if what == 7 { art.soil() } else if what == 8 { art.turf() } else { let w = a.sheet_of(what & 15); let b = art.chart(w, (what >> 4) & 15); a.atlas.push(move w); b }
     let n = a.bytes.len().to_u32()
     std.hot.box_put<App>(h, move a)
     n
@@ -152,6 +152,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if !whole.contains("\"shade\":") { whole = ending(whole, ",\"shade\":0.5}") }
         // And those from before the scenery could be thinned.
         if !whole.contains("\"scenery\":") { whole = ending(whole, ",\"scenery\":1.0}") }
+        // And those from before the map came in three styles.
+        if !whole.contains("\"chart\":") { whole = ending(whole, ",\"chart\":0}") }
         // And those from before the pictures could be held to a number a second.
         if !whole.contains("\"cap\":") { whole = ending(whole, ",\"cap\":0,\"decked\":false}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
@@ -290,7 +292,7 @@ pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32
     if a.sim.is_horde() {
         a.sim.pro.cash = cash
         if shift > 0 { a.sim.horde[0].round = shift - 1; a.sim.horde[0].left = 0; a.sim.horde[0].rest = 0.05 }
-        if on == 1 { a.sim.horde[0].power = true; for i in 0..3u64 { a.sim.open_door(i) } }
+        if on == 1 { a.sim.horde[0].power = true; a.sim.put_together(); for i in 0..4u64 { a.sim.open_door(i) } }
         if egg < 3 { a.sim.lay(egg, a.sim.me.x, a.sim.me.z) } else if egg > 9 && egg < 13 { a.sim.lay(egg - 10, a.sim.me.x + 3.5, a.sim.me.z - 1.0) }
         a.tape.cut()
     }
@@ -357,7 +359,7 @@ pub fn dodo_floats(h: u64, what: u32, mut out: [f32]) -> u32 {
     n
 }
 
-/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer, the place on the map panel, the recording: 0 none, 1 going on, 2 the next still is due, 3 it starts afresh and needs a still, 4 one is being watched; how bad the connection should pretend to be; how often the recording being watched had to be put right; how hard each motor of a controller turns and for how many milliseconds, see `Rumble`; whether to draw outlines only; the most pictures a second, or 0), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number, then the next tick wanted from each dodo), 5 what was recorded since last asked.
+/// Copy a word array out: 0 draw runs, 1 mesh indices, 2 status (screen, asks, buzz, device, quality, standing still, phase, raid ticks, pointer, the place on the map panel and 16 for each step in the map's style, the recording: 0 none, 1 going on, 2 the next still is due, 3 it starts afresh and needs a still, 4 one is being watched; how bad the connection should pretend to be; how often the recording being watched had to be put right; how hard each motor of a controller turns and for how many milliseconds, see `Rumble`; whether to draw outlines only; the most pictures a second, or 0), 3 what to tell the others (the first tick, then turns), 4 how the shared raid stands (dodos, this one, ticks agreed on, who is slow or 9, last comparison: its tick and number, then the next tick wanted from each dodo), 5 what was recorded since last asked.
 @export("dodo_words")
 pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -365,7 +367,7 @@ pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     if what == 2 {
         let dev: u32 = match a.ui.dev { .Mouse => 0u32, .Pad => 1, .Touch => 2 }
         let phase: u32 = match a.sim.phase { .Base => 0u32, .Raid => 1, .Won => 2, .Lost => 3 }
-        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32(), a.pointer(), a.charted(), if a.watching() { 4u32 } else { a.taping() }, a.rough, if a.watching() { a.show[0].strays } else { 0u32 }, a.rumble.levels, a.rumble.hold, if a.spy.wire && a.testing() { 1u32 } else { 0 }, a.set.cap] { state.push(v) }
+        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32(), a.pointer(), a.charted() + a.set.chart * 16, if a.watching() { 4u32 } else { a.taping() }, a.rough, if a.watching() { a.show[0].strays } else { 0u32 }, a.rumble.levels, a.rumble.hold, if a.spy.wire && a.testing() { 1u32 } else { 0 }, a.set.cap] { state.push(v) }
     }
     if what == 3 && a.news.len() > 0 { state.push(a.news_from.to_u32()); for v in a.news { state.push(v) } }
     if what == 4 && a.together() {

@@ -19,7 +19,8 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Time pressure from weather | Wind turns at 8 minutes, full cyclone at 13 | Tested | `tests/coast.cjs cyclone` |
 | Enemies as readable states | Idle, wary, investigate, search, combat, dazed, running away; the wounded break for cover or run for help | Tested in part | Sim tests, except breaking for cover |
 | Tells before danger | Meter, "!", laser, snort and wind-up | Tested in part | Boar and clerk in sim tests |
-| Alerts spread, tracking is not perfect | Calls to neighbours, last known place only | Tested | Sim tests |
+| Alerts spread, tracking is not perfect | Calls to neighbours, last known place only; a search that checks cane, rooms and corners and is shared out; one or two go round to the dodo's side | Tested in part | Sim tests, 3,840 robot raids; no person has played against it yet |
+| Crowds push, bunch at doors and ripple from blasts | Weight and closeness decide the push; small squash with spring back | Tested in part | Sim tests, 120 scripted horde nights before and after; no person has judged it yet |
 | Senses: sight, sound, cover | Cone, noise by action and surface, cane hides | Tested | Sim tests |
 | Limited sight, sound as second channel | Darkened world, noise rings, sound placed round the head, walls that muffle, a tread for each kind, murmurs, three echoes | Tested | `tests/ears.cjs` measures each ear, `hear_tests.blood`; rings and dark reviewed; not yet judged by ear |
 | Learnable recoil on the reticle | Kick, drift and settle per gun | Tested | Sim test |

@@ -9,14 +9,14 @@ pub const M_FOE_END: u32 = 440
 pub const FOE_PLAIN: u32 = 200
 
 priv const BODY: u32 = 0
-priv const HEAD: u32 = 1
+const HEAD: u32 = 1
 priv const UPPER: u32 = 2
 priv const FORE: u32 = 3
 priv const THIGH: u32 = 4
 priv const SHIN: u32 = 5
 priv const TAIL: u32 = 6
 priv const SKIRT: u32 = 7
-priv const CAP: u32 = 8
+const CAP: u32 = 8
 
 priv const GILT: u32 = 0xd9a441
 priv const HIDE: u32 = 0x6b4226
@@ -528,7 +528,7 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
     // Where the gun is. Not looking for anyone, they hold it across them.
     let ready = if alert { 1.0f32 } else { 0.0 }
     let low = (if alert { 0.35 } else { 0.62 }) * (1.0 - aim)
-    let hold = ID.go(q.grip_x + sway * 0.2, q.grip_y + bob + aim * 0.06 + breath * 0.004, q.grip_z).pitch(low - load - k.flash * 0.1).yaw(low * 0.75)
+    let hold = ID.go(q.grip_x + sway * 0.2, q.grip_y + bob + aim * 0.06 + breath * 0.004, q.grip_z).pitch(low - load - k.flash.abs() * 0.1).yaw(low * 0.75)
     let armed = fall < 0.5 && !calls && kind != sim.TEMP
     let scale = 1.12 / q.size
     if armed { c.draw(gun, root.mul(hold).size(scale), clean, true) }
