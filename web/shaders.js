@@ -993,6 +993,10 @@ void main() {
     else if (r < q.z + 1.8) for (int i = -3; i <= 4; i++) open += smoothstep(1.8, 0.35, r - texelFetch(uRays, ivec2((int(j) + i) & 255, 0), 0).r) * (i == -3 ? 1.0 - x : i == 4 ? x : 1.0);
   }
   float seen = eyes * open / 7.0;
+  // The dodo's sight is lit like the beam of a torch: a hot middle, weaker light round it, and all of it fading with distance.
+  // Nothing in it goes darker than about half, so whoever stands at the side can still be made out. Close by it is even all round.
+  float side = off / uCone.x, away = 1.0 / (1.0 + r * r / 110.0), beam = 0.50 + away * (0.12 + 0.95 * exp(-side * side * 6.5));
+  c *= mix(1.0, mix(beam, 1.0, smoothstep(3.0, 0.4, r)), seen * min(uCone.z, 1.0));
   float dim = (1.0 - seen) * min(uCone.z, 1.0), deep = max(uCone.z - 1.0, 0.0);
   float l = dot(c, vec3(0.3, 0.55, 0.15));
   c = mix(c, (vec3(l) * vec3(0.62, 0.80, 1.05) * 0.16 + c * 0.20) * (1.0 - deep), dim * (0.86 + 0.14 * deep));
