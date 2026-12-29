@@ -18,7 +18,7 @@ These are the numbers on Fair. Gentle and Harsh change them; see [Settings and s
 | The Factor | 430 | 2 | The Dissent | 17 m | 2.4 m a second | 0.9 s | 11 each, 8 at once |
 | The Chief Bailiff | 380 | 2 | none | 14 m | 3.5 m a second | 0.95 s | 32 |
 | Tracker | 44 | none | none | 11 m | 5.3 m a second | 0.5 s | 15 |
-| The Cartographer | 300 | 1 | Ti-Kreol | 22 m | 3 m a second | 1.1 s | 11 |
+| The Cartographer | 560 | 2 | Ti-Kreol | 22 m | 3 m a second | 0.95 s | 14 |
 | Temp | 34 | none | none | 13 m | 3 m a second | 0.4 s | 21 |
 <!-- end -->
 
@@ -80,11 +80,11 @@ He leaves the paymaster's key, 180 rupees or more, two ducats, a Company plate a
 ## The Cartographer
 <!-- also: boss cartographer general flags rockets rocket shells shelling bombs falling from the sky semaphore signal highlands third map maker -->
 
-A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlands](highlands.md) on about two trips in three. He has 300 health and light armour. When he sees you he raises two flags, waves for a second, and the station sends three rockets, or five once he is below half health. The red rings show where they come down. The first lands where you were heading, two seconds after his flags come down.
+A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlands](highlands.md) on about two trips in three. He has 560 health and real armour, and small wounds do not spoil his aim. As soon as he sees you he raises two flags, waves for a second, and the station sends four rockets, or six once he is below half health. When a third of his health is gone, and again at two thirds, he calls for more without waving, so watch the ground. The red rings show where they come down. The first lands where you were heading, two seconds after his flags come down.
 
 - **Turn round.** The first rocket is meant for where you were going.
 - **Get under a roof.** He never calls for rockets on anyone indoors.
-- **Hit him hard while he waves**, with a rifle, a shotgun up close or a powder tin, and he loses count.
+- **Hit him hard while he waves**, with a rifle, a well-aimed shot or a powder tin, and he loses count for a moment.
 - **Go to him.** He will not call them closer than 6 metres to himself. Then he only has a pistol.
 
 His rockets do not know their colleagues, so let his guards stand in the rings. He leaves the cartographer's key, 160 rupees or more, a Long Sunday with a monocle, and hard rounds.
