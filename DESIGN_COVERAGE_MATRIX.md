@@ -41,7 +41,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Work that never runs out | Three small jobs at a time, from 24, on a second page of the errand board; fresh ones after each trip, no clock | Tested | Rules, and mouse, touch and controller in a browser; rewards not yet judged by a person |
 | The story: mend the ship, go back for the others | Opening, wreck in the Nest, two makeshift parts, first launch, a hen who packs bandages; then the Chief Bailiff's Pendulum, another gearbox, second launch, a family of three who forage | Both launches tested with mouse, touch and controller (`tests/ship.cjs`) | The second launch has not been played by a person. The third and the last are not built |
 | Items show why to keep them | "Wanted for" and "Needed to" notes | Built | |
-| Useful friction, not busywork | Search takes time; take all, store all, sort | Tested | Browser |
+| Useful friction, not busywork | Search takes time; hold to take all or only the valuables, store all, sort by type or value, a price and weight on each square, the best find and the first to leave marked | Tested | Browser, `tests/loot.cjs` on three devices |
 | Status always readable | Health, wind, load, clock, rounds, bleeding; health also in the heading of pockets and map, which do not stop the raid | Tested | Browser screens, `design.cjs` pictures |
 | Safe place feels different | Lamplit Nest with its own music, which grows from a scrape in the earth to an island hut as it is improved | Built (`tests/home.cjs`) | Music unheard; level 2 only adds to the hut until there is a grander stage |
 | Difficulty as a contract | Three levels, chosen each trip, and four tweaks on top | Built | Untuned |
