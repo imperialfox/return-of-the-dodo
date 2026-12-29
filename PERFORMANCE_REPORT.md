@@ -138,6 +138,10 @@ Leaves went from two triangles to four, and a leaf inside a neighbouring clump i
 
 Measured together with the trees above, against the build before both, same method on a busier machine: meadow 1,093 to 1,152 ms, village 1,229 to 1,277, beach 1,167 to 1,178, wood 1,787 to 1,856, highland forest 1,479 to 1,553, so 1 to 5% for the two together. Up to 6 more draws in the village. Not measured on the Mac or an iPhone.
 
+### Footprints that wear away (2026-12-29)
+
+211 footprints in and around one picture took 1108 ms against 1074 ms with none, about 3%, in a software-drawn browser at 1280 by 720 (middle of nine, by turns). There may be 200 at High, 60 at Low and none on Saver. Not measured on the Mac or an iPhone.
+
 ### The same scenery, made cheaper (2026-12-29)
 
 `tests/cost.cjs` found the second round of scenery up to 26% slower (the tea house). Each material looked up the noise inside its own branch, and a machine that runs all branches pays for all of them. Now every material shares two looks. Trees have fewer, larger leaves, climbers a third fewer, boulders a third of the triangles. With the shadow taps of the graphics levels written out, the seven places came out 1 to 9% slower than those levels without this scenery, 7% on average, with 6 to 18% more triangles. The test swings by about 5% from run to run. On Saver nothing stands along the walls and no small animals come, on Low half as many come.
