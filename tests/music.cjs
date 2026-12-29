@@ -84,8 +84,7 @@ const parts = [0, 1, 2].map(wav);
   await g.shot(`${out}/music_help.jpg`); await g.hit(801); await g.shot(`${out}/music_credits.jpg`);
   check(await g.page.evaluate(() => dodo.state[0]) === 15, 'How to play leads to the credits'); await g.hit(802); await g.hit(800);
   await g.warp(-20, 20, 5); check(await g.asked() === 2, 'a quiet island has the symphony', await g.asked());
-  // The next part is lined up nine seconds before its turn, so a slow machine may already have two.
-  h = await g.heard(); check(h.n === 2 && (h.on === 1 || h.on === 2), 'and it is playing', h);
+  h = await g.heard(); check(h.n === 2 && h.on === 1, 'and it is playing', h);
   await g.warp(-20, 20, 790); check(await g.asked() === 4, 'the cyclone has Swan Lake', await g.asked());
   ctx.gone = 'swan'; await g.heard(); await g.page.evaluate(() => { const t = dodo.sound.tunes; t.stop(0); t.n = 0; }); await g.step(2); await g.page.waitForTimeout(2200); h = await g.heard();
   check(h.n === 0, 'a part that will not load gives way to the music made by the game', h); ctx.gone = '';
