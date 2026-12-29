@@ -545,8 +545,7 @@ void main() {
 };
 
 // Whatever lies flat on a floor or a wall. The numbers are those in game/art/marks.blood: 0 a spray, 1 a pool, 2 a bullet hole, 3 a footprint.
-export const marks = {
-  vs: HEAD + FRAME + `
+const MARK_VS = HEAD + FRAME + `
 layout(location=0) in vec2 aQ;
 layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iC; layout(location=7) in vec2 iD;
 out vec2 vQ; out vec3 vP; flat out vec3 vN; flat out vec3 vT; flat out vec4 vK; flat out float vS;
@@ -559,7 +558,10 @@ void main() {
   // Judged a little nearer than it is, so boards, flagstones and the grain of the land do not swallow it.
   vec4 q = uView * vec4(p, 1.0), near = uView * vec4(p + normalize(uEye.xyz - p) * 0.07, 1.0);
   gl_Position = vec4(q.xy, near.z / near.w * q.w, q.w);
-}`,
+  if ((iB.w > 5.5) != NOOK) gl_Position = vec4(0.0, 0.0, -2.0, 1.0); // the other program's
+}`;
+export const marks = {
+  vs: MARK_VS.replace('NOOK', 'false'),
   fs: HEAD + FRAME + LIGHT + `
 in vec2 vQ; in vec3 vP; flat in vec3 vN; flat in vec3 vT; flat in vec4 vK; flat in float vS; out vec4 o;
 vec3 hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
@@ -632,9 +634,21 @@ void main() {
 }`,
 };
 
+// Shade in a room: round the foot of a thing, or in from the walls. It only darkens what is there. A program of its own, because it covers whole floors and the one for marks is long.
+export const nooks = {
+  vs: MARK_VS.replace('NOOK', 'true'),
+  fs: HEAD + `
+in vec2 vQ; flat in vec4 vK; flat in float vS; out vec4 o;
+void main() {
+  vec2 e = abs(vQ) - vK.yz; float d = vK.x > 6.5 ? -max(e.x, e.y) : length(max(e, 0.0));
+  float k = d < 0.0 ? 0.0 : 1.0 - min(d / vS, 1.0);
+  o = vec4(0.0, 0.0, 0.0, k * k * vK.w);
+}`,
+};
+
 export const dust = {
   vs: HEAD + FRAME + `
-layout(location=0) in vec2 aQ;
+layout(location=0) in vec2 aQ; uniform highp sampler2DShadow uShadow;
 layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iC; layout(location=7) in vec2 iD;
 out vec2 vQ; out vec4 vC; flat out float vK; out float vS;
 void main() {
@@ -651,6 +665,8 @@ void main() {
     p += (r * q.x + u * q.y) * s;
   }
   gl_Position = uView * vec4(p, 1.0);
+  // A mote is only seen where the sun falls on it. Asked once for each, not at every dot.
+  if (iD.y > 0.5) { vec3 q = (uSunView * vec4(iA.xyz, 1.0)).xyz * 0.5 + 0.5; vC.a *= 0.02 + 0.98 * textureLod(uShadow, vec3(q.xy, q.z - 0.0012), 0.0); }
   // A big flash stands on the ground, not in it: without this the near half of a blast is cut off along a straight line.
   if (k > 3.5 && k < 5.5 && s > 1.0) { vec4 m = uView * vec4(iA.xyz + v * s * 0.9, 1.0); gl_Position.z = m.z / m.w * gl_Position.w; }
 }`,

@@ -60,6 +60,8 @@ pub struct Scene {
     st: f32, ct: f32, cp: f32
     /// 1 indoors, 0 out: how far the treetops before a building part for whoever is in it.
     indoors: f32
+    /// What place the light leans towards: see mood.blood.
+    pub mood: Mood
     /// The room the dodo is in or was in last, for the daylight that fills it.
     room: sim.Rect
     pub zoom: f32
@@ -180,7 +182,7 @@ pub const RAYS: u64 = 256
 
 pub fn Scene.new() -> Scene {
     Scene {
-        stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
+        stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, mood: NO_MOOD, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
         aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, dodo_size: 1.0, owl: false, unlit: false, adrift: false, fly_x: 0.0, fly_z: 0.0,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
@@ -478,6 +480,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
         if home { 0.0 } else { c.indoors * 0.20 }, c.indoors, half, LENS,
     ]
     for i in 0..44u64 { c.frame[32 + i] = rest[i] }
+    if !home { c.tinge(storm) }
     c.frame[76] = st
     c.frame[77] = ct
     c.frame[78] = if c.indoors > 0.02 { c.indoors * 0.62 } else { 0.0 }
@@ -556,6 +559,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.late = (1.0 - sim.sat(alpha)) * sim.TICK
     c.face = sim.wrap_pi(c.face_from + sim.wrap_pi(c.face_to - c.face_from) * alpha)
     c.pose(dt)
+    if c.adrift { c.feel(s.world, c.fly_x, c.fly_z, dt) } else { c.feel(s.world, px, pz, dt) }
     if c.adrift { c.follow(c.fly_x, s.world.y(c.fly_x, c.fly_z), c.fly_z, 0.0, 0.0, 0.0, dt) } else { c.follow(px, py, pz, lx, lz, s.me.ads, dt) }
     c.lens(s, px, py, pz)
     c.gaps(s, alpha, px, pz)

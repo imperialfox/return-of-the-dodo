@@ -2,7 +2,7 @@
 namespace art
 
 @derive(Copy, Eq)
-pub enum Puff { Smoke, Streak, Chip, Ring, Flash, Glow, Feather, Flame, Drop, Bird }
+pub enum Puff { Smoke, Streak, Chip, Ring, Flash, Glow, Feather, Flame, Drop, Bird, Mote }
 
 @derive(Copy)
 pub struct Bit {
@@ -25,7 +25,7 @@ pub const CASES: u64 = 160
 pub const CASE_BRASS: u32 = 0xe0a83c
 pub const CASE_PAPER: u32 = 0xc03a28
 
-priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow => 5.0, .Feather => 6.0, .Flame => 7.0, .Drop => 9.0, .Bird => 10.0 } }
+priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip => 2.0, .Ring => 3.0, .Flash => 4.0, .Glow | .Mote => 5.0, .Feather => 6.0, .Flame => 7.0, .Drop => 9.0, .Bird => 10.0 } }
 
 pub fn Scene.spawn(mut c: Scene, b: Bit) { if c.bits.len() < 520 { c.bits.push(Bit { max: b.life, ..b }) } }
 
@@ -424,7 +424,7 @@ fn Scene.glint(mut c: Scene, x: f32, y: f32, z: f32) { c.burst(Bit { kind: .Glow
 
 /// A line runs from the bit's own place to (ex, ey, ez).
 priv fn Scene.put_bit(mut c: Scene, b: Bit, ex: f32, ey: f32, ez: f32, a: f32) {
-    for v in [b.x, b.y, b.z, b.size, ex, ey, ez, kind_no(b.kind), b.r, b.g, b.b, a, b.spin, 0.0f32] { c.dust.push(v) }
+    for v in [b.x, b.y, b.z, b.size, ex, ey, ez, kind_no(b.kind), b.r, b.g, b.b, a, b.spin, if b.kind == .Mote { 1.0 } else { 0.0f32 }] { c.dust.push(v) }
 }
 
 /// The same for anything that is a spot and not a line.
@@ -481,14 +481,10 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         let (r, g, b): (f32, f32, f32) = if roll < 0.6 { (0.52, 0.62, 0.22) } else if roll < 0.85 { (0.80, 0.52, 0.16) } else { (0.74, 0.24, 0.10) }
         let x = px + c.whim.range(-16.0, 12.0)
         let z = pz + c.whim.range(-12.0, 9.0)
-        c.spawn(Bit { kind: if storm > 0.2 || c.whim.chance(0.6) { .Chip } else { .Feather }, x, y: s.world.y(x, z) + c.whim.range(0.6, 3.2), z, vx: 1.3 + storm * 9.0 + gale * 6.5, vy: 0.2, vz: 0.4 + storm * 3.0, life: c.whim.range(2.0, 4.0), size: 0.08, r, g, b, fall: 0.35, drag: 0.1, spin: c.whim.range(0.0, 6.0), ..BIT })
+        // Not under a roof.
+        if s.world.inside(x, z) < 0 { c.spawn(Bit { kind: if storm > 0.2 || c.whim.chance(0.6) { .Chip } else { .Feather }, x, y: s.world.y(x, z) + c.whim.range(0.6, 3.2), z, vx: 1.3 + storm * 9.0 + gale * 6.5, vy: 0.2, vz: 0.4 + storm * 3.0, life: c.whim.range(2.0, 4.0), size: 0.08, r, g, b, fall: 0.35, drag: 0.1, spin: c.whim.range(0.0, 6.0), ..BIT }) }
     }
-    // Dust and pollen hang in the sun.
-    if s.world.outdoors() && storm < 0.1 && s.rain() < 0.2 && c.whim.chance(dt * 10.0) {
-        let x = px + c.whim.range(-9.0, 9.0)
-        let z = pz + c.whim.range(-7.0, 6.0)
-        if s.world.inside(x, z) < 0 { c.spawn(Bit { kind: .Glow, x, y: s.world.y(x, z) + c.whim.range(0.4, 2.4), z, vx: 0.16 + gale, vz: c.whim.range(-0.08, 0.08), vy: c.whim.range(-0.03, 0.07), life: c.whim.range(3.0, 5.0), size: c.whim.range(0.020, 0.036), r: 1.0, g: 0.86, b: 0.58, a: 0.62, drag: 0.0, ..BIT }) }
-    }
+    if s.world.outdoors() { c.motes(s, px, pz, gale, dt) }
     if s.world.map == 0 { c.kitchens(s.world, storm + gale * 0.5, dt) }
     // The mill still smokes; so does the Factor.
     if s.world.map == 0 && c.rng.chance(dt * 5.0) && c.visible(49.0, -40.0, 14.0) { c.spawn(Bit { x: 49.0, y: 9.6, z: -40.0, vx: 1.2 + storm * 5.0 + gale * 3.5, vy: 1.4, vz: 0.5, life: 4.0, size: 0.8, grow: 0.6, r: 0.42, g: 0.40, b: 0.40, a: 0.42, spin: c.rng.range(0.0, 6.0), drag: 0.1, ..BIT }) }

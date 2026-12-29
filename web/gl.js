@@ -41,7 +41,7 @@ export class Renderer {
     this.samples = n && n.length ? Math.min(4, n[0]) : (half ? 0 : 4);
     this.prog = {};
     // Compile everything first, then link-check, so drivers can work in parallel.
-    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, show: S.show, icon: S.icon, ui: S.ui }).flatMap(([k, v]) => (GRADED.includes(k) ? (k === 'occlude' ? ['full'] : ['full', 'plain']).map((q) => [`${k} ${q}`, this.compile(S.at(v, q))]) : [[k, this.compile(v)]]));
+    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, nooks: S.nooks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, show: S.show, icon: S.icon, ui: S.ui }).flatMap(([k, v]) => (GRADED.includes(k) ? (k === 'occlude' ? ['full'] : ['full', 'plain']).map((q) => [`${k} ${q}`, this.compile(S.at(v, q))]) : [[k, this.compile(v)]]));
     for (const [k, p] of jobs) this.prog[k] = this.finishLink(k, p);
     this.frameBuf = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.frameBuf);
@@ -308,12 +308,15 @@ export class Renderer {
     if (land) { gl.bindVertexArray(land.vao); if (this.wire) this.string(land, 1); else gl.drawElements(gl.TRIANGLES, land.count, land.type, 0); this.stats.draws++; this.stats.tris += land.tris; }
     // Marks bring their colour already weighed by how solid they are, so that lamplight can be added and cover nothing.
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (f.markCount) { u = this.use('marks'); this.light(u, f); gl.depthMask(false); gl.bindVertexArray(this.markVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.markCount / 14); gl.depthMask(true); this.stats.draws++; }
+    // The shade of a room comes first in the list, if there is any.
+    let shades = 0; while (shades * 14 < f.markCount && f.marks[shades * 14 + 7] > 5.5) shades++;
+    if (shades) { this.use('nooks'); gl.depthMask(false); gl.bindVertexArray(this.markVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, shades); gl.depthMask(true); this.stats.draws++; }
+    if (f.markCount > shades * 14) { u = this.use('marks'); this.light(u, f); gl.depthMask(false); gl.bindVertexArray(this.markVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.markCount / 14); gl.depthMask(true); this.stats.draws++; }
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const water = this.meshes.get(f.world + 1);
     if (water) { u = this.use('sea'); this.light(u, f); gl.bindVertexArray(water.vao); gl.depthMask(false); gl.drawElements(gl.TRIANGLES, water.count, water.type, 0); this.stats.draws++; }
     gl.depthMask(false);
-    if (f.dustCount) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); this.use('dust'); gl.bindVertexArray(this.dustVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.dustCount / 14); this.stats.draws++; }
+    if (f.dustCount) { gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = this.use('dust'); this.bind(u.uShadow, 0, this.shadowTex); gl.bindVertexArray(this.dustVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.dustCount / 14); this.stats.draws++; }
     if (f.rain[0] > 0) {
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); u = this.use('rain'); this.bind(u.uCover, 0, this.covers?.[f.map] || this.blank);
       gl.uniform4fv(u.uRain, f.rain); gl.uniform1f(u.uPixel, 1 / (f.frame[75] * rh));
