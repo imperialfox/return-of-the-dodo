@@ -23,7 +23,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  trial 
   await go(''); const own = (await read()).own; let s = await read(); check(s.screen === S.Title && !s.held, 'an ordinary address opens the title', s.screen);
   await go('#try-nothing-like-it'); s = await read(); check(s.screen === S.Title && !s.held, 'and so does one that names nothing', [s.screen, s.held]);
 
-  const LOOK = { 'rum-still': 'Distil it into', engine: 'light the fire', 'motion-blur': 'Roll, turn quickly', sneaking: 'Checkpoint at dusk', cartographer: 'just ahead' };
+  const LOOK = { 'rum-still': 'Distil it into', engine: 'light the fire', 'motion-blur': 'Roll, turn quickly', sneaking: 'Checkpoint at dusk', cartographer: 'just ahead', factor: 'in his office' };
   for (const [name, word] of Object.entries(LOOK)) {
     await go(`#try-${name}`); s = await read(); check(s.screen === S.Play && s.phase === 1 && s.on === 1 && s.held, `${name} opens at once`, s);
     check(await says(word), `${name} says what there is to do`, (await words(page)).map((w) => w.s)); await g.shot(`${out}/trial_${how}_${name}.jpg`);

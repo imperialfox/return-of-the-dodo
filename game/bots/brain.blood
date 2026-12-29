@@ -436,7 +436,7 @@ priv fn Brain.fight(mut b: Brain, s: sim.Sim, mut w: sim.Intent, i: u64) {
     if l > 1.0 { w.mx /= l; w.mz /= l }
 
     // Warnings: a charge, a laser about to end, a stamp.
-    let warned = mood == .Charge && d < 7.0 || mood == .Windup && m.t > m.warning() * 0.8 && d < 5.0 || kind == sim.AUDITOR && m.aim > 0.88 && m.sees
+    let warned = mood == .Charge && d < 7.0 || mood == .Windup && kind != sim.FACTOR && m.t > m.warning() * 0.8 && d < 5.0 || m.committed() && m.sees && d < sim.FAN_R || kind == sim.AUDITOR && m.aim > 0.88 && m.sees
     if warned && !b.memos[i].answered {
         b.memos[i].answered = true
         if b.rng.chance(b.hands.dodges) {

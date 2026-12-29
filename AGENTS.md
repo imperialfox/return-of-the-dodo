@@ -48,6 +48,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Food and drink in a browser | `node tests/food.cjs mouse`, `touch`, `pad` |
 | Locked rooms in a browser | `node tests/doors.cjs mouse`, `touch`, `pad` |
 | The Chief Bailiff in a browser | `node tests/chief.cjs mouse`, `touch`, `pad` |
+| The Factor: his wedge, his loading, his purse, his drawer | `blood test game/sim/factor_tests.blood`, `node tests/factor.cjs mouse`, `touch`, `pad` |
 | Walking with the pockets, a search or the map open | `node tests/roam.cjs mouse`, `touch`, `pad` |
 | The card a mouse gets on any item, what a find is worth beside yours, matching rounds, the load, the nearest way out | `node tests/compare.cjs mouse`, `touch`, `pad` |
 | Keeping things, and holding a button before something dear goes | `node tests/keep.cjs mouse`, `touch`, `pad` |

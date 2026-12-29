@@ -69,10 +69,12 @@ The beak keeps its job: anyone near who has not noticed the dodo is still pecked
 | Rat auditor | Rifle at distance | A laser line for just over a second | Break the line |
 | Macaque | Fast flanker, burst gun | Chatter | Hold a wall |
 | Boar bailiff | Armoured charger | Snort and a wind-up | Dodge; it dazes itself on walls |
-| The Factor | Boss, shotgun and armour | Slow and loud | Hard rounds, distance |
+| The Factor | Boss, a shot as wide as a doorway, armour, paid help | Soft while he loads or pays | Cover or a step aside, then shoot while his gun is open |
 | The Cartographer | Boss, calls rockets down on you | Flags in the air for a second, then red rings | A roof, a hard hit while he waves, or getting close |
 | The Chief Bailiff | Boss, tusks and a plate | Soft while dazed, slow to turn | Stand in front of something solid, then step aside |
 | The Tracker | Highlands only. Poor eyes, a good nose, teeth | Water, rain, chilli; stops short when hurt | Wade the river, or turn round and shoot it while it circles |
+
+The Factor fights from his desk in the mill (`game/sim/factor.blood`). His shot covers a wedge drawn on the ground; past two thirds of the raise he no longer turns, so a step aside works, and cover stops all of it. After two rounds he loads where he stands for 2.3 seconds without his armour. While he has clerks he holds up a purse for 1.3 seconds: a hit makes him drop 80 rupees, otherwise two clerks are quicker and cannot be staggered for 8 seconds. At half health he throws three tins at the dodo's cover and gets out of sight, and then fires both barrels in a row. From beyond 11 metres he goes back to his office and waits. In horde mode only the gun is his.
 
 The Chief Bailiff walks the yard outside the pay office about two raids in three. From a distance he charges up to three times running, the second and third with less warning. Hurting him does not cut a warning short. Running into something solid ends that and leaves him dazed for 2.6 seconds without his armour. Up close he rears up for about a second and stamps: a red ring shows how far it reaches, and a dodge or a few steps back avoids all of it. As he drops below half health he whistles once for two bailiffs. He never runs away. He leaves the paymaster's key, 180 or more rupees, two ducats, two rum tonics and a Company plate.
 
