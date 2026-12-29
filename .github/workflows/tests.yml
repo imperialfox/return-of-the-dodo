@@ -54,11 +54,18 @@ jobs:
           mkdir -p ~/.local/blood && tar xzf /tmp/$f -C ~/.local/blood
       - run: command -v wasm-ld || { command -v wasm-ld-18 && sudo ln -s "$(command -v wasm-ld-18)" /usr/local/bin/wasm-ld; } || { sudo apt-get update -q && sudo apt-get install -yq lld-18 && sudo ln -sf /usr/bin/wasm-ld-18 /usr/local/bin/wasm-ld; }
       - run: scripts/build.sh
-      - name: Rule tests
-        run: PATH="$HOME/.local/blood:$PATH" blood test | tail -40
-        shell: bash
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist, retention-days: 3 }
+  rules:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: ~/.local/blood, key: 'blood-${{ env.BLOOD }}', fail-on-cache-miss: true }
+      - run: PATH="$HOME/.local/blood:$PATH" blood test | tail -40
+        shell: bash
   browser:
     needs: build
     if: ${{ needs.build.outputs.matrix != '[]' }}
@@ -88,8 +95,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: 'logs-${{ matrix.part.n }}', path: tests/out/logs, retention-days: 7 }
   result:
-    needs: [build, browser]
+    needs: [build, rules, browser]
     if: ${{ !cancelled() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-24.04
     steps:
-      - run: '[ "${{ needs.build.result }}" = success ] && { [ "${{ needs.browser.result }}" = success ] || [ "${{ needs.browser.result }}" = skipped ]; }'
+      - run: '[ "${{ needs.build.result }}" = success ] && [ "${{ needs.rules.result }}" = success ] && { [ "${{ needs.browser.result }}" = success ] || [ "${{ needs.browser.result }}" = skipped ]; }'

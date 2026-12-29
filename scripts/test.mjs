@@ -10,16 +10,16 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'); proc
 const argv = process.argv.slice(2), has = (n) => argv.includes(`--${n}`), opt = (n) => { const i = argv.indexOf(`--${n}`); return i < 0 ? null : argv[i + 1]; };
 
 const ALL = ['mouse', 'touch', 'pad'], S = {};
-/** A suite: seconds for one run, the ways it can be run, and what it needs. `alone`: it keeps real time, so a busy machine makes it fail falsely. */
+/** A suite: seconds for one run on GitHub's machines, four at a time (a thread's own machine takes about a third), the ways it can be run, and what it needs. `alone`: it keeps real time, so a busy machine makes it fail falsely. */
 const suite = (names, s, ways = ALL, more = {}) => { for (const n of names.split(' ')) S[n] = { s, ways, ...more }; };
-suite('about again chores compare find hatch home jobs keep loan marks roam sight', 5);
-suite('bar cartographer chief doors fidget food glass highlands horde parts proofs throw tracker wiki zoom blood', 12);
-suite('raid traps', 22); suite('melee ship tape', 30); suite('lab shelf', 38);
-suite('keys', 6, ['mouse', 'pad']); suite('weather', 13, ['mouse', 'touch']); suite('coast', 10, ['boat', 'cyclone', 'boss']);
-suite('flee foe gauge pace pointer speed', 7, ['']); suite('saves stick feel', 18, ['']); suite('design guns shots', 30, ['']); suite('music', 39, ['']);
-suite('faults', 100, ['']); suite('edge', 160, ['']); suite('monkey', 15, ['touch 3 500']); suite('together', 18, ['', 'highlands']);
-suite('smooth', 19, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true });
-suite('party', 80, [''], { alone: true, relay: true }); suite('wire', 60, [''], { alone: true, ext: 'mjs' }); suite('hall', 1, [''], { ext: 'mjs' });
+suite('about again chores compare find jobs keep loan marks roam sight', 15); suite('hatch', 20); suite('home', 40); suite('zoom', 32);
+suite('doors food glass fidget parts tracker', 60); suite('bar blood cartographer chief highlands proofs throw wiki', 82);
+suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
+suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch']); suite('coast', 42, ['boat', 'cyclone', 'boss']);
+suite('pace speed pointer shots', 18, ['']); suite('feel flee gauge stick', 35, ['']); suite('saves foe', 83, ['']); suite('guns', 130, ['']); suite('music', 170, ['']); suite('design', 200, ['']);
+suite('faults', 290, ['']); suite('edge', 220, ['coast', 'highlands']); suite('monkey', 27, ['touch 3 500']); suite('together', 70, ['', 'highlands']);
+suite('smooth', 16, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true });
+suite('party', 78, [''], { alone: true, relay: true }); suite('wire', 93, [''], { alone: true, ext: 'mjs' }); suite('hall', 1, [''], { ext: 'mjs' });
 const SHARED = 'together lobby nest smooth duel party wire hall';
 
 // Which suites cover which files. The first word of a rule says how: "screen" runs every way of playing, "rule" runs the mouse only.
@@ -60,8 +60,8 @@ const choose = (files) => {
     let known = false; if (!/^(wiki\/|game\/app\/pages)/.test(f)) game = true;
     for (const [re, how, names] of RULES) {
       const m = re.exec(f); if (!m) continue; known = true;
-      if (how === 'own') { if (S[m[2]]) add(m[2], m[1] === 'app' ? S[m[2]].ways : S[m[2]].ways.slice(0, m[2] === 'coast' ? 3 : 1), f); continue; }
-      for (const n of names.split(' ')) add(n, how === 'screen' || n === 'coast' ? S[n].ways : S[n].ways.slice(0, 1), f);
+      if (how === 'own') { if (S[m[2]]) add(m[2], m[1] === 'app' ? S[m[2]].ways : S[m[2]].ways.slice(0, 1), f); continue; }
+      for (const n of names.split(' ')) add(n, how === 'screen' || ['coast', 'edge'].includes(n) ? S[n].ways : S[n].ways.slice(0, 1), f);
     }
     if (!known) for (const n of ['raid', 'saves', 'design', 'faults']) add(n, S[n].ways.slice(0, 1), `${f}, which no rule in scripts/test.mjs names`);
   }
@@ -85,9 +85,9 @@ for (const n of (opt('also') || '').split(',').filter(Boolean)) { const [a, ...w
 const of = (k) => S[k.split(' ')[0]], cost = (k) => of(k).s, long = (a, b) => cost(b) - cost(a), keys = [...picked.keys()].sort(long);
 const spread = (ks, n) => { const bins = Array.from({ length: n }, () => ({ s: 0, ks: [] })); for (const k of ks) { const b = bins.reduce((a, c) => (c.s < a.s ? c : a)); b.ks.push(k); b.s += cost(k); } return bins.map((b) => b.ks).filter((b) => b.length); };
 const alone = keys.filter((k) => of(k).alone), rest = keys.filter((k) => !of(k).alone), total = (ks) => ks.reduce((a, k) => a + cost(k), 0);
-const shards = [...spread(rest, Math.min(8, Math.ceil(total(rest) / 300))), ...spread(alone, Math.min(3, Math.ceil(total(alone) / 130)))];
+const shards = [...spread(rest, Math.min(15, Math.ceil(total(rest) / 500))), ...spread(alone, Math.min(3, Math.ceil(total(alone) / 130)))];
 if (has('matrix')) { console.log(JSON.stringify(shards.map((ks, i) => ({ n: i + 1, of: shards.length, runs: ks.join(';'), relay: ks.some((k) => of(k).relay) })))); process.exit(0); }
-if (has('plan')) { const by = new Map(); for (const k of keys) by.set(picked.get(k), [...(by.get(picked.get(k)) || []), k]); for (const [why, ks] of by) console.log(`${why}\n    ${ks.join(', ')}`); console.log(keys.length ? `${keys.length} browser runs, about ${Math.ceil((total(rest) / 4 + total(alone)) / 60)} min here` : 'No browser suite covers this change. blood test is enough.'); process.exit(0); }
+if (has('plan')) { const by = new Map(); for (const k of keys) by.set(picked.get(k), [...(by.get(picked.get(k)) || []), k]); for (const [why, ks] of by) console.log(`${why}\n    ${ks.join(', ')}`); console.log(keys.length ? `${keys.length} browser runs, about ${Math.ceil((total(rest) / 12 + total(alone)) / 60)} min here` : 'No browser suite covers this change. blood test is enough.'); process.exit(0); }
 const mine = keys;
 if (!mine.length) { console.log('Nothing to run.'); process.exit(0); }
 
