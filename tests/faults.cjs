@@ -220,6 +220,8 @@ const cases = {
     const g = await open(); await g.step(3);
     const r = await g.page.evaluate(async () => {
       const { Post } = await import('./post.js'), nap = () => new Promise((r) => setTimeout(r, 30)), wall = {}, out = {};
+      // Packing and unpacking a dodo takes as long as the machine needs, so wait for it to be done, not for a time.
+      const until = async (done) => { for (let i = 0; i < 200 && !done(); i++) await nap(); };
       const join = (id) => {
         const q = { id, seen: null, up: false, turn: 0 };
         q.g = { shared: () => (q.up ? { next: [q.turn, 0] } : null), news: () => null, heard() {}, left() {} };
@@ -230,9 +232,9 @@ const cases = {
       look(); for (const q of all) { await q.post.open(); await nap(); look(); }
       out.seen = all.map((q) => [q.seen.me, q.seen.state, q.seen.seats.length]);
       // The first two go, come home at the same moment, and the first looks for company again at once.
-      const [a, b] = all; a.post.go(); await nap(); look(); await nap(); out.began = [a.up, b.up];
+      const [a, b] = all; a.post.go(); await nap(); look(); await until(() => a.up && b.up); out.began = [a.up, b.up];
       let t = performance.now(); const pass = (ms) => { for (const end = t + ms; t < end; t += 60) { a.post.tick(t); b.post.tick(t); } look(); };
-      pass(300); a.up = b.up = false; pass(120); a.seen = null; await a.post.open(); await nap(); pass(9000); await nap(); pass(120);
+      pass(300); a.up = b.up = false; pass(120); a.seen = null; await a.post.open(); await nap(); pass(9000); await until(() => a.post.note?.p); pass(120);
       out.again = [!!wall.a.note?.p, a.seen?.state, a.post.raid === null];
       // Closing the panel before the dodo is packed.
       const p = all[2].post; p.close(); const slow = p.open(); p.close(); await slow; await nap(); out.gone = p.note === null;
