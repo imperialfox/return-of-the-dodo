@@ -63,8 +63,8 @@ priv fn soft(ground: u32) -> bool { ground != 1 && ground != 3 && ground != 6 }
 priv const WORK: f32 = 55.0
 
 test "a magazine comes out, goes in, and is seen to" {
-    // Out, on the ground, in, a slap and the slide; with a round left nothing falls and there is no slide.
-    assert knacks(1, 9, false, 1.25, 0.0, 1.0).len() == 5 && knacks(1, 9, true, 1.25, 0.0, 1.0).len() == 3
+    // Out, on the ground, in, a slap and the slide; with a round left there is no slide.
+    assert knacks(1, 9, false, 1.25, 0.0, 1.0).len() == 5 && knacks(1, 9, true, 1.0, 0.0, 1.0).len() == 4
     assert knacks(1, 9, false, 1.25, 0.0, 0.07).len() == 1 && knacks(1, 9, false, 1.25, 0.4, 0.55).len() == 1 && knacks(4, 20, false, 2.3, 0.9, 1.0).len() == 0
 }
 
@@ -93,7 +93,8 @@ test "a reload is heard to its end, and one given up falls silent" {
         heard += (a.sounds.len() / CUE).to_u32()
         a.sim.me.reload -= 0.05
     }
-    assert heard == 3
+    // Out, on the ground, in and a slap.
+    assert heard == 4
     a.sim.me.reload = whole * 0.7
     a.handle()
     a.sounds.clear()

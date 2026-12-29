@@ -82,6 +82,7 @@ A small moon beside the eye in your health corner means that you are standing in
 When you carry nothing else to throw, Throw throws a pebble. There is always another. With tins in your pockets, Swap throw goes on past them to the pebble; on a controller it comes after the last thing on the hotbar.
 
 - A pebble is heard 9 metres from where it lands, and whoever hears it goes there to look. The pale ring shows how far.
+- They look round for about 4 seconds and go back to their post. There they stay on edge for 10 seconds: they notice you half as fast again, and walk off to look at a place or two near by. If they find nothing, they calm down. While you creep, the fan of somebody on edge is gold.
 - After the pebble comes a green coconut, if you carry one. Left lying, it draws a hungry clerk, macaque or Bailiff from 13 metres. They take about 7 seconds over it and see half as well meanwhile. Auditors do not eat at work.
 
 ## Morning, afternoon and dusk

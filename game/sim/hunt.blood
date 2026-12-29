@@ -34,6 +34,7 @@ pub fn Mob.mind_of(m: Mob) -> Wits { if m.wits is .Some(w) { w } else { FRESH } 
 pub fn Mob.sane(m: Mob) -> bool {
     if m.looked is .Some(q) { if q.len() > GLANCES { return false }; for p in q { if !(p.x.abs() < 99.0 && p.z.abs() < 99.0) { return false } } }
     if !m.crushed().sane() || !m.desk_sane() || !m.swipe_sane() { return false }
+    if m.edgy is .Some(e) { if !(e >= 0.0 && e <= HOMEWARD) { return false } }
     let w = m.mind_of()
     for v in [w.wx, w.wz, w.look, w.bx, w.bz, w.stuck, w.jx, w.jz, w.aside, w.flank, w.rest] { if !(v.abs() < 999.0) { return false } }
     w.jams <= JAMS
@@ -181,6 +182,83 @@ pub fn Sim.joined(s: Sim, i: u64) -> bool {
         if k != i && (mood == .Search || mood == .Combat) && s.mobs[k].whose() == s.mobs[i].whose() && dist(s.mobs[k].lx, s.mobs[k].lz, s.mobs[i].lx, s.mobs[i].lz) < 9.0 { return true }
     }
     false
+}
+
+// ── on edge ─────────────────────────────────────────────────────────────────────────────────────
+
+/// How long somebody stays where a noise came from before giving it up.
+pub const STAY: f32 = 4.2
+/// Back at its post it does not trust the quiet for this long, and goes to look at a place or two near by.
+pub const EDGE: f32 = 10.0
+/// It notices a dodo this many times as fast meanwhile.
+pub const JUMPY: f32 = 1.5
+/// Stands for still being on the way back to the post, when the time does not run yet.
+priv const HOMEWARD: f32 = 99.0
+/// After this many seconds on the way it is wary where it stands.
+priv const GIVE_IT: f32 = 25.0
+/// How fast it goes, against its usual walk, how many seconds off the places are, and how long it looks round there.
+priv const BRISK: f32 = 1.35
+priv const NEAR_BY: f32 = 3.0
+priv const FAR_OFF: f32 = 5.0
+priv const PEEK: f32 = 1.2
+
+/// Is it back at its post and not at ease yet?
+pub fn Mob.on_edge(m: Mob) -> bool { if m.edgy is .Some(e) { e <= EDGE } else { false } }
+
+/// It found nothing where the noise came from. Only the Company's staff wonder about that; bosses have people for it.
+fn Sim.unsettle(mut s: Sim, i: u64) { if s.mobs[i].whose() == COMPANY && !is_boss(s.mobs[i].kind) && s.horde.len() == 0 { s.mobs[i].edgy = .Some(HOMEWARD) } }
+
+/// One step of being on edge. Answers false for whoever is at ease, or still on the way back.
+fn Sim.prowl(mut s: Sim, i: u64, dt: f32) -> bool {
+    let .Some(e) = s.mobs[i].edgy else { return false }
+    if e > EDGE {
+        s.mobs[i].edgy = .Some(e - dt)
+        if s.mobs[i].going { return false }
+        let (x, z) = (s.mobs[i].hx, s.mobs[i].hz)
+        // Something may have caught its eye on the way: then it sets off again, unless it has been trying for long.
+        if dist(s.mobs[i].x, s.mobs[i].z, x, z) > 1.5 && e > HOMEWARD - GIVE_IT { s.head_for(i, x, z); return false }
+        s.mobs[i].edgy = .Some(EDGE)
+        s.mobs[i].t = 0.0
+        return false
+    }
+    let left = e - dt
+    if left <= 0.0 {
+        s.mobs[i].edgy = .None
+        s.mobs[i].t = 0.0
+        let (x, z) = (s.mobs[i].hx, s.mobs[i].hz)
+        s.head_for(i, x, z)
+        return false
+    }
+    s.mobs[i].edgy = .Some(left)
+    let pace = breed(s.mobs[i].kind).walk * BRISK
+    if s.mobs[i].going {
+        if s.travel(i, pace, dt) { s.mobs[i].going = false; s.mobs[i].t = 0.0 }
+        return true
+    }
+    s.halt(i, dt)
+    s.mobs[i].yaw = wrap_pi(s.mobs[i].yaw + (s.mobs[i].t * 2.1).sin() * dt * 2.6)
+    // No use setting off for somewhere it has no time to reach.
+    if s.mobs[i].t > PEEK && left > NEAR_BY { if s.somewhere_near(i, pace) is .Some(q) { s.head_for(i, q.x, q.z) } }
+    true
+}
+
+/// A place to look at, three to five seconds away: rather on the side the noise came from, and one it cannot see from here.
+priv fn Sim.somewhere_near(mut s: Sim, i: u64, pace: f32) -> Option<P2> {
+    let (x, z, hx, hz) = (s.mobs[i].x, s.mobs[i].z, s.mobs[i].hx, s.mobs[i].hz)
+    let to = yaw_of(s.mobs[i].lx - hx, s.mobs[i].lz - hz)
+    let best: f32 = -99.0
+    let at = p2(x, z)
+    for _k in 0..14u32 {
+        let a = s.rng.range(0.0, TAU)
+        let r = s.rng.range(NEAR_BY, FAR_OFF) * pace
+        let q = p2(hx + a.sin() * r, hz + a.cos() * r)
+        let far = dist(x, z, q.x, q.z)
+        if far < NEAR_BY * pace || far > FAR_OFF * pace || !s.world.walkable(q.x, q.z) || s.world.blocked(q.x, q.z, 0.4) { continue }
+        let score = s.rng.range(0.0, 1.0) + (a - to).cos() * 0.6
+        if !s.world.sees(x, z, q.x, q.z) { score += 0.5 }
+        if score > best { best = score; at = q }
+    }
+    if best > -90.0 { .Some(at) } else { .None }
 }
 
 // ── the ground ──────────────────────────────────────────────────────────────────────────────────

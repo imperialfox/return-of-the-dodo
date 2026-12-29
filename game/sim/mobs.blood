@@ -73,7 +73,7 @@ pub fn Sim.makes_out(s: Sim, i: u64, d: f32) -> f32 {
     let b = breed(s.mobs[i].kind)
     let ex = s.exposure(d) * s.doubt(i) * s.showing(s.mobs[i].x, s.mobs[i].z)
     let keen = if s.level() == 0 { 0.7 } else if s.level() == 1 { 1.0 } else { 1.35 }
-    maxf((0.35 + 2.4 * (1.0 - d / b.sight)) * ex * keen * s.tweak(TW_EYES), 0.12)
+    maxf((0.35 + 2.4 * (1.0 - d / b.sight)) * ex * keen * s.tweak(TW_EYES) * (if s.mobs[i].on_edge() { JUMPY } else { 1.0 }), 0.12)
 }
 
 pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
@@ -202,6 +202,7 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
                 return
             }
             if s.tempted(i, dt) { return }
+            if s.prowl(i, dt) { return }
             if s.mobs[i].going {
                 if s.travel(i, b.walk, dt) { s.mobs[i].going = false; s.mobs[i].t = 0.0 }
             } else {
@@ -239,7 +240,7 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
                 if s.mobs[i].t < 0.5 { s.face(i, s.mobs[i].lx, s.mobs[i].lz, 6.0, dt) } else { s.mobs[i].yaw = wrap_pi(s.mobs[i].yaw + (s.mobs[i].t * 1.7).sin() * dt * 2.2) }
                 if s.mobs[i].t > 1.6 && (s.mobs[i].t - dt) <= 1.6 { let _ = s.relight(i) }
                 // Nothing here. Help whoever called, if they have lost it too, or look round if it was sent here to.
-                if s.mobs[i].t > 1.2 && (s.mobs[i].looked is .Some(_) || s.joined(i)) { s.start_search(i) } else if s.mobs[i].t > 3.2 { s.give_up(i) }
+                if s.mobs[i].t > 1.2 && (s.mobs[i].looked is .Some(_) || s.joined(i)) { s.start_search(i) } else if s.mobs[i].t > STAY { s.give_up(i); s.unsettle(i) }
             }
         }
         .Search => s.search(i, dt),
@@ -276,6 +277,7 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
 
 pub fn Sim.give_up(mut s: Sim, i: u64) {
     s.mobs[i].notice = 0.0
+    s.mobs[i].edgy = .None
     s.turn_mood(i, .Idle)
     let x = s.mobs[i].hx
     let z = s.mobs[i].hz
