@@ -1,0 +1,107 @@
+/// What keeping at it is worth in the mill: small, short, and nothing anywhere else.
+namespace sim
+
+priv fn shift(round: u32) -> Sim {
+    let s = Sim.night_shift(7, 0, 1)
+    for _i in 0..480u32 { s.tick(idle_intent()) }
+    s.horde[0].round = round
+    s.horde[0].left = 0
+    s.mobs.truncate(1)
+    s.mobs[0].kind = CLERK
+    s
+}
+
+/// One shot up close, at the clerk or past it.
+priv fn shot(mut s: Sim, at: bool) {
+    s.me.hp = 1000.0
+    s.me.x = -12.0
+    s.me.z = 4.0
+    s.me.vx = 0.0
+    s.me.vz = 0.0
+    s.me.cool = 0.0
+    s.me.kick = 0.0
+    s.mobs[0].x = -12.0
+    s.mobs[0].z = 6.0
+    s.mobs[0].hp = 1000.0
+    s.mobs[0].mood = .Combat
+    s.shots.clear()
+    s.shots.push(Shot { x: if at { -12.0 } else { -9.0 }, z: 4.6, dx: 0.0, dz: 1.0, speed: 46.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 24.0, pen: 2, owner: s.mark(), steady: false, over: false, through: 0, met: 0 })
+    for _i in 0..40u32 { s.shots_tick(TICK) }
+}
+
+test "hits in a row are worth a little more, and a miss is worth nothing" {
+    let s = shift(4)
+    let n = hits_a_step(4)
+    for k in 1..n * 5 {
+        s.horde[0].run = .Some(Run { hit_t: 0.5, ..s.run() })
+        shot(mut s, true)
+        assert s.run().hits == k
+        assert s.streak() == minof(k / n, 3) && s.keen() <= 1.3001
+    }
+    s.horde[0].run = .Some(Run { hit_t: 0.5, ..s.run() })
+    shot(mut s, false)
+    assert s.run().hits == 0 && s.keen() == 1.0
+    // Nor does it wait for whoever stops.
+    shot(mut s, true)
+    assert s.run().hits == 1
+    for _i in 0..130u32 { s.run_tick(TICK) }
+    assert s.run().hits == 0
+    // Later it takes longer to earn.
+    for r in 1..40u32 { assert hits_a_step(r + 1) >= hits_a_step(r) && bar_size(r + 1) > bar_size(r) }
+    // Out on the island none of it is known.
+    let t = Sim.new(7)
+    t.landed()
+    t.missed()
+    t.go_double()
+    assert t.keen() == 1.0 && t.bounce() == 1.0 && !t.doubled() && !t.bar_full()
+}
+
+test "a full bar is spent on a few seconds of two shots for one" {
+    let s = shift(4)
+    s.me.hp = 1000.0
+    let w = idle_intent()
+    w.heal = true
+    s.tick(w)
+    assert !s.doubled()
+    for k in 0..bar_size(4) + 3 { assert s.bar_full() == (k >= bar_size(4)); s.felled() }
+    assert s.run().bar == bar_size(4)
+    let one = s.shots.len()
+    s.fire(0, fitted(s.pro.worn[0]))
+    assert s.shots.len() == one + 1
+    s.tick(w)
+    assert s.doubled() && !s.bar_full()
+    s.shots.clear()
+    let load = s.pro.worn[0].load
+    s.fire(0, fitted(s.pro.worn[0]))
+    assert s.shots.len() == 2 && s.pro.worn[0].load == load - 1
+    // Nothing goes into the bar while it is being spent, and it does not last.
+    s.felled()
+    assert s.run().bar == 0
+    for _i in 0..(TWICE * 60.0).to_u32() + 2 { s.run_tick(TICK) }
+    assert !s.doubled()
+}
+
+test "kills close together make it a touch faster, for a moment" {
+    let s = shift(4)
+    s.felled()
+    s.felled()
+    assert s.bounce() == 1.0
+    for _i in 0..9u32 { s.felled() }
+    assert s.bounce() > 1.0 && s.bounce() < 1.07
+    for _i in 0..100u32 { s.run_tick(TICK) }
+    assert s.bounce() == 1.0
+    s.felled()
+    assert s.run().chain == 1
+}
+
+test "a night keeps its bar, and one from before there was a bar goes on without" {
+    let s = shift(4)
+    for _i in 0..5u32 { s.felled() }
+    let .Some(q) = from_still(s.still_text()) else { assert false; return }
+    assert q.run().bar == 5
+    s.horde[0].run = .None
+    let .Some(p) = from_still(s.still_text()) else { assert false; return }
+    assert p.run().bar == 0
+    s.horde[0].run = .Some(Run { twice: 99.0, ..s.run() })
+    assert from_still(s.still_text()) is .None
+}

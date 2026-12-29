@@ -1,0 +1,122 @@
+/// What keeping at it is worth in the mill, all of it small and none of it for long.
+/// Hits in a row make each one count for a little more, until one misses or nothing lands for a moment.
+/// Kills fill a bar; full, it is spent on a few seconds of two shots for one. Kills close together put a spring in the step.
+/// Later shifts have more to shoot at, so there each of them asks for more.
+namespace sim
+
+@derive(Copy, std.Json)
+pub struct Run {
+    /// Hits since the last miss, and seconds since the last of them.
+    pub hits: u32
+    pub hit_t: f32
+    /// What is in the bar.
+    pub bar: u32
+    /// Kills one soon after another, and seconds since the last.
+    pub chain: u32
+    pub chain_t: f32
+    /// Seconds left of two shots for one.
+    pub twice: f32
+}
+const UNRUN: Run = Run { hits: 0, hit_t: 9.0, bar: 0, chain: 0, chain_t: 9.0, twice: 0.0 }
+
+/// How much more a hit does for each step of a streak, and how many steps there are.
+const STEP: f32 = 0.1
+const STEPS: u32 = 3
+/// Seconds without a hit that end a streak.
+pub const STREAK_GAP: f32 = 2.0
+/// Seconds of two shots for one.
+pub const TWICE: f32 = 4.0
+/// Seconds between kills that still count as together, from which kill on it helps, and how much faster each one makes the dodo.
+const CHAIN_GAP: f32 = 1.5
+const CHAIN_FROM: u32 = 3
+const SPRING: f32 = 0.02
+const SPRINGS: u32 = 3
+
+/// Hits to a step in this shift.
+pub fn hits_a_step(round: u32) -> u32 { 5 + minof(round, 60) / 2 }
+/// Kills that fill the bar in this shift: about as many as come up in one.
+pub fn bar_size(round: u32) -> u32 { 10 + minof(round, 60) * 2 }
+
+pub fn Sim.run(s: Sim) -> Run { if s.horde.len() == 0 { UNRUN } else if s.horde[0].run is .Some(q) { q } else { UNRUN } }
+
+/// Steps of the streak in hand, 0 to 3.
+pub fn Sim.streak(s: Sim) -> u32 {
+    if s.horde.len() == 0 { return 0 }
+    minof(s.run().hits / hits_a_step(s.horde[0].round), STEPS)
+}
+/// What a hit is multiplied by just now.
+pub fn Sim.keen(s: Sim) -> f32 { 1.0 + s.streak().to_f32() * STEP }
+pub fn Sim.bar_full(s: Sim) -> bool { s.horde.len() > 0 && s.run().bar >= bar_size(s.horde[0].round) }
+/// Does every shot count for two just now?
+pub fn Sim.doubled(s: Sim) -> bool { s.run().twice > 0.0 }
+/// How much faster the last few kills make the dodo.
+pub fn Sim.bounce(s: Sim) -> f32 {
+    let q = s.run()
+    if q.chain < CHAIN_FROM || q.chain_t > CHAIN_GAP { return 1.0 }
+    1.0 + minof(q.chain + 1 - CHAIN_FROM, SPRINGS).to_f32() * SPRING
+}
+
+/// Seconds in which more of the same blast is not another hit, or a miss: a gun that throws many at once is judged by the lot of them.
+priv fn Sim.blast_gap(s: Sim) -> f32 {
+    let g = s.held().id
+    if is_gun(g) && gun_of(g).pellets > 1 { 0.3 } else if s.doubled() { 0.06 } else { 0.03 }
+}
+
+fn Sim.landed(mut s: Sim) {
+    if s.horde.len() == 0 { return }
+    let q = s.run()
+    if q.hit_t >= s.blast_gap() { q.hits += 1 }
+    q.hit_t = 0.0
+    s.horde[0].run = .Some(q)
+}
+
+/// A shot that met nobody at all.
+fn Sim.missed(mut s: Sim) {
+    if s.horde.len() == 0 { return }
+    let q = s.run()
+    if q.hits == 0 || q.hit_t < s.blast_gap() { return }
+    q.hits = 0
+    s.horde[0].run = .Some(q)
+}
+
+fn Sim.felled(mut s: Sim) {
+    let q = s.run()
+    let most = bar_size(s.horde[0].round)
+    // Nothing goes in while it is being spent.
+    if q.twice <= 0.0 && q.bar < most {
+        q.bar += 1
+        if q.bar == most { s.emit(.Quest, s.me.x, s.me.z, 0.0, 0.0) }
+    }
+    q.chain = if q.chain_t <= CHAIN_GAP { q.chain + 1 } else { 1 }
+    q.chain_t = 0.0
+    s.horde[0].run = .Some(q)
+}
+
+/// Fill the bar at once. For trying it out only.
+pub fn Sim.fill_bar(mut s: Sim) { if s.horde.len() > 0 { let q = s.run(); q.bar = bar_size(s.horde[0].round); q.hits = 3 * hits_a_step(s.horde[0].round); q.hit_t = 0.0; s.horde[0].run = .Some(q) } }
+
+/// Spend the bar.
+fn Sim.go_double(mut s: Sim) {
+    if s.horde.len() == 0 || s.me.dead { return }
+    let q = s.run()
+    if !s.bar_full() { if q.twice <= 0.0 { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0) }; return }
+    q.bar = 0
+    q.twice = TWICE
+    s.horde[0].run = .Some(q)
+    s.emit(.Loaded, s.me.x, s.me.z, 0.0, 0.0)
+}
+
+fn Sim.run_tick(mut s: Sim, dt: f32) {
+    let .Some(q) = s.horde[0].run else { return }
+    q.hit_t = minf(q.hit_t + dt, 9.0)
+    q.chain_t = minf(q.chain_t + dt, 9.0)
+    q.twice = maxf(q.twice - dt, 0.0)
+    if q.hit_t > STREAK_GAP { q.hits = 0 }
+    if q.chain_t > CHAIN_GAP { q.chain = 0 }
+    s.horde[0].run = .Some(q)
+}
+
+fn Run.sound(q: Run) -> bool {
+    for v in [q.hit_t, q.chain_t, q.twice] { if !(v >= 0.0 && v < 10.0) { return false } }
+    q.hits < 1000000 && q.bar < 1000 && q.chain < 1000000
+}

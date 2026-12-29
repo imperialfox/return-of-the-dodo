@@ -670,3 +670,57 @@ test "the staff hold their pace until shift 15, and then hurry by degrees" {
     }
     assert pace_at(14) < 4.3 * 0.9
 }
+
+test "now and then a temp that is shot down crawls on, slowly, and the shift still ends" {
+    assert crawl_odds(1) == crawl_odds(14) && crawl_odds(15) > crawl_odds(14) && crawl_odds(16) > crawl_odds(15)
+    assert crawl_odds(1) >= 0.02 && crawl_odds(99) <= 0.15
+    let s = night(0)
+    pass(mut s, 60 * 8)
+    s.me.hp = 1000000.0
+    s.horde[0].left = 0
+    s.mobs.truncate(1)
+    s.mobs[0].kind = TEMP
+    // A clean kill never does. Only a temp does, and not for ever.
+    let (kills, cash) = (s.tally.kills, s.pro.cash)
+    let tries: u32 = 0
+    while !s.is_down(0) {
+        tries += 1
+        assert tries < 400
+        s.mobs[0].mood = .Combat
+        s.mobs[0].hp = 1.0
+        s.tally.kills = kills
+        s.pro.cash = cash
+        s.hit_mob(0, 10.0, 4, false, 0.0, 1.0)
+    }
+    assert tries > 2
+    assert s.mobs[0].mood == .Combat && s.living() == 1 && s.tally.kills == kills && s.pro.cash == cash
+    // It comes on, much slower than one on its feet, and it can still reach an ankle.
+    s.mobs[0].x = s.me.x
+    s.mobs[0].z = s.me.z - 3.0
+    let far = dist(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z)
+    pass(mut s, 60 * 3)
+    let now = dist(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z)
+    assert now < far - 0.5 && now > far - 2.0
+    let hp = s.me.hp
+    pass(mut s, 60 * 5)
+    assert s.me.hp < hp
+    // It is kept with the night, and nobody can be held up by it.
+    let still = s.clone()
+    assert still.is_down(0)
+    pass(mut s, (CRAWL_LIFE * 60.0).to_u64())
+    assert s.mobs.len() == 0 || s.mobs[0].mood == .Dead
+    assert s.tally.kills == kills + 1 && s.pro.cash == cash + PAY
+    assert s.horde[0].rest > 0.0 || s.horde[0].round > 1
+}
+
+test "nobody but a temp crawls, and none after a blow worth twice its life" {
+    let s = night(0)
+    pass(mut s, 60 * 8)
+    for k in 0..300u32 {
+        s.mobs[0].kind = if k % 2 == 0 { TEMP } else { CLERK }
+        s.mobs[0].mood = .Combat
+        s.mobs[0].hp = 5.0
+        s.hit_mob(0, if k % 2 == 0 { 400.0 } else { 20.0 }, 4, false, 0.0, 1.0)
+        assert !s.is_down(0) && s.mobs[0].mood == .Dead
+    }
+}

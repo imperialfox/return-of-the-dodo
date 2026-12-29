@@ -118,18 +118,61 @@ pub fn App.shift_sign(mut a: App) {
     if ww > 0.0 { a.ui.text(BODY, size, x + 30.0 + sw, y, who, CREAM, 0.85, .Left) }
     a.ui.text(HEAD, size, x + w - 14.0, y, cash, GOLD, 1.0, .Right)
     a.ui.sym(size * 0.9, x + w - 14.0 - cw - size * 0.6, y, S_COIN, GOLD, 1.0)
-    let y = a.ui.t + size + 40.0
-    if h.sure > 0.0 { a.power(y, sim.E_SURE, h.sure, sim.SURE); y += size + 26.0 }
-    if a.sim.brimming() > 0.0 { a.power(y, sim.E_FULL, a.sim.brimming(), sim.BRIM) }
+    a.bar_of_kills(a.ui.t + size + 30.0)
+    let y = a.ui.t + size + 60.0
+    if a.sim.doubled() { a.power(y, GOLD, "Double entry: every shot counts twice", a.sim.run().twice, sim.TWICE); y += size + 26.0 }
+    if h.sure > 0.0 { a.power(y, art.EGG_INK[0], "Glass jaws: one hit is enough", h.sure, sim.SURE); y += size + 26.0 }
+    if a.sim.brimming() > 0.0 { a.power(y, art.EGG_INK[1], "Full pockets: nothing runs dry", a.sim.brimming(), sim.BRIM) }
 }
 
-/// What an egg is still doing: its name, how long it has left, and a rim of its colour round the picture.
-priv fn App.power(mut a: App, y: f32, kind: u32, left: f32, all: f32) {
-    let ink = art.EGG_INK[kind.to_u64()]
+/// Kills fill it. Full, it says which button spends it.
+priv fn App.bar_of_kills(mut a: App, y: f32) {
+    if a.sim.doubled() || a.sim.phase != .Raid { return }
+    let r = a.sim.horde[0].round
+    let full = a.sim.bar_full()
+    let w: f32 = if a.ui.small { 150.0 } else { 200.0 }
+    let x = a.ui.w * 0.5
+    if !full {
+        a.ui.fill(rect(x - w * 0.5 - 4.0, y - 4.0, w + 8.0, 14.0), INK, 0.7, 7.0)
+        a.ui.bar(rect(x - w * 0.5, y, w, 6.0), a.sim.run().bar.to_f32() / sim.bar_size(r).to_f32(), GOLD, 0.0)
+        return
+    }
+    let size: f32 = if a.ui.small { 14.0 } else { 16.0 }
+    let say = if a.ui.dev == .Touch { "Double entry is ready" } else { "${a.hint(T_HEAL)}  Double entry" }
+    let k = if a.scene.calm { 1.0 } else { 0.9 + 0.1 * (a.ui.time * 5.0).sin() }
+    let l = a.ui.width(HEAD, size, say) + 24.0
+    a.ui.fill(rect(x - l * 0.5, y - 4.0, l, size + 10.0), INK, 0.8, 9.0)
+    a.ui.text(HEAD, size, x, y + size * 0.5 + 1.0, say, GOLD, k, .Mid)
+}
+
+/// What a streak is worth, small, beside the crosshair or the dodo.
+pub fn App.streak_up(mut a: App, my: f32) {
+    let n = a.sim.streak()
+    if n == 0 || a.sim.phase != .Raid { return }
+    // By thumb the crosshair comes and goes, so there it stays with the dodo.
+    let at = if a.ui.dev == .Mouse { a.aimed(my) } else { sim.p2(a.sim.me.x, a.sim.me.z) }
+    let (x, y, _w) = a.place(at.x, my + 0.72, at.z)
+    a.ui.label(HEAD, if a.ui.small { 13.0 } else { 15.0 }, x + (if a.ui.dev == .Mouse { 30.0 } else { 42.0 }), y - 20.0, "x1.$n", GOLD, 0.55 + n.to_f32() * 0.12, .Left)
+}
+
+/// While a boss is alive the edges of the picture are a little darker. They go when it does.
+pub fn App.boss_edges(mut a: App) {
+    let on = a.sim.phase == .Raid && a.sim.boss_up()
+    a.gloom = if on { sim.minf(a.gloom + a.ui.dt * 0.7, 1.0) } else { sim.maxf(a.gloom - a.ui.dt * 0.9, 0.0) }
+    // The red edges of a bleeding dodo have to show through.
+    let k = sim.smooth(0.0, 1.0, a.gloom) * BOSS_EDGE * (1.0 - 0.5 * a.scene.rim)
+    if k <= 0.0 || !a.sim.is_horde() { return }
+    let (w, h) = (a.ui.w, a.ui.h)
+    let d = h * 0.17
+    for b in [rect(-300.0, -300.0, w + 600.0, 300.0), rect(-300.0, h, w + 600.0, 300.0), rect(-300.0, -300.0, 300.0, h + 600.0), rect(w, -300.0, 300.0, h + 600.0)] { a.ui.glow(b, 0x04060c, k, 4.0, d) }
+}
+priv const BOSS_EDGE: f32 = 0.7
+
+/// What an egg or a full bar is still doing: its name, how long it has left, and a rim of its colour round the picture.
+priv fn App.power(mut a: App, y: f32, ink: u32, say: str, left: f32, all: f32) {
     let size: f32 = if a.ui.small { 17.0 } else { 22.0 }
     // The last seconds breathe, slowly.
     let k = if left < 4.0 && !a.scene.calm { 0.65 + 0.35 * (left * sim.PI * 2.0).cos() } else { 1.0 }
-    let say = ["Glass jaws: one hit is enough", "Full pockets: nothing runs dry", ""][kind.to_u64()]
     let w = a.ui.width(HEAD, size, say) + 28.0
     let x = a.ui.w * 0.5 - w * 0.5
     a.ui.fill(rect(x, y - size * 0.7, w, size * 1.4 + 9.0), INK, 0.72, 10.0)

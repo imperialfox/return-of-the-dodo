@@ -122,3 +122,15 @@ test "each gun kicks like itself, by the number the rules give its shots" {
         assert a.rumble.on[0].peak.heavy == heavy && a.rumble.on[0].hold == hold
     }
 }
+
+test "a perfectly timed roll is felt once, heard once, and only by the one who rolled" {
+    let a = App.new(5)
+    a.sounds.clear()
+    a.sim.events.clear()
+    let me = a.sim.home
+    for who in [me + 1, me, me, me] { a.sim.events.push(sim.Event { kind: .Slip, x: 0.0, z: 0.0, a: 0.0, b: 1.0, who }) }
+    a.hear()
+    let n: u32 = 0
+    for i in 0..a.sounds.len() { if i % 9 == 0 && a.sounds[i] == 66.0 { n += 1 } }
+    assert n == 1 && a.slip_t == 0.0 && a.scene.push > 0.2
+}

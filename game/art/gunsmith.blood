@@ -1,0 +1,321 @@
+/// The gunsmith's tools: plates cut to an outline, turned barrels and carved wood, all with softly rounded, worn edges.
+/// A pen with `coarse` above 1 leaves out screws and engraving and turns with fewer sides, for guns seen from afar.
+/// Everything is drawn in a gun's own space: +z to the muzzle, +y up, and an outline is a list of (z, y).
+namespace art
+
+/// Colours of the trade. Worn edges are the same metal, rubbed bright.
+@derive(Copy)
+pub struct Metal { pub hex: u32, pub worn: u32, pub rough: f32 }
+
+pub const BLUED: Metal = Metal { hex: 0x3b3c40, worn: 0x9a9a96, rough: 0.32 }
+pub const GREYED: Metal = Metal { hex: 0x66645f, worn: 0xb8b4aa, rough: 0.34 }
+pub const BRASSED: Metal = Metal { hex: 0x835829, worn: 0xbd9352, rough: 0.33 }
+pub const PITCHY: Metal = Metal { hex: 0x101316, worn: 0x101316, rough: 0.92 }
+pub const FLINTY: Metal = Metal { hex: 0xa08d6c, worn: 0xc9bb9c, rough: 0.55 }
+
+/// A metal with `t` of its shine rubbed through.
+pub fn Pen.rub(mut p: Pen, c: Metal, t: f32) {
+    p.ink(c.worn)
+    let (r, g, b) = (p.r, p.g, p.b)
+    p.ink(c.hex)
+    p.r = sim.mix(p.r, r, t)
+    p.g = sim.mix(p.g, g, t)
+    p.b = sim.mix(p.b, b, t)
+    p.rough = c.rough
+}
+
+/// Points round part of a circle, added to an outline.
+pub fn arc(mut v: Vec<(f32, f32)>, z: f32, y: f32, r: f32, from: f32, to: f32, n: u32) {
+    for i in 0..=n { let a = sim.mix(from, to, i.to_f32() / n.to_f32()); v.push((z + r * a.cos(), y + r * a.sin())) }
+}
+
+/// A flat piece cut to an outline, `half` thick to either side of the pen, with its edges rounded by `bevel` and rubbed bright.
+pub fn Pen.plate(mut p: Pen, way: [(f32, f32)], half: f32, bevel: f32, c: Metal) {
+    let v: Vec<(f32, f32)> = []
+    let area: f32 = 0.0
+    let n = way.len()
+    for i in 0..n { let (a, b) = (way[i], way[(i + 1) % n]); area += a.0 * b.1 - b.0 * a.1 }
+    for i in 0..n { v.push(if area > 0.0 { way[i] } else { way[n - 1 - i] }) }
+    // Which way each edge looks, and how each corner is drawn in.
+    let look: Vec<(f32, f32)> = []
+    for i in 0..n {
+        let (a, b) = (v[i], v[(i + 1) % n])
+        let (dz, dy) = (b.0 - a.0, b.1 - a.1)
+        let l = sim.maxf((dz * dz + dy * dy).sqrt(), 0.000001)
+        look.push((dy / l, 0.0 - dz / l))
+    }
+    let pull: Vec<(f32, f32)> = []
+    let soft: Vec<bool> = []
+    for i in 0..n {
+        let (a, b) = (look[(i + n - 1) % n], look[i])
+        let dot = a.0 * b.0 + a.1 * b.1
+        let k = 1.0 / sim.maxf(1.0 + dot, 0.4)
+        pull.push(((a.0 + b.0) * k, (a.1 + b.1) * k))
+        soft.push(dot > 0.72)
+    }
+    let b = sim.minf(bevel, half * 0.9)
+    for i in 0..n {
+        let j = (i + 1) % n
+        let base = p.base()
+        for e in [i, j] {
+            let (q, m) = (v[e], pull[e])
+            let (nz, ny) = if soft[e] { m } else { look[i] }
+            for s in [1.0f32, -1.0] {
+                p.rub(c, 0.0)
+                p.vert(s * half, q.1 - m.1 * b, q.0 - m.0 * b, s, 0.0, 0.0)
+                p.rub(c, 0.75)
+                p.vert(s * (half - b * 0.29), q.1 - m.1 * b * 0.29, q.0 - m.0 * b * 0.29, s, ny, nz)
+                p.rub(c, 0.0)
+                p.vert(s * (half - b), q.1, q.0, 0.0, ny, nz)
+            }
+        }
+        for s in [0u32, 3] { for k in 0..2u32 { let o = base + s + k; p.quad(o, o + 1, o + 7, o + 6) } }
+        p.quad(base + 2, base + 5, base + 11, base + 8)
+    }
+    // The two faces: snip off one ear after another.
+    let base = p.base()
+    p.rub(c, 0.0)
+    for s in [1.0f32, -1.0] { for i in 0..n { p.vert(s * half, v[i].1 - pull[i].1 * b, v[i].0 - pull[i].0 * b, s, 0.0, 0.0) } }
+    let left: Vec<u64> = []
+    for i in 0..n { left.push(i) }
+    let turns: u32 = 0
+    while left.len() > 2 && turns < 400 {
+        turns += 1
+        let m = left.len()
+        let ear = m
+        for i in 0..m {
+            let (ia, ib, ic) = (left[(i + m - 1) % m], left[i], left[(i + 1) % m])
+            if cross(v[ia], v[ib], v[ic]) <= 0.0 { continue }
+            let clear = true
+            for q in left { if q != ia && q != ib && q != ic && cross(v[ia], v[ib], v[q]) >= 0.0 && cross(v[ib], v[ic], v[q]) >= 0.0 && cross(v[ic], v[ia], v[q]) >= 0.0 { clear = false } }
+            if clear { ear = i; break }
+        }
+        if ear == m { break }
+        let (ia, ib, ic) = (left[(ear + m - 1) % m].to_u32(), left[ear].to_u32(), left[(ear + 1) % m].to_u32())
+        p.tri(base + ia, base + ib, base + ic)
+        let o = base + n.to_u32()
+        p.tri(o + ia, o + ib, o + ic)
+        let gone = left[ear]
+        left.retain(|q| q != gone)
+    }
+}
+
+priv fn cross(a: (f32, f32), b: (f32, f32), c: (f32, f32)) -> f32 { (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0) }
+
+/// Turned on the lathe, along +z: (radius, z, how worn). Repeat a point for a hard edge. `flat` cuts it into that many facets instead of a round.
+pub fn Pen.lathed(mut p: Pen, prof: [(f32, f32, f32)], seg: u32, flat: bool, c: Metal) {
+    let seg = if p.coarse > 1.0 && !flat { fewer(seg) } else { seg }
+    let n = prof.len()
+    let step = sim.TAU / seg.to_f32()
+    for i in 0..seg {
+        let (a0, a1) = ((i.to_f32() - 0.5) * step, (i.to_f32() + 0.5) * step)
+        let am = (a0 + a1) * 0.5
+        let base = p.base()
+        for j in 0..n {
+            let here = prof[j]
+            let a = prof[if j > 0 { j - 1 } else { 0u64 }]
+            let b = prof[if j + 1 < n { j + 1 } else { n - 1 }]
+            if j > 0 && a.0 == here.0 && a.1 == here.1 { a = here }
+            if j + 1 < n && b.0 == here.0 && b.1 == here.1 { b = here }
+            let (dr, dz) = (b.0 - a.0, b.1 - a.1)
+            for q in [a0, a1] {
+                let t = if flat { am } else { q }
+                p.rub(c, here.2)
+                p.vert(here.0 * q.sin(), here.0 * q.cos(), here.1, dz * t.sin(), dz * t.cos(), 0.0 - dr)
+            }
+        }
+        for j in 0..n.to_u32() - 1 { let o = base + j * 2; p.quad(o, o + 1, o + 3, o + 2) }
+    }
+}
+
+/// A round bar from z0 to z1 with worn, rounded ends.
+pub fn Pen.pin(mut p: Pen, r: f32, z0: f32, z1: f32, b: f32, seg: u32, c: Metal) {
+    p.lathed([(0.0, z0, 0.0), (r - b, z0, 0.0), (r - b, z0, 0.7), (r, z0 + b, 0.7), (r, z0 + b, 0.0), (r, z1 - b, 0.0), (r, z1 - b, 0.7), (r - b, z1, 0.7), (r - b, z1, 0.0), (0.0, z1, 0.0)], seg, false, c)
+}
+
+/// The end of a barrel: a rounded lip and a dark hole.
+pub fn Pen.bore(mut p: Pen, r: f32, hole: f32, z: f32, deep: f32, seg: u32, c: Metal) {
+    p.lathed([(r, z - 0.004, 0.4), (r - 0.003, z, 0.9), (hole + 0.002, z, 0.5), (hole, z - 0.003, 0.2)], seg, false, c)
+    p.lathed([(hole, z - 0.003, 0.0), (hole, z - deep, 0.0), (hole, z - deep, 0.0), (0.0, z - deep, 0.0)], seg, false, PITCHY)
+}
+
+/// A screw head looking out to one side (`s` is 1 or -1), with its slot turned.
+pub fn Pen.screw(mut p: Pen, s: f32, x: f32, y: f32, z: f32, r: f32, turn: f32, c: Metal) {
+    if p.coarse > 1.0 { return }
+    let k = p.m
+    p.m = k.go(s * x, y, z).yaw(s * 1.5707964)
+    p.lathed([(r, -0.004, 0.0), (r, 0.0, 0.5), (r * 0.8, r * 0.30, 0.9), (0.0, r * 0.38, 0.5)], 10, false, c)
+    p.m = p.m.go(0.0, 0.0, r * 0.32).roll(turn)
+    p.paint(PITCHY.hex, 0.9)
+    p.slab(r * -0.72, r * -0.12, r * -0.1, r * 0.72, r * 0.12, r * 0.1, 0.0003)
+    p.m = k
+}
+
+/// Carved or bent: a path of (z, y, half width, half depth), smoothed, with ends rounded over. `square` is 2 for an oval, 4 for nearly a box. `grain` streaks it lengthwise with `dark`.
+pub fn Pen.carved(mut p: Pen, way: [(f32, f32, f32, f32)], steps: u32, seg: u32, square: f32, hex: u32, dark: u32, rough: f32, grain: f32) {
+    let (steps, seg) = if p.coarse > 1.0 { ((steps + 1) / 2, fewer(seg)) } else { (steps, seg) }
+    let q: Vec<(f32, f32, f32, f32)> = []
+    let n = way.len()
+    for i in 0..n - 1 {
+        let (a, b, c, d) = (way[if i > 0 { i - 1 } else { 0u64 }], way[i], way[i + 1], way[if i + 2 < n { i + 2 } else { n - 1 }])
+        for s in 0..steps { let t = s.to_f32() / steps.to_f32(); q.push((bow(a.0, b.0, c.0, d.0, t), bow(a.1, b.1, c.1, d.1, t), bow(a.2, b.2, c.2, d.2, t), bow(a.3, b.3, c.3, d.3, t))) }
+    }
+    q.push(way[n - 1])
+    // Rounded over at both ends.
+    let path: Vec<(f32, f32, f32, f32)> = []
+    let m = q.len()
+    let (e, f, g, h) = (q[0], q[1], q[m - 1], q[m - 2])
+    for (k, o) in [(0.0f32, 1.0f32), (0.55, 0.86), (0.86, 0.45)] { path.push(over(e, f, k, o)) }
+    for i in 0..m { path.push(q[i]) }
+    for (k, o) in [(0.86f32, 0.45f32), (0.55, 0.86), (0.0, 1.0)] { path.push(over(g, h, k, o)) }
+    p.ink(dark)
+    let (r1, g1, b1) = (p.r, p.g, p.b)
+    p.paint(hex, rough)
+    let (r0, g0, b0) = (p.r, p.g, p.b)
+    let pts: Vec<(f32, f32, f32)> = []
+    let l = path.len()
+    for j in 0..l {
+        let (a, b, c) = (path[if j > 0 { j - 1 } else { 0u64 }], path[if j + 1 < l { j + 1 } else { l - 1 }], path[j])
+        let (tz, ty) = (b.0 - a.0, b.1 - a.1)
+        let len = sim.maxf((tz * tz + ty * ty).sqrt(), 0.000001)
+        for i in 0..seg {
+            let t = i.to_f32() / seg.to_f32() * sim.TAU
+            let (x, u) = (round_pow(t.cos(), 2.0 / square) * c.2, round_pow(t.sin(), 2.0 / square) * c.3)
+            pts.push((x, c.1 + u * tz / len, c.0 - u * ty / len))
+        }
+    }
+    let base = p.base()
+    let sg = seg.to_u64()
+    for j in 0..l { for i in 0..=sg {
+        let (a, b) = (pts[j * sg + (i + 1) % sg], pts[j * sg + (i + sg - 1) % sg])
+        let (c, d) = (pts[(if j + 1 < l { j + 1 } else { j }) * sg + i % sg], pts[(if j > 0 { j - 1 } else { j }) * sg + i % sg])
+        let (ux, uy, uz) = (a.0 - b.0, a.1 - b.1, a.2 - b.2)
+        let (vx, vy, vz) = (c.0 - d.0, c.1 - d.1, c.2 - d.2)
+        let (nx, ny, nz) = (uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx)
+        let o = pts[j * sg + i % sg]
+        let mid = path[j]
+        // Always outwards, whichever way the path runs.
+        let out: f32 = if nx * o.0 + ny * (o.1 - mid.1) + nz * (o.2 - mid.0) < 0.0 { -1.0 } else { 1.0 }
+        if j == 0 || j + 1 == l { let w = if j == 0 { path[2] } else { path[l - 3] }; nx = 0.0; ny = mid.1 - w.1; nz = mid.0 - w.0; out = 1.0 }
+        let streak = sim.vnoise((i % sg).to_f32() * 1.7 + 3.0, j.to_f32() * 0.30, 12) * 0.7 + sim.vnoise((i % sg).to_f32() * 0.6, j.to_f32() * 0.12 + 9.0, 13) * 0.5
+        let w = sim.sat((streak - 0.42) * 2.6) * grain
+        p.r = sim.mix(r0, r1, w)
+        p.g = sim.mix(g0, g1, w)
+        p.b = sim.mix(b0, b1, w)
+        p.vert(o.0, o.1, o.2, nx * out, ny * out, nz * out)
+    } }
+    for j in 0..l.to_u32() - 1 { for i in 0..seg { let a = base + j * (seg + 1) + i; p.quad(a, a + 1, a + seg + 2, a + seg + 1) } }
+}
+
+/// The same, bent out of metal.
+pub fn Pen.bent(mut p: Pen, way: [(f32, f32, f32, f32)], steps: u32, seg: u32, square: f32, c: Metal) { p.carved(way, steps, seg, square, c.hex, c.worn, c.rough, 0.25) }
+
+priv fn over(e: (f32, f32, f32, f32), f: (f32, f32, f32, f32), k: f32, o: f32) -> (f32, f32, f32, f32) {
+    let (dz, dy) = (e.0 - f.0, e.1 - f.1)
+    let l = sim.maxf((dz * dz + dy * dy).sqrt(), 0.000001)
+    let r = sim.minf(e.2, e.3) * 0.45 * o
+    (e.0 + dz / l * r, e.1 + dy / l * r, e.2 * k, e.3 * k)
+}
+priv fn round_pow(v: f32, e: f32) -> f32 { let a = v.abs(); if a < 0.00001 { 0.0 } else { v.signum() * a.pow(e) } }
+priv fn bow(a: f32, b: f32, c: f32, d: f32, t: f32) -> f32 { b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a))) }
+priv fn fewer(seg: u32) -> u32 { if seg <= 10 { 6 } else { seg * 3 / 5 } }
+
+// ── furniture: what the Company's guns have in common ───────────────────────────────
+
+/// A hairline cut into metal: points of (z, y) on a side that lies `x` out.
+pub fn Pen.graved(mut p: Pen, x: f32, way: [(f32, f32)], r: f32) {
+    if p.coarse > 1.0 { return }
+    let v: Vec<(f32, f32, f32, f32)> = []
+    for q in way { v.push((x, q.1, q.0, r)) }
+    p.paint(0x4a3216, 0.8)
+    p.limb(v, 4)
+}
+
+/// A scroll with leaves off it, as engravers fill a corner with.
+pub fn Pen.scroll(mut p: Pen, x: f32, z: f32, y: f32, r: f32, turn: f32, way: f32, w: f32) {
+    if p.coarse > 1.0 { return }
+    let v: Vec<(f32, f32)> = []
+    for i in 0..=22u32 { let t = i.to_f32() / 22.0; let a = turn + way * t * 9.0; let q = r * (1.0 - t * 0.86); v.push((z + q * a.cos(), y + q * a.sin())) }
+    p.graved(x, v, w)
+    for i in 0..4u32 { let a = turn + way * (0.5 + i.to_f32() * 1.25); p.graved(x, [(z + r * 0.92 * a.cos(), y + r * 0.92 * a.sin()), (z + r * 1.34 * (a - way * 0.34).cos(), y + r * 1.34 * (a - way * 0.34).sin())], w * 1.25) }
+}
+
+/// A feather in brass, the plate on the far side from the lock. Its quill points back.
+pub fn Pen.quill_plate(mut p: Pen, k: M, x: f32, z: f32, y: f32, l: f32, h: f32) {
+    p.m = k.go(x, 0.0, 0.0)
+    p.plate([(z - l * 0.68, y - h * 0.12), (z - l * 0.40, y - h * 0.16), (z - l * 0.30, y - h * 0.42), (z - l * 0.08, y - h * 0.52), (z + l * 0.03, y - h * 0.40), (z + l * 0.10, y - h * 0.52), (z + l * 0.30, y - h * 0.42), (z + l * 0.45, y - h * 0.16), (z + l * 0.52, y + h * 0.22), (z + l * 0.34, y + h * 0.42), (z + l * 0.14, y + h * 0.52), (z - l * 0.08, y + h * 0.50), (z - l * 0.16, y + h * 0.36), (z - l * 0.26, y + h * 0.40), (z - l * 0.40, y + h * 0.10), (z - l * 0.68, y + h * 0.04)], 0.0035, 0.0020, BRASSED)
+    p.m = k
+    let s: f32 = if x > 0.0 { x + 0.0034 } else { x - 0.0034 }
+    p.graved(s, [(z - l * 0.55, y - h * 0.02), (z, y), (z + l * 0.42, y + h * 0.08)], h * 0.030)
+    for i in 0..5u32 { let q = z - l * 0.24 + i.to_f32() * l * 0.125; for d in [-1.0f32, 1.0] { p.graved(s, [(q, y), (q + l * 0.10, y + d * h * 0.32)], h * 0.018) } }
+}
+
+/// The cock with its flint, on the lock side. `t` is how thick, `s` how big; it turns on (z, y).
+pub fn Pen.cock(mut p: Pen, k: M, x: f32, z: f32, y: f32, s: f32, t: f32, c: Metal) {
+    p.m = k.go(x, y, z)
+    // A swan's neck up to the lower jaw, with a spur behind for the wing to pull.
+    p.bent([(0.002 * s, -0.004 * s, t * 1.1, 0.016 * s), (-0.016 * s, 0.018 * s, t, 0.012 * s), (-0.027 * s, 0.042 * s, t * 0.95, 0.0095 * s), (-0.013 * s, 0.062 * s, t * 1.2, 0.011 * s), (0.008 * s, 0.066 * s, t * 1.7, 0.006 * s), (0.017 * s, 0.067 * s, t * 1.6, 0.0045 * s)], 4, 12, 2.8, c)
+    p.bent([(-0.018 * s, 0.056 * s, t * 0.9, 0.009 * s), (-0.034 * s, 0.076 * s, t * 0.9, 0.007 * s), (-0.036 * s, 0.096 * s, t, 0.0055 * s), (-0.048 * s, 0.106 * s, t * 1.2, 0.0045 * s)], 4, 10, 2.6, c)
+    p.plate([(-0.016 * s, 0.069 * s), (0.026 * s, 0.069 * s), (0.036 * s, 0.075 * s), (0.026 * s, 0.083 * s), (-0.016 * s, 0.083 * s)], t * 1.35, 0.003 * s, FLINTY)
+    p.bent([(-0.018 * s, 0.085 * s, t * 1.6, 0.0052 * s), (0.0, 0.087 * s, t * 1.8, 0.0062 * s), (0.017 * s, 0.084 * s, t * 1.6, 0.0045 * s)], 3, 12, 2.8, c)
+    p.m = p.m.go(0.0, 0.090 * s, -0.001 * s).pitch(-1.5707964)
+    p.lathed([(0.0050 * s, 0.0, 0.0), (0.0050 * s, 0.006 * s, 0.1), (0.0085 * s, 0.009 * s, 0.8), (0.0085 * s, 0.015 * s, 0.5), (0.0050 * s, 0.019 * s, 0.8), (0.0, 0.020 * s, 0.4)], 12, false, c)
+    p.m = k
+    p.screw(if x > 0.0 { 1.0 } else { -1.0 }, x.abs() + t * 1.12, y, z, 0.0105 * s, 0.6, c)
+}
+
+/// The pan, and the steel the flint strikes.
+pub fn Pen.pan(mut p: Pen, k: M, x: f32, z: f32, y: f32, s: f32, c: Metal) {
+    p.m = k.go(x, y, z)
+    p.plate([(-0.016 * s, 0.0), (-0.008 * s, -0.010 * s), (0.014 * s, -0.010 * s), (0.022 * s, 0.0), (0.022 * s, 0.004 * s), (-0.016 * s, 0.004 * s)], 0.011 * s, 0.003 * s, BRASSED)
+    p.bent([(0.020 * s, 0.006 * s, 0.010 * s, 0.005 * s), (0.004 * s, 0.010 * s, 0.010 * s, 0.005 * s), (0.000, 0.030 * s, 0.010 * s, 0.0035 * s), (0.008 * s, 0.050 * s, 0.009 * s, 0.003 * s)], 4, 10, 3.2, c)
+    p.m = k
+}
+
+/// A brass band round barrel and stock, `wide` along the gun, `rx` out to the sides and `ry` up and down, with a screw on each side.
+pub fn Pen.band(mut p: Pen, k: M, z: f32, y: f32, wide: f32, rx: f32, ry: f32, c: Metal) {
+    p.m = k.go(0.0, y, z).grow(1.0, ry / rx, 1.0)
+    p.lathed([(rx * 0.80, 0.0, 0.0), (rx - 0.0015, 0.001, 0.8), (rx, 0.005, 0.2), (rx, wide - 0.005, 0.2), (rx - 0.0015, wide - 0.001, 0.8), (rx * 0.80, wide, 0.0)], 22, false, c)
+    p.m = k
+    if c.rough < 0.6 && rx > 0.03 { for s in [-1.0f32, 1.0] { p.screw(s, rx - 0.0005, y, z + wide * 0.5, 0.0045, 0.9, GREYED) } }
+}
+
+/// The front of a steel barrel along the pen's +z: a small raised lip and the hole, ending at `z`.
+pub fn Pen.muzzle(mut p: Pen, r: f32, hole: f32, z: f32) {
+    p.lathed([(r, z - 0.016, 0.0), (r + 0.003, z - 0.012, 0.7), (r + 0.003, z - 0.004, 0.4)], 16, false, BLUED)
+    p.bore(r + 0.003, hole, z, 0.04, 16, BLUED)
+}
+
+/// A brass guard and its trigger, `z` further on than under a pistol and `y` higher.
+pub fn Pen.guard(mut p: Pen, k: M, z: f32, y: f32) {
+    p.m = k.go(0.0, y, z)
+    p.bent([(0.108, 0.010, 0.0085, 0.0030), (0.080, 0.005, 0.0100, 0.0030), (0.068, -0.020, 0.0085, 0.0030), (0.036, -0.036, 0.0100, 0.0032), (0.000, -0.028, 0.0085, 0.0030), (-0.024, -0.010, 0.0085, 0.0030), (-0.060, -0.006, 0.0070, 0.0030)], 4, 10, 3.0, BRASSED)
+    p.bent([(0.026, 0.012, 0.0045, 0.0050), (0.031, -0.008, 0.0042, 0.0042), (0.021, -0.025, 0.0042, 0.0028)], 3, 8, 2.4, GREYED)
+    p.m = k
+}
+
+/// Brass over the end of a stock: from the top corner to the bottom one, `w` half wide, with a tongue along the top.
+pub fn Pen.heel(mut p: Pen, z: f32, top: f32, low: f32, w: f32) {
+    let h = top - low
+    p.bent([(z + 0.060, top - 0.001, w * 0.35, 0.003), (z + 0.014, top, w * 0.90, 0.006), (z - 0.004, top - h * 0.25, w * 1.03, 0.014), (z - 0.002, low + h * 0.25, w * 1.03, 0.014), (z + 0.006, low, w * 0.90, 0.009)], 4, 14, 2.8, BRASSED)
+}
+
+/// A flintlock on side `s`: a steel plate engraved round (z, y) lying `x` out, with its cock and pan.
+pub fn Pen.flintlock(mut p: Pen, k: M, s: f32, x: f32, z: f32, y: f32) {
+    p.m = k.go(s * x, y - 0.042, z)
+    p.plate([(-0.082, 0.036), (-0.056, 0.027), (0.022, 0.023), (0.064, 0.029), (0.086, 0.044), (0.062, 0.057), (0.0, 0.061), (-0.050, 0.055)], 0.0046, 0.0022, GREYED)
+    p.m = k
+    let o = s * (x + 0.0047)
+    p.scroll(o, z + 0.056, y + 0.001, 0.0090, 0.0, 1.0, 0.0009)
+    p.scroll(o, z + 0.031, y - 0.002, 0.0080, 3.1, -1.0, 0.0009)
+    p.graved(o, [(z - 0.066, y - 0.003), (z - 0.043, y + 0.006), (z - 0.024, y - 0.007)], 0.0009)
+    p.cock(k, s * (x + 0.0100), z - 0.012, y + 0.005, 0.98, 0.0064, GREYED)
+    p.pan(k, s * (x + 0.0080), z + 0.044, y + 0.019, 0.92, GREYED)
+}
+
+/// A steel magazine with a thin brass foot, hanging from the pen: `half` thick, `deep` front to back, `long` down.
+pub fn Pen.tin(mut p: Pen, half: f32, deep: f32, long: f32) {
+    p.plate([(0.0 - deep, 0.0 - long), (deep, 0.0 - long), (deep, 0.02), (0.0 - deep, 0.02)], half, 0.004, GREYED)
+    for i in 0..3u32 { let y = 0.0 - long * (0.42 + i.to_f32() * 0.15); p.plate([(deep * -0.72, y), (deep * 0.72, y), (deep * 0.72, y + 0.007), (deep * -0.72, y + 0.007)], half + 0.0018, 0.0017, GREYED) }
+    p.plate([(-0.003 - deep, -0.010 - long), (deep + 0.003, -0.010 - long), (deep + 0.005, 0.006 - long), (-0.003 - deep, 0.006 - long)], half + 0.003, 0.003, BRASSED)
+}
