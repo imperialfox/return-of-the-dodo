@@ -40,15 +40,10 @@ float shadow(vec3 p, vec3 n) {
     r *= k;
     vec4 z = vec4(texture(uCaster, c.xy + r * 9.0).r, texture(uCaster, c.xy - r * 9.0).r, texture(uCaster, c.xy + vec2(-r.y, r.x) * 5.0).r, texture(uCaster, c.xy + vec2(r.y, -r.x) * 5.0).r);
     vec4 on = step(z, vec4(c.z - 0.0012)); float n4 = dot(on, vec4(1.0));
-    float wide = 1.2; int taps = 2;
-    if (n4 > 0.5) { taps = TAPS; wide = clamp((c.z - dot(z, on) / n4) * 68.0 * 0.050 * 1024.0 / uMisc.z, 1.2, 11.0); }
-    // Many taps in a turned spiral, or two in open sun; the bias grows with the reach, or a slope would shade itself.
-    float bias = 0.0007 + wide * 0.00016;
-    for (int i = 0; i < taps; i++) {
-      s += texture(uShadow, vec3(c.xy + r * wide * sqrt((float(i) + 0.5) / float(taps)), c.z - bias));
-      r = vec2(-0.7374 * r.x - 0.6755 * r.y, 0.6755 * r.x - 0.7374 * r.y);
-    }
-    s /= float(taps);
+    // Many taps in a turned spiral, or two in open sun; the bias grows with the reach, or a slope would shade itself. The taps are written out one by one
+    // (see spiral below): the very same taps in a loop whose length is only known at the point made a whole picture twice as slow on an M1 Pro.
+    if (n4 > 0.5) { float wide = clamp((c.z - dot(z, on) / n4) * 68.0 * 0.050 * 1024.0 / uMisc.z, 1.2, 11.0), bias = 0.0007 + wide * 0.00016; MANY_TAPS }
+    else { float wide = 1.2, bias = 0.0007 + wide * 0.00016; TWO_TAPS }
   } else {
     // Rotated four-tap over hardware 2x2: soft without banding.
     r *= 1.5;
@@ -114,9 +109,11 @@ vec3 fogged(vec3 c, vec3 p) {
 }`;
 
 // How much detail, as numbers the compiler sees, so that what a level leaves out costs nothing. DOTS is the side of the shadow map, as LEVELS in gl.js has it for that grade.
-export const GRADES = { plain: '#define PLAIN 1\n#define TAPS 8\n#define NOOKS 9\n#define DOTS 1024.0\n', full: '#define PLAIN 0\n#define TAPS 8\n#define NOOKS 9\n#define DOTS 2048.0\n', rich: '#define PLAIN 0\n#define TAPS 14\n#define NOOKS 16\n#define DOTS 4096.0\n' };
+export const GRADES = { plain: '#define PLAIN 1\n#define NOOKS 9\n#define DOTS 1024.0\n', full: '#define PLAIN 0\n#define NOOKS 9\n#define DOTS 2048.0\n', rich: '#define PLAIN 0\n#define NOOKS 16\n#define DOTS 4096.0\n' };
+/** `n` taps in a spiral, each turned by the golden angle from the last, as lines for the shader. */
+const spiral = (n) => `${Array.from({ length: n }, (_, i) => `s += texture(uShadow, vec3(c.xy + r * (wide * ${Math.sqrt((i + 0.5) / n).toFixed(5)}), c.z - bias));${i < n - 1 ? ' r = vec2(-0.7374 * r.x - 0.6755 * r.y, 0.6755 * r.x - 0.7374 * r.y);' : ''}`).join(' ')} s /= ${n}.0;`;
 /** An effect at one of those grades. */
-export const at = (src, grade) => ({ vs: src.vs, fs: src.fs.replace('#version 300 es\n', '#version 300 es\n' + GRADES[grade]) });
+export const at = (src, grade) => ({ vs: src.vs, fs: src.fs.replace('#version 300 es\n', '#version 300 es\n' + GRADES[grade]).replace('MANY_TAPS', spiral(grade === 'rich' ? 14 : 8)).replace('TWO_TAPS', spiral(2)) });
 
 const HEAD = '#version 300 es\nprecision highp float;precision highp int;\n';
 
