@@ -101,7 +101,7 @@ Settings has a Keys row (Controller with a controller in hand). Pick an action, 
 - `Pad.read` turns the pressed key into the usual key of its action, so everything after it, and any new feature, asks for the usual key. `game/app/bind.blood` holds the lists. Add a new action there or it cannot be moved.
 - Two that clash trade places, so no action is ever without a key.
 - Esc, Enter, the arrows and the controller's Menu button cannot be given away, and menus always use A, B, X, Y, LB and RB as usual. Ctrl cannot be chosen, because the browser takes Ctrl with a letter for itself.
-- Second keys (E, B, I, Ctrl) work until they are given another job.
+- Second keys (E, I, Ctrl) work until they are given another job.
 - Prompts and the help page show the chosen names through `App.hint`. Never write a key's name in text.
 
 ## Missing
