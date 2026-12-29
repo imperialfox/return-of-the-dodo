@@ -112,6 +112,8 @@ Measured at six places (beach, village, mill, cane, highland bridge, highland ca
 
 Since 2026-12-29 the player can go twice as far back as usual, and close in to about a third. In the same kind of browser the furthest zoom took 67% longer than the usual one in the village and 17% longer by the cane, and 54% longer in the village at the iPhone's shape, with 1.6 to 4.2 times the triangles. The closest took 9 to 28% less. Before the new scenery, one run each. Not measured on the Mac or the iPhone. If the furthest is slow, turn down `WIDEST` in game/app/state.blood.
 
+While the dodo creeps, hides or wears a coat the camera goes back by itself, since 2026-12-29 to 2.5 times the usual distance (`FURTIVE`, was 1.65). In the same kind of browser at 960 by 540 that took 23 to 50% longer a picture than at 1.65, over five places on the first island, with 66 to 92% more triangles. Not measured on the Mac or the iPhone.
+
 ## Soft shadows, sunbeams and rooms, 2026-12-29
 Old and new build taking turns in a software-drawn browser at 960 by 540, middle of five pictures. Such a browser makes triangles and pixels look dearer than a graphics card does. Not measured on the Mac or the iPhone yet.
 

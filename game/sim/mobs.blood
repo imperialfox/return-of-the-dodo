@@ -47,13 +47,14 @@ pub fn Sim.turn_mood(mut s: Sim, i: u64, m: Mood) {
 
 /// Share of full visibility the player offers a watcher at distance `d`.
 pub fn Sim.exposure(s: Sim, d: f32) -> f32 {
-    let k: f32 = if s.me.sneak { 0.6 } else if s.me.sprint { 1.25 } else { 1.0 }
+    let k: f32 = if s.me.sneak { CREEPING } else if s.me.sprint { 1.25 } else { 1.0 }
     if s.world.in_cane(s.me.x, s.me.z) && d > 2.6 {
         let still = s.me.vx * s.me.vx + s.me.vz * s.me.vz < 0.3
         k *= if still { 0.12 } else { 0.4 }
     }
     // Dark helps, and being where only the Company belongs does not.
     k *= 1.0 - (if s.me.sneak { DARK_CREEP } else { DARK_HIDES }) * s.gloom()
+    if s.me.sneak { k *= 1.0 + LAMPLIT * s.lamplight() }
     if s.world.private(s.me.x, s.me.z) { k *= 1.35 }
     k * (1.0 - 0.45 * s.rain())
 }
@@ -150,7 +151,7 @@ pub fn Sim.mobs_tick(mut s: Sim, dt: f32) {
             if s.reel(i, dt) { continue }
             if s.lurk(i, dt) { continue }
             s.goad(i)
-        }
+        } else if is_boss(s.mobs[i].kind) && s.swipe(i, dt) { if !s.any_live() { return }; continue }
         s.decide(i, dt)
         if !s.any_live() { return }
     }
@@ -398,7 +399,7 @@ pub fn Sim.find_cover(mut s: Sim, i: u64) -> Option<P2> {
 
 /// Clerks, auditors, macaques and the Factor: same trigger discipline, different habits.
 pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
-    let b = breed(s.mobs[i].kind)
+    let b = s.trade(i)
     let kind = s.mobs[i].kind
     let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
     if s.flanking(i, dt) { return }
@@ -465,7 +466,7 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
         if s.mobs[i].aim == 0.0 && kind == AUDITOR { s.emit(.Laser, s.mobs[i].x, s.mobs[i].z, i.to_f32(), 0.0); s.point_out(i) }
         s.mobs[i].aim = minf(s.mobs[i].aim + dt / (if s.mobs[i].hurried() { b.raise / HURRY } else { b.raise }), 1.0)
         if s.mobs[i].aim >= 1.0 {
-            s.mobs[i].burst = if kind == CLERK { 2 + s.rng.pick(2).to_u32() } else if kind == MACAQUE { 4 + s.rng.pick(4).to_u32() } else { 1 }
+            s.mobs[i].burst = if s.issued(i) is .Some(q) { q.burst + (if q.more > 0 { s.rng.pick(q.more.to_u64() + 1).to_u32() } else { 0 }) } else if kind == CLERK { 2 + s.rng.pick(2).to_u32() } else if kind == MACAQUE { 4 + s.rng.pick(4).to_u32() } else { 1 }
         }
     }
     if s.mobs[i].burst > 0 && s.mobs[i].cool <= 0.0 && s.mobs[i].load > 0 {
@@ -474,7 +475,7 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
         s.mobs[i].load -= 1
         let g = gun_of(s.mobs[i].arms())
         if s.mobs[i].burst > 0 && s.mobs[i].load > 0 {
-            s.mobs[i].cool = if kind == CLERK { 0.26 } else { g.gap * 1.25 }
+            s.mobs[i].cool = if s.issued(i) is .Some(q) { q.gap } else if kind == CLERK { 0.26 } else { g.gap * 1.25 }
         } else {
             s.mobs[i].burst = 0
             s.mobs[i].aim = 0.0
@@ -511,7 +512,7 @@ pub fn Sim.mob_fire(mut s: Sim, i: u64) {
     let b = breed(s.mobs[i].kind)
     let gun = s.mobs[i].arms()
     let g = gun_of(gun)
-    let harm = foe_harm(s.mobs[i].kind, gun)
+    let harm = if s.issued(i) is .Some(q) { q.harm } else { foe_harm(s.mobs[i].kind, gun) }
     let dx = s.me.x - s.mobs[i].x
     let dz = s.me.z - s.mobs[i].z
     // First shots after spotting someone go wide; a moving dodo is harder to hit than a still one.
@@ -732,7 +733,7 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
     let n: u64 = 0
     let gun = s.mobs[i].arms()
     if gun > 0 {
-        if s.rng.chance(if kind == FACTOR { 1.0 } else { 0.5 }) {
+        if s.rng.chance(if kind == FACTOR { 1.0 } else if s.issued(i) is .Some(q) { q.leaves } else { 0.5 }) {
             let it = s.worn_item(gun)
             // The Factor's gun is always improved. An auditor looks down on people through his.
             if kind == FACTOR { it = it.with_part(FIT_MUZZLE, K_HORN).with_part(FIT_WORKS, if s.rng.chance(0.5) { K_BOX } else { K_SPRING }) }
@@ -1021,5 +1022,5 @@ pub fn Sim.mob_steps(mut s: Sim, i: u64, moved: f32) {
     s.mobs[i].walked += moved
     if (s.mobs[i].walked / stride).floor() == was { return }
     let quiet = s.mobs[i].speed < 1.7
-    s.emit(.Step, s.mobs[i].x, s.mobs[i].z, 10.0 + s.world.surface(s.mobs[i].x, s.mobs[i].z).to_f32(), if tusked(s.mobs[i].kind) { 1.0 } else if quiet { 0.3 } else { 0.65 })
+    s.emit(.Step, s.mobs[i].x, s.mobs[i].z, 10.0 + s.underfoot(s.mobs[i].x, s.mobs[i].z).to_f32(), if tusked(s.mobs[i].kind) { 1.0 } else if quiet { 0.3 } else { 0.65 })
 }

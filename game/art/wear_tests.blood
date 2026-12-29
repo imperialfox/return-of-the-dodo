@@ -51,15 +51,19 @@ test "every enemy is still who it is" {
     for q in bad { assert q == 0 }
 }
 
+/// Everybody there is to draw: the nine of the rules, and the clerk as each place dresses him.
+priv const EVERYBODY: [u32; 13] = [0, 1, 2, 3, 4, 5, 6, 7, 8, CUTTER, HILLMAN, SAILOR, WADER]
+priv fn first_of(kind: u32) -> u32 { if is_local(kind) { first_local(kind) } else { M_FOE + kind * 10 } }
+
 test "every mend lies on the thing it mends" {
     let bad: Vec<u32> = []
-    for kind in 0..9u32 { for j in 0..8u32 {
-        let q = MENDS[kind.to_u64()][j.to_u64()]
+    for kind in EVERYBODY { for j in 0..8u32 {
+        let q = MENDS[mend_row(kind)][j.to_u64()]
         if q.share <= 0.0 || q.from > 1.0 { continue }
         let m = model(first_mend(kind) + j)
         assert m.v.len() > 40 * STRIDE
         // On the part it is drawn with, or it would hang in the air.
-        let on = model(M_FOE + kind * 10 + q.part)
+        let on = model(first_of(kind) + q.part)
         let far: f32 = 0.0
         let near: u32 = 0
         let i: u64 = 0
@@ -91,7 +95,7 @@ priv fn crew(kind: u32, n: u64, scruff: f32) -> (sim.Sim, Scene) {
     (move s, move c)
 }
 
-priv fn mending(id: u32) -> bool { id >= M_MEND && id < M_MEND_END || id >= M_MEND_LAST && id < M_MEND_LAST + 20 }
+priv fn mending(id: u32) -> bool { id >= M_LOCAL && id < M_LOCAL_END && (id - M_LOCAL) % LOCAL_EACH >= 20 || id >= M_MEND && id < M_MEND_END || id >= M_MEND_LAST && id < M_MEND_LAST + 20 }
 
 /// What is drawn, without the mends: model and place.
 priv fn frame_of(c: Scene) -> Vec<f32> {
@@ -177,21 +181,24 @@ test "a hat that is gone leaves a finished head, and nothing else changes" {
 
 test "every hat flies, lands and lies on the ground" {
     let bad: Vec<u32> = []
-    for kind in 0..9u32 {
+    for kind in EVERYBODY {
         if !doffs(kind) { continue }
-        let (s, _c) = crew(kind, 1, 0.0)
+        let (s, _c) = crew(if is_local(kind) { sim.CLERK } else { kind }, 1, 0.0)
         s.me.x = 0.0
         s.me.z = 1.0
         let c = Scene.new()
+        let here = s.world.map
+        for m in [0u32, sim.HIGH, sim.REEF, sim.SWAMP_NO] { if is_local(kind) && dressed(sim.CLERK, m) == kind { s.world.map = m } }
         c.unhat(s, 0, 0.6)
-        assert c.hats.len() == 1
+        s.world.map = here
+        assert c.hats.len() == 1 && c.hats[0].kind == kind
         for _i in 0..400u32 { c.fly_hats(s, 0.016) }
         let h = c.hats[0]
         assert h.down
         let q = perch(kind)
         // Its lowest point touches the ground, near enough.
         let m = M.at(0.0, h.y - s.world.y(h.x, h.z), 0.0).yaw(h.yaw).pitch(h.tilt).size(h.size).go(0.0, 0.0 - q.at, 0.0)
-        let v = model(M_FOE + kind * 10 + CAP).v
+        let v = model(first_of(kind) + CAP).v
         let low: f32 = 9.0
         let i: u64 = 0
         while i < v.len() { low = sim.minf(low, m.go(v[i], v[i + 1], v[i + 2]).y); i += STRIDE }
@@ -266,4 +273,39 @@ test "a dodo gets wet in the rain, and shakes itself dry" {
     let (still, shaken) = (wet, wet)
     for _i in 0..10u32 { still = c.drench(s, still, ix, iz, 0.0, 0.1); shaken = c.drench(s, shaken, ix, iz, 1.0, 0.1) }
     assert still > 0.95 && shaken < 0.4
+}
+
+test "each place dresses its clerks, all of them wear some Company green, and nobody else changes" {
+    for (map, kind) in [(0u32, CUTTER), (sim.HIGH, HILLMAN), (sim.REEF, SAILOR), (sim.SWAMP_NO, WADER), (sim.MILL, sim.CLERK), (sim.LAB, sim.CLERK)] { assert dressed(sim.CLERK, map) == kind }
+    for kind in 1..9u32 { for map in [0u32, sim.HIGH, sim.REEF] { assert dressed(kind, map) == kind } }
+    assert has(model(first_local(CUTTER) + BODY), 0x64753c, OF_CLOTH) && has(model(first_local(CUTTER) + CAP), RAT_STRAW, OF_CLOTH)
+    assert has(model(first_local(HILLMAN) + SKIRT), 0x3f5638, OF_HEM) && has(model(first_local(HILLMAN) + CAP), OILSKIN, OF_LEATHER)
+    assert has(model(first_local(SAILOR) + THIGH), 0x4c6238, OF_CLOTH) && has(model(first_local(SAILOR) + CAP), TAR, OF_LEATHER)
+    assert has(model(first_local(WADER) + BODY), 0x7a7c50, OF_CLOTH) && has(model(first_local(WADER) + CAP), PITH, OF_CLOTH)
+}
+
+test "a dressed clerk has every part, a lighter twin, and is known for a living thing" {
+    for kind in CUTTER..WADER + 1 { let (much, some) = (0u64, 0u64); for part in 0..9u32 {
+        let (fine, plain) = (model(first_local(kind) + part), model(first_local(kind) + 10 + part))
+        assert fine.i.len() > 0 && plain.i.len() > 0 && plain.i.len() <= fine.i.len()
+        assert living(first_local(kind) + part) && foe_part(first_local(kind) + 10 + part) == .Some(part)
+        much += fine.i.len()
+        some += plain.i.len()
+    }; assert some * 10 < much * 6 }
+}
+
+test "a clerk out in a place is drawn in its clothes, and so is the hat that comes off him" {
+    let s = sim.Sim.new(5)
+    s.world = sim.world_of(sim.HIGH)
+    s.add_mob(sim.CLERK, s.me.x, s.me.z, s.me.x, s.me.z, 1.0, 0)
+    let c = Scene.new()
+    c.mob(s, s.mobs.len() - 1, 0.0, 0.0, 0.0, 0.016)
+    let locals: u32 = 0
+    let i: u64 = 0
+    while i < c.runs.len() { assert !(c.runs[i] >= M_FOE && c.runs[i] < M_FOE + 10); if c.runs[i] >= first_local(HILLMAN) && c.runs[i] < first_local(HILLMAN) + 10 { locals += 1 }; i += 4 }
+    assert locals >= 9
+    c.cx = s.me.x
+    c.cz = s.me.z
+    c.unhat(s, s.mobs.len() - 1, 0.6)
+    assert c.hats.len() == 1 && c.hats[0].kind == HILLMAN
 }

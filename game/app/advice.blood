@@ -22,9 +22,11 @@ pub struct Advice {
     pub quiet: f32
     /// Is what went wrong being explained, over what was lost?
     pub open: bool
+    /// Has the switch of a Limelight been named since the game was opened?
+    pub lime: bool
 }
 
-pub fn no_advice() -> Advice { Advice { quiet: APART, open: false } }
+pub fn no_advice() -> Advice { Advice { quiet: APART, open: false, lime: false } }
 
 /// Every part of the settings' `hints` but the first eight bits and one other: the step of the lesson has bits 8 to 15, and the last end 16 to 23.
 pub fn with_bits(all: u32, at: u32, n: u32) -> u32 { all & ~(0xFF << at) | ((n & 0xFF) << at) }
@@ -33,6 +35,11 @@ fn App.know(mut a: App, bit: u32) { if a.set.hints & bit == 0 { a.set.hints |= b
 
 /// Name one control if this is the moment for it.
 pub fn App.needs(mut a: App, dt: f32) {
+    // A part found once in many trips, so old hands are told as well. Not before the first steps, which show what is in the hand: keys, a controller or a thumb.
+    if !a.advice.lime && a.screen == .Play && a.sim.phase == .Raid && !a.watching() && !a.sim.is_horde() && a.sim.lime_lit() && a.sim.me.walked > 1.0 {
+        a.advice.lime = true
+        a.toasts.push(Toast { text: if a.ui.dev == .Touch { "The green dot switches the line off" } else if a.ui.dev == .Pad { "Hold ${a.button_for(6)} and press D-pad left to switch the green line off" } else { "${a.key_for(K_LIMELIGHT)} switches the green line off" }, t: 0.0 })
+    }
     if a.sim.phase != .Raid || a.sim.is_horde() || a.watching() || a.testing() || a.gaming() || a.sim.pro.raids > OLD_HAND { return }
     // Whoever has used a thing does not need to hear of it.
     if a.sim.me.dodge > 0.0 { a.know(N_DODGE) }

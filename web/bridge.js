@@ -121,8 +121,8 @@ export class Game {
   }
 }
 
-/** Where the items' models start, and the places': see M_GOODS and M_WORLD. */
-export const GOODS = 800, WORLD = 1000;
+/** Where the items' models start, and the places': see M_GOODS and M_WORLD. And the clerks dressed for a place: M_LOCAL in game/art/rats.blood. */
+export const GOODS = 800, WORLD = 1000, LOCAL = 5000;
 
 /** The drawn map with this number, as the state gives it: the place, and 16 for each step in style. Only one style is kept at a time. */
 export function sheet(game, r, code, ready) {
@@ -178,6 +178,7 @@ export async function furnish(game, r, note = async () => {}, crew = []) {
   const jobs = ['p10', 'p7', 'p1', 'p0', drawn(0), drawn(3), drawn(5), drawn(6), 'p3', 'p11', 'p13', 'p8', 'p5', 'p6', 'p12', 'p14'], some = (from, to) => { for (let i = from; i < to; i++) jobs.push(String(i)); };
   for (const [map, parts] of [[1, 13], [0, 40], [2, 5], [3, 26], [4, 5], [5, 11], [6, 26]]) some(WORLD + map * 50, WORLD + map * 50 + parts); // the Nest, the coast, the test room, the highlands, the mill of horde mode, the reef, the swamp
   some(0, GOODS + 128);
+  some(LOCAL, LOCAL + 120); // the clerks as four places dress them; the fourth is the swamp
   const total = jobs.length, made = new Set(), out = new Set(), got = [], paints = {};
   let next = 0, helped = 0, wake = () => {};
   const take = (n) => { const a = jobs.slice(next, next += n); return a; };

@@ -31,9 +31,17 @@ Many posts have different staff in them, and each does its own part. An auditor 
 - **The red line.** When an auditor's line finds you, everybody nearby who is looking for you sees where it ends. Break the line and move on.
 
 ## Rat clerks
-<!-- also: clerk clerks guard pistol rat flank flanking flanked behind side sneak -->
+<!-- also: clerk clerks guard pistol rat flank flanking flanked behind side sneak outfit uniform straw hat raincoat sailor carbine shotgun -->
 
-Ordinary guards with pistols, and most of the people you will meet. While one keeps you busy, another may go round to your side. On Gentle only one at a time does that. It does not shoot on the way, so listen for steps. Use cover, or creep up and peck one before it notices.
+Ordinary guards, and most of the people you will meet. While one keeps you busy, another may go round to your side. On Gentle only one at a time does that. It does not shoot on the way, so listen for steps. Use cover, or creep up and peck one before it notices.
+
+The Company dresses and arms them for where they work, so look at the hat:
+
+- **Straw hat and waistcoat**, on the Cane Coast. A Ti-Kreol, two or three shots at a time, 9 damage each.
+- **Oilskin rain hat and cape**, in the Ebony Highlands. An Overseer carbine: also two or three shots of 9, but they fly faster and reach further, and the rest between them is longer. Do not count on distance.
+- **Striped jersey and black hat**, on the [wrecked ship](wreck.md). The Dissent, one barrel at a time. It is bad up close and hardly anything past ten metres, and they come nearer to use it.
+
+At the old mill they wear the green coat and cap of the office. Dead clerks leave a carbine or a shotgun less often than a pistol. Whatever they wear, the coat you can [take from one](sneaking.md) is the green one.
 
 ## Rat auditors
 <!-- also: auditor sniper laser rifle red line -->
@@ -51,6 +59,13 @@ Fast, close and never still. They come at you from the side with a burst gun, ou
 Boars in armour. One snorts, winds up, and charges in a straight line. Dodge to the side when it moves. If it hits a wall it is dazed for about two seconds and its armour does not count, so stand in front of something solid.
 
 If the charge hits you, about two times in five it stuns you too: you cannot walk or dodge for just under half a second, though you can still aim and shoot. After that you cannot be stunned again for six seconds. A dodge avoids all of it.
+
+## Getting close to a boss
+<!-- also: bosses swing swings butt tusks dazed daze -->
+
+The Factor, the Chief Bailiff and the Cartographer all swing at a dodo that comes far too close, about a step and a half away. The two rats use the butt of their gun and the Chief his tusks. A red ! shows while he draws back, for just under half a second, so step away or roll. If it lands it costs you about 10 health and throws you back a step, and four times in ten it leaves you dazed: for 2 seconds you walk at half your pace and cannot run. You can still roll, aim and shoot. He needs about two and a half seconds before he can swing again. He doesn't do it while he is dazed himself, and the Factor doesn't while his gun is open. In [horde mode](horde.md) no boss does it.
+
+Bosses have a bigger health bar than anybody else. With a controller you feel a long, hard rumble the first time on a trip that each of them sees you.
 
 ## The Factor
 <!-- also: factor boss chief big rat final hard shotgun red wedge cone purse wages overtime coin drawer tins -->
@@ -82,12 +97,12 @@ He leaves the paymaster's key, 180 rupees or more, two ducats, a Company plate a
 ## The Cartographer
 <!-- also: boss cartographer general flags rockets rocket shells shelling bombs falling from the sky semaphore signal highlands third map maker -->
 
-A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlands](highlands.md) on about two trips in three. He has 1020 health and real armour, and small wounds do not spoil his aim. As soon as he sees you he raises two flags, waves for a second, and the station sends four rockets. Below half health it sends three at a time, but hardly pauses between them. When a third of his health is gone, and again at two thirds, he calls for more without waving, so watch the ground. The red rings show where they come down. The first lands where you were heading, two seconds after his flags come down. About one ring in three creeps after you, slower than you can creep yourself, and settles half a second before the end. A rocket on top of you takes half your health.
+A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlands](highlands.md) on about two trips in three. He has 1020 health and real armour, and small wounds do not spoil his aim. As soon as he sees you he raises two flags, waves for a second, and the station sends four rockets. Below half health it sends three at a time, but hardly pauses between them. When a third of his health is gone, and again at two thirds, he calls for more without waving, so watch the ground. The red rings show where they come down. The first lands where you were heading, just under two seconds after his flags come down. About one ring in three creeps after you, slower than you can creep yourself, and settles half a second before the end. A rocket on top of you takes half your health.
 
 - **Turn round.** The first rocket is meant for where you were going.
 - **Get under a roof.** He never calls for rockets on anyone indoors.
 - **Hit him hard while he waves**, with a rifle, a well-aimed shot or a powder tin, and he loses count for a moment.
-- **Go to him.** He will not call them closer than 6 metres to himself. Then he only has a pistol.
+- **Go to him, but not too near.** He will not call them closer than 6 metres to himself. Then he only has a pistol, and the butt of it if you are within a step or two.
 
 His rockets do not know their colleagues, so let his guards stand in the rings. He leaves the cartographer's key, 160 rupees or more, a Long Sunday with a monocle, and hard rounds.
 
