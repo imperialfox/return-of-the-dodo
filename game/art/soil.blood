@@ -1,0 +1,137 @@
+/// Two tiles the ground is made of: earth with its stones, and turf. Painted here stroke by stroke, so they are the game's own,
+/// and drawn big and plain enough to look made by hand beside everything else.
+/// Each dot holds how high it stands, what it is, and which way it tips east and south. The colours belong to the ground shader.
+namespace art
+
+/// Dots along one side. A tile is laid `1 / TILE` metres wide: see `ground` in web/shaders.js.
+pub const SOIL: u64 = 512
+
+priv struct Tile { high: Vec<f32>, kind: Vec<f32> }
+
+priv fn wrap(i: i32) -> u64 { ((i % 512 + 512) % 512).to_u64() }
+
+/// One stone, lying at any angle: a dome with a flat top, half sunk.
+priv fn Tile.stone(mut t: Tile, x: f32, y: f32, r: f32, long: f32, turn: f32, up: f32, kind: f32) {
+    let (s, c) = (turn.sin(), turn.cos())
+    let n = (r * long + 2.0).to_i32()
+    for j in -n..=n {
+        for i in -n..=n {
+            let (dx, dy) = (i.to_f32(), j.to_f32())
+            let u = (dx * c + dy * s) / (r * long)
+            let v = (dy * c - dx * s) / r
+            // Between round and square, which is what makes it look chipped and not poured.
+            let d = (u * u * u * u + v * v * v * v + u * u * v * v * 3.0).sqrt().sqrt()
+            let at = wrap(y.to_i32() + j) * SOIL + wrap(x.to_i32() + i)
+            if d < 1.0 {
+                let h = up * sim.smooth(1.0, 0.55, d) + 0.5 + (u * 0.5 + v * 0.3) * up * 0.22
+                if h > t.high[at] { t.high[at] = h; t.kind[at] = kind }
+            } else if d < 1.35 {
+                // Earth settles a little round it.
+                t.high[at] = t.high[at] - 0.07 * (1.35 - d) / 0.35
+            }
+        }
+    }
+}
+
+/// One blade, from its root to its tip: dark and low where it starts, pale and high where it ends, with a crease down the middle.
+priv fn Tile.stroke(mut t: Tile, x: f32, y: f32, turn: f32, long: f32, wide: f32, bow: f32, top: f32, kind: f32) {
+    let steps = (long * 1.6).to_u32()
+    for k in 0..steps {
+        let q = k.to_f32() / steps.to_f32()
+        let a = turn + bow * q
+        let cx = x + a.sin() * long * q
+        let cy = y + a.cos() * long * q
+        let half = wide * (1.0 - q * q) * (0.55 + 0.45 * sim.sat(q * 5.0)) + 0.4
+        let n = (half * 1.5).to_i32() + 1
+        for i in 0 - n..=n {
+            let o = i.to_f32() / 1.5
+            if o.abs() > half { continue }
+            let at = wrap((cy - a.sin() * o).floor().to_i32()) * SOIL + wrap((cx + a.cos() * o).floor().to_i32())
+            let h = top * (0.30 + 0.70 * q) - o.abs() / half * 0.10 - (if o < 0.0 { 0.06 } else { 0.0 })
+            t.high[at] = h
+            t.kind[at] = kind
+        }
+    }
+}
+
+/// Heights and kinds to bytes, with the slope worked out between neighbours.
+priv fn Tile.bytes(t: Tile, steep: f32) -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(SOIL * SOIL * 4)
+    for j in 0..SOIL {
+        for i in 0..SOIL {
+            let l = t.high[j * SOIL + (i + SOIL - 1) % SOIL]
+            let r = t.high[j * SOIL + (i + 1) % SOIL]
+            let u = t.high[(j + SOIL - 1) % SOIL * SOIL + i]
+            let d = t.high[(j + 1) % SOIL * SOIL + i]
+            for v in [t.high[j * SOIL + i], t.kind[j * SOIL + i], 0.5 + (l - r) * steep, 0.5 + (u - d) * steep] { out.push((sim.sat(v) * 255.0).to_u8()) }
+        }
+    }
+    move out
+}
+
+/// Trodden earth: clods, fine cracks between them, and stones of three sizes. Kind is 0 for earth and from 0.4 up for stone, paler as it rises.
+pub fn soil() -> Vec<u8> {
+    let t = Tile { high: Vec.with_capacity<f32>(SOIL * SOIL), kind: Vec.filled<f32>(SOIL * SOIL, 0.0) }
+    for j in 0..SOIL {
+        for i in 0..SOIL {
+            let x = i.to_f32() / SOIL.to_f32()
+            let y = j.to_f32() / SOIL.to_f32()
+            let warp = tile_noise(x * 8.0, y * 8.0, 8, 511) * 1.1
+            let bend = tile_noise(x * 7.0, y * 7.0, 7, 512) * 1.4
+            let clod = cells(x * 11.0 + warp, y * 11.0 + bend, 11, 520)
+            let crumb = cells(x * 23.0 + bend * 1.6, y * 23.0 + warp * 2.0, 23, 530)
+            let soft = tile_noise(x * 5.0, y * 5.0, 5, 540)
+            t.high.push(0.30 + soft * 0.16 + sim.smooth(0.15, 0.75, clod) * 0.13 + sim.smooth(0.2, 0.7, crumb) * 0.07)
+        }
+    }
+    let r = sim.Rng.new(5511)
+    // Gravel lies in drifts, not evenly.
+    for _i in 0..620u32 {
+        let x = r.range(0.0, 512.0)
+        let y = r.range(0.0, 512.0)
+        let thick = tile_noise(x / 512.0 * 4.0, y / 512.0 * 4.0, 4, 550) * 0.5 + 0.5
+        let luck = r.f()
+        let size = r.range(1.3, 3.2)
+        let long = r.range(1.0, 1.6)
+        let turn = r.range(0.0, sim.TAU)
+        let kind = r.range(0.42, 1.0)
+        if luck < thick * thick * 1.5 { t.stone(x, y, size, long, turn, 0.18, kind) }
+    }
+    for i in 0..34u32 {
+        let x = r.range(0.0, 512.0)
+        let y = r.range(0.0, 512.0)
+        let size = if i < 8 { r.range(7.0, 11.0) } else { r.range(3.6, 6.0) }
+        let long = r.range(1.0, 1.5)
+        let turn = r.range(0.0, sim.TAU)
+        let kind = r.range(0.42, 0.95)
+        t.stone(x, y, size, long, turn, if i < 8 { 0.40 } else { 0.30 }, kind)
+    }
+    t.bytes(1.9)
+}
+
+/// Turf seen from above: clumps of short blades leaning out from where they grow. Kind is how yellow a blade is.
+pub fn turf() -> Vec<u8> {
+    let t = Tile { high: Vec.filled<f32>(SOIL * SOIL, 0.12), kind: Vec.filled<f32>(SOIL * SOIL, 0.3) }
+    let r = sim.Rng.new(5522)
+    // Two layers: the lower one is dark and fills the gaps.
+    for layer in 0..2u32 {
+        for _c in 0..(if layer == 0 { 620u32 } else { 460 }) {
+            let x = r.range(0.0, 512.0)
+            let y = r.range(0.0, 512.0)
+            let lean = r.range(0.0, sim.TAU)
+            let hue = r.f()
+            let top = if layer == 0 { 0.5 } else { r.range(0.72, 1.0) }
+            for _b in 0..7u32 {
+                let turn = lean + r.range(-1.25, 1.25)
+                let long = r.range(15.0, 34.0)
+                let wide = r.range(1.7, 2.9)
+                let bow = r.range(-0.7, 0.7)
+                let ox = r.range(-5.0, 5.0)
+                let oy = r.range(-5.0, 5.0)
+                let shade = r.range(-0.18, 0.18)
+                t.stroke(x + ox, y + oy, turn, long, wide, bow, top + shade * 0.4, sim.sat(hue + shade))
+            }
+        }
+    }
+    t.bytes(0.9)
+}
