@@ -33,7 +33,7 @@ const CLOSE: f32 = 13.0
 const CLOSER: f32 = 8.0
 /// How many shoves at most throw something up in one picture, and how long one of them is off the ground.
 const TUFTS: u32 = 3
-const POP: f32 = 0.6
+const POPS_FOR: f32 = 0.6
 /// Squeezed at least this hard to come out at the top.
 const TIGHT: f32 = 0.6
 
@@ -75,7 +75,7 @@ fn Scene.jostle(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f3
             if b.hard > 0.05 { b.since = 0.0; b.a = sim.yaw_of(q.rx, q.rz); c.ruffled(s, i, x, y, z, b, d) }
         }
         b.due = q.due > 0.0
-        let up = s.mobs[i].hop > 0.0 || b.pop < POP
+        let up = s.mobs[i].hop > 0.0 || b.pop < POPS_FOR
         if b.up && !up { b.land = 0.0; if d < CLOSER { c.kick_up(s, x, z, 0.0, 0.0, 2.0, 0.25) } }
         b.up = up
         let held = if busy || big { 0.0 } else { sim.smooth(0.2, 0.6, q.k) * (1.0 - sim.sat(s.mobs[i].speed / 3.0) * 0.5) }
@@ -90,7 +90,7 @@ fn Scene.jostle(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f3
         if c.pop_for <= 0.0 && q.k > TIGHT && !busy && !big && d < CLOSER + 2.0 && c.crowd > 6 { b.pop = 0.0; c.pop_for = c.rng.range(9.0, 18.0); c.squeal(x, z, kind, 0.8) }
     }
     c.jostles[i] = b
-    if b.pop < POP { out.up = (b.pop / POP * sim.PI).sin() * 0.85; out.nod = (b.pop * 26.0).sin() * 0.12 }
+    if b.pop < POPS_FOR { out.up = (b.pop / POPS_FOR * sim.PI).sin() * 0.85; out.nod = (b.pop * 26.0).sin() * 0.12 }
     out.flat = pressed_by(b.land, 0.8)
     let lean = reel(b.since, b.hard) * 0.42
     out.a = b.a
