@@ -169,11 +169,12 @@ pub fn App.colour_panel(mut a: App) {
     a.node_strip(strip)
     let y = top.y + top.h + 10.0
     if a.ui.dev == .Pad {
-        let says = "${a.button_for(4)} and ${a.button_for(5)} choose a node, ${a.button_for(3)} switches it, ${a.button_for(2)} puts a slider back${if a.look.ab { ", the right stick moves the line" } else { "" }}"
-        let size: f32 = if a.ui.small { 13.0 } else { 16.0 }
-        a.ui.frame(rect(top.x, y, a.ui.width(BODY, size, says) + 24.0, size + 12.0), INK, 0.72, 9.0, CREAM, 0.14, 1.0)
-        a.ui.text(BODY, size, top.x + 12.0, y + size * 0.5 + 6.0, says, CREAM, 1.0, .Left)
-        y += size + 22.0
+        let says: Vec<(str, str)> = [(a.button_for(4), ""), (a.button_for(5), "Choose a node"), (a.button_for(3), "On or off"), (a.button_for(2), "Put a slider back")]
+        if a.look.ab { says.push(("Right stick", "Move the line")) }
+        let size: f32 = if a.ui.small { 14.0 } else { 16.0 }
+        a.ui.frame(rect(top.x, y, a.key_row(0.0, 0.0, size, says, false) + 20.0, 34.0), INK, 0.72, 9.0, CREAM, 0.14, 1.0)
+        let _ = a.key_row(top.x + 8.0, y + 17.0, size, says, true)
+        y += 44.0
     }
     a.mid = 0.0
     a.toasts_up(y, 1)

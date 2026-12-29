@@ -1,0 +1,154 @@
+/// The two places in the mill that improve a gun: the Rum Still in its corner, and the workbench with a lamp that says whether there is power.
+namespace art
+
+priv const POT: u32 = 0xbc7040
+priv const YELLOW: u32 = 0xd8a53a
+priv const BRICK: u32 = 0x8f4c38
+priv const STAVE: u32 = 0x6d4a33
+priv const BAND: u32 = 0x3d454c
+
+/// Where the lamp on the workbench is, in the mill.
+pub const BULB: (f32, f32, f32) = (-1.5, 2.3, 12.0)
+/// And the middle of the Rum Still.
+const STILL_AT: (f32, f32) = (-0.95, 1.05)
+
+/// A copper pot still, front towards +z: brick hearth, onion head, a swan's neck over into a barrel of cold water, and a spout over a bottle.
+pub fn Pen.rum_still(mut p: Pen) {
+    let k = p.m
+    let r = sim.Rng.new(219)
+    for row in 0..4u32 { for i in 0..12u32 {
+        // The fire mouth is left out of the front.
+        let a = (i.to_f32() + (if row % 2 == 1 { 0.5 } else { 0.0 })) * sim.TAU / 12.0
+        if row > 0 && row < 3 && sim.wrap_pi(a).abs() < 0.3 { continue }
+        p.shade(BRICK, r.range(0.8, 1.15), 0.9)
+        p.m = k.go(-0.2, row.to_f32() * 0.14, 0.0).yaw(a).go(0.0, 0.0, 0.5)
+        p.slab(-0.15, 0.0, -0.12, 0.15, 0.13, 0.09, 0.015)
+    } }
+    p.go(k, -0.2, 0.0, 0.0)
+    p.paint(0x1c1613, 0.95)
+    p.tube(0.46, 0.46, 0.55, 16)
+    p.go(k, -0.2, 0.54, 0.0)
+    p.paint(POT, 0.24)
+    p.lathe([(0.0, 0.0), (0.46, 0.0), (0.6, 0.12), (0.66, 0.36), (0.62, 0.62), (0.46, 0.82), (0.27, 0.93), (0.22, 1.0), (0.3, 1.09), (0.36, 1.22), (0.32, 1.37), (0.19, 1.49), (0.12, 1.6)], 30)
+    p.paint(YELLOW, 0.28)
+    for q in [(0.665f32, 0.34f32), (0.24, 0.985), (0.135, 1.56)] { p.lathe([(q.0 - 0.01, q.1 - 0.035), (q.0 + 0.025, q.1), (q.0 - 0.01, q.1 + 0.035)], 26) }
+    for i in 0..14u32 { p.m = k.go(-0.2, 1.24, 0.0).yaw(i.to_f32() * sim.TAU / 14.0).go(0.0, 0.0, 0.565); p.ball(0.022, 0.022, 0.018, 6, 0.0) }
+    // Over, and down into the barrel.
+    p.m = k
+    p.paint(POT, 0.24)
+    p.limb([(-0.2, 2.1, 0.0, 0.12), (-0.17, 2.36, 0.0, 0.11), (0.02, 2.52, 0.0, 0.1), (0.3, 2.46, 0.0, 0.085), (0.54, 2.2, 0.0, 0.07), (0.62, 1.8, 0.0, 0.062), (0.62, 1.25, 0.0, 0.06)], 14)
+    p.go(k, 0.62, 0.0, 0.0)
+    p.paint(STAVE, 0.85)
+    p.lathe([(0.0, 0.0), (0.25, 0.0), (0.25, 0.0), (0.31, 0.6), (0.27, 1.25), (0.27, 1.25), (0.22, 1.25), (0.22, 1.25), (0.22, 1.16)], 18)
+    p.paint(BAND, 0.45)
+    for q in [(0.262f32, 0.12f32), (0.312, 0.5), (0.312, 0.74), (0.284, 1.12)] { p.go(k, 0.62, q.1, 0.0); p.tube(q.0 + 0.008, q.0 + 0.008, 0.06, 18) }
+    p.go(k, 0.62, 0.0, 0.0)
+    p.paint(0x2c5a66, 0.05)
+    p.lathe([(0.225, 1.18), (0.1, 1.19), (0.0, 1.19)], 16)
+    // The spout, and what it is all for.
+    p.m = k
+    p.paint(YELLOW, 0.28)
+    p.limb([(0.62, 0.62, 0.28, 0.04), (0.62, 0.62, 0.42, 0.036), (0.62, 0.55, 0.47, 0.03)], 9)
+    p.go(k, 0.62, 0.0, 0.47)
+    p.paint(STAVE, 0.85)
+    p.slab(-0.14, 0.0, -0.12, 0.14, 0.2, 0.12, 0.01)
+    p.go(k, 0.62, 0.2, 0.47)
+    p.paint(0x6a2f12, 0.1)
+    p.lathe([(0.0, 0.0), (0.075, 0.0), (0.08, 0.03), (0.08, 0.15), (0.035, 0.21), (0.03, 0.29), (0.0, 0.29)], 14)
+    // A cradle on the front for the gun, and the dial above it.
+    p.m = k
+    p.paint(BAND, 0.45)
+    for x in [-0.45f32, 0.05] { p.limb([(x, 0.6, 0.52, 0.03), (x, 0.72, 0.8, 0.028), (x, 0.84, 0.86, 0.022)], 7) }
+    p.m = k.go(-0.2, 1.17, 0.55).pitch(1.35)
+    p.paint(YELLOW, 0.28)
+    p.tube(0.16, 0.16, 0.08, 18)
+    p.m = p.m.go(0.0, 0.082, 0.0)
+    p.paint(0xf4efe0, 0.5)
+    p.tube(0.125, 0.125, 0.008, 18)
+    p.m = p.m.go(0.0, 0.01, 0.0)
+    p.paint(0xc8452e, 0.5)
+    p.slab(-0.012, 0.0, -0.1, 0.012, 0.008, 0.03, 0.002)
+    p.m = k
+}
+
+/// What shows on it once it is hot: the fire in its mouth.
+pub fn Pen.still_fire(mut p: Pen) {
+    let k = p.m
+    p.paint(0xff8a34, 0.6)
+    p.glow = 2.6
+    for i in 0..5u32 { let x = -0.32 + i.to_f32() * 0.06; p.go(k, x, 0.16, 0.47); p.tube(0.035, 0.006, 0.16 + (i % 3).to_f32() * 0.05, 7) }
+    p.glow = 0.0
+    p.m = k
+}
+
+/// The post on the back of the mill's workbench, with a globe of dark glass on top. The bench faces +z.
+fn Pen.bench_lamp(mut p: Pen) {
+    let k = p.m
+    p.paint(YELLOW, 0.3)
+    p.limb([(0.0, 0.95, -0.42, 0.045), (0.0, 1.5, -0.42, 0.035), (0.0, 1.98, -0.36, 0.035), (0.0, 2.06, -0.3, 0.05)], 10)
+    p.go(k, 0.0, 2.03, -0.3)
+    p.tube(0.13, 0.1, 0.08, 16)
+    p.go(k, 0.0, 2.3, -0.3)
+    p.paint(0x2a2f33, 0.12)
+    p.ball(0.2, 0.2, 0.2, 18, 0.0)
+    p.paint(YELLOW, 0.3)
+    p.go(k, 0.0, 2.48, -0.3)
+    p.tube(0.09, 0.03, 0.07, 14)
+    for i in 0..4u32 { p.m = k.go(0.0, 2.3, -0.3).yaw(i.to_f32() * sim.PI * 0.5 + 0.78); p.limb([(0.0, -0.2, 0.08, 0.012), (0.0, 0.0, 0.22, 0.012), (0.0, 0.2, 0.07, 0.012)], 5) }
+    p.m = k
+}
+
+/// The same globe with light in it, a hair larger. Its middle is where it is drawn.
+pub fn Pen.bulb(mut p: Pen) {
+    p.paint(0xffd28a, 0.4)
+    p.glow = 6.0
+    p.ball(0.208, 0.208, 0.208, 18, 0.0)
+    p.glow = 0.0
+}
+
+/// The bench's lamp when there is power, and whatever has been left there.
+fn Scene.at_bench(mut c: Scene, s: sim.Sim) {
+    if s.lit() { c.draw(M_BULB, M.at(BULB.0, BULB.1, BULB.2), PLAIN, false) }
+    if s.craft(sim.S_BENCH) is .Some(q) {
+        // Held in the vice, and rattled about until it is done.
+        let busy = q.t > 0.0
+        let shake = if busy && !c.calm { (c.time * 31.0).sin() * 0.02 } else { 0.0 }
+        let at = M.at(-1.1, (if busy { 1.08 } else { 1.32 + (c.time * 2.4).sin() * 0.04 }), 12.0 + shake)
+        c.draw(gun_model(sim.gun_no(q.gun.id)), (if busy { at.roll(1.45) } else { at.yaw(c.time * 0.9) }).size(1.5), rummed(PLAIN, q.gun), true)
+    }
+}
+
+fn Scene.at_still(mut c: Scene, s: sim.Sim) {
+    let busy = if s.craft(sim.S_STILL) is .Some(q) { q.t > 0.0 } else { false }
+    let k = if busy && !c.calm { 1.0 } else { 0.0 }
+    let at = M.at(STILL_AT.0, k * (c.time * 40.0).sin().abs() * 0.02, STILL_AT.1).yaw(sim.PI * 0.25).size(1.2).roll(k * (c.time * 27.0).sin() * 0.018)
+    c.draw(M_RUM_STILL, at, PLAIN, true)
+    if !s.lit() { return }
+    c.draw(M_STILL_FIRE, at, PLAIN, false)
+    if c.visible(STILL_AT.0, STILL_AT.1, 3.0) {
+        c.steam(at.go(0.62, 1.3, 0.0))
+        if busy { for _i in 0..3u32 { c.steam(at.go(-0.2, 2.2, 0.3)) } }
+    }
+    if s.craft(sim.S_STILL) is .Some(q) && !busy {
+        c.draw(gun_model(sim.gun_no(q.gun.id)), at.go(-0.2, 1.02 + (c.time * 2.4).sin() * 0.04, 0.95).yaw(c.time * 0.9).size(1.6), rummed(PLAIN, q.gun), true)
+    }
+}
+
+/// A gun that has been through the still keeps some of the copper.
+fn rummed(k: Look, it: sim.Item) -> Look { if it.rum() { Look { r: 1.5, g: 0.82, b: 0.5, ..k } } else { k } }
+
+/// Flames on whoever a spiced round has caught, drawn from the clock so that they never thin out.
+fn Scene.burning(mut c: Scene, s: sim.Sim) {
+    for i in 0..s.mobs.len() {
+        if !s.alight(i) || !c.visible(s.mobs[i].x, s.mobs[i].z, 1.5) || !in_view(s, s.mobs[i].x, s.mobs[i].z) { continue }
+        let (x, y, z) = (s.mobs[i].x, s.world.y(s.mobs[i].x, s.mobs[i].z), s.mobs[i].z)
+        let all: f32 = if s.is_down(i) { 0.4 } else { 1.0 }
+        for j in 0..7u32 {
+            let n = j.to_f32() + i.to_f32() * 0.37
+            let t = (c.time * 1.7 + n * 0.618).fract()
+            let a = n * 2.399
+            let r = 0.27 * (1.0 - t * 0.6)
+            c.put_at(Bit { kind: .Glow, size: 0.34 * (1.0 - t * 0.7), r: 4.4, g: 2.0 - t * 1.3, b: 0.35, ..BIT }, x + a.sin() * r, y + (0.25 + t * 1.15) * all, z + a.cos() * r, 0.75 * (1.0 - t * t))
+        }
+    }
+}

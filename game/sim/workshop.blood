@@ -1,0 +1,132 @@
+/// Leaving a gun with a machine in the mill, and coming back for it: the workbench, and the Rum Still.
+/// Whatever is being worked on is out of the dodo's hands until it is done, and it stays with the machine until it is collected.
+namespace sim
+
+@derive(Copy, std.Json)
+pub struct Craft {
+    /// The station that has it: the bench or the still.
+    pub kind: u32
+    pub gun: Item
+    /// Which hand it came out of, and seconds until it is ready.
+    pub hand: u32
+    pub t: f32
+}
+
+/// Seconds the bench keeps a gun by hand, and with the engine doing the turning. The still has only the second.
+pub const BY_HAND: f32 = 10.0
+pub const BY_STEAM: f32 = 2.0
+pub const DISTILS: f32 = 4.0
+pub fn craft_time(kind: u32, lit: bool) -> f32 { if kind == S_STILL { DISTILS } else if lit { BY_STEAM } else { BY_HAND } }
+
+/// The first part for a gun, and how much more each after it costs.
+const FIT_PRICE: u32 = 900
+const FIT_MORE: u32 = 400
+/// What the still asks, whatever the gun.
+pub const RUM_PRICE: u32 = 2500
+
+/// What this machine is working on, or has ready.
+pub fn Sim.craft(s: Sim, kind: u32) -> Option<Craft> {
+    if s.horde.len() == 0 { return .None }
+    if s.horde[0].shops is .Some(l) { for q in l { if q.kind == kind { return .Some(q) } } }
+    .None
+}
+/// The machine that has this gun, or 0.
+fn Sim.left_at(s: Sim, id: u32) -> u32 {
+    for kind in [S_BENCH, S_STILL] { if s.craft(kind) is .Some(q) && q.gun.id == id { return kind } }
+    0
+}
+pub fn shop_name(kind: u32) -> str { if kind == S_STILL { "still" } else { "workbench" } }
+
+priv fn Sim.keep_craft(mut s: Sim, kind: u32, q: Option<Craft>) {
+    let list = s.horde[0].shops.clone() ?? []
+    list.retain({ j => j.kind != kind })
+    if q is .Some(j) { list.push(j) }
+    s.horde[0].shops = .Some(move list)
+}
+
+/// The part the bench would fit next, or 0.
+priv fn next_part(it: Item) -> u32 {
+    if !is_gun(it.id) { return 0 }
+    for p in [K_LIME, K_SPRING, K_HORN] { if it.part(fit_place(p)) == 0 { return p } }
+    0
+}
+priv fn parts_on(it: Item) -> u32 { let n: u32 = 0; for k in 0..3u32 { if it.part(k) != 0 { n += 1 } }; n }
+
+/// What either machine offers for the gun in hand, or says about the one it has.
+fn Sim.shop_ask(s: Sim, kind: u32) -> Ask {
+    if s.craft(kind) is .Some(q) {
+        let name = s.called(q.gun)
+        if q.t > 0.0 { return remark("${name}: ${q.t.ceil().to_u32()} seconds") }
+        let h = s.hand_for(q)
+        let was = s.pro.worn[h.to_u64()]
+        return Ask { say: if is_gun(was.id) { "Take your ${name}, and leave the ${s.called(was)}" } else { "Take your ${name}" }, price: 0, can: true }
+    }
+    if kind == S_STILL && !s.lit() { return remark("The Rum Still is cold. Start the engine") }
+    let it = s.held()
+    if !is_gun(it.id) { return remark("Bring a gun") }
+    if kind == S_STILL {
+        if it.rum() { return remark("That one has had enough") }
+        return Ask { say: "Distil it into ${s.called(it.steeped())}: hits much harder, ${rum_does(it.id)}", price: RUM_PRICE, can: true }
+    }
+    let p = next_part(it)
+    if p == 0 { return remark("Nothing left to improve on that one") }
+    Ask { say: "Fit a ${s.defs[p.to_u64()].name}, ${craft_time(kind, s.lit()).to_u32()} seconds", price: FIT_PRICE + FIT_MORE * parts_on(it), can: true }
+}
+
+/// The hand a finished gun goes to: the one it came from if that is empty, then the other, and otherwise in place of what is held.
+priv fn Sim.hand_for(s: Sim, q: Craft) -> u32 {
+    if !is_gun(s.pro.worn[q.hand.to_u64()].id) { q.hand } else if !is_gun(s.pro.worn[(1 - q.hand).to_u64()].id) { 1 - q.hand } else { minof(s.me.slot, 1) }
+}
+
+/// Paid for, or nothing to pay: hand the gun over, or take it back.
+fn Sim.use_shop(mut s: Sim, kind: u32) {
+    if s.craft(kind) is .Some(q) {
+        let to = s.hand_for(q)
+        s.pro.worn[to.to_u64()] = q.gun
+        s.keep_craft(kind, .None)
+        s.to_hand(to)
+        s.stock(q.gun.id)
+        s.say(if kind == S_STILL { "${s.called(q.gun)}. It smells of trouble." } else { "Your ${s.called(q.gun)} is back." })
+        s.emit(.Equip, s.me.x, s.me.z, q.gun.id.to_f32(), 0.0)
+        return
+    }
+    let h = minof(s.me.slot, 1)
+    let it = s.pro.worn[h.to_u64()]
+    if !is_gun(it.id) { return }
+    let better = if kind == S_STILL { it.steeped() } else { let p = next_part(it); it.with_part(fit_place(p), p) }
+    better.load = fitted(better).mag
+    s.pro.worn[h.to_u64()] = EMPTY
+    s.keep_craft(kind, .Some(Craft { kind, gun: better, hand: h, t: craft_time(kind, s.lit()) }))
+    s.to_hand(if is_gun(s.pro.worn[(1 - h).to_u64()].id) { 1 - h } else { h })
+    s.say(if kind == S_STILL { "In it goes. Come back for it." } else if s.lit() { "In the vice. Come back for it." } else { "In the vice, by hand. Come back for it in ${BY_HAND.to_u32()} seconds." })
+    s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
+}
+
+/// Turn to this hand, dropping whatever the last one was in the middle of.
+fn Sim.to_hand(mut s: Sim, hand: u32) {
+    s.me.slot = hand
+    s.me.reload = 0.0
+    s.me.burst = 0
+    s.me.ads = 0.0
+    s.me.swap = 0.35
+}
+
+/// The machines get on with it. When the engine starts, a bench that was working by hand is soon done.
+fn Sim.shops_tick(mut s: Sim, dt: f32) {
+    let .Some(list) = s.horde[0].shops.clone() else { return }
+    for was in list {
+        if was.t <= 0.0 { continue }
+        let q = was
+        q.t = maxf(minf(q.t, craft_time(q.kind, s.lit())) - dt, 0.0)
+        s.keep_craft(q.kind, .Some(q))
+        let at = s.stall(q.kind)
+        if (was.t / 0.5).floor() != (q.t / 0.5).floor() { s.emit(.Engine, at.x, at.z, 1.0, 0.7) }
+        if q.t <= 0.0 {
+            s.say("Your ${s.called(q.gun)} is ready at the ${shop_name(q.kind)}.")
+            s.emit(.Loaded, at.x, at.z, 0.0, 0.0)
+        }
+    }
+}
+
+/// Could a recording hold these numbers?
+fn Craft.sound(q: Craft) -> bool { (q.kind == S_BENCH || q.kind == S_STILL) && is_gun(q.gun.id) && good_bag([q.gun]) && q.hand < 2 && q.t >= 0.0 && q.t <= BY_HAND }

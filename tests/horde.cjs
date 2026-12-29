@@ -63,6 +63,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   await stand(-12, -8); check(!(await says('/3')), 'and no sign says where to take them'); await shot('all');
   await stand(-20.4, -6.6); check(await says('Build the syrup boiler'), 'then it can be built'); await act(); await g.step(30); check(await says('Heating,'), 'and has to be held, briefly'); await alone(4); await stand(-20.4, -6.6); await night(0, 4000, 0, 9); s = await read(); check(s.cash === 4000 && s.hp <= 80, 'for nothing, and no health comes of it yet', [s.cash, s.hp]);
   await g.step(30); check(await says('Thick syrup: 80 more health, 600 rupees'), 'it sells syrup, engine or no engine'); await shot('built'); await act(); s = await read(); check(s.cash === 3400 && s.hp === 160, 'and syrup is padding', [s.cash, s.hp]); await g.step(90); await shot('plump');
+  await stand(0, 12); check(await says('Fit a Limelight, 10 seconds'), 'the bench works by hand without the engine'); await shot('bench'); await stand(0.7, 2.2); check(await says('Still is cold'), 'and the Rum Still does not');
   await night(0, 4000, 0, 9);
   await stand(-9, -13.4); check(await says('Dip your tins in molasses'), 'the molasses offers itself'); await shot('dip');
   await stand(17.2, -13.7); check(await says('The urn is cold'), 'no tea before the engine runs'); await act(); check((await read()).cash === 4000, 'and none is charged for');
@@ -77,7 +78,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   await stand(9.4, -12.1); check(await says('Fit the parts and light the fire'), 'with all three it can be put together'); await shot('fitted'); await act(); await g.step(40);
   check(await says('Keep them off it'), 'then it has to be held'); await alone(1); await stand(6, -4); check(await says('%') && await says('Engine'), 'and a sign counts'); await shot('steam');
   // Left to them, it jams.
-  await stand(-12, 2); for (let i = 0; i < 40 && !(await says('Engine jammed')); i++) { await night(i % 8 ? 0 : 4, 4000, 0, 9); await g.step(60); await stand(9, 4); if (i === 4) { await stand(5.4, -8); await g.step(50); await shot('wreckers'); } }
+  await stand(-12, 2); for (let i = 0; i < 40 && !(await says('Engine jammed')); i++) { await night(i % 8 ? 0 : 4, 4000, 0, 1); await g.step(60); await stand(9, 4); if (i === 4) { await stand(5.4, -8); await g.step(50); await shot('wreckers'); } }
   check(await says('Engine jammed'), 'the temps jam it if nobody stops them'); await shot('jammed');
   await night(0, 4000, 0, 2); await g.step(20); await stand(9.4, -12.1); check(await says('Get it going again'), 'and it wants restarting by hand'); await act(); await g.step(20); check(await says('Keep them off it'), 'which works');
   for (let i = 0; i < 20 && !(await says('Throw the lever')); i++) { await alone(1); await stand(9.4, -12.1); }
@@ -88,6 +89,12 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
 
   // The Overseer has a gate of its own.
   await night(0, 4000, 0, 9); await stand(2, -9.2); check(await says('Clear the way, 700 rupees'), 'the strong room has a gate'); await shot('strong'); await act(); await stand(0.6, -13.7); check(await says('Overseer, 2800 rupees'), 'and one thing in it'); await shot('overseer'); await act(); s = await read(); check(s.cash === 500, 'which takes some saving', s.cash);
+
+  // The bench and the Rum Still each keep the gun until it is fetched.
+  await alone(1); await night(0, 9000, 1, 9); await stand(0, 12); check(await says('Fit a Limelight, 2 seconds'), 'with power the bench is quick'); await act(); s = await read(); check(s.cash === 8100 && await says('Overseer: '), 'and keeps the gun'); await shot('vice');
+  await g.step(150); check(await says('Take your'), 'until it is taken'); await act(); await stand(3.4, 11); await shot('lamp');
+  await stand(0.7, 2.2); check(await says('Distil it into') && await says('2500 rupees'), 'the still offers a flavour'); await shot('still'); await act(); s = await read(); check(s.cash === 5600, 'for a price', s.cash); await g.step(280); await shot('distilled');
+  check(await says('Take your'), 'and that waits as well'); await act(); await g.step(3); check(await says('had enough'), 'once a gun'); await night(1, 4000, 0, 2); await g.step(30); await night(0, 4000, 0, 9);
 
   // A full bar, spent on the button that mends out on the island.
   await stand(9, 3); check(!(await says('Double entry')), 'the bar starts empty'); await night(0, 500, 0, 21); await g.step(2);
@@ -104,7 +111,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   check(s.phase === 0 && s.screen === S.Pause && body(s.own) === own, 'leaving gives the real game back as it was', [s.phase, s.screen]);
 
   // The page shuts in the middle of a night, as it does when the game is updated.
-  await hit(613); await hit(3461); await night(3, 4000, 1, 9); await g.step(500); s = await read(); const before = s;
+  await hit(613); await hit(3461); await night(3, 4000, 1, 9); await g.step(250); await night(0, 4000, 1, 1); await g.step(250); s = await read(); const before = s; check(s.phase === 1 && s.hp > 0, 'the dodo is up when the page shuts', [s.phase, s.hp]);
   await again();
   await fits('the title with a night waiting'); await shot('waiting'); check(body((await read()).own) === own, 'a page that shut has the real game as it was');
   await hit(910); await fits('the choice with a night waiting'); await shot('carry'); check(await says('Carry on with shift 3'), 'the night waits'); await hit(3464); s = await read();

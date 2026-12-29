@@ -243,6 +243,7 @@ pub fn App.parts_up(mut a: App) {
 
 /// How far along the engine or the boiler is while it has to be held, from anywhere in the mill, and a red ring over whoever is after it.
 priv fn App.held_up(mut a: App) {
+    a.left_up()
     let list = a.sim.horde[0].drills.clone() ?? []
     for d in list {
         for q in a.sim.world.stations.clone() {
@@ -264,10 +265,25 @@ priv fn App.held_up(mut a: App) {
     }
 }
 
+/// A gun left with the bench or the still: how long it will be, and then that it is ready.
+priv fn App.left_up(mut a: App) {
+    let list = a.sim.horde[0].shops.clone() ?? []
+    for q in list {
+        for p in a.sim.world.stations.clone() {
+            if p.kind != q.kind || sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z) < 2.0 { continue }
+            let ink: u32 = if q.kind == sim.S_STILL { 0xe08a4a } else { 0xffd28a }
+            let all = sim.craft_time(q.kind, a.sim.lit())
+            a.lead(sim.p2(p.x, p.z), ink, if q.t > 0.0 { "${q.t.ceil().to_u32()}" } else { "Ready" }, a.sim.called(q.gun), if q.t > 0.0 { sim.sat(1.0 - q.t / all) } else { 1.0 })
+        }
+    }
+}
+
 /// A round sign over a place, or at the edge of the picture with an arrow that says the way. `share` is how much of its ring is filled.
 priv fn App.lead(mut a: App, at: sim.P2, ink: u32, say: str, what: str, share: f32) {
     let (x, y, _w) = a.place(at.x, 1.9, at.z)
     let (px, py, off) = a.rim(x, y)
+    let wide = sim.maxf(a.ui.width(BODY, 13.0, what), if off { 84.0 } else { 42.0 })
+    py = a.below_messages(px - wide * 0.5, wide, if off { 42.0 } else { 22.0 }, py)
     if off {
         let l = sim.maxf(((x - px) * (x - px) + (y - py) * (y - py)).sqrt(), 1.0)
         a.ui.dart(px + (x - px) / l * 29.0, py + (y - py) / l * 29.0, 10.0, sim.PI - ((x - px) / l).atan2((y - py) / l), ink, 1.0)
@@ -301,7 +317,9 @@ pub fn App.for_sale(mut a: App) {
     let (wx, wz) = if door { (a.sim.world.doors[i].x, a.sim.world.doors[i].z) } else { (a.sim.world.stations[i].x, a.sim.world.stations[i].z) }
     let (x, py, _w) = a.place(wx, 2.3, wz)
     let y = sim.maxf(py - 20.0, a.ui.t + 84.0)
-    if !ask.can { a.ui.note(x, y, ask.say); return }
+    // Under the stamp, never through it.
+    if a.sim.horde[0].stamp >= 0.4 { y = a.ui.h * (if a.ui.small { 0.41 } else { 0.36 }) + (if a.ui.small { 72.0 } else { 150.0 }) * 0.62 + 26.0 }
+    if !ask.can { let w = a.ui.width(BODY, 16.0, ask.say) + 24.0; a.ui.note(x, a.below_messages(x - w * 0.5, w, 16.0, y), ask.say); return }
     let say = if ask.price == 0 { ask.say.clone() } else if a.sim.pro.cash < ask.price { "${ask.say}, ${ask.price} rupees. You have ${a.sim.pro.cash}" } else { "${ask.say}, ${ask.price} rupees" }
     a.offer(x, y, say)
 }

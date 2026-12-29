@@ -6,7 +6,7 @@ namespace app
 /// for it: plain words, or `@item`, `@foe` and so on for a list that depends on the game. See `App.offers`.
 pub struct Command { pub name: str, pub args: str, pub say: str, pub group: u32, pub free: bool, pub words: str }
 
-pub const GROUPS: [str; 8] = ["You", "Items", "Enemies", "Places", "World", "Tools", "Silly", "Friends"]
+pub const GROUPS: [str; 9] = ["You", "Items", "Enemies", "Places", "World", "Tools", "Silly", "Friends", "Games"]
 pub const YOU: u32 = 0
 pub const GOODS: u32 = 1
 priv const FOES: u32 = 2
@@ -15,6 +15,7 @@ priv const WORLDLY: u32 = 4
 pub const TOOLS: u32 = 5
 priv const SILLY: u32 = 6
 pub const FRIENDS: u32 = 7
+pub const GAMES: u32 = 8
 
 /// In the order they are shown.
 pub const COMMANDS: [Command; 118] = [
@@ -145,7 +146,7 @@ pub const COMMANDS: [Command; 118] = [
 ]
 
 /// The harmless ones, which follow the others in the list.
-pub const HARMLESS: [Command; 50] = [
+pub const HARMLESS: [Command; 66] = [
     Command { name: "nest", args: "", say: "Leave the test room and go back to your own game", group: WAYS, free: true, words: "" },
     Command { name: "mark", args: "", say: "Put a mark where you are aiming, or take it away", group: WAYS, free: true, words: "" },
     Command { name: "places", args: "", say: "The names of the places here", group: WAYS, free: true, words: "" },
@@ -197,6 +198,22 @@ pub const HARMLESS: [Command; 50] = [
     Command { name: "host", args: "<friend>", say: "Put a friend in charge", group: FRIENDS, free: true, words: "@friend" },
     Command { name: "kick", args: "<friend>", say: "Send somebody home, with all they set out with", group: FRIENDS, free: true, words: "@friend" },
     Command { name: "lock", args: "[on or off]", say: "Nobody else comes into the party", group: FRIENDS, free: true, words: "on off" },
+    Command { name: "duel", args: "<friend>", say: "You against one friend, best of three", group: GAMES, free: true, words: "@friend" },
+    Command { name: "ffa", args: "", say: "Everyone for themselves, first to ten", group: GAMES, free: true, words: "" },
+    Command { name: "bestof", args: "<rounds>", say: "How long a duel goes on", group: GAMES, free: true, words: "3 5 7" },
+    Command { name: "firstto", args: "<score>", say: "How much it takes to win", group: GAMES, free: true, words: "5 10 20" },
+    Command { name: "score", args: "", say: "Who is ahead", group: GAMES, free: true, words: "" },
+    Command { name: "handicap", args: "<friend> <percent>", say: "Less health for whoever is too good", group: GAMES, free: true, words: "@friend" },
+    Command { name: "guns", args: "<which>", say: "What everybody shoots with", group: GAMES, free: true, words: "own pistols bursts shotguns carbines rifles" },
+    Command { name: "swapguns", args: "", say: "Everybody gets the next one's guns", group: GAMES, free: true, words: "" },
+    Command { name: "bounty", args: "<friend or off>", say: "Whoever puts them down gets three points", group: GAMES, free: true, words: "@friend" },
+    Command { name: "gungame", args: "", say: "A new gun for everybody you put down", group: GAMES, free: true, words: "" },
+    Command { name: "kingofthehill", args: "", say: "Hold the middle, alone, for thirty seconds", group: GAMES, free: true, words: "" },
+    Command { name: "tag", args: "[friend]", say: "Somebody is it. Touch passes it on", group: GAMES, free: true, words: "@friend" },
+    Command { name: "hideandseek", args: "[friend]", say: "Twenty seconds to hide", group: GAMES, free: true, words: "@friend" },
+    Command { name: "infected", args: "[friend]", say: "Whoever is caught joins the catchers", group: GAMES, free: true, words: "@friend" },
+    Command { name: "race", args: "[exit]", say: "First to the way out", group: GAMES, free: true, words: "exit" },
+    Command { name: "endgame", args: "", say: "Call the game off", group: GAMES, free: true, words: "" },
 ]
 
 pub fn command_count() -> u64 { COMMANDS.len() + HARMLESS.len() }
@@ -236,7 +253,7 @@ priv const KITS_MADE: [(str, str); 5] = [
 pub struct Reply { pub ok: bool, pub say: str, pub lines: Vec<str>, pub stay: bool }
 fn done(s: str) -> Reply { Reply { ok: true, say: s.clone(), lines: [], stay: false } }
 fn no(s: str) -> Reply { Reply { ok: false, say: s.clone(), lines: [], stay: true } }
-priv fn tell(move lines: Vec<str>) -> Reply { Reply { ok: true, say: "", lines: move lines, stay: true } }
+fn tell(move lines: Vec<str>) -> Reply { Reply { ok: true, say: "", lines: move lines, stay: true } }
 
 // ── reading ──────────────────────────────────────────────────────────────────────────
 
@@ -513,6 +530,7 @@ pub fn App.obey_line(mut a: App, text: str) -> Reply {
     let i = which_command(word)
     if i < 0 { return no("There is no /$word. Type a word for what you want, or /help") }
     let c = command(i.to_u64())
+    if c.group == GAMES { return a.about_games(c.name, rest) }
     if c.group == FRIENDS || a.in_company(c.name) { return a.about_friends(c.name, rest) }
     if !c.free && !a.testing() { return no("/${c.name} only works in the test room. /test takes you there") }
     if c.args.starts_with("<") && rest.len() == 0 { return no("/${c.name} ${c.args}") }
