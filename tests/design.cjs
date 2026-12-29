@@ -38,7 +38,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  design
   const lone = ([x, z]) => Math.min(...mobs.map((m) => Math.hypot(m[0] - x, m[1] - z)));
   const [cx, cz] = [[-20, 20], [-20, 30], [-30, 25], [10, 30], [-45, 10], [30, 25]].sort((a, b) => lone(b) - lone(a))[0];
   await warp(cx, cz, 790); const h0 = await hp();
-  await step(1500); const h1 = await hp();
+  await step(780); const h1 = await hp();
   check(h1 < h0 - 40, 'the cyclone has hurt', [h0, h1]);
   await fits('raid');
   await hit(T.wiki); await fits('wiki'); await hit(1304); await fits('wiki_page'); await hit(1);
