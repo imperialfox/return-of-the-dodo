@@ -81,12 +81,19 @@ pub struct Settings {
     pub log: u32
     /// How health is shown: the tail plume, the long dodo or the quiet one, see `PULSES`.
     pub pulse: u32
+    /// Easier to play, see and hear: a ring round every enemy in view, sounds in words, running and aiming at the press
+    /// of a button instead of by holding it, and the pace of a trip made alone: 0 usual, 1 slower, 2 slowest.
+    pub ring: u32
+    pub words: u32
+    pub press_run: u32
+    pub press_aim: u32
+    pub pace: u32
 }
 
 /// The graphics levels as they are saved: 0 automatic, 1 high, 2 low, 3 saver, 4 balanced, 5 ultra, 6 max, 7 Steam Deck. CHOSEN in web/main.js turns them into levels.
 pub const PICTURES: [u32; 8] = [0, 3, 2, 4, 1, 5, 6, DECK]
 
-pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO, shade: 0.5, scenery: 1.0, cap: 0, decked: false, chart: 0, log: log_size(), rim: 1, pulse: 0 } }
+pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO, shade: 0.5, scenery: 1.0, cap: 0, decked: false, chart: 0, log: log_size(), rim: 1, pulse: 0, ring: 0, words: 0, press_run: 0, press_aim: 0, pace: 0 } }
 
 /// How hard a phone knocks for each gun, in the order of `sim.GUNS`.
 priv const KNOCKS: [f32; 6] = [0.40, 0.30, 1.0, 0.60, 1.0, 0.90]
@@ -155,6 +162,8 @@ pub struct App {
     /// Where messages are centred, when not in the middle.
     pub mid: f32
     pub pings: Vec<Ping>
+    /// Sounds from out of sight, put into words.
+    pub heard: Vec<Caption>
     pub marks: Vec<Flag>
     pub hurts: Vec<Tick>
     /// Twirls, kills in a row and things picked up in a row: see fidget.blood.
@@ -268,7 +277,7 @@ pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
-        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
+        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], heard: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
         log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), wiki: Wiki.new(),
         cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), photo: new_photo(), show: [],
     }
@@ -396,6 +405,8 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.ui.big = a.set.print == 1
     a.scene.aspect = f[0] / sim.maxf(f[1], 1.0)
     a.pad.turn = a.scene.turn
+    a.pad.press_run = a.set.press_run == 1
+    a.pad.press_aim = a.set.press_aim == 1
     a.pad.read(mut a.ui, f, w, a.set.keys, a.set.buttons, a.set.zone, a.screen == .Play, a.live())
     if a.catching != 0 { a.catch_key() }
     a.pad.taps = 0
@@ -518,6 +529,8 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.hurts.retain({ q => q.t < (if q.luck { 1.2 } else { 0.75 }) })
     a.toasts.retain({ t => t.t < 5.0 })
     a.pings.retain({ p => p.t < 1.3 })
+    for i in 0..a.heard.len() { a.heard[i].t += dt }
+    a.heard.retain({ q => q.t < FADES })
     // Said again while it still stands, a thing keeps its place rather than piling up.
     if a.sim.notes.len() == 0 { a.vouch_shift() }
     for n in a.sim.notes {
@@ -665,6 +678,7 @@ pub fn App.hear(mut a: App) {
             for j in 0..a.hurts.len() { if !joined && !luck && !a.hurts[j].luck && a.hurts[j].t < 0.06 && sim.dist(a.hurts[j].x, a.hurts[j].z, e.x, e.z) < 1.0 { a.hurts[j].n += e.a; joined = true } }
             if !joined && (a.set.tally == 1 || luck || a.seeing(SEE_HARM)) && a.hurts.len() < 24 { a.hurts.push(Tick { x: e.x, z: e.z, n: e.a, t: 0.0, crit: e.kind == .Crit, luck }) }
         }
+        if h.gain > 0.03 && a.unseen(e.x, e.z) && (foe || mine || e.who == sim.NOBODY) { a.put_in_words(sound_word(e, staff, a.treader(e.x, e.z)), e.x, e.z) }
         a.startle(e, h.gain, mine)
         a.felt(e, d, walled, mine)
         match e.kind {

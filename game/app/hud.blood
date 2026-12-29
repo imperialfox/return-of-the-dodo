@@ -366,6 +366,7 @@ priv fn App.marks(mut a: App, raid: bool) {
         let shown = a.sim.mobs[i].shown
         let mood = a.sim.mobs[i].mood
         if shown < 0.35 || mood == .Dead { continue }
+        if a.set.ring == 1 { a.ring_round(i, shown) }
         let team = if a.testing() { a.sim.mobs[i].whose() } else { sim.COMPANY }
         if team == sim.SELF { continue }
         let kind = a.sim.mobs[i].kind
@@ -413,6 +414,7 @@ priv fn App.marks(mut a: App, raid: bool) {
         if q.luck { a.ui.label(HEAD, 34.0 * (1.0 + 0.6 * (1.0 - sim.smooth(0.0, 0.14, q.t))), x, y - 22.0, "Lucky! $n", GOLD, 1.0 - sim.smooth(0.8, 1.2, q.t), .Mid); continue }
         a.ui.label(HEAD, (if q.crit { 27.0 } else { 19.0 }) * (1.0 + 0.4 * (1.0 - sim.smooth(0.0, 0.12, q.t))), x + 16.0, y, "$n", if q.crit { GOLD } else { CREAM }, 1.0 - sim.smooth(0.45, 0.75, q.t), .Mid)
     }
+    a.captions()
     for p in a.pings {
         let (dx, dz) = art.screen_way(a.scene.turn, p.x - mx, p.z - mz)
         let d = sim.maxf((dx * dx + dz * dz).sqrt(), 0.1)

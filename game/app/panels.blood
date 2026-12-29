@@ -574,6 +574,7 @@ pub fn App.depart(mut a: App) {
     let sky = a.sim.sky().to_u64()
     if sky != 0 { a.toasts.push(Toast { text: "${SKY_SAYS[sky]}.", t: 0.0 }) }
     a.pings.clear()
+    a.heard.clear()
     a.hp_lag = 1.0
     a.calm_down()
     a.pad.face = sim.PI
@@ -744,7 +745,7 @@ priv fn App.settings_panel(mut a: App) {
     if a.screen != .Settings { return }
     // In the heading, because below it every bit of room is taken.
     let (tw, th): (f32, f32) = if a.ui.small { (150.0, 41.0) } else { (180.0, 44.0) }
-    if a.ui.button(3419, rect(b.x + b.w - tw - 44.0, b.y - th - (if a.ui.small { 1.0 } else { 7.0 }), tw, th), "Easier to see", GOLD, true) { a.open(.Sight); return }
+    if a.ui.button(3419, rect(b.x + b.w - tw - 44.0, b.y - th - (if a.ui.small { 1.0 } else { 7.0 }), tw, th), "Make it easier", GOLD, true) { a.open(.Sight); return }
     // Gunfire and music are only choices where there are recordings to choose, and share a row. On a short screen the last two rows then share one too, so that every row stays big enough for a thumb.
     let either = a.taped || a.scored
     let more: f32 = if either { 1.0 } else { 0.0 }

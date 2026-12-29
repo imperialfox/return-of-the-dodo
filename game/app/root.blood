@@ -162,6 +162,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if !whole.contains("\"log\":") { whole = ending(whole, ",\"log\":${log_size() - 1}}") }
         // And those from before health could be shown in three ways.
         if !whole.contains("\"pulse\":") { whole = ending(whole, ",\"pulse\":0}") }
+        // And those from before running, aiming, sounds and the pace could be made easier.
+        if !whole.contains("\"pace\":") { whole = ending(whole, ",\"ring\":0,\"words\":0,\"press_run\":0,\"press_aim\":0,\"pace\":0}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
         got.mend()
         a.set = got
