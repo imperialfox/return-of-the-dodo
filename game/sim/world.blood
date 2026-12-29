@@ -1,5 +1,5 @@
 /// Fixed geography: the ground, everything solid on it, and the spatial queries rules ask of it.
-/// Layout never changes between raids; only loot and patrols do.
+/// Buildings, roads and ways out never change between raids. What does is in shift.blood.
 namespace sim
 
 pub const HALF: f32 = 64.0
@@ -92,6 +92,9 @@ pub struct World {
     pub map: u32
     /// The test room without its furniture.
     pub bare: bool
+    /// 0 for a place as it is always built, otherwise a number for the way this trip has changed it, and which road is closed: see shift.blood.
+    pub moved: u32
+    pub closed: i32
     pub solids: Vec<Solid>
     pub props: Vec<Prop>
     pub buildings: Vec<Building>
@@ -126,7 +129,7 @@ pub struct World {
 
 pub fn blank(map: u32) -> World {
     World {
-        map, bare: false, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
+        map, bare: false, moved: 0, closed: ALL_OPEN, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
         exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], hides: [], lamps: [], lush: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
         nav: [], ground: [], head: [], refs: [],
     }
@@ -260,7 +263,8 @@ pub fn World.zone(w: World, x: f32, z: f32) -> i32 {
 
 priv fn cell_of(v: f32) -> u64 { clampf((v + HALF) / CELL, 0.0, 31.0).to_u64() }
 
-pub fn World.index(mut w: World) {
+/// Which solids stand in which cell, for finding them quickly.
+fn World.list_solids(mut w: World) {
     let counts = Vec.filled<u32>(CELLS * CELLS + 1, 0)
     for s in w.solids {
         let ex = s.hx + s.r
@@ -286,6 +290,10 @@ pub fn World.index(mut w: World) {
     }
     w.head = move counts
     w.refs = move refs
+}
+
+pub fn World.index(mut w: World) {
+    w.list_solids()
     w.nav = Vec.filled<u8>(128 * 128, 0)
     w.ground = Vec.filled<u8>(128 * 128, 0)
     w.strew()

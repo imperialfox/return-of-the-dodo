@@ -45,7 +45,7 @@ pub fn Sim.save_text(s: Sim) -> str {
     if s.phase == .Raid {
         raid.push(RaidSave {
             map: s.world.map, seed: s.seed, t: s.t, hour: s.hour, rng: s.rng, me: s.me.clone(), mobs: s.mobs.clone(), caches: s.caches.clone(),
-            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, rig: .Some(Rig { kegs: s.kegs, traps: s.own_traps(), steam: s.steam, snuffed: .Some(s.snuffed), barred: s.barred_text() }),
+            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, rig: .Some(Rig { kegs: s.kegs, traps: s.own_traps(), steam: s.steam, snuffed: .Some(s.snuffed), barred: s.barred_text(), closed: s.closed_text() }),
         })
     }
     let body = std.json.encode(SaveBody { pro: s.pro.clone(), raid: move raid })
@@ -121,6 +121,7 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
     s.toss_z = 0.0
     if d.raid.len() > 0 {
         s.world = world_of(d.raid[0].map)
+        s.world.as_left(d.raid[0].caches, if d.raid[0].rig is .Some(g) { g.road() } else { ALL_OPEN })
         s.phase = .Raid
         s.seed = d.raid[0].seed
         s.t = d.raid[0].t
@@ -188,6 +189,7 @@ pub fn Rig.sound(r: Rig) -> bool {
     if r.traps.len() > TRAPS || !(r.steam >= 0.0 && r.steam <= COLD) { return false }
     // Every place has three ways out that can be shut.
     if r.barred is .Some(k) { if k > 2 { return false } }
+    if r.closed is .Some(k) { if k.to_u64() >= blocks().len() { return false } }
     for q in r.traps { if q.what >= POT_KINDS || q.owner != -1 { return false }; for v in [q.x, q.z, q.ax, q.az, q.bx, q.bz] { if !(v.abs() < 66.0) { return false } } }
     true
 }

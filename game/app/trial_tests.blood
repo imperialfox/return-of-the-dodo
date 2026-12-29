@@ -14,7 +14,8 @@ test "a try had again begins exactly as it did, however often" {
         for n in 2..4u32 {
             for _i in 0..200 { a.sim.tick(sim.idle_intent()); a.ticks += 1 }
             a.try_again()
-            assert a.trying() && a.tries.n == n && stood(a) == first
+            // On the island that changes, the change is what there is to see.
+            assert a.trying() && a.tries.n == n && (stood(a) == first) == (name != "new-island")
         }
         a.leave_lab()
         assert !a.trying() && a.tries.n == 0
