@@ -48,6 +48,21 @@ const { open } = require('./driver.cjs');
   r = await run(quick, 60, 60, (i) => (i % 6 === 0 ? [20, 20] : [0, 2]));
   check(r.seen.length === 1, 'late pictures of our own making soften nothing', r);
 
+  // No wait is longer than the refreshes that 60 a second needs.
+  // Saver draws 60 a second whatever the screen shows, and every other level each picture the screen asks for. The screens' clocks wobble a little.
+  const drawnAt = (quality, hz) => g.page.evaluate(([quality, hz]) => {
+    const d = window.dodo, ask = window.requestAnimationFrame, start = performance.now() + 1000; let n = 0, longest = 0, was = start;
+    window.requestAnimationFrame = () => 0; d.frame = () => {}; d.pace = () => {}; d.meter.picture = (t) => { n++; longest = Math.max(longest, t - was); was = t; };
+    d.state[4] = quality; d.last = start; d.due = 0;
+    for (let i = 1; i <= hz * 20; i++) d.loop(start + i * 1000 / hz + ((i * 7) % 10 - 4.5) * 0.08);
+    window.requestAnimationFrame = ask; delete d.frame; delete d.pace; delete d.meter.picture; d.last = performance.now(); d.due = 0;
+    return { rate: n / 20, longest };
+  }, [quality, hz]);
+  for (const hz of [60, 60.5, 75, 90, 100, 120, 144]) {
+    const s = await drawnAt(3, hz), full = await drawnAt(1, hz), ok = s.rate > 58.8 && s.rate < 62 && s.longest < Math.ceil(hz / 60 - 0.05) * 1000 / hz + 1 && Math.abs(full.rate - hz) < 0.1;
+    if (!ok) bad++; console.log(ok ? 'pass ' : 'FAIL ', `pace: Saver on a ${hz} screen draws 60 a second, High all of it`, JSON.stringify([s, full]));
+  }
+
   // The practice drawing: everything the card holds, with every effect, before anyone sees a picture.
   const drawn = await g.page.evaluate(() => {
     const r = window.dodo.r, gl = r.gl, models = new Set(), used = new Set(), use = r.use, bind = gl.bindVertexArray, was = [r.quality, r.scale];
