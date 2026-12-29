@@ -321,22 +321,23 @@ pub fn Pen.prop(mut p: Pen, kind: sim.PropKind) {
             p.wind = 0.0
         }
         .Cane => {
-            p.wind = 0.9
-            for i in 0..5u32 {
-                let a = i.to_f32() * 2.4
-                let q = 0.1 + i.to_f32() * 0.055
+            // Eight canes with broad leaves from the knee up. The stalks are three-sided and the low leaves have one bend: nobody sees more of them
+            // through that many, and it is what pays for twice the leaves (`F_BRAKE` in flora.blood fills the rows).
+            for i in 0..8u32 {
+                let a = i.to_f32() * 2.39996
+                let q = 0.06 + i.to_f32().sqrt() * 0.155
                 p.go(k, a.cos() * q, 0.0, a.sin() * q)
                 let foot = p.m.roll(a.cos() * -0.08).pitch(a.sin() * 0.08)
                 p.m = foot
-                let h = 1.75 + r.range(-0.25, 0.3)
+                let h = 1.75 + r.range(-0.30, 0.32)
                 p.paint(if i % 2 == 0 { 0xa8a348 } else { 0x9c7d55 }, 0.7)
                 p.wind = 0.45
-                p.limb([(0.0, 0.0, 0.0, 0.028), (0.0, h * 0.5, 0.0, 0.026), (0.0, h, 0.0, 0.02)], 5)
+                p.limb([(0.0, 0.0, 0.0, 0.028), (0.0, h, 0.0, 0.02)], 3)
                 for j in 0..5u32 {
-                    p.m = foot.go(0.0, h * (0.42 + j.to_f32() * 0.145), 0.0).yaw(j.to_f32() * 2.6 + a).pitch(0.55)
-                    p.ink(if j == 0 { 0xb39c52 } else if (i + j) % 3 == 0 { 0xb7cf5a } else { 0x79a83f })
+                    p.m = foot.go(0.0, h * (0.30 + j.to_f32() * 0.172), 0.0).yaw(j.to_f32() * 2.6 + a).pitch(0.55 - (j / 4).to_f32() * 0.25)
+                    p.ink(if j == 0 { 0xb39c52 } else if (i + j) % 3 == 0 { 0xb7cf5a } else if j == 1 { 0x5f8d38 } else { 0x79a83f })
                     p.wind = 1.0
-                    p.blade(0.075, 0.95, 0.75, 4)
+                    p.blade(0.092, 0.95, 0.75, if j < 3 { 2 } else { 3 })
                 }
             }
             p.wind = 0.0

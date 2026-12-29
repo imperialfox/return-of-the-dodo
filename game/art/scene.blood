@@ -252,7 +252,10 @@ pub fn Scene.new() -> Scene {
     }
 }
 
-pub fn Scene.draw(mut c: Scene, mesh: u32, m: M, k: Look, shadow: bool) { c.list(mesh, m, k, (if shadow { 1 } else { 0 }) + (if living(mesh) { 2 } else { 0 })) }
+pub fn Scene.draw(mut c: Scene, mesh: u32, m: M, k: Look, shadow: bool) { c.list(mesh, m, k, (if shadow { 1 } else { 0 }) + (if living(mesh) { 2 } else { 0 }) + (if in_full(k) { 8 } else { 0 })) }
+
+/// Never left out by a single dot, whatever happens, so that a quicker painter may have it: see WHOLE in web/shaders.js.
+priv fn in_full(k: Look) -> bool { k.fade >= 0.995 && k.cut <= 0.0 && k.b > -0.5 }
 
 /// Something that has been taken out of the picture and still keeps the sun off.
 pub fn Scene.shadow_of(mut c: Scene, mesh: u32, m: M) { c.list(mesh, m, PLAIN, 5) }
