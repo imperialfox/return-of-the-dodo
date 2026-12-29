@@ -76,6 +76,8 @@ fn keeps_rules(map: u32) {
         let s = later(seed, map)
         let at = p2(s.me.x, s.me.z)
         assert s.world.moved != 0 && s.world.closed >= 0
+        let shut = blocks()[s.world.closed.to_u64()].middle()
+        assert dist(shut.x, shut.z, at.x, at.z) > CLEAR
         // At least two ways out, on foot.
         let ways: u32 = 0
         for i in 0..s.world.exits.len() { if i.to_i32() != s.barred && s.nav.route(s.world, at, p2(s.world.exits[i].x, s.world.exits[i].z)).len() > 0 { ways += 1 } }
