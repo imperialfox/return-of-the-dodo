@@ -2,7 +2,7 @@
 // node tests/bar.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, hands, ACTIONS } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
-const PISTOL = 1, SHOT = 3, BAND = 11, POULT = 12, SCRAP = 22, TEA = 49, CAKE = 52, TIN = 36, FLAME = 38, PACK = 1000, CELL = 3340;
+const PISTOL = 1, SHOT = 3, BAND = 11, POULT = 12, SCRAP = 22, TEA = 49, CAKE = 52, TIN = 36, FLAME = 38, HARD = 7, PACK = 1000, CELL = 3340;
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  bar ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 300)}`); if (!ok) bad++; };
 const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; };
@@ -41,6 +41,22 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
     if (pad) await press(3); else await g.key('2'); await step(5); s = await now(); check(s.me.slot === 1, 'the second gun', s.me.slot);
     if (pad) await press(3); else await g.key('1'); await step(5); s = await now(); check(s.me.slot === 0, 'and the first', s.me.slot);
   }
+
+  // The guns' places show their rounds. By touch the gun in hand changes them, the other one is taken up.
+  if (touch) {
+    const { c } = await controls(); check([0, 1].every((k) => c[CELL + k] && c[CELL + k][2] > 80), 'both guns are on the bar, wide enough for their rounds', c);
+    await hit(CELL + 1); s = await now(); check(s.me.slot === 1, 'a tap takes up the other gun', s.me.slot);
+    await hit(CELL); s = await now(); check(s.me.slot === 0, 'and back', s.me.slot);
+  }
+  const had = [[TIN, 2], [BAND, 3], [TEA, 2], [CAKE, 2], [SCRAP, 3], [FLAME, 1], [POULT, 1]];
+  await raid([[6, 24], [HARD, 9], [8, 5]], { hp: 60 }); await step(3); await g.shot(`${out}/bar_${how}_rounds.jpg`);
+  if (pad) await press(12); else if (touch) await hit(CELL); else await g.key('t');
+  await step(20); await g.shot(`${out}/bar_${how}_change.jpg`); await step(200);
+  { const w = (await save()).pro.worn[0]; check(w.round === HARD && w.load > 0, 'the gun in hand changes to the other rounds', w); }
+  await g.shot(`${out}/bar_${how}_hard.jpg`);
+  if (!touch) for (const [w, h] of [[1000, 640], [1000, 500], [1600, 900]]) { await page.setViewportSize({ width: w, height: h }); await step(3); await g.shot(`${out}/bar_${how}_${w}.jpg`); const { c } = await controls(), a = c[CELL], z = c[CELL + 8]; check(a && z && a[0] - a[3] - 13 >= 0 && z[0] + z[2] <= w, `the bar fits ${w} by ${h}`, [a, z]); }
+  if (!touch) { await page.setViewportSize({ width: 1280, height: 720 }); await step(3); }
+  await raid(had, { hp: 60 }); s = await now();
 
   // A bandage: 3, or its square, or chosen with the D-pad and used with RB.
   if (pad) { await press(15); await g.shot(`${out}/bar_${how}_next.jpg`); await press(15); await press(5); } else if (touch) await hit(CELL + 2); else await g.key('3');
