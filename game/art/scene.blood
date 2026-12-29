@@ -98,6 +98,8 @@ pub struct Scene {
     pub twirl: f32
     /// How worn everybody is, 0 to 1, for the test room; below nothing each is as worn as it is.
     pub scruff: f32
+    /// The same for how wet, and how wet each is by the rain that fell on it.
+    pub soaked: f32, pub damp: Vec<f32>
     /// Draw enemies with under half of the triangles, and no mends.
     pub plain_foes: bool
     /// Hats that came off, and how many enemies were drawn in the last picture: see wear.blood.
@@ -142,7 +144,7 @@ pub struct Scene {
     pub whim: sim.Rng
     pub rustling: Vec<Rustle>
     pub hush_for: f32, pub leap: f32
-    pub damp: f32
+    pub muddy: f32
     pub stained: u64
     pub flashes: Vec<Lamp>
     // Output.
@@ -167,8 +169,8 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, halo: halo_of(HALO), detail: 3, growth: 1.0, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false,
-        rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, damp: 0.0, stained: 0, flashes: [],
+        aspect: 1.7, halo: halo_of(HALO), detail: 3, growth: 1.0, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false,
+        rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
 }
@@ -412,7 +414,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     sun *= (1.0 - shower * 0.85) * (1.0 - mist * 0.62)
     gloom *= 1.0 + mist * 0.22
     let wet = sim.maxf(sim.smooth(0.1, 0.6, s.rain()), if s.sky() == sim.SHOWERS { 0.5 } else { mist * 0.25 })
-    c.damp = wet
+    c.muddy = wet
     // The cyclone has a colour of its own: bruised violet above, sick green on the ground.
     if !home { ar = sim.mix(ar, 1.05, storm); ag = sim.mix(ag, 1.0, storm); ab = sim.mix(ab, 1.7, storm); gr = sim.mix(gr, 0.34, storm); gg = sim.mix(gg, 0.52, storm); gb = sim.mix(gb, 0.48, storm) }
 
@@ -523,7 +525,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     let pz = sim.mix(s.me.pz, s.me.z, alpha)
     let py = s.world.y(px, pz)
     if s.ticks != c.face_tick { c.face_from = c.face_to; c.face_to = s.me.yaw; c.face_tick = s.ticks }
-    if c.snap { c.face_from = s.me.yaw; c.face_to = s.me.yaw }
+    if c.snap { c.face_from = s.me.yaw; c.face_to = s.me.yaw; c.damp.clear() }
     c.late = (1.0 - sim.sat(alpha)) * sim.TICK
     c.face = sim.wrap_pi(c.face_from + sim.wrap_pi(c.face_to - c.face_from) * alpha)
     c.pose(dt)
@@ -575,6 +577,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.yard(s, dt)
     if s.world.map == 1 { c.residents(s) }
     if s.world.map == sim.MILL { c.pace = dt * 3.4; c.works(s) }
+    c.weather_on(s, dt)
     let seen: u32 = 0
     for i in 0..s.mobs.len() {
         let x = sim.mix(s.mobs[i].px, s.mobs[i].x, alpha)
