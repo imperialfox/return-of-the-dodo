@@ -578,6 +578,8 @@ pub fn App.cue(mut a: App, kind: f32, gain: f32, pan: f32, x: f32, y: f32) {
 
 /// Not something that happens in the rules, so it has a number of its own among the sounds.
 pub const FAR_THUNDER: f32 = 60.0
+/// The tick that says a shot of yours landed, in the ear and not in the world, so that it is heard however far off that was.
+pub const MARKER: f32 = 65.0
 
 pub fn number(e: sim.Ev) -> f32 {
     match e {
@@ -594,6 +596,8 @@ pub fn number(e: sim.Ev) -> f32 {
 pub fn App.hear(mut a: App) {
     a.gauge_hear()
     let hush = a.sim.hushed()
+    // 1 a hit, 2 a critical one. Eight pellets or three enemies in a row are still one tick.
+    let landed: f32 = 0.0
     for i in 0..a.sim.events.len() {
         let e = a.sim.events[i]
         a.scene.react(a.sim, e)
@@ -632,8 +636,8 @@ pub fn App.hear(mut a: App) {
         a.startle(e, h.gain, mine)
         a.felt(e, d, walled, mine)
         match e.kind {
-            .HitMob => if mine { a.hit_t = 0.2; a.hit_kind = 0 }
-            .Crit => if mine { a.hit_t = 0.28; a.hit_kind = 1 }
+            .HitMob => if mine { a.hit_t = 0.2; a.hit_kind = 0; landed = sim.maxf(landed, 1.0) }
+            .Crit => if mine { a.hit_t = 0.28; a.hit_kind = 1; landed = 2.0 }
             .Kill => if mine { a.hit_t = 0.4; a.hit_kind = 2; a.buzz = 30; a.count(false) }
             .Hurt => if mine { a.buzz = 40 }
             .Shot => if mine && e.a < 10.0 { a.gun_t = 0.0; a.count(true); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * KNOCKS[gun_row(e.a)]).to_u32() }
@@ -642,6 +646,7 @@ pub fn App.hear(mut a: App) {
             _ => {}
         }
     }
+    if landed > 0.0 { a.cue(MARKER, 1.0, 0.0, landed - 1.0, 0.0) }
     a.sim.events.clear()
 }
 

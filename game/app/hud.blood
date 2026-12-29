@@ -405,7 +405,7 @@ priv fn App.hud(mut a: App) {
     let (top, most) = a.messages()
     a.toasts_up(top, most)
     a.row_up()
-    if a.sim.is_horde() { a.eggs_up(); a.cry(); a.hatched(); a.stamp_up() }
+    if a.sim.is_horde() { a.eggs_up(); a.parts_up(); a.cry(); a.hatched(); a.stamp_up() }
     if raid && !small && a.ui.dev != .Touch && a.kept.len() == 0 { let _ = a.tracker(a.ui.l + 18.0, a.ui.t + 13.0, 6) }
     let idle = !raid && a.sim.focus == .None && !a.learning()
     if idle && a.sim.pro.raids == 0 { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, "The way out is the wooden hatch in the floor. The other animals will sell, make and ask for things.", CREAM, 0.9, .Mid) }
@@ -549,6 +549,9 @@ priv fn App.aimed(a: App, my: f32) -> sim.P2 {
     sim.p2(dx + yaw.sin() * d, dz + yaw.cos() * d)
 }
 
+/// How solid the crosshair is. A little see-through, so that whoever is under it can be made out.
+const SHEER: f32 = 0.65
+
 priv fn App.reticle(mut a: App, my: f32) {
     let armed = sim.is_gun(a.sim.held().id) && a.sim.host() < 0
     let at = a.aimed(my)
@@ -560,8 +563,8 @@ priv fn App.reticle(mut a: App, my: f32) {
     let (ex, _ey, _v) = a.place(at.x + gx, my + 0.72, at.z + gz)
     let r = sim.clampf(a.sim.spread() * d * (ex - x), 5.0, 120.0) + a.sim.me.climb * 14.0
     let hex: u32 = if a.sim.me.reload > 0.0 { DIM } else { CREAM }
-    a.ui.fill(rect(x - 2.5, y - 2.5, 5.0, 5.0), 0x07100f, 0.7, 2.5)
-    a.ui.fill(rect(x - 1.5, y - 1.5, 3.0, 3.0), hex, 1.0, 1.5)
+    a.ui.fill(rect(x - 2.5, y - 2.5, 5.0, 5.0), 0x07100f, 0.7 * SHEER, 2.5)
+    a.ui.fill(rect(x - 1.5, y - 1.5, 3.0, 3.0), hex, SHEER, 1.5)
     if armed {
         for k in 0..4u32 {
             let (sx, sy): (f32, f32) = if k == 0 { (1.0, 0.0) } else if k == 1 { (-1.0, 0.0) } else if k == 2 { (0.0, 1.0) } else { (0.0, -1.0) }
@@ -570,10 +573,10 @@ priv fn App.reticle(mut a: App, my: f32) {
             let by = y + sy * (r + l * 0.5)
             let bw = if sx != 0.0 { l } else { 2.4 }
             let bh = if sx != 0.0 { 2.4 } else { l }
-            a.ui.fill(rect(bx - bw * 0.5 - 1.0, by - bh * 0.5 - 1.0, bw + 2.0, bh + 2.0), 0x07100f, 0.55, 2.0)
-            a.ui.fill(rect(bx - bw * 0.5, by - bh * 0.5, bw, bh), hex, 1.0, 1.0)
+            a.ui.fill(rect(bx - bw * 0.5 - 1.0, by - bh * 0.5 - 1.0, bw + 2.0, bh + 2.0), 0x07100f, 0.55 * SHEER, 2.0)
+            a.ui.fill(rect(bx - bw * 0.5, by - bh * 0.5, bw, bh), hex, SHEER, 1.0)
         }
-    } else { a.ui.arc(x, y, 13.0, 2.4, 0.0, 1.0, CREAM, 0.8) }
+    } else { a.ui.arc(x, y, 13.0, 2.4, 0.0, 1.0, CREAM, 0.8 * SHEER) }
     if a.sim.me.reload > 0.0 && armed {
         let t = 1.0 - a.sim.me.reload / a.sim.reload_time(a.sim.held())
         a.ui.arc(x, y, 24.0, 5.0, 0.0, 1.0, INK, 0.6)
