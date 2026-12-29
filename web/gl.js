@@ -15,8 +15,14 @@ export const LEVELS = [
   { name: 'Ultra', share: 2.4, top: 1.5, edges: 4, map: 4096, soft: 1, nooks: 1, beams: 1, grade: 'rich' },
   { name: 'Max', share: 4, top: 2, edges: 4, map: 4096, soft: 1, nooks: 1, beams: 1, grade: 'rich' },
 ];
+/** Is this a plant and nothing else: wind in every triangle, no material, no glow, nothing loose? The bytes are as `pack` lays them: 15 what it is made of, 21 glow, 22 wind, 23 loose. */
+function leafy(b, idx) {
+  for (let o = 0; o < b.length; o += 24) if (b[o + 15] > 127 || b[o + 21] || b[o + 23]) return false;
+  for (let i = 0; i < idx.length; i += 3) if (!b[idx[i] * 24 + 22] && !b[idx[i + 1] * 24 + 22] && !b[idx[i + 2] * 24 + 22]) return false;
+  return idx.length > 0;
+}
 /** The effects that have something to leave out. */
-const GRADED = ['mesh', 'ground', 'sea', 'marks', 'occlude', 'finish'];
+const GRADED = ['mesh', 'mesh_whole', 'leaf', 'leaf_whole', 'ground', 'sea', 'marks', 'occlude', 'finish'];
 
 export class Renderer {
   constructor(canvas) {
@@ -41,7 +47,7 @@ export class Renderer {
     this.samples = n && n.length ? Math.min(4, n[0]) : (half ? 0 : 4);
     this.prog = {};
     // Compile everything first, then link-check, so drivers can work in parallel.
-    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, nooks: S.nooks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, streak: S.streak, show: S.show, tinted: S.tinted, icon: S.icon, ui: S.ui }).flatMap(([k, v]) => (GRADED.includes(k) ? (k === 'occlude' ? ['full'] : ['full', 'plain']).map((q) => [`${k} ${q}`, this.compile(S.at(v, q))]) : [[k, this.compile(v)]]));
+    const jobs = Object.entries({ mesh: S.mesh, mesh_whole: S.mesh_whole, leaf: S.leaf, leaf_whole: S.leaf_whole, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, nooks: S.nooks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, streak: S.streak, show: S.show, tinted: S.tinted, icon: S.icon, ui: S.ui }).flatMap(([k, v]) => (GRADED.includes(k) ? (k === 'occlude' ? ['full'] : ['full', 'plain']).map((q) => [`${k} ${q}`, this.compile(S.at(v, q))]) : [[k, this.compile(v)]]));
     for (const [k, p] of jobs) this.prog[k] = this.finishLink(k, p);
     this.frameBuf = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.frameBuf);
@@ -155,7 +161,7 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     for (let k = 4; k < 9; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 80, (k - 4) * 16); gl.vertexAttribDivisor(k, 1); }
     gl.bindVertexArray(null);
-    this.meshes.set(id, { vao, vb, ib, count: idx.length, type: small ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, lo, hi, bytes: buf.byteLength + idx.length * (small ? 2 : 4), tris: idx.length / 3 });
+    this.meshes.set(id, { vao, vb, ib, count: idx.length, type: small ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, lo, hi, bytes: buf.byteLength + idx.length * (small ? 2 : 4), tris: idx.length / 3, leafy: !sea && leafy(new Uint8Array(buf.buffer || buf, buf.byteOffset || 0, buf.byteLength), idx) });
   }
 
   resize(w, h) {
@@ -232,13 +238,13 @@ export class Renderer {
     gl.bindBuffer(E, m.ib);
   }
 
-  runs(f, only) {
+  runs(f, only, painter = 0) {
     const gl = this.gl, r = f.runs;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     for (let i = 0; i < f.runCount; i += 4) {
       if (only ? !(r[i + 3] & 1) : r[i + 3] & 4) continue;
       const m = this.meshes.get(r[i]);
-      if (!m) continue;
+      if (!m || !only && painter !== (r[i + 3] & 8 ? 1 : 0) + (m.leafy ? 2 : 0)) continue;
       if (this.hero) gl.uniform1f(this.hero, r[i + 3] & 2);
       gl.bindVertexArray(m.vao);
       const o = r[i + 1] * 80;
@@ -293,7 +299,10 @@ export class Renderer {
     const dark = f.home;
     gl.clearColor(dark ? 0.004 : 0.02, dark ? 0.0035 : 0.09, dark ? 0.004 : 0.14, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    let u = this.use('mesh'); this.hero = u.uHero; this.light(u, f); this.runs(f, false); this.hero = null;
+    // Four painters, from the one that can do everything to the one that does least. What each may draw: see `leaf` and WHOLE in shaders.js.
+    let u;
+    for (const [k, name] of ['mesh', 'mesh_whole', 'leaf', 'leaf_whole'].entries()) { u = this.use(name); this.hero = u.uHero; this.light(u, f); this.runs(f, false, k); }
+    this.hero = null;
     const land = this.meshes.get(f.world);
     u = this.use('ground'); this.light(u, f); this.bind(u.uSplat, 2, this.lands[f.map] || this.lands[0]); this.bind(u.uSoil, 3, this.soil); this.bind(u.uTurf, 4, this.turf);
     if (land) { gl.bindVertexArray(land.vao); if (this.wire) this.string(land, 1); else gl.drawElements(gl.TRIANGLES, land.count, land.type, 0); this.stats.draws++; this.stats.tris += land.tris; }

@@ -80,7 +80,11 @@ vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim
   vec3 v = normalize(uEye.xyz - p);
   float nl = dot(n, uSunDir.xyz);
   // What faces away from the sun is dark whether or not something stands in between.
+#ifdef LEAFY
+  float sh = dapple(p, n);
+#else
   float sh = leaf > 0.5 ? dapple(p, n) : nl <= 0.0 ? 0.0 : shadow(p, n);
+#endif
   float wrap = mix(max(nl, 0.0), max((nl + 0.35) / 1.35, 0.0), leaf);
   vec3 sun = uSunCol.rgb * wrap * sh;
   vec3 hemi = mix(uBounce.rgb, uSky.rgb, n.y * 0.5 + 0.5) * ao;
@@ -158,7 +162,9 @@ void spine(inout vec3 p, inout vec3 n) {
 }
 vec3 place(out vec3 wn) {
   vec3 n = aNor.xyz, at = aPos;
+#ifndef LEAFY
   if (iFx.y < -0.5) spine(at, n);
+#endif
   vec4 q = vec4(at, 1.0);
   vec3 p = vec3(dot(iA, q), dot(iB, q), dot(iC, q));
   wn = vec3(dot(iA.xyz, n), dot(iB.xyz, n), dot(iC.xyz, n));
@@ -172,6 +178,7 @@ vec3 place(out vec3 wn) {
     s += vec2(0.62, 0.24) * smoothstep(0.45, 0.70, w) * max(g - 0.9, 0.0) * (0.55 + 0.30 * sin(t * 2.7 + ph * 0.6) + 0.15 * sin(t * 6.3 + ph));
     p.xz += s * w;
   }
+#ifndef LEAFY
   // Cloth flaps: waves run from where it is pinned to its free edge, growing as they go, and it streams out in a gale. Loose cloth only, marked in game/art/homely.blood.
   if (w > 0.0 && abs(aNor.w * 127.0 + 8.0) < 0.4) {
     float t = uEye.w, g = uBounce.w, run = dot(p, vec3(1.9, 1.3, 1.9)) + iFx.z * 9.0;
@@ -186,8 +193,35 @@ vec3 place(out vec3 wn) {
     float k = aMat.w * min(iFx.z, 1.5) * 0.05;
     p += normalize(wn) * k * (0.55 + 0.45 * sin(t * 13.0 - ph)) + vec3(sin(t * 8.3 + ph * 1.7), 0.0, sin(t * 7.1 - ph * 1.3)) * k * 0.7;
   }
+#endif
   return p;
 }`;
+
+// Whether this dot is left out: things fade by dots, and nothing tall hides the dodo. A painter that may leave dots out cannot skip what is already hidden,
+// so whatever is always there in full is drawn by one that cannot (WHOLE).
+const GONE = `
+#ifndef WHOLE
+bool gone(vec3 p, float fade, float cut) {
+  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float keep = fade;
+  float up = p.y - uMe.y;
+  if (cut > 0.0 && up > 0.9) {
+    // Nothing tall hides the dodo, nor an animal it can see.
+    vec4 q = uView * vec4(p, 1.0);
+    vec2 at = q.xy / q.w, wide = vec2(uTurn.w, 1.0);
+    float open = 0.0;
+    if (q.w < uHole.w - 0.7) {
+      float l = length((at - uHole.xy) * wide);
+      open = smoothstep(uHole.z * 1.5, uHole.z * 0.7, l);
+      if (uTurn.z > 0.0 && up > 2.5) open = max(open, smoothstep(uTurn.z * 1.4, uTurn.z * 0.8, l) * smoothstep(2.5, 3.0, up));
+    }
+    for (int i = 0; i < 3; i++) if (q.w < uGaps[i].w - 0.7) open = max(open, smoothstep(uGaps[i].z * 1.5, uGaps[i].z * 0.7, length((at - uGaps[i].xy) * wide)));
+    keep *= 1.0 - open * 0.93;
+  }
+  return keep < 0.995 && keep <= ign;
+}
+#endif
+`;
 
 export const mesh = {
   vs: HEAD + FRAME + VERTEX_IN + `
@@ -208,7 +242,7 @@ void main() {
   if (vStuff > 0 && vStuff < 4) { vec3 g = abs(vec3(iA[vStuff - 1], iB[vStuff - 1], iC[vStuff - 1])); vStuff = g.x >= g.y && g.x >= g.z ? 1 : g.y >= g.z ? 2 : 3; }
   gl_Position = uView * vec4(p, 1.0);
 }`,
-  fs: HEAD + FRAME + LIGHT + `
+  fs: HEAD + FRAME + LIGHT + GONE + `
 in vec3 vP; in vec3 vN; in vec4 vC; in vec4 vM; in vec4 vF; in float vFlash; flat in int vStuff;
 in vec3 vQ; in vec3 vO; in float vLow; flat in int vMade; flat in vec3 vWear;
 out vec4 o; uniform float uHero;
@@ -308,30 +342,20 @@ void soak(inout vec3 raw, inout float rough, inout vec3 n) {
   rough = mix(rough, 0.06, run); raw *= 1.0 - 0.18 * run; n = normalize(n + (r.rgb - 0.5) * run * 1.3);
 }
 void main() {
-  float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  float keep = vF.x;
-  float up = vP.y - uMe.y;
-  if (vF.y > 0.0 && up > 0.9) {
-    // Nothing tall hides the dodo, nor an animal it can see.
-    vec4 q = uView * vec4(vP, 1.0);
-    vec2 at = q.xy / q.w, wide = vec2(uTurn.w, 1.0);
-    float open = 0.0;
-    if (q.w < uHole.w - 0.7) {
-      float l = length((at - uHole.xy) * wide);
-      open = smoothstep(uHole.z * 1.5, uHole.z * 0.7, l);
-      if (uTurn.z > 0.0 && up > 2.5) open = max(open, smoothstep(uTurn.z * 1.4, uTurn.z * 0.8, l) * smoothstep(2.5, 3.0, up));
-    }
-    for (int i = 0; i < 3; i++) if (q.w < uGaps[i].w - 0.7) open = max(open, smoothstep(uGaps[i].z * 1.5, uGaps[i].z * 0.7, length((at - uGaps[i].xy) * wide)));
-    keep *= 1.0 - open * 0.93;
-  }
-  if (keep < 0.995 && keep <= ign) discard;
+#ifndef WHOLE
+  if (gone(vP, vF.x, vF.y)) discard;
+#endif
   vec3 n = normalize(vN);
   float leaf = step(0.001, vM.z);
   if (!gl_FrontFacing && leaf < 0.5 && dot(n, uEye.xyz - vP) < 0.0) n = -n;
   vec3 raw = vC.rgb; float made = vM.x, sheen = 0.0;
   vec3 glint = vec3(1.0); float edge = 1.0;
   if (vMade > 0) woven(raw, made, glint, edge);
+#ifdef WHOLE
+  if (vMade > 0) aged(raw, made);
+#else
   if (vMade > 0 && aged(raw, made)) discard;
+#endif
   if (vStuff > 0) {
     // Two looks at the noise serve every material: each says where to look (g) and how finely (ka, kb). A look inside each branch would cost all of them at once on some machines.
     vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy, ka = vec2(0.17), kb = vec2(0.83);
@@ -419,6 +443,32 @@ void main() {
   o = vec4(fogged(c, vP), 1.0);
 }`,
 };
+
+/** Plants whose every part bends in the wind: `mesh` without cloth, bark, rust, wear and all else a leaf never has. Some machines work through every branch of a shader for every dot. */
+export const leaf = {
+  vs: HEAD.replace('\n', '\n#define LEAFY 1\n') + FRAME + VERTEX_IN + `
+out vec3 vP; out vec3 vN; out vec4 vC; out vec3 vL;
+void main() {
+  vec3 n; vec3 p = place(n);
+  vP = p; vN = n; vL = vec3(iFx.xy, aMat.x);
+  vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
+  gl_Position = uView * vec4(p, 1.0);
+}`,
+  fs: HEAD.replace('\n', '\n#define LEAFY 1\n') + FRAME + LIGHT + GONE + `
+in vec3 vP; in vec3 vN; in vec4 vC; in vec3 vL;
+out vec4 o;
+void main() {
+#ifndef WHOLE
+  if (gone(vP, vL.x, vL.y)) discard;
+#endif
+  vec3 n = normalize(vN);
+  float rough = mix(vL.z, vL.z * 0.55, uSky.w * smoothstep(0.2, 0.9, n.y));
+  o = vec4(fogged(lit(vC.rgb * mix(1.0, 0.72, uSky.w * 0.5), n, vP, rough, vC.a, 1.0, 1.0), vP), 1.0);
+}`,
+};
+/** The same two for what is always there in full. */
+const whole = (s) => ({ vs: s.vs, fs: s.fs.replace('\n', '\n#define WHOLE 1\n') });
+export const mesh_whole = whole(mesh), leaf_whole = whole(leaf);
 
 export const depth = {
   vs: HEAD + FRAME + VERTEX_IN + `
