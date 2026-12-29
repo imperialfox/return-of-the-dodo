@@ -152,6 +152,8 @@ pub struct App {
     pub fidget: Fidget
     pub hit_t: f32
     pub hit_kind: u32
+    /// Seconds since a hit was dodged at the last moment. One roll dodges one hit, however many pellets that was.
+    pub slip_t: f32
     pub hp_lag: f32
     pub gun_t: f32
     /// Seconds to the next far thunder, and from its flicker to its sound.
@@ -254,7 +256,7 @@ pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
-        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
+        over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
         danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), wiki: Wiki.new(),
         cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), show: [],
     }
@@ -503,6 +505,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     }
     a.sim.notes.clear()
     a.hit_t = sim.maxf(a.hit_t - dt, 0.0)
+    a.slip_t = sim.minf(a.slip_t + dt, 9.0)
     a.gun_t += dt
     let hp = a.sim.me.hp / a.sim.max_hp()
     a.hp_lag = if a.hp_lag < hp { hp } else { sim.maxf(a.hp_lag - dt * 0.35, hp) }
@@ -582,7 +585,7 @@ pub fn number(e: sim.Ev) -> f32 {
         .Take => 20.0, .Equip => 21.0, .Heal => 22.0, .Healed => 23.0, .Bell => 24.0, .Boat => 25.0, .Extract => 26.0, .Death => 27.0, .Thunder => 28.0, .Coin => 29.0,
         .Deny => 30.0, .Quest => 31.0, .Build => 32.0, .Rustle => 33.0, .Swap => 34.0, .Drop => 35.0, .Laser => 36.0,
         .Toss => 37.0, .Blast => 38.0, .Smash => 39.0, .Sneeze => 40.0, .Panic => 41.0, .Rocket => 42.0, .Swing => 44.0, .Whack => 45.0, .Mark => 47.0, .Scratch => 59.0, .Egg => 56.0,
-        .Lit => 50.0, .Lay => 51.0, .Twang => 52.0, .Engine => 53.0, .Twirl => 61.0, .Hat => 62.0, .Honk => 64.0,
+        .Lit => 50.0, .Lay => 51.0, .Twang => 52.0, .Engine => 53.0, .Twirl => 61.0, .Hat => 62.0, .Honk => 64.0, .Slip => 66.0,
     }
 }
 
@@ -600,6 +603,18 @@ pub fn App.hear(mut a: App) {
         // The last of a shift makes no sound at all.
         if hush && (e.kind == .Step && e.a >= 10.0 || e.kind == .Alert || e.kind == .Notice || e.kind == .Snort || e.kind == .Lost || e.kind == .Panic) { continue }
         let mine = e.who == a.sim.home
+        // A perfectly timed roll is between the dodo and whoever is playing it.
+        if e.kind == .Slip {
+            if mine && a.slip_t > sim.DODGE {
+                a.slip_t = 0.0
+                a.scene.slipped(e.b)
+                a.felt(e, 0.0, false, true)
+                a.buzz = 35
+                let (across, _down) = art.screen_way(a.scene.turn, 0.0 - e.b.sin(), 0.0 - e.b.cos())
+                a.cue(number(.Slip), 1.0, across, 0.0, 0.0)
+            }
+            continue
+        }
         let staff = e.kind == .Step && e.a >= 10.0
         // Loud things carry; walls take the edge off.
         let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic || e.kind == .Scratch || e.kind == .Twang || e.kind == .Lit { 24.0 } else if e.kind == .Engine { if e.a == 1.0 { 30.0 } else { 90.0 } } else if staff { 20.0 } else { 15.0 }

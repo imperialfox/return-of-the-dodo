@@ -3,7 +3,7 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker';
+EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
@@ -234,6 +234,12 @@ export class Sound {
   marker(v, p, a) {
     const o = this.out(v * 0.6, 0), tick = (f, g, at) => { this.hiss(o, 'highpass', 5200, 7000, 0.8, 0.012, 0.9 * g, at, 0.0005); this.tone(o, 'square', f, f * 0.94, 0.016, 0.22 * g, at, 0.0005); this.tone(o, 'triangle', f * 1.62, f * 1.55, 0.022, 0.5 * g, at, 0.0005); };
     tick(2900, 1, 0); if (a) tick(3900, 1, 0.045);
+  }
+  /** Something meant for you goes past your head: it rushes up, cuts off, and is gone to the other side. `p` is where it came from. */
+  slip(v, p) {
+    const near = this.out(v * 0.95, p * 0.7), gone = this.out(v * 0.7, -p * 0.7);
+    this.hiss(near, 'bandpass', 1100, 5200, 1.3, 0.075, 1.5, 0, 0.05); this.tone(near, 'sine', 520, 1500, 0.07, 0.16, 0, 0.04);
+    this.hiss(gone, 'bandpass', 4600, 900, 1.2, 0.15, 1.1, 0.07, 0.012); this.tone(gone, 'sine', 1300, 420, 0.12, 0.12, 0.07, 0.01);
   }
   crit(v, p) { this.hit(v, p); const o = this.out(0.26, 0); this.tone(o, 'triangle', 2350, 2300, 0.10, 0.5); this.tone(o, 'sine', 3520, 3500, 0.14, 0.3, 0.02); }
   /** `b` is how many in a row: each one rings a step higher, up to the tenth. */
