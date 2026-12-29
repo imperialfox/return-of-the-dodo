@@ -7,7 +7,7 @@ const [IN, OUT, HEAVE, KICK] = [0, 1, 2, 3];
 (async () => {
   const start = async (name) => {
     const g = await open({ url: `http://localhost:${process.env.PORT || 8099}/dist/index.html?still&brief&seed=5#try-${name}` }), { page, step } = g; await step(30);
-    await page.evaluate(() => { window.heard = []; const was = dodo.sound.tick; dodo.sound.tick = (v, n) => { for (let i = 0; i + 8 < n; i += 9) if (v[i] === 72) heard.push(v[i + 3]); }; });
+    await page.evaluate(() => { window.heard = []; const was = dodo.sound.tick; dodo.sound.tick = (v, n) => { for (let i = 0; i + 8 < n; i += 9) if (v[i] === 74) heard.push(v[i + 3]); }; });
     g.heard = () => page.evaluate(() => { const h = window.heard; window.heard = []; return h; });
     g.back = () => page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, 2, 8, 0, 60));
     // Down the road, by the nearest of the keyboard's eight ways.
