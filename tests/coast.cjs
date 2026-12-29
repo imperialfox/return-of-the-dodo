@@ -30,10 +30,10 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
     check(waited >= 20, 'and it took its time', waited);
   }
   if (what === 'cyclone') {
-    await warp(-20, 20, 470); await step(900); let s = await read();
-    check(s.t > 480 && s.phase === 1, 'the wind turns', s.t);
+    await warp(-20, 20, 350); await step(900); let s = await read();
+    check(s.t > 360 && s.phase === 1, 'the wind turns', s.t);
     await g.shot('/tmp/c_turn.jpg');
-    await warp(-20, 20, 779); const h0 = (await read()).hp; await step(300); s = await read();
+    await warp(-20, 20, 539); const h0 = (await read()).hp; await step(300); s = await read();
     check(s.hp < h0 - 3 || s.phase === 3, 'the full cyclone hurts outdoors', [h0, s.hp]);
     await g.shot('/tmp/c_full.jpg');
     for (let k = 0; k < 90 && s.phase === 1; k++) { await step(60); s = await read(); }

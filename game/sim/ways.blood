@@ -59,7 +59,11 @@ pub fn Sim.draw_staff(mut s: Sim, x: f32, z: f32, bell: bool) {
         come.push(who.to_u64())
         if s.mobs[who.to_u64()].mood != .Combat { s.send(who.to_u64(), x, z) }
     }
-    if come.len() < want.to_u64() { let _ = s.turn_up(x, z, want - come.len().to_u32(), bell) }
+    let sent = s.mobs.count({ m => m.post == SENT })
+    let short = minof(want - come.len().to_u32(), if sent >= MOST_SENT.to_u64() { 0 } else { MOST_SENT - sent.to_u32() })
+    let who: Vec<u32> = []
+    for k in 0..short { who.push(if !bell || k % 3 == 0 { CLERK } else if k % 3 == 1 { MACAQUE } else { AUDITOR }) }
+    let _ = s.turn_up(x, z, who, SENT)
 }
 
 /// Does this one go where it is told? Boars and bosses do not, and Trackers only follow their noses.
@@ -76,11 +80,9 @@ pub fn Sim.send(mut s: Sim, i: u64, x: f32, z: f32) {
 }
 
 /// New staff, out of everyone's sight but near enough to matter, on their way to a place. Answers how many found somewhere to come from.
-pub fn Sim.turn_up(mut s: Sim, x: f32, z: f32, n: u32, mixed: bool) -> u32 {
-    let sent: u32 = 0
-    for m in s.mobs { if m.post == SENT { sent += 1 } }
+pub fn Sim.turn_up(mut s: Sim, x: f32, z: f32, who: [u32], post: u32) -> u32 {
     let came: u32 = 0
-    while came < n && sent + came < MOST_SENT {
+    for kind in who {
         let at: Option<P2> = .None
         for _try in 0..40u32 {
             let a = s.rng.range(0.0, TAU)
@@ -92,8 +94,7 @@ pub fn Sim.turn_up(mut s: Sim, x: f32, z: f32, n: u32, mixed: bool) -> u32 {
             break
         }
         let .Some(q) = at else { return came }
-        let k = came % 3
-        s.add_mob(if !mixed || k == 0 { CLERK } else if k == 1 { MACAQUE } else { AUDITOR }, q.x, q.z, x, z, 6.0, SENT)
+        s.add_mob(kind, q.x, q.z, x, z, 6.0, post)
         s.send(s.mobs.len() - 1, x, z)
         came += 1
     }
