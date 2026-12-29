@@ -100,6 +100,8 @@ pub struct Scene {
     /// From the command line, for the test room: how big the dodo is drawn, and whether it sees in the dark.
     pub dodo_size: f32
     pub owl: bool
+    /// And whether somebody has put the lamps out.
+    pub unlit: bool
     pub rng: sim.Rng
     pub bits: Vec<Bit>
     /// Rupees on their way into a pocket.
@@ -140,7 +142,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, dodo_size: 1.0, owl: false,
+        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, dodo_size: 1.0, owl: false, unlit: false,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], stained: 0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -382,6 +384,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     lz /= ll
     let (sr, sg, sb): (f32, f32, f32) = if nest { (0.50, 0.36, 0.23) } else if home { (0.10, 0.09, 0.08) } else if s.hour == 0 { (3.1, 2.75, 2.15) } else if s.hour == 1 { (3.5, 2.55, 1.55) } else { (2.6, 1.35, 0.80) }
     let (ar, ag, ab): (f32, f32, f32) = if s.world.map == sim.MILL { let k = (1.0 + c.bright * 0.75) * (1.0 - c.dead * 0.6); (0.20 * k, 0.21 * k, 0.28 * k) } else if nest { (0.17, 0.19, 0.29) } else if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.50, 0.66, 0.86) } else if s.hour == 1 { (0.50, 0.58, 0.80) } else { (0.36, 0.40, 0.68) }
+    if c.unlit && s.god && !s.world.outdoors() { ar *= 0.4; ag *= 0.4; ab *= 0.5 }
     if c.owl && s.god { ar = sim.maxf(ar, 0.95); ag = sim.maxf(ag, 1.05); ab = sim.maxf(ab, 1.0) }
     let (gr, gg, gb): (f32, f32, f32) = if nest { (0.17, 0.10, 0.06) } else if home { (0.13, 0.09, 0.06) } else if s.hour == 2 { (0.30, 0.18, 0.13) } else { (0.36, 0.29, 0.18) }
     let sun = 1.0 - storm * 0.80
@@ -582,7 +585,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     let out = s.blackout(c.calm)
     c.dead = if out > c.dead { out } else if c.calm || s.is_horde() && s.horde[0].rest <= 0.0 { sim.maxf(c.dead - dt * 0.8, out) } else { out }
     c.bright = if s.lit() { sim.minf(sim.mix(c.bright, 1.0, sim.ease(1.6, dt)), 1.0 - c.dead) } else { 0.0 }
-    c.shine(px, pz, !s.world.outdoors(), if !s.world.outdoors() { 1.0 } else if s.hour == 2 { 0.9 } else { 0.25 + s.storm() * 0.7 })
+    c.shine(px, pz, !s.world.outdoors(), if c.unlit && s.god { 0.0 } else if !s.world.outdoors() { 1.0 } else if s.hour == 2 { 0.9 } else { 0.25 + s.storm() * 0.7 })
     c.gather()
 }
 

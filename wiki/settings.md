@@ -96,6 +96,7 @@ Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button 
 - **Items:** any item, ready-made kits, your own kits, repairs, rupees.
 - **Enemies:** let them in, freeze them, send them to sleep, or put up a dummy that never falls over.
 - **Getting around:** any named place, the bosses, `back`, and homes you name yourself.
+- **World:** light, weather, fog, slow motion, barrels, crates, traps and all the locked doors. `seed 42` goes on a trip that is the same every time, and any word does as well as a number.
 - Cheats work only in the test room, and nothing they make leaves it. On a real trip you can still use the harmless ones, such as `pos` and `places`. A solo trip waits while you type.
 
 See also: [Controls](controls.md), [First trip](first-trip.md)

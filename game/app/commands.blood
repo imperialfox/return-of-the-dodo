@@ -11,10 +11,11 @@ priv const YOU: u32 = 0
 priv const GOODS: u32 = 1
 priv const FOES: u32 = 2
 priv const WAYS: u32 = 3
+priv const WORLDLY: u32 = 4
 priv const TOOLS: u32 = 5
 
 /// In the order they are shown.
-pub const COMMANDS: [Command; 66] = [
+pub const COMMANDS: [Command; 81] = [
     Command { name: "godmode", args: "[on or off]", say: "Nothing hurts you. Off, you can be hurt, and get straight back up", group: YOU, free: false, words: "on off" },
     Command { name: "heal", args: "", say: "Full health, no bleeding", group: YOU, free: false, words: "" },
     Command { name: "health", args: "<how much>", say: "Set your health", group: YOU, free: false, words: "1 10 25 50 100" },
@@ -84,6 +85,22 @@ pub const COMMANDS: [Command; 66] = [
     Command { name: "back", args: "", say: "Back to before the last jump", group: WAYS, free: false, words: "" },
     Command { name: "tour", args: "", say: "The next place on the map. Again for the one after", group: WAYS, free: false, words: "" },
     Command { name: "reveal", args: "[on or off]", say: "See every enemy, walls or not", group: WAYS, free: false, words: "on off" },
+
+    Command { name: "time", args: "<when>", say: "Morning, afternoon or dusk", group: WORLDLY, free: false, words: "morning afternoon dusk" },
+    Command { name: "freezetime", args: "[on or off]", say: "The trip's clock stops. No cyclone, and the weather stays", group: WORLDLY, free: false, words: "on off" },
+    Command { name: "weather", args: "<which>", say: "Fair, showers, mist, wind or a cyclone", group: WORLDLY, free: false, words: "fair showers mist wind cyclone" },
+    Command { name: "fog", args: "[on or off]", say: "Thick fog, whatever the weather", group: WORLDLY, free: false, words: "on off" },
+    Command { name: "thunder", args: "", say: "One good clap of it", group: WORLDLY, free: false, words: "" },
+    Command { name: "wind", args: "[on or off]", say: "A gale from the west. It carries sound east", group: WORLDLY, free: false, words: "on off" },
+    Command { name: "explode", args: "[cursor or here]", say: "A bang where you point", group: WORLDLY, free: false, words: "cursor here" },
+    Command { name: "barrel", args: "", say: "A powder barrel where you point. Handle with care", group: WORLDLY, free: false, words: "" },
+    Command { name: "trap", args: "[powder, chilli or fire]", say: "A tripwire across the way ahead", group: WORLDLY, free: false, words: "powder chilli fire" },
+    Command { name: "crate", args: "[poor, fair, good or rich]", say: "A crate of something, where you point", group: WORLDLY, free: false, words: "rich good fair poor" },
+    Command { name: "doors", args: "<open or shut>", say: "Every locked door at once", group: WORLDLY, free: false, words: "open shut" },
+    Command { name: "lights", args: "<on or off>", say: "Put the lamps out, or light them", group: WORLDLY, free: false, words: "off on" },
+    Command { name: "clean", args: "", say: "No bodies, no blood, no bullet holes", group: WORLDLY, free: false, words: "" },
+    Command { name: "slowmo", args: "[how fast]", say: "Slow time down. 1 is normal, 0 stops it", group: WORLDLY, free: false, words: "half tenth stop normal" },
+    Command { name: "seed", args: "[number or word]", say: "The same trip, every time you ask for it", group: WORLDLY, free: false, words: "42 dodo" },
 ]
 
 /// The harmless ones, which follow the others in the list.
@@ -102,7 +119,8 @@ pub fn command_count() -> u64 { COMMANDS.len() + HARMLESS.len() }
 pub fn command(i: u64) -> Command { if i < COMMANDS.len() { COMMANDS[i].clone() } else { HARMLESS[i - COMMANDS.len()].clone() } }
 
 /// Other words for the same thing, for hands that learned them elsewhere.
-priv const ALSO: [(str, str); 22] = [
+priv const ALSO: [(str, str); 34] = [
+    ("day", "time"), ("sky", "weather"), ("mist", "fog"), ("lightning", "thunder"), ("boom", "explode"), ("blast", "explode"), ("tnt", "barrel"), ("keg", "barrel"), ("light", "lights"), ("door", "doors"), ("clearblood", "clean"), ("tickrate", "slowmo"),
     ("god", "godmode"), ("gm", "godmode"), ("gamemode", "godmode"), ("teleport", "tp"), ("goto", "tp"), ("warp", "tp"), ("summon", "spawn"), ("kill", "killall"), ("money", "rupees"), ("cash", "rupees"), ("noclip", "ghost"),
     ("fly", "ghost"), ("invis", "invisible"), ("vanish", "invisible"), ("eat", "feed"), ("food", "feed"), ("sprint", "stamina"), ("damage", "power"), ("equip", "wear"), ("item", "give"), ("stuck", "unstuck"), ("?", "help"),
 ]
@@ -402,7 +420,7 @@ pub fn App.obey_line(mut a: App, text: str) -> Reply {
     if c.args.starts_with("<") && rest.len() == 0 { return no("/${c.name} ${c.args}") }
     // Whatever this changes is not a tick, so the recording begins again after it.
     a.tape.cut()
-    if c.group == YOU { a.about_you(c.name, rest) } else if c.group == GOODS { a.about_goods(c.name, rest) } else if c.group == FOES { a.about_foes(c.name, rest) } else if c.group == WAYS { a.about_ways(c.name, rest) } else { a.about_tools(c.name, rest) }
+    if c.group == YOU { a.about_you(c.name, rest) } else if c.group == GOODS { a.about_goods(c.name, rest) } else if c.group == FOES { a.about_foes(c.name, rest) } else if c.group == WAYS { a.about_ways(c.name, rest) } else if c.group == WORLDLY { a.about_world(c.name, rest) } else { a.about_tools(c.name, rest) }
 }
 
 priv fn App.about_you(mut a: App, name: str, rest: str) -> Reply {
@@ -428,7 +446,7 @@ priv fn App.about_you(mut a: App, name: str, rest: str) -> Reply {
     if name == "magnet" { return a.flip(sim.C_MAGNET, rest, "What the fallen carried comes to you", "Things stay where they fall") }
     if name == "ammo" { let on = wanted(rest, a.sim.endless); a.sim.set_endless(on); return done(if on { "Endless ammo" } else { "Ordinary ammo" }) }
     if name == "nightvision" { let on = wanted(rest, a.scene.owl); a.scene.owl = on; return done(if on { "Eyes like an owl" } else { "Eyes like a dodo" }) }
-    if name == "reset" { a.sim.cheat = sim.FAIR_PLAY; let _ = a.sim.unstick(); a.sim.set_endless(false); a.sim.lullaby(false); a.scene.owl = false; a.scene.dodo_size = 1.0; return done("Everything as it was. God mode stays on") }
+    if name == "reset" { a.sim.cheat = sim.FAIR_PLAY; let _ = a.sim.unstick(); a.sim.set_endless(false); a.sim.lullaby(false); a.scene.owl = false; a.scene.unlit = false; a.lab_time = 1.0; a.scene.dodo_size = 1.0; return done("Everything as it was. God mode stays on") }
     if name == "status" { return tell(a.cheats_on()) }
     if name == "size" {
         let k: f32 = if rest == "giant" { 2.6 } else if rest == "big" { 1.6 } else if rest == "small" { 0.65 } else if rest == "tiny" { 0.4 } else if rest == "normal" { 1.0 } else if number_of(rest) is .Some(n) { sim.clampf(n, 0.3, 3.0) } else { return no("Normal, giant, big, small or tiny") }
@@ -453,10 +471,12 @@ priv fn App.cheats_on(a: App) -> Vec<str> {
     for (what, say) in [
         (sim.C_REGEN, "Wounds close by themselves"), (sim.C_WIND, "Endless stamina"), (sim.C_ROLL, "Endless rolling"), (sim.C_GHOST, "Walking through walls"), (sim.C_ONEHIT, "One hit is enough"),
         (sim.C_AIM, "Perfect aim"), (sim.C_THORNS, "Thorns"), (sim.C_HIDDEN, "Invisible"), (sim.C_SILENT, "Silent"), (sim.C_MAGNET, "Magnet"), (sim.C_FREEZE, "Enemies are frozen"),
-        (sim.C_CALM, "Enemies are calm"), (sim.C_DISARM, "Enemies cannot hurt you"), (sim.C_REVEAL, "Every enemy can be seen"),
+        (sim.C_CALM, "Enemies are calm"), (sim.C_DISARM, "Enemies cannot hurt you"), (sim.C_REVEAL, "Every enemy can be seen"), (sim.C_CLOCK, "The trip's clock is stopped"), (sim.C_FOG, "Fog"), (sim.C_GALE, "Wind"),
     ] { if a.sim.bent(what) { out.push(say.clone()) } }
     if a.sim.endless { out.push("Endless ammo") }
     if a.scene.owl { out.push("Night vision") }
+    if a.scene.unlit { out.push("The lamps are out") }
+    if a.lab_time != 1.0 { out.push("Time at ${short(a.lab_time * 100.0)} %") }
     if a.sim.cheat.pace != 1.0 { out.push("Speed ${short(a.sim.cheat.pace)}") }
     if a.sim.cheat.power != 1.0 { out.push("Power ${short(a.sim.cheat.power)}") }
     if a.sim.cheat.tough != 1.0 { out.push("Enemies ${short(a.sim.cheat.tough)} times as tough") }
@@ -670,6 +690,90 @@ priv fn App.about_foes(mut a: App, name: str, rest: str) -> Reply {
     for _i in 0..many { if a.sim.room_for_one() && (if name == "spawnat" { a.sim.summon_at(kind, ax, az, 0) } else { a.sim.summon(kind) }) { came += 1 } }
     if came == 0 { return no("The room is full. /killall or Clear room makes some") }
     done(if came < many { "${some(came, foe_name(kind))}. There was no room for more" } else { some(came, foe_name(kind)) })
+}
+
+/// A trip's number as it was typed. A word makes one too.
+priv fn seed_of(s: str) -> u64 {
+    let v: u64 = 0
+    let digits = s.len() < 19
+    for i in 0..s.len() { let c = s.byte(i); if c >= '0' && c <= '9' { if digits { v = v * 10 + (c - '0').to_u64() } } else { digits = false } }
+    if digits { return v }
+    // Kept short enough to be read out and typed again.
+    let h: u64 = 7
+    for i in 0..s.len() { h = (h * 31 + s.byte(i).to_u64()) % 999983 }
+    h
+}
+
+priv fn App.about_world(mut a: App, name: str, rest: str) -> Reply {
+    let out = a.sim.world.outdoors()
+    let (ax, az) = (a.sim.me.aim_x, a.sim.me.aim_z)
+    if (name == "time" || name == "weather") && !out { return no("There is no sky in here. /tp somewhere first") }
+    if name == "time" {
+        for (word, hour) in [("morning", 0u32), ("dawn", 0), ("day", 0), ("afternoon", 1), ("noon", 1), ("dusk", 2), ("evening", 2), ("sunset", 2), ("night", 2)] { if likeness(word, rest) < 2 { a.sim.set_hour(hour); return done(["Morning", "Afternoon", "Dusk"][hour.to_u64()]) } }
+        return no("Morning, afternoon or dusk")
+    }
+    if name == "weather" {
+        for (word, sky) in [("fair", 0u32), ("clear", 0), ("sun", 0), ("showers", 1), ("rain", 1), ("mist", 2), ("fog", 2), ("wind", 3), ("cyclone", 4), ("storm", 4)] {
+            if likeness(word, rest) > 1 { continue }
+            a.sim.set_cyclone(sky == 4)
+            if sky < 4 { a.sim.set_sky(sky) }
+            // The last command wins, not the one before it.
+            let _ = a.sim.bend(sim.C_FOG | sim.C_GALE, false)
+            return done(["A fair day", "Showers", "Mist", "Wind", "The cyclone is here"][sky.to_u64()])
+        }
+        return no("Fair, showers, mist, wind or cyclone")
+    }
+    if name == "freezetime" { return a.flip(sim.C_CLOCK, rest, "The clock has stopped. You have not", "The clock is going again") }
+    if name == "fog" { return a.flip(sim.C_FOG, rest, if out { "You can hardly see your own beak" } else { "Fog, as soon as you are out of doors" }, "The fog lifts") }
+    if name == "wind" { return a.flip(sim.C_GALE, rest, if out { "Hold on to your hat" } else { "Wind, as soon as you are out of doors" }, "The wind drops") }
+    if name == "thunder" { a.sim.emit(.Thunder, a.sim.me.x + 6.0, a.sim.me.z - 8.0, 1.0, 0.0); return done("") }
+    if name == "explode" {
+        if rest == "here" || rest == "me" { a.sim.blast(a.sim.me.x, a.sim.me.z, a.sim.mark()) } else { a.sim.blast(ax, az, a.sim.mark()) }
+        return done("")
+    }
+    if name == "barrel" { return if a.sim.set_keg(ax, az) { done("Powder. Stand well back") } else { no("That is as many barrels as one place can hold") } }
+    if name == "trap" {
+        let what: u32 = if rest.len() == 0 || likeness("powder", rest) < 2 { 0 } else if likeness("chilli", rest) < 2 || rest == "pepper" { 1 } else if likeness("fire", rest) < 2 || rest == "rum" { 2 } else { return no("Powder, chilli or fire") }
+        return if a.sim.rig_trap(what) { done("Tied across the way ahead of you") } else { no(if a.sim.traps.len() >= sim.TRAPS { "That is as many traps as anybody can remember" } else { "No room to stretch a rope here" }) }
+    }
+    if name == "crate" {
+        let tier: u32 = if rest == "poor" { 0 } else if rest == "fair" { 1 } else if rest == "good" { 2 } else { 3 }
+        return if a.sim.set_crate(ax, az, tier) { done("Special delivery") } else { no("There are crates enough here") }
+    }
+    if name == "doors" {
+        let open = rest != "shut" && rest != "close" && rest != "closed" && rest != "off"
+        if a.sim.world.doors.len() == 0 { return no("There are no locked doors in here. /tp somewhere first") }
+        let n = a.sim.all_doors(open)
+        return done(if open { "$n doors stand open" } else { "$n doors are shut" })
+    }
+    if name == "lights" {
+        a.scene.unlit = !wanted(rest, !a.scene.unlit)
+        return done(if a.scene.unlit { "Lights out" } else { "Let there be lamps" })
+    }
+    if name == "clean" {
+        let n = a.sim.sweep()
+        a.scene.stains.clear()
+        a.scene.bits.clear()
+        a.scene.cases.clear()
+        return done(if n > 0 { "Spotless. ${some(n, "body")} gone" } else { "Spotless" })
+    }
+    if name == "slowmo" {
+        let k: f32 = if rest.len() == 0 { if a.lab_time < 1.0 { 1.0 } else { 0.5 } } else if rest == "half" || rest == "on" { 0.5 } else if rest == "tenth" { 0.1 } else if rest == "stop" { 0.0 } else if rest == "normal" || rest == "off" { 1.0 } else if number_of(rest) is .Some(n) { sim.clampf(n, 0.0, 2.0) } else { return no("Half, tenth, stop, normal, or a number up to 2") }
+        a.lab_time = k
+        return done(if k == 0.0 { "Time has stopped. /slowmo normal starts it" } else if k == 1.0 { "Ordinary time" } else { "Time at ${short(k * 100.0)} %" })
+    }
+    // Which trip this is, or that one again.
+    if rest.len() == 0 { return if out { tell(["This trip is number ${a.sim.seed}.", "Type /seed and any number or word for a trip that is the same every time."]) } else { no("This room has no number. /seed 42 goes on a trip that has") } }
+    let seed = seed_of(rest)
+    let map = if sim.is_region(a.sim.world.map) { a.sim.world.map } else { 0u32 }
+    let was = a.stood_at("")
+    let speed = a.lab_time
+    a.sim.same_trip(map, seed)
+    a.lab_last = (map, 0, 0)
+    a.settle(.Play)
+    a.lab_time = speed
+    a.cli.before = [move was]
+    done("Trip $seed. The same every time")
 }
 
 priv fn App.about_ways(mut a: App, name: str, rest: str) -> Reply {

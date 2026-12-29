@@ -50,7 +50,7 @@ test "every command can be run bare, with nonsense, and with everything it offer
             a.open_line()
             a.run_line("${c.name} ${q.0}")
             // These may truthfully say no.
-            if !"find drop home tp test".contains(c.name) && a.sim.living() < sim.CROWD - 5 && !a.cli.ok { assert "/${c.name} ${q.0}: ${a.cli.word}" == "" }
+            if !"find drop home tp test time weather doors trap".contains(c.name) && a.sim.living() < sim.CROWD - 5 && !a.cli.ok { assert "/${c.name} ${q.0}: ${a.cli.word}" == "" }
             for _k in 0..5u32 { a.sim.tick(sim.idle_intent()) }
             if !a.testing() { a = lab_app() }
         }
@@ -166,4 +166,78 @@ test "nobody who is a dummy, asleep or frozen does anything, and thorns answer b
     a.sim.harm(5.0, "Testing", 0.0, 1.0, false)
     a.sim.bend_tick(sim.TICK)
     assert a.sim.mobs[0].hp < was
+}
+
+test "the same number is the same trip, and nothing carried is lost" {
+    let a = lab_app()
+    a.run_line("seed 42")
+    assert a.cli.ok && a.sim.seed == 42 && a.sim.world.map == 0
+    let (n, x, z, held) = (a.sim.mobs.len(), a.sim.me.x, a.sim.mobs[0].x, a.sim.pro.worn[0].id)
+    let first = a.sim.caches[0].items[0].id
+    a.run_line("killall")
+    a.run_line("tp random")
+    for _i in 0..300u32 { a.sim.tick(sim.idle_intent()) }
+    a.run_line("seed 42")
+    assert a.sim.mobs.len() == n && a.sim.me.x == x && a.sim.mobs[0].x == z && a.sim.caches[0].items[0].id == first
+    assert a.sim.pro.worn[0].id == held
+    a.run_line("seed dodo")
+    let word = a.sim.seed
+    a.run_line("seed 7")
+    a.run_line("seed dodo")
+    assert a.sim.seed == word && word != 7
+}
+
+test "weather, light and doors out of doors" {
+    let a = lab_app()
+    a.run_line("weather mist")
+    assert !a.cli.ok
+    a.run_line("seed 1")
+    for (say, sky) in [("weather showers", sim.SHOWERS), ("weather mist", sim.MIST), ("weather wind", sim.WINDY), ("weather fair", sim.FAIR)] { a.run_line(say); assert a.cli.ok && a.sim.sky() == sky }
+    a.run_line("weather cyclone")
+    assert a.sim.storm() == 1.0
+    // A stopped clock says its piece once, not on every tick.
+    a.run_line("freezetime on")
+    let t = a.sim.t
+    a.sim.events.clear()
+    for _i in 0..60u32 { a.sim.tick(sim.idle_intent()) }
+    assert a.sim.t == t && a.sim.events.len() < 20
+    a.run_line("weather fair")
+    a.run_line("fog")
+    a.run_line("wind")
+    assert a.sim.mist() == 1.0 && a.sim.gale() == 1.0
+    a.run_line("time dusk")
+    assert a.sim.hour == 2
+    a.run_line("doors open")
+    for i in 0..a.sim.world.doors.len() { assert a.sim.is_open(i) && !a.sim.world.blocked(a.sim.world.doors[i].x, a.sim.world.doors[i].z, 0.2) }
+    a.run_line("doors shut")
+    for i in 0..a.sim.world.doors.len() { assert !a.sim.is_open(i) && a.sim.world.blocked(a.sim.world.doors[i].x, a.sim.world.doors[i].z, 0.2) }
+}
+
+test "barrels and crates stand there, go off, and come back in a recording" {
+    let a = lab_app()
+    let had = a.sim.world.kegs.len()
+    a.sim.me.aim_x = -8.0
+    a.sim.me.aim_z = 5.0
+    a.run_line("barrel")
+    a.run_line("crate rich")
+    assert a.cli.ok && a.sim.world.kegs.len() == had + 1
+    let k = a.sim.world.kegs[had]
+    assert a.sim.world.blocked(k.x, k.z, 0.1)
+    a.sim.me.aim_x = k.x
+    a.sim.me.aim_z = k.z
+    a.run_line("explode")
+    for _i in 0..120u32 { a.sim.tick(sim.idle_intent()) }
+    assert a.sim.burst(had) && !a.sim.world.blocked(k.x, k.z, 0.1)
+    let .Some(s) = sim.from_still(a.sim.still_text()) else { assert false; return }
+    assert s.world.kegs.len() == had + 1 && s.burst(had) && s.puts.len() == 2 && s.world.solids.len() == a.sim.world.solids.len()
+}
+
+test "clean takes the dead away and leaves the living" {
+    let a = lab_app()
+    a.run_line("killall")
+    a.run_line("spawn clerk 2")
+    a.run_line("clean")
+    assert a.sim.mobs.len() == 2 && a.sim.living() == 2
+    for c in a.sim.caches { assert c.kind != 5 }
+    for _i in 0..60u32 { a.sim.tick(sim.idle_intent()) }
 }

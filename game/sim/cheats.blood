@@ -32,6 +32,11 @@ pub const C_CALM: u32 = 4096
 pub const C_DISARM: u32 = 8192
 /// Every enemy is drawn, wherever it stands. For the picture only.
 pub const C_REVEAL: u32 = 16384
+/// The trip's own clock stands still: no cyclone comes, and the weather stays what it is.
+pub const C_CLOCK: u32 = 32768
+/// Fog and wind on top of whatever the day has.
+pub const C_FOG: u32 = 65536
+pub const C_GALE: u32 = 131072
 
 /// Posts nobody else has: enemies that stand to be shot at, and enemies that are fast asleep.
 pub const DUMMY: u32 = 9999
@@ -394,4 +399,105 @@ pub fn Sim.box_up(mut s: Sim) -> bool {
     s.caches.push(Cache { kind: 7, x: p.x, z: p.z, yaw: s.me.yaw, items: move b, known: n, search: 0.0, breed: PUT_DOWN })
     s.emit(.Drop, p.x, p.z, 0.0, 0.0)
     true
+}
+
+// ── the world ──────────────────────────────────────────────────────────
+
+/// Something solid stood in a place that the place does not know about. A recording has to stand it there again.
+@derive(Copy, std.Json)
+pub struct Put { pub keg: bool, pub x: f32, pub z: f32 }
+
+/// Barrels have one bit each, and nobody needs more crates than this.
+priv const PUTS: u64 = 40
+
+/// Stand these in the world: for one just put there, or for all that a recording had.
+pub fn Sim.stand(mut s: Sim, puts: [Put]) {
+    for q in puts {
+        if s.puts.len() >= PUTS || q.keg && s.world.kegs.len() >= 32 { continue }
+        if q.keg { s.world.keg(q.x, q.z) } else { s.world.box(q.x, q.z, 0.5, 0.42, 0.8) }
+        s.puts.push(q)
+    }
+    if puts.len() > 0 { s.world.index() }
+}
+
+/// Clear ground for something solid, and not under anybody's feet.
+priv fn Sim.site(s: Sim, x: f32, z: f32) -> P2 {
+    let p = s.clear_spot(x, z)
+    if dist(p.x, p.z, s.me.x, s.me.z) > 1.1 { return p }
+    s.clear_spot(s.me.x + s.me.yaw.sin() * 1.8, s.me.z + s.me.yaw.cos() * 1.8)
+}
+
+/// A powder barrel here.
+pub fn Sim.set_keg(mut s: Sim, x: f32, z: f32) -> bool {
+    if !s.god || s.world.kegs.len() >= 32 || s.puts.len() >= PUTS { return false }
+    let p = s.site(x, z)
+    s.stand([Put { keg: true, x: p.x, z: p.z }])
+    s.emit(.Drop, p.x, p.z, 0.0, 0.0)
+    true
+}
+
+/// A crate here, with as much in it as a place of this quality would have.
+pub fn Sim.set_crate(mut s: Sim, x: f32, z: f32, tier: u32) -> bool {
+    if !s.god || s.puts.len() >= PUTS { return false }
+    let p = s.site(x, z)
+    s.stand([Put { keg: false, x: p.x, z: p.z }])
+    let b = bag(8)
+    for k in 0..6u64 { let it = s.roll_loot(minof(tier, 3)); b[k] = it }
+    s.caches.push(Cache { kind: 0, x: p.x, z: p.z, yaw: 0.0, items: move b, known: 0, search: 0.0, breed: 0 })
+    s.emit(.Drop, p.x, p.z, 0.0, 0.0)
+    true
+}
+
+/// A rope across the way ahead with something on the end of it, tied already and paid for by nobody.
+pub fn Sim.rig_trap(mut s: Sim, what: u32) -> bool {
+    if !s.god || what > 2 || s.traps.len() >= TRAPS { return false }
+    let (a, b) = s.rope_line()
+    let l = dist(a.x, a.z, b.x, b.z)
+    if l < 0.5 { return false }
+    let k = 0.24 / l
+    s.traps.push(Trap { what, x: mix(a.x, b.x, k), z: mix(a.z, b.z, k), ax: a.x, az: a.z, bx: b.x, bz: b.z, owner: s.mark() })
+    s.emit(.Lay, s.me.x, s.me.z, 1.0, 0.0)
+    true
+}
+
+/// Every locked door, open or shut again. Answers how many there are.
+pub fn Sim.all_doors(mut s: Sim, open: bool) -> u64 {
+    if !s.god { return 0 }
+    for i in 0..s.world.doors.len() { if open { s.open_door(i) } else { s.shut_door(i) } }
+    // Nobody is ever shut in.
+    if !open { s.let_out(s.me.x, s.me.z) }
+    s.world.doors.len()
+}
+
+/// The dead, what they carried, and whatever is still in the air. Answers how many bodies there were.
+pub fn Sim.sweep(mut s: Sim) -> u32 {
+    if !s.god { return 0 }
+    s.open = -1
+    s.focus = .None
+    // Bodies and shots point at their owner by number, so they go together.
+    s.shots.clear()
+    s.pots.clear()
+    s.patches.clear()
+    s.shoves.clear()
+    s.caches.retain({ c => c.kind != 5 })
+    let was = s.mobs.len()
+    s.mobs.retain({ m => m.mood != .Dead })
+    (was - s.mobs.len()).to_u32()
+}
+
+/// A trip that is the same every time this number is used: the same place, staff, loot, light and weather, whatever happened before.
+pub fn Sim.same_trip(mut s: Sim, map: u32, seed: u64) {
+    if !s.god || !is_region(map) { return }
+    let (worn, pack, wallet) = (s.pro.worn.clone(), s.pro.pack.clone(), s.pro.cash)
+    // What the last trip left behind would weigh on this one.
+    let clean = Sim.new(seed)
+    s.pro = clean.pro.clone()
+    for i in 0..s.pro.errands.len() { s.pro.errands[i].open = false }
+    s.pro.place = map
+    s.deploy(seed)
+    s.pro.raids = trip_with((seed % 4).to_u32())
+    s.pro.worn = move worn
+    s.pro.pack = move pack
+    s.pro.cash = wallet
+    s.me.hp = s.max_hp()
 }
