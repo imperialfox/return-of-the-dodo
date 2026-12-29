@@ -15,7 +15,7 @@ priv const WORLDLY: u32 = 4
 priv const TOOLS: u32 = 5
 
 /// In the order they are shown.
-pub const COMMANDS: [Command; 81] = [
+pub const COMMANDS: [Command; 96] = [
     Command { name: "godmode", args: "[on or off]", say: "Nothing hurts you. Off, you can be hurt, and get straight back up", group: YOU, free: false, words: "on off" },
     Command { name: "heal", args: "", say: "Full health, no bleeding", group: YOU, free: false, words: "" },
     Command { name: "health", args: "<how much>", say: "Set your health", group: YOU, free: false, words: "1 10 25 50 100" },
@@ -101,15 +101,42 @@ pub const COMMANDS: [Command; 81] = [
     Command { name: "clean", args: "", say: "No bodies, no blood, no bullet holes", group: WORLDLY, free: false, words: "" },
     Command { name: "slowmo", args: "[how fast]", say: "Slow time down. 1 is normal, 0 stops it", group: WORLDLY, free: false, words: "half tenth stop normal" },
     Command { name: "seed", args: "[number or word]", say: "The same trip, every time you ask for it", group: WORLDLY, free: false, words: "42 dodo" },
+
+    Command { name: "hitboxes", args: "[on or off]", say: "The true size of everybody, and what gets in the way", group: TOOLS, free: false, words: "on off" },
+    Command { name: "sight", args: "[on or off]", say: "How far everybody sees. Gold has noticed something, red has you", group: TOOLS, free: false, words: "on off" },
+    Command { name: "noise", args: "[on or off]", say: "How far off you can be heard", group: TOOLS, free: false, words: "on off" },
+    Command { name: "paths", args: "[on or off]", say: "Where everybody is walking to", group: TOOLS, free: false, words: "on off" },
+    Command { name: "spawns", args: "[on or off]", say: "Where enemies, containers and ways out come from", group: TOOLS, free: false, words: "on off" },
+    Command { name: "damage", args: "[on or off]", say: "Everybody's health in numbers, and every hit", group: TOOLS, free: false, words: "on off" },
+    Command { name: "inspect", args: "[on or off]", say: "All there is to know about what you point at", group: TOOLS, free: false, words: "on off" },
+    Command { name: "grid", args: "[on or off]", say: "Lines five metres apart, with numbers for /tp", group: TOOLS, free: false, words: "on off" },
+    Command { name: "wireframe", args: "[on or off]", say: "What the world is made of", group: TOOLS, free: false, words: "on off" },
+    Command { name: "freecam", args: "[on or off]", say: "Let the camera go for a walk without you", group: TOOLS, free: false, words: "on off" },
+    Command { name: "savepoint", args: "[name]", say: "Remember this very moment", group: TOOLS, free: false, words: "" },
+    Command { name: "load", args: "[name]", say: "Back to a moment you remembered", group: TOOLS, free: false, words: "@moment" },
+    Command { name: "record", args: "", say: "Record what happens next, or stop", group: TOOLS, free: false, words: "" },
+    Command { name: "replay", args: "", say: "Watch what you recorded", group: TOOLS, free: false, words: "" },
+    Command { name: "step", args: "[how many]", say: "Time stands still but for one tick", group: TOOLS, free: false, words: "1 10 60" },
 ]
 
 /// The harmless ones, which follow the others in the list.
-pub const HARMLESS: [Command; 8] = [
+pub const HARMLESS: [Command; 19] = [
     Command { name: "nest", args: "", say: "Leave the test room and go back to your own game", group: WAYS, free: true, words: "" },
     Command { name: "mark", args: "", say: "Put a mark where you are aiming, or take it away", group: WAYS, free: true, words: "" },
     Command { name: "places", args: "", say: "The names of the places here", group: WAYS, free: true, words: "" },
     Command { name: "pos", args: "", say: "Where you are, in numbers", group: WAYS, free: true, words: "" },
     Command { name: "unstuck", args: "", say: "Out of a wall, if you are in one", group: WAYS, free: true, words: "" },
+    Command { name: "fps", args: "[on or off]", say: "The live readout in the corner", group: TOOLS, free: true, words: "on off" },
+    Command { name: "ping", args: "", say: "How old the news from your friends is", group: TOOLS, free: true, words: "" },
+    Command { name: "stats", args: "[on or off]", say: "The readout, with more numbers than anybody needs", group: TOOLS, free: true, words: "on off" },
+    Command { name: "zoom", args: "<how far>", say: "0 is close up, 50 is usual, 100 is far off", group: TOOLS, free: true, words: "near normal far" },
+    Command { name: "hideui", args: "[on or off]", say: "Nothing but the picture. A tap or this again brings it back", group: TOOLS, free: true, words: "on off" },
+    Command { name: "screenshot", args: "[clean]", say: "Keep a picture. Clean leaves out everything but the world", group: TOOLS, free: true, words: "clean" },
+    Command { name: "alias", args: "[word] [command]", say: "A word of your own for a command, or for several with | between", group: TOOLS, free: true, words: "" },
+    Command { name: "bind", args: "[key] [command]", say: "Put a command on a key nothing else uses", group: TOOLS, free: true, words: "" },
+    Command { name: "repeat", args: "<times> [command]", say: "Do it again, as often as you say", group: TOOLS, free: true, words: "2 5 10" },
+    Command { name: "quality", args: "<which>", say: "How good the picture is", group: TOOLS, free: true, words: "automatic high low" },
+    Command { name: "bug", args: "", say: "Tell Claude that something felt wrong", group: TOOLS, free: true, words: "" },
     Command { name: "test", args: "", say: "Go to the test room, where the cheats work", group: TOOLS, free: true, words: "" },
     Command { name: "forget", args: "", say: "Clear what you typed before", group: TOOLS, free: true, words: "" },
     Command { name: "help", args: "[command]", say: "How this works, or how one of them does", group: TOOLS, free: true, words: "@command" },
@@ -119,10 +146,10 @@ pub fn command_count() -> u64 { COMMANDS.len() + HARMLESS.len() }
 pub fn command(i: u64) -> Command { if i < COMMANDS.len() { COMMANDS[i].clone() } else { HARMLESS[i - COMMANDS.len()].clone() } }
 
 /// Other words for the same thing, for hands that learned them elsewhere.
-priv const ALSO: [(str, str); 34] = [
-    ("day", "time"), ("sky", "weather"), ("mist", "fog"), ("lightning", "thunder"), ("boom", "explode"), ("blast", "explode"), ("tnt", "barrel"), ("keg", "barrel"), ("light", "lights"), ("door", "doors"), ("clearblood", "clean"), ("tickrate", "slowmo"),
+priv const ALSO: [(str, str); 41] = [
+    ("day", "time"), ("save", "savepoint"), ("hud", "hideui"), ("hidehud", "hideui"), ("camera", "freecam"), ("spectator", "freecam"), ("macro", "alias"), ("graphics", "quality"), ("lag", "ping"), ("sky", "weather"), ("mist", "fog"), ("lightning", "thunder"), ("boom", "explode"), ("blast", "explode"), ("tnt", "barrel"), ("keg", "barrel"), ("light", "lights"), ("door", "doors"), ("clearblood", "clean"), ("tickrate", "slowmo"),
     ("god", "godmode"), ("gm", "godmode"), ("gamemode", "godmode"), ("teleport", "tp"), ("goto", "tp"), ("warp", "tp"), ("summon", "spawn"), ("kill", "killall"), ("money", "rupees"), ("cash", "rupees"), ("noclip", "ghost"),
-    ("fly", "ghost"), ("invis", "invisible"), ("vanish", "invisible"), ("eat", "feed"), ("food", "feed"), ("sprint", "stamina"), ("damage", "power"), ("equip", "wear"), ("item", "give"), ("stuck", "unstuck"), ("?", "help"),
+    ("fly", "ghost"), ("invis", "invisible"), ("vanish", "invisible"), ("eat", "feed"), ("food", "feed"), ("sprint", "stamina"), ("equip", "wear"), ("item", "give"), ("stuck", "unstuck"), ("?", "help"),
 ]
 
 /// Items by the names people have for them, where the game has a better one.
@@ -270,6 +297,7 @@ pub fn App.offers(mut a: App, c: Command, typed: str) -> Vec<(str, u32)> {
     if c.words == "@outfit" { for n in LOOKS { names.push(n.clone()) } }
     else if c.words == "@kit" { names = a.kit_names() }
     else if c.words == "@home" { for h in a.cli.homes { names.push(h.name.clone()) } }
+    else if c.words == "@moment" { for m in a.spy.moments { names.push(m.0.clone()) } }
     else if c.words == "@command" { for i in 0..command_count() { names.push(command(i).name.clone()) } }
     else if c.words == "@place" {
         for n in ["Exit", "Boss", "Loot", "Cursor", "Random", "The test room"] { names.push(n.clone()) }
@@ -446,7 +474,7 @@ priv fn App.about_you(mut a: App, name: str, rest: str) -> Reply {
     if name == "magnet" { return a.flip(sim.C_MAGNET, rest, "What the fallen carried comes to you", "Things stay where they fall") }
     if name == "ammo" { let on = wanted(rest, a.sim.endless); a.sim.set_endless(on); return done(if on { "Endless ammo" } else { "Ordinary ammo" }) }
     if name == "nightvision" { let on = wanted(rest, a.scene.owl); a.scene.owl = on; return done(if on { "Eyes like an owl" } else { "Eyes like a dodo" }) }
-    if name == "reset" { a.sim.cheat = sim.FAIR_PLAY; let _ = a.sim.unstick(); a.sim.set_endless(false); a.sim.lullaby(false); a.scene.owl = false; a.scene.unlit = false; a.lab_time = 1.0; a.scene.dodo_size = 1.0; return done("Everything as it was. God mode stays on") }
+    if name == "reset" { a.sim.cheat = sim.FAIR_PLAY; let _ = a.sim.unstick(); a.sim.set_endless(false); a.sim.lullaby(false); a.spy.rest(); a.scene.owl = false; a.scene.unlit = false; a.lab_time = 1.0; a.scene.dodo_size = 1.0; return done("Everything as it was. God mode stays on") }
     if name == "status" { return tell(a.cheats_on()) }
     if name == "size" {
         let k: f32 = if rest == "giant" { 2.6 } else if rest == "big" { 1.6 } else if rest == "small" { 0.65 } else if rest == "tiny" { 0.4 } else if rest == "normal" { 1.0 } else if number_of(rest) is .Some(n) { sim.clampf(n, 0.3, 3.0) } else { return no("Normal, giant, big, small or tiny") }
@@ -822,6 +850,54 @@ priv fn App.about_ways(mut a: App, name: str, rest: str) -> Reply {
     if a.sim.unstick() { done("There. Mind the furniture") } else { no("You are not in a wall") }
 }
 
+/// Words and keys of the player's own.
+priv fn App.shortcut(mut a: App, name: str, rest: str) -> Reply {
+    let (word, what) = halves(rest)
+    if word.len() == 0 {
+        let out: Vec<str> = []
+        for q in a.all_stored(name) { out.push("${q.0}: /${q.1}") }
+        if out.len() == 0 { out.push(if name == "alias" { "None yet. /alias boss kit sniper | tp boss makes /boss do both" } else { "None yet. /bind h heal puts /heal on H" }) }
+        return tell(move out)
+    }
+    let gone = what.len() == 0 || what == "off"
+    if name == "bind" && !gone {
+        let k = a.spare_key(word)
+        if k == 99 { return no("One letter or sign, such as /bind h heal") }
+        if k == 98 { return no("That key has work already. H, J and U are free, unless you gave them some") }
+    }
+    if name == "alias" && !gone && which_command(word) >= 0 { return no("/$word is a command already") }
+    if word.len() > 16 { return no("A shorter word, please") }
+    if gone && a.stored(name, word).len() == 0 { return no("There was nothing on $word") }
+    if !a.store_line(name, word, if gone { "" } else { bare(what) }) { return no("Sixteen are enough for anybody") }
+    done(if gone { "Forgotten" } else if name == "alias" { "/$word does that now" } else { "${plain(word)} does that now" })
+}
+
+/// A whole line: one command or several with a bar between them, any of which may be a word of the player's own.
+fn App.obey_all(mut a: App, text: str) -> Reply {
+    let (word, rest) = halves(text)
+    // These keep the bars for later.
+    let whole = word == "alias" || word == "bind" || word == "repeat"
+    if text.contains("|") && !whole {
+        let last = done("")
+        for part in text.split("|") { let one = bare(part.trim()); if one.len() > 0 { last = a.obey_all(one); if !last.ok { return last } } }
+        return last
+    }
+    // Words that call each other would never end.
+    if a.spy.left == 0 || a.spy.deep > 8 { return no("That is enough for one line") }
+    a.spy.left -= 1
+    if which_command(word) < 0 {
+        let what = a.stored("alias", word)
+        if what.len() > 0 {
+            a.spy.deep += 1
+            let r = a.obey_all(if rest.len() > 0 { "$what $rest" } else { what })
+            a.spy.deep -= 1
+            return r
+        }
+    }
+    if word == "repeat" { a.spy.deep += 1; let r = a.obey_line(text); a.spy.deep -= 1; return r }
+    a.obey_line(text)
+}
+
 priv fn App.about_tools(mut a: App, name: str, rest: str) -> Reply {
     if name == "test" {
         if a.testing() { return no("You are in it") }
@@ -829,6 +905,66 @@ priv fn App.about_tools(mut a: App, name: str, rest: str) -> Reply {
         a.screen = a.cli.from
         a.enter_lab()
         return done("The test room. Anything goes")
+    }
+    for (word, what, on, off) in [
+        ("hitboxes", SEE_BODIES, "Everybody at their true size", "Hitboxes away"), ("sight", SEE_SIGHT, "This is what they can see", "Sight lines away"), ("noise", SEE_NOISE, "This is how far you are heard", "Noise ring away"),
+        ("paths", SEE_PATHS, "This is where they are going", "Paths away"), ("spawns", SEE_SPAWNS, "This is where they come from", "Spawns away"), ("damage", SEE_HARM, "Health in numbers", "Numbers away"),
+        ("inspect", SEE_NAMES, "Point at something", "Enough known"), ("grid", SEE_GRID, "Five metres to a square", "Grid away"), ("stats", SEE_STATS, "All the numbers", "Numbers away"),
+    ] {
+        if name != word { continue }
+        a.spy.show = if wanted(rest, a.spy.show & what != 0) { a.spy.show | what } else { a.spy.show & ~what }
+        return done(if a.spy.show & what != 0 { on } else { off })
+    }
+    if name == "wireframe" { a.spy.wire = wanted(rest, a.spy.wire); return done(if a.spy.wire { "Nothing but string" } else { "Solid again" }) }
+    if name == "freecam" {
+        a.spy.free = wanted(rest, a.spy.free)
+        a.spy.x = a.sim.me.x
+        a.spy.z = a.sim.me.z
+        return done(if a.spy.free { "The camera is loose. Walk to move it, /freecam to come back" } else { "Back with the dodo" })
+    }
+    if name == "savepoint" { let label = if rest.len() == 0 { "last" } else { rest.clone() }; a.keep_moment(label); return done("Remembered. /load${if rest.len() == 0 { "" } else { " $rest" }} brings it back") }
+    if name == "load" {
+        if a.spy.moments.len() == 0 { return no("Nothing remembered yet. /savepoint does that") }
+        let label = if rest.len() == 0 { a.spy.moments[a.spy.moments.len() - 1].0.clone() } else { rest.clone() }
+        return if a.go_to_moment(label) { done("As it was") } else { no("There is no moment called $label") }
+    }
+    if name == "record" {
+        if a.spy.filming { a.spy.filming = false; return done("Recorded. /replay shows it") }
+        a.film()
+        return done("Recording. /record stops it, /replay shows it")
+    }
+    if name == "replay" { a.screen = .Play; return if a.show_film() { done("") } else { no("Nothing recorded yet. /record does that") } }
+    if name == "step" { let n = if number_of(rest) is .Some(k) { sim.clampf(k, 1.0, 600.0).to_u32() } else { 1u32 }; a.lab_time = 0.0; a.spy.step = n; return done("") }
+    if name == "fps" { a.set.readout = if wanted(rest, a.set.readout == 1) { 1 } else { 0 }; a.asks |= 2; return done("") }
+    if name == "ping" { return done(if !a.together() { "You are on your own. The news is immediate" } else if a.spy.far < 0.0 { "No news yet" } else { "Your friends' news is ${(a.spy.far + 0.5).to_u32()} ms old" }) }
+    if name == "zoom" {
+        let k: f32 = if rest == "near" { 0.0 } else if rest == "normal" { 50.0 } else if rest == "far" { 100.0 } else if number_of(rest) is .Some(n) { sim.clampf(n, 0.0, 100.0) } else { return no("Near, normal, far, or a number up to 100") }
+        a.set.zoom = k / 50.0 - 1.0
+        a.zoom_t = 0.6
+        return done("")
+    }
+    if name == "hideui" { a.spy.bare = wanted(rest, a.spy.bare); a.spy.told = 2.5; return done(if !a.spy.bare { "" } else if a.ui.dev == .Touch { "A tap brings everything back" } else { "/hideui brings everything back" }) }
+    if name == "screenshot" { a.spy.clean = rest == "clean"; a.spy.snap = 3; return done("") }
+    if name == "quality" {
+        for i in 0..3u32 { if likeness(["automatic", "high", "low"][i.to_u64()], rest) < 2 { a.set.quality = i; a.asks |= 2 | 32; return done(["The game chooses", "The best there is", "Plain and quick"][i.to_u64()]) } }
+        return no("Automatic, high or low")
+    }
+    if name == "bug" {
+        if !a.wrong.can { return no("Reports are only kept for the owner of this page") }
+        a.screen = a.cli.from
+        a.open_wrong()
+        return done("")
+    }
+    if name == "alias" || name == "bind" { return a.shortcut(name, rest) }
+    if name == "repeat" {
+        let (count, what) = halves(rest)
+        let .Some(n) = number_of(count) else { return no("/repeat 5 spawn clerk, for one") }
+        let again = what.clone()
+        if again.len() == 0 { for q in a.set.said { let (first, _r) = halves(q); if first != "repeat" { again = q.clone() } } }
+        if again.len() == 0 { return no("Nothing to repeat yet") }
+        let last = done("")
+        for _i in 0..sim.clampf(n, 1.0, 50.0).to_u32() { last = a.obey_all(again); if !last.ok { return last } }
+        return last
     }
     if name == "forget" { a.set.said = []; a.asks |= 2; return done("Forgotten") }
     let (word, _r) = halves(bare(rest))

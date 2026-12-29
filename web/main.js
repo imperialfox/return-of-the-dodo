@@ -134,7 +134,14 @@ class Host {
     if (asks & 2048) await this.shelf.obey(JSON.parse(this.take(9)));
     if (asks & 4096) navigator.clipboard?.writeText(this.post.link()).catch(() => {});
     if (asks & 65536) this.store.put('night', this.take(12)).catch(() => {});
+    if (asks & 131072) this.snap();
     if (asks & 32) this.afresh();
+  }
+
+  /** Keep the picture just drawn. Drawn again here, because the canvas forgets it as soon as the browser has shown it. */
+  snap() {
+    this.draw(innerWidth, innerHeight, this.state[4]);
+    this.canvas.toBlob((b) => { if (b) download(b, 'dodo', 'png').catch(() => {}); }, 'image/png');
   }
 
   // ── the loop ──
@@ -177,7 +184,7 @@ class Host {
     if (params.has('brief')) this.input.w[8] |= 64; // for tests that are about something else: no opening
     f.view.set(this.input.f); k.view.set(this.input.w);
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 14).data; this.state = Array.from(st.subarray(0, 14));
+    const st = g.words('state', 2, 15).data; this.state = Array.from(st.subarray(0, 15)); this.r.wire = st[14] === 1;
     this.r.map = this.r.maps[st[9]] || this.r.maps[0];
     if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;

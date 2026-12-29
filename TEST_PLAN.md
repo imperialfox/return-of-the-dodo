@@ -34,7 +34,7 @@
 | `tests/saves.cjs` | Closing mid-raid, an edited slot, two damaged slots, bad and good copies, death and remains | 2026-12-28 | all pass |
 | `tests/design.cjs` | At 874 × 402 by touch: every control on every panel is thumb-sized and on the screen, panels close, the map does not stop the raid, the last page fits | 2026-12-28 | all pass |
 | `tests/lab.cjs mouse`, `touch`, `pad` | The test room: in from the title and from a paused raid, every item and enemy spawned, 30 seconds under fire unhurt, any place, weather and speed, unlimited ammo on and off, and the real save unchanged | 2026-12-28 | all pass |
-| `tests/line.cjs mouse`, `touch`, `pad` | The command line: opened, typed into or chosen from, suggestions, history, help, a word it does not know, and cheats refused on a real trip | 2026-12-29 | all pass, not yet tried on a real phone or controller |
+| `tests/line.cjs mouse`, `touch`, `pad` | The command line: opened, typed into or chosen from, suggestions, history, help, a word it does not know, cheats refused on a real trip, and the tools: hitboxes, free camera, savepoint, bound key, screenshot | 2026-12-29 | all pass, not yet tried on a real phone or controller |
 | `tests/faults.cjs` | One check for each fault found in the running page, so it stays fixed | 2026-12-28 | all pass |
 | `tests/foe.cjs` | A clerk who loses the dodo throws a tin after them, seen in the page | 2026-12-28 | pass |
 | `tests/together.cjs` | Two pages in one raid with 150 ms between them: they start side by side, your own dodo does not wait, panels do not stop the clock, both copies agree every second, and one leaving frees the other. The post is the script itself | 2026-12-28 | all pass |

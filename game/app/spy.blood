@@ -1,0 +1,353 @@
+/// The command line's tools: what the game knows drawn over what it shows, a camera of its own, moments to go back to, and shortcuts.
+/// What would give something away on a real trip is drawn in the test room only. The words that ask for it are in commands.blood.
+namespace app
+
+pub const SEE_BODIES: u32 = 1
+pub const SEE_SIGHT: u32 = 2
+pub const SEE_NOISE: u32 = 4
+pub const SEE_PATHS: u32 = 8
+pub const SEE_SPAWNS: u32 = 16
+pub const SEE_HARM: u32 = 32
+pub const SEE_NAMES: u32 = 64
+pub const SEE_GRID: u32 = 128
+/// The one that shows nothing a player could not have.
+pub const SEE_STATS: u32 = 256
+
+/// How many moments are remembered, and for how many ticks a recording goes on.
+priv const MOMENTS: u64 = 12
+priv const FILM: u64 = 36000
+/// Dots there may be in one picture, so that no tool makes the game slow.
+priv const DOTS: u32 = 3000
+
+/// A stretch of a recording: where it began, and what was done after.
+priv struct Reeled { still: str, words: Vec<u32> }
+
+pub struct Spy {
+    pub show: u32
+    /// The camera has left the dodo, and is here.
+    pub free: bool
+    pub x: f32
+    pub z: f32
+    /// Nothing over the picture. `told` counts down while a word about it is still allowed.
+    pub bare: bool
+    pub told: f32
+    pub wire: bool
+    /// Pictures until one is kept, and whether it is to be kept without the interface.
+    pub snap: u32
+    pub clean: bool
+    /// Single ticks still to be played while time stands still.
+    pub step: u32
+    pub moments: Vec<(str, str)>
+    film: Vec<Reeled>
+    pub filming: bool
+    filmed: u64
+    reel: sim.Reel
+    /// The test room as it was before a recording was watched.
+    pub back: str
+    /// How many commands the line being run may still give, and how many aliases deep it is.
+    pub left: u32
+    pub deep: u32
+    /// What the host last said of the news from others, in ms. Below 0 for none.
+    pub far: f32
+    dots: u32
+}
+
+pub fn Spy.new() -> Spy {
+    Spy { show: 0, free: false, x: 0.0, z: 0.0, bare: false, told: 0.0, wire: false, snap: 0, clean: false, step: 0, moments: [], film: [], filming: false, filmed: 0, reel: sim.Reel.new(), back: "", left: 0, deep: 0, far: -1.0, dots: 0 }
+}
+
+/// Put every tool away. Moments, the recording and shortcuts stay.
+pub fn Spy.rest(mut s: Spy) { s.show = 0; s.free = false; s.bare = false; s.wire = false; s.step = 0 }
+
+pub fn App.seeing(a: App, what: u32) -> bool { a.spy.show & what != 0 && (what == SEE_STATS || a.testing()) }
+
+// ── the camera ──────────────────────────────────────────────────
+
+/// With the camera loose, what would have moved the dodo moves that instead. Answers what is left for the dodo to do.
+pub fn App.drift(mut a: App, want: sim.Intent, dt: f32) -> sim.Intent {
+    a.scene.adrift = a.spy.free && a.testing()
+    if !a.scene.adrift { return want }
+    let v: f32 = if want.sprint { 34.0 } else { 14.0 }
+    let far: f32 = if a.sim.world.outdoors() { 66.0 } else { 20.0 }
+    a.spy.x = sim.clampf(a.spy.x + want.mx * v * dt, 0.0 - far, far)
+    a.spy.z = sim.clampf(a.spy.z + want.mz * v * dt, 0.0 - far, far)
+    a.scene.fly_x = a.spy.x
+    a.scene.fly_z = a.spy.z
+    let idle = sim.idle_intent()
+    idle.ax = a.sim.me.aim_x
+    idle.az = a.sim.me.aim_z
+    idle
+}
+
+/// Once a picture: count down to the one that is kept.
+pub fn App.spy_tick(mut a: App, dt: f32) {
+    a.spy.told = sim.maxf(a.spy.told - dt, 0.0)
+    if a.spy.step > 0 && a.testing() && a.screen == .Play { a.spy.step -= 1; a.acc += sim.TICK }
+    if a.spy.snap > 0 && a.screen != .Line { a.spy.snap -= 1; if a.spy.snap == 0 { a.asks |= 131072 } }
+    // A finger has no key to bring the buttons back with.
+    if a.spy.bare && a.ui.dev == .Touch && a.ui.press && a.spy.snap == 0 { a.spy.bare = false }
+}
+
+/// Is the interface to be left out of this picture?
+pub fn App.uncluttered(a: App) -> bool { a.screen == .Play && !a.watching() && (a.spy.bare || a.spy.clean && a.spy.snap > 0) }
+
+// ── time ─────────────────────────────────────────────────────
+
+/// Remember this moment under a name.
+pub fn App.keep_moment(mut a: App, name: str) {
+    a.spy.moments.retain({ m => m.0 != name })
+    a.spy.moments.push((name.clone(), a.sim.still_text()))
+    while a.spy.moments.len() > MOMENTS { let _ = a.spy.moments.try_remove(0) }
+}
+
+/// Be there again. False when there is no such moment.
+pub fn App.go_to_moment(mut a: App, name: str) -> bool {
+    for i in 0..a.spy.moments.len() {
+        let m = a.spy.moments[i].clone()
+        if m.0 != name { continue }
+        let .Some(s) = sim.from_still(m.1) else { return false }
+        a.sim = move s
+        let speed = a.lab_time
+        a.settle(.Play)
+        a.lab_time = speed
+        return true
+    }
+    false
+}
+
+pub fn App.film(mut a: App) { a.spy.film.clear(); a.spy.filming = true; a.spy.filmed = 0; a.tape.torn = true }
+
+/// Just before a tick: what is about to be done.
+pub fn App.film_tick(mut a: App, want: sim.Intent) {
+    if !a.spy.filming { return }
+    if !a.testing() || a.spy.filmed >= FILM { a.spy.filming = false; return }
+    a.spy.filmed += 1
+    let orders = a.tape.given.clone()
+    if a.tape.torn {
+        // Something other than a tick has changed the room: begin again from how it stands.
+        a.tape.torn = false
+        orders.clear()
+        a.spy.reel.fresh()
+        a.spy.film.push(Reeled { still: a.sim.still_text(), words: [] })
+    }
+    let k = a.spy.film.len() - 1
+    a.spy.reel.write(want, orders, mut a.spy.film[k].words)
+}
+
+/// Watch it. Leaving the recording leads back to the room as it is now.
+pub fn App.show_film(mut a: App) -> bool {
+    a.spy.filming = false
+    if a.spy.film.len() == 0 { return false }
+    let film = std.mem.replace(mut a.spy.film, [])
+    let back = a.sim.still_text()
+    let ok = a.watch(film[0].still)
+    if ok {
+        a.spy.back = move back
+        for i in 0..film.len() {
+            if i > 0 { let _ = a.watch_mark(film[i].still) }
+            a.watch_more([SEAM])
+            a.watch_more(film[i].words)
+        }
+    }
+    a.spy.film = move film
+    ok
+}
+
+/// The recording has been left: into the test room again, if that is where it was watched from.
+pub fn App.back_to_room(mut a: App) {
+    if a.spy.back.len() == 0 { return }
+    let text = std.mem.replace(mut a.spy.back, "")
+    let .Some(s) = sim.from_still(text) else { return }
+    a.enter_lab()
+    a.sim = move s
+}
+
+// ── drawing ─────────────────────────────────────────────────────
+
+/// One dot on the ground, if there is any left to give and it can be seen.
+priv fn App.speck(mut a: App, x: f32, z: f32, h: f32, hex: u32, al: f32, r: f32) {
+    if a.spy.dots >= DOTS || !a.scene.visible(x, z, 0.5) { return }
+    let (px, py, w) = a.place(x, a.sim.world.y(x, z) + h, z)
+    if w <= 0.0 || px < 0.0 || py < 0.0 || px > a.ui.w || py > a.ui.h { return }
+    a.spy.dots += 1
+    a.ui.fill(rect(px - r, py - r, r * 2.0, r * 2.0), hex, al, r)
+}
+
+/// A dotted line over the ground.
+priv fn App.trace(mut a: App, x0: f32, z0: f32, x1: f32, z1: f32, h: f32, gap: f32, hex: u32, al: f32) {
+    let l = sim.dist(x0, z0, x1, z1)
+    let n = (l / gap).to_u32() + 1
+    for i in 0..=n { let k = i.to_f32() / n.to_f32(); a.speck(sim.mix(x0, x1, k), sim.mix(z0, z1, k), h, hex, al, 1.7) }
+}
+
+priv fn App.ring(mut a: App, x: f32, z: f32, r: f32, h: f32, hex: u32, al: f32) {
+    let n = sim.clampf(r * 18.0, 14.0, 90.0).to_u32()
+    for i in 0..n { let t = i.to_f32() * sim.TAU / n.to_f32(); a.speck(x + t.sin() * r, z + t.cos() * r, h, hex, al, 1.7) }
+}
+
+/// A word over a spot. Answers nothing when the spot is off the picture.
+priv fn App.tag(mut a: App, x: f32, z: f32, h: f32, s: str, hex: u32) {
+    if !a.scene.visible(x, z, 1.0) { return }
+    let (px, py, w) = a.place(x, a.sim.world.y(x, z) + h, z)
+    if w > 0.0 { a.ui.label(BODY, if a.ui.small { 12.0 } else { 14.0 }, px, py, s, hex, 1.0, .Mid) }
+}
+
+/// Everything asked for that lies in the world.
+pub fn App.spy_draw(mut a: App) {
+    a.spy.dots = 0
+    if !a.testing() || a.spy.show & ~SEE_STATS == 0 { return }
+    // Around what is being looked at, which need not be the dodo.
+    let (cx, cz) = if a.spy.free { (a.spy.x, a.spy.z) } else { (a.sim.me.x, a.sim.me.z) }
+    if a.seeing(SEE_GRID) { a.squares(cx, cz) }
+    if a.seeing(SEE_SPAWNS) { a.spawns() }
+    if a.seeing(SEE_NOISE) { a.ring(a.sim.me.x, a.sim.me.z, sim.maxf(a.sim.me.loud, 0.4), 0.06, SKY, 0.95); a.tag(a.sim.me.x, a.sim.me.z, -0.2, "Heard from ${short(a.sim.me.loud)} m", SKY) }
+    for i in 0..a.sim.mobs.len() {
+        if a.sim.mobs[i].mood == .Dead { continue }
+        let (kind, x, z, yaw) = (a.sim.mobs[i].kind, a.sim.mobs[i].x, a.sim.mobs[i].z, a.sim.mobs[i].yaw)
+        if !a.scene.visible(x, z, 26.0) { continue }
+        if a.seeing(SEE_SIGHT) { a.cone(i) }
+        if a.seeing(SEE_PATHS) && a.sim.mobs[i].going {
+            let (fx, fz) = (x, z)
+            for k in a.sim.mobs[i].step..a.sim.mobs[i].path.len() { let p = a.sim.mobs[i].path[k]; a.trace(fx, fz, p.x, p.z, 0.08, 0.4, GOLD, 0.95); fx = p.x; fz = p.z }
+        }
+        if a.seeing(SEE_BODIES) { let r = sim.breed(kind).r; a.ring(x, z, r, 0.05, RED, 1.0); a.ring(x, z, r, 1.2, RED, 0.6); a.trace(x, z, x + yaw.sin() * (r + 0.5), z + yaw.cos() * (r + 0.5), 0.6, 0.12, RED, 1.0) }
+        if a.seeing(SEE_HARM) { a.tag(x, z, 2.1, "${short(a.sim.mobs[i].hp)} / ${short(a.sim.full_hp(kind))}", CREAM) }
+    }
+    if a.seeing(SEE_BODIES) { a.ring(a.sim.me.x, a.sim.me.z, 0.36, 0.05, LEAF, 1.0); a.solids(cx, cz) }
+    if a.seeing(SEE_NAMES) { a.inspect() }
+}
+
+/// What gets in the way of walking and shooting near here.
+priv fn App.solids(mut a: App, cx: f32, cz: f32) {
+    for i in 0..a.sim.world.solids.len() {
+        let s = a.sim.world.solids[i]
+        if (s.x - cx).abs() > 20.0 + s.hx || (s.z - cz).abs() > 16.0 + s.hz { continue }
+        if s.hx == 0.0 { a.ring(s.x, s.z, s.r, 0.05, SKY, 0.8); continue }
+        let (x0, x1, z0, z1) = (s.x - s.hx, s.x + s.hx, s.z - s.hz, s.z + s.hz)
+        a.trace(x0, z0, x1, z0, 0.05, 0.3, SKY, 0.8)
+        a.trace(x0, z1, x1, z1, 0.05, 0.3, SKY, 0.8)
+        a.trace(x0, z0, x0, z1, 0.05, 0.3, SKY, 0.8)
+        a.trace(x1, z0, x1, z1, 0.05, 0.3, SKY, 0.8)
+    }
+}
+
+/// How far one of them would notice a dodo standing as this one stands now, by the same numbers as `Sim.perceive`.
+priv fn App.cone(mut a: App, i: u64) {
+    let m = a.sim.mobs[i].clone()
+    let (reach, half) = a.sim.outlook(i)
+    let hex = if m.sees { RED } else if m.notice > 0.05 { GOLD } else { CREAM }
+    let n: u32 = 14
+    for k in 0..=n {
+        let t = m.yaw + (k.to_f32() / n.to_f32() * 2.0 - 1.0) * half
+        let l = a.sim.world.ray(m.x, m.z, t.sin(), t.cos(), reach, sim.LOW, 0.0)
+        if k == 0 || k == n { a.trace(m.x, m.z, m.x + t.sin() * l, m.z + t.cos() * l, 0.07, 0.5, hex, 0.8) } else { a.speck(m.x + t.sin() * l, m.z + t.cos() * l, 0.07, hex, 1.0, 2.4) }
+    }
+}
+
+priv const STOCKED: [str; 4] = ["poor", "fair", "good", "rich"]
+/// Where everything comes from when a trip begins.
+priv fn App.spawns(mut a: App) {
+    for i in 0..a.sim.world.posts.len() { let p = a.sim.world.posts[i]; a.ring(p.x, p.z, p.r, 0.06, RED, 0.8); a.tag(p.x, p.z, 0.3, "Up to ${p.n}, ${(p.chance * 100.0 + 0.5).to_u32()} %", RED) }
+    for i in 0..a.sim.world.spots.len() { let p = a.sim.world.spots[i]; a.tag(p.x, p.z, 1.3, "${CACHE_NAMES[p.kind.to_u64()]}, ${STOCKED[(if p.tier < 3 { p.tier } else { 3 }).to_u64()]}", GOLD) }
+    for i in 0..a.sim.world.exits.len() { let p = a.sim.world.exits[i]; a.ring(p.x, p.z, p.r, 0.06, LEAF, 0.9); a.tag(p.x, p.z, 0.3, "Way out", LEAF) }
+    for i in 0..a.sim.world.starts.len() { let p = a.sim.world.starts[i]; a.ring(p.x, p.z, 0.5, 0.06, SKY, 0.9); a.tag(p.x, p.z, 0.3, "You start here", SKY) }
+}
+
+/// Lines five metres apart, with numbers that /tp understands.
+priv fn App.squares(mut a: App, cx: f32, cz: f32) {
+    let (gx, gz) = ((cx / 5.0).round() * 5.0, (cz / 5.0).round() * 5.0)
+    for i in 0..9u32 {
+        let q = i.to_f32() * 5.0 - 20.0
+        a.trace(gx - 20.0, gz + q, gx + 20.0, gz + q, 0.05, 0.6, CREAM, 0.5)
+        a.trace(gx + q, gz - 20.0, gx + q, gz + 20.0, 0.05, 0.6, CREAM, 0.5)
+        for k in 0..9u32 { if (i + k) % 2 == 0 { let w = k.to_f32() * 5.0 - 20.0; a.tag(gx + w, gz + q, 0.05, "${short(gx + w)} ${short(gz + q)}", CREAM) } }
+    }
+}
+
+priv const MOODS: [str; 10] = ["at work", "wary", "looking into it", "fighting", "searching", "winding up", "charging", "dazed", "dead", "running away"]
+/// All there is to know about whatever is pointed at.
+priv fn App.inspect(mut a: App) {
+    let (x, z) = (a.sim.me.aim_x, a.sim.me.aim_z)
+    let say: Vec<str> = []
+    let k = a.sim.nearest_foe(x, z)
+    if k >= 0 && sim.dist(a.sim.mobs[k.to_u64()].x, a.sim.mobs[k.to_u64()].z, x, z) < 1.6 {
+        let m = a.sim.mobs[k.to_u64()].clone()
+        say.push(if m.post == sim.DUMMY { "${foe_name(m.kind)}, stuffed" } else if m.post == sim.ASLEEP { "${foe_name(m.kind)}, asleep" } else { "${foe_name(m.kind)}, ${MOODS[mood_no(m.mood)]}" })
+        say.push("Health ${short(m.hp)} of ${short(a.sim.full_hp(m.kind))}")
+        say.push("Has noticed you: ${(m.notice * 100.0 + 0.5).to_u32()} %")
+        say.push("${short(sim.dist(m.x, m.z, a.sim.me.x, a.sim.me.z))} m away")
+    } else {
+        for c in a.sim.caches {
+            if say.len() > 0 || sim.dist(c.x, c.z, x, z) > 1.2 { continue }
+            say.push(CACHE_NAMES[c.kind.to_u64()].clone())
+            for it in c.items { if it.id != 0 && say.len() < 7 { say.push(if it.n > 1 { "${a.sim.defs[it.id.to_u64()].name} x${it.n}" } else { a.sim.defs[it.id.to_u64()].name.clone() }) } }
+            if say.len() == 1 { say.push("Empty") }
+        }
+    }
+    if say.len() == 0 { say.push("${short(x)} ${short(z)}"); say.push(if a.sim.world.blocked(x, z, 0.1) { "Something solid" } else if a.sim.world.walkable(x, z) { "Open ground" } else { "No footing" }) }
+    let size: f32 = if a.ui.small { 13.0 } else { 15.0 }
+    let w: f32 = 60.0
+    for s in say { w = sim.maxf(w, a.ui.width(BODY, size, s)) }
+    let (px, py, _w) = a.place(x, a.sim.world.y(x, z), z)
+    let tall = say.len().to_f32() * (size + 5.0) + 12.0
+    let left = if px + w + 60.0 > a.ui.w { px - w - 50.0 } else { px + 28.0 }
+    let top = sim.clampf(py - tall * 0.5, 8.0, sim.maxf(a.ui.h - tall - 8.0, 8.0))
+    a.ui.pane(rect(left, top, w + 22.0, tall), MAIN)
+    for i in 0..say.len() { let line = say[i].clone(); a.ui.text(BODY, size, left + 11.0, top + 6.0 + (i.to_f32() + 0.5) * (size + 5.0), line, if i == 0 { GOLD } else { CREAM }, 1.0, .Left) }
+}
+
+priv fn mood_no(m: sim.Mood) -> u64 { match m { .Idle => 0, .Wary => 1, .Investigate => 2, .Combat => 3, .Search => 4, .Windup => 5, .Charge => 6, .Dazed => 7, .Dead => 8, .Flee => 9 } }
+
+/// The rows /stats adds to the live readout.
+pub fn App.stats(a: App) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = [("Spot", "${short(a.sim.me.x)} ${short(a.sim.me.z)}"), ("Things drawn", "${a.scene.runs.len() / 4} kinds")]
+    if a.testing() { out.push(("Enemies", "${a.sim.living()}")) }
+    if a.sim.phase == .Raid { out.push(("Trip", clock(a.sim.t))) }
+    out
+}
+
+/// What is loose or running, where the test room says its name.
+pub fn App.spy_sign(a: App) -> str {
+    if a.spy.filming { "Recording, ${clock(a.spy.filmed.to_f32() * sim.TICK)}" } else if a.spy.free { "Free camera" } else { "" }
+}
+
+// ── shortcuts ──────────────────────────────────────────────────
+
+/// What was stored under a word, after `alias` or `bind`.
+pub fn App.stored(a: App, kind: str, name: str) -> str {
+    for c in a.set.cmds { if c.starts_with("$kind $name ") { let k = kind.len() + name.len() + 2; let q: str = c[k..c.len()]; return q.clone() } }
+    ""
+}
+
+/// All of one sort: the word, and what it does.
+pub fn App.all_stored(a: App, kind: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for c in a.set.cmds { if c.starts_with("$kind ") { let k = kind.len() + 1; let q: str = c[k..c.len()]; out.push(halves(q.clone())) } }
+    out
+}
+
+/// Keep it, or forget it when there is nothing to keep. False when there are too many.
+pub fn App.store_line(mut a: App, kind: str, name: str, what: str) -> bool {
+    a.set.cmds.retain({ c => !c.starts_with("$kind $name ") })
+    a.asks |= 2
+    if what.len() == 0 { return true }
+    if a.all_stored(kind).len() >= 16 { return false }
+    a.set.cmds.push("$kind $name $what")
+    true
+}
+
+/// Which key goes by this name, or 99. Only those nothing else listens to: see `App.keys` for the ones that cannot be changed in Settings.
+pub fn App.spare_key(a: App, name: str) -> u32 {
+    for k in 0..57u32 { if plain(key_name(k)) == name && name.len() == 1 { return if a.set.keys.contains(k) || "abeilmnodsw/-=".contains(name) { 98 } else { k } } }
+    99
+}
+
+/// A key with a command on it.
+pub fn App.bound_keys(mut a: App) -> bool {
+    if a.screen != .Play || a.pad.raw_hits == 0 { return false }
+    for q in a.all_stored("bind") {
+        let k = a.spare_key(q.0)
+        if k < 57 && (a.pad.raw_hits >> k) & 1 == 1 { a.carry_out(q.1); return true }
+    }
+    false
+}

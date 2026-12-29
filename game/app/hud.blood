@@ -324,6 +324,7 @@ pub fn App.offer(mut a: App, x: f32, y0: f32, s: str) {
 }
 
 priv fn App.hud(mut a: App) {
+    if a.uncluttered() { if a.spy.told > 0.0 { a.toasts_up(a.ui.t + 40.0, 1) }; return }
     let raid = a.sim.phase == .Raid
     let (w, h) = (a.ui.w, a.ui.h)
     let (mx, mz) = (a.sim.me.x, a.sim.me.z)
@@ -333,6 +334,7 @@ priv fn App.hud(mut a: App) {
     if raid {
         // Rings lie on the ground, so everything else goes over them.
         a.throws(my)
+        a.spy_draw()
         a.vitals()
         a.gun_card()
         if a.loose_pot() { a.pot_card() }
