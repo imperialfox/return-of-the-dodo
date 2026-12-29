@@ -112,6 +112,8 @@ pub struct World {
     pub hides: Vec<Hide>
     pub lamps: Vec<P2>
     pub lush: Vec<u8>
+    /// Wood that can be shot to pieces: see frail.blood.
+    pub frail: Vec<Frail>
     pub starts: Vec<P2>
     pub jetty: Rect
     /// More places to walk above water.
@@ -127,7 +129,7 @@ pub struct World {
 pub fn blank(map: u32) -> World {
     World {
         map, bare: false, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
-        exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], hides: [], lamps: [], lush: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
+        exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], hides: [], lamps: [], lush: [], frail: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
         nav: [], ground: [], head: [], refs: [],
     }
 }
@@ -420,6 +422,8 @@ pub fn World.face(w: World, x: f32, z: f32, dx: f32, dz: f32) -> Face {
         // Trunks are thinner than the room they take up.
         let trunk: f32 = match q.kind { .Tree | .Ebony | .Palm | .Traveller => 0.19, .Filao => 0.14, _ => 0.0 }
         f.keeps = trunk > 0.0 || q.kind == .CrateStack || q.kind == .Chimney
+        // Once planks are missing a hole might hang in the air.
+        if q.kind == .CrateStack { for g in w.frail { if g.x == q.x && g.z == q.z && g.stage() > WHOLE { f.keeps = false } } }
         f.deep = if trunk > 0.0 { maxf(f.deep - trunk * q.s, 0.0) } else { 0.0 }
         return f
     }
@@ -664,6 +668,7 @@ pub fn World.round(mut w: World, kind: PropKind, x: f32, z: f32, yaw: f32, s: f3
         if kind == .Barrel { w.hides.push(Hide { x, z, r, kind: IN_BARREL }) } else if kind == .NestBed { w.hides.push(Hide { x, z, r, kind: IN_NEST }) }
         if kind == .Lamp && w.lamps.len() < 32 { w.lamps.push(p2(x, z)) }
     }
+    w.may_break(kind, h, if kind == .Barrel && w.map != MILL { w.hides.len().to_i32() - 1 } else { -1 })
     w.solids.push(Solid { x, z, hx: 0.0, hz: 0.0, r, h })
 }
 
@@ -671,6 +676,7 @@ pub fn World.round(mut w: World, kind: PropKind, x: f32, z: f32, yaw: f32, s: f3
 pub fn World.square(mut w: World, kind: PropKind, x: f32, z: f32, quarter: u32, long: f32, deep: f32, h: f32) {
     w.put(kind, x, z, quarter.to_f32() * PI * 0.5, 1.0)
     if kind == .CrateStack && w.map != MILL { w.hides.push(Hide { x, z, r: long, kind: IN_CRATES }) }
+    w.may_break(kind, h, if kind == .CrateStack && w.map != MILL { w.hides.len().to_i32() - 1 } else { -1 })
     if quarter % 2 == 0 { w.box(x, z, long, deep, h) } else { w.box(x, z, deep, long, h) }
 }
 

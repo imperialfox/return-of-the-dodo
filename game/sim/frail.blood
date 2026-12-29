@@ -1,0 +1,213 @@
+/// Wood that gives way: crates, stacked crates, brown barrels and fences. Rounds and blasts wear them down through two worse looks,
+/// and then they fall apart. Nothing else on the island breaks, so stone, iron, sandbags, logs and walls can be trusted for good.
+/// How battered each one is belongs to the place, so every copy of a game for several wears the same splinters.
+namespace sim
+
+/// One thing that can fall apart: where it stands, the numbers of its solid and its hiding place (-1 for none), how tall it
+/// was built, and how much it has taken.
+@derive(Copy)
+pub struct Frail { pub kind: PropKind, pub x: f32, pub z: f32, pub yaw: f32, pub v: f32, pub solid: u64, pub hide: i32, pub tall: f32, pub hurt: f32 }
+
+/// The same for a save. By its place, not its number, so that an island that has been furnished differently cannot mix them up.
+@derive(Copy, std.Json)
+pub struct Dent { pub x: f32, pub z: f32, pub hurt: f32 }
+
+/// How a thing looks: whole, splintered, half gone, and a heap of planks.
+pub const WHOLE: u32 = 0
+pub const SPLINTERED: u32 = 1
+pub const HALF_GONE: u32 = 2
+pub const HEAP: u32 = 3
+
+/// What is left of its strength decides the look: from here splintered, and from here half gone.
+const CRACKS: f32 = 0.35
+const GAPES: f32 = 0.70
+/// A stack that has lost its top crate is this tall: cover to crouch behind, and no longer a wall.
+pub const TOPLESS: f32 = 0.85
+/// What a blast does to wood right beside it, and at the edge of its reach.
+priv const BLAST_IN: f32 = 190.0
+priv const BLAST_OUT: f32 = 45.0
+
+/// How much each can take, in the damage of the rounds that hit it. A pistol does 19.
+pub fn strength(k: PropKind) -> f32 {
+    match k { .Fence => 90.0, .Barrel => 110.0, .Crate => 150.0, .CrateStack => 240.0, _ => 0.0 }
+}
+
+pub fn Frail.stage(f: Frail) -> u32 {
+    let k = f.hurt / strength(f.kind)
+    if k >= 1.0 { HEAP } else if k >= GAPES { HALF_GONE } else if k >= CRACKS { SPLINTERED } else { WHOLE }
+}
+
+/// Called with the prop just put down, before its solid is. The Nest is home, and nothing breaks there.
+fn World.may_break(mut w: World, kind: PropKind, tall: f32, hide: i32) {
+    if w.map == 1 || strength(kind) == 0.0 { return }
+    let p = w.props[w.props.len() - 1]
+    w.frail.push(Frail { kind, x: p.x, z: p.z, yaw: p.yaw, v: p.v, solid: w.solids.len(), hide, tall, hurt: 0.0 })
+}
+
+/// The one whose side is at this spot, or -1.
+pub fn World.frail_at(w: World, x: f32, z: f32) -> i32 {
+    for i in 0..w.frail.len() {
+        if w.frail[i].solid >= w.solids.len() || w.frail[i].hurt >= strength(w.frail[i].kind) { continue }
+        let q = w.solids[w.frail[i].solid]
+        if q.gap(x, z).abs() < 0.04 { return i.to_i32() }
+    }
+    -1
+}
+
+/// How far a spot is from the side of a solid thing. Below 0 it is inside.
+fn Solid.gap(q: Solid, x: f32, z: f32) -> f32 {
+    if q.hx == 0.0 { return dist(x, z, q.x, q.z) - q.r }
+    let (ox, oz) = ((x - q.x).abs() - q.hx, (z - q.z).abs() - q.hz)
+    if ox <= 0.0 && oz <= 0.0 { return maxf(ox, oz) }
+    dist(maxf(ox, 0.0), maxf(oz, 0.0), 0.0, 0.0)
+}
+
+/// Bring what is solid, and what can be hidden in, into line with how battered it is.
+priv fn World.settle(mut w: World, i: u64) {
+    let f = w.frail[i]
+    let n = f.stage()
+    if n >= HALF_GONE {
+        if f.hide >= 0 { w.hides[f.hide.to_u64()].x = 999.0; w.hides[f.hide.to_u64()].z = 999.0 }
+        if f.kind == .CrateStack { w.solids[f.solid].h = TOPLESS }
+    }
+    if n == HEAP { w.take_away(f.solid) }
+}
+
+/// Everything as good as new.
+pub fn World.mend_all(mut w: World) {
+    for i in 0..w.frail.len() {
+        let f = w.frail[i]
+        if f.hurt == 0.0 { continue }
+        w.frail[i].hurt = 0.0
+        w.solids[f.solid].x = f.x
+        w.solids[f.solid].z = f.z
+        w.solids[f.solid].h = f.tall
+        if f.hide >= 0 { w.hides[f.hide.to_u64()].x = f.x; w.hides[f.hide.to_u64()].z = f.z }
+        w.walk_anew(f.x, f.z)
+    }
+}
+
+/// What a raid remembers. Whole things need no mention.
+pub fn World.dents(w: World) -> Option<Vec<Dent>> {
+    let out: Vec<Dent> = []
+    for f in w.frail { if f.hurt > 0.0 { out.push(Dent { x: f.x, z: f.z, hurt: f.hurt }) } }
+    if out.len() == 0 { return .None }
+    .Some(move out)
+}
+
+/// Back to how a save or a recording left it. A dent in something that is not there is nobody's.
+pub fn World.set_dents(mut w: World, list: Option<Vec<Dent>>) {
+    w.mend_all()
+    let .Some(all) = list else { return }
+    for d in all { for i in 0..w.frail.len() { if dist(w.frail[i].x, w.frail[i].z, d.x, d.z) < 0.05 { w.frail[i].hurt = d.hurt; w.settle(i) } } }
+}
+
+/// Could these have come from the game?
+pub fn sound_dents(list: Option<Vec<Dent>>) -> bool {
+    let .Some(all) = list else { return true }
+    if all.len() > 400 { return false }
+    for d in all { if !(d.x.abs() < 70.0) || !(d.z.abs() < 70.0) || !(d.hurt >= 0.0 && d.hurt < 1000.0) { return false } }
+    true
+}
+
+/// Wear one down. In the old mill they splinter and no more: a whole night has to be got through behind them.
+pub fn Sim.batter(mut s: Sim, i: u64, dmg: f32) {
+    let f = s.world.frail[i]
+    let was = f.stage()
+    if was == HEAP || !(dmg > 0.0) { return }
+    let full = strength(f.kind)
+    s.world.frail[i].hurt = minf(f.hurt + dmg, if s.world.map == MILL { full * (GAPES - 0.01) } else { full })
+    let now = s.world.frail[i].stage()
+    if now == was { return }
+    s.emit(.Break, f.x, f.z, (match f.kind { .Fence => 0.0, .Barrel => 1.0, .Crate => 2.0, _ => 3.0 }), now.to_f32())
+    if now >= HALF_GONE && f.hide >= 0 {
+        // Whoever sat in it is sitting in the open.
+        let at = s.at
+        for k in 0..s.crew() {
+            s.sit(k)
+            if s.me.hid is .Some(q) { if q.spot.to_i32() == f.hide { s.get_out(); s.say("There is not enough left of it to hide in.") } }
+        }
+        s.sit(at)
+    }
+    s.world.settle(i)
+}
+
+/// A round has stopped here.
+pub fn Sim.chip(mut s: Sim, x: f32, z: f32, dmg: f32) {
+    let i = s.world.frail_at(x, z)
+    if i >= 0 { s.batter(i.to_u64(), dmg) }
+}
+
+/// A blast reaches all the wood it can see.
+pub fn Sim.splinter(mut s: Sim, x: f32, z: f32) {
+    // Seen first and broken after, so that it does not matter which one is looked at first.
+    let hit: Vec<(u64, f32)> = []
+    for i in 0..s.world.frail.len() {
+        if s.world.frail[i].solid >= s.world.solids.len() { continue }
+        let q = s.world.solids[s.world.frail[i].solid]
+        let d = maxf(q.gap(x, z), 0.0)
+        if d > BLAST_R { continue }
+        let (nx, nz) = if q.hx == 0.0 { let far = maxf(dist(x, z, q.x, q.z), 0.01); (q.x + (x - q.x) / far * q.r, q.z + (z - q.z) / far * q.r) } else { (clampf(x, q.x - q.hx, q.x + q.hx), clampf(z, q.z - q.hz, q.z + q.hz)) }
+        if d < 0.05 || s.world.sees(x, z, nx, nz) { hit.push((i, mix(BLAST_IN, BLAST_OUT, d / BLAST_R))) }
+    }
+    for q in hit { s.batter(q.0, q.1) }
+}
+
+/// How far along its next step a dodo's round meets low wood that it was aimed at, or `near`. Rounds pass over low things
+/// (see shelter.blood), so without this nobody could shoot a crate on purpose. The aim counts from just in front of the thing to a
+/// little behind it, because a stick or a thumb aims along a line. Whoever stands in that strip is sheltered by the thing anyway.
+pub fn Sim.wood_in_way(s: Sim, b: Shot, near: f32) -> f32 {
+    if b.owner >= 0 { return near }
+    let by = (-1 - b.owner).to_u64()
+    if by != s.at && by >= s.seats.len() { return near }
+    let me = if by == s.at { s.me } else { s.seats[by].me }
+    let (ax, az) = (me.aim_x - b.x, me.aim_z - b.z)
+    // The wing has moved on since: nobody can say any more what this one was meant for.
+    if (ax * b.dz - az * b.dx).abs() > 1.5 { return near }
+    let to = ax * b.dx + az * b.dz
+    let best = near
+    for f in s.world.frail {
+        if f.solid >= s.world.solids.len() { continue }
+        let q = s.world.solids[f.solid]
+        if q.h >= LOW || q.x > 900.0 { continue }
+        let (t, out) = q.through(b.x, b.z, b.dx, b.dz)
+        // Nobody hits the one they are crouching behind.
+        if t < 0.0 || t >= best || b.gone + t < 1.0 || to < t - 0.4 || to > out + 0.9 { continue }
+        best = t
+    }
+    best
+}
+
+/// How far off the first low wood is on the line from here along `yaw`, if it is nearer than `reach`. Otherwise `reach`.
+pub fn World.wood_ahead(w: World, x: f32, z: f32, yaw: f32, reach: f32) -> f32 {
+    let (dx, dz) = (yaw.sin(), yaw.cos())
+    let best = reach
+    for f in w.frail {
+        if f.solid >= w.solids.len() || dist(f.x, f.z, x, z) > reach + 1.5 { continue }
+        let q = w.solids[f.solid]
+        if q.h >= LOW { continue }
+        let (into, out) = q.through(x, z, dx, dz)
+        // Whoever crouches right behind one means to shoot over it.
+        if into > 1.0 && into < best { best = (into + out) * 0.5 }
+    }
+    if best < reach && w.ray(x, z, dx, dz, best, LOW, 0.0) < best - 0.01 { reach } else { best }
+}
+
+/// Where a line goes into a solid thing and where it comes out, or -1 if it goes past or starts inside.
+fn Solid.through(q: Solid, x: f32, z: f32, dx: f32, dz: f32) -> (f32, f32) {
+    let (cx, cz) = (q.x - x, q.z - z)
+    if q.hx == 0.0 {
+        let along = cx * dx + cz * dz
+        let off = q.r * q.r - (cx * cx + cz * cz - along * along)
+        if off <= 0.0 { return (-1.0, -1.0) }
+        return (along - off.sqrt(), along + off.sqrt())
+    }
+    let (into, out): (f32, f32) = (-9999.0, 9999.0)
+    for (c, d, h) in [(cx, dx, q.hx), (cz, dz, q.hz)] {
+        if d.abs() < 0.00001 { if c.abs() > h { return (-1.0, -1.0) }; continue }
+        let (a, b) = ((c - h) / d, (c + h) / d)
+        into = maxf(into, minf(a, b))
+        out = minf(out, maxf(a, b))
+    }
+    if into > out { (-1.0, -1.0) } else { (into, out) }
+}

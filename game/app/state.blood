@@ -661,7 +661,7 @@ pub fn number(e: sim.Ev) -> f32 {
         .Take => 20.0, .Equip => 21.0, .Heal => 22.0, .Healed => 23.0, .Bell => 24.0, .Boat => 25.0, .Extract => 26.0, .Death => 27.0, .Thunder => 28.0, .Coin => 29.0,
         .Deny => 30.0, .Quest => 31.0, .Build => 32.0, .Rustle => 33.0, .Swap => 34.0, .Drop => 35.0, .Laser => 36.0,
         .Toss => 37.0, .Blast => 38.0, .Smash => 39.0, .Sneeze => 40.0, .Panic => 41.0, .Rocket => 42.0, .Swing => 44.0, .Whack => 45.0, .Mark => 47.0, .Scratch => 59.0, .Egg => 56.0,
-        .Lit => 50.0, .Lay => 51.0, .Twang => 52.0, .Engine => 53.0, .Twirl => 61.0, .Hat => 62.0, .Honk => 64.0, .Slip => 66.0, .Puff => 67.0,
+        .Lit => 50.0, .Lay => 51.0, .Twang => 52.0, .Engine => 53.0, .Twirl => 61.0, .Hat => 62.0, .Honk => 64.0, .Slip => 66.0, .Puff => 67.0, .Break => 74.0,
     }
 }
 
@@ -693,7 +693,7 @@ pub fn App.hear(mut a: App) {
         }
         let staff = e.kind == .Step && e.a >= 10.0
         // Loud things carry; walls take the edge off.
-        let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic || e.kind == .Scratch || e.kind == .Twang || e.kind == .Lit || e.kind == .Puff { 24.0 } else if e.kind == .Engine { if e.a == 1.0 { 30.0 } else { 90.0 } } else if staff { 20.0 } else { 15.0 }
+        let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic || e.kind == .Scratch || e.kind == .Twang || e.kind == .Lit || e.kind == .Puff || e.kind == .Break && e.b == 3.0 { 24.0 } else if e.kind == .Engine { if e.a == 1.0 { 30.0 } else { 90.0 } } else if staff { 20.0 } else { 15.0 }
         let h = a.listen(e.x, e.z, carry)
         let walled = h.dull > 0.0
         let d = sim.dist(e.x, e.z, a.sim.me.x, a.sim.me.z) / a.sim.carry(e.x, e.z, a.sim.me.x, a.sim.me.z)

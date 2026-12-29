@@ -3,7 +3,7 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump';
+EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[74] = 'splinter'; EV[68] = 'thump';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
@@ -347,6 +347,13 @@ export class Sound {
     if (a === 2) { for (let i = 0; i < 6; i++) this.squawk(v * (0.3 + i * 0.06), p, 1500 + i * 130, 1100 + i * 130, 0.045, i * 0.07); return; } // a Tracker about to spring
     const o = this.out(v * 0.9, p); for (const t of [0, 0.22]) { this.hiss(o, 'bandpass', 520, 240, 1.6, 0.17, 1.2, t, 0.02); this.tone(o, 'sawtooth', 92, 62, 0.16, 0.35, t); } }
   crash(v, p) { const o = this.out(v, p, 0.3); this.tone(o, 'sine', 110, 34, 0.35, 1.2); this.hiss(o, 'lowpass', 2400, 180, 0.7, 0.35, 1); for (let i = 0; i < 5; i++) this.hiss(o, 'bandpass', rnd(700, 2600), 600, 3, 0.05, 0.5, 0.05 + i * rnd(0.03, 0.07)); }
+  /** Wood giving way: `a` what (0 a fence, 1 a barrel, 2 a crate, 3 a stack), `b` how far gone it is now. At 3 it comes down. */
+  splinter(v, p, a, b) {
+    const o = this.out(v * (b >= 3 ? 0.85 : 0.6), p, 0.12), low = [1.35, 1.1, 1, 0.82][a] || 1, n = b >= 3 ? 7 : 3;
+    this.hiss(o, 'bandpass', 2700 * low, 900, 1.6, 0.05, 1.1); this.tone(o, 'triangle', 420 * low, 130, 0.06, 0.8);
+    for (let i = 0; i < n; i++) { const at = 0.02 + i * rnd(0.025, 0.055), f = rnd(500, 1500) * low; this.hiss(o, 'bandpass', f * 1.6, f, 5, 0.035, 0.8, at); this.tone(o, 'triangle', f * 0.6, f * 0.35, 0.05, 0.35, at); }
+    if (b >= 3) { this.tone(o, 'sine', 150 * low, 55, 0.16, 0.9, 0.04); this.hiss(o, 'lowpass', 1300, 250, 0.7, 0.4, 0.5, 0.06, 0.03); }
+  }
   open(v, p) { const o = this.out(0.5, p); this.tone(o, 'sawtooth', 130, 210, 0.16, 0.10, 0, 0.05); this.hiss(o, 'bandpass', 1000, 1700, 2.5, 0.16, 0.4, 0, 0.05); this.tone(o, 'triangle', 190, 100, 0.08, 0.7, 0.16); }
   reveal(v, p, a) { const o = this.out(0.24, 0), n = [72, 76, 79, 84][Math.round(a)] || 72; this.tone(o, 'triangle', hz(n), hz(n), 0.09 + a * 0.07, 0.6); if (a >= 2) this.tone(o, 'triangle', hz(n + 7), hz(n + 7), 0.3, 0.45, 0.07); if (a >= 3) this.tone(o, 'triangle', hz(n + 12), hz(n + 12), 0.5, 0.4, 0.15); }
   /** Something into a pocket. `b` is what it is made of (`stuff` in game/app/fidget.blood), and in its tenths how many came just before: each a little higher. */

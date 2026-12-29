@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will: the page asks by name.
-pub const TRIALS: [str; 14] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "sticky-tins", "limelight"]
+pub const TRIALS: [str; 15] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "sticky-tins", "limelight", "breakables"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -98,6 +98,25 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_CARB)
         s.put_at(1.5, 15.0)
         s.say("The green line shows where you will hit. It also shows them where you are.")
+        return .Some(move s)
+    }
+    if name == "breakables" {
+        // Open ground above the beach, with one of everything that breaks set out in a row, and somebody beyond it who shoots back.
+        let s = Sim.test_room(seed)
+        s.visit(0, 0, 0)
+        s.set_hour(0)
+        s.mobs.clear()
+        s.world.square(.Crate, -24.6, 38.0, 0, 0.5, 0.5, 0.95)
+        s.world.round(.Barrel, -22.9, 38.0, 0.4, 1.0, 0.38, 0.95)
+        s.world.square(.CrateStack, -21.0, 38.0, 0, 0.6, 0.6, 1.6)
+        s.world.square(.Fence, -18.6, 38.0, 0, 1.0, 0.08, 0.9)
+        s.world.index()
+        s.on_duty(CLERK, -22.0, 30.5, 1.0, 0.0)
+        s.pro.worn[0] = loaded(G_CARB, 1.0)
+        s.pro.worn[1] = loaded(G_SHOT, 1.0)
+        s.set_endless(true)
+        s.put_at(-22.0, 42.0)
+        s.say("Shoot the crates, the barrel and the fence to pieces. Nothing hurts you here, and you never run out.")
         return .Some(move s)
     }
     if name == "sneaking" {

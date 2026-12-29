@@ -109,6 +109,8 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let yaw = if tx * tx + tz * tz > 0.04 { yaw_of(tx, tz) } else { s.me.yaw }
     if want.assist > 0.0 {
         let (to, far) = s.drawn(want.assist, yaw, reach)
+        // Nobody to shoot at: then it is the first low wood on the line that is meant. A stick cannot say how far off.
+        if want.fire && far == reach { far = s.world.wood_ahead(s.me.x, s.me.z, yaw, reach) }
         yaw = to
         reach = far
     }
