@@ -72,6 +72,11 @@ Sounds, music, and wind and sea each have their own level in Settings. If your c
 
 "Pictures a second", also on that page, holds the frame rate to 90, 60, 45 or 30, to save a battery or keep a device cool. It is off unless you turn it on, and the game then draws as often as your screen and browser allow. Pictures come most evenly when the limit goes into your screen's own rate a whole number of times: 60 or 30 on a screen of 60, 90 or 45 on one of 90. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
 
+## Motion blur
+<!-- also: motionblur blurred smear smeared streak trail -->
+
+"Motion blur" on the Graphics page leaves a light smear behind whatever moves fast: a dodo in a roll or a run, a charging boar, a coconut in the air. The island itself stays sharp, and so does whoever walks. It shows on High and up. It can also be on at every level, or off.
+
 ## On a Steam Deck
 <!-- also: steam deck handheld valve steamos console portable gaming mode l1 r1 l2 r2 grip trackpad -->
 
@@ -97,7 +102,7 @@ On the Deck's own screen the game chooses the Steam Deck level, a limit of 45 pi
 - **Ring round enemies**: everyone of the staff you can see stands in a ring, red once they are after you.
 - **Damage numbers**, with the tally of a quick streak, and the **signs to the ways out** can be turned off here.
 
-If your device asks for less motion, the game starts with camera shake off and soft light.
+If your device asks for less motion, the game starts with camera shake off, soft light and no motion blur.
 
 ## Easier to hear
 <!-- also: accessibility deaf cant hear well hard of hearing captions caption subtitles subtitle closed text for sounds mute muted no sound silent hear footsteps -->
