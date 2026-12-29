@@ -3,18 +3,6 @@
 /// Sculpted under the feathers, as the enemies are (clay.blood), and feathered by plumage.blood.
 namespace art
 
-const STORM: u32 = 0x31465d
-const STORM_TIP: u32 = 0x7089a0
-const INKY: u32 = 0x1b2636
-const INKY_TIP: u32 = 0x47607a
-const TEAL: u32 = 0x1c5560
-const TEAL_TIP: u32 = 0x57a3a1
-const CREAMY: u32 = 0x8d8068
-const CREAMY_TIP: u32 = 0xcabda2
-priv const BILL: u32 = 0xe39a2c
-priv const BILL_TIP: u32 = 0x4a2118
-const SHANK: u32 = 0xc9762a
-
 /// A blend of two colours, kept as light.
 fn Pen.blend(mut p: Pen, a: u32, b: u32, t: f32) {
     p.ink(a)
@@ -26,11 +14,11 @@ fn Pen.blend(mut p: Pen, a: u32, b: u32, t: f32) {
 }
 
 /// A single feather in two colours, for crests, hats and quills. As `quill`.
-fn Pen.feather(mut p: Pen, w: f32, l: f32, lift: f32, root: u32, tip: u32) { p.quill(Quill { wide: w, long: l, lift, cup: 0.14, root: dye(root), tip: dye(tip), edge: 0.45, no: (w * 5000.0 + l * 7000.0).to_u32(), fine: true, both: true }) }
+fn Pen.feather(mut p: Pen, w: f32, l: f32, lift: f32, root: u32, tip: u32) { p.quill(Quill { wide: w, long: l, lift, cup: 0.14, root: dye(root), tip: dye(tip), edge: 0.45, no: (w * 5000.0 + l * 7000.0).to_u32(), fine: true, both: true, stir: 1.0 }) }
 
 /// The bird under its feathers: a deep breast, shoulders, a back that dips, and a rump that lifts the tail.
-fn trunk() -> Clay {
-    let c = clay(STORM, 0.8, 0.050)
+fn trunk(h: Coat) -> Clay {
+    let c = clay(h.storm, 0.8, 0.050)
     c.twin = true
     c.egg(0.0, -0.02, -0.03, 0.345, 0.320, 0.385, 0.0)
     c.egg(0.0, -0.085, 0.130, 0.300, 0.255, 0.285, 0.16)
@@ -38,7 +26,7 @@ fn trunk() -> Clay {
     c.egg(0.205, 0.090, 0.035, 0.145, 0.150, 0.190, 0.12)
     c.egg(0.0, 0.105, -0.300, 0.205, 0.180, 0.150, 0.14)
     c.egg(0.150, -0.210, -0.030, 0.145, 0.135, 0.180, 0.10)
-    c.spot(0.0, -0.30, 0.14, 0.42, CREAMY, 1.0)
+    c.spot(0.0, -0.30, 0.14, 0.42, h.creamy, 1.0)
     move c
 }
 
@@ -48,21 +36,22 @@ const THROAT: f32 = -0.62
 /// Pivot at the middle of the body, 0.64 up.
 pub fn Pen.dodo_body(mut p: Pen) {
     let k = p.m
-    let c = trunk()
-    p.cast([trunk()])
+    let h = p.bird.dyes()
+    let c = trunk(h)
+    p.cast([trunk(h)])
     p.rough = 0.72
     p.plumage(c, M.at(0.0, 0.02, 0.0).pitch(THROAT), 14, 0.128, 0.34, 3.10, .Body)
     // The last of them close over the place under the tail where the rows run out.
     for i in 0..7u32 {
         p.m = k.mul(c.perch(M.at(0.0, 0.02, 0.0).pitch(THROAT), 3.08, 0.0)).yaw(i.to_f32() * 0.898).go(0.0, 0.022, -0.035)
-        p.quill(Quill { wide: 0.115, long: 0.150, lift: 0.02, cup: 0.14, root: dye(STORM), tip: dye(STORM_TIP), edge: 0.28, no: i, fine: false, both: false })
+        p.quill(Quill { wide: 0.115, long: 0.150, lift: 0.02, cup: 0.14, root: dye(h.storm), tip: dye(h.storm_tip), edge: 0.28, no: i, fine: false, both: false, stir: 1.0 })
     }
     p.m = k
 }
 
 /// Rows of feathers over an ellipsoid, for what is not sculpted.
 pub fn Pen.coat(mut p: Pen, rx: f32, ry: f32, rz: f32, rows: u32, size: f32, t0: f32, t1: f32, patch: Patch) {
-    let c = clay(STORM, 0.8, 0.04)
+    let c = clay(p.bird.dyes().storm, 0.8, 0.04)
     c.egg(0.0, 0.0, 0.0, rx, ry, rz, 0.0)
     p.plumage(c, ID, rows, size, t0, t1, patch)
 }
@@ -70,6 +59,7 @@ pub fn Pen.coat(mut p: Pen, rx: f32, ry: f32, rz: f32, rows: u32, size: f32, t0:
 /// The absurd tail: a fountain of curled plumes. Pivot at the rump; it rises along +y and curls towards -z.
 pub fn Pen.dodo_tail(mut p: Pen) {
     let k = p.m
+    let h = p.bird.dyes()
     p.wind = 0.0
     for i in 0..30u32 {
         let a = i.to_f32() * 2.39996
@@ -89,7 +79,7 @@ pub fn Pen.dodo_tail(mut p: Pen) {
                 for n in 0..3u32 {
                     let u = n.to_f32() - 1.0
                     let loose: f32 = if n == 1 { 1.0 } else if (j + n + i) % 2 == 0 { 1.18 } else { 0.70 }
-                    p.blend(0x3d4a5b, if i % 3 == 0 { 0xa9adb0 } else { 0xb8b1a2 }, sim.smooth(0.05, 0.75, t) * (1.0 - 0.3 * (1.0 - u.abs())))
+                    p.blend(h.plume, if i % 3 == 0 { h.plume_tip } else { h.plume_end }, sim.smooth(0.05, 0.75, t) * (1.0 - 0.3 * (1.0 - u.abs())))
                     p.rough = 0.8
                     p.ao = 0.40 + 0.60 * sim.smooth(0.0, 0.6, t)
                     p.wind = 0.0 - t * t * 0.5
@@ -109,83 +99,94 @@ pub const EYE: (f32, f32, f32) = (0.142, 0.395, 0.145)
 pub const EYE_R: f32 = 0.083
 
 /// The head under its feathers.
-fn skull() -> Clay {
-    let c = clay(INKY, 0.75, 0.034)
+fn skull(l: Bird) -> Clay {
+    let c = clay(l.dyes().inky, 0.75, 0.034)
     c.twin = true
-    c.egg(0.0, 0.325, 0.025, 0.182, 0.185, 0.200, 0.0)
+    // A chick's forehead is high and round.
+    c.egg(0.0, 0.325, 0.025, 0.182 + l.baby * 0.014, 0.185 + l.baby * 0.010, 0.200, 0.0)
     c.bone(0.0, -0.14, -0.04, 0.165, 0.0, 0.20, 0.02, 0.135, 0.10)
-    c.egg(0.085, 0.250, 0.030, 0.105, 0.105, 0.120, 0.07)
+    c.egg(0.085 + l.baby * 0.020, 0.250, 0.030, 0.105 + l.baby * 0.012, 0.105, 0.120, 0.07)
     move c
 }
 
 /// Where the skin ends and the feathers begin runs behind the eyes and under the jaw.
-priv fn dodo_skin() -> Clay {
-    let c = clay(0xa99d8c, 0.82, 0.0150)
+priv fn dodo_skin(l: Bird) -> Clay {
+    let h = l.dyes()
+    let e = l.eye()
+    let s = l.eye_r() / EYE_R
+    let c = clay(h.skin, 0.82, 0.0150)
     c.twin = true
     c.egg(0.0, 0.300, 0.090, 0.160, 0.158, 0.160, 0.0)
     // Cheek, brow and the pouch of the throat.
-    c.egg(0.092, 0.245, 0.125, 0.070, 0.066, 0.085, 0.05)
-    c.bone(0.040, 0.452, 0.180, 0.026, 0.165, 0.470, 0.125, 0.030, 0.05)
+    c.egg(0.092 + l.baby * 0.014, 0.245, 0.125, 0.070 + l.baby * 0.014, 0.066 + l.baby * 0.010, 0.085, 0.05)
+    c.bone(0.040, 0.452 - l.eyes * 0.020, 0.180, 0.026 - l.eyes * 0.010, 0.165, 0.470 - l.eyes * 0.020, 0.125, 0.030 - l.eyes * 0.012, 0.05)
     c.egg(0.0, 0.165, 0.135, 0.085, 0.060, 0.110, 0.06)
     // A rim round each eye, with the socket taken out of it.
-    c.egg(EYE.0 - 0.006, EYE.1, EYE.2 - 0.012, 0.106, 0.107, 0.100, 0.025)
-    c.egg(EYE.0 + 0.020, EYE.1 + 0.008, EYE.2 + 0.034, 0.094, 0.094, 0.092, 0.012)
+    c.egg(e.0 - 0.006, e.1, e.2 - 0.012, 0.106 * s - l.eyes * 0.010, 0.107 * s - l.eyes * 0.010, 0.100 * s - l.eyes * 0.008, 0.025)
+    c.egg(e.0 + 0.020 * s, e.1 + 0.008, e.2 + 0.034 * s, 0.094 * s + l.eyes * 0.003, 0.094 * s + l.eyes * 0.003, 0.092 * s + l.eyes * 0.003, 0.012)
     c.cut()
-    c.spot(EYE.0, EYE.1, EYE.2, 0.230, 0x37333f, 0.95)
-    c.spot(0.085, 0.225, 0.170, 0.110, 0xb59a80, 0.90)
+    c.spot(e.0, e.1, e.2, 0.230 * (0.4 + 0.6 * s), h.lid, 0.95 - l.eyes * 0.20)
+    c.spot(0.085, 0.225, 0.170, 0.110, h.cheek, 0.90)
     c.spot(0.0, 0.330, 0.240, 0.110, 0xb88a48, 0.70)
     move c
 }
 
 /// The bill: deep at the root, pinched in the middle, swollen at the end and hooked, horn over the last third.
-priv fn dodo_bill() -> Clay {
-    let c = clay(BILL, 0.74, 0.0128)
+priv fn dodo_bill(l: Bird) -> Clay {
+    let h = l.dyes()
+    // A chick's is short and blunt, and hooks less.
+    let w = 1.0 - l.baby * 0.05
+    let c = clay(h.bill, 0.74, 0.0128)
     c.twin = true
-    c.bone(0.0, 0.312, 0.150, 0.126, 0.0, 0.322, 0.250, 0.112, 0.0)
-    c.bone(0.0, 0.322, 0.250, 0.110, 0.0, 0.316, 0.360, 0.088, 0.05)
-    c.egg(0.0, 0.302, 0.440, 0.088, 0.102, 0.105, 0.05)
-    c.bone(0.0, 0.290, 0.480, 0.082, 0.0, 0.215, 0.545, 0.052, 0.05)
-    c.bone(0.0, 0.215, 0.545, 0.050, 0.0, 0.142, 0.558, 0.026, 0.03)
+    c.bone(0.0, 0.312, 0.150, 0.126, 0.0, 0.322, l.reach(0.250), 0.112 * w, 0.0)
+    c.bone(0.0, 0.322, l.reach(0.250), 0.110 * w, 0.0, 0.316, l.reach(0.360), 0.088, 0.05)
+    c.egg(0.0, 0.302, l.reach(0.440), 0.088, 0.102 * w, 0.105 * w, 0.05)
+    c.bone(0.0, 0.290, l.reach(0.480), 0.082, 0.0, 0.215 + l.baby * 0.020, l.reach(0.545), 0.052, 0.05)
+    c.bone(0.0, 0.215 + l.baby * 0.020, l.reach(0.545), 0.050, 0.0, 0.142 + l.baby * 0.045, l.reach(0.558), 0.026, 0.03)
     // A keel along the top.
-    c.bone(0.0, 0.418, 0.200, 0.018, 0.0, 0.392, 0.390, 0.014, 0.05)
+    c.bone(0.0, 0.418, l.reach(0.200), 0.018, 0.0, 0.392, l.reach(0.390), 0.014, 0.05)
     // Plates of horn, one growing out from under the next.
     for i in 0..2u32 {
         let f = i.to_f32()
-        c.m = M.at(0.0, 0.318 - f * 0.003, 0.286 + f * 0.058).pitch(-0.30)
-        c.egg(0.0, 0.0, 0.0, 0.119 - f * 0.012, 0.119 - f * 0.012, 0.024, 0.014)
+        c.m = M.at(0.0, 0.318 - f * 0.003, l.reach(0.286 + f * 0.058)).pitch(-0.30)
+        c.egg(0.0, 0.0, 0.0, (0.119 - f * 0.012) * w, (0.119 - f * 0.012) * w, 0.024, 0.014)
     }
     c.m = ID
     // Hollowed underneath, where the lower half goes.
-    c.egg(0.0, 0.168, 0.270, 0.120, 0.062, 0.215, 0.015)
+    c.egg(0.0, 0.168, l.reach(0.270), 0.120, 0.062, 0.215 * (1.0 - l.baby * 0.54), 0.015)
     c.cut()
-    c.spot(0.0, 0.310, 0.400, 0.150, 0xb8481a, 0.90)
-    c.spot(0.0, 0.235, 0.545, 0.205, BILL_TIP, 1.0)
-    c.spot(0.0, 0.430, 0.200, 0.100, 0xb0752c, 0.6)
-    c.spot(0.100, 0.355, 0.325, 0.055, 0x7a4a20, 0.8)
+    let near = 1.0 - l.baby * 0.38
+    c.spot(0.0, 0.310, l.reach(0.400), 0.150 * near, h.glow, 0.90)
+    c.spot(0.0, 0.235, l.reach(0.545), 0.205 * near, h.horn, 1.0)
+    c.spot(0.0, 0.430, l.reach(0.200), 0.100, h.keel, 0.6)
+    c.spot(0.100, 0.355, l.reach(0.325), 0.055, h.keel, 0.8)
     move c
 }
 
-priv fn dodo_jaw() -> Clay {
-    let c = clay(0xb87c34, 0.76, 0.0150)
+priv fn dodo_jaw(l: Bird) -> Clay {
+    let h = l.dyes()
+    let c = clay(h.jaw, 0.76, 0.0150)
     c.twin = true
-    c.bone(0.0, 0.196, 0.130, 0.080, 0.0, 0.190, 0.300, 0.062, 0.0)
-    c.bone(0.0, 0.190, 0.300, 0.062, 0.0, 0.212, 0.455, 0.036, 0.03)
-    c.spot(0.0, 0.185, 0.450, 0.110, 0x6a3320, 0.95)
-    c.spot(0.0, 0.200, 0.120, 0.110, 0x9a6a4c, 0.6)
+    c.bone(0.0, 0.196, 0.130, 0.080, 0.0, 0.190, l.reach(0.300), 0.062, 0.0)
+    c.bone(0.0, 0.190, l.reach(0.300), 0.062, 0.0, 0.212, l.reach(0.455), 0.036, 0.03)
+    c.spot(0.0, 0.185, l.reach(0.450), 0.110, h.horn, 0.75)
+    c.spot(0.0, 0.200, 0.120, 0.110, h.cheek, 0.6)
     move c
 }
 
 /// Pivot at the base of the neck.
 pub fn Pen.dodo_head(mut p: Pen) {
     let k = p.m
-    let c = skull()
-    p.cast([skull(), dodo_skin(), dodo_bill(), dodo_jaw()])
+    let l = p.bird
+    let h = l.dyes()
+    let c = skull(l)
+    p.cast([skull(l), dodo_skin(l), dodo_bill(l), dodo_jaw(l)])
     p.rough = 0.66
     p.plumage(c, M.at(0.0, 0.31, 0.02).pitch(-0.12), 13, 0.080, 0.98, 2.68, .Hood)
     // Nostrils, long and slanted, with a dark inside.
     for s in [-1.0f32, 1.0] {
-        p.m = k.go(s * 0.094, 0.356, 0.318).yaw(s * -0.22).pitch(0.30)
-        p.paint(0x9a6526, 0.6)
+        p.m = k.go(s * (0.094 + l.baby * 0.004), 0.356, l.reach(0.318)).yaw(s * -0.22).pitch(0.30)
+        p.paint(h.keel, 0.7)
         p.ball(0.014, 0.020, 0.036, 10, 0.0)
         p.m = p.m.go(s * 0.008, -0.002, 0.002)
         p.paint(0x1d0f0a, 0.7)
@@ -194,17 +195,21 @@ pub fn Pen.dodo_head(mut p: Pen) {
     p.m = k
     // Big, bright and set high, so that the look on its face carries to the camera.
     for s in [-1.0f32, 1.0] {
-        let e = k.go(s * EYE.0, EYE.1, EYE.2).yaw(s * 0.62).pitch(-0.42)
+        let (at, big) = (l.eye(), l.eye_r())
+        let e = k.go(s * at.0, at.1, at.2).yaw(s * l.eye_turn()).pitch(-0.42)
         p.m = e
         // One smooth ball, coloured in rings from the pupil out, so that every edge in it is clean.
         p.m = e.yaw(s * -0.10).pitch(1.5707964)
-        let rings: [(f32, f32, u32, u32); 6] = [(0.0, 0.43, 0x08080c, 0x08080c), (0.43, 0.66, 0xe0962a, 0xc87418), (0.66, 0.86, 0xb8620f, 0x7a3a0c), (0.86, 0.95, 0x2c160a, 0x2c160a), (0.95, 1.10, 0xb9b0a2, 0xe6dfd0), (1.10, 2.1, 0xe6dfd0, 0xd8cfc0)]
+        // The dark of it is wider in a big eye, as a chick's is.
+        let (w, o) = (0.43 + l.eyes * 0.17, 0.86 + l.eyes * 0.10)
+        let mid = (w + o) * 0.5 + 0.015
+        let rings: [(f32, f32, u32, u32); 6] = [(0.0, w, 0x08080c, 0x08080c), (w, mid, 0xe0962a, 0xc87418), (mid, o, 0xb8620f, 0x7a3a0c), (o, o + 0.09, 0x2c160a, 0x2c160a), (o + 0.09, o + 0.24, 0xb9b0a2, 0xe6dfd0), (o + 0.24, 2.1, 0xe6dfd0, 0xd8cfc0)]
         for q in rings {
             let base = p.base()
             for j in 0..=3u32 {
                 let t = sim.mix(q.0, q.1, j.to_f32() / 3.0)
                 // The clear front stands out a little.
-                let r = EYE_R * (1.0 + 0.05 * (1.0 - sim.smooth(0.5, 1.0, t)))
+                let r = big * (1.0 + 0.05 * (1.0 - sim.smooth(0.5, 1.0, t)))
                 p.blend(q.2, q.3, j.to_f32() / 3.0)
                 p.rough = 0.10
                 for i in 0..=22u32 { let a = (i % 22).to_f32() / 22.0 * sim.TAU; p.vert(t.sin() * a.cos() * r, t.cos() * r * 0.92, t.sin() * a.sin() * r, t.sin() * a.cos(), t.cos(), t.sin() * a.sin()) }
@@ -212,16 +217,16 @@ pub fn Pen.dodo_head(mut p: Pen) {
             for j in 0..3u32 { for i in 0..22u32 { let a = base + j * 23 + i; p.quad(a, a + 1, a + 24, a + 23) } }
         }
         // The rim of the lids, all the way round.
-        p.m = e.go(0.0, 0.0, EYE_R * 0.20).pitch(1.5707964)
-        p.paint(0x3f3844, 0.55)
-        p.lathe([(EYE_R * 0.93, 0.0), (EYE_R * 0.96, 0.012), (EYE_R * 1.06, 0.017), (EYE_R * 1.16, 0.008), (EYE_R * 1.18, -0.010), (EYE_R * 1.10, -0.022)], 24)
+        p.m = e.go(0.0, 0.0, big * 0.20).pitch(1.5707964)
+        p.paint(h.lid, 0.62)
+        p.lathe([(big * 0.93, 0.0), (big * 0.96, 0.012), (big * (1.06 - l.eyes * 0.02), 0.017), (big * (1.16 - l.eyes * 0.05), 0.008), (big * (1.18 - l.eyes * 0.05), -0.010), (big * 1.10, -0.022)], 24)
         p.paint(0xffffff, 0.3)
         p.glow = 0.7
-        p.m = e.go(s * 0.12 * EYE_R - 0.012, EYE_R * 0.28, EYE_R * 0.99)
-        p.ball(EYE_R * 0.14, EYE_R * 0.14, EYE_R * 0.08, 8, 0.0)
+        p.m = e.go(s * 0.12 * big - 0.012, big * 0.28, big * 0.99)
+        p.ball(big * (0.14 + l.eyes * 0.05), big * (0.14 + l.eyes * 0.05), big * 0.08, 8, 0.0)
         p.glow = 0.3
-        p.m = e.go(s * -0.30 * EYE_R, EYE_R * -0.26, EYE_R * 0.96)
-        p.ball(EYE_R * 0.07, EYE_R * 0.07, EYE_R * 0.05, 6, 0.0)
+        p.m = e.go(s * -0.30 * big, big * -0.26, big * 0.96)
+        p.ball(big * (0.07 + l.eyes * 0.04), big * (0.07 + l.eyes * 0.04), big * 0.05, 6, 0.0)
         p.glow = 0.0
     }
     p.m = k
@@ -229,13 +234,15 @@ pub fn Pen.dodo_head(mut p: Pen) {
 
 /// Half a shell over an eye. Its pole is +y: tipped back it is open, tipped forward it is shut.
 pub fn Pen.dodo_lid(mut p: Pen) {
-    let r = EYE_R * 1.1
+    let h = p.bird.dyes()
+    let r = p.bird.eye_r() * 1.1
     // Skin, creased where it folds, with a dark rim of short lashes' worth.
     let base = p.base()
     let prof: [(f32, f32, u32); 9] = [(1.0, 0.0, 0x1a1820), (1.035, 0.10, 0x3c394a), (0.995, 0.24, 0x474458), (0.915, 0.42, 0x3f3e52), (0.890, 0.47, 0x232432), (0.850, 0.55, 0x38405a), (0.64, 0.78, 0x2f3c52), (0.34, 0.95, 0x28364a), (0.0, 1.0, 0x2f3d52)]
     for j in 0..9u64 {
         let (a, b) = (prof[if j > 0 { j - 1 } else { 0u64 }], prof[if j < 8 { j + 1 } else { 8u64 }])
-        p.paint(prof[j].2, 0.8)
+        p.blend(prof[j].2, if j < 5 { h.lid } else { h.inky }, 0.6)
+        p.rough = 0.8
         for i in 0..=18u32 {
             let t = (i % 18).to_f32() / 18.0 * sim.TAU
             p.vert(prof[j].0 * r * t.cos(), prof[j].1 * r, prof[j].0 * r * t.sin(), (b.1 - a.1) * t.cos(), a.0 - b.0, (b.1 - a.1) * t.sin())
@@ -247,6 +254,7 @@ pub fn Pen.dodo_lid(mut p: Pen) {
 /// The crest, which goes under a hat when there is one. Pivot at the crown.
 pub fn Pen.dodo_crest(mut p: Pen) {
     let k = p.m
+    let h = p.bird.dyes()
     for i in 0..9u32 {
         let f = i.to_f32() - 4.0
         p.m = k.go(f * 0.006, -0.03, 0.05 - f.abs() * 0.014).roll(f * -0.20).pitch(-0.40 - (i % 2).to_f32() * 0.20 - (i % 3).to_f32() * 0.05)
@@ -254,14 +262,14 @@ pub fn Pen.dodo_crest(mut p: Pen) {
         p.m = p.m.pitch(-1.5707964)
         p.rough = 0.62
         let long = 0.36 - f.abs() * 0.034 + (i % 2).to_f32() * 0.03
-        p.quill(Quill { wide: 0.060, long, lift: 0.55, cup: 0.10, root: dye(INKY), tip: dye(if i % 2 == 0 { TEAL_TIP } else { 0xc4cfd2 }), edge: 0.34, no: i, fine: true, both: true })
+        p.quill(Quill { wide: 0.060 * (1.0 + p.bird.baby * 0.25), long: long * (1.0 - p.bird.baby * 0.22), lift: 0.55, cup: 0.10, root: dye(h.inky), tip: dye(if i % 2 == 0 { h.teal_tip } else { h.plume_tip }), edge: 0.34, no: i, fine: true, both: true, stir: 1.0 })
     }
     p.m = k
 }
 
 /// The arm in the wing: shoulder, elbow and wrist, flat from side to side.
-priv fn arm() -> Clay {
-    let c = clay(STORM, 0.75, 0.024)
+priv fn arm(h: Coat) -> Clay {
+    let c = clay(h.storm, 0.75, 0.024)
     c.egg(0.0, 0.010, 0.0, 0.070, 0.078, 0.098, 0.0)
     c.egg(0.0, -0.085, -0.008, 0.056, 0.110, 0.096, 0.06)
     c.egg(0.0, -0.190, 0.012, 0.042, 0.080, 0.080, 0.06)
@@ -271,8 +279,9 @@ priv fn arm() -> Clay {
 /// Pivot at the shoulder; the wing hangs down and slightly forward. Small feathers over the arm, then three ranks of long ones, the lowest cream.
 pub fn Pen.dodo_wing(mut p: Pen) {
     let k = p.m
-    let c = arm()
-    p.cast([arm()])
+    let h = p.bird.dyes()
+    let c = arm(h)
+    p.cast([arm(h)])
     p.rough = 0.68
     p.wing_feathers(k, 4)
     p.plumage(c, M.at(0.0, -0.03, 0.0).pitch(-1.5707964), 5, 0.048, 0.10, 1.75, .Wing)
@@ -281,6 +290,7 @@ pub fn Pen.dodo_wing(mut p: Pen) {
 
 /// The lowest `rows` ranks of them, on both faces of the wing.
 pub fn Pen.wing_feathers(mut p: Pen, k: M, rows: u32) {
+    let h = p.bird.dyes()
     p.rough = 0.66
     for s in [-1.0f32, 1.0] {
         for row in 0..rows {
@@ -292,8 +302,8 @@ pub fn Pen.wing_feathers(mut p: Pen, k: M, rows: u32) {
                 let out = M { ax: 0.0, ay: 0.0, az: 0.0 - s, bx: s, by: 0.0, bz: 0.0, cx: 0.0, cy: -1.0, cz: 0.0, x: s * (0.034 + row.to_f32() * 0.012 + (i % 2).to_f32() * 0.004), y: drop + f.abs() * 0.05, z: f * 0.19 }
                 p.m = k.mul(out).yaw(f * 0.62 * s)
                 let no = i * 7 + row * 3
-                let (w, l, lift, root, tip): (f32, f32, f32, u32, u32) = if row == 0 { (0.064, 0.245 - f.abs() * 0.05, -0.10, 0x2c3d50, 0xc9c1ae) } else if row == 1 { (0.070, 0.155, 0.0, TEAL, TEAL_TIP) } else if row == 2 { (0.066, 0.125, 0.02, INKY, STORM_TIP) } else { (0.064, 0.110, 0.03, STORM, STORM_TIP) }
-                p.quill(Quill { wide: w, long: l, lift, cup: 0.18, root: dye(root), tip: dye(tip), edge: if row == 0 { 0.40 } else { 0.28 }, no, fine: false, both: false })
+                let (w, l, lift, root, tip): (f32, f32, f32, u32, u32) = if row == 0 { (0.064, 0.245 - f.abs() * 0.05, -0.10, h.storm, h.creamy_tip) } else if row == 1 { (0.070, 0.155, 0.0, h.teal, h.teal_tip) } else if row == 2 { (0.066, 0.125, 0.02, h.inky, h.storm_tip) } else { (0.064, 0.110, 0.03, h.storm, h.storm_tip) }
+                p.quill(Quill { wide: w, long: l, lift, cup: 0.18, root: dye(root), tip: dye(tip), edge: if row == 0 { 0.40 } else { 0.28 }, no, fine: false, both: false, stir: 1.0 })
             }
         }
     }
@@ -301,8 +311,8 @@ pub fn Pen.wing_feathers(mut p: Pen, k: M, rows: u32) {
 }
 
 /// Shank and foot, in one piece from the knee to the toes.
-priv fn dodo_foot() -> Clay {
-    let c = clay(SHANK, 0.72, 0.0135)
+priv fn dodo_foot(h: Coat) -> Clay {
+    let c = clay(h.shank, 0.72, 0.0135)
     // Knee, shank and ankle.
     c.egg(0.0, -0.125, 0.0, 0.056, 0.050, 0.056, 0.0)
     c.bone(0.0, -0.13, 0.0, 0.044, 0.0, -0.285, -0.012, 0.036, 0.03)
@@ -322,13 +332,13 @@ priv fn dodo_foot() -> Clay {
     c.m = ID
     c.block(0.0, -0.16, 0.0, 0.4, 0.2, 0.4, 0.004, 0.008)
     c.trim()
-    c.spot(0.0, -0.36, 0.0, 0.12, 0x7d4020, 0.6)
-    c.spot(0.0, -0.12, 0.0, 0.09, 0x8d4d26, 0.6)
+    c.spot(0.0, -0.36, 0.0, 0.12, h.horn, 0.45)
+    c.spot(0.0, -0.12, 0.0, 0.09, h.horn, 0.35)
     move c
 }
 
-priv fn drumstick() -> Clay {
-    let c = clay(STORM, 0.8, 0.030)
+priv fn drumstick(h: Coat) -> Clay {
+    let c = clay(h.storm, 0.8, 0.030)
     c.egg(0.0, -0.020, 0.0, 0.112, 0.122, 0.124, 0.0)
     c.bone(0.0, -0.05, 0.0, 0.085, 0.0, -0.125, 0.0, 0.056, 0.05)
     move c
@@ -337,8 +347,9 @@ priv fn drumstick() -> Clay {
 /// Pivot at the hip, foot on the ground 0.36 below.
 pub fn Pen.dodo_leg(mut p: Pen) {
     let k = p.m
-    let c = drumstick()
-    p.cast([drumstick(), dodo_foot()])
+    let h = p.bird.dyes()
+    let c = drumstick(h)
+    p.cast([drumstick(h), dodo_foot(h)])
     p.rough = 0.72
     p.plumage(c, M.at(0.0, -0.03, 0.0).pitch(-1.5707964), 5, 0.070, 0.75, 2.35, .Leg)
     // Claws, blunt from a life on foot.
@@ -386,7 +397,7 @@ pub fn Pen.dodo_scarf(mut p: Pen) {
             let half = 0.19 * (1.0 - t) + 0.004
             let sh = 0.8 + 0.2 * (1.0 - f.abs())
             p.r = sh; p.g = sh; p.b = sh
-            p.vert(f * half, -0.02 - t * 0.24, 0.235 + (t * 1.9).sin() * 0.085 - f * f * 0.06 * (1.0 - t), f * 0.5, 0.35, 0.9)
+            p.vert(f * half, -0.02 - t * 0.24, 0.235 + (t * 1.9).sin() * (0.085 + p.bird.round * 0.075) - f * f * 0.06 * (1.0 - t), f * 0.5, 0.35, 0.9)
         }
     }
     for j in 0..4u32 { for i in 0..4u32 { let a = base + j * 5 + i; p.quad(a, a + 1, a + 6, a + 5) } }
@@ -417,5 +428,21 @@ pub fn Pen.dodo_hem(mut p: Pen, first: bool) {
         }
     }
     for j in 0..2u32 { for i in 0..4u32 { let a = base + j * 5 + i; p.quad(a, a + 1, a + 6, a + 5) } }
+    // Round at both ends, tucked a little under the next length, so that the cloth stays whole where it bends sideways.
+    for end in 0..2u32 {
+        let (from, way): (f32, f32) = if end == 0 { (0.0, 1.0) } else { (-1.0, -1.0) }
+        if first && end == 0 { continue }
+        let cap = p.base()
+        for j in 0..=3u32 {
+            let a = j.to_f32() / 3.0 * 1.5
+            for i in 0..=4u32 {
+                let f = i.to_f32() / 2.0 - 1.0
+                let sh = 1.0 - 0.2 * f * f
+                p.r = sh; p.g = sh; p.b = sh
+                p.vert(f * a.cos(), (1.0 - f * f) * 0.016 - 0.003 - a * 0.003, from + way * a.sin() * 0.80, f * 0.4, 1.0, 0.0)
+            }
+        }
+        for j in 0..3u32 { for i in 0..4u32 { let a = cap + j * 5 + i; if end == 0 { p.quad(a + 5, a + 6, a + 1, a) } else { p.quad(a, a + 1, a + 6, a + 5) } } }
+    }
     p.tint = 0.0
 }

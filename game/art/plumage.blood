@@ -25,6 +25,8 @@ pub struct Quill {
     pub fine: bool
     /// Seen from behind as well, so it is lit on both faces.
     pub both: bool
+    /// How much of the wind it takes.
+    pub stir: f32
 }
 
 /// One feather lying along +z, its root at the pen, its face towards +y. Dark at the root and pale at the edge, so that a coat of them
@@ -55,7 +57,7 @@ pub fn Pen.quill(mut p: Pen, q: Quill) {
             p.g = c.g
             p.b = c.b
             p.ao = 0.50 + 0.50 * sim.sat(t * 1.7)
-            p.wind = 0.0 - sim.minf(t * t * q.long * 2.6, 1.0)
+            p.wind = 0.0 - sim.minf(t * t * q.long * q.stir * 2.6, 1.0)
             p.vert(x, y - 0.002 * (1.0 - up), t * q.long, u * q.cup * 2.0 * up, up, (0.0 - q.lift * t * 1.4) * up)
         }
     }
@@ -135,7 +137,9 @@ pub fn Pen.plumage(mut p: Pen, c: Clay, on: M, rows: u32, size: f32, t0: f32, t1
             let no = r.pick(1000).to_u32()
             // None where the scarf lies, or they would stick out through it.
             if patch == .Body && at.y > 0.16 && at.x * at.x + (at.z - 0.20) * (at.z - 0.20) < 0.056 || patch == .Hood && at.y < 0.10 { continue }
-            let q = coat_of(patch, at, no, s)
+            let q = coat_of(p.bird.dyes(), patch, at, no, s)
+            // Flat and still down the left of the back, where the loose ends of the scarf lie on them.
+            if patch == .Body && at.x > -0.06 && at.z < 0.06 && at.y > -0.12 { q.lift = 0.02; q.cup = 0.08; q.stir = 0.15 }
             p.m = k.mul(at).yaw(r.range(-0.10, 0.10)).go(0.0, 0.002, 0.0)
             p.quill(q)
         }
@@ -144,7 +148,7 @@ pub fn Pen.plumage(mut p: Pen, c: Clay, on: M, rows: u32, size: f32, t0: f32, t1
 }
 
 /// Colour, size and stand of the feather at a place.
-priv fn coat_of(patch: Patch, at: M, no: u32, s: f32) -> Quill {
+priv fn coat_of(h: Coat, patch: Patch, at: M, no: u32, s: f32) -> Quill {
     // Two chances out of one number.
     let (one, two) = ((no % 31).to_f32() / 31.0, (no % 37).to_f32() / 37.0)
     let worn = 0.90 + 0.20 * one
@@ -154,16 +158,16 @@ priv fn coat_of(patch: Patch, at: M, no: u32, s: f32) -> Quill {
             let pale = sim.smooth(0.16, -0.22, at.by - at.bz * 0.42 + (one - 0.5) * 0.16)
             let sheen = sim.smooth(0.25, 0.75, at.by) * sim.smooth(-0.34, 0.0, at.z) * (if two < 0.42 { 1.0 } else { 0.25 })
             let spine = sim.smooth(0.15, 0.0, at.x.abs()) * sim.smooth(0.5, 0.95, at.by)
-            let root = dye(STORM).to(dye(INKY), spine * 0.7).to(dye(TEAL), sheen).to(dye(CREAMY), pale)
-            let tip = dye(STORM_TIP).to(dye(INKY_TIP), spine * 0.4).to(dye(TEAL_TIP), sheen).to(dye(CREAMY_TIP), pale)
-            Quill { wide: s, long: s * 1.42, lift: 0.15 + two * 0.07, cup: 0.17, root: root.by(worn), tip: tip.by(worn), edge: 0.30, no, fine: false, both: false }
+            let root = dye(h.storm).to(dye(h.inky), spine * 0.7).to(dye(h.teal), sheen).to(dye(h.creamy), pale)
+            let tip = dye(h.storm_tip).to(dye(h.inky_tip), spine * 0.4).to(dye(h.teal_tip), sheen).to(dye(h.creamy_tip), pale)
+            Quill { wide: s, long: s * 1.42, lift: 0.15 + two * 0.07, cup: 0.17, root: root.by(worn), tip: tip.by(worn), edge: 0.30, no, fine: false, both: false, stir: 0.65 }
         }
         .Hood => {
             // Finer and glossier; bluer on the cheeks than on the crown.
             let low = sim.smooth(0.55, -0.35, at.by)
-            Quill { wide: s, long: s * 1.45, lift: 0.17 + two * 0.09, cup: 0.18, root: dye(INKY).to(dye(STORM), low * 0.4).by(worn), tip: dye(INKY_TIP).to(dye(STORM_TIP), low * 0.35).to(dye(TEAL_TIP), if two < 0.2 { 0.40 } else { 0.0 }).by(worn), edge: 0.32, no, fine: true, both: false }
+            Quill { wide: s, long: s * 1.45, lift: 0.17 + two * 0.09, cup: 0.18, root: dye(h.inky).to(dye(h.storm), low * 0.4).by(worn), tip: dye(h.inky_tip).to(dye(h.storm_tip), low * 0.35).to(dye(h.teal_tip), if two < 0.2 { 0.40 } else { 0.0 }).by(worn), edge: 0.32, no, fine: true, both: false, stir: 1.0 }
         }
-        .Leg => Quill { wide: s, long: s * 1.5, lift: 0.18, cup: 0.18, root: dye(STORM).to(dye(CREAMY), 0.25).by(worn), tip: dye(STORM_TIP).to(dye(CREAMY_TIP), 0.45).by(worn), edge: 0.32, no, fine: true, both: false }
-        .Wing => Quill { wide: s, long: s * 1.35, lift: 0.05, cup: 0.18, root: dye(STORM).to(dye(TEAL), if two < 0.3 { 0.8 } else { 0.1 }).by(worn), tip: dye(STORM_TIP).to(dye(TEAL_TIP), if two < 0.3 { 0.8 } else { 0.1 }).by(worn), edge: 0.30, no, fine: false, both: false }
+        .Leg => Quill { wide: s, long: s * 1.5, lift: 0.18, cup: 0.18, root: dye(h.storm).to(dye(h.creamy), 0.25).by(worn), tip: dye(h.storm_tip).to(dye(h.creamy_tip), 0.45).by(worn), edge: 0.32, no, fine: true, both: false, stir: 1.0 }
+        .Wing => Quill { wide: s, long: s * 1.35, lift: 0.05, cup: 0.18, root: dye(h.storm).to(dye(h.teal), if two < 0.3 { 0.8 } else { 0.1 }).by(worn), tip: dye(h.storm_tip).to(dye(h.teal_tip), if two < 0.3 { 0.8 } else { 0.1 }).by(worn), edge: 0.30, no, fine: false, both: false, stir: 0.65 }
     }
 }

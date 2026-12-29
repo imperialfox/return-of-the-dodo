@@ -103,8 +103,8 @@ pub const BEADS: u64 = 7
 pub const LINK: f32 = 0.10
 
 /// One loose end hanging from (ax, ay, az): it falls, drags on the air, keeps its length and lies on the back it belongs to.
-/// `body` must not be stretched. `wx`, `wz` is the wind, `pack` whether there is a big bag to go round.
-pub fn hang(mut b: Vec<Bead>, first: u64, ax: f32, ay: f32, az: f32, link: f32, body: M, pack: bool, wx: f32, wz: f32, t: f32, dt: f32) {
+/// `body` must not be stretched; `stout` is how much wider than usual it is. `wx`, `wz` is the wind, `pack` whether there is a big bag to go round.
+pub fn hang(mut b: Vec<Bead>, first: u64, ax: f32, ay: f32, az: f32, link: f32, body: M, stout: f32, pack: bool, wx: f32, wz: f32, t: f32, dt: f32) {
     // A picture drawn again with no time gone by keeps the cloth as it was.
     if dt < 0.001 { b[first].x = ax; b[first].y = ay; b[first].z = az; return }
     let (fx, fy, fz) = (b[first].x, b[first].y, b[first].z)
@@ -154,7 +154,7 @@ pub fn hang(mut b: Vec<Bead>, first: u64, ax: f32, ay: f32, az: f32, link: f32, 
             q.vx *= cap
             q.vy *= cap
             q.vz *= cap
-            shove(mut q, body, 0.0, 0.0, 0.0, 0.468, 0.470, 0.520)
+            shove(mut q, body, 0.0, 0.0, 0.0, 0.468 * stout, 0.470, 0.520 * stout)
             if pack { shove(mut q, body, 0.0, 0.07, -0.47, 0.35, 0.40, 0.27) }
             // Neighbours drag each other along, which takes the jitter out.
             let k = 9.0 * h
