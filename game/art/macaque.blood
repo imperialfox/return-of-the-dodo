@@ -5,6 +5,8 @@ namespace art
 /// Ten numbers for each enemy, by its kind in the rules. A hundred later is the same with every detail, for a page that shows them up close; the game never asks for those.
 pub const M_FOE: u32 = 240
 pub const M_FOE_END: u32 = 440
+/// The same enemies again with under half of the triangles, for weak machines and great crowds: this much further on. Same bones, same places.
+pub const FOE_PLAIN: u32 = 200
 
 priv const BODY: u32 = 0
 priv const HEAD: u32 = 1
@@ -14,6 +16,7 @@ priv const THIGH: u32 = 4
 priv const SHIN: u32 = 5
 priv const TAIL: u32 = 6
 priv const SKIRT: u32 = 7
+priv const CAP: u32 = 8
 
 priv const GILT: u32 = 0xd9a441
 priv const HIDE: u32 = 0x6b4226
@@ -42,9 +45,15 @@ pub fn ape(kind: u32) -> Ape {
 // ── models ───────────────────────────────────────────────────────────────────────
 
 /// One part of an enemy. From where the game sees them a wider net does.
-pub fn Pen.foe(mut p: Pen, kind: u32, part: u32, near: bool) {
-    p.coarse = if near { 1.0 } else { 1.9 }
+pub fn Pen.foe(mut p: Pen, kind: u32, part: u32, net: f32) {
+    p.coarse = net
     let k = p.m
+    let q = ape(kind)
+    // How high the pen stands on a standing animal.
+    if sim.tusked(kind) || kind == sim.TRACKER {
+        let low = kind == sim.TRACKER
+        p.stand = if part == FORE || part == SHIN { if low { 0.165 } else { 0.225 } } else if part == UPPER || part == THIGH { if low { 0.305 } else { 0.425 } } else if part == HEAD || part == CAP { if low { 0.43 } else { 0.71 } } else if low { 0.345 } else { 0.66 }
+    } else { p.stand = if part == HEAD || part == CAP { q.hip + q.neck } else if part == UPPER { q.hip + q.arm_y } else if part == FORE { q.hip + q.arm_y - q.upper } else if part == SHIN { q.ankle + q.shin } else { q.hip } }
     if sim.tusked(kind) || kind == sim.TRACKER { p.beast(kind, part) }
     else if kind != sim.MACAQUE { p.rat_part(kind, part) }
     else if part == BODY { p.ape_body() }
@@ -81,6 +90,7 @@ fn band(from: Clay, by: f32, hex: u32, rough: f32, y0: f32, y1: f32, cell: f32) 
 fn Pen.buckle(mut p: Pen, k: M, s: f32) {
     p.m = k
     p.paint(GILT, 0.3)
+    p.made = OF_METAL
     p.slab(-0.034 * s, -0.026 * s, -0.004, 0.034 * s, 0.026 * s, 0.012 * s, 0.006 * s)
     p.paint(0x3a2416, 0.7)
     p.slab(-0.018 * s, -0.012 * s, 0.0, 0.018 * s, 0.012 * s, 0.0145 * s, 0.002)
@@ -157,6 +167,7 @@ priv fn Pen.ape_limb(mut p: Pen, part: u32) {
         c.bone(0.0, 0.0, 0.0, 0.057 * fat, 0.0, 0.05 - q.fore, 0.0, 0.050 * fat, 0.0)
         c.egg(0.0, -0.07, 0.0, 0.070 * fat, 0.085, 0.068 * fat, 0.04)
         let f = clay(PALM, 0.85, 0.0105)
+        f.made = OF_SKIN
         f.fist(0.0 - q.fore, 1.05)
         f.bone(0.0, 0.055 - q.fore, 0.0, 0.040 * fat, 0.0, 0.0 - q.fore, 0.0, 0.045 * fat, 0.02)
         all.push(move c)
@@ -169,6 +180,7 @@ priv fn Pen.ape_limb(mut p: Pen, part: u32) {
         // Flat feet with four toes and a thumb.
         let s: f32 = 0.95
         let f = clay(PALM, 0.85, 0.0115)
+        f.made = OF_SKIN
         let y = 0.0 - q.shin - q.ankle + 0.034 * s
         f.egg(0.0, y + 0.012, 0.030 * s, 0.060 * s, 0.044 * s, 0.085 * s, 0.0)
         for i in 0..4u32 {
@@ -190,6 +202,7 @@ fn Pen.lock(mut p: Pen, s: f32, a: u32, b: u32, mixed: f32) {
     let (ar, ag, ab) = (p.r, p.g, p.b)
     p.ink(b)
     let (br, bg, bb) = (p.r, p.g, p.b)
+    p.made = OF_FUR
     let base = p.base()
     for (y, w, z, t) in [(0.25f32, 0.40f32, -0.12f32, 0.0f32), (-0.30, 0.52, 0.10, 0.45), (-0.78, 0.34, 0.16, 0.85)] {
         let q = sim.sat(t * 0.8 + mixed * 0.35)
@@ -251,9 +264,11 @@ fn growing(x: f32, y: f32, z: f32, nx: f32, ny: f32, nz: f32, sweep: f32) -> M {
 
 priv fn Pen.ape_tail(mut p: Pen) {
     p.paint(PELT, 0.92)
+    p.made = OF_FUR
     // One long hook, with a dark brush at the end.
     p.rope([(0.0, 0.0, 0.05, 0.040), (0.0, 0.0, -0.10, 0.036), (0.0, 0.10, -0.26, 0.032), (0.0, 0.30, -0.35, 0.030), (0.0, 0.50, -0.33, 0.029), (0.0, 0.62, -0.22, 0.030)], 7, 12)
     p.shade(PELT, 0.55, 0.95)
+    p.made = OF_FUR
     p.rope([(0.0, 0.565, -0.29, 0.026), (0.0, 0.62, -0.22, 0.040), (0.0, 0.625, -0.14, 0.036), (0.0, 0.585, -0.09, 0.014)], 5, 12)
 }
 
@@ -267,6 +282,7 @@ fn Pen.bandolier(mut p: Pen, on: Clay, out: f32, tilt: f32, y: f32) {
     strap.trim()
     let line = strap.m
     p.paint(GILT, 0.28)
+    p.made = OF_METAL
     for i in 0..9u32 {
         // Out from the middle of the strap until the skin.
         let a = (i.to_f32() - 4.0) * 0.235
@@ -358,6 +374,7 @@ priv fn Pen.ape_body(mut p: Pen) {
     }
     p.m = k
     p.paint(GILT, 0.3)
+    p.made = OF_METAL
     for s in [-1.0f32, 1.0] { p.orb(k, s * 0.055, 0.215, -0.345, 0.011, 0.011, 0.007, 8) }
 }
 
@@ -380,6 +397,7 @@ priv fn Pen.ape_head(mut p: Pen) {
     brow.bone(0.024, 0.249, 0.172, 0.014, 0.112, 0.246, 0.128, 0.015, 0.0)
     let face = clay(skin, 0.72, 0.0105)
     face.twin = true
+    face.made = OF_SKIN
     face.egg(0.066, 0.185, 0.105, 0.080, 0.072, 0.077, 0.0)
     face.egg(0.0, 0.155, 0.135, 0.05, 0.065, 0.065, 0.04)
     face.egg(0.0, 0.082, 0.152, 0.110, 0.080, 0.096, 0.035)
@@ -390,12 +408,14 @@ priv fn Pen.ape_head(mut p: Pen) {
     face.spot(0.0, 0.05, 0.24, 0.10, 0xe3b48c, 0.6)
     let lid = clay(0x9a6846, 0.8, 0.0085)
     lid.twin = true
+    lid.made = OF_SKIN
     lid.m = M.at(0.065, 0.188, 0.1635).yaw(0.28).roll(-0.05)
     lid.egg(0.0, 0.0, 0.0, 0.0395, 0.0395, 0.0315, 0.0)
     lid.block(0.0, 0.119, 0.0, 0.2, 0.1, 0.2, 0.002, 0.004)
     lid.trim()
     let ear = clay(0xc08660, 0.75, 0.0115)
     ear.twin = true
+    ear.made = OF_SKIN
     ear.m = M.at(0.206, 0.195, -0.005).yaw(0.45).roll(-0.10)
     ear.egg(0.0, 0.0, 0.0, 0.066, 0.074, 0.029, 0.0)
     ear.egg(-0.045, -0.01, 0.0, 0.045, 0.045, 0.029, 0.03)
@@ -462,10 +482,18 @@ fn bend(s: M, tx: f32, ty: f32, tz: f32, l1: f32, l2: f32, px: f32, py: f32, pz:
     (hung(s.x, s.y, s.z, ex, ey, ez, fx, fy, fz), hung(ex, ey, ez, hx, hy, hz, fx, fy, fz))
 }
 
+/// The first of an enemy's models, as fine as this picture wants them.
+fn Scene.foe_model(c: Scene, kind: u32) -> u32 { M_FOE + kind * 10 + (if c.plain_foes { FOE_PLAIN } else { 0 }) }
+
+/// Whose hat is a piece of its own and can be shot off.
+pub fn doffs(kind: u32) -> bool { kind != sim.MACAQUE && kind != sim.BOAR }
+
 /// `at` is where it stands, before its size. Everything is worked out in its own space, so a hand is on the gun wherever the gun is.
-pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, aim: f32, hurt: f32, load: f32, gun: u32, side: bool, since: f32) {
+pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, aim: f32, hurt: f32, load: f32, gun: u32, side: bool, since: f32, w: Wear, bare: bool) {
+    let clean = Look { r: 1.0, g: 1.0, b: 1.0, ..k }
+    let k = k.aged(w)
     let q = ape(kind)
-    let model = M_FOE + kind * 10
+    let model = c.foe_model(kind)
     let root = at.size(q.size)
     if fall > 0.0 { root = root.go(0.0, fall * 0.16, 0.0).pitch(0.0 - fall * 1.5).roll(fall * 0.3) }
     let up = 1.0 - fall
@@ -484,12 +512,18 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
     let calls = kind == sim.CARTOGRAPHER && mood == .Windup
     if calls { b.side += (since * 9.0).sin() * 0.16; b.twist = 0.0 }
     if fall > 0.0 { let e: f32 = if side { 1.0 } else { -1.0 }; b = Spine { tip: sim.mix(b.tip, 0.12, fall), side: sim.mix(b.side, 0.42 * e, fall), twist: sim.mix(b.twist, 0.2 * e, fall), long: false } }
-    c.draw(model + BODY, root.mul(body).grow(1.0 + breath * 0.010, 1.0, 1.0 + breath * 0.014), k.bent(b), true)
+    let chest = root.mul(body).grow(1.0 + breath * 0.010, 1.0, 1.0 + breath * 0.014)
+    c.draw(model + BODY, chest, k.bent(b), true)
+    c.mends(kind, BODY, chest, clean, b, w, 1.0)
     let head = body.along(b, q.neck).go(0.0, 0.0, q.neck_z).yaw(0.0 - b.twist * up).roll(0.0 - b.side * 0.8 * up - sway * 0.8).pitch((0.0 - q.lean - gait * 0.05 - b.tip * 0.85) * up).yaw(scan * up).roll(aim * 0.12).size(q.head)
     c.draw(model + HEAD, root.mul(head), k, true)
+    c.mends(kind, HEAD, root.mul(head), clean, b, w, 1.0)
+    if !bare && doffs(kind) { c.draw(model + CAP, root.mul(head), k, true); c.mends(kind, CAP, root.mul(head), clean, b, w, 1.0) }
     // The tail balances: it swings against the hips and hangs when there is nothing left to balance.
     let tail = Spine { tip: -0.10 - (ph + 0.5).sin() * 0.22 * gait, side: (t * 1.7).sin() * 0.30 * up - sway * 2.0, twist: 0.0, long: true }
-    c.draw(model + TAIL, root.mul(body.go(0.0, q.tail_y, q.tail_z).pitch(fall * 0.8 - gait * 0.25)), k.bent(tail), true)
+    let rear = root.mul(body.go(0.0, q.tail_y, q.tail_z).pitch(fall * 0.8 - gait * 0.25))
+    c.draw(model + TAIL, rear, k.bent(tail), true)
+    c.mends(kind, TAIL, rear, clean, tail, w, 1.0)
 
     // Where the gun is. Not looking for anyone, they hold it across them.
     let ready = if alert { 1.0f32 } else { 0.0 }
@@ -497,7 +531,7 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
     let hold = ID.go(q.grip_x + sway * 0.2, q.grip_y + bob + aim * 0.06 + breath * 0.004, q.grip_z).pitch(low - load - k.flash * 0.1).yaw(low * 0.75)
     let armed = fall < 0.5 && !calls && kind != sim.TEMP
     let scale = 1.12 / q.size
-    if armed { c.draw(gun, root.mul(hold).size(scale), k, true) }
+    if armed { c.draw(gun, root.mul(hold).size(scale), clean, true) }
 
     for j in 0..2u32 {
         let e: f32 = if j == 0 { 1.0 } else { -1.0 }
@@ -514,10 +548,13 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
             let tilt = 0.0 - q.lean * 0.7 - sim.clampf((shin.z - hip.z) * 1.12 + sim.maxf(foot.z - hip.z, 0.0) * 0.25, -0.17, 0.21) / q.thigh * up
             // Leaning, not turning, so that the waist stays under the belt.
             let h = body.roll(e * 0.03 * gait)
-            c.draw(model + SKIRT, root.mul(M { bx: h.bx + h.cx * tilt, by: h.by + h.cy * tilt, bz: h.bz + h.cz * tilt, ..h }).grow(e, 1.0, 1.0), k, true)
+            let half = root.mul(M { bx: h.bx + h.cx * tilt, by: h.by + h.cy * tilt, bz: h.bz + h.cz * tilt, ..h }).grow(e, 1.0, 1.0)
+            c.draw(model + SKIRT, half, k, true)
+            c.mends(kind, SKIRT, half, clean, b, w, e)
         }
         // The foot is flat when it is down.
         c.draw(model + SHIN, root.mul(shin).grow(e, 1.0, 1.0), k, true)
+        c.mends(kind, SHIN, root.mul(shin).grow(e, 1.0, 1.0), clean, b, w, e)
 
         let arm = body.along(b, q.arm_y).go(e * q.arm_x, 0.0, 0.0)
         let swing = (step + sim.PI).sin() * gait
@@ -538,8 +575,10 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
         if fall > 0.0 { want = blend(want, ID.go(arm.x + e * 0.30, arm.y + 0.22, arm.z - 0.02), fall) }
         let (upper, fore) = bend(arm, want.x, want.y, want.z, q.upper, q.fore, e * 0.85, -0.55, -0.45, e * -0.35, 0.0, 1.0)
         c.draw(model + UPPER, root.mul(upper).grow(e, 1.0, 1.0), k, true)
+        c.mends(kind, UPPER, root.mul(upper).grow(e, 1.0, 1.0), clean, b, w, e)
         c.draw(model + FORE, root.mul(fore).grow(e, 1.0, 1.0), k, true)
-        if kind == sim.TEMP && e > 0.0 && fall < 0.5 { c.draw(M_LEDGER, root.mul(fore.go(0.0, 0.0 - q.fore - 0.03, 0.0).pitch(sim.PI * 0.55)), k, true) }
+        c.mends(kind, FORE, root.mul(fore).grow(e, 1.0, 1.0), clean, b, w, e)
+        if kind == sim.TEMP && e > 0.0 && fall < 0.5 { c.draw(M_LEDGER, root.mul(fore.go(0.0, 0.0 - q.fore - 0.03, 0.0).pitch(sim.PI * 0.55)), clean, true) }
         if calls { let h = fore.go(0.0, 0.0 - q.fore - 0.02, 0.0); c.draw(M_FLAG, root.mul(ID.go(h.x, h.y, h.z).roll(0.0 - e * (0.45 + wave * 0.4)).yaw(if e > 0.0 { 0.0 } else { sim.PI })).size(0.9), k, true) }
     }
 }

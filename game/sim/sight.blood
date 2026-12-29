@@ -17,11 +17,11 @@ pub fn Sim.can_see(s: Sim, x: f32, z: f32) -> bool {
 
 /// Is a spot shown to the player? In the mill all of it is, wherever the dodo looks and whatever stands between.
 /// That is for the picture only. Anything that helps with aiming asks `can_see` or `fair`, so it never points through a wall.
-pub fn Sim.shows(s: Sim, x: f32, z: f32) -> bool { s.is_horde() || s.can_see(x, z) }
+pub fn Sim.shows(s: Sim, x: f32, z: f32) -> bool { s.is_horde() || s.bent(C_REVEAL) || s.can_see(x, z) }
 
 /// May the aim be helped towards this one? It has to be shown, and in the mill, where everyone is, in the dodo's own sight too.
 pub fn Sim.fair(s: Sim, i: u64) -> bool {
-    s.mobs[i].mood != .Dead && s.mobs[i].shown > 0.5 && (!s.is_horde() || s.can_see(s.mobs[i].x, s.mobs[i].z))
+    s.mobs[i].mood != .Dead && s.mobs[i].shown > 0.5 && (!s.is_horde() && !s.bent(C_REVEAL) || s.can_see(s.mobs[i].x, s.mobs[i].z))
 }
 
 /// Fade enemies in and out as they enter and leave view. They appear quickly and linger a moment.

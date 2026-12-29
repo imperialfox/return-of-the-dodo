@@ -40,7 +40,7 @@ priv fn whole(v: [u32], n: u64, pads: bool) -> bool {
 
 pub fn Settings.mend(mut s: Settings) {
     // The panel looks these up by number, so one past the end would stop the game each time Settings opened.
-    if s.quality > 2 { s.quality = 0 }
+    if s.quality > 6 { s.quality = 0 }
     if s.guns > 1 { s.guns = 0 }
     if s.tunes > 1 { s.tunes = 0 }
     if s.readout > 1 { s.readout = 0 }
@@ -50,12 +50,20 @@ pub fn Settings.mend(mut s: Settings) {
     if s.calm > 1 { s.calm = 0 }
     if s.tally > 1 { s.tally = 1 }
     if s.best.len() != 2 { s.best = [0, 0] }
+    // Only what the command line could have written: signs of other kinds would upset the next version's reading of these.
+    let (said, cmds): (Vec<str>, Vec<str>) = ([], [])
+    for q in s.said { if q.len() > 0 && q.len() <= 80 && plain(q) == q && said.len() < SAID { said.push(q.clone()) } }
+    for q in s.cmds { if q.len() <= 900 && plain(q) == q && cmds.len() < 60 { cmds.push(q.clone()) } }
+    s.said = move said
+    s.cmds = move cmds
     s.sfx = sim.sat(s.sfx)
     s.music = sim.sat(s.music)
     s.ambience = sim.sat(s.ambience)
     s.shake = sim.sat(s.shake)
     s.rumble = sim.sat(s.rumble)
     s.halo = sim.sat(s.halo)
+    s.shade = sim.sat(s.shade)
+    s.scenery = sim.sat(s.scenery)
     s.assist = sim.sat(s.assist)
     s.size = sim.sat(s.size)
     s.stick = sim.sat(s.stick)

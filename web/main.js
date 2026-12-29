@@ -1,5 +1,5 @@
 // Starts the game and keeps the loop turning: devices in, Blood in the middle, picture and sound out.
-import { Renderer } from './gl.js';
+import { LEVELS, Renderer } from './gl.js';
 import { Game, furnish } from './bridge.js';
 import { makeFont } from './font.js';
 import { Input, FLOATS, WORDS } from './input.js';
@@ -15,12 +15,13 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('game'), probe = $('safe');
 const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
-const WIKI = 16, WRONG = 18, SHELF = 19; // the screens with a text box
-const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
+const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29; // the screens with a text box
+const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
-const LADDER = [[2, 1], [2, 0.86], [2, 0.74], [2, 0.62], [2, 0.5], [1, 0.5], [0, 0.45], [0, 0.3]];
+const LADDER = [[3, 1], [3, 0.86], [3, 0.74], [3, 0.62], [3, 0.5], [2, 0.5], [1, 0.45], [0, 0.3]]; // which of LEVELS, and its share of the dots
+const CHOSEN = [, 3, 1, 0, 2, 4, 5]; // the level each setting stands for; High and Low were there first
 const SIXTY = 1000 / 60, FAST = 1000 / 120, FAST_FLOOR = 4; // the last rung worth stepping down to for more than 60 a second
 const GENTLE = 2; // down to here the softening is hard to see, so a few late pictures are reason enough
 const LOOK = 45, FEW = 5; // pictures looked at together, and how many of them may come late
@@ -36,6 +37,8 @@ class Host {
     this.canvas = canvas;
     this.ask = $('ask');
     this.ask.addEventListener('input', () => { if (this.g && !this.g.broken) this.give(2, this.ask.value); });
+    // A phone's Enter only puts the keyboard away, so the command line is told in so many words.
+    this.ask.addEventListener('keydown', (e) => { if (e.key === 'Enter' && this.input.thumbs && this.state?.[0] === LINE) { this.give(9, this.ask.value); } });
     this.input = new Input(canvas, () => this.sound.wake?.(), this.ask);
     this.r = new Renderer(canvas);
     bar(0.05);
@@ -66,7 +69,7 @@ class Host {
     const b = this.g.buf('font', font.table.length, Float32Array);
     b.view.set(font.table); this.g.guard(() => this.g.x.dodo_font(this.g.h, b.ptr, font.table.length));
     await furnish(this.g, this.r, async (i, n) => { note(i / n); if (performance.now() - mark > 24) { await pause(); mark = performance.now(); } });
-    this.r.rehearse();
+    if (!params.has('unrehearsed')) this.r.rehearse(); // tests rarely draw, and without a graphics card this is half of loading
   }
 
   /** Can other players be reached from this page? Only then does the game offer it. */
@@ -140,6 +143,8 @@ class Host {
     // Broken outside the loop, by a key in a text box for one: that must not look like a game that merely stopped listening.
     if (this.g.broken) { this.broke(new Error(this.g.why || 'The game stopped.')); return; }
     requestAnimationFrame((t) => this.loop(t));
+    // Saver never draws more than 60 a second, to keep a phone with a faster screen cool.
+    if (this.state?.[4] === 3 && now - this.last < SIXTY * 0.8) return;
     const gap = now - this.last, dt = Math.min(gap / 1000, 0.1);
     this.last = now;
     if (document.hidden || this.lost) return;
@@ -174,6 +179,7 @@ class Host {
     if (this.tape?.can) this.input.w[8] |= 32;
     if (params.has('brief')) this.input.w[8] |= 64; // for tests that are about something else: no opening
     f.view.set(this.input.f); k.view.set(this.input.w);
+    const detail = this.level(this.state?.[4])[0]; if (detail !== this.detail) { this.detail = detail; g.guard(() => g.x.dodo_detail(g.h, detail)); }
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
     const st = g.words('state', 2, 14).data; this.state = Array.from(st.subarray(0, 14));
     this.r.map = this.r.maps[st[9]] || this.r.maps[0];
@@ -181,7 +187,7 @@ class Host {
     const [, asks, buzz, dev, quality] = this.state;
     if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }
     this.tell(() => this.tape.frame());
-    if (st[0] === WIKI || st[0] === WRONG || st[0] === SHELF || this.asking) this.lend(dev);
+    if (st[0] === WIKI || st[0] === WRONG || st[0] === SHELF || st[0] === LINE || this.asking) this.lend(dev);
     if (!hidden) {
       this.input.buzz(buzz, this.state[13], dev === 1);
       document.body.dataset.device = dev;
@@ -189,6 +195,7 @@ class Host {
       const n = g.floats('snd', 7, 256).n, m = g.floats('air', 8, 32).n;
       this.sound.tick(g.buf('snd', 1, Float32Array).view, n, g.buf('air', 1, Float32Array).view.slice(0, m));
     }
+    this.input.tabs = st[0] === LINE;
     if (asks) this.obey(asks);
     this.post?.tick(performance.now());
   }
@@ -219,13 +226,17 @@ class Host {
     return true;
   }
 
+  /** Which of LEVELS to draw at, and its share of the dots: the player's choice, or how far Automatic has eased down. */
+  level(quality) { return quality ? [CHOSEN[quality], LEVELS[CHOSEN[quality]].share] : LADDER[this.rung]; }
+
   draw(w, h, quality) {
     const r = this.r, dpr = Math.min(devicePixelRatio || 1, 3), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
     // The world has a budget of its own; the interface is always drawn at the screen's full size.
-    const [fx, share] = quality === 2 ? [0, 0.3] : quality === 1 ? [2, 1.5] : LADDER[this.rung];
-    const budget = 2.4e6 * share;
+    const [fx, share] = this.level(quality);
+    // Four samples a dot at the richest levels take more memory than a phone's browser lets a page have.
+    const budget = 2.4e6 * (matchMedia('(pointer: coarse)').matches ? Math.min(share, 1.5) : share);
     // Screens with room to spare get more than one drawn pixel per shown one, for finer edges.
-    r.quality = fx; r.scale = Math.min(fx === 2 ? 1.5 : 1, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
+    r.quality = fx; r.scale = Math.min(LEVELS[fx].top, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
     const timed = this.note(() => this.gauge.start(r.gl));
     r.draw(this.g.picture(), cw, ch);
     if (timed) this.note(() => this.gauge.stop(r.gl));

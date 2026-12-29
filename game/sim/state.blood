@@ -43,7 +43,7 @@ pub enum Ev {
     Shot, Dry, Impact, HitMob, Crit, Kill, Hurt, Step, Dodge, Reload, Loaded, Peck, PeckHit, Notice, Alert, Lost,
     Snort, Crash, Open, Reveal, Take, Equip, Heal, Healed, Bell, Boat, Extract, Death, Thunder, Coin, Deny, Quest,
     Build, Rustle, Swap, Drop, Laser, Toss, Blast, Smash, Sneeze, Panic, Rocket, Swing, Whack, Mark, Scratch, Egg,
-    Lit, Lay, Twang, Engine, Twirl,
+    Lit, Lay, Twang, Engine, Twirl, Hat,
 }
 
 /// Something that just happened, for sound and effects. `a` and `b` depend on `kind`, `who` is the dodo it concerns.
@@ -172,6 +172,8 @@ pub struct Mob {
     pub shown: f32
     pub fall: f32
     pub hop: f32
+    /// Its hat has been shot off. May be missing, so that raids saved before hats came off still load.
+    pub bare: Option<bool>
 }
 
 /// Fixed facts about each enemy kind.
@@ -305,6 +307,8 @@ pub struct Sim {
     pub god: bool
     /// Guns never run down. A switch in the test room, off everywhere else.
     pub endless: bool
+    /// What the command line has bent, in the test room only: see cheats.blood.
+    pub cheat: Cheat
     /// Can dodos on one trip hurt each other? The same in every copy: whoever started it decides. Means nothing alone.
     pub pvp: bool
     /// Where every dodo was in each of the last `TRAIL` ticks, and how many ticks old each player's view of the others is. See `Sim.seen_by`.

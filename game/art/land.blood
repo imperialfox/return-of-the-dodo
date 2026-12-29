@@ -13,8 +13,8 @@ pub fn ground(w: sim.World) -> Mesh {
     let half: f32 = if !w.outdoors() { 26.0 } else { SPAN }
     let n = (half * 2.0).to_u64()
     let row = n + 1
-    // From the cliffs of the highlands you look down over the valley, a long way out.
-    let far = w.map == sim.HIGH
+    // From the cliffs of the highlands you look down over the valley, a long way out, and zoomed far out the corners of the coast see past the grid too.
+    let far = w.outdoors()
     let hs = Vec.with_capacity<f32>(row * row)
     for j in 0..row { for i in 0..row {
         let x = i.to_f32() - half
@@ -204,6 +204,7 @@ priv fn Pen.masonry(mut p: Pen, style: u32, x0: f32, x1: f32, y0: f32, y1: f32, 
             let h = sim.hash2(i, seed, 7)
             let c = if h < 0.42 { 0u64 } else if h < 0.6 { 1 } else if h < 0.85 { 2 } else { 3 }
             p.shade(paint[c], 0.84 + sim.hash2(i, seed, 8) * 0.3, 0.88)
+            p.stuff = 2
             let sag = (sim.hash2(i, seed, 9) - 0.5) * 0.03
             p.slab(x + 0.008, y0, -0.12 + sag, e - 0.008, y1, 0.12 + sag, 0.012)
             x += 0.25
@@ -226,6 +227,7 @@ priv fn Pen.masonry(mut p: Pen, style: u32, x0: f32, x1: f32, y0: f32, y1: f32, 
                 if e - a > 0.05 {
                     let h = sim.hash2(i * 7 + j, seed, 6)
                     p.shade(if h > 0.72 { light } else { hex }, 0.82 + h * 0.34, 0.95)
+                    p.stuff = EARTHY
                     let out = 0.15 + h * 0.035
                     p.slab(a + 0.012, y + 0.01, 0.0 - out, e - 0.012, t - 0.01, out, 0.035)
                 }
@@ -238,7 +240,7 @@ priv fn Pen.masonry(mut p: Pen, style: u32, x0: f32, x1: f32, y0: f32, y1: f32, 
     } else if style == 2 {
         // Corrugated iron on a stone footing.
         let foot = 0.34
-        if y0 < foot { p.shade(0x8a8175, 0.9, 0.96); p.slab(x0, y0, -0.17, x1, sim.minf(foot, y1), 0.17, 0.03) }
+        if y0 < foot { p.shade(0x8a8175, 0.9, 0.96); p.stuff = EARTHY; p.slab(x0, y0, -0.17, x1, sim.minf(foot, y1), 0.17, 0.03) }
         let lo = sim.maxf(y0, foot)
         if y1 > lo {
             let x = x0
@@ -247,6 +249,7 @@ priv fn Pen.masonry(mut p: Pen, style: u32, x0: f32, x1: f32, y0: f32, y1: f32, 
                 let e = sim.minf(x + 0.125, x1)
                 let sheet = sim.hash2(i / 7, seed, 3)
                 p.shade(if sheet < 0.26 { 0xa9654a } else if sheet < 0.62 { 0x8f3f33 } else { 0x9a4a3a }, 0.86 + sim.hash2(i, seed, 4) * 0.16, 0.6)
+                p.stuff = RUSTY
                 let bump = if i % 2 == 0 { 0.03 } else { 0.0 }
                 p.slab(x, lo, -0.09 - bump, e, y1, 0.09 + bump, 0.012)
                 x += 0.125
@@ -255,7 +258,7 @@ priv fn Pen.masonry(mut p: Pen, style: u32, x0: f32, x1: f32, y0: f32, y1: f32, 
         }
     } else {
         // Lime plaster over stone.
-        if y0 < 0.4 { p.shade(0x7d776f, 0.95, 0.96); p.slab(x0, y0, -0.18, x1, sim.minf(0.4, y1), 0.18, 0.03) }
+        if y0 < 0.4 { p.shade(0x7d776f, 0.95, 0.96); p.stuff = EARTHY; p.slab(x0, y0, -0.18, x1, sim.minf(0.4, y1), 0.18, 0.03) }
         let lo = sim.maxf(y0, 0.4)
         if y1 > lo {
             p.grain = 0.09
@@ -264,6 +267,7 @@ priv fn Pen.masonry(mut p: Pen, style: u32, x0: f32, x1: f32, y0: f32, y1: f32, 
             while x < x1 - 0.01 {
                 let e = sim.minf(x + 0.5, x1)
                 p.shade(0xeadcbd, 0.97 + sim.hash2((x * 2.0).to_i32(), seed, 2) * 0.05, 0.93)
+                p.stuff = PLASTERY
                 p.slab(x, lo, -0.14, e, y1, 0.14, 0.0005)
                 x += 0.5
             }
@@ -276,7 +280,7 @@ priv fn Pen.masonry(mut p: Pen, style: u32, x0: f32, x1: f32, y0: f32, y1: f32, 
                     let b = lo + sim.hash2(i, seed, 13) * (y1 - lo) * 0.5
                     for q in 0..3i32 {
                         let y = b + q.to_f32() * 0.16
-                        if y + 0.13 < y1 { p.shade(0xb06b4b, 0.85 + sim.hash2(q, i, 14) * 0.3, 0.95); p.slab(a + (q % 2).to_f32() * 0.12, y, -0.148, a + 0.42 + (q % 2).to_f32() * 0.12, y + 0.13, 0.148, 0.01) }
+                        if y + 0.13 < y1 { p.shade(0xb06b4b, 0.85 + sim.hash2(q, i, 14) * 0.3, 0.95); p.stuff = EARTHY; p.slab(a + (q % 2).to_f32() * 0.12, y, -0.148, a + 0.42 + (q % 2).to_f32() * 0.12, y + 0.13, 0.148, 0.01) }
                     }
                 }
             }
@@ -303,7 +307,9 @@ priv fn Pen.span(mut p: Pen, b: sim.Building, s: sim.Span, y: f32, lo: f32, hi: 
         p.shade(trim, 0.95, 0.8)
         let a = sim.maxf(sill, lo)
         let e = sim.minf(head, hi)
+        p.wooden(0.1, 1.0, 0.1)
         if e > a { for x in [0.05f32, len - 0.05] { p.slab(x - 0.06, a, -0.2, x + 0.06, e, 0.2, 0.02) } }
+        p.wooden(1.0, 0.1, 0.1)
         if head >= lo && head < hi { p.slab(-0.06, head - 0.07, -0.2, len + 0.06, head + 0.06, 0.2, 0.02) }
         if s.kind == 1 {
             if sill >= lo && sill < hi { p.slab(-0.1, sill - 0.05, -0.25, len + 0.1, sill + 0.04, 0.25, 0.02) }
@@ -312,6 +318,7 @@ priv fn Pen.span(mut p: Pen, b: sim.Building, s: sim.Span, y: f32, lo: f32, hi: 
                 for f in [-1.0f32, 1.0] { for q in [-1.0f32, 1.0] {
                     let x = if q < 0.0 { -0.3 } else { len + 0.3 }
                     p.shade(trim, 0.88, 0.8)
+                    p.wooden(0.1, 1.0, 0.1)
                     p.slab(x - 0.24, a, f * 0.2 - 0.025, x + 0.24, e, f * 0.2 + 0.025, 0.012)
                 } }
             }
@@ -335,6 +342,7 @@ pub fn building(w: sim.World, i: u64, part: u32) -> Mesh {
         // Corner posts hide where runs meet.
         for x in [b.x0, b.x1] { for z in [b.z0, b.z1] {
             p.shade(if b.style == 1 { 0x5b5654 } else if b.style == 4 { 0x9a8d74 } else { trim }, 0.95, 0.88)
+            p.stuff = if b.style == 1 || b.style == 4 { EARTHY } else { 2 }
             p.slab(x - 0.21, y + lo, z - 0.21, x + 0.21, y + hi, z + 0.21, 0.03)
         } }
     }
@@ -349,6 +357,7 @@ pub fn building(w: sim.World, i: u64, part: u32) -> Mesh {
                     let a = sim.maxf(x, b.x0)
                     let e = sim.minf(x + 1.0, b.x1)
                     p.shade(if b.style == 1 { 0x847b70 } else { 0x9b8b70 }, r.range(0.78, 1.12), 0.92)
+                    p.stuff = EARTHY
                     if e - a > 0.05 { p.slab(a + 0.006, y - 0.08, z + 0.006, e - 0.006, y + r.range(0.005, 0.015), sim.minf(z + 1.0, b.z1) - 0.006, 0.014) }
                     x += 1.0
                 }
@@ -361,6 +370,7 @@ pub fn building(w: sim.World, i: u64, part: u32) -> Mesh {
                 while x < b.x1 - 0.01 {
                     let e = sim.minf(x + r.range(1.6, 3.4), b.x1)
                     p.shade(if b.style == 3 { 0x9a6b45 } else { 0x86684c }, r.range(0.76, 1.12), 0.88)
+                    p.stuff = 1
                     p.slab(x + 0.006, y - 0.08, z + 0.006, e - 0.006, y + 0.012, z + 0.244, 0.008)
                     x = e
                 }
@@ -373,7 +383,9 @@ pub fn building(w: sim.World, i: u64, part: u32) -> Mesh {
     }
     if part == 1 {
         p.shade(trim, 0.9, 0.85)
+        p.stuff = 1
         for z in [b.z0, b.z1] { p.slab(b.x0 - 0.24, y + b.h - 0.02, z - 0.22, b.x1 + 0.24, y + b.h + 0.12, z + 0.22, 0.03) }
+        p.stuff = 3
         for x in [b.x0, b.x1] { p.slab(x - 0.22, y + b.h - 0.02, b.z0 - 0.24, x + 0.22, y + b.h + 0.12, b.z1 + 0.24, 0.03) }
     }
     if part == 2 && b.style != 4 {
@@ -390,6 +402,9 @@ pub fn building(w: sim.World, i: u64, part: u32) -> Mesh {
         let n = (long / tile).to_i32()
         for side in 0..2i32 {
             let face = top.go(0.0, rise, 0.0).yaw(side.to_f32() * sim.PI).pitch(slope)
+            // Boards under the shingles, or the sun shines through between them.
+            // Each row lies a little lower than the one above, so they go beneath the last.
+            if b.style == 3 { let low = (run / 0.34).floor() * -0.012; p.shade(0x4f4841, 1.0, 0.95); p.m = face; p.slab(long * -0.5, low - 0.05, 0.0, long * 0.5, low, run, 0.004) }
             for c in 0..n {
                 let x0 = c.to_f32() * tile - long * 0.5
                 let rows = if b.style == 3 { (run / 0.34).to_i32() } else { (run / 1.7).to_i32() + 1 }
@@ -403,15 +418,18 @@ pub fn building(w: sim.World, i: u64, part: u32) -> Mesh {
                     let lift = q.to_f32() * -0.012 + h * 0.02
                     if b.style == 3 {
                         p.shade(if h > 0.8 { 0x8d8378 } else { 0x6f675f }, 0.8 + h * 0.4, 0.95)
+                        p.stuff = EARTHY
                         p.m = face
                         p.slab(x0 + 0.008, 0.0 + lift, a, x0 + tile - 0.008, 0.05 + lift, e, 0.01)
                     } else {
                         let rust = sim.smooth(0.35, 0.7, big)
                         let base: u32 = if b.style == 2 { 0x8f463a } else if b.style == 1 { 0x8c7a6a } else { 0x93a5a3 }
                         p.shade(if h * 0.5 + rust * 0.8 > 0.75 { 0xa7603c } else { base }, 0.84 + h * 0.26, 0.58)
+                        p.stuff = RUSTY
                         p.m = face
                         p.slab(x0, lift, a, x0 + tile * 0.5, 0.03 + lift, e, 0.008)
-                        p.slab(x0 + tile * 0.5, 0.045 + lift, a, x0 + tile, 0.075 + lift, e, 0.008)
+                        // Down past the top of its neighbour, or the sun shines through between the two.
+                        p.slab(x0 + tile * 0.5 - 0.004, 0.015 + lift, a, x0 + tile + 0.004, 0.075 + lift, e, 0.008)
                     }
                 }
             }
@@ -425,9 +443,23 @@ pub fn building(w: sim.World, i: u64, part: u32) -> Mesh {
                 let t = (q.to_f32() + 0.5) / 5.0 - 1.0
                 let h = rise * (1.0 - t.abs())
                 p.shade(if b.style == 2 { 0x7e382e } else if b.style == 3 { 0xe2d3b3 } else { 0x7a5a42 }, 0.9 + (q % 2).to_f32() * 0.08, 0.9)
+                p.stuff = if b.style == 2 { RUSTY } else if b.style == 3 { PLASTERY } else { 2 }
                 p.m = top.go(s * (long * 0.5 - 0.45), 0.0, t * deep)
                 if h > 0.05 { p.slab(-0.05, 0.0, 0.0 - deep * 0.1, 0.05, h, deep * 0.1, 0.004) }
             }
+        }
+        // A stone chimney with a pot on it, on the houses that have a kitchen.
+        if chimney(w, i) is .Some(q) {
+            p.m = M.at(q.0, q.1, q.2)
+            p.shade(if b.style == 3 { 0xd8c9a8 } else { 0x7c736a }, 0.95, 0.95)
+            p.stuff = if b.style == 3 { PLASTERY } else { EARTHY }
+            p.slab(-0.24, -1.05, -0.24, 0.24, -0.22, 0.24, 0.02)
+            p.shade(0x6f675f, 1.0, 0.95)
+            p.stuff = EARTHY
+            p.slab(-0.29, -0.22, -0.29, 0.29, -0.13, 0.29, 0.02)
+            p.shade(0xa85a3c, 1.0, 0.9)
+            p.m = M.at(q.0, q.1 - 0.13, q.2)
+            p.lathe([(0.13, 0.0), (0.10, 0.17), (0.13, 0.19), (0.13, 0.22), (0.09, 0.22), (0.08, 0.05), (0.0, 0.05)], 10)
         }
     }
     move p.mesh

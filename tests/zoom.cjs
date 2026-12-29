@@ -1,4 +1,4 @@
-// Zooming a little in and out, on every device: what does it, what must not, and what it must never change.
+// Zooming in and out, on every device: what does it, what must not, and what it must never change.
 // node tests/zoom.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open } = require('./driver.cjs');
 const mode = process.argv[2] || 'mouse', out = process.argv[3];
@@ -31,10 +31,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  zoom $
   if (mode === 'mouse') {
     const kept = await wheel(many(8, 12)), a = await zoom(); check(kept && a > 0.2, 'two fingers dragged one way zoom out', a);
     await step(10); await wheel(many(8, -12)); check(Math.abs(await zoom()) < 0.02, 'and back the other way', await zoom());
-    await step(10); await wheel([4]); const b = await zoom(); check(b >= 0.09 && b < 0.3, 'one slow click of a wheel is seen', b);
-    const z0 = await zoom(), k2 = await wheel(many(6, -4), true), z1 = await zoom(); check(k2 && z1 < z0 - 0.4, 'spreading two fingers zooms in, and the page itself does not', [z0, z1]);
+    await step(10); await wheel([4]); const b = await zoom(); check(b >= 0.06 && b < 0.2, 'one slow click of a wheel is seen', b);
+    const z0 = await zoom(), k2 = await wheel(many(6, -4), true), z1 = await zoom(); check(k2 && z1 < z0 - 0.25, 'spreading two fingers zooms in, and the page itself does not', [z0, z1]);
     await page.keyboard.down('Minus'); await step(20); await page.keyboard.up('Minus'); const z2 = await zoom(); await page.keyboard.down('Equal'); await step(20); await page.keyboard.up('Equal'); const z3 = await zoom();
-    check(z2 > z1 + 0.3 && z3 < z2 - 0.3, 'the - and = keys', [z1, z2, z3]);
+    check(z2 > z1 + 0.25 && z3 < z2 - 0.25, 'the - and = keys', [z1, z2, z3]);
     check(await slot() === gun, 'no gun was swapped', await slot());
     await page.mouse.down(); await step(2); const z4 = await zoom(); await wheel(many(8, 3)); const z5 = await zoom(); await page.mouse.up(); await step(2); check(z4 === z5, 'fingers sliding as they press do not zoom', [z4, z5]);
   }
@@ -43,16 +43,16 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  zoom $
     const fingers = async (type, ...p) => { await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) }); await step(1); };
     const pair = async (from, to, late = 0) => { await fingers('touchStart', from[0]); await step(late); await fingers('touchStart', ...from); for (let i = 1; i <= 10; i++) await fingers('touchMove', ...from.map(([x, y], k) => [x + (to[k][0] - x) * i / 10, y + (to[k][1] - y) * i / 10])); await fingers('touchEnd'); await step(3); };
     const p0 = await read();
-    await pair([[400, 200], [470, 200]], [[390, 200], [480, 200]]); const a = await zoom(); check(a < -0.4, 'spreading two fingers zooms in', a);
+    await pair([[400, 200], [470, 200]], [[390, 200], [480, 200]]); const a = await zoom(); check(a < -0.2, 'spreading two fingers zooms in', a);
     await pair([[390, 200], [480, 200]], [[400, 200], [470, 200]]); const b = await zoom(); check(Math.abs(b) < 0.1, 'and pinching zooms out again', b);
-    await pair([[400, 260], [460, 260]], [[400, 180], [460, 180]]); const c = await zoom(); check(Math.abs(c - b) > 0.4, 'two fingers dragged up together zoom too', c); await pair([[400, 180], [460, 180]], [[400, 260], [460, 260]]);
+    await pair([[400, 260], [460, 260]], [[400, 180], [460, 180]]); const c = await zoom(); check(Math.abs(c - b) > 0.3, 'two fingers dragged up together zoom too', c); await pair([[400, 180], [460, 180]], [[400, 260], [460, 260]]);
     const p1 = await read(); check(Math.hypot(p1.x - p0.x, p1.z - p0.z) < 0.3, 'the dodo stays put meanwhile', p1);
     const z0 = await zoom(); await pair([[150, 280], [560, 250]], [[150, 200], [640, 200]]); const p2 = await read(); check(await zoom() === z0 && Math.hypot(p2.x - p1.x, p2.z - p1.z) > 0.1, 'two thumbs landing together walk and aim, and do not zoom', [z0, await zoom()]);
     await pair([[380, 280], [600, 250]], [[340, 200], [640, 200]], 30); check(await zoom() === z0, 'nor do two that land one after the other', await zoom());
   }
   if (mode === 'pad') {
     const hold = async (n, ...b) => { await page.evaluate((b) => { con.b = b; }, b); await step(n); };
-    await hold(5, 6); await hold(20, 6, 13); const a = await zoom(); check(a > 0.4, 'LT with down on the D-pad zooms out', a);
+    await hold(5, 6); await hold(20, 6, 13); const a = await zoom(); check(a > 0.25, 'LT with down on the D-pad zooms out', a);
     await hold(5, 6); await hold(20, 6, 12); const b = await zoom(); await hold(5, 6); check(Math.abs(b) < 0.1, 'and with up, in', b);
     await hold(20, 6, 12); await hold(20, 12); await hold(6); check(await screen() === 0, 'letting LT go first opens nothing', await screen());
     const z = await zoom(); await hold(3, 13); await hold(3); await hold(3, 12); await hold(6); check(await zoom() === z, 'without LT the D-pad keeps its jobs', await zoom()); if (await screen() !== 0) { await hold(3, 1); await hold(6); }
@@ -63,7 +63,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  zoom $
   await wheel(many(60, 60)); await step(60); const far = await back(), o = await zoom(); if (out) await g.shot(`${out}/zoom-${mode}-out.jpg`);
   const drawn = await page.evaluate(() => dodo.g.floats('frame', 0, 128).data[33]);
   await wheel(many(60, -60)); await step(60); const near = await back(), i = await zoom(); if (out) await g.shot(`${out}/zoom-${mode}-in.jpg`);
-  check(o === 1 && i === -1 && far > high * 1.15 && far < high * 1.45 && near < high * 0.95 && near > high * 0.6, 'the limits are gentle: camera height in, at rest, out', [near, high, far, drawn].map((x) => +x.toFixed(1)));
+  check(o === 1 && i === -1 && far > high * 1.7 && far < high * 2.1 && near < high * 0.45 && near > high * 0.28, 'close enough to look the dodo in the face, far enough to see a street: camera height in, at rest, out', [near, high, far, drawn].map((x) => +x.toFixed(1)));
 
   // Remembered, and an older save of the settings still loads.
   await step(60); await page.waitForTimeout(200); await page.reload(); await page.waitForFunction(() => document.body.classList.contains('ready')); check(await zoom() === -1, 'remembered after a reload', await zoom());

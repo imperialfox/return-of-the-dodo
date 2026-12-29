@@ -12,10 +12,10 @@ const argv = process.argv.slice(2), has = (n) => argv.includes(`--${n}`), opt = 
 const ALL = ['mouse', 'touch', 'pad'], S = {};
 /** A suite: seconds for one run on GitHub's machines, four at a time (a thread's own machine takes about a third), the ways it can be run, and what it needs. `alone`: it keeps real time, so a busy machine makes it fail falsely. */
 const suite = (names, s, ways = ALL, more = {}) => { for (const n of names.split(' ')) S[n] = { s, ways, ...more }; };
-suite('about again chores compare find jobs keep loan marks roam sight', 15); suite('hatch', 20); suite('home', 40); suite('zoom', 32);
+suite('about again chores compare find jobs keep loan marks roam sight graphics', 15); suite('hatch', 20); suite('line', 35); suite('home', 40); suite('zoom', 32);
 suite('doors food glass fidget parts tracker', 60); suite('bar blood cartographer chief highlands proofs throw wiki', 82);
 suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
-suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch']); suite('coast', 42, ['boat', 'cyclone', 'boss']);
+suite('wear', 25); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch']); suite('coast', 42, ['boat', 'cyclone', 'boss']);
 suite('pace speed pointer shots', 18, ['']); suite('feel flee gauge stick', 35, ['']); suite('saves foe', 83, ['']); suite('guns', 130, ['']); suite('music', 170, ['']); suite('design', 200, ['']);
 suite('faults', 290, ['']); suite('edge', 220, ['coast', 'highlands']); suite('monkey', 27, ['touch 3 500']); suite('together', 70, ['', 'highlands']);
 suite('smooth', 16, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true });
@@ -24,10 +24,11 @@ const SHARED = 'together lobby nest smooth duel party wire hall';
 
 // Which suites cover which files. The first word of a rule says how: "screen" runs every way of playing, "rule" runs the mouse only.
 const RULES = [
-  [/^game\/(sim|app|art)\/(cartographer|chief|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|ship|tracker|weather|about|again|bar|compare|hatch|keep|lab|marks|shelf|sight|tape|wiki|fidget)(_tests)?\.blood$/, 'own'],
+  [/^game\/(sim|app|art)\/(cartographer|chief|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|ship|tracker|weather|about|again|bar|compare|hatch|keep|lab|line|marks|shelf|sight|tape|wiki|fidget|wear|graphics)(_tests)?\.blood$/, 'own'],
   [/^game\/app\/(kit|input|bind)\.blood$|^web\/input\.js$/, 'screen', 'raid keys bar pointer stick feel design monkey zoom roam throw'],
   [/^game\/app\/panels\.blood$/, 'screen', 'raid compare keep roam find design saves'], [/^game\/app\/hud\.blood$/, 'screen', 'raid bar compare marks design'],
   [/^game\/app\/stalls\.blood$/, 'screen', 'again hatch jobs chores design'], [/^game\/app\/(state|root)\.blood$/, 'rule', 'raid saves tape shelf lab faults monkey pace'],
+  [/^game\/app\/commands\.blood$/, 'screen', 'line'], [/^game\/sim\/cheats\.blood$/, 'rule', 'line lab'],
   [/^game\/app\/(sift|exits)\.blood$/, 'screen', 'find'], [/^game\/app\/tip\.blood$/, 'screen', 'compare about'], [/^game\/app\/watch\.blood$/, 'screen', 'shelf tape'],
   [/^game\/app\/story\.blood$/, 'screen', 'ship'], [/^game\/app\/(crew|party)\.blood$/, 'rule', SHARED], [/^game\/app\/fall\.blood$/, 'rule', 'horde'],
   [/^game\/app\/hands\.blood$|^game\/art\/reload\.blood$/, 'rule', 'shots guns'], [/^game\/app\/(pages|search|wiki)\.blood$|^wiki\//, 'rule', 'wiki'],
@@ -39,16 +40,16 @@ const RULES = [
   [/^game\/sim\/(cases|demand|glean|cover)\.blood$/, 'rule', 'about find again hatch'], [/^game\/sim\/clothes\.blood$|^game\/art\/clothes\.blood$/, 'rule', 'glass'],
   [/^game\/sim\/(kegs|traps|works)\.blood$|^game\/art\/yard\.blood$/, 'rule', 'traps highlands'], [/^game\/sim\/pots\.blood$/, 'rule', 'throw'], [/^game\/(sim|art)\/mill\.blood$/, 'rule', 'horde'],
   [/^game\/sim\/(world|region)\.blood$/, 'rule', 'raid coast doors highlands edge traps flee horde together'],
-  [/^game\/art\/(land|props|mesh|models|part)\.blood$/, 'rule', 'raid highlands edge pace speed'], [/^game\/art\/(beasts|poses|spine)\.blood$/, 'rule', 'raid foe chief tracker lab speed'],
+  [/^game\/art\/(land|props|mesh|models|part)\.blood$/, 'rule', 'graphics raid highlands edge pace speed'], [/^game\/art\/(beasts|poses|spine|macaque|rats|hogs|clay)\.blood$/, 'rule', 'wear raid foe chief tracker lab speed'],
   [/^game\/art\/(dodo|gait)\.blood$/, 'rule', 'raid melee glass'], [/^game\/art\/nest\.blood$/, 'rule', 'home'], [/^game\/art\/rain\.blood$/, 'rule', 'weather pace'],
   [/^game\/art\/(goods|rupees)\.blood$/, 'rule', 'fidget compare'], [/^game\/art\/fx\.blood$/, 'rule', 'shots blood raid'], [/^game\/art\/marks\.blood$/, 'rule', 'blood shots'],
-  [/^game\/art\/(scene|package)\.blood$|^web\/(gl|shaders|pace)\.js$/, 'rule', 'raid shots weather sight pace edge highlands blood speed'],
+  [/^game\/art\/(scene|package)\.blood$|^web\/(gl|shaders|pace)\.js$/, 'rule', 'graphics raid shots weather sight pace edge highlands blood speed'],
   [/^web\/(audio|tunes)\.js$/, 'rule', 'guns music shots'], [/^web\/(store|sw|bridge|main)\.js$|^web\/index\.html$/, 'rule', 'raid saves faults tape pace keys guns'],
   [/^web\/gauge\.js$/, 'rule', 'gauge'], [/^web\/(tape|shelf)\.js$/, 'screen', 'tape shelf'], [/^web\/font\.js$|^web\/fonts\//, 'rule', 'design wiki'],
   [/^tests\/driver\.cjs$/, 'rule', 'raid saves design'], [/^tests\/data\//, 'rule', 'saves parts'], [/^scripts\/(build\.sh|serve\.mjs|test\.mjs)$|^\.github\//, 'rule', 'raid'],
 ];
 /** Nothing on the page comes from these, or the rule tests cover them. */
-const IDLE = /\.md$|^research\/|^game\/bots\/|_tests\.blood$|^scripts\/(robots|cut-music|wiki)|^tests\/(spots|look)|^\.gitignore$|^wiki\/(facts\.json|words\.txt)$|^(web|game)\/[^/]*\.(png|webmanifest)$|^web\/(icons\/|manifest)|^workspace\.blood$/;
+const IDLE = /\.md$|^research\/|^game\/bots\/|_tests\.blood$|^scripts\/(robots|cut-music|wiki)|^tests\/(spots|look|cost)|^\.gitignore$|^wiki\/(facts\.json|words\.txt)$|^(web|game)\/[^/]*\.(png|webmanifest)$|^web\/(icons\/|manifest)|^workspace\.blood$/;
 
 /** What to run: { 'raid mouse': why }. */
 const choose = (files) => {
@@ -71,7 +72,7 @@ const choose = (files) => {
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).split('\n').filter(Boolean);
 const changed = (since) => { const base = git('merge-base', since, 'HEAD')[0]; return [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])]; };
 
-const lost = Object.keys(S).filter((n) => !fs.existsSync(`tests/${n}.${S[n].ext || 'cjs'}`)), stray = fs.readdirSync('tests').filter((f) => /\.[cm]js$/.test(f) && !['driver.cjs', 'spots.cjs'].includes(f) && !S[f.split('.')[0]]);
+const lost = Object.keys(S).filter((n) => !fs.existsSync(`tests/${n}.${S[n].ext || 'cjs'}`)), stray = fs.readdirSync('tests').filter((f) => /\.[cm]js$/.test(f) && !['driver.cjs', 'spots.cjs', 'cost.cjs'].includes(f) && !S[f.split('.')[0]]);
 if (lost.length || stray.length) { console.error(`The list of suites in scripts/test.mjs is out of step with tests/: ${[...lost.map((n) => `${n} is gone`), ...stray.map((f) => `${f} is not listed`)].join(', ')}`); process.exit(2); }
 
 const memo = 'tests/out/failed.txt'; let picked;
@@ -81,11 +82,12 @@ else if (has('full')) picked = new Map(Object.entries(S).flatMap(([n, q]) => q.w
 else picked = choose(opt('files') ? opt('files').split(',') : changed(opt('since') || 'origin/main'));
 for (const n of (opt('also') || '').split(',').filter(Boolean)) { const [a, ...w] = n.trim().split(' '); if (!S[a]) { console.error(`There is no suite called ${a}.`); process.exit(2); } for (const v of w.length ? [w.join(' ')] : S[a].ways) picked.set(`${a} ${v}`.trim(), 'asked for'); }
 
+// GitHub lends 20 machines in all, so a pull request takes a few and leaves room for the full set, which holds up a page update.
 // Machines: those that keep real time go on machines of their own, one at a time; the rest four at a time, longest first.
 const of = (k) => S[k.split(' ')[0]], cost = (k) => of(k).s, long = (a, b) => cost(b) - cost(a), keys = [...picked.keys()].sort(long);
 const spread = (ks, n) => { const bins = Array.from({ length: n }, () => ({ s: 0, ks: [] })); for (const k of ks) { const b = bins.reduce((a, c) => (c.s < a.s ? c : a)); b.ks.push(k); b.s += cost(k); } return bins.map((b) => b.ks).filter((b) => b.length); };
 const alone = keys.filter((k) => of(k).alone), rest = keys.filter((k) => !of(k).alone), total = (ks) => ks.reduce((a, k) => a + cost(k), 0);
-const shards = [...spread(rest, Math.min(15, Math.ceil(total(rest) / 500))), ...spread(alone, Math.min(3, Math.ceil(total(alone) / 130)))];
+const shards = [...spread(rest, Math.min(has('full') ? 15 : 6, Math.ceil(total(rest) / 500))), ...spread(alone, Math.min(3, Math.ceil(total(alone) / 130)))];
 if (has('matrix')) { console.log(JSON.stringify(shards.map((ks, i) => ({ n: i + 1, of: shards.length, runs: ks.join(';'), relay: ks.some((k) => of(k).relay) })))); process.exit(0); }
 if (has('plan')) { const by = new Map(); for (const k of keys) by.set(picked.get(k), [...(by.get(picked.get(k)) || []), k]); for (const [why, ks] of by) console.log(`${why}\n    ${ks.join(', ')}`); console.log(keys.length ? `${keys.length} browser runs, about ${Math.ceil((total(rest) / 12 + total(alone)) / 60)} min here` : 'No browser suite covers this change. blood test is enough.'); process.exit(0); }
 const mine = keys;

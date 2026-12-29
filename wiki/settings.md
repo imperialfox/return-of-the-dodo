@@ -21,9 +21,20 @@ The game saves itself in this browser: after everything you do in the Nest, ever
 Sounds, music, and wind and sea each have their own level in Settings. If your copy of the game has the recordings, you can choose between recorded gunfire and music and the game's own.
 
 ## Picture
-<!-- also: graphics quality slow lag performance fps frame rate limit cap 60 120 blurry size interface text small shake fullscreen full screen -->
+<!-- also: graphics quality slow lag performance saver low balanced high ultra max battery heat hot warm phone scenery grass foliage fps frame rate limit cap 60 120 blurry size interface text small shake fullscreen full screen -->
 
-Picture quality adjusts itself unless you fix it on High or Low. There is no limit on the frame rate: the game draws as often as your screen and browser allow. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
+"Graphics" in Settings opens a page with six levels, and Automatic, which starts at High and eases down by itself only when pictures come late.
+
+- Saver: bare basics, to keep a phone cool and its battery alive. At most 60 pictures a second.
+- Low: crisp shadows and half the undergrowth.
+- Balanced: soft shadows, smooth edges and most of the undergrowth.
+- High: the whole island as it was drawn, sunbeams and all.
+- Ultra: a sharper picture and finer shadows.
+- Max: everything, up to twice as sharp as the screen needs. Expect a warm computer.
+
+"Scenery amount" on the same page thins the grass, flowers and litter further. It is only for looks: anything that hides you, or an enemy, is always drawn.
+
+Apart from Saver there is no limit on the frame rate: the game draws as often as your screen and browser allow. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
 
 ## Easier to see
 <!-- also: accessibility colourblind colorblind color colour blind red green blue yellow tritan deutan protan font text bigger larger small print read letters flash flashing lights epilepsy photosensitive lightning strobe damage numbers hide off circle spotlight halo light around me smaller bigger dark darkness -->
@@ -31,6 +42,7 @@ Picture quality adjusts itself unless you fix it on High or Low. There is no lim
 A button at the top of Settings.
 
 - **Circle round the dodo**: how big the circle of light around you is on a trip. It changes only the picture. You still notice anyone within about four metres, whichever way you face, even where it is dark.
+- **Darkness out of sight**: how dark the island is where the dodo cannot see. 50 is usual. Whoever you cannot see stays hidden, however light it is.
 - **Colours**: green, gold and red mean fine, look here and trouble all over the game. If two of them look alike to you, choose which pair, and others stand in. How rare a thing is gets the same care.
 - **Small print**: the smallest words grow most, in every menu and over the world. To make everything larger, use "Interface size" on the first page.
 - **Lightning and gunfire**: let them glow softly instead of flashing.
@@ -84,6 +96,19 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 ## The test room
 <!-- also: practice restart reset god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->
 
-Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss or a Tracker, sets the weather and the light, and slows time down or stops it. The switch "Unlimited ammo" at the top of the menu keeps every gun full: no reloading, no wear. "Start again" in the pause menu puts everyone back where they were and mends you, with the same gear in hand. Nothing leaves with you, and your real game waits untouched.
+Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss or a Tracker, sets the weather and the light, slows time down or stops it, and has a slider for how worn the clerks are. The switch "Unlimited ammo" at the top of the menu keeps every gun full: no reloading, no wear. "Start again" in the pause menu puts everyone back where they were and mends you, with the same gear in hand. Nothing leaves with you, and your real game waits untouched.
+
+## The command line
+<!-- also: commands console slash type typing cheats cheat codes chat give spawn teleport tp godmode kit summon dev tools minecraft -->
+
+Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button under the bag in the test room. Type what you want, such as `give rifle`, `spawn monkey 3` or `tp boss`, and press Enter. The game guesses while you type, so half a word is usually enough. Tab fills in the guess, and the up arrow brings back what you typed before.
+
+- Nothing needs typing. Pick a group along the top, then a command, then what goes with it. On a controller LB and RB change the group, A chooses and B goes back.
+- `help` shows what there is, and `help give` explains one command.
+- **You:** health, speed, wind, size, weight and god mode. With `godmode off` you can be hurt, and get straight back up.
+- **Items:** any item, ready-made kits, your own kits, repairs, rupees.
+- **Enemies:** let them in, freeze them, send them to sleep, or put up a dummy that never falls over.
+- **Getting around:** any named place, the bosses, `back`, and homes you name yourself.
+- Cheats work only in the test room, and nothing they make leaves it. On a real trip you can still use the harmless ones, such as `pos` and `places`. A solo trip waits while you type.
 
 See also: [Controls](controls.md), [First trip](first-trip.md)

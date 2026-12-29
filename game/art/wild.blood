@@ -1,0 +1,355 @@
+/// The small life of the island: butterflies, dragonflies, crabs, gulls, fireflies, bats, geckos, fish, and whatever just moved in that bush.
+/// Pictures only. The rules know none of them, nothing can be shot, and nobody hears them. They keep out of the way of whoever walks by.
+/// The one thing worth watching is a bush that rustles. Mostly it is a lizard. Now and then it is not: see `rustles`.
+namespace art
+
+pub const W_CRAB: u32 = 730
+pub const W_GECKO: u32 = 731
+pub const W_LAST: u32 = 739
+
+priv const BUTTERFLY: u32 = 0
+priv const DRAGONFLY: u32 = 1
+priv const CRAB: u32 = 2
+priv const GULL: u32 = 3
+priv const FIREFLY: u32 = 4
+priv const BAT: u32 = 5
+priv const GECKO: u32 = 6
+priv const FISH: u32 = 7
+priv const LIZARD: u32 = 8
+priv const KINDS: u64 = 9
+
+@derive(Copy)
+pub struct Critter {
+    pub kind: u32
+    pub x: f32, pub y: f32, pub z: f32
+    pub vx: f32, pub vz: f32
+    pub yaw: f32
+    /// Seconds until it makes up its mind again, and how long it has been here.
+    pub t: f32, pub age: f32
+    /// Where it is going, or what it circles.
+    pub gx: f32, pub gz: f32
+    /// 0 gone to 1 all there, and whether it is on its way out.
+    pub here: f32, pub going: bool
+    pub seed: f32
+}
+
+/// A plant with something in it: which one, and for how much longer it shakes.
+@derive(Copy)
+pub struct Rustle { pub at: u64, pub t: f32, pub lizard: bool }
+
+pub fn Pen.wild(mut p: Pen, id: u32) {
+    let k = p.m
+    if id == W_CRAB {
+        // Red, wide, and holding its claws up as if somebody had asked it to.
+        p.paint(0xd4502c, 0.45)
+        p.go(k, 0.0, 0.05, 0.0)
+        p.ball(0.095, 0.045, 0.070, 10, 0.0)
+        p.m = k
+        for x in [-1.0f32, 1.0] {
+            p.paint(0xe0683a, 0.5)
+            for i in 0..3u32 { let z = i.to_f32() * 0.038 - 0.045; p.limb([(x * 0.07, 0.055, z, 0.010), (x * 0.135, 0.085, z * 1.7, 0.009), (x * 0.175, 0.0, z * 2.1, 0.005)], 4) }
+            p.paint(0xe8763f, 0.45)
+            p.limb([(x * 0.07, 0.06, 0.05, 0.013), (x * 0.135, 0.075, 0.095, 0.015), (x * 0.10, 0.09, 0.155, 0.028), (x * 0.06, 0.09, 0.185, 0.008)], 6)
+            p.paint(0x1c1512, 0.2)
+            p.go(k, x * 0.03, 0.115, 0.055)
+            p.ball(0.013, 0.013, 0.013, 6, 0.0)
+            p.m = k
+        }
+    } else if id == W_GECKO {
+        // A day gecko: leaf green with red spots, toes spread.
+        p.paint(0x3fae4a, 0.5)
+        p.limb([(0.05, 0.012, -0.21, 0.004), (0.025, 0.018, -0.14, 0.013), (0.0, 0.024, -0.06, 0.022), (0.0, 0.026, 0.02, 0.027), (0.0, 0.024, 0.075, 0.019), (0.0, 0.026, 0.115, 0.025), (0.0, 0.020, 0.155, 0.010)], 7)
+        for x in [-1.0f32, 1.0] { for z in [-0.045f32, 0.055] {
+            p.limb([(x * 0.02, 0.018, z, 0.010), (x * 0.060, 0.022, z + 0.018, 0.008), (x * 0.082, 0.006, z + (if z > 0.0 { 0.035 } else { -0.02 }), 0.011)], 4)
+        } }
+        p.paint(0xc93424, 0.5)
+        for z in [-0.07f32, -0.03, 0.01, 0.045] { p.go(k, (z * 90.0).sin() * 0.008, 0.046, z); p.ball(0.008, 0.005, 0.010, 5, 0.0) }
+        p.paint(0x14100c, 0.2)
+        for x in [-1.0f32, 1.0] { p.go(k, x * 0.018, 0.036, 0.125); p.ball(0.007, 0.007, 0.007, 5, 0.0) }
+    }
+    p.m = k
+}
+
+/// Something loud happened: everything small makes itself scarce.
+pub fn Scene.hush(mut c: Scene, x: f32, z: f32) {
+    for i in 0..c.critters.len() {
+        let q = c.critters[i]
+        if q.kind == GULL || q.kind == FISH || sim.dist(q.x, q.z, x, z) > 14.0 { continue }
+        let a = sim.yaw_of(q.x - x, q.z - z)
+        c.critters[i].vx = a.sin() * 3.0
+        c.critters[i].vz = a.cos() * 3.0
+        c.critters[i].t = 0.8
+        c.critters[i].going = true
+    }
+}
+
+/// How many of each there should be about just now.
+priv fn wanted(s: sim.Sim, kind: u32) -> u32 {
+    let fair = s.storm() < 0.12 && s.rain() < 0.3 && s.gale() < 0.5
+    let coast = s.world.map == 0
+    let dusk = s.hour == 2
+    if kind == GULL { return if coast && s.storm() < 0.4 { 4 } else { 0 } }
+    if kind == CRAB { return if coast && s.storm() < 0.4 { 5 } else { 0 } }
+    if !fair { return 0 }
+    if kind == BUTTERFLY && !dusk { 7 } else if kind == DRAGONFLY && !dusk { 3 } else if kind == GECKO { 4 } else if kind == FIREFLY && dusk { 30 } else if kind == BAT && dusk { 4 } else { 0 }
+}
+
+/// Is this a place for one of them?
+priv fn suits(w: sim.World, kind: u32, x: f32, z: f32) -> bool {
+    if kind == GULL { return w.bank(x, z) < -2.0 }
+    if kind == BAT { return w.lip(x, z) > 0.0 }
+    if w.lip(x, z) < 0.5 || w.blocked(x, z, 0.1) || w.inside(x, z) >= 0 { return false }
+    let on = w.surface(x, z)
+    if kind == CRAB { on == 2 } else if kind == FIREFLY { on == 0 || on == 4 } else { on == 0 }
+}
+
+/// Bring one in somewhere in the picture, if the first place that comes to mind will do.
+priv fn Scene.arrive(mut c: Scene, s: sim.Sim, kind: u32, px: f32, pz: f32) {
+    let q = Critter { kind, x: 0.0, y: 0.0, z: 0.0, vx: 0.0, vz: 0.0, yaw: c.whim.range(0.0, sim.TAU), t: c.whim.range(0.2, 1.5), age: 0.0, gx: 0.0, gz: 0.0, here: 0.0, going: false, seed: c.whim.f() }
+    if kind == GECKO {
+        if s.world.buildings.len() == 0 { return }
+        let i = c.whim.pick(s.world.buildings.len())
+        let b = s.world.buildings[i]
+        if b.style == 4 { return }
+        let south = c.whim.chance(0.5)
+        let at = c.whim.range(0.5, (if south { b.x1 - b.x0 } else { b.z1 - b.z0 }) - 0.5)
+        let (x, z) = if south { (b.x0 + at, b.z1 + 0.185) } else { (b.x1 + 0.185, b.z0 + at) }
+        if !c.visible(x, z, 1.0) { return }
+        for p in b.spans { if p.kind != 0 && sim.dist((p.x0 + p.x1) * 0.5, (p.z0 + p.z1) * 0.5, x, z) < 1.5 { return } }
+        q.x = x
+        q.z = z
+        q.y = s.world.y((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5) + c.whim.range(0.55, 1.7)
+        q.gx = i.to_f32()
+        q.gz = if south { 0.0 } else { 1.0 }
+        c.critters.push(q)
+        return
+    }
+    let far: f32 = if kind == GULL { 17.0 } else { 11.0 }
+    let x = px + c.whim.range(0.0 - far, far)
+    let z = pz + c.whim.range(0.0 - far, far)
+    if !suits(s.world, kind, x, z) || sim.dist(x, z, px, pz) < 3.0 { return }
+    q.x = x
+    q.z = z
+    q.gx = x
+    q.gz = z
+    q.y = s.world.y(x, z) + (if kind == GULL { 0.0 } else if kind == BAT { 2.8 } else if kind == CRAB { 0.0 } else { 0.7 })
+    c.critters.push(q)
+}
+
+/// The day's small business, moved on by `dt`.
+pub fn Scene.wildlife(mut c: Scene, s: sim.Sim, px: f32, pz: f32, dt: f32) {
+    if !s.world.outdoors() || s.phase != .Raid { c.critters.clear(); c.rustling.clear(); return }
+    let count: [u32; 9] = [0u32; 9]
+    for q in c.critters { if !q.going { count[q.kind.to_u64()] += 1 } }
+    for kind in 0..FISH {
+        // Fewer on the lower graphics levels, none on Saver. What a rustle sends out always comes: that is a hint, not an ornament.
+        let all = wanted(s, kind)
+        let want = if kind == LIZARD || c.detail > 1 { all } else if c.detail == 1 { (all + 1) / 2 } else { 0 }
+        let have = count[kind.to_u64()]
+        if have < want && c.whim.chance(dt * 14.0) { c.arrive(s, kind, px, pz) }
+        else if have > want { for i in 0..c.critters.len() { if c.critters[i].kind == kind { c.critters[i].going = true } } }
+    }
+    if c.detail > 0 { c.fishes(s, px, pz, dt) }
+    c.rustles(s, px, pz, dt)
+    for i in 0..c.critters.len() {
+        let q = c.critters[i]
+        q.age += dt
+        q.t -= dt
+        q.here = if q.going { sim.maxf(q.here - dt * (if q.kind == CRAB || q.kind == LIZARD || q.kind == GECKO { 2.2 } else { 0.9 }), 0.0) } else { sim.minf(q.here + dt * 1.6, 1.0) }
+        let near = sim.dist(q.x, q.z, px, pz)
+        if near > 24.0 && q.kind != GULL || near > 40.0 { q.here = 0.0; q.going = true }
+        let away = sim.yaw_of(q.x - px, q.z - pz)
+        if q.kind == BUTTERFLY {
+            // No straight lines, and a wide berth round anything bigger.
+            let a = q.yaw + c.whim.range(-7.0, 7.0) * dt
+            if near < 1.7 { a = away + c.whim.range(-0.5, 0.5) }
+            q.yaw = a
+            let v: f32 = if near < 1.7 { 2.4 } else { 0.75 }
+            q.vx = sim.mix(q.vx, a.sin() * v, sim.ease(5.0, dt))
+            q.vz = sim.mix(q.vz, a.cos() * v, sim.ease(5.0, dt))
+            q.x += q.vx * dt
+            q.z += q.vz * dt
+            if !suits(s.world, q.kind, q.x, q.z) { q.yaw += sim.PI * dt * 3.0 }
+            q.y = s.world.y(q.x, q.z) + 0.65 + 0.30 * (q.age * 1.3 + q.seed * 9.0).sin() + 0.07 * (q.age * 9.0).sin()
+            let hue = (q.seed * 5.0).to_u32()
+            let (r, g, b): (f32, f32, f32) = if hue == 0 { (0.95, 0.42, 0.08) } else if hue == 1 { (0.95, 0.93, 0.80) } else if hue == 2 { (0.18, 0.55, 0.95) } else if hue == 3 { (0.98, 0.83, 0.18) } else { (0.75, 0.30, 0.72) }
+            c.flyer(11.0, q, 0.13, 0.20, (r, g, b), q.here, q.age * 13.0 + q.seed * 6.0)
+        } else if q.kind == DRAGONFLY {
+            // It hangs in the air, and then it is somewhere else.
+            if near < 1.6 && q.t > 0.1 { q.t = 0.0 }
+            if q.t <= 0.0 {
+                let a = if near < 1.6 { away } else { c.whim.range(0.0, sim.TAU) }
+                let d = c.whim.range(1.4, 3.6)
+                q.gx = q.x + a.sin() * d
+                q.gz = q.z + a.cos() * d
+                q.t = c.whim.range(0.7, 2.2)
+                if !suits(s.world, q.kind, q.gx, q.gz) { q.gx = q.x; q.gz = q.z; q.t = 0.2 } else { q.yaw = a }
+            }
+            let e = sim.ease(6.0, dt)
+            q.x = sim.mix(q.x, q.gx, e)
+            q.z = sim.mix(q.z, q.gz, e)
+            q.y = s.world.y(q.x, q.z) + 0.75 + 0.06 * (q.age * 3.0 + q.seed * 8.0).sin()
+            c.flyer(12.0, q, 0.17, 0.27, if q.seed < 0.5 { (0.10, 0.52, 0.72) } else { (0.80, 0.16, 0.08) }, q.here, q.age)
+        } else if q.kind == FIREFLY {
+            q.yaw += c.whim.range(-3.0, 3.0) * dt
+            q.x += q.yaw.sin() * 0.22 * dt
+            q.z += q.yaw.cos() * 0.22 * dt
+            q.y = s.world.y(q.x, q.z) + 0.55 + 0.35 * (q.age * 0.5 + q.seed * 9.0).sin()
+            // Each keeps its own time: a slow glow, then dark.
+            let lit = sim.smooth(-0.35, 0.70, (q.age * (1.1 + q.seed * 0.7) + q.seed * 40.0).sin()) * q.here
+            if lit > 0.01 && c.visible(q.x, q.z, 0.5) {
+                c.put_at(Bit { kind: .Glow, size: 0.42, r: 0.50, g: 0.72, b: 0.10, ..BIT }, q.x, q.y, q.z, lit * 0.75)
+                c.put_at(Bit { kind: .Glow, size: 0.11, r: 1.7, g: 2.0, b: 0.7, ..BIT }, q.x, q.y, q.z, lit)
+            }
+        } else if q.kind == BAT {
+            if q.t <= 0.0 { q.t = c.whim.range(0.15, 0.6); q.gx = q.yaw + c.whim.range(-1.9, 1.9); if near > 9.0 { q.gx = away + sim.PI + c.whim.range(-0.7, 0.7) } }
+            q.yaw += sim.wrap_pi(q.gx - q.yaw) * sim.ease(9.0, dt)
+            q.x += q.yaw.sin() * 5.4 * dt
+            q.z += q.yaw.cos() * 5.4 * dt
+            q.y = sim.mix(q.y, s.world.y(q.x, q.z) + 2.8 + 0.5 * (q.age * 2.3 + q.seed * 9.0).sin(), sim.ease(3.0, dt))
+            c.flyer(13.0, q, 0.34, 0.30, (0.055, 0.045, 0.06), q.here * 0.95, q.age * 24.0)
+        } else if q.kind == GULL {
+            // Round and round on stiff wings, now and then a few beats. Its shadow goes with it over the water.
+            let r = 4.5 + q.seed * 4.0
+            let w: f32 = if q.seed < 0.5 { 0.42 } else { -0.36 }
+            let a = q.age * w + q.seed * 20.0
+            q.gx += 0.25 * dt
+            q.x = q.gx + a.sin() * r
+            q.z = q.gz + a.cos() * r
+            q.y = 3.6 + q.seed * 1.4 + 0.3 * (q.age * 0.6).sin()
+            q.yaw = a + (if w > 0.0 { 1.5707964 } else { -1.5707964 })
+            if c.visible(q.x, q.z, 3.0) {
+                let beat = sim.smooth(0.55, 0.9, (q.age * 0.55 + q.seed * 9.0).sin())
+                let wing = 1.5707964 + beat * (q.age * 9.0).sin() * 0.75
+                let over = q
+                over.x -= 2.2
+                over.y = sim.maxf(s.world.y(q.x - 2.2, q.z), 0.0) + 0.05
+                c.flyer(14.0, over, 0.62, 0.52, (0.0, 0.02, 0.04), q.here * 0.28, wing)
+                c.flyer(14.0, q, 0.62, 0.52, (0.92, 0.93, 0.95), q.here, wing)
+            }
+            if q.gx > 40.0 { q.going = true }
+        } else if q.kind == CRAB {
+            let fright = near < 2.8 && !q.going
+            if fright && q.t < 5.0 { let a = away + c.whim.range(-0.6, 0.6); q.vx = a.sin() * 2.5; q.vz = a.cos() * 2.5; q.t = 9.0 }
+            // After a dash it digs itself in.
+            if q.t >= 5.0 && q.t < 8.3 { q.going = true }
+            if q.t <= 0.0 {
+                if q.vx != 0.0 || q.vz != 0.0 { q.vx = 0.0; q.vz = 0.0; q.t = c.whim.range(0.5, 3.0) }
+                else { let a = c.whim.range(0.0, sim.TAU); q.vx = a.sin() * 0.8; q.vz = a.cos() * 0.8; q.t = c.whim.range(0.3, 1.1) }
+            }
+            let (nx, nz) = (q.x + q.vx * dt, q.z + q.vz * dt)
+            if suits(s.world, CRAB, nx, nz) { q.x = nx; q.z = nz } else { q.vx = 0.0 - q.vx; q.vz = 0.0 - q.vz }
+            q.y = s.world.y(q.x, q.z)
+            let v = (q.vx * q.vx + q.vz * q.vz).sqrt()
+            // Sideways, as everybody knows.
+            if v > 0.1 { q.yaw += sim.wrap_pi(sim.yaw_of(q.vx, q.vz) + 1.5707964 - q.yaw) * sim.ease(10.0, dt) }
+            if c.visible(q.x, q.z, 0.5) { c.draw(W_CRAB, M.at(q.x, q.y - 0.10 * (1.0 - q.here) + (if v > 0.1 { 0.012 * (q.age * 34.0).sin().abs() } else { 0.0 }), q.z).yaw(q.yaw + (if v > 0.1 { 0.10 * (q.age * 30.0).sin() } else { 0.0 })).size((0.95 + q.seed * 0.5) * sim.maxf(q.here, 0.05)), PLAIN, true) }
+        } else if q.kind == GECKO {
+            // Stock still, then a quick run up or down the wall.
+            if near < 1.6 { q.going = true; q.t = -1.0; q.vz = 1.6 }
+            if q.t <= 0.0 && !q.going { if q.vz != 0.0 { q.vz = 0.0; q.t = c.whim.range(1.0, 5.0) } else { q.yaw = c.whim.range(0.0, sim.TAU); q.vz = 0.8; q.t = c.whim.range(0.15, 0.4) } }
+            let foot = s.world.y(q.x, q.z)
+            // Its own way up the wall: heading 0 is down.
+            let (dx, dy) = (q.yaw.sin() * q.vz * dt, 0.0 - q.yaw.cos() * q.vz * dt)
+            if q.y + dy > foot + 0.45 && q.y + dy < foot + 1.95 && !q.going { q.y += dy } else if q.going { q.y += q.vz * dt } else { q.t = 0.0 }
+            if q.gz == 0.0 { q.x += dx } else { q.z -= dx }
+            let k = PLAIN
+            let i = q.gx.to_u64()
+            k.fade = if i < c.roofs.len() { c.roofs[i] * q.here } else { q.here }
+            if k.fade > 0.05 && c.visible(q.x, q.z, 0.5) { c.draw(W_GECKO, M.at(q.x, q.y, q.z).yaw(if q.gz == 0.0 { 0.0 } else { 1.5707964 }).pitch(1.5707964).yaw(q.yaw + 0.12 * (q.age * 30.0).sin() * (if q.vz != 0.0 { 1.0 } else { 0.0 })).size(1.25), k, false) }
+        } else if q.kind == LIZARD {
+            q.x += q.vx * dt
+            q.z += q.vz * dt
+            if q.t <= 0.0 { q.going = true }
+            if s.world.blocked(q.x, q.z, 0.05) { q.going = true }
+            if c.visible(q.x, q.z, 0.5) { let k = PLAIN; k.fade = q.here; c.draw(W_GECKO, M.at(q.x, s.world.y(q.x, q.z) + 0.02, q.z).yaw(sim.yaw_of(q.vx, q.vz) + 0.25 * (q.age * 34.0).sin()).size(1.9), k, true) }
+        } else if q.kind == FISH {
+            let u = q.age / 0.85
+            q.x = q.gx + q.vx * u
+            q.z = q.gz + q.vz * u
+            q.y = 3.6 * u * (1.0 - u) * 0.95
+            q.here = 1.0
+            c.flyer(15.0, q, 0.12, 0.30, (0.62, 0.74, 0.80), 1.0, q.age)
+            if u >= 1.0 { c.plop(q.x, q.z); q.going = true; q.here = 0.0 }
+        }
+        c.critters[i] = q
+    }
+    c.critters.retain({ q => q.here > 0.0 || !q.going })
+}
+
+/// Draw something with wings that points where it is going: `half` its span and `long` its length, both halved.
+priv fn Scene.flyer(mut c: Scene, look: f32, q: Critter, half: f32, long: f32, dye: (f32, f32, f32), a: f32, beat: f32) {
+    if a < 0.02 || !c.visible(q.x, q.z, 1.0) { return }
+    let (dx, dz) = (q.yaw.sin() * long, q.yaw.cos() * long)
+    for v in [q.x - dx, q.y, q.z - dz, half, q.x + dx, q.y, q.z + dz, look, dye.0, dye.1, dye.2, a, beat, 0.0f32] { c.dust.push(v) }
+}
+
+priv fn Scene.plop(mut c: Scene, x: f32, z: f32) {
+    for i in 0..3u32 { c.spawn(Bit { kind: .Ring, x, y: 0.04, z, life: 1.0 + i.to_f32() * 0.45, size: 0.06, grow: 0.75 - i.to_f32() * 0.17, r: 0.75, g: 0.85, b: 0.85, a: 0.55, drag: 0.0, ..BIT }) }
+    for _i in 0..7u32 { c.spawn(Bit { kind: .Smoke, x, y: 0.06, z, vx: c.whim.range(-0.7, 0.7), vz: c.whim.range(-0.7, 0.7), vy: c.whim.range(1.2, 2.3), life: c.whim.range(0.3, 0.5), size: c.whim.range(0.03, 0.06), r: 1.0, g: 1.0, b: 1.0, a: 0.8, fall: 7.0, drag: 0.3, ..BIT }) }
+}
+
+/// Every so often a fish jumps, for reasons of its own.
+priv fn Scene.fishes(mut c: Scene, s: sim.Sim, px: f32, pz: f32, dt: f32) {
+    c.leap -= dt
+    if c.leap > 0.0 { return }
+    c.leap = 0.25
+    let x = px + c.whim.range(-13.0, 13.0)
+    let z = pz + c.whim.range(-12.0, 9.0)
+    let a = c.whim.range(0.0, sim.TAU)
+    let (vx, vz) = (a.sin() * 1.3, a.cos() * 1.3)
+    if s.world.y(x, z) > -0.5 || s.world.y(x + vx, z + vz) > -0.4 || s.world.lip(x, z) < 0.5 || s.world.on_jetty(x, z) || !c.visible(x, z, -1.0) { return }
+    c.leap = c.whim.range(4.0, 9.0)
+    c.critters.push(Critter { kind: FISH, x, y: 0.0, z, vx, vz, yaw: a, t: 1.0, age: 0.0, gx: x, gz: z, here: 1.0, going: false, seed: 0.0 })
+    c.plop(x, z)
+}
+
+/// Something is in there. Mostly a lizard, which shows itself. But an enemy who cannot be seen, close by and in the cane or beside a bush, may give itself away as well.
+/// So a rustle is a hint and never a promise, and one that nothing runs out of is worth a second look. Friends and other players never cause one.
+priv fn Scene.rustles(mut c: Scene, s: sim.Sim, px: f32, pz: f32, dt: f32) {
+    for i in 0..c.rustling.len() {
+        let q = c.rustling[i]
+        let was = q.t
+        q.t -= dt
+        if q.at < c.leans.len() {
+            let still = c.stills[q.at]
+            let push = 34.0 * dt * (if (was * 9.0).to_i32() % 2 == 0 { 1.0 } else { -1.0 }) * sim.sat(q.t * 3.0)
+            c.leans[q.at].vx += push
+            c.leans[q.at].vz += push * 0.6
+            if c.whim.chance(dt * 7.0) { c.spawn(Bit { kind: .Chip, x: still.x + c.whim.range(-0.4, 0.4), y: s.world.y(still.x, still.z) + 0.8, z: still.z + c.whim.range(-0.4, 0.4), vx: c.whim.range(-0.6, 0.6), vz: c.whim.range(-0.6, 0.6), vy: 0.7, life: 1.1, size: 0.05, r: 0.38, g: 0.52, b: 0.18, drag: 1.4, fall: 2.2, spin: c.whim.range(0.0, 6.0), ..BIT }) }
+            if q.lizard && was > 0.35 && q.t <= 0.35 {
+                let a = c.whim.range(0.0, sim.TAU)
+                c.critters.push(Critter { kind: LIZARD, x: still.x + a.sin() * 0.4, y: 0.0, z: still.z + a.cos() * 0.4, vx: a.sin() * 2.9, vz: a.cos() * 2.9, yaw: a, t: 1.3, age: 0.0, gx: 0.0, gz: 0.0, here: 0.6, going: false, seed: 0.0 })
+            }
+        }
+        c.rustling[i] = q
+    }
+    c.rustling.retain({ q => q.t > 0.0 })
+    c.hush_for -= dt
+    if c.hush_for > 0.0 { return }
+    c.hush_for = 0.5
+    let hidden = false
+    let (x, z): (f32, f32) = (px, pz)
+    for m in s.mobs {
+        if m.mood == .Dead || m.shown > 0.1 { continue }
+        let d = sim.dist(m.x, m.z, px, pz)
+        if d > 5.0 && d < 13.0 && c.visible(m.x, m.z, -0.5) && c.whim.chance(0.10) { hidden = true; x = m.x; z = m.z; break }
+    }
+    if !hidden && !c.whim.chance(0.055) { return }
+    // The plant nearest to the enemy, or any one a few steps off.
+    let best: f32 = if hidden { 1.5 } else { 999.0 }
+    let at: i64 = -1
+    for p in c.plots {
+        let mesh = c.stills[p.first.to_u64()].mesh
+        if mesh != 4 && mesh != 8 || !c.visible(p.x, p.z, p.reach) { continue }
+        for i in p.first.to_u64()..(p.first + p.count).to_u64() {
+            let q = c.stills[i]
+            let d = sim.dist(q.x, q.z, px, pz)
+            let score = if hidden { sim.dist(q.x, q.z, x, z) } else if d > 3.5 && d < 10.0 && c.visible(q.x, q.z, -0.5) { c.whim.range(0.0, 100.0) } else { 9999.0 }
+            if score < best { best = score; at = i.to_i64() }
+        }
+    }
+    if at < 0 { return }
+    c.hush_for = c.whim.range(3.5, 7.0)
+    c.rustling.push(Rustle { at: at.to_u64(), t: c.whim.range(0.7, 1.2), lizard: !hidden && c.whim.chance(0.75) })
+}

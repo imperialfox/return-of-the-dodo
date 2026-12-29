@@ -1,0 +1,428 @@
+/// The command line: a box at the top of the picture, and a list under it of what could be meant.
+/// Everything in it can also be picked from the list, so a controller or a thumb never has to spell. What the commands do is in commands.blood.
+namespace app
+
+/// How many lines typed before are kept.
+pub const SAID: u64 = 24
+priv const TALL: f32 = 50.0
+
+/// One row of the list. `fill` is what the box holds if it is chosen but not run, `runs` whether choosing it is enough.
+struct Idea { fill: str, name: str, say: str, item: u32, runs: bool, more: bool, free: bool }
+
+pub struct Cli {
+    /// Where it was opened from, and goes back to.
+    pub from: Screen
+    pub text: str
+    /// Goes up when the game changed the text, so that the host's text box follows.
+    pub rev: u32
+    /// The host saw Enter on a phone's keyboard.
+    pub go: bool
+    ideas: Vec<Idea>
+    /// What the list was made for, so that it is made once.
+    made: str
+    fresh: bool
+    /// The row the arrows chose, or -1 for the box itself.
+    at: i64
+    /// How far back in what was typed before, 0 for not at all.
+    past: u64
+    group: u32
+    scroll: f32
+    speed: f32
+    drag: bool
+    last_y: f32
+    was_x: f32, was_y: f32
+    typing: bool
+    /// What the last command answered, and whether it went well.
+    word: str
+    ok: bool
+    lines: Vec<str>
+    pub field: Vec<f32>
+    // What the commands remember for as long as the page is open.
+    pub homes: Vec<Landing>
+    pub before: Vec<Landing>
+    pub places: Vec<Landing>
+    pub stop: u64
+}
+
+pub fn Cli.new() -> Cli {
+    Cli {
+        from: .Play, text: "", rev: 0, go: false, ideas: [], made: "", fresh: true, at: -1, past: 0, group: 0, scroll: 0.0, speed: 0.0, drag: false, last_y: 0.0, was_x: 0.0, was_y: 0.0, typing: false,
+        word: "", ok: true, lines: [], field: [], homes: [], before: [], places: [], stop: 0,
+    }
+}
+
+/// How many of the known places are on the first map.
+pub fn Cli.first_high(c: Cli) -> u64 { let n: u64 = 0; for p in c.places { if p.map == 0 { n += 1 } }; n }
+
+pub fn App.open_line(mut a: App) {
+    if a.watching() || a.screen == .Line { return }
+    a.cli.from = a.screen
+    a.cli.group = 0
+    a.open(.Line)
+    a.retype("")
+    a.cli.word = ""
+    a.cli.lines.clear()
+}
+
+/// The slash opens it, wherever it is not a letter and nobody has given the key another job.
+pub fn App.line_keys(mut a: App) -> bool {
+    if a.screen == .Line {
+        if a.pad.tap(9) { a.close(); return true }
+        if !a.ui.back { return true }
+        // One step back: from what follows a command to the commands, then out.
+        if a.ui.dev != .Mouse && (a.cli.text.len() > 0 || a.cli.lines.len() > 0) { a.cli.lines.clear(); a.retype(""); a.ui.clicks.push(1) } else { a.close() }
+        return true
+    }
+    if a.screen != .Play && a.screen != .Lab && a.screen != .Pause && a.screen != .Title { return false }
+    for k in [49u32, 56] { if (a.pad.raw_hits >> k) & 1 == 1 && !a.set.keys.contains(k) { a.open_line(); return true } }
+    false
+}
+
+/// The game changes the text, not the player.
+priv fn App.retype(mut a: App, s: str) {
+    a.typed(s)
+    a.cli.rev += 1
+}
+
+/// The text is now this.
+pub fn App.typed(mut a: App, s: str) {
+    a.cli.text = s.clone()
+    a.cli.fresh = true
+    a.cli.at = if a.ui.dev == .Pad { 0 } else { -1 }
+    a.cli.scroll = 0.0
+    a.cli.speed = 0.0
+    a.cli.past = 0
+    a.cli.typing = true
+}
+
+/// The player typed. What the last command said has been read.
+pub fn App.said(mut a: App, s: str) { a.typed(s); a.cli.lines.clear(); a.cli.word = "" }
+
+/// What this could be the beginning of.
+fn App.think(mut a: App) {
+    if !a.cli.fresh { return }
+    a.cli.fresh = false
+    a.cli.ideas.clear()
+    let text = bare(plain(a.cli.text))
+    let (word, rest) = halves(text)
+    let i = which_command(word)
+    let spaced = text.contains(" ")
+    if i >= 0 && spaced {
+        let c = command(i.to_u64())
+        for q in a.offers(c, rest) {
+            a.cli.ideas.push(Idea { fill: "${c.name} ${plain(q.0)}", name: q.0.clone(), say: if c.words == "@command" { command(which_command(q.0).to_u64()).say.clone() } else { "" }, item: q.1, runs: true, more: false, free: c.free })
+        }
+        return
+    }
+    let help = !a.testing()
+    if word.len() == 0 {
+        for k in 0..command_count() { let c = command(k); if c.group == a.cli.group { a.cli.ideas.push(idea_of(c)) } }
+        return
+    }
+    for rank in 0..6u32 {
+        for k in 0..command_count() {
+            let c = command(k)
+            let r: u32 = if c.name == word { 0 } else if c.name.starts_with(word) { 1 } else if i == k.to_i64() { 0 } else if c.name.contains(word) { 3 } else if word.len() > 2 && " ${plain(c.say)}".contains(" $word") { 4 } else { 9 }
+            if r == rank { a.cli.ideas.push(idea_of(c)) }
+        }
+    }
+    // What works here comes first.
+    if help { let some: Vec<Idea> = []; for pass in [true, false] { for q in a.cli.ideas { if q.free == pass { some.push(q.clone()) } } }; a.cli.ideas = move some }
+}
+
+priv fn idea_of(c: Command) -> Idea { Idea { fill: c.name.clone(), name: if c.args.len() > 0 { "/${c.name} ${c.args}" } else { "/${c.name}" }, say: c.say.clone(), item: 0, runs: !c.args.starts_with("<"), more: c.words.len() > 0 || c.args.len() > 0, free: c.free } }
+
+/// Choose a row: run it, or go on to what it still needs.
+priv fn App.choose(mut a: App, i: u64, expand: bool) {
+    if i >= a.cli.ideas.len() { return }
+    let q = a.cli.ideas[i].clone()
+    if expand && q.more || !q.runs { a.ui.clicks.push(1); a.retype("${q.fill} "); return }
+    if expand { a.retype(q.fill); return }
+    a.run_line(q.fill)
+}
+
+/// Do it, and say how it went.
+pub fn App.run_line(mut a: App, typed: str) {
+    let text = bare(plain(typed))
+    if text.len() == 0 { return }
+    a.remember_line(text)
+    a.cli.lines.clear()
+    let r = a.obey_line(text)
+    a.cli.ok = r.ok
+    if !r.ok { a.cli.word = r.say.clone(); a.sim.emit(.Deny, a.sim.me.x, a.sim.me.z, 0.0, 0.0); a.hear(); return }
+    if r.stay {
+        for l in r.lines { a.cli.lines.push(l.clone()) }
+        a.cli.word = ""
+        a.retype("")
+        a.ui.clicks.push(1)
+        return
+    }
+    if a.screen == .Line { a.open(if a.cli.from == .Title { .Title } else { .Play }) }
+    a.hear()
+    if r.say.len() > 0 { a.report(r.say) }
+}
+
+/// The newest is last, and nothing is kept twice in a row.
+priv fn App.remember_line(mut a: App, s: str) {
+    if s.len() > 80 { return }
+    a.set.said.retain({ q => q != s })
+    a.set.said.push(s.clone())
+    while a.set.said.len() > SAID { let _ = a.set.said.try_remove(0) }
+    a.asks |= 2
+}
+
+// ── drawing ──────────────────────────────────────────────────────────────────────────
+
+pub fn App.line_panel(mut a: App) {
+    a.cli.field.clear()
+    if a.cli.go { a.cli.go = false; a.enter(); if a.screen != .Line { return } }
+    a.think()
+    if a.cli.lines.len() == 0 { a.line_steer(); if a.screen != .Line { return }; a.think() } else if a.ui.ok { a.enter(); if a.screen != .Line { return }; a.think() }
+    // A mouse lying on the list has no opinion while somebody types.
+    let (mx, my) = (a.ui.px, a.ui.py)
+    if mx != a.cli.was_x || my != a.cli.was_y || a.ui.press || a.ui.down || a.ui.release { a.cli.typing = false }
+    a.cli.was_x = mx
+    a.cli.was_y = my
+    let away = a.cli.typing && a.ui.dev == .Mouse
+    if away { a.ui.px = -99.0 }
+    a.line_draw()
+    if away { a.ui.px = mx }
+}
+
+/// Enter: the row that was chosen, or else what was typed, or else the first row.
+priv fn App.enter(mut a: App) {
+    let text = bare(plain(a.cli.text))
+    let (word, rest) = halves(text)
+    let i = which_command(word)
+    if a.cli.at >= 0 { let k = a.cli.at.to_u64(); a.choose(k, false); return }
+    if i >= 0 {
+        let c = command(i.to_u64())
+        if rest.len() > 0 || !c.args.starts_with("<") { a.run_line(text); return }
+        if a.cli.text.ends_with(" ") { a.cli.word = "/${c.name} ${c.args}"; a.cli.ok = false; return }
+        a.retype("${c.name} ")
+        return
+    }
+    if word.len() == 0 { return }
+    if a.cli.ideas.len() > 0 && !text.contains(" ") { a.choose(0, false); return }
+    a.run_line(text)
+}
+
+/// Arrows, stick and the other keys that mean something here.
+priv fn App.line_steer(mut a: App) {
+    let n = a.cli.ideas.len().to_i64()
+    let dy = a.ui.nav_y.to_i64()
+    let pad = a.ui.dev == .Pad
+    if dy != 0 {
+        a.cli.typing = true
+        // Up from the box is back in time, and down from there comes forward again.
+        if !pad && a.cli.at < 0 && (dy < 0 || a.cli.past > 0) {
+            let far = a.set.said.len()
+            let to = if dy < 0 { if a.cli.past < far { a.cli.past + 1 } else { far } } else { a.cli.past - 1 }
+            let line = if to == 0 { "" } else { a.set.said[far - to].clone() }
+            a.retype(line)
+            a.cli.past = to
+        } else if n > 0 {
+            a.cli.at = std.num.clamp(a.cli.at + dy, if pad { 0i64 } else { -1 }, n - 1)
+            a.ui.clicks.push(1)
+            a.bring_up()
+        }
+    }
+    // Shoulder buttons go through the groups, while nothing is spelled out.
+    if a.ui.page != 0 && a.cli.text.len() == 0 { a.show_group((a.cli.group + (if a.ui.page > 0 { 1 } else { GROUPS.len().to_u32() - 1 })) % GROUPS.len().to_u32()) }
+    a.ui.nav_x = 0
+    a.ui.nav_y = 0
+    if a.pad.hit(K_TAB) || pad && a.ui.alt { let k = if a.cli.at >= 0 { a.cli.at.to_u64() } else { 0u64 }; a.choose(k, true); a.ui.alt = false; return }
+    if a.ui.ok { a.ui.ok = false; a.enter() }
+}
+
+priv fn App.show_group(mut a: App, g: u32) {
+    a.cli.group = g
+    a.cli.fresh = true
+    a.cli.at = if a.ui.dev == .Pad { 0 } else { -1 }
+    a.cli.scroll = 0.0
+    a.cli.speed = 0.0
+    a.ui.clicks.push(1)
+}
+
+priv fn App.row_tall(a: App) -> f32 { if a.ui.dev == .Touch { 44.0 } else if a.ui.small { 40.0 } else { 46.0 } }
+
+/// Keep the chosen row in the list's window.
+priv fn App.bring_up(mut a: App) {
+    if a.cli.at < 0 { a.cli.scroll = 0.0; return }
+    let rh = a.row_tall()
+    let y = a.cli.at.to_f32() * rh
+    let room = a.list_room()
+    a.cli.speed = 0.0
+    if y < a.cli.scroll { a.cli.scroll = y }
+    if y + rh > a.cli.scroll + room { a.cli.scroll = y + rh - room }
+}
+
+priv fn App.chips_on(a: App) -> bool { a.cli.text.len() == 0 && a.cli.lines.len() == 0 }
+priv fn App.top_of_list(a: App) -> f32 { a.ui.t + 12.0 + (if a.ui.small { 44.0 } else { TALL }) + 8.0 + (if a.chips_on() { if a.ui.small { 42.0 } else { 46.0 } } else { 0.0 }) + (if a.cli.word.len() > 0 { 32.0 } else { 0.0 }) }
+
+/// How tall the list's window may be: a whole number of rows, and never past the foot of the picture.
+priv fn App.list_room(a: App) -> f32 {
+    let rh = a.row_tall()
+    let most: f32 = if a.ui.small { 6.0 } else { 9.0 }
+    sim.maxf(sim.minf(((a.ui.h - a.ui.b - 40.0 - a.top_of_list()) / rh).floor(), most), 1.0) * rh
+}
+
+priv fn App.line_draw(mut a: App) {
+    let small = a.ui.small
+    let pad = a.ui.dev == .Pad
+    let w = sim.minf(820.0, a.ui.w - a.ui.l - a.ui.r - 24.0)
+    let x = a.ui.l + (a.ui.w - a.ui.l - a.ui.r - w) * 0.5
+    let tall: f32 = if small { 44.0 } else { TALL }
+    let box = rect(x, a.ui.t + 12.0, w, tall)
+    a.ui.pane(box, PICKED)
+    a.ui.frame(box, 0x07100f, 0.35, 10.0, GOLD, 0.8, 1.6)
+    let cy = box.y + tall * 0.5
+    let size: f32 = 21.0
+    a.ui.text(HEAD, 24.0, x + 18.0, cy, "/", GOLD, 1.0, .Left)
+    if pad {
+        let t = a.cli.text.clone()
+        if t.len() > 0 { a.ui.text(BODY, size, x + 36.0, cy, t, CREAM, 1.0, .Left) } else { a.ui.text(BODY, size, x + 36.0, cy, "Choose a command", DIM, 0.9, .Left) }
+    } else { a.cli.field = [(x + 36.0) * a.ui.k, box.y * a.ui.k, (w - 88.0) * a.ui.k, tall * a.ui.k, sim.maxf(size * a.ui.k, 16.0)] }
+    let c = rect(x + w - 42.0, cy - 17.0, 34.0, 34.0)
+    let shut = a.ui.nub(3521, c)
+    if shut.hot { a.ui.fill(c, CREAM, 0.12, 8.0) }
+    a.ui.sym(15.0, c.x + 17.0, c.y + 17.0, S_CLOSE, CREAM, 0.85)
+    if shut.click { if a.cli.text.len() > 0 { a.retype(""); a.cli.word = ""; a.ui.clicks.push(1) } else { a.close(); return } }
+    let y = box.y + tall + 8.0
+    if a.cli.word.len() > 0 {
+        let s = a.ui.fit(BODY, 17.0, a.cli.word, w - 24.0)
+        a.ui.pane(rect(x, y - 2.0, w, 28.0), PICKED)
+        a.ui.text(BODY, 17.0, x + 14.0, y + 12.0, s, if a.cli.ok { CREAM } else { GOLD }, 1.0, .Left)
+        y += 32.0
+    }
+    if a.cli.lines.len() > 0 { a.line_answer(x, y, w); return }
+    if a.chips_on() {
+        let ch: f32 = if small { 34.0 } else { 38.0 }
+        let n = GROUPS.len()
+        let lead: f32 = if pad { 38.0 } else { 0.0 }
+        if pad { let _ = a.key_cap(x, y + ch * 0.5, "LB"); let _ = a.key_cap(x + w - 32.0, y + ch * 0.5, "RB") }
+        let cw = (w - lead * 2.0 + 6.0) / n.to_f32() - 6.0
+        for i in 0..n {
+            let q = rect(x + lead + i.to_f32() * (cw + 6.0), y, cw, ch)
+            let on = a.cli.group == i.to_u32()
+            if a.ui.button(3522 + i.to_u32(), q, GROUPS[i], if on { GOLD } else { INK2 }, true) { a.show_group(i.to_u32()); return }
+        }
+        y += ch + 8.0
+    }
+    if a.cli.ideas.len() == 0 { a.line_nothing(x, y, w); return }
+    a.line_list(x, y, w)
+}
+
+/// When nothing on the list fits: how the command goes, or where to look.
+priv fn App.line_nothing(mut a: App, x: f32, y: f32, w: f32) {
+    let text = bare(plain(a.cli.text))
+    let (word, _r) = halves(text)
+    let i = which_command(word)
+    let s = if a.cli.group == 4 && text.len() == 0 { "Weather and the like are still being built." } else if i >= 0 { let c = command(i.to_u64()); "/${c.name} ${c.args}  ${c.say}" } else { "No command for that. Try a plainer word, or /help." }
+    a.ui.pane(rect(x, y, w, 44.0), MAIN)
+    let cut = a.ui.fit(BODY, 17.0, s, w - 28.0)
+    a.ui.text(BODY, 17.0, x + 14.0, y + 22.0, cut, CREAM, 0.95, .Left)
+    a.foot = y + 44.0
+}
+
+/// What a command had to say, for as long as it takes to read.
+priv fn App.line_answer(mut a: App, x: f32, y: f32, w: f32) {
+    let size: f32 = if a.ui.small { 16.0 } else { 18.0 }
+    // Many short lines stand side by side.
+    let cols: u64 = if a.cli.lines.len() > 6 { 3 } else { 1 }
+    let cw = (w - 28.0) / cols.to_f32()
+    let tall: f32 = 0.0
+    if cols == 1 { for l in a.cli.lines { tall += a.ui.para_tall(BODY, size, cw, l) + 6.0 } } else { tall = ((a.cli.lines.len() + cols - 1) / cols).to_f32() * (size * 1.5) }
+    a.ui.pane(rect(x, y, w, tall + 22.0), MAIN)
+    let at = y + 11.0
+    for i in 0..a.cli.lines.len() {
+        let l = a.cli.lines[i].clone()
+        if cols == 1 { at += a.ui.para(BODY, size, x + 14.0, at, cw, l, if i == 0 { GOLD } else { CREAM }, 1.0) + 6.0 }
+        else { a.ui.text(BODY, size, x + 14.0 + (i % cols).to_f32() * cw, y + 11.0 + ((i / cols).to_f32() + 0.5) * size * 1.5, l, CREAM, 1.0, .Left) }
+    }
+    a.foot = y + tall + 22.0
+}
+
+priv fn App.line_list(mut a: App, x: f32, y: f32, w: f32) {
+    let rh = a.row_tall()
+    let n = a.cli.ideas.len()
+    let all = n.to_f32() * rh
+    let room = sim.minf(a.list_room(), all)
+    let small = a.ui.small
+    let pad = a.ui.dev == .Pad
+    let b = rect(x, y, w, room)
+    a.line_slide(b, all)
+    a.ui.pane(rect(x, y - 4.0, w, room + 8.0), MAIN)
+    a.foot = y + room + 4.0
+    a.ui.clip(y, y + room)
+    let chosen = -1i64
+    let wide = false
+    let live = a.testing()
+    for i in 0..n {
+        let r = rect(x + 6.0, y + i.to_f32() * rh - a.cli.scroll, w - 12.0, rh - 2.0)
+        if r.y + rh < y || r.y > y + room { continue }
+        let q = a.cli.ideas[i].clone()
+        // Only the part that shows can be pressed.
+        let top = sim.maxf(r.y, y)
+        let part = rect(r.x, top, r.w, sim.minf(r.y + r.h, y + room) - top)
+        let h = if pad || part.h < 6.0 { Hit { hot: false, click: false, alt: false, held: false } } else { a.ui.spot(3540 + (i % 70).to_u32(), part) }
+        let lit = h.hot || a.cli.at == i.to_i64()
+        // In grey what would be refused here.
+        let can = live || q.free
+        if lit { a.ui.frame(r, CREAM, 0.12, 8.0, GOLD, 0.9, 1.5) }
+        let tx = r.x + 12.0
+        if q.item != 0 { a.ui.item(rect(r.x + 4.0, r.y + 2.0, rh - 6.0, rh - 6.0), q.item, 1.0); tx = r.x + rh + 4.0 }
+        let ts: f32 = if small { 16.0 } else { 18.0 }
+        let end = r.x + r.w - 12.0
+        if q.more && !pad {
+            // Straight to what may follow it.
+            let e = rect(r.x + r.w - 46.0, r.y + 4.0, 42.0, r.h - 8.0)
+            let over = a.ui.dev == .Touch || lit
+            if over { a.ui.fill(e, CREAM, 0.10, 7.0); a.ui.text(HEAD, 18.0, e.x + e.w * 0.5, e.y + e.h * 0.5 - 4.0, "...", CREAM, 0.95, .Mid) }
+            if h.click && e.has(a.ui.px, a.ui.py) { wide = true }
+            end = e.x - 8.0
+        }
+        a.ui.text(HEAD, ts, tx, r.y + r.h * 0.5, q.name, if can { GOLD } else { DIM }, 1.0, .Left)
+        let from = sim.maxf(tx + a.ui.width(HEAD, ts, q.name) + 18.0, r.x + (if q.item != 0 || a.cli.text.contains(" ") { 0.0 } else { w * 0.38 }))
+        if q.say.len() > 0 && end - from > 60.0 { let cut = a.ui.fit(BODY, ts - 1.0, q.say, end - from); a.ui.text(BODY, ts - 1.0, from, r.y + r.h * 0.5, cut, CREAM, if can { 0.95 } else { 0.7 }, .Left) }
+        if h.click { chosen = i.to_i64() }
+    }
+    a.ui.unclip()
+    if all > room + 1.0 {
+        let long = sim.maxf(room * room / all, 26.0)
+        a.ui.fill(rect(x + w - 4.0, y + (room - long) * sim.sat(a.cli.scroll / (all - room)), 3.0, long), CREAM, 0.5, 1.5)
+    }
+    a.line_foot(x, y + room + 20.0, w)
+    if chosen >= 0 { a.choose(chosen.to_u64(), wide) }
+}
+
+/// What the buttons do, for hands that have not found out.
+priv fn App.line_foot(mut a: App, x: f32, y: f32, w: f32) {
+    if a.ui.dev == .Pad {
+        let at = x + 4.0
+        for (k, s) in [("A", "Run"), ("X", "More"), ("B", "Back")] { let kw = a.key_cap(at, y, k); a.ui.label(BODY, 16.0, at + kw + 7.0, y, s, CREAM, 1.0, .Left); at += kw + a.ui.width(BODY, 16.0, s) + 30.0 }
+    }
+    if !a.testing() { a.ui.label(BODY, 16.0, x + w - 4.0, y, "The grey ones work in the test room: /test", CREAM, 0.95, .Right); return }
+    if a.ui.dev == .Mouse { a.ui.label(BODY, 16.0, x + 4.0, y, "Enter runs it, Tab fills it in, up is what you typed before", CREAM, 0.95, .Left) }
+}
+
+/// Wheel and finger move the list.
+priv fn App.line_slide(mut a: App, b: Box, all: f32) {
+    let far = sim.maxf(all - b.h, 0.0)
+    let dt = sim.maxf(a.ui.dt, 0.001)
+    if a.ui.dev != .Pad {
+        if a.ui.press && b.has(a.ui.px, a.ui.py) { a.cli.drag = true; a.cli.last_y = a.ui.py; a.cli.speed = 0.0 }
+        if !a.ui.down { a.cli.drag = false }
+        if a.cli.drag {
+            let d = a.cli.last_y - a.ui.py
+            a.cli.scroll += d
+            a.cli.speed = sim.mix(a.cli.speed, d / dt, 0.35)
+            a.cli.last_y = a.ui.py
+            // A finger that has moved is looking, not pressing.
+            if (a.ui.py - a.ui.gy).abs() > 10.0 { a.ui.grab = 0 }
+        }
+        a.cli.scroll += a.ui.roll
+        if !a.cli.drag { a.cli.scroll += a.cli.speed * dt; a.cli.speed -= a.cli.speed * sim.ease(6.0, dt); if a.cli.speed.abs() < 6.0 { a.cli.speed = 0.0 } }
+    }
+    a.cli.scroll = sim.clampf(a.cli.scroll, 0.0, far)
+}

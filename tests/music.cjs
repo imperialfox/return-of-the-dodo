@@ -37,8 +37,8 @@ const parts = [0, 1, 2].map(wav);
     g.set = () => page.evaluate(() => JSON.parse(dodo.take(1)));
     g.asked = () => page.evaluate(() => dodo.g.floats('air', 8, 16).data[13]);
     g.warp = async (x, z, t) => { await page.evaluate(([x, z, t]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, t), [x, z, t]); await g.step(5); };
-    // What is heard: the piece, and whether the tune made by the game is let through.
-    g.heard = async () => { await page.waitForTimeout(350); await g.step(2); return page.evaluate(() => { const s = dodo.sound; return { n: s.tunes.n, on: s.tunes.seat ? s.tunes.seat.on.length : 0, sega: s.next > 0, state: s.c.state }; }); };
+    // What is heard: the piece, how many parts of it sound now (the next is booked up to 9 s ahead, which a slow machine gets to), and whether the tune made by the game is let through.
+    g.heard = async () => { await page.waitForTimeout(350); await g.step(2); return page.evaluate(() => { const s = dodo.sound; return { n: s.tunes.n, on: s.tunes.seat ? s.tunes.seat.on.filter((q) => s.tunes.when(s.tunes.seat, s.tunes.begins(s.tunes.seat, q.k)) < s.c.currentTime + 0.5).length : 0, sega: s.next > 0, state: s.c.state }; }); };
     return g;
   };
 
@@ -76,7 +76,8 @@ const parts = [0, 1, 2].map(wav);
   check((await g.set()).tunes === 0 && await g.asked() === 1, 'recordings are the default, and El Choclo is on the title');
   await g.shot(`${out}/music_title.jpg`);
   await g.hit(902); await g.shot(`${out}/music_desk.jpg`);
-  let h = await g.heard(); check(h.state === 'running' && h.n === 1 && h.on === 1 && !h.sega, 'the theme is playing, and the game holds its own tune back', h);
+  let h = await g.heard(); for (let i = 0; i < 40 && !h.on; i++) h = await g.heard(); // the first part has to be read and unpacked, which a busy machine takes seconds over
+  check(h.state === 'running' && h.n === 1 && h.on === 1 && !h.sega, 'the theme is playing, and the game holds its own tune back', h);
   await g.hit(710); h = await g.heard(); check(h.n === 0 && h.sega && (await g.set()).tunes === 1, 'switching gives the tune made by the game', h);
   await g.hit(710); h = await g.heard(); check(h.n === 1 && h.on === 1 && !h.sega, 'switching back gives the recording', h);
   await g.hit(1); await g.hit(901); check(await g.asked() === 1, 'the Nest has the theme too');

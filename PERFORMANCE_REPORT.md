@@ -57,12 +57,34 @@ One dodo at the same spot, 1280 × 720, old build against new, middle of 12 alte
 
 Records of 2026-12-28 from 20:28 to 23:33 UTC, about an hour and a half of play on the Mac with Picture quality on High: 60 pictures a second throughout. The one uneven moment (12 late pictures in nine seconds) came with 508 draw calls a picture. Animals were drawn part by part, one animal at a time. `Scene.gather` now puts everything of one kind together: a full mill in horde mode went from 163 runs to 37 before shadows, with 119 comparison pictures the same.
 
+## Graphics levels, 2026-12-29
+Settings has a Graphics page with six levels and Automatic. `LEVELS` in `web/gl.js` says what each draws, `share` in `game/art/part.blood` how much of the low growth, `Scene.shine` how many lamps. A richer thing goes on High and is left out further down, never the other way round.
+
+| | Saver | Low | Balanced | High | Ultra | Max |
+|---|---|---|---|---|---|---|
+| Pixels, millions at most | 0.6 | 1.1 | 1.9 | 3.6 | 5.8 | 9.6 |
+| Edges smoothed | once | once | 4 samples | 4 samples | 4 samples | 4 samples |
+| Shadows | 1 look, 1024 | 4 looks, 2048 | soft, 2048 | soft, 2048 | soft, 4096 | soft, 4096 |
+| Corners darkened, sunbeams | no, no | no, no | yes, no | yes, yes | yes, yes | yes, yes |
+| Undergrowth | a third of the turf | half | without tall grass, litter, stones, daisies | all | all | all |
+| Lamps | 3 | 5 | 8 | 8 | 8 | 8 |
+| Enemies | light | light | full | full | full | full |
+| Pictures a second | 60 at most | free | free | free | free | free |
+| Village at 1920 x 1080, ms in software | 262 | 562 | 1179 | 2009 | 2742 | 4470 |
+
+Automatic starts at High, softens the picture in small steps, and only then goes to Balanced, Low and Saver. No level has been timed on the Mac or an iPhone, and heat on a phone is unknown.
+
+## Before anything that changes the looks is merged
+`node tests/cost.cjs origin/main` draws seven places in the older version and in this one, by turns in one browser, and fails if one takes more than 10% longer or has more than 20% more triangles. GitHub runs it on every pull request that touches `game/art`, `web/gl.js` or `web/shaders.js`. Where a change is worth more than that, say so in the pull request and give it the label `heavier`. It draws in software: good for comparing two versions, no guide to what a graphics card finds dear.
+
 ## If it is slow
-Set Picture quality to Low. For work on it, on the evidence of the Mac: draw fewer pixels first, then use 2 samples instead of 4 (0.3 to 0.5 ms). Grass, the shadow map and ambient occlusion each cost little there.
+Set Graphics to Low, or Saver on a phone. For work on it, on the evidence of the Mac: draw fewer pixels first, then use 2 samples instead of 4 (0.3 to 0.5 ms). Grass, the shadow map and ambient occlusion each cost little there.
 
 ## The player's zoom, 2026-12-28
 
 Measured at six places (beach, village, mill, cane, highland bridge, highland cane), 1280 × 720, software drawing in Chromium. All the way out against the usual distance: 3 to 10% more time a picture, up to 25% more triangles in five places and 80% more at the highland cane, which cost 6% more time there. Time spent in Blood did not change. Pixels are still the cost, and zooming adds none. Not measured on Ivan's Mac.
+
+Since 2026-12-29 the player can go twice as far back as usual, and close in to about a third. In the same kind of browser the furthest zoom took 67% longer than the usual one in the village and 17% longer by the cane, and 54% longer in the village at the iPhone's shape, with 1.6 to 4.2 times the triangles. The closest took 9 to 28% less. Before the new scenery, one run each. Not measured on the Mac or the iPhone. If the furthest is slow, turn down `WIDEST` in game/app/state.blood.
 
 ## Soft shadows, sunbeams and rooms, 2026-12-29
 Old and new build taking turns in a software-drawn browser at 960 by 540, middle of five pictures. Such a browser makes triangles and pixels look dearer than a graphics card does. Not measured on the Mac or the iPhone yet.
@@ -93,3 +115,44 @@ Old build (94e96c6) against new, turn about on the same pictures, 1280 × 720, s
 | Highland forest | 1,013 | 1,250 | 0.43 | 0.35 | 312,000 | 537,000 |
 
 A software renderer pays far more for triangles than a graphics card does. Blood got quicker because plants now stand in plots nine metres wide (`Scene.plant`), and a plot out of the picture is passed over in one look. Loading takes about 0.2 s longer. If it is slow: fewer leaves in `Pen.crown` first, then a wider step in `undergrowth`, then one tile instead of two in the `ground` shader.
+
+## Sea, houses and wildlife, 2026-12-29
+
+94e96c6 against everything together: the ground and plants above, the new lighting (PR 157), then sea, houses and wildlife. Same way of measuring. Not measured on the Mac or an iPhone.
+
+| Place | Picture before | after | Blood before | after |
+|---|---|---|---|---|
+| Meadow | 847 ms | 1,089 ms | 0.33 ms | 0.27 ms |
+| Village | 893 | 1,234 | 0.36 | 0.27 |
+| Beach | 879 | 1,143 | 0.33 | 0.17 |
+| Wood | 1,115 | 1,661 | 0.40 | 0.34 |
+| Highland forest | 990 | 1,347 | 0.42 | 0.34 |
+
+By sums from the two earlier measurements, the sea, houses and wildlife are about 3 to 7% of that; the rest is plants and light. Wildlife is at most about 50 small things: the flyers join the one draw for dust, and crabs and geckos are one draw each.
+
+### Trees with rounded leaves (2026-12-29)
+
+Leaves went from two triangles to four, and a leaf inside a neighbouring clump is no longer made. Before and after, both with the new lighting, sea and houses, taking turns in a software-drawn browser at 1280 by 720, middle of five pictures: meadow 1,103 to 1,118 ms, village 1,212 to 1,235, beach 1,155 to 1,150, wood 1,662 to 1,776, highland forest 1,333 to 1,423. Triangles in the wood went from 956,000 to 1,118,000. Not measured on the Mac or an iPhone. If it is slow: fewer and larger leaves, the two numbers each tree gives `Pen.canopy`.
+
+### Things along the walls, and boulders (2026-12-29)
+
+Measured together with the trees above, against the build before both, same method on a busier machine: meadow 1,093 to 1,152 ms, village 1,229 to 1,277, beach 1,167 to 1,178, wood 1,787 to 1,856, highland forest 1,479 to 1,553, so 1 to 5% for the two together. Up to 6 more draws in the village. Not measured on the Mac or an iPhone.
+
+### The same scenery, made cheaper (2026-12-29)
+
+`tests/cost.cjs` found the second round of scenery up to 26% slower (the tea house). Each material looked up the noise inside its own branch, and a machine that runs all branches pays for all of them. Now every material shares two looks. Trees have fewer, larger leaves, climbers a third fewer, boulders a third of the triangles. With the shadow taps of the graphics levels written out, the seven places came out 1 to 9% slower than those levels without this scenery, 7% on average, with 6 to 18% more triangles. The test swings by about 5% from run to run. On Saver nothing stands along the walls and no small animals come, on Low half as many come.
+
+GitHub's machine disagreed: 29 to 41% slower than main (6649086), cause unknown. So it was measured on the M1 Pro, High at 3024 by 1724, nine rounds by turns, lower quartile, milliseconds a picture. "Before" is the graphics levels (01efa51), "after" adds this scenery (f1180ed).
+
+| Place | Before | After |
+|---|---|---|
+| Village | 10.0 | 10.55 |
+| Cane | 8.13 | 8.17 |
+| Village house | 7.47 | 7.75 |
+| Mill | 7.19 | 7.56 |
+| Garden | 7.80 | 7.93 |
+| Forest | 7.75 | 7.65 |
+| Tea house | 7.89 | 8.24 |
+| Crowd of 32 | 10.28 | 10.54 |
+
+About 0 to 5% more there. The surface materials cost up to 7% inside the mill; the waves on the sand could not be told from noise. The look-up behind the waves was moved to the corners of the mesh afterwards (e466cf3), which was not measured on the Mac. No iPhone has been measured.

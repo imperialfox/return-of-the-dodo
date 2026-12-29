@@ -28,22 +28,22 @@ float shadow(vec3 p, vec3 n) {
   vec3 c = q.xyz * 0.5 + 0.5;
   vec2 e = abs(q.xy);
   if (max(e.x, e.y) > 0.98 || c.z > 1.0) return 1.0;
-  float t = 1.0 / 2048.0, s = 0.0;
+#if PLAIN
+  float s = texture(uShadow, vec3(c.xy, c.z - 0.0014));
+#else
+  // One dot of the map, and the reach of the search, which stays the same on the ground however fine the map.
+  float t = 1.0 / DOTS, k = DOTS / 2048.0, s = 0.0;
   float a = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec2 r = vec2(cos(a), sin(a)) * t;
   if (uFine > 0.5) {
     // Sharp where a thing touches the ground, soft where its shadow falls from high up: first ask how far above the shade the thing is.
+    r *= k;
     vec4 z = vec4(texture(uCaster, c.xy + r * 9.0).r, texture(uCaster, c.xy - r * 9.0).r, texture(uCaster, c.xy + vec2(-r.y, r.x) * 5.0).r, texture(uCaster, c.xy + vec2(r.y, -r.x) * 5.0).r);
     vec4 on = step(z, vec4(c.z - 0.0012)); float n4 = dot(on, vec4(1.0));
-    float wide = 1.2; int taps = 2;
-    if (n4 > 0.5) { taps = 8; wide = clamp((c.z - dot(z, on) / n4) * 68.0 * 0.050 * 1024.0 / uMisc.z, 1.2, 11.0); }
-    // Eight taps in a turned spiral, or two in open sun; the bias grows with the reach, or a slope would shade itself.
-    float bias = 0.0007 + wide * 0.00016;
-    for (int i = 0; i < taps; i++) {
-      s += texture(uShadow, vec3(c.xy + r * wide * sqrt((float(i) + 0.5) / float(taps)), c.z - bias));
-      r = vec2(-0.7374 * r.x - 0.6755 * r.y, 0.6755 * r.x - 0.7374 * r.y);
-    }
-    s /= float(taps);
+    // Many taps in a turned spiral, or two in open sun; the bias grows with the reach, or a slope would shade itself. The taps are written out one by one
+    // (see spiral below): the very same taps in a loop whose length is only known at the point made a whole picture twice as slow on an M1 Pro.
+    if (n4 > 0.5) { float wide = clamp((c.z - dot(z, on) / n4) * 68.0 * 0.050 * 1024.0 / uMisc.z, 1.2, 11.0), bias = 0.0007 + wide * 0.00016; MANY_TAPS }
+    else { float wide = 1.2, bias = 0.0007 + wide * 0.00016; TWO_TAPS }
   } else {
     // Rotated four-tap over hardware 2x2: soft without banding.
     r *= 1.5;
@@ -53,6 +53,7 @@ float shadow(vec3 p, vec3 n) {
     s += texture(uShadow, vec3(c.xy + vec2(r.y, -r.x), c.z - 0.0009));
     s *= 0.25;
   }
+#endif
   // Cloud shadows sliding over the island.
   if (uCone.w < 0.5) {
     float cl = texture(uNoise, p.xz * 0.0065 + uEye.w * vec2(0.0035, 0.0012)).r;
@@ -107,6 +108,13 @@ vec3 fogged(vec3 c, vec3 p) {
   return c;
 }`;
 
+// How much detail, as numbers the compiler sees, so that what a level leaves out costs nothing. DOTS is the side of the shadow map, as LEVELS in gl.js has it for that grade.
+export const GRADES = { plain: '#define PLAIN 1\n#define NOOKS 9\n#define DOTS 1024.0\n', full: '#define PLAIN 0\n#define NOOKS 9\n#define DOTS 2048.0\n', rich: '#define PLAIN 0\n#define NOOKS 16\n#define DOTS 4096.0\n' };
+/** `n` taps in a spiral, each turned by the golden angle from the last, as lines for the shader. */
+const spiral = (n) => `${Array.from({ length: n }, (_, i) => `s += texture(uShadow, vec3(c.xy + r * (wide * ${Math.sqrt((i + 0.5) / n).toFixed(5)}), c.z - bias));${i < n - 1 ? ' r = vec2(-0.7374 * r.x - 0.6755 * r.y, 0.6755 * r.x - 0.7374 * r.y);' : ''}`).join(' ')} s /= ${n}.0;`;
+/** An effect at one of those grades. */
+export const at = (src, grade) => ({ vs: src.vs, fs: src.fs.replace('#version 300 es\n', '#version 300 es\n' + GRADES[grade]).replace('MANY_TAPS', spiral(grade === 'rich' ? 14 : 8)).replace('TWO_TAPS', spiral(2)) });
+
 const HEAD = '#version 300 es\nprecision highp float;precision highp int;\n';
 
 const VERTEX_IN = `
@@ -138,12 +146,22 @@ vec3 place(out vec3 wn) {
   vec3 p = vec3(dot(iA, q), dot(iB, q), dot(iC, q));
   wn = vec3(dot(iA.xyz, n), dot(iB.xyz, n), dot(iC.xyz, n));
   float w = aMat.z;
-  if (w > 0.0) {
+  if (w > 0.0 && abs(aNor.w * 127.0 + 8.0) > 0.4) {
     float t = uEye.w, g = uBounce.w;
     float ph = p.x * 0.35 + p.z * 0.22 + iFx.z * 4.0;
     float gust = 0.6 + 0.4 * sin(t * 0.7 + p.x * 0.09 - p.z * 0.05);
     vec2 s = vec2(sin(t * 1.9 + ph) + 0.5 * sin(t * 4.7 + ph * 2.3), 0.6 * sin(t * 1.5 + ph * 1.3)) * 0.075 * g * gust + vec2(0.10, 0.035) * g * gust * g;
+    // In a storm the palms stream out downwind and whip.
+    s += vec2(0.62, 0.24) * smoothstep(0.45, 0.70, w) * max(g - 0.9, 0.0) * (0.55 + 0.30 * sin(t * 2.7 + ph * 0.6) + 0.15 * sin(t * 6.3 + ph));
     p.xz += s * w;
+  }
+  // Cloth flaps: waves run from where it is pinned to its free edge, growing as they go, and it streams out in a gale. Loose cloth only, marked in game/art/homely.blood.
+  if (w > 0.0 && abs(aNor.w * 127.0 + 8.0) < 0.4) {
+    float t = uEye.w, g = uBounce.w, run = dot(p, vec3(1.9, 1.3, 1.9)) + iFx.z * 9.0;
+    vec3 out_ = normalize(vec3(iA.z, iB.z, iC.z)), side = normalize(vec3(iA.x, iB.x, iC.x));
+    float a = run * 3.1 - t * (4.2 + g * 2.6), b = run * 5.3 - t * (6.4 + g * 3.0), k = w * (0.05 + 0.10 * min(g, 2.0));
+    p += out_ * (k * (sin(a) + 0.45 * sin(b)) + w * w * 0.10 * g * (0.7 + 0.3 * sin(t * 0.8 + p.x * 0.3)));
+    wn += (side + vec3(0.0, 0.5, 0.0)) * (cos(a) + 0.6 * cos(b)) * w * (0.35 + 0.35 * min(g, 2.0));
   }
   // The loose ends of a dodo's feathers lift and shiver, by as much as the instance says.
   if (aMat.w > 0.0) {
@@ -157,19 +175,87 @@ vec3 place(out vec3 wn) {
 export const mesh = {
   vs: HEAD + FRAME + VERTEX_IN + `
 out vec3 vP; out vec3 vN; out vec4 vC; out vec4 vM; out vec4 vF; out float vFlash; flat out int vStuff;
+out vec3 vQ; out vec3 vO; out float vLow; flat out int vMade; flat out vec3 vWear;
 void main() {
   vec3 n; vec3 p = place(n);
   vP = p; vN = n;
-  vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
+  // An enemy who has seen some wear says so with a blue below nothing: red is how much, green is its own number, and how far below, how wet. See game/art/wear.blood.
+  bool worn = iTint.b < -0.5; float code = floor(max(-aNor.w, 0.0) * 127.0 + 0.5);
+  vMade = worn ? int(code) / 16 : 0; vLow = mod(code, 16.0) / 15.0; vWear = vec3(iTint.rg, worn ? min(-1.0 - iTint.b, 1.0) : -1.0); vQ = aPos; vO = aNor.xyz;
+  vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), worn ? vec3(1.0) : iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
   vM = aMat; vF = iFx; vFlash = iTint.a;
-  // What it is made of (Pen.stuff in game/art/mesh.blood), for now only in the Nest. Wood keeps its grain when the thing is turned.
-  vStuff = abs(uTiltK.w - 1.0) < 0.5 ? int(max(-aNor.w, 0.0) * 8.0 + 0.5) : 0;
+  // What it is made of (Pen.stuff in game/art/mesh.blood): the numbers below sixteen. Those above are an enemy's clothes. Wood keeps its grain when the thing is turned.
+  vStuff = code < 15.5 ? int(code) : 0;
   if (vStuff > 0 && vStuff < 4) { vec3 g = abs(vec3(iA[vStuff - 1], iB[vStuff - 1], iC[vStuff - 1])); vStuff = g.x >= g.y && g.x >= g.z ? 1 : g.y >= g.z ? 2 : 3; }
   gl_Position = uView * vec4(p, 1.0);
 }`,
   fs: HEAD + FRAME + LIGHT + `
 in vec3 vP; in vec3 vN; in vec4 vC; in vec4 vM; in vec4 vF; in float vFlash; flat in int vStuff;
+in vec3 vQ; in vec3 vO; in float vLow; flat in int vMade; flat in vec3 vWear;
 out vec4 o; uniform float uHero;
+// Noise that sticks to a body however it moves: from three sides, by which way the surface faced when it was made.
+vec4 grime(vec3 q, float k) {
+  vec3 w = abs(vO); w *= w; w *= w; w /= w.x + w.y + w.z;
+  return texture(uNoise, q.zy * k) * w.x + texture(uNoise, q.xz * k + 0.3) * w.y + texture(uNoise, q.xy * k + 0.7) * w.z;
+}
+// Wear by rule: nothing here knows whose coat it is, only what it is made of (vMade) and how near the mud (vLow). True where the cloth is gone.
+bool aged(inout vec3 raw, inout float rough) {
+  float w = vWear.x, w2 = w * w; if (w < 0.01) return false;
+  vec3 q = vQ + vWear.y * vec3(3.7, 1.9, 5.3);
+  vec4 a = grime(q, 1.3), b = grime(q, 5.1);
+  float grey = dot(raw, vec3(0.30, 0.59, 0.11));
+  float mud = vLow;
+  if (vMade == 1 || vMade == 6) {
+    if (vMade == 6) {
+      // A hem frays from the edge upwards, and in the end has holes.
+      if (vLow + (b.r - 0.5) * 0.55 + (a.g - 0.5) * 0.45 > 1.16 - 0.36 * w2) return true;
+      float hole = grime(q, 0.6).a * step(0.8, w) * step(0.2, vLow) * smoothstep(1.0, 0.75, vLow) - 1.02 + w * 0.10;
+      if (hole > 0.0) return true;
+      raw *= 1.0 - 0.5 * smoothstep(-0.06, 0.0, hole);
+      raw *= 1.0 - 0.45 * w * smoothstep(0.30, 0.0, 1.16 - 0.36 * w2 - vLow - (b.r - 0.5) * 0.55 - (a.g - 0.5) * 0.45);
+      mud = 0.35 + vLow * 0.65;
+    }
+    // The sun takes the colour out, unevenly. Then what was spilt.
+    raw = mix(raw, mix(vec3(grey), raw, 0.55) * 1.30 + 0.012, w * clamp(0.42 + 1.1 * (a.r - 0.3), 0.0, 0.9));
+    float spill = a.b + (b.b - 0.5) * 0.16 + 0.10 * w;
+    raw *= mix(vec3(1.0), vec3(0.62, 0.50, 0.36), w * 0.75 * smoothstep(0.64, 0.86, spill) + w * 0.25 * smoothstep(0.03, 0.0, abs(spill - 0.70)));
+  } else if (vMade == 2) {
+    float s = smoothstep(0.60, 0.72, grime(q * vec3(1.0, 3.5, 1.0), 4.0).g);
+    raw = mix(raw, vec3(grey * 1.6 + 0.05) * vec3(1.15, 1.0, 0.85), w * 0.55 * s); rough = mix(rough, 0.9, w * 0.7);
+  } else if (vMade == 3) {
+    float s = smoothstep(0.62 - 0.30 * w, 0.75 - 0.22 * w, a.g * 0.6 + b.r * 0.4);
+    raw = mix(raw, raw * vec3(0.34, 0.33, 0.26) + vec3(0.0, 0.008, 0.004), w * 0.85 * s); rough = mix(rough, 0.75, w * 0.8);
+  } else if (vMade == 4) {
+    raw = mix(raw, vec3(grey), 0.22 * w) * (1.0 - 0.32 * w * smoothstep(0.42, 0.72, b.r));
+  } else raw *= 1.0 - 0.35 * w * smoothstep(0.50, 0.66, b.g);
+  // Mud, from below, and a little of it anywhere.
+  float d = smoothstep(0.92, 0.55, a.r * 0.55 + b.g * 0.35 + (1.0 - mud) * 0.62 + (1.0 - w) * 0.30);
+  raw = mix(raw, vec3(0.115, 0.078, 0.046) * (0.7 + 0.7 * b.r), d * min(w * 1.4, 0.85)); rough = mix(rough, 0.97, d * w);
+  return false;
+}
+// Rain. It starts on whatever faces the sky and soaks down from there; cloth and fur drink it, the rest shines. Runs of water go down the sides.
+void soak(inout vec3 raw, inout float rough, inout vec3 n) {
+  float up = n.y * 0.5 + 0.5;
+  vec4 a = grime(vQ + vWear.y, 1.9);
+  float s = smoothstep(0.0, 0.35, vWear.z * 1.75 - (1.0 - up) * 0.75 - a.r * 0.65);
+  if (s <= 0.0) return;
+  // How much it drinks, and how smooth the water lies on it.
+  float drinks = vMade == 1 || vMade == 6 ? 0.52 : vMade == 4 ? 0.46 : vMade == 2 ? 0.25 : vMade == 5 ? 0.14 : 0.10;
+  float lies = vMade == 1 || vMade == 6 ? 0.56 : vMade == 4 ? 0.34 : 0.13;
+  // Wet things are darker, and their colour is deeper.
+  float grey = dot(raw, vec3(0.30, 0.59, 0.11));
+  raw = mix(raw, max(mix(vec3(grey), raw, 1.22), 0.0) * (1.0 - drinks), s);
+  if (vMade == 4) {
+    // Fur clings together in points.
+    float lock = texture(uNoise, vec2((vQ.x + vQ.z) * 9.0, vQ.y * 1.7) + vWear.y).g;
+    raw *= 1.0 - 0.36 * s * smoothstep(0.45, 0.62, lock); n = normalize(n + (lock - 0.5) * s * vec3(0.9, 0.0, 0.9));
+  }
+  rough = mix(rough, min(rough, lies), s);
+  float side = 1.0 - abs(n.y), lane = (abs(vO.x) > abs(vO.z) ? vQ.z : vQ.x) * 5.5;
+  vec4 r = texture(uNoise, vec2(lane, vQ.y * 0.55 + uEye.w * 0.16) + vWear.y);
+  float run = smoothstep(0.66, 0.74, r.b) * side * smoothstep(0.5, 1.0, vWear.z);
+  rough = mix(rough, 0.06, run); raw *= 1.0 - 0.18 * run; n = normalize(n + (r.rgb - 0.5) * run * 1.3);
+}
 void main() {
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float keep = vF.x;
@@ -191,32 +277,71 @@ void main() {
   vec3 n = normalize(vN);
   float leaf = step(0.001, vM.z);
   if (!gl_FrontFacing && leaf < 0.5 && dot(n, uEye.xyz - vP) < 0.0) n = -n;
-  vec3 raw = vC.rgb;
+  vec3 raw = vC.rgb; float made = vM.x;
+  if (vMade > 0 && aged(raw, made)) discard;
   if (vStuff > 0) {
+    // Two looks at the noise serve every material: each says where to look (g) and how finely (ka, kb). A look inside each branch would cost all of them at once on some machines.
+    vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy, ka = vec2(0.17), kb = vec2(0.83);
+    if (vStuff < 4) { g = vStuff == 1 ? vec2(vP.x, vP.y + vP.z) : vStuff == 2 ? vec2(vP.y, vP.x + vP.z) : vec2(vP.z, vP.x + vP.y); ka = vec2(0.055, 0.62); kb = vec2(0.16, 2.3); }
+    else if (vStuff == 5) { g = vP.xz; ka = vec2(0.9); }
+    else if (vStuff == 6) { ka = vec2(0.13); kb = vec2(0.71); }
+    else if (vStuff == 7) { ka = vec2(0.12); kb = f.y > 0.6 ? vec2(0.95) : vec2(0.95, 0.07); }
+    else if (vStuff == 8) { g = vP.xy; ka = vec2(1.3); }
+    else if (vStuff == 9) { g = vec2(f.x > f.z ? vP.z : vP.x + 3.7, vP.y); ka = vec2(0.9, 0.144); kb = vec2(0.33, 0.231); }
+    vec4 a = texture(uNoise, g * ka), b = texture(uNoise, g * kb + 0.37);
     if (vStuff < 4) {
       // Fibres run along the plank, with darker rings between them and now and then a knot.
-      vec2 g = vStuff == 1 ? vec2(vP.x, vP.y + vP.z) : vStuff == 2 ? vec2(vP.y, vP.x + vP.z) : vec2(vP.z, vP.x + vP.y);
-      vec4 a = texture(uNoise, g * vec2(0.055, 0.62)), b = texture(uNoise, g * vec2(0.16, 2.3) + 0.37);
       float ring = 0.5 + 0.5 * sin(g.y * 46.0 + a.g * 21.0);
       raw *= 0.60 + 0.52 * a.r + 0.30 * b.g - 0.16 * ring * ring;
-      raw *= mix(vec3(1.0), vec3(0.42, 0.34, 0.30), smoothstep(0.86, 0.97, texture(uNoise, g * vec2(0.07, 0.17)).a));
-    } else if (vStuff < 5) {
+      raw *= mix(vec3(1.0), vec3(0.42, 0.34, 0.30), smoothstep(0.86, 0.97, a.a));
+      // Out in the salt wind paint cracks and comes away in long flakes, and the wood under it has gone grey.
+      float paint = smoothstep(0.0, 0.05, max(vC.g, vC.b) - vC.r) * step(0.5, abs(uTiltK.w - 1.0));
+      raw = mix(raw, vec3(0.215, 0.165, 0.120) * (0.55 + 0.6 * b.g + 0.25 * a.r), paint * smoothstep(0.56, 0.60, a.b * 0.72 + b.g * 0.36) * 0.85);
+    } else if (vStuff == 4) {
       // Earth and stone: blotches, pits, and a surface that is not quite flat.
-      vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy;
-      vec4 a = texture(uNoise, g * 0.17), b = texture(uNoise, g * 0.83 + 0.21);
       raw *= 0.52 + 0.55 * a.r + 0.42 * b.g;
       raw *= mix(vec3(1.07, 1.0, 0.91), vec3(0.92, 0.99, 1.09), smoothstep(0.35, 0.65, a.b));
       raw *= 1.0 - 0.24 * smoothstep(0.66, 0.90, b.a);
       n = normalize(n + (b.rgb - 0.5) * 0.75);
-    } else {
+    } else if (vStuff == 5) {
       // Over one thread, under the next. The threads go before they are too fine to draw.
-      vec2 g = vP.xz * 28.0; float fine = 1.0 - smoothstep(0.25, 0.6, fwidth(g.x) + fwidth(g.y) * 0.5);
-      vec2 t = abs(fract(g) - 0.5) * 2.0; float over = mod(floor(g.x) + floor(g.y), 2.0);
-      raw *= 0.86 + 0.28 * texture(uNoise, vP.xz * 0.9).r - 0.34 * fine * mix(t.x * t.x, t.y * t.y, over);
+      vec2 h = vP.xz * 28.0; float fine = 1.0 - smoothstep(0.25, 0.6, fwidth(h.x) + fwidth(h.y) * 0.5);
+      vec2 t = abs(fract(h) - 0.5) * 2.0; float over = mod(floor(h.x) + floor(h.y), 2.0);
+      raw *= 0.86 + 0.28 * a.r - 0.34 * fine * mix(t.x * t.x, t.y * t.y, over);
+    } else if (vStuff == 6) {
+      // Tin: rust eats it from the seams, in blooms, and what is left still shines.
+      float rust = smoothstep(0.52, 0.68, a.r * 0.72 + b.g * 0.34);
+      raw *= 0.80 + 0.40 * b.r;
+      raw = mix(raw, mix(vec3(0.130, 0.042, 0.018), vec3(0.330, 0.125, 0.045), b.b), rust * 0.78);
+      made = mix(made * 0.85, 0.95, rust);
+    } else if (vStuff == 7) {
+      // Lime plaster: rain draws grey streaks down it, damp blooms, and hairline cracks wander.
+      raw *= 0.86 + 0.24 * a.r;
+      raw = mix(raw, raw * vec3(0.66, 0.66, 0.60), smoothstep(0.54, 0.74, b.r * 0.75 + a.g * 0.28) * 0.75);
+      raw *= 1.0 - 0.40 * smoothstep(0.012, 0.003, abs(a.r - a.g)) * smoothstep(0.50, 0.62, a.b);
+    } else if (vStuff == 8) raw *= 0.90 + 0.16 * a.r;
+    else if (vStuff == 9) {
+      // Bark: furrows run up the trunk and split, moss climbs from the foot on the side away from the sun, and lichen dots the rest.
+      float groove = smoothstep(0.24, 0.02, abs(a.r - 0.5) * 2.0);
+      raw *= (0.78 + 0.50 * a.g) * (1.0 - 0.62 * groove);
+      raw = mix(raw, raw * 0.5 + vec3(0.175, 0.185, 0.140), smoothstep(0.60, 0.70, b.g) * 0.55);
+      float moss = smoothstep(0.42, 0.66, b.r * 0.60 + a.b * 0.18 + max(n.y, 0.0) * 0.35 - dot(n.xz, uSunDir.xz) * 0.16 + 0.22 * smoothstep(1.7, 0.1, vP.y));
+      raw = mix(raw, mix(vec3(0.030, 0.062, 0.014), vec3(0.120, 0.190, 0.040), a.g), moss * 0.85);
+      n = normalize(n + (a.rgb - 0.5) * 0.7);
+    } else {
+      // A boulder: chipped faces, pale lichen, and moss wherever rain can lie.
+      raw *= 0.50 + 0.52 * a.r + 0.50 * b.g;
+      raw = mix(raw, vec3(0.40, 0.41, 0.33), smoothstep(0.66, 0.74, b.r * 0.6 + a.g * 0.45) * 0.45);
+      float moss = smoothstep(0.62, 0.80, n.y * 0.62 + b.r * 0.42 + (a.b - 0.5) * 0.7);
+      raw = mix(raw, mix(vec3(0.034, 0.070, 0.016), vec3(0.150, 0.225, 0.045), b.g), moss * 0.92);
+      n = normalize(n + (b.rgb - 0.5) * mix(0.55, 0.9, moss));
     }
   }
-  float rough = mix(vM.x, vM.x * 0.55, uSky.w * smoothstep(0.2, 0.9, n.y));
-  vec3 base = raw * mix(1.0, 0.72, uSky.w * (1.0 - leaf * 0.5));
+  // Whoever carries their own wet is as wet as that, and not as wet as the ground.
+  float wet = vWear.z >= 0.0 ? 0.0 : uSky.w;
+  if (vWear.z > 0.0) soak(raw, made, n);
+  float rough = mix(made, made * 0.55, wet * smoothstep(0.2, 0.9, n.y));
+  vec3 base = raw * mix(1.0, 0.72, wet * (1.0 - leaf * 0.5));
   vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0);
   if (uHero > 0.5) {
     vec3 v = normalize(uEye.xyz - vP); float e = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.2);
@@ -240,13 +365,27 @@ void main() { vec3 n; vec3 p = place(n); vKeep = iFx.x; gl_Position = uSunView *
   fs: HEAD + `in float vKeep; void main() { if (vKeep < 0.5) discard; }`,
 };
 
+const ROLL = `uniform highp sampler2D uNoise;
+float rolling(vec2 w) { return textureLod(uNoise, w * 0.0055 + 0.2, 0.0).r * 2.1; }`;
+// Waves come in sets. x is how far through its wave this spot is, 0 as the crest passes; y how high that wave will climb the sand, in metres.
+// Ground and sea both ask, so the foam that breaks offshore is the foam that runs up the beach.
+const SWELL = `
+// The roll bends the crests. It changes over tens of metres, so the corners of the ground and the water carry it and no point has to look it up.
+vec2 swell(float roll, float d) {
+  float q = uEye.w * 0.13 + roll + d * 0.62, id = floor(q);
+  return vec2(q - id, (0.10 + 0.17 * fract(sin(id * 12.99) * 437.58)) * (1.0 + uSunDir.w * 0.45));
+}
+// How far up it is now: quick to come, slow to go.
+float climb(vec2 s) { return s.y * smoothstep(0.0, 0.26, s.x) * (1.0 - smoothstep(0.30, 0.94, s.x)); }
+`;
+
 export const ground = {
-  vs: HEAD + FRAME + `
+  vs: HEAD + FRAME + ROLL + `
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNor; layout(location=2) in vec4 aCol;
-out vec3 vP; out vec3 vN; out vec2 vK;
-void main() { vP = aPos; vN = aNor.xyz; vK = aCol.rg * aCol.rg; gl_Position = uView * vec4(aPos, 1.0); }`,
-  fs: HEAD + FRAME + LIGHT + `
-in vec3 vP; in vec3 vN; in vec2 vK;
+out vec3 vP; out vec3 vN; out vec2 vK; out float vRoll;
+void main() { vRoll = rolling(aPos.xz); vP = aPos; vN = aNor.xyz; vK = aCol.rg * aCol.rg; gl_Position = uView * vec4(aPos, 1.0); }`,
+  fs: HEAD + FRAME + LIGHT + SWELL + `
+in vec3 vP; in vec3 vN; in vec2 vK; in float vRoll;
 uniform sampler2D uSplat, uSoil, uTurf;
 out vec4 o;
 void main() {
@@ -254,7 +393,7 @@ void main() {
   mat2 r1 = mat2(0.829, 0.559, -0.559, 0.829), r2 = mat2(0.454, -0.891, 0.891, 0.454);
   vec4 n1 = texture(uNoise, r1 * w * 0.031), n2 = texture(uNoise, r2 * w * 0.133 + 0.3);
   vec3 n = normalize(vN);
-  vec3 c; float rough = 0.95, ao = 1.0;
+  vec3 c; float rough = 0.95, ao = 1.0, pud = 0.0, brim = 0.0;
   if (uCone.w > 0.5) {
     c = vec3(0.030, 0.024, 0.020) * (0.6 + n2.r * 0.8);
   } else {
@@ -262,9 +401,14 @@ void main() {
     ao = texture(uSplat, w / 128.0 + 0.5).a;
     // Earth and turf, painted in game/art/soil.blood. Each is laid twice, turned and shifted, and one gives way to the other in patches, so no eye finds the repeat.
     float swap = smoothstep(0.44, 0.56, n2.b);
+#if PLAIN
+    vec4 e = texture(uSoil, r1 * w * 0.34), g = texture(uTurf, r2 * w * 0.40);
+    e.ba = (e.ba - 0.5) * r1; g.ba = (g.ba - 0.5) * r2;
+#else
     vec4 e1 = texture(uSoil, r1 * w * 0.34), e2 = texture(uSoil, r2 * w * 0.29 + 0.37), g1 = texture(uTurf, r2 * w * 0.40), g2 = texture(uTurf, r1 * w * 0.35 + 0.61);
     e1.ba = (e1.ba - 0.5) * r1; e2.ba = (e2.ba - 0.5) * r2; g1.ba = (g1.ba - 0.5) * r2; g2.ba = (g2.ba - 0.5) * r1;
     vec4 e = mix(e1, e2, swap), g = mix(g1, g2, swap);
+#endif
     float stone = smoothstep(0.30, 0.42, e.g), high = step(2.5, uTiltK.w), t = vK.x;
     // Whichever stands higher at the border wins it, so grass ends in blades and stones stick out of it.
     float stand = (e.r - g.r) * 0.55;
@@ -298,22 +442,40 @@ void main() {
     vec3 rock = mix(vec3(0.070, 0.067, 0.074), vec3(0.19, 0.175, 0.165), n2.r) * mix(0.6, 1.35, smoothstep(0.2, 0.7, e.r));
     float crag = clamp(vK.y + smoothstep(0.86, 0.68, n.y), 0.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, n.y) * 0.4);
     c = mix(c, rock, crag);
-    // Wet sand, then caustics under the shallows.
-    float wash = 0.10 + 0.07 * sin(uEye.w * 0.9 + n1.r * 9.0);
-    float wet = smoothstep(wash + 0.16, wash - 0.04, vP.y);
+    // Sand the waves reach stays dark, and each wave runs up it as a thin sheet with a lace of foam, then drains back.
+    float film = 0.0, froth = 0.0;
+    float wet = smoothstep(0.34, 0.16, vP.y + (n1.r - 0.5) * 0.10);
+    // Only where there is sand: a hollow inland is not the beach.
+    float strand = smoothstep(0.25, 0.65, s.g); wet *= strand;
+    if (vP.y < 0.45 && high < 0.5 && strand > 0.0) {
+      vec2 sw = swell(vRoll, 0.0);
+      float deep = climb(sw) - vP.y - (n2.r - 0.5) * 0.045 - (e.r - 0.42) * 0.02;
+      film = smoothstep(0.0, 0.014, deep) * strand;
+      vec4 torn = texture(uNoise, w * 0.40 + vec2(0.0, uEye.w * 0.02)); float lace = torn.r - torn.g;
+      froth = film * max(smoothstep(0.045, 0.004, deep + lace * 0.05), smoothstep(0.075, 0.02, abs(lace)) * smoothstep(0.80, 0.20, sw.x) * 0.50);
+      // What a wave leaves behind at its highest: a thin line of foam, going out.
+      float line = sw.y - vP.y - (n2.r - 0.5) * 0.045;
+      froth = max(froth, smoothstep(0.012, 0.0, abs(line)) * smoothstep(0.28, 0.34, sw.x) * smoothstep(0.9, 0.4, sw.x) * smoothstep(0.35, 0.6, e.r + n2.g * 0.3) * 0.5);
+      wet = max(wet, film);
+    } else if (high > 0.5) wet = smoothstep(0.22, 0.02, vP.y);
     c *= mix(1.0, 0.52, wet); rough = mix(rough, 0.28, wet);
+    c = mix(c, c * vec3(0.70, 0.92, 0.90) + vec3(0.0, 0.030, 0.032), film); rough = mix(rough, 0.07, film);
+    c = mix(c, vec3(0.86, 0.90, 0.90), froth * 0.85);
     if (vP.y < 0.05) {
       float k = texture(uNoise, w * 0.22 + uEye.w * vec2(0.021, 0.013)).r - texture(uNoise, w * 0.22 - uEye.w * vec2(0.017, 0.022) + 0.4).r;
       c *= 1.0 + 1.4 * pow(1.0 - min(abs(k) * 5.0, 1.0), 4.0) * smoothstep(-2.5, -0.1, vP.y);
     }
     // Rain fills the low places first: puddles creep out from between the stones.
-    float pud = uSky.w * smoothstep(0.54, 0.60, n1.r + s.r * 0.06 + (0.42 - e.r) * 0.10) * (1.0 - shore) * (1.0 - crag);
-    c *= mix(1.0, 0.62, uSky.w); c = mix(c, c * 0.62 + vec3(0.010, 0.014, 0.018), pud); rough = mix(rough, 0.05, pud);
-    n = normalize(n + vec3(tip.x, 0.0, tip.y) * 1.9 * rise * (1.0 - pud));
+    float low = n1.r * 0.60 + n2.r * 0.40 + s.r * 0.05 + (0.42 - e.r) * 0.10, dry = (1.0 - shore) * (1.0 - crag) * smoothstep(0.30, 0.50, uSky.w);
+    pud = dry * smoothstep(0.646, 0.659, low); brim = dry * smoothstep(0.612, 0.648, low);
+    c *= mix(1.0, 0.62, uSky.w); c *= 1.0 - 0.38 * brim; rough = mix(rough, 0.05, pud);
+    n = normalize(n + vec3(tip.x, 0.0, tip.y) * 1.9 * rise * (1.0 - pud) * (1.0 - film * 0.85));
   }
   // Ground is the stage: less colour and less speckle than whoever stands on it.
   if (uCone.w < 0.5) { float q = dot(c, vec3(0.3, 0.55, 0.15)); vec3 calm = mix(vec3(q), c, 0.93); calm = calm * mix(1.0, pow(0.16 / max(q, 0.02), 0.20), 0.8); c = calm * 0.97; }
   vec3 done = lit(c, n, vP, rough, ao, 0.0, 0.0) * mix(0.72, 1.0, ao);
+  // Still water shows the sky, clouds and all, and a little of the mud under it.
+  done = mix(done, done * 0.45 + uSky.rgb * mix(vec3(0.17, 0.20, 0.23), vec3(0.40, 0.44, 0.47), smoothstep(0.35, 0.65, n2.b)) * ao, pud * 0.88);
   // Below the edge of the highlands lies cloud.
   if (uTiltK.w > 2.5) done = mix(done, (vec3(0.74, 0.80, 0.82) + (texture(uNoise, w * 0.02 + uEye.w * 0.004).r - 0.5) * 0.35) * (uSky.rgb * 0.7 + uSunCol.rgb * 0.2), smoothstep(-1.5, -8.0, vP.y) * 0.94);
   o = vec4(fogged(done, vP), 1.0);
@@ -321,28 +483,42 @@ void main() {
 };
 
 export const sea = {
-  vs: HEAD + FRAME + `
+  vs: HEAD + FRAME + ROLL + `
 layout(location=0) in vec3 aPos; layout(location=2) in vec4 aCol; layout(location=9) in vec2 aDeep;
-out vec3 vP; out vec2 vK;
+out vec3 vP; out vec2 vK; out float vRoll;
 void main() {
+  vRoll = rolling(aPos.xz);
   vec3 p = aPos; float d = aDeep.x;
   float h = smoothstep(0.0, 2.2, d);
   p.y += (sin(p.x * 0.42 + uEye.w * 1.1) * 0.05 + sin(p.z * 0.33 - uEye.w * 0.9 + p.x * 0.13) * 0.05) * h * (1.0 + uSunDir.w * 2.5);
   vP = p; vK = aDeep; gl_Position = uView * vec4(p, 1.0);
 }`,
-  fs: HEAD + FRAME + LIGHT + `
-in vec3 vP; in vec2 vK; out vec4 o;
+  fs: HEAD + FRAME + LIGHT + SWELL + `
+in vec3 vP; in vec2 vK; in float vRoll; out vec4 o;
 void main() {
   if (vK.x < -0.12) discard;
   vec2 w = vP.xz; float t = uEye.w;
   float a = texture(uNoise, w * 0.055 + t * vec2(0.008, 0.005)).r;
   float b = texture(uNoise, w * 0.12 - t * vec2(0.013, -0.009)).g;
   float c2 = texture(uNoise, w * 0.31 + t * vec2(0.02, 0.026)).b;
-  vec3 n = normalize(vec3((a - b) * 0.8 + (c2 - 0.5) * 0.35, 1.0, (b - c2) * 0.55));
-  float d = max(vK.x, 0.0);
-  vec3 body = mix(vec3(0.10, 0.52, 0.47), vec3(0.010, 0.135, 0.215), smoothstep(0.1, 2.7, d + (a - 0.5)));
+  float d = max(vK.x, 0.0), high = step(2.5, uTiltK.w);
+  vec2 sw = swell(vRoll, d + (b - 0.5) * 0.35);
+  // Which way is out to sea, from how the depth changes across the picture.
+  vec2 wx = dFdx(w), wy = dFdy(w); float dx = dFdx(vK.x), dy = dFdy(vK.x), det = wx.x * wy.y - wx.y * wy.x;
+  vec2 out_ = vec2(wy.y * dx - wx.y * dy, wx.x * dy - wy.x * dx) / (abs(det) < 1e-9 ? 1e-9 : det); out_ /= max(length(out_), 1e-4);
+  // The face of a wave leans to the land and its back to the sea.
+  float lift = smoothstep(0.80, 0.99, sw.x);
+  float back = smoothstep(0.30, 0.02, sw.x), tall = smoothstep(2.6, 0.7, d) * smoothstep(0.02, 0.2, d) * (1.0 - high);
+  vec2 lean = out_ * (back * 0.22 - lift * 0.42) * tall;
+  vec3 n = normalize(vec3((a - b) * 0.8 + (c2 - 0.5) * 0.35 + lean.x, 1.0, (b - c2) * 0.55 + lean.y));
+  // Pale over the sand, turquoise in the lagoon, ink past the reef; dark heads of coral show through, and light comes through a wave about to break.
+  float far = d + (a - 0.5) * 0.7;
+  vec3 body = mix(vec3(0.16, 0.62, 0.53), vec3(0.020, 0.300, 0.340), smoothstep(0.1, 1.3, far));
+  body = mix(body, vec3(0.006, 0.090, 0.180), smoothstep(1.2, 3.0, far));
+  float coral = texture(uNoise, w * 0.045 + 0.7).g + (b - 0.5) * 0.35;
+  body *= 1.0 - 0.45 * smoothstep(0.56, 0.64, coral) * smoothstep(0.5, 1.0, d) * smoothstep(3.4, 2.0, d) * (1.0 - high);
+  body += vec3(0.05, 0.20, 0.15) * lift * tall;
   // Mountain water: clear brown over the stones, black in the deep, and hardly any surf.
-  float high = step(2.5, uTiltK.w);
   body = mix(body, mix(vec3(0.115, 0.150, 0.085), vec3(0.008, 0.040, 0.046), smoothstep(0.1, 1.5, d + (a - 0.5) * 0.4)), high);
   body *= mix(1.0, 0.5, uSunDir.w);
   float sh = shadow(vP, vec3(0.0, 1.0, 0.0));
@@ -351,22 +527,24 @@ void main() {
   float sp = pow(max(dot(n, h), 0.0), 260.0) * 7.0 * sh;
   float fr = 0.03 + 0.5 * pow(1.0 - max(dot(n, v), 0.0), 4.0);
   vec3 c = body * (uSky.rgb * 0.8 + uSunCol.rgb * 0.42 * (0.4 + 0.6 * sh)) + uSky.rgb * fr + uSunCol.rgb * sp;
-  // Swash: foam bands that run up the beach and dissolve, and broken water on the reef.
-  float swash = sin(d * 7.0 + t * 1.15 + a * 7.0) * 0.5 + 0.5;
-  float foam = smoothstep(0.62, 0.9, swash + (c2 - 0.5) * 0.9) * smoothstep(0.75, 0.05, d);
-  foam = max(foam, smoothstep(0.17, 0.02, d + (b - 0.5) * 0.16));
+  // Each wave lifts as it comes in, whitens as it breaks, and trails torn foam behind it.
+  float lace = abs(a - b + (c2 - 0.5) * 0.30), breaking = smoothstep(1.35, 0.45, d);
+  float foam = smoothstep(0.13, 0.02, sw.x + (c2 - 0.5) * 0.12) * breaking * step(0.0, sw.x);
+  foam = max(foam, smoothstep(0.075, 0.02, lace) * smoothstep(0.62, 0.05, sw.x) * smoothstep(1.7, 0.3, d) * 0.72);
+  foam = max(foam, smoothstep(0.10, 0.0, d - climb(swell(vRoll, 0.0)) * 0.2 + (c2 - 0.5) * 0.10) * 0.55);
+  // Broken water on the reef, further out.
   foam = max(foam, smoothstep(0.60, 0.72, b * 0.6 + a * 0.55 + sin(d * 2.1 - t * 0.7) * 0.05) * smoothstep(1.7, 2.5, d) * 0.55);
   // The river runs south, and only breaks up where it is thin or falling.
   float run = texture(uNoise, vec2(w.x * 0.34, w.y * 0.07 - t * 0.11)).r;
   float thin = smoothstep(0.62, 0.74, run) * smoothstep(0.75, 0.15, d) * 0.6 + smoothstep(-0.15, -0.8, vP.y) * smoothstep(0.42, 0.62, texture(uNoise, vec2(w.x * 0.5, w.y * 0.16 - t * 0.5)).g);
   foam = mix(foam, thin * smoothstep(-31.0, -25.0, w.y), high);
   c = mix(c, (uSky.rgb * 0.7 + uSunCol.rgb * 0.33) * vec3(0.95, 0.98, 1.0), clamp(foam, 0.0, 0.92));
-  float alpha = clamp(smoothstep(-0.06, 1.7, d) * 0.9 + 0.22 * smoothstep(-0.05, 0.1, d) + foam * 0.8 + sp, 0.0, 1.0);
+  float alpha = clamp(smoothstep(-0.06, 1.7, d) * 0.9 + 0.22 * smoothstep(-0.05, 0.1, d) + foam * 0.8 + sp, 0.0, 1.0) * max(high, smoothstep(0.01, 0.26, vK.x)); // The sea thins to nothing before it dips under the sand, so the edge never shows as a line.
   o = vec4(fogged(c, vP), alpha);
 }`,
 };
 
-// Whatever lies flat on a floor or a wall. The numbers are those in game/art/marks.blood: 0 a spray, 1 a pool, 2 a bullet hole.
+// Whatever lies flat on a floor or a wall. The numbers are those in game/art/marks.blood: 0 a spray, 1 a pool, 2 a bullet hole, 3 a footprint.
 export const marks = {
   vs: HEAD + FRAME + `
 layout(location=0) in vec2 aQ;
@@ -387,6 +565,21 @@ in vec2 vQ; in vec3 vP; flat in vec3 vN; flat in vec3 vT; flat in vec4 vK; flat 
 vec3 hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 void main() {
   float seed = vK.y, dry = vK.z, r = length(vQ), a, thick; vec3 n = vN;
+  if (vK.x > 2.5) {
+    // Pressed into sand or mud: three toes and a heel for a bird, a pad and toes for a paw, two halves for a hoof. The far edge catches the light.
+    vec2 q = vec2(abs(vQ.x), vQ.y); float e;
+    if (vS < 0.25) {
+      vec2 m = vec2(vQ.x, vQ.y + 0.25), k = vec2(abs(m.x), m.y), t = vec2(0.62, 0.78);
+      e = min(length(m - vec2(0.0, clamp(m.y, -0.45, 1.1))) - 0.20 + 0.06 * m.y, length(k - t * clamp(dot(k, t) / dot(t, t), 0.0, 1.0)) - 0.17);
+    } else if (vS < 0.75) e = min(length((vQ + vec2(0.0, 0.28)) * vec2(0.9, 1.15)) - 0.42, min(length(q - vec2(0.17, 0.62)) - 0.17, length(q - vec2(0.50, 0.32)) - 0.16));
+    else e = length((q - vec2(0.27, 0.05)) * vec2(1.8, 0.85)) - 0.42;
+    e += (texture(uNoise, vP.xz * 1.7 + seed).r - 0.5) * 0.14;
+    vec2 g = vec2(dFdx(e), dFdy(e)); vec3 slope = dFdx(vP) * g.x + dFdy(vP) * g.y;
+    float in_ = smoothstep(0.05, -0.08, e), rim = smoothstep(0.22, 0.04, e) * (1.0 - in_);
+    a = max(in_ * 0.78, rim * 0.38) * vK.w; if (a < 0.01) discard;
+    n = normalize(n + normalize(slope + vec3(1e-5)) * (in_ * smoothstep(-0.25, 0.0, e) - rim) * 0.8);
+    o = vec4(fogged(lit(mix(vec3(0.74, 0.60, 0.40), vec3(0.20, 0.13, 0.075), in_), n, vP, 0.95, 1.0, 0.0, 0.0), vP), a); return;
+  }
   if (vK.x > 1.5) {
     // A dark hole in a pale, splintered rim.
     float t = atan(vQ.y, vQ.x), q = r * (1.0 + 0.16 * sin(t * 5.0 + seed * 40.0) + 0.10 * sin(t * 9.0 - seed * 70.0));
@@ -457,6 +650,31 @@ void main() {
   else if (vK < 3.5) { a = smoothstep(0.16, 0.0, abs(r - 0.82)) * vC.a; add = 0.5; }
   else if (vK < 4.5) { float t = atan(vQ.y, vQ.x); float s = 0.42 + 0.5 * pow(abs(cos(t * 2.5 + vS)), 6.0); a = smoothstep(s, s * 0.25, r); add = 1.0; }
   else if (vK < 5.5) { a = pow(max(1.0 - r, 0.0), 2.0) * vC.a; add = 1.0; }
+  else if (vK > 10.5) {                 // small wings, from above, head at the top: 11 a butterfly, 12 a dragonfly, 13 a bat, 14 a gull, 15 a fish
+    float x = abs(vQ.x), y = vQ.y, wing, body;
+    if (vK < 11.5) {
+      float f = x / (0.22 + 0.78 * abs(sin(vS)));
+      float fore = step(length(vec2((f - 0.50) * 1.0, (y - 0.32 - f * 0.25) * 1.25)), 0.50), hind = step(length(vec2((f - 0.36) * 1.25, (y + 0.36 + f * 0.1) * 1.3)), 0.42);
+      wing = max(fore, hind); body = step(length(vec2(vQ.x * 9.0, y * 1.25)), 0.75);
+      float edge = max(fore * smoothstep(0.34, 0.50, length(vec2(f - 0.50, (y - 0.32 - f * 0.25) * 1.25))), hind * (1.0 - fore) * smoothstep(0.28, 0.42, length(vec2((f - 0.36) * 1.25, (y + 0.36 + f * 0.1) * 1.3))));
+      c = mix(c, vec3(0.03, 0.02, 0.02), max(edge * 0.75, body)); a = max(wing, body) * vC.a; c *= amb;
+    } else if (vK < 12.5) {
+      wing = max(step(abs(y - 0.42 - x * 0.10), 0.115 * (1.1 - x * 0.35)), step(abs(y - 0.12 + x * 0.12), 0.115 * (1.1 - x * 0.35))) * step(x, 0.97);
+      body = max(step(length(vec2(vQ.x * 6.0, (y - 0.42) * 2.2)), 0.75), step(x, 0.055) * step(y, 0.4)); 
+      a = max(wing * 0.34, body) * vC.a; c = mix(vec3(0.75, 0.85, 0.90), c, body) * amb;
+    } else if (vK < 13.5) {
+      float f = x / (0.35 + 0.65 * abs(sin(vS)));
+      wing = step(f, 1.0) * step(y, 0.45 - f * f * 0.35) * step(-0.12 - 0.34 * f + 0.20 * abs(sin(f * 9.4)), y); body = step(length(vec2(vQ.x * 4.5, y - 0.12)), 0.55);
+      a = max(wing, body) * vC.a; c *= amb;
+    } else if (vK < 14.5) {
+      float f = x / max(abs(sin(vS)), 0.35), bow = 0.30 + 0.34 * f - 0.72 * f * f;
+      wing = step(f, 1.0) * step(abs(y - bow), 0.17 * (1.05 - f)); body = step(length(vec2(vQ.x * 6.5, (y - 0.12) * 1.15)), 0.78); float tail = step(x, 0.02 - 0.09 * y) * step(-0.90, y) * step(y, -0.5);
+      a = max(wing, max(body, tail)) * vC.a; c = mix(c, c * 0.62, wing * (1.0 - body)); c = mix(c, vec3(0.02), wing * smoothstep(0.80, 0.84, f)); c = mix(c, vec3(0.80, 0.45, 0.08) * step(0.5, vC.r), step(0.80, y) * body); c *= amb;
+    } else {
+      body = step(length(vec2(vQ.x * 1.5, y * 1.1 - 0.15)), 0.80); float tail = step(x, 0.10 - (y + 0.55) * 1.5) * step(-0.98, y) * step(y, -0.52);
+      a = max(body, tail) * vC.a; c = mix(c, c * 0.45, smoothstep(0.35, 0.0, x)) * amb * 1.4;
+    }
+  }
   else if (vK > 9.5) {                  // a bird from above, head at the top: swept wings that shorten as they beat
     float x = abs(vQ.x) / (0.4 + 0.6 * abs(sin(vS))), y = vQ.y;
     float wing = step(x, 1.0) * step(abs(y - 0.28 + 0.62 * x * x), 0.30 * (1.0 - x * 0.75));
@@ -564,7 +782,7 @@ const FULL = HEAD + `out vec2 vT; void main() { vec2 p = vec2((gl_VertexID << 1)
 export const occlude = {
   vs: FULL,
   fs: HEAD + FRAME + `
-in vec2 vT; uniform highp sampler2D uDepth; uniform highp sampler2DShadow uShadow; uniform vec4 uProj; out vec4 o;  // near, far, x scale, y scale
+in vec2 vT; uniform highp sampler2D uDepth; uniform highp sampler2DShadow uShadow; uniform vec4 uProj; uniform float uBeams; out vec4 o;  // near, far, x scale, y scale
 float z(vec2 t) { float d = texture(uDepth, t).r * 2.0 - 1.0; return 2.0 * uProj.x * uProj.y / (uProj.y + uProj.x - d * (uProj.y - uProj.x)); }
 vec3 at(vec2 t) { float d = z(t); return vec3((t * 2.0 - 1.0) * uProj.zw * d, d); }
 void main() {
@@ -573,8 +791,8 @@ void main() {
   if (n.z > 0.0) n = -n;
   float a = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float occ = 0.0;
-  for (int i = 0; i < 9; i++) {
-    float f = (float(i) + 0.5) / 9.0, r = f * 0.75;
+  for (int i = 0; i < NOOKS; i++) {
+    float f = (float(i) + 0.5) / float(NOOKS), r = f * 0.75;
     float t = a + float(i) * 2.4;
     vec2 q = vT + vec2(cos(t), sin(t)) * r / (p.z * uProj.zw * 2.0);
     vec3 d = at(q) - p;
@@ -582,7 +800,7 @@ void main() {
     occ += max(dot(n, d) / (l + 0.001) - 0.12, 0.0) * smoothstep(1.3, 0.3, l);
   }
   float beam = 0.0;
-  if (uMisc.x > 0.01) {
+  if (uBeams > 0.5 && uMisc.x > 0.01) {
     // From the ground up towards the eye, as far as the eaves, and only within the room: out of doors all air is lit, and would be haze. Air is only seen to be lit where what lies behind it is not.
     vec2 e = (vT * 2.0 - 1.0) * uProj.zw * p.z; float bk = -uTiltK.x * e.y - uTiltK.y * p.z;
     vec3 q = uEye.xyz + vec3(uTurn.y * e.x + uTurn.x * bk, uTiltK.y * e.y - uTiltK.x * p.z, -uTurn.x * e.x + uTurn.y * bk);
@@ -593,7 +811,7 @@ void main() {
     for (int i = 0; i < 8; i++, q += up) { vec4 s = uSunView * vec4(q, 1.0); vec2 w = max(uRoom.xy - q.xz, q.xz - uRoom.zw); if (max(max(w.x, w.y), q.y - uMe.y - 2.7) > 0.0) continue; vec3 c = s.xyz * 0.5 + 0.5; beam += min(textureLod(uShadow, c + vec3(0.0017, 0.0017, -0.001), 0.0), textureLod(uShadow, c - vec3(0.0017, 0.0017, 0.001), 0.0)); }
     beam /= 8.0;
   }
-  o = vec4(clamp(1.0 - occ / 9.0 * 2.3, 0.0, 1.0), beam, 0.0, 1.0);
+  o = vec4(clamp(1.0 - occ / float(NOOKS) * 2.3, 0.0, 1.0), beam, 0.0, 1.0);
 }`,
 };
 
@@ -633,9 +851,11 @@ float z(vec2 t) { float d = texture(uDepth, t).r * 2.0 - 1.0; return 2.0 * uProj
 vec3 film(vec3 x) { x *= 0.62; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main() {
   vec3 c = texture(uColor, vT).rgb;
+#if !PLAIN
   // Edges of the frame go soft, like a photograph of a model.
   float tilt = smoothstep(0.30, 0.52, abs(vT.y - 0.52)) * 0.75;
   c = mix(c, texture(uHalf, vT).rgb, tilt * uTone.x);
+#endif
   float d = z(vT);
   if (uTone.y > 0.5) {
     vec2 px = 1.0 / vec2(textureSize(uAo, 0));
@@ -663,10 +883,12 @@ void main() {
     else if (r < q.z + 1.8) for (int i = -3; i <= 4; i++) open += smoothstep(1.8, 0.35, r - texelFetch(uRays, ivec2((int(j) + i) & 255, 0), 0).r) * (i == -3 ? 1.0 - x : i == 4 ? x : 1.0);
   }
   float seen = eyes * open / 7.0;
-  float dim = (1.0 - seen) * uCone.z;
+  float dim = (1.0 - seen) * min(uCone.z, 1.0), deep = max(uCone.z - 1.0, 0.0);
   float l = dot(c, vec3(0.3, 0.55, 0.15));
-  c = mix(c, vec3(l) * vec3(0.62, 0.80, 1.05) * 0.16 + c * 0.20, dim * 0.86);
+  c = mix(c, (vec3(l) * vec3(0.62, 0.80, 1.05) * 0.16 + c * 0.20) * (1.0 - deep), dim * (0.86 + 0.14 * deep));
+#if !PLAIN
   c += texture(uGlow, vT).rgb * 0.16;
+#endif
   c = film(c * uSunCol.w * 1.32);
   // Grade: warm lights, teal shadows, a little contrast.
   float g = dot(c, vec3(0.3, 0.55, 0.15));
