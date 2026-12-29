@@ -58,8 +58,9 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  friend
   q = await Promise.all(all.map(lines)); check(q.every((s) => /First to 2/.test(s) && /Raphus \| 0/.test(s) && /Sam \| 0/.test(s) && !/Pip \| 0/.test(s)), 'a duel shows its score to all three', q);
   await pass(210); await a.shot(`${out}/friends_duel.jpg`);
   for (const [word, sign] of [['tag sam', /Sam \| \d+ s as it/], ['hideandseek sam', /Sam \| seeking/], ['infected sam', /Sam \| caught/], ['race exit', /Raphus \| \d+ m/], ['kingofthehill', /First to 30 s/], ['gungame', /Pip \| 0/], ['ffa', /First to 10/]]) {
-    await type(a, word, 24); const name = word.split(' ')[0];
-    q = await Promise.all(all.map(lines)); check(q.every((s) => sign.test(s)), `/${name} starts for all three`, q);
+    await type(a, word, 9); const name = word.split(' ')[0];
+    // The news takes as long as the machine is busy, but not for ever.
+    q = await Promise.all(all.map(lines)); for (let i = 0; i < 12 && !q.every((s) => sign.test(s)); i++) { await pass(6); q = await Promise.all(all.map(lines)); } check(q.every((s) => sign.test(s)), `/${name} starts for all three`, q.map((s) => sign.test(s) || s));
     if (name === 'hideandseek') check(!/(Raphus|Pip), \d+ m/.test(q[1]), 'and whoever seeks sees nobody, not even a name', q[1]);
     if (name === 'hideandseek') await b.shot(`${out}/friends_blind.jpg`);
     if (/hide|race|king/.test(name)) { if (name !== 'hideandseek') await pass(210); await a.shot(`${out}/friends_${name}.jpg`); }
