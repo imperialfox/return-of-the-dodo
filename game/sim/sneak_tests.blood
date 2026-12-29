@@ -415,14 +415,14 @@ test "the coat says how it is doing" {
     assert s.cover() is .Known
 }
 
-/// Nobody about but a clerk 12 m off with its back turned, and a dodo that aims at it with a Limelight.
-priv fn green_on() -> Sim {
+/// Nobody about but a clerk 12 m off, and a dodo that aims at it with a Limelight. The clerk has turned this far from the dodo: a quarter turn feels the light but does not see where it is from.
+priv fn green_on(turned: f32) -> Sim {
     let s = by_oneself(0)
     s.hour = 2
     s.pro.worn[0] = loaded(G_CARB, 1.0).with_part(FIT_SIGHT, K_LIME)
     s.me.slot = 0
     assert watcher(mut s, CLERK, 12.0)
-    s.mobs[0].yaw = wrap_pi(s.mobs[0].yaw + PI)
+    s.mobs[0].yaw = wrap_pi(s.mobs[0].yaw + turned)
     let_pass(mut s, 1)
     move s
 }
@@ -430,7 +430,7 @@ priv fn green_on() -> Sim {
 priv fn aiming_at(s: Sim) -> Intent { let w = idle_intent(); w.ax = s.mobs[0].x; w.az = s.mobs[0].z; w }
 
 test "whoever the green line rests on is puzzled at once, and comes about a second later" {
-    let s = green_on()
+    let s = green_on(1.5)
     let (puzzled, sure) = (0u32, 0u32)
     for t in 1..240u32 {
         s.tick(aiming_at(s))
@@ -442,17 +442,52 @@ test "whoever the green line rests on is puzzled at once, and comes about a seco
 }
 
 test "taken off in time, the green line only brings them to look" {
-    let s = green_on()
+    let s = green_on(1.5)
     for _t in 0..20u32 { s.tick(aiming_at(s)) }
     assert s.mobs[0].mood == .Wary
     assert s.flick() && s.lime_off()
+    // Well out of its sight, or it may make the dodo out by itself.
+    let (gone, cx, cz) = (false, s.mobs[0].x, s.mobs[0].z)
+    for n in 0..400u32 {
+        let (x, z) = ((n % 20).to_f32() * 5.0 - 47.0, (n / 20).to_f32() * 5.0 - 47.0)
+        if !gone && dist(x, z, cx, cz) > 25.0 && s.world.walkable(x, z) && !s.world.sees(x, z, cx, cz) { s.god = true; s.put(x, z); gone = true }
+    }
+    assert gone
     let looked = false
-    for _t in 0..90u32 { s.tick(aiming_at(s)); if s.mobs[0].mood == .Investigate { looked = true }; if s.mobs[0].mood == .Combat { break } }
+    for _t in 0..90u32 { s.tick(aiming_at(s)); assert s.mobs[0].mood != .Combat; if s.mobs[0].mood == .Investigate { looked = true } }
     assert looked
 }
 
+test "on a back the green line is not noticed, but a colleague who sees it there is, and brings the other" {
+    let s = green_on(PI)
+    // It would look about by itself, so it is held as it stands.
+    let yaw = s.mobs[0].yaw
+    for _t in 0..180u32 { s.mobs[0].yaw = yaw; s.tick(aiming_at(s)); assert s.mobs[0].mood == .Idle && s.mobs[0].notice == 0.0 }
+    // Another beside it, that has it in view and the dodo not.
+    let q = green_on(PI)
+    let (x, z, a) = (q.mobs[0].x, q.mobs[0].z, q.mobs[0].yaw)
+    let placed = false
+    for n in 0..64u32 {
+        let (side, off) = ((n % 16).to_f32() * TAU / 16.0 + 0.2, 1.5 + (n / 16).to_f32())
+        let (kx, kz) = (x + (a + side).sin() * off, z + (a + side).cos() * off)
+        if placed || !q.world.walkable(kx, kz) || q.world.blocked(kx, kz, 0.4) || !q.world.sees(kx, kz, x, z) { continue }
+        q.add_mob(CLERK, kx, kz, kx, kz, 0.0, 0)
+        q.mobs[1].yaw = yaw_of(x - kx, z - kz)
+        placed = true
+    }
+    assert placed
+    let (puzzled, both) = (false, false)
+    for _t in 0..150u32 {
+        if q.mobs[0].mood == .Idle { q.mobs[0].yaw = a }
+        q.tick(aiming_at(q))
+        if q.mobs[1].mood == .Wary { puzzled = true }
+        if q.mobs[1].mood == .Combat && q.mobs[0].mood != .Idle { both = true }
+    }
+    assert puzzled && both
+}
+
 test "a Limelight that is switched off gives nobody away, helps nobody aim, and stays off on that gun" {
-    let s = green_on()
+    let s = green_on(PI)
     let (tight, plain) = (fitted(s.held()).hip, gun_of(G_CARB).hip)
     assert tight < plain && s.obey(simply(.Lime))
     assert s.lime_off() && !s.lime_lit() && s.gloom() > 0.0 && fitted(s.held()).hip == plain && good_fit(s.held())
