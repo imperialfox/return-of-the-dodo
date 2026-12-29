@@ -63,10 +63,18 @@ pub fn App.lab_sign(mut a: App) {
     let tip = "Spawn items and enemies"
     let k = a.hint(T_MAP)
     let kw = sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0)
-    let more = if a.ui.dev == .Mouse { ",  / types a command" } else { "" }
-    let left = a.ui.w * 0.5 - (kw + 8.0 + a.ui.width(BODY, ts, tip) + a.ui.width(BODY, ts, more)) * 0.5
+    // The mouse has a second key to tell of. A controller finds commands in the pause menu.
+    let two = a.ui.dev == .Mouse
+    let more = "Type a command"
+    let mw = a.ui.width(BODY, ts, tip)
+    let left = a.ui.w * 0.5 - (kw + 8.0 + mw + (if two { 18.0 + 24.0 + 8.0 + a.ui.width(BODY, ts, more) } else { 0.0 })) * 0.5
     let _ = a.key_cap(left, y, k)
-    a.ui.label(BODY, ts, left + kw + 8.0, y, "$tip$more", CREAM, 0.95, .Left)
+    a.ui.label(BODY, ts, left + kw + 8.0, y, tip, CREAM, 0.95, .Left)
+    if two {
+        let next = left + kw + 8.0 + mw + 18.0
+        let q = a.key_cap(next, y, "/")
+        a.ui.label(BODY, ts, next + q + 8.0, y, more, CREAM, 0.95, .Left)
+    }
 }
 
 /// Say one thing at a time: the menu has little room for more.
