@@ -52,8 +52,10 @@ test "a hat comes off once, for everybody alike" {
     assert n == 1 && a.mobs[0].bare == .Some(true)
 }
 
-test "nobody else's hat comes off yet" {
-    for k in [AUDITOR, MACAQUE, BOAR, FACTOR, CHIEF, TRACKER, CARTOGRAPHER, TEMP] { let (a, b) = hat_odds(k); assert a == 0.0 && b == 0.0 }
+test "a macaque keeps its headband and a bailiff has no hat; paper goes easily, a title holds on" {
+    for k in [MACAQUE, BOAR] { let (a, b) = hat_odds(k); assert a == 0.0 && b == 0.0 }
+    for k in [AUDITOR, FACTOR, CHIEF, TRACKER, CARTOGRAPHER, TEMP] { let (a, b) = hat_odds(k); assert a > 0.0 && b > a }
+    assert hat_odds(TEMP).0 > hat_odds(CLERK).0 && hat_odds(CHIEF).0 < hat_odds(CLERK).0
 }
 
 test "a raid from before hats came off still loads, and a bare head is kept" {
