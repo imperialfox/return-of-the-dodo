@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will: the page asks by name.
-pub const TRIALS: [str; 6] = ["rum-still", "engine", "sneaking", "motion-blur", "horde-night", "cartographer"]
+pub const TRIALS: [str; 7] = ["rum-still", "engine", "sneaking", "motion-blur", "horde-night", "cartographer", "factor"]
 
 /// A game standing at the thing to be looked at, or none if nothing goes by that name.
 pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
@@ -45,6 +45,21 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_SHOT)
         let _ = s.bend(C_MORTAL, true)
         s.say("The Cartographer is just ahead. You can be hurt here.")
+        return .Some(move s)
+    }
+    if name == "factor" {
+        // On the mill floor, with his office door ahead and both his clerks at work.
+        let s = Sim.test_room(seed)
+        s.visit(0, 0, FACTOR)
+        // Whoever else works in the mill has the day off.
+        let home = s.post_of(4)
+        s.mobs.retain(|m| m.kind == FACTOR || m.kind == CLERK && dist(m.x, m.z, home.0, home.1) < 6.0)
+        s.pro.worn[0] = loaded(G_CARB, 1.0)
+        s.pro.worn[1] = loaded(G_SHOT, 1.0)
+        s.stock(G_CARB)
+        s.stock(G_SHOT)
+        let _ = s.bend(C_MORTAL, true)
+        s.say("The Factor is in his office, just ahead. You can be hurt here.")
         return .Some(move s)
     }
     if name == "sneaking" {

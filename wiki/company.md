@@ -15,7 +15,7 @@ These are the numbers on Fair. Gentle and Harsh change them; see [Settings and s
 | Auditor | 54 | none | Long Sunday | 24 m | 2.9 m a second | 1.15 s | 34 |
 | Macaque | 48 | none | Triplicate | 15 m | 5 m a second | 0.38 s | 6.5 |
 | Bailiff | 165 | 2 | none | 10 m | 3.6 m a second | 0.8 s | 34 |
-| The Factor | 330 | 2 | The Dissent | 17 m | 2.4 m a second | 0.75 s | 7.5 each, 8 at once |
+| The Factor | 430 | 2 | The Dissent | 17 m | 2.4 m a second | 0.9 s | 11 each, 8 at once |
 | The Chief Bailiff | 380 | 2 | none | 14 m | 3.5 m a second | 0.95 s | 32 |
 | Tracker | 44 | none | none | 11 m | 5.3 m a second | 0.5 s | 15 |
 | The Cartographer | 300 | 1 | Ti-Kreol | 22 m | 3 m a second | 1.1 s | 11 |
@@ -53,9 +53,18 @@ Boars in armour. One snorts, winds up, and charges in a straight line. Dodge to 
 If the charge hits you, about two times in five it stuns you too: you cannot walk or dodge for just under half a second, though you can still aim and shoot. After that you cannot be stunned again for six seconds. A dodge avoids all of it.
 
 ## The Factor
-<!-- also: factor boss chief big rat final hard shotgun -->
+<!-- also: factor boss chief big rat final hard shotgun red wedge cone purse wages overtime coin drawer tins -->
 
-Runs the island from the office at [Belle Misère Mill](places.md), always with two clerks. A shotgun, armour and 330 health, but slow. Bring hard rounds and distance, and do not fight in that doorway. The Factor drops your extinction certificate, two ducats, a morion and an improved shotgun, and often the curator's key.
+Runs the island from the office at [Belle Misère Mill](places.md), always with two clerks. He has 430 health and armour, and he is slow. How the fight goes:
+
+- **Both barrels.** His shot covers a wide wedge, drawn in red on the ground while he aims. When it turns bold he has made up his mind and no longer follows you, so step or roll out of it. Something solid stops it, and so does low cover if you are right behind it.
+- **Loading.** He has two rounds. Then he opens the gun where he stands, for a little over two seconds, and his armour does not count. A gold sign above him shows when. That is the time to shoot.
+- **Wages.** While he has a clerk near he holds up a purse every so often. Hit him while it is up and he drops it, with 80 rupees in it for whoever picks it up. If you don't, two clerks get overtime: for 8 seconds they are quicker and nothing puts them off.
+- **The drawer.** Once, as he drops below half health, he throws three powder tins at once and goes where you can't see him. Don't stay behind your cover. From then on he fires both barrels one after the other.
+
+He won't stand in the yard to be shot at. From far off he goes back to his office and waits for you with the gun up, and comes out after a while if you don't. There is a powder barrel in that office, and it doesn't care who shoots it.
+
+The Factor drops your extinction certificate, two ducats, a morion and an improved shotgun, and often the curator's key. In [horde mode](horde.md) he has only the gun: the same wedge, and the same wait while he loads.
 
 ## The Chief Bailiff
 <!-- also: chief bailiff boss boar pig stamp charge whistle top hat second boss -->
@@ -100,7 +109,7 @@ When it sees you it circles, crouches with a chatter for half a second, and leap
 Hired by the night and met only in [horde mode](horde.md). No gun, no armour and no sense, but there are a great many of them.
 
 ## What they wear
-<!-- also: hat hats cap bareheaded scruffy patched patches worn uniform clothes wet soaked rain look looks -->
+<!-- also: hat hats rat rats cap bareheaded scruffy patched patches worn uniform clothes wet soaked rain look looks -->
 
 The Company pays for one uniform each, so some are fresh and some are mostly patches. It makes no difference to how they fight, and what they carry does not depend on it.
 

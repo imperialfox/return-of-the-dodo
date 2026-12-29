@@ -159,6 +159,36 @@ pub fn App.hoop(mut a: App, x: f32, z: f32, r: f32, hex: u32, al: f32, dot: f32)
     }
 }
 
+/// The ground the Factor's gun covers. It turns with him, thin, and stands still and bold once he has made up his mind.
+priv fn App.fan(mut a: App, i: u64) {
+    let (x, z, yaw) = (a.sim.mobs[i].x, a.sim.mobs[i].z, a.sim.mobs[i].yaw)
+    let sure = a.sim.mobs[i].committed()
+    let up = sim.sat(a.sim.mobs[i].aim / sim.COMMIT)
+    let al: f32 = if sure { 1.0 } else { 0.25 + 0.45 * up }
+    let dot: f32 = if sure { 3.6 } else { 2.4 }
+    let y = a.sim.world.y(x, z) + 0.05
+    for k in 0..=16u32 {
+        let t = yaw + (k.to_f32() / 8.0 - 1.0) * sim.FAN
+        let (dx, dz) = (t.sin(), t.cos())
+        // It ends at a wall, as the shot does.
+        let far = a.sim.world.ray(x, z, dx, dz, sim.FAN_R, sim.LOW, 0.0)
+        let edge = k == 0 || k == 16
+        let r = if edge { 0.9 } else { far }
+        while r <= far {
+            let (px, py, _w) = a.place(x + dx * r, y, z + dz * r)
+            a.ui.fill(rect(px - dot - 1.3, py - dot - 1.3, dot * 2.0 + 2.6, dot * 2.0 + 2.6), INK, al * 0.7, dot + 1.3)
+            a.ui.fill(rect(px - dot, py - dot, dot * 2.0, dot * 2.0), RED, al, dot)
+            r += 0.45
+        }
+    }
+    let (mx, mz) = (a.sim.me.x, a.sim.me.z)
+    let d = sim.dist(x, z, mx, mz)
+    if sure && d < sim.FAN_R && sim.wrap_pi(sim.yaw_of(mx - x, mz - z) - yaw).abs() < sim.FAN + 0.3 / sim.maxf(d, 0.5) && a.sim.world.sees(x, z, mx, mz) && !a.sim.under_cover(x, z) {
+        let (px, py, _w) = a.place(mx, a.sim.world.y(mx, mz) + 2.0, mz)
+        a.ui.label(HEAD, 24.0, px, py, "Move!", CREAM, 0.85 + 0.15 * (a.ui.time * 14.0).sin(), .Mid)
+    }
+}
+
 /// The arc of a throw being aimed, and a closing ring round anything about to go off.
 priv fn App.throws(mut a: App, my: f32) {
     let (mx, mz) = (a.sim.me.x, a.sim.me.z)
@@ -196,6 +226,7 @@ priv fn App.throws(mut a: App, my: f32) {
         a.hoop(x, z, sim.maxf(sim.STAMP_R * sim.sat(1.0 - a.sim.mobs[i].t / a.sim.mobs[i].warning()), 0.15), RED, 0.9, 2.6)
         if sim.dist(x, z, mx, mz) < sim.STAMP_R { let (px, py, _w) = a.place(mx, my + 2.0, mz); a.ui.label(HEAD, 24.0, px, py, "Move!", CREAM, 0.85 + 0.15 * (a.ui.time * 14.0).sin(), .Mid) }
     }
+    for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].kind == sim.FACTOR && a.sim.mobs[i].aim > 0.05 && a.sim.mobs[i].mood == .Combat && a.sim.mobs[i].shown > 0.3 { a.fan(i) } }
     for i in 0..a.sim.pots.len() {
         let q = a.sim.pots[i]
         if q.what != sim.POWDER && q.what != sim.KEG { continue }
@@ -417,6 +448,10 @@ priv fn App.marks(mut a: App, raid: bool) {
         let n = a.sim.mobs[i].notice
         // In the mill nobody was ever unaware, so only a blow about to land is worth a sign.
         if a.sim.drunk(i) { a.stars(x, y + 9.0, 18.0, 6.0) }
+        else if a.sim.mobs[i].paying() { a.ui.sym(26.0 + 3.0 * (a.ui.time * 12.0).sin(), x, y - 6.0, S_COIN, GOLD, shown) }
+        // His gun is open: now.
+        else if a.sim.mobs[i].open_gun() { a.ui.sym(24.0, x, y - 6.0, S_RELOAD, GOLD, shown) }
+        else if a.sim.mobs[i].hurried() { a.ui.sym(17.0, x, y - 3.0, S_COIN, GOLD, shown) }
         else if mood == .Combat && a.sim.mobs[i].t < 1.3 && !a.sim.is_horde() || mood == .Windup {
             let pop = 1.0 + 0.5 * (1.0 - sim.smooth(0.0, 0.2, a.sim.mobs[i].t))
             a.ui.label(HEAD, 30.0 * pop, x, y - 6.0, "!", RED, shown, .Mid)
