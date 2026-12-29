@@ -1,0 +1,29 @@
+/// The places keep their moods, and the light goes back to itself between them.
+namespace art
+
+test "the mill, the shore and the forest each have a mood of their own, and the village none" {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    let mill = mood_at(s.world, 34.0, -38.0)
+    let beach = mood_at(s.world, -37.0, 43.6)
+    let village = mood_at(s.world, 0.0, 30.0)
+    assert mill.mill == 1.0 && mill.shore == 0.0
+    assert beach.shore > 0.3 && beach.mill == 0.0
+    assert village.mill == 0.0 && village.shore == 0.0 && village.wood == 0.0
+}
+
+test "shade lies under the furniture of the room the dodo is in, and nowhere out of doors" {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    s.hour = 0
+    let b = s.world.buildings[0]
+    for inside in [true, false] {
+        s.me.x = (b.x0 + b.x1) * 0.5
+        s.me.z = if inside { (b.z0 + b.z1) * 0.5 } else { b.z1 + 4.0 }
+        s.me.px = s.me.x
+        s.me.pz = s.me.z
+        let c = Scene.new()
+        for _i in 0..90u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
+        assert (c.marks.len() / MARK >= 3) == inside
+    }
+}

@@ -1,0 +1,396 @@
+/// Whose side an enemy is on, and what it is like to be one. Only the test room's commands ever change either: see game/app/silly.blood.
+///
+/// Everything an enemy does is written about one dodo, `me`. An enemy with a quarrel of its own does all of it just the same,
+/// with whoever it is after standing in the dodo's place for as long as its turn lasts.
+namespace sim
+
+/// The Company's own, as everybody is unless told otherwise, and the ones that follow the dodo.
+pub const COMPANY: u32 = 0
+pub const FRIEND: u32 = 1
+/// Two crowds with eyes only for each other.
+pub const REDS: u32 = 2
+pub const BLUES: u32 = 3
+/// The one the dodo is wearing.
+pub const SELF: u32 = 9
+
+/// How far a friend looks for trouble, and how far the Company notices one.
+priv const PICKS: f32 = 18.0
+priv const MINDS: f32 = 13.0
+/// Their blows are measured for a dodo, who has more health than most of them.
+priv const BLOW: f32 = 1.6
+
+pub fn Mob.whose(m: Mob) -> u32 { if m.team is .Some(t) { t } else { COMPANY } }
+
+/// Would these two come to blows?
+pub fn at_odds(a: u32, b: u32) -> bool { a != b && (a <= FRIEND && b <= FRIEND || a >= REDS && a <= BLUES && b >= REDS && b <= BLUES) }
+
+/// Is anybody here on a side of its own?
+pub fn Sim.divided(s: Sim) -> bool {
+    if !s.god { return false }
+    for m in s.mobs { if m.mood != .Dead && m.team is .Some(_) { return true } }
+    false
+}
+
+/// Neither shot at nor aimed at by the dodo.
+pub fn Sim.friendly(s: Sim, i: u64) -> bool { s.god && (s.mobs[i].whose() == FRIEND || s.mobs[i].whose() == SELF) }
+
+/// Put one on a side. It forgets whatever it was doing.
+pub fn Sim.enlist(mut s: Sim, i: u64, team: u32) {
+    if !s.god || i >= s.mobs.len() || s.mobs[i].mood == .Dead { return }
+    if s.mobs[i].post == ASLEEP || is_target(s.mobs[i].post) { s.mobs[i].post = 0 }
+    s.mobs[i].team = if team == COMPANY { .None } else { .Some(team) }
+    s.mobs[i].prey = .None
+    s.mobs[i].notice = 0.0
+    s.mobs[i].sees = false
+    s.mobs[i].aim = 0.0
+    s.mobs[i].burst = 0
+    s.mobs[i].hop = 1.0
+    s.turn_mood(i, .Idle)
+}
+
+/// Everybody works for the Company again. Answers how many did not.
+pub fn Sim.make_peace(mut s: Sim) -> u32 {
+    let n: u32 = 0
+    for i in 0..s.mobs.len() { let t = s.mobs[i].whose(); if t != COMPANY && t != SELF && s.mobs[i].mood != .Dead { s.enlist(i, COMPANY); n += 1 } }
+    n
+}
+
+/// Two crowds, one either side of the way the dodo faces, already cross. Answers how many came.
+pub fn Sim.stage_fight(mut s: Sim, a: u32, b: u32, each: u32) -> u32 {
+    if !s.god { return 0 }
+    let came: u32 = 0
+    let (fx, fz) = (s.me.yaw.sin(), s.me.yaw.cos())
+    for n in 0..each {
+        for team in [REDS, BLUES] {
+            let e: f32 = if team == REDS { -1.0 } else { 1.0 }
+            let ahead = 3.0 + (n % 4).to_f32() * 1.5
+            let out = e * (5.0 + (n / 4).to_f32() * 1.4)
+            if s.summon_at(if team == REDS { a } else { b }, s.me.x + fx * ahead + fz * out, s.me.z + fz * ahead - fx * out, 0) { let i = s.mobs.len() - 1; s.enlist(i, team); came += 1 }
+        }
+    }
+    came
+}
+
+/// Whoever this one is after, or -1 for the dodo or nobody. Looked at afresh twice a second, or when the last one is no longer there. .None has not looked yet, and -1 has, and found nobody.
+priv fn Sim.quarry(mut s: Sim, i: u64) -> i64 {
+    let team = s.mobs[i].whose()
+    if s.mobs[i].prey is .Some(k) {
+        let q = k.to_i64()
+        if q < 0 && (s.ticks + i * 7) % 10 != 0 { return -1 }
+        if q >= 0 && q.to_u64() < s.mobs.len() && s.mobs[q.to_u64()].mood != .Dead && at_odds(team, s.mobs[q.to_u64()].whose()) && (s.ticks + i * 7) % 30 != 0 { return q }
+    }
+    let (x, z) = (s.mobs[i].x, s.mobs[i].z)
+    let busy = s.mobs[i].mood == .Combat || s.mobs[i].mood == .Windup || s.mobs[i].mood == .Charge
+    let best = if team == COMPANY { MINDS } else if team == FRIEND { PICKS } else { 999.0f32 }
+    // The Company would sooner have the dodo, if that is the nearer of the two.
+    if team == COMPANY && s.mobs[i].sees && !(s.mobs[i].prey is .Some(p) && p >= 0) && !s.bent(C_HIDDEN) { best = minf(best, dist(x, z, s.me.x, s.me.z)) }
+    let who = -1i64
+    for k in 0..s.mobs.len() {
+        if k == i || s.mobs[k].mood == .Dead || !at_odds(team, s.mobs[k].whose()) || is_target(s.mobs[k].post) || s.mobs[k].post == ASLEEP { continue }
+        let d = dist(x, z, s.mobs[k].x, s.mobs[k].z)
+        if d < best && (team >= REDS || busy && s.mobs[i].prey == .Some(k.to_i32()) || s.world.sees(x, z, s.mobs[k].x, s.mobs[k].z)) { best = d; who = k.to_i64() }
+    }
+    s.mobs[i].prey = .Some(who.to_i32())
+    who
+}
+
+/// One enemy's turn when there are sides. Answers whether that was all of it; if not, it is after the dodo as usual.
+pub fn Sim.takes_sides(mut s: Sim, i: u64, dt: f32) -> bool {
+    let team = s.mobs[i].whose()
+    let k = s.quarry(i)
+    if k < 0 {
+        if team == COMPANY { return false }
+        if team == FRIEND { s.heel(i, dt); return true }
+        // Nobody left to fight. The dodo is somebody else's business until it is noticed.
+        s.enlist(i, COMPANY)
+        return true
+    }
+    let q = k.to_u64()
+    let was = s.me
+    s.me = Player { x: s.mobs[q].x, z: s.mobs[q].z, px: s.mobs[q].px, pz: s.mobs[q].pz, vx: (s.mobs[q].x - s.mobs[q].px) / dt, vz: (s.mobs[q].z - s.mobs[q].pz) / dt, sneak: false, sprint: false, dodge: 0.0, dead: false, ..was }
+    s.foil = k
+    s.acting = i
+    s.mobs[i].notice = 1.0
+    s.mobs[i].lx = s.me.x
+    s.mobs[i].lz = s.me.z
+    let mood = s.mobs[i].mood
+    if mood == .Idle || mood == .Wary || mood == .Investigate || mood == .Search || mood == .Flee {
+        if mood == .Idle { s.emit(.Alert, s.mobs[i].x, s.mobs[i].z, s.mobs[i].kind.to_f32(), 0.0) }
+        s.turn_mood(i, .Combat)
+        s.mobs[i].think = 0.0
+        s.mobs[i].cool = maxf(s.mobs[i].cool, 0.35)
+    }
+    s.perceive(i, dt)
+    s.decide(i, dt)
+    s.foil = -1
+    s.me = was
+    true
+}
+
+/// A friend with nobody to fight keeps near the dodo, not all on one spot.
+priv fn Sim.heel(mut s: Sim, i: u64, dt: f32) {
+    if s.mobs[i].mood != .Idle { s.turn_mood(i, .Idle) }
+    s.mobs[i].notice = 0.0
+    s.lower(i, dt)
+    let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+    let near = 2.2 + (i % 4).to_f32() * 0.6
+    if d > near + (if s.mobs[i].going { 0.0 } else { 1.0 }) {
+        let b = breed(s.mobs[i].kind)
+        s.mobs[i].going = true
+        s.chase(i, if d > 6.0 { maxf(b.run, 4.6) } else { maxf(b.walk * 1.6, 3.0) }, dt)
+    } else {
+        s.mobs[i].going = false
+        s.halt(i, dt)
+        s.mobs[i].yaw = turn_to(s.mobs[i].yaw, s.me.yaw, dt * 3.0)
+    }
+}
+
+/// Whatever was meant for the dodo lands on whoever stood in for it.
+fn Sim.stand_in_for(mut s: Sim, dmg: f32, dx: f32, dz: f32) {
+    let k = s.foil.to_u64()
+    if k >= s.mobs.len() { return }
+    // The one whose turn it is wrote its own number down before it began.
+    s.maul(s.acting, k, dmg, dx, dz)
+}
+
+/// One of them has hurt another.
+pub fn Sim.maul(mut s: Sim, by: u64, k: u64, dmg: f32, dx: f32, dz: f32) {
+    if by >= s.mobs.len() || k >= s.mobs.len() || s.mobs[k].mood == .Dead { return }
+    let l = maxf((dx * dx + dz * dz).sqrt(), 0.01)
+    let (was, foil) = (s.me, s.foil)
+    s.me.x = s.mobs[by].x
+    s.me.z = s.mobs[by].z
+    s.blame = by.to_i64()
+    s.strike_mob(k, dmg * BLOW, 2, false, false, dx / l, dz / l)
+    s.blame = -1
+    s.foil = foil
+    s.me = was
+    if s.mobs[k].mood == .Dead { s.hurl(k, dx / l, dz / l, 0.9) } else if at_odds(s.mobs[by].whose(), s.mobs[k].whose()) { s.mobs[k].prey = .Some(by.to_i32()) }
+}
+
+// ── being one of them ────────────────────────────────────────────────────────────────────────────
+
+/// Which of them the dodo is wearing, or -1.
+pub fn Sim.host(s: Sim) -> i64 {
+    if !s.god { return -1 }
+    for i in 0..s.mobs.len() { if s.mobs[i].team == .Some(SELF) && s.mobs[i].mood != .Dead { return i.to_i64() } }
+    -1
+}
+
+/// Nobody suspects a colleague, until it hurts one of them.
+pub fn Sim.disguised(s: Sim) -> bool { let i = s.host(); i >= 0 && s.mobs[i.to_u64()].prey is .None }
+
+fn Sim.unmask(mut s: Sim) { let i = s.host(); if i >= 0 { s.mobs[i.to_u64()].prey = .Some(-1) } }
+
+/// Step into one of them. The dodo goes where it stands.
+pub fn Sim.possess(mut s: Sim, i: u64) -> bool {
+    if !s.god || i >= s.mobs.len() || s.mobs[i].mood == .Dead { return false }
+    s.leave_host()
+    s.enlist(i, SELF)
+    let p = p2(s.mobs[i].x, s.mobs[i].z)
+    s.land_at(p)
+    s.me.reload = 0.0
+    s.me.heal = 0.0
+    s.me.burst = 0
+    s.me.peck = 0.0
+    s.me.ads = 0.0
+    s.me.dodge = 0.0
+    s.me.kick = 0.0
+    s.me.sneak = false
+    s.toss = 0.0
+    s.swing = 0
+    for k in 0..s.mobs.len() { if s.mobs[k].whose() == COMPANY && s.mobs[k].mood != .Dead { s.soothe(k) } }
+    s.mobs[i].load = if s.mobs[i].arms() > 0 { gun_of(s.mobs[i].arms()).mag } else { 0 }
+    s.mobs[i].reload = 0.0
+    s.mobs[i].cool = 0.3
+    s.emit(.Twirl, p.x, p.z, 0.0, 0.0)
+    true
+}
+
+/// Step out again, beside it. It would like a word.
+pub fn Sim.leave_host(mut s: Sim) {
+    let k = s.host()
+    if k < 0 { return }
+    let i = k.to_u64()
+    s.mobs[i].team = .None
+    s.mobs[i].prey = .None
+    s.turn_mood(i, .Dazed)
+    let p = s.clear_spot(s.me.x + s.me.yaw.sin() * 1.6, s.me.z + s.me.yaw.cos() * 1.6)
+    s.land_at(p)
+    s.emit(.Twirl, p.x, p.z, 0.0, 0.0)
+}
+
+/// Hit one of the others from inside, and be found out.
+priv fn Sim.box_ears(mut s: Sim, k: u64, dmg: f32, dx: f32, dz: f32, far: f32) {
+    s.hit_mob(k, dmg, 4, false, dx, dz)
+    if s.mobs[k].mood == .Dead { s.hurl(k, dx, dz, far) } else { s.mobs[k].flinch = maxf(s.mobs[k].flinch, 0.5) }
+}
+
+/// A dodo's share of a tick while it is somebody else: their legs, their gun or teeth, its own idea of where to go.
+/// The fire button does what they do best, and the beak button is a clout, or a stamp for whoever has the feet for it.
+pub fn Sim.ride(mut s: Sim, i: u64, asked: Intent, dt: f32) {
+    let want = asked
+    let kind = s.mobs[i].kind
+    let b = breed(kind)
+    s.me.hurt = maxf(s.me.hurt - dt, 0.0)
+    s.stun = maxf(s.stun - dt, 0.0)
+    s.me.loud = maxf(s.me.loud - dt * 26.0, 0.0)
+    s.me.wind = minf(s.me.wind + s.me.wind_gain() * dt, 100.0)
+    s.me.ads = 0.0
+    s.me.latch = want.fire
+    let mood = s.mobs[i].mood
+    if mood == .Charge { s.run_down(i, dt); return }
+    if mood == .Dazed { want = idle_intent(); want.ax = s.me.aim_x; want.az = s.me.aim_z; if s.mobs[i].t > 0.9 { s.turn_mood(i, .Idle) } }
+
+    let mlen = (want.mx * want.mx + want.mz * want.mz).sqrt()
+    let shooting = s.mobs[i].arms() > 0 && want.fire
+    s.me.sprint = want.sprint && mlen > 0.4 && !shooting
+    let pace = (if s.me.sprint { maxf(b.run * 1.25, 4.4) } else { maxf(b.walk * 1.7, 2.6) }) * s.cheat.pace
+    if s.world.surface(s.me.x, s.me.z) == 5 { pace *= 0.72 }
+    let k = ease(9.0, dt)
+    s.me.vx = mix(s.me.vx, want.mx * pace, k)
+    s.me.vz = mix(s.me.vz, want.mz * pace, k)
+    s.carry_host(i, s.me.vx * dt, s.me.vz * dt, dt)
+
+    let tx = want.ax - s.me.x
+    let tz = want.az - s.me.z
+    let reach = maxf((tx * tx + tz * tz).sqrt(), 0.6)
+    let yaw = if tx * tx + tz * tz > 0.04 { yaw_of(tx, tz) } else { s.me.yaw }
+    if want.assist > 0.0 { let (to, far) = s.drawn(want.assist, yaw, reach); yaw = to; reach = far }
+    s.me.yaw = turn_to(s.me.yaw, yaw, dt * (if tusked(kind) { 7.0 } else { 14.0 }))
+    s.mobs[i].yaw = s.me.yaw
+    s.me.aim_x = s.me.x + s.me.yaw.sin() * reach
+    s.me.aim_z = s.me.z + s.me.yaw.cos() * reach
+    if mood == .Dazed || s.phase != .Raid { return }
+
+    let gun = s.mobs[i].arms()
+    // Up it comes, and stays up a moment.
+    s.mobs[i].aim = clampf(s.mobs[i].aim + (if shooting && s.mobs[i].reload <= 0.0 { dt * 7.0 } else { dt * -1.2 }), 0.0, 1.0)
+    if gun > 0 && s.mobs[i].reload <= 0.0 && (s.mobs[i].load == 0 || want.reload && s.mobs[i].load < gun_of(gun).mag) {
+        s.mobs[i].reload = gun_of(gun).reload
+        s.emit(.Reload, s.me.x, s.me.z, gun.to_f32(), 1.0)
+    }
+    if s.mobs[i].cool > 0.0 { return }
+    if want.peck { s.close_work(i); return }
+    if !want.fire { return }
+    if kind == CARTOGRAPHER { s.call_rocket(i, reach) }
+    else if tusked(kind) || kind == TRACKER {
+        s.turn_mood(i, .Charge)
+        s.mobs[i].load = 0
+        s.mobs[i].gx = s.me.yaw.sin()
+        s.mobs[i].gz = s.me.yaw.cos()
+        s.mobs[i].hop = if kind == TRACKER { 1.0 } else { 0.0 }
+        s.emit(.Snort, s.me.x, s.me.z, if kind == TRACKER { 2.0 } else if kind == CHIEF { 1.0 } else { 0.0 }, 0.0)
+        s.noise(s.me.x, s.me.z, 10.0, true)
+    }
+    else if gun == 0 { s.close_work(i) }
+    else if s.mobs[i].aim >= 1.0 && s.mobs[i].reload <= 0.0 && s.mobs[i].load > 0 {
+        let g = gun_of(gun)
+        if !s.endless { s.mobs[i].load -= 1 }
+        s.mobs[i].cool = g.gap * (if kind == CLERK { 1.6 } else { 1.15 })
+        let (mx, mz) = (s.me.x + s.me.yaw.sin() * 0.6, s.me.z + s.me.yaw.cos() * 0.6)
+        let over = s.rng.chance(0.4)
+        for _p in 0..g.pellets.to_u64() {
+            let a = s.me.yaw + (s.rng.f() + s.rng.f() - 1.0) * (if s.bent(C_AIM) { 0.0 } else { mix(g.hip, g.ads, 0.6) })
+            s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen: 2, owner: s.mark(), steady: false, over, through: 0, met: 0 })
+        }
+        s.emit(.Shot, mx, mz, gun_no(gun).to_f32() + 10.0, s.me.yaw)
+        s.noise(s.me.x, s.me.z, g.noise, true)
+    }
+}
+
+/// The dodo and whoever it is wearing go together.
+priv fn Sim.carry_host(mut s: Sim, i: u64, dx: f32, dz: f32, dt: f32) {
+    let to = if s.bent(C_GHOST) { s.drift(dx, dz) } else { s.world.slide(p2(s.me.x, s.me.z), dx, dz, 0.34) }
+    let moved = dist(s.me.x, s.me.z, to.x, to.z)
+    s.me.x = to.x
+    s.me.z = to.z
+    s.mobs[i].x = to.x
+    s.mobs[i].z = to.z
+    s.mobs[i].speed = mix(s.mobs[i].speed, moved / dt, ease(12.0, dt))
+    s.mob_steps(i, moved)
+}
+
+/// A charge or a leap, straight ahead and through whoever is standing there.
+priv fn Sim.run_down(mut s: Sim, i: u64, dt: f32) {
+    let kind = s.mobs[i].kind
+    let (vx, vz) = (s.mobs[i].gx, s.mobs[i].gz)
+    let speed = (if kind == TRACKER { 9.5 } else { 10.5 }) * smooth(0.0, 0.18, s.mobs[i].t + 0.05)
+    let (x, z) = (s.me.x, s.me.z)
+    s.carry_host(i, vx * speed * dt, vz * speed * dt, dt)
+    s.me.vx = vx * speed
+    s.me.vz = vz * speed
+    s.me.yaw = turn_to(s.me.yaw, yaw_of(vx, vz), dt * 12.0)
+    s.mobs[i].yaw = s.me.yaw
+    let along = (s.me.x - x) * vx + (s.me.z - z) * vz
+    for k in 0..s.mobs.len() {
+        // Whoever has only just been hit is not hit again.
+        if k == i || s.mobs[k].mood == .Dead || s.mobs[k].whose() == FRIEND || s.mobs[k].flinch > 0.2 { continue }
+        if dist(s.me.x, s.me.z, s.mobs[k].x, s.mobs[k].z) > (if kind == CHIEF { 1.5 } else if kind == BOAR { 1.2 } else { 0.95 }) || !s.world.sees(s.me.x, s.me.z, s.mobs[k].x, s.mobs[k].z) { continue }
+        s.box_ears(k, if kind == CHIEF { 95.0 } else if kind == BOAR { 70.0 } else { 45.0 }, vx, vz, 2.4)
+        if kind == TRACKER { s.mobs[i].t = 9.0 }
+    }
+    if along < speed * dt * 0.35 && s.mobs[i].t > 0.1 && s.mobs[i].t < 9.0 && tusked(kind) {
+        s.turn_mood(i, .Dazed)
+        s.emit(.Crash, s.me.x, s.me.z, 0.0, 0.0)
+        s.noise(s.me.x, s.me.z, 14.0, true)
+    } else if s.mobs[i].t > (if kind == TRACKER { 0.42 } else { 1.0 }) || along < speed * dt * 0.2 && s.mobs[i].t > 0.1 {
+        s.turn_mood(i, .Idle)
+        s.mobs[i].cool = if kind == TRACKER { 0.35 } else { 0.6 }
+    }
+}
+
+/// Everybody within reach ahead, or for the Chief Bailiff everybody near enough to feel it.
+priv fn Sim.close_work(mut s: Sim, i: u64) {
+    let stamp = s.mobs[i].kind == CHIEF
+    let far: f32 = if stamp { STAMP_R } else { 1.9 }
+    s.mobs[i].hop = 1.0
+    s.mobs[i].cool = if stamp { 1.1 } else { 0.55 }
+    s.emit(if stamp { .Crash } else { .Swing }, s.me.x, s.me.z, if stamp { 1.0 } else { 0.0 }, 0.0)
+    for k in 0..s.mobs.len() {
+        if k == i || s.mobs[k].mood == .Dead || s.mobs[k].whose() == FRIEND { continue }
+        let (dx, dz) = (s.mobs[k].x - s.me.x, s.mobs[k].z - s.me.z)
+        let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
+        if d > far || !stamp && wrap_pi(yaw_of(dx, dz) - s.me.yaw).abs() > 1.1 || !s.world.sees(s.me.x, s.me.z, s.mobs[k].x, s.mobs[k].z) { continue }
+        s.box_ears(k, if stamp { 60.0 } else { 40.0 }, dx / d, dz / d, if stamp { 2.0 } else { 1.0 })
+    }
+}
+
+/// One of the station's rockets on the spot aimed at. Not on his own toes.
+priv fn Sim.call_rocket(mut s: Sim, i: u64, reach: f32) {
+    let far = clampf(reach, 4.5, 22.0)
+    let (x, z) = (s.me.x + s.me.yaw.sin() * far, s.me.z + s.me.yaw.cos() * far)
+    let fuse: f32 = 1.3
+    s.mobs[i].cool = 1.2
+    s.mobs[i].hop = 1.0
+    s.pots.push(Pot { what: POWDER, x, z, y: ROCKET_HIGH, vx: 0.0, vz: 0.0, vy: 0.5 * POT_GRAVITY * (fuse - 0.1) - ROCKET_HIGH / (fuse - 0.1), fuse, long: fuse, owner: i.to_i32(), down: false, tx: s.rng.range(0.0, TAU), tz: 0.0, grip: .None })
+    s.emit(.Rocket, x, z, fuse, 0.0)
+}
+
+// ── the silly ones ───────────────────────────────────────────────────────────────────────────────
+
+/// Everybody walks behind the dodo in a line, each after the one before.
+pub fn Sim.fall_in(mut s: Sim, i: u64, dt: f32) {
+    s.soothe(i)
+    let (x, z) = (s.me.x, s.me.z)
+    for k in 0..i { if s.mobs[k].mood != .Dead && !is_target(s.mobs[k].post) && s.mobs[k].whose() != SELF { x = s.mobs[k].x; z = s.mobs[k].z } }
+    let d = dist(s.mobs[i].x, s.mobs[i].z, x, z)
+    if d > 1.35 {
+        if dist(s.mobs[i].gx, s.mobs[i].gz, x, z) > 1.0 { s.mobs[i].repath = 0.0 }
+        s.mobs[i].gx = x
+        s.mobs[i].gz = z
+        let _ = s.travel(i, clampf((d - 1.1) * 4.0, 1.0, 6.4), dt)
+    } else { s.halt(i, dt); s.face(i, x, z, 6.0, dt) }
+}
+
+/// The loudest thing a dodo can say. Everybody in earshot turns round to see who said it.
+pub fn Sim.honk(mut s: Sim) {
+    if !s.god { return }
+    s.emit(.Honk, s.me.x, s.me.z, 0.0, 0.0)
+    s.noise(s.me.x, s.me.z, 30.0, true)
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].mood == .Dead || s.mobs[i].whose() == SELF || s.mobs[i].post == ASLEEP || dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) > 30.0 { continue }
+        s.mobs[i].hop = 1.0
+        if s.mobs[i].mood == .Idle || s.mobs[i].mood == .Wary { s.mobs[i].yaw = yaw_of(s.me.x - s.mobs[i].x, s.me.z - s.mobs[i].z) }
+    }
+}

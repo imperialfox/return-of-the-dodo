@@ -6,16 +6,17 @@ namespace app
 /// for it: plain words, or `@item`, `@foe` and so on for a list that depends on the game. See `App.offers`.
 pub struct Command { pub name: str, pub args: str, pub say: str, pub group: u32, pub free: bool, pub words: str }
 
-pub const GROUPS: [str; 6] = ["You", "Items", "Enemies", "Getting around", "World", "Tools"]
+pub const GROUPS: [str; 7] = ["You", "Items", "Enemies", "Places", "World", "Tools", "Silly"]
 pub const YOU: u32 = 0
 pub const GOODS: u32 = 1
 priv const FOES: u32 = 2
 priv const WAYS: u32 = 3
 priv const WORLDLY: u32 = 4
 pub const TOOLS: u32 = 5
+priv const SILLY: u32 = 6
 
 /// In the order they are shown.
-pub const COMMANDS: [Command; 103] = [
+pub const COMMANDS: [Command; 118] = [
     Command { name: "godmode", args: "[on or off]", say: "Nothing hurts you. Off, you can be hurt, and get straight back up", group: YOU, free: false, words: "on off" },
     Command { name: "heal", args: "", say: "Full health, no bleeding", group: YOU, free: false, words: "" },
     Command { name: "health", args: "<how much>", say: "Set your health", group: YOU, free: false, words: "1 10 25 50 100" },
@@ -124,6 +125,22 @@ pub const COMMANDS: [Command; 103] = [
     Command { name: "room", args: "[save, load, share, forget or a code] [name]", say: "Rooms of your own, kept by name or passed on as a code", group: WORLDLY, free: false, words: "save share" },
     Command { name: "range", args: "[moving]", say: "Targets at 5 to 20 metres, and what your guns do to them", group: FOES, free: false, words: "standing moving" },
     Command { name: "again", args: "", say: "Whoever came last comes again", group: FOES, free: false, words: "" },
+    Command { name: "ally", args: "[enemy, everybody or off] [how many]", say: "Somebody on your side. Alone, whoever you are aiming at", group: FOES, free: false, words: "@side" },
+    Command { name: "possess", args: "[enemy or off]", say: "Be one of them. Again to be yourself", group: FOES, free: false, words: "@body" },
+    Command { name: "fight", args: "<enemy> <enemy> [how many a side]", say: "Two crowds who only have eyes for each other", group: FOES, free: false, words: "@pair" },
+
+    Command { name: "honk", args: "", say: "Say it as loudly as a dodo can", group: SILLY, free: false, words: "" },
+    Command { name: "party", args: "[on or off]", say: "Confetti, and a lot more of it for whoever falls", group: SILLY, free: false, words: "on off" },
+    Command { name: "disco", args: "[on or off]", say: "Coloured lamps that go round and round", group: SILLY, free: false, words: "on off" },
+    Command { name: "dance", args: "[on or off]", say: "Everybody stops what they are doing and dances", group: SILLY, free: false, words: "on off" },
+    Command { name: "parade", args: "[on or off]", say: "Everybody walks behind you in a line", group: SILLY, free: false, words: "on off" },
+    Command { name: "rainrupees", args: "", say: "Money from above. You may keep it", group: SILLY, free: false, words: "" },
+    Command { name: "bighead", args: "[on or off]", say: "Everybody has a very large head, you included", group: SILLY, free: false, words: "on off" },
+    Command { name: "tinyrats", args: "[on or off]", say: "Enemies the size of a teapot, and no kinder", group: SILLY, free: false, words: "on off" },
+    Command { name: "moonwalk", args: "[on or off]", say: "Walk one way and face the other", group: SILLY, free: false, words: "on off" },
+    Command { name: "lowgravity", args: "[on or off]", say: "Everything floats, falls slowly and takes its time to stop", group: SILLY, free: false, words: "on off" },
+    Command { name: "bouncy", args: "[on or off]", say: "Bodies bounce, and bullets come back off the walls", group: SILLY, free: false, words: "on off" },
+    Command { name: "upsidedown", args: "[on or off]", say: "The camera hangs by its feet", group: SILLY, free: false, words: "on off" },
 ]
 
 /// The harmless ones, which follow the others in the list.
@@ -153,7 +170,8 @@ pub fn command_count() -> u64 { COMMANDS.len() + HARMLESS.len() }
 pub fn command(i: u64) -> Command { if i < COMMANDS.len() { COMMANDS[i].clone() } else { HARMLESS[i - COMMANDS.len()].clone() } }
 
 /// Other words for the same thing, for hands that learned them elsewhere.
-priv const ALSO: [(str, str); 41] = [
+priv const ALSO: [(str, str); 53] = [
+    ("friend", "ally"), ("recruit", "ally"), ("be", "possess"), ("become", "possess"), ("morph", "possess"), ("versus", "fight"), ("confetti", "party"), ("gravity", "lowgravity"), ("moon", "lowgravity"), ("flip", "upsidedown"), ("quack", "honk"), ("tinyenemies", "tinyrats"),
     ("day", "time"), ("save", "savepoint"), ("hud", "hideui"), ("hidehud", "hideui"), ("camera", "freecam"), ("spectator", "freecam"), ("macro", "alias"), ("graphics", "quality"), ("lag", "ping"), ("sky", "weather"), ("mist", "fog"), ("lightning", "thunder"), ("boom", "explode"), ("blast", "explode"), ("tnt", "barrel"), ("keg", "barrel"), ("light", "lights"), ("door", "doors"), ("clearblood", "clean"), ("tickrate", "slowmo"),
     ("god", "godmode"), ("gm", "godmode"), ("gamemode", "godmode"), ("teleport", "tp"), ("goto", "tp"), ("warp", "tp"), ("summon", "spawn"), ("kill", "killall"), ("money", "rupees"), ("cash", "rupees"), ("noclip", "ghost"),
     ("fly", "ghost"), ("invis", "invisible"), ("vanish", "invisible"), ("eat", "feed"), ("food", "feed"), ("sprint", "stamina"), ("equip", "wear"), ("item", "give"), ("stuck", "unstuck"), ("?", "help"),
@@ -182,8 +200,8 @@ priv const KITS_MADE: [(str, str); 5] = [
 
 /// What a command had to say for itself. `stay` leaves the box open, for answers that are there to be read.
 pub struct Reply { pub ok: bool, pub say: str, pub lines: Vec<str>, pub stay: bool }
-priv fn done(s: str) -> Reply { Reply { ok: true, say: s.clone(), lines: [], stay: false } }
-priv fn no(s: str) -> Reply { Reply { ok: false, say: s.clone(), lines: [], stay: true } }
+fn done(s: str) -> Reply { Reply { ok: true, say: s.clone(), lines: [], stay: false } }
+fn no(s: str) -> Reply { Reply { ok: false, say: s.clone(), lines: [], stay: true } }
 priv fn tell(move lines: Vec<str>) -> Reply { Reply { ok: true, say: "", lines: move lines, stay: true } }
 
 // ── reading ──────────────────────────────────────────────────────────────────────────
@@ -272,6 +290,8 @@ pub fn App.items_like(a: App, list: str, typed: str) -> Vec<u32> {
 /// Enemies that answer to a name.
 pub fn foes_like(list: str, typed: str) -> Vec<u32> {
     let out: Vec<u32> = []
+    // "rats" is more than one rat.
+    let typed = if typed.len() > 3 && typed.ends_with("s") && !typed.ends_with("ss") { let q: str = typed[0..typed.len() - 1]; q.clone() } else { typed.clone() }
     for rank in 0..5u32 {
         for k in 0..FOE_NAMES.len().to_u32() {
             if out.contains(k) || list == "@boss" && !sim.is_boss(k) { continue }
@@ -302,6 +322,12 @@ pub fn App.offers(mut a: App, c: Command, typed: str) -> Vec<(str, u32)> {
     if c.words == "@foe" || c.words == "@boss" { for k in foes_like(c.words, if what.starts_with("cursor") { let q: str = what[6..what.len()]; q.trim().clone() } else { what }) { out.push((foe_name(k).clone(), 0)) }; return out }
     let names: Vec<str> = []
     if c.words == "@outfit" { for n in LOOKS { names.push(n.clone()) } }
+    else if c.words == "@side" || c.words == "@body" {
+        for k in foes_like("@foe", what) { out.push((foe_name(k).clone(), 0)) }
+        for w in ["everybody", "off"] { if (w == "off" || c.words == "@side") && likeness(w, typed) < 9 { out.push((w.clone(), 0)) } }
+        return out
+    }
+    else if c.words == "@pair" { names = pairs() }
     else if c.words == "@kit" { names = a.kit_names() }
     else if c.words == "@home" { for h in a.cli.homes { names.push(h.name.clone()) } }
     else if c.words == "@moment" { for m in a.spy.moments { names.push(m.0.clone()) } }
@@ -431,9 +457,9 @@ priv fn App.go_back(mut a: App) -> Reply {
 // ── doing ────────────────────────────────────────────────────────────────────────────
 
 /// On, off, or the other one when nothing was said.
-priv fn wanted(rest: str, now: bool) -> bool { if rest == "on" || rest == "yes" || rest == "1" || rest == "endless" || rest == "perfect" { true } else if rest == "off" || rest == "no" || rest == "0" || rest == "normal" { false } else { !now } }
+fn wanted(rest: str, now: bool) -> bool { if rest == "on" || rest == "yes" || rest == "1" || rest == "endless" || rest == "perfect" { true } else if rest == "off" || rest == "no" || rest == "0" || rest == "normal" { false } else { !now } }
 
-priv fn App.flip(mut a: App, what: u32, rest: str, on: str, off: str) -> Reply {
+fn App.flip(mut a: App, what: u32, rest: str, on: str, off: str) -> Reply {
     let now = a.sim.bend(what, wanted(rest, a.sim.bent(what)))
     done(if now { on } else { off })
 }
@@ -455,7 +481,7 @@ pub fn App.obey_line(mut a: App, text: str) -> Reply {
     if c.args.starts_with("<") && rest.len() == 0 { return no("/${c.name} ${c.args}") }
     // Whatever this changes is not a tick, so the recording begins again after it.
     a.tape.cut()
-    if c.group == YOU { a.about_you(c.name, rest) } else if c.group == GOODS { a.about_goods(c.name, rest) } else if c.group == FOES { a.about_foes(c.name, rest) } else if c.group == WAYS { a.about_ways(c.name, rest) } else if c.group == WORLDLY { a.about_world(c.name, rest) } else { a.about_tools(c.name, rest) }
+    if c.group == YOU { a.about_you(c.name, rest) } else if c.group == GOODS { a.about_goods(c.name, rest) } else if c.group == FOES { a.about_foes(c.name, rest) } else if c.group == WAYS { a.about_ways(c.name, rest) } else if c.group == WORLDLY { a.about_world(c.name, rest) } else if c.group == SILLY { a.about_silly(c.name, rest) } else { a.about_tools(c.name, rest) }
 }
 
 priv fn App.about_you(mut a: App, name: str, rest: str) -> Reply {
@@ -481,7 +507,7 @@ priv fn App.about_you(mut a: App, name: str, rest: str) -> Reply {
     if name == "magnet" { return a.flip(sim.C_MAGNET, rest, "What the fallen carried comes to you", "Things stay where they fall") }
     if name == "ammo" { let on = wanted(rest, a.sim.endless); a.sim.set_endless(on); return done(if on { "Endless ammo" } else { "Ordinary ammo" }) }
     if name == "nightvision" { let on = wanted(rest, a.scene.owl); a.scene.owl = on; return done(if on { "Eyes like an owl" } else { "Eyes like a dodo" }) }
-    if name == "reset" { a.sim.cheat = sim.FAIR_PLAY; let _ = a.sim.unstick(); a.sim.set_endless(false); a.sim.lullaby(false); a.spy.rest(); a.scene.owl = false; a.scene.unlit = false; a.lab_time = 1.0; a.scene.dodo_size = 1.0; return done("Everything as it was. God mode stays on") }
+    if name == "reset" { a.sober_up(); a.sim.cheat = sim.FAIR_PLAY; let _ = a.sim.unstick(); a.sim.set_endless(false); a.sim.lullaby(false); a.spy.rest(); a.scene.owl = false; a.scene.unlit = false; a.lab_time = 1.0; a.scene.dodo_size = 1.0; return done("Everything as it was. God mode stays on") }
     if name == "status" { return tell(a.cheats_on()) }
     if name == "size" {
         let k: f32 = if rest == "giant" { 2.6 } else if rest == "big" { 1.6 } else if rest == "small" { 0.65 } else if rest == "tiny" { 0.4 } else if rest == "normal" { 1.0 } else if number_of(rest) is .Some(n) { sim.clampf(n, 0.3, 3.0) } else { return no("Normal, giant, big, small or tiny") }
@@ -508,6 +534,7 @@ priv fn App.cheats_on(a: App) -> Vec<str> {
         (sim.C_AIM, "Perfect aim"), (sim.C_THORNS, "Thorns"), (sim.C_HIDDEN, "Invisible"), (sim.C_SILENT, "Silent"), (sim.C_MAGNET, "Magnet"), (sim.C_FREEZE, "Enemies are frozen"),
         (sim.C_CALM, "Enemies are calm"), (sim.C_DISARM, "Enemies cannot hurt you"), (sim.C_REVEAL, "Every enemy can be seen"), (sim.C_CLOCK, "The trip's clock is stopped"), (sim.C_FOG, "Fog"), (sim.C_GALE, "Wind"),
     ] { if a.sim.bent(what) { out.push(say.clone()) } }
+    a.antics_on(mut out)
     if a.sim.endless { out.push("Endless ammo") }
     if a.scene.owl { out.push("Night vision") }
     if a.scene.unlit { out.push("The lamps are out") }
@@ -676,6 +703,9 @@ priv fn App.about_foes(mut a: App, name: str, rest: str) -> Reply {
     if name == "freeze" { return a.flip(sim.C_FREEZE, rest, "Nobody moves", "Carry on, everybody") }
     if name == "calm" { return a.flip(sim.C_CALM, rest, "They mind their own business", "They mind yours again") }
     if name == "disarm" { return a.flip(sim.C_DISARM, rest, "They cannot hurt you", "They can hurt you again") }
+    if name == "ally" { return a.take_ally(rest) }
+    if name == "possess" { return a.be_one(rest) }
+    if name == "fight" { return a.start_fight(rest) }
     if name == "sleep" { let on = rest != "off"; a.sim.lullaby(on); return done(if on { "Fast asleep, all of them" } else { "Rise and shine" }) }
     if name == "challenge" {
         if number_of(rest) is .Some(n) { if n < 1.0 || n > 999999.0 { return no("A number from 1 to 999999") }; a.start_challenge(n.to_u32()) } else { a.any_challenge() }

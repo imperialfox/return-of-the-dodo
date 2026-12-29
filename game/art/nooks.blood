@@ -1,0 +1,34 @@
+/// Soft shade under furniture and along the walls of the room the dodo is in, so that things stand on the floor instead of hovering over it.
+/// It is laid down with the marks (marks.blood), one flat patch each, so it is smooth, costs next to nothing and is there on every level.
+/// Working it out for each dot from the shape of the picture was tried wider, and showed as speckle on a plain floor.
+namespace art
+
+/// What the `marks` shader calls them: round a thing, and along the inside of four walls.
+priv const NOOK_FOOT: f32 = 6.0
+priv const NOOK_WALLS: f32 = 7.0
+/// How far the shade reaches from a piece of furniture and from a wall, metres, and how deep it is.
+priv const NOOK_FOOT_REACH: f32 = 0.55
+priv const NOOK_WALLS_REACH: f32 = 1.3
+priv const NOOK_SHADE: f32 = 0.50
+
+priv fn Scene.nook(mut c: Scene, x: f32, y: f32, z: f32, hx: f32, hz: f32, kind: f32, reach: f32, k: f32) {
+    // A mark is drawn 1.3 times its size.
+    let size = (sim.maxf(hx, hz) + (if kind == NOOK_FOOT { reach } else { 0.0 })) / 1.3
+    for v in [x, y + 0.012, z, size, 0.0, 1.0, 0.0, kind, 0.0, 1.0, hx / size, hz / size, k, reach / size] { c.marks.push(v) }
+}
+
+/// Add the shade of this room to the marks of this picture. It comes and goes with the daylight indoors.
+pub fn Scene.nooks(mut c: Scene, w: sim.World) {
+    if c.indoors < 0.03 || !w.outdoors() { return }
+    let q = c.room
+    let (mx, mz) = ((q.x0 + q.x1) * 0.5, (q.z0 + q.z1) * 0.5)
+    let y = w.y(mx, mz)
+    c.nook(mx, y, mz, (q.x1 - q.x0) * 0.5, (q.z1 - q.z0) * 0.5, NOOK_WALLS, NOOK_WALLS_REACH, NOOK_SHADE * 0.8 * c.indoors)
+    for s in w.solids {
+        if s.x < q.x0 + 0.2 || s.x > q.x1 - 0.2 || s.z < q.z0 + 0.2 || s.z > q.z1 - 0.2 || !c.visible(s.x, s.z, 2.0) { continue }
+        // A round thing stands on a smaller foot than its box.
+        let (hx, hz) = (s.hx + s.r * 0.6, s.hz + s.r * 0.6)
+        if sim.maxf(hx, hz) > 4.0 { continue }
+        c.nook(s.x, y, s.z, hx, hz, NOOK_FOOT, NOOK_FOOT_REACH, NOOK_SHADE * c.indoors)
+    }
+}

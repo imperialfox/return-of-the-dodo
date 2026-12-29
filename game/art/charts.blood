@@ -1,0 +1,640 @@
+/// The island's map, drawn once for each place in one of three hands, straight from the ground, the houses and the trees of the rules.
+///
+/// It is drawn already turned as the camera is, so that roofs and trees can stand up the picture. What changes during a trip
+/// (names, marks, the dodo, the sweep of the scanner) is laid over it live: see game/app/charts.blood.
+namespace art
+
+/// The three hands. The number is saved in the settings.
+pub const SCAN: u32 = 0
+pub const PAINT: u32 = 1
+pub const SURVEY: u32 = 2
+
+/// Dots along a side of the sheet, and the metres it shows: the whole place, and what lies round it, so that no corner is empty.
+pub const CHART: u64 = 1200
+pub const SHEET: f32 = 150.0
+/// The ground is asked about once every four dots, and what lies between is evened out.
+priv const STEP: u64 = 4
+priv const GRID: u64 = 302
+
+/// Something measured all over the sheet.
+priv struct Field { v: Vec<f32> }
+
+/// What it is at a dot, and how much it changes from one dot to the next, across and down.
+priv fn Field.at(f: Field, x: f32, y: f32) -> (f32, f32, f32) {
+    let u = sim.clampf(x / STEP.to_f32(), 0.0, (GRID - 2).to_f32() - 0.01)
+    let v = sim.clampf(y / STEP.to_f32(), 0.0, (GRID - 2).to_f32() - 0.01)
+    let i = u.to_u64()
+    let j = v.to_u64()
+    let s = u - i.to_f32()
+    let t = v - j.to_f32()
+    let o = j * GRID + i
+    let a = f.v[o]
+    let b = f.v[o + 1]
+    let c = f.v[o + GRID]
+    let d = f.v[o + GRID + 1]
+    let top = a + (b - a) * s
+    let low = c + (d - c) * s
+    let k = 1.0 / STEP.to_f32()
+    (top + (low - top) * t, ((b - a) * (1.0 - t) + (d - c) * t) * k, (low - top) * k)
+}
+
+/// How much of a dot a line through `level` covers, `wide` dots across.
+priv fn Field.line(f: Field, x: f32, y: f32, level: f32, wide: f32) -> f32 {
+    let (v, gx, gy) = f.at(x, y)
+    ruled(v - level, gx, gy, wide)
+}
+
+priv fn ruled(off: f32, gx: f32, gy: f32, wide: f32) -> f32 { sim.sat(wide * 0.5 + 0.5 - off.abs() / sim.maxf((gx * gx + gy * gy).sqrt(), 0.0001)) }
+
+@derive(Copy)
+priv struct Hue { r: f32, g: f32, b: f32 }
+
+priv fn hue(hex: u32) -> Hue { Hue { r: ((hex >> 16) & 255).to_f32(), g: ((hex >> 8) & 255).to_f32(), b: (hex & 255).to_f32() } }
+priv fn Hue.to(c: Hue, d: Hue, t: f32) -> Hue { let k = sim.sat(t); Hue { r: c.r + (d.r - c.r) * k, g: c.g + (d.g - c.g) * k, b: c.b + (d.b - c.b) * k } }
+priv fn Hue.lit(c: Hue, k: f32) -> Hue { Hue { r: c.r * k, g: c.g * k, b: c.b * k } }
+
+/// Something that stands up, so it has to be drawn from the back of the picture to the front.
+@derive(Copy)
+priv struct Piece { x: f32, y: f32, what: u32, s: f32, v: f32, i: u64 }
+
+priv const TREE: u32 = 0
+priv const LEAF_PALM: u32 = 1
+priv const EBONY: u32 = 2
+priv const FILAO: u32 = 3
+priv const BUSH: u32 = 4
+priv const STONES: u32 = 5
+priv const STALK: u32 = 6
+priv const HOUSE: u32 = 7
+
+priv struct Board {
+    px: Vec<u8>
+    co: f32, si: f32, k: f32
+    bank: Field, road: Field, cliff: Field, lip: Field
+    /// Hills as the lines of a map tell them, bolder than they are, and the drift of colour over the land.
+    rise: Field, drift: Field
+    high: bool
+    /// Where the walls stand, the cane and the boards over water.
+    homes: Vec<sim.Rect>
+    canes: Vec<sim.Rect>
+}
+
+priv fn Board.new(w: sim.World) -> Board {
+    let (co, si) = (TURN.cos(), TURN.sin())
+    let k = CHART.to_f32() / SHEET
+    let banks: Vec<f32> = []
+    let roads: Vec<f32> = []
+    let cliffs: Vec<f32> = []
+    let lips: Vec<f32> = []
+    let rises: Vec<f32> = []
+    let drifts: Vec<f32> = []
+    for j in 0..GRID {
+        for i in 0..GRID {
+            let a = (i * STEP).to_f32() / k - SHEET * 0.5
+            let b = (j * STEP).to_f32() / k - SHEET * 0.5
+            let x = a * co + b * si
+            let z = b * co - a * si
+            let bank = w.bank(x, z)
+            let cliff = sim.cliff(x, z)
+            let lip = w.lip(x, z)
+            banks.push(bank)
+            roads.push(w.off_road(x, z))
+            cliffs.push(cliff)
+            lips.push(lip)
+            let up = if cliff < 4.0 { (4.0 - cliff) * 1.15 * (0.6 + sim.fbm(x * 0.09, z * 0.09, 9)) } else { 0.0 }
+            rises.push(sim.fbm(x * 0.045, z * 0.045, 61) * 13.0 * sim.smooth(1.5, 16.0, bank) * sim.smooth(0.0, 9.0, lip) + up)
+            drifts.push(sim.fbm(x * 0.09, z * 0.09, 62))
+        }
+    }
+    let homes: Vec<sim.Rect> = []
+    for b in w.buildings { homes.push(sim.Rect { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1 }) }
+    Board { px: Vec.filled<u8>(CHART * CHART * 4, 255), co, si, k, bank: Field { v: banks }, road: Field { v: roads }, cliff: Field { v: cliffs }, lip: Field { v: lips }, rise: Field { v: rises }, drift: Field { v: drifts }, high: w.map == sim.HIGH, homes, canes: w.canes.clone() }
+}
+
+/// Where a place lies on the sheet, in dots, and what lies under a dot.
+priv fn Board.on(p: Board, x: f32, z: f32) -> (f32, f32) { ((x * p.co - z * p.si + SHEET * 0.5) * p.k, (x * p.si + z * p.co + SHEET * 0.5) * p.k) }
+priv fn Board.under(p: Board, x: f32, y: f32) -> (f32, f32) {
+    let a = x / p.k - SHEET * 0.5
+    let b = y / p.k - SHEET * 0.5
+    (a * p.co + b * p.si, b * p.co - a * p.si)
+}
+
+priv fn Board.homely(p: Board, x: f32, z: f32, room: f32) -> bool {
+    for b in p.homes { if x > b.x0 - room && x < b.x1 + room && z > b.z0 - room && z < b.z1 + room { return true } }
+    false
+}
+priv fn Board.caned(p: Board, x: f32, z: f32, room: f32) -> bool {
+    for b in p.canes { if x > b.x0 - room && x < b.x1 + room && z > b.z0 - room && z < b.z1 + room { return true } }
+    false
+}
+
+// ── the pen ──────────────────────────────────────────────────────────────────────────
+
+priv fn Board.dot(mut p: Board, i: u64, j: u64, c: Hue, a: f32) {
+    if a <= 0.002 { return }
+    let o = (j * CHART + i) * 4
+    let k = if a > 1.0 { 1.0 } else { a }
+    p.px[o] = (p.px[o].to_f32() * (1.0 - k) + c.r * k + 0.5).to_u8()
+    p.px[o + 1] = (p.px[o + 1].to_f32() * (1.0 - k) + c.g * k + 0.5).to_u8()
+    p.px[o + 2] = (p.px[o + 2].to_f32() * (1.0 - k) + c.b * k + 0.5).to_u8()
+}
+
+/// The dots a shape can touch, kept on the sheet.
+priv fn reach(x0: f32, y0: f32, x1: f32, y1: f32) -> (u64, u64, u64, u64) {
+    let top = CHART.to_f32()
+    (sim.clampf(x0 - 1.0, 0.0, top).to_u64(), sim.clampf(y0 - 1.0, 0.0, top).to_u64(), sim.clampf(x1 + 2.0, 0.0, top).to_u64(), sim.clampf(y1 + 2.0, 0.0, top).to_u64())
+}
+
+/// A round spot, squashed by `flat`.
+priv fn Board.spot(mut p: Board, x: f32, y: f32, r: f32, flat: f32, hex: u32, a: f32) {
+    let c = hue(hex)
+    let (i0, j0, i1, j1) = reach(x - r, y - r * flat, x + r, y + r * flat)
+    for j in j0..j1 {
+        let dy = (j.to_f32() + 0.5 - y) / flat
+        for i in i0..i1 {
+            let dx = i.to_f32() + 0.5 - x
+            let d = dx * dx + dy * dy
+            if d < (r + 0.5) * (r + 0.5) { p.dot(i, j, c, a * sim.sat(r + 0.5 - d.sqrt())) }
+        }
+    }
+}
+
+/// A ring drawn by an unsteady hand, for the pencil, or a steady one.
+priv fn Board.ring(mut p: Board, x: f32, y: f32, r: f32, thick: f32, wander: f32, hex: u32, a: f32) {
+    let c = hue(hex)
+    let far = r + wander + thick
+    let (i0, j0, i1, j1) = reach(x - far, y - far, x + far, y + far)
+    for j in j0..j1 {
+        let dy = j.to_f32() + 0.5 - y
+        for i in i0..i1 {
+            let dx = i.to_f32() + 0.5 - x
+            let turn = dy.atan2(dx)
+            let at = r + wander * (turn * 2.0 + 0.7).sin() + wander * 0.4 * (turn * 3.0).sin()
+            p.dot(i, j, c, a * sim.sat(thick * 0.5 + 0.5 - ((dx * dx + dy * dy).sqrt() - at).abs()))
+        }
+    }
+}
+
+priv fn Board.stroke(mut p: Board, x0: f32, y0: f32, x1: f32, y1: f32, wide: f32, hex: u32, a: f32) {
+    let c = hue(hex)
+    let r = wide * 0.5
+    let (i0, j0, i1, j1) = reach(sim.minf(x0, x1) - r, sim.minf(y0, y1) - r, sim.maxf(x0, x1) + r, sim.maxf(y0, y1) + r)
+    let (dx, dy) = (x1 - x0, y1 - y0)
+    let l = sim.maxf(dx * dx + dy * dy, 0.0001)
+    for j in j0..j1 {
+        let py = j.to_f32() + 0.5 - y0
+        for i in i0..i1 {
+            let px = i.to_f32() + 0.5 - x0
+            let t = sim.sat((px * dx + py * dy) / l)
+            let (ex, ey) = (px - dx * t, py - dy * t)
+            let d = ex * ex + ey * ey
+            if d < (r + 0.5) * (r + 0.5) { p.dot(i, j, c, a * sim.sat(r + 0.5 - d.sqrt())) }
+        }
+    }
+}
+
+/// A shape without dents, its corners in either order. With `hatch`, only every so many dots of it, slantwise.
+priv fn Board.shape(mut p: Board, q: [(f32, f32)], hex: u32, a: f32, hatch: f32) {
+    let c = hue(hex)
+    let n = q.len()
+    let (x0, y0, x1, y1) = (q[0].0, q[0].1, q[0].0, q[0].1)
+    let area: f32 = 0.0
+    let sides: Vec<(f32, f32, f32)> = []
+    for i in 0..n { let (s, t) = (q[i], q[(i + 1) % n]); area += s.0 * t.1 - t.0 * s.1; x0 = sim.minf(x0, s.0); y0 = sim.minf(y0, s.1); x1 = sim.maxf(x1, s.0); y1 = sim.maxf(y1, s.1) }
+    let way: f32 = if area < 0.0 { -1.0 } else { 1.0 }
+    for i in 0..n {
+        let (s, t) = (q[i], q[(i + 1) % n])
+        let (dx, dy) = (t.0 - s.0, t.1 - s.1)
+        let l = sim.maxf((dx * dx + dy * dy).sqrt(), 0.0001) * way
+        // How far inside this side: nx * x + ny * y + d.
+        sides.push((0.0 - dy / l, dx / l, (dy * s.0 - dx * s.1) / l))
+    }
+    let (i0, j0, i1, j1) = reach(x0, y0, x1, y1)
+    for j in j0..j1 {
+        let y = j.to_f32() + 0.5
+        for i in i0..i1 {
+            let x = i.to_f32() + 0.5
+            let d: f32 = 99.0
+            for s in sides { d = sim.minf(d, s.0 * x + s.1 * y + s.2) }
+            if d <= -0.5 { continue }
+            let k = a * sim.sat(d + 0.5)
+            if hatch > 0.0 { let u = (x + y) * 0.7071 / hatch; k *= sim.sat(1.2 - ((u - u.floor()) - 0.5).abs() * hatch) }
+            p.dot(i, j, c, k)
+        }
+    }
+}
+
+priv fn Board.edge(mut p: Board, q: [(f32, f32)], wide: f32, hex: u32, a: f32) { for i in 0..q.len() { let (s, t) = (q[i], q[(i + 1) % q.len()]); p.stroke(s.0, s.1, t.0, t.1, wide, hex, a) } }
+
+/// The four corners of a room on the sheet: north-west, north-east, south-east, south-west. `up` lifts them off the ground.
+priv fn Board.corners(p: Board, b: sim.Rect, more: f32, up: f32) -> [(f32, f32); 4] {
+    let (a, c) = (p.on(b.x0 - more, b.z0 - more), p.on(b.x1 + more, b.z0 - more))
+    let (d, e) = (p.on(b.x1 + more, b.z1 + more), p.on(b.x0 - more, b.z1 + more))
+    [(a.0, a.1 - up), (c.0, c.1 - up), (d.0, d.1 - up), (e.0, e.1 - up)]
+}
+
+priv fn Board.roads(mut p: Board, w: sim.World, wide: f32, hex: u32) {
+    for r in w.roads { let (a, b) = (p.on(r.ax, r.az), p.on(r.bx, r.bz)); p.stroke(a.0, a.1, b.0, b.1, wide, hex, 1.0) }
+}
+
+/// The boards that cross water, as they are on this map: a jetty or some bridges.
+priv fn boards(w: sim.World) -> Vec<sim.Rect> {
+    let out = w.bridges.clone()
+    if w.jetty.x0 < 200.0 { out.push(w.jetty) }
+    out
+}
+
+/// The trees and stones the rules know, and more of the same where nothing says otherwise.
+priv fn Board.growth(p: Board, w: sim.World, thick: f32) -> Vec<Piece> {
+    let out: Vec<Piece> = []
+    for q in w.props {
+        let what = match q.kind { .Tree => TREE, .Palm => LEAF_PALM, .Ebony => EBONY, .Filao => FILAO, .Bush => BUSH, .Rock => STONES, .Basalt => STONES, _ => HOUSE }
+        if what == HOUSE { continue }
+        let (x, y) = p.on(q.x, q.z)
+        out.push(Piece { x, y, what, s: if what == BUSH { 0.55 } else if what == EBONY { 1.2 } else if what == STONES { sim.minf(q.s, 1.6) } else { 1.0 }, v: q.v, i: 0 })
+    }
+    if thick <= 0.0 { return move out }
+    let side = CHART.to_f32()
+    // In open country thinly, and past the cliffs, where nobody goes, thickly.
+    for wild in [false, true] {
+        let gap: f32 = if wild { 3.2 } else { 4.4 }
+        let n: i32 = (112.0 / gap).to_i32()
+        for j in (0 - n)..n {
+            for i in (0 - n)..n {
+                let r = sim.hash2(i, j, 71)
+                if r > thick { continue }
+                let x = (i.to_f32() + sim.hash2(i, j, 72)) * gap
+                let z = (j.to_f32() + sim.hash2(i, j, 73)) * gap
+                let (u, v) = p.on(x, z)
+                if u < -20.0 || v < -20.0 || u > side + 20.0 || v > side + 30.0 { continue }
+                let bank = p.bank.at(u, v).0
+                let cliff = p.cliff.at(u, v).0
+                if p.lip.at(u, v).0 < 2.5 { continue }
+                let h = sim.hash2(i, j, 74)
+                if wild { if cliff < -3.0 && bank > 4.0 { out.push(Piece { x: u, y: v, what: if p.high && h > 0.5 { EBONY } else { TREE }, s: 0.8 + h * 0.65, v: h, i: 0 }) }; continue }
+                if r > thick * 0.58 || cliff < 1.0 || p.road.at(u, v).0 < 2.6 || p.homely(x, z, 3.2) || p.caned(x, z, 1.7) { continue }
+                if !p.high && bank > 3.5 && bank < 7.5 { if h > 0.55 { out.push(Piece { x: u, y: v, what: LEAF_PALM, s: 0.95, v: h, i: 0 }) }; continue }
+                if bank < (if p.high { 2.0 } else { 8.0 }) || p.drift.at(u, v).0 < 0.44 { continue }
+                let what = if h > 0.92 && !p.high { LEAF_PALM } else if h < 0.24 { BUSH } else if p.high && h > 0.6 { EBONY } else { TREE }
+                out.push(Piece { x: u, y: v, what, s: if what == BUSH { 0.5 } else { 0.75 + h * 0.35 }, v: h, i: 0 })
+            }
+        }
+    }
+    move out
+}
+
+/// From the back of the picture to the front.
+priv fn staged(all: Vec<Piece>) -> Vec<Piece> {
+    let rows = CHART + 64
+    let first = Vec.filled<u64>(rows, 0)
+    let after = Vec.filled<u64>(all.len() + 1, 0)
+    for i in 0..all.len() {
+        let row = sim.clampf(all[i].y + 24.0, 0.0, (rows - 1).to_f32()).to_u64()
+        after[i + 1] = first[row]
+        first[row] = i + 1
+    }
+    let out: Vec<Piece> = []
+    for row in 0..rows { let at = first[row]; while at != 0 { out.push(all[at - 1]); at = after[at] } }
+    move out
+}
+
+/// The sheet for a place, in one of the three hands: RGBA, `CHART` dots square.
+pub fn chart(w: sim.World, hand: u32) -> Vec<u8> {
+    let p = Board.new(w)
+    if hand == PAINT { p.painted(w) } else if hand == SURVEY { p.surveyed(w) } else { p.scanned(w) }
+    move p.px
+}
+
+// ── the ship's scanner ───────────────────────────────────────────────────────────────
+
+/// Light on dark glass: the shore glows, houses stand as boxes of light, hills are lines.
+priv fn Board.scanned(mut p: Board, w: sim.World) {
+    let deep = hue(0x04161c)
+    let sea = hue(0x083039)
+    let land = hue(0x0b3940)
+    let lush = hue(0x125257)
+    let glow = hue(0x6df5e6)
+    let line = hue(0x5adcd7)
+    for j in 0..CHART {
+        let y = j.to_f32() + 0.5
+        for i in 0..CHART {
+            let x = i.to_f32() + 0.5
+            let (bank, bx, by) = p.bank.at(x, y)
+            let (lip, lx, ly) = p.lip.at(x, y)
+            let drift = p.drift.at(x, y).0
+            let c = deep
+            let shore = ruled(bank, bx, by, 3.6)
+            if lip <= 0.0 {
+                // Off the brink there is nothing to answer the beam but a little cloud.
+                c = deep.to(sea, drift * 0.8 - 0.1)
+                let far = ((0.0 - lip) * 0.16).fract()
+                c = c.to(line, 0.16 * sim.sat(1.0 + lip / 26.0) * sim.sat(1.5 - (far - 0.5).abs() * 14.0))
+                shore = 0.0
+            } else if bank < 0.0 {
+                c = sea.to(deep, 0.0 - bank / 22.0).to(sea, drift * 0.35)
+                for (level, a) in [(-2.0f32, 0.34f32), (-5.0, 0.24), (-9.0, 0.15), (-14.0, 0.09)] { c = c.to(line, a * ruled(bank - level, bx, by, 1.5)) }
+            } else {
+                c = land.to(lush, drift * 1.5 - 0.25)
+                if !p.high { c = c.to(hue(0x2f746c), 0.55 * (1.0 - sim.smooth(3.0, 6.5, bank))) }
+                let (wx, wz) = p.under(x, y)
+                let cane = p.caned(wx, wz, 0.0) && p.road.at(x, y).0 > 0.3
+                if cane { let row = (wz * 0.62).fract().abs(); c = c.to(hue(0x35804a), 0.62).to(hue(0x9ae87a), 0.42 * sim.sat(1.4 - (row - 0.5).abs() * 9.0)) }
+                let cliff = p.cliff.at(x, y).0
+                if cliff < 0.0 { c = c.to(hue(0x071f27), 0.85 * sim.smooth(0.0, 18.0, 0.0 - cliff)) }
+                let (up, ux, uy) = p.rise.at(x, y)
+                let step = (up / 1.7).fract() - 0.5
+                if up > 3.0 && !cane { c = c.to(line, 0.22 * ruled(step * 1.7, ux, uy, 1.3)) }
+                if i % 8 < 2 && j % 8 < 2 { c = c.to(glow, 0.13) }
+            }
+            // The shore, and the brink in the hills, shine a little way to both sides.
+            let near = if p.high { sim.minf(bank.abs(), lip.abs()) } else { bank.abs() }
+            c = c.to(glow, 0.34 * (0.0 - near * 0.85).exp())
+            c = c.to(hue(0xb4fff5), sim.maxf(if lip > 0.0 { shore } else { 0.0 }, if p.high { ruled(lip, lx, ly, 2.6) * 0.8 } else { 0.0 }))
+            p.dot(i, j, c, 1.0)
+        }
+    }
+    p.roads(w, 14.5, 0x8fe8dc)
+    p.roads(w, 10.5, 0x1b5a5e)
+    for b in boards(w) { let q = p.corners(b, 0.0, 0.0); p.shape(q, 0x3d8f8c, 1.0, 0.0); p.edge(q, 2.0, 0xb4fff5, 1.0) }
+    for q in p.growth(w, 0.0) {
+        if q.what == STONES { p.spot(q.x, q.y, 1.6, 1.0, 0x5adcd7, 0.5); continue }
+        let r = 6.5 * (if q.what == BUSH { 0.7 } else { q.s })
+        p.shape([(q.x, q.y - r * 1.25), (q.x + r * 0.9, q.y + r * 0.7), (q.x - r * 0.9, q.y + r * 0.7)], 0x7fe69a, if q.what == BUSH { 0.34 } else { 0.62 }, 0.0)
+    }
+    // Houses, back to front, each a box with the light behind it.
+    for i in p.rooms() {
+        let b = p.homes[i]
+        let up = w.buildings[i].h * 0.85 * p.k
+        let q = p.corners(b, 0.0, 0.0)
+        let t = p.corners(b, 0.0, up)
+        for k in 1..6u32 { p.edge(q, 3.0 + k.to_f32() * 4.0, 0x38d8e8, 0.045) }
+        p.shape(q, 0x0f4a5a, 0.85, 0.0)
+        for (s, e, a) in [(0u64, 3u64, 0.42f32), (3, 2, 0.62), (2, 1, 0.34)] { p.shape([q[s], q[e], t[e], t[s]], 0x3cbed7, a, 0.0) }
+        p.shape(t, 0x59cfe0, 0.62, 0.0)
+        for k in 0..4u64 { p.stroke(q[k].0, q[k].1, t[k].0, t[k].1, 1.8, 0xa9f7ff, if k == 1 || k == 0 { 0.4 } else { 0.95 }) }
+        p.edge(q, 1.8, 0xa9f7ff, 0.75)
+        p.edge(t, 2.4, 0xc9fbff, 1.0)
+    }
+}
+
+/// The houses, the farthest up the picture first.
+priv fn Board.rooms(p: Board) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for _i in 0..p.homes.len() {
+        let best: u64 = 999
+        let top: f32 = 99999.0
+        for i in 0..p.homes.len() {
+            if out.contains(i) { continue }
+            let b = p.homes[i]
+            let y = p.on((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5).1
+            if y < top { top = y; best = i }
+        }
+        out.push(best)
+    }
+    move out
+}
+
+// ── the painted island ───────────────────────────────────────────────────────────────
+
+/// The island as a gull would paint it: surf, cane, roofs and crowns, in the colours of the game.
+priv fn Board.painted(mut p: Board, w: sim.World) {
+    let (g1, g2, g3) = if p.high { (hue(0x4f8a45), hue(0x336a3c), hue(0x7ba650)) } else { (hue(0x5f9a3c), hue(0x3f7a37), hue(0x8fb54a)) }
+    let foam = hue(0xf8fff8)
+    for j in 0..CHART {
+        let y = j.to_f32() + 0.5
+        for i in 0..CHART {
+            let x = i.to_f32() + 0.5
+            let (bank, bx, by) = p.bank.at(x, y)
+            let lip = p.lip.at(x, y).0
+            let drift = p.drift.at(x, y).0
+            let (wx, wz) = p.under(x, y)
+            let fine = sim.vnoise(wx * 1.9, wz * 1.9, 81) * 0.6 + sim.vnoise(wx * 5.1, wz * 5.1, 82) * 0.4
+            let wob = (fine - 0.5) * 1.5
+            let c = g1
+            if lip < 0.6 + wob * 0.6 {
+                // Cloud, lit from above.
+                let puff = sim.vnoise(wx * 0.16, wz * 0.16, 83) * 0.6 + sim.vnoise(wx * 0.45, wz * 0.45, 84) * 0.4
+                c = hue(0x9fc0c8).to(hue(0xf4f8f4), sim.smooth(0.25, 0.75, puff + sim.sat((0.0 - lip) / 30.0) * 0.2))
+                c = c.to(hue(0x5b6f68), 1.0 - sim.smooth(0.0, 5.0, 0.6 - lip + wob))
+            } else if bank < 0.0 {
+                let depth = 0.0 - bank
+                c = hue(0x5fcabf).to(hue(0x1f7fa0), sim.smooth(0.0, if p.high { 5.0 } else { 9.0 }, depth)).to(hue(0x17587f), sim.smooth(8.0, 26.0, depth) * 0.95)
+                c = c.to(foam, 0.10 * sim.smooth(0.62, 0.80, sim.vnoise(wx * 0.7, wz * 1.6, 85)))
+                let wave = ((bank + drift * 5.0) * 0.30).fract().abs()
+                if depth < 12.0 && !p.high { c = c.to(foam, 0.36 * (1.0 - depth / 12.0) * sim.sat(1.6 - (wave - 0.5).abs() * 22.0)) }
+                c = c.to(foam, 0.88 * (1.0 - sim.smooth(if p.high { 0.12 } else { 0.55 }, if p.high { 0.3 } else { 0.95 }, depth + wob * 0.12)))
+            } else {
+                c = g1.to(g2, sim.smooth(0.3, 0.62, drift)).to(g3, sim.smooth(0.5, 0.72, sim.vnoise(wx * 0.21, wz * 0.21, 86)) * 0.7)
+                c = if fine > 0.5 { c.to(g3, (fine - 0.5) * 0.9) } else { c.to(g2, (0.5 - fine) * 1.1) }
+                if p.high { c = c.to(hue(0xb7a26e), 0.7 * (1.0 - sim.smooth(0.3, 1.4, bank + wob * 0.4))) }
+                else { c = c.to(hue(0xedd49a), 1.0 - sim.smooth(4.6, 7.0, bank + wob * 1.4)).to(hue(0xc9a868), 0.7 * (1.0 - sim.smooth(0.0, 1.6, bank))) }
+                let cliff = p.cliff.at(x, y).0
+                if cliff < 2.5 {
+                    c = c.to(hue(0x6d665c).to(hue(0xa0937f), fine), 1.0 - sim.smooth(-3.5, 2.0, cliff + wob))
+                    c = c.to(hue(0x24502f).to(hue(0x3a6d38), fine), 1.0 - sim.smooth(-9.0, -4.0, cliff + wob * 1.5))
+                }
+                if lip < 4.0 { c = c.to(hue(0x7f776a).to(hue(0xa99c86), fine), 1.0 - sim.smooth(1.2, 3.2, lip + wob)) }
+                let road = p.road.at(x, y).0 + wob * 0.34
+                if bank > 1.2 { c = c.to(hue(0xa9713f), 1.0 - sim.smooth(-0.1, 0.7, road)).to(hue(0xd9a866), 0.85 * (1.0 - sim.smooth(-1.3, -0.2, road))) }
+                let (_up, ux, uy) = p.rise.at(x, y)
+                c = c.lit(1.0 + sim.clampf((ux + uy) * 0.55, -0.32, 0.26))
+            }
+            // Darker towards the corners.
+            let (ox, oy) = (x / CHART.to_f32() - 0.5, y / CHART.to_f32() - 0.5)
+            p.dot(i, j, c.to(hue(0x0a1e28), 0.42 * sim.smooth(0.45, 0.75, (ox * ox + oy * oy).sqrt())), 1.0)
+        }
+    }
+    let all = p.growth(w, 0.86)
+    // Shadows first, so that none falls on a neighbour's roof.
+    for q in all { if q.what != STONES { p.spot(q.x + 11.0 * q.s, q.y + 6.0 * q.s, 13.0 * q.s, 0.7, 0x12282a, 0.32) } }
+    for i in 0..p.homes.len() {
+        let o = w.buildings[i].h * 4.0
+        let q = p.corners(p.homes[i], 0.4, 0.0)
+        // The room and its shadow's far end, joined: turned as it is, three corners of the one and three of the other are outermost.
+        p.shape([q[0], q[1], (q[1].0 + o, q[1].1 + o * 0.6), (q[2].0 + o, q[2].1 + o * 0.6), (q[3].0 + o * 0.5, q[3].1 + o * 0.6), q[3]], 0x12282a, 0.36, 0.0)
+    }
+    for b in boards(w) {
+        let q = p.corners(b, 0.0, 0.0)
+        p.shape([(q[0].0 + 7.0, q[0].1 + 8.0), (q[1].0 + 7.0, q[1].1 + 8.0), (q[2].0 + 7.0, q[2].1 + 8.0), (q[3].0 + 7.0, q[3].1 + 8.0)], 0x0a283c, 0.4, 0.0)
+        p.shape(q, 0xa8763f, 1.0, 0.0)
+        let n: u32 = (b.x1 - b.x0).to_u32()
+        for i in 0..(n + 1) { let x = sim.minf(b.x0 + i.to_f32(), b.x1); let (s, e) = (p.on(x, b.z0), p.on(x, b.z1)); p.stroke(s.0, s.1, e.0, e.1, 1.8, 0x6b4524, 1.0) }
+    }
+    for b in p.canes.clone() {
+        let nz: u32 = ((b.z1 - b.z0) / 1.1).to_u32()
+        let nx: u32 = ((b.x1 - b.x0) / 0.62).to_u32()
+        for j in 0..nz {
+            for i in 0..nx {
+                let v = sim.hash2(i.to_i32(), j.to_i32(), 91)
+                let x = b.x0 + 0.3 + i.to_f32() * 0.62
+                let z = b.z0 + 0.5 + j.to_f32() * 1.1
+                let (u, y) = p.on(x, z)
+                if p.road.at(u, y).0 < 0.7 || p.homely(x, z, 0.5) { continue }
+                all.push(Piece { x: u, y, what: STALK, s: 1.0, v, i: 0 })
+            }
+        }
+    }
+    for i in p.rooms() { let b = p.homes[i]; let (x, y) = p.on((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5); all.push(Piece { x, y, what: HOUSE, s: 1.0, v: 0.0, i }) }
+    if !p.high { let (x, y) = p.on(-55.0, -17.5); p.canoe(x, y) }
+    for q in staged(all) {
+        if q.what == HOUSE { p.roof(w, q.i) }
+        else if q.what == STALK { p.stroke(q.x, q.y, q.x + (q.v - 0.5) * 5.0, q.y - 9.0 - q.v * 4.0, 2.5, if q.v < 0.33 { 0x7c9a2f } else if q.v < 0.7 { 0xa9bf46 } else { 0xd0d465 }, 1.0) }
+        else if q.what == STONES { let r = 4.0 + q.s * 3.0; p.spot(q.x + 1.0, q.y + 1.0, r, 0.8, 0x4d4a48, 1.0); p.spot(q.x - r * 0.2, q.y - r * 0.25, r * 0.62, 0.7, 0x8c8780, 1.0) }
+        else if q.what == LEAF_PALM {
+            p.stroke(q.x, q.y, q.x - 2.0, q.y - 15.0, 3.6, 0x7c5a34, 1.0)
+            for i in 0..8u32 {
+                let a = i.to_f32() * sim.TAU / 8.0 + 0.3 + q.v
+                let l = 16.0 * q.s
+                let (mx, my) = (q.x - 2.0 + a.cos() * l * 0.55, q.y - 19.0 + a.sin() * l * 0.38)
+                let hex: u32 = if a.sin() < -0.2 { 0xa3cf52 } else { 0x4f9440 }
+                p.stroke(q.x - 2.0, q.y - 15.0, mx, my, 4.0, hex, 1.0)
+                p.stroke(mx, my, q.x - 2.0 + a.cos() * l, q.y - 13.0 + a.sin() * l * 0.62, 3.2, hex, 1.0)
+            }
+        } else {
+            let (mid, sun, low): (u32, u32, u32) = if q.what == EBONY { (0x2f6b40, 0x55924d, 0x173f2d) } else if q.what == FILAO { (0x4c8156, 0x78a86d, 0x294f3c) } else if q.what == BUSH { (0x5fa23c, 0x93cb52, 0x33672c) } else { (0x4b8f38, 0x86c04c, 0x255a2c) }
+            let r = 13.5 * q.s
+            for (a, b, k) in [(0.55f32, 0.25f32, 0.72f32), (-0.55, 0.2, 0.70), (0.05, -0.45, 0.78), (-0.1, 0.35, 0.60)] {
+                let (x, y, f) = (q.x + a * r, q.y - 5.0 * q.s + b * r, r * k)
+                p.spot(x, y, f, 1.0, low, 1.0)
+                p.spot(x - f * 0.1, y - f * 0.14, f * 0.86, 1.0, mid, 1.0)
+                p.spot(x - f * 0.28, y - f * 0.34, f * 0.5, 1.0, sun, 1.0)
+            }
+        }
+    }
+}
+
+priv fn Board.canoe(mut p: Board, x: f32, y: f32) {
+    let (c, s) = ((TURN + 0.1).cos(), (TURN + 0.1).sin())
+    for (r, o, hex, a) in [(9.0f32, 7.0f32, 0x0a283cu32, 0.4f32), (9.0, 0.0, 0xc8452f, 1.0), (5.2, -1.0, 0x5b3520, 1.0)] { p.stroke(x - c * 24.0 + o, y - s * 24.0 + o, x + c * 24.0 + o, y + s * 24.0 + o, r * 2.0, hex, a) }
+}
+
+/// A hipped roof over plaster walls, with doors and windows on the side towards the reader.
+priv fn Board.roof(mut p: Board, w: sim.World, i: u64) {
+    let b = p.homes[i]
+    let style = w.buildings[i].style
+    let lift = w.buildings[i].h * 4.4
+    // North, east, south, west: the sun comes over the left shoulder.
+    let c: [u32; 4] = if style == 2 { [0x8f9aa0, 0x6d777e, 0xb7c2c6, 0x9aa5ab] } else if style == 3 { [0x7a5a78, 0x5d4360, 0x9b7896, 0x86648a] } else if style == 1 { [0xc2603c, 0x93432c, 0xe08a56, 0xc96a42] } else { [0x4f9a92, 0x36746f, 0x7cc4b6, 0x5aa89d] }
+    let q = p.corners(b, 0.4, 0.0)
+    let e = p.corners(b, 0.4, lift)
+    p.shape([q[0], q[3], e[3], e[0]], 0xd2bb90, 1.0, 0.0)
+    p.shape([q[3], q[2], e[2], e[3]], 0xe8d6ae, 1.0, 0.0)
+    p.shape([q[2], q[1], e[1], e[2]], 0xb99f78, 1.0, 0.0)
+    let long = b.x1 - b.x0
+    let holes = sim.maxf((long / 4.0).floor(), 2.0).to_u32()
+    for h in 0..holes {
+        let t = (h.to_f32() + 0.5) / holes.to_f32()
+        let (x, y) = (sim.mix(q[3].0, q[2].0, t), sim.mix(q[3].1, q[2].1, t))
+        p.shape([(x - 3.0, y - lift * 0.75), (x + 3.0, y - lift * 0.70), (x + 3.0, y - lift * 0.22), (x - 3.0, y - lift * 0.27)], 0x5b3b27, 1.0, 0.0)
+    }
+    let deep = b.z1 - b.z0
+    let half = sim.minf(long, deep) * 0.5
+    let (mx, mz) = ((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
+    let up = lift + half * 4.4
+    let wide = long > deep
+    let (r0, r1) = if wide { (p.on(b.x0 + half * 0.8, mz), p.on(b.x1 - half * 0.8, mz)) } else { (p.on(mx, b.z0 + half * 0.8), p.on(mx, b.z1 - half * 0.8)) }
+    let a = (r0.0, r0.1 - up)
+    let d = (r1.0, r1.1 - up)
+    let dark: u32 = 0x1e1414
+    if wide {
+        p.slope([e[0], e[1], d, a], c[0]); p.shape([e[1], e[2], d], c[1], 1.0, 0.0); p.shape([e[3], e[0], a], c[3], 1.0, 0.0); p.slope([e[3], e[2], d, a], c[2])
+    } else {
+        p.shape([e[0], e[1], a], c[0], 1.0, 0.0); p.slope([e[1], e[2], d, a], c[1]); p.slope([e[0], e[3], d, a], c[3]); p.shape([e[2], e[3], d], c[2], 1.0, 0.0)
+    }
+    for (s, t) in (if wide { [(e[0], a), (e[3], a), (e[1], d), (e[2], d)] } else { [(e[0], a), (e[1], a), (e[2], d), (e[3], d)] }) { p.stroke(s.0, s.1, t.0, t.1, 1.4, dark, 0.35) }
+    p.edge(e, 1.6, dark, 0.4)
+    p.stroke(a.0, a.1, d.0, d.1, 2.6, 0xfff5dc, 0.75)
+    // The mill works through the night: a chimney, and what comes out of it.
+    if style == 1 && long > 20.0 {
+        let (x, y) = p.on(b.x1 - 3.0, mz + 3.0)
+        p.shape([(x - 10.0, y - 118.0), (x + 10.0, y - 118.0), (x + 11.0, y - 30.0), (x - 11.0, y - 30.0)], 0x8b4a33, 1.0, 0.0)
+        p.shape([(x - 10.0, y - 118.0), (x - 2.0, y - 118.0), (x - 2.0, y - 30.0), (x - 11.0, y - 30.0)], 0xb9694a, 1.0, 0.0)
+        p.shape([(x - 13.0, y - 123.0), (x + 13.0, y - 123.0), (x + 13.0, y - 115.0), (x - 13.0, y - 115.0)], 0xe9d7b4, 1.0, 0.0)
+        for k in 0..5u32 { let t = k.to_f32(); p.spot(x + 6.0 + t * 13.0, y - 136.0 - t * 10.0, 10.0 + t * 4.0, 1.0, 0xfaf6eb, 0.75 - t * 0.13) }
+    }
+}
+
+/// One long side of a roof, with its sheets of tin. The first two corners are the eaves, the others the ridge.
+priv fn Board.slope(mut p: Board, q: [(f32, f32); 4], hex: u32) {
+    p.shape(q, hex, 1.0, 0.0)
+    let n: u32 = (sim.dist(q[0].0, q[0].1, q[1].0, q[1].1) / 10.0).to_u32()
+    for i in 1..n {
+        let t = i.to_f32() / n.to_f32()
+        p.stroke(sim.mix(q[0].0, q[1].0, t), sim.mix(q[0].1, q[1].1, t), sim.mix(q[3].0, q[2].0, t), sim.mix(q[3].1, q[2].1, t), 1.5, 0xffffff, 0.16)
+    }
+}
+
+// ── the Company's survey sheet ───────────────────────────────────────────────────────
+
+/// Paper that has been folded, stolen and sat on. The dodo's pencil goes round every way out.
+priv fn Board.surveyed(mut p: Board, w: sim.World) {
+    let paper = hue(0xf1ead6)
+    let third = CHART.to_f32() / 3.0
+    let bound: u64 = 37
+    for j in 0..CHART {
+        let y = j.to_f32() + 0.5
+        for i in 0..CHART {
+            let x = i.to_f32() + 0.5
+            let old = sim.vnoise(x * 0.005, y * 0.005, 95)
+            let c = paper.to(hue(0xe2d6b6), old * 0.8)
+            if i < bound || j < bound || i >= CHART - bound || j >= CHART - bound { p.dot(i, j, c, 1.0); continue }
+            let (bank, bx, by) = p.bank.at(x, y)
+            let (lip, lx, ly) = p.lip.at(x, y)
+            let cliff = p.cliff.at(x, y).0
+            if lip <= 0.0 {
+                // Where the plateau ends, so does the Company's interest.
+                c = c.to(hue(0xd9d2c0), 0.5)
+                let (wx, wz) = p.under(x, y)
+                let comb = if wx + 60.0 < 58.0 - wz { wz } else { wx }
+                if lip > -2.6 - 1.4 * sim.hash2((comb * 1.4).floor().to_i32(), 3, 96) { c = c.to(hue(0x7a5232), 0.75 * sim.sat(1.5 - ((comb * 1.4).fract().abs() - 0.5).abs() * 12.0)) }
+            } else if bank < 0.0 {
+                c = c.to(hue(0xa8cbd2), 0.74)
+                if !p.high { for (level, a) in [(-1.5f32, 0.5f32), (-3.2, 0.42), (-5.4, 0.34), (-8.2, 0.26), (-12.0, 0.18)] { c = c.to(hue(0x3c7d91), a * ruled(bank - level, bx, by, 1.4)) } }
+            } else {
+                let (wx, wz) = p.under(x, y)
+                let road = p.road.at(x, y).0
+                let cane = p.caned(wx, wz, 0.0) && road > 0.3
+                if bank < 6.0 && !p.high { c = c.to(hue(0xf0dc9f), 0.7) }
+                if cliff < 0.0 { c = c.to(hue(0xd6c199), 0.6) }
+                else if cane { c = c.to(hue(0xdfdc8c), 0.85) }
+                else if bank > (if p.high { 2.0 } else { 8.0 }) && road > 1.6 { c = c.to(hue(0xb9cf9a), 0.75 * sim.smooth(0.445, 0.455, p.drift.at(x, y).0)) }
+                let (up, ux, uy) = p.rise.at(x, y)
+                if up > 3.0 && bank > 4.0 { let n = (up / 1.5).floor(); let off = ((up / 1.5) - n - 0.5) * 1.5; c = c.to(hue(0xa86836), 0.6 * ruled(off, ux, uy, if n.to_u32() % 5 == 0 { 2.4 } else { 1.1 })) }
+            }
+            if lip > 0.0 { c = c.to(hue(0x2d6478), ruled(bank, bx, by, 2.8)) }
+            if p.high { c = c.to(hue(0x6b4a2c), ruled(lip, lx, ly, 2.8)) }
+            if bank > 0.0 && lip > 0.0 { c = c.to(hue(0x6b4a2c), p.cliff.line(x, y, 0.4, 2.2)) }
+            // Where it was folded, light falls on one side and not on the other.
+            for f in [third, third * 2.0] {
+                for d in [x - f, y - f] { if d.abs() < 12.0 { c = c.to(if d < 0.0 { hue(0x786950) } else { hue(0xfffcf0) }, (1.0 - d.abs() / 12.0) * 0.32) } }
+            }
+            p.dot(i, j, c.lit(0.985 + sim.hash2(i.to_i32(), j.to_i32(), 97) * 0.03), 1.0)
+        }
+    }
+    for b in p.canes.clone() {
+        for j in 0..((b.z1 - b.z0) / 2.2).to_u32() {
+            for i in 0..((b.x1 - b.x0) / 2.2).to_u32() {
+                let (wx, wz) = (b.x0 + 1.0 + i.to_f32() * 2.2, b.z0 + 1.2 + j.to_f32() * 2.2)
+                let (x, y) = p.on(wx, wz)
+                if p.road.at(x, y).0 < 0.8 || p.homely(wx, wz, 0.5) { continue }
+                p.stroke(x, y + 3.0, x, y - 5.0, 1.5, 0x8d8b32, 1.0); p.stroke(x, y, x - 4.0, y - 4.0, 1.5, 0x8d8b32, 1.0); p.stroke(x, y, x + 4.0, y - 4.0, 1.5, 0x8d8b32, 1.0)
+            }
+        }
+    }
+    p.roads(w, 16.0, 0x4b4338)
+    p.roads(w, 11.0, 0xfffaf0)
+    for b in boards(w) { let q = p.corners(b, 0.0, 0.0); p.shape(q, 0xfffaf0, 1.0, 0.0); p.edge(q, 2.4, 0x4b4338, 1.0) }
+    let (near, far) = (bound.to_f32() + 8.0, CHART.to_f32() - bound.to_f32() - 8.0)
+    for q in p.growth(w, 0.0) {
+        if q.x < near || q.y < near || q.x > far || q.y > far { continue }
+        if q.what == STONES { p.spot(q.x, q.y, 2.0, 1.0, 0x8b7f6c, 0.9) } else if q.what != BUSH { p.ring(q.x, q.y, 6.0, 1.8, 0.0, 0x4f7a3e, 1.0); p.spot(q.x, q.y, 1.6, 1.0, 0x4f7a3e, 1.0) }
+    }
+    for b in p.homes.clone() { let q = p.corners(b, 0.0, 0.0); p.shape(q, 0xe0a08b, 1.0, 0.0); p.shape(q, 0x8a4334, 0.7, 7.5); p.edge(q, 3.0, 0x3a1d16, 1.0) }
+    // The squares, and the frame round them.
+    let side = CHART.to_f32()
+    let edge = bound.to_f32()
+    for i in 1..6u32 { let t = i.to_f32() * side / 6.0; p.stroke(t, edge, t, side - edge, 1.2, 0x283c50, 0.32); p.stroke(edge, t, side - edge, t, 1.2, 0x283c50, 0.32) }
+    for (o, wide) in [(edge, 2.4f32), (edge - 6.0, 1.0)] { p.edge([(o, o), (side - o, o), (side - o, side - o), (o, side - o)], wide, 0x33302a, 1.0) }
+    // Somebody's cup.
+    p.ring(side * 0.845, side * 0.86, 68.0, 9.0, 1.0, 0x78481e, 0.17)
+    for e in w.exits { let (x, y) = p.on(e.x, e.z); p.ring(x, y, 25.0, 3.6, 1.6, 0xc8281e, 0.95) }
+}

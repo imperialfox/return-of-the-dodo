@@ -1,7 +1,7 @@
-// Rasterises the two typefaces and the drawn symbols into one sheet, and measures it for the Blood side.
+// Rasterises the typefaces and the drawn symbols into one sheet, and measures it for the Blood side.
 const W = 2048, GLYPHS = 224;
 // The display face is large, so it carries only the accents the island's French and Creole names use.
-const ACCENTS = 'àâçèéêëîïôùûÉ';
+const ACCENTS = 'àâçèéêëîïôùûÈÉ';
 
 // Symbols on a 100 by 100 board, in the order of the S_ constants in game/app/hud.blood.
 // 'f' fills, 's' strokes at the given width, 'x' cuts out.
@@ -38,15 +38,17 @@ const SYMBOLS = [
 ];
 
 export async function makeFont(gl) {
-  await Promise.all([document.fonts.load('100px "Lilita One"', 'Dodo'), document.fonts.load('500 100px "Barlow Semi Condensed"', 'Dodo')]);
+  await Promise.all([document.fonts.load('100px "Lilita One"', 'Dodo'), document.fonts.load('500 100px "Barlow Semi Condensed"', 'Dodo'), document.fonts.load('100px "Special Elite"', 'Dodo'), document.fonts.load('100px "Reenie Beanie"', 'Dodo')]);
   const c = document.createElement('canvas'); c.width = W; c.height = 1024;
   const g = c.getContext('2d', { willReadFrequently: true });
   g.fillStyle = g.strokeStyle = '#fff'; g.textBaseline = 'alphabetic'; g.lineJoin = g.lineCap = 'round';
-  const table = new Float32Array(GLYPHS * 9 * 3), pad = 4;
+  const table = new Float32Array(GLYPHS * 9 * 5), pad = 4;
   let x = pad, y = pad, row = 0;
   const place = (w, h) => { if (x + w + pad > W) { x = pad; y += row + pad; row = 0; } const at = [x, y]; x += w + pad; row = Math.max(row, h); return at; };
-  const faces = [['"Lilita One"', 120], ['500 {} "Barlow Semi Condensed"', 72]];
-  faces.forEach(([face, em], f) => {
+  const faces = [['"Lilita One"', 120], ['500 {} "Barlow Semi Condensed"', 72], null, ['"Special Elite"', 38], ['"Reenie Beanie"', 56]]; // the drawn symbols are the third, and the last two write on the Company's map
+  faces.forEach((made, f) => {
+    if (!made) return;
+    const [face, em] = made;
     g.font = face.includes('{}') ? face.replace('{}', `${em}px`) : `${em}px ${face}`;
     for (let i = 0; i < GLYPHS; i++) {
       const code = i + 32;
@@ -54,7 +56,7 @@ export async function makeFont(gl) {
       const s = String.fromCharCode(code), m = g.measureText(s), o = (f * GLYPHS + i) * 9;
       table[o] = m.width / em;
       const l = Math.ceil(m.actualBoundingBoxLeft) + 2, r = Math.ceil(m.actualBoundingBoxRight) + 2, a = Math.ceil(m.actualBoundingBoxAscent) + 2, d = Math.ceil(m.actualBoundingBoxDescent) + 2;
-      if (l + r <= 4 || a + d <= 4 || code > 126 && f === 0 && !ACCENTS.includes(s)) continue;
+      if (l + r <= 4 || a + d <= 4 || code > 126 && f !== 1 && !ACCENTS.includes(s)) continue;
       const [px, py] = place(l + r, a + d);
       g.fillText(s, px + l, py + a);
       table.set([-l / em, -a / em, r / em, d / em, px / W, py / 1024, (px + l + r) / W, (py + a + d) / 1024], o + 1);
