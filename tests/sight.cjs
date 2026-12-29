@@ -28,8 +28,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  sight 
   // The circle: all the way up it is as wide as the dodo notices things, and the picture follows the slider.
   const lit = () => page.evaluate(() => dodo.g.floats('frame', 0, 100).data[57]);
   const small = await lit();
-  if (pad) for (let i = 0; i < 14; i++) { await h.press(15); await step(2); }
-  else { const q = c[CIRCLE]; await h.at(q[0] + q[2] * 0.87, q[1] + q[3] / 2); await step(2); }
+  if (pad) { await h.hit(CIRCLE); for (let i = 0; i < 14; i++) await h.press(15); }
+  else { const q = c[CIRCLE]; await (touch ? g.tap : g.click)(q[0] + q[2] * 0.87, q[1] + q[3] / 2); await step(2); }
   const wide = await lit(), s2 = await settings();
   check(s2.halo > 0.9 && small < 2.5 && wide > 3.8, 'the circle round the dodo grows with its slider', [small, wide, s2.halo]);
   await shot('changed');
