@@ -1,7 +1,8 @@
 /// What grows in the Mangrove Swamp and nowhere else: the trees that stand on their own roots, and the roots that come up to breathe.
 namespace art
 
-fn Pen.mangrove(mut p: Pen) {
+/// `whole` is the tree itself; without it, only what its shadow needs.
+fn Pen.mangrove(mut p: Pen, whole: bool) {
     let k = p.m
     let r = sim.Rng.new(1816)
     // A mangrove: up on its own arches of root, a wide low crown.
@@ -12,21 +13,21 @@ fn Pen.mangrove(mut p: Pen) {
         let top = r.range(1.1, 1.9)
         p.shade(0x6f5a48, r.range(0.75, 1.15), 0.93)
         p.stuff = BARKY
-        p.limb([(a.cos() * 0.08, top, a.sin() * 0.08, 0.12), (a.cos() * far * 0.45, top * 0.86, a.sin() * far * 0.45, 0.10), (a.cos() * far * 0.82, top * 0.42, a.sin() * far * 0.82, 0.08), (a.cos() * far, -0.9, a.sin() * far, 0.06)], 6)
+        p.limb([(a.cos() * 0.08, top, a.sin() * 0.08, 0.12), (a.cos() * far * 0.45, top * 0.86, a.sin() * far * 0.45, 0.10), (a.cos() * far * 0.82, top * 0.42, a.sin() * far * 0.82, 0.08), (a.cos() * far, -0.9, a.sin() * far, 0.06)], if whole { 4 } else { 3 })
     }
     p.shade(0x75604c, 1.0, 0.93)
     p.stuff = BARKY
-    p.limb([(0.0, 1.0, 0.0, 0.16), (0.1, 1.9, 0.05, 0.24), (0.3, 2.9, -0.1, 0.2), (0.2, 4.0, 0.2, 0.13)], 9)
-    for i in 0..4u32 { let a = i.to_f32() * 1.6 + 0.4; p.limb([(0.2, 2.6, 0.0, 0.13), (a.cos() * 0.9, 3.3, a.sin() * 0.9, 0.09), (a.cos() * 1.6, 3.8, a.sin() * 1.6, 0.05)], 6) }
+    p.limb([(0.0, 1.0, 0.0, 0.16), (0.1, 1.9, 0.05, 0.24), (0.3, 2.9, -0.1, 0.2), (0.2, 4.0, 0.2, 0.13)], if whole { 7 } else { 4 })
+    if whole { for i in 0..4u32 { let a = i.to_f32() * 1.6 + 0.4; p.limb([(0.2, 2.6, 0.0, 0.13), (a.cos() * 0.9, 3.3, a.sin() * 0.9, 0.09), (a.cos() * 1.6, 3.8, a.sin() * 1.6, 0.05)], 4) } }
     p.stuff = 0
     p.wind = 0.45
     let all: Vec<Clump> = []
     for i in 0..11u32 { let a = i.to_f32() * 2.4; let q = i.to_f32().sqrt() * 0.62; all.push(Clump { x: 0.2 + a.cos() * q, y: 4.35 - q * 0.30 + r.range(-0.15, 0.15), z: a.sin() * q, r: 0.95, t: 0.55, sun: 0.10 - q * 0.04, low: q * 0.06 }) }
     p.rough = 0.8
-    p.canopy(all, 150.0, 0.155, 0.55, 0x1a4030, 0x6f9447, true, 61)
+    p.canopy(all, if whole { 90.0 } else { 9.0 }, if whole { 0.188 } else { 0.30 }, 0.55, 0x1a4030, 0x6f9447, true, 61)
     p.wind = 0.0
     // Moss hanging in strings.
-    for i in 0..14u32 { let a = i.to_f32() * 2.4; let q = r.range(1.2, 2.2); let y = r.range(3.2, 3.8); p.shade(0x8c9a6a, r.range(0.8, 1.2), 0.95); p.wind = 0.6; p.limb([(a.cos() * q, y, a.sin() * q, 0.05), (a.cos() * q + 0.05, y - 0.5, a.sin() * q, 0.04), (a.cos() * q, y - r.range(0.8, 1.5), a.sin() * q, 0.012)], 4); p.wind = 0.0 }
+    if whole { for i in 0..9u32 { let a = i.to_f32() * 2.4; let q = r.range(1.2, 2.2); let y = r.range(3.2, 3.8); p.shade(0x8c9a6a, r.range(0.8, 1.2), 0.95); p.wind = 0.6; p.limb([(a.cos() * q, y, a.sin() * q, 0.05), (a.cos() * q + 0.05, y - 0.5, a.sin() * q, 0.04), (a.cos() * q, y - r.range(0.8, 1.5), a.sin() * q, 0.012)], 3); p.wind = 0.0 } }
     p.m = k
     p.stuff = 0
 }
