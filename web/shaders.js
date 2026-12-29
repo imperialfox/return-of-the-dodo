@@ -12,14 +12,16 @@ layout(std140) uniform Frame {
   vec4 uHurt;     // hurt, low health, steady aim, fog density
   vec4 uFog;      // rgb, camera distance
   vec4 uHole;     // player on screen xy, radius, depth
-  vec4 uMisc;     // player velocity xz, shadow half width, lens
+  vec4 uMisc;     // how plainly sunbeams show, daylight indoors, shadow half width, lens
   vec4 uTurn; /* sin and cos of the camera's turn, how wide treetops part round a dodo indoors, width over height of the picture */ vec4 uTiltK; /* tilt 2, mist, map */ vec4 uGaps[3]; // the same as uHole for three animals in sight
+  vec4 uRoom;     // the walls round the dodo: least x and z, greatest x and z
 };`;
 
 const LIGHT = `
 uniform highp sampler2DShadow uShadow;
 uniform highp sampler2D uNoise;
-uniform vec4 uLamps[16];
+uniform vec4 uLamps[24]; // place and reach; colour and how evenly it fills a room; the room that holds it in
+uniform highp sampler2D uCaster; uniform float uFine;
 uniform int uLampCount;
 float shadow(vec3 p, vec3 n) {
   vec4 q = uSunView * vec4(p + n * 0.05 + uSunDir.xyz * 0.03, 1.0);
@@ -27,14 +29,30 @@ float shadow(vec3 p, vec3 n) {
   vec2 e = abs(q.xy);
   if (max(e.x, e.y) > 0.98 || c.z > 1.0) return 1.0;
   float t = 1.0 / 2048.0, s = 0.0;
-  // Rotated four-tap over hardware 2x2: soft without banding.
   float a = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  vec2 r = vec2(cos(a), sin(a)) * t * 1.5;
-  s += texture(uShadow, vec3(c.xy + r, c.z - 0.0009));
-  s += texture(uShadow, vec3(c.xy - r, c.z - 0.0009));
-  s += texture(uShadow, vec3(c.xy + vec2(-r.y, r.x), c.z - 0.0009));
-  s += texture(uShadow, vec3(c.xy + vec2(r.y, -r.x), c.z - 0.0009));
-  s *= 0.25;
+  vec2 r = vec2(cos(a), sin(a)) * t;
+  if (uFine > 0.5) {
+    // Sharp where a thing touches the ground, soft where its shadow falls from high up: first ask how far above the shade the thing is.
+    vec4 z = vec4(texture(uCaster, c.xy + r * 9.0).r, texture(uCaster, c.xy - r * 9.0).r, texture(uCaster, c.xy + vec2(-r.y, r.x) * 5.0).r, texture(uCaster, c.xy + vec2(r.y, -r.x) * 5.0).r);
+    vec4 on = step(z, vec4(c.z - 0.0012)); float n4 = dot(on, vec4(1.0));
+    float wide = 1.2; int taps = 2;
+    if (n4 > 0.5) { taps = 8; wide = clamp((c.z - dot(z, on) / n4) * 68.0 * 0.050 * 1024.0 / uMisc.z, 1.2, 11.0); }
+    // Eight taps in a turned spiral, or two in open sun; the bias grows with the reach, or a slope would shade itself.
+    float bias = 0.0007 + wide * 0.00016;
+    for (int i = 0; i < taps; i++) {
+      s += texture(uShadow, vec3(c.xy + r * wide * sqrt((float(i) + 0.5) / float(taps)), c.z - bias));
+      r = vec2(-0.7374 * r.x - 0.6755 * r.y, 0.6755 * r.x - 0.7374 * r.y);
+    }
+    s /= float(taps);
+  } else {
+    // Rotated four-tap over hardware 2x2: soft without banding.
+    r *= 1.5;
+    s += texture(uShadow, vec3(c.xy + r, c.z - 0.0009));
+    s += texture(uShadow, vec3(c.xy - r, c.z - 0.0009));
+    s += texture(uShadow, vec3(c.xy + vec2(-r.y, r.x), c.z - 0.0009));
+    s += texture(uShadow, vec3(c.xy + vec2(r.y, -r.x), c.z - 0.0009));
+    s *= 0.25;
+  }
   // Cloud shadows sliding over the island.
   if (uCone.w < 0.5) {
     float cl = texture(uNoise, p.xz * 0.0065 + uEye.w * vec2(0.0035, 0.0012)).r;
@@ -45,7 +63,8 @@ float shadow(vec3 p, vec3 n) {
 vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim) {
   vec3 v = normalize(uEye.xyz - p);
   float nl = dot(n, uSunDir.xyz);
-  float sh = shadow(p, n);
+  // What faces away from the sun is dark whether or not something stands in between.
+  float sh = nl <= 0.0 && leaf < 0.5 ? 0.0 : shadow(p, n);
   float wrap = mix(max(nl, 0.0), max((nl + 0.35) / 1.35, 0.0), leaf);
   vec3 sun = uSunCol.rgb * wrap * sh;
   vec3 hemi = mix(uBounce.rgb, uSky.rgb, n.y * 0.5 + 0.5) * ao;
@@ -59,12 +78,15 @@ vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim
   c += base * uSunCol.rgb * leaf * sh * pow(max(dot(-v, uSunDir.xyz), 0.0), 3.0) * 0.5;
   c += rim * fr * uSunCol.rgb * 0.25;
   for (int i = 0; i < uLampCount; i++) {
-    vec4 a = uLamps[i * 2], b = uLamps[i * 2 + 1];
+    vec4 a = uLamps[i * 3], b = uLamps[i * 3 + 1], w = uLamps[i * 3 + 2];
     vec3 d = a.xyz - p;
     float l2 = dot(d, d), k = clamp(1.0 - l2 / (a.w * a.w), 0.0, 1.0);
     if (k > 0.0) {
       float l = sqrt(l2);
-      c += base * b.rgb * k * k / (1.0 + l2 * 0.35) * (max(dot(n, d / l), 0.0) * 0.8 + 0.2);
+      // Walls stop it: what burns in a room lights that room.
+      vec2 out_ = max(max(w.xy - p.xz, p.xz - w.zw), 0.0);
+      k *= k * smoothstep(0.45, 0.05, max(out_.x, out_.y));
+      c += base * b.rgb * k * mix((max(dot(n, d / l), 0.0) * 0.8 + 0.2) / (1.0 + l2 * 0.35), ao * (0.75 + 0.25 * n.y), b.w);
     }
   }
   return c;
@@ -287,10 +309,12 @@ void main() {
     // Sand the waves reach stays dark, and each wave runs up it as a thin sheet with a lace of foam, then drains back.
     float film = 0.0, froth = 0.0;
     float wet = smoothstep(0.34, 0.16, vP.y + (n1.r - 0.5) * 0.10);
-    if (vP.y < 0.45 && high < 0.5) {
+    // Only where there is sand: a hollow inland is not the beach.
+    float strand = smoothstep(0.25, 0.65, s.g); wet *= strand;
+    if (vP.y < 0.45 && high < 0.5 && strand > 0.0) {
       vec2 sw = swell(w, 0.0);
       float deep = climb(sw) - vP.y - (n2.r - 0.5) * 0.045 - (e.r - 0.42) * 0.02;
-      film = smoothstep(0.0, 0.014, deep);
+      film = smoothstep(0.0, 0.014, deep) * strand;
       float lace = texture(uNoise, w * 0.42 + vec2(0.0, uEye.w * 0.02)).r - texture(uNoise, w * 0.37 + 0.5 - vec2(uEye.w * 0.015, 0.0)).g;
       froth = film * max(smoothstep(0.045, 0.004, deep + lace * 0.05), smoothstep(0.075, 0.02, abs(lace)) * smoothstep(0.80, 0.20, sw.x) * 0.50);
       // What a wave leaves behind at its highest: a thin line of foam, going out.
@@ -406,13 +430,13 @@ void main() {
     vec2 q = vec2(abs(vQ.x), vQ.y); float e;
     if (vS < 0.25) {
       vec2 m = vec2(vQ.x, vQ.y + 0.25), k = vec2(abs(m.x), m.y), t = vec2(0.62, 0.78);
-      e = min(length(m - vec2(0.0, clamp(m.y, -0.45, 1.1))) - 0.13 + 0.05 * m.y, length(k - t * clamp(dot(k, t) / dot(t, t), 0.0, 1.0)) - 0.12);
+      e = min(length(m - vec2(0.0, clamp(m.y, -0.45, 1.1))) - 0.20 + 0.06 * m.y, length(k - t * clamp(dot(k, t) / dot(t, t), 0.0, 1.0)) - 0.17);
     } else if (vS < 0.75) e = min(length((vQ + vec2(0.0, 0.28)) * vec2(0.9, 1.15)) - 0.42, min(length(q - vec2(0.17, 0.62)) - 0.17, length(q - vec2(0.50, 0.32)) - 0.16));
     else e = length((q - vec2(0.27, 0.05)) * vec2(1.8, 0.85)) - 0.42;
     e += (texture(uNoise, vP.xz * 1.7 + seed).r - 0.5) * 0.14;
     vec2 g = vec2(dFdx(e), dFdy(e)); vec3 slope = dFdx(vP) * g.x + dFdy(vP) * g.y;
     float in_ = smoothstep(0.05, -0.08, e), rim = smoothstep(0.22, 0.04, e) * (1.0 - in_);
-    a = max(in_ * 0.50, rim * 0.26) * vK.w; if (a < 0.01) discard;
+    a = max(in_ * 0.78, rim * 0.38) * vK.w; if (a < 0.01) discard;
     n = normalize(n + normalize(slope + vec3(1e-5)) * (in_ * smoothstep(-0.25, 0.0, e) - rim) * 0.8);
     o = vec4(fogged(lit(mix(vec3(0.74, 0.60, 0.40), vec3(0.20, 0.13, 0.075), in_), n, vP, 0.95, 1.0, 0.0, 0.0), vP), a); return;
   }
@@ -589,10 +613,11 @@ void main() {
 
 const FULL = HEAD + `out vec2 vT; void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vT = p; gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
 
+// Two things that need the shape of the picture and may be coarse: how closed in a spot is, and how much sunlight crosses the air in front of it.
 export const occlude = {
   vs: FULL,
-  fs: HEAD + `
-in vec2 vT; uniform highp sampler2D uDepth; uniform vec4 uProj; out vec4 o;  // near, far, x scale, y scale
+  fs: HEAD + FRAME + `
+in vec2 vT; uniform highp sampler2D uDepth; uniform highp sampler2DShadow uShadow; uniform vec4 uProj; out vec4 o;  // near, far, x scale, y scale
 float z(vec2 t) { float d = texture(uDepth, t).r * 2.0 - 1.0; return 2.0 * uProj.x * uProj.y / (uProj.y + uProj.x - d * (uProj.y - uProj.x)); }
 vec3 at(vec2 t) { float d = z(t); return vec3((t * 2.0 - 1.0) * uProj.zw * d, d); }
 void main() {
@@ -609,7 +634,19 @@ void main() {
     float l = length(d);
     occ += max(dot(n, d) / (l + 0.001) - 0.12, 0.0) * smoothstep(1.3, 0.3, l);
   }
-  o = vec4(clamp(1.0 - occ / 9.0 * 2.3, 0.0, 1.0));
+  float beam = 0.0;
+  if (uMisc.x > 0.01) {
+    // From the ground up towards the eye, as far as the eaves, and only within the room: out of doors all air is lit, and would be haze. Air is only seen to be lit where what lies behind it is not.
+    vec2 e = (vT * 2.0 - 1.0) * uProj.zw * p.z; float bk = -uTiltK.x * e.y - uTiltK.y * p.z;
+    vec3 q = uEye.xyz + vec3(uTurn.y * e.x + uTurn.x * bk, uTiltK.y * e.y - uTiltK.x * p.z, -uTurn.x * e.x + uTurn.y * bk);
+    vec3 up = normalize(uEye.xyz - q) * 0.44; 
+    // Four starts in turn, laid out so that the four neighbours blended by the last pass hold one of each: nothing of the pattern is left to see.
+    // Light is asked for in two places a hand apart, so that a crack between two boards makes no beam: such threads would only shimmer.
+    ivec2 k = (ivec2(gl_FragCoord.xy) >> 1) & 1; q += up * (float(k.x * 2 + k.y) * 0.25 + 0.15);
+    for (int i = 0; i < 8; i++, q += up) { vec4 s = uSunView * vec4(q, 1.0); vec2 w = max(uRoom.xy - q.xz, q.xz - uRoom.zw); if (max(max(w.x, w.y), q.y - uMe.y - 2.7) > 0.0) continue; vec3 c = s.xyz * 0.5 + 0.5; beam += min(textureLod(uShadow, c + vec3(0.0017, 0.0017, -0.001), 0.0), textureLod(uShadow, c - vec3(0.0017, 0.0017, 0.001), 0.0)); }
+    beam /= 8.0;
+  }
+  o = vec4(clamp(1.0 - occ / 9.0 * 2.3, 0.0, 1.0), beam, 0.0, 1.0);
 }`,
 };
 
@@ -655,9 +692,10 @@ void main() {
   float d = z(vT);
   if (uTone.y > 0.5) {
     vec2 px = 1.0 / vec2(textureSize(uAo, 0));
-    float ao = 0.0, ws = 0.0;
-    for (int i = 0; i < 4; i++) { vec2 q = vT + (vec2(float(i & 1), float(i >> 1)) - 0.5) * px * 2.0; float k = 1.0 / (0.05 + abs(z(q) - d)); ao += texture(uAo, q).r * k; ws += k; }
-    c *= mix(1.0, ao / ws, 0.8);
+    vec2 ao = vec2(0.0); float ws = 0.0;
+    for (int i = 0; i < 4; i++) { vec2 q = vT + (vec2(float(i & 1), float(i >> 1)) - 0.5) * px * 2.0; float k = 1.0 / (0.05 + abs(z(q) - d)); ao += texture(uAo, q).rg * k; ws += k; }
+    ao /= ws; c *= mix(1.0, ao.x, 0.8);
+    c += uSunCol.rgb * ao.y * uMisc.x * (1.0 - smoothstep(0.0, 1.1, dot(c, vec3(0.3, 0.55, 0.15))));
   }
   // Back to the world, to ask whether the dodo can see this spot.
   vec2 e = (vT * 2.0 - 1.0) * uProj.zw * d;
