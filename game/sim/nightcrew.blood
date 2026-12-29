@@ -130,6 +130,16 @@ fn Sim.roomiest(s: Sim) -> u64 {
 /// Is this dodo out of it until the shift is over? It is still part of the night, and touches nothing.
 pub fn Sim.sits_out(s: Sim, i: u64) -> bool { s.horde.len() > 0 && (if s.horde[0].out is .Some(b) { (b >> i.to_u32()) & 1 == 1 } else { false }) }
 
+/// Is whoever is sitting on the ground, or out of it? Then it can use, give and put down nothing.
+pub fn Sim.idles(s: Sim) -> bool { s.down > 0.0 || s.sits_out(s.at) }
+
+/// Whoever is sitting is out no longer: a cheat has seen to it.
+fn Sim.call_in(mut s: Sim) {
+    if !s.sits_out(s.at) { return }
+    s.horde[0].out = .Some((s.horde[0].out ?? 0) & ~(1u32 << s.at.to_u32()))
+    s.me.dead = false
+}
+
 /// The most health dodo `i` can have, whoever is sitting.
 pub fn Sim.most_of(s: Sim, i: u64) -> f32 {
     if i == s.at || i >= s.seats.len() { return s.max_hp() }

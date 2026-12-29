@@ -301,7 +301,7 @@ priv fn Sim.heeded(mut s: Sim, o: Order, me: u64, to: u64) -> bool {
     }
     if what == CALL_COAT { if o.j >= COLOURS { return false }; s.house.coats[me] = o.j.to_u32(); return true }
     if what == CALL_EMOTE {
-        if s.down > 0.0 || o.j > EMOTES.len() { return false }
+        if s.idles() || o.j > EMOTES.len() { return false }
         let which = o.j.to_u32()
         if which == HONKING && !s.blare(me) { return false }
         s.house.poses[me] = s.house.poses[me].then(if goes_wrong(which, s.ticks, me) { which + WRONG } else { which }, s.ticks)
@@ -315,7 +315,7 @@ priv fn Sim.heeded(mut s: Sim, o: Order, me: u64, to: u64) -> bool {
     }
     if what == CALL_DRAG { return friend && s.take_hold(to) }
     if what == CALL_HONK {
-        return s.down <= 0.0 && s.blare(me)
+        return !s.idles() && s.blare(me)
     }
     if what == CALL_PAY {
         // How much is a number up to 255 with noughts after it.
@@ -331,7 +331,7 @@ priv fn Sim.heeded(mut s: Sim, o: Order, me: u64, to: u64) -> bool {
         return true
     }
     if what == CALL_OFFER {
-        if s.down > 0.0 || !friend || o.j >= s.pro.pack.len() || s.pro.pack[o.j].id == 0 { return false }
+        if s.idles() || !friend || o.j >= s.pro.pack.len() || s.pro.pack[o.j].id == 0 { return false }
         s.house.deals[me] = Deal { to, slot: o.j, it: s.pro.pack[o.j], ok: false }
         // Answering an offer with one of your own is agreeing to theirs. They have not seen yours yet.
         if s.house.deals[to].to == me { s.house.deals[me].ok = true; s.house.deals[to].ok = false }
@@ -339,7 +339,7 @@ priv fn Sim.heeded(mut s: Sim, o: Order, me: u64, to: u64) -> bool {
         return true
     }
     if what == CALL_AGREE {
-        if s.down > 0.0 || !friend || s.house.deals[to].to != me || s.house.deals[me].to != to { return false }
+        if s.idles() || !friend || s.house.deals[to].to != me || s.house.deals[me].to != to { return false }
         s.house.deals[me].ok = true
         return !s.house.deals[to].ok || s.swap_with(to)
     }
@@ -349,7 +349,7 @@ priv fn Sim.heeded(mut s: Sim, o: Order, me: u64, to: u64) -> bool {
         if any { s.announce(what, ALL, 0) }
         return any
     }
-    if what >= CALL_GIFT { return friend && s.down <= 0.0 && s.hand_over(to, o.j, (what - CALL_GIFT + 1).to_u32()) }
+    if what >= CALL_GIFT { return friend && !s.idles() && s.hand_over(to, o.j, (what - CALL_GIFT + 1).to_u32()) }
     if !s.may_cheat(me, what) { return false }
     // The test room's own cheats, which look for this.
     s.god = true
@@ -430,8 +430,8 @@ priv fn Sim.work_magic(mut s: Sim, what: u64, me: u64, to: u64, o: Order) -> boo
         s.sit(i)
         if what == CHEAT_BRING { s.put(at.x + [1.2f32, -1.2, 0.0, 0.0][i], at.z + [0.0f32, 0.0, 1.2, -1.2][i]); any = true }
         if what == CHEAT_FEED { s.fill_up(); any = true }
-        if what == CHEAT_REVIVE && s.down > 0.0 { s.down = 0.0; s.mend_all(); any = true }
-        if what == CHEAT_HEAL && s.down <= 0.0 { s.mend_all(); any = true }
+        if what == CHEAT_REVIVE && s.idles() { s.down = 0.0; s.call_in(); s.mend_all(); any = true }
+        if what == CHEAT_HEAL && !s.idles() { s.mend_all(); any = true }
     }
     any
 }

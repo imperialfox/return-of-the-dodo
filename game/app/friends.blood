@@ -320,7 +320,7 @@ pub fn App.look_after(mut a: App, want: sim.Intent) -> sim.Intent {
     // Whoever is out for a shift watches the others until it is over.
     let out = a.together() && a.sim.phase == .Raid && a.sim.sits_out(a.sim.home)
     if out && a.chat.eye < 0 { a.chat.eye = a.next_eye(a.sim.home); a.chat.sat = a.chat.eye >= 0 }
-    if !out && a.chat.sat { a.chat.sat = false; if a.sim.phase == .Raid { a.chat.eye = -1; a.scene.snap = true } }
+    if !out && a.chat.sat { a.chat.sat = false; a.chat.eye = -1; a.scene.snap = true }
     if a.chat.eye < 0 { return want }
     let i = a.chat.eye.to_u64()
     let mine = a.sim.phase == .Raid && !out
@@ -699,7 +699,7 @@ priv fn App.conjure_up(mut a: App, name: str, rest: str, what: u64) -> Reply {
     let self_too = name == "heal" || name == "feed" || name == "refill" || name == "repair"
     let who = if self_too && rest.len() == 0 { me.to_i64() } else { a.friend_called(rest) }
     if who < 0 { return if rest.len() == 0 { no("Who? ${strung(a.friend_names(), ", ")}") } else { nobody(rest) } }
-    if name == "revive" && !a.sim.fallen(who.to_u64()) { return no("${a.name_of(who.to_u64())} is not down") }
+    if name == "revive" && !a.sim.fallen(who.to_u64()) && !a.sim.sits_out(who.to_u64()) { return no("${a.name_of(who.to_u64())} is not down") }
     a.tell(sim.call(what, who.to_u64(), 0))
     done("")
 }

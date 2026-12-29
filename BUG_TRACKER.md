@@ -11,6 +11,9 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| Horde mode with friends: a dodo that was out until the end of the shift could still use its bandages, drop things, tie a boobytrap and hand things to friends | What is asked for from the pockets was refused only to a dodo on the ground, and one that is out counts as neither down nor on its feet. Both are now asked about in one place, `Sim.idles`. Counting it as down was ruled out: then friends would be offered to help it up |
+| Horde mode with friends: leaving the mill, or being sent home, while out of a shift went on showing the others instead of the last page | The camera follows a friend while a dodo is out, and was given back only if the dodo was still in the night. Now it always is, and the last page offers to watch the others |
+| Horde mode with friends, with cheats allowed: healing a dodo that was out gave it health and left it lying, and reviving did nothing | The same: neither knew of being out. Reviving now brings it back, and healing leaves it alone |
 | Playing together: die, watch the others, and when they were done the advice nobody had asked for lay over what was lost, as if the same death had happened twice | The last page counted the end of the trip each time it opened, and it opens again after watching. The end is counted once a trip now, and the page comes back at once, without its slow opening |
 | Games between friends: after the gun game, or with `guns own`, nobody had their own guns back | Handing out a gun for a game overwrote the one that was carried, and nothing kept it. The two guns everybody came with are now kept with the game, and come back when it ends or is asked for |
 | Games between friends: whoever was down when a duel between two others began stayed down for all of it | The old game would have had them up again in a moment, and the new one only looked after those who play in it. Everybody on the ground gets up now |

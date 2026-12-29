@@ -224,3 +224,16 @@ test "both copies agree about who is dragged where" {
     on(mut q, 20)
     assert !q.a.sim.dragging() && q.b.sim.dragged_by(1) is .None
 }
+
+test "whoever goes home while out of a shift gets the last page, not more of the others" {
+    let q = two()
+    q.a.set_out(7, [q.a.sim.pro.clone(), q.b.sim.pro.clone()], ["Raphus", "Big Pigeon"], 0, false, false, 2)
+    look(mut q.a)
+    for s in 0..2u32 { if s == 0 { q.a.sim.horde[0].out = .Some(1) } else { q.a.party[0].truth.horde[0].out = .Some(1) } }
+    look(mut q.a)
+    assert q.a.chat.eye == 1 && q.a.screen == .Play
+    q.a.sim.phase = .Lost
+    look(mut q.a)
+    look(mut q.a)
+    assert q.a.chat.eye == -1 && q.a.screen == .Over
+}

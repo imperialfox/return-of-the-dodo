@@ -213,3 +213,46 @@ test "with a dodo on every lid they still find a way up" {
     still_for(mut s, 60 * 6)
     assert s.living() > 0
 }
+
+/// Two of them, and the second is out until the shift is over.
+priv fn one_out() -> Sim {
+    let s = crew_of(2, 0, 0)
+    begin(mut s)
+    s.sit(1)
+    s.me.hp = 1.0
+    s.down = TICK * 0.5
+    s.sit(0)
+    s.me.hp = 99999.0
+    still_for(mut s, 2)
+    assert s.sits_out(1)
+    move s
+}
+
+test "whoever is out of a shift uses nothing, puts nothing down and hands nothing over" {
+    let s = one_out()
+    put(mut s, 0, -12.0, 2.0)
+    put(mut s, 1, -11.0, 2.0)
+    s.sit(1)
+    s.pro.pack[0] = item(M_BAND, 2)
+    s.pro.pack[1] = item(B_POWDER, 2)
+    assert !s.obey(Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: M_BAND.to_u64() }) && s.me.heal == 0.0
+    assert !s.obey(Order { deed: .Lay, a: .Pack, i: 0, b: .Pack, j: B_POWDER.to_u64() }) && s.me.heal == 0.0
+    assert !s.obey(order(.Drop, .Pack, 0)) && s.pro.pack[0].n == 2
+    assert !s.obey(call(CALL_GIFT, 0, 0)) && s.pro.pack[0].n == 2
+    assert !s.obey(call(CALL_HONK, ALL, 0))
+    // It may still go home.
+    assert s.obey(simply(.Abandon)) && s.phase == .Lost
+}
+
+test "a cheat gets a dodo that is out back on its feet, and healing alone does not" {
+    let s = one_out()
+    s.house.lab = true
+    s.house.cheats = true
+    let _ = s.obey(call(CHEAT_HEAL, 1, 0))
+    s.sit(1)
+    assert s.sits_out(1) && s.me.hp == 0.0
+    s.sit(0)
+    assert s.obey(call(CHEAT_REVIVE, 1, 0))
+    s.sit(1)
+    assert s.up(1) && !s.me.dead && s.me.hp == s.max_hp()
+}
