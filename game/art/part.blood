@@ -27,11 +27,16 @@ pub struct Give {
 pub fn give(mesh: u32) -> Give {
     if mesh == 8 { Give { reach: 1.75, most: 0.86, stiff: 15.0, calm: 2.2 } } // cane
     else if mesh == M_GRASS || mesh == M_BLOOM { Give { reach: 0.85, most: 0.85, stiff: 34.0, calm: 3.6 } }
+    else if mesh == F_TALL || mesh == F_DAISY { Give { reach: 0.90, most: 0.85, stiff: 30.0, calm: 3.2 } }
+    else if mesh == F_TURF || mesh == F_SPROUT { Give { reach: 0.70, most: 0.60, stiff: 40.0, calm: 4.0 } }
     else if mesh == M_REED { Give { reach: 1.00, most: 0.80, stiff: 28.0, calm: 3.0 } }
     else if mesh == 5 { Give { reach: 1.10, most: 0.60, stiff: 40.0, calm: 3.6 } } // fern
     else if mesh == 4 { Give { reach: 1.15, most: 0.36, stiff: 60.0, calm: 5.0 } } // bush
     else { Give { reach: 0.0, most: 0.0, stiff: 0.0, calm: 0.0 } }
 }
+
+/// The low growth throws no shadow of its own: it is in the painted turf already, and the shadow pass is not free.
+priv fn casts(mesh: u32) -> bool { mesh != M_GRASS && mesh != M_BLOOM && (mesh < M_FLORA || mesh == F_SPROUT || mesh >= F_FLAME) }
 
 /// Which way a plant with its root at `x, z` is pushed, and how hard, 0 to 1. `seed` settles which side it falls when somebody walks straight at it.
 pub fn part_way(who: Vec<Wader>, x: f32, z: f32, reach: f32, seed: f32) -> (f32, f32) {
@@ -104,23 +109,66 @@ pub fn Scene.waders(mut c: Scene, mut s: sim.Sim, alpha: f32, px: f32, pz: f32) 
     }
 }
 
+/// Things of one kind that stand near each other, so that a glance settles for all of them whether they are in the picture.
+@derive(Copy)
+pub struct Plot { pub first: u32, pub count: u32, pub x: f32, pub z: f32, pub reach: f32 }
+
+/// How wide a plot is, in metres.
+priv const ACRE: f32 = 9.0
+
+/// Put what stands on the map in order, kind by kind and plot by plot within a kind.
+pub fn Scene.plant(mut c: Scene, bins: Vec<Vec<Still>>) {
+    c.stills.clear()
+    c.plots.clear()
+    let n: u64 = 24
+    let heads = Vec.filled<u32>(n * n, 0)
+    for b in bins {
+        if b.len() == 0 { continue }
+        // Count, then lay them out: no sorting, however many there are.
+        for i in 0..n * n { heads[i] = 0 }
+        for q in b { heads[acre(q.x, q.z, n)] += 1 }
+        let at = c.stills.len().to_u32()
+        for i in 0..n * n {
+            let m = heads[i]
+            if m > 0 { c.plots.push(Plot { first: at, count: m, x: ((i % n).to_f32() + 0.5) * ACRE - 108.0, z: ((i / n).to_f32() + 0.5) * ACRE - 108.0, reach: b[0].reach }) }
+            heads[i] = at
+            at += m
+        }
+        for q in b { c.stills.push(q) }
+        for q in b { let k = acre(q.x, q.z, n); c.stills[heads[k].to_u64()] = q; heads[k] += 1 }
+    }
+    c.leans = Vec.filled<Lean>(c.stills.len(), UPRIGHT)
+}
+
+priv fn acre(x: f32, z: f32, n: u64) -> u64 {
+    let last = n.to_f32() - 1.0
+    sim.clampf((z + 108.0) / ACRE, 0.0, last).to_u64() * n + sim.clampf((x + 108.0) / ACRE, 0.0, last).to_u64()
+}
+
 /// Draw what stands on the map, each soft plant leaning as it must.
 pub fn Scene.standing(mut c: Scene, dt: f32) {
-    for i in 0..c.stills.len() {
-        let q = c.stills[i]
-        let seen = c.visible(q.x, q.z, q.reach)
-        let lean = c.leans[i]
-        // Out of the picture, only what is still swinging needs a thought.
-        if !seen && lean.still() { continue }
-        let g = give(q.mesh)
-        if g.reach > 0.0 {
-            let (gx, gz) = part_way(c.wading, q.x, q.z, g.reach, q.look.seed)
-            if gx != 0.0 || gz != 0.0 || !lean.still() {
-                lean.step(g, gx, gz, dt)
-                c.leans[i] = lean
-                q.m = q.m.lean(lean)
+    for p in 0..c.plots.len() {
+        let plot = c.plots[p]
+        // What is out of the picture waits as it is; it finishes swinging when somebody looks.
+        if !c.visible(plot.x, plot.z, plot.reach + ACRE * 0.71) { continue }
+        let g = give(c.stills[plot.first.to_u64()].mesh)
+        // Is anybody near enough to this plot to push something in it?
+        let near = false
+        for w in c.wading { if (w.x - plot.x).abs() < ACRE * 0.5 + g.reach && (w.z - plot.z).abs() < ACRE * 0.5 + g.reach { near = true } }
+        for i in plot.first.to_u64()..(plot.first + plot.count).to_u64() {
+            let lean = c.leans[i]
+            let seen = c.visible(c.stills[i].x, c.stills[i].z, c.stills[i].reach)
+            if !seen && lean.still() { continue }
+            let q = c.stills[i]
+            if g.reach > 0.0 && (near || !lean.still()) {
+                let (gx, gz) = part_way(c.wading, q.x, q.z, g.reach, q.look.seed)
+                if gx != 0.0 || gz != 0.0 || !lean.still() {
+                    lean.step(g, gx, gz, dt)
+                    c.leans[i] = lean
+                    q.m = q.m.lean(lean)
+                }
             }
+            if seen { c.draw(q.mesh, q.m, q.look, casts(q.mesh)) }
         }
-        if seen { c.draw(q.mesh, q.m, q.look, q.mesh != M_GRASS && q.mesh != M_BLOOM) }
     }
 }

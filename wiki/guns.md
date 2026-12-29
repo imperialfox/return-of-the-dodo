@@ -32,9 +32,11 @@ The shotgun, the rifle and the revolver also push you back a few centimetres. Yo
 Point at a gun, or choose it, and it is set against the one in your hand: damage, damage a second with reloading counted, range, rounds, reload, how far off it is heard, condition and weight. Green is better and red is worse. The verdict on top goes by damage and range only, so a gun can be better and still wake the whole estate. Armour and bags are compared with what you wear, and the trader's goods with what you have.
 
 ## Reloading
-<!-- also: reload cancel stop interrupt slow magazine load shells half full while running walking -->
+<!-- also: reload wont nothing happens cancel stop interrupt slow magazine load shells half full while running walking -->
 
-Reload tops the gun up from your pockets, and pulling the trigger on an empty one starts it for you. You can walk on, about a fifth slower. A dodge, a peck or a swing, mending or changing guns stops it, and so does firing what is still in the gun. Then no rounds are lost, but none have gone in either: they all count at the end. Being shot does not stop it. The green line of a Limelight goes out until you are done.
+Reload tops the gun up from your pockets, and pulling the trigger on an empty one starts it for you. You can walk on, about a fifth slower. A dodge, a peck or a swing, mending or changing guns stops it, and so does firing what is still in the gun. Then no rounds are lost, but none have gone in either: they all count at the end. Being shot does not stop it.
+
+If a reload is refused, you have no rounds that fit, or too few of another kind. A gun holds one kind at a time, so changing over takes the old ones out first, and the dodo will not do that to end up with fewer. To change anyway, press Change rounds. The green line of a Limelight goes out until you are done.
 
 ## Rounds
 <!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo why cant i shoot no bullets click empty -->
