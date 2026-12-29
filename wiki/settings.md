@@ -218,7 +218,7 @@ Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button 
 - **Places:** any named place, the bosses, `back`, and homes you name yourself.
 - **World:** light, weather, fog, slow motion, barrels, crates, traps and all the locked doors. `seed 42` goes on a trip that is the same every time, and any word does as well as a number.
 - **Tools:** `hitboxes`, `sight`, `paths` and `damage` draw what the game knows. `freecam` lets the camera go for a walk without you: move as usual, and type it again to come back. `savepoint` remembers this moment and `load` returns to it. `record` and `replay` show you what you just did, from the outside.
-- **Shortcuts:** `alias boss tp boss` makes a word of your own, and an upright bar between two commands does both. `bind h boss` puts it on a key nothing else uses. `repeat` does the last thing again.
+- **Shortcuts:** `alias boss tp boss` makes a word of your own, and an upright bar between two commands does both. `bind j boss` puts it on a key nothing else uses. `repeat` does the last thing again.
 - **Pictures:** `screenshot` saves one, `screenshot clean` leaves out the buttons, and `hideui` puts them away until you type it again or tap the screen.
 - Cheats work only in the test room, and nothing they make leaves it. On a real trip you can still use the harmless ones, such as `pos`, `fps`, `zoom` and `screenshot`. A solo trip waits while you type.
 
