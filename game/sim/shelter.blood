@@ -52,7 +52,7 @@ pub fn Sim.come_round(mut s: Sim, i: u64) -> bool {
     let round: u32 = 0
     for k in 0..s.mobs.len() { if k != i && s.mobs[k].mood == .Combat && s.mobs[k].mind_of().flank > 0.0 && s.same_dodo(i, k) { round += 1 } }
     if round >= (if s.level() == 0 { 1u32 } else { 2 }) { return false }
-    let b = breed(kind)
+    let b = s.trade(i)
     let from = yaw_of(s.mobs[i].x - s.me.x, s.mobs[i].z - s.me.z)
     let hand = s.mobs[i].side
     for turn in [0.7f32, 1.1, 1.6, 2.2] { for way in [hand, 0.0 - hand] { for r in [maxf(b.near + 0.5, 4.0), (b.near + b.far) * 0.5] {

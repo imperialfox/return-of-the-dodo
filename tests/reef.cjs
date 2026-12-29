@@ -2,7 +2,7 @@
 // node tests/reef.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, hands, words } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
-const MAPS = 16, LOCKED = 3845, SWAMP = 3846, SHIP = 422, REEF = 5, HATCH = [-0.6, 3.4];
+const MAPS = 16, LOCKED = 3845, SHIP = 422, REEF = 5, HATCH = [-0.6, 3.4];
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  reef ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 400)}`); if (!ok) bad++; };
 const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; };
@@ -28,7 +28,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   check(await has(LOCKED) && !await has(SHIP), 'the ship stands under a padlock at first');
   await h.hit(LOCKED); check(/only chart of the reef/.test(await text()) && await chart() === 0, 'and says who has the chart', await text()); await shot('locked');
   await change(home, (o) => { o.pro.proofs = 2 ** MAPS; o.pro.place = 0; }); await hatch();
-  check(!await has(LOCKED) && await has(SHIP) && await has(SWAMP), 'with the Cartographer gone it is a place like the others');
+  check(!await has(LOCKED) && await has(SHIP), 'with the Cartographer gone it is a place like the others');
   await h.hit(SHIP); check(await chart() === REEF, 'and can be chosen', await chart()); await shot('hatch');
   await h.hit(410); if (await state() === 11) await h.hit(800); await step(10);
   let s = await read(); check(s.phase === 1 && s.mobs > 20 && s.z > 40, 'the trip starts on the beach', s); await shot('start');

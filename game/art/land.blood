@@ -79,7 +79,7 @@ pub fn sea(w: sim.World) -> Mesh {
     let p = pen()
     p.grain = 0.0
     if w.map == sim.HIGH { p.falls(w); return move p.mesh }
-    if w.map == sim.REEF { p.shoals(w); return move p.mesh }
+    if w.map == sim.REEF || w.map == sim.SWAMP { p.shoals(w); return move p.mesh }
     if w.map != 0 { return move p.mesh }
     let n: u32 = 70
     for j in 0..=n {
@@ -97,7 +97,7 @@ pub fn sea(w: sim.World) -> Mesh {
     move p.mesh
 }
 
-/// The sea all round the reef, on a finer grid because the shallows are full of edges. Its rim is drawn out to the horizon.
+/// The sea all round the reef and the water of the swamp, on a finer grid because the shallows are full of edges. Its rim is drawn out to the horizon.
 priv fn Pen.shoals(mut p: Pen, w: sim.World) {
     let n: u32 = 104
     for j in 0..=n {
@@ -155,7 +155,7 @@ pub fn splat(w: sim.World) -> Vec<u8> {
                 let dz = sim.maxf(sim.maxf(b.z0 - z, z - b.z1), 0.0)
                 if dx < 4.0 && dz < 4.0 { yard = sim.maxf(yard, 1.0 - sim.smooth(0.4, 3.0, (dx * dx + dz * dz).sqrt() + wob)) }
             }
-            let sand = if w.map == sim.HIGH { (1.0 - sim.smooth(0.2, 1.6, s + wob * 0.6)) * 0.55 } else if w.map == sim.REEF && z < 38.0 { 1.0 } else { 1.0 - sim.smooth(5.0, 9.0, s + wob * 1.4) }
+            let sand = if w.map == sim.HIGH || w.map == sim.SWAMP { (1.0 - sim.smooth(0.2, 1.6, s + wob * 0.6)) * 0.55 } else if w.map == sim.REEF && z < 38.0 { 1.0 } else { 1.0 - sim.smooth(5.0, 9.0, s + wob * 1.4) }
             // Dry leaves look much like it, and lie thinner.
             let litter: f32 = if w.in_cane(x, z) { 1.0 } else if w.lush_at(x, z) == sim.LEAVES { 0.8 } else { 0.0 }
             out.push((sim.maxf(dirt, yard * 0.85) * 255.0).to_u8())
@@ -336,7 +336,7 @@ pub fn building(w: sim.World, i: u64, part: u32) -> Mesh {
     }
     if part == 0 {
         let r = sim.Rng.new(700 + i)
-        if b.style == 1 || b.style == 4 {
+        if b.flagged() {
             // Flagstones.
             let z = b.z0
             while z < b.z1 {

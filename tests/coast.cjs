@@ -43,15 +43,16 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
   if (what === 'boss') {
     let s = await read(), b = s.mobs.find((m) => m.kind === 4);
     check(!!b, 'the Factor is on the island');
-    let mends = 0, shots = 0, down = false, seen = 0;
+    let mends = 0, shots = 0, down = false, seen = 0, had = 1e9, dull = 0;
     for (let k = 0; k < 700 && b; k++) {
       s = await read(); b = s.mobs[b.i];
       if (b.hp <= 0 || s.phase !== 1) break;
       // Badly hurt: break off, mend out of sight, come back. What a careful player does, though this one never steps out of his wedge.
       if (s.hp < 70) { if (down) { await page.mouse.up(); down = false; } await warp(-30, 52, 5); mends++; for (let q = 0; q < 2; q++) { await g.key('q', 4); await step(200); } continue; }
       const d = Math.hypot(b.x - s.x, b.z - s.z);
-      // Keep a carbine's distance; the walk between is skipped.
-      if (d < 6 || d > 16 || k % 40 === 0) { if (down) { await page.mouse.up(); down = false; } const a = k * 0.7; await warp(b.x + Math.cos(a) * 9, b.z + Math.sin(a) * 9, 5); s = await read(); b = s.mobs[b.i]; }
+      // Keep a carbine's distance and a clear line: nobody goes on firing into a wall. The walk between is skipped.
+      if (b.hp < had) { had = b.hp; dull = 0; } else dull++;
+      if (d < 6 || d > 16 || dull > 12) { dull = 0; if (down) { await page.mouse.up(); down = false; } const a = k * 0.7; await warp(b.x + Math.cos(a) * 9, b.z + Math.sin(a) * 9, 5); s = await read(); b = s.mobs[b.i]; }
       await page.mouse.move((b.sx + 1) * 640, (1 - b.sy) * 360);
       if (!down) { await page.mouse.down(); down = true; }
       await step(8); shots++;

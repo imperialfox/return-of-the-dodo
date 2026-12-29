@@ -21,7 +21,7 @@ const fingers = async (page) => { const c = await page.context().newCDPSession(p
   await step(5); await give(fs.readFileSync(path.join(__dirname, 'data', 'save_v1_raid.txt'), 'utf8').trim());
   const t = await text(), body = t.slice(t.indexOf('{')), one = body.match(/"mobs":\[(\{[^}]*\})/)[1];
   // Him alone, outside the pay office, with the dodo in front of him.
-  const AT = [-13, -32], who = (hp, more = {}) => JSON.stringify({ ...JSON.parse(one), kind: 5, x: AT[0], z: AT[1], px: AT[0], pz: AT[1], hx: AT[0], hz: AT[1], gx: AT[0], gz: AT[1], lx: AT[0], lz: AT[1] + 3, hr: 5, hp, yaw: 0, notice: 1, mood: 'Combat', ...more }).replace(/"(x|z|px|pz|hx|hz|gx|gz|lx|lz|hr|hp|yaw|notice)":(-?\d+)(?=[,}])/g, '"$1":$2.0');
+  const AT = [-13, -32], who = (hp, more = {}) => JSON.stringify({ ...JSON.parse(one), arm: null, kind: 5, x: AT[0], z: AT[1], px: AT[0], pz: AT[1], hx: AT[0], hz: AT[1], gx: AT[0], gz: AT[1], lx: AT[0], lz: AT[1] + 3, hr: 5, hp, yaw: 0, notice: 1, mood: 'Combat', ...more }).replace(/"(x|z|px|pz|hx|hz|gx|gz|lx|lz|hr|hp|yaw|notice)":(-?\d+)(?=[,}])/g, '"$1":$2.0');
   const begin = async (hp, gap, more) => {
     const q = body.replace(/"mobs":\[.*\],"caches"/, () => `"mobs":[${who(hp, more)}],"caches"`).replace(/"breed":\d+/g, '"breed":0');
     check(await give(`DODO 3 ${sum(q)} ${q}`), 'a raid with him in it loads');

@@ -44,7 +44,7 @@ priv fn let_pass(mut s: Sim, ticks: u32) { for _i in 0..ticks { s.tick(idle_inte
 priv fn pressing() -> Intent { let w = idle_intent(); w.act = true; w }
 
 test "every place to raid has somewhere to hide and lanterns, and the mill has neither" {
-    for map in [0u32, HIGH, REEF] {
+    for map in [0u32, HIGH, REEF, SWAMP] {
         let w = world_of(map)
         assert w.hides.len() >= 6 && w.lamps.len() >= 5 && w.lamps.len() <= 32
         let kinds: [u32; 3] = [0, 0, 0]
@@ -108,7 +108,7 @@ test "a search leaves alone what is far from where the dodo was last seen" {
     let h = by_hide(mut s, IN_BARREL)
     s.add_mob(CLERK, s.me.x, s.me.z, s.me.x, s.me.z, 0.5, 0)
     s.get_in(s.focus_i)
-    s.mobs[0].lx = h.x + LIDS + 1.0
+    s.mobs[0].lx = h.x + HUNCH + 1.0
     s.mobs[0].lz = h.z
     assert !s.peers_in(0)
     s.mobs[0].lx = h.x + 1.0
@@ -160,7 +160,7 @@ test "a blown out lantern leaves the dark behind and brings somebody to light it
     let lit = s.dark(q.x + 1.0, q.z)
     s.find_focus()
     assert s.focus == .Lantern
-    assert watcher(mut s, CLERK, 7.0)
+    assert watcher(mut s, CLERK, MATCHES - 1.0)
     s.tick(pressing())
     assert s.lamp_out(0)
     assert s.dark(q.x + 1.0, q.z) > lit + 0.8
@@ -170,6 +170,32 @@ test "a blown out lantern leaves the dark behind and brings somebody to light it
     s.me.z = 40.0
     let_pass(mut s, 900)
     assert !s.lamp_out(0) && s.mobs[0].mood == .Idle
+}
+
+test "from further off a light that goes out is worth a look and no more" {
+    let s = by_oneself(0)
+    s.hour = 2
+    let q = s.world.lamps[0]
+    s.me.x = q.x + 0.9
+    s.me.z = q.z
+    assert watcher(mut s, CLERK, MATCHES + 2.0)
+    s.me.x = 40.0
+    s.me.z = 40.0
+    s.snuff(0, false)
+    assert s.mobs[0].mood == .Wary
+    let_pass(mut s, 900)
+    assert s.lamp_out(0) && s.mobs[0].mood == .Idle
+}
+
+test "a dodo creeping under a lantern stands out until it is put out" {
+    let s = by_oneself(0)
+    s.hour = 2
+    s.me.x = s.world.lamps[0].x + 1.0
+    s.me.z = s.world.lamps[0].z
+    s.me.sneak = true
+    let lit = s.exposure(9.0)
+    s.snuff(0, false)
+    assert s.exposure(9.0) < lit * 0.3
 }
 
 test "a dark lantern is still dark after a save, and an older save has them all lit" {
@@ -198,7 +224,7 @@ test "the dark hides, and the Company's own rooms do not" {
 }
 
 test "leaves and moss lie on both islands, moss on a twentieth of the open ground or so" {
-    for map in [0u32, HIGH, REEF] {
+    for map in [0u32, HIGH, REEF, SWAMP] {
         let w = world_of(map)
         let n: [u32; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
         for gz in 4..124u64 { for gx in 4..124u64 { let (x, z) = (gx.to_f32() - 63.5, gz.to_f32() - 63.5); if w.walkable(x, z) { n[w.surface(x, z).to_u64()] += 1 } } }
@@ -387,4 +413,106 @@ test "the coat says how it is doing" {
     s.mobs[1].kind = AUDITOR
     s.mobs[1].sees = true
     assert s.cover() is .Known
+}
+
+/// Nobody about but a clerk 12 m off with its back turned, and a dodo that aims at it with a Limelight.
+priv fn green_on() -> Sim {
+    let s = by_oneself(0)
+    s.hour = 2
+    s.pro.worn[0] = loaded(G_CARB, 1.0).with_part(FIT_SIGHT, K_LIME)
+    s.me.slot = 0
+    assert watcher(mut s, CLERK, 12.0)
+    s.mobs[0].yaw = wrap_pi(s.mobs[0].yaw + PI)
+    let_pass(mut s, 1)
+    move s
+}
+
+priv fn aiming_at(s: Sim) -> Intent { let w = idle_intent(); w.ax = s.mobs[0].x; w.az = s.mobs[0].z; w }
+
+test "whoever the green line rests on is puzzled at once, and comes about a second later" {
+    let s = green_on()
+    let (puzzled, sure) = (0u32, 0u32)
+    for t in 1..240u32 {
+        s.tick(aiming_at(s))
+        if puzzled == 0 && s.mobs[0].mood == .Wary { puzzled = t }
+        if sure == 0 && s.mobs[0].mood == .Combat { sure = t }
+    }
+    assert puzzled > 0 && puzzled <= 15
+    assert sure >= puzzled + 30 && sure <= puzzled + 90
+}
+
+test "taken off in time, the green line only brings them to look" {
+    let s = green_on()
+    for _t in 0..20u32 { s.tick(aiming_at(s)) }
+    assert s.mobs[0].mood == .Wary
+    assert s.flick() && s.lime_off()
+    let looked = false
+    for _t in 0..90u32 { s.tick(aiming_at(s)); if s.mobs[0].mood == .Investigate { looked = true }; if s.mobs[0].mood == .Combat { break } }
+    assert looked
+}
+
+test "a Limelight that is switched off gives nobody away, helps nobody aim, and stays off on that gun" {
+    let s = green_on()
+    let (tight, plain) = (fitted(s.held()).hip, gun_of(G_CARB).hip)
+    assert tight < plain && s.obey(simply(.Lime))
+    assert s.lime_off() && !s.lime_lit() && s.gloom() > 0.0 && fitted(s.held()).hip == plain && good_fit(s.held())
+    for _t in 0..75u32 { s.tick(aiming_at(s)) }
+    assert s.mobs[0].mood == .Idle
+    assert s.flick() && s.lime_lit() && fitted(s.held()).hip == tight
+    // The switch goes with the sight, and a gun without one has none.
+    let off = s.flick()
+    let bare = s.held().with_part(FIT_SIGHT, 0)
+    assert off && bare.fit == 0
+    s.pro.worn[0] = bare
+    assert !s.flick() && !s.lime_off()
+}
+
+/// How near a dodo walks or creeps up to a clerk that faces it, by day, before the clerk is sure.
+fn sure_at(creep: bool) -> f32 {
+    let .Some(s) = Sim.trial("sneak-coat", 77, 1) else { return -1.0 }
+    s.me.guise = .None
+    s.hour = 0
+    s.mobs.clear()
+    s.add_mob(CLERK, 1.5, -16.0, 1.5, -16.0, 0.0, 0)
+    s.me.x = 1.5
+    s.me.z = 6.5
+    for _i in 0..1500u32 {
+        if s.mobs[0].mood == .Idle { s.mobs[0].yaw = 0.0 }
+        let w = idle_intent()
+        w.mz = -1.0
+        w.sneak = creep != s.me.sneak
+        s.tick(w)
+        if s.mobs[0].mood == .Combat { return dist(s.me.x, s.me.z, s.mobs[0].x, s.mobs[0].z) }
+    }
+    0.0
+}
+
+test "a dodo that creeps gets much nearer in plain daylight than one that walks" {
+    let up = sure_at(false)
+    assert up > 8.0 && sure_at(true) < up * 0.65
+}
+
+test "stone, mud and boards carry a step further than earth, and earth further than sand and moss" {
+    assert TREAD[8] < TREAD[2] && TREAD[2] < TREAD[1] && TREAD[1] < TREAD[9] && TREAD[9] < TREAD[3] && TREAD[3] < TREAD[6]
+}
+
+test "the Company's houses have stone floors, and a road is mud only while it is wet" {
+    let s = by_oneself(0)
+    let stone = 0u32
+    let boards = 0u32
+    for b in s.world.buildings {
+        let (x, z) = ((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
+        let g = s.underfoot(x, z)
+        if b.flagged() { assert g == 3; stone += 1 } else if g == 6 { boards += 1 }
+    }
+    assert stone > 0 && boards > 0
+    let road: (f32, f32) = (99.0, 99.0)
+    for i in 0..120u32 { for j in 0..120u32 { let (x, z) = (i.to_f32() - 60.0, j.to_f32() - 60.0); if s.world.surface(x, z) == 1 { road = (x, z) } } }
+    assert road.0 < 90.0
+    s.pro.raids = 1
+    assert s.underfoot(road.0, road.1) == 1
+    s.pro.raids = 2
+    let wet = 0u32
+    for i in 0..220u32 { s.t = i.to_f32(); let g = s.underfoot(road.0, road.1); assert g == 1 || g == MUD; if g == MUD { wet += 1 } }
+    assert wet > 40 && wet < 200
 }
