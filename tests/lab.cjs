@@ -31,7 +31,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${
   // From the middle of a real raid.
   await hit(901); await g.page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -0.6, 3.4, 0, 0)); await g.step(20);
   if (pad) await press(0, 6); else if (touch) await hit(2064); else await g.key('f', 6);
-  await hit(410); await hit(800); await g.step(60); await pause();
+  await hit(410); await g.step(60); await pause();
   const real = (await read()).text; await hit(606); s = await read();
   check(s.phase === 1 && s.screen === S.Play && Math.abs(s.x) < 1 && Math.abs(s.z - 7) < 1, 'opens from a paused raid', [s.phase, s.screen, s.x, s.z]);
   const full = s.hp; let low = full;

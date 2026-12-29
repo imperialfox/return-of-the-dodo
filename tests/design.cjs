@@ -31,7 +31,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  design
     await hit(1); check(await screen() === 0, `${name}: closes`);
   }
   await warp(-0.6, 3.4); await hit(T.act); await fits('hatch'); await hit(410);
-  await fits('help'); await hit(800);
+  await step(5); await hit(T.pause); await hit(602); await fits('help'); await hit(800); await hit(600);
   // Outdoors in the cyclone until about half the health is gone: the panels that do not stop time must show it.
   // Whichever of these is furthest from everybody, or an animal ends the trip before the weather does.
   const mobs = await page.evaluate(() => { const v = dodo.g.floats('probe', 9, 256), d = v.data; return Array.from({ length: d[11] }, (_, i) => [d[12 + i * 6], d[13 + i * 6]]); });

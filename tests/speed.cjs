@@ -10,7 +10,7 @@ const { open } = require('./driver.cjs');
     click(901); time('nest', 300);
     x.dodo_debug_warp(h, -0.6, 3.4, 0, 0); for (let i = 0; i < 10; i++) dodo.frame(.016, false);
     const key = (t) => window.dispatchEvent(new KeyboardEvent(t, { code: 'KeyF' })); key('keydown'); dodo.frame(.016, false); key('keyup'); for (let i = 0; i < 4; i++) dodo.frame(.016, false);
-    click(400); click(410); click(800);
+    click(400); click(410);
     for (const [n, a, b] of [['beach', -37, 43], ['village', 0, 40], ['mill', 28, -34], ['cane', 18, 8]]) { x.dodo_debug_warp(h, a, b, 0, 0); time(n, 300); }
     const heap = x.memory.buffer.byteLength; x.dodo_debug_warp(h, 0, 40, 0, 0); for (let i = 0; i < 3000; i++) dodo.frame(1 / 60, false);
     out.memoryMB = [heap / 1e6, x.memory.buffer.byteLength / 1e6]; return out;
