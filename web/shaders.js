@@ -31,8 +31,8 @@ float shadow(vec3 p, vec3 n) {
 #if PLAIN
   float s = texture(uShadow, vec3(c.xy, c.z - 0.0014));
 #else
-  // t is one dot of the map, k how many of them lie where the standard map has one.
-  float t = 1.0 / float(textureSize(uShadow, 0).x), k = 1.0 / (2048.0 * t), s = 0.0;
+  // One dot of the map, and the reach of the search, which stays the same on the ground however fine the map.
+  float t = 1.0 / DOTS, k = DOTS / 2048.0, s = 0.0;
   float a = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec2 r = vec2(cos(a), sin(a)) * t;
   if (uFine > 0.5) {
@@ -113,8 +113,8 @@ vec3 fogged(vec3 c, vec3 p) {
   return c;
 }`;
 
-// How much detail, as numbers the compiler sees, so that what a level leaves out costs nothing. See LEVELS in gl.js.
-export const GRADES = { plain: '#define PLAIN 1\n#define TAPS 8\n#define NOOKS 9\n', full: '#define PLAIN 0\n#define TAPS 8\n#define NOOKS 9\n', rich: '#define PLAIN 0\n#define TAPS 14\n#define NOOKS 16\n' };
+// How much detail, as numbers the compiler sees, so that what a level leaves out costs nothing. DOTS is the side of the shadow map, as LEVELS in gl.js has it for that grade.
+export const GRADES = { plain: '#define PLAIN 1\n#define TAPS 8\n#define NOOKS 9\n#define DOTS 1024.0\n', full: '#define PLAIN 0\n#define TAPS 8\n#define NOOKS 9\n#define DOTS 2048.0\n', rich: '#define PLAIN 0\n#define TAPS 14\n#define NOOKS 16\n#define DOTS 4096.0\n' };
 /** An effect at one of those grades. */
 export const at = (src, grade) => ({ vs: src.vs, fs: src.fs.replace('#version 300 es\n', '#version 300 es\n' + GRADES[grade]) });
 
