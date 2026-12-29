@@ -110,7 +110,7 @@ pub fn App.messages(a: App) -> (f32, u64) {
     // Below what there is to build with.
     if a.lab.laying && a.testing() { return (a.ui.t + 124.0, 2) }
     let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
-    (a.ui.t + (if raid { if a.learning() && a.ui.dev == .Touch { 64.0 } else { 54.0 } } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }) + a.ropes.tall, if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
+    (a.ui.t + (if raid { if a.learning() && a.ui.dev == .Touch { 64.0 } else { 54.0 } } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }) + a.ropes.tall, if raid && a.ui.small && a.sim.exit >= 0 { 1 } else if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
 }
 
 /// The heart and its bar. The number stays readable on the full and the empty part alike.
@@ -322,6 +322,12 @@ pub fn App.offer(mut a: App, x: f32, y0: f32, s: str) {
         if y0 < foot && l < a.ui.w * 0.5 + half && l + w > a.ui.w * 0.5 - half { y = sim.maxf(y, sim.minf(foot, a.ui.h * 0.42)) }
     }
     y = a.clear_of_card(l + w * 0.5, w * 0.5, y)
+    // With no room left below them, it goes beside them.
+    for i in a.toasts.len() - n..a.toasts.len() {
+        let half = a.ui.width(BODY, size, a.toasts[i].text) * 0.5 + 25.0
+        let mid = top + (i + n - a.toasts.len()).to_f32() * (size + 20.0) + size * 0.5 + 7.0
+        if (y - mid).abs() < size * 0.5 + 20.0 && l < a.ui.w * 0.5 + half && l + w > a.ui.w * 0.5 - half { l = sim.minf(a.ui.w * 0.5 + half, a.ui.w - w - 8.0) }
+    }
     a.ui.fill(rect(l, y - 18.0, w, 36.0), INK, 0.84, 11.0)
     if !touch { let _ = a.key_cap(l + 8.0, y, k) }
     a.ui.text(BODY, 17.0, l + 12.0 + kw, y, s, CREAM, 1.0, .Left)
@@ -615,12 +621,16 @@ priv fn App.exit_state(mut a: App) {
     }
     if a.sim.exit < 0 { return }
     let e = a.sim.world.exits[a.sim.exit.to_u64()]
-    let y = h * 0.27
+    // Below the messages, however many there are, so that it stays where it is as they come and go.
+    let (top, most) = a.messages()
+    let y = sim.clampf(top + most.to_f32() * (if a.ui.small { 35.0 } else { 38.0 }) + 40.0, h * 0.27, h * 0.42)
     if a.sim.exit_ready(a.sim.exit) {
         let t = a.sim.exit_t / sim.exit_time(e.kind)
         a.ui.label(HEAD, 24.0, w * 0.5, y - 26.0, "Leaving by ${inside(sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0)}", LEAF, 1.0, .Mid)
         a.ui.bar(rect(w * 0.5 - 130.0, y, 260.0, 12.0), t, LEAF, 0.0)
-        a.ui.label(HEAD, 26.0, w * 0.5, y + 32.0, tenth(sim.exit_time(e.kind) - a.sim.exit_t), CREAM, 1.0, .Mid)
+        let left = tenth(sim.exit_time(e.kind) - a.sim.exit_t)
+        // On a phone the dodo is just below.
+        if a.ui.small { a.ui.label(HEAD, 24.0, w * 0.5 + 142.0, y + 6.0, left, CREAM, 1.0, .Left) } else { a.ui.label(HEAD, 26.0, w * 0.5, y + 32.0, left, CREAM, 1.0, .Mid) }
     } else if e.kind == 3 { a.ui.label(HEAD, 19.0, w * 0.5, y, if a.sim.warming() { "The flume is filling" } else { "Dry. The sawmill's engine fills it" }, 0xffb09e, 1.0, .Mid) }
     else if e.kind == 1 { a.ui.label(HEAD, 19.0, w * 0.5, y, sim.place_of(a.sim.world.map).heavy, 0xffb09e, 1.0, .Mid) }
 }
