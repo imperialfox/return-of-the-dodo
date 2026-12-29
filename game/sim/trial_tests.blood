@@ -71,6 +71,22 @@ test "the search goes by the barrel" {
     }
 }
 
+test "the drops' try has one of each ribbon, and what has been searched or emptied counts as gone through" {
+    let .Some(s) = Sim.trial("drops", 7919, 1) else { assert false; return }
+    assert s.mobs.len() == 6 && s.caches.len() == 6
+    let seen: [bool; 4] = [false, false, false, false]
+    for i in 0..6u64 {
+        assert s.caches[i].kind == 5 && s.mobs[s.caches[i].breed.to_u64()].mood == .Dead && !s.gone_through(i)
+        seen[s.defs[s.best_of(i).id.to_u64()].rarity.to_u64()] = true
+    }
+    for k in seen { assert k }
+    s.caches[0].known = 1
+    s.caches[1].items = [item(0, 0), item(CASH, 9)]
+    s.caches[2].items = [item(0, 0)]
+    // Money is the best of it only where there is nothing else.
+    assert s.gone_through(0) && !s.gone_through(1) && s.best_of(1).id == CASH && s.gone_through(2)
+}
+
 test "a sticky tin can be put on the bailiff from where its try begins, and the Limelight's try has its line lit" {
     let .Some(s) = Sim.trial("sticky-tins", 7919, 1) else { assert false; return }
     assert s.mobs.len() == 3 && s.ready_throw() == B_STICKY && bag_count(s.pro.pack, B_STICKY) == 6

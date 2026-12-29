@@ -92,6 +92,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | How enemies' bodies bend | `blood test game/art`, `node tests/foe.cjs`, `node tests/spots.cjs <older commit> --expect "enemy"` |
 | How worn enemies look, with a sheet of the four levels | `blood test game/art`, `node tests/wear.cjs mouse <folder>`, `touch`, `pad` |
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
+| What each of the staff drops, its ribbon and its card | `blood test game/sim/trial_tests.blood`, `node tests/trial.cjs mouse` (the `drops` try) |
 | Opening straight into something to try out (`#try-rum-still`), without touching the player's own game | `blood test game/sim/trial_tests.blood`, `node tests/trial.cjs mouse`, `touch` |
 | Vaulting over low things | `blood test game/sim/over_tests.blood`, `node tests/over.cjs mouse`, `touch`, `pad` |
 | Command line in a browser | `node tests/line.cjs mouse`, `touch`, `pad` |

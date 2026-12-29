@@ -4,9 +4,11 @@
 Prices are what the trader asks for one. The trader pays a little over half of that.
 
 ## Taking and dropping
-<!-- also: pick up grab drop stuff loot search open drop throw away get rid put down discard take all through wall window outside reach drawer cannot -->
+<!-- also: ribbon bow tag satchel pick up grab drop stuff loot search open drop throw away get rid put down discard take all through wall window outside reach drawer cannot -->
 
 Stand by a crate, a body or a bag and press Search. Take what you want, or press "Take all". You cannot reach through a wall or a window, so go round to the door. To drop something on a trip, open your pockets, choose it and press "Drop", or drag it on to open ground. It stays where it fell until the trip ends.
+
+Each of the Company's staff drops something of its own: a satchel for a clerk, a strongbox for a bailiff. It is shut until somebody searches it, then it stays open. Come close to see the best item inside. A blue tag, a purple bow or a gold bow on it means something rare.
 
 Rupees and scrap lying on the ground, on bodies and in bags the Company drops, come along by themselves when you walk over them. Scrap stays where it is if it would make you heavy or take your last pocket, and what you put down yourself stays down. Crates still have to be searched.
 
