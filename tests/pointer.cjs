@@ -16,7 +16,7 @@ const check = (got, want, name) => { console.log(`${got === want ? 'pass' : 'FAI
   await page.mouse.move(...await at(1000)); await step(2); check(await cursor(), 'pointer', 'pockets: hand over a slot');
   await page.mouse.down(); await step(2); await page.mouse.move(400, 300); await step(3); check(await cursor(), 'grabbing', 'pockets: closed hand while dragging'); await page.mouse.up(); await step(3);
   await g.key('Tab', 5); await warp(-0.6, 3.4); await g.key('f', 6); await page.mouse.move(640, 700); await step(2); check(await cursor(), 'default', 'the hatch: arrow between its panels');
-  await press(410); await press(800); check(await cursor(), 'none', 'raid: the reticle takes over');
+  await press(410); check(await cursor(), 'none', 'raid: the reticle takes over');
   await g.key('Escape', 5); check(await cursor(), 'default', 'paused: arrow');
   check(g.errors.length, 0, 'no page errors');
   await g.browser.close(); process.exit(bad ? 1 : 0);

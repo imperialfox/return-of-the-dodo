@@ -1,0 +1,103 @@
+/// Help for whoever wants it.
+namespace app
+
+priv fn out(raids: u32) -> App {
+    let a = App.new(5)
+    a.has_save = true
+    a.sim.pro.raids = raids
+    a.sim.deploy(5)
+    a.sim.mobs.clear()
+    a.open(.Play)
+    a
+}
+
+priv fn App.got_by(mut a: App, cause: str) -> bool {
+    a.sim.phase = .Lost
+    a.sim.tally.cause = cause.clone()
+    a.fell()
+    a.advice.open
+}
+
+test "a control is named once, when it is wanted" {
+    let a = out(1)
+    a.toasts.clear()
+    a.needs(0.1)
+    assert a.toasts.len() == 0
+    a.sim.pro.pack[0] = sim.item(sim.M_BAND, 1)
+    a.sim.me.hp = 40.0
+    a.needs(0.1)
+    assert a.toasts.len() == 1 && a.toasts[0].text.contains("bandage")
+    a.needs(60.0)
+    assert a.toasts.len() == 1
+}
+
+test "one that has been found is not named, and an old hand hears nothing" {
+    let a = out(1)
+    a.toasts.clear()
+    a.sim.pro.pack[0] = sim.item(sim.M_BAND, 1)
+    a.sim.me.heal = 1.0
+    a.needs(0.1)
+    a.sim.me.heal = 0.0
+    a.sim.me.hp = 40.0
+    a.needs(0.1)
+    assert a.toasts.len() == 0
+    let b = out(OLD_HAND + 3)
+    b.toasts.clear()
+    b.sim.pro.pack[0] = sim.item(sim.M_BAND, 1)
+    b.sim.me.hp = 40.0
+    b.needs(0.1)
+    assert b.toasts.len() == 0
+}
+
+test "two are not named on top of each other" {
+    let a = out(1)
+    a.toasts.clear()
+    a.sim.pro.pack[0] = sim.item(sim.M_BAND, 1)
+    a.sim.me.hp = 40.0
+    a.needs(0.1)
+    a.sim.tally.time = 200.0
+    a.needs(0.1)
+    assert a.toasts.len() == 1
+    a.needs(APART)
+    assert a.toasts.len() == 2 && a.toasts[1].text.contains("map")
+}
+
+test "a death is explained the second time running, and not the third" {
+    let a = out(3)
+    assert !a.got_by("The cyclone")
+    assert a.got_by("The cyclone")
+    assert !a.got_by("The cyclone")
+    assert !a.got_by("An auditor")
+    assert !a.got_by("The cyclone")
+    // What cannot be helped breaks the run, and offers nothing.
+    assert !a.got_by("Second thoughts") && !a.may_advise()
+    assert !a.got_by("The cyclone") && a.may_advise()
+}
+
+test "every way of dying on the island gets the advice meant for it" {
+    let all: [(str, u32); 17] = [
+        ("A Company clerk", 1), ("An auditor", 2), ("A macaque", 3), ("The Factor", 4), ("The Chief Bailiff's foot", 5), ("The Chief Bailiff at speed", 5),
+        ("A bailiff at speed", 6), ("A bailiff at close quarters", 6), ("Blood loss", 7), ("The cyclone", 8), ("Your own tin of powder", 9), ("The Cartographer's rockets", 10),
+        ("A powder barrel you lit yourself", 11), ("A tin of Company powder", 12), ("Your own burning rum", 13), ("A Tracker's teeth", 14), ("A friend's tin of powder", 0),
+    ]
+    for (cause, n) in all { assert way_of(cause) == n }
+}
+
+test "the lesson and the last death do not write over each other" {
+    let a = out(3)
+    let _ = a.got_by("The cyclone")
+    a.know(N_MAP)
+    a.rope(ROPE_CRATE)
+    assert a.set.hints >> 16 & 0xFF == 8 && a.set.hints >> 8 & 0xFF == ROPE_CRATE && a.set.hints & N_MAP != 0
+    a.rope(0)
+    assert a.got_by("The cyclone")
+}
+
+test "a lesson left in a step that has gone goes on with the next" {
+    let a = App.new(5)
+    for (was, now) in [(5u32, ROPE_OUT), (6, ROPE_OUT), (9, ROPE_LAST), (3, ROPE_CLERK), (40, 0)] {
+        a.set.hints = with_bits(1, 8, was)
+        a.recall_ropes()
+        assert a.ropes.step == now
+    }
+}

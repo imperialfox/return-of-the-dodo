@@ -66,7 +66,7 @@ Stand still at the end of a wall or behind a tree and aim past it. The dodo puts
 - In the mill there is no peeking.
 
 ## The dark
-<!-- also: shadow shadows light lantern lanterns lamp lamps blow out dark night darkness moon -->
+<!-- also: shadow shadows light lights lantern lanterns lamp lamps blow out put out dark night darkness moon -->
 
 In full dark you are close to half as easy to see, and under a third if you creep. It is dark at dusk, dim indoors at any hour, and a little dim under trees. A lantern spoils it for 7 metres round.
 
@@ -85,7 +85,7 @@ When you carry nothing else to throw, Throw throws a pebble. There is always ano
 ## Morning, afternoon and dusk
 <!-- also: time day hour sun sunset evening light lamps lantern night getting dark -->
 
-A trip starts in the morning, in the afternoon or at dusk, and stays there: only the sun creeps on a little. Dusk is [dark](#the-dark), except near a lantern. After eight minutes the cyclone darkens the sky at any hour. How dark the island looks to you is a setting, under [Easier to see](settings.md).
+A trip starts in the morning, in the afternoon or at dusk, and stays there: only the sun creeps on a little. Dusk is [dark](#the-dark), except near a lantern. After six minutes the cyclone darkens the sky at any hour. How dark the island looks to you is a setting, under [Easier to see](settings.md).
 
 ## When you are noticed
 <!-- also: alert spotted chase lose escape exclamation question mark what is the eye over their heads -->

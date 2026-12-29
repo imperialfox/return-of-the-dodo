@@ -32,6 +32,19 @@ priv fn App.glass_terms(a: App, i: u32) -> str {
     if proof >= 0 { sim.PROOFS[proof.to_u64()].text.clone() } else { "${sim.OUTFITS[o].cash}" }
 }
 
+/// Whether what is being tried on has still to be earned. What can be bought is shown in its colours, as any shop would.
+pub fn App.unearned(a: App) -> bool { a.tab == 0 && a.line < sim.OUTFITS.len() && sim.OUTFITS[a.line].proof >= 0 && !a.sim.pro.owns_outfit(a.line.to_u32()) }
+
+/// A lock on the middle of the grey dodo.
+priv fn App.padlock(mut a: App) {
+    let (px, py, pz) = a.stands()
+    let (sx, sy, _d) = a.scene.project(px, py + 0.62, pz)
+    let (x, y) = ((sx + 1.0) * 0.5 * a.ui.w, (1.0 - sy) * 0.5 * a.ui.h)
+    let d = sim.clampf(a.scene.metre(a.ui.h) * 0.42, 54.0, 130.0)
+    a.ui.frame(rect(x - d * 0.5, y - d * 0.5, d, d), INK2, 0.72, d * 0.5, CREAM, 0.55, 2.0)
+    a.ui.sym(d * 0.56, x, y, S_LOCK, CREAM, 1.0)
+}
+
 pub fn App.glass_panel(mut a: App) {
     let small = a.ui.small
     let s = a.stall(if small { "Glass" } else { "The looking-glass" }, [(0u32, "Clothes"), (HUES, "Colour"), (SHAPE, "Shape")])
@@ -51,6 +64,7 @@ pub fn App.glass_panel(mut a: App) {
     let gap = 6.0f32
     let ch = sim.minf((s.foot - s.top - s.pad * 2.0 + gap) / rows - gap, if small { 72.0 } else { 60.0 })
     let b = rect(s.left, s.top, one, s.pad * 2.0 + rows * (ch + gap) - gap)
+    if a.unearned() { a.padlock() }
     a.ui.pane(b, MAIN)
     let cw = (one - s.pad * 2.0 - gap * (cols - 1).to_f32()) / cols.to_f32()
     for i in 0..all { a.hanger(i, rect(b.x + s.pad + (i % cols).to_f32() * (cw + gap), b.y + s.pad + (i / cols).to_f32() * (ch + gap), cw, ch)) }

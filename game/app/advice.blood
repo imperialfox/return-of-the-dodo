@@ -1,0 +1,117 @@
+/// Help for whoever wants it, and not much for anybody else.
+///
+/// The first trip teaches six controls (ropes.blood). The others are named once each, in one line, when they are first needed, and
+/// never to a dodo that has found them already. What got the dodo killed is explained only when asked, or when it has happened twice
+/// running. Ivan's words for it: between a game that holds your hand and one that never does, and nearer the second.
+namespace app
+
+/// Which controls have been named or found: bits of the settings' `hints`. Bit 0 was the list of keys, which no longer opens by itself.
+const N_DODGE: u32 = 2
+const N_RELOAD: u32 = 4
+const N_MEND: u32 = 8
+const N_MAP: u32 = 16
+const N_BAG: u32 = 32
+const N_TOSS: u32 = 64
+/// A dodo that has been out this often is left alone, and a line is given this long before the next.
+priv const OLD_HAND: u32 = 10
+priv const APART: f32 = 12.0
+
+pub struct Advice {
+    /// Seconds since a control was last named.
+    pub quiet: f32
+    /// Is what went wrong being explained, over what was lost?
+    pub open: bool
+}
+
+pub fn no_advice() -> Advice { Advice { quiet: APART, open: false } }
+
+/// Every part of the settings' `hints` but the first eight bits and one other: the step of the lesson has bits 8 to 15, and the last end 16 to 23.
+pub fn with_bits(all: u32, at: u32, n: u32) -> u32 { all & ~(0xFF << at) | ((n & 0xFF) << at) }
+
+fn App.know(mut a: App, bit: u32) { if a.set.hints & bit == 0 { a.set.hints |= bit; a.asks |= 2 } }
+
+/// Name one control if this is the moment for it.
+pub fn App.needs(mut a: App, dt: f32) {
+    if a.sim.phase != .Raid || a.sim.is_horde() || a.watching() || a.testing() || a.gaming() || a.sim.pro.raids > OLD_HAND { return }
+    // Whoever has used a thing does not need to hear of it.
+    if a.sim.me.dodge > 0.0 { a.know(N_DODGE) }
+    // An empty gun loads itself at the next shot, so only a gun with something in it was loaded on purpose.
+    if a.sim.me.reload > 0.0 && a.sim.held().load > 0 { a.know(N_RELOAD) }
+    if a.sim.me.heal > 0.0 { a.know(N_MEND) }
+    if a.screen == .Map { a.know(N_MAP) }
+    if a.screen == .Bag && a.sim.open < 0 { a.know(N_BAG) }
+    if a.sim.toss > 0.0 { a.know(N_TOSS) }
+    a.advice.quiet += dt
+    if a.screen != .Play || a.sim.me.dead || a.advice.quiet < APART { return }
+    let (bit, say) = a.wanted_now()
+    if bit == 0 { return }
+    a.know(bit)
+    a.advice.quiet = 0.0
+    a.toasts.push(Toast { text: say, t: 0.0 })
+}
+
+/// The control that is wanted now and has not been named, or 0. The most pressing comes first.
+fn App.wanted_now(a: App) -> (u32, str) {
+    let touch = a.ui.dev == .Touch
+    let fight = false
+    for m in a.sim.mobs { if m.mood == .Combat && m.sees { fight = true } }
+    if a.set.hints & N_DODGE == 0 && a.sim.me.hurt > 0.0 && fight { return (N_DODGE, if touch { "The double arrow dodges" } else { "${a.hint(T_DODGE)} dodges" }) }
+    let gun = a.sim.held()
+    if a.set.hints & N_RELOAD == 0 && !fight && sim.is_gun(gun.id) && gun.load * 3 <= sim.fitted(gun).mag && a.sim.me.reload <= 0.0 && a.sim.going_in(gun) > 0 { return (N_RELOAD, if touch { "The round arrow reloads" } else { "${a.hint(T_RELOAD)} reloads" }) }
+    if a.set.hints & N_TOSS == 0 && fight && a.sim.ready_throw() != 0 { return (N_TOSS, if touch { "Drag the throwing button and let go to throw" } else { "Hold ${a.hint(T_TOSS)}, aim and let go to throw" }) }
+    if a.set.hints & N_MEND == 0 && !fight && a.sore() { return (N_MEND, if touch { "The cross puts on a bandage" } else { "${a.hint(T_HEAL)} puts on a bandage" }) }
+    if a.set.hints & N_BAG == 0 && a.sim.burden() > 0.75 { return (N_BAG, if touch { "Heavy pockets. The bag, top right, is where to drop things" } else { "Heavy pockets. ${a.hint(T_BAG)} opens them" }) }
+    if a.set.hints & N_MAP == 0 && !fight && (a.sim.tally.time > 100.0 || a.sim.burden() > 0.5) { return (N_MAP, if touch { "The map is top right" } else { "${a.hint(T_MAP)} opens the map" }) }
+    (0, "")
+}
+
+/// What to do about each way of dying, by a word in its name. The place in the list is written down, so new ones go at the end.
+const TIPS: [(str, str); 15] = [
+    ("clerk", "Right behind something low, no shot from the other side reaches you. Creep up on a clerk and there is no shot at all."),
+    ("auditor", "The red line comes a second before the shot. Step behind something, or dodge late."),
+    ("macaque", "Macaques come round the side. Put your back to a wall and let them come to you."),
+    ("Factor", "Step out of the red wedge before he fires. Shoot while his gun is open or his purse is out: his armour does not count then."),
+    ("Chief Bailiff", "When he rears up, get out of the red ring. When he charges, stand in front of a wall and step aside."),
+    ("bailiff", "A bailiff charges in a straight line. Dodge to the side, and let it find a wall: it is dazed then, and its armour does not count."),
+    ("Blood loss", "Bleeding stops by itself, but not always in time. Get out of sight and put on a bandage first."),
+    ("cyclone", "A roof keeps the cyclone off, but does not take you home. Start for a way out when the wind turns."),
+    ("Your own tin", "A wall between you and a tin of powder stops all of it. Throw, then go the other way."),
+    ("rockets", "He never sends rockets to anyone under a roof. Outdoors, turn round: the first comes down where you were heading."),
+    ("powder barrel", "A powder barrel takes everybody near it. Fight somewhere else, or let them stand beside it."),
+    ("Company powder", "A tin takes a moment to go off. Get away from it, or put a wall between you."),
+    ("urning rum", "Burning rum stays where it falls. Leave the way you came, not across it."),
+    ("Tracker", "It follows where you have walked, and water keeps no trail. When it crouches, the leap is next: dodge then."),
+    ("Cartographer", "He calls for rockets as soon as he sees you, so keep moving. While he waves his flags, one hard hit stops him."),
+]
+
+/// Which of them this was, from 1, or 0 where there is nothing useful to say.
+fn way_of(cause: str) -> u32 {
+    if cause.contains("friend") { return 0 }
+    for i in 0..TIPS.len() { if cause.contains(TIPS[i].0) { return i.to_u32() + 1 } }
+    0
+}
+
+/// The dodo has just died. The same way as last time, and it is explained without being asked, though not every time after that.
+pub fn App.fell(mut a: App) {
+    a.advice.open = false
+    if a.sim.phase != .Lost || a.voided() || a.testing() || a.ropes.again { return }
+    let way = way_of(a.sim.tally.cause)
+    let twice = way != 0 && way == a.set.hints >> 16 & 0xFF
+    a.advice.open = twice
+    a.set.hints = with_bits(a.set.hints, 16, if twice { 0 } else { way })
+    a.asks |= 2
+}
+
+/// Is there anything to ask about?
+pub fn App.may_advise(a: App) -> bool { a.sim.phase == .Lost && !a.voided() && way_of(a.sim.tally.cause) != 0 }
+
+/// Where the last page shows what was lost, the reason instead.
+pub fn App.advise(mut a: App, b: Box) {
+    let small = a.ui.small
+    let pad: f32 = if small { 9.0 } else { 14.0 }
+    a.ui.pane(b, LESSER)
+    a.ui.text(HEAD, if small { 15.0 } else { 18.0 }, b.x + pad, b.y + pad + 7.0, "Next time", GOLD, 1.0, .Left)
+    let way = way_of(a.sim.tally.cause)
+    if way == 0 { return }
+    let _ = a.ui.para(BODY, if small { 15.0 } else { 18.0 }, b.x + pad, b.y + pad + (if small { 21.0 } else { 30.0 }), b.w - pad * 2.0, TIPS[(way - 1).to_u64()].1, CREAM, 1.0)
+}

@@ -1,0 +1,21 @@
+/// Clothes at the looking-glass that have still to be earned.
+namespace app
+
+test "only clothes still to be earned hide the dodo's colours" {
+    let a = App.new(7)
+    a.screen = .Glass
+    a.sim.pro.clothes = 0
+    let hidden: u32 = 0
+    for i in 0..sim.OUTFITS.len() {
+        a.line = i
+        assert a.unearned() == (sim.OUTFITS[i].proof >= 0)
+        if a.unearned() { hidden += 1 }
+        // The other pages show the dodo as it is, whatever was looked at last.
+        a.tab = HUES
+        assert !a.unearned()
+        a.tab = 0
+    }
+    assert hidden == 3
+    a.sim.pro.proofs = 0xffffffff
+    for i in 0..sim.OUTFITS.len() { a.line = i; assert !a.unearned() }
+}
