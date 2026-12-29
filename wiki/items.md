@@ -166,7 +166,7 @@ None of that happens to what you swallow. Anything in the gizzard stays whole, d
 ## Rupees
 <!-- also: money cash currency coins gold -->
 
-Rupees weigh nothing. The ones you find go into your purse when you take them with one press, and any left in your pockets go in when you get home.
+Rupees weigh nothing. The ones you find go into your purse when you take them with one press, and any left in your pockets go in when you get home. Until you are home they are not safe: [if you die](ways-out.md), they stay with your remains.
 
 ## Keys
 <!-- also: key unlock locked door open -->

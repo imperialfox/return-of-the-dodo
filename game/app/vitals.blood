@@ -191,6 +191,25 @@ priv fn App.creeping(mut a: App, x: f32, y: f32, q: f32) {
     }
 }
 
+/// Under the dodo's feet while it wears a clerk's coat: whether it is believed, and if not, why not.
+fn App.coat_up(mut a: App, x: f32, y: f32) {
+    if a.sim.me.hid is .Some(_) || a.sim.toss > 0.0 { return }
+    let (word, ink) = match a.sim.cover() {
+        .Off => ("", CREAM),
+        .Unseen => ("In a clerk's coat", CREAM),
+        .Believed => ("They think you are a clerk", LEAF),
+        .Close => ("Too close, they can see the beak", GOLD),
+        .Running => ("Clerks do not run", GOLD),
+        .Hot => ("Clerks do not do that", WARN),
+        .Known => ("This one is not fooled", WARN),
+    }
+    if word.len() == 0 { return }
+    let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
+    let w = a.ui.width(BODY, size, word) + 22.0
+    a.ui.fill(rect(x - w * 0.5, y - size * 0.5 - 6.0, w, size + 12.0), INK, 0.78, 9.0)
+    a.ui.text(BODY, size, x, y, word, ink, 1.0, .Mid)
+}
+
 /// An eye, `open` from 0, shut, to 1, filled from below as far as `n`.
 pub fn App.watchful(mut a: App, x: f32, y: f32, r: f32, open: f32, n: f32, al: f32) {
     let ink = if n > 0.75 { RED } else { GOLD }

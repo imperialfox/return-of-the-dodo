@@ -14,12 +14,54 @@ pub struct Drill {
     pub next: f32
     /// Who is after it, by number.
     pub who: Vec<i32>
+    /// What makes this one's dial rush and stall in its own way, and how long it takes. One kept from before has none, and counts evenly.
+    pub beat: Option<u32>
 }
 
-/// Seconds each has to run. The boiler is meant to be quick.
-pub const RAISE_STEAM: f32 = 45.0
+/// Seconds each has to run. The engine takes up to this long and at least `STEAM_LEAST`. The boiler is meant to be quick.
+pub const RAISE_STEAM: f32 = 55.0
+pub const STEAM_LEAST: f32 = 50.0
 pub const HEAT_UP: f32 = 8.0
-pub fn drill_time(kind: u32) -> f32 { if kind == S_ENGINE { RAISE_STEAM } else { HEAT_UP } }
+pub fn Drill.takes(d: Drill) -> f32 {
+    if d.kind != S_ENGINE { return HEAT_UP }
+    if d.beat is .Some(b) { mix(STEAM_LEAST, RAISE_STEAM, hash2(b.to_i32(), 99, 7)) } else { 45.0 }
+}
+
+/// How fast the dial climbs, leg after leg: rushes, plain stretches and near standstills. Where in this it begins is chance.
+const PACES: [f32; 7] = [1.0, 2.6, 0.12, 1.5, 0.2, 2.1, 0.5]
+const LEGS: u64 = 10
+/// What the dial shows, 0 to 1. The clock behind it is an honest one; only the dial is not.
+pub fn Drill.shows(d: Drill) -> f32 {
+    let at = sat(d.t / d.takes())
+    let .Some(b) = d.beat else { return at }
+    if d.kind != S_ENGINE || at >= 1.0 { return at }
+    let all: f32 = 0.0
+    let got: f32 = 0.0
+    let legs = at * LEGS.to_f32()
+    for k in 0..LEGS {
+        // The last leg is a slow one: the nearer to done, the longer it feels.
+        let pace = (if k + 1 == LEGS { 0.35 } else { PACES[(b.to_u64() + k) % 7] }) * mix(0.8, 1.2, hash2(b.to_i32(), k.to_i32(), 3))
+        all += pace
+        got += pace * sat(legs - k.to_f32())
+    }
+    got / all
+}
+
+/// Lighting the engine at the tail of a shift is no trick: with fewer than half a shift still to deal with, more of them come up.
+/// It is looked at when the fire is lit, and again at each third of the way, or one could be left alive and led about.
+priv fn Sim.call_more(mut s: Sim) {
+    let r = s.horde[0].round
+    if r == 0 || s.horde[0].rest > 0.0 { return }
+    let half = s.shift_size(r) / 2
+    let have = s.horde[0].left + s.living()
+    if have >= half { return }
+    // Half a shift at most, so that it never looks like the start of one, which is when a boss comes.
+    s.horde[0].left += half - have
+    s.horde[0].due = minf(s.horde[0].due, CLIMB)
+    s.horde[0].idle = 0.0
+    s.say("They have heard the engine. More of them are coming up.")
+    s.emit(.Bell, s.me.x, s.me.z, 1.0, 0.0)
+}
 /// This many blows stop it.
 pub const JAMS_AT: u32 = 3
 /// How many temps go for it at once, and one more from a shift on; and how long after one the next makes up its mind.
@@ -44,14 +86,15 @@ pub fn Sim.drill(s: Sim, kind: u32) -> Option<Drill> {
 }
 /// Is it going, and not jammed?
 pub fn Sim.drilling(s: Sim, kind: u32) -> bool { if s.drill(kind) is .Some(d) { !d.jam } else { false } }
-pub fn Sim.drill_share(s: Sim, kind: u32) -> f32 { if s.drill(kind) is .Some(d) { sat(d.t / drill_time(kind)) } else { 0.0 } }
+pub fn Sim.drill_share(s: Sim, kind: u32) -> f32 { if s.drill(kind) is .Some(d) { d.shows() } else { 0.0 } }
 
 /// Set one going.
 pub fn Sim.begin_drill(mut s: Sim, kind: u32) {
     if s.drill_no(kind) >= 0 { return }
     let list = s.horde[0].drills.clone() ?? []
-    list.push(Drill { kind, t: 0.0, jam: false, blows: 0, next: 1.0, who: [] })
+    list.push(Drill { kind, t: 0.0, jam: false, blows: 0, next: 1.0, who: [], beat: .Some(s.rng.pick(9973).to_u32()) })
     s.horde[0].drills = .Some(move list)
+    if kind == S_ENGINE { s.call_more() }
 }
 priv fn Sim.keep_drill(mut s: Sim, d: Drill) {
     let list = s.horde[0].drills.clone() ?? []
@@ -146,13 +189,14 @@ pub fn Sim.drill_tick(mut s: Sim, dt: f32) {
     for d0 in list {
         let d = d0.clone()
         let kind = d.kind
-        let all = drill_time(kind)
+        let all = d.takes()
         if d.jam { continue }
         if s.horde[0].rest > HUSH { s.horde[0].rest = HUSH }
         let was = d.t
         d.t = minf(d.t + dt, all)
         let at = s.stall(kind)
-        if (was / 0.75).floor() != (d.t / 0.75).floor() { s.emit(.Engine, at.x, at.z, 1.0, d.t / all) }
+        if (was / 0.75).floor() != (d.t / 0.75).floor() { s.emit(.Engine, at.x, at.z, 1.0, d.shows()) }
+        if kind == S_ENGINE && d.t < all && (was / all * 3.0).floor() != (d.t / all * 3.0).floor() { s.call_more() }
         if d.t >= all {
             s.end_drill(kind)
             if kind == S_ENGINE { s.full_steam() } else {

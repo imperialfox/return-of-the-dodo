@@ -78,12 +78,12 @@ pub fn Sim.next_look(mut s: Sim, i: u64) -> Option<P2> {
         }
         if score > best { best = score; at = q }
     }
-    // A barrel or a stack of crates is worth a look inside. A bird on a nest is only a bird.
+    // A barrel or a stack of crates close by is worth a look inside. A bird on a nest is only a bird.
     for h in s.world.hides {
         let d = dist(lx, lz, h.x, h.z)
-        if h.kind == IN_NEST || d > 9.0 { continue }
+        if h.kind == IN_NEST || d > LIDS { continue }
         let .Some(q) = s.world.beside(h, x, z) else { continue }
-        let score = 1.6 - dist(x, z, q.x, q.z) * 0.16 - s.looked_at(i, q) * 1.4
+        let score = 0.8 - dist(x, z, q.x, q.z) * 0.16 - s.looked_at(i, q) * 1.4
         for k in 0..s.mobs.len() {
             if k == i || !s.searching(k) { continue }
             if s.mobs[k].going { score -= maxf(5.0 - dist(s.mobs[k].gx, s.mobs[k].gz, q.x, q.z), 0.0) * 0.8 }

@@ -392,6 +392,9 @@ pub const WIDEST: f32 = 2.0
 priv const WIDEST_IN: f32 = 1.3
 pub const NEAREST: f32 = 0.36
 
+/// How much further back it goes by itself while the dodo is trying not to be seen.
+const FURTIVE: f32 = 1.65
+
 /// The camera's distance for a zoom from -1 to 1. Each step changes it by the same share, so that it feels even all the way.
 pub fn wide_of(z: f32, most: f32) -> f32 { ((if z > 0.0 { most.ln() * z } else { NEAREST.ln() * (0.0 - z) })).exp() }
 
@@ -401,15 +404,18 @@ pub fn widest(aspect: f32, out: bool) -> f32 { if out { sim.clampf(40.0 / (18.9 
 priv const CLOSE: f32 = 0.27
 
 /// Follow the player's zoom. True once it has settled, when it is time to remember it.
-priv fn App.zooming(mut a: App, dt: f32) -> bool {
+fn App.zooming(mut a: App, dt: f32) -> bool {
     if a.screen == .Play || a.watching() {
         let to = sim.clampf(a.set.zoom + a.pad.zoom_by, -1.0, 1.0)
         if to != a.set.zoom { a.set.zoom = to; a.zoom_t = 0.6 }
     }
     let z = if a.screen == .Title || a.screen == .Story || a.screen == .Glass || a.screen == .Over && a.milling() { 0.0 } else { a.set.zoom }
     // It glides there by shares too: a glide in metres rushes the last of the way in.
-    let to = wide_of(z, widest(a.scene.aspect, a.sim.world.outdoors()))
-    a.scene.wide = sim.mix(a.scene.wide.ln(), to.ln(), sim.ease(9.0, dt)).exp()
+    let most = widest(a.scene.aspect, a.sim.world.outdoors())
+    let to = wide_of(z, most)
+    // Whoever creeps wants to see who is about before they are near.
+    if z > -0.5 && a.furtive() { to = sim.maxf(to, sim.minf(to * FURTIVE, most)) }
+    a.scene.wide = sim.mix(a.scene.wide.ln(), to.ln(), sim.ease(if a.zoom_t > 0.0 { 9.0 } else { 4.0 }, dt)).exp()
     if a.zoom_t <= 0.0 { return false }
     a.zoom_t -= dt
     a.zoom_t <= 0.0
