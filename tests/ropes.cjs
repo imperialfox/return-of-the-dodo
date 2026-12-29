@@ -2,7 +2,8 @@
 // node tests/ropes.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, hands, words } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
-const PLAY = 0, BAG = 2, TRADE = 3, BOARD = 5, HATCH = 6, MAP = 8, PAUSE = 9, HELP = 11, OVER = 12, ROPES = 32, ACT = 2064, HOME = 950, VANILLA = 30;
+const PLAY = 0, BAG = 2, HATCH = 6, MAP = 8, PAUSE = 9, HELP = 11, OVER = 12, ROPES = 32, ACT = 2064, HOME = 950, VANILLA = 30;
+const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; };
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ropes ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 500)}`); if (!ok) bad++; };
 
@@ -10,7 +11,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ropes 
   const g = await open({ opening: true, ...(touch ? { touch: true, dpr: 2, size: { width: 874, height: 402 } } : {}) }), { page, step } = g, h = hands(g, how);
   const text = async () => (await words(page)).map((w) => w.s).join(' '), shot = async (n) => { if (out) await g.shot(`${out}/ropes-${how}-${n}.jpg`); };
   const save = () => page.evaluate(() => { const t = dodo.take(0); return JSON.parse(t.slice(t.indexOf('{'))); }), raw = () => page.evaluate(() => dodo.take(0)), state = () => page.evaluate(() => dodo.state[0]);
-  const at = async () => JSON.parse(await page.evaluate(() => dodo.take(1))).hints >> 8;
+  const at = async () => JSON.parse(await page.evaluate(() => dodo.take(1))).hints >> 8 & 0xFF;
   const warp = async (x, z, n = 20) => { await page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, 5), [x, z]); await step(n); };
   const act = async () => { if (touch) await h.hit(ACT); else if (pad) await h.press(0); else await g.key('f'); await step(4); };
   const thumb = async (bit) => h.hit(2000 + bit), back = async () => { if (touch) await h.hit(1); else if (pad) await h.press(1); else await g.key('Escape'); await step(4); };
@@ -58,19 +59,28 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ropes 
   check(await at() === 4, 'a peck in the back is enough', [await at(), tries]); await says(/not be needing it/, 'then what he had on him'); await shot('body');
   s = await save(); const body = s.raid[0].caches.find((c) => c.kind === 5); check(!!body, 'he leaves something');
   await warp(body.x + 0.6, body.z + 0.6); await act(); await step(60); check(await state() === BAG, 'which opens too', await state()); await back(); await step(3);
-  if (await at() === 5) { await says(/looks sore/, 'a hurt dodo is told to mend'); await step(3700); }
-  check(await at() === 6, 'then the map', await at()); await says(/ways out/, 'which shows the ways out'); await shot('map');
-  if (touch) await thumb(256); else if (pad) await h.press(13); else await g.key('m'); await step(5); check(await state() === MAP, 'it opens', await state()); await back(); check(await at() === 7, 'and shuts', await at());
+  check(await at() === 7, 'then nothing more is taught', await at());
   await step(30); await says(/Home again/, 'then home'); await shot('out');
   await warp(55, -3, 10); await shot('culvert'); for (let i = 0; i < 12 && await state() !== OVER; i++) await step(60); await step(200); check(await state() === OVER, 'by the culvert', await state());
-  await h.hit(HOME); await step(20); s = await save(); check(s.pro.raids === 1 && s.pro.escapes === 1 && !s.pro.aside.length && await at() === 8, 'and it counted', [s.pro.raids, s.pro.escapes, await at()]);
+  await h.hit(HOME); await step(20); s = await save(); check(s.pro.raids === 1 && s.pro.escapes === 1 && !s.pro.aside.length && await at() === 11, 'and it counted', [s.pro.raids, s.pro.escapes, await at()]);
   check(s.pro.pack.some((q) => q.id === VANILLA) || s.pro.pack.filter((q) => q.id).length > 2, 'what was found is kept', s.pro.pack.map((q) => q.id));
-  await says(/owed something/, 'Madame Rale owes it a reward'); await shot('owed');
-  const board = (await save()).pro.cash; await warp(1.4, -3.4); await act(); check(await state() === BOARD, 'the board opens', await state());
-  if (pad) check((await h.controls()).focus === 330, 'with the reward under the thumb', (await h.controls()).focus); await h.hit(330); await step(3); check((await save()).pro.cash > board, 'and pays', board); await back();
-  check(await at() === 9, 'then the trader', await at()); await warp(6, -0.9); await act(); check(await state() === TRADE, 'who opens', await state()); await back(); check(await at() === 10, 'then the stash', await at()); await shot('stash');
-  await warp(-6.6, -3.1); await act(); check(await state() === BAG, 'which opens', await state()); await back(); check(await at() === 11, 'and that is all', await at()); await warp(0, 0); await shot('last');
+  await says(/Your ship wants mending/, 'and there is one thing to want'); await shot('home');
   await step(900); check(await at() === 0, 'the last card goes by itself', await at());
+
+  // From here on the dodo is on its own: no list of keys, and a death is explained when asked, or when it happens twice running.
+  const dies = async () => {
+    await warp(-0.6, 3.4); await act(); check(await state() === HATCH, 'the hatch', await state()); await h.hit(410); await step(20); check(await state() === PLAY, 'up it goes, and nothing opens by itself', await state());
+    // Bleeding, with hardly any blood left, far from anybody.
+    const t = await raw(), v = t.split(' ')[1], b = JSON.parse(t.slice(t.indexOf('{'))); b.raid[0].me.hp = 0.5; b.raid[0].me.bleed = 9; const j = JSON.stringify(b);
+    await page.evaluate((x) => dodo.give(0, x), `DODO ${v} ${sum(j)} ${j}`);
+    await step(3); if (await state() === PAUSE) await h.hit(600); await step(240); check(await state() === OVER, 'extinct', await state()); await step(200);
+  };
+  const advised = async () => /Next time/.test(await text());
+  await dies(); check(!await advised(), 'the first time, nobody says why'); await shot('died'); await h.hit(3884); await step(3); check(await advised(), 'unless asked'); await says(/bandage/, 'and then it fits'); await shot('advice');
+  if (touch) { const { c } = await h.controls(); check([950, 3884].every((k) => c[k][2] >= 44 && c[k][3] >= 44), 'big enough for a thumb', c); }
+  await h.hit(3884); await step(3); check(!await advised(), 'what was lost comes back'); await h.hit(HOME); await step(20);
+  await dies(); check(await advised(), 'the same way again, and it is said unasked'); await h.hit(HOME); await step(20);
+  await dies(); check(!await advised(), 'but not every time'); await h.hit(HOME); await step(20);
 
   // Taken again: the real game is not touched, whatever happens.
   const mine = await raw(); await pause(); await h.hit(602); check((await h.controls()).c[3882] !== undefined, 'How to play offers it again'); await shot('help'); await h.hit(3882); await step(20);
