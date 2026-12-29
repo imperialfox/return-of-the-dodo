@@ -393,7 +393,7 @@ void main() {
   mat2 r1 = mat2(0.829, 0.559, -0.559, 0.829), r2 = mat2(0.454, -0.891, 0.891, 0.454);
   vec4 n1 = texture(uNoise, r1 * w * 0.031), n2 = texture(uNoise, r2 * w * 0.133 + 0.3);
   vec3 n = normalize(vN);
-  vec3 c; float rough = 0.95, ao = 1.0;
+  vec3 c; float rough = 0.95, ao = 1.0, pud = 0.0, brim = 0.0;
   if (uCone.w > 0.5) {
     c = vec3(0.030, 0.024, 0.020) * (0.6 + n2.r * 0.8);
   } else {
@@ -466,13 +466,16 @@ void main() {
       c *= 1.0 + 1.4 * pow(1.0 - min(abs(k) * 5.0, 1.0), 4.0) * smoothstep(-2.5, -0.1, vP.y);
     }
     // Rain fills the low places first: puddles creep out from between the stones.
-    float pud = smoothstep(0.30, 0.50, uSky.w) * smoothstep(0.600, 0.635, n1.r + s.r * 0.035 + (0.42 - e.r) * 0.12) * (1.0 - shore) * (1.0 - crag);
-    c *= mix(1.0, 0.62, uSky.w); c = mix(c, c * 0.40 + uSky.rgb * vec3(0.040, 0.050, 0.060), pud); rough = mix(rough, 0.05, pud);
+    float low = n1.r * 0.60 + n2.r * 0.40 + s.r * 0.05 + (0.42 - e.r) * 0.10, dry = (1.0 - shore) * (1.0 - crag) * smoothstep(0.30, 0.50, uSky.w);
+    pud = dry * smoothstep(0.646, 0.659, low); brim = dry * smoothstep(0.612, 0.648, low);
+    c *= mix(1.0, 0.62, uSky.w); c *= 1.0 - 0.38 * brim; rough = mix(rough, 0.05, pud);
     n = normalize(n + vec3(tip.x, 0.0, tip.y) * 1.9 * rise * (1.0 - pud) * (1.0 - film * 0.85));
   }
   // Ground is the stage: less colour and less speckle than whoever stands on it.
   if (uCone.w < 0.5) { float q = dot(c, vec3(0.3, 0.55, 0.15)); vec3 calm = mix(vec3(q), c, 0.93); calm = calm * mix(1.0, pow(0.16 / max(q, 0.02), 0.20), 0.8); c = calm * 0.97; }
   vec3 done = lit(c, n, vP, rough, ao, 0.0, 0.0) * mix(0.72, 1.0, ao);
+  // Still water shows the sky, clouds and all, and a little of the mud under it.
+  done = mix(done, done * 0.45 + uSky.rgb * mix(vec3(0.17, 0.20, 0.23), vec3(0.40, 0.44, 0.47), smoothstep(0.35, 0.65, n2.b)) * ao, pud * 0.88);
   // Below the edge of the highlands lies cloud.
   if (uTiltK.w > 2.5) done = mix(done, (vec3(0.74, 0.80, 0.82) + (texture(uNoise, w * 0.02 + uEye.w * 0.004).r - 0.5) * 0.35) * (uSky.rgb * 0.7 + uSunCol.rgb * 0.2), smoothstep(-1.5, -8.0, vP.y) * 0.94);
   o = vec4(fogged(done, vP), 1.0);
