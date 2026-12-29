@@ -11,6 +11,7 @@ Nobody knows where you are until they see or hear you. Keep it that way and most
 - Shots carry 22 to 42 metres, depending on the gun. A corn cob on the muzzle cuts that by more than half.
 - Opening a container makes a small noise. Ringing the bell for the boat is heard 46 metres away.
 - Walls muffle sound, and so does the storm.
+- Bumping into a wall is a thud for you alone. Nobody comes to look, however hard you hit it.
 
 ## What they see
 <!-- also: vision sight spot detect notice meter eye cane grass dusk dark night -->

@@ -1,0 +1,144 @@
+/// A dodo and a wall: the bump, the leaning in with its feet scrabbling, and the leaning back when there is nothing to do.
+/// Looks only. The rules have already stopped it, or let it slide along.
+namespace art
+
+@derive(Copy)
+pub struct Brace {
+    /// How hard it is pushing, and how far it has settled against the wall for a rest, each 0 to 1.
+    pub press: f32, pub rest: f32
+    /// Whether it is close enough for bill and barrel to be in the way, 0 to 1.
+    pub near: f32
+    /// Which way the wall faces, and how much air there is before it.
+    pub nx: f32, pub nz: f32, pub gap: f32
+    /// Seconds since it last touched one, and how fast it was going into it a picture ago.
+    free: f32, into: f32
+    /// Seconds since the last bump, and how hard that was, 0 to 1.
+    since: f32, hard: f32
+    /// Which cheek goes to the wall.
+    pub cheek: f32
+    /// Seconds to the next scrape of a foot, and how many there have been in this push.
+    scuff: f32, scuffs: u32
+}
+
+pub const LOOSE: Brace = Brace { press: 0.0, rest: 0.0, near: 0.0, nx: 0.0, nz: 1.0, gap: 0.0, free: 9.0, into: 0.0, since: 9.0, hard: 0.0, cheek: 1.0, scuff: 0.0, scuffs: 0 }
+
+/// A wall met: by whom, where, how hard (0 to 1) and what it is made of. `foot` is a scrape of the feet and not the bump itself.
+@derive(Copy)
+pub struct Knock { pub seat: u64, pub x: f32, pub z: f32, pub hard: f32, pub stuff: sim.Stuff, pub foot: bool }
+
+/// What the drawing of this picture needs: how fast it goes into the wall, what is left of its speed, and how hard it has just this moment bumped.
+@derive(Copy)
+pub struct Met { pub into: f32, pub vx: f32, pub vz: f32, pub hard: f32 }
+
+/// Slower than this is no bump. A tiptoe never is one, and nor is brushing along at a slant.
+const BUMP: f32 = 2.6
+/// A dodge goes in at this speed, which is as hard as it gets.
+const HARDEST: f32 = 8.0
+/// Seconds before another bump counts, so that a dodo between two crates does not rattle.
+const AGAIN: f32 = 0.9
+/// Seconds of nothing to do before it leans, how near the wall has to be, and how tall.
+const BORED: f32 = 1.6
+const NEAR: f32 = 0.22
+const TALL: f32 = 0.9
+
+/// How hard a bump at this speed is, or 0 for none. It has to have been clear of the wall, or have thrown itself at it.
+pub fn Brace.bump(b: Brace, into: f32, rolling: bool) -> f32 {
+    if into < BUMP || b.since < AGAIN || b.free < 0.12 && !(rolling && b.into < 4.5 && into > 4.5) { return 0.0 }
+    sim.mix(0.35, 1.0, sim.sat((into - BUMP) / (HARDEST - BUMP)))
+}
+
+/// How much of its way is into the wall: 0 along it, 1 straight at it.
+pub fn pushing(into: f32, vx: f32, vz: f32) -> f32 { sim.smooth(0.55, 0.92, into / sim.maxf((into * into + vx * vx + vz * vz).sqrt(), 0.01)) * sim.sat(into / 1.4) }
+
+/// How flat it is pressed: the give of a bump, quick but never from one picture to the next, swinging back, and a little of its own weight with every step.
+pub fn Brace.flat(b: Brace, ph: f32) -> f32 { b.hard * sim.smooth(0.0, 0.055, b.since) * (0.0 - b.since * 8.0).exp() * (b.since * 21.0).cos() * 1.25 + b.press * (0.30 + (ph * 2.0).sin() * 0.10) }
+
+/// The shake of the head after a bump, 0 to 1, once it has taken it in.
+pub fn Brace.daze(b: Brace) -> f32 { if b.since < 0.18 || b.since > 0.85 { 0.0 } else { b.hard * (1.0 - (b.since - 0.18) / 0.67) } }
+
+/// Eyes screwed up at the moment it hits.
+pub fn Brace.wince(b: Brace) -> f32 { if b.since < 0.22 { sim.sat(b.hard * 1.5) * (1.0 - b.since / 0.22) } else { 0.0 } }
+
+/// Pressed flat along the line `a`, and out along the others.
+fn M.pressed(m: M, k: f32, a: f32) -> M { if k.abs() < 0.01 { m } else { m.yaw(a).grow(1.0 + 0.15 * k, 1.0 + 0.15 * k, 1.0 - 0.27 * k).yaw(0.0 - a) } }
+
+/// One picture's worth of it. `idle` is how long the dodo has had nothing to do.
+fn Scene.brace(mut c: Scene, s: sim.Sim, seat: u64, me: sim.Player, mut b: Brace, idle: f32, flat: bool, rolling: bool, dt: f32) -> Met {
+    let t = s.world.touch(me.x, me.z, 0.36, me.vx, me.vz)
+    // Dead dodos do not lean, and one that walks through walls has nothing to lean on. No time gone by changes nothing.
+    if flat || s.bent(sim.C_GHOST) { b = LOOSE; return Met { into: 0.0, vx: me.vx, vz: me.vz, hard: 0.0 } }
+    if dt <= 0.0 { return Met { into: t.into, vx: t.vx, vz: t.vz, hard: 0.0 } }
+    let hard = b.bump(t.into, rolling)
+    b.since = sim.minf(b.since + dt, 9.0)
+    if t.gap < NEAR {
+        // Round a trunk or a corner the way it faces turns with the dodo.
+        let k = if b.press + b.rest < 0.05 { 1.0 } else { sim.ease(14.0, dt) }
+        let (nx, nz) = (sim.mix(b.nx, t.nx, k), sim.mix(b.nz, t.nz, k))
+        let l = (nx * nx + nz * nz).sqrt()
+        if l > 0.1 { b.nx = nx / l; b.nz = nz / l } else { b.nx = t.nx; b.nz = t.nz }
+        b.gap = sim.maxf(t.gap, 0.0)
+    }
+    if hard > 0.0 { b.since = 0.0; b.hard = hard; b.nx = t.nx; b.nz = t.nz; c.thump(s, seat, me, t, hard) }
+    let press = if rolling { 0.0 } else { pushing(t.into, t.vx, t.vz) }
+    if press > 0.05 && b.press < 0.05 {
+        let to = sim.wrap_pi(sim.yaw_of(0.0 - t.nx, 0.0 - t.nz) - me.yaw)
+        b.cheek = if to > 0.0 { -1.0 } else { 1.0 }
+        b.scuff = 0.25
+        b.scuffs = 0
+    }
+    b.press = sim.mix(b.press, press, sim.ease(if press > b.press { 11.0 } else { 16.0 }, dt))
+    // Back or side to the wall, never its face: a dodo that stares at a wall is not resting.
+    let ahead = 0.0 - t.nx * me.yaw.sin() - t.nz * me.yaw.cos()
+    let rest: f32 = if idle > BORED && t.gap < NEAR && t.h > TALL && ahead < 0.45 && !c.posing && !c.lively(s) { 1.0 } else { 0.0 }
+    b.rest = sim.mix(b.rest, rest, sim.ease(if rest > 0.0 { 5.0 } else { 14.0 }, dt))
+    b.near = sim.mix(b.near, if t.gap < NEAR && t.h > TALL && !rolling { 1.0 } else { 0.0 }, sim.ease(12.0, dt))
+    // Feet slip for a while, and are then quiet: whoever holds the key down has heard it.
+    if b.press > 0.6 {
+        b.scuff -= dt
+        if b.scuff <= 0.0 && b.scuffs < 5 { b.scuff = c.rng.range(0.26, 0.40); b.scuffs += 1; c.scrape(s, seat, me, b) }
+    }
+    b.into = t.into
+    b.free = if t.gap < 0.03 { 0.0 } else { sim.minf(b.free + dt, 9.0) }
+    Met { into: t.into, vx: t.vx, vz: t.vz, hard }
+}
+
+/// What comes off each stuff: wood, stone, plaster, iron, sand.
+priv const POWDER: [(f32, f32, f32); 5] = [(0.62, 0.52, 0.38), (0.60, 0.57, 0.52), (0.86, 0.82, 0.74), (0.55, 0.47, 0.40), (0.80, 0.70, 0.50)]
+
+/// The bump itself: feathers off the dodo, dust off the wall.
+priv fn Scene.thump(mut c: Scene, s: sim.Sim, seat: u64, me: sim.Player, t: sim.Touch, hard: f32) {
+    let (x, z) = (me.x - t.nx * 0.34, me.z - t.nz * 0.34)
+    let y = s.world.y(me.x, me.z)
+    let stuff = s.world.face(me.x - t.nx * (0.36 + t.gap), me.z - t.nz * (0.36 + t.gap), 0.0 - t.nx, 0.0 - t.nz).stuff
+    if c.knocks.len() < 8 { c.knocks.push(Knock { seat, x, z, hard, stuff, foot: false }) }
+    let h = c.bird.dyes()
+    for i in 0..3 + (hard * 6.0).to_u32() {
+        // Up and to either side, because the wall is in the way.
+        let v = c.rng.range(-1.7, 1.7)
+        let q = tinted(PLAIN, if i % 3 == 0 { h.creamy_tip } else { h.storm_tip })
+        c.spawn(Bit { kind: .Feather, x: x + t.nx * 0.25, y: y + c.rng.range(0.6, 1.0), z: z + t.nz * 0.25, vx: t.nx * c.rng.range(0.4, 1.3) - t.nz * v, vz: t.nz * c.rng.range(0.4, 1.3) + t.nx * v, vy: c.rng.range(1.0, 2.3), life: c.rng.range(0.8, 1.5), size: 0.14, r: q.r.sqrt(), g: q.g.sqrt(), b: q.b.sqrt(), drag: 2.1, fall: 1.9, spin: c.rng.range(0.0, 6.0), ..BIT })
+    }
+    for _i in 0..3 + (hard * 4.0).to_u32() { c.dusting(x, y + c.rng.range(0.1, 0.9), z, t.nx, t.nz, POWDER[stuff_no(stuff).to_u64()], 0.15 + hard * 0.10, 0.4 + hard * 0.2) }
+    if seat == s.home || s.phase == .Base && seat == c.seat {
+        c.push = sim.maxf(c.push, 0.10 * hard)
+        c.push_yaw = sim.yaw_of(t.nx, t.nz)
+    }
+}
+
+/// Toes slipping on the ground.
+priv fn Scene.scrape(mut c: Scene, s: sim.Sim, seat: u64, me: sim.Player, b: Brace) {
+    let (x, z) = (me.x + b.nx * 0.15, me.z + b.nz * 0.15)
+    let ground = s.world.surface(me.x, me.z)
+    if c.knocks.len() < 8 { c.knocks.push(Knock { seat, x, z, hard: 0.0, stuff: if ground == 6 || ground == 3 { .Wood } else { .Sand }, foot: true }) }
+    if ground == 5 { return }
+    for _i in 0..2u32 { c.dusting(x, s.world.y(me.x, me.z) + 0.06, z, b.nx, b.nz, if ground == 6 || ground == 3 { POWDER[1] } else { POWDER[4] }, 0.10, 0.34) }
+}
+
+priv fn Scene.dusting(mut c: Scene, x: f32, y: f32, z: f32, nx: f32, nz: f32, dye: (f32, f32, f32), size: f32, a: f32) {
+    let v = c.rng.range(-0.8, 0.8)
+    let out = c.rng.range(0.3, 1.1)
+    c.spawn(Bit { x: x - nz * v * 0.3, y, z: z + nx * v * 0.3, vx: nx * out - nz * v, vz: nz * out + nx * v, vy: c.rng.range(0.1, 0.5), life: c.rng.range(0.4, 0.8), size: size * c.rng.range(0.7, 1.2), grow: 0.45, r: dye.0, g: dye.1, b: dye.2, a, drag: 2.6, spin: c.rng.range(0.0, 6.0), ..BIT })
+}
+
+/// Its number for the speakers.
+pub fn stuff_no(q: sim.Stuff) -> u32 { match q { .Wood => 0, .Stone => 1, .Plaster => 2, .Iron => 3, .Sand => 4 } }
