@@ -235,10 +235,11 @@ pub fn Ui.item(mut u: Ui, b: Box, id: u32, a: f32) {
     u.picture(b, id, a)
 }
 
-/// The map, turned like the camera and showing `metres` across. The sheet itself is 128 metres.
-pub fn Ui.chart(mut u: Ui, b: Box, turn: f32, metres: f32, a: f32) {
-    let h = metres / 256.0
-    u.quad(b, 0xffffff, a, 0.0 - h, 0.0 - h, h, h, 5.0, 12.0 * u.k, turn, 0.0)
+/// The map, a sheet that is drawn already turned like the camera. With `live` above 0 it is a scanner's: rings go out from
+/// `cx, cy`, given as shares of the sheet, and at 1 a beam goes round from there as `phase` runs from 0 to 1.
+pub fn Ui.chart(mut u: Ui, b: Box, cx: f32, cy: f32, phase: f32, live: f32, a: f32) {
+    let v: [f32; 16] = [b.x * u.k, b.y * u.k, b.w * u.k, b.h * u.k, cx, cy, phase, a, 0.0, 0.0, 1.0, 1.0, 5.0, 12.0 * u.k, live, 0.0]
+    for x in v { u.q.push(x) }
 }
 
 // ── text ─────────────────────────────────────────────────────────────────────────────

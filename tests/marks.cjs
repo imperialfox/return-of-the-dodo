@@ -27,7 +27,7 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   const hold = (list) => page.evaluate((list) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, -0.9], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: list.includes(i), value: list.includes(i) ? 1 : 0 })) }]; }, list);
 
   await step(5); if (pad) await h.press(1); if (touch) await g.tap(5, 5);
-  const old = await settings(); delete old.compass; delete old.eyes; delete old.print; delete old.calm; delete old.tally; await page.evaluate((t) => dodo.give(1, t), JSON.stringify(old)); await step(1); check((await settings()).compass === 1, 'settings from before the compass load, with it on', (await settings()).compass);
+  const old = await settings(); delete old.compass; delete old.eyes; delete old.print; delete old.calm; delete old.tally; delete old.chart; await page.evaluate((t) => dodo.give(1, t), JSON.stringify(old)); await step(1); check((await settings()).compass === 1, 'settings from before the compass load, with it on', (await settings()).compass);
   await load('save_v3_raid.txt', (s) => { s.pro.level = 1; s.raid[0].caches = [{ kind: 6, x: 30, z: 30, yaw: 0, items: [thing([TIN])], known: 1, search: 0, breed: 0 }]; }, -20, 30);
   check((await dist()).length === 0, 'no marks to begin with', await dist()); await shot('compass');
 
@@ -35,6 +35,10 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   const map = async () => { if (touch) await h.hit(2256); else if (pad) await h.press(13); else await g.key('m'); await step(5); };
   await map(); const m = (await h.controls()).c[MAP]; check(!!m, 'the map can be pressed');
   if (pad) await h.hit(MAP); else { const p = [m[0] + m[2] * 0.62, m[1] + m[3] * 0.3]; if (touch) await g.tap(...p); else await g.click(...p); } await step(8); await shot('map');
+  // The button beside its name takes up the next map, and the choice is kept. Only one style is held at a time.
+  const drawn = () => page.evaluate(() => ({ hand: dodo.state[9] >> 4, kept: JSON.parse(dodo.take(1)).chart, sheets: Object.keys(dodo.r.maps).map((k) => k >> 4) })), seen = [await drawn()];
+  for (let i = 0; i < 3; i++) { await h.hit(3840); await step(3); seen.push(await drawn()); if (i < 2) await shot(`map${i + 1}`); }
+  check(seen.map((q) => q.hand).join() === '0,1,2,0' && seen.every((q) => q.kept === q.hand && q.sheets.every((k) => k === q.hand)), 'the map comes in three styles, the scanner first', seen);
   if (pad) await h.press(1); else await h.hit(1); await step(10); await shot('far');
   if (!pad) check((await dist()).some((d) => d > 40), 'a mark far away is at the rim, with how far', await dist());
   await map(); if (pad) await h.hit(MAP); else { const p = [m[0] + m[2] * 0.62, m[1] + m[3] * 0.3]; if (touch) await g.tap(...p); else await g.click(...p); } await step(8); if (pad) await h.press(1); else await h.hit(1); await step(10);

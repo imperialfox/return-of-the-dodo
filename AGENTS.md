@@ -63,6 +63,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Up the hatch: kits, cures, the small map, tweaks to the difficulty | `node tests/hatch.cjs mouse`, `touch`, `pad` |
 | Twirl, burst out of a roll, kills in a row, rupees and pick-ups | `blood test game/sim`, `node tests/fidget.cjs mouse`, `touch`, `pad` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
+| Marks on the map and its three styles | `node tests/marks.cjs mouse`, `touch`, `pad` |
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |
 | The wiki in a browser | `node tests/wiki.cjs mouse`, `touch`, `pad` |
 | Fill the wiki's tables and the game's copy of it | `node scripts/wiki.mjs` (the build does this too; `--check` changes nothing) |

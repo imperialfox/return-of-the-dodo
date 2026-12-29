@@ -1,6 +1,6 @@
 // Starts the game and keeps the loop turning: devices in, Blood in the middle, picture and sound out.
 import { LEVELS, Renderer } from './gl.js';
-import { Game, furnish } from './bridge.js';
+import { Game, furnish, sheet } from './bridge.js';
 import { makeFont } from './font.js';
 import { Input, FLOATS, WORDS } from './input.js';
 import { Sound } from './audio.js';
@@ -192,7 +192,7 @@ class Host {
     const detail = this.level(this.state?.[4])[0]; if (detail !== this.detail) { this.detail = detail; g.guard(() => g.x.dodo_detail(g.h, detail)); }
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
     const st = g.words('state', 2, 16).data; this.state = Array.from(st.subarray(0, 16)); this.r.wire = st[15] === 1;
-    this.r.map = this.r.maps[st[9]] || this.r.maps[0];
+    this.r.map = sheet(g, this.r, st[9]);
     if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
     if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }

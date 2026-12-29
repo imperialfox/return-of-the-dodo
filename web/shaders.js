@@ -1030,10 +1030,15 @@ void main() {
     c.a *= ring * (vF.w >= 1.0 ? 1.0 : step(a, vF.w));
   } else if (k < 4.5) {                 // triangle pointing up, turned clockwise by y; with z a slim one with a notch, which shows its direction at any angle
     vec2 p = vL / vR.xy; float d = vF.z > 0.5 ? max(p.y - 0.55 - abs(p.x) * 0.6, abs(p.x) * 1.25 - p.y * 0.5 - 0.5) : max(p.y - 1.0, abs(p.x) * 0.9 - p.y * 0.5 - 0.5); c.a *= smoothstep(0.08, -0.08, d);
-  } else if (k < 5.5) {                 // the map, turned by z
-    float s = sin(vF.z), q = cos(vF.z); vec2 m = vec2(vT.x * q + vT.y * s, vT.y * q - vT.x * s); vec4 t = texture(uMap, clamp(m + 0.5, 0.002, 0.998));
-    t.rgb = mix(t.rgb, vec3(0.055, 0.115, 0.115), smoothstep(0.490, 0.498, max(abs(m.x), abs(m.y)))); // past the edge of the sheet
-    c = vec4(t.rgb * c.rgb, t.a * c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y))); }
+  } else if (k < 5.5) {                 // the map. With z a scanner's: rings and, past a half, a beam that goes round from c.rg as c.b runs from 0 to 1
+    vec3 t = texture(uMap, vT, -0.4).rgb;
+    if (vF.z > 0.0) {
+      vec2 d = vT - c.rg; float r = length(d) * 6.0, px = 3.0 / vR.x;   // a ring every 25 metres
+      t += vec3(0.30, 0.80, 0.76) * smoothstep(px, 0.0, abs(fract(r + 0.5) - 0.5)) * step(0.5, r) * 0.16;
+      if (vF.z > 0.5) { float w = fract(c.b - atan(d.x, -d.y) / 6.2831853); t += vec3(0.20, 0.62, 0.56) * (pow(1.0 - w, 6.0) * 0.42 + smoothstep(0.004, 0.0, w) * 0.35) * smoothstep(0.0, 0.25, r); }
+      t *= 0.95 + 0.05 * sin(vL.y * 2.1);
+    }
+    c = vec4(t, c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y))); }
   if (c.a < 0.003) discard;
   o = vec4(c.rgb * c.a, c.a);
 }`,
