@@ -29,7 +29,7 @@ priv fn kind_no(k: Puff) -> f32 { match k { .Smoke => 0.0, .Streak => 1.0, .Chip
 
 pub fn Scene.spawn(mut c: Scene, b: Bit) { if c.bits.len() < 520 { c.bits.push(Bit { max: b.life, ..b }) } }
 
-priv fn Scene.burst(mut c: Scene, base: Bit, n: u32, speed: f32, up: f32) {
+fn Scene.burst(mut c: Scene, base: Bit, n: u32, speed: f32, up: f32) {
     for _i in 0..n {
         let a = c.rng.range(0.0, sim.TAU)
         let v = speed * c.rng.range(0.3, 1.0)
@@ -462,6 +462,7 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             else { c.burst(Bit { life: 1.1, size: 0.6, grow: 1.6, r: 0.86, g: 0.30, b: 0.11, a: 0.6, drag: 3.4, ..q }, 16, 5.0, 1.6) }
         }
         .Sneeze => if in_view(s, e.x, e.z) { c.burst(Bit { x: e.x, y: y + 0.9, z: e.z, life: 0.45, size: 0.09, grow: 0.7, r: 0.95, g: 0.9, b: 0.85, a: 0.5, drag: 3.0, ..BIT }, 5, 2.0, 0.8) }
+        .Break => c.crack(s, e)
         .Bell => c.spawn(Bit { kind: .Ring, x: e.x, y: y + 1.4, z: e.z, life: 1.2, size: 0.4, grow: 11.0, r: 1.6, g: 1.2, b: 0.5, a: 0.7, ..BIT })
         .Thunder => { c.light_flash = sim.maxf(c.light_flash, e.a); c.shake = sim.maxf(c.shake, e.a * 0.3) }
         .Healed => c.burst(Bit { kind: .Glow, x: e.x, y: y + 0.5, z: e.z, life: 0.9, size: 0.09, r: 0.5, g: 1.5, b: 0.6, drag: 1.5, ..BIT }, 9, 0.7, 1.6)

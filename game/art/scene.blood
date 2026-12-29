@@ -283,6 +283,8 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     for q in w.props {
         // The Nest has rugs of its own: see nest.blood.
         if w.map == 1 && q.kind == .Rug { continue }
+        // What can be shot to pieces is drawn afresh every time: see broken.blood.
+        if w.map != 1 && sim.strength(q.kind) > 0.0 { continue }
         let id = if w.map == sim.MILL && q.kind == .Workbench { M_MILL_BENCH } else { stand_in(q.kind, q.v) }
         let y = w.y(q.x, q.z)
         let tall = q.kind == .Palm || q.kind == .Tree || q.kind == .Ebony || q.kind == .Filao || q.kind == .Traveller || q.kind == .Basalt || q.kind == .Chimney || q.kind == .Mast || q.kind == .Shelf

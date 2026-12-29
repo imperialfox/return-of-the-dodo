@@ -1,0 +1,220 @@
+/// Wood that gives way: how much it takes, what is left of it, who it still covers, and that everybody remembers the same.
+namespace sim
+
+/// The coast with nobody on it.
+priv fn woodyard() -> Sim {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.foe_pot = 999.0
+    move s
+}
+
+priv fn first_of(w: World, kind: PropKind) -> u64 {
+    for i in 0..w.frail.len() { if w.frail[i].kind == kind { return i } }
+    9999
+}
+
+/// One of these alone on open ground above the beach. Answers its number.
+priv fn set_out(mut s: Sim, kind: PropKind) -> u64 {
+    if kind == .Barrel { s.world.round(kind, -22.0, 38.0, 0.0, 1.0, 0.38, 0.95) } else if kind == .Fence { s.world.square(kind, -22.0, 38.0, 0, 1.0, 0.08, 0.9) } else if kind == .Crate { s.world.square(kind, -22.0, 38.0, 0, 0.5, 0.5, 0.95) } else { s.world.square(kind, -22.0, 38.0, 0, 0.6, 0.6, 1.6) }
+    s.world.index()
+    s.world.frail.len() - 1
+}
+
+/// A round from (x, z) towards the middle of the thing, or as far past it as `over` says.
+priv fn fire_at(mut s: Sim, i: u64, x: f32, z: f32, dmg: f32, owner: i32) {
+    let f = s.world.frail[i]
+    let d = dist(x, z, f.x, f.z)
+    s.shots.push(Shot { x, z, dx: (f.x - x) / d, dz: (f.z - z) / d, speed: 60.0, left: 30.0, gone: 0.0, dmg, range: 40.0, pen: 1, owner, steady: false, through: 0, met: 0, lot: .None, rum: .None })
+    for _i in 0..12 { s.shots_tick(1.0 / 60.0) }
+}
+
+/// Stand the dodo somewhere, looking at a spot.
+priv fn aim_at(mut s: Sim, x: f32, z: f32, ax: f32, az: f32) { s.me.x = x; s.me.z = z; s.me.aim_x = ax; s.me.aim_z = az }
+
+test "crates, barrels and fences can break, and nothing else can" {
+    for place in [0u32, HIGH, REEF, LAB, MILL] {
+        let w = world_of(place)
+        assert w.frail.len() > 0
+        for f in w.frail {
+            assert strength(f.kind) > 0.0 && f.stage() == WHOLE
+            let q = w.solids[f.solid]
+            assert q.x == f.x && q.z == f.z && q.h == f.tall
+            if f.hide >= 0 { let h = w.hides[f.hide.to_u64()]; assert h.x == f.x && h.z == f.z }
+        }
+        for p in w.props { if strength(p.kind) > 0.0 { let n: u32 = 0; for f in w.frail { if f.x == p.x && f.z == p.z { n += 1 } }; assert n == 1 } }
+    }
+    assert world_of(1).frail.len() == 0
+}
+
+test "a stack splinters, loses its top, and falls apart" {
+    let s = woodyard()
+    let i = set_out(mut s, .CrateStack)
+    let f = s.world.frail[i]
+    let (x, z) = (f.x, f.z + 5.0)
+    aim_at(mut s, x, z, f.x, f.z - 20.0)
+    s.events.clear()
+    fire_at(mut s, i, x, z, 60.0, -1)
+    assert s.world.frail[i].hurt > 50.0 && s.world.frail[i].stage() == WHOLE
+    assert !s.world.sees(x, z, f.x, f.z - 5.0)
+    fire_at(mut s, i, x, z, 60.0, -1)
+    assert s.world.frail[i].stage() == SPLINTERED && s.world.solids[f.solid].h == f.tall
+    fire_at(mut s, i, x, z, 60.0, -1)
+    assert s.world.frail[i].stage() == HALF_GONE
+    // Now it is something to crouch behind, and no place to sit in.
+    assert s.world.sees(x, z, f.x, f.z - 5.0) && s.world.blocked(f.x, f.z, 0.3)
+    assert s.world.hides[f.hide.to_u64()].x > 900.0
+    aim_at(mut s, x, z, f.x, f.z)
+    for _i in 0..2 { fire_at(mut s, i, x, z, 60.0, -1) }
+    assert s.world.frail[i].stage() == HEAP && !s.world.blocked(f.x, f.z, 0.3) && s.world.walkable(f.x, f.z)
+    let n: u32 = 0
+    for e in s.events { if e.kind == .Break { n += 1; assert e.a == 3.0 && e.b == n.to_f32() } }
+    assert n == 3
+}
+
+test "low wood is hit by whoever aims at it, and by nobody who aims past it" {
+    for kind in [PropKind.Fence, .Barrel, .Crate] {
+        let s = woodyard()
+        let i = set_out(mut s, kind)
+        let f = s.world.frail[i]
+        let (x, z) = (f.x + 0.2, f.z + 4.0)
+        // Over it, at something far off.
+        aim_at(mut s, x, z, f.x, f.z - 8.0)
+        fire_at(mut s, i, x, z, 20.0, -1)
+        assert s.world.frail[i].hurt == 0.0
+        // At it, and a little short of it or beyond, as a thumb would.
+        for off in [0.0f32, 0.4, -0.7] {
+            let was = s.world.frail[i].hurt
+            aim_at(mut s, x, z, f.x, f.z + off)
+            fire_at(mut s, i, x, z, 10.0, -1)
+            assert s.world.frail[i].hurt > was
+        }
+        // Crouching right behind it, over the top.
+        let was = s.world.frail[i].hurt
+        aim_at(mut s, f.x, f.z + 0.9, f.x, f.z)
+        fire_at(mut s, i, f.x, f.z + 0.9, 10.0, -1)
+        assert s.world.frail[i].hurt == was
+    }
+}
+
+test "cover is worn away by those who shoot at whoever is behind it" {
+    let s = woodyard()
+    let i = set_out(mut s, .Crate)
+    let f = s.world.frail[i]
+    s.add_mob(CLERK, f.x, f.z - 6.0, f.x, f.z - 6.0, 0.1, 0)
+    aim_at(mut s, f.x, f.z + 0.9, f.x, f.z - 6.0)
+    let hp = s.me.hp
+    let n: u32 = 0
+    while s.world.frail[i].stage() != HEAP && n < 100 { fire_at(mut s, i, f.x, f.z - 6.0, 9.0, 0); n += 1 }
+    assert n > 15 && n < 30 && s.me.hp == hp
+    fire_at(mut s, i, f.x, f.z - 6.0, 9.0, 0)
+    assert s.me.hp < hp
+}
+
+test "a blast breaks what it can see, and stone stays" {
+    let s = woodyard()
+    let i = set_out(mut s, .CrateStack)
+    let f = s.world.frail[i]
+    let before = s.world.solids.clone()
+    s.me.x = f.x + 20.0
+    s.bang(f.x + 1.2, f.z, -1, false)
+    assert s.world.frail[i].stage() >= SPLINTERED
+    s.bang(f.x + 1.2, f.z, -1, false)
+    assert s.world.frail[i].stage() == HEAP
+    for k in 0..before.len() {
+        let wood = false
+        for g in s.world.frail { if g.solid == k { wood = true } }
+        if !wood { assert s.world.solids[k].x == before[k].x && s.world.solids[k].h == before[k].h }
+    }
+}
+
+test "whoever sits in a barrel sits in the open once it is half gone" {
+    let s = woodyard()
+    let i = set_out(mut s, .Barrel)
+    let f = s.world.frail[i]
+    s.me.x = f.x
+    s.me.z = f.z + 0.8
+    s.get_in(f.hide.to_u64())
+    assert s.me.hid is .Some(_)
+    s.batter(i, strength(.Barrel) * 0.5)
+    assert s.me.hid is .Some(_)
+    s.batter(i, strength(.Barrel) * 0.25)
+    assert s.me.hid is .None
+    s.find_nook()
+    assert s.focus != .Hide
+}
+
+test "nothing in the old mill falls apart" {
+    let s = Sim.night_shift(3, 0, 1)
+    for i in 0..s.world.frail.len() {
+        for _k in 0..20 { s.batter(i, 100.0) }
+        let f = s.world.frail[i]
+        assert f.stage() == SPLINTERED && s.world.solids[f.solid].h == f.tall && s.world.solids[f.solid].x == f.x
+    }
+}
+
+test "a save and a recording remember every splinter, and copies agree" {
+    let s = woodyard()
+    let (a, b, c) = (first_of(s.world, .Crate), first_of(s.world, .CrateStack), first_of(s.world, .Barrel))
+    s.batter(a, 999.0)
+    s.batter(b, strength(.CrateStack) * 0.8)
+    s.batter(c, 12.5)
+    let l = Sim.new(1)
+    l.load_text(s.save_text()) catch { _ => assert false }
+    let .Some(r) = from_still(s.still_text()) else { assert false; return }
+    for w in [l.world.clone(), r.world.clone()] {
+        assert w.frail[a].stage() == HEAP && w.solids[w.frail[a].solid].x > 900.0
+        assert w.frail[b].stage() == HALF_GONE && w.solids[w.frail[b].solid].h == TOPLESS
+        assert w.frail[c].hurt == 12.5
+    }
+    // One copy that thinks otherwise is found out.
+    let other = s.clone()
+    assert other.print() == s.print()
+    other.batter(c, 1.0)
+    assert other.print() != s.print()
+    // Nonsense is turned away, and what belongs to nothing is forgotten.
+    assert !sound_dents(.Some([Dent { x: 900.0, z: 0.0, hurt: 1.0 }])) && !sound_dents(.Some([Dent { x: 0.0, z: 0.0, hurt: -1.0 }]))
+    s.world.set_dents(.Some([Dent { x: 1.23, z: 4.56, hurt: 50.0 }]))
+    for f in s.world.frail { assert f.stage() == WHOLE && s.world.solids[f.solid].x == f.x && s.world.solids[f.solid].h == f.tall }
+}
+
+test "what there is to break can be broken from where the try begins" {
+    let .Some(s) = Sim.trial("breakables", 9, 1) else { assert false; return }
+    let seen: u32 = 0
+    for f in s.world.frail { if dist(f.x, f.z, s.me.x, s.me.z) < 8.0 { seen |= 1u32 << (match f.kind { .Fence => 0u32, .Barrel => 1, .Crate => 2, _ => 3 }) } }
+    assert seen == 15
+}
+
+test "a stick that fires along a line hits the low wood on it, unless somebody is there to be shot" {
+    let s = woodyard()
+    let i = set_out(mut s, .Crate)
+    let f = s.world.frail[i]
+    s.pro.worn[0] = loaded(G_CARB, 1.0)
+    s.me.x = f.x
+    s.me.z = f.z + 4.0
+    s.me.yaw = PI
+    let want = idle_intent()
+    want.assist = 1.0
+    want.ax = f.x
+    want.az = f.z - 6.0
+    let aimed = s.clone()
+    aimed.tick(want)
+    assert (aimed.me.aim_z - want.az).abs() < 0.5
+    want.fire = true
+    for _i in 0..60 { s.tick(want) }
+    assert s.world.frail[i].hurt > 20.0
+    // The same with a clerk in the open beyond it.
+    let q = woodyard()
+    let k = set_out(mut q, .Crate)
+    q.pro.worn[0] = loaded(G_CARB, 1.0)
+    q.me.x = f.x
+    q.me.z = f.z + 4.0
+    q.me.yaw = PI
+    q.add_mob(CLERK, f.x, f.z - 4.0, f.x, f.z - 4.0, 0.1, 0)
+    want.fire = false
+    for _i in 0..5 { q.tick(want) }
+    want.fire = true
+    for _i in 0..12 { q.tick(want) }
+    assert q.world.frail[k].hurt == 0.0 && q.mobs[0].hp < breed(CLERK).hp
+}

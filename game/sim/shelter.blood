@@ -17,6 +17,20 @@ pub fn World.shelter(w: World, x: f32, z: f32, dx: f32, dz: f32, gone: f32) -> f
     if t < far - 0.001 { t } else { -1.0 }
 }
 
+/// A round has been stopped by the cover of whoever it was about to hit, `near` metres on. Where along its way that cover begins:
+/// there is where it struck. It may have flown a little too far already, so this can be below 0.
+pub fn World.cover_face(w: World, b: Shot, near: f32) -> f32 {
+    let best = near
+    let last: f32 = near - 0.1
+    for q in w.solids {
+        if q.h < WAIST || q.h >= LOW { continue }
+        let (into, out) = q.through(b.x, b.z, b.dx, b.dz)
+        // The far side of it is what the one behind it was measured from, give or take the width of a body.
+        if out > last && out < near + 0.42 && into > near - 4.0 { last = out; best = into }
+    }
+    best
+}
+
 /// Is the dodo safe behind low cover from somebody standing here?
 pub fn Sim.under_cover(s: Sim, x: f32, z: f32) -> bool {
     if s.me.airborne() { return false }
