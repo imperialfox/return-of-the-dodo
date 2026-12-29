@@ -14,20 +14,22 @@ Nobody knows where you are until they see or hear you. Keep it that way and most
 - Bumping into a wall is a thud for you alone. Nobody comes to look, however hard you hit it.
 
 ## What you walk on
-<!-- also: surface ground floor leaves leaf moss boards planks deck creak creaky squeak sand rustle underfoot quiet loud -->
+<!-- also: surface ground floor leaves leaf moss boards planks deck stone flagstones mud muddy creak creaky squeak sand rustle underfoot quiet loud -->
 
 The ground has opinions about your feet, and shares them.
 
-- Dry leaves lie under every big tree and carry a step almost half as far again. Boards are nearly as bad, and now and then one creaks.
+- Dry leaves lie under every big tree and carry a step almost half as far again. Boards are nearly as bad, and now and then one creaks. In the [Mangrove Swamp](swamp.md) they are worse still.
+- Stone floors, as the Company lays them, carry a step a fifth further. So does mud, nearly, which is what rain makes of the roads.
 - Moss halves it. It grows in green cushions on open ground, and is worth a detour.
-- Sand is a quarter quieter than earth or grass.
+- Sand is a quarter quieter than earth or grass, but it gives way and slows you a little.
+- Water slows you by more than a quarter.
 
 ## What they see
 <!-- also: vision sight spot detect notice meter eye cane grass dusk dark night -->
 
-They see what is in front of them. Creeping makes you harder to spot, and running makes you easier. Dusk and bad weather help you too.
+They see what is in front of them. Creeping makes you about a third as easy to spot as walking, and running makes you easier. Come straight at a clerk by day and it is sure of you at about 11 metres if you walk, and about 6 if you creep. Dusk and bad weather help you too.
 
-While you creep, hide or wear a clerk's coat, you see further round you, and a fan on the ground shows which way everybody in sight is looking and how far they would make you out where you stand. It shrinks when you creep or step into the dark. Red means they are looking at you, and green that they take you for a clerk. Anybody within 18 metres whom you cannot see is a small ring, with a tail that points where they look.
+While you creep, hide or wear a clerk's coat, you see more than twice as far round you, and a fan on the ground shows which way everybody in sight is looking and how far they would make you out where you stand. It shrinks when you creep or step into the dark. Red means they are looking at you, and green that they take you for a clerk. Anybody within 28 metres whom you cannot see is a small ring, with a tail that points where they look.
 
 Tall cane is the best place to hide. Walking through it you are hard to see, and standing still in it you nearly vanish unless they are close enough to trip over you.
 
@@ -41,7 +43,7 @@ Stand beside a plain barrel, a stack of crates or a nest and press Use to get in
 - In a barrel or among crates nobody sees you. The hat shows, and nobody has ever remarked on it.
 - On a nest you sit still and are an ordinary bird. Clerks, macaques and Bailiffs believe it until they are about two and a half metres away. Auditors, Trackers and bosses do not believe it at all.
 - Get in while somebody has had a good look at you and it does not count. A glimpse is not enough.
-- Whoever is searching for you may look inside, but only within five metres of where they last knew you to be.
+- Whoever is searching for you may look inside, but mostly within five metres of where they last knew you to be. Now and then one has a hunch and goes further, up to 12.
 
 ## Disguises
 <!-- also: disguise myself dress up costume uniform clerks uniform put on the coat blend in borrowed coat cap clerk pretend blend in wear their clothes undercover -->
@@ -68,11 +70,11 @@ Stand still at the end of a wall or behind a tree and aim past it. The dodo puts
 ## The dark
 <!-- also: shadow shadows light lights lantern lanterns lamp lamps blow out put out dark night darkness moon -->
 
-In full dark you are close to half as easy to see, and under a third if you creep. It is dark at dusk, dim indoors at any hour, and a little dim under trees. A lantern spoils it for 7 metres round.
+In full dark you are close to half as easy to see, and under a third if you creep. It is dark at dusk, dim indoors at any hour, and a little dim under trees. A lantern spoils it for 7 metres round, and a dodo that creeps right under one is half as easy again to see. While you creep, a gold ring shows where the light ends.
 
-So blow the lantern out: stand under it and press Use, or hit the post with a pebble from further off. Clerks, auditors and the Factor carry matches. One who sees a light go out comes to see why, and lights it again.
+So blow the lantern out: stand under it and press Use, or hit the post with a pebble from further off. Clerks, auditors and the Factor carry matches. One who sees a light go out looks that way, but only comes over to light it again from within five metres. A pebble on a lantern makes no noise worth mentioning.
 
-A small moon beside the eye in your health corner means that you are standing in the dark, and that it is hiding you. The green line of a [Limelight](guns.md) undoes that for as long as it is lit.
+A small moon beside the eye in your health corner means that you are standing in the dark, and that it is hiding you. The green line of a [Limelight](guns.md) undoes that for as long as it is lit, and whoever it rests on comes for you. It has a switch.
 
 ## Pebbles and bait
 <!-- also: distract distraction distractions lure pebble pebbles stone rock throw fruit coconut bait noise decoy whistle -->

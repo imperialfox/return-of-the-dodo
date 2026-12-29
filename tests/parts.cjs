@@ -1,6 +1,6 @@
 // Gun parts by real browser events, and saves from before guns had them.
 // node tests/parts.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open } = require('./driver.cjs'), fs = require('fs'), path = require('path');
+const { open, words } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
 const COB = 39, HORN = 40, GLASS = 41, BOX = 43, PACK = 1000, WORN = 1200, FIT = 34, PLACE = 35;
 let bad = 0;
@@ -78,6 +78,17 @@ const part = (it, k) => (it.fit >> (8 * k)) & 255;
   if (pad) await press(2); else if (touch) await hit(2002); else await g.key('r');
   await step(120); check((await gun()).load === 14, 'the pistol now holds 14', s.worn[0]);
   await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -12, 27, 0, 0)); await step(20); await g.shot(`${out}/parts_${how}_raid.jpg`);
+  // The Limelight's switch, by each device's own way, in the try that has one lit.
+  await page.goto('about:blank'); await page.goto(`http://localhost:${process.env.PORT || 8099}/dist/index.html?still&brief&unrehearsed&seed=5#try-limelight`); await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 90000 });
+  await page.evaluate(() => { const d = window.dodo; d.realDraw = d.draw; d.draw = () => {}; document.querySelector('#load').remove(); }); await step(20); if (touch) await g.tap(5, 5);
+  const lit = () => page.evaluate(() => { dodo.frame(1 / 60, false); const q = dodo.g.floats('dust', 2, 8000), d = q.data; for (let k = 0; k + 13 < q.n; k += 14) { const v = Array.from(d.slice(k, k + 14)); if (d[k + 7] === 1 && v.some((e) => Math.abs(e - 2.6) < 0.01) && v.some((e) => Math.abs(e - 0.35) < 0.001)) return true; } return false; });
+  const read = async () => { await step(1); return (await words(page)).map((w) => w.s).join(' | '); };
+  const hold = (b) => page.evaluate((b) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b.includes(i), value: b.includes(i) ? 1 : 0 })) }]; }, b);
+  const flick = async () => { if (touch) await g.tap(874 - 292, 402 - 102); else if (pad) { await hold([6]); await step(3); await hold([6, 14]); await step(3); await hold([]); await step(3); } else await g.key('h'); };
+  if (pad) { await hold([]); await step(2); }
+  check(await lit(), 'the green line is there to begin with'); await g.shot(`${out}/parts_${how}_line_on.jpg`);
+  await flick(); check(!await lit() && (await read()).includes('Green line off'), 'the switch puts the green line out', await read()); await g.shot(`${out}/parts_${how}_line_off.jpg`);
+  await flick(); check(await lit(), 'and lights it again');
   check(g.errors.length === 0, 'no page errors', g.errors);
   await g.browser.close(); console.log(bad ? `parts ${how}: ${bad} FAILED` : `parts ${how}: all passed`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(`FAIL  parts ${how}: ${String(e.stack || e).slice(0, 1200)}`); process.exit(1); });

@@ -71,16 +71,24 @@ A gun has three places: muzzle, sight and magazine. Any part fits any gun, one i
 | Curtain ring | Sight | A third tighter from the hip | Nothing | 140 | Trader after 1 escape; found |
 | Biscuit tin | Magazine | Half as many rounds again | 20 % slower to reload | 260 | Workbench level 1: 4 Scrap tin, Mill gear; found |
 | Greased spring | Magazine | 30 % faster to reload | Nothing | 300 | Found |
-| Limelight | Sight | Half the spread, 15 % more range, and a green line to where the shot will go | The dark no longer hides you | 600 | Found; the workbench in the old mill, in horde mode |
+| Limelight | Sight | Half the spread, 15 % more range, and a green line to where the shot will go | Whoever it touches comes for you, and the dark no longer hides you | 600 | Found; the workbench in the old mill, in horde mode |
 <!-- end -->
 
 The Factor's gun always has two parts on it. An auditor's sometimes has a monocle, and now and then a Limelight.
 
 ## The Limelight
-<!-- also: laser beam green line pointer sight -->
+<!-- also: laser beam green line pointer sight switch toggle -->
 
 A rare find: strongboxes and other good boxes, locked rooms, and the rifles of auditors. It halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it.
 
-A line has two ends. While it is lit, [the dark](sneaking.md) does not hide you. Reload, change guns or get into a barrel and it goes out.
+A line has two ends. Whoever it rests on is puzzled at once and turns to see where it comes from. Leave it on them for about a second more and they know, and come for you. Take it off in time and they only come to look. While it is lit, [the dark](sneaking.md) does not hide you either.
+
+So it has a switch. Off, nobody sees it and the dark hides you again, but the gun shoots as if it had no sight. It stays as you left it, on that gun.
+
+- **Keyboard**: press H.
+- **Controller**: hold LT and press left on the D-pad.
+- **Touch**: tap the green dot beside the other buttons. It is only there while you hold a Limelight.
+
+Reload, change guns or get into a barrel and it goes out by itself.
 
 See also: [Fighting](fighting.md), [Gear](gear.md), [The Nest](nest.md)

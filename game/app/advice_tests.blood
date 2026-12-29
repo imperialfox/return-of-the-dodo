@@ -101,3 +101,16 @@ test "a lesson left in a step that has gone goes on with the next" {
         assert a.ropes.step == now
     }
 }
+
+test "the switch of a Limelight is named once, to an old hand too" {
+    let a = out(OLD_HAND + 3)
+    a.toasts.clear()
+    a.sim.pro.worn[0] = sim.loaded(sim.G_CARB, 1.0).with_part(sim.FIT_SIGHT, sim.K_LIME)
+    a.sim.me.slot = 0
+    a.needs(0.1)
+    assert a.toasts.len() == 0
+    a.sim.me.walked = 2.0
+    a.needs(0.1)
+    a.needs(0.1)
+    assert a.toasts.len() == 1 && a.toasts[0].text.contains("switches the green line off")
+}

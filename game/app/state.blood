@@ -222,6 +222,7 @@ pub struct App {
     /// The wheel of emotes, and somebody to try them on: see emotes.blood and pal.blood.
     pub wheel: Wheel
     pub pal: Pal
+    pub tug: Tug
     /// Horde mode: was the last night the best yet?
     pub record_shift: bool
     /// A night to go back to, as a still: what is written down of the one going on, or what was left of one when the page shut. See `App.keep_night`.
@@ -304,7 +305,7 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], mirror: new_mirror(), atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], loot: new_loot(), grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, shut: 0.0, mid: 0.0, pings: [], heard: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
-        log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), wheel: no_wheel(), pal: no_pal(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), advice: no_advice(), summed: false, wiki: Wiki.new(),
+        log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), wheel: no_wheel(), pal: no_pal(), tug: no_tug(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), advice: no_advice(), summed: false, wiki: Wiki.new(),
         cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), photo: new_photo(), look: new_look(), show: [], chat: new_chat(),
     }
 }
@@ -404,13 +405,17 @@ priv const WIDEST_IN: f32 = 1.3
 pub const NEAREST: f32 = 0.36
 
 /// How much further back it goes by itself while the dodo is trying not to be seen.
-const FURTIVE: f32 = 1.65
+const FURTIVE: f32 = 2.5
+/// And how far that may take it. Further than a zoom by hand, because whoever creeps needs the next post in the picture before they set off for it.
+priv const CREEPS_TO: f32 = 2.6
 
 /// The camera's distance for a zoom from -1 to 1. Each step changes it by the same share, so that it feels even all the way.
 pub fn wide_of(z: f32, most: f32) -> f32 { ((if z > 0.0 { most.ln() * z } else { NEAREST.ln() * (0.0 - z) })).exp() }
 
 /// How far out this window may go. A narrow one starts further back, and past 40 metres neither shadows nor the land would reach the corners.
 pub fn widest(aspect: f32, out: bool) -> f32 { if out { sim.clampf(40.0 / (18.9 * sim.maxf(1.0, 1.35 / aspect)), WIDEST_IN, WIDEST) } else { WIDEST_IN } }
+/// The same for a dodo that is keeping quiet.
+pub fn creeps_to(aspect: f32, out: bool) -> f32 { if out { sim.clampf(50.0 / (18.9 * sim.maxf(1.0, 1.35 / aspect)), WIDEST_IN, CREEPS_TO) } else { WIDEST_IN } }
 /// And how near it comes to a dodo at the looking-glass.
 priv const CLOSE: f32 = 0.27
 
@@ -425,7 +430,7 @@ fn App.zooming(mut a: App, dt: f32) -> bool {
     let most = widest(a.scene.aspect, a.sim.world.outdoors())
     let to = wide_of(z, most)
     // Whoever creeps wants to see who is about before they are near.
-    if z > -0.5 && a.furtive() { to = sim.maxf(to, sim.minf(to * FURTIVE, most)) }
+    if a.furtive() { to = sim.maxf(to, sim.minf(to * FURTIVE, creeps_to(a.scene.aspect, a.sim.world.outdoors()))) }
     a.scene.wide = sim.mix(a.scene.wide.ln(), to.ln(), sim.ease(if a.zoom_t > 0.0 { 9.0 } else { 4.0 }, dt)).exp()
     if a.zoom_t <= 0.0 { return false }
     a.zoom_t -= dt
@@ -444,6 +449,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.pad.turn = a.scene.turn
     a.pad.press_run = a.set.press_run == 1
     a.pad.press_aim = a.set.press_aim == 1
+    a.pad.limed = a.sim.phase == .Raid && a.sim.has_lime()
     a.pad.read(mut a.ui, f, w, a.set.keys, a.set.buttons, a.set.zone, a.screen == .Play, a.live())
     if a.catching != 0 { a.catch_key() }
     a.pad.taps = 0
@@ -506,6 +512,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.wheel_tick(want, play, dt)
     a.fidgets(want, dt)
     a.pal_tick(dt)
+    a.drag_keys(play, dt)
 
     let view = a.view_age()
     if !a.paused() {
@@ -649,10 +656,11 @@ priv fn App.keys(mut a: App) {
     let bag = a.pad.hit(K_TAB) || a.pad.hit(letter('I')) || a.pad.tap(8)
     if a.screen == .Play && a.sim.phase == .Raid && (a.pad.hit(letter('L')) || a.pad.ways) { a.show_ways() }
     if a.screen == .Play && (a.pad.hit(letter('N')) || a.pad.flag) { a.mark_at(a.sim.me.aim_x, a.sim.me.aim_z); return }
+    if a.screen == .Play && a.pad.limed && !a.watching() && (a.pad.hit(K_LIMELIGHT) || a.pad.flick) { a.tell(sim.simply(.Lime)) }
     let map = a.pad.hit(letter('M')) || a.screen == .Play && a.pad.tap(13)
     let menu = a.pad.tap(9)
     if a.screen == .Play {
-        if bag { a.open(.Bag) } else if map { if !a.milling() { a.open(if a.no_map() { .Lab } else { .Map }) } } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) || a.pad.hit(letter('H')) { a.from = .Pause; a.open(.Help) }
+        if bag { a.open(.Bag) } else if map { if !a.milling() { a.open(if a.no_map() { .Lab } else { .Map }) } } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) { a.from = .Pause; a.open(.Help) }
     } else if a.screen == .Title || a.screen == .Over {
         if a.confirm != 0 && a.ui.back { a.confirm = 0 }
     } else if a.ui.back || menu || bag && a.screen == .Bag || map && (a.screen == .Map || a.screen == .Lab) || a.screen != .Settings && a.screen != .Help && a.screen != .Keys && a.screen != .Credits && a.screen != .Pause && a.screen != .Ropes && a.pad.hit(letter('F')) && a.ui.dev == .Mouse {
@@ -666,6 +674,7 @@ priv fn App.keys(mut a: App) {
 
 /// After an interact press: stations open their panels.
 priv fn App.acted(mut a: App) {
+    if a.sim.focus == .None && a.screen == .Play && a.take_up() { return }
     if a.sim.phase != .Base || a.sim.focus != .Station || a.screen != .Play { return }
     let k = a.sim.world.stations[a.sim.focus_i].kind
     if k >= sim.THEIRS { a.toasts.push(Toast { text: "That stash is ${a.name_of((k - sim.THEIRS).to_u64())}'s. Yours has your things in it.", t: 0.0 }); return }

@@ -225,7 +225,7 @@ priv fn Scene.startle(mut c: Scene, s: sim.Sim, x: f32, z: f32) {
         let at: i64 = -1
         for i in 0..s.world.props.len() {
             let p = s.world.props[i]
-            if p.kind != .Tree && p.kind != .Ebony && p.kind != .Filao && p.kind != .Palm { continue }
+            if p.kind != .Tree && p.kind != .Mangrove && p.kind != .Ebony && p.kind != .Filao && p.kind != .Palm { continue }
             let d = sim.dist(p.x, p.z, x, z)
             if d >= best || !c.visible(p.x, p.z, 2.0) { continue }
             let empty = false
@@ -384,7 +384,7 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             if e.who == s.home { c.shake = sim.maxf(c.shake, sim.minf(0.3 + e.a * 0.016, 0.9)) }
         }
         .Step => {
-            if e.a == 5.0 { c.ripple(e.x, e.z, 1.0) }
+            if e.a == 5.0 { c.kick_up(s, e.x, e.z, 0.0, 0.0, if e.b > 0.6 { 6.0 } else { 3.0 }, if e.b > 0.6 { 0.5 } else { 0.1 }) }
             // Rings from an animal nobody sees would give it away.
             else if e.a == 15.0 { if in_view(s, e.x, e.z) { c.ripple(e.x, e.z, 0.7 + e.b * 0.5) } }
             // Dry ground dusts at a walk, and any other at a run.

@@ -87,6 +87,9 @@ pub struct Pad {
     pub flag: bool
     /// The same for the list of ways out: View while steadying.
     pub ways: bool
+    /// There is a Limelight in hand, so left on the D-pad while steadying is its switch; and that has just been pressed.
+    pub limed: bool
+    pub flick: bool
     /// The D-pad directions zooming now.
     cross: u32
     /// Two fingers pinching, how far apart they were and how far down the screen, and the last one that landed on nothing with the time since.
@@ -170,6 +173,7 @@ pub const T_LINE: u32 = 32768
 /// The test room as it was last arranged.
 pub const T_RESET: u32 = 65536
 pub const T_WAVE: u32 = 131072
+pub const T_LIME: u32 = 262144
 
 pub const NO_FINGER: i32 = -1000000
 
@@ -180,7 +184,7 @@ pub fn Pad.new() -> Pad {
         aim_t: 0.0, taps: 0, toss_id: NO_FINGER, toss_x: 0.0, toss_y: 0.0, toss_dx: 0.0, toss_dy: 0.0, turn: 0.0, hurl: false, palm: false, sprint_lock: false, press_run: false, press_aim: false, run_on: false, aim_on: false, ran: false, whirl: false, move_t: 0.0, roved: false, repeat: 0.0, held_over: sim.idle_intent(), face: 0.0,
         last_x: 0.0, last_z: 0.0, soon_dodge: 0.0, soon_peck: 0.0, soon_reload: 0.0, soon_fire: 0.0, trigger: false, run: false, pull: false,
         stick: Stick { on: false, idle: 9.0, tilt: 0.0, lean: 0.0, yaw: 0.0, swing: false, tug: 0.0, far: 5.0, who: -1, lock: -1, grip: 0.0, gone: 0.0, steady: false, seek: 0.0, kept: false, keep: 0.0, soft: 0.0 },
-        zoom_by: 0.0, cross: 0, flag: false, ways: false, pinch_a: NO_FINGER, pinch_b: NO_FINGER, pinch_d: 1.0, pinch_ay: 0.0, pinch_by: 0.0, lone: NO_FINGER, lone_t: 9.0,
+        zoom_by: 0.0, cross: 0, flag: false, ways: false, limed: false, flick: false, pinch_a: NO_FINGER, pinch_b: NO_FINGER, pinch_d: 1.0, pinch_ay: 0.0, pinch_by: 0.0, lone: NO_FINGER, lone_t: 9.0,
         swipe: Swipe { quiet: 9.0, rows: 0.0 },
     }
 }
@@ -313,6 +317,7 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     p.hits = translate(p.hits, keys, HOME_KEYS)
     p.flag = false
     p.ways = false
+    p.flick = false
     p.whirl = false
     if play {
         // While steadying, up and down on the D-pad zoom. They are kept from their usual jobs until let go.
@@ -324,6 +329,9 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
         let view: u32 = 1 << 8
         p.ways = p.raw_pad & view != 0 && p.raw_was & view == 0 && translate(p.pad.to_u64(), buttons, HOME_BUTTONS) >> 6 & 1 == 1
         if p.ways { p.stale |= view }
+        let left: u32 = 1 << 14
+        p.flick = p.limed && p.raw_pad & left != 0 && p.raw_was & left == 0 && translate(p.pad.to_u64(), buttons, HOME_BUTTONS) >> 6 & 1 == 1
+        if p.flick { p.stale |= left }
         if p.raw_pad & p.cross == 0 { p.cross = 0 }
         if p.cross != 0 { p.zoom_by += (if p.cross & (1 << 12) != 0 { -1.0 } else { 1.0 }) * u.dt }
         if p.key(K_MINUS) { p.zoom_by += u.dt }

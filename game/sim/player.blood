@@ -27,6 +27,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     s.me.peck = maxf(s.me.peck - dt, 0.0)
     s.me.hurt = maxf(s.me.hurt - dt, 0.0)
     s.stun = maxf(s.stun - dt, 0.0)
+    s.daze = maxf(s.daze - dt, 0.0)
     s.me.loud = maxf(s.me.loud - dt * 26.0, 0.0)
     if s.me.bleed > 0.0 {
         s.me.bleed = maxf(s.me.bleed - dt, 0.0)
@@ -59,7 +60,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let busy = s.me.heal > 0.0
     // A dodo that ran out of wind walks until it has some back. With one limit for both it would change its mind every tick.
     let least: f32 = if s.me.sprint { 1.0 } else { WINDED }
-    let running = want.sprint && mlen > 0.4 && s.me.wind > least && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0 && !s.me.airborne()
+    let running = want.sprint && !s.dazed() && mlen > 0.4 && s.me.wind > least && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0 && !s.me.airborne() && !s.dragging()
     if running { s.me.sneak = false }
     // A run goes on where it comes down.
     if !s.me.airborne() { s.me.sprint = running }
@@ -77,7 +78,9 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     // Enough to feel. In the mill, a temp at the average steady pace gains about half a metre on a walking dodo in a 2.8 second reload.
     if s.me.reload > 0.0 { pace *= 0.9 }
     if busy { pace *= 0.45 }
-    if s.world.surface(s.me.x, s.me.z) == 5 { pace *= 0.72 }
+    if s.dragging() { pace *= TOWING }
+    if s.dazed() { pace *= DAZE_PACE }
+    pace *= s.world.going(s.me.x, s.me.z)
     if s.god { pace *= s.cheat.pace }
     if low is .Some(q) { s.go_over(q, pace) }
     let air = s.me.leap
@@ -167,11 +170,13 @@ pub fn Sim.footsteps(mut s: Sim, moved: f32) {
     let was = (s.me.walked / stride).floor()
     s.me.walked += moved
     if (s.me.walked / stride).floor() == was || s.me.dodge > 0.0 { return }
-    let ground = s.world.surface(s.me.x, s.me.z)
+    let ground = s.underfoot(s.me.x, s.me.z)
     let band = load_band(s.burden())
     let r: f32 = if s.me.sprint { 11.0 } else if s.me.sneak { 1.6 } else { 5.0 }
     if band >= 2 { r *= 1.35 }
-    r *= TREAD[ground.to_u64()]
+    r *= s.world.tread(ground)
+    // The mill's floor lies deep in dust.
+    if !s.world.outdoors() { r /= TREAD[3] }
     if s.me.sprint && bag_count(s.pro.pack, T_MUSIC) > 0 { r = maxf(r, TUNE_R); s.emit(.Tune, s.me.x, s.me.z, (s.me.walked / stride).floor() % 16.0, 0.0) }
     if ground == 4 || ground == 7 { s.emit(.Rustle, s.me.x, s.me.z, r / 12.0, 0.0) }
     s.emit(.Step, s.me.x, s.me.z, ground.to_f32(), sat(r / 12.0))

@@ -1,0 +1,74 @@
+/// The fourth region: that all of it can be reached, that the boards are loud and the water is not, and that the fog stays.
+namespace sim
+
+priv fn in_swamp(seed: u64) -> Sim {
+    let s = Sim.new(1)
+    s.pro.place = SWAMP
+    s.deploy(seed)
+    move s
+}
+
+test "every start, exit, patrol and container in the swamp can be reached" {
+    let w = swamp()
+    let n = Nav.new()
+    let from = w.starts[0]
+    let missed: u32 = 0
+    for p in w.starts { if w.blocked(p.x, p.z, 0.36) || !w.walkable(p.x, p.z) || n.route(w, from, p).len() == 0 && p != from { dbg((p.x, p.z)); missed += 1 } }
+    for e in w.exits { if w.blocked(e.x, e.z, 0.36) || n.route(w, from, p2(e.x, e.z)).len() == 0 { dbg((e.x, e.z)); missed += 1 } }
+    for p in w.posts { if n.route(w, from, p2(p.x, p.z)).len() == 0 { dbg("post ${p.x} ${p.z}"); missed += 1 } }
+    for c in w.spots {
+        let r = n.route(w, from, p2(c.x, c.z))
+        if r.len() == 0 { dbg("no way ${c.x} ${c.z}"); missed += 1 } else {
+            let q = r[r.len() - 1]
+            if dist(q.x, q.z, c.x, c.z) > 1.9 || !w.reaches(q.x, q.z, c.x, c.z) { dbg("far ${c.x} ${c.z} from ${q.x} ${q.z}"); missed += 1 }
+        }
+    }
+    assert missed == 0
+    assert w.zones.len() <= 16 && w.exits.len() == 3 && w.lamps.len() <= 32
+    for i in 0..w.exits.len() { assert w.exits[i].kind.to_u64() == i }
+}
+
+test "in the swamp the boards are a drum and the water is nothing" {
+    let w = swamp()
+    // On the boards, between the roots, and in the middle of a channel with no boards over it.
+    assert w.surface(-20.0, 39.0) == 6 && w.surface(16.0, 30.0) == 5 && !w.walkable(-34.0, -12.0)
+    assert w.tread(6) > w.tread(1) * 1.5 && w.tread(5) < w.tread(1) * 0.7
+    // Elsewhere they are what they were.
+    let c = island()
+    for i in 0..9u32 { assert c.tread(i) == TREAD[i.to_u64()] }
+}
+
+test "the fog of the swamp comes and goes and never lifts, until the cyclone blows it away" {
+    let s = in_swamp(7)
+    s.mobs.clear()
+    let least: f32 = 1.0
+    let most: f32 = 0.0
+    for i in 0..200u64 { s.t = i.to_f32(); most = maxf(most, s.mist()); least = minf(least, s.mist()) }
+    assert least > 0.2 && most < 0.55 && most > least + 0.2 && s.view_far() < 26.0
+}
+
+test "each way out of the swamp works" {
+    let press = idle_intent()
+    press.act = true
+    for i in 0..3u64 {
+        let s = in_swamp(7)
+        s.mobs.clear()
+        s.pro.cash = 500
+        s.me.x = s.world.exits[i].x
+        s.me.z = s.world.exits[i].z
+        s.tick(idle_intent())
+        s.tick(press)
+        s.mobs.clear()
+        for _k in 0..60 * 26u32 { s.tick(idle_intent()); s.mobs.clear(); if s.phase == .Won { break } }
+        assert s.phase == .Won
+    }
+}
+
+test "a trip to the swamp survives saving" {
+    let s = in_swamp(9)
+    for _i in 0..90u64 { s.tick(idle_intent()) }
+    let t = Sim.new(9)
+    let ok = true
+    t.load_text(s.save_text()) catch { _ => { ok = false } }
+    assert ok && t.world.map == SWAMP && t.phase == .Raid && t.me.x == s.me.x && t.mobs.len() == s.mobs.len()
+}

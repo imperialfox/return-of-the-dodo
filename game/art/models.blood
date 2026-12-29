@@ -98,14 +98,15 @@ pub const M_SOOT: u32 = 218
 pub const M_CASE: u32 = 220
 /// The enemies are 240 to 439, the same with fewer triangles to 529, and their mends to 599: people in macaque.blood and rats.blood, four-legged ones in hogs.blood.
 /// Guns in pieces, for a reload, are 221 to 232, and the lighter guns 680 to 697: see reload.blood.
-/// What lies about on the reef is 770 to 774: see reef.blood.
-/// World pieces: ground, sea, then three parts per building. The next place's start 50 later. Everything below 800 is free for models.
+/// What lies about on the reef is 770 to 774, and what grows in the swamp 133 and 134: see reef.blood and swamp.blood.
+/// World pieces: ground, sea, then three parts per building. The next place's start 50 later. Everything below 800 is free for models. The clerks dressed for a place are far above, from 5000: see rats.blood.
 pub const M_WORLD: u32 = 1000
 
 /// The model of a gun, by its number.
 pub fn gun_model(no: u32) -> u32 { if no == 6 { M_REVOLVER } else { M_GUN + no - 1 } }
 
-/// What the reef has and nowhere else does, in the order of `M_REEF`.
+/// What the reef and the swamp have and nowhere else does, in the order of `M_REEF` and then of `M_SWAMP`.
+pub const M_SWAMP: u32 = 133
 priv const FLOTSAM: [sim.PropKind; 5] = [.Bow, .Half, .Spar, .Cannon, .Boardwalk]
 
 pub fn prop_id(kind: sim.PropKind) -> u32 {
@@ -114,6 +115,8 @@ pub fn prop_id(kind: sim.PropKind) -> u32 {
     if kind == .Mast { return M_MAST }
     if kind == .Wreck { return M_WRECK }
     if kind == .Flume { return M_FLUME }
+    if kind == .Mangrove { return M_SWAMP }
+    if kind == .Knees { return M_SWAMP + 1 }
     for i in 0..5u64 { if FLOTSAM[i] == kind { return M_REEF + i.to_u32() } }
     for i in 0..47u64 { if PROPS[i] == kind { return i.to_u32() } }
     0
@@ -168,6 +171,8 @@ pub fn model_as(id: u32, bird: Bird) -> Mesh {
         for i in 0..7u32 { p.m = ID.yaw(i.to_f32() * 2.4).pitch(0.2); p.ink(if i % 2 == 0 { 0xb7a95e } else { 0x8a9a4c }); p.blade(0.05, 0.8 - (i % 3).to_f32() * 0.14, 0.4, 4) }
     }
     else if id >= M_REEF && id < M_REEF + 5 { p.wreckage(id - M_REEF) }
+    else if id == M_SWAMP { p.mangrove() }
+    else if id == M_SWAMP + 1 { p.knees() }
     else if id == M_DODO_BODY { p.stand = 0.64; p.dodo_body() }
     else if id == M_DODO_HEAD { p.stand = 0.86; p.dodo_head() }
     else if id == M_DODO_WING { p.stand = 0.79; p.dodo_wing() }
@@ -266,6 +271,7 @@ pub fn model_as(id: u32, bird: Bird) -> Mesh {
     else if id >= M_MEND_LAST && id < M_MEND_LAST + 20 { p.mend(7 + (id - M_MEND_LAST) / 10, (id - M_MEND_LAST) % 10) }
     else if id >= M_FOE && id < M_FOE_END { p.foe((id - M_FOE) / 10 % 10, (id - M_FOE) % 10, if id >= M_FOE + 100 { 1.0 } else { 1.9 }) }
     else if id >= M_FOE + FOE_PLAIN && id < M_FOE + FOE_PLAIN + 90 { let k = id - M_FOE - FOE_PLAIN; p.foe(k / 10, k % 10, 3.8) }
+    else if id >= M_LOCAL && id < M_LOCAL_END { p.local(id - M_LOCAL) }
     else if id == M_SOOT { p.paint(0x1a1614, 0.35); p.m = ID.go(0.0, 0.025, 0.0); p.tube(0.078, 0.078, 0.22, 8) }
     else if id == M_RUM_STILL { p.rum_still() }
     else if id == M_STILL_FIRE { p.still_fire() }
@@ -288,4 +294,4 @@ pub fn world_mesh(w: sim.World, piece: u32) -> Mesh {
 }
 
 /// People and animals, which catch a thin line of light along their far side so they stand off the ground.
-pub fn living(id: u32) -> bool { id >= M_DODO_BODY && id < M_DOOR || id >= M_DODO_TAIL && id < M_DODO_END || id == M_FAMILY || id == M_HEN || id >= M_FOE && id < M_MEND_END || id >= M_MEND_LAST && id < M_MEND_LAST + 20 || id >= M_CLOTHES && id < M_CLOTHES_END }
+pub fn living(id: u32) -> bool { id >= M_DODO_BODY && id < M_DOOR || id >= M_DODO_TAIL && id < M_DODO_END || id == M_FAMILY || id == M_HEN || id >= M_FOE && id < M_MEND_END || id >= M_MEND_LAST && id < M_MEND_LAST + 20 || id >= M_CLOTHES && id < M_CLOTHES_END || id >= M_LOCAL && id < M_LOCAL_END }

@@ -298,16 +298,18 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
         if w.map != 1 && sim.strength(q.kind) > 0.0 { continue }
         let id = if w.map == sim.MILL && q.kind == .Workbench { M_MILL_BENCH } else { stand_in(q.kind, q.v) }
         let y = w.y(q.x, q.z)
-        let tall = q.kind == .Palm || q.kind == .Tree || q.kind == .Ebony || q.kind == .Filao || q.kind == .Traveller || q.kind == .Basalt || q.kind == .Chimney || q.kind == .Mast || q.kind == .Shelf
+        let tall = q.kind == .Palm || q.kind == .Tree || q.kind == .Ebony || q.kind == .Filao || q.kind == .Traveller || q.kind == .Mangrove || q.kind == .Basalt || q.kind == .Chimney || q.kind == .Mast || q.kind == .Shelf
         // A bridge stands at the height of the water, and its deck at the height of a jetty's.
         if q.kind == .Bridge || q.kind == .Boardwalk { y = 0.0 }
+        // Mangroves stand on their roots, so the bed under them does not matter.
+        if q.kind == .Mangrove { y = sim.maxf(y, -0.2) }
         let vast = q.kind == .Bow || q.kind == .Half || q.kind == .Spar
         let m = M.at(q.x, y, q.z).yaw(q.yaw).size(q.s)
         let k = PLAIN
         k.seed = q.v
         k.cut = if tall { 1.0 } else { 0.0 }
         // No two trees quite the same green.
-        if q.kind == .Palm || q.kind == .Tree || q.kind == .Ebony || q.kind == .Filao || q.kind == .Bush || q.kind == .Fern || q.kind == .Cane {
+        if q.kind == .Palm || q.kind == .Tree || q.kind == .Ebony || q.kind == .Filao || q.kind == .Mangrove || q.kind == .Bush || q.kind == .Fern || q.kind == .Cane {
             k.r = 0.86 + q.v * 0.32
             k.g = 0.92 + (q.v * 7.0).fract() * 0.16
             k.b = 0.84 + (q.v * 13.0).fract() * 0.2
@@ -347,7 +349,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
 /// Reeds and trees on the unreachable heights, and all the undergrowth.
 priv fn Scene.meadow(mut c: Scene, w: sim.World, mut bins: Vec<Vec<Still>>) {
     let r = sim.Rng.new(5150)
-    let high = w.map == sim.HIGH
+    let high = w.map == sim.HIGH || w.map == sim.SWAMP
     let z: f32 = -70.0
     while z < 62.0 {
         let x: f32 = -62.0
@@ -517,6 +519,8 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     let mist = s.mist()
     sun *= (1.0 - shower * 0.85) * (1.0 - mist * 0.62)
     gloom *= 1.0 + mist * 0.22
+    // What the swamp breathes out is a little green.
+    if s.world.map == sim.SWAMP && !home { let k = 1.0 - storm; ar *= 1.0 - 0.10 * k; ag *= 1.0 + 0.05 * k; ab *= 1.0 - 0.20 * k }
     let wet = sim.maxf(sim.smooth(0.1, 0.6, s.rain()), if s.sky() == sim.SHOWERS { 0.5 } else { mist * 0.25 })
     c.muddy = wet
     // The cyclone has a colour of its own: bruised violet above, sick green on the ground.
@@ -667,10 +671,11 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         let k = PLAIN
         if s.world.map == 1 { c.draw(base + M_HOME + c.stage, ID, k, true); continue }
         let id = base + 2 + i.to_u32() * 3
-        c.draw(id, ID, k, true)
+        // The roof goes first: whatever it hides then costs nothing to paint, and that is most of a house.
         k.cut = 1.0
         k.fade = if b.style == 4 { 0.0 } else { c.roofs[i] }
         if k.fade > 0.01 { c.draw(id + 1, ID, k, false); c.draw(id + 2, ID, k, false) }
+        c.draw(id, ID, PLAIN, true)
         // Lifted off to look inside, a roof still shades the room, and the sun comes in by the windows and the door.
         if b.style != 4 { c.shadow_of(id + 1, ID); c.shadow_of(id + 2, ID) }
     }
