@@ -2,26 +2,26 @@
 namespace art
 
 /// So many seconds of it, and how many breaths were heard.
-priv fn breaths(mut e: Effort, wind: f32, load: f32, go: f32, t: f32) -> u32 {
+priv fn breaths(mut e: Effort, wind: f32, life: f32, load: f32, go: f32, t: f32) -> u32 {
     let n: u32 = 0
-    for _i in 0..(t * 60.0).to_u32() { if e.breathe(wind, load, go, sim.TICK) is .Some(_) { n += 1 } }
+    for _i in 0..(t * 60.0).to_u32() { if e.breathe(wind, life, load, go, sim.TICK) is .Some(_) { n += 1 } }
     n
 }
 
 test "a rested dodo is not heard, a spent one pants, and goes on for a while when its wind is back" {
     let e = RESTED
-    assert breaths(mut e, 100.0, 0.0, 1.0, 5.0) == 0 && e.gasping() == 0.0
-    let n = breaths(mut e, 5.0, 0.0, 1.0, 4.0)
+    assert breaths(mut e, 100.0, 1.0, 0.0, 1.0, 5.0) == 0 && e.gasping() == 0.0
+    let n = breaths(mut e, 5.0, 1.0, 0.0, 1.0, 4.0)
     assert e.tired > 0.95 && n > 10 && n < 24
-    assert breaths(mut e, 100.0, 0.0, 0.0, 1.0) > 0
-    assert breaths(mut e, 100.0, 0.0, 0.0, 6.0) < 12 && e.puff < 0.1
+    assert breaths(mut e, 100.0, 1.0, 0.0, 0.0, 1.0) > 0
+    assert breaths(mut e, 100.0, 1.0, 0.0, 0.0, 6.0) < 12 && e.puff < 0.1
 }
 
 test "a load is puffed under while it is carried, less hard than panting, and not while standing" {
     let e = RESTED
-    assert breaths(mut e, 100.0, 1.0, 1.0, 4.0) > 0 && e.puff > 0.4 && e.puff < 0.65 && e.tired == 0.0
+    assert breaths(mut e, 100.0, 1.0, 1.0, 1.0, 4.0) > 0 && e.puff > 0.4 && e.puff < 0.65 && e.tired == 0.0
     let still = RESTED
-    assert breaths(mut still, 100.0, 1.0, 0.0, 4.0) == 0
+    assert breaths(mut still, 100.0, 1.0, 1.0, 0.0, 4.0) == 0
 }
 
 test "a sprint kicks off once, and not again for a finger that slipped" {
@@ -39,4 +39,22 @@ test "the kick comes on without a jump and is over within a second" {
         was = k
     }
     assert was == 0.0
+}
+
+test "a badly hurt dodo breathes hard and slowly, standing or not, and a scratch does nothing" {
+    let e = RESTED
+    assert breaths(mut e, 100.0, 0.6, 0.0, 0.0, 5.0) == 0 && e.hurt < 0.01
+    let n = breaths(mut e, 100.0, 0.1, 0.0, 0.0, 10.0)
+    assert e.hurt > 0.95 && n > 6 && n < 14
+    assert e.breathe(100.0, 0.1, 0.0, 0.0, 0.0) is .None
+    // Out of breath as well, it pants.
+    let p = breaths(mut e, 0.0, 0.1, 0.0, 1.0, 10.0)
+    assert p > n * 2
+    let _ = breaths(mut e, 100.0, 1.0, 0.0, 0.0, 12.0)
+    assert e.hurt < 0.01 && breaths(mut e, 100.0, 1.0, 0.0, 0.0, 5.0) == 0
+}
+
+test "it limps on one foot only, and not when it stands" {
+    let e = Effort { hurt: 1.0, ..RESTED }
+    assert e.limp(sim.PI, 1.0) == 1.0 && e.limp(0.0, 1.0) == 0.0 && e.limp(sim.PI, 0.0) == 0.0 && RESTED.limp(sim.PI, 1.0) == 0.0
 }
