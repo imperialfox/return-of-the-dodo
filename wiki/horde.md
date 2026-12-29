@@ -12,7 +12,7 @@ One dodo, one old mill, and a night shift that keeps coming. Open it with "Horde
 Leaving the mill ends the night. If the page shuts or updates in the middle of one, the night waits for you under Horde mode, a few seconds behind at most.
 
 ## A night with friends
-<!-- also: horde co-op coop multiplayer together party four players two friends share rupees money downed revive out respawn come back harder more -->
+<!-- also: horde co-op coop multiplayer together party four players two friends share rupees money out respawn come back harder more -->
 
 "With up to three friends" under Horde mode, or "Play together" anywhere else, brings everybody to one list. Whoever is in charge picks "Where to": the island, ten shifts or endless.
 
