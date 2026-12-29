@@ -12,6 +12,8 @@ const save = (n) => fs.readFileSync(path.join(__dirname, 'data', n), 'utf8').tri
     const spot = (id) => page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id);
     await step(10); check(await page.evaluate((t) => dodo.give(0, t), save(file)), `${name}: the save loads`); await step(5);
     for (let i = 0; i < 6 && await page.evaluate(() => dodo.state[0]) !== 0; i++) await g.click(...(await spot(900) || await spot(600)));
+    // The plainest pictures: the land is the same at every level, and there is less scenery to hide a gap behind.
+    await page.evaluate(() => { const s = JSON.parse(dodo.take(1)); s.quality = 3; dodo.give(1, JSON.stringify(s)); }); await step(2); check(await page.evaluate(() => dodo.level(dodo.state[4])[0]) === 0, `${name}: drawn at Saver`);
     await page.keyboard.down('Minus'); await step(120); await page.keyboard.up('Minus'); await page.mouse.move(size.width / 2, size.height / 2);
     const places = []; for (let q = -60; q <= 60; q += 12) places.push([q, -61], [q, 61], [-61, q], [61, q]);
     const seen = [];
