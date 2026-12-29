@@ -104,6 +104,20 @@ pub fn Scene.yard(mut c: Scene, s: sim.Sim, dt: f32) {
         k.seed = sim.hash2((q.x * 10.0).to_i32(), (q.z * 10.0).to_i32(), 3)
         c.draw(if q.kind() == sim.P_WALL { M_OWN_WALL } else { stand_in(.Sandbag, k.seed) }, M.at(q.x, s.world.y(q.x, q.z), q.z).yaw(turn), k, true)
     }
+    // The way out that is shut today: a barrier across it and crates behind, for the look of the thing. The rules do the refusing.
+    if s.barred >= 0 && s.barred.to_u64() < s.world.exits.len() {
+        let e = s.world.exits[s.barred.to_u64()]
+        if c.visible(e.x, e.z, 4.0) {
+            // Across the way in, which is from the middle of the island.
+            let along = e.x.abs() > e.z.abs()
+            let (sx, sz): (f32, f32) = (if e.x < 0.0 { -1.0 } else { 1.0 }, if e.z < 0.0 { -1.0 } else { 1.0 })
+            let (x, z) = if along { (e.x - sx * 0.9, e.z) } else { (e.x, e.z - sz * 0.9) }
+            let turn: f32 = if along { sim.PI * 0.5 } else { 0.0 }
+            c.draw(prop_id(.Barrier), M.at(x, s.world.y(x, z), z).yaw(turn), PLAIN, true)
+            let (bx, bz) = if along { (e.x + sx * 0.5, e.z - 0.7) } else { (e.x - 0.7, e.z + sz * 0.5) }
+            c.draw(prop_id(.CrateStack), M.at(bx, s.world.y(bx, bz), bz).yaw(0.3), PLAIN, true)
+        }
+    }
     for q in s.traps {
         if !c.visible(q.x, q.z, 2.0) || !made_out(s, q) { continue }
         let near = s.focus == .Trap && s.focus_i < s.traps.len() && s.traps[s.focus_i].x == q.x && s.traps[s.focus_i].z == q.z

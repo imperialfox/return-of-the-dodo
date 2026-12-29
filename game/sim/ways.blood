@@ -1,0 +1,106 @@
+/// What makes leaving a decision: the way out nearest the start is shut, the loud ones bring staff every time, and the quiet one minds full pockets.
+namespace sim
+
+/// What may be in the pockets of a dodo that leaves by the culvert or the goat track, in kg. What it wears does not count.
+pub const SLIM: f32 = 8.0
+
+/// How many come to the bell and to the cart, by difficulty. From how far off they are fetched, and where the ones who were nowhere near turn up.
+priv const TO_BELL: [u32; 3] = [2, 2, 3]
+priv const TO_CART: [u32; 3] = [1, 1, 2]
+priv const FETCH: f32 = 45.0
+priv const FROM: (f32, f32) = (24.0, 36.0)
+/// Nobody appears this close to a dodo, or where one is looking.
+priv const UNSEEN: f32 = 20.0
+/// Staff who came because they were sent have this for a post. At most so many on one trip, or ringing would be a way to earn a living.
+pub const SENT: u32 = 98
+pub const MOST_SENT: u32 = 14
+
+/// No way out is shut.
+pub const NONE_SHUT: i32 = -1
+
+/// As it is written down: nothing when none is.
+pub fn Sim.barred_text(s: Sim) -> Option<u32> { if s.barred >= 0 { .Some(s.barred.to_u32()) } else { .None } }
+
+pub fn Sim.pocket_weight(s: Sim) -> f32 { if s.god { 0.0 } else { bag_weight(s.defs, s.pro.pack) } }
+
+/// Would this dodo fit through a narrow way out?
+pub fn Sim.slim(s: Sim) -> bool { s.pocket_weight() <= SLIM }
+
+/// Shut the way out nearest to where the dodo came up, so that every trip crosses the island. Not on Gentle, nor on a dodo's first few trips:
+/// robots lost 12 in 100 of those to the longer walk, which undid all that makes them kinder.
+/// The flume does not count as near: it already wants a walk to the sawmill and back.
+pub fn Sim.shut_nearest(mut s: Sim) {
+    s.barred = NONE_SHUT
+    if s.level() == 0 || s.god || s.is_first() || s.newest() <= GENTLE_TRIPS { return }
+    let best: f32 = 999.0
+    for i in 0..s.world.exits.len() {
+        let e = s.world.exits[i]
+        if e.kind == 3 { continue }
+        let d = dist(e.x, e.z, s.me.x, s.me.z)
+        if d < best { best = d; s.barred = i.to_i32() }
+    }
+    if s.barred >= 0 { s.say_all(place_of(s.world.map).closed[s.world.exits[s.barred.to_u64()].kind.to_u64()]) }
+}
+
+/// Somebody made a noise worth looking into at a way out. Those nearest come, and if there are too few of them left, others turn up.
+pub fn Sim.draw_staff(mut s: Sim, x: f32, z: f32, bell: bool) {
+    let want = (if bell { TO_BELL } else { TO_CART })[s.level().to_u64()]
+    let come: Vec<u64> = []
+    while come.len() < want.to_u64() {
+        let best = FETCH
+        let who: i64 = -1
+        for i in 0..s.mobs.len() {
+            let m = s.mobs[i]
+            if come.contains(i) || !answers(m) { continue }
+            let d = dist(m.x, m.z, x, z)
+            if d < best { best = d; who = i.to_i64() }
+        }
+        if who < 0 { break }
+        come.push(who.to_u64())
+        if s.mobs[who.to_u64()].mood != .Combat { s.send(who.to_u64(), x, z) }
+    }
+    if come.len() < want.to_u64() { let _ = s.turn_up(x, z, want - come.len().to_u32(), bell) }
+}
+
+/// Does this one go where it is told? Boars and bosses do not, and Trackers only follow their noses.
+priv fn answers(m: Mob) -> bool {
+    !is_boss(m.kind) && m.kind != BOAR && m.kind != TRACKER && m.kind != TEMP && m.mood != .Dead && m.mood != .Flee && m.mood != .Dazed
+}
+
+/// Off to have a look at a place, and to look round it.
+pub fn Sim.send(mut s: Sim, i: u64, x: f32, z: f32) {
+    s.mobs[i].lx = x
+    s.mobs[i].lz = z
+    s.mobs[i].notice = maxf(s.mobs[i].notice, 0.45)
+    s.turn_mood(i, .Investigate)
+    let q = s.fan_out(i, x, z, i.to_u32())
+    s.head_for(i, q.x, q.z)
+    // Time enough to get there before losing interest.
+    let far = dist(s.mobs[i].x, s.mobs[i].z, x, z) * 1.4 / (breed(s.mobs[i].kind).walk * 1.7)
+    s.mobs[i].t = minf(0.0, 10.0 - far)
+}
+
+/// New staff, out of everyone's sight but near enough to matter, on their way to a place. Answers how many found somewhere to come from.
+pub fn Sim.turn_up(mut s: Sim, x: f32, z: f32, n: u32, mixed: bool) -> u32 {
+    let sent: u32 = 0
+    for m in s.mobs { if m.post == SENT { sent += 1 } }
+    let came: u32 = 0
+    while came < n && sent + came < MOST_SENT {
+        let at: Option<P2> = .None
+        for _try in 0..40u32 {
+            let a = s.rng.range(0.0, TAU)
+            let r = s.rng.range(FROM.0, FROM.1)
+            let q = p2(x + a.sin() * r, z + a.cos() * r)
+            if !s.world.walkable(q.x, q.z) || s.world.blocked(q.x, q.z, 0.6) || s.world.inside(q.x, q.z) >= 0 || s.crowded(q.x, q.z, UNSEEN) || s.watched(q.x, q.z) { continue }
+            if s.nav.route(s.world, q, p2(x, z)).len() == 0 { continue }
+            at = .Some(q)
+            break
+        }
+        let .Some(q) = at else { return came }
+        let k = came % 3
+        s.add_mob(if !mixed || k == 0 { CLERK } else if k == 1 { MACAQUE } else { AUDITOR }, q.x, q.z, x, z, 6.0, SENT)
+        s.send(s.mobs.len() - 1, x, z)
+        came += 1
+    }
+    came
+}

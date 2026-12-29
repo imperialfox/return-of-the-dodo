@@ -17,6 +17,8 @@ pub struct Region {
     /// Who is offered the fare, and what they say to it.
     pub payee: str
     pub fare: str
+    /// Said at the start of a trip on which one is shut, by `Exit.kind`.
+    pub closed: [str; 3]
     /// Why the light way out refuses.
     pub heavy: str
 }
@@ -45,8 +47,8 @@ pub fn place_of(map: u32) -> Region {
             about: "Rough country in the clouds, with better guards and better loot. Out by the log hoist, a porter, a goat track or a flume.",
             ways: [
                 ("Log hoist", "Ring the bell at the western edge, then hold out for 22 seconds. Everyone hears it."),
-                ("Goat track", "Quiet, free, and built for goats: carry half your limit or less."),
-                ("Tea porter", "Always there. ${FARE} rupees, and you ride in the basket."),
+                ("Goat track", "Quiet, free, and built for goats: up to ${SLIM} kg in your pockets."),
+                ("Tea porter", "${FARE} rupees, and you ride in the basket. It takes him 10 seconds to pack you, and somebody always notices."),
                 ("Timber flume", "Dry until the engine at the sawmill is started. Everyone hears that, but then it runs for the rest of the trip."),
             ],
             ask: "Ring for the log hoist (loud)",
@@ -56,7 +58,8 @@ pub fn place_of(map: u32) -> Region {
             gone: "The hoist went down empty. Ring again.",
             payee: "porter",
             fare: "\"In the basket. If anyone asks, you are Darjeeling.\"",
-            heavy: "Too loaded for the goat track: carry half or less",
+            closed: ["The log hoist is chained up today.", "The goat track is fenced off today.", "The tea porter has been sent home today."],
+            heavy: "Pockets too full for the goat track",
         }
     }
     Region {
@@ -64,8 +67,8 @@ pub fn place_of(map: u32) -> Region {
         about: "Eight minutes of weather, then a cyclone. Three ways out: the pirogue at the north jetty, a smuggler, a culvert.",
         ways: [
             ("Pirogue", "Ring the bell at the jetty, then hold out for 22 seconds. Everyone hears it."),
-            ("The Culvert", "Quiet, free, and too narrow for greed: carry half your limit or less."),
-            ("Smuggler's cart", "Always there. ${FARE} rupees, no questions."),
+            ("The Culvert", "Quiet, free, and too narrow for greed: up to ${SLIM} kg in your pockets."),
+            ("Smuggler's cart", "${FARE} rupees, no questions. Loading takes 10 seconds, and the mule tells everyone."),
             ("", ""),
         ],
         ask: "Ring for the pirogue (loud)",
@@ -75,6 +78,7 @@ pub fn place_of(map: u32) -> Region {
         gone: "The pirogue would not wait. Ring again.",
         payee: "smuggler",
         fare: "\"Under the sacks. Do not sneeze.\"",
-        heavy: "Too loaded for the culvert: carry half or less",
+        closed: ["The jetty is shut today. No pirogue will come.", "The Culvert is boarded up today.", "The road to the smuggler's cart is shut today."],
+        heavy: "Pockets too full for the culvert",
     }
 }

@@ -191,7 +191,7 @@ priv fn App.rope_says(a: App) -> (str, Vec<Cue>) {
         4 => ("He will not be needing it", [if near { a.one(act, "Search him too", "Tap the gold hand to search him too") } else { cue("", "Go and see what he had on him") }])
         5 => ("That looks sore", [a.one(a.hint(T_HEAL), "Stand somewhere quiet and put on a bandage", "The cross puts on a bandage. Do it somewhere quiet")])
         6 => ("Where you are", [a.one(a.hint(T_MAP), "Open the map. The green signs are ways out", "Tap the map, top right. The green signs are ways out")])
-        7 => ("Home again", if a.sim.burden() > 0.5 { [a.one(a.hint(T_BAG), "Too heavy for the culvert. Drop something", "Too heavy for the culvert. Drop something from your bag")] } else { [cue("", "Go to the gold sign, and stand in the culvert"), cue("", "It is free to anyone with half a load or less")] })
+        7 => ("Home again", if !a.sim.slim() { [a.one(a.hint(T_BAG), "Pockets too full for the culvert. Drop something", "Pockets too full for the culvert. Drop something from your bag")] } else { [cue("", "Go to the gold sign, and stand in the culvert"), cue("", "It is free to anyone with ${sim.SLIM} kg or less in the pockets")] })
         8 => ("You are owed something", [if near { a.one(act, "Ask Madame Rale, and claim your reward", "Tap the gold hand, and claim your reward") } else { cue("", "Coming home was an errand. Ask Madame Rale") }])
         9 => ("Turn it into money", [if near { a.one(act, "Sell what you do not need", "Tap the gold hand, and sell what you do not need") } else { cue("", "Old Cylindraspis buys nearly anything. The tortoise, yes") }])
         10 => ("Dress for it", [if near { a.one(act, "Put on the cane vest and the gunny satchel", "Tap the gold hand, and put on the vest and the satchel") } else { cue("", "There is a vest and a satchel in your stash") }])
@@ -272,7 +272,7 @@ pub fn App.rope_ring(mut a: App) {
     if !a.learning() || a.ui.dev != .Touch { return }
     let s = a.ropes.step
     let near = if s == ROPE_CLERK { a.rope_far() < 2.4 } else { a.rope_near() }
-    let want = if s == ROPE_CLERK { if a.sim.mobs.len() > 0 && a.sim.mobs[0].mood == .Combat { T_DODGE } else if near { T_PECK } else if !a.sim.me.sneak && a.rope_far() < 14.0 { T_SNEAK } else { 0u32 } } else if s == ROPE_MEND { T_HEAL } else if s == ROPE_MAP { T_MAP } else if s == ROPE_OUT { if a.sim.burden() > 0.5 { T_BAG } else { 0 } } else if s == ROPE_LAST { T_WIKI } else if near { T_ACT } else { 0 }
+    let want = if s == ROPE_CLERK { if a.sim.mobs.len() > 0 && a.sim.mobs[0].mood == .Combat { T_DODGE } else if near { T_PECK } else if !a.sim.me.sneak && a.rope_far() < 14.0 { T_SNEAK } else { 0u32 } } else if s == ROPE_MEND { T_HEAL } else if s == ROPE_MAP { T_MAP } else if s == ROPE_OUT { if !a.sim.slim() { T_BAG } else { 0 } } else if s == ROPE_LAST { T_WIKI } else if near { T_ACT } else { 0 }
     if want == 0 { return }
     let beat = if a.set.calm == 1 { 0.5 } else { 0.5 + 0.5 * (a.ui.time * 5.0).sin() }
     for b in a.layout() { if b.bit == want { a.ui.arc(b.x, b.y, b.r + 5.0 + beat * 4.0, 3.0, 0.0, 1.0, GOLD, 1.0 - beat * 0.4) } }
