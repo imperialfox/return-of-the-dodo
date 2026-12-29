@@ -189,15 +189,23 @@ pub fn Sim.taste(s: Sim, i: u64) -> Taste {
     t
 }
 
-/// What a metre costs in one cell of the grid.
-pub fn World.toll_in(w: World, id: u64, t: Taste) -> f32 {
-    let g = w.ground[id]
+/// What a metre of one sort of ground costs, by the number `ground_cell` gave it.
+pub fn Taste.price(t: Taste, g: u8) -> f32 {
     let k = g & 7
     let c = if k == 1 { t.road } else if k == 2 { t.cane } else if k == 3 { t.floor } else if k == 4 { t.wet } else { t.open }
-    if g & 8 != 0 { c = maxf(c * t.beside, 1.0) }
-    if t.r > 0.0 { let p = centre(id.to_u32()); let d = dist(p.x, p.z, t.x, t.z); if d < t.r { c += t.worse * (1.0 - d / t.r) } }
-    c
+    if g & 8 != 0 { maxf(c * t.beside, 1.0) } else { c }
 }
+
+/// And what it costs on top, close to the place to keep out of.
+pub fn Taste.shunned(t: Taste, id: u64) -> f32 {
+    if t.r <= 0.0 { return 0.0 }
+    let p = centre(id.to_u32())
+    let d = dist(p.x, p.z, t.x, t.z)
+    if d < t.r { t.worse * (1.0 - d / t.r) } else { 0.0 }
+}
+
+/// What a metre costs in one cell of the grid.
+pub fn World.toll_in(w: World, id: u64, t: Taste) -> f32 { t.price(w.ground[id]) + t.shunned(id) }
 
 /// What the straight way from `a` to `b` costs.
 pub fn World.toll(w: World, ax: f32, az: f32, bx: f32, bz: f32, t: Taste) -> f32 {

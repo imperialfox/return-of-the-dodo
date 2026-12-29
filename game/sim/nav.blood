@@ -10,11 +10,21 @@ pub struct Nav {
     priv mark: Vec<u32>
     priv heap: Vec<(f32, u32)>
     priv turn: u32
+    /// Routes still allowed in this tick: see `Nav.afford`.
+    priv left: u32
 }
+
+/// How many routes may be found in one tick. The rest wait for the next, or a whole crowd that changes its mind at once can be felt.
+priv const A_TICK: u32 = 3
+
+pub fn Nav.new_tick(mut n: Nav) { n.left = A_TICK }
+
+/// May another route be found in this tick?
+pub fn Nav.afford(mut n: Nav) -> bool { if n.left == 0 { return false }; n.left -= 1; true }
 
 pub fn Nav.new() -> Nav {
     let n = SIDE * SIDE
-    Nav { cost: Vec.filled<f32>(n, 0.0), from: Vec.filled<u32>(n, 0), mark: Vec.filled<u32>(n, 0), heap: [], turn: 0 }
+    Nav { cost: Vec.filled<f32>(n, 0.0), from: Vec.filled<u32>(n, 0), mark: Vec.filled<u32>(n, 0), heap: [], turn: 0, left: A_TICK }
 }
 
 priv fn heap_push(mut h: Vec<(f32, u32)>, k: f32, v: u32) {
@@ -116,6 +126,10 @@ pub fn Nav.route_for(mut n: Nav, w: World, from: P2, to: P2, taste: Taste) -> Ve
     heap_push(mut n.heap, 0.0, start)
     let g = centre(goal)
     let spent: u32 = 0
+    // What each sort of ground costs, worked out once. A little greed towards the goal saves looking at half the island for a slightly nicer way.
+    let price: Vec<f32> = []
+    for k in 0..16u8 { price.push(taste.price(k)) }
+    let greed: f32 = if taste.plain { 1.0 } else { 1.2 }
     let found = false
     // Goals are often inside furniture: settle for the closest cell that can reach out and touch them.
     let shut = w.blocked(to.x, to.z, 0.34)
@@ -145,13 +159,13 @@ pub fn Nav.route_for(mut n: Nav, w: World, from: P2, to: P2, taste: Taste) -> Ve
                 let id = (nz * 128 + nx).to_u64()
                 if w.nav[id] & 1 != 0 { continue }
                 if !(if dx != 0 && dz != 0 { slant_ok(w, cx, cz, dx, dz) } else { step_ok(w, cx, cz, dx, dz) }) { continue }
-                let c = base + (if dx != 0 && dz != 0 { 1.414 } else { 1.0 }) * (if taste.plain { 1.0 } else { w.toll_in(id, taste) })
+                let c = base + (if dx != 0 && dz != 0 { 1.414 } else { 1.0 }) * (if taste.plain { 1.0 } else { price[w.ground[id].to_u64()] + taste.shunned(id) })
                 if n.mark[id] != n.turn || c < n.cost[id] - 0.001 {
                     n.mark[id] = n.turn
                     n.cost[id] = c
                     n.from[id] = at
                     let p = centre(id.to_u32())
-                    heap_push(mut n.heap, c + dist(p.x, p.z, g.x, g.z), id.to_u32())
+                    heap_push(mut n.heap, c + dist(p.x, p.z, g.x, g.z) * greed, id.to_u32())
                 }
             }
         }

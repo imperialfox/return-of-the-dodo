@@ -120,6 +120,7 @@ pub fn Sim.alarm(mut s: Sim, i: u64) {
 }
 
 pub fn Sim.mobs_tick(mut s: Sim, dt: f32) {
+    s.nav.new_tick()
     let split = s.divided()
     for i in 0..s.mobs.len() {
         s.mobs[i].t += dt
@@ -314,15 +315,19 @@ pub fn Sim.travel(mut s: Sim, i: u64, speed: f32, dt: f32) -> bool {
     let taste = s.taste(i)
     s.mobs[i].repath -= dt
     if s.mobs[i].repath <= 0.0 {
-        s.mobs[i].repath = 0.9 + s.rng.f() * 0.4
-        s.mobs[i].path.clear()
-        s.mobs[i].step = 0
         let d = dist(x, z, gx, gz)
         // Straight there if nothing is in the way and it is ground good enough, or not worth going round for.
-        if !(s.world.clear_walk(x, z, gx, gz, 0.36) && (taste.plain || d < 4.0 && taste.r == 0.0 || s.world.toll(x, z, gx, gz, taste) < d * 1.1)) {
-            let p = s.nav.route_for(s.world, p2(x, z), p2(gx, gz), taste)
-            if p.len() == 0 { return true }
-            s.mobs[i].path = move p
+        let straight = s.world.clear_walk(x, z, gx, gz, 0.36) && (taste.plain || d < 4.0 && taste.r == 0.0 || s.world.toll(x, z, gx, gz, taste) < d * 1.1)
+        // When it is not its turn to be shown a way, it goes on as it was, or waits a moment.
+        if !straight && !s.nav.afford() { if s.mobs[i].path.len() == 0 { return false } } else {
+            s.mobs[i].repath = 0.9 + s.rng.f() * 0.4
+            s.mobs[i].path.clear()
+            s.mobs[i].step = 0
+            if !straight {
+                let p = s.nav.route_for(s.world, p2(x, z), p2(gx, gz), taste)
+                if p.len() == 0 { return true }
+                s.mobs[i].path = move p
+            }
         }
     }
     let n = s.mobs[i].path.len()
