@@ -34,6 +34,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Build the page | `scripts/build.sh` |
 | Serve | `node scripts/serve.mjs 8099` |
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
+| Hiding, lanterns, pebbles, the eye | `blood test game/sim -k sneak`, `node tests/sneak.cjs mouse`, `touch`, `pad` |
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
 | Which side a sound comes from, walls, distance and echoes, measured in each ear; with a folder, a sample to listen to | `blood test game/app/hear_tests.blood`, `node tests/ears.cjs` |
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
@@ -63,8 +64,10 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The three health bars and the switch between them | `node tests/vitals.cjs mouse`, `touch`, `pad` |
 | Make it easier: colours, small print, soft flashes, sounds in words, press instead of hold, pace | `node tests/sight.cjs mouse`, `touch`, `pad` |
 | Photo mode | `blood test game/app`, `node tests/photo.cjs mouse`, `touch`, `pad` |
+| The colour panel, its nodes and the grain | `blood test game/app`, `node tests/colour.cjs mouse`, `touch`, `pad` |
 | Up the hatch: kits, cures, the small map, tweaks to the difficulty | `node tests/hatch.cjs mouse`, `touch`, `pad` |
 | Twirl, burst out of a roll, kills in a row, rupees and pick-ups | `blood test game/sim`, `node tests/fidget.cjs mouse`, `touch`, `pad` |
+| What the dodo does at a wall: bump, push, slide, lean | `blood test game/art`, `node tests/walls.cjs` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
 | Marks on the map and its three styles | `node tests/marks.cjs mouse`, `touch`, `pad` |
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |

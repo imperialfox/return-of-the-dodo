@@ -35,7 +35,7 @@ priv const COAT_NAMES: [(str, str); 8] = [
     ("Storm", "The colour of the weather that is on its way."), ("Blush", "Somebody said something nice."), ("Lagoon", "What the sea wears near the reef."), ("Sky", "As close to flying as it gets."),
     ("Jacaranda", "Falls all over the road in November."), ("Mango", "Ripe. Please do not squeeze."), ("Vanilla", "Nobody has called it plain twice."), ("Ash", "Good for standing next to basalt."),
 ]
-priv const DIALS: [(str, str); 3] = [("Big eyes", "Bigger eyes, and less of a frown."), ("Baby face", "A larger head and a shorter bill."), ("Roundness", "A fatter, fluffier body.")]
+priv const MEASURES: [(str, str); 3] = [("Big eyes", "Bigger eyes, and less of a frown."), ("Baby face", "A larger head and a shorter bill."), ("Roundness", "A fatter, fluffier body.")]
 priv const READY_MADE: [(str, f32); 4] = [("Grown up", 0.0), ("A little", 0.3), ("Cute", 0.6), ("Very cute", 1.0)]
 
 /// How much of what is on is worth showing, on the page that is open: which outfit, and whether armour goes over it.
@@ -128,13 +128,13 @@ pub fn App.shape(mut a: App, s: Stall, wide: f32) {
         let n = i.to_u32()
         // With a pointer or a thumb there are buttons for one step at a time. A stick has its own.
         let side: f32 = if a.ui.dev == .Pad { 0.0 } else { 34.0 }
-        let v = a.ui.dial(DIAL + n, rect(b.x + pad, y, w, rh - foot), side, DIALS[i].0, now[i])
+        let v = a.ui.dial(DIAL + n, rect(b.x + pad, y, w, rh - foot), side, MEASURES[i].0, now[i])
         if side > 0.0 {
             if a.ui.nudge(LESS + n, rect(b.x + pad, y + rh - foot - 32.0, 28.0, 28.0), "-") { v = sim.sat(v - 0.01) }
             if a.ui.nudge(MORE + n, rect(b.x + pad + w - 28.0, y + rh - foot - 32.0, 28.0, 28.0), "+") { v = sim.sat(v + 0.01) }
         }
         now[i] = v
-        if !small { a.ui.text(BODY, a.ui.snug(BODY, 15.0, DIALS[i].1, w), b.x + pad, y + rh - 14.0, DIALS[i].1, DIM, 1.0, .Left) }
+        if !small { a.ui.text(BODY, a.ui.snug(BODY, 15.0, MEASURES[i].1, w), b.x + pad, y + rh - 14.0, MEASURES[i].1, DIM, 1.0, .Left) }
     }
     let half = (w - 8.0) * 0.5
     for i in 0..4u64 {

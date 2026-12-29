@@ -118,7 +118,46 @@ pub fn App.vitals(mut a: App) {
     if a.set.pulse == LONG { a.long_dodo(x, y, q, hp, low, more) } else if a.set.pulse == QUIET { a.quiet(x, y, q, hp, low, more) } else { a.tail_plume(x, y, q, hp, low, more) }
 }
 
-priv fn App.creeping(mut a: App, x: f32, y: f32, q: f32) { if a.sim.me.sneak && a.sim.phase == .Raid { a.ui.sym(20.0 * q, x, y, S_EYE, CREAM, 0.9) } }
+/// Is anybody on to the dodo? An eye that opens and fills as the surest of them grows sure, shut while it is hidden, with a moon beside it in the dark.
+priv fn App.creeping(mut a: App, x: f32, y: f32, q: f32) {
+    if a.sim.phase != .Raid || a.sim.is_horde() { return }
+    let hid = a.sim.me.hid is .Some(_)
+    let n = a.sim.spied()
+    if !a.sim.me.sneak && !hid && n <= 0.04 { return }
+    a.watchful(x, y, 12.0 * q, if hid && n <= 0.04 { 0.0 } else { 0.35 + 0.65 * sim.sat(n) }, n, 0.95)
+    if a.sim.dark(a.sim.me.x, a.sim.me.z) < 0.5 { return }
+    let r = 6.0 * q
+    let mx = x + 24.0 * q
+    // Slices of a crescent: what is left of one disc when another is laid over it.
+    for k in 0..12u32 {
+        let v = (k.to_f32() + 0.5) / 6.0 - 1.0
+        let half = (1.0 - v * v).sqrt() * r
+        let bite = 1.0 - (v / 0.86) * (v / 0.86)
+        let to = if bite > 0.0 { sim.minf(r * 0.5 - bite.sqrt() * r * 0.86, half) } else { half }
+        if to > 0.0 - half { a.ui.fill(rect(mx - half, y + v * r - r / 12.0, to + half, r / 6.0 + 0.4), CREAM, 0.95, 0.0) }
+    }
+}
+
+/// An eye, `open` from 0, shut, to 1, filled from below as far as `n`.
+pub fn App.watchful(mut a: App, x: f32, y: f32, r: f32, open: f32, n: f32, al: f32) {
+    let ink = if n > 0.75 { RED } else { GOLD }
+    let steps: u32 = 13
+    let wide = 2.0 * r / steps.to_f32()
+    let tall = r * 0.68 * open
+    for pass in 0..2u32 {
+        for k in 0..steps {
+            let u = (k.to_f32() + 0.5) / steps.to_f32() * 2.0 - 1.0
+            let h = tall * (1.0 - u * u) + r * 0.08
+            let cx = x + u * r
+            if pass == 0 { a.ui.fill(rect(cx - wide * 0.5 - 1.6, y - h - 1.8, wide + 3.2, h * 2.0 + 3.6), INK, 0.85 * al, 1.5); continue }
+            a.ui.fill(rect(cx - wide * 0.5, y - h, wide + 1.0, h * 2.0), CREAM, al, 0.0)
+            let top = sim.maxf(y - h, y + tall - 2.0 * tall * sim.sat(n))
+            if n > 0.04 && top < y + h { a.ui.fill(rect(cx - wide * 0.5, top, wide + 1.0, y + h - top), ink, al, 0.0) }
+        }
+    }
+    let p = sim.minf(r * 0.34, tall * 0.8)
+    if p > 1.0 { a.ui.fill(rect(x - p, y - p, p * 2.0, p * 2.0), INK, al, p) }
+}
 
 /// One white tail plume: hits strip it back to the bare quill.
 priv fn App.tail_plume(mut a: App, x: f32, y: f32, q: f32, hp: f32, low: bool, more: f32) {

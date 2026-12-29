@@ -59,7 +59,7 @@ Land shot after shot without a miss and each does a little more: 10% extra to st
 Everyone you put down fills the bar under the shift number a little. Once it is full, spend it when you like: for 4 seconds every shot fires two and uses one round. The button is the one that mends you on the island: Q, D-pad left, or the x2 button on a touch screen. The bar takes 12 of them in the first shift and 2 more each shift after, so it comes round about once a shift. Put several down close together and, from the third on, you also run up to 6% faster for a moment.
 
 ## Temps
-<!-- also: temp temps rat paper hat ledger zombie zombies crawler crawlers crawl crawling -->
+<!-- also: temp temps rat paper hat ledger zombie zombies crawler crawlers crawl crawling legs -->
 
 Most of the night shift are temps: rats in paper hats, with a ledger to hit you with. They have no gun and only walk at first. By shift 8 they run, and from shift 15 they run a little faster each time. The arm goes up before the blow, and a step back or a dodge avoids it. Keep moving in a wide circle and never let them get behind you.
 

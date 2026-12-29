@@ -1,0 +1,16 @@
+/// The dodo meets a wall: what that sounds like and how it feels in the hands. See game/art/walls.blood for the looks.
+/// Nobody in the rules hears it. A bump never gives the dodo away, and the wiki says so.
+namespace app
+
+/// Not in the rules, so it has a number of its own. `x` is the stuff, as `art.stuff_no` counts, and 10 more for a scrape of the feet; `y` is how hard.
+pub const THUMP: f32 = 68.0
+
+pub fn App.bumped(mut a: App) {
+    for q in a.scene.knocks.clone() {
+        let mine = q.seat == a.sim.home || a.sim.phase == .Base && q.seat == a.scene.seat
+        let h = a.listen(q.x, q.z, if q.foot { 7.0 } else { 12.0 })
+        a.cue_at(THUMP, h, art.stuff_no(q.stuff).to_f32() + (if q.foot { 10.0 } else { 0.0 }), q.hard)
+        if mine && !q.foot { a.nudged(q.hard) }
+    }
+    a.scene.knocks.clear()
+}

@@ -41,7 +41,7 @@ export class Renderer {
     this.samples = n && n.length ? Math.min(4, n[0]) : (half ? 0 : 4);
     this.prog = {};
     // Compile everything first, then link-check, so drivers can work in parallel.
-    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, nooks: S.nooks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, show: S.show, icon: S.icon, ui: S.ui }).flatMap(([k, v]) => (GRADED.includes(k) ? (k === 'occlude' ? ['full'] : ['full', 'plain']).map((q) => [`${k} ${q}`, this.compile(S.at(v, q))]) : [[k, this.compile(v)]]));
+    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, nooks: S.nooks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, show: S.show, tinted: S.tinted, icon: S.icon, ui: S.ui }).flatMap(([k, v]) => (GRADED.includes(k) ? (k === 'occlude' ? ['full'] : ['full', 'plain']).map((q) => [`${k} ${q}`, this.compile(S.at(v, q))]) : [[k, this.compile(v)]]));
     for (const [k, p] of jobs) this.prog[k] = this.finishLink(k, p);
     this.frameBuf = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.frameBuf);
@@ -338,7 +338,27 @@ export class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
     // Fewer dots than the screen has are sharpened, the more so the fewer they are, until fine detail stands out as it would in the full picture. Saver goes without.
     const part = rw / w, crisp = part < 1 && this.quality ? 1 - 0.6 * part : 0;
-    u = this.use('show'); this.bind(u.uTex, 0, this.even.t); gl.uniform1f(u.uCrisp, crisp); gl.uniform2f(u.uPixel, 1 / rw, 1 / rh); gl.uniform1f(u.uSeed, f.frame[35] % 1); this.full();
+    u = f.tint?.[0] ? this.colours(f.tint, w, h) : this.use('show'); this.bind(u.uTex, 0, this.even.t); gl.uniform1f(u.uCrisp, crisp); gl.uniform2f(u.uPixel, 1 / rw, 1 / rh); gl.uniform1f(u.uSeed, f.frame[35] % 1); this.full();
+  }
+
+  /** Ready the last step for the player's own colours, as `Look.out` in game/app/colour.blood gives them. */
+  colours([, edge, from, to, amp, dye, tall, jx, jy, line], w, h) {
+    const gl = this.gl, u = this.use('tinted');
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_3D, this.cube); gl.uniform1i(u.uCube, 1); this.bind(u.uFilm, 2, this.film);
+    gl.uniform4f(u.uEdge, edge, from, to, line);
+    // Half a clump of grain, 0.018 mm across, in dots of this screen: a picture on the film is `tall` mm high.
+    gl.uniform4f(u.uGrain, amp, dye, 1 / Math.max(0.018 / tall * Math.max(h, w * 9 / 16) / 2, 0.7), 0); gl.uniform4f(u.uJump, jx, jy, 0, 0);
+    return u;
+  }
+
+  /** Take over a new cube of colours, 32 to a side. */
+  recolour(bytes, rev) {
+    const gl = this.gl; this.cubeRev = rev; gl.activeTexture(gl.TEXTURE1);
+    if (!this.cube) {
+      this.cube = gl.createTexture(); gl.bindTexture(gl.TEXTURE_3D, this.cube);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
+    } else gl.bindTexture(gl.TEXTURE_3D, this.cube);
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, 32, 32, 32, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
   }
 
   /** The glow round bright things, and the soft copy for the edges of the frame. */
@@ -374,7 +394,7 @@ export class Renderer {
     // Every model the first time; after that one stands for all, since only the effects differ.
     for (const [q, w, n] of [[3, 1000, f.runCount], [3, 1100, 4], [3, 1150, 4], [3, 1200, 4], [1, 1000, 4], [0, 1000, 4]]) {
       this.quality = q;
-      this.draw({ ...f, runCount: n, world: w, map: w === 1150 ? 3 : 0 }, 64, 64);
+      this.draw({ ...f, runCount: n, world: w, map: w === 1150 ? 3 : 0, tint: n > 4 ? [1, 0, 0, 1, 0.01, 0, 16, 0, 0, -1] : null }, 64, 64);
     }
     this.drawUi(new Float32Array(16), 16, 64, 64);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // wait for it here, not later

@@ -63,7 +63,7 @@ A second helping is refused while the first still has more than half its time to
 ## Things to throw
 <!-- also: grenade grenades bomb throw threw thrown explosive smoke molotov fire -->
 
-Hold Throw, or its number on the [hotbar](controls.md), to aim, then let go. You can throw up to 12 metres, over anything low. Clerks and the Factor throw powder tins at you too: a red ring shows where, and you have a little over two seconds to leave it.
+With nothing to throw you still have [pebbles](sneaking.md). Hold Throw, or its number on the [hotbar](controls.md), to aim, then let go. You can throw up to 12 metres, over anything low. Clerks and the Factor throw powder tins at you too: a red ring shows where, and you have a little over two seconds to leave it.
 
 - **Short answer**: goes off after 1.5 seconds and hurts everyone within 4.2 metres, you included. Most of the staff run from it.
 - **Chilli jar**: a cloud 3 metres wide each way for 7 seconds. Nobody sees through it, and it dazes bailiffs.

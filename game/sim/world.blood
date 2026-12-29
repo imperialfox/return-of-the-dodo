@@ -107,6 +107,10 @@ pub struct World {
     /// Barrels of powder, and where to stand to start an engine; see kegs.blood and works.blood.
     pub kegs: Vec<Keg>
     pub engines: Vec<P2>
+    /// Places to hide in, lanterns to blow out (at most 32), and leaves and moss by the square metre; see sneak.blood.
+    pub hides: Vec<Hide>
+    pub lamps: Vec<P2>
+    pub lush: Vec<u8>
     pub starts: Vec<P2>
     pub jetty: Rect
     /// More places to walk above water.
@@ -122,7 +126,7 @@ pub struct World {
 pub fn blank(map: u32) -> World {
     World {
         map, bare: false, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
-        exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
+        exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], hides: [], lamps: [], lush: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
         nav: [], ground: [], head: [], refs: [],
     }
 }
@@ -229,7 +233,7 @@ pub fn World.inside(w: World, x: f32, z: f32) -> i32 {
 /// Would a shot fired here ring off walls and a ceiling?
 pub fn World.roofed(w: World, x: f32, z: f32) -> bool { !w.outdoors() || w.inside(x, z) >= 0 }
 
-/// 0 grass, 1 dirt, 2 sand, 3 hard floor, 4 cane litter, 5 shallow water, 6 planks.
+/// 0 grass, 1 dirt, 2 sand, 3 hard floor, 4 cane litter, 5 shallow water, 6 planks, 7 dry leaves, 8 moss.
 pub fn World.surface(w: World, x: f32, z: f32) -> u32 {
     if !w.outdoors() { return 3 }
     if w.on_jetty(x, z) { return 6 }
@@ -239,7 +243,8 @@ pub fn World.surface(w: World, x: f32, z: f32) -> u32 {
     if w.inside(x, z) >= 0 { return 6 }
     if w.off_road(x, z) < 0.0 { return 1 }
     if w.in_cane(x, z) { return 4 }
-    0
+    let on = w.lush_at(x, z)
+    if on == LEAVES { 7 } else if on == MOSS { 8 } else { 0 }
 }
 
 pub fn World.zone(w: World, x: f32, z: f32) -> i32 {
@@ -279,6 +284,7 @@ pub fn World.index(mut w: World) {
     w.refs = move refs
     w.nav = Vec.filled<u8>(128 * 128, 0)
     w.ground = Vec.filled<u8>(128 * 128, 0)
+    w.strew()
     for gz in 0..128u64 {
         for gx in 0..128u64 { w.nav_cell(gx, gz) }
     }
@@ -425,6 +431,50 @@ pub fn World.face(w: World, x: f32, z: f32, dx: f32, dz: f32) -> Face {
     // Crates, drawers and doors are wood; a strongbox is not.
     for q in w.spots { if q.kind == 3 && (q.x - at.x).abs() < 0.01 && (q.z - at.z).abs() < 0.01 { f.stuff = .Iron } }
     f
+}
+
+/// What a walker is up against. No rule reads it.
+@derive(Copy)
+pub struct Touch {
+    /// Metres of air to the nearest thing it could lean on, 9 for none, which way that faces, and how tall it is.
+    pub gap: f32, pub nx: f32, pub nz: f32, pub h: f32
+    /// How fast it is going into that, and what is left of its speed once every wall has had its share.
+    pub into: f32, pub vx: f32, pub vz: f32
+}
+
+/// Lower things are stepped against, not leaned on.
+priv const KNEE: f32 = 0.5
+
+/// Somebody `r` round at (x, z) who means to go at (vx, vz). Of two walls, the one it goes into harder counts, then the nearer.
+pub fn World.touch(w: World, x: f32, z: f32, r: f32, vx: f32, vz: f32) -> Touch {
+    let t = Touch { gap: 9.0, nx: 0.0, nz: 0.0, h: 0.0, into: 0.0, vx, vz }
+    let far = r + 0.5
+    // Twice, because giving way to one wall of a corner may lead into the other.
+    for pass in 0..2u32 {
+        for cz in cell_of(z - far)..=cell_of(z + far) {
+            for cx in cell_of(x - far)..=cell_of(x + far) {
+                let c = cz * CELLS + cx
+                for k in w.head[c].to_u64()..w.head[c + 1].to_u64() {
+                    let s = w.solids[w.refs[k].to_u64()]
+                    if s.h < KNEE { continue }
+                    let (ox, oz) = if s.hx == 0.0 { (x - s.x, z - s.z) } else { (x - clampf(x, s.x - s.hx, s.x + s.hx), z - clampf(z, s.z - s.hz, s.z + s.hz)) }
+                    let d = (ox * ox + oz * oz).sqrt()
+                    let gap = d - r - (if s.hx == 0.0 { s.r } else { 0.0 })
+                    if d < 0.0001 || gap > 0.5 { continue }
+                    let (nx, nz) = (ox / d, oz / d)
+                    if gap < 0.03 {
+                        let give = minf(t.vx * nx + t.vz * nz, 0.0)
+                        t.vx -= nx * give
+                        t.vz -= nz * give
+                    }
+                    if pass > 0 { continue }
+                    let into = if gap < 0.03 { maxf(0.0 - vx * nx - vz * nz, 0.0) } else { 0.0 }
+                    if into > t.into + 0.01 || into >= t.into - 0.01 && gap < t.gap { t = Touch { gap, nx, nz, h: s.h, into, ..t } }
+                }
+            }
+        }
+    }
+    t
 }
 
 priv fn stuff_of(k: PropKind) -> Stuff {
@@ -603,12 +653,18 @@ pub fn World.put(mut w: World, kind: PropKind, x: f32, z: f32, yaw: f32, s: f32)
 /// A prop with a round footprint.
 pub fn World.round(mut w: World, kind: PropKind, x: f32, z: f32, yaw: f32, s: f32, r: f32, h: f32) {
     w.put(kind, x, z, yaw, s)
+    // The mill has nowhere to hide, and its lamps are nobody's business.
+    if w.map != MILL {
+        if kind == .Barrel { w.hides.push(Hide { x, z, r, kind: IN_BARREL }) } else if kind == .NestBed { w.hides.push(Hide { x, z, r, kind: IN_NEST }) }
+        if kind == .Lamp && w.lamps.len() < 32 { w.lamps.push(p2(x, z)) }
+    }
     w.solids.push(Solid { x, z, hx: 0.0, hz: 0.0, r, h })
 }
 
 /// A prop with a box footprint, quarter turns only: `long` is the half size along x at yaw 0.
 pub fn World.square(mut w: World, kind: PropKind, x: f32, z: f32, quarter: u32, long: f32, deep: f32, h: f32) {
     w.put(kind, x, z, quarter.to_f32() * PI * 0.5, 1.0)
+    if kind == .CrateStack && w.map != MILL { w.hides.push(Hide { x, z, r: long, kind: IN_CRATES }) }
     if quarter % 2 == 0 { w.box(x, z, long, deep, h) } else { w.box(x, z, deep, long, h) }
 }
 
@@ -901,6 +957,11 @@ pub fn island() -> World {
     w.post(45.0, 19.0, 6.0, 0, 2, 0.8)
     w.post(-10.0, -46.0, 9.0, 2, 2, 0.6)
     w.post(48.0, 33.0, 8.0, 3, 1, 0.6)
+
+    // Somewhere to hide out in the open: old nests nobody has taken down, and barrels nobody has come back for.
+    for q in [p2(-10.0, -30.0), p2(40.0, 10.0), p2(-40.0, 10.0)] { w.round(.NestBed, q.x, q.z, q.x, 1.0, 0.9, 0.4) }
+    w.round(.Barrel, 30.0, 0.0, 0.6, 1.0, 0.38, 0.95)
+    w.round(.Barrel, -20.0, -40.0, 1.6, 1.0, 0.38, 0.95)
 
     w.scatter()
     w.plant_canes(1598)
