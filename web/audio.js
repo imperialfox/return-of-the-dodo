@@ -330,13 +330,14 @@ export class Sound {
   /** `a` is an item id for a dodo, whose hands are heard step by step (see `hands`), and a gun number for the staff, who get two of them. */
   reload(v, p, a, b) { if (b) { this.hands(v, p, a, 0); this.hands(v, p, a, 1, 0.55); } }
   loaded(v, p, a) { if (a) this.hands(v, p, a === 53 ? 6 : a, 5); else { const o = this.out(v * 0.55, p); this.tone(o, 'triangle', 260, 150, 0.05, 0.8); this.hiss(o, 'bandpass', 3100, 2300, 5, 0.035, 1); } }
-  /** One thing hands do while loading: 0 magazine out or action open, 1 magazine in, 2 slap, 3 pull back, 4 a round in, 5 let go. */
+  /** One thing hands do while loading: 0 magazine out or action open, 1 magazine in, 2 slap, 3 pull back, 4 a round in, 5 let go, 6 what falls out landing on something hard, 7 on something soft. */
   hands(v, p, gun, k, at = 0) {
     // How big the metal sounds: small guns are higher and lighter. Pistol, submachine gun, shotgun, carbine, rifle, revolver.
     const m = [1, 1.18, 1.05, 0.72, 0.84, 0.78, 0.95][gun] || 1, o = this.out(v * 0.62, p, 0.05), j = rnd(0.96, 1.05) * m;
     const click = (f, g, t) => { this.hiss(o, 'bandpass', f * j, f * j * 0.8, 6, 0.022, g, at + t); this.tone(o, 'triangle', f * j * 0.42, f * j * 0.3, 0.02, g * 0.3, at + t, 0.001); };
     const thud = (f, g, t) => { this.tone(o, 'triangle', f * j, f * j * 0.5, 0.055, g, at + t, 0.002); this.hiss(o, 'lowpass', f * 6, f * 2, 0.8, 0.04, g * 0.6, at + t); };
     const slide = (a, b, len, g, t) => this.hiss(o, 'bandpass', a * j, b * j, 2.2, len, g, at + t, len * 0.4);
+    if (k >= 6) { this.fallen(o, gun, k === 7, j, at); return; }
     if (gun === 3) { // breaks open, two paper shells drop in, shuts like a good door
       if (k === 0) { click(2300, 0.9, 0); thud(210, 0.7, 0.05); slide(900, 1700, 0.10, 0.4, 0.06); }
       else if (k === 4) { slide(1300, 700, 0.09, 0.6, 0); thud(330, 0.8, 0.08); }
@@ -346,14 +347,22 @@ export class Sound {
       else if (k === 4) { slide(2100, 1500, 0.05, 0.7, 0); click(3000, 1.4, 0.05); thud(380, 0.4, 0.05); }
       else if (k === 5) { slide(2600, 1500, 0.09, 0.7, 0); thud(230, 0.9, 0.08); click(2500, 1, 0.16); }
     } else if (gun === 6) { // cylinder out, empties on the ground, rounds in, shut and spun
-      if (k === 0) { click(2900, 0.9, 0); slide(1500, 2100, 0.06, 0.4, 0.04); for (let i = 0; i < 5; i++) this.tone(o, 'sine', rnd(3300, 5200), rnd(3000, 4200), 0.07, 0.13, at + 0.26 + i * rnd(0.02, 0.045)); }
+      if (k === 0) { click(2900, 0.9, 0); slide(1500, 2100, 0.06, 0.4, 0.04); }
       else if (k === 4) { click(3400, 1, 0); thud(420, 0.5, 0.02); }
       else if (k === 5) { thud(250, 0.9, 0); click(2600, 1, 0.01); for (let i = 0; i < 5; i++) click(3800, 0.3 - i * 0.045, 0.07 + i * (0.022 + i * 0.005)); }
     } else if (k === 0) { click(2600, 1.3, 0); slide(1900, 1100, 0.10, 1.1, 0.03); thud(300, 0.4, 0.09); }
-    else if (k === 1) { slide(1000, 1800, 0.07, 0.45, 0); thud(270, 1, 0.06); click(2400, 0.9, 0.07); }
+    else if (k === 1) { slide(1000, 1800, 0.07, 0.5, 0); thud(270, 1.15, 0.06); this.tone(o, 'sine', 135 * j, 70 * j, 0.07, 0.8, at + 0.06, 0.002); click(2400, 1, 0.07); }
     else if (k === 2) thud(360, 0.8, 0);
-    else if (k === 3) { slide(1700, 2900, 0.08, 0.7, 0); click(2800, 0.5, 0.08); }
+    else if (k === 3 && gun === 1) { click(2500, 0.8, 0); slide(1900, 2700, 0.05, 0.45, 0.01); click(3300, 1.1, 0.065); thud(420, 0.4, 0.065); } // its lock is cocked, two notches
+    else if (k === 3) { click(2100, 0.7, 0); slide(1700, 2900, 0.08, 0.9, 0.005); click(2800, 0.7, 0.085); thud(300, 0.45, 0.085); }
     else if (k === 5) { slide(3000, 1900, 0.03, 0.5, 0); click(3000, 1.1, 0.025); thud(300, 0.7, 0.025); }
+  }
+  /** What a gun leaves behind, landing: a tin magazine, two paper hulls or a wingful of brass. Soft ground takes the ring out of it. */
+  fallen(o, gun, soft, j, at) {
+    if (gun === 3) { for (const t of [0, rnd(0.05, 0.09)]) { this.hiss(o, 'bandpass', (soft ? 700 : 1300) * j, 500, 1.6, 0.03, soft ? 0.5 : 0.9, at + t); this.tone(o, 'triangle', 300 * j, 190, 0.03, soft ? 0.2 : 0.45, at + t); } return; }
+    if (gun === 6) { for (let i = 0; i < 5; i++) { const t = at + i * rnd(0.02, 0.045); if (soft) this.hiss(o, 'bandpass', rnd(900, 1500), 700, 2, 0.022, 0.5, t); else this.tone(o, 'sine', rnd(3300, 5200), rnd(3000, 4200), 0.08, 0.2, t); } return; }
+    this.tone(o, 'triangle', (soft ? 170 : 240) * j, 90, 0.05, 0.9, at, 0.002); this.hiss(o, 'lowpass', soft ? 700 : 1900, 300, 0.8, 0.05, 0.8, at);
+    if (!soft) for (const [t, g] of [[0, 0.5], [0.085, 0.3], [0.135, 0.16]]) { this.tone(o, 'triangle', 1500 * j, 1420 * j, 0.06, g, at + t, 0.001); this.hiss(o, 'bandpass', 3100 * j, 2300, 5, 0.025, g * 1.4, at + t); }
   }
   peck(v) { const o = this.out(0.45, 0); this.hiss(o, 'bandpass', 900, 3200, 1, 0.09, 0.6, 0, 0.03); this.squawk(0.22, 0, 640, 460, 0.09, 0.03); }
   peckHit(v, p, a) { const o = this.out(0.8, p); this.tone(o, 'square', 480, 130, 0.05, 0.4); this.tone(o, 'sine', 200, 70, 0.12, 1); this.hiss(o, 'bandpass', 1800, 700, 1.5, 0.06, 0.9); if (a) this.tone(this.out(0.3, 0), 'triangle', 1760, 1760, 0.2, 0.5, 0.06); }

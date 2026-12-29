@@ -201,7 +201,12 @@ pub fn App.handled(mut a: App, k: Knack) {
         .Draw => throb(R_HANDS, 0.0, 0.55, 0.45, 0.05, 0.02),
         .Round => throb(R_HANDS, 0.15, 0.45, 0.0, 0.03, 0.03),
         .Snap => throb(R_HANDS, 0.25, 0.55, 0.35, 0.04, 0.03),
+        .Fall => return,
     })
+    // The picture dips with it, most when a magazine goes home. The last pull at the gun jogs it back a little instead.
+    let down: f32 = match k { .In => 0.075, .Slap => 0.035, .Round => 0.03, .Out => 0.025, .Snap => 0.03, _ => 0.0 }
+    a.scene.dip.1 += down * 42.0
+    if k == .Draw && a.scene.push < 0.045 { a.scene.push = 0.045; a.scene.push_yaw = a.sim.me.yaw }
 }
 
 /// A heavy thing coming down on the screen, such as the board at the end of a night.

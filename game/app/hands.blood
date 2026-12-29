@@ -4,21 +4,23 @@ namespace app
 
 /// What hands do to a gun, as web/audio.js numbers it. `Snap` is the end of every reload, and comes with `Loaded`.
 @derive(Copy, Eq)
-pub enum Knack { Out, In, Slap, Draw, Round, Snap }
+pub enum Knack { Out, In, Slap, Draw, Round, Snap, Fall }
 
-pub fn knack_no(k: Knack) -> f32 { match k { .Out => 0.0, .In => 1.0, .Slap => 2.0, .Draw => 3.0, .Round => 4.0, .Snap => 5.0 } }
+pub fn knack_no(k: Knack) -> f32 { match k { .Out => 0.0, .In => 1.0, .Slap => 2.0, .Draw => 3.0, .Round => 4.0, .Snap => 5.0, .Fall => 6.0 } }
 
-/// The steps of loading gun number `gun` that fall after `was` and up to `now`, both shares of the whole.
+/// The steps of loading gun number `gun`, `kept` with a round still in it, in `long` seconds, that fall after `was` and up to `now`, both shares of the whole.
 /// Shotgun, rifle and revolver take their rounds one by one, `n` of them.
-pub fn knacks(gun: u32, n: u32, was: f32, now: f32) -> Vec<Knack> {
+pub fn knacks(gun: u32, n: u32, kept: bool, long: f32, was: f32, now: f32) -> Vec<Knack> {
+    let (was, now) = (art.stage(gun, kept, was), art.stage(gun, kept, now))
     let out: Vec<Knack> = []
-    if due(was, now, 0.02) { out.push(.Out) }
+    if due(was, now, art.OPENS) { out.push(.Out) }
+    if art.lands_at(gun, kept, long) is .Some(at) { if due(was, now, at) { out.push(.Fall) } }
     if art.singly(gun) {
         for i in 0..n { if due(was, now, art.round_at(i, n)) { out.push(.Round) } }
     } else {
-        if due(was, now, 0.52) { out.push(.In) }
-        if due(was, now, 0.62) { out.push(.Slap) }
-        if due(was, now, 0.86) { out.push(.Draw) }
+        if due(was, now, art.GOES_IN) { out.push(.In) }
+        if due(was, now, art.SLAPPED) { out.push(.Slap) }
+        if due(was, now, art.DRAWN) { out.push(.Draw) }
     }
     move out
 }
@@ -35,7 +37,9 @@ pub fn App.handle(mut a: App) {
         let left = if here { a.sim.me.reload } else { a.sim.seats[i].me.reload }
         let it = if slot > 1 { sim.EMPTY } else if here { a.sim.pro.worn[slot] } else { a.sim.seats[i].pro.worn[slot] }
         if left <= 0.0 || !sim.is_gun(it.id) || a.sim.phase != .Raid { a.hands[i] = 0.0; continue }
-        let now = sim.sat(1.0 - left / a.sim.reload_time(it))
+        let long = if !here { a.sim.reload_from(a.sim.seats[i].pro.pack, it) } else { a.sim.reload_time(it) }
+        let kept = if !here { a.sim.keeps(a.sim.seats[i].pro.pack, it) } else { a.sim.keeps(a.sim.pro.pack, it) }
+        let now = sim.sat(1.0 - left / long)
         let was = a.hands[i]
         // A copy of a shared raid may take a tick back and play it again: nothing is heard twice. Far back is a new reload.
         if now <= was && now > was - 0.3 { continue }
@@ -44,20 +48,24 @@ pub fn App.handle(mut a: App) {
         // As many as really go in, which the dodo's own pockets decide.
         let n = if here { a.sim.going_in(it) } else { a.sim.going_from(a.sim.seats[i].pro.pack, it) }
         let at = a.sim.spot(i)
-        for k in knacks(sim.gun_no(it.id), n, was, now) {
+        for k in knacks(sim.gun_no(it.id), n, kept, long, was, now) {
             let h = a.listen(at.x, at.z, 15.0)
-            a.cue_at(WORK, h, sim.gun_no(it.id).to_f32(), knack_no(k))
+            a.cue_at(WORK, h, sim.gun_no(it.id).to_f32(), knack_no(k) + (if k == .Fall && soft(a.sim.world.surface(at.x, at.z)) { 1.0 } else { 0.0 }))
             if i == a.sim.home { a.handled(k) }
         }
     }
 }
 
+/// Ground that swallows a clatter: all but a hard floor, planks and a trodden road.
+priv fn soft(ground: u32) -> bool { ground != 1 && ground != 3 && ground != 6 }
+
 /// What web/audio.js knows this sound as.
 priv const WORK: f32 = 55.0
 
 test "a magazine comes out, goes in, and is seen to" {
-    assert knacks(1, 9, 0.0, 1.0).len() == 4
-    assert knacks(1, 9, 0.0, 0.3).len() == 1 && knacks(1, 9, 0.3, 0.55).len() == 1 && knacks(4, 20, 0.9, 1.0).len() == 0
+    // Out, on the ground, in, a slap and the slide; with a round left nothing falls and there is no slide.
+    assert knacks(1, 9, false, 1.25, 0.0, 1.0).len() == 5 && knacks(1, 9, true, 1.25, 0.0, 1.0).len() == 3
+    assert knacks(1, 9, false, 1.25, 0.0, 0.07).len() == 1 && knacks(1, 9, false, 1.25, 0.4, 0.55).len() == 1 && knacks(4, 20, false, 2.3, 0.9, 1.0).len() == 0
 }
 
 test "loose rounds go in one by one, each heard once however long a picture takes" {
@@ -65,7 +73,7 @@ test "loose rounds go in one by one, each heard once however long a picture take
         for step in [0.01f32, 0.07, 0.4] {
             let heard: u32 = 0
             let was: f32 = 0.0
-            while was < 1.0 { for k in knacks(gun, n, was, sim.minf(was + step, 1.0)) { if k == .Round { heard += 1 } }; was += step }
+            while was < 1.0 { for k in knacks(gun, n, false, 2.0, was, sim.minf(was + step, 1.0)) { if k == .Round { heard += 1 } }; was += step }
             assert heard == n
         }
     }
@@ -85,7 +93,7 @@ test "a reload is heard to its end, and one given up falls silent" {
         heard += (a.sounds.len() / CUE).to_u32()
         a.sim.me.reload -= 0.05
     }
-    assert heard == 4
+    assert heard == 3
     a.sim.me.reload = whole * 0.7
     a.handle()
     a.sounds.clear()
@@ -111,6 +119,6 @@ test "one shell in the pockets is heard going in once, though the gun has room f
         heard += (a.sounds.len() / CUE).to_u32()
         a.sim.me.reload -= 0.05
     }
-    // The gun opening, and the one shell.
-    assert heard == 2
+    // The gun opening, the hulls landing, and the one shell.
+    assert heard == 3
 }

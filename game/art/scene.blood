@@ -100,6 +100,8 @@ pub struct Scene {
     pub own: u32
     /// The last shot's push on the picture, against the way it went; how warm the barrel is, whose barrel, and how long since.
     pub push: f32, pub push_yaw: f32
+    /// How far the picture has dipped at what the wings are doing to a gun, and how fast it is going.
+    pub dip: (f32, f32)
     pub heat: f32, pub hot: u32, pub rest: f32
     pub blink: f32
     pub stride: f32
@@ -182,6 +184,8 @@ pub struct Scene {
     pub coins: Vec<Rupee>
     /// Spent cases, and which of them is thrown out next once there are `CASES`.
     pub cases: Vec<Case>
+    /// Magazines dropped empty: see spent.blood.
+    pub dropped: Vec<Dropped>
     pub cast_i: u64
     /// How far each enemy is rocked by the last round that hit it, and which way.
     pub rocks: Vec<Rock>
@@ -238,8 +242,8 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, mood: NO_MOOD, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        hues: [0, 1, 2, 3], locked: false, antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, peer: (0.0, 0.0), face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, falls: [], gasps: [], drift_x: (0.0, 0.0), drift_z: (0.0, 0.0), plump: 0.0, kin: [sim.USUAL, sim.USUAL, sim.USUAL, sim.USUAL], own: sim.USUAL, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, woke: ALL_LIT, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, drops: 3, ribbons: true, warm: [], rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
-        rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, knocks: [], fun: no_fun(), struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, blow: 0.0, blow_at: 0, blow_x: 0.0, blow_z: 0.0, flashes: [],
+        hues: [0, 1, 2, 3], locked: false, antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, peer: (0.0, 0.0), face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, falls: [], gasps: [], drift_x: (0.0, 0.0), drift_z: (0.0, 0.0), plump: 0.0, kin: [sim.USUAL, sim.USUAL, sim.USUAL, sim.USUAL], own: sim.USUAL, push: 0.0, push_yaw: 0.0, dip: (0.0, 0.0), heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, woke: ALL_LIT, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, drops: 3, ribbons: true, warm: [], rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
+        rng: sim.Rng.new(77), bits: [], coins: [], cases: [], dropped: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, knocks: [], fun: no_fun(), struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, blow: 0.0, blow_at: 0, blow_x: 0.0, blow_z: 0.0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], trails: no_trails(), dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
 }
@@ -275,6 +279,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     c.bits.clear()
     c.coins.clear()
     c.cases.clear()
+    c.dropped.clear()
     c.hats.clear()
     c.rocks.clear()
     c.stains.clear()
@@ -424,6 +429,7 @@ pub fn Scene.follow(mut c: Scene, px: f32, py: f32, pz: f32, lx: f32, lz: f32, a
     c.snap = false
     c.shake = sim.maxf(c.shake - dt * 3.2, 0.0)
     c.push = sim.mix(c.push, 0.0, sim.ease(13.0, dt))
+    c.dip = spring(c.dip, 0.0, 260.0, 20.0, dt)
 }
 
 /// Where a point lands on screen: x and y in -1..1, and its depth.
@@ -460,8 +466,10 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     let d = c.back()
     let j = c.shake * c.shake * 0.35 * c.strength
     let kick = c.push * c.strength
-    c.jolt_x = (c.time * 91.0).sin() * j - c.push_yaw.sin() * kick
-    c.jolt_z = (c.time * 77.0 + 1.0).sin() * j - c.push_yaw.cos() * kick
+    // Towards the viewer along the ground, which looks the same as down and leaves the aim where it was.
+    let (down_x, down_z) = world_way(c.turn, 0.0, c.dip.0 * c.strength)
+    c.jolt_x = (c.time * 91.0).sin() * j - c.push_yaw.sin() * kick + down_x
+    c.jolt_z = (c.time * 77.0 + 1.0).sin() * j - c.push_yaw.cos() * kick + down_z
     let (ox, oz) = world_way(c.turn, c.lead_x, c.lead_z)
     let tx = c.cx + ox + c.jolt_x
     let tz = c.cz + oz + c.jolt_z

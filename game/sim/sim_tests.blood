@@ -122,6 +122,29 @@ test "reloading takes time and draws from the pack" {
     assert s.pro.worn[0].load == 9 && bag_count(s.pro.pack, A_LIGHT) == 29
 }
 
+test "with a round left a reload is quicker, never from empty, and a change of rounds takes all of the time" {
+    let s = quiet(0.0, 20.0)
+    for id in [G_PISTOL, G_SMG, G_SHOT, G_CARB, G_BOLT, G_REVOLVER] {
+        let it = loaded(id, 1.0)
+        s.pro.pack[0] = item(it.round, 40)
+        let (full, mag) = (fitted(it).reload, fitted(it).mag)
+        it.load = 0
+        assert s.reload_time(it) == full
+        let was = full
+        for n in 1..mag {
+            it.load = n
+            let now = s.reload_time(it)
+            assert now < full && now <= was && now > full * 0.5
+            was = now
+        }
+        // Firing one and loading one must not beat emptying the gun, or that is all anybody would do.
+        let g = fitted(it)
+        assert 1.0 / maxf(s.reload_time(it), g.gap) < mag.to_f32() / ((mag - 1).to_f32() * g.gap + full)
+        s.pro.pack = Vec.filled<Item>(s.pro.pack.len(), EMPTY)
+        assert s.reload_time(it) == full
+    }
+}
+
 test "reloading slows the dodo a little, walking or running" {
     for running in [false, true] {
         let far: [f32; 2] = [0.0, 0.0]
