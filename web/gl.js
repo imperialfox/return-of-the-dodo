@@ -343,7 +343,9 @@ export class Renderer {
     this.onto(this.even.f, rw, rh);
     u = this.use('smooth'); this.bind(u.uTex, 0, this.done.t); gl.uniform3f(u.uStep, 1 / rw, 1 / rh, 0); this.full();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
-    u = this.use('show'); this.bind(u.uTex, 0, this.even.t); gl.uniform1f(u.uSeed, f.frame[35] % 1); this.full();
+    // Fewer dots than the screen has are sharpened, the more so the fewer they are, until fine detail stands out as it would in the full picture. Saver goes without.
+    const part = rw / w, crisp = part < 1 && this.quality ? 1 - 0.6 * part : 0;
+    u = this.use('show'); this.bind(u.uTex, 0, this.even.t); gl.uniform1f(u.uCrisp, crisp); gl.uniform2f(u.uPixel, 1 / rw, 1 / rh); gl.uniform1f(u.uSeed, f.frame[35] % 1); this.full();
   }
 
   /** The glow round bright things, and the soft copy for the edges of the frame. */

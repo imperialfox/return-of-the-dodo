@@ -1,8 +1,8 @@
-// The Graphics page: the six levels and the scenery slider, on every device, and that each level draws what it should.
+// The Graphics page: the levels, the scenery slider and the limit on pictures a second, on every device, and that each level draws what it should.
 // node tests/graphics.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, hands, words } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
-const DOOR = 706, FIRST = 3620, SCENERY = 3628, NAMES = ['Automatic', 'Saver', 'Low', 'Balanced', 'High', 'Ultra', 'Max'], SAVED = [0, 3, 2, 4, 1, 5, 6], LEVEL = [3, 0, 1, 2, 3, 4, 5];
+const DOOR = 706, FIRST = 3620, SCENERY = 3628, LIMIT = 3629, NAMES = ['Automatic', 'Saver', 'Low', 'Balanced', 'High', 'Ultra', 'Max', 'Steam Deck'], SAVED = [0, 3, 2, 4, 1, 5, 6, 7], LEVEL = [3, 0, 1, 2, 3, 4, 5, 2];
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  graphics ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 400)}`); if (!ok) bad++; };
 
@@ -11,9 +11,9 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  graphi
   const settings = () => page.evaluate(() => JSON.parse(dodo.take(1))), state = () => page.evaluate(() => dodo.state[0]), shot = async (n) => { if (out) await g.shot(`${out}/graphics-${how}-${n}.jpg`); };
   const said = async (s) => (await words(page)).some((w) => w.s.includes(s));
   await step(5); if (pad) await h.press(1); if (touch) await g.tap(5, 5);
-  const old = await settings(); delete old.scenery; old.quality = 2;
+  const old = await settings(); delete old.scenery; delete old.cap; delete old.decked; old.quality = 2;
   await page.evaluate((t) => dodo.give(1, t), JSON.stringify(old)); await step(1); const s0 = await settings();
-  check(s0.scenery === 1 && s0.quality === 2, 'settings from before this page load, and Low is still Low', s0);
+  check(s0.scenery === 1 && s0.quality === 2 && s0.cap === 0 && s0.decked === false, 'settings from before this page load, and Low is still Low', s0);
   // A trip with nobody about, in the village.
   const sum = (t) => { let n = 0xcbf29ce484222325n; for (const b of Buffer.from(t)) n = ((n ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return n; };
   const file = require('fs').readFileSync(`${__dirname}/data/save_v3_raid.txt`, 'utf8').trim(), body = file.slice(file.indexOf('{')).replace(/"mobs":\[.*\],"caches"/, '"mobs":[],"caches"').replace(/"breed":\d+/g, '"breed":0');
@@ -35,6 +35,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  graphi
   }
   check(seen[1].tris < seen[2].tris && seen[2].tris < seen[3].tris && seen[3].tris < seen[4].tris && Math.abs(seen[6].tris / seen[4].tris - 1) < 0.01, 'from Saver to High there is more to see at each level', seen.map((d) => d.tris));
   check(seen[1].map < seen[4].map && seen[4].map < seen[5].map, 'and the shadows get finer', seen.map((d) => d.map));
+  const s2 = await settings(); check(s2.cap === 45 && s2.print === 1, 'the Deck level brings its limit and bigger print', [s2.cap, s2.print]);
+  await h.hit(LIMIT); await step(2); check((await settings()).cap === 30 && await page.evaluate(() => dodo.state[16]) === 30 && Math.abs(await page.evaluate(() => dodo.every()) - 1000 / 30) < 0.01, 'the limit moves on, and the page hears of it');
+  await h.hit(LIMIT); await step(2); check((await settings()).cap === 0 && await page.evaluate(() => dodo.every()) === 0, 'and round to none');
+  await h.hit(FIRST + 6); await step(2);
   if (pad) { await h.hit(SCENERY); for (let i = 0; i < 24; i++) await h.press(14); } else { const q = c[SCENERY]; await (touch ? g.tap : g.click)(q[0] + q[2] * 0.462, q[1] + q[3] / 2); await step(2); }
   const s1 = await settings(), bare = await drawn();
   check(s1.scenery < 0.1 && bare.tris < seen[1].tris + (seen[4].tris - seen[1].tris) * 0.3, 'the slider thins the undergrowth at any level', [s1.scenery, bare.tris]);

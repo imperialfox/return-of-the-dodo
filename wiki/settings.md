@@ -31,9 +31,9 @@ The game saves itself in this browser: after everything you do in the Nest, ever
 Sounds, music, and wind and sea each have their own level in Settings. If your copy of the game has the recordings, you can choose between recorded gunfire and music and the game's own.
 
 ## Picture
-<!-- also: graphics quality slow lag performance saver low balanced high ultra max battery heat hot warm phone scenery grass foliage fps frame rate limit cap 60 120 blurry size interface text small shake fullscreen full screen -->
+<!-- also: graphics quality slow lag performance saver low balanced high ultra max battery heat hot warm phone scenery grass foliage fps frame rate limit cap 60 120 90 45 30 steam deck handheld blurry size interface text small shake fullscreen full screen -->
 
-"Graphics" in Settings opens a page with six levels, and Automatic, which starts at High and eases down by itself only when pictures come late.
+"Graphics" in Settings opens a page with seven levels, and Automatic, which starts at High and eases down by itself only when pictures come late. A level you choose keeps all its effects: in a busy moment it may draw a little less sharply, and it goes back to full sharpness when things calm down.
 
 - Saver: bare basics, to keep a phone cool and its battery alive. At most 60 pictures a second.
 - Low: crisp shadows and half the undergrowth.
@@ -41,10 +41,21 @@ Sounds, music, and wind and sea each have their own level in Settings. If your c
 - High: the whole island as it was drawn, sunbeams and all.
 - Ultra: a sharper picture and finer shadows.
 - Max: everything, up to twice as sharp as the screen needs. Expect a warm computer.
+- Steam Deck: Balanced, drawn dot for dot on the Deck's own screen. Choosing it also turns on bigger small print, and a limit of 45 pictures a second if you had none.
 
 "Scenery amount" on the same page thins the grass, flowers and litter further. It is only for looks: anything that hides you, or an enemy, is always drawn.
 
-Apart from Saver there is no limit on the frame rate: the game draws as often as your screen and browser allow. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
+"Pictures a second", also on that page, holds the frame rate to 90, 60, 45 or 30, to save a battery or keep a device cool. It is off unless you turn it on, and the game then draws as often as your screen and browser allow. Pictures come most evenly when the limit goes into your screen's own rate a whole number of times: 60 or 30 on a screen of 60, 90 or 45 on one of 90. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
+
+## On a Steam Deck
+<!-- also: steam deck handheld valve steamos console portable gaming mode l1 r1 l2 r2 grip trackpad -->
+
+On the Deck's own screen the game chooses the Steam Deck level, a limit of 45 pictures a second (60 if the screen is set to 60) and bigger small print by itself, once. Whatever you change afterwards stays. The buttons go by the Deck's names, L1, R1, L2, R2 and R3.
+
+- Nothing needs a keyboard: in the wiki press A on the search box and pick the letters. For anything longer, STEAM and X together bring up the Deck's own keyboard.
+- The right trackpad works as a mouse if the controller layout says "Gamepad with Mouse Trackpad".
+- If you put the Deck to sleep on a trip, the game is paused when it wakes, unless you are out with friends.
+- In a dock with a larger screen nothing is chosen for you.
 
 ## Easier to see
 <!-- also: accessibility colourblind colorblind color colour blind red green blue yellow tritan deutan protan font text bigger larger small print read letters flash flashing lights epilepsy photosensitive lightning strobe damage numbers hide off circle spotlight halo light around me smaller bigger dark darkness -->

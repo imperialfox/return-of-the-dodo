@@ -961,13 +961,25 @@ void main() {
 }`,
 };
 
-// Up to the size of the screen, with a little grain.
+/**
+ * Up to the size of the screen, with a little grain. A picture drawn with fewer dots than the screen has is sharpened on the way,
+ * after the sharpening half (RCAS) of AMD FidelityFX Super Resolution 1.0, Copyright (c) 2021 Advanced Micro Devices, Inc., MIT licence.
+ * Its other half, which enlarges along edges, was tried: on an M1 Pro it costs more than drawing enough dots to look as good.
+ */
 export const show = {
   vs: FULL,
   fs: HEAD + `
-in vec2 vT; out vec4 o; uniform sampler2D uTex; uniform float uSeed;
+in vec2 vT; out vec4 o; uniform sampler2D uTex; uniform float uSeed, uCrisp; uniform vec2 uPixel;
 void main() {
   vec3 c = textureLod(uTex, vT, 0.0).rgb;
+  if (uCrisp > 0.0) {
+    // As crisp as it can be without going past the darkest or the brightest of its neighbours.
+    vec3 n = textureLod(uTex, vT + vec2(0.0, uPixel.y), 0.0).rgb, s = textureLod(uTex, vT - vec2(0.0, uPixel.y), 0.0).rgb, e = textureLod(uTex, vT + vec2(uPixel.x, 0.0), 0.0).rgb, w = textureLod(uTex, vT - vec2(uPixel.x, 0.0), 0.0).rgb;
+    vec3 lo = min(min(n, s), min(e, w)), hi = max(max(n, s), max(e, w));
+    vec3 a = min(lo, c) / max(4.0 * hi, 1e-4), b = (1.0 - max(hi, c)) / min(4.0 * lo - 4.0, -1e-4), k = max(-a, b);
+    float lobe = max(-0.1875, min(max(k.r, max(k.g, k.b)), 0.0)) * uCrisp;
+    c = (lobe * (n + s + e + w) + c) / (4.0 * lobe + 1.0);
+  }
   c += (fract(sin(dot(gl_FragCoord.xy + uSeed * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018;
   o = vec4(c, 1.0);
 }`,
