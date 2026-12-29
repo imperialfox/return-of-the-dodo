@@ -54,7 +54,7 @@ exports.fake = (mode) => {
 /** The words on the glass, read back from the letters drawn last: [{ s, x, y, ink }], y at the foot of the line, ink as 'rrggbb'. */
 exports.words = (page) => page.evaluate(() => {
   const g = dodo.g, T = g.buf('font', 1, Float32Array).view, k = g.floats('ui', 6, 65536), d = k.data, n = Math.min(k.n, d.length), G = 224, key = (u, v) => `${Math.round(u * 4096)},${Math.round(v * 4096)}`;
-  if (!dodo.letters) { dodo.letters = new Map(); for (let i = 0; i < G * 2; i++) if (T[i * 9 + 3] > T[i * 9 + 1]) dodo.letters.set(key(T[i * 9 + 5], T[i * 9 + 6]), i); }
+  if (!dodo.letters) { dodo.letters = new Map(); for (let i = 0; i < G * 5; i++) if ((i < G * 2 || i >= G * 3) && T[i * 9 + 3] > T[i * 9 + 1]) dodo.letters.set(key(T[i * 9 + 5], T[i * 9 + 6]), i); }
   const out = []; let pen = 0, base = 0, size = 0, face = -1, run = null;
   for (let q = 0; q + 15 < n; q += 16) {
     if (d[q + 12] !== 1) { run = null; continue; }
