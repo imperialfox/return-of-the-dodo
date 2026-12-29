@@ -1,0 +1,71 @@
+/// Hats that are shot off.
+namespace sim
+
+/// A clerk with a lot of health, `n` ticks into raid `seed`.
+priv fn clerked(seed: u64, n: u64) -> Sim {
+    let s = Sim.new(seed)
+    s.deploy(seed)
+    s.mobs.clear()
+    s.add_mob(CLERK, -20.0, 25.0, -20.0, 25.0, 1.0, 0)
+    s.mobs[0].hp = 1000.0
+    s.ticks = n
+    s.events.clear()
+    s
+}
+
+/// How many of a thousand hits take the hat.
+priv fn taken(aimed: bool, kill: bool) -> u32 {
+    let s = clerked(9, 0)
+    let n: u32 = 0
+    for i in 0..1000u64 {
+        s.ticks = i * 7
+        s.mobs[0].hp = if kill { 1.0 } else { 1000.0 }
+        s.mobs[0].mood = .Combat
+        s.mobs[0].bare = .None
+        s.strike_mob(0, 5.0, 1, aimed, false, 0.0, 1.0)
+        if s.mobs[0].bare == .Some(true) { n += 1 }
+    }
+    n
+}
+
+test "a hat comes off about as often as it should, more often for a good shot" {
+    let hit = taken(false, false)
+    let kill = taken(false, true)
+    assert hit > 70 && hit < 130 && kill > 310 && kill < 395
+    assert taken(true, false) > hit + 30 && taken(true, true) > kill + 150
+}
+
+test "a hat comes off once, for everybody alike" {
+    let a = clerked(9, 40)
+    let b = clerked(9, 40)
+    for i in 0..200u64 {
+        a.ticks = 40 + i
+        b.ticks = 40 + i
+        a.mobs[0].hp = 1000.0
+        b.mobs[0].hp = 1000.0
+        a.strike_mob(0, 5.0, 1, false, false, 0.0, 1.0)
+        b.strike_mob(0, 5.0, 1, false, false, 0.0, 1.0)
+        assert a.mobs[0].bare == b.mobs[0].bare
+    }
+    let n: u32 = 0
+    for e in a.events { if e.kind == .Hat { n += 1; assert e.a == 0.0 && e.b.abs() < 0.001 } }
+    assert n == 1 && a.mobs[0].bare == .Some(true)
+}
+
+test "nobody else's hat comes off yet" {
+    for k in [AUDITOR, MACAQUE, BOAR, FACTOR, CHIEF, TRACKER, CARTOGRAPHER, TEMP] { let (a, b) = hat_odds(k); assert a == 0.0 && b == 0.0 }
+}
+
+test "a raid from before hats came off still loads, and a bare head is kept" {
+    let s = clerked(9, 40)
+    s.mobs[0].bare = .Some(true)
+    let now = s.still_text()
+    let .Some(q) = from_still(now) else { assert false; return }
+    assert q.mobs[0].bare == .Some(true)
+    s.mobs[0].bare = .None
+    let text = s.still_text()
+    let old = text.replace(",\"bare\":null", "")
+    assert old.len() < text.len() && !old.contains("bare")
+    let .Some(p) = from_still(old) else { assert false; return }
+    assert p.mobs.len() == 1 && p.mobs[0].bare is .None
+}

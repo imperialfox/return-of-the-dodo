@@ -41,7 +41,7 @@ export class Renderer {
     this.samples = n && n.length ? Math.min(4, n[0]) : (half ? 0 : 4);
     this.prog = {};
     // Compile everything first, then link-check, so drivers can work in parallel.
-    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, show: S.show, icon: S.icon, ui: S.ui }).flatMap(([k, v]) => (GRADED.includes(k) ? [[k + ' full', this.compile(S.at(v, 'full'))], [k + ' plain', this.compile(S.at(v, 'plain'))]] : [[k, this.compile(v)]]));
+    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, show: S.show, icon: S.icon, ui: S.ui }).flatMap(([k, v]) => (GRADED.includes(k) ? (k === 'occlude' ? ['full'] : ['full', 'plain']).map((q) => [`${k} ${q}`, this.compile(S.at(v, q))]) : [[k, this.compile(v)]]));
     for (const [k, p] of jobs) this.prog[k] = this.finishLink(k, p);
     this.frameBuf = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.frameBuf);

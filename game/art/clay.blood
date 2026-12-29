@@ -39,9 +39,11 @@ pub struct Clay {
     pub fur: f32
     /// Made only to hide or shade the others, never drawn.
     pub ghost: bool
+    /// What it is made of, for wear: see wear.blood. 0 guesses from the roughness.
+    pub made: u32
 }
 
-pub fn clay(hex: u32, rough: f32, cell: f32) -> Clay { Clay { lumps: [], spots: [], m: ID, twin: false, hex, rough, cell, fur: 0.0, ghost: false } }
+pub fn clay(hex: u32, rough: f32, cell: f32) -> Clay { Clay { lumps: [], spots: [], m: ID, twin: false, hex, rough, cell, fur: 0.0, ghost: false, made: 0 } }
 
 priv fn Clay.put(mut c: Clay, shape: u32, m: M, a: f32, b: f32, d: f32, r0: f32, r1: f32, k: f32) { c.lumps.push(Lump { shape, how: ADD, m, a, b, c: d, r0, r1, k }) }
 pub fn Clay.egg(mut c: Clay, x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32, k: f32) { let m = c.m.go(x, y, z); c.put(EGG, m, rx, ry, rz, 0.0, 0.0, k) }
@@ -142,6 +144,9 @@ priv fn Clay.room(c: Clay) -> [f32; 6] {
     v
 }
 
+/// Rough is cloth, shiny is metal, and leather is in between.
+priv fn Clay.stuff(c: Clay) -> u32 { if c.made > 0 { c.made } else if c.fur > 0.0 { OF_FUR } else if c.rough <= 0.46 { OF_METAL } else if c.rough < 0.78 { OF_LEATHER } else { OF_CLOTH } }
+
 /// Skin every piece at the pen. Creases, and places close under another piece, come out darker.
 pub fn Pen.cast(mut p: Pen, all: [Clay]) {
     let rooms: Vec<[f32; 6]> = []
@@ -189,6 +194,7 @@ priv fn Pen.skin(mut p: Pen, all: [Clay], rooms: Vec<[f32; 6]>, me: u64) {
     p.ink(all[me].hex)
     let (r0, g0, b0) = (p.r, p.g, p.b)
     p.rough = all[me].rough
+    let made = all[me].stuff()
     let step: [u64; 3] = [1, nx, nx * ny]
     for k in 0..nz - 1 { for j in 0..ny - 1 { for i in 0..nx - 1 {
         let o = (k * ny + j) * nx + i
@@ -262,6 +268,7 @@ priv fn Pen.skin(mut p: Pen, all: [Clay], rooms: Vec<[f32; 6]>, me: u64) {
             cg = sim.mix(cg, p.g * tone, w)
             cb = sim.mix(cb, p.b * tone, w)
         }
+        p.made = made
         p.r = cr
         p.g = cg
         p.b = cb

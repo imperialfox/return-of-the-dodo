@@ -21,6 +21,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 - With a pull request open, GitHub's machines run that same choice. Leave it to them and don't repeat it here.
 - After a failure, `node scripts/test.mjs --failed`. Don't rerun what passed when nothing it covers has changed.
 - The full set runs once, on the joined game, before a page update: put the label `full` on that pull request. Nowhere else.
+- A change to the looks may not make a picture more than 10% slower: GitHub draws it against main with `tests/cost.cjs`. If it is worth more, say why and give the pull request the label `heavier`. Leave costly detail out below High (`LEVELS` in `web/gl.js`, `share` in `game/art/part.blood`).
 - A new suite must be listed in `scripts/test.mjs`, and a new file in `game/` or `web/` needs a rule there saying which suites cover it.
 
 ## Commands
@@ -71,6 +72,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Blood and other marks on floors and walls | `blood test game/app/blood_tests.blood`, `node tests/blood.cjs mouse`, `touch`, `pad` |
 | Horde mode | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
 | How enemies' bodies bend | `blood test game/art`, `node tests/foe.cjs`, `node tests/spots.cjs <older commit> --expect "enemy"` |
+| How worn enemies look, with a sheet of the four levels | `blood test game/art`, `node tests/wear.cjs mouse <folder>`, `touch`, `pad` |
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
 | Menu pointer | `node tests/pointer.cjs` |
 | Saves in a browser | `node tests/saves.cjs` |

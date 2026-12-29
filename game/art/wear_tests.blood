@@ -1,0 +1,132 @@
+/// The wear of an enemy: its state may change, never who it is.
+namespace art
+
+/// What a clerk always has, however ragged: the part it is on, its colour, and what it is made of. Change this list only when the clerk himself is changed.
+priv const CLERK_IS: [(u32, u32, u32); 10] = [
+    // The cap: green crown, darker band, gold badge, black peak.
+    (CAP, 0x5c6a3a, OF_CLOTH), (CAP, 0x3b4526, OF_CLOTH), (CAP, GILT, OF_METAL), (CAP, 0x2a2320, OF_LEATHER),
+    // The green coat and its skirt, a brown belt, white at the throat, dark boots.
+    (BODY, 0x687040, OF_CLOTH), (SKIRT, 0x687040, OF_HEM), (BODY, LEATHER, OF_LEATHER), (BODY, CLOTH_WHITE, OF_CLOTH), (SHIN, 0x33271f, OF_LEATHER),
+    // Grey-brown fur.
+    (HEAD, 0x8d7b6a, OF_FUR),
+]
+
+/// Whether a good deal of model `m` is of this colour, in whatever light, and made of this.
+priv fn has(m: Mesh, hex: u32, made: u32) -> bool {
+    let p = pen()
+    p.ink(hex)
+    let n: u32 = 0
+    let i: u64 = 0
+    while i < m.v.len() {
+        let (r, g, b) = (m.v[i + 6], m.v[i + 7], m.v[i + 8])
+        let same = (r * p.r + g * p.g + b * p.b) / ((r * r + g * g + b * b) * (p.r * p.r + p.g * p.g + p.b * p.b)).sqrt()
+        let light = (r + g + b) / (p.r + p.g + p.b)
+        if same > 0.995 && light > 0.6 && light < 1.5 && ((0.0 - m.v[i + 13]) * 127.0 + 0.5).to_u32() / 16 == made { n += 1 }
+        i += STRIDE
+    }
+    n >= 20
+}
+
+test "a clerk is still a clerk" {
+    for (part, hex, made) in CLERK_IS { assert has(model(M_FOE + part), hex, made) }
+}
+
+priv fn clerks(n: u64, scruff: f32) -> (sim.Sim, Scene) {
+    let s = sim.Sim.new(5)
+    for i in 0..n { s.add_mob(sim.CLERK, i.to_f32() * 2.0, 0.0, 0.0, 0.0, 1.0, 0) }
+    let c = Scene.new()
+    c.scruff = scruff
+    for i in 0..n { c.mob(s, i, i.to_f32() * 2.0, 0.0, 0.0, 0.016) }
+    (move s, move c)
+}
+
+/// What is drawn, without the mends: model and place.
+priv fn frame_of(c: Scene) -> Vec<f32> {
+    let out: Vec<f32> = []
+    let i: u64 = 0
+    while i < c.runs.len() {
+        if c.runs[i] < M_MEND || c.runs[i] >= M_MEND_END {
+            out.push(c.runs[i].to_f32())
+            for k in 0..12u64 { out.push(c.inst[c.runs[i + 1].to_u64() * INST + k]) }
+        }
+        i += 4
+    }
+    move out
+}
+
+priv fn mends_of(c: Scene) -> Vec<u32> {
+    let out: Vec<u32> = []
+    let i: u64 = 0
+    while i < c.runs.len() { if c.runs[i] >= M_MEND && c.runs[i] < M_MEND_END { out.push(c.runs[i]) }; i += 4 }
+    move out
+}
+
+test "at every level it is the same clerk, standing the same way, with the same things" {
+    let (_a, clean) = clerks(1, 0.0)
+    let was = frame_of(clean)
+    assert was.len() > 100 && mends_of(clean).len() == 0
+    for l in LEVELS { let (_s, c) = clerks(1, l.1); assert frame_of(c) == was }
+}
+
+test "the mends come with wear, differ from one to the next, and are the same for everybody" {
+    let few: u64 = 0
+    let most: u64 = 0
+    let kinds: Vec<Vec<u32>> = []
+    for n in 1..9u64 {
+        let (s, _c) = clerks(n, 1.0)
+        let worn = Scene.new()
+        worn.scruff = 0.67
+        worn.mob(s, n - 1, 0.0, 0.0, 0.0, 0.016)
+        few += mends_of(worn).len()
+        let c = Scene.new()
+        c.scruff = 1.0
+        c.mob(s, n - 1, 0.0, 0.0, 0.0, 0.016)
+        let d = Scene.new()
+        d.scruff = 1.0
+        d.mob(s, n - 1, 0.0, 0.0, 0.0, 0.016)
+        assert mends_of(c) == mends_of(d)
+        most += mends_of(c).len()
+        let new = true
+        for k in kinds { if k == mends_of(c) { new = false } }
+        if new { kinds.push(mends_of(c)) }
+    }
+    assert few > 8 && most > few && kinds.len() >= 5
+}
+
+test "most clerks are ordinary, a few are fresh and a few are past saving" {
+    let s = sim.Sim.new(12)
+    let c = Scene.new()
+    for _i in 0..400u32 { s.add_mob(sim.CLERK, 0.0, 0.0, 0.0, 0.0, 1.0, 0) }
+    let n: [u32; 4] = [0, 0, 0, 0]
+    for i in 0..400u64 { let w = c.wear(s, i).much; for j in 0..4u64 { if w == LEVELS[j].1 { n[j] += 1 } } }
+    assert n[0] + n[1] + n[2] + n[3] == 400
+    assert n[1] > n[2] && n[2] > n[0] && n[0] > 30 && n[3] > 25 && n[3] < 80
+}
+
+test "a cap that is gone leaves a finished head, and nothing else changes" {
+    let (s, c) = clerks(1, 1.0)
+    let all = frame_of(c)
+    s.mobs[0].bare = .Some(true)
+    let d = Scene.new()
+    d.scruff = 1.0
+    d.mob(s, 0, 0.0, 0.0, 0.0, 0.016)
+    assert frame_of(d).len() == all.len() - 13
+    for q in mends_of(d) { assert q != M_MEND + 5 }
+}
+
+test "in a crowd the small mends are left out" {
+    let (s, _c) = clerks(1, 1.0)
+    let near: u64 = 0
+    let far: u64 = 0
+    for seed in 0..12u64 {
+        s.seed = seed
+        for crowd in [1u32, 30] {
+            let c = Scene.new()
+            c.scruff = 1.0
+            c.crowd = crowd
+            c.mob(s, 0, 0.0, 0.0, 0.0, 0.016)
+            if crowd == 1 { near += mends_of(c).len() } else { far += mends_of(c).len() }
+        }
+    }
+    assert far > 0 && far * 2 < near
+}

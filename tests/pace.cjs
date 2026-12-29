@@ -52,7 +52,7 @@ const { open } = require('./driver.cjs');
   const drawn = await g.page.evaluate(() => {
     const r = window.dodo.r, gl = r.gl, models = new Set(), used = new Set(), use = r.use, bind = gl.bindVertexArray, was = [r.quality, r.scale];
     gl.getError();
-    r.use = function (n) { used.add(n); return use.call(this, n); };
+    r.use = function (n) { const u = use.call(this, n); used.add(Object.keys(this.prog).find((k) => this.prog[k].u === u)); return u; };
     gl.bindVertexArray = function (v) { models.add(v); return bind.call(this, v); };
     const t = performance.now(); r.rehearse(); const ms = Math.round(performance.now() - t);
     delete r.use; delete gl.bindVertexArray;

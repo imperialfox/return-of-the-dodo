@@ -5,6 +5,8 @@ namespace art
 /// Ten numbers for each enemy, by its kind in the rules. A hundred later is the same with every detail, for a page that shows them up close; the game never asks for those.
 pub const M_FOE: u32 = 240
 pub const M_FOE_END: u32 = 440
+/// The same enemies again with under half of the triangles, for weak machines and great crowds: this much further on. Same bones, same places.
+pub const FOE_PLAIN: u32 = 200
 
 priv const BODY: u32 = 0
 priv const HEAD: u32 = 1
@@ -14,6 +16,7 @@ priv const THIGH: u32 = 4
 priv const SHIN: u32 = 5
 priv const TAIL: u32 = 6
 priv const SKIRT: u32 = 7
+priv const CAP: u32 = 8
 
 priv const GILT: u32 = 0xd9a441
 priv const HIDE: u32 = 0x6b4226
@@ -42,9 +45,12 @@ pub fn ape(kind: u32) -> Ape {
 // ── models ───────────────────────────────────────────────────────────────────────
 
 /// One part of an enemy. From where the game sees them a wider net does.
-pub fn Pen.foe(mut p: Pen, kind: u32, part: u32, near: bool) {
-    p.coarse = if near { 1.0 } else { 1.9 }
+pub fn Pen.foe(mut p: Pen, kind: u32, part: u32, net: f32) {
+    p.coarse = net
     let k = p.m
+    let q = ape(kind)
+    // How high the pen stands on a standing animal.
+    p.stand = if part == HEAD || part == CAP { q.hip + q.neck } else if part == UPPER { q.hip + q.arm_y } else if part == FORE { q.hip + q.arm_y - q.upper } else if part == SHIN { q.ankle + q.shin } else { q.hip }
     if sim.tusked(kind) || kind == sim.TRACKER { p.beast(kind, part) }
     else if kind != sim.MACAQUE { p.rat_part(kind, part) }
     else if part == BODY { p.ape_body() }
@@ -462,10 +468,18 @@ fn bend(s: M, tx: f32, ty: f32, tz: f32, l1: f32, l2: f32, px: f32, py: f32, pz:
     (hung(s.x, s.y, s.z, ex, ey, ez, fx, fy, fz), hung(ex, ey, ez, hx, hy, hz, fx, fy, fz))
 }
 
+/// The first of an enemy's models, as fine as this picture wants them.
+fn Scene.foe_model(c: Scene, kind: u32) -> u32 { M_FOE + kind * 10 + (if c.plain_foes { FOE_PLAIN } else { 0 }) }
+
+/// Whose hat is a piece of its own and can be shot off.
+pub fn doffs(kind: u32) -> bool { kind == sim.CLERK }
+
 /// `at` is where it stands, before its size. Everything is worked out in its own space, so a hand is on the gun wherever the gun is.
-pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, aim: f32, hurt: f32, load: f32, gun: u32, side: bool, since: f32) {
+pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, aim: f32, hurt: f32, load: f32, gun: u32, side: bool, since: f32, w: Wear, bare: bool) {
+    let clean = k
+    let k: Look = if w.much > 0.0 { k.aged(w) } else { k }
     let q = ape(kind)
-    let model = M_FOE + kind * 10
+    let model = c.foe_model(kind)
     let root = at.size(q.size)
     if fall > 0.0 { root = root.go(0.0, fall * 0.16, 0.0).pitch(0.0 - fall * 1.5).roll(fall * 0.3) }
     let up = 1.0 - fall
@@ -484,9 +498,12 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
     let calls = kind == sim.CARTOGRAPHER && mood == .Windup
     if calls { b.side += (since * 9.0).sin() * 0.16; b.twist = 0.0 }
     if fall > 0.0 { let e: f32 = if side { 1.0 } else { -1.0 }; b = Spine { tip: sim.mix(b.tip, 0.12, fall), side: sim.mix(b.side, 0.42 * e, fall), twist: sim.mix(b.twist, 0.2 * e, fall), long: false } }
-    c.draw(model + BODY, root.mul(body).grow(1.0 + breath * 0.010, 1.0, 1.0 + breath * 0.014), k.bent(b), true)
+    let chest = root.mul(body).grow(1.0 + breath * 0.010, 1.0, 1.0 + breath * 0.014)
+    c.draw(model + BODY, chest, k.bent(b), true)
+    c.mends(kind, BODY, chest, clean, b, w, 1.0)
     let head = body.along(b, q.neck).go(0.0, 0.0, q.neck_z).yaw(0.0 - b.twist * up).roll(0.0 - b.side * 0.8 * up - sway * 0.8).pitch((0.0 - q.lean - gait * 0.05 - b.tip * 0.85) * up).yaw(scan * up).roll(aim * 0.12).size(q.head)
     c.draw(model + HEAD, root.mul(head), k, true)
+    if !bare && doffs(kind) { c.draw(model + CAP, root.mul(head), k, true); c.mends(kind, CAP, root.mul(head), clean, b, w, 1.0) }
     // The tail balances: it swings against the hips and hangs when there is nothing left to balance.
     let tail = Spine { tip: -0.10 - (ph + 0.5).sin() * 0.22 * gait, side: (t * 1.7).sin() * 0.30 * up - sway * 2.0, twist: 0.0, long: true }
     c.draw(model + TAIL, root.mul(body.go(0.0, q.tail_y, q.tail_z).pitch(fall * 0.8 - gait * 0.25)), k.bent(tail), true)
@@ -497,7 +514,7 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
     let hold = ID.go(q.grip_x + sway * 0.2, q.grip_y + bob + aim * 0.06 + breath * 0.004, q.grip_z).pitch(low - load - k.flash * 0.1).yaw(low * 0.75)
     let armed = fall < 0.5 && !calls && kind != sim.TEMP
     let scale = 1.12 / q.size
-    if armed { c.draw(gun, root.mul(hold).size(scale), k, true) }
+    if armed { c.draw(gun, root.mul(hold).size(scale), clean, true) }
 
     for j in 0..2u32 {
         let e: f32 = if j == 0 { 1.0 } else { -1.0 }
@@ -514,7 +531,9 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
             let tilt = 0.0 - q.lean * 0.7 - sim.clampf((shin.z - hip.z) * 1.12 + sim.maxf(foot.z - hip.z, 0.0) * 0.25, -0.17, 0.21) / q.thigh * up
             // Leaning, not turning, so that the waist stays under the belt.
             let h = body.roll(e * 0.03 * gait)
-            c.draw(model + SKIRT, root.mul(M { bx: h.bx + h.cx * tilt, by: h.by + h.cy * tilt, bz: h.bz + h.cz * tilt, ..h }).grow(e, 1.0, 1.0), k, true)
+            let half = root.mul(M { bx: h.bx + h.cx * tilt, by: h.by + h.cy * tilt, bz: h.bz + h.cz * tilt, ..h }).grow(e, 1.0, 1.0)
+            c.draw(model + SKIRT, half, k, true)
+            c.mends(kind, SKIRT, half, clean, b, w, e)
         }
         // The foot is flat when it is down.
         c.draw(model + SHIN, root.mul(shin).grow(e, 1.0, 1.0), k, true)
@@ -538,8 +557,9 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
         if fall > 0.0 { want = blend(want, ID.go(arm.x + e * 0.30, arm.y + 0.22, arm.z - 0.02), fall) }
         let (upper, fore) = bend(arm, want.x, want.y, want.z, q.upper, q.fore, e * 0.85, -0.55, -0.45, e * -0.35, 0.0, 1.0)
         c.draw(model + UPPER, root.mul(upper).grow(e, 1.0, 1.0), k, true)
+        c.mends(kind, UPPER, root.mul(upper).grow(e, 1.0, 1.0), clean, b, w, e)
         c.draw(model + FORE, root.mul(fore).grow(e, 1.0, 1.0), k, true)
-        if kind == sim.TEMP && e > 0.0 && fall < 0.5 { c.draw(M_LEDGER, root.mul(fore.go(0.0, 0.0 - q.fore - 0.03, 0.0).pitch(sim.PI * 0.55)), k, true) }
+        if kind == sim.TEMP && e > 0.0 && fall < 0.5 { c.draw(M_LEDGER, root.mul(fore.go(0.0, 0.0 - q.fore - 0.03, 0.0).pitch(sim.PI * 0.55)), clean, true) }
         if calls { let h = fore.go(0.0, 0.0 - q.fore - 0.02, 0.0); c.draw(M_FLAG, root.mul(ID.go(h.x, h.y, h.z).roll(0.0 - e * (0.45 + wave * 0.4)).yaw(if e > 0.0 { 0.0 } else { sim.PI })).size(0.9), k, true) }
     }
 }
