@@ -4,8 +4,8 @@ export class Game {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`Could not load the game (${res.status}).`);
     const bytes = await res.arrayBuffer();
-    const { instance } = await WebAssembly.instantiate(bytes, {});
-    const g = new Game(instance.exports, seed);
+    const module = await WebAssembly.compile(bytes), g = new Game((await WebAssembly.instantiate(module, {})).exports, seed);
+    g.module = module; // for the helpers, who need not compile it again
     /** Which build this is: a recording plays back only on the one it was made with. */
     g.build = crypto.subtle?.digest('SHA-256', bytes).then((d) => Array.from(new Uint8Array(d).slice(0, 4), (v) => v.toString(16).padStart(2, '0')).join('')).catch(() => '');
     return g;
@@ -123,27 +123,74 @@ export class Game {
 /** Where the items' models start, and the places': see M_GOODS and M_WORLD. */
 export const GOODS = 800, WORLD = 1000;
 
-/** Build every model and texture. `note(done, total)` may be async, which keeps the page alive. */
-export async function furnish(game, r, note = async () => {}) {
-  // Everything there could be; numbers without a model come back empty. The same numbers are in game/art/models.blood.
-  const ids = [], some = (from, to) => { for (let i = from; i < to; i++) ids.push(i); };
-  some(0, GOODS + 128);
-  for (const [map, parts] of [[1, 13], [0, 40], [2, 5], [3, 26], [4, 5]]) some(WORLD + map * 50, WORLD + map * 50 + parts); // the Nest, the coast, the test room, the highlands, the mill of horde mode
-  const total = ids.length + 9;
-  let done = 0;
-  for (const id of ids) {
-    const m = game.mesh(id);
-    if (m) r.addMesh(id, m.v, m.i, id === WORLD + 1 || id === WORLD + 151);
-    await note(++done, total);
+/** Squeeze a model for the graphics card: 14 floats a vertex into 24 bytes (32 for the sea, which carries depth). */
+export function pack(v, i, sea) {
+  const n = v.length / 14, stride = sea ? 32 : 24, small = n < 65536;
+  const buf = new ArrayBuffer(n * stride), f = new Float32Array(buf), b = new Int8Array(buf), u = new Uint8Array(buf);
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  const c8 = (x) => Math.max(0, Math.min(255, Math.round(x * 255)));
+  for (let i = 0, a = 0, o = 0; i < n; i++, a += 14, o += stride) {
+    for (let k = 0; k < 3; k++) { const q = v[a + k]; f[o / 4 + k] = q; if (q < lo[k]) lo[k] = q; if (q > hi[k]) hi[k] = q; b[o + 12 + k] = Math.round(v[a + 3 + k] * 127); u[o + 16 + k] = c8(Math.sqrt(Math.max(v[a + 6 + k], 0))); }
+    b[o + 15] = Math.round(v[a + 13] * 127);
+    u[o + 19] = c8(v[a + 9]); u[o + 20] = c8(v[a + 10]); u[o + 21] = c8(v[a + 11] / 8); u[o + 22] = c8(v[a + 12]); u[o + 23] = c8(-v[a + 12]);
+    if (sea) { f[o / 4 + 6] = v[a + 6]; f[o / 4 + 7] = v[a + 7]; }
   }
-  r.noise = r.image(game.paint(1), 256, 256, true); await note(++done, total);
-  r.soil = r.image(game.paint(7), 512, 512, true); await note(++done, total);
-  r.turf = r.image(game.paint(8), 512, 512, true); await note(++done, total);
+  return { buf, idx: small ? new Uint16Array(i) : i, lo, hi, sea, small };
+}
+
+/** Do one job of furnishing: a model by its number, or `p` and the number of a texture. The same job gives the same answer in any copy of the game. */
+export function make(game, job) {
+  if (job[0] === 'p') return game.paint(+job.slice(1));
+  const id = +job, m = game.mesh(id);
+  return m && pack(m.v, m.i, id === WORLD + 1 || id === WORLD + 151);
+}
+
+/**
+ * Build every model and texture. `note(done, total)` may be async, which keeps the page alive.
+ * Helpers beside this program (crew.js) take a share of the work, a few jobs at a time. This one works through the same list, so a helper that is slow,
+ * or never answers, costs nothing but its help: whatever is still out at the end is simply done again here.
+ */
+export async function furnish(game, r, note = async () => {}, helpers = 0) {
+  // Everything there could be; numbers without a model come back empty. The same numbers are in game/art/models.blood.
+  const jobs = ['p7', 'p1', 'p0', 'p2', 'p4', 'p3', 'p8', 'p5', 'p6'], some = (from, to) => { for (let i = from; i < to; i++) jobs.push(String(i)); };
+  for (const [map, parts] of [[1, 13], [0, 40], [2, 5], [3, 26], [4, 5]]) some(WORLD + map * 50, WORLD + map * 50 + parts); // the Nest, the coast, the test room, the highlands, the mill of horde mode
+  some(0, GOODS + 128);
+  const total = jobs.length, made = new Set(), out = new Set(), got = [], paints = {}, crew = [];
+  let next = 0, helped = 0, wake = () => {};
+  const take = (n) => { const a = jobs.slice(next, next += n); return a; };
+  const keep = (job, what) => {
+    if (made.has(job)) return;
+    made.add(job); out.delete(job);
+    if (job[0] === 'p') paints[job] = what; else if (what) r.addMesh(+job, what);
+  };
+  if (game.module) for (let i = 0; i < helpers; i++) try {
+    const w = new Worker(new URL('crew.js', import.meta.url), { type: 'module' }), send = (n) => { const a = take(n); for (const j of a) out.add(j); if (a.length) w.postMessage(a); };
+    w.onmessage = ({ data }) => { if (data) { got.push(...data); send(BATCH); } else { send(BATCH); send(BATCH); } wake(); }; // two lots at a time, so that it never waits for the post
+    w.onerror = (e) => { e.preventDefault?.(); w.terminate(); };
+    w.postMessage(game.module); crew.push(w);
+  } catch { break; }
+  while (made.size < total) {
+    let job;
+    if (got.length) { const [j, what] = got.shift(); if (!made.has(j)) helped++; keep(j, what); }
+    else if ([job] = take(1), job) keep(job, make(game, job));
+    else {
+      // Only what the helpers hold is left. Give them a moment, then do it here.
+      await Promise.race([new Promise((ok) => { wake = ok; }), new Promise((ok) => setTimeout(ok, PATIENCE))]);
+      if (!got.length) { const [last] = [...out].slice(-1); keep(last, make(game, last)); }
+    }
+    await note(made.size, total);
+  }
+  for (const w of crew) w.terminate();
+  r.noise = r.image(paints.p1, 256, 256, true);
+  r.soil = r.image(paints.p7, 512, 512, true);
+  r.turf = r.image(paints.p8, 512, 512, true);
   r.lands = {}; r.maps = {}; r.covers = {}; // by map number
-  for (const [map, splat, chart, cover] of [[0, 0, 2, 5], [3, 3, 4, 6]]) {
-    r.covers[map] = r.texture(256, 256, r.gl.RGBA8, r.gl.RGBA, r.gl.UNSIGNED_BYTE, r.gl.NEAREST, game.paint(cover)); await note(++done, total);
-    r.lands[map] = r.image(game.paint(splat), 512, 512, false); await note(++done, total);
-    r.maps[map] = r.image(game.paint(chart), 512, 512, false); await note(++done, total);
+  for (const [map, splat, chart, cover] of [[0, 'p0', 'p2', 'p5'], [3, 'p3', 'p4', 'p6']]) {
+    r.covers[map] = r.texture(256, 256, r.gl.RGBA8, r.gl.RGBA, r.gl.UNSIGNED_BYTE, r.gl.NEAREST, paints[cover]);
+    r.lands[map] = r.image(paints[splat], 512, 512, false);
+    r.maps[map] = r.image(paints[chart], 512, 512, false);
   }
   r.bakeIcons(GOODS, 128);
+  return helped / total;
 }
+const BATCH = 6, PATIENCE = 120; // jobs a helper is handed at once, and the milliseconds its last ones are waited for
