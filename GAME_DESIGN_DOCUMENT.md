@@ -70,7 +70,7 @@ The beak keeps its job: anyone near who has not noticed the dodo is still pecked
 | Macaque | Fast flanker, burst gun | Chatter | Hold a wall |
 | Boar bailiff | Armoured charger | Snort and a wind-up | Dodge; it dazes itself on walls |
 | The Factor | Boss, a shot as wide as a doorway, armour, paid help | Soft while he loads or pays | Cover or a step aside, then shoot while his gun is open |
-| The Cartographer | Boss, calls rockets down on you | Flags in the air for a second, then red rings | A roof, a hard hit while he waves, or getting close |
+| The Cartographer | Boss, calls rockets down on you, at once and again at each third of his health | Flags in the air for a second, then red rings; later only the rings | A roof, a hard hit while he waves, or getting close |
 | The Chief Bailiff | Boss, tusks and a plate | Soft while dazed, slow to turn | Stand in front of something solid, then step aside |
 | The Tracker | Highlands only. Poor eyes, a good nose, teeth | Water, rain, chilli; stops short when hurt | Wade the river, or turn round and shoot it while it circles |
 

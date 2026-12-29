@@ -227,6 +227,7 @@ pub fn App.friends(mut a: App) {
     let crew = a.sim.crew()
     if crew < 2 { return }
     let small = a.ui.small
+    let taken: Vec<Box> = []
     for i in 0..crew {
         if i == a.sim.home || !a.sim.live(i) || a.nameless(i) { continue }
         let p = a.sim.spot(i)
@@ -239,14 +240,24 @@ pub fn App.friends(mut a: App) {
         let coat = a.coat_of(i)
         let name = a.name_of(i)
         let size: f32 = if small { 13.0 } else { 15.0 }
+        let m = sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z).to_u32()
+        let say = if far { "$name, ${m} m" } else { name }
+        // Two friends the same way have their names one above the other: away from the edge they are held at.
+        if far {
+            let half = sim.maxf(a.ui.width(HEAD, size, say) * 0.5, 23.0) + 4.0
+            let step: f32 = if qy > a.ui.h * 0.5 { -34.0 } else { 34.0 }
+            for _ in 0..crew {
+                for b in taken { if (b.x - qx).abs() < b.w + half && (b.y - qy).abs() < 32.0 { qy = b.y + step } }
+            }
+            taken.push(rect(qx, qy, half, 0.0))
+        }
         if down > 0.0 {
             let left = (down + 0.99).to_u32()
             a.ui.arc(qx, qy - 26.0, 13.0, 4.0, 0.0, 1.0, INK, 0.7)
             a.ui.arc(qx, qy - 26.0, 13.0, 4.0, 0.0, down / sim.DOWN, RED, 1.0)
             a.ui.label(HEAD, 13.0, qx, qy - 26.0, "$left", CREAM, 1.0, .Mid)
         } else { a.ui.bar(rect(qx - 23.0, qy + 11.0, 46.0, 5.0), hp, if hp < 0.35 { RED } else { LEAF }, 0.0) }
-        let m = sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z).to_u32()
-        a.ui.label(HEAD, size, qx, qy, if far { "$name, ${m} m" } else { name }, coat, 1.0, .Mid)
+        a.ui.label(HEAD, size, qx, qy, say, coat, 1.0, .Mid)
     }
 }
 

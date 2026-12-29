@@ -113,10 +113,10 @@ pub const TEA_SECOND: u32 = 3
 pub const DIPPED: u32 = 4
 pub const DIP_PRICE: u32 = 400
 pub const TEAS: [Tea; 4] = [
-    Tea { name: "Thick syrup", does: "80 more health", price: 600 },
-    Tea { name: "Green gunpowder", does: "reloads in half the time", price: 1200 },
-    Tea { name: "Lapsang sprint", does: "faster feet, longer wind", price: 1000 },
-    Tea { name: "Second cup", does: "gets you up again, once", price: 700 },
+    Tea { name: "Thick syrup", does: "+80 health", price: 600 },
+    Tea { name: "Green gunpowder", does: "Reload twice as fast", price: 1200 },
+    Tea { name: "Lapsang sprint", does: "Faster feet, longer wind", price: 1000 },
+    Tea { name: "Second cup", does: "Get up again, once", price: 700 },
 ]
 /// Second cups in the urn.
 priv const CUPS: u32 = 3
@@ -716,7 +716,7 @@ pub fn Sim.second_cup(mut s: Sim) -> bool {
 
 // ── spending ────────────────────────────────────────────────────────────────────────────────────
 
-/// What something in the mill offers. With `can` false it is only a remark.
+/// What something in the mill offers, in as few words as will do: the sign puts the price after them. With `can` false it is only a remark.
 pub struct Ask { pub say: str, pub price: u32, pub can: bool }
 
 fn remark(say: str) -> Ask { Ask { say: say.clone(), price: 0, can: false } }
@@ -736,7 +736,7 @@ pub fn Sim.station_ask(s: Sim, i: u64) -> Ask {
     let k = s.world.stations[i].kind
     if s.horde.len() == 0 || k < S_ENGINE || k > S_STILL { return remark("") }
     let lit = s.horde[0].power
-    if k == S_DIP { return if s.tea(DIPPED) { remark("Your tins are sticky already") } else { Ask { say: "Dip your tins in molasses: they stick to whatever they hit", price: DIP_PRICE, can: true } } }
+    if k == S_DIP { return if s.tea(DIPPED) { remark("Your tins are sticky already") } else { Ask { say: "Sticky tins", price: DIP_PRICE, can: true } } }
     if k == S_ENGINE { return s.motor_ask() }
     if k < S_RACK {
         let t = k - S_TEA
@@ -750,7 +750,7 @@ pub fn Sim.station_ask(s: Sim, i: u64) -> Ask {
         if !lit && t != TEA_HEALTH { return remark("The urn is cold. Start the engine") }
         if s.tea(t) { return remark("${q.name}: you have had yours") }
         if t == TEA_SECOND && s.horde[0].cups >= CUPS { return remark("The pot is empty") }
-        return Ask { say: "${q.name}: ${q.does}", price: q.price + (if t == TEA_SECOND { s.horde[0].cups * 500 } else { 0 }), can: true }
+        return Ask { say: q.does.clone(), price: q.price + (if t == TEA_SECOND { s.horde[0].cups * 500 } else { 0 }), can: true }
     }
     if k < S_BENCH {
         let r = RACKS[(k - S_RACK).to_u64()]
@@ -760,8 +760,9 @@ pub fn Sim.station_ask(s: Sim, i: u64) -> Ask {
         if h < 0 && at != 0 { return remark("$name: yours is at the ${shop_name(at)}") }
         if h < 0 { return Ask { say: move name, price: r.price, can: true } }
         let it = s.pro.worn[h.to_u64()]
-        if it.load >= fitted(it).mag && bag_count(s.pro.pack, it.round) >= r.spare { return remark("$name: you are full up") }
-        return Ask { say: "Rounds for $name", price: minof(r.price / 3, FILL_MOST), can: true }
+        let (mag, have) = (fitted(it).mag, bag_count(s.pro.pack, it.round))
+        if it.load >= mag && have >= r.spare { return remark("$name: you are full up") }
+        return Ask { say: "+${mag - minof(it.load, mag) + r.spare - minof(have, r.spare)} rounds", price: minof(r.price / 3, FILL_MOST), can: true }
     }
     s.shop_ask(k)
 }

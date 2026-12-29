@@ -246,7 +246,7 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
             if s.mobs[i].kind == TRACKER && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.9; return }
             if s.mobs[i].kind == FACTOR && s.mobs[i].flinch > 0.0 { s.drop_purse(i); return }
             // A hard enough knock and he loses count of his flags.
-            if s.mobs[i].kind == CARTOGRAPHER && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.8; s.foe_pot = maxf(s.foe_pot, 3.5); return }
+            if s.mobs[i].kind == CARTOGRAPHER && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.8; s.foe_pot = maxf(s.foe_pot, LOST_COUNT); return }
             if s.mobs[i].t >= s.mobs[i].warning() {
                 if s.mobs[i].kind == CARTOGRAPHER { s.shell(i); return }
                 if s.mobs[i].kind == FACTOR { s.pay(i); return }
@@ -656,7 +656,9 @@ fn Sim.strike_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, aimed: bool, luck: boo
     s.mobs[i].hp = if is_target(s.mobs[i].post) { maxf(was - d, 1.0) } else { was - d }
     if s.mobs[i].post == ASLEEP { s.mobs[i].post = 0 }
     s.mobs[i].flash = 1.0
-    if d > (if s.horde.len() > 0 { s.full_hp(s.mobs[i].kind) } else { b.hp }) * 0.16 || crit { s.mobs[i].flinch = 0.32; s.mobs[i].aim *= 0.35; if !is_boss(s.mobs[i].kind) { s.mobs[i].burst = 0 } }
+    // The Cartographer goes on shooting through any number of small wounds. With his flags up he does not.
+    if d > (if s.horde.len() > 0 { s.full_hp(s.mobs[i].kind) } else { b.hp }) * 0.16 || crit && !(s.mobs[i].kind == CARTOGRAPHER && s.mobs[i].mood == .Combat) { s.mobs[i].flinch = 0.32; s.mobs[i].aim *= 0.35; if !is_boss(s.mobs[i].kind) { s.mobs[i].burst = 0 } }
+    if s.mobs[i].kind == CARTOGRAPHER && s.mobs[i].mood == .Windup && d >= 40.0 { s.mobs[i].flinch = 0.32 }
     // It takes little to make him drop a purse, and a lot to stop somebody who has just been paid.
     if s.mobs[i].paying() && d >= 10.0 { s.mobs[i].flinch = 0.32 }
     if s.mobs[i].hurried() { s.mobs[i].flinch = 0.0 }
