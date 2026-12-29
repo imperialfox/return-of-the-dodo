@@ -358,7 +358,7 @@ void main() {
     c += hue * (uSunCol.rgb * 0.34 + uSky.rgb * 0.40) * e * away * 1.1 * (1.0 - smoothstep(0.25, 0.7, base.g));
   }
   c += vC.rgb * vM.y * 8.0 * vF.w;
-  c = mix(c, vec3(2.6, 2.3, 1.9), clamp(vFlash, 0.0, 1.0) * 0.75);
+  c = mix(c, vFlash < 0.0 ? vec3(2.4, 0.05, 0.03) : vec3(2.6, 2.3, 1.9), min(abs(vFlash), 1.0) * 0.75);
   o = vec4(fogged(c, vP), 1.0);
 }`,
 };

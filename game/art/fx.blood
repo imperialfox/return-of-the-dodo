@@ -158,7 +158,11 @@ priv fn Scene.strike(mut c: Scene, s: sim.Sim, x: f32, y: f32, z: f32, yaw: f32)
 
 /// How far a round rocks an enemy, and which way. For show: what they do next is up to the rules.
 @derive(Copy)
-pub struct Rock { pub yaw: f32, pub far: f32 }
+pub struct Rock {
+    pub yaw: f32, pub far: f32
+    /// Just hit where it hurts most: 1 fades to 0 with the flash, which is red as long as this lasts.
+    pub red: f32
+}
 
 priv fn Scene.rock(mut c: Scene, s: sim.Sim, x: f32, z: f32, yaw: f32, hurt: f32) {
     let near: f32 = 0.7
@@ -168,9 +172,23 @@ priv fn Scene.rock(mut c: Scene, s: sim.Sim, x: f32, z: f32, yaw: f32, hurt: f32
         if d < near && s.mobs[i].mood != .Dead { near = d; who = i.to_i64() }
     }
     if who < 0 { return }
-    while c.rocks.len() < s.mobs.len() { c.rocks.push(Rock { yaw: 0.0, far: 0.0 }) }
+    while c.rocks.len() < s.mobs.len() { c.rocks.push(Rock { yaw: 0.0, far: 0.0, red: 0.0 }) }
     let k = who.to_u64()
-    c.rocks[k] = Rock { yaw, far: sim.minf(c.rocks[k].far * 0.6 + 0.13 + hurt * 0.006, 0.5) }
+    c.rocks[k].yaw = yaw
+    c.rocks[k].far = sim.minf(c.rocks[k].far * 0.6 + 0.13 + hurt * 0.006, 0.5)
+}
+
+/// Whoever took a critical hit here, dead of it or not, flashes red.
+priv fn Scene.redden(mut c: Scene, s: sim.Sim, x: f32, z: f32) {
+    let near: f32 = 0.7
+    let who: i64 = -1
+    for i in 0..s.mobs.len() {
+        let d = sim.dist(s.mobs[i].x, s.mobs[i].z, x, z)
+        if d < near && s.mobs[i].flash > 0.5 { near = d; who = i.to_i64() }
+    }
+    if who < 0 { return }
+    while c.rocks.len() < s.mobs.len() { c.rocks.push(Rock { yaw: 0.0, far: 0.0, red: 0.0 }) }
+    c.rocks[who.to_u64()].red = 1.0
 }
 
 /// How far from a shot the birds in a tree will not put up with it, and how many seconds before others have settled there.
@@ -249,21 +267,24 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             let q = Bit { x: e.x + dx * reach - dz * off, y: y + (if mine { 0.78 } else { 0.72 }), z: e.z + dz * reach + dx * off, ..BIT }
             // No two alike: most are ordinary, one in six catches more of the powder. Glowing softly, they are all the same.
             let luck = if c.calm { 0.8 } else if c.rng.chance(0.17) { c.rng.range(1.25, 1.5) } else { c.rng.range(0.75, 1.1) }
-            let big = luck * hush
+            // The dodo's own is larger than life, because Ivan wants to see every shot. Enemies keep theirs, so theirs still read as danger and not as glare.
+            let flare: f32 = if mine && !c.calm { 1.35 } else { 1.0 }
+            let big = luck * hush * flare
+            let wide = g.wide * hush * flare
             let horn: f32 = if mine && horned(s, e.who) { 1.5 } else { 1.0 }
-            let life = if c.calm { 0.14 } else { g.life }
-            c.flame(q, e.b + c.rng.range(-0.05, 0.05), g.long * big, g.wide * hush * horn * c.rng.range(0.85, 1.2), life)
+            let life = if c.calm { 0.14 } else { g.life * sim.mix(1.0, flare, 0.7) }
+            c.flame(q, e.b + c.rng.range(-0.05, 0.05), g.long * big, wide * horn * c.rng.range(0.85, 1.2), life)
             for i in 0..g.arms {
                 // Side by side about the barrel; a single one takes either side by turns.
                 let side: f32 = if g.arms == 1 { if c.rng.chance(0.5) { 1.0 } else { -1.0 } } else { i.to_f32() / (g.arms - 1).to_f32() * 2.0 - 1.0 }
-                c.flame(q, e.b + side * g.turn * horn + c.rng.range(-0.12, 0.12), g.long * big * c.rng.range(0.4, 0.7), g.wide * hush * 0.62, life * 0.8)
+                c.flame(q, e.b + side * g.turn * horn + c.rng.range(-0.12, 0.12), g.long * big * c.rng.range(0.4, 0.7), wide * 0.62, life * 0.8)
             }
             // A revolver leaks at the cylinder as well.
             if id == 6 { for side in [-1.4f32, 1.4] { c.flame(Bit { x: q.x - dx * 0.42, z: q.z - dz * 0.42, ..q }, e.b + side, 0.42 * big, 0.10 * hush, life * 0.7) } }
             if c.calm { c.spawn(Bit { kind: .Glow, life, size: 0.6 * hush, r: 0.9, g: 0.5, b: 0.18, a: 0.6, ..q }) }
             else {
-                c.spawn(Bit { kind: .Flash, life: 0.036, size: g.wide * 1.9 * big, r: 6.0, g: 4.2, b: 2.0, spin: c.rng.range(0.0, 6.0), ..q })
-                c.spawn(Bit { kind: .Glow, life: g.life * 1.2, size: (0.45 + g.long * 0.3) * big, x: q.x + dx * 0.25, y: q.y + 0.15, z: q.z + dz * 0.25, r: 1.7, g: 0.7, b: 0.18, a: 0.6, ..q })
+                c.spawn(Bit { kind: .Flash, life: 0.036 * flare, size: g.wide * 1.9 * big * flare, r: 6.0, g: 4.2, b: 2.0, spin: c.rng.range(0.0, 6.0), ..q })
+                c.spawn(Bit { kind: .Glow, life: life * 1.2, size: (0.45 + g.long * 0.3) * big, x: q.x + dx * 0.25, y: q.y + 0.15, z: q.z + dz * 0.25, r: 1.7, g: 0.7, b: 0.18, a: 0.6, ..q })
             }
             // Burning grains thrown past the flame.
             for _i in 0..(g.sparks.to_f32() * luck * hush + 0.5).to_u32() {
@@ -322,6 +343,7 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
         .Impact => if in_view(s, e.x, e.z) { c.strike(s, e.x, y, e.z, e.b) }
         .HitMob | .Crit => {
             c.rock(s, e.x, e.z, e.b, e.a * (if e.kind == .Crit { 1.4 } else { 1.0 }))
+            if e.kind == .Crit { c.redden(s, e.x, e.z) }
             c.wound(s, e.x, e.z, e.a)
             c.bleed(s, e.x, e.z, e.b, if e.kind == .Crit { e.a * 1.3 } else { e.a }, in_view(s, e.x, e.z))
             let q = Bit { x: e.x, y: y + 0.7, z: e.z, vx: e.b.sin() * 2.4, vz: e.b.cos() * 2.4, ..BIT }
