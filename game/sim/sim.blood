@@ -231,7 +231,7 @@ pub fn Sim.add_mob(mut s: Sim, kind: u32, x: f32, z: f32, hx: f32, hz: f32, hr: 
 // ── the tick ────────────────────────────────────────────────────────────────────────────────────
 
 /// Advance exactly one `TICK`, for one dodo.
-pub fn Sim.tick(mut s: Sim, want: Intent) { s.tick_all([want]) }
+pub fn Sim.tick(mut s: Sim, want: Intent) { s.poses_tick(0, want); s.tick_all([want]) }
 
 /// Advance exactly one `TICK`, with what each dodo wants, in seat order. Everyone's copy must be given the same.
 pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
@@ -452,7 +452,7 @@ pub fn Sim.search_tick(mut s: Sim, dt: f32) {
 
 pub fn Sim.find_focus(mut s: Sim) {
     s.focus = .None
-    if s.phase == .Won || s.phase == .Lost { return }
+    if s.phase == .Won || s.phase == .Lost || s.me.airborne() { return }
     let best: f32 = 1.75
     let look = p2(s.me.yaw.sin(), s.me.yaw.cos())
     for i in 0..s.caches.len() {

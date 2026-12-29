@@ -85,7 +85,8 @@ pub fn App.keep_company(mut a: App, dt: f32) {
     }
     // Those who are out, or have said nothing yet, are not to be seen.
     let lobby = a.lobby.clone()
-    a.scene.guests.retain({ g => known && g.seat < n && g.seat != me && lobby.seats[g.seat].state != 2 && lobby.seats[g.seat].at.len() >= sim.LOOKS })
+    let pals = a.pal.on
+    a.scene.guests.retain({ g => pals && g.seat == PAL || known && g.seat < n && g.seat != me && lobby.seats[g.seat].state != 2 && lobby.seats[g.seat].at.len() >= sim.LOOKS })
     if !known { return }
     for i in 0..n {
         if i == me || lobby.seats[i].state == 2 || lobby.seats[i].at.len() < sim.LOOKS { continue }
