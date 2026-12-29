@@ -41,4 +41,11 @@ A slow roll after a flicker in the sky is thunder far off, never a gun. You hear
 
 You only see what you face, plus a small circle around you. The rings that appear around you are noises from things you cannot see.
 
+## What the music knows
+<!-- also: music tense tension drum drums danger calm quiet warning soundtrack -->
+
+On a trip the music follows the danger. It draws back and a slow drum starts when somebody is near, the drum quickens as they come closer, and a fight has a piece of its own. Afterwards it takes a few seconds to settle.
+
+It only knows what you could see or hear yourself. Quiet music does not mean there is nobody behind you.
+
 See also: [Fighting](fighting.md), [Guns](guns.md), [The Company](company.md)

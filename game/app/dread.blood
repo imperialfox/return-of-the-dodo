@@ -1,0 +1,93 @@
+/// How much danger the dodo knows it is in, and what the music makes of it.
+/// Only what the player could have noticed counts: enemies on the screen, sounds loud enough to hear, and being hit. An enemy
+/// creeping up from behind, or another player in the cane, changes nothing, or the music would be giving them away.
+namespace app
+
+/// The fight music comes in above the first and goes only below the second, so that it does not flicker between two pieces.
+pub const FIGHT_ON: f32 = 0.5
+pub const FIGHT_OFF: f32 = 0.25
+/// Nobody but a fighting enemy brings the fight music in, however near it stands.
+priv const WARY: f32 = 0.46
+/// Closer than this is as near as it gets, and this much further is no bother at all.
+priv const BESIDE: f32 = 4.0
+priv const REACH: f32 = 20.0
+/// Quieter than this, a sound is there but nobody would notice it.
+priv const FAINT: f32 = 0.02
+
+/// What a sound is worth, from how loud it reaches the ears. `mine` says it is this player's own.
+pub fn App.startle(mut a: App, e: sim.Event, gain: f32, mine: bool) {
+    if mine && e.kind == .Hurt { a.alarm = 1.0; return }
+    // A shot of one's own is a decision, not a surprise.
+    if mine && e.kind == .Shot && e.a < 10.0 { a.alarm = sim.maxf(a.alarm, 0.6); return }
+    if gain < FAINT { return }
+    let near = sim.sat(gain).sqrt()
+    let v: f32 = match e.kind {
+        .Shot => 0.15 + near * 0.85,
+        .Blast => 0.15 + near * 0.85,
+        .Alert => 0.35 + near * 0.6,
+        .Notice => 0.2 + near * 0.26,
+        .Snort => 0.2 + near * 0.26,
+        .Lost => 0.2 + near * 0.26,
+        // The staff's steps, never another player's.
+        .Step => if e.a >= 10.0 { 0.12 + near * 0.34 } else { 0.0 },
+        _ => 0.0,
+    }
+    a.alarm = sim.maxf(a.alarm, v)
+}
+
+/// The most worrying enemy in view: how near it is, and what it is up to.
+pub fn App.menace(a: App) -> f32 {
+    let hush = a.sim.hushed()
+    let worst: f32 = 0.0
+    for i in 0..a.sim.mobs.len() {
+        let mood = a.sim.mobs[i].mood
+        if mood == .Dead || a.sim.mobs[i].shown < 0.5 { continue }
+        let (x, z) = (a.sim.mobs[i].x, a.sim.mobs[i].z)
+        // The last of a shift makes no sound, so the music keeps quiet about it too until the dodo faces it.
+        if hush && !a.sim.can_see(x, z) { continue }
+        let near = sim.sat(1.0 - (sim.dist(x, z, a.sim.me.x, a.sim.me.z) - BESIDE) / REACH)
+        let v = if mood == .Combat || mood == .Windup || mood == .Charge { 0.6 + near * 0.4 }
+            else if mood == .Flee { near * 0.2 }
+            else if mood == .Idle || mood == .Wary { near * 0.4 }
+            else { 0.2 + near * (WARY - 0.2) }
+        worst = sim.maxf(worst, v)
+    }
+    worst
+}
+
+/// Danger builds over seconds as somebody comes nearer, jumps when a fight starts, and takes its time to settle.
+pub fn App.dread(mut a: App, dt: f32) {
+    if a.paused() { return }
+    if a.sim.phase == .Raid {
+        a.alarm = sim.maxf(a.alarm - dt * 0.2, 0.0)
+        let to = sim.maxf(a.menace(), a.alarm)
+        let up = if to > FIGHT_ON { 2.0f32 } else { 0.16 }
+        a.danger = if to > a.danger { sim.minf(a.danger + dt * up, to) } else { sim.maxf(a.danger - dt * 0.09, to) }
+    } else {
+        a.alarm = 0.0
+        a.danger = sim.maxf(a.danger - dt * 0.12, 0.0)
+    }
+    a.fight = a.danger > (if a.fight { FIGHT_OFF } else { FIGHT_ON })
+}
+
+/// Start a trip with a calm head.
+pub fn App.calm_down(mut a: App) {
+    a.danger = 0.0
+    a.alarm = 0.0
+    a.fight = false
+}
+
+/// How near and open the recorded piece sounds, 0 to 1. The quiet pieces draw back as somebody comes closer, which also leaves
+/// room to listen for them; the fight comes in from a distance and stands right here once it is at its worst. 1 is as recorded.
+pub fn App.open_up(a: App) -> f32 {
+    if a.sim.phase != .Raid || a.screen == .Title { return 1.0 }
+    if a.fight { 0.4 + 0.6 * sim.sat((a.danger - FIGHT_OFF) / 0.5) } else { 1.0 - 0.75 * sim.sat(a.danger / FIGHT_ON) }
+}
+
+/// How strongly the drum beats, 0 to 1. It waits until somebody is worth worrying about. Under a recording it stops when the fight
+/// piece comes in, which has a beat of its own.
+pub fn App.throb(a: App) -> f32 {
+    if a.sim.phase != .Raid || a.screen == .Title { return 0.0 }
+    let k = sim.sat((a.danger - 0.08) / 0.92)
+    if a.scored && a.set.tunes == 0 && a.fight { 0.0 } else { k }
+}

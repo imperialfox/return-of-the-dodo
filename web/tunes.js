@@ -3,11 +3,17 @@
 const PART = 20, LAP = [0.2, 0.3], REST = 2.5;
 // How much faster a piece goes at its most hurried.
 const RUSH = 0.16;
+// How a piece sounds when it has drawn right back: how loud, and the highest note that gets through.
+const BACK = [0.35, 420];
 // By number, as in App.tune (game/app/state.blood): file name, loudness, and how many seconds away before it starts over.
 const TUNES = [null, ['choclo', 0.75, 60], ['symphony', 0.46, Infinity], ['concerto', 0.85, 45], ['swan', 0.55, 90], ['cygnets', 0.5, 0]];
 
 export class Tunes {
-  constructor(c, to) { this.c = c; this.to = to; this.list = null; this.n = 0; this.seat = null; this.left = []; this.bad = []; this.kept = new Map(); this.rate = 1; this.turned = 0; this.find(); }
+  constructor(c, to) {
+    this.c = c; this.open = 1; this.to = c.createBiquadFilter(); this.to.type = 'lowpass'; this.to.frequency.value = 20000; this.to.Q.value = 0;
+    this.near = c.createGain(); this.to.connect(this.near); this.near.connect(to);
+    this.list = null; this.n = 0; this.seat = null; this.left = []; this.bad = []; this.kept = new Map(); this.rate = 1; this.turned = 0; this.find();
+  }
 
   /** Which pieces came with this copy? Without the whole list there are none, and the game makes its own music. */
   async find() {
@@ -38,9 +44,10 @@ export class Tunes {
   /** Can piece `n` be heard now? A part that will not load gives the game's own music the floor for a while. */
   has(n) { return !!(n && this.list && !(this.bad[n] > this.c.currentTime)); }
 
-  /** Every frame: the piece that should be playing, or 0, and how hurried it is, from 0 to 1. */
-  tick(n, rush = 0) {
+  /** Every frame: the piece that should be playing, or 0, how hurried it is, and how near it sounds: 1 is as recorded, 0 is through a wall. */
+  tick(n, rush = 0, open = 1) {
     const t = this.c.currentTime;
+    if (Math.abs(open - this.open) > 0.004) { this.open = open; this.near.gain.setTargetAtTime(BACK[0] + (1 - BACK[0]) * open, t, 0.35); this.to.frequency.setTargetAtTime(BACK[1] * (20000 / BACK[1]) ** open, t, 0.35); }
     // One small step at a time, so nobody hears it change, only that it has.
     if (t - this.turned > 0.6 || t < this.turned) { const to = 1 + RUSH * Math.round(rush * 10) / 10, d = to - this.rate; if (Math.abs(d) > 0.004) { this.turned = t; this.pace(this.rate + Math.sign(d) * Math.min(Math.abs(d), 0.012)); } }
     if (!this.has(n)) n = 0;

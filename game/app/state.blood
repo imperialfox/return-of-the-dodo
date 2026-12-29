@@ -177,6 +177,10 @@ pub struct App {
     /// Seconds until a new zoom is written down.
     pub zoom_t: f32
     pub danger: f32
+    /// The last thing heard or felt that was worth worrying about, fading. See dread.blood.
+    pub alarm: f32
+    /// Is the fight music on?
+    pub fight: bool
     /// The raid seed for the next trip, drawn when the hatch panel opens.
     pub next_seed: u64
     pub ticks: u64
@@ -249,7 +253,7 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], asks: 0, buzz: 0, kick: 0, hands: [], save_t: 0.0, zoom_t: 0.0,
-        danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
+        danger: 0.0, alarm: 0.0, fight: false, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
         cli: Cli.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
 }
@@ -609,14 +613,14 @@ pub fn App.hear(mut a: App) {
             for j in 0..a.hurts.len() { if !joined && !luck && !a.hurts[j].luck && a.hurts[j].t < 0.06 && sim.dist(a.hurts[j].x, a.hurts[j].z, e.x, e.z) < 1.0 { a.hurts[j].n += e.a; joined = true } }
             if !joined && (a.set.tally == 1 || luck) && a.hurts.len() < 24 { a.hurts.push(Tick { x: e.x, z: e.z, n: e.a, t: 0.0, crit: e.kind == .Crit, luck }) }
         }
+        a.startle(e, gain, mine)
         match e.kind {
             .HitMob => if mine { a.hit_t = 0.2; a.hit_kind = 0 }
             .Crit => if mine { a.hit_t = 0.28; a.hit_kind = 1 }
             .Kill => if mine { a.hit_t = 0.4; a.hit_kind = 2; a.buzz = 30; a.count(false) }
-            .Hurt => if mine { a.buzz = 40; a.danger = 1.0 }
-            .Shot => { a.danger = 1.0; if mine && e.a < 10.0 { a.gun_t = 0.0; a.count(true); a.kick = kick_of(e.a, a.set.rumble); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * JOLTS[(e.a.to_u64() + 5) % 6].1).to_u32() } }
-            .Alert => { a.danger = 1.0 }
-            .Blast => { a.danger = 1.0; if d < 14.0 { a.buzz = 90 } }
+            .Hurt => if mine { a.buzz = 40 }
+            .Shot => if mine && e.a < 10.0 { a.gun_t = 0.0; a.count(true); a.kick = kick_of(e.a, a.set.rumble); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * JOLTS[(e.a.to_u64() + 5) % 6].1).to_u32() }
+            .Blast => if d < 14.0 { a.buzz = 90 }
             .Death => if mine { a.buzz = 200 }
             _ => {}
         }
@@ -624,13 +628,12 @@ pub fn App.hear(mut a: App) {
     a.sim.events.clear()
 }
 
-/// Levels for the looping sounds, eased here so the host only has to follow.
 /// The recorded piece for this moment, by its number in web/tunes.js.
 /// El Choclo is the theme: the title and the Nest. Outside, the Symphony No. 5 while it is quiet, the concerto while something
 /// fights back, and Swan Lake once the cyclone is coming. A dodo that gets home has the little swans; one that does not, the lake.
 pub fn App.tune(a: App) -> u32 {
     if a.screen == .Title || a.sim.phase == .Base { 1 } else if a.sim.phase == .Won { 5 } else if a.sim.phase == .Lost { 4 }
-    else if a.danger > 0.3 { 3 } else if a.sim.storm() > 0.25 { 4 } else { 2 }
+    else if a.fight { 3 } else if a.sim.storm() > 0.25 { 4 } else { 2 }
 }
 
 /// How much faster the music goes, 0 to 1: with the crowd in the mill, and back to its own pace for the one that hides.
@@ -660,14 +663,13 @@ pub fn App.grumble(mut a: App, dt: f32) {
     a.scene.light_flash = sim.maxf(a.scene.light_flash, a.scene.rng.range(0.10, 0.18))
 }
 
+/// Levels for the looping sounds, eased here so the host only has to follow.
 priv fn App.breathe(mut a: App, dt: f32) {
     let raid = a.sim.world.outdoors()
     let s = a.sim.storm()
     let shore = if a.sim.world.map == sim.HIGH { 0.6 * sim.sat(1.0 - a.sim.world.bank(a.sim.me.x, a.sim.me.z) / 14.0) } else if raid { sim.sat(1.0 - a.sim.world.bank(a.sim.me.x, a.sim.me.z) / 40.0) } else { 0.0 }
     let inside = if a.sim.world.inside(a.sim.me.x, a.sim.me.z) >= 0 { 0.45f32 } else { 1.0 }
-    let fight = false
-    for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].mood == .Combat || a.sim.mobs[i].mood == .Charge { fight = true } }
-    a.danger = if fight { 1.0 } else { sim.maxf(a.danger - dt * 0.12, 0.0) }
+    a.dread(dt)
     let low = if a.sim.phase == .Raid { sim.sat(1.0 - a.sim.me.hp / a.sim.max_hp() / 0.4) } else { 0.0 }
     a.grumble(dt)
     a.air.clear()
@@ -677,5 +679,6 @@ priv fn App.breathe(mut a: App, dt: f32) {
         if raid { 0.0 } else { 1.0 }, a.danger, low, still, a.set.sfx, a.set.music, a.set.ambience, if a.sim.world.in_cane(a.sim.me.x, a.sim.me.z) { 1.0 } else { 0.0 },
         if a.taped && a.set.guns == 0 { 1.0 } else { 0.0 }, if a.scored && a.set.tunes == 0 { a.tune().to_f32() } else { 0.0 }, a.sim.rain() * inside,
         if inside < 1.0 { 1.0 } else { 0.0 }, a.sim.rained() * inside * (1.0 - a.danger) * (1.0 - shore * 0.6), a.rush(),
+        0.0, a.open_up(), a.throb(),
     ] { a.air.push(v) }
 }
