@@ -154,6 +154,7 @@ pub fn App.tags(mut a: App, it: sim.Item, b: Box) {
     if it.fit != 0 {
         let y = b.y + 5.0
         for k in 0..3u32 { if it.part(k) != 0 { a.ui.fill(rect(b.x + 5.0, y, 6.0, 6.0), 0x07100f, 0.9, 3.0); a.ui.fill(rect(b.x + 6.0, y + 1.0, 4.0, 4.0), LEAF, 1.0, 2.0); y += 8.0 } }
+        if it.rum() { a.ui.fill(rect(b.x + 5.0, y, 6.0, 6.0), 0x07100f, 0.9, 3.0); a.ui.fill(rect(b.x + 6.0, y + 1.0, 4.0, 4.0), 0xe08a4a, 1.0, 2.0) }
     }
     let size = sim.clampf(b.h * 0.27, 12.0, 17.0)
     // At the counter a coin says that he pays more for it today; elsewhere at home an arrow says that it came back with you last time.
@@ -272,8 +273,8 @@ priv fn App.detail(mut a: App, b: Box) {
     let small = a.ui.small
     a.keeper(it, rect(b.x + 6.0, b.y + b.h * 0.5 - (if small { 26.0 } else { 38.0 }), if small { 52.0 } else { 76.0 }, if small { 52.0 } else { 76.0 }))
     let x = b.x + (if small { 64.0 } else { 94.0 })
-    a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, b.y + (if small { 14.0 } else { 20.0 }), a.sim.defs[i].name, ink_of(a.sim.defs[i].rarity), 1.0, .Left)
-    let asked = a.sim.defs[i].name.clone()
+    a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, b.y + (if small { 14.0 } else { 20.0 }), a.sim.called(it), ink_of(a.sim.defs[i].rarity), 1.0, .Left)
+    let asked = a.sim.called(it)
     a.ask_about(it.id, rect(x - 4.0, b.y, b.w - (x - b.x) - a.acts(it) - 8.0, b.h), x + a.ui.width(HEAD, if small { 16.0 } else { 20.0 }, asked), b.y + (if small { 14.0 } else { 20.0 }))
     if a.screen == .About { return }
     let stats = a.stats_of(it)
@@ -325,8 +326,8 @@ priv fn App.detail(mut a: App, b: Box) {
 
 /// The names of what is bolted on to a gun. A controller has no boxes to press, so it is told what X does.
 priv fn App.parts_of(a: App, it: sim.Item) -> str {
-    let s = ""
-    let first = true
+    let s = if it.rum() { "From the Rum Still: ${sim.rum_does(it.id)}" } else { "" }
+    let first = !it.rum()
     for k in 0..3u32 {
         let p = it.part(k)
         if p == 0 { continue }

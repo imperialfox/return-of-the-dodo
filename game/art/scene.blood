@@ -269,7 +269,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     for q in w.props {
         // The Nest has rugs of its own: see nest.blood.
         if w.map == 1 && q.kind == .Rug { continue }
-        let id = stand_in(q.kind, q.v)
+        let id = if w.map == sim.MILL && q.kind == .Workbench { M_MILL_BENCH } else { stand_in(q.kind, q.v) }
         let y = w.y(q.x, q.z)
         let tall = q.kind == .Palm || q.kind == .Tree || q.kind == .Ebony || q.kind == .Filao || q.kind == .Traveller || q.kind == .Basalt || q.kind == .Chimney || q.kind == .Mast || q.kind == .Shelf
         // A bridge stands at the height of the water, and its deck at the height of a jetty's.
@@ -293,7 +293,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
             bins[M_TABLE_LAMP.to_u64()].push(Still { mesh: M_TABLE_LAMP, x: q.x, z: q.z, reach: 2.5, m: l, look: PLAIN })
         }
         if q.kind == .Stove { let p = m.go(0.0, 0.5, 0.9); c.lamps.push(Lamp { x: p.x, y: p.y, z: p.z, r: 1.0, g: 0.42, b: 0.14, reach: 6.5, life: 0.0 }) }
-        if q.kind == .Workbench { let p = m.go(-0.8, 1.3, 0.3); c.lamps.push(Lamp { x: p.x, y: p.y, z: p.z, r: 1.0, g: 0.62, b: 0.26, reach: 6.0, life: 0.0 }) }
+        if q.kind == .Workbench && w.map != sim.MILL { let p = m.go(-0.8, 1.3, 0.3); c.lamps.push(Lamp { x: p.x, y: p.y, z: p.z, r: 1.0, g: 0.62, b: 0.26, reach: 6.0, life: 0.0 }) }
         if q.kind == .Vat { let p = m.go(0.0, 0.3, 1.6); c.lamps.push(Lamp { x: p.x, y: p.y, z: p.z, r: 0.9, g: 0.35, b: 0.1, reach: 4.5, life: 0.0 }) }
     }
     if w.map == 1 {
@@ -310,6 +310,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
         // What the engine lights. Until it runs there are only the oil lamps; see `shine`.
         for q in [sim.p2(-12.0, -9.0), sim.p2(-18.0, 1.5), sim.p2(-6.0, 2.0), sim.p2(-12.0, 9.5), sim.p2(3.0, 3.0), sim.p2(16.5, 3.2), sim.p2(2.0, 11.5), sim.p2(17.0, 11.5), sim.p2(4.0, -11.0), sim.p2(11.0, -10.0), sim.p2(18.0, -10.0), sim.p2(2.5, -4.0), sim.p2(13.0, -3.5)] { c.lamps.push(Lamp { x: q.x, y: 2.9, z: q.z, r: 1.0, g: 0.84, b: 0.58, reach: 9.5, life: 1.0 }) }
     }
+    if w.map == sim.MILL { c.lamps.push(Lamp { x: BULB.0 + 0.5, y: BULB.1, z: BULB.2, r: 1.0, g: 0.70, b: 0.34, reach: 7.0, life: 1.0 }) }
     if w.outdoors() { c.meadow(w, mut bins) }
     c.plant(bins)
 }

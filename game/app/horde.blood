@@ -243,6 +243,7 @@ pub fn App.parts_up(mut a: App) {
 
 /// How far along the engine or the boiler is while it has to be held, from anywhere in the mill, and a red ring over whoever is after it.
 priv fn App.held_up(mut a: App) {
+    a.left_up()
     let list = a.sim.horde[0].drills.clone() ?? []
     for d in list {
         for q in a.sim.world.stations.clone() {
@@ -260,6 +261,19 @@ priv fn App.held_up(mut a: App) {
             let (x, y, _w) = a.place(a.sim.mobs[i].x, 1.75, a.sim.mobs[i].z)
             a.ui.fill(rect(x - 8.0, y - 8.0, 16.0, 16.0), INK, 0.6, 8.0)
             a.ui.arc(x, y, 8.0, 3.0, 0.0, 1.0, RED, 1.0)
+        }
+    }
+}
+
+/// A gun left with the bench or the still: how long it will be, and then that it is ready.
+priv fn App.left_up(mut a: App) {
+    let list = a.sim.horde[0].shops.clone() ?? []
+    for q in list {
+        for p in a.sim.world.stations.clone() {
+            if p.kind != q.kind || sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z) < 2.0 { continue }
+            let ink: u32 = if q.kind == sim.S_STILL { 0xe08a4a } else { 0xffd28a }
+            let all = sim.craft_time(q.kind, a.sim.lit())
+            a.lead(sim.p2(p.x, p.z), ink, if q.t > 0.0 { "${q.t.ceil().to_u32()}" } else { "Ready" }, a.sim.called(q.gun), if q.t > 0.0 { sim.sat(1.0 - q.t / all) } else { 1.0 })
         }
     }
 }

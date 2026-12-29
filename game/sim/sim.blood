@@ -205,7 +205,7 @@ pub fn Sim.add_mob(mut s: Sim, kind: u32, x: f32, z: f32, hx: f32, hz: f32, hr: 
     let b = breed(kind)
     let yaw = s.rng.range(-PI, PI)
     s.mobs.push(Mob {
-        down: .None,
+        down: .None, burn: .None, tipsy: .None,
         kind, x, z, px: x, pz: z, yaw, hp: s.full_hp(kind), mood: .Idle, t: s.rng.range(0.0, 3.0), notice: 0.0, lx: x, lz: z,
         hx, hz, hr, gx: x, gz: z, going: false, path: [], step: 0, think: s.rng.f() * 0.2, repath: 0.0, sees: false,
         held: 0.0, cool: 0.0, burst: 0, load: if b.gun > 0 { gun_of(b.gun).mag } else { 0 }, reload: 0.0, aim: 0.0,
@@ -239,11 +239,11 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         } else { on = true }
     }
     if !on { if s.horde.len() > 0 { s.onlookers(dt) }; s.sit(s.home); return }
-    if !s.bent(C_CLOCK) { s.t += dt }
+    if !s.bent(C_CLOCK) && s.house.game.stage == NO_PLAY { s.t += dt }
     for i in 0..crew {
         s.sit(i)
         if s.phase == .Won || s.phase == .Lost { continue }
-        let want = if i < wants.len() { wants[i] } else { idle_intent() }
+        let want = s.leashed(i, if i < wants.len() { wants[i] } else { idle_intent() })
         s.player_tick(if s.down > 0.0 { crawling(want) } else if s.stunned() { rooted(want) } else { want }, dt)
         s.lift_tick(dt)
         if s.phase == .Raid { s.tally.time = s.t }
@@ -266,6 +266,7 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
     }
     s.bend_tick(dt)
     s.down_tick(dt)
+    s.match_tick(dt)
     for i in 0..crew {
         // Alone, the last look round still happens on the tick it all ends. Among several, the fallen touch nothing.
         if crew > 1 && !s.up(i) { continue }
@@ -296,7 +297,7 @@ pub fn Sim.raid_tick(mut s: Sim, dt: f32) {
         }
     }
     s.anyone()
-    let before = if s.bent(C_CLOCK) { s.t } else { s.t - dt }
+    let before = if s.bent(C_CLOCK) || s.house.game.stage != NO_PLAY { s.t } else { s.t - dt }
     if before < STORM_AT && s.t >= STORM_AT { s.say_all("The wind has turned. A cyclone is coming ashore."); s.emit(.Thunder, s.me.x + 20.0, s.me.z, 0.5, 0.0) }
     if before < STORM_FULL && s.t >= STORM_FULL { s.say_all("The cyclone is here. Get out."); s.emit(.Thunder, s.me.x, s.me.z, 1.0, 0.0) }
     if s.storm() > 0.35 && s.rng.chance(0.0022) { s.emit(.Thunder, s.me.x + s.rng.range(-30.0, 30.0), s.me.z - 20.0, s.rng.range(0.4, 1.0), 0.0) }
@@ -322,7 +323,7 @@ pub fn Sim.raid_tick(mut s: Sim, dt: f32) {
 /// Stand in a way out for long enough and you are gone.
 priv fn Sim.exit_tick(mut s: Sim, dt: f32) {
     let here: i32 = -1
-    for i in 0..s.world.exits.len() {
+    for i in 0..(if s.house.game.on() { 0u64 } else { s.world.exits.len() }) {
         let e = s.world.exits[i]
         if dist(s.me.x, s.me.z, e.x, e.z) < e.r { here = i.to_i32() }
     }

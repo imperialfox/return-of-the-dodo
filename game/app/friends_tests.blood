@@ -159,3 +159,30 @@ test "what is said in the Nest goes with where a dodo stands" {
     types(mut a, "/name sir sam")
     assert a.called() == "Sir Sam"
 }
+
+test "games are started by typing, and every copy keeps the same score" {
+    let q = two()
+    types(mut q.b, "/ffa")
+    assert !q.b.cli.ok && q.b.cli.word.contains("in charge")
+    types(mut q.a, "/score")
+    assert !q.a.cli.ok
+    types(mut q.a, "/guns shot")
+    types(mut q.a, "/bestof 5")
+    types(mut q.a, "/handicap pigeon 20")
+    types(mut q.a, "/duel pigeon")
+    on(mut q, 5)
+    let g = q.b.sim.house.game
+    assert g.kind == sim.PLAY_DUEL && g.need == 3.0 && g.hand[1] == 20 && q.b.sim.pro.worn[0].id == sim.G_SHOT && q.a.voided() && q.b.voided()
+    assert reads(q.b, "A duel: Raphus against you") && reads(q.a, "Only shotguns")
+    on(mut q, 190)
+    assert q.a.sim.house.game.stage == sim.GOING && q.b.gaming()
+    types(mut q.b, "/score")
+    assert q.b.cli.ok && q.b.cli.lines.len() == 3
+    types(mut q.a, "/tag pigeon")
+    on(mut q, 5)
+    assert q.a.sim.house.game.side[1] == 1 && reads(q.b, "Tag")
+    for s in ["/hideandseek", "/infected", "/race exit", "/kingofthehill", "/gungame", "/ffa"] { types(mut q.a, s); on(mut q, 5); assert q.a.cli.ok && q.b.sim.house.game.stage == sim.GET_READY }
+    types(mut q.a, "/endgame")
+    on(mut q, 5)
+    assert !q.a.gaming() && !q.b.gaming() && reads(q.b, "called the game off")
+}

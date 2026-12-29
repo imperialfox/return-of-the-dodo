@@ -51,6 +51,24 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  friend
   await type(a, 'pauseall', 60); check((await read(b)).t > t2 + 0.3, 'and start it again', [t2, (await read(b)).t]);
   let m = await agree(20); check(m.same > 4 && !m.differs, 'three copies agree through all of it', m);
 
+  // Games: whoever is in charge starts them, and all three screens keep the score.
+  q = await type(b, 'ffa', 9); check(/charge/i.test(q), 'only the one in charge starts a game', q);
+  await type(a, 'guns pistols', 9); await type(a, 'duel sam', 20);
+  await Promise.all([a.shot(`${out}/friends_ready.jpg`), b.shot(`${out}/friends_ready_phone.jpg`)]);
+  q = await Promise.all(all.map(lines)); check(q.every((s) => /First to 2/.test(s) && /Raphus \| 0/.test(s) && /Sam \| 0/.test(s) && !/Pip \| 0/.test(s)), 'a duel shows its score to all three', q);
+  await pass(210); await a.shot(`${out}/friends_duel.jpg`);
+  for (const [word, sign] of [['tag sam', /Sam \| \d+ s as it/], ['hideandseek sam', /Sam \| seeking/], ['infected sam', /Sam \| caught/], ['race exit', /Raphus \| \d+ m/], ['kingofthehill', /First to 30 s/], ['gungame', /Pip \| 0/], ['ffa', /First to 10/]]) {
+    await type(a, word, 9); const name = word.split(' ')[0];
+    // The news takes as long as the machine is busy, but not for ever.
+    q = await Promise.all(all.map(lines)); for (let i = 0; i < 12 && !q.every((s) => sign.test(s)); i++) { await pass(6); q = await Promise.all(all.map(lines)); } check(q.every((s) => sign.test(s)), `/${name} starts for all three`, q.map((s) => sign.test(s) || s));
+    if (name === 'hideandseek') check(!/(Raphus|Pip), \d+ m/.test(q[1]), 'and whoever seeks sees nobody, not even a name', q[1]);
+    if (name === 'hideandseek') await b.shot(`${out}/friends_blind.jpg`);
+    if (/hide|race|king/.test(name)) { if (name !== 'hideandseek') await pass(210); await a.shot(`${out}/friends_${name}.jpg`); }
+  }
+  m = await agree(20); check(m.same > 4 && !m.differs, 'and the copies agree through the games', m);
+  await type(a, 'endgame', 30); q = await Promise.all(all.map(lines)); check(q.every((s) => !/First to/.test(s)), 'a game can be called off', q);
+  await type(a, 'restart', 150); check((await Promise.all(all.map(read))).every((g) => g.phase === 1 && g.shared?.crew === 3), 'and a new trip started for all', await Promise.all(all.map(read)));
+
   // One gives up, and watches the others.
   await c.page.keyboard.press('Escape'); await pass(6); await press(c, 604); await pass(3); await press(c, 604); await pass(180);
   await c.shot(`${out}/friends_over.jpg`);

@@ -8,6 +8,8 @@ namespace app
 pub struct Said { pub text: str, pub coat: u32, pub t: f32 }
 
 pub struct Chat {
+    /// Seconds that who won a game stays up.
+    pub crow: f32
     pub said: Vec<Said>
     /// What was typed, as it was typed: commands are read in small letters, people are not.
     pub raw: str
@@ -31,7 +33,7 @@ pub struct Chat {
     pub goes: u32
 }
 
-pub fn new_chat() -> Chat { Chat { said: [], raw: "", saying: "", to: sim.ALL, no: 0, t: 0.0, vote: "", known: [], act: "", after: -1, path: [], think: 0.0, eye: -1, before: [], goes: 0 } }
+pub fn new_chat() -> Chat { Chat { said: [], raw: "", saying: "", to: sim.ALL, no: 0, t: 0.0, vote: "", known: [], act: "", after: -1, path: [], think: 0.0, eye: -1, before: [], goes: 0, crow: 6.0 } }
 
 /// Seconds a line stays, and how many there are at once.
 priv const LASTS: f32 = 10.0
@@ -220,6 +222,7 @@ priv fn App.told_of(a: App, q: sim.Word) -> str {
     if w == sim.CALL_PACE { return "$who set time to ${q.n} %" }
     if w == sim.CALL_FREEZE { return if on { "$who froze every enemy" } else { "$who let the enemies go" } }
     if w == sim.CALL_CLOCK { return if on { "$who stopped the trip's clock" } else { "$who started the trip's clock" } }
+    if w >= sim.CALL_PLAY && w <= sim.SAID_WON { return a.told_of_game(q) }
     if w == sim.CALL_EMOTE { return "$who would like everybody to dance" }
     if w == sim.CALL_PAY { return "$who gave $whom ${q.n} rupees" }
     if w == sim.CALL_OFFER { return if q.to == home { "$who offers you ${a.things(q.n)}. /trade ${plain(who)} and a thing, to offer one back; or yes, if you both have" } else { "$who offered $whom ${a.things(q.n)}" } }
@@ -357,7 +360,7 @@ pub fn App.friend_names(a: App) -> Vec<str> {
 }
 
 /// Which friend a word means. With only one about, no word at all will do. -1 for nobody.
-priv fn App.friend_called(a: App, typed: str) -> i64 {
+pub fn App.friend_called(a: App, typed: str) -> i64 {
     let only = -1i64
     let n: u64 = 0
     for i in 0..a.friend_count() { if i != a.my_seat() && (!a.together() || a.sim.live(i)) { only = i.to_i64(); n += 1 } }
@@ -398,7 +401,7 @@ priv fn App.as_typed(a: App, rest: str) -> str {
 fn strung(v: [str], gap: str) -> str { let out: str = ""; for i in 0..v.len() { out = if i == 0 { v[i].clone() } else { "$out$gap${v[i]}" } }; out }
 
 const ALONE: str = "Nobody else is here. /invite says how to change that"
-priv fn nobody(typed: str) -> Reply { no(if typed.len() > 0 { "Nobody here is called \"$typed\"" } else { "Who?" }) }
+pub fn nobody(typed: str) -> Reply { no(if typed.len() > 0 { "Nobody here is called \"$typed\"" } else { "Who?" }) }
 
 priv fn App.not_in_charge(a: App) -> bool { a.my_seat() != (if a.together() { a.sim.keys() } else { 0 }) }
 
@@ -462,6 +465,14 @@ pub fn App.about_friends(mut a: App, name: str, rest: str) -> Reply {
         if a.together() && a.sim.phase == .Raid {
             if name == "ready" { return no("You are out already") }
             if a.not_in_charge() { return no("${a.name_of(a.sim.keys())} is in charge and can type /rematch") }
+            let g = a.sim.house.game
+            if g.stage == sim.ALL_OVER {
+                // The same game, and in a duel the same two.
+                let to = sim.ALL
+                if g.kind == sim.PLAY_DUEL { for i in 0..a.sim.seats.len() { if g.plays[i] && i != a.sim.home { to = i } } }
+                a.tell(sim.call(sim.CALL_PLAY, to, g.kind.to_u64()))
+                return done("")
+            }
             a.tell(sim.call(sim.CALL_AGAIN, sim.ALL, 0))
             return done("")
         }
@@ -573,6 +584,7 @@ priv fn App.about_trip(mut a: App, name: str, rest: str) -> Reply {
     }
     if name == "spectate" {
         if rest == "off" || a.chat.eye >= 0 && rest.len() == 0 { a.chat.eye = -1; return done("Back with yourself") }
+        if a.sim.house.game.on() { return no("Not in the middle of a game") }
         let who = a.friend_called(rest)
         if who < 0 { return nobody(rest) }
         a.chat.eye = who.to_i32()

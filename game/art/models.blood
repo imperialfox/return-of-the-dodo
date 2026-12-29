@@ -72,6 +72,11 @@ pub const M_HEARTH: u32 = 214
 pub const M_BOILER: u32 = 215
 /// What the mill's engine is found without, besides its flywheel: the lever, then the dial, each where it belongs on the engine.
 pub const M_GEAR: u32 = 233
+/// The Rum Still, and the mill's workbench with its lamp out; then the lamp's light and the still's fire. See still.blood.
+pub const M_RUM_STILL: u32 = 219
+pub const M_MILL_BENCH: u32 = 235
+pub const M_BULB: u32 = 237
+pub const M_STILL_FIRE: u32 = 238
 /// Clothes and the looking-glass are from 600: see clothes.blood.
 /// A barrel of powder, and the flume off the edge of the highlands. See yard.blood.
 pub const M_KEG: u32 = 198
@@ -240,6 +245,10 @@ pub fn model_as(id: u32, bird: Bird) -> Mesh {
     else if id >= M_FOE && id < M_FOE_END { p.foe((id - M_FOE) / 10 % 10, (id - M_FOE) % 10, if id >= M_FOE + 100 { 1.0 } else { 1.9 }) }
     else if id >= M_FOE + FOE_PLAIN && id < M_FOE + FOE_PLAIN + 90 { let k = id - M_FOE - FOE_PLAIN; p.foe(k / 10, k % 10, 3.8) }
     else if id == M_SOOT { p.paint(0x1a1614, 0.35); p.m = ID.go(0.0, 0.025, 0.0); p.tube(0.078, 0.078, 0.22, 8) }
+    else if id == M_RUM_STILL { p.rum_still() }
+    else if id == M_STILL_FIRE { p.still_fire() }
+    else if id == M_MILL_BENCH { p.workbench(false); p.bench_lamp() }
+    else if id == M_BULB { p.bulb() }
     else if id == M_TABLE_LAMP { p.lantern(ID, 0.0, 0.0, 0.0) }
     else if id >= M_GOODS && id < M_MODELS { p.goods(id - M_GOODS) }
     move p.mesh
