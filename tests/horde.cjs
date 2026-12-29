@@ -45,12 +45,25 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   await night(0, 5000, 0, 9); await stand(-3.2, 7); check(await says('Clear the way, 500 rupees'), 'the gate says its price'); await act();
   s = await read(); check(s.cash === 4500, 'a gate is bought', s.cash);
   await stand(-14, -13.7); await act(); s = await read(); check(s.cash === 4000, 'a gun comes off the wall', s.cash); await shot('gun');
+  await stand(-20.4, -6.6); s = await read(); check(await says('3 parts to find') && s.hp === 80, 'the boiler wants its parts, and the dodo is hungry', s.hp); await shot('cold');
+  // Every place a part can lie: one of each three has one.
+  for (const [n, spots] of [[-18, 11.6, -12.4, 12.4, -7.4, 9.2], [-7.6, -11.4, -4.4, -6.2, -5.2, -1.6], [-17.6, -11, -15.6, -7.4, -18.2, 7.4]].entries()) {
+    await stand(spots[0] + 2.6, spots[1]); if (n < 2) await shot('part' + n);
+    for (let i = 0; i < 6; i += 2) await stand(spots[i], spots[i + 1]);
+  }
+  await stand(-12, -8); check(await says('3/3'), 'all three are picked up by walking over them, and a sign says where to'); await shot('all');
+  await stand(-20.4, -6.6); check(await says('Build the syrup boiler'), 'then it can be built'); await act(); s = await read(); check(s.cash === 4000 && s.hp <= 80, 'for nothing, and no health comes of it yet', [s.cash, s.hp]);
+  await g.step(30); check(await says('Thick syrup: 80 more health, 600 rupees'), 'it sells syrup, engine or no engine'); await shot('built'); await act(); s = await read(); check(s.cash === 3400 && s.hp === 160, 'and syrup is padding', [s.cash, s.hp]); await g.step(90); await shot('plump');
+  await night(0, 4000, 0, 9);
   await stand(-9, -13.4); check(await says('Dip your tins in molasses'), 'the molasses offers itself'); await shot('dip');
   await stand(17.2, -13.7); check(await says('The urn is cold'), 'no tea before the engine runs'); await act(); check((await read()).cash === 4000, 'and none is charged for');
   await stand(9.4, -12.1); check(await says('Start the engine'), 'the engine offers itself'); await act(); await g.step(60); check(await says('The engine is running'), 'and starts'); await shot('engine');
-  await stand(17.2, -13.7); await act(); s = await read(); check(s.cash === 3100, 'then tea is served', s.cash); await g.step(2); check(await says('Feet'), 'and shows under the wind');
+  await stand(17.2, -13.7); await act(); s = await read(); check(s.cash === 3000, 'then tea is served', s.cash); await g.step(2); check(await says('Feet'), 'and shows under the wind');
 
-  await stand(-9, -13.4); await act(); s = await read(); check(s.cash === 2700 && await says('sticky already'), 'and tins are dipped once', s.cash);
+  await stand(-9, -13.4); await act(); s = await read(); check(s.cash === 2600 && await says('sticky already'), 'and tins are dipped once', s.cash);
+
+  // The Overseer has a gate of its own.
+  await night(0, 4000, 0, 9); await stand(2, -9.2); check(await says('Clear the way, 700 rupees'), 'the strong room has a gate'); await shot('strong'); await act(); await stand(0.6, -13.7); check(await says('Overseer, 2800 rupees'), 'and one thing in it'); await shot('overseer'); await act(); s = await read(); check(s.cash === 500, 'which takes some saving', s.cash);
 
   // A louder night, with an egg of each kind.
   await stand(9, 3); await night(6, 3000, 1, 0); await g.step(150); check(await says('Glass jaws'), 'the first egg makes one hit enough'); await shot('fight');

@@ -41,7 +41,32 @@ pub struct Horde {
     pub under: Option<u32>
     /// Seconds left of guns that never run dry.
     pub brim: Option<f32>
+    /// The syrup boiler. A night kept from before there was one has it built already.
+    pub boiler: Option<Boiler>
 }
+
+/// Three parts lie about the first room. Put together they boil syrup, and syrup is padding: dodos fattened up for the lean season.
+@derive(Copy, std.Json)
+pub struct Boiler {
+    /// Which of `PART_SPOTS` each part lies on, a row to a part.
+    pub pan: u32
+    pub pipe: u32
+    pub tap: u32
+    /// One bit for each part picked up.
+    pub got: u32
+    pub built: bool
+}
+pub const PARTS: [str; 3] = ["copper pan", "pipe", "brass tap"]
+/// Everywhere a part can lie: all on the crushing floor, which is open from the start, and never two in one corner.
+pub const PART_SPOTS: [(f32, f32); 9] = [
+    (-18.0, 11.6), (-12.4, 12.4), (-7.4, 9.2),
+    (-7.6, -11.4), (-4.4, -6.2), (-5.2, -1.6),
+    (-17.6, -11.0), (-15.6, -7.4), (-18.2, 7.4),
+]
+const PART_REACH: f32 = 1.3
+/// The mill is hard work on an empty stomach: this much less health than on a trip, until there is syrup.
+pub const HUNGRY: f32 = 20.0
+pub const PADDING: f32 = 80.0
 
 /// What the eggs do.
 pub const E_SURE: u32 = 0
@@ -66,13 +91,16 @@ pub const TEA_SECOND: u32 = 3
 pub const DIPPED: u32 = 4
 pub const DIP_PRICE: u32 = 400
 pub const TEAS: [Tea; 4] = [
-    Tea { name: "Builder's brew", does: "60 more health", price: 1200 },
-    Tea { name: "Green gunpowder", does: "reloads in half the time", price: 1000 },
-    Tea { name: "Lapsang sprint", does: "faster feet, longer wind", price: 900 },
+    Tea { name: "Thick syrup", does: "80 more health", price: 600 },
+    Tea { name: "Green gunpowder", does: "reloads in half the time", price: 1200 },
+    Tea { name: "Lapsang sprint", does: "faster feet, longer wind", price: 1000 },
     Tea { name: "Second cup", does: "gets you up again, once", price: 700 },
 ]
 /// Second cups in the urn.
 priv const CUPS: u32 = 3
+
+/// Filling up a gun you have costs a third of its price, and never more than this.
+const FILL_MOST: u32 = 500
 
 /// A gun on the wall: which, its price, and how many spare rounds the rack keeps you in.
 @derive(Copy)
@@ -80,10 +108,12 @@ pub struct Rack { pub gun: u32, pub price: u32, pub spare: u32 }
 pub const RACKS: [Rack; 4] = [
     Rack { gun: G_SHOT, price: 500, spare: 40 },
     Rack { gun: G_SMG, price: 700, spare: 180 },
-    Rack { gun: G_CARB, price: 1400, spare: 160 },
-    Rack { gun: G_BOLT, price: 1100, spare: 45 },
+    Rack { gun: G_CARB, price: 2800, spare: 160 },
+    Rack { gun: G_BOLT, price: 1500, spare: 45 },
 ]
+/// The first part for a gun, and how much more each after it costs.
 const FIT_PRICE: u32 = 900
+const FIT_MORE: u32 = 400
 
 /// How many of the staff are up at once. The rest wait their turn below.
 pub const FLOOR: u32 = 24
@@ -105,7 +135,10 @@ const LUCK: f32 = 0.08
 const LUCKY: f32 = 3.0
 /// Added to the way a lucky hit points. It is whole turns, so it still points the same way.
 pub const LUCKY_TURNS: f32 = 100.53096
-const PAY: u32 = 50
+const PAY: u32 = 40
+const PAY_STAFF: u32 = 55
+const PAY_BOSS: u32 = 300
+const PAY_FILED: u32 = 200
 /// Nobody is mended while things are still landing.
 const CALM: f32 = 4.5
 
@@ -127,7 +160,8 @@ pub fn Sim.night_shift(seed: u64, goal: u32, level: u32) -> Sim {
     s.pro.worn[4] = item(P_FRAME, 1)
     s.pro.worn[LOOP] = item(C_MACHETE, 1)
     s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
-    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None })
+    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }) })
+    s.me.hp = s.max_hp()
     s.stock(G_PISTOL)
     let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, 2))
     s.say("The night shift comes up through the drains.")
@@ -166,11 +200,24 @@ pub fn Sim.shift_size(s: Sim, round: u32) -> u32 {
 const TOUGHER: f32 = 0.04
 pub fn toughness(round: u32) -> f32 { 1.0 + maxf(round.to_f32() - 1.0, 0.0) * TOUGHER }
 
+/// Trackers and clerks are the hard ones of a shift with no boss, so in the mill they take more killing than on the island.
+/// They stop growing after `HARD_TO` until everyone else has caught up, so the late shifts are not made harder by it.
+const HARD: f32 = 1.5
+const HARD_TO: u32 = 6
+pub fn hardened(kind: u32, round: u32) -> f32 { if kind == TRACKER || kind == CLERK { maxf(HARD * toughness(minof(round, HARD_TO)) / toughness(round), 1.0) } else { 1.0 } }
+
 /// The share of a boss's health it brings to the mill. The first come before the dodo has bought much, so they are not what they are on the island.
-pub fn boss_share(round: u32) -> f32 { minf(0.25 + round.to_f32() * 0.05, 1.0) }
+pub fn boss_share(round: u32) -> f32 { minf(0.35 + round.to_f32() * 0.05, 1.0) }
 
 /// Metres a second for a temp. The first ones have been up since yesterday; later ones have had coffee.
-priv fn Sim.haste_of(mut s: Sim, round: u32) -> f32 { minf(2.0 + round.to_f32() * 0.24, 4.3) * s.rng.range(0.85, 1.15) }
+/// They hold one pace for the middle of the night, and pick up again a little at a time from `HURRY_FROM`.
+pub fn pace_at(round: u32) -> f32 {
+    let r = round.to_f32()
+    minf(2.0 + r * 0.24, STEADY) + clampf((r - HURRY_FROM.to_f32() + 1.0) * 0.08, 0.0, 0.8)
+}
+const STEADY: f32 = 3.7
+pub const HURRY_FROM: u32 = 15
+priv fn Sim.haste_of(mut s: Sim, round: u32) -> f32 { pace_at(round) * s.rng.range(0.85, 1.15) }
 
 fn Sim.who_next(mut s: Sim) -> u32 {
     let r = s.horde[0].round
@@ -340,6 +387,7 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     s.horde[0].calm = if s.me.hurt > 0.45 { 0.0 } else { s.horde[0].calm + dt }
     if s.horde[0].calm > CALM && s.me.hp < s.max_hp() { s.me.hp = minf(s.me.hp + 24.0 * dt, s.max_hp()) }
     s.eggs_tick(dt)
+    s.parts_tick()
     let up = s.living()
     if s.horde[0].rest > 0.0 {
         s.horde[0].rest -= dt
@@ -385,7 +433,7 @@ priv fn Sim.next_shift(mut s: Sim) {
     s.horde[0].rest = 0.0
     s.horde[0].laid = 0
     s.horde[0].idle = 0.0
-    s.emit(.Bell, s.me.x, s.me.z, 0.0, 0.0)
+    s.emit(.Bell, s.me.x, s.me.z, 1.0, 0.0)
 }
 
 fn Sim.shift_over(mut s: Sim) {
@@ -409,7 +457,7 @@ pub fn Sim.can_hurry(s: Sim) -> bool {
 }
 
 /// Get on with it.
-pub fn Sim.hurry(mut s: Sim) { if s.can_hurry() { s.horde[0].rest = 3.0; s.emit(.Bell, s.me.x, s.me.z, 0.0, 0.0) } }
+pub fn Sim.hurry(mut s: Sim) { if s.can_hurry() { s.horde[0].rest = 3.0; s.emit(.Bell, s.me.x, s.me.z, 1.0, 0.0) } }
 
 /// Is a hit this hard a lucky one? Only ever in the mill.
 pub fn Sim.lucky(mut s: Sim, dmg: f32) -> bool { s.horde.len() > 0 && s.rng.chance(LUCK * minf(dmg / 24.0, 1.0)) }
@@ -469,7 +517,7 @@ pub fn Sim.clout(mut s: Sim, i: u64) {
 pub fn Sim.horde_fell(mut s: Sim, i: u64, kind: u32) {
     s.horde[0].idle = 0.0
     if s.horde[0].sweep { return }
-    s.earn(if is_boss(kind) { PAY * 10 } else if kind == TEMP { PAY } else { PAY + 20 })
+    s.earn(if is_boss(kind) { PAY_BOSS } else if kind == TEMP { PAY } else { PAY_STAFF })
     s.horde[0].dry += 1
     let (x, z) = (s.mobs[i].x, s.mobs[i].z)
     let luck = s.rng.f()
@@ -540,8 +588,44 @@ priv fn Sim.hatch(mut s: Sim, kind: u32) {
         if is_boss(s.mobs[i].kind) && s.mobs[i].hp > some { s.mobs[i].hp -= some; s.mobs[i].flash = 1.0 } else { s.fell(i, dx, dz) }
     }
     s.horde[0].sweep = false
-    s.earn(400)
+    s.earn(PAY_FILED)
     s.emit(.Thunder, s.me.x, s.me.z, 1.0, 0.0)
+}
+
+// ── the syrup boiler ────────────────────────────────────────────────────────────────────────────
+
+/// Is it up and boiling?
+pub fn Sim.boils(s: Sim) -> bool { s.horde.len() > 0 && (if s.horde[0].boiler is .Some(b) { b.built } else { true }) }
+/// Has this part been picked up?
+pub fn Sim.has_part(s: Sim, k: u32) -> bool { s.horde.len() > 0 && (if s.horde[0].boiler is .Some(b) { (b.got >> k) & 1 == 1 } else { true }) }
+pub fn Sim.parts_left(s: Sim) -> u32 { let n: u32 = 0; for k in 0..3u32 { if !s.has_part(k) { n += 1 } }; n }
+/// Where a part lies.
+pub fn Sim.part_at(s: Sim, k: u32) -> P2 {
+    let q = PART_SPOTS[(k * 3 + (if s.horde[0].boiler is .Some(b) { if k == 0 { b.pan } else if k == 1 { b.pipe } else { b.tap } } else { 0 })).to_u64()]
+    p2(q.0, q.1)
+}
+
+/// Built, wherever its parts were.
+pub fn Sim.put_together(mut s: Sim) {
+    let .Some(b) = s.horde[0].boiler else { return }
+    b.got = 7
+    b.built = true
+    s.horde[0].boiler = .Some(b)
+}
+
+/// Walking over a part is enough to have it.
+priv fn Sim.parts_tick(mut s: Sim) {
+    if s.me.dead { return }
+    let .Some(b) = s.horde[0].boiler else { return }
+    for k in 0..3u32 {
+        let q = s.part_at(k)
+        if (b.got >> k) & 1 == 1 || dist(q.x, q.z, s.me.x, s.me.z) > PART_REACH { continue }
+        b.got |= 1u32 << k
+        s.horde[0].boiler = .Some(b)
+        let n = s.parts_left()
+        s.say(if n > 0 { "The ${PARTS[k.to_u64()]} for the syrup boiler. ${n} more to find." } else { "The ${PARTS[k.to_u64()]}. That is all of it: build the syrup boiler." })
+        s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
+    }
 }
 
 /// Down, but there was another cup in the pot. Answers whether that was so.
@@ -588,6 +672,8 @@ priv fn next_part(it: Item) -> u32 {
     0
 }
 
+priv fn parts_on(it: Item) -> u32 { let n: u32 = 0; for k in 0..3u32 { if it.part(k) != 0 { n += 1 } }; n }
+
 pub fn Sim.station_ask(s: Sim, i: u64) -> Ask {
     let k = s.world.stations[i].kind
     if s.horde.len() == 0 || k < S_ENGINE || k > S_DIP { return remark("") }
@@ -597,7 +683,12 @@ pub fn Sim.station_ask(s: Sim, i: u64) -> Ask {
     if k < S_RACK {
         let t = k - S_TEA
         let q = TEAS[t.to_u64()]
-        if !lit { return remark("The urn is cold. Start the engine") }
+        if t == TEA_HEALTH && !s.boils() {
+            let n = s.parts_left()
+            return if n > 0 { remark("Syrup boiler: ${n} ${if n == 1 { "part" } else { "parts" }} to find") } else { Ask { say: "Build the syrup boiler", price: 0, can: true } }
+        }
+        // The boiler has a fire of its own.
+        if !lit && t != TEA_HEALTH { return remark("The urn is cold. Start the engine") }
         if s.tea(t) { return remark("${q.name}: you have had yours") }
         if t == TEA_SECOND && s.horde[0].cups >= CUPS { return remark("The pot is empty") }
         return Ask { say: "${q.name}: ${q.does}", price: q.price + (if t == TEA_SECOND { s.horde[0].cups * 500 } else { 0 }), can: true }
@@ -609,13 +700,13 @@ pub fn Sim.station_ask(s: Sim, i: u64) -> Ask {
         if h < 0 { return Ask { say: move name, price: r.price, can: true } }
         let it = s.pro.worn[h.to_u64()]
         if it.load >= fitted(it).mag && bag_count(s.pro.pack, it.round) >= r.spare { return remark("$name: you are full up") }
-        return Ask { say: "Rounds for $name", price: r.price / 3, can: true }
+        return Ask { say: "Rounds for $name", price: minof(r.price / 3, FILL_MOST), can: true }
     }
     if !lit { return remark("The bench has no light. Start the engine") }
     let p = next_part(s.held())
     if !is_gun(s.held().id) { return remark("Bring a gun") }
     if p == 0 { return remark("Nothing left to improve on that one") }
-    Ask { say: "Fit a ${s.defs[p.to_u64()].name}", price: FIT_PRICE, can: true }
+    Ask { say: "Fit a ${s.defs[p.to_u64()].name}", price: FIT_PRICE + FIT_MORE * parts_on(s.held()), can: true }
 }
 
 /// Take the money, if there is enough of it.
@@ -652,6 +743,12 @@ pub fn Sim.buy_here(mut s: Sim, i: u64) {
         s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
     } else if k < S_RACK {
         let t = k - S_TEA
+        if t == TEA_HEALTH && !s.boils() {
+            s.put_together()
+            s.say("It boils. A dodo fattens up for the lean season, and this is it.")
+            s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
+            return
+        }
         s.horde[0].teas |= 1u32 << t
         if t == TEA_SECOND { s.horde[0].cups += 1 }
         if t == TEA_HEALTH { s.me.hp = s.max_hp() }
@@ -691,5 +788,6 @@ pub fn Sim.stock(mut s: Sim, id: u32) {
 pub fn Horde.sound(h: Horde) -> bool {
     if h.round > 100000 || h.goal > 100000 || h.left > 1000 || h.teas > 31 || h.cups > CUPS || h.eggs.len() > 12 { return false }
     for e in h.eggs { if e.kind > E_EXTINCT { return false } }
+    if h.boiler is .Some(b) { if b.got > 7 || b.built && b.got != 7 { return false }; if b.pan > 2 || b.pipe > 2 || b.tap > 2 { return false } }
     true
 }

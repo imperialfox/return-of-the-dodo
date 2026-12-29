@@ -33,6 +33,7 @@ pub fn Mob.mind_of(m: Mob) -> Wits { if m.wits is .Some(w) { w } else { FRESH } 
 /// Could the game have made these? A broken number would send somebody nowhere for ever.
 pub fn Mob.sane(m: Mob) -> bool {
     if m.looked is .Some(q) { if q.len() > GLANCES { return false }; for p in q { if !(p.x.abs() < 99.0 && p.z.abs() < 99.0) { return false } } }
+    if !m.crushed().sane() { return false }
     let w = m.mind_of()
     for v in [w.wx, w.wz, w.look, w.bx, w.bz, w.stuck, w.jx, w.jz, w.aside, w.flank, w.rest] { if !(v.abs() < 999.0) { return false } }
     w.jams <= JAMS
@@ -244,7 +245,7 @@ pub fn Sim.jammed(mut s: Sim, i: u64, dt: f32) -> bool {
         w.bz = z
         w.stuck = 0.0
         if idle && w.aside <= 0.0 || dist(x, z, w.jx, w.jz) > 3.0 { w.jams = 0 }
-    } else if s.mobs[i].flinch <= 0.0 && w.aside <= 0.0 { w.stuck += dt }
+    } else if s.mobs[i].flinch <= 0.0 && w.aside <= 0.0 { w.stuck += if s.mobs[i].crushed().k > 0.2 { dt * 0.3 } else { dt } } // Waiting its turn in a crowd is not being stuck.
     let lost = false
     if w.stuck > STUCK {
         w.stuck = 0.0

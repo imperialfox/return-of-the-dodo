@@ -179,7 +179,10 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     // Squash as each foot lands, stretch between.
     let land = (ph * 2.0).cos() * (0.022 + load * 0.022) * foot
     let fluff = breath + shake * 0.07
-    let puff = body.grow(1.0 + fluff + land, 1.0 + breath * 1.5 + shake * 0.04 - land * 1.3 - c.squash * 0.1, 1.0 + fluff + land)
+    // Syrup settles all round. Whatever is worn over the body goes out with it.
+    if seat == c.seat { c.plump += ((if s.tea(sim.TEA_HEALTH) { 1.0f32 } else { 0.0 }) - c.plump) * sim.sat(dt * 2.5) }
+    let fat = if seat == c.seat { c.plump * PLUMP } else { 0.0 }
+    let puff = body.grow(1.0 + fluff + land + fat, 1.0 + breath * 1.5 + shake * 0.04 - land * 1.3 - c.squash * 0.1 + fat * 0.25, 1.0 + fluff + land + fat)
     // Clothes stand in for the feathers they cover. Before the glass whatever is being tried on goes over the rest, and armour comes off.
     let mine = c.posing && seat == c.seat && s.phase == .Base
     let dress = if mine { c.trying } else { s.pro.dressed() }
@@ -233,7 +236,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         // Also in water, over a skip, and when stepping backwards blind.
         let out = if rolling { if w.roll == 2 { 1.7 } else { 0.15 } } else { 0.20 + shake * 0.5 + (if armed && q < 0.0 { 0.0 } else { gait * 0.10 + sim.maxf(0.0 - push, 0.0) * 1.6 + run * (0.42 + (ph * 2.0).sin() * 0.14) + wade * 0.45 * foot + skip * ph.sin().abs() * 0.9 + back * (0.30 + (ph * 2.0).sin() * 0.12) + shuffle * 0.35 }) + flap * (if w.turn == 2 { 1.25 + (c.time * 38.0).sin() * 0.35 } else { 0.95 }) }
         // Holding a gun, the shoulders come round to it before the body does.
-        let wing = body.yaw(if armed || swinging { sim.clampf(gap, -1.2, 1.2) } else { 0.0 }).go(q * 0.34, 0.15, 0.1).roll(q * out).pitch(0.0 - raise).yaw(if !armed { 0.0 } else if q < 0.0 { 0.12 } else { -0.62 })
+        let wing = body.yaw(if armed || swinging { sim.clampf(gap, -1.2, 1.2) } else { 0.0 }).go(q * 0.34 * (1.0 + fat), 0.15, 0.1).roll(q * (out + fat * 0.8)).pitch(0.0 - raise).yaw(if !armed { 0.0 } else if q < 0.0 { 0.12 } else { -0.62 })
         if tend > 0.0 {
             let grip = g.go(0.0, -0.06, -0.07)
             // What the free one holds stands clear of the feathers, or nobody would see it.
@@ -322,6 +325,9 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     }
 }
 
+/// How much rounder a dodo full of syrup is.
+const PLUMP: f32 = 0.28
+
 /// Everyone else in a shared raid. Never hidden: friends know where each other are.
 pub fn Scene.friends(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32) {
     if s.seats.len() == 0 { return }
@@ -377,6 +383,15 @@ priv fn thrown(t: f32) -> f32 {
     if t < 0.3 { (t / 0.3 * sim.PI).sin() * 0.42 } else if t < 0.46 { ((t - 0.3) / 0.16 * sim.PI).sin() * 0.09 } else { 0.0 }
 }
 
+/// Pressed flat along one line and out along the others, so that it takes up as much room as before. Hardly to be seen on the heavy ones.
+fn M.squeezed(m: M, q: sim.Crush, some: f32) -> M {
+    let k = q.k * some
+    if k.abs() < 0.02 { return m }
+    let thin = 1.0 - 0.17 * k
+    let out = 1.0 + 0.09 * k
+    m.yaw(q.a).grow(out, out, thin).yaw(0.0 - q.a)
+}
+
 pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f32) {
     let kind = s.mobs[i].kind
     let mood = s.mobs[i].mood
@@ -401,7 +416,7 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let t0 = i.to_f32()
     if mood == .Dead { hop = c.tumble(s, s.mobs[i].t, hop) } else { hop += c.loft(s, gait, ph, t0 * 1.7) }
     let (turn, over) = if mood != .Dead && (mood == .Idle || s.bent(sim.C_DANCE)) && c.lively(s) && speed < 0.5 { let (up, turn, over) = c.jig(t0); hop += up; (turn, over) } else { (0.0f32, 0.0f32) }
-    let root = M.at(x, y + hop, z).yaw(rock.yaw).pitch(rock.far * heavy).yaw(s.mobs[i].yaw - rock.yaw + turn).roll(over)
+    let root = M.at(x, y + hop, z).squeezed(s.mobs[i].crushed(), heavy).yaw(rock.yaw).pitch(rock.far * heavy).yaw(s.mobs[i].yaw - rock.yaw + turn).roll(over)
     let wear = c.wear(s, i)
     if wear.wet > 0.45 { c.drip(x, y + hop, z, if sim.tusked(kind) || kind == sim.TRACKER { 0.9 } else { 1.35 }, wear.wet, dt) }
     let bare = s.mobs[i].bare == .Some(true)
