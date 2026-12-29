@@ -19,7 +19,9 @@ exports.open = async (opts = {}) => {
   // RATE=120 draws as often as a fast screen does, so most pictures come with no tick before them.
   const fast = Math.max(1, Math.round((process.env.RATE || 60) / 60));
   const step = (n = 1, dt = 1 / 60 / fast) => page.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) window.dodo.frame(dt, false); return window.dodo.state; }, [dt === 1 / 60 / fast ? n * fast : n, dt]);
-  const shot = async (path) => { await page.evaluate(() => { const d = window.dodo; d.draw = d.realDraw; d.frame(1 / 60, false); d.r.gl.finish(); window.shotData = document.getElementById('game').toDataURL('image/jpeg', 0.88); d.draw = () => {}; }); require('fs').writeFileSync(path, Buffer.from((await page.evaluate(() => window.shotData)).split(',')[1], 'base64')); };
+  // Without a graphics card a picture takes seconds. When nobody will look (PICTURES=few, from scripts/test.mjs), each page draws its first two, so that drawing still runs, and the rest only pass the frame.
+  let drawn = 0;
+  const shot = async (path) => { if (process.env.PICTURES === 'few' && ++drawn > 2) { await step(1, 1 / 60); return; } await page.evaluate(() => { const d = window.dodo; d.draw = d.realDraw; d.frame(1 / 60, false); d.r.gl.finish(); window.shotData = document.getElementById('game').toDataURL('image/jpeg', 0.88); d.draw = () => {}; }); require('fs').writeFileSync(path, Buffer.from((await page.evaluate(() => window.shotData)).split(',')[1], 'base64')); };
   const tap = async (x, y) => { await page.touchscreen.tap(x, y); await step(3); };
   const click = async (x, y, button = 'left') => { await page.mouse.move(x, y); await step(1); await page.mouse.down({ button }); await step(1); await page.mouse.up({ button }); await step(2); };
   const key = async (k, n = 2) => { await page.keyboard.down(k); await step(1); await page.keyboard.up(k); await step(n); };
