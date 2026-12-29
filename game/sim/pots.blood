@@ -32,7 +32,7 @@ pub struct Pot {
     pub down: bool
     /// Where it was meant to land, or once it is stuck to somebody, how far off their middle it sits.
     pub tx: f32, pub tz: f32
-    /// Only for a tin dipped in molasses: `LOOSE` in the air, `FAST` on a wall or the floor, otherwise the mob it is stuck to.
+    /// Only for a sticky tin: `LOOSE` in the air, `FAST` on a wall or the floor, otherwise the mob it is stuck to.
     pub grip: Option<i32>
 }
 pub const LOOSE: i32 = -1
@@ -47,7 +47,19 @@ pub struct Patch { pub what: u32, pub x: f32, pub z: f32, pub r: f32, pub left: 
 /// How far each kind reaches, for the ring that shows it.
 pub fn pot_reach(what: u32) -> f32 { if what == POWDER || what == KEG { BLAST_R } else if what == PEPPER { CLOUD_R } else if what == FLAME { FIRE_R } else { 0.5 } }
 
-pub fn is_pot(id: u32) -> bool { id >= B_POWDER && id < B_POWDER + POT_KINDS }
+pub fn is_pot(id: u32) -> bool { id >= B_POWDER && id < B_POWDER + POT_KINDS || id == B_STICKY }
+
+/// Those that can stand at the end of a rope. A sticky one would never leave it.
+pub fn is_snag(id: u32) -> bool { is_pot(id) && id != B_STICKY }
+
+/// Will this one stay where it lands? In the mill all tins do, once dipped.
+pub fn Sim.sticky(s: Sim, id: u32) -> bool { id == B_STICKY || id == B_POWDER && s.tea(DIPPED) }
+
+/// Something to throw, out of a box. As many dice as ever, so that everything found after it stays what it was.
+pub fn Sim.stray_pot(mut s: Sim) -> u32 {
+    let n = s.rng.next() >> 16
+    if (n / 3) % 4 == 0 { B_STICKY } else { B_POWDER + (n % 3).to_u32() }
+}
 
 /// A pot thrown from `a` that comes down at `b`.
 pub fn lob(what: u32, a: P2, b: P2, owner: i32, fuse: f32) -> Pot {
@@ -153,7 +165,7 @@ pub fn Sim.toss_tick(mut s: Sim, want: Intent, dt: f32) {
                 // A pebble thrown for want of anything better is not a choice.
                 if id != STONE { s.pot = id }
                 let q = lob(thrown_as(id), s.eye(), to, s.mark(), 1.5)
-                if q.what == POWDER && s.tea(DIPPED) { q.grip = .Some(LOOSE) }
+                if s.sticky(id) { q.grip = .Some(LOOSE) }
                 s.pots.push(q)
                 s.me.cool = maxf(s.me.cool, 0.25)
                 s.emit(.Toss, s.me.x, s.me.z, thrown_as(id).to_f32(), 0.0)

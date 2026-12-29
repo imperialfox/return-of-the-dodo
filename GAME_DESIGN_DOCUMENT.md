@@ -29,6 +29,8 @@ Six guns with separate jobs: pistol, revolver, burst submachine gun, shotgun, au
 
 One part in each place, any part on any gun, changed at any time without tools. Parts stay on the gun when it is dropped, sold or lost. The bench makes the cob and the tin, the trader sells the ring, the rest are found. The Factor's gun always has two; an auditor's sometimes has a monocle.
 
+The Limelight, first made for the mill, is a rare find on the island: good boxes, locked rooms, one auditor's rifle in ten. It is the best sight there is, so it costs what the island cares about: while its line is lit, the dark does not hide the dodo. The mill's sticky tins come over as a find of their own, the Lasting impression, about one thrown thing in four, never sold and never made.
+
 ### Things to throw
 | What | Does | Best for |
 |---|---|---|

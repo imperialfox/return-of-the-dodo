@@ -53,7 +53,7 @@ pub fn Sim.exposure(s: Sim, d: f32) -> f32 {
         k *= if still { 0.12 } else { 0.4 }
     }
     // Dark helps, and being where only the Company belongs does not.
-    k *= 1.0 - DARK_HIDES * s.dark(s.me.x, s.me.z)
+    k *= 1.0 - DARK_HIDES * s.gloom()
     if s.world.private(s.me.x, s.me.z) { k *= 1.35 }
     k * (1.0 - 0.45 * s.rain())
 }
@@ -735,7 +735,8 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
             let it = s.worn_item(gun)
             // The Factor's gun is always improved. An auditor looks down on people through his.
             if kind == FACTOR { it = it.with_part(FIT_MUZZLE, K_HORN).with_part(FIT_WORKS, if s.rng.chance(0.5) { K_BOX } else { K_SPRING }) }
-            else if kind == AUDITOR && s.rng.chance(0.4) { it = it.with_part(FIT_SIGHT, K_GLASS) }
+            // The red line he aims with is his own. One in ten had something better to put on it.
+            else if kind == AUDITOR { let k = s.rng.f(); if k < 0.4 { it = it.with_part(FIT_SIGHT, if k < 0.1 { K_LIME } else { K_GLASS }) } else if s.rng.chance(0.08) { let p = K_COB + s.rng.pick(6).to_u32(); it = it.with_part(fit_place(p), p) } }
             else if s.rng.chance(0.08) { let p = K_COB + s.rng.pick(6).to_u32(); it = it.with_part(fit_place(p), p) }
             if it.load > gun_of(gun).mag { it.load = gun_of(gun).mag }
             b[n] = it

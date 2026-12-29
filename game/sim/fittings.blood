@@ -37,11 +37,22 @@ pub fn fitted(it: Item) -> GunDef {
     if m == K_HORN { g.kick *= 0.6; g.drift *= 0.6; g.noise *= 1.15 }
     if s == K_GLASS { g.ads *= 0.5; g.range *= 1.15; g.handling *= 0.92 }
     if s == K_RING { g.hip *= 0.65 }
-    // Better than either of the others: it is bought for one night.
+    // Better than either of the others. On the island it gives the dodo away in the dark, and is seldom found.
     if s == K_LIME { g.hip *= 0.5; g.ads *= 0.5; g.range *= 1.15 }
     if w == K_BOX { g.mag = (g.mag * 3 + 1) / 2; g.reload *= 1.2 }
     if w == K_SPRING { g.reload *= 0.7 }
     g
+}
+
+/// A find for a gun. `rich` is a place good enough for a Limelight to turn up in. As many dice either way.
+pub fn Sim.stray_part(mut s: Sim, rich: bool) -> u32 {
+    let n = s.rng.next() >> 16
+    if rich && (n / 6) % 3 == 0 { K_LIME } else { K_COB + (n % 6).to_u32() }
+}
+
+/// Is there a green line in front of the dodo? Out while the gun points elsewhere: a reload included.
+pub fn Sim.lime_lit(s: Sim) -> bool {
+    s.phase == .Raid && s.held().part(FIT_SIGHT) == K_LIME && s.me.hid is .None && s.me.dodge <= 0.0 && s.me.heal <= 0.0 && s.me.swap <= 0.0 && s.me.reload <= 0.0 && s.swing == 0
 }
 
 /// Where the light of a Limelight stops: how far along the line of fire, and whether somebody is standing there.
