@@ -935,7 +935,7 @@ test "the engine wants three parts, a fire, steam and the lever, in that order" 
         s.horde[0].rest = 0.0
         s.mobs.clear()
         s.add_mob(CLERK, -12.0, -8.0, -12.0, -8.0, 0.0, 0)
-        for _i in 0..60 * 31u64 { s.mobs[0].cool = 9.0; s.tick(idle_intent()) }
+        for _i in 0..60 * (RAISE_STEAM.to_u64() + 1) { s.mobs[0].cool = 9.0; s.tick(idle_intent()) }
         assert s.steam_share() == 1.0 && !s.lit() && s.drill(S_ENGINE) is .None && s.horde[0].sound()
         use(mut s, S_ENGINE)
         assert s.lit() && !s.firing() && s.gears_left() == 0
