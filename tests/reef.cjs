@@ -46,7 +46,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   for (const [n, x, z] of [['hold', -4, -14], ['cabin', 25, -13.4], ['bars', 33, 20]]) { await warp(x, z); await shot(n); }
 
   // The map is a picture of its own.
-  if (pad) await h.press(13); else if (touch) await h.hit(2256); else await g.key('m'); await step(4); check(await state() === 8 && await chart() === REEF && /wreck/i.test(await text()), 'the map shows the wreck', await text()); await shot('map'); if (pad) await h.press(1); else if (touch) await h.hit(1); else await g.key('Escape'); await step(3);
+  if (pad) await h.press(13); else if (touch) await h.hit(2256); else await g.key('m'); await step(4); check(await state() === 8 && await chart() === REEF && /wreck/i.test(await text()), 'the map shows the wreck', await text()); await shot('map'); for (const n of ['painted', 'survey']) { await h.hit(3840); await step(4); await shot(`map-${n}`); } check(await state() === 8 && /wreck/i.test(await text()), 'in every style', await text()); await h.hit(3840); if (pad) await h.press(1); else if (touch) await h.hit(1); else await g.key('Escape'); await step(3);
 
   // Closed on the reef and opened again.
   await warp(-7.5, -5); const kept = await save(); check(/"map":5/.test(kept), 'a trip there can be kept'); await change(kept, () => {});
