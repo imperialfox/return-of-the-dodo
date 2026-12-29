@@ -24,15 +24,6 @@ pub const F_BOTTLE: u32 = 713
 /// A cushion of moss, a metre across. The rules know where it lies, so it is drawn at every level of detail.
 pub const F_MOSS: u32 = 714
 
-/// What a meadow left alone grows between its long grass: spikes of flowers, flat white heads, and grass gone to feathers. 946 to 948.
-pub const F_SPIKE: u32 = 946
-pub const F_UMBEL: u32 = 947
-pub const F_PLUME: u32 = 948
-/// What grows between the rows of cane, so that no ground shows through. 949.
-pub const F_BRAKE: u32 = 949
-/// Is it one of these three?
-pub fn grows_wild(mesh: u32) -> bool { mesh >= F_SPIKE && mesh <= F_PLUME }
-
 /// Which model stands for a prop. The rules only know that there is a tree.
 pub fn stand_in(kind: sim.PropKind, v: f32) -> u32 {
     if kind == .Tree { if v < 0.13 { F_FLAME } else if v < 0.42 { F_ALMOND } else { prop_id(kind) } }
@@ -126,15 +117,15 @@ pub fn Pen.flora(mut p: Pen, id: u32) {
         // Longer, thinner, and some of it gone to seed.
         p.wind = 1.0
         p.rough = 0.85
-        for i in 0..21u32 {
+        for i in 0..14u32 {
             let a = i.to_f32() * 2.39996
-            let q = 0.02 + i.to_f32() * 0.011
+            let q = 0.02 + i.to_f32() * 0.013
             let h = r.range(0.34, 0.56)
             let foot = k.go(a.cos() * q, -0.03, a.sin() * q).yaw(a).pitch(r.range(0.05, 0.28))
             p.m = foot
             p.tint = 1.0
             p.ink(if i % 4 == 0 { 0xffeeb0 } else { 0xe2ecce })
-            p.blade(0.052, h, 0.6, 2)
+            p.blade(0.040, h, 0.6, 3)
             if i % 5 == 0 {
                 p.m = foot.pitch(0.22)
                 p.tint = 0.25
@@ -224,94 +215,7 @@ pub fn Pen.flora(mut p: Pen, id: u32) {
             for j in 0..5u32 { let q = p.m; p.m = q.yaw(j.to_f32() * 1.2566).pitch(1.25); p.blade(0.05, 0.062, 0.2, 1); p.m = q }
             p.tint = 0.0
             p.ink(0xffd24a)
-            p.lathe([(0.018, -0.004), (0.0, 0.014)], 5)
-        }
-    } else if id == F_BRAKE {
-        // Young shoots and old leaves, knee high to an auditor and shoulder high to a dodo.
-        // Dark down there: it is what makes the cane look deep.
-        p.ao = 0.72
-        p.wind = 0.9
-        p.rough = 0.85
-        for i in 0..11u32 {
-            let a = i.to_f32() * 2.39996
-            let q = i.to_f32().sqrt() * 0.16
-            p.m = k.go(a.cos() * q, -0.03, a.sin() * q * 0.8).yaw(a + r.range(-0.7, 0.7)).pitch(r.range(0.10, 0.50))
-            p.ink(if i % 6 == 0 { 0xb39c52 } else if i % 3 == 0 { 0x8fb648 } else if i % 2 == 0 { 0x557f34 } else { 0x6a9839 })
-            p.blade(0.125, r.range(0.50, 0.84), 0.6, 2)
-        }
-        p.ao = 1.0
-    } else if id == F_SPIKE {
-        // Little bells all the way up, open at the foot and still in bud at the tip. White, so that each drift has its own colour.
-        p.wind = 1.0
-        for i in 0..5u32 {
-            let a = i.to_f32() * 2.39996
-            let q = 0.03 + i.to_f32() * 0.035
-            let h = r.range(0.36, 0.54)
-            let foot = k.go(a.cos() * q, -0.02, a.sin() * q).yaw(a).pitch(r.range(0.04, 0.16))
-            p.m = foot
-            p.tint = 0.0
-            p.ink(0x5a8640)
-            p.blade(0.020, h, 0.08, 2)
-            for j in 0..2u32 { p.m = foot.yaw(j.to_f32() * 2.6).pitch(0.7); p.ink(0x6f9a48); p.blade(0.045, 0.17, 0.5, 2) }
-            for j in 0..7u32 {
-                let t = j.to_f32() / 7.0
-                p.wind = 0.45 + t * 0.5
-                p.m = foot.go(0.0, h * (0.42 + t * 0.55), h * 0.08 * (0.42 + t * 0.55)).yaw(j.to_f32() * 2.39996).pitch(1.15 - t * 0.6)
-                p.tint = 1.0
-                p.ink(if j % 3 == 0 { 0xffffff } else { 0xe4dcea })
-                p.blade(0.058 * (1.15 - t * 0.75), 0.070 * (1.2 - t * 0.7), 0.35, 1)
-            }
-            p.wind = 1.0
-        }
-    } else if id == F_UMBEL {
-        // Flat heads on bare stalks, like plates held up.
-        p.wind = 1.0
-        for i in 0..5u32 {
-            let a = i.to_f32() * 2.39996
-            let q = 0.03 + i.to_f32() * 0.040
-            let h = r.range(0.30, 0.52)
-            let foot = k.go(a.cos() * q, -0.02, a.sin() * q).yaw(a).pitch(0.14)
-            p.m = foot
-            p.tint = 0.0
-            p.wind = 1.0
-            p.ink(0x6c9148)
-            p.blade(0.018, h, 0.05, 2)
-            p.m = foot.pitch(0.75)
-            p.blade(0.07, 0.20, 0.5, 2)
-            let top = foot.go(0.0, h * 0.97, h * 0.05)
-            p.wind = 0.95
-            for j in 0..7u32 {
-                let b = j.to_f32() * 2.39996
-                let far = if j == 0 { 0.0 } else { 0.052 }
-                p.m = top.go(b.cos() * far, 0.012 - far * 0.18, b.sin() * far)
-                p.ink(if j % 3 == 1 { 0xe9ecd4 } else { 0xf8f6ea })
-                p.lathe([(0.030, -0.004), (0.0, 0.014)], 5)
-            }
-        }
-    } else if id == F_PLUME {
-        // Grass in seed: it catches the sun and bows.
-        p.wind = 1.0
-        for i in 0..6u32 {
-            let a = i.to_f32() * 2.39996
-            let q = 0.02 + i.to_f32() * 0.022
-            let h = r.range(0.42, 0.60)
-            let foot = k.go(a.cos() * q, -0.03, a.sin() * q).yaw(a).pitch(r.range(0.06, 0.24))
-            p.m = foot
-            p.tint = 0.0
-            p.ink(0xa9a457)
-            p.blade(0.014, h, 0.30, 3)
-            for j in 0..6u32 {
-                let t = 0.60 + j.to_f32() * 0.065
-                p.wind = t
-                p.m = foot.go(0.0, h * t * (1.0 - 0.066 * t), h * 0.30 * t * t).yaw(if j % 2 == 0 { 0.8 } else { -0.8 }).pitch(0.55)
-                p.ink(if j % 2 == 0 { 0xe2c98c } else { 0xcdae6c })
-                p.blade(0.022, 0.085, 0.6, 1)
-            }
-            p.wind = 1.0
-            p.m = foot.yaw(1.4).pitch(0.25)
-            p.tint = 1.0
-            p.ink(0xe2ecce)
-            p.blade(0.036, h * 0.62, 0.65, 2)
+            p.ball(0.017, 0.014, 0.017, 5, 0.0)
         }
     } else if id == F_SPROUT {
         // A young fern: the undergrowth of a wood.
@@ -498,26 +402,6 @@ pub fn undergrowth(w: sim.World) -> Vec<Still> {
             let size = r.range(0.75, 1.2)
             // Kinds keep together in drifts.
             let drift = sim.fbm(px * 0.23, pz * 0.23, 171)
-            // Here and there a stretch nobody has cut for years. One flower is mostly by itself in each part of it.
-            // Not in the swamp, which is wet, and the slowest place to draw already.
-            let mown = w.map == sim.SWAMP
-            let left = if mown { 0.0 } else { 1.0 } * sim.smooth(0.50, 0.60, sim.fbm(px * 0.085, pz * 0.085, 407)) * sim.smooth(0.4, 1.6, off)
-            if left > 0.0 && pick >= 0.045 && roll < 0.55 * left {
-                let kind = sim.fbm(px * 0.19, pz * 0.19, 509)
-                let mix = (pick * 37.0).fract()
-                let what = if mix < 0.30 { F_TALL } else if mix < 0.52 { F_PLUME } else if kind < 0.42 { F_UMBEL } else if kind < 0.60 { F_SPIKE } else { F_DAISY }
-                let q = look
-                if what == F_SPIKE || what == F_DAISY {
-                    // Violet, now and then rose, for the spikes; corn yellow and poppy for the others.
-                    let odd = mix > 0.92
-                    let c: (f32, f32, f32) = if what == F_SPIKE { if odd { (0.86, 0.28, 0.46) } else { (0.36, 0.24, 0.78) } } else if odd { (0.86, 0.16, 0.08) } else { (0.92, 0.66, 0.14) }
-                    q.r = c.0
-                    q.g = c.1
-                    q.b = c.2
-                }
-                put(mut out, w, what, px, pz, size, q, mut r)
-                continue
-            }
             if pick < 0.030 {
                 let hue = r.f()
                 let q = look
@@ -528,7 +412,7 @@ pub fn undergrowth(w: sim.World) -> Vec<Still> {
             }
             else if pick < 0.045 { put(mut out, w, F_STONES, px, pz, size * 0.9, PLAIN, mut r) }
             else if pick < 0.13 && drift > 0.52 { put(mut out, w, F_CLOVER, px, pz, size, look, mut r) }
-            else if pick < (if mown { 0.30 } else { 0.46 }) + (if drift < (if mown { 0.42 } else { 0.46 }) { 0.28 } else { 0.0 }) { put(mut out, w, F_TALL, px, pz, size, look, mut r) }
+            else if pick < 0.30 + (if drift < 0.42 { 0.25 } else { 0.0 }) { put(mut out, w, F_TALL, px, pz, size, look, mut r) }
             else { put(mut out, w, F_TURF, px, pz, size * 1.05, look, mut r) }
         }
         z += 0.45
@@ -577,21 +461,6 @@ pub fn undergrowth(w: sim.World) -> Vec<Still> {
             if door || !room(w, px, pz, -9.0) { continue }
             let look = meadow_look(px, pz, high, mut r)
             put(mut out, w, if pick < 0.45 { F_TALL } else if pick < 0.65 { F_SPROUT } else if pick < 0.75 { F_STONES } else { F_TURF }, px, pz, size, if pick >= 0.65 && pick < 0.75 { PLAIN } else { look }, mut r)
-        }
-    }
-    // Between the rows of cane, two for every stool of it.
-    let b = sim.Rng.new(949)
-    for q in w.props {
-        if q.kind != .Cane { continue }
-        for i in 0..2u32 {
-            let (px, pz) = (q.x + (if i == 0 { 0.10 } else { 0.50 }) + b.range(-0.14, 0.14), q.z + (if i == 0 { 0.62 } else { 0.18 }) + b.range(-0.14, 0.14))
-            let size = b.range(0.85, 1.2)
-            if w.off_road(px, pz) < 0.6 || !w.in_cane(px, pz) || w.blocked(px, pz, 0.25) { continue }
-            let l = PLAIN
-            l.r = 0.86 + q.v * 0.32
-            l.g = 0.92 + (q.v * 7.0).fract() * 0.16
-            l.b = 0.84
-            put(mut out, w, F_BRAKE, px, pz, size, l, mut b)
         }
     }
     // Moss where the rules have moss, a cushion to the square metre and a little over the edge.
