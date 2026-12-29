@@ -186,7 +186,7 @@ pub fn Sim.fill_posts(mut s: Sim) {
         let p = s.world.posts[i]
         if !s.rng.chance(p.chance) { continue }
         for k in 0..p.n.to_u64() {
-            let kind: u32 = if p.mix == 0 { CLERK } else if p.mix == 1 { if k == 1 { AUDITOR } else { CLERK } } else if p.mix == 2 { MACAQUE } else if p.mix == 3 { BOAR } else if p.mix == 5 { AUDITOR } else if p.mix == 6 { TRACKER } else { if k == 0 { FACTOR } else { CLERK } }
+            let kind = staff_of(p.mix, k)
             let at = p2(p.x, p.z)
             for _try in 0..12u64 {
                 let x = p.x + s.rng.range(-p.r, p.r) * 0.7

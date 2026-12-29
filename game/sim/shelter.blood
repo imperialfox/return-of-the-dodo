@@ -1,0 +1,54 @@
+/// Low cover that can be trusted. Whoever is right behind something waist high is not hit over it, by anybody, for as long as they
+/// stay there. They can shoot out over it themselves. Low things in the open field are in nobody's way.
+/// So a fight round low cover is won by going round it, and the staff know that too.
+namespace sim
+
+/// How far from it still counts as right behind it, from the middle of the body.
+pub const TUCK: f32 = 1.25
+/// Lower than this is no cover at all.
+const WAIST: f32 = 0.7
+
+/// How far from (x, z) back along the way a round came, (dx, dz), there is low cover, or -1. `gone` is how far the round has come:
+/// what stands behind the one who fired it does not count.
+pub fn World.shelter(w: World, x: f32, z: f32, dx: f32, dz: f32, gone: f32) -> f32 {
+    let far = minf(TUCK, gone)
+    if far <= 0.05 { return -1.0 }
+    let t = w.ray(x, z, 0.0 - dx, 0.0 - dz, far, WAIST, 0.0)
+    if t < far - 0.001 { t } else { -1.0 }
+}
+
+/// Is the dodo safe behind low cover from somebody standing here?
+pub fn Sim.under_cover(s: Sim, x: f32, z: f32) -> bool {
+    let d = dist(x, z, s.me.x, s.me.z)
+    d > 0.6 && s.world.sees(x, z, s.me.x, s.me.z) && s.world.shelter(s.me.x, s.me.z, (s.me.x - x) / d, (s.me.z - z) / d, d - 0.6) >= 0.0
+}
+
+/// How long they shoot at the cover before one of them goes round it, in seconds.
+priv const PATIENCE: f32 = 2.6
+
+/// The dodo is behind something low and shooting at it is no use: go to where it is open. One at a time on Gentle, two otherwise,
+/// so there is always time to move or to stop them.
+pub fn Sim.come_round(mut s: Sim, i: u64) -> bool {
+    let kind = s.mobs[i].kind
+    if !s.mobs[i].sees || s.mobs[i].held < PATIENCE || s.mobs[i].going || s.mobs[i].burst > 0 || s.mobs[i].aim > 0.0 || s.mobs[i].flinch > 0.0 { return false }
+    let w = s.mobs[i].mind_of()
+    if w.flank > 0.0 || w.rest > 0.0 || !s.under_cover(s.mobs[i].x, s.mobs[i].z) { return false }
+    if s.rng.chance(0.2) && s.foe_toss(i) { return false }
+    let round: u32 = 0
+    for k in 0..s.mobs.len() { if k != i && s.mobs[k].mood == .Combat && s.mobs[k].mind_of().flank > 0.0 && s.same_dodo(i, k) { round += 1 } }
+    if round >= (if s.level() == 0 { 1u32 } else { 2 }) { return false }
+    let b = breed(kind)
+    let from = yaw_of(s.mobs[i].x - s.me.x, s.mobs[i].z - s.me.z)
+    let hand = s.mobs[i].side
+    for turn in [0.7f32, 1.1, 1.6, 2.2] { for way in [hand, 0.0 - hand] { for r in [maxf(b.near + 0.5, 4.0), (b.near + b.far) * 0.5] {
+        let a = from + way * turn
+        let (x, z) = (s.me.x + a.sin() * r, s.me.z + a.cos() * r)
+        if !s.world.walkable(x, z) || s.world.blocked(x, z, 0.45) || !s.world.sees(x, z, s.me.x, s.me.z) || s.under_cover(x, z) { continue }
+        s.go_round(i, x, z)
+        return true
+    } } }
+    // Nothing better in reach: think of something else for a while.
+    w.rest = 2.0
+    s.mobs[i].wits = .Some(w)
+    false
+}

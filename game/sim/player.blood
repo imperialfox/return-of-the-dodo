@@ -253,11 +253,10 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let mz = s.me.z + s.me.yaw.cos() * 0.55
     let pen = s.defs[it.round.to_u64()].b
     let luck = s.shot_luck()
-    let over = luck.chance(0.4)
     let lot: Option<u32> = if g.pellets > 1 || s.doubled() { .Some((s.ticks & 0xFFFFFF).to_u32() + 1) } else { .None }
     for _p in 0..g.pellets.to_u64() {
         let a = s.me.yaw + (luck.f() + luck.f() - 1.0) * sp
-        let one = Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, over, through: g.bodies - 1, met: 0, lot }
+        let one = Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, through: g.bodies - 1, met: 0, lot }
         // Two for the price of one, side by side.
         if s.doubled() { s.shots.push(Shot { x: mx + a.cos() * 0.11, z: mz - a.sin() * 0.11, ..one }); one.x -= a.cos() * 0.11; one.z += a.sin() * 0.11 }
         s.shots.push(one)
