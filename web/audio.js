@@ -3,7 +3,7 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[68] = 'thump';
+EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
@@ -251,6 +251,13 @@ export class Sound {
     this.tone(o, 'triangle', f * j, f * j * 0.86, len, g, 0.004); this.hiss(o, 'bandpass', q * j, q * 0.7, 1.6, 0.035, 0.5);
     if (a === 3) this.tone(o, 'sine', f * 2.41 * j, f * 2.39 * j, 0.5, 0.16, 0.004);
   }
+
+  /** A lantern: 0 blown out, a breath and then nothing, 1 lit again, a match that scratches and catches. */
+  puff(v, p, a) {
+    const o = this.out(Math.max(v, 0.15) * 0.7, p);
+    if (a) { this.hiss(o, 'bandpass', 3200, 5200, 1.6, 0.13, 0.7, 0, 0.05); this.hiss(o, 'lowpass', 900, 500, 0.8, 0.3, 0.6, 0.12, 0.04); }
+    else { this.hiss(o, 'bandpass', 900, 1500, 0.7, 0.2, 0.9, 0, 0.08); this.hiss(o, 'lowpass', 380, 120, 0.8, 0.16, 0.6, 0.17, 0.01); }
+  }
   crit(v, p) { this.hit(v, p); const o = this.out(0.26, 0); this.tone(o, 'triangle', 2350, 2300, 0.10, 0.5); this.tone(o, 'sine', 3520, 3500, 0.14, 0.3, 0.02); }
   /** `b` is how many in a row: each one rings a step higher, up to the tenth. */
   kill(v, p, a, b) { const o = this.out(Math.max(v, 0.4) * 0.5, p * 0.5); this.tone(o, 'sine', 170, 48, 0.24, 1); this.hiss(o, 'lowpass', 900, 160, 0.7, 0.2, 0.7); const q = this.out(0.22, 0); const k = 2 ** ([0, 0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(b || 0, 10)] / 12); this.tone(q, 'triangle', 880 * k, 880 * k, 0.09, 0.5, 0.05); this.tone(q, 'triangle', 1318 * k, 1318 * k, 0.16, 0.5, 0.12); }
@@ -281,7 +288,9 @@ export class Sound {
     else if (s === 3) { this.hiss(o, 'bandpass', 1900 * j, 1200, 2, 0.03, 0.7); this.tone(o, 'sine', 170 * j, 90, 0.05, 0.5); }
     else if (s === 4) { this.hiss(o, 'highpass', 2800 * j, 4000, 0.7, 0.09, 0.5, 0, 0.01); this.hiss(o, 'highpass', 3600, 5000, 0.7, 0.05, 0.3, 0.05); }
     else if (s === 5) { this.hiss(o, 'bandpass', 700 * j, 1700, 1.4, 0.16, 0.9, 0, 0.02); this.tone(o, 'sine', 380 * j, 720, 0.07, 0.2, 0.05); }
-    else { this.tone(o, 'triangle', 210 * j, 95, 0.08, 0.9); this.hiss(o, 'bandpass', 800, 500, 1.5, 0.04, 0.4); }
+    else if (s === 7) { this.hiss(o, 'highpass', 2400 * j, 3600, 0.8, 0.05, 0.8, 0, 0.004); for (let i = 0; i < 4; i++) this.hiss(o, 'bandpass', rnd(2600, 5200), 2200, 3, 0.018, rnd(0.5, 1.1), 0.02 + i * rnd(0.014, 0.03), 0.002); } // dry leaves
+    else if (s === 8) this.hiss(o, 'lowpass', 420 * j, 180, 0.7, 0.1, 0.5, 0, 0.02); // moss
+    else { this.tone(o, 'triangle', 210 * j, 95, 0.08, 0.9); this.hiss(o, 'bandpass', 800, 500, 1.5, 0.04, 0.4); if (Math.random() < 0.22) { this.tone(o, 'sawtooth', 340 * j, 460 * j, 0.13, 0.07, 0.05, 0.04); this.tone(o, 'sawtooth', 460 * j, 390 * j, 0.09, 0.05, 0.17, 0.02); } } // boards, and now and then one that creaks
     if (foe) this.tread(o, who, j);
   }
   tread(o, who, j) {

@@ -107,6 +107,10 @@ pub struct World {
     /// Barrels of powder, and where to stand to start an engine; see kegs.blood and works.blood.
     pub kegs: Vec<Keg>
     pub engines: Vec<P2>
+    /// Places to hide in, lanterns to blow out (at most 32), and leaves and moss by the square metre; see sneak.blood.
+    pub hides: Vec<Hide>
+    pub lamps: Vec<P2>
+    pub lush: Vec<u8>
     pub starts: Vec<P2>
     pub jetty: Rect
     /// More places to walk above water.
@@ -122,7 +126,7 @@ pub struct World {
 pub fn blank(map: u32) -> World {
     World {
         map, bare: false, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
-        exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
+        exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], hides: [], lamps: [], lush: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
         nav: [], ground: [], head: [], refs: [],
     }
 }
@@ -229,7 +233,7 @@ pub fn World.inside(w: World, x: f32, z: f32) -> i32 {
 /// Would a shot fired here ring off walls and a ceiling?
 pub fn World.roofed(w: World, x: f32, z: f32) -> bool { !w.outdoors() || w.inside(x, z) >= 0 }
 
-/// 0 grass, 1 dirt, 2 sand, 3 hard floor, 4 cane litter, 5 shallow water, 6 planks.
+/// 0 grass, 1 dirt, 2 sand, 3 hard floor, 4 cane litter, 5 shallow water, 6 planks, 7 dry leaves, 8 moss.
 pub fn World.surface(w: World, x: f32, z: f32) -> u32 {
     if !w.outdoors() { return 3 }
     if w.on_jetty(x, z) { return 6 }
@@ -239,7 +243,8 @@ pub fn World.surface(w: World, x: f32, z: f32) -> u32 {
     if w.inside(x, z) >= 0 { return 6 }
     if w.off_road(x, z) < 0.0 { return 1 }
     if w.in_cane(x, z) { return 4 }
-    0
+    let on = w.lush_at(x, z)
+    if on == LEAVES { 7 } else if on == MOSS { 8 } else { 0 }
 }
 
 pub fn World.zone(w: World, x: f32, z: f32) -> i32 {
@@ -279,6 +284,7 @@ pub fn World.index(mut w: World) {
     w.refs = move refs
     w.nav = Vec.filled<u8>(128 * 128, 0)
     w.ground = Vec.filled<u8>(128 * 128, 0)
+    w.strew()
     for gz in 0..128u64 {
         for gx in 0..128u64 { w.nav_cell(gx, gz) }
     }
@@ -647,12 +653,18 @@ pub fn World.put(mut w: World, kind: PropKind, x: f32, z: f32, yaw: f32, s: f32)
 /// A prop with a round footprint.
 pub fn World.round(mut w: World, kind: PropKind, x: f32, z: f32, yaw: f32, s: f32, r: f32, h: f32) {
     w.put(kind, x, z, yaw, s)
+    // The mill has nowhere to hide, and its lamps are nobody's business.
+    if w.map != MILL {
+        if kind == .Barrel { w.hides.push(Hide { x, z, r, kind: IN_BARREL }) } else if kind == .NestBed { w.hides.push(Hide { x, z, r, kind: IN_NEST }) }
+        if kind == .Lamp && w.lamps.len() < 32 { w.lamps.push(p2(x, z)) }
+    }
     w.solids.push(Solid { x, z, hx: 0.0, hz: 0.0, r, h })
 }
 
 /// A prop with a box footprint, quarter turns only: `long` is the half size along x at yaw 0.
 pub fn World.square(mut w: World, kind: PropKind, x: f32, z: f32, quarter: u32, long: f32, deep: f32, h: f32) {
     w.put(kind, x, z, quarter.to_f32() * PI * 0.5, 1.0)
+    if kind == .CrateStack && w.map != MILL { w.hides.push(Hide { x, z, r: long, kind: IN_CRATES }) }
     if quarter % 2 == 0 { w.box(x, z, long, deep, h) } else { w.box(x, z, deep, long, h) }
 }
 
@@ -945,6 +957,11 @@ pub fn island() -> World {
     w.post(45.0, 19.0, 6.0, 0, 2, 0.8)
     w.post(-10.0, -46.0, 9.0, 2, 2, 0.6)
     w.post(48.0, 33.0, 8.0, 3, 1, 0.6)
+
+    // Somewhere to hide out in the open: old nests nobody has taken down, and barrels nobody has come back for.
+    for q in [p2(-10.0, -30.0), p2(40.0, 10.0), p2(-40.0, 10.0)] { w.round(.NestBed, q.x, q.z, q.x, 1.0, 0.9, 0.4) }
+    w.round(.Barrel, 30.0, 0.0, 0.6, 1.0, 0.38, 0.95)
+    w.round(.Barrel, -20.0, -40.0, 1.6, 1.0, 0.38, 0.95)
 
     w.scatter()
     w.plant_canes(1598)

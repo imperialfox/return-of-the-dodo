@@ -78,6 +78,19 @@ pub fn Sim.next_look(mut s: Sim, i: u64) -> Option<P2> {
         }
         if score > best { best = score; at = q }
     }
+    // A barrel or a stack of crates is worth a look inside. A bird on a nest is only a bird.
+    for h in s.world.hides {
+        let d = dist(lx, lz, h.x, h.z)
+        if h.kind == IN_NEST || d > 9.0 { continue }
+        let .Some(q) = s.world.beside(h, x, z) else { continue }
+        let score = 1.6 - dist(x, z, q.x, q.z) * 0.16 - s.looked_at(i, q) * 1.4
+        for k in 0..s.mobs.len() {
+            if k == i || !s.searching(k) || !kin(s.mobs[i].kind, s.mobs[k].kind) { continue }
+            if s.mobs[k].going { score -= maxf(5.0 - dist(s.mobs[k].gx, s.mobs[k].gz, q.x, q.z), 0.0) * 0.8 }
+            score -= s.looked_at(k, q)
+        }
+        if score > best { best = score; at = q }
+    }
     if best > -90.0 { .Some(at) } else { .None }
 }
 
@@ -125,6 +138,7 @@ pub fn Sim.search(mut s: Sim, i: u64, dt: f32) {
         s.mobs[i].yaw = wrap_pi(s.mobs[i].yaw + (s.mobs[i].t * 2.1).sin() * dt * 2.6)
         w.look -= dt
         s.mobs[i].wits = .Some(w)
+        if w.look <= 0.0 && s.peers_in(i) { return }
         if w.look <= 0.0 && s.mobs[i].t < SEARCH { if s.next_look(i) is .Some(q) { s.head_for(i, q.x, q.z) } }
     }
     // A place already chosen is still looked at, but not for ever.

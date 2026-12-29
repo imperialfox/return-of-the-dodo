@@ -65,8 +65,8 @@ fn M.pressed(m: M, k: f32, a: f32) -> M { if k.abs() < 0.01 { m } else { m.yaw(a
 /// One picture's worth of it. `idle` is how long the dodo has had nothing to do.
 fn Scene.brace(mut c: Scene, s: sim.Sim, seat: u64, me: sim.Player, mut b: Brace, idle: f32, flat: bool, rolling: bool, dt: f32) -> Met {
     let t = s.world.touch(me.x, me.z, 0.36, me.vx, me.vz)
-    // Dead dodos do not lean, and one that walks through walls has nothing to lean on. No time gone by changes nothing.
-    if flat || s.bent(sim.C_GHOST) { b = LOOSE; return Met { into: 0.0, vx: me.vx, vz: me.vz, hard: 0.0 } }
+    // Dead dodos do not lean, one that hides sits still, and one that walks through walls has nothing to lean on. No time gone by changes nothing.
+    if flat || me.hid is .Some(_) || s.bent(sim.C_GHOST) { b = LOOSE; return Met { into: 0.0, vx: me.vx, vz: me.vz, hard: 0.0 } }
     if dt <= 0.0 { return Met { into: t.into, vx: t.vx, vz: t.vz, hard: 0.0 } }
     let hard = b.bump(t.into, rolling)
     b.since = sim.minf(b.since + dt, 9.0)

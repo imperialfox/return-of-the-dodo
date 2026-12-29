@@ -21,6 +21,8 @@ pub const F_ALMOND: u32 = 711
 pub const F_EBONY: u32 = 712
 /// A bottle palm, fat at the foot.
 pub const F_BOTTLE: u32 = 713
+/// A cushion of moss, a metre across. The rules know where it lies, so it is drawn at every level of detail.
+pub const F_MOSS: u32 = 714
 
 /// Which model stands for a prop. The rules only know that there is a tree.
 pub fn stand_in(kind: sim.PropKind, v: f32) -> u32 {
@@ -156,6 +158,18 @@ pub fn Pen.flora(mut p: Pen, id: u32) {
             p.rough = 0.9
             p.blade(r.range(0.07, 0.11), r.range(0.11, 0.17), 0.25, 2)
         }
+    } else if id == F_MOSS {
+        // Low and lumpy, many small cushions run together, darkest in the seams.
+        p.grain = 0.22
+        for i in 0..20u32 {
+            let a = i.to_f32() * 2.39996
+            let q = i.to_f32().sqrt() * 0.12
+            let s = r.range(0.19, 0.29) * (1.0 - q * 0.5)
+            p.m = k.go(a.cos() * q, -0.02, a.sin() * q).yaw(r.range(0.0, 3.0))
+            p.paint([0x4a5f2au32, 0x55692d, 0x43572a, 0x5e6f33][r.pick(4)], 1.0)
+            p.ball(s, s * r.range(0.26, 0.40), s * r.range(0.7, 1.0), 7, 0.45)
+        }
+        p.grain = 0.05
     } else if id == F_STONES {
         p.grain = 0.16
         for i in 0..6u32 {
@@ -446,6 +460,19 @@ pub fn undergrowth(w: sim.World) -> Vec<Still> {
             if door || !room(w, px, pz, -9.0) { continue }
             let look = meadow_look(px, pz, high, mut r)
             put(mut out, w, if pick < 0.45 { F_TALL } else if pick < 0.65 { F_SPROUT } else if pick < 0.75 { F_STONES } else { F_TURF }, px, pz, size, if pick >= 0.65 && pick < 0.75 { PLAIN } else { look }, mut r)
+        }
+    }
+    // Moss where the rules have moss, a cushion to the square metre and a little over the edge.
+    let m = sim.Rng.new(714)
+    for gz in 0..128u32 {
+        for gx in 0..128u32 {
+            let x = gx.to_f32() - 63.5 + m.range(-0.2, 0.2)
+            let z = gz.to_f32() - 63.5 + m.range(-0.2, 0.2)
+            let size = m.range(1.0, 1.35)
+            if w.lush_at(gx.to_f32() - 63.5, gz.to_f32() - 63.5) != sim.MOSS || !room(w, x, z, 0.1) { continue }
+            let l = PLAIN
+            l.g = m.range(0.92, 1.08)
+            put(mut out, w, F_MOSS, x, z, size, l, mut m)
         }
     }
     move out

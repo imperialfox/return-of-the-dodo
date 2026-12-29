@@ -34,6 +34,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Build the page | `scripts/build.sh` |
 | Serve | `node scripts/serve.mjs 8099` |
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
+| Hiding, lanterns, pebbles, the eye | `blood test game/sim -k sneak`, `node tests/sneak.cjs mouse`, `touch`, `pad` |
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
 | Which side a sound comes from, walls, distance and echoes, measured in each ear; with a folder, a sample to listen to | `blood test game/app/hear_tests.blood`, `node tests/ears.cjs` |
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
