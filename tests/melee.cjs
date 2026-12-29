@@ -46,7 +46,7 @@ const NONE = { id: 0, n: 0, cond: 1, load: 0, round: 0, fit: 0 }, thing = (i, n 
   await raid(0, [[ARMS.machete], [ARMS.bottle, 3]], 0);
   if (pad) await press(8); else if (touch) await hit(2128); else await g.key('Tab'); await step(5); await shot('bag');
   await fits('six things worn still fit on the screen, big enough to touch');
-  if (pad) await hit(PACK, 2); else { await hit(PACK); await step(2); await hit(PACK); }
+  if (pad) await hit(PACK); else { await hit(PACK); await step(2); await hit(PACK); }
   await step(3); await shot('worn'); let s = await now(); check(s.worn.id === ARMS.machete && s.n(ARMS.machete) === 0, 'a machete goes to its own place', [s.worn, s.n(ARMS.machete)]);
 
   for (const [name, arm] of Object.entries(ARMS)) {
