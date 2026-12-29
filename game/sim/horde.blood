@@ -1,7 +1,7 @@
 /// Horde mode: one dodo, one mill, and the night shift coming up through the drains.
 ///
 /// It is a raid of its own, like the test room, and shares nothing with the player's real game.
-/// Staff are paid for in rupees, rupees open gates and buy guns, and the engine in the last room starts the lights,
+/// Staff are paid for in rupees, rupees open gates and buy guns, and the engine in the last room, once it is put together, starts the lights,
 /// the tea urns and the bench. Every shift is larger than the one before. It ends at a chosen shift, or never.
 namespace sim
 
@@ -45,6 +45,12 @@ pub struct Horde {
     pub boiler: Option<Boiler>
     /// What keeping at it has earned: see streak.blood.
     pub run: Option<Run>
+    /// Which of `DRESSINGS` a bandage lies on, if one does.
+    pub lint: Option<u32>
+    /// What the engine still wants before it will start: see motor.blood. A night kept from before it wanted anything has none.
+    pub motor: Option<Motor>
+    /// What is being held while it gets going: see drill.blood.
+    pub drills: Option<Vec<Drill>>
 }
 
 /// Three parts lie about the first room. Put together they boil syrup, and syrup is padding: dodos fattened up for the lean season.
@@ -66,6 +72,18 @@ pub const PART_SPOTS: [(f32, f32); 9] = [
     (-17.6, -11.0), (-15.6, -7.4), (-18.2, 7.4),
 ]
 const PART_REACH: f32 = 1.3
+
+/// A night starts with one bandage. Every other has to be found: one is left in a room that is open, in the shift before each boss,
+/// and never a second while the last still lies there.
+pub const LINT_FIRST: u32 = 2
+/// Where one can lie: the room, and the place in it.
+pub const DRESSINGS: [(u32, f32, f32); 10] = [
+    (0, -20.2, 10.4), (0, -8.6, 13.4), (0, -10.4, -12.2), (0, -19.6, -2.6),
+    (1, 11.8, 12.6), (1, 20.2, 6.4), (1, 0.4, 3.0),
+    (2, 19.6, -10.8), (2, 11.0, -6.4), (2, 0.8, -4.2),
+]
+/// None is laid nearer the dodo than this: it has to be gone and got.
+const LINT_FAR: f32 = 8.0
 /// The mill is hard work on an empty stomach: this much less health than on a trip, until there is syrup.
 pub const HUNGRY: f32 = 20.0
 pub const PADDING: f32 = 80.0
@@ -162,10 +180,11 @@ pub fn Sim.night_shift(seed: u64, goal: u32, level: u32) -> Sim {
     s.pro.worn[4] = item(P_FRAME, 1)
     s.pro.worn[LOOP] = item(C_MACHETE, 1)
     s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
-    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }) })
+    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, lint: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }), motor: .Some(new_motor(seed)), drills: .None })
     s.me.hp = s.max_hp()
     s.stock(G_PISTOL)
     let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, 2))
+    let _ = bag_add(s.defs, mut s.pro.pack, item(M_BAND, 1))
     s.say("The night shift comes up through the drains.")
     move s
 }
@@ -312,7 +331,7 @@ pub fn Sim.hushed(s: Sim) -> bool {
 const HIDES: f32 = 14.0
 pub fn Sim.lurk(mut s: Sim, i: u64, dt: f32) -> bool {
     let kind = s.mobs[i].kind
-    if s.horde[0].idle > HIDES || tusked(kind) || !s.hushed() { return false }
+    if s.horde[0].idle > HIDES || tusked(kind) || !s.hushed() || s.wrecks(i) { return false }
     let mood = s.mobs[i].mood
     if mood == .Windup || mood == .Charge || mood == .Dazed || s.mobs[i].hp < s.full_hp(kind) * 0.5 { return false }
     let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
@@ -392,12 +411,15 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     s.horde[0].sure = maxf(s.horde[0].sure - dt, 0.0)
     if s.brimming() > 0.0 { s.horde[0].brim = .Some(maxf(s.brimming() - dt, 0.0)) }
     s.horde[0].stamp = maxf(s.horde[0].stamp - dt, 0.0)
-    // Being left alone is the only bandage in the mill.
+    // Being left alone is what mends a dodo in the mill. A bandage only saves the wait: see `Sim.dressed`.
     s.horde[0].calm = if s.me.hurt > 0.45 { 0.0 } else { s.horde[0].calm + dt }
     if s.horde[0].calm > CALM && s.me.hp < s.max_hp() { s.me.hp = minf(s.me.hp + 24.0 * dt, s.max_hp()) }
     s.run_tick(dt)
     s.eggs_tick(dt)
     s.parts_tick()
+    s.lint_tick()
+    s.motor_tick()
+    s.drill_tick(dt)
     let up = s.living()
     if s.horde[0].rest > 0.0 {
         s.horde[0].rest -= dt
@@ -444,6 +466,7 @@ priv fn Sim.next_shift(mut s: Sim) {
     s.horde[0].laid = 0
     s.horde[0].idle = 0.0
     s.emit(.Bell, s.me.x, s.me.z, 1.0, 0.0)
+    if r % BOSS_EVERY == LINT_FIRST { s.leave_lint() }
 }
 
 fn Sim.shift_over(mut s: Sim) {
@@ -502,6 +525,7 @@ pub fn Sim.temp(mut s: Sim, i: u64, dt: f32) {
         s.face(i, s.me.x, s.me.z, 7.0, dt)
         return
     }
+    if s.wreck(i, dt) { return }
     if s.is_horde() { let pace = s.mobs[i].hr; s.chase(i, pace, dt); return }
     // Anywhere else a temp can be given the slip, like anyone.
     if !s.mobs[i].sees { s.mobs[i].gx = s.mobs[i].lx; s.mobs[i].gz = s.mobs[i].lz } else { s.mobs[i].gx = s.me.x; s.mobs[i].gz = s.me.z }
@@ -517,6 +541,7 @@ pub fn Sim.clout(mut s: Sim, i: u64) {
     s.mobs[i].cool = b.pause
     s.mobs[i].hop = 0.7
     s.emit(.Swing, s.mobs[i].x, s.mobs[i].z, 0.0, 0.0)
+    if s.dent(i) { return }
     s.slip(s.mobs[i].x, s.mobs[i].z, b.far + 0.4, dx, dz)
     if dx * dx + dz * dz < (b.far + 0.4) * (b.far + 0.4) && s.me.dodge <= DODGE - DODGE_SAFE && s.world.touches(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) { s.harm(b.harm, "A temp on overtime", dx, dz, false) }
 }
@@ -639,6 +664,37 @@ priv fn Sim.parts_tick(mut s: Sim) {
     }
 }
 
+/// Leave a bandage somewhere the dodo can go and is not.
+priv fn Sim.leave_lint(mut s: Sim) {
+    if s.horde[0].lint is .Some(_) { return }
+    let fit: Vec<u32> = []
+    for i in 0..DRESSINGS.len() { let (room, x, z) = DRESSINGS[i]; if s.mill_open(room) && dist(x, z, s.me.x, s.me.z) > LINT_FAR { fit.push(i.to_u32()) } }
+    if fit.len() == 0 { return }
+    s.horde[0].lint = .Some(fit[s.rng.pick(fit.len())])
+    s.say("Somebody has left a bandage lying about.")
+}
+
+/// Where a bandage lies, if one does.
+pub fn Sim.lint_at(s: Sim) -> Option<P2> {
+    if s.horde.len() == 0 { return .None }
+    let .Some(k) = s.horde[0].lint else { return .None }
+    let (_room, x, z) = DRESSINGS[k.to_u64()]
+    .Some(p2(x, z))
+}
+
+/// Walking over it picks it up.
+priv fn Sim.lint_tick(mut s: Sim) {
+    if s.me.dead { return }
+    let .Some(q) = s.lint_at() else { return }
+    if dist(q.x, q.z, s.me.x, s.me.z) > PART_REACH || bag_add(s.defs, mut s.pro.pack, item(M_BAND, 1)).n > 0 { return }
+    s.horde[0].lint = .None
+    s.say("A bandage. Nearly clean.")
+    s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
+}
+
+/// A bandage has gone on: in the mill health comes back from now, without the wait.
+pub fn Sim.dressed(mut s: Sim) { if s.horde.len() > 0 { s.horde[0].calm = CALM + TICK } }
+
 /// Down, but there was another cup in the pot. Answers whether that was so.
 pub fn Sim.second_cup(mut s: Sim) -> bool {
     if !s.tea(TEA_SECOND) { return false }
@@ -690,11 +746,12 @@ pub fn Sim.station_ask(s: Sim, i: u64) -> Ask {
     if s.horde.len() == 0 || k < S_ENGINE || k > S_DIP { return remark("") }
     let lit = s.horde[0].power
     if k == S_DIP { return if s.tea(DIPPED) { remark("Your tins are sticky already") } else { Ask { say: "Dip your tins in molasses: they stick to whatever they hit", price: DIP_PRICE, can: true } } }
-    if k == S_ENGINE { return if lit { remark("The engine is running") } else { Ask { say: "Start the engine", price: 0, can: true } } }
+    if k == S_ENGINE { return s.motor_ask() }
     if k < S_RACK {
         let t = k - S_TEA
         let q = TEAS[t.to_u64()]
         if t == TEA_HEALTH && !s.boils() {
+            if s.drill(S_TEA) is .Some(_) { return s.drill_ask(S_TEA, "Heating,") }
             let n = s.parts_left()
             return if n > 0 { remark("Syrup boiler: ${n} ${if n == 1 { "part" } else { "parts" }} to find") } else { Ask { say: "Build the syrup boiler", price: 0, can: true } }
         }
@@ -749,14 +806,13 @@ pub fn Sim.buy_here(mut s: Sim, i: u64) {
         s.say("Molasses. Every tin you throw tonight will stick.")
         s.emit(.Smash, s.world.stations[i].x, s.world.stations[i].z - 0.8, 0.0, 0.0)
     } else if k == S_ENGINE {
-        s.horde[0].power = true
-        s.say("The engine turns over. Lights, tea and the bench.")
-        s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
+        s.work_motor()
     } else if k < S_RACK {
         let t = k - S_TEA
         if t == TEA_HEALTH && !s.boils() {
-            s.put_together()
-            s.say("It boils. A dodo fattens up for the lean season, and this is it.")
+            if s.drill(S_TEA) is .Some(_) { s.restart(S_TEA); return }
+            s.begin_drill(S_TEA)
+            s.say("The fire is lit, and they have heard it. Keep them off the boiler until it boils.")
             s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
             return
         }
@@ -799,7 +855,10 @@ pub fn Sim.stock(mut s: Sim, id: u32) {
 pub fn Horde.sound(h: Horde) -> bool {
     if h.round > 100000 || h.goal > 100000 || h.left > 1000 || h.teas > 31 || h.cups > CUPS || h.eggs.len() > 12 { return false }
     for e in h.eggs { if e.kind > E_EXTINCT { return false } }
+    if h.lint is .Some(k) { if k.to_u64() >= DRESSINGS.len() { return false } }
     if h.run is .Some(q) { if !q.sound() { return false } }
+    if h.drills is .Some(l) { if l.len() > 2 { return false }; for d in l { if !d.sound() { return false } } }
+    if h.motor is .Some(m) { if !m.sound() { return false } }
     if h.boiler is .Some(b) { if b.got > 7 || b.built && b.got != 7 { return false }; if b.pan > 2 || b.pipe > 2 || b.tap > 2 { return false } }
     true
 }

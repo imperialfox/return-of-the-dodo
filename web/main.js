@@ -97,7 +97,7 @@ class Host {
     const relay = window.dodoRelay ?? document.querySelector('meta[name=relay]')?.content;
     if (!room && !relay) return;
     const build = await this.g.build;
-    const host = { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), pvp: () => (JSON.parse(this.take(1)).pvp ? 1 : 0), here: () => JSON.parse(this.take(11)), show: (l) => this.give(3, JSON.stringify(l)), begin: (...a) => this.g.setOut(...a) };
+    const host = { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), pvp: () => (JSON.parse(this.take(1)).pvp ? 1 : 0), here: () => JSON.parse(this.take(11)), tag: () => this.take(16), show: (l) => this.give(3, JSON.stringify(l)), begin: (...a) => this.g.setOut(...a) };
     this.post = room ? new Post(room, host, build) : new Wire(relay, host, build);
     this.input.linked = true;
     this.post.find?.();
@@ -145,6 +145,7 @@ class Host {
       else if (document.fullscreenEnabled) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
       else this.say(5);
     }
+    if (asks & 2097152) this.post?.act(this.take(15));
     if (asks & 64) this.post?.open();
     if (asks & 128) this.post?.go();
     if (asks & 256) this.post?.close();

@@ -57,7 +57,7 @@ priv const PRICK: f32 = 25.0
 priv const PULL: f32 = 8.0
 priv const MENDS: f32 = 12.0
 
-pub fn Sim.bent(s: Sim, what: u32) -> bool { s.god && s.cheat.on & what != 0 }
+pub fn Sim.bent(s: Sim, what: u32) -> bool { (s.god || s.house.cheats) && s.cheat.on & what != 0 }
 
 /// Throw a switch. Answers whether it is on now.
 pub fn Sim.bend(mut s: Sim, what: u32, on: bool) -> bool {
@@ -94,7 +94,7 @@ fn Sim.soothe(mut s: Sim, i: u64) {
 
 /// One enemy's share of a tick. Answers whether it stands still, so that nothing else is asked of it.
 pub fn Sim.spellbound(mut s: Sim, i: u64, dt: f32) -> bool {
-    if !s.god { return false }
+    if !s.god && !s.house.cheats { return false }
     let post = s.mobs[i].post
     let team = s.mobs[i].whose()
     if team == SELF { return true }

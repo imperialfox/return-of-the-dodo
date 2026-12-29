@@ -22,12 +22,15 @@ const stamp = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h 
 /** A place and a look, as `Sim.looks` gives them (`LOOKS` numbers, in game/sim/company.blood), from somebody else's machine. */
 export const seen = (w) => (Array.isArray(w) && w.length === 12 && w.every((v) => Number.isInteger(v) && Math.abs(v) < 1e6) ? w : []);
 
+/** Colour, vote and what is being said, as `App.badge` gives it (game/app/friends.blood). The game reads it; here it only has to be short. */
+export const tagged = (t) => (typeof t === 'string' && t.length <= 160 ? t : '');
+
 export class Post {
-  /** `room` as `claude.use('room')` gives it. `host` offers `name()`, `profile()`, `pvp()`, `here()`, `show(lobby)`, `begin(seed, home, crew, pvp)`, and the game as `g`. */
+  /** `room` as `claude.use('room')` gives it. `host` offers `name()`, `profile()`, `pvp()`, `here()`, `tag()`, `show(lobby)`, `begin(seed, home, crew, pvp)`, and the game as `g`. */
   constructor(room, host, build) {
     this.room = room; this.host = host; this.build = build;
     this.peers = new Map(); this.me = ''; this.state = 0; this.note = null; this.raid = null; this.queue = [];
-    this.last = 0; this.rough = new Rough();
+    this.last = 0; this.rough = new Rough(); this.rule = null;
     room.onPeers(({ peers }) => this.rough.pass(1, false, () => this.look(peers)), () => { this.state = 2; this.tell(); });
   }
 
@@ -43,29 +46,55 @@ export class Post {
     const turn = this.turn = (this.turn || 0) + 1, p = how === 2 ? await squeeze(this.host.profile()) : null;
     if (turn !== this.turn || this.raid) return;
     this.pro = p; this.j ??= Date.now();
-    this.note = { v: VERSION, b: this.build, n: this.host.name(), j: this.j, ...(p ? { p, h: stamp(p) } : {}), f: this.host.pvp(), ...this.about() };
+    this.note = { v: VERSION, b: this.build, n: this.host.name(), j: this.j, ...(p ? { p, h: stamp(p) } : {}), ...(this.rule ? { r: this.rule } : {}), f: this.host.pvp(), ...this.about() };
     this.started = null;
     this.put(); this.tell();
   }
 
   /** Where this dodo stands in the Nest. The seconds show that somebody is still there. */
-  about() { return { w: this.host.here(), c: Math.floor(performance.now() / 1000) }; }
+  about() { return { w: this.host.here(), g: (this.host.tag?.() ?? ''), c: Math.floor(performance.now() / 1000) }; }
 
-  close() { this.want = 0; if (this.raid) return; this.j = null; this.turn = (this.turn || 0) + 1; this.note = null; this.bye = 8; this.put(); }
+  close() { this.want = 0; this.rule = null; if (this.raid) return; this.j = null; this.turn = (this.turn || 0) + 1; this.note = null; this.bye = 8; this.put(); }
 
-  /** Everyone in the party, the first to come first. That one is in charge. Those still out keep their place. */
+  /** What the one in charge asked for: `kick 1`, `host 1`, `lock 1` or `lock 0`. It goes on their note, and everybody goes by it. */
+  act(what) {
+    const [how, n] = what.split(' '), all = this.circle(), who = all[Number(n)];
+    if (!this.note || all[0]?.id !== this.me) return;
+    const r = this.rule ?? { no: [], only: null, up: null, n: 0 };
+    if (how === 'kick' && who && who.id !== this.me) r.no = [...r.no, who.id].slice(-20);
+    else if (how === 'lock') r.only = n === '1' ? all.map((q) => q.id) : null;
+    else if (how === 'host' && who) r.up = who.id;
+    else return;
+    // Whoever was put in charge last is in charge, so each change counts one further than any before it.
+    r.n = Math.max(r.n, ...[...this.peers.values()].map((q) => Number(q.note?.r?.n) || 0)) + 1;
+    this.rule = r; this.note.r = { ...r };
+    this.put(); this.tell();
+  }
+
+  /** Who is in charge: the first to come, or whoever they, or the one after them, put in their place. */
+  lead(all) {
+    let head = all[0], n = 0;
+    for (const q of all) { const r = q.r; if (!r?.up || !(Number(r.n) > n)) continue; const to = all.find((p) => p.id === r.up); if (to) { head = to; n = Number(r.n); } }
+    return head;
+  }
+
+  /** Everyone in the party: the one in charge, then the rest as they came. Those still out keep their place. */
   circle() {
     const now = performance.now();
     const all = [...this.peers].filter(([, q]) => q.note && q.note.b === this.build && (q.note.p || q.note.w || q.note.t) && now - q.at < DOZE).map(([id, q]) => ({ id, ...q.note }));
     if (this.note && this.me) all.push({ id: this.me, ...this.note });
-    return all.sort((a, b) => a.j - b.j || (a.id < b.id ? -1 : 1)).slice(0, SEATS);
+    all.sort((a, b) => a.j - b.j || (a.id < b.id ? -1 : 1));
+    if (!all.length) return all;
+    const head = this.lead(all), r = head.r ?? {}, no = Array.isArray(r.no) ? r.no : [], only = Array.isArray(r.only) ? r.only : null;
+    this.shut = head.id !== this.me && (no.includes(this.me) || !!only && !only.includes(this.me));
+    return [head, ...all.filter((q) => q !== head && !no.includes(q.id) && (!only || only.includes(q.id)))].slice(0, SEATS);
   }
 
   tell() {
     if (this.raid || !this.note) return;
     const all = this.circle(), me = all.findIndex((q) => q.id === this.me);
     const odd = [...this.peers.values()].some((q) => q.note?.j && q.note.b !== this.build);
-    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : me < 0 ? 5 : odd ? 3 : 1, me: me < 0 ? 9 : me, code: '', pvp: all[0]?.f === 1, seats: all.map((q) => ({ name: String(q.n).slice(0, 40), state: q.t ? 2 : q.p ? 1 : 0, at: seen(q.w) })) });
+    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : me < 0 ? (this.shut ? 6 : 5) : odd ? 3 : 1, me: me < 0 ? 9 : me, code: '', pvp: all[0]?.f === 1, locked: !!all[0]?.r?.only, seats: all.map((q) => ({ name: String(q.n).slice(0, 40), state: q.t ? 2 : q.p ? 1 : 0, at: seen(q.w), tag: tagged(q.g) })) });
   }
 
   look(peers) {
@@ -172,7 +201,7 @@ export class Post {
     const words = this.queue.flatMap((t) => Array.from(t));
     // The profile stays up until the others have it: they cannot begin without it.
     const begun = r.who.every((id, seat) => seat === r.home || r.left.has(seat) || Array.isArray(this.peers.get(id)?.wants));
-    this.note = { v: VERSION, b: this.build, n: this.note.n, j: this.note.j, t: [r.id, r.from, words.length ? pack(words) : ''], a: r.next, x: [...r.left], c: Math.floor(now / 1000), ...(begun ? {} : { p: this.pro, h: this.note.h, go: this.note.go }), ...(r.out === undefined ? {} : { out: r.out }) };
+    this.note = { v: VERSION, b: this.build, n: this.note.n, j: this.note.j, t: [r.id, r.from, words.length ? pack(words) : ''], a: r.next, x: [...r.left], c: Math.floor(now / 1000), ...(this.note.r ? { r: this.note.r } : {}), ...(begun ? {} : { p: this.pro, h: this.note.h, go: this.note.go }), ...(r.out === undefined ? {} : { out: r.out }) };
     // Home again: stay long enough for the last of it to be heard.
     if (r.out !== undefined && (!this.queue.length && now - r.bye > 1000 || now - r.bye > GONE)) { this.raid = null; if (this.want) { this.note = null; this.put(); this.join(this.want); } else this.close(); }
   }

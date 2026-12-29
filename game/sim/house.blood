@@ -1,0 +1,430 @@
+/// The rules of a shared trip that are about the players and not about the island: who is in charge, what they have
+/// allowed, what somebody said, gave or offered.
+///
+/// All of it arrives as orders, so every copy does it on the same tick. Whoever asks may be on another machine with
+/// another game altogether, so who may do what is decided here and never by the screen that asked.
+namespace sim
+
+/// Numbers for `Deed.Call`: they travel, so a number keeps its meaning. `a` says which dodo it is about, by its place in `AREAS`; 4 is everybody.
+/// Only whoever is in charge may do these.
+pub const CALL_CHEATS: u64 = 1
+pub const CALL_ALLOW: u64 = 2
+pub const CALL_KICK: u64 = 3
+pub const CALL_HOST: u64 = 4
+pub const CALL_PAUSE: u64 = 5
+pub const CALL_AGAIN: u64 = 6
+pub const CALL_PVP: u64 = 7
+pub const CALL_PACE: u64 = 8
+pub const CALL_FREEZE: u64 = 9
+pub const CALL_CLOCK: u64 = 10
+/// Anybody may do these.
+pub const CALL_COAT: u64 = 20
+pub const CALL_EMOTE: u64 = 21
+pub const CALL_HONK: u64 = 22
+pub const CALL_PAY: u64 = 23
+pub const CALL_OFFER: u64 = 24
+pub const CALL_AGREE: u64 = 25
+pub const CALL_REFUSE: u64 = 26
+/// These need cheats to be on, and either being in charge or having been allowed that one.
+pub const CALL_CHEAT: u64 = 32
+pub const CHEAT_GIVE: u64 = 32
+pub const CHEAT_HEAL: u64 = 33
+pub const CHEAT_REVIVE: u64 = 34
+pub const CHEAT_GOD: u64 = 35
+pub const CHEAT_TP: u64 = 36
+pub const CHEAT_BRING: u64 = 37
+pub const CHEAT_SPAWN: u64 = 38
+pub const CHEAT_KILLALL: u64 = 39
+pub const CHEAT_REFILL: u64 = 40
+pub const CHEAT_FEED: u64 = 41
+pub const CHEAT_REPAIR: u64 = 42
+const CALL_CHEATS_END: u64 = 43
+/// From here on the number is also how many to give away: this is one.
+pub const CALL_GIFT: u64 = 128
+pub const GIFT_MOST: u64 = 128
+
+/// Everybody, where a dodo could be named.
+pub const ALL: u64 = 4
+const NOONE: u64 = 9
+/// How near a friend has to be to be handed something, and the longest thing that can be said.
+pub const HAND: f32 = 4.0
+pub const SAYING: u64 = 80
+
+/// What a dodo is doing for the look of it.
+pub const EMOTES: [str; 6] = ["wave", "bow", "cheer", "no", "sit", "dance"]
+pub const DANCING: u32 = 6
+/// Ticks that one lasts. Sitting and dancing go on until the dodo moves.
+pub const EMOTE: u64 = 150
+
+/// Something said, or done to everybody, for each screen to put into words. `what` is 0 for talk, and otherwise the number of the call.
+@derive(Copy)
+pub struct Word { pub who: u64, pub to: u64, pub what: u64, pub n: u64 }
+pub struct Line { pub about: Word, pub text: str }
+
+/// What somebody holds out to a friend: a slot of their pockets, and what was in it when they did.
+@derive(Copy)
+pub struct Deal { pub to: u64, pub slot: u64, pub it: Item, pub ok: bool }
+
+@derive(Copy)
+pub struct Pose { pub what: u32, pub since: u64 }
+
+pub struct House {
+    /// Who was put in charge. See `Sim.keys` for who is.
+    pub host: u64
+    /// Is this a place for cheats? Never on a real trip: they stay in the test room. Nothing but tests sets it yet, as no test room can be shared so far.
+    pub lab: bool
+    pub cheats: bool
+    /// Which cheats each dodo has been allowed, a bit each from `CALL_CHEAT` on.
+    pub allowed: [u32; 4]
+    /// Nothing counts for this dodo: it goes home as it set out.
+    pub void: [bool; 4]
+    /// Sent home by whoever is in charge.
+    pub kicked: [bool; 4]
+    pub gods: [bool; 4]
+    /// Whose word stopped everything, or `NOONE`.
+    pub paused: u64
+    /// How fast time goes, for every copy alike.
+    pub pace: f32
+    /// Which of the colours each dodo goes by.
+    pub coats: [u32; 4]
+    pub poses: [Pose; 4]
+    pub deals: [Deal; 4]
+    pub honked: [u64; 4]
+    /// What each is halfway through saying.
+    pub half: Vec<Vec<u8>>
+    /// What has happened since this was last emptied.
+    pub lines: Vec<Line>
+    /// Asked for on this tick, and how often it has been done.
+    pub again: bool
+    pub goes: u32
+}
+
+const NO_DEAL: Deal = Deal { to: NOONE, slot: 0, it: EMPTY, ok: false }
+
+pub fn new_house() -> House {
+    House {
+        host: 0, lab: false, cheats: false, allowed: [0, 0, 0, 0], void: [false, false, false, false], kicked: [false, false, false, false], gods: [false, false, false, false],
+        paused: NOONE, pace: 1.0, coats: [0, 1, 2, 3], poses: [Pose { what: 0, since: 0 }, Pose { what: 0, since: 0 }, Pose { what: 0, since: 0 }, Pose { what: 0, since: 0 }],
+        deals: [NO_DEAL, NO_DEAL, NO_DEAL, NO_DEAL], honked: [0, 0, 0, 0], half: [[], [], [], []], lines: [], again: false, goes: 0,
+    }
+}
+
+/// Still in the trip, with somebody there to answer for it.
+fn Sim.present(s: Sim, i: u64) -> bool { i < s.seats.len() && s.live(i) && !(i < s.away.len() && s.away[i]) }
+
+/// Who is in charge. When they go, it falls to the first who is still there.
+pub fn Sim.keys(s: Sim) -> u64 {
+    if s.present(s.house.host) { return s.house.host }
+    for i in 0..s.seats.len() { if s.present(i) { return i } }
+    s.house.host
+}
+
+/// Is everything standing still? Not when whoever stopped it has gone.
+pub fn Sim.halted(s: Sim) -> bool { s.house.paused < CREW && s.present(s.house.paused) }
+
+/// May this dodo use this cheat on this trip?
+pub fn Sim.may_cheat(s: Sim, i: u64, what: u64) -> bool {
+    s.house.cheats && i < CREW && what >= CALL_CHEAT && what < CALL_CHEATS_END && (i == s.keys() || s.house.allowed[i] >> (what - CALL_CHEAT).to_u32() & 1 == 1)
+}
+
+/// Nothing hurts whoever is sitting: the test room's god mode, or the one a shared trip can have.
+pub fn Sim.safe(s: Sim) -> bool { s.god && !s.bent(C_MORTAL) || s.seats.len() > 0 && s.house.gods[s.at] }
+
+/// Said to everybody, or about them.
+fn Sim.announce(mut s: Sim, what: u64, to: u64, n: u64) { if s.house.lines.len() < 60 { s.house.lines.push(Line { about: Word { who: s.at, to, what, n }, text: "" }) } }
+
+/// From here on nobody still in this trip keeps anything of it.
+pub fn Sim.void_all(mut s: Sim) { for i in 0..s.seats.len() { if s.live(i) { s.house.void[i] = true } } }
+
+/// Two letters of what somebody is saying. A letter 0 is the end of it.
+pub fn Sim.spell(mut s: Sim, to: u64, one: u64, two: u64) -> bool {
+    if s.seats.len() == 0 || to > ALL { return false }
+    let me = s.at
+    for c in [one, two] {
+        if c == 0 {
+            if s.house.half[me].len() == 0 { return true }
+            let text = std.text.from_utf8_lossy(s.house.half[me])
+            s.house.half[me].clear()
+            if s.house.lines.len() < 60 { s.house.lines.push(Line { about: Word { who: me, to, what: 0, n: 0 }, text: move text }) }
+            return true
+        }
+        if c < 32 || c > 126 || s.house.half[me].len() >= SAYING { return false }
+        s.house.half[me].push(c.to_u8())
+    }
+    true
+}
+
+/// The same text as orders, for `spell`.
+pub fn spelled(to: u64, text: str) -> Vec<Order> {
+    let out: Vec<Order> = []
+    let k: u64 = 0
+    loop {
+        let one = if k < text.len() && k < SAYING { text.byte(k).to_u64() } else { 0 }
+        let two = if one != 0 && k + 1 < text.len() && k + 1 < SAYING { text.byte(k + 1).to_u64() } else { 0 }
+        out.push(Order { deed: .Word, a: area_of(to), i: one, b: .Pack, j: two })
+        if two == 0 { break }
+        k += 2
+    }
+    move out
+}
+
+pub fn call(what: u64, to: u64, j: u64) -> Order { Order { deed: .Call, a: area_of(to), i: what, b: .Pack, j } }
+/// `n` things from a slot of the pockets, for a friend.
+pub fn gift(to: u64, slot: u64, n: u64) -> Order { call(CALL_GIFT + (if n > GIFT_MOST { GIFT_MOST } else if n == 0 { 1 } else { n }) - 1, to, slot) }
+
+/// Can whoever is sitting hand something to this friend?
+pub fn Sim.within_reach(s: Sim, i: u64) -> bool {
+    if i >= s.seats.len() || i == s.at || !s.live(i) { return false }
+    let p = s.spot(i)
+    dist(s.me.x, s.me.z, p.x, p.z) <= HAND && s.world.reaches(s.me.x, s.me.z, p.x, p.z)
+}
+
+/// Whoever is sitting asks for something. Leaves them sitting.
+pub fn Sim.heed(mut s: Sim, o: Order) -> bool {
+    if s.seats.len() == 0 { return false }
+    let me = s.at
+    let ok = s.heeded(o, me, area_no(o.a))
+    s.sit(me)
+    ok
+}
+
+priv fn Sim.heeded(mut s: Sim, o: Order, me: u64, to: u64) -> bool {
+    let what = o.i
+    let on = o.j == 1
+    let friend = to < s.seats.len() && to != me && s.live(to)
+    if what < CALL_COAT {
+        if me != s.keys() { return false }
+        if what == CALL_CHEATS {
+            if on == s.house.cheats || on && !s.house.lab { return false }
+            s.house.cheats = on
+            if on { s.void_all() } else { s.house.gods = [false, false, false, false]; s.house.pace = 1.0; s.cheat = FAIR_PLAY; s.house.allowed = [0, 0, 0, 0] }
+            s.announce(what, ALL, o.j)
+            return true
+        }
+        if what == CALL_ALLOW {
+            if !friend || o.j < CALL_CHEAT || o.j >= CALL_CHEATS_END { return false }
+            let bit = 1u32 << (o.j - CALL_CHEAT).to_u32()
+            // `b` says which way: the pockets are yes.
+            s.house.allowed[to] = if o.b == .Pack { s.house.allowed[to] | bit } else { s.house.allowed[to] & ~bit }
+            if o.b != .Pack && o.j == CHEAT_GOD { s.house.gods[to] = false }
+            s.announce(what, to, if o.b == .Pack { o.j } else { 0 })
+            return true
+        }
+        if what == CALL_KICK {
+            if !friend { return false }
+            s.announce(what, to, 0)
+            s.house.void[to] = true
+            s.house.kicked[to] = true
+            s.house.half[to].clear()
+            s.sit(to)
+            // Gone, rather than dead: nothing of theirs is left lying about.
+            s.phase = .Won
+            s.open = -1
+            s.down = 0.0
+            return true
+        }
+        if what == CALL_HOST { if !friend || !s.present(to) { return false }; s.house.host = to; s.announce(what, to, 0); return true }
+        if what == CALL_PAUSE { if on == s.halted() { return false }; s.house.paused = if on { me } else { NOONE }; s.announce(what, ALL, o.j); return true }
+        if what == CALL_AGAIN { s.house.again = true; s.announce(what, ALL, 0); return true }
+        if what == CALL_PVP { s.pvp = on; s.announce(what, ALL, o.j); return true }
+        if !s.house.cheats { return false }
+        if what == CALL_PACE { s.house.pace = clampf(o.j.to_f32() / 50.0, 0.2, 2.0); s.announce(what, ALL, (s.house.pace * 100.0 + 0.5).to_u64()); return true }
+        if what == CALL_FREEZE || what == CALL_CLOCK {
+            let bit = if what == CALL_FREEZE { C_FREEZE } else { C_CLOCK }
+            s.cheat.on = if on { s.cheat.on | bit } else { s.cheat.on & ~bit }
+            s.announce(what, ALL, o.j)
+            return true
+        }
+        return false
+    }
+    if what == CALL_COAT { if o.j >= COLOURS { return false }; s.house.coats[me] = o.j.to_u32(); return true }
+    if what == CALL_EMOTE {
+        if s.down > 0.0 || o.j > EMOTES.len() { return false }
+        s.house.poses[me] = Pose { what: o.j.to_u32(), since: s.ticks }
+        // The rest join in if they were doing nothing better. The first step they take is the end of it.
+        if to == ALL && o.j.to_u32() == DANCING {
+            for i in 0..s.seats.len() { if i == me || !s.up(i) { continue }; s.sit(i); if s.idle() { s.house.poses[i] = Pose { what: DANCING, since: s.ticks } } }
+            s.sit(me)
+            s.announce(what, ALL, o.j)
+        }
+        return true
+    }
+    if what == CALL_HONK {
+        if s.down > 0.0 || s.house.honked[me] != 0 && s.ticks < s.house.honked[me] + 90 { return false }
+        s.house.honked[me] = s.ticks
+        s.honk()
+        return true
+    }
+    if what == CALL_PAY {
+        // How much is a number up to 255 with noughts after it.
+        let sum = o.j.to_u32() * [1u32, 10, 100, 1000, 10000][area_no(o.b)]
+        if !friend || sum == 0 || s.pro.cash < sum { return false }
+        s.pro.cash -= sum
+        s.emit(.Coin, s.me.x, s.me.z, sum.to_f32(), 1.0)
+        s.sit(to)
+        s.pro.cash = minof(s.pro.cash + sum, 999999)
+        s.emit(.Coin, s.me.x, s.me.z, sum.to_f32(), 1.0)
+        s.sit(me)
+        s.announce(what, to, sum.to_u64())
+        return true
+    }
+    if what == CALL_OFFER {
+        if s.down > 0.0 || !friend || o.j >= s.pro.pack.len() || s.pro.pack[o.j].id == 0 { return false }
+        s.house.deals[me] = Deal { to, slot: o.j, it: s.pro.pack[o.j], ok: false }
+        // Answering an offer with one of your own is agreeing to theirs. They have not seen yours yet.
+        if s.house.deals[to].to == me { s.house.deals[me].ok = true; s.house.deals[to].ok = false }
+        s.announce(what, to, s.pro.pack[o.j].id.to_u64() | s.pro.pack[o.j].n.to_u64() << 16)
+        return true
+    }
+    if what == CALL_AGREE {
+        if s.down > 0.0 || !friend || s.house.deals[to].to != me || s.house.deals[me].to != to { return false }
+        s.house.deals[me].ok = true
+        return !s.house.deals[to].ok || s.swap_with(to)
+    }
+    if what == CALL_REFUSE {
+        let any = false
+        for i in 0..s.seats.len() { if i == me && s.house.deals[i].to != NOONE || s.house.deals[i].to == me { s.house.deals[i] = NO_DEAL; any = true } }
+        if any { s.announce(what, ALL, 0) }
+        return any
+    }
+    if what >= CALL_GIFT { return friend && s.down <= 0.0 && s.hand_over(to, o.j, (what - CALL_GIFT + 1).to_u32()) }
+    if !s.may_cheat(me, what) { return false }
+    // The test room's own cheats, which look for this.
+    s.god = true
+    let ok = s.work_magic(what, me, to, o)
+    s.god = false
+    if ok { s.sit(me); s.announce(what, to, o.j) }
+    ok
+}
+
+/// How many colours there are to go by.
+pub const COLOURS: u64 = 8
+
+/// Doing nothing in particular.
+fn Sim.idle(s: Sim) -> bool { s.me.vx * s.me.vx + s.me.vz * s.me.vz < 0.1 && s.me.ads < 0.1 && s.me.reload <= 0.0 && s.me.heal <= 0.0 && s.open < 0 && s.toss <= 0.0 }
+
+/// Some of what is in a slot of the pockets, into a friend's.
+priv fn Sim.hand_over(mut s: Sim, to: u64, slot: u64, n: u32) -> bool {
+    if !s.within_reach(to) || slot >= s.pro.pack.len() || s.pro.pack[slot].id == 0 { return false }
+    let me = s.at
+    let it = s.pro.pack[slot]
+    let many = minof(n, it.n)
+    let part = it
+    part.n = many
+    s.sit(to)
+    let rest = bag_add(s.defs, mut s.pro.pack, part)
+    let kept = if rest.id == 0 { 0 } else { rest.n }
+    if kept < many { s.emit(.Take, s.me.x, s.me.z, it.id.to_f32(), 0.0) }
+    s.sit(me)
+    if kept >= many { s.say("Their pockets are full."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if it.n <= many - kept { s.pro.pack[slot] = EMPTY } else { s.pro.pack[slot].n = it.n - (many - kept) }
+    s.announce(CALL_GIFT, to, it.id.to_u64() | (many - kept).to_u64() << 16)
+    true
+}
+
+/// Both have said yes. What each offered must still be where it was.
+priv fn Sim.swap_with(mut s: Sim, to: u64) -> bool {
+    let me = s.at
+    let (mine, theirs) = (s.house.deals[me], s.house.deals[to])
+    if !s.within_reach(to) { s.house.deals[me].ok = false; s.say("Stand closer together for that."); return false }
+    s.house.deals[me] = NO_DEAL
+    s.house.deals[to] = NO_DEAL
+    let here = mine.slot < s.pro.pack.len() && s.pro.pack[mine.slot] == mine.it
+    s.sit(to)
+    let there = theirs.slot < s.pro.pack.len() && s.pro.pack[theirs.slot] == theirs.it
+    if !here || !there { s.sit(me); s.say_all("The trade is off. One of the things has moved."); return false }
+    s.pro.pack[theirs.slot] = mine.it
+    s.emit(.Take, s.me.x, s.me.z, mine.it.id.to_f32(), 0.0)
+    s.sit(me)
+    s.pro.pack[mine.slot] = theirs.it
+    s.emit(.Take, s.me.x, s.me.z, theirs.it.id.to_f32(), 0.0)
+    s.announce(CALL_AGREE, to, 0)
+    true
+}
+
+/// A cheat somebody is allowed. `god` is on for as long as this takes.
+priv fn Sim.work_magic(mut s: Sim, what: u64, me: u64, to: u64, o: Order) -> bool {
+    if what == CHEAT_GIVE { return s.give(o.j.to_u32(), [1u32, 5, 10, 50, 200][area_no(o.b)]) > 0 }
+    if what == CHEAT_REFILL { s.refill(); return true }
+    if what == CHEAT_REPAIR { s.renew(); return true }
+    if what == CHEAT_KILLALL { let _ = s.fell_all(); return true }
+    if what == CHEAT_GOD { s.house.gods[me] = o.j == 1; s.me.bleed = 0.0; return true }
+    if what == CHEAT_SPAWN {
+        let (x, z) = (s.me.aim_x, s.me.aim_z)
+        let some = false
+        for _i in 0..area_no(o.b) + 1 { if s.summon_at(o.j.to_u32(), x, z, 0) { some = true } }
+        return some
+    }
+    if what == CHEAT_TP {
+        if to >= s.seats.len() || to == me || !s.live(to) { return false }
+        let p = s.spot(to)
+        s.put(p.x + 1.2, p.z)
+        return true
+    }
+    let at = p2(s.me.x, s.me.z)
+    let any = false
+    for i in 0..s.seats.len() {
+        if to != ALL && to != i || !s.live(i) || i == me && what == CHEAT_BRING { continue }
+        s.sit(i)
+        if what == CHEAT_BRING { s.put(at.x + [1.2f32, -1.2, 0.0, 0.0][i], at.z + [0.0f32, 0.0, 1.2, -1.2][i]); any = true }
+        if what == CHEAT_FEED { s.fill_up(); any = true }
+        if what == CHEAT_REVIVE && s.down > 0.0 { s.down = 0.0; s.mend_all(); any = true }
+        if what == CHEAT_HEAL && s.down <= 0.0 { s.mend_all(); any = true }
+    }
+    any
+}
+
+/// Before the tick: whoever moves has stopped waving.
+pub fn Sim.poses_tick(mut s: Sim, i: u64, want: Intent) {
+    let p = s.house.poses[i]
+    if p.what == 0 { return }
+    let busy = want.mx * want.mx + want.mz * want.mz > 0.02 || want.fire || want.dodge || want.peck || want.toss || want.heal
+    if busy || p.what < 5 && s.ticks > p.since + EMOTE { s.house.poses[i].what = 0 }
+}
+
+/// Everything stands still, and only what is said gets through.
+pub fn Sim.halt_tick(mut s: Sim) {
+    s.ticks += 1
+    for i in 0..s.crew() { s.sit(i); s.me.px = s.me.x; s.me.pz = s.me.z }
+    for m in mut s.mobs { m.px = m.x; m.pz = m.z }
+    s.remember()
+    s.sit(s.home)
+}
+
+/// The same trip from the start, on the next tick, with what everybody first set out with. Whoever has finished stays finished.
+pub fn Sim.start_over(mut s: Sim, kits: [Profile]) {
+    s.house.again = false
+    if kits.len() != s.seats.len() { return }
+    let (ticks, home, pvp) = (s.ticks, s.home, s.pvp)
+    let seen = s.seen.clone()
+    let away = s.away.clone()
+    let done: Vec<Over> = []
+    for i in 0..s.seats.len() { if !s.live(i) { s.sit(i); done.push(Over { seat: i, me: s.me, pro: s.pro.clone(), phase: s.phase, tally: s.tally.clone() }) } }
+    let house = new_house()
+    house.host = s.house.host
+    house.lab = s.house.lab
+    house.cheats = s.house.cheats
+    house.allowed = s.house.allowed
+    house.void = s.house.void
+    house.kicked = s.house.kicked
+    house.coats = s.house.coats
+    house.goes = s.house.goes + 1
+    house.lines = s.house.lines.clone()
+    s.deploy_crew(blend(s.seed, ticks, 77), kits, home, pvp)
+    for q in done { s.sit(q.seat); s.me = q.me; s.pro = q.pro.clone(); s.phase = q.phase; s.tally = q.tally.clone() }
+    s.sit(home)
+    s.house = move house
+    s.seen = move seen
+    s.away = move away
+    // Everybody's clocks go on from where they were: the news still to come is counted by them.
+    s.ticks = ticks
+}
+
+struct Over { seat: u64, me: Player, pro: Profile, phase: Phase, tally: Tally }
+
+/// All of it that has to be the same in every copy, as one number.
+pub fn House.print(h: House) -> u32 {
+    let v = (h.host & 7).to_u32() | bit(h.cheats, 3) | bit(h.lab, 31) | (h.paused & 15).to_u32() << 4 | (h.goes & 255) << 8
+    for i in 0..4u64 { v = v ^ (h.allowed[i] << i.to_u32() * 3) ^ bit(h.void[i], 16 + i.to_u32()) ^ bit(h.kicked[i], 20 + i.to_u32()) ^ bit(h.gods[i], 24 + i.to_u32()) ^ h.coats[i] << 28 }
+    v ^ h.pace.to_bits()
+}
