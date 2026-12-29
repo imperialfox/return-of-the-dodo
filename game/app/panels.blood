@@ -272,10 +272,11 @@ priv fn App.detail(mut a: App, b: Box) {
     let it = if a.sel.on { a.sim.at(a.sel.area, a.sel.i) } else { sim.EMPTY }
     if it.id == 0 {
         // Nothing chosen is no reason to cover the ground.
-        let s = if a.sim.open >= 0 && a.sim.phase == .Raid { a.grab_help() } else if a.ui.dev == .Pad { a.ui.grips("A sends it across, X uses, fits or splits, RB goes to its buttons, RS keeps it, LT says what it is for, B closes.") } else if a.ui.dev == .Touch { "Tap to choose, tap again to send it across, or drag." } else { "Click to choose, Shift-click or right-click to send it across, or drag." }
-        let w = a.ui.width(BODY, 15.0, s) + 28.0
-        a.ui.pane(rect(b.x + b.w * 0.5 - w * 0.5, b.y + b.h - 28.0, w, 28.0), LESSER)
-        a.ui.text(BODY, 15.0, b.x + b.w * 0.5, b.y + b.h - 14.0, s, CREAM, 1.0, .Mid)
+        let says: Vec<(str, str)> = if a.sim.open >= 0 && a.sim.phase == .Raid { a.grab_help() }
+            else if a.ui.dev == .Pad { [("A", "Send across"), ("X", "Use, fit or split"), (a.ui.grips("RB"), "Its buttons"), (a.ui.grips("RS"), "Keep"), (a.ui.grips("LT"), "What it is for"), ("B", "Close")] }
+            else if a.ui.dev == .Touch { [("", "Tap to choose, tap again to send it across, or drag.")] }
+            else { [("", "Click to choose, Shift-click or right-click to send it across, or drag.")] }
+        a.help_row(b.x + b.w * 0.5, b.y + b.h - 15.0, 15.0, 30.0, says)
         return
     }
     a.ui.pane(b, PICKED)
