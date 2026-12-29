@@ -58,7 +58,7 @@ One dodo at the same spot, 1280 × 720, old build against new, middle of 12 alte
 Records of 2026-12-28 from 20:28 to 23:33 UTC, about an hour and a half of play on the Mac with Picture quality on High: 60 pictures a second throughout. The one uneven moment (12 late pictures in nine seconds) came with 508 draw calls a picture. Animals were drawn part by part, one animal at a time. `Scene.gather` now puts everything of one kind together: a full mill in horde mode went from 163 runs to 37 before shadows, with 119 comparison pictures the same.
 
 ## Graphics levels, 2026-12-29
-Settings has a Graphics page with six levels and Automatic. `LEVELS` in `web/gl.js` says what each draws, `share` in `game/art/part.blood` how much of the low growth, `Scene.shine` how many lamps. A richer thing goes on High and is left out further down, never the other way round.
+Settings has a Graphics page with seven levels and Automatic. `LEVELS` in `web/gl.js` says what each draws, `share` in `game/art/part.blood` how much of the low growth, `Scene.shine` how many lamps. A richer thing goes on High and is left out further down, never the other way round.
 
 | | Saver | Low | Balanced | High | Ultra | Max |
 |---|---|---|---|---|---|---|
@@ -72,7 +72,33 @@ Settings has a Graphics page with six levels and Automatic. `LEVELS` in `web/gl.
 | Pictures a second | 60 at most | free | free | free | free | free |
 | Village at 1920 x 1080, ms in software | 262 | 562 | 1179 | 2009 | 2742 | 4470 |
 
+**Steam Deck** (saved as 7) is Balanced with one dot drawn for each of its screen, 1.1 million at most. The Deck's card does 1.6 trillion sums a second where the M1 Pro does 5.2, so from the Mac's times a picture there should take about 13 ms. That is a guess: nobody has timed one. High would draw 2.3 million dots, and Balanced 1.6.
+
+**Pictures a second** (`Settings.cap`) uses the same clock as Saver's 60 (`Host.every`). While it is on, lateness is judged against the limit and by the average wait, because 60 on a screen of 90 comes as one refresh and two by turns. Without that, Saver and a limit of 60 would have looked like a slow card there and lost dots.
+
 Automatic starts at High, softens the picture in small steps, and only then goes to Balanced, Low and Saver. No level has been timed on the Mac or an iPhone, and heat on a phone is unknown.
+
+### Fewer dots, kept crisp (2026-12-29)
+
+Drawn with the card of an M1 Pro, High, full screen (3024 by 1724), milliseconds a picture, the lower quarter of nine rounds:
+
+| | village | cane | mill | forest | crowd |
+|---|---|---|---|---|---|
+| High as it was (0.83 of the width) | 8.6 | 7.9 | 9.9 | 9.6 | 13.5 |
+| High, sharpened | 8.2 | 8.7 | 10.2 | 9.9 | 13.5 |
+| 0.67 of the width, sharpened | 6.5 | 6.1 | 7.3 | 7.0 | 10.6 |
+| 0.67, the whole of FSR 1 | 8.5 | 7.8 | 8.7 | 8.5 | 12.4 |
+| Every dot of the screen | 11.2 | 10.9 | 13.4 | 13.0 | 17.3 |
+| High, shadows not drawn again | 8.3 | 8.0 | 9.7 | 9.5 | 13.1 |
+| High, no models at all | 6.2 | 6.1 | 8.5 | 7.7 | 7.8 |
+
+Differences under about 0.7 ms are within the noise of this run.
+
+- **Sharpening** is the second half of AMD's FSR 1. It costs next to nothing, and at rest the picture is a little closer to one drawn with every dot (likeness 0.957 to 0.962 in the village, 0.922 to 0.927 in the garden, 0.954 to 0.952 at the mill).
+- **The first half of FSR 1**, which enlarges along edges, costs 1.4 to 2.1 ms at this size. In less time than that the game can draw 0.76 of the width instead of 0.67 (reckoned from the rows above), which looks closer to the full picture in all three places. So it is left out.
+- **A level chosen by hand** now gives up dots, never effects, while pictures come late, down to half of them, and climbs back after four calm seconds (`EASE` in `web/main.js`). It gives nothing up to go faster than 60.
+- **Keeping the shadows of still things** would save 0 to 0.4 ms, and needs a second shadow picture to put the moving ones into. Not done.
+- **Drawing only what is visible**: things outside the view were already left out (`Scene.visible`). Even with no models at all only 1.4 to 2.4 ms go outside a crowd, so finding the few that stand behind others cannot pay with this camera, which looks down on everything. Not done.
 
 ## Before anything that changes the looks is merged
 `node tests/cost.cjs origin/main` draws seven places in the older version and in this one, by turns in one browser, and fails if one takes more than 10% longer or has more than 20% more triangles. GitHub runs it on every pull request that touches `game/art`, `web/gl.js` or `web/shaders.js`. Where a change is worth more than that, say so in the pull request and give it the label `heavier`. It draws in software: good for comparing two versions, no guide to what a graphics card finds dear.

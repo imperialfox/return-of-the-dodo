@@ -306,8 +306,10 @@ export class Renderer {
     const land = this.meshes.get(f.world);
     u = this.use('ground'); this.light(u, f); this.bind(u.uSplat, 2, this.lands[f.map] || this.lands[0]); this.bind(u.uSoil, 3, this.soil); this.bind(u.uTurf, 4, this.turf);
     if (land) { gl.bindVertexArray(land.vao); if (this.wire) this.string(land, 1); else gl.drawElements(gl.TRIANGLES, land.count, land.type, 0); this.stats.draws++; this.stats.tris += land.tris; }
-    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    // Marks bring their colour already weighed by how solid they are, so that lamplight can be added and cover nothing.
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (f.markCount) { u = this.use('marks'); this.light(u, f); gl.depthMask(false); gl.bindVertexArray(this.markVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.markCount / 14); gl.depthMask(true); this.stats.draws++; }
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     const water = this.meshes.get(f.world + 1);
     if (water) { u = this.use('sea'); this.light(u, f); gl.bindVertexArray(water.vao); gl.depthMask(false); gl.drawElements(gl.TRIANGLES, water.count, water.type, 0); this.stats.draws++; }
     gl.depthMask(false);
@@ -341,7 +343,9 @@ export class Renderer {
     this.onto(this.even.f, rw, rh);
     u = this.use('smooth'); this.bind(u.uTex, 0, this.done.t); gl.uniform3f(u.uStep, 1 / rw, 1 / rh, 0); this.full();
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
-    u = this.use('show'); this.bind(u.uTex, 0, this.even.t); gl.uniform1f(u.uSeed, f.frame[35] % 1); this.full();
+    // Fewer dots than the screen has are sharpened, the more so the fewer they are, until fine detail stands out as it would in the full picture. Saver goes without.
+    const part = rw / w, crisp = part < 1 && this.quality ? 1 - 0.6 * part : 0;
+    u = this.use('show'); this.bind(u.uTex, 0, this.even.t); gl.uniform1f(u.uCrisp, crisp); gl.uniform2f(u.uPixel, 1 / rw, 1 / rh); gl.uniform1f(u.uSeed, f.frame[35] % 1); this.full();
   }
 
   /** The glow round bright things, and the soft copy for the edges of the frame. */

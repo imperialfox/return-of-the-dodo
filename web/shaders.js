@@ -571,7 +571,7 @@ void main() {
   vec3 p = iA.xyz + (a * aQ.y + b * aQ.x) * iA.w * 1.3;
   vQ = aQ * 1.3; vP = p; vN = n; vT = a; vK = vec4(iB.w, iC.zw, iD.x);
   // A footprint goes with the first wave that has climbed past it since it was made. Its age is where the others say how dry they are.
-  if (iB.w > 2.5 && uTiltK.w < 0.5 && iA.y < 0.42) {
+  if (iB.w > 2.5 && iB.w < 3.5 && uTiltK.w < 0.5 && iA.y < 0.42) {
     float roll = rolling(iA.xz); vec2 s = swell(roll, 0.0);
     for (int k = 0; k < 20; k++) {
       float high = swell(roll - float(k), 0.0).y, ago = s.x + float(k) - 0.26 * clamp(iA.y / high, 0.0, 1.0);
@@ -587,6 +587,21 @@ in vec2 vQ; in vec3 vP; flat in vec3 vN; flat in vec3 vT; flat in vec4 vK; flat 
 vec3 hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
 void main() {
   float seed = vK.y, dry = vK.z, r = length(vQ), a, thick; vec3 n = vN;
+  if (vK.x > 3.5) {
+    // Lamplight. It is added to what is there and hides nothing, so nobody behind a window goes unseen.
+    vec3 warm = vec3(1.25, 0.40, 0.05) * vK.w;
+    if (vK.x > 4.5) {
+      vec2 e = smoothstep(vec2(vK.y, vK.z), vec2(vK.y, vK.z) - 0.10, abs(vQ));
+      // The lamp stands somewhere in the room: brightest low down and off to one side, and the corners keep their dark.
+      vec2 m = (vQ - vec2(vS, 0.18)) / vec2(vK.y, vK.z); float d = dot(m, m);
+      o = vec4(warm * e.x * e.y * (0.05 + 0.34 * exp(-d * 0.9) + 1.5 * exp(-d * 9.0)), 0.0); return;
+    }
+    // On the ground it is as wide as the window at the wall, and wider and weaker further out.
+    float t = vQ.y / 2.6 + 0.5, w = mix(0.62, 1.22, t);
+    float k = smoothstep(w, w * 0.35, abs(vQ.x)) * smoothstep(0.0, 0.05, t) * pow(1.0 - t, 1.4);
+    vec4 g = texture(uNoise, vP.xz * 0.9 + seed);
+    o = vec4(warm * vec3(1.0, 0.86, 0.72) * k * (0.75 + (g.r - 0.5) * 0.5), 0.0); return;
+  }
   if (vK.x > 2.5) {
     // Pressed into sand or mud: three toes and a heel for a bird, a pad and toes for a paw, two halves for a hoof. The far edge catches the light. A seed below 0 is mud.
     vec2 q = vec2(abs(vQ.x), vQ.y); float e;
@@ -600,14 +615,14 @@ void main() {
     float in_ = smoothstep(0.05, -0.08, e), rim = smoothstep(0.22, 0.04, e) * (1.0 - in_);
     a = max(in_ * 0.78, rim * 0.38) * vK.w; if (a < 0.01) discard;
     n = normalize(n + normalize(slope + vec3(1e-5)) * (in_ * smoothstep(-0.25, 0.0, e) - rim) * 0.8);
-    o = vec4(fogged(lit(seed < 0.0 ? mix(vec3(0.25, 0.135, 0.085), vec3(0.050, 0.028, 0.018), in_) : mix(vec3(0.74, 0.60, 0.40), vec3(0.20, 0.13, 0.075), in_), n, vP, 0.95, 1.0, 0.0, 0.0), vP), a); return;
+    o = vec4(fogged(lit(seed < 0.0 ? mix(vec3(0.25, 0.135, 0.085), vec3(0.050, 0.028, 0.018), in_) : mix(vec3(0.74, 0.60, 0.40), vec3(0.20, 0.13, 0.075), in_), n, vP, 0.95, 1.0, 0.0, 0.0), vP) * a, a); return;
   }
   if (vK.x > 1.5) {
     // A dark hole in a pale, splintered rim.
     float t = atan(vQ.y, vQ.x), q = r * (1.0 + 0.16 * sin(t * 5.0 + seed * 40.0) + 0.10 * sin(t * 9.0 - seed * 70.0));
     a = smoothstep(1.0, mix(0.86, 0.1, vS), q) * vK.w; if (a < 0.01) discard;
     vec3 c = mix(vec3(0.010, 0.008, 0.007), vec3(0.20, 0.16, 0.12), smoothstep(0.52, 0.66, q) * (1.0 - vS));
-    o = vec4(fogged(lit(c, n, vP, 0.95, 1.0, 0.0, 0.0), vP), a); return;
+    o = vec4(fogged(lit(c, n, vP, 0.95, 1.0, 0.0, 0.0), vP) * a, a); return;
   }
   vec2 w = vN.y > 0.5 ? vP.xz : vec2(vP.x + vP.z, vP.y);
   vec4 big = texture(uNoise, w * 0.23 + seed), fine = texture(uNoise, w * 0.9 + seed);
@@ -635,7 +650,7 @@ void main() {
   a *= vK.w * mix(0.80, 0.95, thick);
   if (a < 0.01) discard;
   vec3 c = mix(mix(vec3(0.20, 0.006, 0.006), vec3(0.085, 0.002, 0.003), thick), vec3(0.062, 0.008, 0.007), dry);
-  o = vec4(fogged(lit(c, n, vP, mix(0.10, 0.75, dry), 1.0, 0.0, 0.0), vP), a);
+  o = vec4(fogged(lit(c, n, vP, mix(0.10, 0.75, dry), 1.0, 0.0, 0.0), vP) * a, a);
 }`,
 };
 
@@ -990,13 +1005,25 @@ void main() {
 }`,
 };
 
-// Up to the size of the screen, with a little grain.
+/**
+ * Up to the size of the screen, with a little grain. A picture drawn with fewer dots than the screen has is sharpened on the way,
+ * after the sharpening half (RCAS) of AMD FidelityFX Super Resolution 1.0, Copyright (c) 2021 Advanced Micro Devices, Inc., MIT licence.
+ * Its other half, which enlarges along edges, was tried: on an M1 Pro it costs more than drawing enough dots to look as good.
+ */
 export const show = {
   vs: FULL,
   fs: HEAD + `
-in vec2 vT; out vec4 o; uniform sampler2D uTex; uniform float uSeed;
+in vec2 vT; out vec4 o; uniform sampler2D uTex; uniform float uSeed, uCrisp; uniform vec2 uPixel;
 void main() {
   vec3 c = textureLod(uTex, vT, 0.0).rgb;
+  if (uCrisp > 0.0) {
+    // As crisp as it can be without going past the darkest or the brightest of its neighbours.
+    vec3 n = textureLod(uTex, vT + vec2(0.0, uPixel.y), 0.0).rgb, s = textureLod(uTex, vT - vec2(0.0, uPixel.y), 0.0).rgb, e = textureLod(uTex, vT + vec2(uPixel.x, 0.0), 0.0).rgb, w = textureLod(uTex, vT - vec2(uPixel.x, 0.0), 0.0).rgb;
+    vec3 lo = min(min(n, s), min(e, w)), hi = max(max(n, s), max(e, w));
+    vec3 a = min(lo, c) / max(4.0 * hi, 1e-4), b = (1.0 - max(hi, c)) / min(4.0 * lo - 4.0, -1e-4), k = max(-a, b);
+    float lobe = max(-0.1875, min(max(k.r, max(k.g, k.b)), 0.0)) * uCrisp;
+    c = (lobe * (n + s + e + w) + c) / (4.0 * lobe + 1.0);
+  }
   c += (fract(sin(dot(gl_FragCoord.xy + uSeed * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018;
   o = vec4(c, 1.0);
 }`,

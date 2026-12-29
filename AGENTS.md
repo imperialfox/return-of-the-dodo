@@ -20,7 +20,9 @@
 Tests cost everyone time, so run what the change needs and no more. Every game change: `scripts/build.sh` and `blood test`, then `node scripts/test.mjs`, which runs only the browser suites that cover the files touched (`--plan` shows them first, `--also horde` adds one).
 - With a pull request open, GitHub's machines run that same choice. Leave it to them and don't repeat it here.
 - After a failure, `node scripts/test.mjs --failed`. Don't rerun what passed when nothing it covers has changed.
-- The full set runs once, on the joined game, before a page update: put the label `full` on that pull request. Nowhere else.
+- The full set runs once, on the joined game, before a page update: put the label `full` on that pull request. Nowhere else. Once that run has started, later features wait for the next update.
+- A pull request taken into a joining one gets the label `joined`: its own run stops, because the joined game's run covers it. GitHub lends 20 machines in all, so every run that isn't needed holds up the update.
+- Pictures are slow to draw without a graphics card, so `scripts/test.mjs` draws only the first two on each page (`--pictures` draws all; run a suite by itself to get its pictures). A suite that measures its pictures is marked `looks` there.
 - A change to the looks may not make a picture more than 10% slower: GitHub draws it against main with `tests/cost.cjs`. If it is worth more, say why and give the pull request the label `heavier`. Leave costly detail out below High (`LEVELS` in `web/gl.js`, `share` in `game/art/part.blood`).
 - A new suite must be listed in `scripts/test.mjs`, and a new file in `game/` or `web/` needs a rule there saying which suites cover it.
 
@@ -55,6 +57,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The Nest's stages, and improving it while you stand in it | `node tests/home.cjs mouse`, `touch`, `pad` |
 | Work left at the bench during a trip | `blood test game/sim`, `node tests/jobs.cjs mouse`, `touch`, `pad` |
 | Small jobs, which never run out | `blood test game/sim`, `node tests/chores.cjs mouse`, `touch`, `pad` |
+| Being shown round: the first trip and the Nest after it | `blood test game/sim`, `node tests/ropes.cjs mouse`, `touch`, `pad` |
 | Lost property, the trip that risks nothing | `blood test game/sim`, `node tests/loan.cjs mouse`, `touch`, `pad` |
 | What a thing is for, Fill guns, cases for the stash | `blood test game/sim`, `node tests/about.cjs mouse`, `touch`, `pad` |
 | Easier to see: colours, small print, soft flashes, damage numbers | `node tests/sight.cjs mouse`, `touch`, `pad` |
@@ -84,13 +87,14 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The Tracker in a browser | `node tests/tracker.cjs mouse`, `touch`, `pad` |
 | Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs`, `node tests/nest.cjs` |
 | Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` |
-| Nowhere can you see past the end of the land | `node tests/edge.cjs` (or only `coast`, `highlands`) |
+| Nowhere can you see past the end of the land | `node tests/edge.cjs` (or only `coast`, `highlands`, and after it `wide` or `phone`) |
 | Before and after pictures | `node tests/spots.cjs <published commit> --expect "what you meant to change"` (no server needed, about 3 minutes) |
 | How mouse, keyboard and controller feel | `node tests/feel.cjs`, `node tests/stick.cjs` |
 | Random input | `node tests/monkey.cjs touch 3 500` |
 | Logic speed | `node tests/speed.cjs` |
 | Quality ladder | `node tests/pace.cjs` |
 | Measuring play | `node tests/gauge.cjs` |
+| Moving a save to another device | `blood test game/app`, `node tests/ferry.cjs mouse`, `touch`, `pad` |
 | Whole trips, kept moments and what they add up to | `node tests/shelf.cjs mouse`, `touch`, `pad` |
 | Robot playtesters | `blood test game/bots`, then `node scripts/robots.mjs` (3,840 raids in about a minute; the report is `dist/robots/index.html`) |
 | Reports, play-back and the live readout | `node tests/tape.cjs mouse`, `touch`, `pad` |

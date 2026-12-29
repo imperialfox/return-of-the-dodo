@@ -104,3 +104,35 @@ test "with fewer lamps to a picture, the room keeps the light that fills it" {
         assert fills > 0
     }
 }
+
+/// How much lamplight there is in the windows of the first house and on the ground, with the dodo outside it or in.
+fn lamplit(hour: u32, inside: bool) -> (u32, u32) {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    s.hour = hour
+    let b = s.world.buildings[0]
+    s.me.x = (b.x0 + b.x1) * 0.5
+    s.me.z = if inside { (b.z0 + b.z1) * 0.5 } else { b.z1 + 2.5 }
+    s.me.px = s.me.x
+    s.me.pz = s.me.z
+    let c = Scene.new()
+    for _i in 0..90u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
+    let (panes, patches) = (0u32, 0u32)
+    let i: u64 = 0
+    while i < c.marks.len() {
+        let what = c.marks[i + 7]
+        if what > 4.5 && c.marks[i] > b.x0 - 0.5 && c.marks[i] < b.x1 + 0.5 && c.marks[i + 2] > b.z0 - 0.5 && c.marks[i + 2] < b.z1 + 0.5 { panes += 1 }
+        if what == 4.0 { patches += 1 }
+        i += MARK
+    }
+    (panes, patches)
+}
+
+test "houses with a lamp in them light their windows at dusk, and not by day or with the roof off" {
+    let (day, on_day) = lamplit(0, false)
+    let (dusk, on_dusk) = lamplit(2, false)
+    let (within, on_within) = lamplit(2, true)
+    assert day == 0 && on_day == 0
+    assert dusk > 1 && on_dusk > 1
+    assert within == 0 && on_within > 1
+}
