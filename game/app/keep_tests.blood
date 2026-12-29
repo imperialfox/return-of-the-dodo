@@ -1,20 +1,21 @@
 /// Keeping things, and what counts as dear.
 namespace app
 
-test "a kept kind stays in the pockets and comes first in the stash" {
+test "a kept kind stays in the pockets, and in its square of the stash" {
     let a = App.new(3)
     a.sim.pro.pack[0] = sim.item(sim.M_BAND, 2)
     a.sim.pro.pack[1] = sim.item(sim.V_CANE, 1)
     a.keep(sim.V_CANE)
     a.sim.store_all(a.set.keep.clone())
     assert a.sim.pro.pack[0].id == 0 && a.sim.pro.pack[1].id == sim.V_CANE
-    let _ = a.sim.gift(sim.item(sim.V_CANE, 1))
-    a.sim.sort_stash(a.set.keep.clone())
-    assert a.sim.pro.stash[0].id == sim.V_CANE
-    let before = sim.bag_count(a.sim.pro.stash, sim.M_BAND)
+    for i in 0..a.sim.pro.stash.len() { a.sim.pro.stash[i] = sim.EMPTY }
+    a.sim.pro.stash[4] = sim.item(sim.V_CANE, 1)
+    a.sim.pro.stash[7] = sim.item(sim.M_BAND, 2)
+    a.tidy(1)
+    assert a.sim.pro.stash[4].id == sim.V_CANE && a.sim.pro.stash[0].id == sim.M_BAND
     a.keep(sim.V_CANE)
-    a.sim.sort_stash(a.set.keep.clone())
-    assert a.sim.pro.stash[0].id != sim.V_CANE && sim.bag_count(a.sim.pro.stash, sim.M_BAND) == before
+    a.tidy(1)
+    assert a.sim.pro.stash[0].id == sim.V_CANE && a.sim.pro.stash[1].id == sim.M_BAND
 }
 
 test "dear things are held for, treasure only when it would be dropped" {

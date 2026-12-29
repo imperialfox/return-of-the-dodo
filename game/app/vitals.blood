@@ -123,6 +123,12 @@ priv fn App.breath(mut a: App, x: f32, y: f32, w: f32, q: f32) {
 priv fn App.stomach(mut a: App, x: f32, y: f32, q: f32) {
     if a.sim.phase != .Raid { return }
     let me = a.sim.me.clone()
+    if me.tonic is .Some(t) {
+        // The strongest thing it has had, and the shortest: it gets the seconds.
+        let word = "${if t.id == sim.M_PORTER { "Strong" } else if t.id == sim.M_GUNNER { "Steady" } else { "Quick" }}, ${(t.left + 0.99).to_u32()} s"
+        a.ui.label(BODY, sim.maxf(14.0 * q, 12.0), x, y, word, GOLD, if t.left < 5.0 { 0.6 + 0.4 * (a.ui.time * 7.0).sin() } else { 1.0 }, .Left)
+        return
+    }
     let (word, ink) = if me.brisk > 0.0 { ("Easy wind", SKY) } else if me.meal > 0.0 { ("Fed", LEAF) } else if me.peckish() { ("Peckish", CREAM) } else { ("", CREAM) }
     if word.len() > 0 { a.ui.label(BODY, sim.maxf(14.0 * q, 12.0), x, y, word, ink, if me.peckish() { 0.75 } else { 0.95 }, .Left) }
 }
@@ -130,6 +136,8 @@ priv fn App.stomach(mut a: App, x: f32, y: f32, q: f32) {
 /// What the dodo carries, in words and, with `plume`, as a feather that fills, sags and reddens. A night at the mill has nothing to weigh, but cups to count.
 priv fn App.burden_up(mut a: App, x: f32, y: f32, plume: f32, q: f32) {
     if a.sim.is_horde() { a.cups_up(x - 8.0, y); return }
+    // A phone's open map has its list of ways out here.
+    if a.ui.small && a.screen == .Map { return }
     let k = a.sim.burden()
     let band = sim.load_band(k)
     let ink = if band > 2 { WARN } else { load_ink(band) }

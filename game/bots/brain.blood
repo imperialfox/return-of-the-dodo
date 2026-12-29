@@ -540,8 +540,8 @@ priv fn Brain.rummage(mut b: Brain, mut s: sim.Sim) -> bool {
         let w = sim.bag_weight(s.defs, [it])
         let need = d == .Med || d == .Food || d == .Pot || d == .Key || d == .Cash || d == .Quest || d == .Ammo && fits_guns(s, it.id)
         // Too heavy for what it is worth, or the last pockets are for better things.
-        if !need && (s.burden() + w / sim.CARRY > 0.74 && v.to_f32() / sim.maxf(w, 0.05) < 90.0 || v < 25 && gaps < 4) { continue }
-        if s.burden() + w / sim.CARRY > 0.98 { continue }
+        if !need && (s.burden() + w / s.can_carry() > 0.74 && v.to_f32() / sim.maxf(w, 0.05) < 90.0 || v < 25 && gaps < 4) { continue }
+        if s.burden() + w / s.can_carry() > 0.98 { continue }
         if d != .Cash && !sim.bag_fits(s.defs, s.pro.pack, it) {
             // Swap for the least useful thing carried.
             let worst: u32 = v
@@ -565,6 +565,19 @@ priv fn Brain.rummage(mut b: Brain, mut s: sim.Sim) -> bool {
 pub fn fits_guns(s: sim.Sim, id: u32) -> bool {
     for k in 0..2u64 { let g = s.pro.worn[k].id; if sim.is_gun(g) && sim.gun_of(g).cal == s.defs[id.to_u64()].a { return true } }
     false
+}
+
+/// Put down whatever is worth least for its weight.
+priv fn lighten(mut s: sim.Sim) {
+    let least: f32 = 1.0e9
+    let at: i64 = -1
+    for k in 0..s.pro.pack.len() {
+        let it = s.pro.pack[k]
+        if it.id == 0 { continue }
+        let v = worth(s, it).to_f32() / sim.maxf(sim.bag_weight(s.defs, [it]), 0.05)
+        if v < least { least = v; at = k.to_i64() }
+    }
+    if at >= 0 { let _ = s.drop(.Pack, at.to_u64()) }
 }
 
 /// Swallow the best small thing carried, if it beats what is down there.
@@ -676,6 +689,8 @@ pub fn Brain.play(mut b: Brain, mut s: sim.Sim) -> sim.Intent {
     if sim.is_gun(g.id) && s.me.reload <= 0.0 && g.load * 2 < sim.fitted(g).mag + 1 && rounds(s, s.me.slot.to_u64()) > g.load && s.worth_loading(g) { w.reload = true }
 
     if b.goal is .None { b.choose(s); b.replan = 0; b.wait = 0 }
+    // Too heavy for the only way left: something stays behind.
+    if b.leaving && b.goal is .None && !s.slim() { lighten(mut s) }
     if b.goal is .Some(go) { b.pursue(mut s, mut w, go, danger) }
     b.unstick(s, mut w)
     w

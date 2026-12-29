@@ -342,6 +342,33 @@ priv fn App.offer_on(mut a: App, bit: u32, x: f32, y0: f32, s: str, ink: u32, pr
     a.ui.text(HEAD, 17.0, l + kw + sw + 44.0, y, cost, tint, 1.0, .Left)
 }
 
+/// What each of the staff leaves behind, by kind.
+pub const DROP_NAMES: [str; 9] = ["Clerk's satchel", "Auditor's case", "Macaque's bundle", "Bailiff's strongbox", "The Factor's dispatch box", "The Chief Bailiff's pay chest", "Tracker's saddle box", "The Cartographer's map case", "Temp's lunch"]
+
+/// What a container goes by: whoever carried it, if somebody did.
+pub fn App.cache_name(a: App, i: u64) -> str {
+    let c = a.sim.caches[i]
+    let who = c.breed.to_u64()
+    if c.kind == 5 && a.scene.drops > 0 && who < a.sim.mobs.len() { DROP_NAMES[a.sim.mobs[who].kind.to_u64()] } else { CACHE_NAMES[c.kind.to_u64()] }
+}
+
+/// A drop in reach: whose it is, and the one best thing in it, with its picture.
+pub fn App.drop_card(mut a: App, x: f32, y0: f32, name: str, best: sim.Item) {
+    let touch = a.ui.dev == .Touch
+    let k = a.hint(T_ACT)
+    let kw = if touch { 0.0 } else { sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0) + 8.0 }
+    let what = if best.id == sim.CASH { "${best.n} rupees" } else { a.sim.called(best) }
+    let ink = ink_of(a.sim.defs[best.id.to_u64()].rarity)
+    let w = 58.0 + sim.maxf(a.ui.width(BODY, 15.0, name) + kw, a.ui.width(HEAD, 18.0, what)) + 18.0
+    let l = sim.clampf(x - w * 0.5, a.ui.l + 8.0, a.ui.w - w - 8.0)
+    let y = a.clear_of_card(l + w * 0.5, w * 0.5, a.below_messages(l, w, 32.0, y0 - 14.0))
+    a.ui.fill(rect(l, y - 32.0, w, 64.0), INK, 0.84, 12.0)
+    a.ui.picture(rect(l + 5.0, y - 25.0, 50.0, 50.0), best.id, 1.0)
+    if !touch { let _ = a.key_cap(l + 58.0, y - 13.0, k) }
+    a.ui.text(BODY, 15.0, l + 58.0 + kw, y - 13.0, name, CREAM, 0.85, .Left)
+    a.ui.text(HEAD, 18.0, l + 58.0, y + 13.0, what, ink, 1.0, .Left)
+}
+
 /// A price the purse cannot meet: `RED` is too dark for small letters.
 priv const SHORT: u32 = 0xff7a62
 
@@ -386,8 +413,11 @@ priv fn App.hud(mut a: App) {
         let (x, y, _w) = a.place(a.sim.caches[i].x, a.sim.world.y(mx, mz) + 1.3, a.sim.caches[i].z)
         let empty = a.sim.caches[i].known.to_u64() >= a.sim.caches[i].items.len()
         for it in a.sim.caches[i].items { if it.id != 0 { empty = false } }
-        let name = CACHE_NAMES[k]
-        a.offer(x, y - 26.0, if empty { "$name (empty)" } else { "$name" })
+        let who = a.sim.caches[i].breed.to_u64()
+        let own = k == 5 && a.scene.drops > 0 && who < a.sim.mobs.len()
+        let name = a.cache_name(i)
+        if own && a.sim.best_of(i).id != 0 { a.drop_card(x, y - 26.0, name, a.sim.best_of(i)) }
+        else { a.offer(x, y - 26.0, if empty { "$name (empty)" } else { "$name" }) }
     } else if a.sim.is_horde() && (a.sim.focus == .Station || a.sim.focus == .Door) { a.for_sale() }
     else if a.sim.can_hurry() && a.sim.horde[0].stamp < 0.4 { a.offer(w * 0.5, h * 0.36, "Start shift ${a.sim.horde[0].round + 1} now") }
     else if a.sim.focus == .Station {
@@ -643,27 +673,34 @@ priv fn App.timer(mut a: App) {
     let s = if left > 0.0 { clock(left) } else if storm < 1.0 { "Cyclone in ${clock(sim.STORM_FULL - a.sim.t)}" } else { "Cyclone ashore" }
     let size: f32 = if a.ui.small { 16.0 } else { 20.0 }
     let w = a.ui.width(HEAD, size, s) + 46.0
-    let x = a.ui.w * 0.5 - w * 0.5
+    let sky = a.sim.sky()
+    let fair = sky == sim.FAIR || storm > 0.3
+    let x = a.left_of_map(w * 0.5 + (if fair { 0.0 } else { size + 20.0 })) - w * 0.5
     let hot = left < 60.0
     a.ui.fill(rect(x, a.ui.t + 10.0, w, size + 14.0), if left <= 0.0 { 0x5a1d18 } else { INK }, 0.8, 11.0)
     a.ui.sym(size, x + 18.0, a.ui.t + 17.0 + size * 0.5, if left > 0.0 { S_CLOCK } else { S_STORM }, if hot { RED } else { GOLD }, 1.0)
     a.ui.text(HEAD, size, x + 34.0, a.ui.t + 17.0 + size * 0.5, s, CREAM, 1.0, .Left)
     // The day's weather beside it, dimmed between showers.
-    let sky = a.sim.sky()
-    if sky == sim.FAIR || storm > 0.3 { return }
+    if fair { return }
     let q = rect(x + w + 6.0, a.ui.t + 10.0, size + 14.0, size + 14.0)
     a.ui.fill(q, INK, 0.8, 11.0)
     a.ui.sym(size + 1.0, q.x + q.w * 0.5, q.y + q.h * 0.5, SKY_SYM[sky.to_u64()], SKY, if sky == sim.SHOWERS && a.sim.rain() < 0.2 { 0.45 } else { 1.0 })
 }
 
-/// The way out you are standing in.
+/// Where an open map begins; the edge of the picture without one.
+pub fn App.map_edge(a: App) -> f32 {
+    if a.screen != .Map { return a.ui.w }
+    let tall = a.ui.h - a.ui.b - a.ui.t - (if a.ui.small { 68.0 } else { 92.0 })
+    a.ui.w - a.ui.r - sim.minf(tall, a.ui.w * 0.43) - (if a.ui.small { 36.0 } else { 58.0 })
+}
+
 /// The middle for something that reaches `half` to its right: the picture's own, or further left so that an open map does not lie on it.
 priv fn App.left_of_map(a: App, half: f32) -> f32 {
     if a.screen != .Map { return a.ui.w * 0.5 }
-    let tall = a.ui.h - a.ui.b - a.ui.t - (if a.ui.small { 68.0 } else { 92.0 })
-    sim.minf(a.ui.w * 0.5, a.ui.w - a.ui.r - sim.minf(tall, a.ui.w * 0.43) - (if a.ui.small { 36.0 } else { 58.0 }) - half)
+    sim.minf(a.ui.w * 0.5, a.map_edge() - half)
 }
 
+/// The way out you are standing in.
 priv fn App.exit_state(mut a: App) {
     if a.sim.phase != .Raid { return }
     if a.ways_list() { return }

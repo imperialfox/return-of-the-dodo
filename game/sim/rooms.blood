@@ -319,3 +319,18 @@ pub fn challenge(n: u32) -> Layout {
     }
     move l
 }
+
+/// The one thing in a container most worth stopping for: the rarest, then the dearest. Money only if there is nothing else.
+pub fn Sim.best_of(s: Sim, i: u64) -> Item {
+    let best = item(0, 0)
+    let score: u32 = 0
+    for it in s.caches[i].items {
+        if it.id == 0 { continue }
+        let v = if it.id == CASH { 1u32 } else { 2 + s.defs[it.id.to_u64()].rarity.to_u32() * 1000000 + sale_value(s.defs, it) }
+        if v > score { score = v; best = it }
+    }
+    best
+}
+
+/// Has somebody been through it, or is there nothing left to go through it for? Rupees come along without a search.
+pub fn Sim.gone_through(s: Sim, i: u64) -> bool { s.caches[i].known > 0 || s.best_of(i).id == 0 }

@@ -148,6 +148,10 @@ It uses what is in your stash as well as your pockets.
 | Rounds crate | 1 | 5 Scrap tin, 2 Rope | Any workbench |
 | Medicine chest | 1 | 5 Sacking, 3 Scrap tin | Any workbench |
 | Key hooks | 1 | 3 Brass, Rope | Any workbench |
+| Porter's tonic | 2 | Rum tonic, Rope | Any workbench, and its page |
+| Gunner's tonic | 2 | Rum tonic, 2 Black powder | Any workbench, and its page |
+| Runner's tonic | 2 | Rum tonic, Flask of tea | Any workbench, and its page |
+| Morion | 1 | Cooking pot, 4 Brass, Mill gear | Workbench level 1, and its page |
 <!-- end -->
 
 ## While you are out

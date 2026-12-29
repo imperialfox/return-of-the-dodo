@@ -174,3 +174,73 @@ test "his books are kept with the raid" {
 test "in horde mode he is as tough as he always was" {
     assert (breed(FACTOR).hp * MILL_SHARE - 330.0).abs() < 0.01
 }
+
+/// The Factor in the mill, alone, having last seen the dodo at one spot while it stands at another.
+priv fn hidden_from(at: P2, last: P2, from: P2) -> Sim {
+    let s = Sim.new(5)
+    s.deploy(5)
+    s.mobs.clear()
+    s.me.x = at.x
+    s.me.z = at.z
+    s.add_mob(FACTOR, from.x, from.z, 38.0, -44.0, 2.0, 0)
+    s.mobs[0].lx = last.x
+    s.mobs[0].lz = last.z
+    s.mobs[0].notice = 1.0
+    s.turn_mood(0, .Combat)
+    move s
+}
+
+test "he throws tins into a room he knows the dodo is in, never at his own feet, and then goes in" {
+    // At the far end of the long hall, heard but not seen.
+    let s = hidden_from(p2(30.0, -31.0), p2(30.0, -32.0), p2(29.5, -39.0))
+    let thrown: u32 = 0
+    let before: u64 = 0
+    let saw = false
+    for _i in 0..1500u64 {
+        s.me.hp = 100.0
+        // Keep it out of his sight for as long as he throws.
+        if thrown < SMOKES { s.mobs[0].sees = false; s.mobs[0].think = 0.5; s.mobs[0].held = 0.0 }
+        before = s.pots.len()
+        s.tick(idle_intent())
+        if s.pots.len() > before { thrown += 1; let q = s.pots[s.pots.len() - 1]; assert dist(q.tx, q.tz, s.mobs[0].x, s.mobs[0].z) > BLAST_R && q.fuse > FOE_FUSE - 0.1 }
+        if s.mobs[0].sees { saw = true; break }
+    }
+    assert thrown >= SMOKES && saw
+}
+
+test "he goes by what he knows, so a dodo that has crept away is not where the tins are" {
+    let s = hidden_from(p2(23.0, -46.0), p2(41.0, -31.5), p2(37.0, -38.0))
+    for _i in 0..900u64 { s.tick(idle_intent()); if s.mobs[0].sees { break }; for q in s.pots { assert dist(q.tx, q.tz, 41.0, -31.5) < 9.0 } }
+}
+
+test "he and his clerks look three times as long as anybody else" {
+    let s = hidden_from(p2(-40.0, 40.0), p2(30.0, -40.0), p2(31.0, -39.0))
+    s.add_mob(CLERK, 32.0, -39.0, 32.0, -39.0, 2.0, 0)
+    s.mobs[1].lx = 30.0
+    s.mobs[1].lz = -40.0
+    assert s.patience(1) == SEARCH
+    let q = s.mobs[0].desk_of()
+    q.met = true
+    s.mobs[0].desk = .Some(q)
+    assert s.patience(1) == HUNT && s.patience(0) == HUNT
+    s.mobs[0].mood = .Dead
+    assert s.patience(1) == SEARCH
+}
+
+test "a trip saved before he learned to do that still loads" {
+    let s = Sim.new(3)
+    s.deploy(3)
+    s.mobs.clear()
+    s.add_mob(FACTOR, 38.0, -44.0, 38.0, -44.0, 2.0, 0)
+    let q = s.mobs[0].desk_of()
+    q.met = true
+    s.mobs[0].desk = .Some(q)
+    let text = s.save_text()
+    let from = text.find_from("{", 0)?
+    let now = text[from..text.len()].clone()
+    let old = now.replace(",\"siege\":null", "").replace(",\"gone\":null", "")
+    assert old.len() < now.len() && !old.contains("siege")
+    let r = Sim.new(1)
+    r.load_text("DODO ${SAVE_VERSION} ${checksum(old)} $old")?
+    assert r.mobs[0].desk_of().met && r.mobs[0].desk_of().siege is .None
+}

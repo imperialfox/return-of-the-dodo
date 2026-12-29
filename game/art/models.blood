@@ -19,6 +19,8 @@ pub const M_DODO_LEG: u32 = 53
 pub const M_VEST: u32 = 54
 pub const M_HELM: u32 = 57
 pub const M_PACK: u32 = 59
+/// Half a coconut, worn. The other hats are at `M_HELM`.
+pub const M_COCO_HAT: u32 = 775
 pub const M_GUN: u32 = 62
 pub const M_TORTOISE: u32 = 80
 pub const M_RAIL: u32 = 81
@@ -174,6 +176,7 @@ pub fn model_as(id: u32, bird: Bird) -> Mesh {
     else if id == M_DODO_LEG { p.stand = 0.36; p.dodo_leg() }
     else if id >= M_VEST && id < M_HELM { p.stand = 0.64; p.vest(id - M_VEST) }
     else if id >= M_HELM && id < M_PACK { p.stand = 0.86; p.helmet(id - M_HELM) }
+    else if id == M_COCO_HAT { p.stand = 0.86; p.helmet(2) }
     else if id >= M_PACK && id < M_GUN { p.stand = 0.64; p.pack(id - M_PACK) }
     else if id >= M_GUN && id < M_GUN + 5 { p.gun(id - M_GUN + 1) }
     else if id == M_REVOLVER { p.gun(6) }
@@ -210,6 +213,7 @@ pub fn model_as(id: u32, bird: Bird) -> Mesh {
     else if id == M_HEARTH { p.hearth() }
     else if id >= M_BOILER && id < M_BOILER + 3 { p.boiler_part(id - M_BOILER) }
     else if id == M_KEG { p.keg() }
+    else if id >= M_BROKEN && id <= M_FLIMSY { p.broken(id) }
     else if id == M_OWN_WALL { p.own_wall() }
     else if id == M_FLUME { p.flume() }
     else if id == M_FLAG { p.signal_flag() }
@@ -255,6 +259,9 @@ pub fn model_as(id: u32, bird: Bird) -> Mesh {
     else if id >= W_CRAB && id <= W_LAST { p.wild(id) }
     else if id >= H_WASH && id <= H_LAST { if id < H_NETS { p.homely(id) } else { p.clutter(id) } }
     else if id >= O_BOARD && id <= O_LAST { p.overrun(id) }
+    else if id >= M_DROP && id < M_SPILT { p.drop(id - M_DROP, false) }
+    else if id >= M_TAG && id < M_TAG + 3 { p.marker(id - M_TAG) }
+    else if id >= M_SPILT && id < M_TAG { p.drop(id - M_SPILT, true) }
     else if id >= M_FLORA && id < M_FLORA + 100 { p.flora(id) }
     else if id == M_RUPEE { p.rupee() }
     else if id >= M_MEND && id < M_MEND_END { p.mend((id - M_MEND) / 10, (id - M_MEND) % 10) }
