@@ -10,6 +10,10 @@ pub const OF_FUR: u32 = 4
 pub const OF_SKIN: u32 = 5
 /// Cloth with a loose edge that can fray away: `Pen.prone` runs from 0 to 1 at the edge.
 pub const OF_HEM: u32 = 6
+/// A dodo's feathers.
+pub const OF_DOWN: u32 = 7
+/// Cloth that takes a dye from whoever draws it, as a dodo's scarf does. There is no number left for it, so it goes as the cleanest of feathers.
+pub const OF_DYED: u32 = 8
 
 /// The mends, ten numbers to a kind, in the order of its places. Seven kinds fit before the clothes begin at 600, and the last two are after them.
 pub const M_MEND: u32 = 530
@@ -49,6 +53,14 @@ pub fn Look.aged(k: Look, w: Wear) -> Look { Look { r: w.much, g: w.seed, b: -1.
 priv const SOAKS: f32 = 14.0
 priv const DRIES: f32 = 50.0
 
+/// The same for a dodo, who can also shake it out: `dry` is how hard it is shaking.
+fn Scene.drench(c: Scene, s: sim.Sim, was: f32, x: f32, z: f32, dry: f32, dt: f32) -> f32 {
+    if c.soaked >= 0.0 { return c.soaked }
+    let rain = if s.world.outdoors() && !s.world.roofed(x, z) { s.rain() } else { 0.0 }
+    if rain > 0.02 { return sim.minf(was + dt / SOAKS * sim.minf(rain * 1.7, 1.0), 1.0) }
+    sim.maxf(was - dt / DRIES - dry * dt * 0.7, 0.0)
+}
+
 /// Rain falls on whoever has no roof over them. Everybody else dries, slowly.
 fn Scene.weather_on(mut c: Scene, s: sim.Sim, dt: f32) {
     let rain = s.rain()
@@ -68,6 +80,13 @@ fn Scene.drip(mut c: Scene, x: f32, y: f32, z: f32, high: f32, wet: f32, dt: f32
     let a = c.rng.range(0.0, sim.TAU)
     let up = if c.rng.chance(0.5) { high } else { high * 0.33 }
     c.spawn(Bit { kind: .Drop, x: x + a.sin() * high * 0.16, y: y + up, z: z + a.cos() * high * 0.16, vy: -0.2, life: 0.5, size: 0.018, r: 0.42, g: 0.52, b: 0.58, drag: 0.3, fall: 10.0, ..BIT })
+}
+
+/// Drops thrown off all round by a dodo shaking itself.
+fn Scene.shed(mut c: Scene, x: f32, y: f32, z: f32, dt: f32) {
+    if !c.rng.chance(dt * 45.0) { return }
+    let a = c.rng.range(0.0, sim.TAU)
+    c.spawn(Bit { kind: .Drop, x: x + a.sin() * 0.36, y: y + c.rng.range(0.45, 1.05), z: z + a.cos() * 0.36, vx: a.sin() * c.rng.range(1.2, 2.6), vy: c.rng.range(0.4, 1.8), vz: a.cos() * c.rng.range(1.2, 2.6), life: 0.55, size: 0.02, r: 0.42, g: 0.52, b: 0.58, drag: 0.3, fall: 10.0, ..BIT })
 }
 
 /// One mend: which part it sits on, how worn its owner is before it shows, and how many of those have it.

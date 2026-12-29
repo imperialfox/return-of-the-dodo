@@ -1,0 +1,406 @@
+/// What a dodo carries to stay alive: armour, helmets and packs. Rule 38 decides what shines: steel, tin, copper and brass, leather a little, cane and canvas never.
+namespace art
+
+priv const TINNED: u32 = 0x7f9a94
+priv const PLATED: u32 = 0x666d78
+priv const BRASSED_UP: u32 = 0xc9953a
+priv const STRAP: u32 = 0x5d4030
+priv const CANE: u32 = 0xc2a164
+priv const CANVAS: u32 = 0x6c7d4e
+priv const THREAD: u32 = 0xd8c79c
+
+/// A colour, how rough it is, and what it is made of.
+priv fn Pen.of(mut p: Pen, hex: u32, rough: f32, made: u32) { p.paint(hex, rough); p.made = made }
+
+/// A dome-headed rivet standing on +y.
+priv fn Pen.rivet_on(mut p: Pen, at: M, r: f32) { p.m = at; p.ball(r, r * 0.62, r, 8, 0.0) }
+
+/// A frame buckle with its tongue, `w` wide, lying flat with +y outwards and the strap along z.
+priv fn Pen.clasp(mut p: Pen, at: M, w: f32) {
+    p.m = at
+    p.of(BRASSED_UP, 0.34, OF_METAL)
+    let (x, z, r) = (w * 0.62, w * 0.50, w * 0.10)
+    p.limb([(0.0 - x, 0.0, 0.0 - z, r), (x, 0.0, 0.0 - z, r), (x, 0.0, z, r), (0.0 - x, 0.0, z, r), (0.0 - x, 0.0, 0.0 - z, r)], 5)
+    p.limb([(0.0, r * 0.6, 0.0 - z, r * 0.7), (0.0, r * 0.9, z, r * 0.7)], 5)
+}
+
+/// A flat strap over points of (x, y, z), each with the way out from the body there, `w` wide and with a stitched edge.
+priv fn Pen.strapped(mut p: Pen, way: [(f32, f32, f32, f32, f32, f32)], w: f32, thick: f32) {
+    let n = way.len()
+    let base = p.base()
+    for j in 0..n {
+        let a = way[if j > 0 { j - 1 } else { 0u64 }]
+        let b = way[if j + 1 < n { j + 1 } else { n - 1 }]
+        let c = way[j]
+        let (tx, ty, tz) = (b.0 - a.0, b.1 - a.1, b.2 - a.2)
+        let (sx, sy, sz) = (ty * c.5 - tz * c.4, tz * c.3 - tx * c.5, tx * c.4 - ty * c.3)
+        let l = sim.maxf((sx * sx + sy * sy + sz * sz).sqrt(), 0.00001)
+        sx /= l
+        sy /= l
+        sz /= l
+        // Rounded over: down at both edges, up in the middle.
+        for q in [(-1.0f32, 0.0f32), (-0.92, 0.85), (-0.55, 1.0), (0.55, 1.0), (0.92, 0.85), (1.0, 0.0)] {
+            let (u, h) = (q.0 * w * 0.5, q.1 * thick)
+            let tip = q.0 * (1.0 - q.1 * 0.5)
+            p.vert(c.0 + sx * u + c.3 * h, c.1 + sy * u + c.4 * h, c.2 + sz * u + c.5 * h, c.3 + sx * tip, c.4 + sy * tip, c.5 + sz * tip)
+        }
+    }
+    for j in 0..n.to_u32() - 1 { for i in 0..5u32 { let a = base + j * 6 + i; p.quad(a, a + 1, a + 7, a + 6) } }
+}
+
+/// A row of stitches from one point to another.
+priv fn Pen.stitches(mut p: Pen, a: (f32, f32, f32), b: (f32, f32, f32), n: u32) {
+    p.of(THREAD, 0.9, OF_CLOTH)
+    for i in 0..n {
+        let (t, u) = ((i.to_f32() + 0.2) / n.to_f32(), (i.to_f32() + 0.75) / n.to_f32())
+        p.limb([(sim.mix(a.0, b.0, t), sim.mix(a.1, b.1, t), sim.mix(a.2, b.2, t), 0.0030), (sim.mix(a.0, b.0, u), sim.mix(a.1, b.1, u), sim.mix(a.2, b.2, u), 0.0030)], 4)
+    }
+}
+
+/// The swell of the chest, which every vest follows: half as wide as deep at height `y`.
+priv fn girth(y: f32) -> f32 { sim.maxf(1.0 - (y / 0.44) * (y / 0.44), 0.05).sqrt() }
+/// A point on it at angle `a` from the front, `out` further off, and the way out there.
+priv fn on_chest(a: f32, y: f32, out: f32) -> (f32, f32, f32, f32, f32, f32) {
+    let q = girth(y)
+    let (nx, ny, nz) = (a.sin() * q, y * 1.6, a.cos() * q)
+    let l = sim.maxf((nx * nx + ny * ny + nz * nz).sqrt(), 0.0001)
+    (a.sin() * (0.47 + out) * q, y, a.cos() * (0.522 + out) * q, nx / l, ny / l, nz / l)
+}
+/// Stood on it, +y outwards and +z up.
+priv fn stood(k: M, a: f32, y: f32, out: f32) -> M { let c = on_chest(a, y, out); k.go(c.0, c.1, c.2).yaw(a).pitch(sim.PI * 0.5 - (y * 1.9)) }
+
+/// Armour worn over the dodo's chest: 0 woven cane, 1 biscuit tin, 2 Company plate.
+pub fn Pen.vest(mut p: Pen, kind: u32) {
+    let k = p.m
+    let (rows, cols): (u32, u32) = if kind == 0 { (30, 44) } else { (20, 26) }
+    let (low, high): (f32, f32) = (-0.25, 0.215)
+    for s in [0.0f32, 1.0] {
+        p.m = k.yaw(s * sim.PI)
+        if kind == 0 { p.paint(CANE, 0.92); p.stuff = WOVEN } else if kind == 1 { p.of(TINNED, 0.46, OF_METAL) } else { p.of(PLATED, 0.42, OF_METAL) }
+        let (r0, g0, b0) = (p.r, p.g, p.b)
+        let out = Vec.filled<f32>(((rows + 1) * (cols + 1)).to_u64(), 0.0)
+        let base = p.base()
+        for j in 0..=rows { for i in 0..=cols {
+            let (v, u) = (j.to_f32() / rows.to_f32(), i.to_f32() / cols.to_f32() * 2.0 - 1.0)
+            let (y, a) = (sim.mix(low, high, v), u * 1.02)
+            let (d, tone): (f32, f32) = (0.0, 1.0)
+            if kind == 0 {
+                // Flat splints over and under upright stakes.
+                let (row, col) = (v * 10.0, (u + 1.0) * 5.5)
+                let over: f32 = if (row.floor().to_i32() + col.floor().to_i32()) % 2 == 0 { 1.0 } else { -1.0 }
+                let (fr, fc) = (row - row.floor(), col - col.floor())
+                d = over * (fc * sim.PI).sin() * 0.010 + (fr * sim.PI).sin() * 0.007
+                tone = 0.62 + 0.42 * (fr * sim.PI).sin() * (0.65 + 0.35 * over * (fc * sim.PI).sin())
+            } else if kind == 1 {
+                // Two beads pressed round it, as in the wall of a tin, and a dent.
+                for at in [0.14f32, 0.86] { let e = (v - at) / 0.05; d += 0.012 / (1.0 + e * e * e * e) }
+                let (du, dv) = ((u - 0.52) / 0.20, (v - 0.36) / 0.16)
+                d -= if s < 0.5 { 0.016 / (1.0 + (du * du + dv * dv) * (du * du + dv * dv)) } else { 0.0 }
+                // Rust creeps in from the seams.
+                tone = 1.0 - 0.20 * sim.smooth(0.45, 0.8, sim.vnoise(u * 6.0, v * 7.0 + s * 9.0, 19)) * sim.smooth(0.55, 1.0, sim.maxf(u.abs(), (v * 2.0 - 1.0).abs()))
+            } else {
+                // A keel down the breast, hammer marks, and a skirt turned out at the waist.
+                d = 0.026 * sim.sat(1.0 - u.abs() * 3.2) * sim.sat(1.0 - u.abs() * 3.2) + (1.0 - sim.smooth(0.0, 0.16, v)) * 0.022 + (sim.vnoise(u * 9.0, v * 9.0 + s * 5.0, 23) - 0.5) * 0.006
+            }
+            out[(j * (cols + 1) + i).to_u64()] = d
+            let c = on_chest(a, y, d)
+            p.r = r0 * tone
+            p.g = g0 * tone * (if kind == 1 { 0.75 + tone * 0.25 } else { 1.0 })
+            p.b = b0 * tone * (if kind == 1 { 0.45 + tone * 0.55 } else { 1.0 })
+            // Leaning with whatever is pressed into it, so that the light finds it.
+            let (l, m) = (if i > 0 { i - 1 } else { i }, if j > 0 { j - 1 } else { j })
+            let sx = (d - out[(j * (cols + 1) + l).to_u64()]) * cols.to_f32() / 0.98
+            let sy = (d - out[(m * (cols + 1) + i).to_u64()]) * rows.to_f32() / 0.47
+            p.vert(c.0, c.1, c.2, c.3 - a.cos() * sx, c.4 - sy, c.5 + a.sin() * sx)
+        } }
+        for j in 0..rows { for i in 0..cols { let a = base + j * (cols + 1) + i; p.quad(a, a + 1, a + cols + 2, a + cols + 1) } }
+        // Its edge: bound cane, a rolled seam, or a turned rim.
+        if kind == 0 { p.of(0x8a6a3a, 0.9, OF_CLOTH) } else if kind == 1 { p.of(0x93aca6, 0.40, OF_METAL) } else { p.of(0x868e99, 0.36, OF_METAL) }
+        let r: f32 = if kind == 0 { 0.017 } else { 0.012 }
+        let lip: f32 = if kind == 2 { 0.022 } else { 0.0 }
+        let rim: Vec<(f32, f32, f32, f32)> = []
+        for i in 0..=16u32 { let c = on_chest((i.to_f32() / 8.0 - 1.0) * 1.02, low, lip); rim.push((c.0, c.1, c.2, r)) }
+        for j in 1..=6u32 { let c = on_chest(1.02, sim.mix(low, high, j.to_f32() / 6.0), 0.0); rim.push((c.0, c.1, c.2, r)) }
+        for i in 1..=16u32 { let c = on_chest((1.0 - i.to_f32() / 8.0) * 1.02, high, 0.0); rim.push((c.0, c.1, c.2, r)) }
+        for j in 1..=6u32 { let c = on_chest(-1.02, sim.mix(high, low, j.to_f32() / 6.0), 0.0); rim.push((c.0, c.1, c.2, r)) }
+        p.limb(rim, 6)
+        let side = p.m
+        if kind == 0 {
+            // The binding, wound over the edge every so often.
+            p.of(0x5f4424, 0.9, OF_CLOTH)
+            for i in 0..rim.len() { if i % 3 == 1 { let c = rim[i]; p.m = side.go(c.0, c.1, c.2); p.ball(0.021, 0.021, 0.021, 6, 0.0) } }
+        } else if kind == 2 {
+            p.of(BRASSED_UP, 0.34, OF_METAL)
+            for i in 0..9u32 { p.rivet_on(stood(side, (i.to_f32() / 4.0 - 1.0) * 0.90, 0.165, 0.004), 0.013) }
+            for i in 0..9u32 { p.rivet_on(stood(side, (i.to_f32() / 4.0 - 1.0) * 0.92, -0.185, 0.008), 0.013) }
+        } else {
+            p.of(0x9fb5af, 0.40, OF_METAL)
+            for a in [-0.92f32, 0.92] { for y in [-0.12f32, 0.0, 0.12] { p.rivet_on(stood(side, a, y, 0.002), 0.011) } }
+        }
+        p.m = k
+    }
+    // Straps over the shoulders and round the sides, each with its buckle.
+    for s in [-1.0f32, 1.0] {
+        p.m = k
+        p.of(STRAP, 0.62, OF_LEATHER)
+        p.strapped([(s * 0.20, 0.17, 0.455, 0.0, 0.45, 0.9), (s * 0.215, 0.27, 0.32, 0.0, 0.8, 0.6), (s * 0.235, 0.345, 0.14, s * 0.2, 1.0, 0.2), (s * 0.24, 0.355, -0.04, s * 0.2, 1.0, 0.0), (s * 0.23, 0.31, -0.22, s * 0.1, 0.9, -0.45), (s * 0.20, 0.17, -0.455, 0.0, 0.45, -0.9)], 0.062, 0.014)
+        for y in [-0.10f32, 0.05] { p.strapped([(s * 0.36, y, 0.32, s * 0.75, 0.0, 0.66), (s * 0.445, y, 0.17, s * 0.94, 0.0, 0.34), (s * 0.472, y, 0.0, s, 0.0, 0.0), (s * 0.445, y, -0.17, s * 0.94, 0.0, -0.34), (s * 0.36, y, -0.32, s * 0.75, 0.0, -0.66)], 0.042, 0.013) }
+        p.clasp(k.go(s * 0.209, 0.232, 0.392).pitch(0.92), 0.052)
+        for y in [-0.10f32, 0.05] { p.clasp(k.go(s * 0.428, y, 0.235).yaw(s * 1.05).pitch(1.5707964).yaw(1.5707964), 0.036) }
+    }
+    // Shoulders, which are what shows from above: a woven pad, the lid of the tin, or steel.
+    for s in [-1.0f32, 1.0] {
+        let at = k.go(s * 0.325, 0.272, 0.02).roll(s * -0.82)
+        if kind == 0 {
+            for i in 0..6u32 {
+                let z = i.to_f32() * 0.050 - 0.125
+                p.shade(0xd2b06e, if i % 2 == 0 { 1.0 } else { 0.78 }, 0.92)
+                p.stuff = WOVEN
+                p.m = at.go(0.0, 0.0, z)
+                p.ball(0.125 - z.abs() * 0.18, 0.034, 0.031, 10, 0.0)
+            }
+            p.of(0x5f4424, 0.9, OF_CLOTH)
+            p.m = at
+            for x in [-0.055f32, 0.055] { p.limb([(x, 0.0, -0.165, 0.007), (x, 0.034, -0.125, 0.007), (x, 0.037, 0.0, 0.007), (x, 0.034, 0.125, 0.007), (x, 0.0, 0.165, 0.007)], 5) }
+        } else if kind == 1 {
+            p.m = at.go(0.0, -0.01, 0.0)
+            p.of(0x8fb0a8, 0.40, OF_METAL)
+            p.lathe([(0.148, -0.012), (0.158, -0.006), (0.158, 0.010), (0.150, 0.018), (0.138, 0.018), (0.132, 0.026), (0.118, 0.030), (0.0, 0.040)], 24)
+            // Printed on the lid: a red ring, cream, and a gold middle, all of it rubbed.
+            p.paint(0x9c2f2b, 0.62)
+            p.lathe([(0.112, 0.0312), (0.106, 0.0335), (0.0, 0.0425)], 24)
+            p.paint(0xe6d8b2, 0.62)
+            p.lathe([(0.076, 0.0372), (0.072, 0.0388), (0.0, 0.0445)], 22)
+            p.paint(0x9c2f2b, 0.62)
+            for i in 0..8u32 { p.m = at.go(0.0, -0.01, 0.0).yaw(i.to_f32() * sim.TAU / 8.0).go(0.0, 0.0408, 0.052); p.ball(0.007, 0.004, 0.012, 6, 0.0) }
+            p.m = at.go(0.0, -0.01, 0.0)
+            p.paint(0xcf9c38, 0.5)
+            p.lathe([(0.032, 0.0425), (0.030, 0.0445), (0.0, 0.0475)], 16)
+        } else {
+            for i in 0..4u32 {
+                // Lames, each lapping the one below, with a bright turned edge.
+                let f = i.to_f32()
+                p.of(if i == 3 { 0x8b94a0 } else { 0x757d89 }, 0.40, OF_METAL)
+                p.m = at.go(s * (0.062 - f * 0.040), f * 0.021 - 0.024, 0.0)
+                p.ball(0.105, 0.043, 0.168 - f * 0.010, 16, 0.0)
+                p.of(BRASSED_UP, 0.34, OF_METAL)
+                for z in [-0.115f32, 0.115] { p.rivet_on(p.m.go(s * 0.045, 0.028, z * (1.0 - f * 0.06)), 0.0085); p.m = at.go(s * (0.062 - f * 0.040), f * 0.021 - 0.024, 0.0) }
+            }
+            p.of(BRASSED_UP, 0.32, OF_METAL)
+            p.m = at.go(s * -0.058, 0.074, 0.0)
+            p.lathe([(0.034, 0.0), (0.034, 0.006), (0.024, 0.012), (0.016, 0.020), (0.0, 0.024)], 14)
+        }
+    }
+    p.m = k
+    if kind == 1 {
+        // The maker's paper on the front, with a worn corner.
+        let on = stood(k, 0.0, 0.0, 0.004)
+        p.m = on
+        p.paint(0x9c2f2b, 0.66)
+        p.lathe([(0.126, -0.008), (0.124, 0.004), (0.0, 0.010)], 28)
+        p.paint(0xe6d8b2, 0.66)
+        p.lathe([(0.100, 0.0045), (0.098, 0.0065), (0.0, 0.012)], 26)
+        p.paint(0xcf9c38, 0.5)
+        // A biscuit, pricked.
+        p.lathe([(0.056, 0.009), (0.054, 0.014), (0.0, 0.017)], 18)
+        p.paint(0x7a4f1e, 0.8)
+        for i in 0..7u32 { let a = i.to_f32() * sim.TAU / 6.0; let r: f32 = if i == 6 { 0.0 } else { 0.030 }; p.m = on.go(a.cos() * r, 0.0165, a.sin() * r); p.ball(0.0042, 0.003, 0.0042, 5, 0.0) }
+        p.paint(0x9c2f2b, 0.66)
+        for i in 0..16u32 { p.m = on.yaw(i.to_f32() * sim.TAU / 16.0).go(0.0, 0.0085, 0.078); p.ball(0.0055, 0.0028, 0.011, 6, 0.0) }
+    }
+    if kind == 2 {
+        // The Company's badge under the throat.
+        let on = stood(k, 0.0, 0.045, 0.026)
+        p.of(BRASSED_UP, 0.32, OF_METAL)
+        p.m = on
+        p.lathe([(0.066, -0.006), (0.066, 0.004), (0.058, 0.009), (0.050, 0.006), (0.0, 0.007)], 22)
+        for i in 0..8u32 { p.m = on.yaw(i.to_f32() * sim.TAU / 8.0).go(0.0, 0.008, 0.024); p.ball(0.006, 0.006, 0.020, 6, 0.0) }
+    }
+    p.m = k
+}
+
+/// 0 cooking pot, 1 morion. Pivot as the head.
+pub fn Pen.helmet(mut p: Pen, kind: u32) {
+    let k = p.m
+    let on = k.go(0.0, 0.40, 0.02)
+    p.m = on
+    if kind == 0 {
+        // Worn upside down, so its copper bottom is what the camera gets, black where the fire was.
+        p.of(0x4c525b, 0.50, OF_METAL)
+        p.lathe([(0.228, 0.006), (0.236, -0.004), (0.250, 0.002), (0.252, 0.014), (0.240, 0.024), (0.233, 0.034), (0.229, 0.090), (0.226, 0.140), (0.216, 0.166), (0.198, 0.180)], 30)
+        p.of(0xb8683a, 0.36, OF_METAL)
+        p.lathe([(0.218, 0.146), (0.222, 0.152), (0.217, 0.170), (0.200, 0.187), (0.178, 0.194), (0.150, 0.1945), (0.144, 0.190), (0.138, 0.1945)], 30)
+        p.of(0x6e4028, 0.62, OF_METAL)
+        p.lathe([(0.138, 0.1945), (0.092, 0.196), (0.086, 0.191), (0.080, 0.196), (0.040, 0.197), (0.0, 0.197)], 30)
+        p.of(0x3c3f46, 0.60, OF_METAL)
+        // A handle with a hole to hang it by, on a riveted plate.
+        p.m = on.go(0.226, 0.100, 0.0).roll(-1.4)
+        p.ball(0.040, 0.010, 0.052, 12, 0.0)
+        p.m = on
+        p.limb([(0.225, 0.100, 0.0, 0.017), (0.29, 0.112, 0.0, 0.013), (0.37, 0.120, 0.0, 0.015), (0.425, 0.120, 0.0, 0.019)], 8)
+        p.limb([(0.430, 0.120, -0.018, 0.009), (0.455, 0.120, -0.024, 0.009), (0.480, 0.120, 0.0, 0.009), (0.455, 0.120, 0.024, 0.009), (0.430, 0.120, 0.018, 0.009)], 6)
+        p.of(0x8d949d, 0.42, OF_METAL)
+        for q in [(0.128f32, 0.0f32), (0.080, 0.026), (0.080, -0.026)] { p.rivet_on(on.go(0.238, q.0, q.1).roll(-1.5), 0.010) }
+    } else {
+        // A skull with a crease up to the comb, and hammer marks.
+        p.of(0x565d68, 0.44, OF_METAL)
+        p.lathe([(0.236, -0.006), (0.236, 0.020), (0.232, 0.052), (0.220, 0.100), (0.197, 0.152), (0.160, 0.200), (0.108, 0.238), (0.050, 0.256), (0.0, 0.260)], 30)
+        // Brim, a boat's sheer: up fore and aft, down over the ears, with a turned edge.
+        let base = p.base()
+        let edge: Vec<(f32, f32, f32, f32)> = []
+        for i in 0..=36u32 {
+            let a = (i % 36).to_f32() / 36.0 * sim.TAU
+            let up = a.sin() * a.sin()
+            for q in [(0.0f32, 0.026f32), (0.45, 0.004), (1.0, 0.0)] {
+                let far = 0.232 + q.0 * (0.066 + up * up * 0.090)
+                p.vert(a.cos() * far, q.1 - q.0 * 0.036 + up * up * q.0 * q.0 * 0.118, a.sin() * far, a.cos() * -0.3, 1.0, a.sin() * -0.3 * (1.0 + up))
+            }
+            edge.push((a.cos() * 0.298, -0.036 + up * up * 0.118, a.sin() * (0.298 + up * up * 0.090), 0.0085))
+        }
+        for i in 0..36u32 { for j in 0..2u32 { let a = base + i * 3 + j; p.quad(a, a + 1, a + 4, a + 3) } }
+        p.of(0x767e89, 0.40, OF_METAL)
+        p.limb(edge, 6)
+        // The comb: a blade from brow to nape, with its own rounded edge.
+        let comb: Vec<(f32, f32, f32, f32)> = []
+        let ridge = p.base()
+        for i in 0..=18u32 {
+            let a = 0.16 + i.to_f32() / 18.0 * (sim.PI - 0.32)
+            let tall = (a.sin() * a.sin()) * 0.082
+            let (z, y) = (a.cos() * 0.232, a.sin() * 0.256)
+            for x in [-1.0f32, 1.0] { p.vert(x * 0.012, y - 0.012, z, x, 0.2, 0.0); p.vert(x * 0.005, y + tall, z * (1.0 + tall * 0.9), x, 0.2, 0.0) }
+            comb.push((0.0, y + tall, z * (1.0 + tall * 0.9), 0.0075))
+        }
+        for i in 0..18u32 { for x in 0..2u32 { let a = ridge + i * 4 + x * 2; p.quad(a, a + 1, a + 5, a + 4) } }
+        p.of(BRASSED_UP, 0.32, OF_METAL)
+        p.limb(comb, 6)
+        // Rosettes round the base, which hold the lining.
+        for i in 0..14u32 {
+            let a = (i.to_f32() + 0.5) / 14.0 * sim.TAU
+            p.rivet_on(on.go(a.cos() * 0.236, 0.042, a.sin() * 0.236).yaw(1.5707964 - a).pitch(1.4), 0.012)
+        }
+        // A socket at the back, and the plume out of it.
+        p.m = on.go(0.0, 0.085, -0.226).pitch(-0.7)
+        p.tube(0.020, 0.026, 0.050, 10)
+        for i in 0..7u32 {
+            let f = i.to_f32() - 3.0
+            p.m = on.go(0.0, 0.118, -0.250).yaw(sim.PI + f * 0.13).pitch(-1.05 + (i % 2).to_f32() * 0.22 + f.abs() * 0.06)
+            p.rough = 0.8
+            p.feather(0.085, 0.40 - f.abs() * 0.022, -0.55, 0x5c1210, 0x96221d)
+        }
+    }
+    // A strap under the chin, on a ring at each side.
+    p.m = on
+    p.of(STRAP, 0.62, OF_LEATHER)
+    let b = p.bird.baby * 0.022
+    for s in [-1.0f32, 1.0] { p.strapped([(s * 0.226, 0.010, -0.030, s, 0.0, 0.0), (s * (0.208 + b), -0.080, -0.020, s, -0.1, 0.0), (s * (0.180 + b), -0.170, 0.010, s * 0.9, -0.5, 0.0), (s * 0.095, -0.236, 0.045, s * 0.4, -1.0, 0.1), (0.0, -0.250, 0.055, 0.0, -1.0, 0.1)], 0.030, 0.008) }
+    p.clasp(on.go(0.200 + b, -0.115, -0.010).roll(-1.62).yaw(1.5707964), 0.028)
+    p.m = k
+}
+
+/// Rope wound round something thin, `r` out from the pen's x axis, in `n` turns.
+priv fn Pen.lashed(mut p: Pen, at: M, r: f32, n: u32) {
+    p.m = at
+    p.of(0xb09a68, 0.92, OF_CLOTH)
+    let way: Vec<(f32, f32, f32, f32)> = []
+    for i in 0..=n * 8 { let a = i.to_f32() / 8.0 * sim.TAU; way.push(((i.to_f32() / 8.0 - n.to_f32() * 0.5) * 0.014, a.cos() * r, a.sin() * r, 0.0085)) }
+    p.limb(way, 5)
+}
+
+/// A blanket rolled up along x and tied, `w` long.
+priv fn Pen.bedroll(mut p: Pen, at: M, w: f32) {
+    p.m = at.roll(-1.5707964)
+    p.of(0xb09a72, 0.95, OF_CLOTH)
+    // Soft between the ties, and hollow at the ends where the turns show.
+    let h = w * 0.5
+    p.lathe([(0.0, -0.94 * h), (0.030, -0.94 * h), (0.036, -h), (0.052, -h), (0.056, -0.95 * h), (0.070, -0.95 * h), (0.082, -h), (0.094, -0.93 * h), (0.097, -0.70 * h), (0.080, -0.56 * h), (0.097, -0.40 * h), (0.100, 0.0), (0.097, 0.40 * h), (0.080, 0.56 * h), (0.097, 0.70 * h), (0.094, 0.93 * h), (0.082, h), (0.070, 0.95 * h), (0.056, 0.95 * h), (0.052, h), (0.036, h), (0.030, 0.94 * h), (0.0, 0.94 * h)], 18)
+    p.of(STRAP, 0.62, OF_LEATHER)
+    for s in [-1.0f32, 1.0] { p.m = at.go(s * 0.56 * h, 0.0, 0.0).roll(-1.5707964); p.lathe([(0.080, -0.016), (0.088, -0.014), (0.088, 0.014), (0.080, 0.016)], 18); p.clasp(at.go(s * 0.56 * h, 0.062, -0.062).pitch(-0.78), 0.028) }
+}
+
+/// Carried on the back: 0 satchel, 1 rucksack, 2 cargo frame. Pivot as the body.
+pub fn Pen.pack(mut p: Pen, kind: u32) {
+    let k = p.m
+    let b = k.go(0.0, 0.0, -0.34).pitch(-0.12)
+    if kind == 0 {
+        // A postman's bag at the hip: a soft body, a flap over it, and one long strap.
+        let at = b.go(0.27, -0.14, 0.08).roll(0.10)
+        p.m = at
+        p.of(0x8a5c34, 0.62, OF_LEATHER)
+        p.box(0.135, 0.25, 0.32, 0.045)
+        p.m = at.go(0.012, 0.085, 0.0)
+        p.of(0x74492a, 0.58, OF_LEATHER)
+        p.box(0.138, 0.178, 0.342, 0.040)
+        p.m = at.go(0.080, 0.090, 0.0)
+        p.ball(0.012, 0.050, 0.150, 14, 0.0)
+        p.m = at
+        p.stitches((0.0825, 0.235, -0.150), (0.0825, 0.110, -0.150), 7)
+        p.stitches((0.0825, 0.235, 0.150), (0.0825, 0.110, 0.150), 7)
+        p.stitches((0.0825, 0.104, -0.140), (0.0825, 0.104, 0.140), 14)
+        p.of(0x4f321e, 0.58, OF_LEATHER)
+        p.strapped([(0.080, 0.200, 0.0, 1.0, 0.0, 0.0), (0.090, 0.120, 0.0, 1.0, 0.0, 0.0), (0.084, 0.030, 0.0, 1.0, 0.0, 0.0)], 0.036, 0.010)
+        p.clasp(at.go(0.103, 0.072, 0.0).roll(-1.5707964).yaw(1.5707964), 0.034)
+        p.m = k
+        p.of(0x4f321e, 0.58, OF_LEATHER)
+        p.strapped([(0.300, 0.100, -0.260, 0.6, 0.3, -0.6), (0.190, 0.265, -0.250, 0.4, 0.8, -0.5), (0.040, 0.340, -0.170, 0.0, 1.0, -0.4), (-0.130, 0.355, -0.040, -0.2, 1.0, 0.0), (-0.235, 0.310, 0.130, -0.4, 0.9, 0.3)], 0.040, 0.012)
+    } else {
+        let tall: f32 = if kind == 1 { 0.27 } else { 0.33 }
+        let cloth: u32 = if kind == 1 { CANVAS } else { 0x8f7146 }
+        // A full canvas bag: square at heart, round where it bulges, with creases under the lid.
+        p.m = b.go(0.0, 0.05, -0.12)
+        p.of(cloth, 0.94, OF_CLOTH)
+        let base = p.base()
+        for j in 0..=16u32 { for i in 0..=28u32 {
+            let (t, a) = (j.to_f32() / 16.0 * sim.PI, (i % 28).to_f32() / 28.0 * sim.TAU)
+            let (sy, sx, sz) = (t.cos(), t.sin() * a.cos(), t.sin() * a.sin())
+            // Between a ball and a box.
+            let n = sim.maxf((sx * sx * sx * sx + sy * sy * sy * sy + sz * sz * sz * sz).sqrt().sqrt(), 0.0001)
+            let fold = 1.0 + (sim.vnoise(sx * 4.0 + 7.0, sy * 5.0 + sz * 3.0, 47) - 0.5) * 0.09
+            p.vert(sx / n * 0.232 * fold, sy / n * tall * fold, sz / n * 0.160 * fold, sx, sy, sz)
+        } }
+        for j in 0..16u32 { for i in 0..28u32 { let a = base + j * 29 + i; p.quad(a, a + 1, a + 30, a + 29) } }
+        // Its lid, pulled down over the top.
+        p.shade(cloth, 0.80, 0.94)
+        p.made = OF_CLOTH
+        p.m = b.go(0.0, 0.05 + tall * 0.60, -0.125)
+        p.box(0.470, tall * 0.46, 0.355, 0.070)
+        // Pockets at the sides and one behind, each with a flap and a button.
+        for q in [(0.262f32, 0.0f32, 1.5707964f32), (-0.262, 0.0, -1.5707964), (0.0, -0.170, sim.PI)] {
+            let at = b.go(q.0, 0.05 - tall * 0.66, -0.12 + q.1).yaw(q.2)
+            let wide: f32 = if q.0 == 0.0 { 0.27 } else { 0.20 }
+            p.m = at
+            p.of(cloth, 0.94, OF_CLOTH)
+            p.box(wide, 0.215, 0.105, 0.042)
+            p.m = at.go(0.0, 0.140, 0.004)
+            p.shade(cloth, 0.76, 0.94)
+            p.made = OF_CLOTH
+            p.box(wide + 0.016, 0.088, 0.116, 0.034)
+            p.of(BRASSED_UP, 0.34, OF_METAL)
+            p.rivet_on(at.go(0.0, 0.160, 0.064).pitch(1.5707964), 0.012)
+        }
+        // Two straps down the back of it, and the two it is carried by.
+        for s in [-1.0f32, 1.0] {
+            p.m = b.go(0.0, 0.05, -0.12)
+            p.of(STRAP, 0.62, OF_LEATHER)
+            p.strapped([(s * 0.150, tall * 1.02, 0.02, 0.0, 1.0, 0.0), (s * 0.150, tall * 1.03, -0.110, 0.0, 1.0, -0.3), (s * 0.150, tall * 0.92, -0.178, 0.0, 0.4, -1.0), (s * 0.150, tall * 0.62, -0.184, 0.0, 0.0, -1.0), (s * 0.150, tall * 0.10, -0.170, 0.0, 0.0, -1.0)], 0.038, 0.011)
+            p.clasp(b.go(s * 0.150, 0.05 + tall * 0.46, -0.12 - 0.194).pitch(-1.5707964), 0.034)
+            p.m = k
+            p.of(STRAP, 0.62, OF_LEATHER)
+            p.strapped([(s * 0.150, 0.300, -0.330, 0.0, 0.9, -0.3), (s * 0.200, 0.372, -0.190, 0.1 * s, 1.0, -0.1), (s * 0.230, 0.374, -0.020, 0.2 * s, 1.0, 0.0), (s * 0.245, 0.310, 0.170, 0.3 * s, 0.9, 0.4), (s * 0.290, 0.170, 0.330, 0.5 * s, 0.4, 0.8)], 0.056, 0.014)
+        }
+        p.bedroll(b.go(0.0, 0.05 + tall * 1.02 + 0.070, -0.105), 0.54)
+        if kind == 1 {
+            // A mug, for tea.
+            let mug = b.go(0.318, 0.02, -0.225).roll(-0.12)
+            p.m = mug
+            p.of(0x9aa3a6, 0.42, OF_METAL)
+            p.lathe([(0.0, 0.004), (0.036, 0.0), (0.040, 0.006), (0.040, 0.066), (0.044, 0.070), (0.040, 0.073), (0.036, 0.068), (0.035, 0.012), (0.0, 0.010)], 16)
+            p.limb([(0.038, 0.058, 0.0, 0.0055), (0.064, 0.054, 0.0, 0.0055), (0.066, 0.026, 0.0, 0.0055), (0.038, 0.016, 0.0, 0.0055)], 6)
+        } else {
+            // Two poles and two rungs, lashed where they cross.
+            for s in [-1.0f32, 1.0] { p.m = b.go(s * 0.305, -0.32, -0.035); p.paint(0x8a6544, 0.9); p.wooden(0.046, 0.95, 0.046); p.box(0.046, 0.95, 0.046, 0.014) }
+            for y in [-0.22f32, 0.545] { p.m = b.go(0.0, y, -0.035); p.paint(0x7a5738, 0.9); p.wooden(0.70, 0.044, 0.040); p.box(0.70, 0.044, 0.040, 0.013); for s in [-1.0f32, 1.0] { p.lashed(b.go(s * 0.305, y + 0.022, -0.035), 0.040, 4) } }
+            p.lantern_small(b.go(0.345, -0.05, -0.16))
+        }
+    }
+    p.m = k
+}

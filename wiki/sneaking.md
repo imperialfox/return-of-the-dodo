@@ -111,7 +111,7 @@ Clerks keep to roads and floors and go round cane. Macaques like the cane. Audit
 The hatch tells you the weather before you go, and it is always right. It works on them and on you alike, until the cyclone takes over. Your first trip is clear.
 
 - Clear: nothing changes.
-- Showers: a minute and a half of rain, then two minutes dry. Rain drowns up to a quarter of how far sounds carry, hides you a little, and shortens smoke and fire outdoors. Shoot and run while it pours. When the frogs start up, it has passed.
+- Showers: a minute and a half of rain, then two minutes dry. Rain drowns up to a quarter of how far sounds carry, hides you a little, and shortens smoke and fire outdoors. Shoot and run while it pours. When the frogs start up, it has passed. Your feathers get wet and lie flat, which is only for looks, and the dodo shakes itself dry.
 - Mist: they see 40 % less far, and nobody, you or them, sees anyone beyond 12 metres. Go round, get close, and forget long shots.
 - Wind: sounds carry half as far again to the east and only half as far to the west. Come at them from the east.
 
