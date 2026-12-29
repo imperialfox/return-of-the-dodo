@@ -796,7 +796,7 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
     // A panel opened by this touch must not take the same touch as a press of its own.
     if a.pad.taps & (T_BAG | T_MAP | T_PAUSE | T_WIKI | T_LINE) != 0 { a.ui.press = false }
     if a.pad.taps & T_BAG != 0 { a.open(.Bag) }
-    else if a.pad.taps & T_MAP != 0 { a.open(if a.testing() { .Lab } else { .Map }) }
+    else if a.pad.taps & T_MAP != 0 { a.open(if a.no_map() { .Lab } else { .Map }) }
     else if a.pad.taps & T_PAUSE != 0 { a.open(.Pause) }
     else if a.pad.taps & T_WIKI != 0 { a.open_wiki() }
     else if a.pad.taps & T_LINE != 0 { a.open_line() }
@@ -821,7 +821,7 @@ priv fn App.touch_draw(mut a: App) {
             a.ui.text(HEAD, 12.0, b.x + b.r * 0.35 + 9.0, b.y + b.r * 0.35 + 9.0, "$n", INK, 1.0, .Mid)
             continue
         }
-        if b.bit == T_MAP && a.testing() { a.ui.text(HEAD, b.r * 1.5, b.x, b.y, "+", CREAM, 0.95, .Mid); continue }
+        if b.bit == T_MAP && a.no_map() { a.ui.text(HEAD, b.r * 1.5, b.x, b.y, "+", CREAM, 0.95, .Mid); continue }
         if b.bit == T_HEAL && a.sim.is_horde() { a.ui.text(HEAD, b.r * 1.0, b.x, b.y, "x2", GOLD, 1.0, .Mid); continue }
         if b.bit == T_LINE { a.ui.text(HEAD, b.r * 1.25, b.x, b.y, "/", CREAM, 0.95, .Mid); continue }
         if b.bit == T_RESET { a.ui.text(HEAD, b.r * 0.62, b.x, b.y, if a.trying() { "Again" } else { "Reset" }, CREAM, 0.95, .Mid); continue }
