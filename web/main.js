@@ -151,6 +151,7 @@ class Host {
     if (asks & 65536) this.store.put('night', this.take(12)).catch(() => {});
     if (asks & 131072) this.snap();
     if (asks & 262144) navigator.clipboard?.writeText(this.take(13)).catch(() => {}); // a room's code
+    if (asks & 1048576) { const kept = await navigator.clipboard?.writeText(this.take(14)).then(() => true, () => false); this.say(kept ? 17 : 18); }
     if (asks & 32) this.afresh();
   }
 
@@ -268,7 +269,10 @@ class Host {
     // Screens with room to spare get more than one drawn pixel per shown one, for finer edges.
     r.quality = fx; r.scale = Math.min(quality === DECK ? 1 : LEVELS[fx].top, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
     const timed = this.note(() => this.gauge.start(r.gl));
-    r.draw(this.g.picture(), cw, ch);
+    let f = this.g.picture();
+    // A colour slider moved. Making the cube may move the game's memory, so the picture is asked for again.
+    if (f.tint[0] && f.tint[0] !== r.cubeRev) { const rev = f.tint[0]; r.recolour(this.g.paint(9), rev); f = this.g.picture(); }
+    r.draw(f, cw, ch);
     if (timed) this.note(() => this.gauge.stop(r.gl));
     const ui = this.g.floats('ui', 6, 16384);
     r.drawUi(ui.data, ui.n, w, h);
