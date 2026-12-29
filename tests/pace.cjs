@@ -108,6 +108,23 @@ const { open } = require('./driver.cjs');
   });
   const ok = !drawn.missed.length && drawn.unused.join() === 'icon' && !drawn.error && drawn.kept; // the icons have been drawn by then
   if (!ok) bad++; console.log(ok ? 'pass ' : 'FAIL ', 'rehearse: every model and effect is drawn once while loading', JSON.stringify(drawn));
+  // Helpers beside the program: the same models and textures come out whoever makes them, and one that never answers holds nothing up.
+  const crews = await g.page.evaluate(async () => {
+    const { furnish } = await import('./bridge.js'), real = window.Worker, out = {};
+    const run = async (n) => {
+      const got = new Map(), sum = (b) => { let h = 7; for (const v of new Uint8Array(b.buffer || b, b.byteOffset || 0, b.byteLength)) h = Math.imul(h ^ v, 16777619) >>> 0; return h; };
+      const r = { gl: {}, addMesh: (id, m) => got.set(id, [sum(m.buf), sum(m.idx), ...m.lo, ...m.hi].join()), image: (d) => sum(d), texture: (...a) => sum(a[6]), bakeIcons() {} };
+      const helped = await furnish(window.dodo.g, r, () => new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = ok; c.port2.postMessage(0); }), n);
+      return { helped, all: JSON.stringify([[...got].sort((a, b) => a[0] - b[0]), r.noise, r.soil, r.turf, r.lands, r.maps, r.covers]), n: got.size };
+    };
+    out.alone = await run(0); out.two = await run(2);
+    window.Worker = class { postMessage() {} terminate() {} }; out.deaf = await run(2);
+    window.Worker = class { constructor() { throw new Error('not allowed'); } }; out.none = await run(2);
+    window.Worker = real;
+    return { n: out.alone.n, helped: out.two.helped, same: ['two', 'deaf', 'none'].map((k) => out[k].all === out.alone.all) };
+  });
+  const fine = crews.n > 500 && crews.helped > 0 && crews.same.every(Boolean);
+  if (!fine) bad++; console.log(fine ? 'pass ' : 'FAIL ', 'loading: helpers make the same things, and are not needed', JSON.stringify(crews));
   if (g.errors.length) { bad++; console.log('FAIL  pace: page errors', g.errors); }
   console.log(bad ? `pace: ${bad} failed` : 'pace: all passed'); await g.browser.close(); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(String(e.stack || e).slice(0, 500)); process.exit(1); });

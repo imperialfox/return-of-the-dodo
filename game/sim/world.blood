@@ -113,6 +113,8 @@ pub struct World {
     pub bridges: Vec<Rect>
     /// Navigation: 1 m cells. Bit 1 is blocked, 2 a wall on the east edge, 4 a wall on the south edge.
     pub nav: Vec<u8>
+    /// What sort of ground each cell is, for those who care where they walk: see `ground_cell`.
+    pub ground: Vec<u8>
     priv head: Vec<u32>
     priv refs: Vec<u32>
 }
@@ -121,7 +123,7 @@ pub fn blank(map: u32) -> World {
     World {
         map, bare: false, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
         exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
-        nav: [], head: [], refs: [],
+        nav: [], ground: [], head: [], refs: [],
     }
 }
 
@@ -276,6 +278,7 @@ pub fn World.index(mut w: World) {
     w.head = move counts
     w.refs = move refs
     w.nav = Vec.filled<u8>(128 * 128, 0)
+    w.ground = Vec.filled<u8>(128 * 128, 0)
     for gz in 0..128u64 {
         for gx in 0..128u64 { w.nav_cell(gx, gz) }
     }
@@ -298,6 +301,7 @@ pub fn World.nav_cell(mut w: World, gx: u64, gz: u64) {
         if !w.dry(x, z, x, z + 1.0, 0.1) { v |= 4 }
     }
     w.nav[gz * 128 + gx] = v
+    w.ground_cell(gx, gz)
 }
 
 /// Distance along a ray to a solid, or `none` past the end.

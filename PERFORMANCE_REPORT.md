@@ -192,3 +192,13 @@ GitHub's machine disagreed: 29 to 41% slower than main (6649086), cause unknown.
 | Crowd of 32 | 10.28 | 10.54 |
 
 About 0 to 5% more there. The surface materials cost up to 7% inside the mill; the waves on the sand could not be told from noise. The look-up behind the waves was moved to the corners of the mesh afterwards (e466cf3), which was not measured on the Mac. No iPhone has been measured.
+
+### What else could be lighter (2026-12-29)
+
+Each idea was timed on the M1 Pro before anything was built, on High, full screen.
+
+- **Loading with helpers: built.** Most of loading is making 621 models and 9 textures from code. `furnish` in `web/bridge.js` now shares that list with up to three copies of the game in workers (`web/crew.js`, two on a phone), and works through it itself as well. In the test page on the Mac it took 3.3 to 4.5 s against 7.0 to 8.8 s alone (the Claude app gives a page in the background little power; in play the whole of loading took 4.0 s before). In the software browser: 1.1 s against 2.3. The game itself was being played on that Mac during these runs, so the two times compare with each other but are both too long; they are to be taken again on a quiet machine. The results are the same to the byte, and a helper that never answers costs nothing (`tests/pace.cjs`). The gauge records `loaded` and `helped`, the share of the list the helpers did.
+- **Route finding in a worker: not done.** A whole step, rules and picture list together, takes 0.1 ms in the village and 0.3 ms with 60 enemies, 0.6 ms at worst. Answers from a worker would also come at different moments for each player.
+- **Lighter textures: not done.** With ground textures of 2 by 2 dots the picture was no faster in any of four places.
+- **Reusing objects: not done.** Ten seconds of play left 1.6 MB to clear away, and the game's own memory did not grow in 30 seconds with 60 enemies.
+- **Simpler distant objects: not done.** The camera looks down, so everything is about equally far away. Half the triangles in every model would save about 1.5 ms of 16 in a crowd of 32 and nothing measurable elsewhere, for a second set of models to build and hold. On an iPhone leaving out the models altogether changed nothing. Worth another look if crowds grow well past 40.
