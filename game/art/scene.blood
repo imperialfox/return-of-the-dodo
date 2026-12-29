@@ -658,6 +658,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.wildlife(s, px, pz, dt)
     c.strings(s, dt)
     c.pour(s, here)
+    c.lap(s, dt)
     c.treads(s)
     c.smear(s, dt)
     // Before a boss the lights die, engine or no engine. Without one there is only the glow of the place itself to lose.
@@ -769,7 +770,7 @@ priv fn Scene.shine(mut c: Scene, w: sim.World, px: f32, pz: f32, home: bool, po
             flashes.push(Lamp { x: f.x, y: f.y, z: f.z, r: f.r * life, g: f.g * life * warm, b: f.b * life * warm, reach: f.reach, life: 1.0 })
         }
     }
-    for f in flashes { c.lamp(f.x, f.y, f.z, f.reach, f.r, f.g, f.b, 0.0, OPEN) }
+    for f in flashes { c.lamp(f.x, f.y, f.z, f.reach, f.r, f.g, f.b, 0.0, OPEN); if w.inside(f.x, f.z) < 0 { c.gleam(w, f.x, f.y, f.z, f.r, f.g, f.b) } }
     // Sun on the floor and sky in the windows come back off the walls and fill the room.
     if fill {
         let b = c.room
@@ -805,5 +806,6 @@ priv fn Scene.shine(mut c: Scene, w: sim.World, px: f32, pz: f32, home: bool, po
         // Walls throw it back, so a room needs less.
         if i >= 0 { flick *= 0.72 }
         c.lamp(q.x, q.y, q.z, q.reach, q.r * flick, q.g * flick, q.b * flick, 0.0, room)
+        if i < 0 && !home { c.gleam(w, q.x, q.y, q.z, q.r * flick, q.g * flick, q.b * flick) }
     }
 }
