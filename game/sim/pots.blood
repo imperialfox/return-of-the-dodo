@@ -115,12 +115,13 @@ pub fn Sim.next_pot(mut s: Sim) {
 
 /// Where a throw at this spot would really go: within reach of a wing.
 pub fn Sim.toss_at(s: Sim, x: f32, z: f32) -> P2 {
-    let dx = x - s.me.x
-    let dz = z - s.me.z
+    let e = s.eye()
+    let dx = x - e.x
+    let dz = z - e.z
     let d = (dx * dx + dz * dz).sqrt()
-    if d < 0.01 { return p2(s.me.x + s.me.yaw.sin() * TOSS_NEAR, s.me.z + s.me.yaw.cos() * TOSS_NEAR) }
+    if d < 0.01 { return p2(e.x + s.me.yaw.sin() * TOSS_NEAR, e.z + s.me.yaw.cos() * TOSS_NEAR) }
     let k = clampf(d, TOSS_NEAR, TOSS_FAR) / d
-    p2(s.me.x + dx * k, s.me.z + dz * k)
+    p2(e.x + dx * k, e.z + dz * k)
 }
 
 /// Holding winds up and aims, letting go throws. A dodge, a peck or a bandage calls it off.
@@ -151,7 +152,7 @@ pub fn Sim.toss_tick(mut s: Sim, want: Intent, dt: f32) {
                 let to = s.toss_at(s.toss_x, s.toss_z)
                 // A pebble thrown for want of anything better is not a choice.
                 if id != STONE { s.pot = id }
-                let q = lob(thrown_as(id), p2(s.me.x, s.me.z), to, s.mark(), 1.5)
+                let q = lob(thrown_as(id), s.eye(), to, s.mark(), 1.5)
                 if q.what == POWDER && s.tea(DIPPED) { q.grip = .Some(LOOSE) }
                 s.pots.push(q)
                 s.me.cool = maxf(s.me.cool, 0.25)

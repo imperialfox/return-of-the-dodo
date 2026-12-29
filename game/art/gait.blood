@@ -28,10 +28,12 @@ pub struct Sway {
     pub idle: f32
     /// What it is doing about a wall: see walls.blood.
     pub brace: Brace
+    /// How far its head is round a corner, along x and z.
+    pub peer: (f32, f32)
     pub fresh: bool
 }
 
-pub const STILL: Sway = Sway { vx: 0.0, vz: 0.0, face: (0.0, 0.0), head: (0.0, 0.0), tip: (0.0, 0.0), list: (0.0, 0.0), nod: (0.0, 0.0), wag: (0.0, 0.0), crest: (0.0, 0.0), go: 0.0, run: 0.0, creep: 0.0, load: 0.0, wade: 0.0, ruffle: 0.0, roll: 0, whirl: 0.0, turn: 0, hold: 0.0, tend: 0.0, tend_t: 0.0, idle: 0.0, brace: LOOSE, fresh: true }
+pub const STILL: Sway = Sway { vx: 0.0, vz: 0.0, face: (0.0, 0.0), head: (0.0, 0.0), tip: (0.0, 0.0), list: (0.0, 0.0), nod: (0.0, 0.0), wag: (0.0, 0.0), crest: (0.0, 0.0), go: 0.0, run: 0.0, creep: 0.0, load: 0.0, wade: 0.0, ruffle: 0.0, roll: 0, whirl: 0.0, turn: 0, hold: 0.0, tend: 0.0, tend_t: 0.0, idle: 0.0, brace: LOOSE, peer: (0.0, 0.0), fresh: true }
 
 /// A damped spring from `q` towards `goal`. Steps are kept short, so a slow machine gets the same swing and never a wild one.
 pub fn spring(q: (f32, f32), goal: f32, stiff: f32, damp: f32, dt: f32) -> (f32, f32) {
@@ -214,3 +216,6 @@ pub fn strip(a: Bead, b: Bead, body: M, half: f32, twist: f32) -> M {
     let long = l * 1.12
     M { ax: sx * half, ay: sy * half, az: sz * half, bx: zy * sz - zz * sy, by: zz * sx - zx * sz, bz: zx * sy - zy * sx, cx: zx * long, cy: zy * long, cz: zz * long, x: a.x, y: a.y, z: a.z }
 }
+
+/// The same length of cloth, moved out along its face.
+pub fn M.lifted(m: M, d: f32) -> M { M { x: m.x + m.bx * d, y: m.y + m.by * d, z: m.z + m.bz * d, ..m } }
