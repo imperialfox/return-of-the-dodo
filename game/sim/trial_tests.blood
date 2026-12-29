@@ -189,3 +189,9 @@ test "a blow pushes a dodo a little, once, the way it went, and not in the mill"
     h.harm(16.0, "A test", 1.0, 0.0, false)
     assert h.shoves.len() == 0
 }
+
+test "low health lasts while it is being tried" {
+    let .Some(s) = Sim.trial("low-health", 5, 1) else { assert false; return }
+    for _i in 0..600u32 { s.tick(idle_intent()) }
+    assert s.me.hp > 0.0 && s.me.hp < s.max_hp() * 0.15
+}

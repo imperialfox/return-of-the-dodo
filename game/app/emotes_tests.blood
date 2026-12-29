@@ -10,7 +10,7 @@ test "the wheel reads the way it is pulled" {
     for q in SPOKES { assert sim.is_emote(q.0) }
 }
 
-test "alone, an emote ends by itself or with the first step, and the honk needs breath" {
+test "alone, an emote ends by itself or with a roll, never with a step or a shot, and the honk needs breath" {
     let a = App.new(11)
     assert a.try_out("friends") && a.somebody()
     a.show_off(1)
@@ -22,6 +22,11 @@ test "alone, an emote ends by itself or with the first step, and the honk needs 
     assert a.sim.house.poses[0].what == sim.PLAYING_DEAD && !a.sim.me.dead
     let w = sim.idle_intent()
     w.mx = 1.0
+    w.sprint = true
+    w.fire = true
+    for _i in 0..90u32 { a.sim.tick(w); a.scene.build(mut a.sim, 1.0, sim.TICK, 0.0, 0.0) }
+    assert a.sim.house.poses[0].what == sim.PLAYING_DEAD && a.sim.me.vx * a.sim.me.vx + a.sim.me.vz * a.sim.me.vz > 1.0
+    w.dodge = true
     a.sim.tick(w)
     assert a.sim.house.poses[0].what == 0
     a.show_off(sim.HONKING)
@@ -110,4 +115,54 @@ test "the friend in the try takes a wing held out" {
     let met = false
     for _i in 0..400u32 { after(mut a, 0.02); a.greet_guests(); if a.sim.house.poses[0].what == sim.HUGGED && a.scene.guests[0].pose.what == sim.HUGGED { met = true } }
     assert met
+}
+
+test "one picked soon after another goes on top of it, up to three, and later it takes its place" {
+    let a = App.new(11)
+    assert a.try_out("friends")
+    a.show_off(2)
+    after(mut a, 0.8)
+    a.show_off(sim.PLAYING_DEAD)
+    let p = a.sim.house.poses[0]
+    assert p.what == sim.PLAYING_DEAD && p.under[0].0 == 2 && p.under[1].0 == 0
+    after(mut a, 0.8)
+    a.show_off(1)
+    after(mut a, 0.1)
+    assert a.sim.house.poses[0].under[0].0 == sim.PLAYING_DEAD && a.sim.house.poses[0].under[1].0 == 2
+    // The wave is soon over. Lying there is not.
+    after(mut a, 3.0)
+    assert a.sim.house.poses[0].what == sim.PLAYING_DEAD && a.sim.house.poses[0].since == p.since && a.sim.house.poses[0].under[0].0 == 2
+    a.show_off(sim.DANCING)
+    assert a.sim.house.poses[0].what == sim.DANCING && a.sim.house.poses[0].under[0].0 == 0
+}
+
+test "a bow into playing dead holds the bow until it is on the ground" {
+    let p = sim.pose(2, 100).then(sim.PLAYING_DEAD, 150)
+    let falling = art.showing(p, 150 + 40, 0.0, 1.0)
+    assert falling.flop > 0.1 && falling.flop < 1.0 && falling.bow > 0.9
+    let there = art.showing(p, 150 + 52, 0.0, 1.0)
+    assert there.flop > 0.85 && there.bow > 0.9
+    let after = art.showing(p, 150 + 120, 0.0, 1.0)
+    assert after.flop == 1.0 && after.bow.abs() < 0.01
+}
+
+test "a proud dodo dances seriously, whichever came first" {
+    let (p, q) = (sim.pose(sim.PUFFED, 100).then(sim.DANCING, 160), sim.pose(sim.DANCING, 100).then(sim.PUFFED, 160))
+    for i in 0..90u64 {
+        let beat = i.to_f32() * sim.TICK
+        for w in [p, q] { let s = art.showing(w, 180 + i, 0.0, beat); assert s.hop < 0.12 && s.chest >= 1.0 && s.glee == 0.0 }
+    }
+    // The leak is a joke for one by itself: this one goes on for ever.
+    assert art.showing(p, 160 + 6000, 0.0, 3.0).chest >= 1.0
+}
+
+test "no mixture jumps, and all of them end at ease" {
+    for i in 1..15u32 { for j in 1..15u32 {
+        let p = sim.pose(i, 100).then(j, 150)
+        for t in 0..200u64 {
+            let q = art.showing(p.now(150 + t), 150 + t, 0.0, t.to_f32() * sim.TICK)
+            assert q.hop > -0.1 && q.hop <= 1.1 && q.bow.abs() < 1.7 && q.flop >= 0.0 && q.flop <= 1.0 && q.wave.0 <= 1.0 && q.out <= 1.0
+        }
+        if !sim.lasting(i) && !sim.lasting(j) { assert p.now(400).what == 0 }
+    } }
 }

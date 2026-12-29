@@ -24,7 +24,8 @@ const SPOKES = [[9, 'Thumbs up'], [13, 'High five'], [8, 'Point'], [11, 'Big hon
   const down = () => pad ? con([10]) : touch ? finger('touchStart', hi) : page.keyboard.down('b').then(() => step(1));
   const pull = (i, n) => { const a = i / 10 * 2 * Math.PI, x = Math.sin(a), y = -Math.cos(a); return pad ? con([10], [0, 0, x * 0.95, y * 0.95], n) : touch ? finger('touchMove', [hi[0] + x * 60, hi[1] + y * 60], n) : page.mouse.move(W / 2 + x * 80, H * 0.72 + y * 80).then(() => step(n)); };
   const up = async (n = 1) => { if (pad) await con([], undefined, n); else if (touch) await finger('touchEnd', null, n); else { await page.keyboard.up('b'); await step(1); await page.mouse.move(W / 2, H * 0.72); await step(n); } };
-  const near = [1, 1, 1]; await heard();
+  const roll = async () => { if (pad) { await con([1], undefined, 2); await con([], undefined, 60); } else if (touch) { const p = [W - 46, H - 206]; await finger('touchStart', p, 2); await finger('touchEnd', null, 60); } else await g.key('Space', 60); };
+  await heard();
 
   // A press. With a controller a click of the stick is still the twirl, and a hold let go is the wave.
   await down(); if (pad) { await up(6); let h = await heard(); check(h.includes(-61) && !h.includes(1), 'a click is the twirl it always was', h); await step(60); await down(); await step(20); }
@@ -37,10 +38,15 @@ const SPOKES = [[9, 'Thumbs up'], [13, 'High five'], [8, 'Point'], [11, 'Big hon
     if (no === 6 || no === 10) { const s = await page.evaluate(() => dodo.state[0]); check(s === 0, `${name} opens nothing`, s); }
     // The two that take two: Griff comes over and holds out a wing as well.
     if (no === 13 || no === 14) { let met = false; for (let k = 0; k < 90 && !met; k++) { await step(3); met = h.push(...await heard()) && h.includes(no + 2); } check(met, `Griff takes the ${name}`, h); await step(6); await g.shot(`${out}/emotes_${how}_${name.replace(' ', '_')}_both.jpg`); await step(60); }
-    // One step ends whatever goes on for ever.
-    if (pad) { await con([], [0, 0.9, 0, 0], 8); await con([], undefined, 5); } else if (touch) { await finger('touchStart', [230, 300]); await finger('touchMove', [230, 340], 8); await finger('touchEnd', null, 5); } else { await page.keyboard.down('s'); await step(8); await page.keyboard.up('s'); await step(5); }
+    // The others are over by themselves. Too many rolls and it is through the hedge.
+    if (no === 6 || no === 10) await roll();
     await step(120);
   }
+  // Two in a row are one, and only the button that rolls ends it: walking does not, and Griff keeps company at a dance until then.
+  const dead = 5, bow = 7; await heard(); await down(); await step(14); await pull(bow, 3); await up(20); await down(); await step(14); await pull(dead, 3); await up(1); await step(50); h = await heard();
+  check(h.includes(10) && h.includes(56) && h.includes(51), 'a bow into playing dead falls over', h); await g.shot(`${out}/emotes_${how}_bow_dead.jpg`);
+  if (!touch) { if (pad) await con([], [0, 0.9, 0, 0], 60); else { await page.keyboard.down('s'); await step(60); await page.keyboard.up('s'); } h = await heard(); check(h.includes(52), 'on it goes on its back, when it walks', h); if (pad) await con([], undefined, 5); }
+  await roll(); h = await heard(); if (!touch) { if (pad) await con([], [0, -0.9, 0, 0], 60); else { await page.keyboard.down('w'); await step(60); await page.keyboard.up('w'); } h = await heard(); check(!h.includes(52), 'a roll is the end of it', h); if (pad) await con([], undefined, 5); await step(60); }
   // Griff walks into the player by turns: heard now and then, never a racket.
   await heard(); let shot = false; const all = [];
   for (let t = 0; t < 60 * 24; t += 3) { await step(3); const q = await heard(); all.push(...q); if (!shot && q.includes(0)) { shot = true; await step(4); await g.shot(`${out}/emotes_${how}_bump.jpg`); } }
