@@ -111,12 +111,14 @@ The rope goes across the way you are facing, from wall to wall in a doorway. The
 Friends cannot trip on yours, unless PvP is on. Then anyone may, and yours are hard to see from further than 5 metres. Creeping steps over a rope.
 
 ## Health and bleeding
-<!-- also: heal hp life low screen going red edges hurt wound blood mend cure injured dying restore recover -->
+<!-- also: heal hp life low screen going red edges hurt wound blood mend cure injured dying restore recover muffled muffle dull limp limping pushed flinch -->
 
-You start with 100 health, and a better nest raises it. When it runs low the edges of the picture turn red and beat, and the colours fade. Sounds go dull too, except those of whoever is after you, and your dodo limps and breathes hard. Neither slows you or spoils your aim. A hard hit can leave you bleeding for up to 14 seconds, with a faint red at the very borders of the picture until it stops ([Easier to see](settings.md) has a switch for it). Health does not come back by itself on a trip unless you have [eaten](items.md), so press Mend: it picks a bandage or a poultice, whichever suits. You are slow while mending, and firing or being hit hard stops it. Going home heals you completely.
+You start with 100 health, and a better nest raises it. A hit makes the down fly and pushes you a short way, further the harder it is, but never in the middle of a dodge and never in [horde mode](horde.md).
+
+When your health runs low the edges of the picture turn red and beat, and the colours fade. Sounds go dull too, except those of whoever is after you, and your dodo limps and breathes hard. Neither slows you or spoils your aim. A hard hit can leave you bleeding for up to 14 seconds, with a faint red at the very borders of the picture until it stops ([Easier to see](settings.md) has a switch for it). Health does not come back by itself on a trip unless you have [eaten](items.md), so press Mend: it picks a bandage or a poultice, whichever suits. You are slow while mending, and firing or being hit hard stops it. Going home heals you completely.
 
 ## Wind
-<!-- also: stamina breath energy tired run sprint cant run stopped running exhausted pant panting out of breath -->
+<!-- also: stamina breath energy tired run sprint cant run stopped running exhausted pant panting out of breath walking uses stamina -->
 
 The blue bar is your wind. Running and dodging use it, and it comes back in a few seconds when you stop. Run until it is empty and you have to walk until a fifth of the bar is back, so stop a little before. When it runs low the dodo pants and hangs its head. That is only for show: nobody hears it, and it stops a few seconds after the wind is back. With a heavy pack even walking uses a very little, down to half the bar, and you have to stand still to get the rest back. A rum tonic fills it at once, and [tea or a coconut](items.md) makes it last.
 

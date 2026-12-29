@@ -299,7 +299,7 @@ priv fn App.detail(mut a: App, b: Box) {
         a.peek_lines(it, mine, x, b.y + (if small { 31.0 } else { 45.0 }), if small { 15.0 } else { 21.0 }, if small { 12.5 } else { 15.0 }, room)
     } else if small { let _ = a.ui.para(BODY, 12.5, x, b.y + 23.0, room, if why.len() > 0 { why } else { stats }, if why.len() > 0 { LEAF } else { CREAM }, 1.0) } else {
     a.ui.text(BODY, 15.0, x, b.y + 44.0, stats, CREAM, 0.95, .Left)
-    a.ui.text(BODY, 14.5, x, b.y + 66.0, if why.len() > 0 { why.clone() } else if it.fit != 0 { a.parts_of(it) } else if kind == .Fit && a.ui.dev == .Pad { "X fits it to the gun in your belt." } else if barable(kind) && a.ui.dev == .Pad { a.ui.grips("LB and RB move it along the hotbar.") } else { a.sim.defs[i].note.clone() }, if why.len() > 0 { LEAF } else { CREAM }, if why.len() > 0 { 1.0 } else { 0.75 }, .Left)
+    a.ui.text(BODY, 14.5, x, b.y + 66.0, if why.len() > 0 { why.clone() } else if it.fit != 0 { a.parts_of(it) } else if kind == .Fit && a.ui.dev == .Pad { "X fits it to the gun in your belt." } else { a.sim.defs[i].note.clone() }, if why.len() > 0 { LEAF } else { CREAM }, if why.len() > 0 { 1.0 } else { 0.75 }, .Left)
     }
 
     // Walking a controller down here crosses other squares, which would be chosen on the way. So one button goes there, and its twin back.
@@ -676,6 +676,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
     a.chart_names(sheet, w)
     a.chart_closed(sheet, w)
     a.chart_exits(sheet, w)
+    a.chart_piano(sheet)
     // A press puts a mark there. A controller has no pointer, so it marks where the dodo is.
     if a.sim.phase == .Raid && !a.watching() {
         let h = a.ui.spot(3401, m)
@@ -994,7 +995,7 @@ pub fn App.over(mut a: App) {
     if left { for it in a.sim.pro.remains[0].items { lost += if it.id == sim.CASH { it.n } else { sim.sale_value(a.sim.defs, it) } } }
     let t = a.sim.tally.kills
     let f = a.sim.tally.found
-    let rows: [(str, str); 5] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), ("Rupees picked up", "${a.sim.tally.cash}"), if won { ("Pockets worth", "$worth") } else if loan { ("Of your own, lost", "nothing") } else { ("Left behind, worth", "$lost") }]
+    let rows: [(str, str); 5] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), ("Rupees picked up", if a.sim.house.piano.paid[a.sim.home] { "${a.sim.tally.cash}, and ${sim.PIANO_PAY} for the piano" } else { "${a.sim.tally.cash}" }), if won { ("Pockets worth", "$worth") } else if loan { ("Of your own, lost", "nothing") } else { ("Left behind, worth", "$lost") }]
     let rh: f32 = if small { 27.0 } else { 40.0 }
     let ry = b.y + (if small { 86.0 } else { 130.0 }) + (if left || post || loan { size * 1.28 } else { 0.0 })
     let half = bw * 0.5 - 16.0

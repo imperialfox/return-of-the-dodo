@@ -18,9 +18,10 @@ priv fn two() -> Two {
     move q
 }
 /// Both play on, with the post coming at once.
-priv fn on(mut q: Two, n: u64) {
+priv fn on(mut q: Two, n: u64) { on_with(mut q, n, sim.idle_intent(), sim.idle_intent()) }
+priv fn on_with(mut q: Two, n: u64, one: sim.Intent, other: sim.Intent) {
     for _i in 0..n {
-        assert q.a.share(sim.idle_intent(), 0) && q.b.share(sim.idle_intent(), 0)
+        assert q.a.share(one, 0) && q.b.share(other, 0)
         let (x, y) = (q.a.news.clone(), q.b.news.clone())
         let (fx, fy) = (q.a.news_from, q.b.news_from)
         q.a.news.clear()
@@ -236,4 +237,41 @@ test "whoever goes home while out of a shift gets the last page, not more of the
     look(mut q.a)
     look(mut q.a)
     assert q.a.chat.eye == -1 && q.a.screen == .Over
+}
+
+test "both copies agree about where the piano is, and who has it" {
+    let q = two()
+    let p = q.a.party[0].truth.house.piano
+    // Both have read about it.
+    for a in [q.a.toasts.clone(), q.b.toasts.clone()] { let told = false; for t in a { if t.text.contains("piano") { told = true } }; assert told }
+    assert p.on && q.a.party[0].truth.house.print() == q.b.party[0].truth.house.print()
+    for side in 0..2u32 {
+        let s = if side == 0 { q.a.party[0].truth.clone() } else { q.b.party[0].truth.clone() }
+        s.mobs.clear()
+        let home = s.home
+        for i in 0..2u64 { let g = p.grip(i); s.sit(i); s.me.x = g.x; s.me.z = g.z }
+        s.sit(home)
+        if side == 0 { q.a.party[0].truth = s.clone(); q.a.sim = s.clone() } else { q.b.party[0].truth = s.clone(); q.b.sim = s.clone() }
+    }
+    on(mut q, 20)
+    assert q.a.sim.focus == .Piano && q.b.sim.focus == .Piano
+    let act = sim.idle_intent()
+    act.act = true
+    on_with(mut q, 1, act, act)
+    on(mut q, 10)
+    assert q.a.sim.in_step() && q.b.sim.in_step()
+    // One pulls and the other goes along, more or less.
+    let (w, v) = (sim.idle_intent(), sim.idle_intent())
+    w.mz = 1.0
+    v.mz = 0.6
+    v.mx = 0.3
+    on_with(mut q, 90, w, v)
+    let (x, y) = (q.a.party[0].truth.house.piano, q.b.party[0].truth.house.piano)
+    assert x.x == y.x && x.z == y.z && x.yaw == y.yaw && sim.dist(x.x, x.z, p.x, p.z) > 1.0
+    // One shoots, and the other is left holding it.
+    let shot = sim.idle_intent()
+    shot.fire = true
+    on_with(mut q, 2, shot, sim.idle_intent())
+    on(mut q, 20)
+    assert !q.a.sim.carrying() && q.b.sim.carrying() && !q.b.sim.in_step()
 }

@@ -196,7 +196,7 @@ pub fn App.scraps_up(mut a: App) {
     a.slip(x, y - 12.0 - lift - (1.0 - k) * 8.0, written(a.scraps.at.to_u64(), a.sim.raid_no()), if small { 15.0 } else { 18.0 }, NOTEPAPER, 0.96 * k, WRITING, k)
 }
 
-/// A few words on a slip, its foot at `y`, two or three lines at most, kept inside the picture and clear of the messages.
+/// A few words on a slip, its foot at `y`, two or three lines at most, kept inside the picture and clear of the messages and of the dodo.
 priv fn App.slip(mut a: App, x: f32, y: f32, say: str, size: f32, back: u32, solid: f32, ink: u32, k: f32) {
     let pad: f32 = 11.0
     let whole = a.ui.width(BODY, size, say)
@@ -206,6 +206,15 @@ priv fn App.slip(mut a: App, x: f32, y: f32, say: str, size: f32, back: u32, sol
     let h = a.ui.para_tall(BODY, size, w, say)
     let l = sim.clampf(x - w * 0.5 - pad, a.ui.l + 8.0, a.ui.w - a.ui.r - w - pad * 2.0 - 8.0)
     let top = a.below_messages(l, w + pad * 2.0, h + 14.0, sim.maxf(y - h - 14.0, a.ui.t + 56.0))
-    a.ui.fill(rect(l, top, w + pad * 2.0, h + 14.0), back, solid, 7.0)
+    // Pushed down on to the dodo, it goes to one side: away from the thumb buttons, if there is room.
+    let me = a.sim.me
+    let (dx, dy, _d) = a.place(me.x, a.sim.world.y(me.x, me.z) + 0.8, me.z)
+    let wide = w + pad * 2.0
+    let round: f32 = if a.ui.small { 38.0 } else { 50.0 }
+    if l < dx + round && l + wide > dx - round && top < dy + round && top + h + 14.0 > dy - round {
+        l = if dx - round - wide > a.ui.l + 8.0 { dx - round - wide } else { sim.minf(dx + round, a.ui.w - a.ui.r - wide - 8.0) }
+        top = a.below_messages(l, wide, h + 14.0, sim.maxf(y - h - 14.0, a.ui.t + 56.0))
+    }
+    a.ui.fill(rect(l, top, wide, h + 14.0), back, solid, 7.0)
     let _ = a.ui.para(BODY, size, l + pad, top + 7.0, w, say, ink, k)
 }

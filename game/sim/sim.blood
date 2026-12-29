@@ -279,6 +279,7 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         if s.ticks % 30 == 0 { s.weigh() }
     }
     s.drag_tick()
+    s.piano_tick()
     s.remember()
     if s.any_live() {
         s.scent_tick()
@@ -387,6 +388,7 @@ pub fn Sim.exit_ready(s: Sim, i: i32) -> bool {
 pub const FARE: u32 = 150
 
 pub fn Sim.escape(mut s: Sim) {
+    s.load_piano()
     // From the test room there is no home to go to.
     if s.god { s.exit_t = 0.0; s.say("That would have got you home."); return }
     s.phase = .Won
@@ -500,6 +502,7 @@ pub fn Sim.find_focus(mut s: Sim) {
         if k == 2 && !s.paid { s.focus = .Pay }
     }
     s.find_nook()
+    s.find_piano(best)
     s.find_fallen()
 }
 
@@ -541,7 +544,8 @@ pub fn Sim.act(mut s: Sim) {
         .Hide => if s.me.hid is .Some(_) { s.get_out() } else { s.get_in(s.focus_i) }
         .Lantern => { s.snuff(s.focus_i, true) }
         // Pressing again out of impatience does not start over.
-        .Friend => { s.house.drags[s.at] = NOONE; if s.lift <= 0.0 || s.lift_who != s.focus_i { s.lift = 0.001; s.lift_who = s.focus_i } }
+        .Friend => { s.put_down(false); s.house.drags[s.at] = NOONE; if s.lift <= 0.0 || s.lift_who != s.focus_i { s.lift = 0.001; s.lift_who = s.focus_i } }
+        .Piano => { s.piano_act() }
         // Stations open panels, which belong to the interface. The mill's are shops with no panel.
         .Station => { s.buy_here(s.focus_i) }
     }

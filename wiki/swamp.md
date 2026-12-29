@@ -1,5 +1,5 @@
 # The Mangrove Swamp
-<!-- also: fourth map fourth region new area mangroves mangrove marsh bog stilt stilts village wet mud foggy -->
+<!-- also: fourth map fourth region new area mangroves mangrove marsh bog stilt stilts village wet mud foggy hard difficult dangerous -->
 
 Small islets in knee-deep water, with a fishing village on stilts in the middle and boards between them. It is open from your first day. The Company has sent everyone home and kept the houses. You surface in the south, on one of the landings, in fog that never quite lifts: neither you nor the staff see far, so whoever you meet is already close.
 

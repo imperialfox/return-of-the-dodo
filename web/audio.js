@@ -5,7 +5,7 @@ EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
 EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land'; EV[70] = 'vault'; EV[71] = 'prank'; EV[74] = 'huff'; EV[72] = 'tune'; EV[73] = 'shatter';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
-EV[75] = 'splinter'; EV[76] = 'hollow'; EV[77] = 'whizz';
+EV[75] = 'splinter'; EV[76] = 'hollow'; EV[77] = 'whizz'; EV[78] = 'piano';
 // Warnings, by number: they stay clear when low health muffles the rest. Peck, notice, alert, lost, snort, crash, laser, blast, panic, rocket, lit fuse, trip wire, murmur, own breath, a near miss.
 const KEEN = new Set([11, 13, 14, 15, 16, 17, 36, 38, 41, 42, 50, 52, 63, 74, 77]);
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
@@ -559,6 +559,13 @@ export class Sound {
     const n = [76, 79, 84, 83, 79, 76, 77, 74, 72, 76, 79, 77, 74, 0, 71, 72][i & 15], o = this.out(Math.max(v, 0.2) * 0.42, p, 0.12);
     this.hiss(o, 'bandpass', 4200, 3600, 6, 0.012, 0.35);
     if (n) { this.tone(o, 'sine', hz(n + 12), hz(n + 12), 0.5, 0.6, 0, 0.002); this.tone(o, 'triangle', hz(n + 24) * 1.004, hz(n + 24), 0.22, 0.22, 0, 0.002); }
+  }
+  /** The grand piano: a note by its number on a keyboard, sour if `b`, or everything at once when it is put down, harder if `b`. */
+  piano(v, p, n, b) {
+    const o = this.out(v * (n ? 0.5 : b ? 0.8 : 0.4), p, 0.3), key = (k, off, loud, len, at = 0) => { const f = hz(k) * off; this.tone(o, 'triangle', f, f, len, 0.5 * loud, at, 0.004); this.tone(o, 'sine', f * 2.001, f * 2.001, len * 0.6, 0.22 * loud, at, 0.003); this.tone(o, 'sine', f * 3.004, f * 3.004, len * 0.35, 0.1 * loud, at, 0.002); };
+    if (n) { key(n, b ? rnd(0.955, 0.985) : 1, 1, 1.1); if (b) { key(n - 1, 1.01, 0.5, 0.5, 0.03); this.hiss(o, 'bandpass', 420, 300, 3, 0.3, 0.5, 0, 0.05); } else key(n - 24, 1, 0.45, 0.9); return; }
+    for (const k of b ? [28, 35, 41, 46, 52, 59, 63, 70] : [35, 42, 47, 54]) key(k, rnd(0.985, 1.015), b ? 0.42 : 0.3, b ? 2.2 : 1.1, rnd(0, 0.05));
+    if (b) { this.hiss(o, 'lowpass', 900, 120, 0.8, 0.16, 1); this.tone(o, 'sine', 90, 42, 0.16, 0.9); }
   }
   /** Something thin and round that was whole a moment ago. */
   shatter(v, p) {
