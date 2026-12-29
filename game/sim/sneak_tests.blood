@@ -43,10 +43,10 @@ priv fn let_pass(mut s: Sim, ticks: u32) { for _i in 0..ticks { s.tick(idle_inte
 
 priv fn pressing() -> Intent { let w = idle_intent(); w.act = true; w }
 
-test "both islands have places to hide and lanterns, and the mill has neither" {
-    for map in [0u32, HIGH] {
+test "every place to raid has somewhere to hide and lanterns, and the mill has neither" {
+    for map in [0u32, HIGH, REEF] {
         let w = world_of(map)
-        assert w.hides.len() >= 6 && w.lamps.len() == 5
+        assert w.hides.len() >= 6 && w.lamps.len() >= 5 && w.lamps.len() <= 32
         let kinds: [u32; 3] = [0, 0, 0]
         for h in w.hides { kinds[h.kind.to_u64()] += 1; assert w.beside(h, h.x, h.z + 4.0) is .Some(_) }
         assert kinds[0] >= 3 && kinds[1] >= 3 && kinds[2] >= 3
@@ -164,7 +164,7 @@ test "the dark hides, and the Company's own rooms do not" {
 }
 
 test "leaves and moss lie on both islands, moss on a twentieth of the open ground or so" {
-    for map in [0u32, HIGH] {
+    for map in [0u32, HIGH, REEF] {
         let w = world_of(map)
         let n: [u32; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
         for gz in 4..124u64 { for gx in 4..124u64 { let (x, z) = (gx.to_f32() - 63.5, gz.to_f32() - 63.5); if w.walkable(x, z) { n[w.surface(x, z).to_u64()] += 1 } } }
@@ -311,4 +311,25 @@ test "a dodo put somewhere else is not hiding there" {
     s.put(h.x + 20.0, h.z)
     assert s.me.hid is .None
     assert s.me.peep is .None
+}
+
+test "a Limelight undoes the dark for as long as it is lit" {
+    let s = by_oneself(0)
+    s.hour = 2
+    for k in 0..s.world.lamps.len() { s.snuffed |= 1u32 << k.to_u32() }
+    s.pro.worn[0] = loaded(G_PISTOL, 1.0)
+    s.me.slot = 0
+    let_pass(mut s, 60)
+    let hid = s.exposure(8.0)
+    assert !s.lime_lit() && s.gloom() > 0.9
+    s.pro.worn[0] = s.pro.worn[0].with_part(FIT_SIGHT, K_LIME)
+    assert s.lime_lit() && s.gloom() == 0.0 && s.exposure(8.0) > hid * 1.5
+    s.me.reload = 1.0
+    assert !s.lime_lit() && s.exposure(8.0) == hid
+    // By day there is no dark to undo.
+    s.me.reload = 0.0
+    s.hour = 0
+    let day = s.exposure(8.0)
+    s.pro.worn[0] = loaded(G_PISTOL, 1.0)
+    assert s.exposure(8.0) == day || s.dark(s.me.x, s.me.z) > 0.0
 }

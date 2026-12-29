@@ -84,9 +84,10 @@ pub fn Sim.turn_up(mut s: Sim, x: f32, z: f32, who: [u32], post: u32) -> u32 {
     let came: u32 = 0
     for kind in who {
         let at: Option<P2> = .None
-        for _try in 0..40u32 {
+        // Between the sea and a long view there may be little ground left, as on the reef: then they come from further off.
+        for try in 0..200u32 {
             let a = s.rng.range(0.0, TAU)
-            let r = s.rng.range(FROM.0, FROM.1)
+            let r = s.rng.range(FROM.0, FROM.1 + (try / 40).to_f32() * 12.0)
             let q = p2(x + a.sin() * r, z + a.cos() * r)
             if !s.world.walkable(q.x, q.z) || s.world.blocked(q.x, q.z, 0.6) || s.world.inside(q.x, q.z) >= 0 || s.crowded(q.x, q.z, UNSEEN) || s.watched(q.x, q.z) { continue }
             if s.nav.route(s.world, q, p2(x, z)).len() == 0 { continue }

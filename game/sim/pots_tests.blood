@@ -131,3 +131,57 @@ test "fire does not burn through a wall" {
     s.patches_tick(TICK)
     assert s.me.hp == hp
 }
+
+test "a sticky tin found on the island stays on whoever it hits, and a plain one still rolls" {
+    for id in [B_STICKY, B_POWDER] {
+        let s = yard(id)
+        s.pro.pack[2] = EMPTY
+        s.add_mob(CLERK, -20.0, 33.0, -20.0, 33.0, 0.0, 0)
+        assert s.throws()[0] == id && s.sticky(id) == (id == B_STICKY)
+        throw_at(mut s, -20.0, 33.0, 0)
+        let stuck = false
+        for _i in 0..180u32 {
+            s.tick(idle_intent())
+            if s.pots.len() > 0 && s.pots[0].grip == .Some(0) { stuck = true; assert dist(s.pots[0].x, s.pots[0].z, s.mobs[0].x, s.mobs[0].z) < 0.4 }
+        }
+        assert stuck == (id == B_STICKY) && s.pots.len() == 0 && bag_count(s.pro.pack, id) == 2
+        if id == B_STICKY { assert s.mobs[0].mood == .Dead }
+    }
+}
+
+test "a sticky tin will not go on a rope, and nothing is used up trying" {
+    let s = yard(B_STICKY)
+    s.pro.pack[5] = item(X_ROPE, 1)
+    assert s.lay_snag(B_STICKY).contains("stick") && !is_snag(B_STICKY) && is_snag(B_POWDER)
+    s.lay_trap(B_STICKY)
+    for _i in 0..200u32 { s.tick(idle_intent()) }
+    assert s.traps.len() == 0 && bag_count(s.pro.pack, B_STICKY) == 3 && bag_count(s.pro.pack, X_ROPE) == 1
+}
+
+/// Of so many islands, how many have a sticky tin in a box, a Limelight in a box, and a Limelight in a box with no lock before it.
+priv fn turn_up(map: u32, n: u64) -> (u32, u32, u32) {
+    let (tins, lime, out): (u32, u32, u32) = (0, 0, 0)
+    let s = Sim.new(1)
+    s.pro.place = map
+    s.pro.raids = 9
+    for k in 0..n {
+        s.deploy(k * 7919 + 3)
+        let free = s.world.spots.len()
+        let (a, b, c) = (false, false, false)
+        for i in 0..s.caches.len() {
+            for it in s.caches[i].items { if it.id == B_STICKY { a = true }; if it.id == K_LIME { b = true; if i < free { c = true } } }
+        }
+        if a { tins += 1 }
+        if b { lime += 1 }
+        if c { out += 1 }
+    }
+    (tins, lime, out)
+}
+
+test "sticky tins turn up on most trips, a Limelight on fewer, and seldom without a lock" {
+    // Of 200 islands each: on the coast 126 had tins, a Limelight on 91, unlocked on 32; in the highlands 109, 94 and 38.
+    for map in [0u32, HIGH] {
+        let (tins, lime, out) = turn_up(map, 40)
+        assert tins > 12 && lime > 3 && lime < tins && out < lime
+    }
+}

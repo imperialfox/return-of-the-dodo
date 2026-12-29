@@ -1,0 +1,40 @@
+# The Wrecked Ship
+<!-- also: third map third region new area reef beach treasure galleon pirate shipwreck wreck sea island hard hardest -->
+
+The hardest place there is, and the last stop before retirement. The Company's treasure ship broke her back on a reef in shallow water, and the lost half of your own ship lies through her hold, bright orange. You surface on the beach in the south. Clerks, auditors, bailiffs and macaques have the wreck, and a [Tracker](company.md) sometimes walks the beach.
+
+## Earning the reef
+<!-- also: unlock open padlock locked earn how do i get to the wrecked ship chart -->
+
+The ship stands at the hatch behind a padlock at first. The only chart of the reef belongs to the [Cartographer](company.md), who inspects the Signal Station in the [Ebony Highlands](highlands.md). Retire him once and the ship can be picked like any other place, for good. If you had already retired him, it is open now. When you play with friends, it is the host who needs the chart.
+
+## Crossing to the wreck
+<!-- also: causeway bridge planks boards wade swim shallow deep -->
+
+There are two ways over. The causeway is a long walk on planks with a camp at the far end, and two stages of crates beside it are the only cover on the way. The sandbars, further east, are a longer way round: wade from one to the next where the sea is pale. Where it is dark it is too deep. Coral stands out of the sea on both sides, and nobody sees you through it.
+
+## The Treasure Hold
+<!-- also: hold gold best loot strongbox half of my ship time ship orange -->
+
+Your ship cuts the hold in two. West of her is what the Company has sorted, and it is easy to reach. The strongbox is east of her, under her tail, and always holds a portrait of you.
+
+## The Great Cabin
+<!-- also: stern captain curtains windows cabin steerage -->
+
+The ship's broken stern, east of the hold. You come in through the steerage, and the captain's cabin behind it has a strongbox and gun crates. Two of the staff are usually still in it.
+
+## The Battery
+<!-- also: cannon guns west fort -->
+
+A stone house on its own patch of sand, west of the causeway, with a strongbox and an auditor or two. The raft home is just behind it.
+
+## Leaving the reef
+<!-- also: barge raft rum runner boat leave wreck -->
+
+Three ways, all across the sea, with [the nearest one shut](ways-out.md) from your fourth trip on.
+
+- **Salvage barge**, on Bell Rock in the north-west: ring the bell and hold out for 22 seconds. Everyone within 46 metres hears it.
+- **Oyster raft**, behind the Battery: free and quiet, but only with 8 kg or less in your pockets.
+- **Rum runner**, on Contraband Key in the north-east: 150 rupees from your purse, and 10 seconds to push off. He sings, so somebody comes.
+
+See also: [Places](places.md), [Ways out](ways-out.md), [The Company](company.md)

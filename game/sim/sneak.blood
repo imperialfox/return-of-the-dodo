@@ -211,12 +211,15 @@ pub fn Sim.dark(s: Sim, x: f32, z: f32) -> f32 {
     k
 }
 
+/// How much of that dark hides the dodo. None of it while a Limelight is lit: a line of light has two ends.
+pub fn Sim.gloom(s: Sim) -> f32 { if s.lime_lit() { 0.0 } else { s.dark(s.me.x, s.me.z) } }
+
 /// Somewhere only the Company has any business.
 pub fn World.private(w: World, x: f32, z: f32) -> bool {
     let i = w.inside(x, z)
     if i < 0 || !w.outdoors() { return false }
     let style = w.buildings[i.to_u64()].style
-    style == 1 || style == 2
+    style == 1 || style == 2 || style == 5
 }
 
 /// Put a lantern out. Whoever sees it go comes to see why.
@@ -304,7 +307,7 @@ pub const RIPE: f32 = 45.0
 const MUNCH: f32 = 7.0
 
 /// The number a throw has as a pot.
-pub fn thrown_as(id: u32) -> u32 { if id == STONE { PEBBLE } else if id == F_COCO { BAIT } else { id - B_POWDER } }
+pub fn thrown_as(id: u32) -> u32 { if id == STONE { PEBBLE } else if id == F_COCO { BAIT } else if id == B_STICKY { POWDER } else { id - B_POWDER } }
 
 /// And the other way about, for whoever draws it.
 pub fn pot_item(what: u32) -> u32 { if what == PEBBLE { STONE } else if what == BAIT { F_COCO } else { B_POWDER + what } }
@@ -321,6 +324,7 @@ pub fn Sim.ready_throw(s: Sim) -> u32 {
 pub fn Sim.throws(s: Sim) -> Vec<u32> {
     let out: Vec<u32> = []
     for k in 0..POT_KINDS { if bag_count(s.pro.pack, B_POWDER + k) > 0 { out.push(B_POWDER + k) } }
+    if bag_count(s.pro.pack, B_STICKY) > 0 { out.push(B_STICKY) }
     if s.horde.len() > 0 { return move out }
     out.push(STONE)
     if bag_count(s.pro.pack, F_COCO) > 0 { out.push(F_COCO) }

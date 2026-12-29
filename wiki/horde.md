@@ -34,7 +34,7 @@ Few of the staff bring a gun, and no more than two of those are up at once, not 
 In the mill nobody walks through anybody. Enough of the staff can close a ring round you, and walking into them gets you almost nowhere. A dodge roll shoulders through a thin row and leaves them staggered, but each one you hit slows it, so it will not get you out of a deep crowd by itself. Whoever falls leaves a gap. Bailiffs and bosses are too heavy to put aside. They push one another too: the closer they are packed the harder they shove, and the big ones barge the small ones aside. At a doorway they bunch up, then spill through together, so a door is a good place to aim at. A powder tin or a barrel going off sends a shove outwards through the whole crowd. Keep some wind for a roll, and do not get backed into a corner. On trips you can still slip between people.
 
 ## Sticky tins
-<!-- also: sticky grenade grenades semtex molasses bomb throw stick -->
+<!-- also: dip dipped sticky grenade grenades semtex molasses bomb throw stick -->
 
 The molasses barrel on the north wall of the crushing floor costs 400 rupees, once a night. Every powder tin you throw after that sticks to whatever it hits first, staff, wall or floor, and goes off about a second later. Somebody with a tin on them still walks towards you, so step away. It fills you up to three tins as well.
 
@@ -113,7 +113,7 @@ You start with a pistol, a machete, two tins and one bandage. Four guns hang on 
 ## The workbench
 <!-- also: bench upgrade gun parts limelight laser attachment craft crafting lamp wait collect take away vice -->
 
-The workbench in the boiling house fits parts to the gun you hold, up to three, for 900 rupees, then 1300, then 1700. The first is a Limelight, which only the mill has: it halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it. The other two are a faster reload and less kick.
+The workbench in the boiling house fits parts to the gun you hold, up to three, for 900 rupees, then 1300, then 1700. The first is a [Limelight](guns.md), a rare find on the island: it halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it. The other two are a faster reload and less kick.
 
 It keeps the gun while it works, and you have to come back to collect it. By hand that takes 10 seconds. Once the engine runs it takes 2. The big lamp on top of the bench tells you which: dark means no power, lit means the engine is running. Until you have the gun back you fight with your other gun, your blade and your tins, so do not leave your only gun there in the middle of a shift. A sign shows how long it still needs, and the gun comes back fully loaded. It waits for you as long as you like. If you have filled both hands meanwhile, it takes the place of the gun you are holding.
 

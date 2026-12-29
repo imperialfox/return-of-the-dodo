@@ -33,6 +33,9 @@ pub fn mood_at(w: sim.World, x: f32, z: f32) -> Mood {
         let camp: f32 = 0.0
         for q in w.zones { camp = sim.maxf(camp, reaches(q.area, x, z, 7.0)) }
         Mood { wood: 1.0 - camp * 0.55, ..NO_MOOD }
+    } else if w.map == sim.REEF {
+        // Salt air everywhere, and none of it below decks.
+        Mood { shore: if w.inside(x, z) >= 0 { 0.35 } else { 1.0 }, ..NO_MOOD }
     } else { NO_MOOD }
 }
 

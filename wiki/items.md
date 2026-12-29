@@ -61,11 +61,12 @@ A second helping is refused while the first still has more than half its time to
 <!-- end -->
 
 ## Things to throw
-<!-- also: grenade grenades bomb throw threw thrown explosive smoke molotov fire -->
+<!-- also: sticky semtex molasses grenade grenades bomb throw threw thrown explosive smoke molotov fire -->
 
 With nothing to throw you still have [pebbles](sneaking.md). Hold Throw, or its number on the [hotbar](controls.md), to aim, then let go. You can throw up to 12 metres, over anything low. Clerks and the Factor throw powder tins at you too: a red ring shows where, and you have a little over two seconds to leave it.
 
 - **Short answer**: goes off after 1.5 seconds and hurts everyone within 4.2 metres, you included. Most of the staff run from it.
+- **Lasting impression**: a short answer dipped in molasses. It sticks to whatever it hits first, staff, wall or floor, and goes off about a second later. Whoever wears it keeps walking towards you, so step away. It will not go on a boobytrap. Nobody sells it: look where you would look for the others.
 - **Chilli jar**: a cloud 3 metres wide each way for 7 seconds. Nobody sees through it, and it dazes bailiffs.
 - **Burning question**: burning ground, 2.1 metres each way for 6.5 seconds. Good for closing a doorway.
 
@@ -75,6 +76,7 @@ With nothing to throw you still have [pebbles](sneaking.md). Hold Throw, or its 
 | Short answer | A tin, some powder and very little fuse. | 0.5 kg | 60 | Trader from the start; any workbench: Scrap tin, 2 Black powder; found |
 | Chilli jar | Ti piment, ground fine. Blinds anything with a face. | 0.4 kg | 45 | Trader after 1 escape; any workbench: Brass, Sacking; found |
 | Burning question | Good rum, badly wasted. | 0.5 kg | 70 | Trader after 2 escapes; any workbench: Rum tonic, Sacking; found |
+| Lasting impression | A short answer, dipped in molasses. It stays with people. | 0.6 kg | 95 | Found |
 <!-- end -->
 
 ## Materials

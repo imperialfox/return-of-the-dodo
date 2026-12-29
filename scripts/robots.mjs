@@ -14,7 +14,7 @@ const dodos = +opt('dodos', 60), trips = +opt('trips', 8), seed = +opt('seed', 1
 const out = resolve(opt('out', join(root, 'dist/robots'))), before = opt('before', '');
 const env = { ...process.env, PATH: `${homedir()}/.local/blood:${process.env.PATH}` };
 const bin = join(root, 'dist/dodobots');
-const HANDS = ['new', 'steady', 'sharp'], PLACES = [0, 3], LEVELS = ['Gentle', 'Fair', 'Harsh'];
+const HANDS = ['new', 'steady', 'sharp'], PLACES = [0, 3, 5], LEVELS = ['Gentle', 'Fair', 'Harsh'];
 
 mkdirSync(out, { recursive: true });
 execFileSync('blood', ['build', 'bots.main', '-o', bin], { cwd: root, env, stdio: ['ignore', 'ignore', 'inherit'] });
