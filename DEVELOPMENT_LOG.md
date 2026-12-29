@@ -12,7 +12,7 @@ What changed, why, what else was considered, and who decided. For how the game w
 - Times are UTC.
 
 ## Where it stands
-*As of 2026-12-29 22:00, after PR 330.*
+*As of 2026-12-29 22:16, after PR 334.*
 
 - **Phase 0, research and validation:** complete, apart from what is listed as untested in [TEST_PLAN.md](TEST_PLAN.md).
 - **Phase 1, playable foundation:** every feature exists and passes scripted tests in Chromium. Not signed off (D11).
@@ -24,14 +24,33 @@ What changed, why, what else was considered, and who decided. For how the game w
 - **Since 10:00 on 29 December:** a guided first trip (D89), saves that move between devices (D88), music that follows danger, and a level for the Steam Deck (D87); a map in three styles (D90); enemies that search and come from the side (D93); guns and a dodo remodelled (D94, D95); a new corner for health and rounds (D96); a Ship's Log (D97); photo mode, medals and more ways to make the game easier to play (D98). Horde mode was rebalanced after Ivan played it to the thirteenth shift (D66).
 - **Since 13:00 on 29 December:** sneaking with hiding places and disguises (D99), a colour panel (D100), walls that are felt and corners to peek round (D101), a menu for the dodo's looks (D95), light motion blur (D103), commands and games between friends (D109), and a mill that has to be brought back to life (D102). From a review of the whole game came quieter first trips, low cover to rely on, mixed posts, and a longer way home (D104 to D107).
 - **Since 16:00 on 29 December:** the Wrecked Ship (D91), trips that build up and an island that changes between them (D111), signposts and a map that fills in as ways out are seen (D105), and rupees that can be lost (D110). Bosses are much tougher (D112). Moving has more feel, with a vault over low cover (D114, D115), dodos have emotes (D116), there is more to find and more that wood does under fire (D113, D119), each enemy leaves its own thing behind (D118), and the inventory is quicker (D117).
-- **Since 19:00 on 29 December:** the Mangrove Swamp, so all four places exist (D91). Clerks are dressed for each place (D113), bosses swing at whoever stands too close (D112), and creeping hides a dodo by day (D99). Shooting, reloading and being hit have weight (D120, D114), houses are lived in and the cane is thick (D121), and there is writing to find (D122). Crowds give way and wrap round (D123), and up to four friends can work a night in the mill (D124).
-- **Built, not merged:** [PR 331](https://github.com/imperialfox/return-of-the-dodo/pull/331) a grand piano that takes two to carry (D125).
-- **Next:** the story. Ivan proposed a new direction on the evening of 29 December, and it is being discussed (D126). Every step Ivan marked "Do it" in the review is built (D104).
+- **Since 19:00 on 29 December:** the Mangrove Swamp, so all four places exist (D91). Clerks are dressed for each place (D113), bosses swing at whoever stands too close (D112), and creeping hides a dodo by day (D99). Shooting, reloading and being hit have weight (D120, D114), houses are lived in and the cane is thick (D121), and there is writing to find (D122). Crowds give way and wrap round (D123), and up to four friends can work a night in the mill (D124), or carry a grand piano home (D125).
+- **Paused:** at 22:02 on 29 December Ivan asked for new building to stop, so that they can test what is there and work on the story. Fixes go on. This log and the wiki rest too, until Ivan calls for them. Every step Ivan marked "Do it" in the review is built (D104).
 - **Saves** are at version 16.
 - **Co-op:** two players can raid together on the main page since 20:28 (D73). Ivan has, on a Mac and an iPhone: it works, but friends jittered on each other's screens. A fix is merged and waits for word from real devices. Dodos can now hurt each other (D57), and share a Nest between trips (D61). Four players need a relay that is not running anywhere yet (D54).
 - **Learning from play:** the private page records speed and moments when control is lost, and can keep the last half minute when something feels wrong (D40, D46). It can also keep whole trips to watch again (D53). Robots play thousands of raids to look for unfair or stuck places (D47).
 
 ## Changes
+
+### 2026-12-29 · [PR 334](https://github.com/imperialfox/return-of-the-dodo/pull/334) · Wiki: hits, hiding and new questions
+Merged 22:16. Commit `972036c`.
+- **What.** The wiki says what a hit does to you and what grass and flowers do not hide, and finds the right page for seventeen more questions.
+- **Checked.** The app's tests on the joined tree. The wiki's browser test passed before the piano was joined in. *Not checked:* touch or a controller.
+
+### 2026-12-29 · [PR 333](https://github.com/imperialfox/return-of-the-dodo/pull/333) · A grand piano for two
+Merged 22:14. Commit `a12817e`.
+- **What.** [PR 331](https://github.com/imperialfox/return-of-the-dodo/pull/331): a grand piano on every shared trip, which two dodos carry to a way out (D125).
+- **Why.** Step 8 of the review (D104), a job that is better with two.
+- **Checked.** 991 rule and app tests, and the piano's own test. Scripted trips alone are the same as before. *Not checked:* two people over a real connection, a real phone, or how the piano sounds.
+
+### 2026-12-29 · [PR 335](https://github.com/imperialfox/return-of-the-dodo/pull/335) · Notes that keep off the dodo
+Merged 22:13. Commit `28f9998`.
+- **What.** Design round 29. A note on a wall moves aside when it would cover the dodo. With a controller, the item card no longer repeats the strip above it, and a friend who is out for a shift is told so once.
+- **Checked.** 982 rule and app tests, and pictures by mouse, touch and controller. *Not checked:* a real phone or controller.
+
+### 2026-12-29 · [PR 332](https://github.com/imperialfox/return-of-the-dodo/pull/332) · Changelog update
+Merged 22:01. Commit `b80d380`.
+- **What.** Entries for PRs 310 to 330, and decisions D122 to D126.
 
 ### 2026-12-29 · [PR 330](https://github.com/imperialfox/return-of-the-dodo/pull/330) · Horde mode for up to four friends
 Merged 21:30. Commit `123e3df`.
@@ -1419,11 +1438,11 @@ A crowd that queues in a file reads as a line. Now a heavy blow is handed back t
 **D124. Friends share a night in the mill, with a purse each.** 2026-12-29 20:44, Claude's timing, from the review; Ivan had marked it for later (D104). Built in PR 329.
 That a dodo who goes down loses its extra health is Ivan's rule. The rest is Claude's. Each extra dodo makes a shift 70 % bigger, because in the first version friends lasted longer than was fair. Whoever is not helped up in 30 seconds sits out until the shift ends. *Ruled out:* one shared purse, which one player could empty; sitting out the whole night, which is too long to watch; and hurting friends, because the rooms are too narrow.
 
-**D125. A job that needs two is a grand piano.** 2026-12-29 21:32, Claude, from the review; Ivan had marked it for later (D104). *Built, not merged: [PR 331](https://github.com/imperialfox/return-of-the-dodo/pull/331).*
+**D125. A job that needs two is a grand piano.** 2026-12-29 21:32, Claude, from the review; Ivan had marked it for later (D104). Built in PR 331.
 Two carry it to a way out while it plays, and cannot shoot meanwhile. One alone can drag it, slowly and out of tune. The tune tells everybody how well the two are doing. It is the review's heavy crate in a sillier form. *Left out to keep it small:* two levers to pull at once, and roles at the bell.
 
-**D126. The story is grown on a page of its own, and its direction is open again.** 2026-12-29 19:20 to 21:52, Ivan. *No change to the game.*
-Ivan first thought of a page that shows the story as two timelines, what happened and what the player does, with each character at home, and then of a tree of questions whose answers make it grow. It exists as a private page. A branch should end in something a player can find, or nobody will ever see it; that was Claude's addition. *Not taken up:* a ready-made tool for writing story bibles, because most of it is meant for films. At 21:52 Ivan sent a longer proposal that changes who the hero is and why the ship flew. Claude recommended it, with questions to settle first, and nothing of it is agreed. Until it is, D50 holds. Asked at 19:14, Ivan also confirmed that the island is made up, and only inspired by Mauritius.
+**D126. The story is grown on a page of its own.** 2026-12-29 19:14 to 19:26, Ivan. *No change to the game.*
+Ivan first thought of a page that shows the story as two timelines, what happened and what the player does, with each character at home, and then of a tree of questions whose answers make it grow. It exists as a private page. A branch should end in something a player can find, or nobody will ever see it; that was Claude's addition. *Not taken up:* a ready-made tool for writing story bibles, because most of it is meant for films. D50 still holds. Asked at 19:14, Ivan also confirmed that the island is made up, and only inspired by Mauritius.
 
 ## Open questions
 - **Does the gun at the wreck feel fair, and is the voice of the new writing right?** Ivan has been asked both.
@@ -1449,7 +1468,7 @@ Ivan first thought of a page that shows the story as two timelines, what happene
 - **Should a perfectly timed roll be rewarded?** Today it only gives a sign, and a medal the first time.
 - **Does sneaking work well enough?** Ivan has tried it in parts twice and named what was missing (D99). Nobody has reported on the last changes.
 - **Do the new sounds sound right?** Landings, panting, splintering wood and more were made in one afternoon, and nobody has judged them by ear.
-- **How does the story go on?** The third launch waits (D50), and a new direction is proposed (D126).
+- **How does the story go on?** The third launch waits (D50). Ivan is working on the story and has paused new building for it.
 - **How do the new looks run on an iPhone, and in a crowd on the Mac?** Not measured. Ivan has a speed test page to run on both.
 - **Where might more sounds come from?** Ivan asked at 09:59 to keep one tool in mind that makes sounds on their own Mac. Nothing is decided.
 - **Does the turned camera feel right, and run well under thick trees?** Not reported on yet.
