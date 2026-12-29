@@ -136,3 +136,17 @@ test "houses with a lamp in them light their windows at dusk, and not by day or 
     assert dusk > 1 && on_dusk > 1
     assert within == 0 && on_within > 1
 }
+
+test "a dodge begins with a beat of the right wings" {
+    let (rest, still) = beat_at(0.0)
+    assert rest == 0.0 && still == 0.0
+    // Out within the first twentieth of a second, and the roll waits for it.
+    let (out, round) = beat_at(0.06 / sim.DODGE)
+    assert out > 0.95 && round == 0.0
+    let (home, whole) = beat_at(1.0)
+    assert home == 0.0 && whole > 0.999
+    // Forwards and backwards both, sideways only the one on that side. Left is towards +x.
+    assert beats(1, 1.0) && beats(1, -1.0) && beats(2, 1.0) && beats(2, -1.0)
+    assert beats(3, 1.0) && !beats(3, -1.0) && !beats(4, 1.0) && beats(4, -1.0)
+    assert roll_kind(1.57) == 3 && sim.yaw_of(1.0, 0.0) > 0.0
+}
