@@ -224,32 +224,41 @@ pub fn App.eggs_up(mut a: App) {
     }
 }
 
-/// The way to the next part of the syrup boiler, or to the boiler once they are all in hand. One mark at a time, and none while an egg is out.
+/// The colour of the engine's own sign. Nothing else in the mill is this pale.
+priv const STEEL: u32 = 0xc8dce6
+
+/// A sign over a part of the syrup boiler or the engine, but only when the dodo is nearly on it: finding them is the player's job,
+/// and so is remembering where the hearth and the engine stand. While steam builds, the engine says how much there is.
 pub fn App.parts_up(mut a: App) {
-    if a.sim.phase != .Raid || a.sim.boils() || a.sim.horde[0].eggs.len() > 0 { return }
-    let at = sim.p2(0.0, 0.0)
-    if a.sim.parts_left() == 0 {
-        for q in a.sim.world.stations { if q.kind == sim.S_TEA { at = sim.p2(q.x, q.z) } }
-        // Close by, its own offer says the rest.
-        if sim.dist(at.x, at.z, a.sim.me.x, a.sim.me.z) < 2.5 { return }
-    } else {
-        let best: f32 = 999.0
-        for k in 0..3u32 {
-            let q = a.sim.part_at(k)
-            let d = sim.dist(q.x, q.z, a.sim.me.x, a.sim.me.z)
-            if !a.sim.has_part(k) && d < best { best = d; at = q }
-        }
+    if a.sim.phase != .Raid || a.sim.horde[0].eggs.len() > 0 { return }
+    for k in 0..3u32 {
+        let q = a.sim.part_at(k)
+        if !a.sim.has_part(k) && a.sim.close_by(q) { a.lead(q, art.TEA_INK[0], "${3 - a.sim.parts_left()}/3", "Boiler", 1.0) }
+        let q = a.sim.gear_at(k)
+        if !a.sim.has_gear(k) && a.sim.close_by(q) { a.lead(q, STEEL, "${3 - a.sim.gears_left()}/3", "Engine", 1.0) }
     }
-    let ink = art.TEA_INK[0]
+    if !a.sim.firing() || !a.sim.minding() { return }
+    let share = a.sim.steam_share()
+    for q in a.sim.world.stations.clone() {
+        // Close by, its own offer says the rest.
+        if q.kind != sim.S_ENGINE || sim.dist(q.x, q.z, a.sim.me.x, a.sim.me.z) < 2.5 { continue }
+        a.lead(sim.p2(q.x, q.z), STEEL, if share >= 1.0 { "Go" } else { "${(share * 100.0).to_u32()}%" }, if share >= 1.0 { "Throw the lever" } else { "Steam" }, share)
+    }
+}
+
+/// A round sign over a place, or at the edge of the picture with an arrow that says the way. `share` is how much of its ring is filled.
+priv fn App.lead(mut a: App, at: sim.P2, ink: u32, say: str, what: str, share: f32) {
     let (x, y, _w) = a.place(at.x, 1.9, at.z)
     let (px, py, off) = a.rim(x, y)
     if off {
         let l = sim.maxf(((x - px) * (x - px) + (y - py) * (y - py)).sqrt(), 1.0)
-        a.ui.dart(px + (x - px) / l * 27.0, py + (y - py) / l * 27.0, 10.0, sim.PI - ((x - px) / l).atan2((y - py) / l), ink, 1.0)
+        a.ui.dart(px + (x - px) / l * 29.0, py + (y - py) / l * 29.0, 10.0, sim.PI - ((x - px) / l).atan2((y - py) / l), ink, 1.0)
     }
-    a.ui.fill(rect(px - 15.0, py - 15.0, 30.0, 30.0), INK, 0.7, 15.0)
-    a.ui.arc(px, py, 17.0, 3.0, 0.0, 1.0, ink, 1.0)
-    a.ui.label(HEAD, 15.0, px, py, "${3 - a.sim.parts_left()}/3", CREAM, 1.0, .Mid)
+    a.ui.fill(rect(px - 17.0, py - 17.0, 34.0, 34.0), INK, 0.7, 17.0)
+    a.ui.arc(px, py, 19.0, 3.0, 0.0, 1.0, ink, if share < 1.0 { 0.25 } else { 1.0 })
+    if share < 1.0 { a.ui.arc(px, py, 19.0, 3.0, 0.0, share, ink, 1.0) }
+    a.ui.label(HEAD, if say.len() > 3 { 12.0 } else { 15.0 }, px, py, say, CREAM, 1.0, .Mid)
+    a.ui.label(BODY, 13.0, px, py + 30.0, what, CREAM, 0.9, .Mid)
 }
 
 /// The cups drunk, under the wind, where the load would be: nothing weighs anything here.

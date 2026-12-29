@@ -114,6 +114,7 @@ test "tea wants the engine, and does what it says" {
     let full = s.max_hp()
     use(mut s, S_TEA + TEA_PACE)
     assert !s.tea(TEA_PACE) && s.pro.cash == 20000
+    s.horde[0].motor = .None
     use(mut s, S_ENGINE)
     assert s.lit() && s.pro.cash == 20000
     use(mut s, S_TEA + TEA_HEALTH)
@@ -723,4 +724,62 @@ test "nobody but a temp crawls, and none after a blow worth twice its life" {
         s.hit_mob(0, if k % 2 == 0 { 400.0 } else { 20.0 }, 4, false, 0.0, 1.0)
         assert !s.is_down(0) && s.mobs[0].mood == .Dead
     }
+}
+
+test "the engine wants three parts, a fire, steam and the lever, in that order" {
+    let seen: u32 = 0
+    for n in 0..27u64 {
+        let s = Sim.night_shift(n * 27 + 5, 0, 1)
+        s.me.hp = 1000000.0
+        for i in 0..3u64 { s.open_door(i) }
+        assert !s.lit() && s.gears_left() == 3 && s.horde[0].sound()
+        use(mut s, S_ENGINE)
+        assert !s.lit() && !s.firing()
+        for k in 0..3u32 {
+            let q = s.gear_at(k)
+            // Each can be walked to, lies in its own room, and is clear of the boiler's, the drains and the counters.
+            assert !s.world.blocked(q.x, q.z, 0.36) && s.nav.route(s.world, s.world.starts[0], q).len() > 0 && dist(q.x, q.z, s.world.starts[0].x, s.world.starts[0].z) > 3.0
+            assert (q.x > -2.0) == (k > 0) && (k == 0 || (q.z > 0.0) == (k == 1))
+            for j in PART_SPOTS { assert dist(q.x, q.z, j.0, j.1) > 2.6 }
+            for j in s.world.posts { assert dist(q.x, q.z, j.x, j.z) > 2.0 }
+            for j in s.world.stations { assert dist(q.x, q.z, j.x, j.z) > 1.8 }
+            s.me.x = q.x
+            s.me.z = q.z
+            s.tick(idle_intent())
+            assert s.has_gear(k) && s.gears_left() == 2 - k
+        }
+        if n > 0 { continue }
+        use(mut s, S_ENGINE)
+        assert s.firing() && !s.lit() && s.horde[0].sound()
+        // No steam, no lever.
+        use(mut s, S_ENGINE)
+        assert !s.lit()
+        s.horde[0].rest = 999.0
+        pass(mut s, 60 * 5)
+        let some = s.steam_share()
+        assert some > 0.2 && some < 0.35
+        // It keeps while the dodo is out of the room, and does not grow.
+        s.me.x = -12.0
+        s.me.z = 2.0
+        pass(mut s, 60 * 5)
+        assert s.steam_share() == some
+        // It is kept with the night.
+        let .Some(again) = from_still(s.still_text()) else { assert false; return }
+        assert again.firing() && again.steam_share() == some
+        s.me.x = 9.4
+        s.me.z = -12.2
+        pass(mut s, 60 * 16)
+        assert s.steam_share() == 1.0 && !s.lit()
+        use(mut s, S_ENGINE)
+        assert s.lit() && !s.firing() && s.gears_left() == 0
+        seen += 1
+    }
+    assert seen == 1
+    // A night kept from before starts with one press, and a trip has never heard of any of it.
+    let old = night(0)
+    old.horde[0].motor = .None
+    assert old.gears_left() == 0 && !old.firing() && old.horde[0].sound()
+    use(mut old, S_ENGINE)
+    assert old.lit()
+    assert Sim.new(7).lit() && !Sim.new(7).firing() && Sim.new(7).gears_left() == 0
 }

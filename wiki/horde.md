@@ -71,14 +71,21 @@ Now and then one that you shoot down keeps coming on its front. It is very slow 
 A temp pays 40 rupees, other staff 55 and a boss 300. There is never enough for everything, so choose. The way into the boiling house costs 500, and the way on to the engine room 800 from there, or 1000 straight from the crushing floor. With all three open you can run right round the mill, which is the best thing money can buy. The strong room, in a corner of the engine room, has a fourth gate for 700 and only the Overseer behind it.
 
 ## Start the engine
-<!-- also: power turn on the power electricity lights generator engine -->
+<!-- also: power turn on the power electricity lights generator engine parts lever dial gauge flywheel steam pressure fire -->
 
-The engine is in the last room and costs nothing to start. It turns on the lights, heats the tea urns and gives the workbench light to work by. Get to it early.
+The engine is in the last room. It turns on the lights, heats the tea urns and gives the workbench light to work by. It costs nothing, but it takes some doing:
+
+1. **Find its three parts**, one in each room: the starting lever on the crushing floor, the pressure dial in the boiling house and the flywheel in the engine room. Nothing points the way: they glow faintly, a sign shows over one only when you are within a few steps of it, and walking over one picks it up. They lie somewhere else every night.
+2. **Fit them and light the fire**, with the action button at the engine.
+3. **Mind the fire** for 20 seconds. Steam builds only while you are in the engine room. If you are chased out it waits for you, and nothing is lost.
+4. **Throw the lever** at full steam.
+
+The engine says how many you still lack. The parts mean opening all three rooms. The cheapest way is through the boiling house, 1300 rupees in all, so make a start early. A break between shifts is a good time to light the fire.
 
 ## The syrup boiler
 <!-- also: more health station build parts pan pipe tap syrup fat round padding max health increase builder's brew -->
 
-You start a night with 80 health instead of 100, because the mill is hard work on an empty stomach. Three parts of a syrup boiler lie about the crushing floor, the room you start in: a copper pan, a pipe and a brass tap. They glow, a sign points to the nearest, and walking over one picks it up. Take all three to the brick hearth on the west wall and press the action button to build it, which costs nothing and needs no engine. It stays built all night.
+You start a night with 80 health instead of 100, because the mill is hard work on an empty stomach. Three parts of a syrup boiler lie about the crushing floor, the room you start in: a copper pan, a pipe and a brass tap. They glow faintly, a sign shows over one only when you are within a few steps of it, and walking over one picks it up. Take all three to the brick hearth on the west wall and press the action button to build it, which costs nothing and needs no engine. It stays built all night.
 
 - **Thick syrup**, 600: 80 more health, once a night. Dodos fattened up for the lean season, and yours gets visibly rounder.
 

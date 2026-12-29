@@ -80,7 +80,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Boat, cyclone, boss | `node tests/coast.cjs boat`, `cyclone`, `boss` |
 | Powder barrels, boobytraps, the mill's engine | `blood test game/sim`, `node tests/traps.cjs mouse`, `touch`, `pad` (the flume is in `tests/highlands.cjs`) |
 | Blood and other marks on floors and walls | `blood test game/app/blood_tests.blood`, `node tests/blood.cjs mouse`, `touch`, `pad` |
-| Horde mode | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
+| Horde mode, its boiler and its engine | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
 | How enemies' bodies bend | `blood test game/art`, `node tests/foe.cjs`, `node tests/spots.cjs <older commit> --expect "enemy"` |
 | How worn enemies look, with a sheet of the four levels | `blood test game/art`, `node tests/wear.cjs mouse <folder>`, `touch`, `pad` |
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |

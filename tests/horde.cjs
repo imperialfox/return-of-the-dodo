@@ -1,4 +1,4 @@
-// Horde mode: in from the Nest and from the title, a gate, a gun, the engine and a cup of tea bought, eggs picked up, a night lost,
+// Horde mode: in from the Nest and from the title, a gate, a gun, the engine put together and started, a cup of tea bought, eggs picked up, a night lost,
 // another begun, one won, and the player's own game untouched by any of it.
 // node tests/horde.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const SHIFT_TEN = 27; // its place in PROOFS
@@ -48,17 +48,31 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   await stand(-14, -13.7); await act(); s = await read(); check(s.cash === 4000, 'a gun comes off the wall', s.cash); await shot('gun');
   await stand(-20.4, -6.6); s = await read(); check(await says('3 parts to find') && s.hp === 80, 'the boiler wants its parts, and the dodo is hungry', s.hp); await shot('cold');
   // Every place a part can lie: one of each three has one.
+  let signs = 0;
   for (const [n, spots] of [[-18, 11.6, -12.4, 12.4, -7.4, 9.2], [-7.6, -11.4, -4.4, -6.2, -5.2, -1.6], [-17.6, -11, -15.6, -7.4, -18.2, 7.4]].entries()) {
     await stand(spots[0] + 2.6, spots[1]); if (n < 2) await shot('part' + n);
-    for (let i = 0; i < 6; i += 2) await stand(spots[i], spots[i + 1]);
+    for (let i = 0; i < 6; i += 2) { await stand(spots[i] + 2, spots[i + 1]); if (await says(n + '/3')) signs++; await stand(spots[i], spots[i + 1]); }
   }
-  await stand(-12, -8); check(await says('3/3'), 'all three are picked up by walking over them, and a sign says where to'); await shot('all');
+  check(signs >= 3, 'a sign shows over each boiler part from close by', signs);
+  await stand(-12, -8); check(!(await says('/3')), 'and no sign says where to take them'); await shot('all');
   await stand(-20.4, -6.6); check(await says('Build the syrup boiler'), 'then it can be built'); await act(); s = await read(); check(s.cash === 4000 && s.hp <= 80, 'for nothing, and no health comes of it yet', [s.cash, s.hp]);
   await g.step(30); check(await says('Thick syrup: 80 more health, 600 rupees'), 'it sells syrup, engine or no engine'); await shot('built'); await act(); s = await read(); check(s.cash === 3400 && s.hp === 160, 'and syrup is padding', [s.cash, s.hp]); await g.step(90); await shot('plump');
   await night(0, 4000, 0, 9);
   await stand(-9, -13.4); check(await says('Dip your tins in molasses'), 'the molasses offers itself'); await shot('dip');
   await stand(17.2, -13.7); check(await says('The urn is cold'), 'no tea before the engine runs'); await act(); check((await read()).cash === 4000, 'and none is charged for');
-  await stand(9.4, -12.1); check(await says('Start the engine'), 'the engine offers itself'); await act(); await g.step(60); check(await says('The engine is running'), 'and starts'); await shot('engine');
+  // The engine: three parts, one to a room, then a fire, steam and the lever. Nobody is let near while it is tried.
+  const alone = async (n) => { for (let i = 0; i < n; i++) { await night(0, 4000, 0, 2); await g.step(120); } };
+  await stand(9.4, -12.1); check(await says('Engine: 3 parts to find'), 'the engine wants its parts'); await shot('bare');
+  await night(0, 4000, 2, 9); await stand(6, -9); check(!(await says('/3')), 'nothing points to parts that are not close');
+  for (const [n, spots] of [[-19, -2.6, -14.8, 9.4, -8.4, 1], [1.6, 3.6, 12.2, 11.6, 18, 5.6], [0.4, -4.4, 18.6, -4, 11.4, -5.6]].entries()) {
+    let seen = false;
+    for (let i = 0; i < 6; i += 2) { await stand(spots[i] + (i ? 2 : 2.2), spots[i + 1] + 0.8); if (!seen && await says(n + '/3')) { seen = true; await shot('gear' + n); } await stand(spots[i], spots[i + 1]); }
+    check(seen, `a sign shows over engine part ${n + 1} from close by`);
+  }
+  await stand(9.4, -12.1); check(await says('Fit the parts and light the fire'), 'with all three it can be put together'); await shot('fitted'); await act(); await g.step(40);
+  check(await says('Stay in the engine room'), 'then it wants steam'); await alone(3); await stand(6, -4); check(await says('%') && await says('Steam'), 'which a sign counts'); await shot('steam');
+  await stand(9, 4); check(!(await says('Steam')), 'and which waits, unsigned, for the dodo'); await stand(9.4, -12.1); await alone(8);
+  check(await says('Throw the lever'), 'and at full steam the lever'); await shot('lever'); await act(); await g.step(60); check(await says('The engine is running'), 'starts it'); await shot('engine'); await night(0, 4000, 0, 9);
   await stand(17.2, -13.7); await act(); s = await read(); check(s.cash === 3000, 'then tea is served', s.cash); await g.step(2); check(await says('Feet'), 'and shows under the wind');
 
   await stand(-9, -13.4); await act(); s = await read(); check(s.cash === 2600 && await says('sticky already'), 'and tins are dipped once', s.cash);
