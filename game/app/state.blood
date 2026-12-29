@@ -215,6 +215,7 @@ pub struct App {
     pub kept: Vec<sim.Sim>
     /// What is being tried out, by name, or empty: see trial.blood.
     pub trial: str
+    pub tries: Tries
     /// Horde mode: was the last night the best yet?
     pub record_shift: bool
     /// A night to go back to, as a still: what is written down of the one going on, or what was left of one when the page shut. See `App.keep_night`.
@@ -293,7 +294,7 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], mirror: new_mirror(), atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], heard: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
-        log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), wiki: Wiki.new(),
+        log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), wiki: Wiki.new(),
         cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), photo: new_photo(), look: new_look(), show: [], chat: new_chat(),
     }
 }
@@ -474,7 +475,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if !a.paused() {
         a.acc = sim.minf(a.acc + dt * a.haste(), 0.1)
         a.spy_tick(dt)
-        a.quest_tick(); a.lab_tick()
+        a.quest_tick(); a.lab_tick(); a.trial_tick()
         while a.acc >= sim.TICK {
             a.acc -= sim.TICK
             if a.watching() { a.watch_tick(); continue }
@@ -597,6 +598,7 @@ priv fn App.keys(mut a: App) {
     if a.screen == .Shelf || a.screen == .Ferry { if a.ui.back || a.pad.tap(9) { a.close() }; return }
     if a.line_keys() { return }
     if a.bound_keys() { return }
+    if a.trial_keys() { return }
     if a.lab_keys() { return }
     if a.wrong_keys() { return }
     if a.wiki_keys() { return }
@@ -653,7 +655,7 @@ pub fn number(e: sim.Ev) -> f32 {
 
 /// Pass this tick's events to the picture, the speakers and the interface.
 pub fn App.hear(mut a: App) {
-    a.gauge_hear()
+    a.gauge_hear(); a.trial_hear()
     let hush = a.sim.hushed()
     // 1 a hit, 2 a critical one. Eight pellets or three enemies in a row are still one tick.
     let landed: f32 = 0.0

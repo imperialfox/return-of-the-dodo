@@ -221,8 +221,8 @@ priv fn Brain.choose(mut b: Brain, s: sim.Sim) {
     if b.leaving {
         for i in 0..s.world.exits.len() {
             let e = s.world.exits[i]
-            if b.shut[i] { continue }
-            if e.kind == 1 && s.burden() > 0.5 { continue }
+            if b.shut[i] || i.to_i32() == s.barred { continue }
+            if e.kind == 1 && !s.slim() { continue }
             // Robots leave the engines alone.
             if e.kind == 3 && !s.steaming() { continue }
             if e.kind == 2 && !s.paid && s.pro.cash < sim.FARE { continue }

@@ -36,7 +36,7 @@ const RULES = [
   [/^game\/app\/(hands|rumble)\.blood$|^game\/art\/reload\.blood$/, 'rule', 'shots guns'], [/^game\/app\/ears\.blood$/, 'rule', 'ears raid horde'], [/^game\/app\/(pages|search|wiki)\.blood$|^wiki\//, 'rule', 'wiki'],
   [/^game\/sim\/(crew|party|company|order)\.blood$|^relay\/|^web\/(wire|post|rough)\.js$/, 'rule', SHARED],
   [/^game\/sim\/(save|profile|state)\.blood$/, 'rule', `saves parts shelf tape raid ship lab together wire`], [/^game\/sim\/reel\.blood$/, 'rule', 'tape shelf wire'],
-  [/^game\/sim\/gentle(_tests)?\.blood$/, 'rule', 'raid coast'], [/^game\/sim\/(sim|player|util)\.blood$/, 'rule', 'raid coast throw melee flee lab saves shelf monkey faults together wire'],
+  [/^game\/sim\/(gentle|ways)(_tests)?\.blood$|^game\/app\/exits\.blood$/, 'rule', 'raid coast loan find compare'], [/^game\/sim\/(sim|player|util)\.blood$/, 'rule', 'raid coast throw melee flee lab saves shelf monkey faults together wire'],
   [/^game\/sim\/(mobs|hunt|sight|nav|throng)\.blood$/, 'rule', 'raid flee foe chief factor tracker cartographer horde coast lab'],
   [/^game\/sim\/sneak\.blood$/, 'screen', 'sneak throw'], [/^game\/sim\/peep(_tests)?\.blood$/, 'rule', 'walls sneak throw'],
   [/^game\/sim\/items\.blood$/, 'rule', 'raid parts lab compare about find'], [/^game\/sim\/fittings\.blood$/, 'rule', 'parts shots'], [/^game\/sim\/outfit\.blood$|^game\/(app|sim)\/tweaks(_tests)?\.blood$/, 'screen', 'hatch'],

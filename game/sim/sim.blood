@@ -7,7 +7,7 @@ pub fn Sim.new(seed: u64) -> Sim {
     let s = Sim {
         world: move w, defs: item_table(), nav: Nav.new(), pro: new_profile(), phase: .Base, t: 0.0, seed,
         rng: Rng.new(seed), hour: 0, me: new_player(at), mobs: [], shots: [], caches: [], events: [], notes: [],
-        focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0,
+        focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0, barred: NONE_SHUT,
         tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, kegs: 0, traps: [], steam: COLD, snuffed: 0, last_zone: -1, dirty: true, ticks: 0, god: false, endless: false, cheat: FAIR_PLAY, puts: [], pvp: false, past: [], seen: [],
         pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, swing: 0, swings: 0, span: 0.0, land: 0.0, shoves: [], foe_pot: 0.0, foil: -1, acting: 0, blame: -1, scents: [],
         seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, stun: 0.0, lift_who: 0, host_level: 1, host_tweaks: 0, host_raids: 0, horde: [], house: new_house(),
@@ -21,6 +21,7 @@ pub fn blank_tally() -> Tally { Tally { kills: 0, found: 0, cash: 0, time: 0.0, 
 pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.set_out(seed)
     s.ease_in()
+    s.shut_nearest()
 }
 
 /// The same without the kindness of the first trips, for a crew that is not complete yet.
@@ -118,6 +119,7 @@ pub fn Sim.go_home(mut s: Sim) {
     s.snuffed = 0
     s.open = -1
     s.exit = -1
+    s.barred = NONE_SHUT
     s.forget_first()
     s.hand_back()
     s.dirty = true
@@ -342,14 +344,14 @@ priv fn Sim.exit_tick(mut s: Sim, dt: f32) {
     }
 }
 
-pub fn exit_time(kind: u32) -> f32 { if kind == 0 { 3.0 } else if kind == 1 { 5.0 } else { 4.0 } }
+pub fn exit_time(kind: u32) -> f32 { if kind == 0 { 3.0 } else if kind == 1 { 5.0 } else if kind == 2 { 10.0 } else { 4.0 } }
 
 /// Is this way out usable right now?
 pub fn Sim.exit_ready(s: Sim, i: i32) -> bool {
-    if i < 0 { return false }
+    if i < 0 || i == s.barred { return false }
     match s.world.exits[i.to_u64()].kind {
         0 => s.boat <= 0.0,
-        1 => s.burden() <= 0.5,
+        1 => s.slim(),
         3 => s.steaming(),
         _ => s.paid,
     }
@@ -462,7 +464,7 @@ pub fn Sim.find_focus(mut s: Sim) {
         let d = dist(s.me.x, s.me.z, s.world.engines[i].x, s.world.engines[i].z)
         if s.steam > 900.0 && d < best + 0.4 { best = d; s.focus = .Works; s.focus_i = i }
     }
-    if s.exit >= 0 {
+    if s.exit >= 0 && s.exit != s.barred {
         let k = s.world.exits[s.exit.to_u64()].kind
         if k == 0 && s.boat > 900.0 && best > 0.6 { s.focus = .Bell }
         if k == 2 && !s.paid { s.focus = .Pay }
@@ -488,6 +490,7 @@ pub fn Sim.act(mut s: Sim) {
             s.say_all(if s.seats.len() > 0 { place_of(s.world.map).theirs } else { place_of(s.world.map).mine })
             s.emit(.Bell, s.me.x, s.me.z, 0.0, 0.0)
             s.noise(s.me.x, s.me.z, 46.0, true)
+            s.draw_staff(s.me.x, s.me.z, true)
         }
         .Pay => {
             if s.pro.cash >= FARE {
@@ -495,6 +498,8 @@ pub fn Sim.act(mut s: Sim) {
                 s.paid = true
                 s.say(place_of(s.world.map).fare)
                 s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)
+                s.noise(s.me.x, s.me.z, 26.0, true)
+                s.draw_staff(s.me.x, s.me.z, false)
             } else {
                 s.say("\"${FARE} rupees. Extinct is not a discount.\"")
                 s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)

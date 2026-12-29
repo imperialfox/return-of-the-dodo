@@ -15,10 +15,13 @@ pub const KEG_R: f32 = 0.38
 
 /// What a raid remembers about barrels, traps and engines, for a save or a recording. May be missing, from before there were any.
 @derive(std.Json)
-pub struct Rig { pub kegs: u32, pub traps: Vec<Trap>, pub steam: f32, pub snuffed: Option<u32> }
+pub struct Rig { pub kegs: u32, pub traps: Vec<Trap>, pub steam: f32, pub snuffed: Option<u32>, pub barred: Option<u32> }
 
 /// Which lanterns were out. None, before they could be.
 pub fn Rig.out(r: Rig) -> u32 { if r.snuffed is .Some(k) { k } else { 0 } }
+
+/// Which way out was shut. None, before one could be.
+pub fn Rig.shut(r: Rig) -> i32 { if r.barred is .Some(k) { k.to_i32() } else { NONE_SHUT } }
 
 /// Stand a powder barrel somewhere. At most 32 to a place: there is one bit for each.
 pub fn World.keg(mut w: World, x: f32, z: f32) {

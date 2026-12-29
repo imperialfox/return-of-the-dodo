@@ -32,6 +32,15 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  trial 
     check((await read()).own === own, `${name} leaves the player's own game alone`);
   }
 
+  // Had again as often as anyone likes: by key, by button and from the pause menu, always from the same place.
+  await go('#try-sneaking'); const start = await read();
+  const same = async (n, how) => { s = await read(); check(s.phase === 1 && s.on === 1 && s.held && Math.hypot(s.x - start.x, s.z - start.z) < 0.6 && await says(`Try ${n}`), `${how} gives try ${n} from the same place`, [s, (await words(page)).map((w) => w.s)]); };
+  const wander = async () => { if (!touch) await page.keyboard.down('s'); await step(90); if (!touch) { await page.keyboard.up('s'); s = await read(); check(Math.hypot(s.x - start.x, s.z - start.z) > 1, 'the dodo walks off', s); } };
+  await wander(); if (touch) { await g.tap(size.size.width - 98, 92); await step(5); } else await g.key('Backspace'); await same(2, touch ? 'the button' : 'Backspace');
+  await g.shot(`${out}/trial_${how}_again.jpg`);
+  await wander(); await pause(); await g.shot(`${out}/trial_${how}_pause.jpg`); await hit(3415); await step(5); await same(3, 'the pause menu');
+  await pause(); await hit(607); await step(5); await page.waitForTimeout(500); await step(5); s = await read(); check(s.screen === S.Title && !s.held && s.own === own, 'and leaving it gives the real game back', s);
+
   // Lost, tried again, and left: back at the title with everything as it was, and from then on it is written down as usual.
   await go('#try-engine'); await page.evaluate(() => dodo.g.x.dodo_debug_night(dodo.g.h, 25, 0, 2, 9));
   for (let i = 0; i < 200 && (await read()).phase === 1; i++) await step(60);
