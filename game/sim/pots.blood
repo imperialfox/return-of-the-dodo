@@ -181,6 +181,7 @@ pub fn Sim.pots_tick(mut s: Sim, dt: f32) {
     let k: u64 = 0
     while k < s.pots.len() {
         let p = s.pots[k]
+        if s.is_rocket(p.owner) { s.lean(mut p, dt) }
         // A barrel stays where it stands.
         let landed = if p.grip is .Some(on) { s.cling(mut p, on, dt) } else { p.what != KEG && s.world.fly(mut p, dt) }
         p.fuse -= dt

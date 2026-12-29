@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will: the page asks by name.
-pub const TRIALS: [str; 16] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "swamp", "sticky-tins", "limelight", "wreck-walk"]
+pub const TRIALS: [str; 20] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "wreck-walk", "swamp", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -50,6 +50,22 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.say("The Cartographer is just ahead. You can be hurt here.")
         return .Some(move s)
     }
+    if name == "new-island" {
+        // An ordinary trip of a dodo that has been out a few times, except that it gets up again.
+        let s = Sim.new(seed)
+        s.pro.level = level
+        s.pro.raids = 5
+        s.pro.worn[0] = loaded(G_CARB, 1.0)
+        s.pro.worn[1] = loaded(G_SHOT, 1.0)
+        s.deploy(seed)
+        s.god = true
+        s.dirty = false
+        s.stock(G_CARB)
+        s.stock(G_SHOT)
+        let _ = s.bend(C_MORTAL, true)
+        s.say("Your map shows the closed road. Every new try is another island.")
+        return .Some(move s)
+    }
     if name == "wreck" {
         // To walk about in, so the test room's rule that nothing hurts stays on.
         let s = Sim.test_room(seed)
@@ -75,6 +91,15 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_CARB)
         s.stock(G_SHOT)
         s.say("The village is along the boards. Nothing hurts you here, so look round.")
+        return .Some(move s)
+    }
+    if name == "moving" {
+        // Where road, grass, sand, planks and shallow water lie close together, with nobody about.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        let j = s.world.jetty
+        s.put_at((j.x0 + j.x1) * 0.5, (j.z0 + j.z1) * 0.5)
+        s.say("Nobody is about. Run, roll and turn on sand, planks, grass and in the shallows.")
         return .Some(move s)
     }
     if name == "factor" {
@@ -103,6 +128,26 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.pot = B_STICKY
         s.put_at(1.5, 15.0)
         s.say("Hold Throw and aim. A sticky tin stays on whoever it hits, so do not let them near.")
+        return .Some(move s)
+    }
+    if name == "vaulting" {
+        // The Checkpoint again, for its sandbags, with two up the road to go over them away from, or at.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        s.on_duty(CLERK, 1.5, -9.0, 1.5, PI)
+        s.on_duty(CLERK, -2.5, -12.0, 1.5, PI)
+        s.put_at(4.6, 8.0)
+        s.say("Run at the sandbags and dodge: you vault over. Anywhere else you roll. Two clerks are up the road.")
+        return .Some(move s)
+    }
+    if name == "friends" {
+        // An empty road in daylight. The friend is no part of the rules: see game/app/pal.blood.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        s.pro.worn[2] = item(0, 0)
+        s.pro.worn[3] = item(0, 0)
+        s.put_at(1.5, 15.0)
+        s.say("Your friend walks into you now and then. Walk into them as well, and try every emote.")
         return .Some(move s)
     }
     if name == "limelight" {

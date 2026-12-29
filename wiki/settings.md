@@ -236,7 +236,7 @@ More of the command line, for the test room only.
 The command line again, for when you are not alone. Names can be shortened, and with only one friend about you can leave the name out.
 
 - **Talking:** `say behind you` to everybody, `w sam behind you` to one. `callout enemy` marks what you are aiming at for all of you, `needammo` tells them which rounds you are short of, and `honk` needs no explaining.
-- **Showing off:** `emote wave`, `bow`, `cheer`, `no` and `sit`. `dance together` asks everybody at once.
+- **Showing off:** `emote wave`, and in the same way `bow`, `cheer`, `no`, `sit`, `point`, `thumbs up`, `flap`, `puff`, `honk` and `play dead`. Most are also on the wheel: hold B. `dance together` asks everybody at once.
 - **Getting together:** `invite` gives you the link, `join` and a code takes you to a friend. `name` and `colour` change what floats over your head. `ready`, `who`, `ping` and `leave` do what they say, and `vote highlands` picks the next place once more than half agree. `rematch` is the same trip again, from the start.
 - **Sharing:** stand beside a friend for `gift bandage sam`, `pay sam 200` or `trade sam rifle`. A trade happens only when both have offered something and both have said `trade yes`.
 - **Keeping up:** `follow sam` walks after them until you move. `spectate sam` shows you what they are up to, and when your own trip is over "Watch the others" does the same.
