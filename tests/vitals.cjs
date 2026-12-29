@@ -15,10 +15,10 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   const corner = async () => (await words(page)).filter((w) => (touch ? w.y < 130 : w.y > 600) && w.x < W * 0.36);
   // The drawings (6) are told from letters and boxes by their kind: how many, and how far right they reach.
   const drawn = () => page.evaluate(() => { const v = dodo.g.floats('ui', 6, 65536), d = v.data, n = Math.min(v.n, d.length); let many = 0, far = 0; for (let q = 0; q + 15 < n; q += 16) if (d[q + 12] === 6) { many++; far = Math.max(far, d[q] + d[q + 2]); } return { many, far }; });
-  const raid = async (me, guns) => {
+  const raid = async (me, guns, level = 0) => {
     const s = JSON.parse(await page.evaluate(() => dodo.take(0)).then((t) => t.slice(t.indexOf('{')))); s.raid[0].mobs = []; s.raid[0].caches = [];
     Object.assign(s.raid[0].me, { x: -20, z: 30, bleed: 0, heal: 0, slot: 0, brisk: 0, meal: 0 }, me);
-    const it = (id) => ({ id, n: id ? 1 : 0, cond: 1, load: 0, round: 0, fit: 0 }); s.pro.pack = s.pro.pack.map((_, i) => it(i < guns ? CARB : 0)); s.pro.remains = [];
+    const it = (id) => ({ id, n: id ? 1 : 0, cond: 1, load: 0, round: 0, fit: 0 }); s.pro.pack = s.pro.pack.map((_, i) => it(i < guns ? CARB : 0)); s.pro.remains = []; s.pro.levels[3] = level;
     const body = JSON.stringify(s); if (!await page.evaluate((t) => dodo.give(0, t), `DODO 6 ${sum(body)} ${body}`)) throw new Error('the save was refused');
     await step(5); if (pad) await h.press(0); for (let i = 0; i < 4 && await screen() !== 0; i++) { const { c } = await h.controls(); await h.hit(c[900] ? 900 : 600); await step(3); } await step(5);
   };
@@ -35,9 +35,11 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   if (!touch) check((await corner()).some((w) => w.s === '100'), 'the chosen one shows in its corner behind the page', await corner());
   await h.hit(PULSE); await h.hit(1); await step(3); await h.hit(600); await step(5); check(await screen() === 0 && (await drawn()).many > 5, 'and is there when the trip goes on');
 
-  const cases = [['well', { hp: 100 }, 0, [/^100$/, /kg, light/], /Bleeding|Easy wind/], ['hurt', { hp: 58, bleed: 9 }, 3, [/^5\d$/, /kg, (steady|heavy)/, /Bleeding/], null], ['dying', { hp: 17, bleed: 9, brisk: 30 }, 8, [/^1\d$/, /kg, overloaded/, /Bleeding/, /Easy wind/], null]];
-  for (const [name, me, guns, want, not] of cases) {
-    await raid(me, guns);
+  const cases = [['well', { hp: 100 }, 0, [/^100$/, /kg, light/], /Bleeding|Easy wind/], ['hurt', { hp: 58, bleed: 9 }, 3, [/^5\d$/, /kg, (steady|heavy)/, /Bleeding/], null], ['dying', { hp: 17, bleed: 9, brisk: 30 }, 8, [/^1\d$/, /kg, overloaded/, /Bleeding/, /Easy wind/], null],
+    // The most health a trip allows makes a wider bar, and everything that can be beside it is.
+    ['padded', { hp: 123, bleed: 9, brisk: 30 }, 8, [/^12\d$/, /kg, overloaded/, /Bleeding/, /Easy wind/], null, 2]];
+  for (const [name, me, guns, want, not, level] of cases) {
+    await raid(me, guns, level);
     for (const n of [0, 1, 2]) {
       await choose(n); const t = await corner(), d = await drawn(), bar = (await h.controls()).c[CELL], edge = touch ? W * 0.45 : bar ? bar[0] : W * 0.27;
       check(want.every((re) => t.some((w) => re.test(w.s))) && !(not && t.some((w) => not.test(w.s))), `the ${NAMES[n]} says it all when ${name}`, t.map((w) => w.s));
