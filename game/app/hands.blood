@@ -1,5 +1,5 @@
 /// The sound of a gun being loaded. The rules only know how long a reload has left, so each step of it is heard as the
-/// time for it comes. A quicker reload is heard quicker, and one that is given up stops there.
+/// time for it comes. The wings keep the same time: see game/art/reload.blood. A quicker reload is heard quicker, and one that is given up stops there.
 namespace app
 
 /// What hands do to a gun, as web/audio.js numbers it. `Snap` is the end of every reload, and comes with `Loaded`.
@@ -12,10 +12,9 @@ pub fn knack_no(k: Knack) -> f32 { match k { .Out => 0.0, .In => 1.0, .Slap => 2
 /// Shotgun, rifle and revolver take their rounds one by one, `n` of them.
 pub fn knacks(gun: u32, n: u32, was: f32, now: f32) -> Vec<Knack> {
     let out: Vec<Knack> = []
-    let singly = gun == 3 || gun == 5 || gun == 6
     if due(was, now, 0.02) { out.push(.Out) }
-    if singly {
-        for i in 0..n { if due(was, now, 0.24 + 0.60 * (i.to_f32() + 0.5) / n.to_f32()) { out.push(.Round) } }
+    if art.singly(gun) {
+        for i in 0..n { if due(was, now, art.round_at(i, n)) { out.push(.Round) } }
     } else {
         if due(was, now, 0.52) { out.push(.In) }
         if due(was, now, 0.62) { out.push(.Slap) }
