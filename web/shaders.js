@@ -260,68 +260,61 @@ void main() {
   vec3 raw = vC.rgb; float made = vM.x;
   if (vMade > 0 && aged(raw, made)) discard;
   if (vStuff > 0) {
+    // Two looks at the noise serve every material: each says where to look (g) and how finely (ka, kb). A look inside each branch would cost all of them at once on some machines.
+    vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy, ka = vec2(0.17), kb = vec2(0.83);
+    if (vStuff < 4) { g = vStuff == 1 ? vec2(vP.x, vP.y + vP.z) : vStuff == 2 ? vec2(vP.y, vP.x + vP.z) : vec2(vP.z, vP.x + vP.y); ka = vec2(0.055, 0.62); kb = vec2(0.16, 2.3); }
+    else if (vStuff == 5) { g = vP.xz; ka = vec2(0.9); }
+    else if (vStuff == 6) { ka = vec2(0.13); kb = vec2(0.71); }
+    else if (vStuff == 7) { ka = vec2(0.12); kb = f.y > 0.6 ? vec2(0.95) : vec2(0.95, 0.07); }
+    else if (vStuff == 8) { g = vP.xy; ka = vec2(1.3); }
+    else if (vStuff == 9) { g = vec2(f.x > f.z ? vP.z : vP.x + 3.7, vP.y); ka = vec2(0.9, 0.144); kb = vec2(0.33, 0.231); }
+    vec4 a = texture(uNoise, g * ka), b = texture(uNoise, g * kb + 0.37);
     if (vStuff < 4) {
       // Fibres run along the plank, with darker rings between them and now and then a knot.
-      vec2 g = vStuff == 1 ? vec2(vP.x, vP.y + vP.z) : vStuff == 2 ? vec2(vP.y, vP.x + vP.z) : vec2(vP.z, vP.x + vP.y);
-      vec4 a = texture(uNoise, g * vec2(0.055, 0.62)), b = texture(uNoise, g * vec2(0.16, 2.3) + 0.37);
       float ring = 0.5 + 0.5 * sin(g.y * 46.0 + a.g * 21.0);
       raw *= 0.60 + 0.52 * a.r + 0.30 * b.g - 0.16 * ring * ring;
-      raw *= mix(vec3(1.0), vec3(0.42, 0.34, 0.30), smoothstep(0.86, 0.97, texture(uNoise, g * vec2(0.07, 0.17)).a));
+      raw *= mix(vec3(1.0), vec3(0.42, 0.34, 0.30), smoothstep(0.86, 0.97, a.a));
       // Out in the salt wind paint cracks and comes away in long flakes, and the wood under it has gone grey.
       float paint = smoothstep(0.0, 0.05, max(vC.g, vC.b) - vC.r) * step(0.5, abs(uTiltK.w - 1.0));
-      float flake = smoothstep(0.56, 0.60, texture(uNoise, g * vec2(0.21, 0.55) + 0.13).r * 0.72 + b.g * 0.36);
-      raw = mix(raw, vec3(0.215, 0.165, 0.120) * (0.55 + 0.6 * b.g + 0.25 * a.r), paint * flake * 0.85);
-    } else if (vStuff < 5) {
+      raw = mix(raw, vec3(0.215, 0.165, 0.120) * (0.55 + 0.6 * b.g + 0.25 * a.r), paint * smoothstep(0.56, 0.60, a.b * 0.72 + b.g * 0.36) * 0.85);
+    } else if (vStuff == 4) {
       // Earth and stone: blotches, pits, and a surface that is not quite flat.
-      vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy;
-      vec4 a = texture(uNoise, g * 0.17), b = texture(uNoise, g * 0.83 + 0.21);
       raw *= 0.52 + 0.55 * a.r + 0.42 * b.g;
       raw *= mix(vec3(1.07, 1.0, 0.91), vec3(0.92, 0.99, 1.09), smoothstep(0.35, 0.65, a.b));
       raw *= 1.0 - 0.24 * smoothstep(0.66, 0.90, b.a);
       n = normalize(n + (b.rgb - 0.5) * 0.75);
+    } else if (vStuff == 5) {
+      // Over one thread, under the next. The threads go before they are too fine to draw.
+      vec2 h = vP.xz * 28.0; float fine = 1.0 - smoothstep(0.25, 0.6, fwidth(h.x) + fwidth(h.y) * 0.5);
+      vec2 t = abs(fract(h) - 0.5) * 2.0; float over = mod(floor(h.x) + floor(h.y), 2.0);
+      raw *= 0.86 + 0.28 * a.r - 0.34 * fine * mix(t.x * t.x, t.y * t.y, over);
     } else if (vStuff == 6) {
       // Tin: rust eats it from the seams, in blooms, and what is left still shines.
-      vec3 f = abs(n); vec2 g = f.y > 0.35 ? vP.xz : f.z > f.x ? vP.xy : vP.zy;
-      vec4 a = texture(uNoise, g * 0.13 + 0.4), b = texture(uNoise, g * 0.71);
       float rust = smoothstep(0.52, 0.68, a.r * 0.72 + b.g * 0.34);
       raw *= 0.80 + 0.40 * b.r;
       raw = mix(raw, mix(vec3(0.130, 0.042, 0.018), vec3(0.330, 0.125, 0.045), b.b), rust * 0.78);
       made = mix(made * 0.85, 0.95, rust);
     } else if (vStuff == 7) {
       // Lime plaster: rain draws grey streaks down it, damp blooms, and hairline cracks wander.
-      vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : vec2(f.z > f.x ? vP.x : vP.z, vP.y);
-      vec4 a = texture(uNoise, g * 0.12 + 0.1), b = texture(uNoise, g * vec2(0.95, 0.07));
       raw *= 0.86 + 0.24 * a.r;
       raw = mix(raw, raw * vec3(0.66, 0.66, 0.60), smoothstep(0.54, 0.74, b.r * 0.75 + a.g * 0.28) * 0.75);
-      float crack = abs(texture(uNoise, g * 0.24 + 0.6).r - texture(uNoise, g * 0.24 + 0.2).g);
-      raw *= 1.0 - 0.40 * smoothstep(0.014, 0.004, crack) * smoothstep(0.50, 0.62, a.b);
-    } else if (vStuff == 10) {
-      // A boulder: bands of old lava, chipped edges, pale lichen, and moss wherever rain can lie.
-      vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy;
-      vec4 a = texture(uNoise, g * 0.21), b = texture(uNoise, g * 0.93 + 0.21);
-      raw *= 0.50 + 0.52 * a.r + 0.50 * b.g;
-      raw *= 1.0 - 0.22 * smoothstep(0.55, 0.75, texture(uNoise, vec2(g.x * 0.05, vP.y * 0.9)).g);
-      raw = mix(raw, vec3(0.40, 0.41, 0.33), smoothstep(0.66, 0.74, b.r * 0.6 + a.g * 0.45) * 0.45);
-      float moss = smoothstep(0.62, 0.80, n.y * 0.62 + b.r * 0.42 + (a.b - 0.5) * 0.7);
-      raw = mix(raw, mix(vec3(0.034, 0.070, 0.016), vec3(0.150, 0.225, 0.045), b.g), moss * 0.92);
-      n = normalize(n + (b.rgb - 0.5) * mix(0.55, 0.9, moss));
-    } else if (vStuff == 9) {
+      raw *= 1.0 - 0.40 * smoothstep(0.012, 0.003, abs(a.r - a.g)) * smoothstep(0.50, 0.62, a.b);
+    } else if (vStuff == 8) raw *= 0.90 + 0.16 * a.r;
+    else if (vStuff == 9) {
       // Bark: furrows run up the trunk and split, moss climbs from the foot on the side away from the sun, and lichen dots the rest.
-      vec2 f = abs(n.xz) + 0.001; f = f * f / dot(f, f);
-      vec4 a = texture(uNoise, vec2(vP.z, vP.y * 0.16) * 0.9) * f.x + texture(uNoise, vec2(vP.x, vP.y * 0.16) * 0.9 + 0.3) * f.y;
-      vec4 b = texture(uNoise, vec2(vP.z, vP.y * 0.7) * 0.33) * f.x + texture(uNoise, vec2(vP.x, vP.y * 0.7) * 0.33 + 0.6) * f.y;
-      float rib = abs(a.r - 0.5) * 2.0, groove = smoothstep(0.24, 0.02, rib);
+      float groove = smoothstep(0.24, 0.02, abs(a.r - 0.5) * 2.0);
       raw *= (0.78 + 0.50 * a.g) * (1.0 - 0.62 * groove);
       raw = mix(raw, raw * 0.5 + vec3(0.175, 0.185, 0.140), smoothstep(0.60, 0.70, b.g) * 0.55);
       float moss = smoothstep(0.42, 0.66, b.r * 0.60 + a.b * 0.18 + max(n.y, 0.0) * 0.35 - dot(n.xz, uSunDir.xz) * 0.16 + 0.22 * smoothstep(1.7, 0.1, vP.y));
       raw = mix(raw, mix(vec3(0.030, 0.062, 0.014), vec3(0.120, 0.190, 0.040), a.g), moss * 0.85);
       n = normalize(n + (a.rgb - 0.5) * 0.7);
-    } else if (vStuff > 7) raw *= 0.90 + 0.16 * texture(uNoise, vP.xy * 1.3).r;
-    else {
-      // Over one thread, under the next. The threads go before they are too fine to draw.
-      vec2 g = vP.xz * 28.0; float fine = 1.0 - smoothstep(0.25, 0.6, fwidth(g.x) + fwidth(g.y) * 0.5);
-      vec2 t = abs(fract(g) - 0.5) * 2.0; float over = mod(floor(g.x) + floor(g.y), 2.0);
-      raw *= 0.86 + 0.28 * texture(uNoise, vP.xz * 0.9).r - 0.34 * fine * mix(t.x * t.x, t.y * t.y, over);
+    } else {
+      // A boulder: chipped faces, pale lichen, and moss wherever rain can lie.
+      raw *= 0.50 + 0.52 * a.r + 0.50 * b.g;
+      raw = mix(raw, vec3(0.40, 0.41, 0.33), smoothstep(0.66, 0.74, b.r * 0.6 + a.g * 0.45) * 0.45);
+      float moss = smoothstep(0.62, 0.80, n.y * 0.62 + b.r * 0.42 + (a.b - 0.5) * 0.7);
+      raw = mix(raw, mix(vec3(0.034, 0.070, 0.016), vec3(0.150, 0.225, 0.045), b.g), moss * 0.92);
+      n = normalize(n + (b.rgb - 0.5) * mix(0.55, 0.9, moss));
     }
   }
   float rough = mix(made, made * 0.55, uSky.w * smoothstep(0.2, 0.9, n.y));
