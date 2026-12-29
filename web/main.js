@@ -33,6 +33,7 @@ const GENTLE = 2; // down to here the softening is hard to see, so a few late pi
 const HELPERS = Math.max(0, Math.min(matchMedia('(pointer: coarse)').matches ? 2 : 3, (navigator.hardwareConcurrency || 2) - 1));
 const LOOK = 45, FEW = 5; // pictures looked at together, and how many of them may come late
 const CALM = 4, LONGEST = 120, SOON = 8; // seconds of quiet before trying sharper, the longest that wait grows, and how soon after a try trouble is blamed on it
+const PHONE = 4, PROVEN = 10; // where a phone nobody has played on yet begins, half the dots, and the seconds a step must last before it is remembered
 const AGAIN = 30, RARELY = 600; // seconds before doubting that softening does not help
 
 class Host {
@@ -58,10 +59,13 @@ class Host {
     const seed = params.has('seed') ? new Uint32Array([+params.get('seed'), 0]) : crypto.getRandomValues(new Uint32Array(2));
     this.g = await Game.load(game, seed); step();
     await this.restore(); step();
+    // Automatic goes on from where it ended last time on this machine. From the top a phone would spend its first half minute at 18 pictures a second.
+    const kept = await this.store.get('rung').catch(() => undefined);
+    this.known = Number.isInteger(kept) && LADDER[kept] ? kept : matchMedia('(pointer: coarse)').matches ? PHONE : 0;
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
     this.reach();
-    this.last = performance.now(); this.due = 0; this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); this.ferry = new Ferry(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
+    this.last = this.loaded = performance.now(); this.due = 0; this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); this.ferry = new Ferry(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
     this.tryOut(); addEventListener('hashchange', () => this.tryOut());
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
@@ -329,14 +333,17 @@ class Host {
     }
   }
 
-  /** Judge the screen and the card from the beginning, at the best picture. */
+  /** Judge the screen and the card from the beginning: a chosen level at its best picture, Automatic from what this machine is known to manage. */
   afresh() {
-    this.times = []; this.ours = this.rung = this.since = this.quiet = this.first = 0; this.stuck = false;
+    this.times = []; this.ours = this.since = this.quiet = this.first = 0; this.stuck = false; this.rung = this.state?.[4] ? 0 : this.known;
     this.wait = CALM; this.again = AGAIN; this.rose = this.settled = false; this.fast = this.quick > 7 && !this.state?.[4] && this.every() < SIXTY * 0.9;
   }
 
   /** Has the player tapped, clicked or typed here yet? */
   greeted() { return navigator.userActivation?.hasBeenActive ?? true; }
+
+  /** A step of Automatic that has lasted is where the next visit begins. */
+  learn(rung) { this.known = rung; this.store.put('rung', rung).catch(() => {}); }
 
   /** Change the picture, and look at what follows with fresh eyes. */
   step(rung, rose = false) { this.rung = rung; this.rose = rose; this.since = this.quiet = 0; }
@@ -363,6 +370,7 @@ class Host {
     this.times = []; this.ours = 0; this.mid = mid; this.since += spent;
     // Safari holds a page inside another page to 30 a second until it is first touched. That says nothing about the card.
     if (mid > 30 && mid < 38 && !this.greeted()) return;
+    if (!chosen && !this.stuck && this.since > PROVEN && this.rung !== this.known) this.learn(this.rung);
     const slow = mid > goal * 1.17, well = mid < goal * 1.1, // Safari's pictures drift a little, so the best it does is not quite the goal
       uneven = late >= FEW && this.rung <= GENTLE;
     if ((!well || uneven) && this.rose && this.since < SOON) { // sharper was too much
@@ -376,7 +384,7 @@ class Host {
       if (!this.first) { this.first = mid; this.whence = this.rung; }
       this.wait = CALM; this.quiet = 0;
       if (this.rung < last) this.step(this.rung < FAST_FLOOR ? Math.min(FAST_FLOOR, this.rung + 2) : this.rung + 1);
-      else if (reach) { this.afresh(); this.fast = false; this.settled = true; } // out of reach: give the picture back and be content with 60
+      else if (reach) { this.known = 0; this.afresh(); this.fast = false; this.settled = true; } // out of reach: give the picture back and be content with 60
       // Only the whole way down tells: on an iPhone the steps in the middle bought next to nothing, and the last ones a great deal.
       // If even that did not help, the limit is elsewhere, such as a phone saving power.
       else if (this.first < mid * 1.1 && this.whence < this.rung) { this.stuck = true; this.step(this.whence); }
