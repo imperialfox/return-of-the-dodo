@@ -1,0 +1,75 @@
+/// The piano on the screen: what the button does with it, where it is, and in `#try-piano` a friend for the other end.
+namespace app
+
+/// It is pointed to from this near. The map shows it from anywhere.
+const PIANO_NEAR: f32 = 26.0
+/// The try is had again this many seconds after the piano has gone.
+const ENCORE: f32 = 5.0
+
+fn App.piano_words(mut a: App) {
+    let .Some(p) = a.sim.piano() else { return }
+    // Clear of whoever is at the other end, above it or below.
+    let (x, y) = (a.ui.w * 0.5, a.ui.h * (if a.ui.dev == .Touch { 0.70 } else { 0.72 }))
+    if a.sim.in_step() { a.offer(x, y, "Put it down gently") }
+    else if a.sim.carrying() { a.offer(x, y, "Too heavy alone. Put it down") }
+    else { a.offer(x, y, if p.ends[0] < sim.CREW || p.ends[1] < sim.CREW { "Take the other end" } else { "Take one end of the piano" }) }
+}
+
+/// A sign where it stands, or at the edge of the screen, for those near it who have not got hold of it.
+fn App.piano_mark(mut a: App) {
+    let .Some(p) = a.sim.piano() else { return }
+    let d = sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z)
+    if d > PIANO_NEAR || d < 3.0 { return }
+    let (x, y, _w) = a.place(p.x, a.sim.world.y(p.x, p.z) + 1.7, p.z)
+    let (qx, qy, _off) = a.rim(x, y)
+    a.ui.label(HEAD, if a.ui.small { 14.0 } else { 17.0 }, qx, qy, "Piano, ${d.to_u32()} m", GOLD, 0.95, .Mid)
+}
+
+/// On the map of the island it is on, in the same gold.
+fn App.chart_piano(mut a: App, c: Chart) {
+    if a.sim.phase != .Raid { return }
+    let .Some(p) = a.sim.piano() else { return }
+    let k = c.unit()
+    let (x, y) = c.at(p.x, p.z)
+    a.ui.fill(rect(x - 6.0 * k, y - 6.0 * k, 12.0 * k, 12.0 * k), INK, 0.95, 6.0 * k)
+    a.ui.fill(rect(x - 4.0 * k, y - 4.0 * k, 8.0 * k, 8.0 * k), GOLD, 1.0, 4.0 * k)
+    if a.set.chart == art.SURVEY { a.ui.penned(23.0 * k, x, y + 17.0 * k, "a piano, somehow") } else { a.ui.edged(HEAD, 14.0 * k, x, y + 16.0 * k, "Piano", GOLD, INK, 1.4, .Mid) }
+}
+
+// ── one player, two dodos ───────────────────────────────────────────────
+
+fn App.has_mover(a: App) -> bool { a.trying() && a.trial == "piano" && a.sim.seats.len() == 2 }
+
+/// What Griff does: goes to the end that is free, waits there, and then walks whichever way the player does.
+fn App.griff(a: App, want: sim.Intent) -> sim.Intent {
+    let w = sim.idle_intent()
+    let at = a.sim.spot(PAL)
+    w.ax = a.sim.me.x
+    w.az = a.sim.me.z
+    let .Some(p) = a.sim.piano() else { return w }
+    if a.sim.end_of(PAL) is .Some(_) {
+        if a.sim.carrying() { w.mx = want.mx; w.mz = want.mz }
+        return w
+    }
+    let (one, two) = (p.grip(0), p.grip(1))
+    let first = if p.ends[0] < sim.CREW { false } else if p.ends[1] < sim.CREW { true } else { sim.dist(at.x, at.z, one.x, one.z) < sim.dist(at.x, at.z, two.x, two.z) }
+    let to = if first { one } else { two }
+    let far = sim.dist(at.x, at.z, to.x, to.z)
+    if far < 0.45 { w.act = a.sim.carrying(); return w }
+    let (dx, dz) = ((to.x - at.x) / far, (to.z - at.z) / far)
+    // Round the piano and not into it.
+    let (ox, oz) = (at.x - p.x, at.z - p.z)
+    let off = sim.maxf((ox * ox + oz * oz).sqrt(), 0.1)
+    if off < 1.5 && dx * ox + dz * oz < 0.0 { let side: f32 = if ox * dz - oz * dx > 0.0 { 1.0 } else { -1.0 }; dx += 0.0 - oz / off * side + ox / off * 0.3; dz += ox / off * side + oz / off * 0.3 }
+    let l = sim.maxf((dx * dx + dz * dz).sqrt(), 1.0)
+    w.mx = dx / l
+    w.mz = dz / l
+    w
+}
+
+/// Once the piano has left, the try begins afresh.
+fn App.piano_try(mut a: App, dt: f32) {
+    if !a.has_mover() || !a.sim.house.piano.home || a.paused() { return }
+    a.tug.after += dt
+    if a.tug.after > ENCORE { a.tug = no_tug(); a.try_again() }
+}

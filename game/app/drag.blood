@@ -20,6 +20,7 @@ priv fn App.tugging(mut a: App) -> bool {
 
 fn App.drag_keys(mut a: App, play: bool, dt: f32) {
     a.drag_try(dt)
+    a.piano_try(dt)
     if !play || a.sim.seats.len() == 0 || a.sim.focus != .Friend || !a.tugging() { a.tug.t = 0.0; a.tug.done = false; return }
     a.tug.t += dt
     if a.tug.done || a.tug.t < TUGS { return }
@@ -31,6 +32,7 @@ fn App.drag_keys(mut a: App, play: bool, dt: f32) {
 
 /// Once Griff is up again, or it is too late for that, the try begins afresh.
 priv fn App.drag_try(mut a: App, dt: f32) {
+    if a.has_mover() { return }
     if !a.trying() || a.sim.seats.len() < 2 || a.sim.seats[1].down > 0.0 || a.paused() { a.tug.after = 0.0; return }
     let was = a.tug.after
     a.tug.after += dt

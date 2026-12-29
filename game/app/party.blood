@@ -21,6 +21,8 @@ pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], names: [str], hom
         a.cried = 0
         a.pad.face = sim.PI
     }
+    // What is said as a trip begins comes before the first news, and would be lost.
+    let first: Vec<str> = if night == 0 && !again { a.sim.notes.clone() } else { [] }
     a.set_down()
     a.party.clear()
     a.party.push(sim.new_party(a.sim.clone()))
@@ -45,6 +47,7 @@ pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], names: [str], hom
     a.acc = 0.0
     a.scene.snap = true
     a.toasts.clear()
+    for n in first { a.toasts.push(Toast { text: n.clone(), t: 0.0 }) }
     // The one who started it chose for everybody, so the others are told.
     if home != 0 && a.sim.tweaks() != 0 { a.toasts.push(Toast { text: "${a.name_of(0)} chose for all: ${LEVEL_NAMES[a.sim.level().to_u64()]}, ${tweaks_say(a.sim.tweaks())}", t: 0.0 }) }
     a.open(.Play)
@@ -185,7 +188,8 @@ pub fn App.lean(mut a: App) -> Vec<f32> {
             for v in [m.x, m.z, m.px, m.pz, m.yaw] { was.push(v) }
             a.stood.push(m)
             // Whoever this dodo has hold of is drawn where its own copy pulls them, or they would trail behind the wing.
-            if i != a.sim.at && a.sim.house.drags[a.sim.home] != i { a.sim.seats[i].me = a.then_was(i); continue }
+            // So is whoever has the other end of what it carries.
+            if i != a.sim.at && a.sim.house.drags[a.sim.home] != i && !(a.sim.end_of(a.sim.home) is .Some(_) && a.sim.end_of(i) is .Some(_)) { a.sim.seats[i].me = a.then_was(i); continue }
             m.x += q.x; m.px += q.x; m.z += q.z; m.pz += q.z; m.yaw += q.yaw
             a.sim.seats[i].me = m
         } else {

@@ -1,0 +1,250 @@
+/// Something too heavy for one: a grand piano, left standing somewhere on every trip that is shared. Two dodos carry it to a way out
+/// between them, with no wing free for a gun, and it plays as it goes.
+///
+/// It is part of `House`, so it is there only among several and is never saved. Alone the island is as it always was.
+namespace sim
+
+/// What everybody still on the trip gets when it leaves the island.
+pub const PIANO_PAY: u32 = 350
+/// From its middle to whoever has an end, how wide it is among walls, how near an end is in reach, and how far off is too far to hold on.
+pub const ARM: f32 = 1.20
+const STOUT: f32 = 0.62
+const GRAB_R: f32 = 1.35
+const SLIP_R: f32 = 1.70
+/// What is left of the pace with one at each end, and with one shoving it along alone.
+pub const BOTH: f32 = 0.62
+pub const LONE: f32 = 0.27
+/// How far it moves in the time of the shortest note, and how far each note is heard: in tune, scraped along by one, dropped, and set down with care.
+const QUAVER: f32 = 0.62
+const HEARD: [f32; 4] = [13.0, 18.0, 30.0, 8.0]
+/// How fast it and its bearers come together, metres and radians a second.
+const HAUL: f32 = 4.5
+const SWIVEL: f32 = 3.0
+
+/// Swan Lake, the notes by their number on a keyboard and how many of the shortest each lasts.
+const THEME: [(u32, u32); 21] = [(78, 4), (71, 1), (73, 1), (74, 1), (76, 1), (78, 3), (74, 1), (78, 3), (74, 1), (78, 3), (71, 1), (74, 1), (71, 1), (67, 1), (74, 1), (71, 5), (76, 1), (74, 1), (73, 1), (71, 1), (73, 2)]
+
+/// Where it stands on each island, and what is said about it as the trip begins.
+const PARLOURS: [(u32, f32, f32, f32, str); 4] = [
+    (0, 45.0, 13.0, 1.2, "There is a grand piano outside the Overseer's House. Madame Rale wants it. It takes two."),
+    (HIGH, 47.0, 13.0, 0.5, "There is a grand piano outside the Tea House. Madame Rale wants it. It takes two."),
+    (REEF, 19.0, -9.0, 1.2, "A grand piano has washed up by the Great Cabin. Madame Rale wants it. It takes two."),
+    (SWAMP, 2.0, 8.0, 0.7, "There is a grand piano in the Stilt Village. Madame Rale wants it. It takes two."),
+]
+
+@derive(Copy)
+pub struct Piano {
+    pub on: bool
+    pub x: f32, pub z: f32, pub yaw: f32
+    /// The same a tick ago, for drawing.
+    pub px: f32, pub pz: f32, pub pyaw: f32
+    /// Whose seat has the end it faces, and whose the other, or `NOONE`.
+    pub ends: [u64; 2]
+    /// Metres since the last note, which note that was, and whether anybody has been told that it does not fit.
+    gone: f32, note: u64, told: bool
+    /// It has left the island, and whom that paid.
+    pub home: bool, pub paid: [bool; 4]
+}
+
+fn no_piano() -> Piano { Piano { on: false, x: 0.0, z: 0.0, yaw: 0.0, px: 0.0, pz: 0.0, pyaw: 0.0, ends: [NOONE, NOONE], gone: 99.0, note: 20, told: false, home: false, paid: [false, false, false, false] } }
+
+fn Piano.print(p: Piano) -> u32 {
+    if !p.on { return bit(p.home, 5) }
+    p.x.to_bits() ^ p.z.to_bits() << 7 ^ p.yaw.to_bits() >> 3 ^ (p.ends[0] & 15).to_u32() << 11 ^ (p.ends[1] & 15).to_u32() << 19 ^ (p.note & 31).to_u32() << 26
+}
+
+/// Where an end is taken hold of.
+pub fn Piano.grip(p: Piano, k: u64) -> P2 { let q = if k == 0 { ARM } else { 0.0 - ARM }; p2(p.x + p.yaw.sin() * q, p.z + p.yaw.cos() * q) }
+
+/// The piano, while there is one to be carried. A game among friends has no use for it.
+pub fn Sim.piano(s: Sim) -> Option<Piano> { if s.seats.len() > 1 && s.house.piano.on && !s.house.game.on() { .Some(s.house.piano) } else { .None } }
+
+/// Which end this dodo has, if any.
+pub fn Sim.end_of(s: Sim, i: u64) -> Option<u64> {
+    if s.piano() is .Some(p) { for k in 0..2u64 { if p.ends[k] == i { return .Some(k) } } }
+    .None
+}
+
+/// Has whoever is sitting got hold of it?
+pub fn Sim.carrying(s: Sim) -> bool { s.end_of(s.at) is .Some(_) }
+/// And somebody else the other end?
+pub fn Sim.in_step(s: Sim) -> bool { s.carrying() && s.house.piano.ends[0] < CREW && s.house.piano.ends[1] < CREW }
+
+/// Stand it where it belongs on this island and tell everybody.
+fn Sim.bring_piano(mut s: Sim) {
+    if s.seats.len() < 2 { return }
+    for q in PARLOURS {
+        if q.0 != s.world.map { continue }
+        s.house.piano = Piano { on: true, x: q.1, z: q.2, yaw: q.3, px: q.1, pz: q.2, pyaw: q.3, ..no_piano() }
+        s.say_all(q.4)
+    }
+}
+
+/// An end in reach, nearer than `best`. While it is carried nothing else is on offer, but the bell and the fare.
+fn Sim.find_piano(mut s: Sim, best: f32) {
+    let .Some(p) = s.piano() else { return }
+    if s.carrying() {
+        s.focus = .Piano
+        if s.exit < 0 || s.exit == s.barred { return }
+        let k = s.world.exits[s.exit.to_u64()].kind
+        if k == 0 && s.boat > 900.0 { s.focus = .Bell }
+        if k == 2 && !s.paid { s.focus = .Pay }
+        return
+    }
+    if s.focus == .Bell || s.focus == .Pay || s.focus == .Hide || s.dragging() { return }
+    if s.free_end(p, minf(best, GRAB_R)) is .Some(_) { s.focus = .Piano }
+}
+
+/// The nearest end that nobody has, for whoever is sitting.
+priv fn Sim.free_end(s: Sim, p: Piano, r: f32) -> Option<u64> {
+    let best = r
+    let found: Option<u64> = .None
+    for k in 0..2u64 {
+        let g = p.grip(k)
+        let d = dist(s.me.x, s.me.z, g.x, g.z)
+        if p.ends[k] >= CREW && d < best && s.world.reaches(s.me.x, s.me.z, p.x, p.z) { best = d; found = .Some(k) }
+    }
+    found
+}
+
+/// The button: take the nearer end, or put it down as one would a piano.
+fn Sim.piano_act(mut s: Sim) {
+    if s.carrying() { s.put_down(false); return }
+    let .Some(p) = s.piano() else { return }
+    if s.me.dodge > 0.0 || s.me.hid is .Some(_) || s.stunned() { return }
+    if s.free_end(p, GRAB_R) is .Some(k) {
+        s.house.piano.ends[k] = s.at
+        // Two of them begin at the beginning.
+        let two = p.ends[1 - k] < CREW
+        s.house.piano.gone = if two { 99.0 } else { 0.0 }
+        if two { s.house.piano.note = THEME.len() - 1 }
+        s.house.drags[s.at] = NOONE
+        s.me.reload = 0.0
+        s.me.sneak = false
+        s.open = -1
+    }
+}
+
+/// Whoever is sitting lets go of their end.
+pub fn Sim.put_down(mut s: Sim, hard: bool) {
+    let .Some(k) = s.end_of(s.at) else { return }
+    s.house.piano.ends[k] = NOONE
+    let p = s.house.piano
+    s.emit(.Piano, p.x, p.z, 0.0, if hard { 1.0 } else { 0.0 })
+    s.noise(p.x, p.z, HEARD[if hard { 2u64 } else { 3 }], true)
+}
+
+/// Both wings are taken. Whatever needs one drops the piano, and is then done as if it had never been there.
+fn Sim.laden(mut s: Sim, want: Intent) -> Intent {
+    if !s.carrying() { return want }
+    if want.fire || want.dodge || want.peck || want.toss || want.heal { s.put_down(true); return want }
+    Intent { aim: false, reload: false, sneak: false, sprint: false, ..want }
+}
+
+/// When everybody has moved: it goes to the middle of those who have it, and they to its ends. Pulling opposite ways gets nobody anywhere.
+pub fn Sim.piano_tick(mut s: Sim) {
+    if s.piano() is .None { return }
+    s.house.piano.px = s.house.piano.x
+    s.house.piano.pz = s.house.piano.z
+    s.house.piano.pyaw = s.house.piano.yaw
+    for i in 0..s.seats.len() {
+        let .Some(_) = s.end_of(i) else { continue }
+        s.sit(i)
+        if !s.up(i) || s.me.dodge > 0.0 || s.me.airborne() || s.me.hid is .Some(_) || s.stunned() { s.put_down(true) }
+    }
+    let p = s.house.piano
+    let (a, b) = (p.ends[0], p.ends[1])
+    if a < CREW || b < CREW {
+        // One alone has it trailing after them, or goes round it.
+        let yaw = p.yaw
+        let to = p2(p.x, p.z)
+        if a < CREW && b < CREW {
+            let (pa, pb) = (s.spot(a), s.spot(b))
+            if dist(pa.x, pa.z, pb.x, pb.z) > 0.3 { yaw = yaw_of(pa.x - pb.x, pa.z - pb.z) }
+            to = p2((pa.x + pb.x) * 0.5, (pa.z + pb.z) * 0.5)
+        } else {
+            let q = s.spot(if a < CREW { a } else { b })
+            let far = maxf(dist(q.x, q.z, p.x, p.z), 0.05)
+            yaw = if a < CREW { yaw_of(q.x - p.x, q.z - p.z) } else { yaw_of(p.x - q.x, p.z - q.z) }
+            to = p2(q.x + (p.x - q.x) / far * ARM, q.z + (p.z - q.z) / far * ARM)
+        }
+        let step = nudge(p2(p.x, p.z), to, HAUL * TICK)
+        let at = s.world.slide(p2(p.x, p.z), step.x, step.z, STOUT)
+        p.x = at.x
+        p.z = at.z
+        let turn = clampf(wrap_pi(yaw - p.yaw), 0.0 - SWIVEL * TICK, SWIVEL * TICK)
+        p.yaw = wrap_pi(p.yaw + turn)
+        p.gone += dist(p.px, p.pz, p.x, p.z) + turn.abs() * 0.4
+        s.house.piano = p
+        for k in 0..2u64 {
+            let i = p.ends[k]
+            if i >= CREW { continue }
+            s.sit(i)
+            let g = p.grip(k)
+            let step = nudge(p2(s.me.x, s.me.z), g, HAUL * TICK)
+            let at = s.world.slide(p2(s.me.x, s.me.z), step.x, step.z, 0.36)
+            s.me.x = at.x
+            s.me.z = at.z
+            // Caught on a corner.
+            if dist(at.x, at.z, g.x, g.z) > SLIP_R || s.world.walled(at.x, at.z, p.x, p.z, -1) { s.put_down(true) }
+        }
+        s.play_on(a < CREW && b < CREW)
+    }
+    // Nobody walks through a piano.
+    for i in 0..s.seats.len() {
+        if !s.up(i) || s.end_of(i) is .Some(_) { continue }
+        s.sit(i)
+        let (x, z) = (s.house.piano.x, s.house.piano.z)
+        let far = dist(s.me.x, s.me.z, x, z)
+        if far >= 0.85 || far < 0.01 || s.me.airborne() { continue }
+        let k = minf(0.85 - far, HAUL * TICK) / far
+        let at = s.world.slide(p2(s.me.x, s.me.z), (s.me.x - x) * k, (s.me.z - z) * k, 0.36)
+        s.me.x = at.x
+        s.me.z = at.z
+    }
+    s.sit(s.home)
+}
+
+/// The way from one place to another, no longer than `most`.
+priv fn nudge(from: P2, to: P2, most: f32) -> P2 {
+    let far = dist(from.x, from.z, to.x, to.z)
+    let k = if far > most { most / far } else { 1.0 }
+    p2((to.x - from.x) * k, (to.z - from.z) * k)
+}
+
+/// The next note, once it has come far enough for the last. And a word at a hole that no piano goes through.
+priv fn Sim.play_on(mut s: Sim, both: bool) {
+    let p = s.house.piano
+    let who = if p.ends[0] < CREW { p.ends[0] } else { p.ends[1] }
+    if who >= CREW { return }
+    s.sit(who)
+    if p.gone >= THEME[p.note].1.to_f32() * QUAVER {
+        s.house.piano.gone = 0.0
+        s.house.piano.note = (p.note + 1) % THEME.len()
+        s.emit(.Piano, p.x, p.z, THEME[s.house.piano.note].0.to_f32(), if both { 0.0 } else { 1.0 })
+        s.noise(p.x, p.z, HEARD[if both { 0u64 } else { 1 }], true)
+    }
+    if p.told { return }
+    for e in s.world.exits { if e.kind == 1 && dist(e.x, e.z, p.x, p.z) < e.r + 2.0 { s.house.piano.told = true } }
+    if s.house.piano.told { s.say_all("The piano does not fit through there. Somebody had to try.") }
+}
+
+/// Whoever is sitting is leaving. If it stands in the same way out it goes along, and everybody still on the trip is paid.
+fn Sim.load_piano(mut s: Sim) {
+    let .Some(p) = s.piano() else { return }
+    if s.exit < 0 { return }
+    let e = s.world.exits[s.exit.to_u64()]
+    if e.kind == 1 || dist(e.x, e.z, p.x, p.z) > e.r + 1.0 { return }
+    s.house.piano = Piano { home: true, ..no_piano() }
+    let me = s.at
+    for i in 0..s.seats.len() {
+        if !s.live(i) { continue }
+        s.sit(i)
+        s.pro.cash += PIANO_PAY
+        s.house.piano.paid[i] = true
+        s.dirty = true
+        s.say("The piano is away. ${PIANO_PAY} rupees each, and nobody has to learn to play it.")
+        s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)
+    }
+    s.sit(me)
+}

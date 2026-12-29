@@ -1,0 +1,155 @@
+/// The piano: two carry it, one hardly can, and alone there is none.
+namespace sim
+
+/// Two on open sand with the piano between them, each at an end.
+fn movers() -> Sim {
+    let s = quiet_pair()
+    s.house.piano = Piano { on: true, x: -20.0, z: 30.0, yaw: PI * 0.5, px: -20.0, pz: 30.0, pyaw: PI * 0.5, ..no_piano() }
+    place(mut s, 0, -18.7, 30.0)
+    place(mut s, 1, -21.3, 30.0)
+    s
+}
+
+fn haul(mut s: Sim, a: Intent, b: Intent, n: u32) {
+    for _i in 0..n { s.turn_all([Turn { away: false, seen: 0, want: a, orders: [] }, Turn { away: false, seen: 0, want: b, orders: [] }]) }
+}
+
+fn taking() -> Intent { let w = idle_intent(); w.act = true; w }
+fn lugging(x: f32, z: f32) -> Intent { let w = idle_intent(); w.mx = x; w.mz = z; w.ax = -20.0; w.az = 60.0; w }
+
+test "two take an end each and carry it, slower than a walk and faster than one alone" {
+    let s = movers()
+    haul(mut s, idle_intent(), idle_intent(), 2)
+    assert s.focus == .Piano
+    haul(mut s, taking(), taking(), 1)
+    assert s.in_step() && s.end_of(0) is .Some(_) && s.end_of(1) is .Some(_)
+    let from = s.house.piano.z
+    haul(mut s, lugging(0.0, 1.0), lugging(0.0, 1.0), 120)
+    let gone = s.house.piano.z - from
+    assert gone > 3.9 && gone < 5.2
+    assert dist(s.me.x, s.me.z, s.house.piano.x, s.house.piano.z) < ARM + 0.2
+    // Sprinting is no help, and nobody runs with it.
+    let w = lugging(0.0, -1.0)
+    w.sprint = true
+    haul(mut s, w, w, 30)
+    assert !s.me.sprint && s.in_step()
+    // Now with one of them only.
+    haul(mut s, idle_intent(), taking(), 1)
+    assert s.carrying() && !s.in_step()
+    let from = p2(s.house.piano.x, s.house.piano.z)
+    haul(mut s, lugging(1.0, 0.0), idle_intent(), 120)
+    let slow = dist(from.x, from.z, s.house.piano.x, s.house.piano.z)
+    assert slow > 1.0 && slow < 2.4
+}
+
+test "pulling opposite ways gets nobody anywhere, and does not lose it" {
+    let s = movers()
+    haul(mut s, taking(), taking(), 3)
+    if !s.in_step() { haul(mut s, taking(), taking(), 1) }
+    let from = p2(s.house.piano.x, s.house.piano.z)
+    haul(mut s, lugging(1.0, 0.0), lugging(-1.0, 0.0), 120)
+    assert s.in_step() && dist(from.x, from.z, s.house.piano.x, s.house.piano.z) < 0.4
+}
+
+test "a shot drops it with every note at once, and goes off all the same" {
+    let s = movers()
+    s.pro.worn[0] = loaded(G_SMG, 1.0)
+    haul(mut s, taking(), taking(), 1)
+    let ammo = s.pro.worn[0].load
+    s.events.clear()
+    let w = idle_intent()
+    w.fire = true; w.ax = -18.0; w.az = 40.0
+    haul(mut s, w, idle_intent(), 20)
+    assert !s.carrying() && s.end_of(1) is .Some(_) && s.pro.worn[0].load < ammo
+    let crash = false
+    for e in s.events { if e.kind == .Piano && e.a == 0.0 && e.b == 1.0 { crash = true } }
+    assert crash
+}
+
+test "it plays Swan Lake as it goes, and staff hear it" {
+    let s = movers()
+    haul(mut s, taking(), taking(), 1)
+    let tune: Vec<u32> = []
+    for _i in 0..420u32 {
+        s.events.clear()
+        haul(mut s, lugging(0.0, 1.0), lugging(0.0, 1.0), 1)
+        for e in s.events { if e.kind == .Piano { assert e.b == 0.0; tune.push(e.a.to_u32()) } }
+        if tune.len() >= 6 { break }
+    }
+    assert tune.len() >= 6 && tune[0] == 78 && tune[1] == 71 && tune[2] == 73 && tune[3] == 74 && tune[4] == 76 && tune[5] == 78
+}
+
+test "whoever goes down lets go, and helping comes before the piano" {
+    let s = movers()
+    haul(mut s, taking(), taking(), 1)
+    let print = s.house.print()
+    s.sit(1); s.go_down("a test"); s.sit(0)
+    haul(mut s, idle_intent(), idle_intent(), 1)
+    assert s.end_of(1) is .None && s.carrying() && s.house.print() != print
+}
+
+test "it leaves with them by a way that is wide enough, and pays everybody" {
+    let s = movers()
+    for k in 0..s.world.exits.len() {
+        let e = s.world.exits[k]
+        s.house.piano = Piano { on: true, x: e.x, z: e.z, ..no_piano() }
+        s.exit = k.to_i32()
+        let (a, b) = (s.pro.cash, s.seats[1].pro.cash)
+        s.load_piano()
+        let paid = if e.kind == 1 { 0u32 } else { PIANO_PAY }
+        assert s.pro.cash == a + paid && s.seats[1].pro.cash == b + paid && s.house.piano.home == (e.kind != 1)
+    }
+    // Left behind, it pays nobody.
+    s.house.piano = Piano { on: true, x: 0.0, z: 0.0, ..no_piano() }
+    s.exit = 0
+    let had = s.pro.cash
+    s.load_piano()
+    assert s.pro.cash == had
+}
+
+test "there is one on every island, where it can be got at and got away, whatever is closed" {
+    for m in [0u32, HIGH, REEF, SWAMP] {
+        for seed in 1..9u64 {
+            let s = Sim.new(seed)
+            let p = s.pro.clone()
+            p.place = m
+            p.raids = 9
+            s.deploy_crew(seed, [p.clone(), p.clone()], 0, false)
+            let q = s.house.piano
+            assert q.on && s.world.map == m && !s.world.blocked(q.x, q.z, 0.7) && s.world.inside(q.x, q.z) < 0
+            for i in 0..2u64 { let g = q.grip(i); assert s.world.walkable(g.x, g.z) && !s.world.blocked(g.x, g.z, 0.36) }
+            for e in s.world.exits { if e.kind != 1 { assert dist(e.x, e.z, q.x, q.z) > 38.0 && fits(s.world, p2(q.x, q.z), p2(e.x, e.z), e.r) } }
+        }
+    }
+}
+
+/// Is there a way for something as wide as the piano?
+fn fits(w: World, from: P2, to: P2, r: f32) -> bool {
+    let seen = Vec.filled<bool>(256 * 256, false)
+    let open: Vec<(i32, i32)> = [(((from.x + 64.0) * 2.0).to_i32(), ((from.z + 64.0) * 2.0).to_i32())]
+    let k: u64 = 0
+    while k < open.len() {
+        let (a, b) = open[k]
+        k += 1
+        for (dx, dz) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+            let (c, d) = (a + dx, b + dz)
+            if c < 0 || d < 0 || c > 255 || d > 255 { continue }
+            let id = (d * 256 + c).to_u64()
+            let (x, z) = (c.to_f32() * 0.5 - 64.0, d.to_f32() * 0.5 - 64.0)
+            if seen[id] || !w.walkable(x, z) || w.blocked(x, z, STOUT) { continue }
+            if dist(x, z, to.x, to.z) < r { return true }
+            seen[id] = true
+            open.push((c, d))
+        }
+    }
+    false
+}
+
+test "alone there is none, and nothing has changed" {
+    let s = Sim.new(5)
+    s.deploy(5)
+    assert s.piano() is .None && !s.house.piano.on && !s.carrying()
+    s.house.piano = Piano { on: true, x: s.me.x, z: s.me.z, ..no_piano() }
+    for _i in 0..30u32 { s.tick(idle_intent()) }
+    assert s.focus != .Piano && s.piano() is .None
+}
