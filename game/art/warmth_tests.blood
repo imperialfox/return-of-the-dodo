@@ -1,0 +1,24 @@
+namespace art
+
+test "what can be picked up lights up slowly, breathes, and goes out again" {
+    let c = Scene.new()
+    assert c.warmth(1.0, 2.0, false) == 0.0 && c.warm.len() == 0
+    let was: f32 = 0.0
+    // Walking past takes about half a second, and shows next to nothing.
+    for _i in 0..30 { let k = c.warmth(1.0, 2.0, true); assert (k - was).abs() < 0.03; was = k; c.time += 1.0 / 60.0 }
+    assert was < 0.2
+    let (low, high): (f32, f32) = (9.0, 0.0)
+    for i in 0..600 {
+        let k = c.warmth(1.0, 2.0, true)
+        assert (k - was).abs() < 0.03
+        was = k
+        if i > 120 { low = sim.minf(low, k); high = sim.maxf(high, k) }
+        c.time += 1.0 / 60.0
+    }
+    assert low > 0.15 && low < 0.3 && high > 0.95
+    // Something else lying near keeps a time of its own.
+    assert c.warmth(4.0, 2.0, true) < 0.01
+    for _i in 0..60 { let _ = c.warmth(1.0, 2.0, false); c.time += 1.0 / 60.0 }
+    assert c.warmed(sim.p2(1.0, 2.0)) == 0.0
+    assert c.warm.len() == 1
+}
