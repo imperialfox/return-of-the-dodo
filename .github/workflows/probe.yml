@@ -1,0 +1,25 @@
+name: probe (temporary)
+on: { push: { branches: [claude/project-thread-1cvxg8] } }
+permissions: { contents: read }
+env: { BLOOD: 0.0.25, BLOOD_SHA256: 0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84, PLAYWRIGHT: 1.63.0 }
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          f=blood-$BLOOD-linux-x86_64.tar.gz
+          curl -fsSL --retry 3 -o /tmp/$f https://github.com/anomalyco/blood/releases/download/v$BLOOD/$f
+          echo "$BLOOD_SHA256  /tmp/$f" | sha256sum -c
+          mkdir -p ~/.local/blood && tar xzf /tmp/$f -C ~/.local/blood
+          command -v wasm-ld || { command -v wasm-ld-18 && sudo ln -s "$(command -v wasm-ld-18)" /usr/local/bin/wasm-ld; } || { sudo apt-get update -q && sudo apt-get install -yq lld-18 && sudo ln -sf /usr/bin/wasm-ld-18 /usr/local/bin/wasm-ld; }
+      - run: scripts/build.sh
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@$PLAYWRIGHT && npx playwright install chromium
+      - run: |
+          lscpu | grep -E "Model name|L2|L3|^CPU\(s\)"
+          AT=cane V='x=;rev=;drop=949;drop=8;drop=701;drop=700;drop=946,947,948' node .github/probe.cjs origin/main --rounds 4
+          AT=garden V='x=;rev=;drop=701;drop=946,947,948' node .github/probe.cjs origin/main --rounds 4
