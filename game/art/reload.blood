@@ -1,0 +1,153 @@
+/// What loading a gun looks like: how it is held, what comes out of it, and where the free wing goes, step by step.
+/// The steps fall when they are heard: see game/app/hands.blood. Looks only: the rules know nothing but the seconds left.
+namespace art
+
+/// A gun in two pieces: what stays in the wing, and what a reload takes off, opens or slides. Six of each, by gun number.
+pub const M_STILL: u32 = 221
+pub const M_MOVES: u32 = 227
+
+/// Shotgun, rifle and revolver take their rounds one by one.
+pub fn singly(gun: u32) -> bool { gun == 3 || gun == 5 || gun == 6 }
+
+/// When round `i` of `n` goes in, as a share of the whole.
+pub fn round_at(i: u32, n: u32) -> f32 { 0.24 + 0.60 * (i.to_f32() + 0.5) / n.to_f32() }
+
+/// One moment of a reload.
+@derive(Copy)
+pub struct Tend {
+    /// The gun, off the way it is carried: muzzle down, rolled over, turned, and how far up, in and forward it is brought.
+    pub tip: f32, pub roll: f32, pub turn: f32, pub lift: f32, pub near: f32, pub out: f32
+    /// Where the free wing is on the gun, in the gun's own metres, and how far it has gone from there to the belt.
+    pub hand: (f32, f32, f32), pub away: f32
+    /// How far the moving piece is open, or a magazine drawn out of its well.
+    pub open: f32
+    /// What is in the wing: 0 nothing, 1 the magazine, 2 a round.
+    pub holds: u32
+    /// Whether the moving piece shows at all. A magazine is on the belt for a while.
+    pub shown: bool
+}
+
+/// The bottom of the magazine, or where rounds go in.
+priv const WELL: [(f32, f32, f32); 6] = [(0.0, -0.13, -0.06), (0.0, -0.20, 0.12), (0.0, 0.10, 0.08), (0.0, -0.18, 0.13), (0.0, 0.17, 0.02), (0.08, 0.07, -0.04)]
+/// What is pulled back, pushed home or snapped shut at the end.
+priv const BOLT: [(f32, f32, f32); 6] = [(0.03, 0.09, -0.02), (0.05, 0.10, -0.04), (0.02, 0.0, 0.34), (0.05, 0.10, -0.02), (0.11, 0.05, -0.08), (0.08, 0.06, 0.03)]
+
+priv fn least_one(n: u32) -> u32 { if n < 1 { 1 } else { n } }
+
+/// Something struck at `at`: all at once, then dying away.
+priv fn knock(t: f32, at: f32) -> f32 { if t < at { 0.0 } else { sim.smooth(at, at + 0.012, t) * (0.0 - (t - at) * 20.0).exp() } }
+
+priv fn between(a: (f32, f32, f32), b: (f32, f32, f32), t: f32) -> (f32, f32, f32) { (sim.mix(a.0, b.0, t), sim.mix(a.1, b.1, t), sim.mix(a.2, b.2, t)) }
+
+/// Loading gun number `gun` with `n` rounds, `t` of the way through a reload that lasts `long` seconds.
+pub fn tending(gun: u32, n: u32, t: f32, long: f32) -> Tend {
+    let i = (least_one(gun) - 1).to_u64() % 6
+    let (well, bolt) = (WELL[i], BOLT[i])
+    let q = Tend { tip: -0.35, roll: 0.7, turn: 0.0, lift: 0.08, near: 0.02, out: 0.10, hand: well, away: 0.0, open: 0.0, holds: 0, shown: true }
+    if !singly(gun) {
+        // Out, to the belt, a full one back, in, a slap for luck, and the bolt.
+        q.away = sim.smooth(0.08, 0.24, t) - sim.smooth(0.34, 0.47, t)
+        q.open = 0.15 * (sim.smooth(0.02, 0.09, t) - sim.smooth(0.47, 0.52, t))
+        q.shown = t < 0.22 || t > 0.36
+        q.holds = if t < 0.52 && q.shown { 1 } else { 0 }
+        let bolting = sim.smooth(0.65, 0.77, t)
+        let slap = 0.13 * sim.smooth(0.53, 0.58, t) * (1.0 - sim.smooth(0.60, 0.62, t))
+        let pull = 0.13 * sim.smooth(0.80, 0.86, t) * (1.0 - sim.smooth(0.87, 0.91, t))
+        let under = (well.0, well.1 - q.open - slap, well.2)
+        q.hand = between(under, (bolt.0, bolt.1, bolt.2 - pull), bolting)
+        // Rolled over to show the well, then back the other way to get at the bolt.
+        q.roll = sim.mix(1.45, -0.45, sim.smooth(0.64, 0.78, t)) + 0.35 * knock(t, 0.02)
+        q.tip = sim.mix(-0.42, -0.15, bolting) + 0.35 * knock(t, 0.02) - 0.55 * knock(t, 0.52) - 0.40 * knock(t, 0.62) - 0.30 * knock(t, 0.86)
+        q.lift += 0.10 * knock(t, 0.52) + 0.07 * knock(t, 0.62)
+        q.out -= 0.09 * knock(t, 0.86)
+        return q
+    }
+    q.open = sim.smooth(0.02, 0.09, t) - sim.smooth(0.94, 1.0, t)
+    // To the belt for a wingful, then in and out with each round. Many rounds make for short trips.
+    let step = 0.60 / least_one(n).to_f32()
+    let far = sim.clampf(step * long / 0.55, 0.30, 1.0)
+    let closing = sim.smooth(0.84, 0.92, t)
+    if t < 0.24 { q.away = sim.smooth(0.08, 0.17, t) * sim.mix(1.0, far, sim.smooth(0.18, 0.24, t)); q.hand = between(bolt, well, sim.smooth(0.08, 0.16, t)) }
+    else if t < 0.84 {
+        let u = ((t - 0.24) / step) % 1.0
+        q.away = far * (0.5 + 0.5 * (u * sim.TAU).cos())
+        q.holds = if u < 0.5 { 2 } else { 0 }
+    } else { q.away = far * (1.0 - sim.smooth(0.84, 0.90, t)); q.hand = between(well, bolt, closing) }
+    let taps: f32 = 0.0
+    for j in 0..n { taps += knock(t, round_at(j, n)) }
+    if gun == 3 {
+        // Broken over the wing. The hulls jump out as it opens, and a jerk of the stock shuts it.
+        q.tip = sim.mix(-0.30, 0.10, sim.smooth(0.10, 0.22, t)) - 0.25 * knock(t, 0.02) + 0.16 * taps - 0.55 * sim.smooth(0.92, 1.0, t)
+        q.roll = 0.35
+    } else if gun == 5 {
+        q.tip = 0.05 - 0.20 * knock(t, 0.02) + 0.14 * taps - 0.10 * closing
+        q.roll = sim.mix(0.25, -0.35, closing)
+        q.out += -0.08 * knock(t, 0.03) + 0.06 * sim.smooth(0.94, 1.0, t)
+    } else {
+        // Up to empty it, down to fill it, and a flick of the wrist.
+        q.tip = sim.mix(-1.15, 0.55, sim.smooth(0.12, 0.22, t)) + 0.14 * taps - 0.75 * closing
+        q.roll = sim.mix(0.25, -0.55, sim.smooth(0.90, 0.97, t)) + 0.9 * sim.smooth(0.965, 1.0, t)
+        q.lift += 0.04
+    }
+    q
+}
+
+/// Where the moving piece of a gun is drawn. A magazine goes straight down; the rest open where they are hinged.
+pub fn M.opened(g: M, gun: u32, open: f32) -> M {
+    if gun == 3 { g.go(0.0, 0.02, 0.10).pitch(open * 0.62).go(0.0, -0.02, -0.10) }
+    else if gun == 5 { g.go(0.0, 0.06, 0.0 - open * 0.14).roll(open * 0.7).go(0.0, -0.06, 0.0) }
+    else if gun == 6 { g.go(open * 0.085, open * -0.015, 0.0).roll(open * -0.4) }
+    else { g.go(0.0, 0.0 - open, 0.0) }
+}
+
+/// How long a wing is, shoulder to tip.
+pub const WING: f32 = 0.29
+
+/// A wing drawn as `m`, swung `by` of the way from where it was to point at (x, y, z), and stretched a little if it must.
+pub fn M.reaching(m: M, x: f32, y: f32, z: f32, by: f32) -> M {
+    if by <= 0.001 { return m }
+    let tip = m.go(0.0, 0.0 - WING, 0.0)
+    let (dx, dy, dz) = (sim.mix(tip.x, x, by) - m.x, sim.mix(tip.y, y, by) - m.y, sim.mix(tip.z, z, by) - m.z)
+    let far = sim.maxf((dx * dx + dy * dy + dz * dz).sqrt(), 0.01)
+    let (bx, by_, bz) = (0.0 - dx / far, 0.0 - dy / far, 0.0 - dz / far)
+    let on = m.ax * bx + m.ay * by_ + m.az * bz
+    let (ax, ay, az) = (m.ax - bx * on, m.ay - by_ * on, m.az - bz * on)
+    let l = (ax * ax + ay * ay + az * az).sqrt()
+    // Pointing along its own hinge there is no telling which way round it goes: leave it.
+    if l < 0.05 { return m }
+    ax /= l
+    ay /= l
+    az /= l
+    let k = sim.clampf(far / WING, 0.85, 1.85)
+    M { ax, ay, az, bx: bx * k, by: by_ * k, bz: bz * k, cx: ay * bz - az * by_, cy: az * bx - ax * bz, cz: ax * by_ - ay * bx, x: m.x, y: m.y, z: m.z }
+}
+
+test "every reload ends shut, with the wing on the gun, and nothing jumps on the way" {
+    for (gun, n, long) in [(1u32, 9u32, 1.25f32), (2, 24, 1.9), (3, 2, 1.7), (3, 1, 1.7), (4, 20, 2.3), (5, 5, 2.8), (6, 6, 2.4), (6, 9, 2.4)] {
+        let was = tending(gun, n, 0.0, long)
+        assert was.open.abs() < 0.001 && was.away < 0.001 && was.shown
+        for j in 1..=600u32 {
+            let now = tending(gun, n, j.to_f32() / 600.0, long)
+            assert (now.away - was.away).abs() < 0.05 && (now.open - was.open).abs() < 0.08 && (now.hand.1 - was.hand.1).abs() < 0.03
+            assert now.away > -0.001 && now.away < 1.001
+            // A magazine is only out of sight while the wing is at the belt.
+            assert now.shown || now.away > 0.9
+            was = now
+        }
+        assert was.open.abs() < 0.001 && was.away < 0.001 && was.shown && was.holds == 0
+    }
+}
+
+test "the wing is at the gun whenever something is heard to go in" {
+    for t in [0.02f32, 0.52, 0.62, 0.86] { assert tending(4, 20, t, 2.3).away < 0.02 }
+    for (gun, n) in [(3u32, 2u32), (5, 5), (6, 6)] { for i in 0..n { assert tending(gun, n, round_at(i, n), 2.0).away < 0.02 } }
+}
+
+test "a wing points where it is told and keeps its shape" {
+    let m = M.at(0.3, 0.8, 0.1).pitch(-1.2).roll(0.2)
+    let r = m.reaching(0.05, 0.75, 0.45, 1.0)
+    let far = ((r.x - 0.05) * (r.x - 0.05) + (r.y - 0.75) * (r.y - 0.75) + (r.z - 0.45) * (r.z - 0.45)).sqrt()
+    let t = r.go(0.0, 0.0 - WING, 0.0)
+    assert far / WING > 1.85 || (t.x - 0.05).abs() + (t.y - 0.75).abs() + (t.z - 0.45).abs() < 0.01
+    assert (r.ax * r.bx + r.ay * r.by + r.az * r.bz).abs() < 0.001 && (r.cx * r.cx + r.cy * r.cy + r.cz * r.cz - 1.0).abs() < 0.01
+}
