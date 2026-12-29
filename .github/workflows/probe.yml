@@ -21,5 +21,5 @@ jobs:
       - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@$PLAYWRIGHT && npx playwright install chromium
       - run: |
           lscpu | grep -E "Model name|L2|L3|^CPU\(s\)"
-          AT=cane V='x=;rev=;drop=949;drop=8;drop=701;drop=700;drop=946,947,948' node .github/probe.cjs origin/main --rounds 4
-          AT=garden V='x=;rev=;drop=701;drop=946,947,948' node .github/probe.cjs origin/main --rounds 4
+          python3 .github/variants.py
+          for v in nodiscard noshadow nofrag dapple; do echo "== change to $v"; node .github/probe.cjs /tmp/var/$v --rounds 2 --limit 1000 | grep -E "cane|garden|village"; done

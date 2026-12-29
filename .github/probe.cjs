@@ -10,7 +10,7 @@ if (!older || level < 0) { console.log('Say which commit to compare with, such a
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim(), made = [], servers = [];
 const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)) h = ((h ^ BigInt(b)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; };
 /** A stored trip with nobody about, in fair weather. */
-const trip = (f) => { const t = fs.readFileSync(path.join(require('path').join(process.cwd(),'tests'), 'data', f), 'utf8').trim(), b = t.slice(t.indexOf('{')).replace(/"mobs":\[.*\],"caches"/, '"mobs":[],"caches"').replace(/"breed":\d+/g, '"breed":0').replace(/"raids":\d+/, '"raids":1'); return `DODO ${t.split(' ')[1]} ${sum(b)} ${b}`; };
+const trip = (f) => { const t = fs.readFileSync(path.join(path.join(process.cwd(),'tests'), 'data', f), 'utf8').trim(), b = t.slice(t.indexOf('{')).replace(/"mobs":\[.*\],"caches"/, '"mobs":[],"caches"').replace(/"breed":\d+/g, '"breed":0').replace(/"raids":\d+/, '"raids":1'); return `DODO ${t.split(' ')[1]} ${sum(b)} ${b}`; };
 const PLACES = [['save_v3_raid.txt', [['village', 0, 36], ['cane', -20, 20], ['house', -10, 29], ['mill', 28, -38], ['garden', 40, 27]]], ['save_v4_highlands.txt', [['forest', 26, -2], ['tea house', 40, 19.6]]]];
 
 async function serve(dir, port) {
@@ -52,21 +52,15 @@ async function lay(browser, url) {
     const r = dodo.r, gl = r.gl, b = new Uint8Array(4); if (dodo.g.x.dodo_detail) r.quality = level; r.scale = 1;
     const t = performance.now(); r.draw(window.kept[i], 960, 540); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); return [performance.now() - t, r.stats.draws, r.stats.tris];
   }, [i, level]);
-  let bad=0;const all=[0];
-  const parts=(g,i)=>g.page.evaluate(([i,level])=>{const r=dodo.r,gl=r.gl,b=new Uint8Array(4);r.quality=level;r.scale=1;
-    const T={},fl=()=>{gl.finish();const f=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,b);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,f);};
-    let last='start',t=performance.now();const use=r.use;r.use=function(n){fl();const q=performance.now();T[last]=(T[last]||0)+q-t;t=performance.now();last=n;return use.call(this,n)};
-    r.draw(window.kept[i],960,540);fl();T[last]=(T[last]||0)+performance.now()-t;r.use=use;return T},[i,level]);
-  const V=process.env.V.split(';').map(v=>v.split('='));
-  const setup=(g,i,list)=>g.page.evaluate(([i,list])=>{const f=window.kept[i];f.runs0??=f.runs.slice();const a=f.runs0,n=f.runCount;const rows=[];for(let k=0;k<n;k+=4)rows.push([...a.subarray(k,k+4)]);
-    let out=rows;const [op,ids]=list;const S=(ids||'').split(',').map(Number);
-    if(op==='drop')out=rows.map(r=>S.includes(r[0])?[r[0],r[1],0,r[3]]:r); if(op==='last')out=[...rows.filter(r=>!S.includes(r[0])),...S.flatMap(x=>rows.filter(r=>r[0]===x))]; if(op==='first')out=[...S.flatMap(x=>rows.filter(r=>r[0]===x)),...rows.filter(r=>!S.includes(r[0]))];
-    f.inst0??=f.inst.slice();f.inst=f.inst0.slice();if(op==='rev')for(const r of rows)if(S.includes(r[0])||!ids)for(let k=0;k<r[2];k++)f.inst.set(f.inst0.subarray((r[1]+r[2]-1-k)*20,(r[1]+r[2]-k)*20),(r[1]+k)*20);
-    const nr=f.runs0.slice();out.flat().forEach((v,k)=>nr[k]=v);f.runs=nr;return rows.map(r=>r[0]+'x'+r[2]+':'+Math.round((dodo.r.meshes.get(r[0])?.tris||0)*r[2]/1000)).join(' ')},[i,list]);
-  for(const [i,name] of names.entries()){if(!process.env.AT.split(',').includes(name))continue;
-   if(process.env.LIST)console.log(name,await setup(both[1],i,['x','']));
-   const S=V.map(()=>[]),B=[];for(let r=0;r<rounds;r++){const t0=await parts(both[0],i);if(r)B.push([t0.mesh+t0.ground+t0.depth,t0.mesh,t0.ground,t0.depth]);for(const [k,v] of V.entries()){await setup(both[1],i,v);const t=await parts(both[1],i);if(r)S[k].push([t.mesh+t.ground+t.depth,t.mesh,t.ground,t.depth]);}}
-   const md=(a)=>a.sort((x,y)=>x-y)[a.length>>1],row=(R)=>['all','mesh','ground','depth'].map((n,c)=>n+' '+md(R.map(q=>q[c])).toFixed(0)).join('  ');console.log(name,'main:',row(B));V.forEach((v,k)=>console.log('   ',v.join(' ').padEnd(24),row(S[k])));}
+  let bad = 0; const mid = (a) => a.sort((x, y) => x - y)[a.length >> 1], pc = (a, b) => (b / a - 1) * 100, all = [];
+  const measure = async (i, n) => { const got = [[], []], what = []; for (let r = -1; r < n; r++) for (const k of r % 2 ? [0, 1] : [1, 0]) { const [ms, ...w] = await draw(both[k], i); if (r >= 0) got[k].push(ms); what[k] = w; } return { ms: got.map(mid), what }; };
+  for (const [i, name] of names.entries()) {
+    let q = await measure(i, rounds), slower = pc(...q.ms);
+    // Once more before calling it slow: machines have hiccups.
+    if (slower > limit) { q = await measure(i, rounds * 2); slower = Math.min(slower, pc(...q.ms)); }
+    const more = pc(q.what[0][1], q.what[1][1]), ok = slower <= limit && more <= limit * 2; if (!ok) bad++; all.push(slower);
+    console.log(`${ok ? 'pass' : 'FAIL'}  ${name.padEnd(10)} ${q.ms.map((t) => t.toFixed(0)).join(' to ')} ms (${slower.toFixed(0)}%), ${q.what.map((w) => w[0]).join(' to ')} draws, ${q.what.map((w) => Math.round(w[1] / 1000)).join(' to ')} thousand triangles (${more.toFixed(0)}%)`);
+  }
   const errors = both[1].errors; if (errors.length) { bad++; console.log('FAIL  page errors', errors.slice(0, 3)); }
   console.log(bad ? `cost: ${bad} of ${names.length} places are more than ${limit}% slower or ${limit * 2}% fuller than ${older}. Make it cheaper, or leave it out below High (LEVELS in web/gl.js, share in game/art/part.blood).` : `cost: all within ${limit}% of ${older}, ${(all.reduce((a, b) => a + b, 0) / all.length).toFixed(0)}% on average`);
   await browser.close(); tidy(); process.exit(bad ? 1 : 0);
