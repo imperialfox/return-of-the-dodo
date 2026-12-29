@@ -27,6 +27,8 @@ The ground has opinions about your feet, and shares them.
 
 They see what is in front of them. Creeping makes you harder to spot, and running makes you easier. Dusk and bad weather help you too.
 
+While you creep, hide or wear a clerk's coat, you see further round you, and a fan on the ground shows which way everybody in sight is looking and how far they would make you out where you stand. It shrinks when you creep or step into the dark. Red means they are looking at you, and green that they take you for a clerk. Anybody within 18 metres whom you cannot see is a small ring, with a tail that points where they look.
+
 Tall cane is the best place to hide. Walking through it you are hard to see, and standing still in it you nearly vanish unless they are close enough to trip over you.
 
 Offices and stores are the Company's own. Anybody who sees you in one makes up their mind a third faster.
@@ -38,8 +40,8 @@ Stand beside a plain barrel, a stack of crates or a nest and press Use to get in
 
 - In a barrel or among crates nobody sees you. The hat shows, and nobody has ever remarked on it.
 - On a nest you sit still and are an ordinary bird. Clerks, macaques and Bailiffs believe it until they are about two and a half metres away. Auditors, Trackers and bosses do not believe it at all.
-- Get in while somebody is watching and it does not count.
-- Whoever is searching for you may stop and look inside.
+- Get in while somebody has had a good look at you and it does not count. A glimpse is not enough.
+- Whoever is searching for you may look inside, but only within five metres of where they last knew you to be.
 
 ## Disguises
 <!-- also: disguise myself dress up costume uniform clerks uniform put on the coat blend in borrowed coat cap clerk pretend blend in wear their clothes undercover -->
@@ -51,6 +53,7 @@ Search the body of a clerk or an auditor and press "Put on the coat". It goes ov
 - A shot, a peck or a tin thrown is remembered against the coat for 4 seconds.
 - Auditors, Trackers and bosses see a dodo in a coat.
 - Once somebody is sure, the coat is no more use and comes off. Otherwise it lasts until the trip ends. The eye in your health corner stays shut while they believe it.
+- A line under your feet says how it is going: green while they think you are a clerk, and otherwise what is giving you away. Whoever looks at you and sees a colleague says good morning.
 
 ## Round a corner
 <!-- also: peek peeking peep lean leaning look past wall edge cover tree -->
@@ -65,7 +68,7 @@ Stand still at the end of a wall or behind a tree and aim past it. The dodo puts
 ## The dark
 <!-- also: shadow shadows light lantern lanterns lamp lamps blow out dark night darkness moon -->
 
-In full dark you are close to half as easy to see. It is dark at dusk, dim indoors at any hour, and a little dim under trees. A lantern spoils it for 7 metres round.
+In full dark you are close to half as easy to see, and under a third if you creep. It is dark at dusk, dim indoors at any hour, and a little dim under trees. A lantern spoils it for 7 metres round.
 
 So blow the lantern out: stand under it and press Use, or hit the post with a pebble from further off. Clerks, auditors and the Factor carry matches. One who sees a light go out comes to see why, and lights it again.
 

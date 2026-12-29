@@ -22,6 +22,10 @@ pub const IN_NEST: u32 = 2
 pub const NEST_NEAR: f32 = 2.4
 /// How near a search has to stop to look inside something.
 priv const PEER: f32 = 1.9
+/// A search lifts lids only this near to where it last knew the dodo to be. Further off, a barrel is a barrel.
+pub const LIDS: f32 = 5.0
+/// How sure somebody must be of what it saw for getting in to be no use.
+const GLIMPSE: f32 = 0.5
 
 /// Where whoever is sitting hides, if it does.
 pub fn Sim.hideout(s: Sim) -> Option<Hide> { s.world.hide_of(s.me) }
@@ -31,11 +35,11 @@ pub fn World.hide_of(w: World, p: Player) -> Option<Hide> {
     .None
 }
 
-/// Get in. Anybody who is looking will remember where.
+/// Get in. Anybody who has had a good look will remember where. A glimpse is not enough.
 pub fn Sim.get_in(mut s: Sim, i: u64) {
     if i >= s.world.hides.len() || s.phase != .Raid || s.me.dodge > 0.0 { return }
     let known = false
-    for k in 0..s.mobs.len() { if s.mobs[k].mood != .Dead && s.mobs[k].sees && s.minds(k) { known = true } }
+    for k in 0..s.mobs.len() { if s.mobs[k].mood != .Dead && s.mobs[k].sees && s.minds(k) && (s.mobs[k].notice >= GLIMPSE || s.mobs[k].mood == .Combat || s.mobs[k].mood == .Windup) { known = true } }
     s.me.hid = .Some(Hid { spot: i.to_u32(), known, free: false })
     s.me.vx = 0.0
     s.me.vz = 0.0
@@ -88,7 +92,7 @@ pub fn Sim.tucked(s: Sim, i: u64, d: f32) -> bool {
 pub fn Sim.peers_in(mut s: Sim, i: u64) -> bool {
     let .Some(q) = s.me.hid else { return false }
     let .Some(h) = s.hideout() else { return false }
-    if q.known || dist(s.mobs[i].x, s.mobs[i].z, h.x, h.z) > h.r + PEER { return false }
+    if q.known || dist(s.mobs[i].x, s.mobs[i].z, h.x, h.z) > h.r + PEER || dist(s.mobs[i].lx, s.mobs[i].lz, h.x, h.z) > LIDS { return false }
     if !s.world.touches(s.mobs[i].x, s.mobs[i].z, h.x, h.z) { return false }
     q.known = true
     s.me.hid = .Some(q)
@@ -176,6 +180,31 @@ pub fn Sim.fooled(s: Sim, i: u64, d: f32) -> bool {
     s.mobs[i].mood != .Combat && s.mobs[i].mood != .Windup
 }
 
+/// Looks straight at the dodo in its coat and sees a colleague.
+pub fn Sim.taken_in(s: Sim, i: u64) -> bool {
+    let m = s.mobs[i]
+    if s.me.guise is .None || s.me.hid is .Some(_) || m.whose() != COMPANY || m.mood != .Idle && m.mood != .Wary && m.mood != .Investigate && m.mood != .Search { return false }
+    let d = dist(m.x, m.z, s.me.x, s.me.z)
+    if !s.fooled(i, d) { return false }
+    let (reach, cone) = s.outlook(i)
+    d < reach && wrap_pi(yaw_of(s.me.x - m.x, s.me.z - m.z) - m.yaw).abs() < cone && s.spots(m.x, m.z, false) && !s.clouded(m.x, m.z, s.me.x, s.me.z)
+}
+
+/// How the coat is doing, the most pressing first.
+pub enum Cover { Off, Unseen, Believed, Close, Running, Hot, Known }
+
+pub fn Sim.cover(s: Sim) -> Cover {
+    let .Some(g) = s.me.guise else { return .Off }
+    let (known, close, believed) = (false, false, false)
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].mood == .Dead || s.mobs[i].whose() != COMPANY || !s.minds(i) { continue }
+        if s.mobs[i].sees {
+            if keen(s.mobs[i].kind) { known = true } else if dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) < BEAK { close = true }
+        } else if s.taken_in(i) { believed = true }
+    }
+    if known { .Known } else if g.hot > 0.0 { .Hot } else if s.me.sprint { .Running } else if close { .Close } else if believed { .Believed } else { .Unseen }
+}
+
 /// How fast it makes up its mind about a dodo in a coat that is behaving itself, or was until now.
 fn Sim.doubt(s: Sim, i: u64) -> f32 {
     let .Some(g) = s.me.guise else { return 1.0 }
@@ -196,6 +225,8 @@ fn Sim.see_through(mut s: Sim, i: u64) {
 pub const GLOW: f32 = 7.0
 /// How much harder a dodo is to make out in full darkness.
 pub const DARK_HIDES: f32 = 0.45
+/// And one that creeps through it, low down.
+pub const DARK_CREEP: f32 = 0.7
 
 pub fn Sim.lamp_out(s: Sim, i: u64) -> bool { (s.snuffed >> i.to_u32()) & 1 == 1 }
 

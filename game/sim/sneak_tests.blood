@@ -89,9 +89,43 @@ test "getting in under somebody's nose is no use" {
     let _h = by_hide(mut s, IN_BARREL)
     assert watcher(mut s, CLERK, 5.0)
     s.mobs[0].sees = true
+    s.mobs[0].notice = 0.6
     s.get_in(s.focus_i)
     let_pass(mut s, 20)
     assert s.mobs[0].sees
+    // A glimpse is another matter.
+    s.get_out()
+    s.turn_mood(0, .Idle)
+    s.mobs[0].sees = true
+    s.mobs[0].notice = 0.2
+    s.get_in(s.focus_i)
+    let_pass(mut s, 20)
+    assert !s.mobs[0].sees
+}
+
+test "a search leaves alone what is far from where the dodo was last seen" {
+    let s = by_oneself(0)
+    let h = by_hide(mut s, IN_BARREL)
+    s.add_mob(CLERK, s.me.x, s.me.z, s.me.x, s.me.z, 0.5, 0)
+    s.get_in(s.focus_i)
+    s.mobs[0].lx = h.x + LIDS + 1.0
+    s.mobs[0].lz = h.z
+    assert !s.peers_in(0)
+    s.mobs[0].lx = h.x + 1.0
+    assert s.peers_in(0)
+}
+
+test "the dark does more for a dodo that creeps" {
+    let s = by_oneself(0)
+    s.me.x = 20.0
+    s.me.z = 12.0
+    let up = s.exposure(9.0)
+    s.me.sneak = true
+    let low = s.exposure(9.0)
+    s.hour = 2
+    assert s.exposure(9.0) / low < 0.35
+    s.me.sneak = false
+    assert s.exposure(9.0) / up > 0.5
 }
 
 test "a search looks inside" {
@@ -311,4 +345,25 @@ test "a dodo put somewhere else is not hiding there" {
     s.put(h.x + 20.0, h.z)
     assert s.me.hid is .None
     assert s.me.peep is .None
+}
+
+test "the coat says how it is doing" {
+    let s = over_a_body(CLERK)
+    assert s.cover() is .Off
+    let _ok = s.obey(simply(.Dress))
+    assert s.cover() is .Unseen
+    assert watcher(mut s, CLERK, 7.0)
+    assert s.taken_in(1) && s.cover() is .Believed
+    s.me.sprint = true
+    assert !s.taken_in(1) && s.cover() is .Running
+    s.me.sprint = false
+    s.me.guise = .Some(Guise { hot: 2.0 })
+    assert s.cover() is .Hot
+    s.me.guise = .Some(Guise { hot: 0.0 })
+    // With its back turned it believes nothing in particular.
+    s.mobs[1].yaw += PI
+    assert !s.taken_in(1) && s.cover() is .Unseen
+    s.mobs[1].kind = AUDITOR
+    s.mobs[1].sees = true
+    assert s.cover() is .Known
 }
