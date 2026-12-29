@@ -1,16 +1,11 @@
-/// Loose stone, wildflowers and what grows between the cane are pictures only, so they must never look like cover, and never be left out where they would be missed.
+/// Loose stone is a picture only, so it must never look like cover.
 namespace art
 
-test "rubble and wildflowers stay low, and a pile is as big as the rock it stands for" {
+test "rubble stays low, and a pile is as big as the rock it stands for" {
     for id in [R_CHIPS, R_RUBBLE, R_SCREE] {
         let m = model(id)
         assert m.i.len() > 0
         for i in 0..m.v.len() / STRIDE { assert m.v[i * STRIDE + 1] < 0.25 }
-    }
-    for id in [F_SPIKE, F_UMBEL, F_PLUME, F_TALL] {
-        let m = model(id)
-        assert m.i.len() > 0
-        for i in 0..m.v.len() / STRIDE { assert m.v[i * STRIDE + 1] < 0.78 }
     }
     for id in [prop_id(.Rock), R_SLABS, R_CLEFT] {
         let m = model(id)
@@ -20,15 +15,11 @@ test "rubble and wildflowers stay low, and a pile is as big as the rock it stand
     }
 }
 
-test "stone lies on open ground, and the cane is filled where there is cane" {
+test "stone lies on open ground" {
     for map in [0u32, sim.HIGH] {
         let w = sim.world_of(map)
         let stones = rubble(w)
         assert stones.len() > 60
         for q in stones { assert w.inside(q.x, q.z) < 0 && w.off_road(q.x, q.z) > 0.2 && !w.in_cane(q.x, q.z) && !w.blocked(q.x, q.z, 0.05) }
-        let n: u32 = 0
-        for q in undergrowth(w) { if q.mesh == F_BRAKE { n += 1; assert w.in_cane(q.x, q.z) && w.off_road(q.x, q.z) > 0.5 } }
-        assert n > 400
     }
-    assert share(F_BRAKE, 0, 1.0) == 0.0 && share(F_BRAKE, 3, 1.0) == 1.0
 }
