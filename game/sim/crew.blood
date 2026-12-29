@@ -96,7 +96,7 @@ pub fn Sim.live(s: Sim, i: u64) -> bool { s.phase_of(i) == .Raid }
 pub fn Sim.fallen(s: Sim, i: u64) -> bool { s.live(i) && (if i == s.at { s.down } else { s.seats[i].down }) > 0.0 }
 
 /// Is this dodo in the raid, on its feet, and is anybody there to move it?
-pub fn Sim.up(s: Sim, i: u64) -> bool { s.live(i) && !s.fallen(i) && !(i < s.away.len() && s.away[i]) }
+pub fn Sim.up(s: Sim, i: u64) -> bool { s.live(i) && !s.fallen(i) && !s.benched(i) && !(i < s.away.len() && s.away[i]) }
 
 /// Is anybody still in it?
 pub fn Sim.any_live(s: Sim) -> bool {
@@ -213,6 +213,7 @@ pub fn Sim.harm_friend(mut s: Sim, i: u64, dmg: f32, cause: str, x: f32, z: f32,
     let by = s.at
     s.sit(i)
     let was = s.me.hp
+    if !s.spared() { s.blame(by) }
     s.harm(dmg, cause, dx, dz, false)
     let lost = was - s.me.hp
     s.sit(by)

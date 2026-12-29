@@ -90,6 +90,8 @@ pub struct House {
     pub poses: [Pose; 4]
     pub deals: [Deal; 4]
     pub honked: [u64; 4]
+    /// The game that is on, if any: see match.blood.
+    pub game: Match
     /// What each is halfway through saying.
     pub half: Vec<Vec<u8>>
     /// What has happened since this was last emptied.
@@ -105,7 +107,7 @@ pub fn new_house() -> House {
     House {
         host: 0, lab: false, cheats: false, allowed: [0, 0, 0, 0], void: [false, false, false, false], kicked: [false, false, false, false], gods: [false, false, false, false],
         paused: NOONE, pace: 1.0, coats: [0, 1, 2, 3], poses: [Pose { what: 0, since: 0 }, Pose { what: 0, since: 0 }, Pose { what: 0, since: 0 }, Pose { what: 0, since: 0 }],
-        deals: [NO_DEAL, NO_DEAL, NO_DEAL, NO_DEAL], honked: [0, 0, 0, 0], half: [[], [], [], []], lines: [], again: false, goes: 0,
+        deals: [NO_DEAL, NO_DEAL, NO_DEAL, NO_DEAL], honked: [0, 0, 0, 0], game: no_match(), half: [[], [], [], []], lines: [], again: false, goes: 0,
     }
 }
 
@@ -226,7 +228,8 @@ priv fn Sim.heeded(mut s: Sim, o: Order, me: u64, to: u64) -> bool {
         if what == CALL_HOST { if !friend || !s.present(to) { return false }; s.house.host = to; s.announce(what, to, 0); return true }
         if what == CALL_PAUSE { if on == s.halted() { return false }; s.house.paused = if on { me } else { NOONE }; s.announce(what, ALL, o.j); return true }
         if what == CALL_AGAIN { s.house.again = true; s.announce(what, ALL, 0); return true }
-        if what == CALL_PVP { s.pvp = on; s.announce(what, ALL, o.j); return true }
+        if what == CALL_PVP { if s.house.game.on() { return false }; s.pvp = on; s.announce(what, ALL, o.j); return true }
+        if what >= CALL_PLAY && what <= CALL_BOUNTY { return s.heed_match(what, me, to, o.j) }
         if !s.house.cheats { return false }
         if what == CALL_PACE { s.house.pace = clampf(o.j.to_f32() / 50.0, 0.2, 2.0); s.announce(what, ALL, (s.house.pace * 100.0 + 0.5).to_u64()); return true }
         if what == CALL_FREEZE || what == CALL_CLOCK {
@@ -395,7 +398,7 @@ pub fn Sim.halt_tick(mut s: Sim) {
 pub fn Sim.start_over(mut s: Sim, kits: [Profile]) {
     s.house.again = false
     if kits.len() != s.seats.len() { return }
-    let (ticks, home, pvp) = (s.ticks, s.home, s.pvp)
+    let (ticks, home, pvp) = (s.ticks, s.home, if s.house.game.on() { s.house.game.was } else { s.pvp })
     let seen = s.seen.clone()
     let away = s.away.clone()
     let done: Vec<Over> = []
@@ -426,5 +429,5 @@ struct Over { seat: u64, me: Player, pro: Profile, phase: Phase, tally: Tally }
 pub fn House.print(h: House) -> u32 {
     let v = (h.host & 7).to_u32() | bit(h.cheats, 3) | bit(h.lab, 31) | (h.paused & 15).to_u32() << 4 | (h.goes & 255) << 8
     for i in 0..4u64 { v = v ^ (h.allowed[i] << i.to_u32() * 3) ^ bit(h.void[i], 16 + i.to_u32()) ^ bit(h.kicked[i], 20 + i.to_u32()) ^ bit(h.gods[i], 24 + i.to_u32()) ^ h.coats[i] << 28 }
-    v ^ h.pace.to_bits()
+    v ^ h.pace.to_bits() ^ h.game.print()
 }
