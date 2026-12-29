@@ -94,6 +94,8 @@ pub fn App.toasts_up(mut a: App, y0: f32, most: u64) {
         let t = a.toasts[i].t
         let k = sim.smooth(0.0, 0.18, t) * (1.0 - sim.smooth(4.2, 5.0, t))
         let s = a.toasts[i].text.clone()
+        let proof = proof_in(s)
+        if proof >= 0 { y += a.proof_up(proof.to_u32(), cx, y - (1.0 - k) * 10.0, k, t) + 6.0; continue }
         let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
         let w = a.ui.width(BODY, size, s) + 34.0
         a.ui.frame(rect(cx - w * 0.5, y - (1.0 - k) * 10.0, w, size + 14.0), INK, (if a.screen == .Play { 0.82 } else { 0.96 }) * k, 10.0, CREAM, 0.22 * k, 1.2)
@@ -364,6 +366,7 @@ priv fn App.marks(mut a: App, raid: bool) {
         let shown = a.sim.mobs[i].shown
         let mood = a.sim.mobs[i].mood
         if shown < 0.35 || mood == .Dead { continue }
+        if a.set.ring == 1 { a.ring_round(i, shown) }
         let team = if a.testing() { a.sim.mobs[i].whose() } else { sim.COMPANY }
         if team == sim.SELF { continue }
         let kind = a.sim.mobs[i].kind
@@ -411,6 +414,7 @@ priv fn App.marks(mut a: App, raid: bool) {
         if q.luck { a.ui.label(HEAD, 34.0 * (1.0 + 0.6 * (1.0 - sim.smooth(0.0, 0.14, q.t))), x, y - 22.0, "Lucky! $n", GOLD, 1.0 - sim.smooth(0.8, 1.2, q.t), .Mid); continue }
         a.ui.label(HEAD, (if q.crit { 27.0 } else { 19.0 }) * (1.0 + 0.4 * (1.0 - sim.smooth(0.0, 0.12, q.t))), x + 16.0, y, "$n", if q.crit { GOLD } else { CREAM }, 1.0 - sim.smooth(0.45, 0.75, q.t), .Mid)
     }
+    a.captions()
     for p in a.pings {
         let (dx, dz) = art.screen_way(a.scene.turn, p.x - mx, p.z - mz)
         let d = sim.maxf((dx * dx + dz * dz).sqrt(), 0.1)

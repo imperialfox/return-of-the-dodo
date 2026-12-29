@@ -37,9 +37,70 @@ pub fn Ui.snug(u: Ui, font: u32, size: f32, s: str, room: f32) -> f32 {
     if u.big && fit < 20.0 { sim.maxf((fit - 7.0) / 0.65, 1.0) } else { fit }
 }
 
+/// The pages of the panel; `a.tab` holds the choice.
+priv const EASIER: [str; 3] = ["Easier to see", "Easier to hear", "Easier to control"]
+priv const PAGE: u32 = 3860
+
+/// A ring round somebody who is in view, for eyes that lose a figure against the ground: red once it is after the dodo.
+pub fn App.ring_round(mut a: App, i: u64, shown: f32) {
+    let m = a.sim.mobs[i].clone()
+    let (x, y, _d) = a.place(m.x, a.sim.world.y(m.x, m.z) + 0.75, m.z)
+    let r = a.scene.metre(a.ui.h) * (if sim.is_boss(m.kind) { 1.35 } else { 1.0 })
+    let after = m.mood == .Combat || m.mood == .Windup || m.mood == .Charge
+    a.ui.arc(x, y, r, 6.0, 0.0, 1.0, INK, 0.55 * shown)
+    a.ui.arc(x, y, r, 3.0, 0.0, 1.0, if after { RED } else { CREAM }, 0.95 * shown)
+}
+
+/// How fast a trip goes. Only for a dodo on its own and never at the mill, whose nights are counted against each other.
+pub fn App.pace(a: App) -> f32 { if a.set.pace == 0 || a.together() || a.watching() || a.sim.is_horde() || a.sim.phase != .Raid { 1.0 } else if a.set.pace == 1 { 0.85 } else { 0.7 } }
+
 pub fn App.sight_panel(mut a: App) {
-    let b = a.sheet("Easier to see", 760.0, 470.0, false)
+    if a.ui.page != 0 { a.tab = (a.tab + (if a.ui.page > 0 { 1 } else { 2 })) % 3; a.ui.clicks.push(1) }
+    if a.tab > 2 { a.tab = 0 }
+    let small = a.ui.small
+    let b = a.sheet(EASIER[a.tab.to_u64()], 760.0, 470.0, false)
     if a.screen != .Sight { return }
+    // In the heading, because below it every bit of room is taken.
+    let th: f32 = if small { 38.0 } else { 44.0 }
+    let tw: f32 = if small { 82.0 } else { 104.0 }
+    for i in 0..3u32 {
+        let on = a.tab == i
+        if a.ui.button(PAGE + i, rect(b.x + b.w - 44.0 - (3 - i).to_f32() * (tw + 6.0), b.y - th - (if small { 2.0 } else { 7.0 }), tw, th), ["See", "Hear", "Control"][i.to_u64()], if on { GOLD } else { INK2 }, true) { a.tab = i }
+    }
+    if a.tab == 1 { a.hear_page(b) } else if a.tab == 2 { a.play_page(b) } else { a.see_page(b) }
+}
+
+/// A row and what it does, for the pages with room to say so. Returns the choice.
+priv fn App.easier(mut a: App, id: u32, b: Box, k: f32, of: f32, name: str, picks: [str], now: u32, says: str) -> u32 {
+    let small = a.ui.small
+    let tall = b.h / of
+    let y = b.y + k * tall
+    let rh: f32 = if small { 40.0 } else { 48.0 }
+    let v = a.ui.choice(id, rect(b.x, y, b.w, rh), name, picks, now)
+    let _ = a.ui.para(BODY, if small { 14.0 } else { 16.5 }, b.x + 12.0, y + rh + 3.0, b.w - 24.0, says, DIM, 1.0)
+    v
+}
+
+priv fn App.hear_page(mut a: App, b: Box) {
+    a.set.words = a.easier(PAGE + 3, b, 0.0, 2.0, "Sounds in words", ["Off", "On"], a.set.words, "Footsteps, voices, shots and fuses from out of sight are written at the left, each with a dart that points to where it came from. Only what could be heard is written.")
+    // One of each, to see what is meant.
+    let y = b.y + b.h * 0.5
+    let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
+    for (word, turn) in [("Footsteps", 1.2f32), ("Gunshot", -2.2), ("A hissing fuse", 0.1)] {
+        let k: f32 = if a.set.words == 1 { 1.0 } else { 0.4 }
+        a.ui.dart(b.x + 26.0, y, size * 0.72, turn, GOLD, k)
+        a.ui.text(BODY, size, b.x + 46.0, y, word, CREAM, k, .Left)
+        y += size * 1.9
+    }
+}
+
+priv fn App.play_page(mut a: App, b: Box) {
+    a.set.press_run = a.easier(PAGE + 4, b, 0.0, 3.0, "Running, on a keyboard", ["Hold the key", "Press once"], a.set.press_run, "Pressed once, a run lasts until you stand still or press again. Touch and controllers work that way already.")
+    a.set.press_aim = a.easier(PAGE + 5, b, 1.0, 3.0, "Taking careful aim", ["Hold the button", "Press once"], a.set.press_aim, "Pressed once, the gun stays up until you press again, start to run or open a panel. For mouse, keyboard and controller.")
+    a.set.pace = a.easier(PAGE + 6, b, 2.0, 3.0, "Pace of a trip", ["Usual", "A little slower", "Slower"], a.set.pace, "Everybody slows down together, so there is more time to look and to decide. Not on a shared trip, nor at the mill.")
+}
+
+priv fn App.see_page(mut a: App, b: Box) {
     let rh = sim.minf(b.h / 7.0, 54.0)
     a.set.halo = a.ui.slider(SIGHT + 8, rect(b.x, b.y, b.w, rh - 3.0), "Circle round the dodo", a.set.halo)
     a.set.shade = a.ui.slider(SIGHT + 7, rect(b.x, b.y + rh, b.w, rh - 3.0), "Darkness out of sight", a.set.shade)
@@ -52,12 +113,13 @@ pub fn App.sight_panel(mut a: App) {
     a.set.focus = a.ui.choice(FOCUS, rect(b.x + half + 8.0, b.y + 4.0 * rh, half, rh - 3.0), "Dark edges when aiming", ["Off", "On"], a.set.focus)
     a.set.tally = a.ui.choice(SIGHT + 3, rect(b.x, b.y + 5.0 * rh, half, rh - 3.0), "Damage numbers", ["Off", "On"], a.set.tally)
     a.set.compass = a.ui.choice(SIGHT + 4, rect(b.x + half + 8.0, b.y + 5.0 * rh, half, rh - 3.0), "Signs to the ways out", ["Off", "On"], a.set.compass)
+    a.set.ring = a.ui.choice(SIGHT + 5, rect(b.x + half + 8.0, b.y + 6.0 * rh, half, rh - 3.0), "Ring round enemies", ["Off", "On"], a.set.ring)
     // The colours as they are now, to judge by.
     let y = b.y + 6.0 * rh + rh * 0.5
     let x = b.x + 12.0
     for (hex, word) in [(LEAF, "Fine"), (GOLD, "Look here"), (RED, "Trouble")] {
         a.ui.fill(rect(x, y - 8.0, 16.0, 16.0), hex, 1.0, 4.0)
         a.ui.text(BODY, 16.0, x + 24.0, y, word, CREAM, 1.0, .Left)
-        x += a.ui.width(BODY, 16.0, word) + 48.0
+        x += a.ui.width(BODY, 16.0, word) + (if a.ui.small { 38.0 } else { 48.0 })
     }
 }

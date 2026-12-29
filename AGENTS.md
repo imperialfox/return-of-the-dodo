@@ -61,7 +61,8 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Lost property, the trip that risks nothing | `blood test game/sim`, `node tests/loan.cjs mouse`, `touch`, `pad` |
 | What a thing is for, Fill guns, cases for the stash | `blood test game/sim`, `node tests/about.cjs mouse`, `touch`, `pad` |
 | The three health bars and the switch between them | `node tests/vitals.cjs mouse`, `touch`, `pad` |
-| Easier to see: colours, small print, soft flashes, damage numbers | `node tests/sight.cjs mouse`, `touch`, `pad` |
+| Make it easier: colours, small print, soft flashes, sounds in words, press instead of hold, pace | `node tests/sight.cjs mouse`, `touch`, `pad` |
+| Photo mode | `blood test game/app`, `node tests/photo.cjs mouse`, `touch`, `pad` |
 | Up the hatch: kits, cures, the small map, tweaks to the difficulty | `node tests/hatch.cjs mouse`, `touch`, `pad` |
 | Twirl, burst out of a roll, kills in a row, rupees and pick-ups | `blood test game/sim`, `node tests/fidget.cjs mouse`, `touch`, `pad` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |

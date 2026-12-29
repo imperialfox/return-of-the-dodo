@@ -1,0 +1,307 @@
+/// Photo mode: the world holds still, and the camera goes round the dodo instead of standing where the game wants it.
+/// Nothing in here is a rule. The light it borrows is given back before the next tick, and whoever is out of the dodo's sight stays out of the picture.
+namespace app
+
+/// The way in, from the pause menu.
+pub const PHOTO_DOOR: u32 = 3851
+priv const LENS: u32 = 3852
+priv const SHUTTER: u32 = 3857
+priv const HIDE: u32 = 3858
+priv const AGAIN: u32 = 3859
+
+/// How far from the dodo the camera may wander, metres. It takes pictures; it does not scout.
+priv const TETHER: f32 = 9.0
+/// How near the camera comes and how far it goes, metres.
+priv const CLOSEST: f32 = 5.8
+priv const FURTHEST: f32 = 34.0
+/// How far round it goes in a room: the wall behind the camera is only ever built to be looked over.
+priv const ROOM_TURN: f32 = 0.7
+
+priv const LIGHTS: [str; 4] = ["As it is", "Morning", "Late afternoon", "Dusk"]
+priv const STANCES: [str; 4] = ["As it was", "At the camera", "To the side", "Away"]
+priv const FRAMES: [str; 4] = ["None", "Postcard", "Museum label", "Film"]
+
+/// A finger or the mouse as it was in the last picture.
+@derive(Copy)
+priv struct Grasp { id: i32, x: f32, y: f32 }
+
+pub struct Photo {
+    /// Where it was opened from.
+    pub from: Screen
+    /// The camera: how far round, how steep, how far off, and where it looks, from the dodo.
+    pub turn: f32, pub tilt: f32, pub back: f32, pub x: f32, pub z: f32
+    /// Where a zoom is on its way to.
+    goal: f32
+    /// Which of `LIGHTS`, and whether the dark out of sight is lifted.
+    pub light: u32, pub lit: u32
+    pub frame: u32
+    /// The panel is out of the way.
+    pub hidden: bool
+    /// Pictures until one is kept.
+    pub snap: u32
+    /// Seconds since the last one was.
+    since: f32, pub taken: u32
+    held: Vec<Grasp>
+}
+
+pub fn new_photo() -> Photo { Photo { from: .Pause, turn: art.TURN, tilt: art.PITCH, back: 14.0, x: 0.0, z: 0.0, goal: 14.0, light: 0, lit: 0, frame: 0, hidden: false, snap: 0, since: 9.0, taken: 0, held: [] } }
+
+/// A shared trip waits for nobody, so there is no holding still for a picture. Nor in a recording, or before there is a dodo.
+pub fn App.may_pose(a: App) -> bool { !a.together() && !a.watching() && a.has_save }
+
+pub fn App.open_photo(mut a: App) {
+    let from = a.screen
+    let q = new_photo()
+    q.from = from
+    q.frame = a.photo.frame
+    a.photo = move q
+    a.open(.Photo)
+    a.scene.enter_studio(a.poser())
+    a.reframe()
+}
+
+/// The camera where it starts: near, a little low, over the dodo.
+priv fn App.reframe(mut a: App) {
+    a.photo.turn = art.TURN
+    a.photo.tilt = 0.62
+    a.photo.back = if a.ui.small { 10.0 } else { 11.0 }
+    a.photo.goal = a.photo.back
+    a.photo.x = 0.0
+    a.photo.z = 0.0
+}
+
+/// Whose looks are the player's own dodo's.
+priv fn App.poser(a: App) -> u64 { if a.sim.phase == .Base { a.scene.seat } else { a.sim.home } }
+
+pub fn App.shut_photo(mut a: App) {
+    a.scene.leave_studio()
+    a.photo.held.clear()
+    let to = a.photo.from
+    a.open(to)
+    if a.photo.taken > 0 { a.vouch(sim.P_PHOTO) }
+}
+
+/// Keys and buttons in here. Always true while it is open: nothing else is to hear them.
+pub fn App.photo_keys(mut a: App) -> bool {
+    if a.screen != .Photo { return false }
+    // The sticks are the camera's, so only the D-pad chooses.
+    if a.ui.dev == .Pad && a.pad.raw_pad & 0xF000 == 0 || a.ui.dev == .Mouse { a.ui.nav_x = 0; a.ui.nav_y = 0 }
+    if a.photo.snap > 0 { return true }
+    if a.photo.hidden {
+        // Anything that would close the page, or choose something on it, brings it back first.
+        if a.ui.back || a.pad.tap(9) || a.pad.hit(letter('H')) || a.pad.tap(3) || a.pad.tap(0) || a.pad.hit(K_ENTER) { a.photo.hidden = false; a.ui.ok = false; return true }
+    } else if a.ui.back || a.pad.tap(9) { a.shut_photo(); return true } else if a.pad.hit(letter('H')) || a.pad.tap(3) { a.photo.hidden = true }
+    if a.pad.hit(K_SPACE) || a.pad.tap(7) { a.shoot_photo() }
+    true
+}
+
+pub fn App.shoot_photo(mut a: App) { a.photo.snap = 3 }
+
+/// Move the camera with whatever is in hand, and put it there. Just before the picture is built.
+pub fn App.aim_photo(mut a: App, dt: f32) {
+    if a.screen != .Photo { return }
+    a.photo.since += dt
+    let (round, tip, right, down, zoom): (f32, f32, f32, f32, f32) = (0.0, 0.0, 0.0, 0.0, a.pad.zoom_by * 1.4)
+    let p = a.photo.back
+    if a.photo.snap > 0 { zoom = 0.0 } else if a.ui.dev == .Pad {
+        round = a.pad.rx * 1.7 * dt
+        tip = a.pad.ry * 0.9 * dt
+        right = a.pad.lx * p * 0.55 * dt
+        down = a.pad.ly * p * 0.55 * dt
+        zoom += ((if a.pad.btn(4) { 1.0f32 } else { 0.0 }) - (if a.pad.btn(5) { 1.0f32 } else { 0.0 })) * dt * 1.3
+    } else {
+        let step = p * 0.55 * dt
+        if a.pad.key(letter('A')) || a.pad.key(K_LEFT) { right -= step }
+        if a.pad.key(letter('D')) || a.pad.key(K_RIGHT) { right += step }
+        if a.pad.key(letter('W')) || a.pad.key(K_UP) { down -= step }
+        if a.pad.key(letter('S')) || a.pad.key(K_DOWN) { down += step }
+        if a.pad.key(letter('Q')) { round -= 1.5 * dt }
+        if a.pad.key(letter('E')) { round += 1.5 * dt }
+        let (r, t, x, y, z) = a.photo_drag()
+        round += r
+        tip += t
+        right += x
+        down += y
+        zoom += z
+    }
+    if a.photo.snap == 0 {
+        let out = a.sim.world.outdoors()
+        a.photo.goal = sim.clampf(a.photo.goal * zoom.exp(), CLOSEST, if out { FURTHEST } else { 22.0 })
+        a.photo.back = sim.mix(a.photo.back, a.photo.goal, sim.ease(12.0, dt))
+        a.photo.turn = if out { sim.wrap_pi(a.photo.turn + round) } else { sim.clampf(a.photo.turn + round, art.TURN - ROOM_TURN, art.TURN + ROOM_TURN) }
+        a.photo.tilt = sim.clampf(a.photo.tilt + tip, 0.0, 1.35)
+        let (gx, gz) = art.world_way(a.photo.turn, right, down)
+        a.photo.x += gx
+        a.photo.z += gz
+        let far = (a.photo.x * a.photo.x + a.photo.z * a.photo.z).sqrt()
+        if far > TETHER { a.photo.x *= TETHER / far; a.photo.z *= TETHER / far }
+        a.photo.tilt = sim.maxf(a.photo.tilt, art.lowest(a.photo.back))
+    }
+    let (x, z) = (a.sim.me.x + a.photo.x, a.sim.me.z + a.photo.z)
+    a.scene.studio.x = x
+    a.scene.studio.y = a.sim.world.y(x, z)
+    a.scene.studio.z = z
+    a.scene.studio.tilt = a.photo.tilt
+    a.scene.turn = a.photo.turn
+    a.scene.stand(a.photo.back)
+    if a.photo.lit == 1 { a.scene.shade = 0.0 }
+}
+
+/// What the mouse or the fingers did to the picture: round, up and down, sideways, near and far, and zoom.
+/// One finger or the left button goes round. Two fingers or the right button move, and two fingers also pinch.
+priv fn App.photo_drag(mut a: App) -> (f32, f32, f32, f32, f32) {
+    let now: Vec<Grasp> = []
+    let k = 2.0 / a.ui.h
+    let metre = 1.0 / a.scene.metre(a.ui.h)
+    let side = a.photo_box()
+    if a.ui.dev == .Touch {
+        for f in a.ui.fingers {
+            if f.ended || f.fresh && !a.photo.hidden && side.has(f.x, f.y) { continue }
+            let known = f.fresh
+            for g in a.photo.held { if g.id == f.id { known = true } }
+            if known { now.push(Grasp { id: f.id, x: f.x, y: f.y }) }
+        }
+    } else {
+        let on = a.pad.mouse & 3
+        let known = a.pad.mouse_hits & 3 != 0 && (a.photo.hidden || !side.has(a.ui.px, a.ui.py))
+        for g in a.photo.held { if g.id == on.to_i32() { known = true } }
+        if on != 0 && known { now.push(Grasp { id: on.to_i32(), x: a.ui.px, y: a.ui.py }) }
+    }
+    let was = std.mem.replace(mut a.photo.held, now.clone())
+    if now.len() == 1 && was.len() == 1 && now[0].id == was[0].id {
+        let (dx, dy) = (now[0].x - was[0].x, now[0].y - was[0].y)
+        if a.ui.dev != .Touch && now[0].id & 2 != 0 { return (0.0, 0.0, 0.0 - dx * metre, 0.0 - dy * metre / 0.8, 0.0) }
+        return (0.0 - dx * k * 1.3, dy * k * 0.8, 0.0, 0.0, 0.0)
+    }
+    if now.len() >= 2 && was.len() >= 2 && now[0].id == was[0].id && now[1].id == was[1].id {
+        let (dx, dy) = ((now[0].x + now[1].x - was[0].x - was[1].x) * 0.5, (now[0].y + now[1].y - was[0].y - was[1].y) * 0.5)
+        let wide = sim.maxf(sim.dist(now[0].x, now[0].y, now[1].x, now[1].y), 20.0)
+        let before = sim.maxf(sim.dist(was[0].x, was[0].y, was[1].x, was[1].y), 20.0)
+        return (0.0, 0.0, 0.0 - dx * metre, 0.0 - dy * metre / 0.8, 0.0 - (wide / before).ln())
+    }
+    (0.0, 0.0, 0.0, 0.0, 0.0)
+}
+
+/// The hour to draw by. Only a picture out of doors has one.
+pub fn App.photo_hour(a: App) -> u32 { if a.screen == .Photo && a.photo.light > 0 && a.sim.world.outdoors() { a.photo.light - 1 } else { a.sim.hour } }
+
+/// Nothing red over the picture, and nothing narrowed for taking aim: that is about the dodo's health, not its looks.
+pub fn App.clear_glass(mut a: App) { if a.screen == .Photo { for i in [60u64, 61, 62, 100, 101, 102] { a.scene.frame[i] = 0.0 } } }
+
+// ── the panel ────────────────────────────────────────────────────────
+
+priv fn App.photo_rows(a: App) -> f32 { if a.sim.world.outdoors() { 4.0 } else { 2.0 } }
+
+priv fn App.photo_box(a: App) -> Box {
+    let small = a.ui.small
+    let w: f32 = if small { 264.0 } else { 330.0 }
+    let rh: f32 = if small { 41.0 } else { 46.0 }
+    let h = (a.photo_rows() + 2.0) * rh + (if small { 50.0 } else { 72.0 })
+    rect(a.ui.w - a.ui.r - w - (if small { 8.0 } else { 20.0 }), a.ui.t + (if small { 8.0 } else { 20.0 }), w, h)
+}
+
+pub fn App.photo_panel(mut a: App) {
+    a.photo_frame()
+    if a.photo.snap > 0 {
+        a.photo.snap -= 1
+        // The panel has been out of the picture for two of them by now.
+        if a.photo.snap == 0 { a.asks |= 131072; a.photo.taken += 1; a.photo.since = 0.0; a.cue(number(.Dry), 0.6, 0.0, 0.0, 0.0) }
+        return
+    }
+    let small = a.ui.small
+    // A blink of white, softer for whoever has asked for that.
+    let gone = a.photo.since - a.ui.dt
+    if a.photo.taken > 0 && gone < 0.35 { a.ui.fill(rect(0.0, 0.0, a.ui.w, a.ui.h), 0xffffff, (1.0 - sim.sat(gone / 0.35)) * (if a.set.calm == 1 { 0.15 } else { 0.55 }), 0.0) }
+    if a.photo.hidden {
+        // A finger has no key to bring it back with.
+        if a.ui.dev == .Touch {
+            let b = rect(a.ui.w - a.ui.r - 118.0, a.ui.t + 8.0, 110.0, 42.0)
+            if a.ui.button(HIDE, b, "Options", INK2, true) { a.photo.hidden = false }
+            if a.ui.button(SHUTTER, rect(b.x, b.y + 50.0, b.w, 42.0), "Take it", GOLD, true) { a.shoot_photo() }
+        }
+        return
+    }
+    let b = a.photo_box()
+    a.ui.pane(b, MAIN)
+    let head: f32 = if small { 42.0 } else { 54.0 }
+    let rh: f32 = if small { 41.0 } else { 46.0 }
+    let x = b.x + 10.0
+    let w = b.w - 20.0
+    a.ui.text(HEAD, if small { 20.0 } else { 26.0 }, x + 6.0, b.y + head * 0.5, "Photograph", CREAM, 1.0, .Left)
+    let c = rect(b.x + b.w - head + 2.0, b.y + 5.0, head - 10.0, head - 10.0)
+    let hit = a.ui.nub(1, c)
+    if hit.hot { a.ui.fill(c, CREAM, 0.12, 10.0) }
+    a.ui.sym(head * 0.42, c.x + c.w * 0.5, c.y + c.h * 0.5, S_CLOSE, CREAM, 0.9)
+    if hit.click { a.shut_photo(); return }
+    let y = b.y + head
+    a.scene.studio.look = a.ui.choice(LENS, rect(x, y, w, rh - 3.0), "The dodo looks", STANCES, a.scene.studio.look)
+    y += rh
+    a.photo.frame = a.ui.choice(LENS + 1, rect(x, y, w, rh - 3.0), "Border", FRAMES, a.photo.frame)
+    y += rh
+    if a.sim.world.outdoors() {
+        a.photo.light = a.ui.choice(LENS + 2, rect(x, y, w, rh - 3.0), "Light", LIGHTS, a.photo.light)
+        y += rh
+        a.photo.lit = a.ui.choice(LENS + 3, rect(x, y, w, rh - 3.0), "Out of sight", ["Dark", "Lit"], a.photo.lit)
+        y += rh
+    }
+    let half = (w - 8.0) * 0.5
+    if a.ui.button(SHUTTER, rect(x, y + 1.0, w, rh - 5.0), "Take the picture", GOLD, true) { a.shoot_photo() }
+    y += rh
+    if a.ui.button(AGAIN, rect(x, y + 1.0, half, rh - 5.0), "Start over", INK2, true) { a.reframe(); a.photo.light = 0; a.photo.lit = 0; a.scene.studio.look = 0 }
+    if a.ui.button(HIDE, rect(x + half + 8.0, y + 1.0, half, rh - 5.0), "Hide this", INK2, true) { a.photo.hidden = true }
+    let says = if a.ui.dev == .Touch { "Drag to go round, two fingers to move and zoom" } else if a.ui.dev == .Pad { "${a.button_for(7)} takes it. Sticks move and turn, ${a.button_for(4)} and ${a.button_for(5)} zoom, ${a.button_for(3)} hides this" } else { "Space takes it. Drag to go round, right button or W A S D to move, wheel to zoom, H hides this" }
+    let size: f32 = if small { 14.0 } else { 17.0 }
+    let long = a.ui.width(BODY, size, says) + 30.0
+    // Along the top, clear of what a border says at the foot.
+    let mid = a.ui.l + (b.x - a.ui.l) * 0.5
+    let top = a.ui.t + (if small { 23.0 } else { 38.0 })
+    a.ui.frame(rect(mid - long * 0.5, top - 15.0, long, 30.0), INK, 0.72, 10.0, CREAM, 0.16, 1.2)
+    a.ui.text(BODY, size, mid, top, says, CREAM, 1.0, .Mid)
+}
+
+/// What the picture is of.
+priv fn App.scenery_name(a: App) -> str {
+    let m = a.sim.world.map
+    if sim.is_region(m) { "the ${sim.place_of(m).name}" } else if m == 1 { "the Nest" } else if m == sim.MILL { "the Old Mill" } else { "the Test Room" }
+}
+
+/// The border, which is part of the picture and stays when the panel goes.
+priv fn App.photo_frame(mut a: App) {
+    let (w, h) = (a.ui.w, a.ui.h)
+    let k = h / 420.0
+    if a.photo.frame == 1 {
+        let m = 13.0 * k
+        let foot = 62.0 * k
+        let paper: u32 = 0xf3e7cb
+        a.ui.fill(rect(0.0, 0.0, w, m), paper, 1.0, 0.0)
+        a.ui.fill(rect(0.0, 0.0, m, h), paper, 1.0, 0.0)
+        a.ui.fill(rect(w - m, 0.0, m, h), paper, 1.0, 0.0)
+        a.ui.fill(rect(0.0, h - foot, w, foot), paper, 1.0, 0.0)
+        a.ui.print_line(HEAD, 25.0 * k, m + 12.0 * k, h - foot * 0.60, "Greetings from ${a.scenery_name()}", 0x2f5a5c, .Left)
+        a.ui.print_line(BODY, 13.0 * k, m + 12.0 * k, h - foot * 0.22, "Wish you were here. There used to be more of us.", 0x5b4a35, .Left)
+        // The stamp.
+        let s = rect(w - m - 54.0 * k, h - foot - 14.0 * k, 46.0 * k, 58.0 * k)
+        a.ui.frame(s, 0xc8553a, 1.0, 2.0, paper, 1.0, 3.0 * k)
+        a.ui.sym(25.0 * k, s.x + s.w * 0.5, s.y + 24.0 * k, S_BEAK, paper, 1.0)
+        a.ui.print_line(HEAD, 9.0 * k, s.x + s.w * 0.5, s.y + 47.0 * k, "1 rupee", paper, .Mid)
+    } else if a.photo.frame == 2 {
+        let q = rect(w * 0.5 - 150.0 * k, h - 80.0 * k, 300.0 * k, 62.0 * k)
+        a.ui.glow(rect(q.x, q.y + 3.0 * k, q.w, q.h), 0x000000, 0.5, 5.0, 12.0)
+        a.ui.frame(q, 0xc9a35a, 1.0, 4.0, 0x6d4f22, 1.0, 1.6 * k)
+        for e in [q.x + 9.0 * k, q.x + q.w - 9.0 * k] { a.ui.fill(rect(e - 3.0 * k, q.y + q.h * 0.5 - 3.0 * k, 6.0 * k, 6.0 * k), 0x6d4f22, 1.0, 3.0 * k) }
+        a.ui.print_line(HEAD, 19.0 * k, w * 0.5, q.y + 21.0 * k, "Raphus cucullatus", 0x2c2010, .Mid)
+        a.ui.print_line(BODY, 12.5 * k, w * 0.5, q.y + 43.0 * k, "Extinct since 1662. Photograph undated.", 0x2c2010, .Mid)
+    } else if a.photo.frame == 3 {
+        let m = h * 0.115
+        a.ui.fill(rect(0.0, 0.0, w, m), 0x000000, 1.0, 0.0)
+        a.ui.fill(rect(0.0, h - m, w, m), 0x000000, 1.0, 0.0)
+    }
+}
+
+/// Print on paper keeps its size whatever the player's small print is set to.
+priv fn Ui.print_line(mut u: Ui, font: u32, size: f32, x: f32, y: f32, s: str, hex: u32, align: Align) {
+    let big = u.big
+    u.big = false
+    u.text(font, size, x, y, s, hex, 1.0, align)
+    u.big = big
+}
