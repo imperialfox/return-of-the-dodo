@@ -86,6 +86,14 @@ pub fn inside(name: str) -> str {
     "t$rest"
 }
 
+/// A way out as it reads after "by": "the hollow tree", "the Culvert".
+pub fn way_by(name: str) -> str {
+    if name.starts_with("The ") || name.len() == 0 { return inside(name) }
+    let first: str = name[0..1]
+    let rest: str = name[1..name.len()]
+    "the ${first.lower()}$rest"
+}
+
 pub fn App.toasts_up(mut a: App, y0: f32, most: u64) { a.toasts_by(y0, most, a.ui.w) }
 
 /// The same, ending left of `edge`, where a button begins.
@@ -272,6 +280,27 @@ pub fn App.key_row(mut a: App, x0: f32, cy: f32, size: f32, list: Vec<(str, str)
         x += a.ui.width(BODY, size, say) + 16.0
     }
     x - x0 - 16.0
+}
+
+/// A line of help on a strip `tall` high, its middle at `mid`, `cy`.
+pub fn App.help_row(mut a: App, mid: f32, cy: f32, size: f32, tall: f32, list: Vec<(str, str)>) {
+    let w = a.key_row(0.0, 0.0, size, list, false)
+    a.ui.pane(rect(mid - w * 0.5 - 12.0, cy - tall * 0.5, w + 24.0, tall), LESSER)
+    let _ = a.key_row(mid - w * 0.5, cy, size, list, true)
+}
+
+/// A button with its key on a cap before the word. Without a key it is a button like any other.
+pub fn App.key_button(mut a: App, id: u32, b: Box, key: str, word: str, hex: u32) -> bool {
+    if key.len() == 0 { return a.ui.button(id, b, word, hex, true) }
+    let hit = a.ui.button(id, b, "", hex, true)
+    let cap = sim.maxf(a.ui.width(HEAD, 14.0, key) + 14.0, 24.0) + 6.0
+    let size = sim.minf(b.h * 0.46, 19.0)
+    let room = b.w - 12.0 - cap
+    if a.ui.width(HEAD, size, word) > room { size *= room / a.ui.width(HEAD, size, word) }
+    let x = b.x + (b.w - cap - a.ui.width(HEAD, size, word)) * 0.5
+    let _ = a.key_cap(x, b.y + b.h * 0.5, key)
+    a.ui.text(HEAD, size, x + cap, b.y + b.h * 0.5, word, if hex == GOLD || hex == LEAF { INK } else { CREAM }, 1.0, .Left)
+    hit
 }
 
 /// Where something `w` wide and `tall` to either side of `y0` has to go so that no message lies on it: below them, but never down over the dodo.
@@ -724,7 +753,7 @@ priv fn App.exit_state(mut a: App) {
     if say.len() > 0 { a.ui.label(HEAD, 19.0, a.left_of_map(a.ui.width(HEAD, 19.0, say) * 0.5), y, say, 0xffb09e, 1.0, .Mid) }
     if a.sim.exit == a.sim.barred || !a.sim.exit_ready(a.sim.exit) { return }
     let t = a.sim.exit_t / sim.exit_time(e.kind)
-    let name = "Leaving by ${inside(sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0)}"
+    let name = "Leaving by ${way_by(sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0)}"
     a.ui.label(HEAD, 24.0, a.left_of_map(a.ui.width(HEAD, 24.0, name) * 0.5), y - 26.0, name, LEAF, 1.0, .Mid)
     let half: f32 = if a.ui.small && a.screen == .Map { 95.0 } else { 130.0 }
     // On a phone the dodo is just below, so the seconds go beside the bar.

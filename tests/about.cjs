@@ -32,7 +32,7 @@ const thing = ([id, n = 1, more = {}] = [0, 0]) => ({ id, n, cond: 1, load: 0, r
 
   // The page about a gun, and back to the same square.
   await choose(PACK + 1); await step(3); await tidy('the pockets'); await shot('pockets');
-  const door = (await h.controls()).c[ABOUT]; if (pad) check((await text()).includes('What is it for? (LT)'), 'a card says which button opens it', await text()); else check(door && door[3] >= 38 && door[2] >= 100, 'a card has a way in, wide enough for a thumb', door);
+  const door = (await h.controls()).c[ABOUT]; if (pad) check(/What is it for\?/.test(await text()) && /\bLT\b/.test(await text()), 'a card says which button opens it', await text()); else check(door && door[3] >= 38 && door[2] >= 100, 'a card has a way in, wide enough for a thumb', door);
   await ask(); check(await state() === 25, 'it opens the page', await state()); await shot('gun');
   let t = await text(); check(/Rounds that fit/.test(t) && /Light rounds, hard/.test(t) && /Biscuit tin/.test(t) && !/Shells/.test(t), 'a gun lists its rounds and parts, and no others', t); check(/you have 310/.test(t), 'and how many there are', t); await tidy('the page');
   if (pad) await h.press(1); else await h.hit(1); await step(3); check(await state() === 2 && /What is it for/.test(await text()), 'closing leads back to the same thing', await state());

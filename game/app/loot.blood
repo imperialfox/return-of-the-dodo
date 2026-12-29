@@ -250,15 +250,15 @@ pub fn App.grab_buttons(mut a: App, r: Box) {
     let pad = a.ui.dev == .Pad
     let left = rect(r.x, r.y, w, r.h)
     let right = rect(r.x + w + 8.0, r.y, w, r.h)
-    if a.ui.button(40, left, if pad { "Take all (Y)" } else { "Take all" }, LEAF, true) || a.ui.extra { a.tell(sim.simply(.TakeAll)) }
-    if a.ui.button(PRIZES, right, if pad { a.ui.grips("Valuables (RT)") } else if a.ui.dev == .Mouse { "Valuables (${a.key_for(letter('V'))})" } else { "Valuables" }, GOLD, true) { a.loot.at = 0; a.loot.full = false; a.snatch(false) }
+    if a.key_button(40, left, if pad { "Y" } else { "" }, "Take all", LEAF) || a.ui.extra { a.tell(sim.simply(.TakeAll)) }
+    if a.key_button(PRIZES, right, if pad { a.ui.grips("RT") } else if a.ui.dev == .Mouse { a.key_for(letter('V')) } else { "" }, "Valuables", GOLD) { a.loot.at = 0; a.loot.full = false; a.snatch(false) }
     let on = if a.loot.grab == .All { left } else { right }
     if a.loot.grab != .No { a.ui.fill(rect(on.x, on.y, on.w * (if a.loot.grab == .All { sim.sat(a.loot.held / HANG_ON) } else { 1.0 }), on.h), CREAM, 0.35, 9.0) }
 }
 
 /// The line along the bottom while something is open and nothing is chosen.
-pub fn App.grab_help(a: App) -> str {
-    if a.ui.dev == .Pad { "Keep ${a.button_for(0)} held as you open something to take it all, or hold ${a.ui.grips("RT")} for the valuables. A sends one across, B closes." }
-    else if a.ui.dev == .Touch { "Tap to choose, tap again to send it across. Hold a button to go on taking." }
-    else { "Keep ${a.key_for(letter('F'))} held as you open something to take it all, or hold ${a.key_for(letter('V'))} for the valuables. Shift-click sends one across." }
+pub fn App.grab_help(a: App) -> Vec<(str, str)> {
+    if a.ui.dev == .Pad { [("A", "Send one across"), (a.button_for(0), "Hold while opening: take all"), (a.ui.grips("RT"), "Hold: valuables"), ("B", "Close")] }
+    else if a.ui.dev == .Touch { [("", "Tap to choose, tap again to send it across. Hold a button to go on taking.")] }
+    else { [("Shift-click", "Send one across"), (a.key_for(letter('F')), "Hold while opening: take all"), (a.key_for(letter('V')), "Hold: valuables")] }
 }
