@@ -14,41 +14,39 @@ priv struct Garb {
     pub fat: f32, pub hem: f32
 }
 
-priv fn garb(v: u32) -> Garb {
-    if v == 4 { Garb { fur: 0x8d7b6a, pale: 0xc4b49e, skin: 0xd99a8a, coat: 0x687040, dark: 0x4f552d, trim: 0x7b8252, legs: 0x473d30, boots: 0x33271f, fat: 1.0, hem: 0.175 } }
-    else if v == 5 { Garb { fur: 0x978d82, pale: 0xc9c0b2, skin: 0xd99a8a, coat: 0x2c3044, dark: 0x1d202e, trim: 0x3a3f56, legs: 0x2f2b2c, boots: 0x1f1b1b, fat: 0.90, hem: 0.27 } }
-    else if v == 6 { Garb { fur: 0x947f69, pale: 0xcdbda5, skin: 0xe0a294, coat: 0xa68e66, dark: 0x846f4c, trim: 0xb59f78, legs: 0x5c4e3e, boots: 0xd99a8a, fat: 0.94, hem: 0.185 } }
-    else if v == 7 { Garb { fur: 0x7c6a5b, pale: 0xb8a690, skin: 0xd08e7e, coat: 0x8f2028, dark: 0x6d161d, trim: 0xc0892c, legs: 0x35302f, boots: 0x231c1b, fat: 1.32, hem: 0.21 } }
+priv fn garb(kind: u32) -> Garb {
+    if kind == sim.CLERK { Garb { fur: 0x8d7b6a, pale: 0xc4b49e, skin: 0xd99a8a, coat: 0x687040, dark: 0x4f552d, trim: 0x7b8252, legs: 0x473d30, boots: 0x33271f, fat: 1.0, hem: 0.175 } }
+    else if kind == sim.AUDITOR { Garb { fur: 0x978d82, pale: 0xc9c0b2, skin: 0xd99a8a, coat: 0x2c3044, dark: 0x1d202e, trim: 0x3a3f56, legs: 0x2f2b2c, boots: 0x1f1b1b, fat: 0.90, hem: 0.27 } }
+    else if kind == sim.TEMP { Garb { fur: 0x947f69, pale: 0xcdbda5, skin: 0xe0a294, coat: 0xa68e66, dark: 0x846f4c, trim: 0xb59f78, legs: 0x5c4e3e, boots: 0xd99a8a, fat: 0.94, hem: 0.185 } }
+    else if kind == sim.FACTOR { Garb { fur: 0x7c6a5b, pale: 0xb8a690, skin: 0xd08e7e, coat: 0x8f2028, dark: 0x6d161d, trim: 0xc0892c, legs: 0x35302f, boots: 0x231c1b, fat: 1.32, hem: 0.21 } }
     else { Garb { fur: 0x957f68, pale: 0xc7b69d, skin: 0xd99a8a, coat: 0x246661, dark: 0x184a47, trim: 0xc0892c, legs: 0x4e4132, boots: 0x5a3a24, fat: 0.93, hem: 0.24 } }
 }
 
-pub fn rat(v: u32) -> Ape {
-    let g = garb(v)
-    let q = Ape { size: 1.12, hip: 0.345, leg_x: 0.085, thigh: 0.155, shin: 0.14, ankle: 0.05, arm_x: 0.185, arm_y: 0.375, upper: 0.175, fore: 0.185, neck: 0.425, neck_z: 0.03, lean: 0.06, tail_y: -0.02, tail_z: -0.12, grip_x: -0.12, grip_y: 0.60, grip_z: 0.29, reach: 0.16, long: false, heft: 0.45, head: 1.0, skirt: true }
-    if v == 5 { q.size = 1.20; q.hip = 0.40; q.thigh = 0.185; q.shin = 0.165; q.arm_x = 0.172; q.grip_y = 0.66; q.grip_z = 0.27; q.reach = 0.26; q.heft = 0.2 }
-    if v == 6 { q.size = 1.04; q.head = 1.08; q.lean = 0.10; q.heft = 0.3 }
-    if v == 7 { q.size = 1.68; q.hip = 0.36; q.leg_x = 0.115; q.arm_x = 0.243; q.neck_z = 0.045; q.grip_x = -0.16; q.grip_z = 0.35; q.lean = 0.02; q.heft = 1.0; q.reach = 0.24 }
-    if v == 8 { q.size = 1.68; q.hip = 0.40; q.thigh = 0.185; q.shin = 0.165; q.arm_x = 0.178; q.grip_y = 0.66; q.lean = 0.03; q.heft = 0.3 }
-    let _f = g.fat
+pub fn rat(kind: u32) -> Ape {
+    let q = Ape { size: 1.12, hip: 0.345, leg_x: 0.085, thigh: 0.155, shin: 0.14, ankle: 0.05, arm_x: 0.185, arm_y: 0.375, upper: 0.175, fore: 0.185, neck: 0.425, neck_z: 0.03, lean: 0.06, tail_y: -0.02, tail_z: -0.12, grip_x: -0.12, grip_y: 0.60, grip_z: 0.29, reach: 0.16, heft: 0.45, head: 1.0, skirt: true }
+    if kind == sim.AUDITOR { q.size = 1.20; q.hip = 0.40; q.thigh = 0.185; q.shin = 0.165; q.arm_x = 0.172; q.grip_y = 0.66; q.grip_z = 0.27; q.reach = 0.26; q.heft = 0.2 }
+    if kind == sim.TEMP { q.size = 1.04; q.head = 1.08; q.lean = 0.10; q.heft = 0.3 }
+    if kind == sim.FACTOR { q.size = 1.68; q.hip = 0.36; q.leg_x = 0.115; q.arm_x = 0.243; q.neck_z = 0.045; q.grip_x = -0.16; q.grip_z = 0.35; q.lean = 0.02; q.heft = 1.0; q.reach = 0.24 }
+    if kind == sim.CARTOGRAPHER { q.size = 1.68; q.hip = 0.40; q.thigh = 0.185; q.shin = 0.165; q.arm_x = 0.178; q.grip_y = 0.66; q.lean = 0.03; q.heft = 0.3 }
     q
 }
 
-pub fn Pen.rat_part(mut p: Pen, v: u32, part: u32) {
-    if part == BODY { p.rat_coat(v) }
-    else if part == HEAD { p.rat_face(v) }
-    else if part == TAIL { p.rat_tail(v) }
-    else if part == SKIRT { p.rat_skirt(v) }
-    else if part < TAIL { p.rat_limb(v, part) }
+pub fn Pen.rat_part(mut p: Pen, kind: u32, part: u32) {
+    if part == BODY { p.rat_coat(kind) }
+    else if part == HEAD { p.rat_face(kind) }
+    else if part == TAIL { p.rat_tail(kind) }
+    else if part == SKIRT { p.rat_skirt(kind) }
+    else if part < TAIL { p.rat_limb(kind, part) }
 }
 
 /// The body under the clothes, hips at the middle.
-priv fn rat_trunk(v: u32) -> Clay {
-    let f = garb(v).fat
-    let c = clay(if v == 7 { 0x3a322e } else { CLOTH_WHITE }, 0.93, 0.018)
+priv fn rat_trunk(kind: u32) -> Clay {
+    let f = garb(kind).fat
+    let c = clay(if kind == sim.FACTOR { 0x3a322e } else { CLOTH_WHITE }, 0.93, 0.018)
     c.twin = true
     c.egg(0.0, 0.03, 0.0, 0.165 * f, 0.14, 0.150 * f, 0.0)
     c.egg(0.0, 0.22, 0.005, 0.165 * f, 0.20, 0.150 * f, 0.10)
-    if v == 7 { c.egg(0.0, 0.11, 0.055, 0.19, 0.17, 0.175, 0.08) }
+    if kind == sim.FACTOR { c.egg(0.0, 0.11, 0.055, 0.19, 0.17, 0.175, 0.08) }
     c.egg(0.105 * f, 0.345, 0.0, 0.082, 0.072, 0.080, 0.07)
     c.bone(0.0, 0.34, 0.0, 0.10 * f, 0.0, 0.43, 0.025, 0.088, 0.05)
     move c
@@ -64,16 +62,16 @@ priv fn front_of(on: Clay, x: f32, y: f32) -> f32 {
 /// A brass button on whatever is there.
 priv fn Pen.stud(mut p: Pen, k: M, on: Clay, out: f32, x: f32, y: f32, r: f32) { p.paint(GILT, 0.3); p.orb(k, x, y, front_of(on, x, y) + out, r, r, r * 0.6, 8) }
 
-priv fn Pen.rat_coat(mut p: Pen, v: u32) {
+priv fn Pen.rat_coat(mut p: Pen, kind: u32) {
     let k = p.m
-    let g = garb(v)
+    let g = garb(kind)
     let f = g.fat
-    let body = rat_trunk(v)
-    let under = rat_trunk(v)
+    let body = rat_trunk(kind)
+    let under = rat_trunk(kind)
     body.spot(0.0, -0.08, 0.0, 0.16 * f, g.legs, 1.0)
     // Open over the chest: narrow and buttoned for the staff, wide for those who have a waistcoat to show.
-    let wide = v >= 7
-    let vee: f32 = if wide { 0.105 } else if v == 6 { 0.075 } else { 0.082 }
+    let wide = kind == sim.FACTOR || kind == sim.CARTOGRAPHER
+    let vee: f32 = if wide { 0.105 } else if kind == sim.TEMP { 0.075 } else { 0.082 }
     let coat = body.over(0.020, g.coat, 0.93, 0.0155)
     coat.block(0.0, 0.17, 0.0, 0.7, 0.235, 0.7, 0.01, 0.012)
     coat.trim()
@@ -94,7 +92,7 @@ priv fn Pen.rat_coat(mut p: Pen, v: u32) {
     for (x, y, r) in [(0.088f32, 0.384f32, 0.024f32), (0.068, 0.340, 0.027)] { way.push((x * f, y, front_of(under, x * f, y) + 0.012, r)) }
     way.push((low.0, low.1, front_of(under, low.0, low.1) + 0.014, 0.013))
     for i in 0..way.len() - 1 { let (q, w) = (way[i], way[i + 1]); collar.bone(q.0, q.1, q.2, q.3, w.0, w.1, w.2, w.3, 0.012) }
-    let belt = band(body, 0.031, if v == 7 { 0x1f1b1b } else if v == 6 { g.dark } else { 0x4b2d1a }, 0.55, 0.000, 0.050, 0.0135)
+    let belt = band(body, 0.031, if kind == sim.FACTOR { 0x1f1b1b } else if kind == sim.TEMP { g.dark } else { 0x4b2d1a }, 0.55, 0.000, 0.050, 0.0135)
     if !wide {
         // One side buttoned over the other.
         let fold = body.over(0.028, g.coat, 0.93, 0.0125)
@@ -117,7 +115,7 @@ priv fn Pen.rat_coat(mut p: Pen, v: u32) {
     all.push(move belt)
     all.push(move flap)
     // A tie for the desk, a cravat for the bosses, a scarf of nobody's for the temp.
-    if v == 6 {
+    if kind == sim.TEMP {
         let scarf = clay(0x8a4a38, 0.95, 0.0135)
         scarf.twin = true
         scarf.egg(0.0, 0.400, 0.030, 0.118, 0.036, 0.108, 0.0)
@@ -131,15 +129,15 @@ priv fn Pen.rat_coat(mut p: Pen, v: u32) {
         frill.egg(0.0, 0.290, z + 0.010, 0.032, 0.036, 0.018, 0.02)
         all.push(move frill)
     } else {
-        let tie = body.over(0.013, if v == 4 { 0x3a2f28 } else { 0x9c2f2b }, 0.8, 0.0105)
+        let tie = body.over(0.013, if kind == sim.CLERK { 0x3a2f28 } else { 0x9c2f2b }, 0.8, 0.0105)
         tie.block(0.0, 0.33, 0.2, 0.021, 0.075, 0.17, 0.006, 0.006)
         tie.trim()
-        let knot = clay(if v == 4 { 0x3a2f28 } else { 0x9c2f2b }, 0.8, 0.0110)
+        let knot = clay(if kind == sim.CLERK { 0x3a2f28 } else { 0x9c2f2b }, 0.8, 0.0110)
         knot.egg(0.0, 0.392, front_of(under, 0.0, 0.392) + 0.010, 0.025, 0.021, 0.018, 0.0)
         all.push(move tie)
         all.push(move knot)
     }
-    if v == 4 {
+    if kind == sim.CLERK {
         // Two pouches on the belt: he has been told to expect trouble.
         let pouch = clay(0x7a4c2b, 0.7, 0.0125)
         pouch.twin = true
@@ -148,7 +146,7 @@ priv fn Pen.rat_coat(mut p: Pen, v: u32) {
         pouch.block(0.0, 0.019, 0.004, 0.037, 0.018, 0.024, 0.009, 0.004)
         all.push(move pouch)
     }
-    if v == 5 {
+    if kind == sim.AUDITOR {
         // The satchel with everybody's figures in it, on a long strap.
         let strap = body.over(0.040, LEATHER, 0.65, 0.0130)
         strap.twin = false
@@ -165,7 +163,7 @@ priv fn Pen.rat_coat(mut p: Pen, v: u32) {
         all.push(move bag)
         all.push(move lid)
     }
-    if v == 7 {
+    if kind == sim.FACTOR {
         let board = clay(GILT, 0.38, 0.0130)
         board.twin = true
         board.m = M.at(0.232, 0.462, 0.0).roll(-0.30)
@@ -180,7 +178,7 @@ priv fn Pen.rat_coat(mut p: Pen, v: u32) {
         sash.trim()
         all.push(move sash)
     }
-    if v == 8 {
+    if kind == sim.CARTOGRAPHER {
         let straps = body.over(0.040, LEATHER, 0.7, 0.0130)
         straps.block(0.115, 0.30, 0.0, 0.017, 0.16, 0.6, 0.006, 0.010)
         straps.trim()
@@ -202,11 +200,11 @@ priv fn Pen.rat_coat(mut p: Pen, v: u32) {
     p.cast(all)
     p.m = k
     if wide {
-        for i in 0..3u32 { p.stud(k, under, 0.003, 0.0, 0.085 + i.to_f32() * 0.065, if v == 7 { 0.015 } else { 0.012 }) }
+        for i in 0..3u32 { p.stud(k, under, 0.003, 0.0, 0.085 + i.to_f32() * 0.065, if kind == sim.FACTOR { 0.015 } else { 0.012 }) }
         for i in 0..3u32 { for s in [-1.0f32, 1.0] { p.stud(k, under, 0.024, s * 0.092 * f, 0.10 + i.to_f32() * 0.070, 0.012) } }
     } else { for i in 0..3u32 { p.stud(k, under, 0.032, 0.028, 0.092 + i.to_f32() * 0.062, 0.0125) } }
-    p.buckle(k.go(0.0, 0.025, front_of(under, 0.0, 0.025) + 0.031), if v == 7 { 1.25 } else { 0.9 })
-    if v == 7 {
+    p.buckle(k.go(0.0, 0.025, front_of(under, 0.0, 0.025) + 0.031), if kind == sim.FACTOR { 1.25 } else { 0.9 })
+    if kind == sim.FACTOR {
         // Fringe on the shoulders, and one medal, awarded by himself.
         p.paint(0xb07f28, 0.45)
         for s in [-1.0f32, 1.0] { for i in 0..7u32 { let a = (i.to_f32() - 3.0) * 0.42; p.m = k.go(s * (0.232 + a.cos() * 0.080), 0.405 - a.cos() * 0.022, a.sin() * 0.074); p.tube(0.012, 0.014, 0.046, 6) } }
@@ -217,7 +215,7 @@ priv fn Pen.rat_coat(mut p: Pen, v: u32) {
         p.paint(GILT, 0.25)
         p.orb(k, 0.129, 0.246, z + 0.026, 0.021, 0.021, 0.008, 10)
     }
-    if v == 8 {
+    if kind == sim.CARTOGRAPHER {
         // Maps, rolled, and more of them than any island needs.
         let rolls: [(f32, f32, f32, f32); 4] = [(-0.075, -0.215, 0.26, 0.16), (0.010, -0.250, 0.33, -0.05), (0.080, -0.210, 0.23, -0.20), (-0.020, -0.180, 0.20, 0.05)]
         for (x, z, h, tip) in rolls {
@@ -234,11 +232,11 @@ priv fn Pen.rat_coat(mut p: Pen, v: u32) {
 }
 
 /// Half the skirt of a coat, the half on +x, hung from the hip so that it swings with the leg under it.
-priv fn Pen.rat_skirt(mut p: Pen, v: u32) {
-    let g = garb(v)
+priv fn Pen.rat_skirt(mut p: Pen, kind: u32) {
+    let g = garb(kind)
     let rows: u32 = if p.coarse > 1.0 { 5 } else { 9 }
     let cols: u32 = if p.coarse > 1.0 { 13 } else { 26 }
-    let gap: f32 = if v == 7 || v == 8 { 0.36 } else { 0.10 }
+    let gap: f32 = if kind == sim.FACTOR || kind == sim.CARTOGRAPHER { 0.36 } else { 0.10 }
     for side in 0..2u32 {
         // The lining is the same cloth a little further in.
         let inner = side == 1
@@ -251,13 +249,13 @@ priv fn Pen.rat_skirt(mut p: Pen, v: u32) {
                 let a = gap + 0.05 * t + (sim.PI + 0.14 - gap) * u
                 let wave = (a * 6.0 + 0.6).sin() * 0.011 * t * t
                 let r = 0.022 + 0.052 * t.pow(0.8) + wave - (if inner { 0.010 } else { 0.0 })
-                let (rx, rz) = (0.160 * g.fat + r, (if v == 7 { 0.215 } else { 0.150 * g.fat }) + r)
+                let (rx, rz) = (0.160 * g.fat + r, (if kind == sim.FACTOR { 0.215 } else { 0.150 * g.fat }) + r)
                 let slope = (a * 6.0 + 0.6).cos() * 0.30 * t
                 let (nx, nz) = (a.sin() + a.cos() * -slope, a.cos() + a.sin() * slope)
                 let q: f32 = if inner { -1.0 } else { 1.0 }
-                p.paint(if inner { g.dark } else if j + 1 >= rows && v >= 7 { g.trim } else { g.coat }, 0.93)
+                p.paint(if inner { g.dark } else if j + 1 >= rows && (kind == sim.FACTOR || kind == sim.CARTOGRAPHER) { g.trim } else { g.coat }, 0.93)
                 p.ao = if inner { 0.45 } else { 0.62 + 0.38 * sim.sat(t * 3.0) }
-                let front: f32 = if v == 7 { sim.mix(0.150 * g.fat + r, rz, sim.sat(a.cos() + 0.3)) } else { rz }
+                let front: f32 = if kind == sim.FACTOR { sim.mix(0.150 * g.fat + r, rz, sim.sat(a.cos() + 0.3)) } else { rz }
                 p.vert(a.sin() * rx, y, a.cos() * front, nx * q, 0.22 * q, nz * q)
             }
         }
@@ -266,10 +264,10 @@ priv fn Pen.rat_skirt(mut p: Pen, v: u32) {
     }
 }
 
-priv fn Pen.rat_limb(mut p: Pen, v: u32, part: u32) {
-    let g = garb(v)
-    let q = rat(v)
-    let fat: f32 = if v == 7 { 1.18 } else if v == 5 || v == 8 { 0.92 } else { 1.0 }
+priv fn Pen.rat_limb(mut p: Pen, kind: u32, part: u32) {
+    let g = garb(kind)
+    let q = rat(kind)
+    let fat: f32 = if kind == sim.FACTOR { 1.18 } else if kind == sim.AUDITOR || kind == sim.CARTOGRAPHER { 0.92 } else { 1.0 }
     let all: Vec<Clay> = []
     let c = clay(g.coat, 0.93, 0.0160)
     if part == UPPER {
@@ -278,7 +276,7 @@ priv fn Pen.rat_limb(mut p: Pen, v: u32, part: u32) {
         all.push(move c)
     } else if part == FORE {
         c.bone(0.0, 0.0, 0.0, 0.059 * fat, 0.0, 0.075 - q.fore, 0.0, 0.062 * fat, 0.0)
-        let cuff = clay(if v == 6 { g.dark } else { g.trim }, 0.9, 0.0130)
+        let cuff = clay(if kind == sim.TEMP { g.dark } else { g.trim }, 0.9, 0.0130)
         cuff.bone(0.0, 0.092 - q.fore, 0.0, 0.069 * fat, 0.0, 0.066 - q.fore, 0.0, 0.070 * fat, 0.0)
         cuff.block(0.0, 0.080 - q.fore, 0.0, 0.2, 0.024, 0.2, 0.006, 0.008)
         cuff.trim()
@@ -294,7 +292,7 @@ priv fn Pen.rat_limb(mut p: Pen, v: u32, part: u32) {
         all.push(move c)
     } else {
         let y = 0.0 - q.shin - q.ankle
-        if v == 6 {
+        if kind == sim.TEMP {
             // Bare feet: shoes are for permanent staff.
             c.hex = g.legs
             c.bone(0.0, 0.0, 0.0, 0.064, 0.0, 0.035 - q.shin, 0.0, 0.056, 0.0)
@@ -312,9 +310,9 @@ priv fn Pen.rat_limb(mut p: Pen, v: u32, part: u32) {
             c.egg(0.0, y + 0.040, 0.050, 0.056 * fat, 0.044, 0.098 * fat, 0.04)
             c.block(0.0, y + 0.2, 0.0, 0.3, 0.2, 0.3, 0.004, 0.010)
             c.trim()
-            let top = clay(if v == 7 { GILT } else { g.legs }, if v == 7 { 0.4 } else { 0.93 }, 0.0135)
+            let top = clay(if kind == sim.FACTOR { GILT } else { g.legs }, if kind == sim.FACTOR { 0.4 } else { 0.93 }, 0.0135)
             // Trousers tucked in, or a turned-down top with a gold line.
-            let to: f32 = if v == 7 || v == 8 { -0.010 } else { -0.062 }
+            let to: f32 = if kind == sim.FACTOR || kind == sim.CARTOGRAPHER { -0.010 } else { -0.062 }
             top.bone(0.0, 0.0, 0.0, 0.069 * fat, 0.0, 0.0 - q.shin, 0.0, 0.064 * fat, 0.0)
             top.block(0.0, 0.2 + to, 0.0, 0.3, 0.2, 0.3, 0.006, 0.008)
             top.trim()
@@ -325,24 +323,24 @@ priv fn Pen.rat_limb(mut p: Pen, v: u32, part: u32) {
     p.cast(all)
 }
 
-priv fn Pen.rat_tail(mut p: Pen, v: u32) {
-    let g = garb(v)
+priv fn Pen.rat_tail(mut p: Pen, kind: u32) {
+    let g = garb(kind)
     p.paint(g.skin, 0.75)
-    let w: f32 = if v == 7 { 1.25 } else { 1.0 }
+    let w: f32 = if kind == sim.FACTOR { 1.25 } else { 1.0 }
     // Out from under the coat, down, and up again at the tip.
-    let low: f32 = if v == 5 || v == 8 { -0.07 } else { 0.0 }
+    let low: f32 = if kind == sim.AUDITOR || kind == sim.CARTOGRAPHER { -0.07 } else { 0.0 }
     p.rope([(0.0, 0.0, 0.05, 0.036 * w), (0.0, -0.10 + low * 0.5, -0.09, 0.034 * w), (0.0, -0.20 + low, -0.22, 0.029 * w), (0.0, -0.225 + low, -0.38, 0.023 * w), (0.0, -0.165 + low, -0.54, 0.016 * w), (0.0, -0.05 + low, -0.64, 0.009 * w)], if p.coarse > 1.0 { 4 } else { 7 }, if p.coarse > 1.0 { 8 } else { 14 })
 }
 
 /// Pivot at the neck.
-priv fn Pen.rat_face(mut p: Pen, v: u32) {
+priv fn Pen.rat_face(mut p: Pen, kind: u32) {
     let k = p.m
-    let g = garb(v)
+    let g = garb(kind)
     let skull = clay(g.fur, 0.92, 0.0145)
     skull.twin = true
     skull.fur = 0.7
     skull.egg(0.0, 0.180, -0.010, 0.158, 0.152, 0.158, 0.0)
-    let jowl: f32 = if v == 7 { 1.22 } else if v == 5 || v == 8 { 0.94 } else { 1.0 }
+    let jowl: f32 = if kind == sim.FACTOR { 1.22 } else if kind == sim.AUDITOR || kind == sim.CARTOGRAPHER { 0.94 } else { 1.0 }
     skull.egg(0.062 * jowl, 0.105, 0.045, 0.094 * jowl, 0.084 * jowl, 0.105, 0.07)
     skull.bone(0.0, 0.118, 0.095, 0.090, 0.0, 0.092, 0.232, 0.046, 0.08)
     // Soft brows, level.
@@ -361,13 +359,13 @@ priv fn Pen.rat_face(mut p: Pen, v: u32) {
     lid.twin = true
     lid.m = M.at(0.080, 0.170, 0.1255).yaw(0.62)
     lid.egg(0.0, 0.0, 0.0, 0.0375, 0.0375, 0.0315, 0.0)
-    lid.block(0.0, if v == 5 { 0.107 } else { 0.115 }, 0.0, 0.2, 0.1, 0.2, 0.002, 0.004)
+    lid.block(0.0, if kind == sim.AUDITOR { 0.107 } else { 0.115 }, 0.0, 0.2, 0.1, 0.2, 0.002, 0.004)
     lid.trim()
     let ear = clay(g.fur, 0.85, 0.0125)
     ear.twin = true
     // Flat hats push them out and back; that is where they show from above.
     ear.m = M.at(0.158, 0.262, -0.045).yaw(0.42).roll(-0.62)
-    let e: f32 = if v == 7 { 0.86 } else { 1.0 }
+    let e: f32 = if kind == sim.FACTOR { 0.86 } else { 1.0 }
     ear.egg(0.0, 0.0, 0.0, 0.088 * e, 0.098 * e, 0.028, 0.0)
     ear.egg(-0.018, -0.075, 0.0, 0.040, 0.050, 0.028, 0.030)
     ear.egg(0.003, 0.004, 0.036, 0.068 * e, 0.077 * e, 0.032, 0.012)
@@ -379,11 +377,11 @@ priv fn Pen.rat_face(mut p: Pen, v: u32) {
     all.push(move nose)
     all.push(move lid)
     all.push(move ear)
-    p.rat_hat(v, mut all)
+    p.rat_hat(kind, mut all)
     p.cast(all)
     p.m = k
     p.pelt(bare, 0.0, 0.10, 0.02, 0.16 * jowl, 0.11, 0.15, 44, 0.048, 0x6f6055, g.pale, 0.6, -0.55, 0.45, 0.42, 91)
-    p.glare(k, 0.080, 0.170, 0.1250, 0.0335, if v == 7 { 0x8a5a1e } else if v == 5 { 0x4d6a6c } else { 0x5e3a22 })
+    p.glare(k, 0.080, 0.170, 0.1250, 0.0335, if kind == sim.FACTOR { 0x8a5a1e } else if kind == sim.AUDITOR { 0x4d6a6c } else { 0x5e3a22 })
     // A small level mouth, and the two teeth nobody can hide.
     p.m = k
     p.paint(0x6a4038, 0.8)
@@ -398,14 +396,14 @@ priv fn Pen.rat_face(mut p: Pen, v: u32) {
         p.slab(-0.0016, 0.0, 0.0, 0.0016, 0.0032, 0.165, 0.0008)
     } }
     p.m = k
-    p.rat_trinkets(v)
+    p.rat_trinkets(kind)
     p.m = k
 }
 
 /// The sculpted part of a hat, cast with the head so that it presses on the ears.
-priv fn Pen.rat_hat(p: Pen, v: u32, mut all: Vec<Clay>) {
+priv fn Pen.rat_hat(p: Pen, kind: u32, mut all: Vec<Clay>) {
     let _c = p.coarse
-    if v == 4 {
+    if kind == sim.CLERK {
         // A peaked cap: soft crown wider than the band.
         let at = M.at(0.0, 0.262, -0.005).pitch(-0.10)
         let crown = clay(0x5c6a3a, 0.95, 0.0150)
@@ -426,7 +424,7 @@ priv fn Pen.rat_hat(p: Pen, v: u32, mut all: Vec<Clay>) {
         all.push(move crown)
         all.push(move band)
         all.push(move peak)
-    } else if v == 7 {
+    } else if kind == sim.FACTOR {
         // The bicorne, worn crosswise so that it is as wide as he is.
         let at = M.at(0.0, 0.285, -0.010).pitch(-0.08)
         let fan = clay(0x232a3e, 0.85, 0.0165)
@@ -447,7 +445,7 @@ priv fn Pen.rat_hat(p: Pen, v: u32, mut all: Vec<Clay>) {
         gold.cut()
         all.push(move fan)
         all.push(move gold)
-    } else if v == 8 {
+    } else if kind == sim.CARTOGRAPHER {
         // Cocked on three sides.
         let at = M.at(0.0, 0.275, -0.010).pitch(-0.08)
         let hat = clay(0x1f5753, 0.88, 0.0135)
@@ -463,14 +461,14 @@ priv fn Pen.rat_hat(p: Pen, v: u32, mut all: Vec<Clay>) {
 }
 
 /// The hard and thin things on a head: brims, badges, glass and feathers.
-priv fn Pen.rat_trinkets(mut p: Pen, v: u32) {
+priv fn Pen.rat_trinkets(mut p: Pen, kind: u32) {
     let k = p.m
     let seg: u32 = if p.coarse > 1.0 { 18 } else { 34 }
-    if v == 4 {
+    if kind == sim.CLERK {
         p.paint(GILT, 0.3)
         p.m = k.go(0.0, 0.300, 0.176).pitch(1.40)
         p.lathe([(0.0, 0.0), (0.026, 0.0), (0.026, 0.006), (0.018, 0.012), (0.0, 0.013)], 12)
-    } else if v == 5 {
+    } else if kind == sim.AUDITOR {
         let hat = k.go(0.0, 0.258, -0.010).pitch(-0.10)
         p.m = hat
         p.paint(0x20212b, 0.45)
@@ -487,7 +485,7 @@ priv fn Pen.rat_trinkets(mut p: Pen, v: u32) {
             p.limb([(s * 0.122, 0.172, 0.150, 0.0035), (s * 0.150, 0.185, 0.080, 0.0035), (s * 0.160, 0.200, -0.02, 0.0035)], 5)
         }
         p.limb([(-0.040, 0.170, 0.186, 0.0035), (0.0, 0.180, 0.196, 0.0035), (0.040, 0.170, 0.186, 0.0035)], 5)
-    } else if v == 6 {
+    } else if kind == sim.TEMP {
         // Yesterday's figures, folded into a hat.
         let at = k.go(0.0, 0.272, 0.0).pitch(-0.08)
         let sheet: u32 = 0xc4b999
@@ -518,7 +516,7 @@ priv fn Pen.rat_trinkets(mut p: Pen, v: u32) {
         p.m = p.m.go(0.0, 0.185, 0.0)
         p.paint(0xe2c79a, 0.8)
         p.tube(0.0095, 0.002, 0.026, 7)
-    } else if v == 7 {
+    } else if kind == sim.FACTOR {
         let at = k.go(0.0, 0.285, -0.010).pitch(-0.08)
         p.paint(0xb23a30, 0.8)
         p.m = at.go(0.120, 0.082, 0.082).pitch(1.45)
