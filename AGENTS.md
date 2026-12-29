@@ -20,7 +20,9 @@
 Tests cost everyone time, so run what the change needs and no more. Every game change: `scripts/build.sh` and `blood test`, then `node scripts/test.mjs`, which runs only the browser suites that cover the files touched (`--plan` shows them first, `--also horde` adds one).
 - With a pull request open, GitHub's machines run that same choice. Leave it to them and don't repeat it here.
 - After a failure, `node scripts/test.mjs --failed`. Don't rerun what passed when nothing it covers has changed.
-- The full set runs once, on the joined game, before a page update: put the label `full` on that pull request. Nowhere else.
+- The full set runs once, on the joined game, before a page update: put the label `full` on that pull request. Nowhere else. Once that run has started, later features wait for the next update.
+- A pull request taken into a joining one gets the label `joined`: its own run stops, because the joined game's run covers it. GitHub lends 20 machines in all, so every run that isn't needed holds up the update.
+- Pictures are slow to draw without a graphics card, so `scripts/test.mjs` draws only the first two on each page (`--pictures` draws all; run a suite by itself to get its pictures). A suite that measures its pictures is marked `looks` there.
 - A change to the looks may not make a picture more than 10% slower: GitHub draws it against main with `tests/cost.cjs`. If it is worth more, say why and give the pull request the label `heavier`. Leave costly detail out below High (`LEVELS` in `web/gl.js`, `share` in `game/art/part.blood`).
 - A new suite must be listed in `scripts/test.mjs`, and a new file in `game/` or `web/` needs a rule there saying which suites cover it.
 
