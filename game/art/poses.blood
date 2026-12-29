@@ -18,7 +18,19 @@ const GLINT_RED: f32 = 0.6
 /// Scarves, one colour a seat. They match the names over friends, `COATS` in game/app/party.blood, deepened as dyed cloth has to be.
 pub const DYES: [u32; 4] = [0xffa51f, 0x35a4f0, 0xff6aa8, 0x86cc3c]
 
+/// A dodo that is hiding sits in its barrel, crate or nest, wherever the rules have it standing beside that. The hat stays out: it is a poor
+/// hiding place, and the player has to be able to find it.
 pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, dt: f32) {
+    if s.phase != .Raid || s.me.dead { c.dodo_at(s, seat, x, y, z, dt); return }
+    let .Some(h) = s.hideout() else { c.dodo_at(s, seat, x, y, z, dt); return }
+    let floor = s.world.y(h.x, h.z)
+    let first = c.inst.len()
+    let up: f32 = if h.kind == sim.IN_BARREL { 0.14 } else if h.kind == sim.IN_CRATES { 0.92 } else { -0.18 }
+    c.dodo_at(s, seat, h.x, floor + up, h.z, dt)
+    if h.kind != sim.IN_NEST { c.grow(first, h.x, floor + up, h.z, 0.78) }
+}
+
+priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, dt: f32) {
     let me = s.me
     let quick = (me.vx * me.vx + me.vz * me.vz).sqrt()
     let y = y + c.loft(s, sim.sat(quick / 3.6), c.stride, 0.0)
@@ -326,7 +338,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
             }
         }
     }
-    if s.toss > 0.0 && !flat && s.ready_pot() != 0 { c.draw(M_GOODS + s.ready_pot(), body.go(0.36, 0.1 + s.toss * 0.42, 0.18 - s.toss * 0.2).pitch(-0.3).size(0.62), k, true) }
+    if s.toss > 0.0 && !flat && s.ready_throw() != 0 { c.draw(M_GOODS + s.ready_throw(), body.go(0.36, 0.1 + s.toss * 0.42, 0.18 - s.toss * 0.2).pitch(-0.3).size(0.62), k, true) }
     if me.heal > 0.0 {
         let h = if me.laying() { root.go(0.0, 0.05, 0.72) } else { body.go(-0.14, 0.42, 0.66).pitch(-1.1) }
         c.draw(M_GOODS + me.heal_id, h.size(0.55), k, true)
