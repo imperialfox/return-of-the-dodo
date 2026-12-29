@@ -96,6 +96,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Logic speed | `node tests/speed.cjs` |
 | Quality ladder | `node tests/pace.cjs` |
 | Measuring play | `node tests/gauge.cjs` |
+| The Ship's Log, what is new | `blood test game/app/log_tests.blood`, `node tests/log.cjs mouse`, `touch`, `pad` |
 | Moving a save to another device | `blood test game/app`, `node tests/ferry.cjs mouse`, `touch`, `pad` |
 | Whole trips, kept moments and what they add up to | `node tests/shelf.cjs mouse`, `touch`, `pad` |
 | Robot playtesters | `blood test game/bots`, then `node scripts/robots.mjs` (3,840 raids in about a minute; the report is `dist/robots/index.html`) |
@@ -114,6 +115,13 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 - Prose is by hand. `wiki/facts.json` ties a sentence to the line of code it depends on, and the script complains when that line changes.
 - New things need a line of prose where they belong, other words for them in `wiki/words.txt` or an `also:` comment, and a question in `game/app/wiki_tests.blood`.
 - A row ending in the comment `wiki: skip` is left out.
+
+## The Ship's Log
+The page in the game that says what is new, on the title screen and in the pause menu. Its entries are the text in `game/app/news.blood`, newest first.
+- Every page update adds an entry on top, written in the pull request that joins it: a day, a name, and a line for each thing the player will notice. No version numbers, tests or documents.
+- A feature's own pull request may say in its text what its line should be, but leaves the file alone, so that features do not clash there.
+- Never mention a surprise that was put in for the player to find.
+- Entries already on the page are never taken away or joined: the game counts them to know what has been read.
 
 ## Blood habits that save time
 - No `use` imports: write `sim.PropKind` in full. Mutability goes before the name: `mut x: T`.
