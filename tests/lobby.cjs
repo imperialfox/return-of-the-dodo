@@ -62,9 +62,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lobby:
   check(!await pvp(one) && await pvp(two), 'and Settings turns it off');
   for (const g of both) { await g.page.keyboard.press('Escape'); await pass(3); await g.page.keyboard.press('Escape'); await pass(3); }
   for (const g of both) { await g.page.keyboard.press('Escape'); await pass(3); await press(g, 605); await pass(6); await press(g, 908); await pass(12); }
-  await two.page.evaluate(() => { const was = dodo.g.setOut; dodo.g.setOut = function (...a) { window.pvpWas = a[3]; return was.apply(this, a); }; });
-  await pass(12); await two.shot(`${out}/lobby_off.jpg`); await press(one, 1200); await pass(45);
+  await two.page.evaluate(() => { const was = dodo.g.setOut; dodo.g.setOut = function (...a) { window.pvpWas = a[3]; window.nightWas = a[5]; return was.apply(this, a); }; });
+  await pass(12); await press(one, 3999); await pass(24); await two.shot(`${out}/lobby_off.jpg`); await press(one, 1200); await pass(45);
   check(await two.page.evaluate(() => window.pvpWas) === false, 'whoever is in charge decides about PvP for both', await two.page.evaluate(() => window.pvpWas));
+  check(await two.page.evaluate(() => window.nightWas) === 1 && await one.page.evaluate(() => dodo.take(17)) === '1', 'and that it is a night in the mill', await two.page.evaluate(() => window.nightWas));
   const again = [await read(one), await read(two)];
   check(again[0].phase === 1 && again[1].phase === 1 && again[0].shared?.crew === 2, 'they can set out again', again);
   cut = true; for (const p of pages) await p.look();

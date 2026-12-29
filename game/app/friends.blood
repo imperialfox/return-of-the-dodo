@@ -28,12 +28,14 @@ pub struct Chat {
     pub path: Vec<sim.P2>
     pub think: f32
     pub eye: i32
+    /// Is it there because this dodo is out for a shift?
+    pub sat: bool
     /// What everybody brought, so that a trip that counts for nothing can be forgotten.
     pub before: Vec<sim.Profile>
     pub goes: u32
 }
 
-pub fn new_chat() -> Chat { Chat { said: [], raw: "", saying: "", to: sim.ALL, no: 0, t: 0.0, vote: "", known: [], act: "", after: -1, path: [], think: 0.0, eye: -1, before: [], goes: 0, crow: 6.0 } }
+pub fn new_chat() -> Chat { Chat { said: [], raw: "", saying: "", to: sim.ALL, no: 0, t: 0.0, vote: "", known: [], act: "", after: -1, path: [], think: 0.0, eye: -1, sat: false, before: [], goes: 0, crow: 6.0 } }
 
 /// Seconds a line stays, and how many there are at once.
 priv const LASTS: f32 = 10.0
@@ -315,9 +317,14 @@ pub fn App.peeping(a: App) -> bool { a.chat.eye >= 0 && a.together() && a.chat.e
 
 /// The camera goes with a friend. Whoever is still in the raid comes back to themselves at the first step, or the first scratch.
 pub fn App.look_after(mut a: App, want: sim.Intent) -> sim.Intent {
+    // Whoever is out for a shift watches the others until it is over.
+    let out = a.together() && a.sim.phase == .Raid && a.sim.sits_out(a.sim.home)
+    if out && a.chat.eye < 0 { a.chat.eye = a.next_eye(a.sim.home); a.chat.sat = a.chat.eye >= 0 }
+    if !out && a.chat.sat { a.chat.sat = false; if a.sim.phase == .Raid { a.chat.eye = -1; a.scene.snap = true } }
     if a.chat.eye < 0 { return want }
     let i = a.chat.eye.to_u64()
-    let mine = a.sim.phase == .Raid
+    let mine = a.sim.phase == .Raid && !out
+    if out && a.sim.sits_out(i) { a.chat.eye = a.next_eye(i); return want }
     if !a.peeping() || !a.sim.live(i) { a.chat.eye = if a.peeping() && !mine { a.next_eye(i) } else { -1 }; return want }
     if mine && (want.mx * want.mx + want.mz * want.mz > 0.05 || a.sim.me.hurt > 0.4) { a.chat.eye = -1; return want }
     let p = a.then_was(i)
@@ -336,7 +343,7 @@ pub fn App.look_after(mut a: App, want: sim.Intent) -> sim.Intent {
 /// The next friend still in it, or -1.
 pub fn App.next_eye(a: App, from: u64) -> i32 {
     let n = a.sim.seats.len()
-    for k in 1..=n { let i = (from + k) % n; if i != a.sim.home && a.sim.live(i) { return i.to_i32() } }
+    for k in 1..=n { let i = (from + k) % n; if i != a.sim.home && a.sim.live(i) && !a.sim.sits_out(i) { return i.to_i32() } }
     -1
 }
 

@@ -25,8 +25,11 @@ export const seen = (w) => (Array.isArray(w) && w.length === 12 && w.every((v) =
 /** Colour, vote and what is being said, as `App.badge` gives it (game/app/friends.blood). The game reads it; here it only has to be short. */
 export const tagged = (t) => (typeof t === 'string' && t.length <= 160 ? t : '');
 
+/** What the one in charge has chosen, from one number: 1 if friends can hurt each other, and twice which of `OUTINGS` (game/app/crew.blood) it is. */
+export const rules = (f) => (Number.isInteger(f) && f >= 0 && f < 6 ? { pvp: (f & 1) === 1, night: f >> 1 } : { pvp: false, night: 0 });
+
 export class Post {
-  /** `room` as `claude.use('room')` gives it. `host` offers `name()`, `profile()`, `pvp()`, `here()`, `tag()`, `show(lobby)`, `begin(seed, home, crew, pvp)`, and the game as `g`. */
+  /** `room` as `claude.use('room')` gives it. `host` offers `name()`, `profile()`, `rules()`, `here()`, `tag()`, `show(lobby)`, `begin(seed, home, crew, pvp, again, night)`, and the game as `g`. */
   constructor(room, host, build) {
     this.room = room; this.host = host; this.build = build;
     this.peers = new Map(); this.me = ''; this.state = 0; this.note = null; this.raid = null; this.queue = [];
@@ -46,7 +49,7 @@ export class Post {
     const turn = this.turn = (this.turn || 0) + 1, p = how === 2 ? await squeeze(this.host.profile()) : null;
     if (turn !== this.turn || this.raid) return;
     this.pro = p; this.j ??= Date.now();
-    this.note = { v: VERSION, b: this.build, n: this.host.name(), j: this.j, ...(p ? { p, h: stamp(p) } : {}), ...(this.rule ? { r: this.rule } : {}), f: this.host.pvp(), ...this.about() };
+    this.note = { v: VERSION, b: this.build, n: this.host.name(), j: this.j, ...(p ? { p, h: stamp(p) } : {}), ...(this.rule ? { r: this.rule } : {}), f: this.host.rules(), ...this.about() };
     this.started = null;
     this.put(); this.tell();
   }
@@ -94,7 +97,7 @@ export class Post {
     if (this.raid || !this.note) return;
     const all = this.circle(), me = all.findIndex((q) => q.id === this.me);
     const odd = [...this.peers.values()].some((q) => q.note?.j && q.note.b !== this.build);
-    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : me < 0 ? (this.shut ? 6 : 5) : odd ? 3 : 1, me: me < 0 ? 9 : me, code: '', pvp: all[0]?.f === 1, locked: !!all[0]?.r?.only, seats: all.map((q) => ({ name: String(q.n).slice(0, 40), state: q.t ? 2 : q.p ? 1 : 0, at: seen(q.w), tag: tagged(q.g) })) });
+    this.host.show({ state: this.state === 2 ? 2 : !this.me ? 0 : me < 0 ? (this.shut ? 6 : 5) : odd ? 3 : 1, me: me < 0 ? 9 : me, code: '', ...rules(all[0]?.f), locked: !!all[0]?.r?.only, seats: all.map((q) => ({ name: String(q.n).slice(0, 40), state: q.t ? 2 : q.p ? 1 : 0, at: seen(q.w), tag: tagged(q.g) })) });
   }
 
   look(peers) {
@@ -134,7 +137,7 @@ export class Post {
     this.started = id;
     let crew;
     try { crew = await Promise.all(notes.map(async (q) => ({ name: String(q.n).slice(0, 40), profile: await swell(q.p) }))); } catch { crew = null; }
-    if (!crew || !this.host.begin(go.s, home, crew, go.f === 1)) { this.started = null; return; }
+    if (!crew || !this.host.begin(go.s, home, crew, rules(go.f).pvp, false, rules(go.f).night)) { this.started = null; return; }
     this.raid = { id, home, who: go.who, from: 0, left: new Set() };
     this.queue = []; this.want = 0;
     // What they had confirmed belongs to the raid before. Their silence counts from here: a note does not change while its owner waits to set out.

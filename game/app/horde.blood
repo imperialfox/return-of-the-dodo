@@ -31,7 +31,8 @@ pub fn no_night() -> Night { Night { text: "", shift: 0, on: false, t: 0.0 } }
 /// Have the host write the night down every few seconds, and at once when the page is being left, so that a page that shuts or
 /// is brought up to date costs nobody the whole of it. A night that is over is forgotten.
 pub fn App.keep_night(mut a: App, dt: f32, hidden: bool) {
-    if a.trying() { return }
+    // One shared with friends cannot be gone on with alone, and must not take the place of one that can.
+    if a.trying() || a.together() { return }
     a.night.t += dt
     if a.milling() && a.sim.phase == .Raid {
         if a.night.on && a.night.t < 8.0 && !hidden { return }
@@ -78,7 +79,8 @@ pub fn App.shift_panel(mut a: App) {
     let small = a.ui.small
     let left = a.night.text.len() > 0
     let more: f32 = if !left { 0.0 } else if small { 50.0 } else { 74.0 }
-    let b = a.sheet("Horde mode", 640.0, (if small { 268.0 } else { 364.0 }) + more, false)
+    let pals: f32 = if !a.linked { 0.0 } else if small { 46.0 } else { 64.0 }
+    let b = a.sheet("Horde mode", 640.0, (if small { 268.0 } else { 364.0 }) + more + pals, false)
     if a.screen != .Shift { return }
     let size: f32 = if small { 15.0 } else { 18.0 }
     let y = b.y + a.ui.para(BODY, size, b.x + 4.0, b.y, b.w - 8.0, "The old mill has hired a night shift, and you are what it is for. Staff come up through the drains in larger and larger numbers. Each one pays. Spend it on gates, guns and tea, and get the engine started.", CREAM, 1.0) + (if small { 8.0 } else { 18.0 })
@@ -99,7 +101,10 @@ pub fn App.shift_panel(mut a: App) {
     a.ui.text(BODY, size, b.x + w * 0.5, y + size * 0.6, if done >= LAST_SHIFT { "Done, against all evidence" } else if done > 0 { "Best so far: $done finished" } else { "Reach the end of the tenth" }, if done >= LAST_SHIFT { GOLD } else { DIM }, 1.0, .Mid)
     a.ui.text(BODY, size, b.x + w * 1.5 + gap, y + size * 0.6, if far > 0 { "Best so far: shift $far" } else { "Until they get you" }, DIM, 1.0, .Mid)
     y += size * 1.3 + (if small { 10.0 } else { 20.0 })
-    let _ = a.ui.para(BODY, size, b.x + 4.0, y, b.w - 8.0, "Your own dodo waits where it is and loses nothing. ${if left { "Starting another night ends the one you left." } else { "Leaving the mill ends the night. If the page shuts, it waits here." }}", DIM, 1.0)
+    y += 6.0 + a.ui.para(BODY, size, b.x + 4.0, y, b.w - 8.0, "Your own dodo waits where it is and loses nothing. ${if left { "Starting another night ends the one you left." } else { "Leaving the mill ends the night. If the page shuts, it waits here." }}", DIM, 1.0)
+    if !a.linked { return }
+    // From the title or the Nest it is one press to the others.
+    if a.ui.button(4000, rect(b.x, b.y + b.h - (if small { 42.0 } else { 52.0 }), b.w, if small { 42.0 } else { 52.0 }), "With up to three friends", INK2, true) { a.outing = if a.outing == 0 { 1 } else { a.outing }; let back = a.from; a.find_crew(back) }
 }
 
 /// Where the raid clock would be: the shift, who is left of it, and the takings.
@@ -361,7 +366,7 @@ pub fn App.cry(mut a: App) {
     let ink = if boss { RED } else { GOLD }
     a.ui.label(HEAD, size, cx, cy, "SHIFT ${h.round}", ink, 0.86 * k, .Mid)
     let best = a.set.best[if h.goal > 0 { 1u64 } else { 0 }]
-    let under = if boss { if a.sim.boss_of(h.round) == sim.FACTOR { "The Factor is doing his rounds" } else { "The Chief Bailiff has come to see what the noise is" } } else if best > 0 && h.round == best + 1 { "Further than you have ever got" } else { "" }
+    let under = if boss { if a.sim.boss_of(h.round) == sim.FACTOR { "The Factor is doing his rounds" } else { "The Chief Bailiff has come to see what the noise is" } } else if best > 0 && !a.together() && h.round == best + 1 { "Further than you have ever got" } else { "" }
     let q = sim.smooth(0.25, 0.45, t) * k
     if under.len() > 0 { a.ui.label(HEAD, if a.ui.small { 17.0 } else { 26.0 }, cx, cy + (if a.ui.small { 38.0 } else { 78.0 }), under, CREAM, 0.95 * q, .Mid) }
 }

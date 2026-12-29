@@ -5,6 +5,7 @@
 |---|---|---|---|
 | 1 | No verification on Safari or an iPhone | High | Not a known fault, but nothing may be claimed until checked |
 | 3 | Difficulty untuned for people | Medium | Waiting on play reports |
+| 6 | A shared night in the mill is lost if every page shuts, and only one player's best is kept, from nights alone | Low | Chosen for now: nobody could carry on with it alone |
 | 5 | Exit markers can sit under toasts on small screens | Low | |
 
 ## Fixed

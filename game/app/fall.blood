@@ -84,12 +84,13 @@ pub fn App.shift_over(mut a: App) {
     if up > 0.0 { a.ui.pane(b, MAIN * up) }
 
     // The word falls on the middle of the screen, then moves over to head the panel.
-    let word = if won { "Clocked off" } else { "Extinct, again" }
+    let sent = a.together() && a.sim.house.kicked[a.sim.home]
+    let word = if sent { "Sent home" } else if won { "Clocked off" } else { "Extinct, again" }
     let slam = 1.0 + 1.1 * (1.0 - sim.smooth(0.0, 0.13, t - land))
     let big = sim.minf(if small { 74.0 } else { 128.0 }, w * 0.13) * slam
     let size = sim.mix(big, if small { 30.0 } else { 44.0 }, up)
     a.ui.label(HEAD, size, sim.mix(w * 0.5, cx, up), sim.mix(h * 0.30, b.y + (if small { 28.0 } else { 48.0 }), up), word, if won { GOLD } else { RED }, sim.smooth(0.0, 0.08, t - land), .Mid)
-    let why = if won { "The mill will have to advertise." } else { "${a.sim.tally.cause} got you." }
+    let why = if sent { "By whoever is in charge." } else if won { "The mill will have to advertise." } else { "${a.sim.tally.cause} got you." }
     let body: f32 = if small { 15.0 } else { 18.0 }
     a.ui.label(BODY, sim.mix(body * 1.5, body, up), sim.mix(w * 0.5, cx, up), sim.mix(h * 0.30 + big * 0.75, b.y + (if small { 55.0 } else { 88.0 }), up), why, CREAM, sim.smooth(0.35, 0.6, t - land), .Mid)
     if t < shown { return }
@@ -98,7 +99,8 @@ pub fn App.shift_over(mut a: App) {
     let k: u64 = if night.goal > 0 { 1 } else { 0 }
     let best = a.set.best[k]
     let kills = a.sim.tally.kills
-    let names = ["Time", "Rupees earned", "Company staff retired", "Shift reached", "Your best"]
+    let many = a.together()
+    let names = ["Time", "Rupees earned", "Company staff retired", "Shift reached", if many { "Retired by all of you" } else { "Your best" }]
     let rh: f32 = if small { 27.0 } else { 38.0 }
     let y = b.y + (if small { 72.0 } else { 116.0 })
     for i in 0..5u64 {
@@ -109,7 +111,7 @@ pub fn App.shift_over(mut a: App) {
             let n = if i == 1 { night.earned } else if i == 2 { kills } else { night.round }
             if i > 0 && i < 4 { a.tick_up(if i == 2 { least(kills, CARDS) } else if i == 1 { least(n, 9) } else { n }, q, COUNT[i]) }
             let c = counted(n, if COUNT[i] > 0.0 { q / COUNT[i] } else { 1.0 })
-            let say = if i == 0 { clock(a.sim.tally.time * sim.sat(q / COUNT[0])) } else if i == 3 { if night.goal > 0 { "$c of ${night.goal}" } else { "$c" } } else if i == 4 { if a.record_shift { "New best" } else if night.goal > 0 { "$best finished" } else { "Shift $best" } } else { "$c" }
+            let say = if i == 0 { clock(a.sim.tally.time * sim.sat(q / COUNT[0])) } else if i == 3 { if night.goal > 0 { "$c of ${night.goal}" } else { "$c" } } else if i == 4 { if many { "${a.sim.all_kills()}" } else if a.record_shift { "New best" } else if night.goal > 0 { "$best finished" } else { "Shift $best" } } else { "$c" }
             // A number that has just stopped jumps, and the last two are bigger to begin with.
             let since = q - COUNT[i]
             let hop = if full { 1.0 + (if i == 4 && a.record_shift { 1.2 } else if i >= 2 { 0.45 } else { 0.15 }) * (1.0 - sim.smooth(0.0, 0.2, since)) } else { 1.0 }
@@ -129,9 +131,29 @@ pub fn App.shift_over(mut a: App) {
     if t < end + 0.25 { return }
     let th: f32 = if small { 46.0 } else { 56.0 }
     let half = (bw - 40.0) * 0.5
+    if many { a.end_together(b, th, sent); return }
     if a.ui.focus == 0 { a.ui.focus = 3462 }
     if a.ui.button(3462, rect(b.x + 16.0, b.y + bh - th - 16.0, half, th), if a.trying() { "Try again" } else { "Another night" }, GOLD, true) { if a.trying() { a.try_again() } else { a.enter_horde(night.goal) }; return }
     if a.ui.button(3463, rect(b.x + 24.0 + half, b.y + bh - th - 16.0, half, th), "Back to your dodo", INK2, true) { a.leave_lab() }
+}
+
+/// The buttons after a night with friends: watch whoever is still at it, go again, or go home.
+priv fn App.end_together(mut a: App, b: Box, th: f32, sent: bool) {
+    let eye = if sent { -1 } else { a.next_eye(a.sim.home) }
+    let more = a.company && !sent
+    let n: f32 = 1.0 + (if eye >= 0 { 1.0 } else { 0.0 }) + (if more { 1.0 } else { 0.0 })
+    let w = (b.w - 32.0 - 8.0 * (n - 1.0)) / n
+    let y = b.y + b.h - th - 16.0
+    if a.ui.focus == 0 { a.ui.focus = if more { 3462 } else { 3463 } }
+    let x = b.x + 16.0
+    if eye >= 0 { if a.ui.button(3610, rect(x, y, w, th), "Watch the others", INK2, true) { a.chat.eye = eye; a.open(.Play); return }; x += w + 8.0 }
+    let on = more && a.ui.button(3462, rect(x, y, w, th), "Another night", GOLD, true)
+    if more { x += w + 8.0 }
+    if !a.ui.button(3463, rect(x, y, w, th), "Back to the Nest", INK2, true) && !on { return }
+    if sent { a.part() }
+    a.party.clear()
+    a.leave_lab()
+    if on { a.find_crew(.Play) } else if a.company { a.asks |= 32768 }
 }
 
 /// The staff's personnel cards in a row, each struck out as the count goes by.

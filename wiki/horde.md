@@ -1,7 +1,7 @@
 # Horde mode
 <!-- also: horde zombies waves wave rounds survival survive arena endless night shift mill mode save saved change my stash safe lose stuff own dodo -->
 
-One dodo, one old mill, and a night shift that keeps coming. Open it with "Horde mode" on the title or in the pause menu at the Nest. Your own dodo waits where it is and loses nothing, and nothing you earn in the mill leaves it. It is for one player, so the button is off while dodos are together.
+One dodo, one old mill, and a night shift that keeps coming. Open it with "Horde mode" on the title or in the pause menu at the Nest. Your own dodo waits where it is and loses nothing, and nothing you earn in the mill leaves it. Up to four can work [one night together](#a-night-with-friends).
 
 ## Two kinds of night
 <!-- also: how long how many waves rounds endless ten win best score record reload reloaded lost continue carry on resume refresh page -->
@@ -10,6 +10,22 @@ One dodo, one old mill, and a night shift that keeps coming. Open it with "Horde
 - **Endless**: see how far you get. The game remembers your best of each.
 
 Leaving the mill ends the night. If the page shuts or updates in the middle of one, the night waits for you under Horde mode, a few seconds behind at most.
+
+## A night with friends
+<!-- also: horde co-op coop multiplayer together party four players two friends share rupees money downed revive out respawn come back harder more -->
+
+"With up to three friends" under Horde mode, or "Play together" anywhere else, brings everybody to one list. Whoever is in charge picks "Where to": the island, ten shifts or endless.
+
+- Everyone has a purse of their own. Whoever puts somebody down is paid for it. A boss and a gold egg pay everybody.
+- Gates, the engine and the boiler are shared: one pays or builds, all use it. Teas are for whoever drank them.
+- Each extra dodo makes a shift 70% bigger. No more than 40 are up at once all the same.
+- You cannot hurt each other in the mill, whatever Settings say.
+- When your health runs out you are down, and a friend has 30 seconds to help you up. Going down spills your thick syrup: the 80 extra health is gone until you buy it again. The boiler stays built.
+- Not helped in time, you are out until the shift is over, and watch the others. If they see it through you are back beside them with your guns and your rupees, but without your teas.
+- When nobody is left standing, the night is over for all of you.
+- "Leave the mill" in the pause menu leaves the others to it.
+
+A night together is not kept if the page shuts, and does not count towards your best.
 
 ## Shifts
 <!-- also: wave waves drains spawn between -->

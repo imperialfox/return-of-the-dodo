@@ -18,12 +18,13 @@ suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('
 suite('ropes sneak', 60); suite('scraps', 20); suite('breakables', 40); suite('trial', 110, ['mouse', 'touch']); suite('wear', 25); suite('walls footing effort', 25, ['']); suite('emotes', 60); suite('drag', 20); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch'], { looks: true }); suite('coast', 42, ['boat', 'cyclone', 'boss']);
 suite('pace speed pointer shots ears', 18, ['']); suite('feel flee gauge stick', 35, ['']); suite('saves foe', 83, ['']); suite('guns', 130, ['']); suite('music', 170, ['']); suite('design', 200, ['']);
 suite('faults', 290, ['']); suite('edge', 160, ['coast wide', 'coast phone', 'highlands wide', 'highlands phone', 'reef wide', 'reef phone', 'swamp wide', 'swamp phone']); suite('monkey', 27, ['touch 3 500']); suite('together', 70, ['', 'highlands']);
-suite('smooth', 16, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true });
+suite('smooth', 16, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true }); suite('nightcrew', 45, ['']);
 suite('party', 78, [''], { alone: true, relay: true }); suite('friends', 50, [''], { alone: true, relay: true }); suite('wire', 93, [''], { alone: true, ext: 'mjs' }); suite('hall', 1, [''], { ext: 'mjs' });
-const SHARED = 'together lobby nest smooth duel party friends wire hall';
+const SHARED = 'together nightcrew lobby nest smooth duel party friends wire hall';
 
 // Which suites cover which files. The first word of a rule says how: "screen" runs every way of playing, "rule" runs the mouse only.
 const RULES = [
+  [/^game\/sim\/(nightcrew(_tests)?|horde|throng)\.blood$|^game\/app\/horde\.blood$/, 'rule', 'nightcrew horde'],
   [/^game\/(sim|app|art)\/(cartographer|chief|factor|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|reef|swamp|ship|tracker|weather|about|again|bar|compare|hatch|keep|loot|lab|line|marks|shelf|ferry|sight|tape|wiki|fidget|over|wear|graphics|log|photo|walls|footing|effort|colour|trial|emotes|drag)(_tests)?\.blood$/, 'own'],
   [/^game\/(app|art)\/scraps(_tests)?\.blood$/, 'screen', 'scraps'],
   [/^game\/app\/(kit|input|bind)\.blood$|^web\/input\.js$/, 'screen', 'raid keys bar pointer stick feel design monkey zoom roam throw'],
@@ -34,7 +35,7 @@ const RULES = [
   [/^game\/app\/(commands|spy|silly)(_tests)?\.blood$/, 'screen', 'line'], [/^game\/sim\/(cheats|sides)(_tests)?\.blood$|^game\/art\/silly\.blood$/, 'rule', 'line lab'],
   [/^game\/(app\/(friends|games)|sim\/(house|match))(_tests)?\.blood$/, 'rule', 'line friends wire hall'],
   [/^game\/app\/(sift|exits)\.blood$/, 'screen', 'find'], [/^game\/app\/tip\.blood$/, 'screen', 'compare about'], [/^game\/app\/watch\.blood$/, 'screen', 'shelf tape'],
-  [/^game\/(app\/(ropes|advice)|sim\/first)\.blood$/, 'screen', 'ropes'], [/^game\/app\/story\.blood$/, 'screen', 'ship ropes'], [/^game\/app\/(crew|party)\.blood$/, 'rule', SHARED], [/^game\/app\/fall\.blood$/, 'rule', 'horde'],
+  [/^game\/(app\/(ropes|advice)|sim\/first)\.blood$/, 'screen', 'ropes'], [/^game\/app\/story\.blood$/, 'screen', 'ship ropes'], [/^game\/app\/(crew|party)\.blood$/, 'rule', SHARED], [/^game\/app\/fall\.blood$/, 'rule', 'horde nightcrew'],
   [/^game\/app\/(hands|rumble)\.blood$|^game\/art\/(reload|spent)\.blood$/, 'rule', 'shots guns'], [/^game\/app\/ears\.blood$/, 'rule', 'ears raid horde'], [/^game\/app\/(pages|search|wiki)\.blood$|^wiki\//, 'rule', 'wiki'],
   [/^game\/sim\/(crew|party|company|order)\.blood$|^relay\/|^web\/(wire|post|rough)\.js$/, 'rule', SHARED],
   [/^game\/sim\/(save|profile|state)\.blood$/, 'rule', `saves parts shelf tape raid ship lab together wire`], [/^game\/sim\/reel\.blood$/, 'rule', 'tape shelf wire'],

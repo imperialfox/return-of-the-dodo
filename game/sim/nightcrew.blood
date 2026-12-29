@@ -130,6 +130,14 @@ fn Sim.roomiest(s: Sim) -> u64 {
 /// Is this dodo out of it until the shift is over? It is still part of the night, and touches nothing.
 pub fn Sim.sits_out(s: Sim, i: u64) -> bool { s.horde.len() > 0 && (if s.horde[0].out is .Some(b) { (b >> i.to_u32()) & 1 == 1 } else { false }) }
 
+/// The most health dodo `i` can have, whoever is sitting.
+pub fn Sim.most_of(s: Sim, i: u64) -> f32 {
+    if i == s.at || i >= s.seats.len() { return s.max_hp() }
+    let own = 100.0 + s.seats[i].pro.levels[3].to_f32() * 12.0
+    if s.horde.len() == 0 { return own }
+    own - HUNGRY + (if (s.seats[i].night.teas >> TEA_HEALTH) & 1 == 1 { PADDING } else { 0.0 })
+}
+
 /// Whoever is sitting has gone down, and what syrup it had goes with it. The boiler stays, so there is more to be had.
 fn Sim.spill_syrup(mut s: Sim) {
     if s.horde.len() == 0 { return }
@@ -182,6 +190,9 @@ fn Sim.bring_back(mut s: Sim) {
     s.horde[0].out = .None
 }
 
+
+/// What everybody has put down between them.
+pub fn Sim.all_kills(s: Sim) -> u32 { let n = s.tally.kills; for i in 0..s.seats.len() { if i != s.at { n += s.seats[i].tally.kills } }; n }
 
 /// All of a night that has to be the same in every copy, as one number.
 fn Sim.night_print(mut s: Sim) -> u32 {

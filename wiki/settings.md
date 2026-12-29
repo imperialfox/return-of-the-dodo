@@ -178,7 +178,7 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 - With more dodos there are more staff and more to find, and bosses take half as much again to beat.
 - A friend who falls silent for six seconds is let go, and the trip goes on without them.
 - What lies on the island is there for everyone, first come. To give a friend something, drop it beside them on a trip.
-- For [games between friends](#duels-and-scores), type a command once you are out together. [Horde mode](horde.md) is for one.
+- For [games between friends](#duels-and-scores), type a command once you are out together. [Horde mode](horde.md#a-night-with-friends) works together too: whoever is in charge picks it under "Where to".
 - The game does not pause for anyone in a shared trip.
 - Afterwards you all land in one Nest, that of whoever is in charge, and walk about there together. The gold button at the end of a trip leads straight back to the others.
 - Everybody has a stash of their own there, and nobody else can get at it. The trader, the workbench and the errands serve you from your own purse and stash.

@@ -223,7 +223,7 @@ const cases = {
       const join = (id) => {
         const q = { id, seen: null, up: false, turn: 0 };
         q.g = { shared: () => (q.up ? { next: [q.turn, 0] } : null), news: () => null, heard() {}, left() {} };
-        q.post = new Post({ onPeers: (fn) => { q.see = fn; }, presence: async (p) => { wall[id] = JSON.parse(JSON.stringify(p)); } }, { g: q.g, name: () => id, profile: () => '{}', pvp: () => 1, here: () => [0, 0, 0, 0, 0, 0, 0, 0, 0], show: (l) => { q.seen = l; }, begin: () => (q.up = true) }, 'x');
+        q.post = new Post({ onPeers: (fn) => { q.see = fn; }, presence: async (p) => { wall[id] = JSON.parse(JSON.stringify(p)); } }, { g: q.g, name: () => id, profile: () => '{}', rules: () => 1, here: () => [0, 0, 0, 0, 0, 0, 0, 0, 0], show: (l) => { q.seen = l; }, begin: () => (q.up = true) }, 'x');
         return q;
       };
       const all = ['a', 'b', 'c'].map(join), look = () => all.forEach((q) => q.see({ peers: all.map((o) => ({ peer: o.id, kind: 'viewer', sameTab: o === q, presence: wall[o.id] ?? {} })) }));

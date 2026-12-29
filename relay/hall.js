@@ -8,6 +8,8 @@ const NEAR = 12; // numbers in where a dodo stands and what it wears
 const LIVE = 0, AWAY = 1, HOME = 2;
 
 const text = (v, max) => typeof v === 'string' && v.length <= max;
+/** What the one in charge has chosen: see `rules` in web/post.js. */
+const ruled = (v) => Number.isInteger(v) && v >= 0 && v < 6;
 const count = (v) => Number.isInteger(v) && v >= 0 && v < 1e8;
 
 /** How many turns are in a packed list: three words each, and one more for every order. Or -1 if it is not one. */
@@ -50,7 +52,7 @@ export class Hall {
   }
 
   enter(sock, m, t) {
-    if (m.v !== VERSION || !text(m.id, 40) || m.id.length < 16 || !text(m.b, 16) || !text(m.n, 40) || !text(m.p, 50000) || m.f !== 0 && m.f !== 1) return this.drop(sock);
+    if (m.v !== VERSION || !text(m.id, 40) || m.id.length < 16 || !text(m.b, 16) || !text(m.n, 40) || !text(m.p, 50000) || !ruled(m.f)) return this.drop(sock);
     // The same player again: the new line replaces the old one.
     for (const [s, q] of this.here) if (q.id === m.id) { this.here.delete(s); s.close(); }
     const p = { id: m.id, b: m.b, n: m.n, p: m.p, f: m.f, r: m.at === undefined && m.r !== 0, w: null, j: this.first.get(m.id) ?? t, at: t, spare: FAST * 5, sock };
@@ -91,7 +93,7 @@ export class Hall {
     if (this.seated(p) || m.p !== undefined && !text(m.p, 50000)) return;
     if (m.p !== undefined) p.p = m.p;
     if (text(m.n, 40)) p.n = m.n;
-    if (m.f === 0 || m.f === 1) p.f = m.f;
+    if (ruled(m.f)) p.f = m.f;
     p.r = m.r === 1; this.tell();
   }
 
