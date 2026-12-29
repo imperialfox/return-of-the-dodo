@@ -1,0 +1,89 @@
+/// Games made ready for one look at one thing: the Rum Still with the money for it in hand, the engine with only the holding left to do.
+/// The progress page opens the game straight into one, so that trying something out takes no playing up to it.
+namespace sim
+
+/// What can be tried, by the name its address gives it. Add at will: the page asks by name.
+pub const TRIALS: [str; 6] = ["rum-still", "engine", "sneaking", "motion-blur", "horde-night", "cartographer"]
+
+/// A game standing at the thing to be looked at, or none if nothing goes by that name.
+pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
+    if name == "rum-still" {
+        // Halfway through a good night: fed, armed, and one gun's worth of rupees with a little over.
+        let s = Sim.late_night(seed, level, 6, 45.0)
+        s.horde[0].power = true
+        s.pro.cash = RUM_PRICE + 500
+        s.put_at(1.7, 3.0)
+        s.say("The Rum Still is beside you and you can pay for it. Shift 7 comes up in ${s.horde[0].rest.to_u32()} seconds.")
+        return .Some(move s)
+    }
+    if name == "engine" {
+        // All three parts found on shift 4, which is about when a player has them.
+        let s = Sim.late_night(seed, level, 3, 20.0)
+        if s.horde[0].motor is .Some(m) { let n = m; n.got = 7; s.horde[0].motor = .Some(n) }
+        s.pro.cash = 600
+        s.put_at(9.4, -10.6)
+        s.say("You have every part. Light the engine and hold it for ${RAISE_STEAM.to_u32()} seconds.")
+        return .Some(move s)
+    }
+    if name == "motion-blur" {
+        // The busiest picture the game has: a full shift with every room open.
+        let s = Sim.late_night(seed, level, 9, 4.0)
+        s.horde[0].power = true
+        s.pro.cash = 2000
+        s.put_at(-12.0, 2.0)
+        s.say("Roll, turn quickly and fire. Shift 10 is on its way.")
+        return .Some(move s)
+    }
+    if name == "horde-night" {
+        let s = Sim.night_shift(seed, 0, level)
+        return .Some(move s)
+    }
+    if name == "cartographer" {
+        let s = Sim.test_room(seed)
+        s.visit(HIGH, 0, CARTOGRAPHER)
+        s.stock(G_CARB)
+        s.stock(G_SHOT)
+        let _ = s.bend(C_MORTAL, true)
+        s.say("The Cartographer is just ahead. You can be hurt here.")
+        return .Some(move s)
+    }
+    if name == "sneaking" {
+        // The test room's own way to the island, with god mode off so that being seen matters.
+        let s = Sim.test_room(seed)
+        s.visit(0, 1, 0)
+        s.set_hour(2)
+        s.pro.worn[0] = loaded(G_PISTOL, 1.0)
+        s.pro.worn[1] = item(0, 0)
+        s.stock(G_PISTOL)
+        let _ = s.bend(C_MORTAL, true)
+        s.put_at(17.5, 1.5)
+        s.say("The Checkpoint at dusk. Get past them without being seen.")
+        return .Some(move s)
+    }
+    .None
+}
+
+/// A night in the mill with `done` shifts behind it: the gates open, the boiler built and drunk from, and two guns off the wall.
+priv fn Sim.late_night(seed: u64, level: u32, done: u32, rest: f32) -> Sim {
+    let s = Sim.night_shift(seed, 0, level)
+    s.horde[0].round = done
+    s.horde[0].rest = rest
+    s.put_together()
+    s.horde[0].teas = 1 << TEA_HEALTH
+    for i in 0..3u64 { s.open_door(i) }
+    s.pro.worn[0] = loaded(G_SMG, 1.0)
+    s.pro.worn[1] = loaded(G_SHOT, 1.0)
+    s.stock(G_SMG)
+    s.stock(G_SHOT)
+    s.notes.clear()
+    s.me.hp = s.max_hp()
+    move s
+}
+
+priv fn Sim.put_at(mut s: Sim, x: f32, z: f32) {
+    let p = s.clear_spot(x, z)
+    s.me.x = p.x
+    s.me.z = p.z
+    s.me.px = p.x
+    s.me.pz = p.z
+}
