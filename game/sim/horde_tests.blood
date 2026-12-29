@@ -26,6 +26,9 @@ test "nobody is ever shut in, and everything for sale can be stood in front of" 
     let at = p2(s.me.x, s.me.z)
     for p in s.world.posts { assert (s.nav.route(s.world, at, p2(p.x, p.z)).len() > 0) == (p.mix == 0) }
     for i in 0..3u64 { s.open_door(i) }
+    for q in s.world.stations { assert (s.nav.route(s.world, at, p2(q.x, q.z)).len() > 0) == (q.kind != S_RACK + 2) }
+    // The Overseer has a door of its own.
+    s.open_door(3)
     for p in s.world.posts { assert s.nav.route(s.world, at, p2(p.x, p.z)).len() > 0 }
     for q in s.world.stations { assert s.nav.route(s.world, at, p2(q.x, q.z)).len() > 0 }
 }
@@ -49,7 +52,7 @@ test "a shift begins, is worked, and is followed by a larger one" {
     s.me.hp = 1000000.0
     for _i in 0..4000u64 { s.tick(idle_intent()); if s.ticks % 30 == 0 { clear(mut s) }; if s.horde[0].rest > 0.0 { break } }
     assert s.tally.kills == s.shift_size(1)
-    assert s.pro.cash == s.shift_size(1) * 50
+    assert s.pro.cash == s.shift_size(1) * 40
     assert s.caches.len() == 0
     pass(mut s, 60 * 12)
     assert s.horde[0].round == 2 && s.shift_size(2) > s.shift_size(1)
@@ -109,12 +112,12 @@ test "tea wants the engine, and does what it says" {
     let s = night(0)
     s.pro.cash = 20000
     let full = s.max_hp()
-    use(mut s, S_TEA + TEA_HEALTH)
-    assert !s.tea(TEA_HEALTH) && s.pro.cash == 20000
+    use(mut s, S_TEA + TEA_PACE)
+    assert !s.tea(TEA_PACE) && s.pro.cash == 20000
     use(mut s, S_ENGINE)
     assert s.lit() && s.pro.cash == 20000
     use(mut s, S_TEA + TEA_HEALTH)
-    assert s.tea(TEA_HEALTH) && s.max_hp() == full + 60.0
+    assert !s.tea(TEA_HEALTH) && s.max_hp() == full && s.pro.cash == 20000
     let slow = s.reload_time(s.held())
     use(mut s, S_TEA + TEA_RELOAD)
     assert s.reload_time(s.held()) < slow * 0.6
@@ -144,7 +147,7 @@ test "the bench fits three parts and then stops" {
     s.horde[0].power = true
     for _i in 0..5u64 { use(mut s, S_BENCH) }
     let it = s.pro.worn[0]
-    assert it.part(0) != 0 && it.part(1) != 0 && it.part(2) != 0 && good_fit(it) && s.pro.cash == 20000 - 900 * 3
+    assert it.part(0) != 0 && it.part(1) != 0 && it.part(2) != 0 && good_fit(it) && s.pro.cash == 20000 - 900 - 1300 - 1700
 }
 
 test "eggs: one hit, full pockets, and Officially Extinct" {
@@ -171,7 +174,7 @@ test "eggs: one hit, full pockets, and Officially Extinct" {
     let chief = s.mobs[1].hp
     s.lay(E_EXTINCT, s.me.x, s.me.z)
     s.tick(idle_intent())
-    assert s.mobs[2].mood == .Dead && s.mobs[1].mood != .Dead && s.mobs[1].hp < chief && s.horde[0].stamp > 2.0 && s.pro.cash == cash + 400
+    assert s.mobs[2].mood == .Dead && s.mobs[1].mood != .Dead && s.mobs[1].hp < chief && s.horde[0].stamp > 2.0 && s.pro.cash == cash + 200
 }
 
 test "an egg left lying is lost" {
@@ -243,6 +246,7 @@ priv fn middling(seed: u64, secs: u64) -> Sim {
         s.notes.clear()
         // Shops between shifts, without walking there.
         if s.horde[0].rest > 5.0 && s.horde[0].rest < 5.0 + TICK * 1.5 {
+            if s.horde[0].round == 2 { s.put_together() }
             let (x, z) = (s.me.x, s.me.z)
             let list: [u32; 7] = [S_RACK, S_RACK, S_RACK + 1, S_RACK + 1, S_TEA + TEA_HEALTH, S_TEA + TEA_SECOND, S_RACK + 2]
             for k in list { if s.pro.worn[1].id != G_SMG || k != S_RACK { for i in 0..s.world.stations.len() { if s.world.stations[i].kind == k { let q = s.station_ask(i); if q.can && s.pro.cash >= q.price { s.buy_here(i) } } } } }
@@ -599,4 +603,70 @@ test "a night kept from before a wall was built finds its feet" {
     let .Some(q) = from_still(s.still_text()) else { assert false; return }
     assert !q.world.blocked(q.me.x, q.me.z, 0.3) && !q.world.blocked(q.mobs[0].x, q.mobs[0].z, 0.3)
     assert dist(q.me.x, q.me.z, s.me.x, s.me.z) < 1.5
+}
+
+/// Pistol hits to finish somebody off, luck and careful aim aside.
+priv fn hits_for(mut s: Sim, kind: u32) -> u32 {
+    s.mobs.clear()
+    s.add_mob(kind, 0.0, 8.0, 0.0, 8.0, 0.0, 0)
+    let n: u32 = 0
+    while s.mobs[0].mood != .Dead && n < 99 { s.hit_mob(0, gun_of(G_PISTOL).dmg, 0, false, 0.0, 1.0); n += 1 }
+    n
+}
+
+test "the hard ones of a shift without a boss take some killing" {
+    for level in 0..3u32 {
+        let s = Sim.night_shift(7, 0, level)
+        s.horde[0].round = 5
+        let (temp, dog, clerk) = (hits_for(mut s, TEMP), hits_for(mut s, TRACKER), hits_for(mut s, CLERK))
+        // On Gentle, Fair and Harsh. Before they were hardened: 3, 4 and 4 for a Tracker, 4, 5 and 6 for a clerk.
+        assert dog == [4u32, 5, 6][level.to_u64()] && clerk == [6u32, 7, 8][level.to_u64()] && temp <= 3
+        // Never less on a later shift, and by the twentieth nothing out of the ordinary.
+        for r in 1..40u32 { s.horde[0].round = r; let was = s.full_hp(TRACKER); s.horde[0].round = r + 1; assert s.full_hp(TRACKER) > was - 0.01 }
+        // Nobody becomes a boss by it.
+        s.horde[0].round = 6
+        assert s.full_hp(CLERK) < s.full_hp(FACTOR)
+    }
+    // On the island they are what they were.
+    let t = Sim.new(7)
+    t.pro.level = 1
+    assert t.full_hp(TRACKER) == breed(TRACKER).hp && t.full_hp(CLERK) == breed(CLERK).hp
+}
+
+test "the syrup boiler is found, built, and only then of any use" {
+    for seed in 0..27u64 {
+        let s = Sim.night_shift(seed, 0, 1)
+        assert s.max_hp() == 80.0 && s.me.hp == 80.0 && s.parts_left() == 3 && !s.boils() && s.horde[0].sound()
+        s.pro.cash = 1000
+        use(mut s, S_TEA + TEA_HEALTH)
+        assert !s.boils() && s.max_hp() == 80.0
+        for k in 0..3u32 {
+            let q = s.part_at(k)
+            // Each lies where a dodo can stand and walk to, and not underfoot at the start.
+            assert !s.world.blocked(q.x, q.z, 0.36) && s.nav.route(s.world, s.world.starts[0], q).len() > 0 && dist(q.x, q.z, s.world.starts[0].x, s.world.starts[0].z) > 3.0
+            s.me.x = q.x
+            s.me.z = q.z
+            s.tick(idle_intent())
+            assert s.has_part(k) && s.parts_left() == 2 - k
+        }
+        use(mut s, S_TEA + TEA_HEALTH)
+        assert s.boils() && s.max_hp() == 80.0 && s.pro.cash == 1000
+        // No engine is wanted: it has a fire of its own.
+        use(mut s, S_TEA + TEA_HEALTH)
+        assert s.tea(TEA_HEALTH) && s.max_hp() == 160.0 && s.me.hp == 160.0 && s.pro.cash == 400
+    }
+    // A night kept from before there was a boiler has one, and a trip has never heard of it.
+    let old = night(0)
+    old.horde[0].boiler = .None
+    assert old.boils() && old.parts_left() == 0 && old.horde[0].sound()
+    assert Sim.new(7).max_hp() == 100.0
+}
+
+test "the staff hold their pace until shift 15, and then hurry by degrees" {
+    for r in 1..60u32 {
+        assert pace_at(r + 1) >= pace_at(r) && pace_at(r + 1) - pace_at(r) < 0.25 && pace_at(r) < 4.51
+        if r >= 8 && r < 14 { assert pace_at(r) == pace_at(14) }
+        if r >= 14 && r < 24 { assert pace_at(r + 1) > pace_at(r) }
+    }
+    assert pace_at(14) < 4.3 * 0.9
 }
