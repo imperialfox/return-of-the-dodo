@@ -73,6 +73,8 @@ fn keeps_rules(map: u32) {
     let usual = world_of(map)
     let staff: u64 = 0
     let shifted: u32 = 0
+    let guarded: u32 = 0
+    let alone: u32 = 0
     for seed in 1..60u64 {
         let s = later(seed, map)
         let at = p2(s.me.x, s.me.z)
@@ -98,20 +100,39 @@ fn keeps_rules(map: u32) {
         // What a dodo learns is where it was.
         for i in 0..usual.buildings.len() { assert s.world.buildings[i].x0 == usual.buildings[i].x0 && s.world.buildings[i].z0 == usual.buildings[i].z0 }
         for i in 0..usual.exits.len() { assert s.world.exits[i].x == usual.exits[i].x && s.world.exits[i].z == usual.exits[i].z }
-        assert s.world.lamps.len() == usual.lamps.len() && s.world.doors.len() == usual.doors.len() && s.world.kegs.len() == usual.kegs.len()
+        assert s.world.doors.len() == usual.doors.len() && s.world.lamps.len() <= 32 && s.world.kegs.len() <= 32
+        for i in 0..usual.lamps.len() { assert s.world.lamps[i].x == usual.lamps[i].x }
+        // Something to come across: three things, no two alike, each with a crate, and a guard where it says so.
+        let all = s.world.sights()
+        assert all.len() == SIGHTS
+        for i in 0..all.len() {
+            for k in 0..i { assert all[k].kind != all[i].kind && dist(all[k].x, all[k].z, all[i].x, all[i].z) > 7.0 }
+            assert s.world.spots.any({ p => p.x == crate_by(all[i].x, all[i].z).x && p.z == crate_by(all[i].x, all[i].z).z })
+            if is_guarded(all[i].kind) { assert dist(all[i].x, all[i].z, at.x, at.z) > CLEAR + 10.0; if s.world.posts.any({ p => p.x == all[i].x && p.z == all[i].z }) { guarded += 1 } else { alone += 1 } }
+        }
+        let cut: u64 = 0
+        for i in 0..s.world.canes.len() { if s.world.is_cut(i) { cut += 1 } }
+        assert usual.canes.len() == 0 || cut > 0 && cut < usual.canes.len()
     }
-    let _ = dbg("$map staff ${staff / 59} crates moved ${shifted / 59} of ${usual.spots.len()}")
+    let _ = dbg("$map staff ${staff / 59} guarded $guarded not $alone crates moved ${shifted / 59} of ${usual.spots.len()}")
 }
 
 test "two trips in a row are seldom alike, and every road gets its turn" {
     for map in REGIONS {
         let roads: Vec<i32> = []
         let same: u32 = 0
+        let same_day: u32 = 0
+        let day: u32 = 0
+        let kinds: Vec<u32> = []
+        let spots: Vec<f32> = []
         let was: Vec<P2> = []
         for seed in 1..60u64 {
             let s = later(seed, map)
             if !roads.contains(s.world.closed) { roads.push(s.world.closed) }
             let alike = was.len() > 0
+            if s.world.today == day { same_day += 1 }
+            day = s.world.today
+            for q in s.world.sights() { if !kinds.contains(q.kind) { kinds.push(q.kind) }; if !spots.contains(q.x) { spots.push(q.x) } }
             for i in 0..was.len() { if was[i].x != s.world.spots[i].x { alike = false } }
             if alike { same += 1 }
             was.clear()
@@ -119,7 +140,9 @@ test "two trips in a row are seldom alike, and every road gets its turn" {
         }
         let n: u64 = 0
         for b in blocks() { if b.map == map { n += 1 } }
-        assert roads.len() == n && same == 0
+        let open: u64 = 0
+        for c in CLEARINGS { if c.0 == map { open += 1 } }
+        assert roads.len() == n && same == 0 && same_day == 0 && spots.len() == open && kinds.len() == (if map == 0 { 6u64 } else { 5 })
     }
 }
 
@@ -128,7 +151,7 @@ test "new dodos, their friends, the guided trip and the test room find everythin
         let s = Sim.new(3)
         s.pro.raids = trip
         s.deploy(99 + trip.to_u64())
-        assert s.world.moved == 0 && s.world.closed == ALL_OPEN
+        assert s.world.moved == 0 && s.world.today == 0 && s.world.closed == ALL_OPEN
     }
     let s = Sim.new(4)
     assert s.deploy_first(4) && s.world.moved == 0
@@ -151,7 +174,7 @@ test "friends on one trip share the changes" {
         let b = Sim.new(2)
         a.deploy_crew(seed, [old.clone(), old.clone()], 0, false)
         b.deploy_crew(seed, [old.clone(), old.clone()], 1, false)
-        assert a.world.moved != 0 && a.world.moved == b.world.moved && a.world.closed == b.world.closed && a.mobs.len() == b.mobs.len()
+        assert a.world.moved != 0 && a.world.moved == b.world.moved && a.world.today == b.world.today && a.world.closed == b.world.closed && a.mobs.len() == b.mobs.len()
         for i in 0..a.world.spots.len() { assert a.world.spots[i].x == b.world.spots[i].x }
         for i in 0..a.mobs.len() { assert a.mobs[i].x == b.mobs[i].x && dist(a.mobs[i].x, a.mobs[i].z, a.me.x, a.me.z) >= CLEAR - 3.0 }
     } }
@@ -164,7 +187,7 @@ test "a saved trip and a recorded one come back to the same island" {
         q.load_text(s.save_text()) catch { _ => { assert false } }
         let .Some(r) = from_still(s.still_text()) else { assert false; return }
         for o in [q.world.clone(), r.world.clone()] {
-            assert o.closed == s.world.closed && o.moved != 0 && o.solids.len() == s.world.solids.len()
+            assert o.closed == s.world.closed && o.today == s.world.today && o.props.len() == s.world.props.len() && o.lamps.len() == s.world.lamps.len() && o.kegs.len() == s.world.kegs.len() && o.hides.len() == s.world.hides.len() && o.moved != 0 && o.solids.len() == s.world.solids.len()
             for i in 0..o.solids.len() { assert o.solids[i].x == s.world.solids[i].x && o.solids[i].z == s.world.solids[i].z }
             for i in 0..o.nav.len() { assert o.nav[i] == s.world.nav[i] }
         }
@@ -198,4 +221,55 @@ test "what a dodo lost can still be fetched wherever it fell" {
             for c in s.caches { if c.kind == 6 { assert s.nav.route(s.world, p2(s.me.x, s.me.z), p2(c.x, c.z)).len() > 0 && !s.world.blocked(c.x, c.z, 0.2) } }
         }
     }
+}
+
+test "every clearing has room for whatever may turn up there" {
+    let bad: u32 = 0
+    assert CLEARINGS.len() <= 32
+    let n = Nav.new()
+    for c in CLEARINGS {
+        for kind in 0..SIGHT_KINDS {
+            if (c.3 >> kind) & 1 == 1 { continue }
+            let w = world_of(c.0)
+            let before = w.solids.len()
+            let q = Sight { kind, x: c.1, z: c.2 }
+            let by = crate_by(c.1, c.2)
+            if w.off_road(c.1, c.2) < 3.0 || w.blocked(by.x, by.z, 0.6) { dbg("${c.0} ${c.1} ${c.2} crate"); bad += 1 }
+            for i in 0..before { let o = w.solids[i]; if dist(o.x, o.z, c.1, c.2) < 3.2 + o.r { dbg("${c.0} ${c.1} ${c.2} in the way ${o.x} ${o.z}"); bad += 1 } }
+            w.put_sight(q)
+            for i in before..w.solids.len() {
+                let o = w.solids[i]
+                if !w.walkable(o.x, o.z) || kind != ASHORE && w.bank(o.x, o.z) < 0.6 || w.in_cane(o.x, o.z) || w.off_road(o.x, o.z) < 0.3 || w.on_jetty(o.x, o.z) || (o.x - by.x).abs() < o.hx + o.r + 0.5 && (o.z - by.z).abs() < o.hz + o.r + 0.42 { dbg("$kind at ${c.0} ${c.1} ${c.2} thing ${o.x} ${o.z}"); bad += 1 }
+            }
+            w.list_solids()
+            if w.blocked(c.1, c.2, 0.5) { dbg("$kind middle"); bad += 1 }
+            // Whoever stands in the middle can get out, and whoever hears of the crate can get to it.
+            for dz in [-2.0f32, 2.0] { for dx in [-2.0f32, 2.0] { w.walk_anew(c.1 + dx, c.2 + dz) } }
+            if n.route(w, w.starts[0], p2(c.1, c.2)).len() == 0 { dbg("$kind at ${c.0} ${c.1} ${c.2} shut in"); bad += 1 }
+        }
+    }
+    assert bad == 0
+}
+
+test "cut cane hides nobody, and standing cane still does" {
+    let s = later(5, 0)
+    for i in 0..s.world.canes.len() {
+        let c = s.world.canes[i]
+        let (x, z) = (c.x0 + 6.0, c.z0 + 6.0)
+        assert s.world.on_field(x, z) && s.world.in_cane(x, z) == !s.world.is_cut(i)
+        for p in s.world.props { if c.has(p.x, p.z) && (p.kind == .Cane || p.kind == .Stubble || p.kind == .Sheaf) { assert (p.kind == .Cane) == !s.world.is_cut(i) } }
+    }
+}
+
+test "a dodo speaks of a sight once, and numbers nobody wrote are passed over" {
+    let s = later(8, 0)
+    s.mobs.clear()
+    let q = s.world.sights()[0]
+    s.me.x = q.x
+    s.me.z = q.z
+    s.come_across()
+    assert s.visited[13] && !s.visited[14]
+    let w = island()
+    w.as_left([], ALL_OPEN, 0xFFFFFFFF)
+    assert w.sights().len() == 0
 }

@@ -3,7 +3,7 @@
 /// The seed decides, with dice of its own, so that everyone on a trip sees the same island and finds the same things in it.
 /// Buildings, ways out, locked rooms, lamps and the garrisons of the large places never move: those are what a dodo learns.
 /// Some of the staff and some of the crates have three places each and are at one of them, and one road is closed.
-/// Then the whole of it is checked before anybody sets foot on it. A dodo's first few trips find everything where it always was.
+/// What there is to see on the way is in sights.blood. Then the whole of it is checked before anybody sets foot on it. A dodo's first few trips find everything where it always was.
 namespace sim
 
 /// Staff who are not always in the same place: the map, the post as the map has it, and two more places for it.
@@ -66,7 +66,7 @@ priv const LEFT_ABOUT: [(u32, f32, f32, f32, f32, f32, f32); 47] = [
     (HIGH, 16.4, 35.4, 5.5, 36.0, 27.0, 36.5),
     (HIGH, -20.6, 42.0, -24.0, 32.5, -37.0, 38.5),
     (HIGH, -38.0, -46.8, -50.5, -45.5, -44.0, -52.0),
-    (REEF, -6.6, -17.2, -12.0, -24.5, -4.0, -22.0),
+    (REEF, -6.6, -17.2, -12.0, -24.5, 4.0, -26.5),
     (REEF, 16.0, -18.2, 15.0, -22.0, 21.0, -22.0),
     (REEF, -17.4, -10.6, -21.0, -6.0, -18.0, -23.0),
     // The other crate in the bow stays, so what belongs there has somewhere to lie.
@@ -125,6 +125,7 @@ pub const ALL_OPEN: i32 = -1
 
 /// How far the best finds are kept from where a dodo comes up, and how much room staff leave each other.
 pub const WORTH_A_WALK: f32 = 32.0
+/// At 9 m, robots died within 30 seconds in 28 of 100 highland trips instead of 23.
 priv const ELBOW: f32 = 12.0
 
 /// Where something that moves about may be: where the map has it, and its other places.
@@ -164,6 +165,21 @@ pub fn World.rearrange(mut w: World, seed: u64, at: P2) {
         w.posts[i].z = to.z
         taken.push(to)
     }
+    w.shut_a_road(mut r, at, mut free)
+    w.choose_sights(mut r, at)
+    w.put_up()
+    // A crate that moves about anyway stands at each of them, but nothing of the best: that has been put where it belongs.
+    for q in w.sights() {
+        let some: Vec<u64> = []
+        for i in 0..w.spots.len() { let p = w.spots[i]; if p.tier < 2 && !is_beside(w.map, p.x, p.z) && LEFT_ABOUT.any({ t => t.0 == w.map && places(t).any({ o => o.x == p.x && o.z == p.z }) }) { some.push(i) } }
+        if some.len() > 0 { w.set_down(some[r.pick(some.len())], crate_by(q.x, q.z)) }
+        // The middle is kept clear for whoever has their post among it all.
+        for i in 0..w.posts.len() { if dist(w.posts[i].x, w.posts[i].z, q.x, q.z) < 4.0 { w.posts[i].x = q.x; w.posts[i].z = q.z } }
+        if is_guarded(q.kind) { w.send_guard(p2(q.x, q.z), at, mut free, false) }
+    }
+}
+
+priv fn World.shut_a_road(mut w: World, mut r: Rng, at: P2, mut free: Vec<u64>) {
     let all = blocks()
     // Met on the way, not on the doorstep: with the ford shut right in front of it, a dodo ran straight into the bridge's guards.
     let here: Vec<u64> = []
@@ -173,7 +189,7 @@ pub fn World.rearrange(mut w: World, seed: u64, at: P2) {
     w.close_road(k)
     // Whoever had their post where the logs lie stands beside them.
     for i in 0..w.posts.len() { if w.blocked(w.posts[i].x, w.posts[i].z, 0.4) && dist(w.posts[i].x, w.posts[i].z, all[k].middle().x, all[k].middle().z) < 6.0 { w.posts[i].x = all[k].stand().x; w.posts[i].z = all[k].stand().z } }
-    if all[k].picket { w.post_picket(all[k], at, free) }
+    if all[k].picket { w.send_guard(all[k].stand(), at, mut free, true) }
 }
 
 /// Move a container, and whatever stops people walking through it.
@@ -229,24 +245,28 @@ fn World.close_road(mut w: World, k: u64) {
     while t <= len { w.walk_anew(if along_x { b.ax + t } else { b.ax }, if along_x { b.az } else { b.az + t }); t += 2.0 }
 }
 
-/// Whoever is nearest of the staff that move about, and can read a sign, minds the closed road.
-priv fn World.post_picket(mut w: World, b: Block, at: P2, free: [u64]) {
-    let q = b.stand()
+/// Whoever is nearest of the staff that move about, and can read a sign, minds a closed road or whatever else the Company wants minded.
+priv fn World.send_guard(mut w: World, q: P2, at: P2, mut free: Vec<u64>, sure: bool) {
     if dist(q.x, q.z, at.x, at.z) < CLEAR + 2.0 { return }
     let best: f32 = 999.0
     let who: i64 = -1
-    for i in free {
-        let p = w.posts[i]
+    for i in 0..free.len() {
+        let p = w.posts[free[i]]
         if p.mix == 2 || p.mix == 3 || p.mix == 6 { continue }
         let d = dist(p.x, p.z, q.x, q.z)
         if d < best { best = d; who = i.to_i64() }
     }
     if who < 0 { return }
-    w.posts[who.to_u64()].x = q.x
-    w.posts[who.to_u64()].z = q.z
-    w.posts[who.to_u64()].r = 5.0
-    // A road is not closed by somebody who may not have turned up.
-    w.posts[who.to_u64()].chance = 1.0
+    // Nobody is sent to two places.
+    let slot = who.to_u64()
+    let who = free[slot]
+    free[slot] = free[free.len() - 1]
+    free.truncate(free.len() - 1)
+    w.posts[who].x = q.x
+    w.posts[who].z = q.z
+    w.posts[who].r = 5.0
+    // A road is not closed by somebody who may not have turned up. A camp may well be empty, and with a guard always there trips grew harder.
+    if sure { w.posts[who].chance = 1.0 }
 }
 
 /// The middle of it, and where its guard stands: a few steps behind.
@@ -276,13 +296,14 @@ fn Sim.tell_road(mut s: Sim) { if s.world.closed >= 0 { s.say_all(blocks()[s.wor
 pub fn Sim.closed_text(s: Sim) -> Option<u32> { if s.world.closed >= 0 { .Some(s.world.closed.to_u32()) } else { .None } }
 
 /// The island as a trip left it, from what was written down. The crates themselves say where they stand, in the order the map has them.
-pub fn World.as_left(mut w: World, caches: [Cache], closed: i32) {
+pub fn World.as_left(mut w: World, caches: [Cache], closed: i32, today: u32) {
     if !is_region(w.map) { return }
     for i in 0..w.spots.len() {
         if i >= caches.len() { break }
         let from = w.spots[i]
         let (kind, x, z) = (caches[i].kind, caches[i].x, caches[i].z)
         if kind != from.kind || x == from.x && z == from.z { continue }
+        if is_beside(w.map, x, z) { w.set_down(i, p2(x, z)); w.moved = w.moved * 3 % 1000003 + i.to_u32() + 1; continue }
         for t in LEFT_ABOUT {
             if t.0 != w.map || t.1 != from.x || t.2 != from.z { continue }
             for q in places(t) { if q.x == x && q.z == z { w.set_down(i, q); w.moved = w.moved * 3 % 1000003 + i.to_u32() + 1; break } }
@@ -290,4 +311,5 @@ pub fn World.as_left(mut w: World, caches: [Cache], closed: i32) {
         }
     }
     if closed >= 0 && closed.to_u64() < blocks().len() && blocks()[closed.to_u64()].map == w.map { w.close_road(closed.to_u64()); w.moved += 1 }
+    if today != 0 { w.today = today; w.put_up(); w.moved = (w.moved * 3 + today) % 1000003 + 1 }
 }

@@ -36,7 +36,7 @@ pub fn Sim.still_text(s: Sim) -> str {
         swing: s.swing, swings: s.swings, span: s.span, land: s.land, shoves: s.shoves.clone(),
         endless: .Some(s.endless),
         horde: if s.horde.len() > 0 { .Some(s.horde[0].clone()) } else { .None },
-        rig: .Some(Rig { kegs: s.kegs, traps: s.traps.clone(), steam: s.steam, snuffed: .Some(s.snuffed), barred: s.barred_text(), closed: s.closed_text(), dents: s.world.dents() }),
+        rig: .Some(Rig { kegs: s.kegs, traps: s.traps.clone(), steam: s.steam, snuffed: .Some(s.snuffed), barred: s.barred_text(), closed: s.closed_text(), today: s.today_text(), dents: s.world.dents() }),
         stun: .Some(s.stun),
         daze: if s.daze > 0.0 { .Some(s.daze) } else { .None },
         cheat: if s.god { .Some(s.cheat) } else { .None },
@@ -73,7 +73,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     if !fair(got) { return .None }
     let s = Sim.new(got.seed)
     s.world = if got.map == LAB { lab_of(got.bare is .Some(true)) } else { world_of(got.map) }
-    s.world.as_left(got.caches, if got.rig is .Some(g) { g.road() } else { ALL_OPEN })
+    s.world.as_left(got.caches, if got.rig is .Some(g) { g.road() } else { ALL_OPEN }, if got.rig is .Some(g) { g.sights() } else { 0 })
     s.pro = got.pro.clone()
     s.t = got.t
     s.hour = got.hour
