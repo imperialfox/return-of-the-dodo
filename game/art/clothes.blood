@@ -111,7 +111,7 @@ priv fn Pen.button(mut p: Pen, k: M, a: f32, t: f32, r: f32) {
 /// Pivot as the body.
 priv fn Pen.dressed_body(mut p: Pen, kind: u32) {
     let k = p.m
-    p.paint(STORM, 0.8)
+    p.paint(p.bird.dyes().storm, 0.8)
     p.orb(k, 0.0, 0.0, 0.0, 0.38, 0.37, 0.44, 16)
     // Only the rump is still in feathers. They begin under the hem.
     p.rough = 0.72
@@ -250,7 +250,7 @@ priv fn Pen.dressed_wing(mut p: Pen, kind: u32) {
     let short = kind == sim.O_SHIRT
     let end: f32 = if short { -0.125 } else { -0.235 }
     let bell: f32 = if short { 0.128 } else if kind == sim.O_OILSKIN || kind == sim.O_GOVERNOR { 0.112 } else { 0.098 }
-    if short { p.paint(STORM, 0.75); p.m = k.go(0.0, -0.11, 0.0); p.ball(0.065, 0.17, 0.115, 10, 0.0); p.wing_feathers(k, 2) }
+    if short { p.paint(p.bird.dyes().storm, 0.75); p.m = k.go(0.0, -0.11, 0.0); p.ball(0.065, 0.17, 0.115, 10, 0.0); p.wing_feathers(k, 2) }
     p.m = slim
     let n: u32 = 8
     for j in 0..n {
@@ -285,12 +285,12 @@ priv fn Pen.dressed_leg(mut p: Pen, kind: u32) {
     let k = p.m
     if kind != sim.O_OILSKIN && kind != sim.O_FLIGHT { p.dodo_leg(); return }
     if kind == sim.O_OILSKIN {
-        p.paint(STORM, 0.8)
+        p.paint(p.bird.dyes().storm, 0.8)
         p.orb(k, 0.0, -0.02, 0.0, 0.12, 0.13, 0.13, 10)
         p.m = k.go(0.0, -0.02, 0.0).pitch(1.5707964)
         p.coat(0.125, 0.13, 0.13, 3, 0.085, 0.7, 1.9, .Leg)
         p.m = k
-        p.paint(SHANK, 0.45)
+        p.paint(p.bird.dyes().shank, 0.45)
         p.limb([(0.0, -0.1, 0.0, 0.052), (0.0, -0.2, -0.01, 0.05)], 9)
     } else {
         p.paint(FLAME, 0.62)
@@ -404,10 +404,11 @@ priv fn Pen.dressed_hat(mut p: Pen, kind: u32) {
         p.feather(0.075, 0.26, 0.35, 0x9c2f2a, 0xcf9c38)
     } else if kind == sim.O_TAILS {
         // Only an eyeglass, on its cord. The crest is formal enough.
-        let e = k.go(EYE.0, EYE.1, EYE.2).yaw(0.62).pitch(-0.42)
+        let (at, big) = (p.bird.eye(), p.bird.eye_r())
+        let e = k.go(at.0, at.1, at.2).yaw(p.bird.eye_turn()).pitch(-0.42)
         p.paint(BRAID, 0.2)
         let path: Vec<(f32, f32, f32, f32)> = []
-        for i in 0..=20u32 { let a = i.to_f32() / 20.0 * sim.TAU; path.push((a.cos() * EYE_R * 1.22, a.sin() * EYE_R * 1.22, EYE_R * 0.72, 0.0115)) }
+        for i in 0..=20u32 { let a = i.to_f32() / 20.0 * sim.TAU; path.push((a.cos() * big * 1.22, a.sin() * big * 1.22, big * 0.72, 0.0115)) }
         p.m = e
         p.limb(path, 6)
         p.paint(0x1d2130, 0.6)

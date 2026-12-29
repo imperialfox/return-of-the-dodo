@@ -99,8 +99,12 @@ pub fn prop_id(kind: sim.PropKind) -> u32 {
 }
 
 /// Build one of the fixed models. Numbers with nothing behind them give an empty mesh.
-pub fn model(id: u32) -> Mesh {
+pub fn model(id: u32) -> Mesh { model_as(id, GROWN) }
+
+/// The same for a dodo of another look.
+pub fn model_as(id: u32, bird: Bird) -> Mesh {
     let p = pen()
+    p.bird = bird
     if id < 47 { p.prop(PROPS[id.to_u64()]) }
     else if id == M_GRASS {
         p.wind = 1.0
