@@ -286,17 +286,19 @@ priv fn App.recipe(mut a: App, i: u64, q: Box) {
     let r = sim.RECIPES[i]
     let d = r.out.to_u64()
     let locked = a.sim.pro.levels[0] < r.level
+    let secret = !a.sim.knows(r.out)
     let can = a.sim.can_make(r)
     let t = a.ui.spot(200 + i.to_u32(), q)
     if t.hot { a.peek_at(if sim.is_gun(r.out) { sim.loaded(r.out, 1.0) } else { sim.item(r.out, r.n) }, .Stash, 0, q) }
     a.ui.frame(q, INK2, if can { CARD } else { BARE }, 10.0, if t.hot { 0xffffff } else { CREAM }, if t.hot { 0.95 } else { 0.14 }, 1.5)
     let s = q.h * 0.56
-    a.ui.item(rect(q.x + 4.0, q.y + 2.0, s, s), r.out, if locked { 0.16 } else { 1.0 })
+    a.ui.item(rect(q.x + 4.0, q.y + 2.0, s, s), r.out, if locked || secret { 0.16 } else { 1.0 })
     let name = if r.n > 1 { "${a.sim.defs[d].name} x${r.n}" } else { a.sim.defs[d].name.clone() }
     let size: f32 = if small { 13.5 } else { 17.0 }
     let room = q.w - s - 14.0
-    a.ui.text(HEAD, a.ui.snug(HEAD, size, name, room), q.x + s + 9.0, q.y + s * 0.5 + 2.0, name, if locked { DIM } else { CREAM }, 1.0, .Left)
+    a.ui.text(HEAD, a.ui.snug(HEAD, size, name, room), q.x + s + 9.0, q.y + s * 0.5 + 2.0, name, if locked || secret { DIM } else { CREAM }, 1.0, .Left)
     let y = q.y + q.h * 0.77
+    if secret { a.ui.text(BODY, if small { 12.5 } else { 14.0 }, q.x + 10.0, y, "On a page you have not read", DIM, 1.0, .Left); return }
     if locked { a.ui.text(BODY, if small { 12.5 } else { 14.0 }, q.x + 10.0, y, "Needs a level ${r.level} bench", DIM, 1.0, .Left); return }
     let p: f32 = if q.w < 205.0 { 21.0 } else { 34.0 }
     let x = a.need(q.x + 7.0, y, p, r.a, r.an)

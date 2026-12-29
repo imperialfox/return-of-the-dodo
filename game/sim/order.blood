@@ -6,9 +6,9 @@
 namespace sim
 
 @derive(Copy, Eq)
-pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark, Lay, Twirl, Dress, Call, Word }
+pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark, Lay, Twirl, Dress, Call, Word, Read }
 
-const DEEDS: [Deed; 19] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark, .Lay, .Twirl, .Dress, .Call, .Word]
+const DEEDS: [Deed; 20] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark, .Lay, .Twirl, .Dress, .Call, .Word, .Read]
 const AREAS: [Area; 5] = [.Pack, .Worn, .Gizzard, .Stash, .Cache]
 
 /// Where an order is not about things, the same few bits say which dodo it is about, or how much.
@@ -43,13 +43,14 @@ pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
         .Quick => has && s.quick(o.a, o.i),
         .Split => has && s.split(o.a, o.i),
         .Drop => has && s.drop(o.a, o.i),
+        .Read => has && s.read_page(o.a, o.i),
         .Fit => has && s.fit_on(o.a, o.i),
         .FitFrom => has && o.j < 3 && s.fit_from_bag(o.a, o.i, o.j.to_u32()),
         .Unfit => has && o.j < 3 && s.unmount(o.a, o.i, o.j.to_u32()),
         .TakeAll => { s.take_all(); true }
         .Mend => {
             let id = o.j.to_u32()
-            if id >= ITEM_COUNT || s.defs[o.j].kind != .Med && s.defs[o.j].kind != .Food || bag_count(s.pro.pack, id) == 0 { return false }
+            if id >= ITEM_COUNT || s.defs[o.j].kind != .Med && s.defs[o.j].kind != .Food && id != H_COCO || !s.at_hand(id) { return false }
             s.use_med(id)
             true
         }

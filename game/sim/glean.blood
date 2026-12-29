@@ -39,7 +39,7 @@ pub fn Sim.glean(mut s: Sim) {
 /// Can scrap be taken without a thought?
 priv fn Sim.room_for(s: Sim, it: Item) -> bool {
     let d = it.id.to_u64()
-    if !s.god && load_band((s.weight() + s.defs[d].weight * it.n.to_f32()) / CARRY) > (if s.burden() <= 0.75 { 1 } else { 0 }) { return false }
+    if !s.god && load_band((s.weight() + s.defs[d].weight * it.n.to_f32()) / s.can_carry()) > (if s.burden() <= 0.75 { 1 } else { 0 }) { return false }
     let spare: u32 = 0
     for q in s.pro.pack { if q.id == it.id { spare += s.defs[d].stack - q.n } }
     spare >= it.n || free_slots(s.pro.pack) > 1

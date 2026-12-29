@@ -32,7 +32,7 @@ const part = (it, k) => (it.fit >> (8 * k)) & 255;
     const text = fs.readFileSync(path.join(__dirname, 'data', `${f}.txt`), 'utf8').trim(), was = JSON.parse(text.slice(text.indexOf('{')));
     const ok = await give(text), now = ok && await save();
     // What later versions added: parts on a gun, a choice of places, seven more errands, a list of proofs, and somewhere to hang a machete.
-    const bare = (o) => JSON.stringify(o, (k, v) => ['fit', 'place', 'map', 'proofs', 'insured', 'jobs', 'aside', 'lent', 'chores', 'clothes', 'tweaks', 'look'].includes(k) ? undefined : k === 'errands' ? v.slice(0, 9) : k === 'worn' ? v.slice(0, 5) : v);
+    const bare = (o) => JSON.stringify(o, (k, v) => ['fit', 'place', 'map', 'proofs', 'insured', 'jobs', 'aside', 'lent', 'chores', 'clothes', 'tweaks', 'look', 'known'].includes(k) ? undefined : k === 'errands' ? v.slice(0, 9) : k === 'worn' ? v.slice(0, 5) : v);
     if (ok) check(now.pro.place === 0 && now.pro.errands.length === 16 && now.pro.worn.length === 6 && now.pro.worn[5].id === 0 && now.pro.clothes === 0 && now.pro.tweaks === (f === 'save_v15_home' ? was.pro.tweaks : 0) && now.pro.look === 103494661 && now.pro.remains.every((r) => r.map === 0), `${f} belongs to the coast`, [now.pro.place, now.pro.errands.length]);
     check(ok && bare(now.pro) === bare(was.pro) && now.raid.length === was.raid.length, `${f} still loads, nothing lost`, ok && bare(now.pro).slice(0, 150));
   }

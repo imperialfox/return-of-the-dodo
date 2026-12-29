@@ -61,6 +61,11 @@ pub fn App.facts(a: App, id: u32) -> Vec<Fact> {
         for k in 1..sim.ITEM_COUNT { if sim.is_gun(k) && (kind == .Fit || sim.gun_of(k).cal == a.sim.defs[d].a) { out.push(a.fact(k)) } }
     }
 
+    if kind == .Page { out.push(head(if a.sim.has_read(id) { "You know how to make" } else { "Teaches you to make" })); out.push(a.fact(a.sim.defs[d].a)) }
+    let page = sim.page_for(a.sim.defs, id)
+    if page != 0 && !a.sim.knows(id) { out.push(head("Can be made, once you have read")); out.push(a.fact(page)) }
+    let place = sim.home_of(id)
+    if place.len() > 0 { out.push(head("Only ever found at")); out.push(Fact { id, say: place, right: "", ink: CREAM }) }
     if kind == .Case {
         out.push(head("Piles deeper beside it"))
         for k in 1..sim.ITEM_COUNT { if sim.case_for(a.sim.defs[k.to_u64()]) == id { out.push(Fact { id: k, say: a.sim.defs[k.to_u64()].name.clone(), right: "${a.sim.defs[k.to_u64()].stack * sim.DEEPER} a square", ink: CREAM }) } }
@@ -97,7 +102,7 @@ pub fn App.facts(a: App, id: u32) -> Vec<Fact> {
 
     out.push(head("Getting and selling"))
     if a.set.fresh.contains(id) { out.push(Fact { id, say: "Came home with you last time", right: "", ink: LEAF }) }
-    for r in sim.RECIPES { if r.out == id { out.push(Fact { id, say: "Made at the workbench", right: if r.level <= a.sim.pro.levels[0] { "now" } else { "level ${r.level}" }, ink: CREAM }) } }
+    for r in sim.RECIPES { if r.out == id && a.sim.knows(id) { out.push(Fact { id, say: "Made at the workbench", right: if r.level <= a.sim.pro.levels[0] { "now" } else { "level ${r.level}" }, ink: CREAM }) } }
     for j in sim.JOBS { if j.out == id { out.push(Fact { id, say: "Made during a trip, ${j.n} at once", right: if j.level <= a.sim.pro.levels[0] { "now" } else { "level ${j.level}" }, ink: CREAM }) } }
     for w in sim.WARES { if w.id == id { out.push(Fact { id, say: if w.n > 1 { "The trader sells ${w.n}" } else { "The trader sells it" }, right: if a.sim.pro.escapes >= w.after { "${a.sim.price(w)} rupees" } else { "in ${w.after - a.sim.pro.escapes} escapes" }, ink: CREAM }) } }
     if kind == .Quest { out.push(Fact { id, say: "Nobody buys it. It is evidence.", right: "", ink: CREAM }) } else {

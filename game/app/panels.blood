@@ -251,11 +251,18 @@ priv fn App.acts(a: App, it: sim.Item) -> f32 {
     let raid = a.sim.phase == .Raid
     let n: f32 = 1.0
     if raid && a.sel.area == .Pack && (kind == .Med || kind == .Food || kind == .Pot) { n += 1.0 }
+    if a.edible(it) || a.legible(it) { n += 1.0 }
     if raid && a.sel.area != .Cache { n += 1.0 }
     if kind == .Fit { n += 1.0 }
     if it.n > 1 && a.sel.area != .Cache { n += 1.0 }
     n * (if a.ui.small { 90.0 } else { 112.0 }) + (if kind == .Gun { if a.ui.small { 138.0 } else { 192.0 } } else { 0.0 })
 }
+
+/// A hat that is also lunch, somewhere it can be got at.
+priv fn App.edible(a: App, it: sim.Item) -> bool { it.id == sim.H_COCO && a.sim.phase == .Raid && (a.sel.area == .Pack || a.sel.area == .Worn) }
+
+/// A page that would teach something.
+priv fn App.legible(a: App, it: sim.Item) -> bool { a.sim.defs[it.id.to_u64()].kind == .Page && a.sel.area != .Cache && !a.sim.has_read(it.id) }
 
 /// Name, numbers and actions for the chosen thing.
 priv fn App.detail(mut a: App, b: Box) {
@@ -305,6 +312,8 @@ priv fn App.detail(mut a: App, b: Box) {
     if a.ui.button(30, rect(bx, by, bw, bh), label, GOLD, true) { a.tell(sim.order(.Quick, area, at)); return }
     bx -= bw + 8.0
     if raid && area == .Pack && (kind == .Med || kind == .Food) { if a.ui.button(31, rect(bx, by, bw, bh), if kind == .Food { a.sim.food_word(it.id) } else { "Use" }, LEAF, true) { a.tell(sim.Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); return }; bx -= bw + 8.0 }
+    if a.edible(it) { if a.ui.button(31, rect(bx, by, bw, bh), "Eat", LEAF, true) { a.tell(sim.Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); return }; bx -= bw + 8.0 }
+    if a.legible(it) { if a.ui.button(31, rect(bx, by, bw, bh), "Read", LEAF, true) { a.tell(sim.order(.Read, area, at)); a.sel = NOTHING; return }; bx -= bw + 8.0 }
     if raid && area == .Pack && sim.is_snag(it.id) { if a.ui.button(3510, rect(bx, by, bw, bh), "Lay", LEAF, sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0) { a.tell(sim.Order { deed: .Lay, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); a.close(); return }; bx -= bw + 8.0 }
     if raid && area != .Cache { if a.firm(32, rect(bx, by, bw, bh), if a.dear(it, false) { "Hold to drop" } else { "Drop" }, INK2, true, a.dear(it, false), "drop it") { a.tell(sim.order(.Drop, area, at)); return }; bx -= bw + 8.0 }
     if kind == .Fit { if a.ui.button(34, rect(bx, by, bw, bh), "Fit", LEAF, true) { a.tell(sim.order(.Fit, area, at)); return } }
@@ -360,8 +369,12 @@ pub fn App.stats_of(a: App, it: sim.Item) -> str {
             let much = "${m.dmg.to_u32()} damage, reach ${tenth(m.reach)} m, ${MELEE_BLURBS[d.to_u64()]}"
             if it.id == sim.C_BOTTLE { "$much, $kg kg" } else { "$much, ${pct}% sound, $kg kg" }
         }
+        .Helm if it.id == sim.H_COCO => "Armour class $d, ${pct}% sound, or ${sim.COCO_MEAL.to_u32()} health eaten, $kg kg"
         .Vest | .Helm => "Armour class $d, ${pct}% sound, $kg kg, sells for $worth"
         .Pack => "$d more pockets, $kg kg, sells for $worth"
+        .Med if sim.is_tonic(it.id) => "${sim.tonic_does(it.id)}, $kg kg, sells for $worth"
+        .Page => "${if a.sim.has_read(it.id) { "You know this one" } else { "Teaches the workbench" }}, $kg kg, sells for $worth"
+        .Trade if sim.catch_of(it.id).len() > 0 => "${sim.catch_of(it.id)}, ${if it.cond < 0.97 { "$pct% left, " } else { "" }}$kg kg, sells for $worth"
         .Med => "Heals $d, $kg kg, sells for $worth"
         .Food => if a.sim.is_drink(it.id) { "Easy wind for ${a.sim.defs[i].b} s, $kg kg, sells for $worth" } else { "$d health over ${(d.to_f32() / sim.MEAL_RATE).to_u32()} s, $kg kg, sells for $worth" }
         .Ammo => "Goes through class ${a.sim.defs[i].b} armour, $kg kg"
@@ -476,7 +489,7 @@ priv fn App.bag_panel(mut a: App) {
     let band = sim.load_band(k)
     let kg = tenth(a.sim.weight())
     let by = b.y + b.h - pad - 6.0
-    a.ui.text(BODY, if small { 12.5 } else { 14.0 }, b.x + pad, by - 10.0, "$kg of 26 kg", if band > 2 { 0xffb09e } else { load_ink(band) }, 0.9, .Left)
+    a.ui.text(BODY, if small { 12.5 } else { 14.0 }, b.x + pad, by - 10.0, "$kg of ${a.sim.can_carry().to_u32()} kg", if band > 2 { 0xffb09e } else { load_ink(band) }, 0.9, .Left)
     a.ui.bar(rect(b.x + pad, by, b.w - pad * 2.0, 6.0), k, if band > 1 { load_ink(band) } else { LEAF }, 0.0)
 
     // What the dodo wears, at the edge and thinner. What is in the gizzard survives the dodo, so it is kept apart, in gold.

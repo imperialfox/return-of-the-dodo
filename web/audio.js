@@ -3,7 +3,7 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump';
+EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'tune'; EV[70] = 'shatter';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
@@ -444,6 +444,18 @@ export class Sound {
     const o = this.out(Math.max(v, 0.12) * 1.25, p, 0.55), j = rnd(0.92, 1.06);
     this.hiss(o, 'lowpass', 5200 * j, 110, 0.6, 0.75, 1.3); this.tone(o, 'sine', 150 * j, 26, 0.6, 1.5); this.tone(o, 'triangle', 310, 40, 0.12, 0.8); this.hiss(o, 'lowpass', 480, 60, 0.7, 1.5, 0.8, 0.08, 0.05);
     for (let i = 0; i < 6; i++) this.hiss(o, 'bandpass', rnd(900, 3200), 700, 3, 0.04, 0.25, 0.35 + i * rnd(0.05, 0.13));
+  }
+  /** A music box in a pocket: one note a step, always the same sixteen, and a comb with a tooth missing. */
+  tune(v, p, i) {
+    const n = [76, 79, 84, 83, 79, 76, 77, 74, 72, 76, 79, 77, 74, 0, 71, 72][i & 15], o = this.out(Math.max(v, 0.2) * 0.42, p, 0.12);
+    this.hiss(o, 'bandpass', 4200, 3600, 6, 0.012, 0.35);
+    if (n) { this.tone(o, 'sine', hz(n + 12), hz(n + 12), 0.5, 0.6, 0, 0.002); this.tone(o, 'triangle', hz(n + 24) * 1.004, hz(n + 24), 0.22, 0.22, 0, 0.002); }
+  }
+  /** Something thin and round that was whole a moment ago. */
+  shatter(v, p) {
+    const o = this.out(Math.max(v, 0.3) * 0.7, p, 0.1);
+    this.hiss(o, 'highpass', 3400, 5600, 0.8, 0.07, 0.8);
+    for (let i = 0; i < 7; i++) this.tone(o, 'triangle', rnd(2600, 5600), rnd(2000, 3400), 0.06, 0.26, 0.01 + i * rnd(0.012, 0.035));
   }
   smash(v, p, a) {
     const o = this.out(v * 0.8, p, 0.15);

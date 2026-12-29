@@ -31,6 +31,8 @@ pub fn Player.wind_gain(p: Player) -> f32 { if p.brisk > 0.0 { 22.0 } else if p.
 
 /// Still busy with the last one? Then another would be wasted.
 pub fn Sim.full_up(s: Sim, id: u32) -> bool {
+    if is_tonic(id) { return s.me.on(id) && s.me.dose() > tonic_time(id) * 0.5 }
+    if id == H_COCO { return s.me.meal > COCO_MEAL * 0.5 }
     let d = s.defs[id.to_u64()]
     (d.a == 0 || s.me.meal > d.a.to_f32() * 0.5) && (d.b == 0 || s.me.brisk > d.b.to_f32() * 0.5)
 }
@@ -50,7 +52,8 @@ pub fn Sim.snack(s: Sim, fine: bool) -> u32 {
 pub fn Sim.swallowed(mut s: Sim, id: u32) {
     let d = s.defs[id.to_u64()]
     s.me.fed = maxf(s.me.fed, FED)
-    s.me.meal = maxf(s.me.meal, d.a.to_f32())
+    s.me.meal = maxf(s.me.meal, if id == H_COCO { COCO_MEAL } else { d.a.to_f32() })
+    if id == F_COCO && bag_add(s.defs, mut s.pro.pack, item(H_COCO, 1)).id == 0 { s.say("Half a coconut left. It would do as a hat, or as lunch.") }
     if d.b > 0 {
         s.me.brisk = maxf(s.me.brisk, d.b.to_f32())
         s.me.wind = minf(s.me.wind + 40.0, 100.0)
