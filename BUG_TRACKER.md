@@ -10,6 +10,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| The Limelight's green line hung in the air beside a gun being reloaded | The line was drawn from where the gun points when it is ready, and reloading now tips the gun away. It goes out for a reload, as it did for a dodge, a bandage or a change of gun |
 | Bullet holes in a locked door or a bought gate hung in the air once it was open | A shot asks what it hit by looking for the piece of building there, and a doorway is one of those pieces, so the door standing in it was taken for wall. A doorway no longer counts, so a door throws off splinters and keeps no hole. Taking holes away when a door opens was ruled out: blood already leaves doors alone, and the two should follow one rule |
 | The wiki said the Limelight can be found on trips | Its table takes every part for something found about the island. Only the bench in the old mill has this one, and now it says so |
 | The robots reported a dodo stuck by Belle Misère Mill, 6 times in 3,840 raids (only in the robots) | Nobody was stuck. It ran out to look, turned round, and 1.7 seconds later was back where it began, and that was the only moment the robots measured. Now any half metre gained starts the count again |

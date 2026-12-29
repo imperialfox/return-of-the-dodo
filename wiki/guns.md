@@ -34,7 +34,7 @@ Point at a gun, or choose it, and it is set against the one in your hand: damage
 ## Reloading
 <!-- also: reload cancel stop interrupt slow magazine load shells half full while running walking -->
 
-Reload tops the gun up from your pockets, and pulling the trigger on an empty one starts it for you. You can walk on, about a fifth slower. A dodge, a peck or a swing, mending or changing guns stops it, and so does firing what is still in the gun. Then no rounds are lost, but none have gone in either: they all count at the end. Being shot does not stop it.
+Reload tops the gun up from your pockets, and pulling the trigger on an empty one starts it for you. You can walk on, about a fifth slower. A dodge, a peck or a swing, mending or changing guns stops it, and so does firing what is still in the gun. Then no rounds are lost, but none have gone in either: they all count at the end. Being shot does not stop it. The green line of a Limelight goes out until you are done.
 
 ## Rounds
 <!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo why cant i shoot no bullets click empty -->
