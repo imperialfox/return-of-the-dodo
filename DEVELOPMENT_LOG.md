@@ -12,7 +12,7 @@ What changed, why, what else was considered, and who decided. For how the game w
 - Times are UTC.
 
 ## Where it stands
-*As of 2026-12-29 01:00, after PR 147.*
+*As of 2026-12-29 04:00, after PR 152.*
 
 - **Phase 0, research and validation:** complete, apart from what is listed as untested in [TEST_PLAN.md](TEST_PLAN.md).
 - **Phase 1, playable foundation:** every feature exists and passes scripted tests in Chromium. Not signed off (D11).
@@ -26,6 +26,21 @@ What changed, why, what else was considered, and who decided. For how the game w
 - **Learning from play:** the private page records speed and moments when control is lost, and can keep the last half minute when something feels wrong (D40, D46). It can also keep whole trips to watch again (D53). Robots play thousands of raids to look for unfair or stuck places (D47).
 
 ## Changes
+
+### 2026-12-29 · [PR 152](https://github.com/imperialfox/return-of-the-dodo/pull/152) · A reload never leaves less in the gun
+Merged 01:41. Commit `94e96c6`. Twenty-third bug round.
+- **What.** With only a round or two of another kind in the pockets, a reload emptied the gun to load them. It is now refused, with a word. The dodo also showed two shells going in when the pockets held one.
+- **Ruled out.** Mixing kinds of round in one gun, because a gun holds one kind. Changing kind on purpose still works, since that is a choice.
+- **Checked.** 452 rule, app, picture and robot tests, every browser suite on two islands, one of them with the fixes in.
+
+### 2026-12-29 · [PR 151](https://github.com/imperialfox/return-of-the-dodo/pull/151) · The Limelight's line goes out for a reload
+Merged 01:19. Commit `b8b26bd`. Design round. Reloading now tips the gun away, so the green line hung in the air beside it. It comes back when the gun is ready. *Not checked:* a real iPhone or controller.
+
+### 2026-12-29 · [PR 150](https://github.com/imperialfox/return-of-the-dodo/pull/150) · Wiki update
+Merged 01:08. Commit `ed1d5bf`. Blood and bullet holes, quick streaks, reloading, and the warnings in horde mode ([PR 149](https://github.com/imperialfox/return-of-the-dodo/pull/149)).
+
+### 2026-12-29 · [PR 148](https://github.com/imperialfox/return-of-the-dodo/pull/148) · Changelog update
+Merged 01:01. Commit `5c19d6b`.
 
 ### 2026-12-29 · [PR 147](https://github.com/imperialfox/return-of-the-dodo/pull/147) · A crowd drawn as cheaply as one animal
 Merged 00:55. Commit `18acf66`.
