@@ -20,7 +20,8 @@ The ground has opinions about your feet, and shares them.
 
 - Dry leaves lie under every big tree and carry a step almost half as far again. Boards are nearly as bad, and now and then one creaks.
 - Moss halves it. It grows in green cushions on open ground, and is worth a detour.
-- Sand is a quarter quieter than earth or grass.
+- Sand is a quarter quieter than earth or grass, but it gives way and slows you a little.
+- Water slows you by more than a quarter.
 
 ## What they see
 <!-- also: vision sight spot detect notice meter eye cane grass dusk dark night -->

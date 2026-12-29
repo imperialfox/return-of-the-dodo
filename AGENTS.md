@@ -73,6 +73,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Twirl, burst out of a roll, kills in a row, rupees and pick-ups | `blood test game/sim`, `node tests/fidget.cjs mouse`, `touch`, `pad` |
 | What the dodo does at a wall: bump, push, slide, lean, peek round the end | `blood test game/art game/sim/peep_tests.blood`, `node tests/walls.cjs` |
 | Coming down off a roll, dust and splashes by the ground, steps in time with the feet, the picture running on ahead | `blood test game/art/footing_tests.blood`, `node tests/footing.cjs` |
+| What a dodo does when it stands about, how fast each ground is | `blood test game/art/idle_tests.blood game/sim/trial_tests.blood` |
 | Emotes, their wheel, and two dodos bumping into each other | `blood test game/app/emotes_tests.blood`, `node tests/emotes.cjs mouse`, `touch`, `pad`; between two players `node tests/nest.cjs` |
 | The kick into a sprint, puffing under a load, panting when the wind is gone | `blood test game/art/effort_tests.blood`, `node tests/effort.cjs` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |

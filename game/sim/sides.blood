@@ -246,7 +246,7 @@ pub fn Sim.ride(mut s: Sim, i: u64, asked: Intent, dt: f32) {
     let shooting = s.mobs[i].arms() > 0 && want.fire
     s.me.sprint = want.sprint && mlen > 0.4 && !shooting
     let pace = (if s.me.sprint { maxf(b.run * 1.25, 4.4) } else { maxf(b.walk * 1.7, 2.6) }) * s.cheat.pace
-    if s.world.surface(s.me.x, s.me.z) == 5 { pace *= 0.72 }
+    pace *= s.world.going(s.me.x, s.me.z)
     let k = ease(9.0, dt)
     s.me.vx = mix(s.me.vx, want.mx * pace, k)
     s.me.vz = mix(s.me.vz, want.mz * pace, k)

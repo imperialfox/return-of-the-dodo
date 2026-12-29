@@ -77,7 +77,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     // Enough to feel. In the mill, a temp at the average steady pace gains about half a metre on a walking dodo in a 2.8 second reload.
     if s.me.reload > 0.0 { pace *= 0.9 }
     if busy { pace *= 0.45 }
-    if s.world.surface(s.me.x, s.me.z) == 5 { pace *= 0.72 }
+    pace *= s.world.going(s.me.x, s.me.z)
     if s.god { pace *= s.cheat.pace }
     if low is .Some(q) { s.go_over(q, pace) }
     let air = s.me.leap
