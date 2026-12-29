@@ -22,7 +22,6 @@ pub const GEAR_SPOTS: [(f32, f32); 9] = [
     (4.6, 4.2), (8.6, 11.6), (18.0, 5.6),
     (3.2, -2.6), (18.6, -4.0), (13.6, -3.2),
 ]
-const GEAR_REACH: f32 = 1.3
 
 pub fn new_motor(seed: u64) -> Motor { Motor { lever: (seed / 27 % 3).to_u32(), dial: (seed / 81 % 3).to_u32(), wheel: (seed / 243 % 3).to_u32(), got: 0, ready: false } }
 
@@ -91,7 +90,7 @@ pub fn Sim.motor_tick(mut s: Sim) {
     let .Some(m) = s.horde[0].motor else { return }
     for k in 0..3u32 {
         let q = s.gear_at(k)
-        if (m.got >> k) & 1 == 1 || dist(q.x, q.z, s.me.x, s.me.z) > GEAR_REACH { continue }
+        if (m.got >> k) & 1 == 1 || dist(q.x, q.z, s.me.x, s.me.z) > PART_REACH { continue }
         m.got |= 1u32 << k
         s.horde[0].motor = .Some(m)
         let n = s.gears_left()

@@ -104,6 +104,10 @@ pub fn Scene.yard(mut c: Scene, s: sim.Sim, dt: f32) {
         k.seed = sim.hash2((q.x * 10.0).to_i32(), (q.z * 10.0).to_i32(), 3)
         c.draw(if q.kind() == sim.P_WALL { M_OWN_WALL } else { stand_in(.Sandbag, k.seed) }, M.at(q.x, s.world.y(q.x, q.z), q.z).yaw(turn), k, true)
     }
+    for q in sim.SIGNS {
+        if q.0 != s.world.map || !c.visible(q.2, q.3, 2.0) { continue }
+        c.draw(prop_id(.Sign), M.at(q.2, s.world.y(q.2, q.3), q.3), PLAIN, true)
+    }
     // The way out that is shut today: a barrier across it and crates behind, for the look of the thing. The rules do the refusing.
     if s.barred >= 0 && s.barred.to_u64() < s.world.exits.len() {
         let e = s.world.exits[s.barred.to_u64()]
@@ -122,7 +126,7 @@ pub fn Scene.yard(mut c: Scene, s: sim.Sim, dt: f32) {
         if !c.visible(q.x, q.z, 2.0) || !made_out(s, q) { continue }
         let near = s.focus == .Trap && s.focus_i < s.traps.len() && s.traps[s.focus_i].x == q.x && s.traps[s.focus_i].z == q.z
         let k = PLAIN
-        if near { k.flash = 0.10 + 0.08 * (t * 6.0).sin() }
+        k.flash = c.warmth(q.x, q.z, near) * WARM_FLASH
         c.draw(M_GOODS + sim.B_POWDER + q.what, M.at(q.x, s.world.y(q.x, q.z) + 0.04, q.z).yaw(q.x + q.z).size(0.85), k, true)
     }
     // Lanterns that are out: soot over the glass, which is part of the post.
@@ -144,7 +148,7 @@ pub fn Scene.yard(mut c: Scene, s: sim.Sim, dt: f32) {
         c.turned = c.turned + dt * 3.6 * fast
         let e = M.at(q.x, y + (t * 23.0).sin() * 0.008 * fast, q.z - 1.4)
         let k = PLAIN
-        if s.focus == .Works { k.flash = 0.07 + 0.05 * (t * 6.0).sin() }
+        k.flash = c.warmth(q.x, q.z, s.focus == .Works) * 0.07
         c.draw(M_ENGINE, e, k, true)
         for n in 0..2u32 { c.draw(M_GEAR + n, e, k, true) }
         c.draw(M_FLYWHEEL, e.go(1.05, 1.12, 0.0).roll(c.turned), k, true)
