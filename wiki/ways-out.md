@@ -15,7 +15,7 @@ From your fourth trip on, the way out nearest to where you came up is shut, so y
 ## A closed road
 <!-- also: roadblock road block blocked bridge trees logs fallen sandbags detour barricade way round causeway ford -->
 
-From your fourth trip on, one road, bridge, ford or stretch of boards is closed each time, so the way you always take may not be the way today. A line at the start names it and the map shows a red bar across it. Logs are only in the way. Sandbags are the Company's, and somebody is minding them. There is always another way round, and every way out can still be walked to.
+From your fourth trip on, one road, bridge or ford is closed each time, so the way you always take may not be the way today. A line at the start names it and the map shows a red bar across it. Logs are only in the way. Sandbags are the Company's, and somebody is minding them. There is always another way round, and every way out can still be walked to.
 
 ## The pirogue
 <!-- also: boat bell jetty ship sea ferry canoe rang ring guards came -->
