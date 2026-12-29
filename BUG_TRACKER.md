@@ -10,6 +10,11 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| Games between friends: after the gun game, or with `guns own`, nobody had their own guns back | Handing out a gun for a game overwrote the one that was carried, and nothing kept it. The two guns everybody came with are now kept with the game, and come back when it ends or is asked for |
+| Games between friends: whoever was down when a duel between two others began stayed down for all of it | The old game would have had them up again in a moment, and the new one only looked after those who play in it. Everybody on the ground gets up now |
+| Games between friends: whoever lost the connection while down never got up again | The seconds until they are back went on being counted, but the moment itself was missed because they were not there. It waits for them now |
+| Games between friends: `pvp off` between two games was forgotten by the end of the next one | What held before a game was remembered from the game before it, not from just before this one |
+| Horde mode: changing guns right after a shot gave the shot the other gun's rum, or none | What a distilled gun does to whoever is hit was asked of the gun in hand when the shot landed. The shot carries it now |
 | Test room: sent somewhere else, or put into an enemy, while hiding, the dodo stayed hidden there until it walked | Being hidden is kept with the dodo and not with the place, and only walking, acting or being hurt ended it. Now being put somewhere ends it too, and brings back a head that was round a corner |
 | Staff could still walk on the spot for 4 seconds and more, at the mill above all: 24 times in 3,840 robot raids | Nothing noticed that a walk led nowhere, so two in a doorway, or one against a corner, kept at it. Now whoever has not moved 40 cm in about a second steps aside, looks for another way that avoids the spot, and after four tries gives up on the place. 3 times in the same raids since |
 | Rolling out of the way of a shot at the last moment kicked and whooshed, but did not earn "Previous engagement" | There are two ways to dodge: a hit lands on a dodo that is rolling, or the shot crosses the spot the dodo has just left. Only the first told the list of proofs. Both now go through one place |

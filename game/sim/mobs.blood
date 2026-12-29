@@ -526,7 +526,7 @@ pub fn Sim.mob_fire(mut s: Sim, i: u64) {
     let mz = s.mobs[i].z + base.cos() * 0.6
     for _p in 0..g.pellets.to_u64() {
         let a = base + (s.rng.f() + s.rng.f() - 1.0) * sp
-        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed * 0.72, left: g.range * 1.3, gone: 0.0, dmg: harm, range: g.range, pen: 1, owner: i.to_i32(), steady: false, through: 0, met: 0, lot: .None })
+        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed * 0.72, left: g.range * 1.3, gone: 0.0, dmg: harm, range: g.range, pen: 1, owner: i.to_i32(), steady: false, through: 0, met: 0, lot: .None, rum: .None })
     }
     s.emit(.Shot, mx, mz, gun_no(gun).to_f32() + 10.0, base)
     let x = s.mobs[i].x
@@ -947,7 +947,7 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                         s.try_luck(who.to_u64(), b.dmg * fade, b.pen, b.steady && off < 0.13, b.dx, b.dz, again)
                         // Killed by it: off their feet, and further from a gun that kicks.
                         let gun = s.held().id
-                        s.spike(who.to_u64(), s.held().flavour(), b.dx, b.dz)
+                        if b.rum is .Some(rum) { s.spike(who.to_u64(), rum, b.dx, b.dz) }
                         s.hurl(who.to_u64(), b.dx, b.dz, 0.8 + (if is_gun(gun) { gun_of(gun).shove * 0.45 } else { 0.0 }))
                     }
                 } else if rival { s.maul(b.owner.to_u64(), who.to_u64(), b.dmg * fade, b.dx, b.dz) } else {
