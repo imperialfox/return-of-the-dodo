@@ -9,7 +9,7 @@ The decision the game is built round: **one more building, or home now?** Weight
 
 ## The raid
 - The wind turns at eight minutes. By thirteen the cyclone is fully ashore and hurts anyone outdoors.
-- **Ways out.** Each asks a different price. The pirogue: ring a bell everyone hears and hold 22 seconds. The culvert: free, but only at half your load or less. The smuggler's cart: 150 rupees.
+- **Ways out.** Each asks a different price. The pirogue: ring a bell everyone hears and hold 22 seconds. The culvert: free, but only with 8 kg or less in the pockets. The smuggler's cart: 150 rupees and 10 seconds. The bell and the cart bring staff every time, even to an empty shore. The one nearest the start is shut from the fourth trip on (not on Gentle), so that every trip crosses the island (`game/sim/ways.blood`).
 - **Sight.** You see a cone in front of you and a small circle round you. The rest is dark, and noises there show as rings.
 - **Weight.** 26 kg. Light under 35 %, steady to 75 %, heavy to 100 %, overloaded beyond. Overload is allowed and miserable.
 - **Death** costs the kit and leaves remains. You have one trip to fetch them; dying again loses them.
