@@ -144,7 +144,7 @@ pub const COMMANDS: [Command; 118] = [
 ]
 
 /// The harmless ones, which follow the others in the list.
-pub const HARMLESS: [Command; 19] = [
+pub const HARMLESS: [Command; 20] = [
     Command { name: "nest", args: "", say: "Leave the test room and go back to your own game", group: WAYS, free: true, words: "" },
     Command { name: "mark", args: "", say: "Put a mark where you are aiming, or take it away", group: WAYS, free: true, words: "" },
     Command { name: "places", args: "", say: "The names of the places here", group: WAYS, free: true, words: "" },
@@ -155,6 +155,7 @@ pub const HARMLESS: [Command; 19] = [
     Command { name: "stats", args: "[on or off]", say: "The readout, with more numbers than anybody needs", group: TOOLS, free: true, words: "on off" },
     Command { name: "zoom", args: "<how far>", say: "0 is close up, 50 is usual, 100 is far off", group: TOOLS, free: true, words: "near normal far" },
     Command { name: "hideui", args: "[on or off]", say: "Nothing but the picture. A tap or this again brings it back", group: TOOLS, free: true, words: "on off" },
+    Command { name: "photo", args: "", say: "Hold still: the camera goes round the dodo", group: TOOLS, free: true, words: "" },
     Command { name: "screenshot", args: "[clean]", say: "Keep a picture. Clean leaves out everything but the world", group: TOOLS, free: true, words: "clean" },
     Command { name: "alias", args: "[word] [command]", say: "A word of your own for a command, or for several with | between", group: TOOLS, free: true, words: "" },
     Command { name: "bind", args: "[key] [command]", say: "Put a command on a key nothing else uses", group: TOOLS, free: true, words: "" },
@@ -1025,6 +1026,7 @@ priv fn App.about_tools(mut a: App, name: str, rest: str) -> Reply {
         return done("")
     }
     if name == "hideui" { a.spy.bare = wanted(rest, a.spy.bare); a.spy.told = 2.5; return done(if !a.spy.bare { "" } else if a.ui.dev == .Touch { "A tap brings everything back" } else { "/hideui brings everything back" }) }
+    if name == "photo" { a.screen = a.cli.from; if a.cli.from == .Title { return no("There is nobody to photograph yet") }; if !a.may_pose() { return no("Not on a shared trip: nobody would hold still") }; a.open_photo(); return done("") }
     if name == "screenshot" { a.spy.clean = rest == "clean"; a.spy.snap = 3; return done("") }
     if name == "quality" {
         for i in 0..3u32 { if likeness(["automatic", "high", "low"][i.to_u64()], rest) < 2 { a.set.quality = i; a.asks |= 2 | 32; return done(["The game chooses", "The best there is", "Plain and quick"][i.to_u64()]) } }

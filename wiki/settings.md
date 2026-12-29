@@ -95,6 +95,18 @@ A button at the top of Settings.
 
 If your device asks for less motion, the game starts with camera shake off and soft light.
 
+## Taking photographs
+<!-- also: photo mode photograph photographs photo picture pictures snapshot postcard pose selfie frame border -->
+Choose Photograph in the pause menu, or type `/photo`. The world holds still for as long as you like, on a trip or in the Nest, and nothing can happen to you meanwhile.
+
+- **Where you stand:** drag to go round the dodo, scroll or pinch to come nearer. To move along, use the right mouse button, W A S D or two fingers. On a controller the sticks do both, and the shoulder buttons zoom. It stays within nine metres of the dodo.
+- **The dodo looks:** as it was, at you, to the side or away.
+- **Border:** a postcard, a museum label or the black bars of a film.
+- **Light** and **Out of sight**, out of doors only: another hour of the day, and the places the dodo cannot see lit up. Whoever it cannot see stays out of the picture all the same.
+- **Take the picture** saves it as a file, without the panel. Space or the right trigger does the same.
+
+A shared trip has no photo mode, because the others would not hold still.
+
 ## The live readout
 <!-- also: show fps counter frame rate ping latency monitor overlay -->
 
