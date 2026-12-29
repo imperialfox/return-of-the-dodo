@@ -184,7 +184,7 @@ pub fn Sim.fill_caches(mut s: Sim) {
         let n = if p.tier >= 2 { 3 + s.rng.pick(3) } else if s.rng.chance(0.14) { 0u64 } else { 1 + s.rng.pick(3) }
         let b = bag(if p.kind == 3 { 6 } else { 8 })
         for k in 0..n { b[k] = s.roll_loot(p.tier) }
-        if p.kind == 3 && p.tier == 3 { b[n] = item(if s.world.map == HIGH { T_PORTRAIT } else { Q_LEDGER }, 1) }
+        if p.kind == 3 && p.tier == 3 { b[n] = item(if s.world.map == 0 { Q_LEDGER } else { T_PORTRAIT }, 1) }
         s.caches.push(Cache { kind: p.kind, x: p.x, z: p.z, yaw: p.yaw, items: move b, known: 0, search: 0.0, breed: 0 })
     }
 }
@@ -370,7 +370,7 @@ pub fn Sim.escape(mut s: Sim) {
     s.fill_box()
     s.errand_tick(.Escape, 0)
     s.weigh_trip()
-    for i in 0..s.world.zones.len() { if s.visited[i] { s.errand_tick(.Visit, i.to_u32() + (if s.world.map == HIGH { UPLAND } else { 0 })) } }
+    for i in 0..s.world.zones.len() { if s.visited[i] { s.errand_tick(.Visit, i.to_u32() + first_zone(s.world.map)) } }
     s.chore_home()
     s.turn_chores()
     // Loose rupees go straight into the purse.

@@ -286,21 +286,27 @@ priv fn App.where_to(mut a: App, s: Stall, size: f32) {
     let later = !(small && a.tweaking)
     let row = if later { uh + 6.0 } else { 0.0 }
     let q = a.piece(s, rect(s.left, s.top, w, s.pad * 2.0 + th + row + 8.0 + words + line), MAIN, "")
-    let n = sim.REGIONS.len()
+    // A place that has still to be earned stands below with those that are not open.
+    let n: u64 = 0
+    for map in sim.REGIONS { if a.sim.pro.may_go(map) || a.sim.pro.place == map { n += 1 } }
+    let all = n == sim.REGIONS.len()
     let tw = (q.w - 6.0 * (n - 1).to_f32()) / n.to_f32()
     for i in 0..n {
         let r = rect(q.x + i.to_f32() * (tw + 6.0), q.y, tw, th)
         let h = a.ui.spot(420 + i.to_u32(), r)
         let on = a.sim.pro.place == sim.REGIONS[i]
         a.pick_frame(r, on, h.hot)
-        a.ui.text(HEAD, if small { 15.0 } else { 19.0 }, r.x + tw * 0.5, r.y + th * 0.5, sim.place_of(sim.REGIONS[i]).name, if on { GOLD } else { CREAM }, 1.0, .Mid)
+        a.ui.text(HEAD, a.ui.snug(HEAD, if small { 15.0 } else { 19.0 }, sim.place_of(sim.REGIONS[i]).name, tw - 14.0), r.x + tw * 0.5, r.y + th * 0.5, sim.place_of(sim.REGIONS[i]).name, if on { GOLD } else { CREAM }, 1.0, .Mid)
         if h.click { a.sim.pro.place = sim.REGIONS[i]; a.sim.dirty = true; a.ui.clicks.push(2) }
     }
     let shut = sim.unopened()
-    let sw = (q.w - 6.0 * (shut.len() - 1).to_f32()) / shut.len().to_f32()
-    for i in 0..(if later { shut.len() } else { 0 }) {
+    let below = shut.len() + (if all { 0 } else { 1 })
+    let sw = (q.w - 6.0 * (below - 1).to_f32()) / below.to_f32()
+    for i in 0..(if later { below } else { 0 }) {
         let r = rect(q.x + i.to_f32() * (sw + 6.0), q.y + th + 6.0, sw, uh)
-        if a.not_open(UNOPENED + i.to_u32(), r, shut[i].name) { a.no(shut[i].about) }
+        let k = if all { i + 1 } else { i }
+        let name = if k == 0 { sim.place_of(sim.REEF).name } else { shut[k - 1].name.clone() }
+        if a.not_open(UNOPENED + k.to_u32(), r, name, if k == 0 { "Earn it" } else { "Not yet" }) { a.no(if k == 0 { sim.TO_EARN } else { shut[k - 1].about }) }
     }
     let y = q.y + th + row + 8.0
     if !small { y += a.ui.para(BODY, size, q.x, y, q.w, about, CREAM, 0.95) }
@@ -329,7 +335,7 @@ priv fn App.where_to(mut a: App, s: Stall, size: f32) {
 }
 
 /// A place that cannot be chosen yet: dim, with a padlock. A press only says what it will be.
-priv fn App.not_open(mut a: App, id: u32, r: Box, name: str) -> bool {
+priv fn App.not_open(mut a: App, id: u32, r: Box, name: str, says: str) -> bool {
     let h = a.ui.spot(id, r)
     a.ui.frame(r, INK2, BARE, 8.0, if h.hot { 0xffffff } else { CREAM }, if h.hot { 0.9 } else { 0.14 }, 1.2)
     let size: f32 = if a.ui.small { 13.0 } else { 15.0 }
@@ -339,7 +345,6 @@ priv fn App.not_open(mut a: App, id: u32, r: Box, name: str) -> bool {
     let nw = a.ui.width(HEAD, size, name)
     a.ui.text(HEAD, size, x + size + 6.0, y, name, DIM, 1.0, .Left)
     let room = r.w - 20.0 - size - 6.0 - nw - 8.0
-    let says = "Not yet"
     a.ui.text(BODY, a.ui.snug(BODY, size - 1.0, says, room), r.x + r.w - 10.0, y, says, DIM, 1.0, .Right)
     if h.click { a.ui.clicks.push(2) }
     h.click
@@ -352,7 +357,7 @@ pub fn App.known_bosses(a: App, w: sim.World) -> Vec<(u32, f32, f32)> {
         // His errand says who has the certificate.
         if a.set.met.contains(sim.FACTOR) || a.sim.pro.errands.len() > 7 && (a.sim.pro.errands[7].open || a.sim.pro.errands[7].done) { for p in w.posts { if p.mix == 4 { out.push((sim.FACTOR, p.x, p.z)) } } }
         if a.set.met.contains(sim.CHIEF) { out.push((sim.CHIEF, sim.CHIEF_AT.x, sim.CHIEF_AT.z)) }
-    } else if a.set.met.contains(sim.CARTOGRAPHER) { out.push((sim.CARTOGRAPHER, sim.CARTOGRAPHER_AT.x, sim.CARTOGRAPHER_AT.z)) }
+    } else if w.map == sim.HIGH && a.set.met.contains(sim.CARTOGRAPHER) { out.push((sim.CARTOGRAPHER, sim.CARTOGRAPHER_AT.x, sim.CARTOGRAPHER_AT.z)) }
     out
 }
 
