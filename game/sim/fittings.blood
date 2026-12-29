@@ -15,6 +15,8 @@ const UNLIT: u32 = 33554432
 const GLARE: f32 = 3.2
 const PUZZLED: f32 = 0.45
 const TRACES: f32 = 0.66
+/// Half the angle a light on their own chest is noticed from. Past it, it is on their back.
+const FRONT: f32 = 1.75
 
 /// The part in one place on a gun, or 0. `Item.fit` keeps one item id in each byte.
 pub fn Item.part(it: Item, place: u32) -> u32 { (it.fit >> (place * 8)) & 255 }
@@ -78,18 +80,35 @@ pub fn Sim.flick(mut s: Sim) -> bool {
     true
 }
 
-/// Whoever the green line rests on is puzzled at once, looks where it comes from, and a second later knows.
+/// Whoever sees the green line resting on somebody is puzzled at once, looks where it comes from, and a second later knows.
+/// That is the one it rests on, unless their back is turned, and any other who has them in view.
 /// Take it off them before that and they only come to see. Sim.perceive forgets a little meanwhile, which `TRACES` allows for.
 pub fn Sim.glare(mut s: Sim, dt: f32) {
     if !s.lime_lit() || s.bent(C_HIDDEN) { return }
     let (_far, who) = s.beam_on()
     if who < 0 { return }
     let i = who.to_u64()
-    let mood = s.mobs[i].mood
-    if mood != .Idle && mood != .Wary && mood != .Investigate && mood != .Search { return }
-    s.mobs[i].notice = minf(s.mobs[i].notice + (if s.mobs[i].notice < PUZZLED { GLARE } else { TRACES }) * dt, 1.0)
-    s.mobs[i].lx = s.me.x
-    s.mobs[i].lz = s.me.z
+    let (x, z) = (s.mobs[i].x, s.mobs[i].z)
+    for k in 0..s.mobs.len() {
+        let mood = s.mobs[k].mood
+        if mood != .Idle && mood != .Wary && mood != .Investigate && mood != .Search { continue }
+        let sees = if k == i { s.faces(k, s.me.x, s.me.z, FRONT) } else { s.beholds(k, x, z) }
+        if !sees { continue }
+        // Whoever has the dodo in view as well is no surer for both, only as sure as the quicker of the two makes them.
+        let traces = if s.mobs[k].sees { maxf(TRACES - s.makes_out(k, dist(s.mobs[k].x, s.mobs[k].z, s.me.x, s.me.z)), 0.0) } else { TRACES }
+        s.mobs[k].notice = minf(s.mobs[k].notice + (if s.mobs[k].notice < PUZZLED { GLARE } else { traces }) * dt, 1.0)
+        s.mobs[k].lx = s.me.x
+        s.mobs[k].lz = s.me.z
+    }
+}
+
+/// Is a place no further than `half` to either side of where this one looks?
+priv fn Sim.faces(s: Sim, k: u64, x: f32, z: f32, half: f32) -> bool { wrap_pi(yaw_of(x - s.mobs[k].x, z - s.mobs[k].z) - s.mobs[k].yaw).abs() < half }
+
+/// Has this one a lit colleague at a place in view: near enough, in front of it, and no wall between?
+priv fn Sim.beholds(s: Sim, k: u64, x: f32, z: f32) -> bool {
+    let b = breed(s.mobs[k].kind)
+    dist(s.mobs[k].x, s.mobs[k].z, x, z) < b.sight * (1.0 - 0.4 * s.mist()) && s.faces(k, x, z, b.cone) && s.world.sees(s.mobs[k].x, s.mobs[k].z, x, z)
 }
 
 /// Is there a green line in front of the dodo? Out while the gun points elsewhere: a reload included.
