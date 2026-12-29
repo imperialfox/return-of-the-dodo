@@ -5,6 +5,15 @@ namespace art
 priv const CLOTH_WHITE: u32 = 0xcbbd9f
 priv const LEATHER: u32 = 0x6b4226
 
+/// MOCK-UP: which of the Clerk's outfits is drawn. 0 as he is, 1 Cane Coast, 2 Ebony Highlands, 3 the wrecked ship, 4 the mangrove swamp.
+pub const PLACE: u32 = 0
+/// Linen, oilskin, tarred straw, pith.
+priv const RAT_LINEN: u32 = 0xbfb192
+priv const OILSKIN: u32 = 0x9c7426
+priv const RAT_STRAW: u32 = 0xb0924e
+priv const TAR: u32 = 0x23262b
+priv const PITH: u32 = 0xa39773
+
 /// What one of them wears.
 priv struct Garb {
     pub fur: u32, pub pale: u32, pub skin: u32
@@ -15,7 +24,11 @@ priv struct Garb {
 }
 
 priv fn garb(kind: u32) -> Garb {
-    if kind == sim.CLERK { Garb { fur: 0x8d7b6a, pale: 0xc4b49e, skin: 0xd99a8a, coat: 0x687040, dark: 0x4f552d, trim: 0x7b8252, legs: 0x473d30, boots: 0x33271f, fat: 1.0, hem: 0.175 } }
+    if kind == sim.CLERK && PLACE == 1 { Garb { fur: 0x8d7b6a, pale: 0xc4b49e, skin: 0xd99a8a, coat: 0x64753c, dark: 0x4a5829, trim: 0x7b8c4a, legs: 0x8a7552, boots: 0x5a3f28, fat: 1.0, hem: 0.045 } }
+    else if kind == sim.CLERK && PLACE == 2 { Garb { fur: 0x7d6d5e, pale: 0xb8a994, skin: 0xd08e7e, coat: 0x3f5638, dark: 0x2c3e27, trim: 0x57704b, legs: 0x3c3630, boots: 0x2a221d, fat: 1.06, hem: 0.23 } }
+    else if kind == sim.CLERK && PLACE == 3 { Garb { fur: 0x8d7b6a, pale: 0xc4b49e, skin: 0xd99a8a, coat: 0xd2c9b4, dark: 0x9c9482, trim: 0x2f4a63, legs: 0x4c6238, boots: 0x33271f, fat: 1.0, hem: 0.03 } }
+    else if kind == sim.CLERK && PLACE == 4 { Garb { fur: 0x86765f, pale: 0xbcae92, skin: 0xd99a8a, coat: 0x7a7c50, dark: 0x5a5c3a, trim: 0x8c8e62, legs: 0x35403a, boots: 0x29332f, fat: 1.0, hem: 0.10 } }
+    else if kind == sim.CLERK { Garb { fur: 0x8d7b6a, pale: 0xc4b49e, skin: 0xd99a8a, coat: 0x687040, dark: 0x4f552d, trim: 0x7b8252, legs: 0x473d30, boots: 0x33271f, fat: 1.0, hem: 0.175 } }
     else if kind == sim.AUDITOR { Garb { fur: 0x978d82, pale: 0xc9c0b2, skin: 0xd99a8a, coat: 0x2c3044, dark: 0x1d202e, trim: 0x3a3f56, legs: 0x2f2b2c, boots: 0x1f1b1b, fat: 0.90, hem: 0.27 } }
     else if kind == sim.TEMP { Garb { fur: 0x947f69, pale: 0xcdbda5, skin: 0xe0a294, coat: 0xa68e66, dark: 0x846f4c, trim: 0xb59f78, legs: 0x5c4e3e, boots: 0xd99a8a, fat: 0.94, hem: 0.185 } }
     else if kind == sim.FACTOR { Garb { fur: 0x7c6a5b, pale: 0xb8a690, skin: 0xd08e7e, coat: 0x8f2028, dark: 0x6d161d, trim: 0xc0892c, legs: 0x35302f, boots: 0x231c1b, fat: 1.32, hem: 0.21 } }
@@ -94,7 +107,10 @@ priv fn Pen.rat_coat(mut p: Pen, kind: u32) {
     way.push((low.0, low.1, front_of(under, low.0, low.1) + 0.014, 0.013))
     for i in 0..way.len() - 1 { let (q, w) = (way[i], way[i + 1]); collar.bone(q.0, q.1, q.2, q.3, w.0, w.1, w.2, w.3, 0.012) }
     let belt = band(body, 0.031, if kind == sim.FACTOR { 0x1f1b1b } else if kind == sim.TEMP { g.dark } else { 0x4b2d1a }, 0.55, 0.000, 0.050, 0.0135)
-    if !wide {
+    let jersey = kind == sim.CLERK && PLACE == 3
+    if jersey {
+        // Pulled on over the head.
+    } else if !wide {
         // One side buttoned over the other.
         let fold = body.over(0.028, g.coat, 0.93, 0.0125)
         fold.twin = false
@@ -112,9 +128,9 @@ priv fn Pen.rat_coat(mut p: Pen, kind: u32) {
     flap.block(0.112 * f, 0.115, 0.2, 0.036, 0.017, 0.2, 0.008, 0.006)
     flap.trim()
     all.push(move coat)
-    all.push(move collar)
+    if !jersey { all.push(move collar) }
     all.push(move belt)
-    all.push(move flap)
+    if !jersey { all.push(move flap) }
     // A tie for the desk, a cravat for the bosses, a scarf of nobody's for the temp.
     if kind == sim.TEMP {
         let scarf = clay(0x8a4a38, 0.95, 0.0135)
@@ -129,7 +145,7 @@ priv fn Pen.rat_coat(mut p: Pen, kind: u32) {
         frill.egg(0.020, 0.340, z + 0.002, 0.030, 0.036, 0.020, 0.02)
         frill.egg(0.0, 0.290, z + 0.010, 0.032, 0.036, 0.018, 0.02)
         all.push(move frill)
-    } else {
+    } else if !jersey && !(kind == sim.CLERK && PLACE == 1) {
         let tie = body.over(0.013, if kind == sim.CLERK { 0x3a2f28 } else { 0x9c2f2b }, 0.8, 0.0105)
         tie.block(0.0, 0.33, 0.2, 0.021, 0.075, 0.17, 0.006, 0.006)
         tie.trim()
@@ -137,6 +153,61 @@ priv fn Pen.rat_coat(mut p: Pen, kind: u32) {
         knot.egg(0.0, 0.392, front_of(under, 0.0, 0.392) + 0.010, 0.025, 0.021, 0.018, 0.0)
         all.push(move tie)
         all.push(move knot)
+    }
+    if kind == sim.CLERK && PLACE == 1 {
+        // A red neckerchief against the sun.
+        let rag = clay(0xa8402f, 0.95, 0.0125)
+        rag.twin = true
+        rag.egg(0.0, 0.405, 0.018, 0.112, 0.030, 0.104, 0.0)
+        rag.egg(0.0, 0.355, front_of(under, 0.0, 0.355) + 0.012, 0.034, 0.046, 0.016, 0.03)
+        all.push(move rag)
+    }
+    if kind == sim.CLERK && PLACE == 2 {
+        // An oilskin cape over the shoulders, short, with a clasp.
+        let cape = body.over(0.050, OILSKIN, 0.76, 0.0145)
+        cape.made = OF_LEATHER
+        cape.block(0.0, 0.345, 0.0, 0.7, 0.105, 0.7, 0.01, 0.014)
+        cape.trim()
+        cape.egg(0.115, 0.330, 0.0, 0.120, 0.105, 0.120, 0.05)
+        cape.block(0.0, 0.345, 0.0, 0.7, 0.105, 0.7, 0.01, 0.014)
+        cape.trim()
+        cape.block(0.0, 0.29, 0.30, 0.018, 0.10, 0.23, 0.01, 0.012)
+        cape.cut()
+        cape.spot(0.0, 0.25, -0.2, 0.25, 0x8f6920, 0.4)
+        all.push(move cape)
+    }
+    if kind == sim.CLERK && PLACE == 3 {
+        // Hoops round a white jersey, and a square collar behind.
+        for i in 0..4u32 {
+            let y = 0.085 + i.to_f32() * 0.066
+            all.push(band(body, 0.0245, 0x2f4a63, 0.95, y, y + 0.030, 0.0115))
+        }
+        let cloth = body.over(0.036, 0x2f4a63, 0.93, 0.0130)
+        cloth.block(0.0, 0.345, -0.20, 0.160, 0.085, 0.20, 0.010, 0.010)
+        cloth.trim()
+        all.push(move cloth)
+        // The same collar coming forward over the shoulders to a point.
+        let front = clay(0x2f4a63, 0.93, 0.0120)
+        front.twin = true
+        front.bone(0.105, 0.405, 0.0, 0.030, 0.070, 0.365, front_of(under, 0.070, 0.365) + 0.008, 0.026, 0.012)
+        front.bone(0.070, 0.365, front_of(under, 0.070, 0.365) + 0.008, 0.026, 0.012, 0.300, front_of(under, 0.012, 0.300) + 0.014, 0.014, 0.012)
+        all.push(move front)
+        let rag = clay(0x5d7a38, 0.95, 0.0125)
+        rag.twin = true
+        rag.egg(0.0, 0.350, front_of(under, 0.0, 0.350) + 0.020, 0.030, 0.050, 0.018, 0.02)
+        all.push(move rag)
+    }
+    if kind == sim.CLERK && PLACE == 4 {
+        // Waders up to the chest, on two straps.
+        let bib = body.over(0.034, 0x35403a, 0.5, 0.0135)
+        bib.made = OF_LEATHER
+        bib.block(0.0, 0.05, 0.0, 0.7, 0.16, 0.7, 0.01, 0.010)
+        bib.trim()
+        all.push(move bib)
+        let straps = body.over(0.034, 0x6b4a2c, 0.65, 0.0125)
+        straps.block(0.085, 0.31, 0.0, 0.016, 0.12, 0.6, 0.006, 0.008)
+        straps.trim()
+        all.push(move straps)
     }
     if kind == sim.CLERK {
         // Two pouches on the belt: he has been told to expect trouble.
@@ -203,7 +274,7 @@ priv fn Pen.rat_coat(mut p: Pen, kind: u32) {
     if wide {
         for i in 0..3u32 { p.stud(k, under, 0.003, 0.0, 0.085 + i.to_f32() * 0.065, if kind == sim.FACTOR { 0.015 } else { 0.012 }) }
         for i in 0..3u32 { for s in [-1.0f32, 1.0] { p.stud(k, under, 0.024, s * 0.092 * f, 0.10 + i.to_f32() * 0.070, 0.012) } }
-    } else { for i in 0..3u32 { p.stud(k, under, 0.032, 0.028, 0.092 + i.to_f32() * 0.062, 0.0125) } }
+    } else if !jersey { for i in 0..3u32 { p.stud(k, under, 0.032, 0.028, 0.092 + i.to_f32() * 0.062, 0.0125) } }
     p.buckle(k.go(0.0, 0.025, front_of(under, 0.0, 0.025) + 0.031), if kind == sim.FACTOR { 1.25 } else { 0.9 })
     if kind == sim.FACTOR {
         // Fringe on the shoulders, and one medal, awarded by himself.
@@ -282,11 +353,27 @@ priv fn Pen.rat_limb(mut p: Pen, kind: u32, part: u32) {
     let q = rat(kind)
     let fat: f32 = if kind == sim.FACTOR { 1.18 } else if kind == sim.AUDITOR || kind == sim.CARTOGRAPHER { 0.92 } else { 1.0 }
     let all: Vec<Clay> = []
-    let c = clay(g.coat, 0.93, 0.0160)
+    let c = clay(if kind == sim.CLERK && PLACE == 1 { RAT_LINEN } else if kind == sim.CLERK && PLACE == 2 && part == UPPER { OILSKIN } else { g.coat }, 0.93, 0.0160)
+    let hoops = kind == sim.CLERK && PLACE == 3
     if part == UPPER {
         c.bone(0.0, 0.0, 0.0, 0.071 * fat, 0.0, 0.0 - q.upper, 0.0, 0.060 * fat, 0.0)
         c.egg(0.0, -0.05, 0.0, 0.075 * fat, 0.09, 0.074 * fat, 0.03)
+        if hoops { for i in 0..2u32 { all.push(band(c, 0.006, 0x2f4a63, 0.95, -0.075 - i.to_f32() * 0.062, -0.047 - i.to_f32() * 0.062, 0.0115)) } }
         all.push(move c)
+    } else if part == FORE && kind == sim.CLERK && (PLACE == 1 || PLACE == 3) {
+        // Sleeves rolled to the elbow.
+        let arm = clay(g.fur, 0.92, 0.0125)
+        arm.fur = 0.5
+        arm.bone(0.0, 0.0, 0.0, 0.050, 0.0, 0.055 - q.fore, 0.0, 0.040, 0.0)
+        let roll = clay(if PLACE == 1 { RAT_LINEN } else { 0x2f4a63 }, 0.93, 0.0130)
+        roll.egg(0.0, -0.022, 0.0, 0.074, 0.030, 0.074, 0.0)
+        let hand = clay(g.skin, 0.8, 0.0115)
+        hand.made = OF_SKIN
+        hand.fist(0.0 - q.fore, 0.86)
+        hand.bone(0.0, 0.070 - q.fore, 0.0, 0.036, 0.0, 0.0 - q.fore, 0.0, 0.040, 0.02)
+        all.push(move arm)
+        all.push(move roll)
+        all.push(move hand)
     } else if part == FORE {
         c.bone(0.0, 0.0, 0.0, 0.059 * fat, 0.0, 0.075 - q.fore, 0.0, 0.062 * fat, 0.0)
         let cuff = clay(if kind == sim.TEMP { g.dark } else { g.trim }, 0.9, 0.0130)
@@ -501,7 +588,8 @@ priv fn Pen.rat_cap(mut p: Pen, kind: u32) {
     let k = p.m
     let seat = hat_seat(kind)
     let at = k.mul(seat)
-    if kind == sim.CLERK { p.clerk_cap() }
+    if kind == sim.CLERK && PLACE > 0 { p.local_hat(k) }
+    else if kind == sim.CLERK { p.clerk_cap() }
     else if kind == sim.AUDITOR { p.top_hat(at) }
     else if kind == sim.TEMP { p.paper_hat(at) }
     else if kind == sim.FACTOR {
@@ -534,6 +622,77 @@ priv fn Pen.rat_cap(mut p: Pen, kind: u32) {
             p.limb(way, 6)
         }
         p.plumes(at.go(-0.120, 0.090, -0.030).roll(0.45), 0xc9bea5, 0xa3967c)
+    }
+    p.m = k
+}
+
+/// The Clerk's hats away from the desk.
+priv fn Pen.local_hat(mut p: Pen, k: M) {
+    let at = k.mul(cap_seat())
+    let seg: u32 = if p.coarse > 1.0 { 18 } else { 36 }
+    p.m = at
+    if PLACE == 1 {
+        // A cane cutter's straw hat, wide enough for shade, with a Company-green band.
+        p.paint(RAT_STRAW, 0.95)
+        p.made = OF_CLOTH
+        p.lathe([(0.0, 0.002), (0.160, 0.004), (0.300, -0.030), (0.322, -0.040), (0.326, -0.032), (0.300, -0.016), (0.172, 0.022), (0.160, 0.040), (0.140, 0.130), (0.108, 0.172), (0.050, 0.182), (0.0, 0.178)], seg)
+        p.paint(0x9c7c3e, 0.95)
+        p.made = OF_CLOTH
+        for r in [0.215f32, 0.265] { let y = 0.022 - (r - 0.172) * 0.30; p.lathe([(r - 0.006, y + 0.0015), (r, y + 0.006), (r + 0.006, y - 0.002)], seg) }
+        p.paint(0x4a5829, 0.9)
+        p.made = OF_CLOTH
+        p.lathe([(0.166, 0.026), (0.170, 0.032), (0.160, 0.070), (0.150, 0.074)], seg)
+    } else if PLACE == 2 {
+        // A sou'wester: short in front, long down the neck.
+        let c = clay(OILSKIN, 0.76, 0.0140)
+        c.twin = true
+        c.made = OF_LEATHER
+        c.m = cap_seat()
+        c.egg(0.0, 0.010, 0.0, 0.180, 0.150, 0.180, 0.0)
+        c.block(0.0, 0.2, 0.0, 0.6, 0.2, 0.6, 0.01, 0.015)
+        c.trim()
+        c.m = cap_seat().go(0.0, 0.012, 0.115).pitch(0.22)
+        c.egg(0.0, 0.0, 0.0, 0.215, 0.022, 0.165, 0.02)
+        c.m = cap_seat().go(0.0, -0.020, -0.150).pitch(-0.55)
+        c.egg(0.0, 0.0, 0.0, 0.225, 0.024, 0.200, 0.03)
+        // A seam up over the crown.
+        c.m = cap_seat()
+        c.egg(0.0, 0.012, 0.0, 0.010, 0.158, 0.186, 0.008)
+        c.spot(0.0, 0.40, 0.0, 0.12, 0xd0a548, 0.5)
+        p.m = k
+        p.cast([move c])
+    } else if PLACE == 3 {
+        // A tarred sailor's hat, flat and shiny, with a green ribbon.
+        p.paint(TAR, 0.35)
+        p.made = OF_LEATHER
+        p.lathe([(0.0, 0.004), (0.235, 0.010), (0.246, 0.018), (0.240, 0.028), (0.168, 0.026), (0.162, 0.036), (0.176, 0.118), (0.170, 0.126), (0.0, 0.130)], seg)
+        p.paint(0x6c8a40, 0.85)
+        p.made = OF_CLOTH
+        p.lathe([(0.167, 0.032), (0.171, 0.036), (0.178, 0.078), (0.172, 0.080)], seg)
+        // Its two ends, hanging behind.
+        for s in [-1.0f32, 1.0] { p.m = at.go(s * 0.030, 0.050, -0.178).pitch(-0.35).roll(s * 0.12); p.slab(-0.018, -0.150, -0.003, 0.018, 0.0, 0.003, 0.001) }
+    } else {
+        // A pith helmet with its net tied down all round.
+        p.paint(PITH, 0.95)
+        p.made = OF_CLOTH
+        p.lathe([(0.0, 0.004), (0.180, 0.000), (0.262, -0.030), (0.270, -0.024), (0.250, -0.004), (0.180, 0.030), (0.172, 0.090), (0.140, 0.150), (0.080, 0.185), (0.030, 0.193), (0.026, 0.210), (0.0, 0.214)], seg)
+        p.paint(0x4c5a3c, 0.9)
+        p.made = OF_CLOTH
+        p.lathe([(0.182, 0.026), (0.187, 0.034), (0.181, 0.062), (0.174, 0.066)], seg)
+        p.paint(0x8f9478, 0.95)
+        p.made = OF_CLOTH
+        let n: u32 = if p.coarse > 1.0 { 20 } else { 44 }
+        for i in 0..n {
+            let a = i.to_f32() / n.to_f32() * sim.TAU
+            let (x, z) = (a.sin(), a.cos())
+            let fold = 1.0 + 0.030 * (a * 9.0).sin()
+            p.limb([(x * 0.258, -0.028, z * 0.258, 0.0011), (x * 0.240 * fold, -0.13, z * 0.285, 0.0011), (x * 0.205 * fold, -0.225, z * 0.235 * fold, 0.0011), (x * 0.135, -0.262, z * 0.135, 0.0016)], 3)
+        }
+        for (r, rz, y) in [(0.250f32, 0.268f32, -0.070f32), (0.241, 0.284, -0.115), (0.226, 0.270, -0.160), (0.208, 0.242, -0.205)] {
+            let way: Vec<(f32, f32, f32, f32)> = []
+            for i in 0..=36u32 { let a = i.to_f32() / 36.0 * sim.TAU; way.push((a.sin() * r, y, a.cos() * rz, 0.0010)) }
+            p.limb(way, 3)
+        }
     }
     p.m = k
 }
