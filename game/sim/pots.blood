@@ -294,7 +294,7 @@ pub fn Sim.bang(mut s: Sim, x: f32, z: f32, owner: i32, keg: bool) {
         let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
         if d > BLAST_R || !s.world.sees(x, z, s.mobs[i].x, s.mobs[i].z) { continue }
         s.hit_mob(i, mix(105.0, 24.0, d / BLAST_R), 4, false, dx / d, dz / d)
-        if s.mobs[i].mood == .Dead { s.hurl(i, dx / d, dz / d, 2.4 * force); if rocket { s.prove(P_ROCKET) } else if s.mine(owner) && !keg { s.prove(P_POWDER) }; continue }
+        if s.mobs[i].mood == .Dead { s.hurl(i, dx / d, dz / d, 2.4 * force); if rocket { s.prove(P_ROCKET) } else if s.mine(owner) { s.prove(if keg { P_BARREL } else { P_POWDER }) }; continue }
         s.mobs[i].flinch = 0.9
         s.mobs[i].aim = 0.0
         s.mobs[i].burst = 0

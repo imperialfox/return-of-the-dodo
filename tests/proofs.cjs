@@ -21,7 +21,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   if (pad) await press(9); else if (touch) await hit(2512); else await g.key('Escape'); await step(3);
   check(await screen() === PAUSE, 'paused', await screen()); await hit(611); await step(3);
   const t = await clock(); check(await screen() === PROOFS, 'the list opens from there', await screen()); await step(60); check(await clock() === t, 'and the trip waits'); await shot('trips');
-  await hit(11); await step(3); await shot('staff'); await back(); check(await screen() === PAUSE, 'back goes to the pause', await screen()); await back(); check(await screen() === PLAY, 'and back to the trip');
+  await hit(12); await step(3); await shot('show'); await hit(11); await step(3); await shot('staff'); await back(); check(await screen() === PAUSE, 'back goes to the pause', await screen()); await back(); check(await screen() === PLAY, 'and back to the trip');
 
   // Everything a trip needs to end well: a dodo at the Culvert with light pockets.
   const s = await save(); s.raid[0].mobs = []; s.raid[0].tally = { ...s.raid[0].tally, found: 9, kills: 0 }; Object.assign(s.raid[0].me, { hp: 100, bleed: 0 }); s.pro.pack = s.pro.pack.map(() => ({ id: 0, n: 0, cond: 1, load: 0, round: 0, fit: 0 })); s.pro.proofs = 0;
@@ -34,7 +34,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   await back(); check(await screen() === NEST, 'and closes to it', await screen()); await back();
 
   // All of them.
-  const all = await save(); all.pro.proofs = 0xffffff; check(await load(all), 'a dodo beyond doubt loads'); check((await save()).pro.proofs === 0xffffff, 'and stays so'); await warp(-5, 1.4); await act(); await hit(503); await step(3); await shot('all');
+  const all = await save(); all.pro.proofs = 0x3fffffff; check(await load(all), 'a dodo beyond doubt loads'); check((await save()).pro.proofs === 0x3fffffff, 'and stays so'); await warp(-5, 1.4); await act(); await hit(503); await step(3); await shot('all');
   check(g.errors.length === 0, 'no page errors', g.errors);
   await g.browser.close(); console.log(bad ? `proofs ${how}: ${bad} FAILED` : `proofs ${how}: all passed`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(`FAIL  proofs ${how}: ${String(e.stack || e).slice(0, 900)}`); process.exit(1); });

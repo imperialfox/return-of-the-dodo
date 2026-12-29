@@ -94,6 +94,8 @@ pub fn App.toasts_up(mut a: App, y0: f32, most: u64) {
         let t = a.toasts[i].t
         let k = sim.smooth(0.0, 0.18, t) * (1.0 - sim.smooth(4.2, 5.0, t))
         let s = a.toasts[i].text.clone()
+        let proof = proof_in(s)
+        if proof >= 0 { y += a.proof_up(proof.to_u32(), cx, y - (1.0 - k) * 10.0, k, t) + 6.0; continue }
         let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
         let w = a.ui.width(BODY, size, s) + 34.0
         a.ui.frame(rect(cx - w * 0.5, y - (1.0 - k) * 10.0, w, size + 14.0), INK, (if a.screen == .Play { 0.82 } else { 0.96 }) * k, 10.0, CREAM, 0.22 * k, 1.2)

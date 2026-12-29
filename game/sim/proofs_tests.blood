@@ -99,6 +99,33 @@ test "his own rockets are held against him" {
     assert s.mobs[1].mood == .Dead && s.pro.proven(P_ROCKET) && !s.pro.proven(P_POWDER)
 }
 
+test "a roll at the last moment, a melee weapon and a barrel each prove their own" {
+    let s = trip(0)
+    s.me.dodge = DODGE - 0.05
+    s.harm(10.0, "A test", 1.0, 0.0, false)
+    assert s.pro.proven(P_ROLL) && !s.pro.proven(P_ARMED) && !s.pro.proven(P_BARREL)
+    s.me.dodge = 0.0
+    s.mobs.clear()
+    s.add_mob(CLERK, 0.0, 41.0, 0.0, 41.0, 1.0, 0)
+    s.mobs[0].hp = 1.0
+    s.bang(0.0, 41.5, s.mark(), true)
+    assert s.pro.proven(P_BARREL) && !s.pro.proven(P_POWDER)
+    // Somebody else's barrel is somebody else's doing.
+    let b = trip(0)
+    b.mobs.clear()
+    b.add_mob(CLERK, 0.0, 41.0, 0.0, 41.0, 1.0, 0)
+    b.mobs[0].hp = 1.0
+    b.bang(0.0, 41.5, 0, true)
+    assert !b.pro.proven(P_BARREL)
+}
+
+test "a roll too early is only a roll" {
+    let s = trip(0)
+    s.me.dodge = DODGE - 0.2
+    s.harm(10.0, "A test", 1.0, 0.0, false)
+    assert !s.pro.proven(P_ROLL)
+}
+
 test "lost property counts when it comes from the dodo's own remains" {
     let s = trip(0)
     for (kind, yes) in [(5u32, false), (6u32, true)] {
@@ -125,8 +152,9 @@ test "money, a finished Nest and the hen are noticed without being told" {
     s.pro.cash = RICH
     for l in mut s.pro.levels { l = 2 }
     s.pro.errands[E_HOP].n = 1
+    s.pro.errands[E_FAR].n = 2
     for _i in 0..31u64 { s.tick(idle_intent()) }
-    for i in [P_RICH, P_NEST, P_HEN] { assert s.pro.proven(i) && heard(s, i) == 1 }
+    for i in [P_RICH, P_NEST, P_HEN, P_KIN] { assert s.pro.proven(i) && heard(s, i) == 1 }
     // Spent again, still proven.
     s.pro.cash = 0
     for _i in 0..31u64 { s.tick(idle_intent()) }

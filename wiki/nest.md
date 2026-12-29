@@ -217,7 +217,7 @@ A family of three comes home with you from the second launch, and takes the nest
 ## Proof of life
 <!-- also: proof proofs achievement achievements trophy trophies medal medals badge badges list goals completion 100 percent -->
 
-Officially you are extinct, so a list is kept of what you have done that an extinct bird could not. Open "Proof of life" from the pause menu, or from the bed in the Nest. The proofs pay nothing and nothing depends on them. Once proven, a thing stays proven, even if you die on the way home or spend the money. The test room proves nothing.
+Officially you are extinct, so a list is kept of what you have done that an extinct bird could not. Open "Proof of life" from the pause menu, or from the bed in the Nest. Each has a medal, and where there is something to count, a line shows how far along you are. The proofs pay nothing and nothing depends on them. Once proven, a thing stays proven, even if you die on the way home or spend the money. The test room proves nothing.
 
 <!-- table: proofs -->
 | Proof | How to get it |
@@ -246,6 +246,12 @@ Officially you are extinct, so a list is kept of what you have done that an exti
 | Comfortably off | Have 5,000 rupees in your purse. |
 | Desirable residence | Improve all of the Nest as far as it goes. |
 | Not the last | Bring the hen home. |
+| Previous engagement | Roll out of the way of a hit at the very last moment. |
+| Blunt feedback | Retire somebody with a melee weapon. |
+| Keep away from flames | Retire somebody with a powder barrel. |
+| Working late | Reach shift 10 at the Old Mill. |
+| Next of kin | Bring the family home. |
+| Exhibit A | Take a photograph. |
 <!-- end -->
 
 See also: [Items](items.md), [Errands](errands.md), [Gear](gear.md)
