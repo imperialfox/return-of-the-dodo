@@ -46,7 +46,7 @@ const RULES = [
   [/^game\/art\/(goods|rupees)\.blood$/, 'rule', 'fidget compare'], [/^game\/art\/fx\.blood$/, 'rule', 'shots blood raid'], [/^game\/art\/(marks|lamplight|nooks|mood)\.blood$/, 'rule', 'blood shots marks'],
   [/^game\/art\/(scene|package)\.blood$|^web\/(gl|shaders|pace)\.js$/, 'rule', 'graphics raid shots weather sight pace edge highlands blood speed'],
   [/^game\/app\/dread\.blood$/, 'rule', 'music weather'],
-  [/^web\/(audio|tunes)\.js$/, 'rule', 'guns music shots ears'], [/^web\/(store|sw|bridge|main)\.js$|^web\/index\.html$/, 'rule', 'raid saves faults tape pace keys guns find deck'],
+  [/^web\/(audio|tunes)\.js$/, 'rule', 'guns music shots ears'], [/^web\/(store|sw|bridge|crew|main)\.js$|^web\/index\.html$/, 'rule', 'raid saves faults tape pace keys guns find deck'],
   [/^game\/app\/deck\.blood$/, 'rule', 'deck graphics'],
   [/^game\/app\/qr\.blood$|^web\/ferry\.js$/, 'screen', 'ferry'], [/^web\/gauge\.js$/, 'rule', 'gauge'], [/^web\/(tape|shelf)\.js$/, 'screen', 'tape shelf'], [/^web\/font\.js$|^web\/fonts\//, 'rule', 'design wiki marks'],
   [/^tests\/driver\.cjs$/, 'rule', 'raid saves design'], [/^tests\/data\//, 'rule', 'saves parts'], [/^scripts\/(build\.sh|serve\.mjs|test\.mjs)$|^\.github\//, 'rule', 'raid'],
