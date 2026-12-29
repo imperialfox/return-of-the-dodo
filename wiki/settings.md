@@ -54,7 +54,7 @@ With the last two, a small feather shows your load as well: the fuller it is, th
 Sounds, music, and wind and sea each have their own level in Settings. If your copy of the game has the recordings, you can choose between recorded gunfire and music and the game's own.
 
 ## Picture
-<!-- also: graphics quality slow lag performance saver low balanced high ultra max battery heat hot warm phone scenery grass foliage fps frame rate limit cap 60 120 90 45 30 steam deck handheld blurry size interface text small shake fullscreen full screen motion blur smear smeared streak -->
+<!-- also: graphics quality slow lag performance saver low balanced high ultra max battery heat hot warm phone scenery grass foliage fps frame rate limit cap 60 120 90 45 30 steam deck handheld blurry size interface text small shake fullscreen full screen -->
 
 "Graphics" in Settings opens a page with seven levels, and Automatic, which starts at High and eases down by itself only when pictures come late. A level you choose keeps all its effects: in a busy moment it may draw a little less sharply, and it goes back to full sharpness when things calm down.
 
@@ -70,7 +70,10 @@ Sounds, music, and wind and sea each have their own level in Settings. If your c
 
 "Pictures a second", also on that page, holds the frame rate to 90, 60, 45 or 30, to save a battery or keep a device cool. It is off unless you turn it on, and the game then draws as often as your screen and browser allow. Pictures come most evenly when the limit goes into your screen's own rate a whole number of times: 60 or 30 on a screen of 60, 90 or 45 on one of 90. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
 
-"Motion blur", beside it, leaves a light smear behind whatever moves fast: you in a roll or a run, a charging boar, a coconut in the air. The island itself stays sharp, and so does whoever walks. It shows on High and up; you can also have it always, or never.
+## Motion blur
+<!-- also: motionblur blurred smear smeared streak trail -->
+
+"Motion blur" on the Graphics page leaves a light smear behind whatever moves fast: a dodo in a roll or a run, a charging boar, a coconut in the air. The island itself stays sharp, and so does whoever walks. It shows on High and up. It can also be on at every level, or off.
 
 ## On a Steam Deck
 <!-- also: steam deck handheld valve steamos console portable gaming mode l1 r1 l2 r2 grip trackpad -->
