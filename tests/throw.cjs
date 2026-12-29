@@ -17,8 +17,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${how}
   const pack = () => page.evaluate(() => { const t = dodo.take(0), p = JSON.parse(t.slice(t.indexOf('{'))).pro.pack; return [36, 37, 38].map((id) => p.filter((q) => q.id === id).reduce((a, q) => a + q.n, 0)); });
   const at = (id) => page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id);
   // How many drawn puffs of one kind sit near a spot. The rules and the picture must agree on where a cloud is.
-  await page.evaluate(() => { const d = dodo.r, draw = d.draw.bind(d); d.draw = (f, w, h) => { window.puffs = Array.from(f.dust.subarray(0, f.dustCount)); draw(f, w, h); }; });
-  const puffs = (kind, x, z, r) => page.evaluate(([kind, x, z, r]) => { let n = 0; for (let i = 0; i < window.puffs.length; i += 14) { const b = window.puffs; if (b[i + 7] === kind && Math.hypot(b[i] - x, b[i + 2] - z) < r) n++; } return n; }, [kind, x, z, r]);
+  const puffs = (kind, x, z, r) => page.evaluate(([kind, x, z, r]) => { const f = dodo.g.picture(), b = f.dust; let n = 0; for (let i = 0; i < f.dustCount; i += 14) if (b[i + 7] === kind && Math.hypot(b[i] - x, b[i + 2] - z) < r) n++; return n; }, [kind, x, z, r]);
   // Where the rules say it lies: a throw at somebody behind a wall ends at the wall.
   const lies = () => page.evaluate(() => { const t = dodo.take(6), q = JSON.parse(t.slice(t.indexOf('{'))).patches.at(-1); return q ?? { x: 1e6, z: 1e6 }; });
   const cdp = touch ? await page.context().newCDPSession(page) : null;
