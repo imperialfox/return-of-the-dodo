@@ -1,0 +1,389 @@
+/// What a dodo looks like while it shows its friends something, and what two or three such things make together.
+/// Looks only: which ones are on, and since when, is `Pose` in game/sim/house.blood.
+namespace art
+
+/// How a dodo stands to show something. Everything is 0 for a dodo at its ease.
+@derive(Copy)
+pub struct Showing {
+    /// How far it bows (below 0 it leans back), crouches and hops, and how far it is pushed back.
+    pub bow: f32, pub crouch: f32, pub hop: f32, pub back: f32
+    /// How far each wing is up and waving: the free one, and the one with the gun.
+    pub wave: (f32, f32)
+    /// Its head from side to side.
+    pub shake: f32
+    /// Which way round it has gone, how far it tips to one side, and how its wings go with that.
+    pub turn: f32, pub tilt: f32, pub flap: f32
+    /// Each leg, how far it is thrown up in front.
+    pub legs: (f32, f32)
+    /// The free wing held out in front, and how far up; then the same for the other one.
+    pub out: f32, pub raised: f32, pub other: f32, pub lofted: f32
+    /// How hard both wings beat, and how fast.
+    pub beat: f32, pub quick: f32
+    /// How big the chest is, how far the head goes back, how wide the bill is.
+    pub chest: f32, pub chin: f32, pub bill: f32
+    /// How far over on its back it lies, and how far it lifts its head to see whether anybody is looking.
+    pub flop: f32, pub peek: f32
+    /// Both wings round somebody, how much of the way to them it has gone, and how much is left between them then.
+    pub hug: f32, pub near: f32, pub gap: f32
+    pub glee: f32
+}
+pub const AT_EASE: Showing = Showing { bow: 0.0, crouch: 0.0, hop: 0.0, back: 0.0, wave: (0.0, 0.0), shake: 0.0, turn: 0.0, tilt: 0.0, flap: 0.0, legs: (0.0, 0.0), out: 0.0, raised: 0.0, other: 0.0, lofted: 0.0, beat: 0.0, quick: 34.0, chest: 0.0, chin: 0.0, bill: 0.0, flop: 0.0, peek: 0.0, hug: 0.0, near: 0.0, gap: 0.0, glee: 0.0 }
+
+/// What a dodo was last seen showing, so that the next thing grows out of it and never jumps.
+@derive(Copy)
+pub struct Act { was: Showing, now: Showing, what: u32, since: u64, busy: bool, t: f32 }
+pub const NO_ACT: Act = Act { was: AT_EASE, now: AT_EASE, what: 0, since: 0, busy: false, t: 9.0 }
+
+priv const WAVE: u32 = 1
+priv const BOW: u32 = 2
+priv const SIT: u32 = 5
+priv const POINT: u32 = 8
+priv const THUMB: u32 = 9
+
+/// When one that goes wrong does.
+pub const SLIPS: f32 = 1.3
+/// Playing dead: it clutches itself for so long, and then is on the ground.
+pub const REELS: f32 = 0.42
+pub const LANDS: f32 = 0.80
+/// Flying: where the air is noticed to be empty, and where the ground is.
+pub const HANGS: f32 = 1.28
+pub const DROPS: f32 = 1.62
+/// A bow: when the beak is in the ground, and when it is out again.
+pub const STUCK: f32 = 0.42
+pub const FREED: f32 = 1.72
+/// When the proud one runs out of air.
+pub const LEAKS: f32 = 1.95
+
+/// From 0 to 1 and back again between four moments.
+priv fn rise_fall(a: f32, b: f32, c: f32, d: f32, t: f32) -> f32 { sim.smooth(a, b, t) * (1.0 - sim.smooth(c, d, t)) }
+
+/// Is this one on, under the others or on top?
+priv fn shows(p: sim.Pose, what: u32) -> bool { p.what % sim.WRONG == what || p.under[0].0 == what || p.under[1].0 == what }
+
+/// Is it on the ground by now, playing dead?
+pub fn floored(p: sim.Pose, ticks: u64) -> bool { p.lies(ticks, LANDS) }
+
+/// Everything a dodo shows, `ticks` being the clock of the rules and `beat` that of the picture, which all dancers share.
+pub fn showing(p: sim.Pose, ticks: u64, late: f32, beat: f32) -> Showing {
+    if p.what == 0 || ticks < p.since { return AT_EASE }
+    let t = sim.maxf((ticks - p.since).to_f32() * sim.TICK - late, 0.0)
+    let wrong = p.what > sim.WRONG
+    let what = p.what % sim.WRONG
+    let last = sim.lasting(what)
+    // One that goes wrong gets so far, and then the dodo is on its back for a while.
+    let end = if last { 1.0 } else if wrong { 1.0 - sim.smooth(SLIPS, SLIPS + 0.15, t) } else { 1.0 - sim.smooth(2.2, 2.5, t) }
+    let k = sim.smooth(0.0, 0.2, t) * end
+    let q = AT_EASE
+    // Those underneath hold still where they were, unless they are of the kind that goes on.
+    for i in 0..2u64 {
+        let (w, since) = p.under[1 - i]
+        if w == 0 || ticks < since { continue }
+        let e = if sim.lasting(w) || w == what { 1.0 } else { end }
+        if what == sim.PLAYING_DEAD { e *= 1.0 - gives_up(w, t) }
+        q = q.with(frozen(w, e, sim.maxf((ticks - since).to_f32() * sim.TICK - late, 0.0), beat))
+    }
+    let mixed = p.under[0].0 != 0
+    q = q.with(shape_of(what, k, t, beat, mixed))
+    if mixed { q = mixed_up(p, what, q, k, t, beat) }
+    // There is a limit even to this.
+    q.hop = sim.minf(q.hop, 1.1)
+    if wrong { q.flop = sim.maxf(q.flop, sim.smooth(SLIPS, SLIPS + 0.28, t) * (1.0 - sim.smooth(3.1, 3.4, t))) }
+    q
+}
+
+/// How far a dodo that has fallen over dead has let go of what it was doing. It never does before it hits the ground.
+priv fn gives_up(w: u32, t: f32) -> f32 {
+    if w == sim.DANCING || w == sim.ASKS_FIVE || w == sim.ASKS_HUG { 0.0 }
+    // The last thing to go under is the wing.
+    else if w == THUMB { sim.smooth(4.5, 6.5, t) }
+    else if w == WAVE { sim.smooth(1.6, 3.6, t) }
+    else if w == POINT { sim.smooth(2.6, 3.0, t) }
+    else if w == sim.PUFFED { sim.smooth(1.0, 2.2, t) }
+    else { sim.smooth(LANDS + 0.35, LANDS + 0.85, t) }
+}
+
+/// One that has another on top of it: stopped at its best moment.
+priv fn frozen(w: u32, k: f32, t: f32, beat: f32) -> Showing {
+    let most: f32 = if w == WAVE { 0.8 } else if w == BOW { 0.41 } else if w == sim.PUFFED { 1.4 } else if w == POINT { 0.7 } else if w == THUMB { 0.6 } else if w == sim.FLAPPING { 1.1 } else if w == sim.HONKING { 0.40 } else { 9999.0 }
+    shape_of(w, k * sim.smooth(0.0, 0.2, t), sim.minf(t, most), beat, true)
+}
+
+/// Both at once. Where each wants the free wing, the older one goes over to the other wing.
+priv fn Showing.with(a: Showing, b: Showing) -> Showing {
+    let q = b
+    q.bow = sim.clampf(a.bow + b.bow, -0.5, 1.3)
+    q.crouch = sim.maxf(a.crouch, b.crouch)
+    q.hop = a.hop + b.hop
+    q.back = a.back + b.back
+    q.shake = a.shake + b.shake
+    q.turn = a.turn + b.turn
+    q.tilt = a.tilt + b.tilt
+    q.flap = a.flap + b.flap
+    q.legs = (a.legs.0 + b.legs.0, a.legs.1 + b.legs.1)
+    q.wave = (sim.maxf(a.wave.0, b.wave.0), sim.maxf(a.wave.1, b.wave.1))
+    if b.out > 0.0 && a.wave.0 > 0.0 { q.wave = (a.wave.0 * (1.0 - b.out), sim.maxf(a.wave.0, a.wave.1)) }
+    if a.out > 0.0 {
+        if b.out > 0.0 || b.wave.0 > 0.0 { q.other = a.out; q.lofted = a.raised } else { q.out = a.out; q.raised = a.raised }
+    }
+    if a.other > q.other { q.other = a.other; q.lofted = a.lofted }
+    if a.beat > b.beat { q.beat = a.beat; q.quick = a.quick }
+    q.chest = sim.minf(a.chest + b.chest, 1.9)
+    q.chin = sim.minf(a.chin + b.chin, 0.6)
+    q.bill = sim.maxf(a.bill, b.bill)
+    q.flop = sim.maxf(a.flop, b.flop)
+    q.peek = a.peek * (1.0 - sim.sat(b.flop * 4.0)) + b.peek
+    q.hug = sim.maxf(a.hug, b.hug)
+    q.glee = sim.maxf(a.glee, b.glee)
+    q
+}
+
+/// The mixtures that are more than the sum of the two.
+priv fn mixed_up(p: sim.Pose, what: u32, plain: Showing, k: f32, t: f32, beat: f32) -> Showing {
+    let q = plain
+    let twice = p.under[0].0 == what
+    if shows(p, sim.DANCING) { return dance_with(p, q, beat) }
+    if shows(p, sim.PLAYING_DEAD) {
+        // Already down: whatever comes next is done lying there. A bow makes it sit up, politely.
+        if what == BOW { q.flop -= 0.34 * k; q.chin = 0.0; q.peek = 0.0 }
+        else if what == sim.FLAPPING { q.hop *= 0.7; q.turn += sim.smooth(0.3, 1.5, t) * sim.TAU * k }
+        else if what == sim.PLAYING_DEAD && twice { q.flop = 1.0; q.hop += rise_fall(0.0, 0.18, 0.18, 0.42, t) * 0.45; q.peek = 0.0 }
+        return q
+    }
+    if twice {
+        // The same again, and meant this time.
+        if what == WAVE { q.wave = (k, k); q.hop += (beat * 11.0).sin().abs() * 0.20 * k; q.legs = (sim.maxf((beat * 11.0).sin(), 0.0) * 0.6 * k, sim.maxf(0.0 - (beat * 11.0).sin(), 0.0) * 0.6 * k) }
+        else if what == BOW { q.bow = (0.55 + (t * 13.0).sin() * 0.5) * k }
+        else if what == sim.PUFFED { q.chest = k * (1.5 + sim.smooth(0.2, 1.6, t) * 0.7) * (1.0 - sim.smooth(LEAKS, 2.3, t)); q.hop = rise_fall(0.4, 1.6, LEAKS, 2.3, t) * 0.42; q.turn = sim.smooth(LEAKS, 2.5, t) * sim.TAU * 2.0; q.legs = (q.hop * (beat * 7.0).sin(), q.hop * (beat * 7.0).sin() * -1.0) }
+        else if what == POINT { q.out = k; q.other = k; q.raised = 0.35; q.lofted = 0.35; q.tilt = 0.0; q.turn = sim.smooth(0.0, 2.2, t) * sim.TAU * 2.0 }
+        else if what == THUMB { q.out = k; q.other = k; q.raised = k; q.lofted = k; q.glee = 1.0 }
+        else if what == sim.FLAPPING { q.quick = 46.0 }
+        return q
+    }
+    if shows(p, sim.FLAPPING) {
+        // With all that air on board it goes the way of a balloon.
+        if shows(p, sim.HONKING) { let go = rise_fall(0.0, 0.4, 1.7, 2.1, t); q.turn += sim.smooth(0.0, 2.1, t) * sim.TAU * 3.0; q.hop = go * (0.36 + (t * 17.0).sin() * 0.10) * 1.5; q.tilt += (t * 11.0).sin() * 0.5 * go; q.beat = go * 0.6; q.bill = go }
+        // Slowly, as an eagle would. It is the same height off the ground.
+        else if shows(p, sim.PUFFED) { q.quick = 7.0; q.hop = rise_fall(0.2, 0.8, 1.7, 2.1, t) * (0.60 + (beat * 7.0).sin() * 0.13) }
+        // Head down and wings going, it takes off like a sycamore seed.
+        else if shows(p, BOW) { let go = rise_fall(0.0, 0.5, 1.6, 2.1, t); q.turn += sim.smooth(0.1, 2.1, t) * sim.TAU * 3.0; q.hop = go * 0.55; q.beat = go }
+    }
+    // The full flourish: one wing swept back, the chest not giving an inch.
+    if shows(p, BOW) && shows(p, sim.PUFFED) { q.bow = 0.85 * k; q.out = k; q.raised = 0.18; q.other = k; q.lofted = 0.55; q.turn += (t * 2.4).sin() * 0.3 * k }
+    // A shout that has been saved up for.
+    if shows(p, sim.PUFFED) && shows(p, sim.HONKING) { q.back += q.bill * 0.20; q.hop += q.bill * 0.12; q.legs = (q.bill * 0.7, 0.0) }
+    q
+}
+
+/// Dancing goes with everything, and each time it is another dance.
+priv fn dance_with(p: sim.Pose, plain: Showing, beat: f32) -> Showing {
+    let q = plain
+    let what = p.what % sim.WRONG
+    let twice = what == sim.DANCING && p.under[0].0 == sim.DANCING
+    // Two beats a second, as in `jig`.
+    let b = beat * 2.0
+    let bar = b * sim.PI
+    let one = sim.maxf(bar.sin(), 0.0)
+    let two = sim.maxf(0.0 - bar.sin(), 0.0)
+    if shows(p, sim.PLAYING_DEAD) {
+        // On its back, and round it goes.
+        q.turn = b * 3.4
+        q.hop = q.flop * (0.04 + bar.sin().abs() * 0.05)
+        q.legs = (0.5 + (bar * 2.0).sin() * 0.8, 0.5 - (bar * 2.0).sin() * 0.8)
+        q.peek = 0.0
+        q.flap = 0.0
+        return q
+    }
+    if shows(p, sim.PUFFED) {
+        // A serious dance, for serious dodos. Four slow steps, a pause to be admired, and no smiling.
+        let s = b * 0.5
+        let n = s.floor()
+        let into = sim.smooth(0.0, 0.45, s - n)
+        let side: f32 = if n.to_i32() % 2 == 0 { 1.0 } else { -1.0 }
+        q.turn = side * (into * 2.0 - 1.0) * 0.75
+        q.hop = (into * sim.PI).sin() * 0.05
+        q.tilt = side * (into * 2.0 - 1.0) * -0.16
+        q.legs = if side > 0.0 { ((into * sim.PI).sin() * 1.35, 0.0) } else { (0.0, (into * sim.PI).sin() * 1.35) }
+        q.flap = 0.0
+        q.wave = (0.0, 0.0)
+        q.shake = side * (into * 2.0 - 1.0) * -0.9
+        q.chest = sim.maxf(q.chest, 1.0)
+        q.chin = 0.45
+        q.bow = -0.20
+        q.glee = 0.0
+    } else if shows(p, BOW) || shows(p, SIT) {
+        // Down on its haunches, wings folded, one foot and then the other.
+        q.bow = -0.32
+        q.crouch = 0.22
+        q.hop = bar.sin().abs() * 0.10
+        q.turn = (bar * 0.25).sin() * 0.7
+        q.legs = (one * 1.9, two * 1.9)
+        q.hug = 0.9
+        q.wave = (0.0, 0.0)
+        q.flap = 0.0
+    } else if shows(p, POINT) || shows(p, THUMB) {
+        // Up there, down there, up there.
+        let up = sim.smooth(-0.35, 0.35, bar.sin())
+        q.out = 1.0
+        q.raised = up * 1.05
+        q.other = if shows(p, POINT) && shows(p, THUMB) { 1.0 } else { 0.0 }
+        q.lofted = 1.0 - up
+        q.wave = (0.0, 0.0)
+        q.tilt = (0.5 - up) * 0.55
+        q.turn = (up - 0.5) * 0.8
+        q.shake = (up - 0.5) * 1.0
+        q.hop = bar.sin().abs() * 0.08
+        q.flap = 0.0
+    } else if shows(p, sim.FLAPPING) {
+        // Elbows. It was bound to know this one.
+        q.beat = 0.55 * (0.4 + 0.6 * bar.sin().abs())
+        q.quick = 25.0
+        q.crouch = 0.05 + bar.sin().abs() * 0.10
+        q.hop = 0.0
+        q.turn = (bar * 0.125).floor() * 1.5707964
+        q.bow = 0.12 + (bar * 2.0).sin() * 0.12
+        q.wave = (0.0, 0.0)
+        q.flap = 0.0
+    } else if shows(p, WAVE) || shows(p, 3) {
+        // Everybody at the back, too.
+        q.wave = (1.0, 1.0)
+        q.turn = (bar * 0.5).sin() * 0.35
+        q.tilt = (bar * 0.5).sin() * 0.38
+        q.hop = bar.sin().abs() * 0.12
+        q.flap = 0.0
+    } else if shows(p, sim.HONKING) {
+        q.chest += one * 0.8
+        q.bill = one
+        q.chin = one * 0.35
+        q.back = one * 0.10
+        q.hop = two * 0.22
+    } else if shows(p, sim.ASKS_HUG) {
+        // The last slow one of the evening, with a place free.
+        q.hop = 0.0
+        q.turn = beat * 0.9
+        q.tilt = (beat * 2.2).sin() * 0.20
+        q.wave = (0.0, 0.0)
+        q.flap = 0.0
+    } else if twice {
+        q.hop = (bar * 2.0).sin().abs() * 0.26
+        q.turn = beat * 9.0
+        q.wave = (1.0, 1.0)
+        q.legs = (sim.maxf((bar * 2.0).sin(), 0.0) * 1.1, sim.maxf(0.0 - (bar * 2.0).sin(), 0.0) * 1.1)
+        q.glee = 1.0
+    }
+    q
+}
+
+/// One by itself, by its number in `sim.EMOTES`. `mixed` leaves out the jokes that only work alone.
+priv fn shape_of(what: u32, k: f32, t: f32, beat: f32, mixed: bool) -> Showing {
+    match what {
+        1 => {
+            // Nobody has waved back. Both wings, then, and up and down.
+            let more = if mixed { 0.0 } else { sim.smooth(0.9, 1.15, t) * k }
+            Showing { wave: (k, more), hop: more * (t * 12.0).sin().abs() * 0.17, tilt: k * (0.10 - more * 0.10), glee: k, ..AT_EASE }
+        }
+        2 => {
+            // So low that the beak goes in. It takes three pulls to get it out again.
+            let down = sim.smooth(0.0, STUCK, t)
+            if mixed { return Showing { bow: 0.95 * down * k, crouch: k * 0.05, ..AT_EASE } }
+            let stuck = sim.smooth(STUCK + 0.25, STUCK + 0.35, t) * (1.0 - sim.smooth(FREED - 0.04, FREED, t))
+            let out = sim.smooth(FREED - 0.02, FREED + 0.12, t)
+            let tug = sim.maxf(((t - STUCK) * 15.5).sin(), 0.0)
+            Showing { bow: k * (down * 1.22 - stuck * tug * 0.16 - out * 1.50), crouch: k * (0.10 * (1.0 - out)), back: stuck * tug * 0.10 + out * 0.16 * k, hop: rise_fall(FREED - 0.02, FREED + 0.10, FREED + 0.10, FREED + 0.34, t) * 0.20, beat: stuck * tug * 0.5, shake: (t * 26.0).sin() * 0.5 * rise_fall(FREED + 0.1, FREED + 0.2, 2.2, 2.45, t), ..AT_EASE }
+        }
+        3 => Showing { hop: (t * 9.0).sin().abs() * 0.22 * k, wave: (k, k), glee: k, ..AT_EASE },
+        4 => Showing { shake: (t * 9.0).sin() * 0.6 * k, ..AT_EASE },
+        5 => Showing { crouch: k * 0.24, ..AT_EASE },
+        6 => {
+            // Every fourth bar it goes right round, wings and all.
+            let b = beat * 2.0 * sim.PI
+            let bar = (beat * 0.5).sin()
+            let turn = sim.smooth(5.2, 6.0, beat % 6.0)
+            Showing { hop: b.sin().abs() * 0.24 * k, turn: ((b * 0.5).sin() * 0.55 + bar * 0.8) * k * (1.0 - rise_fall(5.0, 5.2, 5.9, 6.0, beat % 6.0)) + turn * sim.TAU, flap: (b * 0.5).sin() * 0.6 * k, tilt: (b * 0.5 + 0.6).sin() * 0.16 * k, wave: (sim.maxf((b * 0.5).sin(), 0.0) * 0.7 * k, sim.maxf(0.0 - (b * 0.5).sin(), 0.0) * 0.7 * k), glee: 0.8 * k, ..AT_EASE }
+        }
+        7 => {
+            // Up, truly up. Then it looks down, and that is what does it.
+            let up = sim.smooth(0.35, 0.95, t) * (1.0 - sim.smooth(HANGS + 0.20, DROPS, t))
+            let down = rise_fall(0.0, 0.2, 0.3, 0.42, t) + rise_fall(DROPS - 0.02, DROPS + 0.05, 1.85, 2.2, t)
+            let aloft = sim.smooth(HANGS - 0.08, HANGS, t) * (1.0 - sim.smooth(DROPS - 0.05, DROPS, t))
+            Showing { crouch: down * 0.19, hop: up * (0.62 + (t * 21.0).sin() * 0.045 * (1.0 - aloft)), beat: k * rise_fall(0.25, 0.4, HANGS - 0.06, HANGS, t), wave: (aloft * 0.4, aloft * 0.4), chin: (up - aloft * 1.6) * 0.35, legs: (up * (1.0 - aloft) * (t * 24.0).sin() * 0.8, up * (1.0 - aloft) * (t * 24.0).sin() * -0.8), shake: (t * 13.0).sin() * 0.35 * sim.smooth(1.8, 1.9, t) * k, ..AT_EASE }
+        }
+        8 => {
+            // Over there. No, further. It goes on leaning until there is nothing left to lean on.
+            let lean = if mixed { 0.0 } else { rise_fall(0.4, 1.35, 1.72, 1.86, t) }
+            Showing { out: k, bow: k * 0.10 + lean * 0.42, hop: lean * 0.05, legs: (0.0, 0.0 - lean * 1.1), other: lean, lofted: 0.4 + (t * 24.0).sin() * 0.35, tilt: lean * (t * 17.0).sin() * 0.12, ..AT_EASE }
+        }
+        // A dodo has no thumb. It holds up the whole wing, and means it more each time.
+        9 => {
+            let pump = sim.maxf((t * 8.0 - 0.8).sin(), 0.0) * (1.0 - sim.smooth(1.7, 1.9, t))
+            Showing { out: k, raised: k * (1.0 - pump * 0.28), hop: pump * (0.03 + t * 0.06) * k, bow: pump * 0.14 * k, tilt: k * -0.12, glee: k, ..AT_EASE }
+        }
+        10 => {
+            // A wing to the heart, a stagger, one last look at the sky. Then it goes over all in one piece, and bounces.
+            let fall = sim.sat((t - REELS) / (LANDS - REELS))
+            let act = if mixed { 0.0 } else { rise_fall(0.0, 0.1, REELS, REELS + 0.1, t) }
+            let bounce = rise_fall(LANDS, LANDS + 0.10, LANDS + 0.10, LANDS + 0.24, t)
+            // Every so often it has to know whether this is working.
+            let c = (t - 3.0) % 4.6
+            let peek = if t < 3.0 { 0.0 } else { rise_fall(0.0, 0.14, 0.9, 0.98, c) }
+            Showing { flop: fall * fall - bounce * 0.09, hop: bounce * 0.07, out: act, raised: 0.15, tilt: act * (t * 17.0).sin() * 0.22 + (if mixed { rise_fall(0.0, 0.1, REELS, REELS + 0.05, t) * (t * 15.0).sin() * 0.10 } else { 0.0 }), chin: act * 0.45, peek, shake: peek * (c * 8.0).sin() * 0.7, ..AT_EASE }
+        }
+        11 => {
+            // Two blasts, as the sound has them. Each one pushes the dodo back.
+            let blast = rise_fall(0.0, 0.05, 0.13, 0.19, t) + rise_fall(0.20, 0.25, 0.52, 0.75, t)
+            Showing { bow: blast * 0.34 - k * 0.08, chin: k * 0.15, chest: blast * 0.8, bill: blast, wave: (blast * 0.5, blast * 0.5), back: blast * 0.16 + rise_fall(0.1, 0.3, 1.2, 1.8, t) * 0.12, hop: blast * 0.05, tilt: (t * 40.0).sin() * 0.04 * blast, ..AT_EASE }
+        }
+        12 => {
+            // Pumped up in three goes, and then there is a leak.
+            let air = sim.smooth(0.0, 0.18, t) * 0.45 + sim.smooth(0.35, 0.5, t) * 0.4 + sim.smooth(0.7, 0.85, t) * 0.5
+            let leak = if mixed { 0.0 } else { sim.smooth(LEAKS, 2.42, t) }
+            let gust = rise_fall(LEAKS, LEAKS + 0.05, 2.35, 2.5, t) * (if mixed { 0.0 } else { 1.0 })
+            Showing { bow: k * (-0.26 + leak * 0.5), chest: k * (air * (1.0 - leak) + (t * 3.2).sin() * 0.08), chin: k * 0.38 * (1.0 - leak), hop: k * 0.05 * air, bill: gust * 0.5, shake: gust * (t * 55.0).sin() * 0.35, crouch: leak * 0.12 * k, ..AT_EASE }
+        }
+        13 => {
+            // Any moment now. It taps its foot.
+            let bored = sim.smooth(3.0, 3.4, t)
+            Showing { out: k, raised: k * (0.62 + bored * (t * 9.0).sin() * 0.06), hop: (t * 5.0).sin().abs() * 0.03 * k, legs: (0.0, bored * sim.maxf((t * 14.0).sin(), 0.0) * 0.4), shake: bored * (t * 1.7).sin() * 0.6, ..AT_EASE }
+        }
+        14 => {
+            let bored = sim.smooth(3.0, 3.4, t)
+            Showing { hug: k * (0.55 + (t * 4.0).sin() * 0.08), chin: k * 0.15, tilt: bored * (t * 2.6).sin() * 0.18, bow: bored * 0.14, glee: k * 0.6, ..AT_EASE }
+        }
+        15 => {
+            // Wind up, slap, and off again rather pleased.
+            let near = sim.smooth(0.0, 0.26, t) * (1.0 - sim.smooth(1.0, 1.35, t))
+            let after = sim.sat((t - 0.45) * 4.0) * (1.0 - sim.smooth(1.5, 1.8, t))
+            Showing { near, gap: 1.55, out: k * (1.0 - sim.smooth(1.0, 1.3, t)), raised: 0.95 - sim.smooth(0.18, 0.32, t) * 0.22, hop: (t * 10.0).sin().abs() * 0.15 * after + near * (1.0 - near) * 0.3, glee: near, ..AT_EASE }
+        }
+        16 => Showing { near: sim.smooth(0.0, 0.35, t) * (1.0 - sim.smooth(2.0, 2.4, t)), gap: 0.66, hug: k, chin: k * 0.25, chest: (t * 6.0).sin() * 0.15 * k, glee: k, ..AT_EASE },
+        _ => AT_EASE,
+    }
+}
+
+/// Is it showing nobody anything?
+pub fn Act.quiet(a: Act) -> bool { a.what == 0 && a.t >= 0.2 }
+
+/// No wing to spare: somebody who shoots, loads or eats keeps the rest of it going.
+priv fn Showing.busy(q: Showing) -> Showing { Showing { wave: (0.0, 0.0), out: 0.0, other: 0.0, beat: 0.0, hug: 0.0, flap: 0.0, ..q } }
+
+priv fn grown(a: Showing, b: Showing, e: f32) -> Showing {
+    Showing {
+        bow: sim.mix(a.bow, b.bow, e), crouch: sim.mix(a.crouch, b.crouch, e), hop: sim.mix(a.hop, b.hop, e), back: sim.mix(a.back, b.back, e),
+        wave: (sim.mix(a.wave.0, b.wave.0, e), sim.mix(a.wave.1, b.wave.1, e)), shake: sim.mix(a.shake, b.shake, e),
+        turn: a.turn + sim.wrap_pi(b.turn - a.turn) * e, tilt: sim.mix(a.tilt, b.tilt, e), flap: sim.mix(a.flap, b.flap, e),
+        legs: (sim.mix(a.legs.0, b.legs.0, e), sim.mix(a.legs.1, b.legs.1, e)),
+        out: sim.mix(a.out, b.out, e), raised: sim.mix(a.raised, b.raised, e), other: sim.mix(a.other, b.other, e), lofted: sim.mix(a.lofted, b.lofted, e),
+        beat: sim.mix(a.beat, b.beat, e), quick: b.quick, chest: sim.mix(a.chest, b.chest, e), chin: sim.mix(a.chin, b.chin, e), bill: sim.mix(a.bill, b.bill, e),
+        flop: sim.mix(a.flop, b.flop, e), peek: sim.mix(a.peek, b.peek, e), hug: sim.mix(a.hug, b.hug, e), near: sim.mix(a.near, b.near, e), gap: if b.near > 0.0 { b.gap } else { a.gap }, glee: sim.mix(a.glee, b.glee, e),
+    }
+}
+
+/// This picture's stance, grown out of the last one. `can` is false for a dodo that rolls, vaults or is down: that ends it at once.
+fn Act.step(mut a: Act, p: sim.Pose, ticks: u64, late: f32, beat: f32, can: bool, busy: bool, dt: f32) -> Showing {
+    if !can { a = Act { what: p.what, since: p.since, busy, ..NO_ACT }; return AT_EASE }
+    if a.what != p.what || a.since != p.since || a.busy != busy { a.was = a.now; a.t = 0.0; a.what = p.what; a.since = p.since; a.busy = busy }
+    a.t = sim.minf(a.t + dt, 9.0)
+    let to = showing(p, ticks, late, beat)
+    if busy { to = to.busy() }
+    a.now = if a.t >= 0.2 { to } else { grown(a.was, to, sim.smooth(0.0, 0.2, a.t)) }
+    a.now
+}

@@ -406,6 +406,10 @@ export class Sound {
     else if (what === 50) { thud(0.35 * b); feathers(0.35, 0.18); }
     else if (what === 51) { thud(0.9 * b); feathers(0.5, 0.3, 0.02); say(0.12 * b, 520, 300, 0.16, 0.06); }
     else if (what === 52) { this.hiss(o, 'bandpass', 380 * j, 260, 0.9, 0.22, 0.7 * b, 0, 0.05); this.hiss(o, 'highpass', 2600, 1800, 0.6, 0.12, 0.14 * b, 0.05, 0.03); } // a heavy bird over gravel
+    else if (what === 53) { this.tone(o, 'triangle', 520 * j, 240, 0.05, 1, 0, 0.002); this.hiss(o, 'lowpass', 900, 260, 0.8, 0.07, 0.8, 0, 0.003); say(0.1, 420, 380, 0.14, 0.35); say(0.1, 460, 400, 0.14, 0.75); say(0.12, 520, 430, 0.16, 1.05); }
+    else if (what === 54) { this.tone(o, 'sine', 260 * j, 1050, 0.06, 1.3, 0, 0.002); this.hiss(o, 'bandpass', 1500, 2600, 2, 0.03, 0.6); say(0.15, 700, 1250, 0.09, 0.09); }
+    else if (what === 55) { for (let i = 0; i < 13; i++) this.tone(o, 'sawtooth', (190 - i * 8) * j * rnd(0.92, 1.08), (150 - i * 7) * j, 0.03, 0.34 - i * 0.016, i * 0.036, 0.003); this.hiss(o, 'bandpass', 1400, 500, 1.2, 0.48, 0.3); }
+    else if (what === 56) this.tone(o, 'sine', 1500 * j, 420 * j, 0.34, 0.5, 0, 0.03);
     else if (what === 1) { say(0.13, 660, 940, 0.09, 0.05); say(0.12, 760, 1080, 0.12, 0.2); }
     else if (what === 7) { for (let i = 0; i < 9; i++) feathers(0.75 - i * 0.03, 0.07, 0.3 + i * 0.125); say(0.13, 480, 1050, 0.5, 0.75); }
     else if (what === 13 || what === 14) say(0.12, 600, 900, 0.13, 0.1);

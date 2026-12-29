@@ -43,7 +43,7 @@ pub struct Guest {
     pub pose: Pose
 }
 
-pub fn new_guest(seat: u64) -> Guest { Guest { seat, me: new_player(p2(0.0, 0.0)), pro: new_profile(), tx: 0.0, tz: 0.0, yaw: 0.0, fresh: true, pose: Pose { what: 0, since: 0, with: 0 } } }
+pub fn new_guest(seat: u64) -> Guest { Guest { seat, me: new_player(p2(0.0, 0.0)), pro: new_profile(), tx: 0.0, tz: 0.0, yaw: 0.0, fresh: true, pose: no_pose() } }
 
 /// How this dodo looks to others, in whole numbers: place in centimetres, facing in hundredths, sneaking, gun, vest, hat, pack, what has been done to the ship, the Nest, clothes, and in two numbers its own colour and shape.
 pub fn Sim.looks(s: Sim) -> Vec<i32> {
@@ -100,8 +100,6 @@ pub fn Guest.walk(mut g: Guest, dt: f32) {
     let e = ease(8.0, dt)
     g.me.vx = mix(g.me.vx, (g.me.x - x) / dt, e)
     g.me.vz = mix(g.me.vz, (g.me.z - z) / dt, e)
-    // Whoever walks off has stopped waving.
-    if g.me.vx * g.me.vx + g.me.vz * g.me.vz > 0.8 { g.pose.what = 0 }
     g.me.px = g.me.x
     g.me.pz = g.me.z
     g.me.yaw = wrap_pi(g.me.yaw + wrap_pi(g.yaw - g.me.yaw) * ease(12.0, dt))

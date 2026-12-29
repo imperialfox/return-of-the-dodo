@@ -134,8 +134,8 @@ pub fn App.overhear(mut a: App, was: Lobby) {
             if q.to >= sim.CREW { a.put_line("$name: ${q.text}", coat) } else if q.to == me { a.put_line("$name whispers: ${q.text}", coat) }
         }
         // One made before this player came is over.
-        if i < was.seats.len() && was.seats[i].name == a.lobby.seats[i].name && q.count != 0 && q.count != badge_of(was.seats[i].tag).count && sim.is_emote(q.shown) {
-            for k in 0..a.scene.guests.len() { if a.scene.guests[k].seat == i { a.scene.guests[k].pose = sim.Pose { what: q.shown, since: a.sim.ticks, with: 0 } } }
+        if i < was.seats.len() && was.seats[i].name == a.lobby.seats[i].name && q.count != 0 && q.count != badge_of(was.seats[i].tag).count && (q.shown == 0 || sim.is_emote(q.shown)) {
+            for k in 0..a.scene.guests.len() { if a.scene.guests[k].seat == i { a.scene.guests[k].pose = a.scene.guests[k].pose.then(q.shown, a.sim.ticks) } }
         }
         let old: str = if i < was.seats.len() && was.seats[i].name == a.lobby.seats[i].name { badge_of(was.seats[i].tag).vote } else { "" }
         if q.vote.len() > 0 && q.vote != old { a.put_line("$name votes for ${q.vote}", coat); a.count_votes() }
