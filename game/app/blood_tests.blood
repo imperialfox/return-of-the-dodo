@@ -132,3 +132,47 @@ test "walking on the beach leaves footprints, on grass none" {
     for _i in 0..60u32 { s.me.z += 0.05; s.me.px = s.me.x; s.me.pz = s.me.z; c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0) }
     assert c.stains.len() == n
 }
+
+/// A stroll along the beach, and then this many seconds of standing still.
+priv fn stroll(mut c: art.Scene, mut s: sim.Sim, wait: u32) {
+    s.me.x = -44.0
+    s.me.z = 20.0
+    for _i in 0..60u32 { s.me.z += 0.05; s.me.px = s.me.x; s.me.pz = s.me.z; c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0) }
+    for _i in 0..wait * 10 { c.smear(s, 0.1) }
+}
+
+test "footprints wear away slowly, and sooner in the rain" {
+    let s = outside()
+    let c = scene_at(mut s)
+    stroll(mut c, mut s, 0)
+    let n = c.stains.len()
+    let fresh = c.stains[0].worn
+    stroll(mut c, mut s, 0)
+    assert n >= 5 && fresh < 0.05
+    for _i in 0..600u32 { c.smear(s, 0.1) }
+    assert c.stains.len() >= n && c.stains[0].worn > 0.3 && c.stains[0].worn < 0.6
+    for _i in 0..1000u32 { c.smear(s, 0.1) }
+    assert c.stains.len() == 0
+    // The same stroll in a shower.
+    s.pro.raids = 2
+    s.t = 0.0
+    while s.rain() < 0.5 { s.t += 0.5 }
+    stroll(mut c, mut s, 40)
+    assert c.stains.len() == 0
+}
+
+test "with PvP on, no other player leaves a trail, and Saver draws none at all" {
+    let s = outside()
+    let c = scene_at(mut s)
+    for pvp in [false, true] {
+        c.stains.clear()
+        s.pvp = pvp
+        c.mates.clear()
+        c.mates.push(art.Mate { x: -44.0, z: 20.0, yaw: 0.0, recoil: 0.0, squash: 0.0, stride: 0.0 })
+        for _i in 0..60u32 { c.mates[0].z += 0.05; c.treads(s) }
+        assert (c.stains.len() > 0) == !pvp
+    }
+    c.detail = 0
+    stroll(mut c, mut s, 0)
+    assert c.stains.len() == 0
+}

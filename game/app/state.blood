@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift, Glass, Line, Graphics }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift, Glass, Line, Graphics, Ferry, Ropes }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -69,12 +69,16 @@ pub struct Settings {
     pub shade: f32
     /// How much of the grass, flowers and litter the graphics level draws, from none to all of it.
     pub scenery: f32
+    /// At most this many pictures a second, one of `CAPS`; 0 is as many as the screen shows.
+    pub cap: u32
+    /// Has a Steam Deck been given the settings that suit it? Only once, so that what the player changes stays changed. See deck.blood.
+    pub decked: bool
 }
 
-/// The graphics levels as they are saved: 0 automatic, 1 high, 2 low, 3 saver, 4 balanced, 5 ultra, 6 max. CHOSEN in web/main.js turns them into levels.
-pub const PICTURES: [u32; 7] = [0, 3, 2, 4, 1, 5, 6]
+/// The graphics levels as they are saved: 0 automatic, 1 high, 2 low, 3 saver, 4 balanced, 5 ultra, 6 max, 7 Steam Deck. CHOSEN in web/main.js turns them into levels.
+pub const PICTURES: [u32; 8] = [0, 3, 2, 4, 1, 5, 6, DECK]
 
-pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO, shade: 0.5, scenery: 1.0 } }
+pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO, shade: 0.5, scenery: 1.0, cap: 0, decked: false } }
 
 /// How hard a phone knocks for each gun, in the order of `sim.GUNS`.
 priv const KNOCKS: [f32; 6] = [0.40, 0.30, 1.0, 0.60, 1.0, 0.90]
@@ -155,7 +159,7 @@ pub struct App {
     pub sounds: Vec<f32>
     pub air: Vec<f32>
     pub ears: Ears
-    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking, 512 keep a report, 131072 keep a picture, 32768 stay with the others in the Nest, 1024 list what is on the shelf, 2048 do what was asked there (`App.errand`).
+    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking, 512 keep a report, 131072 keep a picture, 32768 stay with the others in the Nest, 1024 list what is on the shelf, 2048 do what was asked there (`App.errand`), 262144 copy the code of a room, 524288 do what was asked about moving a save (`App.ferry_deed`).
     pub asks: u32
     pub buzz: u32
     /// What a controller feels like, see rumble.blood. `buzz` is for a phone.
@@ -166,6 +170,12 @@ pub struct App {
     /// Seconds until a new zoom is written down.
     pub zoom_t: f32
     pub danger: f32
+    /// The last thing heard or felt that was worth worrying about, fading. See dread.blood.
+    pub alarm: f32
+    /// Is the fight music on?
+    pub fight: bool
+    /// Seconds since the danger was bad enough for it.
+    pub lull: f32
     /// The raid seed for the next trip, drawn when the hatch panel opens.
     pub next_seed: u64
     pub ticks: u64
@@ -200,6 +210,8 @@ pub struct App {
     pub tale_to: Screen
     /// Asked by the page to leave the opening out.
     pub brief: bool
+    /// Being shown round, by a first trip: see ropes.blood.
+    pub ropes: Ropes
     pub wiki: Wiki
     pub cli: Cli
     pub spy: Spy
@@ -231,6 +243,7 @@ pub struct App {
     pub tape: Tape
     pub wrong: Wrong
     pub shelf: Shelf
+    pub ferry: Ferry
     /// The recording being watched, if there is one.
     pub show: Vec<Show>
 }
@@ -240,8 +253,8 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
-        danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
-        cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
+        danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), wiki: Wiki.new(),
+        cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), show: [],
     }
 }
 
@@ -263,7 +276,7 @@ pub fn App.together(a: App) -> bool { a.party.len() > 0 }
 pub fn App.paused(a: App) -> bool { !a.together() && a.away() }
 
 /// Is a panel open that stops a raid played alone?
-pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Line || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Proofs || a.screen == .Sight || a.screen == .Graphics || a.screen == .About || a.screen == .Shift || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Line || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Ferry || a.screen == .Proofs || a.screen == .Sight || a.screen == .Graphics || a.screen == .About || a.screen == .Shift || a.screen == .Title && a.sim.phase == .Raid }
 
 /// Is a panel open that the dodo can walk behind? What it carries and what it searches, and the map on a trip.
 /// Not at home on a phone, where the stash needs the whole screen and nothing is chasing anybody.
@@ -311,6 +324,7 @@ pub fn App.close(mut a: App) {
     if a.screen == .About { a.shut_about(); return }
     if a.screen == .Wrong { let back = a.wrong.from; a.open(back); return }
     if a.screen == .Shelf { let back = a.shelf.from; a.open(back); return }
+    if a.screen == .Ferry { let back = a.ferry.from; a.open(back); return }
     if a.screen == .Settings || a.screen == .Help { a.asks |= 2; a.open(a.from); return }
     if a.screen == .Proofs || a.screen == .Shift { a.open(a.from); return }
     if a.screen == .Title || a.screen == .Over { return }
@@ -373,6 +387,8 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.linked = w[8] & 16 == 16
     a.wrong.can = w[8] & 32 == 32
     a.brief = w[8] & 64 == 64
+    a.ui.deck = w[8] & 128 == 128
+    if a.ui.deck { a.fit_deck(w[8] & 256 == 256) }
     // Whatever is open, a hidden page may never come back: write it down now.
     if hidden && a.has_save && a.sim.phase == .Raid && !a.watching() {
         a.asks |= 1
@@ -439,6 +455,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
         a.glide(dt)
     }
     a.handle()
+    a.teach(dt)
     // A container opens the bag beside it; walking off or closing it shuts both.
     if a.sim.open >= 0 && a.screen == .Play && !a.watching() && !a.shutting() { a.open(.Bag) }
     if a.screen == .Bag && a.sim.phase == .Raid && a.sim.open < 0 && a.tab == 9 { a.open(.Play) }
@@ -510,7 +527,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
 priv fn App.keys(mut a: App) {
     if a.watching() { return }
     // Every other key may be a letter in its text box.
-    if a.screen == .Shelf { if a.ui.back || a.pad.tap(9) { a.close() }; return }
+    if a.screen == .Shelf || a.screen == .Ferry { if a.ui.back || a.pad.tap(9) { a.close() }; return }
     if a.line_keys() { return }
     if a.bound_keys() { return }
     if a.lab_keys() { return }
@@ -528,7 +545,7 @@ priv fn App.keys(mut a: App) {
         if bag { a.open(.Bag) } else if map { if !a.milling() { a.open(if a.testing() { .Lab } else { .Map }) } } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) || a.pad.hit(letter('H')) { a.from = .Pause; a.open(.Help) }
     } else if a.screen == .Title || a.screen == .Over {
         if a.confirm != 0 && a.ui.back { a.confirm = 0 }
-    } else if a.ui.back || menu || bag && a.screen == .Bag || map && (a.screen == .Map || a.screen == .Lab) || a.screen != .Settings && a.screen != .Help && a.screen != .Keys && a.screen != .Credits && a.screen != .Pause && a.pad.hit(letter('F')) && a.ui.dev == .Mouse {
+    } else if a.ui.back || menu || bag && a.screen == .Bag || map && (a.screen == .Map || a.screen == .Lab) || a.screen != .Settings && a.screen != .Help && a.screen != .Keys && a.screen != .Credits && a.screen != .Pause && a.screen != .Ropes && a.pad.hit(letter('F')) && a.ui.dev == .Mouse {
         if a.confirm != 0 { a.confirm = 0 } else { a.close() }
     }
     if a.screen == .Bag { a.bar_sort() }
@@ -542,7 +559,7 @@ priv fn App.acted(mut a: App) {
     if a.sim.phase != .Base || a.sim.focus != .Station || a.screen != .Play { return }
     let k = a.sim.world.stations[a.sim.focus_i].kind
     if k >= sim.THEIRS { a.toasts.push(Toast { text: "That stash is ${a.name_of((k - sim.THEIRS).to_u64())}'s. Yours has your things in it.", t: 0.0 }); return }
-    if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); a.open(.Hatch) } else if k == 6 { a.open(.Ship) } else if k == 7 { a.open(.Glass); a.line = a.sim.pro.dressed().to_u64() } else { a.open(.Nest) }
+    if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); if a.learning() && a.ropes.step == ROPE_HATCH { a.depart() } else { a.open(.Hatch) } } else if k == 6 { a.open(.Ship) } else if k == 7 { a.open(.Glass); a.line = a.sim.pro.dressed().to_u64() } else { a.open(.Nest) }
 }
 
 // ── sound and feedback ───────────────────────────────────────────────────────────────
@@ -604,15 +621,15 @@ pub fn App.hear(mut a: App) {
             for j in 0..a.hurts.len() { if !joined && !luck && !a.hurts[j].luck && a.hurts[j].t < 0.06 && sim.dist(a.hurts[j].x, a.hurts[j].z, e.x, e.z) < 1.0 { a.hurts[j].n += e.a; joined = true } }
             if !joined && (a.set.tally == 1 || luck || a.seeing(SEE_HARM)) && a.hurts.len() < 24 { a.hurts.push(Tick { x: e.x, z: e.z, n: e.a, t: 0.0, crit: e.kind == .Crit, luck }) }
         }
+        a.startle(e, h.gain, mine)
         a.felt(e, d, walled, mine)
         match e.kind {
             .HitMob => if mine { a.hit_t = 0.2; a.hit_kind = 0 }
             .Crit => if mine { a.hit_t = 0.28; a.hit_kind = 1 }
             .Kill => if mine { a.hit_t = 0.4; a.hit_kind = 2; a.buzz = 30; a.count(false) }
-            .Hurt => if mine { a.buzz = 40; a.danger = 1.0 }
-            .Shot => { a.danger = 1.0; if mine && e.a < 10.0 { a.gun_t = 0.0; a.count(true); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * KNOCKS[gun_row(e.a)]).to_u32() } }
-            .Alert => { a.danger = 1.0 }
-            .Blast => { a.danger = 1.0; if d < 14.0 { a.buzz = 90 } }
+            .Hurt => if mine { a.buzz = 40 }
+            .Shot => if mine && e.a < 10.0 { a.gun_t = 0.0; a.count(true); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * KNOCKS[gun_row(e.a)]).to_u32() }
+            .Blast => if d < 14.0 { a.buzz = 90 }
             .Death => if mine { a.buzz = 200 }
             _ => {}
         }
@@ -620,13 +637,12 @@ pub fn App.hear(mut a: App) {
     a.sim.events.clear()
 }
 
-/// Levels for the looping sounds, eased here so the host only has to follow.
 /// The recorded piece for this moment, by its number in web/tunes.js.
 /// El Choclo is the theme: the title and the Nest. Outside, the Symphony No. 5 while it is quiet, the concerto while something
 /// fights back, and Swan Lake once the cyclone is coming. A dodo that gets home has the little swans; one that does not, the lake.
 pub fn App.tune(a: App) -> u32 {
     if a.screen == .Title || a.sim.phase == .Base { 1 } else if a.sim.phase == .Won { 5 } else if a.sim.phase == .Lost { 4 }
-    else if a.danger > 0.3 { 3 } else if a.sim.storm() > 0.25 { 4 } else { 2 }
+    else if a.fight { 3 } else if a.sim.storm() > 0.25 { 4 } else { 2 }
 }
 
 /// How much faster the music goes, 0 to 1: with the crowd in the mill, and back to its own pace for the one that hides.
@@ -656,14 +672,13 @@ pub fn App.grumble(mut a: App, dt: f32) {
     a.scene.light_flash = sim.maxf(a.scene.light_flash, a.scene.rng.range(0.10, 0.18))
 }
 
+/// Levels for the looping sounds, eased here so the host only has to follow.
 priv fn App.breathe(mut a: App, dt: f32) {
     let raid = a.sim.world.outdoors()
     let s = a.sim.storm()
     let shore = if a.sim.world.map == sim.HIGH { 0.6 * sim.sat(1.0 - a.sim.world.bank(a.sim.me.x, a.sim.me.z) / 14.0) } else if raid { sim.sat(1.0 - a.sim.world.bank(a.sim.me.x, a.sim.me.z) / 40.0) } else { 0.0 }
     let inside = if a.sim.world.inside(a.sim.me.x, a.sim.me.z) >= 0 { 0.45f32 } else { 1.0 }
-    let fight = false
-    for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].mood == .Combat || a.sim.mobs[i].mood == .Charge { fight = true } }
-    a.danger = if fight { 1.0 } else { sim.maxf(a.danger - dt * 0.12, 0.0) }
+    a.dread(dt)
     let low = if a.sim.phase == .Raid { sim.sat(1.0 - a.sim.me.hp / a.sim.max_hp() / 0.4) } else { 0.0 }
     a.grumble(dt)
     a.murmurs(dt)
@@ -673,6 +688,6 @@ priv fn App.breathe(mut a: App, dt: f32) {
         shore * inside * (0.5 + s * 0.5), (if raid { sim.maxf(0.22 + s * 0.78, a.sim.gale() * 0.75) } else { 0.03 }) * inside, s * inside, if raid { (1.0 - a.sim.rain()) * (1.0 - a.sim.mist() * 0.5) * (1.0 - a.danger * 0.6) * inside } else { 0.0 },
         if raid { 0.0 } else { 1.0 }, a.danger, low, still, a.set.sfx, a.set.music, a.set.ambience, if a.sim.world.in_cane(a.sim.me.x, a.sim.me.z) { 1.0 } else { 0.0 },
         if a.taped && a.set.guns == 0 { 1.0 } else { 0.0 }, if a.scored && a.set.tunes == 0 { a.tune().to_f32() } else { 0.0 }, a.sim.rain() * inside,
-        if inside < 1.0 { 1.0 } else { 0.0 }, a.sim.rained() * inside * (1.0 - a.danger) * (1.0 - shore * 0.6), a.rush(), a.ears.hark,
+        if inside < 1.0 { 1.0 } else { 0.0 }, a.sim.rained() * inside * (1.0 - a.danger) * (1.0 - shore * 0.6), a.rush(), a.ears.hark, a.open_up(), a.throb(),
     ] { a.air.push(v) }
 }

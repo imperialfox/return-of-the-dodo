@@ -5,8 +5,8 @@ namespace app
 priv const GRAPHICS: u32 = 3620
 
 /// In the order of `PICTURES`.
-pub const GRADE_NAMES: [str; 7] = ["Automatic", "Saver", "Low", "Balanced", "High", "Ultra", "Max"]
-priv const GRADE_WORDS: [str; 7] = [
+pub const GRADE_NAMES: [str; 8] = ["Automatic", "Saver", "Low", "Balanced", "High", "Ultra", "Max", "Steam Deck"]
+priv const GRADE_WORDS: [str; 8] = [
     "Starts at High and eases down by itself only when pictures come late, then climbs back when it can.",
     "Bare basics, to keep a phone cool and its battery alive. Plain shadows, little undergrowth, at most 60 pictures a second.",
     "For older phones and laptops. Crisp shadows and half the undergrowth.",
@@ -14,6 +14,7 @@ priv const GRADE_WORDS: [str; 7] = [
     "The whole island as it was drawn, sunbeams and all.",
     "High with a sharper picture and finer shadows. For a good graphics card.",
     "Everything, at up to twice as sharp as the screen needs. Expect a warm computer.",
+    "Balanced, drawn dot for dot on the Deck's own screen, with bigger small print. 45 pictures a second suit its 90 Hz.",
 ]
 
 /// Which of `PICTURES` is chosen.
@@ -24,20 +25,26 @@ pub fn Settings.level(s: Settings) -> u64 {
 
 pub fn App.graphics_panel(mut a: App) {
     let small = a.ui.small
-    let b = a.sheet("Graphics", 760.0, 400.0, false)
+    let b = a.sheet("Graphics", 760.0, 460.0, false)
     if a.screen != .Graphics { return }
     let gap: f32 = 8.0
-    let rh = sim.minf((b.h - 78.0) / 4.0 - gap, 56.0)
+    let rh = sim.minf((b.h - 72.0) / 5.0 - gap, 56.0)
+    let half = (b.w - gap) / 2.0
     let third = (b.w - 2.0 * gap) / 3.0
     let at = a.set.level()
     let now = at
     for i in 0..GRADE_NAMES.len() {
-        let q = if i == 0 { rect(b.x, b.y, b.w, rh) } else { rect(b.x + ((i - 1) % 3).to_f32() * (third + gap), b.y + (1 + (i - 1) / 3).to_f32() * (rh + gap), third, rh) }
+        let q = if i == 0 { rect(b.x, b.y, half, rh) } else if i == 7 { rect(b.x + half + gap, b.y, half, rh) } else { rect(b.x + ((i - 1) % 3).to_f32() * (third + gap), b.y + (1 + (i - 1) / 3).to_f32() * (rh + gap), third, rh) }
         if a.ui.button(GRAPHICS + i.to_u32(), q, GRADE_NAMES[i], if i == at { GOLD } else { INK2 }, true) { now = i }
     }
-    if now != at { a.set.quality = PICTURES[now]; a.asks |= 32 }
+    if now != at { a.set.quality = PICTURES[now]; a.asks |= 32; if PICTURES[now] == DECK { a.set.print = 1; if a.set.cap == 0 { a.set.cap = 45 } } }
     let y = b.y + 3.0 * (rh + gap)
     a.ui.para(BODY, if small { 15.0 } else { 17.0 }, b.x + 4.0, y + 2.0, b.w - 8.0, GRADE_WORDS[now], CREAM, 0.9)
-    let foot = sim.minf(y + 62.0, b.y + b.h - rh)
+    let foot = sim.minf(y + 62.0, b.y + b.h - 2.0 * rh - gap)
+    // Each has a row of its own: left and right move a slider, so a controller could not get from it to anything beside it.
     a.set.scenery = a.ui.slider(GRAPHICS + 8, rect(b.x, foot, b.w, rh), "Scenery amount", a.set.scenery)
+    let was = cap_place(a.set.cap)
+    let next = a.ui.choice(GRAPHICS + 9, rect(b.x, foot + rh + gap, b.w, rh), "Pictures a second", CAP_NAMES, was)
+    // Whether pictures come late depends on how many are asked for, so that is judged afresh.
+    if next != was { a.set.cap = CAPS[next.to_u64()]; a.asks |= 32 }
 }

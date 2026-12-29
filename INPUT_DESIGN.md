@@ -83,6 +83,14 @@ Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer,
 - With the pockets open: drag, or point and press the number; LB and RB on a controller. Right-click empties a place.
 - On touch only what is carried is shown, over the gun card. The guns keep their card and their button.
 
+## On a Steam Deck
+- A browser there says only Linux, so `Host.onDeck` in `web/main.js` goes by the screen: Linux and 1280 by 800, also turned or scaled. Nothing is read from the controller's name, because Steam gives every controller plugged in there the same one.
+- Through Steam the built-in controls arrive as an ordinary Xbox controller with 17 buttons, if the layout is "Gamepad with Mouse Trackpad". The right trackpad is a mouse. The four grips are not reported; Steam can give them any button or key.
+- Shoulder buttons are written L1, R1, L2, R2 and R3 (`Ui.grips`). Pass any words that name one through it.
+- `App.fit_deck` chooses the Steam Deck level, a limit of pictures and bigger small print, once.
+- A Deck put to sleep never says that the page was hidden, so a wait of 5 seconds between pictures pauses a trip.
+- None of this has been tried on a real Deck.
+
 ## Choosing keys and buttons
 Settings has a Keys row (Controller with a controller in hand). Pick an action, then press what it should be on. The table above is the starting point.
 

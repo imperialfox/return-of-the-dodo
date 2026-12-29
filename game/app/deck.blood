@@ -1,0 +1,31 @@
+/// The Steam Deck: a small screen of 1280 by 800, a modest graphics card, a battery, and a controller whose shoulder buttons have names of their own.
+namespace app
+
+/// How the level made for it is saved, see `PICTURES`.
+pub const DECK: u32 = 7
+
+/// The most pictures a second that can be asked for; 0 is as many as the screen shows. 45 is every other picture of the Deck's 90.
+pub const CAPS: [u32; 5] = [0, 90, 60, 45, 30]
+pub const CAP_NAMES: [str; 5] = ["Screen's own", "Up to 90", "Up to 60", "Up to 45", "Up to 30"]
+
+pub fn cap_place(cap: u32) -> u32 {
+    for i in 0..CAPS.len() { if CAPS[i] == cap { return i.to_u32() } }
+    0
+}
+
+/// The first time the game finds itself on a Deck it takes the settings that suit one, but nothing the player has already chosen.
+/// `quick` is a screen going faster than 60: on one that is not, 45 would come unevenly.
+pub fn App.fit_deck(mut a: App, quick: bool) {
+    if a.set.decked { return }
+    a.set.decked = true
+    if a.set.quality == 0 { a.set.quality = DECK }
+    if a.set.cap == 0 { a.set.cap = if quick { 45 } else { 60 } }
+    a.set.print = 1
+    a.asks |= 2 | 32
+}
+
+/// What is written beside a button. The Deck has L1 and R1 where an Xbox controller has LB and RB.
+pub fn Ui.grips(u: Ui, s: str) -> str {
+    if !u.deck { return s.clone() }
+    s.replace("LB", "L1").replace("RB", "R1").replace("LT", "L2").replace("RT", "R2").replace("RS", "R3").replace("Left stick click", "L3").replace("Right stick click", "R3")
+}
