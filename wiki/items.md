@@ -111,7 +111,7 @@ These are only for selling, and they are most of your income. Look at what they 
 ## Rupees
 <!-- also: money cash currency coins gold -->
 
-Rupees weigh nothing. The ones you find go into your purse when you take them with one press, and any left in your pockets go in when you get home.
+Rupees weigh nothing. The ones you find go into your purse when you take them with one press, and any left in your pockets go in when you get home. Until you are home they are not safe: [if you die](ways-out.md), they stay with your remains.
 
 ## Keys
 <!-- also: key unlock locked door open -->
