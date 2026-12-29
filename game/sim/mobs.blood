@@ -64,7 +64,7 @@ pub fn Sim.outlook(s: Sim, i: u64) -> (f32, f32) {
     let fighting = s.mobs[i].mood == .Combat || s.mobs[i].mood == .Windup
     let reach = b.sight * (if fighting { 1.35 } else { 1.0 }) * (1.0 - 0.4 * s.mist()) * (if s.eating(i) { 0.45 } else { 1.0 })
     // Never from further off than the dodo could see them back: in mist an auditor would be shooting from nowhere.
-    (minf(reach * minf(s.exposure(dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)) + 0.25, 1.1), s.view_far()), if fighting { 2.2 } else { b.cone })
+    (minf(reach * minf(s.exposure(dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)) * s.showing(s.mobs[i].x, s.mobs[i].z) + 0.25, 1.1), s.view_far()), if fighting { 2.2 } else { b.cone })
 }
 
 pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
@@ -78,10 +78,10 @@ pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
         s.mobs[i].think = 0.1
         let (reach, cone) = s.outlook(i)
         let facing = wrap_pi(yaw_of(dx, dz) - s.mobs[i].yaw).abs() < cone || d < 1.6
-        s.mobs[i].sees = (s.foil >= 0 || !s.bent(C_HIDDEN) && !s.disguised() && !s.tucked(i, d)) && d < reach && facing && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+        s.mobs[i].sees = (s.foil >= 0 || !s.bent(C_HIDDEN) && !s.disguised() && !s.tucked(i, d)) && d < reach && facing && s.spots(s.mobs[i].x, s.mobs[i].z, fighting) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
     }
     if s.mobs[i].sees {
-        let ex = s.exposure(d)
+        let ex = s.exposure(d) * s.showing(s.mobs[i].x, s.mobs[i].z)
         let keen = if s.level() == 0 { 0.7 } else if s.level() == 1 { 1.0 } else { 1.35 }
         let rate = (0.35 + 2.4 * (1.0 - d / b.sight)) * ex * keen * s.tweak(TW_EYES)
         s.mobs[i].notice = minf(s.mobs[i].notice + maxf(rate, 0.12) * dt, 1.0)

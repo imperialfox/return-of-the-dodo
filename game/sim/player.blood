@@ -15,6 +15,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let who = s.host()
     if who >= 0 { s.ride(who.to_u64(), want, dt); return }
     let want = s.sit_tight(want)
+    let want = s.peep_tick(want, dt)
     let band = load_band(s.burden())
     let gun = s.held()
     let armed = is_gun(gun.id)
@@ -510,7 +511,7 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
     }
     if s.god && !s.bent(C_MORTAL) { return }
     s.me.hp -= d
-    if s.me.hp <= 0.0 { s.me.hid = .None }
+    if s.me.hp <= 0.0 { s.me.hid = .None; s.me.peep = .None }
     if s.me.hp <= 0.0 && s.god { s.stand_up(cause); return }
     if s.me.hp <= 0.0 && s.second_cup() { return }
     if s.me.hp <= 0.0 { if s.helped() { s.go_down(cause) } else { s.die(cause) } }

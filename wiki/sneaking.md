@@ -41,6 +41,16 @@ Stand beside a plain barrel, a stack of crates or a nest and press Use to get in
 - Get in while somebody is watching and it does not count.
 - Whoever is searching for you may stop and look inside.
 
+## Round a corner
+<!-- also: peek peeking peep lean leaning look past wall edge cover tree -->
+
+Stand still at the end of a wall or behind a tree and aim past it. The dodo puts its head round, and the picture moves over with it. Let go, or walk, and the head comes back.
+
+- Whoever could see only your head notices you much more slowly. Somebody you are already fighting goes by your body, so they come round to look for you.
+- Firing is not free: the dodo steps out first, and stays out until you walk back.
+- A throw starts from the head, so you can lob a pebble without showing the rest of you.
+- In the mill there is no peeking.
+
 ## The dark
 <!-- also: shadow shadows light lantern lanterns lamp lamps blow out dark night darkness moon -->
 

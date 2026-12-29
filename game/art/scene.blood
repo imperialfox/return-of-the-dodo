@@ -72,6 +72,8 @@ pub struct Scene {
     pub strength: f32
     pub aspect: f32
     pub snap: bool
+    /// How far the dodo's eyes are from its feet, along x and z: it looks round corners.
+    pub peer: (f32, f32)
     /// Which way the dodo is drawn facing, between the last two ticks: the rules turn it 60 times a second, screens show more.
     pub face: f32
     face_from: f32, face_to: f32, face_tick: u64
@@ -211,7 +213,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, mood: NO_MOOD, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, plump: 0.0, bird: GROWN, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
+        antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, peer: (0.0, 0.0), face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, plump: 0.0, bird: GROWN, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, knocks: [], struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, blow: 0.0, blow_at: 0, blow_x: 0.0, blow_z: 0.0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -370,6 +372,9 @@ pub fn Scene.ahead(c: Scene) -> f32 { if c.studio.on { return reach_up(c.pitch) 
 
 /// How many units of a screen `h` tall a metre takes up, in the middle of the picture.
 pub fn Scene.metre(c: Scene, h: f32) -> f32 { h * 0.5 * LENS / c.back() }
+
+/// The picture goes over with a head round a corner, this many times as far.
+pub const OVER: f32 = 2.4
 
 /// Follow the player, leaning towards where they aim. `lx, lz` is the lean on the screen, right and down, length at most 1.
 pub fn Scene.follow(mut c: Scene, px: f32, py: f32, pz: f32, lx: f32, lz: f32, ads: f32, dt: f32) {
@@ -595,12 +600,14 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     if c.snap { c.face_from = s.me.yaw; c.face_to = s.me.yaw; c.damp.clear() }
     c.late = (1.0 - sim.sat(alpha)) * sim.TICK
     c.face = sim.wrap_pi(c.face_from + sim.wrap_pi(c.face_to - c.face_from) * alpha)
+    if c.snap { c.peer = (0.0, 0.0) }
+    c.peer = towards(c.peer, s.me, dt)
     c.pose(dt)
     if c.adrift { c.feel(s.world, c.fly_x, c.fly_z, dt) } else { c.feel(s.world, px, pz, dt) }
-    if c.adrift { c.follow(c.fly_x, s.world.y(c.fly_x, c.fly_z), c.fly_z, 0.0, 0.0, 0.0, dt) } else { c.follow(px, py, pz, lx, lz, s.me.ads, dt) }
+    if c.adrift { c.follow(c.fly_x, s.world.y(c.fly_x, c.fly_z), c.fly_z, 0.0, 0.0, 0.0, dt) } else { c.follow(px + c.peer.0 * OVER, py, pz + c.peer.1 * OVER, lx, lz, s.me.ads, dt) }
     c.lens(s, px, py, pz)
     c.gaps(s, alpha, px, pz)
-    c.sweep(s.world, px, pz, s.phase == .Raid && !c.adrift)
+    c.sweep(s.world, px + c.peer.0, pz + c.peer.1, s.phase == .Raid && !c.adrift)
 
     // Buildings: step inside one and its top comes off.
     let here = s.world.inside(px, pz)
