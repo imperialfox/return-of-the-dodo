@@ -80,6 +80,18 @@ pub fn roll_kind(off: f32) -> u32 { if off.abs() < 0.8 { 1 } else if off.abs() >
 /// How far a dodge's direction is from the way the body faces during each roll.
 pub const ROLL_OFF: [f32; 5] = [0.0, 0.0, 3.14159265, 1.57079633, -1.57079633]
 
+/// The beat of wings a dodge begins with, `t` of the way through it: how far out a wing is held, and how far the roll itself has gone round, 0 to 1.
+/// The dodo is on its way from the first moment, as the rules have it. Only the going round waits for the wings.
+pub fn beat_at(t: f32) -> (f32, f32) {
+    let up = sim.smooth(0.0, 0.13, t)
+    let down = sim.smooth(0.15, 0.32, t)
+    let round = sim.sat((t - 0.20) / 0.80)
+    (up * (1.0 - down), sim.mix(round, sim.smooth(0.0, 1.0, round), 0.6))
+}
+
+/// Does the wing on this side beat in this roll? `q` is 1 on the left and -1 on the right. Both do forwards and backwards, and only the one on the side it goes to otherwise.
+pub fn beats(roll: u32, q: f32) -> bool { if roll == 3 { q > 0.0 } else if roll == 4 { q < 0.0 } else { roll != 0 } }
+
 // ── the scarf ────────────────────────────────────────────────────────────────────────
 
 /// A point of cloth, in the world, and its speed.

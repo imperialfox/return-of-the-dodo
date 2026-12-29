@@ -151,16 +151,18 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         root = root.go(0.0, (t * sim.PI).sin() * 0.35, 0.0)
     } else if rolling {
         let t = 1.0 - me.dodge / sim.DODGE
-        let round = sim.mix(t, sim.smooth(0.0, 1.0, t), 0.6) * sim.TAU
+        // The wings beat first, then it goes round.
+        let (beat, gone) = beat_at(t)
+        let round = gone * sim.TAU
         // Forwards a tucked somersault, backwards a high flip off the tail, sideways a barrel along the ground.
-        up = (t * sim.PI).sin() * (if w.roll == 2 { 0.50 } else if w.roll == 1 { 0.28 } else { 0.16 })
+        up = beat * 0.07 + (gone * sim.PI).sin() * (if w.roll == 2 { 0.50 } else if w.roll == 1 { 0.28 } else { 0.16 })
         root = root.go(0.0, 0.62 + up, 0.0)
-        root = if w.roll == 1 { root.pitch(round) } else if w.roll == 2 { root.pitch(0.0 - round) } else { root.roll(if w.roll == 3 { 0.0 - round } else { round }).pitch((t * sim.PI).sin() * 0.5) }
+        root = if w.roll == 1 { root.pitch(round) } else if w.roll == 2 { root.pitch(0.0 - round) } else { root.roll(if w.roll == 3 { 0.0 - round } else { round }).pitch((gone * sim.PI).sin() * 0.5) }
         root = root.go(0.0, -0.62, 0.0)
         // Tucked in by degrees, for the same reason.
-        crouch = sim.mix(crouch, 0.12, sim.smooth(0.0, 0.25, t) * (1.0 - sim.smooth(0.75, 1.0, t)))
+        crouch = sim.mix(crouch, 0.12, sim.smooth(0.15, 0.40, t) * (1.0 - sim.smooth(0.75, 1.0, t)))
     }
-    let tuck = if rolling && w.roll != 2 { sim.smooth(0.42, 0.34, me.dodge) * sim.smooth(0.0, 0.1, me.dodge) } else { 0.0 }
+    let tuck = if rolling && w.roll != 2 { sim.smooth(0.36, 0.28, me.dodge) * sim.smooth(0.0, 0.1, me.dodge) } else { 0.0 }
     let swinging = s.swing != 0 && me.peck > 0.0 && !flat
     let twist = if swinging { swing_pose(s, me.peck).0 * 0.34 } else { 0.0 }
     let lunge = if me.peck > 0.0 && !swinging { sim.sat((me.peck - 0.5 + 0.22) / 0.22) } else { 0.0 }
@@ -228,6 +230,10 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         // Held out for balance: at a run, on a hard stop, and all the way in a roll.
         // Also in water, over a skip, and when stepping backwards blind.
         let out = if rolling { if w.roll == 2 { 1.7 } else { 0.15 } } else { 0.20 + shake * 0.5 + (if armed && q < 0.0 { 0.0 } else { gait * 0.10 + sim.maxf(0.0 - push, 0.0) * 1.6 + run * (0.42 + (ph * 2.0).sin() * 0.14) + wade * 0.45 * foot + skip * ph.sin().abs() * 0.9 + back * (0.30 + (ph * 2.0).sin() * 0.12) + shuffle * 0.35 }) + flap * (if w.turn == 2 { 1.25 + (c.time * 38.0).sin() * 0.35 } else { 0.95 }) }
+        // Thrown up and brought down hard, a little larger than life so that the camera sees it.
+        let beat = if rolling && beats(w.roll, q) { beat_at(1.0 - me.dodge / sim.DODGE).0 } else { 0.0 }
+        out = sim.mix(out, 2.25, beat)
+        raise = sim.mix(raise, 0.10, beat)
         // Holding a gun, the shoulders come round to it before the body does.
         let wing = body.yaw(if armed || swinging { sim.clampf(gap, -1.2, 1.2) } else { 0.0 }).go(q * 0.34, 0.15, 0.1).roll(q * out).pitch(0.0 - raise).yaw(if !armed { 0.0 } else if q < 0.0 { 0.12 } else { -0.62 })
         if tend > 0.0 {
@@ -236,7 +242,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
             let clear: f32 = if q > 0.0 { 0.78 } else { 1.0 }
             wing = if q > 0.0 { wing.reaching(sim.mix(wing.x, paw.x, clear), sim.mix(wing.y, paw.y, clear), sim.mix(wing.z, paw.z, clear), tend) } else { wing.reaching(grip.x, grip.y, grip.z, tend * 0.5) }
         }
-        c.draw(if own { M_DODO_WING } else { outfit_part(dress, 1) }, wing.size(1.08), k, true)
+        c.draw(if own { M_DODO_WING } else { outfit_part(dress, 1) }, wing.size(1.08 + beat * 0.42), k, true)
     }
 
     // Head: steadier than the body, as with any bird. It turns first, and goes forward in steps.
