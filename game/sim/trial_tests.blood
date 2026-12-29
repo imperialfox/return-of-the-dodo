@@ -171,3 +171,21 @@ test "the gun try has the lightest and the heaviest gun, and they turn at differ
     // A small correction takes no longer with either.
     assert GUNS[4].turn * TICK > 0.15
 }
+
+test "a blow pushes a dodo a little, once, the way it went, and not in the mill" {
+    let .Some(s) = Sim.trial("hurt", 5, 1) else { assert false; return }
+    let hp = s.me.hp
+    let x = s.me.x
+    // Eight pellets at once are one push.
+    for _i in 0..8u32 { s.harm(13.0, "A test", 1.0, 0.0, false) }
+    assert s.shoves.len() == 1
+    for _i in 0..60u32 { s.shoves_tick(TICK) }
+    assert s.me.x - x > 0.08 && s.me.x - x < 0.35 && s.me.hp == hp && s.shoves.len() == 0
+    // Fire has no direction.
+    s.harm(7.0, "A test", 0.0, 0.0, false)
+    assert s.shoves.len() == 0
+    assert knock_of(200.0) < 0.35
+    let .Some(h) = Sim.trial("horde-night", 5, 1) else { assert false; return }
+    h.harm(16.0, "A test", 1.0, 0.0, false)
+    assert h.shoves.len() == 0
+}

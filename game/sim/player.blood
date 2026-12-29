@@ -66,7 +66,8 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     if !s.me.airborne() { s.me.sprint = running }
     // A burst belongs to the run it began. Walking, aiming or firing ends it.
     if s.me.dodge < 0.0 { s.me.dodge = if running { minf(s.me.dodge + dt, 0.0) } else { 0.0 } }
-    s.me.wind = clampf(s.me.wind + (if running { -s.me.wind_cost() * (if s.tea(TEA_PACE) { 0.6 } else { 1.0 }) } else if s.me.dodge > 0.0 || s.me.airborne() { 0.0 } else { s.me.wind_gain() }) * dt, 0.0, 100.0)
+    if running { s.me.wind = maxf(s.me.wind - s.me.wind_cost() * (if s.tea(TEA_PACE) { 0.6 } else { 1.0 }) * dt, 0.0) }
+    else if s.me.dodge <= 0.0 && !s.me.airborne() { s.me.wind = s.me.rested(band >= 2 && mlen > 0.4, dt) }
 
     let pace: f32 = if running { 5.9 } else if s.me.sneak { 1.9 } else { 3.9 }
     pace *= if band == 0 { 1.08 } else if band == 1 { 1.0 } else if band == 2 { 0.76 } else { 0.42 }
@@ -533,6 +534,20 @@ fn Sim.close_call(mut s: Sim, x: f32, z: f32, off: f32, dx: f32, dz: f32) { s.em
 fn Sim.slipped(mut s: Sim, dx: f32, dz: f32) { s.emit(.Slip, s.me.x, s.me.z, 0.0, yaw_of(dx, dz)); s.prove(P_ROLL) }
 
 /// Hurt the player. `raw` damage skips armour and dodging: weather and blood loss.
+/// How far a blow moves a dodo, in metres: enough to feel, and too little to lose a line of fire or a place behind cover.
+/// It never adds up: a shotgun's pellets are one push.
+pub fn knock_of(d: f32) -> f32 { clampf(0.08 + d * 0.010, 0.10, 0.34) }
+
+/// Not in the mill, where one blow follows another and a push into the next of them would make the night harder. There the dodo is only drawn flinching.
+priv fn Sim.jolted(mut s: Sim, d: f32, dx: f32, dz: f32) {
+    let l = (dx * dx + dz * dz).sqrt()
+    if l < 0.001 || s.me.dodge > 0.0 || s.horde.len() > 0 { return }
+    let far = knock_of(d)
+    let who = -1 - s.at.to_i32()
+    for i in 0..s.shoves.len() { if s.shoves[i].who == who { if s.shoves[i].far < far { s.shoves[i] = Shove { who, dx: dx / l, dz: dz / l, far } }; return } }
+    s.shoves.push(Shove { who, dx: dx / l, dz: dz / l, far })
+}
+
 pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
     // Somebody else is standing where the dodo would be.
     if s.foil >= 0 { if !raw { s.stand_in_for(dmg, dx, dz) }; return }
@@ -558,6 +573,7 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
         d *= s.tweak(TW_HURT)
         s.me.hurt = 0.5
         s.me.hurt_yaw = yaw_of(-dx, -dz)
+        s.jolted(d, dx, dz)
         // Still heard and felt, so enemies can be judged, but nothing is lost.
         if s.safe() { s.emit(.Hurt, s.me.x, s.me.z, d, yaw_of(dx, dz)); return }
         if d > 9.0 && s.horde.len() == 0 && s.rng.chance(0.3) { s.me.bleed = 14.0 }

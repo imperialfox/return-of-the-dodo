@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will: the page asks by name.
-pub const TRIALS: [str; 35] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle", "gun-feel", "close-calls", "reloading"]
+pub const TRIALS: [str; 36] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle", "gun-feel", "close-calls", "reloading", "hurt"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -84,6 +84,17 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.say("The wreck is at the far end of the planks. Nothing hurts you here, so look round.")
         return .Some(move s)
     }
+    if name == "hurt" {
+        // Two kinds of blow: rounds from over there, and somebody who comes close. God mode is on, so they are felt and cost nothing.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        let _ = s.bend(C_MORTAL, false)
+        s.put_at(2.0, 17.0)
+        s.on_duty(CLERK, 2.0, 6.0, 3.0, 0.0)
+        s.on_duty(MACAQUE, 6.0, 8.0, 3.0, 0.0)
+        s.say("Nothing here can kill you. Let the clerk and the macaque hit you, then shoot back.")
+        return .Some(move s)
+    }
     if name == "sprint" || name == "heavy" {
         // The road along the coast, with nobody on it.
         let s = Sim.on_the_quiet(seed, 0)
@@ -97,7 +108,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
             s.pro.pack = Vec.filled<Item>(pack_slots(s.defs, s.pro.worn), EMPTY)
             // One stack after another, until one more would be too much to run with.
             for i in 0..s.pro.pack.len() { if s.weight() + 6.0 < CARRY { s.pro.pack[i] = item(X_TIN, 9) } }
-            s.say("The pack is nearly as full as you can carry. Walk about with it, then drop some and feel the difference.")
+            s.say("The pack is nearly as full as you can carry. Walking takes a very little stamina and standing gives it back.")
         } else { s.say("Walk, then sprint. Keep going until you are out of breath.") }
         return .Some(move s)
     }
