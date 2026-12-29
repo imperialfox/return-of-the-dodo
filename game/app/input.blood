@@ -837,7 +837,8 @@ pub fn Pad.flush(mut p: Pad, s: sim.Sim, mut w: sim.Intent) {
     if (e.reload || e.slot >= 0) && p.soon_fire < EARLY { p.soon_fire = 0.0; p.pull = false }
     p.squeeze(me, sim.is_gun(s.held().id), mut w)
     if e.toss && !w.toss { w.toss = true; w.ax = e.ax; w.az = e.az }
-    w.dodge = p.soon_dodge > 0.0 && me.dodge <= 0.0 && me.wind >= 22.0
+    // Going over something low takes less wind than a roll.
+    w.dodge = p.soon_dodge > 0.0 && me.dodge <= 0.0 && !me.airborne() && (me.wind >= 22.0 || s.over_what(w) is .Some(_))
     w.peck = p.soon_peck > 0.0 && me.peck <= 0.0 && me.dodge <= 0.0
     w.reload = p.soon_reload > 0.0 && me.dodge <= 0.0 && s.toss <= 0.0
     p.soon_dodge = if w.dodge { 0.0 } else { p.soon_dodge - sim.TICK }
