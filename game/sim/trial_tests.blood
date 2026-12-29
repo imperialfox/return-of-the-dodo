@@ -84,3 +84,10 @@ test "a sticky tin can be put on the bailiff from where its try begins, and the 
     for _i in 0..60u32 { q.tick(idle_intent()) }
     assert q.lime_lit() && q.gloom() == 0.0 && q.mobs.len() == 3
 }
+
+test "the heavy pack weighs something, but not too much to run with, and the light one next to nothing" {
+    let .Some(h) = Sim.trial("heavy", 5, 1) else { assert false; return }
+    assert load_band(h.burden()) == 2
+    let .Some(l) = Sim.trial("sprint", 5, 1) else { assert false; return }
+    assert load_band(l.burden()) == 0 && l.mobs.len() == 0
+}

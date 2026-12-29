@@ -3,7 +3,7 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land';
+EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land'; EV[72] = 'huff';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
@@ -258,6 +258,15 @@ export class Sound {
     if (!wet) { this.tone(o, 'sine', 118 * j, 46, 0.12, 1); this.hiss(o, 'lowpass', 640, 170, 0.7, 0.09, 0.8, 0, 0.004); }
     if (a === 3 || a === 6) this.tone(o, 'triangle', 205 * j, 120, 0.1, 0.5, 0.004); // boards answer
     this.step(v, p, a, 1); if (wet) this.step(v * 0.7, p, a, 1);
+  }
+
+  /** The dodo's own breath, `b` how hard: 0 in, 1 out, 2 out under a load, 3 the push into a sprint. Close by and soft, as it comes round again and again. */
+  huff(v, p, a, b) {
+    const o = this.out(v * (a === 3 ? 0.3 : 0.05 + 0.13 * b), p), j = rnd(0.92, 1.09);
+    if (a === 3) { this.hiss(o, 'lowpass', 1500 * j, 320, 0.8, 0.1, 0.9, 0, 0.006); this.hiss(o, 'bandpass', 420 * j, 1250, 0.9, 0.17, 0.8, 0.03, 0.05); return; } // feet, then feathers
+    if (a === 0) { this.hiss(o, 'bandpass', 1500 * j, 2300, 1.3, 0.13, 0.55, 0, 0.06); return; }
+    this.hiss(o, 'bandpass', (a === 2 ? 900 : 1250) * j, a === 2 ? 420 : 640, 1.1, 0.2, 1, 0, 0.035);
+    this.tone(o, 'triangle', (a === 2 ? 235 : 330) * j, a === 2 ? 170 : 265, 0.11, a === 2 ? 0.3 : 0.14, 0.01, 0.03);
   }
 
   /** A lantern: 0 blown out, a breath and then nothing, 1 lit again, a match that scratches and catches. */
