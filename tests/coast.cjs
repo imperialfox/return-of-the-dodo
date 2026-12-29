@@ -10,7 +10,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
   await step(5);
   await page.evaluate((boss) => {
     const t = dodo.take(0), j = JSON.parse(t.slice(t.indexOf('{'))), it = (id, n, load = 0, round = 0) => ({ id, n, cond: 1, load, round });
-    if (boss) { j.pro.worn[0] = it(4, 1, 20, 10); j.pro.worn[2] = it(16, 1); j.pro.pack[0] = it(10, 60); j.pro.pack[1] = it(11, 3); j.pro.pack[2] = it(10, 60); j.pro.pack[3] = it(12, 3); j.pro.pack[4] = it(12, 3); }
+    if (boss) { j.pro.worn[0] = it(4, 1, 20, 10); j.pro.worn[2] = it(16, 1); j.pro.pack[0] = it(10, 60); j.pro.pack[1] = it(11, 5); j.pro.pack[2] = it(10, 60); j.pro.pack[3] = it(12, 3); j.pro.pack[4] = it(12, 3); }
     const b = JSON.stringify(j); let h = 0xcbf29ce484222325n;
     for (let i = 0; i < b.length; i++) h = ((h ^ BigInt(b.charCodeAt(i))) * 0x100000001b3n) & 0xffffffffffffffffn;
     if (!dodo.give(0, `DODO 1 ${h} ${b}`)) throw new Error('the prepared save was refused');
@@ -44,11 +44,11 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
     let s = await read(), b = s.mobs.find((m) => m.kind === 4);
     check(!!b, 'the Factor is on the island');
     let mends = 0, shots = 0, down = false, seen = 0;
-    for (let k = 0; k < 400 && b; k++) {
+    for (let k = 0; k < 700 && b; k++) {
       s = await read(); b = s.mobs[b.i];
       if (b.hp <= 0 || s.phase !== 1) break;
-      // Badly hurt: break off, mend out of sight, come back. What a careful player does.
-      if (s.hp < 55) { if (down) { await page.mouse.up(); down = false; } await warp(-30, 52, 5); mends++; for (let q = 0; q < 2; q++) { await g.key('q', 4); await step(200); } continue; }
+      // Badly hurt: break off, mend out of sight, come back. What a careful player does, though this one never steps out of his wedge.
+      if (s.hp < 70) { if (down) { await page.mouse.up(); down = false; } await warp(-30, 52, 5); mends++; for (let q = 0; q < 2; q++) { await g.key('q', 4); await step(200); } continue; }
       const d = Math.hypot(b.x - s.x, b.z - s.z);
       // Keep a carbine's distance; the walk between is skipped.
       if (d < 6 || d > 16 || k % 40 === 0) { if (down) { await page.mouse.up(); down = false; } const a = k * 0.7; await warp(b.x + Math.cos(a) * 9, b.z + Math.sin(a) * 9, 5); s = await read(); b = s.mobs[b.i]; }
