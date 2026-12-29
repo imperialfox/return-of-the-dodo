@@ -27,7 +27,7 @@ pub struct Give {
 pub fn give(mesh: u32) -> Give {
     if mesh == 8 { Give { reach: 1.75, most: 0.86, stiff: 15.0, calm: 2.2 } } // cane
     else if mesh == M_GRASS || mesh == M_BLOOM { Give { reach: 0.85, most: 0.85, stiff: 34.0, calm: 3.6 } }
-    else if mesh == F_TALL || mesh == F_DAISY { Give { reach: 0.90, most: 0.85, stiff: 30.0, calm: 3.2 } }
+    else if mesh == F_TALL || mesh == F_DAISY || grows_wild(mesh) { Give { reach: 0.90, most: 0.85, stiff: 30.0, calm: 3.2 } }
     else if mesh == F_TURF || mesh == F_SPROUT { Give { reach: 0.70, most: 0.60, stiff: 40.0, calm: 4.0 } }
     else if mesh == M_REED { Give { reach: 1.00, most: 0.80, stiff: 28.0, calm: 3.0 } }
     else if mesh == 5 { Give { reach: 1.10, most: 0.60, stiff: 40.0, calm: 3.6 } } // fern
@@ -36,7 +36,7 @@ pub fn give(mesh: u32) -> Give {
 }
 
 /// The low growth throws no shadow of its own: it is in the painted turf already, and the shadow pass is not free.
-priv fn casts(mesh: u32) -> bool { !lies_flat(mesh) && !lies_loose(mesh) && mesh != M_GRASS && mesh != M_BLOOM && (mesh < M_FLORA || mesh == F_SPROUT || mesh >= F_FLAME) }
+priv fn casts(mesh: u32) -> bool { !lies_flat(mesh) && !lies_loose(mesh) && !grows_wild(mesh) && mesh != M_GRASS && mesh != M_BLOOM && (mesh < M_FLORA || mesh == F_SPROUT || mesh >= F_FLAME) }
 
 /// Which way a plant with its root at `x, z` is pushed, and how hard, 0 to 1. `seed` settles which side it falls when somebody walks straight at it.
 pub fn part_way(who: Vec<Wader>, x: f32, z: f32, reach: f32, seed: f32) -> (f32, f32) {
@@ -123,11 +123,11 @@ pub fn share(mesh: u32, detail: u32, growth: f32) -> f32 {
     if mesh >= H_WASH && mesh <= H_LAST { return if detail == 0 { 0.0 } else { 1.0 } }
     if mesh >= O_BOARD && mesh <= O_LAST || belongs_indoors(mesh) { return if detail == 0 { 0.0 } else { 1.0 } }
     if lies_loose(mesh) { return if detail == 0 { 0.0 } else if detail == 1 { 0.5 } else { 1.0 } }
-    if mesh != M_GRASS && mesh != M_BLOOM && (mesh < M_FLORA || mesh >= F_FLAME) { return 1.0 }
+    if mesh != M_GRASS && mesh != M_BLOOM && !grows_wild(mesh) && (mesh < M_FLORA || mesh >= F_FLAME) { return 1.0 }
     growth * if detail > 2 { 1.0 }
     else if detail == 0 { if mesh == F_TURF || mesh == M_GRASS { 0.33 } else { 0.0 } }
     else if detail == 1 { if mesh == F_TURF || mesh == M_GRASS || mesh == F_SPROUT { 0.5 } else { 0.0 } }
-    else if mesh == F_TALL || mesh == F_LITTER || mesh == F_STONES || mesh == F_DAISY { 0.0 }
+    else if mesh == F_TALL || mesh == F_LITTER || mesh == F_STONES || mesh == F_DAISY || grows_wild(mesh) { 0.0 }
     else { 1.0 }
 }
 
