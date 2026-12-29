@@ -722,7 +722,7 @@ pub fn App.hear(mut a: App) {
         }
         let staff = e.kind == .Step && e.a >= 10.0
         // Loud things carry; walls take the edge off.
-        let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic || e.kind == .Scratch || e.kind == .Twang || e.kind == .Lit || e.kind == .Puff || e.kind == .Break && e.b == 3.0 { 24.0 } else if e.kind == .Engine { if e.a == 1.0 { 30.0 } else { 90.0 } } else if staff { 20.0 } else { 15.0 }
+        let carry: f32 = if e.kind == .Shot || e.kind == .Blast || e.kind == .Bell || e.kind == .Thunder || e.kind == .Boat { 46.0 } else if e.kind == .Alert || e.kind == .Crash || e.kind == .Snort || e.kind == .Panic || e.kind == .Scratch || e.kind == .Twang || e.kind == .Lit || e.kind == .Puff || e.kind == .Impact && e.a > 0.0 { 24.0 } else if e.kind == .Break { if e.b == 3.0 { 46.0 } else { 34.0 } } else if e.kind == .Engine { if e.a == 1.0 { 30.0 } else { 90.0 } } else if staff { 20.0 } else { 15.0 }
         let h = a.listen(e.x, e.z, carry)
         let walled = h.dull > 0.0
         let d = sim.dist(e.x, e.z, a.sim.me.x, a.sim.me.z) / a.sim.carry(e.x, e.z, a.sim.me.x, a.sim.me.z)
@@ -757,6 +757,7 @@ pub fn App.hear(mut a: App) {
             .Hurt => if mine { a.buzz = 40 }
             .Shot => if mine && e.a < 10.0 { a.gun_t = 0.0; a.count(true); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * KNOCKS[gun_row(e.a)]).to_u32() }
             .Blast => if d < 14.0 { a.buzz = 90 }
+            .Break => if d < 14.0 { a.buzz = sim.maxf(a.buzz.to_f32(), 15.0 + 20.0 * e.b).to_u32() }
             .Death => if mine { a.buzz = 200 }
             _ => {}
         }

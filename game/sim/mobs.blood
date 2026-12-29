@@ -976,9 +976,9 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 s.light_keg(keg.to_u64(), b.owner, KEG_FUSE)
             } else if shut || stop < len - 0.0001 {
                 done = true
-                s.chip(hx, hz, b.dmg * fade)
+                let wood = s.chip(hx, hz, b.dmg * fade)
                 if b.owner < 0 && b.met == 0 { s.missed(k) }
-                s.emit(.Impact, hx, hz, 0.0, yaw_of(-b.dx, -b.dz))
+                s.emit(.Impact, hx, hz, wood, yaw_of(-b.dx, -b.dz))
                 if s.bent(C_BOUNCE) && b.left - near > 3.0 {
                     // Off the wall as a ball would, with a little less in it.
                     let f = s.world.face(hx, hz, b.dx, b.dz)

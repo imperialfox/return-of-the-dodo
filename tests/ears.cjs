@@ -50,6 +50,15 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ears: 
   const inHall = await m(0, 1, 0, 1, 2, 0, 0, 0, 2), inRoom = await m(0, 1, 0, 1, 2, 0, 0, 0, 1);
   check(inHall.all < inRoom.all * 1.35, 'a hall does not make a shot much louder than a room', [inHall.all, inRoom.all]);
 
+  // Wood that gives way is heard through the shot that did it, from seven metres off, and more so each time.
+  const wood = await page.evaluate(async () => {
+    const loud = async (more) => { const [l, r] = await render(1.6, [[0, 0, 1, 0, 4, 0, 0, 0, 0, 0], ...more]); return [[3360, 14400], [19200, 43200]].map(([a, b]) => { let e = 0; for (let i = a; i < b; i++) e += l[i] ** 2 + r[i] ** 2; return Math.sqrt(e); }); };
+    const all = [await loud([])]; for (const what of [0, 1, 2, 3]) for (const b of [1, 2, 3]) all.push(await loud([[0, 75, b === 3 ? 0.72 : 0.63, 0.3, what, b, -0.5, 0, 0.18, 0]])); return all;
+  }), [alone, ...broken] = wood;
+  if (process.env.SAY) console.log(JSON.stringify(wood));
+  check(broken.every(([near]) => near > alone[0] * 1.3), 'wood cracks louder than the end of the shot that cracked it', wood);
+  check(broken.every(([, late], i) => i % 3 !== 2 || late > alone[1] * 2.5 && late > broken[i - 2][1] * 2.5), 'and when it comes down the planks go on landing', wood);
+
   // In the game itself: the numbers arrive nine at a time, and every one of them is a sound the page knows.
   await page.evaluate(() => { const s = dodo.sound; window.cues = []; s.play = (...a) => window.cues.push(a.length === 9 && a.every(Number.isFinite)); });
   const hit = async (id) => { const p = await page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id); if (!p) throw new Error(`no control ${id}`); await g.click(...p); await g.step(4); };

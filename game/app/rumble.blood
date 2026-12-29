@@ -45,6 +45,9 @@ priv const R_BODY: u32 = 6
 priv const R_HANDS: u32 = 8
 priv const R_NEAR: u32 = 9
 priv const R_HEART: u32 = 10
+/// A round in wood, and wood giving way with what tumbles after it.
+priv const R_CHIP: u32 = 12
+priv const R_WOOD: u32 = 13
 
 /// How each gun kicks, in the order of `sim.GUNS`: the motors, then the strike and the tail in seconds.
 /// The two quick guns are over before their next round, so that a burst is felt as rounds and not as one hum.
@@ -136,7 +139,20 @@ pub fn App.felt(mut a: App, e: sim.Event, d: f32, walled: bool, mine: bool) {
     let around = notch(a.set.rumble) > 1
     match e.kind {
         .Shot => if mine && e.a < 10.0 { a.rumble.feel(kick_of(e.a)) }
-        .Break => if around && e.b == 3.0 && d < 5.0 { a.rumble.feel(throb(R_BODY, 0.25 * far, 0.35 * far, 0.0, 0.05, 0.12)) }
+// A tap for each round that lands in it, so that wood feels different from a miss.
+        .Impact => if around && e.a > 0.0 { let k = sim.sat(1.0 - d / 16.0) * far; if k > 0.1 { a.rumble.feel(throb(R_CHIP, 0.0, 0.45 * k, 0.0, 0.02, 0.03)) } }
+        // A crack, a harder one, and then the whole thing coming down. It waits until the kick of the gun is over, or nobody could tell them apart.
+        .Break => {
+            let k = sim.sat(1.25 - d / 16.0) * far
+            if k > 0.1 {
+                let down = e.b == 3.0
+                let q = if down { throb(R_WOOD, k, 0.8 * k, 0.0, 0.10, 0.30) } else if e.b == 2.0 { throb(R_WOOD, 0.70 * k, 0.85 * k, 0.0, 0.06, 0.12) } else { throb(R_WOOD, 0.40 * k, 0.75 * k, 0.0, 0.04, 0.08) }
+                q.wait = 0.06
+                a.rumble.feel(q)
+                // The planks land after it.
+                if down { let rest = throb(R_WOOD + 1, 0.55 * k, 0.6 * k, 0.0, 0.06, 0.22); rest.wait = 0.34; a.rumble.feel(rest) }
+            }
+        }
         .Dry => if mine { a.rumble.feel(throb(R_GUN, 0.0, 0.2, 0.5, 0.03, 0.02)) }
         .HitMob => if mine { a.rumble.feel(throb(R_HIT, 0.0, 0.32, 0.0, 0.03, 0.03)) }
         .Crit => if mine { a.rumble.feel(throb(R_HIT, 0.25, 0.6, 0.0, 0.045, 0.05)) }
