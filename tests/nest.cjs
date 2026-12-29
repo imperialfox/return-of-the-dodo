@@ -65,7 +65,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  nest: 
   if ((await read(two)).screen !== 0) { await two.page.keyboard.press('Escape'); await pass(6); }
 
   // A wave from one is seen and heard by the other, in the Nest and out on a trip.
-  const listen = (g) => g.page.evaluate(() => { window.waved = 0; const t = dodo.sound.tick; dodo.sound.tick = function (v, n) { for (let i = 0; i + 4 < n; i += 5) if (v[i] === 71 && Math.floor(v[i + 3] + 0.01) === 1) window.waved++; return t.call(this, v, n); }; });
+  const listen = (g) => g.page.evaluate(() => { window.waved = 0; const t = dodo.sound.tick; dodo.sound.tick = function (v, n, ...more) { for (let i = 0; i + 8 < n; i += 9) if (v[i] === 71 && Math.floor(v[i + 3] + 0.01) === 1) window.waved++; return t.call(this, v, n, ...more); }; });
   const waves = async (g) => { await one.key('b'); let n = 0; for (let i = 0; !n && i < 12; i++) { await pass(12); n = await g.page.evaluate(() => { const n = window.waved; window.waved = 0; return n; }); } return n; };
   await listen(two); await warp(one, -2, 1); await warp(two, 0, 1); await pass(20);
   check(await waves(two) === 1, 'a wave in the Nest reaches the other, once'); await two.shot(`${out}/nest_wave.jpg`);

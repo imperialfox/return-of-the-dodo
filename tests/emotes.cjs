@@ -10,7 +10,7 @@ const SPOKES = [[9, 'Thumbs up'], [8, 'Point'], [11, 'Big honk'], [7, 'Fly'], [1
   const g = await open(touch ? { touch: true, dpr: 2, size: { width: W, height: H } } : { dpr: 2 }), { page, step } = g;
   await page.goto('about:blank'); await page.goto(`http://localhost:${process.env.PORT || 8099}/dist/index.html?still&unrehearsed&brief&seed=5#try-friends`);
   await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 90000 });
-  await page.evaluate(() => { const d = window.dodo; d.realDraw = d.draw; d.draw = () => {}; document.querySelector('#load').remove(); window.heard = []; d.sound.tick = (v, n) => { for (let i = 0; i + 4 < n; i += 5) heard.push(Array.from(v.slice(i, i + 5))); }; });
+  await page.evaluate(() => { const d = window.dodo; d.realDraw = d.draw; d.draw = () => {}; document.querySelector('#load').remove(); window.heard = []; d.sound.tick = (v, n) => { for (let i = 0; i + 8 < n; i += 9) heard.push(Array.from(v.slice(i, i + 5))); }; });
   const heard = async () => (await page.evaluate(() => { const h = window.heard; window.heard = []; return h; })).filter((q) => q[0] === 71 || q[0] === 64 || q[0] === 61).map((q) => (q[0] === 71 ? Math.floor(q[3] + 0.01) : -q[0]));
   const cdp = touch ? await page.context().newCDPSession(page) : null;
   const finger = async (type, p, n = 1) => { await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ id: 1, x: p[0], y: p[1] }] : [] }); await step(n); };
