@@ -322,6 +322,7 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
         .Impact => if in_view(s, e.x, e.z) { c.strike(s, e.x, y, e.z, e.b) }
         .HitMob | .Crit => {
             c.rock(s, e.x, e.z, e.b, e.a * (if e.kind == .Crit { 1.4 } else { 1.0 }))
+            c.wound(s, e.x, e.z, e.a)
             c.bleed(s, e.x, e.z, e.b, if e.kind == .Crit { e.a * 1.3 } else { e.a }, in_view(s, e.x, e.z))
             let q = Bit { x: e.x, y: y + 0.7, z: e.z, vx: e.b.sin() * 2.4, vz: e.b.cos() * 2.4, ..BIT }
             let n: u32 = if e.kind == .Crit { 12 } else { 6 }

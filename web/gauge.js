@@ -28,7 +28,7 @@ export class Gauge {
   /** What it runs on. Asked once, after the first picture. */
   device() {
     const h = this.host, gl = h.r.gl, x = gl.getExtension('WEBGL_debug_renderer_info');
-    return { browser: navigator.userAgent.slice(0, 200), touch: navigator.maxTouchPoints, card: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 120), screen: [screen.width, screen.height], dpr: devicePixelRatio, quick: h.quick, deck: h.deck, loaded: Math.round(h.last) };
+    return { browser: navigator.userAgent.slice(0, 200), touch: navigator.maxTouchPoints, card: String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 120), screen: [screen.width, screen.height], dpr: devicePixelRatio, quick: h.quick, deck: h.deck, loaded: Math.round(h.last), helped: Math.round((h.helped || 0) * 100) / 100 };
   }
 
   /** The page was away, so the wait since the last picture says nothing. */

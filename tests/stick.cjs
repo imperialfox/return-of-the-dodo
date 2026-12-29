@@ -42,21 +42,26 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
   await run(hold(120, () => at(90, 0.95))); await run(hold(30, () => [0, 0, 0, 0])); const w0 = await read(), v5 = await run(hold(240, () => [0.12, -0.06, 0.13, -0.09])), w1 = await read();
   check(spread(v5) < 1 && Math.hypot(w1.x - w0.x, w1.z - w0.z) < 0.05, 'a worn stick at rest neither turns nor walks the dodo: degrees, metres', [spread(v5), +Math.hypot(w1.x - w0.x, w1.z - w0.z).toFixed(2)]);
 
-  // 6. Help, in the test room with one clerk: sweep slowly across it. The aim should linger, never jump, and leave again.
-  await run([[0, 0, 0, 0]]); await g.key('Escape'); await g.step(3); await g.click(...await spot(606)); await g.step(10); await g.key('m'); await g.click(...await spot(3120)); await g.click(...await spot(3110)); await g.key('Escape'); await g.step(60);
+  // 6. Help, in the test room with one clerk who is told to stand still, since a clerk who runs round the dodo or behind a wall measures the clerk: sweep slowly across it. The aim should linger, never jump, and leave again.
+  await run([[0, 0, 0, 0]]); await g.key('Escape'); await g.step(3); await g.click(...await spot(606)); await g.step(10); 
+  // On the open side of the room, as below, since nobody is helped to aim at a clerk behind a wall.
+  const still = async () => { await g.key('m'); for (const id of [3641, 3704, 3640]) { await g.click(...await spot(id)); await g.step(3); } await g.key('Escape'); }; let post;
+  do { await warp(0, 3); await g.step(2); await g.key('m'); await g.click(...await spot(3120)); await g.click(...await spot(3110)); await g.key('Escape'); post = (await read()).mobs[0]; } while (post.z < 2);
+  await still(); await g.step(60); const l0 = 4 / Math.hypot(post.x, post.z - 3), from6 = [post.x * (1 - l0), 3 + (post.z - 3) * (1 - l0)];
   const aimed = () => page.evaluate(() => { const v = dodo.g.floats('probe', 9, 512).data, d = Math.hypot(v[12] - v[0], v[13] - v[1]); return { to: Math.atan2(v[12] - v[0], v[13] - v[1]) * 180 / Math.PI, d, hp: v[14] }; });
   const sweeps = [], rough = [], shots = []; const med = (v) => [...v].sort((a, b) => a - b)[v.length >> 1];
   for (let k = 0; k < 6; k++) {
-    const side = k % 2 ? -1 : 1, m = await read(); /* near enough that nothing stands between */ await warp(m.mobs[0].x + 4 * side, m.mobs[0].z + 4); await g.step(20); const t0 = await aimed(); await run(hold(60, () => at(t0.to - 40 * side, 0.9)));
+    const side = k % 2 ? -1 : 1; await warp(...from6); await g.step(20); const t0 = await aimed(); await run(hold(60, () => at(t0.to - 40 * side, 0.9)));
     const from = (await aimed()).to - 40 * side; let on = 0, step = 0, last = null, err = 0;
     for (let i = 0; i < 160; i++) { const [f] = await run([at(from + side * i / 2, 0.9, 0.02)]), t = await aimed(); err = Math.abs(turn(f - t.to / DEG)) * DEG; if (err < 3) on++; if (last !== null) step = Math.max(step, Math.abs(turn(f - last)) * DEG); last = f; }
     sweeps.push([on, +step.toFixed(2), Math.round(err)]);
-    // Held seven degrees to one side of wherever the clerk goes.
+    // Held seven degrees to one side of the clerk.
     let sum = 0; for (let i = 0; i < 90; i++) { const t = await aimed(), [f] = await run([at(t.to + 7 * side, 0.9, 0.02)]); if (i >= 60) sum += Math.abs(turn(f - t.to / DEG)) * DEG / 30; } rough.push(+sum.toFixed(1));
   }
   const on = med(sweeps.map((q) => q[0])), step = Math.max(...sweeps.map((q) => q[1])), past = med(sweeps.map((q) => q[2]));
   check(on >= 16 && step < 2.5 && past > 10, 'sweeping across a clerk at 60 degrees a second: pictures within 3 degrees of it (12 with no help), biggest step, degrees past it at the end', [on, step, past, sweeps.map((q) => q[0])]);
   check(med(rough) < 4, 'a thumb 7 degrees off is brought to: degrees', [med(rough), rough]);
+  await still();
   // Holding LT, thumb off the stick, facing 45 degrees away: the aim goes to the clerk and stays with it. Then the same with that turned off.
   const seek = async (on) => {
     await page.evaluate((on) => dodo.give(1, dodo.take(1).replace(/"seek":\w+/, `"seek":${on}`)), on); const res = [];
