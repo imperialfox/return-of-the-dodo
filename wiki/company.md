@@ -27,7 +27,7 @@ These are the numbers on Fair. Gentle and Harsh change them; see [Settings and s
 
 Ordinary guards with pistols, and most of the people you will meet. They call others within 15 metres. Use cover, or creep up and peck one before it notices.
 
-The Company pays for one uniform each, so some are fresh and some are mostly patches. It makes no difference to how they fight. A hit sometimes knocks a clerk's cap off, a well-aimed one more often.
+The Company pays for one uniform each, so some are fresh and some are mostly patches. It makes no difference to how they fight. A hit sometimes knocks a clerk's cap off, a well-aimed one more often. Like all the Company's staff they get soaked in the rain, unless they have a roof over them, and take a while to dry.
 
 ## Rat auditors
 <!-- also: auditor sniper laser rifle red line -->
