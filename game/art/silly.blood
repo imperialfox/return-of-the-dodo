@@ -1,0 +1,114 @@
+/// What the silly commands do to the picture. The rules know nothing of any of it, and it is only ever seen in the test room.
+/// The ones that do change the rules, such as low gravity, are bits in game/sim/cheats.blood, and only their looks are here.
+namespace art
+
+@derive(Copy)
+pub struct Antics {
+    pub party: bool, pub disco: bool
+    /// The dodo walks one way and faces the other.
+    pub moon: bool
+    /// Everybody's head is too big, or everybody but the dodo is too small.
+    pub heads: bool, pub tiny: bool
+    /// The camera hangs by its feet.
+    pub flip: bool
+    /// Seconds of rupees still to fall.
+    pub rich: f32
+}
+pub const SOBER: Antics = Antics { party: false, disco: false, moon: false, heads: false, tiny: false, flip: false, rich: 0.0 }
+
+priv const TINY: f32 = 0.42
+priv const SWOLLEN: f32 = 1.9
+/// Two beats a second is what a dodo thinks of as fast.
+priv const BEAT: f32 = 2.0
+
+/// Everything they threw, in the Company's least favourite colours.
+priv const PAPERS: [[f32; 3]; 6] = [[1.6, 0.35, 0.30], [1.7, 1.15, 0.15], [0.25, 1.1, 0.45], [0.25, 0.65, 1.7], [1.5, 0.4, 1.2], [1.5, 1.5, 1.4]]
+
+pub fn Scene.shrunk(c: Scene, s: sim.Sim) -> f32 { if c.antics.tiny && s.god { TINY } else { 1.0 } }
+pub fn Scene.swollen(c: Scene, s: sim.Sim) -> f32 { if c.antics.heads && s.god { SWOLLEN } else { 1.0 } }
+pub fn Scene.lively(c: Scene, s: sim.Sim) -> bool { s.god && (c.antics.party || c.antics.disco || s.bent(sim.C_DANCE)) }
+
+/// How high off the ground somebody is, `gait` being how much it is walking and `ph` where it is in its stride.
+pub fn Scene.loft(c: Scene, s: sim.Sim, gait: f32, ph: f32, who: f32) -> f32 {
+    if !s.god { return 0.0 }
+    let up: f32 = 0.0
+    if s.bent(sim.C_LOW) { up += (ph * 0.28).sin().abs() * 0.95 * gait + (0.5 + 0.5 * (c.time * 1.1 + who).sin()) * 0.10 }
+    if s.bent(sim.C_BOUNCE) { up += (c.time * 6.0 + who).sin().abs() * (0.16 + 0.34 * gait) }
+    up
+}
+
+/// A body on its way to the ground, when the ground is in no hurry or very springy.
+pub fn Scene.tumble(c: Scene, s: sim.Sim, t: f32, usual: f32) -> f32 {
+    if s.bent(sim.C_LOW) { return if t < 3.2 { (t / 3.2 * sim.PI).sin() * 1.9 } else { 0.0 } }
+    if s.bent(sim.C_BOUNCE) { return (t * 5.5).sin().abs() * 1.3 * (0.0 - t * 1.1).exp() }
+    usual
+}
+
+/// One dancer: how high, which way round and how far over. No two are quite together.
+pub fn Scene.jig(c: Scene, who: f32) -> (f32, f32, f32) {
+    let t = (c.time * BEAT + who * 0.07) * sim.PI
+    let bar = (c.time * BEAT * 0.25 + who * 0.31).sin()
+    (t.sin().abs() * 0.24, (t * 0.5).sin() * 0.55 + bar * 0.8, (t * 0.5 + 0.6).sin() * 0.20)
+}
+
+/// Make a head and whatever sits on it larger, about its own neck.
+fn Scene.swell_up(mut c: Scene, mesh: u32, m: M) -> M {
+    let foe = mesh >= M_FOE && mesh < M_FOE_END
+    if mesh == M_DODO_HEAD || foe && (mesh - M_FOE) % 10 == HEAD { c.nape = (m.x, m.y, m.z); return m.size(c.swell) }
+    let on = mesh == M_DODO_LID || mesh == M_DODO_CREST || mesh >= M_HELM && mesh < M_PACK || mesh >= M_CLOTHES && mesh < M_CLOTHES_END && (mesh - M_CLOTHES) % 4 == 3 || foe && (mesh - M_FOE) % 10 == CAP
+    if !on { return m }
+    let n = c.nape
+    M { x: n.0 + (m.x - n.0) * c.swell, y: n.1 + (m.y - n.1) * c.swell, z: n.2 + (m.z - n.2) * c.swell, ..m }.size(c.swell)
+}
+
+/// Lamps of every colour going round the dodo. They glide and never blink, and with flashes turned off they go slowly.
+fn Scene.dance_floor(mut c: Scene, px: f32, py: f32, pz: f32, most: u32) -> u32 {
+    let n = if most < 5 { most } else { 5u32 }
+    let v: f32 = if c.calm { 0.3 } else { 0.9 }
+    let power: f32 = if c.calm { 4.0 } else { 8.0 }
+    for i in 0..n {
+        let f = i.to_f32()
+        let a = c.time * v * (if i % 2 == 0 { 1.0 } else { -0.8 }) + f * sim.TAU / 5.0
+        let r = 3.6 + (c.time * v * 0.7 + f).sin() * 1.6
+        let h = c.time * v * 0.35 + f * 1.257
+        let (cr, cg, cb) = (0.5 + 0.5 * h.sin(), 0.5 + 0.5 * (h + 2.094).sin(), 0.5 + 0.5 * (h + 4.189).sin())
+        c.lamp(px + a.sin() * r, py + 1.5, pz + a.cos() * r, 6.5, cr * cr * power, cg * cg * power, cb * cb * power, 0.0, sim.Rect { x0: -999.0, z0: -999.0, x1: 999.0, z1: 999.0 })
+    }
+    n
+}
+
+/// Paper over somebody's head, thrown up or let fall.
+fn Scene.confetti(mut c: Scene, x: f32, y: f32, z: f32, n: u32, wide: f32, up: f32) {
+    for _i in 0..n {
+        let q = PAPERS[c.rng.pick(6)]
+        c.spawn(Bit { kind: .Chip, x: x + c.rng.range(0.0 - wide, wide), y: y + c.rng.range(0.0, 0.5), z: z + c.rng.range(0.0 - wide, wide), vx: c.rng.range(-1.0, 1.0) * (0.4 + up), vy: up * c.rng.range(0.5, 1.2), vz: c.rng.range(-1.0, 1.0) * (0.4 + up), life: c.rng.range(2.4, 4.0), size: c.rng.range(0.05, 0.085), r: q[0], g: q[1], b: q[2], drag: 1.6, fall: 2.4, spin: c.rng.range(0.0, 6.0), ..BIT })
+    }
+}
+
+/// Everything that falls out of the sky.
+fn Scene.antics_on(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, dt: f32) {
+    if !s.god { c.downpour.clear(); return }
+    if c.antics.party && c.rng.chance(dt * 24.0) { c.confetti(px, py + 4.5, pz, 2, 8.0, 0.0) }
+    if c.antics.rich > 0.0 {
+        c.antics.rich -= dt
+        if c.downpour.len() < 70 && c.rng.chance(dt * 26.0) {
+            let a = c.rng.range(0.0, sim.TAU)
+            let r = 5.5 * c.rng.f().sqrt()
+            c.downpour.push(Rupee { x: px + a.sin() * r, y: 7.5, z: pz + a.cos() * r, vx: 0.0, vz: 0.0, t: 0.0, wait: 0.0, spin: c.rng.range(0.0, 6.0) })
+        }
+    }
+    // Down, one bounce, a moment on the floor, and then into the pocket like any other money.
+    let look = Look { r: 1.25, g: 1.12, b: 0.8, glow: 1.2, ..PLAIN }
+    for i in 0..c.downpour.len() {
+        let q = c.downpour[i]
+        q.t += dt
+        c.downpour[i] = q
+        let floor = s.world.y(q.x, q.z) + 0.05
+        let land = ((7.5 - floor) / 5.0).sqrt()
+        let k = q.t - land
+        let y = if k < 0.0 { 7.5 - 5.0 * q.t * q.t } else if k < 0.5 { floor + (k / 0.5 * sim.PI).sin() * 0.45 } else { floor }
+        c.draw(M_RUPEE, M.at(q.x, y, q.z).yaw(q.spin + q.t * 9.0).pitch(if k < 0.5 { q.t * 8.0 } else { 0.0 }).size(1.25), look, true)
+        if k > 1.0 { c.coins.push(Rupee { x: q.x, y: floor, z: q.z, vx: 0.0, vz: 0.0, t: 0.0, wait: 0.0, spin: q.spin }) }
+    }
+    c.downpour.retain({ q => q.t < (7.5f32 / 5.0).sqrt() + 1.0 })
+}

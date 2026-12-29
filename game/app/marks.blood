@@ -33,7 +33,7 @@ pub fn App.marked(mut a: App, e: sim.Event) {
 priv fn App.coat(a: App, who: u64) -> u32 { if a.together() && who < COATS.len() { COATS[who] } else { GOLD } }
 
 /// How many metres a map shows from side to side: the whole place, turned to match the picture, and a little sea.
-priv const SHOWN: f32 = 150.0
+pub const SHOWN: f32 = art.SHEET
 
 /// A map on the screen. It is turned as the camera is, so what lies up the picture lies up the map.
 @derive(Copy)
@@ -47,18 +47,6 @@ pub fn Chart.at(c: Chart, x: f32, z: f32) -> (f32, f32) {
 
 /// The place in the world under a point of it.
 pub fn Chart.under(c: Chart, x: f32, y: f32) -> (f32, f32) { art.world_way(c.turn, ((x - c.m.x) / c.m.w - 0.5) * SHOWN, ((y - c.m.y) / c.m.h - 0.5) * SHOWN) }
-
-/// Draw the map of the place in question in `m`.
-pub fn App.chart_up(mut a: App, m: Box, al: f32) -> Chart {
-    a.ui.chart(m, a.scene.turn, SHOWN, al)
-    // North, in the corner: the buildings go by the compass and the picture does not.
-    let r = sim.clampf(m.w * 0.04, 9.0, 17.0)
-    let (x, y) = (m.x + r * 2.0, m.y + r * 2.2)
-    let (nx, ny) = art.screen_way(a.scene.turn, 0.0, -1.0)
-    a.ui.dart(x + nx * r * 0.8, y + ny * r * 0.8, r * 0.75, sim.PI - nx.atan2(ny), CREAM, al)
-    a.ui.label(HEAD, r, x - nx * r * 0.5, y - ny * r * 0.5, "N", CREAM, al, .Mid)
-    Chart { m, turn: a.scene.turn }
-}
 
 /// Marks on a map.
 pub fn App.marks_on(mut a: App, c: Chart) {

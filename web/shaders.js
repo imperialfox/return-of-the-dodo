@@ -544,9 +544,17 @@ void main() {
 }`,
 };
 
+/** The shade of a room leaves this out: it needs a texture the shade never asks for. */
+const WASHED = `  // A footprint goes with the first wave that has climbed past it since it was made. Its age is where the others say how dry they are.
+  if (iB.w > 2.5 && iB.w < 3.5 && uTiltK.w < 0.5 && iA.y < 0.42) {
+    float roll = rolling(iA.xz); vec2 s = swell(roll, 0.0);
+    for (int k = 0; k < 20; k++) {
+      float high = swell(roll - float(k), 0.0).y, ago = s.x + float(k) - 0.26 * clamp(iA.y / high, 0.0, 1.0);
+      if (high > iA.y + 0.004 && ago > 0.0 && ago < iC.w * 0.13) vK.w *= 1.0 - smoothstep(0.0, 0.10, ago);
+    }
+  }`;
 // Whatever lies flat on a floor or a wall. The numbers are those in game/art/marks.blood: 0 a spray, 1 a pool, 2 a bullet hole, 3 a footprint.
-export const marks = {
-  vs: HEAD + FRAME + ROLL + SWELL + `
+const markVs = (nook) => HEAD + FRAME + (nook ? '' : ROLL + SWELL) + `
 layout(location=0) in vec2 aQ;
 layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iC; layout(location=7) in vec2 iD;
 out vec2 vQ; out vec3 vP; flat out vec3 vN; flat out vec3 vT; flat out vec4 vK; flat out float vS;
@@ -556,18 +564,14 @@ void main() {
   vec3 a = normalize(d - n * dot(d, n)), b = cross(n, a);
   vec3 p = iA.xyz + (a * aQ.y + b * aQ.x) * iA.w * 1.3;
   vQ = aQ * 1.3; vP = p; vN = n; vT = a; vK = vec4(iB.w, iC.zw, iD.x);
-  // A footprint goes with the first wave that has climbed past it since it was made. Its age is where the others say how dry they are.
-  if (iB.w > 2.5 && iB.w < 3.5 && uTiltK.w < 0.5 && iA.y < 0.42) {
-    float roll = rolling(iA.xz); vec2 s = swell(roll, 0.0);
-    for (int k = 0; k < 20; k++) {
-      float high = swell(roll - float(k), 0.0).y, ago = s.x + float(k) - 0.26 * clamp(iA.y / high, 0.0, 1.0);
-      if (high > iA.y + 0.004 && ago > 0.0 && ago < iC.w * 0.13) vK.w *= 1.0 - smoothstep(0.0, 0.10, ago);
-    }
-  }
+${nook ? '' : WASHED}
   // Judged a little nearer than it is, so boards, flagstones and the grain of the land do not swallow it.
   vec4 q = uView * vec4(p, 1.0), near = uView * vec4(p + normalize(uEye.xyz - p) * 0.07, 1.0);
   gl_Position = vec4(q.xy, near.z / near.w * q.w, q.w);
-}`,
+  if ((iB.w > 5.5) != ${nook}) gl_Position = vec4(0.0, 0.0, -2.0, 1.0); // the other program's
+}`;
+export const marks = {
+  vs: markVs(false),
   fs: HEAD + FRAME + LIGHT + `
 in vec2 vQ; in vec3 vP; flat in vec3 vN; flat in vec3 vT; flat in vec4 vK; flat in float vS; out vec4 o;
 vec3 hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
@@ -640,9 +644,21 @@ void main() {
 }`,
 };
 
+// Shade in a room: round the foot of a thing, or in from the walls. It only darkens what is there. A program of its own, because it covers whole floors and the one for marks is long.
+export const nooks = {
+  vs: markVs(true),
+  fs: HEAD + `
+in vec2 vQ; flat in vec4 vK; flat in float vS; out vec4 o;
+void main() {
+  vec2 e = abs(vQ) - vK.yz; float d = vK.x > 6.5 ? -max(e.x, e.y) : length(max(e, 0.0));
+  float k = d < 0.0 ? 0.0 : 1.0 - min(d / vS, 1.0);
+  o = vec4(0.0, 0.0, 0.0, k * k * vK.w);
+}`,
+};
+
 export const dust = {
   vs: HEAD + FRAME + `
-layout(location=0) in vec2 aQ;
+layout(location=0) in vec2 aQ; uniform highp sampler2DShadow uShadow;
 layout(location=4) in vec4 iA; layout(location=5) in vec4 iB; layout(location=6) in vec4 iC; layout(location=7) in vec2 iD;
 out vec2 vQ; out vec4 vC; flat out float vK; out float vS;
 void main() {
@@ -659,6 +675,8 @@ void main() {
     p += (r * q.x + u * q.y) * s;
   }
   gl_Position = uView * vec4(p, 1.0);
+  // A mote is only seen where the sun falls on it. Asked once for each, not at every dot.
+  if (iD.y > 0.5) { vec3 q = (uSunView * vec4(iA.xyz, 1.0)).xyz * 0.5 + 0.5; vC.a *= 0.02 + 0.98 * textureLod(uShadow, vec3(q.xy, q.z - 0.0012), 0.0); }
   // A big flash stands on the ground, not in it: without this the near half of a blast is cut off along a straight line.
   if (k > 3.5 && k < 5.5 && s > 1.0) { vec4 m = uView * vec4(iA.xyz + v * s * 0.9, 1.0); gl_Position.z = m.z / m.w * gl_Position.w; }
 }`,
@@ -1050,10 +1068,15 @@ void main() {
     c.a *= ring * (vF.w >= 1.0 ? 1.0 : step(a, vF.w));
   } else if (k < 4.5) {                 // triangle pointing up, turned clockwise by y; with z a slim one with a notch, which shows its direction at any angle
     vec2 p = vL / vR.xy; float d = vF.z > 0.5 ? max(p.y - 0.55 - abs(p.x) * 0.6, abs(p.x) * 1.25 - p.y * 0.5 - 0.5) : max(p.y - 1.0, abs(p.x) * 0.9 - p.y * 0.5 - 0.5); c.a *= smoothstep(0.08, -0.08, d);
-  } else if (k < 5.5) {                 // the map, turned by z
-    float s = sin(vF.z), q = cos(vF.z); vec2 m = vec2(vT.x * q + vT.y * s, vT.y * q - vT.x * s); vec4 t = texture(uMap, clamp(m + 0.5, 0.002, 0.998));
-    t.rgb = mix(t.rgb, vec3(0.055, 0.115, 0.115), smoothstep(0.490, 0.498, max(abs(m.x), abs(m.y)))); // past the edge of the sheet
-    c = vec4(t.rgb * c.rgb, t.a * c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y))); }
+  } else if (k < 5.5) {                 // the map. With z a scanner's: rings and, past a half, a beam that goes round from c.rg as c.b runs from 0 to 1
+    vec3 t = texture(uMap, vT, -0.4).rgb;
+    if (vF.z > 0.0) {
+      vec2 d = vT - c.rg; float r = length(d) * 6.0, px = 3.0 / vR.x;   // a ring every 25 metres
+      t += vec3(0.30, 0.80, 0.76) * smoothstep(px, 0.0, abs(fract(r + 0.5) - 0.5)) * step(0.5, r) * 0.16;
+      if (vF.z > 0.5) { float w = fract(c.b - atan(d.x, -d.y) / 6.2831853); t += vec3(0.20, 0.62, 0.56) * (pow(1.0 - w, 6.0) * 0.42 + smoothstep(0.004, 0.0, w) * 0.35) * smoothstep(0.0, 0.25, r); }
+      t *= 0.95 + 0.05 * sin(vL.y * 2.1);
+    }
+    c = vec4(t, c.a * smoothstep(0.8, -0.8, box(vL, vR.xy, vF.y))); }
   if (c.a < 0.003) discard;
   o = vec4(c.rgb * c.a, c.a);
 }`,

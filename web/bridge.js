@@ -123,6 +123,16 @@ export class Game {
 /** Where the items' models start, and the places': see M_GOODS and M_WORLD. */
 export const GOODS = 800, WORLD = 1000;
 
+/** The drawn map with this number, as the state gives it: the place, and 16 for each step in style. Only one style is kept at a time. */
+export function sheet(game, r, code, ready) {
+  if (!r.maps[code]) {
+    for (const k of Object.keys(r.maps)) if (k >> 4 !== code >> 4) { r.gl.deleteTexture(r.maps[k]); delete r.maps[k]; }
+    const px = ready || game.paint(256 + code), side = Math.sqrt(px.length / 4);
+    r.maps[code] = r.image(px, side, side, false);
+  }
+  return r.maps[code];
+}
+
 /** Squeeze a model for the graphics card: 14 floats a vertex into 24 bytes (32 for the sea, which carries depth). */
 export function pack(v, i, sea) {
   const n = v.length / 14, stride = sea ? 32 : 24, small = n < 65536;
@@ -152,7 +162,8 @@ export function make(game, job) {
  */
 export async function furnish(game, r, note = async () => {}, helpers = 0) {
   // Everything there could be; numbers without a model come back empty. The same numbers are in game/art/models.blood.
-  const jobs = ['p7', 'p1', 'p0', 'p2', 'p4', 'p3', 'p8', 'p5', 'p6'], some = (from, to) => { for (let i = from; i < to; i++) jobs.push(String(i)); };
+  const hand = game.words('state', 2, 32).data[9] >> 4, drawn = (map) => 'p' + (256 + map + hand * 16); // the style the map is drawn in
+  const jobs = ['p7', 'p1', 'p0', drawn(0), drawn(3), 'p3', 'p8', 'p5', 'p6'], some = (from, to) => { for (let i = from; i < to; i++) jobs.push(String(i)); };
   for (const [map, parts] of [[1, 13], [0, 40], [2, 5], [3, 26], [4, 5]]) some(WORLD + map * 50, WORLD + map * 50 + parts); // the Nest, the coast, the test room, the highlands, the mill of horde mode
   some(0, GOODS + 128);
   const total = jobs.length, made = new Set(), out = new Set(), got = [], paints = {}, crew = [];
@@ -185,10 +196,10 @@ export async function furnish(game, r, note = async () => {}, helpers = 0) {
   r.soil = r.image(paints.p7, 512, 512, true);
   r.turf = r.image(paints.p8, 512, 512, true);
   r.lands = {}; r.maps = {}; r.covers = {}; // by map number
-  for (const [map, splat, chart, cover] of [[0, 'p0', 'p2', 'p5'], [3, 'p3', 'p4', 'p6']]) {
+  for (const [map, splat, cover] of [[0, 'p0', 'p5'], [3, 'p3', 'p6']]) {
     r.covers[map] = r.texture(256, 256, r.gl.RGBA8, r.gl.RGBA, r.gl.UNSIGNED_BYTE, r.gl.NEAREST, paints[cover]);
     r.lands[map] = r.image(paints[splat], 512, 512, false);
-    r.maps[map] = r.image(paints[chart], 512, 512, false);
+    sheet(game, r, map + hand * 16, paints[drawn(map)]);
   }
   r.bakeIcons(GOODS, 128);
   return helped / total;

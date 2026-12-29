@@ -40,6 +40,14 @@ pub const C_GALE: u32 = 131072
 /// Everybody waits while the room is being arranged. Never on for longer than that.
 pub const C_HOLD: u32 = 262144
 
+/// Things fly further, turn slower and land when they feel like it.
+pub const C_LOW: u32 = 524288
+/// Rounds come back off the walls.
+pub const C_BOUNCE: u32 = 1048576
+/// Everybody walks behind the dodo, or dances.
+pub const C_PARADE: u32 = 2097152
+pub const C_DANCE: u32 = 4194304
+
 /// Posts nobody else has: enemies that stand to be shot at, and enemies that are fast asleep.
 pub const DUMMY: u32 = 9999
 pub const ASLEEP: u32 = 9998
@@ -73,7 +81,7 @@ pub fn Sim.set_tough(mut s: Sim, k: f32) {
 }
 
 /// Forget the dodo and go back to work.
-priv fn Sim.soothe(mut s: Sim, i: u64) {
+fn Sim.soothe(mut s: Sim, i: u64) {
     s.mobs[i].notice = 0.0
     s.mobs[i].sees = false
     let m = s.mobs[i].mood
@@ -88,6 +96,8 @@ priv fn Sim.soothe(mut s: Sim, i: u64) {
 pub fn Sim.spellbound(mut s: Sim, i: u64, dt: f32) -> bool {
     if !s.god { return false }
     let post = s.mobs[i].post
+    let team = s.mobs[i].whose()
+    if team == SELF { return true }
     if s.bent(C_HOLD) { s.mobs[i].speed = 0.0; return true }
     if is_target(post) || post == ASLEEP {
         s.soothe(i)
@@ -96,9 +106,11 @@ pub fn Sim.spellbound(mut s: Sim, i: u64, dt: f32) -> bool {
         return true
     }
     if s.bent(C_FREEZE) { s.mobs[i].speed = 0.0; return true }
-    if s.bent(C_CALM) { s.soothe(i) }
+    if s.bent(C_DANCE) { s.soothe(i); s.mobs[i].speed = 0.0; return true }
+    if s.bent(C_PARADE) { s.fall_in(i, dt); return true }
+    if s.bent(C_CALM) && team == COMPANY { s.soothe(i) }
     // Every way of hurting anybody waits for this.
-    if s.bent(C_DISARM) { s.mobs[i].cool = maxf(s.mobs[i].cool, 1.0) }
+    if s.bent(C_DISARM) && team == COMPANY { s.mobs[i].cool = maxf(s.mobs[i].cool, 1.0) }
     false
 }
 
@@ -151,6 +163,9 @@ pub const STOOD_UP: f32 = 1.0
 
 /// A mortal dodo in the test room has run out of health.
 pub fn Sim.stand_up(mut s: Sim, cause: str) {
+    // Whoever it was wearing takes the fall.
+    let host = s.host()
+    if host >= 0 { s.leave_host(); s.fell(host.to_u64(), 0.0, 1.0) }
     s.me.hp = s.max_hp()
     s.me.bleed = 0.0
     s.me.hurt = 0.0
@@ -188,7 +203,7 @@ pub fn Sim.put(mut s: Sim, x: f32, z: f32) {
     s.land_at(p)
 }
 
-priv fn Sim.land_at(mut s: Sim, p: P2) {
+fn Sim.land_at(mut s: Sim, p: P2) {
     s.open = -1
     s.focus = .None
     s.me.x = p.x
