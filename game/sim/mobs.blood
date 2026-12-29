@@ -138,6 +138,7 @@ pub fn Sim.mobs_tick(mut s: Sim, dt: f32) {
         s.mind(i, dt)
         s.perceive(i, dt)
         if s.horde.len() > 0 {
+            if s.is_down(i) { s.crawl(i, dt); if !s.any_live() { return }; continue }
             if s.lurk(i, dt) { continue }
             s.goad(i)
         }
@@ -663,10 +664,12 @@ priv fn Sim.doff(mut s: Sim, i: u64, aimed: bool, dead: bool, yaw: f32) {
 }
 
 pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
+    if s.goes_down(i) { return }
+    let lay = s.mobs[i].yaw
     let kind = s.mobs[i].kind
     s.mobs[i].mood = .Dead
     s.mobs[i].t = 0.0
-    s.mobs[i].yaw = yaw_of(-dx, -dz)
+    s.mobs[i].yaw = if s.is_down(i) { lay } else { yaw_of(-dx, -dz) }
     s.mobs[i].going = false
     if s.blame < 0 {
         if !s.on_loan() { s.pro.kills += 1 }

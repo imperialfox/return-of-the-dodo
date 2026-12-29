@@ -302,7 +302,7 @@ priv fn Sim.way_up(mut s: Sim) -> P2 {
 pub fn Sim.hushed(s: Sim) -> bool {
     if s.horde.len() == 0 || s.horde[0].rest > 0.0 || s.horde[0].left > 0 { return false }
     let n: u32 = 0
-    for m in s.mobs { if m.mood != .Dead { n += 1; if n > 1 || is_boss(m.kind) { return false } } }
+    for m in s.mobs { if m.mood != .Dead { n += 1; if n > 1 || is_boss(m.kind) || m.down is .Some(_) { return false } } }
     n == 1
 }
 
@@ -411,7 +411,7 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     if s.horde[0].idle > 30.0 {
         s.horde[0].idle = 0.0
         for i in 0..s.mobs.len() {
-            if s.mobs[i].mood == .Dead || dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) < 12.0 { continue }
+            if s.mobs[i].mood == .Dead || s.is_down(i) || dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) < 12.0 { continue }
             let p = s.drain_for()
             s.mobs[i].x = p.x + s.rng.range(-0.25, 0.25)
             s.mobs[i].z = p.z + s.rng.range(-0.25, 0.25)

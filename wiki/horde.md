@@ -49,9 +49,11 @@ Two corners of the mill are walled off: the store with the molasses, on the crus
 In the mill about one hit in twelve is lucky, and does three times the damage. It says so in gold. Light rounds and pellets are lucky less often, and a boss loses at most a tenth of his health to luck.
 
 ## Temps
-<!-- also: temp temps rat paper hat ledger zombie zombies -->
+<!-- also: temp temps rat paper hat ledger zombie zombies crawler crawlers crawl crawling -->
 
 Most of the night shift are temps: rats in paper hats, with a ledger to hit you with. They have no gun and only walk at first. By shift 8 they run, and from shift 15 they run a little faster each time. The arm goes up before the blow, and a step back or a dodge avoids it. Keep moving in a wide circle and never let them get behind you.
+
+Now and then one that you shoot down keeps coming on its front. It is very slow and gives up after 25 seconds, but it can still catch your ankles for a little over half a blow, so look before you back away. It is paid for once, when it is finished. That is rare, and from shift 15 a little less rare each time. A shot that would have killed it twice over leaves nobody to crawl.
 
 ## Rupees and gates
 <!-- also: money cash points earn door doors open gate price -->
