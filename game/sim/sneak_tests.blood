@@ -312,3 +312,24 @@ test "a dodo put somewhere else is not hiding there" {
     assert s.me.hid is .None
     assert s.me.peep is .None
 }
+
+test "a Limelight undoes the dark for as long as it is lit" {
+    let s = by_oneself(0)
+    s.hour = 2
+    for k in 0..s.world.lamps.len() { s.snuffed |= 1u32 << k.to_u32() }
+    s.pro.worn[0] = loaded(G_PISTOL, 1.0)
+    s.me.slot = 0
+    let_pass(mut s, 60)
+    let hid = s.exposure(8.0)
+    assert !s.lime_lit() && s.gloom() > 0.9
+    s.pro.worn[0] = s.pro.worn[0].with_part(FIT_SIGHT, K_LIME)
+    assert s.lime_lit() && s.gloom() == 0.0 && s.exposure(8.0) > hid * 1.5
+    s.me.reload = 1.0
+    assert !s.lime_lit() && s.exposure(8.0) == hid
+    // By day there is no dark to undo.
+    s.me.reload = 0.0
+    s.hour = 0
+    let day = s.exposure(8.0)
+    s.pro.worn[0] = loaded(G_PISTOL, 1.0)
+    assert s.exposure(8.0) == day || s.dark(s.me.x, s.me.z) > 0.0
+}

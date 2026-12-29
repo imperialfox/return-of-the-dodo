@@ -18,7 +18,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
   const read = () => page.evaluate(() => { const v = dodo.g.floats('probe', 9, 256), d = Array.from(v.data.slice(0, v.n)); return { x: d[0], z: d[1], hp: d[2], t: d[4], kills: d[8], escapes: d[9], screen: dodo.state[0], phase: dodo.state[6], mobs: Array.from({ length: d[11] }, (_, i) => { const q = 12 + i * 6; return { i, x: d[q], z: d[q + 1], hp: d[q + 2], kind: d[q + 3], sx: d[q + 4], sy: d[q + 5] }; }) }; });
   const hit = async (id) => { const p = await page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id); if (!p) throw new Error(`no control ${id}`); await g.click(...p); };
   const warp = async (x, z, t = 0) => { await page.evaluate(([x, z, t]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, t), [x, z, t]); await step(10); };
-  await step(3); await hit(900); await warp(-0.6, 3.4); await g.key('f', 6); await hit(400); await hit(410); await hit(800);
+  await step(3); await hit(900); await warp(-0.6, 3.4); await g.key('f', 6); await hit(400); await hit(410);
 
   if (what === 'boat') {
     await warp(-56.5, -14.3); await g.key('f', 6);
@@ -30,10 +30,10 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
     check(waited >= 20, 'and it took its time', waited);
   }
   if (what === 'cyclone') {
-    await warp(-20, 20, 470); await step(900); let s = await read();
-    check(s.t > 480 && s.phase === 1, 'the wind turns', s.t);
+    await warp(-20, 20, 350); await step(900); let s = await read();
+    check(s.t > 360 && s.phase === 1, 'the wind turns', s.t);
     await g.shot('/tmp/c_turn.jpg');
-    await warp(-20, 20, 779); const h0 = (await read()).hp; await step(300); s = await read();
+    await warp(-20, 20, 539); const h0 = (await read()).hp; await step(300); s = await read();
     check(s.hp < h0 - 3 || s.phase === 3, 'the full cyclone hurts outdoors', [h0, s.hp]);
     await g.shot('/tmp/c_full.jpg');
     for (let k = 0; k < 90 && s.phase === 1; k++) { await step(60); s = await read(); }

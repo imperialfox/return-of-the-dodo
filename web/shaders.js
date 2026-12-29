@@ -380,6 +380,9 @@ void main() {
       sheen = (1.0 - moss) * smoothstep(0.40, 0.62, b.r);
     }
   }
+  // Clothes still to be earned: a grey dodo with nothing on it but its shape.
+  bool blank = vFlash < -2.0;
+  if (blank) { raw = vec3(0.13); made = 0.95; glint = vec3(1.0); edge = 0.35; }
   // Whoever carries their own wet is as wet as that, and not as wet as the ground.
   float wet = vWear.z >= 0.0 ? 0.0 : uSky.w;
   if (vWear.z > 0.0) soak(raw, made, n);
@@ -397,8 +400,9 @@ void main() {
     hue = mix(vec3(1.0), hue, smoothstep(0.85, 0.97, 1.0 - min(hue.r, min(hue.g, hue.b))));
     c += hue * (uSunCol.rgb * 0.34 + uSky.rgb * 0.40) * e * away * 1.1 * (1.0 - smoothstep(0.25, 0.7, base.g));
   }
-  c += vC.rgb * vM.y * 8.0 * vF.w;
-  c = mix(c, vFlash < 0.0 ? vec3(2.4, 0.05, 0.03) : vec3(2.6, 2.3, 1.9), min(abs(vFlash), 1.0) * 0.75);
+  if (!blank) c += vC.rgb * vM.y * 8.0 * vF.w;
+  if (blank) c = vec3(dot(c, vec3(0.30, 0.59, 0.11)));
+  else c = mix(c, vFlash < 0.0 ? vec3(2.4, 0.05, 0.03) : vec3(2.6, 2.3, 1.9), min(abs(vFlash), 1.0) * 0.75);
   o = vec4(fogged(c, vP), 1.0);
 }`,
 };

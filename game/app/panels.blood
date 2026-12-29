@@ -305,7 +305,7 @@ priv fn App.detail(mut a: App, b: Box) {
     if a.ui.button(30, rect(bx, by, bw, bh), label, GOLD, true) { a.tell(sim.order(.Quick, area, at)); return }
     bx -= bw + 8.0
     if raid && area == .Pack && (kind == .Med || kind == .Food) { if a.ui.button(31, rect(bx, by, bw, bh), if kind == .Food { a.sim.food_word(it.id) } else { "Use" }, LEAF, true) { a.tell(sim.Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); return }; bx -= bw + 8.0 }
-    if raid && area == .Pack && kind == .Pot { if a.ui.button(3510, rect(bx, by, bw, bh), "Lay", LEAF, sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0) { a.tell(sim.Order { deed: .Lay, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); a.close(); return }; bx -= bw + 8.0 }
+    if raid && area == .Pack && sim.is_snag(it.id) { if a.ui.button(3510, rect(bx, by, bw, bh), "Lay", LEAF, sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0) { a.tell(sim.Order { deed: .Lay, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); a.close(); return }; bx -= bw + 8.0 }
     if raid && area != .Cache { if a.firm(32, rect(bx, by, bw, bh), if a.dear(it, false) { "Hold to drop" } else { "Drop" }, INK2, true, a.dear(it, false), "drop it") { a.tell(sim.order(.Drop, area, at)); return }; bx -= bw + 8.0 }
     if kind == .Fit { if a.ui.button(34, rect(bx, by, bw, bh), "Fit", LEAF, true) { a.tell(sim.order(.Fit, area, at)); return } }
     if it.n > 1 && area != .Cache { if a.ui.button(33, rect(bx, by, bw, bh), "Split", INK2, true) { a.tell(sim.order(.Split, area, at)) } }
@@ -395,9 +395,9 @@ pub fn App.wanted(a: App, id: u32) -> str {
 /// The order things worn are shown in: what is held first, then what is put on.
 pub const WORN_ROWS: [u64; 6] = [0, 1, sim.LOOP, 2, 3, 4]
 priv const MELEE_BLURBS: [str; 5] = ["quick", "catches everyone in front", "knocks back, returns throws", "slow, sends them flying", "smashes on one hit"]
-pub const POT_BLURBS: [str; 3] = ["Goes off after a second and a half, 4 m round", "Blinds everyone in a 3 m cloud for 7 seconds", "Burns a 2 m patch for 6 seconds"]
+pub const POT_BLURBS: [str; 4] = ["Goes off after a second and a half, 4 m round", "Blinds everyone in a 3 m cloud for 7 seconds", "Burns a 2 m patch for 6 seconds", "Sticks to whatever it hits, goes off a second later, 4 m round"]
 priv const FIT_BLURBS: [str; 6] = ["Muzzle: 60% quieter, shorter range", "Muzzle: 40% less kick, louder", "Sight: twice as steady aimed, longer range, slower to raise", "Sight: a third tighter from the hip", "Magazine: half as many rounds again, slower reload", "Magazine: reloads 30% faster"]
-pub fn fit_blurb(id: u32) -> str { if id == sim.K_LIME { "Sight: half the spread, and a green line to where it will hit" } else { FIT_BLURBS[(id - sim.K_COB).to_u64()].clone() } }
+pub fn fit_blurb(id: u32) -> str { if id == sim.K_LIME { "Sight: half the spread, and a green line to where it will hit. The dark no longer hides you" } else { FIT_BLURBS[(id - sim.K_COB).to_u64()].clone() } }
 pub const CASE_BLURBS: [str; 3] = ["Rounds", "Medicine and food", "Keys"]
 pub const UP_NAMES: [str; 4] = ["workbench", "stash", "gizzard", "nest"]
 
@@ -569,8 +569,7 @@ priv fn App.bag_panel(mut a: App) {
 }
 
 pub fn App.depart(mut a: App) {
-    let first = a.first_up()
-    if first { a.rope(ROPE_CRATE) } else if !(a.loan && a.sim.deploy_lent(a.next_seed)) { a.sim.deploy(a.next_seed) }
+    if a.first_up() { a.rope(ROPE_CRATE) } else if !(a.loan && a.sim.deploy_lent(a.next_seed)) { a.sim.deploy(a.next_seed) }
     a.loan = false
     a.tweaking = false
     a.set_down()
@@ -586,7 +585,6 @@ pub fn App.depart(mut a: App) {
     a.calm_down()
     a.pad.face = sim.PI
     a.open(.Play)
-    if !first && a.set.hints & 1 == 0 { a.set.hints |= 1; a.from = .Play; a.open(.Help) }
     a.asks |= 1
 }
 
@@ -979,7 +977,8 @@ pub fn App.over(mut a: App) {
         a.ui.text(BODY, if small { 16.0 } else { 18.0 }, b.x + 28.0, y, n, DIM, q, .Left)
         a.ui.text(HEAD, if small { 17.0 } else { 20.0 }, b.x + half, y, v, CREAM, q, .Right)
     }
-    if !void { a.spoils(rect(b.x + half + 24.0, ry, bw - half - 48.0, rh * 5.0), if small { 44.0 } else { 58.0 }) }
+    let side = rect(b.x + half + 24.0, ry, bw - half - 48.0, rh * 5.0)
+    if a.advice.open { a.advise(side) } else if !void { a.spoils(side, if small { 44.0 } else { 58.0 }) }
     // Under the table there is room for two lines, or one after a death: a proof before an errand.
     let y = ry + rh * 5.0 + (if small { 12.0 } else { 20.0 })
     if a.sim.tally.proofs != 0 {
@@ -996,17 +995,21 @@ pub fn App.over(mut a: App) {
     // While somebody else is still out there, their trip can be watched.
     let eye = if a.together() && !sent && !film { a.next_eye(a.sim.home) } else { -1 }
     let more = film || eye >= 0
-    let fw = if more { (bw - 48.0) / 3.0 } else { 0.0 }
+    let ask = a.may_advise()
+    let fw = if more && ask { (bw - 64.0) / 4.0 } else if more || ask { (bw - 48.0) / 3.0 } else { 0.0 }
+    let taken = (if more { fw + 8.0 } else { 0.0 }) + (if ask { fw + 8.0 } else { 0.0 })
     if a.ui.focus == 0 { a.ui.focus = 950 }
     if film { if a.ui.button(951, rect(b.x + 20.0, b.y + bh - h - 18.0, fw, h), "Watch it again", INK2, true) { a.fetch("watch", "last") } }
     if eye >= 0 { if a.ui.button(3610, rect(b.x + 20.0, b.y + bh - h - 18.0, fw, h), "Watch the others", INK2, true) { a.chat.eye = eye; a.open(.Play); return } }
     // After a shared trip the others are one press away.
     let crew = a.company
-    let wide = bw - 40.0 - (if more { fw + 8.0 } else { 0.0 })
+    let wide = bw - 40.0 - taken
+    // Nobody is told why who has not asked, or done it twice.
+    if ask { if a.ui.button(3884, rect(b.x + 20.0 + (if more { fw + 8.0 } else { 0.0 }), b.y + bh - h - 18.0, fw, h), if a.advice.open { "What was lost" } else { "Any advice?" }, INK2, true) { a.advice.open = !a.advice.open } }
     let nw = if crew && !sent { (wide - 8.0) * 0.5 } else { wide }
     let on = crew && !sent && a.ui.button(952, rect(b.x + bw - 20.0 - nw, b.y + bh - h - 18.0, nw, h), "Go again", GOLD, true)
     let both = crew && !sent
-    if a.ui.button(950, rect(b.x + 20.0 + (if more { fw + 8.0 } else { 0.0 }), b.y + bh - h - 18.0, nw, h), "Back to the Nest", if both { INK2 } else { GOLD }, true) || on {
+    if a.ui.button(950, rect(b.x + 20.0 + taken, b.y + bh - h - 18.0, nw, h), "Back to the Nest", if both { INK2 } else { GOLD }, true) || on {
         let seat = a.sim.home
         // As if it had never been: that is the bargain with cheats.
         if void { a.sim.pro = a.chat.before[0].clone(); a.sim.go_home() } else { a.brought(); a.sim.go_home(); a.sim.forage() }

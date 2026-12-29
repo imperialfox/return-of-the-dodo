@@ -16,7 +16,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Weight trades against movement | Four bands; overload allowed, noisy and slow | Tested | Sim test |
 | Fixed map, varied encounters | Fixed island, seeded enemies, loot and hour | Tested | Sim tests |
 | Locked rooms and keys | Three buildings, three keys that work once, better loot, marked on the map when you hold the key | Tested | `doors_tests.blood`, `tests/doors.cjs` on three devices; how often keys drop is untuned |
-| Time pressure from weather | Wind turns at 8 minutes, full cyclone at 13 | Tested | `tests/coast.cjs cyclone` |
+| Time pressure from weather | Search parties at 3 and 5 minutes, wind turns at 6, full cyclone at 9 | Tested | `rising_tests.blood`, `tests/coast.cjs cyclone` |
 | Enemies as readable states | Idle, wary, investigate, search, combat, dazed, running away; the wounded break for cover or run for help | Tested in part | Sim tests, except breaking for cover |
 | Tells before danger | Meter, "!", laser, snort and wind-up | Tested in part | Boar and clerk in sim tests |
 | Alerts spread, tracking is not perfect | Calls to neighbours, last known place only; a search that checks cane, rooms and corners and is shared out; one or two go round to the dodo's side | Tested in part | Sim tests, 3,840 robot raids; no person has played against it yet |
@@ -51,8 +51,8 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Controller support | Every screen and action | Tested | Simulated controller |
 | Phone play | Twin thumbs, large buttons, safe areas | Tested in part | Not on a phone |
 | Many regions | Two: the coast and the highlands, chosen at the hatch | Tested | `highlands_tests.blood`, `tests/highlands.cjs`; balance not judged by a person |
-| Attachments and customisation | Six gun parts in three places, seen on the gun | Tested | `tests/parts.cjs` on three devices; balance untuned |
-| Throwables | Powder, chilli cloud, burning rum, each drawn where it acts; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
+| Attachments and customisation | Seven gun parts in three places, seen on the gun; the Limelight is a rare find and undoes the dark while lit | Tested | `tests/parts.cjs` on three devices; balance untuned |
+| Throwables | Powder, chilli cloud, burning rum, each drawn where it acts, and a powder tin that sticks; enemies throw too | Tested | `tests/throw.cjs` on three devices, the sticky one with a mouse and in simulation tests; enemy throws in simulation tests only |
 | Achievements | Proof of life: 30 on three pages, a medal for each, no rewards, older saves credited | Tested | `proofs_tests.blood`, `tests/proofs.cjs` on three devices; not judged by a person |
 | Clothes | Seven outfits, four sold and three earned by proofs, looks only | Tested | `clothes_tests.blood`, `tests/glass.cjs` on three devices; not judged by a person |
 | Melee weapons | Five things to hit people with, in a place of their own, on the Peck key | Tested | `melee_tests.blood`, `tests/melee.cjs` on three devices, robots; not judged by a person |
@@ -73,7 +73,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Powder barrels | Red barrels on both islands that go off when shot, burnt or blasted, one lighting the next | Tested | `kegs_tests.blood`, `tests/traps.cjs` on three devices; how many and where not judged by a person |
 | Boobytraps | A rope and a tin, jar or bottle, from the hand or the pockets, taken up again if unused | Tested | `kegs_tests.blood` (staff, friends, PvP), `tests/traps.cjs` on three devices |
 | Engines | The mill's opens a strongroom, the sawmill's fills a fourth way out; loud, one per island | Tested | `kegs_tests.blood`, `tests/traps.cjs`, `tests/highlands.cjs` on three devices |
-| First-time help | Offered to a new dodo: one quiet trip that asks for one thing at a time, then a turn round the Nest. Can be skipped, and taken again without touching the real game | Tested | `first_tests.blood`, `tests/ropes.cjs` on three devices; not judged by a new player |
+| First-time help | Offered to a new dodo: one quiet trip that teaches six controls, one thing at a time. The others are named once, when first needed, and a death is explained when asked or after the same one twice. Can be skipped, and taken again without touching the real game | Tested | `first_tests.blood`, `advice_tests.blood`, `tests/ropes.cjs` on three devices; not judged by a new player |
 | Horde mode | Ten shifts or endless in a mill of its own: gates, guns, an engine, teas, a bench, eggs, a new enemy | Tested | `horde_tests.blood`, `tests/horde.cjs` on three devices, a scripted player that lasts 4 to 7 shifts; one player only, not judged by a person |
 | Test room shortcuts | Every named place, both bosses, weather, light, slow and stopped time | Tested | `tests/lab.cjs` on three devices, `lab_tests.blood` |
 | Live readout | Frame rate, longest wait, device, what is held, press to picture, a friend's delay | Tested | `tests/tape.cjs`; the friend's delay waits for co-op to provide it |

@@ -8,7 +8,7 @@ The Nest (sell, make, improve, take errands) → the hatch (loadout, difficulty)
 The decision the game is built round: **one more building, or home now?** Weight, the clock, noise, health and an unclaimed errand all pull on it.
 
 ## The raid
-- The wind turns at eight minutes. By thirteen the cyclone is fully ashore and hurts anyone outdoors.
+- A trip builds (`game/sim/rising.blood`). A search party lands at three minutes and a stronger one, with a tracker, at five. The wind turns at six, uncovers two rich finds somewhere with a name at 7:20, and by nine the cyclone is ashore and takes 4 health a second from anyone outdoors: a push towards the way out, not the end of the trip.
 - **Ways out.** Each asks a different price. The pirogue: ring a bell everyone hears and hold 22 seconds. The culvert: free, but only with 8 kg or less in the pockets. The smuggler's cart: 150 rupees and 10 seconds. The bell and the cart bring staff every time, even to an empty shore. The one nearest the start is shut from the fourth trip on (not on Gentle), so that every trip crosses the island (`game/sim/ways.blood`).
 - **Sight.** You see a cone in front of you and a small circle round you. The rest is dark, and noises there show as rings.
 - **Weight.** 26 kg. Light under 35 %, steady to 75 %, heavy to 100 %, overloaded beyond. Overload is allowed and miserable.
@@ -28,6 +28,8 @@ Six guns with separate jobs: pistol, revolver, burst submachine gun, shotgun, au
 | Magazine | Greased spring | 30 % faster reload | |
 
 One part in each place, any part on any gun, changed at any time without tools. Parts stay on the gun when it is dropped, sold or lost. The bench makes the cob and the tin, the trader sells the ring, the rest are found. The Factor's gun always has two; an auditor's sometimes has a monocle.
+
+The Limelight, first made for the mill, is a rare find on the island: good boxes, locked rooms, one auditor's rifle in ten. It is the best sight there is, so it costs what the island cares about: while its line is lit, the dark does not hide the dodo. The mill's sticky tins come over as a find of their own, the Lasting impression, about one thrown thing in four, never sold and never made.
 
 ### Things to throw
 | What | Does | Best for |

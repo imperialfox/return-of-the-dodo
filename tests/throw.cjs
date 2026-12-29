@@ -27,7 +27,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${how}
   const warp = async (x, z) => { await page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, 5), [x, z]); await step(20); };
   await step(3); await hit(900); await warp(-0.6, 3.4);
   if (touch) await hit(2064); else await g.key('f', 6);
-  await hit(400); await hit(410); await hit(800);
+  await hit(400); await hit(410);
   if (pad) await con([]);
 
   // A post of clerks, from throwing distance and a clear side.

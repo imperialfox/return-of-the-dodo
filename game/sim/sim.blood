@@ -156,7 +156,7 @@ pub fn Sim.roll_loot(mut s: Sim, tier: u32) -> Item {
         return item(part, n)
     }
     if r < 0.46 - luck * 0.5 {
-        if s.rng.chance(if tier >= 1 { 0.28 } else { 0.14 }) { return item(B_POWDER + s.rng.pick(3).to_u32(), 1 + s.rng.pick(2).to_u32()) }
+        if s.rng.chance(if tier >= 1 { 0.28 } else { 0.14 }) { let id = s.stray_pot(); return item(id, 1 + s.rng.pick(2).to_u32()) }
         let k = s.rng.pick(if tier >= 1 { 5 } else { 3 })
         let id = if k == 0 { A_LIGHT } else if k == 1 { A_SHELL } else if k == 2 { A_LIGHT } else if k == 3 { A_HEAVY } else { A_LIGHT_AP }
         return item(id, 6 + s.rng.pick(if id == A_SHELL { 5 } else { 16 }).to_u32())
@@ -171,7 +171,7 @@ pub fn Sim.roll_loot(mut s: Sim, tier: u32) -> Item {
         return if k < 0.42 { item(T_SPOON, 1) } else if k < 0.78 { item(T_VANILLA, 1) } else if k < 1.02 { item(T_DUCAT, 1) } else if k < 1.12 { item(T_FIGURE, 1) } else { item(T_PORTRAIT, 1) }
     }
     if s.rng.chance(0.2) { return s.stray_key(tier) }
-    if s.rng.chance(0.22 + luck) { return item(K_COB + s.rng.pick(6).to_u32(), 1) }
+    if s.rng.chance(0.22 + luck) { let id = s.stray_part(tier >= 2); return item(id, 1) }
     let k = s.rng.f() + luck
     let id = if k < 0.2 { H_POT } else if k < 0.38 { P_SATCH } else if k < 0.52 { V_CANE } else if k < 0.61 { G_SHOT } else if k < 0.67 { G_REVOLVER } else if k < 0.76 { G_SMG } else if k < 0.86 { V_TIN } else if k < 0.95 { P_RUCK } else if k < 1.04 { G_CARB } else if k < 1.10 { H_MORION } else { G_BOLT }
     s.worn_item(id)
@@ -308,11 +308,12 @@ pub fn Sim.raid_tick(mut s: Sim, dt: f32) {
     let before = if s.bent(C_CLOCK) || s.house.game.stage != NO_PLAY { s.t } else { s.t - dt }
     if before < STORM_AT && s.t >= STORM_AT { s.say_all("The wind has turned. A cyclone is coming ashore."); s.emit(.Thunder, s.me.x + 20.0, s.me.z, 0.5, 0.0) }
     if before < STORM_FULL && s.t >= STORM_FULL { s.say_all("The cyclone is here. Get out."); s.emit(.Thunder, s.me.x, s.me.z, 1.0, 0.0) }
+    s.rising(before)
     if s.storm() > 0.35 && s.rng.chance(0.0022) { s.emit(.Thunder, s.me.x + s.rng.range(-30.0, 30.0), s.me.z - 20.0, s.rng.range(0.4, 1.0), 0.0) }
     for i in 0..s.crew() {
         if !s.live(i) { continue }
         s.sit(i)
-        if s.t > STORM_FULL && s.world.inside(s.me.x, s.me.z) < 0 { s.harm(2.2 * dt, "The cyclone", 0.0, 0.0, true) }
+        if s.t > STORM_FULL && s.world.inside(s.me.x, s.me.z) < 0 { s.harm(GALE_HARM * dt, "The cyclone", 0.0, 0.0, true) }
     }
     // Dead dodos do not catch boats.
     if !s.any_live() { return }

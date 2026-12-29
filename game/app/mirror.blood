@@ -41,6 +41,12 @@ priv const READY_MADE: [(str, f32); 4] = [("Grown up", 0.0), ("A little", 0.3), 
 /// How much of what is on is worth showing, on the page that is open: which outfit, and whether armour goes over it.
 pub fn App.tried(a: App) -> u32 { if a.tab == 0 { a.line.to_u32() } else if a.mirror.full { a.sim.pro.dressed() } else { sim.O_NONE } }
 
+/// Where the dodo stands to be looked at.
+fn App.stands(a: App) -> (f32, f32, f32) {
+    if a.mirror.out && a.mirror.yard.len() > 0 { return (YARD.0, a.mirror.yard[0].world.y(YARD.0, YARD.1), YARD.1) }
+    (a.sim.me.x, a.sim.world.y(a.sim.me.x, a.sim.me.z), a.sim.me.z)
+}
+
 /// The island for standing about on: fair weather, early in the day, and everybody away.
 priv fn yard() -> sim.Sim {
     let s = sim.Sim.new(5)

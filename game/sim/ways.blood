@@ -59,7 +59,11 @@ pub fn Sim.draw_staff(mut s: Sim, x: f32, z: f32, bell: bool) {
         come.push(who.to_u64())
         if s.mobs[who.to_u64()].mood != .Combat { s.send(who.to_u64(), x, z) }
     }
-    if come.len() < want.to_u64() { let _ = s.turn_up(x, z, want - come.len().to_u32(), bell) }
+    let sent = s.mobs.count({ m => m.post == SENT })
+    let short = minof(want - come.len().to_u32(), if sent >= MOST_SENT.to_u64() { 0 } else { MOST_SENT - sent.to_u32() })
+    let who: Vec<u32> = []
+    for k in 0..short { who.push(if !bell || k % 3 == 0 { CLERK } else if k % 3 == 1 { MACAQUE } else { AUDITOR }) }
+    let _ = s.turn_up(x, z, who, SENT)
 }
 
 /// Does this one go where it is told? Boars and bosses do not, and Trackers only follow their noses.
@@ -69,27 +73,21 @@ priv fn answers(m: Mob) -> bool {
 
 /// Off to have a look at a place, and to look round it.
 pub fn Sim.send(mut s: Sim, i: u64, x: f32, z: f32) {
-    s.mobs[i].lx = x
-    s.mobs[i].lz = z
-    s.mobs[i].notice = maxf(s.mobs[i].notice, 0.45)
-    s.turn_mood(i, .Investigate)
-    let q = s.fan_out(i, x, z, i.to_u32())
-    s.head_for(i, q.x, q.z)
+    if !s.send_to(i, x, z) { return }
     // Time enough to get there before losing interest.
     let far = dist(s.mobs[i].x, s.mobs[i].z, x, z) * 1.4 / (breed(s.mobs[i].kind).walk * 1.7)
     s.mobs[i].t = minf(0.0, 10.0 - far)
 }
 
 /// New staff, out of everyone's sight but near enough to matter, on their way to a place. Answers how many found somewhere to come from.
-pub fn Sim.turn_up(mut s: Sim, x: f32, z: f32, n: u32, mixed: bool) -> u32 {
-    let sent: u32 = 0
-    for m in s.mobs { if m.post == SENT { sent += 1 } }
+pub fn Sim.turn_up(mut s: Sim, x: f32, z: f32, who: [u32], post: u32) -> u32 {
     let came: u32 = 0
-    while came < n && sent + came < MOST_SENT {
+    for kind in who {
         let at: Option<P2> = .None
-        for _try in 0..40u32 {
+        // Between the sea and a long view there may be little ground left, as on the reef: then they come from further off.
+        for try in 0..200u32 {
             let a = s.rng.range(0.0, TAU)
-            let r = s.rng.range(FROM.0, FROM.1)
+            let r = s.rng.range(FROM.0, FROM.1 + (try / 40).to_f32() * 12.0)
             let q = p2(x + a.sin() * r, z + a.cos() * r)
             if !s.world.walkable(q.x, q.z) || s.world.blocked(q.x, q.z, 0.6) || s.world.inside(q.x, q.z) >= 0 || s.crowded(q.x, q.z, UNSEEN) || s.watched(q.x, q.z) { continue }
             if s.nav.route(s.world, q, p2(x, z)).len() == 0 { continue }
@@ -97,8 +95,7 @@ pub fn Sim.turn_up(mut s: Sim, x: f32, z: f32, n: u32, mixed: bool) -> u32 {
             break
         }
         let .Some(q) = at else { return came }
-        let k = came % 3
-        s.add_mob(if !mixed || k == 0 { CLERK } else if k == 1 { MACAQUE } else { AUDITOR }, q.x, q.z, x, z, 6.0, SENT)
+        s.add_mob(kind, q.x, q.z, x, z, 6.0, post)
         s.send(s.mobs.len() - 1, x, z)
         came += 1
     }
