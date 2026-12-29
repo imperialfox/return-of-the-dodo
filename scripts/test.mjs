@@ -1,0 +1,109 @@
+// Runs only the browser suites a change needs, or the full set before a release.
+// node scripts/test.mjs                    what changed since origin/main, plus a sanity check
+//   --plan        say which and why, run nothing        --full        every suite (once, on the joined game, before a page update)
+//   --since REF   compare with something else            --failed      only what failed last time
+//   --files a,b   as if these files had changed
+//   --also a,b    add suites by name                     --runs 'a;b'  exactly these, as --matrix shares them out over several machines
+// Needs scripts/build.sh first. It starts its own server if none answers on 8099. Rule tests are separate: blood test
+import { execFileSync, spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { fileURLToPath } from 'node:url';
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'); process.chdir(root);
+const argv = process.argv.slice(2), has = (n) => argv.includes(`--${n}`), opt = (n) => { const i = argv.indexOf(`--${n}`); return i < 0 ? null : argv[i + 1]; };
+
+const ALL = ['mouse', 'touch', 'pad'], S = {};
+/** A suite: seconds for one run, the ways it can be run, and what it needs. `alone`: it keeps real time, so a busy machine makes it fail falsely. */
+const suite = (names, s, ways = ALL, more = {}) => { for (const n of names.split(' ')) S[n] = { s, ways, ...more }; };
+suite('about again chores compare find hatch home jobs keep loan marks roam sight', 5);
+suite('bar cartographer chief doors fidget food glass highlands horde parts proofs throw tracker wiki zoom blood', 12);
+suite('raid traps', 22); suite('melee ship tape', 30); suite('lab shelf', 38);
+suite('keys', 6, ['mouse', 'pad']); suite('weather', 13, ['mouse', 'touch']); suite('coast', 10, ['boat', 'cyclone', 'boss']);
+suite('flee foe gauge pace pointer speed', 7, ['']); suite('saves stick feel', 18, ['']); suite('design guns shots', 30, ['']); suite('music', 39, ['']);
+suite('faults', 100, ['']); suite('edge', 160, ['']); suite('monkey', 15, ['touch 3 500']); suite('together', 18, ['', 'highlands']);
+suite('smooth', 19, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true });
+suite('party', 80, [''], { alone: true, relay: true }); suite('wire', 60, [''], { alone: true, ext: 'mjs' }); suite('hall', 1, [''], { ext: 'mjs' });
+const SHARED = 'together lobby nest smooth duel party wire hall';
+
+// Which suites cover which files. The first word of a rule says how: "screen" runs every way of playing, "rule" runs the mouse only.
+const RULES = [
+  [/^game\/(sim|app|art)\/(cartographer|chief|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|ship|tracker|weather|about|again|bar|compare|hatch|keep|lab|marks|shelf|sight|tape|wiki|fidget)(_tests)?\.blood$/, 'own'],
+  [/^game\/app\/(kit|input|bind)\.blood$|^web\/input\.js$/, 'screen', 'raid keys bar pointer stick feel design monkey zoom roam throw'],
+  [/^game\/app\/panels\.blood$/, 'screen', 'raid compare keep roam find design saves'], [/^game\/app\/hud\.blood$/, 'screen', 'raid bar compare marks design'],
+  [/^game\/app\/stalls\.blood$/, 'screen', 'again hatch jobs chores design'], [/^game\/app\/(state|root)\.blood$/, 'rule', 'raid saves tape shelf lab faults monkey pace'],
+  [/^game\/app\/(sift|exits)\.blood$/, 'screen', 'find'], [/^game\/app\/tip\.blood$/, 'screen', 'compare about'], [/^game\/app\/watch\.blood$/, 'screen', 'shelf tape'],
+  [/^game\/app\/story\.blood$/, 'screen', 'ship'], [/^game\/app\/(crew|party)\.blood$/, 'rule', SHARED], [/^game\/app\/fall\.blood$/, 'rule', 'horde'],
+  [/^game\/app\/hands\.blood$|^game\/art\/reload\.blood$/, 'rule', 'shots guns'], [/^game\/app\/(pages|search|wiki)\.blood$|^wiki\//, 'rule', 'wiki'],
+  [/^game\/sim\/(crew|party|company|order)\.blood$|^relay\/|^web\/(wire|post|rough)\.js$/, 'rule', SHARED],
+  [/^game\/sim\/(save|profile|state)\.blood$/, 'rule', `saves parts shelf tape raid ship lab together wire`], [/^game\/sim\/reel\.blood$/, 'rule', 'tape shelf wire'],
+  [/^game\/sim\/(sim|player|util)\.blood$/, 'rule', 'raid coast throw melee flee lab saves shelf monkey faults together wire'],
+  [/^game\/sim\/(mobs|sight|nav|throng)\.blood$/, 'rule', 'raid flee foe chief tracker cartographer horde coast lab'],
+  [/^game\/sim\/items\.blood$/, 'rule', 'raid parts lab compare about find'], [/^game\/sim\/fittings\.blood$/, 'rule', 'parts shots'], [/^game\/sim\/outfit\.blood$/, 'screen', 'hatch'],
+  [/^game\/sim\/(cases|demand|glean|cover)\.blood$/, 'rule', 'about find again hatch'], [/^game\/sim\/clothes\.blood$|^game\/art\/clothes\.blood$/, 'rule', 'glass'],
+  [/^game\/sim\/(kegs|traps|works)\.blood$|^game\/art\/yard\.blood$/, 'rule', 'traps highlands'], [/^game\/sim\/pots\.blood$/, 'rule', 'throw'], [/^game\/(sim|art)\/mill\.blood$/, 'rule', 'horde'],
+  [/^game\/sim\/(world|region)\.blood$/, 'rule', 'raid coast doors highlands edge traps flee horde together'],
+  [/^game\/art\/(land|props|mesh|models|part)\.blood$/, 'rule', 'raid highlands edge pace speed'], [/^game\/art\/(beasts|poses|spine)\.blood$/, 'rule', 'raid foe chief tracker lab speed'],
+  [/^game\/art\/(dodo|gait)\.blood$/, 'rule', 'raid melee glass'], [/^game\/art\/nest\.blood$/, 'rule', 'home'], [/^game\/art\/rain\.blood$/, 'rule', 'weather pace'],
+  [/^game\/art\/(goods|rupees)\.blood$/, 'rule', 'fidget compare'], [/^game\/art\/fx\.blood$/, 'rule', 'shots blood raid'], [/^game\/art\/marks\.blood$/, 'rule', 'blood shots'],
+  [/^game\/art\/(scene|package)\.blood$|^web\/(gl|shaders|pace)\.js$/, 'rule', 'raid shots weather sight pace edge highlands blood speed'],
+  [/^web\/(audio|tunes)\.js$/, 'rule', 'guns music shots'], [/^web\/(store|sw|bridge|main)\.js$|^web\/index\.html$/, 'rule', 'raid saves faults tape pace keys guns'],
+  [/^web\/gauge\.js$/, 'rule', 'gauge'], [/^web\/(tape|shelf)\.js$/, 'screen', 'tape shelf'], [/^web\/font\.js$|^web\/fonts\//, 'rule', 'design wiki'],
+  [/^tests\/driver\.cjs$/, 'rule', 'raid saves design'], [/^tests\/data\//, 'rule', 'saves parts'], [/^scripts\/(build\.sh|serve\.mjs|test\.mjs)$|^\.github\//, 'rule', 'raid'],
+];
+/** Nothing on the page comes from these, or the rule tests cover them. */
+const IDLE = /\.md$|^research\/|^game\/bots\/|_tests\.blood$|^scripts\/(robots|cut-music|wiki)|^tests\/(spots|look)|^\.gitignore$|^wiki\/(facts\.json|words\.txt)$|^(web|game)\/[^/]*\.(png|webmanifest)$|^web\/(icons\/|manifest)|^workspace\.blood$/;
+
+/** What to run: { 'raid mouse': why }. */
+const choose = (files) => {
+  const picked = new Map(), add = (name, ways, why) => { for (const w of ways) { const k = `${name} ${w}`.trim(); if (!picked.has(k)) picked.set(k, why); } };
+  let game = false;
+  for (const f of files) {
+    const own = /^tests\/(\w+)\.[cm]js$/.exec(f); if (own && S[own[1]]) { add(own[1], S[own[1]].ways, f); continue; }
+    if (IDLE.test(f) && !f.startsWith('wiki/')) continue;
+    let known = false; if (!/^(wiki\/|game\/app\/pages)/.test(f)) game = true;
+    for (const [re, how, names] of RULES) {
+      const m = re.exec(f); if (!m) continue; known = true;
+      if (how === 'own') { if (S[m[2]]) add(m[2], m[1] === 'app' ? S[m[2]].ways : S[m[2]].ways.slice(0, m[2] === 'coast' ? 3 : 1), f); continue; }
+      for (const n of names.split(' ')) add(n, how === 'screen' || n === 'coast' ? S[n].ways : S[n].ways.slice(0, 1), f);
+    }
+    if (!known) for (const n of ['raid', 'saves', 'design', 'faults']) add(n, S[n].ways.slice(0, 1), `${f}, which no rule in scripts/test.mjs names`);
+  }
+  if (game) add('raid', ['mouse'], 'sanity check');
+  return picked;
+};
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).split('\n').filter(Boolean);
+const changed = (since) => { const base = git('merge-base', since, 'HEAD')[0]; return [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])]; };
+
+const lost = Object.keys(S).filter((n) => !fs.existsSync(`tests/${n}.${S[n].ext || 'cjs'}`)), stray = fs.readdirSync('tests').filter((f) => /\.[cm]js$/.test(f) && !['driver.cjs', 'spots.cjs'].includes(f) && !S[f.split('.')[0]]);
+if (lost.length || stray.length) { console.error(`The list of suites in scripts/test.mjs is out of step with tests/: ${[...lost.map((n) => `${n} is gone`), ...stray.map((f) => `${f} is not listed`)].join(', ')}`); process.exit(2); }
+
+const memo = 'tests/out/failed.txt'; let picked;
+if (has('failed')) picked = new Map((fs.existsSync(memo) ? fs.readFileSync(memo, 'utf8').split('\n').filter(Boolean) : []).map((k) => [k, 'failed last time']));
+else if (opt('runs')) picked = new Map(opt('runs').split(';').map((k) => [k, 'asked for']));
+else if (has('full')) picked = new Map(Object.entries(S).flatMap(([n, q]) => q.ways.map((w) => [`${n} ${w}`.trim(), 'full set'])));
+else picked = choose(opt('files') ? opt('files').split(',') : changed(opt('since') || 'origin/main'));
+for (const n of (opt('also') || '').split(',').filter(Boolean)) { const [a, ...w] = n.trim().split(' '); if (!S[a]) { console.error(`There is no suite called ${a}.`); process.exit(2); } for (const v of w.length ? [w.join(' ')] : S[a].ways) picked.set(`${a} ${v}`.trim(), 'asked for'); }
+
+// Machines: those that keep real time go on machines of their own, one at a time; the rest four at a time, longest first.
+const of = (k) => S[k.split(' ')[0]], cost = (k) => of(k).s, long = (a, b) => cost(b) - cost(a), keys = [...picked.keys()].sort(long);
+const spread = (ks, n) => { const bins = Array.from({ length: n }, () => ({ s: 0, ks: [] })); for (const k of ks) { const b = bins.reduce((a, c) => (c.s < a.s ? c : a)); b.ks.push(k); b.s += cost(k); } return bins.map((b) => b.ks).filter((b) => b.length); };
+const alone = keys.filter((k) => of(k).alone), rest = keys.filter((k) => !of(k).alone), total = (ks) => ks.reduce((a, k) => a + cost(k), 0);
+const shards = [...spread(rest, Math.min(8, Math.ceil(total(rest) / 300))), ...spread(alone, Math.min(3, Math.ceil(total(alone) / 130)))];
+if (has('matrix')) { console.log(JSON.stringify(shards.map((ks, i) => ({ n: i + 1, of: shards.length, runs: ks.join(';'), relay: ks.some((k) => of(k).relay) })))); process.exit(0); }
+if (has('plan')) { const by = new Map(); for (const k of keys) by.set(picked.get(k), [...(by.get(picked.get(k)) || []), k]); for (const [why, ks] of by) console.log(`${why}\n    ${ks.join(', ')}`); console.log(keys.length ? `${keys.length} browser runs, about ${Math.ceil((total(rest) / 4 + total(alone)) / 60)} min here` : 'No browser suite covers this change. blood test is enough.'); process.exit(0); }
+const mine = keys;
+if (!mine.length) { console.log('Nothing to run.'); process.exit(0); }
+
+if (!fs.existsSync('dist/dodo.wasm')) { console.error('Build first: scripts/build.sh'); process.exit(2); }
+const up = () => new Promise((r) => http.get('http://localhost:8099/dist/index.html', (q) => { q.resume(); r(q.statusCode === 200); }).on('error', () => r(false)));
+let server; if (!await up()) { server = spawn(process.execPath, ['scripts/serve.mjs', '8099'], { stdio: 'ignore' }); for (let i = 0; i < 50 && !await up(); i++) await new Promise((r) => setTimeout(r, 100)); }
+fs.mkdirSync('tests/out/logs', { recursive: true });
+const failed = [], began = Date.now();
+const run = (k) => new Promise((done) => {
+  const [n, ...w] = k.split(' '), log = `tests/out/logs/${k.replace(/ /g, '_')}.log`, t = Date.now(), to = fs.createWriteStream(log);
+  const c = spawn(process.execPath, [`tests/${n}.${of(k).ext || 'cjs'}`, ...w], { stdio: ['ignore', 'pipe', 'pipe'] }), clock = setTimeout(() => { to.write('\nFAIL  took more than ten minutes\n'); c.kill('SIGKILL'); }, 6e5);
+  c.stdout.pipe(to, { end: false }); c.stderr.pipe(to, { end: false });
+  c.on('close', (code) => { clearTimeout(clock); to.end(() => { const s = Math.round((Date.now() - t) / 1000); console.log(`${code === 0 ? 'ok  ' : 'FAIL'}  ${k}  ${s} s`); if (code !== 0) { failed.push(k); const l = fs.readFileSync(log, 'utf8').split('\n').filter((q) => q && !/^pass/.test(q)); console.log(l.slice(0, 12).map((q) => `      ${q.slice(0, 400)}`).join('\n')); } done(); }); });
+});
+const queue = mine.filter((k) => !of(k).alone); await Promise.all([0, 1, 2, 3].map(async () => { while (queue.length) await run(queue.shift()); }));
+for (const k of mine.filter((q) => of(q).alone)) await run(k);
+fs.writeFileSync(memo, failed.join('\n')); server?.kill();
+console.log(`${mine.length - failed.length} of ${mine.length} browser runs passed in ${((Date.now() - began) / 60000).toFixed(1)} min${failed.length ? `. Failed: ${failed.join(', ')}. After the fix: node scripts/test.mjs --failed` : ''}`);
+process.exit(failed.length ? 1 : 0);
