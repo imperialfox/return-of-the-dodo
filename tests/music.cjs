@@ -37,8 +37,8 @@ const parts = [0, 1, 2].map(wav);
     g.set = () => page.evaluate(() => JSON.parse(dodo.take(1)));
     g.asked = () => page.evaluate(() => dodo.g.floats('air', 8, 16).data[13]);
     g.warp = async (x, z, t) => { await page.evaluate(([x, z, t]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, t), [x, z, t]); await g.step(5); };
-    // What is heard: the piece, and whether the tune made by the game is let through.
-    g.heard = async () => { await page.waitForTimeout(350); await g.step(2); return page.evaluate(() => { const s = dodo.sound; return { n: s.tunes.n, on: s.tunes.seat ? s.tunes.seat.on.length : 0, sega: s.next > 0, state: s.c.state }; }); };
+    // What is heard: the piece, how many parts of it sound now (the next is booked up to 9 s ahead, which a slow machine gets to), and whether the tune made by the game is let through.
+    g.heard = async () => { await page.waitForTimeout(350); await g.step(2); return page.evaluate(() => { const s = dodo.sound; return { n: s.tunes.n, on: s.tunes.seat ? s.tunes.seat.on.filter((q) => s.tunes.when(s.tunes.seat, s.tunes.begins(s.tunes.seat, q.k)) < s.c.currentTime + 0.5).length : 0, sega: s.next > 0, state: s.c.state }; }); };
     return g;
   };
 
