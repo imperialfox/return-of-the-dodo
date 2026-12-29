@@ -417,7 +417,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if !a.paused() {
         a.acc = sim.minf(a.acc + dt * a.haste(), 0.1)
         a.spy_tick(dt)
-        a.lab_tick()
+        a.quest_tick(); a.lab_tick()
         while a.acc >= sim.TICK {
             a.acc -= sim.TICK
             if a.watching() { a.watch_tick(); continue }
@@ -571,6 +571,7 @@ pub fn number(e: sim.Ev) -> f32 {
 
 /// Pass this tick's events to the picture, the speakers and the interface.
 pub fn App.hear(mut a: App) {
+    a.gauge_hear()
     let hush = a.sim.hushed()
     for i in 0..a.sim.events.len() {
         let e = a.sim.events[i]

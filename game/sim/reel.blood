@@ -22,6 +22,7 @@ pub struct Still {
     pub stun: Option<f32>,
     pub cheat: Option<Cheat>,
     pub puts: Option<Vec<Put>>,
+    pub bare: Option<bool>,
 }
 
 pub fn Sim.still_text(s: Sim) -> str {
@@ -38,6 +39,7 @@ pub fn Sim.still_text(s: Sim) -> str {
         stun: .Some(s.stun),
         cheat: if s.god { .Some(s.cheat) } else { .None },
         puts: if s.puts.len() > 0 { .Some(s.puts.clone()) } else { .None },
+        bare: if s.world.bare { .Some(true) } else { .None },
     })
 }
 
@@ -68,7 +70,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     for q in got.pots { if q.what > KEG { return .None } }
     if !fair(got) { return .None }
     let s = Sim.new(got.seed)
-    s.world = world_of(got.map)
+    s.world = if got.map == LAB { lab_of(got.bare is .Some(true)) } else { world_of(got.map) }
     s.pro = got.pro.clone()
     s.t = got.t
     s.hour = got.hour
@@ -106,7 +108,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     s.foe_pot = got.foe_pot
     s.scents = got.scents.clone()
     // Before anything is told which barrels have gone.
-    if got.puts is .Some(q) { if got.god { for p in q { if !(p.x.abs() < 64.0) || !(p.z.abs() < 64.0) { return .None } }; s.stand(q) } }
+    if got.puts is .Some(q) { if got.god { for p in q { if !p.in_order() { return .None } }; s.stand(q) } }
     for i in 0..s.world.doors.len() { if (got.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
     if got.rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam }
     s.horde = move shifts

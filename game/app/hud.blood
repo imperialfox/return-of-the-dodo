@@ -311,6 +311,8 @@ pub fn App.offer(mut a: App, x: f32, y0: f32, s: str) {
     // Below the messages, not under them, but never down over the dodo.
     let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
     let (top, most) = a.messages()
+    // Below what there is to build with.
+    if a.lab.laying && a.testing() { top = sim.maxf(top, a.ui.t + 124.0) }
     let n = if a.toasts.len() < most { a.toasts.len() } else { most }
     let y = y0
     for i in a.toasts.len() - n..a.toasts.len() {
@@ -339,7 +341,7 @@ priv fn App.hud(mut a: App) {
         a.gun_card()
         if a.loose_pot() { a.pot_card() }
         a.bar_up()
-        if a.testing() { if a.lab.laying { a.lay_up() } else { a.lab_sign() } } else if a.sim.is_horde() { a.shift_sign() } else if !a.watching() { a.timer() }
+        if a.testing() { if a.lab.laying { a.lay_up() } else { a.lab_sign(); a.gauge_up() } } else if a.sim.is_horde() { a.shift_sign() } else if !a.watching() { a.timer() }
         if a.sim.toss <= 0.0 && !a.lab.laying { a.reticle(my) }
     } else {
         // At home the purse matters more than the pulse.

@@ -112,3 +112,126 @@ test "placing by hand holds everybody still, and stops when it is done" {
     a.stop_laying()
     assert !a.sim.bent(sim.C_HOLD) && !a.lab.laying && a.lay_down(w, 0.016).fire
 }
+
+/// Fire at the target straight ahead for this many seconds, as a player would.
+priv fn blaze(mut a: App, i: u64, secs: f32) {
+    for _k in 0..(secs * 60.0).to_u32() {
+        let w = sim.idle_intent()
+        w.ax = a.sim.mobs[i].x
+        w.az = a.sim.mobs[i].z
+        w.fire = _k % 12 < 8
+        w.aim = true
+        a.sim.tick(w)
+        a.hear()
+    }
+}
+
+test "the range reads what a gun does, and writes down every hit" {
+    let a = room()
+    a.open_range(false)
+    assert a.lab.gauge.on && a.sim.living() == 4
+    let _ = a.sim.bend(sim.C_AIM, true)
+    a.sim.set_endless(true)
+    blaze(mut a, 1, 5.0)
+    let hand = a.lab.gauge.hands[0]
+    assert hand.shots > 5 && hand.hits > 3 && hand.hits <= hand.shots
+    let sum: f32 = 0.0
+    for h in a.lab.gauge.log { sum += h.harm; assert h.gun == sim.G_CARB && h.kind == sim.CLERK && h.far > 4.0 && h.far < 21.0 }
+    assert (sum - hand.dealt).abs() < 0.1 && hand.rate() > 20.0 && hand.rate() < 1000.0
+    // A target never falls, but it says when it would have.
+    assert hand.downs > 0 && hand.best >= 0.0 && a.lab.gauge.down >= 0.0 && a.sim.living() == 4
+    // Standing about is not shooting.
+    let busy = hand.busy
+    for _i in 0..600u32 { a.sim.tick(sim.idle_intent()); a.hear() }
+    assert a.lab.gauge.hands[0].busy == busy
+    hand = a.lab.gauge.hands[0]
+    // The other hand has a record of its own.
+    a.sim.me.slot = 1
+    a.sim.steady_hands()
+    let _ = a.sim.use_now(sim.G_PISTOL)
+    blaze(mut a, 0, 3.0)
+    assert a.lab.gauge.hands[0].dealt == hand.dealt && a.lab.gauge.hands[1].hits > 0
+    assert a.matches().len() == 11
+}
+
+test "the range can be reached from the island and undone" {
+    let a = room()
+    a.run_line("tp boss")
+    let worn = std.json.encode(a.sim.pro.worn)
+    a.run_line("range moving")
+    assert a.sim.world.map == sim.LAB && a.sim.living() == 4 && std.json.encode(a.sim.pro.worn) == worn
+    assert a.lab_undo() && a.sim.world.map == 0
+}
+
+test "a room is kept by name, passed on as a code, and comes back in one press" {
+    let a = room()
+    a.lab_clear()
+    a.start_laying()
+    a.lab.brush = B_WALL
+    a.lay_thing(sim.p2(3.0, 0.0))
+    a.lab.brush = B_KEG
+    a.lay_thing(sim.p2(-3.0, 1.0))
+    a.lab.brush = B_AWAY
+    a.lay_thing(sim.p2(12.0, -5.0))
+    a.stop_laying()
+    a.let_in(sim.Recruit { kind: sim.BOAR, gun: 0, stout: 5.0, post: 0 }, 1, .Some(sim.p2(-6.0, -6.0)))
+    assert a.sim.puts.len() == 2
+    a.run_line("room save den")
+    let code = a.stored("room", "den")
+    assert a.cli.ok && code == a.room_code()
+    // It outlives the page.
+    let s = std.json.decode<Settings>(std.json.encode(a.set)) catch { _ => default_settings() }
+    s.mend()
+    a.set = move s
+    a.run_line("tp boss")
+    a.run_line("room load den")
+    assert a.cli.ok && a.sim.world.map == sim.LAB && a.sim.puts.len() == 2 && a.sim.living() == 1 && a.sim.mobs[0].stout == .Some(5.0)
+    assert a.lab_undo() && a.sim.world.map == 0
+    a.run_line("room $code")
+    assert a.cli.ok && a.sim.puts.len() == 2
+    a.run_line("room ${code}0")
+    assert !a.cli.ok && a.sim.puts.len() == 2
+    a.run_line("room share den")
+    assert a.lab.copy == code && a.asks & 262144 != 0
+    a.run_line("room forget den")
+    assert a.stored("room", "den").len() == 0
+    assert a.keep_room("") == "room-1" && a.keep_room("") == "room-2"
+}
+
+test "undo takes back a wall, and one that will not fit leaves nothing to undo" {
+    let a = room()
+    a.start_laying()
+    a.lab.brush = B_WALL
+    let x = a.sim.me.x
+    let z = a.sim.me.z
+    a.lay_thing(sim.p2(x, z))
+    assert a.sim.puts.len() == 0 && !a.lab_can_undo()
+    a.lay_thing(sim.p2(8.0, 4.0))
+    assert a.sim.puts.len() == 1 && a.lab_undo() && a.sim.puts.len() == 0 && a.sim.bent(sim.C_HOLD)
+}
+
+test "a challenge is over when everybody is down, and reset begins it again" {
+    let a = room()
+    a.run_line("challenge 42")
+    let n = a.sim.living()
+    assert a.cli.ok && n > 0 && a.lab.quest.len() == 1 && a.sim.bent(sim.C_MORTAL)
+    a.screen = .Play
+    a.lab_tick()
+    a.quest_tick()
+    assert a.lab.quest[0].done < 0.0
+    for _i in 0..60u32 { a.sim.tick(sim.idle_intent()); a.hear() }
+    a.sim.harm(9999.0, "Something", 0.0, 1.0, true)
+    a.hear()
+    assert a.lab.quest[0].falls == 1
+    let _ = a.sim.fell_all()
+    a.quest_tick()
+    assert a.lab.quest[0].done > 0.5 && !a.sim.bent(sim.C_MORTAL) && a.lab.times.len() == 0
+    a.lab_reset()
+    assert a.sim.living() == n && a.lab.quest[0].done < 0.0 && a.lab.quest[0].falls == 0 && a.sim.bent(sim.C_MORTAL)
+    let _ = a.sim.fell_all()
+    a.quest_tick()
+    assert a.lab.times.len() == 1
+    // Anything else done to the room ends it.
+    a.lab_clear()
+    assert a.lab.quest.len() == 0
+}

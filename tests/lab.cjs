@@ -1,6 +1,6 @@
 // The test room: in from the title and from a paused raid, everything spawned and used, nothing carried out, the real save untouched.
 // node tests/lab.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, hands } = require('./driver.cjs');
+const { open, hands, words } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
 const S = { Play: 0, Title: 1, Bag: 2, Pause: 9, Lab: 13 }, W = touch ? 874 : 1280, H = touch ? 402 : 720;
 let bad = 0;
@@ -93,6 +93,30 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${
   await menu(); await hit(3645); await shut(); await menu(); await hit(3646); s = await read(); check(s.screen === S.Play && s.alive === 2, 'reset has them back in place', [s.screen, s.alive]);
   if (how === 'mouse') { await g.key('u'); await g.key('u'); await g.key('u'); const n = await many(); await g.key('j'); check(await many() === n + 1, 'U undoes and J repeats without the menu', [n, await many()]); await g.key('Backspace'); check(await many() === n + 1, 'and Backspace resets', await many()); }
   await menu(); await hit(3640); await hit(1).catch(() => press(1)); await g.step(2);
+
+  // The shooting range: four targets, and readings that fill in.
+  await menu(); await hit(3642); const c4 = (await controls()).c, ids4 = Object.keys(c4).map(Number), bad4 = ids4.filter((i) => c4[i][0] < -1 || c4[i][1] < -1 || c4[i][0] + c4[i][2] > W + 1 || c4[i][1] + c4[i][3] > H + 1 || Math.min(c4[i][2], c4[i][3]) < 34);
+  check(!bad4.length, 'the page of the range fits', bad4); await hit(3720);
+  await hit(3710); s = await read(); check(s.screen === S.Play && s.alive === 4, 'four targets', [s.screen, s.alive]); await g.step(10);
+  if (how === 'mouse') {
+    const at = () => g.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 512), d = v.data; return [d[22], d[23]]; });
+    for (let k = 0; k < 8; k++) { const [x, y] = await at(); await g.page.mouse.move((x + 1) * W / 2, (1 - y) * H / 2 - 12); if (k === 3) await g.page.mouse.down(); await g.step(12); } await shot('range'); await g.page.mouse.up(); await g.step(20);
+  } else await romp(12);
+  await menu(); const said = (await words(g.page)).map((w) => w.s).join(' | '); check(how === 'mouse' ? /[1-9]\d* hits?/.test(said) : /\d+ hits?/.test(said), 'every hit is written down', said.slice(0, 300)); await shot('range_page');
+  await hit(3723); await hit(3714); await hit(3713); await shut();
+
+  // A room of one's own: built, kept, passed on, loaded with one press, and a fight made up from a number.
+  await menu(); await hit(3643); const c5 = (await controls()).c, ids5 = Object.keys(c5).map(Number), bad5 = ids5.filter((i) => c5[i][0] < -1 || c5[i][1] < -1 || c5[i][0] + c5[i][2] > W + 1 || c5[i][1] + c5[i][3] > H + 1 || Math.min(c5[i][2], c5[i][3]) < 34);
+  check(!bad5.length, 'the page of rooms fits', bad5); await hit(3646); await menu(); await hit(3640); await hit(3120); await hit(3643); await hit(3740);
+  const things = () => g.page.evaluate(() => { const n = dodo.g.x.dodo_stand(dodo.g.h); return (JSON.parse(new TextDecoder().decode(dodo.g.bytes('out', 0, n).data.slice(0, n))).puts || []).length; });
+  await g.step(30); if (pad) { await g.page.evaluate(() => { navigator.getGamepads = () => [{ connected: true, axes: [-1, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }]; }); await g.step(40); await press(15); await press(15); await press(7); } else { await (touch ? g.tap(300, 220) : g.click(420, 330)); await hit(3784); await (touch ? g.tap(600, 200) : g.click(850, 420)); }
+  const stood = await things(); check(stood === (pad ? 1 : 2), 'what is pointed at is built', stood); await shot('building'); if (pad) await press(1); else await hit(3706);
+  await menu(); await hit(3744); await hit(3752); const code = await g.page.evaluate(() => dodo.take(13)); check(/^[0-9a-z]{12,}$/.test(code), 'a kept room has a code to share', code);
+  if (!pad) { await g.page.fill('#ask', 'nonsense'); await g.step(2); check(!(await controls()).c[3765], 'half a code loads nothing'); await g.page.fill('#ask', code.toUpperCase()); await g.step(2); await hit(3743); }
+  await hit(3742); s = await read(); check(s.screen === S.Play && s.alive > 1, 'a challenge has somebody in it', [s.screen, s.alive]); await g.step(20); await shot('challenge');
+  await menu(); await hit(3744); s = await read(); check(s.screen === S.Play && await things() === stood && s.alive === 0, 'one press brings the room back', [s.screen, await things(), s.alive]);
+  if (how === 'mouse') { await menu(); await hit(3773); await menu(); await hit(3779); await g.key('h'); await hit(1); await hit(3744).catch(() => {}); await g.key('h'); check((await read()).alive === 4, 'a key of its own opens the range', (await read()).alive); }
+  await menu(); await hit(3758); await hit(3758); await shut();
 
   // The page of places: anywhere, any weather, any speed.
   const go = async (id) => { s = await read(); if (s.screen === S.Play) await menu(); if (!(await controls()).c[3140]) await hit(3130); await hit(id); await g.step(3); return read(); };

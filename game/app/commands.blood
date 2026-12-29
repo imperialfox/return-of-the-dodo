@@ -15,7 +15,7 @@ priv const WORLDLY: u32 = 4
 pub const TOOLS: u32 = 5
 
 /// In the order they are shown.
-pub const COMMANDS: [Command; 99] = [
+pub const COMMANDS: [Command; 103] = [
     Command { name: "godmode", args: "[on or off]", say: "Nothing hurts you. Off, you can be hurt, and get straight back up", group: YOU, free: false, words: "on off" },
     Command { name: "heal", args: "", say: "Full health, no bleeding", group: YOU, free: false, words: "" },
     Command { name: "health", args: "<how much>", say: "Set your health", group: YOU, free: false, words: "1 10 25 50 100" },
@@ -119,6 +119,10 @@ pub const COMMANDS: [Command; 99] = [
     Command { name: "step", args: "[how many]", say: "Time stands still but for one tick", group: TOOLS, free: false, words: "1 10 60" },
     Command { name: "undo", args: "", say: "Take back the last thing you did to the room", group: TOOLS, free: false, words: "" },
     Command { name: "restart", args: "", say: "Everybody back where they stood when you last arranged the room", group: TOOLS, free: false, words: "" },
+    Command { name: "challenge", args: "[number]", say: "A fight made up at random. The same number is the same fight", group: FOES, free: false, words: "1 7 42" },
+    Command { name: "build", args: "", say: "Put up walls, sandbags, crates and barrels by hand", group: WORLDLY, free: false, words: "" },
+    Command { name: "room", args: "[save, load, share, forget or a code] [name]", say: "Rooms of your own, kept by name or passed on as a code", group: WORLDLY, free: false, words: "save share" },
+    Command { name: "range", args: "[moving]", say: "Targets at 5 to 20 metres, and what your guns do to them", group: FOES, free: false, words: "standing moving" },
     Command { name: "again", args: "", say: "Whoever came last comes again", group: FOES, free: false, words: "" },
 ]
 
@@ -673,6 +677,11 @@ priv fn App.about_foes(mut a: App, name: str, rest: str) -> Reply {
     if name == "calm" { return a.flip(sim.C_CALM, rest, "They mind their own business", "They mind yours again") }
     if name == "disarm" { return a.flip(sim.C_DISARM, rest, "They cannot hurt you", "They can hurt you again") }
     if name == "sleep" { let on = rest != "off"; a.sim.lullaby(on); return done(if on { "Fast asleep, all of them" } else { "Rise and shine" }) }
+    if name == "challenge" {
+        if number_of(rest) is .Some(n) { if n < 1.0 || n > 999999.0 { return no("A number from 1 to 999999") }; a.start_challenge(n.to_u32()) } else { a.any_challenge() }
+        return done("")
+    }
+    if name == "range" { a.open_range(rest.starts_with("m")); return done("") }
     if name == "again" { if a.lab.last.len() == 0 { return no("Nobody has been let in yet") }; a.lab_repeat(); return done("") }
     if name == "respawn" { a.sim.restaff(); return done("A fresh start for everybody") }
     if name == "alert" { a.sim.rouse(false); return done("They know where you are") }
@@ -738,7 +747,41 @@ priv fn seed_of(s: str) -> u64 {
     h
 }
 
+/// Rooms of the player's own.
+priv fn App.about_room(mut a: App, rest: str) -> Reply {
+    let (what, name) = halves(rest)
+    if what.len() == 0 {
+        let out: Vec<str> = []
+        for q in a.all_stored("room") { out.push(q.0.clone()) }
+        if out.len() == 0 { out.push("None yet. /room save den keeps this one") }
+        return tell(move out)
+    }
+    if name.len() > 16 || name.contains(" ") || name.contains("|") { return no("One short word for a name, please") }
+    if what == "save" {
+        if a.room_code().len() == 0 { return no("Only the test room itself can be kept") }
+        let got = a.keep_room(name)
+        return if got.len() > 0 { done("Kept. /room load $got brings it back") } else { no("Sixteen rooms are enough for anybody") }
+    }
+    if what == "share" {
+        let code = if name.len() > 0 { a.stored("room", name) } else { a.room_code() }
+        if code.len() == 0 { return no("There is no such room") }
+        a.share_code(code)
+        return done("Copied")
+    }
+    let code = a.stored("room", if what == "load" || what == "forget" { name } else { what })
+    if what == "forget" { if code.len() == 0 { return no("There is no such room") }; let _ = a.store_line("room", name, ""); return done("Forgotten") }
+    // Whatever else it is may be a room's name or a code.
+    if a.load_code(if code.len() > 0 { code } else { rest }) { done("There it is") } else { no(if what == "load" { "There is no such room" } else { "That is neither a room of yours nor a whole code" }) }
+}
+
 priv fn App.about_world(mut a: App, name: str, rest: str) -> Reply {
+    if name == "build" {
+        if a.sim.world.map != sim.LAB { return no("Only in the test room itself") }
+        a.lab.brush = B_WALL
+        a.start_laying()
+        return done("")
+    }
+    if name == "room" { return a.about_room(rest) }
     let out = a.sim.world.outdoors()
     let (ax, az) = (a.sim.me.aim_x, a.sim.me.aim_z)
     if (name == "time" || name == "weather") && !out { return no("There is no sky in here. /tp somewhere first") }

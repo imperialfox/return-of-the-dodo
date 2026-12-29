@@ -71,3 +71,34 @@ test "everybody waits while the room is arranged" {
     for i in 0..at.len() { if s.mobs[i].x != at[i] { moved = true } }
     assert moved
 }
+
+test "the range has four targets in plain view at five, ten, fifteen and twenty metres" {
+    let s = Sim.test_room(3)
+    for moving in [false, true] {
+        assert s.set_range(moving) && s.mobs.len() == 4
+        for i in 0..4u64 {
+            let far = dist(s.me.x, s.me.z, s.mobs[i].x, s.mobs[i].z)
+            assert (far - 5.0 * (i + 1).to_f32()).abs() < 0.5
+            assert s.world.sees(s.me.x, s.me.z, s.mobs[i].x, s.mobs[i].z)
+            // Nobody stands behind anybody else.
+            for k in 0..i { let turn = (yaw_of(s.mobs[i].x - s.me.x, s.mobs[i].z - s.me.z) - yaw_of(s.mobs[k].x - s.me.x, s.mobs[k].z - s.me.z)).abs(); assert turn > 0.08 }
+        }
+        let was = s.mobs[2].z
+        let gone: f32 = 0.0
+        for _i in 0..300u32 { s.tick(idle_intent()); gone = maxf(gone, (s.mobs[2].z - was).abs()) }
+        assert (gone > 1.0) == moving && s.me.hurt == 0.0
+    }
+}
+
+test "what a gun takes on paper is what it takes" {
+    for id in [G_PISTOL, G_SMG, G_CARB, G_BOLT, G_REVOLVER] {
+        let s = empty_room()
+        let _ = s.use_now(id)
+        let it = s.pro.worn[s.me.slot.to_u64()]
+        let _ = s.recruit(plain_recruit(BOAR), .None)
+        let (n, t) = s.paper_down(it, BOAR)
+        for _k in 0..n { assert s.mobs[0].mood != .Dead; s.mobs[0].mood = .Combat; s.hit_mob(0, fitted(it).dmg, s.defs[it.round.to_u64()].b, false, 0.0, 0.0) }
+        assert s.mobs[0].mood == .Dead || s.mobs[0].mood == .Flee
+        assert t >= 0.0 && (t == 0.0) == (n == 1)
+    }
+}

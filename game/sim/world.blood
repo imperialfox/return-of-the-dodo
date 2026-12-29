@@ -89,6 +89,8 @@ pub struct Station { pub kind: u32, pub x: f32, pub z: f32 }
 pub struct World {
     /// 0 is the Cane Coast, 1 the hideout, 2 the test room, 3 the Ebony Highlands, 4 the mill of horde mode.
     pub map: u32
+    /// The test room without its furniture.
+    pub bare: bool
     pub solids: Vec<Solid>
     pub props: Vec<Prop>
     pub buildings: Vec<Building>
@@ -117,7 +119,7 @@ pub struct World {
 
 pub fn blank(map: u32) -> World {
     World {
-        map, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
+        map, bare: false, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
         exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
         nav: [], head: [], refs: [],
     }
@@ -1022,23 +1024,29 @@ pub fn nest() -> World {
 }
 
 /// The test room: one long cellar with cover at every height, for trying things out.
-pub fn lab() -> World {
+pub fn lab() -> World { lab_of(false) }
+
+/// With what usually stands about in it, or with walls and lamps only.
+pub fn lab_of(bare: bool) -> World {
     let w = blank(LAB)
+    w.bare = bare
     w.house(-14.0, -10.0, 3.0, 4, "############################", "############################", "####################", "####################")
     // A side room, so there is a corner to be hunted round.
     w.wall(6.0, -10.0, false, "###DD###")
     w.wall(6.0, -2.0, true, "########")
-    w.square(.Sandbag, -4.6, 2.6, 0, 1.2, 0.4, 0.9)
-    w.square(.Sandbag, 3.4, 2.6, 0, 1.2, 0.4, 0.9)
-    w.square(.Sandbag, -9.6, -2.2, 1, 1.2, 0.4, 0.9)
-    w.square(.Sandbag, 0.6, -5.6, 0, 1.2, 0.4, 0.9)
-    w.square(.CrateStack, -6.0, -5.4, 0, 0.6, 0.6, 1.6)
-    w.square(.CrateStack, -4.7, -5.4, 0, 0.6, 0.6, 1.6)
-    w.square(.CrateStack, 9.6, 2.6, 0, 0.6, 0.6, 1.6)
-    w.square(.Shelf, -12.6, 5.0, 1, 1.6, 0.4, 1.9)
-    w.round(.Barrel, -0.8, -1.0, 0.0, 1.0, 0.38, 0.95)
-    w.keg(10.4, 6.8)
-    w.round(.Barrel, 11.2, 7.2, 1.9, 1.0, 0.38, 0.95)
+    if !bare {
+        w.square(.Sandbag, -4.6, 2.6, 0, 1.2, 0.4, 0.9)
+        w.square(.Sandbag, 3.4, 2.6, 0, 1.2, 0.4, 0.9)
+        w.square(.Sandbag, -9.6, -2.2, 1, 1.2, 0.4, 0.9)
+        w.square(.Sandbag, 0.6, -5.6, 0, 1.2, 0.4, 0.9)
+        w.square(.CrateStack, -6.0, -5.4, 0, 0.6, 0.6, 1.6)
+        w.square(.CrateStack, -4.7, -5.4, 0, 0.6, 0.6, 1.6)
+        w.square(.CrateStack, 9.6, 2.6, 0, 0.6, 0.6, 1.6)
+        w.square(.Shelf, -12.6, 5.0, 1, 1.6, 0.4, 1.9)
+        w.round(.Barrel, -0.8, -1.0, 0.0, 1.0, 0.38, 0.95)
+        w.keg(10.4, 6.8)
+        w.round(.Barrel, 11.2, 7.2, 1.9, 1.0, 0.38, 0.95)
+    }
     w.round(.Lamp, -8.0, 7.6, 0.0, 1.0, 0.12, 3.0)
     w.round(.Lamp, 7.6, -0.6, 0.0, 1.0, 0.12, 3.0)
     w.spot(0, -11.4, -8.8, 0, 1)

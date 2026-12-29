@@ -1,0 +1,321 @@
+/// Rooms of the player's own: what can be stood in the test room, a whole room written as a short code, and rooms made up at random.
+namespace sim
+
+/// Something solid stood in a place that the place does not know about. A recording has to stand it there again.
+/// `what` and `turn` came later, and may be missing.
+@derive(Copy, std.Json)
+pub struct Put { pub keg: bool, pub x: f32, pub z: f32, pub what: Option<u32>, pub turn: Option<bool> }
+
+pub const P_CRATE: u32 = 0
+pub const P_KEG: u32 = 1
+pub const P_WALL: u32 = 2
+pub const P_BAGS: u32 = 3
+
+/// Barrels have one bit each, and nobody needs more of the rest than this.
+pub const PUTS: u64 = 60
+priv const KEGS: u64 = 32
+
+pub fn put_of(kind: u32, x: f32, z: f32, turn: bool) -> Put { Put { keg: kind == P_KEG, x, z, what: if kind >= P_WALL { .Some(kind) } else { .None }, turn: if turn { .Some(true) } else { .None } } }
+pub fn Put.kind(q: Put) -> u32 { if q.what is .Some(k) { k } else if q.keg { P_KEG } else { P_CRATE } }
+pub fn Put.turned(q: Put) -> bool { q.turn is .Some(true) }
+/// Could the game have stood this one?
+fn Put.in_order(q: Put) -> bool { q.x.abs() < 64.0 && q.z.abs() < 64.0 && (if q.what is .Some(k) { !q.keg && k >= P_WALL && k <= P_BAGS } else { true }) }
+
+/// Half its size along x and z.
+pub fn Put.half(q: Put) -> (f32, f32) {
+    let (a, b): (f32, f32) = match q.kind() { 2 => (1.0, 0.15), 3 => (1.2, 0.4), 1 => (0.38, 0.38), _ => (0.5, 0.42) }
+    if q.turned() { (b, a) } else { (a, b) }
+}
+
+/// Stand these in the world: for one just put there, or for all that a recording had.
+pub fn Sim.stand(mut s: Sim, puts: [Put]) {
+    for q in puts {
+        if s.puts.len() >= PUTS || q.keg && s.world.kegs.len() >= KEGS { continue }
+        let (hx, hz) = q.half()
+        // Walls are as high as those of the room, though they are drawn cut off like them.
+        if q.keg { s.world.keg(q.x, q.z) } else { s.world.box(q.x, q.z, hx, hz, if q.kind() == P_WALL { 2.8 } else if q.kind() == P_BAGS { 0.9 } else { 0.8 }) }
+        s.puts.push(q)
+    }
+    if puts.len() > 0 { s.world.index() }
+}
+
+/// Clear ground for something solid, and not under anybody's feet.
+priv fn Sim.site(s: Sim, x: f32, z: f32) -> P2 {
+    let p = s.clear_spot(x, z)
+    if dist(p.x, p.z, s.me.x, s.me.z) > 1.1 { return p }
+    s.clear_spot(s.me.x + s.me.yaw.sin() * 1.8, s.me.z + s.me.yaw.cos() * 1.8)
+}
+
+/// A powder barrel here.
+pub fn Sim.set_keg(mut s: Sim, x: f32, z: f32) -> bool {
+    if !s.god || s.world.kegs.len() >= KEGS || s.puts.len() >= PUTS { return false }
+    let p = s.site(x, z)
+    s.stand([put_of(P_KEG, p.x, p.z, false)])
+    s.emit(.Drop, p.x, p.z, 0.0, 0.0)
+    true
+}
+
+/// A crate here, with as much in it as a place of this quality would have.
+pub fn Sim.set_crate(mut s: Sim, x: f32, z: f32, tier: u32) -> bool {
+    if !s.god || s.puts.len() >= PUTS { return false }
+    let p = s.site(x, z)
+    s.stand([put_of(P_CRATE, p.x, p.z, false)])
+    s.fill_crate(p, tier)
+    s.emit(.Drop, p.x, p.z, 0.0, 0.0)
+    true
+}
+
+priv fn Sim.fill_crate(mut s: Sim, p: P2, tier: u32) {
+    let b = bag(8)
+    for k in 0..6u64 { let it = s.roll_loot(minof(tier, 3)); b[k] = it }
+    s.caches.push(Cache { kind: 0, x: p.x, z: p.z, yaw: 0.0, items: move b, known: 0, search: 0.0, breed: 0 })
+}
+
+/// Walls and sandbags keep to a grid of half a metre, so that they meet.
+pub fn on_grid(p: P2) -> P2 { p2((p.x * 2.0 + 0.5).floor() * 0.5, (p.z * 2.0 + 0.5).floor() * 0.5) }
+
+/// A wall or a row of sandbags here, unless it would stand on somebody or outside the room.
+pub fn Sim.set_wall(mut s: Sim, kind: u32, x: f32, z: f32, turn: bool) -> bool {
+    if !s.god || s.world.map != LAB || s.puts.len() >= PUTS || kind != P_WALL && kind != P_BAGS { return false }
+    let p = on_grid(p2(x, z))
+    let q = put_of(kind, p.x, p.z, turn)
+    let (hx, hz) = q.half()
+    if p.x.abs() + hx > 14.0 || p.z.abs() + hz > 10.0 || within(q, s.me.x, s.me.z, 0.45) { return false }
+    for m in s.mobs { if m.mood != .Dead && within(q, m.x, m.z, 0.45) { return false } }
+    for o in s.puts { if o.kind() == kind && o.turned() == turn && dist(o.x, o.z, q.x, q.z) < 0.1 { return false } }
+    s.stand([q])
+    s.emit(.Drop, p.x, p.z, 0.0, 0.0)
+    true
+}
+
+/// Is this spot in it, or this near to it?
+pub fn within(q: Put, x: f32, z: f32, near: f32) -> bool { let (hx, hz) = q.half(); (x - q.x).abs() < hx + near && (z - q.z).abs() < hz + near }
+
+/// The room built again from nothing, with these things in it and everybody where they are.
+priv fn Sim.rebuild(mut s: Sim, bare: bool, puts: [Put]) {
+    s.world = lab_of(bare)
+    s.open = -1
+    s.focus = .None
+    s.puts.clear()
+    s.kegs = 0
+    s.stand(puts)
+}
+
+/// The room with its own crates, sandbags and shelf, or without them. What the player stood there stays.
+pub fn Sim.furnish(mut s: Sim, on: bool) -> bool {
+    if !s.god || s.world.map != LAB { return false }
+    let puts = s.puts.clone()
+    s.rebuild(!on, puts)
+    let _ = s.unstick()
+    true
+}
+
+/// Take away whatever the player put here: an enemy, or something that stands. What the room came with stays.
+pub fn Sim.take_up(mut s: Sim, x: f32, z: f32) -> bool {
+    if !s.god { return false }
+    let who = s.nearest_foe(x, z)
+    if who >= 0 && dist(s.mobs[who.to_u64()].x, s.mobs[who.to_u64()].z, x, z) < 0.9 {
+        // Bodies and the like know their owner by number, so nobody moves up.
+        let i = who.to_u64()
+        let _ = s.mobs.try_remove(i)
+        s.shots.clear()
+        s.shoves.clear()
+        s.caches.retain({ c => c.kind != 5 })
+        s.focus = .None
+        s.open = -1
+        return true
+    }
+    if s.world.map != LAB { return false }
+    let at = -1i64
+    for i in 0..s.puts.len() { if within(s.puts[i], x, z, 0.3) { at = i.to_i64() } }
+    if at < 0 { return false }
+    let gone = s.puts[at.to_u64()]
+    let left: Vec<Put> = []
+    for i in 0..s.puts.len() { if i != at.to_u64() { left.push(s.puts[i]) } }
+    s.caches.retain({ c => c.kind != 0 || dist(c.x, c.z, gone.x, gone.z) > 0.05 })
+    s.rebuild(s.world.bare, left)
+    true
+}
+
+// ── a whole room ─────────────────────────────────────────────────────────────────
+
+/// Everything about a room that is worth keeping. The guns are the two in hand.
+pub struct Layout { pub bare: bool, pub at: P2, pub guns: [u32; 2], pub puts: Vec<Put>, pub foes: Vec<(Recruit, P2)> }
+
+/// Guns, health and occupations by the numbers they have in a code. New ones only at the end.
+priv const C_GUNS: [u32; 7] = [0, G_PISTOL, G_SMG, G_SHOT, G_CARB, G_BOLT, G_REVOLVER]
+priv const C_STOUT: [f32; 5] = [1.0, 0.5, 2.0, 5.0, 20.0]
+priv const C_POSTS: [u32; 5] = [0, DUMMY, PACER, CROSSER, ASLEEP]
+priv const FOES: u64 = 60
+
+/// The room as it is now. Only the test room itself can be kept: the island is the same for everybody already.
+pub fn Sim.layout(s: Sim) -> Option<Layout> {
+    if !s.god || s.world.map != LAB { return .None }
+    let foes: Vec<(Recruit, P2)> = []
+    for m in s.mobs {
+        if m.mood == .Dead || foes.len() >= FOES { continue }
+        let post: u32 = 0
+        for k in C_POSTS { if k == m.post { post = k } }
+        foes.push((Recruit { kind: m.kind, gun: if m.arm is .Some(g) { g } else { 0 }, stout: if m.stout is .Some(k) { k } else { 1.0 }, post }, p2(m.x, m.z)))
+    }
+    .Some(Layout { bare: s.world.bare, at: p2(s.me.x, s.me.z), guns: [s.pro.worn[0].id, s.pro.worn[1].id], puts: s.puts.clone(), foes })
+}
+
+/// Make the room this one: everybody else out, everything else gone.
+pub fn Sim.arrange(mut s: Sim, l: Layout) -> bool {
+    if !s.god || s.world.map != LAB { return false }
+    s.dismiss()
+    s.caches.clear()
+    s.rebuild(l.bare, l.puts)
+    s.fill_caches()
+    for q in l.puts { if q.kind() == P_CRATE { s.fill_crate(p2(q.x, q.z), 1) } }
+    s.scents.clear()
+    s.me = new_player(l.at)
+    s.me.yaw = PI
+    let _ = s.unstick()
+    for i in 0..2u64 {
+        if !is_gun(l.guns[i]) { continue }
+        s.pro.worn[i] = loaded(l.guns[i], 1.0)
+        let round = plain_round(gun_of(l.guns[i]).cal)
+        if bag_count(s.pro.pack, round) == 0 { let _ = s.conjure(round) }
+    }
+    s.me.slot = 0
+    for f in l.foes { let _ = s.recruit(f.0, .Some(f.1)) }
+    s.events.clear()
+    true
+}
+
+// ── codes ─────────────────────────────────────────────────────────────────────────
+
+/// Letters and figures that are not mistaken for one another, five bits each. Capitals are as good.
+priv const LETTERS32: str = "0123456789abcdefghjkmnpqrstvwxyz"
+priv const VERSION: u32 = 1
+
+priv struct Bits { v: Vec<u8>, at: u64 }
+priv fn Bits.put(mut b: Bits, x: u32, n: u32) { for i in 0..n { b.v.push(((x >> i) & 1).to_u8()) } }
+/// Past the end there is nothing but noughts. Whoever reads checks `at` afterwards.
+priv fn Bits.take(mut b: Bits, n: u32) -> u32 {
+    let x: u32 = 0
+    for i in 0..n { if b.at < b.v.len() { x |= b.v[b.at].to_u32() << i }; b.at += 1 }
+    x
+}
+/// A quarter of a metre at a time.
+priv fn Bits.spot(mut b: Bits, x: f32, z: f32) { b.put(clampf((x + 14.0) * 4.0 + 0.5, 0.0, 127.0).to_u32(), 7); b.put(clampf((z + 10.0) * 4.0 + 0.5, 0.0, 127.0).to_u32(), 7) }
+priv fn Bits.where(mut b: Bits) -> P2 { let x = b.take(7).to_f32() * 0.25 - 14.0; let z = b.take(7).to_f32() * 0.25 - 10.0; p2(x, z) }
+
+/// Ten bits that change when a letter does.
+priv fn check_of(v: [u8]) -> u32 {
+    let h: u32 = 2166136261
+    for b in v { h = (h ^ (b.to_u32() + 1)).wrapping_mul(16777619) }
+    (h ^ (h >> 10) ^ (h >> 20)) & 1023
+}
+
+priv fn place_in(v: [u32], x: u32) -> u32 { for i in 0..v.len() { if v[i] == x { return i.to_u32() } }; 0 }
+
+pub fn Layout.code(l: Layout) -> str {
+    let b = Bits { v: [], at: 0 }
+    b.put(VERSION, 5)
+    b.put(if l.bare { 1 } else { 0 }, 1)
+    b.spot(l.at.x, l.at.z)
+    for g in l.guns { b.put(place_in(C_GUNS, g), 3) }
+    b.put(l.puts.len().to_u32(), 6)
+    b.put(l.foes.len().to_u32(), 6)
+    for q in l.puts { b.put(q.kind(), 3); b.put(if q.turned() { 1 } else { 0 }, 1); b.spot(q.x, q.z) }
+    for (r, p) in l.foes {
+        let k: u32 = 0
+        for i in 0..C_STOUT.len() { if (C_STOUT[i] - r.stout).abs() < 0.01 { k = i.to_u32() } }
+        b.put(r.kind, 4)
+        b.put(place_in(C_GUNS, r.gun), 3)
+        b.put(k, 3)
+        b.put(place_in(C_POSTS, r.post), 3)
+        b.spot(p.x, p.z)
+    }
+    let sum = check_of(b.v)
+    b.put(sum, 10)
+    let out: Vec<u8> = []
+    b.at = 0
+    while b.at < b.v.len() { let k = b.take(5); out.push(LETTERS32.byte(k.to_u64())) }
+    std.text.from_utf8_lossy(out)
+}
+
+/// The room a code stands for, or nothing if a letter is wrong. Spaces and dashes do not count.
+pub fn read_code(text: str) -> Option<Layout> {
+    if text.len() > 2000 { return .None }
+    let b = Bits { v: [], at: 0 }
+    let n: u64 = 0
+    for i in 0..text.len() {
+        let c = text.byte(i)
+        if c == ' ' || c == '-' || c == '\n' || c == '\r' { continue }
+        if c >= 'A' && c <= 'Z' { c += 32 }
+        if c == 'o' { c = '0' }
+        if c == 'i' || c == 'l' { c = '1' }
+        let at = -1i32
+        for k in 0..32u64 { if LETTERS32.byte(k) == c { at = k.to_i32() } }
+        if at < 0 { return .None }
+        b.put(at.to_u32(), 5)
+        n += 1
+    }
+    if n < 8 || b.take(5) != VERSION { return .None }
+    let bare = b.take(1) == 1
+    let at = b.where()
+    let (g, h) = (b.take(3), b.take(3))
+    if g > 6 || h > 6 { return .None }
+    let (puts, foes) = (b.take(6), b.take(6))
+    if puts.to_u64() > PUTS || foes.to_u64() > FOES { return .None }
+    let l = Layout { bare, at, guns: [C_GUNS[g.to_u64()], C_GUNS[h.to_u64()]], puts: [], foes: [] }
+    for _i in 0..puts {
+        let kind = b.take(3)
+        let turn = b.take(1) == 1
+        let p = b.where()
+        if kind > P_BAGS { return .None }
+        l.puts.push(put_of(kind, p.x, p.z, turn))
+    }
+    for _i in 0..foes {
+        let (kind, gun, k, post) = (b.take(4), b.take(3), b.take(3), b.take(3))
+        let p = b.where()
+        if kind >= BREEDS.len().to_u32() || gun > 6 || k > 4 || post > 4 { return .None }
+        l.foes.push((Recruit { kind, gun: C_GUNS[gun.to_u64()], stout: C_STOUT[k.to_u64()], post: C_POSTS[post.to_u64()] }, p))
+    }
+    let read = b.at
+    let sum = b.take(10)
+    // Every bit has to be there, and no more than fill the last letter.
+    if b.at > b.v.len() || b.v.len() - b.at >= 5 || check_of(b.v[0..read]) != sum { return .None }
+    .Some(move l)
+}
+
+// ── challenges ───────────────────────────────────────────────────────────────────
+
+/// Who may turn up, and what each is worth. Bosses count for several.
+priv const RIVALS: [(u32, u32); 7] = [(CLERK, 2), (TEMP, 1), (AUDITOR, 3), (MACAQUE, 2), (BOAR, 5), (TRACKER, 5), (FACTOR, 8)]
+
+/// A fight made up from a number: the same number is the same fight.
+pub fn challenge(n: u32) -> Layout {
+    let r = Rng.new(n.to_u64() * 7919 + 17)
+    let l = Layout { bare: r.chance(0.6), at: p2(0.0, 7.0), guns: [0, 0], puts: [], foes: [] }
+    let a = r.pick(6)
+    let b = (a + 1 + r.pick(5)) % 6
+    l.guns = [C_GUNS[a + 1], C_GUNS[b + 1]]
+    // Cover on a loose grid, clear of the middle of the south wall where the dodo comes in, and of the side room.
+    for ix in 0..5u64 { for iz in 0..4u64 {
+        if !r.chance(0.55) { continue }
+        let (x, z) = (-11.0 + ix.to_f32() * 4.0 + r.range(-0.6, 0.6), -7.0 + iz.to_f32() * 3.6 + r.range(-0.5, 0.5))
+        if dist(x, z, 0.0, 7.0) < 3.0 { continue }
+        let k = r.pick(10)
+        let kind = if k < 4 { P_WALL } else if k < 7 { P_BAGS } else if k < 9 { P_CRATE } else { P_KEG }
+        let p = on_grid(p2(x, z))
+        l.puts.push(put_of(kind, p.x, p.z, kind >= P_WALL && r.chance(0.5)))
+    } }
+    let left = 7 + r.pick(9).to_u32()
+    // One gun for the lot of them, now and then.
+    let same = if r.chance(0.35) { C_GUNS[r.pick(6) + 1] } else { 0u32 }
+    while left > 0 && l.foes.len() < 12 {
+        let (kind, cost) = RIVALS[r.pick(RIVALS.len())]
+        // Whatever is left over is spent on temps.
+        if cost > left { kind = TEMP; cost = 1 }
+        left -= cost
+        let x = r.range(-12.0, 4.0)
+        let z = r.range(-9.0, 0.0)
+        l.foes.push((Recruit { kind, gun: if breed(kind).gun != 0 { same } else { 0 }, stout: 1.0, post: 0 }, p2(x, z)))
+    }
+    move l
+}

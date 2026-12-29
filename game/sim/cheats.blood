@@ -92,7 +92,7 @@ pub fn Sim.spellbound(mut s: Sim, i: u64, dt: f32) -> bool {
     if is_target(post) || post == ASLEEP {
         s.soothe(i)
         if is_target(post) && s.mobs[i].flash <= 0.0 { s.mobs[i].hp = minf(s.mobs[i].hp + s.whole(i) * dt * 0.5, s.whole(i)) }
-        if post == PACER { s.pace_about(i, dt) } else { s.mobs[i].speed = 0.0 }
+        if paces(post) { s.pace_about(i, dt) } else { s.mobs[i].speed = 0.0 }
         return true
     }
     if s.bent(C_FREEZE) { s.mobs[i].speed = 0.0; return true }
@@ -146,13 +146,16 @@ priv fn Sim.pull(mut s: Sim) {
     }
 }
 
+/// What tells this from any other mending.
+pub const STOOD_UP: f32 = 1.0
+
 /// A mortal dodo in the test room has run out of health.
 pub fn Sim.stand_up(mut s: Sim, cause: str) {
     s.me.hp = s.max_hp()
     s.me.bleed = 0.0
     s.me.hurt = 0.0
     s.say("$cause got you. Up you get.")
-    s.emit(.Healed, s.me.x, s.me.z, 0.0, 0.0)
+    s.emit(.Healed, s.me.x, s.me.z, 0.0, STOOD_UP)
 }
 
 /// Through walls, but not off the edge of the world.
@@ -405,51 +408,6 @@ pub fn Sim.box_up(mut s: Sim) -> bool {
 }
 
 // ── the world ──────────────────────────────────────────────────────────
-
-/// Something solid stood in a place that the place does not know about. A recording has to stand it there again.
-@derive(Copy, std.Json)
-pub struct Put { pub keg: bool, pub x: f32, pub z: f32 }
-
-/// Barrels have one bit each, and nobody needs more crates than this.
-priv const PUTS: u64 = 40
-
-/// Stand these in the world: for one just put there, or for all that a recording had.
-pub fn Sim.stand(mut s: Sim, puts: [Put]) {
-    for q in puts {
-        if s.puts.len() >= PUTS || q.keg && s.world.kegs.len() >= 32 { continue }
-        if q.keg { s.world.keg(q.x, q.z) } else { s.world.box(q.x, q.z, 0.5, 0.42, 0.8) }
-        s.puts.push(q)
-    }
-    if puts.len() > 0 { s.world.index() }
-}
-
-/// Clear ground for something solid, and not under anybody's feet.
-priv fn Sim.site(s: Sim, x: f32, z: f32) -> P2 {
-    let p = s.clear_spot(x, z)
-    if dist(p.x, p.z, s.me.x, s.me.z) > 1.1 { return p }
-    s.clear_spot(s.me.x + s.me.yaw.sin() * 1.8, s.me.z + s.me.yaw.cos() * 1.8)
-}
-
-/// A powder barrel here.
-pub fn Sim.set_keg(mut s: Sim, x: f32, z: f32) -> bool {
-    if !s.god || s.world.kegs.len() >= 32 || s.puts.len() >= PUTS { return false }
-    let p = s.site(x, z)
-    s.stand([Put { keg: true, x: p.x, z: p.z }])
-    s.emit(.Drop, p.x, p.z, 0.0, 0.0)
-    true
-}
-
-/// A crate here, with as much in it as a place of this quality would have.
-pub fn Sim.set_crate(mut s: Sim, x: f32, z: f32, tier: u32) -> bool {
-    if !s.god || s.puts.len() >= PUTS { return false }
-    let p = s.site(x, z)
-    s.stand([Put { keg: false, x: p.x, z: p.z }])
-    let b = bag(8)
-    for k in 0..6u64 { let it = s.roll_loot(minof(tier, 3)); b[k] = it }
-    s.caches.push(Cache { kind: 0, x: p.x, z: p.z, yaw: 0.0, items: move b, known: 0, search: 0.0, breed: 0 })
-    s.emit(.Drop, p.x, p.z, 0.0, 0.0)
-    true
-}
 
 /// A rope across the way ahead with something on the end of it, tied already and paid for by nobody.
 pub fn Sim.rig_trap(mut s: Sim, what: u32) -> bool {

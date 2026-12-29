@@ -3,10 +3,13 @@ namespace sim
 
 /// A post like `DUMMY`, for one that walks to and fro to be shot at.
 pub const PACER: u32 = 9997
+/// The same across the range, where there is less room.
+pub const CROSSER: u32 = 9996
 priv const BEAT: f32 = 3.5
 
 /// Only there to be hit: it never falls, and is whole again soon after.
-pub fn is_target(post: u32) -> bool { post == DUMMY || post == PACER }
+pub fn is_target(post: u32) -> bool { post == DUMMY || paces(post) }
+pub fn paces(post: u32) -> bool { post == PACER || post == CROSSER }
 
 /// What to let in. Gun 0 is the one it always has, `stout` is how many times its usual health.
 @derive(Copy)
@@ -46,8 +49,39 @@ pub fn Sim.recruit(mut s: Sim, r: Recruit, at: Option<P2>) -> bool {
 
 /// To and fro along its beat, turning round at the ends and at anything in the way.
 fn Sim.pace_about(mut s: Sim, i: u64, dt: f32) {
-    let to = s.mobs[i].hx + s.mobs[i].side * BEAT
-    let z = s.mobs[i].hz
-    let m = s.stride(i, to, z, breed(s.mobs[i].kind).walk * 1.6, false, dt)
-    if (s.mobs[i].x - to).abs() < 0.2 || m < 0.002 && s.mobs[i].t > 0.4 { s.mobs[i].side = 0.0 - s.mobs[i].side; s.mobs[i].t = 0.0 }
+    let q = s.mobs[i]
+    let over = q.side * (if q.post == PACER { BEAT } else { 1.6 })
+    let to = if q.post == PACER { p2(q.hx + over, q.hz) } else { p2(q.hx, q.hz + over) }
+    let m = s.stride(i, to.x, to.z, breed(q.kind).walk * 1.6, false, dt)
+    if dist(s.mobs[i].x, s.mobs[i].z, to.x, to.z) < 0.2 || m < 0.002 && s.mobs[i].t > 0.4 { s.mobs[i].side = 0.0 - s.mobs[i].side; s.mobs[i].t = 0.0 }
+}
+
+/// Where to stand, and a target at five, ten, fifteen and twenty metres, none of them behind another.
+pub const STAND: P2 = P2 { x: 9.0, z: 6.0 }
+pub const RANGE: [P2; 4] = [P2 { x: 4.6, z: 8.4 }, P2 { x: -0.9, z: 7.6 }, P2 { x: -6.0, z: 5.6 }, P2 { x: -10.8, z: 3.6 }]
+
+/// The test room as a shooting range. Only there: nowhere else has the floor for it.
+pub fn Sim.set_range(mut s: Sim, moving: bool) -> bool {
+    if !s.god || s.world.map != LAB { return false }
+    s.dismiss()
+    for p in RANGE { let _ = s.recruit(Recruit { kind: CLERK, gun: 0, stout: 1.0, post: if moving { CROSSER } else { DUMMY } }, .Some(p)) }
+    s.scents.clear()
+    s.me.x = STAND.x
+    s.me.z = STAND.z
+    s.me.px = STAND.x
+    s.me.pz = STAND.z
+    s.me.vx = 0.0
+    s.me.vz = 0.0
+    s.me.yaw = -PI * 0.5
+    true
+}
+
+/// What a gun takes to fell one of these if every round goes in close by: how many shots, and how long from the first to the last.
+pub fn Sim.paper_down(s: Sim, it: Item, kind: u32) -> (u32, f32) {
+    let g = fitted(it)
+    let one = g.dmg * g.pellets.to_f32() * soak(breed(kind).armour, s.defs[it.round.to_u64()].b)
+    let n = maxf((s.full_hp(kind) / one).ceil(), 1.0).to_u32()
+    let t = (n - 1).to_f32() * g.gap + ((n - 1) / g.mag).to_f32() * g.reload
+    if g.burst == 3 { t += ((n - 1) / 3).to_f32() * 0.22 }
+    (n, t)
 }

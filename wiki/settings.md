@@ -83,13 +83,16 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 - "Leave" in "Play together" takes you back to your own Nest. So does going up the hatch alone.
 
 ## The test room
-<!-- also: practice restart reset undo repeat favourite favourites god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->
+<!-- also: practice shooting range dps timer compare build own room level editor share code custom challenge restart reset undo repeat favourite favourites god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->
 
-Open it from the title screen or the pause menu. Nothing there can hurt you, nothing leaves with you, and your real game waits untouched. The Map control opens its menu, which has three pages. LB and RB turn them on a controller.
+Open it from the title screen or the pause menu. Nothing there can hurt you, nothing leaves with you, and your real game waits untouched. The Map control opens its menu, which has five pages. LB and RB turn them on a controller.
 
 - **Items:** everything in the game, to hold, wear, eat or pocket. The magnifying glass finds things by any name people use for them. The heart keeps a favourite, and "Recent" has what you used last. "Unlimited ammo" keeps every gun full: no reloading, no wear.
 - **Enemies:** choose who, how many, how healthy, with which gun, and what they do. They can do their job, stand still, walk to and fro or sleep. Whoever stands still or walks to and fro is a target and never falls over.
 - **Placing them:** with "Where I point" you click the floor, tap it, or aim and press RT, once for each. Everybody waits until you choose "Done", or press B.
+- **Range:** targets at 5, 10, 15 and 20 metres, standing or moving, with your place to shoot from. While the readings are on, the screen shows your damage a second, your share of hits, and how long the last one took to go down. The page itself sets both guns side by side, first on paper and then as you shoot them, with a list of what landed. The arrows put another gun in either hand.
+- **Rooms:** "Build" puts up walls, sandbags, crates and powder barrels where you point, and "Take away" removes them again. R turns a wall, X on a controller. "Keep this room" saves it, with everybody in it, and one press brings it back. "Share" copies the room as a short code, and "Type a code" makes a room out of one. The buttons on the right are shortcuts, and on a keyboard each can have its own key.
+- **Challenges:** "Random challenge" makes up a fight in which you can be hurt, and times it. Each has a number, and the same number is the same fight: `challenge 42`.
 - **Places:** any named place, straight to a boss or a Tracker, the weather, the light, slow motion, and how worn the clerks are.
 - **Undo** reverses the last thing you did to the room, up to twenty times. **Reset** returns everybody to where they stood when you last arranged it, fills your guns and mends you. On a keyboard U undoes, Backspace resets, and J lets in the last lot again. On a touch screen there is a Reset button beside the action.
 - "Start again" in the pause menu begins the place anew, with the same gear in hand.

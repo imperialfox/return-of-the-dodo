@@ -203,8 +203,9 @@ pub fn Scene.undress(mut c: Scene) { c.map = 9 }
 
 /// Lay out a map's scenery, sorted by model so each kind is one draw.
 pub fn Scene.dress(mut c: Scene, w: sim.World) {
-    if c.map == w.map { return }
-    c.map = w.map
+    let map = w.map + (if w.bare { 100 } else { 0 })
+    if c.map == map { return }
+    c.map = map
     c.snap = true
     c.sways.clear()
     c.cloth.clear()

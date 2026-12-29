@@ -135,6 +135,7 @@ class Host {
     if (asks & 4096) navigator.clipboard?.writeText(this.post.link()).catch(() => {});
     if (asks & 65536) this.store.put('night', this.take(12)).catch(() => {});
     if (asks & 131072) this.snap();
+    if (asks & 262144) navigator.clipboard?.writeText(this.take(13)).catch(() => {}); // a room's code
     if (asks & 32) this.afresh();
   }
 

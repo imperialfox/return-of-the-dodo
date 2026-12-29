@@ -7,8 +7,10 @@ pub const LAB_TALL: f32 = 660.0
 /// The pages of the menu, in the order of their tabs.
 pub const L_GOODS: u32 = 0
 pub const L_FOES: u32 = 1
-pub const L_PLACES: u32 = 2
-priv const TABS: [(str, u32); 3] = [("Items", 3640), ("Enemies", 3641), ("Places", 3130)]
+pub const L_RANGE: u32 = 2
+pub const L_ROOMS: u32 = 3
+pub const L_PLACES: u32 = 4
+priv const TABS: [(str, u32); 5] = [("Items", 3640), ("Enemies", 3641), ("Range", 3642), ("Rooms", 3643), ("Places", 3130)]
 
 /// How many steps can be undone.
 priv const STEPS: u64 = 20
@@ -37,10 +39,22 @@ pub struct Lab {
     pub by_hand: bool
     pub tap: i32, pub tap_x: f32, pub tap_y: f32, pub tap_t: f32
     pub told: bool
+    /// What the shooting range has measured. See lab_range.blood.
+    pub gauge: Gauge
+    /// What a press puts down, and which way round. See lab_rooms.blood.
+    pub brush: u32
+    pub turn: bool
+    /// The challenge being fought, if any, and the best times so far.
+    pub quest: Vec<Quest>
+    pub times: Vec<(u32, f32)>
+    /// Text for the host to copy, the room about to be forgotten, and the line waiting for a key: both count from 1.
+    pub copy: str
+    pub sure: u64
+    pub catching: u32
 }
 
 pub fn Lab.new() -> Lab {
-    Lab { page: 0, sort: 0, say: "", asking: false, field: [], recent: [], past: [], mark: "", due: false, who: sim.plain_recruit(0), many: 1, lots: false, last: [], laying: false, by_hand: false, tap: NO_FINGER, tap_x: 0.0, tap_y: 0.0, tap_t: 0.0, told: false }
+    Lab { page: 0, sort: 0, say: "", asking: false, field: [], recent: [], past: [], mark: "", due: false, who: sim.plain_recruit(0), many: 1, lots: false, last: [], laying: false, by_hand: false, tap: NO_FINGER, tap_x: 0.0, tap_y: 0.0, tap_t: 0.0, told: false, gauge: Gauge.new(false), brush: B_FOE, turn: false, quest: [], times: [], copy: "", sure: 0, catching: 0 }
 }
 
 pub fn App.testing(a: App) -> bool { a.kept.len() > 0 && !a.watching() && !a.sim.is_horde() }
@@ -93,7 +107,7 @@ pub fn App.settle(mut a: App, s: Screen) {
 /// Where the raid clock would be.
 pub fn App.lab_sign(mut a: App) {
     let size: f32 = if a.ui.small { 15.0 } else { 19.0 }
-    let s = if a.spy_sign().len() > 0 { a.spy_sign() } else if a.lab_time == 0.0 { "Test room, time stopped" } else if a.lab_time < 1.0 { "Test room, slow motion" } else if a.sim.bent(sim.C_MORTAL) { "Test room, god mode off" } else { "Test room, god mode" }
+    let s = if a.spy_sign().len() > 0 { a.spy_sign() } else if a.lab.quest.len() > 0 { a.quest_sign() } else if a.lab_time == 0.0 { "Test room, time stopped" } else if a.lab_time < 1.0 { "Test room, slow motion" } else if a.sim.bent(sim.C_MORTAL) { "Test room, god mode off" } else { "Test room, god mode" }
     let w = a.ui.width(HEAD, size, s) + 28.0
     let x = a.ui.w * 0.5 - w * 0.5
     a.ui.fill(rect(x, a.ui.t + 10.0, w, size + 14.0), INK, 0.8, 11.0)
@@ -231,7 +245,7 @@ pub fn App.lab_note(mut a: App) {
 }
 
 /// The same before something that changes who or what is in the room. Reset goes back to just after the last of these.
-pub fn App.lab_change(mut a: App) { a.lab_note(); a.lab.due = true }
+pub fn App.lab_change(mut a: App) { a.lab_note(); a.lab.due = true; a.lab.quest.clear() }
 
 /// The room is now this. Answers false when the text makes no sense.
 priv fn App.lab_restore(mut a: App, text: str) -> bool {
@@ -254,7 +268,7 @@ pub fn App.lab_before(mut a: App, text: str) -> bool {
     if i >= 0 && !text.contains("|") && word != "repeat" {
         let c = command(i.to_u64())
         // These do not change the room, or see to it themselves.
-        if c.free || c.name == "again" || c.name == "count" || c.name == "status" || c.group == TOOLS && c.name != "load" { return false }
+        if c.free || c.name == "again" || c.name == "range" || c.name == "challenge" || c.name == "room" || c.name == "build" || c.name == "count" || c.name == "status" || c.group == TOOLS && c.name != "load" { return false }
         if c.group == YOU || c.group == GOODS { a.lab_note(); return true }
     }
     a.lab_change()
@@ -272,6 +286,7 @@ pub fn App.lab_undo(mut a: App) -> bool {
     let text = a.lab.past.pop() catch { _ => return false }
     if !a.lab_restore(text) { return false }
     a.lab.due = true
+    a.lab.quest.clear()
     let key = a.lab_key("U")
     a.report("Undone$key")
     true
@@ -291,6 +306,8 @@ pub fn App.lab_reset(mut a: App) {
     a.sim.set_endless(endless)
     a.sim.mend_all()
     a.sim.refill()
+    // A challenge begins again.
+    if a.lab.quest.len() > 0 { let _ = a.sim.bend(sim.C_MORTAL, true); a.lab.quest[0].from = a.sim.t; a.lab.quest[0].falls = 0; a.lab.quest[0].done = -1.0 }
     if a.screen == .Lab { a.open(.Play) }
     let key = a.lab_key("Backspace")
     a.report("Everybody back in place$key")
@@ -318,6 +335,7 @@ pub fn App.lab_tick(mut a: App) {
 pub fn App.lab_keys(mut a: App) -> bool {
     if !a.testing() || a.screen != .Play && a.screen != .Lab { return false }
     if a.lab.laying && a.screen == .Play { if a.lay_keys() { return true } }
+    if a.caught_key() { return true }
     // The search is shut first, then the menu.
     if a.screen == .Lab && a.lab.asking && a.ui.back { a.lab_ask(false); return true }
     for (k, what) in [(letter('U'), 0u32), (letter('J'), 1), (K_BACK, 2)] {
@@ -358,13 +376,15 @@ pub fn App.lab_panel(mut a: App) {
     if a.ui.button(3528, rect(right - h - 4.0, y, h + 4.0, h), "/", INK2, true) { a.open_line(); return }
     if a.ui.button(3646, rect(right - h - 9.0 - w, y, w, h), "Reset", INK2, true) { a.lab_reset(); return }
     if a.ui.button(3645, rect(right - h - 14.0 - w * 2.0, y, w, h), "Undo", INK2, some) { let _ = a.lab_undo(); a.hear(); return }
-    if a.lab.page == L_PLACES { a.lab_travel(b) } else if a.lab.page == L_FOES { a.lab_foes(b) } else { a.lab_goods(b) }
+    if a.lab.page == L_PLACES { a.lab_travel(b) } else if a.lab.page == L_FOES { a.lab_foes(b) } else if a.lab.page == L_RANGE { a.lab_range(b) } else if a.lab.page == L_ROOMS { a.lab_rooms(b) } else { a.lab_goods(b) }
     // The clock is stopped, so nothing else will pass these sounds on.
     a.hear()
 }
 
 priv fn App.turn_to(mut a: App, page: u32) {
     a.lab.page = page
+    a.lab.sure = 0
+    a.lab.catching = 0
     a.lab.asking = false
     a.ui.focus = 0
     a.ui.clicks.push(1)
