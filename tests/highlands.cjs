@@ -75,7 +75,12 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  highla
 
   // Home by the goat track, for a dodo that carries little.
   // The guards at the bridge may have hurt it by now, so it starts again from the first minute.
-  await page.evaluate((t) => dodo.give(0, t), unhurt); await step(10); if ((await read()).screen === 9) await hit(600);
+  // Shut on a trip that starts beside it, and open on any other.
+  const bar = (k) => page.evaluate(([t, k]) => { const [, v] = t.split(' '), o = JSON.parse(t.slice(t.indexOf('{'))); o.raid.forEach((r) => { r.mobs = []; r.rig.barred = k; }); const b = JSON.stringify(o); let h = 0xcbf29ce484222325n; for (const c of new TextEncoder().encode(b)) h = ((h ^ BigInt(c)) * 0x100000001b3n) & 0xffffffffffffffffn; if (!dodo.give(0, `DODO ${v} ${h} ${b}`)) throw new Error('refused'); }, [unhurt, k]);
+  await bar(1); await step(10); if ((await read()).screen === 9) await hit(600);
+  await warp(55.4, 6); await step(400); s = await read(); await g.shot(`${out}/high_${how}_shut.jpg`);
+  check(s.phase === 1, 'the way out that is shut stays shut', s);
+  await bar(0); await step(10); if ((await read()).screen === 9) await hit(600);
   await warp(55.4, 6); await step(200); await g.shot(`${out}/high_${how}_goat.jpg`); await step(200); s = await read();
   check(s.phase === 2 && s.escapes === 1, 'the goat track leads home', s);
 

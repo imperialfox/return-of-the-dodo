@@ -6,13 +6,17 @@ pub const WAYS_SHOWN: f32 = 6.0
 /// What a way out still wants, or nothing if you could go now.
 pub fn App.exit_wants(a: App, i: i32) -> str {
     if a.sim.exit_ready(i) { return "" }
+    if i == a.sim.barred { return "shut today" }
     match a.sim.world.exits[i.to_u64()].kind {
         0 => if a.sim.boat < 900.0 { "in ${clock(a.sim.boat + 0.9)}" } else { "not called yet" }
-        1 => "you are too heavy"
+        1 => a.too_full()
         3 => if a.sim.warming() { "in ${clock(a.sim.steam + 0.9)}" } else { "start the sawmill's engine" }
         _ => "${sim.FARE} rupees"
     }
 }
+
+/// How full the pockets are against what fits through.
+pub fn App.too_full(a: App) -> str { "pockets ${tenth(a.sim.pocket_weight())} of ${sim.SLIM} kg" }
 
 pub fn App.show_ways(mut a: App) { a.ways = if a.ways > 0.4 { 0.4 } else { WAYS_SHOWN }; a.ui.clicks.push(1) }
 
@@ -40,7 +44,7 @@ pub fn App.ways_list(mut a: App) -> bool {
         let wants = a.exit_wants(i.to_i32())
         let ready = wants.len() == 0
         let (x1, y1, _q) = a.place(e.x, a.sim.world.y(e.x, e.z) + 0.6, e.z)
-        a.ui.dart(b.x + 20.0, y, 8.5, sim.PI - (x1 - cx).atan2(y1 - cy), if ready { LEAF } else { GOLD }, k)
+        a.ui.dart(b.x + 20.0, y, 8.5, sim.PI - (x1 - cx).atan2(y1 - cy), if ready { LEAF } else if i.to_i32() == a.sim.barred { RED } else { GOLD }, k)
         let say = if ready { "open" } else { wants }
         a.ui.text(HEAD, size, b.x + 38.0, y, names[e.kind.to_u64()].0, CREAM, k, .Left)
         a.ui.text(BODY, size, b.x + w * 0.62, y, "${a.to_exit(i).to_u32()} m", CREAM, k * 0.95, .Right)

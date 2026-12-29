@@ -691,8 +691,9 @@ priv fn App.map_of(mut a: App, w: sim.World) {
     }
     for k in 0..w.exits.len() {
         let (n, t) = place.ways[k]
-        a.ui.sym(17.0, x + 8.0, y + 6.0, S_EXIT, LEAF, 1.0)
-        a.ui.text(HEAD, 17.0, x + 22.0, y + 6.0, n, CREAM, 1.0, .Left)
+        let shut = a.no_way(w, k)
+        a.ui.sym(17.0, x + 8.0, y + 6.0, S_EXIT, if shut { RED } else { LEAF }, 1.0)
+        a.ui.text(HEAD, 17.0, x + 22.0, y + 6.0, if shut { "$n, shut today" } else { n }, CREAM, 1.0, .Left)
         y += 20.0 + a.ui.para(BODY, size, x, y + 18.0, ww, t, if live { CREAM } else { DIM }, if live { 0.85 } else { 1.0 }) + gap
     }
 }

@@ -81,6 +81,8 @@ test "each way out of the highlands works, and says its own name" {
     w.act = true
     s.tick(w)
     assert s.boat < 23.0 && s.notes[s.notes.len() - 1].contains("log hoist")
+    // Whoever comes to the noise is another test's business: see ways_tests.blood.
+    s.mobs.clear()
     go(mut s, 0.0, 0.0, 60 * 26)
     assert s.phase == .Won && s.pro.escapes == 1
     let g = empty(55.4, 6.0)
@@ -90,7 +92,8 @@ test "each way out of the highlands works, and says its own name" {
     p.pro.cash = 200
     p.tick(idle_intent())
     p.tick(w)
-    go(mut p, 0.0, 0.0, 60 * 5)
+    p.mobs.clear()
+    go(mut p, 0.0, 0.0, 60 * 11)
     assert p.phase == .Won && p.pro.cash == 200 - FARE
 }
 

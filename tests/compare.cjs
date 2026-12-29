@@ -72,7 +72,7 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   await raid([], 40, -3); t = await text(); check(/Culvert, 1\d m/i.test(t), 'near one, an arrow says which and how far', t); await shot('near');
   await raid([], -40, -14.3); t = await text(); check(/not called yet/.test(t), 'the boat is not there until called', t); await shot('jetty');
   await raid([], 5, -36); t = await text(); await shot('cart'); check(/ m/.test(t) && /(Cut|cart)/i.test(t), 'the cart is pointed at', t);
-  await raid(Array.from({ length: 5 }, () => [CARB, 1, 1]), 40, -3); t = await text(); check(/too heavy/.test(t), 'and it says when you are too heavy for it', t);
+  await raid(Array.from({ length: 5 }, () => [CARB, 1, 1]), 40, -3); t = await text(); check(/pockets 19.5 of 8.0 kg/.test(t), 'and it says when the pockets are too heavy for it', t);
   await raid([], 55, -3); await step(60); const a = parseFloat((await say()).find((w) => /^\d\.\d$/.test(w.s))?.s); await shot('leaving'); await step(60); const b = parseFloat((await say()).find((w) => /^\d\.\d$/.test(w.s))?.s);
   check(a > b && Math.abs(a - b - 1) < 0.25, 'standing in it, the seconds count down', [a, b]);
 
