@@ -4,7 +4,7 @@
 Prices are what the trader asks for one. The trader pays a little over half of that.
 
 ## Taking and dropping
-<!-- also: ribbon bow tag satchel pick up grab drop stuff loot search open drop throw away get rid put down discard take all through wall window outside reach drawer cannot -->
+<!-- also: ribbon bow tag satchel dropped drops leaves behind body pick up grab drop stuff loot search open drop throw away get rid put down discard take all through wall window outside reach drawer cannot -->
 
 Stand by a crate, a body or a bag and press Search. Take what you want, or press "Take all". You cannot reach through a wall or a window, so go round to the door. To drop something on a trip, open your pockets, choose it and press "Drop", or drag it on to open ground. It stays where it fell until the trip ends.
 

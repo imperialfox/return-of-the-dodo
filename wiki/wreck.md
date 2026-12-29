@@ -4,7 +4,7 @@
 The hardest place there is, and the last stop before retirement. The Company's treasure ship broke her back on a reef in shallow water, and the lost half of your own ship lies through her hold, bright orange. You surface on the beach in the south. Clerks, auditors, bailiffs and macaques have the wreck, and a [Tracker](company.md) sometimes walks the beach.
 
 ## Earning the reef
-<!-- also: unlock open padlock locked earn how do i get to the wrecked ship chart -->
+<!-- also: unlock open padlock locked earn how do i get to the wrecked ship reach chart -->
 
 The ship stands at the hatch behind a padlock at first. The only chart of the reef belongs to the [Cartographer](company.md), who inspects the Signal Station in the [Ebony Highlands](highlands.md). Retire him once and the ship can be picked like any other place, for good. If you had already retired him, it is open now. When you play with friends, it is the host who needs the chart.
 

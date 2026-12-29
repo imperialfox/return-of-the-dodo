@@ -1,5 +1,5 @@
 # Ways out
-<!-- also: exit extract extraction leave cant leave escape go home evacuate evac end finish trip return -->
+<!-- also: exit extract extraction signpost signposts missing no exit on my map leave cant leave escape go home evacuate evac end finish trip return -->
 
 Each way home asks for something different: noise, light pockets or money. These are the Cane Coast's three; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way, and a timber flume that wants an engine started. The [Wrecked Ship](wreck.md) has a barge, a raft and a rum runner, and the [Mangrove Swamp](swamp.md) an eel boat, a hollow tree and a ferryman.
 
@@ -55,7 +55,7 @@ The Company notices when somebody has been about for a while. After 3 minutes a 
 The wind turns after 6 minutes, and by 9 minutes the cyclone is ashore. From then on it takes 4 health a second whenever you are outdoors, and it does not stop. Buildings keep it off you, but they do not take you home. Until then a storm is useful: everyone sees and hears less.
 
 ## What the wind lays bare
-<!-- also: strongbox buried treasure uncovered storm loot find -->
+<!-- also: strongbox strongboxes appear buried treasure uncovered storm loot find -->
 
 When the wind has blown for a while, it uncovers two strongboxes that nobody could have found before. A line says which places to look in. What is inside is worth a good deal, and there is a minute and a half before the cyclone is ashore. They are gone with the trip.
 
