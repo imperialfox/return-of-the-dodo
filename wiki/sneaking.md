@@ -30,7 +30,7 @@ A trip starts in the morning, in the afternoon or at dusk, and stays there: only
 A meter fills over the head of anyone who is starting to notice you. Get out of sight before it fills. If they do lose you, they [search](#when-they-lose-you). A [Tracker](company.md) is the exception: hiding does not lose it, but water does.
 
 ## When they lose you
-<!-- also: searching looking hunt hunting stop chasing -->
+<!-- also: searching search bushes looking hunt hunting stop chasing -->
 
 They go to where they last saw you, look round, and then search for about 15 seconds before they go back to work.
 
@@ -74,10 +74,10 @@ Headphones help most, because they give each ear its own sound.
 You only see what you face, plus a small circle around you. The rings that appear around you are noises from things you cannot see.
 
 ## What the music knows
-<!-- also: music tense tension drum drums danger calm quiet warning soundtrack -->
+<!-- also: music tense tension drum drums danger calm quiet warning soundtrack gives away -->
 
-On a trip the music follows the danger. It draws back and a slow drum starts when somebody is near, the drum quickens as they come closer, and a fight has a piece of its own. Afterwards it takes a few seconds to settle.
+On a trip the music follows the danger. It draws back and a slow drum starts when somebody is near, the drum quickens as they come closer, and a fight has a piece of its own. Afterwards it takes up to 20 seconds to settle.
 
-It only knows what you could see or hear yourself. Quiet music does not mean there is nobody behind you.
+It only knows what you could see or hear yourself, so it never gives anybody away. Quiet music does not mean there is nobody behind you.
 
 See also: [Fighting](fighting.md), [Guns](guns.md), [The Company](company.md)

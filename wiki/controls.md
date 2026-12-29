@@ -45,7 +45,7 @@ Aim with the mouse. The left button fires, and the right button steadies your ai
 <!-- end -->
 
 ## The hotbar
-<!-- also: hotbar quickbar quick slot slots bar number numbers assign shortcut belt equip bottom -->
+<!-- also: hotbar quickbar quick slot slots bar number numbers assign shortcut belt equip bottom ammo counter rounds left -->
 
 The row of nine squares at the bottom of the screen. Slots 1 and 2 are your two guns and take nothing else. Each shows the rounds loaded and, under them, the rounds left for it in your pockets; red means nearly out. Slots 3 to 9 hold things to use or throw: medicine, food, drink and tins. A slot stands for a kind of thing, so it finds the next bandage by itself, and turns pale when you have none.
 
