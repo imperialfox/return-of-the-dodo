@@ -52,9 +52,9 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
       const d = Math.hypot(b.x - s.x, b.z - s.z);
       // Keep a carbine's distance and a clear line: nobody goes on firing into a wall. The walk between is skipped.
       if (b.hp < had) { had = b.hp; dull = 0; } else dull++;
-      if (d < 6 || d > 16 || dull > 12) { dull = 0; if (down) { await page.mouse.up(); down = false; } const a = k * 0.7; await warp(b.x + Math.cos(a) * 9, b.z + Math.sin(a) * 9, 5); s = await read(); b = s.mobs[b.i]; }
+      if (d < 6 || d > 16 || dull > 6) { dull = 0; if (down) { await page.mouse.up(); down = false; } const a = k * 0.7, r = [9, 6.5, 7.5][k % 3]; await warp(b.x + Math.cos(a) * r, b.z + Math.sin(a) * r, 5); s = await read(); b = s.mobs[b.i]; }
       await page.mouse.move((b.sx + 1) * 640, (1 - b.sy) * 360);
-      if (!down) { await page.mouse.down(); down = true; }
+      if (!down) { await step(8); await page.mouse.down(); down = true; } // a heavy gun takes a moment to come round
       await step(8); shots++;
       if (k % 12 === 11) { await page.mouse.up(); down = false; await step(4); }
       if (k === 20 || k === 60) await g.shot(`/tmp/c_boss${seen++}.jpg`);
