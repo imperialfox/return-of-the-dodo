@@ -307,7 +307,7 @@ pub fn App.vaulting(a: App) -> Option<sim.Leap> {
 /// On the thing itself, until it has been done once. By touch the button says it.
 priv fn App.vault_offer(mut a: App) {
     if a.sim.me.airborne() { a.know(N_VAULT) }
-    if a.ui.dev == .Touch || a.set.hints & N_VAULT != 0 && !a.trying() || a.watching() { return }
+    if a.ui.dev == .Touch || a.set.hints & N_VAULT != 0 && !a.trying() || a.watching() || a.scraps.at >= 0 { return }
     let .Some(q) = a.vaulting() else { return }
     let (x, z) = ((q.x0 + q.x1) * 0.5, (q.z0 + q.z1) * 0.5)
     let (px, py, _w) = a.place(x, a.sim.world.y(x, z) + 1.9, z)
@@ -604,6 +604,7 @@ priv fn App.marks(mut a: App, raid: bool) {
             a.ui.label(BODY, 13.0, qx, qy + 18.0, "${m} m", CREAM, 0.9, .Mid)
         }
     }
+    a.scraps_up()
 }
 
 /// Where to draw the ring. The rules move the aim 60 times a second and a moving camera leaves it behind,

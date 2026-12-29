@@ -15,7 +15,7 @@ const suite = (names, s, ways = ALL, more = {}) => { for (const n of names.split
 suite('about again chores compare find jobs keep loan loot marks roam sight vitals graphics ferry log', 15); suite('deck', 30, ['']); suite('hatch', 20); suite('photo colour', 25); suite('line', 35); suite('home', 40); suite('zoom', 32);
 suite('doors food glass fidget over parts tracker', 60); suite('bar blood bosses cartographer chief factor highlands proofs reef swamp throw wiki', 82);
 suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
-suite('ropes sneak', 60); suite('breakables', 40); suite('trial', 110, ['mouse', 'touch']); suite('wear', 25); suite('walls footing effort', 25, ['']); suite('emotes', 60); suite('drag', 20); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch'], { looks: true }); suite('coast', 42, ['boat', 'cyclone', 'boss']);
+suite('ropes sneak', 60); suite('scraps', 20); suite('breakables', 40); suite('trial', 110, ['mouse', 'touch']); suite('wear', 25); suite('walls footing effort', 25, ['']); suite('emotes', 60); suite('drag', 20); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch'], { looks: true }); suite('coast', 42, ['boat', 'cyclone', 'boss']);
 suite('pace speed pointer shots ears', 18, ['']); suite('feel flee gauge stick', 35, ['']); suite('saves foe', 83, ['']); suite('guns', 130, ['']); suite('music', 170, ['']); suite('design', 200, ['']);
 suite('faults', 290, ['']); suite('edge', 160, ['coast wide', 'coast phone', 'highlands wide', 'highlands phone', 'reef wide', 'reef phone', 'swamp wide', 'swamp phone']); suite('monkey', 27, ['touch 3 500']); suite('together', 70, ['', 'highlands']);
 suite('smooth', 16, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true });
@@ -25,6 +25,7 @@ const SHARED = 'together lobby nest smooth duel party friends wire hall';
 // Which suites cover which files. The first word of a rule says how: "screen" runs every way of playing, "rule" runs the mouse only.
 const RULES = [
   [/^game\/(sim|app|art)\/(cartographer|chief|factor|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|reef|swamp|ship|tracker|weather|about|again|bar|compare|hatch|keep|loot|lab|line|marks|shelf|ferry|sight|tape|wiki|fidget|over|wear|graphics|log|photo|walls|footing|effort|colour|trial|emotes|drag)(_tests)?\.blood$/, 'own'],
+  [/^game\/(app|art)\/scraps(_tests)?\.blood$/, 'screen', 'scraps'],
   [/^game\/app\/(kit|input|bind)\.blood$|^web\/input\.js$/, 'screen', 'raid keys bar pointer stick feel design monkey zoom roam throw'],
   [/^game\/app\/panels\.blood$/, 'screen', 'raid compare keep loot roam find design saves'], [/^game\/app\/hud\.blood$/, 'screen', 'raid bar compare marks design'], [/^game\/app\/vitals\.blood$/, 'screen', 'vitals compare'],
   [/^game\/(app|art)\/charts\.blood$/, 'screen', 'marks hatch highlands reef swamp design'], [/^game\/app\/stalls\.blood$/, 'screen', 'again hatch jobs chores design'], [/^game\/app\/(state|root)\.blood$/, 'rule', 'raid saves tape shelf lab faults monkey pace ears'],

@@ -90,4 +90,9 @@ The trader sells the shed key after one escape. Auditors sometimes carry the pay
 
 You uncover what is in a container one thing at a time, so searching takes a moment. Bodies can be searched too. Strongboxes hold the best finds, and the ones in the depot, the mill and the Overseer's House are never empty.
 
+## Notes and signs
+<!-- also: note notes letter letters read reading paper written writing notice notices poster sign stake mutter mumble mumbling whisper talking says speech bubble lore -->
+
+People left notes on the walls, and the Company put up notices and painted stakes. Walk up to the front of one and its words show, with nothing to press. Many say something else on your next trip. Staff who have not noticed you talk to themselves, so stay near and quiet to listen. None of it is needed to get home, and it all stays out of the way in a fight.
+
 See also: [Ways out](ways-out.md), [The Company](company.md), [Items](items.md)
