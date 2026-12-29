@@ -31,6 +31,7 @@ pub fn App.sort_of(a: App, id: u32) -> str {
         .Food => if a.sim.is_drink(id) { "Drink" } else { "Food" },
         .Melee => "For close quarters",
         .Case => "For the stash",
+        .Page => "A recipe to learn",
         _ => ""
     }
 }
@@ -87,7 +88,7 @@ pub fn App.tips(a: App, it: sim.Item, mine: sim.Item) -> Vec<Tip> {
             out.push(words("Fits: ${few(fits)}", CREAM))
         }
         .Med => {
-            out.push(figure("Heals", "$p", CREAM))
+            if sim.is_tonic(id) { out.push(words(sim.tonic_does(id), CREAM)) } else { out.push(figure("Heals", "$p", CREAM)) }
             if q > 0 { out.push(words("Stops bleeding", CREAM)) }
             if id == sim.M_RUM { out.push(words("Fills your wind", CREAM)) }
         }
@@ -95,6 +96,13 @@ pub fn App.tips(a: App, it: sim.Item, mine: sim.Item) -> Vec<Tip> {
             if p > 0 { out.push(figure("Health", "$p over ${(p.to_f32() / sim.MEAL_RATE).to_u32()} s", CREAM)) }
             if q > 0 { out.push(figure("Easy wind for", "$q s", CREAM)) }
         }
+        .Helm if id == sim.H_COCO => out.push(words("Can be eaten: ${sim.COCO_MEAL.to_u32()} health, slowly", CREAM))
+        .Trade => {
+            let snag = sim.catch_of(id)
+            if snag.len() > 0 { out.push(words(snag, 0xffb09e)) }
+            if it.cond < 0.97 { out.push(figure("Left of it", "${(it.cond * 100.0).to_u32()}%", CREAM)) }
+        }
+        .Page => out.push(words(if a.sim.has_read(id) { "You know this one already" } else { "Read it and the workbench can make: ${a.sim.defs[p.to_u64()].name.lower()}" }, if a.sim.has_read(id) { CREAM } else { LEAF }))
         .Pot => out.push(words(POT_BLURBS[p.to_u64()], CREAM))
         .Fit => out.push(words(fit_blurb(id), CREAM))
         .Key => out.push(words("Opens the ${sim.DOOR_NAMES[p.to_u64()]} once", CREAM))

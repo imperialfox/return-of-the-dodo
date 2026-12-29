@@ -406,6 +406,7 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
     if !s.mobs[i].sees && s.mobs[i].held == 0.0 {
         // Lost them: go and look, then search. One goes straight there, another may go round.
         s.lower(i, dt)
+        if s.kept_out(i, dt) { return }
         if !s.mobs[i].going && s.try_flank(i) { return }
         if !s.mobs[i].going { let lx = s.mobs[i].lx; let lz = s.mobs[i].lz; s.head_for(i, lx, lz) }
         let hurt = s.mobs[i].hp < s.whole(i) * 0.4 && !is_boss(kind)
@@ -926,6 +927,9 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
             }
             let (to, keg) = s.keg_in_way(b, near)
             if keg >= 0 { near = to; who = -1 }
+            if shut { near = s.world.cover_face(b, near) }
+            let wood = s.wood_in_way(b, near)
+            if wood < near { near = wood; who = -1; keg = -1; shut = true }
             // Rolled out of its way at the last moment: it crosses the spot where a dodo stood, and nothing was in between.
             for i in 0..(if b.owner >= 0 { s.crew() } else { 0u64 }) {
                 if !s.up(i) || !rival && who == i.to_i64() { continue }
@@ -972,6 +976,7 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 s.light_keg(keg.to_u64(), b.owner, KEG_FUSE)
             } else if shut || stop < len - 0.0001 {
                 done = true
+                s.chip(hx, hz, b.dmg * fade)
                 if b.owner < 0 && b.met == 0 { s.missed(k) }
                 s.emit(.Impact, hx, hz, 0.0, yaw_of(-b.dx, -b.dz))
                 if s.bent(C_BOUNCE) && b.left - near > 3.0 {

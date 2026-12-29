@@ -78,7 +78,7 @@ The engine is in the last room. It turns on the lights, heats the tea urns and t
 1. **Find its three parts**, one in each room: the starting lever on the crushing floor, the pressure dial in the boiling house and the flywheel in the engine room. Nothing points the way: they glow faintly, brighten slowly with a sign once you are within a few steps, and are picked up by walking right onto them. They lie somewhere else every night.
 2. **Fit them and light the fire**, with the action button at the engine.
 3. **Hold the engine** for 50 to 55 seconds while it raises steam. See below: they will come for it.
-4. **Throw the lever** at full steam.
+4. **Throw the lever** at full steam. The lights come on a room at a time: the engine room, the boiling house, then the crushing floor.
 
 The engine says how many you still lack. The parts mean opening all three rooms. The cheapest way is through the boiling house, 1300 rupees in all, so make a start early.
 

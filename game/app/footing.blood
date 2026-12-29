@@ -1,11 +1,17 @@
-/// The dodo comes down on its feet: what that sounds like. See game/art/footing.blood for the looks.
-/// Nobody in the rules hears it: the roll has already made its noise.
+/// The dodo comes down on its feet, kicks off into a run and gets out of breath: what that sounds like. See footing.blood and effort.blood in game/art for the looks.
+/// Nobody in the rules hears any of it: steps and rolls have already made their noise.
 namespace app
 
 /// Not in the rules, so it has a number of its own. `x` is the ground, as `World.surface` counts, and `y` how hard.
 pub const LANDING: f32 = 69.0
+/// `x` is which, as web/audio.js numbers them, and `y` how hard.
+pub const HUFF: f32 = 74.0
+
+priv fn huff_no(h: art.Huff) -> f32 { match h { .In => 0.0, .Out => 1.0, .Heave => 2.0, .Kick => 3.0 } }
 
 pub fn App.alight(mut a: App) {
     for q in a.scene.falls.clone() { a.cue_at(LANDING, a.listen(q.x, q.z, 12.0), q.ground.to_f32(), q.hard) }
     a.scene.falls.clear()
+    for q in a.scene.gasps.clone() { a.cue_at(HUFF, a.listen(q.x, q.z, 8.0), huff_no(q.what), q.hard) }
+    a.scene.gasps.clear()
 }

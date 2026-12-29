@@ -15,7 +15,8 @@ One hit in five lands on your helmet and the rest on your vest. Armour wears out
 | Roof-tin cuirass | Vest. Formerly a roof. Still leaks. | 2 | 44 % of a hit | 5.2 kg | 420 | Trader after 2 escapes; workbench level 1: 6 Scrap tin, 2 Rope; found |
 | Company plate | Vest. Tailored for a rat, let out for a dodo. | 3 | 66 % of a hit | 7.8 kg | 1200 | Workbench level 2: 10 Scrap tin, 3 Mill gear, 4 Sacking; found |
 | Cooking pot | Helmet. Rice for six, or one head. | 1 | 22 % of a hit | 1.2 kg | 90 | Trader from the start; found |
-| Morion | Helmet. An antique helmet for an antique bird. | 2 | 44 % of a hit | 1.9 kg | 480 | Found |
+| Morion | Helmet. An antique helmet for an antique bird. | 2 | 44 % of a hit | 1.9 kg | 480 | Workbench level 1, once you have read its page: Cooking pot, 4 Brass, Mill gear; found |
+| Coconut half | Helmet. Half a helmet, half a lunch. | 1 | 22 % of a hit | 0.4 kg | 12 | What is left of a green coconut |
 <!-- end -->
 
 ## Bags
