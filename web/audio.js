@@ -3,7 +3,7 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip';
+EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[68] = 'thump';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
@@ -240,6 +240,16 @@ export class Sound {
     const near = this.out(v * 0.95, p * 0.7), gone = this.out(v * 0.7, -p * 0.7);
     this.hiss(near, 'bandpass', 1100, 5200, 1.3, 0.075, 1.5, 0, 0.05); this.tone(near, 'sine', 520, 1500, 0.07, 0.16, 0, 0.04);
     this.hiss(gone, 'bandpass', 4600, 900, 1.2, 0.15, 1.1, 0.07, 0.012); this.tone(gone, 'sine', 1300, 420, 0.12, 0.12, 0.07, 0.01);
+  }
+  /** A dodo and a wall. `a` is what it is made of: 0 wood, 1 stone, 2 plaster, 3 iron, 4 sand; 10 more is only its feet slipping. `b` is how hard, 0 to 1. */
+  thump(v, p, a, b) {
+    const j = rnd(0.93, 1.07);
+    if (a >= 10) { const o = this.out(v * 0.22, p); this.hiss(o, 'bandpass', (a === 10 ? 1500 : 2300) * j, a === 10 ? 800 : 1300, a === 10 ? 2.2 : 0.9, 0.09, 0.8, 0, 0.02); return; }
+    // The feathers and the weight are the same every time; a knock on top says what it met.
+    const o = this.out(v * (0.34 + 0.42 * b), p), [f, len, g, q] = [[330, 0.09, 0.8, 1300], [190, 0.045, 0.45, 1900], [240, 0.06, 0.55, 1000], [620, 0.34, 0.5, 2600], [130, 0.05, 0.3, 600]][a] || [330, 0.09, 0.8, 1300];
+    this.tone(o, 'sine', 135 * j, 52, 0.13, 1); this.hiss(o, 'lowpass', 820, 180, 0.7, 0.10, 0.9, 0, 0.004);
+    this.tone(o, 'triangle', f * j, f * j * 0.86, len, g, 0.004); this.hiss(o, 'bandpass', q * j, q * 0.7, 1.6, 0.035, 0.5);
+    if (a === 3) this.tone(o, 'sine', f * 2.41 * j, f * 2.39 * j, 0.5, 0.16, 0.004);
   }
   crit(v, p) { this.hit(v, p); const o = this.out(0.26, 0); this.tone(o, 'triangle', 2350, 2300, 0.10, 0.5); this.tone(o, 'sine', 3520, 3500, 0.14, 0.3, 0.02); }
   /** `b` is how many in a row: each one rings a step higher, up to the tenth. */

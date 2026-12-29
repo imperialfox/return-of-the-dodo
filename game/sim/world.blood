@@ -427,6 +427,50 @@ pub fn World.face(w: World, x: f32, z: f32, dx: f32, dz: f32) -> Face {
     f
 }
 
+/// What a walker is up against. No rule reads it.
+@derive(Copy)
+pub struct Touch {
+    /// Metres of air to the nearest thing it could lean on, 9 for none, which way that faces, and how tall it is.
+    pub gap: f32, pub nx: f32, pub nz: f32, pub h: f32
+    /// How fast it is going into that, and what is left of its speed once every wall has had its share.
+    pub into: f32, pub vx: f32, pub vz: f32
+}
+
+/// Lower things are stepped against, not leaned on.
+priv const KNEE: f32 = 0.5
+
+/// Somebody `r` round at (x, z) who means to go at (vx, vz). Of two walls, the one it goes into harder counts, then the nearer.
+pub fn World.touch(w: World, x: f32, z: f32, r: f32, vx: f32, vz: f32) -> Touch {
+    let t = Touch { gap: 9.0, nx: 0.0, nz: 0.0, h: 0.0, into: 0.0, vx, vz }
+    let far = r + 0.5
+    // Twice, because giving way to one wall of a corner may lead into the other.
+    for pass in 0..2u32 {
+        for cz in cell_of(z - far)..=cell_of(z + far) {
+            for cx in cell_of(x - far)..=cell_of(x + far) {
+                let c = cz * CELLS + cx
+                for k in w.head[c].to_u64()..w.head[c + 1].to_u64() {
+                    let s = w.solids[w.refs[k].to_u64()]
+                    if s.h < KNEE { continue }
+                    let (ox, oz) = if s.hx == 0.0 { (x - s.x, z - s.z) } else { (x - clampf(x, s.x - s.hx, s.x + s.hx), z - clampf(z, s.z - s.hz, s.z + s.hz)) }
+                    let d = (ox * ox + oz * oz).sqrt()
+                    let gap = d - r - (if s.hx == 0.0 { s.r } else { 0.0 })
+                    if d < 0.0001 || gap > 0.5 { continue }
+                    let (nx, nz) = (ox / d, oz / d)
+                    if gap < 0.03 {
+                        let give = minf(t.vx * nx + t.vz * nz, 0.0)
+                        t.vx -= nx * give
+                        t.vz -= nz * give
+                    }
+                    if pass > 0 { continue }
+                    let into = if gap < 0.03 { maxf(0.0 - vx * nx - vz * nz, 0.0) } else { 0.0 }
+                    if into > t.into + 0.01 || into >= t.into - 0.01 && gap < t.gap { t = Touch { gap, nx, nz, h: s.h, into, ..t } }
+                }
+            }
+        }
+    }
+    t
+}
+
 priv fn stuff_of(k: PropKind) -> Stuff {
     match k {
         .Rock | .Basalt | .Chimney | .Culvert => .Stone,

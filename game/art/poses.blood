@@ -63,9 +63,18 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     let gap = if rolling || gliding || w.hold > 0.0 { 0.0 } else { sim.wrap_pi(me.yaw - w.face.0) }
     let spin = sim.clampf(w.face.1, -9.0, 9.0)
 
+    // ── against a wall ──
+    // The rules let it slide along one but still say how fast it means to go. The legs go by what is left of that.
+    let b = c.brace(s, seat, me, mut w.brace, w.idle, flat, rolling, dt)
+    if !rolling { me.vx = b.vx; me.vz = b.vz; speed = (me.vx * me.vx + me.vz * me.vz).sqrt() }
+    let (press, rest) = (w.brace.press, w.brace.rest)
+    // Where the wall is from where the body faces: ahead or behind, and to which side.
+    let (wall_f, wall_s) = (0.0 - w.brace.nx * w.face.0.sin() - w.brace.nz * w.face.0.cos(), w.brace.nz * w.face.0.sin() - w.brace.nx * w.face.0.cos())
+    if b.hard > 0.0 { w.crest.1 -= 7.0 * b.hard; w.nod.1 += 4.0 * b.hard; w.idle = 0.0 }
+
     // ── a twirl, for no reason ──
     // Anything that matters ends it: the gun is back on its line at once, and the body hurries round to join it.
-    let calm = speed < 0.9 && !rolling && !flat && me.ads < 0.1 && c.recoil <= 0.0 && me.reload <= 0.0 && me.heal <= 0.0 && me.peck <= 0.0 && s.toss <= 0.0 && s.swing == 0
+    let calm = speed < 0.9 && press < 0.1 && !rolling && !flat && me.ads < 0.1 && c.recoil <= 0.0 && me.reload <= 0.0 && me.heal <= 0.0 && me.peck <= 0.0 && s.toss <= 0.0 && s.swing == 0
     let whirling = w.whirl > 0.0
     w.whirl = if flat || rolling { 0.0 } else { sim.maxf(w.whirl - dt * (if calm { 1.0 } else { 4.0 }), 0.0) }
     let (round, hop, flap) = if w.whirl > 0.0 { whirl_at(w.turn, 1.0 - w.whirl / WHIRL) } else { (0.0f32, 0.0f32, 0.0f32) }
@@ -76,7 +85,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     let wet = s.world.surface(x, z) == 5 && !rolling
     // The walk fades out as a roll begins and back in after it, or the bird would drop a hand's width in one picture.
     w.go = sim.mix(w.go, if rolling { 0.0 } else { sim.sat(speed / 3.6) }, sim.ease(if rolling { 24.0 } else { 16.0 }, dt))
-    w.run = sim.mix(w.run, if me.sprint { 1.0 } else { 0.0 }, sim.ease(8.0, dt))
+    w.run = sim.mix(w.run, if me.sprint { sim.sat(speed / 4.0) } else { 0.0 }, sim.ease(8.0, dt))
     w.creep = sim.mix(w.creep, if me.sneak { 1.0 } else { 0.0 }, sim.ease(9.0, dt))
     w.load = sim.mix(w.load, sim.smooth(0.35, 1.05, s.burden()), sim.ease(4.0, dt))
     w.wade = sim.mix(w.wade, if wet { 1.0 } else { 0.0 }, sim.ease(8.0, dt))
@@ -85,9 +94,9 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     // Turning on the spot takes small quick steps.
     let shuffle = if flat || rolling { 0.0 } else { sim.sat((spin.abs() - 1.5) / 4.0) * (1.0 - gait) }
     // Long strides at a run, short ones on tiptoe. Never so many a second that they blur.
-    c.stride += speed * dt * (3.35 - run * 0.8 + creep * 1.5 + load * 0.5) + shuffle * dt * 13.0
+    c.stride += speed * dt * (3.35 - run * 0.8 + creep * 1.5 + load * 0.5) + shuffle * dt * 13.0 + press * dt * (7.0 + b.into * 1.5)
     let ph = c.stride
-    let foot = sim.maxf(gait, shuffle * 0.5)
+    let foot = sim.maxf(sim.maxf(gait, shuffle * 0.5), press * 0.6)
     let (ys, yc) = (w.face.0.sin(), w.face.0.cos())
     // Velocity in the bird's own frame, so it can back-pedal and side-step.
     let fwd = (me.vx * ys + me.vz * yc) / sim.maxf(speed, 0.4) * (if gliding { -1.0 } else { 1.0 })
@@ -112,7 +121,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     let shove = sim.clampf((ax * yc - az * ys) * 0.12, -0.4, 0.4)
     w.tip = spring(w.tip, if flat || rolling { 0.0 } else { push * 0.75 }, 140.0, 9.0, dt)
     w.list = spring(w.list, if flat || rolling { 0.0 } else { shove * -0.5 - spin * 0.022 * gait }, 130.0, 10.0, dt)
-    w.idle = if speed > 0.2 || busy { 0.0 } else { w.idle + dt }
+    w.idle = if speed > 0.2 || busy || press > 0.1 { 0.0 } else { w.idle + dt }
     let wind = if s.world.outdoors() { 0.25 + s.gale() * 0.6 + s.storm() } else { 0.0 }
     let along = speed * fwd
     let across = speed * side
@@ -125,7 +134,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     let shake: f32 = if w.idle > 3.5 && since < 0.75 { (since / 0.75 * sim.PI).sin() } else { 0.0 }
     let shiver = (c.time * 46.0).sin() * shake
     // Feathers stir in the wind and at speed, and stand up for a shake or a fright.
-    w.ruffle = sim.mix(w.ruffle, 0.10 + wind * 0.55 + gait * 0.22 + run * 0.40 + shake * 1.3 + c.recoil * 0.5 + me.hurt * 1.2, sim.ease(10.0, dt))
+    w.ruffle = sim.mix(w.ruffle, 0.10 + wind * 0.55 + gait * 0.22 + run * 0.40 + shake * 1.3 + w.brace.daze() * 1.6 + c.recoil * 0.5 + me.hurt * 1.2, sim.ease(10.0, dt))
 
     // ── loading ──
     let loading = armed && me.reload > 0.0 && !rolling && me.heal <= 0.0
@@ -145,7 +154,10 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     let bob = ph.sin().abs() * (0.072 + run * 0.045 - creep * 0.045 - load * 0.035 + skip * 0.11) * foot * vary
     let breath = (c.time * 2.1).sin() * 0.014
     let crouch = creep * 0.11 + wade * 0.05 * foot + load * 0.03
-    let root = M.at(x, y + hop, z).yaw(w.face.0 + round)
+    // The chest stops at the wall, and gives; the back goes all the way to it.
+    let brace = w.brace
+    let off = brace.near * sim.sat(wall_f) * 0.20 + press * sim.sat(wall_f) * 0.05 - rest * w.brace.gap
+    let root = M.at(x + brace.nx * off, y + hop, z + brace.nz * off).pressed(brace.flat(ph), sim.yaw_of(brace.nx, brace.nz)).yaw(w.face.0 + round)
     let up: f32 = 0.0
 
     if flat {
@@ -177,7 +189,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     let lean = if flat { 0.0 } else { w.tip.0 }
     // Stunned, it rocks on its heels.
     let reel = if s.stunned() && !flat { (c.time * 15.0).sin() * 0.22 } else { 0.0 }
-    let body = root.go(ph.sin() * (0.022 + load * 0.02) * foot, 0.64 + bob - crouch, jab * 0.16).roll(sway + (if flat { 0.0 } else { w.list.0 }) + shiver * 0.07 + reel).yaw(shiver * 0.10 - ph.sin() * 0.07 * stroll + twist - tend * 0.48).pitch(0.05 + gait * 0.10 * fwd + lean + run * 0.22 + creep * 0.12 + load * 0.13 + jab * 0.35 - c.recoil * 0.09)
+    let body = root.go(ph.sin() * (0.022 + load * 0.02) * foot, 0.64 + bob - crouch, jab * 0.16).roll(sway + (if flat { 0.0 } else { w.list.0 }) + shiver * 0.07 + reel - press * wall_s * 0.24 - rest * wall_s * 0.20).yaw(shiver * 0.10 - ph.sin() * 0.07 * stroll + twist - tend * 0.48).pitch(0.05 + gait * 0.10 * fwd + lean + run * 0.22 + creep * 0.12 + load * 0.13 + jab * 0.35 - c.recoil * 0.09 + press * wall_f * 0.26 - rest * sim.sat(0.0 - wall_f) * 0.32)
     // Squash as each foot lands, stretch between.
     let land = (ph * 2.0).cos() * (0.022 + load * 0.022) * foot
     let fluff = breath + shake * 0.07
@@ -207,9 +219,11 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         // The gun swings with the stride and settles when it stops. Firing or taking aim steadies it, so barrels still point where shots go.
         let loose = (1.0 - me.ads * 0.85) * (1.0 - sim.sat(c.recoil * 1.5)) * (1.0 - tend * 0.5)
         let swing = gait * (0.55 + run * 0.65) * loose
+        // Nose to a wall, the barrel goes up out of the way until it is wanted.
+        let aside = brace.near * sim.smooth(0.35, 0.8, wall_f) * (1.0 - sim.sat(me.ads * 3.0)) * (1.0 - sim.sat(c.recoil * 3.0)) * (1.0 - tend)
         // Level with the ground whatever the body is doing.
-        let hand = (if calm { root } else { M.at(x, y, z).yaw(w.face.0) }).yaw(gap).go(sim.mix(0.0 - GUN_SIDE, -0.17, me.ads) + ph.sin() * 0.035 * swing + tend * q.near, 0.70 + (ph * 2.0 - 0.7).sin() * 0.022 * swing + bob * 0.5 - crouch + me.ads * 0.07 + tend * q.lift, 0.42 - c.recoil * 0.13 + me.ads * 0.05 + tend * q.out)
-        hand.pitch(0.0 - c.recoil * 0.16 + low + drawn * 0.9 + tend * q.tip).pitch((ph * 2.0 + 0.5).sin() * 0.06 * swing + w.tip.0 * 0.5 * loose).roll(tend * q.roll + ph.sin() * 0.11 * swing + w.list.0 * 0.6 * loose).yaw(low * 0.6 + (ph - 0.6).sin() * 0.075 * swing + tend * q.turn).size(GUN_SIZE)
+        let hand = (if calm { root } else { M.at(x, y, z).yaw(w.face.0) }).yaw(gap).go(sim.mix(0.0 - GUN_SIDE, -0.17, me.ads) + ph.sin() * 0.035 * swing + tend * q.near, 0.70 + (ph * 2.0 - 0.7).sin() * 0.022 * swing + bob * 0.5 - crouch + me.ads * 0.07 + tend * q.lift, 0.42 - aside * 0.26 - c.recoil * 0.13 + me.ads * 0.05 + tend * q.out)
+        hand.pitch(0.0 - c.recoil * 0.16 + low * (1.0 - aside) - aside * 1.15 + drawn * 0.9 + tend * q.tip).pitch((ph * 2.0 + 0.5).sin() * 0.06 * swing + w.tip.0 * 0.5 * loose).roll(tend * q.roll + ph.sin() * 0.11 * swing + w.list.0 * 0.6 * loose).yaw(low * 0.6 + (ph - 0.6).sin() * 0.075 * swing + tend * q.turn).size(GUN_SIZE)
     }
     // The free wing works between the gun and the belt.
     let near = g.go(q.hand.0, q.hand.1, q.hand.2)
@@ -226,8 +240,10 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         let reach = 0.72 + run * 0.22 - creep * 0.14 - load * 0.14 - back * 0.14
         let idle: f32 = if flat { 0.5 } else if rolling { if w.roll == 2 { 0.7 } else { 1.1 } } else { 0.0 }
         let kick = if flat { (c.time * 14.0 + q).sin() * 0.3 * (if s.down > 0.0 { 0.35 } else { 1.0 - sim.sat(me.swap) }) } else { 0.0 }
-        let hip = root.go(q * (0.15 + load * 0.025), 0.40 + lift - crouch * 0.6 + bob * 0.4, -0.02)
-        let leg = hip.pitch(0.0 - swing * reach * gait * fwd - idle + kick + air * (run * 0.55 * gait - wade * 0.45)).roll(swing * 0.4 * gait * side)
+        // With its back to a wall, one foot goes up against it.
+        let up = if i == 0 { rest * sim.sat(0.0 - wall_f * 1.4) } else { 0.0 }
+        let hip = root.go(q * (0.15 + load * 0.025), 0.40 + lift + up * 0.10 - crouch * 0.6 + bob * 0.4, -0.02)
+        let leg = hip.pitch(0.0 - swing * reach * (gait * fwd + press * 0.8 * wall_f) - idle + kick + up * 0.85 + air * (run * 0.55 * gait - wade * 0.45)).roll(swing * 0.4 * (gait * side + press * wall_s))
         c.draw(if own { M_DODO_LEG } else { outfit_part(dress, 2) }, leg, k, true)
         // Wings: the right holds the grip, the left steadies the barrel.
         let raise: f32 = if !armed { 0.15 + gait * 0.25 + (ph * 2.0).sin() * 0.12 * gait } else if q < 0.0 { 1.12 } else { 1.28 }
@@ -237,7 +253,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
         if swinging { raise = 1.45 }
         // Held out for balance: at a run, on a hard stop, and all the way in a roll.
         // Also in water, over a skip, and when stepping backwards blind.
-        let out = if rolling { if w.roll == 2 { 1.7 } else { 0.15 } } else { 0.20 + shake * 0.5 + (if armed && q < 0.0 { 0.0 } else { gait * 0.10 + sim.maxf(0.0 - push, 0.0) * 1.6 + run * (0.42 + (ph * 2.0).sin() * 0.14) + wade * 0.45 * foot + skip * ph.sin().abs() * 0.9 + back * (0.30 + (ph * 2.0).sin() * 0.12) + shuffle * 0.35 }) + flap * (if w.turn == 2 { 1.25 + (c.time * 38.0).sin() * 0.35 } else { 0.95 }) }
+        let out = if rolling { if w.roll == 2 { 1.7 } else { 0.15 } } else { 0.20 + shake * 0.5 + (if armed && q < 0.0 { 0.0 } else { gait * 0.10 + sim.maxf(0.0 - push, 0.0) * 1.6 + run * (0.42 + (ph * 2.0).sin() * 0.14) + wade * 0.45 * foot + skip * ph.sin().abs() * 0.9 + back * (0.30 + (ph * 2.0).sin() * 0.12) + shuffle * 0.35 + press * (0.28 + (ph * 2.0).sin() * 0.16) }) + flap * (if w.turn == 2 { 1.25 + (c.time * 38.0).sin() * 0.35 } else { 0.95 }) }
         // Thrown up and brought down hard, a little larger than life so that the camera sees it.
         let beat = if rolling && beats(w.roll, q) { beat_at(1.0 - me.dodge / sim.DODGE).0 } else { 0.0 }
         out = sim.mix(out, 2.25, beat)
@@ -256,11 +272,12 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     // Head: steadier than the body, as with any bird. It turns first, and goes forward in steps.
     // In a twirl it looks where it is going round to.
     let ahead = if rolling { 0.0 } else { sim.wrap_pi(w.head.0 - w.face.0) + (if w.turn == 2 { 0.0 } else if w.turn == 0 { flap * 0.5 } else { flap * -0.5 }) }
-    let look = ahead + ((c.time * 0.7).sin() * 0.25 * (1.0 - gait) + (c.time * 1.3).sin() * 0.16 * stroll + (c.time * 2.0).sin() * 0.22 * creep) * (1.0 - me.ads) * (if armed { 0.4 } else { 1.0 }) * (1.0 - tend) + tend * (0.62 - q.away * 0.25)
+    let daze = brace.daze() * (if busy { 0.0 } else { 1.0 })
+    let look = ahead + (c.time * 33.0).sin() * daze * 0.55 + press * sim.sat(wall_f) * brace.cheek * 0.95 * (1.0 - me.ads) + ((c.time * 0.7).sin() * 0.25 * (1.0 - gait) + (c.time * 1.3).sin() * 0.16 * stroll + (c.time * 2.0).sin() * 0.22 * creep) * (1.0 - me.ads) * (if armed { 0.4 } else { 1.0 }) * (1.0 - tend) + tend * (0.62 - q.away * 0.25)
     let gulp = if me.laying() { 0.55 + (c.time * 5.0).sin() * 0.08 } else if me.heal > 0.0 { -0.55 + (c.time * 9.0).sin() * 0.12 } else { 0.0 }
     let nod = (ph * 2.0).sin() * (0.04 - run * 0.02) * foot
     let thrust = (ph * 2.0).sin() * (0.038 - run * 0.02) * foot + run * 0.05 + creep * 0.05 - tuck * 0.10
-    let neck = body.go(0.0, 0.20 + nod * 0.6 - me.ads * 0.03 - creep * 0.05 - tuck * 0.12, 0.24 + thrust)
+    let neck = body.go(0.0, 0.20 + nod * 0.6 - me.ads * 0.03 - creep * 0.05 - tuck * 0.12, 0.24 + thrust - brace.near * sim.sat(wall_f) * 0.14)
     let head = neck.roll(0.0 - sway * 0.85 - (if flat { 0.0 } else { w.list.0 * 0.7 }) + me.ads * 0.12).yaw(look + shiver * 0.3).pitch(-0.05 - gait * 0.08 * fwd - lean * 0.7 - run * 0.14 - creep * 0.06 + load * 0.05 + tuck * 0.6 + jab * 0.75 + gulp + tend * 0.20 + (if flat { -0.5 } else { 0.0 })).size(1.13 * l.head())
     c.draw(M_DODO_HEAD, head, k, true)
     if worn[3].id != 0 { c.draw(M_HELM + worn[3].id - sim.H_POT, head.go(0.0, 0.06, -0.035).pitch(-0.17), k, true) }
@@ -270,7 +287,7 @@ pub fn Scene.dodo(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, d
     // Eyes: half shut by habit, narrow down the sights, wide when hurt, shut for good when it is over.
     let beat = (c.time + seat.to_f32() * 1.3) % 3.7
     let blink: f32 = if beat < 0.16 && !c.studio.on { (beat / 0.16 * sim.PI).sin() } else { 0.0 }
-    let shut = if flat { if s.down > 0.0 { 0.75 } else { sim.sat(me.swap * 2.0) } } else { sim.maxf(sim.maxf(blink, shake * 0.9), sim.sat(0.20 * (1.0 - l.eyes * 0.8) + me.ads * 0.30 * (1.0 - l.eyes * 0.6) + run * 0.1 - me.hurt * 1.2)) }
+    let shut = if flat { if s.down > 0.0 { 0.75 } else { sim.sat(me.swap * 2.0) } } else { sim.maxf(sim.maxf(sim.maxf(blink, brace.wince()), sim.maxf(shake, daze) * 0.9), sim.sat(0.20 * (1.0 - l.eyes * 0.8) + me.ads * 0.30 * (1.0 - l.eyes * 0.6) + run * 0.1 - me.hurt * 1.2)) }
     for q in [-1.0f32, 1.0] {
         let (ex, ey, ez) = l.eye()
         let lid = head.go(q * ex, ey, ez).yaw(q * l.eye_turn()).pitch(-0.42).roll(q * (0.24 - l.eyes * 0.42) * (1.0 - shut)).pitch(sim.mix(-0.85 - l.eyes * 0.40, 1.35, shut))
