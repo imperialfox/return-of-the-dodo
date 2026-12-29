@@ -33,7 +33,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${how}
         if (!b) throw new Error(`no control ${id}`);
         if (focus === id) return press(0);
         const dx = b[0] - (a?.[0] ?? 0), dy = b[1] - (a?.[1] ?? 0);
-        const axis = k % 5 === 4 ? Math.abs(dx) <= Math.abs(dy) : Math.abs(dx) > Math.abs(dy);
+        const axis = Math.abs(dy) < 12 || k % 5 === 4 && Math.abs(dx) > 12; // rows first: a small link between two rows would else send it back and forth
         await press(axis ? (dx > 0 ? 15 : 14) : dy > 0 ? 13 : 12, 1);
       }
       throw new Error(`could not steer to control ${id}`);
