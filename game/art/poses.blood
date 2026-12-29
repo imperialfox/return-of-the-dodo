@@ -373,6 +373,15 @@ priv fn thrown(t: f32) -> f32 {
     if t < 0.3 { (t / 0.3 * sim.PI).sin() * 0.42 } else if t < 0.46 { ((t - 0.3) / 0.16 * sim.PI).sin() * 0.09 } else { 0.0 }
 }
 
+/// Pressed flat along one line and out along the others, so that it takes up as much room as before. Hardly to be seen on the heavy ones.
+fn M.squeezed(m: M, q: sim.Crush, some: f32) -> M {
+    let k = q.k * some
+    if k.abs() < 0.02 { return m }
+    let thin = 1.0 - 0.17 * k
+    let out = 1.0 + 0.09 * k
+    m.yaw(q.a).grow(out, out, thin).yaw(0.0 - q.a)
+}
+
 pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f32) {
     let kind = s.mobs[i].kind
     let mood = s.mobs[i].mood
@@ -395,7 +404,7 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let t0 = i.to_f32()
     if mood == .Dead { hop = c.tumble(s, s.mobs[i].t, hop) } else { hop += c.loft(s, gait, ph, t0 * 1.7) }
     let (turn, over) = if mood != .Dead && (mood == .Idle || s.bent(sim.C_DANCE)) && c.lively(s) && speed < 0.5 { let (up, turn, over) = c.jig(t0); hop += up; (turn, over) } else { (0.0f32, 0.0f32) }
-    let root = M.at(x, y + hop, z).yaw(rock.yaw).pitch(rock.far * heavy).yaw(s.mobs[i].yaw - rock.yaw + turn).roll(over)
+    let root = M.at(x, y + hop, z).squeezed(s.mobs[i].crushed(), heavy).yaw(rock.yaw).pitch(rock.far * heavy).yaw(s.mobs[i].yaw - rock.yaw + turn).roll(over)
     let wear = c.wear(s, i)
     if wear.wet > 0.45 { c.drip(x, y + hop, z, if sim.tusked(kind) || kind == sim.TRACKER { 0.9 } else { 1.35 }, wear.wet, dt) }
     let bare = s.mobs[i].bare == .Some(true)

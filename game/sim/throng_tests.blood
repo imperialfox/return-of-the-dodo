@@ -1,0 +1,95 @@
+/// The press of a crowd: who gives way, how it looks, how it comes through a door and what a blast does to it.
+namespace sim
+
+/// The mill with nobody up and nobody coming, and the dodo out of the way in a far corner.
+priv fn hall() -> Sim {
+    let s = Sim.night_shift(7, 0, 1)
+    s.mobs.clear()
+    s.horde[0].left = 0
+    move s
+}
+
+priv fn stood(mut s: Sim, kind: u32, x: f32, z: f32) -> u64 { s.add_mob(kind, x, z, x, z, 0.0, 0); s.mobs.len() - 1 }
+
+test "the light one gives way to the heavy one, and the push grows as they close" {
+    let s = hall()
+    let a = stood(mut s, TEMP, -12.0, 5.0)
+    let b = stood(mut s, CHIEF, -11.5, 5.0)
+    s.elbow(TICK)
+    assert (s.mobs[a].x + 12.0).abs() > (s.mobs[b].x + 11.5).abs() * 4.0
+    let moved: Vec<f32> = []
+    for gap in [1.3f32, 1.15, 1.0] {
+        let s = hall()
+        let _ = stood(mut s, TEMP, -12.0, 5.0)
+        let _ = stood(mut s, TEMP, -12.0 + gap, 5.0)
+        s.elbow(TICK)
+        moved.push(s.mobs[1].x + 12.0 - gap)
+    }
+    assert moved[0] > 0.0 && moved[1] > moved[0] && moved[2] > moved[1]
+}
+
+test "somebody in a press is squeezed, springs back past its shape and then rests" {
+    let s = hall()
+    for i in 0..3u32 { for k in 0..3u32 { let _ = stood(mut s, TEMP, -12.0 + i.to_f32() * 0.95, 5.0 + k.to_f32() * 0.95) } }
+    let k = s.mobs[4].clone()
+    for _i in 0..30u32 {
+        // Held together.
+        for i in 0..9u64 { s.mobs[i].x = -12.0 + (i / 3).to_f32() * 0.95; s.mobs[i].z = 5.0 + (i % 3).to_f32() * 0.95 }
+        s.elbow(TICK)
+    }
+    assert s.mobs[4].crushed().k > 0.5 && s.mobs[4].kind == k.kind
+    for i in 0..9u64 { if i != 4 { s.mobs[i].mood = .Dead } }
+    let low: f32 = 1.0
+    for _i in 0..180u32 { s.elbow(TICK); low = minf(low, s.mobs[4].crushed().k) }
+    assert low < -0.03
+    assert s.mobs[4].crush is .None
+}
+
+test "a blast goes through a crowd from the middle outwards" {
+    let s = hall()
+    for i in 0..5u32 { let _ = stood(mut s, TEMP, -12.0 + i.to_f32() * 1.5 + 1.0, 5.0) }
+    s.ripple(-12.0, 5.0, 1.0)
+    let when: Vec<u32> = [0, 0, 0, 0, 0]
+    let from: Vec<f32> = []
+    for m in s.mobs { from.push(m.x) }
+    for t in 1..90u32 {
+        s.settle(TICK)
+        s.shoves_tick(TICK)
+        for i in 0..5u64 { if when[i] == 0 && s.mobs[i].x > from[i] + 0.005 { when[i] = t } }
+    }
+    for i in 1..5u64 { assert when[i] > when[i - 1] && s.mobs[i].x - from[i] < s.mobs[i - 1].x - from[i - 1] }
+    assert s.shoves.len() == 0
+}
+
+test "a crowd gets through a door, and comes out of it faster than it went in" {
+    let s = hall()
+    s.world.solids.clear()
+    s.world.doors.clear()
+    s.world.buildings.clear()
+    // A wall right across the yard with one gap a metre and a half wide.
+    s.world.box(-12.75, 0.0, 6.0, 0.25, 2.6)
+    s.world.box(0.75 + 0.0, 0.0, 6.0, 0.25, 2.6)
+    s.world.index()
+    for i in 0..16u32 {
+        let k = stood(mut s, TEMP, -9.0 + (i % 4).to_f32() * 1.1 + 1.0, -3.0 - (i / 4).to_f32() * 1.1)
+        s.mobs[k].gx = -6.0
+        s.mobs[k].gz = 9.0
+    }
+    let fast: f32 = 0.0
+    let most: f32 = 0.0
+    let through: u32 = 0
+    for _t in 0..900u32 {
+        s.ticks += 1
+        s.nav.new_tick()
+        through = 0
+        for i in 0..16u64 {
+            if s.mobs[i].z > 6.0 { through += 1; s.mobs[i].speed = 0.0; continue }
+            let _ = s.travel(i, 3.0, TICK)
+            if s.mobs[i].z < 0.0 { most = maxf(most, s.mobs[i].crushed().k) } else { fast = maxf(fast, s.mobs[i].speed) }
+        }
+        s.elbow(TICK)
+        if through == 16 { break }
+    }
+    assert most > 0.3 && fast > 3.15
+    assert through == 16
+}
