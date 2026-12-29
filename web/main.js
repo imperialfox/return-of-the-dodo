@@ -49,7 +49,7 @@ class Host {
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
     this.reach();
-    this.last = performance.now(); this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
+    this.last = performance.now(); this.due = 0; this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
   }
@@ -152,7 +152,9 @@ class Host {
     if (this.g.broken) { this.broke(new Error(this.g.why || 'The game stopped.')); return; }
     requestAnimationFrame((t) => this.loop(t));
     // Saver never draws more than 60 a second, to keep a phone with a faster screen cool.
-    if (this.state?.[4] === 3 && now - this.last < SIXTY * 0.8) return;
+    // It keeps a time the next picture is due, so that a screen of 75 or 90 a second still gets its 60 and not every other one.
+    // A picture that is on time sets the clock by it, or a screen that is a hair off 60 or 120 would skip a beat now and then.
+    if (this.state?.[4] === 3) { if (now < this.due - 2) return; this.due = (Math.abs(now - this.due) < 1 ? now : Math.max(this.due, now - SIXTY)) + SIXTY; }
     const gap = now - this.last, dt = Math.min(gap / 1000, 0.1);
     this.last = now;
     if (document.hidden || this.lost) return;
@@ -189,7 +191,7 @@ class Host {
     f.view.set(this.input.f); k.view.set(this.input.w);
     const detail = this.level(this.state?.[4])[0]; if (detail !== this.detail) { this.detail = detail; g.guard(() => g.x.dodo_detail(g.h, detail)); }
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 15).data; this.state = Array.from(st.subarray(0, 15)); this.r.wire = st[14] === 1;
+    const st = g.words('state', 2, 16).data; this.state = Array.from(st.subarray(0, 16)); this.r.wire = st[15] === 1;
     this.r.map = this.r.maps[st[9]] || this.r.maps[0];
     if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
@@ -197,7 +199,7 @@ class Host {
     this.tell(() => this.tape.frame());
     if (TEXT.has(st[0]) || this.asking) this.lend(dev);
     if (!hidden) {
-      this.input.buzz(buzz, this.state[13], dev === 1);
+      dev === 1 ? this.input.shake(this.state[13], this.state[14]) : this.input.buzz(buzz);
       document.body.dataset.device = dev;
       this.draw(w, h, quality);
       const n = g.floats('snd', 7, 256).n, m = g.floats('air', 8, 32).n;

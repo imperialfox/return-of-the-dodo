@@ -81,7 +81,7 @@ pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
     if s.mobs[i].sees {
         let ex = s.exposure(d)
         let keen = if s.level() == 0 { 0.7 } else if s.level() == 1 { 1.0 } else { 1.35 }
-        let rate = (0.35 + 2.4 * (1.0 - d / b.sight)) * ex * keen
+        let rate = (0.35 + 2.4 * (1.0 - d / b.sight)) * ex * keen * s.tweak(TW_EYES)
         s.mobs[i].notice = minf(s.mobs[i].notice + maxf(rate, 0.12) * dt, 1.0)
         s.mobs[i].held += dt
         if s.mobs[i].notice > 0.3 || fighting { s.mobs[i].lx = s.me.x; s.mobs[i].lz = s.me.z }
@@ -486,7 +486,7 @@ pub fn Sim.mob_fire(mut s: Sim, i: u64) {
     // First shots after spotting someone go wide; a moving dodo is harder to hit than a still one.
     let speed = (s.me.vx * s.me.vx + s.me.vz * s.me.vz).sqrt()
     let fresh = 1.0 + 1.6 * (1.0 - sat(s.mobs[i].held / 1.6))
-    let sp = b.spread * fresh * (1.0 + speed * 0.12) * (if s.level() == 2 { 0.8 } else { 1.0 })
+    let sp = b.spread * fresh * (1.0 + speed * 0.12) * (if s.level() == 2 { 0.8 } else { 1.0 }) / s.tweak(TW_AIM)
     // Shot spreads, whoever fires it.
     if gun != b.gun && g.pellets > 1 { sp = maxf(sp, g.hip) }
     let base = turn_to(s.mobs[i].yaw, yaw_of(dx, dz), 0.35)

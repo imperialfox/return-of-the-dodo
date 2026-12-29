@@ -1,0 +1,46 @@
+/// Small changes on top of Gentle, Fair or Harsh, chosen at the hatch and kept with the dodo.
+/// One number in the profile, three bits for each tweak, 0 for a dodo that has changed nothing.
+/// They are for real trips: horde mode starts a dodo of its own and has none, so that its records can be compared, and the test room has cheats instead.
+namespace sim
+
+/// Their places are fixed, because saves count on them. New ones go at the end.
+pub const TW_TOUGH: u32 = 0
+pub const TW_HURT: u32 = 1
+pub const TW_EYES: u32 = 2
+pub const TW_AIM: u32 = 3
+pub const TWEAKS: u32 = 4
+
+/// In the order they are offered. What is stored is how far round from the usual, so that nothing stored means nothing changed.
+pub const TWEAK_STEPS: [u32; 5] = [100, 125, 150, 50, 75]
+
+/// How much of the usual one tweak in `all` asks for, in percent.
+pub fn tweak_pct(all: u32, k: u32) -> u32 { TWEAK_STEPS[((all >> (k * 3)) & 7).to_u64() % TWEAK_STEPS.len()] }
+
+/// `all` with one tweak moved on by `by` steps, round and round.
+pub fn turn_tweak(all: u32, k: u32, by: u32) -> u32 {
+    let n = TWEAK_STEPS.len().to_u32()
+    let now = (all >> (k * 3)) & 7
+    all - (now << (k * 3)) + ((now + by) % n << (k * 3))
+}
+
+/// Could the game have written this?
+pub fn sound_tweaks(all: u32) -> bool {
+    if all >> (TWEAKS * 3) != 0 { return false }
+    for k in 0..TWEAKS { if ((all >> (k * 3)) & 7).to_u64() >= TWEAK_STEPS.len() { return false } }
+    true
+}
+
+/// Is anything easier than the chosen level would have it?
+pub fn eased(all: u32) -> bool {
+    for k in 0..TWEAKS { if tweak_pct(all, k) < 100 { return true } }
+    false
+}
+
+/// The tweaks that count. A shared raid follows whoever started it, as with the level.
+pub fn Sim.tweaks(s: Sim) -> u32 { if s.seats.len() > 0 { s.host_tweaks } else { s.pro.tweaks } }
+
+/// What one of them comes to, as a share of the usual.
+pub fn Sim.tweak(s: Sim, k: u32) -> f32 { tweak_pct(s.tweaks(), k).to_f32() / 100.0 }
+
+/// A profile written down before there were any. It has been through `before_clothes`.
+pub fn before_tweaks(text: str) -> str { if text.contains("\"tweaks\":") { text.clone() } else { text.replace("\"clothes\":", "\"tweaks\":0,\"clothes\":") } }
