@@ -37,7 +37,7 @@ const RULES = [
   [/^game\/sim\/(crew|party|company|order)\.blood$|^relay\/|^web\/(wire|post|rough)\.js$/, 'rule', SHARED],
   [/^game\/sim\/(save|profile|state)\.blood$/, 'rule', `saves parts shelf tape raid ship lab together wire`], [/^game\/sim\/reel\.blood$/, 'rule', 'tape shelf wire'],
   [/^game\/sim\/(gentle|ways|rising|purse|signs|shift)(_tests)?\.blood$|^game\/app\/exits\.blood$/, 'rule', 'raid coast loan find compare'], [/^game\/sim\/(sim|player|util)\.blood$/, 'rule', 'raid coast throw melee flee lab saves shelf monkey faults together wire'],
-  [/^game\/sim\/(mobs|hunt|sight|nav|throng)\.blood$/, 'rule', 'raid flee foe chief factor tracker cartographer horde coast lab'],
+  [/^game\/sim\/(mobs|hunt|sight|nav|throng|issue)(_tests)?\.blood$/, 'rule', 'raid flee foe chief factor tracker cartographer horde coast lab'],
   [/^game\/sim\/sneak\.blood$/, 'screen', 'sneak throw'], [/^game\/sim\/peep(_tests)?\.blood$/, 'rule', 'walls sneak throw'], [/^game\/(app\/pal|art\/prank)\.blood$/, 'screen', 'emotes nest'],
   [/^game\/sim\/items\.blood$/, 'rule', 'raid parts lab compare about find'], [/^game\/sim\/fittings\.blood$/, 'rule', 'parts shots'], [/^game\/sim\/outfit\.blood$|^game\/(app|sim)\/tweaks(_tests)?\.blood$/, 'screen', 'hatch'],
   [/^game\/sim\/(cases|demand|glean|cover|tidy)\.blood$/, 'rule', 'about find again hatch loot'], [/^game\/sim\/clothes\.blood$|^game\/art\/clothes\.blood$/, 'rule', 'glass'],

@@ -229,14 +229,16 @@ pub fn Sim.full_hp(s: Sim, kind: u32) -> f32 { breed(kind).hp * (if s.horde.len(
 
 pub fn Sim.add_mob(mut s: Sim, kind: u32, x: f32, z: f32, hx: f32, hz: f32, hr: f32, post: u32) {
     let b = breed(kind)
+    let arm: Option<u32> = if kind == CLERK { if issue_of(s.world.map) is .Some(q) { .Some(q.gun) } else { .None } } else { .None }
+    let gun = if arm is .Some(g) { g } else { b.gun }
     let yaw = s.rng.range(-PI, PI)
     s.mobs.push(Mob {
         down: .None, burn: .None, tipsy: .None, desk: .None, paid: .None, edition: .None,
         kind, x, z, px: x, pz: z, yaw, hp: s.full_hp(kind), mood: .Idle, t: s.rng.range(0.0, 3.0), notice: 0.0, lx: x, lz: z,
         hx, hz, hr, gx: x, gz: z, going: false, path: [], step: 0, think: s.rng.f() * 0.2, repath: 0.0, sees: false,
-        held: 0.0, cool: 0.0, burst: 0, load: if b.gun > 0 { gun_of(b.gun).mag } else { 0 }, reload: 0.0, aim: 0.0,
+        held: 0.0, cool: 0.0, burst: 0, load: if gun > 0 { gun_of(gun).mag } else { 0 }, reload: 0.0, aim: 0.0,
         side: if s.rng.chance(0.5) { 1.0 } else { -1.0 }, post, flinch: 0.0, flash: 0.0, walked: 0.0, speed: 0.0,
-        shown: 0.0, fall: 0.0, hop: 0.0, bare: .None, coatless: .None, wits: .None, looked: .None, crush: .None, arm: .None, stout: .None, team: .None, prey: .None,
+        shown: 0.0, fall: 0.0, hop: 0.0, bare: .None, coatless: .None, wits: .None, looked: .None, crush: .None, arm, stout: .None, team: .None, prey: .None,
     })
 }
 

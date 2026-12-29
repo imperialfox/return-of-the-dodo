@@ -44,7 +44,7 @@ pub fn Sim.recruit(mut s: Sim, r: Recruit, at: Option<P2>) -> bool {
     let ok = if at is .Some(p) { s.summon_at(r.kind, p.x, p.z, r.post) } else { s.summon(r.kind) }
     if !ok || s.mobs.len() == n { return false }
     s.mobs[n].post = r.post
-    if r.gun != 0 && is_gun(r.gun) && breed(r.kind).gun != 0 && r.gun != breed(r.kind).gun { s.mobs[n].arm = .Some(r.gun); s.mobs[n].load = gun_of(r.gun).mag }
+    if r.gun != 0 && is_gun(r.gun) && breed(r.kind).gun != 0 && r.gun != s.mobs[n].arms() { s.mobs[n].arm = .Some(r.gun); s.mobs[n].load = gun_of(r.gun).mag }
     if r.stout != 1.0 { s.mobs[n].stout = .Some(clampf(r.stout, 0.1, 20.0)); s.mobs[n].hp = s.whole(n) }
     true
 }

@@ -21,7 +21,7 @@ pub const M_MEND_END: u32 = 600
 pub const M_MEND_LAST: u32 = 650
 
 /// The first mend of a kind.
-fn first_mend(kind: u32) -> u32 { if kind < 7 { M_MEND + kind * 10 } else { M_MEND_LAST + (kind - 7) * 10 } }
+fn first_mend(kind: u32) -> u32 { if is_local(kind) { first_local(kind) + 20 } else if kind < 7 { M_MEND + kind * 10 } else { M_MEND_LAST + (kind - 7) * 10 } }
 
 /// `much` is 0 fresh from the stores to 1 falling apart; `seed`, 0 to 1, is this one animal's own.
 @derive(Copy)
@@ -94,7 +94,7 @@ fn Scene.shed(mut c: Scene, x: f32, y: f32, z: f32, dt: f32) {
 priv struct Mend { part: u32, from: f32, share: f32, big: bool, set: bool, hex: u32 }
 
 /// The places of each kind, in the order of the kinds in the rules. Their shapes are in `Pen.mend`.
-priv const MENDS: [[Mend; 8]; 9] = [
+priv const MENDS: [[Mend; 8]; 13] = [
     // Clerk: left shoulder, seen from above; the back; the chest; an elbow; the skirt; the crown of the cap; an odd button; string for a belt.
     [
         Mend { part: BODY, from: 0.60, share: 0.80, big: true, set: false, hex: 0 },
@@ -194,7 +194,54 @@ priv const MENDS: [[Mend; 8]; 9] = [
         Mend { part: BODY, from: 0.50, share: 0.80, big: false, set: true, hex: 0xb9a88a },
         Mend { part: BODY, from: 0.60, share: 0.70, big: false, set: true, hex: 0x7e6c4a },
     ],
+    // The clerk of the coast: as at his desk, but a waistcoat has no skirt to mend.
+    [
+        Mend { part: BODY, from: 0.60, share: 0.80, big: true, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.60, share: 0.75, big: true, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.90, share: 0.85, big: false, set: false, hex: 0 },
+        Mend { part: UPPER, from: 0.50, share: 0.85, big: false, set: false, hex: 0 },
+        Mend { part: SKIRT, from: 0.60, share: 0.0, big: false, set: false, hex: 0 },
+        Mend { part: CAP, from: 0.60, share: 0.75, big: true, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.50, share: 0.80, big: false, set: true, hex: 0xb9a88a },
+        Mend { part: BODY, from: 0.90, share: 0.70, big: false, set: true, hex: 0x7e6c4a },
+    ],
+    // Of the highlands: the shoulder is the cape's.
+    [
+        Mend { part: BODY, from: 0.60, share: 0.80, big: true, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.60, share: 0.75, big: true, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.90, share: 0.85, big: false, set: false, hex: 0 },
+        Mend { part: UPPER, from: 0.50, share: 0.85, big: false, set: false, hex: 0 },
+        Mend { part: SKIRT, from: 0.60, share: 0.75, big: false, set: false, hex: 0 },
+        Mend { part: CAP, from: 0.60, share: 0.75, big: true, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.50, share: 0.80, big: false, set: true, hex: 0xb9a88a },
+        Mend { part: BODY, from: 0.90, share: 0.70, big: false, set: true, hex: 0x7e6c4a },
+    ],
+    // Of the wrecked ship: no buttons, no skirt, and a collar where the shoulder's patch would be.
+    [
+        Mend { part: BODY, from: 0.60, share: 0.0, big: false, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.60, share: 0.75, big: true, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.90, share: 0.85, big: false, set: false, hex: 0 },
+        Mend { part: UPPER, from: 0.50, share: 0.85, big: false, set: false, hex: 0 },
+        Mend { part: SKIRT, from: 0.60, share: 0.0, big: false, set: false, hex: 0 },
+        Mend { part: CAP, from: 0.60, share: 0.75, big: true, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.60, share: 0.0, big: false, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.90, share: 0.70, big: false, set: true, hex: 0x7e6c4a },
+    ],
+    // Of the swamp: the back and the chest are the waders', which have leaked before.
+    [
+        Mend { part: BODY, from: 0.60, share: 0.80, big: true, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.60, share: 0.75, big: true, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.60, share: 0.85, big: false, set: false, hex: 0 },
+        Mend { part: UPPER, from: 0.50, share: 0.85, big: false, set: false, hex: 0 },
+        Mend { part: SKIRT, from: 0.60, share: 0.0, big: false, set: false, hex: 0 },
+        Mend { part: CAP, from: 0.60, share: 0.75, big: true, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.60, share: 0.0, big: false, set: false, hex: 0 },
+        Mend { part: BODY, from: 0.60, share: 0.0, big: false, set: false, hex: 0 },
+    ],
 ]
+
+/// The row of a kind in `MENDS`: the nine of the rules, then the clerks dressed for a place. A share of nothing is a mend it does not have.
+fn mend_row(kind: u32) -> u64 { (if is_local(kind) { 9 + kind - CUTTER } else { kind }).to_u64() }
 
 /// Cloth that was to hand.
 priv const RAGS: [u32; 5] = [0x6e4f36, 0x4e586a, 0x5e3630, 0x7c6c4c, 0x38432e]
@@ -203,9 +250,10 @@ priv const RAGS: [u32; 5] = [0x6e4f36, 0x4e586a, 0x5e3630, 0x7c6c4c, 0x38432e]
 fn Scene.mends(mut c: Scene, kind: u32, part: u32, m: M, k: Look, b: Spine, w: Wear, e: f32) {
     if w.much < 0.45 || c.plain_foes { return }
     let n = (w.seed * 65536.0).to_i32()
+    let row = mend_row(kind)
     let paired = part != BODY && part != CAP && part != HEAD && part != TAIL
     for j in 0..8u64 {
-        let q = MENDS[kind.to_u64()][j]
+        let q = MENDS[row][j]
         if q.part != part || w.much < q.from || c.crowd > CROWD && !q.big || sim.hash2(n, j.to_i32(), 7103) > q.share { continue }
         let f: f32 = if q.set || sim.hash2(n, j.to_i32(), 7104) < 0.5 { 1.0 } else { -1.0 }
         if paired && f != e { continue }
@@ -225,7 +273,7 @@ priv fn from_above(x: f32, y: f32, z: f32, turn: f32) -> M { M.at(x, y, z).pitch
 
 /// A piece of the kit, shaped to whatever is at its place now. All of them are made on the +x side.
 pub fn Pen.mend(mut p: Pen, kind: u32, j: u32) {
-    if kind > sim.TEMP || j > 7 { return }
+    if kind > sim.TEMP && !is_local(kind) || j > 7 || MENDS[mend_row(kind)][j.to_u64()].share <= 0.0 { return }
     if j == 5 && doffs(kind) { p.hat_mend(kind) }
     else if sim.tusked(kind) { p.boar_mend(kind == sim.CHIEF, j) }
     else if kind == sim.TRACKER { p.tracker_mend(j) }
@@ -236,7 +284,8 @@ pub fn Pen.mend(mut p: Pen, kind: u32, j: u32) {
 
 priv fn Pen.hat_mend(mut p: Pen, kind: u32) {
     let on = hat_shape(kind)
-    if kind == sim.CLERK { p.patch(on, from_above(0.070, 0.335, 0.045, 0.5), 0.048, 0.040) }
+    if kind == sim.CLERK || kind == HILLMAN { p.patch(on, from_above(0.070, 0.335, 0.045, 0.5), 0.048, 0.040) }
+    else if is_local(kind) { p.patch(on, from_above(0.030, 0.335, 0.030, 0.5), 0.040, 0.034) }
     else if kind == sim.AUDITOR { p.patch(on, M.at(0.0, 0.455, -0.030).yaw(0.75).roll(0.2), 0.050, 0.046) }
     else if kind == sim.CHIEF { p.patch(on, M.at(0.0, 0.440, 0.015).yaw(0.75).roll(0.2), 0.060, 0.054) }
     else if kind == sim.TEMP { p.patch(on, M.at(0.0, 0.312, 0.0).yaw(0.80).roll(-0.15), 0.040, 0.024) }
@@ -248,12 +297,16 @@ priv fn Pen.hat_mend(mut p: Pen, kind: u32) {
 priv fn Pen.rat_mend(mut p: Pen, kind: u32, j: u32) {
     let trunk = rat_trunk(kind)
     let coat = trunk.over(0.020, 0, 0.9, 0.02)
+    // What a clerk wears over his coat in the hills and the swamp, and how far down his back is free of it.
+    if kind == HILLMAN && j == 0 { coat = trunk.over(0.050, 0, 0.9, 0.02); coat.egg(0.115, 0.330, 0.0, 0.120, 0.105, 0.120, 0.05) }
+    if kind == WADER && (j == 1 || j == 2) { coat = trunk.over(0.034, 0, 0.9, 0.02) }
+    let drop: f32 = if kind == HILLMAN || kind == SAILOR { 0.060 } else if kind == WADER { 0.110 } else { 0.0 }
     let q = rat(kind)
     let f = garb(kind).fat
     let pack = kind == sim.CARTOGRAPHER
     if j == 0 { p.patch(coat, M.at(0.165 * f, if kind == sim.FACTOR { 0.29 } else { 0.33 }, -0.02).roll(if kind == sim.FACTOR { -1.35 } else { -0.95 }).pitch(-1.5707964).roll(0.3), 0.046, 0.040) }
-    else if j == 1 { if pack { p.patch(map_bag(), from_above(0.075, 0.33, -0.225, 0.3), 0.044, 0.040) } else { p.patch(coat, M.at(0.055, 0.225, 0.0).yaw(sim.PI).roll(0.16), 0.050 * f, 0.056) } }
-    else if j == 2 { if pack { p.patch(map_bag(), M.at(0.085, 0.200, -0.22).yaw(1.75).roll(0.2), 0.040, 0.044) } else { p.patch(coat, M.at(0.105 * f, if kind == sim.FACTOR { 0.165 } else { 0.225 }, 0.0).yaw(if kind == sim.FACTOR { 0.95 } else { 0.45 }).roll(-0.12), 0.034 * f, 0.040) } }
+    else if j == 1 { if pack { p.patch(map_bag(), from_above(0.075, 0.33, -0.225, 0.3), 0.044, 0.040) } else { p.patch(coat, M.at(0.055, 0.225 - drop, 0.0).yaw(sim.PI).roll(0.16), 0.050 * f, 0.056) } }
+    else if j == 2 { if pack { p.patch(map_bag(), M.at(0.085, 0.200, -0.22).yaw(1.75).roll(0.2), 0.040, 0.044) } else { p.patch(coat, M.at(0.105 * f, if kind == sim.FACTOR { 0.165 } else { 0.225 - drop }, 0.0).yaw(if kind == sim.FACTOR { 0.95 } else { 0.45 }).roll(-0.12), 0.034 * f, 0.040) } }
     else if j == 3 {
         let g: f32 = if kind == sim.FACTOR { 1.18 } else if kind == sim.AUDITOR || pack { 0.92 } else { 1.0 }
         let arm = clay(0, 0.9, 0.02)
@@ -266,7 +319,7 @@ priv fn Pen.rat_mend(mut p: Pen, kind: u32, j: u32) {
         p.paint(0xffffff, 0.9)
         p.tint = 1.0
         p.limb([(-0.022, 0.175, 0.191, 0.0), (-0.021, 0.175, 0.191, 0.0095), (0.0, 0.180, 0.196, 0.0105), (0.021, 0.175, 0.191, 0.0095), (0.022, 0.175, 0.191, 0.0)], 8)
-    } else if j == 6 { p.odd_button(trunk, if kind == sim.CLERK || kind == sim.TEMP { 0.028 } else { 0.092 * f }, if kind == sim.CLERK || kind == sim.TEMP { 0.154 } else { 0.170 }, if kind == sim.CLERK || kind == sim.TEMP { 0.036 } else { 0.028 }) }
+    } else if j == 6 { let staff = clerkish(kind) || kind == sim.TEMP; p.odd_button(trunk, if staff { 0.028 } else { 0.092 * f }, if staff { 0.154 } else { 0.170 }, if staff { 0.036 } else { 0.028 }) }
     else if kind == sim.AUDITOR {
         let bag = clay(0, 0.9, 0.02)
         bag.m = M.at(0.215, -0.045, -0.015).roll(0.10)
@@ -516,6 +569,10 @@ priv fn perch(kind: u32) -> Perch {
     let h = Perch { neck: (q.hip + q.neck) * q.size, fore: 0.05, size: q.size * q.head, at: 0.30, rest: 0.065, tall: false, dip: 0.0, proud: false }
     if kind == sim.AUDITOR { h.at = 0.42; h.rest = 0.205; h.tall = true; h.dip = 0.26 }
     else if kind == sim.TEMP { h.at = 0.36; h.rest = 0.095 }
+    else if kind == CUTTER { h.at = 0.335; h.rest = 0.100 }
+    else if kind == HILLMAN { h.at = 0.285; h.rest = 0.120 }
+    else if kind == SAILOR { h.at = 0.325; h.rest = 0.075 }
+    else if kind == WADER { h.at = 0.240; h.rest = 0.230 }
     else if kind == sim.FACTOR { h.at = 0.38; h.rest = 0.100; h.tall = true }
     else if kind == sim.CARTOGRAPHER { h.at = 0.33; h.rest = 0.060; h.proud = true }
     else if kind == sim.CHIEF { h.neck = 1.06; h.fore = 0.80; h.size = 1.5; h.at = 0.39; h.rest = 0.235; h.tall = true; h.dip = 0.26 }
@@ -526,10 +583,11 @@ priv fn perch(kind: u32) -> Perch {
 /// Off it comes, the way the round went.
 pub fn Scene.unhat(mut c: Scene, s: sim.Sim, i: u64, yaw: f32) {
     if i >= s.mobs.len() || !doffs(s.mobs[i].kind) || !in_view(s, s.mobs[i].x, s.mobs[i].z) { return }
-    let q = perch(s.mobs[i].kind)
+    let kind = dressed(s.mobs[i].kind, s.world.map)
+    let q = perch(kind)
     let far = c.rng.range(1.5, 2.7)
     let (x, z) = (s.mobs[i].x + s.mobs[i].yaw.sin() * q.fore, s.mobs[i].z + s.mobs[i].yaw.cos() * q.fore)
-    let h = Hat { kind: s.mobs[i].kind, x, y: s.world.y(s.mobs[i].x, s.mobs[i].z) + q.neck + q.at * q.size, z, vx: yaw.sin() * far, vy: c.rng.range(2.6, 3.6), vz: yaw.cos() * far, yaw: s.mobs[i].yaw, tilt: 0.0, turn: c.rng.range(5.0, 9.0), size: q.size, t: 0.0, down: false, wear: c.wear(s, i) }
+    let h = Hat { kind, x, y: s.world.y(s.mobs[i].x, s.mobs[i].z) + q.neck + q.at * q.size, z, vx: yaw.sin() * far, vy: c.rng.range(2.6, 3.6), vz: yaw.cos() * far, yaw: s.mobs[i].yaw, tilt: 0.0, turn: c.rng.range(5.0, 9.0), size: q.size, t: 0.0, down: false, wear: c.wear(s, i) }
     if c.hats.len() >= HATS { let _ = c.hats.remove(0) catch { _ => return } }
     c.hats.push(h)
 }
