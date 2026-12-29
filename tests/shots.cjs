@@ -92,6 +92,10 @@ const longest = (a) => Math.max(0, ...a.flatMap((f) => f.fl.map((q) => q.long)))
   check(whole === '' && out_ === '224 230' && belt === '224' && shut === '', 'a magazine leaves the gun, goes to the belt and comes back', [whole, out_, belt, shut]);
   await arm(g, h, [3, 7, 0], 0); await g.page.keyboard.down('r'); await g.step(30); await g.page.keyboard.up('r'); const broke = await parts(); await g.page.keyboard.press('Space'); await g.step(30); const gone = await parts();
   check(broke === '223 229' && gone === '', 'a shotgun breaks open, and is whole when the reload is given up', [broke, gone]);
+  // A Limelight's line shows where the next shot goes, so it goes out while the gun points at the belt.
+  const beam = () => g.page.evaluate(() => { dodo.frame(1 / 60, false); const q = dodo.g.floats('dust', 2, 8000), d = q.data; let n = 0; for (let k = 0; k + 13 < q.n; k += 14) if (d[k + 7] === 1 && Array.from(d.slice(k, k + 14)).some((v) => Math.abs(v - 2.6) < 0.01) && Array.from(d.slice(k, k + 14)).some((v) => Math.abs(v - 0.35) < 0.001)) n++; return n; });
+  await arm(g, h, [4, 8, 3], 0, 63 << 8); const lit = await beam(); await g.page.keyboard.down('r'); await g.step(20); await g.page.keyboard.up('r'); const dark = await beam(); await g.step(150); const back = await beam();
+  check(lit > 0 && dark === 0 && back === lit, 'the green line goes out for a reload and comes back', [lit, dark, back]);
   const before = await g.page.evaluate(() => { dodo.give(1, dodo.take(1).replace(/,"rumble":[^}]*/, '')); return JSON.parse(dodo.take(1)); });
   check(before.rumble > 0.79 && before.rumble < 0.81 && before.bar.length > 0, 'settings from before the rumble still load', before.rumble);
   check(g.errors.length === 0, 'no errors', g.errors);
