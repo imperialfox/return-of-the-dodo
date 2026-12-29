@@ -68,7 +68,7 @@ Now and then one that you shoot down keeps coming on its front. It is very slow 
 ## Rupees and gates
 <!-- also: money cash points earn door doors open gate price -->
 
-A temp pays 40 rupees, other staff 55 and a boss 300. There is never enough for everything, so choose. The way into the boiling house costs 500, and the way on to the engine room 800 from there, or 1000 straight from the crushing floor. With all three open you can run right round the mill, which is the best thing money can buy. The strong room, in a corner of the engine room, has a fourth gate for 700 and only the Overseer behind it.
+A temp pays 40 rupees, other staff 55 and a boss 300. There is never enough for everything, so choose. Stand in front of a thing and its sign says what you get and then the price: yellow when you can pay it, red when you can't. The way into the boiling house costs 500, and the way on to the engine room 800 from there, or 1000 straight from the crushing floor. With all three open you can run right round the mill, which is the best thing money can buy. The strong room, in a corner of the engine room, has a fourth gate for 700 and only the Overseer behind it.
 
 ## Start the engine
 <!-- also: power turn on the power electricity lights generator engine parts lever dial gauge flywheel steam pressure fire -->

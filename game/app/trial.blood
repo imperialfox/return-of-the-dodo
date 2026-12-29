@@ -52,7 +52,7 @@ priv fn App.try_from(mut a: App, name: str, seed: u64) -> bool {
 pub fn App.try_again(mut a: App) {
     if !a.trying() { return }
     let was = a.tries
-    let how = if a.trial != "sneaking" { "" } else if was.seen >= 0.0 { " Last time you were seen after ${was.seen.to_u32()} s." } else { " Nobody saw you last time." }
+    let how = if !sim.is_sneaky(a.trial) { "" } else if was.seen >= 0.0 { " Last time you were seen after ${was.seen.to_u32()} s." } else { " Nobody saw you last time." }
     let name = a.trial.clone()
     if !a.try_from(name, was.seed) { return }
     a.tries = Tries { seed: was.seed, n: was.n + 1, seen: -1.0, fell: false }
@@ -80,7 +80,7 @@ pub fn App.trial_keys(mut a: App) -> bool {
 
 /// What the test room's sign says instead of its own name.
 pub fn App.trial_word(a: App) -> str {
-    if a.trial != "sneaking" { return "Try ${a.tries.n}" }
+    if !sim.is_sneaky(a.trial) { return "Try ${a.tries.n}" }
     if a.tries.seen >= 0.0 { "Try ${a.tries.n}, seen after ${a.tries.seen.to_u32()} s" } else { "Try ${a.tries.n}, not seen yet" }
 }
 

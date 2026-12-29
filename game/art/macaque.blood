@@ -563,6 +563,9 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
         let want = idle
         if e < 0.0 { want = hold.go(0.0, -0.035 * scale, -0.055 * scale) } else { want = hold.go(0.0, -0.005, q.reach * scale) }
         if mood == .Flee && e > 0.0 { want = ID.go(arm.x + 0.13, arm.y + 0.33 + (t * 13.0).sin() * 0.05, arm.z + 0.05) }
+        // The wages, held up where the clerks can see them.
+        let pays = kind == sim.FACTOR && mood == .Windup && e > 0.0
+        if pays { let lift = sim.smooth(0.0, 0.25, since); want = blend(want, ID.go(arm.x + 0.10, arm.y + 0.27 + (since * 15.0).sin() * 0.025, arm.z + 0.10), lift) }
         if !armed && mood != .Flee { want = idle }
         // Arms out in front while they come, and one up with a ledger in it before the blow.
         if kind == sim.TEMP {
@@ -578,6 +581,7 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
         c.mends(kind, UPPER, root.mul(upper).grow(e, 1.0, 1.0), clean, b, w, e)
         c.draw(model + FORE, root.mul(fore).grow(e, 1.0, 1.0), k, true)
         c.mends(kind, FORE, root.mul(fore).grow(e, 1.0, 1.0), clean, b, w, e)
+        if pays && fall < 0.5 { let h = fore.go(0.0, 0.0 - q.fore - 0.02, 0.0); c.draw(M_SACK, root.mul(ID.go(h.x, h.y - 0.02, h.z)).size(0.42), k, true) }
         if kind == sim.TEMP && e > 0.0 && fall < 0.5 { c.draw(M_LEDGER, root.mul(fore.go(0.0, 0.0 - q.fore - 0.03, 0.0).pitch(sim.PI * 0.55)), clean, true) }
         if calls { let h = fore.go(0.0, 0.0 - q.fore - 0.02, 0.0); c.draw(M_FLAG, root.mul(ID.go(h.x, h.y, h.z).roll(0.0 - e * (0.45 + wave * 0.4)).yaw(if e > 0.0 { 0.0 } else { sim.PI })).size(0.9), k, true) }
     }
