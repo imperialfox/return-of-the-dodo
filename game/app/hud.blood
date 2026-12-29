@@ -320,6 +320,26 @@ pub fn App.offer_for(mut a: App, x: f32, y0: f32, s: str, ink: u32, price: u32) 
     a.ui.text(HEAD, 17.0, l + kw + sw + 44.0, y, cost, tint, 1.0, .Left)
 }
 
+/// What each of the staff leaves behind, by kind.
+pub const DROP_NAMES: [str; 9] = ["Clerk's satchel", "Auditor's case", "Macaque's bundle", "Bailiff's strongbox", "The Factor's dispatch box", "The Chief Bailiff's pay chest", "Tracker's saddle box", "The Cartographer's map case", "Temp's lunch"]
+
+/// A drop in reach: whose it is, and the one best thing in it, with its picture.
+pub fn App.drop_card(mut a: App, x: f32, y0: f32, name: str, best: sim.Item) {
+    let touch = a.ui.dev == .Touch
+    let k = a.hint(T_ACT)
+    let kw = if touch { 0.0 } else { sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0) + 8.0 }
+    let what = if best.id == sim.CASH { "${best.n} rupees" } else { a.sim.called(best) }
+    let ink = ink_of(a.sim.defs[best.id.to_u64()].rarity)
+    let w = 58.0 + sim.maxf(a.ui.width(BODY, 15.0, name) + kw, a.ui.width(HEAD, 18.0, what)) + 18.0
+    let l = sim.clampf(x - w * 0.5, a.ui.l + 8.0, a.ui.w - w - 8.0)
+    let y = a.clear_of_card(l + w * 0.5, w * 0.5, a.below_messages(l, w, 32.0, y0 - 14.0))
+    a.ui.fill(rect(l, y - 32.0, w, 64.0), INK, 0.84, 12.0)
+    a.ui.picture(rect(l + 5.0, y - 25.0, 50.0, 50.0), best.id, 1.0)
+    if !touch { let _ = a.key_cap(l + 58.0, y - 13.0, k) }
+    a.ui.text(BODY, 15.0, l + 58.0 + kw, y - 13.0, name, CREAM, 0.85, .Left)
+    a.ui.text(HEAD, 18.0, l + 58.0, y + 13.0, what, ink, 1.0, .Left)
+}
+
 /// A price the purse cannot meet: `RED` is too dark for small letters.
 priv const SHORT: u32 = 0xff7a62
 
@@ -364,7 +384,9 @@ priv fn App.hud(mut a: App) {
         let empty = a.sim.caches[i].known.to_u64() >= a.sim.caches[i].items.len()
         for it in a.sim.caches[i].items { if it.id != 0 { empty = false } }
         let name = CACHE_NAMES[k]
-        a.offer(x, y - 26.0, if empty { "$name (empty)" } else { "$name" })
+        let who = a.sim.caches[i].breed.to_u64()
+        if k == 5 && !empty && a.scene.drops > 0 && who < a.sim.mobs.len() { a.drop_card(x, y - 26.0, DROP_NAMES[a.sim.mobs[who].kind.to_u64()], a.sim.best_of(i)) }
+        else { a.offer(x, y - 26.0, if empty { "$name (empty)" } else { "$name" }) }
     } else if a.sim.is_horde() && (a.sim.focus == .Station || a.sim.focus == .Door) { a.for_sale() }
     else if a.sim.can_hurry() && a.sim.horde[0].stamp < 0.4 { a.offer(w * 0.5, h * 0.36, "Start shift ${a.sim.horde[0].round + 1} now") }
     else if a.sim.focus == .Station {
