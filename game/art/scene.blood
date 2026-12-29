@@ -86,6 +86,10 @@ pub struct Scene {
     // Animation that lives here because no rule depends on it.
     pub recoil: f32
     pub squash: f32
+    /// Dodos that came down on their feet in this picture, for the speakers.
+    pub falls: Vec<Fall>
+    /// How far the picture has run on ahead of the dodo, right and down the screen, each a length and a speed.
+    pub drift_x: (f32, f32), pub drift_z: (f32, f32)
     /// How far the syrup has gone to its middle, 0 to 1.
     pub plump: f32
     /// The look of the dodo in each seat, as last drawn: see bird.blood.
@@ -225,7 +229,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, mood: NO_MOOD, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        hues: [0, 1, 2, 3], locked: false, antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, peer: (0.0, 0.0), face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, plump: 0.0, kin: [sim.USUAL, sim.USUAL, sim.USUAL, sim.USUAL], own: sim.USUAL, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, warm: [], rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
+        hues: [0, 1, 2, 3], locked: false, antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, peer: (0.0, 0.0), face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, falls: [], drift_x: (0.0, 0.0), drift_z: (0.0, 0.0), plump: 0.0, kin: [sim.USUAL, sim.USUAL, sim.USUAL, sim.USUAL], own: sim.USUAL, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, warm: [], rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, knocks: [], struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, blow: 0.0, blow_at: 0, blow_x: 0.0, blow_z: 0.0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], trails: no_trails(), dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -392,13 +396,15 @@ pub fn Scene.metre(c: Scene, h: f32) -> f32 { h * 0.5 * LENS / c.back() }
 pub const OVER: f32 = 2.4
 
 /// Follow the player, leaning towards where they aim. `lx, lz` is the lean on the screen, right and down, length at most 1.
-pub fn Scene.follow(mut c: Scene, px: f32, py: f32, pz: f32, lx: f32, lz: f32, ads: f32, dt: f32) {
+/// `was_x, was_z` is how far the picture had run on ahead in the last picture: see `run_on`.
+pub fn Scene.follow(mut c: Scene, px: f32, py: f32, pz: f32, lx: f32, lz: f32, ads: f32, was_x: f32, was_z: f32, dt: f32) {
     let k = sim.ease(7.0, dt)
     let far = sim.mix(2.1, 5.2, ads)
     // Close up a full lean would push the dodo out of its own picture.
     far *= sim.minf(c.back() / 16.5, 1.0)
-    c.lead_x = sim.mix(c.lead_x, lx * far, k)
-    c.lead_z = sim.mix(c.lead_z, lz * far * 0.8, k)
+    // What the lean of the aim has moved it, and on top of that what running has.
+    c.lead_x = sim.mix(c.lead_x - was_x, lx * far, k) + c.drift_x.0
+    c.lead_z = sim.mix(c.lead_z - was_z, lz * far * 0.8, k) + c.drift_z.0 * 0.8
     let f = if c.snap { 1.0 } else { sim.ease(13.0, dt) }
     c.cx = sim.mix(c.cx, px, f)
     c.cz = sim.mix(c.cz, pz, f)
@@ -621,7 +627,9 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.peer = towards(c.peer, s.me, dt)
     c.pose(dt)
     if c.adrift { c.feel(s.world, c.fly_x, c.fly_z, dt) } else { c.feel(s.world, px, pz, dt) }
-    if c.adrift { c.follow(c.fly_x, s.world.y(c.fly_x, c.fly_z), c.fly_z, 0.0, 0.0, 0.0, dt) } else { c.follow(px + c.peer.0 * OVER, py, pz + c.peer.1 * OVER, lx, lz, s.me.ads, dt) }
+    let (was_x, was_z) = (c.drift_x.0, c.drift_z.0 * 0.8)
+    c.run_on(s, lx, lz, dt)
+    if c.adrift { c.follow(c.fly_x, s.world.y(c.fly_x, c.fly_z), c.fly_z, 0.0, 0.0, 0.0, was_x, was_z, dt) } else { c.follow(px + c.peer.0 * OVER, py, pz + c.peer.1 * OVER, lx, lz, s.me.ads, was_x, was_z, dt) }
     c.lens(s, px, py, pz)
     c.gaps(s, alpha, px, pz)
     c.sweep(s.world, px + c.peer.0, pz + c.peer.1, s.phase == .Raid && !c.adrift)
