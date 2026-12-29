@@ -50,7 +50,10 @@ priv fn Sim.room_for(s: Sim, it: Item) -> bool {
 pub struct Want { pub id: u32, pub have: u32, pub need: u32 }
 
 /// All that open errands, small jobs, the ship and the next improvements to the Nest still take, errands first. What there is enough of is left out.
-pub fn Sim.shopping(s: Sim) -> Vec<Want> {
+pub fn Sim.shopping(s: Sim) -> Vec<Want> { let list = s.needed(); list.retain({ w => w.have < w.need }); move list }
+
+/// Everything an errand, a small job, the ship or the Nest asks for, whether or not there is enough of it already.
+pub fn Sim.needed(s: Sim) -> Vec<Want> {
     let list: Vec<Want> = []
     let t = errand_table()
     for i in 0..t.len() { if s.pro.errands[i].open && !s.pro.errands[i].done && t[i].task == .Bring { ask(mut list, t[i].what, t[i].n) } }
@@ -58,9 +61,8 @@ pub fn Sim.shopping(s: Sim) -> Vec<Want> {
     for k in 0..s.pro.chores.len() { let i = s.pro.pinned(k); if i >= 0 && c[i.to_u64()].duty == .Bring { ask(mut list, c[i.to_u64()].what, c[i.to_u64()].n) } }
     for i in 0..REPAIRS.len() { let r = REPAIRS[i]; if s.pro.lacks(i) { ask(mut list, r.a, r.an); ask(mut list, r.b, r.bn) } }
     for w in 0..4u32 { let k = s.next_upgrade(w); if k >= 0 { let u = UPGRADES[k.to_u64()]; ask(mut list, u.a, u.an); ask(mut list, u.b, u.bn) } }
-    let out: Vec<Want> = []
-    for w in list { let have = s.owned(w.id) + bag_count(s.pro.gizzard, w.id); if have < w.need { out.push(Want { id: w.id, have, need: w.need }) } }
-    out
+    for i in 0..list.len() { list[i].have = s.owned(list[i].id) + bag_count(s.pro.gizzard, list[i].id) }
+    move list
 }
 
 priv fn ask(mut list: Vec<Want>, id: u32, n: u32) {

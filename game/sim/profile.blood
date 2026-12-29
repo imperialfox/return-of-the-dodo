@@ -226,7 +226,8 @@ pub fn Sim.shift(mut s: Sim, fa: Area, fi: u64, ta: Area, ti: u64) -> bool {
     if fa == .Cache && ta != .Cache { s.finds(); if s.caches[s.open.to_u64()].kind == 6 { s.prove(P_REMAINS) } }
     if ta == .Cache && fa != .Cache && s.tally.found > 0 && !s.laid_down() { s.tally.found -= 1 }
     if fa == .Worn || ta == .Worn { s.me.reload = 0.0; s.me.burst = 0 }
-    s.emit(if ta == .Worn { .Equip } else { .Take }, s.me.x, s.me.z, a.id.to_f32(), 0.0)
+    // From one pocket to another is not taking anything.
+    if fa != ta || ta == .Worn { s.emit(if ta == .Worn { .Equip } else { .Take }, s.me.x, s.me.z, a.id.to_f32(), 0.0) }
     s.dirty = true
     true
 }
@@ -341,9 +342,9 @@ pub fn Sim.store_all(mut s: Sim, keep: [u32]) {
     s.dirty = true
 }
 
-/// The kinds in `keep` come first.
-pub fn Sim.sort_stash(mut s: Sim, keep: [u32]) {
-    if !stash_sort(s.defs, mut s.pro.stash, keep) { s.say("Too much to sort without the case it was piled in."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
+/// By kind, or by what things fetch. The kinds in `keep` stay where they are.
+pub fn Sim.sort_stash(mut s: Sim, keep: [u32], dear: bool) {
+    if !stash_sort(s.defs, mut s.pro.stash, keep, dear) { s.say("Too much to sort without the case it was piled in."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
     s.dirty = true
 }
 

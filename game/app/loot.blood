@@ -1,0 +1,264 @@
+/// Going through what was found, quickly: what each square fetches and weighs, which one is the best and which to leave behind first,
+/// what somebody still wants, holding on to take a whole crate or only its valuables, and putting the pockets in order.
+namespace app
+
+/// What fetches this much a square is worth grabbing on its own.
+priv const PRIZE: u32 = 60
+/// Below this nothing is called the best find.
+priv const FINE: u32 = 40
+/// How long the button that opened something is held before it takes everything, so that a tap only opens.
+priv const HANG_ON: f32 = 0.35
+priv const PRIZES: u32 = 3998
+pub const TIDY_STASH: u32 = 42
+priv const TIDY_PACK: u32 = 3996
+/// The trigger that takes the valuables, as a controller numbers it.
+priv const TRIGGER_BUTTON: u32 = 7
+
+@derive(Copy, Eq)
+pub enum Grab { No, All, Prizes }
+
+pub struct Loot {
+    /// Squares, numbered as `App.square` does: the best of the pockets and of what is open, the first to leave behind, and those somebody wants.
+    pub best: u32
+    pub find: u32
+    pub worst: u32
+    pub due: Vec<u32>
+    /// What is being held, for how long, and up to which square it has been through what is open.
+    pub grab: Grab
+    held: f32
+    at: u64
+    cache: i32
+    /// The button that opened it has not been let go since.
+    opening: bool
+    full: bool
+    /// The way things were last put in order, by worth or not, and whether the pockets and the stash were since the panel opened.
+    pub dear: bool
+    pub tidied: [bool; 2]
+}
+
+pub fn new_loot() -> Loot { Loot { best: 0, find: 0, worst: 0, due: [], grab: .No, held: 0.0, at: 0, cache: -1, opening: false, full: false, dear: false, tidied: [false, false] } }
+
+// ── what is what ─────────────────────────────────────────────────────────────────────
+
+/// Look over everything once, for all the squares about to be drawn.
+pub fn App.appraise(mut a: App) {
+    let list = a.sim.needed()
+    a.wish = []
+    for w in list { if w.have < w.need { a.wish.push(w) } }
+    a.loot.due = []
+    // As many squares as it takes and no more, so that what is over can be sold with an easy mind.
+    for w in list {
+        let left = w.need
+        for area in [sim.Area.Pack, sim.Area.Gizzard, sim.Area.Stash] {
+            for i in 0..a.sim.area_len(area) {
+                let it = a.sim.at(area, i)
+                if left == 0 || it.id != w.id { continue }
+                a.loot.due.push(a.square(area, i))
+                left -= if it.n < left { it.n } else { left }
+            }
+        }
+    }
+    a.loot.best = a.finest(.Pack)
+    a.loot.find = if a.sim.open >= 0 { a.finest(.Cache) } else { 0 }
+    a.loot.worst = a.leavings()
+}
+
+priv fn App.finest(a: App, area: sim.Area) -> u32 {
+    let (top, on) = (FINE - 1, 0u32)
+    for i in 0..a.sim.area_len(area) { let it = a.sim.at(area, i); if priced(a.sim.defs[it.id.to_u64()].kind) { let v = a.sim.bid(it); if v > top { top = v; on = a.square(area, i) } } }
+    on
+}
+
+/// Does it make sense to put a price on it? Nobody buys evidence, and money is its own price.
+priv fn priced(k: sim.Kind) -> bool { match k { .None | .Cash | .Quest => false, _ => true } }
+
+/// Out of pockets, the square that fetches least; carrying too much, the one that fetches least for its weight.
+/// Never what is kept or wanted, medicine, or rounds for a gun that is worn.
+priv fn App.leavings(a: App) -> u32 {
+    if a.sim.phase != .Raid || a.milling() { return 0 }
+    let heavy = sim.load_band(a.sim.burden()) >= 2
+    let free = false
+    for it in a.sim.pro.pack { if it.id == 0 { free = true } }
+    if free && !heavy { return 0 }
+    // What is wanted goes only when there is nothing else to leave.
+    let on = a.least(heavy, false)
+    if on != 0 { on } else { a.least(heavy, true) }
+}
+
+priv fn App.least(a: App, heavy: bool, even_due: bool) -> u32 {
+    let (low, on) = (1.0e9f32, 0u32)
+    for i in 0..a.sim.pro.pack.len() {
+        let it = a.sim.pro.pack[i]
+        let q = a.square(.Pack, i)
+        let kind = a.sim.defs[it.id.to_u64()].kind
+        if !priced(kind) || kind == .Key || kind == .Med || a.keeps(it.id) || q == a.loot.best || !even_due && a.loot.due.contains(q) || kind == .Ammo && a.feeds(it.id) { continue }
+        let v = a.sim.bid(it).to_f32()
+        if heavy { v /= sim.maxf(sim.bag_weight(a.sim.defs, [it]), 0.05) }
+        if v < low { low = v; on = q }
+    }
+    on
+}
+
+/// Do these rounds go into a gun that is worn?
+priv fn App.feeds(a: App, id: u32) -> bool {
+    for k in 0..2u64 { let g = a.sim.pro.worn[k].id; if sim.is_gun(g) && sim.gun_of(g).cal == a.sim.defs[id.to_u64()].a { return true } }
+    false
+}
+
+/// What it fetches and weighs, along the foot of its square. The best find has its price on gold, and the first to leave behind on red.
+pub fn App.figures(mut a: App, area: sim.Area, i: u64, it: sim.Item, b: Box) {
+    let kind = a.sim.defs[it.id.to_u64()].kind
+    if !priced(kind) || area == .Worn && a.screen != .Trade { return }
+    let small = b.h < 50.0
+    let size: f32 = if small { 11.0 } else { 12.5 }
+    // Clear of the line that says how sound a thing is.
+    let y = b.y + b.h - (if sim.worn_slot(kind) >= 0 && kind != .Pack && it.id != sim.C_BOTTLE { 15.0 } else { 10.0 })
+    let q = a.square(area, i)
+    let says = "${a.sim.bid(it)}"
+    let prime = q == a.loot.best || q == a.loot.find
+    if prime || q == a.loot.worst {
+        let w = a.ui.width(HEAD, size, says) + 9.0 + (if prime { 0.0 } else { 8.0 })
+        let r = rect(b.x + 2.5, y - size * 0.62, w, size * 1.24)
+        a.ui.fill(rect(r.x - 1.0, r.y - 1.0, r.w + 2.0, r.h + 2.0), 0x07100f, 0.8, 5.0)
+        a.ui.fill(r, if prime { GOLD } else { 0xffb09e }, 1.0, 4.0)
+        // Pointing down and out, for eyes that cannot tell the two colours apart.
+        if !prime { a.ui.tri(r.x + 7.0, y, 4.0, sim.PI, INK, 1.0) }
+        a.ui.text(HEAD, size, r.x + w - 4.5, y, says, INK, 1.0, .Right)
+    } else { a.ui.label(HEAD, size, b.x + 5.0, y, says, if a.screen == .Trade && a.sim.is_short(it.id) { LEAF } else { GOLD }, 1.0, .Left) }
+    // Along the top, between whatever marks stand there.
+    let kept = a.keeps(it.id)
+    if !small && !(kept && a.loot.due.contains(q)) { a.ui.label(BODY, 11.5, b.x + b.w - (if kept { 22.0 } else { 5.0 }), b.y + 10.0, "${tenth(sim.bag_weight(a.sim.defs, [it]))}${if kept { "" } else { " kg" }}", CREAM, 1.0, .Right) }
+}
+
+/// What the pockets would fetch.
+pub fn App.pocketful(a: App) -> u32 { let n: u32 = 0; for it in a.sim.pro.pack { if priced(a.sim.defs[it.id.to_u64()].kind) { n += a.sim.bid(it) } }; n }
+
+// ── putting in order ─────────────────────────────────────────────────────────────────
+
+/// What the next press does: as last time, and once that is done, the other way.
+priv fn App.next_way(a: App, k: u64) -> bool { a.loot.dear != a.loot.tidied[k] }
+pub fn App.tidy_word(a: App, k: u64) -> str { if a.next_way(k) { "Sort by value" } else { "Sort by type" } }
+
+/// Put the pockets (0) or the stash (1) in order.
+pub fn App.tidy(mut a: App, k: u64) {
+    let dear = a.next_way(k)
+    if k == 1 { a.sim.sort_stash(a.set.keep.clone(), dear) } else {
+        // In company the last lot may still be on its way.
+        if a.orders.len() > 0 { return }
+        for o in sim.tidy_plan(a.sim.defs, a.sim.pro.pack, a.set.keep, dear) { a.tell(o) }
+    }
+    // The other one goes on to say what it would have said.
+    let other = a.next_way(1 - k)
+    a.loot.dear = dear
+    a.loot.tidied[k] = true
+    a.loot.tidied[1 - k] = other != dear
+    a.sel = NOTHING
+}
+
+/// On the line of the pockets' title, in the room to the right of it.
+pub fn App.tidy_chip(mut a: App, b: Box, head: f32, title: str) {
+    let size = head * 0.625
+    let from = b.x + a.ui.width(HEAD, size, title) + a.ui.width(BODY, sim.maxf(size * 0.75, 14.0), "${a.sim.pro.pack.len()}/${a.sim.pro.pack.len()}") + 19.0
+    let w = sim.minf(b.x + b.w - from, 118.0)
+    let touch = a.ui.dev == .Touch
+    let r = rect(b.x + b.w - w, b.y - (if touch { 7.0 } else { 5.0 }), w, if touch { 26.0 } else { 24.0 })
+    let t = a.ui.spot(TIDY_PACK, if touch { rect(r.x, r.y - 9.5, r.w, r.h + 14.5) } else { r })
+    a.ui.frame(r, INK2, CARD, 7.0, CREAM, if t.hot { 0.9 } else { 0.25 }, 1.2)
+    let word = a.tidy_word(0)
+    a.ui.text(HEAD, a.ui.snug(HEAD, 13.5, word, w - 10.0), r.x + w * 0.5, r.y + r.h * 0.5, word, CREAM, 1.0, .Mid)
+    if t.click { a.tidy(0); a.ui.clicks.push(2) }
+}
+
+// ── taking a lot at once ─────────────────────────────────────────────────────────────
+
+/// Worth stopping for: treasure, keys, papers and money, anything rare or dear, and whatever is wanted or kept.
+pub fn App.prized(a: App, it: sim.Item) -> bool {
+    if it.id == 0 { return false }
+    match a.sim.defs[it.id.to_u64()].kind { .Cash | .Quest | .Key | .Trade => { return true }, _ => {} }
+    a.wishes(it.id) || a.keeps(it.id) || a.sim.defs[it.id.to_u64()].rarity >= 2 || a.sim.bid(it) >= PRIZE
+}
+
+/// Is there anywhere for at least some of it to go?
+priv fn App.has_room(a: App, it: sim.Item) -> bool {
+    let kind = a.sim.defs[it.id.to_u64()].kind
+    if kind == .Cash { return true }
+    let w = sim.worn_slot(kind)
+    if w >= 0 && a.sim.pro.worn[w.to_u64()].id == 0 || w == 0 && a.sim.pro.worn[1].id == 0 { return true }
+    for q in a.sim.pro.pack { if q.id == 0 || q.id == it.id && q.n < a.sim.defs[it.id.to_u64()].stack { return true } }
+    false
+}
+
+/// The button that searches, as the player has set it. A finger has buttons in the panel instead.
+priv fn App.searching(a: App) -> bool {
+    match a.ui.dev {
+        .Mouse => a.pad.key(letter('F')) || a.pad.key(letter('E')),
+        .Pad => (a.pad.raw_pad >> a.set.buttons[12]) & 1 == 1,
+        .Touch => false,
+    }
+}
+
+/// While something is open: take what has come to light and is asked for, square by square, as long as it is held.
+pub fn App.gather(mut a: App, dt: f32) {
+    if a.screen != .Bag || a.sim.phase != .Raid || a.sim.open < 0 || a.watching() {
+        a.loot.grab = .No
+        a.loot.cache = -1
+        a.loot.opening = false
+        return
+    }
+    let act = a.searching()
+    if a.loot.cache != a.sim.open {
+        a.loot.cache = a.sim.open
+        a.loot.opening = act
+        a.loot.grab = .No
+        a.appraise()
+    }
+    if !act { a.loot.opening = false }
+    let on = if a.ui.dev != .Pad && a.ui.down { a.ui.grab } else { 0u32 }
+    let want: Grab = if a.loot.opening { .All }
+        else if on == PRIZES || a.ui.dev == .Mouse && (a.pad.key(letter('V')) || a.pad.hit(letter('V'))) || a.ui.dev == .Pad && a.pad.btn(TRIGGER_BUTTON) { .Prizes }
+        else if on == 40 || a.ui.dev == .Pad && a.pad.btn(3) { .All } else { .No }
+    if want != a.loot.grab { a.loot.grab = want; a.loot.held = 0.0; a.loot.at = 0; a.loot.full = false }
+    if want == .No { return }
+    a.loot.held += dt
+    if want == .All && a.loot.held < HANG_ON { return }
+    a.snatch(want == .All)
+    // Nothing left in it, and the button that opened it still down: on to the next.
+    if !a.loot.opening || a.loot.at < a.sim.area_len(.Cache) { return }
+    for i in 0..a.sim.area_len(.Cache) { if a.sim.at(.Cache, i).id != 0 { return } }
+    a.close()
+}
+
+priv fn App.snatch(mut a: App, all: bool) {
+    let known = a.sim.caches[a.sim.open.to_u64()].known.to_u64()
+    while a.loot.at < known {
+        let i = a.loot.at
+        a.loot.at += 1
+        let it = a.sim.at(.Cache, i)
+        if it.id == 0 || !all && !a.prized(it) { continue }
+        if !a.has_room(it) {
+            if !a.loot.full { a.no(if a.loot.worst != 0 { "Your pockets are full. The price on red is the least you would lose." } else { "Your pockets are full." }) }
+            a.loot.full = true
+            continue
+        }
+        a.tell(sim.order(.Quick, .Cache, i))
+    }
+}
+
+/// Take all, and only the valuables, side by side. Held, each goes on with whatever is still to be found.
+pub fn App.grab_buttons(mut a: App, r: Box) {
+    let w = (r.w - 8.0) * 0.5
+    let pad = a.ui.dev == .Pad
+    let left = rect(r.x, r.y, w, r.h)
+    let right = rect(r.x + w + 8.0, r.y, w, r.h)
+    if a.ui.button(40, left, if pad { "Take all (Y)" } else { "Take all" }, LEAF, true) || a.ui.extra { a.tell(sim.simply(.TakeAll)) }
+    if a.ui.button(PRIZES, right, if pad { a.ui.grips("Valuables (RT)") } else if a.ui.dev == .Mouse { "Valuables (${a.key_for(letter('V'))})" } else { "Valuables" }, GOLD, true) { a.loot.at = 0; a.loot.full = false; a.snatch(false) }
+    let on = if a.loot.grab == .All { left } else { right }
+    if a.loot.grab != .No { a.ui.fill(rect(on.x, on.y, on.w * (if a.loot.grab == .All { sim.sat(a.loot.held / HANG_ON) } else { 1.0 }), on.h), CREAM, 0.35, 9.0) }
+}
+
+/// The line along the bottom while something is open and nothing is chosen.
+pub fn App.grab_help(a: App) -> str {
+    if a.ui.dev == .Pad { "Keep ${a.button_for(0)} held as you open something to take it all, or hold ${a.ui.grips("RT")} for the valuables. A sends one across, B closes." }
+    else if a.ui.dev == .Touch { "Tap to choose, tap again to send it across. Hold a button to go on taking." }
+    else { "Keep ${a.key_for(letter('F'))} held as you open something to take it all, or hold ${a.key_for(letter('V'))} for the valuables. Shift-click sends one across." }
+}

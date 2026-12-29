@@ -52,6 +52,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Walking with the pockets, a search or the map open | `node tests/roam.cjs mouse`, `touch`, `pad` |
 | The card a mouse gets on any item, what a find is worth beside yours, matching rounds, the load, the nearest way out | `node tests/compare.cjs mouse`, `touch`, `pad` |
 | Keeping things, and holding a button before something dear goes | `node tests/keep.cjs mouse`, `touch`, `pad` |
+| Prices and marks on squares, sorting two ways, holding on to take a crate or its valuables | `blood test game/sim/tidy_tests.blood game/app/loot_tests.blood`, `node tests/loot.cjs mouse`, `touch`, `pad` |
 | Same again, still to find, change underfoot, the end of a trip | `node tests/again.cjs mouse`, `touch`, `pad` |
 | Flags and the compass | `node tests/marks.cjs mouse`, `touch`, `pad` (two players: `together.cjs`) |
 | Insurance | `blood test game/sim`, `node tests/hatch.cjs mouse`, `touch`, `pad` |

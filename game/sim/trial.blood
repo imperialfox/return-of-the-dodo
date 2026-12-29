@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will: the page asks by name.
-pub const TRIALS: [str; 18] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island"]
+pub const TRIALS: [str; 19] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -143,6 +143,30 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_CARB)
         s.put_at(1.5, 15.0)
         s.say("The green line shows where you will hit. It also shows them where you are.")
+        return .Some(move s)
+    }
+    if name == "looting" {
+        // Three crates in a row on a quiet road, and pockets with a little of everything and not much room.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        s.pro.worn[4] = item(P_SATCH, 1)
+        s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
+        let mine: [(u32, u32); 5] = [(X_CLOTH, 2), (A_LIGHT, 30), (T_SPOON, 1), (X_ROPE, 1), (M_BAND, 2)]
+        for i in 0..5u64 { s.pro.pack[i] = item(mine[i].0, mine[i].1) }
+        for i in 0..s.pro.errands.len() { if errand_table()[i].task == .Bring && errand_table()[i].what == X_GEAR { s.pro.errands[i].open = true; s.pro.errands[i].done = false } }
+        let full: [[(u32, u32); 5]; 3] = [
+            [(X_BRASS, 2), (T_VANILLA, 2), (X_CLOTH, 3), (CASH, 64), (F_CAKE, 2)],
+            [(X_TIN, 1), (T_DUCAT, 1), (F_COCO, 1), (X_GEAR, 1), (K_RING, 1)],
+            [(T_FIGURE, 1), (X_POWDER, 2), (T_SPOON, 2), (A_SHELL, 8), (B_PEPPER, 1)],
+        ]
+        for k in 0..3u64 {
+            let p = s.clear_spot(1.5, 12.0 - k.to_f32() * 4.0)
+            let b = bag(8)
+            for i in 0..5u64 { b[i] = item(full[k][i].0, full[k][i].1) }
+            s.caches.push(Cache { kind: 0, x: p.x, z: p.z, yaw: 0.0, items: move b, known: 0, search: 0.0, breed: 0 })
+        }
+        s.put_at(1.5, 13.4)
+        s.say("Three crates up the road. Hold Search on one to take it all, or only the valuables from inside.")
         return .Some(move s)
     }
     if name == "sneaking" {

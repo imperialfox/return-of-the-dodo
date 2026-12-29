@@ -84,3 +84,12 @@ test "a sticky tin can be put on the bailiff from where its try begins, and the 
     for _i in 0..60u32 { q.tick(idle_intent()) }
     assert q.lime_lit() && q.gloom() == 0.0 && q.mobs.len() == 3
 }
+
+test "the first crate of the looting try is within reach, and all three are there" {
+    let .Some(s) = Sim.trial("looting", 7919, 1) else { assert false; return }
+    s.tick(idle_intent())
+    assert s.focus == .Cache && s.mobs.len() == 0 && s.pro.pack.len() == 14
+    let wants = false
+    for w in s.needed() { if w.id == X_GEAR { wants = true } }
+    assert wants
+}

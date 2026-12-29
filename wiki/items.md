@@ -10,10 +10,31 @@ Stand by a crate, a body or a bag and press Search. Take what you want, or press
 
 Rupees and scrap lying on the ground, on bodies and in bags the Company drops, come along by themselves when you walk over them. Scrap stays where it is if it would make you heavy or take your last pocket, and what you put down yourself stays down. Crates still have to be searched.
 
+## Taking a lot at once
+<!-- also: loot fast looting quick grab everything valuables only hold key take all auto speed up -->
+
+- **Everything**: keep Search held as you open a crate or a body. After a moment it all comes to you, piece by piece as it turns up, and the crate shuts by itself when it is empty. A tap only opens it. "Take all" does the same for what has turned up so far, and goes on while you hold it.
+- **Only the valuables**: hold V, or RT on a controller, or the "Valuables" button. That takes treasure, keys, papers, money, anything rare, whatever is wanted or kept, and any square that fetches 60 rupees or more.
+- **One thing**: Shift-click or right-click it. By touch, tap it twice. On a controller, press A.
+
+## What a square tells you
+<!-- also: price value worth number badge red pill ditch leave behind green hand mark -->
+
+The gold number is what the trader would give for that square, and the small one at the top is its weight. On a phone, choose a thing to read its weight. Under the pockets stands what they are worth together.
+
+- **A price on gold** is the best of the lot, one in your pockets and one in the crate.
+- **A price on red** shows up when your pockets are full or your load is heavy. That square is the one to leave behind first: it fetches the least, or the least for its weight. It is never medicine, a key, something you keep or rounds for a gun you wear.
+- **A green hand** means an errand, a small job, the ship or the Nest wants it. Only as many squares are marked as it takes, so the rest is yours to sell.
+
+## Sorting
+<!-- also: sort tidy organise organize arrange auto-sort autosort order type value stack merge -->
+
+The pockets and the stash each have a sort button. The first press goes by type, guns first and materials last, and the next by value, dearest first. It says which one comes next, and remembers the way you used last. Stacks are joined, and what you keep stays where it is.
+
 ## Keeping things
 <!-- also: favourite favorite lock locked padlock protect star junk accident accidentally mistake sold by mistake hold button confirm -->
 
-Choose a thing and press "Keep" on its picture, or press the right stick on a controller. A gold padlock marks every one of that kind. The trader cannot have what you keep, "Store pockets" leaves it with you, and sorting puts it first in the stash. Press "Kept" to let go of it. Making things at the workbench still uses up what a recipe needs, kept or not.
+Choose a thing and press "Keep" on its picture, or press the right stick on a controller. A gold padlock marks every one of that kind. The trader cannot have what you keep, "Store pockets" leaves it with you, sorting does not move it, and you cannot drop it or click it into a crate by mistake. Press "Kept" to let go of it. Making things at the workbench still uses up what a recipe needs, kept or not.
 
 Anything dear has to be held for half a second before it is sold or dropped: guns with parts, rare things, whatever would fetch 150 rupees or more, and anything an errand, the Nest or the ship still wants. Treasure sells at once, since that is what it is for.
 
