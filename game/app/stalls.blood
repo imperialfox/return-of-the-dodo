@@ -81,6 +81,9 @@ priv fn App.whisper(mut a: App, s: Stall, t: str) {
 /// What goes on the left at the trader and the bench: things for fighting with. The rest goes on the right.
 priv fn App.fights(a: App, id: u32) -> bool { match a.sim.defs[id.to_u64()].kind { .Gun | .Ammo | .Pot | .Fit | .Melee => true, _ => false } }
 
+/// At the bench the tonic for shooting goes with the rounds, which also keeps the two halves even: seven rows are too thin for a thumb on a phone.
+priv fn App.arms(a: App, id: u32) -> bool { id == sim.M_GUNNER || a.fights(id) }
+
 pub fn App.trade_panel(mut a: App) {
     let s = if a.ui.small { a.stall("Old Cylindraspis", [(0u32, "Arms"), (GEAR, "Gear"), (1, "Sell")]) } else { a.stall("Old Cylindraspis", [(0u32, "Buy"), (1, "Sell and mend")]) }
     a.take_stock()
@@ -264,13 +267,13 @@ priv fn App.recipes(mut a: App, s: Stall) {
     let w = s.half(if a.ui.small { 372.0 } else { 500.0 })
     // Both halves get squares of one size, set by the fuller.
     let fight: u64 = 0
-    for r in sim.RECIPES { if a.fights(r.out) { fight += 1 } }
+    for r in sim.RECIPES { if a.arms(r.out) { fight += 1 } }
     let rest = sim.RECIPES.len() - fight
     let deep = (((if fight > rest { fight } else { rest }) + 1) / 2).to_f32()
     let ch = sim.minf((s.foot - s.top - s.pad * 2.0 - s.head + 6.0) / deep - 6.0, 104.0)
     for side in 0..2u32 {
         let list: Vec<u64> = []
-        for i in 0..sim.RECIPES.len() { if a.fights(sim.RECIPES[i].out) == (side == 0) { list.push(i) } }
+        for i in 0..sim.RECIPES.len() { if a.arms(sim.RECIPES[i].out) == (side == 0) { list.push(i) } }
         let rows = ((list.len() + 1) / 2).to_f32()
         let b = rect(if side == 0 { s.left } else { s.right - w }, s.top, w, s.pad * 2.0 + s.head + rows * (ch + 6.0) - 6.0)
         let q = a.piece(s, b, MAIN, if side == 0 { "To fight with" } else { "To wear and use" })
@@ -286,17 +289,19 @@ priv fn App.recipe(mut a: App, i: u64, q: Box) {
     let r = sim.RECIPES[i]
     let d = r.out.to_u64()
     let locked = a.sim.pro.levels[0] < r.level
+    let secret = !a.sim.knows(r.out)
     let can = a.sim.can_make(r)
     let t = a.ui.spot(200 + i.to_u32(), q)
     if t.hot { a.peek_at(if sim.is_gun(r.out) { sim.loaded(r.out, 1.0) } else { sim.item(r.out, r.n) }, .Stash, 0, q) }
     a.ui.frame(q, INK2, if can { CARD } else { BARE }, 10.0, if t.hot { 0xffffff } else { CREAM }, if t.hot { 0.95 } else { 0.14 }, 1.5)
     let s = q.h * 0.56
-    a.ui.item(rect(q.x + 4.0, q.y + 2.0, s, s), r.out, if locked { 0.16 } else { 1.0 })
+    a.ui.item(rect(q.x + 4.0, q.y + 2.0, s, s), r.out, if locked || secret { 0.16 } else { 1.0 })
     let name = if r.n > 1 { "${a.sim.defs[d].name} x${r.n}" } else { a.sim.defs[d].name.clone() }
     let size: f32 = if small { 13.5 } else { 17.0 }
     let room = q.w - s - 14.0
-    a.ui.text(HEAD, a.ui.snug(HEAD, size, name, room), q.x + s + 9.0, q.y + s * 0.5 + 2.0, name, if locked { DIM } else { CREAM }, 1.0, .Left)
+    a.ui.text(HEAD, a.ui.snug(HEAD, size, name, room), q.x + s + 9.0, q.y + s * 0.5 + 2.0, name, if locked || secret { DIM } else { CREAM }, 1.0, .Left)
     let y = q.y + q.h * 0.77
+    if secret { a.ui.text(BODY, if small { 12.5 } else { 14.0 }, q.x + 10.0, y, "On a page you have not read", DIM, 1.0, .Left); return }
     if locked { a.ui.text(BODY, if small { 12.5 } else { 14.0 }, q.x + 10.0, y, "Needs a level ${r.level} bench", DIM, 1.0, .Left); return }
     let p: f32 = if q.w < 205.0 { 21.0 } else { 34.0 }
     let x = a.need(q.x + 7.0, y, p, r.a, r.an)

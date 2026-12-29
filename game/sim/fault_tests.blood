@@ -726,7 +726,7 @@ test "a trip recorded before there was food can still be watched" {
     for _i in 0..30u64 { s.tick(idle_intent()) }
     s.me.fed = 360.0
     let now = s.still_text()
-    let old = now.replace(",\"fed\":360.0,\"meal\":0.0,\"brisk\":0.0,\"hid\":null,\"guise\":null,\"peep\":null,\"leap\":null", "")
+    let old = now.replace(",\"fed\":360.0,\"meal\":0.0,\"brisk\":0.0,\"hid\":null,\"guise\":null,\"peep\":null,\"leap\":null,\"tonic\":null", "")
     assert old.len() < now.len()
     let .Some(q) = from_still(old) else { assert false; return }
     assert q.still_text() == now
@@ -737,7 +737,7 @@ test "a trip recorded before there were proofs can still be watched" {
     s.deploy(4)
     for _i in 0..30u64 { s.tick(idle_intent()) }
     let now = s.still_text()
-    let old = now.replace(",\"proofs\":0", "").replace("\"proofs\":0,", "")
+    let old = now.replace(",\"proofs\":0,\"known\":null", "").replace(",\"proofs\":0", "").replace("\"proofs\":0,", "")
     assert !old.contains("proofs")
     let .Some(q) = from_still(old) else { assert false; return }
     assert q.still_text().len() == now.len() && q.pro.proofs == 0

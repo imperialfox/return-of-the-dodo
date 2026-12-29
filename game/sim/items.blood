@@ -3,7 +3,7 @@
 namespace sim
 
 @derive(Copy, Eq)
-pub enum Kind { None, Gun, Ammo, Med, Vest, Helm, Pack, Part, Trade, Cash, Quest, Pot, Fit, Key, Food, Melee, Case }
+pub enum Kind { None, Gun, Ammo, Med, Vest, Helm, Pack, Part, Trade, Cash, Quest, Pot, Fit, Key, Food, Melee, Case, Page }
 
 pub struct ItemDef {
     pub name: str
@@ -15,6 +15,7 @@ pub struct ItemDef {
     pub rarity: u8
     /// Meaning depends on `kind`: gun row, ammo calibre, armour class, pack slots, health given, thrown kind, place on a gun.
     /// For food, health given back slowly. For melee, its row in `MELEES`. For a case, what it is for: see cases.blood.
+    /// For a page, the item it teaches the workbench to make: see tonics.blood.
     pub a: u32
     /// Ammo penetration, 1 when a med stops bleeding, or seconds of easy wind from a drink.
     pub b: u32
@@ -97,7 +98,31 @@ pub const Q_PEND: u32 = 62
 pub const K_LIME: u32 = 63
 /// A tin that stays on whatever it meets, as every tin does in the mill once dipped. Away from the other pots: ask `is_pot`.
 pub const B_STICKY: u32 = 64
-pub const ITEM_COUNT: u32 = 65
+/// Finds that belong to one place each: see finds.blood.
+pub const T_FLOAT: u32 = 65
+pub const T_LETTER: u32 = 66
+pub const T_STAMP: u32 = 67
+pub const T_SORRY: u32 = 68
+pub const T_SUGAR: u32 = 69
+pub const T_MONTH: u32 = 70
+pub const T_GRAVY: u32 = 71
+pub const T_MUSIC: u32 = 72
+pub const T_FLAG: u32 = 73
+pub const T_SCOPE: u32 = 74
+pub const T_TEETH: u32 = 75
+pub const T_TEAPOT: u32 = 76
+pub const T_SEXTANT: u32 = 77
+pub const T_BLACK: u32 = 78
+/// What is left of a green coconut. Worn or eaten: see tonics.blood.
+pub const H_COCO: u32 = 79
+pub const M_PORTER: u32 = 80
+pub const M_GUNNER: u32 = 81
+pub const M_RUNNER: u32 = 82
+pub const R_PORTER: u32 = 83
+pub const R_GUNNER: u32 = 84
+pub const R_RUNNER: u32 = 85
+pub const R_MORION: u32 = 86
+pub const ITEM_COUNT: u32 = 87
 
 pub fn item_table() -> Vec<ItemDef> {
     [
@@ -166,6 +191,28 @@ pub fn item_table() -> Vec<ItemDef> {
         row("Pendulum", "Off your ship. It has kept perfect time for somebody else.", .Quest, 4.5, 0, 1, 3, 0, 0),
         row("Limelight", "A thin green line to wherever you are pointing. It settles arguments early.", .Fit, 0.3, 600, 1, 3, 1, 0),
         row("Lasting impression", "A short answer, dipped in molasses. It stays with people.", .Pot, 0.6, 95, 3, 2, 3, 0),
+        row("Glass float", "It has kept its head above water longer than most.", .Trade, 0.5, 210, 1, 2, 0, 0),
+        row("Message in a bottle", "\"Please send more bottles.\"", .Trade, 0.5, 120, 1, 1, 0, 0),
+        row("Rubber stamp", "EXTINCT, in red. The ink is nearly finished.", .Trade, 0.2, 110, 1, 1, 0, 0),
+        row("Crate of apologies", "Printed in advance. None were sent.", .Trade, 5.0, 340, 1, 2, 0, 0),
+        row("Sugar loaf", "A cone of sugar the size of your ambitions.", .Trade, 1.5, 270, 1, 2, 0, 0),
+        row("Employee of the Month", "The same rat, eleven months running.", .Trade, 0.8, 130, 1, 1, 0, 0),
+        row("Gravy boat", "Shaped like a dodo, which is in poor taste.", .Trade, 4.0, 360, 1, 2, 0, 0),
+        row("Music box", "It knows one tune and no manners.", .Trade, 0.9, 340, 1, 2, 0, 0),
+        row("Signal flag", "It means \"all is well\". Never used.", .Trade, 0.3, 120, 1, 1, 0, 0),
+        row("Brass telescope", "For seeing trouble while it is still small.", .Trade, 4.5, 390, 1, 2, 0, 0),
+        row("Wooden teeth", "Made on site, by request, for somebody with a lot to say.", .Trade, 0.1, 150, 1, 1, 0, 0),
+        row("Cracked teapot", "It holds everything except tea.", .Trade, 0.8, 230, 1, 2, 0, 0),
+        row("Barnacled sextant", "It knows exactly where it sank.", .Trade, 1.4, 290, 1, 2, 0, 0),
+        row("Black box", "It says it was somebody else's fault.", .Trade, 3.8, 360, 1, 2, 0, 0),
+        row("Coconut half", "Half a helmet, half a lunch.", .Helm, 0.4, 12, 1, 0, 1, 0),
+        row("Porter's tonic", "Lifts your spirits, and everything else.", .Med, 0.4, 45, 3, 1, 0, 0),
+        row("Gunner's tonic", "For steady wings. Tastes of the barrel.", .Med, 0.4, 45, 3, 1, 0, 0),
+        row("Runner's tonic", "Whatever is in it, it is in a hurry.", .Med, 0.4, 45, 3, 1, 0, 0),
+        row("Page: Porter's tonic", "Torn from a recipe book. The gravy on it is old.", .Page, 0.1, 120, 1, 2, 80, 0),
+        row("Page: Gunner's tonic", "\"Shake well.\" Then, in another hand, \"Not that well.\"", .Page, 0.1, 120, 1, 2, 81, 0),
+        row("Page: Runner's tonic", "The last line says \"stand back\". The rest is a footprint.", .Page, 0.1, 120, 1, 2, 82, 0),
+        row("Page: Morion", "How to make a helmet from a cooking pot, with a drawing of the rice.", .Page, 0.1, 160, 1, 2, 18, 0),
     ]
 }
 

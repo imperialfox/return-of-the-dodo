@@ -51,6 +51,12 @@ A bonus for eating, hardly a penalty for not (Ivan's choice, 2026-12-28: it must
 
 It serves the raid in two ways: a flask is worth most before trouble, so it rewards planning, and the peckish word arrives two minutes before the wind turns, as a nudge towards the way out. Vanilla pods can be sold, or brewed into three flasks. The Tea House always has tea.
 
+### Finds, tonics and pages
+
+Fourteen treasures belong to one place each (`finds.blood`), so what is in a dodo's pockets says where it has been. They mostly take the place of a plainer treasure lying there, so a trip has more to find and about the same to sell. A few have a catch that changes how you walk home: thin glass breaks in a roll, sugar melts in the rain, a music box plays when you run. The gizzard is the answer to all three.
+
+A tonic is short and strong, one at a time (`tonics.blood`). Recipe pages teach the workbench for good, even if the dodo does not come home. A green coconut leaves half a shell, which is a poor helmet and a small meal: things with two uses are worth more than two things.
+
 ## Melee weapons
 A place of their own, so none costs a gun, and the Peck key, so nobody has to learn a new one. Each has one job:
 
