@@ -16,7 +16,14 @@ There are two ways over. The causeway is the short one, on planks, with a camp a
 ## The gun on the causeway
 <!-- also: cannonball ring battery shot shoots bombard fire planks shelter gulls -->
 
-The Battery fires at whoever is out on the causeway. A ring shows where the ball comes down, about two seconds before it lands, so keep moving and stay out of it. Some shots drop a second ball just behind you. The two stages of crates beside the planks are safe to rest behind. In thick mist the gun is silent, and once nobody is left at the Battery it stays silent. The gulls fly up when somebody comes near.
+The Battery fires at whoever is out on the causeway. A ring shows where the ball comes down, about two seconds before it lands, so keep moving and stay out of it. Some shots drop a second ball just behind you. The two stages of crates beside the planks are safe to rest behind. In thick mist the gun is silent. The gulls fly up when somebody comes near.
+
+It can be put out of action. Everything it fires comes from one powder barrel beside the gun: a shot, a tin of powder or a flame sets that off, and the gun is silent for the rest of the trip. It is also silent while nobody is left at the Battery. From the wreck's side you can reach the Battery without crossing the planks.
+
+## The drifting strongbox
+<!-- also: wages reward ducats payroll -->
+
+A strongbox lies on the piece of causeway that drifted off, west of the second gap in the planks. It always holds four Company ducats, with other good finds. The gun reaches it, so open it between two shots, or silence the gun first.
 
 ## The Treasure Hold
 <!-- also: hold gold best loot strongbox half of my ship time ship orange -->

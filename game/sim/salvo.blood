@@ -1,5 +1,6 @@
 /// The Battery beside the reef: as long as anybody mans it, its gun fires on whoever is out on the causeway.
-/// The ring says where a ball comes down. The crates on the two stages are in its way, and with nobody left there it is quiet.
+/// The ring says where a ball comes down. The crates on the two stages are in its way. It is quiet
+/// once nobody is left there, and for good once the one barrel of powder beside it has gone up.
 namespace sim
 
 /// Whose balls these are. No member of the staff has this number, so nobody is asked about it.
@@ -8,10 +9,14 @@ pub const GUNNERS: i32 = 9999
 pub const SHOT_EVERY: (f32, f32) = (5.0, 4.2)
 pub const BALL_FUSE: f32 = 1.9
 /// What the gun can reach: the planks and the water beside them, not the beach and not the camp.
-pub const LANE: Rect = Rect { x0: -17.0, z0: 5.0, x1: 2.0, z1: 39.0 }
+pub const LANE: Rect = Rect { x0: -17.0, z0: 6.0, x1: 2.0, z1: 39.0 }
 /// The stages, where stacked crates stand between a dodo and the gun.
 pub const SHELTERS: [Rect; 2] = [Rect { x0: -14.0, z0: 26.0, x1: -9.0, z1: 29.0 }, Rect { x0: -6.0, z0: 12.0, x1: -1.0, z1: 15.0 }]
 priv const GUN_AT: P2 = P2 { x: -43.4, z: 5.0 }
+
+/// The gun itself, which way it points, and the way to whatever it needs.
+pub const CANNON: (f32, f32, f32) = (-36.4, 6.0, -0.9)
+priv const POWDER_NEAR: f32 = 4.0
 
 pub fn is_ball(owner: i32) -> bool { owner == GUNNERS }
 
@@ -20,23 +25,33 @@ pub fn sheltered(x: f32, z: f32) -> bool { SHELTERS.any({ q => x > q.x0 && x < q
 /// Is anybody at the gun? Whoever belongs to the Battery and is on their feet, and not off chasing somebody.
 pub fn Sim.manned(s: Sim) -> bool { s.world.map == REEF && s.mobs.any({ m => m.mood != .Dead && dist(m.hx, m.hz, GUN_AT.x, GUN_AT.z) < 9.0 && dist(m.x, m.z, GUN_AT.x, GUN_AT.z) < 14.0 }) }
 
+/// Is this the barrel the gun is loaded from?
+pub fn World.feeds_gun(w: World, keg: u64) -> bool { w.map == REEF && dist(w.kegs[keg].x, w.kegs[keg].z, CANNON.0, CANNON.1) < POWDER_NEAR }
+
+/// Has the gun anything left to fire with? The barrels that have gone are saved with a trip, so this is too.
+pub fn Sim.loaded(s: Sim) -> bool { for i in 0..s.world.kegs.len() { if s.world.feeds_gun(i) && !s.burst(i) { return true } }; false }
+
 /// The clock says when, so there is nothing to remember. Every other ball falls behind the dodo, for whoever thinks of stopping.
 pub fn Sim.salvo(mut s: Sim, before: f32) {
     if s.world.map != REEF || s.house.game.on() { return }
     let every = if s.level() == 0 { SHOT_EVERY.0 } else { SHOT_EVERY.1 }
     let n = (s.t / every).floor()
-    if (before / every).floor() == n || s.mist() > 0.6 || !s.manned() { return }
+    if (before / every).floor() == n || s.mist() > 0.6 || !s.manned() || !s.loaded() { return }
+    let fired = false
     let kept = s.at
     for i in 0..s.crew() {
         if !s.live(i) { continue }
         s.sit(i)
         let (x, z) = (s.me.x, s.me.z)
         if x < LANE.x0 || x > LANE.x1 || z < LANE.z0 || z > LANE.z1 || sheltered(x, z) { continue }
+        fired = true
         s.ball(x + s.me.vx * 1.5, z + s.me.vz * 1.5, BALL_FUSE)
         if n.to_u32() % 2 == 1 && s.level() > 0 { s.ball(x - s.me.vx * 0.5, z - s.me.vz * 0.5, BALL_FUSE + 0.5) }
         if z > 30.0 { s.say("The Battery has seen you. Stay out of the rings, or get behind the crates.") }
     }
     s.sit(kept)
+    // Seen and heard from where it stands, so that whoever wonders can tell where to look. Nobody on the staff minds it.
+    if fired { s.emit(.Shot, CANNON.0 + 1.0, CANNON.1 + 0.8, gun_no(G_SHOT).to_f32() + 10.0, yaw_of(1.0, 0.8)) }
 }
 
 priv fn Sim.ball(mut s: Sim, x: f32, z: f32, fuse: f32) {
