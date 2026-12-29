@@ -4,7 +4,7 @@
 You can wear two guns and swap between them. Each has a job, and none of them is good at all of it.
 
 ## The six guns
-<!-- also: compare stats list weapons -->
+<!-- also: compare stats list weapons two several multiple targets lined up through -->
 
 - **Ti-Kreol**: the pistol you start with. Light, cheap and fairly quiet.
 - **Triplicate**: three rounds at a time. Good at middle distance and easy to feed.
@@ -30,6 +30,11 @@ The shotgun, the rifle and the revolver also push you back a few centimetres. Yo
 <!-- also: compare comparison versus stats difference upgrade stronger weaker green red numbers dps should i swap -->
 
 Point at a gun, or choose it, and it is set against the one in your hand: damage, damage a second with reloading counted, range, rounds, reload, how far off it is heard, condition and weight. Green is better and red is worse. The verdict on top goes by damage and range only, so a gun can be better and still wake the whole estate. Armour and bags are compared with what you wear, and the trader's goods with what you have.
+
+## Reloading
+<!-- also: reload cancel stop interrupt slow magazine load shells half full while running walking -->
+
+Reload tops the gun up from your pockets, and pulling the trigger on an empty one starts it for you. You can walk on, about a fifth slower. A dodge, a peck or a swing, mending or changing guns stops it, and so does firing what is still in the gun. Then no rounds are lost, but none have gone in either: they all count at the end. Being shot does not stop it.
 
 ## Rounds
 <!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo why cant i shoot no bullets click empty -->
