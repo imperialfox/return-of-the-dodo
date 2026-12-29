@@ -12,6 +12,8 @@ const BURST_GAIN: f32 = 0.4
 pub fn Sim.held(s: Sim) -> Item { if s.me.slot < 2 { s.pro.worn[s.me.slot.to_u64()] } else { EMPTY } }
 
 pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
+    let who = s.host()
+    if who >= 0 { s.ride(who.to_u64(), want, dt); return }
     let band = load_band(s.burden())
     let gun = s.held()
     let armed = is_gun(gun.id)
@@ -80,7 +82,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
             s.emit(.Dodge, s.me.x, s.me.z, 1.0, yaw_of(want.mx, want.mz))
         }
     } else {
-        let k = ease(if mlen > 0.05 { 14.0 } else { 18.0 }, dt)
+        let k = ease((if mlen > 0.05 { 14.0 } else { 18.0 }) * (if s.bent(C_LOW) { 0.22 } else { 1.0 }), dt)
         s.me.vx = mix(s.me.vx, want.mx * pace, k)
         s.me.vz = mix(s.me.vz, want.mz * pace, k)
     }
@@ -101,18 +103,9 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let reach = maxf((tx * tx + tz * tz).sqrt(), 0.6)
     let yaw = if tx * tx + tz * tz > 0.04 { yaw_of(tx, tz) } else { s.me.yaw }
     if want.assist > 0.0 {
-        let off: f32 = 0.30 * want.assist
-        let pull = yaw
-        for i in 0..s.mobs.len() {
-            let m = s.mobs[i]
-            // `shown` is about the dodo on this screen, so a shared raid has to look for itself.
-            if m.mood != .Dead && (if s.seats.len() > 0 { s.can_see(m.x, m.z) } else { s.fair(i) }) {
-                let d = dist(m.x, m.z, s.me.x, s.me.z)
-                let a = wrap_pi(yaw_of(m.x - s.me.x, m.z - s.me.z) - yaw)
-                if d < 22.0 && a.abs() < off { off = a.abs(); pull = yaw + a * 0.85; reach = d }
-            }
-        }
-        yaw = wrap_pi(pull)
+        let (to, far) = s.drawn(want.assist, yaw, reach)
+        yaw = to
+        reach = far
     }
     let settle = if armed { fitted(gun).settle } else { 9.0 }
     s.me.kick = mix(s.me.kick, 0.0, ease(settle, dt))
@@ -128,6 +121,22 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     s.swing_tick(dt)
     s.weapon_tick(want, dt)
     s.mend_tick(want, dt)
+}
+
+/// Where the aim ends up once it has been pulled a little towards whoever is nearest to it, and how far off that is.
+fn Sim.drawn(s: Sim, assist: f32, yaw: f32, reach: f32) -> (f32, f32) {
+    let off: f32 = 0.30 * assist
+    let (pull, far) = (yaw, reach)
+    for i in 0..s.mobs.len() {
+        let m = s.mobs[i]
+        // `shown` is about the dodo on this screen, so a shared raid has to look for itself.
+        if m.mood != .Dead && (if s.seats.len() > 0 { s.can_see(m.x, m.z) } else { s.fair(i) }) {
+            let d = dist(m.x, m.z, s.me.x, s.me.z)
+            let a = wrap_pi(yaw_of(m.x - s.me.x, m.z - s.me.z) - yaw)
+            if d < 22.0 && a.abs() < off { off = a.abs(); pull = yaw + a * 0.85; far = d }
+        }
+    }
+    (wrap_pi(pull), far)
 }
 
 pub fn Sim.footsteps(mut s: Sim, moved: f32) {
@@ -443,6 +452,8 @@ pub fn soak(armour: u32, pen: u32) -> f32 {
 
 /// Hurt the player. `raw` damage skips armour and dodging: weather and blood loss.
 pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
+    // Somebody else is standing where the dodo would be.
+    if s.foil >= 0 { if !raw { s.stand_in_for(dmg, dx, dz) }; return }
     // Nobody kicks a dodo that is down.
     if s.phase != .Raid || s.down > 0.0 { return }
     let d = dmg

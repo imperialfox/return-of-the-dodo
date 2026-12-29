@@ -172,6 +172,7 @@ priv fn App.gun_card(mut a: App) {
     let x = if touch { a.ui.w * 0.5 - w * 0.5 } else { a.ui.w - a.ui.r - w - 22.0 }
     let y = a.ui.h - a.ui.b - h - (if small { 10.0 } else { 20.0 })
     a.ui.frame(rect(x, y, w, h), INK, 0.72, 12.0, CREAM, 0.14, 1.2)
+    if a.sim.host() >= 0 { a.host_card(x, y, w, h); return }
     if !sim.is_gun(it.id) {
         a.ui.sym(h * 0.6, x + h * 0.6, y + h * 0.5, S_BEAK, GOLD, 1.0)
         a.ui.text(HEAD, if small { 17.0 } else { 22.0 }, x + h * 1.15, y + h * 0.5, "Beak", CREAM, 1.0, .Left)
@@ -204,7 +205,7 @@ priv fn App.gun_card(mut a: App) {
 /// What is ready to throw, beside the gun.
 priv fn App.pot_card(mut a: App) {
     let id = a.sim.ready_pot()
-    if id == 0 { return }
+    if id == 0 || a.sim.host() >= 0 { return }
     let small = a.ui.small
     let h: f32 = if small { 48.0 } else { 74.0 }
     let w = h * 1.12
@@ -429,14 +430,21 @@ priv fn App.marks(mut a: App, raid: bool) {
         let shown = a.sim.mobs[i].shown
         let mood = a.sim.mobs[i].mood
         if shown < 0.35 || mood == .Dead { continue }
+        let team = if a.testing() { a.sim.mobs[i].whose() } else { sim.COMPANY }
+        if team == sim.SELF { continue }
         let kind = a.sim.mobs[i].kind
         let tall: f32 = if kind == sim.FACTOR { 2.5 } else if kind == sim.CHIEF { 2.4 } else if kind == sim.BOAR { 1.6 } else if kind == sim.TRACKER { 1.15 } else if kind == sim.CARTOGRAPHER { 2.6 } else { 1.95 }
-        let (x, y, _d) = a.place(a.sim.mobs[i].x, a.sim.world.y(a.sim.mobs[i].x, a.sim.mobs[i].z) + tall, a.sim.mobs[i].z)
+        let (x, y, _d) = a.place(a.sim.mobs[i].x, a.sim.world.y(a.sim.mobs[i].x, a.sim.mobs[i].z) + tall * a.scene.shrunk(a.sim), a.sim.mobs[i].z)
         if sim.is_boss(kind) && !a.testing() && !a.sim.is_horde() && !a.set.met.contains(kind) { a.set.met.push(kind); a.asks |= 2 }
         let full = a.sim.whole(i)
         if a.sim.mobs[i].hp < full - 0.5 {
             let bw: f32 = if sim.is_boss(kind) { 90.0 } else { 46.0 }
             a.ui.bar(rect(x - bw * 0.5, y + 14.0, bw, 5.0), a.sim.mobs[i].hp / full, RED, 0.0)
+        }
+        if team != sim.COMPANY {
+            // Whose side it is on: a heart for the dodo's, and a flag of either colour for the other two.
+            if team == sim.FRIEND { a.ui.sym(17.0, x, y - 5.0, S_HEART, 0xff7a8a, shown) } else { a.ui.sym(17.0, x, y - 5.0, S_FLAG, if team == sim.REDS { RED } else { SKY }, shown) }
+            continue
         }
         let n = a.sim.mobs[i].notice
         // In the mill nobody was ever unaware, so only a blow about to land is worth a sign.
@@ -527,7 +535,7 @@ priv fn App.aimed(a: App, my: f32) -> sim.P2 {
 }
 
 priv fn App.reticle(mut a: App, my: f32) {
-    let armed = sim.is_gun(a.sim.held().id)
+    let armed = sim.is_gun(a.sim.held().id) && a.sim.host() < 0
     let at = a.aimed(my)
     let (x, y, _w) = a.place(at.x, my + 0.72, at.z)
     if !a.watching() && a.ui.dev != .Mouse && !(a.ui.dev == .Touch && a.pad.aim_id != NO_FINGER) && !(a.ui.dev == .Pad && (a.pad.rx != 0.0 || a.pad.ry != 0.0 || a.pad.btn(6) || a.pad.btn(7))) { return }
