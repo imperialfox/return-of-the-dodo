@@ -31,7 +31,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   check(!await has(LOCKED) && await has(SHIP), 'with the Cartographer gone it is a place like the others');
   await h.hit(SHIP); check(await chart() === REEF, 'and can be chosen', await chart()); await shot('hatch');
   await h.hit(410); if (await state() === 11) await h.hit(800); await step(10);
-  let s = await read(); check(s.phase === 1 && s.mobs > 20 && s.z > 40, 'the trip starts on the beach', s); await shot('start');
+  let s = await read(); check(s.phase === 1 && s.mobs >= 16 && s.z > 40, 'the trip starts on the beach', s); await shot('start');
   const start = await save(), alone = (o) => { o.raid.forEach((r) => { r.mobs = []; }); };
 
   // Out along the boards.

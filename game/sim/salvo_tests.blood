@@ -52,3 +52,34 @@ test "the broken stretches are waded, and the shelters can be walked into" {
 test "the planks can be tried with the staff in it" {
     if Sim.trial("wreck-walk", 5, 1) is .Some(s) { assert s.world.map == REEF && s.manned() && s.bent(C_MORTAL) } else { assert false }
 }
+
+test "one barrel of powder feeds the gun, and without it the gun is silent for good" {
+    let s = crossing(-7.5, 24.0, true)
+    let feeds: Vec<u64> = []
+    for i in 0..s.world.kegs.len() { if s.world.feeds_gun(i) { feeds.push(i) } }
+    assert feeds.len() == 1 && s.loaded()
+    // Whoever stood beside it is not asked: put them back, so that only the powder is missing.
+    let staff = s.mobs.clone()
+    s.keg_bang(s.world.kegs[feeds[0]].x, s.world.kegs[feeds[0]].z, 0)
+    s.mobs = staff
+    assert s.manned() && !s.loaded()
+    s.pots.clear()
+    assert fired(mut s, idle_intent(), 600) == 0
+}
+
+test "the wages lie in reach of the gun, can be walked to, and are worth it" {
+    assert PAYROLL.x > LANE.x0 && PAYROLL.x < LANE.x1 && PAYROLL.z > LANE.z0 && PAYROLL.z < LANE.z1 && !sheltered(PAYROLL.x, PAYROLL.z)
+    let s = crossing(-7.5, 24.0, false)
+    let n = Nav.new()
+    assert n.route(s.world, s.world.starts[0], p2(PAYROLL.x + 1.0, PAYROLL.z)).len() > 0
+    let ducats: u32 = 0
+    for c in s.caches { if c.kind == 3 && dist(c.x, c.z, PAYROLL.x, PAYROLL.z) < 0.1 { for q in c.items { if q.id == T_DUCAT { ducats += q.n } } } }
+    assert ducats >= 4
+}
+
+test "the Battery can be reached from the sandbars without setting foot in the gun's reach" {
+    let n = Nav.new()
+    let way = n.route(reef(), p2(38.0, 12.0), p2(CANNON.0 - 1.2, CANNON.1 - 3.4))
+    assert way.len() > 0
+    for q in way { assert q.x < LANE.x0 || q.x > LANE.x1 || q.z < LANE.z0 || q.z > LANE.z1 }
+}
