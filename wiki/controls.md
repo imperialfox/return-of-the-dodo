@@ -79,7 +79,9 @@ You see more ground from further out, but no more enemies: the dodo's eyes stay 
 ## Controller
 <!-- also: gamepad xbox playstation joystick pad rumble vibration vibrate vibrates shake shakes shaking right stick sensitive sensitivity drift drifts jitter dead zone deadzone aiming speed -->
 
-Move with the left stick and aim with the right. If the aim is too quick or drifts by itself, change "Aiming speed" and "Dead zone" under Settings, then Controller. Each gun kicks in the controller in its own way; "Rumble" on the same page turns that down or off. Safari on an iPhone cannot shake a controller at all. Menu opens the pause menu; keep holding it and the wiki opens.
+Move with the left stick and aim with the right. If the aim is too quick or drifts by itself, change "Aiming speed" and "Dead zone" under Settings, then Controller. Menu opens the pause menu; keep holding it and the wiki opens.
+
+The controller shakes for what happens to you: every gun has its own kick, a kill beats twice, a hit is felt on the side it came from if the triggers can shake, blasts are weaker from afar, and heavy feet are felt before they arrive. When little life is left you feel your heart. "Rumble" on the same page has Off, Low, Medium and High, and shakes once so that you can feel your choice. Low leaves out heartbeat, footsteps and thunder. Safari on an iPhone cannot shake a controller at all.
 
 <!-- table: controller -->
 | Controller | Button | On a touch screen |

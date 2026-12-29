@@ -212,7 +212,7 @@ priv fn App.insurance(mut a: App, r: Box) {
 }
 
 /// A button in a row of them, whose room for a thumb must not reach into the next row.
-priv fn App.tight(mut a: App, id: u32, r: Box, label: str, hex: u32) -> bool {
+pub fn App.tight(mut a: App, id: u32, r: Box, label: str, hex: u32) -> bool {
     let h = a.ui.spot(id, r)
     a.ui.frame(r, hex, if h.hot { 1.0 } else { 0.92 }, 8.0, if h.hot { 0xffffff } else { CREAM }, if h.hot { 0.95 } else { 0.18 }, if h.hot { 2.0 } else { 1.2 })
     let size = sim.minf(r.h * 0.46, 16.0)
@@ -297,7 +297,7 @@ priv fn App.where_to(mut a: App, s: Stall, size: f32) {
     let blurbs: [str; 3] = ["They hit softer and the ways out are marked.", "As intended.", "They hit harder. So does the regret."]
     let rh: f32 = if small { 40.0 } else { 44.0 }
     let e = a.piece(s, rect(s.left, top, w, s.pad * 2.0 + rh + line), MAIN, "")
-    let rw = (e.w - 12.0) / 3.0
+    let rw = (e.w - 18.0) / 4.0
     for i in 0..3u32 {
         let r = rect(e.x + i.to_f32() * (rw + 6.0), e.y, rw, rh)
         let h = a.ui.spot(400 + i, r)
@@ -306,8 +306,12 @@ priv fn App.where_to(mut a: App, s: Stall, size: f32) {
         a.ui.text(HEAD, if small { 15.0 } else { 18.0 }, r.x + rw * 0.5, r.y + rh * 0.5, LEVEL_NAMES[i.to_u64()], if on { GOLD } else { CREAM }, 1.0, .Mid)
         if h.click { a.sim.pro.level = i; a.sim.dirty = true; a.ui.clicks.push(2) }
     }
-    a.ui.text(BODY, size, e.x, e.y + rh + line * 0.6, blurbs[a.sim.pro.level.to_u64()], CREAM, 0.95, .Left)
-    a.known(s, rect(s.left, e.y + e.h + s.pad + s.gap, w, s.foot - e.y - e.h - s.pad - s.gap), size)
+    let tweaks = a.sim.pro.tweaks
+    if a.tight(TWEAK_OPEN, rect(e.x + 3.0 * (rw + 6.0), e.y, rw, rh), if a.tweaking { "Done" } else { "Tweak" }, if a.tweaking { GOLD } else { INK2 }) { a.tweaking = !a.tweaking }
+    let say = if tweaks == 0 { blurbs[a.sim.pro.level.to_u64()] } else { "${LEVEL_NAMES[a.sim.pro.level.to_u64()]}, but ${tweaks_say(tweaks)}." }
+    a.ui.text(BODY, a.ui.snug(BODY, size, say, e.w), e.x, e.y + rh + line * 0.6, say, if tweaks == 0 { CREAM } else { GOLD }, 0.95, .Left)
+    let rest = rect(s.left, e.y + e.h + s.pad + s.gap, w, s.foot - e.y - e.h - s.pad - s.gap)
+    if a.tweaking { a.tweak_cards(s, rest, size) } else { a.known(s, rest, size) }
 }
 
 /// Where the bosses of a place stand, if the player has seen them or been told.

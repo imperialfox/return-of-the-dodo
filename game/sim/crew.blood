@@ -252,7 +252,7 @@ pub fn Sim.mind(mut s: Sim, i: u64, dt: f32) {
 }
 
 /// Start a raid for several. `home` is whose screen this copy is on; the rest must be the same in every copy.
-/// The first dodo is whoever started it: the weather, the difficulty and `pvp` are theirs.
+/// The first dodo is whoever started it: the weather, the difficulty with its tweaks and `pvp` are theirs.
 pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64, pvp: bool) {
     if crew.len() == 0 || crew.len() > CREW || home >= crew.len() { return }
     s.seats.clear()
@@ -273,6 +273,7 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64, pvp: b
     s.focus_i = 0
     s.pvp = pvp
     s.host_level = crew[0].level
+    s.host_tweaks = crew[0].tweaks
     s.host_raids = crew[0].raids + 1
     s.deploy(seed)
     let at = p2(s.me.x, s.me.z)

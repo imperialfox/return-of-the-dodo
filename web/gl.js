@@ -164,7 +164,7 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     for (let k = 4; k < 9; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 80, (k - 4) * 16); gl.vertexAttribDivisor(k, 1); }
     gl.bindVertexArray(null);
-    this.meshes.set(id, { vao, count: idx.length, type: small ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, lo, hi, bytes: buf.byteLength + idx.length * (small ? 2 : 4), tris: idx.length / 3 });
+    this.meshes.set(id, { vao, ib, count: idx.length, type: small ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, lo, hi, bytes: buf.byteLength + idx.length * (small ? 2 : 4), tris: idx.length / 3 });
   }
 
   resize(w, h) {
@@ -228,6 +228,19 @@ export class Renderer {
   /** Point drawing at a target whose old contents are not wanted, so they are never fetched back. */
   onto(t, w, h) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, t); gl.viewport(0, 0, w, h); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); }
 
+  /** Only the edges of a model whose arrays are bound, for /wireframe. They are worked out the first time they are asked for. */
+  string(m, n) {
+    const gl = this.gl, E = gl.ELEMENT_ARRAY_BUFFER;
+    if (!m.edges) {
+      const T = m.type === gl.UNSIGNED_SHORT ? Uint16Array : Uint32Array, tri = new T(m.count), out = new T(m.count * 2);
+      gl.getBufferSubData(E, 0, tri);
+      for (let i = 0; i < m.count; i += 3) for (let k = 0; k < 3; k++) { out[(i + k) * 2] = tri[i + k]; out[(i + k) * 2 + 1] = tri[i + (k + 1) % 3]; }
+      m.edges = gl.createBuffer(); gl.bindBuffer(E, m.edges); gl.bufferData(E, out, gl.STATIC_DRAW);
+    } else gl.bindBuffer(E, m.edges);
+    gl.drawElementsInstanced(gl.LINES, m.count * 2, m.type, 0, n);
+    gl.bindBuffer(E, m.ib);
+  }
+
   runs(f, only) {
     const gl = this.gl, r = f.runs;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
@@ -239,7 +252,7 @@ export class Renderer {
       gl.bindVertexArray(m.vao);
       const o = r[i + 1] * 80;
       for (let k = 0; k < 5; k++) gl.vertexAttribPointer(4 + k, 4, gl.FLOAT, false, 80, o + k * 16);
-      gl.drawElementsInstanced(gl.TRIANGLES, m.count, m.type, 0, r[i + 2]);
+      if (this.wire && !only) this.string(m, r[i + 2]); else gl.drawElementsInstanced(gl.TRIANGLES, m.count, m.type, 0, r[i + 2]);
       this.stats.draws++; this.stats.tris += m.tris * r[i + 2];
     }
   }
@@ -292,7 +305,7 @@ export class Renderer {
     let u = this.use('mesh'); this.hero = u.uHero; this.light(u, f); this.runs(f, false); this.hero = null;
     const land = this.meshes.get(f.world);
     u = this.use('ground'); this.light(u, f); this.bind(u.uSplat, 2, this.lands[f.map] || this.lands[0]); this.bind(u.uSoil, 3, this.soil); this.bind(u.uTurf, 4, this.turf);
-    if (land) { gl.bindVertexArray(land.vao); gl.drawElements(gl.TRIANGLES, land.count, land.type, 0); this.stats.draws++; this.stats.tris += land.tris; }
+    if (land) { gl.bindVertexArray(land.vao); if (this.wire) this.string(land, 1); else gl.drawElements(gl.TRIANGLES, land.count, land.type, 0); this.stats.draws++; this.stats.tris += land.tris; }
     // Marks bring their colour already weighed by how solid they are, so that lamplight can be added and cover nothing.
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (f.markCount) { u = this.use('marks'); this.light(u, f); gl.depthMask(false); gl.bindVertexArray(this.markVao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.markCount / 14); gl.depthMask(true); this.stats.draws++; }

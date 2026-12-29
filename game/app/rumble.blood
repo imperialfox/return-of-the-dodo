@@ -1,0 +1,207 @@
+/// What a controller feels like in the hands. A browser plays one effect at a time and a new one cuts off the last, so
+/// everything felt is laid together here, each with a strike and a tail, and the host is only told how hard each motor turns.
+namespace app
+
+/// Heavy motor, light motor, right trigger, left trigger, each from 0 to 1.
+/// The heavy one is weight and is slow to get going; the light one and the triggers are quick, so whatever must feel sharp is theirs.
+@derive(Copy)
+pub struct Motors { pub heavy: f32, pub light: f32, pub right: f32, pub left: f32 }
+
+/// One thing felt: `peak` after `wait` seconds, for `hold` seconds, then fading over `fade`.
+@derive(Copy)
+pub struct Throb { pub what: u32, pub peak: Motors, pub wait: f32, pub hold: f32, pub fade: f32 }
+
+pub struct Rumble {
+    pub on: Vec<Throb>
+    /// What the host was last told, and how long ago.
+    pub sent: Motors
+    pub since: f32
+    /// Seconds to the next heartbeat.
+    pub beat: f32
+    /// For the host: four bytes in the order of `Motors`, and for how many milliseconds. 0 milliseconds is nothing new.
+    pub levels: u32
+    pub hold: u32
+}
+
+priv const STILL: Motors = Motors { heavy: 0.0, light: 0.0, right: 0.0, left: 0.0 }
+
+pub fn new_rumble() -> Rumble { Rumble { on: [], sent: STILL, since: 0.0, beat: 0.0, levels: 0, hold: 0 } }
+
+/// The choices in Settings, what is saved for each, and what it leaves of every feeling. It was a slider once, so any number may be saved.
+pub const RUMBLES: [str; 4] = ["Off", "Low", "Medium", "High"]
+pub const NOTCHES: [f32; 4] = [0.0, 0.4, 0.8, 1.0]
+priv const LEFT_OF: [f32; 4] = [0.0, 0.45, 0.75, 1.0]
+pub fn notch(v: f32) -> u32 { if v <= 0.02 { 0 } else if v < 0.6 { 1 } else if v < 0.9 { 2 } else { 3 } }
+
+/// Things of one kind take each other's place, so a burst or a load of shot does not pile up. These are the kinds.
+priv const R_GUN: u32 = 0
+priv const R_HIT: u32 = 1
+priv const R_KILL: u32 = 2
+priv const R_HURT: u32 = 4
+priv const R_BLAST: u32 = 5
+priv const R_BODY: u32 = 6
+priv const R_HANDS: u32 = 8
+priv const R_NEAR: u32 = 9
+priv const R_HEART: u32 = 10
+
+/// How each gun kicks, in the order of `sim.GUNS`: the motors, then the strike and the tail in seconds.
+/// The two quick guns are over before their next round, so that a burst is felt as rounds and not as one hum.
+priv const KICKS: [(f32, f32, f32, f32, f32); 6] = [
+    (0.45, 0.85, 0.70, 0.050, 0.08), (0.30, 0.70, 0.55, 0.032, 0.03), (1.0, 0.90, 1.0, 0.100, 0.26),
+    (0.65, 0.60, 0.75, 0.048, 0.05), (1.0, 0.75, 1.0, 0.120, 0.36), (0.90, 0.95, 1.0, 0.080, 0.20),
+]
+
+priv fn throb(what: u32, heavy: f32, light: f32, right: f32, hold: f32, fade: f32) -> Throb { Throb { what, peak: Motors { heavy, light, right, left: 0.0 }, wait: 0.0, hold, fade } }
+
+/// How much of a throb is left now, from 0 to 1.
+priv fn Throb.now(q: Throb) -> f32 {
+    if q.wait > 0.0 { return 0.0 }
+    if q.hold > 0.0 { return 1.0 }
+    let k = if q.fade > 0.0 { sim.sat(1.0 + q.hold / q.fade) } else { 0.0 }
+    k * k
+}
+
+/// Feel something. A weaker one does not cut short a stronger one of its kind.
+pub fn Rumble.feel(mut r: Rumble, q: Throb) {
+    let size = q.peak.heavy + q.peak.light
+    for o in r.on { if o.what == q.what && q.wait <= 0.0 && o.now() * (o.peak.heavy + o.peak.light) > size { return } }
+    r.on.retain({ o => o.what != q.what })
+    r.on.push(q)
+}
+
+/// Every throb laid together. Two at once are more than one, but never more than a motor can do.
+pub fn Rumble.mix(r: Rumble) -> Motors {
+    let rest = Motors { heavy: 1.0, light: 1.0, right: 1.0, left: 1.0 }
+    for q in r.on {
+        let k = q.now()
+        rest.heavy *= 1.0 - sim.sat(q.peak.heavy * k)
+        rest.light *= 1.0 - sim.sat(q.peak.light * k)
+        rest.right *= 1.0 - sim.sat(q.peak.right * k)
+        rest.left *= 1.0 - sim.sat(q.peak.left * k)
+    }
+    Motors { heavy: 1.0 - rest.heavy, light: 1.0 - rest.light, right: 1.0 - rest.right, left: 1.0 - rest.left }
+}
+
+/// A motor told to turn very slowly does not turn at all, so what is left of a faint feeling starts where one does.
+priv fn turning(v: f32, left: f32) -> f32 { if v * left < 0.02 { 0.0 } else { 0.06 + 0.94 * v * left } }
+
+/// Time passes, and the host is told only what a hand would notice: a harder push at once, a softer one 25 times a second at most.
+pub fn Rumble.tick(mut r: Rumble, dt: f32, level: u32) {
+    let left = LEFT_OF[level.to_u64() % 4]
+    let m = r.mix()
+    let to = Motors { heavy: turning(m.heavy, left), light: turning(m.light, left), right: turning(m.right, left), left: turning(m.left, left) }
+    r.since += dt
+    r.hold = 0
+    let up = sim.maxf(sim.maxf(to.heavy - r.sent.heavy, to.light - r.sent.light), sim.maxf(to.right - r.sent.right, to.left - r.sent.left))
+    let down = sim.maxf(sim.maxf(r.sent.heavy - to.heavy, r.sent.light - to.light), sim.maxf(r.sent.right - to.right, r.sent.left - to.left))
+    let quiet = to.heavy + to.light + to.right + to.left <= 0.0
+    let was_quiet = r.sent.heavy + r.sent.light + r.sent.right + r.sent.left <= 0.0
+    // An effect runs out by itself if the page goes to sleep, so a long one has to be asked for again.
+    if quiet && !was_quiet || up > 0.05 || !quiet && (down > 0.05 && r.since >= 0.04 || r.since >= 0.1) {
+        r.sent = to
+        r.since = 0.0
+        r.hold = 160
+        r.levels = 0
+        for (v, by) in [(to.heavy, 0u32), (to.light, 8), (to.right, 16), (to.left, 24)] { r.levels |= (sim.sat(v) * 255.0).to_u32() << by }
+    }
+    for i in 0..r.on.len() { if r.on[i].wait > 0.0 { r.on[i].wait -= dt } else { r.on[i].hold -= dt } }
+    r.on.retain({ q => q.wait > 0.0 || q.hold > 0.0 - q.fade })
+}
+
+/// One picture's worth of shaking, for whoever holds a controller.
+pub fn App.shake(mut a: App, dt: f32) {
+    let level = if a.ui.dev == .Pad { notch(a.set.rumble) } else { 0 }
+    if level == 0 { a.rumble.on.clear() }
+    // A heart that quickens as life runs out. On Low it keeps still.
+    let life = a.sim.me.hp / a.sim.max_hp()
+    if level > 1 && a.sim.phase == .Raid && !a.paused() && a.sim.me.hp > 0.0 && life < 0.3 {
+        a.rumble.beat -= dt
+        if a.rumble.beat <= 0.0 {
+            a.rumble.beat = 0.62 + 1.4 * life
+            a.rumble.feel(throb(R_HEART, 0.34, 0.0, 0.0, 0.05, 0.07))
+            let dub = throb(R_HEART + 1, 0.22, 0.0, 0.0, 0.04, 0.07)
+            dub.wait = 0.17
+            a.rumble.feel(dub)
+        }
+    } else { a.rumble.beat = 0.0 }
+    a.rumble.tick(dt, level)
+}
+
+/// What an event feels like. `d` is how far off it seems, `mine` whether this dodo did it or had it done to it.
+pub fn App.felt(mut a: App, e: sim.Event, d: f32, walled: bool, mine: bool) {
+    let far = if walled { 0.6f32 } else { 1.0 }
+    // What only goes on around the dodo is left out on Low.
+    let around = notch(a.set.rumble) > 1
+    match e.kind {
+        .Shot => if mine && e.a < 10.0 { a.rumble.feel(kick_of(e.a)) }
+        .Dry => if mine { a.rumble.feel(throb(R_GUN, 0.0, 0.2, 0.5, 0.03, 0.02)) }
+        .HitMob => if mine { a.rumble.feel(throb(R_HIT, 0.0, 0.32, 0.0, 0.03, 0.03)) }
+        .Crit => if mine { a.rumble.feel(throb(R_HIT, 0.25, 0.6, 0.0, 0.045, 0.05)) }
+        .Whack => if mine { a.rumble.feel(throb(R_HIT, 0.80, 0.65, 0.0, 0.07, 0.14)) }
+        .PeckHit => if mine { let k = if e.a > 0.0 { 1.0f32 } else { 0.6 }; a.rumble.feel(throb(R_HIT, 0.7 * k, 0.8 * k, 0.0, 0.05, 0.08)) }
+        // The staff swing too, and theirs carry no weapon.
+        .Swing => if mine && e.a > 0.0 { a.rumble.feel(throb(R_BODY, 0.0, 0.25, 0.0, 0.06, 0.10)) }
+        // Two beats, thud and THUD: nothing else has that shape.
+        .Kill => if mine {
+            a.rumble.feel(throb(R_KILL, 0.5, 0.35, 0.0, 0.045, 0.04))
+            let second = throb(R_KILL + 1, 0.85, 0.45, 0.0, 0.06, 0.18)
+            second.wait = 0.12
+            a.rumble.feel(second)
+        }
+        .Hurt => if mine {
+            let k = sim.clampf(0.4 + e.a / 40.0, 0.0, 1.0)
+            let q = throb(R_HURT, k, k * 0.7, 0.0, 0.08 + 0.05 * k, 0.22)
+            // Triggers that can shake say which side it came from; `b` is the way it flew.
+            let (across, _down) = art.screen_way(a.scene.turn, 0.0 - e.b.sin(), 0.0 - e.b.cos())
+            if across > -0.35 { q.peak.right = k * 0.8 }
+            if across < 0.35 { q.peak.left = k * 0.8 }
+            a.rumble.feel(q)
+        }
+        .Blast => { let k = sim.sat(1.0 - d / 24.0) * far; if k > 0.05 { let q = throb(R_BLAST, sim.sat(k * 1.3), k * k, k * k, 0.08 + 0.12 * k, 0.2 + 0.6 * k); q.peak.left = k * k; a.rumble.feel(q) } }
+        // The Chief's feet, or a boar and a wall.
+        .Crash => { let k = sim.sat(1.0 - d / 14.0) * far * (if e.a > 0.0 { 1.2 } else { 0.7 }); if k > 0.05 { a.rumble.feel(throb(R_NEAR, sim.sat(k), k * 0.4, 0.0, 0.09, 0.25)) } }
+        // Heavy feet are felt through the ground before they arrive.
+        .Step => if around && e.a >= 10.0 && e.b >= 1.0 { let k = sim.sat(1.0 - d / 9.0) * far; if k > 0.1 { a.rumble.feel(throb(R_NEAR, 0.4 * k, 0.0, 0.0, 0.035, 0.04)) } }
+        .Thunder => if around { a.rumble.feel(throb(R_NEAR, 0.35, 0.0, 0.0, 0.15, 0.9)) }
+        .Twang => if d < 3.0 { a.rumble.feel(throb(R_BODY, 0.0, 0.9, 0.7, 0.04, 0.05)) }
+        // Off the feet lightly, and down again with some weight.
+        .Dodge => if mine {
+            a.rumble.feel(throb(R_BODY, 0.0, 0.35, 0.0, 0.05, 0.12))
+            if e.a == 0.0 { let land = throb(R_BODY + 1, 0.42, 0.15, 0.0, 0.05, 0.08); land.wait = sim.DODGE * 0.8; a.rumble.feel(land) }
+        }
+        .Death => if mine { let q = throb(R_HURT, 1.0, 0.8, 0.6, 0.30, 1.0); q.peak.left = 0.6; a.rumble.feel(q) }
+        .Extract => if mine { a.rumble.feel(throb(R_BODY, 0.25, 0.4, 0.0, 0.10, 0.5)) }
+        _ => {}
+    }
+}
+
+/// One shot, from the event's own number: whole for the gun, and a half more with a corn cob on the end, which softens it.
+pub fn kick_of(shot: f32) -> Throb {
+    let (heavy, light, right, hold, fade) = KICKS[shot.to_u64() % 6]
+    let k: f32 = if shot - shot.floor() > 0.25 { 0.65 } else { 1.0 }
+    throb(R_GUN, heavy * k, light * k, right * k, hold, fade * k)
+}
+
+/// The steps of a reload: a magazine drops out lightly, goes home with a clunk, and the slide is felt in the trigger.
+pub fn App.handled(mut a: App, k: Knack) {
+    a.rumble.feel(match k {
+        .Out => throb(R_HANDS, 0.0, 0.28, 0.0, 0.03, 0.02),
+        .In => throb(R_HANDS, 0.40, 0.50, 0.0, 0.045, 0.04),
+        .Slap => throb(R_HANDS, 0.20, 0.45, 0.0, 0.03, 0.03),
+        .Draw => throb(R_HANDS, 0.0, 0.55, 0.45, 0.05, 0.02),
+        .Round => throb(R_HANDS, 0.15, 0.45, 0.0, 0.03, 0.03),
+        .Snap => throb(R_HANDS, 0.25, 0.55, 0.35, 0.04, 0.03),
+    })
+}
+
+/// A heavy thing coming down on the screen, such as the board at the end of a night.
+pub fn App.thud(mut a: App, k: f32) { a.rumble.feel(throb(R_BLAST, k, k * 0.6, 0.0, 0.10, 0.3 * k)) }
+
+/// The choice in Settings. It answers with a shot of the revolver, so that the choice is made by feel.
+pub fn App.rumble_row(mut a: App, b: Box) {
+    let was = notch(a.set.rumble)
+    let to = a.ui.choice(1094, b, "Rumble", RUMBLES, was)
+    if to == was { return }
+    a.set.rumble = NOTCHES[to.to_u64()]
+    a.rumble.feel(kick_of(5.0))
+}

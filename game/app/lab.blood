@@ -3,7 +3,59 @@
 namespace app
 
 pub const LAB_TALL: f32 = 660.0
-priv const STAFF: [str; 9] = ["Clerk", "Auditor", "Macaque", "Bailiff", "The Factor", "Chief Bailiff", "Tracker", "Cartographer", "Temp"]
+
+/// The pages of the menu, in the order of their tabs.
+pub const L_GOODS: u32 = 0
+pub const L_FOES: u32 = 1
+pub const L_RANGE: u32 = 2
+pub const L_ROOMS: u32 = 3
+pub const L_PLACES: u32 = 4
+priv const TABS: [(str, u32); 5] = [("Items", 3640), ("Enemies", 3641), ("Range", 3642), ("Rooms", 3643), ("Places", 3130)]
+
+/// How many steps can be undone.
+priv const STEPS: u64 = 20
+
+/// What the test room's menu remembers. All of it goes when the room is left, except favourites, which are kept with the settings.
+pub struct Lab {
+    pub page: u32
+    /// Which kind of thing is on show, what is searched for, and where the host's text box goes: as `Sift.field`.
+    pub sort: u64
+    pub say: str
+    pub asking: bool
+    pub field: Vec<f32>
+    pub recent: Vec<u32>
+    /// The room before each of the last things done to it, as stills.
+    past: Vec<str>
+    /// The room as it was last arranged, and whether that has to be written down again.
+    mark: str
+    pub due: bool
+    /// Who is let in next, how many at once, and who was let in last.
+    pub who: sim.Recruit
+    pub many: u32
+    pub lots: bool
+    pub last: Vec<(sim.Recruit, u32)>
+    /// Placing things by pointing at the floor. See lab_lay.blood.
+    pub laying: bool
+    pub by_hand: bool
+    pub tap: i32, pub tap_x: f32, pub tap_y: f32, pub tap_t: f32
+    pub told: bool
+    /// What the shooting range has measured. See lab_range.blood.
+    pub gauge: Gauge
+    /// What a press puts down, and which way round. See lab_rooms.blood.
+    pub brush: u32
+    pub turn: bool
+    /// The challenge being fought, if any, and the best times so far.
+    pub quest: Vec<Quest>
+    pub times: Vec<(u32, f32)>
+    /// Text for the host to copy, the room about to be forgotten, and the line waiting for a key: both count from 1.
+    pub copy: str
+    pub sure: u64
+    pub catching: u32
+}
+
+pub fn Lab.new() -> Lab {
+    Lab { page: 0, sort: 0, say: "", asking: false, field: [], recent: [], past: [], mark: "", due: false, who: sim.plain_recruit(0), many: 1, lots: false, last: [], laying: false, by_hand: false, tap: NO_FINGER, tap_x: 0.0, tap_y: 0.0, tap_t: 0.0, told: false, gauge: Gauge.new(false), brush: B_FOE, turn: false, quest: [], times: [], copy: "", sure: 0, catching: 0 }
+}
 
 pub fn App.testing(a: App) -> bool { a.kept.len() > 0 && !a.watching() && !a.sim.is_horde() }
 
@@ -18,6 +70,9 @@ pub fn App.enter_lab(mut a: App) {
     let room = sim.Sim.test_room(a.next_seed ^ (a.ticks + 1))
     let real = std.mem.replace(mut a.sim, move room)
     a.kept.push(move real)
+    a.spy.rest()
+    a.lab = Lab.new()
+    a.lab.due = true
     a.settle(.Play)
     a.pad.face = sim.PI
 }
@@ -26,6 +81,7 @@ pub fn App.leave_lab(mut a: App) {
     if a.watching() { a.stop_watching(); return }
     let real = a.kept.pop() catch { _ => return }
     a.sim = move real
+    a.lab = Lab.new()
     a.lab_time = 1.0
     a.scene.scruff = -1.0
     a.settle(a.lab_from)
@@ -51,7 +107,7 @@ pub fn App.settle(mut a: App, s: Screen) {
 /// Where the raid clock would be.
 pub fn App.lab_sign(mut a: App) {
     let size: f32 = if a.ui.small { 15.0 } else { 19.0 }
-    let s = if a.lab_time == 0.0 { "Test room, time stopped" } else if a.lab_time < 1.0 { "Test room, slow motion" } else { "Test room, god mode" }
+    let s = if a.spy_sign().len() > 0 { a.spy_sign() } else if a.lab.quest.len() > 0 { a.quest_sign() } else if a.lab_time == 0.0 { "Test room, time stopped" } else if a.lab_time < 1.0 { "Test room, slow motion" } else if a.sim.bent(sim.C_MORTAL) { "Test room, god mode off" } else { "Test room, god mode" }
     let w = a.ui.width(HEAD, size, s) + 28.0
     let x = a.ui.w * 0.5 - w * 0.5
     a.ui.fill(rect(x, a.ui.t + 10.0, w, size + 14.0), INK, 0.8, 11.0)
@@ -63,10 +119,18 @@ pub fn App.lab_sign(mut a: App) {
     let tip = "Spawn items and enemies"
     let k = a.hint(T_MAP)
     let kw = sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0)
-    let more = if a.ui.dev == .Mouse { ",  / types a command" } else { "" }
-    let left = a.ui.w * 0.5 - (kw + 8.0 + a.ui.width(BODY, ts, tip) + a.ui.width(BODY, ts, more)) * 0.5
+    // The mouse has a second key to tell of. A controller finds commands in the pause menu.
+    let two = a.ui.dev == .Mouse
+    let more = "Type a command"
+    let mw = a.ui.width(BODY, ts, tip)
+    let left = a.ui.w * 0.5 - (kw + 8.0 + mw + (if two { 18.0 + 24.0 + 8.0 + a.ui.width(BODY, ts, more) } else { 0.0 })) * 0.5
     let _ = a.key_cap(left, y, k)
-    a.ui.label(BODY, ts, left + kw + 8.0, y, "$tip$more", CREAM, 0.95, .Left)
+    a.ui.label(BODY, ts, left + kw + 8.0, y, tip, CREAM, 0.95, .Left)
+    if two {
+        let next = left + kw + 8.0 + mw + 18.0
+        let q = a.key_cap(next, y, "/")
+        a.ui.label(BODY, ts, next + q + 8.0, y, more, CREAM, 0.95, .Left)
+    }
 }
 
 /// Say one thing at a time: the menu has little room for more.
@@ -75,25 +139,12 @@ fn App.report(mut a: App, s: str) {
     a.toasts.push(Toast { text: s.clone(), t: 0.0 })
 }
 
-priv fn App.lab_pocket(mut a: App, id: u32) {
-    a.toasts.clear()
-    if a.sim.conjure(id) { let n = a.sim.defs[id.to_u64()].stack; let name = a.sim.defs[id.to_u64()].name.clone(); a.report(if n > 1 { "$name x$n, in your pockets" } else { "$name, in your pockets" }) }
-}
-
-priv fn App.lab_use(mut a: App, id: u32) {
-    a.toasts.clear()
-    if a.sim.use_word(id).len() == 0 { a.lab_pocket(id); return }
-    if !a.sim.use_now(id) { return }
-    // Mending takes time, and time stands still in here.
-    if a.sim.defs[id.to_u64()].kind == .Med || a.sim.is_food(id) { a.open(.Play) } else { let name = a.sim.defs[id.to_u64()].name.clone(); a.report("$name, ready to go") }
-}
-
 priv const SKIES: [str; 4] = ["Fair", "Showers", "Mist", "Wind"]
 priv const DAY: [str; 3] = ["Morning", "Afternoon", "Dusk"]
 priv const SPEEDS: [(str, f32); 4] = [("Normal", 1.0), ("Half", 0.5), ("A tenth", 0.1), ("Stopped", 0.0)]
 
 /// A row of choices behind a word. Returns the one pressed, or -1.
-priv fn App.lab_row(mut a: App, b: Box, id: u32, word: str, names: [str], at: i32, on: bool) -> i32 {
+fn App.lab_row(mut a: App, b: Box, id: u32, word: str, names: [str], at: i32, on: bool) -> i32 {
     let lead: f32 = if a.ui.small { 74.0 } else { 100.0 }
     a.ui.text(HEAD, if a.ui.small { 14.0 } else { 17.0 }, b.x + 4.0, b.y + b.h * 0.5, word, if on { CREAM } else { DIM }, 1.0, .Left)
     let w = (b.w - lead + 6.0) / names.len().to_f32() - 6.0
@@ -119,7 +170,7 @@ priv fn App.lab_travel(mut a: App, b: Box) {
     let y = b.y
     let here = a.sim.world.outdoors()
     let k = a.lab_row(rect(b.x, y, b.w, row), 3140, "Where", [sim.place_of(0).name, sim.place_of(sim.HIGH).name, "The test room"], if a.lab_map == sim.HIGH { 1 } else { 0 }, true)
-    if k == 2 { a.leave_lab_for_room(); return }
+    if k == 2 { a.lab_change(); a.leave_lab_for_room(); return }
     if k >= 0 { let to = if k == 1 { sim.HIGH } else { 0u32 }; if to != a.lab_map { a.lab_map = to; a.lab_places.clear(); let w = sim.world_of(to); for z in w.zones { a.lab_places.push(z.name.clone()) } } }
     y += row + gap
     // Named places, then whoever is in charge there.
@@ -137,6 +188,7 @@ priv fn App.lab_travel(mut a: App, b: Box) {
         if a.ui.button(3150 + i.to_u32(), rect(b.x + (i % cols).to_f32() * (cw + gap), y + (i / cols).to_f32() * (ch + gap), cw, ch), names[i], if boss { RED } else { INK2 }, true) {
             let who: u32 = if !boss { 0 } else if i == names.len() - 1 { if a.lab_map == 0 { sim.CHIEF } else { sim.CARTOGRAPHER } } else if a.lab_map == 0 { sim.FACTOR } else { sim.TRACKER }
             a.lab_last = (a.lab_map, if boss { 0u64 } else { i }, who)
+            a.lab_change()
             a.sim.visit(a.lab_last.0, a.lab_last.1, a.lab_last.2)
             let speed = a.lab_time
             a.settle(.Play)
@@ -148,10 +200,10 @@ priv fn App.lab_travel(mut a: App, b: Box) {
     }
     y = b.y + b.h - (row + gap) * 3.0 + gap
     let sky = a.lab_row(rect(b.x, y, b.w, row), 3180, "Weather", [SKIES[0], SKIES[1], SKIES[2], SKIES[3], "Cyclone"], if a.sim.storm() > 0.5 { 4 } else { a.sim.sky().to_i32() }, here)
-    if sky >= 0 { a.sim.set_cyclone(sky == 4); if sky < 4 { a.sim.set_sky(sky.to_u32()) } }
+    if sky >= 0 { a.lab_change(); a.sim.set_cyclone(sky == 4); if sky < 4 { a.sim.set_sky(sky.to_u32()) } }
     y += row + gap
     let hour = a.lab_row(rect(b.x, y, b.w, row), 3190, "Light", DAY, a.sim.hour.to_i32(), here)
-    if hour >= 0 { a.sim.set_hour(hour.to_u32()) }
+    if hour >= 0 { a.lab_change(); a.sim.set_hour(hour.to_u32()) }
     y += row + gap
     let at: i32 = 0
     for i in 0..4u64 { if SPEEDS[i].1 == a.lab_time { at = i.to_i32() } }
@@ -191,92 +243,157 @@ fn App.leave_lab_for_room(mut a: App) {
     a.pad.face = sim.PI
 }
 
+// ── undoing ──────────────────────────────────────────────────────────────────────────
+
+/// Write down the room as it is, just before something is done to it.
+pub fn App.lab_note(mut a: App) {
+    if !a.testing() { return }
+    a.lab.past.push(a.sim.still_text())
+    while a.lab.past.len() > STEPS { let _ = a.lab.past.try_remove(0) }
+}
+
+/// The same before something that changes who or what is in the room. Reset goes back to just after the last of these.
+pub fn App.lab_change(mut a: App) { a.lab_note(); a.lab.due = true; a.lab.quest.clear() }
+
+/// The room is now this. Answers false when the text makes no sense.
+priv fn App.lab_restore(mut a: App, text: str) -> bool {
+    let .Some(s) = sim.from_still(text) else { return false }
+    a.sim = move s
+    let speed = a.lab_time
+    let focus = a.ui.focus
+    a.settle(if a.screen == .Lab { .Lab } else { .Play })
+    a.ui.focus = focus
+    a.lab_time = speed
+    let _ = a.sim.bend(sim.C_HOLD, a.lab.laying)
+    true
+}
+
+/// The same for a line typed into the command line. Answers whether anything was written down.
+pub fn App.lab_before(mut a: App, text: str) -> bool {
+    if !a.testing() { return false }
+    let (word, _rest) = halves(text)
+    let i = which_command(word)
+    if i >= 0 && !text.contains("|") && word != "repeat" {
+        let c = command(i.to_u64())
+        // These do not change the room, or see to it themselves.
+        if c.free || c.name == "again" || c.name == "range" || c.name == "challenge" || c.name == "room" || c.name == "build" || c.name == "count" || c.name == "status" || c.group == TOOLS && c.name != "load" { return false }
+        if c.group == YOU || c.group == GOODS { a.lab_note(); return true }
+    }
+    a.lab_change()
+    true
+}
+
+/// Nothing came of it after all.
+pub fn App.lab_forget(mut a: App) { let _ = a.lab.past.pop() catch { _ => return } }
+
+pub fn App.lab_can_undo(a: App) -> bool { a.lab.past.len() > 0 }
+
+/// Take back the last thing done to the room.
+pub fn App.lab_undo(mut a: App) -> bool {
+    if a.lab.past.len() == 0 { a.report("Nothing to undo"); return false }
+    let text = a.lab.past.pop() catch { _ => return false }
+    if !a.lab_restore(text) { return false }
+    a.lab.due = true
+    a.lab.quest.clear()
+    let key = a.lab_key("U")
+    a.report("Undone$key")
+    true
+}
+
+/// Everybody back where they stood when the room was last arranged, with full guns. What is worn and carried stays.
+pub fn App.lab_reset(mut a: App) {
+    if a.lab.mark.len() == 0 { a.lab_again(); return }
+    a.lab_note()
+    let (worn, pack) = (a.sim.pro.worn.clone(), a.sim.pro.pack.clone())
+    let (endless, cheat) = (a.sim.endless, a.sim.cheat)
+    let text = a.lab.mark.clone()
+    if !a.lab_restore(text) { return }
+    a.sim.pro.worn = move worn
+    a.sim.pro.pack = move pack
+    a.sim.cheat = cheat
+    a.sim.set_endless(endless)
+    a.sim.mend_all()
+    a.sim.refill()
+    // A challenge begins again.
+    if a.lab.quest.len() > 0 { let _ = a.sim.bend(sim.C_MORTAL, true); a.lab.quest[0].from = a.sim.t; a.lab.quest[0].falls = 0; a.lab.quest[0].done = -1.0 }
+    if a.screen == .Lab { a.open(.Play) }
+    let key = a.lab_key("Backspace")
+    a.report("Everybody back in place$key")
+}
+
+/// Who came last comes again: where the dodo is aiming if they were placed by hand, or else anywhere near.
+pub fn App.lab_repeat(mut a: App) {
+    if a.lab.last.len() == 0 { a.report("Nobody has been let in yet"); return }
+    let (who, n) = a.lab.last[0]
+    let at: Option<sim.P2> = if a.lab.by_hand { .Some(sim.p2(a.sim.me.aim_x, a.sim.me.aim_z)) } else { .None }
+    a.let_in(who, n, at)
+}
+
+/// Which key does this without the menu, said to whoever has keys.
+priv fn App.lab_key(a: App, k: str) -> str { if a.ui.dev == .Mouse { ". $k does this without the menu" } else { "" } }
+
+/// Once a picture, while time runs: a room that has just been arranged is written down.
+pub fn App.lab_tick(mut a: App) {
+    if !a.lab.due || a.lab.laying || a.screen != .Play || !a.testing() { return }
+    a.lab.due = false
+    a.lab.mark = a.sim.still_text()
+}
+
+/// Keys that work in the test room only: undo, repeat and reset. A key the player has given another job is left to it.
+pub fn App.lab_keys(mut a: App) -> bool {
+    if !a.testing() || a.screen != .Play && a.screen != .Lab { return false }
+    if a.lab.laying && a.screen == .Play { if a.lay_keys() { return true } }
+    if a.caught_key() { return true }
+    // The search is shut first, then the menu.
+    if a.screen == .Lab && a.lab.asking && a.ui.back { a.lab_ask(false); return true }
+    for (k, what) in [(letter('U'), 0u32), (letter('J'), 1), (K_BACK, 2)] {
+        if (a.pad.raw_hits >> k) & 1 == 0 || a.set.keys.contains(k) { continue }
+        if what == 0 { let _ = a.lab_undo() } else if what == 1 { a.lab_repeat() } else { a.lab_reset() }
+        return true
+    }
+    false
+}
+
+// ── the menu ─────────────────────────────────────────────────────────────────────────
+
 pub fn App.lab_panel(mut a: App) {
     // Whatever is conjured here is not a tick, so the recording begins again after it.
     a.tape.cut()
     let small = a.ui.small
-    let b = a.sheet(if a.tab == 1 { "Go anywhere" } else { "Spawn anything" }, 1000.0, LAB_TALL, false)
+    a.lab.field.clear()
+    if a.ui.page != 0 {
+        let n = TABS.len().to_u32()
+        a.turn_to((a.lab.page + (if a.ui.page > 0 { 1 } else { n - 1 })) % n)
+        a.ui.page = 0
+    }
+    let b = a.sheet("Test room", 1000.0, LAB_TALL, false)
     if a.screen != .Lab { return }
-    // In the heading, because below it every bit of room is taken.
-    let tw: f32 = if small { 150.0 } else { 190.0 }
-    let th: f32 = if small { 34.0 } else { 44.0 }
-    if a.ui.button(3130, rect(b.x + b.w - tw - 44.0, b.y - th - (if small { 4.0 } else { 7.0 }), tw, th), if a.tab == 1 { "Items and enemies" } else { "Places and time" }, GOLD, true) { a.tab = 1 - a.tab; a.ui.focus = 0; return }
-    let aw: f32 = if small { 172.0 } else { 220.0 }
-    // Side by side at the top, but the goods below are nearer: sideways has to mean sideways here.
-    if a.ui.focus == 3131 && a.ui.nav_x < 0 { a.ui.focus = 3528; a.ui.nav_x = 0 } else if a.ui.focus == 3528 && a.ui.nav_x > 0 { a.ui.focus = 3131; a.ui.nav_x = 0 }
-    else if a.ui.focus == 3131 && a.ui.nav_x > 0 { a.ui.focus = 3130; a.ui.nav_x = 0 } else if a.ui.focus == 3130 && a.ui.nav_x < 0 { a.ui.focus = 3131; a.ui.nav_x = 0 }
-    let endless = a.sim.endless
-    if a.ui.button(3131, rect(b.x + b.w - tw - aw - 52.0, b.y - th - (if small { 4.0 } else { 7.0 }), aw, th), if endless { "Unlimited ammo: on" } else { "Unlimited ammo: off" }, if endless { GOLD } else { INK2 }, true) { a.sim.set_endless(!endless); a.toasts.clear() }
-    let lw: f32 = if small { 108.0 } else { 130.0 }
-    if a.ui.button(3528, rect(b.x + b.w - tw - aw - lw - 60.0, b.y - th - (if small { 4.0 } else { 7.0 }), lw, th), "/ Commands", INK2, true) { a.open_line(); return }
-    if a.tab == 1 { a.lab_travel(b); a.hear(); return }
-    let gap: f32 = 5.0
-    let row: f32 = if small { 42.0 } else { 50.0 }
-    let foot: f32 = if small { 56.0 } else { 88.0 }
-    let room = b.h - row - foot - 16.0
-    // Every item on one page, however many there come to be: squares as large as will fit.
-    let n = (sim.ITEM_COUNT - 1).to_u64()
-    let s: f32 = 78.0
-    let cols: u64 = 1
-    loop {
-        cols = ((b.w + gap) / (s + gap)).to_u64()
-        let rows = (n + cols - 1) / cols
-        if s <= 41.0 || rows.to_f32() * (s + gap) - gap <= room { break }
-        s -= 1.0
+    // Tabs, and what can be done from any of them, in the heading: below it every bit of room is taken.
+    let h: f32 = if small { 34.0 } else { 42.0 }
+    let y = b.y - h - (if small { 4.0 } else { 8.0 })
+    let x = b.x + (if small { 112.0 } else { 160.0 })
+    for i in 0..TABS.len() {
+        let on = a.lab.page == i.to_u32()
+        let w = a.ui.width(HEAD, sim.minf(h * 0.46, 19.0), TABS[i].0) + (if small { 22.0 } else { 26.0 })
+        if a.ui.button(TABS[i].1, rect(x, y, w, h), TABS[i].0, if on { GOLD } else { INK2 }, true) && !on { a.turn_to(i.to_u32()); return }
+        x += w + 5.0
     }
-    // A controller starts on the goods rather than on the close button.
-    if a.ui.focus == 0 { a.ui.focus = 3000 + a.lab_pick }
-    if a.lab_pick == 0 || a.lab_pick >= sim.ITEM_COUNT { a.lab_pick = 1 }
-    for i in 0..n {
-        let id = i.to_u32() + 1
-        let q = rect(b.x + (i % cols).to_f32() * (s + gap), b.y + (i / cols).to_f32() * (s + gap), s, s)
-        let h = a.ui.spot(3000 + id, q)
-        if h.hot && a.ui.dev == .Pad { a.lab_pick = id }
-        let mine = a.lab_pick == id
-        a.ui.frame(q, INK2, CARD, 8.0, if mine { GOLD } else if h.hot { 0xffffff } else { tint_of(a.sim.defs[id.to_u64()].rarity) }, if mine || h.hot { 1.0 } else { 0.5 }, if mine { 2.4 } else { 1.4 })
-        a.ui.item(q.shrink(s * 0.03), id, 1.0)
-        if h.alt { a.lab_pick = id; a.lab_use(id) }
-        else if h.click { if mine { a.lab_pocket(id) } else { a.lab_pick = id; a.ui.clicks.push(1) } }
-        if a.screen != .Lab { return }
-    }
-
-    // The chosen thing.
-    let id = a.lab_pick
-    let f = rect(b.x, b.y + b.h - row - 8.0 - foot, b.w, foot)
-    a.ui.frame(f, INK, BARE, 10.0, CREAM, 0.10, 1.2)
-    a.ui.item(rect(f.x + 5.0, f.y + 3.0, foot - 6.0, foot - 6.0), id, 1.0)
-    let it = if sim.is_gun(id) { sim.loaded(id, 1.0) } else { sim.item(id, a.sim.defs[id.to_u64()].stack) }
-    let x = f.x + foot + 8.0
-    let name = if it.n > 1 { "${a.sim.defs[id.to_u64()].name} x${it.n}" } else { a.sim.defs[id.to_u64()].name.clone() }
-    a.ui.text(HEAD, if small { 16.0 } else { 20.0 }, x, f.y + foot * 0.32, name, ink_of(a.sim.defs[id.to_u64()].rarity), 1.0, .Left)
-    a.ui.text(BODY, if small { 13.0 } else { 15.0 }, x, f.y + foot * 0.70, a.stats_of(it), CREAM, 0.95, .Left)
-    let bw: f32 = if small { 104.0 } else { 120.0 }
-    let bh: f32 = if small { 42.0 } else { 50.0 }
-    let by = f.y + foot * 0.5 - bh * 0.5
-    let word = a.sim.use_word(id)
-    if a.ui.dev == .Pad {
-        // Walking to a button would choose something else on the way, so the pad acts on the square itself.
-        let cy = f.y + foot * 0.5
-        let k = f.x + f.w - (if small { 250.0 } else { 300.0 })
-        let w = a.key_cap(k, cy, "A")
-        a.ui.text(BODY, 16.0, k + w + 8.0, cy, "To pockets", CREAM, 1.0, .Left)
-        if word.len() > 0 { let e = k + w + a.ui.width(BODY, 16.0, "To pockets") + 34.0; let q = a.key_cap(e, cy, "X"); a.ui.text(BODY, 16.0, e + q + 8.0, cy, word, CREAM, 1.0, .Left) }
-    } else if a.ui.button(3100, rect(f.x + f.w - bw - 8.0, by, bw, bh), "To pockets", GOLD, true) { a.lab_pocket(id) }
-    if a.ui.dev != .Pad && word.len() > 0 { if a.ui.button(3101, rect(f.x + f.w - bw * 2.0 - 16.0, by, bw, bh), word, LEAF, true) { a.lab_use(id); if a.screen != .Lab { return } } }
-
-    // Company, and the way to be rid of it.
-    let cw = (b.w - 6.0 * 9.0) / 10.0
-    let y = b.y + b.h - row
-    // The Cartographer needs the open air: see the other page.
-    for n in 0..8u32 {
-        let k = if n == 7 { sim.TEMP } else { n }
-        if a.ui.button(3110 + k, rect(b.x + n.to_f32() * (cw + 6.0), y, cw, row), "+ ${STAFF[k.to_u64()]}", INK2, true) {
-            a.toasts.clear()
-            if a.sim.summon(k) { let c = a.sim.living(); a.report("${STAFF[k.to_u64()]} let in, $c in the room") }
-        }
-    }
-    if a.ui.button(3120, rect(b.x + 8.0 * (cw + 6.0), y, cw, row), "Clear room", RED, true) { a.sim.dismiss(); a.report("Room cleared") }
-    if a.ui.button(3121, rect(b.x + 9.0 * (cw + 6.0), y, cw, row), "Empty pockets", RED, true) { a.sim.turn_out(); a.report("Pockets emptied") }
+    let right = b.x + b.w - (if small { 40.0 } else { 46.0 })
+    let some = a.lab.past.len() > 0
+    let w: f32 = if small { 64.0 } else { 78.0 }
+    if a.ui.button(3528, rect(right - h - 4.0, y, h + 4.0, h), "/", INK2, true) { a.open_line(); return }
+    if a.ui.button(3646, rect(right - h - 9.0 - w, y, w, h), "Reset", INK2, true) { a.lab_reset(); return }
+    if a.ui.button(3645, rect(right - h - 14.0 - w * 2.0, y, w, h), "Undo", INK2, some) { let _ = a.lab_undo(); a.hear(); return }
+    if a.lab.page == L_PLACES { a.lab_travel(b) } else if a.lab.page == L_FOES { a.lab_foes(b) } else if a.lab.page == L_RANGE { a.lab_range(b) } else if a.lab.page == L_ROOMS { a.lab_rooms(b) } else { a.lab_goods(b) }
     // The clock is stopped, so nothing else will pass these sounds on.
     a.hear()
+}
+
+priv fn App.turn_to(mut a: App, page: u32) {
+    a.lab.page = page
+    a.lab.sure = 0
+    a.lab.catching = 0
+    a.lab.asking = false
+    a.ui.focus = 0
+    a.ui.clicks.push(1)
 }

@@ -1,0 +1,53 @@
+/// The tweaks at the hatch: small changes on top of how rough a trip is.
+namespace app
+
+priv const TWEAK: u32 = 3800
+pub const TWEAK_OPEN: u32 = 3806
+priv const TWEAK_NAMES: [str; 4] = ["Enemy health", "Damage you take", "How soon they notice", "How well they aim"]
+/// The same four in the middle of a sentence.
+priv const TWEAK_SHORT: [str; 4] = ["enemy health", "damage to you", "their eyes", "their aim"]
+
+/// What has been changed, in a few words, or nothing.
+pub fn tweaks_say(all: u32) -> str {
+    let n: u32 = 0
+    let s = ""
+    for k in 0..sim.TWEAKS {
+        let pct = sim.tweak_pct(all, k)
+        if pct == 100 { continue }
+        n += 1
+        s = if n == 1 { "${TWEAK_SHORT[k.to_u64()]} $pct %" } else { "$s, ${TWEAK_SHORT[k.to_u64()]} $pct %" }
+    }
+    if n > 2 { "$n things changed" } else { s }
+}
+
+/// Four cards to press, and a way back to none of it. It stands where the small map was.
+pub fn App.tweak_cards(mut a: App, s: Stall, b: Box, size: f32) {
+    let small = a.ui.small
+    let foot: f32 = if small { 41.0 } else { 44.0 }
+    let gap: f32 = 6.0
+    let ch = sim.minf((b.h - s.pad * 2.0 - foot) * 0.5 - gap, if small { 60.0 } else { 74.0 })
+    let q = a.piece(s, rect(b.x, b.y, b.w, s.pad * 2.0 + (ch + gap) * 2.0 + foot), MAIN, "")
+    let cw = (q.w - gap) * 0.5
+    let all = a.sim.pro.tweaks
+    for k in 0..sim.TWEAKS {
+        let r = rect(q.x + (k % 2).to_f32() * (cw + gap), q.y + (k / 2).to_f32() * (ch + gap), cw, ch)
+        let h = a.ui.spot(TWEAK + k, r)
+        let pct = sim.tweak_pct(all, k)
+        let on = pct != 100
+        a.pick_frame(r, on, h.hot)
+        let name = TWEAK_NAMES[k.to_u64()]
+        a.ui.text(BODY, a.ui.snug(BODY, size, name, cw - 14.0), r.x + cw * 0.5, r.y + ch * 0.30, name, CREAM, 1.0, .Mid)
+        a.ui.text(HEAD, if small { 16.0 } else { 19.0 }, r.x + cw * 0.5, r.y + ch * 0.70, if on { "$pct %" } else { "Usual" }, if on { GOLD } else { CREAM }, 1.0, .Mid)
+        if h.click || h.alt {
+            a.sim.pro.tweaks = sim.turn_tweak(all, k, if h.alt { sim.TWEAK_STEPS.len().to_u32() - 1 } else { 1 })
+            a.sim.dirty = true
+            a.ui.clicks.push(2)
+        }
+    }
+    let y = q.y + (ch + gap) * 2.0
+    let bw: f32 = if small { 104.0 } else { 124.0 }
+    let say = "On top of ${LEVEL_NAMES[a.sim.pro.level.to_u64()]}. Kept until you change it."
+    let wide = q.w - (if all != 0 { bw + 10.0 } else { 0.0 })
+    a.ui.text(BODY, a.ui.snug(BODY, size, say, wide), q.x, y + foot * 0.5, say, CREAM, 0.95, .Left)
+    if all != 0 && a.tight(TWEAK + sim.TWEAKS, rect(q.x + q.w - bw, y, bw, foot), "All usual", INK2) { a.sim.pro.tweaks = 0; a.sim.dirty = true }
+}
