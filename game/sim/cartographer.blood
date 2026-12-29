@@ -8,7 +8,7 @@ namespace sim
 pub const ROCKET_SAFE: f32 = 6.0
 /// How high a rocket is when it starts to show, and the seconds the first of them gives to get away.
 pub const ROCKET_HIGH: f32 = 13.0
-pub const ROCKET_FUSE: f32 = 2.0
+pub const ROCKET_FUSE: f32 = 1.9
 
 pub const CARTOGRAPHER_AT: P2 = P2 { x: 44.0, z: -33.0 }
 
@@ -76,7 +76,7 @@ pub fn Sim.shell(mut s: Sim, i: u64) {
         let x = s.me.x + s.me.vx * 0.5 + a.sin() * r
         let z = s.me.z + s.me.vz * 0.5 + a.cos() * r
         if !s.world.walkable(x, z) || s.world.inside(x, z) >= 0 || dist(x, z, s.mobs[i].x, s.mobs[i].z) < BLAST_R + 0.5 { continue }
-        let fuse = ROCKET_FUSE + f * 0.35
+        let fuse = ROCKET_FUSE + f * 0.33
         // It falls for about a second and a half, so later ones start higher up.
         // One that moves sideways at all is one that follows: see `lean`.
         let vx = if s.rng.chance(FOLLOWS) { 0.001 } else { 0.0f32 }
