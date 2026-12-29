@@ -77,6 +77,8 @@ pub struct Settings {
     pub decked: bool
     /// Do the borders of the picture turn faintly red while the dodo bleeds: 0 no, 1 yes.
     pub rim: u32
+    /// Do soft dark edges close in while the dodo aims: 0 no, 1 yes.
+    pub focus: u32
     /// How many entries of the ship's log have been read, see log.blood.
     pub log: u32
     /// How health is shown: the tail plume, the long dodo or the quiet one, see `PULSES`.
@@ -86,7 +88,7 @@ pub struct Settings {
 /// The graphics levels as they are saved: 0 automatic, 1 high, 2 low, 3 saver, 4 balanced, 5 ultra, 6 max, 7 Steam Deck. CHOSEN in web/main.js turns them into levels.
 pub const PICTURES: [u32; 8] = [0, 3, 2, 4, 1, 5, 6, DECK]
 
-pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO, shade: 0.5, scenery: 1.0, cap: 0, decked: false, chart: 0, log: log_size(), rim: 1, pulse: 0 } }
+pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO, shade: 0.5, scenery: 1.0, cap: 0, decked: false, chart: 0, log: log_size(), rim: 1, focus: 1, pulse: 0 } }
 
 /// How hard a phone knocks for each gun, in the order of `sim.GUNS`.
 priv const KNOCKS: [f32; 6] = [0.40, 0.30, 1.0, 0.60, 1.0, 0.90]
@@ -493,6 +495,9 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.scene.strength = a.set.shake * 1.25
     a.scene.calm = a.set.calm == 1
     a.scene.rims = a.set.rim == 1
+    // A boss's dark edges lie on top, so these leave most of the work to them.
+    a.scene.close = if a.set.focus == 1 { 1.0 - 0.6 * a.gloom } else { 0.0 }
+    a.scene.patience = if a.ui.dev == .Touch { 0.6 } else { 0.1 }
     a.scene.halo = art.halo_of(a.set.halo)
     a.scene.shade = art.shade_of(a.set.shade)
     a.scene.growth = a.set.scenery
