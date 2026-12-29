@@ -28,12 +28,12 @@ test "every boss swings at a dodo that is much too close, with a warning, a knoc
             let warned: f32 = 0.0
             for _i in 0..60u32 { s.tick(idle_intent()); if s.mobs[0].raising() { warned += TICK } else if warned > 0.0 { break } }
             assert warned > 0.35
-            assert s.me.hp < 100.0 && s.me.hp > 85.0
+            assert s.me.hp < 90.0 && s.me.hp > 74.0
             if s.dazed() { dazes += 1 }
             let z = s.me.z
             s.mobs.clear()
             for _i in 0..30u32 { s.tick(idle_intent()) }
-            assert s.me.z - z > 0.5 && s.me.z - z < 1.3
+            assert s.me.z - z > 1.2 && s.me.z - z < 2.2
         }
         assert dazes > 25 && dazes < 55
     }
@@ -97,6 +97,38 @@ test "a dazed dodo walks at half its pace and cannot run, and then it can" {
         }
     }
     assert went[1] > went[0] * 0.4 && went[1] < went[0] * 0.6
+}
+
+test "a blow throws nobody through a wall" {
+    // All round the Factor's office, which has walls near on every side.
+    let hits: u32 = 0
+    for k in 0..24u32 {
+        let s = Sim.test_room(3)
+        s.god = false
+        s.deploy(5)
+        s.mobs.clear()
+        let a = k.to_f32() * TAU / 24.0
+        for (x, z) in [(36.0f32, -45.0f32), (38.0, -47.0), (40.5, -44.0)] {
+            let (px, pz) = (x + a.sin() * 1.1, z + a.cos() * 1.1)
+            if s.world.blocked(x, z, 0.4) || s.world.blocked(px, pz, 0.36) || !s.world.touches(x, z, px, pz) { continue }
+            s.mobs.clear()
+            s.add_mob(FACTOR, x, z, x, z, 5.0, 0)
+            s.mobs[0].yaw = a
+            s.mobs[0].sees = true
+            s.mobs[0].notice = 1.0
+            s.turn_mood(0, .Combat)
+            s.mobs[0].swipe = .Some(SWIPE_UP - 0.01)
+            s.me.hp = 100.0
+            s.me.x = px
+            s.me.z = pz
+            s.tick(idle_intent())
+            if s.me.hp < 100.0 { hits += 1 }
+            s.mobs.clear()
+            for _i in 0..30u32 { s.tick(idle_intent()) }
+            assert s.world.touches(px, pz, s.me.x, s.me.z) && !s.world.blocked(s.me.x, s.me.z, 0.3)
+        }
+    }
+    assert hits > 20
 }
 
 test "in horde mode no boss swings" {
