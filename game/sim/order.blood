@@ -6,10 +6,14 @@
 namespace sim
 
 @derive(Copy, Eq)
-pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark, Lay, Twirl, Dress }
+pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark, Lay, Twirl, Dress, Call, Word }
 
-const DEEDS: [Deed; 17] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark, .Lay, .Twirl, .Dress]
+const DEEDS: [Deed; 19] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark, .Lay, .Twirl, .Dress, .Call, .Word]
 const AREAS: [Area; 5] = [.Pack, .Worn, .Gizzard, .Stash, .Cache]
+
+/// Where an order is not about things, the same few bits say which dodo it is about, or how much.
+pub fn area_no(a: Area) -> u64 { for i in 0..AREAS.len() { if AREAS[i] == a { return i } }; 0 }
+pub fn area_of(n: u64) -> Area { AREAS[if n < AREAS.len() { n } else { 0 }] }
 
 /// How many ways there are to twirl.
 pub const TWIRLS: u64 = 3
@@ -19,8 +23,8 @@ pub const TWIRLS: u64 = 3
 pub struct Order { pub deed: Deed, pub a: Area, pub i: u64, pub b: Area, pub j: u64 }
 
 pub fn order(deed: Deed, a: Area, i: u64) -> Order { Order { deed, a, i, b: .Pack, j: 0 } }
-/// Point out a place to everyone, to the nearest half metre: `i` is how far east and `j` how far south.
-pub fn point_out(x: f32, z: f32) -> Order { Order { deed: .Mark, a: .Pack, i: half_metres(x), b: .Pack, j: half_metres(z) } }
+/// Point out a place to everyone, to the nearest half metre: `i` is how far east and `j` how far south. `what` is there: see `CALLOUTS`.
+pub fn point_out(x: f32, z: f32, what: u64) -> Order { Order { deed: .Mark, a: area_of(what), i: half_metres(x), b: .Pack, j: half_metres(z) } }
 priv fn half_metres(v: f32) -> u64 { (clampf((v + 64.0) * 2.0, 0.0, 255.0) + 0.5).to_u64() & 255 }
 
 pub fn simply(deed: Deed) -> Order { order(deed, .Pack, 0) }
@@ -30,7 +34,9 @@ pub fn twirl(kind: u64) -> Order { order(.Twirl, .Pack, kind) }
 
 /// Do what whoever is sitting asked. It may have come from another machine, so nothing about it is taken on trust.
 pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
-    if s.down > 0.0 && o.deed != .Abandon && o.deed != .Close && o.deed != .Mark { return false }
+    if o.deed == .Word { return s.spell(area_no(o.a), o.i, o.j) }
+    if o.deed == .Call { return s.heed(o) }
+    if s.down > 0.0 && o.deed != .Abandon && o.deed != .Close && o.deed != .Mark && o.deed != .Word && o.deed != .Call { return false }
     let has = o.i < s.area_len(o.a) && !s.hidden(o.a, o.i)
     match o.deed {
         .Shift => has && s.shift(o.a, o.i, o.b, o.j),
@@ -64,7 +70,8 @@ pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
         .Lower => { s.toss = 0.0; true }
         .Abandon => { s.abandon(); true }
         .Twirl => { s.emit(.Twirl, s.me.x, s.me.z, (o.i % TWIRLS).to_f32(), 0.0); true }
-        .Mark => { s.emit(.Mark, (o.i & 255).to_f32() * 0.5 - 64.0, (o.j & 255).to_f32() * 0.5 - 64.0, 0.0, 0.0); true }
+        .Mark => { s.emit(.Mark, (o.i & 255).to_f32() * 0.5 - 64.0, (o.j & 255).to_f32() * 0.5 - 64.0, area_no(o.a).to_f32(), 0.0); true }
+        .Call | .Word => false,
     }
 }
 
@@ -98,7 +105,7 @@ pub fn Turn.still(t: Turn) -> Turn {
     Turn { away: false, seen: t.seen, want: w, orders: [] }
 }
 
-priv fn bit(on: bool, n: u32) -> u32 { if on { 1u32 << n } else { 0 } }
+fn bit(on: bool, n: u32) -> u32 { if on { 1u32 << n } else { 0 } }
 priv fn whole(v: f32, most: f32) -> u32 { (clampf(v, -most, most) + most + 0.5).floor().to_u32() }
 
 /// An order as one word.
