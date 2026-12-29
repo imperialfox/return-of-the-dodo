@@ -10,6 +10,7 @@ exports.open = async (opts = {}) => {
   const browser = opts.browser || await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = opts.ctx || await browser.newContext({ viewport: opts.size || { width: 1280, height: 720 }, deviceScaleFactor: opts.dpr || 1, hasTouch: !!opts.touch, isMobile: !!opts.touch, serviceWorkers: 'block' });
   const page = await ctx.newPage(), errors = [];
+  page.setDefaultTimeout(90000); // the page takes 4 s to load alone, but over 20 on a busy machine without a graphics card
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/\/(guns|music)\//.test(m.location().url)) errors.push(m.text()); });
   await page.goto(url);
   await page.waitForFunction(() => document.body.classList.contains('ready') || document.body.classList.contains('failed'), null, { timeout: 90000 });
