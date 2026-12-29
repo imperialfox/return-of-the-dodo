@@ -53,7 +53,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ears: 
   // In the game itself: the numbers arrive nine at a time, and every one of them is a sound the page knows.
   await page.evaluate(() => { const s = dodo.sound; window.cues = []; s.play = (...a) => window.cues.push(a.length === 9 && a.every(Number.isFinite)); });
   const hit = async (id) => { const p = await page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id); if (!p) throw new Error(`no control ${id}`); await g.click(...p); await g.step(4); };
-  await g.step(5); await hit(901); await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -0.6, 3.4, 0, 0)); await g.step(20); await g.key('f', 6); await hit(410); await hit(800); await page.keyboard.down('w'); await g.step(120); await page.keyboard.up('w');
+  await g.step(5); await hit(901); await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -0.6, 3.4, 0, 0)); await g.step(20); await g.key('f', 6); await hit(410); await page.keyboard.down('w'); await g.step(120); await page.keyboard.up('w');
   const cues = await page.evaluate(() => window.cues); check(cues.length > 0 && cues.every(Boolean), 'the game sends whole cues', cues.length);
   check(!g.errors.length, 'no page errors', g.errors);
 

@@ -1,0 +1,119 @@
+/// The search parties, what the wind uncovers, and the cyclone.
+namespace sim
+
+/// Alone on the island at this time, and hard to kill, so that only the clock matters.
+priv fn at_time(seed: u64, map: u32, level: u32, t: f32) -> Sim {
+    let s = Sim.new(seed)
+    s.pro.place = map
+    s.pro.level = level
+    s.pro.raids = 9
+    s.deploy(seed * 131)
+    s.mobs.clear()
+    s.t = t
+    move s
+}
+
+priv fn hold_on(mut s: Sim, seconds: u32) { for _i in 0..seconds * 60 { s.me.hp = s.max_hp(); s.tick(idle_intent()) } }
+priv fn party(s: Sim) -> u64 { s.mobs.count({ m => m.post == SEARCHERS }) }
+
+test "two search parties come, the second with a tracker" {
+    for map in REGIONS { for seed in 1..5u64 {
+        let s = at_time(seed, map, 1, 178.0)
+        hold_on(mut s, 1)
+        assert party(s) == 0
+        hold_on(mut s, 2)
+        assert party(s) == 2 && s.notes.any({ n => n.contains("whistle") })
+        s.t = 299.0
+        let had = s.mobs.len()
+        hold_on(mut s, 2)
+        assert party(s) == 5 && s.mobs[had].kind == TRACKER
+    } }
+}
+
+test "nobody lands in sight, and they do find the dodo" {
+    let found: u32 = 0
+    for seed in 1..9u64 {
+        let s = at_time(seed, 0, 1, 179.9)
+        while party(s) == 0 { s.tick(idle_intent()) }
+        for m in s.mobs { assert dist(m.x, m.z, s.me.x, s.me.z) > 19.0 && !s.can_see(m.x, m.z) }
+        let near = false
+        for _i in 0..60 * 75u32 { s.me.hp = s.max_hp(); s.tick(idle_intent()); if s.mobs.any({ m => m.mood == .Combat }) { near = true; break } }
+        if near { found += 1 }
+    }
+    assert found >= 5
+}
+
+test "they keep looking where the dodo has gone" {
+    let s = at_time(3, 0, 1, 179.0)
+    hold_on(mut s, 3)
+    s.me.x = 0.0
+    s.me.z = 2.0
+    s.new_orders()
+    for m in s.mobs { assert dist(m.hx, m.hz, 0.0, 2.0) < 17.0 && m.mood == .Investigate }
+}
+
+test "parties by difficulty, for the new, for friends, and never in the test room" {
+    assert at_time(1, 0, 0, 0.0).party(false).len() == 1 && at_time(1, 0, 1, 0.0).party(false).len() == 2 && at_time(1, 0, 2, 0.0).party(false).len() == 3
+    let s = at_time(1, 0, 1, 0.0)
+    s.pro.raids = 2
+    assert s.party(true).len() == 2
+    let crew = [new_profile(), new_profile(), new_profile()]
+    for k in 0..3u64 { crew[k].raids = 8 }
+    let q = Sim.new(1)
+    q.deploy_crew(7, crew, 0, false)
+    assert q.party(false).len() == 4
+    let g = at_time(1, 0, 1, 179.9)
+    g.god = true
+    hold_on(mut g, 2)
+    assert party(g) == 0
+}
+
+test "the wind uncovers two finds that can be walked to" {
+    for map in REGIONS { for seed in 1..12u64 {
+        let s = at_time(seed, map, 1, BARED_AT - 0.5)
+        let had = s.caches.len()
+        hold_on(mut s, 1)
+        assert s.caches.len() == had + BARED && s.notes.any({ n => n.contains("laid something bare") })
+        let (a, b) = (s.caches[had].x, s.caches[had].z)
+        assert dist(a, b, s.caches[had + 1].x, s.caches[had + 1].z) >= APART
+        for k in had..s.caches.len() {
+            let c = s.caches[k]
+            assert dist(c.x, c.z, s.me.x, s.me.z) >= APART && s.world.inside(c.x, c.z) < 0 && s.nav.route(s.world, p2(s.me.x, s.me.z), p2(c.x, c.z)).len() > 0
+            assert c.items[0].id == T_PORTRAIT || c.items[0].id == T_FIGURE
+        }
+        // They are there once, and a save remembers them.
+        hold_on(mut s, 1)
+        assert s.caches.len() == had + BARED
+        let q = Sim.new(1)
+        q.load_text(s.save_text()) catch { _ => { assert false } }
+        assert q.caches.len() == had + BARED
+    } }
+}
+
+test "the cyclone hurts 4 a second out of doors, from nine minutes on" {
+    let s = at_time(2, 0, 1, STORM_FULL - 1.0)
+    s.pro.level = 0
+    s.me.hp = 100.0
+    for _i in 0..58u32 { s.tick(idle_intent()) }
+    assert s.me.hp == 100.0
+    s.t = STORM_FULL + 1.0
+    for _i in 0..300u32 { s.mobs.clear(); s.tick(idle_intent()) }
+    assert s.me.hp > 79.0 && s.me.hp < 81.0
+}
+
+test "two friends' copies agree on who comes and what is uncovered" {
+    let crew = [new_profile(), new_profile()]
+    crew[0].raids = 5
+    crew[1].raids = 7
+    let a = Sim.new(1)
+    let b = Sim.new(2)
+    a.deploy_crew(7, crew, 0, false)
+    b.deploy_crew(7, crew, 1, false)
+    for t in [179.5f32, 299.5, 439.5] {
+        a.t = t
+        b.t = t
+        for _i in 0..90u32 { a.tick_all([idle_intent(), idle_intent()]); b.tick_all([idle_intent(), idle_intent()]) }
+        assert a.mobs.len() == b.mobs.len() && a.caches.len() == b.caches.len()
+        for i in 0..a.mobs.len() { assert a.mobs[i].x == b.mobs[i].x && a.mobs[i].z == b.mobs[i].z }
+    }
+}
