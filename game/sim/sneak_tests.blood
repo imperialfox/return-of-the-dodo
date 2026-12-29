@@ -1,0 +1,245 @@
+/// Hiding, lanterns, the dark, what is underfoot, and what is thrown to make them look elsewhere.
+namespace sim
+
+priv fn by_oneself(map: u32) -> Sim {
+    let s = Sim.new(1)
+    s.pro.place = map
+    s.deploy(7)
+    s.mobs.clear()
+    s.hour = 0
+    move s
+}
+
+/// Beside the first hiding place of this kind.
+priv fn by_hide(mut s: Sim, kind: u32) -> Hide {
+    for i in 0..s.world.hides.len() {
+        let h = s.world.hides[i]
+        if h.kind != kind { continue }
+        if s.world.beside(h, h.x, h.z + 5.0) is .Some(q) {
+            s.me.x = q.x
+            s.me.z = q.z
+            s.find_focus()
+            if s.focus == .Hide { return h }
+        }
+    }
+    assert false
+    s.world.hides[0]
+}
+
+/// A clerk this far from the dodo in a clear line, looking at it. Answers whether there was room.
+priv fn watcher(mut s: Sim, kind: u32, far: f32) -> bool {
+    for k in 0..32u32 {
+        let a = k.to_f32() * TAU / 32.0
+        let (x, z) = (s.me.x + a.sin() * far, s.me.z + a.cos() * far)
+        if !s.world.walkable(x, z) || s.world.blocked(x, z, 0.4) || !s.world.sees(x, z, s.me.x, s.me.z) || !s.world.clear_walk(x, z, s.me.x + a.sin() * 1.2, s.me.z + a.cos() * 1.2, 0.36) || s.world.in_cane(s.me.x, s.me.z) { continue }
+        s.add_mob(kind, x, z, x, z, 0.5, 0)
+        s.mobs[s.mobs.len() - 1].yaw = yaw_of(0.0 - a.sin(), 0.0 - a.cos())
+        return true
+    }
+    false
+}
+
+priv fn let_pass(mut s: Sim, ticks: u32) { for _i in 0..ticks { s.tick(idle_intent()) } }
+
+priv fn pressing() -> Intent { let w = idle_intent(); w.act = true; w }
+
+test "both islands have places to hide and lanterns, and the mill has neither" {
+    for map in [0u32, HIGH] {
+        let w = world_of(map)
+        assert w.hides.len() >= 6 && w.lamps.len() == 5
+        let kinds: [u32; 3] = [0, 0, 0]
+        for h in w.hides { kinds[h.kind.to_u64()] += 1; assert w.beside(h, h.x, h.z + 4.0) is .Some(_) }
+        assert kinds[0] >= 3 && kinds[1] >= 3 && kinds[2] >= 3
+    }
+    let m = mill()
+    assert m.hides.len() == 0 && m.lamps.len() == 0
+}
+
+test "a dodo in a barrel is not seen, and walking off brings it out" {
+    let s = by_oneself(0)
+    let _h = by_hide(mut s, IN_BARREL)
+    s.tick(pressing())
+    assert s.me.hid is .Some(_)
+    let_pass(mut s, 5)
+    assert watcher(mut s, CLERK, 5.0)
+    let_pass(mut s, 60)
+    assert !s.mobs[0].sees && s.mobs[0].notice == 0.0
+    let w = idle_intent()
+    w.mx = 1.0
+    s.tick(w)
+    assert s.me.hid is .None
+}
+
+test "the step that brought it there does not take it out again" {
+    let s = by_oneself(0)
+    let _h = by_hide(mut s, IN_BARREL)
+    let w = pressing()
+    w.mx = 1.0
+    s.tick(w)
+    w.act = false
+    for _i in 0..20u32 { s.tick(w) }
+    assert s.me.hid is .Some(_)
+    s.tick(idle_intent())
+    s.tick(w)
+    assert s.me.hid is .None
+}
+
+test "getting in under somebody's nose is no use" {
+    let s = by_oneself(0)
+    let _h = by_hide(mut s, IN_BARREL)
+    assert watcher(mut s, CLERK, 5.0)
+    s.mobs[0].sees = true
+    s.get_in(s.focus_i)
+    let_pass(mut s, 20)
+    assert s.mobs[0].sees
+}
+
+test "a search looks inside" {
+    let s = by_oneself(0)
+    let h = by_hide(mut s, IN_BARREL)
+    s.get_in(s.focus_i)
+    assert watcher(mut s, CLERK, 6.0)
+    s.mobs[0].lx = h.x
+    s.mobs[0].lz = h.z
+    s.start_search(0)
+    let found = false
+    for _i in 0..900u32 { s.tick(idle_intent()); if s.mobs[0].mood == .Combat { found = true; break } }
+    assert found
+}
+
+test "an ordinary bird on a nest fools a clerk but not an auditor" {
+    let s = by_oneself(HIGH)
+    let _h = by_hide(mut s, IN_NEST)
+    s.get_in(s.focus_i)
+    assert watcher(mut s, CLERK, 5.0)
+    assert s.tucked(0, 5.0) && !s.tucked(0, 2.0)
+    s.mobs[0].kind = AUDITOR
+    assert !s.tucked(0, 5.0)
+}
+
+test "a blown out lantern leaves the dark behind and brings somebody to light it" {
+    let s = by_oneself(0)
+    s.hour = 2
+    let q = s.world.lamps[0]
+    s.me.x = q.x + 0.9
+    s.me.z = q.z
+    let lit = s.dark(q.x + 1.0, q.z)
+    s.find_focus()
+    assert s.focus == .Lantern
+    assert watcher(mut s, CLERK, 7.0)
+    s.tick(pressing())
+    assert s.lamp_out(0)
+    assert s.dark(q.x + 1.0, q.z) > lit + 0.8
+    assert s.mobs[0].mood == .Wary
+    // Out of the way, so that he finds only the lantern.
+    s.me.x = 40.0
+    s.me.z = 40.0
+    let_pass(mut s, 900)
+    assert !s.lamp_out(0) && s.mobs[0].mood == .Idle
+}
+
+test "a dark lantern is still dark after a save, and an older save has them all lit" {
+    let s = by_oneself(0)
+    s.snuff(1, true)
+    let text = s.save_text()
+    let b = Sim.new(3)
+    b.load_text(text)?
+    assert b.lamp_out(1) && !b.lamp_out(0)
+}
+
+test "the dark hides, and the Company's own rooms do not" {
+    let s = by_oneself(0)
+    s.me.x = 20.0
+    s.me.z = 12.0
+    let day = s.exposure(9.0)
+    s.hour = 2
+    assert s.exposure(9.0) < day
+    for b in s.world.buildings {
+        if b.style != 1 && b.style != 2 { continue }
+        s.hour = 0
+        s.me.x = (b.x0 + b.x1) * 0.5
+        s.me.z = (b.z0 + b.z1) * 0.5
+        assert s.world.private(s.me.x, s.me.z) && s.exposure(9.0) > day
+    }
+}
+
+test "leaves and moss lie on both islands, moss on a twentieth of the open ground or so" {
+    for map in [0u32, HIGH] {
+        let w = world_of(map)
+        let n: [u32; 9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+        for gz in 4..124u64 { for gx in 4..124u64 { let (x, z) = (gx.to_f32() - 63.5, gz.to_f32() - 63.5); if w.walkable(x, z) { n[w.surface(x, z).to_u64()] += 1 } } }
+        assert n[7] > 150 && n[8] > 150 && n[8] < n[0]
+    }
+}
+
+test "moss is quiet and dry leaves are not" {
+    let loud: [f32; 9] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    let s = by_oneself(0)
+    for gz in 10..118u64 { for gx in 10..118u64 {
+        let (x, z) = (gx.to_f32() - 63.5, gz.to_f32() - 63.5)
+        let k = s.world.surface(x, z).to_u64()
+        if loud[k] > 0.0 || !s.world.walkable(x, z) { continue }
+        s.me.x = x
+        s.me.z = z
+        s.me.loud = 0.0
+        s.me.walked = 0.0
+        s.footsteps(0.9)
+        loud[k] = s.me.loud
+    } }
+    assert loud[8] < loud[2] && loud[2] < loud[0] && loud[0] < loud[7]
+}
+
+test "with nothing carried there is always a pebble, and they go to look where it fell" {
+    let s = by_oneself(0)
+    s.me.x = 20.0
+    s.me.z = 12.0
+    s.pro.pack = bag(8)
+    assert s.ready_pot() == 0 && s.ready_throw() == STONE
+    assert watcher(mut s, CLERK, 9.0)
+    s.mobs[0].yaw += PI
+    s.touch_down(lob(PEBBLE, p2(20.0, 12.0), p2(26.0, 12.0), -1, 1.5))
+    s.world.lamps.clear()
+    assert s.mobs[0].mood == .Wary && s.me.loud == 0.0
+    // Thrown by hand: it flies, lands and costs nothing.
+    let w = idle_intent()
+    w.toss = true
+    w.ax = 25.0
+    w.az = 12.0
+    for _i in 0..30u32 { s.tick(w) }
+    s.tick(idle_intent())
+    assert s.pots.len() == 1 && s.pots[0].what == PEBBLE
+    let_pass(mut s, 120)
+    assert s.pots.len() == 0 && s.pot != STONE
+}
+
+test "the button goes through what is carried, then a pebble, then a coconut" {
+    let s = by_oneself(0)
+    s.pro.pack = bag(8)
+    s.pro.pack[0] = item(B_FLAME, 1)
+    s.pro.pack[1] = item(F_COCO, 1)
+    assert s.ready_throw() == B_FLAME
+    s.next_pot()
+    assert s.ready_throw() == STONE
+    s.next_pot()
+    assert s.ready_throw() == F_COCO
+    s.next_pot()
+    assert s.ready_throw() == B_FLAME && s.ready_pot() == B_FLAME
+}
+
+test "a macaque leaves its post for a coconut, eats it and goes back" {
+    let s = by_oneself(0)
+    s.me.x = 20.0
+    s.me.z = 12.0
+    assert watcher(mut s, MACAQUE, 7.0)
+    let m = p2(s.mobs[0].x, s.mobs[0].z)
+    let to = p2(mix(m.x, 20.0, 0.6), mix(m.z, 12.0, 0.6))
+    s.me.x = -40.0
+    s.me.z = 40.0
+    s.mobs[0].sees = false
+    s.patches.push(Patch { what: BAIT, x: to.x, z: to.z, r: 0.3, left: RIPE, age: 0.0, beat: 0.0, owner: -1 })
+    let ate = false
+    for _i in 0..1800u32 { s.tick(idle_intent()); if s.eating(0) { ate = true } }
+    assert ate && s.patches.len() == 0 && s.mobs[0].mood == .Idle
+    s.mobs[0].kind = AUDITOR
+    assert !s.tempted(0, TICK)
+}

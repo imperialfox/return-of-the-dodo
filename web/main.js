@@ -1,6 +1,6 @@
 // Starts the game and keeps the loop turning: devices in, Blood in the middle, picture and sound out.
 import { LEVELS, Renderer } from './gl.js';
-import { Game, furnish, make, sheet } from './bridge.js';
+import { Game, furnish, hire, make, sheet } from './bridge.js';
 import { makeFont } from './font.js';
 import { Input, FLOATS, WORDS } from './input.js';
 import { Sound } from './audio.js';
@@ -39,7 +39,11 @@ class Host {
   async start() {
     const bar = (v) => { $('bar').style.transform = `scaleX(${v})`; };
     this.clock();
-    this.store = await Store.open();
+    // The game and the helpers are sent for first: both take a while to come, and the rest can be done meanwhile.
+    const steps = this.steps = [], step = () => steps.push(Math.round(performance.now())); step(); // how long each part took, for the gauge
+    const game = fetch(new URL('dodo.wasm', document.baseURI)); game.catch(() => {}); // told of below, where it is waited for
+    this.crew = hire(HELPERS);
+    this.store = await Store.open(); step();
     this.sound = new Sound();
     this.canvas = canvas;
     this.deck = this.onDeck();
@@ -48,12 +52,12 @@ class Host {
     // A phone's Enter only puts the keyboard away, so the command line is told in so many words.
     this.ask.addEventListener('keydown', (e) => { if (e.key === 'Enter' && this.input.thumbs && this.state?.[0] === LINE) { this.give(9, this.ask.value); } });
     this.input = new Input(canvas, () => this.sound.wake?.(), this.ask);
-    this.r = new Renderer(canvas);
+    this.r = new Renderer(canvas); step();
     bar(0.05);
     // Tests ask for a known island; everyone else gets a new one.
     const seed = params.has('seed') ? new Uint32Array([+params.get('seed'), 0]) : crypto.getRandomValues(new Uint32Array(2));
-    this.g = await Game.load(new URL('dodo.wasm', document.baseURI), seed);
-    await this.restore();
+    this.g = await Game.load(game, seed); step();
+    await this.restore(); step();
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
     this.reach();
@@ -83,7 +87,7 @@ class Host {
     this.r.font = font.texture;
     const b = this.g.buf('font', font.table.length, Float32Array);
     b.view.set(font.table); this.g.guard(() => this.g.x.dodo_font(this.g.h, b.ptr, font.table.length));
-    this.helped = await furnish(this.g, this.r, async (i, n) => { note(i / n); if (performance.now() - mark > 24) { await pause(); mark = performance.now(); } }, HELPERS);
+    this.helped = await furnish(this.g, this.r, async (i, n) => { note(i / n); if (performance.now() - mark > 24) { await pause(); mark = performance.now(); } }, this.crew.length ? this.crew : hire(HELPERS)); this.crew = []; if (!this.ready) this.steps.push(Math.round(performance.now()));
     if (!params.has('unrehearsed')) this.r.rehearse(); // tests rarely draw, and without a graphics card this is half of loading
   }
 
@@ -153,6 +157,7 @@ class Host {
     if (asks & 65536) this.store.put('night', this.take(12)).catch(() => {});
     if (asks & 131072) this.snap();
     if (asks & 262144) navigator.clipboard?.writeText(this.take(13)).catch(() => {}); // a room's code
+    if (asks & 1048576) { const kept = await navigator.clipboard?.writeText(this.take(14)).then(() => true, () => false); this.say(kept ? 17 : 18); }
     if (asks & 32) this.afresh();
   }
 
@@ -271,9 +276,12 @@ class Host {
     // Screens with room to spare get more than one drawn pixel per shown one, for finer edges.
     r.quality = fx; r.scale = Math.min(quality === DECK ? 1 : LEVELS[fx].top, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
     const timed = this.note(() => this.gauge.start(r.gl));
-    const seen = this.g.picture();
-    this.look ??= this.state[18]; if (this.look !== this.state[17]) this.refit(seen); this.kin(seen);
-    r.draw(seen, cw, ch);
+    let f = this.g.picture();
+    // A colour slider moved. Making the cube may move the game's memory, so the picture is asked for again.
+    if (f.tint[0] && f.tint[0] !== r.cubeRev) { const rev = f.tint[0]; r.recolour(this.g.paint(9), rev); f = this.g.picture(); }
+    // Models that had to be made may have moved it too.
+    this.look ??= this.state[18]; this.made = false; if (this.look !== this.state[17]) this.refit(f); this.kin(f); if (this.made) f = this.g.picture();
+    r.draw(f, cw, ch);
     if (timed) this.note(() => this.gauge.stop(r.gl));
     const ui = this.g.floats('ui', 6, 16384);
     r.drawUi(ui.data, ui.n, w, h);
@@ -290,14 +298,14 @@ class Host {
     if (!this.unfit.size) this.look = this.fitting;
   }
 
-  refresh(id) { const m = make(this.g, OWN + id); if (m) this.r.addMesh(id, m); }
+  refresh(id) { const m = make(this.g, OWN + id); this.made = true; if (m) this.r.addMesh(id, m); }
 
   /** Friends whose look is not the player's have models of their own, a thousand numbers to a seat, made when they are first seen: one a picture. */
   kin(seen) {
     for (let i = 0; i < seen.runCount; i += 4) {
       const id = seen.runs[i], seat = Math.floor((id - KIN) / 1000), look = this.state[19 + seat];
       if (id < KIN || this.kins.get(id) === look) continue;
-      this.kins.set(id, look); const m = make(this.g, id); if (m) this.r.addMesh(id, m);
+      this.kins.set(id, look); const m = make(this.g, id); this.made = true; if (m) this.r.addMesh(id, m);
       return;
     }
   }

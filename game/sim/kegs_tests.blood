@@ -134,14 +134,14 @@ test "a trip saved before any of this still loads, and finds the strongroom full
     let text = s.save_text()
     let from = text.find_from("{", 0)?
     let now = text[from..text.len()].clone()
-    let body = now.replace(",\"rig\":{\"kegs\":0,\"traps\":[],\"steam\":999.0}", "")
+    let body = now.replace(",\"rig\":{\"kegs\":0,\"traps\":[],\"steam\":999.0,\"snuffed\":0}", "")
     assert body.len() < now.len()
     let q = Sim.new(1)
     let was = s.caches.len()
     q.load_text("DODO $SAVE_VERSION ${checksum(body)} $body")?
     assert q.steam == COLD && q.doors == 0 && q.caches.len() == was + 3
     let still = s.still_text()
-    let old = still.replace(",\"rig\":{\"kegs\":0,\"traps\":[],\"steam\":999.0}", "")
+    let old = still.replace(",\"rig\":{\"kegs\":0,\"traps\":[],\"steam\":999.0,\"snuffed\":0}", "")
     assert old.len() < still.len() && !(from_still(old) is .None)
 }
 

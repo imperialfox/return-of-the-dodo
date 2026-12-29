@@ -100,7 +100,7 @@ On the Deck's own screen the game chooses the Steam Deck level, a limit of 45 pi
 If your device asks for less motion, the game starts with camera shake off and soft light.
 
 ## Easier to hear
-<!-- also: accessibility deaf hard of hearing captions caption subtitles subtitle closed text for sounds mute muted no sound silent hear footsteps -->
+<!-- also: accessibility deaf cant hear well hard of hearing captions caption subtitles subtitle closed text for sounds mute muted no sound silent hear footsteps -->
 
 The second page of "Make it easier". With **Sounds in words** on, what you hear from out of sight is written at the left of the screen: footsteps, hooves, voices, shots, a hissing fuse. A dart beside each word points to where it came from. Only what could be heard is written, so walls, distance and weather count as they do for the ears.
 
@@ -112,6 +112,16 @@ The third page of "Make it easier".
 - **Running, on a keyboard**: hold the key, or press it once and run until you stand still or press again.
 - **Taking careful aim**: hold the button, or press it once and the gun stays up until you press again, start to run or open a panel.
 - **Pace of a trip**: everybody slows down together, by about a seventh or by nearly a third. Not on a shared trip, nor at the mill.
+
+## Colours of your own
+<!-- also: colour color grade grading grain film noise vignette hsl hue saturation warmth contrast exposure tint fade node nodes lut filter grainy compare -->
+"Colour" at the top of Settings lays your own colours over the finished picture. The game's own colours stay as they are underneath, and nothing about the menus changes.
+
+The colours are made by nodes in a row, each of which does one thing: exposure, balance, wheels, one colour at a time, a tint in the shadows or the highlights, a channel mixer, a fade, a vignette and film grain. Switch a node off to see what it does. **A/B** puts a line across the picture that you can slide, with the game as it is on the left and yours on the right. "Copy" gives you every number as text.
+
+Press a slider's name twice to put it back. On a keyboard the arrows turn the slider under the mouse one step at a time. With a controller the shoulder buttons go from node to node. There is room for ten nodes; the vignette and the grain always go last.
+
+The grain shows on High and up, because that is where a device has power to spare. "Film grain" in Settings turns it on or off everywhere, and "Colour grade" beside it does the same for all of it.
 
 ## Taking photographs
 <!-- also: photo mode photograph photographs photo picture pictures snapshot postcard pose selfie frame border -->
@@ -206,7 +216,7 @@ Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button 
 - Cheats work only in the test room, and nothing they make leaves it. On a real trip you can still use the harmless ones, such as `pos`, `fps`, `zoom` and `screenshot`. A solo trip waits while you type.
 
 ## Silly commands
-<!-- also: ally possess become boar play as fight each other party disco dance honk parade bighead big heads tinyrats moonwalk lowgravity low gravity bouncy rainrupees upsidedown upside down silly -->
+<!-- also: ally possess become into boar play as fight each other party disco dance honk parade bighead big heads tinyrats moonwalk lowgravity low gravity bouncy rainrupees upsidedown upside down silly -->
 
 More of the command line, for the test room only.
 
