@@ -51,7 +51,12 @@ pub fn Pen.dodo_body(mut p: Pen) {
     let c = trunk()
     p.cast([trunk()])
     p.rough = 0.72
-    p.plumage(c, M.at(0.0, 0.02, 0.0).pitch(THROAT), 14, 0.128, 0.34, 3.21, .Body)
+    p.plumage(c, M.at(0.0, 0.02, 0.0).pitch(THROAT), 14, 0.128, 0.34, 3.10, .Body)
+    // The last of them close over the place under the tail where the rows run out.
+    for i in 0..7u32 {
+        p.m = k.mul(c.perch(M.at(0.0, 0.02, 0.0).pitch(THROAT), 3.08, 0.0)).yaw(i.to_f32() * 0.898).go(0.0, 0.022, -0.035)
+        p.quill(Quill { wide: 0.115, long: 0.150, lift: 0.02, cup: 0.14, root: dye(STORM), tip: dye(STORM_TIP), edge: 0.28, no: i, fine: false, both: false })
+    }
     p.m = k
 }
 
@@ -87,8 +92,8 @@ pub fn Pen.dodo_tail(mut p: Pen) {
                     p.blend(0x3d4a5b, if i % 3 == 0 { 0xa9adb0 } else { 0xb8b1a2 }, sim.smooth(0.05, 0.75, t) * (1.0 - 0.3 * (1.0 - u.abs())))
                     p.rough = 0.8
                     p.ao = 0.40 + 0.60 * sim.smooth(0.0, 0.6, t)
-                    p.wind = 0.0 - t * t
-                    p.vert(u * half * loose, y - u.abs() * 0.014 - (loose - 1.0) * 0.03, z - (1.0 - u.abs()) * 0.012 + (1.0 - q) * 0.002, u * 0.7 * q, tz * q, (0.0 - ty) * q)
+                    p.wind = 0.0 - t * t * 0.5
+                    p.vert(u * half * loose, y - u.abs() * 0.014 - (loose - 1.0) * 0.03, z - (1.0 - u.abs()) * 0.012 + (1.0 - q) * 0.004, u * 0.7 * q, tz * q, (0.0 - ty) * q)
                 }
             }
             for j in 0..9u32 { for n in 0..2u32 { let b = base + j * 3 + n; p.quad(b, b + 1, b + 4, b + 3) } }
