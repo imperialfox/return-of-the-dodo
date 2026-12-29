@@ -228,21 +228,39 @@ pub fn App.eggs_up(mut a: App) {
 priv const STEEL: u32 = 0xc8dce6
 
 /// A sign over a part of the syrup boiler or the engine, but only when the dodo is nearly on it: finding them is the player's job,
-/// and so is remembering where the hearth and the engine stand. While steam builds, the engine says how much there is.
+/// and so is remembering where the hearth and the engine stand.
 pub fn App.parts_up(mut a: App) {
-    if a.sim.phase != .Raid || a.sim.horde[0].eggs.len() > 0 { return }
+    if a.sim.phase != .Raid { return }
+    a.held_up()
+    if a.sim.horde[0].eggs.len() > 0 { return }
     for k in 0..3u32 {
         let q = a.sim.part_at(k)
         if !a.sim.has_part(k) && a.sim.close_by(q) { a.lead(q, art.TEA_INK[0], "${3 - a.sim.parts_left()}/3", "Boiler", 1.0) }
         let q = a.sim.gear_at(k)
         if !a.sim.has_gear(k) && a.sim.close_by(q) { a.lead(q, STEEL, "${3 - a.sim.gears_left()}/3", "Engine", 1.0) }
     }
-    if !a.sim.firing() || !a.sim.minding() { return }
-    let share = a.sim.steam_share()
-    for q in a.sim.world.stations.clone() {
-        // Close by, its own offer says the rest.
-        if q.kind != sim.S_ENGINE || sim.dist(q.x, q.z, a.sim.me.x, a.sim.me.z) < 2.5 { continue }
-        a.lead(sim.p2(q.x, q.z), STEEL, if share >= 1.0 { "Go" } else { "${(share * 100.0).to_u32()}%" }, if share >= 1.0 { "Throw the lever" } else { "Steam" }, share)
+}
+
+/// How far along the engine or the boiler is while it has to be held, from anywhere in the mill, and a red ring over whoever is after it.
+priv fn App.held_up(mut a: App) {
+    let list = a.sim.horde[0].drills.clone() ?? []
+    for d in list {
+        for q in a.sim.world.stations.clone() {
+            // Close by, its own offer says the rest.
+            if q.kind != d.kind || sim.dist(q.x, q.z, a.sim.me.x, a.sim.me.z) < 2.5 { continue }
+            let what = if d.kind == sim.S_ENGINE { "Engine" } else { "Boiler" }
+            let share = a.sim.drill_share(d.kind)
+            let ink = if d.jam || d.blows > 0 { RED } else if d.kind == sim.S_ENGINE { STEEL } else { art.TEA_INK[0] }
+            a.lead(sim.p2(q.x, q.z), ink, if d.jam { "!" } else { "${(share * 100.0).to_u32()}%" }, if d.jam { "$what jammed" } else if d.blows > 0 { "$what under attack" } else { what }, share)
+        }
+        if d.jam { continue }
+        for k in d.who {
+            let i = k.to_u64()
+            if i >= a.sim.mobs.len() || a.sim.mobs[i].mood == .Dead { continue }
+            let (x, y, _w) = a.place(a.sim.mobs[i].x, 1.75, a.sim.mobs[i].z)
+            a.ui.fill(rect(x - 8.0, y - 8.0, 16.0, 16.0), INK, 0.6, 8.0)
+            a.ui.arc(x, y, 8.0, 3.0, 0.0, 1.0, RED, 1.0)
+        }
     }
 }
 

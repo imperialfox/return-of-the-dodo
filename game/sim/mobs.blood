@@ -236,7 +236,8 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
         .Combat => if s.mobs[i].kind == CHIEF { s.chief(i, dt) } else if s.mobs[i].kind == BOAR { s.boar(i, dt) } else if s.mobs[i].kind == TRACKER { s.tracker(i, dt) } else if s.mobs[i].kind == CARTOGRAPHER { s.cartographer(i, dt) } else if s.mobs[i].kind == TEMP { s.temp(i, dt) } else { s.gunner(i, dt) },
         .Windup => {
             s.halt(i, dt)
-            s.face(i, s.me.x, s.me.z, if s.mobs[i].kind == TRACKER { 9.0 } else { 3.0 }, dt)
+            let at = if s.mobs[i].kind == TEMP { s.blow_at(i) } else { p2(s.me.x, s.me.z) }
+            s.face(i, at.x, at.z, if s.mobs[i].kind == TRACKER { 9.0 } else { 3.0 }, dt)
             if s.mobs[i].kind == TEMP && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.4; return }
             if s.mobs[i].kind == TRACKER && s.mobs[i].flinch > 0.0 { s.turn_mood(i, .Combat); s.mobs[i].cool = 0.9; return }
             // A hard enough knock and he loses count of his flags.

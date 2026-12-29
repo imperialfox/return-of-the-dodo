@@ -273,7 +273,7 @@ pub fn Scene.works(mut c: Scene, s: sim.Sim) {
         // Stations are where the dodo stands; the thing itself is a step nearer the wall.
         let at = M.at(q.x, 0.0, q.z).yaw(face)
         if q.kind == sim.S_ENGINE {
-            c.turned = c.turned + (if s.lit() { c.pace } else if s.firing() { c.pace * 0.35 * s.steam_share() } else { 0.0 })
+            c.turned = c.turned + (if s.lit() { c.pace } else if s.firing() { if s.drilling(sim.S_ENGINE) || s.steam_share() >= 1.0 { c.pace * (0.1 + 0.3 * s.steam_share()) } else { 0.0 } } else { 0.0 })
             let shake = if s.lit() { (t * 23.0).sin() * 0.006 } else { 0.0 }
             let e = at.go(0.0, shake, -1.5)
             c.draw(M_ENGINE, e, k, true)

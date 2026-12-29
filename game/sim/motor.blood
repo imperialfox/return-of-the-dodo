@@ -1,5 +1,5 @@
 /// The engine of the old mill in horde mode, and what it takes to start it: three things to find, one in each room,
-/// a fire to light, steam to wait for with the staff coming in, and then the lever.
+/// a fire to light, steam to hold it for (see drill.blood), and then the lever.
 namespace sim
 
 /// Where its missing pieces are, and how far along it is.
@@ -11,9 +11,8 @@ pub struct Motor {
     pub wheel: u32
     /// One bit for each piece picked up.
     pub got: u32
-    /// Are the pieces on and the fire lit? And for how many seconds has steam been building?
-    pub fired: bool
-    pub steam: f32
+    /// Is there steam enough, with only the lever to throw?
+    pub ready: bool
 }
 pub const GEARS: [str; 3] = ["starting lever", "pressure dial", "flywheel"]
 /// One row to a room, in the order of `MILL_ROOMS`: the lever on the crushing floor, the dial in the boiling house, and the
@@ -24,10 +23,8 @@ pub const GEAR_SPOTS: [(f32, f32); 9] = [
     (3.2, -2.6), (18.6, -4.0), (13.6, -3.2),
 ]
 const GEAR_REACH: f32 = 1.3
-/// Seconds of steam it wants. It builds only while the dodo is in the engine room, and keeps when it is not.
-pub const FULL_STEAM: f32 = 20.0
 
-pub fn new_motor(seed: u64) -> Motor { Motor { lever: (seed / 27 % 3).to_u32(), dial: (seed / 81 % 3).to_u32(), wheel: (seed / 243 % 3).to_u32(), got: 0, fired: false, steam: 0.0 } }
+pub fn new_motor(seed: u64) -> Motor { Motor { lever: (seed / 27 % 3).to_u32(), dial: (seed / 81 % 3).to_u32(), wheel: (seed / 243 % 3).to_u32(), got: 0, ready: false } }
 
 /// Has this piece been picked up? A night kept from before any were missing has them all.
 pub fn Sim.has_gear(s: Sim, k: u32) -> bool { s.lit() || (if s.horde[0].motor is .Some(m) { (m.got >> k) & 1 == 1 } else { true }) }
@@ -42,53 +39,56 @@ pub fn Sim.gear_at(s: Sim, k: u32) -> P2 {
 const CLOSE: f32 = 4.0
 pub fn Sim.close_by(s: Sim, q: P2) -> bool { dist(q.x, q.z, s.me.x, s.me.z) < CLOSE && s.world.sees(s.me.x, s.me.z, q.x, q.z) }
 
-/// Is the fire lit, with the lever still to throw?
-pub fn Sim.firing(s: Sim) -> bool { !s.lit() && (if s.horde[0].motor is .Some(m) { m.fired } else { false }) }
+/// Is there a fire in it, with the lever still to throw?
+pub fn Sim.firing(s: Sim) -> bool { !s.lit() && (s.drill(S_ENGINE) is .Some(_) || s.horde[0].motor is .Some(_) && s.steamed()) }
+priv fn Sim.steamed(s: Sim) -> bool { if s.horde[0].motor is .Some(m) { m.ready } else { true } }
 /// How much of the steam there is, 0 to 1.
-pub fn Sim.steam_share(s: Sim) -> f32 { if s.lit() { 1.0 } else if s.horde[0].motor is .Some(m) { sat(m.steam / FULL_STEAM) } else { 1.0 } }
-/// Is the dodo where it can mind the fire?
-pub fn Sim.minding(s: Sim) -> bool { s.me.x > -2.0 && s.me.z < 0.0 }
+pub fn Sim.steam_share(s: Sim) -> f32 { if s.lit() || s.steamed() { 1.0 } else { s.drill_share(S_ENGINE) } }
+
+/// What is said in front of something that is being held.
+pub fn Sim.drill_ask(s: Sim, kind: u32, what: str) -> Ask {
+    if !s.drilling(kind) { return Ask { say: "Get it going again", price: 0, can: true } }
+    Ask { say: "$what ${(s.drill_share(kind) * 100.0).to_u32()}%. Keep them off it", price: 0, can: false }
+}
 
 /// What the engine says to whoever stands in front of it.
 pub fn Sim.motor_ask(s: Sim) -> Ask {
     if s.lit() { return Ask { say: "The engine is running", price: 0, can: false } }
     let n = s.gears_left()
     if n > 0 { return Ask { say: "Engine: ${n} ${if n == 1 { "part" } else { "parts" }} to find", price: 0, can: false } }
-    if s.steam_share() >= 1.0 { return Ask { say: if s.firing() { "Throw the lever" } else { "Start the engine" }, price: 0, can: true } }
-    if s.firing() { return Ask { say: "Steam ${(s.steam_share() * 100.0).to_u32()}%. Stay in the engine room", price: 0, can: false } }
+    if s.steamed() { return Ask { say: if s.horde[0].motor is .Some(_) { "Throw the lever" } else { "Start the engine" }, price: 0, can: true } }
+    if s.firing() { return s.drill_ask(S_ENGINE, "Steam") }
     Ask { say: "Fit the parts and light the fire", price: 0, can: true }
 }
 
 /// The button, pressed when `motor_ask` allows it.
 pub fn Sim.work_motor(mut s: Sim) {
-    if s.steam_share() >= 1.0 {
+    if s.steamed() {
         s.horde[0].power = true
         s.say("The engine turns over. Lights, tea and the bench.")
         s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
         s.emit(.Engine, s.me.x, s.me.z, 2.0, 0.0)
         return
     }
-    let .Some(m) = s.horde[0].motor else { return }
-    m.fired = true
-    s.horde[0].motor = .Some(m)
-    s.say("The fire is lit. Stay in the engine room while the steam builds.")
+    if s.firing() { s.restart(S_ENGINE); return }
+    s.begin_drill(S_ENGINE)
+    s.say("The fire is lit, and they have heard it. Keep them off the engine until there is steam.")
     s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
     s.emit(.Engine, s.me.x, s.me.z, 0.0, 0.0)
 }
 
-/// Walking over a piece is enough to have it, and standing by is enough for steam.
-pub fn Sim.motor_tick(mut s: Sim, dt: f32) {
+/// The engine has been held for long enough.
+fn Sim.full_steam(mut s: Sim) {
+    let .Some(m) = s.horde[0].motor else { return }
+    m.ready = true
+    s.horde[0].motor = .Some(m)
+    s.say("Full steam. Throw the lever.")
+}
+
+/// Walking over a piece is enough to have it.
+pub fn Sim.motor_tick(mut s: Sim) {
     if s.me.dead || s.lit() { return }
     let .Some(m) = s.horde[0].motor else { return }
-    if m.fired {
-        if m.steam >= FULL_STEAM || !s.minding() { return }
-        let was = m.steam
-        m.steam = minf(m.steam + dt, FULL_STEAM)
-        s.horde[0].motor = .Some(m)
-        if (was / 0.75).floor() != (m.steam / 0.75).floor() { for q in s.world.stations.clone() { if q.kind == S_ENGINE { s.emit(.Engine, q.x, q.z, 1.0, m.steam / FULL_STEAM) } } }
-        if m.steam >= FULL_STEAM { s.say("Full steam. Throw the lever.") }
-        return
-    }
     for k in 0..3u32 {
         let q = s.gear_at(k)
         if (m.got >> k) & 1 == 1 || dist(q.x, q.z, s.me.x, s.me.z) > GEAR_REACH { continue }
@@ -101,4 +101,4 @@ pub fn Sim.motor_tick(mut s: Sim, dt: f32) {
 }
 
 /// Could a recording hold these numbers?
-pub fn Motor.sound(m: Motor) -> bool { m.lever < 3 && m.dial < 3 && m.wheel < 3 && m.got <= 7 && (!m.fired || m.got == 7) && m.steam >= 0.0 && m.steam <= FULL_STEAM }
+pub fn Motor.sound(m: Motor) -> bool { m.lever < 3 && m.dial < 3 && m.wheel < 3 && m.got <= 7 && (!m.ready || m.got == 7) }

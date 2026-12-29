@@ -47,6 +47,8 @@ pub struct Horde {
     pub run: Option<Run>
     /// What the engine still wants before it will start: see motor.blood. A night kept from before it wanted anything has none.
     pub motor: Option<Motor>
+    /// What is being held while it gets going: see drill.blood.
+    pub drills: Option<Vec<Drill>>
 }
 
 /// Three parts lie about the first room. Put together they boil syrup, and syrup is padding: dodos fattened up for the lean season.
@@ -164,7 +166,7 @@ pub fn Sim.night_shift(seed: u64, goal: u32, level: u32) -> Sim {
     s.pro.worn[4] = item(P_FRAME, 1)
     s.pro.worn[LOOP] = item(C_MACHETE, 1)
     s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
-    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }), motor: .Some(new_motor(seed)) })
+    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }), motor: .Some(new_motor(seed)), drills: .None })
     s.me.hp = s.max_hp()
     s.stock(G_PISTOL)
     let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, 2))
@@ -314,7 +316,7 @@ pub fn Sim.hushed(s: Sim) -> bool {
 const HIDES: f32 = 14.0
 pub fn Sim.lurk(mut s: Sim, i: u64, dt: f32) -> bool {
     let kind = s.mobs[i].kind
-    if s.horde[0].idle > HIDES || tusked(kind) || !s.hushed() { return false }
+    if s.horde[0].idle > HIDES || tusked(kind) || !s.hushed() || s.wrecks(i) { return false }
     let mood = s.mobs[i].mood
     if mood == .Windup || mood == .Charge || mood == .Dazed || s.mobs[i].hp < s.full_hp(kind) * 0.5 { return false }
     let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
@@ -400,7 +402,8 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     s.run_tick(dt)
     s.eggs_tick(dt)
     s.parts_tick()
-    s.motor_tick(dt)
+    s.motor_tick()
+    s.drill_tick(dt)
     let up = s.living()
     if s.horde[0].rest > 0.0 {
         s.horde[0].rest -= dt
@@ -505,6 +508,7 @@ pub fn Sim.temp(mut s: Sim, i: u64, dt: f32) {
         s.face(i, s.me.x, s.me.z, 7.0, dt)
         return
     }
+    if s.wreck(i, dt) { return }
     if s.is_horde() { let pace = s.mobs[i].hr; s.chase(i, pace, dt); return }
     // Anywhere else a temp can be given the slip, like anyone.
     if !s.mobs[i].sees { s.mobs[i].gx = s.mobs[i].lx; s.mobs[i].gz = s.mobs[i].lz } else { s.mobs[i].gx = s.me.x; s.mobs[i].gz = s.me.z }
@@ -520,6 +524,7 @@ pub fn Sim.clout(mut s: Sim, i: u64) {
     s.mobs[i].cool = b.pause
     s.mobs[i].hop = 0.7
     s.emit(.Swing, s.mobs[i].x, s.mobs[i].z, 0.0, 0.0)
+    if s.dent(i) { return }
     s.slip(s.mobs[i].x, s.mobs[i].z, b.far + 0.4, dx, dz)
     if dx * dx + dz * dz < (b.far + 0.4) * (b.far + 0.4) && s.me.dodge <= DODGE - DODGE_SAFE && s.world.touches(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) { s.harm(b.harm, "A temp on overtime", dx, dz, false) }
 }
@@ -698,6 +703,7 @@ pub fn Sim.station_ask(s: Sim, i: u64) -> Ask {
         let t = k - S_TEA
         let q = TEAS[t.to_u64()]
         if t == TEA_HEALTH && !s.boils() {
+            if s.drill(S_TEA) is .Some(_) { return s.drill_ask(S_TEA, "Heating,") }
             let n = s.parts_left()
             return if n > 0 { remark("Syrup boiler: ${n} ${if n == 1 { "part" } else { "parts" }} to find") } else { Ask { say: "Build the syrup boiler", price: 0, can: true } }
         }
@@ -756,8 +762,9 @@ pub fn Sim.buy_here(mut s: Sim, i: u64) {
     } else if k < S_RACK {
         let t = k - S_TEA
         if t == TEA_HEALTH && !s.boils() {
-            s.put_together()
-            s.say("It boils. A dodo fattens up for the lean season, and this is it.")
+            if s.drill(S_TEA) is .Some(_) { s.restart(S_TEA); return }
+            s.begin_drill(S_TEA)
+            s.say("The fire is lit, and they have heard it. Keep them off the boiler until it boils.")
             s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
             return
         }
@@ -801,6 +808,7 @@ pub fn Horde.sound(h: Horde) -> bool {
     if h.round > 100000 || h.goal > 100000 || h.left > 1000 || h.teas > 31 || h.cups > CUPS || h.eggs.len() > 12 { return false }
     for e in h.eggs { if e.kind > E_EXTINCT { return false } }
     if h.run is .Some(q) { if !q.sound() { return false } }
+    if h.drills is .Some(l) { if l.len() > 2 { return false }; for d in l { if !d.sound() { return false } } }
     if h.motor is .Some(m) { if !m.sound() { return false } }
     if h.boiler is .Some(b) { if b.got > 7 || b.built && b.got != 7 { return false }; if b.pan > 2 || b.pipe > 2 || b.tap > 2 { return false } }
     true
