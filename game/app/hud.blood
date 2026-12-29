@@ -86,18 +86,22 @@ pub fn inside(name: str) -> str {
     "t$rest"
 }
 
-pub fn App.toasts_up(mut a: App, y0: f32, most: u64) {
+pub fn App.toasts_up(mut a: App, y0: f32, most: u64) { a.toasts_by(y0, most, a.ui.w) }
+
+/// The same, ending left of `edge`, where a button begins.
+pub fn App.toasts_by(mut a: App, y0: f32, most: u64, edge: f32) {
     let y = y0
-    let cx = if a.stalled() && a.mid > 0.0 { a.mid } else { a.ui.w * 0.5 }
+    let mid = if a.stalled() && a.mid > 0.0 { a.mid } else { a.ui.w * 0.5 }
     let first = if a.toasts.len() > most { a.toasts.len() - most } else { 0u64 }
     for i in first..a.toasts.len() {
         let t = a.toasts[i].t
         let k = sim.smooth(0.0, 0.18, t) * (1.0 - sim.smooth(4.2, 5.0, t))
         let s = a.toasts[i].text.clone()
         let proof = proof_in(s)
-        if proof >= 0 { y += a.proof_up(proof.to_u32(), cx, y - (1.0 - k) * 10.0, k, t) + 6.0; continue }
+        if proof >= 0 { y += a.proof_up(proof.to_u32(), mid, y - (1.0 - k) * 10.0, k, t) + 6.0; continue }
         let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
         let w = a.ui.width(BODY, size, s) + 34.0
+        let cx = sim.minf(mid, edge - w * 0.5)
         a.ui.frame(rect(cx - w * 0.5, y - (1.0 - k) * 10.0, w, size + 14.0), INK, (if a.screen == .Play { 0.82 } else { 0.96 }) * k, 10.0, CREAM, 0.22 * k, 1.2)
         a.ui.text(BODY, size, cx, y - (1.0 - k) * 10.0 + size * 0.5 + 7.0, s, CREAM, k, .Mid)
         y += size + 20.0
@@ -112,7 +116,7 @@ pub fn App.messages(a: App) -> (f32, u64) {
     // Below what there is to build with.
     if a.lab.laying && a.testing() { return (a.ui.t + 124.0, 2) }
     let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
-    (a.ui.t + (if raid { if a.learning() && a.ui.dev == .Touch { 64.0 } else { 54.0 } } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }) + (if a.sim.is_horde() { 20.0 } else { 0.0 }) + (if a.sim.doubled() { 34.0 } else { 0.0 }) + a.ropes.tall, if raid && a.ui.small && a.sim.exit >= 0 { 1 } else if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
+    (a.ui.t + (if raid { if a.learning() && a.ui.dev == .Touch { 64.0 } else { 54.0 } } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }) + (if a.sim.is_horde() { 20.0 } else { 0.0 }) + (if a.trying() && a.ui.dev != .Touch { 32.0 } else { 0.0 }) + (if a.sim.doubled() { 34.0 } else { 0.0 }) + a.ropes.tall, if raid && a.ui.small && a.sim.exit >= 0 { 1 } else if under || a.ui.small && a.sim.is_horde() { 2 } else { 3 })
 }
 
 /// Who the dodo has got into, in the corner. Its own guns, and their rounds, are on the hotbar.
@@ -159,6 +163,36 @@ pub fn App.hoop(mut a: App, x: f32, z: f32, r: f32, hex: u32, al: f32, dot: f32)
     }
 }
 
+/// The ground the Factor's gun covers. It turns with him, thin, and stands still and bold once he has made up his mind.
+priv fn App.fan(mut a: App, i: u64) {
+    let (x, z, yaw) = (a.sim.mobs[i].x, a.sim.mobs[i].z, a.sim.mobs[i].yaw)
+    let sure = a.sim.mobs[i].committed()
+    let up = sim.sat(a.sim.mobs[i].aim / sim.COMMIT)
+    let al: f32 = if sure { 1.0 } else { 0.25 + 0.45 * up }
+    let dot: f32 = if sure { 3.6 } else { 2.4 }
+    let y = a.sim.world.y(x, z) + 0.05
+    for k in 0..=16u32 {
+        let t = yaw + (k.to_f32() / 8.0 - 1.0) * sim.FAN
+        let (dx, dz) = (t.sin(), t.cos())
+        // It ends at a wall, as the shot does.
+        let far = a.sim.world.ray(x, z, dx, dz, sim.FAN_R, sim.LOW, 0.0)
+        let edge = k == 0 || k == 16
+        let r = if edge { 0.9 } else { far }
+        while r <= far {
+            let (px, py, _w) = a.place(x + dx * r, y, z + dz * r)
+            a.ui.fill(rect(px - dot - 1.3, py - dot - 1.3, dot * 2.0 + 2.6, dot * 2.0 + 2.6), INK, al * 0.7, dot + 1.3)
+            a.ui.fill(rect(px - dot, py - dot, dot * 2.0, dot * 2.0), RED, al, dot)
+            r += 0.45
+        }
+    }
+    let (mx, mz) = (a.sim.me.x, a.sim.me.z)
+    let d = sim.dist(x, z, mx, mz)
+    if sure && d < sim.FAN_R && sim.wrap_pi(sim.yaw_of(mx - x, mz - z) - yaw).abs() < sim.FAN + 0.3 / sim.maxf(d, 0.5) && a.sim.world.sees(x, z, mx, mz) && !a.sim.under_cover(x, z) {
+        let (px, py, _w) = a.place(mx, a.sim.world.y(mx, mz) + 2.0, mz)
+        a.ui.label(HEAD, 24.0, px, py, "Move!", CREAM, 0.85 + 0.15 * (a.ui.time * 14.0).sin(), .Mid)
+    }
+}
+
 /// The arc of a throw being aimed, and a closing ring round anything about to go off.
 priv fn App.throws(mut a: App, my: f32) {
     let (mx, mz) = (a.sim.me.x, a.sim.me.z)
@@ -168,9 +202,13 @@ priv fn App.throws(mut a: App, my: f32) {
         let to = a.sim.toss_at(a.sim.toss_x, a.sim.toss_z)
         // Flown with the same rule as the real thing, so it shows the bounce off a wall before it happens.
         let q = sim.lob(what, a.sim.eye(), to, -1, 1.5)
+        let glued = a.sim.sticky(id)
         let k = sim.smooth(0.0, 0.6, a.sim.toss)
         for i in 0..90u32 {
+            let (vx, vz) = (q.vx, q.vz)
             if a.sim.world.fly(mut q, sim.TICK) { break }
+            // One that sticks does not come back off a wall.
+            if glued && q.vx * vx + q.vz * vz < 0.0 { break }
             if i % 4 == 2 {
                 let (x, y, _w) = a.place(q.x, my + q.y, q.z)
                 a.ui.fill(rect(x - 5.5, y - 5.5, 11.0, 11.0), INK, 0.7 * k, 5.5)
@@ -196,6 +234,7 @@ priv fn App.throws(mut a: App, my: f32) {
         a.hoop(x, z, sim.maxf(sim.STAMP_R * sim.sat(1.0 - a.sim.mobs[i].t / a.sim.mobs[i].warning()), 0.15), RED, 0.9, 2.6)
         if sim.dist(x, z, mx, mz) < sim.STAMP_R { let (px, py, _w) = a.place(mx, my + 2.0, mz); a.ui.label(HEAD, 24.0, px, py, "Move!", CREAM, 0.85 + 0.15 * (a.ui.time * 14.0).sin(), .Mid) }
     }
+    for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].kind == sim.FACTOR && a.sim.mobs[i].aim > 0.05 && a.sim.mobs[i].mood == .Combat && a.sim.mobs[i].shown > 0.3 { a.fan(i) } }
     for i in 0..a.sim.pots.len() {
         let q = a.sim.pots[i]
         if q.what != sim.POWDER && q.what != sim.KEG { continue }
@@ -251,11 +290,37 @@ pub fn App.below_messages(a: App, l: f32, w: f32, tall: f32, y0: f32) -> f32 {
 }
 
 /// A floating offer to do something, with the right key on it.
-pub fn App.offer(mut a: App, x: f32, y0: f32, s: str) {
-    let k = a.hint(T_ACT)
+pub fn App.offer(mut a: App, x: f32, y0: f32, s: str) { a.offer_for(x, y0, s, CREAM, 0) }
+
+/// The same with a price after it, unless that is 0.
+pub fn App.offer_for(mut a: App, x: f32, y0: f32, s: str, ink: u32, price: u32) { a.offer_on(T_ACT, x, y0, s, ink, price) }
+
+/// What the button that rolls would go over now, by the way the dodo is going.
+pub fn App.vaulting(a: App) -> Option<sim.Leap> {
+    let w = sim.idle_intent()
+    let v = (a.sim.me.vx * a.sim.me.vx + a.sim.me.vz * a.sim.me.vz).sqrt()
+    if v > 0.4 { w.mx = a.sim.me.vx / v; w.mz = a.sim.me.vz / v }
+    w.aim = a.sim.me.ads > 0.1
+    a.sim.over_what(w)
+}
+
+/// On the thing itself, until it has been done once. By touch the button says it.
+priv fn App.vault_offer(mut a: App) {
+    if a.sim.me.airborne() { a.know(N_VAULT) }
+    if a.ui.dev == .Touch || a.set.hints & N_VAULT != 0 && !a.trying() || a.watching() { return }
+    let .Some(q) = a.vaulting() else { return }
+    let (x, z) = ((q.x0 + q.x1) * 0.5, (q.z0 + q.z1) * 0.5)
+    let (px, py, _w) = a.place(x, a.sim.world.y(x, z) + 1.9, z)
+    a.offer_on(T_DODGE, px, sim.maxf(py - 26.0, a.ui.t + 40.0), "Vault", CREAM, 0)
+}
+
+/// The same for another button than the one that uses things.
+priv fn App.offer_on(mut a: App, bit: u32, x: f32, y0: f32, s: str, ink: u32, price: u32) {
+    let k = a.hint(bit)
     let touch = a.ui.dev == .Touch
     let kw = if touch { 0.0 } else { sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0) + 8.0 }
-    let w = a.ui.width(BODY, 17.0, s) + kw + 24.0
+    let (sw, cost) = (a.ui.width(BODY, 17.0, s), "$price")
+    let w = sw + kw + 24.0 + if price > 0 { a.ui.width(HEAD, 17.0, cost) + 34.0 } else { 0.0 }
     let l = sim.clampf(x - w * 0.5, a.ui.l + 8.0, a.ui.w - w - 8.0)
     let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
     let (top, most) = a.messages()
@@ -270,8 +335,42 @@ pub fn App.offer(mut a: App, x: f32, y0: f32, s: str) {
     }
     a.ui.fill(rect(l, y - 18.0, w, 36.0), INK, 0.84, 11.0)
     if !touch { let _ = a.key_cap(l + 8.0, y, k) }
-    a.ui.text(BODY, 17.0, l + 12.0 + kw, y, s, CREAM, 1.0, .Left)
+    a.ui.text(BODY, 17.0, l + 12.0 + kw, y, s, ink, 1.0, .Left)
+    if price == 0 { return }
+    let tint = if a.sim.pro.cash < price { SHORT } else { GOLD }
+    a.ui.sym(16.0, l + kw + sw + 32.0, y, S_COIN, tint, 1.0)
+    a.ui.text(HEAD, 17.0, l + kw + sw + 44.0, y, cost, tint, 1.0, .Left)
 }
+
+/// What each of the staff leaves behind, by kind.
+pub const DROP_NAMES: [str; 9] = ["Clerk's satchel", "Auditor's case", "Macaque's bundle", "Bailiff's strongbox", "The Factor's dispatch box", "The Chief Bailiff's pay chest", "Tracker's saddle box", "The Cartographer's map case", "Temp's lunch"]
+
+/// What a container goes by: whoever carried it, if somebody did.
+pub fn App.cache_name(a: App, i: u64) -> str {
+    let c = a.sim.caches[i]
+    let who = c.breed.to_u64()
+    if c.kind == 5 && a.scene.drops > 0 && who < a.sim.mobs.len() { DROP_NAMES[a.sim.mobs[who].kind.to_u64()] } else { CACHE_NAMES[c.kind.to_u64()] }
+}
+
+/// A drop in reach: whose it is, and the one best thing in it, with its picture.
+pub fn App.drop_card(mut a: App, x: f32, y0: f32, name: str, best: sim.Item) {
+    let touch = a.ui.dev == .Touch
+    let k = a.hint(T_ACT)
+    let kw = if touch { 0.0 } else { sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0) + 8.0 }
+    let what = if best.id == sim.CASH { "${best.n} rupees" } else { a.sim.called(best) }
+    let ink = ink_of(a.sim.defs[best.id.to_u64()].rarity)
+    let w = 58.0 + sim.maxf(a.ui.width(BODY, 15.0, name) + kw, a.ui.width(HEAD, 18.0, what)) + 18.0
+    let l = sim.clampf(x - w * 0.5, a.ui.l + 8.0, a.ui.w - w - 8.0)
+    let y = a.clear_of_card(l + w * 0.5, w * 0.5, a.below_messages(l, w, 32.0, y0 - 14.0))
+    a.ui.fill(rect(l, y - 32.0, w, 64.0), INK, 0.84, 12.0)
+    a.ui.picture(rect(l + 5.0, y - 25.0, 50.0, 50.0), best.id, 1.0)
+    if !touch { let _ = a.key_cap(l + 58.0, y - 13.0, k) }
+    a.ui.text(BODY, 15.0, l + 58.0 + kw, y - 13.0, name, CREAM, 0.85, .Left)
+    a.ui.text(HEAD, 18.0, l + 58.0, y + 13.0, what, ink, 1.0, .Left)
+}
+
+/// A price the purse cannot meet: `RED` is too dark for small letters.
+priv const SHORT: u32 = 0xff7a62
 
 priv fn App.hud(mut a: App) {
     if a.sim.phase != .Raid && a.peeping() { a.friends(); a.watching_up(); a.chat_up(); return }
@@ -286,12 +385,15 @@ priv fn App.hud(mut a: App) {
     if raid {
         // Rings lie on the ground, so everything else goes over them.
         a.throws(my)
+        a.watchers()
         a.spy_draw()
         a.vitals()
         if a.sim.host() >= 0 { a.guest_card() }
         if a.loose_pot() { a.pot_card() }
         a.bar_up()
         if a.testing() { if a.lab.laying { a.lay_up() } else { a.lab_sign(); a.gauge_up() } } else if a.sim.is_horde() { a.shift_sign() } else if a.gaming() { a.pitch_up(); a.score_up() } else if !a.watching() { a.timer() }
+        a.trial_sign()
+        a.pal_up()
         if a.sim.toss <= 0.0 && !a.lab.laying { a.reticle(my); a.streak_up(my) }
     } else {
         // At home the purse matters more than the pulse.
@@ -311,8 +413,11 @@ priv fn App.hud(mut a: App) {
         let (x, y, _w) = a.place(a.sim.caches[i].x, a.sim.world.y(mx, mz) + 1.3, a.sim.caches[i].z)
         let empty = a.sim.caches[i].known.to_u64() >= a.sim.caches[i].items.len()
         for it in a.sim.caches[i].items { if it.id != 0 { empty = false } }
-        let name = CACHE_NAMES[k]
-        a.offer(x, y - 26.0, if empty { "$name (empty)" } else { "$name" })
+        let who = a.sim.caches[i].breed.to_u64()
+        let own = k == 5 && a.scene.drops > 0 && who < a.sim.mobs.len()
+        let name = a.cache_name(i)
+        if own && a.sim.best_of(i).id != 0 { a.drop_card(x, y - 26.0, name, a.sim.best_of(i)) }
+        else { a.offer(x, y - 26.0, if empty { "$name (empty)" } else { "$name" }) }
     } else if a.sim.is_horde() && (a.sim.focus == .Station || a.sim.focus == .Door) { a.for_sale() }
     else if a.sim.can_hurry() && a.sim.horde[0].stamp < 0.4 { a.offer(w * 0.5, h * 0.36, "Start shift ${a.sim.horde[0].round + 1} now") }
     else if a.sim.focus == .Station {
@@ -342,10 +447,12 @@ priv fn App.hud(mut a: App) {
         let (x, y, _w) = a.place(q.x, a.sim.world.y(q.x, q.z) + 2.6, q.z)
         a.offer(x, sim.maxf(y - 26.0, a.ui.t + 40.0), "Blow out the lantern")
     } else if a.sim.focus == .Bell { a.offer(w * 0.5, h * 0.36, sim.place_of(a.sim.world.map).ask) }
-    else if a.sim.focus == .Friend { if a.sim.lift <= 0.0 { a.offer(w * 0.5, h * 0.36, "Help ${a.name_of(a.sim.focus_i)} up") } }
+    else if a.sim.focus == .Friend { a.drag_words() }
     else if a.sim.focus == .Pay { a.offer(w * 0.5, h * 0.36, "Pay the ${sim.place_of(a.sim.world.map).payee} ${sim.FARE} rupees") }
+    else if a.screen == .Play && a.asked() is .Some(_) { a.asking() }
+    else if raid { a.vault_offer() }
     // A throw held back can be tied to a rope instead.
-    if raid && a.sim.toss > 0.0 && sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0 && sim.is_pot(a.sim.ready_throw()) { a.offer(w * 0.5, if a.ui.dev == .Touch { h * 0.70 - a.ui.b } else { h * 0.80 }, "Lay it on a rope instead") }
+    if raid && a.sim.toss > 0.0 && sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0 && sim.is_snag(a.sim.ready_throw()) { a.offer(w * 0.5, if a.ui.dev == .Touch { h * 0.70 - a.ui.b } else { h * 0.80 }, "Lay it on a rope instead") }
 
     if raid { a.friends(); a.crew_state() }
     a.exit_state()
@@ -366,6 +473,7 @@ priv fn App.hud(mut a: App) {
         a.ui.label(BODY, 18.0, mid, h - a.ui.b - 34.0, say, CREAM, 0.9, .Mid) }
     else if idle && a.sim.pro.errands[0].done && !a.sim.pro.made(sim.R_HULL) && !a.sim.pro.made(sim.R_GEARS) { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, SHIP_HINT, CREAM, 0.9, .Mid) }
     if a.watching() { a.watch_strip() } else if a.ui.dev == .Touch { a.touch_draw(); a.rope_ring() }
+    a.wheel_up()
 }
 
 /// What stays on show while the dodo walks about behind an open panel: everything that warns, and its health.
@@ -405,8 +513,8 @@ priv fn App.marks(mut a: App, raid: bool) {
         if sim.is_boss(kind) && !a.testing() && !a.sim.is_horde() && !a.set.met.contains(kind) { a.set.met.push(kind); a.asks |= 2 }
         let full = a.sim.whole(i)
         if a.sim.mobs[i].hp < full - 0.5 {
-            let bw: f32 = if sim.is_boss(kind) { 90.0 } else { 46.0 }
-            a.ui.bar(rect(x - bw * 0.5, y + 14.0, bw, 5.0), a.sim.mobs[i].hp / full, RED, 0.0)
+            let (bw, bh): (f32, f32) = if sim.is_boss(kind) { (170.0, 11.0) } else { (46.0, 5.0) }
+            a.ui.bar(rect(x - bw * 0.5, y + 14.0, bw, bh), a.sim.mobs[i].hp / full, RED, 0.0)
         }
         if team != sim.COMPANY {
             // Whose side it is on: a heart for the dodo's, and a flag of either colour for the other two.
@@ -416,8 +524,12 @@ priv fn App.marks(mut a: App, raid: bool) {
         let n = a.sim.mobs[i].notice
         // In the mill nobody was ever unaware, so only a blow about to land is worth a sign.
         if a.sim.drunk(i) { a.stars(x, y + 9.0, 18.0, 6.0) }
-        else if mood == .Combat && a.sim.mobs[i].t < 1.3 && !a.sim.is_horde() || mood == .Windup {
-            let pop = 1.0 + 0.5 * (1.0 - sim.smooth(0.0, 0.2, a.sim.mobs[i].t))
+        else if a.sim.mobs[i].paying() { a.ui.sym(26.0 + 3.0 * (a.ui.time * 12.0).sin(), x, y - 6.0, S_COIN, GOLD, shown) }
+        // His gun is open: now.
+        else if a.sim.mobs[i].open_gun() { a.ui.sym(24.0, x, y - 6.0, S_RELOAD, GOLD, shown) }
+        else if a.sim.mobs[i].hurried() { a.ui.sym(17.0, x, y - 3.0, S_COIN, GOLD, shown) }
+        else if mood == .Combat && a.sim.mobs[i].t < 1.3 && !a.sim.is_horde() || mood == .Windup || a.sim.mobs[i].raising() {
+            let pop = 1.0 + 0.5 * (1.0 - sim.smooth(0.0, 0.2, if a.sim.mobs[i].raising() { a.sim.mobs[i].swipe.unwrap_or(0.0) } else { a.sim.mobs[i].t }))
             a.ui.label(HEAD, 30.0 * pop, x, y - 6.0, "!", RED, shown, .Mid)
         } else if mood == .Flee {
             // A small white flag, waved with feeling.
@@ -426,18 +538,23 @@ priv fn App.marks(mut a: App, raid: bool) {
             a.ui.fill(rect(x - 8.5, y - 19.5, 2.0, 23.0), CREAM, shown, 1.0)
             a.ui.fill(rect(x - 7.0, y - 21.0 + q * 0.3, 19.0, 13.0), INK, shown * 0.7, 2.0)
             a.ui.fill(rect(x - 6.0, y - 20.0 + q * 0.3, 17.0, 11.0), CREAM, shown, 1.5)
+        } else if a.sim.taken_in(i) {
+            // One colleague to another.
+            a.ui.label(BODY, 19.0, x, y - 6.0, ["Morning.", "Afternoon.", "Evening."][a.sim.hour.to_u64()], LEAF, shown, .Mid)
         } else if mood == .Investigate || mood == .Search { a.ui.label(HEAD, 26.0, x, y - 6.0, "?", GOLD, shown, .Mid) }
         else if (mood == .Idle || mood == .Wary) && n > 0.04 {
             a.watchful(x, y - 8.0, 13.0, 0.35 + 0.65 * sim.sat(n), n, shown)
         } else if mood == .Dazed { a.stars(x, y + 9.0, 18.0, 6.0) }
     }
     for i in 0..a.sim.crew() {
-        if !(if i == a.sim.at { a.sim.stun } else { a.sim.seats[i].stun } > sim.STUN_REST) || !a.sim.up(i) { continue }
+        let stunned = if i == a.sim.at { a.sim.stun } else { a.sim.seats[i].stun } > sim.STUN_REST
+        if !stunned && !(if i == a.sim.at { a.sim.daze } else { a.sim.seats[i].daze } > 0.0) || !a.sim.up(i) { continue }
         let p = a.sim.spot(i)
         let (x, y, _d) = a.place(p.x, a.sim.world.y(p.x, p.z) + 1.55, p.z)
         a.stars(x, y, 26.0, 9.0)
-        if i == a.sim.at { a.ui.label(HEAD, 30.0, x, y - 34.0, "Stunned", GOLD, 1.0, .Mid) }
+        if i == a.sim.at { a.ui.label(HEAD, 30.0, x, y - 34.0, if stunned { "Stunned" } else { "Dazed" }, GOLD, 1.0, .Mid) }
     }
+    if a.sim.me.guise is .Some(_) { let (x, y, _d) = a.place(mx, a.sim.world.y(mx, mz), mz); a.coat_up(x, y + 40.0) }
     for q in a.hurts {
         let (x, y, _d) = a.place(q.x, a.sim.world.y(q.x, q.z) + 1.5 + q.t * 1.3, q.z)
         let n = (q.n + 0.5).to_u32()
@@ -466,6 +583,7 @@ priv fn App.marks(mut a: App, raid: bool) {
     }
     a.compass()
     a.way_out(cx, cy)
+    a.read_signs()
     let near = a.near_exit()
     // On the gentle setting the ways out stay in view.
     if !a.sim.house.game.on() && (a.sim.pro.level == 0 || a.sim.boat < 900.0) {
@@ -557,17 +675,31 @@ priv fn App.timer(mut a: App) {
     let s = if left > 0.0 { clock(left) } else if storm < 1.0 { "Cyclone in ${clock(sim.STORM_FULL - a.sim.t)}" } else { "Cyclone ashore" }
     let size: f32 = if a.ui.small { 16.0 } else { 20.0 }
     let w = a.ui.width(HEAD, size, s) + 46.0
-    let x = a.ui.w * 0.5 - w * 0.5
+    let sky = a.sim.sky()
+    let fair = sky == sim.FAIR || storm > 0.3
+    let x = a.left_of_map(w * 0.5 + (if fair { 0.0 } else { size + 20.0 })) - w * 0.5
     let hot = left < 60.0
     a.ui.fill(rect(x, a.ui.t + 10.0, w, size + 14.0), if left <= 0.0 { 0x5a1d18 } else { INK }, 0.8, 11.0)
     a.ui.sym(size, x + 18.0, a.ui.t + 17.0 + size * 0.5, if left > 0.0 { S_CLOCK } else { S_STORM }, if hot { RED } else { GOLD }, 1.0)
     a.ui.text(HEAD, size, x + 34.0, a.ui.t + 17.0 + size * 0.5, s, CREAM, 1.0, .Left)
     // The day's weather beside it, dimmed between showers.
-    let sky = a.sim.sky()
-    if sky == sim.FAIR || storm > 0.3 { return }
+    if fair { return }
     let q = rect(x + w + 6.0, a.ui.t + 10.0, size + 14.0, size + 14.0)
     a.ui.fill(q, INK, 0.8, 11.0)
     a.ui.sym(size + 1.0, q.x + q.w * 0.5, q.y + q.h * 0.5, SKY_SYM[sky.to_u64()], SKY, if sky == sim.SHOWERS && a.sim.rain() < 0.2 { 0.45 } else { 1.0 })
+}
+
+/// Where an open map begins; the edge of the picture without one.
+pub fn App.map_edge(a: App) -> f32 {
+    if a.screen != .Map { return a.ui.w }
+    let tall = a.ui.h - a.ui.b - a.ui.t - (if a.ui.small { 68.0 } else { 92.0 })
+    a.ui.w - a.ui.r - sim.minf(tall, a.ui.w * 0.43) - (if a.ui.small { 36.0 } else { 58.0 })
+}
+
+/// The middle for something that reaches `half` to its right: the picture's own, or further left so that an open map does not lie on it.
+priv fn App.left_of_map(a: App, half: f32) -> f32 {
+    if a.screen != .Map { return a.ui.w * 0.5 }
+    sim.minf(a.ui.w * 0.5, a.map_edge() - half)
 }
 
 /// The way out you are standing in.
@@ -584,15 +716,22 @@ priv fn App.exit_state(mut a: App) {
     // Below the messages, however many there are, so that it stays where it is as they come and go.
     let (top, most) = a.messages()
     let y = sim.clampf(top + most.to_f32() * (if a.ui.small { 35.0 } else { 38.0 }) + 40.0, h * 0.27, h * 0.42)
-    if a.sim.exit_ready(a.sim.exit) {
-        let t = a.sim.exit_t / sim.exit_time(e.kind)
-        a.ui.label(HEAD, 24.0, w * 0.5, y - 26.0, "Leaving by ${inside(sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0)}", LEAF, 1.0, .Mid)
-        a.ui.bar(rect(w * 0.5 - 130.0, y, 260.0, 12.0), t, LEAF, 0.0)
-        let left = tenth(sim.exit_time(e.kind) - a.sim.exit_t)
-        // On a phone the dodo is just below.
-        if a.ui.small { a.ui.label(HEAD, 24.0, w * 0.5 + 142.0, y + 6.0, left, CREAM, 1.0, .Left) } else { a.ui.label(HEAD, 26.0, w * 0.5, y + 32.0, left, CREAM, 1.0, .Mid) }
-    } else if e.kind == 3 { a.ui.label(HEAD, 19.0, w * 0.5, y, if a.sim.warming() { "The flume is filling" } else { "Dry. The sawmill's engine fills it" }, 0xffb09e, 1.0, .Mid) }
-    else if e.kind == 1 { a.ui.label(HEAD, 19.0, w * 0.5, y, sim.place_of(a.sim.world.map).heavy, 0xffb09e, 1.0, .Mid) }
+    let say = if a.sim.exit == a.sim.barred { "Shut today. Find another way out" }
+        else if a.sim.exit_ready(a.sim.exit) { "" }
+        else if e.kind == 3 { if a.sim.warming() { "The flume is filling" } else { "Dry. The sawmill's engine fills it" } }
+        else if e.kind == 1 { "${sim.place_of(a.sim.world.map).heavy}: ${tenth(a.sim.pocket_weight())} of ${sim.SLIM} kg" }
+        else { "" }
+    if say.len() > 0 { a.ui.label(HEAD, 19.0, a.left_of_map(a.ui.width(HEAD, 19.0, say) * 0.5), y, say, 0xffb09e, 1.0, .Mid) }
+    if a.sim.exit == a.sim.barred || !a.sim.exit_ready(a.sim.exit) { return }
+    let t = a.sim.exit_t / sim.exit_time(e.kind)
+    let name = "Leaving by ${inside(sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0)}"
+    a.ui.label(HEAD, 24.0, a.left_of_map(a.ui.width(HEAD, 24.0, name) * 0.5), y - 26.0, name, LEAF, 1.0, .Mid)
+    let half: f32 = if a.ui.small && a.screen == .Map { 95.0 } else { 130.0 }
+    // On a phone the dodo is just below, so the seconds go beside the bar.
+    let mid = a.left_of_map(half + (if a.ui.small { 58.0 } else { 0.0 }))
+    a.ui.bar(rect(mid - half, y, half * 2.0, 12.0), t, LEAF, 0.0)
+    let left = tenth(sim.exit_time(e.kind) - a.sim.exit_t)
+    if a.ui.small { a.ui.label(HEAD, 24.0, mid + half + 12.0, y + 6.0, left, CREAM, 1.0, .Left) } else { a.ui.label(HEAD, 26.0, mid, y + 32.0, left, CREAM, 1.0, .Mid) }
 }
 
 /// The errands you are on, from a corner down, and then the small jobs that can be done here. Answers where the list ends.
@@ -654,14 +793,18 @@ pub fn App.layout(a: App) -> Vec<Btn> {
         Btn { bit: T_WIKI, sym: S_EYE, x: x - 214.0, y: a.ui.t + 34.0, r: 24.0 },
         Btn { bit: T_SNEAK, sym: S_EYE, x: a.ui.l + 40.0, y: y - 206.0, r: 24.0 },
     ]
-    if a.sim.focus != .None || a.sim.toss > 0.0 && sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0 && sim.is_pot(a.sim.ready_throw()) || a.sim.can_hurry() { out.push(Btn { bit: T_ACT, sym: S_HAND, x: x - 232.0, y: y - 130.0, r: 33.0 }) }
+    if a.sim.focus != .None || a.asked() is .Some(_) || a.sim.toss > 0.0 && sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0 && sim.is_snag(a.sim.ready_throw()) || a.sim.can_hurry() { out.push(Btn { bit: T_ACT, sym: S_HAND, x: x - 232.0, y: y - 130.0, r: 33.0 }) }
     if a.sim.ready_throw() != 0 { out.push(Btn { bit: T_TOSS, sym: S_HAND, x: x - 234.0, y: y - 204.0, r: 27.0 }) }
     if a.sim.throws().len() > 1 { out.push(Btn { bit: T_POT, sym: S_SWAP, x: x - 290.0, y: y - 178.0, r: 21.0 }) }
+    if a.sim.has_lime() { out.push(Btn { bit: T_LIME, sym: S_EYE, x: x - 292.0, y: y - 102.0, r: 22.0 }) }
     // There is nothing to map in one mill, and its few bandages go on from the hotbar: there the cross is for spending a full bar.
     if a.milling() { out.retain({ b => b.bit != T_MAP && (b.bit != T_HEAL || a.sim.bar_full()) }) }
     if a.sim.phase == .Base { out.retain({ b => b.bit == T_ACT || b.bit == T_BAG || b.bit == T_PAUSE || b.bit == T_WIKI }) }
     // Under the others, since only the test room has it.
     if a.testing() { out.push(Btn { bit: T_LINE, sym: S_EYE, x: x - 40.0, y: a.ui.t + 92.0, r: 24.0 }); out.push(Btn { bit: T_RESET, sym: S_RELOAD, x: x - 98.0, y: a.ui.t + 92.0, r: 24.0 }) }
+    else if a.trying() { out.push(Btn { bit: T_RESET, sym: S_RELOAD, x: x - 40.0, y: a.ui.t + 92.0, r: 24.0 }) }
+    // Only when there is somebody to wave to. Alone, the wheel is on a key.
+    if a.somebody() { out.push(Btn { bit: T_WAVE, sym: S_HAND, x: a.ui.l + 40.0, y: if a.sim.phase == .Base { y - 206.0 } else { y - 264.0 }, r: 24.0 }) }
     // Nothing to press while the floor is being pointed at.
     if a.lab.laying { out.clear() }
     if a.set.lefty { for i in 0..out.len() { if out[i].y > a.ui.t + 100.0 { out[i].x = a.ui.w - out[i].x } } }
@@ -676,6 +819,7 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
         taken.push(rect(b.x - b.r - 4.0, b.y - b.r - 4.0, b.r * 2.0 + 8.0, b.r * 2.0 + 8.0))
         let (fresh, _held) = a.ui.thumb(b.x, b.y, b.r + 5.0)
         if fresh { a.pad.taps |= b.bit; a.buzz = 8 }
+        if b.bit == T_WAVE { for g in a.ui.fingers { if g.fresh && a.wheel.finger == NO_FINGER && sim.dist(g.x, g.y, b.x, b.y) < b.r + 5.0 { a.wheel.finger = g.id } } }
         // Hold the throw button and drag to aim; a plain tap picks a target by itself.
         if b.bit == T_TOSS { for g in a.ui.fingers { if g.fresh && a.pad.toss_id == NO_FINGER && sim.dist(g.x, g.y, b.x, b.y) < b.r + 5.0 { a.pad.toss_id = g.id; a.pad.toss_x = g.x; a.pad.toss_y = g.y } } }
     }
@@ -692,18 +836,21 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
     // A panel opened by this touch must not take the same touch as a press of its own.
     if a.pad.taps & (T_BAG | T_MAP | T_PAUSE | T_WIKI | T_LINE) != 0 { a.ui.press = false }
     if a.pad.taps & T_BAG != 0 { a.open(.Bag) }
-    else if a.pad.taps & T_MAP != 0 { a.open(if a.testing() { .Lab } else { .Map }) }
+    else if a.pad.taps & T_MAP != 0 { a.open(if a.no_map() { .Lab } else { .Map }) }
     else if a.pad.taps & T_PAUSE != 0 { a.open(.Pause) }
     else if a.pad.taps & T_WIKI != 0 { a.open_wiki() }
     else if a.pad.taps & T_LINE != 0 { a.open_line() }
-    else if a.pad.taps & T_RESET != 0 { a.lab_reset() }
+    else if a.pad.taps & T_RESET != 0 { if a.trying() { a.try_again() } else { a.lab_reset() } }
+    else if a.pad.taps & T_LIME != 0 { a.tell(sim.simply(.Lime)) }
     else if a.pad.taps & T_WAYS != 0 { a.show_ways() }
 }
 
 priv fn App.touch_draw(mut a: App) {
+    let low = a.vaulting() is .Some(_)
     for b in a.layout() {
         let (_f, held) = a.ui.thumb(b.x, b.y, b.r + 5.0)
-        let act = b.bit == T_ACT
+        // Gold like the hand while there is something to go over.
+        let act = b.bit == T_ACT || b.bit == T_DODGE && low
         let on = b.bit == T_SNEAK && a.sim.me.sneak
         a.ui.frame(rect(b.x - b.r, b.y - b.r, b.r * 2.0, b.r * 2.0), if act { GOLD } else if on { LEAF } else { INK }, if act || on { 0.9 } else if held { 0.8 } else { 0.48 }, b.r, CREAM, if held { 0.9 } else { 0.4 }, 1.6)
         if b.bit == T_TOSS {
@@ -715,10 +862,18 @@ priv fn App.touch_draw(mut a: App) {
             a.ui.text(HEAD, 12.0, b.x + b.r * 0.35 + 9.0, b.y + b.r * 0.35 + 9.0, "$n", INK, 1.0, .Mid)
             continue
         }
-        if b.bit == T_MAP && a.testing() { a.ui.text(HEAD, b.r * 1.5, b.x, b.y, "+", CREAM, 0.95, .Mid); continue }
+        if b.bit == T_MAP && a.no_map() { a.ui.text(HEAD, b.r * 1.5, b.x, b.y, "+", CREAM, 0.95, .Mid); continue }
         if b.bit == T_HEAL && a.sim.is_horde() { a.ui.text(HEAD, b.r * 1.0, b.x, b.y, "x2", GOLD, 1.0, .Mid); continue }
         if b.bit == T_LINE { a.ui.text(HEAD, b.r * 1.25, b.x, b.y, "/", CREAM, 0.95, .Mid); continue }
-        if b.bit == T_RESET { a.ui.text(HEAD, b.r * 0.62, b.x, b.y, "Reset", CREAM, 0.95, .Mid); continue }
+        if b.bit == T_RESET { a.ui.text(HEAD, b.r * 0.62, b.x, b.y, if a.trying() { "Again" } else { "Reset" }, CREAM, 0.95, .Mid); continue }
+        if b.bit == T_WAVE { a.ui.text(HEAD, b.r * 0.85, b.x, b.y, "Hi", CREAM, 0.95, .Mid); continue }
+        if b.bit == T_LIME {
+            // A lantern and its line: green while it is lit.
+            let (ink, al): (u32, f32) = if a.sim.lime_off() { (CREAM, 0.6) } else { (0x7dff5a, 1.0) }
+            a.ui.fill(rect(b.x - 13.0, b.y - 5.0, 10.0, 10.0), ink, al, 5.0)
+            if !a.sim.lime_off() { a.ui.fill(rect(b.x, b.y - 1.5, 14.0, 3.0), ink, al, 1.5) }
+            continue
+        }
         if b.bit == T_WIKI { a.ui.text(HEAD, b.r * 1.25, b.x, b.y, "?", CREAM, 0.95, .Mid); continue }
         a.ui.sym(b.r * 1.05, b.x, b.y, b.sym, if act || on { INK } else if b.bit == T_BAG { load_ink(sim.load_band(a.sim.burden())) } else { CREAM }, 0.95)
         if b.bit == T_HEAL {

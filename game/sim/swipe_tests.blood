@@ -1,0 +1,108 @@
+/// A boss and a dodo that stands on his toes: a warning, a blow, a step back, and sometimes slow feet.
+namespace sim
+
+/// One boss who knows about the dodo, `gap` metres from it, in the open.
+priv fn toe_to_toe(kind: u32, gap: f32, seed: u64) -> Sim {
+    let s = Sim.test_room(3)
+    s.mobs.clear()
+    s.god = false
+    s.rng = Rng.new(seed)
+    s.me.x = -2.0
+    s.me.z = 7.0
+    s.add_mob(kind, -2.0, 7.0 - gap, -2.0, 7.0 - gap, 5.0, 0)
+    s.mobs[0].yaw = 0.0
+    s.mobs[0].notice = 1.0
+    s.mobs[0].sees = true
+    s.mobs[0].lx = s.me.x
+    s.mobs[0].lz = s.me.z
+    s.turn_mood(0, .Combat)
+    s.foe_pot = 99.0
+    move s
+}
+
+test "every boss swings at a dodo that is much too close, with a warning, a knock back and a daze four times in ten" {
+    for kind in [FACTOR, CHIEF, CARTOGRAPHER] {
+        let dazes: u32 = 0
+        for seed in 1..101u64 {
+            let s = toe_to_toe(kind, 1.1, seed)
+            let warned: f32 = 0.0
+            for _i in 0..60u32 { s.tick(idle_intent()); if s.mobs[0].raising() { warned += TICK } else if warned > 0.0 { break } }
+            assert warned > 0.35
+            assert s.me.hp < 100.0 && s.me.hp > 85.0
+            if s.dazed() { dazes += 1 }
+            let z = s.me.z
+            s.mobs.clear()
+            for _i in 0..30u32 { s.tick(idle_intent()) }
+            assert s.me.z - z > 0.5 && s.me.z - z < 1.3
+        }
+        assert dazes > 25 && dazes < 55
+    }
+}
+
+test "a step back or a roll is enough, and nobody swings at arm's length" {
+    for kind in [FACTOR, CHIEF, CARTOGRAPHER] {
+        for roll in [false, true] {
+            let s = toe_to_toe(kind, 1.1, 5)
+            for _i in 0..60u32 {
+                s.tick(idle_intent())
+                if s.mobs[0].swipe is .Some(t) { if t > 0.3 { if roll { s.me.dodge = DODGE } else { s.me.z = s.mobs[0].z + swipe_from(kind) + 0.6 }; if t > SWIPE_UP + 0.05 { break } } }
+            }
+            assert s.mobs[0].swipe is .Some(_) && s.me.hp == 100.0 && !s.dazed()
+        }
+        let s = toe_to_toe(kind, swipe_from(kind) + 0.5, 5)
+        s.tick(idle_intent())
+        assert s.mobs[0].swipe is .None
+    }
+}
+
+test "he rests between two swings, and the Factor never swings with his gun open" {
+    let s = toe_to_toe(CARTOGRAPHER, 1.1, 5)
+    let began: Vec<f32> = []
+    let t: f32 = 0.0
+    for _i in 0..600u32 {
+        let was = s.mobs[0].swipe is .Some(_)
+        s.me.hp = 100.0
+        s.me.x = s.mobs[0].x
+        s.me.z = s.mobs[0].z + 1.1
+        s.tick(idle_intent())
+        t += TICK
+        if !was && s.mobs[0].swipe is .Some(_) { began.push(t) }
+    }
+    assert began.len() >= 2
+    for i in 1..began.len() { assert began[i] - began[i - 1] >= SWIPE_REST - 0.05 }
+    let s = toe_to_toe(FACTOR, 1.1, 5)
+    s.mobs[0].load = 0
+    s.mobs[0].reload = 1.5
+    for _i in 0..60u32 { s.tick(idle_intent()); assert s.mobs[0].swipe is .None }
+}
+
+test "a dazed dodo walks at half its pace and cannot run, and then it can" {
+    let went: Vec<f32> = []
+    for daze in [0.0f32, DAZE] {
+        let s = toe_to_toe(CHIEF, 1.0, 5)
+        s.mobs.clear()
+        s.daze = daze
+        let w = idle_intent()
+        w.mx = 1.0
+        w.sprint = daze > 0.0
+        for _i in 0..20u32 { s.tick(w) }
+        let x = s.me.x
+        for _i in 0..30u32 { s.tick(w) }
+        went.push(s.me.x - x)
+        assert !s.me.sprint
+        if daze > 0.0 {
+            if from_still(s.still_text()) is .Some(q) { assert q.dazed() } else { assert false }
+            for _i in 0..120u32 { s.tick(idle_intent()) }
+            assert !s.dazed()
+        }
+    }
+    assert went[1] > went[0] * 0.4 && went[1] < went[0] * 0.6
+}
+
+test "in horde mode no boss swings" {
+    let s = Sim.night_shift(7, 0, 1)
+    s.horde[0].rest = 900.0
+    s.mobs.clear()
+    s.add_mob(FACTOR, s.me.x, s.me.z + 1.0, s.me.x, s.me.z, 5.0, 0)
+    for _i in 0..90u32 { s.mobs[0].notice = 1.0; s.me.hp = 100.0; s.tick(idle_intent()); assert s.mobs[0].swipe is .None }
+}

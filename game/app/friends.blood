@@ -91,13 +91,13 @@ fn App.my_colour(a: App) -> i32 { let q = a.stored("me", "colour"); for i in 0..
 
 // ── in the Nest ──────────────────────────────────────────────────────────────────────
 
-/// What goes round with where this dodo stands: colour, vote, and what it is saying, to whom and as which saying. No sign that could be taken for the end of a piece.
-pub fn App.badge(a: App) -> str { "${a.my_colour()};${a.chat.vote};${a.chat.no};${a.chat.to};${a.chat.saying}" }
+/// What goes round with where this dodo stands: colour, vote, what it is saying, to whom and as which saying, and what it last did for the look of it. No sign that could be taken for the end of a piece.
+pub fn App.badge(a: App) -> str { "${a.my_colour()};${a.chat.vote};${a.chat.no};${a.chat.to};${a.chat.saying};${a.wheel.shown};${a.wheel.count}" }
 
-struct Badge { coat: i32, vote: str, no: u32, to: u64, text: str }
+struct Badge { coat: i32, vote: str, no: u32, to: u64, text: str, shown: u32, count: u32 }
 /// One from another machine. Whatever makes no sense in it is left out.
 fn badge_of(tag: str) -> Badge {
-    let q = Badge { coat: -1, vote: "", no: 0, to: sim.ALL, text: "" }
+    let q = Badge { coat: -1, vote: "", no: 0, to: sim.ALL, text: "", shown: 0, count: 0 }
     if tag.len() > 160 { return q }
     let k = tag.split(";")
     if k.len() < 5 { return q }
@@ -107,6 +107,7 @@ fn badge_of(tag: str) -> Badge {
     q.no = count_of(k[2])
     q.to = count_of(k[3]).to_u64()
     q.text = sayable(k[4])
+    if k.len() > 6 { q.shown = count_of(k[5]); q.count = count_of(k[6]) }
     q
 }
 priv fn badge_coat(tag: str) -> i32 { if tag.len() == 0 { -1 } else { badge_of(tag).coat } }
@@ -132,6 +133,10 @@ pub fn App.overhear(mut a: App, was: Lobby) {
             if a.chat.known.len() > 40 { let _ = a.chat.known.try_remove(0) }
             if q.to >= sim.CREW { a.put_line("$name: ${q.text}", coat) } else if q.to == me { a.put_line("$name whispers: ${q.text}", coat) }
         }
+        // One made before this player came is over.
+        if i < was.seats.len() && was.seats[i].name == a.lobby.seats[i].name && q.count != 0 && q.count != badge_of(was.seats[i].tag).count && sim.is_emote(q.shown) {
+            for k in 0..a.scene.guests.len() { if a.scene.guests[k].seat == i { a.scene.guests[k].pose = sim.Pose { what: q.shown, since: a.sim.ticks, with: 0 } } }
+        }
         let old: str = if i < was.seats.len() && was.seats[i].name == a.lobby.seats[i].name { badge_of(was.seats[i].tag).vote } else { "" }
         if q.vote.len() > 0 && q.vote != old { a.put_line("$name votes for ${q.vote}", coat); a.count_votes() }
     }
@@ -145,6 +150,8 @@ priv fn App.count_votes(mut a: App) {
         let sum: u64 = 0
         for i in 0..n { let v = if i.to_u32() == a.lobby.me { a.chat.vote.clone() } else { badge_of(a.lobby.seats[i].tag).vote }; if v.len() > 0 && a.region_called(v) == map.to_i32() { sum += 1 } }
         if sum * 2 <= n { continue }
+        // Whoever is in charge has to know the way.
+        if a.lobby.me == 0 && !a.sim.pro.may_go(map) { a.put_line(sim.TO_EARN, GOLD); return }
         if a.lobby.me == 0 { a.sim.pro.place = map; a.sim.dirty = true }
         a.put_line("It is ${sim.place_of(map).name}, then", GOLD)
         return
@@ -570,8 +577,8 @@ priv fn App.about_trip(mut a: App, name: str, rest: str) -> Reply {
     }
     if name == "emote" || name == "dance" {
         if name == "dance" || rest.starts_with("dance") { a.tell(sim.call(sim.CALL_EMOTE, if rest.contains("together") { sim.ALL } else { me }, if rest == "off" { 0 } else { sim.DANCING.to_u64() })); return done("") }
-        for i in 0..sim.EMOTES.len() { if sim.EMOTES[i].starts_with(rest) { a.tell(sim.call(sim.CALL_EMOTE, me, i + 1)); return done("") } }
-        return no("Wave, bow, cheer, no, sit or dance")
+        for i in 0..sim.EMOTES.len() { if rest.len() > 0 && sim.EMOTES[i].starts_with(rest) { a.show_off((i + 1).to_u32()); return done("") } }
+        return no("Wave, point, thumbs up, bow, cheer, no, sit, dance, flap, honk, puff, play dead, high five or hug")
     }
     if name == "honk" { a.tell(sim.call(sim.CALL_HONK, me, 0)); return done("") }
     if name == "follow" {

@@ -133,7 +133,7 @@ test "every copy of a raid agrees, whoever is watching" {
 test "a bullet meant for one can be stopped by the other" {
     let s = quiet_pair()
     s.add_mob(CLERK, -17.0, 40.0, -17.0, 40.0, 0.1, 0)
-    s.shots.push(Shot { x: -17.0, z: 29.0, dx: 0.0, dz: -1.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: 0, steady: false, through: 0, met: 0, lot: .None })
+    s.shots.push(Shot { x: -17.0, z: 29.0, dx: 0.0, dz: -1.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: 0, steady: false, through: 0, met: 0, lot: .None, rum: .None })
     s.shots_tick(0.1)
     s.sit(0)
     assert hp_of(mut s, 0) == s.max_hp()
@@ -160,7 +160,7 @@ test "a kill counts for whoever made it" {
     let s = quiet_pair()
     s.add_mob(CLERK, -17.0, 33.0, -17.0, 33.0, 0.1, 0)
     s.mobs[0].hp = 1.0
-    s.shots.push(Shot { x: -17.0, z: 31.0, dx: 0.0, dz: 1.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: -2, steady: false, through: 0, met: 0, lot: .None })
+    s.shots.push(Shot { x: -17.0, z: 31.0, dx: 0.0, dz: 1.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: -2, steady: false, through: 0, met: 0, lot: .None, rum: .None })
     s.shots_tick(0.1)
     s.sit(0)
     assert s.mobs[0].mood == .Dead && s.pro.kills == 0
@@ -176,7 +176,7 @@ test "one dodo's powder hurts them both" {
 
 /// A round from dodo 0, a step short of dodo 1.
 priv fn round_at_friend(mut s: Sim) {
-    s.shots.push(Shot { x: -18.5, z: 27.0, dx: 1.0, dz: 0.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: -1, steady: false, through: 0, met: 0, lot: .None })
+    s.shots.push(Shot { x: -18.5, z: 27.0, dx: 1.0, dz: 0.0, speed: 40.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 20.0, pen: 1, owner: -1, steady: false, through: 0, met: 0, lot: .None, rum: .None })
     s.shots_tick(0.1)
     s.sit(0)
 }
@@ -373,4 +373,41 @@ test "a friend who has gone is no hope to a dodo on the ground" {
     s.harm(500.0, "A test", 0.0, 0.0, true)
     both(mut s, idle_intent(), idle_intent(), 1)
     assert s.phase == .Lost
+}
+
+test "a friend who is down is pulled along slowly, while the other wing shoots" {
+    let s = quiet_pair()
+    place(mut s, 1, -18.6, 27.0)
+    assert !s.obey(call(CALL_DRAG, 1, 0))
+    s.sit(1); s.go_down("a test"); s.sit(0)
+    assert s.obey(call(CALL_DRAG, 1, 0)) && s.dragging() && s.dragged_by(1) is .Some(_)
+    s.pro.worn[0] = loaded(G_SMG, 1.0)
+    let w = idle_intent()
+    w.mx = -1.0; w.sprint = true; w.fire = true; w.ax = 0.0; w.az = 27.0
+    let from = s.me.x
+    let ammo = s.pro.worn[0].load
+    let print = s.house.print()
+    for _i in 0..60u32 { s.turn_all([Turn { away: false, seen: 0, want: w, orders: [] }, quiet_turn()]) }
+    let gone = from - s.me.x
+    assert gone > 1.4 && gone < 2.6 && s.pro.worn[0].load < ammo
+    let far = dist(s.me.x, s.me.z, s.spot(1).x, s.spot(1).z)
+    assert far > BEHIND - ASIDE && far < BEHIND + ASIDE + 0.05 && s.down <= 0.0
+    // One press lets go and begins to help.
+    let act = idle_intent()
+    act.act = true
+    s.turn_all([Turn { away: false, seen: 0, want: act, orders: [] }, quiet_turn()])
+    assert !s.dragging() && s.lift > 0.0 && s.house.print() != print
+}
+
+test "a roll lets go, and nobody is pulled by two, or through a wall" {
+    let s = quiet_pair()
+    place(mut s, 1, -18.6, 27.0)
+    s.sit(1); s.go_down("a test"); s.sit(0)
+    let _ = s.obey(call(CALL_DRAG, 1, 0))
+    let w = idle_intent()
+    w.mx = -1.0; w.dodge = true
+    s.turn_all([Turn { away: false, seen: 0, want: w, orders: [] }, quiet_turn()])
+    assert !s.dragging()
+    place(mut s, 0, -26.0, 27.0)
+    assert !s.obey(call(CALL_DRAG, 1, 0))
 }

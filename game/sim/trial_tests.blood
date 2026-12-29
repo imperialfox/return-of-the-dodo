@@ -18,4 +18,121 @@ test "the still can be paid for and the engine only wants lighting" {
     assert s.lit() && s.pro.cash >= RUM_PRICE && dist(s.me.x, s.me.z, 0.45, 1.9) < 2.5
     let .Some(e) = Sim.trial("engine", 5, 1) else { assert false; return }
     assert !e.lit() && e.gears_left() == 0 && e.motor_ask().can
+    let .Some(l) = Sim.trial("lights", 5, 1) else { assert false; return }
+    assert !l.lit() && l.steam_share() == 1.0 && l.motor_ask().can
+    l.work_motor()
+    assert l.lit()
+}
+
+/// One step of walking there, quietly or not.
+priv fn off_to(s: Sim, q: P2, creep: bool) -> Intent {
+    let w = idle_intent()
+    let d = dist(s.me.x, s.me.z, q.x, q.z)
+    if d > 0.2 { w.mx = (q.x - s.me.x) / d; w.mz = (q.z - s.me.z) / d }
+    w.sneak = creep && !s.me.sneak
+    w
+}
+
+/// Throw a pebble at `at` if there is one to throw, wait until `hold` ticks have gone by, then take the route. Answers whether nobody came after the dodo.
+priv fn unseen(name: str, seed: u64, at: Option<P2>, hold: u32, creep: bool, way: [P2]) -> bool {
+    let .Some(s) = Sim.trial(name, seed, 1) else { return false }
+    let k: u64 = 0
+    for t in 0..2400u32 {
+        let w = if t < hold { idle_intent() } else { off_to(s, way[k], creep) }
+        if at is .Some(q) { if t < 40 { w.toss = true; w.ax = q.x; w.az = q.z } }
+        s.tick(w)
+        for m in s.mobs { if m.mood == .Combat { return false } }
+        if t >= hold && dist(s.me.x, s.me.z, way[k].x, way[k].z) < 0.5 { k += 1; if k == way.len() { return true } }
+    }
+    false
+}
+
+test "each part of sneaking can be done, and not by walking straight through" {
+    for i in 1..5u64 {
+        let seed = i * 7919
+        assert unseen("sneak-coat", seed, .None, 0, false, [p2(3.0, 9.0), p2(1.5, 5.0), p2(1.5, -4.0), p2(1.0, -15.0)])
+        assert unseen("sneak-lantern", seed, .Some(p2(4.2, -1.6)), 300, true, [p2(5.3, -1.6), p2(4.2, -3.0), p2(3.6, -8.4), p2(5.6, -9.4), p2(6.0, -16.0)])
+        let gap = [p2(4.3, -3.0), p2(6.0, -1.9), p2(11.0, -2.0), p2(16.0, -2.0)]
+        assert unseen("sneak-pebble", seed, .Some(p2(0.0, 1.0)), 240, true, gap)
+        assert !unseen("sneak-pebble", seed, .None, 0, false, gap)
+    }
+}
+
+test "the search goes by the barrel" {
+    for i in 1..5u64 {
+        let .Some(s) = Sim.trial("sneak-barrel", i * 7919, 1) else { assert false; return }
+        for t in 0..1500u32 {
+            let w = if s.me.hid is .Some(_) { idle_intent() } else { off_to(s, p2(11.9, -5.2), false) }
+            w.act = s.focus == .Hide && s.me.hid is .None && t % 10 == 0
+            s.tick(w)
+            assert s.mobs[0].mood != .Combat
+        }
+        assert s.me.hid is .Some(_) && s.mobs[0].mood == .Idle
+    }
+}
+
+test "the drops' try has one of each ribbon, and what has been searched or emptied counts as gone through" {
+    let .Some(s) = Sim.trial("drops", 7919, 1) else { assert false; return }
+    assert s.mobs.len() == 6 && s.caches.len() == 6
+    let seen: [bool; 4] = [false, false, false, false]
+    for i in 0..6u64 {
+        assert s.caches[i].kind == 5 && s.mobs[s.caches[i].breed.to_u64()].mood == .Dead && !s.gone_through(i)
+        seen[s.defs[s.best_of(i).id.to_u64()].rarity.to_u64()] = true
+    }
+    for k in seen { assert k }
+    s.caches[0].known = 1
+    s.caches[1].items = [item(0, 0), item(CASH, 9)]
+    s.caches[2].items = [item(0, 0)]
+    // Money is the best of it only where there is nothing else.
+    assert s.gone_through(0) && !s.gone_through(1) && s.best_of(1).id == CASH && s.gone_through(2)
+}
+
+test "a sticky tin can be put on the bailiff from where its try begins, and the Limelight's try has its line lit" {
+    let .Some(s) = Sim.trial("sticky-tins", 7919, 1) else { assert false; return }
+    assert s.mobs.len() == 3 && s.ready_throw() == B_STICKY && bag_count(s.pro.pack, B_STICKY) == 6
+    let on = false
+    for t in 0..240u32 {
+        let w = idle_intent()
+        w.ax = s.mobs[0].x
+        w.az = s.mobs[0].z
+        w.toss = t < 30
+        s.tick(w)
+        if s.pots.len() > 0 && s.pots[0].grip == .Some(0) { on = true }
+    }
+    assert on && s.mobs[0].hp < s.full_hp(BOAR) - 60.0
+    let .Some(q) = Sim.trial("limelight", 7919, 1) else { assert false; return }
+    for _i in 0..60u32 { q.tick(idle_intent()) }
+    assert q.lime_lit() && q.gloom() == 0.0 && q.mobs.len() == 3
+}
+
+test "the first crate of the looting try is within reach, and all three are there" {
+    let .Some(s) = Sim.trial("looting", 7919, 1) else { assert false; return }
+    s.tick(idle_intent())
+    assert s.focus == .Cache && s.mobs.len() == 0 && s.pro.pack.len() == 14
+    let wants = false
+    for w in s.needed() { if w.id == X_GEAR { wants = true } }
+    assert wants
+}
+
+test "the heavy pack weighs something, but not too much to run with, and the light one next to nothing" {
+    let .Some(h) = Sim.trial("heavy", 5, 1) else { assert false; return }
+    assert load_band(h.burden()) == 2
+    let .Some(l) = Sim.trial("sprint", 5, 1) else { assert false; return }
+    assert load_band(l.burden()) == 0 && l.mobs.len() == 0
+}
+
+test "sand slows a dodo a touch, water more, and there is none of either in the mill" {
+    let .Some(s) = Sim.trial("ground", 5, 1) else { assert false; return }
+    assert s.world.surface(-42.0, -4.0) == 2 && s.world.going(-42.0, -4.0) > 0.9 && s.world.going(-42.0, -4.0) < 1.0
+    assert s.world.surface(-48.6, 1.0) == 5 && s.world.going(-48.6, 1.0) == 0.72 && s.world.going(2.0, 17.0) == 1.0
+    let .Some(h) = Sim.trial("horde-night", 5, 1) else { assert false; return }
+    for i in 0..128u32 { for j in 0..128u32 { assert h.world.going(i.to_f32() - 64.0, j.to_f32() - 64.0) == 1.0 } }
+}
+
+test "a muddy road and a stone floor lie close together to try the feet on" {
+    let .Some(s) = Sim.trial("steps", 5, 1) else { assert false; return }
+    assert s.underfoot(s.me.x, s.me.z) == MUD && s.rain() > 0.3
+    let stone: f32 = 99.0
+    for i in 0..40u32 { let z = s.me.z - i.to_f32() * 0.5; if stone > 90.0 && s.underfoot(s.me.x, z) == 3 { stone = s.me.z - z } }
+    assert stone < 14.0
 }

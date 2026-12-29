@@ -123,6 +123,12 @@ priv fn App.breath(mut a: App, x: f32, y: f32, w: f32, q: f32) {
 priv fn App.stomach(mut a: App, x: f32, y: f32, q: f32) {
     if a.sim.phase != .Raid { return }
     let me = a.sim.me.clone()
+    if me.tonic is .Some(t) {
+        // The strongest thing it has had, and the shortest: it gets the seconds.
+        let word = "${if t.id == sim.M_PORTER { "Strong" } else if t.id == sim.M_GUNNER { "Steady" } else { "Quick" }}, ${(t.left + 0.99).to_u32()} s"
+        a.ui.label(BODY, sim.maxf(14.0 * q, 12.0), x, y, word, GOLD, if t.left < 5.0 { 0.6 + 0.4 * (a.ui.time * 7.0).sin() } else { 1.0 }, .Left)
+        return
+    }
     let (word, ink) = if me.brisk > 0.0 { ("Easy wind", SKY) } else if me.meal > 0.0 { ("Fed", LEAF) } else if me.peckish() { ("Peckish", CREAM) } else { ("", CREAM) }
     if word.len() > 0 { a.ui.label(BODY, sim.maxf(14.0 * q, 12.0), x, y, word, ink, if me.peckish() { 0.75 } else { 0.95 }, .Left) }
 }
@@ -130,6 +136,8 @@ priv fn App.stomach(mut a: App, x: f32, y: f32, q: f32) {
 /// What the dodo carries, in words and, with `plume`, as a feather that fills, sags and reddens. A night at the mill has nothing to weigh, but cups to count.
 priv fn App.burden_up(mut a: App, x: f32, y: f32, plume: f32, q: f32) {
     if a.sim.is_horde() { a.cups_up(x - 8.0, y); return }
+    // A phone's open map has its list of ways out here.
+    if a.ui.small && a.screen == .Map { return }
     let k = a.sim.burden()
     let band = sim.load_band(k)
     let ink = if band > 2 { WARN } else { load_ink(band) }
@@ -172,7 +180,7 @@ priv fn App.creeping(mut a: App, x: f32, y: f32, q: f32) {
     let n = a.sim.spied()
     if !a.sim.me.sneak && !hid && n <= 0.04 { return }
     a.watchful(x, y, 12.0 * q, if hid && n <= 0.04 { 0.0 } else { 0.35 + 0.65 * sim.sat(n) }, n, 0.95)
-    if a.sim.dark(a.sim.me.x, a.sim.me.z) < 0.5 { return }
+    if a.sim.gloom() < 0.5 { return }
     let r = 6.0 * q
     let mx = x + 24.0 * q
     // Slices of a crescent: what is left of one disc when another is laid over it.
@@ -183,6 +191,25 @@ priv fn App.creeping(mut a: App, x: f32, y: f32, q: f32) {
         let to = if bite > 0.0 { sim.minf(r * 0.5 - bite.sqrt() * r * 0.86, half) } else { half }
         if to > 0.0 - half { a.ui.fill(rect(mx - half, y + v * r - r / 12.0, to + half, r / 6.0 + 0.4), CREAM, 0.95, 0.0) }
     }
+}
+
+/// Under the dodo's feet while it wears a clerk's coat: whether it is believed, and if not, why not.
+fn App.coat_up(mut a: App, x: f32, y: f32) {
+    if a.sim.me.hid is .Some(_) || a.sim.toss > 0.0 { return }
+    let (word, ink) = match a.sim.cover() {
+        .Off => ("", CREAM),
+        .Unseen => ("In a clerk's coat", CREAM),
+        .Believed => ("They think you are a clerk", LEAF),
+        .Close => ("Too close, they can see the beak", GOLD),
+        .Running => ("Clerks do not run", GOLD),
+        .Hot => ("Clerks do not do that", WARN),
+        .Known => ("This one is not fooled", WARN),
+    }
+    if word.len() == 0 { return }
+    let size: f32 = if a.ui.small { 15.0 } else { 18.0 }
+    let w = a.ui.width(BODY, size, word) + 22.0
+    a.ui.fill(rect(x - w * 0.5, y - size * 0.5 - 6.0, w, size + 12.0), INK, 0.78, 9.0)
+    a.ui.text(BODY, size, x, y, word, ink, 1.0, .Mid)
 }
 
 /// An eye, `open` from 0, shut, to 1, filled from below as far as `n`.

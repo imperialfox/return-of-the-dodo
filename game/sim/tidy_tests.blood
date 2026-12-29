@@ -1,0 +1,66 @@
+namespace sim
+
+priv const SOME: [u32; 12] = [G_PISTOL, G_REVOLVER, K_COB, K_LIME, A_LIGHT, A_SHELL, M_BAND, T_VANILLA, X_TIN, X_ROPE, V_CANE, C_BOTTLE]
+
+test "tidying the pockets loses nothing, fits no part by mistake and leaves what is kept where it is" {
+    let r = Rng.new(5)
+    for turn in 0..300u32 {
+        let s = Sim.new(9)
+        s.pro.pack = bag(20)
+        for i in 0..20u64 {
+            if r.chance(0.25) { continue }
+            let id = SOME[r.pick(12)]
+            let most = s.defs[id.to_u64()].stack
+            let n = 1 + r.pick(most.to_u64()).to_u32()
+            s.pro.pack[i] = item(id, n)
+        }
+        let was = s.pro.pack.clone()
+        let dear = turn % 2 == 1
+        for o in tidy_plan(s.defs, s.pro.pack, [M_BAND, K_COB], dear) { assert s.obey(o) }
+        for id in 1..ITEM_COUNT { assert bag_count(was, id) == bag_count(s.pro.pack, id) }
+        let last = EMPTY
+        let gap = false
+        for i in 0..20u64 {
+            let it = s.pro.pack[i]
+            assert it.fit == 0
+            if was[i].id == M_BAND || was[i].id == K_COB { assert it == was[i]; continue }
+            if it.id == 0 { gap = true; continue }
+            assert !gap
+            if last.id != 0 && dear { assert sale_value(s.defs, last) >= sale_value(s.defs, it) }
+            if last.id == it.id { assert last.n == s.defs[it.id.to_u64()].stack }
+            last = it
+        }
+        // Once is enough.
+        assert tidy_plan(s.defs, s.pro.pack, [M_BAND, K_COB], dear).len() == 0
+    }
+}
+
+test "the stash goes by kind or by worth, round what is kept" {
+    let s = Sim.new(9)
+    for i in 0..s.pro.stash.len() { s.pro.stash[i] = EMPTY }
+    s.pro.stash[1] = item(X_TIN, 2)
+    s.pro.stash[2] = item(M_BAND, 2)
+    s.pro.stash[3] = item(T_DUCAT, 1)
+    s.pro.stash[5] = loaded(G_REVOLVER, 1.0)
+    s.pro.stash[6] = item(X_TIN, 3)
+    s.pro.stash[8] = loaded(G_PISTOL, 1.0)
+    s.sort_stash([M_BAND], false)
+    let ids: Vec<u32> = []
+    for i in 0..6u64 { ids.push(s.pro.stash[i].id) }
+    assert ids[0] == G_PISTOL && ids[1] == G_REVOLVER && ids[2] == M_BAND && ids[3] == T_DUCAT && ids[4] == X_TIN && ids[5] == 0
+    s.sort_stash([M_BAND], true)
+    assert s.pro.stash[0].id == G_REVOLVER && s.pro.stash[1].id == T_DUCAT && s.pro.stash[2].id == M_BAND && s.pro.stash[3].id == G_PISTOL && s.pro.stash[4].n == 5
+}
+
+test "what somebody still wants counts what is already there" {
+    let s = Sim.new(9)
+    let all = s.needed()
+    assert all.len() > 0
+    let w = all[0]
+    s.pro.stash[9] = item(w.id, w.need)
+    let short = false
+    for q in s.shopping() { if q.id == w.id { short = true } }
+    let still = false
+    for q in s.needed() { if q.id == w.id { still = q.have >= q.need } }
+    assert !short && still
+}

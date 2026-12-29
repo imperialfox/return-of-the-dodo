@@ -61,6 +61,10 @@ There is no hurry. A job you have begun stays up until it is done, and a finishe
 | Never there | Stay out for a minute and a half, retire nobody, and come home. | 100 rupees, Flask of tea | After 1 escape |
 | Magpie | Find twelve things in one trip, and come home with whatever fits. | 90 rupees | After 1 escape |
 | Loose change | Pick up sixty rupees in one trip and bring them home. Drawers count. So do pockets. | 75 rupees | After 1 escape |
+| The captain's compliments | Look into the Great Cabin of the wrecked ship and come home. She would like to know what the curtains were. | 240 rupees, Roof-tin cuirass | After 3 escapes |
+| Wet feet | Go as far as the Sandbars and come home. She has never seen the sea from the other side. | 160 rupees, Rum tonic | After 3 escapes |
+| House call | Call at the Old Stone House in the mangrove swamp and come home. Wipe your feet first. Then again after. | 150 rupees, 2 Rope | After 2 escapes |
+| Jellied | Call at the Eel Smoker's in the mangrove swamp and come home. Do not bring any. | 140 rupees, Rum tonic | After 2 escapes |
 <!-- end -->
 
 ## Worth knowing

@@ -13,11 +13,20 @@ The question is always the same one: one more building, or home now?
 ## Being shown round
 <!-- also: tutorial lesson guide training learn teach show me skip practice repeat first time help new player -->
 
-A new dodo is asked whether to be shown. Say yes, and a card at the top of the screen asks for one thing at a time: a quiet trip to the beach with one crate, one clerk and one way out, then a turn round the Nest. A gold sign points the way.
+A new dodo is asked whether to be shown. Say yes, and a card at the top of the screen asks for one thing at a time, on a quiet trip to the beach with one crate, one clerk and one way out. A gold sign points the way. It teaches six controls: walk, run, use, creep, peck and fire. After that the island is yours to work out.
 
 - Nothing of yours can be lost on that trip. Go extinct, and the hatch is still there. Come home, and it counts like any other.
 - "Skip the lesson" is in the pause menu.
 - To take it later, or again, open "How to play" and press "The first trip again". Your own dodo waits where it is, and nothing from the lesson comes back with you.
+
+## Tips
+<!-- also: hint hints advice advise why did i die how did i die same way again stuck -->
+
+The game says little unless you ask.
+
+- Dodging, reloading, mending, throwing, your pockets and the map are each named once, when you first need them, and not at all if you have found them yourself.
+- After a death, "Any advice?" says what to do about whatever got you. Die the same way twice running, and it is said without asking.
+- "How to play" in the pause menu lists every control, and this wiki answers the rest.
 
 ## Before you go up
 <!-- also: prepare loadout equip pack -->
@@ -27,7 +36,7 @@ A new dodo is asked whether to be shown. Say yes, and a card at the top of the s
 - Pick where to go and how rough it will be [at the hatch](nest.md). Start with the Cane Coast. Gentle also marks the ways out.
 
 ## Your first ten minutes
-<!-- also: strategy advice -->
+<!-- also: strategy advice start quiet empty nobody around -->
 
 1. You surface on the south shore, near the fishing village of Trou Rouille. Open the map.
 2. Search the village houses. Two or three clerks are usually about, so look before you walk in.

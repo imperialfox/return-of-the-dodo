@@ -3,8 +3,9 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump';
+EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land'; EV[70] = 'vault'; EV[71] = 'prank'; EV[74] = 'huff'; EV[72] = 'tune'; EV[73] = 'shatter';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
+EV[75] = 'splinter';
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -252,6 +253,23 @@ export class Sound {
     if (a === 3) this.tone(o, 'sine', f * 2.41 * j, f * 2.39 * j, 0.5, 0.16, 0.004);
   }
 
+  /** Down on both feet, on the ground `a`, `b` hard (0 to 1): a soft weight, and what the ground says to it. Water takes the thud away. */
+  land(v, p, a, b) {
+    const o = this.out(v * (0.16 + 0.34 * b), p), j = rnd(0.94, 1.06), wet = a === 5;
+    if (!wet) { this.tone(o, 'sine', 118 * j, 46, 0.12, 1); this.hiss(o, 'lowpass', 640, 170, 0.7, 0.09, 0.8, 0, 0.004); }
+    if (a === 3 || a === 6) this.tone(o, 'triangle', 205 * j, 120, 0.1, 0.5, 0.004); // boards answer
+    this.step(v, p, a, 1); if (wet) this.step(v * 0.7, p, a, 1);
+  }
+
+  /** The dodo's own breath, `b` how hard: 0 in, 1 out, 2 out under a load, 3 the push into a sprint. Close by and soft, as it comes round again and again. */
+  huff(v, p, a, b) {
+    const o = this.out(v * (a === 3 ? 0.3 : 0.05 + 0.13 * b), p), j = rnd(0.92, 1.09);
+    if (a === 3) { this.hiss(o, 'lowpass', 1500 * j, 320, 0.8, 0.1, 0.9, 0, 0.006); this.hiss(o, 'bandpass', 420 * j, 1250, 0.9, 0.17, 0.8, 0.03, 0.05); return; } // feet, then feathers
+    if (a === 0) { this.hiss(o, 'bandpass', 1500 * j, 2300, 1.3, 0.13, 0.55, 0, 0.06); return; }
+    this.hiss(o, 'bandpass', (a === 2 ? 900 : 1250) * j, a === 2 ? 420 : 640, 1.1, 0.2, 1, 0, 0.035);
+    this.tone(o, 'triangle', (a === 2 ? 235 : 330) * j, a === 2 ? 170 : 265, 0.11, a === 2 ? 0.3 : 0.14, 0.01, 0.03);
+  }
+
   /** A lantern: 0 blown out, a breath and then nothing, 1 lit again, a match that scratches and catches. */
   puff(v, p, a) {
     const o = this.out(Math.max(v, 0.15) * 0.7, p);
@@ -283,14 +301,15 @@ export class Sound {
   step(v, p, a, b) {
     const foe = a >= 10, s = Math.round(a) % 10, who = foe ? Math.floor(a / 10) - 1 : -1, o = this.out(v * (0.1 + b * 0.34) * (foe ? 1.35 : 0.8), p), j = rnd(0.88, 1.14);
     if (s === 0) this.hiss(o, 'bandpass', 1500 * j, 900, 0.8, 0.07, 0.6, 0, 0.012);
-    else if (s === 1) this.hiss(o, 'lowpass', 900 * j, 300, 0.8, 0.07, 0.9, 0, 0.004);
-    else if (s === 2) this.hiss(o, 'bandpass', 2300 * j, 1300, 0.6, 0.09, 0.45, 0, 0.02);
-    else if (s === 3) { this.hiss(o, 'bandpass', 1900 * j, 1200, 2, 0.03, 0.7); this.tone(o, 'sine', 170 * j, 90, 0.05, 0.5); }
+    else if (s === 1) { this.hiss(o, 'lowpass', 1000 * j, 300, 0.8, 0.08, 1.7, 0, 0.004); this.tone(o, 'sine', 150 * j, 80, 0.05, 0.3); }
+    else if (s === 2) { this.hiss(o, 'bandpass', 2600 * j, 1400, 0.7, 0.17, 0.19, 0, 0.045); this.hiss(o, 'bandpass', 4200 * j, 3000, 1, 0.09, 0.08, 0.07, 0.03); } // sand gives, and runs back into the hole
+    else if (s === 3) { for (const [t, k] of [[0, 1], [0.022, 0.6]]) { this.hiss(o, 'bandpass', 3300 * j, 2600, 3, 0.02, 2.2 * k, t, 0.001); this.tone(o, 'triangle', 1050 * j, 880, 0.035, 0.6 * k, t, 0.001); } this.tone(o, 'sine', 170 * j, 90, 0.04, 0.35); } // stone: claws, and nothing gives
     else if (s === 4) { this.hiss(o, 'highpass', 2800 * j, 4000, 0.7, 0.09, 0.5, 0, 0.01); this.hiss(o, 'highpass', 3600, 5000, 0.7, 0.05, 0.3, 0.05); }
-    else if (s === 5) { this.hiss(o, 'bandpass', 700 * j, 1700, 1.4, 0.16, 0.9, 0, 0.02); this.tone(o, 'sine', 380 * j, 720, 0.07, 0.2, 0.05); }
+    else if (s === 5) { if (b > 0.6) { this.hiss(o, 'lowpass', 1400 * j, 380, 0.7, 0.2, 0.9, 0, 0.012); for (let i = 0; i < 3; i++) this.hiss(o, 'bandpass', rnd(1800, 3600), 1500, 5, 0.03, 0.5, 0.1 + i * rnd(0.03, 0.06)); } this.hiss(o, 'bandpass', 700 * j, 1700, 1.4, 0.16, 0.9, 0, 0.02); this.tone(o, 'sine', 380 * j, 720, 0.07, 0.2, 0.05); }
     else if (s === 7) { this.hiss(o, 'highpass', 2400 * j, 3600, 0.8, 0.05, 0.8, 0, 0.004); for (let i = 0; i < 4; i++) this.hiss(o, 'bandpass', rnd(2600, 5200), 2200, 3, 0.018, rnd(0.5, 1.1), 0.02 + i * rnd(0.014, 0.03), 0.002); } // dry leaves
-    else if (s === 8) this.hiss(o, 'lowpass', 420 * j, 180, 0.7, 0.1, 0.5, 0, 0.02); // moss
-    else { this.tone(o, 'triangle', 210 * j, 95, 0.08, 0.9); this.hiss(o, 'bandpass', 800, 500, 1.5, 0.04, 0.4); if (Math.random() < 0.22) { this.tone(o, 'sawtooth', 340 * j, 460 * j, 0.13, 0.07, 0.05, 0.04); this.tone(o, 'sawtooth', 460 * j, 390 * j, 0.09, 0.05, 0.17, 0.02); } } // boards, and now and then one that creaks
+    else if (s === 8) this.hiss(o, 'lowpass', 420 * j, 180, 0.7, 0.1, 1, 0, 0.02); // moss
+    else if (s === 9) { this.hiss(o, 'lowpass', 620 * j, 190, 0.8, 0.09, 0.95, 0, 0.006); this.hiss(o, 'bandpass', 380 * j, 1500, 5, 0.13, 0.95, 0.07, 0.05); this.tone(o, 'sine', 240 * j, 560, 0.05, 0.3, 0.15, 0.01); } // mud: in it goes, and then it has to come out again
+    else { this.tone(o, 'sine', 104 * j, 52, 0.13, 0.7 + 0.6 * b, 0.004); this.tone(o, 'triangle', 330 * j, 205, 0.09, 1.6, 0, 0.002); this.hiss(o, 'bandpass', 800, 500, 1.5, 0.04, 1); if (Math.random() < 0.22) { this.tone(o, 'sawtooth', 340 * j, 460 * j, 0.13, 0.07, 0.05, 0.04); this.tone(o, 'sawtooth', 460 * j, 390 * j, 0.09, 0.05, 0.17, 0.02); } } // boards, and now and then one that creaks
     if (foe) this.tread(o, who, j);
   }
   tread(o, who, j) {
@@ -303,6 +322,12 @@ export class Sound {
   dodge(v, p, a) {
     if (a === 1) { const o = this.out(Math.max(v, 0.2) * 0.55, p); this.hiss(o, 'bandpass', 700, 3000, 0.9, 0.24, 0.8, 0, 0.03); this.tone(o, 'sine', 130, 60, 0.09, 0.9); for (let i = 0; i < 3; i++) this.hiss(o, 'bandpass', rnd(1200, 2000), 700, 1.5, 0.035, 0.5, 0.03 + i * 0.05); return; } // off out of a roll
     const o = this.out(0.5, 0); this.hiss(o, 'bandpass', 500, 1900, 0.9, 0.2, 0.7, 0, 0.05); this.hiss(o, 'lowpass', 700, 200, 0.8, 0.1, 0.7, 0.2); }
+  /** Over something low: a push off the ground and two beats of short wings. Coming down (`a` is 1) is a landing like any other, and not heard from here. */
+  vault(v, p, a) {
+    if (a) return; const o = this.out(Math.max(v, 0.2) * 0.6, p), j = rnd(0.94, 1.06);
+    this.tone(o, 'sine', 120 * j, 70, 0.07, 0.6); this.hiss(o, 'bandpass', 1300 * j, 700, 1.2, 0.05, 0.5);
+    for (const t of [0.05, 0.17]) { this.hiss(o, 'bandpass', 520 * j, 1500, 0.9, 0.09, 0.9 - t, t, 0.03); this.hiss(o, 'lowpass', 420, 190, 0.8, 0.08, 0.7, t + 0.04, 0.02); }
+  }
   /** `a` is an item id for a dodo, whose hands are heard step by step (see `hands`), and a gun number for the staff, who get two of them. */
   reload(v, p, a, b) { if (b) { this.hands(v, p, a, 0); this.hands(v, p, a, 1, 0.55); } }
   loaded(v, p, a) { if (a) this.hands(v, p, a === 53 ? 6 : a, 5); else { const o = this.out(v * 0.55, p); this.tone(o, 'triangle', 260, 150, 0.05, 0.8); this.hiss(o, 'bandpass', 3100, 2300, 5, 0.035, 1); } }
@@ -347,6 +372,13 @@ export class Sound {
     if (a === 2) { for (let i = 0; i < 6; i++) this.squawk(v * (0.3 + i * 0.06), p, 1500 + i * 130, 1100 + i * 130, 0.045, i * 0.07); return; } // a Tracker about to spring
     const o = this.out(v * 0.9, p); for (const t of [0, 0.22]) { this.hiss(o, 'bandpass', 520, 240, 1.6, 0.17, 1.2, t, 0.02); this.tone(o, 'sawtooth', 92, 62, 0.16, 0.35, t); } }
   crash(v, p) { const o = this.out(v, p, 0.3); this.tone(o, 'sine', 110, 34, 0.35, 1.2); this.hiss(o, 'lowpass', 2400, 180, 0.7, 0.35, 1); for (let i = 0; i < 5; i++) this.hiss(o, 'bandpass', rnd(700, 2600), 600, 3, 0.05, 0.5, 0.05 + i * rnd(0.03, 0.07)); }
+  /** Wood giving way: `a` what (0 a fence, 1 a barrel, 2 a crate, 3 a stack), `b` how far gone it is now. At 3 it comes down. */
+  splinter(v, p, a, b) {
+    const o = this.out(v * (b >= 3 ? 0.85 : 0.6), p, 0.12), low = [1.35, 1.1, 1, 0.82][a] || 1, n = b >= 3 ? 7 : 3;
+    this.hiss(o, 'bandpass', 2700 * low, 900, 1.6, 0.05, 1.1); this.tone(o, 'triangle', 420 * low, 130, 0.06, 0.8);
+    for (let i = 0; i < n; i++) { const at = 0.02 + i * rnd(0.025, 0.055), f = rnd(500, 1500) * low; this.hiss(o, 'bandpass', f * 1.6, f, 5, 0.035, 0.8, at); this.tone(o, 'triangle', f * 0.6, f * 0.35, 0.05, 0.35, at); }
+    if (b >= 3) { this.tone(o, 'sine', 150 * low, 55, 0.16, 0.9, 0.04); this.hiss(o, 'lowpass', 1300, 250, 0.7, 0.4, 0.5, 0.06, 0.03); }
+  }
   open(v, p) { const o = this.out(0.5, p); this.tone(o, 'sawtooth', 130, 210, 0.16, 0.10, 0, 0.05); this.hiss(o, 'bandpass', 1000, 1700, 2.5, 0.16, 0.4, 0, 0.05); this.tone(o, 'triangle', 190, 100, 0.08, 0.7, 0.16); }
   reveal(v, p, a) { const o = this.out(0.24, 0), n = [72, 76, 79, 84][Math.round(a)] || 72; this.tone(o, 'triangle', hz(n), hz(n), 0.09 + a * 0.07, 0.6); if (a >= 2) this.tone(o, 'triangle', hz(n + 7), hz(n + 7), 0.3, 0.45, 0.07); if (a >= 3) this.tone(o, 'triangle', hz(n + 12), hz(n + 12), 0.5, 0.4, 0.15); }
   /** Something into a pocket. `b` is what it is made of (`stuff` in game/app/fidget.blood), and in its tenths how many came just before: each a little higher. */
@@ -366,6 +398,23 @@ export class Sound {
   /** A turn for no reason: feathers, and a pleased word at the end of it. */
   hat(v, p) { const o = this.out(v * 0.3, p); this.hiss(o, 'bandpass', 500, 1700, 1.1, 0.34, 0.6, 0, 0.1); this.hiss(o, 'lowpass', 420, 160, 0.8, 0.07, 0.5, 0.62, 0.01); }
   twirl(v, p, a) { const o = this.out(v * 0.34, p); this.hiss(o, 'bandpass', 600, 2100, 1, 0.3, 0.7, 0, 0.12); if (a === 2) for (let i = 0; i < 4; i++) this.hiss(o, 'bandpass', 900, 500, 1.2, 0.05, 0.7, 0.06 + i * 0.07, 0.01); this.squawk(v * 0.15, p, a === 1 ? 700 : 620, a === 2 ? 1010 : 880, 0.08, 0.40); this.tone(o, 'sine', 140, 80, 0.06, 0.7, 0.47); }
+  /** Two dodos meeting, and the little noises of an emote. The tenths of `a` say who, as no two dodos sound quite alike. */
+  prank(v, p, a, b) {
+    const what = Math.floor(a + 0.001), j = [1, 1.16, 0.88, 1.3][Math.round((a - what) * 10)] * rnd(0.95, 1.06), o = this.out(v * 0.4, p), say = (g, f, t, l, at) => this.squawk(v * g, p, f * j, t * j, l, at);
+    const feathers = (g, len, at = 0) => this.hiss(o, 'bandpass', 620, 1700, 1, len, g, at, 0.03), thud = (g, at = 0) => { this.tone(o, 'sine', 130, 50, 0.12, g, at); this.hiss(o, 'lowpass', 700, 180, 0.7, 0.09, g * 0.8, at, 0.004); };
+    if (what === 0) { thud(0.5 * b); feathers(0.5, 0.22, 0.03); say(0.26 + 0.2 * b, 560, 1180, 0.09, 0.02); say(0.22 + 0.16 * b, 1020, 430, 0.2, 0.13); } // affronted
+    else if (what === 50) { thud(0.35 * b); feathers(0.35, 0.18); }
+    else if (what === 51) { thud(0.9 * b); feathers(0.5, 0.3, 0.02); say(0.12 * b, 520, 300, 0.16, 0.06); }
+    else if (what === 52) { this.hiss(o, 'bandpass', 380 * j, 260, 0.9, 0.22, 0.7 * b, 0, 0.05); this.hiss(o, 'highpass', 2600, 1800, 0.6, 0.12, 0.14 * b, 0.05, 0.03); } // a heavy bird over gravel
+    else if (what === 1) { say(0.13, 660, 940, 0.09, 0.05); say(0.12, 760, 1080, 0.12, 0.2); }
+    else if (what === 7) { for (let i = 0; i < 9; i++) feathers(0.75 - i * 0.03, 0.07, 0.3 + i * 0.125); say(0.13, 480, 1050, 0.5, 0.75); }
+    else if (what === 13 || what === 14) say(0.12, 600, 900, 0.13, 0.1);
+    else if (what === 15) { this.hiss(o, 'bandpass', 1900 * j, 900, 0.8, 0.05, 1.4, 0, 0.002); thud(0.5); say(0.15, 800, 1300, 0.09, 0.12); this.squawk(v * 0.13, p, 950, 1450, 0.1, 0.24); }
+    else if (what === 16) { feathers(0.8, 0.5); say(0.12, 420, 330, 0.4, 0.15); this.squawk(v * 0.1, p, 520, 390, 0.45, 0.3); }
+    else if (what === 9) say(0.12, 820, 1150, 0.08, 0.15);
+    else if (what === 10) say(0.2, 980, 210, 0.5, 0);
+    else if (what === 12) { feathers(0.6, 0.3); say(0.13, 330, 420, 0.28, 0.2); }
+  }
   /** The loudest thing a dodo can say, twice: two reeds that do not agree. */
   honk(v, p) { const o = this.out(Math.max(v, 0.3) * 0.8, p, 0.35), j = rnd(0.94, 1.06); for (const [t, l] of [[0, 0.15], [0.21, 0.36]]) { for (const [f, g] of [[233, 0.5], [294, 0.42], [471, 0.14]]) this.tone(o, 'sawtooth', f * j, f * j * 0.9, l, g, t, 0.02); this.hiss(o, 'bandpass', 900, 620, 3, l, 0.35, t, 0.02); } }
   equip() { const o = this.out(0.5, 0); this.hiss(o, 'bandpass', 800, 1700, 1, 0.14, 0.7, 0, 0.03); this.hiss(o, 'bandpass', 2700, 2100, 6, 0.04, 0.8, 0.13); }
@@ -444,6 +493,18 @@ export class Sound {
     const o = this.out(Math.max(v, 0.12) * 1.25, p, 0.55), j = rnd(0.92, 1.06);
     this.hiss(o, 'lowpass', 5200 * j, 110, 0.6, 0.75, 1.3); this.tone(o, 'sine', 150 * j, 26, 0.6, 1.5); this.tone(o, 'triangle', 310, 40, 0.12, 0.8); this.hiss(o, 'lowpass', 480, 60, 0.7, 1.5, 0.8, 0.08, 0.05);
     for (let i = 0; i < 6; i++) this.hiss(o, 'bandpass', rnd(900, 3200), 700, 3, 0.04, 0.25, 0.35 + i * rnd(0.05, 0.13));
+  }
+  /** A music box in a pocket: one note a step, always the same sixteen, and a comb with a tooth missing. */
+  tune(v, p, i) {
+    const n = [76, 79, 84, 83, 79, 76, 77, 74, 72, 76, 79, 77, 74, 0, 71, 72][i & 15], o = this.out(Math.max(v, 0.2) * 0.42, p, 0.12);
+    this.hiss(o, 'bandpass', 4200, 3600, 6, 0.012, 0.35);
+    if (n) { this.tone(o, 'sine', hz(n + 12), hz(n + 12), 0.5, 0.6, 0, 0.002); this.tone(o, 'triangle', hz(n + 24) * 1.004, hz(n + 24), 0.22, 0.22, 0, 0.002); }
+  }
+  /** Something thin and round that was whole a moment ago. */
+  shatter(v, p) {
+    const o = this.out(Math.max(v, 0.3) * 0.7, p, 0.1);
+    this.hiss(o, 'highpass', 3400, 5600, 0.8, 0.07, 0.8);
+    for (let i = 0; i < 7; i++) this.tone(o, 'triangle', rnd(2600, 5600), rnd(2000, 3400), 0.06, 0.26, 0.01 + i * rnd(0.012, 0.035));
   }
   smash(v, p, a) {
     const o = this.out(v * 0.8, p, 0.15);

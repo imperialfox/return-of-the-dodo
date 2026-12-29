@@ -10,7 +10,7 @@ pub struct ChoreDef {
     pub name: str
     pub text: str
     pub duty: Duty
-    /// Enemy kind (99 is any), item, zone (from `UPLAND` in the highlands) or kind of way out, by duty.
+    /// Enemy kind (99 is any), item, zone (from `UPLAND` in the highlands, `OFFSHORE` at the wreck, `KNEE_DEEP` in the swamp) or kind of way out, by duty.
     pub what: u32
     pub n: u32
     pub cash: u32
@@ -29,7 +29,7 @@ pub const ANYWHERE: u32 = 99
 pub struct Chore { pub row: u32, pub n: u32 }
 
 pub const NAILS: u64 = 3
-pub const CHORES: u64 = 24
+pub const CHORES: u64 = 28
 
 priv fn chore(name: str, text: str, duty: Duty, what: u32, n: u32, cash: u32, gift: u32, gift_n: u32, after: u32, map: u32) -> ChoreDef {
     ChoreDef { name: name.clone(), text: text.clone(), duty, what, n, cash, gift, gift_n, after, map }
@@ -62,6 +62,10 @@ pub fn chore_table() -> Vec<ChoreDef> {
         chore("Never there", "Stay out for a minute and a half, retire nobody, and come home.", .Quiet, 0, 1, 100, F_TEA, 1, 1, ANYWHERE),
         chore("Magpie", "Find twelve things in one trip, and come home with whatever fits.", .Haul, 0, 12, 90, 0, 0, 0, ANYWHERE),
         chore("Loose change", "Pick up sixty rupees in one trip and bring them home. Drawers count. So do pockets.", .Purse, 0, 60, 75, 0, 0, 0, ANYWHERE),
+        chore("The captain's compliments", "Look into the Great Cabin of the wrecked ship and come home. She would like to know what the curtains were.", .Visit, OFFSHORE + 1, 1, 240, V_TIN, 1, 3, REEF),
+        chore("Wet feet", "Go as far as the Sandbars and come home. She has never seen the sea from the other side.", .Visit, OFFSHORE + 5, 1, 160, M_RUM, 1, 3, REEF),
+        chore("House call", "Call at the Old Stone House in the mangrove swamp and come home. Wipe your feet first. Then again after.", .Visit, KNEE_DEEP + 3, 1, 150, X_ROPE, 2, 2, SWAMP),
+        chore("Jellied", "Call at the Eel Smoker's in the mangrove swamp and come home. Do not bring any.", .Visit, KNEE_DEEP + 4, 1, 140, M_RUM, 1, 2, SWAMP),
     ]
 }
 
@@ -129,7 +133,7 @@ fn Sim.chore_home(mut s: Sim) {
     if s.on_loan() || s.pro.chores.len() == 0 { return }
     let t = chore_table()
     let way = if s.exit >= 0 { s.world.exits[s.exit.to_u64()].kind } else { 99u32 }
-    let base: u32 = if s.world.map == HIGH { UPLAND } else { 0 }
+    let base = first_zone(s.world.map)
     for k in 0..s.pro.chores.len() {
         let i = s.pro.pinned(k)
         if i < 0 { continue }
@@ -169,7 +173,7 @@ fn Sim.pin_chores(mut s: Sim, seed: u64, old: [u32]) {
         if s.pro.chores[k].row != 0 { continue }
         let fit: Vec<u32> = []
         for i in 0..t.len() {
-            if t[i].after > s.pro.escapes || among(old, i.to_u32() + 1) { continue }
+            if t[i].after > s.pro.escapes || among(old, i.to_u32() + 1) || t[i].map != ANYWHERE && !s.pro.may_go(t[i].map) { continue }
             let like = false
             for j in 0..NAILS { let q = s.pro.pinned(j); if q >= 0 && t[q.to_u64()].duty == t[i].duty { like = true } }
             if !like { fit.push(i.to_u32() + 1) }

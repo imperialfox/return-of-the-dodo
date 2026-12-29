@@ -10,7 +10,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
   await step(5);
   await page.evaluate((boss) => {
     const t = dodo.take(0), j = JSON.parse(t.slice(t.indexOf('{'))), it = (id, n, load = 0, round = 0) => ({ id, n, cond: 1, load, round });
-    if (boss) { j.pro.worn[0] = it(4, 1, 20, 10); j.pro.worn[2] = it(16, 1); j.pro.pack[0] = it(10, 60); j.pro.pack[1] = it(11, 3); j.pro.pack[2] = it(10, 60); j.pro.pack[3] = it(12, 3); j.pro.pack[4] = it(12, 3); }
+    if (boss) { j.pro.worn[0] = it(4, 1, 20, 10); j.pro.worn[2] = it(16, 1); j.pro.pack[0] = it(10, 60); j.pro.pack[1] = it(11, 5); j.pro.pack[2] = it(10, 60); j.pro.pack[3] = it(12, 3); j.pro.pack[4] = it(12, 3); }
     const b = JSON.stringify(j); let h = 0xcbf29ce484222325n;
     for (let i = 0; i < b.length; i++) h = ((h ^ BigInt(b.charCodeAt(i))) * 0x100000001b3n) & 0xffffffffffffffffn;
     if (!dodo.give(0, `DODO 1 ${h} ${b}`)) throw new Error('the prepared save was refused');
@@ -18,7 +18,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
   const read = () => page.evaluate(() => { const v = dodo.g.floats('probe', 9, 256), d = Array.from(v.data.slice(0, v.n)); return { x: d[0], z: d[1], hp: d[2], t: d[4], kills: d[8], escapes: d[9], screen: dodo.state[0], phase: dodo.state[6], mobs: Array.from({ length: d[11] }, (_, i) => { const q = 12 + i * 6; return { i, x: d[q], z: d[q + 1], hp: d[q + 2], kind: d[q + 3], sx: d[q + 4], sy: d[q + 5] }; }) }; });
   const hit = async (id) => { const p = await page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id); if (!p) throw new Error(`no control ${id}`); await g.click(...p); };
   const warp = async (x, z, t = 0) => { await page.evaluate(([x, z, t]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, t), [x, z, t]); await step(10); };
-  await step(3); await hit(900); await warp(-0.6, 3.4); await g.key('f', 6); await hit(400); await hit(410); await hit(800);
+  await step(3); await hit(900); await warp(-0.6, 3.4); await g.key('f', 6); await hit(400); await hit(410);
 
   if (what === 'boat') {
     await warp(-56.5, -14.3); await g.key('f', 6);
@@ -30,10 +30,10 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
     check(waited >= 20, 'and it took its time', waited);
   }
   if (what === 'cyclone') {
-    await warp(-20, 20, 470); await step(900); let s = await read();
-    check(s.t > 480 && s.phase === 1, 'the wind turns', s.t);
+    await warp(-20, 20, 350); await step(900); let s = await read();
+    check(s.t > 360 && s.phase === 1, 'the wind turns', s.t);
     await g.shot('/tmp/c_turn.jpg');
-    await warp(-20, 20, 779); const h0 = (await read()).hp; await step(300); s = await read();
+    await warp(-20, 20, 539); const h0 = (await read()).hp; await step(300); s = await read();
     check(s.hp < h0 - 3 || s.phase === 3, 'the full cyclone hurts outdoors', [h0, s.hp]);
     await g.shot('/tmp/c_full.jpg');
     for (let k = 0; k < 90 && s.phase === 1; k++) { await step(60); s = await read(); }
@@ -43,15 +43,16 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
   if (what === 'boss') {
     let s = await read(), b = s.mobs.find((m) => m.kind === 4);
     check(!!b, 'the Factor is on the island');
-    let mends = 0, shots = 0, down = false, seen = 0;
-    for (let k = 0; k < 400 && b; k++) {
+    let mends = 0, shots = 0, down = false, seen = 0, had = 1e9, dull = 0;
+    for (let k = 0; k < 700 && b; k++) {
       s = await read(); b = s.mobs[b.i];
       if (b.hp <= 0 || s.phase !== 1) break;
-      // Badly hurt: break off, mend out of sight, come back. What a careful player does.
-      if (s.hp < 55) { if (down) { await page.mouse.up(); down = false; } await warp(-30, 52, 5); mends++; for (let q = 0; q < 2; q++) { await g.key('q', 4); await step(200); } continue; }
+      // Badly hurt: break off, mend out of sight, come back. What a careful player does, though this one never steps out of his wedge.
+      if (s.hp < 70) { if (down) { await page.mouse.up(); down = false; } await warp(-30, 52, 5); mends++; for (let q = 0; q < 2; q++) { await g.key('q', 4); await step(200); } continue; }
       const d = Math.hypot(b.x - s.x, b.z - s.z);
-      // Keep a carbine's distance; the walk between is skipped.
-      if (d < 6 || d > 16 || k % 40 === 0) { if (down) { await page.mouse.up(); down = false; } const a = k * 0.7; await warp(b.x + Math.cos(a) * 9, b.z + Math.sin(a) * 9, 5); s = await read(); b = s.mobs[b.i]; }
+      // Keep a carbine's distance and a clear line: nobody goes on firing into a wall. The walk between is skipped.
+      if (b.hp < had) { had = b.hp; dull = 0; } else dull++;
+      if (d < 6 || d > 16 || dull > 12) { dull = 0; if (down) { await page.mouse.up(); down = false; } const a = k * 0.7; await warp(b.x + Math.cos(a) * 9, b.z + Math.sin(a) * 9, 5); s = await read(); b = s.mobs[b.i]; }
       await page.mouse.move((b.sx + 1) * 640, (1 - b.sy) * 360);
       if (!down) { await page.mouse.down(); down = true; }
       await step(8); shots++;

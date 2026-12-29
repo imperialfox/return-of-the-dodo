@@ -27,12 +27,12 @@ test "every small job can be read, done somewhere and is worth doing" {
     assert t.len() == CHORES
     for d in t {
         assert d.name.len() > 0 && d.text.len() > 0 && d.n > 0 && d.cash > 0 && (d.gift == 0) == (d.gift_n == 0) && !is_gun(d.gift)
-        assert chore_at(d, 0) || chore_at(d, HIGH)
+        assert chore_at(d, 0) || chore_at(d, HIGH) || chore_at(d, REEF) || chore_at(d, SWAMP)
         // Goods fetch more here than from the trader, even on a day he is short of them.
         if d.duty == .Bring { assert d.cash > (s.defs[d.what.to_u64()].value.to_f32() * d.n.to_f32() * EAGER).to_u32() }
         if d.duty == .Visit {
             let w = world_of(d.map)
-            assert (d.what >= UPLAND) == (d.map == HIGH) && (d.what % UPLAND).to_u64() < w.zones.len()
+            assert d.what >= first_zone(d.map) && (d.what - first_zone(d.map)).to_u64() < w.zones.len()
         }
         if d.duty == .Leave && d.what == 2 { assert d.cash > FARE }
     }

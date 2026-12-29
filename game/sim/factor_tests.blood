@@ -1,0 +1,246 @@
+/// The Factor: his shot can be stepped out of or hidden from, he is soft with his gun open, and his money can be knocked out of his hand.
+namespace sim
+
+/// The dodo and the Factor on the open floor of the test room, `gap` metres apart, and as many clerks beside him.
+priv fn office(gap: f32, clerks: u64) -> Sim {
+    let s = Sim.test_room(3)
+    s.mobs.clear()
+    s.god = false
+    s.foe_pot = 99.0
+    s.me.x = -2.0
+    s.me.z = 7.0
+    s.add_mob(FACTOR, -2.0, 7.0 - gap, -2.0, 7.0 - gap, 2.0, 0)
+    for k in 0..clerks { s.add_mob(CLERK, -5.0 + k.to_f32() * 6.0, 6.0 - gap, 0.0, 0.0, 2.0, 0) }
+    s.mobs[0].yaw = 0.0
+    s.mobs[0].notice = 1.0
+    move s
+}
+
+test "he shoots at where the dodo was once he has made up his mind, so a step aside is enough" {
+    for mode in 0..3u32 {
+        let hurt: u32 = 0
+        for seed in 0..12u64 {
+            let s = office(5.5, 0)
+            s.rng = Rng.new(seed)
+            let shot = false
+            let turned: f32 = 0.0
+            let yaw: f32 = 0.0
+            for _i in 0..240u64 {
+                let w = idle_intent()
+                if s.mobs[0].committed() {
+                    if yaw == 0.0 { yaw = s.mobs[0].yaw + 10.0 }
+                    turned = maxf(turned, (s.mobs[0].yaw + 10.0 - yaw).abs())
+                    if mode == 1 { w.mx = 1.0; w.sprint = true }
+                    if mode == 2 && s.mobs[0].aim > 0.85 { w.mx = 1.0; w.dodge = true }
+                }
+                s.tick(w)
+                if s.mobs[0].load < 2 { shot = true }
+                if shot && s.shots.len() == 0 { break }
+            }
+            assert shot && turned < 0.001
+            if s.me.hp < 100.0 { hurt += 1 }
+        }
+        // Standing still always hurts. Moving seldom does: the edge of it is thin.
+        assert if mode == 0 { hurt == 12 } else { hurt <= 5 }
+    }
+}
+
+test "something waist high stops all of it" {
+    let s = office(6.0, 0)
+    s.world.square(.Sandbag, -2.0, 6.0, 0, 1.2, 0.4, 0.9)
+    s.world.index()
+    for _i in 0..200u64 { s.tick(idle_intent()); if s.mobs[0].load < 2 && s.shots.len() == 0 { break } }
+    assert s.mobs[0].load < 2 && s.me.hp == 100.0
+}
+
+test "two barrels, then he opens it where he stands, and takes far more while it is open" {
+    let s = office(6.0, 0)
+    s.bend(C_MORTAL, true)
+    let open: f32 = 0.0
+    let far: f32 = 0.0
+    let at = p2(0.0, 0.0)
+    for _i in 0..900u64 {
+        s.me.hp = 100.0
+        s.tick(idle_intent())
+        if s.mobs[0].open_gun() {
+            if open == 0.0 { at = p2(s.mobs[0].x, s.mobs[0].z) }
+            open += TICK
+            far = maxf(far, dist(at.x, at.z, s.mobs[0].x, s.mobs[0].z))
+        } else if open > 0.0 { break }
+    }
+    assert open > 2.0 && far < 0.5 && s.mobs[0].load == 2
+    let took: Vec<f32> = []
+    for loading in [false, true] {
+        let q = office(6.0, 0)
+        if loading { q.mobs[0].load = 0; q.mobs[0].reload = 1.0 }
+        let was = q.mobs[0].hp
+        q.hit_mob(0, 20.0, 1, false, 0.0, -1.0)
+        took.push(was - q.mobs[0].hp)
+    }
+    assert took[1] > took[0] * 1.6
+}
+
+test "he pays two clerks, who hurry and are not put off, until the time is up" {
+    let s = office(6.0, 3)
+    let up: f32 = 0.0
+    for _i in 0..600u64 {
+        s.me.hp = 100.0
+        s.tick(idle_intent())
+        if s.mobs[0].paying() { up += TICK } else if up > 0.0 { break }
+    }
+    assert up > 1.0
+    let paid: u32 = 0
+    for m in s.mobs { if m.hurried() { paid += 1; assert m.kind == CLERK && m.rush() > 1.2 } }
+    assert paid == 2
+    for i in 1..s.mobs.len() {
+        if !s.mobs[i].hurried() { continue }
+        s.hit_mob(i, 40.0, 1, true, 0.0, -1.0)
+        assert s.mobs[i].flinch == 0.0 && s.mobs[i].mood != .Flee
+        break
+    }
+    for _i in 0..(OVERTIME / TICK).to_u64() + 5 { s.me.hp = 100.0; s.tick(idle_intent()) }
+    for m in s.mobs { assert !m.hurried() }
+}
+
+test "a hit while the purse is up and nobody is paid; the money is on the floor" {
+    let s = office(6.0, 2)
+    for _i in 0..600u64 { s.me.hp = 100.0; s.tick(idle_intent()); if s.mobs[0].paying() { break } }
+    assert s.mobs[0].paying()
+    let n = s.caches.len()
+    s.hit_mob(0, 15.0, 0, false, 0.0, -1.0)
+    s.tick(idle_intent())
+    assert !s.mobs[0].paying() && s.caches.len() == n + 1 && s.caches[n].items[0].id == CASH && s.caches[n].items[0].n == WAGES
+    for m in s.mobs { assert !m.hurried() }
+    // And with nobody to pay he never gets it out.
+    let q = office(6.0, 0)
+    for _i in 0..600u64 { q.me.hp = 100.0; q.tick(idle_intent()); assert !q.mobs[0].paying() }
+}
+
+test "below half he empties his drawer once, never at his own feet" {
+    for gap in [2.5f32, 7.0] {
+        let s = office(gap, 0)
+        s.hit_mob(0, breed(FACTOR).hp * 0.58, 9, false, 0.0, -1.0)
+        assert s.mobs[0].hp < s.whole(0) * 0.5 && s.pots.len() == 3
+        for q in s.pots { assert dist(q.tx, q.tz, s.mobs[0].x, s.mobs[0].z) > BLAST_R && q.fuse >= FOE_FUSE }
+        s.hit_mob(0, 20.0, 9, false, 0.0, -1.0)
+        assert s.pots.len() == 3
+    }
+}
+
+test "he will not be shot at from the yard, but he does not hide for ever" {
+    let s = Sim.new(5)
+    s.deploy(5)
+    s.mobs.clear()
+    s.foe_pot = 99.0
+    // Caught out of doors in front of the mill, with his desk inside it.
+    s.add_mob(FACTOR, 31.0, -28.0, 38.0, -44.0, 2.5, 0)
+    s.me.x = 31.0
+    s.me.z = -13.0
+    s.mobs[0].yaw = 0.0
+    s.hit_mob(0, 5.0, 1, false, 0.0, -1.0)
+    let hid: f32 = 0.0
+    for _i in 0..900u64 {
+        s.me.hp = 100.0
+        s.tick(idle_intent())
+        if !s.world.sees(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z) { hid += TICK }
+    }
+    assert hid > 4.0
+    let came = false
+    for _i in 0..3600u64 { s.me.hp = 100.0; s.tick(idle_intent()); if s.mobs[0].mood == .Search || s.mobs[0].mood == .Idle || dist(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z) < 14.0 { came = true; break } }
+    assert came
+}
+
+test "in horde mode he keeps his money and his drawer to himself" {
+    let s = Sim.night_shift(3, 0, 1)
+    s.mobs.clear()
+    s.add_mob(FACTOR, s.me.x, s.me.z + 5.0, s.me.x, s.me.z, 2.0, 0)
+    s.add_mob(CLERK, s.me.x + 1.0, s.me.z + 5.0, s.me.x, s.me.z, 2.0, 0)
+    for i in 0..600u64 { s.me.hp = 100.0; s.tick(idle_intent()); if i == 300 { let h = s.whole(0) * 0.6; s.mobs[0].hp = h; s.hit_mob(0, h * 0.5, 9, false, 0.0, 1.0) }; for m in s.mobs { assert !m.paying() && !m.hurried() }; assert s.pots.len() == 0 }
+}
+
+test "his books are kept with the raid" {
+    let s = Sim.new(3)
+    s.deploy(3)
+    s.mobs.clear()
+    s.add_mob(FACTOR, 38.0, -44.0, 38.0, -44.0, 2.0, 0)
+    s.add_mob(CLERK, 36.0, -44.0, 38.0, -44.0, 2.0, 0)
+    s.hit_mob(0, breed(FACTOR).hp * 0.58, 9, false, 0.0, -1.0)
+    s.mobs[1].paid = .Some(4.0)
+    let q = Sim.new(1)
+    q.load_text(s.save_text()) catch { _ => assert false }
+    assert q.mobs[0].desk_of().drawer && q.mobs[1].hurried()
+}
+
+test "in horde mode he is as tough as he always was" {
+    assert (breed(FACTOR).hp * MILL_SHARE - 330.0).abs() < 0.01
+}
+
+/// The Factor in the mill, alone, having last seen the dodo at one spot while it stands at another.
+priv fn hidden_from(at: P2, last: P2, from: P2) -> Sim {
+    let s = Sim.new(5)
+    s.deploy(5)
+    s.mobs.clear()
+    s.me.x = at.x
+    s.me.z = at.z
+    s.add_mob(FACTOR, from.x, from.z, 38.0, -44.0, 2.0, 0)
+    s.mobs[0].lx = last.x
+    s.mobs[0].lz = last.z
+    s.mobs[0].notice = 1.0
+    s.turn_mood(0, .Combat)
+    move s
+}
+
+test "he throws tins into a room he knows the dodo is in, never at his own feet, and then goes in" {
+    // At the far end of the long hall, heard but not seen.
+    let s = hidden_from(p2(30.0, -31.0), p2(30.0, -32.0), p2(29.5, -39.0))
+    let thrown: u32 = 0
+    let before: u64 = 0
+    let saw = false
+    for _i in 0..1500u64 {
+        s.me.hp = 100.0
+        // Keep it out of his sight for as long as he throws.
+        if thrown < SMOKES { s.mobs[0].sees = false; s.mobs[0].think = 0.5; s.mobs[0].held = 0.0 }
+        before = s.pots.len()
+        s.tick(idle_intent())
+        if s.pots.len() > before { thrown += 1; let q = s.pots[s.pots.len() - 1]; assert dist(q.tx, q.tz, s.mobs[0].x, s.mobs[0].z) > BLAST_R && q.fuse > FOE_FUSE - 0.1 }
+        if s.mobs[0].sees { saw = true; break }
+    }
+    assert thrown >= SMOKES && saw
+}
+
+test "he goes by what he knows, so a dodo that has crept away is not where the tins are" {
+    let s = hidden_from(p2(23.0, -46.0), p2(41.0, -31.5), p2(37.0, -38.0))
+    for _i in 0..900u64 { s.tick(idle_intent()); if s.mobs[0].sees { break }; for q in s.pots { assert dist(q.tx, q.tz, 41.0, -31.5) < 9.0 } }
+}
+
+test "he and his clerks look three times as long as anybody else" {
+    let s = hidden_from(p2(-40.0, 40.0), p2(30.0, -40.0), p2(31.0, -39.0))
+    s.add_mob(CLERK, 32.0, -39.0, 32.0, -39.0, 2.0, 0)
+    s.mobs[1].lx = 30.0
+    s.mobs[1].lz = -40.0
+    assert s.patience(1) == SEARCH
+    let q = s.mobs[0].desk_of()
+    q.met = true
+    s.mobs[0].desk = .Some(q)
+    assert s.patience(1) == HUNT && s.patience(0) == HUNT
+    s.mobs[0].mood = .Dead
+    assert s.patience(1) == SEARCH
+}
+
+test "a trip saved before he learned to do that still loads" {
+    let s = Sim.new(3)
+    s.deploy(3)
+    s.mobs.clear()
+    s.add_mob(FACTOR, 38.0, -44.0, 38.0, -44.0, 2.0, 0)
+    let q = s.mobs[0].desk_of()
+    q.met = true
+    s.mobs[0].desk = .Some(q)
+    let text = s.save_text()
+    let from = text.find_from("{", 0)?
+    let now = text[from..text.len()].clone()
+    let old = now.replace(",\"siege\":null", "").replace(",\"gone\":null", "")
+    assert old.len() < now.len() && !old.contains("siege")
+    let r = Sim.new(1)
+    r.load_text("DODO ${SAVE_VERSION} ${checksum(old)} $old")?
+    assert r.mobs[0].desk_of().met && r.mobs[0].desk_of().siege is .None
+}

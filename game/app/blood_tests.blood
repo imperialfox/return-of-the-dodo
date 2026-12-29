@@ -215,21 +215,25 @@ test "a hard kill and a big enemy leave more" {
     assert hard > soft * 1.2 && big > soft * 1.2
 }
 
+priv fn rings_in(c: art.Scene) -> u32 { let n: u32 = 0; for b in c.bits { if b.kind == .Ripple || b.kind == .Ring { n += 1 } }; n }
+
 test "whoever wades leaves rings, but an animal nobody sees does not" {
     let s = outside()
     let c = scene_at(mut s)
     c.bits.clear()
     c.react(s, event(.Step, -52.0, 36.0, 5.0, 0.5))
-    assert c.bits.len() == 1 && c.bits[0].kind == .Ripple
+    // And a splash with it.
+    assert rings_in(c) == 1 && c.bits[0].kind == .Ripple && c.bits.len() > 1
+    let all = c.bits.len()
     // Behind the dodo's back and far off.
     c.react(s, event(.Step, 40.0, -40.0, 15.0, 0.65))
-    assert c.bits.len() == 1
+    assert c.bits.len() == all
     c.react(s, event(.Step, s.me.x, s.me.z + 0.5, 15.0, 0.65))
-    assert c.bits.len() == 2
+    assert c.bits.len() == all + 1 && rings_in(c) == 2
     // The two plainest levels keep to one plain ring.
     c.detail = 1
     c.react(s, event(.Step, -52.0, 36.0, 5.0, 0.5))
-    assert c.bits[2].kind == .Ring
+    assert c.bits[all + 1].kind == .Ring
 }
 
 test "a hit glints white and a critical one red, and a volley makes one tick" {

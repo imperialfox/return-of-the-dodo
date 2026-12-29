@@ -24,6 +24,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
     await g.step(20); if (pad) await press(0); if (touch) await g.tap(5, 5);
   };
   const says = async (s) => (await words(g.page)).some((w) => w.s.includes(s));
+  const inked = async (s, ink) => (await words(g.page)).some((w) => w.s.trim() === s && w.ink === ink);
   const shot = (n) => g.shot(`${out}/horde_${how}_${n}.jpg`);
   const body = (t) => t.slice(t.indexOf('{')).replace(/"latch":\w+/, '');
   const fits = async (what) => {
@@ -48,7 +49,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   await night(0, 0, 0, 22); await stand(-17, 8.6); await shot('bandage'); await stand(-20.2, 10.4); check(await says('Nearly clean'), 'a bandage is found by walking over it');
 
   // Shopping, by standing in front of things.
-  await night(0, 5000, 0, 9); await stand(-3.2, 7); check(await says('Clear the way, 500 rupees'), 'the gate says its price'); await act();
+  await night(0, 499, 0, 9); await stand(-3.2, 7); check(await inked('500', 'ff7a62'), 'a price out of reach is red', (await words(g.page)).slice(-6)); await shot('dear');
+  await night(0, 5000, 0, 9); await stand(-3.2, 7); check(await says('Clear the way') && await says('500'), 'the gate says its price'); await act();
   s = await read(); check(s.cash === 4500, 'a gate is bought', s.cash);
   await stand(-14, -13.7); await act(); s = await read(); check(s.cash === 4000, 'a gun comes off the wall', s.cash); await shot('gun'); { const b = await bar(); check(b.map((q) => q[0]).join() === '1,2,3,7', 'and takes its place on the hotbar', b); }
   await stand(-20.4, -6.6); s = await read(); check(await says('3 parts to find') && s.hp === 80, 'the boiler wants its parts, and the dodo is hungry', s.hp); await shot('cold');
@@ -62,10 +64,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   check(signs >= 3, 'a sign shows over each boiler part from close by', signs);
   await stand(-12, -8); check(!(await says('/3')), 'and no sign says where to take them'); await shot('all');
   await stand(-20.4, -6.6); check(await says('Build the syrup boiler'), 'then it can be built'); await act(); await g.step(30); check(await says('Heating,'), 'and has to be held, briefly'); await alone(4); await stand(-20.4, -6.6); await night(0, 4000, 0, 9); s = await read(); check(s.cash === 4000 && s.hp <= 80, 'for nothing, and no health comes of it yet', [s.cash, s.hp]);
-  await g.step(30); check(await says('Thick syrup: 80 more health, 600 rupees'), 'it sells syrup, engine or no engine'); await shot('built'); await act(); s = await read(); check(s.cash === 3400 && s.hp === 160, 'and syrup is padding', [s.cash, s.hp]); await g.step(90); await shot('plump');
-  await stand(0, 12); check(await says('Fit a Limelight, 10 seconds'), 'the bench works by hand without the engine'); await shot('bench'); await stand(0.7, 2.2); check(await says('Still is cold'), 'and the Rum Still does not');
+  await g.step(30); check(await says('+80 health') && await says('600'), 'it sells syrup, engine or no engine'); await shot('built'); check(await inked('+80 health', '9ccc5a') && await inked('600', 'f0b13e'), 'health in green and its price in yellow', (await words(g.page)).slice(-6)); await act(); s = await read(); check(s.cash === 3400 && s.hp === 160, 'and syrup is padding', [s.cash, s.hp]); await g.step(90); await shot('plump');
+  await stand(0, 12); check(await says('Limelight, 10 seconds'), 'the bench works by hand without the engine'); await shot('bench'); await stand(0.7, 2.2); check(await says('Still is cold'), 'and the Rum Still does not');
   await night(0, 4000, 0, 9);
-  await stand(-9, -13.4); check(await says('Dip your tins in molasses'), 'the molasses offers itself'); await shot('dip');
+  await stand(-9, -13.4); check(await says('Sticky tins'), 'the molasses offers itself'); await shot('dip');
   await stand(17.2, -13.7); check(await says('The urn is cold'), 'no tea before the engine runs'); await act(); check((await read()).cash === 4000, 'and none is charged for');
   // The engine: three parts, one to a room, then a fire, steam and the lever. Nobody is let near while it is tried.
   await stand(9.4, -12.1); check(await says('Engine: 3 parts to find'), 'the engine wants its parts'); await shot('bare');
@@ -81,19 +83,19 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   await stand(-12, 2); for (let i = 0; i < 40 && !(await says('Engine jammed')); i++) { await night(i % 8 ? 0 : 4, 4000, 0, 1); await g.step(60); await stand(9, 4); if (i === 4) { await stand(5.4, -8); await g.step(50); await shot('wreckers'); } }
   check(await says('Engine jammed'), 'the temps jam it if nobody stops them'); await shot('jammed');
   await night(0, 4000, 0, 2); await g.step(20); await stand(9.4, -12.1); check(await says('Get it going again'), 'and it wants restarting by hand'); await act(); await g.step(20); check(await says('Keep them off it'), 'which works');
-  for (let i = 0; i < 20 && !(await says('Throw the lever')); i++) { await alone(1); await stand(9.4, -12.1); }
+  for (let i = 0; i < 30 && !(await says('Throw the lever')); i++) { await alone(1); await stand(9.4, -12.1); }
   check(await says('Throw the lever'), 'and at full steam the lever'); await shot('lever'); await act(); await g.step(60); check(await says('The engine is running'), 'starts it'); await shot('engine'); await night(1, 4000, 0, 2); await g.step(30); await night(0, 4000, 0, 9);
   await stand(17.2, -13.7); await act(); s = await read(); check(s.cash === 3000, 'then tea is served', s.cash); await g.step(2); check(await says('Feet'), 'and shows under the wind');
 
   await stand(-9, -13.4); await act(); s = await read(); check(s.cash === 2600 && await says('sticky already'), 'and tins are dipped once', s.cash);
 
   // The Overseer has a gate of its own.
-  await night(0, 4000, 0, 9); await stand(2, -9.2); check(await says('Clear the way, 700 rupees'), 'the strong room has a gate'); await shot('strong'); await act(); await stand(0.6, -13.7); check(await says('Overseer, 2800 rupees'), 'and one thing in it'); await shot('overseer'); await act(); s = await read(); check(s.cash === 500, 'which takes some saving', s.cash);
+  await night(0, 4000, 0, 9); await stand(2, -9.2); check(await says('Clear the way') && await says('700'), 'the strong room has a gate'); await shot('strong'); await act(); await stand(0.6, -13.7); check(await says('Overseer') && await says('2800'), 'and one thing in it'); await shot('overseer'); await act(); s = await read(); check(s.cash === 500, 'which takes some saving', s.cash);
 
   // The bench and the Rum Still each keep the gun until it is fetched.
-  await alone(1); await night(0, 9000, 1, 9); await stand(0, 12); check(await says('Fit a Limelight, 2 seconds'), 'with power the bench is quick'); await act(); s = await read(); check(s.cash === 8100 && await says('Overseer: '), 'and keeps the gun'); await shot('vice');
+  await alone(1); await night(0, 9000, 1, 9); await stand(0, 12); check(await says('Limelight, 2 seconds'), 'with power the bench is quick'); await act(); s = await read(); check(s.cash === 8100 && await says('Overseer: '), 'and keeps the gun'); await shot('vice');
   await g.step(150); check(await says('Take your'), 'until it is taken'); await act(); await stand(3.4, 11); await shot('lamp');
-  await stand(0.7, 2.2); check(await says('Distil it into') && await says('2500 rupees'), 'the still offers a flavour'); await shot('still'); await act(); s = await read(); check(s.cash === 5600, 'for a price', s.cash); await g.step(280); await shot('distilled');
+  await stand(0.7, 2.2); check(await says('+50% damage') && await says('4000'), 'the still offers a flavour'); await shot('still'); await act(); s = await read(); check(s.cash === 4100, 'for a price', s.cash); await g.step(280); await shot('distilled');
   check(await says('Take your'), 'and that waits as well'); await act(); await g.step(3); check(await says('had enough'), 'once a gun'); await night(1, 4000, 0, 2); await g.step(30); await night(0, 4000, 0, 9);
 
   // A full bar, spent on the button that mends out on the island.

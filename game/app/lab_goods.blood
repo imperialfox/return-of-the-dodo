@@ -116,13 +116,14 @@ priv fn App.lab_chips(mut a: App, b: Box) {
 
 fn App.lab_goods(mut a: App, b: Box) {
     let small = a.ui.small
-    let gap: f32 = 5.0
+    // On a phone everything is as close together as it goes, so that a thumb still gets forty points of each square.
+    let gap: f32 = if small { 2.0 } else { 5.0 }
     let row: f32 = if small { 40.0 } else { 48.0 }
-    let foot: f32 = if small { 54.0 } else { 80.0 }
+    let foot: f32 = if small { 48.0 } else { 80.0 }
     let bar: f32 = if small { 40.0 } else { 40.0 }
     a.lab_chips(rect(b.x, b.y, b.w, bar))
-    let top = b.y + bar + 7.0
-    let room = b.y + b.h - row - foot - 14.0 - top
+    let top = b.y + bar + (if small { 3.0 } else { 7.0 })
+    let room = b.y + b.h - row - foot - (if small { 9.0 } else { 14.0 }) - top
     // Everything on one page, however much there comes to be: squares as large as will fit all of it, so that they do not
     // change size from one kind to the next.
     let n = (sim.ITEM_COUNT - 1).to_u64()

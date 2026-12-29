@@ -43,7 +43,9 @@ pub enum Ev {
     Shot, Dry, Impact, HitMob, Crit, Kill, Hurt, Step, Dodge, Reload, Loaded, Peck, PeckHit, Notice, Alert, Lost,
     Snort, Crash, Open, Reveal, Take, Equip, Heal, Healed, Bell, Boat, Extract, Death, Thunder, Coin, Deny, Quest,
     Build, Rustle, Swap, Drop, Laser, Toss, Blast, Smash, Sneeze, Panic, Rocket, Swing, Whack, Mark, Scratch, Egg,
-    Lit, Lay, Twang, Engine, Twirl, Hat, Honk, Slip, Puff,
+    Lit, Lay, Twang, Engine, Twirl, Hat, Honk, Slip, Puff, Vault, Tune, Shatter,
+    /// Wood has got worse: `a` 0 a fence, 1 a barrel, 2 a crate, 3 a stack, and `b` the look it has now. See frail.blood.
+    Break,
 }
 
 /// Something that just happened, for sound and effects. `a` and `b` depend on `kind`, `who` is the dodo it concerns.
@@ -107,6 +109,10 @@ pub struct Player {
     pub guise: Option<Guise>
     /// Its head round a corner: see peep.blood. Missing in older saves.
     pub peep: Option<Peep>
+    /// On its way over something low: see over.blood. Missing in older saves.
+    pub leap: Option<Leap>
+    /// The tonic it is feeling, if it is: see tonics.blood. Missing in older saves.
+    pub tonic: Option<Tonic>
 }
 
 pub fn new_player(at: P2) -> Player {
@@ -115,7 +121,7 @@ pub fn new_player(at: P2) -> Player {
         sneak: false, sprint: false, ads: 0.0, kick: 0.0, climb: 0.0, shots: 0, cool: 0.0, burst: 0, slot: 0,
         swap: 0.0, reload: 0.0, heal: 0.0, heal_id: 0, peck: 0.0, dodge: 0.0, ddx: 0.0, ddz: 0.0, walked: 0.0,
         hurt: 0.0, hurt_yaw: 0.0, loud: 0.0, aim_x: at.x, aim_z: at.z + 4.0, dead: false, latch: false,
-        fed: FED, meal: 0.0, brisk: 0.0, hid: .None, guise: .None, peep: .None,
+        fed: FED, meal: 0.0, brisk: 0.0, hid: .None, guise: .None, peep: .None, leap: .None, tonic: .None,
     }
 }
 
@@ -192,7 +198,7 @@ pub struct Mob {
     pub looked: Option<Vec<P2>>
     /// What a crowd or a blast is doing to it: see throng.blood.
     pub crush: Option<Crush>
-    /// Only in the test room: another gun than its kind carries, and how many times the usual health. See range.blood.
+    /// Another gun than its kind carries: a clerk's in most places (issue.blood), or whatever was asked for in the test room, and there how many times the usual health (range.blood).
     pub arm: Option<u32>
     pub stout: Option<f32>
     /// Only in the test room: whose side it is on, and which other enemy it is after. See sides.blood.
@@ -203,6 +209,13 @@ pub struct Mob {
     /// Seconds left of burning, and of being drunk, from a distilled gun: see rum.blood.
     pub burn: Option<f32>
     pub tipsy: Option<f32>
+    /// What the Factor keeps track of, and seconds left of a clerk's overtime: see factor.blood.
+    pub desk: Option<Books>
+    pub paid: Option<f32>
+    /// How often the Cartographer has corrected his map: see cartographer.blood. May be missing, as above.
+    pub edition: Option<u32>
+    /// Seconds since a boss began to swing at a dodo that came too close, until he may do it again: see swipe.blood. May be missing, as above.
+    pub swipe: Option<f32>
 }
 
 /// Fixed facts about each enemy kind.
@@ -231,10 +244,10 @@ pub const BREEDS: [Breed; 9] = [
     Breed { hp: 54.0, gun: 5, armour: 0, sight: 24.0, cone: 0.72, walk: 1.1, run: 2.9, r: 0.40, near: 13.0, far: 21.0, raise: 1.15, spread: 0.018, harm: 34.0, pause: 1.6 },
     Breed { hp: 48.0, gun: 2, armour: 0, sight: 15.0, cone: 1.25, walk: 1.9, run: 5.0, r: 0.38, near: 4.5, far: 8.5, raise: 0.38, spread: 0.15, harm: 6.5, pause: 0.9 },
     Breed { hp: 165.0, gun: 0, armour: 2, sight: 10.0, cone: 1.3, walk: 1.0, run: 3.6, r: 0.62, near: 0.0, far: 1.5, raise: 0.8, spread: 0.0, harm: 34.0, pause: 1.2 },
-    Breed { hp: 330.0, gun: 3, armour: 2, sight: 17.0, cone: 1.1, walk: 0.9, run: 2.4, r: 0.58, near: 4.0, far: 8.0, raise: 0.75, spread: 0.16, harm: 7.5, pause: 1.5 },
+    Breed { hp: 1290.0, gun: 3, armour: 2, sight: 17.0, cone: 1.1, walk: 0.9, run: 2.4, r: 0.58, near: 4.0, far: 8.0, raise: 0.9, spread: 0.16, harm: 11.0, pause: 1.5 },
     Breed { hp: 380.0, gun: 0, armour: 2, sight: 14.0, cone: 1.3, walk: 1.0, run: 3.5, r: 0.80, near: 0.0, far: 1.5, raise: 0.95, spread: 0.0, harm: 32.0, pause: 1.4 },
     Breed { hp: 44.0, gun: 0, armour: 0, sight: 11.0, cone: 1.15, walk: 2.0, run: 5.3, r: 0.34, near: 0.0, far: 3.3, raise: 0.5, spread: 0.0, harm: 15.0, pause: 1.7 },
-    Breed { hp: 300.0, gun: 1, armour: 1, sight: 22.0, cone: 1.1, walk: 1.2, run: 3.0, r: 0.45, near: 9.0, far: 16.0, raise: 1.1, spread: 0.07, harm: 11.0, pause: 1.3 },
+    Breed { hp: 1020.0, gun: 1, armour: 2, sight: 22.0, cone: 1.1, walk: 1.2, run: 3.0, r: 0.45, near: 9.0, far: 16.0, raise: 0.95, spread: 0.06, harm: 14.0, pause: 1.1 },
     Breed { hp: 34.0, gun: 0, armour: 0, sight: 13.0, cone: 1.2, walk: 1.2, run: 3.0, r: 0.40, near: 0.0, far: 1.15, raise: 0.4, spread: 0.0, harm: 21.0, pause: 0.8 },
 ]
 
@@ -260,6 +273,8 @@ pub struct Shot {
     pub met: u32
     /// Which pull of the trigger it came from, if others came with it, and 0 once one of them has hit somebody. See streak.blood.
     pub lot: Option<u32>
+    /// The flavour of the gun it came from, if that has been through the Rum Still: the dodo may hold another by the time it lands.
+    pub rum: Option<u32>
 }
 
 /// Anything that holds loot. `kind` as `Spot.kind`, plus 5 for a body, 6 for the player's own remains, 7 for dropped goods.
@@ -320,6 +335,8 @@ pub struct Sim {
     /// Which exit the player is standing in, and for how long.
     pub exit: i32
     pub exit_t: f32
+    /// The way out that is shut on this trip, or -1: see ways.blood.
+    pub barred: i32
     pub tally: Tally
     pub visited: Vec<bool>
     /// One bit per door that stands open.
@@ -384,6 +401,8 @@ pub struct Sim {
     pub lift: f32
     /// Seconds until a charge can stun this dodo again. Above `STUN_REST` it is stunned now. See `Sim.knock`.
     pub stun: f32
+    /// Seconds left of being slow on its feet after a boss's blow. See swipe.blood.
+    pub daze: f32
     pub lift_who: u64
     pub host_level: u32
     pub host_tweaks: u32
@@ -394,9 +413,9 @@ pub struct Sim {
     pub house: House
 }
 
-/// Seconds until the cyclone starts, and until it is fully ashore.
-pub const STORM_AT: f32 = 480.0
-pub const STORM_FULL: f32 = 780.0
+/// Seconds until the cyclone starts, and until it is fully ashore. What else the clock brings is in rising.blood.
+pub const STORM_AT: f32 = 360.0
+pub const STORM_FULL: f32 = 540.0
 
 /// 0 calm to 1 cyclone.
 pub fn Sim.storm(s: Sim) -> f32 { if s.phase == .Base || !s.world.outdoors() { 0.0 } else { smooth(STORM_AT, STORM_FULL, s.t) } }

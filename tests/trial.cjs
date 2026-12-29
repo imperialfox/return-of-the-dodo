@@ -23,14 +23,24 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  trial 
   await go(''); const own = (await read()).own; let s = await read(); check(s.screen === S.Title && !s.held, 'an ordinary address opens the title', s.screen);
   await go('#try-nothing-like-it'); s = await read(); check(s.screen === S.Title && !s.held, 'and so does one that names nothing', [s.screen, s.held]);
 
-  const LOOK = { 'rum-still': 'Distil it into', engine: 'light the fire', 'motion-blur': 'Roll, turn quickly', sneaking: 'Checkpoint at dusk', cartographer: 'just ahead' };
+  const LOOK = { friends: 'Your friend walks into you', 'rum-still': '% damage, ', engine: 'light the fire', 'motion-blur': 'Roll, turn quickly', sneaking: 'Checkpoint at dusk', 'sneak-coat': 'coat', 'sneak-lantern': 'Put out the lantern', 'sneak-barrel': 'into the barrel', 'sneak-pebble': 'Throw a pebble', cartographer: 'just ahead', factor: 'in his office', 'sticky-tins': 'stays on whoever', limelight: 'green line', moving: 'Nobody is about', vaulting: 'you vault over', 'new-island': 'closed road', looting: 'Three crates', sprint: 'out of breath', heavy: 'nearly as full', breakables: 'the fence to pieces', lights: 'Throw the lever', drops: 'Six of them are down', drag: 'Griff is down', 'clerks-coast': 'of the coast', 'clerks-hills': 'of the highlands', 'clerks-ship': 'of the wreck', ground: 'Try each of them', steps: 'has a stone floor', idle: 'Stand still for half a minute' };
   for (const [name, word] of Object.entries(LOOK)) {
     await go(`#try-${name}`); s = await read(); check(s.screen === S.Play && s.phase === 1 && s.on === 1 && s.held, `${name} opens at once`, s);
     check(await says(word), `${name} says what there is to do`, (await words(page)).map((w) => w.s)); await g.shot(`${out}/trial_${how}_${name}.jpg`);
+    if (name.startsWith('clerks-')) check(await page.evaluate((k) => [0, 10].every((twin) => [0, 1, 2, 3, 4, 5, 6, 7, 8].every((part) => dodo.r.meshes.has(5000 + k * 30 + twin + part))), ['coast', 'hills', 'ship'].indexOf(name.slice(7))), `${name}: every part of him is on the card, or he would be invisible`);
     await step(60 * 10); await page.evaluate(() => dodo.frame(0.001, true)); await page.waitForTimeout(400);
     check(JSON.stringify(await stored()) === JSON.stringify(before), `${name} writes nothing over the player's own`);
     check((await read()).own === own, `${name} leaves the player's own game alone`);
   }
+
+  // Had again as often as anyone likes: by key, by button and from the pause menu, always from the same place.
+  await go('#try-sneaking'); const start = await read();
+  const same = async (n, how) => { s = await read(); check(s.phase === 1 && s.on === 1 && s.held && Math.hypot(s.x - start.x, s.z - start.z) < 0.6 && await says(`Try ${n}`), `${how} gives try ${n} from the same place`, [s, (await words(page)).map((w) => w.s)]); };
+  const wander = async () => { if (!touch) await page.keyboard.down('s'); await step(90); if (!touch) { await page.keyboard.up('s'); s = await read(); check(Math.hypot(s.x - start.x, s.z - start.z) > 1, 'the dodo walks off', s); } };
+  await wander(); if (touch) { await g.tap(size.size.width - 98, 92); await step(5); } else await g.key('Backspace'); await same(2, touch ? 'the button' : 'Backspace');
+  await g.shot(`${out}/trial_${how}_again.jpg`);
+  await wander(); await pause(); await g.shot(`${out}/trial_${how}_pause.jpg`); await hit(3415); await step(5); await same(3, 'the pause menu');
+  await pause(); await hit(607); await step(5); await page.waitForTimeout(500); await step(5); s = await read(); check(s.screen === S.Title && !s.held && s.own === own, 'and leaving it gives the real game back', s);
 
   // Lost, tried again, and left: back at the title with everything as it was, and from then on it is written down as usual.
   await go('#try-engine'); await page.evaluate(() => dodo.g.x.dodo_debug_night(dodo.g.h, 25, 0, 2, 9));

@@ -1,12 +1,17 @@
 # Places
 <!-- also: map location locations where area zone region island -->
 
-The hatch leads to two places. This page is the Cane Coast; the other is [the Ebony Highlands](highlands.md). The sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
+The hatch leads to four places. This page is the Cane Coast; the others are [the Ebony Highlands](highlands.md), [the Mangrove Swamp](swamp.md) and, once you have earned it, [the Wrecked Ship](wreck.md). The sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
+
+## What changes between trips
+<!-- also: different same random seed new layout moved move crates patrols shuffle again replay -->
+
+Buildings, ways out and the guards of the big places are always where you learned them. From your fourth trip on, some of the patrols and some of the crates are somewhere else each time, and [one road is closed](ways-out.md#a-closed-road). Nobody starts within 30 metres of you, and the best strongboxes are never beside the start. Friends on one trip all have the same island, and if one of you is new, it is the usual one.
 
 ## Reading the map
 <!-- also: where am i lost find my way arrow marker marked navigate direction which way north south compass turned tilted angle rotated style styles scanner radar painted painting company survey change map look rings scan percent percentage complete -->
 
-The Map control opens it, and the trip goes on while you look. The map is turned the way your view is: up the screen is up the map, and the small N shows north. The arrow is you, pointing the way you face. A door sign marks each way out, a red skull is what you left when you died, a gold padlock is a door you have the key for, and a wheel is an [engine](places.md) you can start.
+The Map control opens it, and the trip goes on while you look. The map is turned the way your view is: up the screen is up the map, and the small N shows north. The arrow is you, pointing the way you face. A door sign marks each way out [you have found](ways-out.md), a red skull is what you left when you died, a gold padlock is a door you have the key for, and a wheel is an [engine](places.md) you can start.
 
 The button above the map changes which map you hold. All three show the same things, and the game remembers your choice.
 

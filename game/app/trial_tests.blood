@@ -1,0 +1,53 @@
+namespace app
+
+priv fn stood(a: App) -> str {
+    let s = "${a.sim.me.x} ${a.sim.me.z} ${a.sim.hour}"
+    for m in a.sim.mobs { s = "$s, ${m.kind} ${m.x} ${m.z} ${m.yaw}" }
+    s
+}
+
+test "a try had again begins exactly as it did, however often" {
+    for name in sim.TRIALS {
+        let a = App.new(11)
+        assert a.try_out(name)
+        let first = stood(a)
+        for n in 2..4u32 {
+            for _i in 0..200 { a.sim.tick(sim.idle_intent()); a.ticks += 1 }
+            a.try_again()
+            // On the island that changes, the change is what there is to see.
+            assert a.trying() && a.tries.n == n && (stood(a) == first) == (name != "new-island")
+        }
+        a.leave_lab()
+        assert !a.trying() && a.tries.n == 0
+        // The next one is another day.
+        a.ticks += 500
+        assert a.try_out(name) && a.tries.n == 1
+    }
+}
+
+test "being seen is noted, and falling starts it again" {
+    let a = App.new(11)
+    assert a.try_out("sneaking")
+    let first = stood(a)
+    a.trial_hear()
+    assert a.tries.seen < 0.0
+    for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].whose() == sim.COMPANY { a.sim.mobs[i].mood = .Combat } }
+    a.trial_hear()
+    assert a.tries.seen >= 0.0
+    a.sim.events.clear()
+    a.sim.harm(5000.0, "A clerk", 1.0, 0.0, false)
+    a.trial_hear()
+    a.trial_tick()
+    assert a.tries.n == 2 && a.tries.seen < 0.0 && stood(a) == first
+}
+
+test "a dodo that creeps sees further round it" {
+    let a = App.new(11)
+    assert a.try_out("sneak-pebble") && a.furtive()
+    for _i in 0..120 { let _ = a.zooming(1.0 / 60.0) }
+    let far = a.scene.wide
+    a.sim.me.sneak = false
+    assert !a.furtive()
+    for _i in 0..120 { let _ = a.zooming(1.0 / 60.0) }
+    assert far > a.scene.wide * 2.0
+}

@@ -41,7 +41,7 @@ pub fn Sim.conjure(mut s: Sim, id: u32) -> bool {
 
 /// What using an item straight from the menu would do, or nothing when it is only worth carrying.
 pub fn Sim.use_word(s: Sim, id: u32) -> str {
-    match s.defs[id.to_u64()].kind { .Gun => "Hold", .Melee => "Hold", .Vest | .Helm | .Pack => "Wear", .Ammo => "Load", .Med => "Use", .Food => s.food_word(id), .Pot => "Ready", .Fit => "Fit", _ => "" }
+    match s.defs[id.to_u64()].kind { .Gun => "Hold", .Melee => "Hold", .Vest | .Helm | .Pack => "Wear", .Ammo => "Load", .Med => "Use", .Food => s.food_word(id), .Pot => "Ready", .Fit => "Fit", .Page => "Read", _ => "" }
 }
 
 /// Hold, wear, load, take, ready or fit an item without going through the pockets first. What it replaces is gone.
@@ -91,6 +91,7 @@ pub fn Sim.use_now(mut s: Sim, id: u32) -> bool {
             for i in 0..s.pro.pack.len() { if s.pro.pack[i].id == id { return s.fit_on(.Pack, i) } }
             return false
         }
+        .Page => { return s.learn(id) }
         _ => { return false }
     }
     s.emit(.Equip, s.me.x, s.me.z, id.to_f32(), 0.0)
@@ -142,6 +143,7 @@ pub fn Sim.dismiss(mut s: Sim) {
     s.patches.clear()
     s.traps.clear()
     s.new_kegs()
+    s.world.mend_all()
     // Bodies point at their owner by number, so they go too, with whatever was dropped on the floor.
     s.caches.retain({ c => c.kind != 5 && c.kind != 7 })
 }
@@ -216,7 +218,7 @@ pub fn Sim.visit(mut s: Sim, map: u32, spot: u64, boss: u32) {
 }
 
 /// Where a kind of post is, for a boss that has to be sent back to it.
-priv fn Sim.post_of(s: Sim, mix: u32) -> (f32, f32) {
+fn Sim.post_of(s: Sim, mix: u32) -> (f32, f32) {
     for p in s.world.posts { if p.mix == mix { return (p.x, p.z) } }
     (0.0, 0.0)
 }

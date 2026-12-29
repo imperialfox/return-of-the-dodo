@@ -1,0 +1,159 @@
+/// The way out that is shut, the staff who come to a noise, and what fits through the culvert.
+namespace sim
+
+priv fn out(seed: u64, map: u32, level: u32) -> Sim {
+    let s = Sim.new(seed)
+    s.pro.place = map
+    s.pro.level = level
+    s.pro.raids = 9
+    s.pro.cash = 1000
+    s.deploy(seed * 991)
+    move s
+}
+
+/// Put the dodo in a way out of this kind, on a trip where it is open.
+priv fn at_way(map: u32, kind: u32) -> Sim {
+    let seed: u64 = 1
+    let s = out(seed, map, 1)
+    while s.world.exits[s.barred.to_u64()].kind == kind { seed += 1; s = out(seed, map, 1) }
+    s.mobs.clear()
+    for e in s.world.exits { if e.kind == kind { s.me.x = e.x; s.me.z = e.z } }
+    s.tick(idle_intent())
+    move s
+}
+
+test "the nearest way out is shut, and never the others" {
+    let shut = Vec.filled<u32>(8, 0)
+    for seed in 1..40u64 { for map in REGIONS {
+        let s = out(seed, map, 1)
+        assert s.barred >= 0 && s.barred < 3 && !s.exit_ready(s.barred)
+        let b = s.world.exits[s.barred.to_u64()]
+        for e in s.world.exits { if e.kind != 3 { assert dist(e.x, e.z, s.me.x, s.me.z) >= dist(b.x, b.z, s.me.x, s.me.z) } }
+        shut[(if map == HIGH { 4u64 } else { 0u64 }) + s.barred.to_u64()] += 1
+        // Whatever is left takes the whole width of the island, near enough.
+        for i in 0..3u64 { if i.to_i32() != s.barred { assert dist(s.world.exits[i].x, s.world.exits[i].z, s.me.x, s.me.z) > 60.0 } }
+        assert s.notes.any({ n => n.contains("today") })
+    } }
+    let kinds = 0u32
+    for n in shut { if n > 0 { kinds += 1 } }
+    assert kinds >= 4
+}
+
+test "nothing is shut on Gentle, on the first trips, or at home" {
+    for seed in 1..10u64 { assert out(seed, 0, 0).barred == NONE_SHUT }
+    for raids in 0..4u32 {
+        let n = Sim.new(3)
+        n.pro.raids = raids
+        n.deploy(77)
+        assert (n.barred >= 0) == (raids == 3)
+    }
+    let s = Sim.new(3)
+    assert s.deploy_first(3) && s.barred == NONE_SHUT
+    let q = out(3, 0, 1)
+    q.die("A clerk")
+    q.go_home()
+    assert q.barred == NONE_SHUT
+}
+
+test "a save, a recording and every friend's copy remember which" {
+    let s = out(5, 0, 1)
+    let q = Sim.new(1)
+    q.load_text(s.save_text()) catch { _ => { assert false } }
+    assert q.barred == s.barred
+    let .Some(r) = from_still(s.still_text()) else { assert false; return }
+    assert r.barred == s.barred
+    // A trip begun before anything could be shut.
+    let old = s.still_text().replace(",\"barred\":${s.barred}", "")
+    let .Some(z) = from_still(old) else { assert false; return }
+    assert z.barred == NONE_SHUT
+    let crew = [new_profile(), new_profile()]
+    crew[0].raids = 5
+    crew[1].raids = 7
+    let a = Sim.new(1)
+    let b = Sim.new(2)
+    a.deploy_crew(7, crew, 0, false)
+    b.deploy_crew(7, crew, 1, false)
+    assert a.barred >= 0 && a.barred == b.barred
+}
+
+test "standing in the shut one gets nobody home" {
+    let s = out(2, 0, 1)
+    let e = s.world.exits[s.barred.to_u64()]
+    s.mobs.clear()
+    s.me.x = e.x
+    s.me.z = e.z
+    for _i in 0..900u64 { s.tick(idle_intent()) }
+    assert s.phase == .Raid && s.focus != .Bell && s.focus != .Pay
+}
+
+test "the bell brings staff even to an empty island, and only so many" {
+    for map in REGIONS {
+        let s = at_way(map, 0)
+        assert s.mobs.len() == 0
+        let rings = 0u32
+        for _n in 0..18u32 {
+            s.boat = 999.0
+            s.find_focus()
+            assert s.focus == .Bell
+            let had = s.mobs.len()
+            s.act()
+            if rings == 0 { assert s.mobs.len() == 2 }
+            for i in had..s.mobs.len() {
+                let m = s.mobs[i]
+                assert m.post == SENT && dist(m.x, m.z, s.me.x, s.me.z) >= 20.0 && s.world.walkable(m.x, m.z) && !s.can_see(m.x, m.z)
+            }
+            for m in mut s.mobs { m.mood = .Dead }
+            rings += 1
+        }
+        assert s.mobs.len() == MOST_SENT.to_u64()
+    }
+}
+
+test "those who come arrive while the boat is still on its way" {
+    for map in REGIONS {
+        let s = at_way(map, 0)
+        s.act()
+        s.god = true
+        let near: f32 = 99.0
+        for _i in 0..1440u64 { s.tick(idle_intent()); for m in s.mobs { near = minf(near, dist(m.x, m.z, s.me.x, s.me.z)) } }
+        assert near < 14.0
+    }
+}
+
+test "staff already close are sent before anybody new is" {
+    let s = at_way(0, 0)
+    for k in 0..4u32 { s.add_mob(CLERK, -30.0 + k.to_f32(), -10.0, -30.0, -10.0, 4.0, 0) }
+    s.act()
+    assert s.mobs.len() == 4
+    let coming = 0u32
+    for m in s.mobs { if m.mood == .Investigate { coming += 1 } }
+    assert coming >= 2
+}
+
+test "the cart takes its time, and somebody notices" {
+    let s = at_way(0, 2)
+    assert s.focus == .Pay
+    s.act()
+    assert s.paid && s.mobs.len() == 1
+    s.mobs.clear()
+    for _i in 0..590u64 { s.tick(idle_intent()) }
+    assert s.phase == .Raid
+    for _i in 0..20u64 { s.tick(idle_intent()) }
+    assert s.phase == .Won
+}
+
+test "only the pockets count for the culvert" {
+    let s = at_way(0, 1)
+    s.pro.pack = bag(16)
+    s.pro.worn[2] = item(V_PLATE, 1)
+    s.pro.worn[0] = loaded(G_CARB, 1.0)
+    s.pro.worn[1] = loaded(G_BOLT, 1.0)
+    s.pro.worn[3] = item(H_MORION, 1)
+    assert s.exit_ready(1)
+    let one = bag_weight(s.defs, [item(X_GEAR, 1)])
+    let k = 0u64
+    while s.pocket_weight() + one <= SLIM { s.pro.pack[k] = item(X_GEAR, 1); k += 1; if k >= 16 { break } }
+    assert s.exit_ready(1) || s.pocket_weight() > SLIM
+    s.pro.pack[0] = item(X_GEAR, 40)
+    assert !s.exit_ready(1)
+}

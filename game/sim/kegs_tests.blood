@@ -26,11 +26,11 @@ priv fn stand_by(mut s: Sim, ticks: u64) { for _i in 0..ticks { s.tick(idle_inte
 
 priv fn hit_keg(mut s: Sim, x: f32, z: f32, owner: i32) {
     let d = dist(x, z, s.world.kegs[0].x, s.world.kegs[0].z)
-    s.shots.push(Shot { x, z, dx: (s.world.kegs[0].x - x) / d, dz: (s.world.kegs[0].z - z) / d, speed: 60.0, left: 30.0, gone: 0.0, dmg: 20.0, range: 20.0, pen: 1, owner, steady: false, through: 0, met: 0, lot: .None })
+    s.shots.push(Shot { x, z, dx: (s.world.kegs[0].x - x) / d, dz: (s.world.kegs[0].z - z) / d, speed: 60.0, left: 30.0, gone: 0.0, dmg: 20.0, range: 20.0, pen: 1, owner, steady: false, through: 0, met: 0, lot: .None, rum: .None })
 }
 
 test "every barrel stands on open ground, clear of everything, and out of the way of starts, exits and doors" {
-    for place in [0u32, HIGH] {
+    for place in [0u32, HIGH, REEF, SWAMP] {
         let w = world_of(place)
         let n = Nav.new()
         assert w.kegs.len() > 4 && w.kegs.len() <= 32
@@ -134,14 +134,14 @@ test "a trip saved before any of this still loads, and finds the strongroom full
     let text = s.save_text()
     let from = text.find_from("{", 0)?
     let now = text[from..text.len()].clone()
-    let body = now.replace(",\"rig\":{\"kegs\":0,\"traps\":[],\"steam\":999.0,\"snuffed\":0}", "")
+    let body = now.replace(",\"rig\":{\"kegs\":0,\"traps\":[],\"steam\":999.0,\"snuffed\":0,\"barred\":null,\"closed\":null,\"dents\":null}", "")
     assert body.len() < now.len()
     let q = Sim.new(1)
     let was = s.caches.len()
     q.load_text("DODO $SAVE_VERSION ${checksum(body)} $body")?
     assert q.steam == COLD && q.doors == 0 && q.caches.len() == was + 3
     let still = s.still_text()
-    let old = still.replace(",\"rig\":{\"kegs\":0,\"traps\":[],\"steam\":999.0,\"snuffed\":0}", "")
+    let old = still.replace(",\"rig\":{\"kegs\":0,\"traps\":[],\"steam\":999.0,\"snuffed\":0,\"barred\":null,\"closed\":null,\"dents\":null}", "")
     assert old.len() < still.len() && !(from_still(old) is .None)
 }
 

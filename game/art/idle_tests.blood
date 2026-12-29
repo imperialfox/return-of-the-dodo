@@ -1,0 +1,39 @@
+/// A dodo with nothing to do.
+namespace art
+
+test "left alone it does each of its habits, and never the same twice running" {
+    for seat in 0..4u32 {
+        let seen: [u32; 4] = [0, 0, 0, 0]
+        let last: u32 = 0
+        let on = false
+        for i in 0..3600u32 {
+            let h = habit_at(i.to_f32() * sim.TICK, seat, true)
+            if h.what != 0 && !on { assert h.what != last; seen[h.what.to_u64()] += 1; last = h.what }
+            // With a gun in the other one, only the left wing is free.
+            if h.what > 1 { assert h.side == 1.0 }
+            on = h.what != 0
+        }
+        assert seen[1] > 0 && seen[2] > 0 && seen[3] > 0
+    }
+}
+
+test "nothing starts in the first seconds, nor while it shakes itself" {
+    assert habit_at(3.0, 0, false).what == 0
+    for n in 0..6u32 { for i in 0..45u32 { assert habit_at(SETTLED + n.to_f32() * EVERY + i.to_f32() * sim.TICK, 0, false).what == 0 } }
+}
+
+test "a habit comes, goes and is broken off without a jump" {
+    let h = NO_HABIT
+    let was = h.stance()
+    let most: f32 = 0.0
+    for i in 0..3000u32 {
+        // Called away for a moment now and then.
+        let free = i % 700 < 640
+        h.live(i.to_f32() * sim.TICK, 1, false, free, sim.TICK)
+        let now = h.stance()
+        assert (now.yaw - was.yaw).abs() < 0.30 && (now.nod - was.nod).abs() < 0.16 && (now.wing - was.wing).abs() < 0.2 && (now.leg - was.leg).abs() < 0.12
+        most = sim.maxf(most, now.yaw.abs())
+        was = now
+    }
+    assert most > 1.0
+}

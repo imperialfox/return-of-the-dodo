@@ -167,16 +167,18 @@ On a controller your aim slows and leans near an enemy you can see. On touch it 
 Hold LT on a controller and the aim turns to the nearest enemy you can see, then stays with it. Point the right stick to say which side you mean. It lets go when you release LT, when the enemy falls or goes out of view, and when you point elsewhere. Press LT again to find the next one. It never finds anyone behind a wall, and it is off on trips with PvP on. Turn it off in Settings, then Controller.
 
 ## Playing with friends
-<!-- also: multiplayer co-op coop co op invite someone join together friend online party team squad two players pvp friendly fire versus hurt each other share loot give trade -->
+<!-- also: multiplayer co-op coop co op invite someone join together friend online party team squad two players pvp friendly fire versus hurt each other share loot give trade drag rescue downed -->
 
 Two dodos can share a trip, but only in a copy of the game that has a room to meet in. There, "Play together" is on the title screen and "Go together" is at the hatch. Everywhere else a trip is for one. Trips for up to four work in tests, and wait for a server that friends can reach.
 
 - Dodos can hurt each other: bullets, beaks, powder and burning rum. "PvP together" in Settings turns it off for trips you start. Whoever is in charge of the trip decides for everyone.
 - A dodo out of health lies there for 30 seconds. A friend can stand close, press Search and stay for 4 seconds to help it up. If nobody is left standing, the trip is over for all.
+- Hold Search instead and you take them by the scruff and drag them somewhere better, at about half your pace. You cannot run, but your gun works as usual. Press Search once to let go and start helping. A roll or a vault lets go too, and the 30 seconds go on while you drag.
 - Each dodo wears a scarf in its own colour, the same as the name over it.
 - With more dodos there are more staff and more to find, and bosses take half as much again to beat.
 - A friend who falls silent for six seconds is let go, and the trip goes on without them.
 - What lies on the island is there for everyone, first come. To give a friend something, drop it beside them on a trip.
+- For [games between friends](#duels-and-scores), type a command once you are out together. [Horde mode](horde.md) is for one.
 - The game does not pause for anyone in a shared trip.
 - Afterwards you all land in one Nest, that of whoever is in charge, and walk about there together. The gold button at the end of a trip leads straight back to the others.
 - Everybody has a stash of their own there, and nobody else can get at it. The trader, the workbench and the errands serve you from your own purse and stash.
@@ -216,7 +218,7 @@ Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button 
 - **Places:** any named place, the bosses, `back`, and homes you name yourself.
 - **World:** light, weather, fog, slow motion, barrels, crates, traps and all the locked doors. `seed 42` goes on a trip that is the same every time, and any word does as well as a number.
 - **Tools:** `hitboxes`, `sight`, `paths` and `damage` draw what the game knows. `freecam` lets the camera go for a walk without you: move as usual, and type it again to come back. `savepoint` remembers this moment and `load` returns to it. `record` and `replay` show you what you just did, from the outside.
-- **Shortcuts:** `alias boss tp boss` makes a word of your own, and an upright bar between two commands does both. `bind h boss` puts it on a key nothing else uses. `repeat` does the last thing again.
+- **Shortcuts:** `alias boss tp boss` makes a word of your own, and an upright bar between two commands does both. `bind j boss` puts it on a key nothing else uses. `repeat` does the last thing again.
 - **Pictures:** `screenshot` saves one, `screenshot clean` leaves out the buttons, and `hideui` puts them away until you type it again or tap the screen.
 - Cheats work only in the test room, and nothing they make leaves it. On a real trip you can still use the harmless ones, such as `pos`, `fps`, `zoom` and `screenshot`. A solo trip waits while you type.
 
@@ -235,7 +237,7 @@ More of the command line, for the test room only.
 The command line again, for when you are not alone. Names can be shortened, and with only one friend about you can leave the name out.
 
 - **Talking:** `say behind you` to everybody, `w sam behind you` to one. `callout enemy` marks what you are aiming at for all of you, `needammo` tells them which rounds you are short of, and `honk` needs no explaining.
-- **Showing off:** `emote wave`, `bow`, `cheer`, `no` and `sit`. `dance together` asks everybody at once.
+- **Showing off:** `emote wave`, and in the same way `bow`, `cheer`, `no`, `sit`, `point`, `thumbs up`, `flap`, `puff`, `honk`, `play dead`, `high five` and `hug`. Most are also on the wheel: hold B. `dance together` asks everybody at once.
 - **Getting together:** `invite` gives you the link, `join` and a code takes you to a friend. `name` and `colour` change what floats over your head. `ready`, `who`, `ping` and `leave` do what they say, and `vote highlands` picks the next place once more than half agree. `rematch` is the same trip again, from the start.
 - **Sharing:** stand beside a friend for `gift bandage sam`, `pay sam 200` or `trade sam rifle`. A trade happens only when both have offered something and both have said `trade yes`.
 - **Keeping up:** `follow sam` walks after them until you move. `spectate sam` shows you what they are up to, and when your own trip is over "Watch the others" does the same.

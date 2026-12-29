@@ -1,0 +1,286 @@
+/// The Wrecked Ship, the third region and the hard one: a beach in the south, a reef in shallow water, and the Company's treasure ship
+/// broken across it with the lost half of the dodo's own ship through her hold. One plank causeway leads out. The other ways are wet.
+/// It keeps the coast's rules for walking, seeing and leaving. Only the ground, the buildings and who works there differ.
+namespace sim
+
+pub const REEF: u32 = 5
+
+/// The lost half of the Second Clutch: where her middle lies, and which way she points.
+pub const HALF_AT: P2 = P2 { x: 1.0, z: -11.0 }
+pub const HALF_YAW: f32 = 0.9
+
+/// Dry patches: the reef, the battery's, two sandbars, and an islet at each way out in the north.
+priv const PATCHES: [(f32, f32, f32, f32); 6] = [(2.0, -14.0, 31.0, 15.0), (-43.0, 3.0, 11.0, 9.0), (39.0, 10.0, 9.0, 7.0), (31.0, 27.0, 5.5, 5.0), (-45.0, -41.0, 9.5, 8.5), (47.0, -42.0, 9.5, 8.5)]
+/// Shallows between them, from one point to the next, and half as wide as the last number.
+priv const FORDS: [(f32, f32, f32, f32, f32); 5] = [(32.0, 44.0, 31.0, 27.0, 7.0), (31.0, 27.0, 39.0, 10.0, 7.0), (39.0, 10.0, 24.0, -8.0, 7.0), (-20.0, -18.0, -45.0, -41.0, 5.0), (26.0, -20.0, 47.0, -42.0, 5.0)]
+
+/// Metres inside a lopsided oval, or `v` where that is more.
+fn oval(v: f32, x: f32, z: f32, q: (f32, f32, f32, f32), seed: f32) -> f32 {
+    let dx = (x - q.0) / q.2
+    let dz = (z - q.1) / q.3
+    let d = (dx * dx + dz * dz).sqrt()
+    let m = minf(q.2, q.3)
+    // It never reaches further than this, and most points are far from most ovals.
+    if (1.16 - d) * m <= v { return v }
+    let a = dz.atan2(dx)
+    maxf(v, (1.0 + (a * 3.0 + seed).sin() * 0.09 + (a * 5.0 + seed * 2.3).sin() * 0.06 - d) * m)
+}
+
+/// Shallow enough to wade, and never quite dry.
+priv fn shoal(v: f32) -> f32 { minf(v * 0.6 - 0.9, -0.35) }
+
+/// Metres from the water's edge out here; negative is in it. The beach is the whole of the south.
+pub fn tide(x: f32, z: f32) -> f32 {
+    let v = z - 41.0 + (x * 0.09).sin() * 3.0 + (x * 0.23 + 1.0).sin() * 1.3
+    for q in PATCHES { v = oval(v, x, z, q, q.0) }
+    if v > -0.35 { return v }
+    for q in FORDS { v = maxf(v, shoal(q.4 - seg_dist(Road { ax: q.0, az: q.1, bx: q.2, bz: q.3, w: 0.0 }, x, z) + (x * 0.4 + z * 0.23).sin() * 0.7)) }
+    v = maxf(v, shoal(oval(-40.0, x, z, (2.0, -14.0, 40.0, 24.0), 1.0)))
+    maxf(v, -22.0)
+}
+
+/// Sand, and not only beside the water: the reef and its islets are nothing else.
+pub fn World.sandy(w: World, x: f32, z: f32, s: f32) -> bool { if w.map == REEF { s < 7.0 || z < 40.0 } else { w.map == 0 && s < 7.0 } }
+
+/// Boards on piles, from one corner to the other. They come in lengths of two metres, side by side where it is broad.
+fn World.boardwalk(mut w: World, x0: f32, z0: f32, x1: f32, z1: f32) {
+    w.bridges.push(Rect { x0, z0, x1, z1 })
+    let along = x1 - x0 > z1 - z0
+    let long = if along { x1 - x0 } else { z1 - z0 }
+    let n = (long / 2.0 + 0.5).to_u64()
+    let wide = if along { z1 - z0 } else { x1 - x0 }
+    let rows = maxf((wide / 2.4 + 0.4).floor(), 1.0).to_u64()
+    for i in 0..n { for j in 0..rows {
+        let a = (i.to_f32() + 0.5) * long / n.to_f32()
+        let b = (j.to_f32() + 0.5) * wide / rows.to_f32()
+        if along { w.put(.Boardwalk, x0 + a, z0 + b, 0.0, 1.0) } else { w.put(.Boardwalk, x0 + b, z0 + a, PI * 0.5, 1.0) }
+    } }
+}
+
+/// A gun off the wreck, and room for it.
+priv fn World.cannon(mut w: World, x: f32, z: f32, yaw: f32) { w.round(.Cannon, x, z, yaw, 1.0, 0.62, 0.95) }
+
+/// A mast in the sand: over the knee, so it is walked round.
+priv fn World.spar(mut w: World, x: f32, z: f32, yaw: f32) {
+    w.put(.Spar, x, z, yaw, 1.0)
+    for i in 0..15u32 { let t = -6.3 + i.to_f32() * 0.9; w.solids.push(Solid { x: x + yaw.cos() * t, z: z - yaw.sin() * t, hx: 0.0, hz: 0.0, r: 0.38, h: 0.55 }) }
+}
+
+pub fn reef() -> World {
+    let w = blank(REEF)
+    // The causeway, from the beach to the wreck.
+    w.boardwalk(-9.0, 0.6, -6.0, 43.0)
+    // Two stages beside it, where the Company sets down what it carries off. They are the only cover on the way.
+    w.boardwalk(-14.0, 26.0, -9.0, 29.0)
+    w.boardwalk(-6.0, 12.0, -1.0, 15.0)
+    w.square(.CrateStack, -10.2, 26.8, 0, 0.6, 0.6, 1.6)
+    w.round(.Barrel, -12.8, 27.4, 0.2, 1.0, 0.38, 0.95)
+    w.spot(0, -11.6, 28.2, 2, 0)
+    w.square(.CrateStack, -5.0, 12.8, 0, 0.6, 0.6, 1.6)
+    w.square(.CrateStack, -3.5, 12.8, 0, 0.6, 0.6, 1.6)
+    w.round(.Barrel, -1.8, 13.0, 0.9, 1.0, 0.38, 0.95)
+    // Coral that stands out of the water on both sides, and hides a dodo from most of the reef.
+    for q in [(-12.0f32, 9.0f32, 1.5f32), (-14.6, 6.4, 1.2), (-16.4, 10.8, 1.3), (-3.0, 8.6, 1.3), (0.6, 9.4, 1.6), (4.0, 8.0, 1.4), (-20.6, 7.4, 1.4), (8.4, 9.0, 1.3), (-12.6, 18.0, 1.3), (-2.4, 20.4, 1.5), (28.6, 14.6, 1.4), (31.0, 13.0, 1.1), (45.0, 20.4, 1.5), (29.6, 1.2, 1.3), (27.0, 2.6, 1.1), (33.4, 5.6, 1.2), (24.0, 0.4, 1.4), (15.0, 3.6, 1.3), (20.0, 2.6, 1.2)] { w.round(.Basalt, q.0, q.1, q.0 + q.1, q.2, q.2 * 0.95, 2.0) }
+
+    // Amidships: her hold, laid open on the south where the other ship came through it.
+    w.house(-10.0, -18.0, 3.4, 5, "###W###..####W####", "##...##....###DD##", "##....##", "###..###")
+    // The stern: a broken end, the steerage, and the great cabin behind it with her windows still in.
+    w.house(14.0, -19.0, 3.4, 5, "##W##..##W##W#", "#..##W###DD###", "##....##", "#WW##WW#")
+    w.wall(22.0, -19.0, false, "####DD##")
+    // The bow lies apart and on her side. Nobody can get in.
+    w.put(.Bow, -21.0, -15.0, 0.25, 1.0)
+    w.box(-21.4, -14.8, 5.6, 2.6, 3.4)
+    w.box(-25.4, -13.6, 2.2, 1.6, 3.4)
+    // The lost half, nose down in the sand with her tail up in the hold. She is round, and lies askew, so she is made of rounds.
+    w.put(.Half, HALF_AT.x, HALF_AT.z, HALF_YAW, 1.0)
+    for q in [(-3.4f32, 1.45f32), (-1.8, 1.75), (0.0, 1.8), (1.8, 1.7), (3.3, 1.3)] { w.solids.push(Solid { x: HALF_AT.x + HALF_YAW.cos() * q.0, z: HALF_AT.z - HALF_YAW.sin() * q.0, hx: 0.0, hz: 0.0, r: q.1, h: 3.0 }) }
+
+    // The battery that watches the causeway from the west.
+    w.house(-48.0, -3.0, 2.8, 1, "###WW###", "##DD####", "##W###", "##DD##")
+
+    w.zone_add("The Treasure Hold", -13.0, -20.0, 10.0, -7.0)
+    w.zone_add("The Great Cabin", 13.0, -21.0, 31.0, -9.0)
+    w.zone_add("The Bow", -29.0, -20.0, -13.5, -9.0)
+    w.zone_add("The Battery", -54.0, -6.0, -33.0, 12.0)
+    w.zone_add("The Causeway", -13.0, 34.0, -2.0, 48.0)
+    w.zone_add("The Sandbars", 25.0, 4.0, 48.0, 32.0)
+    w.zone_add("Bell Rock", -54.0, -49.0, -36.0, -33.0)
+    w.zone_add("Contraband Key", 38.0, -50.0, 56.0, -34.0)
+
+    // The hold, west of the other ship: what the Company has already sorted.
+    w.square(.Shelf, -9.2, -16.0, 1, 1.0, 0.4, 1.9)
+    w.spot(0, -6.6, -17.2, 0, 1)
+    w.spot(1, -4.4, -17.4, 0, 2)
+    w.spot(4, -8.4, -10.7, 2, 1)
+    w.square(.Table, -5.4, -13.0, 0, 0.7, 0.45, 0.75)
+    // And east of it, under her tail: what nobody has dared to touch.
+    w.spot(3, 6.9, -17.3, 0, 3)
+    w.spot(4, 5.0, -10.7, 2, 2)
+    w.spot(4, 7.3, -13.6, 3, 2)
+    w.round(.Barrel, 7.3, -10.8, 0.4, 1.0, 0.38, 0.95)
+
+    // Steerage and the great cabin.
+    w.square(.Shelf, 20.7, -11.7, 0, 1.0, 0.4, 1.9)
+    w.spot(0, 16.0, -18.2, 0, 1)
+    w.spot(1, 21.3, -18.0, 0, 2)
+    w.spot(0, 18.5, -11.9, 0, 1)
+    w.square(.Counter, 25.4, -15.6, 0, 1.4, 0.4, 1.0)
+    w.square(.Rug, 25.2, -14.0, 0, 0.01, 0.01, 0.0)
+    w.spot(3, 27.2, -18.3, 0, 2)
+    w.spot(4, 23.4, -18.4, 0, 2)
+    w.square(.Bed, 26.8, -11.8, 0, 0.9, 0.6, 0.5)
+    w.spot(2, 27.4, -14.4, 3, 1)
+
+    // By the bow, where her figurehead still looks for land.
+    w.spot(0, -17.4, -10.6, 0, 1)
+    w.spot(0, -27.8, -17.2, 1, 1)
+    w.square(.CrateStack, -24.6, -9.9, 0, 0.6, 0.6, 1.6)
+
+    // The salvage camp in front of her.
+    w.square(.Tent, 27.0, -6.4, 0, 1.2, 1.0, 1.6)
+    w.square(.Tent, 12.2, -3.0, 1, 1.2, 1.0, 1.6)
+    w.square(.Table, 9.4, -3.6, 0, 0.7, 0.45, 0.75)
+    for q in [(8.0f32, 0.2f32), (17.4, -6.6), (-12.4, -21.0), (4.6, -5.0), (-14.6, -4.6), (29.4, -9.6)] { w.square(.CrateStack, q.0, q.1, 0, 0.6, 0.6, 1.6) }
+    for q in [(9.6f32, 0.0f32), (5.9, -5.3), (-13.0, -10.4), (16.0, -6.4), (-16.0, -5.0)] { w.round(.Barrel, q.0, q.1, q.0, 1.0, 0.38, 0.95) }
+    for q in [(20.6f32, -5.6f32, 0.6f32), (23.4, -4.0, 2.1), (-14.0, -1.4, 1.1), (8.4, -21.4, 3.0)] { w.cannon(q.0, q.1, q.2) }
+    w.spar(1.6, 2.2, -0.12)
+    w.spar(13.0, -25.6, 3.0)
+    w.spot(1, 10.6, -6.4, 0, 1)
+    w.spot(0, 13.6, -0.4, 0, 1)
+    w.spot(0, 1.6, -23.6, 0, 1)
+    w.spot(3, 25.2, -23.2, 0, 2)
+    w.keg(-11.8, -6.4)
+    w.keg(11.4, -8.4)
+    w.keg(18.6, -22.0)
+    w.keg(-20.4, -20.6)
+
+    // The head of the causeway: sandbags on both sides, and a barrier nobody has lowered.
+    w.square(.Sandbag, -11.4, 0.4, 0, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, -3.6, 0.4, 0, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, -10.6, -3.6, 1, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, -4.4, -3.6, 1, 1.2, 0.4, 0.9)
+    w.round(.Flag, -5.0, -1.6, 0.0, 1.0, 0.14, 3.0)
+    // Its foot, on the beach.
+    w.square(.Barrier, -7.5, 44.6, 0, 1.5, 0.12, 1.0)
+    w.square(.Sandbag, -11.6, 44.4, 0, 1.2, 0.4, 0.9)
+    w.square(.Sandbag, -3.4, 44.4, 0, 1.2, 0.4, 0.9)
+    w.square(.Tent, -13.0, 48.0, 0, 1.2, 1.0, 1.6)
+    w.spot(0, -2.4, 47.4, 0, 0)
+    w.square(.CrateStack, -10.8, 47.6, 0, 0.6, 0.6, 1.6)
+    w.round(.Sign, -4.4, 49.6, 0.3, 1.0, 0.12, 1.6)
+
+    // The battery.
+    for i in 0..4u64 { w.square(.Sandbag, -47.6 + i.to_f32() * 2.8, 8.6, 0, 1.2, 0.4, 0.9) }
+    for q in [(-46.2f32, 7.2f32, 0.1f32), (-43.4, 7.2, -0.1), (-36.4, 6.0, -0.9)] { w.cannon(q.0, q.1, q.2) }
+    w.round(.Flag, -38.6, 0.0, 0.0, 1.0, 0.14, 3.0)
+    w.spot(1, -47.4, -2.3, 0, 1)
+    w.spot(3, -41.8, -2.2, 0, 2)
+    w.spot(4, -47.3, 1.0, 1, 1)
+    w.square(.Table, -44.0, 0.2, 0, 0.7, 0.45, 0.75)
+    w.keg(-38.9, 3.6)
+    w.square(.CrateStack, -36.0, 0.2, 0, 0.6, 0.6, 1.6)
+
+    // The sandbars: a boat somebody rowed too far, and what was in it.
+    w.square(.Boat, 42.0, 13.0, 1, 1.9, 0.8, 0.9)
+    w.spot(0, 38.4, 7.2, 0, 1)
+    w.spot(1, 41.0, 8.2, 0, 1)
+    w.square(.CrateStack, 36.0, 12.4, 0, 0.6, 0.6, 1.6)
+    w.round(.NestBed, 31.4, 27.8, 0.7, 1.0, 0.9, 0.4)
+    w.spot(0, 33.6, 26.4, 1, 0)
+    // Somebody nested out here before the Company came, and nobody has looked in the nests since.
+    w.round(.NestBed, 42.2, -45.2, 2.1, 1.0, 0.9, 0.4)
+    w.round(.NestBed, -14.6, 56.4, 1.4, 1.0, 0.9, 0.4)
+
+    // The beach, where whatever floats comes in.
+    w.square(.Boat, 26.0, 49.0, 0, 1.9, 0.8, 0.9)
+    w.square(.Boat, -38.0, 50.0, 1, 1.9, 0.8, 0.9)
+    w.spar(-46.0, 46.0, 0.3)
+    w.cannon(-20.0, 48.6, 2.2)
+    w.square(.CartWreck, 20.0, 57.0, 0, 1.3, 0.7, 1.0)
+    w.spot(0, 23.0, 57.4, 0, 0)
+    w.spot(0, -41.0, 53.0, 0, 0)
+    w.spot(2, 4.6, 58.2, 0, 0)
+    w.spot(0, -54.0, 54.0, 0, 1)
+    w.spot(0, 56.0, 57.0, 0, 1)
+    w.square(.Tent, 7.4, 58.0, 0, 1.2, 1.0, 1.6)
+    for q in [p2(-32.0, 56.0), p2(38.0, 56.6)] { w.round(.Barrel, q.x, q.z, q.x, 1.0, 0.38, 0.95) }
+
+    // Lanterns, which the Company cannot keep lit out here and will not do without.
+    for q in [(-4.6f32, 44.2f32), (-10.6, -1.0), (11.0, -10.6), (-12.0, -13.6), (30.0, -13.0), (-39.0, 5.4), (-42.0, -38.6), (44.4, -39.4)] { w.round(.Lamp, q.0, q.1, 0.0, 1.0, 0.12, 3.0) }
+
+    // Ways home: a bell and a barge in the north-west, a rowing boat for hire in the north-east, and a raft behind the battery.
+    w.round(.Bell, -46.6, -43.4, 0.0, 1.0, 0.16, 1.8)
+    w.put(.Pirogue, -50.0, -50.6, 0.6, 1.0)
+    w.square(.CrateStack, -42.6, -43.6, 0, 0.6, 0.6, 1.6)
+    w.spot(0, -41.2, -40.0, 1, 1)
+    w.exits.push(Exit { kind: 0, x: -45.4, z: -42.0, r: 2.0 })
+    w.put(.Logs, -54.8, 3.0, PI * 0.5, 0.9)
+    w.round(.Sign, -50.4, 5.4, -0.4, 1.0, 0.12, 1.6)
+    w.exits.push(Exit { kind: 1, x: -51.0, z: 3.2, r: 1.8 })
+    w.put(.Pirogue, 50.0, -51.4, 2.4, 1.0)
+    w.square(.Tent, 50.6, -42.6, 1, 1.2, 1.0, 1.6)
+    w.square(.CrateStack, 47.0, -37.6, 0, 0.6, 0.6, 1.6)
+    w.exits.push(Exit { kind: 2, x: 47.0, z: -42.4, r: 2.0 })
+
+    w.starts.push(p2(-28.0, 54.0))
+    w.starts.push(p2(12.0, 54.0))
+    w.starts.push(p2(46.0, 54.0))
+
+    // The beach is kept thin, as everywhere. After that it is the hardest place there is.
+    w.post(-7.5, 47.0, 4.0, 2, 1, 0.7)
+    w.post(-48.0, 52.0, 6.0, 2, 2, 0.6)
+    w.post(24.0, 53.0, 5.0, MIX_TRAIL, 2, 0.4)
+    w.post(38.0, 8.0, 3.0, 2, 2, 0.8)
+    w.post(-7.5, -5.0, 2.5, 0, 2, 0.8)
+    w.post(9.0, -5.6, 3.0, 0, 2, 0.8)
+    w.post(19.0, -7.4, 2.5, MIX_ROUND, 2, 0.8)
+    w.post(-6.0, -13.8, 2.4, 1, 2, 0.8)
+    w.post(5.4, -15.6, 1.6, 5, 1, 0.9)
+    w.post(18.0, -15.0, 2.6, 1, 2, 1.0)
+    w.post(25.0, -13.2, 1.8, MIX_ROUND, 2, 1.0)
+    w.post(-19.0, -8.0, 4.0, MIX_GANG, 2, 0.8)
+    w.post(6.0, -22.0, 4.5, MIX_AUDIT, 3, 0.7)
+    w.post(-44.0, 5.6, 3.5, 5, 2, 1.0)
+    w.post(-44.6, -0.4, 2.0, 0, 1, 1.0)
+    w.post(-44.0, -39.0, 3.5, 3, 1, 0.8)
+    w.post(46.0, -40.0, 4.0, MIX_GANG, 2, 0.8)
+
+    w.flotsam()
+    w.index()
+    move w
+}
+
+/// Coral rock and a few bent palms on the reef, a strip of real ground behind the beach, and boulders where the beach ends.
+priv fn World.flotsam(mut w: World) {
+    let r = Rng.new(1662)
+    let gz: f32 = -60.0
+    while gz < 63.0 {
+        let gx: f32 = -62.0
+        while gx < 62.5 {
+            let x = gx + r.range(-1.0, 1.0)
+            let z = gz + r.range(-1.0, 1.0)
+            let roll = r.f()
+            let yaw = r.range(0.0, TAU)
+            let size = r.range(0.85, 1.25)
+            let s = tide(x, z)
+            gx += 2.5
+            if w.on_jetty(x, z + 1.0) || w.on_jetty(x, z - 1.0) { continue }
+            // Room to land on the sandbars and the islets matters more than anything growing there.
+            let small = z < 40.0 && (x < -33.0 || x > 26.0)
+            if s > 1.0 && x.abs() > 58.5 && z > 40.0 && w.wild(x, z, 0.2) {
+                w.round(.Basalt, x, z, yaw, size * 1.5, 1.3 * size, 3.0)
+            } else if s < -1.4 && s > -7.0 && z < 38.0 && roll < 0.085 {
+                // Reef that breaks the surface, out where nobody can stand.
+                w.round(.Basalt, x, z, yaw, size * (0.7 + roll * 4.0), 0.9 * size, 2.0)
+            } else if z < 40.0 && s > 1.4 && w.wild(x, z, 1.4) {
+                if roll < (if small { 0.05 } else { 0.07 }) { w.round(.Palm, x, z, yaw, size, 0.24, 5.0) } else if roll < 0.13 { w.round(.Rock, x, z, yaw, size, 0.55 * size, 0.8) } else if roll < 0.17 { w.put(.Bush, x, z, yaw, size * 0.8) }
+            } else if z >= 40.0 && s > 2.0 && s < 8.0 && w.wild(x, z, 1.2) {
+                if roll < 0.12 { w.round(.Palm, x, z, yaw, size, 0.24, 5.0) } else if roll < 0.18 { w.round(.Rock, x, z, yaw, size, 0.55 * size, 0.8) } else if roll < 0.24 { w.put(.Fern, x, z, yaw, size) }
+            } else if z >= 40.0 && s >= 8.0 && w.wild(x, z, 1.3) {
+                let dense = 0.10 + 0.22 * smooth(52.0, 62.0, z)
+                if roll < dense { if roll < dense * 0.5 { w.round(.Filao, x, z, yaw, size, 0.26, 6.0) } else if roll < dense * 0.8 { w.round(.Palm, x, z, yaw, size, 0.24, 5.0) } else { w.round(.Tree, x, z, yaw, size, 0.36, 6.0) } } else if roll < dense + 0.05 { w.round(.Rock, x, z, yaw, size, 0.55 * size, 0.8) } else if roll < dense + 0.18 { w.put(.Bush, x, z, yaw, size) } else if roll < dense + 0.30 { w.put(.Fern, x, z, yaw, size) }
+            }
+        }
+        gz += 2.5
+    }
+}

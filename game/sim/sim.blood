@@ -7,10 +7,10 @@ pub fn Sim.new(seed: u64) -> Sim {
     let s = Sim {
         world: move w, defs: item_table(), nav: Nav.new(), pro: new_profile(), phase: .Base, t: 0.0, seed,
         rng: Rng.new(seed), hour: 0, me: new_player(at), mobs: [], shots: [], caches: [], events: [], notes: [],
-        focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0,
+        focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0, barred: NONE_SHUT,
         tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, kegs: 0, traps: [], steam: COLD, snuffed: 0, last_zone: -1, dirty: true, ticks: 0, god: false, endless: false, cheat: FAIR_PLAY, puts: [], pvp: false, past: [], seen: [],
         pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, swing: 0, swings: 0, span: 0.0, land: 0.0, shoves: [], foe_pot: 0.0, foil: -1, acting: 0, blame: -1, scents: [],
-        seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, stun: 0.0, lift_who: 0, host_level: 1, host_tweaks: 0, host_raids: 0, horde: [], house: new_house(),
+        seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, stun: 0.0, daze: 0.0, lift_who: 0, host_level: 1, host_tweaks: 0, host_raids: 0, horde: [], house: new_house(),
     }
     move s
 }
@@ -19,12 +19,14 @@ pub fn blank_tally() -> Tally { Tally { kills: 0, found: 0, cash: 0, time: 0.0, 
 
 /// Leave the hatch for the place the dodo has chosen. The seed decides loot, patrols, the time of day and where you surface.
 pub fn Sim.deploy(mut s: Sim, seed: u64) {
-    s.set_out(seed)
+    s.set_out(seed, s.pro.raids + 1)
     s.ease_in()
+    s.shut_nearest()
+    s.tell_road()
 }
 
-/// The same without the kindness of the first trips, for a crew that is not complete yet.
-pub fn Sim.set_out(mut s: Sim, seed: u64) {
+/// The same without the kindness of the first trips, for a crew that is not complete yet. `trip` is how new the newest dodo is, counting trips from 1.
+pub fn Sim.set_out(mut s: Sim, seed: u64, trip: u32) {
     s.world = world_of(s.pro.place)
     // What was in reach belonged to the other place, and a picture can be drawn before the next look round.
     s.focus = .None
@@ -35,7 +37,9 @@ pub fn Sim.set_out(mut s: Sim, seed: u64) {
     s.hour = s.rng.pick(3).to_u32()
     s.pro.raids += 1
     s.see_off()
-    let at = s.world.starts[s.rng.pick(s.world.starts.len())]
+    let start = s.rng.pick(s.world.starts.len())
+    let at = s.world.starts[start]
+    if trip > GENTLE_TRIPS && !s.god { s.lay_out(seed, start) }
     let hp = s.max_hp()
     s.me = new_player(at)
     s.me.hp = hp
@@ -60,6 +64,7 @@ pub fn Sim.set_out(mut s: Sim, seed: u64) {
     s.steam = COLD
     s.snuffed = 0
     s.fill_caches()
+    s.scatter_finds()
     s.fill_posts()
     s.fill_vaults()
     s.lay_table()
@@ -70,6 +75,17 @@ pub fn Sim.set_out(mut s: Sim, seed: u64) {
     s.dirty = true
 }
 
+/// The nearest place to stand, for something that was pushed off the boards and over deep water, or clear of one thing and into the next.
+fn World.dry_near(w: World, p: P2) -> P2 {
+    for k in 0..49u32 {
+        let r = ((k + 7) / 8).to_f32() * 0.7
+        let a = k.to_f32() * TAU / 8.0
+        let q = p2(p.x + a.sin() * r, p.z + a.cos() * r)
+        if w.walkable(q.x, q.z) && !w.blocked(q.x, q.z, 0.3) { return q }
+    }
+    p
+}
+
 /// Put what this dodo lost last time back where it fell.
 pub fn Sim.leave_remains(mut s: Sim) {
     if s.pro.remains.len() > 0 && s.pro.remains[0].map == s.world.map && !s.on_loan() {
@@ -77,7 +93,10 @@ pub fn Sim.leave_remains(mut s: Sim) {
         for it in s.pro.remains[0].items { b.push(it) }
         let n = b.len().to_u32()
         s.let_out(s.pro.remains[0].x, s.pro.remains[0].z)
-        s.caches.push(Cache { kind: 6, x: s.pro.remains[0].x, z: s.pro.remains[0].z, yaw: 0.4, items: move b, known: n, search: 0.0, breed: 0 })
+        // Something may lie there today that did not when the dodo fell.
+        let fell = p2(s.pro.remains[0].x, s.pro.remains[0].z)
+        let at = if s.world.moved != 0 { s.world.dry_near(s.world.push_out(fell, 0.4)) } else { fell }
+        s.caches.push(Cache { kind: 6, x: at.x, z: at.z, yaw: 0.4, items: move b, known: n, search: 0.0, breed: 0 })
         // One chance: whatever is not carried home this time stays lost.
         s.pro.remains.clear()
         s.say("Your remains are marked on the map. You get one try.")
@@ -95,6 +114,7 @@ priv fn Sim.clear_pots(mut s: Sim) {
     s.swings = 0
     s.land = 0.0
     s.stun = 0.0
+    s.daze = 0.0
     s.shoves.clear()
     s.foe_pot = 20.0
 }
@@ -118,6 +138,7 @@ pub fn Sim.go_home(mut s: Sim) {
     s.snuffed = 0
     s.open = -1
     s.exit = -1
+    s.barred = NONE_SHUT
     s.forget_first()
     s.hand_back()
     s.dirty = true
@@ -154,7 +175,7 @@ pub fn Sim.roll_loot(mut s: Sim, tier: u32) -> Item {
         return item(part, n)
     }
     if r < 0.46 - luck * 0.5 {
-        if s.rng.chance(if tier >= 1 { 0.28 } else { 0.14 }) { return item(B_POWDER + s.rng.pick(3).to_u32(), 1 + s.rng.pick(2).to_u32()) }
+        if s.rng.chance(if tier >= 1 { 0.28 } else { 0.14 }) { let id = s.stray_pot(); return item(id, 1 + s.rng.pick(2).to_u32()) }
         let k = s.rng.pick(if tier >= 1 { 5 } else { 3 })
         let id = if k == 0 { A_LIGHT } else if k == 1 { A_SHELL } else if k == 2 { A_LIGHT } else if k == 3 { A_HEAVY } else { A_LIGHT_AP }
         return item(id, 6 + s.rng.pick(if id == A_SHELL { 5 } else { 16 }).to_u32())
@@ -169,7 +190,7 @@ pub fn Sim.roll_loot(mut s: Sim, tier: u32) -> Item {
         return if k < 0.42 { item(T_SPOON, 1) } else if k < 0.78 { item(T_VANILLA, 1) } else if k < 1.02 { item(T_DUCAT, 1) } else if k < 1.12 { item(T_FIGURE, 1) } else { item(T_PORTRAIT, 1) }
     }
     if s.rng.chance(0.2) { return s.stray_key(tier) }
-    if s.rng.chance(0.22 + luck) { return item(K_COB + s.rng.pick(6).to_u32(), 1) }
+    if s.rng.chance(0.22 + luck) { let id = s.stray_part(tier >= 2); return item(id, 1) }
     let k = s.rng.f() + luck
     let id = if k < 0.2 { H_POT } else if k < 0.38 { P_SATCH } else if k < 0.52 { V_CANE } else if k < 0.61 { G_SHOT } else if k < 0.67 { G_REVOLVER } else if k < 0.76 { G_SMG } else if k < 0.86 { V_TIN } else if k < 0.95 { P_RUCK } else if k < 1.04 { G_CARB } else if k < 1.10 { H_MORION } else { G_BOLT }
     s.worn_item(id)
@@ -182,7 +203,7 @@ pub fn Sim.fill_caches(mut s: Sim) {
         let n = if p.tier >= 2 { 3 + s.rng.pick(3) } else if s.rng.chance(0.14) { 0u64 } else { 1 + s.rng.pick(3) }
         let b = bag(if p.kind == 3 { 6 } else { 8 })
         for k in 0..n { b[k] = s.roll_loot(p.tier) }
-        if p.kind == 3 && p.tier == 3 { b[n] = item(if s.world.map == HIGH { T_PORTRAIT } else { Q_LEDGER }, 1) }
+        if p.kind == 3 && p.tier == 3 { b[n] = item(if s.world.map == 0 { Q_LEDGER } else { T_PORTRAIT }, 1) }
         s.caches.push(Cache { kind: p.kind, x: p.x, z: p.z, yaw: p.yaw, items: move b, known: 0, search: 0.0, breed: 0 })
     }
 }
@@ -205,25 +226,27 @@ pub fn Sim.fill_posts(mut s: Sim) {
 }
 
 /// What an animal starts with: a gentle raid has weaker staff, a hard one tougher. Bosses take half as much again for each extra dodo.
-pub fn Sim.full_hp(s: Sim, kind: u32) -> f32 { breed(kind).hp * (if s.horde.len() > 0 { toughness(s.horde[0].round) * hardened(kind, s.horde[0].round) * (if is_boss(kind) { boss_share(s.horde[0].round) } else { 1.0 }) } else { 1.0 }) * (if is_boss(kind) { 1.0 + 0.5 * (s.crew() - 1).to_f32() } else { 1.0 }) * (if s.level() == 0 { 0.8 } else if s.level() == 1 { 1.0 } else { 1.15 }) * s.tweak(TW_TOUGH) * (if s.god { s.cheat.tough } else { 1.0 }) }
+pub fn Sim.full_hp(s: Sim, kind: u32) -> f32 { breed(kind).hp * (if s.horde.len() > 0 { toughness(s.horde[0].round) * hardened(kind, s.horde[0].round) * (if is_boss(kind) { boss_share(s.horde[0].round) } else { 1.0 }) * (if kind == FACTOR { MILL_SHARE } else { 1.0 }) } else { 1.0 }) * (if is_boss(kind) { 1.0 + 0.5 * (s.crew() - 1).to_f32() } else { 1.0 }) * (if s.level() == 0 { 0.8 } else if s.level() == 1 { 1.0 } else { 1.15 }) * s.tweak(TW_TOUGH) * (if s.god { s.cheat.tough } else { 1.0 }) }
 
 pub fn Sim.add_mob(mut s: Sim, kind: u32, x: f32, z: f32, hx: f32, hz: f32, hr: f32, post: u32) {
     let b = breed(kind)
+    let arm: Option<u32> = if kind == CLERK { if issue_of(s.world.map) is .Some(q) { .Some(q.gun) } else { .None } } else { .None }
+    let gun = if arm is .Some(g) { g } else { b.gun }
     let yaw = s.rng.range(-PI, PI)
     s.mobs.push(Mob {
-        down: .None, burn: .None, tipsy: .None,
+        down: .None, burn: .None, tipsy: .None, desk: .None, paid: .None, edition: .None, swipe: .None,
         kind, x, z, px: x, pz: z, yaw, hp: s.full_hp(kind), mood: .Idle, t: s.rng.range(0.0, 3.0), notice: 0.0, lx: x, lz: z,
         hx, hz, hr, gx: x, gz: z, going: false, path: [], step: 0, think: s.rng.f() * 0.2, repath: 0.0, sees: false,
-        held: 0.0, cool: 0.0, burst: 0, load: if b.gun > 0 { gun_of(b.gun).mag } else { 0 }, reload: 0.0, aim: 0.0,
+        held: 0.0, cool: 0.0, burst: 0, load: if gun > 0 { gun_of(gun).mag } else { 0 }, reload: 0.0, aim: 0.0,
         side: if s.rng.chance(0.5) { 1.0 } else { -1.0 }, post, flinch: 0.0, flash: 0.0, walked: 0.0, speed: 0.0,
-        shown: 0.0, fall: 0.0, hop: 0.0, bare: .None, coatless: .None, wits: .None, looked: .None, crush: .None, arm: .None, stout: .None, team: .None, prey: .None,
+        shown: 0.0, fall: 0.0, hop: 0.0, bare: .None, coatless: .None, wits: .None, looked: .None, crush: .None, arm, stout: .None, team: .None, prey: .None,
     })
 }
 
 // ── the tick ────────────────────────────────────────────────────────────────────────────────────
 
 /// Advance exactly one `TICK`, for one dodo.
-pub fn Sim.tick(mut s: Sim, want: Intent) { s.tick_all([want]) }
+pub fn Sim.tick(mut s: Sim, want: Intent) { s.poses_tick(0, want); s.tick_all([want]) }
 
 /// Advance exactly one `TICK`, with what each dodo wants, in seat order. Everyone's copy must be given the same.
 pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
@@ -250,11 +273,12 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         s.sit(i)
         if s.phase == .Won || s.phase == .Lost { continue }
         let want = s.leashed(i, if i < wants.len() { wants[i] } else { idle_intent() })
-        s.player_tick(if s.down > 0.0 { crawling(want) } else if s.stunned() { rooted(want) } else { want }, dt)
+        s.player_tick(if s.down > 0.0 { if s.dragged_by(i) is .Some(_) { rooted(crawling(want)) } else { crawling(want) } } else if s.stunned() { rooted(want) } else { want }, dt)
         s.lift_tick(dt)
         if s.phase == .Raid { s.tally.time = s.t }
         if s.ticks % 30 == 0 { s.weigh() }
     }
+    s.drag_tick()
     s.remember()
     if s.any_live() {
         s.scent_tick()
@@ -293,6 +317,8 @@ pub fn Sim.raid_tick(mut s: Sim, dt: f32) {
     for i in 0..s.crew() {
         if !s.live(i) { continue }
         s.sit(i)
+        s.look_for_ways()
+        s.glare(dt)
         let z = s.world.zone(s.me.x, s.me.z)
         if z != s.last_zone {
             s.last_zone = z
@@ -306,11 +332,12 @@ pub fn Sim.raid_tick(mut s: Sim, dt: f32) {
     let before = if s.bent(C_CLOCK) || s.house.game.stage != NO_PLAY { s.t } else { s.t - dt }
     if before < STORM_AT && s.t >= STORM_AT { s.say_all("The wind has turned. A cyclone is coming ashore."); s.emit(.Thunder, s.me.x + 20.0, s.me.z, 0.5, 0.0) }
     if before < STORM_FULL && s.t >= STORM_FULL { s.say_all("The cyclone is here. Get out."); s.emit(.Thunder, s.me.x, s.me.z, 1.0, 0.0) }
+    s.rising(before)
     if s.storm() > 0.35 && s.rng.chance(0.0022) { s.emit(.Thunder, s.me.x + s.rng.range(-30.0, 30.0), s.me.z - 20.0, s.rng.range(0.4, 1.0), 0.0) }
     for i in 0..s.crew() {
         if !s.live(i) { continue }
         s.sit(i)
-        if s.t > STORM_FULL && s.world.inside(s.me.x, s.me.z) < 0 { s.harm(2.2 * dt, "The cyclone", 0.0, 0.0, true) }
+        if s.t > STORM_FULL && s.world.inside(s.me.x, s.me.z) < 0 { s.harm(GALE_HARM * dt, "The cyclone", 0.0, 0.0, true) }
     }
     // Dead dodos do not catch boats.
     if !s.any_live() { return }
@@ -342,14 +369,14 @@ priv fn Sim.exit_tick(mut s: Sim, dt: f32) {
     }
 }
 
-pub fn exit_time(kind: u32) -> f32 { if kind == 0 { 3.0 } else if kind == 1 { 5.0 } else { 4.0 } }
+pub fn exit_time(kind: u32) -> f32 { if kind == 0 { 3.0 } else if kind == 1 { 5.0 } else if kind == 2 { 10.0 } else { 4.0 } }
 
 /// Is this way out usable right now?
 pub fn Sim.exit_ready(s: Sim, i: i32) -> bool {
-    if i < 0 { return false }
+    if i < 0 || i == s.barred { return false }
     match s.world.exits[i.to_u64()].kind {
         0 => s.boat <= 0.0,
-        1 => s.burden() <= 0.5,
+        1 => s.slim(),
         3 => s.steaming(),
         _ => s.paid,
     }
@@ -368,7 +395,7 @@ pub fn Sim.escape(mut s: Sim) {
     s.fill_box()
     s.errand_tick(.Escape, 0)
     s.weigh_trip()
-    for i in 0..s.world.zones.len() { if s.visited[i] { s.errand_tick(.Visit, i.to_u32() + (if s.world.map == HIGH { UPLAND } else { 0 })) } }
+    for i in 0..s.world.zones.len() { if s.visited[i] { s.errand_tick(.Visit, i.to_u32() + first_zone(s.world.map)) } }
     s.chore_home()
     s.turn_chores()
     // Loose rupees go straight into the purse.
@@ -393,6 +420,7 @@ pub fn Sim.die(mut s: Sim, cause: str) {
     s.tally.cause = cause.clone()
     if s.on_loan() {
         // None of it was the dodo's own, so nothing is left to fetch and nobody is counted.
+        let _ = s.spill()
         s.pro.worn = bag(WORN)
         s.pro.pack = bag(POCKETS.to_u64())
         s.emit(.Death, s.me.x, s.me.z, 0.0, 0.0)
@@ -404,6 +432,8 @@ pub fn Sim.die(mut s: Sim, cause: str) {
     let back = s.posted()
     if back.len() == 0 { for it in s.pro.worn { if it.id != 0 { kept.push(it) } } }
     for it in s.pro.pack { if it.id != 0 { kept.push(it) } }
+    let rupees = s.spill()
+    if rupees > 0 { kept.push(item(CASH, rupees)) }
     s.pro.remains.clear()
     if kept.len() > 0 { s.pro.remains.push(Remains { map: s.world.map, x: s.me.x, z: s.me.z, items: move kept }) }
     s.pro.worn = if back.len() > 0 { move back } else { bag(WORN) }
@@ -439,7 +469,7 @@ pub fn Sim.search_tick(mut s: Sim, dt: f32) {
 
 pub fn Sim.find_focus(mut s: Sim) {
     s.focus = .None
-    if s.phase == .Won || s.phase == .Lost { return }
+    if s.phase == .Won || s.phase == .Lost || s.me.airborne() { return }
     let best: f32 = 1.75
     let look = p2(s.me.yaw.sin(), s.me.yaw.cos())
     for i in 0..s.caches.len() {
@@ -462,7 +492,7 @@ pub fn Sim.find_focus(mut s: Sim) {
         let d = dist(s.me.x, s.me.z, s.world.engines[i].x, s.world.engines[i].z)
         if s.steam > 900.0 && d < best + 0.4 { best = d; s.focus = .Works; s.focus_i = i }
     }
-    if s.exit >= 0 {
+    if s.exit >= 0 && s.exit != s.barred {
         let k = s.world.exits[s.exit.to_u64()].kind
         if k == 0 && s.boat > 900.0 && best > 0.6 { s.focus = .Bell }
         if k == 2 && !s.paid { s.focus = .Pay }
@@ -488,6 +518,7 @@ pub fn Sim.act(mut s: Sim) {
             s.say_all(if s.seats.len() > 0 { place_of(s.world.map).theirs } else { place_of(s.world.map).mine })
             s.emit(.Bell, s.me.x, s.me.z, 0.0, 0.0)
             s.noise(s.me.x, s.me.z, 46.0, true)
+            s.draw_staff(s.me.x, s.me.z, true)
         }
         .Pay => {
             if s.pro.cash >= FARE {
@@ -495,6 +526,8 @@ pub fn Sim.act(mut s: Sim) {
                 s.paid = true
                 s.say(place_of(s.world.map).fare)
                 s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)
+                s.noise(s.me.x, s.me.z, 26.0, true)
+                s.draw_staff(s.me.x, s.me.z, false)
             } else {
                 s.say("\"${FARE} rupees. Extinct is not a discount.\"")
                 s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
@@ -506,7 +539,7 @@ pub fn Sim.act(mut s: Sim) {
         .Hide => if s.me.hid is .Some(_) { s.get_out() } else { s.get_in(s.focus_i) }
         .Lantern => { s.snuff(s.focus_i, true) }
         // Pressing again out of impatience does not start over.
-        .Friend => if s.lift <= 0.0 || s.lift_who != s.focus_i { s.lift = 0.001; s.lift_who = s.focus_i }
+        .Friend => { s.house.drags[s.at] = NOONE; if s.lift <= 0.0 || s.lift_who != s.focus_i { s.lift = 0.001; s.lift_who = s.focus_i } }
         // Stations open panels, which belong to the interface. The mill's are shops with no panel.
         .Station => { s.buy_here(s.focus_i) }
     }

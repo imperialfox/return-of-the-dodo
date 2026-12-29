@@ -53,7 +53,7 @@ test "how a trip ended is what it proves" {
 }
 
 test "every way out proves the right thing" {
-    for map in [0u32, HIGH] {
+    for map in [0u32, HIGH, REEF, SWAMP] {
         for e in 0..trip(map).world.exits.len() {
             let s = trip(map)
             s.exit = e.to_i32()
@@ -179,7 +179,7 @@ test "an older dodo is given what it has already earned, quietly" {
     let text = s.save_text()
     let from = text.find_from("{", 0)?
     let now = text[from..text.len()].clone()
-    let body = now.replace(",\"proofs\":0", "")
+    let body = now.replace(",\"proofs\":0,\"known\":null", "")
     assert !body.contains("proofs")
     let q = Sim.new(1)
     q.load_text("DODO 6 ${checksum(body)} $body")?

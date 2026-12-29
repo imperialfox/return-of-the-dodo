@@ -1,0 +1,38 @@
+/// How things that can be picked up light up: slowly, once the dodo has stayed near, and then in long breaths. Walking past one hardly shows.
+namespace art
+
+/// Something that is lighting up or going out.
+pub struct Warm { pub x: f32, pub z: f32, pub since: f32, pub at: f32, pub k: f32 }
+
+/// Seconds to come up all the way, and to go again.
+const WARM_UP: f32 = 1.3
+const COOL_OFF: f32 = 0.7
+/// How fast it breathes, in radians a second: a breath takes about two and a half.
+const BREATH: f32 = 2.4
+
+/// How brightly the thing lying here should stand out, 0 to 1. Asked once a picture for everything that could.
+pub fn Scene.warmth(mut c: Scene, x: f32, z: f32, near: bool) -> f32 {
+    let now = c.time
+    c.warm.retain({ w => (now - w.at).abs() < 1.0 })
+    let i: u64 = 0
+    while i < c.warm.len() && (c.warm[i].x != x || c.warm[i].z != z) { i += 1 }
+    if i == c.warm.len() {
+        if !near { return 0.0 }
+        c.warm.push(Warm { x, z, since: now, at: now, k: 0.0 })
+    }
+    let dt = sim.clampf(now - c.warm[i].at, 0.0, 0.1)
+    let k = sim.sat(c.warm[i].k + (if near { dt / WARM_UP } else { 0.0 - dt / COOL_OFF }))
+    c.warm[i].k = k
+    c.warm[i].at = now
+    if k <= 0.0 && !near { c.warm.retain({ w => w.x != x || w.z != z }); return 0.0 }
+    sim.smooth(0.0, 1.0, k) * (0.6 - 0.4 * ((now - c.warm[i].since) * BREATH).cos())
+}
+
+/// How far it has come up, without the breathing: for a sign over it.
+pub fn Scene.warmed(c: Scene, q: sim.P2) -> f32 {
+    for w in c.warm { if w.x == q.x && w.z == q.z { return sim.smooth(0.0, 1.0, w.k) } }
+    0.0
+}
+
+/// The most a thing within reach is lightened.
+pub const WARM_FLASH: f32 = 0.09

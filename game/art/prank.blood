@@ -1,0 +1,178 @@
+/// Dodos walking into each other, and what comes off an emote: feathers, dust, and something for the speakers to say.
+/// Looks only. The rules let friends pass through each other, so that nobody is ever stuck in a doorway behind one.
+namespace art
+
+/// Something to be heard: `what` is an emote's number, or one of these two.
+@derive(Copy)
+pub struct Prank { pub what: u32, pub seat: u64, pub x: f32, pub z: f32, pub hard: f32 }
+pub const SQUAWK: u32 = 0
+/// They touched, but one of them has only just complained.
+pub const BRUSH: u32 = 50
+
+/// Two dodos, by seat: whether they have been apart since they last met, and seconds since then.
+@derive(Copy)
+struct Pair { a: u64, b: u64, apart: bool, t: f32 }
+
+pub struct Fun {
+    pub pranks: Vec<Prank>
+    pairs: Vec<Pair>
+    /// Seconds until anybody may squawk again, and how many have done so lately.
+    hush: f32, lately: f32
+    /// What each seat was last seen doing, since when, and how much of that has been drawn: 1 the start, 2 the fall.
+    seen: Vec<(u32, u64, u32)>
+    /// Where each seat stood in the last picture.
+    at: Vec<(f32, f32)>
+    /// Where each seat last gave off dust while it was pulled along.
+    scraped: Vec<(f32, f32)>
+}
+
+pub fn no_fun() -> Fun { Fun { pranks: [], pairs: [], hush: 0.0, lately: 0.0, seen: [], at: [], scraped: [] } }
+
+/// Where that seat is, or right here if nobody has seen it.
+fn Fun.where_is(f: Fun, seat: u64, x: f32, z: f32) -> (f32, f32) { if seat < f.at.len() { f.at[seat] } else { (x, z) } }
+
+/// They touch at this distance between their middles, and have parted at that one.
+const TOUCHING: f32 = 0.78
+const PARTED: f32 = 1.25
+/// Coming together slower than this is only standing close.
+const BUMPING: f32 = 1.1
+/// Seconds of peace after a squawk, whoever it was.
+pub const HUSH: f32 = 2.2
+
+struct Walker { seat: u64, x: f32, z: f32, vx: f32, vz: f32, look: u32 }
+
+/// Once a picture, when everybody has been drawn.
+fn Scene.meetings(mut c: Scene, s: sim.Sim, px: f32, pz: f32, dt: f32) {
+    if dt <= 0.0 { return }
+    c.fun.hush = sim.maxf(c.fun.hush - dt, 0.0)
+    c.fun.lately = sim.maxf(c.fun.lately - dt * 0.25, 0.0)
+    for i in 0..c.fun.pairs.len() { c.fun.pairs[i].t += dt }
+    let who: Vec<Walker> = []
+    let here = if s.phase == .Base || s.seats.len() == 0 { c.seat } else { s.home }
+    if s.seats.len() > 0 {
+        for i in 0..s.seats.len() {
+            if !s.up(i) { continue }
+            let (me, look) = if i == s.at { (s.me.clone(), s.pro.look) } else { (s.seats[i].me.clone(), s.seats[i].pro.look) }
+            if me.hid is .Some(_) { continue }
+            let (x, z) = if i == s.home { (px, pz) } else if i < c.mates.len() { (c.mates[i].x, c.mates[i].z) } else { continue }
+            who.push(Walker { seat: i, x, z, vx: me.vx, vz: me.vz, look })
+        }
+    } else if c.guests.len() > 0 {
+        if !s.me.dead && s.down <= 0.0 && !(s.me.hid is .Some(_)) { who.push(Walker { seat: here, x: px, z: pz, vx: s.me.vx, vz: s.me.vz, look: s.pro.look }) }
+        for g in c.guests { who.push(Walker { seat: g.seat, x: g.me.x, z: g.me.z, vx: g.me.vx, vz: g.me.vz, look: g.pro.look }) }
+    }
+    for q in who { while c.fun.at.len() <= q.seat { c.fun.at.push((9999.0, 9999.0)) }; c.fun.at[q.seat] = (q.x, q.z) }
+    for i in 0..who.len() { for j in i + 1..who.len() { c.meet(s, who[i], who[j], here) } }
+}
+
+priv fn Scene.meet(mut c: Scene, s: sim.Sim, a: Walker, b: Walker, here: u64) {
+    let (dx, dz) = (b.x - a.x, b.z - a.z)
+    let d = (dx * dx + dz * dz).sqrt()
+    let k = c.fun.pairs.len()
+    for i in 0..c.fun.pairs.len() { if c.fun.pairs[i].a == a.seat && c.fun.pairs[i].b == b.seat { k = i } }
+    // Whoever turns up in the middle of somebody has not bumped into them.
+    if k == c.fun.pairs.len() { c.fun.pairs.push(Pair { a: a.seat, b: b.seat, apart: d > PARTED, t: 9.0 }) }
+    if d > PARTED { c.fun.pairs[k].apart = true }
+    if d > TOUCHING || !c.fun.pairs[k].apart || d < 0.02 { return }
+    let (nx, nz) = (dx / d, dz / d)
+    let closing = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz
+    if closing < BUMPING { return }
+    c.fun.pairs[k].apart = false
+    c.fun.pairs[k].t = 0.0
+    let hard = sim.mix(0.35, 1.0, sim.sat((closing - BUMPING) / 6.0))
+    c.reel(a, 0.0 - nx, 0.0 - nz, hard)
+    c.reel(b, nx, nz, hard)
+    let (x, z) = (a.x + dx * 0.5, a.z + dz * 0.5)
+    let y = s.world.y(x, z)
+    for i in 0..4 + (hard * 7.0).to_u32() { c.moult(if i % 2 == 0 { a.look } else { b.look }, i, x, y + c.rng.range(0.6, 1.0), z, 1.3) }
+    if a.seat == here || b.seat == here {
+        c.push = sim.maxf(c.push, 0.08 * hard)
+        c.push_yaw = if a.seat == here { sim.yaw_of(0.0 - nx, 0.0 - nz) } else { sim.yaw_of(nx, nz) }
+    }
+    if c.fun.pranks.len() >= 8 { return }
+    // A crowd in a doorway: one of them says it for all, and each time a little less loudly.
+    let loud = c.fun.hush <= 0.0
+    c.fun.pranks.push(Prank { what: if loud { SQUAWK } else { BRUSH }, seat: if c.rng.range(0.0, 1.0) < 0.5 { a.seat } else { b.seat }, x, z, hard: hard / (1.0 + c.fun.lately) })
+    if loud { c.fun.hush = HUSH; c.fun.lately += 1.0 }
+}
+
+/// Thrown back on its heels, along `nx, nz`. A wall does the same to it, so it is the same springs.
+priv fn Scene.reel(mut c: Scene, q: Walker, nx: f32, nz: f32, hard: f32) {
+    if q.seat >= c.sways.len() { return }
+    let w = c.sways[q.seat]
+    let (ys, yc) = (w.face.0.sin(), w.face.0.cos())
+    w.tip.1 += (nx * ys + nz * yc) * 4.5 * hard
+    w.list.1 -= (nx * yc - nz * ys) * 4.5 * hard
+    w.crest.1 -= 7.0 * hard
+    w.nod.1 += 4.0 * hard
+    w.brace.knock(nx, nz, hard)
+    w.idle = 0.0
+    c.sways[q.seat] = w
+}
+
+/// A feather, thrown out and up.
+priv fn Scene.moult(mut c: Scene, look: u32, i: u32, x: f32, y: f32, z: f32, far: f32) {
+    let h = bird_of(look).dyes()
+    let q = tinted(PLAIN, if i % 3 == 0 { h.creamy_tip } else { h.storm_tip })
+    let a = c.rng.range(0.0, sim.TAU)
+    let v = c.rng.range(0.4, far)
+    c.spawn(Bit { kind: .Feather, x, y, z, vx: a.sin() * v, vz: a.cos() * v, vy: c.rng.range(1.0, 2.4), life: c.rng.range(0.8, 1.5), size: 0.14, r: q.r.sqrt(), g: q.g.sqrt(), b: q.b.sqrt(), drag: 2.1, fall: 1.9, spin: c.rng.range(0.0, 6.0), ..BIT })
+}
+
+/// Whoever is being drawn may have begun something, or be just about to fall over. `calm` is whether it can be seen to.
+fn Scene.prank(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, calm: bool) {
+    while c.fun.seen.len() <= seat { c.fun.seen.push((0, 0, 0)) }
+    let p = s.house.poses[if s.seats.len() == 0 { 0 } else { seat % 4 }]
+    let was = c.fun.seen[seat]
+    if p.what == 0 || !calm || s.ticks < p.since { if p.what != was.0 { c.fun.seen[seat] = (p.what, p.since, 9) }; return }
+    let t = (s.ticks - p.since).to_f32() * sim.TICK
+    if was.0 != p.what || was.1 != p.since { was = (p.what, p.since, 0) }
+    let wrong = p.what > sim.WRONG
+    let what = if wrong { p.what - sim.WRONG } else { p.what }
+    if was.2 == 0 {
+        was.2 = 1
+        if t < 0.5 && what != sim.FIVED && what != sim.HUGGED && c.fun.pranks.len() < 8 { c.fun.pranks.push(Prank { what, seat, x, z, hard: 1.0 }) }
+    }
+    // The flap comes to nothing at the same moment as it would have gone wrong.
+    let greets = what == sim.FIVED || what == sim.HUGGED
+    if greets && was.2 == 1 && t >= 0.30 {
+        was.2 = 3
+        c.squash = if what == sim.FIVED { 0.7 } else { 0.4 }
+        // The two of them make one noise.
+        if seat < p.with && t < 0.8 {
+            let (tx, tz) = c.fun.where_is(p.with, x, z)
+            let (mx, mz) = ((x + tx) * 0.5, (z + tz) * 0.5)
+            for i in 0..(if what == sim.FIVED { 6u32 } else { 3 }) { c.moult(s.pro.look, i, mx, y + 0.95, mz, 1.6) }
+            if c.fun.pranks.len() < 8 { c.fun.pranks.push(Prank { what, seat, x: mx, z: mz, hard: 1.0 }) }
+        }
+    }
+    let falls = if what == sim.PLAYING_DEAD { 0.26 } else if wrong { SLIPS + 0.24 } else if what == sim.FLAPPING { 1.5 } else { 99.0 }
+    if (was.2 == 1 || was.2 == 3) && t >= falls {
+        was.2 = 2
+        c.squash = 1.0
+        if t < falls + 0.5 {
+            let look = s.pro.look
+            for i in 0..5u32 { c.moult(look, i, x, y + 0.5, z, 1.5) }
+            for _i in 0..5u32 { c.spawn(Bit { x: x + c.rng.range(-0.3, 0.3), y: y + 0.08, z: z + c.rng.range(-0.3, 0.3), vx: c.rng.range(-0.9, 0.9), vz: c.rng.range(-0.9, 0.9), vy: 0.3, life: 0.6, size: 0.15, grow: 0.6, r: 0.8, g: 0.68, b: 0.52, a: 0.34, drag: 3.0, ..BIT }) }
+            if c.fun.pranks.len() < 8 { c.fun.pranks.push(Prank { what: FELL, seat, x, z, hard: if what == sim.FLAPPING && !wrong { 0.5 } else { 1.0 } }) }
+        }
+    }
+    c.fun.seen[seat] = was
+}
+
+/// Pulled along the ground by a friend.
+pub const SCRAPE: u32 = 52
+
+/// What a dodo leaves behind when it is dragged: a trail of dust, and now and then a feather.
+fn Scene.towed(mut c: Scene, s: sim.Sim, seat: u64, x: f32, z: f32) {
+    while c.fun.scraped.len() <= seat { c.fun.scraped.push((x, z)) }
+    if sim.dist(x, z, c.fun.scraped[seat].0, c.fun.scraped[seat].1) > 0.42 {
+        c.fun.scraped[seat] = (x, z)
+        c.kick_up(s, x, z, 0.0, 0.0, 3.0, 0.22)
+        if c.rng.range(0.0, 1.0) < 0.22 { c.moult(s.pro.look, 1, x, s.world.y(x, z) + 0.3, z, 0.7) }
+        if c.fun.pranks.len() < 8 { c.fun.pranks.push(Prank { what: SCRAPE, seat, x, z, hard: 0.6 }) }
+    }
+}
+
+/// It is on its back, or down from a very short flight.
+pub const FELL: u32 = 51

@@ -228,7 +228,7 @@ pub fn App.eggs_up(mut a: App) {
 /// The colour of the engine's own sign. Nothing else in the mill is this pale.
 priv const STEEL: u32 = 0xc8dce6
 
-/// A sign over a part of the syrup boiler or the engine, but only when the dodo is nearly on it: finding them is the player's job,
+/// A sign over a part of the syrup boiler or the engine, coming up slowly, and only when the dodo is nearly on it: finding them is the player's job,
 /// and so is remembering where the hearth and the engine stand.
 pub fn App.parts_up(mut a: App) {
     if a.sim.phase != .Raid { return }
@@ -236,9 +236,9 @@ pub fn App.parts_up(mut a: App) {
     if a.sim.horde[0].eggs.len() > 0 { return }
     for k in 0..3u32 {
         let q = a.sim.part_at(k)
-        if !a.sim.has_part(k) && a.sim.close_by(q) { a.lead(q, art.TEA_INK[0], "${3 - a.sim.parts_left()}/3", "Boiler", 1.0) }
+        if !a.sim.has_part(k) && a.sim.close_by(q) { a.lead(q, art.TEA_INK[0], "${3 - a.sim.parts_left()}/3", "Boiler", 1.0, a.scene.warmed(q)) }
         let q = a.sim.gear_at(k)
-        if !a.sim.has_gear(k) && a.sim.close_by(q) { a.lead(q, STEEL, "${3 - a.sim.gears_left()}/3", "Engine", 1.0) }
+        if !a.sim.has_gear(k) && a.sim.close_by(q) { a.lead(q, STEEL, "${3 - a.sim.gears_left()}/3", "Engine", 1.0, a.scene.warmed(q)) }
     }
 }
 
@@ -253,7 +253,7 @@ priv fn App.held_up(mut a: App) {
             let what = if d.kind == sim.S_ENGINE { "Engine" } else { "Boiler" }
             let share = a.sim.drill_share(d.kind)
             let ink = if d.jam || d.blows > 0 { RED } else if d.kind == sim.S_ENGINE { STEEL } else { art.TEA_INK[0] }
-            a.lead(sim.p2(q.x, q.z), ink, if d.jam { "!" } else { "${(share * 100.0).to_u32()}%" }, if d.jam { "$what jammed" } else if d.blows > 0 { "$what under attack" } else { what }, share)
+            a.lead(sim.p2(q.x, q.z), ink, if d.jam { "!" } else { "${(share * 100.0).to_u32()}%" }, if d.jam { "$what jammed" } else if d.blows > 0 { "$what under attack" } else { what }, share, 1.0)
         }
         if d.jam { continue }
         for k in d.who {
@@ -274,26 +274,26 @@ priv fn App.left_up(mut a: App) {
             if p.kind != q.kind || sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z) < 2.0 { continue }
             let ink: u32 = if q.kind == sim.S_STILL { 0xe08a4a } else { 0xffd28a }
             let all = sim.craft_time(q.kind, a.sim.lit())
-            a.lead(sim.p2(p.x, p.z), ink, if q.t > 0.0 { "${q.t.ceil().to_u32()}" } else { "Ready" }, a.sim.called(q.gun), if q.t > 0.0 { sim.sat(1.0 - q.t / all) } else { 1.0 })
+            a.lead(sim.p2(p.x, p.z), ink, if q.t > 0.0 { "${q.t.ceil().to_u32()}" } else { "Ready" }, a.sim.called(q.gun), if q.t > 0.0 { sim.sat(1.0 - q.t / all) } else { 1.0 }, 1.0)
         }
     }
 }
 
-/// A round sign over a place, or at the edge of the picture with an arrow that says the way. `share` is how much of its ring is filled.
-priv fn App.lead(mut a: App, at: sim.P2, ink: u32, say: str, what: str, share: f32) {
+/// A round sign over a place, or at the edge of the picture with an arrow that says the way. `share` is how much of its ring is filled, `al` how far it has come up.
+priv fn App.lead(mut a: App, at: sim.P2, ink: u32, say: str, what: str, share: f32, al: f32) {
     let (x, y, _w) = a.place(at.x, 1.9, at.z)
     let (px, py, off) = a.rim(x, y)
     let wide = sim.maxf(a.ui.width(BODY, 13.0, what), if off { 84.0 } else { 42.0 })
     py = a.below_messages(px - wide * 0.5, wide, if off { 42.0 } else { 22.0 }, py)
     if off {
         let l = sim.maxf(((x - px) * (x - px) + (y - py) * (y - py)).sqrt(), 1.0)
-        a.ui.dart(px + (x - px) / l * 29.0, py + (y - py) / l * 29.0, 10.0, sim.PI - ((x - px) / l).atan2((y - py) / l), ink, 1.0)
+        a.ui.dart(px + (x - px) / l * 29.0, py + (y - py) / l * 29.0, 10.0, sim.PI - ((x - px) / l).atan2((y - py) / l), ink, al)
     }
-    a.ui.fill(rect(px - 17.0, py - 17.0, 34.0, 34.0), INK, 0.7, 17.0)
-    a.ui.arc(px, py, 19.0, 3.0, 0.0, 1.0, ink, if share < 1.0 { 0.25 } else { 1.0 })
-    if share < 1.0 { a.ui.arc(px, py, 19.0, 3.0, 0.0, share, ink, 1.0) }
-    a.ui.label(HEAD, if say.len() > 3 { 12.0 } else { 15.0 }, px, py, say, CREAM, 1.0, .Mid)
-    a.ui.label(BODY, 13.0, px, py + 30.0, what, CREAM, 0.9, .Mid)
+    a.ui.fill(rect(px - 17.0, py - 17.0, 34.0, 34.0), INK, 0.7 * al, 17.0)
+    a.ui.arc(px, py, 19.0, 3.0, 0.0, 1.0, ink, (if share < 1.0 { 0.25 } else { 1.0 }) * al)
+    if share < 1.0 { a.ui.arc(px, py, 19.0, 3.0, 0.0, share, ink, al) }
+    a.ui.label(HEAD, if say.len() > 3 { 12.0 } else { 15.0 }, px, py, say, CREAM, al, .Mid)
+    a.ui.label(BODY, 13.0, px, py + 30.0, what, CREAM, 0.9 * al, .Mid)
 }
 
 /// The cups drunk, under the wind, where the load would be: nothing weighs anything here.
@@ -309,7 +309,7 @@ pub fn App.cups_up(mut a: App, x: f32, y: f32) {
     }
 }
 
-/// What is for sale in front of the dodo.
+/// What is for sale in front of the dodo: what you get, then a rupee and the price, which is red for as long as the purse cannot meet it.
 pub fn App.for_sale(mut a: App) {
     let door = a.sim.focus == .Door
     let i = a.sim.focus_i
@@ -321,8 +321,8 @@ pub fn App.for_sale(mut a: App) {
     // Under the stamp, never through it.
     if a.sim.horde[0].stamp >= 0.4 { y = a.ui.h * (if a.ui.small { 0.41 } else { 0.36 }) + (if a.ui.small { 72.0 } else { 150.0 }) * 0.62 + 26.0 }
     if !ask.can { let w = a.ui.width(BODY, 16.0, ask.say) + 24.0; a.ui.note(x, a.below_messages(x - w * 0.5, w, 16.0, y), ask.say); return }
-    let say = if ask.price == 0 { ask.say.clone() } else if a.sim.pro.cash < ask.price { "${ask.say}, ${ask.price} rupees. You have ${a.sim.pro.cash}" } else { "${ask.say}, ${ask.price} rupees" }
-    a.offer(x, y, say)
+    let health = !door && ask.price > 0 && a.sim.world.stations[i].kind == sim.S_TEA + sim.TEA_HEALTH
+    a.offer_for(x, y, ask.say, if health { LEAF } else { CREAM }, ask.price)
 }
 
 /// A remark over something, with no key on it.

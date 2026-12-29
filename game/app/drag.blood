@@ -1,0 +1,57 @@
+/// Taking hold of a friend who is down: the same button as helping them up, held.
+namespace app
+
+/// A press helps. Held for this long it was meant for dragging, which leaves the help hardly begun.
+const TUGS: f32 = 0.30
+/// The try is had again this many seconds after it is over.
+const SAVOUR: f32 = 4.0
+
+@derive(Copy)
+pub struct Tug { t: f32, done: bool, after: f32 }
+pub fn no_tug() -> Tug { Tug { t: 0.0, done: false, after: 0.0 } }
+
+/// Is the button down, on whatever is in hand?
+priv fn App.tugging(mut a: App) -> bool {
+    if a.ui.dev == .Pad { return a.pad.btn(0) }
+    if a.ui.dev == .Mouse { return a.pad.key(letter('F')) || a.pad.key(letter('E')) }
+    for b in a.layout() { if b.bit == T_ACT { for g in a.ui.fingers { if !g.ended && sim.dist(g.x, g.y, b.x, b.y) < b.r + 12.0 { return true } } } }
+    false
+}
+
+fn App.drag_keys(mut a: App, play: bool, dt: f32) {
+    a.drag_try(dt)
+    if !play || a.sim.seats.len() == 0 || a.sim.focus != .Friend || !a.tugging() { a.tug.t = 0.0; a.tug.done = false; return }
+    a.tug.t += dt
+    if a.tug.done || a.tug.t < TUGS { return }
+    a.tug.done = true
+    if a.sim.dragging() || a.sim.dragged_by(a.sim.focus_i) is .Some(_) { return }
+    a.tell(sim.call(sim.CALL_DRAG, a.sim.focus_i, 0))
+    a.buzz = 8
+}
+
+/// Once Griff is up again, or it is too late for that, the try begins afresh.
+priv fn App.drag_try(mut a: App, dt: f32) {
+    if !a.trying() || a.sim.seats.len() < 2 || a.sim.seats[1].down > 0.0 || a.paused() { a.tug.after = 0.0; return }
+    let was = a.tug.after
+    a.tug.after += dt
+    let saved = a.sim.seats[1].me.hp > 2.0
+    if was == 0.0 { a.toasts.push(Toast { text: if saved { "Griff is up, and will say so at length." } else { "Too late for Griff. Once more." }, t: 0.0 }) }
+    if a.tug.after > SAVOUR { a.tug = no_tug(); a.try_again() }
+}
+
+/// What the button does for the friend beside this dodo.
+fn App.drag_words(mut a: App) {
+    let name = a.name_of(a.sim.focus_i)
+    // Clear of the name over the friend, who may be on any side.
+    let (x, y) = (a.ui.w * 0.5, a.ui.h * (if a.ui.dev == .Touch { 0.36 } else { 0.66 }))
+    if a.sim.dragging() { a.offer(x, y, "Let go and help $name up") }
+    else if a.sim.lift <= 0.0 { a.offer(x, y, "Help $name up. Hold to drag") }
+}
+
+/// How far along the helping is, round the one who helps.
+fn App.lift_ring(mut a: App) {
+    if a.sim.lift <= 0.0 { return }
+    let (x, y, _w) = a.place(a.sim.me.x, a.sim.world.y(a.sim.me.x, a.sim.me.z) + 0.6, a.sim.me.z)
+    a.ui.arc(x, y, 46.0, 6.0, 0.0, 1.0, INK, 0.5)
+    a.ui.arc(x, y, 46.0, 6.0, 0.0, a.sim.lift / sim.LIFT, LEAF, 1.0)
+}

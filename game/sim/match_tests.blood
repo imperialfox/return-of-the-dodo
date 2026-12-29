@@ -194,3 +194,60 @@ test "with nobody left to play against it is over" {
     play_on(mut s, 0.1)
     assert s.house.game.stage == ALL_OVER && s.house.game.winner == 0 && s.live(0) && !s.live(1)
 }
+
+test "own guns come back after a game, and when they are asked for" {
+    let s = pitch(2)
+    s.sit(1)
+    s.pro.worn[0] = loaded(G_BOLT, 1.0)
+    s.pro.worn[1] = EMPTY
+    let _ = says(mut s, 0, call(CALL_PLAY, ALL, PLAY_GUNS.to_u64()))
+    s.sit(1)
+    assert s.pro.worn[0].id == LADDER[0]
+    let _ = says(mut s, 0, call(CALL_PLAY, ALL, 0))
+    s.sit(1)
+    assert s.pro.worn[0].id == G_BOLT
+    let _ = says(mut s, 0, call(CALL_GUNS, ALL, G_SHOT.to_u64()))
+    let _ = says(mut s, 0, call(CALL_PLAY, 1, PLAY_DUEL.to_u64()))
+    s.sit(1)
+    assert s.pro.worn[0].id == G_SHOT
+    let _ = says(mut s, 0, call(CALL_GUNS, ALL, 0))
+    s.sit(1)
+    assert s.pro.worn[0].id == G_BOLT && s.pro.worn[0].load > 0
+}
+
+test "whoever was down when the next game began without them is up again" {
+    let s = pitch(3)
+    let _ = says(mut s, 0, call(CALL_PLAY, ALL, PLAY_FFA.to_u64()))
+    play_on(mut s, 3.2)
+    fells(mut s, 0, 2)
+    assert !s.up(2)
+    let _ = says(mut s, 0, call(CALL_PLAY, 1, PLAY_DUEL.to_u64()))
+    s.sit(2)
+    assert !s.me.dead && s.me.hp > 0.0
+}
+
+test "whoever lost the line while down gets up when they are back" {
+    let s = pitch(3)
+    let _ = says(mut s, 0, call(CALL_PLAY, ALL, PLAY_FFA.to_u64()))
+    play_on(mut s, 3.2)
+    fells(mut s, 0, 2)
+    s.away = [false, false, true]
+    play_on(mut s, 4.0)
+    s.away = [false, false, false]
+    play_on(mut s, 1.0)
+    s.sit(2)
+    assert !s.me.dead && s.up(2) && s.me.hp > 0.0
+}
+
+test "whether friends can hurt each other stays as it was last said" {
+    let s = pitch(2)
+    let _ = says(mut s, 0, call(CALL_PVP, ALL, 1))
+    let _ = says(mut s, 0, call(CALL_PLAY, 1, PLAY_DUEL.to_u64()))
+    play_on(mut s, 3.2)
+    for _i in 0..2 { fells(mut s, 0, 1); play_on(mut s, 6.0) }
+    assert s.house.game.stage == ALL_OVER && s.pvp
+    assert says(mut s, 0, call(CALL_PVP, ALL, 0))
+    let _ = says(mut s, 0, call(CALL_PLAY, 1, PLAY_DUEL.to_u64()))
+    let _ = says(mut s, 0, call(CALL_PLAY, ALL, 0))
+    assert !s.pvp
+}

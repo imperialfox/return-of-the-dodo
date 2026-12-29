@@ -7,7 +7,7 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Move, run | WASD, Shift | Left stick, click it | Left thumb, push further |
 | Aim | Mouse, right button or Z steadies | Right stick, LT | Right thumb |
 | Fire | Left button | RT | Right thumb past the red ring |
-| Dodge | Space | B | Double chevron |
+| Dodge, or vault when something low is right ahead | Space | B | Double chevron, gold when it vaults |
 | Peck, or swing what hangs from the loop | V or middle button | LB | Beak |
 | Reload | R | X | Circling arrow |
 | Swap gun | 1, 2 | Y | Two arrows |
@@ -18,6 +18,7 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Zoom | Wheel, two-finger drag, pinch, - and = | Hold LT, D-pad up or down | Pinch or drag two fingers of one hand |
 | Swap what is thrown | X | The hotbar | Small arrows beside it |
 | Twirl, standing still | Y | Click left stick | Tap with the walking thumb |
+| Wave; hold for the wheel of emotes | B | Hold left stick click, choose with the right stick | Hi, when friends are about; hold and drag |
 | Creep | C or Ctrl | Click right stick | Eye |
 | Search, use | F or E | A | Gold hand |
 | Pockets, map, pause | Tab, M, Esc | View, D-pad down, Menu | Top right |
@@ -26,7 +27,9 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 
 Gun parts: drag one on to a gun, or choose it and press Fit. Choose a gun to see its three places; press a full one to take the part off, an empty one to fill it from the pockets. On a controller, X on a part fits it and X on a gun takes one off. The line under a gun names what is fitted, or on a controller what X will take off.
 
-Panels: pointer clicks, drags and right-clicks; controller walks between controls (A act, X use or split, Y take all, B back); touch taps, taps again, or drags.
+Panels: pointer clicks, drags, right-clicks and Shift-clicks; controller walks between controls (A act, X use or split, Y take all, RT the valuables, B back); touch taps, taps again, or drags.
+
+Taking a lot at once (`App.gather`, game/app/loot.blood): Search held from the press that opened something takes everything as it turns up and shuts what it has emptied; V or RT held takes only the valuables. By touch both are buttons that go on for as long as they are held, because a finger that is already down on the gold hand cannot be told from one that is aiming. Each thing taken is an order of its own, so friends' copies and recordings need to know nothing new.
 
 While the pockets, a search or the map is open the dodo still walks (`App.live`, `Pad.stroll`):
 
@@ -70,6 +73,8 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 - The push a shot gives the picture is part of `jolt`, which is taken back out of the mouse's aim, so it never moves where shots go. It follows "Camera shake".
 
 - A twirl (`App.fidgets`) shares the run click and the walking thumb, because with the stick at rest neither did anything. On a keyboard it has a key of its own: tapping Shift would do, but five taps of it bring up a Windows dialogue. It is an order (`Deed.Twirl`) that only makes an event, so friends and recordings see it and no rule does.
+- The wheel of emotes (`game/app/emotes.blood`) opens after a fifth of a second, and letting go without choosing waves, so a quick press is always a wave. It reads how far the pointer has gone since the press and not where it is, because the mouse is wherever the dodo was aiming. On a controller every button was taken, so it shares the click of the resting left stick with the twirl, which now comes when the stick is let go. B used to be a second key for the pockets; Tab and I still are.
+- Beside a friend who is down, a press of the interact button helps them up and holding it for 0.3 seconds drags them. The help begins on the press, so nobody waits to find out which it was. Dragging then goes on without the button, because on a phone the same thumb has to shoot. The same button takes a wing held out for a high five or a hug, when nothing else is in reach.
 
 ## Arrays passed each frame
 Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer, 8 wheel, 9–12 sticks, 13–14 triggers, 15 wheel or trackpad travel in CSS pixels, then from 16 four per finger: id, x, y, state (1 new, 2 held, 3 ended). Slot 62 is a trackpad pinch. Words: 0–1 keys held, 2–3 keys pressed, 4–5 mouse held and pressed, 6 controller buttons, 7 finger count, 8 flags (1 mouse moved, 2 hidden).
@@ -99,7 +104,7 @@ Settings has a Keys row (Controller with a controller in hand). Pick an action, 
 - `Pad.read` turns the pressed key into the usual key of its action, so everything after it, and any new feature, asks for the usual key. `game/app/bind.blood` holds the lists. Add a new action there or it cannot be moved.
 - Two that clash trade places, so no action is ever without a key.
 - Esc, Enter, the arrows and the controller's Menu button cannot be given away, and menus always use A, B, X, Y, LB and RB as usual. Ctrl cannot be chosen, because the browser takes Ctrl with a letter for itself.
-- Second keys (E, B, I, Ctrl) work until they are given another job.
+- Second keys (E, I, Ctrl) work until they are given another job.
 - Prompts and the help page show the chosen names through `App.hint`. Never write a key's name in text.
 
 ## Missing

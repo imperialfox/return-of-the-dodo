@@ -222,6 +222,31 @@ test "the Rum Still wants the engine, takes a gun once, and gives it back hittin
     assert s.called(loaded(G_SHOT, 1.0).steeped()) == "Overproof Dissent" && s.called(loaded(G_BOLT, 1.0).steeped()) == "Dark Spiced Long Sunday" && s.called(loaded(G_PISTOL, 1.0)) == "Ti-Kreol"
 }
 
+test "a shot keeps the rum of the gun it came from" {
+    let s = unstaffed()
+    s.me.x = -12.0
+    s.me.z = 5.0
+    s.add_mob(TEMP, -12.0, 11.0, -12.0, 11.0, 2.0, 0)
+    s.mobs[0].hp = 9000.0
+    s.pro.worn[0] = loaded(G_CARB, 1.0).steeped()
+    s.pro.worn[1] = loaded(G_PISTOL, 1.0)
+    s.me.slot = 0
+    s.me.yaw = 0.0
+    s.fire(0, fitted(s.pro.worn[0]))
+    s.me.slot = 1
+    pass(mut s, 30)
+    assert s.mobs[0].hp < 9000.0 && s.alight(0)
+    // And one from a plain gun has none.
+    s.mobs[0].burn = .None
+    s.me.yaw = yaw_of(s.mobs[0].x - s.me.x, s.mobs[0].z - s.me.z)
+    s.shots.clear()
+    let was = s.mobs[0].hp
+    s.fire(1, fitted(s.pro.worn[1]))
+    s.me.slot = 0
+    pass(mut s, 30)
+    assert s.mobs[0].hp < was && !s.alight(0)
+}
+
 test "spiced burns, overproof has them hit each other, coconut knocks back, and a boss holds his drink" {
     let s = unstaffed()
     s.me.x = -12.0
@@ -674,7 +699,7 @@ test "the green line ends where a shot would" {
     assert on && far < wall * 0.5 && far > wall * 0.5 - 1.0
     // A shot down the middle hits the one it is on.
     let had = s.mobs[i].hp
-    s.shots.push(Shot { x: s.me.x + dx * 0.55, z: s.me.z + dz * 0.55, dx, dz, speed: 60.0, left: 40.0, gone: 0.0, dmg: 5.0, range: 30.0, pen: 0, owner: -1, steady: false, through: 0, met: 0, lot: .None })
+    s.shots.push(Shot { x: s.me.x + dx * 0.55, z: s.me.z + dz * 0.55, dx, dz, speed: 60.0, left: 40.0, gone: 0.0, dmg: 5.0, range: 30.0, pen: 0, owner: -1, steady: false, through: 0, met: 0, lot: .None, rum: .None })
     for _t in 0..30 { s.shots_tick(TICK) }
     assert s.mobs[i].hp < had
     // Once down, they are no longer in the way of it.
@@ -910,7 +935,8 @@ test "the engine wants three parts, a fire, steam and the lever, in that order" 
         s.horde[0].rest = 0.0
         s.mobs.clear()
         s.add_mob(CLERK, -12.0, -8.0, -12.0, -8.0, 0.0, 0)
-        for _i in 0..60 * 31u64 { s.mobs[0].cool = 9.0; s.tick(idle_intent()) }
+        // Those the engine calls up are sent home again: this is about the engine.
+        for _i in 0..60 * (RAISE_STEAM.to_u64() + 1) { s.mobs[0].cool = 9.0; s.horde[0].left = 0; s.tick(idle_intent()) }
         assert s.steam_share() == 1.0 && !s.lit() && s.drill(S_ENGINE) is .None && s.horde[0].sound()
         use(mut s, S_ENGINE)
         assert s.lit() && !s.firing() && s.gears_left() == 0
@@ -959,6 +985,53 @@ test "left to themselves they jam it, and it stays so until the dodo restarts it
     assert s.drilling(S_ENGINE) && s.steam_share() >= got
     pass(mut s, 60)
     assert s.steam_share() > got
+}
+
+test "the dial rushes and stalls, but never goes back, and the hold stays between 45 and 55 seconds" {
+    for b in 0..60u32 {
+        let d = Drill { kind: S_ENGINE, t: 0.0, jam: false, blows: 0, next: 1.0, who: [], beat: .Some(b * 37) }
+        let all = d.takes()
+        assert all >= 45.0 && all <= RAISE_STEAM
+        let was: f32 = 0.0
+        let (least, most) = (9.0f32, 0.0f32)
+        for n in 1..=all.to_u64() {
+            d.t = n.to_f32()
+            let now = d.shows()
+            assert now >= was && now < 1.0 || n.to_f32() >= all
+            least = minf(least, (now - was) * all)
+            most = maxf(most, (now - was) * all)
+            was = now
+        }
+        // Somewhere it all but stands still, and somewhere it goes at more than one and a half times the even pace.
+        assert least < 0.35 && most > 1.5
+        d.t = all
+        assert d.shows() == 1.0
+    }
+}
+
+test "lighting the engine at the end of a shift brings more of them, and never another boss" {
+    for r in [2u32, 5, 6, 9] {
+        let s = holding(r)
+        s.horde[0].drills = .None
+        s.horde[0].round = r
+        s.horde[0].rest = 0.0
+        s.horde[0].left = 0
+        s.mobs.clear()
+        s.add_mob(TEMP, -12.0, -8.0, -12.0, -8.0, 0.0, 0)
+        let half = s.shift_size(r) / 2
+        s.begin_drill(S_ENGINE)
+        assert s.horde[0].left == half - 1 && s.horde[0].left < s.shift_size(r)
+        for _i in 0..60 * 20u32 { s.me.hp = 1000000.0; s.tick(idle_intent()); for m in s.mobs { assert !is_boss(m.kind) } }
+        // With plenty still to come, nobody is added.
+        let t = holding(r)
+        t.horde[0].drills = .None
+        t.horde[0].round = r
+        t.horde[0].rest = 0.0
+        t.horde[0].left = half
+        t.mobs.clear()
+        t.begin_drill(S_ENGINE)
+        assert t.horde[0].left == half
+    }
 }
 
 test "never more than a few go for it, and only temps" {

@@ -1,0 +1,373 @@
+/// The Factor: he runs the island from a desk in the mill, and fights from it.
+/// His gun covers the whole width of a doorway, so it is cover or footwork, never standing still. It holds two rounds, and he is
+/// soft while he opens it to load. While he has clerks he pays them to hurry. He will not come out to be shot at from the yard, and
+/// at half his health he empties a drawer of powder tins on whatever the dodo is hiding behind.
+/// In horde mode only the gun is his own: that crowd is as hard as it should be.
+namespace sim
+
+/// What only the Factor keeps track of: seconds until the next wages and until he may hide again, seconds left of lying in wait, and
+/// whether he has introduced himself and emptied his drawer.
+@derive(Copy, std.Json)
+pub struct Books { pub wages: f32, pub shy: f32, pub wait: f32, pub met: bool, pub drawer: bool, pub siege: Option<Siege>, pub gone: Option<f32> }
+priv const FRESH_BOOKS: Books = Books { wages: 1.5, shy: 0.0, wait: 0.0, met: false, drawer: false, siege: .None, gone: .None }
+
+/// `gone` is how long he has not known where the dodo is.
+/// A room he has reason to think the dodo is in: where he means to throw, where the dodo was last known to be when he decided that,
+/// how many tins are left, and seconds since the last thing happened. With none left it says when he may do it again, and whether he has learned anything since.
+@derive(Copy, std.Json)
+pub struct Siege { pub x: f32, pub z: f32, pub lx: f32, pub lz: f32, pub left: u32, pub t: f32, pub news: bool }
+
+/// Half the angle his shot covers, and how much of it is drawn on the ground, in metres.
+pub const FAN: f32 = 0.32
+pub const FAN_R: f32 = 9.0
+/// How far up the gun is when he stops turning with the dodo. From here on, stepping aside works.
+pub const COMMIT: f32 = 0.66
+/// How far up it still is for the second barrel, once he is angry.
+priv const SECOND: f32 = 0.42
+
+/// Seconds the purse is held up, between one payment and the next, and that a paid clerk hurries for.
+pub const PURSE_UP: f32 = 1.3
+priv const PAYDAY: f32 = 15.0
+pub const OVERTIME: f32 = 8.0
+priv const PAY_R: f32 = 14.0
+/// How much faster a paid clerk walks, and how much sooner it has its gun up.
+pub const HURRY: f32 = 1.3
+/// How much of his health he brings to horde mode, where his desk is not. It leaves him what he had there before he was given a fight of his own.
+pub const MILL_SHARE: f32 = 330.0 / 1290.0
+
+/// What is in the purse if he drops it, and on a clerk who does not live to spend it.
+pub const WAGES: u32 = 80
+pub const TIP: u32 = 20
+
+/// Further off than this he would rather be somewhere else, for as long as this, and not again for as long as that.
+priv const SHY: f32 = 11.0
+priv const WAIT: f32 = 8.0
+priv const SHY_REST: f32 = 14.0
+
+pub fn Mob.desk_of(m: Mob) -> Books { if m.desk is .Some(q) { q } else { FRESH_BOOKS } }
+/// Is the purse up?
+pub fn Mob.paying(m: Mob) -> bool { m.kind == FACTOR && m.mood == .Windup }
+/// Is his gun open? Then no armour counts.
+pub fn Mob.open_gun(m: Mob) -> bool { m.kind == FACTOR && m.reload > 0.0 && m.mood != .Dead }
+/// Has he made up his mind where to shoot?
+pub fn Mob.committed(m: Mob) -> bool { m.kind == FACTOR && m.aim >= COMMIT }
+/// Is this clerk on overtime?
+pub fn Mob.hurried(m: Mob) -> bool { m.paid is .Some(_) && m.mood != .Dead }
+fn Mob.desk_sane(m: Mob) -> bool {
+    let q = m.desk_of()
+    if q.gone is .Some(t) { if !(t.abs() < 9999.0) { return false } }
+    if q.siege is .Some(v) { if v.left > SMOKES { return false }; for n in [v.x, v.z, v.lx, v.lz, v.t] { if !(n.abs() < 9999.0) { return false } } }
+    for v in [q.wages, q.shy, q.wait, if m.paid is .Some(t) { t } else { 0.0 }] { if !(v.abs() < 999.0) { return false } }
+    true
+}
+
+pub fn Sim.factor(mut s: Sim, i: u64, dt: f32) {
+    if s.horde.len() > 0 { s.gunner(i, dt); return }
+    let q = s.mobs[i].desk_of()
+    q.wages = maxf(q.wages - dt, 0.0)
+    q.shy = maxf(q.shy - dt, 0.0)
+    if q.siege is .Some(o) {
+        let v = o
+        v.t = minf(v.t + dt, 999.0)
+        if s.mobs[i].sees { v.left = 0; v.news = true }
+        q.siege = .Some(v)
+    }
+    if !q.met { q.met = true; s.say_all("The Factor looks up. \"You are extinct. It is in the books.\"") }
+    s.mobs[i].desk = .Some(q)
+    let m = s.mobs[i].clone()
+    let idle = m.burst == 0 && m.aim < COMMIT && m.reload <= 0.0 && m.flinch <= 0.0 && !m.going
+    if idle && q.wages <= 0.0 && m.held > 0.5 && s.hands(i).len() > 0 {
+        s.turn_mood(i, .Windup)
+        s.mobs[i].aim = 0.0
+        s.emit(.Alert, m.x, m.z, FACTOR.to_f32(), 0.0)
+        return
+    }
+    // Shot at from far off he goes in. A dodo that has gone in itself is another matter: he comes for it.
+    let off = if m.sees { dist(m.x, m.z, s.me.x, s.me.z) } else if s.world.inside(m.lx, m.lz) < 0 { dist(m.x, m.z, m.lx, m.lz) } else { 0.0 }
+    if idle && off > SHY && q.shy <= 0.0 && q.wait <= 0.0 && s.withdraw(i) { return }
+    if q.wait > 0.0 && !m.sees && m.held == 0.0 {
+        // Round the corner with the gun up, where whoever comes for him has to come through a door.
+        if m.going { s.lower(i, dt); if s.travel(i, breed(FACTOR).run, dt) { s.mobs[i].going = false }; return }
+        s.halt(i, dt)
+        s.face(i, m.lx, m.lz, 5.0, dt)
+        if s.rng.chance(dt * 0.5) { let _ = s.foe_toss(i) }
+        q.wait = maxf(q.wait - dt, 0.0)
+        s.mobs[i].desk = .Some(q)
+        return
+    }
+    if q.wait > 0.0 && m.sees && !m.going { q.wait = 0.0; s.mobs[i].desk = .Some(q) }
+    if !m.sees && m.held == 0.0 && q.wait <= 0.0 && m.reload <= 0.0 && m.load > 0 {
+        s.ask_around(i)
+        let gone = minf((if q.gone is .Some(t) { t } else { 0.0 }) + dt, 999.0)
+        q.gone = .Some(gone)
+        s.mobs[i].desk = .Some(q)
+        if gone > SMOKE_AFTER && s.smoke_out(i, dt) { return }
+    } else if m.sees && q.gone is .Some(_) { q.gone = .None; s.mobs[i].desk = .Some(q) }
+    s.gunner(i, dt)
+}
+
+// ── hiding from him ─────────────────────────────────────────────────────────────────────────────
+
+/// Tins for one room, seconds between them, from how far off he throws, and how long before he does it again.
+pub const SMOKES: u32 = 3
+priv const SMOKE_GAP: f32 = 0.7
+priv const SMOKE_NEAR: f32 = 5.2
+priv const SMOKE_FAR: f32 = 10.0
+priv const SMOKE_REST: f32 = 6.0
+/// How far out of his way he goes for a clear throw. Any further and he may as well go in.
+priv const DETOUR: f32 = 4.0
+/// How long the dodo has to be out of his sight before he thinks of it. Round a corner and back is only a fight.
+priv const SMOKE_AFTER: f32 = 1.8
+/// How long he and whoever is with him go on looking, once he has met the dodo.
+pub const HUNT: f32 = 45.0
+
+/// A clerk who can see the dodo shouts where it is.
+priv fn Sim.ask_around(mut s: Sim, i: u64) {
+    for k in 0..s.mobs.len() {
+        if k == i || !s.mobs[k].sees || s.mobs[k].mood != .Combat || s.mobs[k].whose() != s.mobs[i].whose() || !s.same_dodo(i, k) || dist(s.mobs[k].x, s.mobs[k].z, s.mobs[i].x, s.mobs[i].z) > 24.0 { continue }
+        if dist(s.mobs[k].lx, s.mobs[k].lz, s.mobs[i].lx, s.mobs[i].lz) > 1.5 { s.mobs[i].going = false }
+        s.mobs[i].lx = s.mobs[k].lx
+        s.mobs[i].lz = s.mobs[k].lz
+        s.mobs[i].wits = .Some(Wits { wx: s.mobs[k].mind_of().wx, wz: s.mobs[k].mind_of().wz, ..s.mobs[i].mind_of() })
+        return
+    }
+}
+
+/// He knows which room it is: tins through the door first, and then he goes in. Answers whether that is what he is doing.
+/// He goes by what he saw or was told, so a dodo that has slipped out again unseen is not there any more.
+priv fn Sim.smoke_out(mut s: Sim, i: u64, dt: f32) -> bool {
+    let m = s.mobs[i].clone()
+    let q = m.desk_of()
+    if q.siege is .Some(o) {
+        let v = o
+        if dist(m.lx, m.lz, v.lx, v.lz) > 3.0 { v.news = true; if v.left > 0 { v.left = 0; v.t = SMOKE_REST } }
+        if v.left > 0 {
+            s.lower(i, dt)
+            if m.going {
+                if s.travel(i, breed(FACTOR).run, dt) { s.mobs[i].going = false; v.t = minf(v.t, SMOKE_GAP * 0.5) } else if v.t > 9.0 { s.mobs[i].going = false; v.left = 0; v.t = 9.0 }
+            } else {
+                s.halt(i, dt)
+                s.face(i, v.x, v.z, 6.0, dt)
+                if v.t >= SMOKE_GAP {
+                    if s.smoke(i, v) { v.left -= 1; v.t = 0.0 } else if v.t > 4.0 { v.left = 0 }
+                }
+            }
+            q.siege = .Some(v)
+            s.mobs[i].desk = .Some(q)
+            return true
+        }
+        q.siege = .Some(v)
+        s.mobs[i].desk = .Some(q)
+        // Let the last one go off before going in.
+        if !v.news && v.t < FOE_FUSE + 0.5 { s.lower(i, dt); s.halt(i, dt); s.face(i, v.x, v.z, 6.0, dt); return true }
+        if !v.news || v.t < SMOKE_REST { return false }
+    }
+    let .Some((den, from)) = s.den(i) else { return false }
+    q.siege = .Some(Siege { x: den.x, z: den.z, lx: m.lx, lz: m.lz, left: if s.level() == 0 { SMOKES - 1 } else { SMOKES }, t: 0.0, news: false })
+    s.mobs[i].desk = .Some(q)
+    s.say_all("The Factor knows which room you are in. \"Smoke it out.\"")
+    s.emit(.Alert, m.x, m.z, FACTOR.to_f32(), 0.0)
+    s.head_for(i, from.x, from.z)
+    true
+}
+
+/// How far into a room the dodo must have got, and somewhere to throw from that has a clear way there. None if it is not in a room.
+priv fn Sim.den(mut s: Sim, i: u64) -> Option<(P2, P2)> {
+    let m = s.mobs[i].clone()
+    let w = m.mind_of()
+    let run = (w.wx * w.wx + w.wz * w.wz).sqrt()
+    let deep: u32 = 0
+    if run > 1.0 { for k in 1..=7u32 { let r = k.to_f32() * 0.4; let (x, z) = (m.lx + w.wx / run * r, m.lz + w.wz / run * r); if !s.world.walkable(x, z) || s.world.blocked(x, z, 0.25) { break }; deep = k } }
+    for back in 0..=deep {
+        let r = (deep - back).to_f32() * 0.4
+        let p = if run > 1.0 { p2(m.lx + w.wx / run * r, m.lz + w.wz / run * r) } else { p2(m.lx, m.lz) }
+        if s.world.inside(p.x, p.z) < 0 { continue }
+        let best: f32 = 99.0
+        let at = p
+        if s.can_smoke(m.x, m.z, p) { return .Some((p, p2(m.x, m.z))) }
+        for k in 0..48u32 {
+            let a = (k % 16).to_f32() * TAU / 16.0
+            let far = SMOKE_NEAR + 1.1 + (k / 16).to_f32() * 1.5 // he stops up to half a metre short
+            let (x, z) = (p.x + a.sin() * far, p.z + a.cos() * far)
+            let d = dist(m.x, m.z, x, z)
+            if d >= best || !s.world.walkable(x, z) || s.world.blocked(x, z, 0.6) || !s.can_smoke(x, z, p) { continue }
+            best = d
+            at = p2(x, z)
+        }
+        if best < DETOUR { return .Some((p, at)) }
+    }
+    .None
+}
+
+priv fn Sim.can_smoke(s: Sim, x: f32, z: f32, to: P2) -> bool { let d = dist(x, z, to.x, to.z); d >= SMOKE_NEAR && d <= SMOKE_FAR && s.world.sees(x, z, to.x, to.z) }
+
+/// Where in the room the next tin does most: near as many of the places as may be that he cannot see from where he stands, and
+/// those closest to where the dodo was last. The tins already lying there have done theirs.
+priv fn Sim.best_smoke(mut s: Sim, x: f32, z: f32, v: Siege) -> P2 {
+    let hidden: Vec<P2> = []
+    for _k in 0..60u32 {
+        let a = s.rng.range(0.0, TAU)
+        let r = s.rng.range(0.4, 7.0)
+        let p = p2(v.x + a.sin() * r, v.z + a.cos() * r)
+        if s.world.inside(p.x, p.z) < 0 || !s.world.walkable(p.x, p.z) || s.world.blocked(p.x, p.z, 0.35) || s.world.sees(x, z, p.x, p.z) { continue }
+        let done = false
+        for q in s.pots { if q.what == POWDER && dist(q.tx, q.tz, p.x, p.z) < BLAST_R - 0.6 && s.world.sees(q.tx, q.tz, p.x, p.z) { done = true } }
+        if !done { hidden.push(p) }
+    }
+    let at = p2(v.x, v.z)
+    let best: f32 = 0.0
+    for k in 0..24u32 {
+        let a = s.rng.range(0.0, TAU)
+        let r = s.rng.range(0.0, 5.0)
+        let p = if k == 0 { at } else { p2(v.x + a.sin() * r, v.z + a.cos() * r) }
+        if !s.world.walkable(p.x, p.z) || s.world.blocked(p.x, p.z, 0.2) || !s.can_smoke(x, z, p) { continue }
+        let score: f32 = 0.0
+        for h in hidden { if dist(h.x, h.z, p.x, p.z) < BLAST_R - 0.6 && s.world.sees(p.x, p.z, h.x, h.z) { score += 1.5 - dist(h.x, h.z, v.x, v.z) * 0.12 } }
+        if score > best { best = score; at = p }
+    }
+    at
+}
+
+/// One tin into the room. False if a colleague is in the way.
+priv fn Sim.smoke(mut s: Sim, i: u64, v: Siege) -> bool {
+    let (x, z) = (s.mobs[i].x, s.mobs[i].z)
+    if !s.can_smoke(x, z, p2(v.x, v.z)) { return false }
+    let to = s.best_smoke(x, z, v)
+    for m in s.mobs { if m.mood != .Dead && dist(m.x, m.z, to.x, to.z) < 3.4 { return false } }
+    s.foe_pot = maxf(s.foe_pot, 5.0)
+    s.pots.push(lob(POWDER, p2(x, z), to, i.to_i32(), FOE_FUSE))
+    s.mobs[i].hop = 1.0
+    s.emit(.Toss, x, z, 10.0, 0.0)
+    true
+}
+
+/// While the Factor is at it nobody else goes in: they watch the way out. Answers whether this one is waiting.
+pub fn Sim.kept_out(mut s: Sim, i: u64, dt: f32) -> bool {
+    if s.horde.len() > 0 || s.mobs[i].kind == FACTOR { return false }
+    for k in 0..s.mobs.len() {
+        if s.mobs[k].kind != FACTOR || s.mobs[k].mood != .Combat || s.mobs[k].whose() != s.mobs[i].whose() { continue }
+        let .Some(v) = s.mobs[k].desk_of().siege else { continue }
+        if v.news || v.left == 0 && v.t > FOE_FUSE + 0.5 || dist(s.mobs[i].lx, s.mobs[i].lz, v.x, v.z) > 9.0 { continue }
+        let d = dist(s.mobs[i].x, s.mobs[i].z, v.x, v.z)
+        if d > SMOKE_FAR { return false }
+        if d < SMOKE_NEAR {
+            if !s.mobs[i].going || dist(s.mobs[i].gx, s.mobs[i].gz, v.x, v.z) < SMOKE_NEAR - 0.5 { s.head_for(i, s.mobs[k].x, s.mobs[k].z) }
+            if s.travel(i, breed(s.mobs[i].kind).run, dt) { s.mobs[i].going = false }
+        } else { s.mobs[i].going = false; s.halt(i, dt); s.face(i, v.x, v.z, 6.0, dt) }
+        return true
+    }
+    false
+}
+
+/// How long this one looks for a dodo it has lost. A clerk does not go back to his desk while the Factor is still out looking.
+pub fn Sim.patience(s: Sim, i: u64) -> f32 {
+    if s.horde.len() > 0 { return SEARCH }
+    for m in s.mobs {
+        if m.kind == FACTOR && m.mood != .Dead && m.mood != .Idle && m.desk_of().met && m.whose() == s.mobs[i].whose() && dist(m.lx, m.lz, s.mobs[i].lx, s.mobs[i].lz) < 24.0 { return HUNT }
+    }
+    SEARCH
+}
+
+/// Out of the dodo's sight: to his desk if that will do, or else to whatever is nearest. False if there is nowhere.
+priv fn Sim.withdraw(mut s: Sim, i: u64) -> bool {
+    let m = s.mobs[i].clone()
+    let q = m.desk_of()
+    let (ox, oz) = if m.sees { (s.me.x, s.me.z) } else { (m.lx, m.lz) }
+    let to: Option<P2> = if !s.world.sees(m.hx, m.hz, ox, oz) { .Some(p2(m.hx, m.hz)) } else if m.sees { s.find_cover(i) } else { .None }
+    q.shy = SHY_REST
+    if to is .Some(p) {
+        q.wait = WAIT
+        s.mobs[i].desk = .Some(q)
+        s.mobs[i].t = 0.0
+        s.head_for(i, p.x, p.z)
+        return true
+    }
+    s.mobs[i].desk = .Some(q)
+    false
+}
+
+/// The clerks near enough to be paid, nearest first and two at most.
+priv fn Sim.hands(s: Sim, i: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    while out.len() < 2 {
+        let best = PAY_R
+        let who: i64 = -1
+        for k in 0..s.mobs.len() {
+            let mood = s.mobs[k].mood
+            if s.mobs[k].kind != CLERK || out.contains(k) || mood == .Dead || mood == .Flee || s.mobs[k].hurried() || s.mobs[k].post == ASLEEP || s.mobs[k].whose() != s.mobs[i].whose() { continue }
+            let d = dist(s.mobs[i].x, s.mobs[i].z, s.mobs[k].x, s.mobs[k].z)
+            if d < best { best = d; who = k.to_i64() }
+        }
+        if who < 0 { break }
+        out.push(who.to_u64())
+    }
+    move out
+}
+
+/// The purse has been up for long enough.
+pub fn Sim.pay(mut s: Sim, i: u64) {
+    let list = s.hands(i)
+    s.close_purse(i)
+    if list.len() == 0 { return }
+    for k in list {
+        s.mobs[k].paid = .Some(OVERTIME)
+        s.mobs[k].hop = 1.0
+        s.mobs[k].cool = 0.0
+        s.emit(.Alert, s.mobs[k].x, s.mobs[k].z, CLERK.to_f32(), 0.0)
+        if s.mobs[k].mood != .Combat { s.mobs[k].lx = s.mobs[i].lx; s.mobs[k].lz = s.mobs[i].lz; s.mobs[k].notice = 1.0; s.turn_mood(k, .Combat) }
+    }
+    s.say_all("The Factor pays overtime.")
+}
+
+/// Hit with the purse in his hand: it is anybody's now.
+pub fn Sim.drop_purse(mut s: Sim, i: u64) {
+    s.close_purse(i)
+    s.mobs[i].cool = 1.0
+    let b = bag(8)
+    b[0] = item(CASH, WAGES)
+    s.caches.push(Cache { kind: 7, x: s.mobs[i].x, z: s.mobs[i].z, yaw: s.mobs[i].yaw, items: move b, known: 8, search: 0.0, breed: 0 })
+    s.say_all("The Factor drops the wages.")
+}
+
+priv fn Sim.close_purse(mut s: Sim, i: u64) {
+    let q = s.mobs[i].desk_of()
+    q.wages = PAYDAY
+    s.mobs[i].desk = .Some(q)
+    s.turn_mood(i, .Combat)
+    s.mobs[i].cool = 0.4
+}
+
+/// The minutes tick by for a clerk on overtime.
+fn Sim.clock_off(mut s: Sim, i: u64, dt: f32) { if s.mobs[i].paid is .Some(t) { s.mobs[i].paid = if t > dt { .Some(t - dt) } else { .None } } }
+
+/// Asked once, as he drops below half: three tins, one for where the dodo is and one to either side, and then he is not there any more.
+pub fn Sim.empty_drawer(mut s: Sim, i: u64) {
+    let q = s.mobs[i].desk_of()
+    if q.drawer { return }
+    q.drawer = true
+    q.shy = 0.0
+    s.mobs[i].desk = .Some(q)
+    s.say_all("The Factor empties his drawer.")
+    let (x, z) = (s.mobs[i].x, s.mobs[i].z)
+    let (dx, dz) = (s.me.x - x, s.me.z - z)
+    let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
+    // Never at his own feet, and no further than he can throw.
+    let r = clampf(d, BLAST_R + 0.6, 12.0)
+    let a = yaw_of(dx, dz)
+    for turn in [0.0f32, 0.55, -0.55] {
+        let to = p2(x + (a + turn).sin() * r, z + (a + turn).cos() * r)
+        s.pots.push(lob(POWDER, p2(x, z), to, i.to_i32(), FOE_FUSE + turn.abs() * 0.5))
+    }
+    s.foe_pot = maxf(s.foe_pot, 7.0)
+    s.mobs[i].hop = 1.0
+    s.emit(.Toss, x, z, 10.0, 0.0)
+    s.emit(.Alert, x, z, FACTOR.to_f32(), 0.0)
+    s.mobs[i].lx = s.me.x
+    s.mobs[i].lz = s.me.z
+    if s.withdraw(i) { s.mobs[i].aim = 0.0; s.mobs[i].burst = 0 }
+}
+
+/// Between his barrels. Below half his health the second follows the first almost at once.
+fn Sim.next_barrel(mut s: Sim, i: u64) {
+    if s.horde.len() == 0 && s.mobs[i].load > 0 && s.mobs[i].hp < s.whole(i) * 0.5 { s.mobs[i].aim = SECOND; s.mobs[i].cool = 0.0 }
+}

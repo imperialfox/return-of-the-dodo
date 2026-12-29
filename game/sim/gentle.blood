@@ -10,7 +10,7 @@ const NEAR: f32 = 20.0
 const PARCEL: f32 = 9.0
 
 /// How new the newest dodo on this trip is, counting trips from 1. A friend's first trip is a first trip for everyone on it.
-priv fn Sim.newest(s: Sim) -> u32 {
+pub fn Sim.newest(s: Sim) -> u32 {
     let n = s.pro.raids
     for i in 0..s.seats.len() { if i != s.at && s.seats[i].pro.raids < n { n = s.seats[i].pro.raids } }
     n
@@ -19,8 +19,10 @@ priv fn Sim.newest(s: Sim) -> u32 {
 /// Called once everybody and everything is in place. The guided first trip has an arrangement of its own.
 pub fn Sim.ease_in(mut s: Sim) {
     let trip = s.newest()
-    if trip == 0 || trip > GENTLE_TRIPS || s.god || s.is_first() { return }
     let at = p2(s.me.x, s.me.z)
+    // On a changed island the staff have already gone elsewhere, and this only stops them strolling back.
+    if s.world.moved != 0 { s.clear_start(at) }
+    if trip == 0 || trip > GENTLE_TRIPS || s.god || s.is_first() { return }
     s.clear_start(at)
     s.leave_find(at, trip)
 }

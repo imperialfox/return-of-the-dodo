@@ -1,0 +1,80 @@
+/// The look on the dodo's face: where its eyes go, its brows, its lower lids and its bill. Only drawing reads any of it.
+namespace art
+
+/// What a face remembers from one picture to the next. All of it is eased, so a face never jumps.
+@derive(Copy)
+pub struct Mien {
+    /// Where the eyes look, sideways and downwards, in radians from straight ahead.
+    pub gaze: (f32, f32)
+    /// Brows: -1 is a frown, 1 is a fright or a worry. At peace they are a little up.
+    pub brow: f32
+    /// How far the bill is open, 0 to 1.
+    pub gape: f32
+    /// Lower lids pushed up by a smile, 0 to 1.
+    pub glad: f32
+}
+
+pub const EASY: Mien = Mien { gaze: (0.0, 0.0), brow: 0.35, gape: 0.0, glad: 0.0 }
+
+/// What there is to make a face about.
+@derive(Copy)
+pub struct Cue {
+    /// How far round the head still has to come, how hard it aims, and how fresh a hurt is.
+    pub turn: f32, pub aim: f32, pub hurt: f32
+    /// Lost health and lost breath, 0 to 1.
+    pub sore: f32, pub spent: f32
+    /// How far a hard breath has the bill open.
+    pub pant: f32
+    pub eating: bool, pub cheer: f32, pub jab: f32
+    /// Out cold or gone, and standing still for a picture.
+    pub flat: bool, pub still: bool
+    /// How much it has leisure to look about, 0 to 1.
+    pub ease: f32
+}
+
+/// The furthest an eye turns: beyond this its white would run out behind the lids.
+pub const GLANCE: f32 = 0.24
+
+/// Where an idle eye has jumped to: birds look in little jumps and then hold. Two thirds of the time it is straight ahead.
+pub fn glance(t: f32, seat: u32) -> (f32, f32) {
+    let n = ((t + seat.to_f32() * 0.37) / 0.9).floor().to_i32()
+    if sim.hash2(n, seat.to_i32(), 211) < 0.62 { return (0.0, 0.0) }
+    ((sim.hash2(n, seat.to_i32(), 223) - 0.5) * 2.0 * GLANCE, (sim.hash2(n, seat.to_i32(), 227) - 0.5) * 0.9 * GLANCE)
+}
+
+/// One picture's worth of making a face.
+pub fn Mien.live(mut f: Mien, q: Cue, t: f32, seat: u32, dt: f32) {
+    let (gx, gy) = if q.still { (0.0f32, 0.0f32) } else { glance(t, seat) }
+    // Eyes go before the head does.
+    let to_x = sim.clampf(q.turn * 0.7 + gx * q.ease, 0.0 - GLANCE, GLANCE)
+    let to_y = sim.clampf(gy * q.ease + (if q.eating { 0.16 } else { 0.0 }), 0.0 - GLANCE, GLANCE)
+    let quick = sim.ease(26.0, dt)
+    f.gaze = (sim.mix(f.gaze.0, to_x, quick), sim.mix(f.gaze.1, to_y, quick))
+    let brow = sim.clampf(0.35 + q.hurt * 1.6 + q.sore * 0.45 + q.spent * 0.4 + q.cheer * 0.45 - q.aim * 1.30 - q.jab * 1.1, -1.0, 1.0)
+    let chew = if q.eating { 0.26 + 0.26 * (t * 13.0).sin() } else { 0.0 }
+    let gape = sim.sat(sim.maxf(sim.maxf(sim.maxf(q.pant, chew), q.hurt * 1.3), sim.maxf(sim.sat(q.cheer * 2.0 - 1.0) * (0.55 + 0.35 * (t * 15.0).sin()), q.jab * 0.5)))
+    if q.flat { brow = 0.35; gape = 0.30 }
+    f.brow = sim.mix(f.brow, brow, sim.ease(if q.hurt > 0.3 { 30.0 } else { 9.0 }, dt))
+    f.gape = sim.mix(f.gape, gape, sim.ease(30.0, dt))
+    f.glad = sim.mix(f.glad, if q.flat { 0.0 } else { sim.sat(q.cheer - q.hurt * 2.0 - q.aim) }, sim.ease(8.0, dt))
+}
+
+/// Eyes, brows and the lower half of the bill, on a head that has been drawn. `shut` is how far the upper lids are down; a hat, which is on when it is not `bare`, goes over the brows.
+fn Scene.face(mut c: Scene, head: M, l: Bird, f: Mien, shut: f32, bare: bool, k: Look) {
+    let (ex, ey, ez) = l.eye()
+    let r = l.eye_r()
+    for q in [-1.0f32, 1.0] {
+        let e = head.go(q * ex, ey, ez).yaw(q * l.eye_turn()).pitch(-0.42)
+        c.draw(M_DODO_EYE, e.yaw(q * -0.10 + f.gaze.0).pitch(f.gaze.1), k, true)
+        // Wide open the lids come nearer to level, and in a big eye they go nearly out of sight.
+        c.draw(M_DODO_LID, e.roll(q * (0.24 - l.eyes * 0.42 - f.brow * 0.22) * (1.0 - shut)).pitch(sim.mix(-0.85 - l.eyes * 0.40, 1.35, shut)), k, true)
+        // A smile pushes the cheek up under the eye.
+        if f.glad > 0.02 { c.draw(M_DODO_LID, e.roll(sim.PI + q * 0.30).pitch(sim.mix(-1.05, -0.12, f.glad)), k, true) }
+        if !bare { continue }
+        // Inner end down for a frown, up for a fright.
+        let up = r * (0.13 * f.brow.abs() * (if f.brow > 0.0 { 1.0 } else { -0.7 }) - shut * 0.10)
+        let brow = e.go(q * r * -0.70, r * 1.20 + up + r * f.brow * 0.16, r * 0.50).yaw(q * 1.80).pitch(0.10 + f.brow * 0.40)
+        c.draw(M_DODO_BROW, brow, k, true)
+    }
+    c.draw(M_DODO_JAW, head.go(0.0, JAW.0, JAW.1).pitch(f.gape * 0.34), k, true)
+}

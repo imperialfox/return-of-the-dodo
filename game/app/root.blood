@@ -8,7 +8,7 @@ pub fn dodo_new(lo: u32, hi: u32) -> u64 { std.hot.box_new<App>(App.new((hi.to_u
 @export("dodo_mesh")
 pub fn dodo_mesh(h: u64, id: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    if id >= art.M_KIN { a.mesh = art.model_as(id % 1000, art.bird_of(a.scene.kin[((id - art.M_KIN) / 1000 % 4).to_u64()])) } else if id >= art.M_OWN { a.mesh = art.model_as(id - art.M_OWN, art.bird_of(a.sim.pro.look)) } else if id < art.M_WORLD { a.mesh = art.model(id) } else {
+    if id >= art.M_KIN { a.mesh = art.model_as(id % 1000, art.bird_of(a.scene.kin[((id - art.M_KIN) / 1000 % 4).to_u64()])) } else if id >= art.M_OWN { a.mesh = art.model_as(id - art.M_OWN, art.bird_of(a.sim.pro.look)) } else if id < art.M_WORLD || id >= art.M_LOCAL { a.mesh = art.model(id) } else {
         let w = a.sheet_of((id - art.M_WORLD) / 50)
         a.mesh = art.world_mesh(w, (id - art.M_WORLD) % 50)
         a.atlas.push(move w)
@@ -18,11 +18,11 @@ pub fn dodo_mesh(h: u64, id: u32) -> u32 {
     n
 }
 
-/// Build a texture's bytes: 0 the coast's ground map, 1 noise, 3 the same for the highlands, 5 and 6 what rain lands on, on the coast and in the highlands, 7 and 8 earth and turf, 9 the cube of the colour grade and 10 its film grain, see game/art/tint.blood. From 256 on, the map of place `what & 15` in the hand `what >> 4 & 15`, see game/art/charts.blood.
+/// Build a texture's bytes: 0 the coast's ground map, 1 noise, 3 the same for the highlands, 5 and 6 what rain lands on, on the coast and in the highlands, 11 and 12 the same two for the reef, 13 and 14 for the swamp, 7 and 8 earth and turf, 9 the cube of the colour grade and 10 its film grain, see game/art/tint.blood. From 256 on, the map of place `what & 15` in the hand `what >> 4 & 15`, see game/art/charts.blood.
 @export("dodo_paint")
 pub fn dodo_paint(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    a.bytes = if what == 0 { art.splat(sim.island()) } else if what == 1 { art.noise() } else if what == 3 { art.splat(sim.highlands()) } else if what == 5 { art.cover(sim.island()) } else if what == 6 { art.cover(sim.highlands()) } else if what == 7 { art.soil() } else if what == 8 { art.turf() } else if what == 9 { art.cube(a.set.nodes) } else if what == 10 { art.film() } else { let w = a.sheet_of(what & 15); let b = art.chart(w, (what >> 4) & 15); a.atlas.push(move w); b }
+    a.bytes = if what == 0 { art.splat(sim.island()) } else if what == 1 { art.noise() } else if what == 3 { art.splat(sim.highlands()) } else if what == 5 { art.cover(sim.island()) } else if what == 6 { art.cover(sim.highlands()) } else if what == 11 { art.splat(sim.reef()) } else if what == 12 { art.cover(sim.reef()) } else if what == 13 { art.splat(sim.swamp()) } else if what == 14 { art.cover(sim.swamp()) } else if what == 7 { art.soil() } else if what == 8 { art.turf() } else if what == 9 { art.cube(a.set.nodes) } else if what == 10 { art.film() } else { let w = a.sheet_of(what & 15); let b = art.chart(w, (what >> 4) & 15); a.atlas.push(move w); b }
     let n = a.bytes.len().to_u32()
     std.hot.box_put<App>(h, move a)
     n
@@ -318,6 +318,18 @@ pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32
         if egg == 23 { let k = a.sim.me.slot.to_u64(); if k < 2 && a.sim.pro.worn[k].id != 0 { a.sim.pro.worn[k] = a.sim.pro.worn[k].steeped() } }
         a.tape.cut()
     }
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
+/// How drops look, and whether ribbons show. Test builds only.
+@export("dodo_debug_drops")
+pub fn dodo_debug_drops(h: u64, style: u32, ribbons: u32, zoom: f32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    a.set.zoom = zoom
+    a.scene.drops = style
+    a.scene.ribbons = ribbons & 1 != 0
+    a.set.grade = if ribbons & 2 != 0 { 0 } else { 1 }
     std.hot.box_put<App>(h, move a)
     1
 }

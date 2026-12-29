@@ -1,0 +1,27 @@
+namespace art
+
+const NOTHING: Cue = Cue { turn: 0.0, aim: 0.0, hurt: 0.0, sore: 0.0, spent: 0.0, pant: 0.0, eating: false, cheer: 0.0, jab: 0.0, flat: false, still: false, ease: 1.0 }
+
+fn after(q: Cue) -> Mien { let f = EASY; for i in 0..90u32 { f.live(q, i.to_f32() / 60.0, 0, 1.0 / 60.0) }; f }
+
+test "a face says what is going on" {
+    let calm = after(Cue { still: true, ..NOTHING })
+    assert calm.gape < 0.01 && calm.glad < 0.01 && calm.gaze.0.abs() < 0.001 && calm.brow > 0.2
+    assert after(Cue { aim: 1.0, ..NOTHING }).brow < -0.6
+    assert after(Cue { hurt: 1.0, ..NOTHING }).gape > 0.8
+    assert after(Cue { cheer: 1.0, ..NOTHING }).glad > 0.8
+    // Nobody smiles down a barrel.
+    assert after(Cue { cheer: 1.0, aim: 1.0, ..NOTHING }).glad < 0.05
+}
+
+test "eyes never turn far enough to show what is behind them, and look about when there is time" {
+    let f = EASY
+    let (moved, held) = (0u32, 0u32)
+    for i in 0..3600u32 {
+        let was = f.gaze.0
+        f.live(Cue { turn: if i % 700 < 60 { 3.0 } else { 0.0 }, eating: i % 900 < 200, ..NOTHING }, i.to_f32() / 60.0, 1, 1.0 / 60.0)
+        assert f.gaze.0.abs() <= GLANCE + 0.0001 && f.gaze.1.abs() <= GLANCE + 0.0001
+        if (f.gaze.0 - was).abs() > 0.02 { moved += 1 } else { held += 1 }
+    }
+    assert moved > 20 && held > moved * 8
+}

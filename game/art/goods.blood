@@ -78,9 +78,12 @@ pub fn Pen.goods(mut p: Pen, id: u32) {
         p.paint(0xc9a06b, 0.9)
         p.m = k.go(0.0, 0.54, 0.0)
         p.tube(0.045, 0.045, 0.05, 10)
-    } else if id >= sim.V_CANE && id <= sim.V_PLATE { p.m = k.go(0.0, 0.3, 0.0); p.vest(id - sim.V_CANE) }
-    else if id == sim.H_POT || id == sim.H_MORION { p.m = k.go(0.0, -0.32, 0.0).size(1.4); p.helmet(id - sim.H_POT) }
-    else if id >= sim.P_SATCH && id <= sim.P_FRAME { p.m = k.go(0.0, 0.3, 0.0).yaw(sim.PI).go(0.0, 0.0, 0.3); p.pack(id - sim.P_SATCH) }
+    } else if id >= sim.V_CANE && id <= sim.V_PLATE { p.stand = 0.6; p.m = k.go(0.0, 0.3, 0.0); p.vest(id - sim.V_CANE) }
+    else if id >= sim.T_FLOAT && id <= sim.T_BLACK { p.keepsake(id) }
+    else if id >= sim.M_PORTER && id <= sim.R_MORION { p.dispensary(id) }
+    else if id == sim.H_COCO { p.stand = 0.6; p.m = k.go(0.0, -0.32, 0.0).size(1.4); p.helmet(2) }
+    else if id == sim.H_POT || id == sim.H_MORION { p.stand = 0.6; p.m = k.go(0.0, -0.32, 0.0).size(1.4); p.helmet(id - sim.H_POT) }
+    else if id >= sim.P_SATCH && id <= sim.P_FRAME { p.stand = 0.6; p.m = k.go(0.0, 0.3, 0.0).yaw(sim.PI).go(0.0, 0.0, 0.3); p.pack(id - sim.P_SATCH) }
     else if id == sim.X_TIN {
         for i in 0..4u32 {
             p.m = k.go(0.0, i.to_f32() * 0.05, 0.0).yaw(i.to_f32() * 0.4)
@@ -99,7 +102,7 @@ pub fn Pen.goods(mut p: Pen, id: u32) {
         p.ball(0.11, 0.05, 0.11, 10, 0.4)
         p.m = k.go(0.24, 0.0, 0.1)
         p.ball(0.12, 0.05, 0.1, 10, 0.5)
-    } else if id == sim.B_POWDER {
+    } else if id == sim.B_POWDER || id == sim.B_STICKY {
         // A preserves tin that no longer holds preserves.
         p.paint(0x8f9ba0, 0.35)
         p.lathe([(0.0, 0.0), (0.17, 0.0), (0.18, 0.02), (0.165, 0.04), (0.165, 0.34), (0.18, 0.36), (0.17, 0.38), (0.0, 0.37)], 18)
@@ -112,6 +115,18 @@ pub fn Pen.goods(mut p: Pen, id: u32) {
         p.paint(0xffb13d, 0.2)
         p.m = k.go(0.09, 0.52, 0.02)
         p.ball(0.035, 0.04, 0.035, 8, 0.3)
+        if id == sim.B_STICKY {
+            // Dipped upside down and stood up again: thick over the lid, running down the sides, and a puddle.
+            p.paint(0x3a1c0c, 0.08)
+            p.m = k
+            p.lathe([(0.0, 0.395), (0.15, 0.4), (0.195, 0.375), (0.2, 0.33), (0.185, 0.3), (0.165, 0.3)], 18)
+            for i in 0..7u32 {
+                let a = i.to_f32() * 0.8976
+                let low = 0.09 + (i * 3 % 7).to_f32() * 0.026
+                p.limb([(a.sin() * 0.185, 0.33, a.cos() * 0.185, 0.034), (a.sin() * 0.19, (0.33 + low) * 0.5, a.cos() * 0.19, 0.026), (a.sin() * 0.192, low, a.cos() * 0.192, 0.036)], 7)
+            }
+            p.lathe([(0.0, 0.012), (0.23, 0.012), (0.27, 0.0)], 18)
+        }
     } else if id == sim.B_PEPPER {
         p.paint(0xc8401f, 0.15)
         p.lathe([(0.0, 0.0), (0.15, 0.0), (0.18, 0.05), (0.18, 0.26), (0.13, 0.33), (0.13, 0.36), (0.0, 0.36)], 18)

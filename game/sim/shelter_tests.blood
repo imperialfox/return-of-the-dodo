@@ -21,7 +21,7 @@ priv fn behind_bags() -> Sim {
 priv fn round_at(mut s: Sim, x: f32, z: f32, tx: f32, tz: f32, owner: i32) -> (f32, f32) {
     let d = dist(x, z, tx, tz)
     let (hp, mob) = (s.me.hp, s.mobs[0].hp)
-    s.shots.push(Shot { x, z, dx: (tx - x) / d, dz: (tz - z) / d, speed: 40.0, left: 30.0, gone: 0.0, dmg: 10.0, range: 30.0, pen: 9, owner, steady: false, through: 0, met: 0, lot: .None })
+    s.shots.push(Shot { x, z, dx: (tx - x) / d, dz: (tz - z) / d, speed: 40.0, left: 30.0, gone: 0.0, dmg: 10.0, range: 30.0, pen: 9, owner, steady: false, through: 0, met: 0, lot: .None, rum: .None })
     for _t in 0..60u32 { s.shots_tick(TICK) }
     assert s.shots.len() == 0
     (hp - s.me.hp, mob - s.mobs[0].hp)
@@ -150,7 +150,7 @@ test "somebody sent to a place goes there and searches it" {
 }
 
 test "each region has posts where the staff are mixed" {
-    for map in [0u32, HIGH] {
+    for map in [0u32, HIGH, REEF, SWAMP] {
         let w = world_of(map)
         let mixed: u32 = 0
         for p in w.posts {

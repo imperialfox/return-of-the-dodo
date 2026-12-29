@@ -26,6 +26,16 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ears: 
       let hi = 0; const y = [0, 0, 0]; for (let i = 1; i < l.length; i++) { let x = l[i] + r[i]; for (let k = 0; k < 3; k++) { y[k] += 0.14 * (x - y[k]); x -= y[k]; } hi += x * x; }
       const all = sum(l) + sum(r), t = 9600; return { l: Math.sqrt(sum(l)), r: Math.sqrt(sum(r)), all: Math.sqrt(all), lag: lag / R * 1000, hi: hi / (all * 2), tail: (sum(l, t) + sum(r, t)) / all };
     };
+    /** How loud a cue is to an ear, which hears little of the lowest tones, where the middle of it lies in octaves, and how long it lasts. */
+    window.voice = async (...cue) => {
+      const [d] = await render(0.8, [[0, ...cue]]), n = 8192; let all = 0, mid = 0, top = 0, end = 0;
+      for (let k = 4; k < 2000; k += 2) {
+        let re = 0, im = 0; const w = 2 * Math.PI * k / n, f = k * 48000 / n, q = f * f; for (let i = 0; i < n; i++) { re += d[i] * Math.cos(w * i); im += d[i] * Math.sin(w * i); }
+        const a = 1.26 * 12194 ** 2 * q * q / ((q + 424) * Math.sqrt((q + 11599) * (q + 544496)) * (q + 12194 ** 2)), p = (re * re + im * im) * a * a; all += p; mid += p * Math.log2(f);
+      }
+      for (const v of d) top = Math.max(top, Math.abs(v)); for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > top * 0.1) end = i;
+      return { loud: Math.sqrt(all), oct: mid / all, ms: end / 48 };
+    };
   });
   // kind, gain, pan, two details, behind, dull, far, place
   const m = (...cue) => page.evaluate((c) => measure(...c), cue), step = (pan, back, dull = 0, far = 0, place = 0, a = 11) => m(7, 0.6, pan, a, 0.65, back, dull, far, place);
@@ -37,6 +47,11 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ears: 
   check(wall.hi < right.hi * 0.4 && corner.hi > wall.hi * 1.3 && corner.hi < right.hi * 0.95, 'a wall dulls it, and a corner less so', [right.hi, corner.hi, wall.hi]);
   check(off.hi < right.hi * 0.85, 'far off is duller than near', [right.hi, off.hi]);
   check(hall.tail > house.tail * 2 && house.all > right.all * 0.8 && hall.all < right.all * 1.8, 'a hall rings longer than a room, and neither is much louder than the open', [right, house, hall]);
+  // The dodo's own feet: every ground has a voice of its own, and those that carry further are louder. The numbers are TREAD in game/sim/sneak.blood.
+  const under = {}; for (const [n, a, carry] of [['earth', 1, 1], ['sand', 2, 0.75], ['stone', 3, 1.2], ['planks', 6, 1.35], ['moss', 8, 0.5], ['mud', 9, 1.15]]) under[n] = await page.evaluate(([a, b]) => voice(7, 0.6, 0, a, b), [a, 11 * carry / 12]);
+  const apart = []; for (const [i, p] of Object.keys(under).entries()) for (const q of Object.keys(under).slice(i + 1)) { const x = under[p], y = under[q]; if (Math.abs(x.oct - y.oct) < 0.6 && Math.max(x.ms / y.ms, y.ms / x.ms) < 1.8 && Math.max(x.loud / y.loud, y.loud / x.loud) < 4) apart.push([p, q, x, y]); }
+  check(!apart.length, 'no two grounds sound alike underfoot', apart);
+  check(under.moss.loud < under.sand.loud && under.sand.loud < under.stone.loud && under.earth.loud < under.stone.loud && under.earth.loud < under.mud.loud && under.earth.loud < under.planks.loud, 'and those that carry further are louder', under);
   // Every kind of the staff can be told from the others by its feet.
   const feet = []; for (const k of [0, 2, 3, 4, 6]) feet.push((await step(0, -0.5, 0, 0, 0, 11 + k * 10)));
   check(feet[2].hi < feet[0].hi && feet[4].hi > feet[0].hi && feet[2].all > feet[4].all, 'a boar treads low and heavy, a Tracker high and light', feet.map((f) => [f.all, f.hi]));
@@ -53,7 +68,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ears: 
   // In the game itself: the numbers arrive nine at a time, and every one of them is a sound the page knows.
   await page.evaluate(() => { const s = dodo.sound; window.cues = []; s.play = (...a) => window.cues.push(a.length === 9 && a.every(Number.isFinite)); });
   const hit = async (id) => { const p = await page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id); if (!p) throw new Error(`no control ${id}`); await g.click(...p); await g.step(4); };
-  await g.step(5); await hit(901); await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -0.6, 3.4, 0, 0)); await g.step(20); await g.key('f', 6); await hit(410); await hit(800); await page.keyboard.down('w'); await g.step(120); await page.keyboard.up('w');
+  await g.step(5); await hit(901); await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -0.6, 3.4, 0, 0)); await g.step(20); await g.key('f', 6); await hit(410); await page.keyboard.down('w'); await g.step(120); await page.keyboard.up('w');
   const cues = await page.evaluate(() => window.cues); check(cues.length > 0 && cues.every(Boolean), 'the game sends whole cues', cues.length);
   check(!g.errors.length, 'no page errors', g.errors);
 

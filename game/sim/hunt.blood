@@ -33,7 +33,7 @@ pub fn Mob.mind_of(m: Mob) -> Wits { if m.wits is .Some(w) { w } else { FRESH } 
 /// Could the game have made these? A broken number would send somebody nowhere for ever.
 pub fn Mob.sane(m: Mob) -> bool {
     if m.looked is .Some(q) { if q.len() > GLANCES { return false }; for p in q { if !(p.x.abs() < 99.0 && p.z.abs() < 99.0) { return false } } }
-    if !m.crushed().sane() { return false }
+    if !m.crushed().sane() || !m.desk_sane() || !m.swipe_sane() { return false }
     let w = m.mind_of()
     for v in [w.wx, w.wz, w.look, w.bx, w.bz, w.stuck, w.jx, w.jz, w.aside, w.flank, w.rest] { if !(v.abs() < 999.0) { return false } }
     w.jams <= JAMS
@@ -78,12 +78,14 @@ pub fn Sim.next_look(mut s: Sim, i: u64) -> Option<P2> {
         }
         if score > best { best = score; at = q }
     }
-    // A barrel or a stack of crates is worth a look inside. A bird on a nest is only a bird.
+    // A barrel or a stack of crates close by is worth a look inside. A bird on a nest is only a bird.
     for h in s.world.hides {
         let d = dist(lx, lz, h.x, h.z)
-        if h.kind == IN_NEST || d > 9.0 { continue }
+        if h.kind == IN_NEST || d > HUNCH { continue }
+        let odd = d > LIDS
+        if odd && s.rng.range(0.0, 1.0) > HUNCHES { continue }
         let .Some(q) = s.world.beside(h, x, z) else { continue }
-        let score = 1.6 - dist(x, z, q.x, q.z) * 0.16 - s.looked_at(i, q) * 1.4
+        let score = (if odd { 2.4 } else { 0.8 }) - dist(x, z, q.x, q.z) * 0.16 - s.looked_at(i, q) * 1.4
         for k in 0..s.mobs.len() {
             if k == i || !s.searching(k) { continue }
             if s.mobs[k].going { score -= maxf(5.0 - dist(s.mobs[k].gx, s.mobs[k].gz, q.x, q.z), 0.0) * 0.8 }
@@ -91,8 +93,29 @@ pub fn Sim.next_look(mut s: Sim, i: u64) -> Option<P2> {
         }
         if score > best { best = score; at = q }
     }
+    // With the Factor about they go through the rooms as well, one after the other.
+    if s.patience(i) > SEARCH {
+        for b in 0..s.world.buildings.len() {
+            let h = s.world.buildings[b]
+            for _k in 0..5u32 {
+                let q = p2(s.rng.range(h.x0 + 0.6, h.x1 - 0.6), s.rng.range(h.z0 + 0.6, h.z1 - 0.6))
+                if dist(lx, lz, q.x, q.z) > ROOMS || !s.world.walkable(q.x, q.z) || s.world.blocked(q.x, q.z, 0.4) { continue }
+                let score = 2.4 - dist(x, z, q.x, q.z) * 0.16 - s.looked_at(i, q) * 1.4
+                if s.world.sees(x, z, q.x, q.z) { score -= 2.4 }
+                for k in 0..s.mobs.len() {
+                    if k == i || !s.searching(k) { continue }
+                    if s.mobs[k].going { score -= maxf(5.0 - dist(s.mobs[k].gx, s.mobs[k].gz, q.x, q.z), 0.0) * 0.8 }
+                    score -= s.looked_at(k, q)
+                }
+                if score > best { best = score; at = q }
+            }
+        }
+    }
     if best > -90.0 { .Some(at) } else { .None }
 }
+
+/// How far from where it was last seen a dodo may be in some room or other.
+priv const ROOMS: f32 = 16.0
 
 priv fn Sim.searching(s: Sim, i: u64) -> bool { s.mobs[i].mood == .Search || s.mobs[i].mood == .Investigate }
 
@@ -104,10 +127,12 @@ priv fn Sim.looked_at(s: Sim, k: u64, q: P2) -> f32 {
 }
 
 /// One of them has looked here.
-priv fn Sim.tick_off(mut s: Sim, i: u64) {
+priv fn Sim.tick_off(mut s: Sim, i: u64) { let p = p2(s.mobs[i].x, s.mobs[i].z); s.cross_off(i, p) }
+
+priv fn Sim.cross_off(mut s: Sim, i: u64, p: P2) {
     let all: Vec<P2> = if s.mobs[i].looked is .Some(q) { q.clone() } else { [] }
     if all.len() >= GLANCES { let _ = all.try_remove(0) }
-    all.push(p2(s.mobs[i].x, s.mobs[i].z))
+    all.push(p)
     s.mobs[i].looked = .Some(move all)
 }
 
@@ -125,10 +150,14 @@ pub fn Sim.start_search(mut s: Sim, i: u64) {
 pub fn Sim.search(mut s: Sim, i: u64, dt: f32) {
     s.lower(i, dt)
     let w = s.mobs[i].mind_of()
+    let long = s.patience(i)
     if s.mobs[i].going {
-        if s.travel(i, breed(s.mobs[i].kind).run * 0.6, dt) {
+        if s.travel(i, breed(s.mobs[i].kind).run * (if long > SEARCH { 0.8 } else { 0.6 }), dt) {
             s.mobs[i].going = false
             s.tick_off(i)
+            // Behind a locked door, or no way there: not that one again.
+            let to = p2(s.mobs[i].gx, s.mobs[i].gz)
+            if dist(to.x, to.z, s.mobs[i].x, s.mobs[i].z) > 1.5 { s.cross_off(i, to) }
             w = s.mobs[i].mind_of()
             w.look = s.rng.range(0.8, 1.4)
             s.mobs[i].wits = .Some(w)
@@ -139,10 +168,10 @@ pub fn Sim.search(mut s: Sim, i: u64, dt: f32) {
         w.look -= dt
         s.mobs[i].wits = .Some(w)
         if w.look <= 0.0 && s.peers_in(i) { return }
-        if w.look <= 0.0 && s.mobs[i].t < SEARCH { if s.next_look(i) is .Some(q) { s.head_for(i, q.x, q.z) } }
+        if w.look <= 0.0 && s.mobs[i].t < long { if s.next_look(i) is .Some(q) { s.head_for(i, q.x, q.z) } }
     }
     // A place already chosen is still looked at, but not for ever.
-    if s.mobs[i].t > (if s.mobs[i].going { SEARCH + 3.0 } else { SEARCH }) { s.mobs[i].looked = .None; s.give_up(i) }
+    if s.mobs[i].t > (if s.mobs[i].going { long + 3.0 } else { long }) { s.mobs[i].looked = .None; s.give_up(i) }
 }
 
 /// Is a colleague fighting or searching about the same thing near here?
@@ -318,7 +347,7 @@ pub fn Sim.try_flank(mut s: Sim, i: u64) -> bool {
     // The side it is on already, unless somebody else has that one.
     let hand: f32 = if wrap_pi(yaw_of(s.mobs[i].x - lx, s.mobs[i].z - lz) - ahead) >= 0.0 { 1.0 } else { -1.0 }
     if round > 0 { hand = if wrap_pi(taken - ahead) >= 0.0 { -1.0 } else { 1.0 } }
-    let b = breed(kind)
+    let b = s.trade(i)
     for way in [hand, 0.0 - hand] {
         if round > 0 && way != hand { break }
         for turn in [1.7f32, 1.3, 2.2] {

@@ -15,10 +15,10 @@ These are the numbers on Fair. Gentle and Harsh change them; see [Settings and s
 | Auditor | 54 | none | Long Sunday | 24 m | 2.9 m a second | 1.15 s | 34 |
 | Macaque | 48 | none | Triplicate | 15 m | 5 m a second | 0.38 s | 6.5 |
 | Bailiff | 165 | 2 | none | 10 m | 3.6 m a second | 0.8 s | 34 |
-| The Factor | 330 | 2 | The Dissent | 17 m | 2.4 m a second | 0.75 s | 7.5 each, 8 at once |
+| The Factor | 1290 | 2 | The Dissent | 17 m | 2.4 m a second | 0.9 s | 11 each, 8 at once |
 | The Chief Bailiff | 380 | 2 | none | 14 m | 3.5 m a second | 0.95 s | 32 |
 | Tracker | 44 | none | none | 11 m | 5.3 m a second | 0.5 s | 15 |
-| The Cartographer | 300 | 1 | Ti-Kreol | 22 m | 3 m a second | 1.1 s | 11 |
+| The Cartographer | 1020 | 2 | Ti-Kreol | 22 m | 3 m a second | 0.95 s | 14 |
 | Temp | 34 | none | none | 13 m | 3 m a second | 0.4 s | 21 |
 <!-- end -->
 
@@ -31,9 +31,17 @@ Many posts have different staff in them, and each does its own part. An auditor 
 - **The red line.** When an auditor's line finds you, everybody nearby who is looking for you sees where it ends. Break the line and move on.
 
 ## Rat clerks
-<!-- also: clerk clerks guard pistol rat flank flanking flanked behind side sneak -->
+<!-- also: clerk clerks guard pistol rat flank flanking flanked behind side sneak outfit uniform straw hat raincoat sailor carbine shotgun -->
 
-Ordinary guards with pistols, and most of the people you will meet. While one keeps you busy, another may go round to your side. On Gentle only one at a time does that. It does not shoot on the way, so listen for steps. Use cover, or creep up and peck one before it notices.
+Ordinary guards, and most of the people you will meet. While one keeps you busy, another may go round to your side. On Gentle only one at a time does that. It does not shoot on the way, so listen for steps. Use cover, or creep up and peck one before it notices.
+
+The Company dresses and arms them for where they work, so look at the hat:
+
+- **Straw hat and waistcoat**, on the Cane Coast. A Ti-Kreol, two or three shots at a time, 9 damage each.
+- **Oilskin rain hat and cape**, in the Ebony Highlands. An Overseer carbine: also two or three shots of 9, but they fly faster and reach further, and the rest between them is longer. Do not count on distance.
+- **Striped jersey and black hat**, on the [wrecked ship](wreck.md). The Dissent, one barrel at a time. It is bad up close and hardly anything past ten metres, and they come nearer to use it.
+
+At the old mill they wear the green coat and cap of the office. Dead clerks leave a carbine or a shotgun less often than a pistol. Whatever they wear, the coat you can [take from one](sneaking.md) is the green one.
 
 ## Rat auditors
 <!-- also: auditor sniper laser rifle red line -->
@@ -52,10 +60,28 @@ Boars in armour. One snorts, winds up, and charges in a straight line. Dodge to 
 
 If the charge hits you, about two times in five it stuns you too: you cannot walk or dodge for just under half a second, though you can still aim and shoot. After that you cannot be stunned again for six seconds. A dodge avoids all of it.
 
-## The Factor
-<!-- also: factor boss chief big rat final hard shotgun -->
+## Getting close to a boss
+<!-- also: bosses swing swings butt tusks dazed daze -->
 
-Runs the island from the office at [Belle Misère Mill](places.md), always with two clerks. A shotgun, armour and 330 health, but slow. Bring hard rounds and distance, and do not fight in that doorway. The Factor drops your extinction certificate, two ducats, a morion and an improved shotgun, and often the curator's key.
+The Factor, the Chief Bailiff and the Cartographer all swing at a dodo that comes far too close, about a step and a half away. The two rats use the butt of their gun and the Chief his tusks. A red ! shows while he draws back, for just under half a second, so step away or roll. If it lands it costs you about 10 health and throws you back a step, and four times in ten it leaves you dazed: for 2 seconds you walk at half your pace and cannot run. You can still roll, aim and shoot. He needs about two and a half seconds before he can swing again. He doesn't do it while he is dazed himself, and the Factor doesn't while his gun is open. In [horde mode](horde.md) no boss does it.
+
+Bosses have a bigger health bar than anybody else. With a controller you feel a long, hard rumble the first time on a trip that each of them sees you.
+
+## The Factor
+<!-- also: factor boss chief big rat final hard shotgun red wedge cone purse wages overtime coin drawer tins -->
+
+Runs the island from the office at [Belle Misère Mill](places.md), always with two clerks. He has 1290 health and armour, and he is slow. It is a long fight: bring a second gun and more rounds than you think, because a pistol alone may run dry. How the fight goes:
+
+- **Both barrels.** His shot covers a wide wedge, drawn in red on the ground while he aims. When it turns bold he has made up his mind and no longer follows you, so step or roll out of it. Something solid stops it, and so does low cover if you are right behind it.
+- **Loading.** He has two rounds. Then he opens the gun where he stands, for a little over two seconds, and his armour does not count. A gold sign above him shows when. That is the time to shoot.
+- **Wages.** While he has a clerk near he holds up a purse every so often. Hit him while it is up and he drops it, with 80 rupees in it for whoever picks it up. If you don't, two clerks get overtime: for 8 seconds they are quicker and nothing puts them off.
+- **The drawer.** Once, as he drops below half health, he throws three powder tins at once and goes where you can't see him. Don't stay behind your cover. From then on he fires both barrels one after the other.
+
+- **Hiding.** A room is no way out of this fight. He and his clerks look for you three times as long as others do, going through the rooms one by one. If he knows which room you are in and can't see you, he says "Smoke it out", throws up to three tins into the corners he can't see, and then comes in. His clerks keep out of the way meanwhile. Leave by another door when you hear it, and creep: he goes by what he last saw or heard.
+
+He won't stand in the yard to be shot at. From far off he goes back to his office and waits for you with the gun up, and comes out after a while if you don't. There is a powder barrel in that office, and it doesn't care who shoots it.
+
+The Factor drops your extinction certificate, two ducats, a morion and an improved shotgun, and often the curator's key. In [horde mode](horde.md) he has only the gun: the same wedge, and the same wait while he loads.
 
 ## The Chief Bailiff
 <!-- also: chief bailiff boss boar pig stamp charge whistle top hat second boss -->
@@ -71,19 +97,19 @@ He leaves the paymaster's key, 180 rupees or more, two ducats, a Company plate a
 ## The Cartographer
 <!-- also: boss cartographer general flags rockets rocket shells shelling bombs falling from the sky semaphore signal highlands third map maker -->
 
-A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlands](highlands.md) on about two trips in three. He has 300 health and light armour. When he sees you he raises two flags, waves for a second, and the station sends three rockets, or five once he is below half health. The red rings show where they come down. The first lands where you were heading, two seconds after his flags come down.
+A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlands](highlands.md) on about two trips in three. He has 1020 health and real armour, and small wounds do not spoil his aim. As soon as he sees you he raises two flags, waves for a second, and the station sends four rockets. Below half health it sends three at a time, but hardly pauses between them. When a third of his health is gone, and again at two thirds, he calls for more without waving, so watch the ground. The red rings show where they come down. The first lands where you were heading, just under two seconds after his flags come down. About one ring in three creeps after you, slower than you can creep yourself, and settles half a second before the end. A rocket on top of you takes half your health.
 
 - **Turn round.** The first rocket is meant for where you were going.
 - **Get under a roof.** He never calls for rockets on anyone indoors.
-- **Hit him hard while he waves**, with a rifle, a shotgun up close or a powder tin, and he loses count.
-- **Go to him.** He will not call them closer than 6 metres to himself. Then he only has a pistol.
+- **Hit him hard while he waves**, with a rifle, a well-aimed shot or a powder tin, and he loses count for a moment.
+- **Go to him, but not too near.** He will not call them closer than 6 metres to himself. Then he only has a pistol, and the butt of it if you are within a step or two.
 
 His rockets do not know their colleagues, so let his guards stand in the rings. He leaves the cartographer's key, 160 rupees or more, a Long Sunday with a monocle, and hard rounds.
 
 ## Trackers
 <!-- also: tracker mongoose smell scent sniff nose trail following followed hunted hunting picked up footprints lose shake dog hound found find finds finding me jump jumping leap leaping -->
 
-A mongoose in a deerstalker, met only in the [Ebony Highlands](highlands.md), where up to four of them make wide rounds. It sees badly and does not need to: it follows where you have walked. That is how one finds you behind a wall.
+A mongoose in a deerstalker, met in the [Ebony Highlands](highlands.md), where up to four of them make wide rounds, and now and then on the beach before [the wreck](wreck.md). It sees badly and does not need to: it follows where you have walked. That is how one finds you behind a wall.
 
 "Something has picked up your trail" means one has crossed your path and set off along it. To lose it:
 
@@ -100,7 +126,7 @@ When it sees you it circles, crouches with a chatter for half a second, and leap
 Hired by the night and met only in [horde mode](horde.md). No gun, no armour and no sense, but there are a great many of them.
 
 ## What they wear
-<!-- also: hat hats cap bareheaded scruffy patched patches worn uniform clothes wet soaked rain look looks -->
+<!-- also: hat hats rat rats cap bareheaded scruffy patched patches worn uniform clothes wet soaked rain look looks -->
 
 The Company pays for one uniform each, so some are fresh and some are mostly patches. It makes no difference to how they fight, and what they carry does not depend on it.
 

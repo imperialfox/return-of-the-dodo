@@ -1,0 +1,95 @@
+/// What a dodo does with itself when nobody asks anything of it: looks round, sees to its feathers, stretches a wing and a leg. Only for show.
+namespace art
+
+/// 0 nothing, 1 a look round, 2 preening, 3 a stretch. The shake, which gets the rain off, is in poses.blood and comes between them.
+@derive(Copy)
+pub struct Habit {
+    pub what: u32
+    /// How far it has got, 0 to 1, and which side it is on: 1 is the left.
+    pub q: f32, pub side: f32
+    /// How much of it shows. Whatever interrupts it lets it fade from where it was, and never cuts it off.
+    pub much: f32
+}
+
+pub const NO_HABIT: Habit = Habit { what: 0, q: 0.0, side: 1.0, much: 0.0 }
+
+/// Seconds of standing about before the first shake, and from one to the next. A habit has the middle of each.
+pub const SETTLED: f32 = 3.5
+pub const EVERY: f32 = 8.0
+priv const PAUSE: f32 = 2.6
+priv const LASTS: [f32; 4] = [1.0, 3.0, 3.6, 2.2]
+
+/// What it is up to after `idle` seconds. Never the same twice running. With a wing on a gun only the left side is free.
+pub fn habit_at(idle: f32, seat: u32, armed: bool) -> Habit {
+    let t = idle - SETTLED
+    if t < 0.0 { return NO_HABIT }
+    let n = (t / EVERY).floor().to_i32()
+    let what = ((n + seat.to_i32()) % 3 + 1).to_u32()
+    // The second time round looking and preening change places.
+    if ((n + seat.to_i32()) / 3) % 2 == 1 && what < 3 { what = 3 - what }
+    let q = (t % EVERY - PAUSE) / LASTS[what.to_u64()]
+    if q <= 0.0 || q >= 1.0 { return NO_HABIT }
+    let side: f32 = if armed && what != 1 || sim.hash2(n, seat.to_i32(), 307) < 0.5 { 1.0 } else { -1.0 }
+    Habit { what, q, side, much: 1.0 }
+}
+
+pub fn Habit.live(mut h: Habit, idle: f32, seat: u32, armed: bool, free: bool, dt: f32) {
+    let goal = if free { habit_at(idle, seat, armed) } else { NO_HABIT }
+    if goal.what == 0 { h.much = sim.mix(h.much, 0.0, sim.ease(15.0, dt)); if h.much < 0.01 { h = NO_HABIT }; return }
+    // One that is still fading out is let go first.
+    if h.what != 0 && h.what != goal.what { h.much = sim.mix(h.much, 0.0, sim.ease(15.0, dt)); if h.much > 0.01 { return }; h.much = 0.0 }
+    h = Habit { much: sim.mix(h.much, 1.0, sim.ease(12.0, dt)), ..goal }
+}
+
+/// How it stands for that. Everything is 0 for doing nothing.
+@derive(Copy)
+pub struct Stance {
+    /// The head: round, down, and tilted. The body: bowed, and tipped to the left.
+    pub yaw: f32, pub nod: f32, pub tilt: f32, pub bow: f32, pub list: f32
+    /// Out with a wing, and back with a leg.
+    pub wing: f32, pub leg: f32
+    pub puffed: f32, pub shut: f32
+}
+
+/// On and off again, flat in between.
+priv fn held_for(q: f32, on: f32, off: f32) -> f32 { sim.smooth(0.0, on, q) * (1.0 - sim.smooth(off, 1.0, q)) }
+
+pub fn Habit.stance(h: Habit) -> Stance {
+    let (q, m, side) = (h.q, h.much, h.side)
+    let o = Stance { yaw: 0.0, nod: 0.0, tilt: 0.0, bow: 0.0, list: 0.0, wing: 0.0, leg: 0.0, puffed: 0.0, shut: 0.0 }
+    if h.what == 1 {
+        // One way and then the other, in the quick turns of a bird, with a tilt of the head at whatever is there.
+        let one = sim.smooth(0.02, 0.09, q) * (1.0 - sim.smooth(0.42, 0.50, q))
+        let two = sim.smooth(0.44, 0.52, q) * (1.0 - sim.smooth(0.90, 0.98, q))
+        o.yaw = side * (one * 1.05 - two * 0.90) * m
+        o.nod = (one + two) * -0.10 * m
+        o.tilt = side * (sim.smooth(0.18, 0.24, q) * (1.0 - sim.smooth(0.36, 0.42, q)) * 0.42 - sim.smooth(0.62, 0.68, q) * (1.0 - sim.smooth(0.82, 0.88, q)) * 0.42) * m
+    } else if h.what == 2 {
+        // Bill down into the wing, a run of nibbles, a breath, and another run.
+        let in_it = held_for(q, 0.14, 0.86) * m
+        let busy = if q > 0.18 && q < 0.46 || q > 0.55 && q < 0.82 { 1.0f32 } else { 0.0 }
+        o.yaw = side * in_it * 1.45
+        o.nod = in_it * (0.62 + busy * (q * 92.0).sin() * 0.09)
+        o.tilt = side * in_it * -0.35
+        o.list = side * in_it * -0.10
+        o.wing = in_it * 0.95
+        o.puffed = in_it * 0.7
+        o.shut = in_it * 0.35
+    } else if h.what == 3 {
+        // One wing and the leg on the same side, all the way out behind, as birds do after a rest.
+        let k = held_for(q, 0.40, 0.68) * m
+        o.wing = k * 2.1
+        o.leg = k
+        o.bow = k * 0.20
+        o.list = side * k * -0.16
+        o.nod = k * -0.22
+        o.shut = k * 0.8
+    }
+    o
+}
+
+/// Is anybody near enough after the dodo that it would be no time to preen?
+fn trouble(s: sim.Sim, x: f32, z: f32) -> bool {
+    for m in s.mobs { if m.mood != .Idle && m.mood != .Dead && sim.dist(m.x, m.z, x, z) < 28.0 { return true } }
+    false
+}

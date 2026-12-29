@@ -10,7 +10,7 @@ const out = process.argv[2] || '/tmp';
     const read = () => page.evaluate(() => { const v = dodo.g.floats('probe', 9, 512), d = Array.from(v.data.slice(0, v.n)); return { x: d[0], z: d[1], hp: d[2], phase: dodo.state[6], mobs: Array.from({ length: d[11] }, (_, i) => ({ i, x: d[12 + i * 6], z: d[13 + i * 6], hp: d[14 + i * 6], kind: d[15 + i * 6] })) }; });
     // Every enemy throw makes sound 37 with the detail 10.
     await page.evaluate(() => { window.foe = 0; const f = dodo.frame.bind(dodo); dodo.frame = (...a) => { f(...a); const s = dodo.g.floats('snd', 7, 256); for (let i = 0; i < s.n; i += 5) { if (s.data[i] === 37 && s.data[i + 3] === 10) window.foe = 1; } }; });
-    await step(20); await hit(901); await step(60); await warp(-0.6, 3.4, 20); await g.key('f', 6); await hit(410); await hit(800);
+    await step(20); await hit(901); await step(60); await warp(-0.6, 3.4, 20); await g.key('f', 6); await hit(410);
     await step(1300); // nobody throws in the first twenty seconds
     let seen = false; const s0 = await read();
     for (const m of s0.mobs.filter((q) => q.kind === 0).slice(0, 5)) {

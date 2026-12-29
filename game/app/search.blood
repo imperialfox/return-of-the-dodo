@@ -238,6 +238,10 @@ priv fn Index.meanings(x: Index, q: str, last: bool) -> Vec<f32> {
 pub fn Index.ask(x: Index, question: str, most: u64) -> Vec<u64> {
     let hits: Vec<u64> = []
     let asked = words_of(question, false)
+    // Whoever asks where to find a thing is asking about the thing, so finding counts for half.
+    let where = question.lower().contains("where")
+    let all: f32 = 0.0
+    for w in asked { all += if where && w == "find" { 0.5 } else { 1.0 } }
     if asked.len() == 0 { asked = words_of(question, true) }
     if asked.len() == 0 { return move hits }
     let ends = question.byte(question.len() - 1) != ' '
@@ -255,11 +259,12 @@ pub fn Index.ask(x: Index, question: str, most: u64) -> Vec<u64> {
             if worth > here[e] { here[e] = worth }
             if v > sure[e] { sure[e] = v }
         }
-        for e in 0..here.len() { total[e] += here[e]; met[e] += sure[e] }
+        let part = if where && asked[k] == "find" { 0.5 } else { 1.0 }
+        for e in 0..here.len() { total[e] += here[e] * part; met[e] += sure[e] * part }
     }
     // Answering the whole question beats answering half of it very well.
     let top: f32 = 0.0
-    for e in 0..total.len() { let k = met[e] / asked.len().to_f32(); total[e] *= 0.15 + k * k; if total[e] > top { top = total[e] } }
+    for e in 0..total.len() { let k = met[e] / all; total[e] *= 0.15 + k * k; if total[e] > top { top = total[e] } }
     while hits.len() < most {
         let best: f32 = top * 0.3
         let who: i64 = -1

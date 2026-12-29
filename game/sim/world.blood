@@ -1,5 +1,5 @@
 /// Fixed geography: the ground, everything solid on it, and the spatial queries rules ask of it.
-/// Layout never changes between raids; only loot and patrols do.
+/// Buildings, roads and ways out never change between raids. What does is in shift.blood.
 namespace sim
 
 pub const HALF: f32 = 64.0
@@ -26,6 +26,7 @@ pub enum PropKind {
     CartWreck, Boat, Lamp, Sign, Table, Bed, Shelf, Crusher, Vat, Chimney, Locker, Strongbox, Drawer,
     Workbench, Chest, Bell, Jetty, Pirogue, Culvert, Rug, Stove, Traveller, Stump, Barrier, Tent, Flag,
     NestBed, Cart, Counter, Board, Hatch, Cabinet, Remains, Bridge, Logs, Mast, Wreck, Flume,
+    Bow, Half, Spar, Cannon, Boardwalk, Mangrove, Knees,
 }
 
 @derive(Copy)
@@ -49,7 +50,7 @@ pub struct Span {
     pub kind: u32
 }
 
-/// `style`: 0 plank shack, 1 mill stone, 2 Company warehouse, 3 plaster house, 4 cellar.
+/// `style`: 0 plank shack, 1 mill stone, 2 Company warehouse, 3 plaster house, 4 cellar, 5 the hull of a ship.
 pub struct Building {
     pub x0: f32
     pub z0: f32
@@ -87,10 +88,13 @@ pub struct Exit { pub kind: u32, pub x: f32, pub z: f32, pub r: f32 }
 pub struct Station { pub kind: u32, pub x: f32, pub z: f32 }
 
 pub struct World {
-    /// 0 is the Cane Coast, 1 the hideout, 2 the test room, 3 the Ebony Highlands, 4 the mill of horde mode.
+    /// 0 is the Cane Coast, 1 the hideout, 2 the test room, 3 the Ebony Highlands, 4 the mill of horde mode, 5 the Wrecked Ship, 6 the Mangrove Swamp.
     pub map: u32
     /// The test room without its furniture.
     pub bare: bool
+    /// 0 for a place as it is always built, otherwise a number for the way this trip has changed it, and which road is closed: see shift.blood.
+    pub moved: u32
+    pub closed: i32
     pub solids: Vec<Solid>
     pub props: Vec<Prop>
     pub buildings: Vec<Building>
@@ -111,6 +115,8 @@ pub struct World {
     pub hides: Vec<Hide>
     pub lamps: Vec<P2>
     pub lush: Vec<u8>
+    /// Wood that can be shot to pieces: see frail.blood.
+    pub frail: Vec<Frail>
     pub starts: Vec<P2>
     pub jetty: Rect
     /// More places to walk above water.
@@ -125,8 +131,8 @@ pub struct World {
 
 pub fn blank(map: u32) -> World {
     World {
-        map, bare: false, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
-        exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], hides: [], lamps: [], lush: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
+        map, bare: false, moved: 0, closed: ALL_OPEN, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
+        exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], hides: [], lamps: [], lush: [], frail: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
         nav: [], ground: [], head: [], refs: [],
     }
 }
@@ -159,10 +165,13 @@ pub fn World.on_jetty(w: World, x: f32, z: f32) -> bool {
 }
 
 /// Under the sky, where there is weather and a way home.
-pub fn World.outdoors(w: World) -> bool { w.map == 0 || w.map == HIGH }
+pub fn World.outdoors(w: World) -> bool { is_region(w.map) }
 
 /// Metres from the water's edge; negative is in it.
-pub fn World.bank(w: World, x: f32, z: f32) -> f32 { if w.map == HIGH { stream(x, z) } else { shore(x, z) } }
+pub fn World.bank(w: World, x: f32, z: f32) -> f32 { if w.map == HIGH { stream(x, z) } else if w.map == REEF { tide(x, z) } else if w.map == SWAMP { mire(x, z) } else { shore(x, z) } }
+
+/// Metres from the foot of the cliffs; negative is inside the rock. There is only water round the reef, and more swamp round the swamp.
+pub fn World.crag(w: World, x: f32, z: f32) -> f32 { if w.map == REEF || w.map == SWAMP { 99.0 } else { cliff(x, z) } }
 
 /// Metres from where the ground falls away. The coast has no such place.
 pub fn World.lip(w: World, x: f32, z: f32) -> f32 { if w.map == HIGH { brink(x, z) } else { 99.0 } }
@@ -170,7 +179,7 @@ pub fn World.lip(w: World, x: f32, z: f32) -> f32 { if w.map == HIGH { brink(x, 
 pub fn World.walkable(w: World, x: f32, z: f32) -> bool {
     if !w.outdoors() { return x.abs() < 30.0 && z.abs() < 30.0 }
     if w.on_jetty(x, z) { return true }
-    w.bank(x, z) > -0.9 && cliff(x, z) > 0.6 && w.lip(x, z) > 0.8 && x > -63.0 && z < 63.0
+    w.bank(x, z) > -0.9 && w.crag(x, z) > 0.6 && w.lip(x, z) > 0.8 && x.abs() < 63.0 && z < 63.0 && (w.map != SWAMP || z > -63.0)
 }
 
 /// Height of the ground.
@@ -183,8 +192,8 @@ pub fn World.y(w: World, x: f32, z: f32) -> f32 {
 /// The ground itself, also where a jetty or a bridge stands over it.
 pub fn World.earth(w: World, x: f32, z: f32) -> f32 {
     if w.map == HIGH { return w.hill(x, z) }
-    let s = shore(x, z)
-    let c = cliff(x, z)
+    let s = w.bank(x, z)
+    let c = w.crag(x, z)
     let rise = if c < 2.0 { minf((2.0 - c) * (0.8 + fbm(x * 0.2, z * 0.2, 9)), 6.0) } else { 0.0 }
     // A shelving beach: waterline at 0.8 m, dry land by 7 m, then gentle ground.
     if s < 0.8 { return maxf((s - 0.8) * 0.15, -3.0) + rise }
@@ -233,19 +242,26 @@ pub fn World.inside(w: World, x: f32, z: f32) -> i32 {
 /// Would a shot fired here ring off walls and a ceiling?
 pub fn World.roofed(w: World, x: f32, z: f32) -> bool { !w.outdoors() || w.inside(x, z) >= 0 }
 
-/// 0 grass, 1 dirt, 2 sand, 3 hard floor, 4 cane litter, 5 shallow water, 6 planks, 7 dry leaves, 8 moss.
+/// 0 grass, 1 dirt, 2 sand, 3 stone, 4 cane litter, 5 shallow water, 6 planks, 7 dry leaves, 8 moss. What a foot finds can also be 9, mud: see `Sim.underfoot`.
 pub fn World.surface(w: World, x: f32, z: f32) -> u32 {
     if !w.outdoors() { return 3 }
     if w.on_jetty(x, z) { return 6 }
     let s = w.bank(x, z)
     if s < 0.6 { return 5 }
-    if s < 7.0 && w.map == 0 { return 2 }
-    if w.inside(x, z) >= 0 { return 6 }
+    if w.sandy(x, z, s) && (w.map == 0 || w.inside(x, z) < 0) { return 2 }
+    let house = w.inside(x, z)
+    if house >= 0 { return if w.buildings[house.to_u64()].flagged() { 3 } else { 6 } }
     if w.off_road(x, z) < 0.0 { return 1 }
     if w.in_cane(x, z) { return 4 }
     let on = w.lush_at(x, z)
     if on == LEAVES { 7 } else if on == MOSS { 8 } else { 0 }
 }
+
+/// The Company builds in stone, and lays flagstones in it. Everybody else has boards.
+pub fn Building.flagged(b: Building) -> bool { b.style == 1 || b.style == 4 }
+
+/// How fast this ground lets a dodo go, as a share of its usual pace. Water drags at the legs, and sand gives way a little.
+pub fn World.going(w: World, x: f32, z: f32) -> f32 { match w.surface(x, z) { 5 => 0.72, 2 => 0.95, _ => 1.0 } }
 
 pub fn World.zone(w: World, x: f32, z: f32) -> i32 {
     for i in 0..w.zones.len() { if w.zones[i].area.has(x, z) { return i.to_i32() } }
@@ -256,7 +272,8 @@ pub fn World.zone(w: World, x: f32, z: f32) -> i32 {
 
 priv fn cell_of(v: f32) -> u64 { clampf((v + HALF) / CELL, 0.0, 31.0).to_u64() }
 
-pub fn World.index(mut w: World) {
+/// Which solids stand in which cell, for finding them quickly.
+fn World.list_solids(mut w: World) {
     let counts = Vec.filled<u32>(CELLS * CELLS + 1, 0)
     for s in w.solids {
         let ex = s.hx + s.r
@@ -282,6 +299,10 @@ pub fn World.index(mut w: World) {
     }
     w.head = move counts
     w.refs = move refs
+}
+
+pub fn World.index(mut w: World) {
+    w.list_solids()
     w.nav = Vec.filled<u8>(128 * 128, 0)
     w.ground = Vec.filled<u8>(128 * 128, 0)
     w.strew()
@@ -302,7 +323,7 @@ pub fn World.nav_cell(mut w: World, gx: u64, gz: u64) {
     // And the corner, for a post standing where four cells meet.
     if w.blocked(x + 0.5, z + 0.5, 0.3) { v |= 8 }
     // So does water: a sliver of it between the bank and the side of a bridge stops an animal as surely as a wall.
-    if v & 1 == 0 && w.outdoors() && (w.bank(x, z) < 2.0 || w.lip(x, z) < 3.0) {
+    if v & 1 == 0 && w.outdoors() && (w.map != SWAMP || by_the_deep(x, z)) && (w.bank(x, z) < 2.0 || w.lip(x, z) < 3.0) {
         if !w.dry(x, z, x + 1.0, z, 0.1) { v |= 2 }
         if !w.dry(x, z, x, z + 1.0, 0.1) { v |= 4 }
     }
@@ -371,6 +392,49 @@ pub fn World.ray(w: World, ox: f32, oz: f32, dx: f32, dz: f32, len: f32, min_h: 
     best
 }
 
+/// The front of something low enough to go over: how far off, which way it faces and how tall it is.
+@derive(Copy)
+pub struct Front { pub far: f32, pub nx: f32, pub nz: f32, pub h: f32 }
+
+/// The first low thing straight ahead within `reach`.
+pub fn World.low_front(w: World, x: f32, z: f32, dx: f32, dz: f32, reach: f32) -> Option<Front> {
+    let best = reach
+    let on: Option<Solid> = .None
+    for cz in cell_of(z - reach)..=cell_of(z + reach) {
+        for cx in cell_of(x - reach)..=cell_of(x + reach) {
+            let c = cz * CELLS + cx
+            for k in w.head[c].to_u64()..w.head[c + 1].to_u64() {
+                let s = w.solids[w.refs[k].to_u64()]
+                if s.h < KNEE || s.h >= LOW { continue }
+                let t = hit_solid(s, x, z, dx, dz, best)
+                if t < best { best = t; on = .Some(s) }
+            }
+        }
+    }
+    let .Some(s) = on else { return .None }
+    let (ox, oz) = (x + dx * best - s.x, z + dz * best - s.z)
+    if s.hx == 0.0 { let d = maxf((ox * ox + oz * oz).sqrt(), 0.0001); return .Some(Front { far: best, nx: ox / d, nz: oz / d, h: s.h }) }
+    // The side the ray came in by is the one the point lies on.
+    let side = ox.abs() - s.hx > oz.abs() - s.hz
+    .Some(Front { far: best, nx: if !side { 0.0 } else if ox < 0.0 { -1.0 } else { 1.0 }, nz: if side { 0.0 } else if oz < 0.0 { -1.0 } else { 1.0 }, h: s.h })
+}
+
+/// Is somebody `r` round at (x, z) in the way of something too tall to go over?
+pub fn World.tall_at(w: World, x: f32, z: f32, r: f32) -> bool {
+    for cz in cell_of(z - r)..=cell_of(z + r) {
+        for cx in cell_of(x - r)..=cell_of(x + r) {
+            let c = cz * CELLS + cx
+            for k in w.head[c].to_u64()..w.head[c + 1].to_u64() {
+                let s = w.solids[w.refs[k].to_u64()]
+                if s.h < LOW { continue }
+                let d = if s.hx == 0.0 { dist(x, z, s.x, s.z) - s.r } else { dist(x, z, clampf(x, s.x - s.hx, s.x + s.hx), clampf(z, s.z - s.hz, s.z + s.hz)) }
+                if d < r { return true }
+            }
+        }
+    }
+    false
+}
+
 /// What a thing is made of, for whoever draws a hit on it.
 @derive(Copy, Eq)
 pub enum Stuff { Wood, Stone, Plaster, Iron, Sand }
@@ -414,8 +478,10 @@ pub fn World.face(w: World, x: f32, z: f32, dx: f32, dz: f32) -> Face {
         if (q.x - at.x).abs() > 0.01 || (q.z - at.z).abs() > 0.01 { continue }
         f.stuff = stuff_of(q.kind)
         // Trunks are thinner than the room they take up.
-        let trunk: f32 = match q.kind { .Tree | .Ebony | .Palm | .Traveller => 0.19, .Filao => 0.14, _ => 0.0 }
+        let trunk: f32 = match q.kind { .Tree | .Ebony | .Palm | .Traveller | .Mangrove => 0.19, .Filao => 0.14, _ => 0.0 }
         f.keeps = trunk > 0.0 || q.kind == .CrateStack || q.kind == .Chimney
+        // Once planks are missing a hole might hang in the air.
+        if q.kind == .CrateStack { for g in w.frail { if g.x == q.x && g.z == q.z && g.stage() > WHOLE { f.keeps = false } } }
         f.deep = if trunk > 0.0 { maxf(f.deep - trunk * q.s, 0.0) } else { 0.0 }
         return f
     }
@@ -423,8 +489,9 @@ pub fn World.face(w: World, x: f32, z: f32, dx: f32, dz: f32) -> Face {
         for q in b.spans {
             // What fills a doorway is a door, and a door is not always there.
             if q.kind == 2 || at.x < q.x0 - 0.01 || at.x > q.x1 + 0.01 || at.z < q.z0 - 0.01 || at.z > q.z1 + 0.01 { continue }
-            f.stuff = if b.style == 0 { .Wood } else if b.style == 2 { .Iron } else if b.style == 3 { .Plaster } else { .Stone }
-            f.keeps = true
+            f.stuff = if b.style == 0 || b.style == 5 { .Wood } else if b.style == 2 { .Iron } else if b.style == 3 { .Plaster } else { .Stone }
+            // A ship's side bulges, so a mark on it would hang in the air.
+            f.keeps = b.style != 5
             return f
         }
     }
@@ -480,6 +547,7 @@ pub fn World.touch(w: World, x: f32, z: f32, r: f32, vx: f32, vz: f32) -> Touch 
 priv fn stuff_of(k: PropKind) -> Stuff {
     match k {
         .Rock | .Basalt | .Chimney | .Culvert => .Stone,
+        .Cannon | .Half => .Iron,
         .Crusher | .Vat | .Lamp | .Locker | .Strongbox | .Bell | .Stove | .Wreck | .Cabinet => .Iron,
         .Sandbag | .Tent => .Sand,
         _ => .Wood,
@@ -658,6 +726,7 @@ pub fn World.round(mut w: World, kind: PropKind, x: f32, z: f32, yaw: f32, s: f3
         if kind == .Barrel { w.hides.push(Hide { x, z, r, kind: IN_BARREL }) } else if kind == .NestBed { w.hides.push(Hide { x, z, r, kind: IN_NEST }) }
         if kind == .Lamp && w.lamps.len() < 32 { w.lamps.push(p2(x, z)) }
     }
+    w.may_break(kind, h, if kind == .Barrel && w.map != MILL { w.hides.len().to_i32() - 1 } else { -1 })
     w.solids.push(Solid { x, z, hx: 0.0, hz: 0.0, r, h })
 }
 
@@ -665,6 +734,7 @@ pub fn World.round(mut w: World, kind: PropKind, x: f32, z: f32, yaw: f32, s: f3
 pub fn World.square(mut w: World, kind: PropKind, x: f32, z: f32, quarter: u32, long: f32, deep: f32, h: f32) {
     w.put(kind, x, z, quarter.to_f32() * PI * 0.5, 1.0)
     if kind == .CrateStack && w.map != MILL { w.hides.push(Hide { x, z, r: long, kind: IN_CRATES }) }
+    w.may_break(kind, h, if kind == .CrateStack && w.map != MILL { w.hides.len().to_i32() - 1 } else { -1 })
     if quarter % 2 == 0 { w.box(x, z, long, deep, h) } else { w.box(x, z, deep, long, h) }
 }
 
@@ -1126,4 +1196,4 @@ pub fn lab_of(bare: bool) -> World {
 pub const LAB: u32 = 2
 
 /// A place by its number.
-pub fn world_of(map: u32) -> World { if map == 0 { island() } else if map == LAB { lab() } else if map == HIGH { highlands() } else if map == MILL { mill() } else { nest() } }
+pub fn world_of(map: u32) -> World { if map == 0 { island() } else if map == LAB { lab() } else if map == HIGH { highlands() } else if map == REEF { reef() } else if map == SWAMP { swamp() } else if map == MILL { mill() } else { nest() } }

@@ -1,0 +1,417 @@
+/// The wreck on the reef: the bow of the Company's treasure ship, the parts of her one can walk about in, the lost half of the dodo's own
+/// ship, and what came off them both. Where it all lies is in game/sim/reef.blood.
+namespace art
+
+/// The bow, the lost half, a mast in the sand, a gun off the wreck and two metres of boards on piles.
+pub const M_REEF: u32 = 770
+
+priv const SHIP_OAK: u32 = 0x7d5b3d
+priv const DARK_OAK: u32 = 0x5a3f2c
+priv const GILDED: u32 = 0xb98a3c
+priv const SAILCLOTH: u32 = 0xb9a988
+
+/// A flat piece between four corners, `th` thick, chamferless.
+fn Pen.leaf(mut p: Pen, a: (f32, f32, f32), b: (f32, f32, f32), c: (f32, f32, f32), d: (f32, f32, f32), th: f32) {
+    let (ux, uy, uz) = (b.0 - a.0, b.1 - a.1, b.2 - a.2)
+    let (vx, vy, vz) = (d.0 - a.0, d.1 - a.1, d.2 - a.2)
+    let (nx, ny, nz) = (uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx)
+    let l = sim.maxf((nx * nx + ny * ny + nz * nz).sqrt(), 0.00001)
+    nx /= l
+    ny /= l
+    nz /= l
+    let q = [a, b, c, d]
+    for s in [0.5f32, -0.5] {
+        let o = p.base()
+        for v in q { p.vert(v.0 + nx * th * s, v.1 + ny * th * s, v.2 + nz * th * s, nx * s, ny * s, nz * s) }
+        p.quad(o, o + 1, o + 2, o + 3)
+    }
+    for i in 0..4u64 {
+        let (e, f) = (q[i], q[(i + 1) % 4])
+        let (mx, my, mz) = ((e.0 + f.0) * 0.5 - (a.0 + c.0) * 0.5, (e.1 + f.1) * 0.5 - (a.1 + c.1) * 0.5, (e.2 + f.2) * 0.5 - (a.2 + c.2) * 0.5)
+        let o = p.base()
+        for (v, s) in [(e, 0.5f32), (f, 0.5), (f, -0.5), (e, -0.5)] { p.vert(v.0 + nx * th * s, v.1 + ny * th * s, v.2 + nz * th * s, mx, my, mz) }
+        p.quad(o, o + 1, o + 2, o + 3)
+    }
+}
+
+priv const HER_LENGTH: f32 = 21.0
+priv const TOPSIDE: f32 = 4.6
+/// Where the ship's side is, `x` along her from the middle (bow at -x) and `h` above the sand.
+fn side_at(x: f32, h: f32) -> f32 {
+    let t = x / HER_LENGTH
+    let w = if t < 0.0 { (1.0 - (0.0 - t).pow(2.4)).max(0.0).pow(0.62) } else { (1.0 - 0.32 * t.pow(3.0)) }
+    let u = sim.sat(h / TOPSIDE)
+    4.6 * w * (0.62 + 0.42 * (u * 2.3).sin())
+}
+fn sheer_at(x: f32) -> f32 { let t = x / HER_LENGTH; TOPSIDE + t * t * (if t > 0.0 { 3.4 } else { 1.6 }) }
+
+/// Part of a ship from `x0` to `x1`, ribs and what planks are left. `gone` 0 whole to 1 bare. `mid` is what is taken as the middle.
+fn Pen.carcass(mut p: Pen, x0: f32, x1: f32, mid: f32, near: f32, far: f32, seed: u32) {
+    let k = p.m
+    let r = sim.Rng.new(seed.to_u64())
+    let step = 0.34
+    for side in [-1.0f32, 1.0] {
+        let gone = if side > 0.0 { near } else { far }
+        let x = x0
+        while x < x1 - 0.1 {
+            let e = sim.minf(x + 1.5, x1)
+            let j: u32 = 0
+            while j.to_f32() * step < sheer_at(x) - 0.2 {
+                let h = -0.4 + j.to_f32() * step
+                j += 1
+                let edge = sim.minf(x - x0, x1 - e) / 5.0
+                let worn = sim.fbm(x * 0.28 + seed.to_f32(), h * 0.55 + side * 9.0, 31)
+                // The broken ends and the upper side go first.
+                if worn < gone * (0.42 + h / sheer_at(x) * 0.34) + (1.0 - sim.sat(edge)) * 0.26 - 0.05 { continue }
+                let band = (h - 2.5).abs() < 0.2 || (h - 3.9).abs() < 0.2
+                p.shade(if band { GILDED } else if h < 0.9 { 0x3d4a3c } else if h > 4.2 { 0x7a2f2a } else { SHIP_OAK }, r.range(0.72, 1.12), 0.88)
+                p.stuff = 1
+                let (a, b) = (h, h + step - 0.025)
+                let o = r.range(-0.03, 0.05)
+                p.leaf((x - mid, a, side * (side_at(x, a) + o)), (e - mid, a, side * (side_at(e, a) + o)), (e - mid, b, side * (side_at(e, b) + o)), (x - mid, b, side * (side_at(x, b) + o)), 0.13)
+                // A gun port now and then.
+                if (h - 2.86).abs() < 0.17 && ((x * 0.34).round().to_i32() % 2 == 0) { p.paint(0x1b1512, 1.0); p.leaf((x + 0.3 - mid, a - 0.3, side * (side_at(x, a) + 0.09)), (x + 1.1 - mid, a - 0.3, side * (side_at(x + 1.1, a) + 0.09)), (x + 1.1 - mid, a + 0.42, side * (side_at(x + 1.1, b) + 0.09)), (x + 0.3 - mid, a + 0.42, side * (side_at(x, b) + 0.09)), 0.05) }
+            }
+            x = e
+        }
+        // Ribs stand up past the planks.
+        x = x0 + 0.3
+        while x < x1 {
+            let high = sheer_at(x) * r.range(0.70, 1.12) * (if side > 0.0 && near > 0.7 { r.range(0.42, 0.9) } else { 1.0 })
+            p.shade(DARK_OAK, r.range(0.75, 1.15), 0.92)
+            p.stuff = 2
+            let path: Vec<(f32, f32, f32, f32)> = []
+            for i in 0..7u32 { let h = -0.5 + (high + 0.5) * i.to_f32() / 6.0; path.push((x - mid, h, side * (side_at(x, sim.maxf(h, 0.0)) - 0.17), 0.15 - i.to_f32() * 0.008)) }
+            p.limb(path, 6)
+            x += 1.15
+        }
+    }
+    p.m = k
+}
+
+/// A deck, with holes.
+fn Pen.decked(mut p: Pen, x0: f32, x1: f32, mid: f32, y: f32, holes: f32, seed: u32) {
+    let r = sim.Rng.new(seed.to_u64())
+    let z: f32 = -4.6
+    while z < 4.6 {
+        let x = x0
+        while x < x1 {
+            let e = sim.minf(x + r.range(1.4, 2.6), x1)
+            let w = sim.minf(side_at(x, y), side_at(e, y)) - 0.15
+            if z.abs() < w && sim.fbm(x * 0.35, z * 0.35, seed) > holes { p.shade(0x927350, r.range(0.75, 1.1), 0.9); p.wooden(2.0, 0.1, 0.2); p.slab(x - mid, y - 0.09, z, e - 0.03 - mid, y + r.range(-0.02, 0.02), z + 0.29, 0.01) }
+            x = e
+        }
+        z += 0.31
+    }
+}
+
+fn Pen.spar(mut p: Pen, a: (f32, f32, f32), b: (f32, f32, f32), r0: f32, r1: f32, hex: u32) {
+    p.paint(hex, 0.9)
+    p.stuff = if (b.1 - a.1).abs() > (b.0 - a.0).abs() + (b.2 - a.2).abs() { 2 } else if (b.0 - a.0).abs() > (b.2 - a.2).abs() { 1 } else { 3 }
+    p.limb([(a.0, a.1, a.2, r0), ((a.0 + b.0) * 0.5, (a.1 + b.1) * 0.5, (a.2 + b.2) * 0.5, (r0 + r1) * 0.5), (b.0, b.1, b.2, r1)], 8)
+}
+
+fn bellied(a: (f32, f32, f32), b: (f32, f32, f32), belly: f32, t: f32, l: f32, u: f32) -> (f32, f32, f32) { (sim.mix(a.0, b.0, t), sim.mix(a.1, b.1, t) - l * u, sim.mix(a.2, b.2, t) + (u * 3.0).sin() * belly * (0.6 + 0.4 * (t * 6.0).sin())) }
+fn lain(i: i32, j: i32) -> (f32, f32, f32) { (3.0 + j.to_f32() * 0.38 + sim.hash2(i, j, 9) * 0.1, 0.36 + (i.to_f32() * 0.6 + j.to_f32() * 0.5).sin() * 0.16 - j.to_f32() * 0.02, -3.4 + i.to_f32() * 0.43 + sim.hash2(i, j, 8) * 0.1) }
+
+/// Torn canvas hung between two points of a yard, dropping `drop`.
+fn Pen.rag(mut p: Pen, a: (f32, f32, f32), b: (f32, f32, f32), drop: f32, belly: f32, seed: i32) {
+    p.paint(SAILCLOTH, 0.95)
+    for i in 0..9i32 {
+        let (s, t) = (i.to_f32() / 9.0, (i + 1).to_f32() / 9.0)
+        let l0 = drop * (0.55 + sim.hash2(i, seed, 1) * 0.5)
+        let l1 = drop * (0.55 + sim.hash2(i + 1, seed, 1) * 0.5)
+        for j in 0..4u32 {
+            let (u, v) = (j.to_f32() / 4.0, (j + 1).to_f32() / 4.0)
+            p.shade(SAILCLOTH, 0.86 + sim.hash2(i, seed + j.to_i32(), 2) * 0.18, 0.95)
+            p.stuff = WOVEN
+            p.leaf(bellied(a, b, belly, s, l0, u), bellied(a, b, belly, t, l1, u), bellied(a, b, belly, t, l1, v), bellied(a, b, belly, s, l0, v), 0.03)
+        }
+    }
+}
+
+/// The big pieces, by the order of `M_REEF`.
+fn Pen.wreckage(mut p: Pen, id: u32) {
+    let k = p.m
+    let r = sim.Rng.new(1810 + id.to_u64())
+    if id == 0 {
+        // The bow, rolled over towards whoever looks.
+        p.m = k.go(0.0, -0.5, 0.0).pitch(0.20).roll(0.05)
+        p.carcass(-21.0, -7.0, -14.0, 0.55, 0.30, 5)
+        p.decked(-19.0, -8.0, -14.0, 3.3, 0.40, 6)
+        p.spar((-5.0, 4.6, 0.0), (-12.6, 8.0, 0.0), 0.28, 0.13, DARK_OAK)
+        p.spar((2.0, 1.0, 0.0), (1.2, 8.2, 0.7), 0.34, 0.26, DARK_OAK)
+        p.spar((1.4, 6.6, -3.4), (1.6, 6.0, 3.8), 0.14, 0.10, DARK_OAK)
+        p.rag((1.4, 6.5, -3.2), (1.6, 5.9, 3.4), 3.6, 0.5, 3)
+        // A solemn wooden dodo under the bowsprit.
+        p.paint(GILDED, 0.35)
+        let at = p.m
+        p.orb(at, -7.2, 4.4, 0.0, 0.62, 0.75, 0.52, 16)
+        p.orb(at, -7.7, 5.4, 0.0, 0.36, 0.38, 0.34, 14)
+        p.limb([(-7.9, 5.5, 0.0, 0.2), (-8.5, 5.4, 0.0, 0.16), (-8.75, 5.1, 0.0, 0.05)], 8)
+    } else if id == 1 {
+        // The lost half of the Second Clutch: the engine end, three fins, her nose torn off.
+        let h = k.go(0.0, 1.5, 0.0).roll(-1.05)
+        p.m = h
+        p.paint(0xd96a1a, 0.72)
+        p.lathe([(2.05, -3.2), (2.2, -2.0), (2.25, -0.4), (2.15, 1.4), (1.85, 3.2), (1.35, 4.6)], 32)
+        p.paint(0xd8cdb2, 0.75)
+        p.lathe([(2.24, -0.9), (2.28, -0.8), (2.28, 0.1), (2.23, 0.2)], 32)
+        p.paint(0x2b2724, 0.9)
+        p.lathe([(1.35, 4.6), (1.55, 5.0), (1.75, 6.0), (1.6, 6.0), (1.35, 5.0), (0.0, 4.7)], 28)
+        p.lathe([(2.0, -3.25), (1.9, -3.0), (1.95, 0.0)], 32)
+        p.paint(0x6d757a, 0.5)
+        for i in 0..11u32 {
+            let a = i.to_f32() / 11.0 * sim.TAU
+            let l = r.range(0.5, 1.7)
+            p.limb([(a.cos() * 2.0, -2.8, a.sin() * 2.0, 0.09), (a.cos() * 2.05, -3.2 - l * 0.6, a.sin() * 2.05, 0.08), (a.cos() * 1.7, -3.2 - l, a.sin() * 1.7, 0.05)], 6)
+        }
+        for i in 0..3u32 {
+            p.m = h.yaw(i.to_f32() * sim.TAU / 3.0 + 0.5)
+            p.paint(0xc85a16, 0.5)
+            p.leaf((1.7, 2.2, 0.0), (3.9, 4.6, 0.0), (3.9, 6.6, 0.0), (1.3, 5.0, 0.0), 0.16)
+        }
+        for i in 0..46u32 {
+            let y = r.range(-3.0, 4.2)
+            let wide = if y < 1.4 { 2.2 } else { 2.15 - (y - 1.4) * 0.24 }
+            p.m = h.yaw(r.range(0.0, sim.TAU)).go(0.0, y, wide - 0.03)
+            p.paint(if i % 3 == 0 { 0x6d757a } else if i % 3 == 1 { 0x2b2724 } else { 0x8f4a1c }, 0.8)
+            p.ball(r.range(0.06, 0.34), r.range(0.10, 0.6), 0.07, 9, 0.5)
+        }
+        p.m = h.yaw(-1.2).go(0.0, 0.6, 2.18).pitch(1.5707964)
+        p.paint(0xd8a53a, 0.3)
+        p.lathe([(0.0, 0.0), (0.78, 0.0), (0.82, 0.08), (0.74, 0.16), (0.62, 0.16)], 24)
+        p.paint(0x7fe8ff, 0.1)
+        p.glow = 0.9
+        { let at2 = p.m; p.orb(at2, 0.0, 0.1, 0.0, 0.62, 0.10, 0.62, 18) }
+        // Something in there still runs.
+        p.orb(h, 0.0, -2.6, 0.0, 1.3, 0.3, 1.3, 16)
+        p.glow = 0.0
+    } else if id == 2 {
+        // A mast in the sand, its yard and what is left of the sail.
+        p.spar((-6.5, 0.2, 0.0), (6.5, 0.5, 0.3), 0.34, 0.2, DARK_OAK)
+        p.spar((2.6, 0.7, -3.6), (3.2, 0.5, 3.6), 0.16, 0.12, DARK_OAK)
+        for i in 0..16i32 { for j in 0..10i32 {
+            if sim.fbm(i.to_f32() * 0.3, j.to_f32() * 0.3, 4) + j.to_f32() * 0.022 > 0.66 { continue }
+            p.shade(SAILCLOTH, 0.85 + sim.hash2(i, j, 5) * 0.2, 0.95)
+            p.leaf(lain(i, j), lain(i + 1, j), lain(i + 1, j + 1), lain(i, j + 1), 0.03)
+        } }
+    } else if id == 3 {
+        p.m = k.go(0.0, 0.62, 0.0).pitch(1.5707964)
+        p.paint(0x3c4046, 0.45)
+        p.lathe([(0.0, -1.05), (0.08, -1.0), (0.10, -0.9), (0.26, -0.84), (0.27, -0.3), (0.22, -0.26), (0.21, 0.4), (0.18, 0.44), (0.17, 1.05), (0.22, 1.1), (0.22, 1.2), (0.12, 1.2), (0.11, 0.7)], 16)
+        p.m = k
+        for s in [-1.0f32, 1.0] { p.plank(mut r, SHIP_OAK, s * 0.3 - 0.07, 0.2, -0.95, s * 0.3 + 0.07, 0.62, 0.45); for z in [-0.7f32, 0.3] { p.m = k.go(s * 0.42, 0.2, z).roll(1.5707964); p.paint(DARK_OAK, 0.9); p.lathe([(0.0, -0.06), (0.2, -0.06), (0.2, 0.06), (0.0, 0.06)], 12); p.m = k } }
+    } else if id == 4 {
+        // Two metres of boards on piles.
+        for s in [-1.0f32, 1.0] { p.plank(mut r, 0x5b4433, -1.02, 0.14, s * 0.85 - 0.08, 1.02, 0.32, s * 0.85 + 0.08) }
+        for i in 0..7u32 { let x = -1.0 + i.to_f32() * 0.286; let (a, b, c) = (r.range(-0.06, 0.06), r.range(-0.012, 0.012), r.range(-0.06, 0.06)); p.plank(mut r, if i % 3 == 0 { 0x9a8768 } else { 0x857155 }, x, 0.33, a - 1.2, x + 0.25, 0.42 + b, 1.2 + c) }
+        for s in [-1.0f32, 1.0] { p.go(k, -0.5, -1.4, s * 1.12); p.paint(0x4d3b2d, 0.95); p.tube(0.09, 0.08, if s > 0.0 { 2.2 } else { 1.95 }, 8); p.m = k; p.paint(0x6f8a4a, 1.0); p.go(k, -0.5, -0.12, s * 1.12); p.tube(0.105, 0.10, 0.22, 8); p.m = k }
+    }
+    p.m = k
+}
+
+// ── the hull one can walk about in ───────────────────────────────────────────────────────────────
+
+/// How far her side bulges past the line of the wall at this height.
+priv fn belly(h: f32) -> f32 { 0.46 * (sim.sat(h / 3.7) * 2.9).sin() }
+
+/// One of her four walls: where it starts, which way it runs and which way is out. Her long sides curve, her ends are flat.
+@derive(Copy)
+priv struct Side { x: f32, z: f32, dx: f32, dz: f32, ox: f32, oz: f32, round: bool }
+
+priv fn Side.at(s: Side, t: f32, h: f32, more: f32) -> (f32, f32) {
+    let o = (if s.round { belly(h) } else { 0.0 }) + more
+    (s.x + s.dx * t + s.ox * o, s.z + s.dz * t + s.oz * o)
+}
+
+/// A piece of planking on that side, from `t0` to `t1` along it and `a` to `b` in height.
+priv fn Pen.strake(mut p: Pen, s: Side, y: f32, t0: f32, t1: f32, a: f32, b: f32, more: f32, thick: f32) {
+    let (p0, p1, p2, p3) = (s.at(t0, a, more), s.at(t1, a, more), s.at(t1, b, more), s.at(t0, b, more))
+    p.stuff = if s.dx != 0.0 { 1 } else { 3 }
+    p.leaf((p0.0, y + a, p0.1), (p1.0, y + a, p1.1), (p2.0, y + b, p2.1), (p3.0, y + b, p3.1), thick)
+}
+
+/// The three parts of a hull, as for any building: 0 floor and lower walls, 1 upper walls, 2 what goes over them. Its deck is its roof.
+fn Pen.broken_hull(mut p: Pen, w: sim.World, i: u64, part: u32) {
+    let b = w.buildings[i]
+    let y = w.y((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
+    let r = sim.Rng.new(1662 + i * 10 + part.to_u64())
+    let (wx, wz) = (b.x1 - b.x0, b.z1 - b.z0)
+    let stern = wz > wx * 0.5
+    let step: f32 = 0.30
+    if part < 2 {
+        let (lo, hi): (f32, f32) = if part == 0 { (0.0, CUT) } else { (CUT, b.h) }
+        for s in b.spans {
+            let along = s.x1 != s.x0
+            let len = if along { s.x1 - s.x0 } else { s.z1 - s.z0 }
+            let edge = if along { s.z0 == b.z0 || s.z0 == b.z1 } else { s.x0 == b.x0 || s.x0 == b.x1 }
+            let side = Side { x: s.x0, z: s.z0, dx: if along { 1.0 } else { 0.0 }, dz: if along { 0.0 } else { 1.0 }, ox: if along || !edge { 0.0 } else if s.x0 == b.x0 { -1.0 } else { 1.0 }, oz: if !along || !edge { 0.0 } else if s.z0 == b.z0 { -1.0 } else { 1.0 }, round: along && edge }
+            // Her gallery, the one flat end that is still whole.
+            let gallery = !along && edge && stern && s.x0 == b.x1
+            let row: u32 = 0
+            while row.to_f32() * step < b.h - 0.01 {
+                let (a, e) = (sim.maxf(row.to_f32() * step, lo), sim.minf((row + 1).to_f32() * step, hi))
+                let mid = (row.to_f32() + 0.5) * step
+                row += 1
+                if e - a < 0.03 { continue }
+                if s.kind == 1 && mid > 0.95 && mid < 2.2 || s.kind == 2 && mid < 2.2 { continue }
+                let t: f32 = 0.0
+                while t < len - 0.01 {
+                    let q = sim.minf(t + r.range(1.3, 2.4), len)
+                    let band = edge && (mid - 2.55).abs() < 0.16
+                    let hex: u32 = if band { GILDED } else if gallery { 0x7a2f2a } else if !edge { 0x8a6a4a } else if mid < 0.6 { 0x3d4a3c } else if mid > 3.0 { 0x7a2f2a } else { SHIP_OAK }
+                    // The top strakes have gone in places.
+                    let worn = sim.fbm((s.x0 + t) * 0.34 + s.z0, mid * 0.6 + s.x0, 31)
+                    if part == 1 && edge && !gallery && mid > 2.8 && worn > 0.56 { t = q; continue }
+                    p.shade(hex, r.range(0.74, 1.12), 0.88)
+                    p.strake(side, y, t, q - 0.02, a, e - 0.022, r.range(-0.02, 0.035), 0.24)
+                    t = q
+                }
+            }
+            // The frame of a gun port, its lid propped open; of a window in the gallery, gilt and leaded; of a hole sawn by the Company.
+            if s.kind != 0 {
+                let sill: f32 = if s.kind == 1 { 0.95 } else { 0.0 }
+                let (a, e) = (sim.maxf(sill, lo), sim.minf(2.2, hi))
+                p.shade(if gallery { GILDED } else { DARK_OAK }, 1.0, if gallery { 0.35 } else { 0.9 })
+                if e > a { for t in [0.0f32, len - 0.12] { p.strake(side, y, t, t + 0.12, a, e, 0.05, 0.34) } }
+                if s.kind == 1 && gallery && e > a { for n in 1..(len / 0.5).to_u32() { let t = n.to_f32() * 0.5; p.strake(side, y, t - 0.02, t + 0.02, a, e, 0.03, 0.06) }; if hi > 1.6 { p.strake(side, y, 0.0, len, 1.58, 1.62, 0.03, 0.06) } }
+                if part == 0 && s.kind == 1 { p.strake(side, y, -0.06, len + 0.06, 0.88, 0.96, 0.08, 0.40) }
+                if part == 1 {
+                    p.strake(side, y, -0.06, len + 0.06, 2.18, 2.27, 0.08, 0.40)
+                    if s.kind == 1 && !gallery && edge {
+                        let (c0, c1) = (side.at(0.1, 2.2, 0.2), side.at(len - 0.1, 2.2, 0.2))
+                        let (d1, d0) = (side.at(len - 0.1, 2.2, 1.0), side.at(0.1, 2.2, 1.0))
+                        p.shade(0x7a2f2a, 0.9, 0.85)
+                        p.leaf((c0.0, y + 2.2, c0.1), (c1.0, y + 2.2, c1.1), (d1.0, y + 2.52, d1.1), (d0.0, y + 2.52, d0.1), 0.09)
+                    }
+                }
+            }
+        }
+        // Her ribs, inside the planks, and bare where there are none.
+        for z in [b.z0, b.z1] {
+            let side = Side { x: b.x0, z, dx: 1.0, dz: 0.0, ox: 0.0, oz: if z == b.z0 { -1.0 } else { 1.0 }, round: true }
+            let t: f32 = 0.5
+            while t < wx {
+                let open = true
+                let port = false
+                for s in b.spans { if s.z0 == z && s.z1 == z && b.x0 + t > s.x0 - 0.05 && b.x0 + t < s.x1 + 0.05 { open = false; port = port || s.kind != 0 } }
+                let high = if open { r.range(0.22, 0.5) } else { b.h + r.range(-0.1, 0.6) }
+                p.shade(DARK_OAK, r.range(0.78, 1.15), 0.92)
+                p.stuff = 2
+                if !port && high > lo {
+                    let path: Vec<(f32, f32, f32, f32)> = []
+                    let top = if part == 0 { sim.minf(high, CUT) } else { high }
+                    for n in 0..5u32 { let h = sim.mix(lo - (if part == 0 { 0.3 } else { 0.0 }), top, n.to_f32() / 4.0); let q = side.at(t, sim.maxf(h, 0.0), -0.24); path.push((q.0, y + h, q.1, 0.13 - h * 0.008)) }
+                    p.limb(path, 6)
+                }
+                t += 1.18
+            }
+        }
+    }
+    if part == 0 {
+        // Her bottom boards, black with a century of spilled cargo.
+        let z = b.z0
+        while z < b.z1 - 0.01 {
+            let x = b.x0
+            while x < b.x1 - 0.01 {
+                let e = sim.minf(x + r.range(1.4, 3.0), b.x1)
+                p.shade(0x6e543c, r.range(0.72, 1.14), 0.9)
+                p.stuff = 1
+                p.slab(x + 0.006, y - 0.08, z + 0.006, e - 0.006, y + r.range(0.002, 0.02), z + 0.304, 0.01)
+                x = e
+            }
+            z += 0.31
+        }
+        p.shade(0x2f251d, 1.0, 1.0)
+        p.slab(b.x0, y - 0.1, b.z0, b.x1, y - 0.03, b.z1, 0.001)
+    }
+    if part == 2 { p.topside(b, y, stern, mut r) }
+}
+
+/// Her deck and what still stands on it. It lifts off with the roof when somebody is below.
+priv fn Pen.topside(mut p: Pen, b: sim.Building, y: f32, stern: bool, mut r: sim.Rng) {
+    let k = p.m
+    let top = y + b.h
+    let (hx, hz) = (sim.HALF_AT.x, sim.HALF_AT.z)
+    // Deck beams, then the deck with its holes, the largest where the other ship went through.
+    let x = b.x0 + 0.4
+    while x < b.x1 { p.shade(DARK_OAK, r.range(0.8, 1.1), 0.92); p.stuff = 3; if stern || sim.dist(x, b.z1, hx, hz) > 3.2 { p.slab(x - 0.12, top - 0.24, b.z0 - 0.2, x + 0.12, top - 0.02, b.z1 + 0.2, 0.02) }; x += 1.7 }
+    let z = b.z0 - 0.2
+    while z < b.z1 + 0.1 {
+        let x = b.x0
+        while x < b.x1 - 0.01 {
+            let e = sim.minf(x + r.range(1.2, 2.4), b.x1)
+            let (mx, mz) = ((x + e) * 0.5, z + 0.15)
+            // Metres from the line she lies along.
+            let across = ((mx - hx) * sim.HALF_YAW.sin() + (mz - hz) * sim.HALF_YAW.cos()).abs()
+            let gone = if stern { sim.fbm(mx * 0.3, mz * 0.3, 14) > 0.60 || mx < b.x0 + 3.0 && sim.hash2((mx * 9.0).to_i32(), (mz * 9.0).to_i32(), 4) < 0.55 } else { across < 2.3 && sim.dist(mx, mz, hx, hz) < 6.4 || sim.fbm(mx * 0.35, mz * 0.35, 10) > 0.58 }
+            if !gone { p.shade(0x927350, r.range(0.74, 1.1), 0.9); p.stuff = 1; p.slab(x + 0.008, top, z + 0.006, e - 0.008, top + 0.08 + r.range(-0.015, 0.02), z + 0.294, 0.012) }
+            x = e
+        }
+        z += 0.30
+    }
+    // The rail, where there is any.
+    for z in [b.z0 - 0.14, b.z1 + 0.14] {
+        let x = b.x0 + 0.3
+        while x < b.x1 - 1.0 {
+            if r.f() < 0.62 && (stern || sim.dist(x, z, hx, hz) > 4.6) {
+                p.shade(DARK_OAK, r.range(0.8, 1.1), 0.9)
+                p.spar((x, top, z), (x, top + 0.82, z), 0.07, 0.06, DARK_OAK)
+                p.spar((x - 0.1, top + 0.8, z), (x + 1.3, top + 0.82 + r.range(-0.12, 0.05), z), 0.08, 0.07, SHIP_OAK)
+            }
+            x += 1.2
+        }
+    }
+    if !stern {
+        // The mainmast, broken off, and what is left of the mainsail.
+        p.m = k.go(b.x0 + 4.4, top, (b.z0 + b.z1) * 0.5 - 0.4)
+        p.spar((0.0, -0.4, 0.0), (0.4, 6.2, -0.8), 0.36, 0.27, DARK_OAK)
+        p.spar((0.1, 4.4, -3.9), (0.4, 3.6, 3.3), 0.15, 0.1, DARK_OAK)
+        p.rag((0.1, 4.35, -3.5), (0.4, 3.65, 2.9), 3.0, 0.6, 8)
+        // A grating over the main hatch.
+        p.m = k.go(b.x1 - 3.4, top + 0.10, (b.z0 + b.z1) * 0.5 - 1.2)
+        for i in 0..6u32 { let t = -1.0 + i.to_f32() * 0.4; p.shade(DARK_OAK, 1.05, 0.9); p.slab(t - 0.05, 0.0, -1.05, t + 0.05, 0.1, 1.05, 0.01); p.slab(-1.05, 0.02, t - 0.05, 1.05, 0.12, t + 0.05, 0.01) }
+        p.m = k
+        return
+    }
+    // The poop above the great cabin, leaning a little, with her name taken off and her lanterns still lit by nobody knows whom.
+    let (x0, x1) = (b.x0 + 7.6, b.x1 + 0.3)
+    let (z0, z1) = (b.z0 + 0.3, b.z1 - 0.3)
+    for (z, o) in [(z0, -1.0f32), (z1, 1.0f32)] {
+        for row in 0..7u32 {
+            let h = row.to_f32() * 0.3
+            let x = x0 + row.to_f32() * 0.35 * r.range(0.6, 1.4)
+            while x < x1 - 0.1 {
+                let e = sim.minf(x + r.range(1.2, 2.2), x1)
+                p.shade(if row == 0 || row == 6 { GILDED } else { 0x7a2f2a }, r.range(0.76, 1.1), 0.86)
+                p.stuff = 1
+                p.slab(x, top + 0.08 + h, z - 0.09 + o * 0.03 * (row % 2).to_f32(), e - 0.02, top + 0.36 + h, z + 0.09 + o * 0.03 * (row % 2).to_f32(), 0.012)
+                x = e
+            }
+        }
+    }
+    let z = z0
+    while z < z1 { let x = x0 + 1.8 + r.range(0.0, 1.0); p.shade(0x927350, r.range(0.76, 1.1), 0.9); p.stuff = 1; if sim.fbm(z * 0.6, 3.0, 7) < 0.62 { p.slab(x, top + 2.12, z, x1, top + 2.2, z + 0.29, 0.012) }; z += 0.30 }
+    // The flat of her stern: a row of lit windows between gilded posts.
+    for row in 0..9u32 { let h = row.to_f32() * 0.32; let wide = 1.0 - sim.maxf(h - 2.0, 0.0) * 0.32; let mid = (z0 + z1) * 0.5; p.shade(if row == 0 || row == 6 { GILDED } else { 0x7a2f2a }, r.range(0.8, 1.1), 0.85); p.stuff = 3; p.slab(x1 - 0.1, top + 0.08 + h, mid - (z1 - z0) * 0.5 * wide, x1 + 0.08, top + 0.38 + h, mid + (z1 - z0) * 0.5 * wide, 0.02) }
+    for i in 0..5u32 {
+        let z = sim.mix(z0 + 0.7, z1 - 0.7, i.to_f32() / 4.0)
+        p.paint(GILDED, 0.35)
+        p.slab(x1 + 0.06, top + 0.5, z - 0.46, x1 + 0.2, top + 1.76, z + 0.46, 0.03)
+        p.paint(0xffc868, 0.2)
+        p.glow = if i == 1 || i == 4 { 0.0 } else { 0.55 }
+        if p.glow == 0.0 { p.paint(0x23303a, 0.2) }
+        p.slab(x1 + 0.18, top + 0.6, z - 0.36, x1 + 0.24, top + 1.66, z + 0.36, 0.01)
+        p.glow = 0.0
+    }
+    for z in [z0 + 0.4, z1 - 0.4] {
+        p.paint(GILDED, 0.3)
+        p.limb([(x1, top + 2.4, z, 0.06), (x1 + 0.3, top + 3.1, z, 0.05)], 6)
+        p.paint(0xffc868, 0.2)
+        p.glow = 1.2
+        p.orb(k, x1 + 0.32, top + 3.36, z, 0.22, 0.3, 0.22, 10)
+        p.glow = 0.0
+    }
+    p.m = k
+}

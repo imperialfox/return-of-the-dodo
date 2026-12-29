@@ -32,7 +32,7 @@ pub struct Pot {
     pub down: bool
     /// Where it was meant to land, or once it is stuck to somebody, how far off their middle it sits.
     pub tx: f32, pub tz: f32
-    /// Only for a tin dipped in molasses: `LOOSE` in the air, `FAST` on a wall or the floor, otherwise the mob it is stuck to.
+    /// Only for a sticky tin: `LOOSE` in the air, `FAST` on a wall or the floor, otherwise the mob it is stuck to.
     pub grip: Option<i32>
 }
 pub const LOOSE: i32 = -1
@@ -47,7 +47,19 @@ pub struct Patch { pub what: u32, pub x: f32, pub z: f32, pub r: f32, pub left: 
 /// How far each kind reaches, for the ring that shows it.
 pub fn pot_reach(what: u32) -> f32 { if what == POWDER || what == KEG { BLAST_R } else if what == PEPPER { CLOUD_R } else if what == FLAME { FIRE_R } else { 0.5 } }
 
-pub fn is_pot(id: u32) -> bool { id >= B_POWDER && id < B_POWDER + POT_KINDS }
+pub fn is_pot(id: u32) -> bool { id >= B_POWDER && id < B_POWDER + POT_KINDS || id == B_STICKY }
+
+/// Those that can stand at the end of a rope. A sticky one would never leave it.
+pub fn is_snag(id: u32) -> bool { is_pot(id) && id != B_STICKY }
+
+/// Will this one stay where it lands? In the mill all tins do, once dipped.
+pub fn Sim.sticky(s: Sim, id: u32) -> bool { id == B_STICKY || id == B_POWDER && s.tea(DIPPED) }
+
+/// Something to throw, out of a box. As many dice as ever, so that everything found after it stays what it was.
+pub fn Sim.stray_pot(mut s: Sim) -> u32 {
+    let n = s.rng.next() >> 16
+    if (n / 3) % 4 == 0 { B_STICKY } else { B_POWDER + (n % 3).to_u32() }
+}
 
 /// A pot thrown from `a` that comes down at `b`.
 pub fn lob(what: u32, a: P2, b: P2, owner: i32, fuse: f32) -> Pot {
@@ -57,12 +69,12 @@ pub fn lob(what: u32, a: P2, b: P2, owner: i32, fuse: f32) -> Pot {
 }
 
 /// The closest open spot to a point wedged between things, or the point itself when there is none.
-priv fn World.gap_near(w: World, at: P2) -> P2 {
+pub fn World.gap_near(w: World, at: P2, room: f32) -> P2 {
     for ring in 1..=6u32 {
         for k in 0..12u32 {
             let a = k.to_f32() * TAU / 12.0
             let q = p2(at.x + a.sin() * ring.to_f32() * 0.3, at.z + a.cos() * ring.to_f32() * 0.3)
-            if !w.blocked(q.x, q.z, 0.1) && w.walkable(q.x, q.z) { return q }
+            if !w.blocked(q.x, q.z, room) && w.walkable(q.x, q.z) { return q }
         }
     }
     at
@@ -83,7 +95,7 @@ pub fn World.fly(w: World, mut p: Pot, dt: f32) -> bool {
     p.y = 0.0
     // One that came down on top of something rolls off its nearest side: from inside it, nothing would be hit.
     let off = w.push_out(p2(p.x, p.z), 0.1)
-    if w.blocked(off.x, off.z, 0.02) { off = w.gap_near(off) }
+    if w.blocked(off.x, off.z, 0.02) { off = w.gap_near(off, 0.1) }
     p.x = off.x
     p.z = off.z
     p.vy = if p.vy < -2.0 { p.vy * -0.28 } else { 0.0 }
@@ -153,7 +165,7 @@ pub fn Sim.toss_tick(mut s: Sim, want: Intent, dt: f32) {
                 // A pebble thrown for want of anything better is not a choice.
                 if id != STONE { s.pot = id }
                 let q = lob(thrown_as(id), s.eye(), to, s.mark(), 1.5)
-                if q.what == POWDER && s.tea(DIPPED) { q.grip = .Some(LOOSE) }
+                if s.sticky(id) { q.grip = .Some(LOOSE) }
                 s.pots.push(q)
                 s.me.cool = maxf(s.me.cool, 0.25)
                 s.emit(.Toss, s.me.x, s.me.z, thrown_as(id).to_f32(), 0.0)
@@ -169,6 +181,7 @@ pub fn Sim.pots_tick(mut s: Sim, dt: f32) {
     let k: u64 = 0
     while k < s.pots.len() {
         let p = s.pots[k]
+        if s.is_rocket(p.owner) { s.lean(mut p, dt) }
         // A barrel stays where it stands.
         let landed = if p.grip is .Some(on) { s.cling(mut p, on, dt) } else { p.what != KEG && s.world.fly(mut p, dt) }
         p.fuse -= dt
@@ -225,7 +238,7 @@ priv fn Sim.cling(s: Sim, mut p: Pot, on: i32, dt: f32) -> bool {
         met = FAST
         p.y = maxf(p.y, 0.0)
         let off = s.world.push_out(p2(p.x, p.z), 0.1)
-        if s.world.blocked(off.x, off.z, 0.02) { off = s.world.gap_near(off) }
+        if s.world.blocked(off.x, off.z, 0.02) { off = s.world.gap_near(off, 0.1) }
         p.x = off.x
         p.z = off.z
     } else {
@@ -285,7 +298,7 @@ pub fn Sim.bang(mut s: Sim, x: f32, z: f32, owner: i32, keg: bool) {
     s.emit(.Blast, x, z, 0.0, 0.0)
     // The station's rockets are mostly noise and paper. One is survivable; standing about for all of them is not.
     let rocket = !keg && s.is_rocket(owner)
-    let force: f32 = if rocket { 0.55 } else { 1.0 }
+    let force: f32 = if rocket { 0.7 } else { 1.0 }
     s.noise(x, z, 44.0, false)
     for i in 0..s.mobs.len() {
         if s.mobs[i].mood == .Dead { continue }

@@ -1,0 +1,123 @@
+/// Treasures that belong to one place each, and what some of them do to whoever carries them.
+///
+/// They are laid with dice of their own once the containers are full, so the rest of a trip stays what its seed makes it.
+/// Most take the place of a plainer treasure lying in the same place, so a trip is richer in things to find rather than in rupees.
+namespace sim
+
+/// A find and the name of the place it is found in, which has to be that of a zone.
+pub struct Find { pub id: u32, pub place: str }
+
+pub const FINDS: [Find; 14] = [
+    Find { id: T_FLOAT, place: "Trou Rouille" }, Find { id: T_LETTER, place: "Trou Rouille" },
+    Find { id: T_STAMP, place: "Company Depot" }, Find { id: T_SORRY, place: "Company Depot" },
+    Find { id: T_SUGAR, place: "Belle Misère Mill" }, Find { id: T_MONTH, place: "Belle Misère Mill" },
+    Find { id: T_GRAVY, place: "Overseer's House" }, Find { id: T_MUSIC, place: "Overseer's House" },
+    Find { id: T_FLAG, place: "The Signal Station" }, Find { id: T_SCOPE, place: "The Signal Station" },
+    Find { id: T_TEETH, place: "The Sawmill" }, Find { id: T_TEAPOT, place: "The Tea House" },
+    Find { id: T_SEXTANT, place: "The Great Cabin" }, Find { id: T_BLACK, place: "The Bow" },
+]
+
+/// How often each is there.
+pub const FIND_LUCK: f32 = 0.5
+/// How far a music box is heard, metres, when whoever carries it runs.
+pub const TUNE_R: f32 = 16.0
+/// What rain takes off a sugar loaf a second, at its heaviest, and what is left at the end.
+const MELT: f32 = 0.012
+pub const STUMP: f32 = 0.2
+
+/// Where a thing belongs, or "".
+pub fn home_of(id: u32) -> str {
+    for i in 0..FINDS.len() { if FINDS[i].id == id { return FINDS[i].place.clone() } }
+    ""
+}
+
+/// A roll is the end of it, unless it has been swallowed.
+pub fn brittle(id: u32) -> bool { id == T_FLOAT || id == T_TEAPOT }
+
+/// The catch, in a few words for its card, or "".
+pub fn catch_of(id: u32) -> str {
+    if brittle(id) { "Breaks if you roll. Safe in the gizzard" } else if id == T_SUGAR { "Rain washes it away. Safe in the gizzard" } else if id == T_MUSIC { "Plays when you run. Quiet in the gizzard" } else { "" }
+}
+
+/// Lay out what belongs here, then a few tonics and perhaps a recipe page. Called before the locked rooms are filled, so nothing goes into those.
+pub fn Sim.scatter_finds(mut s: Sim) {
+    let r = Rng.new(s.seed ^ 0xF1D5)
+    for f in 0..FINDS.len() {
+        let here = r.chance(FIND_LUCK)
+        let which = r.next()
+        if here { s.lay_find(FINDS[f].id, FINDS[f].place, which) }
+    }
+    for _k in 0..3u64 {
+        let id = [M_PORTER, M_GUNNER, M_RUNNER][r.pick(3)]
+        let which = r.next()
+        if r.chance(0.7) { s.slip_in(id, which, 0) }
+    }
+    let page = [R_PORTER, R_GUNNER, R_RUNNER, R_MORION][r.pick(4)]
+    let which = r.next()
+    if r.chance(PAGE_LUCK) { s.slip_in(page, which, 2) }
+}
+
+/// Instead of a plainer treasure there, or where there is room.
+priv fn Sim.lay_find(mut s: Sim, id: u32, place: str, which: u64) {
+    let swaps: Vec<(u64, u64)> = []
+    let gaps: Vec<(u64, u64)> = []
+    for c in 0..s.caches.len() {
+        let z = s.world.zone(s.caches[c].x, s.caches[c].z)
+        if z < 0 || s.world.zones[z.to_u64()].name != place || s.caches[c].kind > 4 { continue }
+        for k in 0..s.caches[c].items.len() {
+            let q = s.caches[c].items[k].id
+            if q == T_SPOON || q == T_VANILLA || q == T_FIGURE { swaps.push((c, k)) }
+        }
+        if s.spare(c) is .Some(k) { gaps.push((c, k)) }
+    }
+    let at = if swaps.len() > 0 { swaps[which % swaps.len()] } else if gaps.len() > 0 { gaps[which % gaps.len()] } else { return }
+    s.caches[at.0].items[at.1] = item(id, 1)
+}
+
+/// The first gap in a container, if that is not its last: the Tea House needs one for its flask.
+priv fn Sim.spare(s: Sim, c: u64) -> Option<u64> {
+    let first: Option<u64> = .None
+    for k in 0..s.caches[c].items.len() {
+        if s.caches[c].items[k].id != 0 { continue }
+        if first is .Some(_) { return first }
+        first = .Some(k)
+    }
+    .None
+}
+
+/// Into the first gap of some container at least this good.
+priv fn Sim.slip_in(mut s: Sim, id: u32, which: u64, tier: u32) {
+    let fit: Vec<(u64, u64)> = []
+    for c in 0..s.caches.len() {
+        if c >= s.world.spots.len() || s.world.spots[c].tier < tier { continue }
+        if s.spare(c) is .Some(k) { fit.push((c, k)) }
+    }
+    if fit.len() == 0 { return }
+    let at = fit[which % fit.len()]
+    s.caches[at.0].items[at.1] = item(id, 1)
+}
+
+/// A dodo that rolls has rolled on everything in its pockets.
+pub fn Sim.rattle(mut s: Sim) {
+    if s.phase != .Raid || s.safe() { return }
+    for k in 0..s.pro.pack.len() {
+        let id = s.pro.pack[k].id
+        if !brittle(id) { continue }
+        s.pro.pack[k] = EMPTY
+        s.say(if id == T_FLOAT { "The glass float is now several smaller ones." } else { "The teapot has finished cracking." })
+        s.emit(.Shatter, s.me.x, s.me.z, 0.0, 0.0)
+    }
+}
+
+/// Sugar in the rain. It is worth less the smaller it gets, down to a stump.
+pub fn Sim.damp(mut s: Sim, dt: f32) {
+    if s.phase != .Raid || s.safe() { return }
+    for k in 0..s.pro.pack.len() {
+        if s.pro.pack[k].id != T_SUGAR || s.pro.pack[k].cond <= STUMP { continue }
+        let wet = s.rain()
+        if wet < 0.05 || s.world.roofed(s.me.x, s.me.z) { return }
+        let was = s.pro.pack[k].cond
+        s.pro.pack[k].cond = maxf(was - MELT * wet * dt, STUMP)
+        if was >= 0.97 && s.pro.pack[k].cond < 0.97 { s.say("The sugar loaf is melting. Find a roof.") }
+    }
+}

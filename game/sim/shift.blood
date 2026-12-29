@@ -1,0 +1,293 @@
+/// What changes on the island from one trip to the next, and the rules it keeps to.
+///
+/// The seed decides, with dice of its own, so that everyone on a trip sees the same island and finds the same things in it.
+/// Buildings, ways out, locked rooms, lamps and the garrisons of the large places never move: those are what a dodo learns.
+/// Some of the staff and some of the crates have three places each and are at one of them, and one road is closed.
+/// Then the whole of it is checked before anybody sets foot on it. A dodo's first few trips find everything where it always was.
+namespace sim
+
+/// Staff who are not always in the same place: the map, the post as the map has it, and two more places for it.
+priv const HAUNTS: [(u32, f32, f32, f32, f32, f32, f32); 29] = [
+    (0, -2.0, 37.0, 22.0, 44.0, -12.0, -16.0),
+    (0, 12.0, 38.0, -44.0, 22.0, 30.0, 6.0),
+    (0, -44.0, -10.0, -38.0, -2.0, -42.0, -36.0),
+    (0, 20.0, 12.0, 14.0, -22.0, -20.0, 1.0),
+    (0, -22.0, 13.0, -16.0, -20.0, 30.0, 18.0),
+    (0, 38.0, -13.0, 38.0, 2.0, 10.0, -34.0),
+    (0, 45.0, 19.0, 34.0, -4.0, 38.0, 8.0),
+    (0, -10.0, -46.0, 12.0, -44.0, -42.0, -50.0),
+    (0, 48.0, 33.0, 36.0, 30.0, 51.0, -21.0),
+    (HIGH, -40.0, 25.0, -53.0, -16.0, -50.0, 32.0),
+    (HIGH, 50.0, -38.0, 46.0, -21.0, 30.0, -44.0),
+    (HIGH, 42.0, 12.0, 50.0, 0.0, 30.0, -5.0),
+    (HIGH, -14.0, -8.0, -18.0, -22.0, 12.0, -8.0),
+    (HIGH, -20.0, 10.0, 16.0, 22.0, -42.0, 12.0),
+    (HIGH, -40.0, -40.0, -23.0, -46.0, -27.0, -34.0),
+    (HIGH, 8.0, -28.0, 10.0, -44.0, 31.0, -18.0),
+    (HIGH, -12.0, 34.0, -33.0, 11.0, 28.0, 14.0),
+    (HIGH, -30.0, 24.0, -46.0, -24.0, -24.0, -6.0),
+    (HIGH, 30.0, 20.0, 44.0, -6.0, 26.0, 0.0),
+    (REEF, -7.5, 47.0, 52.0, 48.0, -50.0, 46.0),
+    (REEF, -48.0, 52.0, 40.0, 47.0, 54.0, 50.0),
+    (REEF, 24.0, 53.0, -54.0, 50.0, 52.0, 46.0),
+    (REEF, -19.0, -8.0, -24.0, -26.0, -12.0, -27.0),
+    (SWAMP, -24.0, 22.0, -38.0, 30.0, 14.0, 46.0),
+    (SWAMP, 22.0, 24.0, 32.0, 36.0, 24.0, 8.0),
+    (SWAMP, 30.0, -8.0, 20.0, -16.0, 42.0, 18.0),
+    (SWAMP, 9.2, -22.0, -4.0, -36.0, 38.0, -42.0),
+    (SWAMP, -10.2, 24.0, -20.0, 39.2, -14.0, 6.2),
+    (SWAMP, 28.2, 20.0, 40.0, 0.0, 26.0, 48.0),
+]
+
+/// Crates, and two chests, that are not always in the same place, written the same way.
+priv const LEFT_ABOUT: [(u32, f32, f32, f32, f32, f32, f32); 47] = [
+    (0, -8.0, 30.6, -18.5, 32.5, -24.0, 31.0),
+    (0, -6.2, 45.8, 3.0, 46.0, -14.5, 40.0),
+    (0, 11.8, 47.2, 24.0, 45.0, 28.0, 41.0),
+    (0, 9.2, -4.0, -9.5, 1.0, 12.0, -12.0),
+    (0, -8.4, -6.8, -13.5, 0.0, 8.0, -14.0),
+    (0, -30.0, -41.8, -41.0, -37.0, -30.0, -47.0),
+    (0, -34.6, -41.9, -36.0, -47.0, -41.0, -32.0),
+    (0, -19.0, -36.6, -13.5, -31.0, -12.0, -52.0),
+    (0, 30.8, -46.8, 29.0, -52.0, 13.5, -37.5),
+    (0, 43.0, -38.0, 47.0, -25.0, 50.5, -36.0),
+    (0, 21.4, -30.8, 16.0, -29.5, 38.5, -26.5),
+    (0, -23.0, -42.0, -24.0, -50.0, -11.0, -43.5),
+    (HIGH, -40.4, -6.6, -51.5, -12.5, -43.5, -13.5),
+    (HIGH, -36.8, -0.4, -23.0, -7.5, -56.0, 5.0),
+    (HIGH, -43.6, 22.2, -36.0, 13.5, -42.5, 32.0),
+    (HIGH, 10.6, 9.0, 23.0, 2.0, 5.5, -5.0),
+    (HIGH, 34.0, -41.4, 30.0, -40.0, 31.0, -52.0),
+    (HIGH, 53.4, -50.6, 54.0, -39.0, 49.0, -54.0),
+    (HIGH, 45.8, 38.2, 51.0, 33.0, 35.5, 32.5),
+    (HIGH, 42.6, 38.2, 43.0, 30.0, 51.5, 42.0),
+    (HIGH, -29.6, -47.2, -26.0, -44.5, -34.0, -54.0),
+    (HIGH, 9.4, -36.4, 2.5, -26.0, 11.0, -47.0),
+    (HIGH, 16.4, 35.4, 5.5, 36.0, 27.0, 36.5),
+    (HIGH, -20.6, 42.0, -24.0, 32.5, -37.0, 38.5),
+    (HIGH, -38.0, -46.8, -50.5, -45.5, -44.0, -52.0),
+    (REEF, -6.6, -17.2, -12.0, -24.5, -4.0, -22.0),
+    (REEF, 16.0, -18.2, 15.0, -22.0, 21.0, -22.0),
+    (REEF, -17.4, -10.6, -21.0, -6.0, -18.0, -23.0),
+    // The other crate in the bow stays, so what belongs there has somewhere to lie.
+    (REEF, 13.6, -0.4, 27.0, -2.5, 18.0, -2.0),
+    (REEF, 1.6, -23.6, -6.0, -30.0, 6.0, -31.0),
+    (REEF, -2.4, 47.4, 2.0, 50.0, -17.0, 51.0),
+    (REEF, 38.4, 7.2, 36.0, 18.0, 41.5, 5.5),
+    (REEF, 33.6, 26.4, 28.0, 22.0, 34.0, 35.0),
+    (REEF, 23.0, 57.4, 30.0, 53.0, 17.0, 51.0),
+    (REEF, -41.0, 53.0, -34.0, 43.5, -48.0, 57.0),
+    (REEF, -54.0, 54.0, -55.0, 44.0, -53.0, 50.0),
+    (REEF, 56.0, 57.0, 54.0, 47.0, 49.5, 56.5),
+    (REEF, -41.2, -40.0, -51.0, -41.0, -46.0, -47.0),
+    (REEF, 25.2, -23.2, 36.0, -20.0, 32.0, -28.0),
+    (SWAMP, -38.6, 13.6, -46.0, 15.6, -37.0, 1.0),
+    (SWAMP, 49.4, 12.6, 42.0, 16.0, 48.0, 1.0),
+    (SWAMP, -23.4, -38.6, -36.0, -36.0, -38.4, -41.0),
+    (SWAMP, 49.0, -45.6, 37.0, -51.6, 52.0, -50.0),
+    (SWAMP, 21.4, 23.0, 24.6, 22.4, 19.6, 26.0),
+    (SWAMP, 30.6, -8.4, 27.6, -6.6, 32.4, -10.6),
+    (SWAMP, -39.0, 34.4, -50.0, 37.0, -34.0, 45.0),
+    (SWAMP, 35.0, 39.4, 22.0, 49.0, 40.0, 49.6),
+]
+
+/// A place where a road can be closed: from one end of what lies across it to the other, along one axis.
+pub struct Block {
+    pub map: u32
+    pub ax: f32, pub az: f32, pub bx: f32, pub bz: f32
+    /// The Company did it, with sandbags and a barrier, and somebody stands guard. Otherwise it is logs.
+    pub picket: bool
+    /// Said as the trip begins.
+    pub says: str
+}
+
+pub fn blocks() -> [Block; 14] {
+    [
+        Block { map: 0, ax: -5.6, az: 28.6, bx: 5.6, bz: 28.6, picket: false, says: "Logs are blocking the village road today." },
+        Block { map: 0, ax: 18.2, az: 34.4, bx: 18.2, bz: 40.8, picket: false, says: "Logs are blocking the south road today." },
+        Block { map: 0, ax: 18.6, az: -15.0, bx: 31.0, bz: -15.0, picket: true, says: "The Company has closed the mill road today." },
+        Block { map: 0, ax: -8.0, az: -20.0, bx: 5.6, bz: -20.0, picket: true, says: "The Company has closed the north road today." },
+        Block { map: 0, ax: -33.0, az: -17.0, bx: -33.0, bz: -4.4, picket: true, says: "The Company has closed the jetty road today." },
+        Block { map: HIGH, ax: -1.2, az: 2.4, bx: -1.2, bz: 5.6, picket: false, says: "The main bridge is blocked today." },
+        Block { map: HIGH, ax: -0.8, az: -18.6, bx: -0.8, bz: -15.4, picket: false, says: "The north bridge is blocked today." },
+        Block { map: HIGH, ax: -12.0, az: 33.0, bx: -12.0, bz: 42.4, picket: false, says: "Logs have jammed the ford today." },
+        Block { map: REEF, ax: -9.0, az: 20.0, bx: -6.0, bz: 20.0, picket: false, says: "The causeway is blocked today. The sandbars are not." },
+        Block { map: REEF, ax: 23.6, az: 31.0, bx: 39.4, bz: 31.0, picket: false, says: "Wreckage has closed the sandbars today. The causeway is clear." },
+        Block { map: SWAMP, ax: 8.0, az: -13.0, bx: 10.4, bz: -13.0, picket: true, says: "The Company has closed the north boards today." },
+        Block { map: SWAMP, ax: 42.0, az: -28.0, bx: 44.4, bz: -28.0, picket: false, says: "Logs have jammed the east boards today." },
+        Block { map: SWAMP, ax: -19.0, az: 5.0, bx: -19.0, bz: 7.4, picket: true, says: "The Company has closed the fisher's boards today." },
+        Block { map: SWAMP, ax: -11.4, az: 15.0, bx: -9.0, bz: 15.0, picket: false, says: "Logs are blocking the boards from the landing today." },
+    ]
+}
+
+/// Every road is open.
+pub const ALL_OPEN: i32 = -1
+
+/// How far the best finds are kept from where a dodo comes up, and how much room staff leave each other.
+pub const WORTH_A_WALK: f32 = 32.0
+priv const ELBOW: f32 = 12.0
+
+/// Where something that moves about may be: where the map has it, and its other places.
+priv fn places(t: (u32, f32, f32, f32, f32, f32, f32)) -> [P2; 3] { [p2(t.1, t.2), p2(t.3, t.4), p2(t.5, t.6)] }
+
+/// Make today's island out of the usual one. `at` is where the dodo comes up.
+pub fn World.rearrange(mut w: World, seed: u64, at: P2) {
+    if !is_region(w.map) { return }
+    let r = Rng.new(seed ^ 0x51F7ED)
+    w.moved = 1 + (seed % 1000003).to_u32()
+    for t in LEFT_ABOUT {
+        let k = r.pick(3)
+        if t.0 != w.map { continue }
+        let q = places(t)[k]
+        for i in 0..w.spots.len() { if w.spots[i].x == t.1 && w.spots[i].z == t.2 { w.set_down(i, q); break } }
+    }
+    w.far_finds(at)
+    let taken: Vec<P2> = []
+    let free: Vec<u64> = []
+    for i in 0..w.posts.len() {
+        let p = w.posts[i]
+        if HAUNTS.any({ t => t.0 == w.map && t.1 == p.x && t.2 == p.z }) { free.push(i) } else { taken.push(p2(p.x, p.z)) }
+    }
+    for i in free {
+        let first = r.pick(3)
+        let all = [p2(w.posts[i].x, w.posts[i].z), p2(0.0, 0.0), p2(0.0, 0.0)]
+        for t in HAUNTS { if t.0 == w.map && t.1 == w.posts[i].x && t.2 == w.posts[i].z { all = places(t) } }
+        // Away from the start before anything else, then with room to themselves, then wherever the dice say.
+        let best: u32 = 99
+        let to = all[first % all.len()]
+        for k in 0..all.len() {
+            let q = all[(first + k) % all.len()]
+            let bad = (if dist(q.x, q.z, at.x, at.z) < CLEAR + 2.0 { 2u32 } else { 0 }) + (if taken.any({ o => dist(o.x, o.z, q.x, q.z) < ELBOW }) { 1u32 } else { 0 })
+            if bad < best { best = bad; to = q }
+        }
+        w.posts[i].x = to.x
+        w.posts[i].z = to.z
+        taken.push(to)
+    }
+    let all = blocks()
+    // Met on the way, not on the doorstep: with the ford shut right in front of it, a dodo ran straight into the bridge's guards.
+    let here: Vec<u64> = []
+    for i in 0..all.len() { if all[i].map == w.map && dist((all[i].ax + all[i].bx) * 0.5, (all[i].az + all[i].bz) * 0.5, at.x, at.z) > CLEAR { here.push(i) } }
+    if here.len() == 0 { return }
+    let k = here[r.pick(here.len())]
+    w.close_road(k)
+    // Whoever had their post where the logs lie stands beside them.
+    for i in 0..w.posts.len() { if w.blocked(w.posts[i].x, w.posts[i].z, 0.4) && dist(w.posts[i].x, w.posts[i].z, all[k].middle().x, all[k].middle().z) < 6.0 { w.posts[i].x = all[k].stand().x; w.posts[i].z = all[k].stand().z } }
+    if all[k].picket { w.post_picket(all[k], at, free) }
+}
+
+/// Move a container, and whatever stops people walking through it.
+priv fn World.set_down(mut w: World, i: u64, to: P2) {
+    let from = p2(w.spots[i].x, w.spots[i].z)
+    if from.x == to.x && from.z == to.z { return }
+    for k in 0..w.solids.len() { if w.solids[k].x == from.x && w.solids[k].z == from.z { w.solids[k].x = to.x; w.solids[k].z = to.z; break } }
+    w.spots[i].x = to.x
+    w.spots[i].z = to.z
+    w.list_solids()
+    w.walk_anew(from.x, from.z)
+    w.walk_anew(to.x, to.z)
+}
+
+/// Whatever is worth most is never beside the start: there it changes places with something ordinary, as far off as there is.
+priv fn World.far_finds(mut w: World, at: P2) {
+    for i in 0..w.spots.len() {
+        if w.spots[i].tier != 2 || dist(w.spots[i].x, w.spots[i].z, at.x, at.z) >= WORTH_A_WALK { continue }
+        let far: f32 = 0.0
+        let to: i64 = -1
+        for k in 0..w.spots.len() {
+            let d = dist(w.spots[k].x, w.spots[k].z, at.x, at.z)
+            if w.spots[k].tier == 1 && d > far { far = d; to = k.to_i64() }
+        }
+        if to < 0 { return }
+        w.spots[i].tier = 1
+        w.spots[to.to_u64()].tier = 2
+    }
+}
+
+/// Lay something right across a road.
+fn World.close_road(mut w: World, k: u64) {
+    let b = blocks()[k]
+    w.closed = k.to_i32()
+    let along_x = b.az == b.bz
+    let len = if along_x { b.bx - b.ax } else { b.bz - b.az }
+    let half: f32 = if b.picket { 1.2 } else { 1.9 }
+    // Enough of them to leave no gap, and none sticking out at the ends.
+    let n = maxf((len / (half * 2.0)).ceil(), 1.0)
+    for i in 0..n.to_u32() {
+        let t = if n < 2.0 { len * 0.5 } else { half + (len - half * 2.0) * i.to_f32() / (n - 1.0) }
+        let (x, z) = if along_x { (b.ax + t, b.az) } else { (b.ax, b.az + t) }
+        let turn: u32 = if along_x { 0 } else { 1 }
+        if b.picket { w.square(.Sandbag, x, z, turn, 1.2, 0.4, 0.9) } else {
+            w.square(.Logs, x, z, turn, 1.9, 0.9, 1.3)
+            // Nobody stacked them, so none lies quite straight. What stops a dodo stays square.
+            let last = w.props.len() - 1
+            w.props[last].yaw += (i % 3).to_f32() * 0.16 - 0.14
+        }
+    }
+    w.list_solids()
+    let t: f32 = 0.0
+    while t <= len { w.walk_anew(if along_x { b.ax + t } else { b.ax }, if along_x { b.az } else { b.az + t }); t += 2.0 }
+}
+
+/// Whoever is nearest of the staff that move about, and can read a sign, minds the closed road.
+priv fn World.post_picket(mut w: World, b: Block, at: P2, free: [u64]) {
+    let q = b.stand()
+    if dist(q.x, q.z, at.x, at.z) < CLEAR + 2.0 { return }
+    let best: f32 = 999.0
+    let who: i64 = -1
+    for i in free {
+        let p = w.posts[i]
+        if p.mix == 2 || p.mix == 3 || p.mix == 6 { continue }
+        let d = dist(p.x, p.z, q.x, q.z)
+        if d < best { best = d; who = i.to_i64() }
+    }
+    if who < 0 { return }
+    w.posts[who.to_u64()].x = q.x
+    w.posts[who.to_u64()].z = q.z
+    w.posts[who.to_u64()].r = 5.0
+    // A road is not closed by somebody who may not have turned up.
+    w.posts[who.to_u64()].chance = 1.0
+}
+
+/// The middle of it, and where its guard stands: a few steps behind.
+pub fn Block.middle(b: Block) -> P2 { p2((b.ax + b.bx) * 0.5, (b.az + b.bz) * 0.5) }
+fn Block.stand(b: Block) -> P2 { let m = b.middle(); if b.az == b.bz { p2(m.x, m.z - 3.0) } else { p2(m.x + 3.0, m.z) } }
+
+/// Can every way out still be walked to? One of them may be shut later on, and that leaves at least two.
+fn World.passable(w: World, mut n: Nav, at: P2) -> bool {
+    for e in w.exits { if n.route(w, at, p2(e.x, e.z)).len() == 0 { return false } }
+    true
+}
+
+/// The island for this trip. If a closed road ever cut something off, it is open after all.
+pub fn Sim.lay_out(mut s: Sim, seed: u64, start: u64) {
+    let at = s.world.starts[start]
+    s.world.rearrange(seed, at)
+    if s.world.closed == ALL_OPEN || s.world.passable(mut s.nav, at) { return }
+    let map = s.world.map
+    s.world = world_of(map)
+    s.world.moved = 1
+}
+
+/// Say which road it is. After what is said about the ways out, so that both can be read.
+fn Sim.tell_road(mut s: Sim) { if s.world.closed >= 0 { s.say_all(blocks()[s.world.closed.to_u64()].says) } }
+
+/// As it is written down with a trip: nothing when none is.
+pub fn Sim.closed_text(s: Sim) -> Option<u32> { if s.world.closed >= 0 { .Some(s.world.closed.to_u32()) } else { .None } }
+
+/// The island as a trip left it, from what was written down. The crates themselves say where they stand, in the order the map has them.
+pub fn World.as_left(mut w: World, caches: [Cache], closed: i32) {
+    if !is_region(w.map) { return }
+    for i in 0..w.spots.len() {
+        if i >= caches.len() { break }
+        let from = w.spots[i]
+        let (kind, x, z) = (caches[i].kind, caches[i].x, caches[i].z)
+        if kind != from.kind || x == from.x && z == from.z { continue }
+        for t in LEFT_ABOUT {
+            if t.0 != w.map || t.1 != from.x || t.2 != from.z { continue }
+            for q in places(t) { if q.x == x && q.z == z { w.set_down(i, q); w.moved = w.moved * 3 % 1000003 + i.to_u32() + 1; break } }
+            break
+        }
+    }
+    if closed >= 0 && closed.to_u64() < blocks().len() && blocks()[closed.to_u64()].map == w.map { w.close_road(closed.to_u64()); w.moved += 1 }
+}

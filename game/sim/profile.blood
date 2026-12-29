@@ -29,6 +29,8 @@ pub struct Profile {
     pub escapes: u32
     pub deaths: u32
     pub kills: u32
+    /// The ways out it has seen, for its map: see signs.blood.
+    pub ways: Option<u32>
     pub remains: Vec<Remains>
     /// What it wears for its looks, and what else hangs in the wardrobe: see clothes.blood.
     pub clothes: u32
@@ -46,6 +48,8 @@ pub struct Profile {
     pub wiser: bool
     /// One bit for each of `PROOFS`.
     pub proofs: u32
+    /// Recipes learnt from pages, one bit each: see tonics.blood. Missing in older saves.
+    pub known: Option<u32>
 }
 
 pub const POCKETS: u32 = 8
@@ -55,7 +59,7 @@ pub fn new_profile() -> Profile {
     let p = Profile {
         place: 0, cash: 120, stash: bag(STASH_SIZES[0]), worn: bag(WORN), pack: bag(POCKETS.to_u64()), gizzard: bag(1),
         levels: Vec.filled<u32>(4, 0), errands: Vec.filled<Errand>(ERRANDS, Errand { open: false, done: false, n: 0 }),
-        level: 1, tweaks: 0, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], clothes: 0, look: USUAL, aside: [], lent: false, chores: [], jobs: 0, insured: 0, wiser: false, proofs: 0,
+        level: 1, tweaks: 0, raids: 0, escapes: 0, deaths: 0, kills: 0, remains: [], clothes: 0, look: USUAL, aside: [], lent: false, chores: [], jobs: 0, insured: 0, wiser: false, proofs: 0, ways: .None, known: .None,
     }
     p.worn[0] = loaded(G_PISTOL, 0.85)
     p.pack[0] = item(A_LIGHT, 36)
@@ -78,7 +82,7 @@ pub const CARRY: f32 = 26.0
 pub fn Sim.weight(s: Sim) -> f32 { bag_weight(s.defs, s.pro.worn) + bag_weight(s.defs, s.pro.pack) + bag_weight(s.defs, s.pro.gizzard) }
 
 /// Load as a share of what a dodo can carry.
-pub fn Sim.burden(s: Sim) -> f32 { if s.god || s.horde.len() > 0 { 0.0 } else { s.weight() / CARRY } }
+pub fn Sim.burden(s: Sim) -> f32 { if s.god && !s.bent(C_LADEN) || s.horde.len() > 0 { 0.0 } else { s.weight() / s.can_carry() } }
 
 /// 0 light, 1 normal, 2 heavy, 3 overloaded.
 pub fn load_band(k: f32) -> u32 { if k <= 0.35 { 0 } else if k <= 0.75 { 1 } else if k <= 1.0 { 2 } else { 3 } }
@@ -224,7 +228,8 @@ pub fn Sim.shift(mut s: Sim, fa: Area, fi: u64, ta: Area, ti: u64) -> bool {
     if fa == .Cache && ta != .Cache { s.finds(); if s.caches[s.open.to_u64()].kind == 6 { s.prove(P_REMAINS) } }
     if ta == .Cache && fa != .Cache && s.tally.found > 0 && !s.laid_down() { s.tally.found -= 1 }
     if fa == .Worn || ta == .Worn { s.me.reload = 0.0; s.me.burst = 0 }
-    s.emit(if ta == .Worn { .Equip } else { .Take }, s.me.x, s.me.z, a.id.to_f32(), 0.0)
+    // From one pocket to another is not taking anything.
+    if fa != ta || ta == .Worn { s.emit(if ta == .Worn { .Equip } else { .Take }, s.me.x, s.me.z, a.id.to_f32(), 0.0) }
     s.dirty = true
     true
 }
@@ -339,9 +344,9 @@ pub fn Sim.store_all(mut s: Sim, keep: [u32]) {
     s.dirty = true
 }
 
-/// The kinds in `keep` come first.
-pub fn Sim.sort_stash(mut s: Sim, keep: [u32]) {
-    if !stash_sort(s.defs, mut s.pro.stash, keep) { s.say("Too much to sort without the case it was piled in."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
+/// By kind, or by what things fetch. The kinds in `keep` stay where they are.
+pub fn Sim.sort_stash(mut s: Sim, keep: [u32], dear: bool) {
+    if !stash_sort(s.defs, mut s.pro.stash, keep, dear) { s.say("Too much to sort without the case it was piled in."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
     s.dirty = true
 }
 
@@ -466,7 +471,7 @@ pub fn Sim.guns(s: Sim) -> u32 {
 @derive(Copy)
 pub struct Recipe { pub out: u32, pub n: u32, pub level: u32, pub a: u32, pub an: u32, pub b: u32, pub bn: u32, pub c: u32, pub cn: u32 }
 
-pub const RECIPES: [Recipe; 19] = [
+pub const RECIPES: [Recipe; 23] = [
     Recipe { out: 11, n: 2, level: 0, a: 23, an: 2, b: 0, bn: 0, c: 0, cn: 0 },
     Recipe { out: 6, n: 30, level: 0, a: 25, an: 1, b: 24, bn: 1, c: 0, cn: 0 },
     Recipe { out: 8, n: 10, level: 0, a: 22, an: 1, b: 24, bn: 1, c: 0, cn: 0 },
@@ -486,10 +491,15 @@ pub const RECIPES: [Recipe; 19] = [
     Recipe { out: 59, n: 1, level: 0, a: 22, an: 5, b: 27, bn: 2, c: 0, cn: 0 },
     Recipe { out: 60, n: 1, level: 0, a: 23, an: 5, b: 22, bn: 3, c: 0, cn: 0 },
     Recipe { out: 61, n: 1, level: 0, a: 25, an: 3, b: 27, bn: 1, c: 0, cn: 0 },
+    // Off a page each: see tonics.blood.
+    Recipe { out: 80, n: 2, level: 0, a: 13, an: 1, b: 27, bn: 1, c: 0, cn: 0 },
+    Recipe { out: 81, n: 2, level: 0, a: 13, an: 1, b: 24, bn: 2, c: 0, cn: 0 },
+    Recipe { out: 82, n: 2, level: 0, a: 13, an: 1, b: 49, bn: 1, c: 0, cn: 0 },
+    Recipe { out: 18, n: 1, level: 1, a: 17, an: 1, b: 25, bn: 4, c: 26, cn: 1 },
 ]
 
 pub fn Sim.can_make(s: Sim, r: Recipe) -> bool {
-    s.pro.levels[0] >= r.level && s.owned(r.a) >= r.an && (r.b == 0 || s.owned(r.b) >= r.bn) && (r.c == 0 || s.owned(r.c) >= r.cn)
+    s.knows(r.out) && s.pro.levels[0] >= r.level && s.owned(r.a) >= r.an && (r.b == 0 || s.owned(r.b) >= r.bn) && (r.c == 0 || s.owned(r.c) >= r.cn)
 }
 
 pub fn Sim.make(mut s: Sim, i: u64) -> bool {
@@ -550,6 +560,10 @@ pub fn Sim.max_hp(s: Sim) -> f32 { 100.0 + s.pro.levels[3].to_f32() * 12.0 + (if
 pub const ERRANDS: u64 = 16
 /// Places in the highlands are counted from here, those on the coast from 0.
 pub const UPLAND: u32 = 16
+/// And those of the Wrecked Ship.
+pub const OFFSHORE: u32 = 32
+/// And those of the Mangrove Swamp.
+pub const KNEE_DEEP: u32 = 48
 
 @derive(Copy, Eq)
 pub enum Task { Escape, Bring, Kill, Visit, Build, Ship }

@@ -27,6 +27,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     s.me.peck = maxf(s.me.peck - dt, 0.0)
     s.me.hurt = maxf(s.me.hurt - dt, 0.0)
     s.stun = maxf(s.stun - dt, 0.0)
+    s.daze = maxf(s.daze - dt, 0.0)
     s.me.loud = maxf(s.me.loud - dt * 26.0, 0.0)
     if s.me.bleed > 0.0 {
         s.me.bleed = maxf(s.me.bleed - dt, 0.0)
@@ -35,11 +36,14 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     }
 
     s.food_tick(dt)
+    s.tonic_tick(dt)
+    s.damp(dt)
 
-    // Dodge first: it overrides walking.
+    // Dodge first: it overrides walking. Something low in the way is gone over instead.
     if want.sneak { s.me.sneak = !s.me.sneak }
+    let low: Option<Leap> = if want.dodge { s.over_what(want) } else { .None }
     let mlen = (want.mx * want.mx + want.mz * want.mz).sqrt()
-    if want.dodge && s.me.dodge <= 0.0 && (s.me.wind >= 22.0 || s.bent(C_ROLL)) && band < 3 {
+    if want.dodge && low is .None && !s.me.airborne() && s.me.dodge <= 0.0 && (s.me.wind >= 22.0 || s.bent(C_ROLL)) && band < 3 {
         let l = maxf(mlen, 0.001)
         if mlen > 0.15 { s.me.ddx = want.mx / l; s.me.ddz = want.mz / l } else { s.me.ddx = -s.me.yaw.sin(); s.me.ddz = -s.me.yaw.cos() }
         s.me.dodge = DODGE
@@ -50,30 +54,38 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
         s.me.sneak = false
         s.emit(.Dodge, s.me.x, s.me.z, 0.0, 0.0)
         s.noise(s.me.x, s.me.z, 6.0, true)
+        s.rattle()
     }
 
     let busy = s.me.heal > 0.0
     // A dodo that ran out of wind walks until it has some back. With one limit for both it would change its mind every tick.
     let least: f32 = if s.me.sprint { 1.0 } else { WINDED }
-    let running = want.sprint && mlen > 0.4 && s.me.wind > least && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0
+    let running = want.sprint && !s.dazed() && mlen > 0.4 && s.me.wind > least && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0 && !s.me.airborne() && !s.dragging()
     if running { s.me.sneak = false }
-    s.me.sprint = running
+    // A run goes on where it comes down.
+    if !s.me.airborne() { s.me.sprint = running }
     // A burst belongs to the run it began. Walking, aiming or firing ends it.
     if s.me.dodge < 0.0 { s.me.dodge = if running { minf(s.me.dodge + dt, 0.0) } else { 0.0 } }
-    s.me.wind = clampf(s.me.wind + (if running { -s.me.wind_cost() * (if s.tea(TEA_PACE) { 0.6 } else { 1.0 }) } else if s.me.dodge > 0.0 { 0.0 } else { s.me.wind_gain() }) * dt, 0.0, 100.0)
+    s.me.wind = clampf(s.me.wind + (if running { -s.me.wind_cost() * (if s.tea(TEA_PACE) { 0.6 } else { 1.0 }) } else if s.me.dodge > 0.0 || s.me.airborne() { 0.0 } else { s.me.wind_gain() }) * dt, 0.0, 100.0)
 
     let pace: f32 = if running { 5.9 } else if s.me.sneak { 1.9 } else { 3.9 }
     pace *= if band == 0 { 1.08 } else if band == 1 { 1.0 } else if band == 2 { 0.76 } else { 0.42 }
     if s.me.dodge < 0.0 { pace *= 1.0 - s.me.dodge / BURST * BURST_GAIN }
     if armed { pace *= mix(1.0, fitted(gun).handling * 0.62, s.me.ads) }
     if s.tea(TEA_PACE) { pace *= 1.14 }
+    if s.me.on(M_RUNNER) { pace *= RUNNER_PACE }
     pace *= s.bounce()
     // Enough to feel. In the mill, a temp at the average steady pace gains about half a metre on a walking dodo in a 2.8 second reload.
     if s.me.reload > 0.0 { pace *= 0.9 }
     if busy { pace *= 0.45 }
-    if s.world.surface(s.me.x, s.me.z) == 5 { pace *= 0.72 }
+    if s.dragging() { pace *= TOWING }
+    if s.dazed() { pace *= DAZE_PACE }
+    pace *= s.world.going(s.me.x, s.me.z)
     if s.god { pace *= s.cheat.pace }
-    if s.me.dodge > 0.0 {
+    if low is .Some(q) { s.go_over(q, pace) }
+    let air = s.me.leap
+    if air is .Some(_) {
+    } else if s.me.dodge > 0.0 {
         s.me.dodge = maxf(s.me.dodge - dt, 0.0)
         let push = (if band == 2 { 6.0 } else { 9.0 }) * smooth(0.0, 0.2, s.me.dodge + 0.05)
         s.me.vx = s.me.ddx * push
@@ -96,11 +108,13 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
         s.me.vx = v.x
         s.me.vz = v.z
     }
+    if air is .Some(q) { s.leap_tick(q, dt) } else {
     let to = if s.bent(C_GHOST) { s.drift(s.me.vx * dt, s.me.vz * dt) } else { s.world.slide(p2(s.me.x, s.me.z), s.me.vx * dt, s.me.vz * dt, 0.36) }
     let moved = dist(s.me.x, s.me.z, to.x, to.z)
     s.me.x = to.x
     s.me.z = to.z
     s.footsteps(moved)
+    }
 
     // Aim. A stick or thumb gets a gentle pull towards whoever is in view; a mouse gets none.
     let tx = want.ax - s.me.x
@@ -109,6 +123,8 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let yaw = if tx * tx + tz * tz > 0.04 { yaw_of(tx, tz) } else { s.me.yaw }
     if want.assist > 0.0 {
         let (to, far) = s.drawn(want.assist, yaw, reach)
+        // Nobody to shoot at: then it is the first low wood on the line that is meant. A stick cannot say how far off.
+        if want.fire && far == reach { far = s.world.wood_ahead(s.me.x, s.me.z, yaw, reach) }
         yaw = to
         reach = far
     }
@@ -119,9 +135,11 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let out = reach * (1.0 + s.me.climb)
     s.me.aim_x = s.me.x + s.me.yaw.sin() * out
     s.me.aim_z = s.me.z + s.me.yaw.cos() * out
-    let steady = want.aim && armed && !running && s.me.dodge <= 0.0 && s.me.reload <= 0.0 && !busy && s.toss <= 0.0
+    let steady = want.aim && armed && !running && air is .None && s.me.dodge <= 0.0 && s.me.reload <= 0.0 && !busy && s.toss <= 0.0
     s.me.ads = clampf(s.me.ads + (if steady { dt * 5.0 * (if armed { fitted(gun).handling } else { 1.0 }) } else { -dt * 7.0 }), 0.0, 1.0)
 
+    // Its wings are busy.
+    if air is .Some(_) { s.toss = 0.0; s.me.latch = want.fire; return }
     s.toss_tick(want, dt)
     s.swing_tick(dt)
     s.weapon_tick(want, dt)
@@ -144,16 +162,22 @@ fn Sim.drawn(s: Sim, assist: f32, yaw: f32, reach: f32) -> (f32, f32) {
     (wrap_pi(pull), far)
 }
 
+/// Metres from one step to the next.
+pub fn Player.step_long(p: Player) -> f32 { if p.sprint { 1.15 } else if p.sneak { 0.62 } else { 0.82 } }
+
 pub fn Sim.footsteps(mut s: Sim, moved: f32) {
-    let stride: f32 = if s.me.sprint { 1.15 } else if s.me.sneak { 0.62 } else { 0.82 }
+    let stride = s.me.step_long()
     let was = (s.me.walked / stride).floor()
     s.me.walked += moved
     if (s.me.walked / stride).floor() == was || s.me.dodge > 0.0 { return }
-    let ground = s.world.surface(s.me.x, s.me.z)
+    let ground = s.underfoot(s.me.x, s.me.z)
     let band = load_band(s.burden())
     let r: f32 = if s.me.sprint { 11.0 } else if s.me.sneak { 1.6 } else { 5.0 }
     if band >= 2 { r *= 1.35 }
-    r *= TREAD[ground.to_u64()]
+    r *= s.world.tread(ground)
+    // The mill's floor lies deep in dust.
+    if !s.world.outdoors() { r /= TREAD[3] }
+    if s.me.sprint && bag_count(s.pro.pack, T_MUSIC) > 0 { r = maxf(r, TUNE_R); s.emit(.Tune, s.me.x, s.me.z, (s.me.walked / stride).floor() % 16.0, 0.0) }
     if ground == 4 || ground == 7 { s.emit(.Rustle, s.me.x, s.me.z, r / 12.0, 0.0) }
     s.emit(.Step, s.me.x, s.me.z, ground.to_f32(), sat(r / 12.0))
     s.noise(s.me.x, s.me.z, r, true)
@@ -256,12 +280,12 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let lot: Option<u32> = if g.pellets > 1 || s.doubled() { .Some((s.ticks & 0xFFFFFF).to_u32() + 1) } else { .None }
     for _p in 0..g.pellets.to_u64() {
         let a = s.me.yaw + (luck.f() + luck.f() - 1.0) * sp
-        let one = Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, through: g.bodies - 1, met: 0, lot }
+        let one = Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, through: g.bodies - 1, met: 0, lot, rum: if it.rum() { .Some(it.flavour()) } else { .None } }
         // Two for the price of one, side by side.
         if s.doubled() { s.shots.push(Shot { x: mx + a.cos() * 0.11, z: mz - a.sin() * 0.11, ..one }); one.x -= a.cos() * 0.11; one.z += a.sin() * 0.11 }
         s.shots.push(one)
     }
-    let ease_k = if s.me.ads > 0.5 { 0.75 } else { 1.0 }
+    let ease_k = (if s.me.ads > 0.5 { 0.75 } else { 1.0 }) * (if s.me.on(M_GUNNER) { GUNNER_KICK } else { 1.0 })
     s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (luck.f() - 0.5) * g.drift * 0.25
     if s.seats.len() == 0 { s.rng = luck }
     s.me.climb = minf(s.me.climb + g.kick * ease_k, 0.6)
@@ -417,13 +441,14 @@ pub fn Sim.mend_tick(mut s: Sim, want: Intent, dt: f32) {
         s.me.heal -= dt
         if want.fire { s.me.heal = 0.0; return }
         if s.me.heal <= 0.0 && is_pot(s.me.heal_id) { s.laid(s.me.heal_id); return }
-        if s.me.heal <= 0.0 && bag_take(mut s.pro.pack, s.me.heal_id, 1) == 1 {
+        if s.me.heal <= 0.0 && s.take_dose(s.me.heal_id) {
             let d = s.me.heal_id.to_u64()
-            if !s.is_food(s.me.heal_id) { s.me.hp = minf(s.me.hp + s.defs[d].a.to_f32(), s.max_hp()) }
+            if !s.is_food(s.me.heal_id) && s.me.heal_id != H_COCO { s.me.hp = minf(s.me.hp + s.defs[d].a.to_f32(), s.max_hp()) }
             if s.defs[d].b == 1 { s.me.bleed = 0.0 }
             if s.me.heal_id == M_BAND { s.dressed() }
             if s.me.heal_id == M_RUM { s.me.wind = 100.0; s.me.fed = maxf(s.me.fed, FED) }
-            if s.is_food(s.me.heal_id) { s.swallowed(s.me.heal_id) }
+            if s.is_food(s.me.heal_id) || s.me.heal_id == H_COCO { s.swallowed(s.me.heal_id) }
+            if is_tonic(s.me.heal_id) { s.dose(s.me.heal_id) }
             s.emit(.Healed, s.me.x, s.me.z, 0.0, 0.0)
         }
         return
@@ -441,8 +466,8 @@ pub fn Sim.use_med(mut s: Sim, id: u32) {
     let bite = if id == 0 && (fine || !have_b && !have_p) { s.snack(fine) } else { 0u32 }
     let pick = if id != 0 { id } else if bite != 0 { bite } else if s.me.bleed > 0.0 && have_b && gap < 45.0 { M_BAND } else if gap > 34.0 && have_p { M_POULT } else if have_b { M_BAND } else if have_p { M_POULT } else { 0u32 }
     if pick == 0 { s.say("Nothing left to mend with."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
-    if !s.god && s.is_food(pick) && s.full_up(pick) { s.say("You have not finished the last one."); return }
-    if !s.god && pick != M_RUM && !s.is_food(pick) && fine { s.say("You are fine. Mostly."); return }
+    if !s.god && (s.is_food(pick) || is_tonic(pick) || pick == H_COCO) && s.full_up(pick) { s.say("You have not finished the last one."); return }
+    if !s.god && pick != M_RUM && !s.is_food(pick) && !is_tonic(pick) && pick != H_COCO && fine { s.say("You are fine. Mostly."); return }
     if s.me.dodge > 0.0 || s.me.heal > 0.0 { return }
     s.me.heal_id = pick
     s.me.heal = mend_time(pick)
@@ -452,7 +477,7 @@ pub fn Sim.use_med(mut s: Sim, id: u32) {
 }
 
 /// Seconds the current treatment takes in full, for the interface.
-pub fn mend_time(id: u32) -> f32 { if id == M_BAND { 1.7 } else if id == M_POULT { 3.0 } else if id == F_PURI || id == F_CAKE { 2.4 } else if is_pot(id) { LAY_TIME } else { 1.4 } }
+pub fn mend_time(id: u32) -> f32 { if id == M_BAND { 1.7 } else if id == M_POULT { 3.0 } else if id == F_PURI || id == F_CAKE || id == H_COCO { 2.4 } else if is_pot(id) { LAY_TIME } else { 1.4 } }
 
 /// How much of a hit gets through armour. Hard rounds beat soft plates; nothing makes anyone immune.
 pub fn soak(armour: u32, pen: u32) -> f32 {
@@ -496,7 +521,7 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
         if s.pro.worn[slot].id != 0 {
             let ac = s.defs[s.pro.worn[slot].id.to_u64()].a
             d *= mix(1.0, soak(ac, 1), 0.4 + 0.6 * s.pro.worn[slot].cond)
-            s.pro.worn[slot].cond = maxf(s.pro.worn[slot].cond - dmg * 0.0022, 0.0)
+            s.pro.worn[slot].cond = maxf(s.pro.worn[slot].cond - dmg * 0.0022 * (if s.pro.worn[slot].id == H_COCO { COCO_WEAR } else { 1.0 }), 0.0)
         }
         if head { d *= 1.25 }
         d *= if s.level() == 0 { 0.6 } else if s.level() == 1 { 1.0 } else { 1.3 }
@@ -513,7 +538,7 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
     }
     if s.safe() { return }
     s.me.hp -= d
-    if s.me.hp <= 0.0 { s.me.hid = .None; s.me.guise = .None; s.me.peep = .None }
+    if s.me.hp <= 0.0 { s.me.touch_down(); s.me.hid = .None; s.me.guise = .None; s.me.peep = .None }
     if s.me.hp <= 0.0 && s.falls_out() { return }
     if s.me.hp <= 0.0 && s.god { s.stand_up(cause); return }
     if s.me.hp <= 0.0 && s.second_cup() { return }

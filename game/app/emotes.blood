@@ -1,0 +1,193 @@
+/// The wheel of emotes: a quick press waves, and holding the same button opens the rest. No rule reads any of it but the honk.
+namespace app
+
+@derive(Copy)
+pub struct Wheel {
+    /// Is the button down, and for how long?
+    pub on: bool, pub t: f32
+    /// Where the pointer or the finger was when it went down, and how far that has gone since.
+    x: f32, y: f32, dx: f32, dy: f32
+    /// Which of `SPOKES` is chosen, or -1.
+    pub pick: i32
+    /// The finger on the button.
+    pub finger: i32
+    /// Chosen while still walking: it waits this long for the dodo to stop.
+    next: u32, wait: f32
+    /// The last one done in the Nest and how many there have been, which is how the others hear of it.
+    pub shown: u32, pub count: u32
+}
+
+pub fn no_wheel() -> Wheel { Wheel { on: false, t: 0.0, x: 0.0, y: 0.0, dx: 0.0, dy: 0.0, pick: -1, finger: NO_FINGER, next: 0, wait: 0.0, shown: 0, count: 0 } }
+
+const WAVING: u32 = 1
+/// From the top, clockwise, by number in `sim.EMOTES`.
+pub const SPOKES: [(u32, str); 10] = [(9, "Thumbs up"), (13, "High five"), (8, "Point"), (11, "Big honk"), (7, "Fly"), (10, "Play dead"), (12, "Proud"), (2, "Bow"), (14, "Hug"), (6, "Dance")]
+/// Held for this long it is no press any more, and the wheel is there.
+pub const OPENS: f32 = 0.20
+
+/// Is there anybody to see it?
+pub fn App.somebody(a: App) -> bool { a.pal.on || a.together() || a.sim.phase == .Base && a.scene.guests.len() > 0 }
+
+/// Do one. In company it goes to the others, in the Nest too, where each copy has only its own dodo.
+pub fn App.show_off(mut a: App, what: u32) {
+    let me = if a.together() { a.sim.home } else { 0u64 }
+    a.tell(sim.call(sim.CALL_EMOTE, me, what.to_u64()))
+    if a.together() || a.sim.phase != .Base || a.sim.house.poses[0].what % sim.WRONG != what { return }
+    a.wheel.shown = a.sim.house.poses[0].what
+    a.wheel.count = a.wheel.count % 9999 + 1
+}
+
+/// Near enough to take a wing.
+priv fn App.in_reach(a: App, x: f32, z: f32) -> bool { sim.dist(x, z, a.sim.me.x, a.sim.me.z) <= sim.REACHES && a.sim.world.reaches(a.sim.me.x, a.sim.me.z, x, z) }
+
+/// Who near by is holding out a wing to be taken, and for what.
+pub fn App.asked(a: App) -> Option<(u64, u32)> {
+    if a.sim.me.dead || a.sim.down > 0.0 || !a.somebody() { return .None }
+    let me = a.sim.me
+    let mine = a.sim.house.poses[if a.sim.seats.len() == 0 { 0 } else { a.sim.home }].what
+    if mine == sim.FIVED || mine == sim.HUGGED { return .None }
+    if a.sim.seats.len() > 0 {
+        for i in 0..a.sim.seats.len() {
+            let w = a.sim.house.poses[i].what
+            if i == a.sim.home || w != sim.ASKS_FIVE && w != sim.ASKS_HUG || w == mine || !a.sim.up(i) { continue }
+            let p = a.sim.spot(i)
+            if a.in_reach(p.x, p.z) { return .Some((i, w)) }
+        }
+    } else {
+        for g in a.scene.guests { let w = g.pose.what; if (w == sim.ASKS_FIVE || w == sim.ASKS_HUG) && w != mine && a.in_reach(g.me.x, g.me.z) { return .Some((g.seat, w)) } }
+    }
+    .None
+}
+
+/// Say yes to them, by doing the same. False if nobody asks.
+pub fn App.take_up(mut a: App) -> bool {
+    let .Some(q) = a.asked() else { return false }
+    a.show_off(q.1)
+    true
+}
+
+/// What to call a friend, the one in the try too.
+pub fn App.friend_name(a: App, seat: u64) -> str { if a.pal.on && a.sim.seats.len() == 0 { PAL_NAME.clone() } else { a.name_of(seat) } }
+
+/// The words for taking it.
+pub fn App.asking(mut a: App) {
+    let .Some(q) = a.asked() else { return }
+    a.offer(a.ui.w * 0.5, a.ui.h * 0.36, "${if q.1 == sim.ASKS_FIVE { "High five" } else { "Hug" }} ${a.friend_name(q.0)}")
+}
+
+/// In the Nest and in the try the others are in nobody's rules, so each copy sees for itself that two wings have met.
+fn App.greet_guests(mut a: App) {
+    if a.sim.seats.len() > 0 { return }
+    let me = a.sim.me
+    for i in 0..a.scene.guests.len() {
+        let g = a.scene.guests[i].clone()
+        let what = sim.together_do(a.sim.house.poses[0].what, g.pose.what)
+        if what == 0 || sim.dist(me.x, me.z, g.me.x, g.me.z) > sim.REACHES || !a.sim.world.reaches(me.x, me.z, g.me.x, g.me.z) { continue }
+        a.sim.house.poses[0] = sim.Pose { what, since: a.sim.ticks, with: g.seat }
+        a.scene.guests[i].pose = sim.Pose { what, since: a.sim.ticks, with: a.scene.seat }
+    }
+}
+
+/// Before the pads are read as movement: with a controller the right stick chooses while the wheel is there, and aims at nothing.
+fn App.wheel_grip(mut a: App) {
+    if !a.wheel.on || a.ui.dev != .Pad { return }
+    a.wheel.dx = a.pad.rx * 100.0
+    a.wheel.dy = a.pad.ry * 100.0
+    a.pad.rx = 0.0
+    a.pad.ry = 0.0
+}
+
+/// Which spoke lies that way, or -1 for none.
+pub fn spoke_at(dx: f32, dy: f32) -> i32 {
+    if dx * dx + dy * dy < 34.0 * 34.0 { return -1 }
+    let k = (sim.yaw_of(dx, 0.0 - dy) / sim.TAU * 10.0).round().to_i32()
+    (k + 20) % 10
+}
+
+fn App.wheel_tick(mut a: App, want: sim.Intent, play: bool, dt: f32) {
+    a.greet_guests()
+    let q = a.wheel
+    let still = want.mx * want.mx + want.mz * want.mz < 0.02
+    let ready = play && !a.sim.me.dead && a.sim.down <= 0.0 && a.sim.host() < 0
+    if !ready { a.wheel = Wheel { on: false, finger: NO_FINGER, pick: -1, next: 0, ..q }; return }
+    // A click of the stick at rest is a twirl once it is let go, unless the wheel came up first.
+    let stick = a.ui.dev == .Pad && a.pad.whirl
+    if stick { a.pad.whirl = false }
+    let (px, py) = (a.ui.px, a.ui.py)
+    let held = false
+    if a.ui.dev == .Pad { held = stick || q.on && a.pad.btn(10) }
+    else if a.ui.dev == .Mouse { held = if q.on { a.pad.key(K_WAVE) } else { a.pad.hit(K_WAVE) } }
+    else if q.finger != NO_FINGER { for g in a.ui.fingers { if g.id == q.finger { held = !g.ended; px = g.x; py = g.y } } }
+    if held && !q.on { q.on = true; q.t = 0.0; q.x = px; q.y = py; q.dx = 0.0; q.dy = 0.0; q.pick = -1; q.next = 0 }
+    if q.on {
+        q.t += dt
+        if a.ui.dev != .Pad { q.dx = px - q.x; q.dy = py - q.y }
+        let to = spoke_at(q.dx, q.dy)
+        // A stick springs back before the thumb is off it, so with one the last choice stands.
+        if q.t > OPENS && (to >= 0 || a.ui.dev != .Pad) { if to != q.pick && to >= 0 { a.ui.clicks.push(1) }; q.pick = to }
+        // Pressed and pulled in one go, without waiting for the wheel.
+        if !held && q.t <= OPENS && a.ui.dev != .Pad { q.pick = if q.dx * q.dx + q.dy * q.dy > 3600.0 { to } else { -1 } }
+        if a.ui.dev == .Pad && !still { q.on = false; q.finger = NO_FINGER }
+        else if !held {
+            q.on = false
+            if a.ui.dev == .Pad && q.t < OPENS { a.pad.whirl = true } else {
+                q.next = if q.pick >= 0 { SPOKES[q.pick.to_u64()].0 } else { WAVING }
+                q.wait = 0.7
+            }
+        }
+    }
+    if !held { q.finger = NO_FINGER }
+    a.wheel = q
+    if q.next == 0 { return }
+    a.wheel.wait -= dt
+    let me = a.sim.me
+    if still && me.vx * me.vx + me.vz * me.vz < 0.5 && !want.fire && !want.toss {
+        a.wheel.next = 0
+        // A wave at somebody who holds out a wing takes it.
+        if q.next == WAVING && a.take_up() { return }
+        a.show_off(q.next)
+    }
+    else if a.wheel.wait <= 0.0 { a.wheel.next = 0 }
+}
+
+/// The wheel itself, in the middle of the picture, where the dodo is.
+fn App.wheel_up(mut a: App) {
+    let q = a.wheel
+    if !q.on || q.t < OPENS { return }
+    let k = sim.smooth(OPENS, OPENS + 0.10, q.t)
+    let small = a.ui.small
+    // On a phone it keeps clear of the hotbar.
+    let (x, y) = (a.ui.w * 0.5, a.ui.h * (if small { 0.47 } else { 0.5 }))
+    let r: f32 = (if small { 104.0 } else { 158.0 }) * (0.85 + 0.15 * k)
+    let size: f32 = if small { 14.0 } else { 17.0 }
+    for i in 0..SPOKES.len() {
+        let on = q.pick == i.to_i32()
+        let a0 = i.to_f32() / 10.0 * sim.TAU
+        let w = a.ui.width(HEAD, size, SPOKES[i].1) + 26.0
+        let h: f32 = if small { 30.0 } else { 36.0 }
+        // Wider than it is high, as the words are.
+        let (cx, cy) = (x + a0.sin() * r * (if small { 1.55 } else { 1.30 }), y - a0.cos() * r * (if small { 0.95 } else { 0.88 }))
+        a.ui.frame(rect(cx - w * 0.5, cy - h * 0.5, w, h), if on { GOLD } else { INK }, (if on { 0.95 } else { 0.62 }) * k, h * 0.5, CREAM, (if on { 0.9 } else { 0.3 }) * k, 1.5)
+        a.ui.text(HEAD, size, cx, cy, SPOKES[i].1, if on { INK } else { CREAM }, k, .Mid)
+    }
+    if q.pick < 0 { a.ui.label(HEAD, size, x, y + (if small { 52.0 } else { 70.0 }), "Let go to wave", CREAM, 0.9 * k, .Mid) }
+}
+
+/// Not in the rules, so it has a number of its own. `x` is what it is, as in `art.Prank`, and `y` how hard.
+pub const PRANK: f32 = 71.0
+priv const HONK: f32 = 64.0
+
+/// Dodos bumping into each other, and the small noises that go with an emote. The staff hear none of it, but for the honk, which is a rule.
+fn App.pranks_heard(mut a: App) {
+    for q in a.scene.fun.pranks.clone() {
+        let mine = q.seat == a.sim.home && a.together() || !a.together() && q.seat == a.scene.seat
+        let h = a.listen(q.x, q.z, 14.0)
+        // The honks of those in the rules are heard from there.
+        if q.what == sim.HONKING { if !a.together() && !mine { a.cue_at(HONK, h, 0.0, 0.0) } }
+        else { a.cue_at(PRANK, h, q.what.to_f32() + (q.seat % 4).to_f32() * 0.1, q.hard) }
+        let me = a.sim.me
+        if q.what == art.SQUAWK || q.what == art.BRUSH { if sim.dist(q.x, q.z, me.x, me.z) < 0.6 { a.nudged(q.hard * 0.8) } }
+        else if mine && q.what == art.FELL { a.nudged(q.hard * 0.7) }
+    }
+    a.scene.fun.pranks.clear()
+}

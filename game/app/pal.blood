@@ -1,0 +1,110 @@
+/// A friend for when there is none: a second dodo in `#try-friends`, so that one player alone can feel what is meant for two.
+/// It is drawn as a visitor to the Nest is, and the rules know nothing of it.
+namespace app
+
+/// Its seat among the visitors.
+pub const PAL: u64 = 1
+const PAL_NAME: str = "Griff"
+
+@derive(Copy)
+pub struct Pal {
+    pub on: bool
+    /// What it is at: 0 stands about, 1 is on its way into the player, 2 walks off again. How long it has been, and where it is going.
+    at: u32, t: f32, x: f32, z: f32
+    vx: f32, vz: f32
+    /// The last emote of the player's it has seen, and seconds until it answers, below nothing for never.
+    seen: u64, reply: f32, what: u32
+    turns: u32
+}
+
+pub fn no_pal() -> Pal { Pal { on: false, at: 0, t: 0.0, x: 0.0, z: 0.0, vx: 0.0, vz: 0.0, seen: 0, reply: -1.0, what: 0, turns: 0 } }
+pub fn new_pal() -> Pal { Pal { on: true, ..no_pal() } }
+
+/// What a dodo says to each, in the order of `sim.EMOTES`.
+const ANSWERS: [u32; 14] = [1, 2, 3, 4, 5, 6, 4, 9, 9, 3, 11, 12, 13, 14]
+
+fn App.pal_tick(mut a: App, dt: f32) {
+    if !a.pal.on { return }
+    if !a.trying() { a.pal = no_pal(); a.scene.guests.clear(); return }
+    let p = a.pal
+    let me = a.sim.me
+    if a.scene.guests.len() == 0 {
+        let g = sim.new_guest(PAL)
+        g.fresh = false
+        let at = a.sim.world.slide(sim.p2(me.x, me.z), 1.6, -2.4, 0.36)
+        g.me.x = at.x
+        g.me.z = at.z
+        g.me.yaw = 0.0
+        g.pro.look = sim.USUAL
+        a.scene.guests.push(g)
+    }
+    if a.paused() || dt <= 0.0 { return }
+    p.t += dt
+    let g = a.scene.guests[0].clone()
+    let far = sim.dist(g.me.x, g.me.z, me.x, me.z)
+    let theirs = a.sim.house.poses[0]
+    let what = theirs.what % sim.WRONG
+    if what > 0 && what <= 14 && theirs.since != p.seen { p.seen = theirs.since; p.reply = 1.1; p.what = ANSWERS[(what - 1).to_u64()]; p.at = 0; p.t = 0.0 }
+    // Somebody who has stopped dancing is not danced with.
+    if what != sim.DANCING && g.pose.what == sim.DANCING && p.reply < 0.0 { g.pose.what = 0 }
+    // Nor does it hold its wing out for ever.
+    if (g.pose.what == sim.ASKS_FIVE || g.pose.what == sim.ASKS_HUG) && p.t > 6.0 { g.pose.what = 0; p.t = 0.0 }
+    if p.reply >= 0.0 {
+        p.reply -= dt
+        if p.reply < 0.0 { g.pose = sim.Pose { what: p.what, since: a.sim.ticks, with: 0 }; p.t = 0.0 }
+    }
+    let busy = p.reply >= 0.0 || g.pose.what != 0 && (sim.lasting(g.pose.what) || a.sim.ticks < g.pose.since + sim.EMOTE)
+    // To meet a wing held out, or to hold out its own, it comes up close first.
+    let wanted = p.reply >= 0.0 && (p.what == sim.ASKS_FIVE || p.what == sim.ASKS_HUG) && far > 1.7
+    if wanted { p.reply = 0.3 }
+    if p.at == 0 && !busy && p.t > 4.0 && p.turns % 3 == 1 {
+        p.turns += 1
+        p.reply = 0.3
+        p.what = if p.turns % 2 == 0 { sim.ASKS_FIVE } else { sim.ASKS_HUG }
+        p.t = 0.0
+    } else if p.at == 0 && !busy && p.t > 4.0 {
+        p.at = 1
+        p.t = 0.0
+        g.pose.what = 0
+    }
+    if p.at == 1 {
+        p.x = me.x
+        p.z = me.z
+        if far < 0.62 || p.t > 4.0 { p.at = 2; p.t = -0.7; p.turns += 1; let k = p.turns.to_f32() * 2.4; p.x = me.x + k.sin() * 3.2; p.z = me.z + k.cos() * 3.2 }
+    } else if p.at == 2 && (p.t > 2.4 || sim.dist(g.me.x, g.me.z, p.x, p.z) < 0.4) { p.at = 0; p.t = 0.0 }
+    let (dx, dz) = (p.x - g.me.x, p.z - g.me.z)
+    let l = sim.maxf((dx * dx + dz * dz).sqrt(), 0.01)
+    if wanted { dx = me.x - g.me.x; dz = me.z - g.me.z; l = sim.maxf(far, 0.01) }
+    let pace: f32 = if wanted { 2.6 } else if p.at == 0 || p.t < 0.0 { 0.0 } else if p.at == 1 { 3.4 } else { 2.2 }
+    let e = sim.ease(9.0, dt)
+    p.vx = sim.mix(p.vx, dx / l * pace, e)
+    p.vz = sim.mix(p.vz, dz / l * pace, e)
+    let at = a.sim.world.slide(sim.p2(g.me.x, g.me.z), p.vx * dt, p.vz * dt, 0.36)
+    g.me.x = at.x
+    g.me.z = at.z
+    g.me.px = at.x
+    g.me.pz = at.z
+    g.me.vx = p.vx
+    g.me.vz = p.vz
+    let yaw = if pace > 0.0 { sim.yaw_of(dx, dz) } else { sim.yaw_of(me.x - g.me.x, me.z - g.me.z) }
+    g.me.yaw = sim.wrap_pi(g.me.yaw + sim.wrap_pi(yaw - g.me.yaw) * sim.ease(8.0, dt))
+    a.scene.guests[0] = g
+    a.pal = p
+}
+
+/// Its name over its head, and under the try's sign how the wheel is opened on the device in hand.
+fn App.pal_up(mut a: App) {
+    if !a.pal.on || a.scene.guests.len() == 0 { return }
+    let me = a.scene.guests[0].me
+    let (x, y, _w) = a.place(me.x, a.sim.world.y(me.x, me.z) + 1.9, me.z)
+    a.ui.label(HEAD, if a.ui.small { 13.0 } else { 15.0 }, x, y, PAL_NAME, a.coat_of(PAL), 1.0, .Mid)
+    let says: Vec<(str, str)> = if a.ui.dev == .Touch { [("Hi", "Tap to wave"), ("", "Hold and drag for the rest")] }
+        else if a.ui.dev == .Pad { [(a.button_for(10), "Stand still and hold"), ("Right stick", "Choose")] }
+        else { [(a.key_for(K_WAVE), "Wave"), ("", "Hold it and move the mouse for the rest")] }
+    let size: f32 = if a.ui.small { 14.0 } else { 16.0 }
+    let w = a.key_row(0.0, 0.0, size, says, false) + 24.0
+    let x0 = a.ui.w * 0.5 - w * 0.5
+    let cy = a.below_messages(x0, w, 17.0, a.ui.t + (if a.ui.dev == .Touch { 66.0 } else { 94.0 }))
+    a.ui.frame(rect(x0, cy - 17.0, w, 34.0), INK, 0.72, 9.0, CREAM, 0.14, 1.0)
+    let _ = a.key_row(x0 + 12.0, cy, size, says, true)
+}

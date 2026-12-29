@@ -8,8 +8,8 @@ The Nest (sell, make, improve, take errands) → the hatch (loadout, difficulty)
 The decision the game is built round: **one more building, or home now?** Weight, the clock, noise, health and an unclaimed errand all pull on it.
 
 ## The raid
-- The wind turns at eight minutes. By thirteen the cyclone is fully ashore and hurts anyone outdoors.
-- **Ways out.** Each asks a different price. The pirogue: ring a bell everyone hears and hold 22 seconds. The culvert: free, but only at half your load or less. The smuggler's cart: 150 rupees.
+- A trip builds (`game/sim/rising.blood`). A search party lands at three minutes and a stronger one, with a tracker, at five. The wind turns at six, uncovers two rich finds somewhere with a name at 7:20, and by nine the cyclone is ashore and takes 4 health a second from anyone outdoors: a push towards the way out, not the end of the trip.
+- **Ways out.** Found, not given (Ivan, 2026-12-29: about two thirds of the way from Wolverine to Valheim): signposts point to them, and the map shows one once the dodo has seen it, all of them on Gentle (`game/sim/signs.blood`). Each asks a different price. The pirogue: ring a bell everyone hears and hold 22 seconds. The culvert: free, but only with 8 kg or less in the pockets. The smuggler's cart: 150 rupees and 10 seconds. The bell and the cart bring staff every time, even to an empty shore. The one nearest the start is shut from the fourth trip on (not on Gentle), so that every trip crosses the island (`game/sim/ways.blood`).
 - **Sight.** You see a cone in front of you and a small circle round you. The rest is dark, and noises there show as rings.
 - **Weight.** 26 kg. Light under 35 %, steady to 75 %, heavy to 100 %, overloaded beyond. Overload is allowed and miserable.
 - **Death** costs the kit and leaves remains. You have one trip to fetch them; dying again loses them.
@@ -28,6 +28,8 @@ Six guns with separate jobs: pistol, revolver, burst submachine gun, shotgun, au
 | Magazine | Greased spring | 30 % faster reload | |
 
 One part in each place, any part on any gun, changed at any time without tools. Parts stay on the gun when it is dropped, sold or lost. The bench makes the cob and the tin, the trader sells the ring, the rest are found. The Factor's gun always has two; an auditor's sometimes has a monocle.
+
+The Limelight, first made for the mill, is a rare find on the island: good boxes, locked rooms, one auditor's rifle in ten. It is the best sight there is, so it costs what the island cares about: while its line is lit, the dark does not hide the dodo. The mill's sticky tins come over as a find of their own, the Lasting impression, about one thrown thing in four, never sold and never made.
 
 ### Things to throw
 | What | Does | Best for |
@@ -49,6 +51,12 @@ A bonus for eating, hardly a penalty for not (Ivan's choice, 2026-12-28: it must
 
 It serves the raid in two ways: a flask is worth most before trouble, so it rewards planning, and the peckish word arrives two minutes before the wind turns, as a nudge towards the way out. Vanilla pods can be sold, or brewed into three flasks. The Tea House always has tea.
 
+### Finds, tonics and pages
+
+Fourteen treasures belong to one place each (`finds.blood`), so what is in a dodo's pockets says where it has been. They mostly take the place of a plainer treasure lying there, so a trip has more to find and about the same to sell. A few have a catch that changes how you walk home: thin glass breaks in a roll, sugar melts in the rain, a music box plays when you run. The gizzard is the answer to all three.
+
+A tonic is short and strong, one at a time (`tonics.blood`). Recipe pages teach the workbench for good, even if the dodo does not come home. A green coconut leaves half a shell, which is a poor helmet and a small meal: things with two uses are worth more than two things.
+
 ## Melee weapons
 A place of their own, so none costs a gun, and the Peck key, so nobody has to learn a new one. Each has one job:
 
@@ -69,10 +77,14 @@ The beak keeps its job: anyone near who has not noticed the dodo is still pecked
 | Rat auditor | Rifle at distance | A laser line for just over a second | Break the line |
 | Macaque | Fast flanker, burst gun | Chatter | Hold a wall |
 | Boar bailiff | Armoured charger | Snort and a wind-up | Dodge; it dazes itself on walls |
-| The Factor | Boss, shotgun and armour | Slow and loud | Hard rounds, distance |
-| The Cartographer | Boss, calls rockets down on you | Flags in the air for a second, then red rings | A roof, a hard hit while he waves, or getting close |
+| The Factor | Boss, a shot as wide as a doorway, armour, paid help | Soft while he loads or pays | Cover or a step aside, then shoot while his gun is open |
+| The Cartographer | Boss, calls rockets down on you, at once and again at each third of his health; fewer but far more often below half, and one in three leans after you | Flags in the air for a second, then red rings; later only the rings | A roof, a hard hit while he waves, or getting close |
 | The Chief Bailiff | Boss, tusks and a plate | Soft while dazed, slow to turn | Stand in front of something solid, then step aside |
 | The Tracker | Highlands only. Poor eyes, a good nose, teeth | Water, rain, chilli; stops short when hurt | Wade the river, or turn round and shoot it while it circles |
+
+All three bosses swing at a dodo within 1.6 metres, 1.9 for the Chief Bailiff (`game/sim/swipe.blood`): 0.45 seconds of warning, 10 harm, a throw of a little under a metre, a daze (2 seconds at half pace) four times in ten, and 2.6 seconds between two swings. It is there so that standing on a boss's toes is not the safest place in the fight. Not in horde mode. Their health bar is 170 wide against 46 for the staff, and a controller shakes at full strength the first time each sees the dodo in a raid.
+
+The Factor fights from his desk in the mill (`game/sim/factor.blood`). His shot covers a wedge drawn on the ground; past two thirds of the raise he no longer turns, so a step aside works, and cover stops all of it. After two rounds he loads where he stands for 2.3 seconds without his armour. While he has clerks he holds up a purse for 1.3 seconds: a hit makes him drop 80 rupees, otherwise two clerks are quicker and cannot be staggered for 8 seconds. At half health he throws three tins at the dodo's cover and gets out of sight, and then fires both barrels in a row. From beyond 11 metres he goes back to his office and waits. In horde mode only the gun is his. Hiding does not end it: he and his staff search for 45 seconds instead of 15 and go through the rooms, and after 1.8 seconds without a sight of a dodo he believes to be in a room he throws two (Gentle) or three tins at the corners he cannot see, then walks in. He acts on what he saw, heard or was told, so slipping out quietly works.
 
 The Chief Bailiff walks the yard outside the pay office about two raids in three. From a distance he charges up to three times running, the second and third with less warning. Hurting him does not cut a warning short. Running into something solid ends that and leaves him dazed for 2.6 seconds without his armour. Up close he rears up for about a second and stamps: a red ring shows how far it reaches, and a dodge or a few steps back avoids all of it. As he drops below half health he whistles once for two bailiffs. He never runs away. He leaves the paymaster's key, 180 or more rupees, two ducats, two rum tonics and a Company plate.
 
@@ -81,6 +93,8 @@ The Tracker, a mongoose, needs no sight of a dodo. Every step leaves a mark for 
 They patrol, notice, investigate sounds, call others, search the likely hiding places round where they last saw you, dividing them up, and then give up. Each kind likes other ground, and while one keeps the dodo busy another goes round (`game/sim/hunt.blood`). Packed together they push harder the closer they are, heavy ones move light ones, they queue at doors and spill through, squash a little and spring back, and a blast ripples through them. A shove runs back through a packed row, and in horde mode those behind spill round both sides (`game/sim/throng.blood`). Wounded ones break for cover. Below 40 % health with no colleague fighting beside them, clerks and macaques run three times in four and auditors half the time, dropping their change under a small white flag. They make for the nearest colleagues who have not joined in and bring them back; with nobody to run to, they hide, and in time go back to work. Catch one from behind and a peck is as good as on anyone unaware. Corner one and it fights. Bailiffs and the Factor never run. They do not know where you are unless they saw or heard you.
 
 Low cover can be trusted: whoever is right behind something waist high is not hit over it, dodo or staff, and it can be shot out over (`game/sim/shelter.blood`). What stands low in the open is in nobody's way. The answer to cover is to go round it, and after a few seconds the staff do. Posts mix kinds of staff so that each does its own part: the auditor points out, the bailiff drives, the clerks go round. An alarm reaches everybody within 15 metres (`game/sim/mixes.blood`).
+
+The dodo can go over what is low (`game/sim/over.blood`). There is no button for it: the one that rolls does it when something low is right ahead with room behind it, since a roll into a fence only ever bumped. It costs a tenth of the pace and half the wind of a roll, nothing protects the dodo on the way, and the staff have to go round.
 
 ## Growing
 Four things to improve twice each (workbench, stash, gizzard, nest), sixteen recipes, twenty-four goods that open up as you escape, sixteen errands, and three small jobs at a time that never run out (worth 60 to 210 rupees, against up to 1500 for an errand). The main goal is the ship: mend the Second Clutch and go back for the other dodos, a few at a time. Built so far are two of her launches. The first, on a patched hull and a borrowed gearbox, brings home a hen who packs a bandage for every trip. The second takes another gearbox and the Pendulum, which the Chief Bailiff wears and which he is always there to be asked for until a dodo has it; it brings home a family of three who leave two kinds of material in the stash after every trip of a minute and a half or more (`game/sim/ship.blood`; the words are in `game/app/story.blood`). A dodo with nothing is given a pistol once.

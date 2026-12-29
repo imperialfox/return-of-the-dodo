@@ -36,7 +36,7 @@ In the mill nobody walks through anybody. Enough of the staff can close a ring r
 A blow with a heavy melee weapon, or a roll into the front row, travels back: whoever stands packed behind is knocked too, less each time, up to four deep. And those at the back do not queue. They spill round both sides of the ones in front, so keep an eye on your flanks.
 
 ## Sticky tins
-<!-- also: sticky grenade grenades semtex molasses bomb throw stick -->
+<!-- also: dip dipped sticky grenade grenades semtex molasses bomb throw stick -->
 
 The molasses barrel on the north wall of the crushing floor costs 400 rupees, once a night. Every powder tin you throw after that sticks to whatever it hits first, staff, wall or floor, and goes off about a second later. Somebody with a tin on them still walks towards you, so step away. It fills you up to three tins as well.
 
@@ -70,31 +70,33 @@ Now and then one that you shoot down keeps coming on its front. It is very slow 
 ## Rupees and gates
 <!-- also: money cash points earn door doors open gate price -->
 
-A temp pays 40 rupees, other staff 55 and a boss 300. There is never enough for everything, so choose. The way into the boiling house costs 500, and the way on to the engine room 800 from there, or 1000 straight from the crushing floor. With all three open you can run right round the mill, which is the best thing money can buy. The strong room, in a corner of the engine room, has a fourth gate for 700 and only the Overseer behind it.
+A temp pays 40 rupees, other staff 55 and a boss 300. There is never enough for everything, so choose. Stand in front of a thing and its sign says what you get and then the price: yellow when you can pay it, red when you can't. The way into the boiling house costs 500, and the way on to the engine room 800 from there, or 1000 straight from the crushing floor. With all three open you can run right round the mill, which is the best thing money can buy. The strong room, in a corner of the engine room, has a fourth gate for 700 and only the Overseer behind it.
 
 ## Start the engine
 <!-- also: power turn on the power electricity lights generator engine parts lever dial gauge flywheel steam pressure fire -->
 
 The engine is in the last room. It turns on the lights, heats the tea urns and the Rum Still, and drives the tools at the workbench. It costs nothing, but it takes some doing:
 
-1. **Find its three parts**, one in each room: the starting lever on the crushing floor, the pressure dial in the boiling house and the flywheel in the engine room. Nothing points the way: they glow faintly, a sign shows over one only when you are within a few steps of it, and walking over one picks it up. They lie somewhere else every night.
+1. **Find its three parts**, one in each room: the starting lever on the crushing floor, the pressure dial in the boiling house and the flywheel in the engine room. Nothing points the way: they glow faintly, brighten slowly with a sign once you are within a few steps, and are picked up by walking right onto them. They lie somewhere else every night.
 2. **Fit them and light the fire**, with the action button at the engine.
-3. **Hold the engine** for 30 seconds while it raises steam. See below: they will come for it.
-4. **Throw the lever** at full steam.
+3. **Hold the engine** for 50 to 55 seconds while it raises steam. See below: they will come for it.
+4. **Throw the lever** at full steam. The lights come on a room at a time: the engine room, the boiling house, then the crushing floor.
 
 The engine says how many you still lack. The parts mean opening all three rooms. The cheapest way is through the boiling house, 1300 rupees in all, so make a start early.
 
 ## Holding the engine and the boiler
 <!-- also: defend protect drill jam jammed restart attack attacked progress stops stopped red ring safe building build timer -->
 
-Lighting either fire makes a noise, and any break between shifts is cut to three seconds while it runs. It gets on by itself, wherever you are, and a sign counts up how far it is. But some of the temps now leave you alone and go for it instead: two at once, or three from shift 6. They have a red ring over their heads. Three blows jam it. Then nothing more happens until you go back and press the action button to restart it, and it carries on from where it stopped.
+Lighting either fire makes a noise, and any break between shifts is cut to three seconds while it runs. It gets on by itself, wherever you are, and a sign shows how far it is. The engine's dial is no clock: it rushes, crawls and all but stops, differently every time. But some of the temps now leave you alone and go for it instead: two at once, or three from shift 6. They have a red ring over their heads. Three blows jam it. Then nothing more happens until you go back and press the action button to restart it, and it carries on from where it stopped.
+
+Waiting for a quiet moment does not help. Light the engine with fewer than half a shift left, and more of them come up until it is half a shift again. That is checked again a third and two thirds of the way through.
 
 Shoot the ones with the ring first. One who can reach you hits you before the machine, so standing in the way works too, at a price. Nobody bothers with a machine that is already jammed, so you can clear the room before you restart it.
 
 ## The syrup boiler
 <!-- also: more health station build parts pan pipe tap syrup fat round padding max health increase builder's brew -->
 
-You start a night with 80 health instead of 100, because the mill is hard work on an empty stomach. Three parts of a syrup boiler lie about the crushing floor, the room you start in: a copper pan, a pipe and a brass tap. They glow faintly, a sign shows over one only when you are within a few steps of it, and walking over one picks it up. Take all three to the brick hearth on the west wall and press the action button to light it, which costs nothing and needs no engine. It has to be held for 8 seconds, in the same way as the engine, and then it stays built all night.
+You start a night with 80 health instead of 100, because the mill is hard work on an empty stomach. Three parts of a syrup boiler lie about the crushing floor, the room you start in: a copper pan, a pipe and a brass tap. They glow faintly. Stay within a few steps of one and it slowly brightens and a sign comes up. Walk right onto it to pick it up; running past is not enough. Take all three to the brick hearth on the west wall and press the action button to light it, which costs nothing and needs no engine. It has to be held for 8 seconds, in the same way as the engine, and then it stays built all night.
 
 - **Thick syrup**, 600: 80 more health, once a night. Dodos fattened up for the lean season, and yours gets visibly rounder.
 
@@ -115,14 +117,14 @@ You start with a pistol, a machete, two tins and one bandage. Four guns hang on 
 ## The workbench
 <!-- also: bench upgrade gun parts limelight laser attachment craft crafting lamp wait collect take away vice -->
 
-The workbench in the boiling house fits parts to the gun you hold, up to three, for 900 rupees, then 1300, then 1700. The first is a Limelight, which only the mill has: it halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it. The other two are a faster reload and less kick.
+The workbench in the boiling house fits parts to the gun you hold, up to three, for 900 rupees, then 1300, then 1700. The first is a [Limelight](guns.md), a rare find on the island: it halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it. The other two are a faster reload and less kick.
 
 It keeps the gun while it works, and you have to come back to collect it. By hand that takes 10 seconds. Once the engine runs it takes 2. The big lamp on top of the bench tells you which: dark means no power, lit means the engine is running. Until you have the gun back you fight with your other gun, your blade and your tins, so do not leave your only gun there in the middle of a shift. A sign shows how long it still needs, and the gun comes back fully loaded. It waits for you as long as you like. If you have filled both hands meanwhile, it takes the place of the gun you are holding.
 
 ## The Rum Still
 <!-- also: pack a punch pack-a-punch upgrade second tier rum flavour flavor distil distill copper machine overproof spiced coconut white dark burning fire drunk damage strongest gun -->
 
-The copper still in the corner of the boiling house is cold until the engine runs. Then it takes the gun you hold and 2500 rupees, rattles for 4 seconds, and gives back something meaner for you to collect. Every gun that has been through it does 50% more damage, and each has a flavour of its own:
+The copper still in the corner of the boiling house is cold until the engine runs. Then it takes the gun you hold and 4000 rupees, rattles for 4 seconds, and gives back something meaner for you to collect. Every gun that has been through it does 50% more damage, and each has a flavour of its own:
 
 - **Coconut Ti-Kreol**: knocks them back.
 - **White Triplicate**: fires a third faster.

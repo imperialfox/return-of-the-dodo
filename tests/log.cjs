@@ -19,10 +19,11 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  log ${
   await h.hit(DOOR); await step(3); check(await screen() === S.Log, 'it opens from the title', await screen());
   let w = await says(); check(w.includes("Ship's Log") && w.filter((t) => t === 'New').length === 1, 'and marks what is new', w.slice(0, 20)); await shot('open');
   check((await settings()).log === all, 'which now counts as read');
+  // The log grows with every update, so the way down is as long as it is.
   if (pad) await page.evaluate(() => { navigator.getGamepads = () => [{ connected: true, axes: [0, 1, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }]; });
-  else if (touch) await page.evaluate(() => { const c = document.querySelector('canvas'), f = (y) => new Touch({ identifier: 1, target: c, clientX: 400, clientY: y }), go = (n, y) => { const l = [f(y)]; c.dispatchEvent(new TouchEvent(n, { changedTouches: l, touches: n === 'touchend' ? [] : l, bubbles: true, cancelable: true })); }; for (let k = 0; k < 14; k++) { go('touchstart', 330); dodo.frame(1 / 60, false); for (let y = 330; y > 90; y -= 40) { go('touchmove', y); dodo.frame(1 / 60, false); } go('touchend', 90); dodo.frame(1 / 60, false); } });
-  else { await page.mouse.move(640, 400); for (let i = 0; i < 40; i++) { await page.mouse.wheel(0, 300); await step(1); } }
-  await step(400); w = await says(); check(w.some((t) => t.includes('The first day')) && w.some((t) => t.includes('a wiki that answers')), 'it scrolls to the very first day', w); await shot('end');
+  else if (touch) await page.evaluate((n) => { const c = document.querySelector('canvas'), f = (y) => new Touch({ identifier: 1, target: c, clientX: 400, clientY: y }), go = (n, y) => { const l = [f(y)]; c.dispatchEvent(new TouchEvent(n, { changedTouches: l, touches: n === 'touchend' ? [] : l, bubbles: true, cancelable: true })); }; for (let k = 0; k < n; k++) { go('touchstart', 330); dodo.frame(1 / 60, false); for (let y = 330; y > 90; y -= 40) { go('touchmove', y); dodo.frame(1 / 60, false); } go('touchend', 90); dodo.frame(1 / 60, false); } }, all * 3);
+  else { await page.mouse.move(640, 400); for (let i = 0; i < all * 5; i++) { await page.mouse.wheel(0, 300); await step(1); } }
+  await step(all * 30); w = await says(); check(w.some((t) => t.includes('The first day')) && w.some((t) => t.includes('a wiki that answers')), 'it scrolls to the very first day', w); await shot('end');
   if (pad) await h.press(-1); check(await screen() === S.Log, 'scrolling closes nothing', await screen());
   await leave(); check(await screen() === S.Title, 'closing leads back to the title', await screen());
   // From a trip.

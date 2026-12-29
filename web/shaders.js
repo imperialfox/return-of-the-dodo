@@ -118,7 +118,8 @@ const spiral = (n) => `${Array.from({ length: n }, (_, i) => `s += texture(uShad
 /** An effect at one of those grades. */
 export const at = (src, grade) => ({ vs: src.vs, fs: src.fs.replace('#version 300 es\n', '#version 300 es\n' + GRADES[grade]).replace('MANY_TAPS', spiral(grade === 'rich' ? 14 : 8)).replace('TWO_TAPS', spiral(2)) });
 
-const HEAD = '#version 300 es\nprecision highp float;precision highp int;\n';
+// uTiltK.w is the number of the place: 3 is the highlands, 0 the coast, 5 the reef, which is a coast all round, and 6 the swamp, whose water stands still.
+const HEAD = '#version 300 es\nprecision highp float;precision highp int;\n#define HIGHLANDS (step(2.5, uTiltK.w) * step(uTiltK.w, 4.5))\n#define REEFY (step(4.5, uTiltK.w) * step(uTiltK.w, 5.5))\n#define SWAMP step(5.5, uTiltK.w)\n';
 
 const VERTEX_IN = `
 layout(location=0) in vec3 aPos;
@@ -184,8 +185,10 @@ void main() {
   vP = p; vN = n;
   // An enemy who has seen some wear says so with a blue below nothing: red is how much, green is its own number, and how far below, how wet. See game/art/wear.blood.
   bool worn = iTint.b < -0.5; float code = floor(max(-aNor.w, 0.0) * 127.0 + 0.5);
-  vMade = int(code) / 16; vLow = mod(code, 16.0) / 15.0; vWear = vec3(worn ? iTint.rg : vec2(0.0), worn ? min(-1.0 - iTint.b, 1.0) : -1.0); vQ = aPos; vO = aNor.xyz;
-  vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), worn ? vec3(1.0) : iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
+  // A dodo's scarf is cloth that takes its dye from the instance: it has the last number of all, with nothing after it.
+  bool dyed = code == 112.0;
+  vMade = dyed ? 1 : int(code) / 16; vLow = dyed ? 0.0 : mod(code, 16.0) / 15.0; vWear = vec3(worn ? iTint.rg : vec2(0.0), worn ? min(-1.0 - iTint.b, 1.0) : -1.0); vQ = aPos; vO = aNor.xyz;
+  vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), worn ? vec3(1.0) : iTint.rgb, dyed ? 1.0 : max(aNor.w, step(0.001, aMat.z))), aCol.a);
   vM = aMat; vF = iFx; vFlash = iTint.a;
   // What it is made of (Pen.stuff in game/art/mesh.blood): the numbers below sixteen. Those above are an enemy's clothes. Wood keeps its grain when the thing is turned.
   vStuff = code < 15.5 ? int(code) : 0;
@@ -210,7 +213,7 @@ void woven(inout vec3 raw, inout float rough, out vec3 glint, out float edge) {
   // On Saver nothing is woven, but it is as dull or as bright as it should be.
   if (cloth) { rough = 1.0; glint = vec3(0.0); edge = 0.12; }
   else if (vMade == 2) { rough = 0.38; glint = vec3(1.5); edge = 0.50; }
-  else if (vMade != 3) edge = 0.35;
+  else if (vMade != 3 && vMade != 7) edge = 0.35;
 #else
   vec3 f = abs(vO); vec2 q = f.y > 0.65 ? vQ.xz : f.z > f.x ? vQ.xy : vQ.zy;
   vec4 a = texture(uNoise, cloth ? q * vec2(3.1, 0.55) : q * 4.3), b = texture(uNoise, q.yx * vec2(3.1, 0.55) + 0.41);
@@ -226,7 +229,7 @@ void woven(inout vec3 raw, inout float rough, out vec3 glint, out float edge) {
     float grain = smoothstep(0.35, 0.62, a.g);
     raw *= 0.80 + 0.28 * grain; rough = mix(0.46, 0.30, grain); glint = vec3(1.5); edge = 0.50;
   } else if (vMade == 3) glint = mix(vec3(1.0), raw / max(max(raw.r, max(raw.g, raw.b)), 0.02), 0.7) * 1.5;
-  else edge = vMade == 4 ? 0.30 : 0.38;
+  else edge = vMade == 7 ? 0.85 : vMade == 4 ? 0.30 : 0.38;
 #endif
 }
 // Wear by rule: nothing here knows whose coat it is, only what it is made of (vMade) and how near the mud (vLow). True where the cloth is gone.
@@ -258,6 +261,9 @@ bool aged(inout vec3 raw, inout float rough) {
     raw = mix(raw, raw * vec3(0.34, 0.33, 0.26) + vec3(0.0, 0.008, 0.004), w * 0.85 * s); rough = mix(rough, 0.75, w * 0.8);
   } else if (vMade == 4) {
     raw = mix(raw, vec3(grey), 0.22 * w) * (1.0 - 0.32 * w * smoothstep(0.42, 0.72, b.r));
+  } else if (vMade == 7) {
+    // Feathers lose their bloom, and soot and dust get into them.
+    raw = mix(raw, vec3(grey) * vec3(1.02, 0.97, 0.90), 0.45 * w) * (1.0 - 0.12 * w) * (1.0 - 0.60 * w * smoothstep(0.40, 0.60, a.g * 0.6 + b.r * 0.4));
   } else raw *= 1.0 - 0.35 * w * smoothstep(0.50, 0.66, b.g);
   // Mud, from below, and a little of it anywhere.
   float d = smoothstep(0.92, 0.55, a.r * 0.55 + b.g * 0.35 + (1.0 - mud) * 0.62 + (1.0 - w) * 0.30);
@@ -271,15 +277,16 @@ void soak(inout vec3 raw, inout float rough, inout vec3 n) {
   float s = smoothstep(0.0, 0.35, vWear.z * 1.75 - (1.0 - up) * 0.75 - a.r * 0.65);
   if (s <= 0.0) return;
   // How much it drinks, and how smooth the water lies on it.
-  float drinks = vMade == 1 || vMade == 6 ? 0.52 : vMade == 4 ? 0.46 : vMade == 2 ? 0.25 : vMade == 5 ? 0.14 : 0.10;
-  float lies = vMade == 1 || vMade == 6 ? 0.80 : vMade == 4 ? 0.34 : 0.13;
+  float drinks = vMade == 1 || vMade == 6 ? 0.52 : vMade == 4 ? 0.46 : vMade == 7 ? 0.40 : vMade == 2 ? 0.25 : vMade == 5 ? 0.14 : 0.10;
+  float lies = vMade == 1 || vMade == 6 ? 0.80 : vMade == 4 ? 0.34 : vMade == 7 ? 0.52 : vMade == 5 ? 0.30 : 0.13;
   // Wet things are darker, and their colour is deeper.
   float grey = dot(raw, vec3(0.30, 0.59, 0.11));
   raw = mix(raw, max(mix(vec3(grey), raw, 1.22), 0.0) * (1.0 - drinks), s);
-  if (vMade == 4) {
-    // Fur clings together in points.
+  if (vMade == 4 || vMade == 7) {
+    // Fur and feathers cling together in points.
     float lock = texture(uNoise, vec2((vQ.x + vQ.z) * 9.0, vQ.y * 1.7) + vWear.y).g;
-    raw *= 1.0 - 0.36 * s * smoothstep(0.45, 0.62, lock); n = normalize(n + (lock - 0.5) * s * vec3(0.9, 0.0, 0.9));
+    float cling = vMade == 7 ? 0.45 : 1.0;
+    raw *= 1.0 - 0.36 * cling * s * smoothstep(0.45, 0.62, lock); n = normalize(n + (lock - 0.5) * cling * s * vec3(0.9, 0.0, 0.9));
   }
   rough = mix(rough, min(rough, lies), s);
   float side = 1.0 - abs(n.y), lane = (abs(vO.x) > abs(vO.z) ? vQ.z : vQ.x) * 5.5;
@@ -373,6 +380,9 @@ void main() {
       sheen = (1.0 - moss) * smoothstep(0.40, 0.62, b.r);
     }
   }
+  // Clothes still to be earned: a grey dodo with nothing on it but its shape.
+  bool blank = vFlash < -2.0;
+  if (blank) { raw = vec3(0.13); made = 0.95; glint = vec3(1.0); edge = 0.35; }
   // Whoever carries their own wet is as wet as that, and not as wet as the ground.
   float wet = vWear.z >= 0.0 ? 0.0 : uSky.w;
   if (vWear.z > 0.0) soak(raw, made, n);
@@ -390,8 +400,9 @@ void main() {
     hue = mix(vec3(1.0), hue, smoothstep(0.85, 0.97, 1.0 - min(hue.r, min(hue.g, hue.b))));
     c += hue * (uSunCol.rgb * 0.34 + uSky.rgb * 0.40) * e * away * 1.1 * (1.0 - smoothstep(0.25, 0.7, base.g));
   }
-  c += vC.rgb * vM.y * 8.0 * vF.w;
-  c = mix(c, vFlash < 0.0 ? vec3(2.4, 0.05, 0.03) : vec3(2.6, 2.3, 1.9), min(abs(vFlash), 1.0) * 0.75);
+  if (!blank) c += vC.rgb * vM.y * 8.0 * vF.w;
+  if (blank) c = vec3(dot(c, vec3(0.30, 0.59, 0.11)));
+  else c = mix(c, vFlash < 0.0 ? vec3(2.4, 0.05, 0.03) : vec3(2.6, 2.3, 1.9), min(abs(vFlash), 1.0) * 0.75);
   o = vec4(fogged(c, vP), 1.0);
 }`,
 };
@@ -447,7 +458,7 @@ void main() {
     e1.ba = (e1.ba - 0.5) * r1; e2.ba = (e2.ba - 0.5) * r2; g1.ba = (g1.ba - 0.5) * r2; g2.ba = (g2.ba - 0.5) * r1;
     vec4 e = mix(e1, e2, swap), g = mix(g1, g2, swap);
 #endif
-    float stone = smoothstep(0.30, 0.42, e.g), high = step(2.5, uTiltK.w), t = vK.x;
+    float stone = smoothstep(0.30, 0.42, e.g), high = max(HIGHLANDS, SWAMP), t = vK.x;
     // Whichever stands higher at the border wins it, so grass ends in blades and stones stick out of it.
     float stand = (e.r - g.r) * 0.55;
     vec3 grass = mix(vec3(0.062, 0.122, 0.030), vec3(0.190, 0.200, 0.055), smoothstep(0.25, 0.75, t * 0.75 + n1.r * 0.35));
@@ -490,7 +501,7 @@ void main() {
       float deep = climb(sw) - vP.y - (n2.r - 0.5) * 0.045 - (e.r - 0.42) * 0.02;
       film = smoothstep(0.0, 0.014, deep) * strand;
       vec4 torn = texture(uNoise, w * 0.40 + vec2(0.0, uEye.w * 0.02)); float lace = torn.r - torn.g;
-      froth = film * max(smoothstep(0.045, 0.004, deep + lace * 0.05), smoothstep(0.075, 0.02, abs(lace)) * smoothstep(0.80, 0.20, sw.x) * 0.50);
+      froth = film * max(smoothstep(0.045, 0.004, deep + lace * 0.05), smoothstep(0.075, 0.02, abs(lace)) * smoothstep(0.80, 0.20, sw.x) * 0.50) * mix(1.0, smoothstep(-0.15, -0.03, vP.y), REEFY);
       // What a wave leaves behind at its highest: a thin line of foam, going out.
       float line = sw.y - vP.y - (n2.r - 0.5) * 0.045;
       froth = max(froth, smoothstep(0.012, 0.0, abs(line)) * smoothstep(0.28, 0.34, sw.x) * smoothstep(0.9, 0.4, sw.x) * smoothstep(0.35, 0.6, e.r + n2.g * 0.3) * 0.5);
@@ -520,7 +531,7 @@ void main() {
   // Still water shows the sky, clouds and all, and a little of the mud under it.
   done = mix(done, done * 0.45 + uSky.rgb * mix(vec3(0.17, 0.20, 0.23), vec3(0.40, 0.44, 0.47), smoothstep(0.35, 0.65, n2.b)) * ao, max(pud * 0.88, gloss * 0.34));
   // Below the edge of the highlands lies cloud.
-  if (uTiltK.w > 2.5) done = mix(done, (vec3(0.74, 0.80, 0.82) + (texture(uNoise, w * 0.02 + uEye.w * 0.004).r - 0.5) * 0.35) * (uSky.rgb * 0.7 + uSunCol.rgb * 0.2), smoothstep(-1.5, -8.0, vP.y) * 0.94);
+  if (HIGHLANDS > 0.5) done = mix(done, (vec3(0.74, 0.80, 0.82) + (texture(uNoise, w * 0.02 + uEye.w * 0.004).r - 0.5) * 0.35) * (uSky.rgb * 0.7 + uSunCol.rgb * 0.2), smoothstep(-1.5, -8.0, vP.y) * 0.94);
   o = vec4(fogged(done, vP), 1.0);
 }`,
 };
@@ -544,7 +555,7 @@ void main() {
   float a = texture(uNoise, w * 0.055 + t * vec2(0.008, 0.005)).r;
   float b = texture(uNoise, w * 0.12 - t * vec2(0.013, -0.009)).g;
   float c2 = texture(uNoise, w * 0.31 + t * vec2(0.02, 0.026)).b;
-  float d = max(vK.x, 0.0), high = step(2.5, uTiltK.w);
+  float d = max(vK.x, 0.0), high = max(HIGHLANDS, SWAMP);
   vec2 sw = swell(vRoll, d + (b - 0.5) * 0.35);
   // Which way is out to sea, from how the depth changes across the picture.
   vec2 wx = dFdx(w), wy = dFdy(w); float dx = dFdx(vK.x), dy = dFdy(vK.x), det = wx.x * wy.y - wx.y * wy.x;
@@ -561,6 +572,8 @@ void main() {
   float coral = texture(uNoise, w * 0.045 + 0.7).g + (b - 0.5) * 0.35;
   body *= 1.0 - 0.45 * smoothstep(0.56, 0.64, coral) * smoothstep(0.5, 1.0, d) * smoothstep(3.4, 2.0, d) * (1.0 - high);
   body += vec3(0.05, 0.20, 0.15) * lift * tall;
+  body = mix(body, mix(vec3(0.085, 0.120, 0.050), vec3(0.010, 0.040, 0.032), smoothstep(0.12, 0.62, d + (a - 0.5) * 0.35)), SWAMP); // Green over the mud, black in the channels.
+  body = mix(body, vec3(0.05, 0.50, 0.47), REEFY * smoothstep(1.4, 0.5, d) * 0.7);
   // Mountain water: clear brown over the stones, black in the deep, and hardly any surf.
   body = mix(body, mix(vec3(0.115, 0.150, 0.085), vec3(0.008, 0.040, 0.046), smoothstep(0.1, 1.5, d + (a - 0.5) * 0.4)), high);
   body *= mix(1.0, 0.5, uSunDir.w);
@@ -577,23 +590,25 @@ void main() {
   // Each wave lifts as it comes in, whitens as it breaks, and trails torn foam behind it.
   float lace = abs(a - b + (c2 - 0.5) * 0.30), breaking = smoothstep(1.35, 0.45, d);
   float foam = smoothstep(0.13, 0.02, sw.x + (c2 - 0.5) * 0.12) * breaking * step(0.0, sw.x);
-  foam = max(foam, smoothstep(0.075, 0.02, lace) * smoothstep(0.62, 0.05, sw.x) * smoothstep(1.7, 0.3, d) * 0.72);
+  foam = max(foam, smoothstep(0.075, 0.02, lace) * smoothstep(0.62, 0.05, sw.x) * smoothstep(1.7, 0.3, d) * mix(0.72, 0.16, REEFY)); // Over a wide shoal it would cover everything.
   foam = max(foam, smoothstep(0.10, 0.0, d - climb(swell(vRoll, 0.0)) * 0.2 + (c2 - 0.5) * 0.10) * 0.55);
   // Broken water on the reef, further out.
   foam = max(foam, smoothstep(0.60, 0.72, b * 0.6 + a * 0.55 + sin(d * 2.1 - t * 0.7) * 0.05) * smoothstep(1.7, 2.5, d) * 0.55);
   // The river runs south, and only breaks up where it is thin or falling.
   float run = texture(uNoise, vec2(w.x * 0.34, w.y * 0.07 - t * 0.11)).r;
   float thin = smoothstep(0.62, 0.74, run) * smoothstep(0.75, 0.15, d) * 0.6 + smoothstep(-0.15, -0.8, vP.y) * smoothstep(0.42, 0.62, texture(uNoise, vec2(w.x * 0.5, w.y * 0.16 - t * 0.5)).g);
-  foam = mix(foam, thin * smoothstep(-31.0, -25.0, w.y), high);
+  foam = mix(foam, thin * smoothstep(-31.0, -25.0, w.y) * (1.0 - SWAMP), high);
   c = mix(c, (uSky.rgb * 0.7 + uSunCol.rgb * 0.33) * vec3(0.95, 0.98, 1.0), clamp(foam, 0.0, 0.92));
   float alpha = clamp(smoothstep(-0.06, 1.7, d) * 0.9 + 0.22 * smoothstep(-0.05, 0.1, d) + foam * 0.8 + sp, 0.0, 1.0) * max(high, smoothstep(0.01, 0.26, vK.x)); // The sea thins to nothing before it dips under the sand, so the edge never shows as a line.
+  alpha = max(alpha, SWAMP * 0.80 * smoothstep(0.02, 0.22, vK.x));
+  alpha = max(alpha, REEFY * 0.42 * smoothstep(0.03, 0.17, vK.x)); // A shoal is wide enough to have a colour of its own.
   o = vec4(fogged(c, vP), alpha);
 }`,
 };
 
 /** The shade of a room leaves this out: it needs a texture the shade never asks for. */
 const WASHED = `  // A footprint goes with the first wave that has climbed past it since it was made. Its age is where the others say how dry they are.
-  if (iB.w > 2.5 && iB.w < 3.5 && uTiltK.w < 0.5 && iA.y < 0.42) {
+  if (iB.w > 2.5 && iB.w < 3.5 && (uTiltK.w < 0.5 || uTiltK.w > 4.5) && iA.y < 0.42) {
     float roll = rolling(iA.xz); vec2 s = swell(roll, 0.0);
     for (int k = 0; k < 20; k++) {
       float high = swell(roll - float(k), 0.0).y, ago = s.x + float(k) - 0.26 * clamp(iA.y / high, 0.0, 1.0);

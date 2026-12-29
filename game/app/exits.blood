@@ -6,13 +6,17 @@ pub const WAYS_SHOWN: f32 = 6.0
 /// What a way out still wants, or nothing if you could go now.
 pub fn App.exit_wants(a: App, i: i32) -> str {
     if a.sim.exit_ready(i) { return "" }
+    if i == a.sim.barred { return "shut today" }
     match a.sim.world.exits[i.to_u64()].kind {
         0 => if a.sim.boat < 900.0 { "in ${clock(a.sim.boat + 0.9)}" } else { "not called yet" }
-        1 => "you are too heavy"
+        1 => a.too_full()
         3 => if a.sim.warming() { "in ${clock(a.sim.steam + 0.9)}" } else { "start the sawmill's engine" }
         _ => "${sim.FARE} rupees"
     }
 }
+
+/// How full the pockets are against what fits through.
+pub fn App.too_full(a: App) -> str { "pockets ${tenth(a.sim.pocket_weight())} of ${sim.SLIM} kg" }
 
 pub fn App.show_ways(mut a: App) { a.ways = if a.ways > 0.4 { 0.4 } else { WAYS_SHOWN }; a.ui.clicks.push(1) }
 
@@ -26,11 +30,12 @@ pub fn App.ways_list(mut a: App) -> bool {
     let size: f32 = if small { 14.0 } else { 17.0 }
     // The nearest first.
     let order: Vec<u64> = []
-    for i in 0..a.sim.world.exits.len() { order.push(i) }
+    for i in 0..a.sim.world.exits.len() { if a.on_chart(a.sim.world, i) { order.push(i) } }
+    let more = a.sim.world.exits.len() - order.len()
     for i in 1..order.len() { let j = i; while j > 0 && a.to_exit(order[j]) < a.to_exit(order[j - 1]) { let t = order[j]; order[j] = order[j - 1]; order[j - 1] = t; j -= 1 } }
     let names = sim.place_of(a.sim.world.map).ways
     let w = if small { 330.0f32 } else { 420.0 }
-    let b = rect((a.ui.w - w) * 0.5, a.ui.t + (if small { 46.0 } else { 56.0 }), w, order.len().to_f32() * rh + 16.0)
+    let b = rect((a.ui.w - w) * 0.5, a.ui.t + (if small { 46.0 } else { 56.0 }), w, (order.len() + (if more > 0 { 1 } else { 0 })).to_f32() * rh + 16.0)
     a.ui.pane(b, LESSER * k)
     let (cx, cy, _w) = a.place(a.sim.me.x, a.sim.world.y(a.sim.me.x, a.sim.me.z) + 0.6, a.sim.me.z)
     for n in 0..order.len() {
@@ -40,13 +45,34 @@ pub fn App.ways_list(mut a: App) -> bool {
         let wants = a.exit_wants(i.to_i32())
         let ready = wants.len() == 0
         let (x1, y1, _q) = a.place(e.x, a.sim.world.y(e.x, e.z) + 0.6, e.z)
-        a.ui.dart(b.x + 20.0, y, 8.5, sim.PI - (x1 - cx).atan2(y1 - cy), if ready { LEAF } else { GOLD }, k)
+        a.ui.dart(b.x + 20.0, y, 8.5, sim.PI - (x1 - cx).atan2(y1 - cy), if ready { LEAF } else if i.to_i32() == a.sim.barred { RED } else { GOLD }, k)
         let say = if ready { "open" } else { wants }
         a.ui.text(HEAD, size, b.x + 38.0, y, names[e.kind.to_u64()].0, CREAM, k, .Left)
         a.ui.text(BODY, size, b.x + w * 0.62, y, "${a.to_exit(i).to_u32()} m", CREAM, k * 0.95, .Right)
         a.ui.text(BODY, size, b.x + w - 12.0, y, say, if ready { LEAF } else { CREAM }, k, .Right)
     }
+    if more > 0 { a.ui.text(BODY, size, b.x + 38.0, b.y + 8.0 + (order.len().to_f32() + 0.5) * rh, unfound(more), DIM, k, .Left) }
     true
+}
+
+/// What stands in for the ways out nobody has seen yet.
+pub fn unfound(more: u64) -> str { if more == 1 { "One more to find. Follow the signs." } else { "$more more to find. Follow the signs." } }
+
+/// Beside a signpost: what it says, and which way it points.
+pub fn App.read_signs(mut a: App) {
+    if a.sim.house.game.on() { return }
+    for q in sim.SIGNS {
+        if q.0 != a.sim.world.map || sim.dist(q.2, q.3, a.sim.me.x, a.sim.me.z) > 5.0 { continue }
+        let e = a.sim.world.exits[q.1.to_u64()]
+        let y0 = a.sim.world.y(q.2, q.3)
+        let (x, y, _w) = a.place(q.2, y0 + 2.1, q.3)
+        let (cx, cy, _v) = a.place(q.2, y0, q.3)
+        let (x1, y1, _u) = a.place(e.x, a.sim.world.y(e.x, e.z), e.z)
+        let size: f32 = if a.ui.small { 14.0 } else { 17.0 }
+        a.ui.label(HEAD, size, x, y, sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0, CREAM, 1.0, .Mid)
+        a.ui.dart(x, y - size * 1.5, 9.0, sim.PI - (x1 - cx).atan2(y1 - cy), INK, 0.8)
+        a.ui.dart(x, y - size * 1.5, 6.5, sim.PI - (x1 - cx).atan2(y1 - cy), GOLD, 1.0)
+    }
 }
 
 priv fn App.to_exit(a: App, i: u64) -> f32 { let e = a.sim.world.exits[i]; sim.dist(e.x, e.z, a.sim.me.x, a.sim.me.z) }

@@ -20,6 +20,7 @@ pub struct Still {
     pub horde: Option<Horde>,
     pub rig: Option<Rig>,
     pub stun: Option<f32>,
+    pub daze: Option<f32>,
     pub cheat: Option<Cheat>,
     pub puts: Option<Vec<Put>>,
     pub bare: Option<bool>,
@@ -35,8 +36,9 @@ pub fn Sim.still_text(s: Sim) -> str {
         swing: s.swing, swings: s.swings, span: s.span, land: s.land, shoves: s.shoves.clone(),
         endless: .Some(s.endless),
         horde: if s.horde.len() > 0 { .Some(s.horde[0].clone()) } else { .None },
-        rig: .Some(Rig { kegs: s.kegs, traps: s.traps.clone(), steam: s.steam, snuffed: .Some(s.snuffed) }),
+        rig: .Some(Rig { kegs: s.kegs, traps: s.traps.clone(), steam: s.steam, snuffed: .Some(s.snuffed), barred: s.barred_text(), closed: s.closed_text(), dents: s.world.dents() }),
         stun: .Some(s.stun),
+        daze: if s.daze > 0.0 { .Some(s.daze) } else { .None },
         cheat: if s.god { .Some(s.cheat) } else { .None },
         puts: if s.puts.len() > 0 { .Some(s.puts.clone()) } else { .None },
         bare: if s.world.bare { .Some(true) } else { .None },
@@ -71,6 +73,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     if !fair(got) { return .None }
     let s = Sim.new(got.seed)
     s.world = if got.map == LAB { lab_of(got.bare is .Some(true)) } else { world_of(got.map) }
+    s.world.as_left(got.caches, if got.rig is .Some(g) { g.road() } else { ALL_OPEN })
     s.pro = got.pro.clone()
     s.t = got.t
     s.hour = got.hour
@@ -110,9 +113,10 @@ pub fn from_still(text: str) -> Option<Sim> {
     // Before anything is told which barrels have gone.
     if got.puts is .Some(q) { if got.god { for p in q { if !p.in_order() { return .None } }; s.stand(q) } }
     for i in 0..s.world.doors.len() { if (got.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
-    if got.rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam; s.snuffed = g.out() }
+    if got.rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam; s.snuffed = g.out(); s.barred = g.shut(); s.world.set_dents(g.dents) }
     s.horde = move shifts
     if got.cheat is .Some(c) { if got.god { s.cheat = c.sound() } }
+    if got.daze is .Some(q) { s.daze = clampf(q, 0.0, DAZE) }
     if got.stun is .Some(q) { s.stun = clampf(q, 0.0, STUN_REST + STUN) }
     s.dirty = false
     if got.map == MILL { s.find_feet() }

@@ -80,11 +80,14 @@ pub struct Match {
     pub goal: u32
     /// Whether dodos could hurt each other before.
     pub was: bool
+    /// The two guns everybody came with, and whose are kept here.
+    pub own: [Item; 8]
+    pub kept: [bool; 4]
 }
 
 pub fn no_match() -> Match {
     Match { kind: 0, stage: NO_PLAY, left: 0.0, gone: 0.0, x: 0.0, z: 0.0, plays: [false, false, false, false], score: [0.0, 0.0, 0.0, 0.0], need: 0.0, side: [0, 0, 0, 0], out: [0.0, 0.0, 0.0, 0.0], spared: [0.0, 0.0, 0.0, 0.0],
-        blame: [NOBODY, NOBODY, NOBODY, NOBODY], blamed: [0, 0, 0, 0], winner: NOBODY, rounds: 0, hand: [0, 0, 0, 0], guns: 0, bounty: NOBODY, goal: 0, was: false }
+        blame: [NOBODY, NOBODY, NOBODY, NOBODY], blamed: [0, 0, 0, 0], winner: NOBODY, rounds: 0, hand: [0, 0, 0, 0], guns: 0, bounty: NOBODY, goal: 0, was: false, own: [EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY], kept: [false, false, false, false] }
 }
 
 /// Is a game on, or just over? Then there are no staff and no way home.
@@ -136,7 +139,10 @@ pub fn Sim.heed_match(mut s: Sim, what: u64, me: u64, to: u64, j: u64) -> bool {
     if what == CALL_GUNS {
         if j > 5 { return false }
         s.house.game.guns = j.to_u32()
-        if s.house.game.on() && shoots(s.house.game.kind) && s.house.game.kind != PLAY_GUNS { for i in 0..s.seats.len() { if s.takes_part(i) { s.sit(i); s.arm() } } }
+        if s.house.game.on() && shoots(s.house.game.kind) && s.house.game.kind != PLAY_GUNS {
+            if j == 0 { s.own_guns() }
+            for i in 0..s.seats.len() { if s.takes_part(i) { s.sit(i); s.arm() } }
+        }
         s.sit(me)
         s.announce(what, ALL, j)
         return true
@@ -170,7 +176,8 @@ priv fn Sim.begin_match(mut s: Sim, kind: u32, me: u64, to: u64) -> bool {
     g.bounty = old.bounty
     g.goal = old.goal
     g.rounds = old.rounds + 1
-    g.was = if old.stage == NO_PLAY { s.pvp } else { old.was }
+    // One game may cut another short. After the end of one, friends may have been asked to spare each other, or not to.
+    g.was = if old.on() { old.was } else { s.pvp }
     let n: u64 = 0
     for i in 0..s.seats.len() { g.plays[i] = s.live(i) && !(i < s.away.len() && s.away[i]) && (kind != PLAY_DUEL || i == me || i == to); if g.plays[i] { n += 1 } }
     if n < 2 { return false }
@@ -191,6 +198,8 @@ priv fn Sim.begin_match(mut s: Sim, kind: u32, me: u64, to: u64) -> bool {
         if to < s.seats.len() && to != me && g.plays[to] { k = to }
         g.side[k] = 1
     }
+    if old.on() { s.own_guns() }
+    for i in 0..s.seats.len() { if g.plays[i] { s.sit(i); g.own[i * 2] = s.pro.worn[0]; g.own[i * 2 + 1] = s.pro.worn[1]; g.kept[i] = true } }
     s.house.game = g
     s.void_all()
     s.pvp = shoots(kind)
@@ -200,7 +209,15 @@ priv fn Sim.begin_match(mut s: Sim, kind: u32, me: u64, to: u64) -> bool {
     s.pots.clear()
     s.patches.clear()
     // Whoever is on the ground gets up for it, and nobody plays in a borrowed coat.
-    for i in 0..s.seats.len() { if s.takes_part(i) { s.sit(i); s.down = 0.0; s.lift = 0.0; s.me.guise = .None } }
+    // So does whoever only looks on: the last game would have had them back in a moment, and this one never will.
+    for i in 0..s.seats.len() {
+        if !s.live(i) { continue }
+        s.sit(i)
+        if s.me.dead || s.down > 0.0 { s.hearty() }
+        s.down = 0.0
+        s.lift = 0.0
+        if s.house.game.plays[i] { s.me.guise = .None }
+    }
     s.line_up()
     true
 }
@@ -232,7 +249,7 @@ priv fn Sim.line_up(mut s: Sim) {
 /// The end of it, whoever won. The trip goes on, still for nobody.
 priv fn Sim.call_off(mut s: Sim) {
     for i in 0..s.seats.len() { if s.house.game.plays[i] && s.live(i) { s.sit(i); s.hearty() } }
-    s.pvp = s.house.game.was
+    if s.house.game.on() { s.pvp = s.house.game.was; s.own_guns() }
     let old = s.house.game
     let g = no_match()
     g.hand = old.hand
@@ -273,7 +290,21 @@ priv fn Sim.hearty(mut s: Sim) {
     s.me.dodge = 0.0
     s.me.wind = 100.0
     s.stun = 0.0
+    s.daze = 0.0
     s.me.hp = s.max_hp()
+}
+
+/// Everybody has the guns again that they came to this game with. Leaves whoever it likes sitting.
+priv fn Sim.own_guns(mut s: Sim) {
+    for i in 0..s.seats.len() {
+        if !s.house.game.kept[i] || !s.live(i) { continue }
+        s.sit(i)
+        s.pro.worn[0] = s.house.game.own[i * 2]
+        s.pro.worn[1] = s.house.game.own[i * 2 + 1]
+        s.me.reload = 0.0
+        s.me.burst = 0
+        if s.me.slot < 2 && !is_gun(s.held().id) { s.me.slot = if is_gun(s.pro.worn[1].id) { 1 } else { 0 } }
+    }
 }
 
 /// Whole, less any handicap, and with the gun this game is played with.
@@ -355,6 +386,7 @@ priv fn Sim.won(mut s: Sim, who: u64) {
     s.pvp = s.house.game.was
     let was = s.at
     for i in 0..s.seats.len() { if s.house.game.plays[i] && s.live(i) { s.house.game.out[i] = 0.0; s.sit(i); s.hearty() } }
+    s.own_guns()
     s.sit(was)
     s.announce(SAID_WON, if who < 4 { who } else { ALL }, s.house.game.kind.to_u64())
 }
@@ -408,7 +440,9 @@ priv fn Sim.come_back(mut s: Sim, dt: f32) {
     for i in 0..s.seats.len() {
         if s.house.game.out[i] <= 0.0 { continue }
         s.house.game.out[i] -= dt
-        if s.house.game.out[i] > 0.0 || !s.takes_part(i) { continue }
+        // Whoever has lost the line meanwhile gets up when they are back, and not before: nobody would look at them again.
+        if !s.takes_part(i) { s.house.game.out[i] = maxf(s.house.game.out[i], TICK) }
+        if s.house.game.out[i] > 0.0 { continue }
         s.house.game.out[i] = 0.0
         let best = p2(s.house.game.x, s.house.game.z)
         let far: f32 = -1.0

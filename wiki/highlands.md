@@ -1,14 +1,14 @@
 # The Ebony Highlands
 <!-- also: second map second region new area highland mountain forest cloud where zone upland -->
 
-The other place the hatch can lead. A cloud forest, cut in two by a river, with cliffs behind it and a long drop in front. It is open from your first day, but it is rougher than the Cane Coast: more staff, more auditors and better loot. The [Cartographer](company.md) commands the Signal Station, and one [locked room](places.md) stands south of it. Tall wild cane hides you here too, and it hides macaques and bailiffs. [Trackers](company.md) live only here, and follow where you have walked.
+The second place the hatch can lead. A cloud forest, cut in two by a river, with cliffs behind it and a long drop in front. It is open from your first day, but it is rougher than the Cane Coast: more staff, more auditors and better loot. The [Cartographer](company.md) commands the Signal Station, and one [locked room](places.md) stands south of it. Tall wild cane hides you here too, and it hides macaques and bailiffs. [Trackers](company.md) live here, and follow where you have walked.
 
 ## Choosing where to go
-<!-- also: change map pick place region hatch select travel switch coast highlands mangrove swamp wrecked wreck shipwreck third fourth new area padlock not open -->
+<!-- also: change map pick place region hatch select travel switch coast highlands wrecked wreck shipwreck new area padlock -->
 
-Pick the Cane Coast or the Ebony Highlands at the hatch before you go up. In the Nest, the Map control shows whichever you picked. You surface in the south in both.
+Pick the Cane Coast, the Ebony Highlands, [the Mangrove Swamp](swamp.md) or [the Wrecked Ship](wreck.md) at the hatch before you go up. In the Nest, the Map control shows whichever you picked. You surface in the south in all of them.
 
-Two more places are named there with a padlock, the Wrecked Ship and the Mangrove Swamp. Neither is open yet. Press one and it says what it will be.
+The Wrecked Ship has a padlock until [the Cartographer](company.md) is retired, because he has the only chart of the reef. Press it and it says so. The other three are open from your first day.
 
 ## Crossing the river
 <!-- also: bridge bridges ford water wade swim across -->
@@ -49,22 +49,22 @@ In the north-west, where the Company took its measurements. A strongbox in what 
 ## Leaving the highlands
 <!-- also: exit highlands -->
 
-Four ways, all marked on the map: the log hoist costs noise, the goat track costs weight, the tea porter costs money and the timber flume wants its engine started first.
+Four ways, each on the map [once you have seen it](ways-out.md), with [the nearest one shut](ways-out.md) from your fourth trip on: the log hoist costs noise, the goat track wants light pockets, the tea porter costs money and the timber flume wants its engine started first.
 
 ## The log hoist
 <!-- also: bell lift crane hoist -->
 
-On the western edge. It works like the [pirogue](ways-out.md): ring the bell, which everyone within 46 metres hears, and it comes in 22 seconds. Stand by it for 3 seconds. It waits 45 seconds, and you can ring again.
+On the western edge. It works like the [pirogue](ways-out.md): ring the bell, which everyone within 46 metres hears and some always come to, and it comes in 22 seconds. Stand by it for 3 seconds. It waits 45 seconds, and you can ring again.
 
 ## The goat track
 <!-- also: free quiet path goats -->
 
-On the eastern edge. Free and quiet, but only if you carry half your limit or less. Stand on it for 5 seconds.
+On the eastern edge. Free and quiet, but only with 8 kg or less in your pockets. What you wear does not count. Stand on it for 5 seconds.
 
 ## The tea porter
 <!-- also: pay money basket porter darjeeling -->
 
-In the far north, between the lake and the Signal Station. Pay 150 rupees from your purse and ride in the basket, 4 seconds later. It takes any load.
+In the far north, between the lake and the Signal Station. Pay 150 rupees from your purse and ride in the basket, 10 seconds later. It takes any load, and somebody always comes to look.
 
 ## The timber flume
 <!-- also: flume slide log ride engine sawmill fourth way generator -->

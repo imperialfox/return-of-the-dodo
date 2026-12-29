@@ -134,3 +134,34 @@ test "a perfectly timed roll is felt once, heard once, and only by the one who r
     for i in 0..a.sounds.len() { if i % 9 == 0 && a.sounds[i] == 66.0 { n += 1 } }
     assert n == 1 && a.slip_t == 0.0 && a.scene.push > 0.2
 }
+
+test "each boss rumbles as hard as it goes the first time he sees the dodo, and only then" {
+    for kind in [sim.FACTOR, sim.CHIEF, sim.CARTOGRAPHER, sim.CLERK] {
+        let a = App.new(7)
+        a.screen = .Play
+        a.ui.dev = .Pad
+        a.set.rumble = 1.0
+        a.sim = sim.Sim.test_room(3)
+        a.sim.mobs.clear()
+        a.sim.add_mob(kind, 2.0, 2.0, 2.0, 2.0, 5.0, 0)
+        a.shake(0.01)
+        assert a.rumble.on.len() == 0
+        a.sim.mobs[0].sees = true
+        a.sim.mobs[0].mood = .Combat
+        a.shake(0.01)
+        assert if kind == sim.CLERK { a.rumble.on.len() == 0 } else { a.rumble.on.len() == 2 && a.rumble.levels & 255 == 255 }
+        for _i in 0..200u32 { a.shake(0.01) }
+        a.sim.mobs[0].sees = false
+        a.shake(0.01)
+        a.sim.mobs[0].sees = true
+        a.shake(0.01)
+        assert a.rumble.on.len() == 0
+        // The same fight from the start is a first time again, although the count of ticks goes on.
+        a.sim.t = 5.0
+        a.shake(0.01)
+        a.sim.t = 0.0
+        a.sim.ticks += 100
+        a.shake(0.01)
+        assert if kind == sim.CLERK { a.rumble.on.len() == 0 } else { a.rumble.on.len() == 2 }
+    }
+}

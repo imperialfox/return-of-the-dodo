@@ -82,6 +82,7 @@ pub fn App.leave_lab(mut a: App) {
     let real = a.kept.pop() catch { _ => return }
     a.sim = move real
     a.trial = ""
+    a.tries = no_tries()
     a.end_again()
     a.lab = Lab.new()
     a.lab_time = 1.0
@@ -110,7 +111,7 @@ pub fn App.settle(mut a: App, s: Screen) {
 /// Where the raid clock would be.
 pub fn App.lab_sign(mut a: App) {
     let size: f32 = if a.ui.small { 15.0 } else { 19.0 }
-    let s = if a.spy_sign().len() > 0 { a.spy_sign() } else if a.lab.quest.len() > 0 { a.quest_sign() } else if a.lab_time == 0.0 { "Test room, time stopped" } else if a.lab_time < 1.0 { "Test room, slow motion" } else if a.sim.bent(sim.C_MORTAL) { "Test room, god mode off" } else { "Test room, god mode" }
+    let s = if a.spy_sign().len() > 0 { a.spy_sign() } else if a.lab.quest.len() > 0 { a.quest_sign() } else if a.trying() { a.trial_word() } else if a.lab_time == 0.0 { "Test room, time stopped" } else if a.lab_time < 1.0 { "Test room, slow motion" } else if a.sim.bent(sim.C_MORTAL) { "Test room, god mode off" } else { "Test room, god mode" }
     let w = a.ui.width(HEAD, size, s) + 28.0
     let x = a.ui.w * 0.5 - w * 0.5
     a.ui.fill(rect(x, a.ui.t + 10.0, w, size + 14.0), INK, 0.8, 11.0)
@@ -172,15 +173,16 @@ priv fn App.lab_travel(mut a: App, b: Box) {
     let row = sim.minf((b.h - gap * 7.0) / 8.0, 58.0)
     let y = b.y
     let here = a.sim.world.outdoors()
-    let k = a.lab_row(rect(b.x, y, b.w, row), 3140, "Where", [sim.place_of(0).name, sim.place_of(sim.HIGH).name, "The test room"], if a.lab_map == sim.HIGH { 1 } else { 0 }, true)
-    if k == 2 { a.lab_change(); a.leave_lab_for_room(); return }
-    if k >= 0 { let to = if k == 1 { sim.HIGH } else { 0u32 }; if to != a.lab_map { a.lab_map = to; a.lab_places.clear(); let w = sim.world_of(to); for z in w.zones { a.lab_places.push(z.name.clone()) } } }
+    let k = a.lab_row(rect(b.x, y, b.w, row), 3140, "Where", [sim.place_of(0).name, sim.place_of(sim.HIGH).name, sim.place_of(sim.REEF).name, sim.place_of(sim.SWAMP).name, "The test room"], if a.lab_map == sim.HIGH { 1 } else if a.lab_map == sim.REEF { 2 } else if a.lab_map == sim.SWAMP { 3 } else { 0 }, true)
+    if k == 4 { a.lab_change(); a.leave_lab_for_room(); return }
+    if k >= 0 { let to = sim.REGIONS[k.to_u64()]; if to != a.lab_map { a.lab_map = to; a.lab_places.clear(); let w = sim.world_of(to); for z in w.zones { a.lab_places.push(z.name.clone()) } } }
     y += row + gap
     // Named places, then whoever is in charge there.
     let names: Vec<str> = []
     for n in a.lab_places { names.push(n.clone()) }
-    let bosses: u64 = 2
-    if a.lab_map == 0 { names.push("The Factor"); names.push("The Chief Bailiff") } else { names.push("A Tracker"); names.push("The Cartographer") }
+    // Nobody is in charge of the reef or the swamp yet.
+    let bosses: u64 = if a.lab_map == 0 || a.lab_map == sim.HIGH { 2 } else { 0 }
+    if a.lab_map == 0 { names.push("The Factor"); names.push("The Chief Bailiff") } else if a.lab_map == sim.HIGH { names.push("A Tracker"); names.push("The Cartographer") }
     let cols: u64 = 4
     let lines = (names.len() + cols - 1) / cols
     let cw = (b.w + gap) / cols.to_f32() - gap

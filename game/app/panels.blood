@@ -61,9 +61,9 @@ pub fn App.panels(mut a: App) {
     else if a.stalled() { a.toasts_up(a.top, 1) }
     // Under a story's buttons a phone has room for one.
     else if a.screen == .Story && a.ui.small { a.toasts_up(a.ui.h - a.ui.b - 34.0, 1) }
-    else if a.live() || a.screen == .Story { a.toasts_up(a.ui.h - a.ui.b - 26.0 - n * step, 3) }
+    else if a.live() || a.screen == .Story { a.toasts_by(a.ui.h - a.ui.b - 26.0 - n * step, 3, a.map_edge()) }
     else if a.ui.h - a.ui.b - a.foot > n * step + 8.0 { a.toasts_up(a.foot + 10.0, 3) }
-    else { a.toasts_up(a.top + (if a.ui.small { 7.0 } else { 13.0 }), 1) }
+    else { a.toasts_by(a.top + (if a.ui.small { 7.0 } else { 13.0 }), 1, a.shut - 4.0) }
 }
 
 /// A titled panel, centred, no larger than asked. Returns the space inside.
@@ -79,6 +79,7 @@ pub fn App.sheet(mut a: App, title: str, w: f32, h: f32, purse: bool) -> Box {
     let head: f32 = if a.ui.small { 42.0 } else { 58.0 }
     a.ui.text(HEAD, if a.ui.small { 22.0 } else { 30.0 }, x + 20.0, y + head * 0.5, title, CREAM, 1.0, .Left)
     let c = rect(x + bw - head + 2.0, y + 5.0, head - 10.0, head - 10.0)
+    a.shut = c.x
     let hit = a.ui.nub(1, c)
     if hit.hot { a.ui.fill(c, CREAM, 0.12, 10.0) }
     a.ui.sym(head * 0.42, c.x + c.w * 0.5, c.y + c.h * 0.5, S_CLOSE, CREAM, 0.9)
@@ -122,8 +123,10 @@ pub fn App.slot(mut a: App, area: sim.Area, i: u64, b: Box, ghost: u32) {
     let dragged = a.drag.on && a.drag.area == area && a.drag.i == i
     if it.id != 0 {
         a.ui.item(b.shrink(b.h * 0.03), it.id, if dragged { 0.3 } else { 1.0 })
+        a.figures(area, i, it, b)
         a.tags(it, b)
-        if wish { a.beckon_mark(b) }
+        // Beside the number it has on the hotbar, if it has one.
+        if wish || a.loot.due.contains(id) { a.beckon_mark(if a.screen == .Bag && a.bar_no(it.id) != 0 { rect(b.x + 16.0, b.y, b.w, b.h) } else { b }) }
         if a.screen == .Bag { a.bar_tag(it.id, b); if h.hot { a.bar.over = Pick { on: true, area, i } } }
     } else if ghost != 0 { a.ui.item(b.shrink(b.h * 0.14), ghost, 0.30) }
     // Pointer and thumb: tap chooses, tap again or right-click sends, drag places.
@@ -132,17 +135,18 @@ pub fn App.slot(mut a: App, area: sim.Area, i: u64, b: Box, ghost: u32) {
         if a.ui.down && a.ui.grab == id && far && it.id != 0 && !a.drag.on && a.screen == .Bag { a.drag = Pick { on: true, area, i } }
         if a.drag.on && a.ui.release && b.has(a.ui.px, a.ui.py) {
             a.tell(sim.Order { deed: .Shift, a: a.drag.area, i: a.drag.i, b: area, j: i })
+            if area == a.drag.area { a.ui.clicks.push(1) }
             a.sel = Pick { on: true, area, i }
             a.drag = NOTHING
             a.ui.grab = 0
             return
         }
-        if h.alt || h.click && a.ui.shift { if a.screen == .Trade { a.sell_from(area, i, id, b, true) } else { a.tell(sim.order(.Quick, area, i)) } }
+        if h.alt || h.click && a.ui.shift { if a.screen == .Trade { a.sell_from(area, i, id, b, true) } else { a.send(area, i) } }
         else if h.click {
-            if mine && it.id != 0 && a.screen == .Bag { a.tell(sim.order(.Quick, area, i)) } else { a.sel = Pick { on: true, area, i }; a.ui.clicks.push(1) }
+            if mine && it.id != 0 && a.screen == .Bag { a.send(area, i) } else { a.sel = Pick { on: true, area, i }; a.ui.clicks.push(1) }
         }
     } else if a.screen == .Trade { if h.click || a.grip.id == id { a.sell_from(area, i, id, b, h.click) } }
-    else if h.click && it.id != 0 { a.tell(sim.order(.Quick, area, i)) }
+    else if h.click && it.id != 0 { a.send(area, i) }
     else if h.alt && it.id != 0 { a.use_or_split(area, i) }
 }
 
@@ -158,8 +162,8 @@ pub fn App.tags(mut a: App, it: sim.Item, b: Box) {
     }
     let size = sim.clampf(b.h * 0.27, 12.0, 17.0)
     // At the counter a coin says that he pays more for it today; elsewhere at home an arrow says that it came back with you last time.
-    if a.screen == .Trade && a.sim.is_short(it.id) { a.ui.sym(size + 3.0, b.x + size * 0.5 + 4.0, b.y + b.h - size * 0.62, S_COIN, INK, 0.9); a.ui.sym(size, b.x + size * 0.5 + 4.0, b.y + b.h - size * 0.62, S_COIN, GOLD, 1.0) }
-    else if a.screen == .Bag && a.sim.phase == .Base && a.set.fresh.contains(it.id) { a.ui.tri(b.x + 11.0, b.y + b.h - 13.0, 8.0, 0.0, INK, 0.9); a.ui.tri(b.x + 11.0, b.y + b.h - 13.0, 5.5, 0.0, LEAF, 1.0) }
+    if a.screen == .Trade && a.sim.is_short(it.id) { let y = b.y + b.h * 0.42; a.ui.sym(size + 3.0, b.x + b.w - size * 0.5 - 4.0, y + 4.0, S_COIN, INK, 0.9); a.ui.sym(size, b.x + b.w - size * 0.5 - 4.0, y + 4.0, S_COIN, GOLD, 1.0) }
+    else if a.screen == .Bag && a.sim.phase == .Base && a.set.fresh.contains(it.id) { let (x, y) = (b.x + b.w - 11.0, b.y + b.h * 0.5); a.ui.tri(x, y, 8.0, 0.0, INK, 0.9); a.ui.tri(x, y, 5.5, 0.0, LEAF, 1.0) }
     if n > 1 {
         a.ui.text(HEAD, size, b.x + b.w - 4.0, b.y + b.h - size * 0.62 + 1.0, "$n", 0x07100f, 0.9, .Right)
         a.ui.text(HEAD, size, b.x + b.w - 5.0, b.y + b.h - size * 0.62, "$n", CREAM, 1.0, .Right)
@@ -250,18 +254,25 @@ priv fn App.acts(a: App, it: sim.Item) -> f32 {
     let raid = a.sim.phase == .Raid
     let n: f32 = 1.0
     if raid && a.sel.area == .Pack && (kind == .Med || kind == .Food || kind == .Pot) { n += 1.0 }
+    if a.edible(it) || a.legible(it) { n += 1.0 }
     if raid && a.sel.area != .Cache { n += 1.0 }
     if kind == .Fit { n += 1.0 }
     if it.n > 1 && a.sel.area != .Cache { n += 1.0 }
     n * (if a.ui.small { 90.0 } else { 112.0 }) + (if kind == .Gun { if a.ui.small { 138.0 } else { 192.0 } } else { 0.0 })
 }
 
+/// A hat that is also lunch, somewhere it can be got at.
+priv fn App.edible(a: App, it: sim.Item) -> bool { it.id == sim.H_COCO && a.sim.phase == .Raid && (a.sel.area == .Pack || a.sel.area == .Worn) }
+
+/// A page that would teach something.
+priv fn App.legible(a: App, it: sim.Item) -> bool { a.sim.defs[it.id.to_u64()].kind == .Page && a.sel.area != .Cache && !a.sim.has_read(it.id) }
+
 /// Name, numbers and actions for the chosen thing.
 priv fn App.detail(mut a: App, b: Box) {
     let it = if a.sel.on { a.sim.at(a.sel.area, a.sel.i) } else { sim.EMPTY }
     if it.id == 0 {
         // Nothing chosen is no reason to cover the ground.
-        let s = if a.ui.dev == .Pad { a.ui.grips("A sends it across, X uses, fits or splits, RB goes to its buttons, RS keeps it, LT says what it is for, B closes.") } else if a.ui.dev == .Touch { "Tap to choose, tap again to send it across, or drag." } else { "Click to choose, click again or right-click to send it across, or drag." }
+        let s = if a.sim.open >= 0 && a.sim.phase == .Raid { a.grab_help() } else if a.ui.dev == .Pad { a.ui.grips("A sends it across, X uses, fits or splits, RB goes to its buttons, RS keeps it, LT says what it is for, B closes.") } else if a.ui.dev == .Touch { "Tap to choose, tap again to send it across, or drag." } else { "Click to choose, Shift-click or right-click to send it across, or drag." }
         let w = a.ui.width(BODY, 15.0, s) + 28.0
         a.ui.pane(rect(b.x + b.w * 0.5 - w * 0.5, b.y + b.h - 28.0, w, 28.0), LESSER)
         a.ui.text(BODY, 15.0, b.x + b.w * 0.5, b.y + b.h - 14.0, s, CREAM, 1.0, .Mid)
@@ -301,11 +312,13 @@ priv fn App.detail(mut a: App, b: Box) {
     let at = a.sel.i
     let raid = a.sim.phase == .Raid
     let label = if area == .Worn { "Take off" } else if area == .Cache || area == .Stash { if sim.worn_slot(kind) >= 0 { "Take" } else { "Take" } } else if a.sim.open >= 0 { "Put in" } else if !raid { "Store" } else if area == .Gizzard { "Cough up" } else if sim.worn_slot(kind) >= 0 { "Wear" } else { "Swallow" }
-    if a.ui.button(30, rect(bx, by, bw, bh), label, GOLD, true) { a.tell(sim.order(.Quick, area, at)); return }
+    if a.ui.button(30, rect(bx, by, bw, bh), label, GOLD, true) { a.send(area, at); return }
     bx -= bw + 8.0
     if raid && area == .Pack && (kind == .Med || kind == .Food) { if a.ui.button(31, rect(bx, by, bw, bh), if kind == .Food { a.sim.food_word(it.id) } else { "Use" }, LEAF, true) { a.tell(sim.Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); return }; bx -= bw + 8.0 }
-    if raid && area == .Pack && kind == .Pot { if a.ui.button(3510, rect(bx, by, bw, bh), "Lay", LEAF, sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0) { a.tell(sim.Order { deed: .Lay, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); a.close(); return }; bx -= bw + 8.0 }
-    if raid && area != .Cache { if a.firm(32, rect(bx, by, bw, bh), if a.dear(it, false) { "Hold to drop" } else { "Drop" }, INK2, true, a.dear(it, false), "drop it") { a.tell(sim.order(.Drop, area, at)); return }; bx -= bw + 8.0 }
+    if a.edible(it) { if a.ui.button(31, rect(bx, by, bw, bh), "Eat", LEAF, true) { a.tell(sim.Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); return }; bx -= bw + 8.0 }
+    if a.legible(it) { if a.ui.button(31, rect(bx, by, bw, bh), "Read", LEAF, true) { a.tell(sim.order(.Read, area, at)); a.sel = NOTHING; return }; bx -= bw + 8.0 }
+    if raid && area == .Pack && sim.is_snag(it.id) { if a.ui.button(3510, rect(bx, by, bw, bh), "Lay", LEAF, sim.bag_count(a.sim.pro.pack, sim.X_ROPE) > 0) { a.tell(sim.Order { deed: .Lay, a: .Pack, i: 0, b: .Pack, j: it.id.to_u64() }); a.close(); return }; bx -= bw + 8.0 }
+    if raid && area != .Cache { if a.firm(32, rect(bx, by, bw, bh), if a.keeps(it.id) { "Kept" } else if a.dear(it, false) { "Hold to drop" } else { "Drop" }, INK2, !a.keeps(it.id), a.dear(it, false), "drop it") { a.tell(sim.order(.Drop, area, at)); return }; bx -= bw + 8.0 }
     if kind == .Fit { if a.ui.button(34, rect(bx, by, bw, bh), "Fit", LEAF, true) { a.tell(sim.order(.Fit, area, at)); return } }
     if it.n > 1 && area != .Cache { if a.ui.button(33, rect(bx, by, bw, bh), "Split", INK2, true) { a.tell(sim.order(.Split, area, at)) } }
     if kind == .Gun {
@@ -359,8 +372,12 @@ pub fn App.stats_of(a: App, it: sim.Item) -> str {
             let much = "${m.dmg.to_u32()} damage, reach ${tenth(m.reach)} m, ${MELEE_BLURBS[d.to_u64()]}"
             if it.id == sim.C_BOTTLE { "$much, $kg kg" } else { "$much, ${pct}% sound, $kg kg" }
         }
+        .Helm if it.id == sim.H_COCO => "Armour class $d, ${pct}% sound, or ${sim.COCO_MEAL.to_u32()} health eaten, $kg kg"
         .Vest | .Helm => "Armour class $d, ${pct}% sound, $kg kg, sells for $worth"
         .Pack => "$d more pockets, $kg kg, sells for $worth"
+        .Med if sim.is_tonic(it.id) => "${sim.tonic_does(it.id)}, $kg kg, sells for $worth"
+        .Page => "${if a.sim.has_read(it.id) { "You know this one" } else { "Teaches the workbench" }}, $kg kg, sells for $worth"
+        .Trade if sim.catch_of(it.id).len() > 0 => "${sim.catch_of(it.id)}, ${if it.cond < 0.97 { "$pct% left, " } else { "" }}$kg kg, sells for $worth"
         .Med => "Heals $d, $kg kg, sells for $worth"
         .Food => if a.sim.is_drink(it.id) { "Easy wind for ${a.sim.defs[i].b} s, $kg kg, sells for $worth" } else { "$d health over ${(d.to_f32() / sim.MEAL_RATE).to_u32()} s, $kg kg, sells for $worth" }
         .Ammo => "Goes through class ${a.sim.defs[i].b} armour, $kg kg"
@@ -394,9 +411,9 @@ pub fn App.wanted(a: App, id: u32) -> str {
 /// The order things worn are shown in: what is held first, then what is put on.
 pub const WORN_ROWS: [u64; 6] = [0, 1, sim.LOOP, 2, 3, 4]
 priv const MELEE_BLURBS: [str; 5] = ["quick", "catches everyone in front", "knocks back, returns throws", "slow, sends them flying", "smashes on one hit"]
-pub const POT_BLURBS: [str; 3] = ["Goes off after a second and a half, 4 m round", "Blinds everyone in a 3 m cloud for 7 seconds", "Burns a 2 m patch for 6 seconds"]
+pub const POT_BLURBS: [str; 4] = ["Goes off after a second and a half, 4 m round", "Blinds everyone in a 3 m cloud for 7 seconds", "Burns a 2 m patch for 6 seconds", "Sticks to whatever it hits, goes off a second later, 4 m round"]
 priv const FIT_BLURBS: [str; 6] = ["Muzzle: 60% quieter, shorter range", "Muzzle: 40% less kick, louder", "Sight: twice as steady aimed, longer range, slower to raise", "Sight: a third tighter from the hip", "Magazine: half as many rounds again, slower reload", "Magazine: reloads 30% faster"]
-pub fn fit_blurb(id: u32) -> str { if id == sim.K_LIME { "Sight: half the spread, and a green line to where it will hit" } else { FIT_BLURBS[(id - sim.K_COB).to_u64()].clone() } }
+pub fn fit_blurb(id: u32) -> str { if id == sim.K_LIME { "Sight: half the spread, and a green line to where it will hit. Whoever it touches comes for you" } else { FIT_BLURBS[(id - sim.K_COB).to_u64()].clone() } }
 pub const CASE_BLURBS: [str; 3] = ["Rounds", "Medicine and food", "Keys"]
 pub const UP_NAMES: [str; 4] = ["workbench", "stash", "gizzard", "nest"]
 
@@ -461,8 +478,8 @@ priv fn App.bag_panel(mut a: App) {
         let b = rect(ox, top, wide, sim.minf(pad * 2.0 + head + step * rows.to_f32() - 5.0 + (bh + 10.0) * lines, room))
         solid.push(b)
         a.ui.pane(b, MAIN)
-        a.grid(.Cache, rect(b.x + pad, b.y + pad, b.w - pad * 2.0, b.h - pad * 2.0 - (bh + 10.0) * lines), s, CACHE_NAMES[a.sim.caches[c].kind.to_u64()], head)
-        if a.ui.button(40, rect(b.x + pad, b.y + b.h - pad - bh, b.w - pad * 2.0, bh), if a.ui.dev == .Pad { "Take all (Y)" } else { "Take all" }, LEAF, true) || a.ui.extra { a.tell(sim.simply(.TakeAll)) }
+        a.grid(.Cache, rect(b.x + pad, b.y + pad, b.w - pad * 2.0, b.h - pad * 2.0 - (bh + 10.0) * lines), s, a.cache_name(c), head)
+        a.grab_buttons(rect(b.x + pad, b.y + b.h - pad - bh, b.w - pad * 2.0, bh))
         if coat && a.ui.button(44, rect(b.x + pad, b.y + b.h - pad - bh * 2.0 - 10.0, b.w - pad * 2.0, bh), "Put on the coat", GOLD, true) { a.tell(sim.simply(.Dress)) }
     }
     let rows = (a.sim.area_len(.Pack) + cols - 1) / cols
@@ -471,11 +488,14 @@ priv fn App.bag_panel(mut a: App) {
     solid.push(b)
     a.ui.pane(b, MAIN)
     a.grid(.Pack, rect(b.x + pad, b.y + pad, b.w - pad * 2.0, b.h - pad * 2.0 - foot), s, "Pockets", head)
+    a.tidy_chip(rect(b.x + pad, b.y + pad, b.w - pad * 2.0, 0.0), head, "Pockets")
     let k = a.sim.burden()
     let band = sim.load_band(k)
     let kg = tenth(a.sim.weight())
     let by = b.y + b.h - pad - 6.0
-    a.ui.text(BODY, if small { 12.5 } else { 14.0 }, b.x + pad, by - 10.0, "$kg of 26 kg", if band > 2 { 0xffb09e } else { load_ink(band) }, 0.9, .Left)
+    a.ui.text(BODY, if small { 12.5 } else { 14.0 }, b.x + pad, by - 10.0, "$kg of ${a.sim.can_carry().to_u32()} kg", if band > 2 { 0xffb09e } else { load_ink(band) }, 0.9, .Left)
+    let sum = a.pocketful()
+    if sum > 0 && !a.milling() { a.ui.text(BODY, if small { 12.5 } else { 14.0 }, b.x + b.w - pad, by - 10.0, "worth $sum", GOLD, 1.0, .Right) }
     a.ui.bar(rect(b.x + pad, by, b.w - pad * 2.0, 6.0), k, if band > 1 { load_ink(band) } else { LEAF }, 0.0)
 
     // What the dodo wears, at the edge and thinner. What is in the gizzard survives the dodo, so it is kept apart, in gold.
@@ -524,7 +544,7 @@ priv fn App.bag_panel(mut a: App) {
         let half = (b.w - pad * 2.0 - 16.0) / 3.0
         let y = b.y + b.h - pad - bh
         if a.ui.button(41, rect(b.x + pad, y, half, bh), "Store pockets", INK2, true) { a.sim.store_all(a.set.keep.clone()) }
-        if a.ui.button(42, rect(b.x + pad + half + 8.0, y, half, bh), "Sort", INK2, true) { a.sim.sort_stash(a.set.keep.clone()) }
+        if a.ui.button(TIDY_STASH, rect(b.x + pad + half + 8.0, y, half, bh), a.tidy_word(1), INK2, true) { a.tidy(1) }
         if a.ui.button(3426, rect(b.x + pad + (half + 8.0) * 2.0, y, half, bh), "Fill guns", INK2, a.sim.unfilled() > 0) { let n = a.sim.fill_guns(); a.no(if n == 1 { "One round loaded." } else { "$n rounds loaded." }) }
     } else if a.sim.open < 0 && a.testing() {
         let note = "Nothing here slows you down, costs anything or goes home with you."
@@ -561,22 +581,21 @@ priv fn App.bag_panel(mut a: App) {
             // Let go over open ground: in a raid that means drop it.
             let over = false
             for q in solid { if q.has(a.ui.px, a.ui.py) { over = true } }
-            if raid && !over && a.keeps(it.id) { a.no("You are keeping that. Hold the button below if you do want to drop it.") } else if raid && !over { a.tell(sim.order(.Drop, a.drag.area, a.drag.i)) }
+            if raid && !over && a.keeps(it.id) { a.no(KEPT_SAYS) } else if raid && !over { a.tell(sim.order(.Drop, a.drag.area, a.drag.i)) }
             a.drag = NOTHING
         }
     }
 }
 
 pub fn App.depart(mut a: App) {
-    let first = a.first_up()
-    if first { a.rope(ROPE_CRATE) } else if !(a.loan && a.sim.deploy_lent(a.next_seed)) { a.sim.deploy(a.next_seed) }
+    if a.first_up() { a.rope(ROPE_CRATE) } else if !(a.loan && a.sim.deploy_lent(a.next_seed)) { a.sim.deploy(a.next_seed) }
     a.loan = false
     a.tweaking = false
     a.set_down()
     a.tape.cut()
     a.scene.snap = true
     a.toasts.clear()
-    a.toasts.push(Toast { text: "${HOURS[a.sim.hour.to_u64()]} ${if a.sim.world.map == 0 { "on" } else { "in" }} the ${sim.place_of(a.sim.world.map).name}", t: 0.0 })
+    a.toasts.push(Toast { text: "${HOURS[a.sim.hour.to_u64()]} ${sim.whereabouts(a.sim.world.map)}", t: 0.0 })
     let sky = a.sim.sky().to_u64()
     if sky != 0 { a.toasts.push(Toast { text: "${SKY_SAYS[sky]}.", t: 0.0 }) }
     a.pings.clear()
@@ -585,7 +604,6 @@ pub fn App.depart(mut a: App) {
     a.calm_down()
     a.pad.face = sim.PI
     a.open(.Play)
-    if !first && a.set.hints & 1 == 0 { a.set.hints |= 1; a.from = .Play; a.open(.Help) }
     a.asks |= 1
 }
 
@@ -655,6 +673,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         a.chart_engine(sheet, x, y, a.sim.phase == .Raid && a.sim.steam < 900.0)
     }
     a.chart_names(sheet, w)
+    a.chart_closed(sheet, w)
     a.chart_exits(sheet, w)
     // A press puts a mark there. A controller has no pointer, so it marks where the dodo is.
     if a.sim.phase == .Raid && !a.watching() {
@@ -684,17 +703,23 @@ priv fn App.map_of(mut a: App, w: sim.World) {
     let ww: f32 = if live { if small { 206.0 } else { 236.0 } } else { b.x + b.w - x }
     if ww < 120.0 { return }
     let y = b.y + (if live && small { 22.0 } else { 10.0 })
+    let more: u64 = 0
+    for k in 0..w.exits.len() { if !a.on_chart(w, k) { more += 1 } }
     if live {
         let tall: f32 = 14.0
-        for k in 0..w.exits.len() { let (_n, t) = place.ways[k]; tall += 20.0 + a.ui.para_tall(BODY, size, ww, t) + gap }
+        for k in 0..w.exits.len() { if !a.on_chart(w, k) { continue }; let (_n, t) = place.ways[k]; tall += 20.0 + a.ui.para_tall(BODY, size, ww, t) + gap }
+        if more > 0 { tall += 24.0 }
         a.ui.pane(rect(x - 12.0, y - 10.0, ww + 24.0, tall), LESSER)
     }
     for k in 0..w.exits.len() {
+        if !a.on_chart(w, k) { continue }
         let (n, t) = place.ways[k]
-        a.ui.sym(17.0, x + 8.0, y + 6.0, S_EXIT, LEAF, 1.0)
-        a.ui.text(HEAD, 17.0, x + 22.0, y + 6.0, n, CREAM, 1.0, .Left)
+        let shut = a.no_way(w, k)
+        a.ui.sym(17.0, x + 8.0, y + 6.0, S_EXIT, if shut { RED } else { LEAF }, 1.0)
+        a.ui.text(HEAD, 17.0, x + 22.0, y + 6.0, if shut { "$n, shut today" } else { n }, CREAM, 1.0, .Left)
         y += 20.0 + a.ui.para(BODY, size, x, y + 18.0, ww, t, if live { CREAM } else { DIM }, if live { 0.85 } else { 1.0 }) + gap
     }
+    if more > 0 { a.ui.text(BODY, size, x, y + 4.0, unfound(more), DIM, 1.0, .Left) }
 }
 
 priv fn App.pause_panel(mut a: App) {
@@ -706,8 +731,9 @@ priv fn App.pause_panel(mut a: App) {
     let bh = (b.h - 8.0 * (n - 1.0)) / n
     let hw = (b.w - 8.0) * 0.5
     let taught = a.learning() && !a.ropes.again
-    if a.ui.button(600, rect(b.x, b.y, if taught { hw } else { b.w }, bh), "Carry on", GOLD, true) { a.open(.Play); return }
+    if a.ui.button(600, rect(b.x, b.y, if taught || a.trying() { hw } else { b.w }, bh), "Carry on", GOLD, true) { a.open(.Play); return }
     if taught { if a.ui.button(3883, rect(b.x + hw + 8.0, b.y, hw, bh), "Skip the lesson", INK2, true) { a.stop_learning(); a.open(.Play); return } }
+    if a.trying() { if a.ui.button(3415, rect(b.x + hw + 8.0, b.y, hw, bh), "Try again", GOLD, true) { a.try_again(); return } }
     let tw = (b.w - 16.0) / 3.0
     if a.ui.button(601, rect(b.x, b.y + (bh + 8.0), if apart { hw } else { tw }, bh), "Settings", INK2, true) { a.from = .Pause; a.open(.Settings); return }
     // The test room proves nothing.
@@ -720,6 +746,10 @@ priv fn App.pause_panel(mut a: App) {
     if a.ui.button(PHOTO_DOOR, rect(b.x, b.y + (bh + 8.0) * 3.0, fw, bh), "Photograph", INK2, a.may_pose()) { a.open_photo(); return }
     if a.ui.button(603, rect(b.x + fw + 8.0, b.y + (bh + 8.0) * 3.0, fw, bh), "Full screen", INK2, true) { a.asks |= 16 }
     if a.wrong.can { if a.ui.button(609, rect(b.x + (tw + 8.0) * 2.0, b.y + (bh + 8.0) * 3.0, tw, bh), "That felt wrong", INK2, true) { a.open_wrong(); return } }
+    if a.testing() && a.trying() {
+        if a.ui.button(607, rect(b.x, b.y + (bh + 8.0) * 4.0, b.w, bh), "Stop trying", INK2, true) { a.leave_lab() }
+        return
+    }
     if a.testing() {
         if a.ui.button(3415, rect(b.x, b.y + (bh + 8.0) * 4.0, hw, bh), "Start again", INK2, true) { a.lab_again(); return }
         if a.ui.button(607, rect(b.x + hw + 8.0, b.y + (bh + 8.0) * 4.0, hw, bh), "Leave the test room", INK2, true) { a.leave_lab() }
@@ -803,10 +833,10 @@ priv fn App.help_panel(mut a: App) {
     let d = a.ui.dev
     let touch = d == .Touch
     let pad = d == .Pad
-    let rows: [(str, str); 17] = [
+    let rows: [(str, str); 19] = [
         ("Move", if touch { "Left thumb. Push further to run" } else if pad { "Left stick. ${a.button_for(10)} to run" } else { "${a.key_for(22)} ${a.key_for(0)} ${a.key_for(18)} ${a.key_for(3)}. ${a.key_for(K_SHIFT)} to run" }),
         ("Aim and shoot", if touch { "Right thumb. Past the red ring fires" } else if pad { "Right stick, ${a.button_for(6)} to steady, ${a.button_for(7)} to fire" } else { "Mouse. Right button or ${a.key_for(K_STEADY)} steadies, left fires" }),
-        ("Dodge", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
+        ("Dodge, vault", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
         ("Peck", if touch { "Beak button" } else { a.hint(T_PECK) }),
         ("Reload, swap gun", if touch { "The buttons beside the aim stick" } else if pad { "${a.hint(T_RELOAD)}, ${a.hint(T_SWAP)}" } else { "${a.hint(T_RELOAD)}, ${a.key_for(27)} and ${a.key_for(28)}" }),
         ("Change rounds", if touch { "Tap the gun in hand on the hotbar" } else { a.hint(T_AMMO) }),
@@ -821,8 +851,10 @@ priv fn App.help_panel(mut a: App) {
         ("Put down a flag", if touch { "Press the map" } else if pad { "Hold ${a.button_for(6)}, D-pad right. Or on the map" } else { "${a.key_for(13)}, or press the map" }),
         ("Zoom", if touch { "Pinch with two fingers" } else if pad { "Hold ${a.button_for(6)}, D-pad up or down" } else { "Wheel, pinch or two-finger drag" }),
         ("Twirl", if touch { "Standing still, tap with the left thumb" } else if pad { "Standing still, ${a.button_for(10)}" } else { "Standing still, ${a.key_for(K_TWIRL)}" }),
+        ("Wave, emotes", if touch { "Hi, when friends are about. Hold for the wheel" } else if pad { "Standing still, hold ${a.button_for(10)}" } else { "${a.key_for(K_WAVE)}. Hold it for the wheel" }),
+        ("Limelight on, off", if touch { "The green dot, while you hold one" } else if pad { "Hold ${a.button_for(6)}, D-pad left" } else { a.key_for(K_LIMELIGHT) }),
     ]
-    let rh: f32 = if small { 17.2 } else { 26.8 }
+    let rh: f32 = if small { 16.3 } else { 25.4 }
     let half = b.w * 0.56
     for i in 0..rows.len() {
         let (n, t) = rows[i]
@@ -958,7 +990,7 @@ pub fn App.over(mut a: App) {
     let worth: u32 = 0
     for it in a.sim.pro.pack { worth += sim.sale_value(a.sim.defs, it) }
     let lost: u32 = 0
-    if left { for it in a.sim.pro.remains[0].items { lost += sim.sale_value(a.sim.defs, it) } }
+    if left { for it in a.sim.pro.remains[0].items { lost += if it.id == sim.CASH { it.n } else { sim.sale_value(a.sim.defs, it) } } }
     let t = a.sim.tally.kills
     let f = a.sim.tally.found
     let rows: [(str, str); 5] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), ("Rupees picked up", "${a.sim.tally.cash}"), if won { ("Pockets worth", "$worth") } else if loan { ("Of your own, lost", "nothing") } else { ("Left behind, worth", "$lost") }]
@@ -972,7 +1004,8 @@ pub fn App.over(mut a: App) {
         a.ui.text(BODY, if small { 16.0 } else { 18.0 }, b.x + 28.0, y, n, DIM, q, .Left)
         a.ui.text(HEAD, if small { 17.0 } else { 20.0 }, b.x + half, y, v, CREAM, q, .Right)
     }
-    if !void { a.spoils(rect(b.x + half + 24.0, ry, bw - half - 48.0, rh * 5.0), if small { 44.0 } else { 58.0 }) }
+    let side = rect(b.x + half + 24.0, ry, bw - half - 48.0, rh * 5.0)
+    if a.advice.open { a.advise(side) } else if !void { a.spoils(side, if small { 44.0 } else { 58.0 }) }
     // Under the table there is room for two lines, or one after a death: a proof before an errand.
     let y = ry + rh * 5.0 + (if small { 12.0 } else { 20.0 })
     if a.sim.tally.proofs != 0 {
@@ -989,16 +1022,21 @@ pub fn App.over(mut a: App) {
     // While somebody else is still out there, their trip can be watched.
     let eye = if a.together() && !sent && !film { a.next_eye(a.sim.home) } else { -1 }
     let more = film || eye >= 0
-    let fw = if more { (bw - 48.0) / 3.0 } else { 0.0 }
+    let ask = a.may_advise()
+    let fw = if more && ask { (bw - 64.0) / 4.0 } else if more || ask { (bw - 48.0) / 3.0 } else { 0.0 }
+    let taken = (if more { fw + 8.0 } else { 0.0 }) + (if ask { fw + 8.0 } else { 0.0 })
     if a.ui.focus == 0 { a.ui.focus = 950 }
     if film { if a.ui.button(951, rect(b.x + 20.0, b.y + bh - h - 18.0, fw, h), "Watch it again", INK2, true) { a.fetch("watch", "last") } }
     if eye >= 0 { if a.ui.button(3610, rect(b.x + 20.0, b.y + bh - h - 18.0, fw, h), "Watch the others", INK2, true) { a.chat.eye = eye; a.open(.Play); return } }
     // After a shared trip the others are one press away.
     let crew = a.company
-    let wide = bw - 40.0 - (if more { fw + 8.0 } else { 0.0 })
-    let nw = if crew { (wide - 8.0) * 0.5 } else { wide }
+    let wide = bw - 40.0 - taken
+    // Nobody is told why who has not asked, or done it twice.
+    if ask { if a.ui.button(3884, rect(b.x + 20.0 + (if more { fw + 8.0 } else { 0.0 }), b.y + bh - h - 18.0, fw, h), if a.advice.open { "What was lost" } else { "Any advice?" }, INK2, true) { a.advice.open = !a.advice.open } }
+    let nw = if crew && !sent { (wide - 8.0) * 0.5 } else { wide }
     let on = crew && !sent && a.ui.button(952, rect(b.x + bw - 20.0 - nw, b.y + bh - h - 18.0, nw, h), "Go again", GOLD, true)
-    if a.ui.button(950, rect(b.x + 20.0 + (if more { fw + 8.0 } else { 0.0 }), b.y + bh - h - 18.0, nw, h), "Back to the Nest", if crew { INK2 } else { GOLD }, true) || on {
+    let both = crew && !sent
+    if a.ui.button(950, rect(b.x + 20.0 + taken, b.y + bh - h - 18.0, nw, h), "Back to the Nest", if both { INK2 } else { GOLD }, true) || on {
         let seat = a.sim.home
         // As if it had never been: that is the bargain with cheats.
         if void { a.sim.pro = a.chat.before[0].clone(); a.sim.go_home() } else { a.brought(); a.sim.go_home(); a.sim.forage() }

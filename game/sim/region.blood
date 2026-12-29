@@ -17,26 +17,28 @@ pub struct Region {
     /// Who is offered the fare, and what they say to it.
     pub payee: str
     pub fare: str
+    /// Said at the start of a trip on which one is shut, by `Exit.kind`.
+    pub closed: [str; 3]
     /// Why the light way out refuses.
     pub heavy: str
 }
 
 /// The maps a raid can be on, in the order the hatch offers them.
-pub const REGIONS: [u32; 2] = [0, HIGH]
+pub const REGIONS: [u32; 4] = [0, HIGH, REEF, SWAMP]
 
-/// A place the hatch names but does not lead to yet. It has no map number, so nothing can choose it, save it or go there.
-/// To open one, give it a number, a `World` and a `Region`, add it to `REGIONS` and `is_region`, and take it out of here.
-pub struct Unopened { pub name: str, pub about: str }
+pub fn is_region(map: u32) -> bool { map == 0 || map == HIGH || map == REEF || map == SWAMP }
 
-/// Working names and working words, until the places are designed.
-pub fn unopened() -> [Unopened; 2] {
-    [
-        Unopened { name: "Wrecked Ship", about: "Wrecked Ship: the hard one, and it will have to be earned. Not open yet." },
-        Unopened { name: "Mangrove Swamp", about: "Mangrove Swamp: roots, fog and water up to the knees. Not open yet." },
-    ]
-}
+/// Where a place's named corners start in the numbers errands and small jobs use: 16 to a place.
+pub fn first_zone(map: u32) -> u32 { if map == HIGH { UPLAND } else if map == REEF { OFFSHORE } else if map == SWAMP { KNEE_DEEP } else { 0 } }
 
-pub fn is_region(map: u32) -> bool { map == 0 || map == HIGH }
+/// Has this dodo earned a place yet? Only the reef has to be earned, and the only chart of it hangs on the Cartographer.
+pub fn Profile.may_go(p: Profile, map: u32) -> bool { map != REEF || p.proven(P_MAPS) }
+
+/// What a place that has to be earned asks for.
+pub const TO_EARN: str = "The Cartographer in the highlands has the only chart of the reef. Retire him and it is yours."
+
+/// The place by name, with the little word that belongs before it.
+pub fn whereabouts(map: u32) -> str { "${if map == 0 { "on" } else if map == REEF { "at" } else { "in" }} the ${place_of(map).name}" }
 
 pub fn place_of(map: u32) -> Region {
     if map == HIGH {
@@ -45,8 +47,8 @@ pub fn place_of(map: u32) -> Region {
             about: "Rough country in the clouds, with better guards and better loot. Out by the log hoist, a porter, a goat track or a flume.",
             ways: [
                 ("Log hoist", "Ring the bell at the western edge, then hold out for 22 seconds. Everyone hears it."),
-                ("Goat track", "Quiet, free, and built for goats: carry half your limit or less."),
-                ("Tea porter", "Always there. ${FARE} rupees, and you ride in the basket."),
+                ("Goat track", "Quiet, free, and built for goats: up to ${SLIM} kg in your pockets."),
+                ("Tea porter", "${FARE} rupees, and you ride in the basket. It takes him 10 seconds to pack you, and somebody always notices."),
                 ("Timber flume", "Dry until the engine at the sawmill is started. Everyone hears that, but then it runs for the rest of the trip."),
             ],
             ask: "Ring for the log hoist (loud)",
@@ -56,16 +58,59 @@ pub fn place_of(map: u32) -> Region {
             gone: "The hoist went down empty. Ring again.",
             payee: "porter",
             fare: "\"In the basket. If anyone asks, you are Darjeeling.\"",
-            heavy: "Too loaded for the goat track: carry half or less",
+            closed: ["The log hoist is chained up today.", "The goat track is fenced off today.", "The tea porter has been sent home today."],
+            heavy: "Pockets too full for the goat track",
+        }
+    }
+    if map == REEF {
+        return Region {
+            name: "Wrecked Ship",
+            about: "A treasure ship on a reef, and half of yours through the middle of her. The best loot, the worst company, and all of it across the water.",
+            ways: [
+                ("Salvage barge", "Ring the bell on Bell Rock, then hold out for 22 seconds. Everyone hears it."),
+                ("Oyster raft", "Quiet, free, and it floats with up to ${SLIM} kg in your pockets."),
+                ("Rum runner", "${FARE} rupees for a seat between the barrels. Pushing off takes him 10 seconds, and he sings."),
+                ("", ""),
+            ],
+            ask: "Ring for the salvage barge (loud)",
+            mine: "You ring for the salvage barge. So does everyone who can hear.",
+            theirs: "Someone rings for the salvage barge. Everyone can hear it.",
+            comes: "The barge is alongside.",
+            gone: "The barge has other wrecks to see to. Ring again.",
+            payee: "rum runner",
+            fare: "\"Sit low. If we are stopped, you are a keg.\"",
+            closed: ["The salvage barge is aground today. Nobody will answer the bell.", "The oyster raft has come apart today.", "The rum runner has drunk the cargo and is not running today."],
+            heavy: "Pockets too full for the oyster raft",
+        }
+    }
+    if map == SWAMP {
+        return Region {
+            name: "Mangrove Swamp",
+            about: "A village on stilts, and fog that never lifts. The boards are quick and loud. The water is slow, and nobody hears you in it.",
+            ways: [
+                ("Eel boat", "Ring the bell by the old stone house, then hold out for 22 seconds. Everyone hears it."),
+                ("Hollow tree", "Quiet, free, and a squeeze: up to ${SLIM} kg in your pockets."),
+                ("Ferryman", "${FARE} rupees, and he poles. It takes him 10 seconds to find the pole, out loud."),
+                ("", ""),
+            ],
+            ask: "Ring for the eel boat (loud)",
+            mine: "You ring for the eel boat. So does everyone who can hear.",
+            theirs: "Someone rings for the eel boat. Everyone can hear it.",
+            comes: "The eel boat is in. So are the eels.",
+            gone: "The eel boat has slipped away. Ring again.",
+            payee: "ferryman",
+            fare: "\"Sit in the middle. The middle is wherever you are not.\"",
+            closed: ["The eel boat is not answering bells today.", "Something else has moved into the hollow tree today.", "The ferryman has lost his other pole today."],
+            heavy: "Pockets too full for the hollow tree",
         }
     }
     Region {
         name: "Cane Coast",
-        about: "Eight minutes of weather, then a cyclone. Three ways out: the pirogue at the north jetty, a smuggler, a culvert.",
+        about: "Six minutes of weather, then a cyclone. Three ways out: the pirogue at the north jetty, a smuggler, a culvert.",
         ways: [
             ("Pirogue", "Ring the bell at the jetty, then hold out for 22 seconds. Everyone hears it."),
-            ("The Culvert", "Quiet, free, and too narrow for greed: carry half your limit or less."),
-            ("Smuggler's cart", "Always there. ${FARE} rupees, no questions."),
+            ("The Culvert", "Quiet, free, and too narrow for greed: up to ${SLIM} kg in your pockets."),
+            ("Smuggler's cart", "${FARE} rupees, no questions. Loading takes 10 seconds, and the mule tells everyone."),
             ("", ""),
         ],
         ask: "Ring for the pirogue (loud)",
@@ -75,6 +120,7 @@ pub fn place_of(map: u32) -> Region {
         gone: "The pirogue would not wait. Ring again.",
         payee: "smuggler",
         fare: "\"Under the sacks. Do not sneeze.\"",
-        heavy: "Too loaded for the culvert: carry half or less",
+        closed: ["The jetty is shut today. No pirogue will come.", "The Culvert is boarded up today.", "The road to the smuggler's cart is shut today."],
+        heavy: "Pockets too full for the culvert",
     }
 }
