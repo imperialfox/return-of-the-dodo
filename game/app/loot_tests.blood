@@ -66,7 +66,7 @@ test "a tap only opens, and holding on takes it all and shuts it" {
     let b = at_a_crate([], [(sim.X_CLOTH, 2), (sim.F_CAKE, 1)])
     b.ui.dev = .Mouse
     b.pad.keys = 1u64 << letter('F')
-    for _i in 0..10u32 { b.gather(0.1) }
+    for _i in 0..16u32 { b.gather(0.1) }
     assert b.screen == .Play && b.sim.open < 0 && sim.bag_count(b.sim.pro.pack, sim.X_CLOTH) == 2 && sim.bag_count(b.sim.pro.pack, sim.F_CAKE) == 1
 }
 
@@ -89,4 +89,24 @@ test "the two ways of sorting take turns, each place for itself" {
     assert a.tidy_word(1) == "Sort by type" && a.tidy_word(0) == "Sort by type"
     a.open(.Bag)
     assert a.tidy_word(0) == "Sort by value" && a.tidy_word(1) == "Sort by value"
+}
+
+test "held from the opening, the valuables come first and letting go leaves the rest" {
+    let a = at_a_crate([], [(sim.F_COCO, 1), (sim.T_DUCAT, 1)])
+    a.ui.dev = .Pad
+    a.pad.raw_pad = 1u32 << a.set.buttons[12]
+    for _i in 0..6u32 { a.gather(0.1) }
+    assert sim.bag_count(a.sim.pro.pack, sim.T_DUCAT) == 1 && sim.bag_count(a.sim.pro.pack, sim.F_COCO) == 0 && a.screen == .Bag
+    a.pad.raw_pad = 0
+    for _i in 0..20u32 { a.gather(0.1) }
+    assert sim.bag_count(a.sim.pro.pack, sim.F_COCO) == 0
+}
+
+test "the trigger that shoots takes nothing" {
+    let a = at_a_crate([], [(sim.T_DUCAT, 1)])
+    a.ui.dev = .Pad
+    a.pad.raw_pad = 128
+    a.pad.pad = 128
+    for _i in 0..10u32 { a.gather(0.1) }
+    assert sim.bag_count(a.sim.pro.pack, sim.T_DUCAT) == 0
 }
