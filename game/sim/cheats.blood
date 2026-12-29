@@ -1,0 +1,397 @@
+/// What the command line can bend in the test room. Every switch is off everywhere else, and none of it is ever saved.
+/// The words for all this are in game/app/line.blood. Here is only what they do to the rules.
+namespace sim
+
+/// One bit for each switch, and three dials.
+@derive(Copy, std.Json)
+pub struct Cheat {
+    pub on: u32
+    /// How fast the dodo is, how hard it hits, and how much its enemies can take. 1 is as usual.
+    pub pace: f32
+    pub power: f32
+    pub tough: f32
+}
+
+pub const FAIR_PLAY: Cheat = Cheat { on: 0, pace: 1.0, power: 1.0, tough: 1.0 }
+
+/// The dodo can be hurt here after all. It is stood up again rather than sent home.
+pub const C_MORTAL: u32 = 1
+pub const C_REGEN: u32 = 2
+pub const C_WIND: u32 = 4
+pub const C_ROLL: u32 = 8
+/// Through walls and over water.
+pub const C_GHOST: u32 = 16
+pub const C_ONEHIT: u32 = 32
+pub const C_AIM: u32 = 64
+pub const C_THORNS: u32 = 128
+pub const C_HIDDEN: u32 = 256
+pub const C_SILENT: u32 = 512
+pub const C_MAGNET: u32 = 1024
+pub const C_FREEZE: u32 = 2048
+pub const C_CALM: u32 = 4096
+pub const C_DISARM: u32 = 8192
+/// Every enemy is drawn, wherever it stands. For the picture only.
+pub const C_REVEAL: u32 = 16384
+
+/// Posts nobody else has: enemies that stand to be shot at, and enemies that are fast asleep.
+pub const DUMMY: u32 = 9999
+pub const ASLEEP: u32 = 9998
+
+/// What thorns give back, how far a magnet reaches, and the health a second that mends by itself.
+priv const PRICK: f32 = 25.0
+priv const PULL: f32 = 8.0
+priv const MENDS: f32 = 12.0
+
+pub fn Sim.bent(s: Sim, what: u32) -> bool { s.god && s.cheat.on & what != 0 }
+
+/// Throw a switch. Answers whether it is on now.
+pub fn Sim.bend(mut s: Sim, what: u32, on: bool) -> bool {
+    if !s.god { return false }
+    s.cheat.on = if on { s.cheat.on | what } else { s.cheat.on & ~what }
+    if what == C_GHOST && !on { let _ = s.unstick() }
+    if what == C_MORTAL && !on { s.me.bleed = 0.0 }
+    if on && (what == C_CALM || what == C_HIDDEN) { for i in 0..s.mobs.len() { s.soothe(i) } }
+    on
+}
+
+pub fn Sim.set_pace(mut s: Sim, k: f32) { if s.god { s.cheat.pace = clampf(k, 0.25, 4.0) } }
+pub fn Sim.set_power(mut s: Sim, k: f32) { if s.god { s.cheat.power = clampf(k, 0.1, 100.0) } }
+
+/// Everyone there now is changed too, and keeps the same share of its health.
+pub fn Sim.set_tough(mut s: Sim, k: f32) {
+    if !s.god { return }
+    let was = s.cheat.tough
+    s.cheat.tough = clampf(k, 0.1, 20.0)
+    for m in mut s.mobs { if m.mood != .Dead { m.hp *= s.cheat.tough / was } }
+}
+
+/// Forget the dodo and go back to work.
+priv fn Sim.soothe(mut s: Sim, i: u64) {
+    s.mobs[i].notice = 0.0
+    s.mobs[i].sees = false
+    let m = s.mobs[i].mood
+    if m == .Idle || m == .Dead || m == .Flee { return }
+    s.mobs[i].going = false
+    s.mobs[i].aim = 0.0
+    s.mobs[i].burst = 0
+    s.turn_mood(i, .Idle)
+}
+
+/// One enemy's share of a tick. Answers whether it stands still, so that nothing else is asked of it.
+pub fn Sim.spellbound(mut s: Sim, i: u64, dt: f32) -> bool {
+    if !s.god { return false }
+    let post = s.mobs[i].post
+    if post == DUMMY || post == ASLEEP {
+        s.soothe(i)
+        s.mobs[i].speed = 0.0
+        if post == DUMMY && s.mobs[i].flash <= 0.0 { s.mobs[i].hp = minf(s.mobs[i].hp + s.full_hp(s.mobs[i].kind) * dt * 0.5, s.full_hp(s.mobs[i].kind)) }
+        return true
+    }
+    if s.bent(C_FREEZE) { s.mobs[i].speed = 0.0; return true }
+    if s.bent(C_CALM) { s.soothe(i) }
+    // Every way of hurting anybody waits for this.
+    if s.bent(C_DISARM) { s.mobs[i].cool = maxf(s.mobs[i].cool, 1.0) }
+    false
+}
+
+/// The dodo's own share, once everything else in the tick has happened.
+pub fn Sim.bend_tick(mut s: Sim, dt: f32) {
+    if !s.god || s.cheat.on == 0 || s.phase != .Raid { return }
+    if s.bent(C_REGEN) { s.me.hp = minf(s.me.hp + MENDS * dt, s.max_hp()); s.me.bleed = 0.0 }
+    if s.bent(C_WIND) { s.me.wind = 100.0 }
+    if s.bent(C_SILENT) { s.me.loud = 0.0 }
+    // `hurt` is set to this by a hit and falls from the next tick on.
+    if s.bent(C_THORNS) && s.me.hurt >= 0.5 { s.prick() }
+    if s.bent(C_MAGNET) && s.ticks % 12 == 0 { s.pull() }
+}
+
+/// Whoever is nearest and fighting is taken to have done it.
+priv fn Sim.prick(mut s: Sim) {
+    let who = -1i64
+    let best: f32 = 40.0
+    for i in 0..s.mobs.len() {
+        let m = s.mobs[i].mood
+        if m != .Combat && m != .Windup && m != .Charge && m != .Dazed { continue }
+        let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+        if d < best { best = d; who = i.to_i64() }
+    }
+    if who < 0 { return }
+    let i = who.to_u64()
+    let l = maxf(best, 0.01)
+    s.hit_mob(i, PRICK, 9, false, (s.mobs[i].x - s.me.x) / l, (s.mobs[i].z - s.me.z) / l)
+}
+
+/// What bodies and bundles nearby still hold comes to the dodo, as far as its pockets go.
+priv fn Sim.pull(mut s: Sim) {
+    for c in 0..s.caches.len() {
+        if s.caches[c].kind != 5 && (s.caches[c].kind != 7 || s.caches[c].breed == PUT_DOWN) || s.open == c.to_i32() { continue }
+        if dist(s.caches[c].x, s.caches[c].z, s.me.x, s.me.z) > PULL { continue }
+        for k in 0..s.caches[c].items.len() {
+            let it = s.caches[c].items[k]
+            if it.id == 0 { continue }
+            if s.defs[it.id.to_u64()].kind == .Cash { s.pro.cash += it.n; s.caches[c].items[k] = EMPTY; s.emit(.Coin, s.me.x, s.me.z, it.n.to_f32(), 1.0); continue }
+            let rest = bag_add(s.defs, mut s.pro.pack, it)
+            if rest.id != 0 && rest.n == it.n { continue }
+            s.caches[c].items[k] = rest
+            s.emit(.Take, s.me.x, s.me.z, it.id.to_f32(), 0.0)
+        }
+    }
+}
+
+/// A mortal dodo in the test room has run out of health.
+pub fn Sim.stand_up(mut s: Sim, cause: str) {
+    s.me.hp = s.max_hp()
+    s.me.bleed = 0.0
+    s.me.hurt = 0.0
+    s.say("$cause got you. Up you get.")
+    s.emit(.Healed, s.me.x, s.me.z, 0.0, 0.0)
+}
+
+/// Through walls, but not off the edge of the world.
+pub fn Sim.drift(s: Sim, dx: f32, dz: f32) -> P2 {
+    let far: f32 = if s.world.outdoors() { 62.0 } else { 29.0 }
+    p2(clampf(s.me.x + dx, -far, far), clampf(s.me.z + dz, -far, far))
+}
+
+// ── the dodo ────────────────────────────────────────────────────────────────────────────────────
+
+pub fn Sim.set_health(mut s: Sim, hp: f32) { if s.god { s.me.hp = clampf(hp, 1.0, s.max_hp()) } }
+
+/// Whole again, with its breath back and nothing in its eyes.
+pub fn Sim.mend_all(mut s: Sim) {
+    if !s.god { return }
+    s.me.hp = s.max_hp()
+    s.me.bleed = 0.0
+    s.me.wind = 100.0
+    s.stun = 0.0
+    s.emit(.Healed, s.me.x, s.me.z, 0.0, 0.0)
+}
+
+pub fn Sim.fill_up(mut s: Sim) { if s.god { s.me.fed = FED; s.me.wind = 100.0; s.me.brisk = 60.0 } }
+pub fn Sim.open_wound(mut s: Sim) { if s.god { s.me.bleed = 14.0 } }
+
+/// Stand somewhere else. The nearest ground there is, unless the dodo is a ghost.
+pub fn Sim.put(mut s: Sim, x: f32, z: f32) {
+    if !s.god { return }
+    let p = if s.bent(C_GHOST) { p2(x, z) } else { s.clear_spot(x, z) }
+    s.land_at(p)
+}
+
+priv fn Sim.land_at(mut s: Sim, p: P2) {
+    s.open = -1
+    s.focus = .None
+    s.me.x = p.x
+    s.me.z = p.z
+    s.me.px = p.x
+    s.me.pz = p.z
+    s.me.vx = 0.0
+    s.me.vz = 0.0
+    // Nobody walked here, so there is no trail to follow.
+    s.scents.clear()
+}
+
+/// Out of a wall, if it is in one. Allowed anywhere, since it does nothing for a dodo that can move.
+pub fn Sim.unstick(mut s: Sim) -> bool {
+    if s.world.walkable(s.me.x, s.me.z) && !s.world.blocked(s.me.x, s.me.z, 0.3) { return false }
+    let p = s.clear_spot(s.me.x, s.me.z)
+    s.land_at(p)
+    true
+}
+
+// ── things ──────────────────────────────────────────────────────────────────────────────────────
+
+/// So many of something into the pockets. Answers how many went in.
+pub fn Sim.give(mut s: Sim, id: u32, n: u32) -> u32 {
+    if !s.god || id == 0 || id >= ITEM_COUNT { return 0 }
+    if id == CASH { s.pro.cash = minof(s.pro.cash + n, 999999); s.emit(.Coin, s.me.x, s.me.z, n.to_f32(), 1.0); return n }
+    let left = minof(n, 999)
+    let stack = s.defs[id.to_u64()].stack
+    let given: u32 = 0
+    while left > 0 {
+        let some = minof(left, stack)
+        let it = if is_gun(id) { loaded(id, 1.0) } else { item(id, some) }
+        let rest = bag_add(s.defs, mut s.pro.pack, it)
+        let kept = if rest.id == 0 { 0 } else { rest.n }
+        given += some - kept
+        left -= some
+        if kept > 0 { break }
+    }
+    if given > 0 { s.emit(.Take, s.me.x, s.me.z, id.to_f32(), 0.0) } else { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0) }
+    given
+}
+
+/// A crate beside the dodo with a full stack of each. Pockets would not hold all of any kind.
+pub fn Sim.deliver(mut s: Sim, ids: [u32]) -> bool {
+    if !s.god || ids.len() == 0 || ids.len() > 64 { return false }
+    let b = bag(maxu(ids.len(), 8))
+    for i in 0..ids.len() { b[i] = s.fresh(ids[i]) }
+    let p = s.clear_spot(s.me.x + s.me.yaw.sin() * 1.3, s.me.z + s.me.yaw.cos() * 1.3)
+    let n = b.len().to_u32()
+    s.caches.push(Cache { kind: 7, x: p.x, z: p.z, yaw: s.me.yaw, items: move b, known: n, search: 0.0, breed: PUT_DOWN })
+    s.emit(.Drop, p.x, p.z, 0.0, 0.0)
+    true
+}
+
+priv fn maxu(a: u64, b: u64) -> u64 { if a > b { a } else { b } }
+
+/// Fill every container again, as well as a place of this quality would be.
+pub fn Sim.restock(mut s: Sim, tier: u32) {
+    if !s.god { return }
+    s.open = -1
+    for i in 0..s.caches.len() {
+        if s.caches[i].kind > 3 { continue }
+        for k in 0..s.caches[i].items.len() { s.caches[i].items[k] = EMPTY }
+        for k in 0..s.caches[i].items.len() - 2 { let it = s.roll_loot(minof(tier, 3)); s.caches[i].items[k] = it }
+        s.caches[i].known = 0
+        s.caches[i].search = 0.0
+    }
+}
+
+/// As good as new: all that is worn.
+pub fn Sim.renew(mut s: Sim) { if s.god { for it in mut s.pro.worn { it.cond = 1.0 } } }
+
+/// Both guns full, and a stack of what each takes.
+pub fn Sim.refill(mut s: Sim) {
+    if !s.god { return }
+    for i in 0..2u64 {
+        if !is_gun(s.pro.worn[i].id) { continue }
+        s.pro.worn[i].load = fitted(s.pro.worn[i]).mag
+        let round = if s.pro.worn[i].round != 0 { s.pro.worn[i].round } else { plain_round(gun_of(s.pro.worn[i].id).cal) }
+        s.pro.worn[i].round = round
+        let has = bag_count(s.pro.pack, round)
+        let most = s.defs[round.to_u64()].stack
+        if has < most { let _ = s.give(round, most - has) }
+    }
+    s.me.reload = 0.0
+}
+
+/// Tidy pockets: like with like, in the order of the item table.
+pub fn Sim.tidy(mut s: Sim) {
+    if s.phase != .Raid { return }
+    let _ = stash_sort(s.defs, mut s.pro.pack, [])
+}
+
+/// Which slot of the pockets holds this, or -1.
+pub fn Sim.slot_of(s: Sim, id: u32) -> i64 {
+    for i in 0..s.pro.pack.len() { if s.pro.pack[i].id == id { return i.to_i64() } }
+    -1
+}
+
+/// All of one kind out of the pockets and onto the ground.
+pub fn Sim.shed(mut s: Sim, id: u32) -> bool {
+    let any = false
+    for i in 0..s.pro.pack.len() { if s.pro.pack[i].id == id && id != 0 { if s.drop(.Pack, i) { any = true } } }
+    any
+}
+
+/// Take off what is worn and empty the pockets, then put this on instead: up to six things to wear and any number to carry.
+pub fn Sim.equip(mut s: Sim, worn: [Item], pack: [Item]) {
+    if !s.god { return }
+    s.open = -1
+    s.pro.pack = bag(POCKETS.to_u64() + 16)
+    for i in 0..s.pro.worn.len() { s.pro.worn[i] = EMPTY }
+    for it in worn {
+        let w = worn_slot(s.defs[it.id.to_u64()].kind)
+        if w < 0 { continue }
+        let k = if w == 0 && s.pro.worn[0].id != 0 { 1u64 } else { w.to_u64() }
+        s.pro.worn[k] = it
+    }
+    s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
+    for it in pack { let _ = bag_add(s.defs, mut s.pro.pack, it) }
+    s.me.slot = if s.pro.worn[0].id == 0 && s.pro.worn[1].id != 0 { 1 } else { 0 }
+    s.steady_hands()
+    s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
+}
+
+/// Put on an outfit from the wardrobe, owned or not. The real wardrobe is elsewhere and none the wiser.
+pub fn Sim.dress(mut s: Sim, i: u32) { if s.god && i.to_u64() < OUTFITS.len() { s.pro.clothes = s.pro.clothes & ~255u32 | i } }
+
+// ── company ─────────────────────────────────────────────────────────────────────────────────────
+
+/// Is there room for one more?
+pub fn Sim.room_for_one(s: Sim) -> bool { s.living() < CROWD && s.mobs.len() < 160 }
+
+/// An enemy in one exact spot, or the nearest there is to it.
+pub fn Sim.summon_at(mut s: Sim, kind: u32, x: f32, z: f32, post: u32) -> bool {
+    if !s.god || kind >= BREEDS.len().to_u32() || !s.room_for_one() { return false }
+    let p = s.clear_spot(x, z)
+    s.add_mob(kind, p.x, p.z, p.x, p.z, 6.0, post)
+    true
+}
+
+/// The living enemy nearest to a spot, or -1.
+pub fn Sim.nearest_foe(s: Sim, x: f32, z: f32) -> i64 {
+    let best: f32 = 9999.0
+    let who = -1i64
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].mood == .Dead { continue }
+        let d = dist(s.mobs[i].x, s.mobs[i].z, x, z)
+        if d < best { best = d; who = i.to_i64() }
+    }
+    who
+}
+
+/// Send everyone to sleep, or wake them.
+pub fn Sim.lullaby(mut s: Sim, on: bool) {
+    if !s.god { return }
+    for m in mut s.mobs { if m.post != DUMMY && m.mood != .Dead { m.post = if on { ASLEEP } else if m.post == ASLEEP { 0 } else { m.post } } }
+}
+
+/// Tell everyone where the dodo is. With `fight` they need no telling twice.
+pub fn Sim.rouse(mut s: Sim, fight: bool) {
+    if !s.god { return }
+    s.lullaby(false)
+    // Neither would last a tick otherwise.
+    s.cheat.on = s.cheat.on & ~(C_CALM | C_FREEZE | (if fight { C_HIDDEN } else { 0 }))
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].mood == .Dead || s.mobs[i].post == DUMMY { continue }
+        s.mobs[i].lx = s.me.x
+        s.mobs[i].lz = s.me.z
+        s.mobs[i].gx = s.me.x
+        s.mobs[i].gz = s.me.z
+        s.mobs[i].notice = if fight { 1.0 } else { 0.7 }
+        s.mobs[i].going = true
+        s.mobs[i].repath = 0.0
+        s.turn_mood(i, if fight { .Combat } else { .Investigate })
+    }
+    s.emit(.Alert, s.me.x, s.me.z, 0.0, 0.0)
+}
+
+/// Everyone lies down. Answers how many.
+pub fn Sim.fell_all(mut s: Sim) -> u32 {
+    if !s.god { return 0 }
+    let n: u32 = 0
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].mood == .Dead { continue }
+        s.mobs[i].hp = 0.0
+        s.fell(i, 0.0, 1.0)
+        n += 1
+    }
+    n
+}
+
+/// The place's own staff again, all alive.
+pub fn Sim.restaff(mut s: Sim) {
+    if !s.god { return }
+    s.dismiss()
+    if s.world.map == LAB { for kind in [CLERK, CLERK, AUDITOR, MACAQUE, BOAR] { let _ = s.summon(kind) }; return }
+    s.fill_posts()
+}
+
+/// The same, with every dial where a command could have put it.
+pub fn Cheat.sound(c: Cheat) -> Cheat { Cheat { on: c.on, pace: if c.pace >= 0.25 && c.pace <= 4.0 { c.pace } else { 1.0 }, power: if c.power >= 0.1 && c.power <= 100.0 { c.power } else { 1.0 }, tough: if c.tough >= 0.1 && c.tough <= 20.0 { c.tough } else { 1.0 } } }
+
+/// All that is in the pockets into one bundle beside the dodo.
+pub fn Sim.box_up(mut s: Sim) -> bool {
+    if !s.god { return false }
+    let b: Vec<Item> = []
+    for it in s.pro.pack { if it.id != 0 { b.push(it) } }
+    if b.len() == 0 { return false }
+    while b.len() < 8 { b.push(EMPTY) }
+    s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
+    let n = b.len().to_u32()
+    let p = s.clear_spot(s.me.x + s.me.yaw.sin() * 1.3, s.me.z + s.me.yaw.cos() * 1.3)
+    s.caches.push(Cache { kind: 7, x: p.x, z: p.z, yaw: s.me.yaw, items: move b, known: n, search: 0.0, breed: PUT_DOWN })
+    s.emit(.Drop, p.x, p.z, 0.0, 0.0)
+    true
+}

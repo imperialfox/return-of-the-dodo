@@ -18,7 +18,7 @@ export class Input {
       if (field && document.activeElement === field) {
         // The key that opened the wiki may still be down.
         if (e.repeat && k !== undefined && this.held[k >> 5] >>> (k & 31) & 1) { e.preventDefault(); return; }
-        if (e.isComposing || ![38, 39, 42, 43].includes(k)) { if (k === 37) e.preventDefault(); return; }
+        if (e.isComposing || !([38, 39, 42, 43].includes(k) || k === 37 && this.tabs)) { if (k === 37) e.preventDefault(); return; }
         // On a phone, Enter only puts the keyboard away, so the answers can be seen.
         if (k === 39 && this.thumbs) { e.preventDefault(); field.blur(); return; }
       }

@@ -97,6 +97,9 @@ pub struct Scene {
     pub bright: f32, pub dead: f32, pub turned: f32, pub pace: f32
     /// Lightning, gunfire and hits glow instead of flashing.
     pub calm: bool
+    /// From the command line, for the test room: how big the dodo is drawn, and whether it sees in the dark.
+    pub dodo_size: f32
+    pub owl: bool
     pub rng: sim.Rng
     pub bits: Vec<Bit>
     /// Rupees on their way into a pocket.
@@ -137,7 +140,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false,
+        aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, dodo_size: 1.0, owl: false,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], stained: 0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -379,6 +382,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     lz /= ll
     let (sr, sg, sb): (f32, f32, f32) = if nest { (0.50, 0.36, 0.23) } else if home { (0.10, 0.09, 0.08) } else if s.hour == 0 { (3.1, 2.75, 2.15) } else if s.hour == 1 { (3.5, 2.55, 1.55) } else { (2.6, 1.35, 0.80) }
     let (ar, ag, ab): (f32, f32, f32) = if s.world.map == sim.MILL { let k = (1.0 + c.bright * 0.75) * (1.0 - c.dead * 0.6); (0.20 * k, 0.21 * k, 0.28 * k) } else if nest { (0.17, 0.19, 0.29) } else if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.50, 0.66, 0.86) } else if s.hour == 1 { (0.50, 0.58, 0.80) } else { (0.36, 0.40, 0.68) }
+    if c.owl && s.god { ar = sim.maxf(ar, 0.95); ag = sim.maxf(ag, 1.05); ab = sim.maxf(ab, 1.0) }
     let (gr, gg, gb): (f32, f32, f32) = if nest { (0.17, 0.10, 0.06) } else if home { (0.13, 0.09, 0.06) } else if s.hour == 2 { (0.30, 0.18, 0.13) } else { (0.36, 0.29, 0.18) }
     let sun = 1.0 - storm * 0.80
     let gloom = 1.0 - storm * 0.42
@@ -564,7 +568,9 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         c.draw(M_GOODS + sim.B_POWDER + q.what, M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.06, q.z).yaw(q.tx * 2.0 + q.tz).pitch(if q.down { 1.45 } else { spin }).size(0.72), PLAIN, true)
         if q.grip is .Some(_) { c.draw(M_GOO, M.at(q.x, s.world.y(q.x, q.z) + q.y + 0.1, q.z).yaw(q.tx), PLAIN, true) }
     }
+    let first = c.inst.len()
     c.dodo(s, if s.phase == .Base { c.seat } else { s.home }, px, py, pz, dt)
+    if c.dodo_size != 1.0 && s.god { c.grow(first, px, py, pz) }
     c.friends(mut s, alpha, dt)
     if s.phase == .Base { c.callers(mut s, dt) }
     c.pocket(s, px, py, pz, dt)
@@ -578,6 +584,21 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.bright = if s.lit() { sim.minf(sim.mix(c.bright, 1.0, sim.ease(1.6, dt)), 1.0 - c.dead) } else { 0.0 }
     c.shine(px, pz, !s.world.outdoors(), if !s.world.outdoors() { 1.0 } else if s.hour == 2 { 0.9 } else { 0.25 + s.storm() * 0.7 })
     c.gather()
+}
+
+/// Draw everything from `first` on larger or smaller, about a spot on the ground.
+priv fn Scene.grow(mut c: Scene, first: u64, x: f32, y: f32, z: f32) {
+    let k = c.dodo_size
+    let at: [f32; 3] = [x, y, z]
+    let i = first
+    while i + INST <= c.inst.len() {
+        // Three rows of a matrix: three numbers that turn and stretch, and one that places.
+        for r in 0..3u64 {
+            for q in 0..3u64 { c.inst[i + r * 4 + q] = c.inst[i + r * 4 + q] * k }
+            c.inst[i + r * 4 + 3] = at[r] + (c.inst[i + r * 4 + 3] - at[r]) * k
+        }
+        i += INST
+    }
 }
 
 /// Before the looking-glass the camera comes down to a dodo's height, and the dodo turns round slowly to be seen from all sides.
