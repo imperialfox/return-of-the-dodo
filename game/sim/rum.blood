@@ -58,7 +58,7 @@ fn proofed(it: Item, g: GunDef) -> GunDef {
 fn Sim.spike(mut s: Sim, i: u64, flavour: u32, dx: f32, dz: f32) {
     if flavour == 0 || s.mobs[i].mood == .Dead || is_target(s.mobs[i].post) { return }
     let kind = s.mobs[i].kind
-    if flavour == SPICED { s.mobs[i].burn = .Some(BURNS) }
+    if flavour == SPICED { s.mobs[i].burn = .Some(BURNS); if s.seats.len() > 0 { s.mobs[i].lit = .Some(s.at.to_u32()) } }
     else if flavour == OVERPROOF {
         // Boars and bosses can hold it.
         if heavy(kind) || s.is_down(i) { return }
@@ -82,6 +82,8 @@ pub fn Sim.alight(s: Sim, i: u64) -> bool { if s.mobs[i].burn is .Some(t) { t > 
 fn Sim.smoulder(mut s: Sim, i: u64, dt: f32) {
     let .Some(t) = s.mobs[i].burn else { return }
     s.mobs[i].burn = if t > dt { .Some(t - dt) } else { .None }
+    // Whoever lit it is paid for it.
+    if s.mobs[i].lit is .Some(k) && s.seats.len() > 0 { s.sit(k.to_u64()) }
     let was = s.mobs[i].hp
     s.mobs[i].hp = was - BURN * dt
     s.halfway(i, was)

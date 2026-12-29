@@ -506,7 +506,10 @@ pub fn Sim.start_over(mut s: Sim, kits: [Profile]) {
     house.coats = s.house.coats
     house.goes = s.house.goes + 1
     house.lines = s.house.lines.clone()
-    s.deploy_crew(blend(s.seed, ticks, 77), kits, home, pvp)
+    if s.horde.len() > 0 {
+        let night = Sim.night_crew(blend(s.seed, ticks, 77), s.horde[0].goal, kits, home, pvp)
+        s = move night
+    } else { s.deploy_crew(blend(s.seed, ticks, 77), kits, home, pvp) }
     for q in done { s.sit(q.seat); s.me = q.me; s.pro = q.pro.clone(); s.phase = q.phase; s.tally = q.tally.clone() }
     s.sit(home)
     s.house = move house

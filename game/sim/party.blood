@@ -233,7 +233,7 @@ pub fn Party.settle(mut p: Party, mut guess: Sim) {
 }
 
 @overflow(wrap)
-priv fn stir(h: u32, v: u32) -> u32 { ((h ^ v) * 16777619) ^ (h >> 15) }
+fn stir(h: u32, v: u32) -> u32 { ((h ^ v) * 16777619) ^ (h >> 15) }
 
 /// One number for everything that has to be the same in every copy.
 pub fn Sim.print(mut s: Sim) -> u32 {
@@ -251,6 +251,7 @@ pub fn Sim.print(mut s: Sim) -> u32 {
         h = stir(h, if s.pro.known is .Some(k) { k } else { 0 })
     }
     s.sit(s.home)
+    if s.horde.len() > 0 { h = stir(h, s.night_print()) }
     for q in s.world.frail { if q.hurt > 0.0 { h = stir(h, q.hurt.to_bits()) } }
     for q in s.traps { h = stir(stir(h, q.x.to_bits()), q.z.to_bits()) }
     stir(stir(stir(stir(h, s.doors), s.kegs), s.steam.to_bits()), s.boat.to_bits())

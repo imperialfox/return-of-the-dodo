@@ -64,14 +64,14 @@ pub fn Sim.motor_ask(s: Sim) -> Ask {
 pub fn Sim.work_motor(mut s: Sim) {
     if s.steamed() {
         s.horde[0].power = true
-        s.say("The engine turns over. Lights, tea and the bench.")
+        s.say_all("The engine turns over. Lights, tea and the bench.")
         s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
         s.emit(.Engine, s.me.x, s.me.z, 2.0, 0.0)
         return
     }
     if s.firing() { s.restart(S_ENGINE); return }
     s.begin_drill(S_ENGINE)
-    s.say("The fire is lit, and they have heard it. Keep them off the engine until there is steam.")
+    s.say_all("The fire is lit, and they have heard it. Keep them off the engine until there is steam.")
     s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
     s.emit(.Engine, s.me.x, s.me.z, 0.0, 0.0)
 }
@@ -81,7 +81,7 @@ fn Sim.full_steam(mut s: Sim) {
     let .Some(m) = s.horde[0].motor else { return }
     m.ready = true
     s.horde[0].motor = .Some(m)
-    s.say("Full steam. Throw the lever.")
+    s.say_all("Full steam. Throw the lever.")
 }
 
 /// Walking over a piece is enough to have it.
@@ -94,7 +94,7 @@ pub fn Sim.motor_tick(mut s: Sim) {
         m.got |= 1u32 << k
         s.horde[0].motor = .Some(m)
         let n = s.gears_left()
-        s.say(if n > 0 { "The ${GEARS[k.to_u64()]} for the engine. ${n} more to find." } else { "The ${GEARS[k.to_u64()]}. That is all of it: get the engine going." })
+        s.say_all(if n > 0 { "The ${GEARS[k.to_u64()]} for the engine. ${n} more to find." } else { "The ${GEARS[k.to_u64()]}. That is all of it: get the engine going." })
         s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
     }
 }

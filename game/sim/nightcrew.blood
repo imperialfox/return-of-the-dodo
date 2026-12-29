@@ -1,0 +1,203 @@
+/// Several dodos on one night shift.
+///
+/// The mill, its gates, its engine and the syrup boiler are everybody's. The purse, the teas, the streak and the gun on the bench are each dodo's own:
+/// they stand in `Horde` for whoever is sitting and wait in the seats for the rest, so that the rules can go on being written about one dodo.
+/// More dodos bring more staff. One that goes down loses its syrup, and one that nobody helps up is out of it until the shift is over.
+namespace sim
+
+/// What a dodo has of a night that the others have not.
+pub struct Own {
+    pub teas: u32
+    pub cups: u32
+    pub calm: f32
+    pub earned: u32
+    pub run: Option<Run>
+    pub shops: Option<Vec<Craft>>
+}
+fn new_own() -> Own { Own { teas: 0, cups: 0, calm: 0.0, earned: 0, run: .None, shops: .None } }
+
+/// Tenths of a shift that every dodo after the first adds to it.
+const CROWD_MORE: u32 = 6
+/// How many more of the staff each of them has up at once, as a share. Never more than `PACKED`, which is what a phone can draw:
+/// whoever does not fit makes the rest harder to kill instead, by this much of what is missing.
+const UP_MORE: f32 = 0.35
+const SQUEEZE: f32 = 0.35
+/// How much sooner the next one comes up for each of them.
+const SOONER: f32 = 0.5
+
+/// Going by `sit`: this seat's things for those of whoever was sitting.
+fn Sim.own_night(mut s: Sim, i: u64) {
+    std.mem.swap(mut s.horde[0].teas, mut s.seats[i].night.teas)
+    std.mem.swap(mut s.horde[0].cups, mut s.seats[i].night.cups)
+    std.mem.swap(mut s.horde[0].calm, mut s.seats[i].night.calm)
+    std.mem.swap(mut s.horde[0].earned, mut s.seats[i].night.earned)
+    std.mem.swap(mut s.horde[0].run, mut s.seats[i].night.run)
+    std.mem.swap(mut s.horde[0].shops, mut s.seats[i].night.shops)
+}
+
+/// A night for several. The first dodo started it, and the difficulty is theirs. Only `home` differs between copies.
+/// They come as they look, and with nothing of what they own.
+pub fn Sim.night_crew(seed: u64, goal: u32, crew: [Profile], home: u64, pvp: bool) -> Sim {
+    let s = Sim.night_shift(seed, goal, crew[0].level)
+    let n = if crew.len() > CREW { CREW } else { crew.len() }
+    s.pro.look = crew[0].look
+    s.pvp = pvp
+    s.host_level = crew[0].level
+    let at = p2(s.me.x, s.me.z)
+    // The first is already standing. Slot 0 only holds its place.
+    s.seats.push(new_seat(at, new_profile()))
+    for i in 1..n {
+        let pro = new_profile()
+        pro.look = crew[i].look
+        pro.level = crew[i].level
+        s.seats.push(new_seat(s.beside(at, i), move pro))
+        s.sit(i)
+        s.me.yaw = PI
+        s.dirty = false
+        s.clock_on()
+    }
+    s.sit(0)
+    s.seen = Vec.filled<u32>(n, 0)
+    // Before the first tick everybody was where they start.
+    for k in 0..TRAIL { s.ticks = k; s.remember() }
+    s.ticks = 0
+    s.home = if home < n { home } else { 0 }
+    s.sit(s.home)
+    move s
+}
+
+// ── more staff for more dodos ───────────────────────────────────────────────────────────────────
+
+/// How many dodos this shift was made for. One that has gone home, or whose player is away, counts no longer from the next.
+pub fn Sim.heads(s: Sim) -> u32 { if s.seats.len() == 0 || s.horde.len() == 0 { 1 } else if s.horde[0].heads is .Some(n) { n } else { s.crew().to_u32() } }
+fn Sim.count_heads(mut s: Sim) {
+    if s.seats.len() == 0 { return }
+    let n: u32 = 0
+    for i in 0..s.seats.len() { if s.live(i) && !(i < s.away.len() && s.away[i]) { n += 1 } }
+    s.horde[0].heads = .Some(if n > 0 { n } else { 1 })
+}
+priv fn Sim.wanted_up(s: Sim, round: u32) -> f32 { floor_of(round).to_f32() * (1.0 + UP_MORE * (s.heads() - 1).to_f32()) }
+/// How many of them are up at once.
+pub fn Sim.most_up(s: Sim, round: u32) -> u32 { if s.heads() == 1 { floor_of(round) } else { minof(s.wanted_up(round).to_u32(), PACKED) } }
+/// How much sooner they come than for one.
+fn Sim.rush(s: Sim) -> f32 { 1.0 + SOONER * (s.heads() - 1).to_f32() }
+/// What those who found no room are worth in the health of the rest.
+fn Sim.squeezed(s: Sim, round: u32) -> f32 { if s.heads() == 1 { 1.0 } else { 1.0 + maxf(s.wanted_up(round) / PACKED.to_f32() - 1.0, 0.0) * SQUEEZE } }
+
+// ── who is near what ────────────────────────────────────────────────────────────────────────────
+
+/// Is anybody but whoever is sitting on their feet this near?
+fn Sim.friend_near(s: Sim, x: f32, z: f32, r: f32) -> bool {
+    for i in 0..s.seats.len() { if i != s.at && s.up(i) { let p = s.spot(i); if dist(x, z, p.x, p.z) < r { return true } } }
+    false
+}
+/// The first dodo on its feet that is this near.
+fn Sim.first_near(s: Sim, x: f32, z: f32, r: f32) -> Option<u64> {
+    for i in 0..s.crew() { if s.up(i) { let p = s.spot(i); if dist(x, z, p.x, p.z) < r { return .Some(i) } } }
+    .None
+}
+/// The dodo nearest to a place, whatever has become of it.
+fn Sim.closest(s: Sim, x: f32, z: f32) -> u64 {
+    let who = s.at
+    let best: f32 = 9999.0
+    for i in 0..s.seats.len() { let p = s.spot(i); let d = dist(x, z, p.x, p.z); if d < best { best = d; who = i } }
+    who
+}
+/// Sit down one that is on its feet, any of them: the next of the staff comes up for that one.
+fn Sim.somebody(mut s: Sim) {
+    if s.seats.len() == 0 { return }
+    let list: Vec<u64> = []
+    for i in 0..s.seats.len() { if s.up(i) { list.push(i) } }
+    if list.len() > 0 { let k = s.rng.pick(list.len()); s.sit(list[k]) }
+}
+/// The open drain that is furthest from everybody.
+fn Sim.roomiest(s: Sim) -> u64 {
+    let who: u64 = 0
+    let best: f32 = -1.0
+    for i in 0..s.world.posts.len() {
+        let p = s.world.posts[i]
+        if !s.mill_open(p.mix) { continue }
+        let near: f32 = 999.0
+        for k in 0..s.crew() { let q = s.spot(k); if s.up(k) { near = minf(near, dist(p.x, p.z, q.x, q.z)) } }
+        if near > best { best = near; who = i }
+    }
+    who
+}
+
+// ── out of it until the shift is over ───────────────────────────────────────────────────────────
+
+/// Is this dodo out of it until the shift is over? It is still part of the night, and touches nothing.
+pub fn Sim.sits_out(s: Sim, i: u64) -> bool { s.horde.len() > 0 && (if s.horde[0].out is .Some(b) { (b >> i.to_u32()) & 1 == 1 } else { false }) }
+
+/// Whoever is sitting has gone down, and what syrup it had goes with it. The boiler stays, so there is more to be had.
+fn Sim.spill_syrup(mut s: Sim) {
+    if s.horde.len() == 0 { return }
+    s.horde[0].calm = 0.0
+    if !s.tea(TEA_HEALTH) { return }
+    s.horde[0].teas &= ~(1u32 << TEA_HEALTH)
+    s.say("There goes your syrup. The boiler has more.")
+}
+
+/// Nobody came in time.
+fn Sim.sit_out(mut s: Sim) {
+    s.horde[0].out = .Some((s.horde[0].out ?? 0) | 1u32 << s.at.to_u32())
+    s.me.dead = true
+    s.me.hp = 0.0
+    s.me.swap = 0.0
+    s.open = -1
+    // A tin once dipped stays dipped. Tea does not keep.
+    s.horde[0].teas &= 1u32 << DIPPED
+    s.horde[0].run = .None
+    s.emit(.Death, s.me.x, s.me.z, 0.0, 0.0)
+    s.say("You are out until this shift is over. Your guns and rupees are safe.")
+    for i in 0..s.seats.len() { if i != s.at { s.seats[i].notes.push("A friend is out for this shift. See it through and they are back.") } }
+}
+
+/// Those who are out come back when it is quiet, and go home when nobody is left to end the shift for them.
+fn Sim.out_tick(mut s: Sim, hope: bool) {
+    if (s.horde[0].out ?? 0) == 0 { return }
+    if hope { if s.horde[0].rest > 0.0 { s.bring_back() }; return }
+    for i in 0..s.seats.len() { if s.sits_out(i) && s.live(i) { s.sit(i); let cause = s.tally.cause.clone(); s.die(cause) } }
+    s.horde[0].out = .None
+}
+
+/// The shift is over: everybody who was out of it is back, beside a friend, with what they had but the tea.
+fn Sim.bring_back(mut s: Sim) {
+    if (s.horde[0].out ?? 0) == 0 { return }
+    let at = s.world.starts[0]
+    for i in 0..s.seats.len() { if s.up(i) { at = s.spot(i); break } }
+    for i in 0..s.seats.len() {
+        if !s.sits_out(i) || !s.live(i) { continue }
+        s.sit(i)
+        let slot = s.me.slot
+        s.me = new_player(s.beside(at, i))
+        s.me.slot = slot
+        s.me.yaw = PI
+        s.me.hp = s.max_hp()
+        s.horde[0].calm = 0.0
+        s.say("Back on the shift. The tea is cold, the rest is yours.")
+        s.emit(.Healed, s.me.x, s.me.z, 0.0, 0.0)
+    }
+    s.horde[0].out = .None
+}
+
+
+/// All of a night that has to be the same in every copy, as one number.
+fn Sim.night_print(mut s: Sim) -> u32 {
+    let h: u32 = 2166136261
+    let q = s.horde[0].clone()
+    for v in [q.round, q.left, q.laid, q.dry, if q.power { 1 } else { 0 }, q.heads ?? 0, q.out ?? 0, q.under ?? 99, q.lint ?? 99] { h = stir(h, v) }
+    for v in [q.due, q.rest, q.sure, q.idle, q.brim ?? 0.0] { h = stir(h, v.to_bits()) }
+    for e in q.eggs { h = stir(stir(stir(h, e.kind), e.x.to_bits()), e.t.to_bits()) }
+    if q.boiler is .Some(b) { h = stir(h, b.got | (if b.built { 8 } else { 0 })) }
+    if q.motor is .Some(m) { h = stir(h, m.got | (if m.ready { 8 } else { 0 })) }
+    if q.drills is .Some(l) { for d in l { h = stir(stir(stir(h, d.kind), d.t.to_bits()), d.blows) } }
+    for i in 0..s.crew() {
+        s.sit(i)
+        let r = s.run()
+        for v in [s.horde[0].teas, s.horde[0].cups, s.horde[0].earned, r.hits, r.bar, r.chain, r.twice.to_bits(), s.horde[0].calm.to_bits()] { h = stir(h, v) }
+        if s.horde[0].shops is .Some(l) { for c in l { h = stir(stir(stir(h, c.kind), c.gun.id), c.t.to_bits()) } }
+    }
+    s.sit(s.home)
+    h
+}
