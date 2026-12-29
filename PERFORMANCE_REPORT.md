@@ -76,7 +76,9 @@ Settings has a Graphics page with seven levels and Automatic. `LEVELS` in `web/g
 
 **Pictures a second** (`Settings.cap`) uses the same clock as Saver's 60 (`Host.every`). While it is on, lateness is judged against the limit and by the average wait, because 60 on a screen of 90 comes as one refresh and two by turns. Without that, Saver and a limit of 60 would have looked like a slow card there and lost dots.
 
-Automatic starts at High, softens the picture in small steps, and only then goes to Balanced, Low and Saver. No level has been timed on the Mac or an iPhone, and heat on a phone is unknown.
+Automatic starts at High, softens the picture in small steps, and only then goes to Balanced, Low and Saver. Since the evening of 2026-12-29 it goes on from where it ended last time on that machine (`Host.known`, kept as `rung` in the store once a step has lasted 10 seconds), and a phone nobody has played on begins at half the dots. It still climbs whenever there is room.
+
+Why: the first iPhone raid on the new looks (record my942m8i5px8, 2026-12-29 19:40) ran at 28 pictures a second in its first minute and 45 in the second. It stood at the best picture, which takes that phone 51 to 54 ms, until second 26, and then went down to the plainest step, where it stayed. Each visit repeated that. The plainest step itself is not quick enough for 60 in a raid, though it is at the Nest (59). A raid there has 800 to 1,050 thousand triangles, shadows included, against 340 at the Nest; whether triangles or something else holds it back is not known. From here on a line in `runs` also says how long pictures took at each step (`rungs`: step, pictures, middle in ms) and whether the page had been touched yet (`greeted`), since Safari's engine allows 30 a second before that. `loaded` no longer grows when the page is put aside right after loading.
 
 ### Fewer dots, kept crisp (2026-12-29)
 

@@ -3,10 +3,10 @@ const { open } = require('./driver.cjs');
 (async () => {
   const g = await open(); let bad = 0; await g.step(2);
   // `cost` is the milliseconds a picture takes at each rung, or a function of rung and seconds; `extra` may add to a picture, and say how much was our own work.
-  const run = (cost, hz, seconds = 60, extra = '() => [0, 0]', drift = false, untouched = false, level = 0) => g.page.evaluate(([cost, hz, seconds, extra, drift, untouched, level]) => {
+  const run = (cost, hz, seconds = 60, extra = '() => [0, 0]', drift = false, untouched = false, level = 0, from = 0) => g.page.evaluate(([cost, hz, seconds, extra, drift, untouched, level, from]) => {
     const d = window.dodo, tick = 1000 / hz, more = eval(extra), of = typeof cost === 'string' ? eval(cost) : (r) => cost[r];
-    d.state[4] = level; d.greeted = () => !untouched; d.quick = hz > 60 ? 9 : 0; d.obey(32);
-    const seen = [0], when = [0], spent = [];
+    d.state[4] = level; d.greeted = () => !untouched; d.quick = hz > 60 ? 9 : 0; d.known = from; d.obey(32);
+    const seen = [d.rung], when = [0], spent = [];
     for (let i = 0, t = 0; t < seconds; i++) {
       const [add, ours] = more(i, d.rung), c = of(d.rung, t) * (0.94 + 0.12 * ((i * 7) % 10) / 10) + add; // pictures vary a little
       const dt = (drift ? Math.max(tick, c) : Math.max(1, Math.ceil(c / tick)) * tick) / 1000; t += dt; // Safari does not wait for the next refresh
@@ -16,7 +16,7 @@ const { open } = require('./driver.cjs');
     }
     let rung = 0; spent.forEach((v, k) => { if (v > (spent[rung] || 0)) rung = k; });
     return { rung, seen, when, end: d.rung }; // rung: where it spent most of the second half
-  }, [typeof cost === 'function' ? String(cost) : cost, hz, seconds, String(extra), drift, untouched, level]);
+  }, [typeof cost === 'function' ? String(cost) : cost, hz, seconds, String(extra), drift, untouched, level, from]);
   const check = (ok, name, r) => { if (!ok) bad++; console.log(ok ? 'pass ' : 'FAIL ', `pace: ${name}`, `(settles at ${r.rung}, by way of ${r.seen} at ${r.when} s)`); };
   const is = async (name, cost, hz, want) => { const r = await run(cost, hz); check(r.rung === want, name, r); };
   const quick = [6, 5.5, 5, 4.5, 4, 4, 3, 2], heavy = [40, 36, 33, 29, 26, 22, 15, 10];
@@ -39,6 +39,19 @@ const { open } = require('./driver.cjs');
   check(r.seen.length === 1, 'the 30 a second Safari allows before the first tap is not held against the card', r);
   r = await run([34, 29, 26, 23.5, 21.5, 21, 20.5, 16.5], 60, 120, undefined, true);
   check(r.rung === 7 && r.when.length < 20, 'an iPhone, as recorded, goes past the steps that help little to the one that helps', r);
+  // Automatic goes on from where it ended last time.
+  const phone = [54, 48, 42, 36, 30, 28, 24, 16];
+  r = await run(phone, 60, 60, undefined, true, false, 0, 4);
+  check(r.rung === 7 && r.when.find((t, i) => r.seen[i] === 7) <= 6, 'a phone that begins at half the dots is where it must be within seconds', r);
+  r = await run(phone, 60, 60, undefined, true, false, 0, 7);
+  check(r.rung === 7 && r.seen[0] === 7 && Math.min(...r.seen) === 6, 'a phone played on before begins where it ended', r);
+  r = await run(quick, 60, 60, undefined, false, false, 0, 4);
+  check(r.end === 0 && r.when[r.when.length - 1] < 30, 'a quick card that begins too low is back at the best picture in half a minute', r);
+  r = await run(heavy, 60, 60, undefined, false, false, 1, 4);
+  check(r.seen[0] === 0, 'a level somebody chose still begins at its best', r);
+  await run(phone, 60, 60, undefined, true);
+  const kept = await g.page.evaluate(async () => { await new Promise((ok) => setTimeout(ok, 200)); return [window.dodo.known, await window.dodo.store.get('rung')]; });
+  if (kept.join() !== '7,7') bad++; console.log(kept.join() === '7,7' ? 'pass ' : 'FAIL ', 'pace: the step that lasted is remembered', JSON.stringify(kept));
   r = await run([20, 18, 15, 13, 11, 11, 9, 8], 60, 600);
   check(r.rung === 2 && r.when.length < 30 && r.when.filter((t) => t > 300).length <= 8, 'tries at sharper that fail grow rare', r);
   r = await run(quick, 60, 60, (i, k) => [k === 0 && i % 6 === 0 ? 20 : 0, 2]);
@@ -80,7 +93,7 @@ const { open } = require('./driver.cjs');
     const d = window.dodo, ask = window.requestAnimationFrame, start = performance.now() + 1000, tick = 1000 / hz; let n = 0, worst = 0, was = 0; const gaps = [];
     window.requestAnimationFrame = () => 0; d.frame = () => { n++; }; d.meter.picture = (t) => { if (was) gaps.push(t - was); was = t; };
     const pace = d.pace; d.pace = function (dt) { pace.call(this, dt, 0); worst = Math.max(worst, this.rung); };
-    d.state[4] = quality; d.state[16] = cap; d.quick = hz > 60 ? 9 : 0; d.obey(32); d.last = start; d.due = 0;
+    d.state[4] = quality; d.state[16] = cap; d.quick = hz > 60 ? 9 : 0; d.known = 0; d.obey(32); d.last = start; d.due = 0;
     let t = start; while (t < start + 30000) { const before = n; t += tick; d.loop(t); if (n > before) t += Math.max(0, Math.ceil(cost[Math.min(d.rung, cost.length - 1)] / tick) - 1) * tick; }
     window.requestAnimationFrame = ask; delete d.frame; delete d.pace; delete d.meter.picture; d.state[16] = 0; d.state[4] = 0; d.last = performance.now(); d.due = 0; d.obey(32);
     return { rate: Math.round(n / 3) / 10, worst, even: gaps.slice(5).every((v) => Math.abs(v - gaps[9]) < 1) };
