@@ -1,0 +1,36 @@
+/// Finding the ways out: signposts that point to them, and a map that shows only those this dodo has seen.
+namespace sim
+
+/// Where the signs stand, and which way out each is about: the map, the number of the exit, and the place. Two for each, beside
+/// the way there from the middle of the island. They are for looking at: nothing stops at them, so no patrol or save minds them.
+pub const SIGNS: [(u32, u32, f32, f32); 18] = [
+    (0, 0, -38.4, -12.9), (0, 0, -20.9, -5.6), (0, 1, 36.0, -5.1), (0, 1, 14.7, -2.9), (0, 2, 6.3, -35.9), (0, 2, 3.9, -13.8),
+    (3, 0, -38.5, -12.0), (3, 0, -21.4, -6.0), (3, 1, 36.8, 2.9), (3, 1, 15.8, 2.9), (3, 2, 13.9, -34.8), (3, 2, 13.1, -14.3),
+    (REEF, 0, -25.4, -18.8), (REEF, 0, -13.0, -7.5), (REEF, 1, -33.0, 5.0), (REEF, 1, -17.2, -2.3), (REEF, 2, 27.5, -21.5), (REEF, 2, 20.0, -8.5),
+]
+
+/// A way out this near is noticed whichever way the dodo faces, and one this far off if it looks that way, in metres.
+const NOTICED: f32 = 18.0
+const SPOTTED: f32 = 28.0
+
+/// Four ways out to a map, a bit each, and eight maps to the number.
+priv fn way_bit(map: u32, i: u64) -> u32 { 1u32 << (map * 4 + i.to_u32()) }
+
+pub fn Profile.knows(p: Profile, map: u32, i: u64) -> bool { if p.ways is .Some(k) { map < 8 && k & way_bit(map, i) != 0 } else { false } }
+
+/// Is this one drawn on the map? On Gentle all of them are.
+pub fn Profile.charted(p: Profile, map: u32, i: u64) -> bool { p.level == 0 || p.knows(map, i) }
+
+/// Whoever is sitting looks about. What it finds stays on its map for good.
+pub fn Sim.look_for_ways(mut s: Sim) {
+    if s.god || s.me.dead || s.house.game.on() || s.world.map >= 8 { return }
+    for i in 0..s.world.exits.len() {
+        let e = s.world.exits[i]
+        let d = dist(e.x, e.z, s.me.x, s.me.z)
+        if d > SPOTTED || s.pro.knows(s.world.map, i) { continue }
+        if !(d < NOTICED && s.world.sees(s.me.x, s.me.z, e.x, e.z)) && !s.can_see(e.x, e.z) { continue }
+        s.pro.ways = .Some((if s.pro.ways is .Some(k) { k } else { 0 }) | way_bit(s.world.map, i))
+        s.dirty = true
+        if s.pro.level != 0 && !s.is_first() { s.say("${place_of(s.world.map).ways[e.kind.to_u64()].0}: on your map from now on.") }
+    }
+}
