@@ -21,6 +21,7 @@ const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1
 
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
 const LADDER = [[3, 1], [3, 0.86], [3, 0.74], [3, 0.62], [3, 0.5], [2, 0.5], [1, 0.45], [0, 0.3]]; // which of LEVELS, and its share of the dots
+const EASE = [1, 0.86, 0.74, 0.62, 0.5]; // on a level somebody chose, only the dots give way in a busy moment, never an effect
 const CHOSEN = [, 3, 1, 0, 2, 4, 5]; // the level each setting stands for; High and Low were there first
 const SIXTY = 1000 / 60, FAST = 1000 / 120, FAST_FLOOR = 4; // the last rung worth stepping down to for more than 60 a second
 const GENTLE = 2; // down to here the softening is hard to see, so a few late pictures are reason enough
@@ -226,15 +227,15 @@ class Host {
     return true;
   }
 
-  /** Which of LEVELS to draw at, and its share of the dots: the player's choice, or how far Automatic has eased down. */
-  level(quality) { return quality ? [CHOSEN[quality], LEVELS[CHOSEN[quality]].share] : LADDER[this.rung]; }
+  /** Which of LEVELS to draw at, and its share of the dots: the player's choice, eased a little while pictures come late, or how far Automatic has gone down. */
+  level(quality) { return quality ? [CHOSEN[quality], EASE[Math.min(this.rung, EASE.length - 1)]] : LADDER[this.rung]; }
 
   draw(w, h, quality) {
     const r = this.r, dpr = Math.min(devicePixelRatio || 1, 3), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
     // The world has a budget of its own; the interface is always drawn at the screen's full size.
-    const [fx, share] = this.level(quality);
+    const [fx, part] = this.level(quality), share = quality ? LEVELS[fx].share : part;
     // Four samples a dot at the richest levels take more memory than a phone's browser lets a page have.
-    const budget = 2.4e6 * (matchMedia('(pointer: coarse)').matches ? Math.min(share, 1.5) : share);
+    const budget = 2.4e6 * (matchMedia('(pointer: coarse)').matches ? Math.min(share, 1.5) : share) * (quality ? part : 1);
     // Screens with room to spare get more than one drawn pixel per shown one, for finer edges.
     r.quality = fx; r.scale = Math.min(LEVELS[fx].top, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
     const timed = this.note(() => this.gauge.start(r.gl));
@@ -263,15 +264,16 @@ class Host {
    * `busy` is how much of the frame was our own work, in milliseconds.
    */
   pace(dt, busy = 0) {
-    if (this.state?.[4] !== 0) return;
+    const setting = this.state?.[4] ?? 0, chosen = setting !== 0;
+    if (setting !== this.judged) { this.judged = setting; this.afresh(); } // another level is another picture
     this.times.push(dt);
     if (busy > SIXTY * 0.7) this.ours++; // late because of our own work: a softer picture would not have helped
     if (this.times.length < LOOK) return;
     const spent = this.times.reduce((a, b) => a + b, 0);
     this.times.sort((a, b) => a - b);
     const mid = this.times[27] * 1000;
-    if (this.times[4] * 1000 < SIXTY * 0.8 && !this.settled) this.fast = true;
-    const reach = this.fast && this.rung <= FAST_FLOOR, goal = reach ? FAST : SIXTY, last = reach ? FAST_FLOOR : LADDER.length - 1;
+    if (this.times[4] * 1000 < SIXTY * 0.8 && !this.settled && !chosen) this.fast = true; // more than 60 is only worth giving something up for on Automatic
+    const reach = this.fast && this.rung <= FAST_FLOOR, goal = reach ? FAST : SIXTY, last = chosen ? EASE.length - 1 : reach ? FAST_FLOOR : LADDER.length - 1;
     const late = this.times.filter((v) => v * 1000 > goal * 1.5).length - this.ours;
     this.times = []; this.ours = 0; this.mid = mid; this.since += spent;
     // Safari holds a page inside another page to 30 a second until it is first touched. That says nothing about the card.
