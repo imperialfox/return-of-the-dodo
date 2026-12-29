@@ -221,6 +221,7 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
     let y = s.world.y(e.x, e.z)
     let far = sim.dist(e.x, e.z, s.me.x, s.me.z)
     match e.kind {
+        .Hat => c.unhat(s, e.a.to_u64(), e.b),
         .Shot => {
             let mine = e.a < 10.0
             let id = if mine { e.a.to_u32() } else { e.a.to_u32() - 10 }
@@ -453,6 +454,7 @@ priv fn Scene.prizes(mut c: Scene, s: sim.Sim, dt: f32) {
 pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha: f32, dt: f32) {
     c.dust.clear()
     c.litter(s, dt)
+    c.fly_hats(s, dt)
     for i in 0..c.flashes.len() { c.flashes[i].life -= dt * sim.mix(13.0, 7.0, c.heat) }
     c.flashes.retain({ f => f.life > 0.0 })
     c.bits.retain({ b => b.life > dt })

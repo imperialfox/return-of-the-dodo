@@ -1,7 +1,22 @@
 // WebGL2 renderer. It draws what the Blood side lists and decides nothing about the game.
 import * as S from './shaders.js';
 
-const SHADOW = 2048;
+/**
+ * How much of the world each level draws. `share` is how many dots, in parts of 2.4 million, and `top` how many may be drawn for one shown.
+ * `edges` is multisampling, `map` the side of the shadow map, `soft` whether shadows soften with height, `nooks` whether corners darken,
+ * `beams` sunlight in the air of a room. `grade` picks the wording of the effects (GRADES in shaders.js). What is thinned out of the
+ * scene itself goes by the same number: `Scene.detail` in game/art/scene.blood.
+ */
+export const LEVELS = [
+  { name: 'Saver', share: 0.25, top: 1, edges: 0, map: 1024, soft: 0, nooks: 0, beams: 0, grade: 'plain' },
+  { name: 'Low', share: 0.45, top: 1, edges: 0, map: 2048, soft: 0, nooks: 0, beams: 0, grade: 'full' },
+  { name: 'Balanced', share: 0.8, top: 1.25, edges: 4, map: 2048, soft: 1, nooks: 1, beams: 0, grade: 'full' },
+  { name: 'High', share: 1.5, top: 1.5, edges: 4, map: 2048, soft: 1, nooks: 1, beams: 1, grade: 'full' },
+  { name: 'Ultra', share: 2.4, top: 1.5, edges: 4, map: 4096, soft: 1, nooks: 1, beams: 1, grade: 'rich' },
+  { name: 'Max', share: 4, top: 2, edges: 4, map: 4096, soft: 1, nooks: 1, beams: 1, grade: 'rich' },
+];
+/** The effects that have something to leave out. */
+const GRADED = ['mesh', 'ground', 'sea', 'marks', 'occlude', 'finish'];
 
 export class Renderer {
   constructor(canvas) {
@@ -10,7 +25,7 @@ export class Renderer {
     if (!gl) throw new Error('This browser has no WebGL 2, which the game needs.');
     this.gl = gl;
     this.scale = 1;
-    this.quality = 2; // 2 full, 1 no ambient occlusion, 0 also no multisampling; edges are smoothed at all of them
+    this.quality = 3; // which of LEVELS; edges are smoothed at all of them
     this.meshes = new Map();
     this.size = [0, 0];
     this.start();
@@ -26,7 +41,7 @@ export class Renderer {
     this.samples = n && n.length ? Math.min(4, n[0]) : (half ? 0 : 4);
     this.prog = {};
     // Compile everything first, then link-check, so drivers can work in parallel.
-    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, show: S.show, icon: S.icon, ui: S.ui }).map(([k, v]) => [k, this.compile(v)]);
+    const jobs = Object.entries({ mesh: S.mesh, depth: S.depth, ground: S.ground, sea: S.sea, marks: S.marks, dust: S.dust, rain: S.rain, occlude: S.occlude, down: S.down, up: S.up, finish: S.finish, smooth: S.smooth_, show: S.show, icon: S.icon, ui: S.ui }).flatMap(([k, v]) => (GRADED.includes(k) ? (k === 'occlude' ? ['full'] : ['full', 'plain']).map((q) => [`${k} ${q}`, this.compile(S.at(v, q))]) : [[k, this.compile(v)]]));
     for (const [k, p] of jobs) this.prog[k] = this.finishLink(k, p);
     this.frameBuf = gl.createBuffer();
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.frameBuf);
@@ -46,10 +61,7 @@ export class Renderer {
     this.uiVao = this.quadVao(this.uiBuf, 64, [[4, 4, 0], [5, 4, 16], [6, 4, 32], [7, 4, 48]]);
     this.rainVao = this.quadVao(this.quad, 8, []);
     this.empty = gl.createVertexArray();
-    this.shadowTex = this.texture(SHADOW, SHADOW, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
-    this.shadowFbo = this.target(null, this.shadowTex);
+    this.shade(LEVELS[this.quality].map);
     // The same map read as plain distances, to tell how far a shadow has fallen.
     this.plain = gl.createSampler();
     for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(this.plain, k, v);
@@ -164,10 +176,11 @@ export class Renderer {
     const tex = (...a) => { const t = this.texture(...a); this.dead.push(() => gl.deleteTexture(t)); return t; };
     const fbo = (...a) => { const t = this.target(...a); this.dead.push(() => gl.deleteFramebuffer(t)); return t; };
     this.size = [rw, rh]; this.builtQuality = this.quality;
+    const lv = LEVELS[this.quality]; if (this.shadowSide !== lv.map) this.shade(lv.map);
     this.color = tex(rw, rh, ...this.hdr, gl.LINEAR);
     this.depthTex = tex(rw, rh, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST);
     this.flat = fbo(this.color, this.depthTex);
-    const s = this.quality > 0 ? this.samples : 0;
+    const s = Math.min(lv.edges, this.samples);
     this.multi = null;
     if (s > 1) {
       const c = gl.createRenderbuffer(), d = gl.createRenderbuffer(), f = gl.createFramebuffer();
@@ -194,7 +207,22 @@ export class Renderer {
     this.ao = { t: a, f: fbo(a, null) };
   }
 
-  use(name) { const p = this.prog[name]; this.gl.useProgram(p.p); return p.u; }
+  /** Pick an effect up, at the grade of the level being drawn. The two that Automatic moves between are made while loading, the richest when first asked for. */
+  use(name) {
+    let k = name;
+    if (GRADED.includes(name)) { const g = LEVELS[this.quality].grade; k = `${name} ${g}`; if (!this.prog[k]) this.prog[k] = this.finishLink(k, this.compile(S.at(S[name], g))); }
+    const p = this.prog[k]; this.gl.useProgram(p.p); return p.u;
+  }
+
+  /** The sun's view of the world, `side` dots each way. */
+  shade(side) {
+    const gl = this.gl;
+    if (this.shadowTex) { gl.deleteTexture(this.shadowTex); gl.deleteFramebuffer(this.shadowFbo); }
+    this.shadowTex = this.texture(side, side, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    this.shadowFbo = this.target(null, this.shadowTex); this.shadowSide = side;
+  }
   bind(loc, unit, tex) { const gl = this.gl; if (loc === undefined) return; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(loc, unit); }
 
   /** Point drawing at a target whose old contents are not wanted, so they are never fetched back. */
@@ -220,7 +248,7 @@ export class Renderer {
     const gl = this.gl;
     this.bind(u.uShadow, 0, this.shadowTex);
     this.bind(u.uNoise, 1, this.noise);
-    this.bind(u.uCaster, 7, this.shadowTex); gl.uniform1f(u.uFine, this.quality > 1 ? 1 : 0);
+    this.bind(u.uCaster, 7, this.shadowTex); if (u.uFine) gl.uniform1f(u.uFine, LEVELS[this.quality].soft);
     gl.uniform1i(u.uLampCount, f.lampCount / 12);
     if (f.lampCount) gl.uniform4fv(u.uLamps, f.lamps.subarray(0, f.lampCount));
   }
@@ -233,6 +261,7 @@ export class Renderer {
     if (gl.isContextLost()) return;
     this.resize(w, h);
     this.stats = { draws: 0, tris: 0 };
+    const lv = LEVELS[this.quality], plain = lv.grade === 'plain';
     gl.bindBuffer(gl.UNIFORM_BUFFER, this.frameBuf);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, f.frame);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
@@ -246,7 +275,7 @@ export class Renderer {
     // Sun's view.
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.CULL_FACE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFbo);
-    gl.viewport(0, 0, SHADOW, SHADOW);
+    gl.viewport(0, 0, this.shadowSide, this.shadowSide);
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 3);
     this.use('depth');
@@ -284,10 +313,27 @@ export class Renderer {
     }
     const proj = [4, 90, rw / rh / f.frame[75], 1 / f.frame[75]];
     const c = this.chain;
-    if (this.quality > 1) {
+    if (lv.nooks) {
       this.onto(this.ao.f, c[0].w, c[0].h);
-      u = this.use('occlude'); this.bind(u.uDepth, 0, this.depthTex); this.bind(u.uShadow, 1, this.shadowTex); gl.uniform4fv(u.uProj, proj); this.full();
+      u = this.use('occlude'); this.bind(u.uDepth, 0, this.depthTex); this.bind(u.uShadow, 1, this.shadowTex); gl.uniform4fv(u.uProj, proj); gl.uniform1f(u.uBeams, lv.beams); this.full();
     }
+    if (!plain) this.glow(rw, rh);
+    gl.disable(gl.BLEND);
+    this.onto(this.done.f, rw, rh);
+    u = this.use('finish');
+    this.bind(u.uColor, 0, this.color); this.bind(u.uGlow, 1, c[0].t); this.bind(u.uAo, 2, this.ao.t); this.bind(u.uDepth, 3, this.depthTex); this.bind(u.uHalf, 4, this.halfTex.t); this.bind(u.uRays, 5, this.rays);
+    gl.uniform4fv(u.uProj, proj); gl.uniform4f(u.uTone, 1, lv.nooks, 0, 0);
+    this.full();
+    // Edges are smoothed at every quality level, at the size the world was drawn; only then is the picture brought up to the size of the screen.
+    this.onto(this.even.f, rw, rh);
+    u = this.use('smooth'); this.bind(u.uTex, 0, this.done.t); gl.uniform3f(u.uStep, 1 / rw, 1 / rh, 0); this.full();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
+    u = this.use('show'); this.bind(u.uTex, 0, this.even.t); gl.uniform1f(u.uSeed, f.frame[35] % 1); this.full();
+  }
+
+  /** The glow round bright things, and the soft copy for the edges of the frame. */
+  glow(rw, rh) {
+    const gl = this.gl, c = this.chain; let u;
     // Bloom, and a soft half-size copy for the blurred edges of the frame.
     u = this.use('down');
     this.onto(this.halfTex.f, c[0].w, c[0].h);
@@ -302,17 +348,6 @@ export class Renderer {
       gl.bindFramebuffer(gl.FRAMEBUFFER, c[i - 1].f); gl.viewport(0, 0, c[i - 1].w, c[i - 1].h);
       this.bind(u.uTex, 0, c[i].t); gl.uniform3f(u.uStep, 1 / c[i].w, 1 / c[i].h, 0); this.full();
     }
-    gl.disable(gl.BLEND);
-    this.onto(this.done.f, rw, rh);
-    u = this.use('finish');
-    this.bind(u.uColor, 0, this.color); this.bind(u.uGlow, 1, c[0].t); this.bind(u.uAo, 2, this.ao.t); this.bind(u.uDepth, 3, this.depthTex); this.bind(u.uHalf, 4, this.halfTex.t); this.bind(u.uRays, 5, this.rays);
-    gl.uniform4fv(u.uProj, proj); gl.uniform4f(u.uTone, 1, this.quality > 1 ? 1 : 0, 0, 0);
-    this.full();
-    // Edges are smoothed at every quality level, at the size the world was drawn; only then is the picture brought up to the size of the screen.
-    this.onto(this.even.f, rw, rh);
-    u = this.use('smooth'); this.bind(u.uTex, 0, this.done.t); gl.uniform3f(u.uStep, 1 / rw, 1 / rh, 0); this.full();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h);
-    u = this.use('show'); this.bind(u.uTex, 0, this.even.t); gl.uniform1f(u.uSeed, f.frame[35] % 1); this.full();
   }
 
   /**
@@ -327,7 +362,7 @@ export class Renderer {
     const f = { frame, lamps, lampCount: 12, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, rain: new Float32Array([1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1]), marks: new Float32Array(14), markCount: 14, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
     this.scale = 1;
     // Every model the first time; after that one stands for all, since only the effects differ.
-    for (const [q, w, n] of [[2, 1000, f.runCount], [2, 1100, 4], [2, 1150, 4], [2, 1200, 4], [0, 1000, 4]]) {
+    for (const [q, w, n] of [[3, 1000, f.runCount], [3, 1100, 4], [3, 1150, 4], [3, 1200, 4], [1, 1000, 4], [0, 1000, 4]]) {
       this.quality = q;
       this.draw({ ...f, runCount: n, world: w, map: w === 1150 ? 3 : 0 }, 64, 64);
     }

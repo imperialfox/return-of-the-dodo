@@ -21,9 +21,20 @@ The game saves itself in this browser: after everything you do in the Nest, ever
 Sounds, music, and wind and sea each have their own level in Settings. If your copy of the game has the recordings, you can choose between recorded gunfire and music and the game's own.
 
 ## Picture
-<!-- also: graphics quality slow lag performance fps frame rate limit cap 60 120 blurry size interface text small shake fullscreen full screen -->
+<!-- also: graphics quality slow lag performance saver low balanced high ultra max battery heat hot warm phone scenery grass foliage fps frame rate limit cap 60 120 blurry size interface text small shake fullscreen full screen -->
 
-Picture quality adjusts itself unless you fix it on High or Low. There is no limit on the frame rate: the game draws as often as your screen and browser allow. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
+"Graphics" in Settings opens a page with six levels, and Automatic, which starts at High and eases down by itself only when pictures come late.
+
+- Saver: bare basics, to keep a phone cool and its battery alive. At most 60 pictures a second.
+- Low: crisp shadows and half the undergrowth.
+- Balanced: soft shadows, smooth edges and most of the undergrowth.
+- High: the whole island as it was drawn, sunbeams and all.
+- Ultra: a sharper picture and finer shadows.
+- Max: everything, up to twice as sharp as the screen needs. Expect a warm computer.
+
+"Scenery amount" on the same page thins the grass, flowers and litter further. It is only for looks: anything that hides you, or an enemy, is always drawn.
+
+Apart from Saver there is no limit on the frame rate: the game draws as often as your screen and browser allow. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
 
 ## Easier to see
 <!-- also: accessibility colourblind colorblind color colour blind red green blue yellow tritan deutan protan font text bigger larger small print read letters flash flashing lights epilepsy photosensitive lightning strobe damage numbers hide off circle spotlight halo light around me smaller bigger dark darkness -->
@@ -84,6 +95,6 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 ## The test room
 <!-- also: practice restart reset god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->
 
-Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss or a Tracker, sets the weather and the light, and slows time down or stops it. The switch "Unlimited ammo" at the top of the menu keeps every gun full: no reloading, no wear. "Start again" in the pause menu puts everyone back where they were and mends you, with the same gear in hand. Nothing leaves with you, and your real game waits untouched.
+Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss or a Tracker, sets the weather and the light, slows time down or stops it, and has a slider for how worn the clerks are. The switch "Unlimited ammo" at the top of the menu keeps every gun full: no reloading, no wear. "Start again" in the pause menu puts everyone back where they were and mends you, with the same gear in hand. Nothing leaves with you, and your real game waits untouched.
 
 See also: [Controls](controls.md), [First trip](first-trip.md)

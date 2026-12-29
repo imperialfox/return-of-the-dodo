@@ -28,16 +28,21 @@ float shadow(vec3 p, vec3 n) {
   vec3 c = q.xyz * 0.5 + 0.5;
   vec2 e = abs(q.xy);
   if (max(e.x, e.y) > 0.98 || c.z > 1.0) return 1.0;
-  float t = 1.0 / 2048.0, s = 0.0;
+#if PLAIN
+  float s = texture(uShadow, vec3(c.xy, c.z - 0.0014));
+#else
+  // t is one dot of the map, k how many of them lie where the standard map has one.
+  float t = 1.0 / float(textureSize(uShadow, 0).x), k = 1.0 / (2048.0 * t), s = 0.0;
   float a = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   vec2 r = vec2(cos(a), sin(a)) * t;
   if (uFine > 0.5) {
     // Sharp where a thing touches the ground, soft where its shadow falls from high up: first ask how far above the shade the thing is.
+    r *= k;
     vec4 z = vec4(texture(uCaster, c.xy + r * 9.0).r, texture(uCaster, c.xy - r * 9.0).r, texture(uCaster, c.xy + vec2(-r.y, r.x) * 5.0).r, texture(uCaster, c.xy + vec2(r.y, -r.x) * 5.0).r);
     vec4 on = step(z, vec4(c.z - 0.0012)); float n4 = dot(on, vec4(1.0));
     float wide = 1.2; int taps = 2;
-    if (n4 > 0.5) { taps = 8; wide = clamp((c.z - dot(z, on) / n4) * 68.0 * 0.050 * 1024.0 / uMisc.z, 1.2, 11.0); }
-    // Eight taps in a turned spiral, or two in open sun; the bias grows with the reach, or a slope would shade itself.
+    if (n4 > 0.5) { taps = TAPS; wide = clamp((c.z - dot(z, on) / n4) * 68.0 * 0.050 * 1024.0 / uMisc.z, 1.2, 11.0); }
+    // Many taps in a turned spiral, or two in open sun; the bias grows with the reach, or a slope would shade itself.
     float bias = 0.0007 + wide * 0.00016;
     for (int i = 0; i < taps; i++) {
       s += texture(uShadow, vec3(c.xy + r * wide * sqrt((float(i) + 0.5) / float(taps)), c.z - bias));
@@ -53,6 +58,7 @@ float shadow(vec3 p, vec3 n) {
     s += texture(uShadow, vec3(c.xy + vec2(r.y, -r.x), c.z - 0.0009));
     s *= 0.25;
   }
+#endif
   // Cloud shadows sliding over the island.
   if (uCone.w < 0.5) {
     float cl = texture(uNoise, p.xz * 0.0065 + uEye.w * vec2(0.0035, 0.0012)).r;
@@ -107,6 +113,11 @@ vec3 fogged(vec3 c, vec3 p) {
   return c;
 }`;
 
+// How much detail, as numbers the compiler sees, so that what a level leaves out costs nothing. See LEVELS in gl.js.
+export const GRADES = { plain: '#define PLAIN 1\n#define TAPS 8\n#define NOOKS 9\n', full: '#define PLAIN 0\n#define TAPS 8\n#define NOOKS 9\n', rich: '#define PLAIN 0\n#define TAPS 14\n#define NOOKS 16\n' };
+/** An effect at one of those grades. */
+export const at = (src, grade) => ({ vs: src.vs, fs: src.fs.replace('#version 300 es\n', '#version 300 es\n' + GRADES[grade]) });
+
 const HEAD = '#version 300 es\nprecision highp float;precision highp int;\n';
 
 const VERTEX_IN = `
@@ -138,7 +149,7 @@ vec3 place(out vec3 wn) {
   vec3 p = vec3(dot(iA, q), dot(iB, q), dot(iC, q));
   wn = vec3(dot(iA.xyz, n), dot(iB.xyz, n), dot(iC.xyz, n));
   float w = aMat.z;
-  if (w > 0.0 && abs(aNor.w + 0.5) > 0.03) {
+  if (w > 0.0 && abs(aNor.w * 127.0 + 8.0) > 0.4) {
     float t = uEye.w, g = uBounce.w;
     float ph = p.x * 0.35 + p.z * 0.22 + iFx.z * 4.0;
     float gust = 0.6 + 0.4 * sin(t * 0.7 + p.x * 0.09 - p.z * 0.05);
@@ -148,7 +159,7 @@ vec3 place(out vec3 wn) {
     p.xz += s * w;
   }
   // Cloth flaps: waves run from where it is pinned to its free edge, growing as they go, and it streams out in a gale. Loose cloth only, marked in game/art/homely.blood.
-  if (w > 0.0 && abs(aNor.w + 0.5) < 0.03) {
+  if (w > 0.0 && abs(aNor.w * 127.0 + 8.0) < 0.4) {
     float t = uEye.w, g = uBounce.w, run = dot(p, vec3(1.9, 1.3, 1.9)) + iFx.z * 9.0;
     vec3 out_ = normalize(vec3(iA.z, iB.z, iC.z)), side = normalize(vec3(iA.x, iB.x, iC.x));
     float a = run * 3.1 - t * (4.2 + g * 2.6), b = run * 5.3 - t * (6.4 + g * 3.0), k = w * (0.05 + 0.10 * min(g, 2.0));
@@ -167,19 +178,64 @@ vec3 place(out vec3 wn) {
 export const mesh = {
   vs: HEAD + FRAME + VERTEX_IN + `
 out vec3 vP; out vec3 vN; out vec4 vC; out vec4 vM; out vec4 vF; out float vFlash; flat out int vStuff;
+out vec3 vQ; out vec3 vO; out float vLow; flat out int vMade; flat out vec2 vWear;
 void main() {
   vec3 n; vec3 p = place(n);
   vP = p; vN = n;
-  vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
+  // An enemy who has seen some wear says so with a blue below nothing: red is how much, green is its own number. See game/art/wear.blood.
+  bool worn = iTint.b < -0.5; float code = floor(max(-aNor.w, 0.0) * 127.0 + 0.5);
+  vMade = worn ? int(code) / 16 : 0; vLow = mod(code, 16.0) / 15.0; vWear = iTint.rg; vQ = aPos; vO = aNor.xyz;
+  vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), worn ? vec3(1.0) : iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
   vM = aMat; vF = iFx; vFlash = iTint.a;
-  // What it is made of (Pen.stuff in game/art/mesh.blood). Wood keeps its grain when the thing is turned.
-  vStuff = int(max(-aNor.w, 0.0) * 16.0 + 0.5);
+  // What it is made of (Pen.stuff in game/art/mesh.blood): the numbers below sixteen. Those above are an enemy's clothes. Wood keeps its grain when the thing is turned.
+  vStuff = code < 15.5 ? int(code) : 0;
   if (vStuff > 0 && vStuff < 4) { vec3 g = abs(vec3(iA[vStuff - 1], iB[vStuff - 1], iC[vStuff - 1])); vStuff = g.x >= g.y && g.x >= g.z ? 1 : g.y >= g.z ? 2 : 3; }
   gl_Position = uView * vec4(p, 1.0);
 }`,
   fs: HEAD + FRAME + LIGHT + `
 in vec3 vP; in vec3 vN; in vec4 vC; in vec4 vM; in vec4 vF; in float vFlash; flat in int vStuff;
+in vec3 vQ; in vec3 vO; in float vLow; flat in int vMade; flat in vec2 vWear;
 out vec4 o; uniform float uHero;
+// Noise that sticks to a body however it moves: from three sides, by which way the surface faced when it was made.
+vec4 grime(vec3 q, float k) {
+  vec3 w = abs(vO); w *= w; w *= w; w /= w.x + w.y + w.z;
+  return texture(uNoise, q.zy * k) * w.x + texture(uNoise, q.xz * k + 0.3) * w.y + texture(uNoise, q.xy * k + 0.7) * w.z;
+}
+// Wear by rule: nothing here knows whose coat it is, only what it is made of (vMade) and how near the mud (vLow). True where the cloth is gone.
+bool aged(inout vec3 raw, inout float rough) {
+  float w = vWear.x, w2 = w * w;
+  vec3 q = vQ + vWear.y * vec3(3.7, 1.9, 5.3);
+  vec4 a = grime(q, 1.3), b = grime(q, 5.1);
+  float grey = dot(raw, vec3(0.30, 0.59, 0.11));
+  float mud = vLow;
+  if (vMade == 1 || vMade == 6) {
+    if (vMade == 6) {
+      // A hem frays from the edge upwards, and in the end has holes.
+      if (vLow + (b.r - 0.5) * 0.55 + (a.g - 0.5) * 0.45 > 1.16 - 0.36 * w2) return true;
+      float hole = grime(q, 0.6).a * step(0.8, w) * step(0.2, vLow) * smoothstep(1.0, 0.75, vLow) - 1.02 + w * 0.10;
+      if (hole > 0.0) return true;
+      raw *= 1.0 - 0.5 * smoothstep(-0.06, 0.0, hole);
+      raw *= 1.0 - 0.45 * w * smoothstep(0.30, 0.0, 1.16 - 0.36 * w2 - vLow - (b.r - 0.5) * 0.55 - (a.g - 0.5) * 0.45);
+      mud = 0.35 + vLow * 0.65;
+    }
+    // The sun takes the colour out, unevenly. Then what was spilt.
+    raw = mix(raw, mix(vec3(grey), raw, 0.55) * 1.30 + 0.012, w * clamp(0.42 + 1.1 * (a.r - 0.3), 0.0, 0.9));
+    float spill = a.b + (b.b - 0.5) * 0.16 + 0.10 * w;
+    raw *= mix(vec3(1.0), vec3(0.62, 0.50, 0.36), w * 0.75 * smoothstep(0.64, 0.86, spill) + w * 0.25 * smoothstep(0.03, 0.0, abs(spill - 0.70)));
+  } else if (vMade == 2) {
+    float s = smoothstep(0.60, 0.72, grime(q * vec3(1.0, 3.5, 1.0), 4.0).g);
+    raw = mix(raw, vec3(grey * 1.6 + 0.05) * vec3(1.15, 1.0, 0.85), w * 0.55 * s); rough = mix(rough, 0.9, w * 0.7);
+  } else if (vMade == 3) {
+    float s = smoothstep(0.62 - 0.30 * w, 0.75 - 0.22 * w, a.g * 0.6 + b.r * 0.4);
+    raw = mix(raw, raw * vec3(0.34, 0.33, 0.26) + vec3(0.0, 0.008, 0.004), w * 0.85 * s); rough = mix(rough, 0.75, w * 0.8);
+  } else if (vMade == 4) {
+    raw = mix(raw, vec3(grey), 0.22 * w) * (1.0 - 0.32 * w * smoothstep(0.42, 0.72, b.r));
+  } else raw *= 1.0 - 0.35 * w * smoothstep(0.50, 0.66, b.g);
+  // Mud, from below, and a little of it anywhere.
+  float d = smoothstep(0.92, 0.55, a.r * 0.55 + b.g * 0.35 + (1.0 - mud) * 0.62 + (1.0 - w) * 0.30);
+  raw = mix(raw, vec3(0.115, 0.078, 0.046) * (0.7 + 0.7 * b.r), d * min(w * 1.4, 0.85)); rough = mix(rough, 0.97, d * w);
+  return false;
+}
 void main() {
   float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float keep = vF.x;
@@ -201,7 +257,8 @@ void main() {
   vec3 n = normalize(vN);
   float leaf = step(0.001, vM.z);
   if (!gl_FrontFacing && leaf < 0.5 && dot(n, uEye.xyz - vP) < 0.0) n = -n;
-  vec3 raw = vC.rgb; float gloss = vM.x;
+  vec3 raw = vC.rgb; float made = vM.x;
+  if (vMade > 0 && aged(raw, made)) discard;
   if (vStuff > 0) {
     if (vStuff < 4) {
       // Fibres run along the plank, with darker rings between them and now and then a knot.
@@ -229,7 +286,7 @@ void main() {
       float rust = smoothstep(0.52, 0.68, a.r * 0.72 + b.g * 0.34);
       raw *= 0.80 + 0.40 * b.r;
       raw = mix(raw, mix(vec3(0.130, 0.042, 0.018), vec3(0.330, 0.125, 0.045), b.b), rust * 0.78);
-      gloss = mix(gloss * 0.85, 0.95, rust);
+      made = mix(made * 0.85, 0.95, rust);
     } else if (vStuff == 7) {
       // Lime plaster: rain draws grey streaks down it, damp blooms, and hairline cracks wander.
       vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : vec2(f.z > f.x ? vP.x : vP.z, vP.y);
@@ -267,7 +324,7 @@ void main() {
       raw *= 0.86 + 0.28 * texture(uNoise, vP.xz * 0.9).r - 0.34 * fine * mix(t.x * t.x, t.y * t.y, over);
     }
   }
-  float rough = mix(gloss, gloss * 0.55, uSky.w * smoothstep(0.2, 0.9, n.y));
+  float rough = mix(made, made * 0.55, uSky.w * smoothstep(0.2, 0.9, n.y));
   vec3 base = raw * mix(1.0, 0.72, uSky.w * (1.0 - leaf * 0.5));
   vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0);
   if (uHero > 0.5) {
@@ -325,9 +382,14 @@ void main() {
     ao = texture(uSplat, w / 128.0 + 0.5).a;
     // Earth and turf, painted in game/art/soil.blood. Each is laid twice, turned and shifted, and one gives way to the other in patches, so no eye finds the repeat.
     float swap = smoothstep(0.44, 0.56, n2.b);
+#if PLAIN
+    vec4 e = texture(uSoil, r1 * w * 0.34), g = texture(uTurf, r2 * w * 0.40);
+    e.ba = (e.ba - 0.5) * r1; g.ba = (g.ba - 0.5) * r2;
+#else
     vec4 e1 = texture(uSoil, r1 * w * 0.34), e2 = texture(uSoil, r2 * w * 0.29 + 0.37), g1 = texture(uTurf, r2 * w * 0.40), g2 = texture(uTurf, r1 * w * 0.35 + 0.61);
     e1.ba = (e1.ba - 0.5) * r1; e2.ba = (e2.ba - 0.5) * r2; g1.ba = (g1.ba - 0.5) * r2; g2.ba = (g2.ba - 0.5) * r1;
     vec4 e = mix(e1, e2, swap), g = mix(g1, g2, swap);
+#endif
     float stone = smoothstep(0.30, 0.42, e.g), high = step(2.5, uTiltK.w), t = vK.x;
     // Whichever stands higher at the border wins it, so grass ends in blades and stones stick out of it.
     float stand = (e.r - g.r) * 0.55;
@@ -697,7 +759,7 @@ const FULL = HEAD + `out vec2 vT; void main() { vec2 p = vec2((gl_VertexID << 1)
 export const occlude = {
   vs: FULL,
   fs: HEAD + FRAME + `
-in vec2 vT; uniform highp sampler2D uDepth; uniform highp sampler2DShadow uShadow; uniform vec4 uProj; out vec4 o;  // near, far, x scale, y scale
+in vec2 vT; uniform highp sampler2D uDepth; uniform highp sampler2DShadow uShadow; uniform vec4 uProj; uniform float uBeams; out vec4 o;  // near, far, x scale, y scale
 float z(vec2 t) { float d = texture(uDepth, t).r * 2.0 - 1.0; return 2.0 * uProj.x * uProj.y / (uProj.y + uProj.x - d * (uProj.y - uProj.x)); }
 vec3 at(vec2 t) { float d = z(t); return vec3((t * 2.0 - 1.0) * uProj.zw * d, d); }
 void main() {
@@ -706,8 +768,8 @@ void main() {
   if (n.z > 0.0) n = -n;
   float a = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   float occ = 0.0;
-  for (int i = 0; i < 9; i++) {
-    float f = (float(i) + 0.5) / 9.0, r = f * 0.75;
+  for (int i = 0; i < NOOKS; i++) {
+    float f = (float(i) + 0.5) / float(NOOKS), r = f * 0.75;
     float t = a + float(i) * 2.4;
     vec2 q = vT + vec2(cos(t), sin(t)) * r / (p.z * uProj.zw * 2.0);
     vec3 d = at(q) - p;
@@ -715,7 +777,7 @@ void main() {
     occ += max(dot(n, d) / (l + 0.001) - 0.12, 0.0) * smoothstep(1.3, 0.3, l);
   }
   float beam = 0.0;
-  if (uMisc.x > 0.01) {
+  if (uBeams > 0.5 && uMisc.x > 0.01) {
     // From the ground up towards the eye, as far as the eaves, and only within the room: out of doors all air is lit, and would be haze. Air is only seen to be lit where what lies behind it is not.
     vec2 e = (vT * 2.0 - 1.0) * uProj.zw * p.z; float bk = -uTiltK.x * e.y - uTiltK.y * p.z;
     vec3 q = uEye.xyz + vec3(uTurn.y * e.x + uTurn.x * bk, uTiltK.y * e.y - uTiltK.x * p.z, -uTurn.x * e.x + uTurn.y * bk);
@@ -726,7 +788,7 @@ void main() {
     for (int i = 0; i < 8; i++, q += up) { vec4 s = uSunView * vec4(q, 1.0); vec2 w = max(uRoom.xy - q.xz, q.xz - uRoom.zw); if (max(max(w.x, w.y), q.y - uMe.y - 2.7) > 0.0) continue; vec3 c = s.xyz * 0.5 + 0.5; beam += min(textureLod(uShadow, c + vec3(0.0017, 0.0017, -0.001), 0.0), textureLod(uShadow, c - vec3(0.0017, 0.0017, 0.001), 0.0)); }
     beam /= 8.0;
   }
-  o = vec4(clamp(1.0 - occ / 9.0 * 2.3, 0.0, 1.0), beam, 0.0, 1.0);
+  o = vec4(clamp(1.0 - occ / float(NOOKS) * 2.3, 0.0, 1.0), beam, 0.0, 1.0);
 }`,
 };
 
@@ -766,9 +828,11 @@ float z(vec2 t) { float d = texture(uDepth, t).r * 2.0 - 1.0; return 2.0 * uProj
 vec3 film(vec3 x) { x *= 0.62; return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
 void main() {
   vec3 c = texture(uColor, vT).rgb;
+#if !PLAIN
   // Edges of the frame go soft, like a photograph of a model.
   float tilt = smoothstep(0.30, 0.52, abs(vT.y - 0.52)) * 0.75;
   c = mix(c, texture(uHalf, vT).rgb, tilt * uTone.x);
+#endif
   float d = z(vT);
   if (uTone.y > 0.5) {
     vec2 px = 1.0 / vec2(textureSize(uAo, 0));
@@ -799,7 +863,9 @@ void main() {
   float dim = (1.0 - seen) * uCone.z;
   float l = dot(c, vec3(0.3, 0.55, 0.15));
   c = mix(c, vec3(l) * vec3(0.62, 0.80, 1.05) * 0.16 + c * 0.20, dim * 0.86);
+#if !PLAIN
   c += texture(uGlow, vT).rgb * 0.16;
+#endif
   c = film(c * uSunCol.w * 1.32);
   // Grade: warm lights, teal shadows, a little contrast.
   float g = dot(c, vec3(0.3, 0.55, 0.15));

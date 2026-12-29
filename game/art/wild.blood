@@ -142,12 +142,14 @@ pub fn Scene.wildlife(mut c: Scene, s: sim.Sim, px: f32, pz: f32, dt: f32) {
     let count: [u32; 9] = [0u32; 9]
     for q in c.critters { if !q.going { count[q.kind.to_u64()] += 1 } }
     for kind in 0..FISH {
-        let want = wanted(s, kind)
+        // Fewer on the lower graphics levels, none on Saver. What a rustle sends out always comes: that is a hint, not an ornament.
+        let all = wanted(s, kind)
+        let want = if kind == LIZARD || c.detail > 1 { all } else if c.detail == 1 { (all + 1) / 2 } else { 0 }
         let have = count[kind.to_u64()]
         if have < want && c.whim.chance(dt * 14.0) { c.arrive(s, kind, px, pz) }
         else if have > want { for i in 0..c.critters.len() { if c.critters[i].kind == kind { c.critters[i].going = true } } }
     }
-    c.fishes(s, px, pz, dt)
+    if c.detail > 0 { c.fishes(s, px, pz, dt) }
     c.rustles(s, px, pz, dt)
     for i in 0..c.critters.len() {
         let q = c.critters[i]
