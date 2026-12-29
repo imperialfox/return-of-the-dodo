@@ -38,7 +38,7 @@ Point at a gun, or choose it, and it is set against the one in your hand: damage
 ## Reloading
 <!-- also: reload wont nothing happens cancel stop interrupt slow magazine load shells half full while running walking tactical chambered round left empty dropped quicker -->
 
-A round still in the gun makes it quicker: a gun with a magazine takes a fifth less, because nothing has to be pulled back at the end, and one that takes loose rounds needs less time the fewer are missing. Run it dry and it takes all of the time in the table, and an empty magazine stays on the ground.
+A round still in the gun makes it quicker: a gun with a magazine takes a fifth less, because nothing has to be pulled back at the end, and one that takes loose rounds needs less time the fewer are missing. Run it dry and it takes all of the time in the table. The old magazine drops to the ground either way and lies there for minutes. Rounds still in it are not lost: they stay with you.
 
 Reload tops the gun up from your pockets, and pulling the trigger on an empty one starts it for you. You can walk or run on, about a tenth slower. A dodge, a peck or a swing, mending or changing guns stops it, and so does firing what is still in the gun. Then no rounds are lost, but none have gone in either: they all count at the end. Being shot does not stop it. The green line of a Limelight goes out until you are done.
 
