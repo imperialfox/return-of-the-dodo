@@ -72,7 +72,9 @@ priv struct Board {
     bank: Field, road: Field, cliff: Field, lip: Field
     /// Hills as the lines of a map tell them, bolder than they are, and the drift of colour over the land.
     rise: Field, drift: Field
+    /// No beach anywhere: the highlands, and the swamp, which is all mud.
     high: bool
+    mire: bool
     /// The wreck's: sand wherever it is not the beach.
     reef: bool
     /// Where the walls stand, the cane and the boards over water.
@@ -109,7 +111,7 @@ priv fn Board.new(w: sim.World) -> Board {
     }
     let homes: Vec<sim.Rect> = []
     for b in w.buildings { homes.push(sim.Rect { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1 }) }
-    Board { px: Vec.filled<u8>(CHART * CHART * 4, 255), co, si, k, bank: Field { v: banks }, road: Field { v: roads }, cliff: Field { v: cliffs }, lip: Field { v: lips }, rise: Field { v: rises }, drift: Field { v: drifts }, high: w.map == sim.HIGH, reef: w.map == sim.REEF, homes, canes: w.canes.clone() }
+    Board { px: Vec.filled<u8>(CHART * CHART * 4, 255), co, si, k, bank: Field { v: banks }, road: Field { v: roads }, cliff: Field { v: cliffs }, lip: Field { v: lips }, rise: Field { v: rises }, drift: Field { v: drifts }, high: w.map == sim.HIGH || w.map == sim.SWAMP, mire: w.map == sim.SWAMP, reef: w.map == sim.REEF, homes, canes: w.canes.clone() }
 }
 
 /// Where a place lies on the sheet, in dots, and what lies under a dot.
@@ -249,10 +251,10 @@ priv fn boards(w: sim.World) -> Vec<sim.Rect> {
 priv fn Board.growth(p: Board, w: sim.World, thick: f32) -> Vec<Piece> {
     let out: Vec<Piece> = []
     for q in w.props {
-        let what = match q.kind { .Tree => TREE, .Palm => LEAF_PALM, .Ebony => EBONY, .Filao => FILAO, .Bush => BUSH, .Rock => STONES, .Basalt => STONES, _ => HOUSE }
+        let what = match q.kind { .Tree => TREE, .Mangrove => EBONY, .Palm => LEAF_PALM, .Ebony => EBONY, .Filao => FILAO, .Bush => BUSH, .Rock => STONES, .Basalt => STONES, _ => HOUSE }
         if what == HOUSE { continue }
         let (x, y) = p.on(q.x, q.z)
-        out.push(Piece { x, y, what, s: if what == BUSH { 0.55 } else if what == EBONY { 1.2 } else if what == STONES { sim.minf(q.s, 1.6) } else { 1.0 }, v: q.v, i: 0 })
+        out.push(Piece { x, y, what, s: if what == BUSH { 0.55 } else if q.kind == .Mangrove { 0.85 } else if what == EBONY { 1.2 } else if what == STONES { sim.minf(q.s, 1.6) } else { 1.0 }, v: q.v, i: 0 })
     }
     if thick <= 0.0 { return move out }
     let side = CHART.to_f32()
@@ -420,6 +422,7 @@ priv fn Board.painted(mut p: Board, w: sim.World) {
             } else if bank < 0.0 {
                 let depth = 0.0 - bank
                 c = hue(0x5fcabf).to(hue(0x1f7fa0), sim.smooth(0.0, if p.high { 5.0 } else { 9.0 }, depth)).to(hue(0x17587f), sim.smooth(8.0, 26.0, depth) * 0.95)
+                if p.mire { c = hue(0x6f9a72).to(hue(0x4f7d64), drift * 1.2 - 0.2).to(hue(0x1d4c50), sim.smooth(0.8, 1.6, depth)) }
                 c = c.to(foam, 0.10 * sim.smooth(0.62, 0.80, sim.vnoise(wx * 0.7, wz * 1.6, 85)))
                 let wave = ((bank + drift * 5.0) * 0.30).fract().abs()
                 if depth < 12.0 && !p.high { c = c.to(foam, 0.36 * (1.0 - depth / 12.0) * sim.sat(1.6 - (wave - 0.5).abs() * 22.0)) }
