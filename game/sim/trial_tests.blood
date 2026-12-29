@@ -18,6 +18,10 @@ test "the still can be paid for and the engine only wants lighting" {
     assert s.lit() && s.pro.cash >= RUM_PRICE && dist(s.me.x, s.me.z, 0.45, 1.9) < 2.5
     let .Some(e) = Sim.trial("engine", 5, 1) else { assert false; return }
     assert !e.lit() && e.gears_left() == 0 && e.motor_ask().can
+    let .Some(l) = Sim.trial("lights", 5, 1) else { assert false; return }
+    assert !l.lit() && l.steam_share() == 1.0 && l.motor_ask().can
+    l.work_motor()
+    assert l.lit()
 }
 
 /// One step of walking there, quietly or not.
