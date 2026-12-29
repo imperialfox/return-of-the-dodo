@@ -26,6 +26,7 @@ const SHARED = 'together lobby nest smooth duel party friends wire hall';
 const RULES = [
   [/^game\/(sim|app|art)\/(cartographer|chief|factor|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|reef|swamp|ship|tracker|weather|about|again|bar|compare|hatch|keep|loot|lab|line|marks|shelf|ferry|sight|tape|wiki|fidget|over|wear|graphics|log|photo|walls|footing|effort|colour|trial|emotes|drag)(_tests)?\.blood$/, 'own'],
   [/^game\/app\/(kit|input|bind)\.blood$|^web\/input\.js$/, 'screen', 'raid keys bar pointer stick feel design monkey zoom roam throw'],
+  [/^game\/(sim\/salvo(_tests)?|art\/gulls)\.blood$/, 'screen', 'reef'],
   [/^game\/app\/panels\.blood$/, 'screen', 'raid compare keep loot roam find design saves'], [/^game\/app\/hud\.blood$/, 'screen', 'raid bar compare marks design'], [/^game\/app\/vitals\.blood$/, 'screen', 'vitals compare'],
   [/^game\/(app|art)\/charts\.blood$/, 'screen', 'marks hatch highlands reef swamp design'], [/^game\/app\/stalls\.blood$/, 'screen', 'again hatch jobs chores design'], [/^game\/app\/(state|root)\.blood$/, 'rule', 'raid saves tape shelf lab faults monkey pace ears'],
   [/^game\/app\/lab_(goods|foes|lay|range|rooms|tests)\.blood$/, 'screen', 'lab'], [/^game\/sim\/(range|rooms)(_tests)?\.blood$/, 'rule', 'lab line'],

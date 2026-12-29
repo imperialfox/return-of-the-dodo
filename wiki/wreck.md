@@ -11,7 +11,12 @@ The ship stands at the hatch behind a padlock at first. The only chart of the re
 ## Crossing to the wreck
 <!-- also: causeway bridge planks boards wade swim shallow deep -->
 
-There are two ways over. The causeway is a long walk on planks with a camp at the far end, and two stages of crates beside it are the only cover on the way. The sandbars, further east, are a longer way round: wade from one to the next where the sea is pale. Where it is dark it is too deep. Coral stands out of the sea on both sides, and nobody sees you through it.
+There are two ways over. The causeway is the short one, on planks, with a camp at the far end. The sea has had two stretches of it, so you wade there, knee-deep beside the planks too. The sandbars, further east, are a longer way round: wade from one to the next where the sea is pale. Where it is dark it is too deep. Coral stands out of the sea on both sides, and nobody sees you through it.
+
+## The gun on the causeway
+<!-- also: cannonball ring battery shot shoots bombard fire planks shelter gulls -->
+
+The Battery fires at whoever is out on the causeway. A ring shows where the ball comes down, about two seconds before it lands, so keep moving and stay out of it. Some shots drop a second ball just behind you. The two stages of crates beside the planks are safe to rest behind. In thick mist the gun is silent, and once nobody is left at the Battery it stays silent. The gulls fly up when somebody comes near.
 
 ## The Treasure Hold
 <!-- also: hold gold best loot strongbox half of my ship time ship orange -->
@@ -26,7 +31,7 @@ The ship's broken stern, east of the hold. You come in through the steerage, and
 ## The Battery
 <!-- also: cannon guns west fort -->
 
-A stone house on its own patch of sand, west of the causeway, with a strongbox and an auditor or two. The raft home is just behind it.
+A stone house on its own patch of sand, west of the causeway, with a strongbox and an auditor or two. They also work the gun that fires on the causeway. The raft home is just behind it.
 
 ## Leaving the reef
 <!-- also: barge raft rum runner boat leave wreck -->

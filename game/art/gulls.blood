@@ -1,0 +1,69 @@
+/// The seabirds of the reef: they sit on what sticks out of the water, and leave when a dodo or a cannonball comes near. Nobody in the rules sees them.
+namespace art
+
+pub const M_GULL: u32 = 135
+pub const M_BALL: u32 = 136
+
+/// Where they sit, how high, and which way they look.
+priv const PERCHES: [(f32, f32, f32, f32); 12] = [(-8.6, 34.9, 0.42, 0.6), (-6.4, 30.7, 0.42, 2.4), (-8.7, 21.3, 0.42, 3.6), (-6.3, 16.2, 0.42, 1.1), (-10.4, 19.2, 0.42, 5.2), (-13.4, 26.4, 0.42, 4.2), (-1.4, 12.4, 0.42, 0.2), (-8.8, 9.4, 0.42, 2.9), (-6.3, 5.2, 0.42, 5.8), (-15.0, 41.6, 0.0, 1.8), (0.6, 42.4, 0.0, 3.1), (33.4, 27.8, 0.0, 0.9)]
+/// Nearer than this they go, and nearer still to a bang.
+priv const GULL_SHY: f32 = 4.6
+
+fn Pen.gull(mut p: Pen) {
+    let k = p.m
+    p.paint(0xf1efe6, 0.75)
+    p.m = k.go(0.0, 0.17, 0.0).pitch(-0.14)
+    p.ball(0.085, 0.085, 0.17, 10, 0.0)
+    p.m = k.go(0.0, 0.31, 0.13)
+    p.ball(0.055, 0.06, 0.065, 8, 0.0)
+    p.paint(0x8f979c, 0.7)
+    for side in [-1.0f32, 1.0] { p.m = k.go(side * 0.075, 0.19, -0.05).pitch(-0.16); p.ball(0.028, 0.065, 0.19, 8, 0.0) }
+    p.paint(0x2b2d30, 0.7)
+    p.m = k.go(0.0, 0.20, -0.22)
+    p.ball(0.03, 0.02, 0.07, 6, 0.0)
+    for side in [-1.0f32, 1.0] { p.m = k.go(side * 0.045, 0.33, 0.165); p.ball(0.011, 0.011, 0.011, 5, 0.0) }
+    p.m = k
+    p.paint(0xe9a13a, 0.5)
+    p.limb([(0.0, 0.305, 0.17, 0.02), (0.0, 0.295, 0.27, 0.006)], 5)
+    for side in [-1.0f32, 1.0] { p.limb([(side * 0.035, 0.12, 0.01, 0.010), (side * 0.035, 0.0, 0.02, 0.012)], 4) }
+    p.m = k
+}
+
+fn Pen.shot_ball(mut p: Pen) { p.paint(0x25272b, 0.35); p.ball(0.21, 0.21, 0.21, 12, 0.02) }
+
+/// Those still sitting there, and those who have just had enough.
+fn Scene.gulls(mut c: Scene, s: sim.Sim, px: f32, pz: f32) {
+    if s.world.map != sim.REEF || s.storm() > 0.5 { return }
+    for i in 0..PERCHES.len() {
+        let (x, z, up, yaw) = PERCHES[i]
+        let gone = false
+        for q in c.roosts { if q.x == x && q.z == z { gone = true } }
+        if gone || !c.visible(x, z, 1.0) { continue }
+        let scare = sim.dist(x, z, px, pz) < GULL_SHY
+        for q in s.pots { if q.fuse < 0.3 && sim.dist(x, z, q.x, q.z) < 9.0 { scare = true } }
+        let t = c.time + i.to_f32() * 1.7
+        if !scare {
+            // Mostly still. Now and then one looks the other way.
+            let look = sim.smooth(0.1, 0.3, (t * 0.5).sin()) * 0.9
+            c.draw(M_GULL, M.at(x, (if up > 0.0 { up } else { s.world.y(x, z) }) + 0.02, z).yaw(yaw + look).size(1.35), PLAIN, true)
+            continue
+        }
+        c.roosts.push(Roost { x, z, t: SETTLE * c.rng.range(0.6, 1.0) })
+        c.flushed = sim.maxf(c.flushed, 0.7)
+        let away = sim.yaw_of(x - px, z - pz)
+        for _k in 0..2 + c.rng.pick(2).to_u32() {
+            let to = away + c.rng.range(-0.8, 0.8)
+            let v = c.rng.range(4.0, 6.0)
+            c.spawn(Bit { kind: .Bird, x: x + c.rng.range(-0.3, 0.3), y: up + 0.35, z: z + c.rng.range(-0.3, 0.3), vx: to.sin() * v, vz: to.cos() * v, vy: c.rng.range(2.0, 3.2), life: c.rng.range(2.4, 3.4), size: 0.42 * c.rng.range(0.9, 1.1), r: 0.95, g: 0.94, b: 0.90, spin: c.rng.range(0.0, 6.0), ..BIT })
+        }
+    }
+}
+
+/// A ball or a barrel that goes off in water throws it up in a column, and it comes down as rain.
+fn Scene.spout(mut c: Scene, s: sim.Sim, x: f32, z: f32) {
+    if !s.world.outdoors() || s.world.bank(x, z) > -0.1 { return }
+    let q = Bit { x, y: 0.1, z, ..BIT }
+    c.burst(Bit { life: 1.0, size: 0.5, grow: 1.1, r: 0.86, g: 0.95, b: 0.96, a: 0.55, fall: 5.0, drag: 1.0, ..q }, 12, 1.4, 8.5)
+    c.burst(Bit { kind: .Drop, life: 1.3, size: 0.06, r: 0.85, g: 0.96, b: 1.0, a: 0.9, fall: 10.0, ..q }, 26, 3.6, 9.0)
+    for k in 0..3u32 { c.spawn(Bit { kind: .Ripple, y: 0.03, life: 1.2 + k.to_f32() * 0.4, size: 0.6 + k.to_f32() * 0.5, grow: 4.2, r: 0.9, g: 0.98, b: 1.0, a: 0.5, ..q }) }
+}
