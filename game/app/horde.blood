@@ -181,6 +181,34 @@ pub fn App.eggs_up(mut a: App) {
     }
 }
 
+/// The way to the next part of the syrup boiler, or to the boiler once they are all in hand. One mark at a time, and none while an egg is out.
+pub fn App.parts_up(mut a: App) {
+    if a.sim.phase != .Raid || a.sim.boils() || a.sim.horde[0].eggs.len() > 0 { return }
+    let at = sim.p2(0.0, 0.0)
+    if a.sim.parts_left() == 0 {
+        for q in a.sim.world.stations { if q.kind == sim.S_TEA { at = sim.p2(q.x, q.z) } }
+        // Close by, its own offer says the rest.
+        if sim.dist(at.x, at.z, a.sim.me.x, a.sim.me.z) < 2.5 { return }
+    } else {
+        let best: f32 = 999.0
+        for k in 0..3u32 {
+            let q = a.sim.part_at(k)
+            let d = sim.dist(q.x, q.z, a.sim.me.x, a.sim.me.z)
+            if !a.sim.has_part(k) && d < best { best = d; at = q }
+        }
+    }
+    let ink = art.TEA_INK[0]
+    let (x, y, _w) = a.place(at.x, 1.9, at.z)
+    let (px, py, off) = a.rim(x, y)
+    if off {
+        let l = sim.maxf(((x - px) * (x - px) + (y - py) * (y - py)).sqrt(), 1.0)
+        a.ui.dart(px + (x - px) / l * 27.0, py + (y - py) / l * 27.0, 10.0, sim.PI - ((x - px) / l).atan2((y - py) / l), ink, 1.0)
+    }
+    a.ui.fill(rect(px - 15.0, py - 15.0, 30.0, 30.0), INK, 0.7, 15.0)
+    a.ui.arc(px, py, 17.0, 3.0, 0.0, 1.0, ink, 1.0)
+    a.ui.label(HEAD, 15.0, px, py, "${3 - a.sim.parts_left()}/3", CREAM, 1.0, .Mid)
+}
+
 /// The cups drunk, under the wind, where the load would be: nothing weighs anything here.
 pub fn App.cups_up(mut a: App, x: f32, y: f32) {
     let q = x + 28.0

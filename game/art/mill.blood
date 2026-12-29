@@ -92,6 +92,60 @@ pub fn Pen.urn(mut p: Pen) {
     p.m = k
 }
 
+/// The brick hearth of the syrup boiler, cold, with a hole in the top where the pan goes.
+pub fn Pen.hearth(mut p: Pen) {
+    let k = p.m
+    let r = sim.Rng.new(214)
+    for row in 0..5u32 {
+        let y = row.to_f32() * 0.14
+        for i in 0..4u32 {
+            let x = -0.46 + i.to_f32() * 0.23 + (if row % 2 == 1 { 0.05 } else { 0.0 })
+            // The fire mouth is left out of the front.
+            if row > 0 && row < 3 && (i == 1 || i == 2) { p.shade(0x8a4b38, r.range(0.8, 1.1), 0.9); p.slab(x, y, -0.36, x + 0.22, y + 0.13, -0.1, 0.012); continue }
+            p.shade(0x9a5540, r.range(0.8, 1.15), 0.9)
+            p.slab(x, y, -0.36, x + 0.22, y + 0.13, 0.36, 0.012)
+        }
+    }
+    // Wood laid ready.
+    p.paint(MILL_WOOD, 0.9)
+    for i in 0..3u32 { p.go(k, -0.2, 0.2 + (i % 2).to_f32() * 0.08, 0.0 + i.to_f32() * 0.1); p.limb([(0.0, 0.0, 0.0, 0.04), (0.4, 0.02, 0.03, 0.035)], 7) }
+    p.go(k, 0.0, 0.7, 0.0)
+    p.paint(MILL_IRON, 0.5)
+    p.lathe([(0.3, 0.0), (0.4, 0.0), (0.4, 0.0), (0.4, 0.03), (0.4, 0.03), (0.3, 0.03)], 20)
+    p.m = k
+}
+
+/// Middle of each part, so that it can lie about on its own.
+pub const PART_MID: [(f32, f32, f32); 3] = [(0.0, 0.88, 0.0), (0.0, 1.45, -0.2), (0.0, 0.86, 0.5)]
+
+/// Pan, pipe, tap.
+pub fn Pen.boiler_part(mut p: Pen, part: u32) {
+    let k = p.m
+    if part == 0 {
+        p.go(k, 0.0, 0.7, 0.0)
+        p.paint(COPPER, 0.28)
+        p.lathe([(0.0, 0.0), (0.26, 0.02), (0.38, 0.14), (0.41, 0.36), (0.45, 0.38), (0.45, 0.41), (0.4, 0.41), (0.36, 0.3), (0.0, 0.29)], 24)
+        // What is in it catches the light.
+        p.paint(0x9a4a12, 0.06)
+        p.lathe([(0.375, 0.32), (0.15, 0.335), (0.0, 0.34)], 20)
+        for q in [-1.0f32, 1.0] { p.go(k, q * 0.42, 0.98, 0.0); p.paint(0xc9a060, 0.3); p.limb([(0.0, 0.0, -0.1, 0.02), (q * 0.1, 0.04, -0.07, 0.022), (q * 0.1, 0.04, 0.07, 0.022), (0.0, 0.0, 0.1, 0.02)], 7) }
+    } else if part == 1 {
+        p.go(k, 0.0, 0.0, 0.0)
+        p.paint(0xb87848, 0.3)
+        p.limb([(0.24, 0.98, -0.24, 0.07), (0.24, 1.5, -0.26, 0.07), (0.16, 1.74, -0.26, 0.07), (-0.08, 1.8, -0.26, 0.07), (-0.24, 1.66, -0.26, 0.07), (-0.26, 1.3, -0.26, 0.07)], 12)
+        p.paint(0xd8a53a, 0.3)
+        for q in [(0.24f32, 1.02f32, -0.24f32), (0.24, 1.48, -0.26), (-0.26, 1.32, -0.26)] { p.go(k, q.0, q.1 - 0.03, q.2); p.tube(0.095, 0.095, 0.06, 12) }
+    } else {
+        p.go(k, 0.0, 0.86, 0.36)
+        p.paint(0xd8a53a, 0.25)
+        p.limb([(0.0, 0.0, 0.0, 0.055), (0.0, 0.0, 0.18, 0.05), (0.0, -0.04, 0.25, 0.045), (0.0, -0.13, 0.26, 0.04)], 10)
+        p.go(k, 0.0, 0.9, 0.5)
+        p.limb([(0.0, 0.0, 0.0, 0.028), (0.0, 0.1, 0.0, 0.028)], 8)
+        p.limb([(-0.11, 0.11, 0.0, 0.03), (0.11, 0.11, 0.0, 0.03)], 8)
+    }
+    p.m = k
+}
+
 /// A board with pegs, for a gun that hangs in front of it. Its back is against the wall behind.
 pub fn Pen.rack(mut p: Pen) {
     let k = p.m
@@ -190,7 +244,7 @@ pub fn Pen.goo(mut p: Pen) {
 }
 
 /// The colour of each tea, and of each egg.
-pub const TEA_INK: [u32; 4] = [0xc84a32, 0x5fa54a, 0x4a9ec8, 0xe0a83a]
+pub const TEA_INK: [u32; 4] = [0xc8702a, 0x5fa54a, 0x4a9ec8, 0xe0a83a]
 pub const EGG_INK: [u32; 3] = [0xff5a40, 0x58c8f0, 0xffc23a]
 
 /// Which way something against a wall faces: into the room.
@@ -211,6 +265,12 @@ pub fn Scene.works(mut c: Scene, s: sim.Sim) {
             let e = at.go(0.0, shake, -1.5)
             c.draw(M_ENGINE, e, k, true)
             c.draw(M_FLYWHEEL, e.go(1.05, 1.12, 0.0).roll(c.turned), k, true)
+        } else if q.kind == sim.S_TEA {
+            // Built up part by part as they are found, so it always shows what is missing.
+            let e = at.go(0.0, 0.0, -0.8)
+            c.draw(M_HEARTH, e, k, true)
+            if s.is_horde() { for n in 0..3u32 { if s.has_part(n) { c.draw(M_BOILER + n, e, k, true) } } }
+            if s.boils() && c.visible(q.x, q.z, 2.0) { c.steam(e.go(0.0, 1.15, 0.0)) }
         } else if q.kind < sim.S_RACK {
             let had = s.tea(q.kind - sim.S_TEA)
             k = tinted(k, TEA_INK[(q.kind - sim.S_TEA).to_u64()])
@@ -225,6 +285,12 @@ pub fn Scene.works(mut c: Scene, s: sim.Sim) {
         }
     }
     if !s.is_horde() { return }
+    for n in 0..3u32 {
+        if s.has_part(n) { continue }
+        let q = s.part_at(n)
+        let mid = PART_MID[n.to_u64()]
+        c.draw(M_BOILER + n, M.at(q.x, 0.62 + (t * 2.2 + q.x).sin() * 0.07, q.z).yaw(t * 1.1).pitch(0.25).size([0.95f32, 0.85, 1.9][n.to_u64()]).go(0.0 - mid.0, 0.0 - mid.1, 0.0 - mid.2), PLAIN, true)
+    }
     for e in s.horde[0].eggs {
         let ink = EGG_INK[e.kind.to_u64()]
         let k = tinted(PLAIN, ink)
