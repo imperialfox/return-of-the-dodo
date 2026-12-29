@@ -72,6 +72,23 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  line $
     if (touch) { await g.tap(W / 2, H / 2); await g.step(2); } else await run('hideui'); check(/Test room/.test(await said()), 'and comes back', await said());
   }
 
+  // Whose side they are on, being one of them, and the silly ones. On a controller they are picked from the list.
+  {
+    if (await state() !== S.Play) { if (pad) await press(1); else await g.key('Escape'); }
+    const names = 'honk party disco dance parade rainrupees bighead tinyrats moonwalk lowgravity bouncy upsidedown'.split(' ');
+    const run = async (q) => { await bring(); if (!pad) return type(q); await press(4); for (let i = names.indexOf(q); i > 0; i--) await press(13); await press(0); await g.step(3); if (await state() === S.Line) { await press(1); await press(1); await press(1); } };
+    if (!pad) {
+      await run('reset'); await run('killall'); if (!touch) await run('tp 0 0'); const none = (await probe()).mobs;
+      await run('fight rats monkeys 4'); check((await probe()).mobs === none + 8, 'two crowds are let in', [none, (await probe()).mobs]); await g.step(150); await shot('fight'); await run('status'); check(/fight|side/i.test(await said()), 'and neither has gone home', await said()); if (touch) await hit(3521); else await g.key('Escape');
+      await run('killall'); await run('possess boar'); await g.step(5); const a = await probe(); check(/Fire to charge/.test(await said()) && /Unnoticed/.test(await said()), 'you are a boar, and are told what a boar does', await said());
+      if (!touch) { await g.page.keyboard.down('d'); await g.step(40); await g.page.keyboard.up('d'); const b = await probe(); check(Math.hypot(a.x - b.x, a.z - b.z) > 0.5, 'and it goes where you go', [a, b]); }
+      await shot('boar'); await run('possess'); check(!/Fire to charge/.test(await said()), 'and then yourself', await said()); await run('spawn monkey 4');
+    }
+    for (const q of ['party', 'disco', 'bighead', 'dance', 'rainrupees']) await run(q);
+    check(await state() === S.Play, 'the silly ones are switched on', await state()); await g.step(50); await shot('party');
+    await run('upsidedown'); await g.step(5); await shot('flip'); if (pad) for (const q of ['upsidedown', 'party', 'disco', 'bighead', 'dance']) await run(q); else { await run('status'); check(/Upside down/.test(await said()), 'status owns up to it', await said()); if (touch) await hit(3521); else await g.key('Escape'); await run('reset'); }
+  }
+
   // Outside the test room.
   if (await state() !== S.Play) { if (pad) await press(1); else await g.key('Escape'); }
   await pause(); await hit(607); await g.step(3); check(await state() === S.Title, 'out of the test room', await state());

@@ -29,7 +29,7 @@ const RULES = [
   [/^game\/app\/panels\.blood$/, 'screen', 'raid compare keep roam find design saves'], [/^game\/app\/hud\.blood$/, 'screen', 'raid bar compare marks design'],
   [/^game\/(app|art)\/charts\.blood$/, 'screen', 'marks hatch highlands design'], [/^game\/app\/stalls\.blood$/, 'screen', 'again hatch jobs chores design'], [/^game\/app\/(state|root)\.blood$/, 'rule', 'raid saves tape shelf lab faults monkey pace ears'],
   [/^game\/app\/lab_(goods|foes|lay|range|rooms|tests)\.blood$/, 'screen', 'lab'], [/^game\/sim\/(range|rooms)(_tests)?\.blood$/, 'rule', 'lab line'],
-  [/^game\/app\/(commands|spy)\.blood$/, 'screen', 'line'], [/^game\/sim\/cheats\.blood$/, 'rule', 'line lab'],
+  [/^game\/app\/(commands|spy|silly)(_tests)?\.blood$/, 'screen', 'line'], [/^game\/sim\/(cheats|sides)(_tests)?\.blood$|^game\/art\/silly\.blood$/, 'rule', 'line lab'],
   [/^game\/app\/(sift|exits)\.blood$/, 'screen', 'find'], [/^game\/app\/tip\.blood$/, 'screen', 'compare about'], [/^game\/app\/watch\.blood$/, 'screen', 'shelf tape'],
   [/^game\/(app\/ropes|sim\/first)\.blood$/, 'screen', 'ropes'], [/^game\/app\/story\.blood$/, 'screen', 'ship ropes'], [/^game\/app\/(crew|party)\.blood$/, 'rule', SHARED], [/^game\/app\/fall\.blood$/, 'rule', 'horde'],
   [/^game\/app\/(hands|rumble)\.blood$|^game\/art\/reload\.blood$/, 'rule', 'shots guns'], [/^game\/app\/ears\.blood$/, 'rule', 'ears raid horde'], [/^game\/app\/(pages|search|wiki)\.blood$|^wiki\//, 'rule', 'wiki'],

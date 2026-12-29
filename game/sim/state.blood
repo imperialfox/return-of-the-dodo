@@ -43,10 +43,13 @@ pub enum Ev {
     Shot, Dry, Impact, HitMob, Crit, Kill, Hurt, Step, Dodge, Reload, Loaded, Peck, PeckHit, Notice, Alert, Lost,
     Snort, Crash, Open, Reveal, Take, Equip, Heal, Healed, Bell, Boat, Extract, Death, Thunder, Coin, Deny, Quest,
     Build, Rustle, Swap, Drop, Laser, Toss, Blast, Smash, Sneeze, Panic, Rocket, Swing, Whack, Mark, Scratch, Egg,
-    Lit, Lay, Twang, Engine, Twirl, Hat,
+    Lit, Lay, Twang, Engine, Twirl, Hat, Honk,
 }
 
 /// Something that just happened, for sound and effects. `a` and `b` depend on `kind`, `who` is the dodo it concerns.
+/// What one enemy did to another is no dodo's doing.
+pub const NOBODY: u64 = 99
+
 @derive(Copy)
 pub struct Event { pub kind: Ev, pub x: f32, pub z: f32, pub a: f32, pub b: f32, pub who: u64 }
 
@@ -177,6 +180,9 @@ pub struct Mob {
     /// Only in the test room: another gun than its kind carries, and how many times the usual health. See range.blood.
     pub arm: Option<u32>
     pub stout: Option<f32>
+    /// Only in the test room: whose side it is on, and which other enemy it is after. See sides.blood.
+    pub team: Option<u32>
+    pub prey: Option<i32>
 }
 
 /// Fixed facts about each enemy kind.
@@ -337,6 +343,8 @@ pub struct Sim {
     pub shoves: Vec<Shove>
     /// Seconds before the Company may throw again.
     pub foe_pot: f32
+    /// Only while an enemy that is after another takes its turn: who stands in the dodo's place, and who is to blame for a blow. Otherwise -1.
+    pub foil: i64, pub acting: u64, pub blame: i64
     /// Where dodos have walked, oldest first; see tracker.blood. Not saved: a trail is cold in under a minute.
     pub scents: Vec<Scent>
     // Several dodos in one raid; see crew.blood. Empty and 0 when there is one.
@@ -370,7 +378,7 @@ pub const STORM_FULL: f32 = 780.0
 pub fn Sim.storm(s: Sim) -> f32 { if s.phase == .Base || !s.world.outdoors() { 0.0 } else { smooth(STORM_AT, STORM_FULL, s.t) } }
 
 pub fn Sim.emit(mut s: Sim, kind: Ev, x: f32, z: f32, a: f32, b: f32) {
-    if s.events.len() < 200 { s.events.push(Event { kind, x, z, a, b, who: s.at }) }
+    if s.events.len() < 200 { s.events.push(Event { kind, x, z, a, b, who: if s.blame >= 0 { NOBODY } else { s.at } }) }
 }
 
 /// Queue a line of text for the player.

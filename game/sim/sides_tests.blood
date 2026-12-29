@@ -1,0 +1,127 @@
+/// Sides, and being one of them.
+namespace sim
+
+priv fn quiet_room() -> Sim { let s = Sim.test_room(5); s.dismiss(); move s }
+
+priv fn count_side(s: Sim, team: u32) -> u32 {
+    let n: u32 = 0
+    for m in s.mobs { if m.mood != .Dead && m.whose() == team { n += 1 } }
+    n
+}
+
+test "two crowds fight each other and leave the dodo alone" {
+    let s = quiet_room()
+    let hp = s.me.hp
+    let kills = s.tally.kills
+    assert s.stage_fight(CLERK, MACAQUE, 5) == 10
+    let hurt = false
+    for k in 0..60 * 90u64 {
+        s.tick(idle_intent())
+        // Nobody changes sides or runs out of quarrel just because it has only begun.
+        if k < 60 { assert count_side(s, REDS) == 5 && count_side(s, BLUES) == 5 }
+        assert count_side(s, REDS) == 0 || count_side(s, BLUES) == 0 || count_side(s, COMPANY) == 0
+        if s.me.hurt > 0.0 { hurt = true }
+        if count_side(s, REDS) == 0 || count_side(s, BLUES) == 0 { break }
+    }
+    assert count_side(s, REDS) == 0 || count_side(s, BLUES) == 0
+    assert !hurt && s.me.hp == hp && s.tally.kills == kills
+    // The winners go back to work.
+    for _k in 0..120u64 { s.tick(idle_intent()) }
+    assert !s.divided()
+}
+
+test "every kind can fight every other, and be a friend" {
+    for a in 0..BREEDS.len().to_u32() {
+        let s = quiet_room()
+        assert s.stage_fight(a, (a + 1) % BREEDS.len().to_u32(), 2) == 4
+        assert s.summon_at(a, s.me.x + 2.0, s.me.z, 0)
+        let i = s.mobs.len() - 1
+        s.enlist(i, FRIEND)
+        for _k in 0..60 * 20u64 { s.tick(idle_intent()) }
+        assert s.phase == .Raid && s.foil == -1 && s.blame == -1
+        assert from_still(s.still_text()) is .Some(_)
+    }
+}
+
+test "a friend follows, is not hurt by the dodo, and deals with whoever turns up" {
+    let s = quiet_room()
+    assert s.summon_at(MACAQUE, s.me.x + 2.0, s.me.z, 0)
+    s.enlist(0, FRIEND)
+    let hp = s.mobs[0].hp
+    s.try_luck(0, 500.0, 9, true, 1.0, 0.0)
+    assert s.mobs[0].hp == hp && !s.fair(0)
+    let w = idle_intent()
+    w.mx = 1.0
+    w.sprint = true
+    for _k in 0..240u64 { s.tick(w) }
+    for _k in 0..240u64 { s.tick(idle_intent()) }
+    assert dist(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z) < 6.0
+    assert s.mobs[0].hp == hp
+    assert s.summon_at(CLERK, s.me.x - 6.0, s.me.z, 0)
+    for _k in 0..60 * 40u64 { s.tick(idle_intent()); if s.mobs[1].mood == .Dead || s.mobs[0].mood == .Dead { break } }
+    assert s.mobs[1].mood == .Dead || s.mobs[0].mood == .Dead
+}
+
+test "each of them can be worn, does its worst, and lets go again" {
+    for kind in 0..BREEDS.len().to_u32() {
+        let s = quiet_room()
+        assert s.summon_at(kind, s.me.x + 3.0, s.me.z, 0)
+        assert s.possess(0) && s.host() == 0 && s.disguised()
+        assert dist(s.me.x, s.me.z, s.mobs[0].x, s.mobs[0].z) < 0.01
+        assert s.summon_at(CLERK, s.me.x, s.me.z - 5.0, 0)
+        for _k in 0..60u64 { s.tick(idle_intent()) }
+        // A colleague is nothing to look at.
+        assert !s.mobs[1].sees && s.mobs[1].notice < 0.1
+        let w = idle_intent()
+        for k in 0..60 * 12u64 {
+            w.ax = s.mobs[1].x
+            w.az = s.mobs[1].z
+            w.fire = true
+            w.peck = k % 60 == 30
+            // Close in, for those who have to.
+            let d = maxf(dist(s.me.x, s.me.z, w.ax, w.az), 0.1)
+            if d > 1.5 && breed(kind).gun == 0 { w.mx = (w.ax - s.me.x) / d; w.mz = (w.az - s.me.z) / d } else { w.mx = 0.0; w.mz = 0.0 }
+            s.tick(w)
+            if s.mobs[1].mood == .Dead { break }
+        }
+        assert "$kind ${s.mobs[1].mood == .Dead}" == "$kind true"
+        assert !s.disguised() && s.host() == 0
+        assert dist(s.me.x, s.me.z, s.mobs[0].x, s.mobs[0].z) < 0.01 && s.shots.len() < 40
+        assert from_still(s.still_text()) is .Some(_)
+        s.leave_host()
+        assert s.host() == -1 && s.mobs[0].mood != .Dead && dist(s.me.x, s.me.z, s.mobs[0].x, s.mobs[0].z) > 0.3
+    }
+}
+
+test "a worn enemy that falls gives the dodo back" {
+    let s = quiet_room()
+    assert s.summon_at(BOAR, s.me.x + 3.0, s.me.z, 0) && s.possess(0)
+    let _ = s.bend(C_MORTAL, true)
+    s.harm(500.0, "Testing", 0.0, 1.0, true)
+    assert s.host() == -1 && s.mobs[0].mood == .Dead && s.phase == .Raid && s.me.hp == s.max_hp()
+}
+
+test "a parade keeps in line, dancers stay put, and rounds come back off the walls" {
+    let s = quiet_room()
+    for k in [CLERK, MACAQUE, BOAR, TRACKER] { assert s.summon(k) }
+    let _ = s.bend(C_PARADE, true)
+    let w = idle_intent()
+    for k in 0..900u64 { w.mx = (k.to_f32() * 0.01).sin() * 0.7; w.mz = (k.to_f32() * 0.01).cos() * 0.7; s.tick(w) }
+    assert dist(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z) < 4.0
+    for i in 1..4u64 { assert dist(s.mobs[i].x, s.mobs[i].z, s.mobs[i - 1].x, s.mobs[i - 1].z) < 4.0 }
+    let _ = s.bend(C_DANCE, true)
+    s.tick(idle_intent())
+    let at = s.mobs[0].x
+    for _k in 0..60u64 { s.tick(idle_intent()) }
+    assert (s.mobs[0].x - at).abs() < 0.5
+    s.mobs.clear()
+    let _ = s.bend(C_BOUNCE, true)
+    w = idle_intent()
+    w.fire = true
+    w.ax = s.me.x + 20.0
+    w.az = s.me.z + 7.0
+    let back = false
+    for _k in 0..240u64 { s.tick(w); for b in s.shots { if b.dx < -0.2 { back = true } } }
+    assert back
+    s.honk()
+}
