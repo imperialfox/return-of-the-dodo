@@ -51,8 +51,8 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Controller support | Every screen and action | Tested | Simulated controller |
 | Phone play | Twin thumbs, large buttons, safe areas | Tested in part | Not on a phone |
 | Many regions | Two: the coast and the highlands, chosen at the hatch | Tested | `highlands_tests.blood`, `tests/highlands.cjs`; balance not judged by a person |
-| Attachments and customisation | Six gun parts in three places, seen on the gun | Tested | `tests/parts.cjs` on three devices; balance untuned |
-| Throwables | Powder, chilli cloud, burning rum, each drawn where it acts; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
+| Attachments and customisation | Seven gun parts in three places, seen on the gun; the Limelight is a rare find and undoes the dark while lit | Tested | `tests/parts.cjs` on three devices; balance untuned |
+| Throwables | Powder, chilli cloud, burning rum, each drawn where it acts, and a powder tin that sticks; enemies throw too | Tested | `tests/throw.cjs` on three devices, the sticky one with a mouse and in simulation tests; enemy throws in simulation tests only |
 | Achievements | Proof of life: 30 on three pages, a medal for each, no rewards, older saves credited | Tested | `proofs_tests.blood`, `tests/proofs.cjs` on three devices; not judged by a person |
 | Clothes | Seven outfits, four sold and three earned by proofs, looks only | Tested | `clothes_tests.blood`, `tests/glass.cjs` on three devices; not judged by a person |
 | Melee weapons | Five things to hit people with, in a place of their own, on the Peck key | Tested | `melee_tests.blood`, `tests/melee.cjs` on three devices, robots; not judged by a person |
