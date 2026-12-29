@@ -1,0 +1,107 @@
+/// Feet, landings and the picture that runs on ahead.
+namespace art
+
+/// A dodo on open sand or grass, walking or running east for so many pictures. `look` is the lean of the aim to the right of the screen.
+priv fn go(mut c: Scene, mut s: sim.Sim, v: f32, sprint: bool, look: f32, n: u32) {
+    for _i in 0..n {
+        s.me.vx = v
+        s.me.vz = 0.0
+        s.me.px = s.me.x
+        s.me.x += v * sim.TICK
+        s.me.pz = s.me.z
+        s.me.sprint = sprint
+        s.me.walked += v * sim.TICK
+        s.ticks += 1
+        c.build(mut s, 1.0, sim.TICK, look, 0.0)
+    }
+}
+
+priv fn out() -> sim.Sim {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    s.mobs.clear()
+    s.me.x = -20.0
+    s.me.z = 30.0
+    s.me.px = s.me.x
+    s.me.pz = s.me.z
+    move s
+}
+
+/// How far the middle of the picture is ahead of the dodo, along the way it goes (east).
+priv fn lead(c: Scene, s: sim.Sim) -> f32 { c.cx + world_way(c.turn, c.lead_x, c.lead_z).0 - s.me.x }
+
+test "the picture runs ahead of a run, a little ahead of a walk, and comes back at a stop without swinging past" {
+    let s = out()
+    let c = Scene.new()
+    go(mut c, mut s, 0.0, false, 0.0, 5)
+    go(mut c, mut s, 3.9, false, 0.0, 120)
+    let walk = lead(c, s)
+    s.me.x = -20.0
+    s.me.px = -20.0
+    c.snap = true
+    go(mut c, mut s, 5.9, true, 0.0, 120)
+    let run = lead(c, s)
+    assert walk > 0.2 && walk < 0.7
+    assert run > 1.0 && run < 1.8
+    let least: f32 = 9.0
+    let was = run
+    for _i in 0..150u32 { go(mut c, mut s, 0.0, false, 0.0, 1); let now = lead(c, s); assert (now - was).abs() < 0.12; was = now; least = sim.minf(least, now) }
+    assert was.abs() < 0.03 && least > -0.1
+}
+
+test "aiming, creeping and pushing at a wall leave the picture alone" {
+    for how in 0..3u32 {
+        let s = out()
+        let c = Scene.new()
+        go(mut c, mut s, 0.0, false, 0.0, 5)
+        for _i in 0..90u32 {
+            if how == 0 { s.me.ads = 1.0 } else if how == 1 { s.me.sneak = true }
+            if how < 2 { go(mut c, mut s, 1.9, false, 0.0, 1) } else { s.me.vx = 5.9; s.me.px = s.me.x; s.ticks += 1; c.build(mut s, 1.0, sim.TICK, 0.0, 0.0) }
+        }
+        assert c.drift_x.0 == 0.0 && c.drift_z.0 == 0.0
+    }
+}
+
+test "it goes back to where it belongs in photo mode and out of it" {
+    let s = out()
+    let c = Scene.new()
+    go(mut c, mut s, 5.9, true, 0.0, 60)
+    let (x, z) = (c.lead_x, c.lead_z)
+    c.enter_studio(0)
+    c.stand(12.0)
+    c.build(mut s, 1.0, 0.0, 0.0, 0.0)
+    assert c.lead_x.abs() < 0.001 && c.lead_z.abs() < 0.001
+    c.leave_studio()
+    assert (c.lead_x - x).abs() < 0.001 && (c.lead_z - z).abs() < 0.001
+}
+
+test "a landing gives, quickly but never at once, and is over within a second" {
+    let (was, most): (f32, f32) = (0.0, 0.0)
+    for i in 0..60u32 {
+        let now = pressed_by(i.to_f32() / 60.0, 1.0)
+        assert (now - was).abs() < 0.45
+        was = now
+        most = sim.maxf(most, now)
+    }
+    assert most > 0.4 && most < 1.0 && was.abs() < 0.01
+}
+
+test "the legs fall in step with the sounds, whatever they were doing before" {
+    for (long, v, rate) in [(0.82f32, 3.9f32, 3.35f32), (1.15, 5.9, 2.55), (0.62, 1.9, 4.85)] {
+        for first in 0..8u32 {
+            let ph = first.to_f32() * 0.4
+            let gone: f32 = 7.3
+            for _i in 0..150u32 {
+                gone += v / 60.0
+                let on = v / 60.0 * rate
+                ph += on
+                let more = in_step(ph, gone, long, on, 1.0 / 60.0)
+                assert more.abs() <= on * 0.351
+                ph += more
+            }
+            let off = (gone / long + 0.5) * sim.PI - ph
+            off -= (off / sim.PI).round() * sim.PI
+            assert off.abs() < 0.45
+        }
+    }
+}

@@ -1,0 +1,121 @@
+/// Going over something low. The button that rolls does it, when there is a fence, a sandbag or a crate right in the way and room to
+/// come down behind it. Anywhere else it rolls, so nothing that used to work is lost: a roll into a fence only ever bumped into it.
+/// Nobody else on the island can do it. The staff go round, which is what makes it worth doing.
+/// In the air a dodo can be hit like any other, and the thing it goes over is no cover.
+namespace sim
+
+/// On its way over: from where to where, how high the thing is, and how long it takes. `t` is the seconds gone by.
+@derive(Copy, std.Json)
+pub struct Leap { pub x0: f32, pub z0: f32, pub x1: f32, pub z1: f32, pub h: f32, pub t: f32, pub long: f32 }
+
+/// How much of its speed is left on the way over. Ivan's number.
+pub const OVER_PACE: f32 = 0.9
+/// It takes a little wind: less than a roll, but not nothing.
+pub const OVER_WIND: f32 = 12.0
+/// The longest way over, from middle to middle. A boat across its beam or a cart is as much as a dodo can do, and never lengthways.
+const LONGEST: f32 = 2.8
+/// How far off the thing may be, from the dodo's front, and how much further for each metre a second. A press a moment early still counts.
+const ARM_OFF: f32 = 0.3
+const EARLIER: f32 = 0.09
+/// It has to be going at the thing, not along it: whoever rolls along a row of sandbags wants to stay behind them.
+const SQUARE: f32 = 0.7
+const WIDE: f32 = 0.36
+
+/// How far over it is, 0 to 1.
+pub fn Leap.gone(q: Leap) -> f32 { sat(q.t / maxf(q.long, 0.01)) }
+
+pub fn Player.airborne(p: Player) -> bool { p.leap is .Some(_) }
+
+/// Is the one in seat `i` off the ground? What it is over does not shelter it.
+fn Sim.aloft(s: Sim, i: u64) -> bool { if i == s.at { s.me.airborne() } else { s.seats[i].me.airborne() } }
+
+/// Could a save hold this?
+fn Player.leap_fits(p: Player) -> bool {
+    let .Some(q) = p.leap else { return true }
+    dist(q.x0, q.z0, q.x1, q.z1) < 4.0 && dist(q.x0, q.z0, p.x, p.z) < 4.0 && q.t >= 0.0 && q.t < 2.0 && q.long > 0.1 && q.long < 2.0 && q.h >= 0.0 && q.h < 3.0
+}
+
+/// Set back on the ground, on the nearer side. For whatever ends the way over before it is done.
+pub fn Player.touch_down(mut p: Player) {
+    if p.leap is .Some(q) {
+        let back = q.gone() < 0.5
+        p.x = if back { q.x0 } else { q.x1 }
+        p.z = if back { q.z0 } else { q.z1 }
+        p.leap = .None
+    }
+}
+
+/// Where somebody comes down who goes over what is in front of (x, z) towards (dx, dz), if there is something low there and room behind it.
+pub fn World.way_over(w: World, x: f32, z: f32, dx: f32, dz: f32, near: f32) -> Option<Leap> {
+    let .Some(f) = w.low_front(x, z, dx, dz, WIDE + near) else { return .None }
+    if 0.0 - dx * f.nx - dz * f.nz < SQUARE { return .None }
+    // The way it is going, or else straight across, which is shorter.
+    for (ax, az) in [(dx, dz), (0.0 - f.nx, 0.0 - f.nz)] {
+        let d = WIDE
+        while d <= LONGEST {
+            let (qx, qz) = (x + ax * d, z + az * d)
+            if w.tall_at(qx, qz, 0.3) { break }
+            if d > f.far && !w.blocked(qx, qz, WIDE + 0.02) {
+                if w.walkable(qx, qz) && !w.walled(x, z, qx, qz, -1) { return .Some(Leap { x0: x, z0: z, x1: qx, z1: qz, h: f.h, t: 0.0, long: 0.0 }) }
+                break
+            }
+            d += 0.08
+        }
+    }
+    .None
+}
+
+/// Is there a fight on that this dodo is in? Then it only goes over what it is told to go at.
+fn Sim.pressed(s: Sim) -> bool {
+    for i in 0..s.mobs.len() {
+        let m = s.mobs[i].mood
+        if (m == .Combat || m == .Windup || m == .Charge) && dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) < 24.0 { return true }
+    }
+    false
+}
+
+/// What the button would take the dodo over now. Walking, that is whatever it walks at. Standing still it is what it looks at, but
+/// not with an enemy about or the gun up: there the button is for getting back, and must not throw it over its own cover.
+pub fn Sim.over_what(s: Sim, want: Intent) -> Option<Leap> {
+    if s.phase != .Raid && s.phase != .Base || s.me.dead || s.down > 0.0 || s.stunned() || s.host() >= 0 { return .None }
+    if s.me.dodge > 0.0 || s.me.airborne() || s.bent(C_GHOST) || s.burden() > 1.0 { return .None }
+    if s.me.wind < OVER_WIND && !s.bent(C_ROLL) { return .None }
+    let l = (want.mx * want.mx + want.mz * want.mz).sqrt()
+    if l > 0.15 {
+        let quick = maxf((s.me.vx * want.mx + s.me.vz * want.mz) / l, 0.0)
+        return s.world.way_over(s.me.x, s.me.z, want.mx / l, want.mz / l, ARM_OFF + quick * EARLIER)
+    }
+    if want.aim || want.fire || s.toss > 0.0 || s.me.hid is .Some(_) || s.horde.len() > 0 || s.pressed() { return .None }
+    s.world.way_over(s.me.x, s.me.z, s.me.yaw.sin(), s.me.yaw.cos(), ARM_OFF)
+}
+
+/// Off the ground. `pace` is how fast it would walk or run here.
+fn Sim.go_over(mut s: Sim, to: Leap, pace: f32) {
+    let q = to
+    q.long = clampf(dist(q.x0, q.z0, q.x1, q.z1) / maxf(pace * OVER_PACE, 1.5), 0.22, 0.9)
+    if !s.bent(C_ROLL) { s.me.wind -= OVER_WIND }
+    s.me.leap = .Some(q)
+    s.me.dodge = 0.0
+    s.me.reload = 0.0
+    s.me.heal = 0.0
+    s.me.burst = 0
+    s.me.peep = .None
+    s.emit(.Vault, s.me.x, s.me.z, 0.0, yaw_of(q.x1 - q.x0, q.z1 - q.z0))
+}
+
+/// One tick of the way over.
+fn Sim.leap_tick(mut s: Sim, was: Leap, dt: f32) {
+    let q = was
+    q.t += dt
+    let k = q.gone()
+    s.me.x = mix(q.x0, q.x1, k)
+    s.me.z = mix(q.z0, q.z1, k)
+    s.me.vx = (q.x1 - q.x0) / q.long
+    s.me.vz = (q.z1 - q.z0) / q.long
+    s.me.leap = .Some(q)
+    if k < 1.0 { return }
+    s.me.leap = .None
+    s.emit(.Vault, s.me.x, s.me.z, 1.0, yaw_of(q.x1 - q.x0, q.z1 - q.z0))
+    // As loud as a roll, unless it is trying not to be.
+    s.noise(s.me.x, s.me.z, if s.me.sneak { 3.0 } else { 6.0 }, true)
+}

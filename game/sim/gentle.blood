@@ -19,8 +19,10 @@ pub fn Sim.newest(s: Sim) -> u32 {
 /// Called once everybody and everything is in place. The guided first trip has an arrangement of its own.
 pub fn Sim.ease_in(mut s: Sim) {
     let trip = s.newest()
-    if trip == 0 || trip > GENTLE_TRIPS || s.god || s.is_first() { return }
     let at = p2(s.me.x, s.me.z)
+    // On a changed island the staff have already gone elsewhere, and this only stops them strolling back.
+    if s.world.moved != 0 { s.clear_start(at) }
+    if trip == 0 || trip > GENTLE_TRIPS || s.god || s.is_first() { return }
     s.clear_start(at)
     s.leave_find(at, trip)
 }
