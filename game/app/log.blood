@@ -1,0 +1,72 @@
+/// The ship's log: what is new in the game, newest first. The entries are in news.blood.
+namespace app
+
+/// What the page is called, everywhere it is named.
+pub const LOG_NAME: str = "Ship's Log"
+
+pub const LOG_DOOR: u32 = 3847
+
+/// How many updates the log tells of. The settings remember how many of them have been read.
+pub fn log_size() -> u32 {
+    let n: u32 = 0
+    for l in NEWS.lines() { if l.starts_with("= ") { n += 1 } }
+    n
+}
+
+pub fn App.unread(a: App) -> bool { a.set.log < log_size() }
+
+pub fn App.open_log(mut a: App) {
+    a.log_from = a.screen
+    a.log_read = a.set.log
+    a.set.log = log_size()
+    a.asks |= 2
+    a.wiki.rewind()
+    a.open(.Log)
+}
+
+pub fn App.log_panel(mut a: App) {
+    let b = a.sheet(LOG_NAME, 860.0, 640.0, false)
+    if a.screen != .Log { return }
+    let body = rect(b.x + 2.0, b.y, b.w - 14.0, b.h)
+    a.scrolling(body)
+    a.ui.clip(body.y, body.y + body.h)
+    a.wiki.tall = a.log_text(body)
+    a.ui.unclip()
+    a.scroll_mark(b)
+}
+
+/// Lay out every entry. Returns how tall they are together.
+priv fn App.log_text(mut a: App, b: Box) -> f32 {
+    let small = a.ui.small
+    let size: f32 = if small { 16.0 } else { 18.0 }
+    let big: f32 = if small { 19.0 } else { 24.0 }
+    let top = b.y - a.wiki.scroll
+    let y = top + 4.0
+    y += a.ui.para(BODY, size, b.x, y, b.w, "Kept by the Second Clutch, who has had little else to do since the crash. Newest first.", DIM, 1.0)
+    // Entries count from the oldest, so that a new one on top renumbers nothing.
+    let no = log_size()
+    for l in NEWS.lines() {
+        if l.len() < 3 { continue }
+        let whole = l.clone()
+        let rest: str = whole[2..whole.len()]
+        if l.starts_with("= ") {
+            y += if small { 18.0 } else { 26.0 }
+            let day = part(whole, 2, 0)
+            let name = part(whole, 2, 1)
+            a.ui.text(HEAD, big, b.x, y + big * 0.5, name, GOLD, 1.0, .Left)
+            let x = b.x + a.ui.width(HEAD, big, name) + 14.0
+            if no > a.log_read {
+                let w = a.ui.width(HEAD, 14.0, "New") + 16.0
+                a.ui.fill(rect(x, y + big * 0.5 - 10.0, w, 20.0), LEAF, 1.0, 10.0)
+                a.ui.text(HEAD, 14.0, x + w * 0.5, y + big * 0.5, "New", INK, 1.0, .Mid)
+            }
+            a.ui.text(BODY, size - 1.0, b.x + b.w - 6.0, y + big * 0.5, day, DIM, 1.0, .Right)
+            y += big + 10.0
+            no -= 1
+        } else {
+            a.ui.fill(rect(b.x + 6.0, y + size * 0.52, 6.0, 6.0), GOLD, 1.0, 3.0)
+            y += a.ui.para(BODY, size, b.x + 22.0, y, b.w - 28.0, rest, CREAM, 0.97) + 6.0
+        }
+    }
+    y - top + 10.0
+}

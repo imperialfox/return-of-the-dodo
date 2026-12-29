@@ -42,6 +42,7 @@ pub fn App.panels(mut a: App) {
         .Shift => a.shift_panel()
         .Line => a.line_panel()
         .Ropes => a.ropes_panel()
+        .Log => a.log_panel()
         _ => {}
     }
     if a.screen == .Bag || a.screen == .Trade || a.screen == .Bench { a.tip_card() }
@@ -698,10 +699,11 @@ priv fn App.pause_panel(mut a: App) {
     let taught = a.learning() && !a.ropes.again
     if a.ui.button(600, rect(b.x, b.y, if taught { hw } else { b.w }, bh), "Carry on", GOLD, true) { a.open(.Play); return }
     if taught { if a.ui.button(3883, rect(b.x + hw + 8.0, b.y, hw, bh), "Skip the lesson", INK2, true) { a.stop_learning(); a.open(.Play); return } }
-    if a.ui.button(601, rect(b.x, b.y + (bh + 8.0), if apart { b.w } else { hw }, bh), "Settings", INK2, true) { a.from = .Pause; a.open(.Settings); return }
-    // The test room proves nothing.
-    if !apart { if a.ui.button(611, rect(b.x + hw + 8.0, b.y + (bh + 8.0), hw, bh), "Proof of life", INK2, true) { a.from = .Pause; a.open(.Proofs); return } }
     let tw = (b.w - 16.0) / 3.0
+    if a.ui.button(601, rect(b.x, b.y + (bh + 8.0), if apart { hw } else { tw }, bh), "Settings", INK2, true) { a.from = .Pause; a.open(.Settings); return }
+    // The test room proves nothing.
+    if !apart { if a.ui.button(611, rect(b.x + tw + 8.0, b.y + (bh + 8.0), tw, bh), "Proof of life", INK2, true) { a.from = .Pause; a.open(.Proofs); return } }
+    if a.ui.button(LOG_DOOR, rect(if apart { b.x + hw + 8.0 } else { b.x + (tw + 8.0) * 2.0 }, b.y + (bh + 8.0), if apart { hw } else { tw }, bh), LOG_NAME, if a.unread() { GOLD } else { INK2 }, true) { a.open_log(); return }
     if a.ui.button(602, rect(b.x, b.y + (bh + 8.0) * 2.0, tw, bh), "How to play", INK2, true) { a.from = .Pause; a.open(.Help); return }
     if a.ui.button(608, rect(b.x + tw + 8.0, b.y + (bh + 8.0) * 2.0, tw, bh), "Wiki", INK2, true) { a.open_wiki(); return }
     if a.ui.button(3520, rect(b.x + (tw + 8.0) * 2.0, b.y + (bh + 8.0) * 2.0, tw, bh), "Commands", INK2, true) { a.open_line(); return }
@@ -786,7 +788,7 @@ priv fn App.help_panel(mut a: App) {
         ("Dodge", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
         ("Peck", if touch { "Beak button" } else { a.hint(T_PECK) }),
         ("Reload, swap gun", if touch { "The buttons beside the aim stick" } else if pad { "${a.hint(T_RELOAD)}, ${a.hint(T_SWAP)}" } else { "${a.hint(T_RELOAD)}, ${a.key_for(27)} and ${a.key_for(28)}" }),
-        ("Change rounds", if touch { "Tap the gun card" } else { a.hint(T_AMMO) }),
+        ("Change rounds", if touch { "Tap the gun in hand on the hotbar" } else { a.hint(T_AMMO) }),
         ("Mend", if touch { "Cross button" } else { a.hint(T_HEAL) }),
         ("Throw", if touch { "Drag its button and let go, or tap. Arrows swap" } else if pad { "Hold ${a.hint(T_TOSS)}, aim, let go" } else { "Hold ${a.hint(T_TOSS)}, aim, let go. ${a.hint(T_POT)} swaps" }),
         ("Hotbar", if touch { "Tap to use, drag to throw" } else if pad { "${a.hint(T_POT)} chooses, ${a.hint(T_TOSS)} uses" } else { "${a.key_for(27)} and ${a.key_for(28)} guns, ${a.key_for(29)} to ${a.key_for(35)} the rest" }),
@@ -865,6 +867,12 @@ pub fn App.title(mut a: App) {
     if a.confirm == 0 { if a.ui.button(907, rect(w - a.ui.r - (if small { 106.0 } else { 140.0 }), a.ui.t + (if small { 14.0 } else { 22.0 }), if small { 90.0 } else { 116.0 }, if small { 42.0 } else { 46.0 }), "Wiki", INK2, true) { a.open_wiki(); return } }
     if a.confirm == 0 && a.wrong.can { let bw: f32 = if small { 130.0 } else { 170.0 }; if a.ui.button(909, rect(w - a.ui.r - (if small { 244.0 } else { 320.0 }) - (if a.linked { bw + 8.0 } else { 0.0 }), a.ui.t + (if small { 14.0 } else { 22.0 }), bw, if small { 42.0 } else { 46.0 }), "Trips and saves", INK2, true) { a.open_shelf(); return } }
     if a.confirm == 0 && a.linked { let bw: f32 = if small { 130.0 } else { 170.0 }; if a.ui.button(908, rect(w - a.ui.r - (if small { 244.0 } else { 320.0 }), a.ui.t + (if small { 14.0 } else { 22.0 }), bw, if small { 42.0 } else { 46.0 }), "Play together", LEAF, true) { a.find_crew(.Title); return } }
+    if a.confirm == 0 {
+        // To the left of whatever else is up here.
+        let lw: f32 = if small { 100.0 } else { 140.0 }
+        let taken: f32 = (if small { 106.0 } else { 140.0 }) + (if a.wrong.can { if small { 138.0 } else { 180.0 } } else { 0.0 }) + (if a.linked { if small { 138.0 } else { 178.0 } } else { 0.0 })
+        if a.ui.button(LOG_DOOR, rect(w - a.ui.r - taken - 8.0 - lw, a.ui.t + (if small { 14.0 } else { 22.0 }), lw, if small { 42.0 } else { 46.0 }), LOG_NAME, if a.unread() { GOLD } else { INK2 }, true) { a.open_log(); return }
+    }
     let bw: f32 = if small { 230.0 } else { 300.0 }
     let bh: f32 = if small { 42.0 } else { 56.0 }
     let by = y + (if small { 146.0 } else { 236.0 })
