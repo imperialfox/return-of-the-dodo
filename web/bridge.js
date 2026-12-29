@@ -113,11 +113,11 @@ export class Game {
   /** Everything the renderer needs for the frame just built. */
   picture() {
     const inst = this.floats('inst', 1, 40000), dust = this.floats('dust', 2, 8000), marks = this.floats('marks', 15, 2048), lamps = this.floats('lamps', 4, 96), rays = this.floats('rays', 5, 1024), frame = this.floats('frame', 0, 100), runs = this.words('runs', 0, 2048);
-    this.floats('rain', 14, 12);
+    this.floats('rain', 14, 12); this.floats('tint', 16, 10);
     const v = (n, T) => this.buf(n, 1, T).view;
     const f = v('frame', Float32Array).subarray(0, 104);
     const home = f[59] > 0.5;
-    return { inst: v('inst', Float32Array), instCount: inst.n, dust: v('dust', Float32Array), dustCount: dust.n, rain: v('rain', Float32Array).subarray(0, 12), marks: v('marks', Float32Array), markCount: marks.n, lamps: v('lamps', Float32Array), lampCount: Math.min(lamps.n, 96), rays: v('rays', Float32Array).subarray(0, 1024), frame: f, runs: v('runs', Uint32Array), runCount: runs.n, home, map: Math.round(f[83]), world: WORLD + 50 * Math.round(f[83]) };
+    return { inst: v('inst', Float32Array), instCount: inst.n, dust: v('dust', Float32Array), dustCount: dust.n, rain: v('rain', Float32Array).subarray(0, 12), marks: v('marks', Float32Array), markCount: marks.n, lamps: v('lamps', Float32Array), lampCount: Math.min(lamps.n, 96), rays: v('rays', Float32Array).subarray(0, 1024), frame: f, tint: v('tint', Float32Array).subarray(0, 10), runs: v('runs', Uint32Array), runCount: runs.n, home, map: Math.round(f[83]), world: WORLD + 50 * Math.round(f[83]) };
   }
 }
 
@@ -175,7 +175,7 @@ export function hire(n) {
 export async function furnish(game, r, note = async () => {}, crew = []) {
   // Everything there could be; numbers without a model come back empty. The same numbers are in game/art/models.blood.
   const hand = game.words('state', 2, 32).data[9] >> 4, drawn = (map) => 'p' + (256 + map + hand * 16); // the style the map is drawn in
-  const jobs = ['p7', 'p1', 'p0', drawn(0), drawn(3), 'p3', 'p8', 'p5', 'p6'], some = (from, to) => { for (let i = from; i < to; i++) jobs.push(String(i)); };
+  const jobs = ['p10', 'p7', 'p1', 'p0', drawn(0), drawn(3), 'p3', 'p8', 'p5', 'p6'], some = (from, to) => { for (let i = from; i < to; i++) jobs.push(String(i)); };
   for (const [map, parts] of [[1, 13], [0, 40], [2, 5], [3, 26], [4, 5]]) some(WORLD + map * 50, WORLD + map * 50 + parts); // the Nest, the coast, the test room, the highlands, the mill of horde mode
   some(0, GOODS + 128);
   const total = jobs.length, made = new Set(), out = new Set(), got = [], paints = {};
@@ -206,6 +206,9 @@ export async function furnish(game, r, note = async () => {}, crew = []) {
   r.noise = r.image(paints.p1, 256, 256, true);
   r.soil = r.image(paints.p7, 512, 512, true);
   r.turf = r.image(paints.p8, 512, 512, true);
+  r.film = r.texture(512, 512, r.gl.RGBA8, r.gl.RGBA, r.gl.UNSIGNED_BYTE, r.gl.LINEAR, paints.p10);
+  for (const k of [r.gl.TEXTURE_WRAP_S, r.gl.TEXTURE_WRAP_T]) r.gl.texParameteri(r.gl.TEXTURE_2D, k, r.gl.REPEAT);
+  r.recolour(game.paint(9), 0); // so that the last step has one to be rehearsed with
   r.lands = {}; r.maps = {}; r.covers = {}; // by map number
   for (const [map, splat, cover] of [[0, 'p0', 'p5'], [3, 'p3', 'p6']]) {
     r.covers[map] = r.texture(256, 256, r.gl.RGBA8, r.gl.RGBA, r.gl.UNSIGNED_BYTE, r.gl.NEAREST, paints[cover]);

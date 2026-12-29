@@ -111,6 +111,16 @@ The third page of "Make it easier".
 - **Taking careful aim**: hold the button, or press it once and the gun stays up until you press again, start to run or open a panel.
 - **Pace of a trip**: everybody slows down together, by about a seventh or by nearly a third. Not on a shared trip, nor at the mill.
 
+## Colours of your own
+<!-- also: colour color grade grading grain film noise vignette hsl hue saturation warmth contrast exposure tint fade node nodes lut filter grainy compare -->
+"Colour" at the top of Settings lays your own colours over the finished picture. The game's own colours stay as they are underneath, and nothing about the menus changes.
+
+The colours are made by nodes in a row, each of which does one thing: exposure, balance, wheels, one colour at a time, a tint in the shadows or the highlights, a channel mixer, a fade, a vignette and film grain. Switch a node off to see what it does. **A/B** puts a line across the picture that you can slide, with the game as it is on the left and yours on the right. "Copy" gives you every number as text.
+
+Press a slider's name twice to put it back. On a keyboard the arrows turn the slider under the mouse one step at a time. With a controller the shoulder buttons go from node to node. There is room for ten nodes; the vignette and the grain always go last.
+
+The grain shows on High and up, because that is where a device has power to spare. "Film grain" in Settings turns it on or off everywhere, and "Colour grade" beside it does the same for all of it.
+
 ## Taking photographs
 <!-- also: photo mode photograph photographs photo picture pictures snapshot postcard pose selfie frame border -->
 Choose Photograph in the pause menu, or type `/photo`. The world holds still for as long as you like, on a trip or in the Nest, and nothing can happen to you meanwhile.
