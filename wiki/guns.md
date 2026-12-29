@@ -45,7 +45,7 @@ Reload tops the gun up from your pockets, and pulling the trigger on an empty on
 If a reload is refused, you have no rounds that fit, or too few of another kind. A gun holds one kind at a time, so changing over takes the old ones out first, and the dodo will not do that to end up with fewer. To change anyway, press Change rounds.
 
 ## Rounds
-<!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo why cant i shoot no bullets click empty -->
+<!-- also: color colour tint background match ammo ammunition bullets bullet cartridge calibre magazine out of ammo why cant i shoot no bullets click empty more bullets -->
 
 Light rounds fit the Ti-Kreol and the Triplicate. Shells fit The Dissent. Heavy rounds fit the Overseer, the Long Sunday and the Second Opinion. Press Change rounds to switch between plain and hard ones.
 
