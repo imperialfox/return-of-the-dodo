@@ -557,7 +557,8 @@ test "staff sent across the river get there, from either bank and at any slant" 
             s.mobs[0].x = ax
             s.head_for(0, bx, z)
             let t: u64 = 0
-            while t < 3000 && !s.travel(0, 3.0, 1.0 / 60.0) { t += 1; assert s.world.walkable(s.mobs[0].x, s.mobs[0].z) }
+            // Each tick has its own few routes to give out.
+            while t < 3000 && !s.travel(0, 3.0, 1.0 / 60.0) { t += 1; s.nav.new_tick(); assert s.world.walkable(s.mobs[0].x, s.mobs[0].z) }
             assert dist(s.mobs[0].x, s.mobs[0].z, bx, z) < 1.0
         }
     }

@@ -22,10 +22,18 @@ These are the numbers on Fair. Gentle and Harsh change them; see [Settings and s
 | Temp | 34 | none | none | 13 m | 3 m a second | 0.4 s | 21 |
 <!-- end -->
 
+## How they work together
+<!-- also: alarm call help shout mixed post group squad patrol together reinforcements auditor marks -->
+
+Many posts have different staff in them, and each does its own part. An auditor points you out, a bailiff drives you from where you hide, and the clerks go round.
+
+- **The alarm.** Whoever notices you calls everybody within 15 metres, whatever sort of staff they are. A macaque brings clerks, and a clerk brings the bailiff.
+- **The red line.** When an auditor's line finds you, everybody nearby who is looking for you sees where it ends. Break the line and move on.
+
 ## Rat clerks
 <!-- also: clerk clerks guard pistol rat flank flanking flanked behind side sneak -->
 
-Ordinary guards with pistols, and most of the people you will meet. They call others within 15 metres, and while one keeps you busy, another may go round to your side. On Gentle only one at a time does that. It does not shoot on the way, so listen for steps. Use cover, or creep up and peck one before it notices.
+Ordinary guards with pistols, and most of the people you will meet. While one keeps you busy, another may go round to your side. On Gentle only one at a time does that. It does not shoot on the way, so listen for steps. Use cover, or creep up and peck one before it notices.
 
 ## Rat auditors
 <!-- also: auditor sniper laser rifle red line -->
@@ -75,7 +83,7 @@ His rockets do not know their colleagues, so let his guards stand in the rings. 
 ## Trackers
 <!-- also: tracker mongoose smell scent sniff nose trail following followed hunted hunting picked up footprints lose shake dog hound found find finds finding me jump jumping leap leaping -->
 
-A mongoose in a deerstalker, met only in the [Ebony Highlands](highlands.md), where up to five of them make wide rounds. It sees badly and does not need to: it follows where you have walked. That is how one finds you behind a wall.
+A mongoose in a deerstalker, met only in the [Ebony Highlands](highlands.md), where up to four of them make wide rounds. It sees badly and does not need to: it follows where you have walked. That is how one finds you behind a wall.
 
 "Something has picked up your trail" means one has crossed your path and set off along it. To lose it:
 

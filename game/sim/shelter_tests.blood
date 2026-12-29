@@ -1,0 +1,163 @@
+/// Low cover that can be trusted, posts of mixed staff, and the alarm they share.
+namespace sim
+
+/// Open ground, the dodo at (-20, 27) with sandbags just north of it, and nothing else about.
+priv fn behind_bags() -> Sim {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.world.solids.clear()
+    s.world.doors.clear()
+    s.world.canes.clear()
+    s.world.square(.Sandbag, -20.0, 28.0, 0, 1.2, 0.4, 0.9)
+    s.world.index()
+    s.me.x = -20.0
+    s.me.z = 27.0
+    s.hour = 0
+    move s
+}
+
+/// A round from (x, z) towards (tx, tz), and what it takes off the dodo and the first of the staff.
+priv fn round_at(mut s: Sim, x: f32, z: f32, tx: f32, tz: f32, owner: i32) -> (f32, f32) {
+    let d = dist(x, z, tx, tz)
+    let (hp, mob) = (s.me.hp, s.mobs[0].hp)
+    s.shots.push(Shot { x, z, dx: (tx - x) / d, dz: (tz - z) / d, speed: 40.0, left: 30.0, gone: 0.0, dmg: 10.0, range: 30.0, pen: 9, owner, steady: false, through: 0, met: 0, lot: .None })
+    for _t in 0..60u32 { s.shots_tick(TICK) }
+    assert s.shots.len() == 0
+    (hp - s.me.hp, mob - s.mobs[0].hp)
+}
+
+test "right behind low cover nothing gets over it, and from the side everything does" {
+    let s = behind_bags()
+    s.add_mob(CLERK, -20.0, 37.0, -20.0, 37.0, 0.1, 0)
+    for k in 0..40u32 {
+        let (me, _m) = round_at(mut s, -23.0 + k.to_f32() * 0.15, 37.0, s.me.x, s.me.z, 0)
+        assert me == 0.0
+    }
+    let (me, _m) = round_at(mut s, -11.0, 27.0, s.me.x, s.me.z, 0)
+    assert me > 0.0
+    let (me, _m) = round_at(mut s, -20.0, 18.0, s.me.x, s.me.z, 0)
+    assert me > 0.0
+}
+
+test "the dodo shoots out over its own cover, and over what stands in the middle" {
+    let s = behind_bags()
+    s.add_mob(CLERK, -20.0, 37.0, -20.0, 37.0, 0.1, 0)
+    for _k in 0..5u32 { let (_me, m) = round_at(mut s, -20.0, 27.0, -20.0, 37.0, s.mark()); assert m > 0.0 }
+    s.me.z = 20.0
+    let (_me, m) = round_at(mut s, -20.0, 20.0, -20.0, 37.0, s.mark())
+    assert m > 0.0
+    // A few steps back it is no cover any more.
+    let (me, _m) = round_at(mut s, -20.0, 37.0, -20.0, 20.0, 0)
+    assert me > 0.0
+}
+
+test "it works for the staff too: behind their sandbags they are safe until somebody comes round" {
+    let s = behind_bags()
+    s.me.z = 15.0
+    s.add_mob(CLERK, -20.0, 28.95, -20.0, 28.95, 0.1, 0)
+    let (_me, m) = round_at(mut s, -20.0, 15.0, -20.0, 28.95, s.mark())
+    assert m == 0.0
+    let (_me, m) = round_at(mut s, -30.0, 28.95, -20.0, 28.95, s.mark())
+    assert m > 0.0
+}
+
+test "a wall still stops everything" {
+    let s = behind_bags()
+    s.world.square(.Sandbag, -20.0, 32.0, 0, 3.0, 0.4, 2.0)
+    s.world.index()
+    s.me.z = 20.0
+    s.add_mob(CLERK, -20.0, 37.0, -20.0, 37.0, 0.1, 0)
+    let (me, _m) = round_at(mut s, -20.0, 37.0, -20.0, 20.0, 0)
+    assert me == 0.0
+}
+
+priv fn facing_bags(n: u64, level: u32) -> Sim {
+    let s = behind_bags()
+    s.pro.level = level
+    s.me.hp = 100000.0
+    for i in 0..n {
+        s.add_mob(CLERK, -22.0 + i.to_f32() * 2.0, 38.0, -20.0, 38.0, 1.0, 0)
+        s.mobs[i].yaw = PI
+        s.alarm(i)
+    }
+    move s
+}
+
+test "shooting at cover is no use for ever: one comes round it, and then it hurts" {
+    for n in 1..4u64 {
+        let s = facing_bags(n, 1)
+        let first: u32 = 0
+        for t in 0..1500u32 {
+            s.mobs[0].hp = 60.0
+            s.tick(idle_intent())
+            if s.me.hp < 100000.0 { first = t; break }
+        }
+        // There is time to see it coming, and not all day.
+        assert first > 150 && first < 1400
+    }
+}
+
+test "never more than one comes round on Gentle" {
+    let s = facing_bags(4, 0)
+    let most: u32 = 0
+    for _t in 0..900u32 {
+        s.tick(idle_intent())
+        let n: u32 = 0
+        for m in s.mobs { if m.mood == .Combat && m.mind_of().flank > 0.0 { n += 1 } }
+        if n > most { most = n }
+    }
+    assert most == 1
+}
+
+test "an alarm reaches every sort of staff nearby" {
+    let s = behind_bags()
+    s.add_mob(CLERK, -20.0, 40.0, -20.0, 40.0, 1.0, 0)
+    for k in [MACAQUE, BOAR, AUDITOR, TRACKER, CLERK] { s.add_mob(k, -26.0 + s.mobs.len().to_f32() * 2.0, 44.0, -20.0, 44.0, 1.0, 0) }
+    s.add_mob(BOAR, -20.0, 57.0, -20.0, 57.0, 1.0, 0)
+    s.mobs[0].lx = s.me.x
+    s.mobs[0].lz = s.me.z
+    s.alarm(0)
+    for i in 1..6u64 { assert s.mobs[i].mood == .Investigate }
+    assert s.mobs[6].mood == .Idle
+}
+
+test "an auditor's line shows the others where the dodo is" {
+    let s = behind_bags()
+    s.add_mob(AUDITOR, -20.0, 40.0, -20.0, 40.0, 1.0, 0)
+    s.add_mob(CLERK, -14.0, 44.0, -14.0, 44.0, 1.0, 0)
+    s.mobs[0].lx = -20.0
+    s.mobs[0].lz = 27.0
+    s.point_out(0)
+    assert s.mobs[1].mood == .Idle
+    s.mobs[1].lx = 0.0
+    s.start_search(1)
+    s.point_out(0)
+    assert s.mobs[1].mood == .Investigate && s.mobs[1].lx == -20.0 && s.mobs[1].lz == 27.0
+}
+
+test "somebody sent to a place goes there and searches it" {
+    let s = behind_bags()
+    s.me.x = 50.0
+    s.me.z = 50.0
+    s.add_mob(CLERK, -20.0, 40.0, -20.0, 40.0, 1.0, 0)
+    assert s.send_to(0, -10.0, 38.0)
+    let n: u32 = 0
+    while s.mobs[0].mood == .Investigate && n < 900 { s.tick(idle_intent()); n += 1 }
+    assert s.mobs[0].mood == .Search && dist(s.mobs[0].x, s.mobs[0].z, -10.0, 38.0) < 2.5
+    s.alarm(0)
+    assert !s.send_to(0, 0.0, 0.0) && !s.send_to(7, 0.0, 0.0)
+}
+
+test "each region has posts where the staff are mixed" {
+    for map in [0u32, HIGH] {
+        let w = world_of(map)
+        let mixed: u32 = 0
+        for p in w.posts {
+            let same = true
+            for k in 1..p.n.to_u64() { if staff_of(p.mix, k) != staff_of(p.mix, 0) { same = false } }
+            if !same { mixed += 1 }
+        }
+        assert mixed >= 8
+    }
+}

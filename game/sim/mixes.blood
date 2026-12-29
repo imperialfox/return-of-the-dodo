@@ -1,0 +1,64 @@
+/// Who stands at a post, and how different staff work together. Each kind does its own part: the auditor points the dodo out, the
+/// bailiff drives it from where it hides, the clerks go round.
+namespace sim
+
+/// The old ones: 0 clerks, 1 clerks with an auditor second, 2 macaques, 3 bailiffs, 4 the Factor and clerks, 5 auditors, 6 Trackers.
+/// An audit: a clerk, an auditor, a bailiff, and clerks after that.
+pub const MIX_AUDIT: u32 = 7
+/// A bailiff on its rounds, with clerks to write it down.
+pub const MIX_ROUND: u32 = 8
+/// A gang of macaques, with a clerk to count them.
+pub const MIX_GANG: u32 = 9
+/// A Tracker, with a clerk behind it.
+pub const MIX_TRAIL: u32 = 10
+
+/// The `k`th of the staff at a post with this mix.
+pub fn staff_of(mix: u32, k: u64) -> u32 {
+    if mix == 1 { if k == 1 { AUDITOR } else { CLERK } }
+    else if mix == 2 { MACAQUE }
+    else if mix == 3 { BOAR }
+    else if mix == 4 { if k == 0 { FACTOR } else { CLERK } }
+    else if mix == 5 { AUDITOR }
+    else if mix == 6 { TRACKER }
+    else if mix == MIX_AUDIT { if k == 1 { AUDITOR } else if k == 2 { BOAR } else { CLERK } }
+    else if mix == MIX_ROUND { if k == 0 { BOAR } else { CLERK } }
+    else if mix == MIX_GANG { if k == 1 { CLERK } else { MACAQUE } }
+    else if mix == MIX_TRAIL { if k == 0 { TRACKER } else { CLERK } }
+    else { CLERK }
+}
+
+/// How far an auditor's red line is followed by the others.
+priv const POINTED: f32 = 20.0
+
+/// An auditor has its line on the dodo: whoever is looking for it nearby sees where the line ends.
+pub fn Sim.point_out(mut s: Sim, i: u64) {
+    if s.horde.len() > 0 { return }
+    let (lx, lz) = (s.mobs[i].lx, s.mobs[i].lz)
+    let n: u32 = 0
+    for k in 0..s.mobs.len() {
+        let mood = s.mobs[k].mood
+        if k == i || s.mobs[k].sees || mood != .Combat && mood != .Search && mood != .Investigate || s.mobs[k].whose() != s.mobs[i].whose() || !s.same_dodo(i, k) || dist(s.mobs[i].x, s.mobs[i].z, s.mobs[k].x, s.mobs[k].z) > POINTED { continue }
+        s.mobs[k].lx = lx
+        s.mobs[k].lz = lz
+        if mood == .Combat { continue }
+        s.turn_mood(k, .Investigate)
+        let q = s.fan_out(k, lx, lz, n)
+        n += 1
+        s.head_for(k, q.x, q.z)
+    }
+}
+
+/// Send one of the staff to have a look at a place, and to search round it. False if it is busy with a dodo, asleep or dead.
+pub fn Sim.send_to(mut s: Sim, i: u64, x: f32, z: f32) -> bool {
+    if i >= s.mobs.len() || s.mobs[i].post == ASLEEP { return false }
+    let mood = s.mobs[i].mood
+    if mood != .Idle && mood != .Wary && mood != .Investigate && mood != .Search { return false }
+    s.mobs[i].lx = x
+    s.mobs[i].lz = z
+    s.mobs[i].notice = maxf(s.mobs[i].notice, 0.7)
+    // An empty list of places looked at: it means to search once it is there.
+    s.mobs[i].looked = .Some([])
+    s.turn_mood(i, .Investigate)
+    s.head_for(i, x, z)
+    true
+}

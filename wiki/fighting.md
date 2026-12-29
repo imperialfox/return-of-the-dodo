@@ -27,7 +27,11 @@ Two retired within 2.5 seconds of each other belong to one streak, and a count s
 ## Cover
 <!-- also: hide wall sandbag protect crouch -->
 
-Low cover, such as sandbags and crates, stops most shots. Stand right against it and you can shoot over it. Walls stop everything.
+Stand right behind something low, such as sandbags, a fence or a crate, and no shot from the other side of it reaches you. You can still shoot out over it. A step or two back it no longer helps, and from the side or from behind it never does. Walls stop everything.
+
+The same goes for the staff: one tucked behind sandbags has to be shot from the side.
+
+They know it too. After a few seconds of shooting at your cover, one of them stops and walks round to where you are open. On Gentle only one does this at a time, otherwise up to two. A clerk may throw something instead. So cover buys you time, not a home. Move when you hear steps to one side.
 
 ## Dodging
 <!-- also: roll boost burst speed sprint dash avoid evade invincible block blocking parry guard perfect -->
