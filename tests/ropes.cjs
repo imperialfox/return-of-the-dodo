@@ -14,6 +14,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ropes 
   const warp = async (x, z, n = 20) => { await page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, 5), [x, z]); await step(n); };
   const act = async () => { if (touch) await h.hit(ACT); else if (pad) await h.press(0); else await g.key('f'); await step(4); };
   const thumb = async (bit) => h.hit(2000 + bit), back = async () => { if (touch) await h.hit(1); else if (pad) await h.press(1); else await g.key('Escape'); await step(4); };
+  /** A short push of the left thumb, so that the dodo faces that way: a peck goes where it looks. */
+  const nudge = (sx, sy) => page.evaluate(([sx, sy]) => { const c = document.querySelector('canvas'), go = (n, x, y) => { const t = new Touch({ identifier: 77, target: c, clientX: x, clientY: y }); c.dispatchEvent(new TouchEvent(n, { changedTouches: [t], touches: n === 'touchend' ? [] : [t], bubbles: true, cancelable: true })); }; go('touchstart', 150, 260); go('touchmove', 150 + sx * 40, 260 + sy * 40); window.lift = () => go('touchend', 150, 260); }, [sx, sy]).then(() => step(5)).then(() => page.evaluate(() => window.lift())).then(() => step(1));
   const pause = async () => { if (touch) await thumb(512); else if (pad) await h.press(9); else await g.key('Escape'); await step(4); if (await state() !== PAUSE) throw new Error(`no pause: ${await state()}`); };
   const says = async (re, what) => { const t = await text(); check(re.test(t), what, t); };
   /** Up to the choice every new dodo gets. */
@@ -46,7 +48,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ropes 
     const [sx, sy] = await g.way(Math.sin(m.yaw), Math.cos(m.yaw));
     if (how === 'mouse') { await page.mouse.move(640 + sx * 60, 360 + sy * 60 - 10); await step(3); if (i === 0) await shot('behind'); await g.key('v', 25); }
     else if (pad) { await page.evaluate(([x, y]) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, x, y], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: false, value: 0 })) }]; }, [sx, sy]); await step(8); await h.press(4, 25); }
-    else { if (i === 0) await shot('behind'); await thumb(16); await step(25); }
+    else { await nudge(sx, sy); if (i === 0) await shot('behind'); await thumb(16); await step(25); }
   }
   check(await at() === 4, 'a peck in the back is enough', await at()); await says(/not be needing it/, 'then what he had on him'); await shot('body');
   s = await save(); const body = s.raid[0].caches.find((c) => c.kind === 5); check(!!body, 'he leaves something');
