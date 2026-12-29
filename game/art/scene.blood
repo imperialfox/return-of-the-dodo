@@ -713,6 +713,8 @@ priv fn Scene.shine(mut c: Scene, w: sim.World, px: f32, pz: f32, home: bool, po
         let flick = (0.92 + 0.08 * (c.time * 9.0 + q.x * 3.0).sin() * (c.time * 5.3 + q.z).sin()) * power * (1.0 - sim.smooth(19.0, 24.0, best)) * (if home { 3.4 } else { 4.2 }) * (if q.life > 0.0 { c.bright * 1.35 } else { 1.0 })
         let i = if home { -1 } else { w.inside(q.x, q.z) }
         let room = if i < 0 { OPEN } else { let b = w.buildings[i.to_u64()]; sim.Rect { x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1 } }
+        // Walls throw it back, so a room needs less.
+        if i >= 0 { flick *= 0.72 }
         c.lamp(q.x, q.y, q.z, q.reach, q.r * flick, q.g * flick, q.b * flick, 0.0, room)
     }
 }
