@@ -3,7 +3,7 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump';
+EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
@@ -250,6 +250,14 @@ export class Sound {
     this.tone(o, 'sine', 135 * j, 52, 0.13, 1); this.hiss(o, 'lowpass', 820, 180, 0.7, 0.10, 0.9, 0, 0.004);
     this.tone(o, 'triangle', f * j, f * j * 0.86, len, g, 0.004); this.hiss(o, 'bandpass', q * j, q * 0.7, 1.6, 0.035, 0.5);
     if (a === 3) this.tone(o, 'sine', f * 2.41 * j, f * 2.39 * j, 0.5, 0.16, 0.004);
+  }
+
+  /** Down on both feet, on the ground `a`, `b` hard (0 to 1): a soft weight, and what the ground says to it. Water takes the thud away. */
+  land(v, p, a, b) {
+    const o = this.out(v * (0.16 + 0.34 * b), p), j = rnd(0.94, 1.06), wet = a === 5;
+    if (!wet) { this.tone(o, 'sine', 118 * j, 46, 0.12, 1); this.hiss(o, 'lowpass', 640, 170, 0.7, 0.09, 0.8, 0, 0.004); }
+    if (a === 3 || a === 6) this.tone(o, 'triangle', 205 * j, 120, 0.1, 0.5, 0.004); // boards answer
+    this.step(v, p, a, 1); if (wet) this.step(v * 0.7, p, a, 1);
   }
 
   /** A lantern: 0 blown out, a breath and then nothing, 1 lit again, a match that scratches and catches. */
