@@ -10,6 +10,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| Test room: sent somewhere else, or put into an enemy, while hiding, the dodo stayed hidden there until it walked | Being hidden is kept with the dodo and not with the place, and only walking, acting or being hurt ended it. Now being put somewhere ends it too, and brings back a head that was round a corner |
 | Staff could still walk on the spot for 4 seconds and more, at the mill above all: 24 times in 3,840 robot raids | Nothing noticed that a walk led nowhere, so two in a doorway, or one against a corner, kept at it. Now whoever has not moved 40 cm in about a second steps aside, looks for another way that avoids the spot, and after four tries gives up on the place. 3 times in the same raids since |
 | Rolling out of the way of a shot at the last moment kicked and whooshed, but did not earn "Previous engagement" | There are two ways to dodge: a hit lands on a dodo that is rolling, or the shot crosses the spot the dodo has just left. Only the first told the list of proofs. Both now go through one place |
 | A settings file with a value this build does not know could stop the game on "Make it easier" | The five new choices were not checked when settings are read, as all the others are. Nobody has met this: it needs an edited file, or a save moved from a newer build |
