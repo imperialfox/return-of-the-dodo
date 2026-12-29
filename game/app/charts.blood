@@ -92,6 +92,15 @@ pub fn App.chart_up(mut a: App, m: Box, al: f32) -> Chart {
     sheet
 }
 
+/// How much of a place the scanner has been carried round on this trip, in hundredths: its named places, which the trip's save remembers.
+/// The hatch shows places nobody is out in, and those are not scanned at all.
+pub fn scanned(s: sim.Sim, w: sim.World) -> u32 {
+    if s.phase != .Raid || s.world.map != w.map || w.zones.len() == 0 { return 0 }
+    let n: u64 = 0
+    for i in 0..w.zones.len() { if s.visited[i] { n += 1 } }
+    (n * 100 / w.zones.len()).to_u32()
+}
+
 /// The names on it, and what each hand adds in the margin. Not on the hatch's small one, where nobody could read them.
 pub fn App.chart_names(mut a: App, c: Chart, w: sim.World) {
     let hand = a.set.chart
@@ -112,7 +121,8 @@ pub fn App.chart_names(mut a: App, c: Chart, w: sim.World) {
             a.ui.fill(rect(x - 1.5 * sx, y - l * sy, 1.5, l), SEA_GLASS, 0.9, 0.0)
         }
         let size = 12.5 * k
-        a.ui.text(BODY, size, m.x + 62.0 * k0, m.y + m.h - 50.0 * k0 - size * 1.75, "SCAN 71% COMPLETE", SEA_GLASS, 0.95, .Left)
+        let done = scanned(a.sim, w)
+        a.ui.text(BODY, size, m.x + 62.0 * k0, m.y + m.h - 50.0 * k0 - size * 1.75, if done == 100 { "SCAN COMPLETE" } else { "SCAN ${done}% COMPLETE" }, SEA_GLASS, 0.95, .Left)
         a.ui.text(BODY, size, m.x + 62.0 * k0, m.y + m.h - 50.0 * k0 - size * 0.5, "YEAR: PROBABLY 1680", SEA_GLASS, 0.95, .Left)
     } else if hand == art.SURVEY {
         for i in 0..6u32 {
