@@ -35,6 +35,8 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   const map = async () => { if (touch) await h.hit(2256); else if (pad) await h.press(13); else await g.key('m'); await step(5); };
   await map(); const m = (await h.controls()).c[MAP]; check(!!m, 'the map can be pressed');
   if (pad) await h.hit(MAP); else { const p = [m[0] + m[2] * 0.62, m[1] + m[3] * 0.3]; if (touch) await g.tap(...p); else await g.click(...p); } await step(8); await shot('map');
+  const been = await page.evaluate(() => { const t = dodo.take(0); return JSON.parse(t.slice(t.indexOf('{'))).raid[0].visited.filter((v) => v).length; }), says = (await text()).match(/SCAN (?:(\d+)% )?COMPLETE/);
+  check(!!says && Number(says[1] ?? 100) === Math.floor(been * 100 / 8), 'the scanner says how much of the place this trip has seen', { been, says: says && says[0] });
   // The button beside its name takes up the next map, and the choice is kept. Only one style is held at a time.
   const drawn = () => page.evaluate(() => ({ hand: dodo.state[9] >> 4, kept: JSON.parse(dodo.take(1)).chart, sheets: Object.keys(dodo.r.maps).map((k) => k >> 4) })), seen = [await drawn()];
   for (let i = 0; i < 3; i++) { await h.hit(3840); await step(3); seen.push(await drawn()); if (i < 2) await shot(`map${i + 1}`); }
