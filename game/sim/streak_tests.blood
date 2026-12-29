@@ -25,7 +25,7 @@ priv fn shot(mut s: Sim, at: bool) {
     s.mobs[0].hp = 1000.0
     s.mobs[0].mood = .Combat
     s.shots.clear()
-    s.shots.push(Shot { x: if at { -12.0 } else { -9.0 }, z: 4.6, dx: 0.0, dz: 1.0, speed: 46.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 24.0, pen: 2, owner: s.mark(), steady: false, over: false, through: 0, met: 0 })
+    s.shots.push(Shot { x: if at { -12.0 } else { -9.0 }, z: 4.6, dx: 0.0, dz: 1.0, speed: 46.0, left: 20.0, gone: 0.0, dmg: 10.0, range: 24.0, pen: 2, owner: s.mark(), steady: false, over: false, through: 0, met: 0, lot: .None })
     for _i in 0..40u32 { s.shots_tick(TICK) }
 }
 
@@ -50,8 +50,9 @@ test "hits in a row are worth a little more, and a miss is worth nothing" {
     for r in 1..40u32 { assert hits_a_step(r + 1) >= hits_a_step(r) && bar_size(r + 1) > bar_size(r) }
     // Out on the island none of it is known.
     let t = Sim.new(7)
-    t.landed()
-    t.missed()
+    t.landed(false)
+    t.fire(0, gun_of(G_PISTOL))
+    t.missed(0)
     t.go_double()
     assert t.keen() == 1.0 && t.bounce() == 1.0 && !t.doubled() && !t.bar_full()
 }
@@ -104,4 +105,57 @@ test "a night keeps its bar, and one from before there was a bar goes on without
     assert p.run().bar == 0
     s.horde[0].run = .Some(Run { twice: 99.0, ..s.run() })
     assert from_still(s.still_text()) is .None
+}
+
+/// One pull of the trigger at a clerk `d` metres off, down the length of the crushing floor, with a streak in hand. What the streak is once every shot of it has come down.
+priv fn pull(mut s: Sim, gun: u32, d: f32, twice: f32) -> u32 {
+    s.me.hp = 1000.0
+    s.me.x = -15.0
+    s.me.z = -10.0
+    s.me.yaw = 0.0
+    s.me.kick = 0.0
+    s.me.slot = 0
+    s.mobs[0].x = -15.0
+    s.mobs[0].z = -10.0 + d
+    s.mobs[0].hp = 100000.0
+    s.mobs[0].mood = .Combat
+    s.pro.worn[0] = s.worn_item(gun)
+    s.pro.worn[0].load = 6
+    s.horde[0].run = .Some(Run { hits: 6, hit_t: 0.5, bar: 0, chain: 0, chain_t: 9.0, twice })
+    s.shots.clear()
+    s.fire(0, fitted(s.pro.worn[0]))
+    for _i in 0..60u32 { s.run_tick(TICK); s.shots_tick(TICK) }
+    if s.mobs[0].hp == 100000.0 { return 7 }
+    s.run().hits
+}
+
+test "a blast that hits is one hit, whatever became of the rest of it" {
+    let s = shift(4)
+    for d in [1.5f32, 2.5, 4.0, 6.0] { for _k in 0..12u32 { assert pull(mut s, G_SHOT, d, 0.0) == 7 } }
+}
+
+test "two shots for one are one hit when only one of them lands" {
+    let s = shift(4)
+    for d in [2.0f32, 5.0, 8.0] { for _k in 0..25u32 { assert pull(mut s, G_PISTOL, d, 4.0) == 7 } }
+}
+
+test "a blast that meets nobody still ends a streak" {
+    let s = shift(4)
+    for q in [(G_SHOT, 0.0f32), (G_SHOT, 4.0), (G_PISTOL, 4.0), (G_PISTOL, 0.0)] {
+        let _ = pull(mut s, q.0, 3.0, q.1)
+        s.mobs[0].x = -9.0
+        s.horde[0].run = .Some(Run { hits: 6, hit_t: 0.5, ..s.run() })
+        s.fire(0, fitted(s.pro.worn[0]))
+        for _i in 0..60u32 { s.run_tick(TICK); s.shots_tick(TICK) }
+        assert s.run().hits == 0
+    }
+}
+
+test "a night kept with shots in the air by an older build still loads" {
+    let s = shift(4)
+    s.shots.clear()
+    s.fire(0, fitted(s.pro.worn[0]))
+    let text = s.still_text()
+    assert text.contains(",\"lot\":null")
+    assert from_still(text.replace(",\"lot\":null", "")) is .Some(_)
 }
