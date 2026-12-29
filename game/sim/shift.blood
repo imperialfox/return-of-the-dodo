@@ -156,7 +156,7 @@ pub fn World.rearrange(mut w: World, seed: u64, at: P2) {
         if some.len() > 0 { w.set_down(some[r.pick(some.len())], crate_by(q.x, q.z)) }
         // The middle is kept clear for whoever has their post among it all.
         for i in 0..w.posts.len() { if dist(w.posts[i].x, w.posts[i].z, q.x, q.z) < 4.0 { w.posts[i].x = q.x; w.posts[i].z = q.z } }
-        if is_guarded(q.kind) { w.send_guard(p2(q.x, q.z), at, mut free) }
+        if is_guarded(q.kind) { w.send_guard(p2(q.x, q.z), at, mut free, false) }
     }
 }
 
@@ -170,7 +170,7 @@ priv fn World.shut_a_road(mut w: World, mut r: Rng, at: P2, mut free: Vec<u64>) 
     w.close_road(k)
     // Whoever had their post where the logs lie stands beside them.
     for i in 0..w.posts.len() { if w.blocked(w.posts[i].x, w.posts[i].z, 0.4) && dist(w.posts[i].x, w.posts[i].z, all[k].middle().x, all[k].middle().z) < 6.0 { w.posts[i].x = all[k].stand().x; w.posts[i].z = all[k].stand().z } }
-    if all[k].picket { w.send_guard(all[k].stand(), at, mut free) }
+    if all[k].picket { w.send_guard(all[k].stand(), at, mut free, true) }
 }
 
 /// Move a container, and whatever stops people walking through it.
@@ -227,7 +227,7 @@ fn World.close_road(mut w: World, k: u64) {
 }
 
 /// Whoever is nearest of the staff that move about, and can read a sign, minds a closed road or whatever else the Company wants minded.
-priv fn World.send_guard(mut w: World, q: P2, at: P2, mut free: Vec<u64>) {
+priv fn World.send_guard(mut w: World, q: P2, at: P2, mut free: Vec<u64>, sure: bool) {
     if dist(q.x, q.z, at.x, at.z) < CLEAR + 2.0 { return }
     let best: f32 = 999.0
     let who: i64 = -1
@@ -246,8 +246,8 @@ priv fn World.send_guard(mut w: World, q: P2, at: P2, mut free: Vec<u64>) {
     w.posts[who].x = q.x
     w.posts[who].z = q.z
     w.posts[who].r = 5.0
-    // A road is not closed by somebody who may not have turned up.
-    w.posts[who].chance = 1.0
+    // A road is not closed by somebody who may not have turned up. A camp may well be empty, and with a guard always there trips grew harder.
+    if sure { w.posts[who].chance = 1.0 }
 }
 
 /// The middle of it, and where its guard stands: a few steps behind.
