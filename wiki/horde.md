@@ -120,7 +120,7 @@ It keeps the gun while it works, and you have to come back to collect it. By han
 ## The Rum Still
 <!-- also: pack a punch pack-a-punch upgrade second tier rum flavour flavor distil distill copper machine overproof spiced coconut white dark burning fire drunk damage strongest gun -->
 
-The copper still in the corner of the boiling house is cold until the engine runs. Then it takes the gun you hold and 2500 rupees, rattles for 4 seconds, and gives back something meaner for you to collect. Every gun that has been through it does 50% more damage, and each has a flavour of its own:
+The copper still in the corner of the boiling house is cold until the engine runs. Then it takes the gun you hold and 4000 rupees, rattles for 4 seconds, and gives back something meaner for you to collect. Every gun that has been through it does 50% more damage, and each has a flavour of its own:
 
 - **Coconut Ti-Kreol**: knocks them back.
 - **White Triplicate**: fires a third faster.
