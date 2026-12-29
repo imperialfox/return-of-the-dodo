@@ -199,8 +199,8 @@ priv fn Sim.begin_match(mut s: Sim, kind: u32, me: u64, to: u64) -> bool {
     s.shots.clear()
     s.pots.clear()
     s.patches.clear()
-    // Whoever is on the ground gets up for it.
-    for i in 0..s.seats.len() { if s.takes_part(i) { s.sit(i); s.down = 0.0; s.lift = 0.0 } }
+    // Whoever is on the ground gets up for it, and nobody plays in a borrowed coat.
+    for i in 0..s.seats.len() { if s.takes_part(i) { s.sit(i); s.down = 0.0; s.lift = 0.0; s.me.guise = .None } }
     s.line_up()
     true
 }
@@ -259,6 +259,7 @@ priv fn Sim.pitch_spot(mut s: Sim, x: f32, z: f32) -> P2 {
 priv fn Sim.stand_at(mut s: Sim, p: P2) {
     s.land_at(p)
     s.me.hid = .None
+    s.me.peep = .None
     s.me.yaw = yaw_of(s.house.game.x - p.x, s.house.game.z - p.z)
 }
 
