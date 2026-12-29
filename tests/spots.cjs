@@ -50,6 +50,7 @@ const SPOTS = [
   ...screen('settings', RAID, async (h) => { await h.step(20); await h.menu('pause'); await h.hit(601); }, true),
   ...screen('help', RAID, async (h) => { await h.step(20); await h.menu('pause'); await h.hit(602); }, true),
   ...screen('wiki', RAID, async (h) => { await h.step(20); await h.menu('pause'); await h.hit(608); }, true),
+  ...screen('log', RAID, async (h) => { await h.step(20); await h.menu('pause'); await h.hit(3847); }, true),
   ...screen('last page', RAID, async (h) => { await h.step(20); await h.menu('pause'); await h.hit(604); await h.hit(604); await h.step(240); }, true),
   ...screen('items', RAID, async (h) => { await h.step(20); await h.menu('pause'); await h.hit(606); await h.step(10); await h.menu('map'); }),
   // One of each, side on, in front of the dodo and too new to have noticed. A kind this version has never heard of is refused with its save.
