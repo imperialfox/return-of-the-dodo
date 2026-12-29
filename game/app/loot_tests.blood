@@ -1,0 +1,92 @@
+/// Prices on squares, what is wanted, and taking a lot at once.
+namespace app
+
+/// Out on the island with a crate open, all of it in sight.
+priv fn at_a_crate(pack: [(u32, u32)], crate: [(u32, u32)]) -> App {
+    let a = App.new(5)
+    let .Some(s) = sim.Sim.trial("looting", 7919, 1) else { return move a }
+    a.sim = move s
+    for i in 0..a.sim.pro.errands.len() { a.sim.pro.errands[i].open = false }
+    for i in 0..a.sim.pro.pack.len() { a.sim.pro.pack[i] = if i < pack.len() { sim.item(pack[i].0, pack[i].1) } else { sim.EMPTY } }
+    let c = a.sim.caches.len() - 3
+    for i in 0..8u64 { a.sim.caches[c].items[i] = if i < crate.len() { sim.item(crate[i].0, crate[i].1) } else { sim.EMPTY } }
+    a.sim.caches[c].known = 8
+    a.sim.open = c.to_i32()
+    a.screen = .Bag
+    move a
+}
+
+test "the best find is marked, and what to leave only when there is no room" {
+    let a = at_a_crate([(sim.T_VANILLA, 2), (sim.F_CAKE, 1), (sim.M_BAND, 1)], [(sim.T_PORTRAIT, 1), (sim.T_SPOON, 1)])
+    a.appraise()
+    assert a.loot.best == a.square(.Pack, 0) && a.loot.find == a.square(.Cache, 0) && a.loot.worst == 0
+    for i in 3..a.sim.pro.pack.len() { a.sim.pro.pack[i] = sim.item(sim.T_FIGURE, 1) }
+    a.appraise()
+    assert a.loot.worst == a.square(.Pack, 1)
+    a.keep(sim.F_CAKE)
+    a.appraise()
+    assert a.loot.worst != a.square(.Pack, 1) && a.loot.worst != a.square(.Pack, 2) && a.loot.worst != 0
+}
+
+test "as many squares are marked as wanted as it takes, and no more" {
+    let a = App.new(5)
+    let w = a.sim.needed()[0]
+    let cap = a.sim.defs[w.id.to_u64()].stack
+    for i in 0..a.sim.pro.stash.len() { a.sim.pro.stash[i] = sim.item(w.id, cap) }
+    for i in 0..a.sim.pro.pack.len() { a.sim.pro.pack[i] = sim.EMPTY }
+    a.appraise()
+    let n: u32 = 0
+    for q in a.loot.due { if q >= a.square(.Stash, 0) && a.sim.at(.Stash, (q - a.square(.Stash, 0)).to_u64()).id == w.id { n += 1 } }
+    assert n == (w.need + cap - 1) / cap && !a.wishes(w.id)
+}
+
+test "holding for the valuables leaves the rest" {
+    let a = at_a_crate([], [(sim.F_COCO, 1), (sim.T_DUCAT, 1), (sim.CASH, 40), (sim.F_CAKE, 1), (sim.D_SHED, 1)])
+    a.ui.dev = .Mouse
+    a.pad.keys = 1u64 << letter('V')
+    let had = a.sim.pro.cash
+    a.gather(0.016)
+    let c = a.sim.open.to_u64()
+    assert a.sim.caches[c].items[0].id == sim.F_COCO && a.sim.caches[c].items[3].id == sim.F_CAKE
+    assert sim.bag_count(a.sim.pro.pack, sim.T_DUCAT) == 1 && sim.bag_count(a.sim.pro.pack, sim.D_SHED) == 1 && a.sim.pro.cash == had + 40
+}
+
+test "a tap only opens, and holding on takes it all and shuts it" {
+    let a = at_a_crate([], [(sim.X_CLOTH, 2), (sim.F_CAKE, 1)])
+    a.ui.dev = .Mouse
+    a.pad.keys = 1u64 << letter('F')
+    a.gather(0.1)
+    assert sim.bag_count(a.sim.pro.pack, sim.X_CLOTH) == 0
+    a.pad.keys = 0
+    a.gather(0.1)
+    a.pad.keys = 1u64 << letter('F')
+    for _i in 0..10u32 { a.gather(0.1) }
+    // Let go once, it is no longer the press that opened it.
+    assert a.screen == .Bag && sim.bag_count(a.sim.pro.pack, sim.X_CLOTH) == 0
+    let b = at_a_crate([], [(sim.X_CLOTH, 2), (sim.F_CAKE, 1)])
+    b.ui.dev = .Mouse
+    b.pad.keys = 1u64 << letter('F')
+    for _i in 0..10u32 { b.gather(0.1) }
+    assert b.screen == .Play && b.sim.open < 0 && sim.bag_count(b.sim.pro.pack, sim.X_CLOTH) == 2 && sim.bag_count(b.sim.pro.pack, sim.F_CAKE) == 1
+}
+
+test "what is kept is not sent into a crate by a click" {
+    let a = at_a_crate([(sim.M_BAND, 2)], [])
+    a.keep(sim.M_BAND)
+    a.send(.Pack, 0)
+    assert a.sim.pro.pack[0].id == sim.M_BAND
+    a.keep(sim.M_BAND)
+    a.send(.Pack, 0)
+    assert a.sim.pro.pack[0].id == 0
+}
+
+test "the two ways of sorting take turns, each place for itself" {
+    let a = App.new(5)
+    assert a.tidy_word(0) == "Sort by type" && a.tidy_word(1) == "Sort by type"
+    a.tidy(1)
+    assert a.tidy_word(0) == "Sort by type" && a.tidy_word(1) == "Sort by value"
+    a.tidy(1)
+    assert a.tidy_word(1) == "Sort by type" && a.tidy_word(0) == "Sort by type"
+    a.open(.Bag)
+    assert a.tidy_word(0) == "Sort by value" && a.tidy_word(1) == "Sort by value"
+}

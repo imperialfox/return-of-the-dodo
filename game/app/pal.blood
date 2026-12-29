@@ -87,6 +87,13 @@ fn App.pal_up(mut a: App) {
     let me = a.scene.guests[0].me
     let (x, y, _w) = a.place(me.x, a.sim.world.y(me.x, me.z) + 1.9, me.z)
     a.ui.label(HEAD, if a.ui.small { 13.0 } else { 15.0 }, x, y, PAL_NAME, a.coat_of(PAL), 1.0, .Mid)
-    let how = if a.ui.dev == .Touch { "Hi waves. Hold it and drag for the rest" } else if a.ui.dev == .Pad { "Stand still and hold ${a.button_for(10)}, then choose with the right stick" } else { "${a.key_for(K_WAVE)} waves. Hold it and move the mouse for the rest" }
-    a.ui.label(BODY, if a.ui.small { 15.0 } else { 17.0 }, a.ui.w * 0.5, a.ui.t + (if a.ui.dev == .Touch { 66.0 } else { 92.0 }), how, CREAM, 0.95, .Mid)
+    let says: Vec<(str, str)> = if a.ui.dev == .Touch { [("Hi", "Tap to wave"), ("", "Hold and drag for the rest")] }
+        else if a.ui.dev == .Pad { [(a.button_for(10), "Stand still and hold"), ("Right stick", "Choose")] }
+        else { [(a.key_for(K_WAVE), "Wave"), ("", "Hold it and move the mouse for the rest")] }
+    let size: f32 = if a.ui.small { 14.0 } else { 16.0 }
+    let w = a.key_row(0.0, 0.0, size, says, false) + 24.0
+    let x0 = a.ui.w * 0.5 - w * 0.5
+    let cy = a.below_messages(x0, w, 17.0, a.ui.t + (if a.ui.dev == .Touch { 66.0 } else { 94.0 }))
+    a.ui.frame(rect(x0, cy - 17.0, w, 34.0), INK, 0.72, 9.0, CREAM, 0.14, 1.0)
+    let _ = a.key_row(x0 + 12.0, cy, size, says, true)
 }

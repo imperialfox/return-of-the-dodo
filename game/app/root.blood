@@ -322,6 +322,18 @@ pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32
     1
 }
 
+/// How drops look, and whether ribbons show. Test builds only.
+@export("dodo_debug_drops")
+pub fn dodo_debug_drops(h: u64, style: u32, ribbons: u32, zoom: f32) -> u32 {
+    let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    a.set.zoom = zoom
+    a.scene.drops = style
+    a.scene.ribbons = ribbons & 1 != 0
+    a.set.grade = if ribbons & 2 != 0 { 0 } else { 1 }
+    std.hot.box_put<App>(h, move a)
+    1
+}
+
 /// Fill the mill with this many living staff. Test builds only.
 @export("dodo_debug_crowd")
 pub fn dodo_debug_crowd(h: u64, n: u32) -> u32 {

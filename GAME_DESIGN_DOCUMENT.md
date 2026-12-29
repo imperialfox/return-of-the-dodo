@@ -51,6 +51,12 @@ A bonus for eating, hardly a penalty for not (Ivan's choice, 2026-12-28: it must
 
 It serves the raid in two ways: a flask is worth most before trouble, so it rewards planning, and the peckish word arrives two minutes before the wind turns, as a nudge towards the way out. Vanilla pods can be sold, or brewed into three flasks. The Tea House always has tea.
 
+### Finds, tonics and pages
+
+Fourteen treasures belong to one place each (`finds.blood`), so what is in a dodo's pockets says where it has been. They mostly take the place of a plainer treasure lying there, so a trip has more to find and about the same to sell. A few have a catch that changes how you walk home: thin glass breaks in a roll, sugar melts in the rain, a music box plays when you run. The gizzard is the answer to all three.
+
+A tonic is short and strong, one at a time (`tonics.blood`). Recipe pages teach the workbench for good, even if the dodo does not come home. A green coconut leaves half a shell, which is a poor helmet and a small meal: things with two uses are worth more than two things.
+
 ## Melee weapons
 A place of their own, so none costs a gun, and the Peck key, so nobody has to learn a new one. Each has one job:
 
@@ -76,7 +82,7 @@ The beak keeps its job: anyone near who has not noticed the dodo is still pecked
 | The Chief Bailiff | Boss, tusks and a plate | Soft while dazed, slow to turn | Stand in front of something solid, then step aside |
 | The Tracker | Highlands only. Poor eyes, a good nose, teeth | Water, rain, chilli; stops short when hurt | Wade the river, or turn round and shoot it while it circles |
 
-The Factor fights from his desk in the mill (`game/sim/factor.blood`). His shot covers a wedge drawn on the ground; past two thirds of the raise he no longer turns, so a step aside works, and cover stops all of it. After two rounds he loads where he stands for 2.3 seconds without his armour. While he has clerks he holds up a purse for 1.3 seconds: a hit makes him drop 80 rupees, otherwise two clerks are quicker and cannot be staggered for 8 seconds. At half health he throws three tins at the dodo's cover and gets out of sight, and then fires both barrels in a row. From beyond 11 metres he goes back to his office and waits. In horde mode only the gun is his.
+The Factor fights from his desk in the mill (`game/sim/factor.blood`). His shot covers a wedge drawn on the ground; past two thirds of the raise he no longer turns, so a step aside works, and cover stops all of it. After two rounds he loads where he stands for 2.3 seconds without his armour. While he has clerks he holds up a purse for 1.3 seconds: a hit makes him drop 80 rupees, otherwise two clerks are quicker and cannot be staggered for 8 seconds. At half health he throws three tins at the dodo's cover and gets out of sight, and then fires both barrels in a row. From beyond 11 metres he goes back to his office and waits. In horde mode only the gun is his. Hiding does not end it: he and his staff search for 45 seconds instead of 15 and go through the rooms, and after 1.8 seconds without a sight of a dodo he believes to be in a room he throws two (Gentle) or three tins at the corners he cannot see, then walks in. He acts on what he saw, heard or was told, so slipping out quietly works.
 
 The Chief Bailiff walks the yard outside the pay office about two raids in three. From a distance he charges up to three times running, the second and third with less warning. Hurting him does not cut a warning short. Running into something solid ends that and leaves him dazed for 2.6 seconds without his armour. Up close he rears up for about a second and stamps: a red ring shows how far it reaches, and a dodge or a few steps back avoids all of it. As he drops below half health he whistles once for two bailiffs. He never runs away. He leaves the paymaster's key, 180 or more rupees, two ducats, two rum tonics and a Company plate.
 

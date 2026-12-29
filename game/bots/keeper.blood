@@ -18,6 +18,7 @@ priv fn clear_out(mut s: sim.Sim, a: sim.Area) {
         if it.id == 0 { continue }
         let kind = s.defs[it.id.to_u64()].kind
         if kind == .Cash { let _ = s.quick(a, i) }
+        if kind == .Page { if !s.read_page(a, i) { let _ = s.sell(a, i) } }
         if kind == .Trade { let _ = s.sell(a, i) }
         // Parts are kept for the bench, up to a point.
         if kind == .Part && s.owned(it.id) > 12 { let _ = s.sell(a, i) }

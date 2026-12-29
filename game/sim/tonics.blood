@@ -1,0 +1,92 @@
+/// Short, strong tonics, the pages that teach the workbench to make them, and the half of a coconut, which is a hat and a lunch.
+///
+/// One tonic at a time: the next one takes the place of the last. Everything likely to change is in the numbers below.
+namespace sim
+
+/// Which tonic, by its item, and the seconds left of it.
+@derive(Copy, Eq, std.Json)
+pub struct Tonic { pub id: u32, pub left: f32 }
+
+/// Kilograms more that feel like nothing.
+pub const PORTER_KG: f32 = 10.0
+/// The share of a gun's kick that is left.
+pub const GUNNER_KICK: f32 = 0.6
+pub const RUNNER_PACE: f32 = 1.15
+
+/// How often a page lies in one of the better containers.
+pub const PAGE_LUCK: f32 = 0.5
+/// The recipes that come off a page, as the pages come in the item table.
+pub const PAGE_COUNT: u32 = 4
+
+/// Health in half a coconut, and how much faster it wears out on the head than anything made to be worn.
+pub const COCO_MEAL: f32 = 10.0
+pub const COCO_WEAR: f32 = 4.0
+
+pub fn is_tonic(id: u32) -> bool { id >= M_PORTER && id <= M_RUNNER }
+pub fn tonic_time(id: u32) -> f32 { if id == M_RUNNER { 45.0 } else { 60.0 } }
+pub fn tonic_does(id: u32) -> str { if id == M_PORTER { "Carry 10 kg more for 60 s" } else if id == M_GUNNER { "Guns kick 40% less for 60 s" } else { "Move 15% faster for 45 s" } }
+
+pub fn Player.on(p: Player, id: u32) -> bool { if p.tonic is .Some(t) { t.id == id } else { false } }
+/// Seconds left of whichever it is.
+pub fn Player.dose(p: Player) -> f32 { if p.tonic is .Some(t) { t.left } else { 0.0 } }
+/// Could this have come from a game, or has somebody been at the save?
+pub fn Player.dosed(p: Player) -> bool { if p.tonic is .Some(t) { is_tonic(t.id) && t.left > 0.0 && t.left <= 60.0 } else { true } }
+
+/// What this dodo can carry, in kilograms.
+pub fn Sim.can_carry(s: Sim) -> f32 { if s.me.on(M_PORTER) { CARRY + PORTER_KG } else { CARRY } }
+
+pub fn Sim.dose(mut s: Sim, id: u32) { s.me.tonic = .Some(Tonic { id, left: tonic_time(id) }) }
+
+pub fn Sim.tonic_tick(mut s: Sim, dt: f32) {
+    if s.phase != .Raid { return }
+    let .Some(t) = s.me.tonic else { return }
+    if t.left > dt { s.me.tonic = .Some(Tonic { id: t.id, left: t.left - dt }); return }
+    s.me.tonic = .None
+    s.say(if t.id == M_PORTER { "The tonic wears off. Your pockets remember what they weigh." } else if t.id == M_GUNNER { "The tonic wears off. Your gun has opinions again." } else { "The tonic wears off. The ground slows down." })
+}
+
+/// Is there one to use? A hat that can be eaten counts on the head too.
+pub fn Sim.at_hand(s: Sim, id: u32) -> bool { bag_count(s.pro.pack, id) > 0 || id == H_COCO && s.pro.worn[3].id == H_COCO }
+
+/// Use one up, from the pockets first.
+pub fn Sim.take_dose(mut s: Sim, id: u32) -> bool {
+    if bag_take(mut s.pro.pack, id, 1) == 1 { return true }
+    if id == H_COCO && s.pro.worn[3].id == H_COCO { s.pro.worn[3] = EMPTY; return true }
+    false
+}
+
+// ── hats, by their pictures ──
+
+pub fn is_hat(id: u32) -> bool { id == H_POT || id == H_MORION || id == H_COCO }
+
+// ── pages ──
+
+/// The page that teaches it, or 0 for what every dodo can make.
+pub fn page_for(defs: [ItemDef], out: u32) -> u32 {
+    for id in R_PORTER..R_PORTER + PAGE_COUNT { if defs[id.to_u64()].a == out { return id } }
+    0
+}
+
+pub fn Sim.has_read(s: Sim, page: u32) -> bool { if s.pro.known is .Some(k) { k >> (page - R_PORTER) & 1 == 1 } else { false } }
+
+/// Would the workbench know how?
+pub fn Sim.knows(s: Sim, out: u32) -> bool { let p = page_for(s.defs, out); p == 0 || s.has_read(p) }
+
+/// Learnt for good, whatever becomes of the dodo afterwards.
+pub fn Sim.learn(mut s: Sim, page: u32) -> bool {
+    if s.has_read(page) { s.say("You know that one by heart. Somebody might still buy it."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    let was = if s.pro.known is .Some(k) { k } else { 0 }
+    s.pro.known = .Some(was | 1u32 << (page - R_PORTER))
+    let what = s.defs[s.defs[page.to_u64()].a.to_u64()].name
+    s.say("The workbench can now make this: $what.")
+    s.emit(.Quest, s.me.x, s.me.z, 0.0, 0.0)
+    s.dirty = true
+    true
+}
+
+pub fn Sim.read_page(mut s: Sim, a: Area, i: u64) -> bool {
+    let id = s.at(a, i).id
+    if s.defs[id.to_u64()].kind != .Page || !s.learn(id) { return false }
+    s.set(a, i, EMPTY)
+    true
+}

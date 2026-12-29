@@ -1,0 +1,97 @@
+/// Putting things in order, by what they are or by what they fetch. Kinds the player keeps stay in the squares they are in.
+namespace sim
+
+/// Things for fighting with first, then what mends and feeds, what is worn, and what is only carried home.
+priv fn rank(k: Kind) -> u32 {
+    match k { .Gun => 1u32, .Fit => 2, .Ammo => 3, .Melee => 4, .Pot => 5, .Med => 6, .Food => 7, .Vest => 8, .Helm => 9, .Pack => 10, .Key => 11, .Quest => 12, .Trade => 13, .Part => 14, .Case => 15, _ => 16 }
+}
+
+priv fn before(defs: [ItemDef], a: Item, b: Item, dear: bool) -> bool {
+    if dear {
+        let (x, y) = (sale_value(defs, a), sale_value(defs, b))
+        if x != y { return x > y }
+    }
+    let (p, q) = (rank(defs[a.id.to_u64()].kind), rank(defs[b.id.to_u64()].kind))
+    if p != q { return p < q }
+    if a.id != b.id { return a.id < b.id }
+    if a.n != b.n { return a.n > b.n }
+    a.cond > b.cond
+}
+
+/// `list` in order: by kind, or with `dear` whatever fetches most first.
+priv fn ranked(defs: [ItemDef], list: [Item], dear: bool) -> Vec<Item> {
+    let out: Vec<Item> = []
+    for it in list {
+        out.push(it)
+        let k = out.len() - 1
+        while k > 0 && before(defs, it, out[k - 1], dear) { out[k] = out[k - 1]; k -= 1 }
+        out[k] = it
+    }
+    move out
+}
+
+/// Sort a stash, merging stacks. The kinds in `still` stay where they are. Without its case a deep pile may need more squares than there are:
+/// then nothing moves, and the answer is no.
+pub fn stash_sort(defs: [ItemDef], mut b: Vec<Item>, still: [u32], dear: bool) -> bool {
+    let loose: Vec<Item> = []
+    for id in 1..ITEM_COUNT {
+        if among(still, id) || bag_count(b, id) == 0 { continue }
+        let cap = stash_cap(defs, b, id)
+        let heap = bag(b.len())
+        for i in 0..b.len() { if b[i].id == id { if bag_pile(mut heap, b[i], cap).id != 0 { return false } } }
+        for q in heap { if q.id != 0 { loose.push(q) } }
+    }
+    let room: u64 = 0
+    for q in b { if q.id == 0 || !among(still, q.id) { room += 1 } }
+    if loose.len() > room { return false }
+    let list = ranked(defs, loose, dear)
+    let k: u64 = 0
+    for i in 0..b.len() {
+        if b[i].id != 0 && among(still, b[i].id) { continue }
+        b[i] = if k < list.len() { list[k] } else { EMPTY }
+        k += 1
+    }
+    true
+}
+
+/// The same for the pockets, as moves of one thing at a time. On a trip each of them is an order like any other, so that friends'
+/// copies and recordings follow, and none of them has to know what this player keeps.
+pub fn tidy_plan(defs: [ItemDef], b: [Item], still: [u32], dear: bool) -> Vec<Order> {
+    let out: Vec<Order> = []
+    let w: Vec<Item> = []
+    for it in b { w.push(it) }
+    for i in 0..w.len() {
+        if w[i].id == 0 || among(still, w[i].id) { continue }
+        let cap = defs[w[i].id.to_u64()].stack
+        for j in i + 1..w.len() {
+            if w[j].id != w[i].id || w[i].n >= cap { continue }
+            let k = if cap - w[i].n < w[j].n { cap - w[i].n } else { w[j].n }
+            out.push(carry_over(j, i))
+            w[i].n += k
+            w[j].n -= k
+            if w[j].n == 0 { w[j] = EMPTY }
+        }
+    }
+    let loose: Vec<Item> = []
+    for it in w { if it.id != 0 && !among(still, it.id) { loose.push(it) } }
+    let list = ranked(defs, loose, dear)
+    let k: u64 = 0
+    for p in 0..w.len() {
+        if w[p].id != 0 && among(still, w[p].id) { continue }
+        if k >= list.len() { break }
+        let want = list[k]
+        k += 1
+        if w[p] == want { continue }
+        for q in p + 1..w.len() {
+            if w[q] != want { continue }
+            // A part put down on a gun is fitted to it, so between those two it is the gun that moves.
+            out.push(if is_fit(want.id) && is_gun(w[p].id) { carry_over(p, q) } else { carry_over(q, p) })
+            w[q] = w[p]
+            w[p] = want
+            break
+        }
+    }
+    move out
+}
+
+priv fn carry_over(from: u64, to: u64) -> Order { Order { deed: .Shift, a: .Pack, i: from, b: .Pack, j: to } }

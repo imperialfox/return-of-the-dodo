@@ -64,6 +64,7 @@ pub fn Sim.set_out(mut s: Sim, seed: u64, trip: u32) {
     s.steam = COLD
     s.snuffed = 0
     s.fill_caches()
+    s.scatter_finds()
     s.fill_posts()
     s.fill_vaults()
     s.lay_table()
@@ -94,7 +95,11 @@ pub fn Sim.leave_remains(mut s: Sim) {
         s.let_out(s.pro.remains[0].x, s.pro.remains[0].z)
         // Something may lie there today that did not when the dodo fell.
         let fell = p2(s.pro.remains[0].x, s.pro.remains[0].z)
-        let at = if s.world.moved != 0 { s.world.dry_near(s.world.push_out(fell, 0.4)) } else { fell }
+        let at = if s.world.moved != 0 { s.world.push_out(fell, 0.4) } else { fell }
+        // Pushed clear of one thing it may be in the next.
+        if s.world.moved != 0 && s.world.blocked(at.x, at.z, 0.3) { at = s.world.gap_near(at, 0.3) }
+        // And off the boards, over deep water, nobody could get at it.
+        if s.world.moved != 0 { at = s.world.dry_near(at) }
         s.caches.push(Cache { kind: 6, x: at.x, z: at.z, yaw: 0.4, items: move b, known: n, search: 0.0, breed: 0 })
         // One chance: whatever is not carried home this time stays lost.
         s.pro.remains.clear()

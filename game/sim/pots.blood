@@ -69,12 +69,12 @@ pub fn lob(what: u32, a: P2, b: P2, owner: i32, fuse: f32) -> Pot {
 }
 
 /// The closest open spot to a point wedged between things, or the point itself when there is none.
-priv fn World.gap_near(w: World, at: P2) -> P2 {
+pub fn World.gap_near(w: World, at: P2, room: f32) -> P2 {
     for ring in 1..=6u32 {
         for k in 0..12u32 {
             let a = k.to_f32() * TAU / 12.0
             let q = p2(at.x + a.sin() * ring.to_f32() * 0.3, at.z + a.cos() * ring.to_f32() * 0.3)
-            if !w.blocked(q.x, q.z, 0.1) && w.walkable(q.x, q.z) { return q }
+            if !w.blocked(q.x, q.z, room) && w.walkable(q.x, q.z) { return q }
         }
     }
     at
@@ -95,7 +95,7 @@ pub fn World.fly(w: World, mut p: Pot, dt: f32) -> bool {
     p.y = 0.0
     // One that came down on top of something rolls off its nearest side: from inside it, nothing would be hit.
     let off = w.push_out(p2(p.x, p.z), 0.1)
-    if w.blocked(off.x, off.z, 0.02) { off = w.gap_near(off) }
+    if w.blocked(off.x, off.z, 0.02) { off = w.gap_near(off, 0.1) }
     p.x = off.x
     p.z = off.z
     p.vy = if p.vy < -2.0 { p.vy * -0.28 } else { 0.0 }
@@ -238,7 +238,7 @@ priv fn Sim.cling(s: Sim, mut p: Pot, on: i32, dt: f32) -> bool {
         met = FAST
         p.y = maxf(p.y, 0.0)
         let off = s.world.push_out(p2(p.x, p.z), 0.1)
-        if s.world.blocked(off.x, off.z, 0.02) { off = s.world.gap_near(off) }
+        if s.world.blocked(off.x, off.z, 0.02) { off = s.world.gap_near(off, 0.1) }
         p.x = off.x
         p.z = off.z
     } else {

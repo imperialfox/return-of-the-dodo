@@ -1,0 +1,34 @@
+/// How the old mill lights up when the lever is thrown: the engine room first, where the dodo stands, then the boiling house,
+/// then the crushing floor. Every lamp catches, fails, and catches again before it holds.
+namespace art
+
+/// Seconds after the lever before each room begins, in the order they light up, and how long a lamp takes to settle.
+const FIRST: f32 = 0.25
+const ROOM_AFTER: f32 = 1.7
+pub const CATCHES: f32 = 1.1
+/// Long enough after the lever for everything to be lit. A night that is opened with the engine running starts here.
+pub const ALL_LIT: f32 = 8.0
+
+/// Which room comes on when, 0 to 2, for a spot in the mill.
+pub fn turn_of(x: f32, z: f32) -> u32 { if x < -2.0 { 2 } else if z >= 0.0 { 1 } else { 0 } }
+
+/// How brightly a lamp burns this long after it was given power. Two short tries and then for good. `calm` is for whoever
+/// has the flashes turned down: it only rises.
+pub fn catching(t: f32, calm: bool) -> f32 {
+    if t <= 0.0 { return 0.0 }
+    if t >= CATCHES { return 1.0 }
+    if calm { return sim.smooth(0.0, CATCHES, t) }
+    if t < 0.10 { 0.7 } else if t < 0.34 { 0.04 } else if t < 0.46 { 0.8 } else if t < 0.62 { 0.12 } else { 0.12 + 0.88 * sim.smooth(0.62, CATCHES, t) }
+}
+
+/// The same for the lamp at this spot, `woke` seconds after the lever. Those of one room are a hair apart, near enough to be one flicker.
+pub fn lamp_on(x: f32, z: f32, woke: f32, calm: bool) -> f32 {
+    catching(woke - FIRST - turn_of(x, z).to_f32() * ROOM_AFTER - sim.hash2((x * 2.0).to_i32(), (z * 2.0).to_i32(), 5) * 0.06, calm)
+}
+
+/// How much of the mill is lit, for the light that is everywhere. It climbs and never flickers, because it is the whole picture.
+pub fn mill_lit(woke: f32) -> f32 {
+    let sum: f32 = 0.0
+    for k in 0..3u32 { sum += sim.smooth(0.0, CATCHES, woke - FIRST - k.to_f32() * ROOM_AFTER) }
+    sum / 3.0
+}
