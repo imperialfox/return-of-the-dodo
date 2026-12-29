@@ -255,3 +255,32 @@ test "a hit glints white and a critical one red, and a volley makes one tick" {
     for i in 0..a.sounds.len() { if i % 9 == 0 && a.sounds[i] == MARKER { ticks += 1 } }
     assert ticks == 1
 }
+
+test "whoever is hit is drawn standing still for a moment and then catches up, while the rules go on" {
+    let s = outside()
+    let q = sim.Sim.new(1)
+    q.deploy(7)
+    s.mobs.push(q.mobs[0].clone())
+    s.mobs[0].mood = .Idle
+    s.mobs[0].shown = 1.0
+    s.mobs[0].x = -20.0
+    s.mobs[0].z = 30.0
+    s.mobs[0].px = -20.0
+    s.mobs[0].pz = 30.0
+    let c = scene_at(mut s)
+    c.recoil = 1.0
+    c.react(s, event(.HitMob, -20.0, 30.0, 20.0, 0.0))
+    // It walks on at three metres a second.
+    let still: u32 = 0
+    for i in 0..40u32 {
+        s.mobs[0].px = s.mobs[0].x
+        s.mobs[0].x += 0.05
+        c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0)
+        if i == 0 { assert c.recoil == 1.0 }
+        if (s.mobs[0].x + c.rocks[0].off.0 + 20.0).abs() < 0.001 { still += 1 }
+        // Hit again too soon, it does not stop again.
+        if i == 10 { c.react(s, event(.HitMob, s.mobs[0].x, 30.0, 20.0, 0.0)); assert c.rocks[0].hold <= 0.0 }
+    }
+    assert still >= 3 && still <= 5
+    assert c.rocks[0].off.0.abs() < 0.01 && c.recoil < 0.1
+}

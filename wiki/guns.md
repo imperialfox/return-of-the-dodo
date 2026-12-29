@@ -15,6 +15,10 @@ You can wear two guns and swap between them. Each has a job, and none of them is
 
 The shotgun, the rifle and the revolver also push you back a few centimetres. Your aim stays where it was.
 
+Big guns take longer to swing round. Half a turn takes the pistol about an eighth of a second and the rifle twice that; small corrections are as quick with any of them.
+
+A gun that is nearly out sounds hollow, more so with every round, and the dodo looks down at it.
+
 <!-- table: guns -->
 | Gun | Damage | Fires | Holds | Rounds | Reload | Reach | Heard at | Weight | Price | Where |
 |---|---|---|---|---|---|---|---|---|---|---|

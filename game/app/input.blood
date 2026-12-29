@@ -806,7 +806,7 @@ pub fn Pad.forget(mut p: Pad) {
 
 /// The trigger for this tick. A click made just before the gun is ready is kept until it is,
 /// and one made in mid-turn goes off when the dodo faces the spot, not on the way there.
-priv fn Pad.squeeze(mut p: Pad, me: sim.Player, armed: bool, mut w: sim.Intent) {
+priv fn Pad.squeeze(mut p: Pad, me: sim.Player, armed: bool, turning: f32, mut w: sim.Intent) {
     w.fire = p.trigger
     w.sprint = p.run
     if p.soon_fire <= 0.0 && !p.pull { return }
@@ -818,7 +818,7 @@ priv fn Pad.squeeze(mut p: Pad, me: sim.Player, armed: bool, mut w: sim.Intent) 
     }
     let off = sim.wrap_pi(sim.yaw_of(w.ax - me.x, w.az - me.z) + me.kick - me.yaw).abs()
     // The turn comes before the shot within a tick, so what one tick can turn is no reason to wait.
-    if armed && off > sim.TURN * sim.TICK && sim.dist(w.ax, w.az, me.x, me.z) > 0.6 {
+    if armed && off > turning * sim.TICK && sim.dist(w.ax, w.az, me.x, me.z) > 0.6 {
         w.fire = false
         // Running turns slowly, and a pulled trigger ends a run anyway.
         w.sprint = false
@@ -838,7 +838,7 @@ pub fn Pad.flush(mut p: Pad, s: sim.Sim, mut w: sim.Intent) {
     if e.reload { p.soon_reload = EARLY }
     // Whatever was asked for last is what is wanted: an older click must not cut a reload or a swap short.
     if (e.reload || e.slot >= 0) && p.soon_fire < EARLY { p.soon_fire = 0.0; p.pull = false }
-    p.squeeze(me, sim.is_gun(s.held().id), mut w)
+    p.squeeze(me, sim.is_gun(s.held().id), s.turning(), mut w)
     if e.toss && !w.toss { w.toss = true; w.ax = e.ax; w.az = e.az }
     // Going over something low takes less wind than a roll.
     w.dodge = p.soon_dodge > 0.0 && me.dodge <= 0.0 && !me.airborne() && (me.wind >= 22.0 || s.over_what(w) is .Some(_))

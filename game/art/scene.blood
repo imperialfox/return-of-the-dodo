@@ -185,6 +185,8 @@ pub struct Scene {
     pub cast_i: u64
     /// How far each enemy is rocked by the last round that hit it, and which way.
     pub rocks: Vec<Rock>
+    /// Seconds the gun still hangs where the last hit left it, and until it may again.
+    pub stop: f32, pub stop_rest: f32
     /// Trees whose birds have left, and how loudly some did since last asked: see `startle`.
     pub roosts: Vec<Roost>
     pub flushed: f32
@@ -239,7 +241,7 @@ pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, mood: NO_MOOD, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
         hues: [0, 1, 2, 3], locked: false, antics: SOBER, swell: 1.0, nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, peer: (0.0, 0.0), face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, falls: [], gasps: [], drift_x: (0.0, 0.0), drift_z: (0.0, 0.0), plump: 0.0, kin: [sim.USUAL, sim.USUAL, sim.USUAL, sim.USUAL], own: sim.USUAL, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, woke: ALL_LIT, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, drops: 3, ribbons: true, warm: [], rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
-        rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, knocks: [], fun: no_fun(), struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, blow: 0.0, blow_at: 0, blow_x: 0.0, blow_z: 0.0, flashes: [],
+        rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], stop: 0.0, stop_rest: 0.0, roosts: [], flushed: 0.0, knocks: [], fun: no_fun(), struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, blow: 0.0, blow_at: 0, blow_x: 0.0, blow_z: 0.0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], trails: no_trails(), dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
 }
@@ -423,7 +425,7 @@ pub fn Scene.follow(mut c: Scene, px: f32, py: f32, pz: f32, lx: f32, lz: f32, a
     c.cy = sim.mix(c.cy, py, f)
     c.snap = false
     c.shake = sim.maxf(c.shake - dt * 3.2, 0.0)
-    c.push = sim.mix(c.push, 0.0, sim.ease(13.0, dt))
+    if c.stop <= 0.0 { c.push = sim.mix(c.push, 0.0, sim.ease(13.0, dt)) }
 }
 
 /// Where a point lands on screen: x and y in -1..1, and its depth.
@@ -625,7 +627,9 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.new_trails()
     c.lights.clear()
     c.own = s.pro.look
-    c.recoil = sim.maxf(c.recoil - dt * 7.0, 0.0)
+    c.stop_rest = sim.maxf(c.stop_rest - dt, 0.0)
+    c.stop = sim.maxf(c.stop - dt, 0.0)
+    if c.stop <= 0.0 { c.recoil = sim.maxf(c.recoil - dt * 7.0, 0.0) }
     c.squash = sim.maxf(c.squash - dt * 4.0, 0.0)
     c.light_flash = sim.maxf(c.light_flash - dt * 2.6, 0.0)
     let px = sim.mix(s.me.px, s.me.x, alpha)
@@ -698,7 +702,9 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
             let first = c.inst.len()
             let run = c.runs.len()
             c.swell = c.swollen(s)
-            c.mob(s, i, x, s.world.y(x, z), z, dt)
+            // Stopped for a moment by a shot, it is drawn where it was.
+            let (hx, hz, _late) = c.stopped(s, i, x, z, dt)
+            c.mob(s, i, hx, s.world.y(hx, hz), hz, dt)
             c.swell = 1.0
             if c.shrunk(s) != 1.0 { c.grow(first, x, s.world.y(x, z), z, c.shrunk(s)) }
             c.body(foe_no(i, s.mobs[i].kind), first, run, dt)

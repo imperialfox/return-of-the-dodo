@@ -128,7 +128,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let settle = if armed { fitted(gun).settle } else { 9.0 }
     s.me.kick = mix(s.me.kick, 0.0, ease(settle, dt))
     s.me.climb = mix(s.me.climb, 0.0, ease(settle, dt))
-    s.me.yaw = if s.me.dodge > 0.0 { turn_to(s.me.yaw, yaw_of(s.me.ddx, s.me.ddz), dt * 22.0) } else { turn_to(s.me.yaw, wrap_pi(yaw + s.me.kick), dt * (if running { 12.0 } else { TURN })) }
+    s.me.yaw = if s.me.dodge > 0.0 { turn_to(s.me.yaw, yaw_of(s.me.ddx, s.me.ddz), dt * 22.0) } else { turn_to(s.me.yaw, wrap_pi(yaw + s.me.kick), dt * (if running { 12.0 } else { s.turning() })) }
     let out = reach * (1.0 + s.me.climb)
     s.me.aim_x = s.me.x + s.me.yaw.sin() * out
     s.me.aim_z = s.me.z + s.me.yaw.cos() * out
@@ -493,6 +493,15 @@ pub fn Sim.slip(mut s: Sim, x: f32, z: f32, reach: f32, dx: f32, dz: f32) {
     let at = s.me.stood()
     if dist(at.x, at.z, x, z) < reach && s.world.sees(x, z, at.x, at.z) { s.slipped(dx, dz) }
 }
+
+/// How fast whatever is in its wings lets it come round. Bare, it is as quick as with a pistol.
+pub fn Sim.turning(s: Sim) -> f32 { let it = s.held(); if is_gun(it.id) { gun_of(it.id).turn } else { TURN } }
+
+/// How far from a dodo a round may pass and still count as a close call, from its middle.
+pub const NEAR_MISS: f32 = 0.95
+
+/// A round goes by a dodo's head without touching it: `off` to one side, on a line `dx, dz`, with (x, z) the nearest it came. For show; the rules make nothing of it.
+fn Sim.close_call(mut s: Sim, x: f32, z: f32, off: f32, dx: f32, dz: f32) { s.emit(.Whizz, x, z, 1.0 - sat((off - 0.34) / (NEAR_MISS - 0.34)), yaw_of(dx, dz)) }
 
 /// Out of the way at the last moment, and everything that comes of it.
 fn Sim.slipped(mut s: Sim, dx: f32, dz: f32) { s.emit(.Slip, s.me.x, s.me.z, 0.0, yaw_of(dx, dz)); s.prove(P_ROLL) }

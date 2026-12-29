@@ -120,3 +120,38 @@ test "the heavy pack weighs something, but not too much to run with, and the lig
     let .Some(l) = Sim.trial("sprint", 5, 1) else { assert false; return }
     assert load_band(l.burden()) == 0 && l.mobs.len() == 0
 }
+
+test "standing in the open on the close call try, rounds go past often enough to judge them, and nothing hurts" {
+    let .Some(s) = Sim.trial("close-calls", 7919, 1) else { assert false; return }
+    let near: u32 = 0
+    let shots: u32 = 0
+    for i in 0..1800u32 {
+        let w = idle_intent()
+        w.mx = if (i / 60) % 2 == 0 { 1.0 } else { -1.0 }
+        w.mz = if i < 120 { -1.0 } else { 0.0 }
+        s.tick(w)
+        for e in s.events { if e.kind == .Whizz { near += 1; assert e.a >= 0.0 && e.a <= 1.0 } else if e.kind == .Shot { shots += 1 } }
+        s.events.clear()
+    }
+    assert near > 5 && s.me.hp == s.max_hp()
+}
+
+test "the gun try has the lightest and the heaviest gun, and they turn at different speeds" {
+    let .Some(s) = Sim.trial("gun-feel", 7919, 1) else { assert false; return }
+    let took: Vec<u32> = []
+    for slot in 0..2i32 {
+        let w = idle_intent()
+        w.slot = slot
+        w.ax = s.me.x
+        w.az = s.me.z + 5.0
+        for _i in 0..90u32 { s.tick(w); w.slot = -1 }
+        w.az = s.me.z - 5.0
+        w.ax = s.me.x + 0.01
+        let n: u32 = 0
+        while n < 60 && wrap_pi(yaw_of(w.ax - s.me.x, w.az - s.me.z) - s.me.yaw).abs() > 0.05 { s.tick(w); n += 1 }
+        took.push(n)
+    }
+    assert took[0] < took[1] && took[1] <= 20
+    // A small correction takes no longer with either.
+    assert GUNS[4].turn * TICK > 0.15
+}
