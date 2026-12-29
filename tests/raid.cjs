@@ -75,8 +75,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${how}
   await goto(-0.6, 3.4, S.Hatch, 'the hatch'); await shot('hatch');
   await hit(400); await hit(410);
   s = await read();
-  check(s.phase === 1 && s.screen === S.Help, 'going up starts a raid with the help page', [s.phase, s.screen]);
-  await shot('help'); await hit(800);
+  check(s.phase === 1 && s.screen === S.Play, 'going up starts a raid, with no page in the way', [s.phase, s.screen]);
 
   // One clerk, a few metres off.
   s = await read();

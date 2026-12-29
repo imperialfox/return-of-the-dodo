@@ -1,0 +1,93 @@
+/// What makes a trip build: search parties once the Company knows somebody is about, and what the wind lays bare before it turns deadly.
+/// The clock decides, so a saved trip and every friend's copy go on alike without remembering anything more.
+namespace sim
+
+/// When the two search parties land, in seconds. The first has a clerk and a macaque, the second a tracker for a nose.
+pub const PARTY_AT: [f32; 2] = [180.0, 300.0]
+/// How often whoever is left of them is told where to look next, and how wrong that is, in metres: the longer it goes on, the better they guess.
+const FRESH_ORDERS: f32 = 30.0
+const GUESS: (f32, f32) = (16.0, 7.0)
+/// Staff who came with a search party have this for a post.
+pub const SEARCHERS: u32 = 97
+
+/// When the wind uncovers something, how many, and the least room between them and between a dodo and the nearest, in metres.
+pub const BARED_AT: f32 = 440.0
+pub const BARED: u64 = 2
+const APART: f32 = 28.0
+/// Health a second out of doors, once the cyclone is ashore. A push towards the way out, not the end of the trip.
+pub const GALE_HARM: f32 = 4.0
+
+/// Everything the clock brings. `before` is what it said a tick ago.
+pub fn Sim.rising(mut s: Sim, before: f32) {
+    if s.god || s.is_first() || s.house.game.on() { return }
+    for k in 0..PARTY_AT.len() { if before < PARTY_AT[k] && s.t >= PARTY_AT[k] { s.search_party(k) } }
+    if s.t > PARTY_AT[0] + 1.0 && (before / FRESH_ORDERS).floor() != (s.t / FRESH_ORDERS).floor() { s.new_orders() }
+    if before < BARED_AT && s.t >= BARED_AT { s.lay_bare() }
+}
+
+/// Who is in one. A new dodo, and one on Gentle, gets a smaller party; friends get one more each time for every extra dodo.
+fn Sim.party(s: Sim, second: bool) -> Vec<u32> {
+    let who: Vec<u32> = if second { [TRACKER, CLERK, AUDITOR] } else { [CLERK, MACAQUE] }
+    if s.level() == 0 || s.newest() <= GENTLE_TRIPS { who.truncate(who.len() - 1); return who }
+    if s.level() == 2 { who.push(MACAQUE) }
+    for _i in 1..s.crew() { who.push(CLERK) }
+    who
+}
+
+priv fn Sim.search_party(mut s: Sim, k: u64) {
+    let at = s.rumour()
+    let who = s.party(k > 0)
+    if s.turn_up(at.x, at.z, who, SEARCHERS) == 0 { return }
+    s.say_all(if k == 0 { "A whistle. The Company has sent a search party." } else { "More whistles. They have brought a tracker." })
+    s.emit(.Bell, at.x, at.z, 1.0, 0.0)
+}
+
+/// Roughly where one of the dodos is, as the Company has heard it.
+priv fn Sim.rumour(mut s: Sim) -> P2 {
+    let up: Vec<u64> = []
+    for i in 0..s.crew() { if s.live(i) { up.push(i) } }
+    if up.len() == 0 { return p2(s.me.x, s.me.z) }
+    let p = s.spot(up[s.rng.pick(up.len())])
+    let off = mix(GUESS.0, GUESS.1, sat((s.t - PARTY_AT[0]) / (STORM_FULL - PARTY_AT[0])))
+    for _try in 0..12u32 {
+        let a = s.rng.range(0.0, TAU)
+        let q = p2(p.x + a.sin() * off, p.z + a.cos() * off)
+        if s.world.walkable(q.x, q.z) && !s.world.blocked(q.x, q.z, 0.6) { return q }
+    }
+    p2(p.x, p.z)
+}
+
+/// Whoever is left and has nothing better to do goes to look somewhere new, and settles there.
+fn Sim.new_orders(mut s: Sim) {
+    let at = s.rumour()
+    for i in 0..s.mobs.len() {
+        let m = s.mobs[i]
+        if m.post != SEARCHERS || m.mood != .Idle && m.mood != .Investigate { continue }
+        s.mobs[i].hx = at.x
+        s.mobs[i].hz = at.z
+        s.send(i, at.x, at.z)
+    }
+}
+
+/// The wind takes the sand off what somebody buried. Out of doors, somewhere with a name, so that it can be told where.
+priv fn Sim.lay_bare(mut s: Sim) {
+    let names: Vec<str> = []
+    let put: Vec<P2> = []
+    for _try in 0..400u32 {
+        if put.len() >= BARED { break }
+        let q = p2(s.rng.range(-52.0, 52.0), s.rng.range(-52.0, 52.0))
+        let z = s.world.zone(q.x, q.z)
+        if z < 0 || names.contains(s.world.zones[z.to_u64()].name) || !s.world.walkable(q.x, q.z) || s.world.blocked(q.x, q.z, 1.1) || s.world.inside(q.x, q.z) >= 0 || s.crowded(q.x, q.z, APART) || s.watched(q.x, q.z) { continue }
+        if put.any({ o => dist(o.x, o.z, q.x, q.z) < APART }) || s.world.exits.any({ e => dist(e.x, e.z, q.x, q.z) < 6.0 }) { continue }
+        if s.nav.route(s.world, p2(s.me.x, s.me.z), q).len() == 0 { continue }
+        let b = bag(6)
+        b[0] = item(if put.len() == 0 { T_PORTRAIT } else { T_FIGURE }, 1)
+        b[1] = item(T_DUCAT, 2)
+        for k in 2..5u64 { b[k] = s.roll_loot(3) }
+        s.caches.push(Cache { kind: 3, x: q.x, z: q.z, yaw: s.rng.range(0.0, TAU), items: move b, known: 0, search: 0.0, breed: 0 })
+        names.push(s.world.zones[z.to_u64()].name.clone())
+        put.push(q)
+    }
+    if names.len() == 0 { return }
+    s.say_all(if names.len() == 1 { "The wind has laid something bare: ${names[0]}." } else { "The wind has laid something bare: ${names[0]}, and ${names[1]}." })
+}

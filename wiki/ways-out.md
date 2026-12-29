@@ -3,7 +3,7 @@
 
 Each way home asks for something different: noise, light pockets or money. All of them are marked on the map. These are the Cane Coast's three; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way, and a timber flume that wants an engine started.
 
-Within 30 metres of a way out an arrow points to it and says how far it is. Green means it will take you now. Gold means it still wants something: a bell rung, less weight or more money. Stand in it and the seconds left are counted down.
+Within 30 metres of a way out an arrow points to it and says how far it is. Green means it will take you now. Gold means it still wants something: a bell rung, lighter pockets or more money. Red means it is [shut today](#shut-today). Stand in it and the seconds left are counted down.
 
 ## Shut today
 <!-- also: closed blocked barrier boarded why nearest -->
@@ -11,7 +11,7 @@ Within 30 metres of a way out an arrow points to it and says how far it is. Gree
 From your fourth trip on, the way out nearest to where you came up is shut, so you always have to cross some of the island. A line at the start says which, it is red on the map and in the list, and a barrier stands in it. On Gentle all of them are always open.
 
 ## The pirogue
-<!-- also: boat bell jetty ship sea ferry canoe -->
+<!-- also: boat bell jetty ship sea ferry canoe rang ring guards came -->
 
 At the end of the North Jetty, in the west. Ring the bell and the boat comes in 22 seconds. Everyone within 46 metres hears it, and two or three of the staff always come, even if the place looked empty. Be ready to hold the jetty. Then stand at the end for 3 seconds. The boat waits 45 seconds and then leaves, but you can ring again.
 
@@ -37,10 +37,20 @@ Small signs round the edge of the picture point to the ways out and to your rema
 
 Put down a flag of your own by pressing the map, or with N where you aim. On a controller hold LT and press right on the D-pad, or press A on the map to mark where you stand. The flag shows how far it is. Press the same place again to take it away. Friends on your trip see and hear it, in your colour, and each of you has one.
 
+## Search parties
+<!-- also: whistle search party reinforcements three minutes five minutes tracker keep coming -->
+
+The Company notices when somebody has been about for a while. After 3 minutes a whistle goes and a search party comes looking roughly where you are. After 5 minutes a second one follows, with a [Tracker](company.md). Whoever is left of them gets a new idea of where you are every half minute, and the ideas get better. They are smaller on Gentle and on your first trips, and bigger on Harsh and for friends.
+
 ## The cyclone
 <!-- also: storm time timer clock how long does a trip last limit wind rain hurricane violet purple light sky -->
 
-The wind turns after 8 minutes, and by 13 minutes the cyclone is ashore. From then on it hurts you whenever you are outdoors, and it does not stop. Buildings keep it off you, but they do not take you home. Until then a storm is useful: everyone sees and hears less.
+The wind turns after 6 minutes, and by 9 minutes the cyclone is ashore. From then on it takes 4 health a second whenever you are outdoors, and it does not stop. Buildings keep it off you, but they do not take you home. Until then a storm is useful: everyone sees and hears less.
+
+## What the wind lays bare
+<!-- also: strongbox buried treasure uncovered storm loot find -->
+
+When the wind has blown for a while, it uncovers two strongboxes that nobody could have found before. A line says which places to look in. What is inside is worth a good deal, and there is a minute and a half before the cyclone is ashore. They are gone with the trip.
 
 ## If you die
 <!-- also: death died dead killed lose lost remains body corpse get back recover stuff extinct -->

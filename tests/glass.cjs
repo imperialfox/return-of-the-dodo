@@ -13,6 +13,8 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   const act = async () => { if (pad) await press(0); else if (touch) await hit(2064); else await g.key('f'); await step(5); };
   const back = async () => { if (pad) await press(1); else if (touch) await hit(1); else await g.key('Escape'); await step(5); };
   const give = async (text) => { const ok = await page.evaluate((t) => dodo.give(0, t), text); await step(5); if (pad) await press(0); for (let i = 0; i < 5 && await screen() !== PLAY; i++) { const { c } = await controls(); await hit([900, 800, 600].find((k) => c[k])); await step(4); } return ok; };
+  /** Parts drawn grey all over: art.BLANK where the flash goes. */
+  const blank = () => page.evaluate(() => { const v = dodo.g.floats('inst', 1, 400000), d = v.data; let n = 0; for (let k = 0; k < v.n; k += 20) if (d[k + 15] === -9) n++; return n; });
   const has = async (id) => !!(await controls()).c[id], pro = async () => (await save()).pro;
 
   await step(10);
@@ -27,7 +29,8 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   await hit(BUY); let p = await pro(); check((p.clothes & 255) === JERSEY && p.cash === 80, 'bought, it goes on', [p.clothes, p.cash]); check(!await has(BUY), 'and is not sold twice');
   await hit(CARD + OILSKIN); p = await pro(); check(!await has(BUY) && (p.clothes & 255) === JERSEY && p.cash === 80, 'the oilskin is too dear', [p.clothes, p.cash]);
   await hit(CARD + GOVERNOR); check(!await has(BUY) && ((await pro()).clothes & 255) === JERSEY, 'the coat is not for sale'); await step(20); await shot('earn');
-  await hit(CARD + TAILS); p = await pro(); check((p.clothes & 255) === TAILS && p.cash === 80, 'white tie is there for whoever came home ten times', p.clothes); await step(20); await shot('tails');
+  check(await blank() > 5, 'and the dodo in it is grey and blank', await blank());
+  await hit(CARD + TAILS); p = await pro(); check((p.clothes & 255) === TAILS && p.cash === 80, 'white tie is there for whoever came home ten times', p.clothes); await step(20); check(await blank() === 0, 'in its own colours'); await shot('tails');
   await hit(ARMOUR); await step(20); await shot('armour'); await hit(ARMOUR);
   await hit(CARD); check(((await pro()).clothes & 255) === 0, 'back to feathers'); await hit(CARD + JERSEY); check(((await pro()).clothes & 255) === JERSEY, 'and to the jersey again, for nothing');
 

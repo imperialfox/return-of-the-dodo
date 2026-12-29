@@ -12,7 +12,7 @@ const again = async (g) => { await settle(g); const n = await open({ ctx: g.ctx,
 
 (async () => {
   let g = await open();
-  await g.step(20); await hit(g, 901); await g.step(60); await warp(g, -0.6, 3.4); await g.key('f', 6); await hit(g, 410); await hit(g, 800);
+  await g.step(20); await hit(g, 901); await g.step(60); await warp(g, -0.6, 3.4); await g.key('f', 6); await hit(g, 410);
   // Half of it where the trip starts: on some islands ten seconds in the open are enough to be shot dead.
   await g.step(300); await warp(g, -20, 20); await g.step(300);
   let a = await read(g);
