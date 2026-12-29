@@ -382,6 +382,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     if !(mine && c.bare) { c.wield(s, root.yaw(gap), body, worn[4].id > sim.P_SATCH, k) }
     if armed && me.heal <= 0.0 && !swinging {
         let gun = s.held()
+        let k = rummed(k, gun)
         // In one piece, or in two while it is being loaded.
         let moving = g
         if loading {
@@ -503,6 +504,8 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let t0 = i.to_f32()
     if mood == .Dead { hop = c.tumble(s, s.mobs[i].t, hop) } else { hop += c.loft(s, gait, ph, t0 * 1.7) }
     let (turn, over) = if mood != .Dead && (mood == .Idle || s.bent(sim.C_DANCE)) && c.lively(s) && speed < 0.5 { let (up, turn, over) = c.jig(t0); hop += up; (turn, over) } else { (0.0f32, 0.0f32) }
+    // Drunk, it cannot find upright.
+    if s.drunk(i) && mood != .Dead { over = over + (t * 4.6).sin() * 0.24 }
     let root = M.at(x, y + hop, z).squeezed(s.mobs[i].crushed(), heavy).yaw(rock.yaw).pitch(rock.far * heavy).yaw(s.mobs[i].yaw - rock.yaw + turn).roll(over)
     let wear = c.wear(s, i)
     if wear.wet > 0.45 { c.drip(x, y + hop, z, if sim.tusked(kind) || kind == sim.TRACKER { 0.9 } else { 1.35 }, wear.wet, dt) }

@@ -143,12 +143,116 @@ test "the pot of second cups runs out, and each costs more" {
 }
 
 test "the bench fits three parts and then stops" {
-    let s = night(0)
+    let s = unstaffed()
     s.pro.cash = 20000
     s.horde[0].power = true
-    for _i in 0..5u64 { use(mut s, S_BENCH) }
+    for _i in 0..5u64 { use(mut s, S_BENCH); pass(mut s, 130); if s.craft(S_BENCH) is .Some(_) { use(mut s, S_BENCH) } }
     let it = s.pro.worn[0]
     assert it.part(0) != 0 && it.part(1) != 0 && it.part(2) != 0 && good_fit(it) && s.pro.cash == 20000 - 900 - 1300 - 1700
+}
+
+/// A mill with nobody in it and nobody on the way.
+priv fn unstaffed() -> Sim {
+    let s = night(0)
+    s.horde[0].rest = 900.0
+    move s
+}
+
+test "a gun left at the bench is gone until it is collected, and the engine makes short work of it" {
+    let s = unstaffed()
+    s.pro.cash = 9000
+    s.pro.worn[1] = loaded(G_SMG, 1.0)
+    use(mut s, S_BENCH)
+    assert s.pro.cash == 8100 && s.pro.worn[0].id == 0 && s.held().id == G_SMG
+    // Nobody is sold a second one meanwhile, and the bench is taken.
+    use(mut s, S_BENCH)
+    assert s.pro.cash == 8100 && s.held().id == G_SMG
+    pass(mut s, 60 * 9)
+    use(mut s, S_BENCH)
+    assert s.pro.worn[0].id == 0
+    // A page that shuts loses neither the gun nor the work.
+    let .Some(q) = from_still(s.still_text()) else { assert false; return }
+    assert q.craft(S_BENCH) is .Some(j) && j.gun.id == G_PISTOL
+    pass(mut s, 60 * 2)
+    use(mut s, S_BENCH)
+    assert s.held().id == G_PISTOL && s.held().part(FIT_SIGHT) == K_LIME && s.pro.worn[1].id == G_SMG && s.craft(S_BENCH) is .None
+    // By steam, two seconds; and a bench caught in the middle by the engine is no slower than that.
+    use(mut s, S_BENCH)
+    pass(mut s, 60)
+    s.horde[0].power = true
+    pass(mut s, 125)
+    use(mut s, S_BENCH)
+    assert s.held().part(FIT_WORKS) == K_SPRING
+}
+
+test "a finished gun takes the place of the one in hand when both hands are full, as a rack does" {
+    let s = unstaffed()
+    s.pro.cash = 9000
+    use(mut s, S_BENCH)
+    assert !is_gun(s.held().id)
+    use(mut s, S_RACK + 1)
+    use(mut s, S_RACK)
+    assert is_gun(s.pro.worn[0].id) && is_gun(s.pro.worn[1].id)
+    pass(mut s, 600)
+    let was = s.held().id
+    use(mut s, S_BENCH)
+    assert s.held().id == G_PISTOL && s.pro.worn[0].id != was && s.pro.worn[1].id != was
+}
+
+test "the Rum Still wants the engine, takes a gun once, and gives it back hitting harder" {
+    let s = unstaffed()
+    s.pro.cash = 9000
+    use(mut s, S_STILL)
+    assert s.pro.cash == 9000 && is_gun(s.held().id)
+    s.horde[0].power = true
+    for id in [G_PISTOL, G_SMG, G_SHOT, G_CARB, G_BOLT] {
+        s.pro.cash = 9000
+        s.pro.worn[0] = loaded(id, 1.0)
+        s.pro.worn[1] = EMPTY
+        s.me.slot = 0
+        use(mut s, S_STILL)
+        assert s.pro.cash == 9000 - RUM_PRICE && s.pro.worn[0].id == 0
+        pass(mut s, 60 * 5)
+        use(mut s, S_STILL)
+        let it = s.held()
+        assert it.id == id && it.rum() && good_fit(it) && it.flavour() != 0 && fitted(it).dmg > gun_of(id).dmg * 1.45
+        use(mut s, S_STILL)
+        assert s.pro.cash == 9000 - RUM_PRICE && s.held().rum()
+    }
+    assert s.called(loaded(G_SHOT, 1.0).steeped()) == "Overproof Dissent" && s.called(loaded(G_BOLT, 1.0).steeped()) == "Dark Spiced Long Sunday" && s.called(loaded(G_PISTOL, 1.0)) == "Ti-Kreol"
+}
+
+test "spiced burns, overproof has them hit each other, coconut knocks back, and a boss holds his drink" {
+    let s = unstaffed()
+    s.me.x = -12.0
+    s.me.z = 5.0
+    for x in [-12.0f32, -11.0, -6.0] { s.add_mob(TEMP, x, 11.0, x, 11.0, 2.0, 0) }
+    s.add_mob(FACTOR, -19.0, 11.0, -19.0, 11.0, 2.0, 0)
+    let full = s.mobs[2].hp
+    s.spike(2, SPICED, 0.0, 1.0)
+    assert s.alight(2)
+    pass(mut s, 60)
+    assert s.mobs[2].hp < full - 5.0
+    s.spike(3, OVERPROOF, 0.0, 1.0)
+    assert !s.drunk(3)
+    // All of them drunk round a dodo: every blow is for a colleague, and it is paid for all the same.
+    let r = ringed(6, 1)
+    r.horde[0].rest = 900.0
+    for i in 0..6u64 { r.spike(i, OVERPROOF, 0.0, 1.0) }
+    r.me.hp = 50.0
+    let cash = r.pro.cash
+    let before: f32 = 0.0
+    for m in r.mobs { before += m.hp }
+    pass(mut r, 60 * 4)
+    let after: f32 = 0.0
+    for m in r.mobs { after += maxf(m.hp, 0.0) }
+    assert after < before * 0.75 && r.me.hp >= 50.0 && (r.living() == 6 || r.pro.cash > cash)
+    pass(mut r, 70)
+    for i in 0..r.mobs.len() { assert !r.drunk(i) || r.mobs[i].mood == .Dead }
+    s.spike(0, COCONUT, 0.0, 1.0)
+    let z = s.mobs[0].z
+    pass(mut s, 6)
+    assert s.mobs[0].z > z + 0.3
 }
 
 test "eggs: one hit, full pockets, and Officially Extinct" {

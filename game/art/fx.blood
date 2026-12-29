@@ -602,6 +602,7 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         c.put_bit(b, b.x - b.vx * l, b.y - b.vy * l, b.z - b.vz * l, a)
     }
 
+    if s.is_horde() { c.burning(s) }
     // What thrown things leave behind. Clouds are drawn from their age alone, so they never thin out by accident.
     for q in s.patches {
         if q.what == sim.BAIT { continue }
@@ -660,7 +661,7 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         let y = py + 0.72
         let hot = q.owner >= 0
         // Theirs burn red, yours gold: a bright core inside a softer halo, so a glance is enough.
-        let (r, g, b): (f32, f32, f32) = if hot { (6.0, 1.1, 0.7) } else { (5.2, 3.6, 1.3) }
+        let (r, g, b): (f32, f32, f32) = if hot { (6.0, 1.1, 0.7) } else { rum_light(s) }
         let line = Bit { kind: .Streak, x, y, z, r, g, b, ..BIT }
         let slim: f32 = if shot { 0.62 } else { 1.0 }
         // One in five burns all the way, tail and all. Which one goes by its line, so that it stays the same one in flight.
@@ -701,6 +702,9 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         }
     }
 }
+
+/// The dodo's rounds are gold, unless the gun has been through the still.
+priv fn rum_light(s: sim.Sim) -> (f32, f32, f32) { let k = s.held().flavour(); if k == sim.SPICED { (6.2, 1.9, 0.4) } else if k == sim.OVERPROOF { (3.6, 1.6, 5.4) } else if k == sim.COCONUT { (4.6, 4.4, 3.8) } else if k == sim.WHITE { (1.8, 4.2, 5.6) } else { (5.2, 3.6, 1.3) } }
 
 /// Smoke from a chimney, a jet of steam, a bit of spray, and a line from one place to another.
 pub fn Scene.smoke(mut c: Scene, m: M, much: f32) { c.spawn(Bit { x: m.x, y: m.y, z: m.z, life: 2.6, size: 0.34 * much, grow: 0.55, vx: 0.9, vy: 1.5, vz: 0.3, r: 0.36, g: 0.34, b: 0.34, a: 0.5, spin: c.rng.range(0.0, 6.0), drag: 0.2, ..BIT }) }

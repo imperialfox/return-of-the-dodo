@@ -391,7 +391,8 @@ priv fn App.marks(mut a: App, raid: bool) {
         }
         let n = a.sim.mobs[i].notice
         // In the mill nobody was ever unaware, so only a blow about to land is worth a sign.
-        if mood == .Combat && a.sim.mobs[i].t < 1.3 && !a.sim.is_horde() || mood == .Windup {
+        if a.sim.drunk(i) { a.stars(x, y + 9.0, 18.0, 6.0) }
+        else if mood == .Combat && a.sim.mobs[i].t < 1.3 && !a.sim.is_horde() || mood == .Windup {
             let pop = 1.0 + 0.5 * (1.0 - sim.smooth(0.0, 0.2, a.sim.mobs[i].t))
             a.ui.label(HEAD, 30.0 * pop, x, y - 6.0, "!", RED, shown, .Mid)
         } else if mood == .Flee {
