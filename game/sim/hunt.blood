@@ -72,7 +72,7 @@ pub fn Sim.next_look(mut s: Sim, i: u64) -> Option<P2> {
         if run > 1.0 { score += 1.5 * (dx * w.wx + dz * w.wz) / run }
         score -= s.looked_at(i, q) * 1.4
         for k in 0..s.mobs.len() {
-            if k == i || !s.searching(k) || !kin(s.mobs[i].kind, s.mobs[k].kind) || dist(s.mobs[k].lx, s.mobs[k].lz, lx, lz) > PARTY { continue }
+            if k == i || !s.searching(k) || dist(s.mobs[k].lx, s.mobs[k].lz, lx, lz) > PARTY { continue }
             if s.mobs[k].going { score -= maxf(5.0 - dist(s.mobs[k].gx, s.mobs[k].gz, q.x, q.z), 0.0) * 0.8 }
             score -= s.looked_at(k, q)
         }
@@ -85,7 +85,7 @@ pub fn Sim.next_look(mut s: Sim, i: u64) -> Option<P2> {
         let .Some(q) = s.world.beside(h, x, z) else { continue }
         let score = 1.6 - dist(x, z, q.x, q.z) * 0.16 - s.looked_at(i, q) * 1.4
         for k in 0..s.mobs.len() {
-            if k == i || !s.searching(k) || !kin(s.mobs[i].kind, s.mobs[k].kind) { continue }
+            if k == i || !s.searching(k) { continue }
             if s.mobs[k].going { score -= maxf(5.0 - dist(s.mobs[k].gx, s.mobs[k].gz, q.x, q.z), 0.0) * 0.8 }
             score -= s.looked_at(k, q)
         }
@@ -149,7 +149,7 @@ pub fn Sim.search(mut s: Sim, i: u64, dt: f32) {
 pub fn Sim.joined(s: Sim, i: u64) -> bool {
     for k in 0..s.mobs.len() {
         let mood = s.mobs[k].mood
-        if k != i && (mood == .Search || mood == .Combat) && kin(s.mobs[i].kind, s.mobs[k].kind) && s.mobs[k].whose() == s.mobs[i].whose() && dist(s.mobs[k].lx, s.mobs[k].lz, s.mobs[i].lx, s.mobs[i].lz) < 9.0 { return true }
+        if k != i && (mood == .Search || mood == .Combat) && s.mobs[k].whose() == s.mobs[i].whose() && dist(s.mobs[k].lx, s.mobs[k].lz, s.mobs[i].lx, s.mobs[i].lz) < 9.0 { return true }
     }
     false
 }
@@ -326,11 +326,7 @@ pub fn Sim.try_flank(mut s: Sim, i: u64) -> bool {
                 let a = ahead + way * turn
                 let (qx, qz) = (lx + a.sin() * r, lz + a.cos() * r)
                 if !s.world.walkable(qx, qz) || s.world.blocked(qx, qz, 0.45) || !s.world.sees(qx, qz, lx, lz) { continue }
-                w.flank = ROUND
-                w.rest = AGAIN
-                s.mobs[i].wits = .Some(w)
-                s.mobs[i].t = 0.0
-                s.head_for(i, qx, qz)
+                s.go_round(i, qx, qz)
                 return true
             }
         }
@@ -338,8 +334,18 @@ pub fn Sim.try_flank(mut s: Sim, i: u64) -> bool {
     false
 }
 
+/// Set off for a place to the dodo's side.
+fn Sim.go_round(mut s: Sim, i: u64, x: f32, z: f32) {
+    let w = s.mobs[i].mind_of()
+    w.flank = ROUND
+    w.rest = AGAIN
+    s.mobs[i].wits = .Some(w)
+    s.mobs[i].t = 0.0
+    s.head_for(i, x, z)
+}
+
 /// Are these two after the same dodo? Alone there is only the one.
-priv fn Sim.same_dodo(s: Sim, i: u64, k: u64) -> bool { s.seats.len() == 0 || i < s.after.len() && k < s.after.len() && s.after[i] == s.after[k] }
+fn Sim.same_dodo(s: Sim, i: u64, k: u64) -> bool { s.seats.len() == 0 || i < s.after.len() && k < s.after.len() && s.after[i] == s.after[k] }
 
 /// On the way round. Answers false once it is there, or has thought better of it.
 pub fn Sim.flanking(mut s: Sim, i: u64, dt: f32) -> bool {

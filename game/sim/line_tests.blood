@@ -8,7 +8,7 @@ priv fn lined_up(gun: u32, n: u64, gap: f32) -> Vec<f32> {
     s.me.x = -12.0
     s.me.z = 7.0
     for i in 0..n { assert s.summon(CLERK); let k = s.mobs.len() - 1; s.mobs[k].x = -9.0 + i.to_f32() * gap; s.mobs[k].z = 7.0; s.mobs[k].px = s.mobs[k].x; s.mobs[k].pz = 7.0; s.mobs[k].hp = 900.0 }
-    s.shots.push(Shot { x: s.me.x, z: 7.0, dx: 1.0, dz: 0.0, speed: gun_of(gun).speed, left: 24.0, gone: 0.0, dmg: 50.0, range: 90.0, pen: 9, owner: s.mark(), steady: false, over: false, through: gun_of(gun).bodies - 1, met: 0, lot: .None, rum: .None })
+    s.shots.push(Shot { x: s.me.x, z: 7.0, dx: 1.0, dz: 0.0, speed: gun_of(gun).speed, left: 24.0, gone: 0.0, dmg: 50.0, range: 90.0, pen: 9, owner: s.mark(), steady: false, through: gun_of(gun).bodies - 1, met: 0, lot: .None, rum: .None })
     for _t in 0..60u32 { s.shots_tick(TICK) }
     assert s.shots.len() == 0
     let lost: Vec<f32> = []
@@ -35,7 +35,7 @@ test "a wall stops a rifle round, whoever is behind it" {
     s.dismiss()
     // The side room's wall runs along x = 6.
     for x in [4.0f32, 7.5] { assert s.summon(CLERK); let k = s.mobs.len() - 1; s.mobs[k].x = x; s.mobs[k].z = -9.0; s.mobs[k].hp = 900.0 }
-    s.shots.push(Shot { x: 0.0, z: -9.0, dx: 1.0, dz: 0.0, speed: 72.0, left: 24.0, gone: 0.0, dmg: 50.0, range: 90.0, pen: 9, owner: s.mark(), steady: false, over: true, through: 2, met: 0, lot: .None, rum: .None })
+    s.shots.push(Shot { x: 0.0, z: -9.0, dx: 1.0, dz: 0.0, speed: 72.0, left: 24.0, gone: 0.0, dmg: 50.0, range: 90.0, pen: 9, owner: s.mark(), steady: false, through: 2, met: 0, lot: .None, rum: .None })
     for _t in 0..30u32 { s.shots_tick(TICK) }
     assert s.mobs[0].hp < 900.0 && s.mobs[1].hp == 900.0
 }
@@ -43,9 +43,9 @@ test "a wall stops a rifle round, whoever is behind it" {
 test "a recording from before rounds went through anybody can still be watched, with a round in the air" {
     let s = Sim.new(4)
     s.deploy(4)
-    s.shots.push(Shot { x: 0.0, z: 20.0, dx: 1.0, dz: 0.0, speed: 72.0, left: 24.0, gone: 0.0, dmg: 50.0, range: 46.0, pen: 1, owner: -1, steady: false, over: true, through: 0, met: 0, lot: .None, rum: .None })
+    s.shots.push(Shot { x: 0.0, z: 20.0, dx: 1.0, dz: 0.0, speed: 72.0, left: 24.0, gone: 0.0, dmg: 50.0, range: 46.0, pen: 1, owner: -1, steady: false, through: 0, met: 0, lot: .None, rum: .None })
     let now = s.still_text()
-    let old = now.replace(",\"through\":0,\"met\":0,\"lot\":null,\"rum\":null", "")
+    let old = now.replace(",\"through\":0,\"met\":0,\"lot\":null,\"rum\":null", ",\"over\":false")
     assert old.len() < now.len()
     let .Some(q) = from_still(old) else { assert false; return }
     assert q.still_text() == now

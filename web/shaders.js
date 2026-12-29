@@ -184,8 +184,10 @@ void main() {
   vP = p; vN = n;
   // An enemy who has seen some wear says so with a blue below nothing: red is how much, green is its own number, and how far below, how wet. See game/art/wear.blood.
   bool worn = iTint.b < -0.5; float code = floor(max(-aNor.w, 0.0) * 127.0 + 0.5);
-  vMade = int(code) / 16; vLow = mod(code, 16.0) / 15.0; vWear = vec3(worn ? iTint.rg : vec2(0.0), worn ? min(-1.0 - iTint.b, 1.0) : -1.0); vQ = aPos; vO = aNor.xyz;
-  vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), worn ? vec3(1.0) : iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
+  // A dodo's scarf is cloth that takes its dye from the instance: it has the last number of all, with nothing after it.
+  bool dyed = code == 112.0;
+  vMade = dyed ? 1 : int(code) / 16; vLow = dyed ? 0.0 : mod(code, 16.0) / 15.0; vWear = vec3(worn ? iTint.rg : vec2(0.0), worn ? min(-1.0 - iTint.b, 1.0) : -1.0); vQ = aPos; vO = aNor.xyz;
+  vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), worn ? vec3(1.0) : iTint.rgb, dyed ? 1.0 : max(aNor.w, step(0.001, aMat.z))), aCol.a);
   vM = aMat; vF = iFx; vFlash = iTint.a;
   // What it is made of (Pen.stuff in game/art/mesh.blood): the numbers below sixteen. Those above are an enemy's clothes. Wood keeps its grain when the thing is turned.
   vStuff = code < 15.5 ? int(code) : 0;
@@ -210,7 +212,7 @@ void woven(inout vec3 raw, inout float rough, out vec3 glint, out float edge) {
   // On Saver nothing is woven, but it is as dull or as bright as it should be.
   if (cloth) { rough = 1.0; glint = vec3(0.0); edge = 0.12; }
   else if (vMade == 2) { rough = 0.38; glint = vec3(1.5); edge = 0.50; }
-  else if (vMade != 3) edge = 0.35;
+  else if (vMade != 3 && vMade != 7) edge = 0.35;
 #else
   vec3 f = abs(vO); vec2 q = f.y > 0.65 ? vQ.xz : f.z > f.x ? vQ.xy : vQ.zy;
   vec4 a = texture(uNoise, cloth ? q * vec2(3.1, 0.55) : q * 4.3), b = texture(uNoise, q.yx * vec2(3.1, 0.55) + 0.41);
@@ -226,7 +228,7 @@ void woven(inout vec3 raw, inout float rough, out vec3 glint, out float edge) {
     float grain = smoothstep(0.35, 0.62, a.g);
     raw *= 0.80 + 0.28 * grain; rough = mix(0.46, 0.30, grain); glint = vec3(1.5); edge = 0.50;
   } else if (vMade == 3) glint = mix(vec3(1.0), raw / max(max(raw.r, max(raw.g, raw.b)), 0.02), 0.7) * 1.5;
-  else edge = vMade == 4 ? 0.30 : 0.38;
+  else edge = vMade == 7 ? 0.85 : vMade == 4 ? 0.30 : 0.38;
 #endif
 }
 // Wear by rule: nothing here knows whose coat it is, only what it is made of (vMade) and how near the mud (vLow). True where the cloth is gone.
@@ -258,6 +260,9 @@ bool aged(inout vec3 raw, inout float rough) {
     raw = mix(raw, raw * vec3(0.34, 0.33, 0.26) + vec3(0.0, 0.008, 0.004), w * 0.85 * s); rough = mix(rough, 0.75, w * 0.8);
   } else if (vMade == 4) {
     raw = mix(raw, vec3(grey), 0.22 * w) * (1.0 - 0.32 * w * smoothstep(0.42, 0.72, b.r));
+  } else if (vMade == 7) {
+    // Feathers lose their bloom, and soot and dust get into them.
+    raw = mix(raw, vec3(grey) * vec3(1.02, 0.97, 0.90), 0.45 * w) * (1.0 - 0.12 * w) * (1.0 - 0.60 * w * smoothstep(0.40, 0.60, a.g * 0.6 + b.r * 0.4));
   } else raw *= 1.0 - 0.35 * w * smoothstep(0.50, 0.66, b.g);
   // Mud, from below, and a little of it anywhere.
   float d = smoothstep(0.92, 0.55, a.r * 0.55 + b.g * 0.35 + (1.0 - mud) * 0.62 + (1.0 - w) * 0.30);
@@ -271,15 +276,16 @@ void soak(inout vec3 raw, inout float rough, inout vec3 n) {
   float s = smoothstep(0.0, 0.35, vWear.z * 1.75 - (1.0 - up) * 0.75 - a.r * 0.65);
   if (s <= 0.0) return;
   // How much it drinks, and how smooth the water lies on it.
-  float drinks = vMade == 1 || vMade == 6 ? 0.52 : vMade == 4 ? 0.46 : vMade == 2 ? 0.25 : vMade == 5 ? 0.14 : 0.10;
-  float lies = vMade == 1 || vMade == 6 ? 0.80 : vMade == 4 ? 0.34 : 0.13;
+  float drinks = vMade == 1 || vMade == 6 ? 0.52 : vMade == 4 ? 0.46 : vMade == 7 ? 0.40 : vMade == 2 ? 0.25 : vMade == 5 ? 0.14 : 0.10;
+  float lies = vMade == 1 || vMade == 6 ? 0.80 : vMade == 4 ? 0.34 : vMade == 7 ? 0.52 : vMade == 5 ? 0.30 : 0.13;
   // Wet things are darker, and their colour is deeper.
   float grey = dot(raw, vec3(0.30, 0.59, 0.11));
   raw = mix(raw, max(mix(vec3(grey), raw, 1.22), 0.0) * (1.0 - drinks), s);
-  if (vMade == 4) {
-    // Fur clings together in points.
+  if (vMade == 4 || vMade == 7) {
+    // Fur and feathers cling together in points.
     float lock = texture(uNoise, vec2((vQ.x + vQ.z) * 9.0, vQ.y * 1.7) + vWear.y).g;
-    raw *= 1.0 - 0.36 * s * smoothstep(0.45, 0.62, lock); n = normalize(n + (lock - 0.5) * s * vec3(0.9, 0.0, 0.9));
+    float cling = vMade == 7 ? 0.45 : 1.0;
+    raw *= 1.0 - 0.36 * cling * s * smoothstep(0.45, 0.62, lock); n = normalize(n + (lock - 0.5) * cling * s * vec3(0.9, 0.0, 0.9));
   }
   rough = mix(rough, min(rough, lies), s);
   float side = 1.0 - abs(n.y), lane = (abs(vO.x) > abs(vO.z) ? vQ.z : vQ.x) * 5.5;
