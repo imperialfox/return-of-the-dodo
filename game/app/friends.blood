@@ -135,7 +135,7 @@ pub fn App.overhear(mut a: App, was: Lobby) {
         }
         // One made before this player came is over.
         if i < was.seats.len() && was.seats[i].name == a.lobby.seats[i].name && q.count != 0 && q.count != badge_of(was.seats[i].tag).count && sim.is_emote(q.shown) {
-            for k in 0..a.scene.guests.len() { if a.scene.guests[k].seat == i { a.scene.guests[k].pose = sim.Pose { what: q.shown, since: a.sim.ticks } } }
+            for k in 0..a.scene.guests.len() { if a.scene.guests[k].seat == i { a.scene.guests[k].pose = sim.Pose { what: q.shown, since: a.sim.ticks, with: 0 } } }
         }
         let old: str = if i < was.seats.len() && was.seats[i].name == a.lobby.seats[i].name { badge_of(was.seats[i].tag).vote } else { "" }
         if q.vote.len() > 0 && q.vote != old { a.put_line("$name votes for ${q.vote}", coat); a.count_votes() }
@@ -578,7 +578,7 @@ priv fn App.about_trip(mut a: App, name: str, rest: str) -> Reply {
     if name == "emote" || name == "dance" {
         if name == "dance" || rest.starts_with("dance") { a.tell(sim.call(sim.CALL_EMOTE, if rest.contains("together") { sim.ALL } else { me }, if rest == "off" { 0 } else { sim.DANCING.to_u64() })); return done("") }
         for i in 0..sim.EMOTES.len() { if rest.len() > 0 && sim.EMOTES[i].starts_with(rest) { a.show_off((i + 1).to_u32()); return done("") } }
-        return no("Wave, point, thumbs up, bow, cheer, no, sit, dance, flap, honk, puff or play dead")
+        return no("Wave, point, thumbs up, bow, cheer, no, sit, dance, flap, honk, puff, play dead, high five or hug")
     }
     if name == "honk" { a.tell(sim.call(sim.CALL_HONK, me, 0)); return done("") }
     if name == "follow" {

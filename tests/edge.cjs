@@ -1,5 +1,5 @@
 // The land must go on past everything the camera can see: stand all round the edge of every place, zoomed right out, and look for the empty colour behind the world.
-// node tests/edge.cjs [coast|highlands|reef] [wide|phone]   needs: scripts/build.sh && node scripts/serve.mjs 8099
+// node tests/edge.cjs [coast|highlands|reef|swamp] [wide|phone]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const fs = require('fs'), path = require('path');
 const { open } = require('./driver.cjs');
 let bad = 0;
@@ -7,7 +7,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  edge: 
 const save = (n) => fs.readFileSync(path.join(__dirname, 'data', n), 'utf8').trim();
 
 (async () => {
-  for (const [name, file] of [['coast', 'save_v3_raid.txt'], ['highlands', 'save_v4_highlands.txt'], ['reef', '#try-wreck']].filter(([n]) => !process.argv[2] || n === process.argv[2])) for (const [, size] of [['wide', { width: 640, height: 360 }], ['phone', { width: 656, height: 302 }]].filter(([n]) => !process.argv[3] || n === process.argv[3])) {
+  for (const [name, file] of [['coast', 'save_v3_raid.txt'], ['highlands', 'save_v4_highlands.txt'], ['reef', '#try-wreck'], ['swamp', '#try-swamp']].filter(([n]) => !process.argv[2] || n === process.argv[2])) for (const [, size] of [['wide', { width: 640, height: 360 }], ['phone', { width: 656, height: 302 }]].filter(([n]) => !process.argv[3] || n === process.argv[3])) {
     const g = await open({ size, ...(file[0] === '#' ? { url: `http://localhost:8099/dist/index.html?still&brief&seed=5${file}` } : {}) }), { page, step } = g;
     const spot = (id) => page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id);
     await step(10); if (file[0] !== '#') check(await page.evaluate((t) => dodo.give(0, t), save(file)), `${name}: the save loads`); await step(5);

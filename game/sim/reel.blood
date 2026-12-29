@@ -20,6 +20,7 @@ pub struct Still {
     pub horde: Option<Horde>,
     pub rig: Option<Rig>,
     pub stun: Option<f32>,
+    pub daze: Option<f32>,
     pub cheat: Option<Cheat>,
     pub puts: Option<Vec<Put>>,
     pub bare: Option<bool>,
@@ -37,6 +38,7 @@ pub fn Sim.still_text(s: Sim) -> str {
         horde: if s.horde.len() > 0 { .Some(s.horde[0].clone()) } else { .None },
         rig: .Some(Rig { kegs: s.kegs, traps: s.traps.clone(), steam: s.steam, snuffed: .Some(s.snuffed), barred: s.barred_text(), closed: s.closed_text(), today: s.today_text(), dents: s.world.dents() }),
         stun: .Some(s.stun),
+        daze: if s.daze > 0.0 { .Some(s.daze) } else { .None },
         cheat: if s.god { .Some(s.cheat) } else { .None },
         puts: if s.puts.len() > 0 { .Some(s.puts.clone()) } else { .None },
         bare: if s.world.bare { .Some(true) } else { .None },
@@ -114,6 +116,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     if got.rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam; s.snuffed = g.out(); s.barred = g.shut(); s.world.set_dents(g.dents) }
     s.horde = move shifts
     if got.cheat is .Some(c) { if got.god { s.cheat = c.sound() } }
+    if got.daze is .Some(q) { s.daze = clampf(q, 0.0, DAZE) }
     if got.stun is .Some(q) { s.stun = clampf(q, 0.0, STUN_REST + STUN) }
     s.dirty = false
     if got.map == MILL { s.find_feet() }

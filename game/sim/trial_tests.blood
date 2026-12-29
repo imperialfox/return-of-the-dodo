@@ -120,3 +120,19 @@ test "the heavy pack weighs something, but not too much to run with, and the lig
     let .Some(l) = Sim.trial("sprint", 5, 1) else { assert false; return }
     assert load_band(l.burden()) == 0 && l.mobs.len() == 0
 }
+
+test "sand slows a dodo a touch, water more, and there is none of either in the mill" {
+    let .Some(s) = Sim.trial("ground", 5, 1) else { assert false; return }
+    assert s.world.surface(-42.0, -4.0) == 2 && s.world.going(-42.0, -4.0) > 0.9 && s.world.going(-42.0, -4.0) < 1.0
+    assert s.world.surface(-48.6, 1.0) == 5 && s.world.going(-48.6, 1.0) == 0.72 && s.world.going(2.0, 17.0) == 1.0
+    let .Some(h) = Sim.trial("horde-night", 5, 1) else { assert false; return }
+    for i in 0..128u32 { for j in 0..128u32 { assert h.world.going(i.to_f32() - 64.0, j.to_f32() - 64.0) == 1.0 } }
+}
+
+test "a muddy road and a stone floor lie close together to try the feet on" {
+    let .Some(s) = Sim.trial("steps", 5, 1) else { assert false; return }
+    assert s.underfoot(s.me.x, s.me.z) == MUD && s.rain() > 0.3
+    let stone: f32 = 99.0
+    for i in 0..40u32 { let z = s.me.z - i.to_f32() * 0.5; if stone > 90.0 && s.underfoot(s.me.x, z) == 3 { stone = s.me.z - z } }
+    assert stone < 14.0
+}

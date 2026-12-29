@@ -267,8 +267,8 @@ priv fn App.lacking(a: App, i: u64, short: [(u32, u32)]) -> str {
     "$s."
 }
 
-/// The first of the places that are not open yet.
-priv const UNOPENED: u32 = 3845
+/// The place that has still to be earned.
+priv const EARNED: u32 = 3845
 
 /// The place, how rough it is, and what is known of it.
 priv fn App.where_to(mut a: App, s: Stall, size: f32) {
@@ -280,33 +280,33 @@ priv fn App.where_to(mut a: App, s: Stall, size: f32) {
     // A phone has room for the map or for the words, and the map says more.
     let about = if small { "" } else { sim.place_of(a.sim.pro.place).about }
     let words = if small { 0.0 } else { a.ui.para_tall(BODY, size, w - s.pad * 2.0, about) }
-    // Places that are not open yet stand in a lower row under the ones that are.
+    // The place that has still to be earned stands in a lower row under the others.
     let uh: f32 = if small { 40.0 } else { 34.0 }
     // The tweaks need their room on a phone.
     let later = !(small && a.tweaking)
     let row = if later { uh + 6.0 } else { 0.0 }
     let q = a.piece(s, rect(s.left, s.top, w, s.pad * 2.0 + th + row + 8.0 + words + line), MAIN, "")
-    // A place that has still to be earned stands below with those that are not open.
     let n: u64 = 0
     for map in sim.REGIONS { if a.sim.pro.may_go(map) || a.sim.pro.place == map { n += 1 } }
-    let all = n == sim.REGIONS.len()
-    let tw = (q.w - 6.0 * (n - 1).to_f32()) / n.to_f32()
-    for i in 0..n {
-        let r = rect(q.x + i.to_f32() * (tw + 6.0), q.y, tw, th)
+    // All four stand two by two, and take the lower row as well.
+    let cols: u64 = if n == 4 && later { 2 } else { n }
+    let tall = if cols < n { (th + uh) * 0.5 } else { th }
+    let tw = (q.w - 6.0 * (cols - 1).to_f32()) / cols.to_f32()
+    let k: u64 = 0
+    for i in 0..sim.REGIONS.len() {
+        let map = sim.REGIONS[i]
+        let name = sim.place_of(map).name
+        if !a.sim.pro.may_go(map) && a.sim.pro.place != map {
+            if later && a.not_open(EARNED, rect(q.x, q.y + th + 6.0, q.w, uh), name, "Earn it") { a.no(sim.TO_EARN) }
+            continue
+        }
+        let r = rect(q.x + (k % cols).to_f32() * (tw + 6.0), q.y + (k / cols).to_f32() * (tall + 6.0), tw, tall)
+        k += 1
         let h = a.ui.spot(420 + i.to_u32(), r)
-        let on = a.sim.pro.place == sim.REGIONS[i]
+        let on = a.sim.pro.place == map
         a.pick_frame(r, on, h.hot)
-        a.ui.text(HEAD, a.ui.snug(HEAD, if small { 15.0 } else { 19.0 }, sim.place_of(sim.REGIONS[i]).name, tw - 14.0), r.x + tw * 0.5, r.y + th * 0.5, sim.place_of(sim.REGIONS[i]).name, if on { GOLD } else { CREAM }, 1.0, .Mid)
-        if h.click { a.sim.pro.place = sim.REGIONS[i]; a.sim.dirty = true; a.ui.clicks.push(2) }
-    }
-    let shut = sim.unopened()
-    let below = shut.len() + (if all { 0 } else { 1 })
-    let sw = (q.w - 6.0 * (below - 1).to_f32()) / below.to_f32()
-    for i in 0..(if later { below } else { 0 }) {
-        let r = rect(q.x + i.to_f32() * (sw + 6.0), q.y + th + 6.0, sw, uh)
-        let k = if all { i + 1 } else { i }
-        let name = if k == 0 { sim.place_of(sim.REEF).name } else { shut[k - 1].name.clone() }
-        if a.not_open(UNOPENED + k.to_u32(), r, name, if k == 0 { "Earn it" } else { "Not yet" }) { a.no(if k == 0 { sim.TO_EARN } else { shut[k - 1].about }) }
+        a.ui.text(HEAD, a.ui.snug(HEAD, if small { 15.0 } else { 19.0 }, name, tw - 14.0), r.x + tw * 0.5, r.y + tall * 0.5, name, if on { GOLD } else { CREAM }, 1.0, .Mid)
+        if h.click { a.sim.pro.place = map; a.sim.dirty = true; a.ui.clicks.push(2) }
     }
     let y = q.y + th + row + 8.0
     if !small { y += a.ui.para(BODY, size, q.x, y, q.w, about, CREAM, 0.95) }
@@ -334,7 +334,7 @@ priv fn App.where_to(mut a: App, s: Stall, size: f32) {
     if a.tweaking { a.tweak_cards(s, rest, size) } else { a.known(s, rest, size) }
 }
 
-/// A place that cannot be chosen yet: dim, with a padlock. A press only says what it will be.
+/// A place that cannot be chosen yet: dim, with a padlock. A press only says what it asks for.
 priv fn App.not_open(mut a: App, id: u32, r: Box, name: str, says: str) -> bool {
     let h = a.ui.spot(id, r)
     a.ui.frame(r, INK2, BARE, 8.0, if h.hot { 0xffffff } else { CREAM }, if h.hot { 0.9 } else { 0.14 }, 1.2)

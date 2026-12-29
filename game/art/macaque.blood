@@ -483,13 +483,15 @@ fn bend(s: M, tx: f32, ty: f32, tz: f32, l1: f32, l2: f32, px: f32, py: f32, pz:
 }
 
 /// The first of an enemy's models, as fine as this picture wants them.
-fn Scene.foe_model(c: Scene, kind: u32) -> u32 { M_FOE + kind * 10 + (if c.plain_foes { FOE_PLAIN } else { 0 }) }
+fn Scene.foe_model(c: Scene, kind: u32) -> u32 { if is_local(kind) { return first_local(kind) + (if c.plain_foes { 10 } else { 0 }) }; M_FOE + kind * 10 + (if c.plain_foes { FOE_PLAIN } else { 0 }) }
+/// Which part of an enemy a model is, if it is one.
+fn foe_part(id: u32) -> Option<u32> { if id >= M_FOE && id < M_FOE_END { .Some((id - M_FOE) % 10) } else if id >= M_LOCAL && id < M_LOCAL_END && (id - M_LOCAL) % LOCAL_EACH < 20 { .Some((id - M_LOCAL) % 10) } else { .None } }
 
 /// Whose hat is a piece of its own and can be shot off.
 pub fn doffs(kind: u32) -> bool { kind != sim.MACAQUE && kind != sim.BOAR }
 
 /// `at` is where it stands, before its size. Everything is worked out in its own space, so a hand is on the gun wherever the gun is.
-pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, aim: f32, hurt: f32, load: f32, gun: u32, side: bool, since: f32, w: Wear, bare: bool) {
+pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, aim: f32, hurt: f32, load: f32, gun: u32, side: bool, since: f32, w: Wear, bare: bool, blow: f32) {
     let clean = Look { r: 1.0, g: 1.0, b: 1.0, ..k }
     let k = k.aged(w)
     let q = ape(kind)
@@ -511,6 +513,10 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
     if kind == sim.TEMP { b.tip += 0.10 + (t * 1.3).sin() * 0.05; b.side += (t * 1.9).sin() * 0.12 }
     let calls = kind == sim.CARTOGRAPHER && mood == .Windup
     if calls { b.side += (since * 9.0).sin() * 0.16; b.twist = 0.0 }
+    // A blow with the gun: drawn back to one side, then right across.
+    let (back, across) = blow_of(blow)
+    b.twist += back * 0.55 - across * 0.75
+    b.tip += across * 0.22
     if fall > 0.0 { let e: f32 = if side { 1.0 } else { -1.0 }; b = Spine { tip: sim.mix(b.tip, 0.12, fall), side: sim.mix(b.side, 0.42 * e, fall), twist: sim.mix(b.twist, 0.2 * e, fall), long: false } }
     let chest = root.mul(body).grow(1.0 + breath * 0.010, 1.0, 1.0 + breath * 0.014)
     c.draw(model + BODY, chest, k.bent(b), true)
@@ -528,7 +534,7 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
     // Where the gun is. Not looking for anyone, they hold it across them.
     let ready = if alert { 1.0f32 } else { 0.0 }
     let low = (if alert { 0.35 } else { 0.62 }) * (1.0 - aim)
-    let hold = ID.go(q.grip_x + sway * 0.2, q.grip_y + bob + aim * 0.06 + breath * 0.004, q.grip_z).pitch(low - load - k.flash.abs() * 0.1).yaw(low * 0.75)
+    let hold = ID.go(q.grip_x + sway * 0.2, q.grip_y + bob + aim * 0.06 + breath * 0.004, q.grip_z).go(across * 0.20 - back * 0.10, back * 0.16, 0.0).pitch(low * (1.0 - back - across) - load - k.flash.abs() * 0.1).yaw(low * 0.75 + back * 1.15 - across * 1.45)
     let armed = fall < 0.5 && !calls && kind != sim.TEMP
     let scale = 1.12 / q.size
     if armed { c.draw(gun, root.mul(hold).size(scale), clean, true) }
@@ -585,6 +591,13 @@ pub fn Scene.folk(mut c: Scene, kind: u32, k: Look, at: M, mood: sim.Mood, gait:
         if kind == sim.TEMP && e > 0.0 && fall < 0.5 { c.draw(M_LEDGER, root.mul(fore.go(0.0, 0.0 - q.fore - 0.03, 0.0).pitch(sim.PI * 0.55)), clean, true) }
         if calls { let h = fore.go(0.0, 0.0 - q.fore - 0.02, 0.0); c.draw(M_FLAG, root.mul(ID.go(h.x, h.y, h.z).roll(0.0 - e * (0.45 + wave * 0.4)).yaw(if e > 0.0 { 0.0 } else { sim.PI })).size(0.9), k, true) }
     }
+}
+
+/// How far a blow is drawn back and how far it has gone across, each from 0 to 1, from the seconds since it began. Below nothing there is none.
+fn blow_of(t: f32) -> (f32, f32) {
+    if t < 0.0 { return (0.0, 0.0) }
+    let through = sim.smooth(sim.SWIPE_UP - 0.07, sim.SWIPE_UP + 0.06, t)
+    (sim.smooth(0.0, 0.26, t) * (1.0 - through), through * sim.smooth(sim.SWIPE_END, sim.SWIPE_UP + 0.14, t))
 }
 
 /// Between two places. Close enough for things that are about to be turned anyway.

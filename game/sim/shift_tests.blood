@@ -67,6 +67,7 @@ test "a closed road is closed, cuts nothing off and makes the way longer" {
 test "every changed trip keeps the rules on the coast" { keeps_rules(0) }
 test "every changed trip keeps the rules in the highlands" { keeps_rules(HIGH) }
 test "every changed trip keeps the rules on the reef" { keeps_rules(REEF) }
+test "every changed trip keeps the rules in the swamp" { keeps_rules(SWAMP) }
 
 fn keeps_rules(map: u32) {
     let usual = world_of(map)
@@ -224,6 +225,8 @@ test "what a dodo lost can still be fetched wherever it fell" {
 
 test "every clearing has room for whatever may turn up there" {
     let bad: u32 = 0
+    assert CLEARINGS.len() <= 32
+    let n = Nav.new()
     for c in CLEARINGS {
         for kind in 0..SIGHT_KINDS {
             if (c.3 >> kind) & 1 == 1 { continue }
@@ -236,10 +239,13 @@ test "every clearing has room for whatever may turn up there" {
             w.put_sight(q)
             for i in before..w.solids.len() {
                 let o = w.solids[i]
-                if !w.walkable(o.x, o.z) || kind != ASHORE && w.bank(o.x, o.z) < 0.6 || w.in_cane(o.x, o.z) || w.off_road(o.x, o.z) < 0.3 || (o.x - by.x).abs() < o.hx + o.r + 0.5 && (o.z - by.z).abs() < o.hz + o.r + 0.42 { dbg("$kind at ${c.0} ${c.1} ${c.2} thing ${o.x} ${o.z}"); bad += 1 }
+                if !w.walkable(o.x, o.z) || kind != ASHORE && w.bank(o.x, o.z) < 0.6 || w.in_cane(o.x, o.z) || w.off_road(o.x, o.z) < 0.3 || w.on_jetty(o.x, o.z) || (o.x - by.x).abs() < o.hx + o.r + 0.5 && (o.z - by.z).abs() < o.hz + o.r + 0.42 { dbg("$kind at ${c.0} ${c.1} ${c.2} thing ${o.x} ${o.z}"); bad += 1 }
             }
             w.list_solids()
             if w.blocked(c.1, c.2, 0.5) { dbg("$kind middle"); bad += 1 }
+            // Whoever stands in the middle can get out, and whoever hears of the crate can get to it.
+            for dz in [-2.0f32, 2.0] { for dx in [-2.0f32, 2.0] { w.walk_anew(c.1 + dx, c.2 + dz) } }
+            if n.route(w, w.starts[0], p2(c.1, c.2)).len() == 0 { dbg("$kind at ${c.0} ${c.1} ${c.2} shut in"); bad += 1 }
         }
     }
     assert bad == 0

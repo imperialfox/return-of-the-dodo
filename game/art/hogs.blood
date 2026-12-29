@@ -569,7 +569,7 @@ priv fn Pen.fox_tail(mut p: Pen) {
 // ── movement ─────────────────────────────────────────────────────────────────────
 
 /// Worked out in the animal's own space, like `Scene.folk`: the feet go where the ground is, and the back does what it likes over them.
-pub fn Scene.hog(mut c: Scene, chief: bool, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32, rear: bool, hurt: f32, w: Wear, bare: bool) {
+pub fn Scene.hog(mut c: Scene, chief: bool, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32, rear: bool, hurt: f32, w: Wear, bare: bool, blow: f32) {
     let clean = k
     let k = k.aged(w)
     let kind = if chief { sim.CHIEF } else { sim.BOAR }
@@ -589,6 +589,10 @@ pub fn Scene.hog(mut c: Scene, chief: bool, k: Look, at: M, mood: sim.Mood, gait
     if wind { b.tip += 0.34 * sim.smooth(0.0, 0.3, since); b.side = paw * 0.05 }
     if rear { b.tip = -0.28 * high; b.side = 0.0 }
     if dizzy { b.side = (t * 5.0).sin() * 0.30 }
+    // Head down to one side, then up and across with the tusks.
+    let (back, across) = blow_of(blow)
+    root = root.yaw(back * 0.35 - across * 0.45)
+    b.side += back * 0.45 - across * 0.50
     if fall > 0.0 { b.tip = sim.mix(b.tip, 0.30, fall); b.side = sim.mix(b.side, 0.16, fall) }
     let breath = (t * 1.9).sin() * up
     let body = ID.go(0.0, 0.66 + bob, 0.0).pitch((if wind { 0.16 } else { 0.0 }) + (ph + 0.8).cos() * 0.06 * gait).roll(if dizzy { (t * 5.0).sin() * 0.12 } else { 0.0 }).go(0.0, 0.0 - ID.along(b, 0.34).y, 0.0)
@@ -596,7 +600,7 @@ pub fn Scene.hog(mut c: Scene, chief: bool, k: Look, at: M, mood: sim.Mood, gait
     c.draw(model + BODY, trunk, k.bent(b), true)
     c.mends(kind, BODY, trunk, clean, b, w, 1.0)
     let droop: f32 = if wind { 0.42 } else if charge { 0.3 } else if mood == .Idle { 0.24 + (t * 0.8).sin() * 0.14 } else { 0.05 }
-    let head = body.along(b, 0.52).go(0.0, 0.05, 0.0).pitch(droop - b.tip * 0.7 * up).yaw(b.side * -0.5 * up + if dizzy { (t * 6.0).sin() * 0.4 } else if mood == .Idle { (t * 0.6).sin() * 0.3 } else { 0.0 })
+    let head = body.along(b, 0.52).go(0.0, 0.05, 0.0).pitch(droop + back * 0.35 - across * 0.45 - b.tip * 0.7 * up).yaw(back * 0.55 - across * 0.65 + b.side * -0.5 * up + if dizzy { (t * 6.0).sin() * 0.4 } else if mood == .Idle { (t * 0.6).sin() * 0.3 } else { 0.0 })
     c.draw(model + HEAD, root.mul(head), k, true)
     c.mends(kind, HEAD, root.mul(head), clean, b, w, 1.0)
     if !bare && doffs(kind) { c.draw(model + CAP, root.mul(head), k, true); c.mends(kind, CAP, root.mul(head), clean, b, w, 1.0) }

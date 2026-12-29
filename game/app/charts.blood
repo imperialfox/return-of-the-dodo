@@ -33,6 +33,13 @@ pub fn titles(map: u32) -> Vec<Title> {
             title("The Sandbars", "THE SANDBARS", 30.0, 42.0, 42.0), title("Bell Rock", "BELL ROCK", 2.0, -66.0, -66.0), title("Contraband Key", "CONTRABAND KEY", 56.0, 4.0, 4.0),
         ]
     }
+    if map == sim.SWAMP {
+        return [
+            title("The Stilt Village", "THE STILT VILLAGE", -14.0, -17.0, -17.0), title("The Fisher's Islet", "THE FISHER'S ISLET", -40.0, -33.0, -34.0), title("The Net House", "THE NET HOUSE", 36.0, 48.0, 48.0),
+            title("The Old Stone House", "THE OLD STONE HOUSE", -2.0, -63.0, -64.0), title("The Eel Smoker's", "THE EEL SMOKER'S", 34.0, -45.0, -46.0), title("The Hollow Tree", "THE HOLLOW TREE", 53.0, -2.0, -2.0),
+            title("The Landing", "THE LANDING", -52.0, 22.0, 22.0), title("The Crab Banks", "THE CRAB BANKS", -9.0, 29.0, 29.0),
+        ]
+    }
     if map == 3 {
         return [
             title("The Old Nesting Ground", "THE OLD NESTING GROUND", 24.0, -62.0, -62.0), title("The Signal Station", "THE SIGNAL STATION", 51.5, -28.5, -30.0),
@@ -50,6 +57,7 @@ pub fn titles(map: u32) -> Vec<Title> {
 /// What the dodo wrote beside each way out, by `Exit.kind`, and how far from it, in metres.
 priv fn scrawl(map: u32, kind: u32) -> (str, f32, f32) {
     if map == sim.REEF { return match kind { 0 => ("bell! LOUD", 1.0, -12.0), 1 => ("raft, leaks", 2.0, -8.0), _ => ("${sim.FARE} rupees, sings", -6.0, -10.0) } }
+    if map == sim.SWAMP { return match kind { 0 => ("bell! LOUD", 4.0, 11.0), 1 => ("in the tree", -10.0, -9.0), _ => ("${sim.FARE}, finds pole", 6.0, 17.0) } }
     if map == 3 { return match kind { 0 => ("bell! LOUD", -1.0, -13.0), 1 => ("goats only", 14.0, -6.0), 2 => ("a basket??", 15.5, -4.5), _ => ("start engine 1st", 21.0, 3.0) } }
     match kind { 0 => ("bell! LOUD", -3.0, -12.5), 1 => ("tight squeeze", -2.0, -6.0), _ => ("${sim.FARE} rupees??", 19.0, 1.0) }
 }
@@ -142,7 +150,7 @@ pub fn App.chart_names(mut a: App, c: Chart, w: sim.World) {
         let b = rect(m.x + 58.0 * k0, m.y + m.h - 58.0 * k0 - 54.0 * k, 138.0 * k, 54.0 * k)
         a.ui.frame(b, PAPER, 1.0, 0.0, TYPE_INK, 1.0, 1.2)
         a.ui.text(TYPED, 9.0 * k, b.x + b.w * 0.5, b.y + 11.0 * k, "PROPERTY OF THE COMPANY", TYPE_INK, 1.0, .Mid)
-        a.ui.text(TYPED, 11.0 * k, b.x + b.w * 0.5, b.y + 25.0 * k, if w.map == 3 { "Sheet 2: Highlands" } else if w.map == sim.REEF { "Sheet 3: LOST" } else { "Sheet 1: Cane Coast" }, TYPE_INK, 1.0, .Mid)
+        a.ui.text(TYPED, 11.0 * k, b.x + b.w * 0.5, b.y + 25.0 * k, if w.map == 3 { "Sheet 2: Highlands" } else if w.map == sim.REEF { "Sheet 3: LOST" } else if w.map == sim.SWAMP { "Sheet 4: Damp" } else { "Sheet 1: Cane Coast" }, TYPE_INK, 1.0, .Mid)
         a.ui.text(TYPED, 10.0 * k, b.x + b.w * 0.5, b.y + 40.0 * k, "Dodos: none (verified)", TYPE_INK, 1.0, .Mid)
         a.ui.fill(rect(b.x + 14.0 * k, b.y + 46.5 * k, b.w - 28.0 * k, 1.6), RED_PENCIL, 0.9, 0.8)
         a.ui.penned(25.0 * k, b.x + b.w * 0.24, b.y - 11.0 * k, "NONE??")

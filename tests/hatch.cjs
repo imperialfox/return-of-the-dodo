@@ -61,9 +61,9 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   check(/To do there/.test(await text()), 'errands are listed'); await h.hit(MAP); check(await state() === 8, 'the map opens', await state());
   if (touch) await h.hit(1); else if (pad) await h.press(1); else await g.key('Escape'); await step(3); check(await state() === 6, 'and shuts to the hatch', await state());
   await h.hit(420); await h.hit(401); p = await pro(); check(p.place === 0 && p.level === 1, 'place and roughness are still chosen', [p.place, p.level]);
-  // The ship has to be earned and the swamp is only named so far: a press says so, and the trip stays where it was.
-  check(/Wrecked Ship/.test(await text()) && /Mangrove Swamp/.test(await text()) && /Not yet/.test(await text()), 'the places to come are named', await text());
-  for (const [id, says] of [[3845, /only chart of the reef/], [3846, /water up to the knees/]]) { await h.hit(id); p = await pro(); check(says.test(await text()) && p.place === 0 && await state() === 6, 'one that is not open says so and is not chosen', [await text(), p.place]); if (id === 3845) { await step(15); await shot('unopened'); }; }
+  // The ship has to be earned: a press says so, and the trip stays where it was.
+  check(/Wrecked Ship/.test(await text()) && /Mangrove Swamp/.test(await text()) && /Earn it/.test(await text()), 'every place is named', await text());
+  await h.hit(3845); p = await pro(); check(/only chart of the reef/.test(await text()) && p.place === 0 && await state() === 6, 'one that has to be earned says so and is not chosen', [await text(), p.place]); await step(15); await shot('locked');
   // Tweaks, on top of the level. The last check of all controls is made with their cards open.
   const TWEAK = 3800, OPEN = 3806; await h.hit(OPEN); check(await has(TWEAK) && await has(TWEAK + 3) && !await has(MAP) && !await has(TWEAK + 4), 'the tweaks stand where the map was, all as usual', Object.keys((await h.controls()).c));
   await h.hit(TWEAK); for (let i = 0; i < 4; i++) await h.hit(TWEAK + 1); p = await pro(); check(p.tweaks === (1 | 4 << 3) && p.level === 1, 'each is changed by itself and kept', [p.tweaks, p.level]);

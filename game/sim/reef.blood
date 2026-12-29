@@ -15,7 +15,7 @@ priv const PATCHES: [(f32, f32, f32, f32); 6] = [(2.0, -14.0, 31.0, 15.0), (-43.
 priv const FORDS: [(f32, f32, f32, f32, f32); 5] = [(32.0, 44.0, 31.0, 27.0, 7.0), (31.0, 27.0, 39.0, 10.0, 7.0), (39.0, 10.0, 24.0, -8.0, 7.0), (-20.0, -18.0, -45.0, -41.0, 5.0), (26.0, -20.0, 47.0, -42.0, 5.0)]
 
 /// Metres inside a lopsided oval, or `v` where that is more.
-priv fn oval(v: f32, x: f32, z: f32, q: (f32, f32, f32, f32), seed: f32) -> f32 {
+fn oval(v: f32, x: f32, z: f32, q: (f32, f32, f32, f32), seed: f32) -> f32 {
     let dx = (x - q.0) / q.2
     let dz = (z - q.1) / q.3
     let d = (dx * dx + dz * dz).sqrt()
@@ -42,16 +42,19 @@ pub fn tide(x: f32, z: f32) -> f32 {
 /// Sand, and not only beside the water: the reef and its islets are nothing else.
 pub fn World.sandy(w: World, x: f32, z: f32, s: f32) -> bool { if w.map == REEF { s < 7.0 || z < 40.0 } else { w.map == 0 && s < 7.0 } }
 
-/// Boards on piles, from one corner to the other. They come in lengths of two metres.
-priv fn World.boardwalk(mut w: World, x0: f32, z0: f32, x1: f32, z1: f32) {
+/// Boards on piles, from one corner to the other. They come in lengths of two metres, side by side where it is broad.
+fn World.boardwalk(mut w: World, x0: f32, z0: f32, x1: f32, z1: f32) {
     w.bridges.push(Rect { x0, z0, x1, z1 })
     let along = x1 - x0 > z1 - z0
     let long = if along { x1 - x0 } else { z1 - z0 }
     let n = (long / 2.0 + 0.5).to_u64()
-    for i in 0..n {
+    let wide = if along { z1 - z0 } else { x1 - x0 }
+    let rows = maxf((wide / 2.4 + 0.4).floor(), 1.0).to_u64()
+    for i in 0..n { for j in 0..rows {
         let a = (i.to_f32() + 0.5) * long / n.to_f32()
-        if along { w.put(.Boardwalk, x0 + a, (z0 + z1) * 0.5, 0.0, 1.0) } else { w.put(.Boardwalk, (x0 + x1) * 0.5, z0 + a, PI * 0.5, 1.0) }
-    }
+        let b = (j.to_f32() + 0.5) * wide / rows.to_f32()
+        if along { w.put(.Boardwalk, x0 + a, z0 + b, 0.0, 1.0) } else { w.put(.Boardwalk, x0 + b, z0 + a, PI * 0.5, 1.0) }
+    } }
 }
 
 /// A gun off the wreck, and room for it.

@@ -10,7 +10,7 @@ pub fn Sim.new(seed: u64) -> Sim {
         focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0, barred: NONE_SHUT,
         tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, kegs: 0, traps: [], steam: COLD, snuffed: 0, last_zone: -1, dirty: true, ticks: 0, god: false, endless: false, cheat: FAIR_PLAY, puts: [], pvp: false, past: [], seen: [],
         pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, swing: 0, swings: 0, span: 0.0, land: 0.0, shoves: [], foe_pot: 0.0, foil: -1, acting: 0, blame: -1, scents: [],
-        seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, stun: 0.0, lift_who: 0, host_level: 1, host_tweaks: 0, host_raids: 0, horde: [], house: new_house(),
+        seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, stun: 0.0, daze: 0.0, lift_who: 0, host_level: 1, host_tweaks: 0, host_raids: 0, horde: [], house: new_house(),
     }
     move s
 }
@@ -75,6 +75,17 @@ pub fn Sim.set_out(mut s: Sim, seed: u64, trip: u32) {
     s.dirty = true
 }
 
+/// The nearest place to stand, for something that was pushed off the boards and over deep water, or clear of one thing and into the next.
+fn World.dry_near(w: World, p: P2) -> P2 {
+    for k in 0..49u32 {
+        let r = ((k + 7) / 8).to_f32() * 0.7
+        let a = k.to_f32() * TAU / 8.0
+        let q = p2(p.x + a.sin() * r, p.z + a.cos() * r)
+        if w.walkable(q.x, q.z) && !w.blocked(q.x, q.z, 0.3) { return q }
+    }
+    p
+}
+
 /// Put what this dodo lost last time back where it fell.
 pub fn Sim.leave_remains(mut s: Sim) {
     if s.pro.remains.len() > 0 && s.pro.remains[0].map == s.world.map && !s.on_loan() {
@@ -84,9 +95,7 @@ pub fn Sim.leave_remains(mut s: Sim) {
         s.let_out(s.pro.remains[0].x, s.pro.remains[0].z)
         // Something may lie there today that did not when the dodo fell.
         let fell = p2(s.pro.remains[0].x, s.pro.remains[0].z)
-        let at = if s.world.moved != 0 { s.world.push_out(fell, 0.4) } else { fell }
-        // Pushed clear of one thing it may be in the next.
-        if s.world.moved != 0 && s.world.blocked(at.x, at.z, 0.3) { at = s.world.gap_near(at, 0.3) }
+        let at = if s.world.moved != 0 { s.world.dry_near(s.world.push_out(fell, 0.4)) } else { fell }
         s.caches.push(Cache { kind: 6, x: at.x, z: at.z, yaw: 0.4, items: move b, known: n, search: 0.0, breed: 0 })
         // One chance: whatever is not carried home this time stays lost.
         s.pro.remains.clear()
@@ -105,6 +114,7 @@ priv fn Sim.clear_pots(mut s: Sim) {
     s.swings = 0
     s.land = 0.0
     s.stun = 0.0
+    s.daze = 0.0
     s.shoves.clear()
     s.foe_pot = 20.0
 }
@@ -220,14 +230,16 @@ pub fn Sim.full_hp(s: Sim, kind: u32) -> f32 { breed(kind).hp * (if s.horde.len(
 
 pub fn Sim.add_mob(mut s: Sim, kind: u32, x: f32, z: f32, hx: f32, hz: f32, hr: f32, post: u32) {
     let b = breed(kind)
+    let arm: Option<u32> = if kind == CLERK { if issue_of(s.world.map) is .Some(q) { .Some(q.gun) } else { .None } } else { .None }
+    let gun = if arm is .Some(g) { g } else { b.gun }
     let yaw = s.rng.range(-PI, PI)
     s.mobs.push(Mob {
-        down: .None, burn: .None, tipsy: .None, desk: .None, paid: .None, edition: .None,
+        down: .None, burn: .None, tipsy: .None, desk: .None, paid: .None, edition: .None, swipe: .None,
         kind, x, z, px: x, pz: z, yaw, hp: s.full_hp(kind), mood: .Idle, t: s.rng.range(0.0, 3.0), notice: 0.0, lx: x, lz: z,
         hx, hz, hr, gx: x, gz: z, going: false, path: [], step: 0, think: s.rng.f() * 0.2, repath: 0.0, sees: false,
-        held: 0.0, cool: 0.0, burst: 0, load: if b.gun > 0 { gun_of(b.gun).mag } else { 0 }, reload: 0.0, aim: 0.0,
+        held: 0.0, cool: 0.0, burst: 0, load: if gun > 0 { gun_of(gun).mag } else { 0 }, reload: 0.0, aim: 0.0,
         side: if s.rng.chance(0.5) { 1.0 } else { -1.0 }, post, flinch: 0.0, flash: 0.0, walked: 0.0, speed: 0.0,
-        shown: 0.0, fall: 0.0, hop: 0.0, bare: .None, coatless: .None, wits: .None, looked: .None, crush: .None, arm: .None, stout: .None, team: .None, prey: .None,
+        shown: 0.0, fall: 0.0, hop: 0.0, bare: .None, coatless: .None, wits: .None, looked: .None, crush: .None, arm, stout: .None, team: .None, prey: .None,
     })
 }
 
@@ -261,11 +273,12 @@ pub fn Sim.tick_all(mut s: Sim, wants: [Intent]) {
         s.sit(i)
         if s.phase == .Won || s.phase == .Lost { continue }
         let want = s.leashed(i, if i < wants.len() { wants[i] } else { idle_intent() })
-        s.player_tick(if s.down > 0.0 { crawling(want) } else if s.stunned() { rooted(want) } else { want }, dt)
+        s.player_tick(if s.down > 0.0 { if s.dragged_by(i) is .Some(_) { rooted(crawling(want)) } else { crawling(want) } } else if s.stunned() { rooted(want) } else { want }, dt)
         s.lift_tick(dt)
         if s.phase == .Raid { s.tally.time = s.t }
         if s.ticks % 30 == 0 { s.weigh() }
     }
+    s.drag_tick()
     s.remember()
     if s.any_live() {
         s.scent_tick()
@@ -305,6 +318,7 @@ pub fn Sim.raid_tick(mut s: Sim, dt: f32) {
         if !s.live(i) { continue }
         s.sit(i)
         s.look_for_ways()
+        s.glare(dt)
         s.come_across()
         let z = s.world.zone(s.me.x, s.me.z)
         if z != s.last_zone {
@@ -526,7 +540,7 @@ pub fn Sim.act(mut s: Sim) {
         .Hide => if s.me.hid is .Some(_) { s.get_out() } else { s.get_in(s.focus_i) }
         .Lantern => { s.snuff(s.focus_i, true) }
         // Pressing again out of impatience does not start over.
-        .Friend => if s.lift <= 0.0 || s.lift_who != s.focus_i { s.lift = 0.001; s.lift_who = s.focus_i }
+        .Friend => { s.house.drags[s.at] = NOONE; if s.lift <= 0.0 || s.lift_who != s.focus_i { s.lift = 0.001; s.lift_who = s.focus_i } }
         // Stations open panels, which belong to the interface. The mill's are shops with no panel.
         .Station => { s.buy_here(s.focus_i) }
     }
