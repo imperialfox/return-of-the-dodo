@@ -122,7 +122,7 @@ const parts = [0, 1, 2].map(wav);
   check(!g.errors.length, 'no page errors', g.errors); await g.page.close();
 
   // Walk up to the nearest animal that fights, and see the music turn.
-  g = await enter(await place({ width: 1280, height: 720 }, false, true)); await g.hit(901); await g.warp(-0.6, 3.4, 0); await g.step(20); await g.key('f', 6); await g.hit(410); await g.hit(800);
+  g = await enter(await place({ width: 1280, height: 720 }, false, true)); await g.hit(901); await g.warp(-0.6, 3.4, 0); await g.step(20); await g.key('f', 6); await g.hit(410);
   let turned = false;
   for (let i = 0; i < 8 && !turned; i++) {
     const at = await g.page.evaluate((i) => { const d = dodo.g.floats('probe', 9, 256).data; return i < d[11] ? [d[12 + i * 6], d[13 + i * 6]] : null; }, i); if (!at) break;

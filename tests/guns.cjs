@@ -54,7 +54,7 @@ const wav = (() => {
   await g.hit(709); h = await g.heard(); check(h.tape === 1 && !h.made, 'switching back plays a recording', h);
   await g.hit(709); await g.hit(1); await g.heard();
   // Real shots on the island, both ways.
-  await g.hit(901); await g.page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -0.6, 3.4, 0, 0)); await g.step(20); await g.key('f', 6); await g.hit(410); await g.hit(800);
+  await g.hit(901); await g.page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -0.6, 3.4, 0, 0)); await g.step(20); await g.key('f', 6); await g.hit(410);
   await g.page.mouse.move(800, 300); await g.step(60); await g.heard();
   const fire = async () => { for (let i = 0; i < 3; i++) { await g.page.mouse.down(); await g.step(3); await g.page.mouse.up(); await g.step(25); } return g.heard(); };
   h = await fire(); check(h.made >= 3 && !h.tape, 'shots in a raid are made by the game when chosen', h);
