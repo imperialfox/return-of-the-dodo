@@ -93,3 +93,10 @@ test "the first crate of the looting try is within reach, and all three are ther
     for w in s.needed() { if w.id == X_GEAR { wants = true } }
     assert wants
 }
+
+test "the heavy pack weighs something, but not too much to run with, and the light one next to nothing" {
+    let .Some(h) = Sim.trial("heavy", 5, 1) else { assert false; return }
+    assert load_band(h.burden()) == 2
+    let .Some(l) = Sim.trial("sprint", 5, 1) else { assert false; return }
+    assert load_band(l.burden()) == 0 && l.mobs.len() == 0
+}
