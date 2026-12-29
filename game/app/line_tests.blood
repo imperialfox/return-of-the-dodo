@@ -1,0 +1,169 @@
+/// The command line: what is understood, what is refused, and that nothing it can be given stops the game.
+namespace app
+
+priv fn lab_app() -> App {
+    let a = App.new(5)
+    a.screen = .Play
+    a.enter_lab()
+    move a
+}
+
+test "a command typed the usual ways means the same" {
+    for s in ["/give rifle 2", "./give rifle 2", "GIVE Rifle 2", "  give   rifle 2"] {
+        let a = lab_app()
+        a.sim.turn_out()
+        a.run_line(s)
+        assert a.cli.ok
+        assert sim.bag_count(a.sim.pro.pack, sim.G_BOLT) == 2
+    }
+    assert which_command("teleport") == which_command("tp") && which_command("tp") >= 0 && which_command("nonsense") == -1
+}
+
+test "cheats are refused outside the test room, and change nothing" {
+    let a = App.new(5)
+    a.screen = .Play
+    a.sim.deploy(7)
+    a.has_save = true
+    let before = a.sim.save_text()
+    for i in 0..COMMANDS.len() {
+        a.run_line("${COMMANDS[i].name} 1")
+        assert !a.cli.ok
+    }
+    assert a.sim.save_text() == before && !a.sim.god && a.kept.len() == 0
+}
+
+test "every command can be run bare, with nonsense, and with everything it offers" {
+    for i in 0..command_count() {
+        let c = command(i)
+        let a = lab_app()
+        for rest in ["", " ", " zzz", " 0", " -5", " 99999", " on", " off", " 1 2 3 4", " cursor", " '|.,"] {
+            a.open_line()
+            a.run_line("${c.name}$rest")
+            for _k in 0..5u32 { a.sim.tick(sim.idle_intent()) }
+            if !a.testing() { a = lab_app() }
+        }
+        let n: u64 = 0
+        for q in a.offers(c, "") {
+            n += 1
+            if n > 24 { break }
+            a.sim.turn_out()
+            a.open_line()
+            a.run_line("${c.name} ${q.0}")
+            // These may truthfully say no.
+            if !"find drop home tp test".contains(c.name) && a.sim.living() < sim.CROWD - 5 && !a.cli.ok { assert "/${c.name} ${q.0}: ${a.cli.word}" == "" }
+            for _k in 0..5u32 { a.sim.tick(sim.idle_intent()) }
+            if !a.testing() { a = lab_app() }
+        }
+        assert a.sim.phase == .Raid
+        // What was bent has to survive a recording.
+        assert sim.from_still(a.sim.still_text()) is .Some(_)
+    }
+}
+
+test "the real game comes back untouched" {
+    let a = App.new(5)
+    a.screen = .Play
+    let before = a.sim.save_text()
+    a.enter_lab()
+    for s in ["godmode off", "giveall everything", "outfit coat", "speed 3", "tp boss", "wave 20", "rupees 5000", "killall", "nest"] { a.open_line(); a.run_line(s) }
+    assert !a.testing() && a.sim.save_text() == before && a.sim.cheat.on == 0 && a.sim.cheat.pace == 1.0
+}
+
+test "god mode off hurts and never ends the game" {
+    let a = lab_app()
+    a.run_line("godmode off")
+    a.run_line("health 10")
+    assert a.sim.me.hp == 10.0
+    a.sim.harm(500.0, "Testing", 0.0, 1.0, true)
+    assert a.sim.phase == .Raid && a.sim.me.hp == a.sim.max_hp()
+    a.run_line("health 50")
+    a.sim.harm(10.0, "Testing", 0.0, 1.0, true)
+    assert a.sim.me.hp == 40.0
+    a.run_line("godmode")
+    a.sim.harm(10.0, "Testing", 0.0, 1.0, true)
+    assert a.sim.me.hp == 40.0
+}
+
+test "places: names, numbers, home and back" {
+    let a = lab_app()
+    a.learn_places()
+    assert a.cli.places.len() > 10
+    let name = plain(a.cli.places[3].name)
+    a.run_line("tp $name")
+    assert a.cli.ok && a.sim.world.map == a.cli.places[3].map && sim.dist(a.sim.me.x, a.sim.me.z, a.cli.places[3].x, a.cli.places[3].z) < 14.0
+    let (x, z) = (a.sim.me.x, a.sim.me.z)
+    a.run_line("sethome nest egg")
+    a.run_line("tp the test room")
+    assert a.sim.world.map == sim.LAB
+    a.run_line("back")
+    assert a.sim.world.map == 0 && sim.dist(a.sim.me.x, a.sim.me.z, x, z) < 1.0
+    a.run_line("tp test room")
+    a.run_line("home nest egg")
+    assert a.sim.world.map == 0 && sim.dist(a.sim.me.x, a.sim.me.z, x, z) < 1.0
+    a.run_line("tp exit")
+    assert a.cli.ok && a.sim.phase == .Raid
+}
+
+test "kits: ready-made ones, and one of your own that outlives the page" {
+    let a = lab_app()
+    a.run_line("kit sniper")
+    assert a.sim.pro.worn[0].id == sim.G_BOLT && a.sim.pro.worn[0].part(sim.FIT_SIGHT) == sim.K_GLASS && sim.bag_count(a.sim.pro.pack, sim.A_HEAVY) == 40
+    a.run_line("savekit mine")
+    assert a.cli.ok
+    let text = std.json.encode(a.set)
+    let b = lab_app()
+    let got = std.json.decode<Settings>(text) catch { _ => default_settings() }
+    got.mend()
+    b.set = move got
+    assert b.set.cmds.len() == 1 && b.set.said.len() == 2
+    b.run_line("kit mine")
+    assert b.cli.ok && b.sim.pro.worn[0].id == sim.G_BOLT && b.sim.pro.worn[0].part(sim.FIT_SIGHT) == sim.K_GLASS && sim.bag_count(b.sim.pro.pack, sim.A_HEAVY) == 40
+}
+
+test "stored lines with signs that would upset the settings are thrown away" {
+    let s = default_settings()
+    s.said = ["heal", "}{", "a\"b", "", "give rifle"]
+    s.cmds = ["kit x 1,2", "kit }"]
+    s.mend()
+    assert s.said.len() == 2 && s.cmds.len() == 1
+}
+
+test "the list offers the likely thing first" {
+    let a = lab_app()
+    a.open_line()
+    for (typed, first) in [("giv", "give"), ("god", "godmode"), ("teleport", "tp"), ("give sniper", "give long sunday"), ("give scope", "give monocle"), ("spawn monkey", "spawn macaque"), ("wounds", "regen"), ("tp loot", "tp loot")] {
+        a.said(typed)
+        a.think()
+        assert a.cli.ideas.len() > 0
+        assert a.cli.ideas[0].fill == first
+    }
+    let e = App.new(5)
+    e.screen = .Play
+    e.open_line()
+    e.said("s")
+    e.think()
+    // Outside the test room what works there comes first.
+    let grey = false
+    for q in e.cli.ideas { if !q.free { grey = true } else { assert !grey } }
+}
+
+test "nobody who is a dummy, asleep or frozen does anything, and thorns answer back" {
+    let a = lab_app()
+    a.sim.dismiss()
+    a.run_line("spawnat cursor clerk")
+    a.run_line("dummy boar")
+    assert a.sim.mobs.len() == 2
+    a.run_line("freeze")
+    let (x, z) = (a.sim.mobs[0].x, a.sim.mobs[0].z)
+    for _i in 0..120u32 { a.sim.tick(sim.idle_intent()) }
+    assert a.sim.mobs[0].x == x && a.sim.mobs[0].z == z && a.sim.mobs[0].mood == .Idle
+    a.sim.hit_mob(1, 5000.0, 9, false, 0.0, 1.0)
+    assert a.sim.mobs[1].mood != .Dead
+    a.run_line("aggro")
+    assert a.sim.mobs[0].mood == .Combat && !a.sim.bent(sim.C_FREEZE)
+    let was = a.sim.mobs[0].hp
+    a.run_line("thorns on")
+    a.sim.harm(5.0, "Testing", 0.0, 1.0, false)
+    a.sim.bend_tick(sim.TICK)
+    assert a.sim.mobs[0].hp < was
+}

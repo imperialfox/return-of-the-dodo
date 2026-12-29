@@ -27,7 +27,7 @@ pub fn Sim.test_room(seed: u64) -> Sim {
 }
 
 /// As much of an item as one pocket holds, in perfect order.
-priv fn Sim.fresh(s: Sim, id: u32) -> Item { if is_gun(id) { loaded(id, 1.0) } else { item(id, s.defs[id.to_u64()].stack) } }
+fn Sim.fresh(s: Sim, id: u32) -> Item { if is_gun(id) { loaded(id, 1.0) } else { item(id, s.defs[id.to_u64()].stack) } }
 
 /// Put a full stack in the pockets. Answers false when nothing fitted.
 pub fn Sim.conjure(mut s: Sim, id: u32) -> bool {
@@ -98,7 +98,7 @@ pub fn Sim.use_now(mut s: Sim, id: u32) -> bool {
 }
 
 /// Whatever the hands were doing, they have stopped.
-priv fn Sim.steady_hands(mut s: Sim) {
+fn Sim.steady_hands(mut s: Sim) {
     s.me.reload = 0.0
     s.me.burst = 0
     s.me.ads = 0.0
@@ -111,14 +111,14 @@ pub fn Sim.living(s: Sim) -> u32 {
     n
 }
 
-pub const CROWD: u32 = 16
+pub const CROWD: u32 = 40
 
 /// One more enemy, somewhere open and not on top of the dodo.
 pub fn Sim.summon(mut s: Sim, kind: u32) -> bool {
     if !s.god || kind >= BREEDS.len().to_u32() { return false }
     // Bodies stay to be searched, so they count towards what the room will hold too.
     let out = s.world.outdoors()
-    if !out && (s.living() >= CROWD || s.mobs.len() >= 60) || s.mobs.len() >= 120 { s.say("The room is full. Clear it first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if !out && s.living() >= CROWD || s.mobs.len() >= 160 { s.say("The room is full. Clear it first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     for _try in 0..200u64 {
         // Out of doors, near enough to be met.
         let x = s.rng.range(-13.0, 13.0) + (if out { s.me.x } else { 0.0 })
@@ -222,7 +222,7 @@ priv fn Sim.post_of(s: Sim, mix: u32) -> (f32, f32) {
 }
 
 /// The nearest ground to stand on.
-priv fn Sim.clear_spot(s: Sim, x: f32, z: f32) -> P2 {
+fn Sim.clear_spot(s: Sim, x: f32, z: f32) -> P2 {
     for ring in 0..40u32 {
         for k in 0..16u32 {
             let q = k.to_f32() * TAU / 16.0

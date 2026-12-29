@@ -4,6 +4,7 @@ namespace sim
 
 /// Make a sound. Animals within `r` turn to it, less keenly through walls.
 pub fn Sim.noise(mut s: Sim, x: f32, z: f32, r: f32, mine: bool) {
+    if mine && s.bent(C_SILENT) { return }
     if mine { s.me.loud = maxf(s.me.loud, r) }
     if s.phase != .Raid && !(s.seats.len() > 0 && s.any_live()) { return }
     for i in 0..s.mobs.len() {
@@ -69,7 +70,7 @@ pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
         let facing = wrap_pi(yaw_of(dx, dz) - s.mobs[i].yaw).abs() < cone || d < 1.6
         let ex = s.exposure(d)
         // Never from further off than the dodo could see them back: in mist an auditor would be shooting from nowhere.
-        s.mobs[i].sees = d < minf(reach * minf(ex + 0.25, 1.1), s.view_far()) && facing && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+        s.mobs[i].sees = !s.bent(C_HIDDEN) && d < minf(reach * minf(ex + 0.25, 1.1), s.view_far()) && facing && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
     }
     if s.mobs[i].sees {
         let ex = s.exposure(d)
@@ -125,6 +126,7 @@ pub fn Sim.mobs_tick(mut s: Sim, dt: f32) {
             s.mobs[i].reload -= dt
             if s.mobs[i].reload <= 0.0 { s.mobs[i].load = gun_of(breed(s.mobs[i].kind).gun).mag }
         }
+        if s.spellbound(i, dt) { continue }
         s.mind(i, dt)
         s.perceive(i, dt)
         if s.horde.len() > 0 {
@@ -597,8 +599,11 @@ priv fn Sim.strike_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, aimed: bool, luck
     let d = dmg * soak(ac, pen) * (if aimed { 1.75 } else { 1.0 })
     if luck { d = s.luck_on(i, d) }
     if s.sure() { d = if is_boss(s.mobs[i].kind) { d * 2.5 } else { maxf(d, s.mobs[i].hp) } }
+    if s.god { d = if s.bent(C_ONEHIT) { maxf(d * s.cheat.power, s.mobs[i].hp) } else { d * s.cheat.power } }
     let was = s.mobs[i].hp
-    s.mobs[i].hp -= d
+    // A dummy is there to be hit again.
+    s.mobs[i].hp = if s.mobs[i].post == DUMMY { maxf(was - d, 1.0) } else { was - d }
+    if s.mobs[i].post == ASLEEP { s.mobs[i].post = 0 }
     s.mobs[i].flash = 1.0
     if d > (if s.horde.len() > 0 { s.full_hp(s.mobs[i].kind) } else { b.hp }) * 0.16 || crit { s.mobs[i].flinch = 0.32; s.mobs[i].aim *= 0.35; if !is_boss(s.mobs[i].kind) { s.mobs[i].burst = 0 } }
     let q = s.world.slide(p2(s.mobs[i].x, s.mobs[i].z), dx * minf(d * 0.006, 0.3), dz * minf(d * 0.006, 0.3), 0.35)

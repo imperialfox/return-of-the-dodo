@@ -34,11 +34,11 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     // Dodge first: it overrides walking.
     if want.sneak { s.me.sneak = !s.me.sneak }
     let mlen = (want.mx * want.mx + want.mz * want.mz).sqrt()
-    if want.dodge && s.me.dodge <= 0.0 && s.me.wind >= 22.0 && band < 3 {
+    if want.dodge && s.me.dodge <= 0.0 && (s.me.wind >= 22.0 || s.bent(C_ROLL)) && band < 3 {
         let l = maxf(mlen, 0.001)
         if mlen > 0.15 { s.me.ddx = want.mx / l; s.me.ddz = want.mz / l } else { s.me.ddx = -s.me.yaw.sin(); s.me.ddz = -s.me.yaw.cos() }
         s.me.dodge = DODGE
-        s.me.wind -= 24.0
+        if !s.bent(C_ROLL) { s.me.wind -= 24.0 }
         s.me.reload = 0.0
         s.me.heal = 0.0
         s.me.burst = 0
@@ -65,6 +65,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     if s.me.reload > 0.0 { pace *= 0.82 }
     if busy { pace *= 0.45 }
     if s.world.surface(s.me.x, s.me.z) == 5 { pace *= 0.72 }
+    if s.god { pace *= s.cheat.pace }
     if s.me.dodge > 0.0 {
         s.me.dodge = maxf(s.me.dodge - dt, 0.0)
         let push = (if band == 2 { 6.0 } else { 9.0 }) * smooth(0.0, 0.2, s.me.dodge + 0.05)
@@ -88,7 +89,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
         s.me.vx = v.x
         s.me.vz = v.z
     }
-    let to = s.world.slide(p2(s.me.x, s.me.z), s.me.vx * dt, s.me.vz * dt, 0.36)
+    let to = if s.bent(C_GHOST) { s.drift(s.me.vx * dt, s.me.vz * dt) } else { s.world.slide(p2(s.me.x, s.me.z), s.me.vx * dt, s.me.vz * dt, 0.36) }
     let moved = dist(s.me.x, s.me.z, to.x, to.z)
     s.me.x = to.x
     s.me.z = to.z
@@ -210,6 +211,7 @@ priv fn minu(a: u32, b: u32) -> u32 { if a < b { a } else { b } }
 pub fn Sim.spread(s: Sim) -> f32 {
     let it = s.held()
     if !is_gun(it.id) { return 0.05 }
+    if s.bent(C_AIM) { return 0.0 }
     let g = fitted(it)
     let speed = (s.me.vx * s.me.vx + s.me.vz * s.me.vz).sqrt()
     let base = mix(g.hip, g.ads, s.me.ads)
@@ -246,6 +248,7 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (luck.f() - 0.5) * g.drift * 0.25
     if s.seats.len() == 0 { s.rng = luck }
     s.me.climb = minf(s.me.climb + g.kick * ease_k, 0.6)
+    if s.bent(C_AIM) { s.me.kick = 0.0; s.me.climb = 0.0 }
     // A powerful gun moves the dodo as well: a few centimetres, along the ground and no further than a wall lets it.
     s.me.vx -= s.me.yaw.sin() * g.shove
     s.me.vz -= s.me.yaw.cos() * g.shove
@@ -457,15 +460,16 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
         s.me.hurt = 0.5
         s.me.hurt_yaw = yaw_of(-dx, -dz)
         // Still heard and felt, so enemies can be judged, but nothing is lost.
-        if s.god { s.emit(.Hurt, s.me.x, s.me.z, d, yaw_of(dx, dz)); return }
+        if s.god && !s.bent(C_MORTAL) { s.emit(.Hurt, s.me.x, s.me.z, d, yaw_of(dx, dz)); return }
         if d > 9.0 && s.horde.len() == 0 && s.rng.chance(0.3) { s.me.bleed = 14.0 }
         s.emit(.Hurt, s.me.x, s.me.z, d, yaw_of(dx, dz))
         // Being shot interrupts bandaging, never reloading.
         if s.me.heal > 0.0 && d > 6.0 { s.me.heal = 0.0 }
         if d > 6.0 { s.lift = 0.0 }
     }
-    if s.god { return }
+    if s.god && !s.bent(C_MORTAL) { return }
     s.me.hp -= d
+    if s.me.hp <= 0.0 && s.god { s.stand_up(cause); return }
     if s.me.hp <= 0.0 && s.second_cup() { return }
     if s.me.hp <= 0.0 { if s.helped() { s.go_down(cause) } else { s.die(cause) } }
 }

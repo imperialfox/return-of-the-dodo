@@ -72,6 +72,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Horde mode | `blood test game/sim`, `node tests/horde.cjs mouse`, `touch`, `pad` |
 | How enemies' bodies bend | `blood test game/art`, `node tests/foe.cjs`, `node tests/spots.cjs <older commit> --expect "enemy"` |
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
+| Command line in a browser | `node tests/line.cjs mouse`, `touch`, `pad` |
 | Menu pointer | `node tests/pointer.cjs` |
 | Saves in a browser | `node tests/saves.cjs` |
 | Design promises on a phone | `node tests/design.cjs` |

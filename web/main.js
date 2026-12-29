@@ -15,8 +15,8 @@ const $ = (id) => document.getElementById(id);
 const canvas = $('game'), probe = $('safe');
 const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
-const WIKI = 16, WRONG = 18, SHELF = 19; // the screens with a text box
-const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
+const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29; // the screens with a text box
+const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
@@ -36,6 +36,8 @@ class Host {
     this.canvas = canvas;
     this.ask = $('ask');
     this.ask.addEventListener('input', () => { if (this.g && !this.g.broken) this.give(2, this.ask.value); });
+    // A phone's Enter only puts the keyboard away, so the command line is told in so many words.
+    this.ask.addEventListener('keydown', (e) => { if (e.key === 'Enter' && this.input.thumbs && this.state?.[0] === LINE) { this.give(9, this.ask.value); } });
     this.input = new Input(canvas, () => this.sound.wake?.(), this.ask);
     this.r = new Renderer(canvas);
     bar(0.05);
@@ -181,7 +183,7 @@ class Host {
     const [, asks, buzz, dev, quality] = this.state;
     if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }
     this.tell(() => this.tape.frame());
-    if (st[0] === WIKI || st[0] === WRONG || st[0] === SHELF || this.asking) this.lend(dev);
+    if (st[0] === WIKI || st[0] === WRONG || st[0] === SHELF || st[0] === LINE || this.asking) this.lend(dev);
     if (!hidden) {
       this.input.buzz(buzz, this.state[13], dev === 1);
       document.body.dataset.device = dev;
@@ -189,6 +191,7 @@ class Host {
       const n = g.floats('snd', 7, 256).n, m = g.floats('air', 8, 32).n;
       this.sound.tick(g.buf('snd', 1, Float32Array).view, n, g.buf('air', 1, Float32Array).view.slice(0, m));
     }
+    this.input.tabs = st[0] === LINE;
     if (asks) this.obey(asks);
     this.post?.tick(performance.now());
   }

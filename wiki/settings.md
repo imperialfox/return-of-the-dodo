@@ -86,4 +86,17 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 
 Open it from the title screen or the pause menu. Nothing there can hurt you, and the Map control opens a menu that gives you any item and lets in any enemy. Its second page takes you to any named place or straight to a boss or a Tracker, sets the weather and the light, and slows time down or stops it. The switch "Unlimited ammo" at the top of the menu keeps every gun full: no reloading, no wear. "Start again" in the pause menu puts everyone back where they were and mends you, with the same gear in hand. Nothing leaves with you, and your real game waits untouched.
 
+## The command line
+<!-- also: commands console slash type typing cheats cheat codes chat give spawn teleport tp godmode kit summon dev tools minecraft -->
+
+Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button under the bag in the test room. Type what you want, such as `give rifle`, `spawn monkey 3` or `tp boss`, and press Enter. The game guesses while you type, so half a word is usually enough. Tab fills in the guess, and the up arrow brings back what you typed before.
+
+- Nothing needs typing. Pick a group along the top, then a command, then what goes with it. On a controller LB and RB change the group, A chooses and B goes back.
+- `help` shows what there is, and `help give` explains one command.
+- **You:** health, speed, wind, size, weight and god mode. With `godmode off` you can be hurt, and get straight back up.
+- **Items:** any item, ready-made kits, your own kits, repairs, rupees.
+- **Enemies:** let them in, freeze them, send them to sleep, or put up a dummy that never falls over.
+- **Getting around:** any named place, the bosses, `back`, and homes you name yourself.
+- Cheats work only in the test room, and nothing they make leaves it. On a real trip you can still use the harmless ones, such as `pos` and `places`. A solo trip waits while you type.
+
 See also: [Controls](controls.md), [First trip](first-trip.md)

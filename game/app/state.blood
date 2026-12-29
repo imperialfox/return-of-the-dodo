@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift, Glass }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift, Glass, Line }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -60,11 +60,14 @@ pub struct Settings {
     pub seek: bool
     /// How hard the controller shakes; 0 is not at all.
     pub rumble: f32
+    /// The command line: what was typed there, newest last, and what it was told to keep, such as kits. See commands.blood.
+    pub said: Vec<str>
+    pub cmds: Vec<str>
     /// How big the circle of light round the dodo is on a trip, see `art.halo_of`.
     pub halo: f32
 }
 
-pub fn default_settings() -> Settings { Settings { best: [0, 0], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO } }
+pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO } }
 
 /// How each gun kicks in the hand, in the order of `sim.GUNS`: milliseconds, then the heavy motor, the light one and the right trigger, from 0 to 1.
 /// Motors take about 40 ms to get going, so anything shorter is hardly felt.
@@ -202,6 +205,7 @@ pub struct App {
     /// Asked by the page to leave the opening out.
     pub brief: bool
     pub wiki: Wiki
+    pub cli: Cli
     /// The raid being shared with others, if there is one, and what they have yet to be told: tick by tick, packed.
     pub party: Vec<sim.Party>
     pub orders: Vec<sim.Order>
@@ -239,7 +243,7 @@ pub fn App.new(seed: u64) -> App {
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], asks: 0, buzz: 0, kick: 0, hands: [], save_t: 0.0, zoom_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
-        party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
+        cli: Cli.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
 }
 
@@ -261,7 +265,7 @@ pub fn App.together(a: App) -> bool { a.party.len() > 0 }
 pub fn App.paused(a: App) -> bool { !a.together() && a.away() }
 
 /// Is a panel open that stops a raid played alone?
-pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Proofs || a.screen == .Sight || a.screen == .About || a.screen == .Shift || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Line || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Proofs || a.screen == .Sight || a.screen == .About || a.screen == .Shift || a.screen == .Title && a.sim.phase == .Raid }
 
 /// Is a panel open that the dodo can walk behind? What it carries and what it searches, and the map on a trip.
 /// Not at home on a phone, where the stash needs the whole screen and nothing is chasing anybody.
@@ -304,6 +308,7 @@ pub fn App.open(mut a: App, s: Screen) {
 pub fn App.close(mut a: App) {
     if a.screen == .Keys || a.screen == .Sight { a.asks |= 2; a.open(.Settings); return }
     if a.screen == .Wiki { let back = a.wiki.from; a.open(back); return }
+    if a.screen == .Line { let back = a.cli.from; a.open(back); return }
     if a.screen == .Credits { a.open(.Help); return }
     if a.screen == .About { a.shut_about(); return }
     if a.screen == .Wrong { let back = a.wrong.from; a.open(back); return }
@@ -490,6 +495,7 @@ priv fn App.keys(mut a: App) {
     if a.watching() { return }
     // Every other key may be a letter in its text box.
     if a.screen == .Shelf { if a.ui.back || a.pad.tap(9) { a.close() }; return }
+    if a.line_keys() { return }
     if a.wrong_keys() { return }
     if a.wiki_keys() { return }
     if a.screen == .Wiki { if (a.ui.back || a.pad.tap(9)) && (a.pad.tap(9) || !a.wiki_back()) { a.close() }; return }

@@ -50,6 +50,12 @@ pub fn Settings.mend(mut s: Settings) {
     if s.calm > 1 { s.calm = 0 }
     if s.tally > 1 { s.tally = 1 }
     if s.best.len() != 2 { s.best = [0, 0] }
+    // Only what the command line could have written: signs of other kinds would upset the next version's reading of these.
+    let (said, cmds): (Vec<str>, Vec<str>) = ([], [])
+    for q in s.said { if q.len() > 0 && q.len() <= 80 && plain(q) == q && said.len() < SAID { said.push(q.clone()) } }
+    for q in s.cmds { if q.len() <= 900 && plain(q) == q && cmds.len() < 60 { cmds.push(q.clone()) } }
+    s.said = move said
+    s.cmds = move cmds
     s.sfx = sim.sat(s.sfx)
     s.music = sim.sat(s.music)
     s.ambience = sim.sat(s.ambience)
