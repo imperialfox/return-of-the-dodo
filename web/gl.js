@@ -377,7 +377,7 @@ export class Renderer {
     const apart = new Set(worlds.flatMap((w) => [w, w + 1])), ids = [...this.meshes.keys()].filter((id) => !apart.has(id));
     const frame = new Float32Array(100), lamps = new Float32Array(96);
     frame[0] = frame[75] = 1; // the lens, which is divided by
-    const f = { frame, lamps, lampCount: 12, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, rain: new Float32Array([1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1]), marks: new Float32Array(14), markCount: 14, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
+    const f = { frame, lamps, lampCount: 12, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, rain: new Float32Array([1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1]), marks: Float32Array.from({ length: 28 }, (_, i) => (i === 7 ? 6 : 0)) /* the shade of a room, and a stain */, markCount: 28, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
     this.scale = 1;
     // Every model the first time; after that one stands for all, since only the effects differ.
     for (const [q, w, n] of [[3, 1000, f.runCount], [3, 1100, 4], [3, 1150, 4], [3, 1200, 4], [1, 1000, 4], [0, 1000, 4]]) {
