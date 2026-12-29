@@ -26,7 +26,7 @@ All of this may still change: it is a direction, not a fixed plot.
 
 **Places.** The Nest, under an old cellar hatch. On Cane Coast: Trou Rouille, a village of painted tin; the Overseer's House; the Checkpoint; the Company Depot; Belle Misère Mill; the North Jetty, Smuggler's Cut and the Culvert. Three locked rooms: the vanilla shed, the pay office, and the Museum of the Late Dodo, which is about the hero and was opened too early.
 
-**The old mill**, in horde mode only: a crushing floor, a boiling house and an engine room that the Company runs by night with **temps**, rats in paper hats hired by the shift. It is apart from the story: nobody there has met the dodo, and nothing leaves with it.
+**The old mill**, in horde mode only: a crushing floor, a boiling house and an engine room that the Company runs by night with **temps**, rats in paper hats hired by the shift. It is apart from the story: nobody there has met the dodo, and nothing leaves with it. The day shift ran an hour ago, when the temps came up through the drains, and left everything where it lay.
 
 **The Ebony Highlands**, above the coast: a cloud forest where the Company is turning the last ebony into desks. A crater lake, a river that leaves over the edge, the Sawmill and its Bunkhouse, the Tea House, the Signal Station, which reports everything to nobody, and the Old Nesting Ground, where the Company measured what was left. Ways out: the Log Hoist, a tea porter with room in the basket, a goat track, and the timber flume once the Sawmill's engine has filled it.
 

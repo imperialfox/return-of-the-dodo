@@ -62,6 +62,7 @@ class Host {
     this.watch();
     this.reach();
     this.last = performance.now(); this.due = 0; this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); this.ferry = new Ferry(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
+    this.tryOut(); addEventListener('hashchange', () => this.tryOut());
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
   }
@@ -122,6 +123,20 @@ class Host {
   take(what) { this.g.guard(() => this.g.x.dodo_write(this.g.h, what)); const t = this.g.bytes('out', 0); return decode.decode(t.data.slice(0, t.n)); }
   say(n) { return this.g.guard(() => this.g.x.dodo_say(this.g.h, n)) === 1; }
 
+  /** An address ending in `#try-rum-still` opens on the Rum Still, with the player's own game set aside: see game/app/trial.blood. Nothing of that game is written down until it is back. */
+  tryOut() {
+    const name = /^#try-([a-z0-9-]{1,40})$/.exec(location.hash)?.[1];
+    if (!name || this.store.held || this.g.broken) return;
+    this.store.held = true;
+    if (!this.give(22, name)) this.store.held = false;
+  }
+  /** Back from it. What is stored may be newer than what this page set aside, if the game was open in another tab, so it is read again. */
+  async tried() {
+    this.back = true;
+    await this.restore().catch((e) => console.warn('not read again', e));
+    this.store.held = this.back = false;
+  }
+
   async restore() {
     const set = await this.store.get('settings').catch(() => null);
     if (typeof set === 'string') this.give(1, set);
@@ -136,6 +151,8 @@ class Host {
   }
 
   async obey(asks) {
+    // Keeping, moving or loading a save is for the player's own game.
+    if (this.store.held && asks & (8 | 2048 | 524288)) { this.say(11); asks &= ~(8 | 2048 | 524288); }
     if (asks & 1) this.store.save(this.take(0)).then(() => { this.saved = performance.now(); }, () => { if (!this.told) { this.told = true; this.say(4); } });
     if (asks & 2) this.store.put('settings', this.take(1)).catch(() => {});
     if (asks & 4) download(this.take(0));
@@ -220,10 +237,11 @@ class Host {
     f.view.set(this.input.f); k.view.set(this.input.w);
     const detail = this.level(this.state?.[4])[0]; if (detail !== this.detail) { this.detail = detail; g.guard(() => g.x.dodo_detail(g.h, detail)); }
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 32).data; this.state = Array.from(st.subarray(0, 23)); this.r.wire = st[15] === 1;
+    const st = g.words('state', 2, 32).data; this.state = Array.from(st.subarray(0, 24)); this.r.wire = st[15] === 1;
     this.r.map = sheet(g, this.r, st[9]);
     if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
+    if (this.store.held && !this.state[23] && !this.back) this.tried();
     if (this.pointer !== st[8]) { this.pointer = st[8]; this.canvas.style.cursor = ['none', 'default', 'pointer', 'grabbing'][st[8]]; }
     this.tell(() => this.tape.frame());
     if (TEXT.has(st[0]) || this.asking) this.lend(dev);

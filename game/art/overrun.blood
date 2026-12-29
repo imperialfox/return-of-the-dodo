@@ -1,0 +1,717 @@
+/// The mill as the day shift left it, an hour ago, when the night shift came up through the drains: supper on the bench, a tally that stops
+/// half way, sugar out of split sacks, planks across a gate that did not hold.
+/// Pictures only. What stands higher than a dodo's ankle keeps to a wall or to something that was solid already, so nothing here is walked
+/// through, nothing looks like cover that is not, and the rules know none of it. See the test at the end of `overrun_tests.blood`.
+namespace art
+
+/// 740 to 769.
+pub const O_BOARD: u32 = 740
+pub const O_BENCH: u32 = 741
+pub const O_PEGS: u32 = 742
+pub const O_SACKS: u32 = 743
+pub const O_SUGAR: u32 = 744
+pub const O_SYRUP: u32 = 745
+pub const O_SCRAPES: u32 = 746
+pub const O_CLAWS: u32 = 747
+pub const O_PLANKS: u32 = 748
+pub const O_LITTER: u32 = 749
+pub const O_CANE: u32 = 750
+pub const O_LEDGER: u32 = 751
+pub const O_DROPPED: u32 = 752
+pub const O_TALLY: u32 = 753
+/// One to each of `SCRAWLS`.
+pub const O_SCRAWL: u32 = 754
+pub const O_WASP: u32 = 757
+pub const O_STAMPEDE: u32 = 758
+pub const O_PAPERS: u32 = 759
+pub const O_SMASHED: u32 = 760
+pub const O_CASK: u32 = 761
+pub const O_SHELF: u32 = 762
+pub const O_PAWS: u32 = 763
+pub const O_SHARDS: u32 = 764
+pub const O_STOOLS: u32 = 765
+pub const O_LAST: u32 = 769
+
+priv const OAK: u32 = 0x7a5638
+priv const PALE_OAK: u32 = 0xa9815a
+priv const NAIL: u32 = 0x3d454c
+priv const CHALKED: u32 = 0xe6e2d2
+priv const SHEET_INK: u32 = 0xe2d5b2
+priv const SUGAR: u32 = 0xe9dcc0
+priv const JUTE: u32 = 0xb99b69
+/// Boiled syrup. Well on the yellow side, so that it is never taken for blood.
+priv const AMBER: u32 = 0xb06c14
+priv const GOUGE: u32 = 0x1d1a18
+
+/// Chalked up in a hurry. `/` starts a new line.
+const SCRAWLS: [str; 3] = ["THEY USE/THE DRAINS", "SHUT THE/GATE", "GONE HOME/ASK NOBODY"]
+
+// ── writing ───────────────────────────────────────────────────────────────────────────
+
+/// The strokes of a letter as points on a grid 2 wide and 4 high, two digits to a point. A space lifts the chalk.
+priv fn strokes(c: u8) -> str {
+    match c {
+        'A' => "001420 0121", 'B' => "00041423120212211000", 'C' => "24040020", 'D' => "00041423211000", 'E' => "24040020 0212",
+        'F' => "240400 0212", 'G' => "240400202212", 'H' => "0004 2024 0222", 'I' => "1014", 'K' => "0004 240220", 'L' => "040020",
+        'M' => "0004122420", 'N' => "00042024", 'O' => "0004242000", 'R' => "0004242202 1220", 'S' => "240402222000", 'T' => "0424 1410",
+        'U' => "04002024", 'W' => "0400122024", 'Y' => "041224 1210", '0' => "0004242000", '1' => "1410", '4' => "040222 2420",
+        _ => "",
+    }
+}
+
+/// One flat stroke on the pen's own x, y face, towards +z.
+priv fn Pen.stroke(mut p: Pen, x0: f32, y0: f32, x1: f32, y1: f32, w0: f32, w1: f32) {
+    let l = sim.maxf(((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)).sqrt(), 0.001)
+    let (ux, uy) = ((x1 - x0) / l, (y1 - y0) / l)
+    let a = p.base()
+    p.vert(x0 + uy * w0 - ux * w0 * 0.6, y0 - ux * w0 - uy * w0 * 0.6, 0.0, 0.0, 0.0, 1.0)
+    p.vert(x1 + uy * w1 + ux * w1 * 0.6, y1 - ux * w1 + uy * w1 * 0.6, 0.0, 0.0, 0.0, 1.0)
+    p.vert(x1 - uy * w1 + ux * w1 * 0.6, y1 + ux * w1 + uy * w1 * 0.6, 0.0, 0.0, 0.0, 1.0)
+    p.vert(x0 - uy * w0 - ux * w0 * 0.6, y0 + ux * w0 - uy * w0 * 0.6, 0.0, 0.0, 0.0, 1.0)
+    p.quad(a, a + 1, a + 2, a + 3)
+}
+
+/// Letters `h` high, the first line's top at y 0, each line about the middle. `wild` is how much of a hurry the writer was in.
+priv fn Pen.write(mut p: Pen, say: str, h: f32, thick: f32, wild: f32, seed: u64) {
+    let r = sim.Rng.new(seed)
+    let step = h * 0.74
+    let line = 0u64
+    let at = 0u64
+    while at < say.len() {
+        let end = at
+        while end < say.len() && say.byte(end) != '/' { end += 1 }
+        let left = (end - at).to_f32() * step * -0.5
+        for i in at..end {
+            let s = strokes(say.byte(i))
+            let up = 0.0 - h - line.to_f32() * h * 1.35 + r.range(-0.08, 0.08) * h * wild
+            let tip = r.range(-0.10, 0.10) * wild
+            let last: Option<(f32, f32)> = .None
+            let k = 0u64
+            while k < s.len() {
+                if s.byte(k) == ' ' { last = .None; k += 1; continue }
+                let gx = (s.byte(k) - '0').to_f32() * 0.25 * h
+                let gy = (s.byte(k + 1) - '0').to_f32() * 0.25 * h
+                let q = (left + (i - at).to_f32() * step + gx - gy * tip, up + gy + gx * tip)
+                if last is .Some(b) { p.stroke(b.0, b.1, q.0, q.1, thick, thick * (1.0 - 0.3 * wild)) }
+                last = .Some(q)
+                k += 2
+            }
+        }
+        line += 1
+        at = end + 1
+    }
+}
+
+// ── what was left ─────────────────────────────────────────────────────────────────────
+
+/// Something spilled on a floor: an uneven round, `h` thick in the middle, thin at the rim.
+priv fn Pen.spill(mut p: Pen, rx: f32, rz: f32, h: f32, seed: u64) {
+    let r = sim.Rng.new(seed)
+    let n: u32 = 18
+    let (a, b) = (r.range(0.0, 6.0), r.range(0.0, 6.0))
+    let base = p.base()
+    p.vert(0.0, h, 0.0, 0.0, 1.0, 0.0)
+    for ring in 0..3u32 {
+        let q: f32 = if ring == 0 { 0.5 } else if ring == 1 { 0.88 } else { 1.0 }
+        let y: f32 = if ring == 0 { h * 0.92 } else if ring == 1 { h * 0.62 } else { 0.0 }
+        let out: f32 = if ring == 0 { 0.12 } else if ring == 1 { 0.6 } else { 1.4 }
+        for i in 0..n {
+            let t = i.to_f32() / n.to_f32() * sim.TAU
+            let k = q * (1.0 + (t * 2.0 + a).sin() * 0.16 + (t * 3.0 + b).sin() * 0.13 + (t * 5.0 + a).sin() * 0.05)
+            p.vert(t.cos() * rx * k, y, t.sin() * rz * k, t.cos() * out, 1.0, t.sin() * out)
+        }
+    }
+    for i in 0..n {
+        let j = (i + 1) % n
+        p.tri(base, base + 1 + j, base + 1 + i)
+        for ring in 0..2u32 { let o = base + 1 + ring * n; p.quad(o + i, o + j, o + n + j, o + n + i) }
+    }
+}
+
+/// A sheet of paper with writing nobody will read, lying flat.
+priv fn Pen.page(mut p: Pen, k: M, x: f32, y: f32, z: f32, yaw: f32) {
+    p.m = k.go(x, y, z).yaw(yaw).pitch(sim.PI * -0.5)
+    p.paint(SHEET_INK, 0.95)
+    p.slab(-0.13, -0.18, 0.0, 0.13, 0.18, 0.006, 0.001)
+    p.m = p.m.go(0.0, 0.0, 0.009)
+    p.paint(0x5b4d3c, 0.95)
+    for i in 0..5u32 { let v = 0.12 - i.to_f32() * 0.055; p.stroke(-0.09, v, if i == 4 { -0.01 } else { 0.09 }, v, 0.006, 0.006) }
+    p.m = k
+}
+
+/// A plank lying or nailed along x, broken off at its right end: three splinters of different lengths.
+priv fn Pen.snapped(mut p: Pen, x0: f32, x1: f32, hex: u32, lit: f32) {
+    p.shade(hex, lit, 0.9)
+    p.wooden(1.0, 0.1, 0.1)
+    p.slab(x0, -0.09, 0.0, x1, 0.09, 0.045, 0.008)
+    for i in 0..3u32 {
+        let y = -0.09 + i.to_f32() * 0.06
+        p.shade(PALE_OAK, lit * 1.15, 0.95)
+        p.wooden(1.0, 0.1, 0.1)
+        p.slab(x1 - 0.01, y + 0.004, 0.006, x1 + [0.10f32, 0.21, 0.06][i.to_u64()], y + 0.054, 0.038, 0.004)
+    }
+    p.paint(NAIL, 0.4)
+    for y in [-0.045f32, 0.045] { p.slab(x0 + 0.08, y - 0.013, 0.04, x0 + 0.106, y + 0.013, 0.056, 0.003) }
+}
+
+/// The print of a rat's foot, flat on the pen's own x, y face, toes towards -y.
+priv fn Pen.paw(mut p: Pen, q: f32) {
+    p.stroke(0.0, 0.03 * q, 0.0, -0.03 * q, 0.045 * q, 0.04 * q)
+    for t in 0..3u32 { let w = t.to_f32() - 1.0; p.stroke(w * 0.045 * q, -0.06 * q, w * 0.065 * q, -0.115 * q, 0.016 * q, 0.009 * q) }
+}
+
+/// Four nails dragged across: `n` marks side by side, each a dark cut with a pale lip.
+priv fn Pen.rake(mut p: Pen, x: f32, y: f32, long: f32, lean: f32, seed: u64) {
+    let r = sim.Rng.new(seed)
+    for pass in 0..2u32 {
+        for i in 0..4u32 {
+            let q = i.to_f32() - 1.5
+            let w = 0.016 - q.abs() * 0.002
+            let top = y + 0.03 * (2.0 - q.abs())
+            let x0 = x + q * 0.085
+            if pass == 0 { p.paint(0xa39a8c, 0.95) } else { p.paint(GOUGE, 0.95) }
+            let off: f32 = if pass == 0 { 0.012 } else { 0.0 }
+            let m = p.m
+            p.m = m.go(0.0, 0.0, pass.to_f32() * 0.003)
+            let mid = long * (0.45 + 0.06 * (i % 2).to_f32())
+            p.stroke(x0 + off, top, x0 + lean * 0.4 + off, top - mid, w * 0.6, w)
+            p.stroke(x0 + lean * 0.4 + off, top - mid, x0 + lean + off, top - long * (0.92 + 0.12 * (i % 3).to_f32()), w, 0.003)
+            p.m = m
+        }
+    }
+    let _ = r.f()
+}
+
+pub fn Pen.overrun(mut p: Pen, id: u32) {
+    let k = p.m
+    let r = sim.Rng.new(id.to_u64())
+    if id == O_BOARD {
+        // The Company's own notice board, stood on the wall's foot. The pen is on the face of the wall.
+        for x in [-0.86f32, 0.80] { p.paint(OAK, 0.9); p.wooden(0.1, 1.0, 0.1); p.slab(x, 0.0, 0.0, x + 0.06, 1.72, 0.07, 0.01) }
+        for i in 0..5u32 { p.shade(0x6a7a52, r.range(0.86, 1.1), 0.9); p.wooden(1.0, 0.1, 0.1); p.slab(-0.84, 0.62 + i.to_f32() * 0.2, 0.01, 0.84, 0.81 + i.to_f32() * 0.2, 0.045, 0.006) }
+        p.paint(OAK, 0.85)
+        p.wooden(1.0, 0.1, 0.1)
+        p.slab(-0.95, 1.62, -0.01, 0.95, 1.71, 0.12, 0.012)
+        p.go(k, -0.32, 1.56, 0.048)
+        p.paint(CHALKED, 0.95)
+        p.write("DAYS SINCE/INCIDENT", 0.11, 0.011, 0.25, 11)
+        // Forty-one, struck out, and what it is tonight.
+        p.go(k, -0.60, 1.16, 0.048)
+        p.write("41", 0.24, 0.014, 0.2, 12)
+        p.go(k, -0.60, 1.04, 0.051)
+        p.paint(0xc4472f, 0.8)
+        p.stroke(-0.23, -0.10, 0.22, 0.12, 0.016, 0.011)
+        p.stroke(-0.21, 0.09, 0.20, -0.09, 0.013, 0.010)
+        p.go(k, -0.06, 1.22, 0.049)
+        p.paint(CHALKED, 0.95)
+        p.write("0", 0.38, 0.028, 1.0, 13)
+        // Wanted: one rat in a paper hat. Then three smaller notices, one hanging by a corner.
+        p.m = k.go(0.54, 1.22, 0.05).roll(0.05)
+        p.paint(SHEET_INK, 0.95)
+        p.slab(-0.21, -0.29, 0.0, 0.21, 0.29, 0.008, 0.002)
+        let poster = p.m
+        p.m = poster.go(0.0, 0.27, 0.011)
+        p.paint(0x3a2c22, 0.95)
+        p.write("NOT STAFF", 0.062, 0.008, 0.0, 14)
+        p.m = poster.go(0.0, 0.0, 0.007).pitch(sim.PI * 0.5)
+        p.paint(0x6b5a4a, 0.95)
+        p.tube(0.105, 0.105, 0.005, 14)
+        p.m = poster.go(0.0, 0.0, 0.0)
+        for s in [-1.0f32, 1.0] { p.m = poster.go(s * 0.095, 0.05, 0.007).pitch(sim.PI * 0.5); p.tube(0.045, 0.045, 0.005, 10) }
+        p.m = poster.go(0.0, 0.0, 0.014)
+        p.paint(0xf6f0dc, 0.9)
+        p.stroke(-0.09, 0.075, 0.09, 0.075, 0.032, 0.032)
+        p.stroke(0.0, 0.09, 0.0, 0.14, 0.05, 0.02)
+        p.paint(GOUGE, 0.9)
+        for s in [-1.0f32, 1.0] { p.stroke(s * 0.045, 0.005, s * 0.045, -0.012, 0.012, 0.012) }
+        p.stroke(-0.035, -0.055, 0.035, -0.055, 0.006, 0.006)
+        p.m = poster.go(0.0, 0.0, 0.017)
+        p.paint(0xc4472f, 0.8)
+        p.stroke(-0.17, -0.17, 0.17, 0.17, 0.014, 0.010)
+        p.stroke(-0.17, 0.15, 0.16, -0.18, 0.012, 0.012)
+        for q in [(-0.02f32, 0.73f32, 0.22f32), (-0.42, 0.75, -0.08), (-0.70, 0.78, 0.65)] {
+            p.m = k.go(q.0, q.1, 0.05).roll(q.2)
+            p.paint(SHEET_INK, 0.95)
+            p.slab(-0.11, -0.085, 0.0, 0.11, 0.085, 0.006, 0.001)
+            p.m = p.m.go(0.0, 0.0, 0.009)
+            p.paint(0x5b4d3c, 0.95)
+            for i in 0..3u32 { p.stroke(-0.08, 0.045 - i.to_f32() * 0.04, 0.06 - i.to_f32() * 0.03, 0.045 - i.to_f32() * 0.04, 0.006, 0.006) }
+        }
+        // Somebody has since been at it with their nails.
+        p.go(k, 0.22, 1.42, 0.066)
+        p.rake(0.0, 0.0, 0.72, 0.30, 15)
+    } else if id == O_BENCH {
+        // Supper, stopped half way. A bench along the wall, no deeper than a dodo's foot is long.
+        for i in 0..2u32 { p.shade(OAK, r.range(0.95, 1.15), 0.85); p.wooden(1.0, 0.1, 0.1); p.slab(-1.25, 0.56, 0.02 + i.to_f32() * 0.21, 1.25, 0.62, 0.22 + i.to_f32() * 0.21, 0.01) }
+        for x in [-1.1f32, 0.0, 1.1] { p.paint(OAK, 0.9); p.wooden(0.1, 1.0, 0.1); p.slab(x - 0.05, 0.0, 0.05, x + 0.05, 0.56, 0.36, 0.012) }
+        // Three plates. One loaf has a bite out of it, one plate is clean, one is on the floor in two halves.
+        for x in [-0.9f32, -0.15] {
+            p.go(k, x, 0.62, 0.24)
+            p.paint(0xcfd6d4, 0.35)
+            p.lathe([(0.0, 0.012), (0.10, 0.012), (0.155, 0.032), (0.16, 0.028), (0.11, 0.0), (0.0, 0.0)], 16)
+        }
+        p.go(k, -0.93, 0.67, 0.24)
+        p.paint(0xb9772f, 0.9)
+        p.ball(0.11, 0.065, 0.075, 10, 0.06)
+        p.go(k, -0.835, 0.685, 0.25)
+        p.paint(0xf0e0b4, 0.95)
+        p.ball(0.032, 0.05, 0.055, 8, 0.2)
+        p.go(k, -0.15, 0.645, 0.22)
+        p.paint(0xe8b23c, 0.7)
+        p.slab(-0.06, 0.0, -0.035, 0.035, 0.055, 0.04, 0.008)
+        // Cards, dealt. The best hand is face up.
+        for i in 0..5u32 {
+            p.m = k.go(0.30 + i.to_f32() * 0.058, 0.623 + i.to_f32() * 0.0015, 0.30 - (i.to_f32() - 2.0).abs() * 0.012).yaw(0.35 - i.to_f32() * 0.17).pitch(sim.PI * -0.5)
+            p.paint(0xf4efe0, 0.7)
+            p.slab(-0.042, -0.06, 0.0, 0.042, 0.06, 0.003, 0.0005)
+            p.m = p.m.go(0.0, 0.0, 0.005)
+            p.paint(if i % 2 == 0 { 0xc4472f } else { GOUGE }, 0.8)
+            p.stroke(0.0, -0.014, 0.0, 0.014, 0.014, 0.004)
+        }
+        for i in 0..4u32 { p.m = k.go(0.66 + r.range(-0.05, 0.05), 0.623 + i.to_f32() * 0.003, 0.13 + r.range(-0.03, 0.03)).yaw(r.range(-0.6, 0.6)); p.paint(0x8a3a34, 0.7); p.slab(-0.042, 0.0, -0.06, 0.042, 0.003, 0.06, 0.0005) }
+        // A mug on its side, and the tea it had in it, over the edge and down.
+        p.m = k.go(0.92, 0.67, 0.20).yaw(0.5).pitch(sim.PI * 0.5)
+        p.paint(0x4f8fa0, 0.4)
+        p.lathe([(0.0, 0.0), (0.055, 0.0), (0.055, 0.0), (0.058, 0.12), (0.048, 0.12), (0.045, 0.02), (0.0, 0.02)], 12)
+        p.go(k, 1.02, 0.622, 0.33)
+        p.paint(0x7a4a1c, 0.10)
+        p.spill(0.13, 0.10, 0.006, 21)
+        p.go(k, 1.03, 0.0, 0.436)
+        p.stroke(0.0, 0.62, 0.01, 0.30, 0.022, 0.010)
+        p.stroke(-0.05, 0.62, -0.05, 0.45, 0.012, 0.007)
+        // The candle nobody blew out.
+        p.go(k, -0.52, 0.62, 0.13)
+        p.paint(0xc9a060, 0.35)
+        p.tube(0.065, 0.075, 0.018, 12)
+        p.paint(0xf1e6c8, 0.6)
+        p.go(k, -0.52, 0.638, 0.13)
+        p.tube(0.028, 0.026, 0.11, 9)
+        p.go(k, -0.52, 0.775, 0.13)
+        p.paint(0xffb84a, 0.5)
+        p.glow = 2.2
+        p.ball(0.014, 0.032, 0.014, 7, 0.0)
+        p.glow = 0.0
+        // On the floor: half a plate each way, and crumbs.
+        for s in [-1.0f32, 1.0] {
+            p.m = k.go(-0.42 + s * 0.13, 0.03, 0.72 + s * 0.05).yaw(s * 0.5)
+            p.paint(0xcfd6d4, 0.35)
+            p.slab(-0.07, 0.0, -0.11, 0.07, 0.016, 0.11, 0.006)
+        }
+        p.paint(0xe6cf94, 0.95)
+        for _i in 0..9u32 { p.go(k, -0.7 + r.range(-0.35, 0.45), 0.028, 0.66 + r.range(-0.15, 0.25)); let q = r.range(0.010, 0.022); p.ball(q, q * 0.7, q, 5, 0.0) }
+    } else if id == O_PEGS {
+        // Coats and caps still on their pegs. One peg is bare, one coat went without its owner, half way.
+        p.paint(OAK, 0.85)
+        p.wooden(1.0, 0.1, 0.1)
+        p.slab(-1.0, 1.36, 0.0, 1.0, 1.48, 0.05, 0.01)
+        for i in 0..4u32 { p.go(k, -0.78 + i.to_f32() * 0.52, 1.41, 0.05); p.paint(PALE_OAK, 0.8); p.limb([(0.0, 0.0, 0.0, 0.018), (0.0, 0.03, 0.10, 0.022)], 6) }
+        for (i, hex) in [(0u32, 0x4f7f8fu32), (2, 0x8a6a3a), (3, 0x7a3f34)] {
+            let x = -0.78 + i.to_f32() * 0.52
+            p.m = k.go(x, 0.72, 0.11).roll(if i == 3 { 0.22 } else { 0.0 }).grow(1.0, 1.0, 0.42)
+            p.paint(hex, 0.97)
+            p.stuff = WOVEN
+            p.lathe([(0.19, 0.0), (0.18, 0.05), (0.15, 0.32), (0.155, 0.46), (0.10, 0.60), (0.03, 0.68), (0.0, 0.69)], 14)
+            for s in [-1.0f32, 1.0] { p.limb([(s * 0.12, 0.54, 0.0, 0.055), (s * 0.18, 0.34, 0.02, 0.055), (s * 0.19, 0.12, 0.05, 0.05)], 7) }
+            p.paint(0xd8a53a, 0.35)
+            for b in 0..3u32 { p.m = k.go(x + (if i == 3 { b.to_f32() * -0.03 } else { 0.0 }), 0.86 + b.to_f32() * 0.14, 0.185); p.ball(0.014, 0.014, 0.01, 6, 0.0) }
+            if i == 2 { continue }
+            p.m = k.go(x, 1.44, 0.14).pitch(0.5)
+            p.paint(0x6a5a48, 0.95)
+            p.ball(0.12, 0.055, 0.12, 12, 0.0)
+            p.slab(-0.08, -0.035, 0.07, 0.08, -0.015, 0.19, 0.01)
+        }
+    } else if id == O_SACKS {
+        // Three sacks of sugar against a wall. One has been opened from the outside.
+        for q in [(-0.34f32, 0.0f32, 0.30f32, 0.05f32, 1.0f32), (0.30, 0.0, 0.28, -0.12, 0.94), (-0.06, 0.40, 0.25, 0.3, 0.9)] {
+            p.m = k.go(q.0, q.1, q.2).yaw(q.3).size(q.4)
+            p.shade(JUTE, r.range(0.88, 1.1), 0.97)
+            p.stuff = WOVEN
+            p.lathe([(0.0, 0.0), (0.24, 0.0), (0.30, 0.08), (0.31, 0.24), (0.27, 0.40), (0.13, 0.50), (0.07, 0.54), (0.12, 0.62), (0.0, 0.60)], 14)
+            p.paint(0x7a5438, 0.9)
+            p.m = p.m.go(0.0, 0.52, 0.0)
+            p.lathe([(0.075, 0.0), (0.095, 0.02), (0.075, 0.04)], 10)
+        }
+        p.go(k, 0.34, 0.0, 0.42)
+        p.shade(SUGAR, 1.0, 0.75)
+        p.lathe([(0.34, 0.0), (0.22, 0.10), (0.11, 0.24), (0.0, 0.33)], 14)
+        p.go(k, 0.36, 0.022, 0.80)
+        p.spill(0.52, 0.42, 0.035, 31)
+        // The cut it comes out of.
+        p.go(k, 0.30, 0.36, 0.572)
+        p.paint(0x5a4630, 1.0)
+        p.stroke(-0.10, 0.09, 0.09, -0.05, 0.022, 0.012)
+    } else if id == O_SUGAR {
+        // A drift across the floor, and whoever ran through it.
+        p.go(k, 0.0, 0.020, 0.0)
+        p.shade(SUGAR, 0.98, 0.75)
+        p.spill(1.15, 0.58, 0.032, 41)
+        p.go(k, 0.75, 0.020, 0.50)
+        p.spill(0.42, 0.26, 0.022, 42)
+        let trod = M.at(-0.6, 0.0, 0.05).yaw(1.2)
+        for i in 0..7u32 {
+            let s: f32 = if i % 2 == 0 { 0.10 } else { -0.10 }
+            // In the drift they are holes, and past its edge they are white.
+            let inside = i < 4
+            let at = k.mul(trod).go(s, if inside { 0.056 } else { 0.022 }, i.to_f32() * 0.34)
+            p.paint(if inside { 0x8f8066 } else { SUGAR }, 0.95)
+            p.m = at.pitch(sim.PI * -0.5)
+            p.paw(1.0)
+        }
+    } else if id == O_SYRUP {
+        // Over the rim of a vat, down its side and out across the floor. The pen is at the foot of the vat, z towards the room.
+        for q in [(0.0f32, 1.30f32, 0.085f32), (0.24, 0.62, 0.06), (-0.27, 0.95, 0.07), (0.52, 1.22, 0.05), (-0.62, 0.45, 0.055), (0.86, 0.72, 0.05), (-0.95, 1.05, 0.05)] {
+            p.paint(AMBER, 0.08)
+            p.m = k.yaw(q.0).go(0.0, 1.50, 1.17)
+            p.limb([(0.0, 0.02, -0.10, q.2), (0.0, 0.0, 0.02, q.2 * 1.1), (0.0, 0.0 - q.1 * 0.5, 0.03, q.2 * 0.75), (0.0, 0.08 - q.1, 0.03, q.2 * 0.8), (0.0, 0.0 - q.1, 0.035, q.2 * 1.15)], 7)
+        }
+        p.go(k, 0.12, 0.018, 1.45)
+        p.paint(AMBER, 0.06)
+        p.spill(0.78, 0.46, 0.028, 51)
+        // Where it has stood a while it has turned to candy.
+        for i in 0..11u32 {
+            let a = r.range(-1.0, 1.0)
+            let low = i < 6
+            p.m = if low { k.go(0.12 + a * 0.62, 0.035, 1.42 + r.range(-0.26, 0.24)) } else { k.yaw(a).go(0.0, 1.52, 1.13) }
+            p.m = p.m.yaw(r.range(0.0, 3.0)).roll(r.range(-0.7, 0.7)).pitch(r.range(-0.5, 0.5))
+            let s = r.range(0.035, 0.070)
+            p.paint(0xf0b24a, 0.12)
+            p.slab(s * -0.5, 0.0, s * -0.5, s * 0.5, s * 1.6, s * 0.5, s * 0.2)
+        }
+    } else if id == O_SCRAPES {
+        // Round a drain: flagstones chipped, dirt brought up, and the marks of a great many nails, all of them coming out.
+        for i in 0..5u32 {
+            p.m = k.yaw(i.to_f32() * 1.257 + r.range(-0.2, 0.2)).go(0.0, 0.021, 0.62).pitch(sim.PI * -0.5)
+            p.rake(0.0, 0.0, r.range(0.40, 0.72), r.range(-0.12, 0.12), 60 + i.to_u64())
+        }
+        for i in 0..13u32 {
+            let a = r.range(0.0, sim.TAU)
+            let d = r.range(0.60, 1.10)
+            p.m = k.go(a.sin() * d, 0.018, a.cos() * d).yaw(r.range(0.0, 3.0))
+            let s = r.range(0.03, 0.085)
+            p.shade(if i % 3 == 0 { 0x5a4632 } else { 0x847b70 }, r.range(0.7, 1.15), 0.95)
+            p.stuff = EARTHY
+            p.slab(s * -0.8, 0.0, s * -0.5, s * 0.8, s * 0.55, s * 0.6, s * 0.2)
+        }
+    } else if id == O_CLAWS {
+        // On a wall, clear of the stones that stand out furthest.
+        p.go(k, -0.18, 1.12, 0.006)
+        p.rake(0.0, 0.0, 0.62, 0.16, 71)
+        p.go(k, 0.28, 0.90, 0.006)
+        p.rake(0.0, 0.0, 0.46, -0.10, 72)
+    } else if id == O_PLANKS {
+        // What is left of a barricade, on both sides of a gate two metres wide.
+        for q in [(0.34f32, 0.05f32, 1.04f32), (0.78, -0.09, 1.10), (1.14, 0.07, 0.99)] {
+            for s in [-1.0f32, 1.0] {
+                let m = k.go(0.0, q.0 + s * 0.03, 0.02)
+                p.m = if s > 0.0 { m.go(1.72, 0.0, 0.0).roll(sim.PI + q.1) } else { m.go(-1.72, 0.0, 0.0).roll(q.1) }
+                // Turned half round, its thickness is still on the room's side.
+                p.snapped(0.0, q.2 - 0.52, if s > 0.0 { OAK } else { PALE_OAK }, r.range(0.85, 1.15))
+            }
+        }
+    } else if id == O_LITTER {
+        // The rest of it, on the floor.
+        for q in [(-0.45f32, 0.05f32, 0.5f32, 0.95f32), (0.30, 0.35, -0.7, 0.70), (0.05, -0.40, 0.1, 0.55)] {
+            p.m = k.go(q.0, 0.018, q.1).yaw(q.2).go(q.3 * -0.5, 0.0, 0.0).pitch(sim.PI * -0.5)
+            p.snapped(0.0, q.3, if q.3 > 0.6 { OAK } else { PALE_OAK }, r.range(0.85, 1.15))
+        }
+        p.paint(NAIL, 0.4)
+        for _i in 0..7u32 { p.m = k.go(r.range(-0.8, 0.8), 0.028, r.range(-0.6, 0.6)).yaw(r.range(0.0, 3.0)); p.slab(-0.035, 0.0, -0.007, 0.035, 0.012, 0.007, 0.002) }
+    } else if id == O_CANE {
+        // Cane still between the rollers. The pen is the crusher's own.
+        for i in 0..7u32 {
+            let x = (if i < 4 { -0.50 } else { 0.50 }) + r.range(-0.05, 0.05)
+            let y = 0.66 + (i % 4).to_f32() * 0.13
+            p.paint(if i % 3 == 0 { 0x9c7d55 } else { 0xa8a348 }, 0.7)
+            p.m = k
+            p.limb([(x, y, -0.15, 0.030), (x + r.range(-0.03, 0.03), y, 0.45, 0.032), (x + r.range(-0.12, 0.12), y - 0.04, 0.98, 0.032)], 6)
+        }
+        // Dropped in armfuls, and pressed flat.
+        for i in 0..9u32 {
+            let x = -0.9 + r.range(-0.7, 0.7)
+            let z = 1.45 + r.range(-0.2, 0.35)
+            let a = r.range(-0.5, 0.5)
+            let l = r.range(0.35, 0.7)
+            p.paint(if i % 3 == 0 { 0x9c7d55 } else { 0xb0a850 }, 0.7)
+            p.m = k
+            p.limb([(x - l * a.cos(), 0.045, z - l * a.sin(), 0.026), (x + l * a.cos(), 0.045, z + l * a.sin(), 0.026)], 6)
+        }
+        p.go(k, 0.62, 0.56, 0.78)
+        p.paint(AMBER, 0.08)
+        p.spill(0.30, 0.20, 0.018, 81)
+        p.go(k, 0.64, 0.56, 1.09)
+        p.limb([(0.0, 0.0, -0.06, 0.05), (0.0, -0.02, 0.02, 0.045), (0.0, -0.30, 0.025, 0.03), (0.0, -0.42, 0.025, 0.045)], 7)
+    } else if id == O_LEDGER {
+        // The foreman's book, open at tonight. The last line runs off the page, and so did the foreman.
+        p.paint(0x7b2f2a, 0.8)
+        p.slab(-0.33, 0.0, -0.22, 0.33, 0.025, 0.22, 0.008)
+        for s in [-1.0f32, 1.0] {
+            p.m = k.go(s * 0.155, 0.045, 0.0).roll(s * -0.10)
+            p.paint(SHEET_INK, 0.95)
+            p.slab(-0.15, -0.02, -0.20, 0.15, 0.015, 0.20, 0.006)
+            p.m = p.m.go(0.0, 0.018, 0.0).pitch(sim.PI * -0.5)
+            p.paint(0x4a3b2e, 0.95)
+            for i in 0..7u32 { if s < 0.0 || i < 4 { let v = 0.15 - i.to_f32() * 0.048; p.stroke(-0.12, v, 0.05, v, 0.007, 0.006); p.stroke(0.08, v, 0.12, v, 0.007, 0.006) } }
+            if s > 0.0 { p.stroke(-0.12, -0.05, 0.0, -0.05, 0.008, 0.008); p.stroke(0.0, -0.05, 0.13, -0.19, 0.008, 0.004) }
+        }
+        p.m = k.go(0.44, 0.012, 0.10).yaw(0.9)
+        p.paint(0xf1ead8, 0.8)
+        p.limb([(0.0, 0.0, -0.16, 0.005), (0.0, 0.012, 0.0, 0.016), (0.0, 0.01, 0.14, 0.006)], 5)
+        p.go(k, 0.52, 0.004, -0.12)
+        p.paint(0x20242c, 0.12)
+        p.spill(0.10, 0.075, 0.008, 91)
+    } else if id == O_DROPPED {
+        // A cap, one boot, and the paperwork.
+        p.m = k.go(-0.35, 0.05, 0.1).yaw(0.7).roll(0.15)
+        p.paint(0x4f7f8f, 0.95)
+        p.stuff = WOVEN
+        p.ball(0.15, 0.065, 0.15, 12, 0.0)
+        p.paint(0x33525c, 0.9)
+        p.slab(-0.09, -0.035, 0.09, 0.09, -0.015, 0.22, 0.01)
+        p.m = k.go(0.35, 0.075, -0.15).yaw(-0.8).roll(1.45)
+        p.paint(0x5a3a26, 0.55)
+        p.limb([(0.0, 0.20, 0.0, 0.075), (0.0, 0.08, 0.0, 0.068), (0.0, 0.0, 0.04, 0.070), (0.0, -0.01, 0.17, 0.060)], 9)
+        p.page(k, 0.05, 0.020, 0.35, 0.4)
+        p.page(k, 0.55, 0.020, 0.30, -0.7)
+        p.page(k, -0.10, 0.020, -0.35, 1.3)
+    } else if id == O_TALLY {
+        // Loads counted off in fives. The last one was never finished.
+        p.paint(CHALKED, 0.95)
+        for row in 0..3u32 {
+            for five in 0..3u32 {
+                if row == 2 && five == 2 { continue }
+                let x0 = -0.60 + five.to_f32() * 0.42
+                let y0 = 1.22 - row.to_f32() * 0.27
+                let cut = row == 2 && five == 1
+                for i in 0..4u32 {
+                    if cut && i > 2 { continue }
+                    let x = x0 + i.to_f32() * 0.07 + r.range(-0.008, 0.008)
+                    p.go(k, 0.0, 0.0, 0.0)
+                    if cut && i == 2 { p.stroke(x, y0, x + 0.02, y0 - 0.16, 0.015, 0.015); p.stroke(x + 0.02, y0 - 0.16, x + 0.34, y0 - 0.62, 0.012, 0.004) }
+                    else { p.stroke(x, y0 + r.range(-0.01, 0.01), x + r.range(-0.015, 0.015), y0 - 0.19, 0.015, 0.013) }
+                }
+                if !cut { p.stroke(x0 - 0.05, y0 - 0.16, x0 + 0.27, y0 - 0.03, 0.015, 0.012) }
+            }
+        }
+        p.m = k.go(0.22, 0.032, 0.18).yaw(0.6).pitch(sim.PI * 0.5)
+        p.tube(0.016, 0.014, 0.08, 7)
+    } else if id >= O_SCRAWL && id < O_SCRAWL + 3 {
+        p.go(k, 0.0, 1.16, 0.0)
+        p.paint(CHALKED, 0.95)
+        // Chalk is the one thing here that has to be read in the dark, before the engine runs.
+        p.glow = 0.07
+        p.write(SCRAWLS[(id - O_SCRAWL).to_u64()], 0.26, 0.024, 1.0, 100 + id.to_u64())
+        p.glow = 0.0
+    } else if id == O_WASP {
+        p.paint(0xe8a820, 0.6)
+        p.ball(0.030, 0.026, 0.048, 7, 0.0)
+        p.paint(0x241a10, 0.6)
+        for z in [-0.012f32, 0.016] { p.go(k, 0.0, 0.0, z); p.ball(0.031, 0.027, 0.006, 7, 0.0) }
+        p.go(k, 0.0, 0.0, 0.045)
+        p.ball(0.018, 0.018, 0.018, 6, 0.0)
+        p.paint(0xf4efe0, 0.4)
+        for s in [-1.0f32, 1.0] { p.m = k.go(s * 0.034, 0.026, -0.006).yaw(s * 0.5); p.ball(0.030, 0.003, 0.014, 6, 0.0) }
+    } else if id == O_STAMPEDE {
+        // Up out of a drain with wet feet, all at once, and off across the floor. The pen is on the drain, z the way they went.
+        for lane in 0..5u32 {
+            let q = lane.to_f32() - 2.0
+            let lean = q * 0.13 + r.range(-0.05, 0.05)
+            let gap = r.range(0.30, 0.38)
+            for i in 0..8u32 {
+                let d = 0.95 + i.to_f32() * gap + q.abs() * 0.10
+                let s: f32 = if i % 2 == 0 { 0.075 } else { -0.075 }
+                // They dry as they go.
+                p.paint(if i < 3 { 0x2a2119 } else if i < 6 { 0x3c3126 } else { 0x4d4236 }, if i < 3 { 0.35 } else { 0.9 })
+                p.m = k.yaw(lean).go(q * 0.16 + s, 0.019 + lane.to_f32() * 0.0006, d).yaw(r.range(-0.2, 0.2)).pitch(sim.PI * -0.5)
+                p.paw(1.05 - i.to_f32() * 0.05)
+            }
+        }
+    } else if id == O_PAPERS {
+        // The office, all of it, thrown in the air.
+        for i in 0..15u32 {
+            let (a, d) = (r.range(0.0, sim.TAU), r.range(0.1, 1.0).sqrt() * 1.35)
+            p.page(k, a.cos() * d * 1.25, 0.019 + i.to_f32() * 0.0012, a.sin() * d * 0.85, r.range(0.0, sim.TAU))
+        }
+        // The covers they came out of.
+        for q in [(-0.3f32, 0.1f32, 0.5f32, 0x7b2f2au32), (0.5, -0.25, -0.8, 0x35566a)] {
+            p.m = k.go(q.0, 0.038, q.1).yaw(q.2)
+            p.paint(q.3, 0.8)
+            p.slab(-0.30, 0.0, -0.20, 0.30, 0.018, 0.20, 0.006)
+            p.paint(SHEET_INK, 0.95)
+            p.slab(-0.02, 0.018, -0.17, 0.25, 0.05, 0.17, 0.006)
+        }
+    } else if id == O_SMASHED {
+        // A crate, jumped on. Straw everywhere, and three bottles that came through it.
+        for i in 0..34u32 {
+            let (a, d, y) = (r.range(0.0, sim.TAU), r.range(0.0, 0.85), r.range(0.0, sim.TAU))
+            let l = r.range(0.09, 0.20)
+            p.shade(0xd8b65e, r.range(0.75, 1.15), 0.95)
+            p.m = k.go(a.cos() * d, 0.022 + (i % 4).to_f32() * 0.008, a.sin() * d * 0.8).yaw(y).pitch(sim.PI * -0.5)
+            p.stroke(-l, 0.0, l, 0.02, 0.010, 0.007)
+        }
+        for i in 0..7u32 {
+            let long = r.range(0.45, 0.85)
+            p.m = k.go(r.range(-0.55, 0.55), 0.022 + (i % 3).to_f32() * 0.035, r.range(-0.5, 0.5)).yaw(r.range(0.0, sim.TAU)).go(long * -0.5, 0.0, 0.0).pitch(sim.PI * -0.5)
+            p.snapped(0.0, long, if i % 2 == 0 { PALE_OAK } else { OAK }, r.range(0.85, 1.2))
+        }
+        for q in [(-0.75f32, 0.45f32, 0.4f32), (0.70, 0.35, 2.2), (0.35, -0.70, 4.0)] {
+            p.m = k.go(q.0, 0.066, q.1).yaw(q.2).pitch(sim.PI * 0.5)
+            p.paint(0x3f7a52, 0.10)
+            p.lathe([(0.0, 0.0), (0.055, 0.0), (0.058, 0.17), (0.022, 0.24), (0.020, 0.32), (0.0, 0.32)], 12)
+        }
+    } else if id == O_CASK {
+        // A cask of molasses with its head stove in, on its side along the wall. All of it is on the floor.
+        p.m = k.mul(M.at(-0.48, 0.27, 0.28).roll(sim.PI * -0.5))
+        p.paint(OAK, 0.8)
+        p.wooden(0.1, 1.0, 0.1)
+        p.lathe([(0.0, 0.02), (0.21, 0.0), (0.255, 0.18), (0.27, 0.38), (0.255, 0.58), (0.215, 0.76), (0.185, 0.76), (0.22, 0.55), (0.0, 0.50)], 16)
+        p.paint(NAIL, 0.35)
+        for y in [0.10f32, 0.62] { p.m = k.mul(M.at(-0.48 + y, 0.27, 0.28).roll(sim.PI * -0.5)); p.lathe([(0.245, 0.0), (0.262, 0.0), (0.262, 0.05), (0.245, 0.05)], 16) }
+        p.go(k, 0.62, 0.019, 0.55)
+        p.paint(AMBER, 0.06)
+        p.spill(0.62, 0.50, 0.028, 97)
+        p.go(k, 0.95, 0.020, 1.05)
+        p.spill(0.40, 0.28, 0.022, 98)
+        for q in [(0.55f32, 0.75f32, 0.4f32, 0.5f32), (1.05, 0.55, -0.9, 0.42), (0.15, 0.95, 1.2, 0.46)] {
+            p.m = k.go(q.0, 0.045, q.1).yaw(q.2).go(q.3 * -0.5, 0.0, 0.0).pitch(sim.PI * -0.5)
+            p.snapped(0.0, q.3, OAK, r.range(0.9, 1.15))
+        }
+        // The hoop that rolled furthest.
+        p.go(k, 1.35, 0.022, 0.60)
+        p.paint(NAIL, 0.35)
+        p.lathe([(0.225, 0.0), (0.245, 0.0), (0.245, 0.03), (0.225, 0.03)], 18)
+    } else if id == O_SHELF {
+        // A rack of syrup jars, pulled half off its wall. Two jars held on.
+        for s in [-1.0f32, 1.0] { p.m = k.go(s * 0.72, 0.0, 0.04).roll(0.10); p.paint(OAK, 0.9); p.wooden(0.1, 1.0, 0.1); p.slab(-0.035, 0.0, 0.0, 0.035, 1.18, 0.24, 0.01) }
+        for q in [(1.02f32, 0.10f32), (0.62, 0.34)] {
+            p.m = k.go(-0.06, q.0, 0.04).roll(q.1)
+            p.shade(PALE_OAK, 0.95, 0.9)
+            p.wooden(1.0, 0.1, 0.1)
+            p.slab(-0.74, 0.0, 0.0, 0.74, 0.045, 0.27, 0.008)
+        }
+        for x in [-0.55f32, -0.30] {
+            p.m = k.go(-0.06, 1.02, 0.04).roll(0.10).go(x, 0.045, 0.14)
+            p.paint(AMBER, 0.10)
+            p.lathe([(0.0, 0.0), (0.075, 0.0), (0.085, 0.06), (0.08, 0.16), (0.055, 0.19), (0.0, 0.19)], 12)
+            p.paint(SHEET_INK, 0.9)
+            p.m = p.m.go(0.0, 0.19, 0.0)
+            p.tube(0.062, 0.055, 0.03, 12)
+        }
+        // The rest did not.
+        p.go(k, 0.15, 0.019, 0.55)
+        p.paint(AMBER, 0.06)
+        p.spill(0.66, 0.34, 0.026, 111)
+        for i in 0..14u32 {
+            let s = r.range(0.035, 0.085)
+            p.m = k.go(0.15 + r.range(-0.75, 0.75), 0.040, 0.60 + r.range(-0.35, 0.45)).yaw(r.range(0.0, 6.0)).roll(r.range(-0.25, 0.25))
+            if i % 3 == 0 { p.paint(SHEET_INK, 0.9) } else { p.paint(0xe0a850, 0.08) }
+            p.slab(-s, 0.0, s * -0.6, s, 0.012, s * 0.6, 0.003)
+        }
+    } else if id == O_PAWS {
+        // Over the wall as well, with sugar on their hands. Up one side, and one of them slid back down.
+        for i in 0..13u32 {
+            let x = -0.62 + (i % 4).to_f32() * 0.38 + r.range(-0.10, 0.10)
+            let y = 0.32 + (i / 4).to_f32() * 0.27 + r.range(-0.06, 0.06)
+            p.shade(SUGAR, r.range(0.75, 1.0), 0.95)
+            p.m = k.go(x, y, 0.004).roll(sim.PI + r.range(-0.45, 0.45))
+            p.paw(1.15)
+        }
+        p.shade(SUGAR, 0.85, 0.95)
+        p.go(k, 0.0, 0.0, 0.006)
+        for i in 0..3u32 { let x = 0.70 + i.to_f32() * 0.055; p.stroke(x, 1.08, x + 0.03, 0.40 - (i % 2).to_f32() * 0.13, 0.017, 0.004) }
+    } else if id == O_SHARDS {
+        // The crockery cupboard, by the sound of it.
+        for i in 0..26u32 {
+            let (a, d) = (r.range(0.0, sim.TAU), r.range(0.05, 1.0) * 0.95)
+            let s = r.range(0.03, 0.095)
+            if i % 4 == 0 { p.paint(0x4f8fa0, 0.3) } else if i % 4 == 1 { p.paint(0x3f7a52, 0.08) } else { p.paint(0xd6dcd8, 0.3) }
+            p.m = k.go(a.cos() * d, 0.024, a.sin() * d * 0.75).yaw(r.range(0.0, 6.0)).roll(r.range(-0.2, 0.2))
+            p.slab(-s, 0.0, s * -0.55, s, 0.014, s * 0.55, 0.004)
+        }
+        p.go(k, 0.18, 0.022, -0.10)
+        p.paint(0xd6dcd8, 0.3)
+        p.lathe([(0.0, 0.012), (0.10, 0.012), (0.155, 0.032), (0.16, 0.028), (0.11, 0.0), (0.0, 0.0)], 16)
+    } else if id == O_STOOLS {
+        // Two stools, left faster than they are usually left.
+        for q in [(-0.36f32, 0.15f32), (0.42, -0.5)] {
+            let m = k.go(q.0, 0.17, 0.27).yaw(q.1).roll(sim.PI * 0.5)
+            p.m = m
+            p.shade(PALE_OAK, r.range(0.85, 1.05), 0.85)
+            p.tube(0.165, 0.165, 0.045, 14)
+            for l in 0..3u32 { let a = l.to_f32() * 2.094 + 0.5; p.m = m; p.limb([(a.cos() * 0.10, 0.0, a.sin() * 0.10, 0.020), (a.cos() * 0.14, -0.36, a.sin() * 0.14, 0.016)], 6) }
+        }
+    }
+    p.m = k
+}
+
+// ── where it lies ─────────────────────────────────────────────────────────────────────
+
+/// How far a wall's face stands out from its middle line, with its roughest stones.
+priv const FACE: f32 = 0.192
+priv const EAST: f32 = 1.5707964
+
+/// What, where, and which way it faces. On a wall that is the wall's middle line; the face is reckoned by `strewn`.
+/// Kept clear on purpose: the corner round (-0.6, 1.2), the bench at (-1.2, 12), and everywhere something can be found or bought.
+pub const ON_WALLS: [(u32, f32, f32, f32); 33] = [
+    (O_BOARD, -17.9, -15.0, 0.0), (O_TALLY, -16.25, -15.0, 0.0), (O_SACKS, -11.1, -15.0, 0.0),
+    (O_SCRAWL, -22.0, -10.6, EAST), (O_PEGS, -22.0, -2.4, EAST), (O_BENCH, -22.0, 5.4, EAST), (O_CLAWS, -22.0, 8.2, EAST), (O_SACKS, -22.0, 11.7, EAST),
+    (O_CLAWS, -7.0, -10.0, 0.0), (O_PLANKS, -2.0, 7.0, EAST), (O_PLANKS, -2.0, -8.0, EAST),
+    (O_SACKS, 8.7, 0.0, 0.0), (O_PLANKS, 12.0, 0.0, 0.0), (O_SCRAWL + 1, 14.9, 0.0, 0.0), (O_CLAWS, 20.6, 0.0, 0.0),
+    (O_SCRAWL + 2, -2.0, -3.4, EAST), (O_PEGS, 14.8, -15.0, 0.0), (O_CLAWS, 14.0, -9.0, 0.0), (O_SACKS, 21.1, -9.0, 0.0),
+    (O_SHELF, -22.0, -8.6, EAST), (O_CASK, -22.0, -4.4, EAST), (O_STOOLS, -22.0, 3.6, EAST), (O_PAWS, -22.0, 9.9, EAST), (O_PAWS, -19.6, -15.0, 0.0),
+    (O_PAWS, -2.0, 9.6, EAST), (O_SHELF, 10.0, 0.0, 0.0), (O_PAWS, 19.0, 0.0, 0.0), (O_CASK, 20.3, 0.0, 0.0),
+    (O_CASK, -2.0, -5.6, EAST), (O_PAWS, -2.0, -2.0, EAST), (O_PAWS, 3.2, -15.0, 0.0), (O_SHELF, 18.9, -9.0, 0.0), (O_STOOLS, 12.0, -15.0, 0.0),
+]
+pub const ON_FLOORS: [(u32, f32, f32, f32); 32] = [
+    (O_SUGAR, -7.3, 5.1, 0.1), (O_SUGAR, 4.6, -5.3, -0.2),
+    (O_LITTER, -3.4, 6.4, 0.6), (O_LITTER, -0.4, 7.3, 1.9), (O_LITTER, -3.5, -8.6, 2.4), (O_LITTER, 12.4, 1.4, 0.2), (O_LITTER, 12.0, -1.5, 1.2), (O_LITTER, -0.3, -7.6, 1.4),
+    (O_DROPPED, -19.6, 4.6, 0.3), (O_DROPPED, -10.9, 6.6, 1.9), (O_DROPPED, 8.0, 3.6, 0.9), (O_DROPPED, 8.0, -8.6, 2.6),
+    (O_CANE, -12.0, -3.4, 0.0), (O_LEDGER, -10.45, -2.65, 0.15),
+    (O_PAPERS, -14.6, -10.6, 0.3), (O_PAPERS, -9.4, 4.0, 1.2), (O_PAPERS, 14.9, 3.6, 0.2), (O_PAPERS, 9.0, -6.6, 0.7),
+    (O_SMASHED, -15.8, 3.6, 0.4), (O_SMASHED, -10.4, 11.0, 1.7), (O_SMASHED, 18.0, 9.0, 0.9), (O_SMASHED, 15.0, -7.2, 2.2), (O_SMASHED, 1.6, -6.4, 0.1),
+    (O_SHARDS, -19.3, 5.6, 0.5), (O_SHARDS, -9.6, -7.2, 1.0), (O_SHARDS, 6.6, 5.6, 0.0), (O_SHARDS, 12.0, 10.6, 2.0), (O_SHARDS, 10.8, -3.0, 0.4),
+    (O_SUGAR, -13.6, 0.6, 0.9), (O_SUGAR, 12.2, 5.4, 0.5), (O_SUGAR, 16.6, -11.6, -0.6), (O_LITTER, -14.2, -13.0, 0.8),
+]
+
+/// Everything the day shift left, for the mill as the rules have built it.
+pub fn strewn(w: sim.World) -> Vec<Still> {
+    let out: Vec<Still> = []
+    for q in ON_WALLS { out.push(Still { mesh: q.0, x: q.1, z: q.2, reach: 2.0, m: M.at(q.1, 0.0, q.2).yaw(q.3).go(0.0, 0.0, FACE), look: PLAIN }) }
+    // The ledger lies on the crusher's footing.
+    for q in ON_FLOORS { out.push(Still { mesh: q.0, x: q.1, z: q.2, reach: 3.0, m: M.at(q.1, if q.0 == O_LEDGER { 0.55 } else { 0.0 }, q.2).yaw(q.3), look: PLAIN }) }
+    for q in w.posts { out.push(Still { mesh: O_SCRAPES, x: q.x, z: q.z, reach: 1.5, m: M.at(q.x, 0.0, q.z).yaw(q.x * 1.7 + q.z), look: PLAIN }) }
+    // From each drain towards the middle of its own room, which is where they were wanted.
+    for q in w.posts {
+        let (tx, tz): (f32, f32) = if q.x < -2.0 { (-12.0, 1.0) } else if q.z > 0.0 { (10.0, 5.0) } else { (10.0, -6.5) }
+        let to = (tx - q.x).atan2(tz - q.z)
+        out.push(Still { mesh: O_STAMPEDE, x: q.x + to.sin() * 2.0, z: q.z + to.cos() * 2.0, reach: 2.5, m: M.at(q.x, 0.0, q.z).yaw(to), look: PLAIN })
+    }
+    for q in w.props { if q.kind == .Vat { out.push(Still { mesh: O_SYRUP, x: q.x, z: q.z, reach: 2.5, m: M.at(q.x, 0.0, q.z).yaw(q.yaw * 0.4 + 0.25), look: PLAIN }) } }
+    // Cane right up to the walls outside, on the two sides the camera looks towards.
+    let r = sim.Rng.new(7402)
+    for i in 0..50u32 {
+        let north = i < 31
+        let along = (if north { i } else { i - 31 }).to_f32() * 1.5
+        let (x, z) = if north { (-23.2 + along, -16.5 + r.range(-0.5, 0.35)) } else { (-23.6 + r.range(-0.5, 0.35), -15.2 + along * 1.05) }
+        let k = PLAIN
+        k.seed = r.f()
+        k.r = 0.9
+        out.push(Still { mesh: prop_id(.Cane), x, z, reach: 2.5, m: M.at(x, 0.0, z).yaw(r.range(0.0, 6.0)).size(r.range(0.85, 1.15)), look: k })
+    }
+    move out
+}
+
+/// Wasps, wherever sugar lies open. Three to a heap, round and round.
+pub fn Scene.wasps(mut c: Scene) {
+    if c.detail < 3 { return }
+    let all = c.stills.len()
+    for i in 0..all {
+        let q = c.stills[i]
+        if q.mesh != O_SACKS || !c.visible(q.x, q.z, 1.5) { continue }
+        for n in 0..3u32 {
+            let t = c.time * (1.7 + n.to_f32() * 0.35) + n.to_f32() * 2.1 + q.x
+            let (x, z) = ((t).sin() * 0.36 + (t * 2.7).sin() * 0.12, (t * 1.3).cos() * 0.22)
+            let y = 0.62 + n.to_f32() * 0.12 + (t * 3.1).sin() * 0.09
+            c.draw(O_WASP, q.m.go(0.28 + x, y, 0.55 + z).yaw(t * 1.4), PLAIN, false)
+        }
+    }
+}

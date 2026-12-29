@@ -68,7 +68,7 @@ pub fn dodo_write(h: u64, what: u32) -> u32 {
     n
 }
 
-/// Take stored text back: 0 the save, 1 the settings, 2 what was typed in the text box, 3 who is waiting to play, 4 a still to watch a recording from, 5 what is on the shelf, 6 where the recording stood at this point of its words, 7 what `dodo_write(10)` gave in an earlier visit, 8 what `dodo_write(12)` did, 20 how moving a save stands, 21 a save from another device, to be looked at. Answers 1 when it was sound; the game is unchanged when it was not.
+/// Take stored text back: 0 the save, 1 the settings, 2 what was typed in the text box, 3 who is waiting to play, 4 a still to watch a recording from, 5 what is on the shelf, 6 where the recording stood at this point of its words, 7 what `dodo_write(10)` gave in an earlier visit, 8 what `dodo_write(12)` did, 20 how moving a save stands, 21 a save from another device, to be looked at, 22 the name of something to try out (see trial.blood). Answers 1 when it was sound; the game is unchanged when it was not.
 @export("dodo_read")
 pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -103,6 +103,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if a.ferry_desk(text) { ok = 1 }
     } else if what == 21 {
         if a.ferry_in(text) { ok = 1 }
+    } else if what == 22 {
+        if a.try_out(text) { ok = 1 }
     } else if what == 9 {
         // Enter on a phone's own keyboard, with what was typed.
         if a.screen == .Line { a.typed(text); a.cli.go = true; ok = 1 }
@@ -389,7 +391,7 @@ pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     if what == 2 {
         let dev: u32 = match a.ui.dev { .Mouse => 0u32, .Pad => 1, .Touch => 2 }
         let phase: u32 = match a.sim.phase { .Base => 0u32, .Raid => 1, .Won => 2, .Lost => 3 }
-        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32(), a.pointer(), a.charted() + a.set.chart * 16, if a.watching() { 4u32 } else { a.taping() }, a.rough, if a.watching() { a.show[0].strays } else { 0u32 }, a.rumble.levels, a.rumble.hold, if a.spy.wire && a.testing() { 1u32 } else { 0 }, a.set.cap, a.sim.pro.look, sim.USUAL, a.scene.kin[0], a.scene.kin[1], a.scene.kin[2], a.scene.kin[3]] { state.push(v) }
+        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32(), a.pointer(), a.charted() + a.set.chart * 16, if a.watching() { 4u32 } else { a.taping() }, a.rough, if a.watching() { a.show[0].strays } else { 0u32 }, a.rumble.levels, a.rumble.hold, if a.spy.wire && a.testing() { 1u32 } else { 0 }, a.set.cap, a.sim.pro.look, sim.USUAL, a.scene.kin[0], a.scene.kin[1], a.scene.kin[2], a.scene.kin[3], if a.trying() { 1u32 } else { 0 }] { state.push(v) }
     }
     if what == 3 && a.news.len() > 0 { state.push(a.news_from.to_u32()); for v in a.news { state.push(v) } }
     if what == 4 && a.together() {
