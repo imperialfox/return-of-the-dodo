@@ -65,9 +65,9 @@ priv fn shape_of(what: u32, k: f32, t: f32) -> Showing {
         14 => Showing { hug: k * (0.55 + (t * 4.0).sin() * 0.08), chin: k * 0.15, ..AT_EASE },
         15 => {
             // Wind up, slap, and off again rather pleased.
-            let near = sim.smooth(0.0, 0.26, t) * (1.0 - sim.smooth(0.8, 1.2, t))
+            let near = sim.smooth(0.0, 0.26, t) * (1.0 - sim.smooth(1.0, 1.35, t))
             let after = sim.sat((t - 0.45) * 4.0) * (1.0 - sim.smooth(1.5, 1.8, t))
-            Showing { near, gap: 1.02, out: k * (1.0 - sim.smooth(0.9, 1.2, t)), raised: 0.95 - sim.smooth(0.18, 0.32, t) * 0.55, hop: (t * 10.0).sin().abs() * 0.15 * after + near * (1.0 - near) * 0.3, ..AT_EASE }
+            Showing { near, gap: 1.55, out: k * (1.0 - sim.smooth(1.0, 1.3, t)), raised: 0.95 - sim.smooth(0.18, 0.32, t) * 0.22, hop: (t * 10.0).sin().abs() * 0.15 * after + near * (1.0 - near) * 0.3, ..AT_EASE }
         }
         16 => Showing { near: sim.smooth(0.0, 0.35, t) * (1.0 - sim.smooth(2.0, 2.4, t)), gap: 0.66, hug: k, chin: k * 0.25, chest: (t * 6.0).sin() * 0.15 * k, ..AT_EASE },
         _ => Showing { dance: true, ..AT_EASE },
@@ -173,7 +173,8 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
         let (tx, tz) = c.fun.where_is(s.house.poses[if s.seats.len() == 0 { 0 } else { seat % 4 }].with, x, z)
         let far = sim.dist(x, z, tx, tz)
         if far > 0.05 && far < sim.REACHES * 1.5 {
-            round = sim.wrap_pi(sim.yaw_of(tx - x, tz - z) - w.face.0) * sim.maxf(show.near, show.hug)
+            // The wing side leads for a slap, or their bills would get there first.
+            round = sim.wrap_pi(sim.yaw_of(tx - x, tz - z) + (if show.hug > 0.0 { 0.0 } else { -1.05 }) - w.face.0) * sim.maxf(show.near, show.hug)
             let go = (far - show.gap) * 0.5 * show.near / far
             x += (tx - x) * go
             z += (tz - z) * go
