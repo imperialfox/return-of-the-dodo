@@ -88,6 +88,8 @@ Four things to improve twice each (workbench, stash, gizzard, nest), sixteen rec
 ## Difficulty
 Chosen at the hatch each trip. Gentle: enemies do 0.6 of the damage, have 0.8 of the health, notice more slowly and clerks throw nothing; exits are marked. Fair. Harsh: 1.3 of the damage, 1.15 of the health, quicker and steadier enemies. Four tweaks go on top (enemy health, damage taken, noticing, aim), each 50 to 150 %, kept with the dodo. They follow whoever starts a shared raid, do not count in horde mode, and Harsh made easier earns no proof.
 
+The first three trips are kinder on any difficulty: no staff within 30 metres of where the dodo comes up, and one find a short walk off, before anyone to fight. With friends the newest dodo decides. The guided first trip has its own arrangement (`game/sim/gentle.blood`).
+
 ## Horde mode
 Shift after shift in an old mill, apart from the main game: its own dodo, its own purse, and nothing carried in or out. A night is ten shifts or endless. Kills pay rupees; rupees open gates, and the three gates make the mill a loop. In the last room an engine starts the lights, four tea urns (health, reloads, speed, a second life) and a bench that fits parts. Now and then somebody leaves an egg that lasts 18 seconds: one hit is enough, everything refilled, or everybody "Officially Extinct" under a large stamp. The numbers are at the top of `game/sim/horde.blood` and the room is `game/sim/mill.blood`; both are meant to be changed after playing. One player for now.
 
