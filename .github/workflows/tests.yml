@@ -1,6 +1,7 @@
 # Tests on GitHub's machines, so that no thread's own machine is held up.
 # A pull request runs only the suites its change needs (scripts/test.mjs decides). The label "full" runs every suite: once,
 # on the joined game, before a page update. Changes to documents alone start nothing. A newer push stops the older run.
+# The label "joined" stops a pull request's run and starts no more: its work is in the joining pull request, whose run covers it.
 name: tests
 on:
   pull_request:
@@ -13,7 +14,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: tests-${{ github.event.pull_request.number || github.ref }}
+  # A label that starts nothing gets a group of its own, or it would stop the run it was put on.
+  group: tests-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && !contains(fromJSON('["full", "joined"]'), github.event.label.name) && '-label' || '' }}
   cancel-in-progress: true
 env:
   BLOOD: 0.0.25
@@ -21,7 +23,7 @@ env:
   PLAYWRIGHT: 1.63.0
 jobs:
   build:
-    if: ${{ !github.event.pull_request.draft && (github.event.action != 'labeled' || github.event.label.name == 'full') }}
+    if: ${{ !github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'joined') && (github.event.action != 'labeled' || github.event.label.name == 'full') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
