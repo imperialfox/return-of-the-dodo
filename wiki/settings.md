@@ -64,7 +64,7 @@ On a controller your aim slows and leans near an enemy you can see. On touch it 
 Hold LT on a controller and the aim turns to the nearest enemy you can see, then stays with it. Point the right stick to say which side you mean. It lets go when you release LT, when the enemy falls or goes out of view, and when you point elsewhere. Press LT again to find the next one. It never finds anyone behind a wall, and it is off on trips with PvP on. Turn it off in Settings, then Controller.
 
 ## Playing with friends
-<!-- also: multiplayer co-op coop co op together friend online party team squad two players pvp friendly fire versus hurt each other share loot give trade -->
+<!-- also: multiplayer co-op coop co op invite someone join together friend online party team squad two players pvp friendly fire versus hurt each other share loot give trade -->
 
 Two dodos can share a trip, but only in a copy of the game that has a room to meet in. There, "Play together" is on the title screen and "Go together" is at the hatch. Everywhere else a trip is for one. Trips for up to four work in tests, and wait for a server that friends can reach.
 
