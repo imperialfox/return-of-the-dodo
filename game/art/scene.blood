@@ -306,6 +306,7 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
         // What the engine lights. Until it runs there are only the oil lamps; see `shine`.
         for q in [sim.p2(-12.0, -9.0), sim.p2(-18.0, 1.5), sim.p2(-6.0, 2.0), sim.p2(-12.0, 9.5), sim.p2(3.0, 3.0), sim.p2(16.5, 3.2), sim.p2(2.0, 11.5), sim.p2(17.0, 11.5), sim.p2(4.0, -11.0), sim.p2(11.0, -10.0), sim.p2(18.0, -10.0), sim.p2(2.5, -4.0), sim.p2(13.0, -3.5)] { c.lamps.push(Lamp { x: q.x, y: 2.9, z: q.z, r: 1.0, g: 0.84, b: 0.58, reach: 9.5, life: 1.0 }) }
     }
+    if w.map == sim.MILL { for q in strewn(w) { bins[q.mesh.to_u64()].push(q) } }
     if w.outdoors() { c.meadow(w, mut bins) }
     c.plant(bins)
 }
@@ -654,7 +655,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.loot(s)
     c.yard(s, dt)
     if s.world.map == 1 { c.residents(s) }
-    if s.world.map == sim.MILL { c.pace = dt * 3.4; c.works(s) }
+    if s.world.map == sim.MILL { c.pace = dt * 3.4; c.works(s); c.wasps() }
     c.weather_on(s, dt)
     let seen: u32 = 0
     for i in 0..s.mobs.len() {
