@@ -70,6 +70,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Up the hatch: kits, cures, the small map, tweaks to the difficulty | `node tests/hatch.cjs mouse`, `touch`, `pad` |
 | Twirl, burst out of a roll, kills in a row, rupees and pick-ups | `blood test game/sim`, `node tests/fidget.cjs mouse`, `touch`, `pad` |
 | What the dodo does at a wall: bump, push, slide, lean, peek round the end | `blood test game/art game/sim/peep_tests.blood`, `node tests/walls.cjs` |
+| Emotes, their wheel, and two dodos bumping into each other | `blood test game/app/emotes_tests.blood`, `node tests/emotes.cjs mouse`, `touch`, `pad`; between two players `node tests/nest.cjs` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
 | Marks on the map and its three styles | `node tests/marks.cjs mouse`, `touch`, `pad` |
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |

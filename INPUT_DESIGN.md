@@ -18,6 +18,7 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Zoom | Wheel, two-finger drag, pinch, - and = | Hold LT, D-pad up or down | Pinch or drag two fingers of one hand |
 | Swap what is thrown | X | The hotbar | Small arrows beside it |
 | Twirl, standing still | Y | Click left stick | Tap with the walking thumb |
+| Wave; hold for the wheel of emotes | B | Hold left stick click, choose with the right stick | Hi, when friends are about; hold and drag |
 | Creep | C or Ctrl | Click right stick | Eye |
 | Search, use | F or E | A | Gold hand |
 | Pockets, map, pause | Tab, M, Esc | View, D-pad down, Menu | Top right |
@@ -70,6 +71,7 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 - The push a shot gives the picture is part of `jolt`, which is taken back out of the mouse's aim, so it never moves where shots go. It follows "Camera shake".
 
 - A twirl (`App.fidgets`) shares the run click and the walking thumb, because with the stick at rest neither did anything. On a keyboard it has a key of its own: tapping Shift would do, but five taps of it bring up a Windows dialogue. It is an order (`Deed.Twirl`) that only makes an event, so friends and recordings see it and no rule does.
+- The wheel of emotes (`game/app/emotes.blood`) opens after a fifth of a second, and letting go without choosing waves, so a quick press is always a wave. It reads how far the pointer has gone since the press and not where it is, because the mouse is wherever the dodo was aiming. On a controller every button was taken, so it shares the click of the resting left stick with the twirl, which now comes when the stick is let go. B used to be a second key for the pockets; Tab and I still are.
 
 ## Arrays passed each frame
 Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer, 8 wheel, 9–12 sticks, 13–14 triggers, 15 wheel or trackpad travel in CSS pixels, then from 16 four per finger: id, x, y, state (1 new, 2 held, 3 ended). Slot 62 is a trackpad pinch. Words: 0–1 keys held, 2–3 keys pressed, 4–5 mouse held and pressed, 6 controller buttons, 7 finger count, 8 flags (1 mouse moved, 2 hidden).

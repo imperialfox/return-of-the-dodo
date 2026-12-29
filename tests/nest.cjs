@@ -64,6 +64,12 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  nest: 
   check(JSON.stringify(own) === JSON.stringify(await Promise.all(both.map(stash))), 'and nobody\'s things have moved');
   if ((await read(two)).screen !== 0) { await two.page.keyboard.press('Escape'); await pass(6); }
 
+  // A wave from one is seen and heard by the other, in the Nest and out on a trip.
+  const listen = (g) => g.page.evaluate(() => { window.waved = 0; const t = dodo.sound.tick; dodo.sound.tick = function (v, n) { for (let i = 0; i + 4 < n; i += 5) if (v[i] === 71 && Math.floor(v[i + 3] + 0.01) === 1) window.waved++; return t.call(this, v, n); }; });
+  const waves = async (g) => { await one.key('b'); let n = 0; for (let i = 0; !n && i < 12; i++) { await pass(12); n = await g.page.evaluate(() => { const n = window.waved; window.waved = 0; return n; }); } return n; };
+  await listen(two); await warp(one, -2, 1); await warp(two, 0, 1); await pass(20);
+  check(await waves(two) === 1, 'a wave in the Nest reaches the other, once'); await two.shot(`${out}/nest_wave.jpg`);
+
   // Again, from the hatch. The one in charge waits until the other is ready.
   const together = async (g) => {
     await warp(g, -0.6, 3.4); if (g.touch) await g.tap(437, 60); await pass(9);
@@ -75,6 +81,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  nest: 
   await together(two); await two.shot(`${out}/nest_party_phone.jpg`);
   await press(one, 1200); await pass(60);
   check((await Promise.all(both.map(read))).every((q) => q.phase === 1 && q.shared?.crew === 2), 'and they go again', await Promise.all(both.map(read)));
+  await pass(30); check(await waves(two) === 1, 'and so does one out there');
 
   // Straight from the end of one trip into the next, and then one of them leaves.
   await giveUp(one); await giveUp(two); await press(one, 952); await press(two, 952); await pass(150);

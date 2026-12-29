@@ -344,6 +344,7 @@ priv fn App.hud(mut a: App) {
         a.bar_up()
         if a.testing() { if a.lab.laying { a.lay_up() } else { a.lab_sign(); a.gauge_up() } } else if a.sim.is_horde() { a.shift_sign() } else if a.gaming() { a.pitch_up(); a.score_up() } else if !a.watching() { a.timer() }
         a.trial_sign()
+        a.pal_up()
         if a.sim.toss <= 0.0 && !a.lab.laying { a.reticle(my); a.streak_up(my) }
     } else {
         // At home the purse matters more than the pulse.
@@ -418,6 +419,7 @@ priv fn App.hud(mut a: App) {
         a.ui.label(BODY, 18.0, mid, h - a.ui.b - 34.0, say, CREAM, 0.9, .Mid) }
     else if idle && a.sim.pro.errands[0].done && !a.sim.pro.made(sim.R_HULL) && !a.sim.pro.made(sim.R_GEARS) { a.ui.label(BODY, 18.0, w * 0.5, h - a.ui.b - 34.0, SHIP_HINT, CREAM, 0.9, .Mid) }
     if a.watching() { a.watch_strip() } else if a.ui.dev == .Touch { a.touch_draw(); a.rope_ring() }
+    a.wheel_up()
 }
 
 /// What stays on show while the dodo walks about behind an open panel: everything that warns, and its health.
@@ -737,6 +739,8 @@ pub fn App.layout(a: App) -> Vec<Btn> {
     // Under the others, since only the test room has it.
     if a.testing() { out.push(Btn { bit: T_LINE, sym: S_EYE, x: x - 40.0, y: a.ui.t + 92.0, r: 24.0 }); out.push(Btn { bit: T_RESET, sym: S_RELOAD, x: x - 98.0, y: a.ui.t + 92.0, r: 24.0 }) }
     else if a.trying() { out.push(Btn { bit: T_RESET, sym: S_RELOAD, x: x - 40.0, y: a.ui.t + 92.0, r: 24.0 }) }
+    // Only when there is somebody to wave to. Alone, the wheel is on a key.
+    if a.somebody() { out.push(Btn { bit: T_WAVE, sym: S_HAND, x: a.ui.l + 40.0, y: if a.sim.phase == .Base { y - 206.0 } else { y - 264.0 }, r: 24.0 }) }
     // Nothing to press while the floor is being pointed at.
     if a.lab.laying { out.clear() }
     if a.set.lefty { for i in 0..out.len() { if out[i].y > a.ui.t + 100.0 { out[i].x = a.ui.w - out[i].x } } }
@@ -751,6 +755,7 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
         taken.push(rect(b.x - b.r - 4.0, b.y - b.r - 4.0, b.r * 2.0 + 8.0, b.r * 2.0 + 8.0))
         let (fresh, _held) = a.ui.thumb(b.x, b.y, b.r + 5.0)
         if fresh { a.pad.taps |= b.bit; a.buzz = 8 }
+        if b.bit == T_WAVE { for g in a.ui.fingers { if g.fresh && a.wheel.finger == NO_FINGER && sim.dist(g.x, g.y, b.x, b.y) < b.r + 5.0 { a.wheel.finger = g.id } } }
         // Hold the throw button and drag to aim; a plain tap picks a target by itself.
         if b.bit == T_TOSS { for g in a.ui.fingers { if g.fresh && a.pad.toss_id == NO_FINGER && sim.dist(g.x, g.y, b.x, b.y) < b.r + 5.0 { a.pad.toss_id = g.id; a.pad.toss_x = g.x; a.pad.toss_y = g.y } } }
     }
@@ -794,6 +799,7 @@ priv fn App.touch_draw(mut a: App) {
         if b.bit == T_HEAL && a.sim.is_horde() { a.ui.text(HEAD, b.r * 1.0, b.x, b.y, "x2", GOLD, 1.0, .Mid); continue }
         if b.bit == T_LINE { a.ui.text(HEAD, b.r * 1.25, b.x, b.y, "/", CREAM, 0.95, .Mid); continue }
         if b.bit == T_RESET { a.ui.text(HEAD, b.r * 0.62, b.x, b.y, if a.trying() { "Again" } else { "Reset" }, CREAM, 0.95, .Mid); continue }
+        if b.bit == T_WAVE { a.ui.text(HEAD, b.r * 0.85, b.x, b.y, "Hi", CREAM, 0.95, .Mid); continue }
         if b.bit == T_WIKI { a.ui.text(HEAD, b.r * 1.25, b.x, b.y, "?", CREAM, 0.95, .Mid); continue }
         a.ui.sym(b.r * 1.05, b.x, b.y, b.sym, if act || on { INK } else if b.bit == T_BAG { load_ink(sim.load_band(a.sim.burden())) } else { CREAM }, 0.95)
         if b.bit == T_HEAL {
