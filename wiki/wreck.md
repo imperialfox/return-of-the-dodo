@@ -31,7 +31,7 @@ A stone house on its own patch of sand, west of the causeway, with a strongbox a
 ## Leaving the reef
 <!-- also: barge raft rum runner boat leave wreck -->
 
-Three ways, all across the sea, with [the nearest one shut](ways-out.md) from your fourth trip on.
+Three ways, all across the sea, each on the map [once you have seen it](ways-out.md), with [the nearest one shut](ways-out.md) from your fourth trip on.
 
 - **Salvage barge**, on Bell Rock in the north-west: ring the bell and hold out for 22 seconds. Everyone within 46 metres hears it.
 - **Oyster raft**, behind the Battery: free and quiet, but only with 8 kg or less in your pockets.

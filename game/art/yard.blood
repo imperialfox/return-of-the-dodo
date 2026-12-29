@@ -104,6 +104,10 @@ pub fn Scene.yard(mut c: Scene, s: sim.Sim, dt: f32) {
         k.seed = sim.hash2((q.x * 10.0).to_i32(), (q.z * 10.0).to_i32(), 3)
         c.draw(if q.kind() == sim.P_WALL { M_OWN_WALL } else { stand_in(.Sandbag, k.seed) }, M.at(q.x, s.world.y(q.x, q.z), q.z).yaw(turn), k, true)
     }
+    for q in sim.SIGNS {
+        if q.0 != s.world.map || !c.visible(q.2, q.3, 2.0) { continue }
+        c.draw(prop_id(.Sign), M.at(q.2, s.world.y(q.2, q.3), q.3), PLAIN, true)
+    }
     // The way out that is shut today: a barrier across it and crates behind, for the look of the thing. The rules do the refusing.
     if s.barred >= 0 && s.barred.to_u64() < s.world.exits.len() {
         let e = s.world.exits[s.barred.to_u64()]
