@@ -278,7 +278,7 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64, pvp: b
     s.host_level = crew[0].level
     s.host_tweaks = crew[0].tweaks
     s.host_raids = crew[0].raids + 1
-    s.deploy(seed)
+    s.set_out(seed)
     let at = p2(s.me.x, s.me.z)
     // The first is already standing. Slot 0 only holds its place.
     s.seats.push(new_seat(at, new_profile()))
@@ -305,6 +305,7 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64, pvp: b
     for m in s.mobs { if m.kind == CHIEF { chief = true } }
     if !chief && s.after_it() > 0 { s.post_chief() }
     s.crowd()
+    s.ease_in()
     s.seen = Vec.filled<u32>(crew.len(), 0)
     s.past.clear()
     // Before the first tick everybody was where they start.

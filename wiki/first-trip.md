@@ -35,6 +35,8 @@ A new dodo is asked whether to be shown. Say yes, and a card at the top of the s
 4. Leave with your pockets half full. The culvert in the east is free if you travel light.
 5. At home, sell to the trader, claim your errands, and make bandages and rounds at the workbench.
 
+The first three trips start gently: the staff keep 30 metres away from where you come up, and there is something worth finding a short walk off. After that you are on your own.
+
 ## If you are broke
 <!-- also: poor no money no gun lost everything stuck nothing left restart over -->
 
