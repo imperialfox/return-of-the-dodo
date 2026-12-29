@@ -7,7 +7,7 @@ Three devices, equal rank. `web/input.js` reports raw state, `game/app/input.blo
 | Move, run | WASD, Shift | Left stick, click it | Left thumb, push further |
 | Aim | Mouse, right button or Z steadies | Right stick, LT | Right thumb |
 | Fire | Left button | RT | Right thumb past the red ring |
-| Dodge | Space | B | Double chevron |
+| Dodge, or vault when something low is right ahead | Space | B | Double chevron, gold when it vaults |
 | Peck, or swing what hangs from the loop | V or middle button | LB | Beak |
 | Reload | R | X | Circling arrow |
 | Swap gun | 1, 2 | Y | Two arrows |
