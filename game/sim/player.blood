@@ -14,6 +14,7 @@ pub fn Sim.held(s: Sim) -> Item { if s.me.slot < 2 { s.pro.worn[s.me.slot.to_u64
 pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let who = s.host()
     if who >= 0 { s.ride(who.to_u64(), want, dt); return }
+    let want = s.sit_tight(want)
     let band = load_band(s.burden())
     let gun = s.held()
     let armed = is_gun(gun.id)
@@ -149,8 +150,8 @@ pub fn Sim.footsteps(mut s: Sim, moved: f32) {
     let band = load_band(s.burden())
     let r: f32 = if s.me.sprint { 11.0 } else if s.me.sneak { 1.6 } else { 5.0 }
     if band >= 2 { r *= 1.35 }
-    if ground == 4 { r *= 1.3; s.emit(.Rustle, s.me.x, s.me.z, r / 12.0, 0.0) }
-    if ground == 6 { r *= 1.25 }
+    r *= TREAD[ground.to_u64()]
+    if ground == 4 || ground == 7 { s.emit(.Rustle, s.me.x, s.me.z, r / 12.0, 0.0) }
     s.emit(.Step, s.me.x, s.me.z, ground.to_f32(), sat(r / 12.0))
     s.noise(s.me.x, s.me.z, r, true)
 }
@@ -483,6 +484,7 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
             if s.me.fresh() && (dx != 0.0 || dz != 0.0) { s.emit(.Slip, s.me.x, s.me.z, 0.0, yaw_of(dx, dz)) }
             return
         }
+        if s.me.hid is .Some(_) { s.get_out() }
         let head = s.rng.chance(0.2)
         let slot: u64 = if head { 3 } else { 2 }
         if s.pro.worn[slot].id != 0 {
@@ -505,6 +507,7 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
     }
     if s.god && !s.bent(C_MORTAL) { return }
     s.me.hp -= d
+    if s.me.hp <= 0.0 { s.me.hid = .None }
     if s.me.hp <= 0.0 && s.god { s.stand_up(cause); return }
     if s.me.hp <= 0.0 && s.second_cup() { return }
     if s.me.hp <= 0.0 { if s.helped() { s.go_down(cause) } else { s.die(cause) } }
