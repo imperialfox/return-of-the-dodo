@@ -419,14 +419,16 @@ export class Renderer {
   rehearse() {
     const gl = this.gl, was = [this.quality, this.scale], worlds = [1000, 1100, 1150, 1200];
     const apart = new Set(worlds.flatMap((w) => [w, w + 1])), ids = [...this.meshes.keys()].filter((id) => !apart.has(id));
+    // One for each painter of models: something solid and a plant, each as a thing that may be cut away and as one that may not. See `draw`.
+    const plant = ids.find((id) => this.meshes.get(id).leafy) ?? ids[0], solid = ids.find((id) => !this.meshes.get(id).leafy) ?? ids[0], some = [solid, plant].flatMap((id) => [id, 0, 1, 1, id, 0, 1, 9]);
     const frame = new Float32Array(100), lamps = new Float32Array(96);
     frame[0] = frame[75] = 1; // the lens, which is divided by
-    const f = { frame, lamps, lampCount: 12, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, rain: new Float32Array([1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1]), marks: Float32Array.from({ length: 28 }, (_, i) => (i === 7 ? 6 : 0)) /* the shade of a room, and a stain */, markCount: 28, runs: new Uint32Array(ids.flatMap((id) => [id, 0, 1, 1])), runCount: ids.length * 4, map: 0, home: false };
+    const f = { frame, lamps, lampCount: 12, rays: new Float32Array(1024), inst: new Float32Array(20), instCount: 20, dust: new Float32Array(14), dustCount: 14, rain: new Float32Array([1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1]), marks: Float32Array.from({ length: 28 }, (_, i) => (i === 7 ? 6 : 0)) /* the shade of a room, and a stain */, markCount: 28, runs: new Uint32Array([...some, ...ids.flatMap((id) => [id, 0, 1, 1])]), runCount: some.length + ids.length * 4, map: 0, home: false };
     this.scale = 1;
-    // Every model the first time; after that one stands for all, since only the effects differ.
-    for (const [q, w, n] of [[3, 1000, f.runCount], [3, 1100, 4], [3, 1150, 4], [3, 1200, 4], [1, 1000, 4], [0, 1000, 4]]) {
+    // Every model the first time; after that four stand for all, since only the effects differ.
+    for (const [q, w, n] of [[3, 1000, f.runCount], [3, 1100, 16], [3, 1150, 16], [3, 1200, 16], [1, 1000, 16], [0, 1000, 16]]) {
       this.quality = q;
-      this.draw({ ...f, trail: new Float32Array(28), trailCount: 28, trailRuns: new Uint32Array([ids[0], 0, 1, 0]), trailRunCount: n > 4 ? 4 : 0, runCount: n, world: w, map: w === 1150 ? 3 : 0, tint: n > 4 ? [1, 0, 0, 1, 0.01, 0, 16, 0, 0, -1] : null }, 64, 64);
+      this.draw({ ...f, trail: new Float32Array(28), trailCount: 28, trailRuns: new Uint32Array([ids[0], 0, 1, 0]), trailRunCount: n > 16 ? 4 : 0, runCount: n, world: w, map: w === 1150 ? 3 : 0, tint: n > 16 ? [1, 0, 0, 1, 0.01, 0, 16, 0, 0, -1] : null }, 64, 64);
     }
     this.drawUi(new Float32Array(16), 16, 64, 64);
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // wait for it here, not later
