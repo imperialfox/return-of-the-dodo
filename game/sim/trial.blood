@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will: the page asks by name.
-pub const TRIALS: [str; 18] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island"]
+pub const TRIALS: [str; 21] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "clerks-coast", "clerks-hills", "clerks-ship"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -73,6 +73,27 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_CARB)
         s.stock(G_SHOT)
         s.say("The wreck is at the far end of the planks. Nothing hurts you here, so look round.")
+        return .Some(move s)
+    }
+    if name.starts_with("clerks-") {
+        // Two clerks of that place a little way off with their backs turned, and nobody else. The Nest is near and hits count.
+        let map = if name == "clerks-coast" { 0u32 } else if name == "clerks-hills" { HIGH } else if name == "clerks-ship" { REEF } else { return .None }
+        let s = Sim.test_room(seed)
+        s.visit(map, 0, 0)
+        s.set_hour(0)
+        s.mobs.clear()
+        s.pro.worn[0] = loaded(G_CARB, 1.0)
+        s.pro.worn[1] = loaded(G_SHOT, 1.0)
+        s.stock(G_CARB)
+        s.stock(G_SHOT)
+        // The first post out in the open with room to stand back from it, so that they are in plain view, clear of the words at the top.
+        let at = p2(s.me.x - 5.0, s.me.z + 5.0)
+        for p in s.world.posts { if s.world.inside(p.x, p.z) < 0 && s.world.open_round(p.x, p.z) && s.world.open_round(p.x + 5.0, p.z - 5.0) && s.world.sees(p.x, p.z, p.x + 5.0, p.z - 5.0) { at = p2(p.x, p.z); break } }
+        s.put_at(at.x + 5.0, at.z - 5.0)
+        s.on_duty(CLERK, at.x - 1.2, at.z - 1.2, 1.0, PI * 1.25)
+        s.on_duty(CLERK, at.x + 1.2, at.z + 1.2, 1.0, PI * 1.25)
+        let _ = s.bend(C_MORTAL, true)
+        s.say(if map == 0 { "Two clerks of the coast, with pistols. You can be hurt here." } else if map == HIGH { "Two clerks of the highlands, with carbines. You can be hurt here." } else { "Two clerks of the wreck, with shotguns. You can be hurt here." })
         return .Some(move s)
     }
     if name == "moving" {
@@ -222,6 +243,9 @@ priv fn Sim.late_night(seed: u64, level: u32, done: u32, rest: f32) -> Sim {
     s.me.hp = s.max_hp()
     move s
 }
+
+/// Nothing in the way for a metre and a half round here, and dry.
+priv fn World.open_round(w: World, x: f32, z: f32) -> bool { w.inside(x, z) < 0 && w.walkable(x, z) && !w.blocked(x, z, 1.5) && !w.in_cane(x, z) }
 
 priv fn Sim.put_at(mut s: Sim, x: f32, z: f32) {
     let p = s.clear_spot(x, z)

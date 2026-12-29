@@ -1,0 +1,57 @@
+/// The guns of the place.
+namespace sim
+
+priv fn clerk_on(map: u32) -> Sim {
+    let s = Sim.test_room(4)
+    if map != LAB { s.visit(map, 0, 0) }
+    s.mobs.clear()
+    s.add_mob(CLERK, s.me.x + 3.0, s.me.z, s.me.x, s.me.z, 4.0, 0)
+    move s
+}
+
+test "each place issues its own gun, loaded, and the coast and the test room keep the pistol" {
+    for (map, gun) in [(0u32, G_PISTOL), (HIGH, G_CARB), (REEF, G_SHOT), (LAB, G_PISTOL)] {
+        let s = clerk_on(map)
+        assert s.mobs[0].arms() == gun && s.mobs[0].load == gun_of(gun).mag && s.mobs[0].in_order()
+        assert (s.issued(0) is .Some(_)) == (gun != G_PISTOL)
+        let b = s.trade(0)
+        assert b.near < b.far && b.hp == breed(CLERK).hp && b.raise == breed(CLERK).raise
+    }
+}
+
+test "nobody but a clerk is issued anything" {
+    for kind in 1..BREEDS.len().to_u32() {
+        let s = clerk_on(HIGH)
+        s.add_mob(kind, s.me.x, s.me.z, s.me.x, s.me.z, 4.0, 0)
+        assert s.mobs[1].arm is .None && s.issued(1) is .None
+    }
+}
+
+test "somebody given another gun in the test room fights with that one, the pistol too" {
+    let s = clerk_on(HIGH)
+    for gun in [G_PISTOL, G_BOLT] {
+        s.mobs.clear()
+        assert s.recruit(Recruit { kind: CLERK, gun, stout: 1.0, post: 0 }, .None)
+        assert s.mobs[0].arms() == gun && s.mobs[0].load == gun_of(gun).mag && s.issued(0) is .None
+    }
+}
+
+test "what an issued gun does is the clerk's, not the gun's" {
+    for map in [HIGH, REEF] {
+        let s = clerk_on(map)
+        let .Some(q) = issue_of(map) else { assert false; return }
+        s.mob_fire(0)
+        assert s.shots.len().to_u32() == gun_of(q.gun).pellets && s.shots[0].dmg == q.harm
+        // No volley may be the end of a fresh dodo, on the ordinary level.
+        assert q.harm * gun_of(q.gun).pellets.to_f32() * (q.burst + q.more).to_f32() < 50.0
+    }
+}
+
+test "a raid under way with the old pistols still loads and is played out with them" {
+    let s = clerk_on(HIGH)
+    s.mobs[0].arm = .None
+    s.mobs[0].load = 9
+    assert s.mobs[0].arms() == G_PISTOL && s.mobs[0].in_order() && s.issued(0) is .None
+    s.mob_fire(0)
+    assert s.shots[0].dmg == breed(CLERK).harm
+}

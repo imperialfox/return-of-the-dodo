@@ -31,9 +31,17 @@ Many posts have different staff in them, and each does its own part. An auditor 
 - **The red line.** When an auditor's line finds you, everybody nearby who is looking for you sees where it ends. Break the line and move on.
 
 ## Rat clerks
-<!-- also: clerk clerks guard pistol rat flank flanking flanked behind side sneak -->
+<!-- also: clerk clerks guard pistol rat flank flanking flanked behind side sneak outfit uniform straw hat raincoat sailor carbine shotgun -->
 
-Ordinary guards with pistols, and most of the people you will meet. While one keeps you busy, another may go round to your side. On Gentle only one at a time does that. It does not shoot on the way, so listen for steps. Use cover, or creep up and peck one before it notices.
+Ordinary guards, and most of the people you will meet. While one keeps you busy, another may go round to your side. On Gentle only one at a time does that. It does not shoot on the way, so listen for steps. Use cover, or creep up and peck one before it notices.
+
+The Company dresses and arms them for where they work, so look at the hat:
+
+- **Straw hat and waistcoat**, on the Cane Coast. A Ti-Kreol, two or three shots at a time, 9 damage each.
+- **Oilskin rain hat and cape**, in the Ebony Highlands. An Overseer carbine: also two or three shots of 9, but they fly faster and reach further, and the rest between them is longer. Do not count on distance.
+- **Striped jersey and black hat**, on the [wrecked ship](wreck.md). The Dissent, one barrel at a time. It is bad up close and hardly anything past ten metres, and they come nearer to use it.
+
+At the old mill they wear the green coat and cap of the office. Dead clerks leave a carbine or a shotgun less often than a pistol. Whatever they wear, the coat you can [take from one](sneaking.md) is the green one.
 
 ## Rat auditors
 <!-- also: auditor sniper laser rifle red line -->

@@ -97,7 +97,7 @@ pub const M_CASE: u32 = 220
 /// The enemies are 240 to 439, the same with fewer triangles to 529, and their mends to 599: people in macaque.blood and rats.blood, four-legged ones in hogs.blood.
 /// Guns in pieces, for a reload, are 221 to 232, and the lighter guns 680 to 697: see reload.blood.
 /// What lies about on the reef is 770 to 774: see reef.blood.
-/// World pieces: ground, sea, then three parts per building. The next place's start 50 later. Everything below 800 is free for models.
+/// World pieces: ground, sea, then three parts per building. The next place's start 50 later. Everything below 800 is free for models. The clerks dressed for a place are far above, from 5000: see rats.blood.
 pub const M_WORLD: u32 = 1000
 
 /// The model of a gun, by its number.
@@ -259,6 +259,7 @@ pub fn model_as(id: u32, bird: Bird) -> Mesh {
     else if id >= M_MEND_LAST && id < M_MEND_LAST + 20 { p.mend(7 + (id - M_MEND_LAST) / 10, (id - M_MEND_LAST) % 10) }
     else if id >= M_FOE && id < M_FOE_END { p.foe((id - M_FOE) / 10 % 10, (id - M_FOE) % 10, if id >= M_FOE + 100 { 1.0 } else { 1.9 }) }
     else if id >= M_FOE + FOE_PLAIN && id < M_FOE + FOE_PLAIN + 90 { let k = id - M_FOE - FOE_PLAIN; p.foe(k / 10, k % 10, 3.8) }
+    else if id >= M_LOCAL && id < M_LOCAL_END { p.local(id - M_LOCAL) }
     else if id == M_SOOT { p.paint(0x1a1614, 0.35); p.m = ID.go(0.0, 0.025, 0.0); p.tube(0.078, 0.078, 0.22, 8) }
     else if id == M_RUM_STILL { p.rum_still() }
     else if id == M_STILL_FIRE { p.still_fire() }
@@ -281,4 +282,4 @@ pub fn world_mesh(w: sim.World, piece: u32) -> Mesh {
 }
 
 /// People and animals, which catch a thin line of light along their far side so they stand off the ground.
-pub fn living(id: u32) -> bool { id >= M_DODO_BODY && id < M_DOOR || id >= M_DODO_TAIL && id < M_DODO_END || id == M_FAMILY || id == M_HEN || id >= M_FOE && id < M_MEND_END || id >= M_MEND_LAST && id < M_MEND_LAST + 20 || id >= M_CLOTHES && id < M_CLOTHES_END }
+pub fn living(id: u32) -> bool { id >= M_DODO_BODY && id < M_DOOR || id >= M_DODO_TAIL && id < M_DODO_END || id == M_FAMILY || id == M_HEN || id >= M_FOE && id < M_MEND_END || id >= M_MEND_LAST && id < M_MEND_LAST + 20 || id >= M_CLOTHES && id < M_CLOTHES_END || id >= M_LOCAL && id < M_LOCAL_END }

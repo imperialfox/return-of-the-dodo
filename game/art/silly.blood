@@ -53,9 +53,9 @@ pub fn Scene.jig(c: Scene, who: f32) -> (f32, f32, f32) {
 
 /// Make a head and whatever sits on it larger, about its own neck.
 fn Scene.swell_up(mut c: Scene, mesh: u32, m: M) -> M {
-    let foe = mesh >= M_FOE && mesh < M_FOE_END
-    if mesh == M_DODO_HEAD || foe && (mesh - M_FOE) % 10 == HEAD { c.nape = (m.x, m.y, m.z); return m.size(c.swell) }
-    let on = mesh == M_DODO_LID || mesh == M_DODO_CREST || mesh >= M_DODO_EYE && mesh < M_DODO_END || mesh >= M_HELM && mesh < M_PACK || mesh >= M_CLOTHES && mesh < M_CLOTHES_END && (mesh - M_CLOTHES) % 4 == 3 || foe && (mesh - M_FOE) % 10 == CAP
+    let foe = foe_part(mesh)
+    if mesh == M_DODO_HEAD || foe == .Some(HEAD) { c.nape = (m.x, m.y, m.z); return m.size(c.swell) }
+    let on = mesh == M_DODO_LID || mesh == M_DODO_CREST || mesh >= M_DODO_EYE && mesh < M_DODO_END || mesh >= M_HELM && mesh < M_PACK || mesh >= M_CLOTHES && mesh < M_CLOTHES_END && (mesh - M_CLOTHES) % 4 == 3 || foe == .Some(CAP)
     if !on { return m }
     let n = c.nape
     M { x: n.0 + (m.x - n.0) * c.swell, y: n.1 + (m.y - n.1) * c.swell, z: n.2 + (m.z - n.2) * c.swell, ..m }.size(c.swell)
