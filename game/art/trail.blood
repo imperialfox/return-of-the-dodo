@@ -1,0 +1,115 @@
+/// Motion blur, for things that move fast and for nothing else: the dodo in a roll, a charging boar, a coconut in the air.
+/// Every part of a body is compared with where the last picture had it. One that has come far enough is listed for the renderer with
+/// the way it came, and is smeared back along that: `streak` in web/shaders.js. The camera's own movement never counts.
+namespace art
+
+/// For how long the picture is open, seconds. The same however many pictures a second there are, so that the smear is too.
+pub const OPEN_FOR: f32 = 0.00625
+/// Metres come in that time below which nothing is smeared, which is just under 5 m/s: whoever walks or trots stays sharp, and so does a crowd in horde mode, which would cost the most.
+pub const LEAST_WAY: f32 = 0.03
+/// Metres a second above which it was not a movement: somebody was put somewhere else.
+priv const PUT: f32 = 45.0
+/// Numbers for each smeared part: where it is, its fade, cut, seed and glow, and what to add to where it is to get where it was.
+pub const SMEAR: u64 = 28
+/// No more parts than this in one picture.
+priv const PARTS: u64 = 700
+
+/// Whose parts these are, and which of `Trails.at` and `Trails.mesh`.
+pub struct Body { who: u32, first: u64, count: u64 }
+
+pub struct Trails {
+    /// The player wants them, and the device has the power to spare.
+    pub on: bool
+    /// Every body in this picture and the last: twelve numbers and a model for each part.
+    bodies: Vec<Body>, at: Vec<f32>, mesh: Vec<u32>
+    old_bodies: Vec<Body>, old_at: Vec<f32>, old_mesh: Vec<u32>
+    /// For the renderer: `SMEAR` numbers a part, and model, first, count and nothing for each kind of part.
+    pub out: Vec<f32>
+    pub runs: Vec<u32>
+    found: Vec<f32>, kinds: Vec<u32>
+}
+
+pub fn no_trails() -> Trails { Trails { on: false, bodies: [], at: [], mesh: [], old_bodies: [], old_at: [], old_mesh: [], out: [], runs: [], found: [], kinds: [] } }
+
+/// Who is who from picture to picture: enemies by their place in the list, then the dodos by seat, then what has been thrown.
+pub fn foe_no(i: u64, kind: u32) -> u32 { i.to_u32() * 64 + kind }
+pub fn dodo_no(seat: u64) -> u32 { 1000000 + seat.to_u32() }
+pub fn pot_no(i: u64, what: u32) -> u32 { 2000000 + i.to_u32() * 64 + what }
+
+/// A new picture: what was drawn in the last one is now where things were.
+pub fn Scene.new_trails(mut c: Scene) {
+    let bodies = std.mem.take(mut c.trails.bodies)
+    c.trails.bodies = std.mem.replace(mut c.trails.old_bodies, move bodies)
+    let at = std.mem.take(mut c.trails.at)
+    c.trails.at = std.mem.replace(mut c.trails.old_at, move at)
+    let mesh = std.mem.take(mut c.trails.mesh)
+    c.trails.mesh = std.mem.replace(mut c.trails.old_mesh, move mesh)
+    c.trails.bodies.clear(); c.trails.at.clear(); c.trails.mesh.clear()
+    c.trails.found.clear(); c.trails.kinds.clear(); c.trails.out.clear(); c.trails.runs.clear()
+    if c.snap || !c.trails.on { c.trails.old_bodies.clear() }
+}
+
+/// Everything drawn since `first` (a place in `inst`) and `run` (one in `runs`) is the body `who`.
+pub fn Scene.body(mut c: Scene, who: u32, first: u64, run: u64, dt: f32) {
+    if !c.trails.on || first >= c.inst.len() { return }
+    let start = c.trails.mesh.len()
+    let was: u64 = 0
+    let had: u64 = 0
+    for b in c.trails.old_bodies { if b.who == who { was = b.first; had = b.count; break } }
+    let part = if dt > 0.0 { sim.minf(OPEN_FOR / dt, 1.0) } else { 0.0 }
+    // Its first part may have joined the run before.
+    let r: u64 = if run >= 4 { run - 4 } else { 0 }
+    let i = first
+    let k: u64 = 0
+    while i + INST <= c.inst.len() {
+        let no = (i / INST).to_u32()
+        while r + 8 <= c.runs.len() && no >= c.runs[r + 1] + c.runs[r + 2] { r += 4 }
+        let mesh = c.runs[r]
+        c.trails.mesh.push(mesh)
+        for q in 0..12u64 { let v = c.inst[i + q]; c.trails.at.push(v) }
+        // The same model in the same place of the list, and wholly there: a smear must not give away who is only half seen.
+        if part > 0.0 && k < had && c.trails.old_mesh[was + k] == mesh && c.runs[r + 3] & 4 == 0 && c.inst[i + 16] > 0.995 && c.inst[i + 17] < 0.5 && c.trails.kinds.len() < PARTS { c.trace(i, (was + k) * 12, mesh, part, dt) }
+        i += INST
+        k += 1
+    }
+    c.trails.bodies.push(Body { who, first: start, count: k })
+}
+
+/// List one part if it has come far enough. A limb hangs down from its joint and a barrel points forward, so their far ends are looked at too.
+priv fn Scene.trace(mut c: Scene, i: u64, o: u64, mesh: u32, part: f32, dt: f32) {
+    let (mid, low, fore): (f32, f32, f32) = (0.0, 0.0, 0.0)
+    for r in 0..3u64 {
+        let q = i + r * 4
+        let w = o + r * 4
+        let d = c.trails.old_at[w + 3] - c.inst[q + 3]
+        let down = d - (c.trails.old_at[w + 1] - c.inst[q + 1]) * 0.3
+        let on = d + (c.trails.old_at[w + 2] - c.inst[q + 2]) * 0.3
+        mid += d * d; low += down * down; fore += on * on
+    }
+    let far = sim.maxf(mid, sim.maxf(low, fore)).sqrt()
+    if far * part < LEAST_WAY || mid.sqrt() > PUT * dt { return }
+    c.trails.kinds.push(mesh)
+    for q in 0..12u64 { let v = c.inst[i + q]; c.trails.found.push(v) }
+    for q in 16..20u64 { let v = c.inst[i + q]; c.trails.found.push(v) }
+    for q in 0..12u64 { let v = (c.trails.old_at[o + q] - c.inst[i + q]) * part; c.trails.found.push(v) }
+}
+
+/// Put the smeared parts of one kind together, as `gather` does with everything.
+pub fn Scene.end_trails(mut c: Scene) {
+    let n = c.trails.kinds.len()
+    for i in 0..n {
+        let mesh = c.trails.kinds[i]
+        if mesh == DONE { continue }
+        let count: u32 = 0
+        c.trails.runs.push(mesh); c.trails.runs.push((c.trails.out.len() / SMEAR).to_u32())
+        for j in i..n {
+            if c.trails.kinds[j] != mesh { continue }
+            for q in 0..SMEAR { let v = c.trails.found[j * SMEAR + q]; c.trails.out.push(v) }
+            c.trails.kinds[j] = DONE
+            count += 1
+        }
+        c.trails.runs.push(count); c.trails.runs.push(0)
+    }
+}
+
+priv const DONE: u32 = 0xffffffff

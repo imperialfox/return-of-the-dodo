@@ -1,0 +1,77 @@
+/// What is smeared, and by how much.
+namespace art
+
+/// One picture of a body of two parts that has come to `x`, at `fps` pictures a second.
+priv fn shot(mut c: Scene, who: u32, x: f32, fade: f32, fps: f32) {
+    c.inst.clear(); c.runs.clear()
+    c.new_trails()
+    // Something else of the same model just before it, so that its first part joins a run.
+    c.draw(70, M.at(9.0, 0.0, 9.0), PLAIN, true)
+    let first = c.inst.len()
+    let run = c.runs.len()
+    let k = PLAIN
+    k.fade = fade
+    c.draw(70, M.at(x, 0.0, 0.0), k, true)
+    c.draw(71, M.at(x, 1.0, 0.0), k, true)
+    c.body(who, first, run, 1.0 / fps)
+    c.end_trails()
+    c.snap = false
+}
+priv fn smeary() -> Scene { let c = Scene.new(); c.trails.on = true; c }
+
+test "a roll is smeared, a walk is not" {
+    let c = smeary()
+    shot(mut c, 1, 0.0, 1.0, 60.0)
+    assert c.trails.runs.len() == 0
+    shot(mut c, 1, 9.0 / 60.0, 1.0, 60.0)
+    assert c.trails.runs.len() == 8 && c.trails.runs[0] == 70 && c.trails.runs[2] == 1 && c.trails.runs[4] == 71
+    // Where it is, and how to get back to where it was when the picture opened.
+    assert (c.trails.out[3] - 0.15).abs() < 0.0001 && (c.trails.out[16 + 3] + 9.0 * OPEN_FOR).abs() < 0.0001
+    shot(mut c, 1, 9.0 / 60.0 + 2.0 / 60.0, 1.0, 60.0)
+    assert c.trails.runs.len() == 0 && c.trails.out.len() == 0
+}
+
+test "the smear is as long at 30 pictures a second as at 120" {
+    for fps in [30.0f32, 60.0, 120.0] {
+        let c = smeary()
+        shot(mut c, 1, 0.0, 1.0, fps)
+        shot(mut c, 1, 9.0 / fps, 1.0, fps)
+        assert (c.trails.out[16 + 3] + 9.0 * OPEN_FOR).abs() < 0.0001
+    }
+}
+
+test "nobody half seen is given away, and nobody who was put elsewhere is smeared" {
+    let c = smeary()
+    shot(mut c, 1, 0.0, 0.6, 60.0)
+    shot(mut c, 1, 0.15, 0.6, 60.0)
+    assert c.trails.runs.len() == 0
+    // From afar in one picture.
+    shot(mut c, 1, 5.0, 1.0, 60.0)
+    assert c.trails.runs.len() == 0
+    // Somebody else, who was not there before.
+    shot(mut c, 2, 5.15, 1.0, 60.0)
+    assert c.trails.runs.len() == 0
+    // A new place altogether.
+    c.snap = true
+    shot(mut c, 2, 5.3, 1.0, 60.0)
+    assert c.trails.runs.len() == 0
+}
+
+test "a pause and the switch leave everything sharp" {
+    let c = smeary()
+    shot(mut c, 1, 0.0, 1.0, 60.0)
+    c.trails.on = false
+    shot(mut c, 1, 0.15, 1.0, 60.0)
+    c.trails.on = true
+    shot(mut c, 1, 0.3, 1.0, 60.0)
+    assert c.trails.runs.len() == 0
+    shot(mut c, 1, 0.45, 1.0, 60.0)
+    assert c.trails.runs.len() == 8
+    let s = sim.Sim.new(5)
+    s.world = sim.island(); s.phase = .Raid; s.mobs.clear()
+    for _i in 0..3 { s.me.x += 0.15; s.me.px = s.me.x; c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0) }
+    assert c.trails.runs.len() > 8
+    s.me.x += 0.15; s.me.px = s.me.x
+    c.build(mut s, 1.0, 0.0, 0.0, 0.0)
+    assert c.trails.runs.len() == 0
+}

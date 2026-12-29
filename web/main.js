@@ -125,7 +125,7 @@ class Host {
   async restore() {
     const set = await this.store.get('settings').catch(() => null);
     if (typeof set === 'string') this.give(1, set);
-    else if (matchMedia('(prefers-reduced-motion: reduce)').matches) { const d = JSON.parse(this.take(1)); d.shake = 0; d.calm = 1; this.give(1, JSON.stringify(d)); }
+    else if (matchMedia('(prefers-reduced-motion: reduce)').matches) { const d = JSON.parse(this.take(1)); d.shake = 0; d.calm = 1; d.blur = 2; this.give(1, JSON.stringify(d)); }
     const night = await this.store.get('night').catch(() => null);
     if (night) this.give(8, night);
     const saves = await this.store.saves();

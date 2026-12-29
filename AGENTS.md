@@ -65,6 +65,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Make it easier: colours, small print, soft flashes, sounds in words, press instead of hold, pace | `node tests/sight.cjs mouse`, `touch`, `pad` |
 | Photo mode | `blood test game/app`, `node tests/photo.cjs mouse`, `touch`, `pad` |
 | The colour panel, its nodes and the grain | `blood test game/app`, `node tests/colour.cjs mouse`, `touch`, `pad` |
+| Motion blur | `blood test game/art -k smear`, `node tests/graphics.cjs mouse` |
 | Up the hatch: kits, cures, the small map, tweaks to the difficulty | `node tests/hatch.cjs mouse`, `touch`, `pad` |
 | Twirl, burst out of a roll, kills in a row, rupees and pick-ups | `blood test game/sim`, `node tests/fidget.cjs mouse`, `touch`, `pad` |
 | What the dodo does at a wall: bump, push, slide, lean, peek round the end | `blood test game/art game/sim/peep_tests.blood`, `node tests/walls.cjs` |
