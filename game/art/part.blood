@@ -36,7 +36,7 @@ pub fn give(mesh: u32) -> Give {
 }
 
 /// The low growth throws no shadow of its own: it is in the painted turf already, and the shadow pass is not free.
-priv fn casts(mesh: u32) -> bool { mesh != M_GRASS && mesh != M_BLOOM && (mesh < M_FLORA || mesh == F_SPROUT || mesh >= F_FLAME) }
+priv fn casts(mesh: u32) -> bool { !lies_flat(mesh) && mesh != M_GRASS && mesh != M_BLOOM && (mesh < M_FLORA || mesh == F_SPROUT || mesh >= F_FLAME) }
 
 /// Which way a plant with its root at `x, z` is pushed, and how hard, 0 to 1. `seed` settles which side it falls when somebody walks straight at it.
 pub fn part_way(who: Vec<Wader>, x: f32, z: f32, reach: f32, seed: f32) -> (f32, f32) {
@@ -121,7 +121,7 @@ priv const ACRE: f32 = 9.0
 pub fn share(mesh: u32, detail: u32, growth: f32) -> f32 {
     // Washing, pots and whatever else stands along the walls: pictures only, so Saver goes without.
     if mesh >= H_WASH && mesh <= H_LAST { return if detail == 0 { 0.0 } else { 1.0 } }
-    if mesh >= O_BOARD && mesh <= O_LAST { return if detail == 0 { 0.0 } else { 1.0 } }
+    if mesh >= O_BOARD && mesh <= O_LAST || belongs_indoors(mesh) { return if detail == 0 { 0.0 } else { 1.0 } }
     if mesh != M_GRASS && mesh != M_BLOOM && (mesh < M_FLORA || mesh >= F_FLAME) { return 1.0 }
     growth * if detail > 2 { 1.0 }
     else if detail == 0 { if mesh == F_TURF || mesh == M_GRASS { 0.33 } else { 0.0 } }
@@ -180,6 +180,7 @@ pub fn Scene.standing(mut c: Scene, dt: f32) {
             let seen = c.visible(c.stills[i].x, c.stills[i].z, c.stills[i].reach)
             if !seen && lean.still() { continue }
             let q = c.stills[i]
+            if c.shut_in(q) { continue }
             if g.reach > 0.0 && (near || !lean.still()) {
                 let (gx, gz) = part_way(c.wading, q.x, q.z, g.reach, q.look.seed)
                 if gx != 0.0 || gz != 0.0 || !lean.still() {

@@ -1,0 +1,42 @@
+/// What people left in their houses stays out of everybody's way.
+namespace art
+
+/// How far the point is outside the box or round of a solid, 0 inside it.
+priv fn off(s: sim.Solid, x: f32, z: f32) -> f32 { sim.maxf((x - s.x).abs() - s.hx - s.r, (z - s.z).abs() - s.hz - s.r) }
+
+test "nothing in the houses stands in the way, in a door, or on something to be searched" {
+    for map in [0u32, sim.HIGH] {
+        let w = sim.world_of(map)
+        let wrong = ""
+        for q in lived_in(w) {
+            let m = model(q.mesh)
+            assert m.i.len() > 0
+            let b = w.buildings[q.look.seed.to_u64()]
+            let floor = w.y((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
+            let (out, sunk, loose, door, loot): (u32, u32, u32, u32, u32) = (0, 0, 0, 0, 0)
+            for i in 0..m.v.len() / STRIDE {
+                let at = q.m.go(m.v[i * STRIDE], m.v[i * STRIDE + 1], m.v[i * STRIDE + 2])
+                let y = at.y - floor
+                if at.x < b.x0 + 0.05 || at.x > b.x1 - 0.05 || at.z < b.z0 + 0.05 || at.z > b.z1 - 0.05 { out += 1 }
+                if y < -0.06 { sunk += 1 }
+                if y < 0.25 { continue }
+                // Higher than a shin: as near to a wall or to something solid as a body gets with its middle, or on top of it.
+                let near = false
+                for s in w.solids { if off(s, at.x, at.z) < 0.72 { near = true } }
+                if !near { loose += 1 }
+                for s in b.spans { if s.kind == 2 && y < 2.0 && at.x > sim.minf(s.x0, s.x1) - 0.12 && at.x < sim.maxf(s.x0, s.x1) + 0.12 && at.z > sim.minf(s.z0, s.z1) - 0.12 && at.z < sim.maxf(s.z0, s.z1) + 0.12 { door += 1 } }
+                for s in w.spots { if (at.x - s.x).abs() < 0.36 && (at.z - s.z).abs() < 0.36 { loot += 1 } }
+            }
+            // The thing, then how many of its points are outside, sunk, loose, in a door and on loot.
+            if out + sunk + loose + door + loot > 0 { wrong = "${wrong}${q.mesh}@${q.x}:${out},${sunk},${loose},${door},${loot} " }
+        }
+        assert wrong == ""
+    }
+}
+
+test "everything laid out finds its house, and Saver goes without" {
+    assert lived_in(sim.world_of(0)).len() == COAST_WALLS.len() + COAST_FLOORS.len() + 3
+    assert lived_in(sim.world_of(sim.HIGH)).len() == HIGH_WALLS.len() + HIGH_FLOORS.len()
+    assert lived_in(sim.mill()).len() == 0
+    for id in I_MAT..I_LAST { assert model(id).i.len() > 0 && share(id, 0, 1.0) == 0.0 && share(id, 1, 1.0) == 1.0 }
+}
