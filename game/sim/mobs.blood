@@ -149,6 +149,7 @@ pub fn Sim.mobs_tick(mut s: Sim, dt: f32) {
         if !s.any_live() { return }
     }
     if s.horde.len() > 0 { s.elbow(dt); return }
+    s.settle(dt)
     // Animals do not stand inside one another.
     for i in 0..s.mobs.len() {
         if s.mobs[i].mood == .Dead || split && s.mobs[i].whose() == SELF { continue }
@@ -293,7 +294,7 @@ pub fn Sim.stride(mut s: Sim, i: u64, x: f32, z: f32, speed: f32, strafe: bool, 
     let d = maxf((dx * dx + dz * dz).sqrt(), 0.001)
     if !strafe { s.face(i, x, z, 7.0, dt) }
     let slow = if s.mobs[i].flinch > 0.0 { 0.35 } else { 1.0 }
-    s.mobs[i].speed = mix(s.mobs[i].speed, speed * slow, ease(8.0, dt))
+    s.mobs[i].speed = mix(s.mobs[i].speed, speed * slow * s.mobs[i].rush(), ease(8.0, dt))
     let go = minf(s.mobs[i].speed * dt, d)
     // No wider than the 0.34 m the route finder allows for, or it sends them through gaps they cannot use.
     let q = s.world.slide(p2(s.mobs[i].x, s.mobs[i].z), dx / d * go, dz / d * go, minf(breed(s.mobs[i].kind).r, 0.33))

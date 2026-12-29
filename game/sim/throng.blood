@@ -56,8 +56,107 @@ pub fn Sim.wade(mut s: Sim, vx: f32, vz: f32) -> P2 {
     p2(v.x * k, v.z * k)
 }
 
-/// Nobody in the mill stands inside anybody else, the dodo included.
+// ── the press ───────────────────────────────────────────────────────────────────────────────────
+
+/// What a crowd does to one of its number. Missing until something has pressed on it.
+@derive(Copy, std.Json)
+pub struct Crush {
+    /// How far it is squeezed, 0 to about 1 and a little below 0 as it springs back, how fast that changes, and along which line.
+    pub k: f32
+    pub v: f32
+    pub a: f32
+    /// How long it has been held up in a press, and what is left of the rush once it is out.
+    pub pent: f32
+    pub spill: f32
+    /// A blast that has not reached it yet: which way and how far it will be pushed, and in how many seconds.
+    pub rx: f32
+    pub rz: f32
+    pub due: f32
+}
+
+priv const SLACK: Crush = Crush { k: 0.0, v: 0.0, a: 0.0, pent: 0.0, spill: 0.0, rx: 0.0, rz: 0.0, due: 0.0 }
+
+pub fn Mob.crushed(m: Mob) -> Crush { if m.crush is .Some(q) { q } else { SLACK } }
+
+fn Crush.sane(q: Crush) -> bool {
+    for v in [q.k, q.v, q.a, q.pent, q.spill, q.rx, q.rz, q.due] { if !(v.abs() < 99.0) { return false } }
+    true
+}
+
+/// How far round itself each one likes to have room, beyond where it touches, and how fast it makes that room when there is none left.
+priv const ROOM: f32 = 0.45
+priv const EASE_OFF: f32 = 0.9
+/// The spring that brings somebody back into shape: how stiff, and how soon it comes to rest.
+priv const STIFF: f32 = 210.0
+priv const DAMP: f32 = 14.0
+/// How much quicker they go on their way out of a press.
+priv const RUSH: f32 = 0.35
+
+/// What this one's hurry comes to: more than 1 just after it has got free of a press.
+pub fn Mob.rush(m: Mob) -> f32 { 1.0 + RUSH * m.crushed().spill }
+
+/// Squeeze and let go, once a tick for each. `load` is how hard its neighbours press, `a` along which line.
+priv fn Sim.press(mut s: Sim, i: u64, load: f32, a: f32, dt: f32) {
+    if s.mobs[i].crush is .None && load < 0.02 { return }
+    let q = s.mobs[i].crushed()
+    if q.due > 0.0 {
+        q.due -= dt
+        if q.due <= 0.0 {
+            // The front of the blast goes by.
+            let far = (q.rx * q.rx + q.rz * q.rz).sqrt()
+            if far > 0.03 && s.mobs[i].mood != .Charge {
+                s.shoves.push(Shove { who: i.to_i32(), dx: q.rx / far, dz: q.rz / far, far })
+                q.a = yaw_of(q.rx, q.rz)
+                q.v += 9.0 * minf(far, 1.0)
+            }
+            q.due = 0.0
+        }
+    }
+    let goal = minf(load, 1.0)
+    // The line turns with the neighbours, but not while it springs back.
+    if goal > 0.05 { let d = wrap_pi((a - q.a) * 2.0) * 0.5; q.a = wrap_pi(q.a + d * ease(9.0, dt)) }
+    q.v += ((goal - q.k) * STIFF - q.v * DAMP) * dt
+    q.k = clampf(q.k + q.v * dt, -0.5, 1.2)
+    if goal > 0.35 { q.pent = minf(q.pent + dt * 0.8, 1.0) } else if goal < 0.15 {
+        if q.pent > 0.3 { q.spill = q.pent }
+        q.pent = 0.0
+    }
+    q.spill = maxf(q.spill - dt * 1.1, 0.0)
+    let still = goal < 0.02 && q.k.abs() < 0.004 && q.v.abs() < 0.03 && q.due == 0.0 && q.spill == 0.0
+    s.mobs[i].crush = if still { .None } else { .Some(q) }
+}
+
+/// How far the push of a blast goes, in metres, and how fast.
+priv const RIPPLE_R: f32 = 9.0
+priv const RIPPLE_V: f32 = 13.0
+
+/// A blast goes through a crowd as a ring: the near ones are pushed first and furthest, the last ones only sway.
+pub fn Sim.ripple(mut s: Sim, x: f32, z: f32, force: f32) {
+    for i in 0..s.mobs.len() {
+        let mood = s.mobs[i].mood
+        let (dx, dz) = (s.mobs[i].x - x, s.mobs[i].z - z)
+        let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)
+        if mood == .Dead || d > RIPPLE_R || is_target(s.mobs[i].post) || !s.world.sees(x, z, s.mobs[i].x, s.mobs[i].z) { continue }
+        let far = 1.1 * force * (1.0 - d / RIPPLE_R) * minf(0.07 / weight(s.mobs[i].kind), 1.0)
+        let q = s.mobs[i].crushed()
+        q.rx = dx / d * far
+        q.rz = dz / d * far
+        q.due = d / RIPPLE_V + 0.001
+        s.mobs[i].crush = .Some(q)
+    }
+}
+
+/// Let a blast through where there is no crowd to press.
+pub fn Sim.settle(mut s: Sim, dt: f32) { for i in 0..s.mobs.len() { if s.mobs[i].mood != .Dead { s.press(i, 0.0, 0.0, dt) } } }
+
+/// What one of them weighs, against another.
+priv fn weight(kind: u32) -> f32 { let r = breed(kind).r; r * r * r }
+
+/// Nobody in the mill stands inside anybody else, the dodo included. Before they touch they already lean apart, the harder the closer they are.
 pub fn Sim.elbow(mut s: Sim, dt: f32) {
+    let load = Vec.filled<f32>(s.mobs.len(), 0.0)
+    let most = Vec.filled<f32>(s.mobs.len(), 0.0)
+    let line = Vec.filled<f32>(s.mobs.len(), 0.0)
     for i in 0..s.mobs.len() {
         if s.mobs[i].mood == .Dead { continue }
         let wide = bulk(s.mobs[i].kind)
@@ -66,13 +165,24 @@ pub fn Sim.elbow(mut s: Sim, dt: f32) {
             if s.is_down(k) { continue }
             let dx = s.mobs[k].x - s.mobs[i].x
             let dz = s.mobs[k].z - s.mobs[i].z
-            if dx.abs() >= 1.7 || dz.abs() >= 1.7 || s.mobs[k].mood == .Dead { continue }
+            if dx.abs() >= 2.2 || dz.abs() >= 2.2 || s.mobs[k].mood == .Dead { continue }
             let need = maxf((wide + bulk(s.mobs[k].kind)) * 1.2, 0.95)
             let d = (dx * dx + dz * dz).sqrt()
-            if d >= need { continue }
+            if d >= need + ROOM { continue }
+            let near = minf((need + ROOM - d) / ROOM, 1.0)
+            let give = s.gives(i, k)
+            let push = near * near * 0.34
+            load[i] += push * give * 2.0
+            load[k] += push * (1.0 - give) * 2.0
+            let along = if d < 0.001 { 0.0 } else { yaw_of(dx, dz) }
+            if push * give > most[i] { most[i] = push * give; line[i] = along }
+            if push * (1.0 - give) > most[k] { most[k] = push * (1.0 - give); line[k] = along }
+            // Behind somebody slower who is going the same way: no use running up their back. This is what makes a queue at a door.
+            if s.queues(i, k, dx, dz, d) { s.mobs[i].speed = mix(s.mobs[i].speed, maxf(s.mobs[k].speed, 0.5), ease(9.0, dt)) }
+            if s.queues(k, i, 0.0 - dx, 0.0 - dz, d) { s.mobs[k].speed = mix(s.mobs[k].speed, maxf(s.mobs[i].speed, 0.5), ease(9.0, dt)) }
             // Two on the very same spot part along a line of their own.
             let a = i.to_f32() * 2.4
-            let gap = need - d
+            let gap = if d < need { need - d } else { near * near * EASE_OFF * dt }
             let px = (if d < 0.001 { a.sin() } else { dx / d }) * gap
             let pz = (if d < 0.001 { a.cos() } else { dz / d }) * gap
             // Two on foot who meet head on squeeze past, each to the same hand.
@@ -81,11 +191,11 @@ pub fn Sim.elbow(mut s: Sim, dt: f32) {
                 px = pz * 0.3
                 pz = -was * 0.3
             }
-            let give = s.gives(i, k)
             if give > 0.0 { s.nudge(i, -px * give, -pz * give) }
             if give < 1.0 { s.nudge(k, px * (1.0 - give), pz * (1.0 - give)) }
         }
     }
+    for i in 0..s.mobs.len() { if s.mobs[i].mood != .Dead { s.press(i, load[i], line[i], dt) } }
     if s.me.dead || s.phase != .Raid { return }
     let rolling = s.me.dodge > 0.0
     for i in 0..s.mobs.len() {
@@ -101,12 +211,19 @@ pub fn Sim.elbow(mut s: Sim, dt: f32) {
     }
 }
 
-/// The share of the way that `i` makes for `k`: half, unless one of them is charging or much the heavier.
+/// Is `i` close behind `k`, who is slower and on the same way?
+priv fn Sim.queues(s: Sim, i: u64, k: u64, dx: f32, dz: f32, d: f32) -> bool {
+    if s.mobs[k].speed >= s.mobs[i].speed || s.mobs[k].speed < 0.2 || d < 0.001 || s.mobs[i].mood == .Charge || heavy(s.mobs[i].kind) && !heavy(s.mobs[k].kind) { return false }
+    let yaw = s.mobs[i].yaw
+    (dx * yaw.sin() + dz * yaw.cos()) / d > 0.75 && (yaw - s.mobs[k].yaw).cos() > 0.5
+}
+
+/// The share of the way that `i` makes for `k`: the lighter gives more, and nobody stands in the way of a charge.
 priv fn Sim.gives(s: Sim, i: u64, k: u64) -> f32 {
     let (ci, ck) = (s.mobs[i].mood == .Charge, s.mobs[k].mood == .Charge)
     if ci != ck { return if ci { 0.0 } else { 1.0 } }
-    let (hi, hk) = (heavy(s.mobs[i].kind), heavy(s.mobs[k].kind))
-    if hi == hk { 0.5 } else if hi { 0.15 } else { 0.85 }
+    let (a, b) = (weight(s.mobs[i].kind), weight(s.mobs[k].kind))
+    b / (a + b)
 }
 
 /// Move somebody over, but never into or through anything.
