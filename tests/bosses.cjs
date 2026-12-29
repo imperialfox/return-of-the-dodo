@@ -36,9 +36,9 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
     const up = await until((r) => r.mobs[0].swipe > 0.25 && r.mobs[0].swipe < 0.45);
     check(up, 'he draws back for a swing'); if (up) await g.shot(`${out}/boss_${name}_${how}_up.jpg`);
     const down = up && await until((r) => r.mobs[0].swipe >= 0.45); await step(2); await g.shot(`${out}/boss_${name}_${how}_hit.jpg`);
-    check(down && down.me.hp < up.me.hp && down.me.hp > up.me.hp - 20, 'it lands and hurts a little', down && [up.me.hp, down.me.hp]);
+    check(down && down.me.hp < up.me.hp - 12 && down.me.hp > up.me.hp - 35, 'it lands and hurts', down && [up.me.hp, down.me.hp]);
     await step(16); const after = await at(), far = Math.hypot(after.me.x - down.me.x, after.me.z - down.me.z);
-    check(far > 0.4 && far < 1.4, 'and throws the dodo back a step', far); await g.shot(`${out}/boss_${name}_${how}_after.jpg`);
+    check(far > 0.9 && far < 2.4, 'and throws the dodo back two steps', far); await g.shot(`${out}/boss_${name}_${how}_after.jpg`);
     if (pad) { const top = await page.evaluate(() => Math.max(0, ...felt.map(([a, b]) => Math.min(a, b)))); check(top > 0.7, 'and the controller shook as hard as the setting lets it', top); }
   }
   check(g.errors.length === 0, 'no page errors', g.errors);
