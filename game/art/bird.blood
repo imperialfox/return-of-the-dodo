@@ -12,6 +12,9 @@ pub struct Bird {
 /// Ivan's own mix of 2026-12-29: the look the game starts with.
 pub const GROWN: Bird = Bird { coat: 6, eyes: 0.43, baby: 0.52, round: 0.05 }
 
+/// A look in one number: the coat, then eyes, head and roundness in hundredths, eight bits each.
+pub fn packed(l: Bird) -> u32 { l.coat << 24 | (l.eyes * 100.0 + 0.5).to_u32() << 16 | (l.baby * 100.0 + 0.5).to_u32() << 8 | (l.round * 100.0 + 0.5).to_u32() }
+
 /// Feathers dark at the root and pale at the edge: the coat, the darker head and spine, the bright ones in wing and crest, and the belly.
 @derive(Copy)
 pub struct Coat {

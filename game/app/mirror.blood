@@ -1,0 +1,200 @@
+/// The looking-glass, for the dodo itself: a page of colours, a page for its shape, and a look at it out of doors.
+/// The coats are in game/art/bird.blood. Nothing here changes how it plays.
+namespace app
+
+/// What the glass is showing.
+pub struct Mirror {
+    /// Seen on the island instead of in the Nest, and wearing what it has on: armour among the clothes, clothes on the other two pages.
+    pub out: bool, pub full: bool
+    /// The island with nobody on it, made the first time somebody asks for it.
+    pub yard: Vec<sim.Sim>
+    /// Where the pointer was when it last turned the dodo round.
+    from: f32
+}
+
+pub fn new_mirror() -> Mirror { Mirror { out: false, full: false, yard: [], from: 0.0 } }
+
+/// The pages after the clothes, as tabs.
+pub const HUES: u32 = 1
+pub const SHAPE: u32 = 2
+
+priv const TINT: u32 = 3848
+priv const DIAL: u32 = 3856
+priv const LESS: u32 = 3859
+priv const MORE: u32 = 3862
+priv const READY: u32 = 3865
+priv const OUTSIDE: u32 = 3869
+priv const FULL: u32 = 3870
+priv const USUAL: u32 = 3871
+priv const ANY: u32 = 3872
+
+/// The coats in the order they hang: the usual one first. The numbers are places in `art.COATS_OF`.
+priv const RAIL: [u32; 8] = [6, 0, 1, 2, 3, 4, 5, 7]
+/// By place in `art.COATS_OF`.
+priv const COAT_NAMES: [(str, str); 8] = [
+    ("Storm", "The colour of the weather that is on its way."), ("Blush", "Somebody said something nice."), ("Lagoon", "What the sea wears near the reef."), ("Sky", "As close to flying as it gets."),
+    ("Jacaranda", "Falls all over the road in November."), ("Mango", "Ripe. Please do not squeeze."), ("Vanilla", "Nobody has called it plain twice."), ("Ash", "Good for standing next to basalt."),
+]
+priv const DIALS: [(str, str); 3] = [("Big eyes", "Bigger eyes, and less of a frown."), ("Baby face", "A larger head and a shorter bill."), ("Roundness", "A fatter, fluffier body.")]
+priv const READY_MADE: [(str, f32); 4] = [("Grown up", 0.0), ("A little", 0.3), ("Cute", 0.6), ("Very cute", 1.0)]
+
+/// How much of what is on is worth showing, on the page that is open: which outfit, and whether armour goes over it.
+pub fn App.tried(a: App) -> u32 { if a.tab == 0 { a.line.to_u32() } else if a.mirror.full { a.sim.pro.dressed() } else { sim.O_NONE } }
+
+/// The island for standing about on: fair weather, early in the day, and everybody away.
+priv fn yard() -> sim.Sim {
+    let s = sim.Sim.new(5)
+    s.world = sim.world_of(0)
+    s.hour = HOUR
+    s.me.x = YARD.0
+    s.me.z = YARD.1
+    s.me.px = YARD.0
+    s.me.pz = YARD.1
+    move s
+}
+priv const YARD: (f32, f32) = (0.0, 36.0)
+priv const HOUR: u32 = 0
+
+/// Draw the dodo where the glass shows it. False if that is where it is anyway.
+pub fn App.elsewhere(mut a: App, dt: f32, lx: f32, lz: f32) -> bool {
+    if a.screen != .Glass { a.mirror.out = false }
+    if !a.mirror.out { return false }
+    if a.mirror.yard.len() == 0 { a.mirror.yard.push(yard()) }
+    let .Some(s) = a.mirror.yard.try_remove(0) else { return false }
+    s.pro.clothes = a.sim.pro.clothes
+    s.pro.worn = a.sim.pro.worn.clone()
+    a.scene.build(mut s, 1.0, dt, lx, lz)
+    a.mirror.yard.push(move s)
+    true
+}
+
+/// A pointer dragged across nothing in particular turns the dodo round.
+pub fn App.spin(mut a: App) {
+    if a.ui.dev == .Pad || !a.ui.down || a.ui.grab != 0 { a.mirror.from = a.ui.px; return }
+    if !a.ui.press { a.scene.twirl -= (a.ui.px - a.mirror.from) * 0.012 }
+    // It waits while it is held.
+    a.scene.twirl -= a.ui.dt * 0.55
+    a.mirror.from = a.ui.px
+}
+
+/// The way out of doors and back, on every page.
+pub fn App.outside_button(mut a: App, r: Box) { if a.ui.button(OUTSIDE, r, if a.mirror.out { "Back in the Nest" } else { "See it outside" }, GOLD, true) { a.mirror.out = !a.mirror.out } }
+
+pub fn App.hues(mut a: App, s: Stall, wide: f32) {
+    let small = a.ui.small
+    let n = RAIL.len()
+    let gap: f32 = 6.0
+    let rows = (n / 2).to_f32()
+    let ch = sim.minf((s.foot - s.top - s.pad * 2.0 + gap) / rows - gap, if small { 62.0 } else { 92.0 })
+    let b = rect(s.left, s.top, wide, s.pad * 2.0 + rows * (ch + gap) - gap)
+    a.ui.pane(b, MAIN)
+    let cw = (wide - s.pad * 2.0 - gap) * 0.5
+    for i in 0..n {
+        let coat = RAIL[i]
+        let r = rect(b.x + s.pad + (i % 2).to_f32() * (cw + gap), b.y + s.pad + (i / 2).to_f32() * (ch + gap), cw, ch)
+        let on = a.scene.bird.coat == coat
+        let h = a.ui.spot(TINT + i.to_u32(), r)
+        a.ui.frame(r, INK2, CARD, 10.0, if on { GOLD } else if h.hot { 0xffffff } else { CREAM }, if on || h.hot { 0.95 } else { 0.14 }, if on { 2.0 } else { 1.4 })
+        // Four feathers of it: the coat, the head, the bright ones and the bill.
+        let c = art.COATS_OF[coat.to_u64()]
+        let (fw, fh) = ((cw - 20.0 - 9.0) / 4.0, ch - 38.0)
+        let tones: [u32; 4] = [c.storm_tip, c.inky_tip, c.teal_tip, c.bill]
+        for q in 0..4u64 { a.ui.frame(rect(r.x + 10.0 + q.to_f32() * (fw + 3.0), r.y + 9.0, fw, fh), tones[q], 1.0, sim.minf(fw * 0.42, fh * 0.42), CREAM, 0.30, 1.0) }
+        a.ui.text(HEAD, if small { 14.0 } else { 17.0 }, r.x + 10.0, r.y + r.h - 15.0, COAT_NAMES[coat.to_u64()].0, CREAM, 1.0, .Left)
+        if on { a.ui.sym(15.0, r.x + r.w - 16.0, r.y + r.h - 15.0, S_CHECK, LEAF, 1.0) }
+        if h.click && !on { a.scene.bird.coat = coat; a.ui.clicks.push(1) }
+    }
+}
+
+pub fn App.shape(mut a: App, s: Stall, wide: f32) {
+    let small = a.ui.small
+    let pad = s.pad
+    let w = wide - pad * 2.0
+    let bh: f32 = if small { 40.0 } else { 44.0 }
+    let rh: f32 = if small { 62.0 } else { 84.0 }
+    // A short screen has no height for a line under each: the names have to do.
+    let foot: f32 = if small { 4.0 } else { 24.0 }
+    let b = rect(s.left, s.top, wide, pad * 2.0 + rh * 3.0 + bh * 2.0 + 8.0)
+    a.ui.pane(b, MAIN)
+    let l = a.scene.bird
+    let now: [f32; 3] = [l.eyes, l.baby, l.round]
+    for i in 0..3u64 {
+        let y = b.y + pad + i.to_f32() * rh
+        let n = i.to_u32()
+        // With a pointer or a thumb there are buttons for one step at a time. A stick has its own.
+        let side: f32 = if a.ui.dev == .Pad { 0.0 } else { 34.0 }
+        let v = a.ui.dial(DIAL + n, rect(b.x + pad, y, w, rh - foot), side, DIALS[i].0, now[i])
+        if side > 0.0 {
+            if a.ui.nudge(LESS + n, rect(b.x + pad, y + rh - foot - 32.0, 28.0, 28.0), "-") { v = sim.sat(v - 0.01) }
+            if a.ui.nudge(MORE + n, rect(b.x + pad + w - 28.0, y + rh - foot - 32.0, 28.0, 28.0), "+") { v = sim.sat(v + 0.01) }
+        }
+        now[i] = v
+        if !small { a.ui.text(BODY, a.ui.snug(BODY, 15.0, DIALS[i].1, w), b.x + pad, y + rh - 14.0, DIALS[i].1, DIM, 1.0, .Left) }
+    }
+    let half = (w - 8.0) * 0.5
+    for i in 0..4u64 {
+        let v = READY_MADE[i].1
+        let on = (now[0] - v).abs() + (now[1] - v).abs() + (now[2] - v).abs() < 0.004
+        if a.ui.button(READY + i.to_u32(), rect(b.x + pad + (i % 2).to_f32() * (half + 8.0), b.y + pad + rh * 3.0 + (i / 2).to_f32() * (bh + 8.0), half, bh), READY_MADE[i].0, if on { GOLD } else { INK2 }, true) { for k in 0..3u64 { now[k] = v } }
+    }
+    a.scene.bird.eyes = now[0]
+    a.scene.bird.baby = now[1]
+    a.scene.bird.round = now[2]
+}
+
+/// On the right of both: what has been chosen, and what else to do with it.
+pub fn App.whole_bird(mut a: App, s: Stall, wide: f32) {
+    let small = a.ui.small
+    let bird = a.scene.bird
+    let (name, text) = if a.tab == HUES { COAT_NAMES[bird.coat.to_u64()] } else { ("Shape", "Looks only. You are as easy to hit as ever.") }
+    let size: f32 = if small { 14.5 } else { 17.0 }
+    let bh: f32 = if small { 40.0 } else { 50.0 }
+    let w = wide - s.pad * 2.0
+    let words = a.ui.para_tall(BODY, size, w, text)
+    let q = a.piece(s, rect(s.right - wide, s.top, wide, s.pad * 2.0 + s.head + words + 12.0 + 4.0 * (bh + 8.0) - 8.0), PICKED, name)
+    let _ = a.ui.para(BODY, size, q.x, q.y, w, text, CREAM, 1.0)
+    let y = q.y + words + 12.0
+    a.outside_button(rect(q.x, y, w, bh))
+    if a.ui.button(FULL, rect(q.x, y + bh + 8.0, w, bh), if a.mirror.full { "Without clothes" } else { "With your clothes" }, INK2, true) { a.mirror.full = !a.mirror.full }
+    if a.ui.button(ANY, rect(q.x, y + (bh + 8.0) * 2.0, w, bh), "Surprise me", INK2, true) {
+        // Any number that is not the same twice will do: nobody's luck hangs on it.
+        let t = (a.ui.time * 1000.0).to_i32()
+        if a.tab == HUES { a.scene.bird.coat = (bird.coat + 1 + (sim.hash2(t, 1, 7) * 6.99).to_u32()) % art.COAT_COUNT } else {
+            a.scene.bird.eyes = (sim.hash2(t, 2, 7) * 100.0).floor() / 100.0
+            a.scene.bird.baby = (sim.hash2(t, 3, 7) * 100.0).floor() / 100.0
+            a.scene.bird.round = (sim.hash2(t, 4, 7) * 100.0).floor() / 100.0
+        }
+    }
+    let same = if a.tab == HUES { bird.coat == art.GROWN.coat } else { art.packed(bird) & 0xffffff == art.packed(art.GROWN) & 0xffffff }
+    if a.ui.button(USUAL, rect(q.x, y + (bh + 8.0) * 3.0, w, bh), "Back to default", INK2, !same) { if a.tab == HUES { a.scene.bird.coat = art.GROWN.coat } else { a.scene.bird = art.Bird { coat: bird.coat, ..art.GROWN } } }
+}
+
+/// A slider with its name and number over the bar. `side` is the room left at each end for a button.
+priv fn Ui.dial(mut u: Ui, id: u32, b: Box, side: f32, label: str, v: f32) -> f32 {
+    let bar = rect(b.x + side + 10.0, b.y + b.h - 22.0, b.w - side * 2.0 - 20.0, 8.0)
+    let h = u.spot(id, if side > 0.0 { rect(bar.x - 8.0, bar.y - 12.0, bar.w + 16.0, 32.0) } else { b })
+    let out = v
+    if u.dev != .Pad && u.down && u.grab == id { out = ((sim.sat((u.px - bar.x) / bar.w)) * 100.0).round() / 100.0 }
+    if u.dev == .Pad && u.focus == id {
+        if u.page != 0 { out = sim.sat(v + u.page.to_f32() * 0.1) }
+        if u.nav_x != 0 { out = sim.sat(v + u.nav_x.to_f32() * 0.05); u.nav_x = 0 }
+        if h.click { out = if v > 0.95 { 0.0 } else { sim.sat(v + 0.1) } }
+    }
+    if h.hot && side == 0.0 { u.frame(b, CREAM, 0.07, 8.0, CREAM, 0.5, 1.4) }
+    let y = b.y + (b.h - 30.0) * 0.5 + 1.0
+    u.text(HEAD, 17.0, b.x + (if side == 0.0 { 8.0 } else { 0.0 }), y, label, CREAM, 1.0, .Left)
+    let pct = (out * 100.0 + 0.5).to_u32()
+    u.text(HEAD, 17.0, b.x + b.w - (if side == 0.0 { 8.0 } else { 0.0 }), y, "$pct", GOLD, 1.0, .Right)
+    u.fill(bar, CREAM, 0.18, 4.0)
+    u.fill(rect(bar.x, bar.y, bar.w * out, bar.h), GOLD, 1.0, 4.0)
+    u.fill(rect(bar.x + bar.w * out - 9.0, bar.y - 5.0, 18.0, 18.0), if h.hot { 0xffffff } else { CREAM }, 1.0, 9.0)
+    out
+}
+
+priv fn Ui.nudge(mut u: Ui, id: u32, b: Box, sign: str) -> bool {
+    let h = u.nub(id, b)
+    u.frame(b, INK2, CARD, 8.0, if h.hot { 0xffffff } else { CREAM }, if h.hot { 0.95 } else { 0.18 }, 1.2)
+    u.text(HEAD, 18.0, b.x + b.w * 0.5, b.y + b.h * 0.5, sign, CREAM, 1.0, .Mid)
+    if h.click { u.clicks.push(1) }
+    h.click
+}
