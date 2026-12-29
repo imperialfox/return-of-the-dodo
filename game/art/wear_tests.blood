@@ -1,14 +1,29 @@
 /// The wear of an enemy: its state may change, never who it is.
 namespace art
 
-/// What a clerk always has, however ragged: the part it is on, its colour, and what it is made of. Change this list only when the clerk himself is changed.
-priv const CLERK_IS: [(u32, u32, u32); 10] = [
-    // The cap: green crown, darker band, gold badge, black peak.
-    (CAP, 0x5c6a3a, OF_CLOTH), (CAP, 0x3b4526, OF_CLOTH), (CAP, GILT, OF_METAL), (CAP, 0x2a2320, OF_LEATHER),
-    // The green coat and its skirt, a brown belt, white at the throat, dark boots.
-    (BODY, 0x687040, OF_CLOTH), (SKIRT, 0x687040, OF_HEM), (BODY, LEATHER, OF_LEATHER), (BODY, CLOTH_WHITE, OF_CLOTH), (SHIN, 0x33271f, OF_LEATHER),
-    // Grey-brown fur.
-    (HEAD, 0x8d7b6a, OF_FUR),
+/// What each of them always has, however ragged: whose, the part it is on, its colour, and what it is made of. Change a line here only when the enemy itself is changed.
+priv const WHO: [(u32, u32, u32, u32); 54] = [
+    // The Clerk: green cap with a darker band, gold badge and black peak; green coat, brown belt, white at the throat, dark boots; grey-brown fur.
+    (sim.CLERK, CAP, 0x5c6a3a, OF_CLOTH), (sim.CLERK, CAP, 0x3b4526, OF_CLOTH), (sim.CLERK, CAP, GILT, OF_METAL), (sim.CLERK, CAP, 0x2a2320, OF_LEATHER),
+    (sim.CLERK, BODY, 0x687040, OF_CLOTH), (sim.CLERK, SKIRT, 0x687040, OF_HEM), (sim.CLERK, BODY, LEATHER, OF_LEATHER), (sim.CLERK, BODY, CLOTH_WHITE, OF_CLOTH), (sim.CLERK, SHIN, 0x33271f, OF_LEATHER), (sim.CLERK, HEAD, 0x8d7b6a, OF_FUR),
+    // The Auditor: black top hat, red band, gold glasses, blue-black coat, red tie, brown satchel.
+    (sim.AUDITOR, CAP, 0x20212b, OF_CLOTH), (sim.AUDITOR, CAP, 0xa82a26, OF_CLOTH), (sim.AUDITOR, HEAD, GILT, OF_METAL), (sim.AUDITOR, HEAD, 0x978d82, OF_FUR),
+    (sim.AUDITOR, BODY, 0x2c3044, OF_CLOTH), (sim.AUDITOR, SKIRT, 0x2c3044, OF_HEM), (sim.AUDITOR, BODY, 0x9c2f2b, OF_CLOTH), (sim.AUDITOR, BODY, 0x8a5730, OF_LEATHER),
+    // The Macaque: red headband, bare face, olive vest, pack and blanket, belt of gold rounds, brown fur.
+    (sim.MACAQUE, HEAD, 0xa3231f, OF_CLOTH), (sim.MACAQUE, HEAD, 0xd09b75, OF_SKIN), (sim.MACAQUE, HEAD, PELT, OF_FUR), (sim.MACAQUE, BODY, 0x6e6140, OF_CLOTH),
+    (sim.MACAQUE, BODY, 0x857650, OF_CLOTH), (sim.MACAQUE, BODY, 0xb49a68, OF_CLOTH), (sim.MACAQUE, BODY, GILT, OF_METAL),
+    // The Bailiff: crimson saddle cloth with a gold hem, steel over it, a bedroll, tusks, brown bristles.
+    (sim.BOAR, BODY, CRIMSON, OF_CLOTH), (sim.BOAR, BODY, GILT, OF_METAL), (sim.BOAR, BODY, 0x5c646e, OF_METAL), (sim.BOAR, BODY, 0x9a8458, OF_CLOTH), (sim.BOAR, HEAD, HOG, OF_FUR),
+    // The Factor: blue bicorne edged with gold, red coat, gold shoulder boards, dark sash.
+    (sim.FACTOR, CAP, 0x232a3e, OF_CLOTH), (sim.FACTOR, CAP, GILT, OF_METAL), (sim.FACTOR, BODY, 0x8f2028, OF_CLOTH), (sim.FACTOR, SKIRT, 0x8f2028, OF_HEM), (sim.FACTOR, BODY, GILT, OF_METAL), (sim.FACTOR, HEAD, 0x7c6a5b, OF_FUR),
+    // The Chief Bailiff: black top hat, red band, dark coat edged with gold, crimson sash.
+    (sim.CHIEF, CAP, 0x20212b, OF_CLOTH), (sim.CHIEF, CAP, 0xa82a26, OF_CLOTH), (sim.CHIEF, CAP, GILT, OF_METAL), (sim.CHIEF, BODY, 0x23242f, OF_CLOTH), (sim.CHIEF, BODY, CRIMSON, OF_CLOTH), (sim.CHIEF, BODY, GILT, OF_METAL),
+    // The Tracker: grey-green deerstalker, grey saddle and bags on red straps, fox-brown fur.
+    (sim.TRACKER, CAP, 0x7a8a7c, OF_CLOTH), (sim.TRACKER, CAP, 0x5d6d61, OF_CLOTH), (sim.TRACKER, BODY, 0x3f444c, OF_CLOTH), (sim.TRACKER, BODY, 0x9c2f2b, OF_CLOTH), (sim.TRACKER, HEAD, FOX, OF_FUR),
+    // The Cartographer: teal hat edged with gold, teal coat, canvas pack.
+    (sim.CARTOGRAPHER, CAP, 0x1f5753, OF_CLOTH), (sim.CARTOGRAPHER, CAP, GILT, OF_METAL), (sim.CARTOGRAPHER, BODY, 0x246661, OF_CLOTH), (sim.CARTOGRAPHER, BODY, 0x8d6b41, OF_CLOTH),
+    // The Temp: paper hat, tan coat, red scarf.
+    (sim.TEMP, CAP, 0xc4b999, OF_CLOTH), (sim.TEMP, BODY, 0xa68e66, OF_CLOTH), (sim.TEMP, BODY, 0x8a4a38, OF_CLOTH),
 ]
 
 /// Whether a good deal of model `m` is of this colour, in whatever light, and made of this.
@@ -27,25 +42,63 @@ priv fn has(m: Mesh, hex: u32, made: u32) -> bool {
     n >= 20
 }
 
-test "a clerk is still a clerk" {
-    for (part, hex, made) in CLERK_IS { assert has(model(M_FOE + part), hex, made) }
+test "every enemy is still who it is" {
+    let bad: Vec<u32> = []
+    for (kind, part, hex, made) in WHO {
+        let ok = has(model(M_FOE + kind * 10 + part), hex, made)
+        if !ok { bad.push(kind * 1000 + part * 100 + made); bad.push(hex) }
+    }
+    for q in bad { assert q == 0 }
 }
 
-priv fn clerks(n: u64, scruff: f32) -> (sim.Sim, Scene) {
+test "every mend lies on the thing it mends" {
+    let bad: Vec<u32> = []
+    for kind in 0..9u32 { for j in 0..8u32 {
+        let q = MENDS[kind.to_u64()][j.to_u64()]
+        if q.share <= 0.0 || q.from > 1.0 { continue }
+        let m = model(first_mend(kind) + j)
+        assert m.v.len() > 40 * STRIDE
+        // On the part it is drawn with, or it would hang in the air.
+        let on = model(M_FOE + kind * 10 + q.part)
+        let far: f32 = 0.0
+        let near: u32 = 0
+        let i: u64 = 0
+        while i < m.v.len() {
+            let best: f32 = 9.0
+            let o: u64 = 0
+            while o < on.v.len() {
+                let (dx, dy, dz) = (m.v[i] - on.v[o], m.v[i + 1] - on.v[o + 1], m.v[i + 2] - on.v[o + 2])
+                best = sim.minf(best, dx * dx + dy * dy + dz * dz)
+                o += STRIDE
+            }
+            far = sim.maxf(far, best.sqrt())
+            if best < 0.0009 { near += 1 }
+            i += STRIDE * 5
+        }
+        if far > 0.09 || near < 8 { bad.push(kind * 100000 + j * 10000 + (far * 1000.0).to_u32()) }
+    } }
+    for q in bad { assert q == 0 }
+}
+
+priv fn clerks(n: u64, scruff: f32) -> (sim.Sim, Scene) { crew(sim.CLERK, n, scruff) }
+
+priv fn crew(kind: u32, n: u64, scruff: f32) -> (sim.Sim, Scene) {
     let s = sim.Sim.new(5)
-    for i in 0..n { s.add_mob(sim.CLERK, i.to_f32() * 2.0, 0.0, 0.0, 0.0, 1.0, 0) }
+    for i in 0..n { s.add_mob(kind, i.to_f32() * 2.0, 0.0, 0.0, 0.0, 1.0, 0) }
     let c = Scene.new()
     c.scruff = scruff
     for i in 0..n { c.mob(s, i, i.to_f32() * 2.0, 0.0, 0.0, 0.016) }
     (move s, move c)
 }
 
+priv fn mending(id: u32) -> bool { id >= M_MEND && id < M_MEND_END || id >= M_MEND_LAST && id < M_MEND_LAST + 20 }
+
 /// What is drawn, without the mends: model and place.
 priv fn frame_of(c: Scene) -> Vec<f32> {
     let out: Vec<f32> = []
     let i: u64 = 0
     while i < c.runs.len() {
-        if c.runs[i] < M_MEND || c.runs[i] >= M_MEND_END {
+        if !mending(c.runs[i]) {
             out.push(c.runs[i].to_f32())
             for k in 0..12u64 { out.push(c.inst[c.runs[i + 1].to_u64() * INST + k]) }
         }
@@ -57,15 +110,19 @@ priv fn frame_of(c: Scene) -> Vec<f32> {
 priv fn mends_of(c: Scene) -> Vec<u32> {
     let out: Vec<u32> = []
     let i: u64 = 0
-    while i < c.runs.len() { if c.runs[i] >= M_MEND && c.runs[i] < M_MEND_END { out.push(c.runs[i]) }; i += 4 }
+    while i < c.runs.len() { if mending(c.runs[i]) { out.push(c.runs[i]) }; i += 4 }
     move out
 }
 
-test "at every level it is the same clerk, standing the same way, with the same things" {
-    let (_a, clean) = clerks(1, 0.0)
-    let was = frame_of(clean)
-    assert was.len() > 100 && mends_of(clean).len() == 0
-    for l in LEVELS { let (_s, c) = clerks(1, l.1); assert frame_of(c) == was }
+test "at every level it is the same one, standing the same way, with the same things" {
+    for kind in 0..9u32 {
+        let (_a, clean) = crew(kind, 1, 0.0)
+        let was = frame_of(clean)
+        assert was.len() > 100 && mends_of(clean).len() == 0
+        let most: u64 = 0
+        for l in LEVELS { let (_s, c) = crew(kind, 1, l.1); assert frame_of(c) == was; most = mends_of(c).len() }
+        assert most >= 2
+    }
 }
 
 test "the mends come with wear, differ from one to the next, and are the same for everybody" {
@@ -103,15 +160,44 @@ test "most clerks are ordinary, a few are fresh and a few are past saving" {
     assert n[1] > n[2] && n[2] > n[0] && n[0] > 30 && n[3] > 25 && n[3] < 80
 }
 
-test "a cap that is gone leaves a finished head, and nothing else changes" {
-    let (s, c) = clerks(1, 1.0)
-    let all = frame_of(c)
-    s.mobs[0].bare = .Some(true)
-    let d = Scene.new()
-    d.scruff = 1.0
-    d.mob(s, 0, 0.0, 0.0, 0.0, 0.016)
-    assert frame_of(d).len() == all.len() - 13
-    for q in mends_of(d) { assert q != M_MEND + 5 }
+test "a hat that is gone leaves a finished head, and nothing else changes" {
+    for kind in 0..9u32 {
+        let (s, c) = crew(kind, 1, 1.0)
+        let all = frame_of(c)
+        s.mobs[0].bare = .Some(true)
+        let d = Scene.new()
+        d.scruff = 1.0
+        d.mob(s, 0, 0.0, 0.0, 0.0, 0.016)
+        assert frame_of(d).len() == all.len() - (if doffs(kind) { 13u64 } else { 0 })
+        if doffs(kind) { for q in mends_of(d) { assert q != first_mend(kind) + 5 } }
+        // The rules and the pictures agree on whose hat comes off.
+        assert doffs(kind) == (sim.hat_odds(kind).0 > 0.0)
+    }
+}
+
+test "every hat flies, lands and lies on the ground" {
+    let bad: Vec<u32> = []
+    for kind in 0..9u32 {
+        if !doffs(kind) { continue }
+        let (s, _c) = crew(kind, 1, 0.0)
+        s.me.x = 0.0
+        s.me.z = 1.0
+        let c = Scene.new()
+        c.unhat(s, 0, 0.6)
+        assert c.hats.len() == 1
+        for _i in 0..400u32 { c.fly_hats(s, 0.016) }
+        let h = c.hats[0]
+        assert h.down
+        let q = perch(kind)
+        // Its lowest point touches the ground, near enough.
+        let m = M.at(0.0, h.y - s.world.y(h.x, h.z), 0.0).yaw(h.yaw).pitch(h.tilt).size(h.size).go(0.0, 0.0 - q.at, 0.0)
+        let v = model(M_FOE + kind * 10 + CAP).v
+        let low: f32 = 9.0
+        let i: u64 = 0
+        while i < v.len() { low = sim.minf(low, m.go(v[i], v[i + 1], v[i + 2]).y); i += STRIDE }
+        if low < -0.10 || low > 0.05 { bad.push(kind * 10000 + ((low + 1.0) * 1000.0).to_u32()) }
+    }
+    for q in bad { assert q == 0 }
 }
 
 test "in a crowd the small mends are left out" {

@@ -17,11 +17,13 @@ pub fn Pen.beast(mut p: Pen, kind: u32, part: u32) {
         if part == BODY { p.hog_body(chief) }
         else if part == HEAD { p.hog_head(chief) }
         else if part <= SHIN { p.hog_leg(chief, part) }
+        else if part == CAP && chief { p.chief_hat() }
     } else {
         if part == BODY { p.fox_body() }
         else if part == HEAD { p.fox_head() }
         else if part <= SHIN { p.fox_leg(part) }
         else if part == TAIL { p.fox_tail() }
+        else if part == CAP { p.fox_hat() }
     }
 }
 
@@ -141,10 +143,12 @@ priv fn Pen.hog_body(mut p: Pen, chief: bool) {
         p.m = k.go(s * x, y, z).roll(s * (0.0 - sim.PI * 0.5 + if chief { 0.34 } else { 0.14 }))
         let r: f32 = if chief { 0.105 } else { 0.080 }
         p.paint(GILT, 0.3)
+        p.made = OF_METAL
         p.lathe([(0.0, 0.0), (r, 0.0), (r, 0.014), (r * 0.92, 0.022), (r * 0.78, 0.016), (r * 0.74, 0.012)], 20)
         p.paint(if chief { CRIMSON } else { 0x6e1822 }, 0.6)
         p.lathe([(r * 0.76, 0.013), (0.0, 0.015)], 20)
         p.paint(GILT, 0.3)
+        p.made = OF_METAL
         p.lathe([(r * 0.40, 0.013), (r * 0.36, 0.024), (r * 0.16, 0.026), (0.0, 0.020)], 14)
         if chief {
             // Fringe off the end of each shoulder board.
@@ -153,11 +157,13 @@ priv fn Pen.hog_body(mut p: Pen, chief: bool) {
             for i in 0..11u32 { let a = (i.to_f32() - 5.0) * 0.30; p.m = b.go(s * (0.035 + a.cos() * 0.074), -0.004, a.sin() * 0.092).roll(s * -1.75); p.m = p.m.go(0.0, -0.004, 0.0); p.tube(0.012, 0.016, 0.075, 6) }
         } else {
             p.paint(0x9aa3ad, 0.3)
+            p.made = OF_METAL
             for i in 0..3u32 { let c = -0.155 + i.to_f32() * 0.120; let h: f32 = 0.145; p.orb(k, s * (side_of(under, h, c) + 0.056), h, c, 0.016, 0.016, 0.016, 7) }
         }
     }
     p.m = k
     p.paint(HOG_DARK, 0.9)
+    p.made = OF_FUR
     p.rope([(0.0, 0.12, -0.55, 0.030), (0.0, 0.10, -0.64, 0.022), (0.02, 0.0, -0.69, 0.017), (0.0, -0.10, -0.68, 0.020), (0.0, -0.15, -0.665, 0.026)], 4, 8)
 }
 
@@ -211,6 +217,7 @@ priv fn Pen.hog_head(mut p: Pen, chief: bool) {
     let bare = skull.over(0.0, 0, 0.9, 0.02)
     let snout = clay(0xb07c6e, 0.5, 0.0150)
     snout.twin = true
+    snout.made = OF_SKIN
     snout.egg(0.0, -0.092, 0.548, 0.122, 0.104, 0.062, 0.0)
     snout.block(0.0, -0.092, 0.30, 0.3, 0.3, 0.290, 0.02, 0.020)
     snout.trim()
@@ -218,12 +225,14 @@ priv fn Pen.hog_head(mut p: Pen, chief: bool) {
     snout.cut()
     snout.spot(0.044, -0.088, 0.578, 0.036, 0x3a211d, 1.0)
     let lid = clay(0x6b5445, 0.85, 0.0095)
+    lid.made = OF_FUR
     lid.twin = true
     lid.m = M.at(0.140, 0.076, 0.262).yaw(0.42).roll(0.20)
     lid.egg(0.0, 0.0, 0.0, 0.0465, 0.0465, 0.0400, 0.0)
     lid.block(0.0, 0.1235, 0.0, 0.2, 0.1, 0.2, 0.002, 0.004)
     lid.trim()
     let ear = clay(HOG, 0.9, 0.0190)
+    ear.made = OF_FUR
     ear.twin = true
     ear.m = M.at(0.215, 0.225, 0.010).yaw(0.50).roll(-0.55).pitch(0.18)
     ear.egg(0.0, 0.0, 0.0, 0.078, 0.125, 0.036, 0.0)
@@ -262,19 +271,47 @@ priv fn Pen.hog_head(mut p: Pen, chief: bool) {
         }
         // The ring: he is, technically, an employee.
         p.paint(GILT, 0.28)
+        p.made = OF_METAL
         p.m = k.go(0.0, -0.165, 0.600).pitch(0.2)
         p.limb([(-0.034, 0.022, -0.006, 0.0105), (-0.042, -0.030, 0.006, 0.0105), (0.0, -0.066, 0.012, 0.0105), (0.042, -0.030, 0.006, 0.0105), (0.034, 0.022, -0.006, 0.0105)], 7)
-    } else {
-        let turns: u32 = if p.coarse > 1.0 { 20 } else { 36 }
-        p.m = k.go(0.0, 0.214, 0.035).pitch(-0.10)
-        p.paint(0x20212b, 0.42)
-        p.lathe([(0.0, 0.010), (0.270, 0.002), (0.284, 0.012), (0.282, 0.024), (0.268, 0.028), (0.182, 0.024), (0.170, 0.034), (0.168, 0.12), (0.176, 0.27), (0.194, 0.350), (0.194, 0.360), (0.186, 0.366), (0.0, 0.358)], turns)
-        p.paint(0xa82a26, 0.8)
-        p.lathe([(0.171, 0.036), (0.1775, 0.042), (0.1765, 0.104), (0.170, 0.110)], turns)
-        p.paint(GILT, 0.3)
-        p.m = p.m.go(0.0, 0.072, 0.176).pitch(1.45)
-        p.lathe([(0.0, 0.0), (0.036, 0.0), (0.036, 0.008), (0.024, 0.016), (0.0, 0.017)], 14)
     }
+    p.m = k
+}
+
+priv fn chief_seat() -> M { M.at(0.0, 0.214, 0.035).pitch(-0.10) }
+priv fn fox_seat() -> M { M.at(0.0, 0.118, 0.022).pitch(-0.16) }
+
+/// The hats of the four-legged, as something solid to sew on to.
+fn beast_hat(kind: u32) -> Clay {
+    if kind == sim.CHIEF {
+        let c = clay(0x20212b, 0.85, 0.02)
+        c.m = chief_seat()
+        c.bone(0.0, 0.12, 0.0, 0.168, 0.0, 0.27, 0.0, 0.176, 0.0)
+        return c
+    }
+    let hat = clay(0x7a8a7c, 0.95, 0.0130)
+    hat.twin = true
+    hat.m = fox_seat()
+    hat.egg(0.0, 0.012, 0.0, 0.122, 0.098, 0.130, 0.0)
+    hat.block(0.0, 0.2, 0.0, 0.4, 0.2, 0.4, 0.006, 0.010)
+    hat.trim()
+    move hat
+}
+
+priv fn Pen.chief_hat(mut p: Pen) {
+    let k = p.m
+    let turns: u32 = if p.coarse > 1.0 { 20 } else { 36 }
+    p.m = k.mul(chief_seat())
+    p.paint(0x20212b, 0.42)
+    p.made = OF_CLOTH
+    p.lathe([(0.0, 0.010), (0.270, 0.002), (0.284, 0.012), (0.282, 0.024), (0.268, 0.028), (0.182, 0.024), (0.170, 0.034), (0.168, 0.12), (0.176, 0.27), (0.194, 0.350), (0.194, 0.360), (0.186, 0.366), (0.0, 0.358)], turns)
+    p.paint(0xa82a26, 0.8)
+    p.made = OF_CLOTH
+    p.lathe([(0.171, 0.036), (0.1775, 0.042), (0.1765, 0.104), (0.170, 0.110)], turns)
+    p.paint(GILT, 0.3)
+    p.made = OF_METAL
+    p.m = p.m.go(0.0, 0.072, 0.176).pitch(1.45)
+    p.lathe([(0.0, 0.0), (0.036, 0.0), (0.036, 0.008), (0.024, 0.016), (0.0, 0.017)], 14)
     p.m = k
 }
 
@@ -396,6 +433,7 @@ priv fn Pen.fox_body(mut p: Pen) {
     }
     p.m = k
     p.paint(GILT, 0.3)
+    p.made = OF_METAL
     // The badge that makes all this legal.
     let h = top_of(under, 0.0, 0.035)
     p.m = k.go(0.0, h + 0.014, 0.035)
@@ -418,15 +456,18 @@ priv fn Pen.fox_head(mut p: Pen) {
     skull.spot(0.072, 0.066, 0.140, 0.056, FOX_DARK, 0.5)
     let bare = skull.over(0.0, 0, 0.9, 0.012)
     let nose = clay(0x33201d, 0.35, 0.0080)
+    nose.made = OF_SKIN
     nose.twin = true
     nose.egg(0.0, 0.024, 0.298, 0.022, 0.017, 0.017, 0.0)
     let lid = clay(0x74502c, 0.85, 0.0080)
+    lid.made = OF_FUR
     lid.twin = true
     lid.m = M.at(0.058, 0.075, 0.1525).yaw(0.50).roll(0.07)
     lid.egg(0.0, 0.0, 0.0, 0.0310, 0.0310, 0.0265, 0.0)
     lid.block(0.0, 0.1185, 0.0, 0.2, 0.1, 0.2, 0.002, 0.004)
     lid.trim()
     let ear = clay(FOX_DARK, 0.9, 0.0105)
+    ear.made = OF_FUR
     ear.twin = true
     ear.m = M.at(0.122, 0.085, 0.000).yaw(0.55).roll(-0.35)
     ear.egg(0.0, 0.0, 0.0, 0.044, 0.050, 0.020, 0.0)
@@ -434,40 +475,39 @@ priv fn Pen.fox_head(mut p: Pen) {
     ear.cut()
     let shell = ear.m.go(0.0, 0.0, 0.006)
     ear.spot(shell.x, shell.y, shell.z, 0.044, 0xc99a78, 0.9)
-    // Deerstalker: a brim before and behind, the flaps tied up on top.
-    let hat = clay(0x7a8a7c, 0.95, 0.0130)
-    hat.twin = true
-    hat.m = M.at(0.0, 0.118, 0.022).pitch(-0.16)
-    hat.egg(0.0, 0.012, 0.0, 0.122, 0.098, 0.130, 0.0)
-    hat.block(0.0, 0.2, 0.0, 0.4, 0.2, 0.4, 0.006, 0.010)
-    hat.trim()
+    let all: Vec<Clay> = []
+    all.push(move skull)
+    all.push(move nose)
+    all.push(move lid)
+    all.push(move ear)
+    p.cast(all)
+    p.m = k
+    p.pelt(bare, 0.0, 0.03, 0.03, 0.12, 0.10, 0.13, 54, 0.042, FOX_DARK, 0xb98a52, 1.2, -0.85, 0.40, 0.30, 63)
+    p.glare(k, 0.058, 0.075, 0.1520, 0.0275, 0x70451f)
+    p.m = k
+    p.paint(0x3a2418, 0.8)
+    p.limb([(-0.040, 0.000, 0.215, 0.0025), (-0.022, -0.012, 0.262, 0.004), (0.0, -0.007, 0.288, 0.004), (0.022, -0.012, 0.262, 0.004), (0.040, 0.000, 0.215, 0.0025)], 5)
+    p.m = k
+}
+
+/// Deerstalker: a brim before and behind, the flaps tied up on top.
+priv fn Pen.fox_hat(mut p: Pen) {
+    let k = p.m
     let brim = clay(0x5d6d61, 0.95, 0.0110)
     brim.twin = true
-    brim.m = M.at(0.0, 0.118, 0.022).pitch(-0.16)
+    brim.m = fox_seat()
     brim.egg(0.0, 0.006, 0.128, 0.088, 0.014, 0.076, 0.0)
     brim.egg(0.0, 0.006, -0.128, 0.088, 0.014, 0.066, 0.0)
     let flap = clay(0x67776a, 0.95, 0.0115)
     flap.twin = true
     flap.m = M.at(0.084, 0.182, 0.030).roll(0.86)
     flap.block(0.0, 0.0, 0.0, 0.014, 0.052, 0.050, 0.012, 0.0)
-    let all: Vec<Clay> = []
-    all.push(move skull)
-    all.push(move nose)
-    all.push(move lid)
-    all.push(move ear)
-    all.push(move hat)
-    all.push(move brim)
-    all.push(move flap)
-    p.cast(all)
+    p.cast([beast_hat(sim.TRACKER), move brim, move flap])
     p.m = k
-    p.pelt(bare, 0.0, 0.03, 0.03, 0.12, 0.10, 0.13, 54, 0.042, FOX_DARK, 0xb98a52, 1.2, -0.85, 0.40, 0.30, 63)
-    p.glare(k, 0.058, 0.075, 0.1520, 0.0275, 0x70451f)
     p.paint(0x9c2f2b, 0.8)
+    p.made = OF_CLOTH
     for s in [-1.0f32, 1.0] { p.orb(k, s * 0.026, 0.222, 0.030, 0.026, 0.016, 0.012, 8) }
     p.orb(k, 0.0, 0.222, 0.030, 0.011, 0.012, 0.012, 7)
-    p.m = k
-    p.paint(0x3a2418, 0.8)
-    p.limb([(-0.040, 0.000, 0.215, 0.0025), (-0.022, -0.012, 0.262, 0.004), (0.0, -0.007, 0.288, 0.004), (0.022, -0.012, 0.262, 0.004), (0.040, 0.000, 0.215, 0.0025)], 5)
     p.m = k
 }
 
@@ -485,6 +525,7 @@ priv fn Pen.fox_leg(mut p: Pen, part: u32) {
         c.bone(0.0, 0.0, 0.0, 0.0425, 0.0, 0.0 - FOX_LOW, 0.0, 0.031, 0.0)
         c.spot(0.0, -0.15, 0.0, 0.13, 0x4b2f1c, 1.0)
         let paw = clay(0x4b2f1c, 0.9, 0.0110)
+        paw.made = OF_SKIN
         let y = 0.0 - FOX_LOW - FOX_FOOT
         paw.egg(0.0, y + 0.028, 0.016, 0.038, 0.032, 0.046, 0.0)
         for i in 0..3u32 { let t = i.to_f32() - 1.0; paw.egg(t * 0.023, y + 0.018, 0.054 - t * t * 0.008, 0.0145, 0.018, 0.022, 0.008) }
@@ -528,8 +569,11 @@ priv fn Pen.fox_tail(mut p: Pen) {
 // ── movement ─────────────────────────────────────────────────────────────────────
 
 /// Worked out in the animal's own space, like `Scene.folk`: the feet go where the ground is, and the back does what it likes over them.
-pub fn Scene.hog(mut c: Scene, chief: bool, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32, rear: bool, hurt: f32) {
-    let model = c.foe_model(if chief { sim.CHIEF } else { sim.BOAR })
+pub fn Scene.hog(mut c: Scene, chief: bool, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32, rear: bool, hurt: f32, w: Wear, bare: bool) {
+    let clean = k
+    let k = k.aged(w)
+    let kind = if chief { sim.CHIEF } else { sim.BOAR }
+    let model = c.foe_model(kind)
     let root = at
     let up = 1.0 - fall
     if fall > 0.0 { root = root.go(0.0, fall * 0.3, 0.0).roll(fall * 1.45).go(0.0, fall * -0.1, 0.0) }
@@ -548,10 +592,14 @@ pub fn Scene.hog(mut c: Scene, chief: bool, k: Look, at: M, mood: sim.Mood, gait
     if fall > 0.0 { b.tip = sim.mix(b.tip, 0.30, fall); b.side = sim.mix(b.side, 0.16, fall) }
     let breath = (t * 1.9).sin() * up
     let body = ID.go(0.0, 0.66 + bob, 0.0).pitch((if wind { 0.16 } else { 0.0 }) + (ph + 0.8).cos() * 0.06 * gait).roll(if dizzy { (t * 5.0).sin() * 0.12 } else { 0.0 }).go(0.0, 0.0 - ID.along(b, 0.34).y, 0.0)
-    c.draw(model + BODY, root.mul(body).grow(1.0 + breath * 0.012, 1.0 + breath * 0.006, 1.0), k.bent(b), true)
+    let trunk = root.mul(body).grow(1.0 + breath * 0.012, 1.0 + breath * 0.006, 1.0)
+    c.draw(model + BODY, trunk, k.bent(b), true)
+    c.mends(kind, BODY, trunk, clean, b, w, 1.0)
     let droop: f32 = if wind { 0.42 } else if charge { 0.3 } else if mood == .Idle { 0.24 + (t * 0.8).sin() * 0.14 } else { 0.05 }
     let head = body.along(b, 0.52).go(0.0, 0.05, 0.0).pitch(droop - b.tip * 0.7 * up).yaw(b.side * -0.5 * up + if dizzy { (t * 6.0).sin() * 0.4 } else if mood == .Idle { (t * 0.6).sin() * 0.3 } else { 0.0 })
     c.draw(model + HEAD, root.mul(head), k, true)
+    c.mends(kind, HEAD, root.mul(head), clean, b, w, 1.0)
+    if !bare && doffs(kind) { c.draw(model + CAP, root.mul(head), k, true); c.mends(kind, CAP, root.mul(head), clean, b, w, 1.0) }
     for j in 0..4u32 {
         let e: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
         let front = j < 2
@@ -563,14 +611,20 @@ pub fn Scene.hog(mut c: Scene, chief: bool, k: Look, at: M, mood: sim.Mood, gait
         if rear && front { foot = ID.go(foot.x, HOG_FOOT + high * 0.14, foot.z + high * (0.10 + e * 0.04)) }
         if fall > 0.0 { foot = blend(foot, ID.go(hip.x + e * 0.02, hip.y - 0.30, hip.z + (if front { 0.14 } else { -0.10 })), fall) }
         let (a, d) = bend(hip, foot.x, foot.y, foot.z, HOG_UP, HOG_LOW, 0.0, 0.0, if front { 1.0 } else { -1.0 }, 0.0, 0.0, 1.0)
-        c.draw(model + (if front { UPPER } else { THIGH }), root.mul(a), k, true)
-        c.draw(model + (if front { FORE } else { SHIN }), root.mul(d), k, true)
+        let (above, below) = if front { (UPPER, FORE) } else { (THIGH, SHIN) }
+        c.draw(model + above, root.mul(a), k, true)
+        c.mends(kind, above, root.mul(a), clean, b, w, e)
+        c.draw(model + below, root.mul(d), k, true)
+        c.mends(kind, below, root.mul(d), clean, b, w, e)
     }
 }
 
 /// Nose to the ground while it is working, flat to the ground when it is about to spring.
-pub fn Scene.tracker(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32, hurt: f32) {
-    let model = c.foe_model(sim.TRACKER)
+pub fn Scene.tracker(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, since: f32, hurt: f32, w: Wear, bare: bool) {
+    let clean = k
+    let k = k.aged(w)
+    let kind = sim.TRACKER
+    let model = c.foe_model(kind)
     let root = at.size(1.25)
     let up = 1.0 - fall
     if fall > 0.0 { root = root.go(0.0, fall * 0.14, 0.0).roll(fall * 1.5).go(0.0, fall * -0.14, 0.0) }
@@ -585,12 +639,18 @@ pub fn Scene.tracker(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph
     if fall > 0.0 { b.tip = sim.mix(b.tip, 0.65, fall) }
     let body = ID.go(0.0, 0.345 - crouch * 0.12 + ph.sin().abs() * 0.05 * run, 0.0).yaw(wag + ph.sin() * 0.06 * run).pitch((ph + 0.6).sin() * 0.10 * run + crouch * 0.12 - leap * 0.22).go(0.0, 0.0 - ID.along(b, 0.27).y, 0.0)
     c.draw(model + BODY, root.mul(body), k.bent(b), true)
+    c.mends(kind, BODY, root.mul(body), clean, b, w, 1.0)
     let nod: f32 = if nosing { 0.50 + (t * 13.0).sin() * 0.05 } else if crouch > 0.0 { -0.1 } else { 0.04 }
-    c.draw(model + HEAD, root.mul(body.along(b, 0.43).go(0.0, 0.085, 0.0).yaw((sweep * 0.7 - b.side * 0.3) * up).pitch((nod - b.tip * 0.8) * up).size(1.24)), k, true)
+    let head = root.mul(body.along(b, 0.43).go(0.0, 0.085, 0.0).yaw((sweep * 0.7 - b.side * 0.3) * up).pitch((nod - b.tip * 0.8) * up).size(1.24))
+    c.draw(model + HEAD, head, k, true)
+    c.mends(kind, HEAD, head, clean, b, w, 1.0)
+    if !bare && doffs(kind) { c.draw(model + CAP, head, k, true); c.mends(kind, CAP, head, clean, b, w, 1.0) }
     let high: f32 = if nosing { 0.75 } else if crouch > 0.0 { 0.15 } else { 0.35 }
     let lash = (t * (if nosing { 7.0 } else { 3.0 })).sin()
     let tail = Spine { tip: -0.35 * (1.0 - leap) - (ph + 0.2).sin() * 0.45 * run, side: lash * -0.45 * up + fall * 0.5, twist: 0.0, long: true }
-    c.draw(model + TAIL, root.mul(body.along(b, -0.42).go(0.0, 0.03, 0.0).pitch((high + b.tip * 0.6) * (1.0 - leap) * up).yaw(lash * 0.18 * up)), k.bent(tail), true)
+    let back = root.mul(body.along(b, -0.42).go(0.0, 0.03, 0.0).pitch((high + b.tip * 0.6) * (1.0 - leap) * up).yaw(lash * 0.18 * up))
+    c.draw(model + TAIL, back, k.bent(tail), true)
+    c.mends(kind, TAIL, back, clean, tail, w, 1.0)
     for j in 0..4u32 {
         let e: f32 = if j % 2 == 0 { 1.0 } else { -1.0 }
         let front = j < 2
@@ -601,7 +661,10 @@ pub fn Scene.tracker(mut c: Scene, k: Look, at: M, mood: sim.Mood, gait: f32, ph
         if leap > 0.0 { foot = ID.go(foot.x, hip.y - (if front { 0.06 } else { 0.10 }), hip.z + (if front { 0.27 } else { -0.26 })) }
         if fall > 0.0 { foot = blend(foot, ID.go(hip.x + e * 0.03, hip.y - 0.22, hip.z + (if front { 0.12 } else { -0.10 })), fall) }
         let (a, d) = bend(hip, foot.x, foot.y, foot.z, FOX_UP, FOX_LOW, 0.0, 0.0, if front { 1.0 } else { -1.0 }, 0.0, 0.0, 1.0)
-        c.draw(model + (if front { UPPER } else { THIGH }), root.mul(a), k, true)
-        c.draw(model + (if front { FORE } else { SHIN }), root.mul(d), k, true)
+        let (above, below) = if front { (UPPER, FORE) } else { (THIGH, SHIN) }
+        c.draw(model + above, root.mul(a), k, true)
+        c.mends(kind, above, root.mul(a), clean, b, w, e)
+        c.draw(model + below, root.mul(d), k, true)
+        c.mends(kind, below, root.mul(d), clean, b, w, e)
     }
 }
