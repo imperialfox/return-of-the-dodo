@@ -10,6 +10,7 @@
 | `tests/throw.cjs mouse`, `touch`, `pad` | Aiming, throwing and swapping all three throwables, with damage; the cloud and the fire are drawn where they act; by touch, no two buttons overlap | 2026-12-28 | all pass |
 | `tests/parts.cjs mouse`, `touch`, `pad` | Two real saves from each older version load whole; gun parts go on, swap and come off; the bigger magazine fills in a raid | 2026-12-28 | all pass |
 | `tests/glass.cjs mouse`, `touch`, `pad` | A save from before clothes comes home bare, clothes can be tried for nothing, bought once, refused when too dear, worn when earned, and the save keeps them |
+| `tests/ropes.cjs mouse`, `touch`, `pad` | A new dodo may say no to being shown, or do every step of it, with a reload on the way; a lost first trip costs nothing; taken again, it leaves the real save byte for byte as it was |
 | `tests/proofs.cjs mouse`, `touch`, `pad` | The list opens from a pause and from the Nest and goes back to each, a trip waits meanwhile, a trip home by the Culvert proves three things, and a save keeps them |
 | `tests/food.cjs mouse`, `touch`, `pad` | Tea is drunk from the pockets, the mend button eats when unhurt and mends when hurt, a second helping is refused, and an empty stomach is one word on the screen | 2026-12-28 | all pass |
 | `tests/melee.cjs mouse`, `touch`, `pad` | A machete goes from the pockets to its own place; all five land; the oar and the bat send an animal back; a broken bottle is followed by the next; shop, counter, hatch and pockets fit, thumb-sized on a phone | 2026-12-28 | all pass |

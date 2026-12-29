@@ -57,7 +57,7 @@ pub fn Lab.new() -> Lab {
     Lab { page: 0, sort: 0, say: "", asking: false, field: [], recent: [], past: [], mark: "", due: false, who: sim.plain_recruit(0), many: 1, lots: false, last: [], laying: false, by_hand: false, tap: NO_FINGER, tap_x: 0.0, tap_y: 0.0, tap_t: 0.0, told: false, gauge: Gauge.new(false), brush: B_FOE, turn: false, quest: [], times: [], copy: "", sure: 0, catching: 0 }
 }
 
-pub fn App.testing(a: App) -> bool { a.kept.len() > 0 && !a.watching() && !a.sim.is_horde() }
+pub fn App.testing(a: App) -> bool { a.kept.len() > 0 && !a.watching() && !a.sim.is_horde() && !a.ropes.again }
 
 /// The text to store: always the real game, even from inside the test room.
 pub fn App.keepsake(a: App) -> str { if a.kept.len() > 0 { a.kept[0].save_text() } else { a.sim.save_text() } }
@@ -81,6 +81,7 @@ pub fn App.leave_lab(mut a: App) {
     if a.watching() { a.stop_watching(); return }
     let real = a.kept.pop() catch { _ => return }
     a.sim = move real
+    a.end_again()
     a.lab = Lab.new()
     a.lab_time = 1.0
     a.scene.scruff = -1.0
