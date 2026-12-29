@@ -63,11 +63,24 @@ float shadow(vec3 p, vec3 n) {
   return s;
 }
 // The glint is the colour and strength of the highlight, the edge how much light gathers along the outline: cloth has next to none, metal has it all.
+// On a leaf, two looks at the map are enough: it is small, it moves, and its neighbours hide the grain. Leaves lie many deep, so this is where the dots go.
+float dapple(vec3 p, vec3 n) {
+#if PLAIN
+  return shadow(p, n);
+#else
+  vec4 q = uSunView * vec4(p + n * 0.05 + uSunDir.xyz * 0.03, 1.0);
+  vec3 c = q.xyz * 0.5 + 0.5;
+  if (max(abs(q.x), abs(q.y)) > 0.98 || c.z > 1.0) return 1.0;
+  float a = 6.2831 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  vec2 r = vec2(cos(a), sin(a)) * (1.6 / 2048.0);
+  return 0.5 * (texture(uShadow, vec3(c.xy + r, c.z - 0.0010)) + texture(uShadow, vec3(c.xy - r, c.z - 0.0010)));
+#endif
+}
 vec3 lit(vec3 base, vec3 n, vec3 p, float rough, float ao, float leaf, float rim, vec3 glint, float edge) {
   vec3 v = normalize(uEye.xyz - p);
   float nl = dot(n, uSunDir.xyz);
   // What faces away from the sun is dark whether or not something stands in between.
-  float sh = nl <= 0.0 && leaf < 0.5 ? 0.0 : shadow(p, n);
+  float sh = leaf > 0.5 ? dapple(p, n) : nl <= 0.0 ? 0.0 : shadow(p, n);
   float wrap = mix(max(nl, 0.0), max((nl + 0.35) / 1.35, 0.0), leaf);
   vec3 sun = uSunCol.rgb * wrap * sh;
   vec3 hemi = mix(uBounce.rgb, uSky.rgb, n.y * 0.5 + 0.5) * ao;
