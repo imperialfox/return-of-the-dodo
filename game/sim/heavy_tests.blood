@@ -153,3 +153,16 @@ test "alone there is none, and nothing has changed" {
     for _i in 0..30u32 { s.tick(idle_intent()) }
     assert s.focus != .Piano && s.piano() is .None
 }
+
+test "a bandage from the pockets takes a wing too: it drops the piano, and nobody picks it up meanwhile" {
+    let s = movers()
+    haul(mut s, taking(), taking(), 1)
+    assert s.in_step()
+    s.pro.pack[0] = item(M_BAND, 2)
+    s.me.hp = 40.0
+    assert s.obey(Order { deed: .Mend, a: .Pack, i: 0, b: .Pack, j: M_BAND.to_u64() }) && s.me.heal > 0.0
+    haul(mut s, idle_intent(), idle_intent(), 2)
+    assert !s.carrying() && s.me.heal > 0.0
+    haul(mut s, taking(), idle_intent(), 1)
+    assert !s.carrying()
+}

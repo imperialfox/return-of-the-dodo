@@ -111,7 +111,7 @@ priv fn Sim.free_end(s: Sim, p: Piano, r: f32) -> Option<u64> {
 fn Sim.piano_act(mut s: Sim) {
     if s.carrying() { s.put_down(false); return }
     let .Some(p) = s.piano() else { return }
-    if s.me.dodge > 0.0 || s.me.hid is .Some(_) || s.stunned() { return }
+    if s.me.dodge > 0.0 || s.me.heal > 0.0 || s.me.hid is .Some(_) || s.stunned() { return }
     if s.free_end(p, GRAB_R) is .Some(k) {
         s.house.piano.ends[k] = s.at
         // Two of them begin at the beginning.
@@ -137,7 +137,7 @@ pub fn Sim.put_down(mut s: Sim, hard: bool) {
 /// Both wings are taken. Whatever needs one drops the piano, and is then done as if it had never been there.
 fn Sim.laden(mut s: Sim, want: Intent) -> Intent {
     if !s.carrying() { return want }
-    if want.fire || want.dodge || want.peck || want.toss || want.heal { s.put_down(true); return want }
+    if want.fire || want.dodge || want.peck || want.toss || want.heal || s.me.heal > 0.0 { s.put_down(true); return want }
     Intent { aim: false, reload: false, sneak: false, sprint: false, ..want }
 }
 
