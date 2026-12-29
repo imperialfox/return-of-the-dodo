@@ -120,6 +120,10 @@ pub struct Scene {
     /// From the command line, for the test room: how big the dodo is drawn, and whether it sees in the dark.
     pub dodo_size: f32
     pub owl: bool
+    /// And whether somebody has put the lamps out.
+    pub unlit: bool
+    /// The camera has been let go, and is over this spot.
+    pub adrift: bool, pub fly_x: f32, pub fly_z: f32
     /// How far round the dodo the picture is lit whichever way it looks, metres. The player chooses it; what is noticed there stays `sim.VIEW_NEAR`.
     pub halo: f32
     /// How dark it is where the dodo cannot see: 1 is usual, 0 not at all, and above 1 goes towards black.
@@ -177,7 +181,7 @@ pub const RAYS: u64 = 256
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, dodo_size: 1.0, owl: false,
+        aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, dodo_size: 1.0, owl: false, unlit: false, adrift: false, fly_x: 0.0, fly_z: 0.0,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -203,8 +207,9 @@ pub fn Scene.undress(mut c: Scene) { c.map = 9 }
 
 /// Lay out a map's scenery, sorted by model so each kind is one draw.
 pub fn Scene.dress(mut c: Scene, w: sim.World) {
-    if c.map == w.map { return }
-    c.map = w.map
+    let map = w.map + (if w.bare { 100 } else { 0 })
+    if c.map == map { return }
+    c.map = map
     c.snap = true
     c.sways.clear()
     c.cloth.clear()
@@ -419,6 +424,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     lz /= ll
     let (sr, sg, sb): (f32, f32, f32) = if nest { (0.50, 0.36, 0.23) } else if home { (0.10, 0.09, 0.08) } else if s.hour == 0 { (3.55, 2.90 + late * 0.15, 2.00 + late * 0.35) } else if s.hour == 1 { (3.95, 2.70 - late * 0.15, 1.45 - late * 0.20) } else { (3.1, 1.45 - late * 0.12, 0.74) }
     let (ar, ag, ab): (f32, f32, f32) = if s.world.map == sim.MILL { let k = (1.0 + c.bright * 0.75) * (1.0 - c.dead * 0.6); (0.20 * k, 0.21 * k, 0.28 * k) } else if nest { (0.17, 0.19, 0.29) } else if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.44, 0.62, 0.90) } else if s.hour == 1 { (0.44, 0.53, 0.84) } else { (0.31, 0.37, 0.72) }
+    if c.unlit && s.god && !s.world.outdoors() { ar *= 0.4; ag *= 0.4; ab *= 0.5 }
     if c.owl && s.god { ar = sim.maxf(ar, 0.95); ag = sim.maxf(ag, 1.05); ab = sim.maxf(ab, 1.0) }
     let (gr, gg, gb): (f32, f32, f32) = if nest { (0.17, 0.10, 0.06) } else if home { (0.13, 0.09, 0.06) } else if s.hour == 2 { (0.30, 0.18, 0.13) } else { (0.36, 0.29, 0.18) }
     let sun = 1.0 - storm * 0.80
@@ -478,7 +484,8 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     c.frame[79] = c.aspect
     c.frame[80] = sn
     c.frame[81] = cs
-    c.frame[82] = mist
+    // Mist gathers away from the dodo, so a camera that has left the dodo behind would see nothing else.
+    c.frame[82] = if c.adrift { mist * 0.25 } else { mist }
     c.frame[83] = s.world.map.to_f32()
     let room = [c.room.x0, c.room.z0, c.room.x1, c.room.z1]
     for i in 0..4u64 { c.frame[96 + i] = room[i] }
@@ -549,10 +556,10 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.late = (1.0 - sim.sat(alpha)) * sim.TICK
     c.face = sim.wrap_pi(c.face_from + sim.wrap_pi(c.face_to - c.face_from) * alpha)
     c.pose(dt)
-    c.follow(px, py, pz, lx, lz, s.me.ads, dt)
+    if c.adrift { c.follow(c.fly_x, s.world.y(c.fly_x, c.fly_z), c.fly_z, 0.0, 0.0, 0.0, dt) } else { c.follow(px, py, pz, lx, lz, s.me.ads, dt) }
     c.lens(s, px, py, pz)
     c.gaps(s, alpha, px, pz)
-    c.sweep(s.world, px, pz, s.phase == .Raid)
+    c.sweep(s.world, px, pz, s.phase == .Raid && !c.adrift)
 
     // Buildings: step inside one and its top comes off.
     let here = s.world.inside(px, pz)
@@ -634,7 +641,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     let out = s.blackout(c.calm)
     c.dead = if out > c.dead { out } else if c.calm || s.is_horde() && s.horde[0].rest <= 0.0 { sim.maxf(c.dead - dt * 0.8, out) } else { out }
     c.bright = if s.lit() { sim.minf(sim.mix(c.bright, 1.0, sim.ease(1.6, dt)), 1.0 - c.dead) } else { 0.0 }
-    c.shine(s.world, px, pz, !s.world.outdoors(), if !s.world.outdoors() { 1.0 } else if s.hour == 2 { 2.2 } else { 0.40 + s.storm() * 0.8 })
+    c.shine(s.world, px, pz, !s.world.outdoors(), if c.unlit && s.god { 0.0 } else if !s.world.outdoors() { 1.0 } else if s.hour == 2 { 2.2 } else { 0.40 + s.storm() * 0.8 })
     c.gather()
 }
 

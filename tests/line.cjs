@@ -55,6 +55,23 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  line $
     } else await hit(3521);
   }
 
+  // Tools.
+  if (!pad) {
+    if (await state() !== S.Play) { if (touch) await hit(3521); await g.key('Escape'); }
+    const run = async (q) => { await bring(); await type(q); };
+    await run('reset'); await run('hitboxes'); check(await state() === S.Play, 'a tool is switched on', await said());
+    await run('savepoint here'); const spot = await probe(); await run('tp 5 5'); const gone = await probe(); await run('load here'); const back = await probe();
+    check(Math.hypot(gone.x - spot.x, gone.z - spot.z) > 1 && Math.hypot(back.x - spot.x, back.z - spot.z) < 0.2, 'a kept moment is come back to', [spot, gone, back]);
+    if (!touch) {
+      await run('freecam'); const a = await probe(); await g.page.keyboard.down('d'); await g.step(30); await g.page.keyboard.up('d'); const b = await probe();
+      check(Math.hypot(a.x - b.x, a.z - b.z) < 0.05 && /Free camera/.test(await said()), 'the camera goes without the dodo', [a, b, await said()]); await shot('freecam'); await run('freecam off');
+      await run('bind h rupees 777'); const m = (await probe()).cash; await g.key('h'); await g.step(2); check((await probe()).cash !== m, 'a bound key runs its command', [m, (await probe()).cash]); await run('bind h off');
+      const file = g.page.waitForEvent('download', { timeout: 15000 }).catch(() => null); await run('screenshot'); await g.step(4); const d = await file; check(d && /^dodo.*\.png$/.test(d.suggestedFilename()), 'a picture is saved', d && d.suggestedFilename());
+    }
+    await run('hideui'); await g.step(200); check(!/Test room/.test(await said()), 'the interface is out of the picture', await said());
+    if (touch) { await g.tap(W / 2, H / 2); await g.step(2); } else await run('hideui'); check(/Test room/.test(await said()), 'and comes back', await said());
+  }
+
   // Outside the test room.
   if (await state() !== S.Play) { if (pad) await press(1); else await g.key('Escape'); }
   await pause(); await hit(607); await g.step(3); check(await state() === S.Title, 'out of the test room', await state());

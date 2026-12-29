@@ -36,7 +36,7 @@ const thing = ([id, n = 1] = [0, 0]) => ({ id, n, cond: 1, load: 0, round: 0, fi
   await h.hit(KIND); await step(3); check((await shown()).join() === '1', 'then medicine', await shown()); await h.hit(KIND); await step(3); check((await shown()).join() === '2', 'then keys', await shown());
   if (!pad) {
     for (let i = 0; i < 4; i++) { await h.hit(KIND); await step(2); } check((await shown()).length === 30, 'round to everything', await shown());
-    await h.hit(GLASS); await step(3); await page.evaluate(() => dodo.lend(0)); await page.fill('#ask', 'light r'); await step(3); check((await shown()).join() === '0,6', 'a name finds what has it', await shown()); await shot('typed');
+    await h.hit(GLASS); await step(3); await page.fill('#ask', 'light r'); await step(3); check((await shown()).join() === '0,6', 'a name finds what has it', await shown()); await shot('typed');
     await page.fill('#ask', 'zzz'); await step(3); check(/Nothing like that/.test(await text()), 'and says when nothing does', await text()); await h.hit(GLASS); await step(3); check((await shown()).length === 30, 'shutting the box shows the rest', await shown());
   } else check(!(await h.controls()).c[GLASS], 'no box to type in without keys');
   await shut();
