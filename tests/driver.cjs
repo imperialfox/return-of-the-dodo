@@ -67,7 +67,7 @@ exports.words = (page) => page.evaluate(() => {
 });
 
 /** The first D-pad button on the shortest way from one control to another, by the same rule as Ui.end in game/app/kit.blood: of two as near, the one drawn first. */
-const route = (c, from, to, ids) => {
+const route = (c, from, to, ids, dials) => {
   const WAYS = [[12, 0, -1], [13, 0, 1], [14, -1, 0], [15, 1, 0]]; if (!c[from]) return 13;
   const next = (at, nx, ny) => {
     const a = c[at]; let best = 1e6, go = at;
@@ -79,12 +79,12 @@ const route = (c, from, to, ids) => {
     return go;
   };
   const first = new Map([[from, 0]]), queue = [from];
-  while (queue.length) { const at = queue.shift(); for (const [b, x, y] of WAYS) { const go = next(at, x, y); if (first.has(go)) continue; first.set(go, first.get(at) || b); if (go === to) return first.get(go); queue.push(go); } }
+  while (queue.length) { const at = queue.shift(); for (const [b, x, y] of WAYS) { if (x && dials(at)) continue; const go = next(at, x, y); if (first.has(go)) continue; first.set(go, first.get(at) || b); if (go === to) return first.get(go); queue.push(go); } }
   throw new Error(`a controller cannot reach control ${to} from ${from}`);
 };
 
-/** Press a control by its number, the way this device would. */
-exports.hands = (g, how) => {
+/** Press a control by its number, the way this device would. `dials` says which controls sideways turns instead of leaving. */
+exports.hands = (g, how, dials = () => false) => {
   const touch = how === 'touch', pad = how === 'pad';
   const controls = () => g.page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 2048), d = v.data, c = {}, order = []; for (let i = 1; i < v.n; i += 5) { c[d[i]] = Array.from(d.slice(i + 1, i + 5)); order.push(d[i]); } return { focus: d[0], c, order }; });
   const mid = (q) => [q[0] + q[2] / 2, q[1] + q[3] / 2];
@@ -94,7 +94,7 @@ exports.hands = (g, how) => {
     for (let k = 0; k < 40; k++) {
       const { focus, c, order } = await controls(); if (!c[id]) throw new Error(`no control ${id}`);
       if (focus === id) return press(act);
-      await press(route(c, focus, id, order), 1);
+      await press(route(c, focus, id, order, dials), 1);
     }
     throw new Error(`could not steer to control ${id}`);
   };

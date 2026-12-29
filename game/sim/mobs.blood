@@ -52,7 +52,9 @@ pub fn Sim.exposure(s: Sim, d: f32) -> f32 {
         let still = s.me.vx * s.me.vx + s.me.vz * s.me.vz < 0.3
         k *= if still { 0.12 } else { 0.4 }
     }
-    if s.hour == 2 { k *= 0.75 }
+    // Dark helps, and being where only the Company belongs does not.
+    k *= 1.0 - DARK_HIDES * s.dark(s.me.x, s.me.z)
+    if s.world.private(s.me.x, s.me.z) { k *= 1.35 }
     k * (1.0 - 0.45 * s.rain())
 }
 
@@ -60,7 +62,7 @@ pub fn Sim.exposure(s: Sim, d: f32) -> f32 {
 pub fn Sim.outlook(s: Sim, i: u64) -> (f32, f32) {
     let b = breed(s.mobs[i].kind)
     let fighting = s.mobs[i].mood == .Combat || s.mobs[i].mood == .Windup
-    let reach = b.sight * (if fighting { 1.35 } else { 1.0 }) * (1.0 - 0.4 * s.mist())
+    let reach = b.sight * (if fighting { 1.35 } else { 1.0 }) * (1.0 - 0.4 * s.mist()) * (if s.eating(i) { 0.45 } else { 1.0 })
     // Never from further off than the dodo could see them back: in mist an auditor would be shooting from nowhere.
     (minf(reach * minf(s.exposure(dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)) + 0.25, 1.1), s.view_far()), if fighting { 2.2 } else { b.cone })
 }
@@ -76,7 +78,7 @@ pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
         s.mobs[i].think = 0.1
         let (reach, cone) = s.outlook(i)
         let facing = wrap_pi(yaw_of(dx, dz) - s.mobs[i].yaw).abs() < cone || d < 1.6
-        s.mobs[i].sees = (s.foil >= 0 || !s.bent(C_HIDDEN) && !s.disguised()) && d < reach && facing && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+        s.mobs[i].sees = (s.foil >= 0 || !s.bent(C_HIDDEN) && !s.disguised() && !s.tucked(i, d)) && d < reach && facing && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
     }
     if s.mobs[i].sees {
         let ex = s.exposure(d)
@@ -189,6 +191,7 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
                 s.emit(.Notice, s.mobs[i].x, s.mobs[i].z, s.mobs[i].kind.to_f32(), 0.0)
                 return
             }
+            if s.tempted(i, dt) { return }
             if s.mobs[i].going {
                 if s.travel(i, b.walk, dt) { s.mobs[i].going = false; s.mobs[i].t = 0.0 }
             } else {
@@ -224,6 +227,7 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
             } else {
                 s.halt(i, dt)
                 if s.mobs[i].t < 0.5 { s.face(i, s.mobs[i].lx, s.mobs[i].lz, 6.0, dt) } else { s.mobs[i].yaw = wrap_pi(s.mobs[i].yaw + (s.mobs[i].t * 1.7).sin() * dt * 2.2) }
+                if s.mobs[i].t > 1.6 && (s.mobs[i].t - dt) <= 1.6 { let _ = s.relight(i) }
                 // Nothing here. Help whoever called, if they have lost it too.
                 if s.mobs[i].t > 1.2 && s.joined(i) { s.start_search(i) } else if s.mobs[i].t > 3.2 { s.give_up(i) }
             }
@@ -892,7 +896,7 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                 if !me.fresh() || s.god && s.friendly(b.owner.to_u64()) { continue }
                 let at = me.stood()
                 let (t, _o) = cut(b.x, b.z, b.dx, b.dz, stop, at.x, at.z, 0.34)
-                if t >= 0.0 && t <= near { let was = s.at; s.sit(i); s.emit(.Slip, s.me.x, s.me.z, 0.0, yaw_of(b.dx, b.dz)); s.sit(was) }
+                if t >= 0.0 && t <= near { let was = s.at; s.sit(i); s.slipped(b.dx, b.dz); s.sit(was) }
             }
             let hx = b.x + b.dx * near
             let hz = b.z + b.dz * near

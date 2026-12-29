@@ -59,7 +59,8 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   await raid(had, { hp: 60 }); s = await now();
 
   // A bandage: 3, or its square, or chosen with the D-pad and used with RB.
-  if (pad) { await press(15); await g.shot(`${out}/bar_${how}_next.jpg`); await press(15); await press(5); } else if (touch) await hit(CELL + 2); else await g.key('3');
+  if (pad) { await press(15); await g.shot(`${out}/bar_${how}_next.jpg`); await press(15); await press(15); await press(5); } // past the last place lies the pebble
+  else if (touch) await hit(CELL + 2); else await g.key('3');
   await step(20); await g.shot(`${out}/bar_${how}_mending.jpg`); await step(110); s = await now();
   check(s.n(BAND) === 2 && s.me.hp === 72 && s.n(TIN) === 2, 'a bandage from the bar', [s.n(BAND), s.me.hp, s.n(TIN)]);
   if (pad) { await press(15); await press(15); await press(5); } else if (touch) await hit(CELL + 4); else await g.key('5');
@@ -76,7 +77,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
 
   // The last bandage, with the button held on: it must not go on to a throw.
   await raid([[BAND, 1], [TIN, 2]], { hp: 40 });
-  if (pad) await press(15); // from the tin to the bandage
+  if (pad) { await press(15); await press(15); } // from the tin past the pebble to the bandage
   if (pad) { await page.evaluate(() => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 5, value: i === 5 ? 1 : 0 })) }]; }); await step(200); s = await now(); check(s.n(BAND) === 0 && s.n(TIN) === 2, 'the last bandage goes on, and the button held on throws nothing', [s.n(BAND), s.n(TIN)]); await g.shot(`${out}/bar_${how}_palm.jpg`); }
   if (!pad) { if (touch) await hit(CELL + 2); else await g.key('3'); await step(130); s = await now(); check(s.n(BAND) === 0, 'the last bandage', s.n(BAND)); if (!touch) { await g.key('3'); await step(20); s = await now(); check(s.me.heal <= 0, 'and then there is none'); } else check(!(await controls()).c[CELL + 2], 'its square goes away'); }
   if (pad) { await press(-1, 40); s = await now(); check(s.n(TIN) === 2, 'nor when it is let go', s.n(TIN)); }

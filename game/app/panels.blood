@@ -11,6 +11,7 @@ priv const HOURS: [str; 3] = ["Morning", "Late afternoon", "Dusk"]
 pub fn App.panels(mut a: App) {
     // Nothing dims a picture that is being composed.
     if a.screen == .Photo { a.photo_panel(); return }
+    if a.screen == .Colour { a.colour_panel(); return }
     // Behind these the raid goes on and the dodo walks, so nothing dims it.
     a.peek.turn(a.ui.dt)
     // Nor behind a counter in the Nest, which is in pieces round whoever keeps it.
@@ -746,6 +747,8 @@ priv fn App.settings_panel(mut a: App) {
     // In the heading, because below it every bit of room is taken.
     let (tw, th): (f32, f32) = if a.ui.small { (150.0, 41.0) } else { (180.0, 44.0) }
     if a.ui.button(3419, rect(b.x + b.w - tw - 44.0, b.y - th - (if a.ui.small { 1.0 } else { 7.0 }), tw, th), "Make it easier", GOLD, true) { a.open(.Sight); return }
+    let dw: f32 = if a.ui.small { 108.0 } else { 124.0 }
+    if a.ui.button(COLOUR_DOOR, rect(b.x + b.w - tw - dw - 52.0, b.y - th - (if a.ui.small { 1.0 } else { 7.0 }), dw, th), "Colour", INK2, true) { a.open(.Colour); return }
     // Gunfire and music are only choices where there are recordings to choose, and share a row. On a short screen the last two rows then share one too, so that every row stays big enough for a thumb.
     let either = a.taped || a.scored
     let more: f32 = if either { 1.0 } else { 0.0 }
@@ -762,8 +765,12 @@ priv fn App.settings_panel(mut a: App) {
         if guns != a.set.guns { a.set.guns = guns; a.cue(number(.Shot), 0.7, 0.0, sim.G_PISTOL.to_f32(), 0.0) }
     }
     let y = b.y + more * rh
-    a.set.music = a.ui.slider(701, rect(b.x, y + 1.0 * rh, b.w, rh - 3.0), "Music volume", a.set.music)
-    a.set.ambience = a.ui.slider(702, rect(b.x, y + 2.0 * rh, b.w, rh - 3.0), "Wind and sea", a.set.ambience)
+    a.set.music = a.ui.slider(701, rect(b.x, y + 1.0 * rh, half, rh - 3.0), "Music volume", a.set.music)
+    a.set.grade = a.ui.choice(GRADED, rect(b.x + half + 8.0, y + 1.0 * rh, half, rh - 3.0), "Colour grade", ["Off", "On"], a.set.grade)
+    a.set.ambience = a.ui.slider(702, rect(b.x, y + 2.0 * rh, half, rh - 3.0), "Wind and sea", a.set.ambience)
+    // The grain is part of the grade, so with that off there is nothing to choose.
+    if a.set.grade == 1 { let v = a.ui.choice(GRAINED, rect(b.x + half + 8.0, y + 2.0 * rh, half, rh - 3.0), "Film grain", ["On High and up", "On", "Off"], a.set.grain); if v != a.set.grain { a.want_grain(v) } }
+    else { let _ = a.ui.choice(GRAINED, rect(b.x + half + 8.0, y + 2.0 * rh, half, rh - 3.0), "Film grain", ["Off with the grade", "Off with the grade"], 0) }
     // The health bar has half a row: beside the interface size, or beside the shaking where PvP has that place.
     let split = a.linked && tight
     a.set.shake = a.ui.slider(703, rect(b.x, y + 3.0 * rh, if split { half } else { b.w }, rh - 3.0), "Camera shake", a.set.shake)
@@ -960,7 +967,7 @@ pub fn App.over(mut a: App) {
         a.ui.text(BODY, if small { 16.0 } else { 18.0 }, b.x + 28.0, y, n, DIM, q, .Left)
         a.ui.text(HEAD, if small { 17.0 } else { 20.0 }, b.x + half, y, v, CREAM, q, .Right)
     }
-    a.spoils(rect(b.x + half + 24.0, ry, bw - half - 48.0, rh * 5.0), if small { 44.0 } else { 58.0 })
+    if !void { a.spoils(rect(b.x + half + 24.0, ry, bw - half - 48.0, rh * 5.0), if small { 44.0 } else { 58.0 }) }
     // Under the table there is room for two lines, or one after a death: a proof before an errand.
     let y = ry + rh * 5.0 + (if small { 12.0 } else { 24.0 })
     if a.sim.tally.proofs != 0 {
@@ -974,15 +981,19 @@ pub fn App.over(mut a: App) {
     let h: f32 = if small { 46.0 } else { 58.0 }
     // Only a trip made alone is recorded.
     let film = a.wrong.can && !a.together() && !a.ropes.again
-    let fw = if film { (bw - 48.0) / 3.0 } else { 0.0 }
+    // While somebody else is still out there, their trip can be watched.
+    let eye = if a.together() && !sent && !film { a.next_eye(a.sim.home) } else { -1 }
+    let more = film || eye >= 0
+    let fw = if more { (bw - 48.0) / 3.0 } else { 0.0 }
     if a.ui.focus == 0 { a.ui.focus = 950 }
     if film { if a.ui.button(951, rect(b.x + 20.0, b.y + bh - h - 18.0, fw, h), "Watch it again", INK2, true) { a.fetch("watch", "last") } }
+    if eye >= 0 { if a.ui.button(3610, rect(b.x + 20.0, b.y + bh - h - 18.0, fw, h), "Watch the others", INK2, true) { a.chat.eye = eye; a.open(.Play); return } }
     // After a shared trip the others are one press away.
     let crew = a.company
-    let wide = bw - 40.0 - (if film { fw + 8.0 } else { 0.0 })
+    let wide = bw - 40.0 - (if more { fw + 8.0 } else { 0.0 })
     let nw = if crew { (wide - 8.0) * 0.5 } else { wide }
-    let on = crew && !sent && a.ui.button(952, rect(b.x + 20.0 + wide - nw, b.y + bh - h - 18.0, nw, h), "Go again", GOLD, true)
-    if a.ui.button(950, rect(b.x + 20.0 + (if film { fw + 8.0 } else { 0.0 }), b.y + bh - h - 18.0, nw, h), "Back to the Nest", if crew { INK2 } else { GOLD }, true) || on {
+    let on = crew && !sent && a.ui.button(952, rect(b.x + bw - 20.0 - nw, b.y + bh - h - 18.0, nw, h), "Go again", GOLD, true)
+    if a.ui.button(950, rect(b.x + 20.0 + (if more { fw + 8.0 } else { 0.0 }), b.y + bh - h - 18.0, nw, h), "Back to the Nest", if crew { INK2 } else { GOLD }, true) || on {
         let seat = a.sim.home
         // As if it had never been: that is the bargain with cheats.
         if void { a.sim.pro = a.chat.before[0].clone(); a.sim.go_home() } else { a.brought(); a.sim.go_home(); a.sim.forage() }

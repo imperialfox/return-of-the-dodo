@@ -45,7 +45,7 @@ pub fn Sim.save_text(s: Sim) -> str {
     if s.phase == .Raid {
         raid.push(RaidSave {
             map: s.world.map, seed: s.seed, t: s.t, hour: s.hour, rng: s.rng, me: s.me.clone(), mobs: s.mobs.clone(), caches: s.caches.clone(),
-            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, rig: .Some(Rig { kegs: s.kegs, traps: s.own_traps(), steam: s.steam }),
+            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, rig: .Some(Rig { kegs: s.kegs, traps: s.own_traps(), steam: s.steam, snuffed: .Some(s.snuffed) }),
         })
     }
     let body = std.json.encode(SaveBody { pro: s.pro.clone(), raid: move raid })
@@ -140,7 +140,7 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
             for i in 0..s.caches.len() { s.let_out(s.caches[i].x, s.caches[i].z) }
             s.fill_vaults()
         }
-        if d.raid[0].rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam } else if v >= 3 {
+        if d.raid[0].rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam; s.snuffed = g.out() } else if v >= 3 {
             // The same goes for the strongroom, which came later. The other rooms have had their things put in, and stay as they are.
             for i in 0..s.world.doors.len() {
                 if s.world.doors[i].key != 0 { continue }

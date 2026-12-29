@@ -22,12 +22,14 @@ pub struct Bar {
     pub said: f32
     /// The number key holding up a throw, from 0, or -1.
     pub held: i32
+    /// What the button throws once it has gone past the last place: a pebble, or a coconut as bait. 0 while it is on a place.
+    pub loose: u32
     /// What the mouse is over in the bag.
     pub over: Pick
 }
 
 /// A controller starts on the first thing to throw, because that is what its button always did.
-pub fn new_bar() -> Bar { Bar { at: 4, said: 0.0, held: -1, over: NOTHING } }
+pub fn new_bar() -> Bar { Bar { at: 4, said: 0.0, held: -1, loose: 0, over: NOTHING } }
 
 @derive(Copy)
 pub struct Cell { pub k: u64, pub b: Box }
@@ -79,10 +81,12 @@ pub fn App.bar_keys(mut a: App, dt: f32) {
     if a.ui.dev == .Pad {
         a.bar.held = -1
         a.pad.hurl = false
+        if a.bar.loose != 0 && !a.sim.throwable(a.bar.loose) { a.bar.loose = 0 }
         if a.pad.tap(15) { a.step_bar() }
         // Held on after the last bandage, the button must not go on to wind up a throw.
         if !a.pad.btn(5) { a.pad.palm = false }
-        if a.pad.tap(5) {
+        if a.pad.tap(5) && a.bar.loose != 0 { a.ready_loose() }
+        else if a.pad.tap(5) {
             let k = a.chosen()
             if k >= 0 { a.bar.at = k.to_u64(); a.pad.palm = !a.use_slot(k.to_u64()) }
         }
@@ -105,16 +109,20 @@ pub fn App.bar_keys(mut a: App, dt: f32) {
 /// On to the next thing carried.
 priv fn App.step_bar(mut a: App) {
     let now = a.chosen()
-    if now < 0 { a.remark("Nothing in the hotbar to use."); return }
-    for i in 1..=FREE {
-        let k = (now.to_u64() + i) % FREE
-        if a.stock_of(a.set.bar[k]) == 0 { continue }
-        a.bar.at = k
-        a.bar.said = 1.6
-        a.ui.clicks.push(1)
-        return
-    }
+    let extra = !a.sim.is_horde()
+    if now < 0 && !extra { a.remark("Nothing in the hotbar to use."); return }
+    a.bar.said = 1.6
+    a.ui.clicks.push(1)
+    // Past the last place come the things that need none: a pebble, then a coconut for bait.
+    let from: u64 = if a.bar.loose != 0 { 0 } else if now < 0 { FREE } else { now.to_u64() + 1 }
+    if a.bar.loose == sim.STONE && a.stock_of(sim.F_COCO) > 0 { a.bar.loose = sim.F_COCO; a.ready_loose(); return }
+    a.bar.loose = 0
+    for k in from..FREE { if a.stock_of(a.set.bar[k]) > 0 { a.bar.at = k; return } }
+    if extra { a.bar.loose = sim.STONE; a.ready_loose(); return }
+    for k in 0..FREE { if a.stock_of(a.set.bar[k]) > 0 { a.bar.at = k; return } }
 }
+
+priv fn App.ready_loose(mut a: App) { a.tell(sim.Order { deed: .Ready, a: .Pack, i: 0, b: .Pack, j: a.bar.loose.to_u64() }) }
 
 // ── where it is ──────────────────────────────────────────────────────────────────────
 
@@ -167,8 +175,11 @@ pub fn App.bar_cells(a: App) -> Vec<Cell> {
 
 /// Is the thing ready to throw one that has no place on the bar? Then it keeps a card of its own.
 pub fn App.loose_pot(a: App) -> bool {
-    let id = a.sim.ready_pot()
-    id != 0 && !a.set.bar.contains(id) && (a.ui.dev == .Mouse || a.ui.dev == .Pad && a.chosen() < 0)
+    let id = a.sim.ready_throw()
+    if id == 0 { return false }
+    if a.ui.dev == .Pad { return a.bar.loose != 0 || a.chosen() < 0 }
+    // A pebble is always to hand, so it keeps quiet until it is chosen, thrown, or might be wanted.
+    a.ui.dev == .Mouse && !a.set.bar.contains(id) && (id != sim.STONE || a.sim.pot == sim.STONE || a.sim.toss > 0.0 || a.sim.me.sneak)
 }
 
 // ── how it looks ─────────────────────────────────────────────────────────────────────
@@ -235,8 +246,8 @@ pub fn App.bar_up(mut a: App) {
     if cells.len() == 0 { return }
     let touch = a.ui.dev == .Touch
     let pad = a.ui.dev == .Pad
-    let ready = a.sim.ready_pot()
-    let pick = if pad { a.chosen() } else { -1 }
+    let ready = a.sim.ready_throw()
+    let pick = if pad && a.bar.loose == 0 { a.chosen() } else { -1 }
     let many: u32 = 0
     for id in a.set.bar { if a.stock_of(id) > 0 { many += 1 } }
     for c in cells {

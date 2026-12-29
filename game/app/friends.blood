@@ -156,7 +156,7 @@ priv fn App.region_called(mut a: App, typed: str) -> i32 {
 }
 
 /// Ask the page to do something about the party.
-priv fn App.ask_page(mut a: App, what: str) { a.chat.act = what.clone(); a.asks |= 1048576 }
+priv fn App.ask_page(mut a: App, what: str) { a.chat.act = what.clone(); a.asks |= 2097152 }
 
 // ── words on the screen ──────────────────────────────────────────────────────────────
 
@@ -443,7 +443,7 @@ pub fn App.about_friends(mut a: App, name: str, rest: str) -> Reply {
         let handle = false
         for i in 0..HANDLES.len() { if plain(HANDLES[i]) == rest { a.handle = i; handle = true } }
         if !handle { let _ = a.store_line("me", "name", rest) }
-        if !a.together() && a.company { a.asks |= 32768 }
+        if !a.together() && a.cli.from == .Crew { a.asks |= 64 } else if !a.together() && a.company { a.asks |= 32768 }
         return done(if a.together() { "You are ${a.called()} from the next trip on" } else { "You are ${a.called()}" })
     }
     if name == "colour" {

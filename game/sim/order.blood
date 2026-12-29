@@ -36,7 +36,7 @@ pub fn twirl(kind: u64) -> Order { order(.Twirl, .Pack, kind) }
 pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
     if o.deed == .Word { return s.spell(area_no(o.a), o.i, o.j) }
     if o.deed == .Call { return s.heed(o) }
-    if s.down > 0.0 && o.deed != .Abandon && o.deed != .Close && o.deed != .Mark { return false }
+    if s.down > 0.0 && o.deed != .Abandon && o.deed != .Close && o.deed != .Mark && o.deed != .Word && o.deed != .Call { return false }
     let has = o.i < s.area_len(o.a) && !s.hidden(o.a, o.i)
     match o.deed {
         .Shift => has && s.shift(o.a, o.i, o.b, o.j),
@@ -55,7 +55,7 @@ pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
         }
         .Ready => {
             let id = o.j.to_u32()
-            if id >= ITEM_COUNT || !is_pot(id) || bag_count(s.pro.pack, id) == 0 { return false }
+            if !s.throwable(id) { return false }
             s.pot = id
             true
         }

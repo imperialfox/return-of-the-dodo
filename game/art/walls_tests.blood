@@ -1,0 +1,75 @@
+/// The dodo and a wall: the south side of the first house, where there is no door.
+namespace art
+
+priv const X: f32 = -13.0
+
+/// A dodo that has walked north until something stopped it.
+priv fn walked(w: sim.World) -> sim.P2 { w.slide(sim.p2(X, 35.0), 0.0, -5.0, 0.36) }
+
+test "the rules say what a walker is up against" {
+    let w = sim.island()
+    let p = walked(w)
+    assert p.z > 32.0 && p.z < 33.0
+    let on = w.touch(p.x, p.z, 0.36, 0.0, -3.9)
+    assert on.gap < 0.03 && on.nz > 0.99 && on.into > 3.8 && on.vz.abs() < 0.01 && on.h > TALL
+    // At a slant it keeps what runs along the wall.
+    let slant = w.touch(p.x, p.z, 0.36, 2.0, -2.0)
+    assert (slant.vx - 2.0).abs() < 0.01 && slant.vz.abs() < 0.01 && (slant.into - 2.0).abs() < 0.05
+    // Going away from it, or standing off, nothing is lost.
+    assert w.touch(p.x, p.z, 0.36, 0.0, 3.0).vz == 3.0
+    let off = w.touch(p.x, p.z + 0.3, 0.36, 0.0, -3.0)
+    assert off.into == 0.0 && off.vz == -3.0 && off.gap > 0.25
+    assert w.touch(p.x, p.z + 1.5, 0.36, 0.0, -3.0).gap > 8.0
+}
+
+test "only a real bump counts, and one at a time" {
+    assert LOOSE.bump(3.9, false) > 0.3 && LOOSE.bump(9.0, true) > LOOSE.bump(5.9, false)
+    // On tiptoe, brushing by, and just after another.
+    assert LOOSE.bump(1.9, false) == 0.0 && LOOSE.bump(2.2, false) == 0.0
+    assert (Brace { since: 0.3, ..LOOSE }).bump(5.9, false) == 0.0
+    // Already leaning on it, only throwing itself at it does it.
+    let on = Brace { free: 0.0, into: 0.0, ..LOOSE }
+    assert on.bump(3.9, false) == 0.0 && on.bump(9.0, true) > 0.9
+}
+
+test "straight in it pushes, along it walks" {
+    assert pushing(3.9, 0.0, 0.0) > 0.99 && pushing(1.9, 0.0, 0.0) > 0.99
+    assert pushing(2.0, 3.4, 0.0) < 0.05 && pushing(0.0, 0.0, 0.0) == 0.0
+}
+
+/// Seconds of the same thing, at 60 pictures a second.
+priv fn lasts(mut c: Scene, mut s: sim.Sim, secs: f32) { for _i in 0..(secs * 60.0).to_u32() { s.ticks += 1; c.build(mut s, 1.0, 1.0 / 60.0, 0.0, 0.0) } }
+
+test "bump, push, let go, lean" {
+    let c = Scene.new()
+    let s = sim.Sim.new(5)
+    s.world = sim.island()
+    s.phase = .Raid
+    s.mobs.clear()
+    let p = walked(s.world)
+    s.me.x = p.x; s.me.z = p.z + 1.5; s.me.px = s.me.x; s.me.pz = s.me.z
+    s.me.yaw = sim.PI
+    s.me.vz = -3.9
+    lasts(mut c, mut s, 0.2)
+    assert c.knocks.len() == 0
+    s.me.z = p.z; s.me.pz = p.z
+    lasts(mut c, mut s, 0.5)
+    assert c.knocks[0].hard > 0.3 && !c.knocks[0].foot && c.knocks[0].stuff == .Wood
+    assert c.sways[s.home].brace.press > 0.9
+    // Held down for long, the feet stop being heard.
+    lasts(mut c, mut s, 6.0)
+    let bumps: u32 = 0
+    for q in c.knocks { if !q.foot { bumps += 1 } }
+    assert bumps == 1
+    s.me.vz = 0.0
+    // Face to the wall it only stands there; with its back to it, it leans.
+    lasts(mut c, mut s, 4.0)
+    assert c.sways[s.home].brace.press < 0.01 && c.sways[s.home].brace.rest < 0.01
+    s.me.yaw = 0.0
+    lasts(mut c, mut s, 4.0)
+    assert c.sways[s.home].brace.rest > 0.95
+    // And is off again at once.
+    s.me.vz = 3.9; s.me.z += 1.0; s.me.pz = s.me.z
+    lasts(mut c, mut s, 0.35)
+    assert c.sways[s.home].brace.rest < 0.05
+}

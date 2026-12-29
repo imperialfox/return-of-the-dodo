@@ -32,6 +32,10 @@ pub struct Party {
     pub notes: Vec<str>
     /// What was said, and done to everybody.
     pub lines: Vec<Line>
+    /// What somebody whose trip is over is half way through saying, and up to which tick they have been read. Nobody waits for their turns, so their words
+    /// are picked out as they come in, and are no part of the truth.
+    pub murmur: Vec<Vec<u8>>
+    pub read: Vec<u64>
     /// What everybody set out with, for starting over. Empty if that cannot be done.
     pub kits: Vec<Profile>
     /// Everybody as they were on the last `KEEP` ticks of the truth, the newest last: what a screen can show of the others without guessing.
@@ -45,10 +49,11 @@ pub fn new_party(move truth: Sim) -> Party {
     let n = truth.crew()
     let turns: Vec<Vec<Turn>> = []
     let last: Vec<Turn> = []
-    for _i in 0..n { turns.push([]); last.push(quiet_turn()) }
+    let murmur: Vec<Vec<u8>> = []
+    for _i in 0..n { turns.push([]); last.push(quiet_turn()); murmur.push([]) }
     let past: Vec<Vec<Player>> = []
     past.push(truth.everybody())
-    Party { past: move past, truth: move truth, turns: move turns, last: move last, gone: Vec.filled<bool>(n, false), hold: false, news: false, events: [], notes: [], lines: [], kits: [], mark: 0, mark_at: 0 }
+    Party { past: move past, truth: move truth, turns: move turns, last: move last, gone: Vec.filled<bool>(n, false), hold: false, news: false, events: [], notes: [], lines: [], murmur: move murmur, read: Vec.filled<u64>(n, 0), kits: [], mark: 0, mark_at: 0 }
 }
 
 priv fn Sim.everybody(s: Sim) -> Vec<Player> {
@@ -141,10 +146,24 @@ pub fn Party.hear(mut p: Party, seat: u64, from: u64, words: [u32]) -> bool {
             p.turns[seat].push(turn.clone())
             next += 1
             p.news = true
-        }
+        } else if tick >= p.read[seat] && !p.truth.live(seat) { p.overhear(seat, turn); p.read[seat] = tick + 1 }
         tick += 1
     }
     true
+}
+
+/// The words in a turn of somebody whose trip is over.
+priv fn Party.overhear(mut p: Party, seat: u64, turn: Turn) {
+    for o in turn.orders {
+        if o.deed != .Word { continue }
+        for c in [o.i, o.j] {
+            if c >= 32 && c <= 126 && p.murmur[seat].len() < SAYING { p.murmur[seat].push(c.to_u8()); continue }
+            let text = std.text.from_utf8_lossy(p.murmur[seat])
+            p.murmur[seat].clear()
+            if text.len() > 0 && p.lines.len() < 200 { p.lines.push(Line { about: Word { who: seat, to: area_no(o.a), what: 0, n: 0 }, text: move text }) }
+            break
+        }
+    }
 }
 
 /// A player has gone for good. Every copy must be told after the same last turn.
@@ -181,7 +200,7 @@ pub fn Party.settle(mut p: Party, mut guess: Sim) {
         if !ready { break }
         let now = p.all_at(0)
         // Some copies may have heard what the finished did since, and some not. It counts for nothing in any.
-        for i in 0..now.len() { if !p.truth.live(i) { now[i] = quiet_turn() } }
+        for i in 0..now.len() { if p.turns[i].len() > 0 { p.read[i] = p.truth.ticks + 1 }; if !p.truth.live(i) { let was = now[i].clone(); if p.turns[i].len() > 0 { p.overhear(i, was) }; now[i] = quiet_turn() } }
         // Every copy reaches this on the same tick: the one after the last turn heard.
         for i in 0..p.turns.len() {
             let away = now[i].away || p.gone[i] && p.turns[i].len() == 0

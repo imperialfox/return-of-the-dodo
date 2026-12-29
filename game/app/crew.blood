@@ -55,7 +55,7 @@ pub fn App.part(mut a: App) {
 
 /// Who is about, as the host has just heard it. False if this is no time for it.
 pub fn App.meet(mut a: App, got: Lobby) -> bool {
-    if a.sim.phase != .Base || a.kept.len() > 0 || a.together() || got.seats.len() > sim.CREW || a.screen != .Crew && !a.company { return false }
+    if a.sim.phase != .Base || a.kept.len() > 0 || a.together() || got.seats.len() > sim.CREW || a.screen != .Crew && !(a.screen == .Line && a.cli.from == .Crew) && !a.company { return false }
     // Said once, when it changes, to somebody who is not looking at the panel.
     if a.screen != .Crew && got.me < 9 && got.seats.len() == a.lobby.seats.len() {
         for i in 0..got.seats.len() { if i.to_u32() != got.me && got.seats[i].state == 1 && a.lobby.seats[i].state == 0 { a.toasts.push(Toast { text: "${a.name_of(i)} is ready to go. Up the hatch, then \"Go together\".", t: 0.0 }) } }

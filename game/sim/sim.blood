@@ -8,7 +8,7 @@ pub fn Sim.new(seed: u64) -> Sim {
         world: move w, defs: item_table(), nav: Nav.new(), pro: new_profile(), phase: .Base, t: 0.0, seed,
         rng: Rng.new(seed), hour: 0, me: new_player(at), mobs: [], shots: [], caches: [], events: [], notes: [],
         focus: .None, focus_i: 0, open: -1, boat: 999.0, paid: false, exit: -1, exit_t: 0.0,
-        tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, kegs: 0, traps: [], steam: COLD, last_zone: -1, dirty: true, ticks: 0, god: false, endless: false, cheat: FAIR_PLAY, puts: [], pvp: false, past: [], seen: [],
+        tally: blank_tally(), visited: Vec.filled<bool>(16, false), doors: 0, kegs: 0, traps: [], steam: COLD, snuffed: 0, last_zone: -1, dirty: true, ticks: 0, god: false, endless: false, cheat: FAIR_PLAY, puts: [], pvp: false, past: [], seen: [],
         pots: [], patches: [], pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, swing: 0, swings: 0, span: 0.0, land: 0.0, shoves: [], foe_pot: 0.0, foil: -1, acting: 0, blame: -1, scents: [],
         seats: [], at: 0, home: 0, after: [], away: [], down: 0.0, lift: 0.0, stun: 0.0, lift_who: 0, host_level: 1, host_tweaks: 0, host_raids: 0, horde: [], house: new_house(),
     }
@@ -52,6 +52,7 @@ pub fn Sim.deploy(mut s: Sim, seed: u64) {
     s.traps.clear()
     s.puts.clear()
     s.steam = COLD
+    s.snuffed = 0
     s.fill_caches()
     s.fill_posts()
     s.fill_vaults()
@@ -108,6 +109,7 @@ pub fn Sim.go_home(mut s: Sim) {
     s.kegs = 0
     s.traps.clear()
     s.steam = COLD
+    s.snuffed = 0
     s.open = -1
     s.exit = -1
     s.forget_first()
@@ -458,6 +460,7 @@ pub fn Sim.find_focus(mut s: Sim) {
         if k == 0 && s.boat > 900.0 && best > 0.6 { s.focus = .Bell }
         if k == 2 && !s.paid { s.focus = .Pay }
     }
+    s.find_nook()
     s.find_fallen()
 }
 
@@ -493,6 +496,8 @@ pub fn Sim.act(mut s: Sim) {
         .Door => if s.horde.len() > 0 { s.buy_gate(s.focus_i) } else { s.unlock(s.focus_i) }
         .Trap => { s.lift_trap(s.focus_i) }
         .Works => { s.start_works() }
+        .Hide => if s.me.hid is .Some(_) { s.get_out() } else { s.get_in(s.focus_i) }
+        .Lantern => { s.snuff(s.focus_i, true) }
         // Pressing again out of impatience does not start over.
         .Friend => if s.lift <= 0.0 || s.lift_who != s.focus_i { s.lift = 0.001; s.lift_who = s.focus_i }
         // Stations open panels, which belong to the interface. The mill's are shops with no panel.

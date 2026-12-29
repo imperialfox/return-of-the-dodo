@@ -73,7 +73,7 @@ pub fn App.line_keys(mut a: App) -> bool {
         if a.ui.dev != .Mouse && (a.cli.text.len() > 0 || a.cli.lines.len() > 0) { a.cli.lines.clear(); a.retype(""); a.ui.clicks.push(1) } else { a.close() }
         return true
     }
-    if a.screen != .Play && a.screen != .Lab && a.screen != .Pause && a.screen != .Title { return false }
+    if a.screen != .Play && a.screen != .Lab && a.screen != .Pause && a.screen != .Title && a.screen != .Crew { return false }
     for k in [49u32, 56] { if (a.pad.raw_hits >> k) & 1 == 1 && !a.set.keys.contains(k) { a.open_line(); return true } }
     false
 }
@@ -177,7 +177,7 @@ pub fn App.carry_out(mut a: App, text: str) {
         a.ui.clicks.push(1)
         return
     }
-    if a.screen == .Line { a.open(if a.cli.from == .Title { .Title } else { .Play }) }
+    if a.screen == .Line { a.open(if a.cli.from == .Title || a.cli.from == .Crew && a.lobby.seats.len() > 0 { a.cli.from } else { .Play }) }
     a.hear()
     if r.say.len() > 0 { a.report(r.say) }
 }
