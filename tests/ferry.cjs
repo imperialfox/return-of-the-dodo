@@ -67,10 +67,11 @@ const data = (n) => fs.readFileSync(path.join(__dirname, 'data', n), 'utf8').tri
 
   // The way back.
   await c.hit(610); await c.step(3); await c.hit(1601); await c.step(1); await c.hit(1620); await c.hit(1651); check(await until(c, () => dodo.state[6] === 0) && has(await text(c), 'cash') === has(mine, 'cash'), 'going back brings the old game back');
+  check(/Back you go/.test(await says(c)), 'and says so', await says(c));
 
   // The Nest leads there as well.
   if ((await state(c))[0] === S.Pause) await c.hit(600); await c.page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -5, 1.4, 0, 0)); await c.step(20);
-  if (pad) await c.press(2, 4); else if (touch) { const { c: q } = await c.controls(), b = q[2004]; await (b ? c.tap(b[0] + b[2] / 2, b[1] + b[3] / 2) : c.key('f', 4)); } else await c.key('f', 4);
+  if (pad) await c.press(0, 4); else if (touch) await c.hit(2064); else await c.key('f', 4);
   check((await state(c))[0] === S.Nest, 'the nest opens', await state(c)); await shot(c, 'nest'); await c.hit(3664); check(await until(c, () => dodo.ferry.desk.sent === 2), 'and makes a code too');
 
   // Every old save makes the trip too.

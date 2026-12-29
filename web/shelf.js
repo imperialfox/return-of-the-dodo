@@ -122,7 +122,7 @@ export class Shelf {
         if (!h.give(0, s.text)) { h.say(11); return; }
         // The moment may belong to a trip that is already over, or to another one: then that one is recorded anew, as one gone back to.
         const seed = /"raid":\[\{.*?"seed":"?(\d+)/.exec(s.text)?.[1];
-        if (this.now?.seed === seed) this.now.back = (this.now.back || 0) + 1; else this.went = seed;
+        if (this.now && this.now.seed === seed) this.now.back = (this.now.back || 0) + 1; else this.went = seed;
         h.say(10); h.store.save(h.take(0)).catch(() => {});
         return;
       }
