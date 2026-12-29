@@ -20,9 +20,14 @@ pub struct Fun {
     hush: f32, lately: f32
     /// What each seat was last seen doing, since when, and how much of that has been drawn: 1 the start, 2 the fall.
     seen: Vec<(u32, u64, u32)>
+    /// Where each seat stood in the last picture.
+    at: Vec<(f32, f32)>
 }
 
-pub fn no_fun() -> Fun { Fun { pranks: [], pairs: [], hush: 0.0, lately: 0.0, seen: [] } }
+pub fn no_fun() -> Fun { Fun { pranks: [], pairs: [], hush: 0.0, lately: 0.0, seen: [], at: [] } }
+
+/// Where that seat is, or right here if nobody has seen it.
+fn Fun.where_is(f: Fun, seat: u64, x: f32, z: f32) -> (f32, f32) { if seat < f.at.len() { f.at[seat] } else { (x, z) } }
 
 /// They touch at this distance between their middles, and have parted at that one.
 const TOUCHING: f32 = 0.78
@@ -54,6 +59,7 @@ fn Scene.meetings(mut c: Scene, s: sim.Sim, px: f32, pz: f32, dt: f32) {
         if !s.me.dead && s.down <= 0.0 && !(s.me.hid is .Some(_)) { who.push(Walker { seat: here, x: px, z: pz, vx: s.me.vx, vz: s.me.vz, look: s.pro.look }) }
         for g in c.guests { who.push(Walker { seat: g.seat, x: g.me.x, z: g.me.z, vx: g.me.vx, vz: g.me.vz, look: g.pro.look }) }
     }
+    for q in who { while c.fun.at.len() <= q.seat { c.fun.at.push((9999.0, 9999.0)) }; c.fun.at[q.seat] = (q.x, q.z) }
     for i in 0..who.len() { for j in i + 1..who.len() { c.meet(s, who[i], who[j], here) } }
 }
 
@@ -123,11 +129,23 @@ fn Scene.prank(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, calm
     let what = if wrong { p.what - sim.WRONG } else { p.what }
     if was.2 == 0 {
         was.2 = 1
-        if t < 0.5 && c.fun.pranks.len() < 8 { c.fun.pranks.push(Prank { what, seat, x, z, hard: 1.0 }) }
+        if t < 0.5 && what != sim.FIVED && what != sim.HUGGED && c.fun.pranks.len() < 8 { c.fun.pranks.push(Prank { what, seat, x, z, hard: 1.0 }) }
     }
     // The flap comes to nothing at the same moment as it would have gone wrong.
+    let greets = what == sim.FIVED || what == sim.HUGGED
+    if greets && was.2 == 1 && t >= 0.30 {
+        was.2 = 3
+        c.squash = if what == sim.FIVED { 0.7 } else { 0.4 }
+        // The two of them make one noise.
+        if seat < p.with && t < 0.8 {
+            let (tx, tz) = c.fun.where_is(p.with, x, z)
+            let (mx, mz) = ((x + tx) * 0.5, (z + tz) * 0.5)
+            for i in 0..(if what == sim.FIVED { 6u32 } else { 3 }) { c.moult(s.pro.look, i, mx, y + 0.95, mz, 1.6) }
+            if c.fun.pranks.len() < 8 { c.fun.pranks.push(Prank { what, seat, x: mx, z: mz, hard: 1.0 }) }
+        }
+    }
     let falls = if what == sim.PLAYING_DEAD { 0.26 } else if wrong { SLIPS + 0.24 } else if what == sim.FLAPPING { 1.5 } else { 99.0 }
-    if was.2 == 1 && t >= falls {
+    if (was.2 == 1 || was.2 == 3) && t >= falls {
         was.2 = 2
         c.squash = 1.0
         if t < falls + 0.5 {

@@ -644,6 +644,7 @@ priv fn App.keys(mut a: App) {
 
 /// After an interact press: stations open their panels.
 priv fn App.acted(mut a: App) {
+    if a.sim.focus == .None && a.screen == .Play && a.take_up() { return }
     if a.sim.phase != .Base || a.sim.focus != .Station || a.screen != .Play { return }
     let k = a.sim.world.stations[a.sim.focus_i].kind
     if k >= sim.THEIRS { a.toasts.push(Toast { text: "That stash is ${a.name_of((k - sim.THEIRS).to_u64())}'s. Yours has your things in it.", t: 0.0 }); return }

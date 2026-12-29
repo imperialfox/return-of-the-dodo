@@ -375,6 +375,9 @@ export class Sound {
     else if (what === 51) { thud(0.9 * b); feathers(0.5, 0.3, 0.02); say(0.12 * b, 520, 300, 0.16, 0.06); }
     else if (what === 1) { say(0.13, 660, 940, 0.09, 0.05); say(0.12, 760, 1080, 0.12, 0.2); }
     else if (what === 7) { for (let i = 0; i < 9; i++) feathers(0.75 - i * 0.03, 0.07, 0.3 + i * 0.125); say(0.13, 480, 1050, 0.5, 0.75); }
+    else if (what === 13 || what === 14) say(0.12, 600, 900, 0.13, 0.1);
+    else if (what === 15) { this.hiss(o, 'bandpass', 1900 * j, 900, 0.8, 0.05, 1.4, 0, 0.002); thud(0.5); say(0.15, 800, 1300, 0.09, 0.12); this.squawk(v * 0.13, p, 950, 1450, 0.1, 0.24); }
+    else if (what === 16) { feathers(0.8, 0.5); say(0.12, 420, 330, 0.4, 0.15); this.squawk(v * 0.1, p, 520, 390, 0.45, 0.3); }
     else if (what === 9) say(0.12, 820, 1150, 0.08, 0.15);
     else if (what === 10) say(0.2, 980, 210, 0.5, 0);
     else if (what === 12) { feathers(0.6, 0.3); say(0.13, 330, 420, 0.28, 0.2); }

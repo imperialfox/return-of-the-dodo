@@ -6,7 +6,7 @@ priv fn after(mut a: App, secs: f32) {
 
 test "the wheel reads the way it is pulled" {
     assert spoke_at(0.0, 0.0) == -1 && spoke_at(20.0, 20.0) == -1
-    assert spoke_at(0.0, -80.0) == 0 && spoke_at(80.0, -80.0) == 1 && spoke_at(80.0, 0.0) == 2 && spoke_at(0.0, 80.0) == 4 && spoke_at(-80.0, 0.0) == 6 && spoke_at(-80.0, -80.0) == 7
+    assert spoke_at(0.0, -80.0) == 0 && spoke_at(60.0, -80.0) == 1 && spoke_at(80.0, -30.0) == 2 && spoke_at(0.0, 80.0) == 5 && spoke_at(-80.0, -30.0) == 8 && spoke_at(-60.0, -80.0) == 9
     for q in SPOKES { assert sim.is_emote(q.0) }
 }
 
@@ -76,4 +76,37 @@ test "in the Nest the others see it, and only new ones" {
     // Another machine may say anything.
     sam.tag = "3;;0;4;;99;7"
     assert a.meet(seen_with(me, sam)) && a.scene.guests[0].pose.what == 12
+}
+
+test "a high five needs two, near each other, and both willing" {
+    let q = two()
+    let at = q.a.sim.spot(1)
+    assert sim.dist(q.a.sim.me.x, q.a.sim.me.z, at.x, at.z) < sim.REACHES
+    q.a.show_off(sim.ASKS_FIVE)
+    on(mut q, 20)
+    assert q.b.sim.house.poses[0].what == sim.ASKS_FIVE && q.a.asked() is .None
+    let .Some(w) = q.b.asked() else { assert false; return }
+    assert w.0 == 0 && w.1 == sim.ASKS_FIVE && q.b.take_up()
+    on(mut q, 20)
+    for i in 0..2u64 { assert q.a.sim.house.poses[i].what % sim.WRONG == sim.FIVED && q.a.sim.house.poses[i].with == 1 - i && q.b.sim.house.poses[i].what == q.a.sim.house.poses[i].what }
+    on(mut q, 260)
+    assert q.a.sim.house.poses[0].what == 0 && q.b.sim.house.poses[1].what == 0 && !q.a.take_up()
+    // Asking for different things gets neither.
+    q.a.show_off(sim.ASKS_FIVE)
+    q.b.show_off(sim.ASKS_HUG)
+    on(mut q, 20)
+    assert q.a.sim.house.poses[0].what == sim.ASKS_FIVE && q.a.sim.house.poses[1].what == sim.ASKS_HUG
+    // Nor can anybody help themselves to one.
+    q.a.tell(sim.call(sim.CALL_EMOTE, 0, sim.HUGGED.to_u64()))
+    on(mut q, 5)
+    assert q.a.sim.house.poses[0].what == sim.ASKS_FIVE
+}
+
+test "the friend in the try takes a wing held out" {
+    let a = App.new(11)
+    assert a.try_out("friends")
+    a.show_off(sim.ASKS_HUG)
+    let met = false
+    for _i in 0..400u32 { after(mut a, 0.02); a.greet_guests(); if a.sim.house.poses[0].what == sim.HUGGED && a.scene.guests[0].pose.what == sim.HUGGED { met = true } }
+    assert met
 }
