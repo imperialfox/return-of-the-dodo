@@ -9,19 +9,23 @@ import { Wire } from './wire.js';
 import { Gauge } from './gauge.js';
 import { Tape, Meter } from './tape.js';
 import { Shelf } from './shelf.js';
+import { Ferry } from './ferry.js';
 import { Store, download, pickFile } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game'), probe = $('safe');
 const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
-const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29, TEXT = new Set([2, 3, 13, WIKI, WRONG, SHELF, LINE]); // the screens that have a text box, now and then or always
-const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, 13: ['Name: rifle, bandage, scope', 'Find an item'], [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
+const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29, FERRY = 31, TEXT = new Set([2, 3, 13, WIKI, WRONG, SHELF, LINE, FERRY]); // the screens that have a text box, now and then or always
+const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, 13: ['Name: rifle, bandage, scope', 'Find an item'], [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [FERRY]: ['Code', 'The code from the other device'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
 const LADDER = [[3, 1], [3, 0.86], [3, 0.74], [3, 0.62], [3, 0.5], [2, 0.5], [1, 0.45], [0, 0.3]]; // which of LEVELS, and its share of the dots
-const CHOSEN = [, 3, 1, 0, 2, 4, 5]; // the level each setting stands for; High and Low were there first
+const EASE = [1, 0.86, 0.74, 0.62, 0.5]; // on a level somebody chose, only the dots give way in a busy moment, never an effect
+const CHOSEN = [, 3, 1, 0, 2, 4, 5, 2]; // the level each setting stands for; High and Low were there first
+const DECK = 7, DECK_DOTS = 1.1e6; // the Steam Deck's own level: Balanced, dot for dot on its screen of 1280 by 800
+const ASLEEP = 5000; // no picture for this long means the machine slept or the page was covered
 const SIXTY = 1000 / 60, FAST = 1000 / 120, FAST_FLOOR = 4; // the last rung worth stepping down to for more than 60 a second
 const GENTLE = 2; // down to here the softening is hard to see, so a few late pictures are reason enough
 const LOOK = 45, FEW = 5; // pictures looked at together, and how many of them may come late
@@ -35,6 +39,7 @@ class Host {
     this.store = await Store.open();
     this.sound = new Sound();
     this.canvas = canvas;
+    this.deck = this.onDeck();
     this.ask = $('ask');
     this.ask.addEventListener('input', () => { if (this.g && !this.g.broken) this.give(2, this.ask.value); });
     // A phone's Enter only puts the keyboard away, so the command line is told in so many words.
@@ -49,9 +54,15 @@ class Host {
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
     this.reach();
-    this.last = performance.now(); this.due = 0; this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
+    this.last = performance.now(); this.due = 0; this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); this.ferry = new Ferry(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
+  }
+
+  /** Is this a Steam Deck showing the game on its own screen? A browser there says only Linux, so the size of the screen has to tell. It may be reported on its side, or scaled. */
+  onDeck() {
+    const [a, b] = [screen.width, screen.height].map((v) => Math.round(v * devicePixelRatio)).sort((p, q) => q - p);
+    return /Linux/.test(navigator.userAgent) && !/Android|CrOS/.test(navigator.userAgent) && Math.abs(a - 1280) < 3 && Math.abs(b - 800) < 3;
   }
 
   /** While loading, before the game's own weight can hide it, see whether the screen refreshes faster than 60 times a second. */
@@ -133,6 +144,7 @@ class Host {
     if (asks & 512) { const ok = await this.tape?.wrong(JSON.parse(this.take(7))); this.say(ok ? 6 : 7); }
     if (asks & 1024) this.shelf.tell();
     if (asks & 2048) await this.shelf.obey(JSON.parse(this.take(9)));
+    if (asks & 524288) await this.ferry.obey(JSON.parse(this.take(20)));
     if (asks & 4096) navigator.clipboard?.writeText(this.post.link()).catch(() => {});
     if (asks & 65536) this.store.put('night', this.take(12)).catch(() => {});
     if (asks & 131072) this.snap();
@@ -151,19 +163,24 @@ class Host {
     // Broken outside the loop, by a key in a text box for one: that must not look like a game that merely stopped listening.
     if (this.g.broken) { this.broke(new Error(this.g.why || 'The game stopped.')); return; }
     requestAnimationFrame((t) => this.loop(t));
-    // Saver never draws more than 60 a second, to keep a phone with a faster screen cool.
+    // A limit the player set, and Saver never draws more than 60 a second, to keep a phone with a faster screen cool.
     // It keeps a time the next picture is due, so that a screen of 75 or 90 a second still gets its 60 and not every other one.
     // A picture that is on time sets the clock by it, or a screen that is a hair off 60 or 120 would skip a beat now and then.
-    if (this.state?.[4] === 3) { if (now < this.due - 2) return; this.due = (Math.abs(now - this.due) < 1 ? now : Math.max(this.due, now - SIXTY)) + SIXTY; }
+    const every = this.every();
+    if (every) { if (now < this.due - 2) return; this.due = (Math.abs(now - this.due) < 1 ? now : Math.max(this.due, now - every)) + every; }
     const gap = now - this.last, dt = Math.min(gap / 1000, 0.1);
     this.last = now;
     if (document.hidden || this.lost) return;
     const t = performance.now();
-    try { this.frame(dt, false); } catch (e) { this.note(() => this.gauge.broke(e)); this.broke(e); return; }
+    // A Steam Deck put to sleep in the middle of a trip never says that the page was hidden. It wakes to a paused game.
+    try { this.frame(dt, gap > ASLEEP); } catch (e) { this.note(() => this.gauge.broke(e)); this.broke(e); return; }
     this.meter.picture(now, gap);
     this.note(() => { const busy = performance.now() - t; this.gauge.picture(now, busy); this.gauge.after(busy); });
     this.pace(dt, performance.now() - t);
   }
+
+  /** The least time between two pictures, in milliseconds, or 0 where the screen decides. */
+  every() { const cap = this.state?.[16] || 0; return Math.max(cap ? 1000 / cap : 0, this.state?.[4] === 3 ? SIXTY : 0); }
 
   /** Measuring is a guest here: if it ever fails, it is shown out and play goes on. */
   note(work) { if (this.gauge) try { return work(); } catch (e) { console.warn('measuring stopped', e); this.gauge = null; } }
@@ -188,10 +205,11 @@ class Host {
     this.input.f.set([...this.meter.show, this.far ?? -1, document.hasFocus() ? 1 : 0, this.post?.rough?.kind || 0], 56);
     if (this.tape?.can) this.input.w[8] |= 32;
     if (params.has('brief')) this.input.w[8] |= 64; // for tests that are about something else: no opening
+    if (this.deck) this.input.w[8] |= 128 | (this.quick > 7 ? 256 : 0);
     f.view.set(this.input.f); k.view.set(this.input.w);
     const detail = this.level(this.state?.[4])[0]; if (detail !== this.detail) { this.detail = detail; g.guard(() => g.x.dodo_detail(g.h, detail)); }
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 16).data; this.state = Array.from(st.subarray(0, 16)); this.r.wire = st[15] === 1;
+    const st = g.words('state', 2, 32).data; this.state = Array.from(st.subarray(0, 17)); this.r.wire = st[15] === 1;
     this.r.map = this.r.maps[st[9]] || this.r.maps[0];
     if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
@@ -236,17 +254,17 @@ class Host {
     return true;
   }
 
-  /** Which of LEVELS to draw at, and its share of the dots: the player's choice, or how far Automatic has eased down. */
-  level(quality) { return quality ? [CHOSEN[quality], LEVELS[CHOSEN[quality]].share] : LADDER[this.rung]; }
+  /** Which of LEVELS to draw at, and its share of the dots: the player's choice, eased a little while pictures come late, or how far Automatic has gone down. */
+  level(quality) { return quality ? [CHOSEN[quality], EASE[Math.min(this.rung, EASE.length - 1)]] : LADDER[this.rung]; }
 
   draw(w, h, quality) {
     const r = this.r, dpr = Math.min(devicePixelRatio || 1, 3), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
     // The world has a budget of its own; the interface is always drawn at the screen's full size.
-    const [fx, share] = this.level(quality);
+    const [fx, part] = this.level(quality), share = quality ? LEVELS[fx].share : part;
     // Four samples a dot at the richest levels take more memory than a phone's browser lets a page have.
-    const budget = 2.4e6 * (matchMedia('(pointer: coarse)').matches ? Math.min(share, 1.5) : share);
+    const budget = quality === DECK ? DECK_DOTS * part : 2.4e6 * (matchMedia('(pointer: coarse)').matches ? Math.min(share, 1.5) : share) * (quality ? part : 1);
     // Screens with room to spare get more than one drawn pixel per shown one, for finer edges.
-    r.quality = fx; r.scale = Math.min(LEVELS[fx].top, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
+    r.quality = fx; r.scale = Math.min(quality === DECK ? 1 : LEVELS[fx].top, Math.round(Math.sqrt(budget / (cw * ch)) * 50) / 50);
     const timed = this.note(() => this.gauge.start(r.gl));
     r.draw(this.g.picture(), cw, ch);
     if (timed) this.note(() => this.gauge.stop(r.gl));
@@ -257,7 +275,7 @@ class Host {
   /** Judge the screen and the card from the beginning, at the best picture. */
   afresh() {
     this.times = []; this.ours = this.rung = this.since = this.quiet = this.first = 0; this.stuck = false;
-    this.wait = CALM; this.again = AGAIN; this.rose = this.settled = false; this.fast = this.quick > 7;
+    this.wait = CALM; this.again = AGAIN; this.rose = this.settled = false; this.fast = this.quick > 7 && !this.state?.[4] && this.every() < SIXTY * 0.9;
   }
 
   /** Has the player tapped, clicked or typed here yet? */
@@ -273,16 +291,18 @@ class Host {
    * `busy` is how much of the frame was our own work, in milliseconds.
    */
   pace(dt, busy = 0) {
-    if (this.state?.[4] !== 0) return;
+    const setting = this.state?.[4] ?? 0, chosen = setting !== 0;
+    if (setting !== this.judged) { this.judged = setting; this.afresh(); } // another level is another picture
     this.times.push(dt);
     if (busy > SIXTY * 0.7) this.ours++; // late because of our own work: a softer picture would not have helped
     if (this.times.length < LOOK) return;
     const spent = this.times.reduce((a, b) => a + b, 0);
     this.times.sort((a, b) => a - b);
-    const mid = this.times[27] * 1000;
-    if (this.times[4] * 1000 < SIXTY * 0.8 && !this.settled) this.fast = true;
-    const reach = this.fast && this.rung <= FAST_FLOOR, goal = reach ? FAST : SIXTY, last = reach ? FAST_FLOOR : LADDER.length - 1;
-    const late = this.times.filter((v) => v * 1000 > goal * 1.5).length - this.ours;
+    // Held to 60 on a screen of 90, pictures wait one refresh and two by turns, so then the usual wait is what they average, a few stumbles aside.
+    const every = this.every(), mid = (every ? this.times.slice(0, LOOK - 4).reduce((a, b) => a + b, 0) / (LOOK - 4) : this.times[27]) * 1000;
+    if (this.times[4] * 1000 < SIXTY * 0.8 && !this.settled && !chosen && every < SIXTY * 0.9) this.fast = true; // more than 60 is only worth giving something up for on Automatic
+    const reach = this.fast && this.rung <= FAST_FLOOR, goal = Math.max(reach ? FAST : SIXTY, every), last = chosen ? EASE.length - 1 : reach ? FAST_FLOOR : LADDER.length - 1;
+    const late = this.times.filter((v) => v * 1000 > (every ? every + SIXTY * 1.1 : goal * 1.5)).length - this.ours;
     this.times = []; this.ours = 0; this.mid = mid; this.since += spent;
     // Safari holds a page inside another page to 30 a second until it is first touched. That says nothing about the card.
     if (mid > 30 && mid < 38 && !this.greeted()) return;

@@ -40,7 +40,8 @@ priv fn whole(v: [u32], n: u64, pads: bool) -> bool {
 
 pub fn Settings.mend(mut s: Settings) {
     // The panel looks these up by number, so one past the end would stop the game each time Settings opened.
-    if s.quality > 6 { s.quality = 0 }
+    if s.quality > DECK { s.quality = 0 }
+    s.cap = CAPS[cap_place(s.cap).to_u64()]
     if s.guns > 1 { s.guns = 0 }
     if s.tunes > 1 { s.tunes = 0 }
     if s.readout > 1 { s.readout = 0 }
@@ -135,8 +136,8 @@ pub fn App.key_for(a: App, home: u32) -> str {
     key_name(home)
 }
 pub fn App.button_for(a: App, home: u32) -> str {
-    for i in 0..BUTTON_ACTIONS { if HOME_BUTTONS[i] == home { return button_name(a.set.buttons[i]) } }
-    button_name(home)
+    for i in 0..BUTTON_ACTIONS { if HOME_BUTTONS[i] == home { return a.ui.grips(button_name(a.set.buttons[i])) } }
+    a.ui.grips(button_name(home))
 }
 
 /// What to call a control on the device in hand.
@@ -209,7 +210,7 @@ pub fn App.keys_panel(mut a: App) {
         a.ui.frame(r, CREAM, if h.hot { 0.09 } else { 0.03 }, 8.0, if waiting { GOLD } else { CREAM }, if waiting { 1.0 } else if h.hot { 0.5 } else { 0.1 }, 1.4)
         a.ui.text(BODY, if small { 15.0 } else { 17.0 }, r.x + 12.0, r.y + r.h * 0.5, name, CREAM, 1.0, .Left)
         if waiting { a.ui.text(HEAD, 15.0, r.x + r.w - 14.0, r.y + r.h * 0.5, if pads { "Press a button" } else { "Press a key" }, GOLD, 0.6 + 0.4 * (a.ui.time * 6.0).sin().abs(), .Right) } else {
-            let s = if pads { button_name(a.set.buttons[i]) } else { key_name(a.set.keys[i]) }
+            let s = if pads { a.ui.grips(button_name(a.set.buttons[i])) } else { key_name(a.set.keys[i]) }
             let kw = sim.maxf(a.ui.width(HEAD, 14.0, s) + 14.0, 24.0)
             let _ = a.key_cap(r.x + r.w - 10.0 - kw, r.y + r.h * 0.5, s)
         }

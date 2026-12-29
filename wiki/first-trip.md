@@ -10,6 +10,15 @@ Each trip goes the same way. Leave the Nest by the hatch, search houses and crat
 
 The question is always the same one: one more building, or home now?
 
+## Being shown round
+<!-- also: tutorial lesson guide training learn teach show me skip practice repeat first time help new player -->
+
+A new dodo is asked whether to be shown. Say yes, and a card at the top of the screen asks for one thing at a time: a quiet trip to the beach with one crate, one clerk and one way out, then a turn round the Nest. A gold sign points the way.
+
+- Nothing of yours can be lost on that trip. Go extinct, and the hatch is still there. Come home, and it counts like any other.
+- "Skip the lesson" is in the pause menu.
+- To take it later, or again, open "How to play" and press "The first trip again". Your own dodo waits where it is, and nothing from the lesson comes back with you.
+
 ## Before you go up
 <!-- also: prepare loadout equip pack -->
 

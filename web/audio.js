@@ -432,12 +432,12 @@ export class Sound {
     ease(this.veil.frequency, 18000 * (1 - low * 0.93), 0.2);
     ease(this.beds.surf.gain, surf * (0.34 + 0.22 * Math.sin(t * 0.62) * Math.sin(t * 0.17 + 1)), 0.5); ease(this.beds.wind.gain, wind * 0.55); this.rains(air[14] || 0, air[15], storm); this.croaks(t, (air[16] || 0) * still); ease(this.beds.roar.gain, storm * 0.9); ease(this.beds.cane.gain, cane * (0.014 + wind * 0.05));
     // A recording takes the place of the tune made here. The heartbeat of a badly hurt dodo stays, because it is a warning.
-    const rush = air[17] || 0; this.tunes.tick(air[13] || 0, rush); const rec = this.tunes.n > 0, own = rec ? 0 : 1, scare = danger * own;
-    ease(this.home.gain, home * 0.8 * own, rec ? 0.3 : 0.8); ease(this.field.gain, (1 - home) * (0.55 - danger * 0.2) * own, rec ? 0.4 : 1.2); ease(this.fear.gain, (1 - home) * Math.max(scare, low * 0.7), scare > 0.5 ? 0.3 : 1.5);
+    const rush = air[17] || 0; this.tunes.tick(air[13] || 0, rush, air[19] ?? 1); const rec = this.tunes.n > 0, own = rec ? 0 : 1, beat = rec ? air[20] || 0 : danger;
+    ease(this.home.gain, home * 0.8 * own, rec ? 0.3 : 0.8); ease(this.field.gain, (1 - home) * (0.55 - danger * 0.2) * own, rec ? 0.4 : 1.2); ease(this.fear.gain, (1 - home) * Math.max(beat, low * 0.7), beat > 0.5 ? 0.3 : 1.8);
     if (birds > 0.05 && t > this.birdAt) { this.birdAt = t + rnd(1.5, 7); this.bird(birds * amb); }
     if (home > 0.5 && !rec) this.sega(t); else this.next = 0;
-    if (home < 0.5 && danger < 0.5 && !rec && t > this.pluckAt) { this.pluckAt = t + rnd(3.5, 9); const s = [50, 53, 55, 57, 60, 62, 65]; let n = s[Math.floor(rnd(0, 7))]; const k = 1 + Math.floor(rnd(0, 3)); for (let i = 0; i < k; i++) { this.string(this.field, n, 0.5, t + 0.05 + i * rnd(0.24, 0.4)); n = s[Math.max(0, Math.min(6, s.indexOf(n) + Math.round(rnd(-2, 2))))]; } }
-    if (home < 0.5 && (scare > 0.02 || low > 0.05)) this.drums(t, low, rush); else this.pulseNext = 0;
+    if (home < 0.5 && danger < 0.5 && !rec && t > this.pluckAt) { this.pluckAt = t + rnd(3.5, 9) * (1 + danger * 2); const s = [50, 53, 55, 57, 60, 62, 65]; let n = s[Math.floor(rnd(0, 7))]; const k = 1 + Math.floor(rnd(0, 3)); for (let i = 0; i < k; i++) { this.string(this.field, n, 0.5, t + 0.05 + i * rnd(0.24, 0.4)); n = s[Math.max(0, Math.min(6, s.indexOf(n) + Math.round(rnd(-2, 2))))]; } }
+    if (home < 0.5 && (beat > 0.02 || low > 0.05)) this.drums(t, low > 0.05 ? 1 : beat, rush); else this.pulseNext = 0;
   }
 
   /** Out in the open it patters and hisses; under a roof it drums. */
@@ -494,16 +494,17 @@ export class Sound {
     }
   }
 
-  /** Under fire: a drum that keeps its nerve. */
-  drums(t, low, rush = 0) {
+  /** A drum that keeps its nerve. Far off it is one slow knock; the nearer the danger `k`, the quicker it goes and the more joins in. */
+  drums(t, k, rush = 0) {
     if (!this.pulseNext || this.pulseNext < t - 1) { this.pulseNext = t + 0.05; this.pulse = 0; }
     while (this.pulseNext < t + 0.18) {
-      const at = this.pulseNext - t, s = this.pulse % 12, f = this.fear;
-      if (s === 0 || s === 6 || s === 7) this.tone(f, 'sine', s ? 95 : 82, 40, 0.24, s ? 0.45 : 0.8, at);
-      if (s === 3 || s === 9 || s === 10) { this.tone(f, 'triangle', 190, 105, 0.09, 0.22, at); this.hiss(f, 'bandpass', 700, 420, 1.4, 0.05, 0.13, at); }
-      if (s % 2 === 0) this.hiss(f, 'highpass', 6500, 7000, 0.7, 0.03, 0.05, at);
-      if (s === 0 && this.pulse % 24 === 0) this.tone(f, 'sawtooth', hz(26), hz(26), 1.5, 0.12, at, 0.2);
-      this.pulseNext += 0.152 / (1 + rush * 0.35); this.pulse++;
+      const at = this.pulseNext - t, s = this.pulse % 12, f = this.fear, more = (from) => Math.min(Math.max((k - from) / 0.2, 0), 1);
+      if (s === 0) this.tone(f, 'sine', 82, 40, 0.24, 0.8, at);
+      if ((s === 6 || s === 7) && more(0.12)) this.tone(f, 'sine', 95, 40, 0.24, 0.45 * more(0.12), at);
+      if ((s === 3 || s === 9 || s === 10) && more(0.3)) { this.tone(f, 'triangle', 190, 105, 0.09, 0.22 * more(0.3), at); this.hiss(f, 'bandpass', 700, 420, 1.4, 0.05, 0.13 * more(0.3), at); }
+      if (s % 2 === 0 && more(0.5)) this.hiss(f, 'highpass', 6500, 7000, 0.7, 0.03, 0.05 * more(0.5), at);
+      if (s === 0 && this.pulse % 24 === 0 && more(0.5)) this.tone(f, 'sawtooth', hz(26), hz(26), 1.5, 0.12 * more(0.5), at, 0.2);
+      this.pulseNext += (0.152 + 0.08 * (1 - Math.min(k / 0.7, 1))) / (1 + rush * 0.35); this.pulse++;
     }
   }
 }
