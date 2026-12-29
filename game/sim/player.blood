@@ -422,13 +422,14 @@ pub fn Sim.mend_tick(mut s: Sim, want: Intent, dt: f32) {
             let d = s.me.heal_id.to_u64()
             if !s.is_food(s.me.heal_id) { s.me.hp = minf(s.me.hp + s.defs[d].a.to_f32(), s.max_hp()) }
             if s.defs[d].b == 1 { s.me.bleed = 0.0 }
+            if s.me.heal_id == M_BAND { s.dressed() }
             if s.me.heal_id == M_RUM { s.me.wind = 100.0; s.me.fed = maxf(s.me.fed, FED) }
             if s.is_food(s.me.heal_id) { s.swallowed(s.me.heal_id) }
             s.emit(.Healed, s.me.x, s.me.z, 0.0, 0.0)
         }
         return
     }
-    // There is nothing to mend with in the mill, so there the same button spends the bar.
+    // In the mill bandages are scarce and go on from the hotbar only, so there the same button spends the bar.
     if want.heal { if s.is_horde() { s.go_double() } else { s.use_med(0) } }
 }
 
