@@ -1,7 +1,7 @@
 # Ways out
 <!-- also: exit extract extraction leave cant leave escape go home evacuate evac end finish trip return -->
 
-Each way home asks for something different: noise, light pockets or money. All of them are marked on the map. These are the Cane Coast's three; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way, and a timber flume that wants an engine started. The [Wrecked Ship](wreck.md) has a barge, a raft and a rum runner.
+Each way home asks for something different: noise, light pockets or money. All of them are marked on the map. These are the Cane Coast's three; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way, and a timber flume that wants an engine started. The [Wrecked Ship](wreck.md) has a barge, a raft and a rum runner, and the [Mangrove Swamp](swamp.md) an eel boat, a hollow tree and a ferryman.
 
 Within 30 metres of a way out an arrow points to it and says how far it is. Green means it will take you now. Gold means it still wants something: a bell rung, less weight or more money. Stand in it and the seconds left are counted down.
 

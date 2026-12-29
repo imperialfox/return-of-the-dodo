@@ -13,6 +13,7 @@ Everything worth knowing about Return of the Dodo. The same pages are in the gam
 - [Places](places.md): Where things are, and the locked rooms
 - [The Ebony Highlands](highlands.md): The second place to go, and how to leave it
 - [The Wrecked Ship](wreck.md): The hard place, how to earn it and how to leave it
+- [The Mangrove Swamp](swamp.md): Loud boards, quiet water and fog
 - [Horde mode](horde.md): Shift after shift in the old mill
 - [Ways out](ways-out.md): Getting home, the cyclone and dying
 - [The Nest](nest.md): Trading, making, improving and the ship
