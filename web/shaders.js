@@ -365,11 +365,14 @@ void main() { vec3 n; vec3 p = place(n); vKeep = iFx.x; gl_Position = uSunView *
   fs: HEAD + `in float vKeep; void main() { if (vKeep < 0.5) discard; }`,
 };
 
+const ROLL = `uniform highp sampler2D uNoise;
+float rolling(vec2 w) { return textureLod(uNoise, w * 0.0055 + 0.2, 0.0).r * 2.1; }`;
 // Waves come in sets. x is how far through its wave this spot is, 0 as the crest passes; y how high that wave will climb the sand, in metres.
 // Ground and sea both ask, so the foam that breaks offshore is the foam that runs up the beach.
 const SWELL = `
-vec2 swell(vec2 w, float d) {
-  float q = uEye.w * 0.13 + texture(uNoise, w * 0.0055 + 0.2).r * 2.1 + d * 0.62, id = floor(q);
+// The roll bends the crests. It changes over tens of metres, so the corners of the ground and the water carry it and no point has to look it up.
+vec2 swell(float roll, float d) {
+  float q = uEye.w * 0.13 + roll + d * 0.62, id = floor(q);
   return vec2(q - id, (0.10 + 0.17 * fract(sin(id * 12.99) * 437.58)) * (1.0 + uSunDir.w * 0.45));
 }
 // How far up it is now: quick to come, slow to go.
@@ -377,12 +380,12 @@ float climb(vec2 s) { return s.y * smoothstep(0.0, 0.26, s.x) * (1.0 - smoothste
 `;
 
 export const ground = {
-  vs: HEAD + FRAME + `
+  vs: HEAD + FRAME + ROLL + `
 layout(location=0) in vec3 aPos; layout(location=1) in vec4 aNor; layout(location=2) in vec4 aCol;
-out vec3 vP; out vec3 vN; out vec2 vK;
-void main() { vP = aPos; vN = aNor.xyz; vK = aCol.rg * aCol.rg; gl_Position = uView * vec4(aPos, 1.0); }`,
+out vec3 vP; out vec3 vN; out vec2 vK; out float vRoll;
+void main() { vRoll = rolling(aPos.xz); vP = aPos; vN = aNor.xyz; vK = aCol.rg * aCol.rg; gl_Position = uView * vec4(aPos, 1.0); }`,
   fs: HEAD + FRAME + LIGHT + SWELL + `
-in vec3 vP; in vec3 vN; in vec2 vK;
+in vec3 vP; in vec3 vN; in vec2 vK; in float vRoll;
 uniform sampler2D uSplat, uSoil, uTurf;
 out vec4 o;
 void main() {
@@ -445,10 +448,10 @@ void main() {
     // Only where there is sand: a hollow inland is not the beach.
     float strand = smoothstep(0.25, 0.65, s.g); wet *= strand;
     if (vP.y < 0.45 && high < 0.5 && strand > 0.0) {
-      vec2 sw = swell(w, 0.0);
+      vec2 sw = swell(vRoll, 0.0);
       float deep = climb(sw) - vP.y - (n2.r - 0.5) * 0.045 - (e.r - 0.42) * 0.02;
       film = smoothstep(0.0, 0.014, deep) * strand;
-      float lace = texture(uNoise, w * 0.42 + vec2(0.0, uEye.w * 0.02)).r - texture(uNoise, w * 0.37 + 0.5 - vec2(uEye.w * 0.015, 0.0)).g;
+      vec4 torn = texture(uNoise, w * 0.40 + vec2(0.0, uEye.w * 0.02)); float lace = torn.r - torn.g;
       froth = film * max(smoothstep(0.045, 0.004, deep + lace * 0.05), smoothstep(0.075, 0.02, abs(lace)) * smoothstep(0.80, 0.20, sw.x) * 0.50);
       // What a wave leaves behind at its highest: a thin line of foam, going out.
       float line = sw.y - vP.y - (n2.r - 0.5) * 0.045;
@@ -480,17 +483,18 @@ void main() {
 };
 
 export const sea = {
-  vs: HEAD + FRAME + `
+  vs: HEAD + FRAME + ROLL + `
 layout(location=0) in vec3 aPos; layout(location=2) in vec4 aCol; layout(location=9) in vec2 aDeep;
-out vec3 vP; out vec2 vK;
+out vec3 vP; out vec2 vK; out float vRoll;
 void main() {
+  vRoll = rolling(aPos.xz);
   vec3 p = aPos; float d = aDeep.x;
   float h = smoothstep(0.0, 2.2, d);
   p.y += (sin(p.x * 0.42 + uEye.w * 1.1) * 0.05 + sin(p.z * 0.33 - uEye.w * 0.9 + p.x * 0.13) * 0.05) * h * (1.0 + uSunDir.w * 2.5);
   vP = p; vK = aDeep; gl_Position = uView * vec4(p, 1.0);
 }`,
   fs: HEAD + FRAME + LIGHT + SWELL + `
-in vec3 vP; in vec2 vK; out vec4 o;
+in vec3 vP; in vec2 vK; in float vRoll; out vec4 o;
 void main() {
   if (vK.x < -0.12) discard;
   vec2 w = vP.xz; float t = uEye.w;
@@ -498,7 +502,7 @@ void main() {
   float b = texture(uNoise, w * 0.12 - t * vec2(0.013, -0.009)).g;
   float c2 = texture(uNoise, w * 0.31 + t * vec2(0.02, 0.026)).b;
   float d = max(vK.x, 0.0), high = step(2.5, uTiltK.w);
-  vec2 sw = swell(w, d + (b - 0.5) * 0.35);
+  vec2 sw = swell(vRoll, d + (b - 0.5) * 0.35);
   // Which way is out to sea, from how the depth changes across the picture.
   vec2 wx = dFdx(w), wy = dFdy(w); float dx = dFdx(vK.x), dy = dFdy(vK.x), det = wx.x * wy.y - wx.y * wy.x;
   vec2 out_ = vec2(wy.y * dx - wx.y * dy, wx.x * dy - wy.x * dx) / (abs(det) < 1e-9 ? 1e-9 : det); out_ /= max(length(out_), 1e-4);
@@ -511,7 +515,7 @@ void main() {
   float far = d + (a - 0.5) * 0.7;
   vec3 body = mix(vec3(0.16, 0.62, 0.53), vec3(0.020, 0.300, 0.340), smoothstep(0.1, 1.3, far));
   body = mix(body, vec3(0.006, 0.090, 0.180), smoothstep(1.2, 3.0, far));
-  float coral = texture(uNoise, w * 0.045 + 0.7).g + (texture(uNoise, w * 0.19 + 0.1).r - 0.5) * 0.35;
+  float coral = texture(uNoise, w * 0.045 + 0.7).g + (b - 0.5) * 0.35;
   body *= 1.0 - 0.45 * smoothstep(0.56, 0.64, coral) * smoothstep(0.5, 1.0, d) * smoothstep(3.4, 2.0, d) * (1.0 - high);
   body += vec3(0.05, 0.20, 0.15) * lift * tall;
   // Mountain water: clear brown over the stones, black in the deep, and hardly any surf.
@@ -527,7 +531,7 @@ void main() {
   float lace = abs(a - b + (c2 - 0.5) * 0.30), breaking = smoothstep(1.35, 0.45, d);
   float foam = smoothstep(0.13, 0.02, sw.x + (c2 - 0.5) * 0.12) * breaking * step(0.0, sw.x);
   foam = max(foam, smoothstep(0.075, 0.02, lace) * smoothstep(0.62, 0.05, sw.x) * smoothstep(1.7, 0.3, d) * 0.72);
-  foam = max(foam, smoothstep(0.10, 0.0, d - climb(swell(w, 0.0)) * 0.2 + (c2 - 0.5) * 0.10) * 0.55);
+  foam = max(foam, smoothstep(0.10, 0.0, d - climb(swell(vRoll, 0.0)) * 0.2 + (c2 - 0.5) * 0.10) * 0.55);
   // Broken water on the reef, further out.
   foam = max(foam, smoothstep(0.60, 0.72, b * 0.6 + a * 0.55 + sin(d * 2.1 - t * 0.7) * 0.05) * smoothstep(1.7, 2.5, d) * 0.55);
   // The river runs south, and only breaks up where it is thin or falling.
@@ -535,7 +539,7 @@ void main() {
   float thin = smoothstep(0.62, 0.74, run) * smoothstep(0.75, 0.15, d) * 0.6 + smoothstep(-0.15, -0.8, vP.y) * smoothstep(0.42, 0.62, texture(uNoise, vec2(w.x * 0.5, w.y * 0.16 - t * 0.5)).g);
   foam = mix(foam, thin * smoothstep(-31.0, -25.0, w.y), high);
   c = mix(c, (uSky.rgb * 0.7 + uSunCol.rgb * 0.33) * vec3(0.95, 0.98, 1.0), clamp(foam, 0.0, 0.92));
-  float alpha = clamp(smoothstep(-0.06, 1.7, d) * 0.9 + 0.22 * smoothstep(-0.05, 0.1, d) + foam * 0.8 + sp, 0.0, 1.0);
+  float alpha = clamp(smoothstep(-0.06, 1.7, d) * 0.9 + 0.22 * smoothstep(-0.05, 0.1, d) + foam * 0.8 + sp, 0.0, 1.0) * max(high, smoothstep(0.01, 0.26, vK.x)); // The sea thins to nothing before it dips under the sand, so the edge never shows as a line.
   o = vec4(fogged(c, vP), alpha);
 }`,
 };
