@@ -62,7 +62,7 @@ class Player {
     const give = (what, text) => { const d = new TextEncoder().encode(text), b = g.buf('text', d.length + 1, Uint8Array); b.view.set(d); g.guard(() => g.x.dodo_read(g.h, what, b.ptr, d.length)); };
     slot = this.slot ?? JSON.stringify({ id, code: 'ABCDEF' });
     const begin = (...a) => { if (!a[4]) this.alone = false; this.marks = new Map(); note(`${this.i} ${a[4] ? 'comes back' : 'sets out'}`); return g.setOut(...a); };
-    const w = this.w = new Wire('ws://relay', { g, begin, name: () => `D${this.i}`, profile: () => armed(g.profile(), this.i), pvp: () => 1, here: () => { g.guard(() => g.x.dodo_write(g.h, 11)); const b = g.bytes('out', 0); return JSON.parse(new TextDecoder().decode(b.data.slice(0, b.n))); }, show: (l) => give(3, JSON.stringify(l)) }, 'aa');
+    const w = this.w = new Wire('ws://relay', { g, begin, name: () => `D${this.i}`, profile: () => armed(g.profile(), this.i), rules: () => 1, here: () => { g.guard(() => g.x.dodo_write(g.h, 11)); const b = g.bytes('out', 0); return JSON.parse(new TextDecoder().decode(b.data.slice(0, b.n))); }, show: (l) => give(3, JSON.stringify(l)) }, 'aa');
     w.keep = (raid) => { this.slot = JSON.stringify({ id, code: 'ABCDEF', raid }); };
     const alone = w.alone.bind(w); w.alone = () => { note(`${this.i} goes on alone`); this.alone = true; alone(); };
     this.aim = null; this.tap = 0;

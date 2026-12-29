@@ -1,0 +1,215 @@
+/// Several dodos in the mill: what is each one's own, what is everybody's, and that every copy agrees.
+namespace sim
+
+priv fn crew_of(n: u64, home: u64, goal: u32) -> Sim {
+    let all: Vec<Profile> = []
+    for i in 0..n { let p = new_profile(); p.level = 1; p.cash = 500 + i.to_u32(); p.worn[0] = loaded(G_BOLT, 1.0); all.push(p) }
+    Sim.night_crew(7, goal, all, home, false)
+}
+priv fn still_for(mut s: Sim, ticks: u64) { for _i in 0..ticks { s.tick_all([]) } }
+priv fn put(mut s: Sim, i: u64, x: f32, z: f32) { s.sit(i); s.me.x = x; s.me.z = z; s.sit(s.home) }
+priv fn cash_of(mut s: Sim, i: u64) -> u32 { s.sit(i); let n = s.pro.cash; s.sit(s.home); n }
+priv fn sweep(mut s: Sim, by: u64) { s.sit(by); for i in 0..s.mobs.len() { if s.mobs[i].mood != .Dead { s.mobs[i].down = .Some(9.0); s.mobs[i].hp = 0.0; s.fell(i, 0.0, 1.0) } }; s.sit(s.home) }
+/// Knock this one over, whatever it has on.
+priv fn floor(mut s: Sim, i: u64) { s.sit(i); s.harm(9999.0, "A test", 1.0, 0.0, true); s.sit(s.home) }
+/// To the first shift, with nobody up yet.
+priv fn begin(mut s: Sim) { s.horde[0].rest = TICK * 0.5; still_for(mut s, 2) }
+/// Everybody who was to come has come and gone.
+priv fn finish(mut s: Sim) { s.horde[0].left = 0; s.horde[0].under = .None; sweep(mut s, 0); still_for(mut s, 2) }
+
+test "everybody starts a night alike, with nothing of what they own" {
+    let s = crew_of(4, 2, 0)
+    assert s.crew() == 4 && s.home == 2 && s.at == 2 && s.is_horde() && s.world.map == MILL
+    for i in 0..4u64 {
+        s.sit(i)
+        assert s.pro.cash == 0 && s.pro.worn[0].id == G_PISTOL && s.pro.worn[1].id == 0 && bag_count(s.pro.pack, B_POWDER) == 2 && s.me.hp == 80.0 && s.up(i)
+        assert !s.world.blocked(s.me.x, s.me.z, 0.3)
+    }
+}
+
+test "every copy of a shared night comes out the same" {
+    let a = crew_of(3, 0, 0)
+    let b = crew_of(3, 2, 0)
+    a.open_door(0)
+    b.open_door(0)
+    for n in 0..60 * 70u64 {
+        let all: Vec<Intent> = []
+        for i in 0..3u64 {
+            let w = idle_intent()
+            let t = (n / 40 + i * 3).to_f32() * 0.9
+            w.mx = t.sin()
+            w.mz = t.cos()
+            w.ax = t.cos() * 30.0
+            w.az = t.sin() * 30.0
+            w.fire = (n / 25 + i) % 3 == 0
+            w.act = n % 120 == 5
+            w.dodge = n % 170 == 60
+            all.push(w)
+        }
+        a.tick_all(all)
+        b.tick_all(all)
+        if n % 60 == 0 { assert a.print() == b.print() }
+    }
+    assert a.horde[0].round > 0 && a.tally.time > 0.0
+    // And the number notices what is only in the mill.
+    let was = a.print()
+    a.horde[0].teas |= 1u32 << TEA_PACE
+    assert a.print() != was
+}
+
+test "each has a purse and teas of its own, and a boss pays everybody" {
+    let s = crew_of(2, 0, 0)
+    begin(mut s)
+    s.add_mob(TEMP, 0.0, 5.0, 0.0, 5.0, 0.0, 0)
+    sweep(mut s, 1)
+    assert cash_of(mut s, 0) == 0 && cash_of(mut s, 1) == 40
+    s.add_mob(CHIEF, 0.0, 5.0, 0.0, 5.0, 0.0, 0)
+    sweep(mut s, 1)
+    assert cash_of(mut s, 0) == 300 && cash_of(mut s, 1) == 340
+    s.sit(1)
+    s.pro.cash = 5000
+    s.put_together()
+    for i in 0..s.world.stations.len() { if s.world.stations[i].kind == S_TEA { s.buy_here(i) } }
+    assert s.tea(TEA_HEALTH) && s.max_hp() == 160.0 && s.pro.cash == 4400
+    s.sit(0)
+    // The boiler is everybody's. What came out of it is not.
+    assert s.boils() && !s.tea(TEA_HEALTH) && s.max_hp() == 80.0 && s.pro.cash == 300
+}
+
+test "more dodos bring more staff, and never more than can be drawn" {
+    let one = Sim.night_shift(7, 0, 1)
+    for n in 2..5u64 {
+        let s = crew_of(n, 0, 0)
+        assert s.heads() == n.to_u32() && s.shift_size(4) == one.shift_size(4) * (10 + 7 * (n.to_u32() - 1)) / 10
+        for r in 1..40u32 { assert s.most_up(r) >= one.most_up(r) && s.most_up(r) <= PACKED }
+        s.horde[0].round = 30
+        one.horde[0].round = 30
+        assert s.full_hp(TEMP) > one.full_hp(TEMP) && s.full_hp(TEMP) < one.full_hp(TEMP) * 2.0
+    }
+    // Whoever has gone home is not counted from the next shift on.
+    let s = crew_of(3, 0, 0)
+    s.sit(2)
+    s.abandon()
+    s.sit(0)
+    begin(mut s)
+    assert s.heads() == 2 && s.phase == .Raid
+}
+
+test "going down costs the syrup and not the boiler, and a friend helps up" {
+    let s = crew_of(2, 0, 0)
+    s.put_together()
+    s.sit(1)
+    s.horde[0].teas = 1u32 << TEA_HEALTH | 1u32 << TEA_PACE
+    s.me.hp = 160.0
+    s.sit(0)
+    put(mut s, 0, -12.0, 2.0)
+    put(mut s, 1, -11.0, 2.0)
+    floor(mut s, 1)
+    assert s.fallen(1) && s.boils()
+    let w = idle_intent()
+    s.tick_all([w])
+    w.act = true
+    s.tick_all([w])
+    w.act = false
+    for _i in 0..60 * 5u64 { s.tick_all([w]) }
+    assert s.up(1)
+    s.sit(1)
+    assert !s.tea(TEA_HEALTH) && s.tea(TEA_PACE) && s.max_hp() == 80.0
+    // A second cup is drunk before it comes to that, and the syrup stays.
+    s.horde[0].teas |= 1u32 << TEA_HEALTH | 1u32 << TEA_SECOND
+    floor(mut s, 1)
+    s.sit(1)
+    assert s.up(1) && s.tea(TEA_HEALTH) && !s.tea(TEA_SECOND)
+}
+
+test "one that nobody helps is out until the shift is over, and back with its guns and rupees" {
+    let s = crew_of(2, 0, 0)
+    begin(mut s)
+    s.sit(0)
+    s.god = true
+    s.sit(1)
+    s.pro.cash = 700
+    s.pro.worn[1] = loaded(G_SHOT, 1.0)
+    s.horde[0].teas = 1u32 << TEA_PACE | 1u32 << DIPPED
+    s.down = TICK * 0.5
+    s.me.hp = 1.0
+    s.sit(0)
+    s.god = false
+    s.me.hp = 99999.0
+    still_for(mut s, 3)
+    assert s.sits_out(1) && s.live(1) && !s.up(1) && !s.fallen(1) && s.any_live()
+    // Nothing reaches it, and it does nothing.
+    let was = s.spot(1)
+    let w = idle_intent()
+    w.mx = 1.0
+    w.fire = true
+    for _i in 0..60u64 { s.tick_all([idle_intent(), w]) }
+    assert s.spot(1).x == was.x && s.shots.len() == 0
+    finish(mut s)
+    assert s.horde[0].rest > 0.0 && s.up(1)
+    s.sit(1)
+    assert !s.me.dead && s.me.hp == 80.0 && s.pro.cash == 700 && s.pro.worn[1].id == G_SHOT && !s.tea(TEA_PACE) && s.tea(DIPPED)
+    let (a, b) = (s.spot(0), s.spot(1))
+    assert dist(a.x, a.z, b.x, b.z) < 2.0
+}
+
+test "with nobody on their feet the night is over for all, those who were out too" {
+    let s = crew_of(3, 1, 0)
+    begin(mut s)
+    s.sit(2)
+    s.down = TICK * 0.5
+    s.sit(1)
+    still_for(mut s, 2)
+    assert s.sits_out(2)
+    floor(mut s, 0)
+    assert s.fallen(0)
+    floor(mut s, 1)
+    still_for(mut s, 2)
+    for i in 0..3u64 { assert s.phase_of(i) == .Lost }
+    assert !s.sits_out(2)
+}
+
+test "the last shift ends the night for everybody" {
+    let s = crew_of(3, 0, 1)
+    begin(mut s)
+    s.sit(2)
+    s.down = 20.0
+    s.sit(0)
+    s.horde[0].left = 0
+    sweep(mut s, 0)
+    s.tick_all([])
+    for i in 0..3u64 { assert s.phase_of(i) == .Won }
+}
+
+test "whoever takes full pockets, everybody's are filled" {
+    let s = crew_of(2, 0, 0)
+    put(mut s, 0, -12.0, 2.0)
+    put(mut s, 1, -16.0, 10.0)
+    for i in 0..2u64 { s.sit(i); s.pro.worn[0].load = 1; s.me.hp = 20.0 }
+    s.sit(0)
+    s.lay(E_FULL, -16.0, 10.0)
+    s.tick_all([])
+    for i in 0..2u64 { s.sit(i); assert s.pro.worn[0].load == gun_of(G_PISTOL).mag && s.me.hp == 80.0 }
+}
+
+test "starting over begins another night, and a trip after one is only a trip" {
+    let s = crew_of(2, 1, 10)
+    begin(mut s)
+    let kits = [new_profile(), new_profile()]
+    let ticks = s.ticks
+    s.start_over(kits)
+    assert s.is_horde() && s.horde[0].goal == 10 && s.horde[0].round == 0 && s.home == 1 && s.ticks == ticks && s.crew() == 2
+    s.deploy_crew(3, kits, 1, false)
+    assert !s.is_horde() && s.world.map != MILL && s.crew() == 2
+}
+
+test "with a dodo on every lid they still find a way up" {
+    let s = crew_of(4, 0, 0)
+    let n: u64 = 0
+    for p in s.world.posts { if p.mix == 0 && n < 4 { put(mut s, n, p.x, p.z); n += 1 } }
+    s.horde[0].rest = TICK
+    for i in 0..4u64 { s.sit(i); s.me.hp = 99999.0 }
+    s.sit(0)
+    still_for(mut s, 60 * 6)
+    assert s.living() > 0
+}

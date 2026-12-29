@@ -140,12 +140,12 @@ test "what is said in the Nest goes with where a dodo stands" {
     a.linked = true
     let seat = Waiting { name: "Raphus", state: 0, at: [], tag: a.badge() }
     let sam = Waiting { name: "Sam", state: 0, at: [], tag: "3;;0;4;" }
-    assert a.meet(Lobby { state: 1, me: 0, code: "", pvp: true, locked: false, seats: [seat.clone(), sam.clone()] })
+    assert a.meet(Lobby { state: 1, me: 0, code: "", pvp: true, night: 0, locked: false, seats: [seat.clone(), sam.clone()] })
     types(mut a, "/say Hello; both")
     assert badge_of(a.badge()).text == "Hello, both"
     sam.tag = "3;highlands;77;0;psst"
     a.sim.pro.place = 0
-    assert a.meet(Lobby { state: 1, me: 0, code: "", pvp: true, locked: false, seats: [seat.clone(), sam.clone()] })
+    assert a.meet(Lobby { state: 1, me: 0, code: "", pvp: true, night: 0, locked: false, seats: [seat.clone(), sam.clone()] })
     assert reads(a, "Sam whispers: psst") && reads(a, "Sam votes for highlands") && a.sim.pro.place == 0 && a.coat_no(1) == 3
     types(mut a, "/vote highlands")
     assert a.sim.pro.place == sim.HIGH
@@ -154,7 +154,7 @@ test "what is said in the Nest goes with where a dodo stands" {
     // Nonsense from somebody else's machine does nothing.
     for t in ["", ";;;;;;;", "99;x;y;z;w", "-4;;-1;-9;~", "a"] {
         sam.tag = t.clone()
-        assert a.meet(Lobby { state: 1, me: 0, code: "", pvp: true, locked: false, seats: [seat.clone(), sam.clone()] })
+        assert a.meet(Lobby { state: 1, me: 0, code: "", pvp: true, night: 0, locked: false, seats: [seat.clone(), sam.clone()] })
     }
     types(mut a, "/name sir sam")
     assert a.called() == "Sir Sam"

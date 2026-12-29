@@ -14,6 +14,7 @@ const hall = () => new Hall(() => t, () => [++n, 2]);
   say(h, b, { k: 'go' }); check(!b.last('go'), 'only the first may set out');
   say(h, a, { k: 'go' }); check([a, b, c, d].every((s, i) => s.last('go')?.home === i && s.last('go').s[0] === a.last('go').s[0]), 'everybody starts from the same thing');
   check([a, b, c, d].every((s) => s.last('go').pvp === 1), 'and by the same rule');
+  { const q = hall(), l = hi(q, 1, { f: 5 }), m = hi(q, 2), x = hi(q, 3, { f: 9 }); check(!x.last('lobby'), 'nobody comes in with a trip there is none of'); check(m.last('lobby').pvp === 5, 'a night in the mill is known to all who wait', m.last('lobby').pvp); say(q, l, { k: 'go' }); check(m.last('go').pvp === 5, 'and carried to everybody', m.last('go').pvp); say(q, m, { k: 'set', f: 9 }); check(m.last('lobby').pvp !== 9, 'and nonsense is not'); }
   say(h, a, { k: 't', f: 0, w: words(3) }); say(h, b, { k: 't', f: 0, w: words(3) }); say(h, a, { k: 't', f: 3, w: words(2) });
   say(h, a, { k: 't', f: 3, w: words(2) }); say(h, c, { k: 't', f: 9, w: words(2) }); say(h, d, { k: 't', f: 0, w: 'AAAA' });
   const order = (s) => JSON.stringify(s.got.filter((m) => m.k === 't' || m.k === 'left' || m.k === 'back'));

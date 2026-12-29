@@ -1,7 +1,7 @@
 // Carries a shared raid between up to four players over the relay (relay/hall.js), which puts everything in one order.
 // A line that drops is taken up again; someone away for longer is told the whole raid from the start and walks back in.
 import { Rough } from './rough.js';
-import { seen, tagged } from './post.js';
+import { rules, seen, tagged } from './post.js';
 import { pace, settle, FRESH } from './pace.js';
 
 const EVERY = 50, VERSION = 1, ALONE = 30000, FULL = 200, KEPT = 1200, STEP = 100;
@@ -21,7 +21,7 @@ const some = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (v) =>
 const SLOT = 'together';
 
 export class Wire {
-  /** `host` offers `name()`, `profile()`, `pvp()`, `here()`, `tag()`, `show(lobby)`, `begin(seed, home, crew, pvp, again)`, and the game as `g`. */
+  /** `host` offers `name()`, `profile()`, `rules()`, `here()`, `tag()`, `show(lobby)`, `begin(seed, home, crew, pvp, again, night)`, and the game as `g`. */
   constructor(address, host, build) {
     this.address = address; this.host = host; this.build = build;
     this.sock = null; this.raid = null; this.lobby = null; this.wanted = false; this.last = 0; this.tried = 0; this.down = 0; this.rough = new Rough();
@@ -57,7 +57,7 @@ export class Wire {
   /** Ready or not. Whoever is has to say what they bring. */
   async ready() {
     const r = this.want === 2 ? 1 : 0, s = this.sock, turn = this.turn = (this.turn || 0) + 1, p = r ? await squeeze(this.host.profile()) : undefined;
-    if (s === this.sock && turn === this.turn) this.say({ k: 'set', r, f: this.host.pvp(), n: this.host.name(), p });
+    if (s === this.sock && turn === this.turn) this.say({ k: 'set', r, f: this.host.rules(), n: this.host.name(), p });
   }
 
   close() { this.want = 0; if (this.raid) return; this.wanted = false; this.hang(); }
@@ -76,7 +76,7 @@ export class Wire {
   async call(at) {
     this.hang();
     this.tried = performance.now();
-    const s = this.sock = new WebSocket(`${this.address}/party/${this.code}`), n = this.host.name(), f = this.host.pvp(), p = squeeze(this.host.profile());
+    const s = this.sock = new WebSocket(`${this.address}/party/${this.code}`), n = this.host.name(), f = this.host.rules(), p = squeeze(this.host.profile());
     s.onopen = async () => { const pro = await p; if (s === this.sock) this.say({ k: 'hi', v: VERSION, id: this.id, b: this.build, n, f, p: pro, at, ...(at === undefined ? { r: this.want === 2 ? 1 : 0, h: 1 } : {}) }); };
     // One at a time: beginning a raid takes a moment, and what follows must wait for it.
     let line = Promise.resolve();
@@ -85,7 +85,7 @@ export class Wire {
   }
 
   tell(state, m) {
-    this.lobby = { state, me: m && m.me < 0 || state >= 5 ? 9 : m?.me ?? 0, code: this.code ?? '', pvp: m?.pvp === 1, locked: !!m?.shut, seats: (m?.seats ?? []).map((name, i) => ({ name: String(name).slice(0, 40), state: Number(m.s?.[i]) || 0, at: seen(m.w?.[i]), tag: tagged(m.g?.[i]) })) };
+    this.lobby = { state, me: m && m.me < 0 || state >= 5 ? 9 : m?.me ?? 0, code: this.code ?? '', ...rules(m?.pvp), locked: !!m?.shut, seats: (m?.seats ?? []).map((name, i) => ({ name: String(name).slice(0, 40), state: Number(m.s?.[i]) || 0, at: seen(m.w?.[i]), tag: tagged(m.g?.[i]) })) };
     if (this.wanted && !this.raid) this.host.show(this.lobby);
   }
 
@@ -99,7 +99,7 @@ export class Wire {
     if (m.k === 'go') {
       const crew = await Promise.all(m.crew.map(async (q) => ({ name: String(q.n).slice(0, 40), profile: await swell(q.p) })));
       this.lost = false;
-      if (!this.host.begin(m.s, m.home, crew, m.pvp === 1, !!m.again)) { this.close(); return; }
+      if (!this.host.begin(m.s, m.home, crew, rules(m.pvp).pvp, !!m.again, rules(m.pvp).night)) { this.close(); return; }
       this.raid = { home: m.home, heard: 0, post: [], mine: [], at: [], ahead: [], spoke: [], from: 0, live: !m.again, again: !!m.again, sent: 0 };
       this.down = 0; this.want = 0; this.keep(true);
       return;

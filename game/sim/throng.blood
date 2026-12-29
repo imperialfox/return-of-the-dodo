@@ -299,7 +299,14 @@ pub fn Sim.elbow(mut s: Sim, dt: f32) {
         }
     }
     for i in 0..s.mobs.len() { if s.mobs[i].mood != .Dead { s.press(i, load[i], line[i], dt) } }
-    if s.me.dead || s.phase != .Raid { return }
+    if s.seats.len() == 0 { if !s.me.dead && s.phase == .Raid { s.shoulder(dt) }; return }
+    let was = s.at
+    for i in 0..s.seats.len() { if s.up(i) { s.sit(i); s.shoulder(dt) } }
+    s.sit(was)
+}
+
+/// Whoever is sitting makes room for itself.
+priv fn Sim.shoulder(mut s: Sim, dt: f32) {
     let rolling = s.me.dodge > 0.0
     for i in 0..s.mobs.len() {
         let dx = s.mobs[i].x - s.me.x
@@ -343,6 +350,7 @@ pub fn Sim.onlookers(mut s: Sim, dt: f32) {
     for i in 0..s.mobs.len() {
         if s.mobs[i].mood == .Dead { continue }
         let (x, z) = (s.mobs[i].x, s.mobs[i].z)
+        if s.seats.len() > 0 { s.sit(s.closest(x, z)) }
         let d = dist(x, z, s.me.x, s.me.z)
         s.mobs[i].speed = 0.0
         s.mobs[i].aim = 0.0

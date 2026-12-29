@@ -53,6 +53,9 @@ pub struct Horde {
     pub drills: Option<Vec<Drill>>
     /// The guns left with the bench and the still: see workshop.blood.
     pub shops: Option<Vec<Craft>>
+    /// In company: how many dodos this shift was made for, and one bit for each that is out of it until it is over. See nightcrew.blood.
+    pub heads: Option<u32>
+    pub out: Option<u32>
 }
 
 /// Three parts lie about the first room. Put together they boil syrup, and syrup is padding: dodos fattened up for the lean season.
@@ -172,21 +175,26 @@ pub fn Sim.night_shift(seed: u64, goal: u32, level: u32) -> Sim {
     s.foe_pot = 20.0
     s.me = new_player(s.world.starts[0])
     s.me.yaw = PI
-    for i in 0..s.pro.errands.len() { s.pro.errands[i].open = false }
     s.pro.level = level
+    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, lint: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }), motor: .Some(new_motor(seed)), drills: .None, shops: .None, heads: .None, out: .None })
+    s.clock_on()
+    move s
+}
+
+/// What everybody starts a night with. It is sitting, in the mill.
+fn Sim.clock_on(mut s: Sim) {
+    for i in 0..s.pro.errands.len() { s.pro.errands[i].open = false }
     s.pro.cash = 0
     s.pro.worn = bag(WORN)
     s.pro.worn[0] = loaded(G_PISTOL, 1.0)
     s.pro.worn[4] = item(P_FRAME, 1)
     s.pro.worn[LOOP] = item(C_MACHETE, 1)
     s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
-    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, lint: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }), motor: .Some(new_motor(seed)), drills: .None, shops: .None })
     s.me.hp = s.max_hp()
     s.stock(G_PISTOL)
     let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, 2))
     let _ = bag_add(s.defs, mut s.pro.pack, item(M_BAND, 1))
     s.say("The night shift comes up through the drains.")
-    move s
 }
 
 pub fn Sim.is_horde(s: Sim) -> bool { s.horde.len() > 0 }
@@ -212,7 +220,7 @@ pub fn Sim.boss_of(s: Sim, round: u32) -> u32 { if round == s.horde[0].goal || r
 /// How many come up in a shift.
 pub fn Sim.shift_size(s: Sim, round: u32) -> u32 {
     let n = if round <= 10 { 4 + round * 3 } else { 34 + (round - 10) * 2 }
-    let all = if n > 80 { 80u32 } else { n }
+    let all = (if n > 80 { 80u32 } else { n }) * (10 + CROWD_MORE * (s.heads() - 1)) / 10
     // A boss brings fewer, and is not fewer.
     if s.boss_shift(round) { all * 2 / 3 } else { all }
 }
@@ -247,7 +255,7 @@ fn Sim.who_next(mut s: Sim) -> u32 {
     let armed: u32 = 0
     for m in s.mobs { if m.mood != .Dead && breed(m.kind).gun > 0 { armed += 1 } }
     let k = s.rng.f()
-    if k < 0.07 && armed < GUNS_UP {
+    if k < 0.07 && armed < GUNS_UP + s.heads() / 2 {
         if r >= 9 && k < 0.015 { return AUDITOR }
         if r >= 6 && k < 0.04 { return MACAQUE }
         if r >= 4 { return CLERK }
@@ -271,7 +279,7 @@ priv fn Sim.drain_no(mut s: Sim) -> u64 {
         for i in 0..s.world.posts.len() {
             let p = s.world.posts[i]
             let d = dist(p.x, p.z, s.me.x, s.me.z)
-            if !s.mill_open(p.mix) || d < 7.0 || d > 24.0 { continue }
+            if !s.mill_open(p.mix) || d < 7.0 || d > 24.0 || s.friend_near(p.x, p.z, 4.0) { continue }
             let ahead = ((p.x - s.me.x) * s.me.vx + (p.z - s.me.z) * s.me.vz) / (d * v)
             if ahead > best { best = ahead; who = i.to_i64() }
         }
@@ -284,11 +292,13 @@ priv fn Sim.drain_no(mut s: Sim) -> u64 {
         let p = s.world.posts[i]
         if !s.mill_open(p.mix) { continue }
         let d = dist(p.x, p.z, s.me.x, s.me.z)
-        if d < 7.0 { continue }
+        if d < 7.0 || s.friend_near(p.x, p.z, 4.0) { continue }
         n += 1
         let j = i
         for k in 0..3u64 { if d < near[k] { let (d2, j2) = (near[k], at[k]); near[k] = d; at[k] = j; d = d2; j = j2 } }
     }
+    // Four dodos can stand on every open lid between them. Then it is whichever has most room.
+    if n == 0 { return s.roomiest() }
     let k = s.rng.pick(if n < 3 { n } else { 3 })
     at[k]
 }
@@ -314,7 +324,7 @@ priv fn Sim.way_up(mut s: Sim) -> P2 {
     s.horde[0].under = .None
     if was is .Some(k) {
         let i = k.to_u64()
-        if i < s.world.posts.len() && dist(s.world.posts[i].x, s.world.posts[i].z, s.me.x, s.me.z) > 2.0 { return p2(s.world.posts[i].x, s.world.posts[i].z) }
+        if i < s.world.posts.len() && dist(s.world.posts[i].x, s.world.posts[i].z, s.me.x, s.me.z) > 2.0 && !s.friend_near(s.world.posts[i].x, s.world.posts[i].z, 2.0) { return p2(s.world.posts[i].x, s.world.posts[i].z) }
     }
     s.drain_for()
 }
@@ -411,16 +421,28 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     s.horde[0].sure = maxf(s.horde[0].sure - dt, 0.0)
     if s.brimming() > 0.0 { s.horde[0].brim = .Some(maxf(s.brimming() - dt, 0.0)) }
     s.horde[0].stamp = maxf(s.horde[0].stamp - dt, 0.0)
-    // Being left alone is what mends a dodo in the mill. A bandage only saves the wait: see `Sim.dressed`.
-    s.horde[0].calm = if s.me.hurt > 0.45 { 0.0 } else { s.horde[0].calm + dt }
-    if s.horde[0].calm > CALM && s.me.hp < s.max_hp() { s.me.hp = minf(s.me.hp + 24.0 * dt, s.max_hp()) }
-    s.run_tick(dt)
+    for i in 0..s.crew() {
+        if !s.up(i) { continue }
+        s.sit(i)
+        // Being left alone is what mends a dodo in the mill. A bandage only saves the wait: see `Sim.dressed`.
+        s.horde[0].calm = if s.me.hurt > 0.45 { 0.0 } else { s.horde[0].calm + dt }
+        if s.horde[0].calm > CALM && s.me.hp < s.max_hp() { s.me.hp = minf(s.me.hp + 24.0 * dt, s.max_hp()) }
+        s.run_tick(dt)
+    }
     s.eggs_tick(dt)
-    s.parts_tick()
-    s.lint_tick()
-    s.motor_tick()
+    for i in 0..s.crew() {
+        if !s.up(i) { continue }
+        s.sit(i)
+        s.parts_tick()
+        s.lint_tick()
+        s.motor_tick()
+    }
+    s.anyone()
     s.drill_tick(dt)
-    s.shops_tick(dt)
+    // A gun on the bench does not wait for its owner to get up.
+    for i in 0..s.crew() { if s.live(i) { s.sit(i); s.shops_tick(dt) } }
+    // From here on it is about whoever they come up for.
+    s.somebody()
     let up = s.living()
     if s.horde[0].rest > 0.0 {
         s.horde[0].rest -= dt
@@ -430,11 +452,11 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     if s.horde[0].left > 0 {
         s.horde[0].due -= dt
         if s.horde[0].due <= CLIMB { s.stir_below() }
-        if s.horde[0].due <= 0.0 && up < floor_of(s.horde[0].round) {
+        if s.horde[0].due <= 0.0 && up < s.most_up(s.horde[0].round) {
             let kind = s.who_next()
             s.come_up(kind)
             s.horde[0].left -= 1
-            s.horde[0].due = maxf(1.9 - s.horde[0].round.to_f32() * 0.13, 0.4) * s.rng.range(0.7, 1.3)
+            s.horde[0].due = maxf(1.9 - s.horde[0].round.to_f32() * 0.13, 0.4) * s.rng.range(0.7, 1.3) / s.rush()
         }
         return
     }
@@ -444,7 +466,7 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     if s.horde[0].idle > 30.0 {
         s.horde[0].idle = 0.0
         for i in 0..s.mobs.len() {
-            if s.mobs[i].mood == .Dead || s.is_down(i) || dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) < 12.0 { continue }
+            if s.mobs[i].mood == .Dead || s.is_down(i) || dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) < 12.0 || s.friend_near(s.mobs[i].x, s.mobs[i].z, 12.0) { continue }
             let p = s.drain_for()
             s.mobs[i].x = p.x + s.rng.range(-0.25, 0.25)
             s.mobs[i].z = p.z + s.rng.range(-0.25, 0.25)
@@ -459,6 +481,7 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
 priv fn Sim.next_shift(mut s: Sim) {
     let r = s.horde[0].round + 1
     s.horde[0].round = r
+    s.count_heads()
     let size = s.shift_size(r)
     s.horde[0].left = size
     s.horde[0].due = CLIMB
@@ -473,16 +496,26 @@ priv fn Sim.next_shift(mut s: Sim) {
 fn Sim.shift_over(mut s: Sim) {
     let r = s.horde[0].round
     if s.horde[0].goal > 0 && r >= s.horde[0].goal {
-        s.phase = .Won
-        s.open = -1
-        s.emit(.Extract, s.me.x, s.me.z, 0.0, 0.0)
+        for i in 0..s.crew() {
+            if !s.live(i) { continue }
+            s.sit(i)
+            s.down = 0.0
+            s.phase = .Won
+            s.open = -1
+            s.emit(.Extract, s.me.x, s.me.z, 0.0, 0.0)
+        }
         return
     }
     let long = s.horde[0].goal == 0 && r % LONG_EVERY == 0
     s.horde[0].rest = if long { LONG_BREATH } else { BREATH }
-    let room = 3 - minof(bag_count(s.pro.pack, B_POWDER), 3)
-    if room > 0 { let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, minof(room, 2))) }
-    s.say(if long { "Shift $r is over. The Company is legally required to take a longer break." } else if r == 1 { "That was the easy lot. Spend something." } else { "Shift $r is over." })
+    for i in 0..s.crew() {
+        if !s.live(i) { continue }
+        s.sit(i)
+        let room = 3 - minof(bag_count(s.pro.pack, B_POWDER), 3)
+        if room > 0 { let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, minof(room, 2))) }
+    }
+    s.say_all(if long { "Shift $r is over. The Company is legally required to take a longer break." } else if r == 1 { "That was the easy lot. Spend something." } else { "Shift $r is over." })
+    s.bring_back()
 }
 
 /// May the player call time on this break? Only on a long one, and not with the button still down from the fight.
@@ -554,7 +587,7 @@ pub fn Sim.horde_fell(mut s: Sim, i: u64, kind: u32) {
     s.horde[0].idle = 0.0
     if s.horde[0].sweep { return }
     s.felled()
-    s.earn(if is_boss(kind) { PAY_BOSS } else if kind == TEMP { PAY } else { PAY_STAFF })
+    if is_boss(kind) { s.earn_all(PAY_BOSS) } else { s.earn(if kind == TEMP { PAY } else { PAY_STAFF }) }
     s.horde[0].dry += 1
     let (x, z) = (s.mobs[i].x, s.mobs[i].z)
     let luck = s.rng.f()
@@ -578,16 +611,24 @@ priv fn Sim.earn(mut s: Sim, n: u32) {
     s.horde[0].earned += n
 }
 
+/// For everybody alike: nobody puts a boss down alone, or an egg to waste.
+priv fn Sim.earn_all(mut s: Sim, n: u32) {
+    let was = s.at
+    for i in 0..s.crew() { if s.live(i) { s.sit(i); s.earn(n) } }
+    s.sit(was)
+}
+
 priv fn Sim.eggs_tick(mut s: Sim, dt: f32) {
-    let got: Vec<u32> = []
+    let got: Vec<(u32, u64)> = []
     let kept: Vec<Egg> = []
     for e in s.horde[0].eggs {
         let q = e
         q.t -= dt
-        if !s.me.dead && dist(q.x, q.z, s.me.x, s.me.z) < 1.2 { got.push(q.kind) } else if q.t > 0.0 { kept.push(q) }
+        let who = s.first_near(q.x, q.z, 1.2)
+        if who is .Some(i) { got.push((q.kind, i)) } else if q.t > 0.0 { kept.push(q) }
     }
     s.horde[0].eggs = move kept
-    for k in got { s.hatch(k) }
+    for (kind, who) in got { s.sit(who); s.hatch(kind) }
 }
 
 priv fn Sim.hatch(mut s: Sim, kind: u32) {
@@ -605,11 +646,16 @@ priv fn Sim.hatch(mut s: Sim, kind: u32) {
     }
     if kind == E_SURE { s.horde[0].sure = SURE; return }
     if kind == E_FULL {
-        for k in 0..2u64 { if is_gun(s.pro.worn[k].id) { s.pro.worn[k].load = fitted(s.pro.worn[k]).mag; let id = s.pro.worn[k].id; s.stock(id) } }
-        let tins = bag_count(s.pro.pack, B_POWDER)
-        if tins < 3 { let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, 3 - tins)) }
-        s.me.reload = 0.0
-        s.me.hp = s.max_hp()
+        // Whoever takes it, it is a round for everybody on their feet.
+        for i in 0..s.crew() {
+            if !s.up(i) { continue }
+            s.sit(i)
+            for k in 0..2u64 { if is_gun(s.pro.worn[k].id) { s.pro.worn[k].load = fitted(s.pro.worn[k]).mag; let id = s.pro.worn[k].id; s.stock(id) } }
+            let tins = bag_count(s.pro.pack, B_POWDER)
+            if tins < 3 { let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, 3 - tins)) }
+            s.me.reload = 0.0
+            s.me.hp = s.max_hp()
+        }
         s.horde[0].brim = .Some(BRIM)
         return
     }
@@ -625,7 +671,7 @@ priv fn Sim.hatch(mut s: Sim, kind: u32) {
         if is_boss(s.mobs[i].kind) && s.mobs[i].hp > some { s.mobs[i].hp -= some; s.mobs[i].flash = 1.0 } else { s.fell(i, dx, dz) }
     }
     s.horde[0].sweep = false
-    s.earn(PAY_FILED)
+    s.earn_all(PAY_FILED)
     s.emit(.Thunder, s.me.x, s.me.z, 1.0, 0.0)
 }
 
@@ -660,7 +706,7 @@ priv fn Sim.parts_tick(mut s: Sim) {
         b.got |= 1u32 << k
         s.horde[0].boiler = .Some(b)
         let n = s.parts_left()
-        s.say(if n > 0 { "The ${PARTS[k.to_u64()]} for the syrup boiler. ${n} more to find." } else { "The ${PARTS[k.to_u64()]}. That is all of it: build the syrup boiler." })
+        s.say_all(if n > 0 { "The ${PARTS[k.to_u64()]} for the syrup boiler. ${n} more to find." } else { "The ${PARTS[k.to_u64()]}. That is all of it: build the syrup boiler." })
         s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
     }
 }
@@ -669,10 +715,10 @@ priv fn Sim.parts_tick(mut s: Sim) {
 priv fn Sim.leave_lint(mut s: Sim) {
     if s.horde[0].lint is .Some(_) { return }
     let fit: Vec<u32> = []
-    for i in 0..DRESSINGS.len() { let (room, x, z) = DRESSINGS[i]; if s.mill_open(room) && dist(x, z, s.me.x, s.me.z) > LINT_FAR { fit.push(i.to_u32()) } }
+    for i in 0..DRESSINGS.len() { let (room, x, z) = DRESSINGS[i]; if s.mill_open(room) && dist(x, z, s.me.x, s.me.z) > LINT_FAR && !s.friend_near(x, z, LINT_FAR) { fit.push(i.to_u32()) } }
     if fit.len() == 0 { return }
     s.horde[0].lint = .Some(fit[s.rng.pick(fit.len())])
-    s.say("Somebody has left a bandage lying about.")
+    s.say_all("Somebody has left a bandage lying about.")
 }
 
 /// Where a bandage lies, if one does.
@@ -803,7 +849,7 @@ pub fn Sim.buy_here(mut s: Sim, i: u64) {
         if t == TEA_HEALTH && !s.boils() {
             if s.drill(S_TEA) is .Some(_) { s.restart(S_TEA); return }
             s.begin_drill(S_TEA)
-            s.say("The fire is lit, and they have heard it. Keep them off the boiler until it boils.")
+            s.say_all("The fire is lit, and they have heard it. Keep them off the boiler until it boils.")
             s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
             return
         }
@@ -839,6 +885,8 @@ pub fn Sim.stock(mut s: Sim, id: u32) {
 pub fn Horde.sound(h: Horde) -> bool {
     if h.round > 100000 || h.goal > 100000 || h.left > 1000 || h.teas > 31 || h.cups > CUPS || h.eggs.len() > 12 { return false }
     for e in h.eggs { if e.kind > E_EXTINCT { return false } }
+    if h.heads is .Some(n) { if n == 0 || n.to_u64() > CREW { return false } }
+    if h.out is .Some(b) { if b > 15 { return false } }
     if h.lint is .Some(k) { if k.to_u64() >= DRESSINGS.len() { return false } }
     if h.run is .Some(q) { if !q.sound() { return false } }
     if h.drills is .Some(l) { if l.len() > 2 { return false }; for d in l { if !d.sound() { return false } } }

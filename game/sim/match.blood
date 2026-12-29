@@ -109,6 +109,7 @@ pub fn Sim.spared(s: Sim) -> bool {
 
 /// What a dodo gets to do of what it wants to.
 pub fn Sim.leashed(s: Sim, i: u64, want: Intent) -> Intent {
+    if s.sits_out(i) { let w = idle_intent(); w.ax = want.ax; w.az = want.az; return w }
     let g = s.house.game
     if !g.on() { return want }
     if g.out[i] > 0.0 { let w = idle_intent(); w.ax = want.ax; w.az = want.az; return w }

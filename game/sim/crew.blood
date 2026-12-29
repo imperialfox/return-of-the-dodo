@@ -39,6 +39,8 @@ pub struct Seat {
     pub stun: f32
     pub daze: f32
     pub lift_who: u64
+    /// What is its own of a night in the mill: see nightcrew.blood.
+    pub night: Own
 }
 
 fn new_seat(at: P2, move pro: Profile) -> Seat {
@@ -46,7 +48,7 @@ fn new_seat(at: P2, move pro: Profile) -> Seat {
         me: new_player(at), pro: move pro, phase: .Raid, focus: .None, focus_i: 0, open: -1, paid: false, exit: -1, exit_t: 0.0,
         tally: blank_tally(), visited: Vec.filled<bool>(16, false), last_zone: -1, notes: [], dirty: true,
         pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, swing: 0, swings: 0, span: 0.0, land: 0.0,
-        down: 0.0, lift: 0.0, stun: 0.0, daze: 0.0, lift_who: 0,
+        down: 0.0, lift: 0.0, stun: 0.0, daze: 0.0, lift_who: 0, night: new_own(),
     }
 }
 
@@ -84,6 +86,7 @@ pub fn Sim.sit(mut s: Sim, i: u64) {
     std.mem.swap(mut s.stun, mut s.seats[i].stun)
     std.mem.swap(mut s.daze, mut s.seats[i].daze)
     std.mem.swap(mut s.lift_who, mut s.seats[i].lift_who)
+    if s.horde.len() > 0 { s.own_night(i) }
     // The seat just emptied is the new one's; whoever was sitting goes back to their own.
     s.seats.swap(i, s.at)
     s.at = i
@@ -98,7 +101,7 @@ pub fn Sim.live(s: Sim, i: u64) -> bool { s.phase_of(i) == .Raid }
 pub fn Sim.fallen(s: Sim, i: u64) -> bool { s.live(i) && (if i == s.at { s.down } else { s.seats[i].down }) > 0.0 }
 
 /// Is this dodo in the raid, on its feet, and is anybody there to move it?
-pub fn Sim.up(s: Sim, i: u64) -> bool { s.live(i) && !s.fallen(i) && !s.benched(i) && !(i < s.away.len() && s.away[i]) }
+pub fn Sim.up(s: Sim, i: u64) -> bool { s.live(i) && !s.fallen(i) && !s.benched(i) && !s.sits_out(i) && !(i < s.away.len() && s.away[i]) }
 
 /// Is anybody still in it?
 pub fn Sim.any_live(s: Sim) -> bool {
@@ -258,6 +261,7 @@ pub fn Sim.mind(mut s: Sim, i: u64, dt: f32) {
 /// The first dodo is whoever started it: the weather, the difficulty with its tweaks and `pvp` are theirs.
 pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64, pvp: bool) {
     if crew.len() == 0 || crew.len() > CREW || home >= crew.len() { return }
+    s.horde.clear()
     s.seats.clear()
     s.after.clear()
     s.away.clear()
@@ -287,14 +291,7 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64, pvp: b
     // The first is already standing. Slot 0 only holds its place.
     s.seats.push(new_seat(at, new_profile()))
     for i in 1..crew.len() {
-        let p = at
-        // Beside each other, on ground that will take them.
-        for k in 0..16u64 {
-            let a = (i * 3 + k).to_f32() * 0.7
-            let q = p2(at.x + a.sin() * 1.3, at.z + a.cos() * 1.3)
-            if s.world.walkable(q.x, q.z) && !s.world.blocked(q.x, q.z, 0.4) && s.world.touches(at.x, at.z, q.x, q.z) { p = q; break }
-        }
-        s.seats.push(new_seat(p, crew[i].clone()))
+        s.seats.push(new_seat(s.beside(at, i), crew[i].clone()))
         s.sit(i)
         s.pro.raids += 1
         s.see_off()
@@ -319,6 +316,16 @@ pub fn Sim.deploy_crew(mut s: Sim, seed: u64, crew: [Profile], home: u64, pvp: b
     s.ticks = 0
     s.home = home
     s.sit(home)
+}
+
+/// Ground near `at` for the dodo with this number, so that they stand beside each other.
+fn Sim.beside(s: Sim, at: P2, i: u64) -> P2 {
+    for k in 0..16u64 {
+        let a = (i * 3 + k).to_f32() * 0.7
+        let q = p2(at.x + a.sin() * 1.3, at.z + a.cos() * 1.3)
+        if s.world.walkable(q.x, q.z) && !s.world.blocked(q.x, q.z, 0.4) && s.world.touches(at.x, at.z, q.x, q.z) { return q }
+    }
+    at
 }
 
 /// More of everything for more dodos: each one after the first brings about a third more staff and one more find in half the places.
@@ -391,6 +398,7 @@ pub fn Sim.go_down(mut s: Sim, cause: str) {
     // Nothing looks round for a dodo on the ground, so what was in reach would stay on offer.
     s.focus = .None
     s.tally.cause = cause.clone()
+    s.spill_syrup()
     for i in 0..s.seats.len() { if i != s.at { s.seats[i].notes.push("A friend is down. Help them up.") } }
 }
 
@@ -436,11 +444,12 @@ pub fn Sim.down_tick(mut s: Sim, dt: f32) {
     if s.seats.len() == 0 { return }
     let hope = false
     for i in 0..s.seats.len() { if s.up(i) { hope = true } }
+    if s.horde.len() > 0 { s.out_tick(hope) }
     for i in 0..s.seats.len() {
         if !s.fallen(i) { continue }
         s.sit(i)
         s.down = maxf(s.down - dt, 0.0)
-        if s.down <= 0.0 || !hope { s.down = 0.0; let cause = s.tally.cause.clone(); s.die(cause) }
+        if s.down <= 0.0 && hope && s.horde.len() > 0 { s.down = 0.0; s.sit_out() } else if s.down <= 0.0 || !hope { s.down = 0.0; let cause = s.tally.cause.clone(); s.die(cause) }
     }
     s.sit(s.home)
 }

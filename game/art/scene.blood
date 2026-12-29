@@ -559,7 +559,7 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     for i in 0..16u64 { c.frame[16 + i] = lp[i] }
 
     let raid = s.phase != .Base
-    let hp = s.me.hp / s.max_hp()
+    let hp = if s.sits_out(s.home) { 1.0 } else { s.me.hp / s.max_hp() }
     let (nx, ny, nw) = c.project(px, py + 0.7, pz)
     let rest: [f32; 44] = [
         ex, ey, ez, c.time,
