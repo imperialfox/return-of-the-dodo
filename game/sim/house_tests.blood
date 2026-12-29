@@ -1,0 +1,116 @@
+/// Who may do what on a shared trip, and that every copy agrees about it.
+namespace sim
+
+priv fn table(n: u64) -> Sim {
+    let crew: Vec<Profile> = []
+    for i in 0..n { let p = new_profile(); p.pack[0] = item(M_BAND, 5); p.pack[1] = item(A_LIGHT + i.to_u32(), 20); p.cash = 500; crew.push(p) }
+    let s = Sim.new(5)
+    s.deploy_crew(7, crew, 0, false)
+    s.mobs.clear()
+    move s
+}
+priv fn asks(mut s: Sim, who: u64, o: Order) -> bool { s.sit(who); let ok = s.obey(o); assert s.at == who; ok }
+
+test "only whoever is in charge gives orders, and the charge passes on" {
+    let s = table(3)
+    assert s.keys() == 0 && !asks(mut s, 1, call(CALL_PVP, ALL, 1)) && !s.pvp && asks(mut s, 0, call(CALL_PVP, ALL, 1)) && s.pvp
+    assert !asks(mut s, 1, call(CALL_KICK, 0, 0)) && !asks(mut s, 0, call(CALL_KICK, 0, 0)) && s.live(0)
+    assert asks(mut s, 0, call(CALL_HOST, 1, 0)) && s.keys() == 1 && !asks(mut s, 0, call(CALL_HOST, 0, 0))
+    // Whoever is sent home keeps nothing and loses nothing, and the rest go on.
+    assert asks(mut s, 1, call(CALL_KICK, 0, 0)) && !s.live(0) && s.house.kicked[0] && s.house.void[0] && !s.house.void[1] && s.live(1)
+    s.away = [false, true, false]
+    assert s.keys() == 2
+}
+
+test "cheats need the one in charge, count for nobody, and can be shared out one at a time" {
+    let s = table(2)
+    let heal = call(CHEAT_HEAL, ALL, 0)
+    s.sit(1)
+    s.me.hp = 10.0
+    for who in 0..2u64 { assert !asks(mut s, who, heal) && !asks(mut s, who, call(CHEAT_TP, 1 - who, 0)) && !asks(mut s, who, call(CHEAT_GOD, who, 1)) }
+    assert !asks(mut s, 1, call(CALL_CHEATS, ALL, 1)) && !s.house.void[0]
+    assert asks(mut s, 0, call(CALL_CHEATS, ALL, 1)) && s.house.void[0] && s.house.void[1]
+    assert !asks(mut s, 1, heal) && asks(mut s, 0, heal)
+    s.sit(1)
+    assert s.me.hp > 90.0 && !s.god
+    assert asks(mut s, 0, call(CALL_ALLOW, 1, CHEAT_GIVE)) && asks(mut s, 1, Order { deed: .Call, a: .Pack, i: CHEAT_GIVE, b: .Gizzard, j: A_LIGHT.to_u64() }) && !asks(mut s, 1, heal)
+    assert asks(mut s, 0, call(CALL_ALLOW, 1, CHEAT_GOD)) && asks(mut s, 1, call(CHEAT_GOD, 1, 1)) && s.house.gods[1] && !s.house.gods[0]
+    s.sit(1)
+    let hp = s.me.hp
+    s.harm(50.0, "A test", 1.0, 0.0, false)
+    assert s.me.hp == hp
+    s.sit(0)
+    s.harm(20.0, "A test", 1.0, 0.0, true)
+    assert s.me.hp < s.max_hp()
+    // Off again, everybody is mortal, and the trip still counts for nothing.
+    assert asks(mut s, 0, call(CALL_CHEATS, ALL, 0)) && !s.house.gods[1] && s.house.void[1] && !asks(mut s, 0, heal)
+}
+
+test "coming and going, once allowed" {
+    let s = table(4)
+    let _ = asks(mut s, 0, call(CALL_CHEATS, ALL, 1))
+    s.sit(3)
+    let p = s.clear_spot(s.me.x + 30.0, s.me.z)
+    s.me.x = p.x
+    s.me.z = p.z
+    let far = dist(s.spot(0).x, s.spot(0).z, p.x, p.z)
+    assert far > 6.0 && asks(mut s, 0, call(CHEAT_BRING, 3, 0)) && dist(s.spot(0).x, s.spot(0).z, s.spot(3).x, s.spot(3).z) < 4.0
+    s.sit(2)
+    s.me.x = p.x
+    s.me.z = p.z
+    assert asks(mut s, 0, call(CHEAT_TP, 2, 0)) && dist(s.spot(0).x, s.spot(0).z, p.x, p.z) < 4.0
+    s.sit(1)
+    s.down = 20.0
+    assert asks(mut s, 0, call(CHEAT_REVIVE, 1, 0)) && !s.fallen(1)
+}
+
+test "giving, paying and swapping" {
+    let s = table(2)
+    let near = s.spot(0)
+    s.sit(1)
+    s.me.x = near.x + 1.0
+    s.me.z = near.z
+    assert asks(mut s, 0, gift(1, 0, 3))
+    assert bag_count(s.pro.pack, M_BAND) == 2
+    s.sit(1)
+    assert bag_count(s.pro.pack, M_BAND) == 8
+    assert asks(mut s, 0, Order { deed: .Call, a: area_of(1), i: CALL_PAY, b: area_of(1), j: 20 }) && s.pro.cash == 300 && !asks(mut s, 0, Order { deed: .Call, a: area_of(1), i: CALL_PAY, b: area_of(2), j: 20 })
+    s.sit(1)
+    assert s.pro.cash == 700
+    // Rounds for rounds. Nothing moves until both have seen both.
+    assert asks(mut s, 0, call(CALL_OFFER, 1, 1)) && !asks(mut s, 0, call(CALL_AGREE, 1, 0)) && asks(mut s, 1, call(CALL_OFFER, 0, 1))
+    s.sit(0)
+    assert s.pro.pack[1].id == A_LIGHT && asks(mut s, 0, call(CALL_AGREE, 1, 0)) && s.pro.pack[1].id == A_LIGHT + 1
+    s.sit(1)
+    assert s.pro.pack[1].id == A_LIGHT
+    s.me.x += 30.0
+    assert !asks(mut s, 0, gift(1, 0, 1))
+}
+
+test "a sentence arrives whole, and only what can be read" {
+    let s = table(2)
+    s.house.lines.clear()
+    for text in ["hello", "sixsix", "a"] { for o in spelled(1, text) { let .Some(q) = order_of(o.word()) else { assert false; return }; let _ = asks(mut s, 0, q) } }
+    assert s.house.lines.len() == 3 && s.house.lines[0].text == "hello" && s.house.lines[1].text == "sixsix" && s.house.lines[2].text == "a" && s.house.lines[0].about.to == 1
+    assert !asks(mut s, 0, Order { deed: .Word, a: .Pack, i: 7, b: .Pack, j: 65 })
+    let long = "0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
+    for o in spelled(ALL, long) { let _ = asks(mut s, 0, o) }
+    assert s.house.lines[3].text.len() == SAYING
+}
+
+test "a stop stops everything but the talking" {
+    let s = table(2)
+    s.add_mob(CLERK, s.spot(0).x, s.spot(0).z - 8.0, 0.0, 0.0, 9.0, 0)
+    let walk = quiet_turn()
+    walk.want.mx = 1.0
+    let stop = quiet_turn()
+    stop.orders.push(call(CALL_PAUSE, ALL, 1))
+    s.turn_all([stop, walk.clone()])
+    let (t, x, tick) = (s.t, s.spot(1).x, s.ticks)
+    for _i in 0..30 { s.turn_all([quiet_turn(), walk.clone()]) }
+    assert s.t == t && s.spot(1).x == x && s.ticks == tick + 30
+    // Whoever stopped it has gone, so it goes on.
+    s.away = [true, false]
+    s.turn_all([quiet_turn(), walk.clone()])
+    assert s.t > t
+}

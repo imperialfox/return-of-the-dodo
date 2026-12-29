@@ -1,0 +1,692 @@
+/// Commands about the other players, and what they said and did, in words.
+///
+/// Nothing here decides anything. On a trip a command becomes an order, and game/sim/house.blood says whether it is allowed,
+/// on every copy alike. In the Nest there is no shared trip yet, so what is said there goes with where each dodo stands: see `App.badge`.
+namespace app
+
+/// Something somebody said or did, for as long as it is on the screen.
+pub struct Said { pub text: str, pub coat: u32, pub t: f32 }
+
+pub struct Chat {
+    pub said: Vec<Said>
+    /// What was typed, as it was typed: commands are read in small letters, people are not.
+    pub raw: str
+    /// What this player is saying in the Nest, to whom, and a number no other saying has.
+    pub saying: str
+    pub to: u64
+    pub no: u32
+    pub t: f32
+    pub vote: str
+    /// The sayings already shown.
+    pub known: Vec<u32>
+    /// What the page is to do about the party: see `Post.act` in web/post.js.
+    pub act: str
+    /// Whom the dodo walks after, and whom the camera does. -1 for nobody.
+    pub after: i32
+    pub path: Vec<sim.P2>
+    pub think: f32
+    pub eye: i32
+    /// What everybody brought, so that a trip that counts for nothing can be forgotten.
+    pub before: Vec<sim.Profile>
+    pub goes: u32
+}
+
+pub fn new_chat() -> Chat { Chat { said: [], raw: "", saying: "", to: sim.ALL, no: 0, t: 0.0, vote: "", known: [], act: "", after: -1, path: [], think: 0.0, eye: -1, before: [], goes: 0 } }
+
+/// Seconds a line stays, and how many there are at once.
+priv const LASTS: f32 = 10.0
+
+/// Colours by name, in the order of `COATS`.
+pub const COLOURS: [str; 8] = ["gold", "blue", "pink", "green", "red", "violet", "white", "orange"]
+
+/// What can be pointed out, by the number that travels with the mark.
+pub const CALLOUTS: [str; 5] = ["here", "enemy", "loot", "help", "ammo"]
+
+/// Commands of the test room that also work on a shared trip once cheats are on, and the number of each.
+priv const SHARED: [(str, u64); 13] = [
+    ("give", sim.CHEAT_GIVE), ("rupees", sim.CHEAT_GIVE), ("heal", sim.CHEAT_HEAL), ("revive", sim.CHEAT_REVIVE), ("godmode", sim.CHEAT_GOD), ("tp", sim.CHEAT_TP), ("bring", sim.CHEAT_BRING),
+    ("spawn", sim.CHEAT_SPAWN), ("killall", sim.CHEAT_KILLALL), ("refill", sim.CHEAT_REFILL), ("feed", sim.CHEAT_FEED), ("repair", sim.CHEAT_REPAIR), ("healall", sim.CHEAT_HEAL),
+]
+/// And those that are only for whoever is in charge, or need no cheats.
+priv const ALSO_SHARED: [str; 6] = ["freeze", "freezetime", "slowmo", "restart", "honk", "dance"]
+
+priv fn cheat_no(name: str) -> u64 { for q in SHARED { if q.0 == name { return q.1 } }; if name == "bringall" { sim.CHEAT_BRING } else { 0 } }
+
+/// Does this one mean something else in company?
+pub fn App.in_company(a: App, name: str) -> bool { a.together() && (cheat_no(name) != 0 || also_shared(name)) }
+priv fn also_shared(name: str) -> bool { for q in ALSO_SHARED { if q == name { return true } }; false }
+
+/// Would it be done if it were typed now? For the colour of it in the list.
+pub fn App.would_do(a: App, c: Command) -> bool {
+    if !a.together() { return c.free }
+    let me = a.sim.home
+    let n = cheat_no(c.name)
+    if n != 0 { return a.sim.may_cheat(me, n) }
+    if c.name == "freeze" || c.name == "freezetime" || c.name == "slowmo" { return me == a.sim.keys() && a.sim.house.cheats }
+    if c.name == "restart" { return me == a.sim.keys() }
+    c.free || c.name == "honk" || c.name == "dance"
+}
+
+/// The colour of a seat's name, on a trip and in the Nest.
+pub fn App.coat_of(a: App, i: u64) -> u32 { COATS[a.coat_no(i).to_u64()] }
+pub fn App.coat_no(a: App, i: u64) -> u32 {
+    if a.together() { return if i < sim.CREW { a.sim.house.coats[i] % 8 } else { 0 } }
+    if i < a.lobby.seats.len() { let c = if i.to_u32() == a.lobby.me { a.my_colour() } else { badge_coat(a.lobby.seats[i].tag) }; if c >= 0 { return c.to_u32() } }
+    (i % 4).to_u32()
+}
+
+/// What this player goes by: a name of their own, or one of those there are.
+pub fn App.called(a: App) -> str {
+    let mine = a.stored("me", "name")
+    if mine.len() == 0 { return HANDLES[a.handle].clone() }
+    let out: Vec<u8> = []
+    for i in 0..mine.len() { let c = mine.byte(i); out.push(if c >= 'a' && c <= 'z' && (i == 0 || mine.byte(i - 1) == ' ') { c - 32 } else { c }) }
+    std.text.from_utf8_lossy(out)
+}
+fn App.my_colour(a: App) -> i32 { let q = a.stored("me", "colour"); for i in 0..8u64 { if COLOURS[i] == q { return i.to_i32() } }; -1 }
+
+// ── in the Nest ──────────────────────────────────────────────────────────────────────
+
+/// What goes round with where this dodo stands: colour, vote, and what it is saying, to whom and as which saying. No sign that could be taken for the end of a piece.
+pub fn App.badge(a: App) -> str { "${a.my_colour()};${a.chat.vote};${a.chat.no};${a.chat.to};${a.chat.saying}" }
+
+struct Badge { coat: i32, vote: str, no: u32, to: u64, text: str }
+/// One from another machine. Whatever makes no sense in it is left out.
+fn badge_of(tag: str) -> Badge {
+    let q = Badge { coat: -1, vote: "", no: 0, to: sim.ALL, text: "" }
+    if tag.len() > 160 { return q }
+    let k = tag.split(";")
+    if k.len() < 5 { return q }
+    let c = std.num.parse_i64(k[0]) catch { _ => -1 }
+    if c >= 0 && c < 8 { q.coat = c.to_i32() }
+    if k[1].len() <= 40 { q.vote = plain(k[1]) }
+    q.no = count_of(k[2])
+    q.to = count_of(k[3]).to_u64()
+    q.text = sayable(k[4])
+    q
+}
+priv fn badge_coat(tag: str) -> i32 { if tag.len() == 0 { -1 } else { badge_of(tag).coat } }
+
+/// Letters that every copy can draw, and not too many.
+pub fn sayable(s: str) -> str {
+    let out: Vec<u8> = []
+    let q = s.trim()
+    for i in 0..q.len() { let c = q.byte(i); if c >= 32 && c <= 126 && out.len() < sim.SAYING { out.push(c) } }
+    std.text.from_utf8_lossy(out)
+}
+
+/// The others in the Nest said something, or voted. `was` is what was known before.
+pub fn App.overhear(mut a: App, was: Lobby) {
+    let me = a.lobby.me.to_u64()
+    for i in 0..a.lobby.seats.len() {
+        if i == me { continue }
+        let q = badge_of(a.lobby.seats[i].tag)
+        let name = a.name_of(i)
+        let coat = a.coat_of(i)
+        if q.no != 0 && q.text.len() > 0 && !a.chat.known.contains(q.no) {
+            a.chat.known.push(q.no)
+            if a.chat.known.len() > 40 { let _ = a.chat.known.try_remove(0) }
+            if q.to >= sim.CREW { a.put_line("$name: ${q.text}", coat) } else if q.to == me { a.put_line("$name whispers: ${q.text}", coat) }
+        }
+        let old: str = if i < was.seats.len() && was.seats[i].name == a.lobby.seats[i].name { badge_of(was.seats[i].tag).vote } else { "" }
+        if q.vote.len() > 0 && q.vote != old { a.put_line("$name votes for ${q.vote}", coat); a.count_votes() }
+    }
+}
+
+/// More than half for one place, and whoever is in charge has it chosen at the hatch.
+priv fn App.count_votes(mut a: App) {
+    let n = a.lobby.seats.len()
+    if n < 2 { return }
+    for map in sim.REGIONS {
+        let sum: u64 = 0
+        for i in 0..n { let v = if i.to_u32() == a.lobby.me { a.chat.vote.clone() } else { badge_of(a.lobby.seats[i].tag).vote }; if v.len() > 0 && a.region_called(v) == map.to_i32() { sum += 1 } }
+        if sum * 2 <= n { continue }
+        if a.lobby.me == 0 { a.sim.pro.place = map; a.sim.dirty = true }
+        a.put_line("It is ${sim.place_of(map).name}, then", GOLD)
+        return
+    }
+}
+
+/// Which region a place is in, by the name of either. -1 for none.
+priv fn App.region_called(mut a: App, typed: str) -> i32 {
+    for map in sim.REGIONS { if likeness(sim.place_of(map).name, typed) < 4 { return map.to_i32() } }
+    a.learn_places()
+    for p in a.cli.places { if likeness(p.name, typed) < 4 { return p.map.to_i32() } }
+    -1
+}
+
+/// Ask the page to do something about the party.
+priv fn App.ask_page(mut a: App, what: str) { a.chat.act = what.clone(); a.asks |= 1048576 }
+
+// ── words on the screen ──────────────────────────────────────────────────────────────
+
+pub fn App.put_line(mut a: App, text: str, coat: u32) {
+    let n = a.chat.said.len()
+    // Two hundred rounds arrive in a few handfuls.
+    if n > 0 && a.chat.said[n - 1].text == text { a.chat.said[n - 1].t = 0.0; return }
+    a.chat.said.push(Said { text: text.clone(), coat, t: 0.0 })
+    if n >= 12 { let _ = a.chat.said.try_remove(0) }
+}
+
+/// What came in with the last news.
+pub fn App.read_lines(mut a: App) {
+    if !a.together() || a.party[0].lines.len() == 0 { return }
+    let got = std.mem.replace(mut a.party[0].lines, [])
+    let home = a.sim.home
+    for l in got {
+        let q = l.about
+        if q.what == sim.CALL_CHEATS && q.n == 1 { a.asks |= 1 }
+        // Coming back is no time to read an hour of it.
+        if a.party[0].hold { continue }
+        if q.what == sim.CALL_AGAIN { a.begin_again() }
+        let coat = a.coat_of(q.who)
+        if q.what == 0 {
+            if l.text.trim().len() == 0 { continue }
+            if q.to >= sim.CREW { a.put_line("${a.name_of(q.who)}: ${l.text}", coat) }
+            else if q.to == home { a.put_line("${a.name_of(q.who)} whispers: ${l.text}", coat) }
+            else if q.who == home { a.put_line("To ${a.name_of(q.to)}: ${l.text}", coat) }
+            if q.who != home && (q.to >= sim.CREW || q.to == home) { a.ui.clicks.push(1) }
+            continue
+        }
+        let s = a.told_of(q)
+        if s.len() > 0 { a.put_line(s, coat) }
+    }
+}
+
+/// A thing and how many, as two numbers in one: see `Sim.heeded`.
+priv fn App.things(a: App, n: u64) -> str {
+    let (id, k) = (n & 65535, (n >> 16).to_u32())
+    if id >= sim.ITEM_COUNT.to_u64() { return "something" }
+    let name = a.sim.defs[id].name.clone()
+    if k < 2 { name } else { "$k x $name" }
+}
+
+/// Something that was done, in words.
+priv fn App.told_of(a: App, q: sim.Word) -> str {
+    let home = a.sim.home
+    let who = if q.who == home { "You" } else { a.name_of(q.who) }
+    let whom = if q.to == home { "you" } else if q.to >= sim.CREW { "everybody" } else { a.name_of(q.to) }
+    let on = q.n == 1
+    let w = q.what
+    if w == sim.CALL_CHEATS { return if on { "$who turned cheats on. Nobody keeps or loses anything on this trip now" } else { "$who turned cheats off. The trip still counts for nobody" } }
+    if w == sim.CALL_ALLOW { for c in SHARED { if c.1 == q.n { return "$who let $whom use /${c.0}" } }; return "$who took a cheat back from $whom" }
+    if w == sim.CALL_KICK { return "$who sent $whom home" }
+    if w == sim.CALL_HOST { return if q.to == home { "You are in charge now" } else { "$whom is in charge now" } }
+    if w == sim.CALL_PAUSE { return if on { "$who stopped everything" } else { "$who set everything going again" } }
+    if w == sim.CALL_AGAIN { return "$who took everybody back to the start" }
+    if w == sim.CALL_PVP { return if on { "$who turned PvP on. You can hurt each other" } else { "$who turned PvP off. Friends are safe from each other" } }
+    if w == sim.CALL_PACE { return "$who set time to ${q.n} %" }
+    if w == sim.CALL_FREEZE { return if on { "$who froze every enemy" } else { "$who let the enemies go" } }
+    if w == sim.CALL_CLOCK { return if on { "$who stopped the trip's clock" } else { "$who started the trip's clock" } }
+    if w == sim.CALL_EMOTE { return "$who would like everybody to dance" }
+    if w == sim.CALL_PAY { return "$who gave $whom ${q.n} rupees" }
+    if w == sim.CALL_OFFER { return if q.to == home { "$who offers you ${a.things(q.n)}. /trade ${plain(who)} and a thing, to offer one back; or yes, if you both have" } else { "$who offered $whom ${a.things(q.n)}" } }
+    if w == sim.CALL_AGREE { return "$who and $whom made a trade" }
+    if w == sim.CALL_REFUSE { return "$who called the trade off" }
+    if w == sim.CALL_GIFT { return "$who gave $whom ${a.things(q.n)}" }
+    if w == sim.CHEAT_GOD { return if on { "$who cannot be hurt now" } else { "$who can be hurt again" } }
+    if w == sim.CHEAT_TP { return "$who went to $whom" }
+    if w == sim.CHEAT_BRING { return "$who brought $whom over" }
+    if w == sim.CHEAT_GIVE { return if q.n < sim.ITEM_COUNT.to_u64() { "$who conjured up ${a.sim.defs[q.n].name}" } else { "" } }
+    for c in SHARED { if c.1 == w { return "$who used /${c.0}" } }
+    ""
+}
+
+/// Everybody is back where they began.
+priv fn App.begin_again(mut a: App) {
+    a.chat.after = -1
+    a.chat.eye = -1
+    a.marks.clear()
+    a.slips.clear()
+    a.hinted.clear()
+    a.scene.snap = true
+    if a.screen != .Play && a.sim.phase == .Raid { a.open(.Play) }
+}
+
+/// The lines, the newest at the foot, and above them what everybody has to know the whole time.
+pub fn App.chat_up(mut a: App) {
+    for i in 0..a.chat.said.len() { a.chat.said[i].t += a.ui.dt }
+    a.chat.said.retain({ q => q.t < LASTS })
+    let small = a.ui.small
+    let touch = a.ui.dev == .Touch
+    let size: f32 = if small { 13.0 } else { 16.0 }
+    let most: u64 = if small { 4 } else { 7 }
+    let n = a.chat.said.len()
+    let first = if n > most { n - most } else { 0u64 }
+    let x = a.ui.l + (if small { 16.0 } else { 26.0 })
+    let w = sim.minf(a.ui.w * (if small { 0.40 } else { 0.34 }), 460.0)
+    let y = if touch || small { a.ui.t + 112.0 } else { a.ui.h * 0.40 }
+    if a.sim.phase == .Raid && a.together() {
+        if a.sim.house.void[a.sim.home] { a.ui.label(BODY, size, x, y, if a.sim.house.cheats { "Cheats on: this trip counts for nobody" } else { "This trip counts for nobody" }, GOLD, 0.95, .Left); y += size + 9.0 }
+        if a.sim.halted() {
+            let s = if a.sim.house.paused == a.sim.home { "Stopped. /pauseall to go on" } else { "${a.name_of(a.sim.house.paused)} stopped everything" }
+            let wide = a.ui.width(HEAD, 22.0, s) + 40.0
+            a.ui.fill(rect(a.ui.w * 0.5 - wide * 0.5, a.ui.h * 0.34, wide, 44.0), INK, 0.86, 12.0)
+            a.ui.text(HEAD, 22.0, a.ui.w * 0.5, a.ui.h * 0.34 + 22.0, s, CREAM, 1.0, .Mid)
+        }
+    }
+    for i in first..n {
+        let k = 1.0 - sim.smooth(LASTS - 1.2, LASTS, a.chat.said[i].t)
+        let s = a.chat.said[i].text.clone()
+        let tall = a.ui.para_tall(BODY, size, w - 20.0, s)
+        a.ui.fill(rect(x - 8.0, y - 3.0, sim.minf(a.ui.width(BODY, size, s) + 18.0, w), tall + 7.0), INK, 0.62 * k, 7.0)
+        let _ = a.ui.para(BODY, size, x + 1.0, y, w - 20.0, s, a.chat.said[i].coat, k)
+        y += tall + 9.0
+    }
+}
+
+// ── on foot, and from afar ───────────────────────────────────────────────────────────
+
+/// Walk after a friend for as long as the player leaves the keys alone.
+pub fn App.trail(mut a: App, want: sim.Intent, dt: f32) -> sim.Intent {
+    if a.chat.after < 0 { return want }
+    let i = a.chat.after.to_u64()
+    if !a.together() || i >= a.sim.seats.len() || !a.sim.live(i) || a.sim.phase != .Raid || a.sim.down > 0.0 || want.mx * want.mx + want.mz * want.mz > 0.05 { a.chat.after = -1; return want }
+    let p = a.sim.spot(i)
+    let far = sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z)
+    let out = want
+    if far < 2.4 { return out }
+    a.chat.think -= dt
+    if a.chat.think <= 0.0 { a.chat.think = 0.4; a.chat.path = a.sim.nav.route(a.sim.world, sim.p2(a.sim.me.x, a.sim.me.z), p) }
+    while a.chat.path.len() > 1 && sim.dist(a.chat.path[0].x, a.chat.path[0].z, a.sim.me.x, a.sim.me.z) < 0.7 { let _ = a.chat.path.try_remove(0) }
+    let to = if a.chat.path.len() > 0 { a.chat.path[0] } else { p }
+    let d = sim.maxf(sim.dist(to.x, to.z, a.sim.me.x, a.sim.me.z), 0.01)
+    out.mx = (to.x - a.sim.me.x) / d
+    out.mz = (to.z - a.sim.me.z) / d
+    out.sprint = far > 7.0
+    if !out.aim && !out.fire { out.ax = a.sim.me.x + out.mx * 6.0; out.az = a.sim.me.z + out.mz * 6.0 }
+    out
+}
+
+/// Is the picture about somebody else?
+pub fn App.peeping(a: App) -> bool { a.chat.eye >= 0 && a.together() && a.chat.eye.to_u64() < a.sim.seats.len() }
+
+/// The camera goes with a friend. Whoever is still in the raid comes back to themselves at the first step, or the first scratch.
+pub fn App.look_after(mut a: App, want: sim.Intent) -> sim.Intent {
+    if a.chat.eye < 0 { return want }
+    let i = a.chat.eye.to_u64()
+    let mine = a.sim.phase == .Raid
+    if !a.peeping() || !a.sim.live(i) { a.chat.eye = if a.peeping() && !mine { a.next_eye(i) } else { -1 }; return want }
+    if mine && (want.mx * want.mx + want.mz * want.mz > 0.05 || a.sim.me.hurt > 0.4) { a.chat.eye = -1; return want }
+    let p = a.then_was(i)
+    a.scene.adrift = true
+    a.scene.fly_x = p.x
+    a.scene.fly_z = p.z
+    // Whoever is out of it may see what the friend sees. Whoever is not would be cheating.
+    if !mine {
+        a.sim.sit(i)
+        for k in 0..a.sim.mobs.len() { if a.sim.can_see(a.sim.mobs[k].x, a.sim.mobs[k].z) { a.sim.mobs[k].shown = 1.0 } }
+        a.sim.sit(a.sim.home)
+    }
+    want
+}
+
+/// The next friend still in it, or -1.
+pub fn App.next_eye(a: App, from: u64) -> i32 {
+    let n = a.sim.seats.len()
+    for k in 1..=n { let i = (from + k) % n; if i != a.sim.home && a.sim.live(i) { return i.to_i32() } }
+    -1
+}
+
+/// Whose eyes these are, for somebody whose own trip is over.
+pub fn App.watching_up(mut a: App) {
+    let name = a.name_of(a.chat.eye.to_u64())
+    let small = a.ui.small
+    let (bw, bh): (f32, f32) = if small { (150.0, 42.0) } else { (190.0, 50.0) }
+    a.ui.label(HEAD, if small { 18.0 } else { 24.0 }, a.ui.w * 0.5, a.ui.t + 26.0, "With $name", a.coat_of(a.chat.eye.to_u64()), 1.0, .Mid)
+    let y = a.ui.h - a.ui.b - bh - 16.0
+    let two = a.next_eye(a.chat.eye.to_u64()) != a.chat.eye
+    let x = a.ui.w * 0.5 - (if two { bw + 4.0 } else { bw * 0.5 })
+    if two { if a.ui.button(3611, rect(x, y, bw, bh), "The next one", INK2, true) { a.chat.eye = a.next_eye(a.chat.eye.to_u64()) } }
+    if a.ui.button(3612, rect(if two { x + bw + 8.0 } else { x }, y, bw, bh), "Enough", GOLD, true) { a.chat.eye = -1; a.open(.Over); a.over_t = 9.0 }
+}
+
+// ── the commands ─────────────────────────────────────────────────────────────────────
+
+/// Who is about, whether on a trip or in the Nest.
+pub fn App.friend_count(a: App) -> u64 { if a.together() { a.sim.seats.len() } else { a.lobby.seats.len() } }
+priv fn App.my_seat(a: App) -> u64 { if a.together() { a.sim.home } else { a.lobby.me.to_u64() } }
+
+/// Names of the others, as they would be typed.
+pub fn App.friend_names(a: App) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..a.friend_count() { if i != a.my_seat() && (!a.together() || a.sim.live(i)) { out.push(a.name_of(i)) } }
+    out
+}
+
+/// Which friend a word means. With only one about, no word at all will do. -1 for nobody.
+priv fn App.friend_called(a: App, typed: str) -> i64 {
+    let only = -1i64
+    let n: u64 = 0
+    for i in 0..a.friend_count() { if i != a.my_seat() && (!a.together() || a.sim.live(i)) { only = i.to_i64(); n += 1 } }
+    if n == 1 && (typed.len() == 0 || typed == "friend") { return only }
+    if typed.len() == 0 { return -1 }
+    for rank in 0..4u32 { for i in 0..a.friend_count() { if i != a.my_seat() && (!a.together() || a.sim.live(i)) && likeness(a.name_of(i), typed) == rank { return i.to_i64() } } }
+    -1
+}
+
+/// Which friend the first or the last words mean, and what is left. Names may have a space in them.
+priv fn App.friend_in(a: App, text: str) -> (i64, str) {
+    let words = text.split(" ")
+    let n = words.len()
+    for take in 1..=n {
+        let k = n + 1 - take
+        for front in [true, false] {
+            let (one, two): (Vec<str>, Vec<str>) = ([], [])
+            for i in 0..n { if front == (i < (if front { k } else { n - k })) { one.push(words[i].clone()) } else { two.push(words[i].clone()) } }
+            let who = a.friend_called(strung(one, " "))
+            if one.len() > 0 && one[0].len() > 0 && who >= 0 { return (who, strung(two, " ")) }
+        }
+    }
+    (a.friend_called(""), text.clone())
+}
+
+/// The same words as they were typed, capitals and all.
+priv fn App.as_typed(a: App, rest: str) -> str {
+    let raw = a.chat.raw.trim()
+    // Only when it is the line these words came from.
+    if raw.len() < rest.len() || plain(raw) != raw && !bare(plain(raw)).ends_with(rest) { return rest.clone() }
+    let i: u64 = 0
+    while i < raw.len() && raw.byte(i) != ' ' { i += 1 }
+    let q: str = raw[i..raw.len()]
+    if q.trim().len() == 0 { rest.clone() } else { q.trim().clone() }
+}
+
+/// Words with something between them.
+fn strung(v: [str], gap: str) -> str { let out: str = ""; for i in 0..v.len() { out = if i == 0 { v[i].clone() } else { "$out$gap${v[i]}" } }; out }
+
+const ALONE: str = "Nobody else is here. /invite says how to change that"
+priv fn nobody(typed: str) -> Reply { no(if typed.len() > 0 { "Nobody here is called \"$typed\"" } else { "Who?" }) }
+
+priv fn App.not_in_charge(a: App) -> bool { a.my_seat() != (if a.together() { a.sim.keys() } else { 0 }) }
+
+/// Talk, on a trip or in the Nest.
+priv fn App.speak(mut a: App, to: u64, text: str) -> Reply {
+    let s = sayable(text)
+    if s.len() == 0 { return no("Say what?") }
+    if a.together() { for o in sim.spelled(to, s) { a.tell(o) }; return done("") }
+    let out: Vec<u8> = []
+    for i in 0..s.len() { out.push(if s.byte(i) == ';' { ',' } else { s.byte(i) }) }
+    a.chat.saying = std.text.from_utf8_lossy(out)
+    a.chat.to = to
+    a.chat.no = 1 + (a.scene.rng.next() & 0x3fffffff).to_u32()
+    a.chat.t = 0.0
+    a.put_line(if to < sim.CREW { "To ${a.name_of(to)}: $s" } else { "${a.name_of(a.my_seat())}: $s" }, a.coat_of(a.my_seat()))
+    done("")
+}
+
+/// Once a picture: what was said in the Nest has been heard by now.
+pub fn App.hush_up(mut a: App, dt: f32) { if a.chat.saying.len() > 0 { a.chat.t += dt; if a.chat.t > 8.0 { a.chat.saying = "" } } }
+
+pub fn App.about_friends(mut a: App, name: str, rest: str) -> Reply {
+    if name == "invite" {
+        if !a.linked { return no("This copy of the game cannot reach anybody else") }
+        if a.lobby.code.len() > 0 { a.asks |= 4096; return done("The link is copied. The code is ${a.lobby.code}") }
+        if a.sim.phase != .Base || a.together() { return no("After this trip. Then open Play together") }
+        let back = a.cli.from
+        a.find_crew(if back == .Title { .Title } else { .Play })
+        return done("Whoever has this same page open, with this panel up, is found by itself")
+    }
+    if name == "join" {
+        if !a.linked { return no("This copy of the game cannot reach anybody else") }
+        if a.sim.phase != .Base || a.kept.len() > 0 { return no("Finish the trip you are on first") }
+        let code = a.as_typed(rest)
+        if code.len() != 6 { return no("A code is six letters, such as /join KWR7BD") }
+        a.ask_page("join ${code}")
+        a.find_crew(.Play)
+        return done("")
+    }
+    if name == "name" {
+        if rest.len() == 0 { return no("You are ${a.called()}. /name and another one changes it") }
+        if rest.len() > 14 { return no("Fourteen letters at the most: it has to fit over a dodo") }
+        let _ = a.store_line("me", "name", "")
+        let handle = false
+        for i in 0..HANDLES.len() { if plain(HANDLES[i]) == rest { a.handle = i; handle = true } }
+        if !handle { let _ = a.store_line("me", "name", rest) }
+        if !a.together() && a.company { a.asks |= 32768 }
+        return done(if a.together() { "You are ${a.called()} from the next trip on" } else { "You are ${a.called()}" })
+    }
+    if name == "colour" {
+        for i in 0..8u64 {
+            if COLOURS[i] != rest && number_of(rest) != .Some(i.to_f32() + 1.0) { continue }
+            let _ = a.store_line("me", "colour", COLOURS[i])
+            if a.together() { a.tell(sim.call(sim.CALL_COAT, 0, i)) }
+            return done("Your friends see you in ${COLOURS[i]}")
+        }
+        return no("Gold, blue, pink, green, red, violet, white or orange")
+    }
+    if name == "ready" || name == "rematch" {
+        if !a.linked { return no("This copy of the game cannot reach anybody else") }
+        if a.together() && a.sim.phase == .Raid {
+            if name == "ready" { return no("You are out already") }
+            if a.not_in_charge() { return no("${a.name_of(a.sim.keys())} is in charge and can type /rematch") }
+            a.tell(sim.call(sim.CALL_AGAIN, sim.ALL, 0))
+            return done("")
+        }
+        if a.sim.phase != .Base { return no("Press Go again when you have seen how it ended") }
+        a.find_crew(.Play)
+        return done("")
+    }
+    let n = a.friend_count()
+    if name == "leave" {
+        if a.together() && a.sim.phase == .Raid {
+            if !a.sim.house.void[a.sim.home] && rest != "yes" { return no("That loses what you carry. If you mean it: /leave yes") }
+            a.tell(sim.simply(.Abandon))
+            return done("")
+        }
+        if !a.company { return no("You are on your own already") }
+        a.part()
+        return done("Off on your own")
+    }
+    if n < 2 { return no(ALONE) }
+    if name == "who" {
+        let out: Vec<str> = ["$n of you, and ${if a.not_in_charge() { a.name_of(if a.together() { a.sim.keys() } else { 0 }) } else { "you are" }}${if a.not_in_charge() { " is" } else { "" }} in charge"]
+        for i in 0..n {
+            let how = if a.together() { if !a.sim.live(i) { "home, or out of it" } else if a.sim.fallen(i) { "down" } else if i < a.sim.away.len() && a.sim.away[i] { "not answering" } else { "out here" } } else if a.lobby.seats[i].state == 1 { "ready" } else if a.lobby.seats[i].state == 2 { "still out" } else { "in the Nest" }
+            out.push("${a.name_of(i)}${if i == a.my_seat() { ", you" } else { "" }}: $how")
+        }
+        return tell(move out)
+    }
+    if name == "say" { return a.speak(sim.ALL, a.as_typed(rest)) }
+    if name == "w" {
+        let (who, left) = a.friend_first(rest)
+        if who < 0 { return nobody(rest) }
+        let raw = a.as_typed(rest)
+        let q: str = if raw.len() >= left.len() { raw[raw.len() - left.len()..raw.len()].clone() } else { left.clone() }
+        return a.speak(who.to_u64(), q)
+    }
+    if name == "vote" {
+        if a.together() { return a.speak(sim.ALL, "I vote for ${a.as_typed(rest)}") }
+        let map = a.region_called(rest)
+        if map < 0 { return no("No place is called \"$rest\"") }
+        a.chat.vote = rest.clone()
+        a.put_line("You vote for $rest", a.coat_of(a.my_seat()))
+        a.count_votes()
+        return done("")
+    }
+    if name == "kick" || name == "host" || name == "lock" {
+        if a.not_in_charge() { return no("${a.name_of(if a.together() { a.sim.keys() } else { 0 })} is in charge, not you") }
+        if name == "lock" { let on = wanted(rest, a.lobby.locked); a.lobby.locked = on; a.ask_page(if on { "lock 1" } else { "lock 0" }); return done(if on { "Nobody else can come in" } else { "The door is open again" }) }
+        let who = a.friend_called(rest)
+        if who < 0 { return nobody(rest) }
+        if a.together() { a.tell(sim.call(if name == "kick" { sim.CALL_KICK } else { sim.CALL_HOST }, who.to_u64(), 0)) } else { a.ask_page("$name $who") }
+        return done(if a.together() { "" } else if name == "kick" { "${a.name_of(who.to_u64())} is out" } else { "${a.name_of(who.to_u64())} is in charge" })
+    }
+    // Everything after this happens on a trip.
+    if !a.together() || a.sim.phase != .Raid { return no("That needs a trip to be on") }
+    a.about_trip(name, rest)
+}
+
+/// Like `friend_in`, but only at the beginning, since the rest is what is to be said.
+priv fn App.friend_first(a: App, text: str) -> (i64, str) {
+    let words = text.split(" ")
+    let n = words.len()
+    for take in 1..n {
+        let k = n - take
+        let (one, two): (Vec<str>, Vec<str>) = ([], [])
+        for i in 0..n { if i < k { one.push(words[i].clone()) } else { two.push(words[i].clone()) } }
+        let who = a.friend_called(strung(one, " "))
+        if who >= 0 { return (who, strung(two, " ")) }
+    }
+    (-1, text.clone())
+}
+
+/// Split a number into orders that carry a few sizes of it. `sizes` runs from small to large.
+priv fn App.in_handfuls(mut a: App, what: u64, to: u64, j: u64, much: u32, sizes: [u32]) {
+    let left = much
+    for q in 0..sizes.len() {
+        let k = sizes.len() - 1 - q
+        while left >= sizes[k] { left -= sizes[k]; a.tell(sim.Order { deed: .Call, a: sim.area_of(to), i: what, b: sim.area_of(k), j }) }
+    }
+}
+
+priv fn App.about_trip(mut a: App, name: str, rest: str) -> Reply {
+    let me = a.sim.home
+    let host = me == a.sim.keys()
+    let boss = a.name_of(a.sim.keys())
+    if name == "callout" || name == "needammo" {
+        let what: u64 = if name == "needammo" { 4 } else if rest == "loot" { 2 } else if rest == "help" { 3 } else if rest == "here" { 0 } else if rest.len() == 0 || rest == "enemy" { 1 } else { return no("Enemy, loot, help or here") }
+        let (x, z) = if what > 2 { (a.sim.me.x, a.sim.me.z) } else { (a.sim.me.aim_x, a.sim.me.aim_z) }
+        if what == 1 {
+            let best: f32 = 10.0
+            let (ax, az) = (x, z)
+            for m in a.sim.mobs { if m.mood != .Dead && m.shown > 0.5 { let d = sim.dist(m.x, m.z, ax, az); if d < best { best = d; x = m.x; z = m.z } } }
+        }
+        a.tell(sim.point_out(x, z, what))
+        return done("")
+    }
+    if name == "emote" || name == "dance" {
+        if name == "dance" || rest.starts_with("dance") { a.tell(sim.call(sim.CALL_EMOTE, if rest.contains("together") { sim.ALL } else { me }, if rest == "off" { 0 } else { sim.DANCING.to_u64() })); return done("") }
+        for i in 0..sim.EMOTES.len() { if sim.EMOTES[i].starts_with(rest) { a.tell(sim.call(sim.CALL_EMOTE, me, i + 1)); return done("") } }
+        return no("Wave, bow, cheer, no, sit or dance")
+    }
+    if name == "honk" { a.tell(sim.call(sim.CALL_HONK, me, 0)); return done("") }
+    if name == "follow" {
+        if rest == "off" || a.chat.after >= 0 && rest.len() == 0 { a.chat.after = -1; return done("On your own feet") }
+        let who = a.friend_called(rest)
+        if who < 0 { return nobody(rest) }
+        a.chat.after = who.to_i32()
+        a.chat.think = 0.0
+        return done("After ${a.name_of(who.to_u64())}. Move to stop")
+    }
+    if name == "spectate" {
+        if rest == "off" || a.chat.eye >= 0 && rest.len() == 0 { a.chat.eye = -1; return done("Back with yourself") }
+        let who = a.friend_called(rest)
+        if who < 0 { return nobody(rest) }
+        a.chat.eye = who.to_i32()
+        return done("With ${a.name_of(who.to_u64())}. Move to come back. You can still be hurt")
+    }
+    if name == "pay" {
+        let (whole, much) = with_count(rest, 0.0)
+        let who = a.friend_called(whole)
+        if who < 0 { return nobody(whole) }
+        let sum = sim.clampf(much, 0.0, 999999.0).to_u32()
+        if sum == 0 { return no("/pay ${plain(a.name_of(who.to_u64()))} 200") }
+        if sum > a.sim.pro.cash { return no("Your purse has ${a.sim.pro.cash} rupees in it") }
+        // Up to 255 of each size goes in one order.
+        let left = sum
+        for q in [(3u64, 1000u32), (2, 100), (1, 10), (0, 1)] { let k = std.num.min(left / q.1, 255); if k > 0 { a.tell(sim.Order { deed: .Call, a: sim.area_of(who.to_u64()), i: sim.CALL_PAY, b: sim.area_of(q.0), j: k.to_u64() }); left -= k * q.1 } }
+        return done("")
+    }
+    if name == "gift" || name == "trade" {
+        let (who, left) = a.friend_in(rest)
+        if who < 0 { return no(if name == "gift" { "/gift bandage sam" } else { "/trade sam bandage" }) }
+        let to = who.to_u64()
+        if name == "trade" && (left == "yes" || left == "no" || left == "off") {
+            if left == "yes" && (a.sim.house.deals[to].to != me || a.sim.house.deals[me].to != to) { return no("You have both to offer something first") }
+            a.tell(sim.call(if left == "yes" { sim.CALL_AGREE } else { sim.CALL_REFUSE }, to, 0))
+            return done("")
+        }
+        let (what, much) = with_count(left, 1.0)
+        let id = a.item_named("@carried", what)
+        if id == 0 { return no(if what.len() == 0 { "What? /$name bandage ${plain(a.name_of(to))}" } else { "You are not carrying \"$what\"" }) }
+        let slot = a.sim.slot_of(id).to_u64()
+        if !a.sim.within_reach(to) { return no("${a.name_of(to)} is too far away. Four metres is as far as a wing goes") }
+        a.tell(if name == "gift" { sim.gift(to, slot, sim.clampf(much, 1.0, 128.0).to_u64()) } else { sim.call(sim.CALL_OFFER, to, slot) })
+        return done("")
+    }
+    if name == "cheats" || name == "pvp" || name == "friendlyfire" || name == "pauseall" || name == "restart" || name == "allow" || name == "freeze" || name == "freezetime" || name == "slowmo" {
+        if !host { return no("$boss is in charge, and only they can do that") }
+        if name == "cheats" {
+            let on = wanted(rest, a.sim.house.cheats)
+            if on == a.sim.house.cheats { return no(if on { "They are on already" } else { "They are off already" }) }
+            a.tell(sim.call(sim.CALL_CHEATS, sim.ALL, if on { 1 } else { 0 }))
+            return done("")
+        }
+        if name == "pvp" || name == "friendlyfire" { a.tell(sim.call(sim.CALL_PVP, sim.ALL, if wanted(rest, a.sim.pvp) { 1 } else { 0 })); return done("") }
+        if name == "pauseall" { a.tell(sim.call(sim.CALL_PAUSE, sim.ALL, if wanted(rest, a.sim.halted()) { 1 } else { 0 })); return done("") }
+        if name == "restart" { a.tell(sim.call(sim.CALL_AGAIN, sim.ALL, 0)); return done("") }
+        if !a.sim.house.cheats { return no("That is a cheat. /cheats on first, and then the trip counts for nobody") }
+        if name == "allow" {
+            let (what, off) = if rest.ends_with(" off") { let q: str = rest[0..rest.len() - 4]; (q.clone(), true) } else { (rest.clone(), false) }
+            let (who, left) = a.friend_in(what)
+            if who < 0 { return no("/allow sam give") }
+            let all = left == "all" || left == "everything"
+            let any = false
+            for c in SHARED { if (all || c.0 == left || "${c.0}all" == left) && c.0 != "rupees" && c.0 != "healall" { any = true; a.tell(sim.Order { deed: .Call, a: sim.area_of(who.to_u64()), i: sim.CALL_ALLOW, b: if off { .Worn } else { .Pack }, j: c.1 }) } }
+            return if any { done("") } else { no("Give, heal, revive, godmode, tp, bring, spawn, killall, refill, feed, repair or all") }
+        }
+        if name == "slowmo" {
+            let k: f32 = if rest.len() == 0 { if a.sim.house.pace < 1.0 { 100.0 } else { 50.0 } } else if rest == "off" || rest == "normal" { 100.0 } else if number_of(rest) is .Some(v) { v } else { 50.0 }
+            a.tell(sim.call(sim.CALL_PACE, sim.ALL, (sim.clampf(k, 20.0, 200.0) * 0.5).round().to_u64()))
+            return done("")
+        }
+        let bit = if name == "freeze" { sim.C_FREEZE } else { sim.C_CLOCK }
+        a.tell(sim.call(if name == "freeze" { sim.CALL_FREEZE } else { sim.CALL_CLOCK }, sim.ALL, if wanted(rest, a.sim.bent(bit)) { 1 } else { 0 }))
+        return done("")
+    }
+    let what = cheat_no(name)
+    if what == 0 { return no("Not on a shared trip") }
+    if !a.sim.house.cheats { return no(if host { "/$name is a cheat. /cheats on first, and then the trip counts for nobody" } else { "/$name is a cheat, and $boss has not turned them on" }) }
+    if !a.sim.may_cheat(me, what) { return no("Ask $boss for /allow ${plain(a.name_of(me))} $name") }
+    a.conjure_up(name, rest, what)
+}
+
+/// Cheats, once they are on.
+priv fn App.conjure_up(mut a: App, name: str, rest: str, what: u64) -> Reply {
+    let me = a.sim.home
+    if name == "give" {
+        let (thing, n) = with_count(rest, 1.0)
+        let id = a.item_named("@item", thing)
+        if id == 0 { return no("Nothing is called \"$thing\"") }
+        a.in_handfuls(what, me, id.to_u64(), sim.clampf(n, 1.0, 600.0).to_u32(), [1, 5, 10, 50, 200])
+        return done("")
+    }
+    if name == "rupees" {
+        let .Some(n) = number_of(rest) else { return no("How many?") }
+        a.in_handfuls(what, me, sim.CASH.to_u64(), std.num.max((sim.clampf(n, 100.0, 100000.0) / 100.0).to_u32(), 1), [1, 5, 10, 50, 200])
+        return done("")
+    }
+    if name == "godmode" { a.tell(sim.call(what, me, if wanted(rest, a.sim.house.gods[me]) { 1 } else { 0 })); return done("") }
+    if name == "spawn" {
+        let (who, n) = with_count(rest, 1.0)
+        let like = foes_like("@foe", who)
+        if like.len() == 0 || who.len() == 0 { return no("Nobody is called \"$who\"") }
+        a.in_handfuls(what, me, like[0].to_u64(), sim.clampf(n, 1.0, 30.0).to_u32(), [1, 2, 3, 4, 5])
+        return done("")
+    }
+    if name == "bringall" || name == "healall" || name == "killall" || name != "tp" && name != "bring" && (rest == "all" || rest == "everybody") { a.tell(sim.call(what, sim.ALL, 0)); return done("") }
+    let self_too = name == "heal" || name == "feed" || name == "refill" || name == "repair"
+    let who = if self_too && rest.len() == 0 { me.to_i64() } else { a.friend_called(rest) }
+    if who < 0 { return if rest.len() == 0 { no("Who? ${strung(a.friend_names(), ", ")}") } else { nobody(rest) } }
+    if name == "revive" && !a.sim.fallen(who.to_u64()) { return no("${a.name_of(who.to_u64())} is not down") }
+    a.tell(sim.call(what, who.to_u64(), 0))
+    done("")
+}
+
+/// What there is to give away, as it would be typed.
+pub fn App.gifts(a: App) -> Vec<str> {
+    let out: Vec<str> = []
+    for it in a.sim.pro.pack { if it.id != 0 { let n = plain(a.sim.defs[it.id.to_u64()].name); if !out.contains(n) { out.push(n) } } }
+    out
+}
+
+/// Does this trip count for nothing?
+pub fn App.voided(a: App) -> bool { a.together() && a.chat.before.len() > 0 && a.sim.house.void[a.sim.home] }
+
+/// The game as it was before the trip, for writing down while the trip counts for nothing.
+pub fn App.untouched(a: App) -> sim.Sim {
+    let s = sim.Sim.new(a.sim.seed)
+    s.pro = a.chat.before[0].clone()
+    move s
+}

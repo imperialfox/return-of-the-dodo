@@ -47,13 +47,15 @@ priv fn doing(s: Sim, t: u64, seat: u64) -> Turn {
 }
 
 /// Play for a while. `slow` is the post in ticks, and it wavers. Turns go three to a letter.
-priv fn play(mut d: Vec<Desk>, ticks: u64, slow: u64) {
+priv fn play(mut d: Vec<Desk>, ticks: u64, slow: u64) { play_as(mut d, ticks, slow, false) }
+priv fn play_as(mut d: Vec<Desk>, ticks: u64, slow: u64, rowdy: bool) {
     let n = d.len()
     let bags: Vec<Vec<u32>> = []
     for _i in 0..n { bags.push([]) }
     for t in 0..ticks {
         for i in 0..n {
             let mine = if t + 60 < ticks { doing(d[i].guess, t, i) } else { quiet_turn() }
+            if rowdy { for o in rowdily(t, i) { mine.orders.push(o) } }
             let words = d[i].p.play(mut d[i].guess, mine)
             assert words.len() >= 3
             for w in words { bags[i].push(w) }
@@ -65,6 +67,43 @@ priv fn play(mut d: Vec<Desk>, ticks: u64, slow: u64) {
         for i in 0..n { deliver(mut d[i], t) }
     }
     for i in 0..n { deliver(mut d[i], ticks + 1000) }
+}
+
+/// Everything a shared trip can be asked for, over a few hundred ticks.
+priv fn rowdily(t: u64, seat: u64) -> Vec<Order> {
+    let o: Vec<Order> = []
+    if seat == 0 {
+        if t == 20 { o.push(call(CALL_CHEATS, ALL, 1)) }
+        if t == 40 { o.push(call(CALL_ALLOW, 1, CHEAT_BRING)) }
+        if t == 60 { o.push(call(CHEAT_SPAWN, 0, CLERK.to_u64())) }
+        if t == 90 { o.push(call(CALL_PACE, ALL, 25)) }
+        if t == 110 { o.push(call(CALL_PAUSE, ALL, 1)) }
+        if t == 140 { o.push(call(CALL_PAUSE, ALL, 0)) }
+        if t == 200 { o.push(call(CALL_AGAIN, ALL, 0)) }
+        if t == 420 { o.push(call(CALL_KICK, 2, 0)) }
+        if t == 460 { o.push(call(CHEAT_KILLALL, ALL, 0)) }
+    }
+    if seat == 1 && t % 70 == 65 { o.push(call(CHEAT_BRING, ALL, 0)); o.push(gift(0, 5, 1)); o.push(call(CALL_HONK, 1, 0)) }
+    if t % 80 == 10 { for q in spelled(ALL, "over here") { o.push(q) } }
+    if t % 100 == 77 { o.push(call(CALL_EMOTE, ALL, DANCING.to_u64())) }
+    move o
+}
+
+test "copies stay in step through cheats, a stop, a fresh start and somebody sent home" {
+    let d = desks(3)
+    let kits: Vec<Profile> = []
+    for _i in 0..3u64 { kits.push(new_profile()) }
+    for i in 0..3u64 { d[i].p.kits = kits.clone() }
+    play_as(mut d, 600, 11, true)
+    let end = d[0].p.truth.print()
+    for i in 0..3u64 {
+        assert d[i].p.truth.ticks == d[0].p.truth.ticks && d[i].p.truth.print() == end && d[i].p.truth.house.goes == 1
+        assert !d[i].p.truth.live(2) && d[i].p.truth.house.kicked[2] && d[i].p.lines.len() == d[0].p.lines.len()
+    }
+    assert d[0].p.truth.ticks >= 590
+    let heard: u64 = 0
+    for l in d[0].p.lines { if l.text == "over here" { heard += 1 } }
+    assert heard > 10
 }
 
 /// Hand over what is due, in order for each sender, as a connection does.
@@ -107,7 +146,7 @@ test "a turn survives being sent" {
 test "nonsense from another machine is refused, and orders are checked" {
     assert unpack([1, 2]) is .None
     assert unpack([7 << 19, 0, 0]) is .None
-    assert unpack([1 << 19, 0, 0, 1 << 26]) is .None
+    assert unpack([1 << 19, 0, 0, 3 << 26]) is .None
     let d = desks(2)
     let s = d[0].guess.clone()
     let was = s.print()

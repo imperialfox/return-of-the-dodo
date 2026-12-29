@@ -7,16 +7,16 @@ pub const HANDLES: [str; 12] = ["Raphus", "Cucullatus", "Walghvogel", "Solitaire
 /// How bad a connection can pretend to be, on this machine only.
 priv const ROUGHS: [str; 4] = ["as it is", "slow, on purpose", "bad Wi-Fi, on purpose", "dropping out, on purpose"]
 
-/// Somebody in the party. `state`: 0 about the Nest, 1 ready to go, 2 still out on a trip. `at` is what `Sim.looks` said on their copy, or empty.
+/// Somebody in the party. `state`: 0 about the Nest, 1 ready to go, 2 still out on a trip. `at` is what `Sim.looks` said on their copy, or empty, and `tag` what `App.badge` did.
 @derive(std.Json)
-pub struct Waiting { pub name: str, pub state: u32, pub at: Vec<i32> }
+pub struct Waiting { pub name: str, pub state: u32, pub at: Vec<i32>, pub tag: str }
 
-/// Who is here, as the host sees it. `state`: 0 connecting, 1 connected, 2 no connection, 3 a different version of the game is here too, 4 the others are out already, 5 no room for this player, whose `me` is then 9.
+/// Who is here, as the host sees it. `state`: 0 connecting, 1 connected, 2 no connection, 3 a different version of the game is here too, 4 the others are out already, 5 no room for this player, whose `me` is then 9, 6 sent out or shut out by the one in charge.
 /// `code` is what the invitation ends in, or empty where players find each other without one. `pvp` is what the one in charge has chosen.
 @derive(std.Json)
-pub struct Lobby { pub state: u32, pub me: u32, pub code: str, pub pvp: bool, pub seats: Vec<Waiting> }
+pub struct Lobby { pub state: u32, pub me: u32, pub code: str, pub pvp: bool, pub locked: bool, pub seats: Vec<Waiting> }
 
-pub fn empty_lobby() -> Lobby { Lobby { state: 0, me: 0, code: "", pvp: true, seats: [] } }
+pub fn empty_lobby() -> Lobby { Lobby { state: 0, me: 0, code: "", pvp: true, locked: false, seats: [] } }
 
 /// Two may pick the same name. The later one gets a number.
 pub fn told_apart(names: [str]) -> Vec<str> {
@@ -60,10 +60,11 @@ pub fn App.meet(mut a: App, got: Lobby) -> bool {
     if a.screen != .Crew && got.me < 9 && got.seats.len() == a.lobby.seats.len() {
         for i in 0..got.seats.len() { if i.to_u32() != got.me && got.seats[i].state == 1 && a.lobby.seats[i].state == 0 { a.toasts.push(Toast { text: "${a.name_of(i)} is ready to go. Up the hatch, then \"Go together\".", t: 0.0 }) } }
     }
-    a.lobby = got.clone()
+    let was = std.mem.replace(mut a.lobby, got.clone())
     let picked: Vec<str> = []
     for q in got.seats { picked.push(q.name.clone()) }
     a.names = told_apart(picked)
+    a.overhear(was)
     true
 }
 
@@ -105,13 +106,13 @@ pub fn App.callers_up(mut a: App, x: f32, y: f32) {
     for i in 0..n {
         if i.to_u32() == a.lobby.me { continue }
         let s = a.lobby.seats[i].state
-        a.ui.label(BODY, size, x, y + line, "${a.name_of(i)}${if s == 1 { ", ready" } else if s == 2 { ", still out" } else { "" }}", COATS[i], 1.0, .Left)
+        a.ui.label(BODY, size, x, y + line, "${a.name_of(i)}${if s == 1 { ", ready" } else if s == 2 { ", still out" } else { "" }}", a.coat_of(i), 1.0, .Left)
         line += size + 6.0
     }
     for k in 0..a.scene.guests.len() {
         let g = a.scene.guests[k].seat
         let (gx, gy, _w) = a.place(a.scene.guests[k].me.x, 1.9, a.scene.guests[k].me.z)
-        a.ui.label(HEAD, size, gx, gy, a.name_of(g), COATS[g], 1.0, .Mid)
+        a.ui.label(HEAD, size, gx, gy, a.name_of(g), a.coat_of(g), 1.0, .Mid)
     }
 }
 
@@ -126,13 +127,13 @@ pub fn App.crew_panel(mut a: App) {
     // Whoever is not looking at this panel is not ready, and nobody is left behind.
     let slow = n
     for i in 0..n { if a.lobby.seats[n - 1 - i].state != 1 { slow = n - 1 - i } }
-    let say = if a.lobby.state == 0 { "Connecting." } else if a.lobby.state == 2 { "No connection. Close this and try again." } else if a.lobby.state == 3 { "Somebody has another version of the game open. Reload it on both sides." } else if a.lobby.state == 4 { "The others are out already. You can go with them next time." } else if a.lobby.state == 5 { if a.lobby.code.len() > 0 { "This party is full. Four is a crowd for a dodo." } else { "Only two can go together here. Wait and you can join the next trip." } } else if n < 2 && a.lobby.code.len() > 0 { "Nobody else yet. Send up to three friends the link, and wait for them here." } else if n < 2 { "Nobody else yet. They need this same page open, and this panel." } else { if a.lobby.pvp { "Everyone brings the dodo they have, and keeps what they carry out. PvP is on: you can hurt each other." } else { "Everyone brings the dodo they have, and keeps what they carry out. PvP is off: you cannot hurt each other." } }
+    let say = if a.lobby.state == 0 { "Connecting." } else if a.lobby.state == 2 { "No connection. Close this and try again." } else if a.lobby.state == 3 { "Somebody has another version of the game open. Reload it on both sides." } else if a.lobby.state == 4 { "The others are out already. You can go with them next time." } else if a.lobby.state == 6 { "Whoever is in charge has shut the door. Leave, and start a party of your own." } else if a.lobby.state == 5 { if a.lobby.code.len() > 0 { "This party is full. Four is a crowd for a dodo." } else { "Only two can go together here. Wait and you can join the next trip." } } else if n < 2 && a.lobby.code.len() > 0 { "Nobody else yet. Send up to three friends the link, and wait for them here." } else if n < 2 { "Nobody else yet. They need this same page open, and this panel." } else { if a.lobby.pvp { "Everyone brings the dodo they have, and keeps what they carry out. PvP is on: you can hurt each other." } else { "Everyone brings the dodo they have, and keeps what they carry out. PvP is off: you cannot hurt each other." } }
     let y = b.y + 4.0 + a.ui.para(BODY, size, b.x, b.y + 10.0, b.w, say, CREAM, 0.95) + 14.0
     let rh: f32 = if small { 38.0 } else { 52.0 }
     for i in 0..n {
         let r = rect(b.x, y + i.to_f32() * (rh + 6.0), b.w, rh)
-        a.ui.frame(r, INK2, CARD, 9.0, COATS[i], 0.7, 1.6)
-        a.ui.text(HEAD, size + 2.0, r.x + 16.0, r.y + rh * 0.5, names[i], COATS[i], 1.0, .Left)
+        a.ui.frame(r, INK2, CARD, 9.0, a.coat_of(i), 0.7, 1.6)
+        a.ui.text(HEAD, size + 2.0, r.x + 16.0, r.y + rh * 0.5, names[i], a.coat_of(i), 1.0, .Left)
         a.ui.text(BODY, size, r.x + r.w - 14.0, r.y + rh * 0.5, if i.to_u32() == a.lobby.me { if i == 0 { "you, in charge" } else { "you" } } else if a.lobby.seats[i].state == 2 { "still out" } else if a.lobby.seats[i].state == 0 { "in the Nest" } else if i == 0 { "ready, in charge" } else { "ready" }, CREAM, 1.0, .Right)
     }
     let bh: f32 = if small { 44.0 } else { 58.0 }
@@ -149,7 +150,7 @@ pub fn App.crew_panel(mut a: App) {
     let by_link = a.lobby.code.len() > 0
     let hw = if by_link { (b.w - 16.0) / 3.0 } else { (b.w - 8.0) * 0.5 }
     if by_link && a.ui.button(1202, rect(b.x + hw + 8.0, by, hw, bh), "Copy the link", INK2, a.lobby.state == 1) { a.asks |= 4096; a.toasts.push(Toast { text: "Send it to whoever is coming.", t: 0.0 }) }
-    if a.ui.button(1201, rect(b.x, by, hw, bh), "Another name", INK2, true) { a.handle = (a.handle + 1) % HANDLES.len(); a.asks |= 64 }
+    if a.ui.button(1201, rect(b.x, by, hw, bh), "Another name", INK2, true) { let _ = a.store_line("me", "name", ""); a.handle = (a.handle + 1) % HANDLES.len(); a.asks |= 64 }
     let lead = a.lobby.me == 0
     if a.ui.button(1200, rect(b.x + b.w - hw, by, hw, bh), if n > 1 && slow < n && slow.to_u32() != a.lobby.me { "Waiting for ${names[slow]}" } else if lead || n < 2 { "Set out" } else { "Waiting for ${names[0]}" }, GOLD, lead && n > 1 && slow == n && a.lobby.state == 1) { a.asks |= 128 }
 }

@@ -49,5 +49,16 @@ const hall = () => new Hall(() => t, () => [++n, 2]);
   h.gone(a); const a2 = hi(h, 1, { h: 1, r: 0 });
   check(!a2.last('go') && b.last('left')?.s === 0 && a2.last('lobby').me === 0 && a2.last('lobby').s.join() === '0,2', 'somebody whose line dropped on the way home is home, and keeps their place', a2.last('lobby'));
 }
+{ const h = hall(), a = hi(h, 1), b = hi(h, 2), c = hi(h, 3);
+  say(h, b, { k: 'at', w: [1], g: '3;;5;4;hello; there' }); check(a.last('at').g === '3;;5;4;hello; there', 'what somebody says goes with where they stand', a.last('at'));
+  say(h, b, { k: 'at', w: [1], g: 'x'.repeat(400) }); check(a.last('at').g === '', 'and is short');
+  say(h, b, { k: 'kick', i: 2 }); say(h, b, { k: 'lock', i: 1 }); check(c.open && !a.last('lobby').shut, 'only the one in charge has a say in who is here');
+  say(h, a, { k: 'kick', i: 2 }); check(!c.open && c.last('out') && a.last('lobby').seats.length === 2, 'who can send somebody out', a.last('lobby'));
+  const c2 = hi(h, 3); check(!c2.open && c2.last('out'), 'for good');
+  say(h, a, { k: 'lock', i: 1 }); const d = hi(h, 4); check(!d.open && d.last('out') && b.last('lobby').shut, 'shut the door');
+  h.gone(b); const b2 = hi(h, 2); check(b2.open, 'except to those who were in already');
+  say(h, a, { k: 'host', i: 1 }); check(a.last('lobby').me === 1 && b2.last('lobby').me === 0, 'and put somebody else in charge', a.last('lobby'));
+  say(h, a, { k: 'kick', i: 0 }); check(b2.open, 'after which it is up to them');
+}
 check(turns(words(4)) === 4 && turns('AAAA') === -1 && turns('!') === -1 && turns('') === 0, 'turns are counted');
 console.log(bad ? `hall: ${bad} FAILED` : 'hall: all passed'); process.exit(bad ? 1 : 0);

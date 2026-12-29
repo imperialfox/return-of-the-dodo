@@ -498,14 +498,14 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
         s.me.hurt = 0.5
         s.me.hurt_yaw = yaw_of(-dx, -dz)
         // Still heard and felt, so enemies can be judged, but nothing is lost.
-        if s.god && !s.bent(C_MORTAL) { s.emit(.Hurt, s.me.x, s.me.z, d, yaw_of(dx, dz)); return }
+        if s.safe() { s.emit(.Hurt, s.me.x, s.me.z, d, yaw_of(dx, dz)); return }
         if d > 9.0 && s.horde.len() == 0 && s.rng.chance(0.3) { s.me.bleed = 14.0 }
         s.emit(.Hurt, s.me.x, s.me.z, d, yaw_of(dx, dz))
         // Being shot interrupts bandaging, never reloading.
         if s.me.heal > 0.0 && d > 6.0 { s.me.heal = 0.0 }
         if d > 6.0 { s.lift = 0.0 }
     }
-    if s.god && !s.bent(C_MORTAL) { return }
+    if s.safe() { return }
     s.me.hp -= d
     if s.me.hp <= 0.0 && s.god { s.stand_up(cause); return }
     if s.me.hp <= 0.0 && s.second_cup() { return }

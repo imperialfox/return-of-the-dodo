@@ -30,6 +30,10 @@ pub struct Party {
     /// What truly happened since this was last emptied.
     pub events: Vec<Event>
     pub notes: Vec<str>
+    /// What was said, and done to everybody.
+    pub lines: Vec<Line>
+    /// What everybody set out with, for starting over. Empty if that cannot be done.
+    pub kits: Vec<Profile>
     /// Everybody as they were on the last `KEEP` ticks of the truth, the newest last: what a screen can show of the others without guessing.
     pub past: Vec<Vec<Player>>
     /// A number for the whole raid at the last full second, to compare with the others'.
@@ -44,7 +48,7 @@ pub fn new_party(move truth: Sim) -> Party {
     for _i in 0..n { turns.push([]); last.push(quiet_turn()) }
     let past: Vec<Vec<Player>> = []
     past.push(truth.everybody())
-    Party { past: move past, truth: move truth, turns: move turns, last: move last, gone: Vec.filled<bool>(n, false), hold: false, news: false, events: [], notes: [], mark: 0, mark_at: 0 }
+    Party { past: move past, truth: move truth, turns: move turns, last: move last, gone: Vec.filled<bool>(n, false), hold: false, news: false, events: [], notes: [], lines: [], kits: [], mark: 0, mark_at: 0 }
 }
 
 priv fn Sim.everybody(s: Sim) -> Vec<Player> {
@@ -59,9 +63,12 @@ pub fn Sim.turn_all(mut s: Sim, turns: [Turn]) {
     for i in 0..turns.len() {
         s.sit(i)
         if i < s.seen.len() { s.seen[i] = if turns[i].seen < SEEN { turns[i].seen } else { SEEN } }
-        if s.phase == .Raid { for o in turns[i].orders { if s.phase == .Raid { let _ = s.obey(o) } } }
+        // While everything is stopped nobody does anything but talk.
+        if s.phase == .Raid { for o in turns[i].orders { if s.phase == .Raid && (!s.halted() || o.deed == .Call || o.deed == .Word || o.deed == .Abandon) { let _ = s.obey(o) } } }
+        if i < CREW { s.poses_tick(i, turns[i].want) }
         wants.push(turns[i].want)
     }
+    if s.halted() { s.halt_tick(); return }
     s.tick_all(wants)
 }
 
@@ -187,8 +194,11 @@ pub fn Party.settle(mut p: Party, mut guess: Sim) {
         p.last = move now
         for e in p.truth.events { if p.events.len() < 400 { p.events.push(e) } }
         for n in p.truth.notes { p.notes.push(n.clone()) }
+        for q in p.truth.house.lines { if p.lines.len() < 200 { p.lines.push(Line { about: q.about, text: q.text.clone() }) } }
+        p.truth.house.lines.clear()
         p.truth.events.clear()
         p.truth.notes.clear()
+        if p.truth.house.again { p.truth.start_over(p.kits); p.truth.events.clear(); p.truth.notes.clear(); p.news = true }
         if p.truth.ticks % 60 == 0 { p.mark = p.truth.print(); p.mark_at = p.truth.ticks }
         for i in 0..p.truth.seats.len() { p.truth.seats[i].notes.clear() }
     }
@@ -207,7 +217,7 @@ priv fn stir(h: u32, v: u32) -> u32 { ((h ^ v) * 16777619) ^ (h >> 15) }
 
 /// One number for everything that has to be the same in every copy.
 pub fn Sim.print(mut s: Sim) -> u32 {
-    let h = stir(2166136261, s.ticks.to_u32())
+    let h = stir(stir(2166136261, s.ticks.to_u32()), s.house.print())
     for m in s.mobs { for v in [m.x, m.z, m.yaw, m.hp, m.notice, m.cool] { h = stir(h, v.to_bits()) } }
     for q in s.shots { h = stir(stir(h, q.x.to_bits()), q.z.to_bits()) }
     for q in s.pots { h = stir(stir(h, q.x.to_bits()), q.z.to_bits()) }
