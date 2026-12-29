@@ -38,7 +38,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
 | Which side a sound comes from, walls, distance and echoes, measured in each ear; with a folder, a sample to listen to | `blood test game/app/hear_tests.blood`, `node tests/ears.cjs` |
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
-| What a shot looks and feels like: flames, light, spent cases, rumble, bullet holes, birds leaving the trees, shots under a roof, the steps of a reload and the gun in pieces | `blood test game/art`, `node tests/shots.cjs` |
+| What a shot looks and feels like: flames, light, spent cases, rumble, bullet holes, birds leaving the trees, shots under a roof, the steps of a reload, the gun in pieces and what it drops | `blood test game/art`, `node tests/shots.cjs` |
 | Recorded or home-made music | `node tests/music.cjs` |
 | Gun parts and old saves in a browser | `node tests/parts.cjs mouse`, `touch`, `pad` |
 | Proof of life in a browser | `node tests/proofs.cjs mouse`, `touch`, `pad` |

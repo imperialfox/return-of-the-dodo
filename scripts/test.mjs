@@ -33,7 +33,7 @@ const RULES = [
   [/^game\/(app\/(friends|games)|sim\/(house|match))(_tests)?\.blood$/, 'rule', 'line friends wire hall'],
   [/^game\/app\/(sift|exits)\.blood$/, 'screen', 'find'], [/^game\/app\/tip\.blood$/, 'screen', 'compare about'], [/^game\/app\/watch\.blood$/, 'screen', 'shelf tape'],
   [/^game\/(app\/(ropes|advice)|sim\/first)\.blood$/, 'screen', 'ropes'], [/^game\/app\/story\.blood$/, 'screen', 'ship ropes'], [/^game\/app\/(crew|party)\.blood$/, 'rule', SHARED], [/^game\/app\/fall\.blood$/, 'rule', 'horde'],
-  [/^game\/app\/(hands|rumble)\.blood$|^game\/art\/reload\.blood$/, 'rule', 'shots guns'], [/^game\/app\/ears\.blood$/, 'rule', 'ears raid horde'], [/^game\/app\/(pages|search|wiki)\.blood$|^wiki\//, 'rule', 'wiki'],
+  [/^game\/app\/(hands|rumble)\.blood$|^game\/art\/(reload|spent)\.blood$/, 'rule', 'shots guns'], [/^game\/app\/ears\.blood$/, 'rule', 'ears raid horde'], [/^game\/app\/(pages|search|wiki)\.blood$|^wiki\//, 'rule', 'wiki'],
   [/^game\/sim\/(crew|party|company|order)\.blood$|^relay\/|^web\/(wire|post|rough)\.js$/, 'rule', SHARED],
   [/^game\/sim\/(save|profile|state)\.blood$/, 'rule', `saves parts shelf tape raid ship lab together wire`], [/^game\/sim\/reel\.blood$/, 'rule', 'tape shelf wire'],
   [/^game\/sim\/(gentle|ways|rising|purse|signs|shift)(_tests)?\.blood$|^game\/app\/exits\.blood$/, 'rule', 'raid coast loan find compare'], [/^game\/sim\/(sim|player|util)\.blood$/, 'rule', 'raid coast throw melee flee lab saves shelf monkey faults together wire'],

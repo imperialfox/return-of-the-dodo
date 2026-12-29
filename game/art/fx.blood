@@ -47,6 +47,16 @@ priv fn Scene.cast(mut c: Scene, x: f32, y: f32, z: f32, vx: f32, vy: f32, vz: f
     c.cast_i += 1
 }
 
+/// What a gun kept until it was opened, `n` of them, all at once from (x, y, z): brass out of a drum held up, or paper hulls, red as the Company's ink, thrown back as the barrels break.
+pub fn Scene.spill(mut c: Scene, gun: u32, n: u32, x: f32, y: f32, z: f32, yaw: f32) {
+    let paper = gun == 3
+    for _i in 0..n {
+        let a = if paper { yaw + sim.PI + c.rng.range(-0.5, 0.5) } else { c.rng.range(0.0, sim.TAU) }
+        let v = if paper { c.rng.range(1.0, 1.8) } else { c.rng.range(0.2, 0.7) }
+        c.cast(x, y, z, a.sin() * v, if paper { c.rng.range(1.4, 2.2) } else { c.rng.range(-0.4, 0.3) }, a.cos() * v, if paper { 0.18 } else { 0.12 }, if paper { CASE_PAPER } else { CASE_BRASS })
+    }
+}
+
 /// Cases fall, bounce, roll and lie still.
 priv fn Scene.litter(mut c: Scene, s: sim.Sim, dt: f32) {
     for i in 0..c.cases.len() {
@@ -399,17 +409,6 @@ pub fn Scene.react(mut c: Scene, s: sim.Sim, e: sim.Event) {
             c.burst(Bit { x: e.x, y: y + 0.1, z: e.z, life: 0.9, size: 0.13, grow: 0.4, r: 0.45, g: 0.42, b: 0.38, a: 0.35, drag: 2.0, ..BIT }, 7, 0.9, 0.9)
             c.burst(Bit { kind: .Chip, x: e.x, y: y + 0.1, z: e.z, life: 0.5, size: 0.04, r: 0.4, g: 0.36, b: 0.3, fall: 8.0, ..BIT }, 6, 0.9, 2.0)
         }
-        .Reload => if e.b == 0.0 && in_view(s, e.x, e.z) {
-            let id = e.a.to_u32()
-            // Six cases out of a cylinder, or two paper hulls, red as the Company's ink.
-            let (n, size, dye): (u32, f32, u32) = if id == sim.G_REVOLVER { (6, 0.12, CASE_BRASS) } else if id == sim.G_SHOT { (2, 0.18, CASE_PAPER) } else { (0, 0.0, 0) }
-            for _i in 0..n {
-                let a = c.rng.range(0.0, sim.TAU)
-                let v = c.rng.range(0.3, 1.1)
-                let up = c.rng.range(0.8, 2.0)
-                c.cast(e.x, y + 0.7, e.z, a.sin() * v, up, a.cos() * v, size, dye)
-            }
-        }
         .Impact => if in_view(s, e.x, e.z) { c.strike(s, e.x, y, e.z, e.b) }
         .HitMob | .Crit => {
             if e.who == s.home { c.halt(s, e.x, e.z, if e.kind == .Crit { PAUSE_CRIT } else { PAUSE }) }
@@ -611,6 +610,7 @@ priv fn Scene.prizes(mut c: Scene, s: sim.Sim, dt: f32) {
 pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha: f32, dt: f32) {
     c.dust.clear()
     c.litter(s, dt)
+    c.lie_about(s, dt)
     c.fly_hats(s, dt)
     for i in 0..c.flashes.len() { c.flashes[i].life -= dt * sim.mix(13.0, 7.0, c.heat) }
     c.flashes.retain({ f => f.life > 0.0 })
