@@ -42,6 +42,7 @@ pub fn Sim.wade(mut s: Sim, vx: f32, vz: f32) -> P2 {
             if rolling && !heavy(s.mobs[i].kind) {
                 if pass == 0 {
                     met += 1
+                    if s.mobs[i].flinch <= 0.0 { let (nx, nz) = (dx / d, dz / d); s.pass_on(i, nx, nz, 0.8) }
                     s.mobs[i].flinch = maxf(s.mobs[i].flinch, 0.45)
                     s.mobs[i].aim = 0.0
                 }
@@ -72,16 +73,20 @@ pub struct Crush {
     pub rx: f32
     pub rz: f32
     pub due: f32
+    /// Going round the others: how hard, up to 1, to the right hand above 0 and to the left below. Missing in a night kept before there was such a thing.
+    pub veer: Option<f32>
 }
 
-priv const SLACK: Crush = Crush { k: 0.0, v: 0.0, a: 0.0, pent: 0.0, spill: 0.0, rx: 0.0, rz: 0.0, due: 0.0 }
+priv const SLACK: Crush = Crush { k: 0.0, v: 0.0, a: 0.0, pent: 0.0, spill: 0.0, rx: 0.0, rz: 0.0, due: 0.0, veer: .None }
 
 pub fn Mob.crushed(m: Mob) -> Crush { if m.crush is .Some(q) { q } else { SLACK } }
 
 fn Crush.sane(q: Crush) -> bool {
     for v in [q.k, q.v, q.a, q.pent, q.spill, q.rx, q.rz, q.due] { if !(v.abs() < 99.0) { return false } }
-    true
+    q.round_by().abs() <= 1.0
 }
+
+fn Crush.round_by(q: Crush) -> f32 { if q.veer is .Some(v) { v } else { 0.0 } }
 
 /// How far round itself each one likes to have room, beyond where it touches, and how fast it makes that room when there is none left.
 priv const ROOM: f32 = 0.45
@@ -107,7 +112,7 @@ priv fn Sim.press(mut s: Sim, i: u64, load: f32, a: f32, dt: f32) {
             if far > 0.03 && s.mobs[i].mood != .Charge {
                 s.shoves.push(Shove { who: i.to_i32(), dx: q.rx / far, dz: q.rz / far, far })
                 q.a = yaw_of(q.rx, q.rz)
-                q.v += 9.0 * minf(far, 1.0)
+                q.v += 9.0 * minf(far * 1.5, 1.0)
             }
             q.due = 0.0
         }
@@ -122,7 +127,7 @@ priv fn Sim.press(mut s: Sim, i: u64, load: f32, a: f32, dt: f32) {
         q.pent = 0.0
     }
     q.spill = maxf(q.spill - dt * 1.1, 0.0)
-    let still = goal < 0.02 && q.k.abs() < 0.004 && q.v.abs() < 0.03 && q.due == 0.0 && q.spill == 0.0
+    let still = goal < 0.02 && q.k.abs() < 0.004 && q.v.abs() < 0.03 && q.due == 0.0 && q.spill == 0.0 && q.round_by() == 0.0
     s.mobs[i].crush = if still { .None } else { .Some(q) }
 }
 
@@ -144,6 +149,104 @@ pub fn Sim.ripple(mut s: Sim, x: f32, z: f32, force: f32) {
         q.due = d / RIPPLE_V + 0.001
         s.mobs[i].crush = .Some(q)
     }
+}
+
+/// A shove runs on through those who stand packed behind: how many deep, what is left of it from one to the next, how close they must be, and how long it takes to reach the next.
+priv const DEEP: u32 = 4
+priv const LEFT: f32 = 0.55
+priv const PRESSED: f32 = 0.35
+priv const NEXT: f32 = 0.08
+
+/// Somebody was knocked this way, `far` metres. Whoever they are knocked into takes some of it and hands on the rest, a moment later and a little wider each time.
+pub fn Sim.pass_on(mut s: Sim, i: u64, dx: f32, dz: f32, far: f32) {
+    if s.mobs.len() < 2 { return }
+    let row: Vec<(u64, f32, f32, f32)> = [(i, dx, dz, minf(far, 1.1))]
+    let met: Vec<u64> = [i]
+    for deep in 1..=DEEP {
+        let next: Vec<(u64, f32, f32, f32)> = []
+        for (a, ax, az, had) in row {
+            let give = had * LEFT
+            if give < 0.04 { continue }
+            for k in 0..s.mobs.len() {
+                let (x, z) = (s.mobs[k].x - s.mobs[a].x, s.mobs[k].z - s.mobs[a].z)
+                if x.abs() > 2.6 || z.abs() > 2.6 || !s.solid(k) || is_target(s.mobs[k].post) || met.contains(k) { continue }
+                let d = (x * x + z * z).sqrt()
+                if d < 0.05 || d > maxf((bulk(s.mobs[a].kind) + bulk(s.mobs[k].kind)) * 1.2, 0.95) + PRESSED || (x * ax + z * az) / d < 0.55 || !s.world.sees(s.mobs[a].x, s.mobs[a].z, s.mobs[k].x, s.mobs[k].z) { continue }
+                let on = give * minf(weight(s.mobs[a].kind) / weight(s.mobs[k].kind), 1.0)
+                if on < 0.03 { continue }
+                // Half the way it came, half the way they stand.
+                let yaw = yaw_of(ax + x / d, az + z / d)
+                met.push(k)
+                next.push((k, yaw.sin(), yaw.cos(), on))
+                let q = s.mobs[k].crushed()
+                // A harder push already on its way counts for more.
+                if q.due > 0.0 && q.rx * q.rx + q.rz * q.rz > on * on { continue }
+                q.rx = yaw.sin() * on
+                q.rz = yaw.cos() * on
+                q.due = deep.to_f32() * NEXT
+                s.mobs[k].crush = .Some(q)
+            }
+        }
+        if next.len() == 0 { return }
+        row = move next
+    }
+}
+
+// ── round the sides ─────────────────────────────────────────────────────────────────────────────
+
+/// Who is close enough to be stood behind, how wide a back is, how near and how far from the dodo they go round, and how sharply.
+priv const BACK: f32 = 2.2
+priv const WIDE: f32 = 0.6
+priv const SIDE_NEAR: f32 = 2.0
+priv const SIDE_FAR: f32 = 9.0
+priv const ROUND_BY: f32 = 1.0
+
+/// Which way round the backs in front of this one, -1 or 1, or 0 when the way is free or both sides are as full.
+priv fn Sim.way_round(s: Sim, i: u64, d: f32) -> f32 {
+    let (x, z) = (s.mobs[i].x, s.mobs[i].z)
+    let (ux, uz) = ((s.me.x - x) / d, (s.me.z - z) / d)
+    let shut = false
+    let right: f32 = 0.0
+    let left: f32 = 0.0
+    for k in 0..s.mobs.len() {
+        let (ox, oz) = (s.mobs[k].x - x, s.mobs[k].z - z)
+        if k == i || ox.abs() > 3.6 || oz.abs() > 3.6 || !s.solid(k) { continue }
+        let on = ox * ux + oz * uz
+        let off = ox * uz - oz * ux
+        if on < 0.2 || on > 3.4 { continue }
+        if off.abs() < WIDE { if on < BACK { shut = true } } else if off > 0.0 { right += 1.0 } else { left += 1.0 }
+    }
+    if !shut { return 0.0 }
+    // It keeps to the side it has begun on, unless the other is clearly emptier.
+    let had = s.mobs[i].crushed().round_by()
+    let lean = left - right + (if had > 0.0 { 1.5 } else if had < 0.0 { -1.5 } else if i % 2 == 0 { 0.5 } else { -0.5 })
+    if lean > 0.0 { 1.0 } else { -1.0 }
+}
+
+/// Behind others, and with the dodo in plain reach: do not queue, spill round them. False when it should simply go on.
+pub fn Sim.spill_round(mut s: Sim, i: u64, speed: f32, dt: f32) -> bool {
+    if s.horde.len() == 0 { return false }
+    let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+    let fit = d > SIDE_NEAR && d < SIDE_FAR && s.mobs[i].path.len() == 0 && !heavy(s.mobs[i].kind) && !s.is_down(i)
+    let had = s.mobs[i].crushed().round_by()
+    let veer = had
+    if !fit { veer = 0.0 } else if (s.ticks + i) % 12 == 0 {
+        // Thought about five times a second, each in its turn.
+        veer = mix(had, s.way_round(i, d), 0.6)
+        if veer.abs() < 0.1 { veer = 0.0 }
+    }
+    if veer != had {
+        let q = s.mobs[i].crushed()
+        q.veer = if veer == 0.0 { .None } else { .Some(veer) }
+        s.mobs[i].crush = .Some(q)
+    }
+    s.mobs[i].repath -= dt
+    if veer == 0.0 || s.mobs[i].repath <= 0.0 { s.mobs[i].repath += dt; return false }
+    let a = yaw_of(s.me.x - s.mobs[i].x, s.me.z - s.mobs[i].z) + veer * ROUND_BY
+    let (x, z) = (s.mobs[i].x + a.sin() * 1.4, s.mobs[i].z + a.cos() * 1.4)
+    if !s.world.clear_walk(s.mobs[i].x, s.mobs[i].z, x, z, 0.36) { s.mobs[i].repath += dt; return false }
+    let _ = s.stride(i, x, z, speed, false, dt)
+    true
 }
 
 /// Let a blast through where there is no crowd to press.
