@@ -869,9 +869,9 @@ void main() {
     else if (r < q.z + 1.8) for (int i = -3; i <= 4; i++) open += smoothstep(1.8, 0.35, r - texelFetch(uRays, ivec2((int(j) + i) & 255, 0), 0).r) * (i == -3 ? 1.0 - x : i == 4 ? x : 1.0);
   }
   float seen = eyes * open / 7.0;
-  float dim = (1.0 - seen) * uCone.z;
+  float dim = (1.0 - seen) * min(uCone.z, 1.0), deep = max(uCone.z - 1.0, 0.0);
   float l = dot(c, vec3(0.3, 0.55, 0.15));
-  c = mix(c, vec3(l) * vec3(0.62, 0.80, 1.05) * 0.16 + c * 0.20, dim * 0.86);
+  c = mix(c, (vec3(l) * vec3(0.62, 0.80, 1.05) * 0.16 + c * 0.20) * (1.0 - deep), dim * (0.86 + 0.14 * deep));
   c += texture(uGlow, vT).rgb * 0.16;
   c = film(c * uSunCol.w * 1.32);
   // Grade: warm lights, teal shadows, a little contrast.

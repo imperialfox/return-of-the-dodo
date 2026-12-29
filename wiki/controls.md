@@ -67,7 +67,7 @@ Standing still, the dodo will twirl or hop if you ask it to. It does nothing for
 ## Zoom
 <!-- also: zoom camera closer further out in pinch wheel scroll distance view -->
 
-Zoom a little in or out while you play; the game remembers where you left it.
+Zoom in until the dodo fills a third of the picture, or out until you see a whole village street. The game remembers where you left it.
 
 - **Mouse**: turn the wheel. The - and = keys work too.
 - **Trackpad**: pinch, or drag two fingers up or down.

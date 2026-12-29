@@ -135,6 +135,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if !whole.contains("\"halo\":") { whole = whole.trim().replace("}", ",\"halo\":${art.HALO}}") }
         // And those from before the command line.
         if !whole.contains("\"said\":") { whole = whole.trim().replace("}", ",\"said\":[],\"cmds\":[]}") }
+        // And how dark it is out of sight.
+        if !whole.contains("\"shade\":") { whole = whole.trim().replace("}", ",\"shade\":0.5}") }
         let got = std.json.decode<Settings>(whole) catch { _ => default_settings() }
         got.mend()
         a.set = got

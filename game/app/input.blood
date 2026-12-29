@@ -241,11 +241,11 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
     let (fresh, rows) = p.swipe.feel(f[15], u.dt)
     // Fingers pressing a button on the pad slide a little; that is not a drag.
     let slip = p.mouse != 0 && f[15].abs() < 12.0
-    p.zoom_by = if slip { 0.0 } else { f[15] * 0.0045 }
+    p.zoom_by = if slip { 0.0 } else { f[15] * 0.0026 }
     // One slow click of a wheel on a Mac is only four pixels, and should still be seen to do something.
-    if fresh && !slip && p.zoom_by.abs() < 0.1 { p.zoom_by = if f[15] > 0.0 { 0.1 } else { -0.1 } }
-    if f.len() > PINCH { p.zoom_by += f[PINCH] * 0.03 }
-    p.zoom_by = sim.clampf(p.zoom_by, -0.45, 0.45)
+    if fresh && !slip && p.zoom_by.abs() < 0.07 { p.zoom_by = if f[15] > 0.0 { 0.07 } else { -0.07 } }
+    if f.len() > PINCH { p.zoom_by += f[PINCH] * 0.014 }
+    p.zoom_by = sim.clampf(p.zoom_by, -0.3, 0.3)
 
     u.release = false
     u.press = false
@@ -320,9 +320,9 @@ pub fn Pad.read(mut p: Pad, mut u: Ui, f: [f32], w: [u32], keys: [u32], buttons:
         p.ways = p.raw_pad & view != 0 && p.raw_was & view == 0 && translate(p.pad.to_u64(), buttons, HOME_BUTTONS) >> 6 & 1 == 1
         if p.ways { p.stale |= view }
         if p.raw_pad & p.cross == 0 { p.cross = 0 }
-        if p.cross != 0 { p.zoom_by += (if p.cross & (1 << 12) != 0 { -1.6 } else { 1.6 }) * u.dt }
-        if p.key(K_MINUS) { p.zoom_by += 1.6 * u.dt }
-        if p.key(K_PLUS) { p.zoom_by -= 1.6 * u.dt }
+        if p.cross != 0 { p.zoom_by += (if p.cross & (1 << 12) != 0 { -1.0 } else { 1.0 }) * u.dt }
+        if p.key(K_MINUS) { p.zoom_by += u.dt }
+        if p.key(K_PLUS) { p.zoom_by -= u.dt }
         p.mouse &= ~p.stale_mouse
         p.pad &= ~p.stale
         p.pad_was = translate(p.pad_was.to_u64(), buttons, HOME_BUTTONS).to_u32()
@@ -514,11 +514,12 @@ pub fn Pad.thumbs(mut p: Pad, u: Ui, taken: [Box], dt: f32) {
         }
         if n < 2 { p.pinch_a = NO_FINGER; p.pinch_b = NO_FINGER } else {
             let d = sim.maxf(((ax - bx) * (ax - bx) + (ay - by) * (ay - by)).sqrt(), 20.0)
-            p.zoom_by -= (d / p.pinch_d).ln() * 2.6
+            // The picture grows about as much as the fingers spread.
+            p.zoom_by -= (d / p.pinch_d).ln() * 1.2
             p.pinch_d = d
             // Both fingers going up or down together is a drag, as on a trackpad. One going alone is still a pinch.
             let (ua, ub) = (p.pinch_ay - ay, p.pinch_by - by)
-            if ua * ub > 0.0 { p.zoom_by += (if ua > 0.0 { sim.minf(ua, ub) } else { sim.maxf(ua, ub) }) * 0.009 }
+            if ua * ub > 0.0 { p.zoom_by += (if ua > 0.0 { sim.minf(ua, ub) } else { sim.maxf(ua, ub) }) * 0.006 }
             p.pinch_ay = ay
             p.pinch_by = by
         }
