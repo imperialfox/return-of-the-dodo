@@ -43,7 +43,7 @@ pub enum Ev {
     Shot, Dry, Impact, HitMob, Crit, Kill, Hurt, Step, Dodge, Reload, Loaded, Peck, PeckHit, Notice, Alert, Lost,
     Snort, Crash, Open, Reveal, Take, Equip, Heal, Healed, Bell, Boat, Extract, Death, Thunder, Coin, Deny, Quest,
     Build, Rustle, Swap, Drop, Laser, Toss, Blast, Smash, Sneeze, Panic, Rocket, Swing, Whack, Mark, Scratch, Egg,
-    Lit, Lay, Twang, Engine, Twirl, Hat, Honk, Slip, Puff,
+    Lit, Lay, Twang, Engine, Twirl, Hat, Honk, Slip, Puff, Vault,
 }
 
 /// Something that just happened, for sound and effects. `a` and `b` depend on `kind`, `who` is the dodo it concerns.
@@ -107,6 +107,8 @@ pub struct Player {
     pub guise: Option<Guise>
     /// Its head round a corner: see peep.blood. Missing in older saves.
     pub peep: Option<Peep>
+    /// On its way over something low: see over.blood. Missing in older saves.
+    pub leap: Option<Leap>
 }
 
 pub fn new_player(at: P2) -> Player {
@@ -115,7 +117,7 @@ pub fn new_player(at: P2) -> Player {
         sneak: false, sprint: false, ads: 0.0, kick: 0.0, climb: 0.0, shots: 0, cool: 0.0, burst: 0, slot: 0,
         swap: 0.0, reload: 0.0, heal: 0.0, heal_id: 0, peck: 0.0, dodge: 0.0, ddx: 0.0, ddz: 0.0, walked: 0.0,
         hurt: 0.0, hurt_yaw: 0.0, loud: 0.0, aim_x: at.x, aim_z: at.z + 4.0, dead: false, latch: false,
-        fed: FED, meal: 0.0, brisk: 0.0, hid: .None, guise: .None, peep: .None,
+        fed: FED, meal: 0.0, brisk: 0.0, hid: .None, guise: .None, peep: .None, leap: .None,
     }
 }
 
@@ -239,7 +241,7 @@ pub const BREEDS: [Breed; 9] = [
     Breed { hp: 1290.0, gun: 3, armour: 2, sight: 17.0, cone: 1.1, walk: 0.9, run: 2.4, r: 0.58, near: 4.0, far: 8.0, raise: 0.9, spread: 0.16, harm: 11.0, pause: 1.5 },
     Breed { hp: 380.0, gun: 0, armour: 2, sight: 14.0, cone: 1.3, walk: 1.0, run: 3.5, r: 0.80, near: 0.0, far: 1.5, raise: 0.95, spread: 0.0, harm: 32.0, pause: 1.4 },
     Breed { hp: 44.0, gun: 0, armour: 0, sight: 11.0, cone: 1.15, walk: 2.0, run: 5.3, r: 0.34, near: 0.0, far: 3.3, raise: 0.5, spread: 0.0, harm: 15.0, pause: 1.7 },
-    Breed { hp: 850.0, gun: 1, armour: 2, sight: 22.0, cone: 1.1, walk: 1.2, run: 3.0, r: 0.45, near: 9.0, far: 16.0, raise: 0.95, spread: 0.06, harm: 14.0, pause: 1.1 },
+    Breed { hp: 1020.0, gun: 1, armour: 2, sight: 22.0, cone: 1.1, walk: 1.2, run: 3.0, r: 0.45, near: 9.0, far: 16.0, raise: 0.95, spread: 0.06, harm: 14.0, pause: 1.1 },
     Breed { hp: 34.0, gun: 0, armour: 0, sight: 13.0, cone: 1.2, walk: 1.2, run: 3.0, r: 0.40, near: 0.0, far: 1.15, raise: 0.4, spread: 0.0, harm: 21.0, pause: 0.8 },
 ]
 

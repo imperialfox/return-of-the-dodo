@@ -218,6 +218,9 @@ pub struct App {
     /// What is being tried out, by name, or empty: see trial.blood.
     pub trial: str
     pub tries: Tries
+    /// The wheel of emotes, and somebody to try them on: see emotes.blood and pal.blood.
+    pub wheel: Wheel
+    pub pal: Pal
     /// Horde mode: was the last night the best yet?
     pub record_shift: bool
     /// A night to go back to, as a still: what is written down of the one going on, or what was left of one when the page shut. See `App.keep_night`.
@@ -300,7 +303,7 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], mirror: new_mirror(), atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, shut: 0.0, mid: 0.0, pings: [], heard: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
-        log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), advice: no_advice(), summed: false, wiki: Wiki.new(),
+        log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), wheel: no_wheel(), pal: no_pal(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), advice: no_advice(), summed: false, wiki: Wiki.new(),
         cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), photo: new_photo(), look: new_look(), show: [], chat: new_chat(),
     }
 }
@@ -486,6 +489,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
             a.pad.rest()
             a.pad.sprint_lock = run
         }
+        a.wheel_grip()
         want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist, a.seeks(), a.set.stick)
     } else if a.live() { want = a.pad.stroll(a.ui, a.sim) } else { a.pad.forget() }
 
@@ -493,7 +497,9 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     want = a.trail(want, dt)
     want = a.drift(want, dt)
     want = a.look_after(want)
+    a.wheel_tick(want, play, dt)
     a.fidgets(want, dt)
+    a.pal_tick(dt)
 
     let view = a.view_age()
     if !a.paused() {
@@ -573,6 +579,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.sim.hour = hour
     a.bumped()
     a.alight()
+    a.pranks_heard()
     a.clear_glass()
     a.lay_colour(dt)
 
@@ -632,13 +639,13 @@ priv fn App.keys(mut a: App) {
     if a.screen == .Wiki { if (a.ui.back || a.pad.tap(9)) && (a.pad.tap(9) || !a.wiki_back()) { a.close() }; return }
     // The keys that mean yes everywhere else turn the page.
     if a.screen == .Story && a.ui.dev == .Mouse && (a.pad.hit(letter('F')) || a.pad.hit(K_SPACE) || a.pad.hit(K_ENTER)) { a.turn_page(); return }
-    let bag = a.pad.hit(K_TAB) || a.pad.hit(letter('B')) || a.pad.hit(letter('I')) || a.pad.tap(8)
+    let bag = a.pad.hit(K_TAB) || a.pad.hit(letter('I')) || a.pad.tap(8)
     if a.screen == .Play && a.sim.phase == .Raid && (a.pad.hit(letter('L')) || a.pad.ways) { a.show_ways() }
     if a.screen == .Play && (a.pad.hit(letter('N')) || a.pad.flag) { a.mark_at(a.sim.me.aim_x, a.sim.me.aim_z); return }
     let map = a.pad.hit(letter('M')) || a.screen == .Play && a.pad.tap(13)
     let menu = a.pad.tap(9)
     if a.screen == .Play {
-        if bag { a.open(.Bag) } else if map { if !a.milling() { a.open(if a.testing() { .Lab } else { .Map }) } } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) || a.pad.hit(letter('H')) { a.from = .Pause; a.open(.Help) }
+        if bag { a.open(.Bag) } else if map { if !a.milling() { a.open(if a.no_map() { .Lab } else { .Map }) } } else if menu || a.pad.hit(K_ESC) { a.open(.Pause) } else if a.pad.hit(letter('O')) || a.pad.hit(letter('H')) { a.from = .Pause; a.open(.Help) }
     } else if a.screen == .Title || a.screen == .Over {
         if a.confirm != 0 && a.ui.back { a.confirm = 0 }
     } else if a.ui.back || menu || bag && a.screen == .Bag || map && (a.screen == .Map || a.screen == .Lab) || a.screen != .Settings && a.screen != .Help && a.screen != .Keys && a.screen != .Credits && a.screen != .Pause && a.screen != .Ropes && a.pad.hit(letter('F')) && a.ui.dev == .Mouse {
@@ -676,7 +683,7 @@ pub fn number(e: sim.Ev) -> f32 {
         .Take => 20.0, .Equip => 21.0, .Heal => 22.0, .Healed => 23.0, .Bell => 24.0, .Boat => 25.0, .Extract => 26.0, .Death => 27.0, .Thunder => 28.0, .Coin => 29.0,
         .Deny => 30.0, .Quest => 31.0, .Build => 32.0, .Rustle => 33.0, .Swap => 34.0, .Drop => 35.0, .Laser => 36.0,
         .Toss => 37.0, .Blast => 38.0, .Smash => 39.0, .Sneeze => 40.0, .Panic => 41.0, .Rocket => 42.0, .Swing => 44.0, .Whack => 45.0, .Mark => 47.0, .Scratch => 59.0, .Egg => 56.0,
-        .Lit => 50.0, .Lay => 51.0, .Twang => 52.0, .Engine => 53.0, .Twirl => 61.0, .Hat => 62.0, .Honk => 64.0, .Slip => 66.0, .Puff => 67.0,
+        .Lit => 50.0, .Lay => 51.0, .Twang => 52.0, .Engine => 53.0, .Twirl => 61.0, .Hat => 62.0, .Honk => 64.0, .Slip => 66.0, .Puff => 67.0, .Vault => 70.0,
     }
 }
 
