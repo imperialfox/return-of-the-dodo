@@ -74,6 +74,28 @@ Settings has a Graphics page with six levels and Automatic. `LEVELS` in `web/gl.
 
 Automatic starts at High, softens the picture in small steps, and only then goes to Balanced, Low and Saver. No level has been timed on the Mac or an iPhone, and heat on a phone is unknown.
 
+### Fewer dots, kept crisp (2026-12-29)
+
+Drawn with the card of an M1 Pro, High, full screen (3024 by 1724), milliseconds a picture, the lower quarter of nine rounds:
+
+| | village | cane | mill | forest | crowd |
+|---|---|---|---|---|---|
+| High as it was (0.83 of the width) | 8.6 | 7.9 | 9.9 | 9.6 | 13.5 |
+| High, sharpened | 8.2 | 8.7 | 10.2 | 9.9 | 13.5 |
+| 0.67 of the width, sharpened | 6.5 | 6.1 | 7.3 | 7.0 | 10.6 |
+| 0.67, the whole of FSR 1 | 8.5 | 7.8 | 8.7 | 8.5 | 12.4 |
+| Every dot of the screen | 11.2 | 10.9 | 13.4 | 13.0 | 17.3 |
+| High, shadows not drawn again | 8.3 | 8.0 | 9.7 | 9.5 | 13.1 |
+| High, no models at all | 6.2 | 6.1 | 8.5 | 7.7 | 7.8 |
+
+Differences under about 0.7 ms are within the noise of this run.
+
+- **Sharpening** is the second half of AMD's FSR 1. It costs next to nothing, and at rest the picture is a little closer to one drawn with every dot (likeness 0.957 to 0.962 in the village, 0.922 to 0.927 in the garden, 0.954 to 0.952 at the mill).
+- **The first half of FSR 1**, which enlarges along edges, costs 1.4 to 2.1 ms at this size. In less time than that the game can draw 0.76 of the width instead of 0.67 (reckoned from the rows above), which looks closer to the full picture in all three places. So it is left out.
+- **A level chosen by hand** now gives up dots, never effects, while pictures come late, down to half of them, and climbs back after four calm seconds (`EASE` in `web/main.js`). It gives nothing up to go faster than 60.
+- **Keeping the shadows of still things** would save 0 to 0.4 ms, and needs a second shadow picture to put the moving ones into. Not done.
+- **Drawing only what is visible**: things outside the view were already left out (`Scene.visible`). Even with no models at all only 1.4 to 2.4 ms go outside a crowd, so finding the few that stand behind others cannot pay with this camera, which looks down on everything. Not done.
+
 ## Before anything that changes the looks is merged
 `node tests/cost.cjs origin/main` draws seven places in the older version and in this one, by turns in one browser, and fails if one takes more than 10% longer or has more than 20% more triangles. GitHub runs it on every pull request that touches `game/art`, `web/gl.js` or `web/shaders.js`. Where a change is worth more than that, say so in the pull request and give it the label `heavier`. It draws in software: good for comparing two versions, no guide to what a graphics card finds dear.
 
