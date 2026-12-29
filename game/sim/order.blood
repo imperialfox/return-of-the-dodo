@@ -6,9 +6,9 @@
 namespace sim
 
 @derive(Copy, Eq)
-pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark, Lay, Twirl }
+pub enum Deed { Shift, Quick, Split, Drop, Fit, FitFrom, Unfit, TakeAll, Mend, Close, Lower, Abandon, Ready, Mark, Lay, Twirl, Dress }
 
-const DEEDS: [Deed; 16] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark, .Lay, .Twirl]
+const DEEDS: [Deed; 17] = [.Shift, .Quick, .Split, .Drop, .Fit, .FitFrom, .Unfit, .TakeAll, .Mend, .Close, .Lower, .Abandon, .Ready, .Mark, .Lay, .Twirl, .Dress]
 const AREAS: [Area; 5] = [.Pack, .Worn, .Gizzard, .Stash, .Cache]
 
 /// How many ways there are to twirl.
@@ -59,6 +59,7 @@ pub fn Sim.obey(mut s: Sim, o: Order) -> bool {
             s.lay_trap(id)
             true
         }
+        .Dress => s.borrow_coat(),
         .Close => { s.open = -1; true }
         .Lower => { s.toss = 0.0; true }
         .Abandon => { s.abandon(); true }

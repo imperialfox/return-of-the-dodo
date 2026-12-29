@@ -212,7 +212,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     let puff = body.grow(1.0 + fluff + land + fat, 1.0 + breath * 1.5 + shake * 0.04 - land * 1.3 - c.squash * 0.1 + fat * 0.25, 1.0 + fluff + land + fat)
     // Clothes stand in for the feathers they cover. Before the glass whatever is being tried on goes over the rest, and armour comes off.
     let mine = c.posing && seat == c.seat && s.phase == .Base
-    let dress = if mine { c.trying } else { s.pro.dressed() }
+    let dress = if mine { c.trying } else if s.phase == .Raid && me.guise is .Some(_) { O_STAFF } else { s.pro.dressed() }
     let own = dress == sim.O_NONE
     let worn = s.pro.worn.clone()
     if mine && c.bare { for i in 2..5u64 { worn[i] = sim.EMPTY } }

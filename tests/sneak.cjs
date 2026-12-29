@@ -60,6 +60,16 @@ const BARREL = [30, 0], LAMP = [4.2, -1.6], TIN = 36, COCO = 50;
   await throwAt(BARREL[0] + 5, BARREL[1] + 6); await step(90); r = await raid(); check(r.patches.length === 1 && r.patches[0].what === 5, 'which lies there', r.patches);
   if (!pad) { await next(); r = await raid(); check(r.pot === TIN, 'and round to the tins again', r.pot); }
 
+  // A dead clerk's coat, from its pockets.
+  await stand(LAMP[0] - 3, LAMP[1] + 2, [], [LAMP[0] - 3, LAMP[1] + 2.8]);
+  { const s = await save(), q = s.raid[0]; const m = { ...q.mobs[0], hp: 0, mood: 'Dead', fall: 1, notice: 0, sees: false };
+    q.mobs = [m, { ...clerk, x: LAMP[0] - 9, z: LAMP[1] + 1, hx: LAMP[0] - 9, hz: LAMP[1] + 1, yaw: Math.PI }]; q.caches = [{ ...q.caches[0], kind: 5, x: m.x, z: m.z, items: q.caches[0].items.map((i) => ({ ...i, id: 0, n: 0 })), known: 0, search: 0, breed: 0 }];
+    const body = JSON.stringify(s); if (!await page.evaluate((t) => dodo.give(0, t), `DODO 6 ${sum(body)} ${body}`)) throw new Error('the save was refused');
+    await step(5); if (pad) await press(0); for (let i = 0; i < 4 && await screen() !== 0; i++) { const { c } = await controls(); await hit(c[900] ? 900 : 600); await step(3); } await step(10); }
+  await use(); await step(10); check((await controls()).c[44], 'a clerk has a coat to lend', Object.keys((await controls()).c)); await g.shot(`${out}/sneak_${how}_body.jpg`);
+  await hit(44); await step(5); r = await raid(); check(r.me.guise && r.mobs[0].coatless, 'and lends it', [r.me.guise, r.mobs[0].coatless]);
+  check(await screen() === 0, 'and the pockets close'); await step(30); await g.shot(`${out}/sneak_${how}_coat.jpg`);
+
   check(g.errors.length === 0, 'no page errors', g.errors);
   await g.browser.close(); console.log(bad ? `sneak ${how}: ${bad} FAILED` : `sneak ${how}: all passed`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(`FAIL  sneak ${how}: ${String(e.stack || e).slice(0, 1200)}`); process.exit(1); });
