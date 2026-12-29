@@ -31,6 +31,7 @@ pub fn no_night() -> Night { Night { text: "", shift: 0, on: false, t: 0.0 } }
 /// Have the host write the night down every few seconds, and at once when the page is being left, so that a page that shuts or
 /// is brought up to date costs nobody the whole of it. A night that is over is forgotten.
 pub fn App.keep_night(mut a: App, dt: f32, hidden: bool) {
+    if a.trying() { return }
     a.night.t += dt
     if a.milling() && a.sim.phase == .Raid {
         if a.night.on && a.night.t < 8.0 && !hidden { return }

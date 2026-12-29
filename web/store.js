@@ -3,6 +3,9 @@
 const NAME = 'return-of-the-dodo';
 const wrap = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 
+/** What belongs to somebody's own game. None of it is written while something is only being tried out. */
+const OWN = /^(save-|night$|trip|moments$|damaged$)/;
+
 export class Store {
   static async open() {
     const s = new Store();
@@ -39,6 +42,7 @@ export class Store {
   }
 
   async put(key, value) {
+    if (this.held && OWN.test(key)) return;
     if (this.db) return this.steady(() => {
       const t = this.db.transaction('text', 'readwrite', { durability: 'strict' });
       t.objectStore('text').put(value, key);
@@ -61,6 +65,7 @@ export class Store {
 
   /** Write to the older slot. Calls that arrive while one is under way collapse into a single later write. */
   save(text) {
+    if (this.held) return Promise.resolve();
     this.next = text;
     this.busy ||= (async () => {
       try {

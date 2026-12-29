@@ -1,0 +1,21 @@
+namespace sim
+
+test "everything that can be tried makes a sound game" {
+    for name in TRIALS {
+        for seed in 1..6u64 {
+            let .Some(s) = Sim.trial(name, seed * 77, 1) else { assert false; return }
+            assert s.phase == .Raid && s.me.hp > 0.0
+            // The next few seconds go by without ending it.
+            for _i in 0..120 { s.tick(idle_intent()) }
+            assert s.phase == .Raid
+        }
+    }
+    assert Sim.trial("nothing", 1, 1) is .None
+}
+
+test "the still can be paid for and the engine only wants lighting" {
+    let .Some(s) = Sim.trial("rum-still", 5, 1) else { assert false; return }
+    assert s.lit() && s.pro.cash >= RUM_PRICE && dist(s.me.x, s.me.z, 0.45, 1.9) < 2.5
+    let .Some(e) = Sim.trial("engine", 5, 1) else { assert false; return }
+    assert !e.lit() && e.gears_left() == 0 && e.motor_ask().can
+}

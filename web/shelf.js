@@ -35,7 +35,7 @@ export class Shelf {
   /** The first stretch of a raid, or the next. `anew`: it does not follow on from what came before. */
   still(text, anew) {
     const map = +/"map":(\d+)/.exec(text)?.[1], seed = /"seed":"?(\d+)/.exec(text)?.[1];
-    this.aside = this.off || map === LAB || !seed || /"god":true/.test(text); // the test room can be anywhere
+    this.aside = this.off || this.host.store.held || map === LAB || !seed || /"god":true/.test(text); // the test room can be anywhere
     if (this.aside) return;
     if (this.now?.seed !== seed) { this.now = { seed, at: new Date().toISOString(), since: 0, raid: [], back: this.went === seed ? 1 : 0 }; this.went = null; this.join(); }
     const n = this.now, keep = anew || !n.raid.length || ++n.since >= EVERY;

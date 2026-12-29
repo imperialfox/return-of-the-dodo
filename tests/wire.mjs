@@ -81,7 +81,9 @@ class Player {
     else if (phase === 1) { if (!this.press(604) && !this.press(607) && !this.press(612)) this.tap = 38; }
     // It ended behind an open panel.
     else if (phase > 1) this.tap = 38;
-    else if (screen !== 17) { turn = this; if (this.g.guard(() => this.g.x.dodo_say(this.g.h, 15)) === 1) this.w.open(); }
+    else if (screen !== 17) { turn = this; if (this.g.guard(() => this.g.x.dodo_say(this.g.h, 15)) === 1) this.w.open();
+      // In the first trip once more, which starts in the Nest and has a way out of its own.
+      else if (!this.press(3883)) this.tap = 38; }
     else if (go) this.press(1200);
     // Shutting the panel is not leaving.
     else if (rnd() < 0.1) this.tap = 38;
