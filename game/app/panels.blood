@@ -252,7 +252,7 @@ priv fn App.detail(mut a: App, b: Box) {
     let it = if a.sel.on { a.sim.at(a.sel.area, a.sel.i) } else { sim.EMPTY }
     if it.id == 0 {
         // Nothing chosen is no reason to cover the ground.
-        let s = if a.ui.dev == .Pad { "A sends it across, X uses, fits or splits, RB goes to its buttons, RS keeps it, LT says what it is for, B closes." } else if a.ui.dev == .Touch { "Tap to choose, tap again to send it across, or drag." } else { "Click to choose, click again or right-click to send it across, or drag." }
+        let s = if a.ui.dev == .Pad { a.ui.grips("A sends it across, X uses, fits or splits, RB goes to its buttons, RS keeps it, LT says what it is for, B closes.") } else if a.ui.dev == .Touch { "Tap to choose, tap again to send it across, or drag." } else { "Click to choose, click again or right-click to send it across, or drag." }
         let w = a.ui.width(BODY, 15.0, s) + 28.0
         a.ui.pane(rect(b.x + b.w * 0.5 - w * 0.5, b.y + b.h - 28.0, w, 28.0), LESSER)
         a.ui.text(BODY, 15.0, b.x + b.w * 0.5, b.y + b.h - 14.0, s, CREAM, 1.0, .Mid)
@@ -278,7 +278,7 @@ priv fn App.detail(mut a: App, b: Box) {
         a.peek_lines(it, mine, x, b.y + (if small { 31.0 } else { 45.0 }), if small { 15.0 } else { 21.0 }, if small { 12.5 } else { 15.0 }, room)
     } else if small { let _ = a.ui.para(BODY, 12.5, x, b.y + 23.0, room, if why.len() > 0 { why } else { stats }, if why.len() > 0 { LEAF } else { CREAM }, 1.0) } else {
     a.ui.text(BODY, 15.0, x, b.y + 44.0, stats, CREAM, 0.95, .Left)
-    a.ui.text(BODY, 14.5, x, b.y + 66.0, if why.len() > 0 { why.clone() } else if it.fit != 0 { a.parts_of(it) } else if kind == .Fit && a.ui.dev == .Pad { "X fits it to the gun in your belt." } else if barable(kind) && a.ui.dev == .Pad { "LB and RB move it along the hotbar." } else { a.sim.defs[i].note.clone() }, if why.len() > 0 { LEAF } else { CREAM }, if why.len() > 0 { 1.0 } else { 0.75 }, .Left)
+    a.ui.text(BODY, 14.5, x, b.y + 66.0, if why.len() > 0 { why.clone() } else if it.fit != 0 { a.parts_of(it) } else if kind == .Fit && a.ui.dev == .Pad { "X fits it to the gun in your belt." } else if barable(kind) && a.ui.dev == .Pad { a.ui.grips("LB and RB move it along the hotbar.") } else { a.sim.defs[i].note.clone() }, if why.len() > 0 { LEAF } else { CREAM }, if why.len() > 0 { 1.0 } else { 0.75 }, .Left)
     }
 
     // Walking a controller down here crosses other squares, which would be chosen on the way. So one button goes there, and its twin back.

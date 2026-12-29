@@ -58,7 +58,7 @@ One dodo at the same spot, 1280 × 720, old build against new, middle of 12 alte
 Records of 2026-12-28 from 20:28 to 23:33 UTC, about an hour and a half of play on the Mac with Picture quality on High: 60 pictures a second throughout. The one uneven moment (12 late pictures in nine seconds) came with 508 draw calls a picture. Animals were drawn part by part, one animal at a time. `Scene.gather` now puts everything of one kind together: a full mill in horde mode went from 163 runs to 37 before shadows, with 119 comparison pictures the same.
 
 ## Graphics levels, 2026-12-29
-Settings has a Graphics page with six levels and Automatic. `LEVELS` in `web/gl.js` says what each draws, `share` in `game/art/part.blood` how much of the low growth, `Scene.shine` how many lamps. A richer thing goes on High and is left out further down, never the other way round.
+Settings has a Graphics page with seven levels and Automatic. `LEVELS` in `web/gl.js` says what each draws, `share` in `game/art/part.blood` how much of the low growth, `Scene.shine` how many lamps. A richer thing goes on High and is left out further down, never the other way round.
 
 | | Saver | Low | Balanced | High | Ultra | Max |
 |---|---|---|---|---|---|---|
@@ -71,6 +71,10 @@ Settings has a Graphics page with six levels and Automatic. `LEVELS` in `web/gl.
 | Enemies | light | light | full | full | full | full |
 | Pictures a second | 60 at most | free | free | free | free | free |
 | Village at 1920 x 1080, ms in software | 262 | 562 | 1179 | 2009 | 2742 | 4470 |
+
+**Steam Deck** (saved as 7) is Balanced with one dot drawn for each of its screen, 1.1 million at most. The Deck's card does 1.6 trillion sums a second where the M1 Pro does 5.2, so from the Mac's times a picture there should take about 13 ms. That is a guess: nobody has timed one. High would draw 2.3 million dots, and Balanced 1.6.
+
+**Pictures a second** (`Settings.cap`) uses the same clock as Saver's 60 (`Host.every`). While it is on, lateness is judged against the limit and by the average wait, because 60 on a screen of 90 comes as one refresh and two by turns. Without that, Saver and a limit of 60 would have looked like a slow card there and lost dots.
 
 Automatic starts at High, softens the picture in small steps, and only then goes to Balanced, Low and Saver. No level has been timed on the Mac or an iPhone, and heat on a phone is unknown.
 

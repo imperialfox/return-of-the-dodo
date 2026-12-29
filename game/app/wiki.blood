@@ -183,7 +183,7 @@ priv fn App.cell(a: App, s: str) -> str {
             while end < s.len() && s.byte(end) != '}' { end += 1 }
             let n: u64 = 0
             for j in i + 2..end { n = n * 10 + (s.byte(j) - '0').to_u64() }
-            let name = if s.byte(i + 1) == 'b' { if n < BUTTON_ACTIONS { button_name(a.set.buttons[n]) } else { "?" } } else if n < ACTIONS { key_name(a.set.keys[n]) } else { "?" }
+            let name = if s.byte(i + 1) == 'b' { if n < BUTTON_ACTIONS { a.ui.grips(button_name(a.set.buttons[n])) } else { "?" } } else if n < ACTIONS { key_name(a.set.keys[n]) } else { "?" }
             let before: str = s[from..i]
             out = "$out$before$name"
             from = end + 1
@@ -246,7 +246,7 @@ priv fn App.wiki_list(mut a: App) {
     if pad {
         let h = a.ui.spot(1201, box)
         hot = h.hot
-        if h.click { a.wiki.letters = !a.wiki.letters; a.ui.clicks.push(2); if a.wiki.letters { a.ui.focus = 1210 } }
+        if h.click { a.wiki.letters = !a.wiki.letters; a.ui.clicks.push(2); if a.wiki.letters { a.ui.focus = 1210; a.ui.ok = false } } // the press that opens the letters must not also choose the first
     }
     a.ui.frame(box, 0x07100f, 0.7, 10.0, if hot { GOLD } else { CREAM }, if hot { 1.0 } else { 0.35 }, if hot { 2.2 } else { 1.4 })
     // A magnifying glass.
