@@ -1,0 +1,31 @@
+/// The list of what to draw.
+namespace art
+
+test "a crowd is one draw of each kind, and nobody is lost or changed" {
+    let c = Scene.new()
+    let all: u32 = 0
+    for i in 0..7u32 {
+        for mesh in [70u32, 77, 78] {
+            let m = M.at(i.to_f32(), mesh.to_f32(), 2.0)
+            c.draw(mesh, m, PLAIN, mesh != 78 || i % 2 == 0)
+            all += 1
+        }
+    }
+    c.gather()
+    // 70 and 77, and 78 with a shadow and without.
+    assert(c.runs.len() == 16)
+    let next: u32 = 0
+    let i: u64 = 0
+    while i < c.runs.len() {
+        assert(c.runs[i + 1] == next)
+        let last: f32 = -1.0
+        for k in 0..c.runs[i + 2].to_u64() {
+            let at = (next.to_u64() + k) * INST
+            assert(c.inst[at + 7] == c.runs[i].to_f32() && c.inst[at + 3] > last)
+            last = c.inst[at + 3]
+        }
+        next += c.runs[i + 2]
+        i += 4
+    }
+    assert(next == all && c.inst.len() == all.to_u64() * INST)
+}

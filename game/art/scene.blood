@@ -119,6 +119,9 @@ pub struct Scene {
     pub inst: Vec<f32>
     /// Mesh, first instance, count, and what it is: 1 casts a shadow, 2 is alive.
     pub runs: Vec<u32>
+    /// Room for putting them in order, kept from picture to picture.
+    spare_inst: Vec<f32>
+    spare_runs: Vec<u32>
     pub dust: Vec<f32>
     /// What the rain shader is told, `RAIN` numbers; the first is how many drops.
     pub rain: Vec<f32>
@@ -136,7 +139,7 @@ pub fn Scene.new() -> Scene {
         stills: [], leans: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
         aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], stained: 0, flashes: [],
-        inst: [], runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
+        inst: [], runs: [], spare_inst: [], spare_runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
 }
 
@@ -574,6 +577,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     c.dead = if out > c.dead { out } else if c.calm || s.is_horde() && s.horde[0].rest <= 0.0 { sim.maxf(c.dead - dt * 0.8, out) } else { out }
     c.bright = if s.lit() { sim.minf(sim.mix(c.bright, 1.0, sim.ease(1.6, dt)), 1.0 - c.dead) } else { 0.0 }
     c.shine(px, pz, !s.world.outdoors(), if !s.world.outdoors() { 1.0 } else if s.hour == 2 { 0.9 } else { 0.25 + s.storm() * 0.7 })
+    c.gather()
 }
 
 /// Before the looking-glass the camera comes down to a dodo's height, and the dodo turns round slowly to be seen from all sides.
@@ -597,6 +601,41 @@ pub fn Scene.visible(c: Scene, x: f32, z: f32, reach: f32) -> bool {
     // The patch widens with distance.
     let hw = (d - dz * c.cp) * sim.maxf(c.aspect, 0.4) / LENS * 1.05 + reach
     dx.abs() < hw && dz > -0.56 * d - reach && dz < 0.385 * d + reach
+}
+
+/// Put everything of one kind together, so that a crowd is as few draws as one animal. Kinds keep the order they first came in.
+/// Nothing drawn this way is see-through, so the order does not show.
+pub fn Scene.gather(mut c: Scene) {
+    let n = c.runs.len()
+    c.spare_inst.clear()
+    c.spare_runs.clear()
+    let i: u64 = 0
+    while i < n {
+        let mesh = c.runs[i]
+        let s = c.runs[i + 3]
+        // A count of nothing marks a run that has already joined an earlier one.
+        if c.runs[i + 2] > 0 {
+            let first = (c.spare_inst.len() / INST).to_u32()
+            let count: u32 = 0
+            let j = i
+            while j < n {
+                if c.runs[j] == mesh && c.runs[j + 3] == s && c.runs[j + 2] > 0 {
+                    let from = c.runs[j + 1].to_u64() * INST
+                    let to = from + c.runs[j + 2].to_u64() * INST
+                    for k in from..to { let v = c.inst[k]; c.spare_inst.push(v) }
+                    count += c.runs[j + 2]
+                    c.runs[j + 2] = 0
+                }
+                j += 4
+            }
+            c.spare_runs.push(mesh); c.spare_runs.push(first); c.spare_runs.push(count); c.spare_runs.push(s)
+        }
+        i += 4
+    }
+    let sorted = std.mem.take(mut c.spare_inst)
+    c.spare_inst = std.mem.replace(mut c.inst, move sorted)
+    let kinds = std.mem.take(mut c.spare_runs)
+    c.spare_runs = std.mem.replace(mut c.runs, move kinds)
 }
 
 /// The eight lights that matter most from here.
