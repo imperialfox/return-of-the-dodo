@@ -139,6 +139,8 @@ export class Renderer {
   /** Upload a model that `pack` has squeezed. */
   addMesh(id, { buf, idx, lo, hi, sea, small }) {
     const gl = this.gl, stride = sea ? 32 : 24;
+    const old = this.meshes.get(id);
+    if (old) { gl.deleteVertexArray(old.vao); gl.deleteBuffer(old.vb); gl.deleteBuffer(old.ib); }
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const vb = gl.createBuffer(), ib = gl.createBuffer();
@@ -152,7 +154,7 @@ export class Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
     for (let k = 4; k < 9; k++) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 80, (k - 4) * 16); gl.vertexAttribDivisor(k, 1); }
     gl.bindVertexArray(null);
-    this.meshes.set(id, { vao, ib, count: idx.length, type: small ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, lo, hi, bytes: buf.byteLength + idx.length * (small ? 2 : 4), tris: idx.length / 3 });
+    this.meshes.set(id, { vao, vb, ib, count: idx.length, type: small ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, lo, hi, bytes: buf.byteLength + idx.length * (small ? 2 : 4), tris: idx.length / 3 });
   }
 
   resize(w, h) {
