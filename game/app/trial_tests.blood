@@ -51,3 +51,19 @@ test "a dodo that creeps sees further round it" {
     for _i in 0..120 { let _ = a.zooming(1.0 / 60.0) }
     assert far > a.scene.wide * 2.0
 }
+
+test "every try says what is being tested, and what we would like to know" {
+    assert ASKS.len() == sim.TRIALS.len()
+    for i in 0..sim.TRIALS.len() {
+        let q = ASKS[i]
+        assert q.0 == sim.TRIALS[i]
+        assert q.1.len() > 0 && q.1.len() <= 34 && q.2.len() > 0 && q.2.len() <= 72 && q.3.len() <= 64 && q.3.ends_with("?")
+    }
+    let a = App.new(11)
+    assert a.testing_what() is .None
+    assert a.try_out("wreck-walk") && a.testing_what() is .Some(_)
+    a.try_again()
+    assert a.testing_what() is .Some(_)
+    a.leave_lab()
+    assert a.testing_what() is .None
+}
