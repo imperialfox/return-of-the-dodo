@@ -246,7 +246,7 @@ Whoever began the party is in charge of it. They can type a few things nobody el
 ## Duels and scores
 <!-- also: duel fight a friend 1v1 one on one versus free for all ffa deathmatch gun game king of the hill score scoreboard best of first to handicap bounty swap guns arena -->
 
-Whoever leads the party can turn a shared trip into a game. The staff go home, the ways out shut, nobody loses anything, and from then on the trip counts for nobody. Fights happen inside a gold ring on the ground around whoever started it, and going down only costs you four seconds.
+Whoever leads the party can turn a shared trip into a game. The staff go home, the ways out shut, nobody loses anything, and from then on the trip counts for nobody. Fights happen inside a gold ring on the ground around whoever started it, and going down only costs you a few seconds.
 
 - `duel sam` is you against one friend, first to two rounds. The others watch.
 - `ffa` is everyone for themselves, first to ten. `gungame` hands you a new gun for everybody you put down, and whoever gets through all five wins. In `kingofthehill` you stand in the green ring alone for thirty seconds in all.
@@ -254,7 +254,7 @@ Whoever leads the party can turn a shared trip into a game. The staff go home, t
 - `score` says who is ahead, and anybody may ask. `rematch` plays the same game again, `endgame` calls it off.
 
 ## Party games
-<!-- also: tag it hide and seek hiding infected zombie race minigame mini games chase play together fun -->
+<!-- also: tag it hide and seek hiding infected zombie race minigame mini games chase -->
 
 No shooting in these. One dodo is it, a red ring round their feet says who, and they take turns. Add a name, as in `tag sam`, to choose. Whoever leads the party starts them.
 
