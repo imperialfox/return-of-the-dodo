@@ -3,7 +3,7 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk';
+EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
 const TAPES = [null, ['pistol', 0.7], ['smg', 0.58], ['shotgun', 0.85], ['carbine', 0.85], ['rifle', 0.9], ['revolver', 0.85]];
@@ -229,7 +229,12 @@ export class Sound {
     this.hiss(o, 'bandpass', 3700 * j, 2900, 6, 0.03, 1.1, 0.035); this.tone(o, 'triangle', 1150 * j, 760, 0.03, 0.4, 0.035, 0.001); this.tone(o, 'sine', 310 * j, 210, 0.05, 0.35, 0.035, 0.002); // the pin, and the hollow behind it
   }
   impact(v, p) { const o = this.out(v * 0.5, p, 0.1); this.hiss(o, 'bandpass', rnd(900, 2200), 500, 1.2, 0.08, 0.8); this.tone(o, 'triangle', rnd(300, 520), 120, 0.05, 0.4); }
-  hit(v, p) { const o = this.out(v * 0.7, p); this.hiss(o, 'lowpass', 1400, 300, 0.8, 0.07, 0.8); this.tone(o, 'sine', 230, 80, 0.08, 0.8); this.tone(this.out(0.16, 0), 'triangle', 1500, 1300, 0.035, 0.5); }
+  hit(v, p) { const o = this.out(v * 0.7, p); this.hiss(o, 'lowpass', 1400, 300, 0.8, 0.07, 0.8); this.tone(o, 'sine', 230, 80, 0.08, 0.8); }
+  /** Your shot landed: a thin, bright tick, sharp at the front and gone at once. A critical hit ticks twice, the second one higher. */
+  marker(v, p, a) {
+    const o = this.out(v * 0.6, 0), tick = (f, g, at) => { this.hiss(o, 'highpass', 5200, 7000, 0.8, 0.012, 0.9 * g, at, 0.0005); this.tone(o, 'square', f, f * 0.94, 0.016, 0.22 * g, at, 0.0005); this.tone(o, 'triangle', f * 1.62, f * 1.55, 0.022, 0.5 * g, at, 0.0005); };
+    tick(2900, 1, 0); if (a) tick(3900, 1, 0.045);
+  }
   crit(v, p) { this.hit(v, p); const o = this.out(0.26, 0); this.tone(o, 'triangle', 2350, 2300, 0.10, 0.5); this.tone(o, 'sine', 3520, 3500, 0.14, 0.3, 0.02); }
   /** `b` is how many in a row: each one rings a step higher, up to the tenth. */
   kill(v, p, a, b) { const o = this.out(Math.max(v, 0.4) * 0.5, p * 0.5); this.tone(o, 'sine', 170, 48, 0.24, 1); this.hiss(o, 'lowpass', 900, 160, 0.7, 0.2, 0.7); const q = this.out(0.22, 0); const k = 2 ** ([0, 0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(b || 0, 10)] / 12); this.tone(q, 'triangle', 880 * k, 880 * k, 0.09, 0.5, 0.05); this.tone(q, 'triangle', 1318 * k, 1318 * k, 0.16, 0.5, 0.12); }

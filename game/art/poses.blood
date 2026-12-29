@@ -11,6 +11,10 @@ pub const GUN_SIZE: f32 = 1.32
 /// How far right of the middle the barrel is, from the hip.
 pub const GUN_SIDE: f32 = 0.27
 
+/// How strongly somebody who was hit lights up, 0 to 1: white for a hit, red for a critical one.
+const GLINT: f32 = 0.28
+const GLINT_RED: f32 = 0.6
+
 /// Scarves, one colour a seat. They match the names over friends, `COATS` in game/app/party.blood, deepened as dyed cloth has to be.
 pub const DYES: [u32; 4] = [0xffa51f, 0x35a4f0, 0xff6aa8, 0x86cc3c]
 
@@ -383,7 +387,6 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let kind = s.mobs[i].kind
     let mood = s.mobs[i].mood
     let k = PLAIN
-    k.flash = s.mobs[i].flash
     k.fade = s.mobs[i].shown
     let speed = s.mobs[i].speed
     let gait = if mood == .Dead { 0.0 } else { sim.sat(speed / 2.4) }
@@ -395,7 +398,10 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     // Shot off its feet, and one small bounce as it lands.
     if mood == .Dead { hop = thrown(s.mobs[i].t) * (if sim.is_boss(kind) || sim.tusked(kind) { 0.3 } else { 1.0 }) }
     // Rocked back by a round, whichever way it is facing.
-    let rock = if i < c.rocks.len() { c.rocks[i] } else { Rock { yaw: 0.0, far: 0.0 } }
+    let rock = if i < c.rocks.len() { c.rocks[i] } else { Rock { yaw: 0.0, far: 0.0, red: 0.0 } }
+    // A glint when a round lands, not a white-out: whoever was hit stays in plain view. Below nothing it is red.
+    k.flash = s.mobs[i].flash * (if rock.red > 0.0 { 0.0 - GLINT_RED } else { GLINT })
+    if rock.red > 0.0 { c.rocks[i].red = sim.maxf(rock.red - dt * 6.0, 0.0) }
     if rock.far > 0.0 { c.rocks[i].far = if mood == .Dead || rock.far < 0.004 { 0.0 } else { sim.mix(rock.far, 0.0, sim.ease(9.0, dt)) } }
     let heavy: f32 = if sim.is_boss(kind) || sim.tusked(kind) { 0.4 } else { 1.0 }
     let t0 = i.to_f32()
