@@ -102,6 +102,13 @@ fn Scene.brace(mut c: Scene, s: sim.Sim, seat: u64, me: sim.Player, mut b: Brace
     Met { into: t.into, vx: t.vx, vz: t.vz, hard }
 }
 
+/// Where a head that goes round a corner has got to in this picture: the rules move it 60 times a second, and this without steps.
+pub fn towards(was: (f32, f32), me: sim.Player, dt: f32) -> (f32, f32) {
+    let to = if me.peep is .Some(q) { let k = sim.smooth(0.0, 1.0, q.k); (q.x * k, q.z * k) } else { (0.0f32, 0.0f32) }
+    let f = sim.ease(24.0, dt)
+    (sim.mix(was.0, to.0, f), sim.mix(was.1, to.1, f))
+}
+
 /// What comes off each stuff: wood, stone, plaster, iron, sand.
 priv const POWDER: [(f32, f32, f32); 5] = [(0.62, 0.52, 0.38), (0.60, 0.57, 0.52), (0.86, 0.82, 0.74), (0.55, 0.47, 0.40), (0.80, 0.70, 0.50)]
 

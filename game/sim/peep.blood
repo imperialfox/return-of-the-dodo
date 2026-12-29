@@ -1,0 +1,120 @@
+/// Peeking round a corner. Aim or wind up a throw while standing still behind the end of a wall, and the head goes out to where
+/// it can see past while the body stays put. There is no button for it, and letting go or walking off brings the head back.
+/// Whoever has only a head to go by is slow to notice it. A shot is not free, though: the dodo has to step out for that.
+/// The mill has none of it, because everybody there knows where the dodo is.
+namespace sim
+
+/// Where the head is going, from the body, and how far it has got, 0 to 1. `shot` while it is stepping out to fire.
+@derive(Copy, std.Json)
+pub struct Peep { pub x: f32, pub z: f32, pub k: f32, pub shot: bool }
+
+/// A wall further off than this is no cover, and a view shorter than this is no view.
+const COVER: f32 = 1.6
+const VISTA: f32 = 4.0
+/// The head counts as out from here on.
+const OUT: f32 = 0.3
+/// What a head alone shows of a dodo.
+pub const HEAD_SHOWS: f32 = 0.4
+/// How fast it steps out for a shot, metres a second. The longest step takes an eighth of a second.
+const STEP_OUT: f32 = 6.5
+
+/// How far out the head is, 0 to 1.
+pub fn Player.peeping(p: Player) -> f32 { if p.peep is .Some(q) { q.k } else { 0.0 } }
+
+/// Where the dodo looks from: its own spot, or past the corner.
+pub fn Sim.eye(s: Sim) -> P2 {
+    if s.me.peep is .Some(q) { if q.k > OUT { return p2(s.me.x + q.x, s.me.z + q.z) } }
+    p2(s.me.x, s.me.z)
+}
+
+/// Can somebody standing here see the dodo, or at least its head? In a fight they go by the body, and come round to look for it.
+pub fn Sim.spots(s: Sim, x: f32, z: f32, fighting: bool) -> bool {
+    if s.world.sees(x, z, s.me.x, s.me.z) { return true }
+    let e = s.eye()
+    !fighting && s.me.peeping() > OUT && s.world.sees(x, z, e.x, e.z)
+}
+
+/// The share of the dodo that shows from here.
+pub fn Sim.showing(s: Sim, x: f32, z: f32) -> f32 {
+    if s.me.peeping() > OUT && !s.world.sees(x, z, s.me.x, s.me.z) { HEAD_SHOWS } else { 1.0 }
+}
+
+/// Is there room for the dodo at (ox, oz) from where it stands, and a view from there?
+fn Sim.vantage(s: Sim, ox: f32, oz: f32) -> f32 {
+    let (x, z) = (s.me.x + ox, s.me.z + oz)
+    if !s.world.walkable(x, z) || s.world.blocked(x, z, 0.34) || !s.world.sees(s.me.x, s.me.z, x, z) { return 0.0 }
+    let v = s.world.ray(x, z, s.me.yaw.sin(), s.me.yaw.cos(), 12.0, LOW, 0.0)
+    if v < VISTA { 0.0 } else { v }
+}
+
+/// Is there something tall this near, so far to the side of the aim?
+fn Sim.covered(s: Sim, turn: f32, near: f32) -> bool {
+    let a = s.me.yaw + turn
+    s.world.ray(s.me.x, s.me.z, a.sin(), a.cos(), near + 0.1, LOW, 0.0) <= near
+}
+
+/// Where to put the head to see past what is in the way, if there is anything in the way and an end to it.
+fn Sim.corner(s: Sim, had: Option<Peep>) -> Option<P2> {
+    let (fx, fz) = (s.me.yaw.sin(), s.me.yaw.cos())
+    // It stays where it was for as long as that will do. The picture moves over with the head and takes the aim along a little, and
+    // that alone must not bring the head back.
+    if had is .Some(q) {
+        if q.x * q.x + q.z * q.z > 0.02 && s.vantage(q.x, q.z) > 0.0 && (s.covered(0.0, COVER + 0.4) || s.covered(0.3, COVER + 0.4) || s.covered(-0.3, COVER + 0.4)) { return .Some(p2(q.x, q.z)) }
+    }
+    if !s.covered(0.0, COVER) { return .None }
+    for d in [0.45f32, 0.6, 0.8] {
+        let a = s.vantage(fz * d, 0.0 - fx * d)
+        let b = s.vantage(0.0 - fz * d, fx * d)
+        if a > 0.0 && a >= b { return .Some(p2(fz * d, 0.0 - fx * d)) }
+        if b > 0.0 { return .Some(p2(0.0 - fz * d, fx * d)) }
+    }
+    .None
+}
+
+/// Lean out, come back, or step out for a shot. Answers with what is left for the rest of the rules to do.
+pub fn Sim.peep_tick(mut s: Sim, want: Intent, dt: f32) -> Intent {
+    let still = want.mx * want.mx + want.mz * want.mz < 0.04
+    let free = still && s.phase == .Raid && s.horde.len() == 0 && s.me.hid is .None && !want.dodge && !want.peck && s.me.dodge <= 0.0 && s.me.heal <= 0.0 && s.me.peck <= 0.0
+    let w = want
+    if s.me.peep is .Some(p) {
+        let q = p
+        if q.shot && free {
+            let left = (q.x * q.x + q.z * q.z).sqrt()
+            let go = minf(STEP_OUT * dt, left)
+            let to = if left > 0.001 { s.world.slide(p2(s.me.x, s.me.z), q.x / left * go, q.z / left * go, 0.34) } else { p2(s.me.x, s.me.z) }
+            let moved = dist(s.me.x, s.me.z, to.x, to.z)
+            q.x -= to.x - s.me.x
+            q.z -= to.z - s.me.z
+            s.me.x = to.x
+            s.me.z = to.z
+            s.footsteps(moved)
+            // There, or as near as it gets. The trigger may have been let go of by now, but it was pulled.
+            let there = left - go < 0.02 || moved < go * 0.3
+            q.shot = !there
+            w.fire = there
+            s.me.peep = .Some(q)
+            return w
+        }
+    }
+    let had = s.me.peep
+    let spot: Option<P2> = .None
+    if free && (want.aim || want.toss || s.toss > 0.0) { spot = s.corner(had) }
+    if spot is .Some(to) {
+        let q = if had is .Some(q) { q } else { Peep { x: to.x, z: to.z, k: 0.0, shot: false } }
+        q.shot = false
+        // From one side to the other it goes by way of the body.
+        if dist(q.x, q.z, to.x, to.z) > 0.02 { q.k -= dt * 9.0; if q.k <= 0.0 { q.x = to.x; q.z = to.z; q.k = 0.0 } } else { q.k = minf(q.k + dt * 6.0, 1.0) }
+        let i = s.me.slot.to_u64()
+        if want.fire && s.toss <= 0.0 && is_gun(s.held().id) && s.pro.worn[i].load > 0 && !s.me.latch && s.me.swap <= 0.0 && dist(q.x, q.z, to.x, to.z) <= 0.02 {
+            q.shot = true
+            w.fire = false
+        }
+        s.me.peep = .Some(q)
+    } else if had is .Some(p) {
+        let q = p
+        q.k -= dt * 9.0
+        q.shot = false
+        s.me.peep = if q.k > 0.0 { .Some(q) } else { .None }
+    }
+    w
+}

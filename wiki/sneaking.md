@@ -52,6 +52,16 @@ Search the body of a clerk or an auditor and press "Put on the coat". It goes ov
 - Auditors, Trackers and bosses see a dodo in a coat.
 - Once somebody is sure, the coat is no more use and comes off. Otherwise it lasts until the trip ends. The eye in your health corner stays shut while they believe it.
 
+## Round a corner
+<!-- also: peek peeking peep lean leaning look past wall edge cover tree -->
+
+Stand still at the end of a wall or behind a tree and aim past it. The dodo puts its head round, and the picture moves over with it. Let go, or walk, and the head comes back.
+
+- Whoever could see only your head notices you much more slowly. Somebody you are already fighting goes by your body, so they come round to look for you.
+- Firing is not free: the dodo steps out first, and stays out until you walk back.
+- A throw starts from the head, so you can lob a pebble without showing the rest of you.
+- In the mill there is no peeking.
+
 ## The dark
 <!-- also: shadow shadows light lantern lanterns lamp lamps blow out dark night darkness moon -->
 

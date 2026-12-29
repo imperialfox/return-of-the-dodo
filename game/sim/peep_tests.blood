@@ -1,0 +1,96 @@
+/// Peeking round a corner.
+namespace sim
+
+/// East of the plastered house, just short of its south-east corner at (18, 48), with nobody about.
+priv fn at_corner() -> Sim {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.hour = 0
+    let c = p2(0.0, 0.0)
+    for b in s.world.buildings { if b.x0 < 10.0 && b.x1 > 16.0 && b.z0 < 44.0 && b.z1 > 46.0 { c = p2(b.x1, b.z1) } }
+    assert c.x > 10.0
+    s.me.x = c.x + 0.62
+    s.me.z = c.z - 0.25
+    s.me.px = s.me.x
+    s.me.pz = s.me.z
+    s.pro.worn[0] = any_gun(s)
+    s.me.slot = 0
+    move s
+}
+
+priv fn any_gun(s: Sim) -> Item {
+    for i in 1..ITEM_COUNT { if is_gun(i) { return Item { id: i, load: 5, ..s.pro.worn[0] } } }
+    s.pro.worn[0]
+}
+
+/// Looking west, past the corner.
+priv fn west(s: Sim, aim: bool) -> Intent { let w = idle_intent(); w.aim = aim; w.ax = s.me.x - 9.0; w.az = s.me.z + 0.6; w }
+
+priv fn hold(mut s: Sim, w: Intent, ticks: u32) { for _i in 0..ticks { s.tick(w) } }
+
+test "aiming behind the end of a wall puts the head out, and letting go brings it back" {
+    let s = at_corner()
+    let (x, z) = (s.me.x, s.me.z)
+    hold(mut s, west(s, false), 20)
+    assert s.me.peep is .None
+    hold(mut s, west(s, true), 20)
+    assert s.me.peeping() == 1.0
+    assert dist(s.me.x, s.me.z, x, z) < 0.01
+    let e = s.eye()
+    let far = p2(x - 7.0, z + 0.9)
+    assert !s.world.sees(s.me.x, s.me.z, far.x, far.z) && s.world.sees(e.x, e.z, far.x, far.z)
+    assert s.can_see(far.x, far.z)
+    hold(mut s, west(s, false), 10)
+    assert s.me.peep is .None && !s.can_see(far.x, far.z)
+}
+
+test "in the middle of a wall there is nothing to see past, and nobody peeks on the move" {
+    let s = at_corner()
+    s.me.z -= 3.0
+    hold(mut s, west(s, true), 20)
+    assert s.me.peep is .None
+    let t = at_corner()
+    let w = west(t, true)
+    w.mz = -1.0
+    hold(mut t, w, 5)
+    assert t.me.peep is .None
+}
+
+test "a head alone is noticed late, and nobody in a fight goes by it" {
+    let s = at_corner()
+    hold(mut s, west(s, true), 20)
+    let far = p2(s.me.x - 7.0, s.me.z + 0.9)
+    assert s.spots(far.x, far.z, false) && !s.spots(far.x, far.z, true)
+    assert s.showing(far.x, far.z) == HEAD_SHOWS
+    assert s.showing(s.me.x + 3.0, s.me.z) == 1.0
+}
+
+test "a tap on the trigger steps out first and fires once, clear of the wall" {
+    let s = at_corner()
+    hold(mut s, west(s, true), 20)
+    let (x, z) = (s.me.x, s.me.z)
+    let had = s.held().load
+    let w = west(s, true)
+    w.fire = true
+    s.tick(w)
+    assert s.held().load == had
+    w.fire = false
+    hold(mut s, w, 14)
+    assert s.held().load == had - 1
+    assert dist(s.me.x, s.me.z, x, z) > 0.3
+    assert s.world.ray(s.me.x, s.me.z, s.me.yaw.sin(), s.me.yaw.cos(), 9.0, LOW, 0.0) > 4.0
+}
+
+test "a throw starts from the head" {
+    let s = at_corner()
+    let w = west(s, false)
+    w.toss = true
+    hold(mut s, w, 25)
+    assert s.me.peeping() == 1.0
+    let e = s.eye()
+    w.toss = false
+    s.tick(w)
+    assert s.pots.len() == 1
+    assert dist(s.pots[0].x, s.pots[0].z, e.x, e.z) < 0.4
+}
