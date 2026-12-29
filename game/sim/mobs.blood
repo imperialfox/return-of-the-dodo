@@ -56,6 +56,15 @@ pub fn Sim.exposure(s: Sim, d: f32) -> f32 {
     k * (1.0 - 0.45 * s.rain())
 }
 
+/// How far this one would make out the dodo as it stands now, and half the angle it looks across.
+pub fn Sim.outlook(s: Sim, i: u64) -> (f32, f32) {
+    let b = breed(s.mobs[i].kind)
+    let fighting = s.mobs[i].mood == .Combat || s.mobs[i].mood == .Windup
+    let reach = b.sight * (if fighting { 1.35 } else { 1.0 }) * (1.0 - 0.4 * s.mist())
+    // Never from further off than the dodo could see them back: in mist an auditor would be shooting from nowhere.
+    (minf(reach * minf(s.exposure(dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)) + 0.25, 1.1), s.view_far()), if fighting { 2.2 } else { b.cone })
+}
+
 pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
     let b = breed(s.mobs[i].kind)
     let dx = s.me.x - s.mobs[i].x
@@ -65,12 +74,9 @@ pub fn Sim.perceive(mut s: Sim, i: u64, dt: f32) {
     s.mobs[i].think -= dt
     if s.mobs[i].think <= 0.0 {
         s.mobs[i].think = 0.1
-        let reach = b.sight * (if fighting { 1.35 } else { 1.0 }) * (1.0 - 0.4 * s.mist())
-        let cone = if fighting { 2.2 } else { b.cone }
+        let (reach, cone) = s.outlook(i)
         let facing = wrap_pi(yaw_of(dx, dz) - s.mobs[i].yaw).abs() < cone || d < 1.6
-        let ex = s.exposure(d)
-        // Never from further off than the dodo could see them back: in mist an auditor would be shooting from nowhere.
-        s.mobs[i].sees = !s.bent(C_HIDDEN) && d < minf(reach * minf(ex + 0.25, 1.1), s.view_far()) && facing && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
+        s.mobs[i].sees = !s.bent(C_HIDDEN) && d < reach && facing && s.world.sees(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) && !s.clouded(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
     }
     if s.mobs[i].sees {
         let ex = s.exposure(d)
@@ -124,7 +130,7 @@ pub fn Sim.mobs_tick(mut s: Sim, dt: f32) {
         s.mobs[i].cool = maxf(s.mobs[i].cool - dt, 0.0)
         if s.mobs[i].reload > 0.0 {
             s.mobs[i].reload -= dt
-            if s.mobs[i].reload <= 0.0 { s.mobs[i].load = gun_of(breed(s.mobs[i].kind).gun).mag }
+            if s.mobs[i].reload <= 0.0 { s.mobs[i].load = gun_of(s.mobs[i].arms()).mag }
         }
         if s.spellbound(i, dt) { continue }
         s.mind(i, dt)
@@ -376,7 +382,7 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
         // Lost them: go and look, then search.
         s.lower(i, dt)
         if !s.mobs[i].going { let lx = s.mobs[i].lx; let lz = s.mobs[i].lz; s.head_for(i, lx, lz) }
-        let hurt = s.mobs[i].hp < s.full_hp(kind) * 0.4 && !is_boss(kind)
+        let hurt = s.mobs[i].hp < s.whole(i) * 0.4 && !is_boss(kind)
         if hurt && s.mobs[i].t < 3.0 { s.halt(i, dt); return }
         if s.mobs[i].flinch <= 0.0 && s.rng.chance(dt * (if kind == FACTOR { 1.2 } else { 0.55 })) && s.foe_toss(i) { return }
         if s.travel(i, b.run * 0.85, dt) {
@@ -387,8 +393,8 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
     }
     if s.mobs[i].reload > 0.0 || s.mobs[i].load == 0 {
         if s.mobs[i].reload <= 0.0 {
-            s.mobs[i].reload = gun_of(b.gun).reload * 1.35
-            s.emit(.Reload, s.mobs[i].x, s.mobs[i].z, b.gun.to_f32(), 1.0)
+            s.mobs[i].reload = gun_of(s.mobs[i].arms()).reload * 1.35
+            s.emit(.Reload, s.mobs[i].x, s.mobs[i].z, s.mobs[i].arms().to_f32(), 1.0)
             if s.find_cover(i) is .Some(q) { s.head_for(i, q.x, q.z) }
         }
         s.lower(i, dt)
@@ -437,7 +443,7 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
         s.mob_fire(i)
         s.mobs[i].burst -= 1
         s.mobs[i].load -= 1
-        let g = gun_of(b.gun)
+        let g = gun_of(s.mobs[i].arms())
         if s.mobs[i].burst > 0 && s.mobs[i].load > 0 {
             s.mobs[i].cool = if kind == CLERK { 0.26 } else { g.gap * 1.25 }
         } else {
@@ -452,7 +458,7 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
 /// What each kind does between bursts is most of its personality.
 pub fn Sim.after_burst(mut s: Sim, i: u64) {
     let kind = s.mobs[i].kind
-    let hurt = s.mobs[i].hp < s.full_hp(kind) * 0.45
+    let hurt = s.mobs[i].hp < s.whole(i) * 0.45
     if kind == FACTOR && s.rng.chance(0.4) { let _ = s.foe_toss(i) }
     if kind == MACAQUE {
         // Never stay put: loop round to one side at close range.
@@ -472,22 +478,26 @@ pub fn Sim.after_burst(mut s: Sim, i: u64) {
 
 pub fn Sim.mob_fire(mut s: Sim, i: u64) {
     let b = breed(s.mobs[i].kind)
-    let g = gun_of(b.gun)
+    let gun = s.mobs[i].arms()
+    let g = gun_of(gun)
+    let harm = foe_harm(s.mobs[i].kind, gun)
     let dx = s.me.x - s.mobs[i].x
     let dz = s.me.z - s.mobs[i].z
     // First shots after spotting someone go wide; a moving dodo is harder to hit than a still one.
     let speed = (s.me.vx * s.me.vx + s.me.vz * s.me.vz).sqrt()
     let fresh = 1.0 + 1.6 * (1.0 - sat(s.mobs[i].held / 1.6))
     let sp = b.spread * fresh * (1.0 + speed * 0.12) * (if s.level() == 2 { 0.8 } else { 1.0 })
+    // Shot spreads, whoever fires it.
+    if gun != b.gun && g.pellets > 1 { sp = maxf(sp, g.hip) }
     let base = turn_to(s.mobs[i].yaw, yaw_of(dx, dz), 0.35)
     let mx = s.mobs[i].x + base.sin() * 0.6
     let mz = s.mobs[i].z + base.cos() * 0.6
     let over = s.rng.chance(0.4)
     for _p in 0..g.pellets.to_u64() {
         let a = base + (s.rng.f() + s.rng.f() - 1.0) * sp
-        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed * 0.72, left: g.range * 1.3, gone: 0.0, dmg: b.harm, range: g.range, pen: 1, owner: i.to_i32(), steady: false, over, through: 0, met: 0 })
+        s.shots.push(Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed * 0.72, left: g.range * 1.3, gone: 0.0, dmg: harm, range: g.range, pen: 1, owner: i.to_i32(), steady: false, over, through: 0, met: 0 })
     }
-    s.emit(.Shot, mx, mz, b.gun.to_f32() + 10.0, base)
+    s.emit(.Shot, mx, mz, gun_no(gun).to_f32() + 10.0, base)
     let x = s.mobs[i].x
     let z = s.mobs[i].z
     s.noise(x, z, g.noise * 0.7, false)
@@ -602,7 +612,7 @@ fn Sim.strike_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, aimed: bool, luck: boo
     if s.god { d = if s.bent(C_ONEHIT) { maxf(d * s.cheat.power, s.mobs[i].hp) } else { d * s.cheat.power } }
     let was = s.mobs[i].hp
     // A dummy is there to be hit again.
-    s.mobs[i].hp = if s.mobs[i].post == DUMMY { maxf(was - d, 1.0) } else { was - d }
+    s.mobs[i].hp = if is_target(s.mobs[i].post) { maxf(was - d, 1.0) } else { was - d }
     if s.mobs[i].post == ASLEEP { s.mobs[i].post = 0 }
     s.mobs[i].flash = 1.0
     if d > (if s.horde.len() > 0 { s.full_hp(s.mobs[i].kind) } else { b.hp }) * 0.16 || crit { s.mobs[i].flinch = 0.32; s.mobs[i].aim *= 0.35; if !is_boss(s.mobs[i].kind) { s.mobs[i].burst = 0 } }
@@ -612,7 +622,7 @@ fn Sim.strike_mob(mut s: Sim, i: u64, dmg: f32, pen: u32, aimed: bool, luck: boo
     s.emit(if crit { .Crit } else { .HitMob }, q.x, q.z, d, yaw_of(dx, dz) + (if luck { LUCKY_TURNS } else { 0.0 }))
     s.doff(i, aimed, s.mobs[i].hp <= 0.0, yaw_of(dx, dz))
     if s.mobs[i].hp <= 0.0 { s.fell(i, dx, dz); return }
-    let full = s.full_hp(s.mobs[i].kind)
+    let full = s.whole(i)
     if s.mobs[i].kind == CHIEF && was >= full * 0.5 && s.mobs[i].hp < full * 0.5 && s.mobs[i].hp > 0.0 { if s.horde.len() == 0 || s.horde[0].round >= WHISTLE_FROM { s.whistle(i) } }
     let mood = s.mobs[i].mood
     if mood == .Flee { return }
@@ -662,7 +672,7 @@ pub fn Sim.fell(mut s: Sim, i: u64, dx: f32, dz: f32) {
     if s.horde.len() > 0 { s.horde_fell(i, kind); return }
     let b = bag(8)
     let n: u64 = 0
-    let gun = breed(kind).gun
+    let gun = s.mobs[i].arms()
     if gun > 0 {
         if s.rng.chance(if kind == FACTOR { 1.0 } else { 0.5 }) {
             let it = s.worn_item(gun)

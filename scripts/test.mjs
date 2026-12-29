@@ -16,8 +16,8 @@ suite('about again chores compare find jobs keep loan marks roam sight graphics'
 suite('doors food glass fidget parts tracker', 60); suite('bar blood cartographer chief highlands proofs throw wiki', 82);
 suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
 suite('wear', 25); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch']); suite('coast', 42, ['boat', 'cyclone', 'boss']);
-suite('pace speed pointer shots', 18, ['']); suite('feel flee gauge stick', 35, ['']); suite('saves foe', 83, ['']); suite('guns', 130, ['']); suite('music', 170, ['']); suite('design', 200, ['']);
-suite('faults', 290, ['']); suite('edge', 220, ['coast', 'highlands']); suite('monkey', 27, ['touch 3 500']); suite('together', 70, ['', 'highlands']);
+suite('pace speed pointer shots ears', 18, ['']); suite('feel flee gauge stick', 35, ['']); suite('saves foe', 83, ['']); suite('guns', 130, ['']); suite('music', 170, ['']); suite('design', 200, ['']);
+suite('faults', 290, ['']); suite('edge', 220, ['coast wide', 'coast phone', 'highlands wide', 'highlands phone']); suite('monkey', 27, ['touch 3 500']); suite('together', 70, ['', 'highlands']);
 suite('smooth', 16, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true });
 suite('party', 78, [''], { alone: true, relay: true }); suite('wire', 93, [''], { alone: true, ext: 'mjs' }); suite('hall', 1, [''], { ext: 'mjs' });
 const SHARED = 'together lobby nest smooth duel party wire hall';
@@ -27,11 +27,12 @@ const RULES = [
   [/^game\/(sim|app|art)\/(cartographer|chief|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|ship|tracker|weather|about|again|bar|compare|hatch|keep|lab|line|marks|shelf|sight|tape|wiki|fidget|wear|graphics)(_tests)?\.blood$/, 'own'],
   [/^game\/app\/(kit|input|bind)\.blood$|^web\/input\.js$/, 'screen', 'raid keys bar pointer stick feel design monkey zoom roam throw'],
   [/^game\/app\/panels\.blood$/, 'screen', 'raid compare keep roam find design saves'], [/^game\/app\/hud\.blood$/, 'screen', 'raid bar compare marks design'],
-  [/^game\/app\/stalls\.blood$/, 'screen', 'again hatch jobs chores design'], [/^game\/app\/(state|root)\.blood$/, 'rule', 'raid saves tape shelf lab faults monkey pace'],
-  [/^game\/app\/commands\.blood$/, 'screen', 'line'], [/^game\/sim\/cheats\.blood$/, 'rule', 'line lab'],
+  [/^game\/app\/stalls\.blood$/, 'screen', 'again hatch jobs chores design'], [/^game\/app\/(state|root)\.blood$/, 'rule', 'raid saves tape shelf lab faults monkey pace ears'],
+  [/^game\/app\/lab_(goods|foes|lay|range|rooms|tests)\.blood$/, 'screen', 'lab'], [/^game\/sim\/(range|rooms)(_tests)?\.blood$/, 'rule', 'lab line'],
+  [/^game\/app\/(commands|spy)\.blood$/, 'screen', 'line'], [/^game\/sim\/cheats\.blood$/, 'rule', 'line lab'],
   [/^game\/app\/(sift|exits)\.blood$/, 'screen', 'find'], [/^game\/app\/tip\.blood$/, 'screen', 'compare about'], [/^game\/app\/watch\.blood$/, 'screen', 'shelf tape'],
   [/^game\/app\/story\.blood$/, 'screen', 'ship'], [/^game\/app\/(crew|party)\.blood$/, 'rule', SHARED], [/^game\/app\/fall\.blood$/, 'rule', 'horde'],
-  [/^game\/app\/hands\.blood$|^game\/art\/reload\.blood$/, 'rule', 'shots guns'], [/^game\/app\/(pages|search|wiki)\.blood$|^wiki\//, 'rule', 'wiki'],
+  [/^game\/app\/hands\.blood$|^game\/art\/reload\.blood$/, 'rule', 'shots guns'], [/^game\/app\/ears\.blood$/, 'rule', 'ears raid horde'], [/^game\/app\/(pages|search|wiki)\.blood$|^wiki\//, 'rule', 'wiki'],
   [/^game\/sim\/(crew|party|company|order)\.blood$|^relay\/|^web\/(wire|post|rough)\.js$/, 'rule', SHARED],
   [/^game\/sim\/(save|profile|state)\.blood$/, 'rule', `saves parts shelf tape raid ship lab together wire`], [/^game\/sim\/reel\.blood$/, 'rule', 'tape shelf wire'],
   [/^game\/sim\/(sim|player|util)\.blood$/, 'rule', 'raid coast throw melee flee lab saves shelf monkey faults together wire'],
@@ -45,7 +46,7 @@ const RULES = [
   [/^game\/art\/(goods|rupees)\.blood$/, 'rule', 'fidget compare'], [/^game\/art\/fx\.blood$/, 'rule', 'shots blood raid'], [/^game\/art\/marks\.blood$/, 'rule', 'blood shots'],
   [/^game\/art\/(scene|package)\.blood$|^web\/(gl|shaders|pace)\.js$/, 'rule', 'graphics raid shots weather sight pace edge highlands blood speed'],
   [/^game\/app\/dread\.blood$/, 'rule', 'music weather'],
-  [/^web\/(audio|tunes)\.js$/, 'rule', 'guns music shots'], [/^web\/(store|sw|bridge|main)\.js$|^web\/index\.html$/, 'rule', 'raid saves faults tape pace keys guns'],
+  [/^web\/(audio|tunes)\.js$/, 'rule', 'guns music shots ears'], [/^web\/(store|sw|bridge|main)\.js$|^web\/index\.html$/, 'rule', 'raid saves faults tape pace keys guns find'],
   [/^web\/gauge\.js$/, 'rule', 'gauge'], [/^web\/(tape|shelf)\.js$/, 'screen', 'tape shelf'], [/^web\/font\.js$|^web\/fonts\//, 'rule', 'design wiki'],
   [/^tests\/driver\.cjs$/, 'rule', 'raid saves design'], [/^tests\/data\//, 'rule', 'saves parts'], [/^scripts\/(build\.sh|serve\.mjs|test\.mjs)$|^\.github\//, 'rule', 'raid'],
 ];

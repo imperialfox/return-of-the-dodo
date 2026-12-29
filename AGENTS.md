@@ -33,6 +33,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Serve | `node scripts/serve.mjs 8099` |
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
+| Which side a sound comes from, walls, distance and echoes, measured in each ear; with a folder, a sample to listen to | `blood test game/app/hear_tests.blood`, `node tests/ears.cjs` |
 | Recorded or home-made gunfire | `node tests/guns.cjs` |
 | What a shot looks and feels like: flames, light, spent cases, rumble, bullet holes, birds leaving the trees, shots under a roof, the steps of a reload and the gun in pieces | `blood test game/art`, `node tests/shots.cjs` |
 | Recorded or home-made music | `node tests/music.cjs` |
@@ -83,7 +84,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The Tracker in a browser | `node tests/tracker.cjs mouse`, `touch`, `pad` |
 | Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs`, `node tests/nest.cjs` |
 | Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` |
-| Nowhere can you see past the end of the land | `node tests/edge.cjs` (or only `coast`, `highlands`) |
+| Nowhere can you see past the end of the land | `node tests/edge.cjs` (or only `coast`, `highlands`, and after it `wide` or `phone`) |
 | Before and after pictures | `node tests/spots.cjs <published commit> --expect "what you meant to change"` (no server needed, about 3 minutes) |
 | How mouse, keyboard and controller feel | `node tests/feel.cjs`, `node tests/stick.cjs` |
 | Random input | `node tests/monkey.cjs touch 3 500` |

@@ -57,7 +57,7 @@ priv fn rolls(raid: u32, t: f32, fight: bool) -> u32 {
         a.sounds.clear()
         if fight { a.danger = 1.0 }
         a.grumble(1.0 / 30.0)
-        for k in 0..a.sounds.len() / 5 { if a.sounds[k * 5] == FAR_THUNDER { n += 1 } }
+        for k in 0..a.sounds.len() / CUE { if a.sounds[k * CUE] == FAR_THUNDER { n += 1 } }
     }
     n
 }
@@ -67,4 +67,96 @@ test "thunder rolls far off in rain and before the cyclone, never on a clear day
     assert rolls(1, 440.0, false) >= 1
     assert rolls(1, 60.0, false) == 0
     assert rolls(2, 60.0, true) == 0
+}
+
+/// An app on a clear trip with one clerk at (dx, dz) from the dodo, which looks away from it.
+priv fn beside(dx: f32, dz: f32) -> App {
+    let a = App.new(7)
+    a.sim.pro.raids = 0
+    a.sim.deploy(7)
+    a.screen = .Play
+    a.sim.me.x = 0.0
+    a.sim.me.z = 20.0
+    a.sim.me.yaw = sim.yaw_of(0.0 - dx, 0.0 - dz)
+    let m = a.sim.mobs[0].clone()
+    m.kind = sim.CLERK
+    m.mood = .Idle
+    m.x = dx
+    m.z = 20.0 + dz
+    a.sim.mobs = [move m]
+    a.sim.events.clear()
+    a.sounds.clear()
+    move a
+}
+
+test "direction goes by the screen, near or far" {
+    for d in [3.0f32, 9.0] {
+        for (sx, sy) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+            let a = beside(0.0, 1.0)
+            let (wx, wz) = art.world_way(a.scene.turn, sx * d, sy * d)
+            let h = a.listen(wx, 20.0 + wz, 200.0)
+            assert (h.pan - sx).abs() < 0.02 && (h.back - sy).abs() < 0.02
+        }
+    }
+    let a = beside(0.0, 1.0)
+    let h = a.listen(0.0, 20.0, 20.0)
+    assert h.pan == 0.0 && h.back == 0.0 && h.dull == 0.0 && h.gain == 1.0
+}
+
+test "a wall dulls a sound, and it opens up towards the corner" {
+    let a = beside(0.0, 1.0)
+    let some = false
+    let part = false
+    for b in a.sim.world.buildings.clone() {
+        a.sim.me.x = b.x0 - 3.0
+        for k in 0..60u32 {
+            a.sim.me.z = b.z0 - 4.0 + k.to_f32() * 0.25
+            let h = a.listen((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5, 60.0)
+            assert h.place > 0.0 && h.dull >= 0.0 && h.dull <= 1.0
+            if h.dull == 1.0 { some = true } else if h.dull > 0.0 { part = true }
+        }
+    }
+    assert some && part
+    assert place_of(a.sim.world, 0.0, 20.0) == 0.0 && place_of(sim.world_of(sim.MILL), 0.0, 0.0) == 2.0
+}
+
+/// How many times somebody is heard murmuring in a minute.
+priv fn murmured(mut a: App) -> u32 {
+    let n: u32 = 0
+    for _i in 0..1800u32 {
+        a.sounds.clear()
+        a.murmurs(1.0 / 30.0)
+        for k in 0..a.sounds.len() / CUE { if a.sounds[k * CUE] == MURMUR { n += 1 } }
+    }
+    n
+}
+
+test "idle staff out of sight murmur now and then, and nobody else does" {
+    let a = beside(6.0, 0.0)
+    let n = murmured(mut a)
+    assert n >= 8 && n <= 18 && a.pings.len() > 0
+    let far = beside(20.0, 0.0)
+    assert murmured(mut far) == 0
+    let seen = beside(6.0, 0.0)
+    seen.sim.me.yaw = sim.yaw_of(1.0, 0.0)
+    assert murmured(mut seen) == 0
+    let tracker = beside(6.0, 0.0)
+    tracker.sim.mobs[0].kind = sim.TRACKER
+    assert murmured(mut tracker) == 0
+    let angry = beside(6.0, 0.0)
+    angry.sim.mobs[0].mood = .Combat
+    assert murmured(mut angry) == 0
+}
+
+test "a hidden boar is known by its tread, and another dodo only by the ground" {
+    let a = beside(6.0, 0.0)
+    a.sim.mobs[0].kind = sim.BOAR
+    a.sim.events.push(sim.Event { kind: .Step, x: 6.0, z: 20.0, a: 11.0, b: 1.0, who: 0 })
+    a.hear()
+    assert a.sounds.len() == CUE && a.sounds[3] == 41.0 && a.ears.hark == 1.0 && a.pings.len() == 1
+    let b = beside(6.0, 0.0)
+    b.sim.events.push(sim.Event { kind: .Step, x: 6.0, z: 20.0, a: 1.0, b: 1.0, who: 1 })
+    b.hear()
+    assert b.sounds.len() == CUE && b.sounds[3] == 1.0 && b.ears.hark == 0.0 && b.pings.len() == 0
+    assert b.sounds[1] < a.sounds[1]
 }

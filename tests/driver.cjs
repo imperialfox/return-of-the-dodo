@@ -64,9 +64,9 @@ exports.words = (page) => page.evaluate(() => {
   return out;
 });
 
-/** The first D-pad button on the shortest way from one control to another, by the same rule as Ui.end in game/app/kit.blood. */
-const route = (c, from, to) => {
-  const WAYS = [[12, 0, -1], [13, 0, 1], [14, -1, 0], [15, 1, 0]], ids = Object.keys(c).map(Number); if (!c[from]) return 13;
+/** The first D-pad button on the shortest way from one control to another, by the same rule as Ui.end in game/app/kit.blood: of two as near, the one drawn first. */
+const route = (c, from, to, ids) => {
+  const WAYS = [[12, 0, -1], [13, 0, 1], [14, -1, 0], [15, 1, 0]]; if (!c[from]) return 13;
   const next = (at, nx, ny) => {
     const a = c[at]; let best = 1e6, go = at;
     for (const i of ids) {
@@ -84,15 +84,15 @@ const route = (c, from, to) => {
 /** Press a control by its number, the way this device would. */
 exports.hands = (g, how) => {
   const touch = how === 'touch', pad = how === 'pad';
-  const controls = () => g.page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 2048), d = v.data, c = {}; for (let i = 1; i < v.n; i += 5) c[d[i]] = Array.from(d.slice(i + 1, i + 5)); return { focus: d[0], c }; });
+  const controls = () => g.page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 2048), d = v.data, c = {}, order = []; for (let i = 1; i < v.n; i += 5) { c[d[i]] = Array.from(d.slice(i + 1, i + 5)); order.push(d[i]); } return { focus: d[0], c, order }; });
   const mid = (q) => [q[0] + q[2] / 2, q[1] + q[3] / 2];
   const press = async (i, n = 2) => { const set = (b) => g.page.evaluate((b) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b === i, value: b === i ? 1 : 0 })) }]; }, b); await set(i); await g.step(2); await set(-1); await g.step(n); };
-  const hit = async (id) => {
+  const hit = async (id, act = 0) => {
     if (!pad) { const q = (await controls()).c[id]; if (!q) throw new Error(`no control ${id} on ${await g.page.evaluate(() => dodo.state)}`); return touch ? g.tap(...mid(q)) : g.click(...mid(q)); }
     for (let k = 0; k < 40; k++) {
-      const { focus, c } = await controls(); if (!c[id]) throw new Error(`no control ${id}`);
-      if (focus === id) return press(0);
-      await press(route(c, focus, id), 1);
+      const { focus, c, order } = await controls(); if (!c[id]) throw new Error(`no control ${id}`);
+      if (focus === id) return press(act);
+      await press(route(c, focus, id, order), 1);
     }
     throw new Error(`could not steer to control ${id}`);
   };

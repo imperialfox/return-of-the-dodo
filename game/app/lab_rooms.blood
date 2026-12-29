@@ -1,0 +1,216 @@
+/// The test room's own rooms: building one, keeping it, passing it on as a code, a fight made up from a number, and one press for what is done most.
+namespace app
+
+/// What a press puts down while arranging. The first is whoever was chosen on the page of enemies.
+pub const B_FOE: u32 = 0
+pub const B_WALL: u32 = 1
+pub const B_BAGS: u32 = 2
+pub const B_CRATE: u32 = 3
+pub const B_KEG: u32 = 4
+pub const B_AWAY: u32 = 5
+pub const BRUSHES: [str; 6] = ["Enemy", "Wall", "Sandbags", "Crate", "Barrel", "Take away"]
+
+/// Rooms the page has space for. The command line can keep more.
+priv const SHELVES: u64 = 6
+
+/// What is done most, and the command that does it.
+priv const DEEDS: [(str, str); 6] = [("Freeze", "freeze"), ("Heal", "heal"), ("Slow motion", "slowmo"), ("Shooting range", "range"), ("Challenge", "challenge"), ("Clear the room", "killall")]
+
+/// A fight against the clock.
+pub struct Quest { pub n: u32, pub from: f32, pub falls: u32, pub done: f32 }
+
+// ── keeping rooms ──────────────────────────────────────────────────────────────────
+
+/// "4 enemies, 6 walls", or whatever there is.
+priv fn sum_of(l: sim.Layout) -> str {
+    let (walls, rest): (u32, u32) = (0, 0)
+    for q in l.puts { if q.kind() >= sim.P_WALL { walls += 1 } else { rest += 1 } }
+    let out = if l.foes.len() == 1 { "1 enemy" } else if l.foes.len() > 0 { "${l.foes.len()} enemies" } else { "nobody" }
+    if walls > 0 { out = if walls == 1 { "$out, 1 wall" } else { "$out, $walls walls" } }
+    if rest > 0 { out = if rest == 1 { "$out, 1 box" } else { "$out, $rest boxes" } }
+    out
+}
+
+pub fn App.room_code(a: App) -> str { if a.sim.layout() is .Some(l) { l.code() } else { "" } }
+
+/// Keep the room as it is under this name, or under the next number. Answers the name, or nothing if it could not be kept.
+pub fn App.keep_room(mut a: App, name: str) -> str {
+    let code = a.room_code()
+    if code.len() == 0 { return "" }
+    let label = name.clone()
+    if label.len() == 0 { for i in 1..99u32 { if label.len() == 0 && a.stored("room", "room-$i").len() == 0 { label = "room-$i" } } }
+    if a.store_line("room", label, code) { label } else { "" }
+}
+
+/// Make the test room the one a code stands for, wherever the dodo is.
+pub fn App.load_code(mut a: App, code: str) -> bool {
+    let .Some(l) = sim.read_code(code) else { return false }
+    a.lab_change()
+    a.lay_out(l)
+    true
+}
+
+priv fn App.lay_out(mut a: App, l: sim.Layout) {
+    if a.sim.world.map != sim.LAB {
+        let (worn, pack) = (a.sim.pro.worn.clone(), a.sim.pro.pack.clone())
+        a.leave_lab_for_room()
+        a.sim.pro.worn = move worn
+        a.sim.pro.pack = move pack
+    }
+    if a.lab.laying { a.stop_laying() }
+    let _ = a.sim.arrange(l)
+    a.lab.quest.clear()
+    a.settle(.Play)
+    a.pad.face = sim.PI
+}
+
+/// Hand the code over: the host copies it, and it stands in the box in case that is not allowed.
+pub fn App.share_code(mut a: App, code: str) {
+    a.lab.copy = code.clone()
+    a.asks |= 262144
+    a.report("The room's code is copied. Paste it to a friend")
+}
+
+// ── challenges ───────────────────────────────────────────────────────────────────
+
+pub fn App.start_challenge(mut a: App, n: u32) {
+    a.lab_change()
+    a.lay_out(sim.challenge(n))
+    let _ = a.sim.bend(sim.C_MORTAL, true)
+    a.sim.set_endless(false)
+    a.lab.quest = [Quest { n, from: a.sim.t, falls: 0, done: -1.0 }]
+    a.report("Challenge $n: ${a.sim.living()} against you, and you can be hurt")
+}
+
+/// Any number, but not the same one twice running.
+pub fn App.any_challenge(mut a: App) { let n = 1 + a.scene.rng.pick(9998).to_u32(); a.start_challenge(n) }
+
+/// The best time for a challenge since the room was opened, or below 0.
+priv fn App.best_of(a: App, n: u32) -> f32 { for q in a.lab.times { if q.0 == n { return q.1 } }; -1.0 }
+
+/// A dodo that has been stood up again. Mending says the same, but not from a hit that was the last.
+pub fn App.quest_hear(mut a: App) {
+    if a.lab.quest.len() == 0 || a.lab.quest[0].done >= 0.0 { return }
+    for e in a.sim.events { if e.kind == .Healed && e.b == sim.STOOD_UP { a.lab.quest[0].falls += 1 } }
+}
+
+/// Once a picture: has everybody gone down?
+fn App.quest_tick(mut a: App) {
+    if a.lab.quest.len() == 0 || a.lab.quest[0].done >= 0.0 { return }
+    if a.sim.living() > 0 { return }
+    let t = a.sim.t - a.lab.quest[0].from
+    let (n, falls) = (a.lab.quest[0].n, a.lab.quest[0].falls)
+    a.lab.quest[0].done = t
+    let _ = a.sim.bend(sim.C_MORTAL, false)
+    let was = a.best_of(n)
+    let clean = if falls == 0 { "" } else if falls == 1 { ", down once" } else { ", down $falls times" }
+    if falls == 0 && (was < 0.0 || t < was) { a.lab.times.retain({ q => q.0 != n }); a.lab.times.push((n, t)) }
+    let best = if falls == 0 && was >= 0.0 && t < was { ". Your best yet" } else if was >= 0.0 && t >= was { ". Your best is ${tenth(was)} s" } else { "" }
+    a.report("Challenge $n done in ${tenth(t)} s$clean$best")
+}
+
+/// Where the room's name would be, while a challenge is on.
+pub fn App.quest_sign(a: App) -> str {
+    if a.lab.quest.len() == 0 { return "" }
+    let q = a.lab.quest[0].done
+    if q >= 0.0 { "Challenge ${a.lab.quest[0].n}, done in ${tenth(q)} s" } else { "Challenge ${a.lab.quest[0].n}, ${a.sim.living()} left, ${(a.sim.t - a.lab.quest[0].from).to_u32()} s" }
+}
+
+// ── one press ────────────────────────────────────────────────────────────────────
+
+/// The key a command is on, or nothing.
+priv fn App.deed_key(a: App, line: str) -> str { for q in a.all_stored("bind") { if q.1 == line { return q.0.clone() } }; "" }
+
+/// A key was pressed while one was being chosen. Answers whether it was for this.
+fn App.caught_key(mut a: App) -> bool {
+    if a.lab.catching == 0 { return false }
+    if a.screen != .Lab || a.lab.page != L_ROOMS || a.ui.back { a.lab.catching = 0; return a.ui.back }
+    if a.pad.raw_hits == 0 { return false }
+    let line = DEEDS[(a.lab.catching - 1).to_u64()].1
+    for k in 0..57u32 {
+        if (a.pad.raw_hits >> k) & 1 == 0 { continue }
+        let name = plain(key_name(k))
+        if a.spare_key(name) >= 57 { a.report("That key has work already. Try H, J or U"); return true }
+        a.lab.catching = 0
+        a.report(if a.store_line("bind", name, line) { "${key_name(k)} does that now, in the test room" } else { "Sixteen keys are enough for anybody" })
+        return true
+    }
+    true
+}
+
+// ── the page ─────────────────────────────────────────────────────────────────────
+
+fn App.lab_rooms(mut a: App, b: Box) {
+    if a.ui.focus == 0 { a.ui.focus = 3740 }
+    let small = a.ui.small
+    let gap: f32 = if small { 6.0 } else { 8.0 }
+    let bar: f32 = if small { 40.0 } else { 48.0 }
+    let own = !a.sim.world.outdoors()
+    let pad = a.ui.dev == .Pad
+    let n: f32 = if pad { 3.0 } else { 4.0 }
+    let w = (b.w + gap) / n - gap
+    if a.ui.button(3740, rect(b.x, b.y, w, bar), "Build", GOLD, own) { a.lab.brush = if a.lab.brush == B_FOE { B_WALL } else { a.lab.brush }; a.start_laying(); return }
+    let bare = a.sim.world.bare
+    if a.ui.button(3741, rect(b.x + w + gap, b.y, w, bar), if bare { "Furniture: out" } else { "Furniture: in" }, INK2, own) { a.lab_change(); let _ = a.sim.furnish(bare); a.scene.snap = true }
+    if a.ui.button(3742, rect(b.x + (w + gap) * 2.0, b.y, w, bar), "Random challenge", GOLD, true) { a.any_challenge(); return }
+    if !pad && a.ui.button(3743, rect(b.x + (w + gap) * 3.0, b.y, w, bar), if a.lab.asking { "Never mind" } else { "Type a code" }, INK2, true) { let on = !a.lab.asking; a.lab_ask(on) }
+    let top = b.y + bar + gap
+    if a.lab.asking && !pad {
+        // The box takes a line of its own, and says at once whether the code is any good.
+        let q = rect(b.x, top, b.w - 130.0, bar)
+        a.ui.frame(q, 0x07100f, 0.7, 9.0, GOLD, 0.8, 1.5)
+        a.lab.field = [(q.x + 12.0) * a.ui.k, q.y * a.ui.k, (q.w - 24.0) * a.ui.k, q.h * a.ui.k, sim.maxf(17.0 * a.ui.k, 16.0)]
+        let good = sim.read_code(a.lab.say) is .Some(_)
+        if a.ui.button(3765, rect(b.x + b.w - 122.0, top, 122.0, bar), "Load it", GOLD, good) { let code = a.lab.say.clone(); if a.load_code(code) { a.report("There it is") }; return }
+        let say = if a.lab.say.len() == 0 { "Paste or type the code of a room" } else if good { "That is a room" } else { "Not a whole code yet" }
+        a.ui.text(BODY, 15.0, b.x + 6.0, top + bar + 14.0, say, if good { GOLD } else { CREAM }, 1.0, .Left)
+        top += bar + 26.0
+    }
+    let tall = b.y + b.h - top
+    let left = rect(b.x, top, b.w * 0.60, tall)
+    a.ui.pane(left, CARD)
+    let row = sim.minf((tall - 6.0) / SHELVES.to_f32(), 62.0)
+    let bh = sim.minf(row - 5.0, 54.0)
+    let rooms = a.all_stored("room")
+    let k: f32 = if small { 76.0 } else { 84.0 }
+    for i in 0..SHELVES {
+        let y = left.y + 5.0 + row * i.to_f32()
+        if i > rooms.len() { break }
+        if i == rooms.len() {
+            if a.ui.button(3744 + i.to_u32(), rect(left.x + 6.0, y, left.w - 12.0, bh), "Keep this room", GOLD, own) { let name = a.keep_room(""); a.report(if name.len() > 0 { "Kept as $name" } else { "Sixteen rooms are enough for anybody" }) }
+            break
+        }
+        let (name, code) = (rooms[i].0.clone(), rooms[i].1.clone())
+        let what = if sim.read_code(code) is .Some(l) { sum_of(l) } else { "lost" }
+        if a.ui.button(3744 + i.to_u32(), rect(left.x + 6.0, y, left.w - k * 2.0 - 22.0, bh), "$name: $what", INK2, true) { if a.load_code(code) { a.report("$name, as you left it") }; return }
+        if a.ui.button(3752 + i.to_u32(), rect(left.x + left.w - k * 2.0 - 11.0, y, k, bh), "Share", INK2, true) {
+            a.share_code(code)
+            if !pad { a.lab.asking = true; a.lab.say = code.clone(); a.wiki.rev += 1 }
+            return
+        }
+        let sure = a.lab.sure == i + 1
+        if a.ui.button(3758 + i.to_u32(), rect(left.x + left.w - k - 6.0, y, k, bh), if sure { "Sure?" } else { "Forget" }, if sure { RED } else { INK2 }, true) {
+            if sure { let _ = a.store_line("room", name, ""); a.lab.sure = 0; a.report("$name is forgotten") } else { a.lab.sure = i + 1 }
+        }
+    }
+
+    let q = rect(left.x + left.w + gap, top, b.w - left.w - gap, tall)
+    a.ui.pane(q, CARD)
+    let row = sim.minf((tall - 6.0) / DEEDS.len().to_f32(), 62.0)
+    let bh = sim.minf(row - 5.0, 54.0)
+    // Only a keyboard has keys to spare. For the rest these are buttons of their own.
+    let keys = a.ui.dev == .Mouse
+    let kw: f32 = if keys { 112.0 } else { 0.0 }
+    for i in 0..DEEDS.len() {
+        let y = q.y + 5.0 + row * i.to_f32()
+        let line = DEEDS[i].1
+        if a.ui.button(3770 + i.to_u32(), rect(q.x + 6.0, y, q.w - 12.0 - (if keys { kw + 5.0 } else { 0.0 }), bh), DEEDS[i].0, INK2, true) { a.carry_out(line); if a.screen == .Lab { a.open(.Play) }; return }
+        if !keys { continue }
+        let has = a.deed_key(line)
+        let on = a.lab.catching == i.to_u32() + 1
+        let say = if on { "Press a key" } else if has.len() > 0 { "On ${has.upper()}" } else { "Give a key" }
+        if a.ui.button(3776 + i.to_u32(), rect(q.x + q.w - kw - 6.0, y, kw, bh), say, if on || has.len() > 0 { GOLD } else { INK2 }, true) {
+            if has.len() > 0 { let _ = a.store_line("bind", has, "") } else { a.lab.catching = if on { 0 } else { i.to_u32() + 1 } }
+        }
+    }
+}

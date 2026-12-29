@@ -21,7 +21,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Tells before danger | Meter, "!", laser, snort and wind-up | Tested in part | Boar and clerk in sim tests |
 | Alerts spread, tracking is not perfect | Calls to neighbours, last known place only | Tested | Sim tests |
 | Senses: sight, sound, cover | Cone, noise by action and surface, cane hides | Tested | Sim tests |
-| Limited sight, sound as second channel | Darkened world, noise rings, panned sound | Built | Rings and dark reviewed; sound unheard |
+| Limited sight, sound as second channel | Darkened world, noise rings, sound placed round the head, walls that muffle, a tread for each kind, murmurs, three echoes | Tested | `tests/ears.cjs` measures each ear, `hear_tests.blood`; rings and dark reviewed; not yet judged by ear |
 | Learnable recoil on the reticle | Kick, drift and settle per gun | Tested | Sim test |
 | Guns with distinct jobs | Five, three calibres | Built | Pistol only in browser |
 | Ammunition grades and armour | Hard rounds, classes, wear | Tested | Sim test |

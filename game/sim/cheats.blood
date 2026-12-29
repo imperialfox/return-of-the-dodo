@@ -32,6 +32,13 @@ pub const C_CALM: u32 = 4096
 pub const C_DISARM: u32 = 8192
 /// Every enemy is drawn, wherever it stands. For the picture only.
 pub const C_REVEAL: u32 = 16384
+/// The trip's own clock stands still: no cyclone comes, and the weather stays what it is.
+pub const C_CLOCK: u32 = 32768
+/// Fog and wind on top of whatever the day has.
+pub const C_FOG: u32 = 65536
+pub const C_GALE: u32 = 131072
+/// Everybody waits while the room is being arranged. Never on for longer than that.
+pub const C_HOLD: u32 = 262144
 
 /// Posts nobody else has: enemies that stand to be shot at, and enemies that are fast asleep.
 pub const DUMMY: u32 = 9999
@@ -70,7 +77,7 @@ priv fn Sim.soothe(mut s: Sim, i: u64) {
     s.mobs[i].notice = 0.0
     s.mobs[i].sees = false
     let m = s.mobs[i].mood
-    if m == .Idle || m == .Dead || m == .Flee { return }
+    if m == .Idle || m == .Dead || m == .Flee && !is_target(s.mobs[i].post) { return }
     s.mobs[i].going = false
     s.mobs[i].aim = 0.0
     s.mobs[i].burst = 0
@@ -81,10 +88,11 @@ priv fn Sim.soothe(mut s: Sim, i: u64) {
 pub fn Sim.spellbound(mut s: Sim, i: u64, dt: f32) -> bool {
     if !s.god { return false }
     let post = s.mobs[i].post
-    if post == DUMMY || post == ASLEEP {
+    if s.bent(C_HOLD) { s.mobs[i].speed = 0.0; return true }
+    if is_target(post) || post == ASLEEP {
         s.soothe(i)
-        s.mobs[i].speed = 0.0
-        if post == DUMMY && s.mobs[i].flash <= 0.0 { s.mobs[i].hp = minf(s.mobs[i].hp + s.full_hp(s.mobs[i].kind) * dt * 0.5, s.full_hp(s.mobs[i].kind)) }
+        if is_target(post) && s.mobs[i].flash <= 0.0 { s.mobs[i].hp = minf(s.mobs[i].hp + s.whole(i) * dt * 0.5, s.whole(i)) }
+        if paces(post) { s.pace_about(i, dt) } else { s.mobs[i].speed = 0.0 }
         return true
     }
     if s.bent(C_FREEZE) { s.mobs[i].speed = 0.0; return true }
@@ -138,13 +146,16 @@ priv fn Sim.pull(mut s: Sim) {
     }
 }
 
+/// What tells this from any other mending.
+pub const STOOD_UP: f32 = 1.0
+
 /// A mortal dodo in the test room has run out of health.
 pub fn Sim.stand_up(mut s: Sim, cause: str) {
     s.me.hp = s.max_hp()
     s.me.bleed = 0.0
     s.me.hurt = 0.0
     s.say("$cause got you. Up you get.")
-    s.emit(.Healed, s.me.x, s.me.z, 0.0, 0.0)
+    s.emit(.Healed, s.me.x, s.me.z, 0.0, STOOD_UP)
 }
 
 /// Through walls, but not off the edge of the world.
@@ -334,7 +345,7 @@ pub fn Sim.nearest_foe(s: Sim, x: f32, z: f32) -> i64 {
 /// Send everyone to sleep, or wake them.
 pub fn Sim.lullaby(mut s: Sim, on: bool) {
     if !s.god { return }
-    for m in mut s.mobs { if m.post != DUMMY && m.mood != .Dead { m.post = if on { ASLEEP } else if m.post == ASLEEP { 0 } else { m.post } } }
+    for m in mut s.mobs { if !is_target(m.post) && m.mood != .Dead { m.post = if on { ASLEEP } else if m.post == ASLEEP { 0 } else { m.post } } }
 }
 
 /// Tell everyone where the dodo is. With `fight` they need no telling twice.
@@ -344,7 +355,7 @@ pub fn Sim.rouse(mut s: Sim, fight: bool) {
     // Neither would last a tick otherwise.
     s.cheat.on = s.cheat.on & ~(C_CALM | C_FREEZE | (if fight { C_HIDDEN } else { 0 }))
     for i in 0..s.mobs.len() {
-        if s.mobs[i].mood == .Dead || s.mobs[i].post == DUMMY { continue }
+        if s.mobs[i].mood == .Dead || is_target(s.mobs[i].post) { continue }
         s.mobs[i].lx = s.me.x
         s.mobs[i].lz = s.me.z
         s.mobs[i].gx = s.me.x
@@ -394,4 +405,60 @@ pub fn Sim.box_up(mut s: Sim) -> bool {
     s.caches.push(Cache { kind: 7, x: p.x, z: p.z, yaw: s.me.yaw, items: move b, known: n, search: 0.0, breed: PUT_DOWN })
     s.emit(.Drop, p.x, p.z, 0.0, 0.0)
     true
+}
+
+// ── the world ──────────────────────────────────────────────────────────
+
+/// A rope across the way ahead with something on the end of it, tied already and paid for by nobody.
+pub fn Sim.rig_trap(mut s: Sim, what: u32) -> bool {
+    if !s.god || what > 2 || s.traps.len() >= TRAPS { return false }
+    let (a, b) = s.rope_line()
+    let l = dist(a.x, a.z, b.x, b.z)
+    if l < 0.5 { return false }
+    let k = 0.24 / l
+    s.traps.push(Trap { what, x: mix(a.x, b.x, k), z: mix(a.z, b.z, k), ax: a.x, az: a.z, bx: b.x, bz: b.z, owner: s.mark() })
+    s.emit(.Lay, s.me.x, s.me.z, 1.0, 0.0)
+    true
+}
+
+/// Every locked door, open or shut again. Answers how many there are.
+pub fn Sim.all_doors(mut s: Sim, open: bool) -> u64 {
+    if !s.god { return 0 }
+    for i in 0..s.world.doors.len() { if open { s.open_door(i) } else { s.shut_door(i) } }
+    // Nobody is ever shut in.
+    if !open { s.let_out(s.me.x, s.me.z) }
+    s.world.doors.len()
+}
+
+/// The dead, what they carried, and whatever is still in the air. Answers how many bodies there were.
+pub fn Sim.sweep(mut s: Sim) -> u32 {
+    if !s.god { return 0 }
+    s.open = -1
+    s.focus = .None
+    // Bodies and shots point at their owner by number, so they go together.
+    s.shots.clear()
+    s.pots.clear()
+    s.patches.clear()
+    s.shoves.clear()
+    s.caches.retain({ c => c.kind != 5 })
+    let was = s.mobs.len()
+    s.mobs.retain({ m => m.mood != .Dead })
+    (was - s.mobs.len()).to_u32()
+}
+
+/// A trip that is the same every time this number is used: the same place, staff, loot, light and weather, whatever happened before.
+pub fn Sim.same_trip(mut s: Sim, map: u32, seed: u64) {
+    if !s.god || !is_region(map) { return }
+    let (worn, pack, wallet) = (s.pro.worn.clone(), s.pro.pack.clone(), s.pro.cash)
+    // What the last trip left behind would weigh on this one.
+    let clean = Sim.new(seed)
+    s.pro = clean.pro.clone()
+    for i in 0..s.pro.errands.len() { s.pro.errands[i].open = false }
+    s.pro.place = map
+    s.deploy(seed)
+    s.pro.raids = trip_with((seed % 4).to_u32())
+    s.pro.worn = move worn
+    s.pro.pack = move pack
+    s.pro.cash = wallet
+    s.me.hp = s.max_hp()
 }
