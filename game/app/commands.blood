@@ -6,7 +6,7 @@ namespace app
 /// for it: plain words, or `@item`, `@foe` and so on for a list that depends on the game. See `App.offers`.
 pub struct Command { pub name: str, pub args: str, pub say: str, pub group: u32, pub free: bool, pub words: str }
 
-pub const GROUPS: [str; 7] = ["You", "Items", "Enemies", "Places", "World", "Tools", "Silly"]
+pub const GROUPS: [str; 8] = ["You", "Items", "Enemies", "Places", "World", "Tools", "Silly", "Friends"]
 pub const YOU: u32 = 0
 pub const GOODS: u32 = 1
 priv const FOES: u32 = 2
@@ -14,6 +14,7 @@ priv const WAYS: u32 = 3
 priv const WORLDLY: u32 = 4
 pub const TOOLS: u32 = 5
 priv const SILLY: u32 = 6
+pub const FRIENDS: u32 = 7
 
 /// In the order they are shown.
 pub const COMMANDS: [Command; 118] = [
@@ -144,7 +145,7 @@ pub const COMMANDS: [Command; 118] = [
 ]
 
 /// The harmless ones, which follow the others in the list.
-pub const HARMLESS: [Command; 20] = [
+pub const HARMLESS: [Command; 50] = [
     Command { name: "nest", args: "", say: "Leave the test room and go back to your own game", group: WAYS, free: true, words: "" },
     Command { name: "mark", args: "", say: "Put a mark where you are aiming, or take it away", group: WAYS, free: true, words: "" },
     Command { name: "places", args: "", say: "The names of the places here", group: WAYS, free: true, words: "" },
@@ -165,13 +166,45 @@ pub const HARMLESS: [Command; 20] = [
     Command { name: "test", args: "", say: "Go to the test room, where the cheats work", group: TOOLS, free: true, words: "" },
     Command { name: "forget", args: "", say: "Clear what you typed before", group: TOOLS, free: true, words: "" },
     Command { name: "help", args: "[command]", say: "How this works, or how one of them does", group: TOOLS, free: true, words: "@command" },
+
+    Command { name: "say", args: "<something>", say: "Say it to everybody", group: FRIENDS, free: true, words: "" },
+    Command { name: "w", args: "<friend> <something>", say: "Whisper it to one of them", group: FRIENDS, free: true, words: "@friend" },
+    Command { name: "who", args: "", say: "Who is here, how they are, and who is in charge", group: FRIENDS, free: true, words: "" },
+    Command { name: "invite", args: "", say: "How a friend gets in", group: FRIENDS, free: true, words: "" },
+    Command { name: "join", args: "<code>", say: "Into the party with this code", group: FRIENDS, free: true, words: "" },
+    Command { name: "ready", args: "", say: "Ready to set out together", group: FRIENDS, free: true, words: "" },
+    Command { name: "name", args: "[another]", say: "What your friends see over your head", group: FRIENDS, free: true, words: "" },
+    Command { name: "colour", args: "<which>", say: "The colour of your name and your scarf", group: FRIENDS, free: true, words: "gold blue pink green red violet white orange" },
+    Command { name: "leave", args: "[yes]", say: "Out of the trip, or out of the party", group: FRIENDS, free: true, words: "yes" },
+    Command { name: "rematch", args: "", say: "The same again, from the start", group: FRIENDS, free: true, words: "" },
+    Command { name: "vote", args: "<place>", say: "Where to go next. More than half of you decide it", group: FRIENDS, free: true, words: "coast highlands" },
+    Command { name: "emote", args: "<which>", say: "Wave, bow, cheer, shake your head or sit down", group: FRIENDS, free: true, words: "wave bow cheer no sit dance" },
+    Command { name: "callout", args: "[enemy, loot, help or here]", say: "Point it out to everybody", group: FRIENDS, free: true, words: "enemy loot help here" },
+    Command { name: "needammo", args: "", say: "Tell your friends which rounds you are short of", group: FRIENDS, free: true, words: "" },
+    Command { name: "follow", args: "[friend or off]", say: "Walk after a friend until you move", group: FRIENDS, free: true, words: "@friend" },
+    Command { name: "spectate", args: "[friend or off]", say: "See what a friend is up to", group: FRIENDS, free: true, words: "@friend" },
+    Command { name: "gift", args: "<thing> <friend>", say: "Hand it to a friend beside you", group: FRIENDS, free: true, words: "@thing" },
+    Command { name: "pay", args: "<friend> <how much>", say: "Out of your purse and into theirs", group: FRIENDS, free: true, words: "@friend" },
+    Command { name: "trade", args: "<friend> <thing, yes or no>", say: "Offer something for something. Both have to say yes", group: FRIENDS, free: true, words: "@friend" },
+    Command { name: "bring", args: "<friend>", say: "Fetch a friend to where you are. A cheat, so not on a trip", group: FRIENDS, free: true, words: "@friend" },
+    Command { name: "bringall", args: "", say: "Fetch everybody. A cheat, so not on a trip", group: FRIENDS, free: true, words: "" },
+    Command { name: "healall", args: "", say: "Everybody as good as new. A cheat, so not on a trip", group: FRIENDS, free: true, words: "" },
+    Command { name: "cheats", args: "[on or off]", say: "Cheats for whoever is in charge. They stay in the test room", group: FRIENDS, free: true, words: "on off" },
+    Command { name: "allow", args: "<friend> <cheat>", say: "Let a friend use one of the cheats, or take it back with off", group: FRIENDS, free: true, words: "@friend" },
+    Command { name: "pvp", args: "[on or off]", say: "Whether you can hurt each other. For whoever is in charge", group: FRIENDS, free: true, words: "on off" },
+    Command { name: "friendlyfire", args: "[on or off]", say: "The same thing by its other name", group: FRIENDS, free: true, words: "on off" },
+    Command { name: "pauseall", args: "[on or off]", say: "Stop everything for everybody. For whoever is in charge", group: FRIENDS, free: true, words: "on off" },
+    Command { name: "host", args: "<friend>", say: "Put a friend in charge", group: FRIENDS, free: true, words: "@friend" },
+    Command { name: "kick", args: "<friend>", say: "Send somebody home, with all they set out with", group: FRIENDS, free: true, words: "@friend" },
+    Command { name: "lock", args: "[on or off]", say: "Nobody else comes into the party", group: FRIENDS, free: true, words: "on off" },
 ]
 
 pub fn command_count() -> u64 { COMMANDS.len() + HARMLESS.len() }
 pub fn command(i: u64) -> Command { if i < COMMANDS.len() { COMMANDS[i].clone() } else { HARMLESS[i - COMMANDS.len()].clone() } }
 
 /// Other words for the same thing, for hands that learned them elsewhere.
-priv const ALSO: [(str, str); 53] = [
+priv const ALSO: [(str, str); 65] = [
+    ("whisper", "w"), ("tell", "w"), ("msg", "w"), ("pm", "w"), ("chat", "say"), ("shout", "say"), ("players", "who"), ("color", "colour"), ("nick", "name"), ("rename", "name"), ("quit", "leave"), ("send", "gift"),
     ("friend", "ally"), ("recruit", "ally"), ("be", "possess"), ("become", "possess"), ("morph", "possess"), ("versus", "fight"), ("confetti", "party"), ("gravity", "lowgravity"), ("moon", "lowgravity"), ("flip", "upsidedown"), ("quack", "honk"), ("tinyenemies", "tinyrats"),
     ("day", "time"), ("save", "savepoint"), ("hud", "hideui"), ("hidehud", "hideui"), ("camera", "freecam"), ("spectator", "freecam"), ("macro", "alias"), ("graphics", "quality"), ("lag", "ping"), ("sky", "weather"), ("mist", "fog"), ("lightning", "thunder"), ("boom", "explode"), ("blast", "explode"), ("tnt", "barrel"), ("keg", "barrel"), ("light", "lights"), ("door", "doors"), ("clearblood", "clean"), ("tickrate", "slowmo"),
     ("god", "godmode"), ("gm", "godmode"), ("gamemode", "godmode"), ("teleport", "tp"), ("goto", "tp"), ("warp", "tp"), ("summon", "spawn"), ("kill", "killall"), ("money", "rupees"), ("cash", "rupees"), ("noclip", "ghost"),
@@ -328,6 +361,8 @@ pub fn App.offers(mut a: App, c: Command, typed: str) -> Vec<(str, u32)> {
         for w in ["everybody", "off"] { if (w == "off" || c.words == "@side") && likeness(w, typed) < 9 { out.push((w.clone(), 0)) } }
         return out
     }
+    else if c.words == "@friend" { names = a.friend_names() }
+    else if c.words == "@thing" { names = a.gifts() }
     else if c.words == "@pair" { names = pairs() }
     else if c.words == "@kit" { names = a.kit_names() }
     else if c.words == "@home" { for h in a.cli.homes { names.push(h.name.clone()) } }
@@ -478,6 +513,7 @@ pub fn App.obey_line(mut a: App, text: str) -> Reply {
     let i = which_command(word)
     if i < 0 { return no("There is no /$word. Type a word for what you want, or /help") }
     let c = command(i.to_u64())
+    if c.group == FRIENDS || a.in_company(c.name) { return a.about_friends(c.name, rest) }
     if !c.free && !a.testing() { return no("/${c.name} only works in the test room. /test takes you there") }
     if c.args.starts_with("<") && rest.len() == 0 { return no("/${c.name} ${c.args}") }
     // Whatever this changes is not a tick, so the recording begins again after it.
@@ -546,7 +582,7 @@ priv fn App.cheats_on(a: App) -> Vec<str> {
     out
 }
 
-priv fn App.item_named(a: App, list: str, typed: str) -> u32 {
+fn App.item_named(a: App, list: str, typed: str) -> u32 {
     if typed.len() == 0 { return 0 }
     let all = a.items_like(list, typed)
     if all.len() > 0 { all[0] } else { 0 }
@@ -698,7 +734,7 @@ priv fn App.portion(a: App, mut out: Vec<sim.Item>, id: u32, n: u32) {
     while left > 0 { let k = std.num.min(left, a.sim.defs[id.to_u64()].stack); out.push(if sim.is_gun(id) { sim.loaded(id, 1.0) } else { sim.item(id, k) }); left -= k }
 }
 
-priv fn count_of(s: str) -> u32 { let v = std.num.parse_u64(s.trim()) catch { _ => 0 }; if v < 0xffffffff { v.to_u32() } else { 0 } }
+fn count_of(s: str) -> u32 { let v = std.num.parse_u64(s.trim()) catch { _ => 0 }; if v < 0xffffffff { v.to_u32() } else { 0 } }
 
 priv fn App.about_foes(mut a: App, name: str, rest: str) -> Reply {
     if name == "freeze" { return a.flip(sim.C_FREEZE, rest, "Nobody moves", "Carry on, everybody") }

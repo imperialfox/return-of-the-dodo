@@ -42,10 +42,15 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   await g.step(60 * 7); check(await says('SHIFT 1'), 'a shift is announced in big letters'); await shot('cry'); await g.step(60 * 5); check(!(await says('SHIFT 1')), 'briefly'); s = await read(); check(s.mobs > 0 && await says('Shift 1'), 'the first shift comes up', s.mobs); await shot('first');
   if (!touch) { if (pad) await press(13); else await g.key('m'); s = await read(); check(s.screen === S.Play, 'the map stays shut: there is none', s.screen); }
 
+  // The bar holds what the mill has and nothing pale besides: the pistol, a bandage and the tins, side by side.
+  const bar = async () => { const { c } = await controls(); return Object.keys(c).map(Number).filter((i) => i >= 3340 && i < 3349).sort((a, b) => a - b).map((i) => [i - 3339, ...c[i]]); };
+  { const b = await bar(); check(b.map((q) => q[0]).join() === '1,3,7', 'only what the mill has is on the hotbar', b); if (!touch) check(b.every((q, i) => !i || Math.abs(q[1] - b[i - 1][1] - b[i - 1][3]) < 8), 'with no gaps', b); await shot('hotbar'); }
+  await night(0, 0, 0, 22); await stand(-17, 8.6); await shot('bandage'); await stand(-20.2, 10.4); check(await says('Nearly clean'), 'a bandage is found by walking over it');
+
   // Shopping, by standing in front of things.
   await night(0, 5000, 0, 9); await stand(-3.2, 7); check(await says('Clear the way, 500 rupees'), 'the gate says its price'); await act();
   s = await read(); check(s.cash === 4500, 'a gate is bought', s.cash);
-  await stand(-14, -13.7); await act(); s = await read(); check(s.cash === 4000, 'a gun comes off the wall', s.cash); await shot('gun');
+  await stand(-14, -13.7); await act(); s = await read(); check(s.cash === 4000, 'a gun comes off the wall', s.cash); await shot('gun'); { const b = await bar(); check(b.map((q) => q[0]).join() === '1,2,3,7', 'and takes its place on the hotbar', b); }
   await stand(-20.4, -6.6); s = await read(); check(await says('3 parts to find') && s.hp === 80, 'the boiler wants its parts, and the dodo is hungry', s.hp); await shot('cold');
   const alone = async (n) => { for (let i = 0; i < n; i++) { await night(0, 4000, 0, 2); await g.step(120); } };
   // Every place a part can lie: one of each three has one.

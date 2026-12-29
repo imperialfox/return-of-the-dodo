@@ -60,7 +60,7 @@ pub fn dodo_detail(h: u64, n: u32) -> u32 {
 @export("dodo_write")
 pub fn dodo_write(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let text = if what == 0 { a.keepsake() } else if what == 2 { if a.screen == .Wrong { a.wrong.note.clone() } else if a.screen == .Shelf { a.shelf.note.clone() } else if a.screen == .Ferry { a.ferry.note.clone() } else if a.screen == .Bag || a.screen == .Trade { a.sift.say.clone() } else if a.screen == .Lab { a.lab.say.clone() } else if a.screen == .Line { a.cli.text.clone() } else { a.wiki.query.clone() } } else if what == 6 { a.take_still() } else if what == 20 { a.ferry_deed() } else if what == 12 { a.night.text.clone() } else if what == 7 { a.wrong.says() } else if what == 8 { a.tale() } else if what == 9 { a.errand() } else if what == 10 { a.tools() } else if what == 11 { std.json.encode(a.sim.looks()) } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else if what == 13 { a.lab.copy.clone() } else if what == 14 { a.grade_text() } else if what == 5 { HANDLES[a.handle].clone() } else { std.json.encode(a.set) }
+    let text = if what == 0 { a.keepsake() } else if what == 2 { if a.screen == .Wrong { a.wrong.note.clone() } else if a.screen == .Shelf { a.shelf.note.clone() } else if a.screen == .Ferry { a.ferry.note.clone() } else if a.screen == .Bag || a.screen == .Trade { a.sift.say.clone() } else if a.screen == .Lab { a.lab.say.clone() } else if a.screen == .Line { a.cli.text.clone() } else { a.wiki.query.clone() } } else if what == 6 { a.take_still() } else if what == 20 { a.ferry_deed() } else if what == 12 { a.night.text.clone() } else if what == 7 { a.wrong.says() } else if what == 8 { a.tale() } else if what == 9 { a.errand() } else if what == 10 { a.tools() } else if what == 11 { std.json.encode(a.sim.looks()) } else if what == 3 { a.titles() } else if what == 4 { std.json.encode(a.sim.pro) } else if what == 13 { a.lab.copy.clone() } else if what == 14 { a.grade_text() } else if what == 5 { a.called() } else if what == 16 { a.badge() } else if what == 15 { a.chat.act.clone() } else { std.json.encode(a.set) }
     a.bytes.clear()
     for i in 0..text.len() { a.bytes.push(text.byte(i)) }
     let n = a.bytes.len().to_u32()
@@ -298,7 +298,7 @@ pub fn dodo_release(h: u64) -> u32 {
 }
 
 /// Skip ahead in horde mode: to the start of a shift, with this much money, the gates bought and the engine running (1), only the gates between the rooms (2), or neither,
-/// and an egg of a kind underfoot, with 10 more to the kind a few steps off, or 9 for none. 20 shoots one temp off its feet, and 21 fills the bar and the streak. Test builds only.
+/// and an egg of a kind underfoot, with 10 more to the kind a few steps off, or 9 for none. 20 shoots one temp off its feet, 21 fills the bar and the streak, and 22 leaves a bandage in the first place it can lie. Test builds only.
 @export("dodo_debug_night")
 pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -310,6 +310,7 @@ pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32
         if egg < 3 { a.sim.lay(egg, a.sim.me.x, a.sim.me.z) } else if egg > 9 && egg < 13 { a.sim.lay(egg - 10, a.sim.me.x + 3.5, a.sim.me.z - 1.0) }
         if egg == 20 { for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].kind == sim.TEMP && a.sim.mobs[i].mood != .Dead && !a.sim.is_down(i) { a.sim.lay_low(i); break } } }
         if egg == 21 { a.sim.fill_bar() }
+        if egg == 22 { a.sim.horde[0].lint = .Some(0) }
         a.tape.cut()
     }
     std.hot.box_put<App>(h, move a)

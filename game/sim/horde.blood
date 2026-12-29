@@ -45,6 +45,8 @@ pub struct Horde {
     pub boiler: Option<Boiler>
     /// What keeping at it has earned: see streak.blood.
     pub run: Option<Run>
+    /// Which of `DRESSINGS` a bandage lies on, if one does.
+    pub lint: Option<u32>
     /// What the engine still wants before it will start: see motor.blood. A night kept from before it wanted anything has none.
     pub motor: Option<Motor>
     /// What is being held while it gets going: see drill.blood.
@@ -70,6 +72,18 @@ pub const PART_SPOTS: [(f32, f32); 9] = [
     (-17.6, -11.0), (-15.6, -7.4), (-18.2, 7.4),
 ]
 const PART_REACH: f32 = 1.3
+
+/// A night starts with one bandage. Every other has to be found: one is left in a room that is open, in the shift before each boss,
+/// and never a second while the last still lies there.
+pub const LINT_FIRST: u32 = 2
+/// Where one can lie: the room, and the place in it.
+pub const DRESSINGS: [(u32, f32, f32); 10] = [
+    (0, -20.2, 10.4), (0, -8.6, 13.4), (0, -10.4, -12.2), (0, -19.6, -2.6),
+    (1, 11.8, 12.6), (1, 20.2, 6.4), (1, 0.4, 3.0),
+    (2, 19.6, -10.8), (2, 11.0, -6.4), (2, 0.8, -4.2),
+]
+/// None is laid nearer the dodo than this: it has to be gone and got.
+const LINT_FAR: f32 = 8.0
 /// The mill is hard work on an empty stomach: this much less health than on a trip, until there is syrup.
 pub const HUNGRY: f32 = 20.0
 pub const PADDING: f32 = 80.0
@@ -166,10 +180,11 @@ pub fn Sim.night_shift(seed: u64, goal: u32, level: u32) -> Sim {
     s.pro.worn[4] = item(P_FRAME, 1)
     s.pro.worn[LOOP] = item(C_MACHETE, 1)
     s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
-    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }), motor: .Some(new_motor(seed)), drills: .None })
+    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, lint: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }), motor: .Some(new_motor(seed)), drills: .None })
     s.me.hp = s.max_hp()
     s.stock(G_PISTOL)
     let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, 2))
+    let _ = bag_add(s.defs, mut s.pro.pack, item(M_BAND, 1))
     s.say("The night shift comes up through the drains.")
     move s
 }
@@ -396,12 +411,13 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
     s.horde[0].sure = maxf(s.horde[0].sure - dt, 0.0)
     if s.brimming() > 0.0 { s.horde[0].brim = .Some(maxf(s.brimming() - dt, 0.0)) }
     s.horde[0].stamp = maxf(s.horde[0].stamp - dt, 0.0)
-    // Being left alone is the only bandage in the mill.
+    // Being left alone is what mends a dodo in the mill. A bandage only saves the wait: see `Sim.dressed`.
     s.horde[0].calm = if s.me.hurt > 0.45 { 0.0 } else { s.horde[0].calm + dt }
     if s.horde[0].calm > CALM && s.me.hp < s.max_hp() { s.me.hp = minf(s.me.hp + 24.0 * dt, s.max_hp()) }
     s.run_tick(dt)
     s.eggs_tick(dt)
     s.parts_tick()
+    s.lint_tick()
     s.motor_tick()
     s.drill_tick(dt)
     let up = s.living()
@@ -450,6 +466,7 @@ priv fn Sim.next_shift(mut s: Sim) {
     s.horde[0].laid = 0
     s.horde[0].idle = 0.0
     s.emit(.Bell, s.me.x, s.me.z, 1.0, 0.0)
+    if r % BOSS_EVERY == LINT_FIRST { s.leave_lint() }
 }
 
 fn Sim.shift_over(mut s: Sim) {
@@ -647,6 +664,37 @@ priv fn Sim.parts_tick(mut s: Sim) {
     }
 }
 
+/// Leave a bandage somewhere the dodo can go and is not.
+priv fn Sim.leave_lint(mut s: Sim) {
+    if s.horde[0].lint is .Some(_) { return }
+    let fit: Vec<u32> = []
+    for i in 0..DRESSINGS.len() { let (room, x, z) = DRESSINGS[i]; if s.mill_open(room) && dist(x, z, s.me.x, s.me.z) > LINT_FAR { fit.push(i.to_u32()) } }
+    if fit.len() == 0 { return }
+    s.horde[0].lint = .Some(fit[s.rng.pick(fit.len())])
+    s.say("Somebody has left a bandage lying about.")
+}
+
+/// Where a bandage lies, if one does.
+pub fn Sim.lint_at(s: Sim) -> Option<P2> {
+    if s.horde.len() == 0 { return .None }
+    let .Some(k) = s.horde[0].lint else { return .None }
+    let (_room, x, z) = DRESSINGS[k.to_u64()]
+    .Some(p2(x, z))
+}
+
+/// Walking over it picks it up.
+priv fn Sim.lint_tick(mut s: Sim) {
+    if s.me.dead { return }
+    let .Some(q) = s.lint_at() else { return }
+    if dist(q.x, q.z, s.me.x, s.me.z) > PART_REACH || bag_add(s.defs, mut s.pro.pack, item(M_BAND, 1)).n > 0 { return }
+    s.horde[0].lint = .None
+    s.say("A bandage. Nearly clean.")
+    s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
+}
+
+/// A bandage has gone on: in the mill health comes back from now, without the wait.
+pub fn Sim.dressed(mut s: Sim) { if s.horde.len() > 0 { s.horde[0].calm = CALM + TICK } }
+
 /// Down, but there was another cup in the pot. Answers whether that was so.
 pub fn Sim.second_cup(mut s: Sim) -> bool {
     if !s.tea(TEA_SECOND) { return false }
@@ -807,6 +855,7 @@ pub fn Sim.stock(mut s: Sim, id: u32) {
 pub fn Horde.sound(h: Horde) -> bool {
     if h.round > 100000 || h.goal > 100000 || h.left > 1000 || h.teas > 31 || h.cups > CUPS || h.eggs.len() > 12 { return false }
     for e in h.eggs { if e.kind > E_EXTINCT { return false } }
+    if h.lint is .Some(k) { if k.to_u64() >= DRESSINGS.len() { return false } }
     if h.run is .Some(q) { if !q.sound() { return false } }
     if h.drills is .Some(l) { if l.len() > 2 { return false }; for d in l { if !d.sound() { return false } } }
     if h.motor is .Some(m) { if !m.sound() { return false } }

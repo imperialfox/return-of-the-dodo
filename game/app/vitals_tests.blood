@@ -1,0 +1,37 @@
+/// The colours the health bar takes from the dodo.
+namespace app
+
+/// How far apart two colours are, the way an eye weighs them, from 0 to about 760.
+priv fn gap_of(a: u32, b: u32) -> f32 {
+    let d = [0.0f32, 0.0, 0.0]
+    for i in 0..3u32 { d[i.to_u64()] = ((a >> (i * 8)) & 255).to_f32() - ((b >> (i * 8)) & 255).to_f32() }
+    (d[2] * d[2] * 2.0 + d[1] * d[1] * 4.0 + d[0] * d[0] * 3.0).sqrt()
+}
+
+test "a plume can be read in every coat, and none can be taken for the red of a dying dodo" {
+    for coat in 0..sim.COAT_COUNT {
+        let v = vane_of(sim.look_of(coat, 43, 52, 5))
+        for i in 0..21u32 {
+            let hex = v.at(i.to_f32() / 20.0)
+            assert lightness(hex) > 135.0
+            assert gap_of(hex, RED) > 110.0
+        }
+        assert lightness(v.tip) > lightness(v.mid)
+        assert gap_of(v.mid, RED) > 160.0
+    }
+}
+
+test "every coat has a plume of its own, and the shape of the dodo has no say in it" {
+    for a in 0..sim.COAT_COUNT {
+        let one = vane_of(sim.look_of(a, 0, 0, 0)).mid
+        assert one == vane_of(sim.look_of(a, 100, 100, 100)).mid
+        for b in 0..a { assert gap_of(one, vane_of(sim.look_of(b, 0, 0, 0)).mid) > 20.0 }
+    }
+}
+
+test "making a colour lighter keeps it a colour, and stops at white" {
+    assert (lightness(lit(0x31465d, 150.0)) - 150.0).abs() < 2.0
+    assert (lightness(lit(0xcc2010, 220.0)) - 220.0).abs() < 2.0
+    assert lit(0x000000, 0.0) == 0
+    assert lit(0xffffff, 255.0) == 0xffffff
+}

@@ -62,12 +62,22 @@ pub fn App.chosen(a: App) -> i32 {
     carried_from(a.set.bar, have, alike, a.bar.at)
 }
 
+/// Is this place worth showing? On a trip all nine are. The mill has bandages and powder tins and next to nothing else,
+/// so there a place that could only ever be empty is left out and the rest close up. Those two stay when they run out, so the bar holds still in a fight.
+/// A place keeps its number, which is a key the fingers know.
+pub fn App.on_bar(a: App, k: u64) -> bool {
+    if !a.sim.is_horde() || k == 0 { return true }
+    if k < GUNS { return a.sim.pro.worn[k].id != 0 }
+    let id = a.set.bar[k - GUNS]
+    id == sim.M_BAND || id == sim.B_POWDER || a.stock_of(id) > 0
+}
+
 priv fn App.remark(mut a: App, s: str) { a.toasts.push(Toast { text: s.clone(), t: 0.0 }) }
 
 /// Use what stands in one of the seven places. Answers whether it is to be thrown, which takes holding and letting go.
 priv fn App.use_slot(mut a: App, k: u64) -> bool {
     let id = a.set.bar[k]
-    if id == 0 { return false }
+    if id == 0 || !a.on_bar(k + GUNS) { return false }
     if a.stock_of(id) == 0 { a.remark("${a.sim.defs[id.to_u64()].name}: none left."); return false }
     let pot = sim.is_pot(id)
     a.tell(sim.Order { deed: if pot { .Ready } else { .Mend }, a: .Pack, i: 0, b: .Pack, j: id.to_u64() })
@@ -161,11 +171,13 @@ pub fn App.bar_cells(a: App) -> Vec<Cell> {
     let y = foot - (if small { 10.0 } else { 20.0 })
     let over = s < 40.0
     if over { s = sim.minf(42.0, (a.ui.w - a.ui.l - a.ui.r - 77.0) / 12.0); y -= if small { 58.0 } else { 100.0 } }
-    let all = 12.0 * s + 8.0 * gap + 13.0
+    let all = s + 13.0 - gap
+    for k in 0..SLOTS { if a.on_bar(k) { all += (if k < GUNS { s * 2.0 } else { s }) + gap } }
     let x = a.ui.w * 0.5 - all * 0.5
     if !over { x = sim.clampf(x, left, right - all) }
     x += s + 13.0
     for k in 0..SLOTS {
+        if !a.on_bar(k) { continue }
         let w = if k < GUNS { s * 2.0 } else { s }
         out.push(Cell { k, b: rect(x, y - s, w, s) })
         x += w + gap

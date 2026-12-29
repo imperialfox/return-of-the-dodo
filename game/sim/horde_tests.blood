@@ -668,6 +668,46 @@ test "the syrup boiler is found, built, and only then of any use" {
     assert Sim.new(7).max_hp() == 100.0
 }
 
+test "one bandage to start with, and the rest have to be found" {
+    for i in 0..DRESSINGS.len() {
+        let s = night(0)
+        for d in 0..4u64 { s.open_door(d) }
+        s.horde[0].lint = .Some(i.to_u32())
+        let .Some(q) = s.lint_at() else { assert false; return }
+        assert !s.world.blocked(q.x, q.z, 0.36) && s.nav.route(s.world, s.world.starts[0], q).len() > 0 && s.horde[0].sound()
+        s.me.x = q.x
+        s.me.z = q.z
+        s.tick(idle_intent())
+        assert bag_count(s.pro.pack, M_BAND) == 2 && s.lint_at() is .None
+    }
+    // One before each boss, only in the room that is open, and no second while the first lies there.
+    let s = night(0)
+    assert bag_count(s.pro.pack, M_BAND) == 1
+    for r in 1..12u32 {
+        let lay = s.horde[0].lint is .Some(_)
+        s.horde[0].round = r - 1
+        s.horde[0].left = 0
+        s.horde[0].rest = 0.01
+        s.tick(idle_intent())
+        assert (s.horde[0].lint is .Some(_)) == (lay || r % 3 == 2)
+        if s.horde[0].lint is .Some(k) { let (room, _x, _z) = DRESSINGS[k.to_u64()]; assert room == 0; if r % 2 == 0 { s.horde[0].lint = .None } }
+    }
+}
+
+test "a bandage saves the wait in the mill" {
+    let s = night(0)
+    s.horde[0].rest = 999.0
+    s.me.hp = 30.0
+    s.use_med(M_BAND)
+    pass(mut s, 110)
+    assert bag_count(s.pro.pack, M_BAND) == 0 && s.me.hp > 42.0
+    let t = night(0)
+    t.horde[0].rest = 999.0
+    t.me.hp = 30.0
+    pass(mut t, 110)
+    assert t.me.hp == 30.0
+}
+
 test "the staff hold their pace until shift 15, and then hurry by degrees" {
     for r in 1..60u32 {
         assert pace_at(r + 1) >= pace_at(r) && pace_at(r + 1) - pace_at(r) < 0.25 && pace_at(r) < 4.51

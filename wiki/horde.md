@@ -108,7 +108,7 @@ Three urns, one cup of each. A cup lasts until the night ends.
 ## Guns on the wall
 <!-- also: wall rack racks refill best gun weapon buy horde mode -->
 
-You start with a pistol, a machete and two tins. Four guns hang on the walls, and a rack you have bought from fills you up again for a third of the price, or 500 if that is less. The Overseer costs 2800 and has a gate of its own, so it is something to save for. A third gun takes the place of the one in your hand. Once the engine runs, the workbench by the vats fits parts to the gun you hold, up to three, for 900 rupees, then 1300, then 1700. The first is a Limelight, which only the mill has: it halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it. The other two are a faster reload and less kick.
+You start with a pistol, a machete, two tins and one bandage. Four guns hang on the walls, and a rack you have bought from fills you up again for a third of the price, or 500 if that is less. The Overseer costs 2800 and has a gate of its own, so it is something to save for. A third gun takes the place of the one in your hand. Once the engine runs, the workbench by the vats fits parts to the gun you hold, up to three, for 900 rupees, then 1300, then 1700. The first is a Limelight, which only the mill has: it halves the spread and throws a green line to exactly where your next shot will go, with a brighter spot when somebody is standing in it. The other two are a faster reload and less kick.
 
 ## Eggs
 <!-- also: egg powerup powerups drop insta nuke certificate glass jaws -->
@@ -122,7 +122,9 @@ Now and then somebody drops an egg. It stands in a shaft of its own light for 22
 ## Staying alive
 <!-- also: heal healing health back regenerate bandage bleeding tips strategy -->
 
-There are no bandages. Go four and a half seconds without being hurt and your health comes back by itself. Nothing makes you bleed, nothing wears out and nothing weighs you down.
+Go four and a half seconds without being hurt and your health comes back by itself. A bandage saves you that wait: 12 health at once, and the rest starts coming back as soon as it is on, until somebody hits you again. It takes 1.7 seconds to put on, and firing stops it.
+
+Bandages are scarce. You start a night with one, and there are none for sale. In the shift before each boss (2, 5, 8 and so on) one more is left lying in one of the rooms you have opened, with a pale glow round it. Nothing points the way, and no other turns up until you have picked that one up. Put it on with its number on the [hotbar](controls.md), 3 unless you moved it. In the mill the hotbar only shows what the mill has. Nothing makes you bleed, nothing wears out and nothing weighs you down.
 
 ## When it ends
 <!-- also: die death died dead game over slow motion skip zoom stats score results summary -->

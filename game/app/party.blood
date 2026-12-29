@@ -18,6 +18,11 @@ pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], names: [str], hom
     a.party.clear()
     a.party.push(sim.new_party(a.sim.clone()))
     a.party[0].hold = again
+    for p in crew { a.party[0].kits.push(p.clone()) }
+    let known = a.chat.known.clone()
+    a.chat = new_chat()
+    a.chat.known = move known
+    a.chat.before = [crew[home].clone()]
     a.company = true
     a.lobby = empty_lobby()
     a.names.clear()
@@ -26,6 +31,8 @@ pub fn App.set_out(mut a: App, seed: u64, crew: [sim.Profile], names: [str], hom
     a.then = Then.new()
     a.hinted.clear()
     a.orders.clear()
+    let mine = a.my_colour()
+    if mine >= 0 { a.orders.push(sim.call(sim.CALL_COAT, 0, mine.to_u64())) }
     a.news.clear()
     a.news_from = 0
     a.acc = 0.0
@@ -96,7 +103,7 @@ pub fn App.view_age(a: App) -> u32 {
 }
 
 /// Dodo `i` as it was at the time the others are drawn at.
-priv fn App.then_was(a: App, i: u64) -> sim.Player {
+fn App.then_was(a: App, i: u64) -> sim.Player {
     let n = a.party[0].past.len()
     let first = a.party[0].truth.ticks.to_f32() - (n - 1).to_f32()
     let k = sim.clampf(a.then.at - first, 0.0, (n - 1).to_f32())
@@ -204,13 +211,14 @@ pub fn App.catch_up(mut a: App) {
     a.party[0].events.clear()
     for n in a.party[0].notes { a.sim.notes.push(n.clone()) }
     a.party[0].notes.clear()
+    a.read_lines()
     // Coming back is no time to hear an hour of gunfire at once.
     if a.party[0].hold { a.sim.events.clear(); a.sim.notes.clear(); a.orders.clear() }
     a.hear()
 }
 
 /// One colour for each seat, so that a sign, a mark on the map and a name belong together.
-pub const COATS: [u32; 4] = [0xffc85a, 0x7fd0ff, 0xff9ec4, 0xa8e06a]
+pub const COATS: [u32; 8] = [0xffc85a, 0x7fd0ff, 0xff9ec4, 0xa8e06a, 0xff8a7a, 0xc9a6ff, 0xf4efe2, 0xffa35c]
 
 pub fn App.name_of(a: App, seat: u64) -> str { if seat < a.names.len() && a.names[seat].len() > 0 { a.names[seat].clone() } else { "Dodo ${seat + 1}" } }
 
@@ -228,7 +236,7 @@ pub fn App.friends(mut a: App) {
         let qx = sim.clampf(x, a.ui.l + 60.0, a.ui.w - a.ui.r - 60.0)
         let qy = sim.clampf(y, a.ui.t + (if small { 92.0 } else if qx < a.ui.l + 280.0 { 150.0 } else { 70.0 }), a.ui.h - a.ui.b - (if small { 110.0 } else { 140.0 }))
         let far = (qx - x).abs() > 1.0 || (qy - y).abs() > 1.0
-        let coat = COATS[i]
+        let coat = a.coat_of(i)
         let name = a.name_of(i)
         let size: f32 = if small { 13.0 } else { 15.0 }
         if down > 0.0 {

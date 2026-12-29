@@ -493,6 +493,13 @@ priv fn Scene.prizes(mut c: Scene, s: sim.Sim, dt: f32) {
         if s.has_part(n) { continue }
         c.lure(s, s.part_at(n), 1.5, 0.8, 0.3)
     }
+    // A bandage has a small pale one, seen from across a room and no further: finding it is the point.
+    if s.lint_at() is .Some(q) {
+        if c.visible(q.x, q.z, 3.0) {
+            c.put_at(Bit { kind: .Glow, size: 0.7, r: 1.0, g: 1.2, b: 1.1, ..BIT }, q.x, 0.5, q.z, 0.45)
+            c.put_at(Bit { kind: .Ring, size: 0.6, r: 1.6, g: 2.0, b: 1.8, ..BIT }, q.x, 0.05, q.z, 0.5)
+        }
+    }
     // Those of the engine are paler. Its fire shows once it is lit.
     for n in 0..3u32 { if !s.has_gear(n) { c.lure(s, s.gear_at(n), 0.85, 1.05, 1.2) } }
     if s.firing() {
