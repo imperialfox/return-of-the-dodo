@@ -76,7 +76,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     let flat = me.dead || s.down > 0.0
     let fallen = if s.down > 0.0 { sim.sat((sim.DOWN - s.down) * 2.0) } else { me.swap }
     let k = PLAIN
-    k.flash = sim.sat(me.hurt * 2.5) * 0.7
+    k.flash = if c.locked && c.posing && seat == c.seat && s.phase == .Base { BLANK } else { sim.sat(me.hurt * 2.5) * 0.7 }
     let speed = (me.vx * me.vx + me.vz * me.vz).sqrt()
     let rolling = me.dodge > 0.0 && !flat
 
