@@ -252,7 +252,7 @@ priv fn Scene.dodo_at(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f3
     let kept = armed && s.keeps(s.pro.pack, held)
     let q = tending(gun_no, rounds, kept, w.tend_t, long)
     // Once for each reload, as soon as its time has come: a copy of a shared raid may take a moment back.
-    let drops = loading && !w.shed && gun_no != 5 && (singly(gun_no) || !kept) && stage(gun_no, kept, w.tend_t) >= (if singly(gun_no) { spills(gun_no) } else { LET_GO })
+    let drops = loading && !w.shed && gun_no != 5 && stage(gun_no, kept, w.tend_t) >= (if singly(gun_no) { spills(gun_no) } else { LET_GO })
     w.shed = loading && (w.shed || drops)
     let tend = w.tend
     w.duck = sim.maxf(w.duck - dt * 4.5, 0.0)
