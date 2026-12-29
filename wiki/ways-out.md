@@ -1,14 +1,21 @@
 # Ways out
 <!-- also: exit extract extraction leave cant leave escape go home evacuate evac end finish trip return -->
 
-Each way home asks for something different: noise, light pockets or money. All of them are marked on the map. These are the Cane Coast's three; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way, and a timber flume that wants an engine started. The [Wrecked Ship](wreck.md) has a barge, a raft and a rum runner, and the [Mangrove Swamp](swamp.md) an eel boat, a hollow tree and a ferryman.
+Each way home asks for something different: noise, light pockets or money. These are the Cane Coast's three; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way, and a timber flume that wants an engine started. The [Wrecked Ship](wreck.md) has a barge, a raft and a rum runner, and the [Mangrove Swamp](swamp.md) an eel boat, a hollow tree and a ferryman.
 
-Within 30 metres of a way out an arrow points to it and says how far it is. Green means it will take you now. Gold means it still wants something: a bell rung, lighter pockets or more money. Red means it is [shut today](#shut-today). Stand in it and the seconds left are counted down.
+You find them yourself. Signposts beside the paths name a way out and point to it: stand near one to read it. Once you have seen a way out it is on your map for good, and in the list. On Gentle the map shows all of them from the start.
+
+Within 30 metres of a way out you have found, an arrow points to it and says how far it is. Green means it will take you now. Gold means it still wants something: a bell rung, lighter pockets or more money. Red means it is [shut today](#shut-today). Stand in it and the seconds left are counted down.
 
 ## Shut today
 <!-- also: closed blocked barrier boarded why nearest -->
 
 From your fourth trip on, the way out nearest to where you came up is shut, so you always have to cross some of the island. A line at the start says which, it is red on the map and in the list, and a barrier stands in it. On Gentle all of them are always open.
+
+## A closed road
+<!-- also: roadblock road block blocked bridge trees logs fallen sandbags detour barricade way round causeway ford -->
+
+From your fourth trip on, one road, bridge, ford or stretch of boards is closed each time, so the way you always take may not be the way today. A line at the start names it and the map shows a red bar across it. Logs are only in the way. Sandbags are the Company's, and somebody is minding them. There is always another way round, and every way out can still be walked to.
 
 ## The pirogue
 <!-- also: boat bell jetty ship sea ferry canoe rang ring guards came -->

@@ -51,10 +51,19 @@ pub const HAND: f32 = 4.0
 pub const SAYING: u64 = 80
 
 /// What a dodo is doing for the look of it.
-pub const EMOTES: [str; 6] = ["wave", "bow", "cheer", "no", "sit", "dance"]
+/// The number of each, counted from 1, travels between copies: new ones go at the end.
+pub const EMOTES: [str; 12] = ["wave", "bow", "cheer", "no", "sit", "dance", "flap", "point", "thumbs up", "play dead", "honk", "puff"]
 pub const DANCING: u32 = 6
-/// Ticks that one lasts. Sitting and dancing go on until the dodo moves.
+pub const FLAPPING: u32 = 7
+pub const PLAYING_DEAD: u32 = 10
+pub const HONKING: u32 = 11
+pub const PUFFED: u32 = 12
+/// Ticks that one lasts. Some go on until the dodo moves: see `lasting`.
 pub const EMOTE: u64 = 150
+/// Added to the number of one that goes wrong, how likely that is, and how many ticks longer it takes to get up again.
+pub const WRONG: u32 = 100
+const SLIP: f32 = 0.14
+pub const TOPPLED: u64 = 60
 
 /// Something said, or done to everybody, for each screen to put into words. `what` is 0 for talk, and otherwise the number of the call.
 @derive(Copy)
@@ -183,7 +192,8 @@ pub fn Sim.within_reach(s: Sim, i: u64) -> bool {
 
 /// Whoever is sitting asks for something. Leaves them sitting.
 pub fn Sim.heed(mut s: Sim, o: Order) -> bool {
-    if s.seats.len() == 0 { return false }
+    // Alone there is nobody to give orders to, but a dodo may still wave.
+    if s.seats.len() == 0 { return o.i == CALL_EMOTE && s.heeded(o, 0, 0) }
     let me = s.at
     let ok = s.heeded(o, me, area_no(o.a))
     s.sit(me)
@@ -243,7 +253,9 @@ priv fn Sim.heeded(mut s: Sim, o: Order, me: u64, to: u64) -> bool {
     if what == CALL_COAT { if o.j >= COLOURS { return false }; s.house.coats[me] = o.j.to_u32(); return true }
     if what == CALL_EMOTE {
         if s.down > 0.0 || o.j > EMOTES.len() { return false }
-        s.house.poses[me] = Pose { what: o.j.to_u32(), since: s.ticks }
+        let which = o.j.to_u32()
+        if which == HONKING && !s.blare(me) { return false }
+        s.house.poses[me] = Pose { what: if goes_wrong(which, s.ticks, me) { which + WRONG } else { which }, since: s.ticks }
         // The rest join in if they were doing nothing better. The first step they take is the end of it.
         if to == ALL && o.j.to_u32() == DANCING {
             for i in 0..s.seats.len() { if i == me || !s.up(i) { continue }; s.sit(i); if s.idle() { s.house.poses[i] = Pose { what: DANCING, since: s.ticks } } }
@@ -253,10 +265,7 @@ priv fn Sim.heeded(mut s: Sim, o: Order, me: u64, to: u64) -> bool {
         return true
     }
     if what == CALL_HONK {
-        if s.down > 0.0 || s.house.honked[me] != 0 && s.ticks < s.house.honked[me] + 90 { return false }
-        s.house.honked[me] = s.ticks
-        s.honk()
-        return true
+        return s.down <= 0.0 && s.blare(me)
     }
     if what == CALL_PAY {
         // How much is a number up to 255 with noughts after it.
@@ -377,12 +386,33 @@ priv fn Sim.work_magic(mut s: Sim, what: u64, me: u64, to: u64, o: Order) -> boo
     any
 }
 
+/// As loud as a dodo gets, and then a moment to breathe in.
+priv fn Sim.blare(mut s: Sim, me: u64) -> bool {
+    if s.house.honked[me] != 0 && s.ticks >= s.house.honked[me] && s.ticks < s.house.honked[me] + 90 { return false }
+    s.house.honked[me] = s.ticks
+    s.honk()
+    true
+}
+
+/// Is it one, gone wrong or not? The number may come from another machine.
+pub fn is_emote(what: u32) -> bool { let n = EMOTES.len().to_u32(); what > 0 && what <= n || what > WRONG && what <= WRONG + n }
+
+/// Does this one last until the dodo does something else?
+pub fn lasting(what: u32) -> bool { what == 5 || what == DANCING || what == PLAYING_DEAD }
+
+/// Now and then a silly one goes wrong, and the dodo ends up on its back. Read off the clock, so that every copy sees the same fall.
+pub fn goes_wrong(what: u32, ticks: u64, who: u64) -> bool {
+    (what == FLAPPING || what == HONKING || what == PUFFED) && hash2((ticks % 1000003).to_i32(), who.to_i32(), 71) < SLIP
+}
+
 /// Before the tick: whoever moves has stopped waving.
 pub fn Sim.poses_tick(mut s: Sim, i: u64, want: Intent) {
     let p = s.house.poses[i]
     if p.what == 0 { return }
+    // A new trip counts from nought again.
+    if s.ticks < p.since { s.house.poses[i].what = 0; return }
     let busy = want.mx * want.mx + want.mz * want.mz > 0.02 || want.fire || want.dodge || want.peck || want.toss || want.heal
-    if busy || p.what < 5 && s.ticks > p.since + EMOTE { s.house.poses[i].what = 0 }
+    if busy || !lasting(p.what) && s.ticks > p.since + EMOTE + (if p.what > WRONG { TOPPLED } else { 0 }) { s.house.poses[i].what = 0 }
 }
 
 /// Everything stands still, and only what is said gets through.

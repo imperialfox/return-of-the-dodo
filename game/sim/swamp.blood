@@ -17,13 +17,16 @@ priv fn creep(q: [(f32, f32)], x: f32, z: f32) -> f32 {
     d
 }
 
+/// Is one of the channels within a step? Everywhere else here can be waded, and need not be asked about metre by metre.
+fn by_the_deep(x: f32, z: f32) -> bool { creep(CREEK, x, z) < 7.0 || creep(DITCH, x, z) < 6.2 }
+
 /// Metres from the water's edge; negative is in it. Down to -0.9 it can be waded.
 pub fn mire(x: f32, z: f32) -> f32 {
     // Water is never higher than -0.45, so on an islet the channels need no measuring.
     let dry: f32 = -0.45
     for q in ISLETS { dry = oval(dry, x, z, q, q.0) }
     if dry > -0.45 { return minf(dry, 9.0) }
-    let v = maxf(-0.45 - fbm(x * 0.05, z * 0.05, 8) * 1.1, -0.85)
+    let v = maxf(-0.45 - vnoise(x * 0.05, z * 0.05, 8) * 1.1, -0.85)
     let wob = (x * 0.4 + z * 0.23).sin() * 0.7
     v = minf(v, 0.0 - maxf(4.2 - creep(CREEK, x, z) + wob, 3.4 - creep(DITCH, x, z) + wob) * 1.6)
     for q in ISLETS { v = oval(v, x, z, q, q.0) }

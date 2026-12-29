@@ -115,7 +115,7 @@ pub fn App.compass(mut a: App) {
     for i in 0..a.sim.world.exits.len() {
         let e = a.sim.world.exits[i]
         // Those already have an arrow or a sign with the distance on it.
-        if told || i.to_i32() == near || i.to_i32() == a.sim.barred || e.kind == 0 && a.sim.boat < 900.0 { continue }
+        if told || !a.on_chart(a.sim.world, i) || i.to_i32() == near || i.to_i32() == a.sim.barred || e.kind == 0 && a.sim.boat < 900.0 { continue }
         let (x, y, _w) = a.place(e.x, 0.6, e.z)
         let (px, py, off) = a.rim(x, y)
         if off { a.sign(px, py, x, y, S_EXIT, LEAF, 0.72) }

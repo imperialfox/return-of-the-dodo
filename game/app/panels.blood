@@ -654,6 +654,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         a.chart_engine(sheet, x, y, a.sim.phase == .Raid && a.sim.steam < 900.0)
     }
     a.chart_names(sheet, w)
+    a.chart_closed(sheet, w)
     a.chart_exits(sheet, w)
     // A press puts a mark there. A controller has no pointer, so it marks where the dodo is.
     if a.sim.phase == .Raid && !a.watching() {
@@ -683,18 +684,23 @@ priv fn App.map_of(mut a: App, w: sim.World) {
     let ww: f32 = if live { if small { 206.0 } else { 236.0 } } else { b.x + b.w - x }
     if ww < 120.0 { return }
     let y = b.y + (if live && small { 22.0 } else { 10.0 })
+    let more: u64 = 0
+    for k in 0..w.exits.len() { if !a.on_chart(w, k) { more += 1 } }
     if live {
         let tall: f32 = 14.0
-        for k in 0..w.exits.len() { let (_n, t) = place.ways[k]; tall += 20.0 + a.ui.para_tall(BODY, size, ww, t) + gap }
+        for k in 0..w.exits.len() { if !a.on_chart(w, k) { continue }; let (_n, t) = place.ways[k]; tall += 20.0 + a.ui.para_tall(BODY, size, ww, t) + gap }
+        if more > 0 { tall += 24.0 }
         a.ui.pane(rect(x - 12.0, y - 10.0, ww + 24.0, tall), LESSER)
     }
     for k in 0..w.exits.len() {
+        if !a.on_chart(w, k) { continue }
         let (n, t) = place.ways[k]
         let shut = a.no_way(w, k)
         a.ui.sym(17.0, x + 8.0, y + 6.0, S_EXIT, if shut { RED } else { LEAF }, 1.0)
         a.ui.text(HEAD, 17.0, x + 22.0, y + 6.0, if shut { "$n, shut today" } else { n }, CREAM, 1.0, .Left)
         y += 20.0 + a.ui.para(BODY, size, x, y + 18.0, ww, t, if live { CREAM } else { DIM }, if live { 0.85 } else { 1.0 }) + gap
     }
+    if more > 0 { a.ui.text(BODY, size, x, y + 4.0, unfound(more), DIM, 1.0, .Left) }
 }
 
 priv fn App.pause_panel(mut a: App) {
@@ -808,10 +814,10 @@ priv fn App.help_panel(mut a: App) {
     let d = a.ui.dev
     let touch = d == .Touch
     let pad = d == .Pad
-    let rows: [(str, str); 17] = [
+    let rows: [(str, str); 18] = [
         ("Move", if touch { "Left thumb. Push further to run" } else if pad { "Left stick. ${a.button_for(10)} to run" } else { "${a.key_for(22)} ${a.key_for(0)} ${a.key_for(18)} ${a.key_for(3)}. ${a.key_for(K_SHIFT)} to run" }),
         ("Aim and shoot", if touch { "Right thumb. Past the red ring fires" } else if pad { "Right stick, ${a.button_for(6)} to steady, ${a.button_for(7)} to fire" } else { "Mouse. Right button or ${a.key_for(K_STEADY)} steadies, left fires" }),
-        ("Dodge", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
+        ("Dodge, vault", if touch { "Double chevron" } else { a.hint(T_DODGE) }),
         ("Peck", if touch { "Beak button" } else { a.hint(T_PECK) }),
         ("Reload, swap gun", if touch { "The buttons beside the aim stick" } else if pad { "${a.hint(T_RELOAD)}, ${a.hint(T_SWAP)}" } else { "${a.hint(T_RELOAD)}, ${a.key_for(27)} and ${a.key_for(28)}" }),
         ("Change rounds", if touch { "Tap the gun in hand on the hotbar" } else { a.hint(T_AMMO) }),
@@ -826,6 +832,7 @@ priv fn App.help_panel(mut a: App) {
         ("Put down a flag", if touch { "Press the map" } else if pad { "Hold ${a.button_for(6)}, D-pad right. Or on the map" } else { "${a.key_for(13)}, or press the map" }),
         ("Zoom", if touch { "Pinch with two fingers" } else if pad { "Hold ${a.button_for(6)}, D-pad up or down" } else { "Wheel, pinch or two-finger drag" }),
         ("Twirl", if touch { "Standing still, tap with the left thumb" } else if pad { "Standing still, ${a.button_for(10)}" } else { "Standing still, ${a.key_for(K_TWIRL)}" }),
+        ("Wave, emotes", if touch { "Hi, when friends are about. Hold for the wheel" } else if pad { "Standing still, hold ${a.button_for(10)}" } else { "${a.key_for(K_WAVE)}. Hold it for the wheel" }),
     ]
     let rh: f32 = if small { 17.2 } else { 26.8 }
     let half = b.w * 0.56
