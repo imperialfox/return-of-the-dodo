@@ -119,6 +119,12 @@ pub struct Scene {
     pub stains: Vec<Stain>
     /// Where each walker last trod, and how wet the ground is.
     pub trod: Vec<Tread>
+    /// Small creatures, the plants with something in them, and the seconds until the next rustle and the next fish. See wild.blood.
+    pub critters: Vec<Critter>
+    /// Chance for scenery alone, so that a passing crab never changes the look of a shot.
+    pub whim: sim.Rng
+    pub rustling: Vec<Rustle>
+    pub hush_for: f32, pub leap: f32
     pub damp: f32
     pub stained: u64
     pub flashes: Vec<Lamp>
@@ -145,7 +151,7 @@ pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
         aspect: 1.7, snap: true, face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, push: 0.0, push_yaw: 0.0, heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, sways: [], cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, dead: 0.0, turned: 0.0, pace: 0.0, calm: false,
-        rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], trod: [], damp: 0.0, stained: 0, flashes: [],
+        rng: sim.Rng.new(77), bits: [], coins: [], cases: [], cast_i: 0, rocks: [], roosts: [], flushed: 0.0, struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, damp: 0.0, stained: 0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
 }
@@ -180,6 +186,8 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     c.cases.clear()
     c.rocks.clear()
     c.stains.clear()
+    c.critters.clear()
+    c.rustling.clear()
     c.lamps.clear()
     // The whole mill is one roof, and nobody ever leaves it.
     c.roofs = Vec.filled<f32>(w.buildings.len(), if w.map == sim.MILL { 0.0 } else { 1.0 })
@@ -266,6 +274,7 @@ priv fn Scene.meadow(mut c: Scene, w: sim.World, mut bins: Vec<Vec<Still>>) {
         }
         z += 0.56
     }
+    for q in household(w) { bins[q.mesh.to_u64()].push(q) }
     for q in undergrowth(w) { bins[q.mesh.to_u64()].push(q) }
 }
 
@@ -570,6 +579,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     if s.phase == .Base { c.callers(mut s, dt) }
     c.pocket(s, px, py, pz, dt)
     c.effects(s, px, py, pz, alpha, dt)
+    c.wildlife(s, px, pz, dt)
     c.strings(s, dt)
     c.pour(s, here)
     c.treads(s)

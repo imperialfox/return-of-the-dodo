@@ -93,3 +93,17 @@ Old build (94e96c6) against new, turn about on the same pictures, 1280 × 720, s
 | Highland forest | 1,013 | 1,250 | 0.43 | 0.35 | 312,000 | 537,000 |
 
 A software renderer pays far more for triangles than a graphics card does. Blood got quicker because plants now stand in plots nine metres wide (`Scene.plant`), and a plot out of the picture is passed over in one look. Loading takes about 0.2 s longer. If it is slow: fewer leaves in `Pen.crown` first, then a wider step in `undergrowth`, then one tile instead of two in the `ground` shader.
+
+## Sea, houses and wildlife, 2026-12-29
+
+94e96c6 against everything together: the ground and plants above, the new lighting (PR 157), then sea, houses and wildlife. Same way of measuring. Not measured on the Mac or an iPhone.
+
+| Place | Picture before | after | Blood before | after |
+|---|---|---|---|---|
+| Meadow | 847 ms | 1,089 ms | 0.33 ms | 0.27 ms |
+| Village | 893 | 1,234 | 0.36 | 0.27 |
+| Beach | 879 | 1,143 | 0.33 | 0.17 |
+| Wood | 1,115 | 1,661 | 0.40 | 0.34 |
+| Highland forest | 990 | 1,347 | 0.42 | 0.34 |
+
+By sums from the two earlier measurements, the sea, houses and wildlife are about 3 to 7% of that; the rest is plants and light. Wildlife is at most about 50 small things: the flyers join the one draw for dust, and crabs and geckos are one draw each.

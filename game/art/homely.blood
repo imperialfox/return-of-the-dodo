@@ -1,0 +1,171 @@
+/// Signs that somebody lives here: washing out to dry, bunting under the eaves, flags, and a chimney that smokes.
+/// Pictures only. They hang from walls above a dodo's reach, so nothing walks into them and nothing hides behind them.
+namespace art
+
+/// 720 to 729.
+pub const H_WASH: u32 = 720
+pub const H_BUNTING: u32 = 721
+pub const H_LAST: u32 = 729
+
+/// Cloth, which the wind flaps: `wind` is how loose it is, 0 where it is pinned to 1 at the free edge. See `place` in web/shaders.js.
+pub const CLOTHY: u32 = 8
+
+/// A piece of cloth `w` by `h` hanging from its top edge at y 0, facing z. `pinned` is how it is held: 0 along the top, 1 along its left side, like a flag.
+pub fn Pen.sheet(mut p: Pen, w: f32, h: f32, nx: u32, ny: u32, pinned: u32) {
+    let base = p.base()
+    let wind = p.wind
+    p.stuff = CLOTHY
+    for j in 0..=ny {
+        for i in 0..=nx {
+            let u = i.to_f32() / nx.to_f32()
+            let v = j.to_f32() / ny.to_f32()
+            p.wind = if pinned == 0 { v * wind } else { u * wind }
+            p.vert((if pinned == 0 { u - 0.5 } else { u }) * w, 0.0 - v * h, 0.0, 0.0, 0.0, 1.0)
+        }
+    }
+    for j in 0..ny { for i in 0..nx { let a = base + j * (nx + 1) + i; p.quad(a, a + 1, a + nx + 2, a + nx + 1) } }
+    p.wind = wind
+}
+
+/// A round badge on a flag that is `w` wide, `x, y` from its top left corner, on both faces.
+pub fn Pen.badge(mut p: Pen, w: f32, x: f32, y: f32, r: f32) {
+    for side in [1.0f32, -1.0] {
+        let base = p.base()
+        p.stuff = CLOTHY
+        p.wind = x / w
+        p.vert(x, 0.0 - y, side * 0.012, 0.0, 0.0, side)
+        for i in 0..14u32 {
+            let a = i.to_f32() / 14.0 * sim.TAU
+            let px = x + a.cos() * r
+            p.wind = px / w
+            p.vert(px, a.sin() * r - y, side * 0.012, 0.0, 0.0, side)
+        }
+        for i in 0..14u32 { p.tri(base, base + 1 + i, base + 1 + (i + 1) % 14) }
+    }
+    p.wind = 0.0
+}
+
+pub fn Pen.homely(mut p: Pen, id: u32) {
+    let k = p.m
+    if id == H_WASH {
+        // Two brackets on the wall, a sagging rope, and the week's washing. The wall is behind, at z 0.
+        for x in [-1.55f32, 1.55] {
+            p.paint(0x6a4f38, 0.9)
+            p.wooden(0.06, 0.06, 0.6)
+            p.slab(x - 0.03, 0.0, 0.0, x + 0.03, 0.06, 0.62, 0.01)
+        }
+        p.paint(0xc9b48a, 0.95)
+        p.limb([(-1.55, 0.02, 0.56, 0.012), (-0.8, -0.05, 0.56, 0.012), (0.0, -0.075, 0.56, 0.012), (0.8, -0.05, 0.56, 0.012), (1.55, 0.02, 0.56, 0.012)], 4)
+        p.rough = 0.95
+        // A sheet, a shirt, a red cloth, a pair of trousers and one sock.
+        p.m = k.go(-1.0, -0.04, 0.56)
+        p.paint(0xf1ead8, 0.95)
+        p.wind = 1.0
+        p.sheet(0.78, 0.82, 6, 6, 0)
+        p.m = k.go(-0.30, -0.06, 0.57)
+        p.paint(0x5fa3b8, 0.95)
+        p.sheet(0.34, 0.52, 3, 5, 0)
+        for s in [-1.0f32, 1.0] { p.m = k.go(-0.30 + s * 0.235, -0.07, 0.565).roll(s * 0.35); p.paint(0x5fa3b8, 0.95); p.wind = 0.7; p.sheet(0.13, 0.32, 1, 3, 0) }
+        p.wind = 1.0
+        p.m = k.go(0.28, -0.07, 0.56)
+        p.paint(0xc4472f, 0.95)
+        p.sheet(0.42, 0.44, 4, 4, 0)
+        for s in [-1.0f32, 1.0] { p.m = k.go(0.86 + s * 0.085, -0.05, 0.565).roll(s * 0.05); p.paint(0x8a7a5a, 0.95); p.sheet(0.16, 0.66, 2, 5, 0) }
+        p.m = k.go(1.26, -0.02, 0.56)
+        p.paint(0xe8b23c, 0.95)
+        p.sheet(0.10, 0.26, 1, 3, 0)
+        // Pegs.
+        p.wind = 0.0
+        for x in [-1.36f32, -0.64, -0.44, -0.16, 0.10, 0.46, 0.72, 1.0, 1.26] { p.m = k; p.paint(0xb58a56, 0.9); p.slab(x - 0.012, -0.10, 0.54, x + 0.012, 0.01, 0.59, 0.003) }
+    } else if id == H_BUNTING {
+        let hues: [u32; 5] = [0xc4472f, 0xf0e2bf, 0x3f8fa8, 0xe8b23c, 0x6f9a4a]
+        p.paint(0xc9b48a, 0.95)
+        p.limb([(-1.5, 0.0, 0.0, 0.010), (-0.75, -0.13, 0.0, 0.010), (0.0, -0.18, 0.0, 0.010), (0.75, -0.13, 0.0, 0.010), (1.5, 0.0, 0.0, 0.010)], 4)
+        for i in 0..11u32 {
+            let x = (i.to_f32() + 0.5) / 11.0 * 3.0 - 1.5
+            p.m = k.go(x, -0.18 * (1.0 - x * x / 2.25), 0.0)
+            p.paint(hues[(i % 5).to_u64()], 0.95)
+            let a = p.base()
+            p.stuff = CLOTHY
+            p.wind = 0.0
+            p.vert(-0.105, 0.0, 0.0, 0.0, 0.0, 1.0)
+            p.vert(0.105, 0.0, 0.0, 0.0, 0.0, 1.0)
+            p.wind = 0.45
+            p.vert(0.045, -0.15, 0.0, 0.0, 0.0, 1.0)
+            p.vert(-0.045, -0.15, 0.0, 0.0, 0.0, 1.0)
+            p.wind = 0.8
+            p.vert(0.0, -0.27, 0.0, 0.0, 0.0, 1.0)
+            p.quad(a, a + 1, a + 2, a + 3)
+            p.tri(a + 3, a + 2, a + 4)
+        }
+    }
+    p.m = k
+    p.wind = 0.0
+}
+
+/// Where a house's chimney opens to the sky, if it has one: on the ridge, a third of the way from its end.
+pub fn chimney(w: sim.World, i: u64) -> Option<(f32, f32, f32)> {
+    let b = w.buildings[i]
+    let wx = b.x1 - b.x0
+    let wz = b.z1 - b.z0
+    if b.style != 0 && b.style != 3 || wx * wz < 24.0 { return .None }
+    let turn = wz > wx
+    let long = if turn { wz } else { wx }
+    let deep = (if turn { wx } else { wz }) * 0.5
+    let along = long * (if i % 2 == 0 { 0.26 } else { -0.26 })
+    let (cx, cz) = ((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
+    let y = w.y(cx, cz) + b.h + 0.1 + deep * 0.34 + 0.25
+    .Some(if turn { (cx + 0.32, y + 0.62, cz + along) } else { (cx + along, y + 0.62, cz + 0.32) })
+}
+
+/// Which of them have something on the stove.
+pub fn cooking(i: u64) -> bool { i % 3 != 1 }
+
+/// Smoke from the kitchens that are in the picture.
+pub fn Scene.kitchens(mut c: Scene, w: sim.World, windy: f32, dt: f32) {
+    for i in 0..w.buildings.len() {
+        if !cooking(i) || i < c.roofs.len() && c.roofs[i] < 0.5 { continue }
+        if chimney(w, i) is .Some(q) {
+            if !c.visible(q.0, q.2, 7.0) || !c.whim.chance(dt * 3.6) { continue }
+            let g = c.whim.range(0.80, 0.98)
+            c.spawn(Bit { x: q.0 + c.whim.range(-0.05, 0.05), y: q.1, z: q.2, vx: 0.35 + windy * 4.0 + c.whim.range(-0.1, 0.1), vy: 0.75, vz: 0.12 + windy + c.whim.range(-0.1, 0.1), life: c.whim.range(3.4, 4.6), size: 0.20, grow: 0.22, r: g, g: g * 0.98, b: g * 0.96, a: 0.62, spin: c.whim.range(0.0, 6.0), drag: 0.12, ..BIT })
+        }
+    }
+}
+
+/// Washing and bunting along the walls that the camera sees, wherever three metres of wall have no door in them.
+pub fn household(w: sim.World) -> Vec<Still> {
+    let out: Vec<Still> = []
+    for i in 0..w.buildings.len() {
+        let b = w.buildings[i]
+        if b.style != 0 && b.style != 3 { continue }
+        let hung = false
+        // South, then east: the two sides that face a camera standing to the south-east.
+        for face in 0..2u32 {
+            let long = if face == 0 { b.x1 - b.x0 } else { b.z1 - b.z0 }
+            if long < 3.9 { continue }
+            let y = w.y((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
+            let at: f32 = 1.95
+            let last: f32 = -9.0
+            while at <= long - 1.9 {
+                let (x, z) = if face == 0 { (b.x0 + at, b.z1) } else { (b.x1, b.z0 + at) }
+                let door = false
+                for s in b.spans { if s.kind == 2 && sim.dist((s.x0 + s.x1) * 0.5, (s.z0 + s.z1) * 0.5, x, z) < 2.7 { door = true } }
+                if !door && at - last > 3.6 {
+                    let yaw: f32 = if face == 0 { 0.0 } else { 1.5707964 }
+                    let k = PLAIN
+                    // Whole part: whose wall it hangs on, so that it goes when that wall does. See `standing`.
+                    k.seed = i.to_f32() + 0.9 * sim.hash2(i.to_i32(), (at * 10.0).to_i32(), 5)
+                    k.cut = 1.0
+                    let wash = !hung && i % 3 != 2
+                    let m = M.at(x, y + (if wash { 1.92 } else { b.h - 0.16 }), z).yaw(yaw).go(0.0, 0.0, if wash { 0.15 } else { 0.58 })
+                    out.push(Still { mesh: if wash { H_WASH } else { H_BUNTING }, x, z, reach: 2.5, m, look: k })
+                    if wash { hung = true }
+                    last = at
+                }
+                at += 0.5
+            }
+        }
+    }
+    move out
+}

@@ -138,12 +138,22 @@ vec3 place(out vec3 wn) {
   vec3 p = vec3(dot(iA, q), dot(iB, q), dot(iC, q));
   wn = vec3(dot(iA.xyz, n), dot(iB.xyz, n), dot(iC.xyz, n));
   float w = aMat.z;
-  if (w > 0.0) {
+  if (w > 0.0 && aNor.w > -0.95) {
     float t = uEye.w, g = uBounce.w;
     float ph = p.x * 0.35 + p.z * 0.22 + iFx.z * 4.0;
     float gust = 0.6 + 0.4 * sin(t * 0.7 + p.x * 0.09 - p.z * 0.05);
     vec2 s = vec2(sin(t * 1.9 + ph) + 0.5 * sin(t * 4.7 + ph * 2.3), 0.6 * sin(t * 1.5 + ph * 1.3)) * 0.075 * g * gust + vec2(0.10, 0.035) * g * gust * g;
+    // In a storm the palms stream out downwind and whip.
+    s += vec2(0.62, 0.24) * smoothstep(0.45, 0.70, w) * max(g - 0.9, 0.0) * (0.55 + 0.30 * sin(t * 2.7 + ph * 0.6) + 0.15 * sin(t * 6.3 + ph));
     p.xz += s * w;
+  }
+  // Cloth flaps: waves run from where it is pinned to its free edge, growing as they go, and it streams out in a gale. Loose cloth only, marked in game/art/homely.blood.
+  if (w > 0.0 && aNor.w < -0.95) {
+    float t = uEye.w, g = uBounce.w, run = dot(p, vec3(1.9, 1.3, 1.9)) + iFx.z * 9.0;
+    vec3 out_ = normalize(vec3(iA.z, iB.z, iC.z)), side = normalize(vec3(iA.x, iB.x, iC.x));
+    float a = run * 3.1 - t * (4.2 + g * 2.6), b = run * 5.3 - t * (6.4 + g * 3.0), k = w * (0.05 + 0.10 * min(g, 2.0));
+    p += out_ * (k * (sin(a) + 0.45 * sin(b)) + w * w * 0.10 * g * (0.7 + 0.3 * sin(t * 0.8 + p.x * 0.3)));
+    wn += (side + vec3(0.0, 0.5, 0.0)) * (cos(a) + 0.6 * cos(b)) * w * (0.35 + 0.35 * min(g, 2.0));
   }
   // The loose ends of a dodo's feathers lift and shiver, by as much as the instance says.
   if (aMat.w > 0.0) {
@@ -162,8 +172,8 @@ void main() {
   vP = p; vN = n;
   vC = vec4(aCol.rgb * aCol.rgb * mix(vec3(1.0), iTint.rgb, max(aNor.w, step(0.001, aMat.z))), aCol.a);
   vM = aMat; vF = iFx; vFlash = iTint.a;
-  // What it is made of (Pen.stuff in game/art/mesh.blood), for now only in the Nest. Wood keeps its grain when the thing is turned.
-  vStuff = abs(uTiltK.w - 1.0) < 0.5 ? int(max(-aNor.w, 0.0) * 8.0 + 0.5) : 0;
+  // What it is made of (Pen.stuff in game/art/mesh.blood). Wood keeps its grain when the thing is turned.
+  vStuff = int(max(-aNor.w, 0.0) * 8.0 + 0.5);
   if (vStuff > 0 && vStuff < 4) { vec3 g = abs(vec3(iA[vStuff - 1], iB[vStuff - 1], iC[vStuff - 1])); vStuff = g.x >= g.y && g.x >= g.z ? 1 : g.y >= g.z ? 2 : 3; }
   gl_Position = uView * vec4(p, 1.0);
 }`,
@@ -191,7 +201,7 @@ void main() {
   vec3 n = normalize(vN);
   float leaf = step(0.001, vM.z);
   if (!gl_FrontFacing && leaf < 0.5 && dot(n, uEye.xyz - vP) < 0.0) n = -n;
-  vec3 raw = vC.rgb;
+  vec3 raw = vC.rgb; float gloss = vM.x;
   if (vStuff > 0) {
     if (vStuff < 4) {
       // Fibres run along the plank, with darker rings between them and now and then a knot.
@@ -200,6 +210,10 @@ void main() {
       float ring = 0.5 + 0.5 * sin(g.y * 46.0 + a.g * 21.0);
       raw *= 0.60 + 0.52 * a.r + 0.30 * b.g - 0.16 * ring * ring;
       raw *= mix(vec3(1.0), vec3(0.42, 0.34, 0.30), smoothstep(0.86, 0.97, texture(uNoise, g * vec2(0.07, 0.17)).a));
+      // Out in the salt wind paint cracks and comes away in long flakes, and the wood under it has gone grey.
+      float paint = smoothstep(0.0, 0.05, max(vC.g, vC.b) - vC.r) * step(0.5, abs(uTiltK.w - 1.0));
+      float flake = smoothstep(0.56, 0.60, texture(uNoise, g * vec2(0.21, 0.55) + 0.13).r * 0.72 + b.g * 0.36);
+      raw = mix(raw, vec3(0.215, 0.165, 0.120) * (0.55 + 0.6 * b.g + 0.25 * a.r), paint * flake * 0.85);
     } else if (vStuff < 5) {
       // Earth and stone: blotches, pits, and a surface that is not quite flat.
       vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : f.z > f.x ? vP.xy : vP.zy;
@@ -208,14 +222,31 @@ void main() {
       raw *= mix(vec3(1.07, 1.0, 0.91), vec3(0.92, 0.99, 1.09), smoothstep(0.35, 0.65, a.b));
       raw *= 1.0 - 0.24 * smoothstep(0.66, 0.90, b.a);
       n = normalize(n + (b.rgb - 0.5) * 0.75);
-    } else {
+    } else if (vStuff == 6) {
+      // Tin: rust eats it from the seams, in blooms, and what is left still shines.
+      vec3 f = abs(n); vec2 g = f.y > 0.35 ? vP.xz : f.z > f.x ? vP.xy : vP.zy;
+      vec4 a = texture(uNoise, g * 0.13 + 0.4), b = texture(uNoise, g * 0.71);
+      float rust = smoothstep(0.52, 0.68, a.r * 0.72 + b.g * 0.34);
+      raw *= 0.80 + 0.40 * b.r;
+      raw = mix(raw, mix(vec3(0.130, 0.042, 0.018), vec3(0.330, 0.125, 0.045), b.b), rust * 0.78);
+      gloss = mix(gloss * 0.85, 0.95, rust);
+    } else if (vStuff == 7) {
+      // Lime plaster: rain draws grey streaks down it, damp blooms, and hairline cracks wander.
+      vec3 f = abs(n); vec2 g = f.y > 0.6 ? vP.xz : vec2(f.z > f.x ? vP.x : vP.z, vP.y);
+      vec4 a = texture(uNoise, g * 0.12 + 0.1), b = texture(uNoise, g * vec2(0.95, 0.07));
+      raw *= 0.86 + 0.24 * a.r;
+      raw = mix(raw, raw * vec3(0.66, 0.66, 0.60), smoothstep(0.54, 0.74, b.r * 0.75 + a.g * 0.28) * 0.75);
+      float crack = abs(texture(uNoise, g * 0.24 + 0.6).r - texture(uNoise, g * 0.24 + 0.2).g);
+      raw *= 1.0 - 0.40 * smoothstep(0.014, 0.004, crack) * smoothstep(0.50, 0.62, a.b);
+    } else if (vStuff > 7) raw *= 0.90 + 0.16 * texture(uNoise, vP.xy * 1.3).r;
+    else {
       // Over one thread, under the next. The threads go before they are too fine to draw.
       vec2 g = vP.xz * 28.0; float fine = 1.0 - smoothstep(0.25, 0.6, fwidth(g.x) + fwidth(g.y) * 0.5);
       vec2 t = abs(fract(g) - 0.5) * 2.0; float over = mod(floor(g.x) + floor(g.y), 2.0);
       raw *= 0.86 + 0.28 * texture(uNoise, vP.xz * 0.9).r - 0.34 * fine * mix(t.x * t.x, t.y * t.y, over);
     }
   }
-  float rough = mix(vM.x, vM.x * 0.55, uSky.w * smoothstep(0.2, 0.9, n.y));
+  float rough = mix(gloss, gloss * 0.55, uSky.w * smoothstep(0.2, 0.9, n.y));
   vec3 base = raw * mix(1.0, 0.72, uSky.w * (1.0 - leaf * 0.5));
   vec3 c = lit(base, n, vP, rough, vC.a, leaf, 1.0);
   if (uHero > 0.5) {
@@ -510,6 +541,31 @@ void main() {
   else if (vK < 3.5) { a = smoothstep(0.16, 0.0, abs(r - 0.82)) * vC.a; add = 0.5; }
   else if (vK < 4.5) { float t = atan(vQ.y, vQ.x); float s = 0.42 + 0.5 * pow(abs(cos(t * 2.5 + vS)), 6.0); a = smoothstep(s, s * 0.25, r); add = 1.0; }
   else if (vK < 5.5) { a = pow(max(1.0 - r, 0.0), 2.0) * vC.a; add = 1.0; }
+  else if (vK > 10.5) {                 // small wings, from above, head at the top: 11 a butterfly, 12 a dragonfly, 13 a bat, 14 a gull, 15 a fish
+    float x = abs(vQ.x), y = vQ.y, wing, body;
+    if (vK < 11.5) {
+      float f = x / (0.22 + 0.78 * abs(sin(vS)));
+      float fore = step(length(vec2((f - 0.50) * 1.0, (y - 0.32 - f * 0.25) * 1.25)), 0.50), hind = step(length(vec2((f - 0.36) * 1.25, (y + 0.36 + f * 0.1) * 1.3)), 0.42);
+      wing = max(fore, hind); body = step(length(vec2(vQ.x * 9.0, y * 1.25)), 0.75);
+      float edge = max(fore * smoothstep(0.34, 0.50, length(vec2(f - 0.50, (y - 0.32 - f * 0.25) * 1.25))), hind * (1.0 - fore) * smoothstep(0.28, 0.42, length(vec2((f - 0.36) * 1.25, (y + 0.36 + f * 0.1) * 1.3))));
+      c = mix(c, vec3(0.03, 0.02, 0.02), max(edge * 0.75, body)); a = max(wing, body) * vC.a; c *= amb;
+    } else if (vK < 12.5) {
+      wing = max(step(abs(y - 0.42 - x * 0.10), 0.115 * (1.1 - x * 0.35)), step(abs(y - 0.12 + x * 0.12), 0.115 * (1.1 - x * 0.35))) * step(x, 0.97);
+      body = max(step(length(vec2(vQ.x * 6.0, (y - 0.42) * 2.2)), 0.75), step(x, 0.055) * step(y, 0.4)); 
+      a = max(wing * 0.34, body) * vC.a; c = mix(vec3(0.75, 0.85, 0.90), c, body) * amb;
+    } else if (vK < 13.5) {
+      float f = x / (0.35 + 0.65 * abs(sin(vS)));
+      wing = step(f, 1.0) * step(y, 0.45 - f * f * 0.35) * step(-0.12 - 0.34 * f + 0.20 * abs(sin(f * 9.4)), y); body = step(length(vec2(vQ.x * 4.5, y - 0.12)), 0.55);
+      a = max(wing, body) * vC.a; c *= amb;
+    } else if (vK < 14.5) {
+      float f = x / max(abs(sin(vS)), 0.35), bow = 0.30 + 0.34 * f - 0.72 * f * f;
+      wing = step(f, 1.0) * step(abs(y - bow), 0.17 * (1.05 - f)); body = step(length(vec2(vQ.x * 6.5, (y - 0.12) * 1.15)), 0.78); float tail = step(x, 0.02 - 0.09 * y) * step(-0.90, y) * step(y, -0.5);
+      a = max(wing, max(body, tail)) * vC.a; c = mix(c, c * 0.62, wing * (1.0 - body)); c = mix(c, vec3(0.02), wing * smoothstep(0.80, 0.84, f)); c = mix(c, vec3(0.80, 0.45, 0.08) * step(0.5, vC.r), step(0.80, y) * body); c *= amb;
+    } else {
+      body = step(length(vec2(vQ.x * 1.5, y * 1.1 - 0.15)), 0.80); float tail = step(x, 0.10 - (y + 0.55) * 1.5) * step(-0.98, y) * step(y, -0.52);
+      a = max(body, tail) * vC.a; c = mix(c, c * 0.45, smoothstep(0.35, 0.0, x)) * amb * 1.4;
+    }
+  }
   else if (vK > 9.5) {                  // a bird from above, head at the top: swept wings that shorten as they beat
     float x = abs(vQ.x) / (0.4 + 0.6 * abs(sin(vS))), y = vQ.y;
     float wing = step(x, 1.0) * step(abs(y - 0.28 + 0.62 * x * x), 0.30 * (1.0 - x * 0.75));

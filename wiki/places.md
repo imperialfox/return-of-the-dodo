@@ -43,7 +43,7 @@ A plaster house in the east with a good strongbox and two clerks at most. A fine
 ## The cane fields
 <!-- also: cane sugar field grass hide boar monkeys moves bends parts rustle -->
 
-Tall cane hides you, and it hides macaques and bailiffs too. It leans aside as you push through and swings back behind you, which is only for show: nobody sees you any sooner for it. There are three fields: west and east of the south road, and one south of the mill.
+Tall cane hides you, and it hides macaques and bailiffs too. It leans aside as you push through and swings back behind you, which is only for show: nobody sees you any sooner for it. If a clump or a bush shakes by itself, something is in there. Mostly it is a lizard, and it runs out. If nothing does, be careful. There are three fields: west and east of the south road, and one south of the mill.
 
 ## Locked rooms
 <!-- also: locked door key vault secret shed museum pay office open unlock -->
