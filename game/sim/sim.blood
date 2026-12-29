@@ -203,7 +203,7 @@ pub fn Sim.fill_caches(mut s: Sim) {
         let n = if p.tier >= 2 { 3 + s.rng.pick(3) } else if s.rng.chance(0.14) { 0u64 } else { 1 + s.rng.pick(3) }
         let b = bag(if p.kind == 3 { 6 } else { 8 })
         for k in 0..n { b[k] = s.roll_loot(p.tier) }
-        if p.kind == 3 && p.tier == 3 { b[n] = item(if s.world.map == 0 { Q_LEDGER } else { T_PORTRAIT }, 1) }
+        if s.world.map == REEF && p.x == PAYROLL.x { b[n] = item(T_DUCAT, 4) } else if p.kind == 3 && p.tier == 3 { b[n] = item(if s.world.map == 0 { Q_LEDGER } else { T_PORTRAIT }, 1) }
         s.caches.push(Cache { kind: p.kind, x: p.x, z: p.z, yaw: p.yaw, items: move b, known: 0, search: 0.0, breed: 0 })
     }
 }

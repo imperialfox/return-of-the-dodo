@@ -98,6 +98,7 @@ pub fn Sim.light_near(mut s: Sim, x: f32, z: f32, r: f32, owner: i32, fuse: f32)
 pub fn Sim.keg_bang(mut s: Sim, x: f32, z: f32, owner: i32) {
     let i = s.keg_at(x, z)
     if i >= 0 { s.kegs |= 1u32 << i.to_u32(); s.world.take_away(s.world.kegs[i.to_u64()].solid) }
+    if i >= 0 && s.world.feeds_gun(i.to_u64()) { s.say_all("The Battery's powder has gone up. Its gun is silent.") }
     s.bang(x, z, owner, true)
 }
 
