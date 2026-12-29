@@ -98,7 +98,7 @@ On the Deck's own screen the game chooses the Steam Deck level, a limit of 45 pi
 If your device asks for less motion, the game starts with camera shake off and soft light.
 
 ## Easier to hear
-<!-- also: accessibility deaf hard of hearing captions caption subtitles subtitle closed text for sounds mute muted no sound silent hear footsteps -->
+<!-- also: accessibility deaf cant hear well hard of hearing captions caption subtitles subtitle closed text for sounds mute muted no sound silent hear footsteps -->
 
 The second page of "Make it easier". With **Sounds in words** on, what you hear from out of sight is written at the left of the screen: footsteps, hooves, voices, shots, a hissing fuse. A dart beside each word points to where it came from. Only what could be heard is written, so walls, distance and weather count as they do for the ears.
 
@@ -214,7 +214,7 @@ Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button 
 - Cheats work only in the test room, and nothing they make leaves it. On a real trip you can still use the harmless ones, such as `pos`, `fps`, `zoom` and `screenshot`. A solo trip waits while you type.
 
 ## Silly commands
-<!-- also: ally possess become boar play as fight each other party disco dance honk parade bighead big heads tinyrats moonwalk lowgravity low gravity bouncy rainrupees upsidedown upside down silly -->
+<!-- also: ally possess become into boar play as fight each other party disco dance honk parade bighead big heads tinyrats moonwalk lowgravity low gravity bouncy rainrupees upsidedown upside down silly -->
 
 More of the command line, for the test room only.
 

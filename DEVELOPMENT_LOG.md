@@ -12,7 +12,7 @@ What changed, why, what else was considered, and who decided. For how the game w
 - Times are UTC.
 
 ## Where it stands
-*As of 2026-12-29 10:00, after PR 175.*
+*As of 2026-12-29 13:00, after PR 222.*
 
 - **Phase 0, research and validation:** complete, apart from what is listed as untested in [TEST_PLAN.md](TEST_PLAN.md).
 - **Phase 1, playable foundation:** every feature exists and passes scripted tests in Chromium. Not signed off (D11).
@@ -21,12 +21,118 @@ What changed, why, what else was considered, and who decided. For how the game w
 - **The new story:** two launches are in (D50). Ivan was happy with the first and has not reported on the second. The third waits for that.
 - **Since the evening:** clothes, powder barrels, boobytraps and engines (D69), new rain, a Nest that grows (D70), livelier shooting (D71), blood (D72), things to fidget with (D74), enemies with a backbone (D75), and reloads done by hand (D76). Horde mode has had two more rounds (D66).
 - **Since the morning of 29 December:** all nine enemies in a new style (D77), with wear, rain and hats that come off (D83); better light, ground, plants, water and wildlife (D79); a command line and a much larger test room (D81); six graphics levels (D82); more zoom and two sliders for the dark (D84); enemies that can be heard, and a new rumble (D85); and tweaks on top of the difficulty (D86).
-- **Built, not merged:** [PR 172](https://github.com/imperialfox/return-of-the-dodo/pull/172) music that follows danger, [PR 174](https://github.com/imperialfox/return-of-the-dodo/pull/174) moving a save to another device (D88), [PR 176](https://github.com/imperialfox/return-of-the-dodo/pull/176) lamplight in windows at dusk, [PR 177](https://github.com/imperialfox/return-of-the-dodo/pull/177) a guided first trip (D89), [PR 179](https://github.com/imperialfox/return-of-the-dodo/pull/179) sharper pictures and levels that ease in busy fights, [PR 180](https://github.com/imperialfox/return-of-the-dodo/pull/180) Steam Deck, [PR 182](https://github.com/imperialfox/return-of-the-dodo/pull/182) footprints that wear away. What comes after is in D87.
+- **Since 10:00 on 29 December:** a guided first trip (D89), saves that move between devices (D88), music that follows danger, and a level for the Steam Deck (D87); a map in three styles (D90); enemies that search and come from the side (D93); guns and a dodo remodelled (D94, D95); a new corner for health and rounds (D96); a Ship's Log (D97); photo mode, medals and more ways to make the game easier to play (D98). Horde mode was rebalanced after Ivan played it to the thirteenth shift (D66).
+- **Built, not merged:** [PR 227](https://github.com/imperialfox/return-of-the-dodo/pull/227) the first half of sneaking (D99), [PR 226](https://github.com/imperialfox/return-of-the-dodo/pull/226) a panel to colour the picture (D100), [PR 225](https://github.com/imperialfox/return-of-the-dodo/pull/225) a dodo that reacts to walls (D101), [PR 224](https://github.com/imperialfox/return-of-the-dodo/pull/224) quicker loading, and [PR 223](https://github.com/imperialfox/return-of-the-dodo/pull/223) a menu for the dodo's looks, which waits for Ivan's yes (D95).
+- **Next:** the Wrecked Ship and the Mangrove Swamp (D91). They are named at the hatch, and nothing of them is built.
 - **Saves** are at version 15.
 - **Co-op:** two players can raid together on the main page since 20:28 (D73). Ivan has, on a Mac and an iPhone: it works, but friends jittered on each other's screens. A fix is merged and waits for word from real devices. Dodos can now hurt each other (D57), and share a Nest between trips (D61). Four players need a relay that is not running anywhere yet (D54).
 - **Learning from play:** the private page records speed and moments when control is lost, and can keep the last half minute when something feels wrong (D40, D46). It can also keep whole trips to watch again (D53). Robots play thousands of raids to look for unfair or stuck places (D47).
 
 ## Changes
+
+### 2026-12-29 · [PR 222](https://github.com/imperialfox/return-of-the-dodo/pull/222) · Photo mode, medals, Make it easier, and edges that close in
+Merged 12:40. Commit `24b565b`.
+- **What.**
+  - [PR 219](https://github.com/imperialfox/return-of-the-dodo/pull/219): a photo mode, a medal for every proof of life and six new proofs, and a settings page with three parts for seeing, hearing and control (D98).
+  - [PR 221](https://github.com/imperialfox/return-of-the-dodo/pull/221): soft dark edges close in while the dodo aims, with a switch to turn them off.
+- **Why.** Ivan asked for the edges at 12:15. The rest is the sixth phase of the agreed list (D87).
+- **Checked.** 622 rule tests and the full browser set. *Not checked:* a real iPhone or controller, and how fast the edges should close for a person.
+
+### 2026-12-29 · [PR 220](https://github.com/imperialfox/return-of-the-dodo/pull/220) · A new dodo, and two mends for horde mode
+Merged 12:27. Commit `1e0596f`.
+- **What.**
+  - [PR 212](https://github.com/imperialfox/return-of-the-dodo/pull/212): the dodo is sculpted and feathered like the enemies, with a colour and shape Ivan mixed (D95).
+  - [PR 217](https://github.com/imperialfox/return-of-the-dodo/pull/217): a shotgun blast that hit no longer ends a run of hits because one pellet flew past. *Ruled out:* a longer allowance for misses, which would also forgive a real one.
+  - [PR 218](https://github.com/imperialfox/return-of-the-dodo/pull/218): horde banners and small messages no longer lie over each other. Design round 24.
+- **Checked.** All rule tests and the browser suites for the touched files. The dodo has 58,000 triangles instead of 13,000 and took 3 % longer to draw in a test browser. Not measured on a Mac or an iPhone.
+
+### 2026-12-29 · [PR 216](https://github.com/imperialfox/return-of-the-dodo/pull/216) · Three health bars
+Merged 12:04. Commit `f5580f1`. [PR 215](https://github.com/imperialfox/return-of-the-dodo/pull/215): health can be shown as a tail feather, a very long dodo or a quiet bar (D96). Checked with mouse, touch and controller, and with old saves and settings.
+
+### 2026-12-29 · [PR 214](https://github.com/imperialfox/return-of-the-dodo/pull/214) · A roll that is felt, horde crawlers and streaks, old guns, and cloth
+Merged 11:53. Commit `890c272`.
+- **What.**
+  - [PR 213](https://github.com/imperialfox/return-of-the-dodo/pull/213): all six guns remodelled close to real old ones (D94).
+  - [PR 211](https://github.com/imperialfox/return-of-the-dodo/pull/211): horde mode gets crawlers, bonuses for hits and kills in a row, and a darker mill while a boss lives (D66).
+  - [PR 209](https://github.com/imperialfox/return-of-the-dodo/pull/209): a roll in the last moment before a hit is felt, heard and seen. The edges go faintly red while the dodo bleeds, with a switch.
+  - [PR 210](https://github.com/imperialfox/return-of-the-dodo/pull/210): cloth has a weave and no longer shines. Leather has a soft sheen and buttons still shine.
+- **Why.** All asked for by Ivan. The roll gives a sign and no reward: Claude suggested giving the wind back, and Ivan has not decided.
+- **Ruled out.** Pictures of cloth, because a rule costs no loading and follows any coat. Threads twice as thick, which looked like corduroy.
+- **Checked.** All rule tests and the full browser set. *Not checked:* how it feels to a person, and a crowd of armed staff on a real machine.
+
+### 2026-12-29 · [PR 208](https://github.com/imperialfox/return-of-the-dodo/pull/208) · The Ship's Log, rounds in the hotbar, and wings before a roll
+Merged 11:37. Commit `ba3f9d9`.
+- **What.**
+  - [PR 205](https://github.com/imperialfox/return-of-the-dodo/pull/205): a page in the game that says what is new (D97).
+  - [PR 206](https://github.com/imperialfox/return-of-the-dodo/pull/206): the first two places of the hotbar show each gun's rounds, and the gun panel is gone (D96).
+  - [PR 207](https://github.com/imperialfox/return-of-the-dodo/pull/207): a roll opens with one beat of the wings, and to the side with one wing. *Ruled out:* a pause before the dash, which would make it slower to answer.
+- **Why.** All asked for by Ivan.
+- **Checked.** All rule tests and the suites for the touched files. *Not checked:* a real controller or iPhone.
+
+### 2026-12-29 · [PR 204](https://github.com/imperialfox/return-of-the-dodo/pull/204) · Horde mode rebalanced, clearer hits, and crowds that push
+Merged 11:27. Commit `407b672`.
+- **What.**
+  - [PR 203](https://github.com/imperialfox/return-of-the-dodo/pull/203): horde mode after Ivan's morning of play: a syrup boiler, tougher hard ones, less money, and a slower pace (D66).
+  - [PR 200](https://github.com/imperialfox/return-of-the-dodo/pull/200): a hit enemy glints instead of turning white, and glints red for a lucky hit. A short tick marks a hit. The muzzle flash is bigger and the crosshair fainter.
+  - [PR 199](https://github.com/imperialfox/return-of-the-dodo/pull/199): a crowd pushes by weight, bunches at doors, and ripples from a blast (D93).
+- **Checked.** 592 rule tests and the full browser set. Scripted nights: money earned fell by 30 %, and the average shift reached went from 7.1 to 6.5. Crowds and the horde changes were measured apart, not together.
+
+### 2026-12-29 · [PR 201](https://github.com/imperialfox/return-of-the-dodo/pull/201) · Smarter enemies, faster loading, and blood in many sizes
+Merged 11:16. Commit `0cc0b31`.
+- **What.**
+  - [PR 199](https://github.com/imperialfox/return-of-the-dodo/pull/199), first part: enemies search hiding places, free themselves when stuck, choose their ground and come from the side (D93).
+  - [PR 198](https://github.com/imperialfox/return-of-the-dodo/pull/198): helpers build models beside the main program while the game loads.
+  - [PR 200](https://github.com/imperialfox/return-of-the-dodo/pull/200), first part: pools of blood in many sizes, which Ivan asked for while playing.
+- **What came of the loading.** A test page on Ivan's Mac showed that part taking half as long. In real play the gain did not show: the first picture came after 3.0 to 4.1 seconds, as before. [PR 224](https://github.com/imperialfox/return-of-the-dodo/pull/224) calls the helpers sooner.
+- **Ruled out after measuring.** Finding paths in a helper, lighter textures and reusing objects, which gained nothing worth having.
+- **Checked.** 583 rule tests and the full browser set.
+
+### 2026-12-29 · [PR 202](https://github.com/imperialfox/return-of-the-dodo/pull/202) · The lesson leaves the real game's shopping alone
+Merged 11:11. Commit `e804577`. Bug round. Buying something in the first trip taken again changed what the trader's "Same again" button buys in the real game. The lesson no longer reads or writes that list. *Ruled out:* giving the list back at the end, because closing the page halfway would still lose it.
+
+### 2026-12-29 · [PR 197](https://github.com/imperialfox/return-of-the-dodo/pull/197) · The scanner counts the places you have been to
+Merged 10:59. Commit `cd95c3b`. The line on the map said "SCAN 71% COMPLETE" for good. It now counts the named places seen on this trip. Ivan had asked for improvements to the scanner whenever there is occasion.
+
+### 2026-12-29 · [PR 196](https://github.com/imperialfox/return-of-the-dodo/pull/196) · Rings on the water and soft reflections
+Merged 10:59. Commit `e6a159c`. [PR 195](https://github.com/imperialfox/return-of-the-dodo/pull/195): whoever wades leaves rings, sand dries slowly behind a wave, and lamps and gunfire show in puddles. The fourth phase of D87. An animal out of sight sends no rings, because they would give it away. Not measured on the Mac or an iPhone.
+
+### 2026-12-29 · [PR 194](https://github.com/imperialfox/return-of-the-dodo/pull/194) · A map in three styles, silly commands, and a mood for each place
+Merged 10:49. Commit `9059797`.
+- **What.**
+  - [PR 191](https://github.com/imperialfox/return-of-the-dodo/pull/191): the island map as a ship's scanner, a painting or the Company's survey (D90).
+  - [PR 192](https://github.com/imperialfox/return-of-the-dodo/pull/192): the Wrecked Ship and the Mangrove Swamp are named at the hatch with a padlock (D91).
+  - [PR 190](https://github.com/imperialfox/return-of-the-dodo/pull/190): commands for friends, staged fights, being somebody else, and twelve silly ones, in the test room only (D81).
+  - [PR 189](https://github.com/imperialfox/return-of-the-dodo/pull/189): each place has its own colour of light, rooms have soft shade, and dust shows in the sun. *Ruled out:* a greener forest, which turned the red road grey.
+- **Checked.** 568 rule tests and the full browser set. Two suites failed: one found the new places too small to tap on a phone, and the other was out of date itself. Both were mended and pass.
+
+### 2026-12-29 · [PR 193](https://github.com/imperialfox/return-of-the-dodo/pull/193) · Messages stay clear of the way out
+Merged 10:38. Commit `38b06da`. Design round. On a phone, messages lay over the countdown while the dodo was leaving. It now has a fixed place below them.
+
+### 2026-12-29 · [PR 188](https://github.com/imperialfox/return-of-the-dodo/pull/188) · A guided first trip, saves that move, music that follows danger, and the Steam Deck
+Merged 10:28. Commit `59f8119`.
+- **What.**
+  - [PR 177](https://github.com/imperialfox/return-of-the-dodo/pull/177): a guided first trip for new players (D89).
+  - [PR 174](https://github.com/imperialfox/return-of-the-dodo/pull/174): moving a save by QR code or a typed one (D88).
+  - [PR 172](https://github.com/imperialfox/return-of-the-dodo/pull/172): music that builds and settles with the danger the dodo has noticed. Before, a fight anywhere on the island turned the fight music on and gave enemies away. Ivan found the first sample too abrupt, so it now settles over about 20 seconds.
+  - [PR 179](https://github.com/imperialfox/return-of-the-dodo/pull/179): pictures drawn small are sharpened, and a level chosen by hand eases in a busy fight. *Ruled out:* the enlarging half of the same method, because drawing more dots in that time looks better.
+  - [PR 180](https://github.com/imperialfox/return-of-the-dodo/pull/180): a level for the Steam Deck, a limit on pictures a second, and its button names. 45 a second and not 60, because its screen shows 90.
+  - [PR 182](https://github.com/imperialfox/return-of-the-dodo/pull/182): footprints wear away, and rain and waves take them. With PvP on, other players leave none, because a trail would give them away.
+  - [PR 185](https://github.com/imperialfox/return-of-the-dodo/pull/185): wiki update.
+- **Checked.** 556 rule tests and one full browser set. Four parts failed through two out-of-date tests, which were mended and pass; there was no second full run. *Not checked:* a real iPhone, a real Steam Deck, or scanning the code from the real page.
+
+### 2026-12-29 · [PR 187](https://github.com/imperialfox/return-of-the-dodo/pull/187) · Each gun kicks like itself
+Merged 10:14. Commit `e439661`. Bug round. Since PR 175 every gun shook the controller like a different one, because the rules count guns from 1 and the rumble's table from 0. Its tests had the same mistake and so agreed. *Ruled out:* changing the number itself, because sounds and shared trips read it too.
+
+### 2026-12-29 · [PR 186](https://github.com/imperialfox/return-of-the-dodo/pull/186) · Messages off the test room's tabs
+Merged 10:15. Commit `b54111c`. Design round. On a phone a message lay over two tabs. With a controller, the buttons for placing things were named in plain words and are now drawn as buttons.
+
+### 2026-12-29 · [PR 184](https://github.com/imperialfox/return-of-the-dodo/pull/184) · Shorter test runs, and lamplight at dusk
+Merged 10:11. Commit `37efdcb`.
+- **What.** [PR 181](https://github.com/imperialfox/return-of-the-dodo/pull/181): tests draw fewer pictures, and a feature takes at most four of GitHub's machines (D80). [PR 176](https://github.com/imperialfox/return-of-the-dodo/pull/176): houses with a lamp glow from their windows at dusk. The glow never depends on who is inside.
+- **Why.** Eight pull requests had shared twenty machines, and the full run for PR 175 had to queue.
+
+### 2026-12-29 · [PR 183](https://github.com/imperialfox/return-of-the-dodo/pull/183) · Changelog update
+Merged 10:02. Commit `05d4670`.
 
 ### 2026-12-29 · [PR 175](https://github.com/imperialfox/return-of-the-dodo/pull/175) · Hearing enemies, a new rumble, a bigger test room, and difficulty tweaks
 Merged 09:59. Commit `3c8791c`. Joins five pieces of work, so that they need one full test run instead of five.
@@ -749,7 +855,10 @@ Claude had offered doors that cost rupees for horde mode, which already had them
 An analysis Ivan had asked for found that finished features waited longest for the release tests: 78 of 97 minutes one evening. A change now runs the suites that cover it, and the full set runs once on the joined game. No test was dropped. The first joined update after that still came about 80 minutes after its first feature was ready, because late additions restarted the full run. Since then a batch closes when its full run starts.
 
 **D87. The next work goes in seven phases.** 2026-12-29 09:19, Ivan; the order was Claude's proposal.
-Smoother first, because that makes room for new looks. Then Steam Deck, looks that cost little, bigger looks such as water that reacts, deeper speed work that is kept only where it measurably helps, extras such as achievements and photo mode, and online saves last. Online saves need an account, so Ivan is asked again before that phase. Some things on the list turned out to be in the game already.
+Smoother first, because that makes room for new looks. Then Steam Deck, looks that cost little, bigger looks such as water that reacts, deeper speed work that is kept only where it measurably helps, extras such as achievements and photo mode, and online saves last. Online saves need an account, so Ivan is asked again before that phase. Some things on the list turned out to be in the game already. By 13:00 the first six phases were in. The speed work of the fifth kept one thing, helpers for loading, and dropped the rest after measuring.
+
+**D92. New wishes are placed in one list of priorities.** 2026-12-29 10:38, Ivan; the order was Claude's proposal.
+Ivan liked many small ideas for crowds, and wanted them sorted so that detail does not crowd out what the game needs. Enemies, new areas and speed come first, then crowds, then extras, and small details last. For each new wish Claude says where it belongs, and Ivan can always push one forward, as with the walls (D101). Work goes on down the list without asking.
 
 ### How it is built
 
@@ -928,6 +1037,7 @@ Ivan had asked what would make the view from above more sophisticated. Claude's 
 Ivan's are the rounds, the two lengths, turning on the power, the perks, the eggs with powers and the stamp that wipes everyone out. The dodo and its purse are kept apart from the real game. *Ruled out:* paying into the main game, because the mill would become the best place to earn; and the island's own mill, which has no loop to run and is needed by errands. It is for one player, because friends would first need a shared shop.
 *After playing, 21:19 to 21:56,* Ivan asked to see every enemy, a boss every few shifts, health that climbs in very small steps, lucky hits, fewer guns, a longer break now and then, each shift announced in big writing, and boars that can stun on any trip. These came in [PR 131](https://github.com/imperialfox/return-of-the-dodo/pull/131). "Crits only on hard mode" was read as horde mode, and Ivan was told. *Ruled out:* full bosses on the third shift, because half of the scripted players died there; they start with less health.
 *From 21:34 to 22:04,* having reached shift 16 and found it very easy to escape, Ivan asked for a crowd that can trap you, sticky grenades, eggs that feel special and show where they are, a narrow place with some risk in it, a laser sight, and an end that is more of a big deal, and said yes to four ideas for suspense. These came in [PR 139](https://github.com/imperialfox/return-of-the-dodo/pull/139). The mill was changed and no second map made, so that there is one place to balance. A roll gets through a thin row. Crowds grow slowly from 24 to 40, which was Claude's choice. *Offered and not taken up:* new tricks for the other enemies, and gun levels bought all night. *Turned down for now:* barrels that foul and need clearing.
+*On 29 December, 10:56 to 11:15,* Ivan played to the thirteenth shift and said what to change. The tough enemies of shift 5 died too fast. 9,830 rupees lay unspent on shift 9, and the Overseer could be had too early. Enemies ran a little too fast. Extra health should be something you build. Claude made that a syrup boiler, and the dodo gets rounder from it. The numbers and difficulty of the late shifts were right and stay. These came in [PR 203](https://github.com/imperialfox/return-of-the-dodo/pull/203). Ivan also asked for rare, slow crawlers, a small bonus for hits in a row, a bar that kills fill, and a little speed for kills close together, all "very, very subtle and very short". These came in [PR 211](https://github.com/imperialfox/return-of-the-dodo/pull/211). The hits and kills needed go up with the shift, so that bigger crowds do not make late shifts easier. *For later:* with friends, going down loses the extra health.
 
 **D67. Small jobs never run out, and have no timer.** 2026-12-28 20:27, picked by Ivan; the form was Claude's. Built in PR 116.
 The 16 errands end. Three small jobs hang at a time, and fresh ones come after a trip of 90 seconds. A job that is begun stays, because losing four of five rats would feel like a timer. *Ruled out:* swapping at the board, because a player could then pick only the easiest.
@@ -969,6 +1079,7 @@ Ivan asked for a line to type in, as Minecraft has, and for a better test room, 
 
 **D82. Players choose how much is drawn, and new looks may not quietly slow the game.** 2026-12-29 07:37 to 07:39, Ivan; the contents were Claude's. Built in PR 163.
 Ivan asked for levels from Saver, smooth on a phone without heating it, up to Max. Recent looks had added 28 to 46 % to a picture before anybody saw it, so every change to the looks is now timed against the version before. Going past that check needs a stated reason. Trees, cane and bushes are drawn at every level, because they hide things and the rules know them.
+*At 10:56* Ivan met lag in horde mode. It was not the game: Claude was running speed tests on the same Mac. Since then nothing is timed there while Ivan plays.
 
 **D83. Enemies show wear by rules laid over one model.** 2026-12-29, Ivan; the numbers were Claude's. Built in PR 161.
 Ivan wanted wear that never means redrawing an enemy when something changes, and added hats that can be shot off, and rain that soaks only those out in it. It was tried on the Clerk first. Ivan said it looked real good, which was read as a yes to the other eight. *Ruled out:* four versions of each enemy, which would be 36 models to redo at every change. All of it is for looks.
@@ -979,13 +1090,46 @@ Ivan wanted a smaller circle of light round the dodo, a slider for the dark beyo
 **D85. Enemies can be placed by ear, and the controller is felt properly.** 2026-12-29 09:10, Ivan; the choices were Claude's. Built in PRs 169 and 170.
 Up the screen counts as in front, because the player looks at the screen and not through the dodo's eyes. Trackers never murmur, since quiet is how they work. Other players get no louder steps, to stay fair. For the rumble, a browser plays one effect at a time and a new one cuts off the last, so everything felt is mixed first. The slider became four choices, because with a controller the slider could not be reached. *Ruled out:* a constant hum for weather or engines, which tires the hands.
 
+**D90. The map comes in three styles, the ship's scanner first.** 2026-12-29 09:47 to 10:05, Ivan; the drawings were Claude's. Built in PR 191.
+Ivan felt the map needed care and asked to see styles before anything was built. Claude showed four and recommended the painted island. Ivan kept three as choices, with the scanner as the usual one, because a dodo that has travelled back in time would have such a thing. *Dropped:* the explorer's chart. *Ruled out:* shipping the maps as pictures, which would go out of date when the island changes.
+
+**D91. Four areas in all, and the next two are the Wrecked Ship and the Mangrove Swamp.** 2026-12-29 10:19, Ivan.
+More than four would be a lot to fill. The ship is to be hard and has to be earned. Both are named at the hatch and cannot be entered. That is how Claude read "placeholder", and Ivan was told. *Set aside:* a harbour town and a volcanic crater. Rough plans for both areas were shown to Ivan, and nothing is built before one is picked.
+
+**D93. Enemies get better at hunting, without a new system.** 2026-12-29 10:06 to 10:10, Ivan; the selection was Claude's. Built in PR 199.
+Ivan brought a long plan for finding paths and asked whether it had merit. Claude advised taking about a third: searching properly, getting unstuck, ground that matters, and coming from the side. Ivan agreed. *Ruled out:* rebuilding the whole system, which is meant for far bigger maps. Enemies out of sight still do not cheat. Robots got home about as often as before.
+
+**D94. Guns look close to real old ones.** 2026-12-29 10:42 to 11:28, Ivan; the models were Claude's. Built in PR 213.
+Done like the enemies: one gun first, in three versions. Ivan wanted the old Company in them, with brass, wood and engraving, first chose the half way version and a minute later the one closest to life, for all six. Barrels are a touch thicker than real ones, which would vanish from the play camera. *For later:* modern variants.
+
+**D95. The dodo is brought up to the enemies.** 2026-12-29 11:17 to 12:11, Ivan. Built in PR 212, the first of three passes.
+Next to the redrawn enemies the hero looked plain. Ivan asked for three passes and to approve the first, then for other colours and a cuter lean, and mixed the usual look on a page: Vanilla, with bigger eyes and a baby face. A menu to change it in the game is built ([PR 223](https://github.com/imperialfox/return-of-the-dodo/pull/223)) and waits for a yes. Only eight colours for now. It changes looks, never how easy the dodo is to hit.
+
+**D96. Rounds and health move into one tidy row.** 2026-12-29 11:19 to 11:49, Ivan; the drawings were Claude's. Built in PRs 206 and 215.
+Ivan wanted the rounds in the first two places of the hotbar, in place of the gun panel. For health Ivan looked at five designs and then seven mixtures, and asked for a switch between three, with the tail feather as the usual one.
+
+**D97. A page in the game says what is new, called the Ship's Log.** 2026-12-29 11:18 to 11:20, Ivan. Built in PR 205.
+Ivan picked the name from three. *Ruled out:* opening it by itself, which would stand between the player and the game; and making it from this log, which is written for whoever builds the game.
+
+**D98. Photo mode, medals, and a page to make the game easier to play.** 2026-12-29 09:19, agreed by Ivan as a phase (D87); the form was Claude's. Built in PR 219.
+Medals and the settings page extend what was there (D62) and start no second system, and medals still pay nothing. Sounds can be shown in words, but only those the player could have heard. The slower pace is off on shared trips and in horde mode. The camera stays close to the dodo, so that photographs are no way to scout.
+
+**D99. Sneaking becomes a way to play.** 2026-12-29 12:27 to 12:30, Ivan; the rules were Claude's. *First half built in PR 227, not merged.*
+From a list of ideas in the manner of the Hitman games Ivan picked disguises, a better sign of being noticed, places to hide and distractions, then darkness with lanterns to blow out, and ground that makes noise. Until then being seen usually meant a fight. Hiding is all or nothing, so that it can be trusted. Disguises come next. *Not picked:* hiding bodies, and walking with a flock.
+
+**D100. Ivan can colour the picture, on top of the game's own colours.** 2026-12-29 11:47 to 12:33, Ivan; the form was Claude's. *Built in PR 226, not merged.*
+A panel with steps in a row, sliders and a line to compare, as in film grading. It starts with the look Ivan made on a mock-up. Film grain shows from the High level up, with a switch. On Ivan's Mac all of it took 0.6 % of a picture's time.
+
+**D101. The dodo reacts to walls.** 2026-12-29 12:37, Ivan; the details were Claude's. *Built in PR 225, not merged.*
+It bumps, pushes, slides and leans. Ivan first placed this among the small details and then moved it forward. All of it is looks, sound and rumble. *Ruled out:* enemies hearing a bump, which would punish a slip of the thumb. Peeking round corners comes after sneaking.
+
 **D86. The difficulty keeps its three levels, with tweaks on top.** 2026-12-29 09:18, Ivan; the choice of tweaks was Claude's. Built in PR 171.
 Enemy health, damage taken, how soon enemies notice and how well they aim can each be set from half to one and a half. They sit where the level is chosen. Whoever starts a shared trip decides for all. Horde mode leaves them out, so that its records can be compared.
 
-**D88. A save moves between devices by QR code or a typed one.** 2026-12-29 09:17, Ivan; the form was Claude's. *Built in PR 174, not merged.*
+**D88. A save moves between devices by QR code or a typed one.** 2026-12-29 09:17, Ivan; the form was Claude's. Built in PR 174.
 Ivan asked for a QR code with a code to type below it. A whole save is too long for either, so it travels through the private page's own storage, for a day at most, and the codes only point the way. Nothing is replaced until the player chooses. *Ruled out:* a camera inside the game, which needs a new permission.
 
-**D89. New players learn by a short guided first trip.** 2026-12-29 09:18, Ivan; the lesson was Claude's. *Built in PR 177, not merged.*
+**D89. New players learn by a short guided first trip.** 2026-12-29 09:18, Ivan; the lesson was Claude's. Built in PR 177.
 Ivan asked for help in the way Escape from Tarkov and Escape from Duckov give it. Both open with a short mission that teaches by doing, and then introduce the base. The words, places and tone here are the game's own. Losing on that trip costs nothing, and it is never forced on an existing save.
 
 **D73. One page for playing alone and together.** 2026-12-28, asked by Ivan. In place since 20:28.
@@ -994,12 +1138,11 @@ The separate page for two stays as it was and gets no more updates, and what was
 ## Open questions
 - **How does it run on an iPhone?** The main mobile target. Raids recorded after PR 85 ran at 45 to 50 pictures a second at half sharpness. PR 117 should bring that to about 60 with a softer picture, and the turned camera may cost some of it. Neither has been recorded there yet. On the Mac Ivan's recordings show a steady 60 pictures a second ([PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md)).
 - **Is it too hard?** Scripted bots win about 2 raids in 12, which says little about people. Ivan has been asked and has not said yet.
-- **What does it sound like?** Nobody has reported on it, including how the recorded guns and music sit with the rest.
+- **What does it sound like?** Ivan has asked for a thinner shift bell and a tick for hits. Nobody has reported on the rest, including how the recorded guns and music sit with it.
 - **Which branch does GitHub show first?** Still an old working branch, not `main`. Only Ivan can change it, and has been asked.
 - **Are enemy throws, gun parts and the Chief Bailiff fair?** All pass tests. No person has reported on any of them.
 - **How often should keys drop?** Needs people playing.
 - **What do people ask the wiki?** Its search was taught with questions Claude thought of. Real ones will differ.
-- **Can the dodo's gun be seen from play distance?** [ART_DIRECTION.md](ART_DIRECTION.md) still lists it as hard to see.
 - **Do the colours work for people who see them differently?** There are settings for it since PR 96, held apart by a test. Nobody has tried them.
 - **Are the highlands, the Tracker and the Cartographer fair?** Robots get home from 54 % of trips there since the Cartographer came. No person has reported.
 - **Will friends join at a public address?** Four players need the game and a relay outside the private page, and a free account of Ivan's. Claude recommended it at 14:39. Ivan has not answered that, and said of servers in general that they can wait.
@@ -1008,10 +1151,11 @@ The separate page for two stays as it was and gets no more updates, and what was
 - **Do borrowed gear, insurance and the trader's better prices make the game too easy?** Robots use none of them. No person has reported.
 - **Is the zoom right?** Its speed and limits have not been reported on.
 - **Which other game modes, if any?** Horde mode is built (D66). A duel and escorting the hen are written down as ideas, and not approved to build.
-- **How big should the crowds in horde mode get?** Today 24 are up at once. They grow to 40 from the ninth shift, which was Claude's choice, and Ivan has not said. The rules hold about 300 on a test machine; a real graphics card has not been measured.
-- **Is horde mode the right difficulty now?** Ivan found the first version very easy to escape. Scripted players reach the seventh shift on average. No person has reported on the solid crowds.
+- **Is horde mode still the right difficulty?** Ivan found shifts 9 to 13 right on 29 December, focused and strategic. Money, health, pace and crowds have changed since, and nobody has reported on the result.
 - **What runs while Ivan sleeps?** Asked at 23:29. Claude offered a plan with hourly checks and a morning summary, and it waits for a yes.
-- **How should the island map look?** Asked about at 09:47. Claude mocked up four styles: an explorer's chart, a painted island, a stolen Company map and a ship's scanner, and recommends the painted island. Waiting for Ivan.
+- **Which plan for the Wrecked Ship and the Mangrove Swamp?** Two of each were shown to Ivan at 10:58. Claude recommends two wrecks on one reef, and a village on stilts.
+- **How hard should it be to get home?** A look at other extraction games found that most make you cross the map to leave. Here one start is eight seconds' run from a free way out. Claude suggested shutting the way out nearest to the start. Ivan has not answered.
+- **Should a perfectly timed roll be rewarded?** Today it only gives a sign.
 - **How do the new looks run on an iPhone, and in a crowd on the Mac?** Not measured. Ivan has a speed test page to run on both.
 - **Where might more sounds come from?** Ivan asked at 09:59 to keep one tool in mind that makes sounds on their own Mac. Nothing is decided.
 - **Does the turned camera feel right, and run well under thick trees?** Not reported on yet.

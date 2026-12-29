@@ -4,7 +4,7 @@
 The hatch leads to two places. This page is the Cane Coast; the other is [the Ebony Highlands](highlands.md). The sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
 
 ## Reading the map
-<!-- also: where am i lost find my way arrow marker marked navigate direction which way north south compass turned tilted angle rotated style styles scanner radar painted painting company survey change map look rings -->
+<!-- also: where am i lost find my way arrow marker marked navigate direction which way north south compass turned tilted angle rotated style styles scanner radar painted painting company survey change map look rings scan percent percentage complete -->
 
 The Map control opens it, and the trip goes on while you look. The map is turned the way your view is: up the screen is up the map, and the small N shows north. The arrow is you, pointing the way you face. A door sign marks each way out, a red skull is what you left when you died, a gold padlock is a door you have the key for, and a wheel is an [engine](places.md) you can start.
 
@@ -59,9 +59,9 @@ Crabs and gulls keep to the coast. Butterflies and dragonflies are out in fair w
 A bush that shakes by itself is the one thing to watch. Mostly it is a lizard, and it runs out. If nothing runs out, somebody you cannot see may be within 13 metres. It is never another dodo.
 
 ## Footprints
-<!-- also: footprint footprints prints tracks sand mud paw hoof -->
+<!-- also: footprint footprints prints tracks sand mud paw hoof fade wash vanish trail -->
 
-Everybody leaves footprints in sand, and in mud after rain: a bird's foot for a dodo, paws for most of the staff, hooves for the boars. Read them to see who went by. No enemy reads yours. A [Tracker](company.md) follows where you walked on any ground, prints or none.
+Everybody leaves footprints in sand, and in mud after rain: a bird's foot for a dodo, paws for most of the staff, hooves for the boars. Read them to see who went by. A print is worn away after two and a half minutes, sooner in rain, and a wave takes it at once. When dodos can hurt each other, the others leave none for you to follow. No enemy reads yours. A [Tracker](company.md) follows where you walked on any ground, prints or none.
 
 ## Locked rooms
 <!-- also: locked door key vault secret shed museum pay office open unlock -->
