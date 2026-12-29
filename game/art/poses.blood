@@ -390,6 +390,10 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     if rock.far > 0.0 { c.rocks[i].far = if mood == .Dead || rock.far < 0.004 { 0.0 } else { sim.mix(rock.far, 0.0, sim.ease(9.0, dt)) } }
     let heavy: f32 = if sim.is_boss(kind) || sim.tusked(kind) { 0.4 } else { 1.0 }
     let root = M.at(x, y + hop, z).yaw(rock.yaw).pitch(rock.far * heavy).yaw(s.mobs[i].yaw - rock.yaw)
+    if c.ape > 0 {
+        if kind == sim.CHIEF || kind == sim.BOAR { c.hog(kind == sim.CHIEF, c.ape < 10, k, if kind == sim.CHIEF { root.size(1.5) } else { root }, mood, gait, ph, fall, t, s.mobs[i].t, kind == sim.CHIEF && s.mobs[i].stamping(), hurt); return }
+        if kind == sim.TRACKER { c.tracker(c.ape < 10, k, root, mood, gait, ph * 1.5, fall, t, s.mobs[i].t, hurt); return }
+    }
     if kind == sim.CHIEF { c.boar(tinted(k, 0xd8c8c0), root.size(1.5), mood, gait, ph, fall, t, s.mobs[i].t, 1, s.mobs[i].stamping(), hurt); return }
     if kind == sim.TRACKER { c.mongoose(k, root, mood, gait, ph * 1.5, fall, t, s.mobs[i].t, hurt); return }
     if kind == sim.BOAR { c.boar(k, root, mood, gait, ph, fall, t, s.mobs[i].t, 0, false, hurt); return }
@@ -400,9 +404,11 @@ pub fn Scene.mob(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f
     let ape = kind == sim.MACAQUE
     let aim = s.mobs[i].aim
     let alert = mood == .Combat || mood == .Search || mood == .Investigate
-    if ape && c.ape > 0 {
+    if c.ape > 0 {
         let load: f32 = if s.mobs[i].reload > 0.0 { 0.7 + (t * 10.0).sin() * 0.1 } else { 0.0 }
-        c.macaque(c.ape % 10, c.ape < 10, k, root, mood, gait, ph, fall, t, aim, hurt, load, gun_model(sim.gun_no(sim.breed(kind).gun)), i % 2 == 0)
+        let v = if ape { c.ape % 10 } else if kind == sim.CLERK { 4 } else if kind == sim.AUDITOR { 5 } else if kind == sim.TEMP { 6 } else if kind == sim.FACTOR { 7 } else { 8 }
+        let gun = sim.gun_no(sim.breed(kind).gun)
+        c.folk(v, c.ape < 10, k, root, mood, gait, ph, fall, t, aim, hurt, load, gun_model(if gun > 0 { gun } else { 1 }), i % 2 == 0, s.mobs[i].t)
         return
     }
     root = root.size(size)

@@ -1,0 +1,588 @@
+/// The Company's rats, sculpted: 4 the Clerk, 5 the Auditor, 6 the Temp, 7 the Factor, 8 the Cartographer.
+/// One rat under all of them; what tells them apart is build, coat, hat and what they carry. They move by `Scene.folk`.
+namespace art
+
+priv const CLOTH_WHITE: u32 = 0xcbbd9f
+priv const LEATHER: u32 = 0x6b4226
+
+/// What one of them wears.
+priv struct Garb {
+    pub fur: u32, pub pale: u32, pub skin: u32
+    pub coat: u32, pub dark: u32, pub trim: u32
+    pub legs: u32, pub boots: u32
+    /// How wide it is, and how far the coat comes down from the hips.
+    pub fat: f32, pub hem: f32
+}
+
+priv fn garb(v: u32) -> Garb {
+    if v == 4 { Garb { fur: 0x8d7b6a, pale: 0xc4b49e, skin: 0xd99a8a, coat: 0x687040, dark: 0x4f552d, trim: 0x7b8252, legs: 0x473d30, boots: 0x33271f, fat: 1.0, hem: 0.175 } }
+    else if v == 5 { Garb { fur: 0x978d82, pale: 0xc9c0b2, skin: 0xd99a8a, coat: 0x2c3044, dark: 0x1d202e, trim: 0x3a3f56, legs: 0x2f2b2c, boots: 0x1f1b1b, fat: 0.90, hem: 0.27 } }
+    else if v == 6 { Garb { fur: 0x947f69, pale: 0xcdbda5, skin: 0xe0a294, coat: 0xa68e66, dark: 0x846f4c, trim: 0xb59f78, legs: 0x5c4e3e, boots: 0xd99a8a, fat: 0.94, hem: 0.185 } }
+    else if v == 7 { Garb { fur: 0x7c6a5b, pale: 0xb8a690, skin: 0xd08e7e, coat: 0x8f2028, dark: 0x6d161d, trim: 0xc0892c, legs: 0x35302f, boots: 0x231c1b, fat: 1.32, hem: 0.21 } }
+    else { Garb { fur: 0x957f68, pale: 0xc7b69d, skin: 0xd99a8a, coat: 0x246661, dark: 0x184a47, trim: 0xc0892c, legs: 0x4e4132, boots: 0x5a3a24, fat: 0.93, hem: 0.24 } }
+}
+
+pub fn rat(v: u32) -> Ape {
+    let g = garb(v)
+    let q = Ape { size: 1.08, hip: 0.345, leg_x: 0.085, thigh: 0.155, shin: 0.14, ankle: 0.05, arm_x: 0.185, arm_y: 0.375, upper: 0.175, fore: 0.185, neck: 0.425, neck_z: 0.03, lean: 0.06, tail_y: -0.02, tail_z: -0.12, grip_x: -0.12, grip_y: 0.60, grip_z: 0.29, reach: 0.16, long: false, heft: 0.45, head: 1.0, skirt: true }
+    if v == 5 { q.size = 1.16; q.hip = 0.40; q.thigh = 0.185; q.shin = 0.165; q.arm_x = 0.172; q.grip_y = 0.66; q.grip_z = 0.27; q.reach = 0.26; q.heft = 0.2 }
+    if v == 6 { q.size = 0.98; q.head = 1.08; q.lean = 0.10; q.heft = 0.3 }
+    if v == 7 { q.size = 1.52; q.hip = 0.36; q.leg_x = 0.115; q.arm_x = 0.243; q.neck_z = 0.045; q.grip_x = -0.16; q.grip_z = 0.35; q.lean = 0.02; q.heft = 1.0; q.reach = 0.24 }
+    if v == 8 { q.size = 1.52; q.hip = 0.40; q.thigh = 0.185; q.shin = 0.165; q.arm_x = 0.178; q.grip_y = 0.66; q.lean = 0.03; q.heft = 0.3 }
+    let _f = g.fat
+    q
+}
+
+pub fn Pen.rat_part(mut p: Pen, v: u32, part: u32) {
+    if part == BODY { p.rat_coat(v) }
+    else if part == HEAD { p.rat_face(v) }
+    else if part == TAIL { p.rat_tail(v) }
+    else if part == SKIRT { p.rat_skirt(v) }
+    else if part < TAIL { p.rat_limb(v, part) }
+}
+
+/// The body under the clothes, hips at the middle.
+priv fn rat_trunk(v: u32) -> Clay {
+    let f = garb(v).fat
+    let c = clay(if v == 7 { 0x3a322e } else { CLOTH_WHITE }, 0.93, 0.018)
+    c.twin = true
+    c.egg(0.0, 0.03, 0.0, 0.165 * f, 0.14, 0.150 * f, 0.0)
+    c.egg(0.0, 0.22, 0.005, 0.165 * f, 0.20, 0.150 * f, 0.10)
+    if v == 7 { c.egg(0.0, 0.11, 0.055, 0.19, 0.17, 0.175, 0.08) }
+    c.egg(0.105 * f, 0.345, 0.0, 0.082, 0.072, 0.080, 0.07)
+    c.bone(0.0, 0.34, 0.0, 0.10 * f, 0.0, 0.43, 0.025, 0.088, 0.05)
+    move c
+}
+
+/// Along +z from the middle until the skin: how far out it is at a height and a side.
+priv fn front_of(on: Clay, x: f32, y: f32) -> f32 {
+    let z: f32 = 0.45
+    for _j in 0..24u32 { z -= sim.clampf(on.off(x, y, z), -0.06, 0.06) * 0.85 }
+    z
+}
+
+/// A brass button on whatever is there.
+priv fn Pen.stud(mut p: Pen, k: M, on: Clay, out: f32, x: f32, y: f32, r: f32) { p.paint(GILT, 0.3); p.orb(k, x, y, front_of(on, x, y) + out, r, r, r * 0.6, 8) }
+
+priv fn Pen.rat_coat(mut p: Pen, v: u32) {
+    let k = p.m
+    let g = garb(v)
+    let f = g.fat
+    let body = rat_trunk(v)
+    let under = rat_trunk(v)
+    body.spot(0.0, -0.08, 0.0, 0.16 * f, g.legs, 1.0)
+    // Open over the chest: narrow and buttoned for the staff, wide for those who have a waistcoat to show.
+    let wide = v >= 7
+    let vee: f32 = if wide { 0.105 } else if v == 6 { 0.075 } else { 0.082 }
+    let coat = body.over(0.020, g.coat, 0.93, 0.0155)
+    coat.block(0.0, 0.17, 0.0, 0.7, 0.235, 0.7, 0.01, 0.012)
+    coat.trim()
+    if wide {
+        coat.block(0.0, 0.16, 0.30, 0.052 * f, 0.5, 0.23, 0.02, 0.012)
+        coat.cut()
+    }
+    coat.m = M.at(0.0, 0.405, 0.20).roll(0.785)
+    coat.block(0.0, 0.0, 0.0, vee, vee, 0.17, 0.01, 0.012)
+    coat.cut()
+    coat.spot(0.0, 0.22, -0.2, 0.3, g.dark, 0.35)
+    let all: Vec<Clay> = []
+    // A rolled collar that runs down into the lapels, in one piece.
+    let collar = clay(g.trim, 0.9, 0.0125)
+    collar.twin = true
+    let low: (f32, f32) = if wide { (0.064 * f, 0.215) } else { (0.012, 0.268) }
+    let way: Vec<(f32, f32, f32, f32)> = [(0.0, 0.424, -0.082 * f, 0.021), (0.066 * f, 0.424, -0.060 * f, 0.021), (0.104 * f, 0.418, 0.010, 0.021)]
+    for (x, y, r) in [(0.088f32, 0.384f32, 0.024f32), (0.068, 0.340, 0.027)] { way.push((x * f, y, front_of(under, x * f, y) + 0.012, r)) }
+    way.push((low.0, low.1, front_of(under, low.0, low.1) + 0.014, 0.013))
+    for i in 0..way.len() - 1 { let (q, w) = (way[i], way[i + 1]); collar.bone(q.0, q.1, q.2, q.3, w.0, w.1, w.2, w.3, 0.012) }
+    let belt = band(body, 0.031, if v == 7 { 0x1f1b1b } else if v == 6 { g.dark } else { 0x4b2d1a }, 0.55, 0.000, 0.050, 0.0135)
+    if !wide {
+        // One side buttoned over the other.
+        let fold = body.over(0.028, g.coat, 0.93, 0.0125)
+        fold.twin = false
+        fold.block(0.016, 0.14, 0.2, 0.036, 0.170, 0.17, 0.008, 0.008)
+        fold.trim()
+        all.push(move fold)
+    } else {
+        // Gold down both edges.
+        let edge = body.over(0.029, g.trim, 0.45, 0.0110)
+        edge.block(0.060 * f, 0.125, 0.2, 0.010, 0.155, 0.17, 0.004, 0.004)
+        edge.trim()
+        all.push(move edge)
+    }
+    let flap = body.over(0.033, if wide { g.dark } else { g.trim }, 0.93, 0.0125)
+    flap.block(0.112 * f, 0.115, 0.2, 0.036, 0.017, 0.2, 0.008, 0.006)
+    flap.trim()
+    all.push(move coat)
+    all.push(move collar)
+    all.push(move belt)
+    all.push(move flap)
+    // A tie for the desk, a cravat for the bosses, a scarf of nobody's for the temp.
+    if v == 6 {
+        let scarf = clay(0x8a4a38, 0.95, 0.0135)
+        scarf.twin = true
+        scarf.egg(0.0, 0.400, 0.030, 0.118, 0.036, 0.108, 0.0)
+        all.push(move scarf)
+    } else if wide {
+        let frill = clay(0xe6dbc2, 0.95, 0.0125)
+        frill.twin = true
+        let z = front_of(under, 0.0, 0.36)
+        frill.egg(0.0, 0.390, z - 0.02, 0.046, 0.026, 0.034, 0.0)
+        frill.egg(0.020, 0.340, z + 0.002, 0.030, 0.036, 0.020, 0.02)
+        frill.egg(0.0, 0.290, z + 0.010, 0.032, 0.036, 0.018, 0.02)
+        all.push(move frill)
+    } else {
+        let tie = body.over(0.013, if v == 4 { 0x3a2f28 } else { 0x9c2f2b }, 0.8, 0.0105)
+        tie.block(0.0, 0.33, 0.2, 0.021, 0.075, 0.17, 0.006, 0.006)
+        tie.trim()
+        let knot = clay(if v == 4 { 0x3a2f28 } else { 0x9c2f2b }, 0.8, 0.0110)
+        knot.egg(0.0, 0.392, front_of(under, 0.0, 0.392) + 0.010, 0.025, 0.021, 0.018, 0.0)
+        all.push(move tie)
+        all.push(move knot)
+    }
+    if v == 4 {
+        // Two pouches on the belt: he has been told to expect trouble.
+        let pouch = clay(0x7a4c2b, 0.7, 0.0125)
+        pouch.twin = true
+        pouch.m = M.at(0.135, 0.018, 0.125).yaw(0.8)
+        pouch.block(0.0, 0.0, 0.0, 0.033, 0.034, 0.022, 0.010, 0.0)
+        pouch.block(0.0, 0.019, 0.004, 0.037, 0.018, 0.024, 0.009, 0.004)
+        all.push(move pouch)
+    }
+    if v == 5 {
+        // The satchel with everybody's figures in it, on a long strap.
+        let strap = body.over(0.040, LEATHER, 0.65, 0.0130)
+        strap.twin = false
+        strap.m = M.at(0.0, 0.20, 0.0).roll(-0.72)
+        strap.block(0.0, 0.0, 0.0, 0.6, 0.020, 0.6, 0.005, 0.008)
+        strap.trim()
+        let bag = clay(0x8a5730, 0.7, 0.0150)
+        bag.m = M.at(0.215, -0.045, -0.015).roll(0.10)
+        bag.block(0.0, 0.0, 0.0, 0.040, 0.080, 0.105, 0.018, 0.0)
+        let lid = clay(0x6f4425, 0.65, 0.0130)
+        lid.m = bag.m
+        lid.block(0.006, 0.040, 0.0, 0.044, 0.048, 0.112, 0.016, 0.0)
+        all.push(move strap)
+        all.push(move bag)
+        all.push(move lid)
+    }
+    if v == 7 {
+        let board = clay(GILT, 0.38, 0.0130)
+        board.twin = true
+        board.m = M.at(0.232, 0.462, 0.0).roll(-0.30)
+        board.egg(0.0, 0.0, 0.0, 0.092, 0.024, 0.082, 0.0)
+        board.egg(-0.055, 0.0, 0.0, 0.060, 0.020, 0.044, 0.02)
+        all.push(move board)
+        // The red sash of a very small navy.
+        let sash = body.over(0.041, 0x22283a, 0.7, 0.0130)
+        sash.twin = false
+        sash.m = M.at(0.0, 0.20, 0.0).roll(0.66)
+        sash.block(0.0, 0.0, 0.0, 0.6, 0.030, 0.6, 0.005, 0.008)
+        sash.trim()
+        all.push(move sash)
+    }
+    if v == 8 {
+        let straps = body.over(0.040, LEATHER, 0.7, 0.0130)
+        straps.block(0.115, 0.30, 0.0, 0.017, 0.16, 0.6, 0.006, 0.010)
+        straps.trim()
+        let bag = clay(0x8d6b41, 0.95, 0.0165)
+        bag.twin = true
+        bag.block(0.0, 0.195, -0.220, 0.130, 0.135, 0.075, 0.050, 0.0)
+        let lid = clay(0xa07d4f, 0.95, 0.0145)
+        lid.twin = true
+        lid.block(0.0, 0.285, -0.226, 0.138, 0.045, 0.085, 0.032, 0.0)
+        let pocket = clay(0x7d5d37, 0.95, 0.0135)
+        pocket.twin = true
+        pocket.block(0.0, 0.145, -0.300, 0.085, 0.052, 0.026, 0.020, 0.0)
+        all.push(move straps)
+        all.push(move bag)
+        all.push(move lid)
+        all.push(move pocket)
+    }
+    all.push(move body)
+    p.cast(all)
+    p.m = k
+    if wide {
+        for i in 0..3u32 { p.stud(k, under, 0.003, 0.0, 0.085 + i.to_f32() * 0.065, if v == 7 { 0.015 } else { 0.012 }) }
+        for i in 0..3u32 { for s in [-1.0f32, 1.0] { p.stud(k, under, 0.024, s * 0.092 * f, 0.10 + i.to_f32() * 0.070, 0.012) } }
+    } else { for i in 0..3u32 { p.stud(k, under, 0.032, 0.028, 0.092 + i.to_f32() * 0.062, 0.0125) } }
+    p.buckle(k.go(0.0, 0.025, front_of(under, 0.0, 0.025) + 0.031), if v == 7 { 1.25 } else { 0.9 })
+    if v == 7 {
+        // Fringe on the shoulders, and one medal, awarded by himself.
+        p.paint(0xb07f28, 0.45)
+        for s in [-1.0f32, 1.0] { for i in 0..7u32 { let a = (i.to_f32() - 3.0) * 0.42; p.m = k.go(s * (0.232 + a.cos() * 0.080), 0.405 - a.cos() * 0.022, a.sin() * 0.074); p.tube(0.012, 0.014, 0.046, 6) } }
+        let z = front_of(under, 0.115, 0.27)
+        p.m = k
+        p.paint(0x2f5f8a, 0.8)
+        p.slab(0.115, 0.262, z + 0.018, 0.143, 0.300, z + 0.034, 0.004)
+        p.paint(GILT, 0.25)
+        p.orb(k, 0.129, 0.246, z + 0.026, 0.021, 0.021, 0.008, 10)
+    }
+    if v == 8 {
+        // Maps, rolled, and more of them than any island needs.
+        let rolls: [(f32, f32, f32, f32); 4] = [(-0.075, -0.215, 0.26, 0.16), (0.010, -0.250, 0.33, -0.05), (0.080, -0.210, 0.23, -0.20), (-0.020, -0.180, 0.20, 0.05)]
+        for (x, z, h, tip) in rolls {
+            p.m = k.go(x, 0.27, z).roll(tip)
+            p.paint(0xcdbd94, 0.95)
+            p.tube(0.030, 0.030, h, 12)
+            p.paint(0xa89465, 0.95)
+            p.lathe([(0.021, h + 0.001), (0.0, h + 0.0015)], 12)
+            p.paint(0xb23a30, 0.7)
+            p.lathe([(0.030, h * 0.66), (0.0345, h * 0.66 + 0.012), (0.030, h * 0.66 + 0.024)], 12)
+        }
+    }
+    p.m = k
+}
+
+/// Half the skirt of a coat, the half on +x, hung from the hip so that it swings with the leg under it.
+priv fn Pen.rat_skirt(mut p: Pen, v: u32) {
+    let g = garb(v)
+    let rows: u32 = if p.coarse > 1.0 { 5 } else { 9 }
+    let cols: u32 = if p.coarse > 1.0 { 13 } else { 26 }
+    let gap: f32 = if v == 7 || v == 8 { 0.36 } else { 0.10 }
+    for side in 0..2u32 {
+        // The lining is the same cloth a little further in.
+        let inner = side == 1
+        let base = p.base()
+        for j in 0..=rows {
+            let t = j.to_f32() / rows.to_f32()
+            let y = 0.030 - (g.hem + 0.030) * t
+            for i in 0..=cols {
+                let u = i.to_f32() / cols.to_f32()
+                let a = gap + 0.05 * t + (sim.PI + 0.14 - gap) * u
+                let wave = (a * 6.0 + 0.6).sin() * 0.011 * t * t
+                let r = 0.022 + 0.052 * t.pow(0.8) + wave - (if inner { 0.010 } else { 0.0 })
+                let (rx, rz) = (0.160 * g.fat + r, (if v == 7 { 0.215 } else { 0.150 * g.fat }) + r)
+                let slope = (a * 6.0 + 0.6).cos() * 0.30 * t
+                let (nx, nz) = (a.sin() + a.cos() * -slope, a.cos() + a.sin() * slope)
+                let q: f32 = if inner { -1.0 } else { 1.0 }
+                p.paint(if inner { g.dark } else if j + 1 >= rows && v >= 7 { g.trim } else { g.coat }, 0.93)
+                p.ao = if inner { 0.45 } else { 0.62 + 0.38 * sim.sat(t * 3.0) }
+                let front: f32 = if v == 7 { sim.mix(0.150 * g.fat + r, rz, sim.sat(a.cos() + 0.3)) } else { rz }
+                p.vert(a.sin() * rx, y, a.cos() * front, nx * q, 0.22 * q, nz * q)
+            }
+        }
+        p.ao = 1.0
+        for j in 0..rows { for i in 0..cols { let a = base + j * (cols + 1) + i; p.quad(a, a + 1, a + cols + 2, a + cols + 1) } }
+    }
+}
+
+priv fn Pen.rat_limb(mut p: Pen, v: u32, part: u32) {
+    let g = garb(v)
+    let q = rat(v)
+    let fat: f32 = if v == 7 { 1.18 } else if v == 5 || v == 8 { 0.92 } else { 1.0 }
+    let all: Vec<Clay> = []
+    let c = clay(g.coat, 0.93, 0.0160)
+    if part == UPPER {
+        c.bone(0.0, 0.0, 0.0, 0.071 * fat, 0.0, 0.0 - q.upper, 0.0, 0.060 * fat, 0.0)
+        c.egg(0.0, -0.05, 0.0, 0.075 * fat, 0.09, 0.074 * fat, 0.03)
+        all.push(move c)
+    } else if part == FORE {
+        c.bone(0.0, 0.0, 0.0, 0.059 * fat, 0.0, 0.075 - q.fore, 0.0, 0.062 * fat, 0.0)
+        let cuff = clay(if v == 6 { g.dark } else { g.trim }, 0.9, 0.0130)
+        cuff.bone(0.0, 0.092 - q.fore, 0.0, 0.069 * fat, 0.0, 0.066 - q.fore, 0.0, 0.070 * fat, 0.0)
+        cuff.block(0.0, 0.080 - q.fore, 0.0, 0.2, 0.024, 0.2, 0.006, 0.008)
+        cuff.trim()
+        let hand = clay(g.skin, 0.8, 0.0115)
+        hand.fist(0.0 - q.fore, 0.86 * fat)
+        hand.bone(0.0, 0.070 - q.fore, 0.0, 0.036 * fat, 0.0, 0.0 - q.fore, 0.0, 0.040 * fat, 0.02)
+        all.push(move c)
+        all.push(move cuff)
+        all.push(move hand)
+    } else if part == THIGH {
+        c.hex = g.legs
+        c.bone(0.0, 0.0, 0.0, 0.080 * fat, 0.0, 0.0 - q.thigh, 0.0, 0.066 * fat, 0.0)
+        all.push(move c)
+    } else {
+        let y = 0.0 - q.shin - q.ankle
+        if v == 6 {
+            // Bare feet: shoes are for permanent staff.
+            c.hex = g.legs
+            c.bone(0.0, 0.0, 0.0, 0.064, 0.0, 0.035 - q.shin, 0.0, 0.056, 0.0)
+            let f = clay(g.skin, 0.8, 0.0125)
+            f.bone(0.0, 0.03 - q.shin, 0.0, 0.032, 0.0, y + 0.03, 0.0, 0.034, 0.0)
+            f.egg(0.0, y + 0.022, 0.045, 0.044, 0.030, 0.078, 0.02)
+            for i in 0..3u32 { let t = i.to_f32() - 1.0; f.egg(t * 0.029, y + 0.017, 0.118 - t * t * 0.012, 0.0165, 0.018, 0.034, 0.010) }
+            f.block(0.0, y + 0.2, 0.0, 0.3, 0.2, 0.3, 0.002, 0.010)
+            f.trim()
+            all.push(move f)
+        } else {
+            c.hex = g.boots
+            c.rough = 0.55
+            c.bone(0.0, 0.0, 0.0, 0.064 * fat, 0.0, 0.0 - q.shin, 0.0, 0.052 * fat, 0.0)
+            c.egg(0.0, y + 0.040, 0.050, 0.056 * fat, 0.044, 0.098 * fat, 0.04)
+            c.block(0.0, y + 0.2, 0.0, 0.3, 0.2, 0.3, 0.004, 0.010)
+            c.trim()
+            let top = clay(if v == 7 { GILT } else { g.legs }, if v == 7 { 0.4 } else { 0.93 }, 0.0135)
+            // Trousers tucked in, or a turned-down top with a gold line.
+            let to: f32 = if v == 7 || v == 8 { -0.010 } else { -0.062 }
+            top.bone(0.0, 0.0, 0.0, 0.069 * fat, 0.0, 0.0 - q.shin, 0.0, 0.064 * fat, 0.0)
+            top.block(0.0, 0.2 + to, 0.0, 0.3, 0.2, 0.3, 0.006, 0.008)
+            top.trim()
+            all.push(move top)
+        }
+        all.push(move c)
+    }
+    p.cast(all)
+}
+
+priv fn Pen.rat_tail(mut p: Pen, v: u32) {
+    let g = garb(v)
+    p.paint(g.skin, 0.75)
+    let w: f32 = if v == 7 { 1.25 } else { 1.0 }
+    // Out from under the coat, down, and up again at the tip.
+    let low: f32 = if v == 5 || v == 8 { -0.07 } else { 0.0 }
+    p.rope([(0.0, 0.0, 0.05, 0.036 * w), (0.0, -0.10 + low * 0.5, -0.09, 0.034 * w), (0.0, -0.20 + low, -0.22, 0.029 * w), (0.0, -0.225 + low, -0.38, 0.023 * w), (0.0, -0.165 + low, -0.54, 0.016 * w), (0.0, -0.05 + low, -0.64, 0.009 * w)], if p.coarse > 1.0 { 4 } else { 7 }, if p.coarse > 1.0 { 8 } else { 14 })
+}
+
+/// Pivot at the neck.
+priv fn Pen.rat_face(mut p: Pen, v: u32) {
+    let k = p.m
+    let g = garb(v)
+    let skull = clay(g.fur, 0.92, 0.0145)
+    skull.twin = true
+    skull.fur = 0.7
+    skull.egg(0.0, 0.180, -0.010, 0.158, 0.152, 0.158, 0.0)
+    let jowl: f32 = if v == 7 { 1.22 } else if v == 5 || v == 8 { 0.94 } else { 1.0 }
+    skull.egg(0.062 * jowl, 0.105, 0.045, 0.094 * jowl, 0.084 * jowl, 0.105, 0.07)
+    skull.bone(0.0, 0.118, 0.095, 0.090, 0.0, 0.092, 0.232, 0.046, 0.08)
+    // Soft brows, level.
+    skull.bone(0.045, 0.226, 0.122, 0.020, 0.110, 0.218, 0.085, 0.020, 0.040)
+    skull.egg(0.080, 0.170, 0.140, 0.036, 0.034, 0.030, 0.018)
+    skull.cut()
+    skull.spot(0.0, 0.045, 0.200, 0.170, g.pale, 0.95)
+    skull.spot(0.065, 0.040, 0.050, 0.110, g.pale, 0.8)
+    skull.spot(0.0, 0.095, 0.275, 0.050, 0xd9a99a, 0.8)
+    let bare = skull.over(0.0, 0, 0.9, 0.0145)
+    let nose = clay(0xd07f74, 0.4, 0.0085)
+    nose.twin = true
+    nose.egg(0.0, 0.106, 0.276, 0.024, 0.019, 0.019, 0.0)
+    nose.egg(0.013, 0.099, 0.281, 0.013, 0.012, 0.013, 0.010)
+    let lid = clay(0x7b6858, 0.85, 0.0085)
+    lid.twin = true
+    lid.m = M.at(0.080, 0.170, 0.1255).yaw(0.62)
+    lid.egg(0.0, 0.0, 0.0, 0.0375, 0.0375, 0.0315, 0.0)
+    lid.block(0.0, if v == 5 { 0.107 } else { 0.115 }, 0.0, 0.2, 0.1, 0.2, 0.002, 0.004)
+    lid.trim()
+    let ear = clay(g.fur, 0.85, 0.0125)
+    ear.twin = true
+    // Flat hats push them out and back; that is where they show from above.
+    ear.m = M.at(0.158, 0.262, -0.045).yaw(0.42).roll(-0.62)
+    let e: f32 = if v == 7 { 0.86 } else { 1.0 }
+    ear.egg(0.0, 0.0, 0.0, 0.088 * e, 0.098 * e, 0.028, 0.0)
+    ear.egg(-0.018, -0.075, 0.0, 0.040, 0.050, 0.028, 0.030)
+    ear.egg(0.003, 0.004, 0.036, 0.068 * e, 0.077 * e, 0.032, 0.012)
+    ear.cut()
+    let shell = ear.m.go(0.003, 0.004, 0.012)
+    ear.spot(shell.x, shell.y, shell.z, 0.096 * e, g.skin, 0.95)
+    let all: Vec<Clay> = []
+    all.push(move skull)
+    all.push(move nose)
+    all.push(move lid)
+    all.push(move ear)
+    p.rat_hat(v, mut all)
+    p.cast(all)
+    p.m = k
+    p.pelt(bare, 0.0, 0.10, 0.02, 0.16 * jowl, 0.11, 0.15, 44, 0.048, 0x6f6055, g.pale, 0.6, -0.55, 0.45, 0.42, 91)
+    p.glare(k, 0.080, 0.170, 0.1250, 0.0335, if v == 7 { 0x8a5a1e } else if v == 5 { 0x4d6a6c } else { 0x5e3a22 })
+    // A small level mouth, and the two teeth nobody can hide.
+    p.m = k
+    p.paint(0x6a4038, 0.8)
+    p.limb([(-0.040, 0.070, 0.236, 0.003), (-0.022, 0.064, 0.262, 0.0045), (0.0, 0.069, 0.273, 0.0045), (0.022, 0.064, 0.262, 0.0045), (0.040, 0.070, 0.236, 0.003)], 6)
+    p.limb([(0.0, 0.090, 0.283, 0.004), (0.0, 0.070, 0.273, 0.004)], 5)
+    p.paint(0xefe6cc, 0.4)
+    p.slab(-0.0135, 0.038, 0.256, -0.001, 0.066, 0.268, 0.003)
+    p.slab(0.001, 0.038, 0.256, 0.0135, 0.066, 0.268, 0.003)
+    p.paint(0xe8e2d4, 0.7)
+    for s in [-1.0f32, 1.0] { for i in 0..3u32 {
+        p.m = k.go(s * 0.036, 0.092, 0.225).yaw(s * (1.05 + i.to_f32() * 0.20)).pitch(-0.12 + i.to_f32() * 0.15)
+        p.slab(-0.0016, 0.0, 0.0, 0.0016, 0.0032, 0.165, 0.0008)
+    } }
+    p.m = k
+    p.rat_trinkets(v)
+    p.m = k
+}
+
+/// The sculpted part of a hat, cast with the head so that it presses on the ears.
+priv fn Pen.rat_hat(p: Pen, v: u32, mut all: Vec<Clay>) {
+    let _c = p.coarse
+    if v == 4 {
+        // A peaked cap: soft crown wider than the band.
+        let at = M.at(0.0, 0.262, -0.005).pitch(-0.10)
+        let crown = clay(0x5c6a3a, 0.95, 0.0150)
+        crown.twin = true
+        crown.m = at
+        crown.egg(0.0, 0.072, 0.0, 0.196, 0.052, 0.190, 0.0)
+        crown.egg(0.0, 0.084, 0.030, 0.150, 0.050, 0.140, 0.04)
+        let band = clay(0x3b4526, 0.9, 0.0130)
+        band.twin = true
+        band.m = at
+        band.egg(0.0, 0.020, 0.0, 0.163, 0.300, 0.163, 0.0)
+        band.block(0.0, 0.022, 0.0, 0.4, 0.034, 0.4, 0.004, 0.006)
+        band.trim()
+        let peak = clay(0x2a2320, 0.35, 0.0120)
+        peak.twin = true
+        peak.m = at.go(0.0, 0.002, 0.105).pitch(0.26)
+        peak.egg(0.0, 0.0, 0.0, 0.135, 0.015, 0.122, 0.0)
+        all.push(move crown)
+        all.push(move band)
+        all.push(move peak)
+    } else if v == 7 {
+        // The bicorne, worn crosswise so that it is as wide as he is.
+        let at = M.at(0.0, 0.285, -0.010).pitch(-0.08)
+        let fan = clay(0x232a3e, 0.85, 0.0165)
+        fan.twin = true
+        fan.m = at
+        fan.egg(0.0, 0.010, 0.0, 0.155, 0.115, 0.145, 0.0)
+        fan.egg(0.0, 0.015, -0.040, 0.320, 0.215, 0.042, 0.05)
+        fan.egg(0.0, 0.005, 0.055, 0.300, 0.150, 0.040, 0.05)
+        fan.block(0.0, 0.2, 0.0, 0.6, 0.2, 0.6, 0.01, 0.015)
+        fan.trim()
+        let gold = clay(GILT, 0.4, 0.0125)
+        gold.twin = true
+        gold.m = at
+        gold.egg(0.0, 0.005, 0.055, 0.312, 0.162, 0.034, 0.0)
+        gold.block(0.0, 0.2, 0.0, 0.6, 0.2, 0.6, 0.01, 0.006)
+        gold.trim()
+        gold.egg(0.0, 0.0, 0.100, 0.284, 0.136, 0.060, 0.004)
+        gold.cut()
+        all.push(move fan)
+        all.push(move gold)
+    } else if v == 8 {
+        // Cocked on three sides.
+        let at = M.at(0.0, 0.275, -0.010).pitch(-0.08)
+        let hat = clay(0x1f5753, 0.88, 0.0135)
+        hat.twin = true
+        hat.m = at
+        hat.egg(0.0, 0.020, 0.0, 0.158, 0.130, 0.155, 0.0)
+        for i in 0..3u32 {
+            hat.m = at.yaw(i.to_f32() * 2.0943952 + sim.PI).go(0.0, 0.055, 0.150).pitch(-1.05)
+            hat.egg(0.0, 0.0, 0.0, 0.195, 0.027, 0.075, 0.03)
+        }
+        all.push(move hat)
+    }
+}
+
+/// The hard and thin things on a head: brims, badges, glass and feathers.
+priv fn Pen.rat_trinkets(mut p: Pen, v: u32) {
+    let k = p.m
+    let seg: u32 = if p.coarse > 1.0 { 18 } else { 34 }
+    if v == 4 {
+        p.paint(GILT, 0.3)
+        p.m = k.go(0.0, 0.300, 0.176).pitch(1.40)
+        p.lathe([(0.0, 0.0), (0.026, 0.0), (0.026, 0.006), (0.018, 0.012), (0.0, 0.013)], 12)
+    } else if v == 5 {
+        let hat = k.go(0.0, 0.258, -0.010).pitch(-0.10)
+        p.m = hat
+        p.paint(0x20212b, 0.45)
+        p.lathe([(0.0, 0.012), (0.240, 0.004), (0.252, 0.012), (0.250, 0.022), (0.238, 0.026), (0.160, 0.022), (0.148, 0.030), (0.146, 0.10), (0.152, 0.24), (0.168, 0.315), (0.168, 0.324), (0.160, 0.330), (0.0, 0.324)], seg)
+        p.paint(0xa82a26, 0.8)
+        p.lathe([(0.149, 0.034), (0.1545, 0.038), (0.1530, 0.088), (0.148, 0.092)], seg)
+        // Spectacles: thin rims, and glass that catches the sky.
+        for s in [-1.0f32, 1.0] {
+            p.m = k.go(s * 0.082, 0.168, 0.166).yaw(s * 0.45).pitch(1.5707964)
+            p.paint(GILT, 0.25)
+            p.lathe([(0.043, 0.0), (0.0485, 0.0045), (0.043, 0.009), (0.0395, 0.0045), (0.043, 0.0)], 18)
+            p.paint(GILT, 0.3)
+            p.m = k
+            p.limb([(s * 0.122, 0.172, 0.150, 0.0035), (s * 0.150, 0.185, 0.080, 0.0035), (s * 0.160, 0.200, -0.02, 0.0035)], 5)
+        }
+        p.limb([(-0.040, 0.170, 0.186, 0.0035), (0.0, 0.180, 0.196, 0.0035), (0.040, 0.170, 0.186, 0.0035)], 5)
+    } else if v == 6 {
+        // Yesterday's figures, folded into a hat.
+        let at = k.go(0.0, 0.272, 0.0).pitch(-0.08)
+        let sheet: u32 = 0xc4b999
+        let n: u32 = 12
+        for side in [-1.0f32, 1.0] {
+            // One side of the crown, up to a ridge that runs from ear to ear, and the turned-up edge outside it.
+            for (r0, y0, r1, y1, dark) in [(1.0f32, 0.0f32, 0.0f32, 0.205f32, 0.86f32), (1.06, 0.075, 1.0, -0.012, 1.0)] {
+                let base = p.base()
+                for i in 0..=n {
+                    let t = i.to_f32() / n.to_f32() * 2.0 - 1.0
+                    let bow = sim.maxf(1.0 - t * t, 0.0).sqrt()
+                    p.m = at
+                    p.shade(sheet, dark, 0.95)
+                    let high = if y1 > 0.1 { y1 * (1.0 - t.abs() * 0.80) } else { y1 }
+                    let x1 = if y1 > 0.1 { t * 0.150 } else { t * 0.186 }
+                    p.vert(t * 0.186 * r0, y0 + t * t * 0.018, side * (0.030 + bow * 0.142) * r0, t * 0.4, 0.25, side)
+                    p.vert(x1, high, side * ((if y1 > 0.1 { 0.004 } else { 0.030 }) + bow * 0.142 * r1), t * 0.3, 0.35, side)
+                }
+                for i in 0..n { let a = base + i * 2; p.quad(a, a + 1, a + 3, a + 2) }
+            }
+        }
+        // Print, and a pencil behind one ear.
+        p.paint(0x5b5248, 0.95)
+        for i in 0..3u32 { p.m = at.go(0.0, 0.054 - i.to_f32() * 0.018, 0.1825 - i.to_f32() * 0.001).pitch(-0.06); p.slab(-0.060, 0.0, 0.0, 0.060 - i.to_f32() * 0.022, 0.007, 0.0035, 0.0) }
+        p.paint(0xd39a2c, 0.6)
+        p.m = k.go(-0.168, 0.205, -0.050).pitch(1.35).yaw(0.1)
+        p.tube(0.0095, 0.0095, 0.185, 7)
+        p.m = p.m.go(0.0, 0.185, 0.0)
+        p.paint(0xe2c79a, 0.8)
+        p.tube(0.0095, 0.002, 0.026, 7)
+    } else if v == 7 {
+        let at = k.go(0.0, 0.285, -0.010).pitch(-0.08)
+        p.paint(0xb23a30, 0.8)
+        p.m = at.go(0.120, 0.082, 0.082).pitch(1.45)
+        p.lathe([(0.0, 0.0), (0.042, 0.0), (0.042, 0.010), (0.0, 0.016)], 16)
+        p.paint(GILT, 0.3)
+        p.lathe([(0.020, 0.012), (0.018, 0.022), (0.0, 0.024)], 12)
+        p.plumes(at.go(0.0, 0.190, -0.02), 0xc9bea5, 0xa3967c)
+        // The cigar goes to one side; the mouth has nothing to say about it.
+        p.m = k.go(0.030, 0.068, 0.258).yaw(0.62).pitch(1.42)
+        p.paint(0x5f3a22, 0.8)
+        p.tube(0.0135, 0.0125, 0.125, 9)
+        p.m = p.m.go(0.0, 0.040, 0.0)
+        p.paint(GILT, 0.4)
+        p.tube(0.0142, 0.0142, 0.012, 9)
+        p.m = p.m.go(0.0, 0.085, 0.0)
+        p.paint(0xff6a20, 0.5)
+        p.glow = 4.0
+        p.tube(0.012, 0.009, 0.010, 7)
+        p.glow = 0.0
+    } else {
+        let at = k.go(0.0, 0.275, -0.010).pitch(-0.08)
+        // Gold along the three brims.
+        p.paint(GILT, 0.35)
+        for i in 0..3u32 {
+            p.m = at.yaw(i.to_f32() * 2.0943952 + sim.PI).go(0.0, 0.055, 0.150).pitch(-1.05)
+            let way: Vec<(f32, f32, f32, f32)> = []
+            for j in 0..11u32 { let a = (j.to_f32() - 5.0) * 0.27; way.push((a.sin() * 0.193, 0.002, a.cos() * 0.074, 0.0085)) }
+            p.limb(way, 6)
+        }
+        p.plumes(at.go(-0.120, 0.090, -0.030).roll(0.45), 0xc9bea5, 0xa3967c)
+        // One eye has been given over to business.
+        p.paint(GILT, 0.25)
+        p.m = k.go(0.080, 0.170, 0.128).yaw(0.36).pitch(1.5707964)
+        p.lathe([(0.046, 0.0), (0.050, 0.010), (0.046, 0.020), (0.042, 0.022), (0.042, 0.058), (0.049, 0.062), (0.049, 0.082), (0.040, 0.084)], seg)
+        p.paint(0x9fd0e6, 0.05)
+        p.glow = 0.35
+        p.lathe([(0.041, 0.078), (0.0, 0.082)], seg)
+        p.glow = 0.0
+        p.paint(0x3a2618, 0.7)
+        p.m = k
+        p.limb([(0.115, 0.178, 0.125, 0.008), (0.155, 0.205, 0.040, 0.008), (0.150, 0.225, -0.080, 0.008), (0.0, 0.225, -0.165, 0.008), (-0.150, 0.225, -0.080, 0.008), (-0.135, 0.222, 0.060, 0.008), (-0.05, 0.215, 0.140, 0.008), (0.045, 0.195, 0.150, 0.008)], 6)
+    }
+    p.m = k
+}
+
+/// One long curled feather, standing up and falling back.
+priv fn Pen.plumes(mut p: Pen, k: M, a: u32, b: u32) {
+    let n: u32 = 9
+    for s in [-1.0f32, 1.0] {
+        let base = p.base()
+        for j in 0..=n {
+            let t = j.to_f32() / n.to_f32()
+            let turn = t * 2.0
+            let (y, z) = (turn.sin() * 0.155, 0.0 - (1.0 - turn.cos()) * 0.155)
+            let w = (0.030 + 0.030 * (t * sim.PI).sin()) * (1.0 - t * t * 0.55)
+            p.m = k
+            p.wind = 0.15 * t
+            p.paint(a, 0.95)
+            p.vert(0.0, y + 0.006, z, 0.0, turn.sin(), turn.cos())
+            p.paint(b, 0.95)
+            p.vert(s * w, y - 0.012, z - 0.012, s * 0.7, turn.sin() * 0.7, turn.cos() * 0.7)
+        }
+        p.wind = 0.0
+        for j in 0..n { let o = base + j * 2; p.quad(o, o + 1, o + 3, o + 2) }
+    }
+    p.m = k
+}

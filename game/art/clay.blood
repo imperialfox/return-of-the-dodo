@@ -292,7 +292,7 @@ pub fn Pen.rope(mut p: Pen, way: [(f32, f32, f32, f32)], steps: u32, seg: u32) {
         let d = way[if i + 2 < n { i + 2 } else { n - 1 }]
         for s in 0..steps {
             let t = s.to_f32() / steps.to_f32()
-            path.push((between(a.0, b.0, c.0, d.0, t), between(a.1, b.1, c.1, d.1, t), between(a.2, b.2, c.2, d.2, t), sim.mix(b.3, c.3, t)))
+            path.push((swell(a.0, b.0, c.0, d.0, t), swell(a.1, b.1, c.1, d.1, t), swell(a.2, b.2, c.2, d.2, t), sim.mix(b.3, c.3, t)))
         }
     }
     let e = way[n - 1]
@@ -328,4 +328,4 @@ pub fn Pen.rope(mut p: Pen, way: [(f32, f32, f32, f32)], steps: u32, seg: u32) {
     for j in 0..m.to_u32() - 1 { for i in 0..seg { let a = base + j * (seg + 1) + i; p.quad(a, a + 1, a + seg + 2, a + seg + 1) } }
 }
 
-priv fn between(a: f32, b: f32, c: f32, d: f32, t: f32) -> f32 { b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a))) }
+priv fn swell(a: f32, b: f32, c: f32, d: f32, t: f32) -> f32 { b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a))) }

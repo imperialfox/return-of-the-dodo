@@ -5,6 +5,11 @@ namespace art
 /// Ten numbers each, in the order below. Version 1 begins at 240; the same three with a wider net, for play, at 270.
 pub const M_APE: u32 = 240
 pub const M_APE_END: u32 = 300
+/// The rats, ten numbers each from the Clerk: up close, then the same again for play.
+pub const M_RATS: u32 = 300
+pub const M_RATS_END: u32 = 400
+
+priv fn folk_model(v: u32, light: bool) -> u32 { if v > 3 { M_RATS + (v - 4) * 10 + (if light { 50 } else { 0 }) } else { M_APE + (v - 1) * 10 + (if light { 30 } else { 0 }) } }
 priv const BODY: u32 = 0
 priv const HEAD: u32 = 1
 priv const UPPER: u32 = 2
@@ -13,6 +18,7 @@ priv const THIGH: u32 = 4
 priv const SHIN: u32 = 5
 priv const TAIL: u32 = 6
 priv const RIFLE: u32 = 7
+priv const SKIRT: u32 = 8
 
 priv const GILT: u32 = 0xd9a441
 priv const HIDE: u32 = 0x6b4226
@@ -30,12 +36,15 @@ pub struct Ape {
     /// How far along the barrel the other hand goes.
     pub reach: f32
     pub long: bool
+    /// How heavily it treads, 0 to 1, how big its head is, and whether a coat hangs over its legs.
+    pub heft: f32, pub head: f32, pub skirt: bool
 }
 
 pub fn ape(v: u32) -> Ape {
-    if v == 1 { Ape { size: 1.12, hip: 0.31, leg_x: 0.115, thigh: 0.13, shin: 0.12, ankle: 0.055, arm_x: 0.225, arm_y: 0.345, upper: 0.20, fore: 0.215, neck: 0.405, neck_z: 0.045, lean: 0.10, tail_y: 0.0, tail_z: -0.16, grip_x: -0.15, grip_y: 0.52, grip_z: 0.30, reach: 0.30, long: true } }
-    else if v == 2 { Ape { size: 1.10, hip: 0.355, leg_x: 0.115, thigh: 0.16, shin: 0.14, ankle: 0.05, arm_x: 0.215, arm_y: 0.375, upper: 0.21, fore: 0.215, neck: 0.435, neck_z: 0.06, lean: 0.17, tail_y: 0.02, tail_z: -0.15, grip_x: -0.13, grip_y: 0.58, grip_z: 0.31, reach: 0.20, long: false } }
-    else { Ape { size: 1.08, hip: 0.42, leg_x: 0.11, thigh: 0.20, shin: 0.18, ankle: 0.04, arm_x: 0.20, arm_y: 0.40, upper: 0.21, fore: 0.21, neck: 0.46, neck_z: 0.09, lean: 0.24, tail_y: 0.02, tail_z: -0.14, grip_x: -0.12, grip_y: 0.66, grip_z: 0.33, reach: 0.20, long: false } }
+    if v > 3 { return rat(v) }
+    if v == 1 { Ape { size: 1.12, hip: 0.31, leg_x: 0.115, thigh: 0.13, shin: 0.12, ankle: 0.055, arm_x: 0.225, arm_y: 0.345, upper: 0.20, fore: 0.215, neck: 0.405, neck_z: 0.045, lean: 0.10, tail_y: 0.0, tail_z: -0.16, grip_x: -0.15, grip_y: 0.52, grip_z: 0.30, reach: 0.30, long: true, heft: 1.0, head: 1.10, skirt: false } }
+    else if v == 2 { Ape { size: 1.10, hip: 0.355, leg_x: 0.115, thigh: 0.16, shin: 0.14, ankle: 0.05, arm_x: 0.215, arm_y: 0.375, upper: 0.21, fore: 0.215, neck: 0.435, neck_z: 0.06, lean: 0.17, tail_y: 0.02, tail_z: -0.15, grip_x: -0.13, grip_y: 0.58, grip_z: 0.31, reach: 0.20, long: false, heft: 0.6, head: 1.05, skirt: false } }
+    else { Ape { size: 1.08, hip: 0.42, leg_x: 0.11, thigh: 0.20, shin: 0.18, ankle: 0.04, arm_x: 0.20, arm_y: 0.40, upper: 0.21, fore: 0.21, neck: 0.46, neck_z: 0.09, lean: 0.24, tail_y: 0.02, tail_z: -0.14, grip_x: -0.12, grip_y: 0.66, grip_z: 0.33, reach: 0.20, long: false, heft: 0.2, head: 1.0, skirt: false } }
 }
 
 // ── models ───────────────────────────────────────────────────────────────────────
@@ -43,7 +52,8 @@ pub fn ape(v: u32) -> Ape {
 pub fn Pen.macaque(mut p: Pen, v: u32, part: u32, light: bool) {
     p.coarse = if light { 1.9 } else { 1.0 }
     let k = p.m
-    if part == BODY { if v == 1 { p.field_body() } else if v == 2 { p.raider_body() } else { p.scamp_body() } }
+    if v > 3 { p.rat_part(v, part) }
+    else if part == BODY { if v == 1 { p.field_body() } else if v == 2 { p.raider_body() } else { p.scamp_body() } }
     else if part == HEAD { if v == 1 { p.field_head() } else if v == 2 { p.raider_head() } else { p.scamp_head() } }
     else if part == UPPER || part == FORE || part == THIGH || part == SHIN { p.ape_limb(v, part) }
     else if part == TAIL { p.ape_tail(v) }
@@ -80,14 +90,14 @@ priv fn torso(v: u32) -> Clay {
 }
 
 /// A strip of cloth or leather round a body, between two heights.
-priv fn band(from: Clay, by: f32, hex: u32, rough: f32, y0: f32, y1: f32, cell: f32) -> Clay {
+fn band(from: Clay, by: f32, hex: u32, rough: f32, y0: f32, y1: f32, cell: f32) -> Clay {
     let c = from.over(by, hex, rough, cell)
     c.block(0.0, (y0 + y1) * 0.5, 0.0, 0.6, (y1 - y0) * 0.5, 0.6, 0.006, 0.010)
     c.trim()
     move c
 }
 
-priv fn Pen.buckle(mut p: Pen, k: M, s: f32) {
+fn Pen.buckle(mut p: Pen, k: M, s: f32) {
     p.m = k
     p.paint(GILT, 0.3)
     p.slab(-0.034 * s, -0.026 * s, -0.004, 0.034 * s, 0.026 * s, 0.012 * s, 0.006 * s)
@@ -178,7 +188,7 @@ priv fn Pen.field_body(mut p: Pen) {
 }
 
 /// An eye that looks straight ahead, under a lid that slants down to the nose.
-priv fn Pen.glare(mut p: Pen, k: M, x: f32, y: f32, z: f32, r: f32, iris: u32) {
+fn Pen.glare(mut p: Pen, k: M, x: f32, y: f32, z: f32, r: f32, iris: u32) {
     for s in [-1.0f32, 1.0] {
         p.m = k.go(s * x, y, z).yaw(s * 0.28)
         let e = p.m
@@ -200,7 +210,7 @@ priv fn Pen.glare(mut p: Pen, k: M, x: f32, y: f32, z: f32, r: f32, iris: u32) {
 }
 
 /// A mouth as a thin dark line laid on an egg-shaped muzzle.
-priv fn Pen.smile(mut p: Pen, k: M, y: f32, ez: f32, rx: f32, ry: f32, rz: f32, wide: f32, drop: f32, up: f32) {
+fn Pen.smile(mut p: Pen, k: M, y: f32, ez: f32, rx: f32, ry: f32, rz: f32, wide: f32, drop: f32, up: f32) {
     p.m = k
     p.paint(0x4a2a1e, 0.8)
     let way: Vec<(f32, f32, f32, f32)> = []
@@ -283,7 +293,7 @@ priv fn Pen.field_head(mut p: Pen) {
 }
 
 /// A fist closed round something that lies along z, wrist at the top.
-priv fn Clay.fist(mut c: Clay, y: f32, s: f32) {
+fn Clay.fist(mut c: Clay, y: f32, s: f32) {
     c.egg(0.0, y, -0.004 * s, 0.062 * s, 0.060 * s, 0.056 * s, 0.03)
     for i in 0..4u32 {
         let z = (i.to_f32() - 1.5) * 0.030 * s
@@ -377,7 +387,7 @@ priv fn Pen.shag(mut p: Pen, r: f32, len: f32, n: u32, size: f32, a: u32, b: u32
 }
 
 /// One lock of fur: broad and tucked in at the root, coming to a point, fuller in the middle. Hangs down from the pen and stands out along +z.
-priv fn Pen.lock(mut p: Pen, s: f32, a: u32, b: u32, mixed: f32) {
+fn Pen.lock(mut p: Pen, s: f32, a: u32, b: u32, mixed: f32) {
     p.ink(a)
     let (ar, ag, ab) = (p.r, p.g, p.b)
     p.ink(b)
@@ -399,7 +409,7 @@ priv fn Pen.lock(mut p: Pen, s: f32, a: u32, b: u32, mixed: f32) {
 }
 
 /// Locks over a sculpted shape, wherever `room` allows, swept back and down. They sit on the skin of whatever is there.
-priv fn Pen.pelt(mut p: Pen, on: Clay, x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32, n: u32, size: f32, a: u32, b: u32, sweep: f32, y0: f32, y1: f32, front: f32, seed: u64) {
+fn Pen.pelt(mut p: Pen, on: Clay, x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32, n: u32, size: f32, a: u32, b: u32, sweep: f32, y0: f32, y1: f32, front: f32, seed: u64) {
     let k = p.m
     p.rough = 0.95
     let rng = sim.Rng.new(seed)
@@ -425,7 +435,7 @@ priv fn Pen.pelt(mut p: Pen, on: Clay, x: f32, y: f32, z: f32, rx: f32, ry: f32,
 }
 
 /// A place on a skin: +z straight out of it, and -y down and back along it.
-priv fn growing(x: f32, y: f32, z: f32, nx: f32, ny: f32, nz: f32, sweep: f32) -> M {
+fn growing(x: f32, y: f32, z: f32, nx: f32, ny: f32, nz: f32, sweep: f32) -> M {
     let l = sim.maxf((nx * nx + ny * ny + nz * nz).sqrt(), 0.000001)
     let (cx, cy, cz) = (nx / l, ny / l, nz / l)
     // Up the coat is up and forward.
@@ -485,7 +495,7 @@ priv fn Pen.field_gun(mut p: Pen) {
 }
 
 /// A belt of rounds from its left shoulder to its right hip, lying on whatever is under it.
-priv fn Pen.bandolier(mut p: Pen, on: Clay, out: f32, tilt: f32, y: f32) {
+fn Pen.bandolier(mut p: Pen, on: Clay, out: f32, tilt: f32, y: f32) {
     let k = p.m
     let strap = on.over(out, 0x54331f, 0.65, 0.0125)
     strap.twin = false
@@ -602,9 +612,9 @@ priv fn Pen.raider_head(mut p: Pen) {
     band.block(0.0, 0.0, 0.0, 0.6, 0.036, 0.6, 0.010, 0.012)
     band.trim()
     band.spot(0.0, 0.30, -0.2, 0.2, 0x851a18, 0.7)
-    let brow = clay(0x5f4226, 0.9, 0.0105)
+    let brow = clay(0x654729, 0.95, 0.0100)
     brow.twin = true
-    brow.bone(0.020, 0.234, 0.176, 0.015, 0.115, 0.250, 0.128, 0.018, 0.0)
+    brow.bone(0.024, 0.249, 0.172, 0.014, 0.112, 0.246, 0.128, 0.015, 0.0)
     let face = clay(skin, 0.72, 0.0105)
     face.twin = true
     face.egg(0.066, 0.185, 0.105, 0.080, 0.072, 0.077, 0.0)
@@ -617,9 +627,9 @@ priv fn Pen.raider_head(mut p: Pen) {
     face.spot(0.0, 0.05, 0.24, 0.10, 0xe3b48c, 0.6)
     let lid = clay(0x9a6846, 0.8, 0.0085)
     lid.twin = true
-    lid.m = M.at(0.065, 0.188, 0.1635).yaw(0.28).roll(0.14)
+    lid.m = M.at(0.065, 0.188, 0.1635).yaw(0.28).roll(-0.05)
     lid.egg(0.0, 0.0, 0.0, 0.0395, 0.0395, 0.0315, 0.0)
-    lid.block(0.0, 0.112, 0.0, 0.2, 0.1, 0.2, 0.002, 0.004)
+    lid.block(0.0, 0.119, 0.0, 0.2, 0.1, 0.2, 0.002, 0.004)
     lid.trim()
     let ear = clay(0xc08660, 0.75, 0.0115)
     ear.twin = true
@@ -650,7 +660,7 @@ priv fn Pen.raider_head(mut p: Pen) {
     p.pelt(bare, 0.0, 0.205, 0.0, 0.186, 0.178, 0.180, 78, 0.060, 0x573d2a, 0x957350, 0.9, 0.74, 0.995, 2.0, 71)
     p.pelt(bare, 0.0, 0.13, 0.02, 0.17, 0.15, 0.165, 78, 0.055, 0x573d2a, 0x8a6a49, 0.5, -0.55, 0.62, 0.45, 72)
     p.glare(k, 0.065, 0.188, 0.163, 0.035, 0xc9781f)
-    p.smile(k, 0.082, 0.152, 0.111, 0.081, 0.0975, 0.060, -0.026, 0.004)
+    p.smile(k, 0.082, 0.152, 0.111, 0.081, 0.0975, 0.056, -0.024, 0.003)
     p.paint(0x3a1f16, 0.8)
     for s in [-1.0f32, 1.0] { p.orb(k, s * 0.012, 0.127, 0.243, 0.006, 0.005, 0.005, 6) }
 }
@@ -757,7 +767,7 @@ priv fn Pen.scamp_head(mut p: Pen) {
 // ── movement ─────────────────────────────────────────────────────────────────────
 
 /// A bone from one joint to the next, hanging along -y, its front turned as near `front` as it can be.
-priv fn hung(ax: f32, ay: f32, az: f32, bx: f32, by: f32, bz: f32, fx: f32, fy: f32, fz: f32) -> M {
+fn hung(ax: f32, ay: f32, az: f32, bx: f32, by: f32, bz: f32, fx: f32, fy: f32, fz: f32) -> M {
     let (ux, uy, uz) = (ax - bx, ay - by, az - bz)
     let l = sim.maxf((ux * ux + uy * uy + uz * uz).sqrt(), 0.0001)
     ux /= l
@@ -773,7 +783,7 @@ priv fn hung(ax: f32, ay: f32, az: f32, bx: f32, by: f32, bz: f32, fx: f32, fy: 
 }
 
 /// Two bones from a joint towards a point, bending towards `(px, py, pz)`. Out of reach, they point at it.
-priv fn bend(s: M, tx: f32, ty: f32, tz: f32, l1: f32, l2: f32, px: f32, py: f32, pz: f32, fx: f32, fy: f32, fz: f32) -> (M, M) {
+fn bend(s: M, tx: f32, ty: f32, tz: f32, l1: f32, l2: f32, px: f32, py: f32, pz: f32, fx: f32, fy: f32, fz: f32) -> (M, M) {
     let (dx, dy, dz) = (tx - s.x, ty - s.y, tz - s.z)
     let far = sim.maxf((dx * dx + dy * dy + dz * dz).sqrt(), 0.0001)
     let (ux, uy, uz) = (dx / far, dy / far, dz / far)
@@ -789,24 +799,29 @@ priv fn bend(s: M, tx: f32, ty: f32, tz: f32, l1: f32, l2: f32, px: f32, py: f32
 }
 
 /// `at` is where it stands, before its size. Everything is worked out in its own space, so a hand is on the gun wherever the gun is.
-pub fn Scene.macaque(mut c: Scene, v: u32, light: bool, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, aim: f32, hurt: f32, load: f32, gun: u32, side: bool) {
+pub fn Scene.folk(mut c: Scene, v: u32, light: bool, k: Look, at: M, mood: sim.Mood, gait: f32, ph: f32, fall: f32, t: f32, aim: f32, hurt: f32, load: f32, gun: u32, side: bool, since: f32) {
     let q = ape(v)
-    let model = M_APE + (v - 1) * 10 + if light { 30 } else { 0 }
+    let model = folk_model(v, light)
     let root = at.size(q.size)
     if fall > 0.0 { root = root.go(0.0, fall * 0.16, 0.0).pitch(0.0 - fall * 1.5).roll(fall * 0.3) }
     let up = 1.0 - fall
     let alert = mood == .Combat || mood == .Search || mood == .Investigate || aim > 0.0
     // A heavy one rolls from foot to foot; a light one bounds.
-    let heft: f32 = if v == 1 { 1.0 } else if v == 2 { 0.6 } else { 0.2 }
+    let heft = q.heft
     let bob = ph.sin().abs() * (0.05 - heft * 0.012) * gait
     let sway = ph.sin() * (0.06 + heft * 0.05) * gait
     let breath = (t * 2.4).sin()
     let scan = if mood == .Idle { (t * 0.9).sin() * 0.55 } else if mood == .Investigate || mood == .Search { (t * 2.6).sin() * 0.7 } else { 0.0 }
     let body = ID.go(sway * 0.12, q.hip + bob, 0.0).roll(sway).pitch(q.lean + gait * 0.05 - hurt * 0.2).yaw(sway * 1.4)
     let b = Spine { tip: 0.10 + gait * 0.24 + (ph * 2.0).sin() * 0.14 * gait - hurt * 0.75 - aim * 0.05, side: 0.0 - sway * 2.6 + (t * 0.7).sin() * 0.08 * (1.0 - gait), twist: ph.sin() * -0.38 * gait + scan * 0.45, long: false }
+    // People with a title hold themselves straight. Temps never quite do.
+    if v >= 7 { b.tip -= 0.09; b.side *= 0.7; b.twist *= 0.7 }
+    if v == 6 { b.tip += 0.10 + (t * 1.3).sin() * 0.05; b.side += (t * 1.9).sin() * 0.12 }
+    let calls = v == 8 && mood == .Windup
+    if calls { b.side += (since * 9.0).sin() * 0.16; b.twist = 0.0 }
     if fall > 0.0 { let e: f32 = if side { 1.0 } else { -1.0 }; b = Spine { tip: sim.mix(b.tip, 0.12, fall), side: sim.mix(b.side, 0.42 * e, fall), twist: sim.mix(b.twist, 0.2 * e, fall), long: false } }
     c.draw(model + BODY, root.mul(body).grow(1.0 + breath * 0.010, 1.0, 1.0 + breath * 0.014), k.bent(b), true)
-    let head = body.along(b, q.neck).go(0.0, 0.0, q.neck_z).yaw(0.0 - b.twist * up).roll(0.0 - b.side * 0.8 * up - sway * 0.8).pitch((0.0 - q.lean - gait * 0.05 - b.tip * 0.85) * up).yaw(scan * up).roll(aim * 0.12).size(if v == 1 { 1.10 } else if v == 2 { 1.05 } else { 1.0 })
+    let head = body.along(b, q.neck).go(0.0, 0.0, q.neck_z).yaw(0.0 - b.twist * up).roll(0.0 - b.side * 0.8 * up - sway * 0.8).pitch((0.0 - q.lean - gait * 0.05 - b.tip * 0.85) * up).yaw(scan * up).roll(aim * 0.12).size(q.head)
     c.draw(model + HEAD, root.mul(head), k, true)
     // The tail balances: it swings against the hips and hangs when there is nothing left to balance.
     let tail = Spine { tip: -0.10 - (ph + 0.5).sin() * 0.22 * gait, side: (t * 1.7).sin() * 0.30 * up - sway * 2.0, twist: 0.0, long: true }
@@ -817,7 +832,7 @@ pub fn Scene.macaque(mut c: Scene, v: u32, light: bool, k: Look, at: M, mood: si
     let low = (if alert { 0.35 } else if q.long { 0.75 } else { 0.62 }) * (1.0 - aim)
     let hold = ID.go(q.grip_x + sway * 0.2, q.grip_y + bob + aim * 0.06 + breath * 0.004, q.grip_z).pitch(low - load - k.flash * 0.1).yaw(low * 0.75)
     if q.long { hold = blend(ID.go(-0.30, 0.335 + breath * 0.003, 0.150).pitch(0.62).yaw(0.42), hold, ready) }
-    let armed = fall < 0.5
+    let armed = fall < 0.5 && !calls && v != 6
     let scale = 1.12 / q.size
     if armed { c.draw(if v == 1 { model + RIFLE } else { gun }, root.mul(hold).size(scale), k, true) }
 
@@ -831,6 +846,13 @@ pub fn Scene.macaque(mut c: Scene, v: u32, light: bool, k: Look, at: M, mood: si
         if fall > 0.0 { foot = blend(foot, ID.go(e * (q.leg_x + 0.12), q.ankle + 0.03, 0.10 - e * 0.05), fall) }
         let (thigh, shin) = bend(hip, foot.x, foot.y, foot.z, q.thigh, q.shin, e * 0.25, 0.0, 1.0, e * 0.22, 0.0, 1.0)
         c.draw(model + THIGH, root.mul(thigh).grow(e, 1.0, 1.0), k, true)
+        // Each half of the coat goes some of the way with its leg.
+        if q.skirt {
+            let tilt = 0.0 - q.lean * 0.7 - sim.clampf((shin.z - hip.z) * 1.12 + sim.maxf(foot.z - hip.z, 0.0) * 0.25, -0.17, 0.21) / q.thigh * up
+            // Leaning, not turning, so that the waist stays under the belt.
+            let h = body.roll(e * 0.03 * gait)
+            c.draw(model + SKIRT, root.mul(M { bx: h.bx + h.cx * tilt, by: h.by + h.cy * tilt, bz: h.bz + h.cz * tilt, ..h }).grow(e, 1.0, 1.0), k, true)
+        }
         // The foot is flat when it is down.
         c.draw(model + SHIN, root.mul(shin).grow(e, 1.0, 1.0), k, true)
 
@@ -841,16 +863,26 @@ pub fn Scene.macaque(mut c: Scene, v: u32, light: bool, k: Look, at: M, mood: si
         let want = idle
         if e < 0.0 { want = hold.go(0.0, -0.035 * scale, -0.055 * scale) } else if ready > 0.0 || !q.long { want = hold.go(0.0, -0.005, q.reach * scale) }
         if mood == .Flee && e > 0.0 { want = ID.go(arm.x + 0.13, arm.y + 0.33 + (t * 13.0).sin() * 0.05, arm.z + 0.05) }
-        if !armed { want = idle }
+        if !armed && mood != .Flee { want = idle }
+        // Arms out in front while they come, and one up with a ledger in it before the blow.
+        if v == 6 {
+            let lift = if mood == .Windup { sim.smooth(0.0, 0.3, since) } else { 0.0 }
+            want = if e > 0.0 { ID.go(0.15, arm.y - 0.10 + lift * 0.42 + swing * 0.02, arm.z + 0.25 - lift * 0.12) } else if ready > 0.0 || lift > 0.0 { ID.go(-0.17, arm.y - 0.03 - swing * 0.03, arm.z + 0.29) } else { idle }
+        }
+        // Semaphore: a flag in each hand, working against one another.
+        let wave = if calls { (since * 9.0 + e * 0.8).sin() } else { 0.0 }
+        if calls { want = ID.go(e * (0.33 + wave * 0.10), arm.y + 0.21 + wave * 0.05, arm.z + 0.08) }
         if fall > 0.0 { want = blend(want, ID.go(arm.x + e * 0.30, arm.y + 0.22, arm.z - 0.02), fall) }
         let (upper, fore) = bend(arm, want.x, want.y, want.z, q.upper, q.fore, e * 0.85, -0.55, -0.45, e * -0.35, 0.0, 1.0)
         c.draw(model + UPPER, root.mul(upper).grow(e, 1.0, 1.0), k, true)
         c.draw(model + FORE, root.mul(fore).grow(e, 1.0, 1.0), k, true)
+        if v == 6 && e > 0.0 && fall < 0.5 { c.draw(M_LEDGER, root.mul(fore.go(0.0, 0.0 - q.fore - 0.03, 0.0).pitch(sim.PI * 0.55)), k, true) }
+        if calls { let h = fore.go(0.0, 0.0 - q.fore - 0.02, 0.0); c.draw(M_FLAG, root.mul(ID.go(h.x, h.y, h.z).roll(0.0 - e * (0.45 + wave * 0.4)).yaw(if e > 0.0 { 0.0 } else { sim.PI })).size(0.9), k, true) }
     }
 }
 
 /// Between two places. Close enough for things that are about to be turned anyway.
-priv fn blend(a: M, b: M, t: f32) -> M {
+fn blend(a: M, b: M, t: f32) -> M {
     if t <= 0.0 { return a }
     if t >= 1.0 { return b }
     M { x: sim.mix(a.x, b.x, t), y: sim.mix(a.y, b.y, t), z: sim.mix(a.z, b.z, t), ..b }
