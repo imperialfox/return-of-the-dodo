@@ -84,11 +84,12 @@ else if (has('full')) picked = new Map(Object.entries(S).flatMap(([n, q]) => q.w
 else picked = choose(opt('files') ? opt('files').split(',') : changed(opt('since') || 'origin/main'));
 for (const n of (opt('also') || '').split(',').filter(Boolean)) { const [a, ...w] = n.trim().split(' '); if (!S[a]) { console.error(`There is no suite called ${a}.`); process.exit(2); } for (const v of w.length ? [w.join(' ')] : S[a].ways) picked.set(`${a} ${v}`.trim(), 'asked for'); }
 
+// GitHub lends 20 machines in all, so a pull request takes a few and leaves room for the full set, which holds up a page update.
 // Machines: those that keep real time go on machines of their own, one at a time; the rest four at a time, longest first.
 const of = (k) => S[k.split(' ')[0]], cost = (k) => of(k).s, long = (a, b) => cost(b) - cost(a), keys = [...picked.keys()].sort(long);
 const spread = (ks, n) => { const bins = Array.from({ length: n }, () => ({ s: 0, ks: [] })); for (const k of ks) { const b = bins.reduce((a, c) => (c.s < a.s ? c : a)); b.ks.push(k); b.s += cost(k); } return bins.map((b) => b.ks).filter((b) => b.length); };
 const alone = keys.filter((k) => of(k).alone), rest = keys.filter((k) => !of(k).alone), total = (ks) => ks.reduce((a, k) => a + cost(k), 0);
-const shards = [...spread(rest, Math.min(15, Math.ceil(total(rest) / 500))), ...spread(alone, Math.min(3, Math.ceil(total(alone) / 130)))];
+const shards = [...spread(rest, Math.min(has('full') ? 15 : 6, Math.ceil(total(rest) / 500))), ...spread(alone, Math.min(3, Math.ceil(total(alone) / 130)))];
 if (has('matrix')) { console.log(JSON.stringify(shards.map((ks, i) => ({ n: i + 1, of: shards.length, runs: ks.join(';'), relay: ks.some((k) => of(k).relay) })))); process.exit(0); }
 if (has('plan')) { const by = new Map(); for (const k of keys) by.set(picked.get(k), [...(by.get(picked.get(k)) || []), k]); for (const [why, ks] of by) console.log(`${why}\n    ${ks.join(', ')}`); console.log(keys.length ? `${keys.length} browser runs, about ${Math.ceil((total(rest) / 12 + total(alone)) / 60)} min here` : 'No browser suite covers this change. blood test is enough.'); process.exit(0); }
 const mine = keys;
