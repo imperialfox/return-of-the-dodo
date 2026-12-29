@@ -125,6 +125,12 @@ pub fn App.murmurs(mut a: App, dt: f32) {
     a.ears.hum = a.scene.rng.range(3.5, 6.5) / sim.minf(1.0 + 0.35 * (able.len() - 1).to_f32(), 2.0)
 }
 
+/// Somebody in the crowd was shoved, and says so. The same number as a mutter, with `y` 2. See game/art/jostle.blood.
+pub fn App.squeaked(mut a: App) {
+    for q in a.scene.squeaks.clone() { a.cue_at(MURMUR, a.listen(q.x, q.z, 13.0), q.kind.to_f32(), 2.0) }
+    a.scene.squeaks.clear()
+}
+
 /// A sound from out of sight, in words, for whoever cannot hear it or plays without sound. It tells no more than the sound does.
 pub struct Caption { pub text: str, pub x: f32, pub z: f32, pub t: f32 }
 

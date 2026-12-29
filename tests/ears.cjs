@@ -55,7 +55,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ears: 
   // Every kind of the staff can be told from the others by its feet.
   const feet = []; for (const k of [0, 2, 3, 4, 6]) feet.push((await step(0, -0.5, 0, 0, 0, 11 + k * 10)));
   check(feet[2].hi < feet[0].hi && feet[4].hi > feet[0].hi && feet[2].all > feet[4].all, 'a boar treads low and heavy, a Tracker high and light', feet.map((f) => [f.all, f.hi]));
-  for (const k of [0, 1, 2, 3, 4, 5, 7, 8]) for (const y of [0, 1]) { const q = await m(63, 0.5, 0.5, k, y, 0, 0, 0.2, 0); if (!(q.all > 0.5)) check(false, `kind ${k} murmurs`, q); }
+  for (const k of [0, 1, 2, 3, 4, 5, 7, 8]) for (const y of [0, 1, 2]) { const q = await m(63, 0.5, 0.5, k, y, 0, 0, 0.2, 0); if (!(q.all > (y === 2 ? 0.05 : 0.5))) check(false, `kind ${k} murmurs ${y}`, q); } // 2 is the squeak of somebody shoved: a tenth of a second, so less of it in all
   // Shots keep the loudness they had. The one in the dodo's own hand is untouched; one from the side is as loud as before all this, both ears together.
   if (process.env.SAY) console.log(JSON.stringify({ right, front, behind, wall, corner, off, house, hall, feet }));
   const own = await m(0, 1, 0, 1, 0, 0, 0, 0, 0), plain = await m(0, 1, 0, 1, 0);

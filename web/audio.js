@@ -364,6 +364,7 @@ export class Sound {
   lost(v, p, k) { this.voice(v * 0.36, p, k, [[1.1, 0.14], [0.8, 0.2]]); }
   /** To itself: humming while it stands about, or a question while it searches. */
   murmur(v, p, k, seeks) {
+    if (seeks === 2) { const f = rnd(1.35, 1.75); this.voice(v * 0.3, p, k, rnd(0, 1) < 0.6 ? [[f, 0.07]] : [[f, 0.05], [f * 0.8, 0.08]]); return; } // shoved
     if (k === 3 || k === 5) { const o = this.out(v * 0.55, p, 0.1); for (let i = 0; i < 3; i++) this.hiss(o, 'bandpass', rnd(380, 560), 260, 2, 0.1, 1.1, i * rnd(0.13, 0.2), 0.03); if (seeks) this.tone(o, 'sawtooth', 84, 110, 0.22, 0.3, 0.5, 0.05); return; } // rooting about
     const tunes = seeks ? [[[0.8, 0.12], [1.2, 0.2]], [[1, 0.09], [0.9, 0.09], [1.3, 0.16]]] : [[[0.8, 0.2], [0.9, 0.16], [0.72, 0.26]], [[0.75, 0.14], [0.75, 0.14], [0.95, 0.24]], [[0.9, 0.3], [0.7, 0.3]]];
     this.voice(v * (seeks ? 0.42 : 0.34), p, k, tunes[Math.floor(rnd(0, tunes.length))].map(([f, l]) => [f * rnd(0.96, 1.04), l]));
