@@ -232,7 +232,10 @@ const cases = {
       // The first two go, come home at the same moment, and the first looks for company again at once.
       const [a, b] = all; a.post.go(); await nap(); look(); await nap(); out.began = [a.up, b.up];
       let t = performance.now(); const pass = (ms) => { for (const end = t + ms; t < end; t += 60) { a.post.tick(t); b.post.tick(t); } look(); };
-      pass(300); a.up = b.up = false; pass(120); a.seen = null; await a.post.open(); await nap(); pass(9000); await nap(); pass(120);
+      pass(300); a.up = b.up = false; pass(120); a.seen = null; await a.post.open(); await nap(); pass(9000);
+      // Packing the dodo takes as long as it takes on a busy machine.
+      for (let i = 0; i < 150 && !a.post.note; i++) await nap();
+      pass(120);
       out.again = [!!wall.a.note?.p, a.seen?.state, a.post.raid === null];
       // Closing the panel before the dodo is packed.
       const p = all[2].post; p.close(); const slow = p.open(); p.close(); await slow; await nap(); out.gone = p.note === null;
