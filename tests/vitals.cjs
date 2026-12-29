@@ -15,10 +15,10 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   const corner = async () => (await words(page)).filter((w) => (touch ? w.y < 130 : w.y > 600) && w.x < W * 0.36);
   // The drawings (6) are told from letters and boxes by their kind: how many, and how far right they reach.
   const drawn = () => page.evaluate(() => { const v = dodo.g.floats('ui', 6, 65536), d = v.data, n = Math.min(v.n, d.length); let many = 0, far = 0; for (let q = 0; q + 15 < n; q += 16) if (d[q + 12] === 6) { many++; far = Math.max(far, d[q] + d[q + 2]); } return { many, far }; });
-  const raid = async (me, guns, level = 0) => {
+  const raid = async (me, guns, level = 0, look) => {
     const s = JSON.parse(await page.evaluate(() => dodo.take(0)).then((t) => t.slice(t.indexOf('{')))); s.raid[0].mobs = []; s.raid[0].caches = [];
     Object.assign(s.raid[0].me, { x: -20, z: 30, bleed: 0, heal: 0, slot: 0, brisk: 0, meal: 0 }, me);
-    const it = (id) => ({ id, n: id ? 1 : 0, cond: 1, load: 0, round: 0, fit: 0 }); s.pro.pack = s.pro.pack.map((_, i) => it(i < guns ? CARB : 0)); s.pro.remains = []; s.pro.levels[3] = level;
+    const it = (id) => ({ id, n: id ? 1 : 0, cond: 1, load: 0, round: 0, fit: 0 }); s.pro.pack = s.pro.pack.map((_, i) => it(i < guns ? CARB : 0)); s.pro.remains = []; s.pro.levels[3] = level; if (look !== undefined) s.pro.look = look;
     const body = JSON.stringify(s); if (!await page.evaluate((t) => dodo.give(0, t), `DODO 6 ${sum(body)} ${body}`)) throw new Error('the save was refused');
     await step(5); if (pad) await h.press(0); for (let i = 0; i < 4 && await screen() !== 0; i++) { const { c } = await h.controls(); await h.hit(c[900] ? 900 : 600); await step(3); } await step(5);
   };
@@ -47,6 +47,12 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
       await shot(`${name}-${n}`);
     }
   }
+  // The feathers are the dodo's own, in each of its coats, until red takes over.
+  const inks = () => page.evaluate(() => { const v = dodo.g.floats('ui', 6, 65536), d = v.data, n = Math.min(v.n, d.length), out = new Set(); for (let q = 0; q + 15 < n; q += 16) if (d[q + 12] === 6) out.add([4, 5, 6].map((k) => Math.round(d[q + k] * 255)).join()); return [...out].sort().join(' '); });
+  const coat = async (k, hp) => { await raid({ hp }, 0, 0, k * 2 ** 24 + 43 * 65536 + 52 * 256 + 5); const seen = []; for (const n of [0, 1]) { await choose(n); await step(120); seen.push(await inks()); } return seen; };
+  const well = [], dying = []; for (let k = 0; k < 8; k++) { well.push(await coat(k, 100)); if (k < 2) dying.push(await coat(k, 20)); }
+  for (const n of [0, 1]) check(new Set(well.map((w) => w[n])).size === 8, `the ${NAMES[n]} has other colours for each of the eight coats`, well.map((w) => w[n].slice(0, 40)));
+  check(dying[0][0] === dying[1][0], 'and the same red for all when the dodo is dying', dying.map((d) => d[0].slice(0, 80)));
   check(!g.errors.length, 'no errors', g.errors);
   await g.browser.close(); console.log(bad ? `vitals ${how}: ${bad} FAILED` : `vitals ${how}: all passed`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(`FAIL  vitals ${how}: ${String(e.stack || e).slice(0, 500)}`); process.exit(1); });
