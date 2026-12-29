@@ -28,6 +28,7 @@ const RULES = [
   [/^game\/app\/(kit|input|bind)\.blood$|^web\/input\.js$/, 'screen', 'raid keys bar pointer stick feel design monkey zoom roam throw'],
   [/^game\/app\/panels\.blood$/, 'screen', 'raid compare keep roam find design saves'], [/^game\/app\/hud\.blood$/, 'screen', 'raid bar compare marks design'],
   [/^game\/app\/stalls\.blood$/, 'screen', 'again hatch jobs chores design'], [/^game\/app\/(state|root)\.blood$/, 'rule', 'raid saves tape shelf lab faults monkey pace'],
+  [/^game\/app\/lab_(goods|foes|lay|tests)\.blood$/, 'screen', 'lab'], [/^game\/sim\/range(_tests)?\.blood$/, 'rule', 'lab'],
   [/^game\/app\/(commands|spy)\.blood$/, 'screen', 'line'], [/^game\/sim\/cheats\.blood$/, 'rule', 'line lab'],
   [/^game\/app\/(sift|exits)\.blood$/, 'screen', 'find'], [/^game\/app\/tip\.blood$/, 'screen', 'compare about'], [/^game\/app\/watch\.blood$/, 'screen', 'shelf tape'],
   [/^game\/app\/story\.blood$/, 'screen', 'ship'], [/^game\/app\/(crew|party)\.blood$/, 'rule', SHARED], [/^game\/app\/fall\.blood$/, 'rule', 'horde'],
@@ -44,7 +45,7 @@ const RULES = [
   [/^game\/art\/(dodo|gait)\.blood$/, 'rule', 'raid melee glass'], [/^game\/art\/nest\.blood$/, 'rule', 'home'], [/^game\/art\/rain\.blood$/, 'rule', 'weather pace'],
   [/^game\/art\/(goods|rupees)\.blood$/, 'rule', 'fidget compare'], [/^game\/art\/fx\.blood$/, 'rule', 'shots blood raid'], [/^game\/art\/marks\.blood$/, 'rule', 'blood shots'],
   [/^game\/art\/(scene|package)\.blood$|^web\/(gl|shaders|pace)\.js$/, 'rule', 'raid shots weather sight pace edge highlands blood speed'],
-  [/^web\/(audio|tunes)\.js$/, 'rule', 'guns music shots'], [/^web\/(store|sw|bridge|main)\.js$|^web\/index\.html$/, 'rule', 'raid saves faults tape pace keys guns'],
+  [/^web\/(audio|tunes)\.js$/, 'rule', 'guns music shots'], [/^web\/(store|sw|bridge|main)\.js$|^web\/index\.html$/, 'rule', 'raid saves faults tape pace keys guns find'],
   [/^web\/gauge\.js$/, 'rule', 'gauge'], [/^web\/(tape|shelf)\.js$/, 'screen', 'tape shelf'], [/^web\/font\.js$|^web\/fonts\//, 'rule', 'design wiki'],
   [/^tests\/driver\.cjs$/, 'rule', 'raid saves design'], [/^tests\/data\//, 'rule', 'saves parts'], [/^scripts\/(build\.sh|serve\.mjs|test\.mjs)$|^\.github\//, 'rule', 'raid'],
 ];

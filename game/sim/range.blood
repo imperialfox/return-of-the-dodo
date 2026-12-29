@@ -1,0 +1,53 @@
+/// Enemies made to order for the test room: with another gun, more or less health, and something else to do than their job.
+namespace sim
+
+/// A post like `DUMMY`, for one that walks to and fro to be shot at.
+pub const PACER: u32 = 9997
+priv const BEAT: f32 = 3.5
+
+/// Only there to be hit: it never falls, and is whole again soon after.
+pub fn is_target(post: u32) -> bool { post == DUMMY || post == PACER }
+
+/// What to let in. Gun 0 is the one it always has, `stout` is how many times its usual health.
+@derive(Copy)
+pub struct Recruit { pub kind: u32, pub gun: u32, pub stout: f32, pub post: u32 }
+
+pub fn plain_recruit(kind: u32) -> Recruit { Recruit { kind, gun: 0, stout: 1.0, post: 0 } }
+
+/// The gun it carries, or 0.
+pub fn Mob.arms(m: Mob) -> u32 { if m.arm is .Some(g) { g } else { breed(m.kind).gun } }
+
+/// Could the game have made this one? A gun that is no gun would stop it at the first shot.
+pub fn Mob.in_order(m: Mob) -> bool {
+    if m.arm is .Some(g) { if !is_gun(g) || breed(m.kind).gun == 0 { return false } }
+    if m.stout is .Some(k) { if !(k >= 0.1 && k <= 20.0) { return false } }
+    true
+}
+
+/// This one's own full health.
+pub fn Sim.whole(s: Sim, i: u64) -> f32 { s.full_hp(s.mobs[i].kind) * (if s.mobs[i].stout is .Some(k) { k } else { 1.0 }) }
+
+/// What a round does from a gun its owner does not usually carry: as good a shot as ever, so only the gun makes the difference.
+fn foe_harm(kind: u32, gun: u32) -> f32 {
+    let b = breed(kind)
+    if gun == b.gun || b.gun == 0 { b.harm } else { b.harm * gun_of(gun).dmg / gun_of(b.gun).dmg }
+}
+
+/// One enemy as asked for, on this spot or anywhere near.
+pub fn Sim.recruit(mut s: Sim, r: Recruit, at: Option<P2>) -> bool {
+    let n = s.mobs.len()
+    let ok = if at is .Some(p) { s.summon_at(r.kind, p.x, p.z, r.post) } else { s.summon(r.kind) }
+    if !ok || s.mobs.len() == n { return false }
+    s.mobs[n].post = r.post
+    if r.gun != 0 && is_gun(r.gun) && breed(r.kind).gun != 0 && r.gun != breed(r.kind).gun { s.mobs[n].arm = .Some(r.gun); s.mobs[n].load = gun_of(r.gun).mag }
+    if r.stout != 1.0 { s.mobs[n].stout = .Some(clampf(r.stout, 0.1, 20.0)); s.mobs[n].hp = s.whole(n) }
+    true
+}
+
+/// To and fro along its beat, turning round at the ends and at anything in the way.
+fn Sim.pace_about(mut s: Sim, i: u64, dt: f32) {
+    let to = s.mobs[i].hx + s.mobs[i].side * BEAT
+    let z = s.mobs[i].hz
+    let m = s.stride(i, to, z, breed(s.mobs[i].kind).walk * 1.6, false, dt)
+    if (s.mobs[i].x - to).abs() < 0.2 || m < 0.002 && s.mobs[i].t > 0.4 { s.mobs[i].side = 0.0 - s.mobs[i].side; s.mobs[i].t = 0.0 }
+}

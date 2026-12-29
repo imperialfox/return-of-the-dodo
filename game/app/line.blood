@@ -158,7 +158,9 @@ pub fn App.carry_out(mut a: App, text: str) {
     a.cli.lines.clear()
     a.spy.left = 200
     a.spy.deep = 0
+    let noted = a.lab_before(text)
     let r = a.obey_all(text)
+    if noted && !r.ok { a.lab_forget() }
     a.cli.ok = r.ok
     if a.screen != .Line && (!r.ok || r.stay) {
         if r.ok { a.open_line(); for q in r.lines { a.cli.lines.push(q.clone()) } } else { a.cli.word = r.say.clone(); a.report(r.say) }

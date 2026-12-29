@@ -1,0 +1,103 @@
+/// The test room's page of enemies: who, how many, with what, and doing what. Placing them by hand is in lab_lay.blood.
+namespace app
+
+priv const MANY: [(str, u32); 4] = [("1", 1), ("3", 3), ("5", 5), ("10", 10)]
+priv const STOUT: [(str, f32); 5] = [("Half", 0.5), ("Usual", 1.0), ("Double", 2.0), ("5 times", 5.0), ("20 times", 20.0)]
+/// By the names on their own cards, nothing for whatever each kind carries.
+priv const ARMS: [u32; 7] = [0, sim.G_PISTOL, sim.G_SMG, sim.G_SHOT, sim.G_CARB, sim.G_BOLT, sim.G_REVOLVER]
+priv const DOING: [(str, u32); 4] = [("Their job", 0), ("Standing still", sim.DUMMY), ("To and fro", sim.PACER), ("Asleep", sim.ASLEEP)]
+/// In place of a kind: somebody else every time.
+pub const ANYBODY: u32 = 99
+
+/// What is being let in, in a sentence: "an Auditor", "the Factor", "Clerk x3".
+pub fn App.crowd_name(a: App, who: sim.Recruit, n: u32) -> str {
+    let name = if who.kind == ANYBODY { "somebody" } else { foe_name(who.kind) }
+    if n > 1 { return if who.kind == ANYBODY { "any $n of them" } else { "$name x$n" } }
+    if who.kind == ANYBODY { return name.clone() }
+    if name.starts_with("The ") { return inside(name) }
+    if name.starts_with("A") { "an $name" } else { "a $name" }
+}
+
+/// The same at the beginning of one.
+pub fn App.crowd_title(a: App, who: sim.Recruit, n: u32) -> str { let k = if who.kind == ANYBODY { "Anybody" } else { foe_name(who.kind) }; if n > 1 { "$k x$n" } else { k.clone() } }
+
+/// Let them in: all at one spot, or anywhere near. Says how it went.
+pub fn App.let_in(mut a: App, who: sim.Recruit, n: u32, at: Option<sim.P2>) {
+    a.toasts.clear()
+    a.lab_change()
+    let came: u32 = 0
+    for i in 0..n {
+        let r = who
+        if r.kind == ANYBODY { let k = a.scene.rng.pick(8).to_u32(); r.kind = if k == 7 { sim.TEMP } else { k } }
+        let spot = at
+        // Not all on the same flagstone.
+        if at is .Some(p) { if i > 0 { let q = i.to_f32() * 2.4; let far = 0.75 * i.to_f32().sqrt() + 0.4; spot = .Some(sim.p2(p.x + q.sin() * far, p.z + q.cos() * far)) } }
+        if !a.sim.recruit(r, spot) { break }
+        came += 1
+    }
+    a.lab.last = [(who, n)]
+    a.lab.by_hand = at is .Some(_)
+    if came == 0 { a.sim.notes.clear(); a.report("The room is full. Clear it first"); return }
+    if a.lab.laying { return }
+    let c = a.sim.living()
+    a.report("${a.crowd_title(who, came)} let in, $c here")
+}
+
+fn App.lab_foes(mut a: App, b: Box) {
+    if a.ui.focus == 0 { a.ui.focus = 3670 + (if a.lab.who.kind == ANYBODY { 9 } else { a.lab.who.kind }) }
+    let small = a.ui.small
+    let gap: f32 = if small { 6.0 } else { 8.0 }
+    let row = sim.minf((b.h + gap) / 7.0 - gap, 62.0)
+    let y = b.y
+    let out = a.sim.world.outdoors()
+    if !out && a.lab.who.kind == sim.CARTOGRAPHER { a.lab.who.kind = 0 }
+    let cols: u64 = 5
+    let cw = (b.w + gap) / cols.to_f32() - gap
+    for i in 0..10u64 {
+        let k = if i == 9 { ANYBODY } else { i.to_u32() }
+        let q = rect(b.x + (i % cols).to_f32() * (cw + gap), y + (i / cols).to_f32() * (row + gap), cw, row)
+        // The Cartographer needs the open air.
+        if a.ui.button(3670 + i.to_u32(), q, if i == 9 { "Anybody" } else { foe_name(k) }, if a.lab.who.kind == k { GOLD } else { INK2 }, k != sim.CARTOGRAPHER || out) { a.lab.who.kind = k }
+    }
+    y += (row + gap) * 2.0
+    let half = (b.w - 18.0) * 0.5
+    let at: i32 = 0
+    let names: Vec<str> = []
+    for i in 0..MANY.len() { names.push(MANY[i].0.clone()); if MANY[i].1 == a.lab.many { at = i.to_i32() } }
+    let k = a.lab_row(rect(b.x, y, half, row), 3680, "How many", names, at, true)
+    if k >= 0 { a.lab.many = MANY[k.to_u64()].1 }
+    let k = a.lab_row(rect(b.x + half + 18.0, y, half, row), 3684, "Where", ["Anywhere", "Where I point"], if a.lab.lots { 1 } else { 0 }, true)
+    if k >= 0 { a.lab.lots = k == 1 }
+    y += row + gap
+    names.clear()
+    at = 1
+    for i in 0..STOUT.len() { names.push(STOUT[i].0.clone()); if STOUT[i].1 == a.lab.who.stout { at = i.to_i32() } }
+    let k = a.lab_row(rect(b.x, y, b.w, row), 3686, "Health", names, at, true)
+    if k >= 0 { a.lab.who.stout = STOUT[k.to_u64()].1 }
+    y += row + gap
+    names.clear()
+    at = 0
+    for i in 0..ARMS.len() { names.push(if i == 0 { "Their own" } else { a.sim.defs[ARMS[i].to_u64()].name.clone() }); if ARMS[i] == a.lab.who.gun { at = i.to_i32() } }
+    // Some of them have never held one.
+    let armed = a.lab.who.kind == ANYBODY || sim.breed(a.lab.who.kind).gun != 0
+    let k = a.lab_row(rect(b.x, y, b.w, row), 3691, "Gun", names, at, armed)
+    if k >= 0 { a.lab.who.gun = ARMS[k.to_u64()] }
+    y += row + gap
+    names.clear()
+    at = 0
+    for i in 0..DOING.len() { names.push(DOING[i].0.clone()); if DOING[i].1 == a.lab.who.post { at = i.to_i32() } }
+    let k = a.lab_row(rect(b.x, y, b.w, row), 3698, "Doing", names, at, true)
+    if k >= 0 { a.lab.who.post = DOING[k.to_u64()].1 }
+    y += row + gap
+
+    let w = (b.w - gap * 3.0) / 6.0
+    let who = a.lab.who
+    let n = a.lab.many
+    let name = a.crowd_name(who, n)
+    if a.ui.button(3702, rect(b.x, y, w * 3.0, row), if a.lab.lots { "Place $name" } else { "Let in $name" }, GOLD, true) { if a.lab.lots { a.start_laying(); return }; a.let_in(who, n, .None) }
+    if a.ui.button(3703, rect(b.x + w * 3.0 + gap, y, w, row), "Again", INK2, a.lab.last.len() > 0) { a.lab_repeat() }
+    let still = a.sim.bent(sim.C_FREEZE)
+    if a.ui.button(3704, rect(b.x + w * 4.0 + gap * 2.0, y, w, row), if still { "Frozen" } else { "Freeze" }, if still { GOLD } else { INK2 }, true) { a.lab_note(); let _ = a.sim.bend(sim.C_FREEZE, !still); a.report(if still { "Carry on, everybody" } else { "Nobody moves" }) }
+    let c = a.sim.living()
+    if a.ui.button(3705, rect(b.x + w * 5.0 + gap * 3.0, y, w, row), if c > 0 { "Clear all $c" } else { "Clear room" }, RED, true) { a.lab_clear() }
+}

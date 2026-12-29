@@ -7,23 +7,8 @@ let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
 (async () => {
   let g = await open(touch ? { touch: true, dpr: 2, size: { width: W, height: H } } : {});
-  const { romp } = hands(g, how);
+  const { romp, controls, press, hit } = hands(g, how);
   const read = () => g.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 512), d = Array.from(v.data.slice(0, v.n)); return { x: d[0], z: d[1], hp: d[2], t: d[4], cash: d[5], kills: d[8], mobs: d[11], alive: Array.from({ length: d[11] }, (_, i) => d[14 + i * 6]).filter((h) => h > 0).length, screen: dodo.state[0], phase: dodo.state[6], text: dodo.take(0) }; });
-  const controls = () => g.page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 2048), d = v.data, c = {}; for (let i = 1; i < v.n; i += 5) c[d[i]] = Array.from(d.slice(i + 1, i + 5)); return { focus: d[0], c }; });
-  const mid = (q) => [q[0] + q[2] / 2, q[1] + q[3] / 2];
-  const press = async (i, n = 2) => { const set = (b) => g.page.evaluate((b) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b === i, value: b === i ? 1 : 0 })) }]; }, b); await set(i); await g.step(2); await set(-1); await g.step(n); };
-  /** Use a control by its number, the way this device would. */
-  const hit = async (id, act = 0) => {
-    if (!pad) { const q = (await controls()).c[id]; if (!q) throw new Error(`no control ${id}`); return touch ? g.tap(...mid(q)) : g.click(...mid(q)); }
-    for (let k = 0; k < 60; k++) {
-      const { focus, c } = await controls(); if (!c[id]) throw new Error(`no control ${id}`);
-      if (focus === id) return press(act);
-      const b = mid(c[id]), a = c[focus] ? mid(c[focus]) : [0, 0], dx = b[0] - a[0], dy = b[1] - a[1];
-      const side = Math.abs(dy) < 12 || k % (k < 20 ? 9 : 5) === 4 && Math.abs(dx) > 12;
-      await press(side ? (dx > 0 ? 15 : 14) : dy > 0 ? 13 : 12, 1);
-    }
-    throw new Error(`could not steer to control ${id}`);
-  };
   /** Hold, wear, load or take it: a button beside it, or X on a controller. */
   const use = async (id) => { if (pad) return hit(id, 2); await hit(id); await hit(3101); };
   const shot = (n) => g.shot(`${out}/lab_${how}_${n}.jpg`);
@@ -73,7 +58,43 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${
   await shot('bag'); await hit(43); s = await read(); check(s.screen === S.Lab, 'the pockets lead to the menu too', s.screen);
   if (pad) await press(1); else await hit(1);
 
-  // The second page: anywhere, any weather, any speed.
+  // Finding things, and what is liked best.
+  const shown = async () => Object.keys((await controls()).c).map(Number).filter((i) => i > 3000 && i < 3100).map((i) => i - 3000), many = async () => (await read()).alive;
+  const shut = async () => { if ((await read()).screen === S.Lab) { if (pad) await press(1); else await hit(1); } await g.step(2); };
+  await shut(); await menu(); await hit(3650);
+  if (!pad) {
+    const before = await many(); await hit(3660); await g.step(2);
+    if (touch) await g.page.fill('#ask', 'juju'); else await g.page.keyboard.type('juju'); await g.step(2);
+    check(!(await shown()).length && await many() === before, 'a word nobody uses finds nothing, and typing sets off no shortcut', [await shown(), before, await many()]);
+    await g.page.fill('#ask', 'sniper'); await g.step(2); check((await shown())[0] === 5, 'the search knows other names for things', await shown()); await shot('search');
+    await hit(3660); await g.step(2); check((await shown()).length === count, 'shutting the search shows everything', (await shown()).length);
+  }
+  await hit(3656); const guns = await shown(); check(guns.includes(1) && guns.length < count / 2, 'weapons by themselves', guns);
+  await (pad ? hit(3005, 11) : hit(3005).then(() => hit(3661))); await hit(3651); check((await shown()).join() === '5', 'a favourite is kept in a list of its own', await shown());
+  await hit(3652); check((await shown()).length > 3, 'and what was used last in another', await shown()); await hit(3650);
+
+  // Undo, the same again, and enemies made to order.
+  await hit(3641); await hit(3705); check(await many() === 0, 'an empty room to begin with', await many()); await shot('foes');
+  const c3 = (await controls()).c, ids3 = Object.keys(c3).map(Number), off3 = ids3.filter((i) => c3[i][0] < -1 || c3[i][1] < -1 || c3[i][0] + c3[i][2] > W + 1 || c3[i][1] + c3[i][3] > H + 1), thin3 = ids3.filter((i) => Math.min(c3[i][2], c3[i][3]) < 34);
+  check(!off3.length && !thin3.length, 'the page of enemies fits', { off3, thin3 });
+  await hit(3670); await hit(3681); await hit(3689); await hit(3695); await hit(3699); await hit(3702);
+  const still = () => g.page.evaluate(() => { const n = dodo.g.x.dodo_stand(dodo.g.h); return JSON.parse(new TextDecoder().decode(dodo.g.bytes('out', 0, n).data.slice(0, n))).mobs; });
+  let who = await still(); check(who.length === 3 && who.every((m) => m.arm === 4 && m.stout === 5 && m.post === 9999), 'three clerks with another gun and five times the health', who.map((m) => [m.arm, m.stout, m.post]));
+  if (!(await controls()).c[3641]) await menu(); await hit(3641).catch(() => {}); await hit(3703); check(await many() === 6, 'the same again', await many());
+  await hit(3645); check(await many() === 3, 'undo takes back the last of it', await many());
+
+  // Placed by hand: everybody waits, and Done or B ends it.
+  await hit(3705); await hit(3680); await hit(3698); await hit(3685); await hit(3702); s = await read(); check(s.screen === S.Play, 'placing happens in the room', s.screen);
+  if (pad) { await press(7); await press(7); } else if (touch) { await g.tap(300, 200); await g.tap(560, 150); } else { await g.click(500, 300); await g.click(800, 400); }
+  who = await still(); check(who.length === 2, 'two placed by hand', who.length); await g.step(60); const later = await still();
+  check(who.every((m, i) => m.x === later[i].x && m.z === later[i].z), 'and they wait'); await shot('placing');
+  if (pad) await press(1); else await hit(3706); await g.step(90); check((await still()).some((m, i) => m.x !== who[i].x || m.yaw !== who[i].yaw || m.t !== who[i].t), 'until it is done');
+  await menu(); await hit(3120).catch(async () => { await hit(3640); await hit(3120); }); await shut(); check(await many() === 0, 'gone', await many());
+  await menu(); await hit(3645); await shut(); await menu(); await hit(3646); s = await read(); check(s.screen === S.Play && s.alive === 2, 'reset has them back in place', [s.screen, s.alive]);
+  if (how === 'mouse') { await g.key('u'); await g.key('u'); await g.key('u'); const n = await many(); await g.key('j'); check(await many() === n + 1, 'U undoes and J repeats without the menu', [n, await many()]); await g.key('Backspace'); check(await many() === n + 1, 'and Backspace resets', await many()); }
+  await menu(); await hit(3640); await hit(1).catch(() => press(1)); await g.step(2);
+
+  // The page of places: anywhere, any weather, any speed.
   const go = async (id) => { s = await read(); if (s.screen === S.Play) await menu(); if (!(await controls()).c[3140]) await hit(3130); await hit(id); await g.step(3); return read(); };
   if ((await read()).screen !== S.Play) { if (pad) await press(1); else await hit(1); }
   await menu(); await hit(3130); await shot('places');
@@ -97,10 +118,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lab ${
   // Unlimited ammo, from the top of either page: longer in a fight than the pockets would last.
   const back = async () => { if ((await read()).screen === S.Lab) { if (pad) await press(1); else await hit(1); } };
   const held = () => g.page.evaluate(() => { const n = dodo.g.x.dodo_stand(dodo.g.h), v = JSON.parse(new TextDecoder().decode(dodo.g.bytes('out', 0, n).data.slice(0, n))), gun = v.pro.worn[v.me.slot]; return { endless: v.endless, load: gun.load, cond: gun.cond, spare: v.pro.pack.reduce((n, q) => n + (q.id === gun.round ? q.n : 0), 0) }; });
-  await menu(); await hit(3131); check((await read()).screen === S.Lab, 'unlimited ammo is a switch on the menu'); await shot('endless_menu'); await back();
+  await menu(); await hit(3640); await hit(3131); check((await read()).screen === S.Lab, 'unlimited ammo is a switch on the menu'); await shot('endless_menu'); await back();
   const full1 = await held(); await romp(40); const full2 = await held(); await shot('endless');
   check(full1.endless && full2.load === full1.load && full2.spare === full1.spare && full2.cond === full1.cond, 'with it on, guns stay full', [full1, full2]);
-  await menu(); await hit(3131); await back(); await romp(40); const spent = await held();
+  await menu(); await hit(3640); await hit(3131); await back(); await romp(40); const spent = await held();
   check(!spent.endless && spent.load + spent.spare < full2.load + full2.spare, 'with it off, they run down', [full2, spent]);
 
   // Whatever is stored from in here is the real dodo.

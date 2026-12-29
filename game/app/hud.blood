@@ -230,7 +230,7 @@ priv fn App.pots_held(a: App) -> u32 {
 }
 
 /// A ring lying on the ground.
-priv fn App.hoop(mut a: App, x: f32, z: f32, r: f32, hex: u32, al: f32, dot: f32) {
+pub fn App.hoop(mut a: App, x: f32, z: f32, r: f32, hex: u32, al: f32, dot: f32) {
     let y = a.sim.world.y(x, z) + 0.05
     for i in 0..56u32 {
         let t = i.to_f32() * 0.11219974 + a.ui.time * 0.25
@@ -339,8 +339,8 @@ priv fn App.hud(mut a: App) {
         a.gun_card()
         if a.loose_pot() { a.pot_card() }
         a.bar_up()
-        if a.testing() { a.lab_sign() } else if a.sim.is_horde() { a.shift_sign() } else if !a.watching() { a.timer() }
-        if a.sim.toss <= 0.0 { a.reticle(my) }
+        if a.testing() { if a.lab.laying { a.lay_up() } else { a.lab_sign() } } else if a.sim.is_horde() { a.shift_sign() } else if !a.watching() { a.timer() }
+        if a.sim.toss <= 0.0 && !a.lab.laying { a.reticle(my) }
     } else {
         // At home the purse matters more than the pulse.
         let x = a.ui.l + 22.0
@@ -431,7 +431,7 @@ priv fn App.marks(mut a: App, raid: bool) {
         let tall: f32 = if kind == sim.FACTOR { 2.5 } else if kind == sim.CHIEF { 2.4 } else if kind == sim.BOAR { 1.6 } else if kind == sim.TRACKER { 1.15 } else if kind == sim.CARTOGRAPHER { 2.6 } else { 1.95 }
         let (x, y, _d) = a.place(a.sim.mobs[i].x, a.sim.world.y(a.sim.mobs[i].x, a.sim.mobs[i].z) + tall, a.sim.mobs[i].z)
         if sim.is_boss(kind) && !a.testing() && !a.sim.is_horde() && !a.set.met.contains(kind) { a.set.met.push(kind); a.asks |= 2 }
-        let full = a.sim.full_hp(kind)
+        let full = a.sim.whole(i)
         if a.sim.mobs[i].hp < full - 0.5 {
             let bw: f32 = if sim.is_boss(kind) { 90.0 } else { 46.0 }
             a.ui.bar(rect(x - bw * 0.5, y + 14.0, bw, 5.0), a.sim.mobs[i].hp / full, RED, 0.0)
@@ -672,7 +672,9 @@ pub fn App.layout(a: App) -> Vec<Btn> {
     if a.milling() { out.retain({ b => b.bit != T_MAP && b.bit != T_HEAL }) }
     if a.sim.phase == .Base { out.retain({ b => b.bit == T_ACT || b.bit == T_BAG || b.bit == T_PAUSE || b.bit == T_WIKI }) }
     // Under the others, since only the test room has it.
-    if a.testing() { out.push(Btn { bit: T_LINE, sym: S_EYE, x: x - 40.0, y: a.ui.t + 92.0, r: 24.0 }) }
+    if a.testing() { out.push(Btn { bit: T_LINE, sym: S_EYE, x: x - 40.0, y: a.ui.t + 92.0, r: 24.0 }); out.push(Btn { bit: T_RESET, sym: S_RELOAD, x: x - 98.0, y: a.ui.t + 92.0, r: 24.0 }) }
+    // Nothing to press while the floor is being pointed at.
+    if a.lab.laying { out.clear() }
     if a.set.lefty { for i in 0..out.len() { if out[i].y > a.ui.t + 100.0 { out[i].x = a.ui.w - out[i].x } } }
     move out
 }
@@ -709,6 +711,7 @@ pub fn App.touch_buttons(mut a: App, dt: f32) {
     else if a.pad.taps & T_PAUSE != 0 { a.open(.Pause) }
     else if a.pad.taps & T_WIKI != 0 { a.open_wiki() }
     else if a.pad.taps & T_LINE != 0 { a.open_line() }
+    else if a.pad.taps & T_RESET != 0 { a.lab_reset() }
     else if a.pad.taps & T_WAYS != 0 { a.show_ways() }
 }
 
@@ -728,6 +731,7 @@ priv fn App.touch_draw(mut a: App) {
         }
         if b.bit == T_MAP && a.testing() { a.ui.text(HEAD, b.r * 1.5, b.x, b.y, "+", CREAM, 0.95, .Mid); continue }
         if b.bit == T_LINE { a.ui.text(HEAD, b.r * 1.25, b.x, b.y, "/", CREAM, 0.95, .Mid); continue }
+        if b.bit == T_RESET { a.ui.text(HEAD, b.r * 0.62, b.x, b.y, "Reset", CREAM, 0.95, .Mid); continue }
         if b.bit == T_WIKI { a.ui.text(HEAD, b.r * 1.25, b.x, b.y, "?", CREAM, 0.95, .Mid); continue }
         a.ui.sym(b.r * 1.05, b.x, b.y, b.sym, if act || on { INK } else if b.bit == T_BAG { load_ink(sim.load_band(a.sim.burden())) } else { CREAM }, 0.95)
         if b.bit == T_HEAL {

@@ -211,7 +211,7 @@ pub fn App.spy_draw(mut a: App) {
             for k in a.sim.mobs[i].step..a.sim.mobs[i].path.len() { let p = a.sim.mobs[i].path[k]; a.trace(fx, fz, p.x, p.z, 0.08, 0.4, GOLD, 0.95); fx = p.x; fz = p.z }
         }
         if a.seeing(SEE_BODIES) { let r = sim.breed(kind).r; a.ring(x, z, r, 0.05, RED, 1.0); a.ring(x, z, r, 1.2, RED, 0.6); a.trace(x, z, x + yaw.sin() * (r + 0.5), z + yaw.cos() * (r + 0.5), 0.6, 0.12, RED, 1.0) }
-        if a.seeing(SEE_HARM) { a.tag(x, z, 2.1, "${short(a.sim.mobs[i].hp)} / ${short(a.sim.full_hp(kind))}", CREAM) }
+        if a.seeing(SEE_HARM) { a.tag(x, z, 2.1, "${short(a.sim.mobs[i].hp)} / ${short(a.sim.whole(i))}", CREAM) }
     }
     if a.seeing(SEE_BODIES) { a.ring(a.sim.me.x, a.sim.me.z, 0.36, 0.05, LEAF, 1.0); a.solids(cx, cz) }
     if a.seeing(SEE_NAMES) { a.inspect() }
@@ -272,8 +272,8 @@ priv fn App.inspect(mut a: App) {
     let k = a.sim.nearest_foe(x, z)
     if k >= 0 && sim.dist(a.sim.mobs[k.to_u64()].x, a.sim.mobs[k.to_u64()].z, x, z) < 1.6 {
         let m = a.sim.mobs[k.to_u64()].clone()
-        say.push(if m.post == sim.DUMMY { "${foe_name(m.kind)}, stuffed" } else if m.post == sim.ASLEEP { "${foe_name(m.kind)}, asleep" } else { "${foe_name(m.kind)}, ${MOODS[mood_no(m.mood)]}" })
-        say.push("Health ${short(m.hp)} of ${short(a.sim.full_hp(m.kind))}")
+        say.push(if sim.is_target(m.post) { "${foe_name(m.kind)}, stuffed" } else if m.post == sim.ASLEEP { "${foe_name(m.kind)}, asleep" } else { "${foe_name(m.kind)}, ${MOODS[mood_no(m.mood)]}" })
+        say.push("Health ${short(m.hp)} of ${short(a.sim.whole(k.to_u64()))}")
         say.push("Has noticed you: ${(m.notice * 100.0 + 0.5).to_u32()} %")
         say.push("${short(sim.dist(m.x, m.z, a.sim.me.x, a.sim.me.z))} m away")
     } else {

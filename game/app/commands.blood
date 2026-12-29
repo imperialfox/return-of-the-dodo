@@ -7,15 +7,15 @@ namespace app
 pub struct Command { pub name: str, pub args: str, pub say: str, pub group: u32, pub free: bool, pub words: str }
 
 pub const GROUPS: [str; 6] = ["You", "Items", "Enemies", "Getting around", "World", "Tools"]
-priv const YOU: u32 = 0
-priv const GOODS: u32 = 1
+pub const YOU: u32 = 0
+pub const GOODS: u32 = 1
 priv const FOES: u32 = 2
 priv const WAYS: u32 = 3
 priv const WORLDLY: u32 = 4
-priv const TOOLS: u32 = 5
+pub const TOOLS: u32 = 5
 
 /// In the order they are shown.
-pub const COMMANDS: [Command; 96] = [
+pub const COMMANDS: [Command; 99] = [
     Command { name: "godmode", args: "[on or off]", say: "Nothing hurts you. Off, you can be hurt, and get straight back up", group: YOU, free: false, words: "on off" },
     Command { name: "heal", args: "", say: "Full health, no bleeding", group: YOU, free: false, words: "" },
     Command { name: "health", args: "<how much>", say: "Set your health", group: YOU, free: false, words: "1 10 25 50 100" },
@@ -117,6 +117,9 @@ pub const COMMANDS: [Command; 96] = [
     Command { name: "record", args: "", say: "Record what happens next, or stop", group: TOOLS, free: false, words: "" },
     Command { name: "replay", args: "", say: "Watch what you recorded", group: TOOLS, free: false, words: "" },
     Command { name: "step", args: "[how many]", say: "Time stands still but for one tick", group: TOOLS, free: false, words: "1 10 60" },
+    Command { name: "undo", args: "", say: "Take back the last thing you did to the room", group: TOOLS, free: false, words: "" },
+    Command { name: "restart", args: "", say: "Everybody back where they stood when you last arranged the room", group: TOOLS, free: false, words: "" },
+    Command { name: "again", args: "", say: "Whoever came last comes again", group: FOES, free: false, words: "" },
 ]
 
 /// The harmless ones, which follow the others in the list.
@@ -670,6 +673,7 @@ priv fn App.about_foes(mut a: App, name: str, rest: str) -> Reply {
     if name == "calm" { return a.flip(sim.C_CALM, rest, "They mind their own business", "They mind yours again") }
     if name == "disarm" { return a.flip(sim.C_DISARM, rest, "They cannot hurt you", "They can hurt you again") }
     if name == "sleep" { let on = rest != "off"; a.sim.lullaby(on); return done(if on { "Fast asleep, all of them" } else { "Rise and shine" }) }
+    if name == "again" { if a.lab.last.len() == 0 { return no("Nobody has been let in yet") }; a.lab_repeat(); return done("") }
     if name == "respawn" { a.sim.restaff(); return done("A fresh start for everybody") }
     if name == "alert" { a.sim.rouse(false); return done("They know where you are") }
     if name == "aggro" { a.sim.rouse(true); return done("They know where you live") }
@@ -717,6 +721,8 @@ priv fn App.about_foes(mut a: App, name: str, rest: str) -> Reply {
     let came: u32 = 0
     for _i in 0..many { if a.sim.room_for_one() && (if name == "spawnat" { a.sim.summon_at(kind, ax, az, 0) } else { a.sim.summon(kind) }) { came += 1 } }
     if came == 0 { return no("The room is full. /killall or Clear room makes some") }
+    a.lab.last = [(sim.plain_recruit(kind), many)]
+    a.lab.by_hand = name == "spawnat"
     done(if came < many { "${some(came, foe_name(kind))}. There was no room for more" } else { some(came, foe_name(kind)) })
 }
 
@@ -899,6 +905,8 @@ fn App.obey_all(mut a: App, text: str) -> Reply {
 }
 
 priv fn App.about_tools(mut a: App, name: str, rest: str) -> Reply {
+    if name == "undo" { return if a.lab_undo() { done("Undone") } else { no("Nothing to undo") } }
+    if name == "restart" { a.lab_reset(); return done("Everybody back in place") }
     if name == "test" {
         if a.testing() { return no("You are in it") }
         if a.together() || a.sim.is_horde() || a.kept.len() > 0 { return no("Not from here") }

@@ -209,6 +209,7 @@ pub struct App {
     pub wiki: Wiki
     pub cli: Cli
     pub spy: Spy
+    pub lab: Lab
     /// The raid being shared with others, if there is one, and what they have yet to be told: tick by tick, packed.
     pub party: Vec<sim.Party>
     pub orders: Vec<sim.Order>
@@ -246,7 +247,7 @@ pub fn App.new(seed: u64) -> App {
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, mid: 0.0, pings: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], asks: 0, buzz: 0, kick: 0, hands: [], save_t: 0.0, zoom_t: 0.0,
         danger: 0.0, next_seed: seed, ticks: 0, kept: [], record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, wiki: Wiki.new(),
-        cli: Cli.new(), spy: Spy.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
+        cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), show: [],
     }
 }
 
@@ -399,7 +400,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     want.az = a.sim.me.aim_z
     if play {
         a.bar_keys(dt)
-        if a.ui.dev == .Touch { a.touch_buttons(dt) } else {
+        if a.ui.dev == .Touch && a.lab.laying { a.pad.thumbs(a.ui, [], dt) } else if a.ui.dev == .Touch { a.touch_buttons(dt) } else {
             // Only the thumbs are let go. A run started with a controller goes on.
             let run = a.pad.sprint_lock
             a.pad.rest()
@@ -408,6 +409,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
         want = a.pad.intent(a.ui, a.sim, a.scene, a.set.assist, a.seeks(), a.set.stick)
     } else if a.live() { want = a.pad.stroll(a.ui, a.sim) } else { a.pad.forget() }
 
+    want = a.lay_down(want, dt)
     want = a.drift(want, dt)
     a.fidgets(want, dt)
 
@@ -415,6 +417,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if !a.paused() {
         a.acc = sim.minf(a.acc + dt * a.haste(), 0.1)
         a.spy_tick(dt)
+        a.lab_tick()
         while a.acc >= sim.TICK {
             a.acc -= sim.TICK
             if a.watching() { a.watch_tick(); continue }
@@ -514,6 +517,7 @@ priv fn App.keys(mut a: App) {
     if a.screen == .Shelf { if a.ui.back || a.pad.tap(9) { a.close() }; return }
     if a.line_keys() { return }
     if a.bound_keys() { return }
+    if a.lab_keys() { return }
     if a.wrong_keys() { return }
     if a.wiki_keys() { return }
     if a.screen == .Wiki { if (a.ui.back || a.pad.tap(9)) && (a.pad.tap(9) || !a.wiki_back()) { a.close() }; return }

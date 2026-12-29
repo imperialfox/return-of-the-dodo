@@ -1,0 +1,114 @@
+/// The test room's menu: what it does can be taken back, and what is liked is kept.
+namespace app
+
+priv fn room() -> App { let a = App.new(3); a.screen = .Play; a.enter_lab(); a.lab_tick(); move a }
+
+test "undo takes back one thing at a time, and never touches the real game" {
+    let a = App.new(3)
+    a.screen = .Play
+    let real = a.sim.save_text()
+    a.enter_lab()
+    a.lab_tick()
+    assert !a.lab_undo()
+    let n = a.sim.living()
+    let pack = std.json.encode(a.sim.pro.pack)
+    a.let_in(sim.plain_recruit(sim.BOAR), 3, .None)
+    a.run_line("clear pockets")
+    a.lab_clear()
+    assert a.sim.living() == 0
+    assert a.lab_undo() && a.sim.living() == n + 3
+    assert a.lab_undo() && std.json.encode(a.sim.pro.pack) == pack
+    assert a.lab_undo() && a.sim.living() == n
+    assert !a.lab_undo()
+    // Going somewhere is a step like any other.
+    a.run_line("tp boss")
+    assert a.sim.world.map == 0 && a.lab_undo() && a.sim.world.map == sim.LAB
+    a.leave_lab()
+    assert !a.lab_undo() && a.sim.save_text() == real
+}
+
+test "a line that did nothing leaves nothing to undo" {
+    let a = room()
+    for s in ["hitboxes", "count", "flibber"] { a.run_line(s); assert !a.lab_can_undo() }
+
+    a.run_line("spawn clerk | spawn boar")
+    assert a.lab_can_undo()
+    assert a.lab_undo() && !a.lab_can_undo()
+}
+
+test "reset puts everybody back and leaves the dodo what it carries" {
+    let a = room()
+    a.lab_clear()
+    a.let_in(sim.Recruit { kind: sim.CLERK, gun: sim.G_SMG, stout: 2.0, post: 0 }, 2, .Some(sim.p2(5.0, 5.0)))
+    a.screen = .Play
+    a.lab_tick()
+    let (x, hp) = (a.sim.mobs[0].x, a.sim.mobs[0].hp)
+    let _ = a.sim.use_now(sim.G_BOLT)
+    a.sim.pro.worn[0].load = 1
+    a.sim.rouse(true)
+    for _i in 0..200u32 { a.sim.tick(sim.idle_intent()) }
+    let _ = a.sim.fell_all()
+    a.lab_reset()
+    assert a.sim.living() == 2 && a.sim.mobs[0].x == x && a.sim.mobs[0].hp == hp && a.sim.mobs[0].arms() == sim.G_SMG
+    assert a.sim.pro.worn[0].id == sim.G_BOLT && a.sim.pro.worn[0].load == 5
+    // As often as anybody likes, and it can be taken back as well.
+    let _ = a.sim.fell_all()
+    a.lab_reset()
+    assert a.sim.living() == 2 && a.lab_undo() && a.sim.living() == 0
+}
+
+test "whoever came last comes again, with the same gun" {
+    let a = room()
+    a.lab_repeat()
+    a.lab_clear()
+    a.let_in(sim.Recruit { kind: sim.AUDITOR, gun: sim.G_SHOT, stout: 1.0, post: sim.ASLEEP }, 3, .None)
+    a.lab_repeat()
+    assert a.sim.living() == 6
+    for m in a.sim.mobs { assert m.arms() == sim.G_SHOT && m.post == sim.ASLEEP }
+    a.run_line("spawn temp 2")
+    a.run_line("again")
+    assert a.sim.living() == 10
+}
+
+test "favourites outlive the page, and searching knows the names people use" {
+    let a = room()
+    a.favour(5)
+    a.favour(12)
+    a.favour(5)
+    a.favour(41)
+    let s = std.json.decode<Settings>(std.json.encode(a.set)) catch { _ => default_settings() }
+    s.mend()
+    a.set = move s
+    a.lab.sort = 1
+    let f = a.lab_stock()
+    assert f.len() == 2 && f[0] == 12 && f[1] == 41
+    a.lab.sort = 0
+    assert a.lab_stock().len() == (sim.ITEM_COUNT - 1).to_u64()
+    a.lab.say = "Sniper"
+    assert a.lab_stock()[0] == sim.G_BOLT
+    a.lab.say = "zzzz"
+    assert a.lab_stock().len() == 0
+    // Every kind has something in it, and together they have everything.
+    a.lab.say = ""
+    let n: u64 = 0
+    for i in 3..9u64 { a.lab.sort = i; let k = a.lab_stock().len(); assert k > 0; n += k }
+    assert n == (sim.ITEM_COUNT - 1).to_u64()
+}
+
+test "placing by hand holds everybody still, and stops when it is done" {
+    let a = room()
+    a.lab_clear()
+    a.start_laying()
+    assert a.sim.bent(sim.C_HOLD) && a.screen == .Play
+    let w = sim.idle_intent()
+    w.fire = true
+    w.mx = 1.0
+    let left = a.lay_down(w, 0.016)
+    assert !left.fire && left.mx == 1.0
+    a.let_in(a.lab.who, 10, .Some(sim.p2(4.0, 4.0)))
+    assert a.sim.living() == 10
+    for i in 0..10u64 { assert sim.dist(a.sim.mobs[i].x, a.sim.mobs[i].z, 4.0, 4.0) < 4.0 }
+    assert a.lab_undo() && a.sim.living() == 0 && a.sim.bent(sim.C_HOLD)
+    a.stop_laying()
+    assert !a.sim.bent(sim.C_HOLD) && !a.lab.laying && a.lay_down(w, 0.016).fire
+}

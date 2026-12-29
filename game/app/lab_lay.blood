@@ -1,0 +1,99 @@
+/// Arranging the test room by pointing at the floor. Everybody waits meanwhile, and the dodo can walk but does nothing else.
+namespace app
+
+/// A tap is a finger that leaves again this soon, having hardly moved.
+priv const TAP: f32 = 0.35
+priv const SLIP: f32 = 16.0
+
+pub fn App.start_laying(mut a: App) {
+    a.lab.laying = true
+    a.lab.tap = NO_FINGER
+    a.tape.cut()
+    let _ = a.sim.bend(sim.C_HOLD, true)
+    a.open(.Play)
+}
+
+pub fn App.stop_laying(mut a: App) {
+    if !a.lab.laying { return }
+    a.lab.laying = false
+    a.tape.cut()
+    let _ = a.sim.bend(sim.C_HOLD, false)
+    // The press that ended it is not a shot.
+    a.pad.resume()
+    a.pad.forget()
+    a.ui.clicks.push(4)
+}
+
+/// Whatever means "enough" on this device. Opening the menu again ends it too.
+pub fn App.lay_keys(mut a: App) -> bool {
+    if a.ui.back || a.ui.right { a.stop_laying(); return true }
+    let menu = a.pad.hit(letter('M')) || a.pad.tap(13)
+    if menu || a.pad.tap(9) || a.pad.hit(K_TAB) || a.pad.tap(8) { a.stop_laying(); if menu { a.open(.Lab) }; return true }
+    false
+}
+
+priv fn App.lay_strip(a: App) -> Box {
+    let w: f32 = if a.ui.small { 430.0 } else { 560.0 }
+    rect(a.ui.w * 0.5 - w * 0.5, a.ui.t + 10.0, w, if a.ui.small { 46.0 } else { 54.0 })
+}
+
+/// The floor under a spot on the screen.
+fn App.floor_at(a: App, px: f32, py: f32) -> sim.P2 {
+    let (nx, ny) = (px / a.ui.w * 2.0 - 1.0, 1.0 - py / a.ui.h * 2.0)
+    let q = a.scene.pick(nx, ny, 0.0)
+    for _i in 0..3u32 { q = a.scene.pick(nx, ny, a.sim.world.y(q.x, q.z)) }
+    q
+}
+
+/// While arranging, what the player does with their hands goes to the room and not to the gun. Answers what is left for the dodo.
+pub fn App.lay_down(mut a: App, want: sim.Intent, dt: f32) -> sim.Intent {
+    if !a.lab.laying || !a.testing() { return want }
+    let left = sim.idle_intent()
+    left.mx = want.mx
+    left.mz = want.mz
+    left.ax = want.ax
+    left.az = want.az
+    left.sprint = want.sprint
+    a.pad.forget()
+    a.pad.trigger = false
+    let strip = a.lay_strip()
+    if a.ui.dev == .Pad { if a.pad.tap(7) || a.pad.tap(0) { a.lay_at(sim.p2(want.ax, want.az)) }; return left }
+    if a.ui.dev == .Mouse { if a.ui.press && !strip.has(a.ui.px, a.ui.py) { let p = a.floor_at(a.ui.px, a.ui.py); a.lay_at(p) }; return left }
+    a.lab.tap_t += dt
+    for g in a.ui.fingers {
+        if g.fresh && !strip.has(g.x, g.y) { a.lab.tap = g.id; a.lab.tap_x = g.x; a.lab.tap_y = g.y; a.lab.tap_t = 0.0 }
+        if g.id != a.lab.tap { continue }
+        if sim.dist(g.x, g.y, a.lab.tap_x, a.lab.tap_y) > SLIP { a.lab.tap = NO_FINGER } else if g.ended { a.lab.tap = NO_FINGER; if a.lab.tap_t < TAP { let p = a.floor_at(g.x, g.y); a.lay_at(p) } }
+    }
+    left
+}
+
+priv fn App.lay_at(mut a: App, p: sim.P2) {
+    a.tape.cut()
+    let who = a.lab.who
+    let n = a.lab.many
+    a.let_in(who, n, .Some(p))
+    a.hear()
+}
+
+/// The strip along the top that says what is being placed, and a ring where it would go.
+pub fn App.lay_up(mut a: App) {
+    let b = a.lay_strip()
+    let name = a.crowd_title(a.lab.who, a.lab.many)
+    if a.ui.dev != .Touch {
+        let p = if a.ui.dev == .Mouse { a.floor_at(a.ui.px, a.ui.py) } else { sim.p2(a.sim.me.aim_x, a.sim.me.aim_z) }
+        let full = !a.sim.room_for_one()
+        a.hoop(p.x, p.z, 0.55, INK, 0.7, 3.4)
+        a.hoop(p.x, p.z, 0.55, if full { RED } else { GOLD }, 1.0, 2.2)
+    }
+    a.ui.pane(b, CARD)
+    let bw: f32 = if a.ui.small { 74.0 } else { 88.0 }
+    let bh = b.h - 10.0
+    let how = if a.ui.dev == .Touch { "Tap the floor" } else if a.ui.dev == .Pad { "RT places, B is done" } else { "Click the floor" }
+    let size: f32 = if a.ui.small { 16.0 } else { 19.0 }
+    a.ui.text(HEAD, size, b.x + 14.0, b.y + b.h * 0.33, name, GOLD, 1.0, .Left)
+    a.ui.text(BODY, size * 0.8, b.x + 14.0, b.y + b.h * 0.72, how, CREAM, 1.0, .Left)
+    if a.ui.dev == .Pad { return }
+    if a.ui.button(3707, rect(b.x + b.w - bw * 2.0 - 11.0, b.y + 5.0, bw, bh), "Undo", INK2, a.lab_can_undo()) { let _ = a.lab_undo() }
+    if a.ui.button(3706, rect(b.x + b.w - bw - 5.0, b.y + 5.0, bw, bh), "Done", GOLD, true) { a.stop_laying() }
+}
