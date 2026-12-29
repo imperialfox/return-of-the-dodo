@@ -539,8 +539,7 @@ pub fn Scene.loot(mut c: Scene, s: sim.Sim) {
         let kind = s.caches[i].kind
         let k = PLAIN
         let near = s.focus == .Cache && s.focus_i == i || s.open == i.to_i32()
-        // A pulse on whatever is in reach.
-        if near { k.flash = 0.10 + 0.08 * (c.time * 6.0).sin() }
+        k.flash = c.warmth(x, z, near) * WARM_FLASH
         let m = M.at(x, s.world.y(x, z) + (if s.world.inside(x, z) >= 0 { 0.01 } else { 0.0 }), z).yaw(s.caches[i].yaw)
         if kind == 0 { c.draw(9, m.size(0.86), k, true) }
         else if kind == 1 { c.draw(24, m, k, true) }
