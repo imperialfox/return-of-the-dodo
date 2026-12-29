@@ -82,6 +82,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Photo mode | From the pause menu or `/photo`: the world waits, the camera goes round the dodo, four ways to look, four lights, three borders | Tested | `photo_tests.blood`, `tests/photo.cjs` on three devices; not tried on a real iPhone or controller |
 | Light motion blur, fast things only | A smear behind the dodo in a roll or a run, a charging boar, a thrown coconut; the island stays sharp. High and up, with a switch under Graphics | Tested | `trail_tests.blood`, `tests/graphics.cjs`; compared with the example Ivan picked; not timed on an iPhone |
 | Short writing during trips | 44 notes, notices and stakes in four places, two lines each that take turns by trip, and staff who talk to themselves; never in a fight, in horde mode or with friends | Tested | `scraps_tests.blood` in `game/art` and `game/app`, `tests/scraps.cjs` on three devices; the wording is waiting for Ivan's opinion |
+| A job for two: the grand piano | One on each of the four islands on shared trips only; two carry it, a shot drops it, it plays Swan Lake and staff come; 350 rupees each | Tested | `heavy_tests.blood`, `friends_tests.blood`, `tests/piano.cjs` on three devices with a stand-in friend; not yet tried by two people |
 
 ## Where it departs on purpose
 Overload slows rather than stops. The loud exit rings a bell. The safe slot is small and grows. The hero has a beak and uses it.

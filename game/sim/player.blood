@@ -14,7 +14,7 @@ pub fn Sim.held(s: Sim) -> Item { if s.me.slot < 2 { s.pro.worn[s.me.slot.to_u64
 pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let who = s.host()
     if who >= 0 { s.ride(who.to_u64(), want, dt); return }
-    let want = s.sit_tight(want)
+    let want = s.laden(s.sit_tight(want))
     s.guise_tick(want, dt)
     let want = s.peep_tick(want, dt)
     let band = load_band(s.burden())
@@ -60,7 +60,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     let busy = s.me.heal > 0.0
     // A dodo that ran out of wind walks until it has some back. With one limit for both it would change its mind every tick.
     let least: f32 = if s.me.sprint { 1.0 } else { WINDED }
-    let running = want.sprint && !s.dazed() && mlen > 0.4 && s.me.wind > least && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0 && !s.me.airborne() && !s.dragging()
+    let running = want.sprint && !s.dazed() && mlen > 0.4 && s.me.wind > least && !want.aim && !want.fire && !busy && s.toss <= 0.0 && band < 3 && s.me.dodge <= 0.0 && !s.me.airborne() && !s.dragging() && !s.carrying()
     if running { s.me.sneak = false }
     // A run goes on where it comes down.
     if !s.me.airborne() { s.me.sprint = running }
@@ -80,6 +80,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
     if s.me.reload > 0.0 { pace *= 0.9 }
     if busy { pace *= 0.45 }
     if s.dragging() { pace *= TOWING }
+    if s.carrying() { pace *= if s.in_step() { BOTH } else { LONE } }
     if s.dazed() { pace *= DAZE_PACE }
     pace *= s.world.going(s.me.x, s.me.z)
     if s.god { pace *= s.cheat.pace }
