@@ -192,6 +192,27 @@ priv fn App.tag(mut a: App, x: f32, z: f32, h: f32, s: str, hex: u32) {
     if w > 0.0 { a.ui.label(BODY, if a.ui.small { 12.0 } else { 14.0 }, px, py, s, hex, 1.0, .Mid) }
 }
 
+/// How near somebody out of sight has to be for a dodo that is keeping quiet to know where.
+priv const EARSHOT: f32 = 18.0
+
+/// Is the dodo trying not to be found? It creeps, sits in something or wears a clerk's coat.
+pub fn App.furtive(a: App) -> bool { a.sim.phase == .Raid && !a.sim.is_horde() && !a.watching() && (a.sim.me.sneak || a.sim.me.hid is .Some(_) || a.sim.me.guise is .Some(_)) }
+
+/// For a dodo that is, how far each of those it can see would make it out where it stands now, and which way they look.
+pub fn App.watchers(mut a: App) {
+    a.spy.dots = 0
+    if !a.furtive() || a.testing() && a.seeing(SEE_SIGHT) { return }
+    for i in 0..a.sim.mobs.len() {
+        let m = a.sim.mobs[i]
+        if m.mood == .Dead || m.mood == .Combat || m.mood == .Windup || m.whose() != sim.COMPANY || !a.scene.visible(m.x, m.z, 4.0) { continue }
+        if m.shown >= 0.35 { a.cone(i, 0.85 * m.shown); continue }
+        // Out of sight but near enough to hear breathing: where it stands, and which way it is turned.
+        if sim.dist(m.x, m.z, a.sim.me.x, a.sim.me.z) > EARSHOT { continue }
+        a.ring(m.x, m.z, 0.5, 0.3, CREAM, 0.75)
+        a.trace(m.x + m.yaw.sin() * 0.6, m.z + m.yaw.cos() * 0.6, m.x + m.yaw.sin() * 1.7, m.z + m.yaw.cos() * 1.7, 0.3, 0.16, CREAM, 0.9)
+    }
+}
+
 /// Everything asked for that lies in the world.
 pub fn App.spy_draw(mut a: App) {
     a.spy.dots = 0
@@ -205,7 +226,7 @@ pub fn App.spy_draw(mut a: App) {
         if a.sim.mobs[i].mood == .Dead { continue }
         let (kind, x, z, yaw) = (a.sim.mobs[i].kind, a.sim.mobs[i].x, a.sim.mobs[i].z, a.sim.mobs[i].yaw)
         if !a.scene.visible(x, z, 26.0) { continue }
-        if a.seeing(SEE_SIGHT) { a.cone(i) }
+        if a.seeing(SEE_SIGHT) { a.cone(i, 1.0) }
         if a.seeing(SEE_PATHS) && a.sim.mobs[i].going {
             let (fx, fz) = (x, z)
             for k in a.sim.mobs[i].step..a.sim.mobs[i].path.len() { let p = a.sim.mobs[i].path[k]; a.trace(fx, fz, p.x, p.z, 0.08, 0.4, GOLD, 0.95); fx = p.x; fz = p.z }
@@ -232,15 +253,15 @@ priv fn App.solids(mut a: App, cx: f32, cz: f32) {
 }
 
 /// How far one of them would notice a dodo standing as this one stands now, by the same numbers as `Sim.perceive`.
-priv fn App.cone(mut a: App, i: u64) {
+priv fn App.cone(mut a: App, i: u64, al: f32) {
     let m = a.sim.mobs[i].clone()
     let (reach, half) = a.sim.outlook(i)
-    let hex = if m.sees { RED } else if m.notice > 0.05 { GOLD } else { CREAM }
+    let hex = if m.sees { RED } else if a.sim.taken_in(i) { LEAF } else if m.notice > 0.05 { GOLD } else { CREAM }
     let n: u32 = 14
     for k in 0..=n {
         let t = m.yaw + (k.to_f32() / n.to_f32() * 2.0 - 1.0) * half
         let l = a.sim.world.ray(m.x, m.z, t.sin(), t.cos(), reach, sim.LOW, 0.0)
-        if k == 0 || k == n { a.trace(m.x, m.z, m.x + t.sin() * l, m.z + t.cos() * l, 0.07, 0.5, hex, 0.8) } else { a.speck(m.x + t.sin() * l, m.z + t.cos() * l, 0.07, hex, 1.0, 2.4) }
+        if k == 0 || k == n { a.trace(m.x, m.z, m.x + t.sin() * l, m.z + t.cos() * l, 0.07, 0.5, hex, 0.8 * al) } else { a.speck(m.x + t.sin() * l, m.z + t.cos() * l, 0.07, hex, al, 2.4) }
     }
 }
 
