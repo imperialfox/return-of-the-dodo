@@ -33,6 +33,8 @@ Few of the staff bring a gun, and no more than two of those are up at once, not 
 
 In the mill nobody walks through anybody. Enough of the staff can close a ring round you, and walking into them gets you almost nowhere. A dodge roll shoulders through a thin row and leaves them staggered, but each one you hit slows it, so it will not get you out of a deep crowd by itself. Whoever falls leaves a gap. Bailiffs and bosses are too heavy to put aside. They push one another too: the closer they are packed the harder they shove, and the big ones barge the small ones aside. At a doorway they bunch up, then spill through together, so a door is a good place to aim at. A powder tin or a barrel going off sends a shove outwards through the whole crowd. Keep some wind for a roll, and do not get backed into a corner. On trips you can still slip between people.
 
+A blow with a heavy melee weapon, or a roll into the front row, travels back: whoever stands packed behind is knocked too, less each time, up to four deep. And those at the back do not queue. They spill round both sides of the ones in front, so keep an eye on your flanks.
+
 ## Sticky tins
 <!-- also: dip dipped sticky grenade grenades semtex molasses bomb throw stick -->
 
