@@ -30,7 +30,7 @@ priv const PATIENCE: f32 = 2.6
 /// so there is always time to move or to stop them.
 pub fn Sim.come_round(mut s: Sim, i: u64) -> bool {
     let kind = s.mobs[i].kind
-    if !s.mobs[i].sees || s.mobs[i].held < PATIENCE || s.mobs[i].going || s.mobs[i].burst > 0 || s.mobs[i].aim > 0.0 || s.mobs[i].flinch > 0.0 { return false }
+    if s.horde.len() > 0 || !s.mobs[i].sees || s.mobs[i].held < PATIENCE || s.mobs[i].going || s.mobs[i].burst > 0 || s.mobs[i].aim > 0.0 || s.mobs[i].flinch > 0.0 { return false }
     let w = s.mobs[i].mind_of()
     if w.flank > 0.0 || w.rest > 0.0 || !s.under_cover(s.mobs[i].x, s.mobs[i].z) { return false }
     if s.rng.chance(0.2) && s.foe_toss(i) { return false }
