@@ -30,7 +30,7 @@ const errands = rows('sim/profile', /\berrand\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|
 const chores = rows('sim/chores', /\bchore\("((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)", \.(\w+), ([^,]+), (\d+), (\d+), (\w+), (\d+), (\d+), (\w+)\)/g, +src['sim/chores'].match(/pub const CHORES: u64 = (\d+)/)[1])
   .map(({ m, skip }) => ({ skip, name: text(m[1]), text: text(m[2]), cash: +m[6], gift: ids[m[7]] ?? +m[7], n: +m[8], after: +m[9] }));
 const list = (name, file = 'app/bind') => { const m = src[file].match(new RegExp(`${name}: \\[[^\\]]*\\] = \\[([^\\]]*)\\]`)); if (!m) throw new Error(`no ${name}`); return JSON.parse(`[${m[1]}]`); };
-const proofs = rows('sim/proofs', /Proof \{ name: "([^"]+)", text: "([^"]+)" \}/g, 24).map(({ m }) => ({ name: m[1], text: m[2] }));
+const proofs = rows('sim/proofs', /Proof \{ name: "([^"]+)", text: "([^"]+)" \}/g, 30).map(({ m }) => ({ name: m[1], text: m[2] }));
 const outfits = rows('sim/clothes', /\bOutfit \{ name: "((?:[^"\\]|\\.)*)", text: "((?:[^"\\]|\\.)*)", cash: (\d+), proof: (-?\d+) \}/g, 8).filter((r) => !r.skip).map(({ m }) => ({ name: text(m[1]), note: text(m[2]), cash: +m[3], proof: +m[4] }));
 
 // ── words for numbers ──

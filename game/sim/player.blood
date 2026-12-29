@@ -467,8 +467,10 @@ pub fn Player.stood(m: Player) -> P2 { let t = DODGE - m.dodge; p2(m.x - m.vx * 
 pub fn Sim.slip(mut s: Sim, x: f32, z: f32, reach: f32, dx: f32, dz: f32) {
     if !s.me.fresh() || s.foil >= 0 { return }
     let at = s.me.stood()
-    if dist(at.x, at.z, x, z) < reach && s.world.sees(x, z, at.x, at.z) { s.emit(.Slip, s.me.x, s.me.z, 0.0, yaw_of(dx, dz)) }
+    if dist(at.x, at.z, x, z) < reach && s.world.sees(x, z, at.x, at.z) { s.slipped(dx, dz) }
 }
+
+priv fn Sim.slipped(mut s: Sim, dx: f32, dz: f32) { s.emit(.Slip, s.me.x, s.me.z, 0.0, yaw_of(dx, dz)); s.prove(P_ROLL) }
 
 /// Hurt the player. `raw` damage skips armour and dodging: weather and blood loss.
 pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
@@ -480,7 +482,7 @@ pub fn Sim.harm(mut s: Sim, dmg: f32, cause: str, dx: f32, dz: f32, raw: bool) {
     if !raw {
         if s.me.dodge > DODGE - DODGE_SAFE {
             // Standing in fire has no direction, and no moment to be right about.
-            if s.me.fresh() && (dx != 0.0 || dz != 0.0) { s.emit(.Slip, s.me.x, s.me.z, 0.0, yaw_of(dx, dz)) }
+            if s.me.fresh() && (dx != 0.0 || dz != 0.0) { s.slipped(dx, dz) }
             return
         }
         let head = s.rng.chance(0.2)

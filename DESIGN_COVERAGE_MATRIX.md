@@ -52,7 +52,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Many regions | Two: the coast and the highlands, chosen at the hatch | Tested | `highlands_tests.blood`, `tests/highlands.cjs`; balance not judged by a person |
 | Attachments and customisation | Six gun parts in three places, seen on the gun | Tested | `tests/parts.cjs` on three devices; balance untuned |
 | Throwables | Powder, chilli cloud, burning rum, each drawn where it acts; enemies throw too | Tested | `tests/throw.cjs` on three devices; enemy throws in simulation tests only |
-| Achievements | Proof of life: 24 on two pages, no rewards, older saves credited | Tested | `proofs_tests.blood`, `tests/proofs.cjs` on three devices; not judged by a person |
+| Achievements | Proof of life: 30 on three pages, a medal for each, no rewards, older saves credited | Tested | `proofs_tests.blood`, `tests/proofs.cjs` on three devices; not judged by a person |
 | Clothes | Seven outfits, four sold and three earned by proofs, looks only | Tested | `clothes_tests.blood`, `tests/glass.cjs` on three devices; not judged by a person |
 | Melee weapons | Five things to hit people with, in a place of their own, on the Peck key | Tested | `melee_tests.blood`, `tests/melee.cjs` on three devices, robots; not judged by a person |
 | Food and drink | Tea and coconuts for wind, meals for slow health, and a light penalty for neither | Tested | `food_tests.blood`, `tests/food.cjs` on three devices, robots; not judged by a person |
@@ -74,7 +74,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Horde mode | Ten shifts or endless in a mill of its own: gates, guns, an engine, teas, a bench, eggs, a new enemy | Tested | `horde_tests.blood`, `tests/horde.cjs` on three devices, a scripted player that lasts 4 to 7 shifts; one player only, not judged by a person |
 | Test room shortcuts | Every named place, both bosses, weather, light, slow and stopped time | Tested | `tests/lab.cjs` on three devices, `lab_tests.blood` |
 | Live readout | Frame rate, longest wait, device, what is held, press to picture, a friend's delay | Tested | `tests/tape.cjs`; the friend's delay waits for co-op to provide it |
-| Photo mode | | Not planned | |
+| Photo mode | From the pause menu or `/photo`: the world waits, the camera goes round the dodo, four ways to look, four lights, three borders | Tested | `photo_tests.blood`, `tests/photo.cjs` on three devices; not tried on a real iPhone or controller |
 
 ## Where it departs on purpose
 Overload slows rather than stops. The loud exit rings a bell. The safe slot is small and grows. The hero has a beak and uses it.

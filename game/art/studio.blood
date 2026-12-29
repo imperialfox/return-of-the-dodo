@@ -1,0 +1,67 @@
+/// The camera of photo mode: where it stands while the world holds still. What the player does with it is in game/app/photo.blood.
+/// It moves the picture and never the rules, and whoever the dodo cannot see is not in the picture either.
+namespace art
+
+@derive(Copy)
+pub struct Studio {
+    pub on: bool
+    /// What the middle of the picture is over, and how steeply the camera looks down on it.
+    pub x: f32, pub y: f32, pub z: f32, pub tilt: f32
+    /// Which way the dodo is turned for it: 0 as it was, 1 to the camera, 2 to one side, 3 away.
+    pub look: u32
+    /// How everything stood before: the camera, and the dodo's own bearing.
+    cx: f32, cy: f32, cz: f32, lead_x: f32, lead_z: f32, zoom: f32, wide: f32, seat: u64, body: (f32, f32), head: (f32, f32)
+}
+
+pub const NO_STUDIO: Studio = Studio { on: false, x: 0.0, y: 0.0, z: 0.0, tilt: PITCH, look: 0, cx: 0.0, cy: 0.0, cz: 0.0, lead_x: 0.0, lead_z: 0.0, zoom: 1.0, wide: 1.0, seat: 0, body: (0.0, 0.0), head: (0.0, 0.0) }
+
+/// Half the angle the picture takes in from its middle to its top.
+const HALF_LENS: f32 = 0.264
+
+/// The lowest the camera may look from this far back. From further it would look past the end of the land.
+pub fn lowest(back: f32) -> f32 { sim.mix(0.40, 0.76, sim.smooth(9.0, 30.0, back)) }
+
+pub fn Scene.enter_studio(mut c: Scene, seat: u64) {
+    while c.sways.len() <= seat { c.sways.push(STILL) }
+    let w = c.sways[seat]
+    c.studio = Studio { on: true, x: c.cx, y: c.cy, z: c.cz, tilt: c.pitch, look: 0, cx: c.cx, cy: c.cy, cz: c.cz, lead_x: c.lead_x, lead_z: c.lead_z, zoom: c.zoom, wide: c.wide, seat, body: w.face, head: w.head }
+}
+
+/// Everything back where it was, as if nobody had looked.
+pub fn Scene.leave_studio(mut c: Scene) {
+    let q = c.studio
+    if !q.on { return }
+    c.cx = q.cx
+    c.cy = q.cy
+    c.cz = q.cz
+    c.lead_x = q.lead_x
+    c.lead_z = q.lead_z
+    c.zoom = q.zoom
+    c.wide = q.wide
+    if q.seat < c.sways.len() { c.sways[q.seat].face = q.body; c.sways[q.seat].head = q.head }
+    c.studio = NO_STUDIO
+}
+
+/// Before a picture is built: put the camera where it is wanted, `back` metres off.
+pub fn Scene.stand(mut c: Scene, back: f32) {
+    let q = c.studio
+    c.cx = q.x
+    c.cy = q.y
+    c.cz = q.z
+    c.lead_x = 0.0
+    c.lead_z = 0.0
+    c.zoom = 1.0
+    c.wide = 1.0
+    c.wide = back / c.back()
+    if q.seat < c.sways.len() {
+        let yaw = c.posed(0.0)
+        c.sways[q.seat].face = if q.look == 0 { q.body } else { (yaw, 0.0) }
+        c.sways[q.seat].head = if q.look == 0 { q.head } else { (yaw, 0.0) }
+    }
+}
+
+/// Which way the dodo is turned for the picture, when it is `usual` otherwise. What it sees, and so what is lit, stays as it was.
+fn Scene.posed(c: Scene, usual: f32) -> f32 { let k = c.studio.look; if k == 0 || !c.studio.on { usual } else { sim.wrap_pi(c.turn + (if k == 1 { 0.22 } else if k == 2 { 1.35 } else { 3.0 })) } }
+
+/// How far up the picture the ground goes on for a camera this low, as a share of how far back it stands.
+fn reach_up(pitch: f32) -> f32 { let t = sim.maxf(pitch - HALF_LENS, 0.09); pitch.sin() * t.cos() / t.sin() - pitch.cos() + 0.12 }
