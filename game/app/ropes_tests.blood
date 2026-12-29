@@ -1,0 +1,24 @@
+/// Being shown round again, by a dodo that has a game of its own.
+namespace app
+
+test "what is bought in the lesson is not what the real dodo bought last" {
+    let a = App.new(5)
+    a.has_save = true
+    a.sim.pro.raids = 4
+    a.set.again = [sim.M_BAND, sim.X_TIN]
+    a.learn_again()
+    assert a.ropes.again
+    // The lesson's own trader has never sold it anything.
+    a.visit()
+    assert a.shop.last.len() == 0
+    a.sim.pro.cash = 5000
+    assert a.buy(0)
+    a.stop_learning()
+    assert !a.ropes.again && a.sim.pro.raids == 4
+    assert a.set.again == [sim.M_BAND, sim.X_TIN]
+    // At home it is remembered as ever.
+    a.visit()
+    a.sim.pro.cash = 5000
+    assert a.shop.last.len() == 2 && a.buy(0)
+    assert a.set.again == [sim.WARES[0].id]
+}
