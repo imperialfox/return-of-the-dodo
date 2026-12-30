@@ -360,11 +360,11 @@ export class Sound {
   }
   /** One more hurdle in a row: a wooden note that climbs, and starts over an octave up every ten. `a` 0 is the row breaking, and -1 legs that have come right. */
   romp(v, p, a) {
-    const o = this.out(v * 0.4, p), scale = [0, 2, 4, 7, 9], wood = (f, g, at) => { this.tone(o, 'sine', f, f * 0.995, 0.22, g, at, 0.002); this.tone(o, 'triangle', f * 3.9, f * 3.8, 0.05, g * 0.35, at, 0.001); };
+    const o = this.out(v * (a < 0 ? 0.4 : 0.2), p), scale = [0, 2, 4, 7, 9], wood = (f, g, at) => { this.tone(o, 'sine', f, f * 0.995, 0.22, g, at, 0.002); this.tone(o, 'triangle', f * 3.9, f * 3.8, 0.05, g * 0.35, at, 0.001); };
     const note = (n) => 392 * 2 ** ((scale[n % 5] + 12 * Math.floor(n / 5)) / 12);
     if (a < 0) [0, 2, 4, 5, 7].forEach((n, i) => wood(note(n), 0.7, i * 0.075));
     else if (a === 0) { wood(294, 0.6, 0); wood(220, 0.6, 0.12); }
-    else wood(note((a - 5) % 10), 0.9, 0);
+    else wood(note((a - 10) % 10), 0.9, 0);
   }
   /** `a` is an item id for a dodo, whose hands are heard step by step (see `hands`), and a gun number for the staff, who get two of them. */
   reload(v, p, a, b) { if (b) { this.hands(v, p, a, 0); this.hands(v, p, a, 1, 0.55); } }
