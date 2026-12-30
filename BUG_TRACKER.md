@@ -11,6 +11,8 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| In dev mode's builder, a change to one of the swamp's outermost mangroves, or a path or a round of staff carried near the edge of the map, was gone at the next visit | What comes back from storage may lie at most 70 metres out, but the swamp's trees stand up to 79 metres out, and carrying something could push its corners further still. The limit is 100 now, corners are kept within it, and parts of a stamp that would lie off the map are not laid |
+| With "As it was" on, something could be taken in hand in the builder and then not be put down | Nothing goes down on the map as it was, and choosing a new thing did not go back to the draft |
 | Whoever fell on a shared trip and watched the others could be left watching a dodo that only stood there, because its player had gone home | A dodo whose player has left counts as still on the trip, for when they come back. Only those with somebody there are watched now, and with none left the last page comes back by itself |
 | What a dodo lost when it fell in a drained channel of the swamp lay under deep water on its next trip, and a piano left in one stayed there when the water came back | Lost things that would lie in water are put on the bank. The returning water puts a piano ashore, as it does people and staff |
 | In photo mode, dev mode and with the loose camera, the edges of the picture stayed dark while the dodo stood in tall cane or aimed, and red while it bled | The edges go by the dodo, wherever the camera is. A camera that has left it now has none; they are back as they were with the dodo's own view |

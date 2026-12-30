@@ -196,10 +196,11 @@ pub fn World.lay_way(mut w: World, c: Change) {
 }
 
 /// Is this list fit to be used at all? It comes from storage.
+/// The swamp's outermost mangroves stand 79 metres out.
 pub fn Change.sound(c: Change) -> bool {
-    let fine = c.x.abs() < 70.0 && c.z.abs() < 70.0 && c.yaw.abs() < 100.0 && c.s >= 0.2 && c.s <= 4.0 && c.beat.len() < (if c.sort == S_PATH || c.sort == S_MOOD { 80 } else { 40 }) && c.beat.len() % 2 == 0
+    let fine = c.x.abs() < 100.0 && c.z.abs() < 100.0 && c.yaw.abs() < 100.0 && c.s >= 0.2 && c.s <= 4.0 && c.beat.len() < (if c.sort == S_PATH || c.sort == S_MOOD { 80 } else { 40 }) && c.beat.len() % 2 == 0
     if !fine { return false }
-    for q in c.beat { if !(q.abs() < 70.0) { return false } }
+    for q in c.beat { if !(q.abs() < 100.0) { return false } }
     match c.sort { 0 => c.kind < KINDS.len().to_u32(), 1 => c.kind < 5 && c.tier < 4, 2 => true, 3 => c.kind < MIX_ONE + BREEDS.len().to_u32() && c.tier > 0 && c.tier < 9, 4 => c.beat.len() > 0 && c.was is .None, 5 => c.kind < 4 && c.tier > 1 && c.tier < 25 && c.was is .None, _ => false }
 }
 
