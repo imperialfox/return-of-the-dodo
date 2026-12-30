@@ -132,6 +132,8 @@ Turn the phone sideways. Your left thumb moves the dodo, and pushing further mak
 
 Esc, Menu on a controller, or the pause button at the top right of a touch screen opens the pause menu, and the trip stands still. It does not wait while you are in your pockets, searching a crate or looking at the map.
 
+In the menu, Settings and Photograph are at the top left, with Help under them. Progress and Tools are on the right. "Carry on" is the gold button at the bottom, and what ends or leaves the trip is alone in the bottom left corner. A grey button cannot be used where you are, such as Trips and saves in the test room.
+
 You can keep walking while any of those three is open. On a keyboard, walk with the usual keys and choose with the mouse or the arrows. On a controller the left stick walks, and the right stick or the D-pad chooses. On a touch screen, walk with your left thumb in the clear strip on the left and tap with the other. You cannot shoot until you close them, and walking away from a crate closes it. In the pockets RB on a controller goes straight to the buttons for the chosen thing and LB goes back to it.
 
 ## This wiki

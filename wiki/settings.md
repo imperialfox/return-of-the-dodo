@@ -245,7 +245,7 @@ Open it from the title screen or the pause menu. Nothing there can hurt you, not
 ## Ship's Log
 <!-- also: what's new whats new news newest changelog changes changed update updates updated patch notes release version latest recent -->
 
-What has changed in the game, newest first, kept by your ship. Open it from the title screen or the pause menu. The button is gold when there is something you have not read, and those entries are marked "New".
+What has changed in the game, newest first, kept by your ship. Open it from the title screen or the pause menu. When there is something you have not read, its button is gold on the title screen and marked "New" in the pause menu, and so are the entries themselves.
 
 ## The command line
 <!-- also: commands console slash type typing cheats cheat codes chat give myself spawn teleport tp godmode kit summon dev tools minecraft seed fog barrel crate hitboxes hitbox screenshot picture photo camera freecam bind alias shortcut macro savepoint replay fps -->

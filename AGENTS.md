@@ -126,6 +126,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Logic speed | `node tests/speed.cjs` |
 | Quality ladder | `node tests/pace.cjs` |
 | Measuring play | `node tests/gauge.cjs` |
+| The pause menu in every place it opens, on three devices and at both interface sizes | `node tests/pause.cjs mouse`, `touch`, `pad` |
 | The Ship's Log, what is new | `blood test game/app/log_tests.blood`, `node tests/log.cjs mouse`, `touch`, `pad` |
 | Moving a save to another device | `blood test game/app`, `node tests/ferry.cjs mouse`, `touch`, `pad` |
 | Whole trips, kept moments and what they add up to | `node tests/shelf.cjs mouse`, `touch`, `pad` |
