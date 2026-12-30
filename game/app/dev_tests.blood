@@ -69,7 +69,7 @@ test "pins come back from the device, and sent ones are marked" {
     assert a.pins_open() == 1 && a.dev_send()
     let pin = std.json.encode(a.dev.pins[0])
     let b = owned()
-    assert b.dev_book("{\"build\":\"abc\",\"book\":{\"next\":2,\"rounds\":0,\"pins\":[$pin]}}")
+    assert b.dev_book("{\"build\":\"abc\",\"book\":{\"next\":2,\"rounds\":0,\"pins\":[$pin]},\"heat\":null}")
     assert b.pins_open() == 1 && b.dev.pins[0].note == "move this"
     assert b.dev_told("{\"ok\":true,\"say\":\"\",\"line\":\"1 pin\",\"round\":\"r1-aa\",\"sent\":[1],\"fixed\":[]}")
     assert b.pins_open() == 0 && b.dev.pins[0].round == "r1-aa"
@@ -107,4 +107,47 @@ test "dev mode and the command line never lead only to each other" {
     b.open_dev(true)
     for i in 0..4 { if b.screen != .Play { b.close() } }
     assert b.screen == .Play
+}
+
+test "a shape is kept with its corners, and says what is in it" {
+    let a = owned()
+    a.open_dev(false)
+    a.shown_dev()
+    a.dev.tool = 1
+    a.new_shape([-30.0, 10.0, -10.0, 10.0, -10.0, 30.0, -30.0, 30.0])
+    let p = a.dev.pins[0].clone()
+    assert p.what == "Area of 400 square metres"
+    assert p.shape == 1
+    assert p.pts.len() == 8
+    assert p.kind.starts_with("area: ")
+    assert a.pin_words(p).contains("corners -30.0 10.0; -10.0 10.0")
+    // Drawn on purpose, so it stays without a word.
+    a.shut_card()
+    assert a.dev.pins.len() == 1
+    a.dev.tool = 3
+    a.new_shape([-20.0, 20.0, -17.0, 24.0])
+    assert a.dev.pins[1].what.starts_with("5 m, ")
+}
+
+test "inside and outside of an area" {
+    let q: Vec<f32> = [0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 5.0, 2.0, 0.0, 10.0]
+    assert within(q, 1.0, 5.0) && within(q, 9.0, 5.0) && !within(q, 5.0, 5.0) && !within(q, 11.0, 5.0)
+    assert (acreage([0.0, 0.0, 4.0, 0.0, 4.0, 3.0]) - 6.0).abs() < 0.01
+}
+
+test "where trips went is counted on real trips only, and comes back" {
+    let a = owned()
+    a.sim.phase = .Raid
+    // The page says whose it is with every picture.
+    a.wrong.can = true
+    for i in 0..8 { a.warm(0) }
+    a.warm(1)
+    assert a.heat.grounds.len() == 1 && a.heat.grounds[0].trips == 1
+    let kept = std.json.encode(a.heat_book())
+    let b = owned()
+    assert b.dev_book("{\"build\":\"x\",\"book\":null,\"heat\":$kept}")
+    assert std.json.encode(b.heat_book()) == kept
+    a.wrong.can = false
+    a.warm(1)
+    assert std.json.encode(a.heat_book()) == kept
 }

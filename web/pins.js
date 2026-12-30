@@ -6,7 +6,7 @@
 import { COMMIT } from './tape.js';
 
 const WIDE = 960, LIMIT = 230000; // how wide a kept picture is at most, and how long as text: a document may hold 256 KB
-const BLANK = { no: 0, tag: 9, note: '', flat: false, what: '', kind: '', place: '', map: 0, x: 0, y: 0, z: 0, sx: 0, sy: 0, wide: 0, tall: 0, hands: '', seed: '', moved: 0, today: 0, hour: 0, build: '', state: 0, round: '' };
+const BLANK = { no: 0, tag: 9, note: '', flat: false, what: '', kind: '', place: '', map: 0, x: 0, y: 0, z: 0, sx: 0, sy: 0, wide: 0, tall: 0, hands: '', seed: '', moved: 0, today: 0, hour: 0, build: '', shape: 0, pts: [], state: 0, round: '' };
 const picture = (no) => `pin-${no}`, count = (n) => (n === 1 ? '1 pin' : `${n} pins`);
 
 export class Pins {
@@ -14,9 +14,9 @@ export class Pins {
 
   /** What was kept in earlier visits. Pins from an older version get whatever they lack. */
   async load() {
-    const kept = await this.host.store.get('pins').catch(() => null), good = Array.isArray(kept?.pins);
+    const [kept, heat] = await Promise.all(['pins', 'heat'].map((k) => this.host.store.get(k).catch(() => null))), good = Array.isArray(kept?.pins);
     this.book = good ? { next: kept.next || 1, rounds: kept.rounds || 0, pins: kept.pins.map((p) => ({ ...BLANK, ...p })) } : null;
-    if (!this.host.give(23, JSON.stringify({ build: COMMIT, book: this.book }))) console.warn('the pins could not be read');
+    if (!this.host.give(23, JSON.stringify({ build: COMMIT, book: this.book, heat: Array.isArray(heat?.grounds) ? heat : null }))) console.warn('the pins could not be read');
   }
 
   /** The page turned out to be its owner's: see what has been fixed since. */
@@ -33,12 +33,15 @@ export class Pins {
   /** Writes follow each other, so that an older list can never land on a newer one. */
   write(key, value) { this.last = this.last.then(() => this.host.store.put(key, value)).catch((e) => { console.warn('pins', e); if (!this.told) { this.told = true; this.tell({ ok: false, say: 'This browser will not keep the pins. Copy them in words before you leave.' }); } }); return this.last; }
 
-  obey({ acts, shot, dropped, book, says }) {
+  obey({ acts, shot, dropped, book, says, heat }) {
     this.book = book;
     // First of all, while the picture on the glass is still the one that was meant.
     if (acts.includes('shot') && shot) this.shoot(shot);
     for (const no of dropped) this.write(picture(no), null);
     this.write('pins', book);
+    // Where trips went, and where the ones on record ended.
+    if (heat) this.write('heat', heat);
+    if (acts.includes('falls')) this.host.give(25, JSON.stringify({ falls: (this.host.shelf?.trips || []).filter((t) => t.tale && !t.tale.won && Number.isFinite(t.tale.x) && Number.isFinite(t.tale.z)).slice(0, 300).map(({ tale }) => ({ map: tale.map || 0, x: tale.x, z: tale.z, cause: String(tale.cause || '') })) }));
     if (acts.includes('copy')) this.copy(says.join('\n')).then((ok) => this.tell({ ok, say: ok ? `${count(says.length)} copied, in words.` : 'This browser will not let the game copy.' }));
     if (acts.includes('send')) this.send(book, says);
   }

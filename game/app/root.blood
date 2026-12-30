@@ -68,7 +68,7 @@ pub fn dodo_write(h: u64, what: u32) -> u32 {
     n
 }
 
-/// Take stored text back: 0 the save, 1 the settings, 2 what was typed in the text box, 3 who is waiting to play, 4 a still to watch a recording from, 5 what is on the shelf, 6 where the recording stood at this point of its words, 7 what `dodo_write(10)` gave in an earlier visit, 8 what `dodo_write(12)` did, 20 how moving a save stands, 21 a save from another device, to be looked at, 22 the name of something to try out (see trial.blood), 23 the pins kept on this device and the version of the game, 24 how sending them went. Answers 1 when it was sound; the game is unchanged when it was not.
+/// Take stored text back: 0 the save, 1 the settings, 2 what was typed in the text box, 3 who is waiting to play, 4 a still to watch a recording from, 5 what is on the shelf, 6 where the recording stood at this point of its words, 7 what `dodo_write(10)` gave in an earlier visit, 8 what `dodo_write(12)` did, 20 how moving a save stands, 21 a save from another device, to be looked at, 22 the name of something to try out (see trial.blood), 23 the pins kept on this device and the version of the game, 24 how sending them went, 25 where earlier trips ended. Answers 1 when it was sound; the game is unchanged when it was not.
 @export("dodo_read")
 pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
@@ -109,6 +109,8 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
         if a.dev_book(text) { ok = 1 }
     } else if what == 24 {
         if a.dev_told(text) { ok = 1 }
+    } else if what == 25 {
+        if a.fallen(text) { ok = 1 }
     } else if what == 9 {
         // Enter on a phone's own keyboard, with what was typed.
         if a.screen == .Line { a.typed(text); a.cli.go = true; ok = 1 }

@@ -1,0 +1,167 @@
+/// Where the owner of the page really goes: how long the dodo stood on every patch of an area, where it fired and where it was hurt.
+/// Counted on real trips only, kept on this device by web/pins.js, and shown over the world in dev mode.
+namespace app
+
+/// Patches of two metres, so 64 by 64 of them an area.
+priv const PATCH: f32 = 2.0
+priv const ACROSS: u64 = 64
+/// How often the dodo's place is noted, a second.
+priv const NOTES: f32 = 4.0
+
+/// One area. Three layers after each other: quarter seconds spent, shots fired, wounds taken.
+pub struct Ground { pub map: u32, pub trips: u32, pub last: u32, pub cells: Vec<u32> }
+pub struct Heat { pub grounds: Vec<Ground>, t: f32, since: f32, fresh: bool, pub falls: Vec<Fall> }
+
+/// The same for keeping: only patches with something in them, as number and count by turns.
+@derive(std.Json)
+pub struct KeptGround { map: u32, trips: u32, last: u32, cells: Vec<u32> }
+@derive(std.Json)
+pub struct HeatBook { grounds: Vec<KeptGround> }
+
+/// Where an earlier trip ended badly. The host has them from the record of trips, so they go back further than the rest.
+@derive(std.Json)
+pub struct Fall { pub map: u32, pub x: f32, pub z: f32, pub cause: str }
+@derive(std.Json)
+priv struct Falls { falls: Vec<Fall> }
+
+pub const LAYERS: [str; 5] = ["Trips: off", "Walked", "Shots", "Hurt", "Falls"]
+
+pub fn new_heat() -> Heat { Heat { grounds: [], t: 0.0, since: 0.0, fresh: false, falls: [] } }
+
+/// Does this trip count? The test room, trials, horde nights and recordings do not.
+priv fn App.counts(a: App) -> bool { a.wrong.can && a.sim.phase == .Raid && a.kept.len() == 0 && !a.watching() && !a.sim.is_horde() }
+
+priv fn App.ground_no(mut a: App) -> u64 {
+    let map = a.sim.world.map
+    for i in 0..a.heat.grounds.len() { if a.heat.grounds[i].map == map { return i } }
+    let cells: Vec<u32> = []
+    while cells.len() < ACROSS * ACROSS * 3 { cells.push(0) }
+    a.heat.grounds.push(Ground { map, trips: 0, last: 4294967295, cells: move cells })
+    a.heat.grounds.len() - 1
+}
+
+/// One more of something here: layer 0 a quarter second, 1 a shot, 2 a wound.
+pub fn App.warm(mut a: App, layer: u64) {
+    if !a.counts() { return }
+    let g = a.ground_no()
+    let (x, z) = ((a.sim.me.x + sim.HALF) / PATCH, (a.sim.me.z + sim.HALF) / PATCH)
+    if x < 0.0 || z < 0.0 { return }
+    let (i, j) = (x.to_u64(), z.to_u64())
+    if i >= ACROSS || j >= ACROSS { return }
+    a.heat.grounds[g].cells[layer * ACROSS * ACROSS + j * ACROSS + i] += 1
+    let trip = a.sim.pro.raids
+    if a.heat.grounds[g].last != trip { a.heat.grounds[g].last = trip; a.heat.grounds[g].trips += 1 }
+    a.heat.fresh = true
+}
+
+/// Every picture. Written down once a minute, when the trip is over and when the page is put away.
+pub fn App.heat_tick(mut a: App, dt: f32, hidden: bool) {
+    if a.heat.fresh {
+        a.heat.since += dt
+        if hidden || a.heat.since > 60.0 || a.sim.phase != .Raid { a.heat.since = 0.0; a.heat.fresh = false; a.dev_ask("heat") }
+    }
+    if a.paused() || !a.counts() { return }
+    a.heat.t += dt * NOTES
+    if a.heat.t >= 1.0 { a.heat.t -= a.heat.t.floor(); a.warm(0) }
+}
+
+pub fn App.heat_book(a: App) -> HeatBook {
+    let out: Vec<KeptGround> = []
+    for g in a.heat.grounds {
+        let cells: Vec<u32> = []
+        for i in 0..g.cells.len() { if g.cells[i] > 0 { cells.push(i.to_u32()); cells.push(g.cells[i]) } }
+        out.push(KeptGround { map: g.map, trips: g.trips, last: g.last, cells: move cells })
+    }
+    HeatBook { grounds: move out }
+}
+
+/// What was counted in earlier visits.
+pub fn App.warm_up(mut a: App, b: HeatBook) {
+    a.heat.grounds.clear()
+    for g in b.grounds {
+        let cells: Vec<u32> = []
+        while cells.len() < ACROSS * ACROSS * 3 { cells.push(0) }
+        for i in 0..g.cells.len() / 2 { let k = g.cells[i * 2].to_u64(); if k < cells.len() { cells[k] = g.cells[i * 2 + 1] } }
+        a.heat.grounds.push(Ground { map: g.map, trips: g.trips, last: g.last, cells: move cells })
+    }
+}
+
+pub fn App.fallen(mut a: App, text: str) -> bool {
+    let got = std.json.decode<Falls>(text) catch { _ => return false }
+    a.heat.falls.clear()
+    for f in got.falls { a.heat.falls.push(Fall { map: f.map, x: f.x, z: f.z, cause: f.cause.clone() }) }
+    true
+}
+
+/// From cold to hot.
+priv const RAMP: [u32; 5] = [0x3f6fd8, 0x46b7c8, 0x9fd356, 0xf5b83d, 0xf0503c]
+priv fn heat_ink(v: f32) -> u32 { RAMP[sim.minf(v * 5.0, 4.0).to_u64()] }
+
+/// The chosen layer over the world, and small in a corner for the whole area. Gives back the corner it takes.
+pub fn App.heat_draw(mut a: App, layer: u32, plan: bool) -> Box {
+    let s: f32 = if a.ui.small { 126.0 } else { 200.0 }
+    let b = rect(a.ui.w - a.ui.r - s - 10.0, a.ui.h - a.ui.b - s - 34.0, s, s + 24.0)
+    let (sn, cs) = (a.scene.turn.sin(), a.scene.turn.cos())
+    let k = s * 0.5 / (sim.HALF * 1.42)
+    let (mx, my) = (b.x + s * 0.5, b.y + 24.0 + s * 0.5)
+    if plan { a.ui.pane(rect(b.x - 4.0, b.y - 4.0, b.w + 8.0, b.h + 8.0), MAIN) }
+    let map = a.sim.world.map
+    // The buildings, to know the place by.
+    if plan { for i in 0..a.sim.world.buildings.len() { let q = a.sim.world.buildings[i]; let (x, z, r) = ((q.x0 + q.x1) * 0.5, (q.z0 + q.z1) * 0.5, sim.maxf(sim.minf(q.x1 - q.x0, q.z1 - q.z0) * 0.5 * k, 1.5)); let (px, py) = (mx + (x * cs - z * sn) * k, my + (x * sn + z * cs) * k); a.ui.fill(rect(px - r, py - r, r * 2.0, r * 2.0), CREAM, 0.35, 1.0) } }
+    let say = ""
+    if layer == 4 {
+        let n: u32 = 0
+        for i in 0..a.heat.falls.len() {
+            let f = a.heat.falls[i].clone()
+            if f.map != map { continue }
+            n += 1
+            let (x, y, w) = a.place(f.x, a.sim.world.y(f.x, f.z) + 0.1, f.z)
+            if w > 0.0 && x > 0.0 && y > 0.0 && x < a.ui.w && y < a.ui.h {
+                a.ui.frame(rect(x - 7.0, y - 7.0, 14.0, 14.0), RED, 0.95, 7.0, INK, 1.0, 2.0)
+                if a.scene.back() < 24.0 { a.ui.label(BODY, 13.0, x, y + 15.0, f.cause, CREAM, 0.95, .Mid) }
+            }
+            if plan { let (px, py) = (mx + (f.x * cs - f.z * sn) * k, my + (f.x * sn + f.z * cs) * k); a.ui.fill(rect(px - 2.5, py - 2.5, 5.0, 5.0), RED, 1.0, 2.5) }
+        }
+        say = if n == 0 { "None ended here" } else if n == 1 { "1 trip ended here" } else { "$n trips ended here" }
+    } else {
+        let g: i64 = -1
+        for i in 0..a.heat.grounds.len() { if a.heat.grounds[i].map == map { g = i.to_i64() } }
+        say = "Nothing yet. It fills as you play."
+        if g >= 0 {
+            let at = g.to_u64()
+            let from = (layer - 1).to_u64() * ACROSS * ACROSS
+            let (most, all): (u32, u32) = (0, 0)
+            for i in 0..ACROSS * ACROSS { let n = a.heat.grounds[at].cells[from + i]; all += n; if n > most { most = n } }
+            if most > 0 {
+                for i in 0..ACROSS * ACROSS {
+                    let n = a.heat.grounds[at].cells[from + i]
+                    if n == 0 { continue }
+                    // The root, so that one long wait does not leave the rest of the way in the cold.
+                    let v = (n.to_f32() / most.to_f32()).sqrt()
+                    let (x, z) = (((i % ACROSS).to_f32() + 0.5) * PATCH - sim.HALF, ((i / ACROSS).to_f32() + 0.5) * PATCH - sim.HALF)
+                    if a.scene.visible(x, z, 1.0) {
+                        let (px, py, w) = a.place(x, a.sim.world.y(x, z) + 0.05, z)
+                        let r = a.scene.metre(a.ui.h) * 1.25
+                        if w > 0.0 { a.ui.glow(rect(px - r, py - r * 0.8, r * 2.0, r * 1.6), heat_ink(v), 0.28 + 0.4 * v, r * 0.8, r * 0.5) }
+                    }
+                    if plan { let (px, py) = (mx + (x * cs - z * sn) * k, my + (x * sn + z * cs) * k); a.ui.fill(rect(px - 1.6, py - 1.6, 3.2, 3.2), heat_ink(v), 0.95, 1.0) }
+                }
+                let t = a.heat.grounds[at].trips
+                let trips = if t == 1 { "1 trip" } else { "$t trips" }
+                say = if layer == 1 { "${if all.to_f32() / NOTES < 60.0 { "Under 1" } else { "${(all.to_f32() / NOTES / 60.0).to_u32()}" }} min, $trips" } else if layer == 2 { "$all shots, $trips" } else { "$all wounds, $trips" }
+            }
+        }
+    }
+    if !plan { return rect(0.0, 0.0, 0.0, 0.0) }
+    a.ui.text(HEAD, 14.0, b.x + 6.0, b.y + 10.0, a.ui.fit(HEAD, 14.0, say, s - 10.0), CREAM, 1.0, .Left)
+    // Where the camera is.
+    let (px, py) = (mx + (a.dev.x * cs - a.dev.z * sn) * k, my + (a.dev.x * sn + a.dev.z * cs) * k)
+    a.ui.frame(rect(px - 5.0, py - 5.0, 10.0, 10.0), CREAM, 0.0, 5.0, CREAM, 1.0, 1.6)
+    // A click there flies there.
+    if a.ui.spot(PLAN, rect(b.x, b.y + 24.0, s, s)).click {
+        let (dx, dy) = ((a.ui.px - mx) / k, (a.ui.py - my) / k)
+        a.dev.x = sim.clampf(dx * cs + dy * sn, 0.0 - sim.HALF, sim.HALF)
+        a.dev.z = sim.clampf(dy * cs - dx * sn, 0.0 - sim.HALF, sim.HALF)
+    }
+    rect(b.x - 4.0, b.y - 4.0, b.w + 8.0, b.h + 8.0)
+}
