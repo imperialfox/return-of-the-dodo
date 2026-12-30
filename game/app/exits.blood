@@ -83,7 +83,11 @@ pub fn App.read_signs(mut a: App) {
         let (cx, cy, _v) = a.place(q.2, y0, q.3)
         let (x1, y1, _u) = a.place(e.x, a.sim.world.y(e.x, e.z), e.z)
         let size: f32 = if a.ui.small { 14.0 } else { 17.0 }
-        a.ui.label(HEAD, size, x, y, sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0, CREAM, 1.0, .Mid)
+        let say = sim.place_of(a.sim.world.map).ways[e.kind.to_u64()].0
+        let w = a.ui.width(HEAD, size, say)
+        // The arrow stands over the words, so there has to be room for both under a message.
+        y = a.below_messages(x - w * 0.5, w, size * 2.2, y)
+        a.ui.label(HEAD, size, x, y, say, CREAM, 1.0, .Mid)
         a.ui.dart(x, y - size * 1.5, 9.0, sim.PI - (x1 - cx).atan2(y1 - cy), INK, 0.8)
         a.ui.dart(x, y - size * 1.5, 6.5, sim.PI - (x1 - cx).atan2(y1 - cy), GOLD, 1.0)
     }

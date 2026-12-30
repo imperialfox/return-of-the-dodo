@@ -400,6 +400,14 @@ priv fn App.offer_on(mut a: App, bit: u32, x: f32, y0: f32, s: str, ink: u32, pr
     for b in a.toast_rows() {
         if (y - b.y - b.h * 0.5).abs() < b.h * 0.5 + 13.0 && l < b.x + b.w + 8.0 && l + w > b.x - 8.0 { l = sim.minf(b.x + b.w + 8.0, a.ui.w - w - 8.0) }
     }
+    // Pushed down on to the dodo, it goes under its feet instead.
+    if y > y0 + 1.0 {
+        let me = a.sim.me
+        let (dx, dy, _d) = a.place(me.x, a.sim.world.y(me.x, me.z) + 0.8, me.z)
+        let round: f32 = if a.ui.small { 28.0 } else { 40.0 }
+        let under = dy + round + 24.0
+        if l < dx + round && l + w > dx - round && y + 18.0 > dy - round && y < under && !(touch && a.on_button(l, under, w)) { y = under }
+    }
     a.ui.fill(rect(l, y - 18.0, w, 36.0), INK, 0.84, 11.0)
     if !touch { let _ = a.key_cap(l + 8.0, y, k) }
     a.ui.text(BODY, 17.0, l + 12.0 + kw, y, s, ink, 1.0, .Left)
