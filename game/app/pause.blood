@@ -33,7 +33,7 @@ pub fn App.pause_panel(mut a: App) {
     let real = !a.testing() && !a.milling() && !a.ropes.again
     let taught = a.learning() && !a.ropes.again
     let tune = a.testing() && a.trying() && a.tuning()
-    let ways: f32 = if tune { 3.0 } else if a.testing() || a.milling() && a.trying() || real && (taught || !raid) { 2.0 } else { 1.0 }
+    let ways: f32 = if tune { 3.0 } else if a.testing() || a.milling() && a.trying() { 2.0 } else if real { (if raid { 1.0 } else { 2.0 }) + (if taught { 1.0 } else { 0.0 }) } else { 1.0 }
     let edge: f32 = if small { 10.0 } else { 20.0 }
     let (left, right) = (a.ui.l + edge, a.ui.w - a.ui.r - edge)
     let top = a.ui.t + (if small { 52.0 } else { 70.0 })
@@ -129,11 +129,13 @@ priv fn App.pause_ways(mut a: App, p: Pane, x: f32, foot: f32, n: f32) {
         if a.ui.entry(3883, last, S_EXIT, RED, "Leave the lesson", INK2, true) { a.stop_learning() }
         return
     }
+    // The lesson begins at home, so it can be skipped there as well.
+    let taught = a.learning()
+    if taught { if a.ui.entry(3883, p.way(x, foot, 0.0, n), S_DODGE, CREAM, "Skip the lesson", INK2, true) { a.stop_learning(); a.open(.Play); return } }
     if a.sim.phase == .Raid {
-        if n > 1.0 { if a.ui.entry(3883, p.way(x, foot, 0.0, n), S_DODGE, CREAM, "Skip the lesson", INK2, true) { a.stop_learning(); a.open(.Play); return } }
         if a.ui.entry(604, last, S_EXIT, RED, if sure { if a.sim.is_first() { "Nothing is lost. Go back?" } else { "Lose what you carry?" } } else { "Give up this trip" }, if sure { RED } else { INK2 }, true) { if sure { a.tell(sim.simply(.Abandon)); a.open(.Play) } else { a.confirm = 1 } }
         return
     }
-    if a.ui.entry(613, p.way(x, foot, 0.0, n), S_SKULL, CREAM, "Horde mode", INK2, !a.together()) { a.from = .Pause; a.open(.Shift); return }
+    if a.ui.entry(613, p.way(x, foot, n - 2.0, n), S_SKULL, CREAM, "Horde mode", INK2, !a.together()) { a.from = .Pause; a.open(.Shift); return }
     if a.ui.entry(605, last, S_EXIT, RED, "Title screen", INK2, true) { a.asks |= 1; a.open(.Title) }
 }

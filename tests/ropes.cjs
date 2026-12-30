@@ -94,7 +94,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ropes 
   await warp(-0.6, 3.4); await act(); await step(30); await pause(); await shot('skip'); await h.hit(604); await h.hit(604); await step(300);
   check(await state() === OVER, 'given up', await state()); await says(/practice/, 'it was only practice'); await shot('lost'); await h.hit(HOME); await step(20);
   s = await save(); check(JSON.stringify([s.pro.worn, s.pro.pack, s.pro.cash, s.pro.deaths, s.pro.raids]) === JSON.stringify([before.worn, before.pack, before.cash, 0, 0]) && await at() === 1, 'and it can go again', [s.pro.raids, s.pro.deaths, await at()]);
-  await pause(); await h.hit(3883); await step(5); check(await at() === 0 && await state() === PLAY, 'or skip the rest', await at());
+  await pause(); await shot('skip-home'); await h.hit(3883); await step(5); check(await at() === 0 && await state() === PLAY, 'or skip the rest', await at());
 
   check(!g.errors.length, 'no errors', g.errors);
   console.log(bad ? `ropes ${how}: ${bad} FAILED` : `ropes ${how}: all passed`); await g.browser.close(); process.exit(bad ? 1 : 0);
