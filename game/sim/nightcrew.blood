@@ -19,7 +19,7 @@ fn new_own() -> Own { Own { teas: 0, cups: 0, calm: 0.0, earned: 0, run: .None, 
 /// These four were set with robots playing eight nights each: alone they last five or six shifts, in company of any size about eight.
 /// Tenths of a shift that every dodo after the first adds to it.
 const CROWD_MORE: u32 = 7
-/// How many more of the staff each of them has up at once, as a share. Never more than `PACKED`, which is what a phone can draw:
+/// How many more of the staff each of them has up at once, as a share. Never more than `PACKED`:
 /// whoever does not fit makes the rest harder to kill instead, by this much of what is missing.
 const UP_MORE: f32 = 0.5
 const SQUEEZE: f32 = 0.6
@@ -79,7 +79,7 @@ fn Sim.count_heads(mut s: Sim) {
 }
 priv fn Sim.wanted_up(s: Sim, round: u32) -> f32 { floor_of(round).to_f32() * (1.0 + UP_MORE * (s.heads() - 1).to_f32()) }
 /// How many of them are up at once.
-pub fn Sim.most_up(s: Sim, round: u32) -> u32 { if s.heads() == 1 { floor_of(round) } else { minof(s.wanted_up(round).to_u32(), PACKED) } }
+pub fn Sim.most_up(s: Sim, round: u32) -> u32 { if s.heads() == 1 { swarm_of(round) } else { minof(s.wanted_up(round).to_u32(), PACKED) } }
 /// How much sooner they come than for one.
 fn Sim.rush(s: Sim) -> f32 { 1.0 + SOONER * (s.heads() - 1).to_f32() }
 /// What those who found no room are worth in the health of the rest.

@@ -60,11 +60,21 @@ test "every kind of enemy arrives on open floor, up to a limit" {
     for k in 0..5u32 { assert s.summon(k) }
     for m in s.mobs { assert !s.world.blocked(m.x, m.z, 0.5) && s.world.inside(m.x, m.z) == 0 }
     for _i in 0..40u64 { let _ = s.summon(CLERK) }
-    assert s.living() == CROWD
+    assert s.living() == 45
     watch(mut s, 900)
     s.dismiss()
     watch(mut s, 60)
     assert s.living() == 0 && s.phase == .Raid
+}
+
+test "the room holds hundreds, and no more than its limit" {
+    let s = Sim.test_room(9)
+    s.dismiss()
+    for _i in 0..CROWD + 30 { let _ = s.summon(TEMP) }
+    assert s.living() > 400 && s.living() <= CROWD
+    watch(mut s, 30)
+    s.dismiss()
+    assert s.living() == 0
 }
 
 test "clearing the room while a body is being searched is safe" {

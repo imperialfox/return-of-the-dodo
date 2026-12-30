@@ -56,7 +56,7 @@ test "a shift begins, is worked, and is followed by a larger one" {
     assert s.caches.len() == 0
     pass(mut s, 60 * 12)
     assert s.horde[0].round == 2 && s.shift_size(2) > s.shift_size(1)
-    for r in 1..60u32 { assert s.shift_size(r) > 4 && s.shift_size(r) <= 80 && (toughness(r + 1) - toughness(r) - 0.04).abs() < 0.001 }
+    for r in 1..60u32 { assert s.shift_size(r) > 4 && s.shift_size(r) <= 120 && (toughness(r + 1) - toughness(r) - 0.04).abs() < 0.001 }
 }
 
 test "left alone, the night shift gets its dodo" {
@@ -595,6 +595,9 @@ test "later shifts put more of them up at once, a little at a time" {
     assert floor_of(1) == FLOOR && floor_of(8) == FLOOR && floor_of(9) == FLOOR + 2
     for r in 1..40u32 { assert floor_of(r + 1) >= floor_of(r) && floor_of(r + 1) <= floor_of(r) + 2 }
     assert floor_of(100) == PACKED && floor_of(4000000000) == PACKED
+    // Alone, the shifts up to the fourteenth are as they were. Then a swarm.
+    for r in 1..15u32 { assert swarm_of(r) == floor_of(r) }
+    assert swarm_of(15) == 40 && swarm_of(16) == 44 && swarm_of(17) == SWARM && swarm_of(4000000000) == SWARM
 }
 
 test "a crowd finds its way into the narrow rooms, and out again" {

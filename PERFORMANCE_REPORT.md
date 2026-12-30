@@ -257,3 +257,14 @@ Ivan then chose a lighter crowd from a side-by-side picture (2026-12-30): with m
 | 118 | 22.6 | 20.7 |
 
 The speed test's crowd figures are how many enemies were asked for, not how many were drawn: 130 asked is 97 drawn, and 200 is 118.
+
+Then Ivan asked for higher limits, and what 500 would take. The test room now holds 500 at once (it was 40), and from shift 15 a dodo alone in horde mode meets up to 48 (it was 40; the mill has no room for more, though 120 would run). Everybody up in the mill, in a test browser on a server at 1280 by 720; our own work is thinking, posing and sound together:
+
+| Up at once | Our work, usual | Slowest 1 in 20 | Triangles seen | Triangles for shadows |
+|---|---|---|---|---|
+| 40 | 1.0 ms | 1.9 | 0.68 million | 0.83 million |
+| 120 | 2.1 | 3.5 | 1.18 | 1.34 |
+| 250 | 3.2 | 5.7 | 2.07 | 2.16 |
+| 500 | 7.9 | 11.7 | 3.93 | 3.81 |
+
+So the rules can carry 500, and drawing gives way first. On the M1 Pro Mac the lighter crowd saved about 1.7 ms for every million triangles, so 500 would add some 10 ms to the 10 of an empty place, before the dots they cover: an estimate, not timed. Memory stayed under 30 MB. Next for 500: a third, still plainer model for the far ones and for shadows, which is about three quarters of these triangles.
