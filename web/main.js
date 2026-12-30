@@ -242,6 +242,7 @@ class Host {
     if (this.tape?.can) this.input.w[8] |= 32;
     if (params.has('brief')) this.input.w[8] |= 64; // for tests that are about something else: no opening
     if (this.deck) this.input.w[8] |= 128 | (this.quick > 7 ? 256 : 0);
+    if (this.rung > 1) this.input.w[8] |= 512; // pictures come late: a crowd is drawn more plainly (game/art/crowd.blood)
     f.view.set(this.input.f); k.view.set(this.input.w);
     const detail = this.level(this.state?.[4])[0]; if (detail !== this.detail) { this.detail = detail; g.guard(() => g.x.dodo_detail(g.h, detail)); }
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));

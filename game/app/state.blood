@@ -480,6 +480,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.linked = w[8] & 16 == 16
     a.wrong.can = w[8] & 32 == 32
     a.brief = w[8] & 64 == 64
+    a.scene.tight = w[8] & 512 == 512
     a.ui.deck = w[8] & 128 == 128
     if a.ui.deck { a.fit_deck(w[8] & 256 == 256) }
     // Whatever is open, a hidden page may never come back: write it down now.
@@ -855,7 +856,7 @@ pub fn App.tune(a: App) -> u32 {
 pub fn App.rush(a: App) -> f32 {
     if !a.sim.is_horde() || a.sim.phase != .Raid || a.sim.horde[0].rest > 0.0 || a.sim.hushed() { return 0.0 }
     let h = a.sim.horde[0].clone()
-    let up = sim.sat(a.sim.living().to_f32() / (sim.floor_of(h.round).to_f32() * 0.75))
+    let up = sim.sat(a.sim.living().to_f32() / (a.sim.most_up(h.round).to_f32() * 0.75))
     let gone = 1.0 - h.left.to_f32() / sim.maxf(a.sim.shift_size(h.round).to_f32(), 1.0)
     sim.sat(up * 0.65 + gone * 0.35)
 }
