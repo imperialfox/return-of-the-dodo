@@ -145,12 +145,14 @@ const FILLS_FROM: u32 = 8
 const FILLS_BY: u32 = 2
 pub const PACKED: u32 = 40
 pub fn floor_of(round: u32) -> u32 { if round <= FILLS_FROM { FLOOR } else { minof(FLOOR + (minof(round, 1000) - FILLS_FROM) * FILLS_BY, PACKED) } }
-/// From this shift on a dodo alone meets a swarm: this many more up at once each shift, and that many more in all, to 120 up in shift 23.
+/// From this shift on a dodo alone meets a swarm: this many more up at once each shift, and that many more in all.
+/// `SWARM` is what the mill has room for: a robot kept ahead of 40 there, and was surrounded by 80 in every run.
+/// The rules and the drawing hold 120, for when there is an open yard.
 const SWARM_FROM: u32 = 15
-const SWARM_UP: u32 = 10
-const SWARM_ALL: u32 = 10
-pub const SWARM: u32 = 120
-const SWARM_MOST: u32 = 240
+const SWARM_UP: u32 = 4
+const SWARM_ALL: u32 = 4
+pub const SWARM: u32 = 48
+const SWARM_MOST: u32 = 120
 priv fn swarms(round: u32) -> u32 { if round < SWARM_FROM { 0 } else { minof(round, 1000) + 1 - SWARM_FROM } }
 /// How many are up at once for a dodo alone. For several it stays at `PACKED`: everybody's machine works the rules out for all of them, sometimes more than once.
 pub fn swarm_of(round: u32) -> u32 { if swarms(round) == 0 { floor_of(round) } else { minof(floor_of(SWARM_FROM - 1) + swarms(round) * SWARM_UP, SWARM) } }
@@ -466,7 +468,7 @@ pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
             let kind = s.who_next()
             s.come_up(kind)
             s.horde[0].left -= 1
-            s.horde[0].due = maxf(1.9 - s.horde[0].round.to_f32() * 0.13, if s.heads() == 1 && swarms(s.horde[0].round) > 0 { 0.2 } else { 0.4 }) * s.rng.range(0.7, 1.3) / s.rush()
+            s.horde[0].due = maxf(1.9 - s.horde[0].round.to_f32() * 0.13, 0.4) * s.rng.range(0.7, 1.3) / s.rush()
         }
         return
     }

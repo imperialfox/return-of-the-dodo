@@ -258,7 +258,7 @@ Ivan then chose a lighter crowd from a side-by-side picture (2026-12-30): with m
 
 The speed test's crowd figures are how many enemies were asked for, not how many were drawn: 130 asked is 97 drawn, and 200 is 118.
 
-Then Ivan asked for higher limits, and what 500 would take. The test room now holds 500 at once (it was 40), and from shift 15 a dodo alone in horde mode meets up to 120 (it was 40). Everybody up in the mill, in a test browser on a server at 1280 by 720; our own work is thinking, posing and sound together:
+Then Ivan asked for higher limits, and what 500 would take. The test room now holds 500 at once (it was 40), and from shift 15 a dodo alone in horde mode meets up to 48 (it was 40; the mill has no room for more, though 120 would run). Everybody up in the mill, in a test browser on a server at 1280 by 720; our own work is thinking, posing and sound together:
 
 | Up at once | Our work, usual | Slowest 1 in 20 | Triangles seen | Triangles for shadows |
 |---|---|---|---|---|

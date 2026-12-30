@@ -34,7 +34,7 @@ Staff come up through the drains, more of them each shift, and they all know whe
 
 Every third shift brings the Chief Bailiff or the Factor, and so does the last of the ten. They bring half the health they have on the island at most, less on the first shifts and more each time, and before shift 9 the Chief Bailiff calls nobody to help him.
 
-Few of the staff bring a gun, and no more than two of those are up at once, not counting a boss. The rest have to come right up to you. At most 24 are up at once until shift 8. After that there are two more each shift. From shift 15 a dodo alone meets a swarm: ten more up at once each shift, up to 120. With friends it is never more than 40.
+Few of the staff bring a gun, and no more than two of those are up at once, not counting a boss. The rest have to come right up to you. At most 24 are up at once until shift 8. After that there are two more each shift. From shift 15 a dodo alone meets a swarm: four more up at once each shift, up to 48. With friends it is never more than 40.
 
 ## Warnings
 <!-- also: lights went out dark flicker power cut boss coming scratching noise drain last hiding cannot find missing music faster -->
