@@ -81,18 +81,20 @@ test "staff in plain view talk to themselves now and then, and nobody gives a hi
     assert overheard(sim.TRACKER, .Idle, 1.0) == 0
 }
 
-test "a dodo left alone for forty seconds tries to fly and has an excuse, and one that moves off does neither" {
+test "a dodo left alone for forty seconds tries to fly, and one that moves off does not" {
     for walks in [false, true] {
         let a = App.new(11)
         assert a.try_out("idle")
+        let flown: u32 = 0
         for i in 0..2880u32 {
             let w = sim.idle_intent()
             if walks && i > 2300 && i < 2330 { w.mz = 1.0 }
             a.sim.tick(w)
             a.ticks += 1
             a.scene.build(mut a.sim, 1.0, sim.TICK, 0.0, 0.0)
-            a.scraps_on(sim.TICK)
+            for q in a.scene.fun.pranks { if q.what == sim.FLAPPING { flown += 1 } }
+            a.scene.fun.pranks.clear()
         }
-        assert a.scraps.excused == (if walks { 0u32 } else { 1 })
+        assert flown == (if walks { 0u32 } else { 1 })
     }
 }
