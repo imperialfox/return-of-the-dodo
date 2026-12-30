@@ -59,6 +59,8 @@ rm -rf out; mkdir -p out/relay out/game
 cp -r "$src/site/music" out/game/music
 cp "$src/relay/worker.js" "$src/relay/hall.js" out/relay/
 cp _headers out/game/
+# The page that tells a friend how to join, at /friends. It is not part of the game, so it follows main and not the release.
+mkdir -p out/game/friends; cp friends/friends.html out/game/; cp friends/*.jpg out/game/friends/
 sed -i 's/<meta name="relay" content="">/<meta name="relay" content="here">/' out/game/index.html
 grep -q 'name="relay" content="here"' out/game/index.html
 [ ! -e out/game/guns ]
