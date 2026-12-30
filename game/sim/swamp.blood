@@ -59,6 +59,9 @@ pub fn swamp() -> World {
     w.boardwalk(-20.0, -44.0, -4.0, -41.6)
     w.boardwalk(12.0, -48.0, 36.0, -45.6)
     w.boardwalk(42.0, -44.0, 44.4, -2.0)
+    // Out of it, west to the coast and north to the wreck: see paths.blood.
+    w.boardwalk(-62.5, 30.8, -49.5, 33.2)
+    w.boardwalk(22.8, -62.5, 25.2, -48.0)
     // The village: three houses on platforms, and the headman's on dry ground in the middle.
     w.boardwalk(-2.0, 13.0, 10.0, 22.0)
     w.house(0.0, 14.6, 2.6, 0, "###WW###", "##DD#W##", "##W##", "#####")
@@ -192,7 +195,7 @@ priv fn World.roots(mut w: World) {
             let yaw = r.range(0.0, TAU)
             let size = r.range(0.8, 1.2)
             let wood = fbm(x * 0.07 + 5.0, z * 0.07, 33)
-            if x.abs() > 62.0 || z.abs() > 62.0 { if roll < 0.5 { w.put(.Mangrove, x, z, yaw, size * 1.2) }; continue }
+            if x.abs() > 62.0 || z.abs() > 62.0 { if roll < 0.5 && !PATHS.any({ q => q.map == SWAMP && dist(q.x, q.z, x, z) < 6.0 }) { w.put(.Mangrove, x, z, yaw, size * 1.2) }; continue }
             let p = smooth(0.34, 0.54, wood) * 0.52 + 0.08
             let wet = s < 1.0 && s > -1.3
             // Whether anything grows here is quick to say. Whether it is in the way of something is not, so that comes second.

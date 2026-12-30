@@ -33,6 +33,8 @@ Version 15, 2026-12-29, added tweaks on top of the difficulty: one number, `twea
 
 Barrels, traps and engines, the same day as 14, needed no version: a raid may carry a `rig` (which barrels have gone, the ropes that are laid, the engine's steam), and one without it is a raid from before, with every barrel standing, the engine cold and the strongroom filled and shut. If the dodo, an animal or loot stood where the strongroom is now, it is open. A rope with nonsense in it is refused with the rest of the save.
 
+Walking between places, 2026-12-30, needed no version either: a raid may carry `left`, one entry for each place it has walked out of, with its staff, its crates, its doors, its rig, and what the dodo had seen and paid there. A raid without it has stayed in one place. At most three entries, none twice, and none for the place the raid is in, or the save is refused.
+
 ## Limits
 The checksum catches damage and casual edits, not a determined cheat. Browsers may clear storage for sites that are not visited; Safari does so after a while. If saving fails, the player is told once.
 

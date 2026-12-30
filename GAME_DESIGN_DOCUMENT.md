@@ -158,4 +158,6 @@ The dodo chooses at the hatch. Both share every rule and the same three prices f
 | Loot | Three locked rooms, the ledger | Better on average, one locked room, one top strongbox |
 | Weather | The day's own | The same, and a cloud every three minutes that shortens everyone's sight |
 
+A trip can go on from one place to the next on foot (`game/sim/paths.blood`): coast to highlands, coast to swamp, swamp to wreck. It takes 1.5 seconds in the path and no button. One clock covers the whole trip, so a second place is paid for in time, and what was left behind is kept as it was, so no crate is searched twice. Pursuers stay behind, which makes a path an escape, but not a way home. No way out is shut in a second place, because the walk there was the crossing that rule asks for. There are none on the guided first trip.
+
 The highlands are open from the first day, and the hatch says they are rougher. A lock would have hidden them from a new player who only wants to look.

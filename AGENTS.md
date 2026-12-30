@@ -106,6 +106,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Design promises on a phone | `node tests/design.cjs` |
 | Faults already fixed | `node tests/faults.cjs` |
 | The highlands in a browser | `node tests/highlands.cjs mouse`, `touch`, `pad` |
+| Walking from one place to the next | `blood test game/sim/paths_tests.blood`, `node tests/paths.cjs mouse`, `touch`, `pad` |
 | The Tracker in a browser | `node tests/tracker.cjs mouse`, `touch`, `pad` |
 | Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs`, `node tests/nest.cjs` |
 | Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` and, for commands between friends, `node tests/friends.cjs` |

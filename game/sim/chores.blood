@@ -133,13 +133,13 @@ fn Sim.chore_home(mut s: Sim) {
     if s.on_loan() || s.pro.chores.len() == 0 { return }
     let t = chore_table()
     let way = if s.exit >= 0 { s.world.exits[s.exit.to_u64()].kind } else { 99u32 }
-    let base = first_zone(s.world.map)
+    let been = s.travels()
     for k in 0..s.pro.chores.len() {
         let i = s.pro.pinned(k)
         if i < 0 { continue }
         let d = t[i.to_u64()]
         let did = match d.duty {
-            .Visit => d.what >= base && d.what - base < 16 && s.visited[(d.what - base).to_u64()],
+            .Visit => been.any({ q => d.what >= first_zone(q.0) && d.what - first_zone(q.0) < 16 && q.1[(d.what - first_zone(q.0)).to_u64()] }),
             .Leave => way == d.what,
             .Quiet => s.tally.kills == 0 && s.t >= SHIFT,
             .Haul => s.tally.found >= d.n,

@@ -109,6 +109,16 @@ pub fn Scene.yard(mut c: Scene, s: sim.Sim, dt: f32) {
         if q.0 != s.world.map || !c.visible(q.2, q.3, 2.0) { continue }
         c.draw(prop_id(.Sign), M.at(q.2, s.world.y(q.2, q.3), q.3), PLAIN, true)
     }
+    // And one at the mouth of each path to the next place, to the side of it.
+    if s.has_paths() || s.phase == .Base {
+        for q in sim.PATHS {
+            if q.map != s.world.map { continue }
+            let l = sim.dist(q.x, q.z, q.ax, q.az)
+            let (dx, dz) = ((q.ax - q.x) / l, (q.az - q.z) / l)
+            let (x, z) = (q.x + dx * 1.2 - dz * 1.9, q.z + dz * 1.2 + dx * 1.9)
+            if c.visible(x, z, 2.0) { c.draw(prop_id(.Sign), M.at(x, s.world.y(x, z), z), PLAIN, true) }
+        }
+    }
     // The way out that is shut today: a barrier across it and crates behind, for the look of the thing. The rules do the refusing.
     if s.barred >= 0 && s.barred.to_u64() < s.world.exits.len() {
         let e = s.world.exits[s.barred.to_u64()]

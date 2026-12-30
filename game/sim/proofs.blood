@@ -122,7 +122,7 @@ pub fn Sim.weigh(mut s: Sim) {
 pub fn Sim.weigh_trip(mut s: Sim) {
     s.weigh()
     if s.t > STORM_FULL { s.prove(P_STORM) }
-    if s.world.map == HIGH { s.prove(P_HIGH) }
+    if s.world.map == HIGH || s.left.any({ q => q.map == HIGH }) { s.prove(P_HIGH) }
     if s.exit >= 0 {
         let kind = s.world.exits[s.exit.to_u64()].kind
         if kind == 1 { s.prove(P_LIGHT) } else if kind == 2 { s.prove(P_FARE) }

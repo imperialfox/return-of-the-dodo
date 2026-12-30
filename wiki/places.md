@@ -1,17 +1,31 @@
 # Places
 <!-- also: map location locations where area zone region island -->
 
-The hatch leads to four places. This page is the Cane Coast; the others are [the Ebony Highlands](highlands.md), [the Mangrove Swamp](swamp.md) and, once you have earned it, [the Wrecked Ship](wreck.md). The sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
+The hatch leads to four places. This page is the Cane Coast; the others are [the Ebony Highlands](highlands.md), [the Mangrove Swamp](swamp.md) and, once you have earned it, [the Wrecked Ship](wreck.md). You can also [walk from one to the next](#walking-to-the-next-place) in the middle of a trip. The sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
 
 ## What changes between trips
 <!-- also: different same random seed new layout moved move cane cut stubble harvest field camp tent cart powder logs boat ashore crates patrols shuffle again replay -->
 
 Buildings, ways out and the guards of the big places are always where you learned them. From your fourth trip on, some of the patrols and some of the crates are somewhere else each time, and [one road is closed](ways-out.md#a-closed-road). Some of the cane has been cut to stubble, which hides nobody; the map still draws it as a field. Along the way there are three things that were not there before: a Company camp, a lost cart, old nests, a powder store, felled trees or a boat washed ashore. Each has a crate beside it. The camp and the powder store are usually guarded, and the nests and barrels are good for hiding in. Nobody starts within 30 metres of you, and the best strongboxes are never beside the start. Friends on one trip all have the same island, and if one of you is new, it is the usual one.
 
+## Walking to the next place
+<!-- also: walk map to map between maps areas travel cross border edge path paths leave map another second area same trip connected link links blue arrow -->
+
+A trip does not have to stay where it began. A signpost at the edge of a place marks a path to the next one: stand by it for 1.5 seconds, and after a dark moment you come out on the other side. There is nothing to press, and stepping back out calls it off.
+
+- The Cane Coast joins the [Ebony Highlands](highlands.md) in the north-east and the [Mangrove Swamp](swamp.md) in the east.
+- The Mangrove Swamp also joins [the wreck](wreck.md) in the north. That path stays shut until you have [the Cartographer's chart](wreck.md#earning-the-reef).
+
+The map shows the paths in blue from your second trip on, and an arrow points to one when it is near. They are not ways home: for that you need a [way out](ways-out.md), and any in the place you are in will do.
+
+It is all one trip. The clock runs on, and [the cyclone](ways-out.md) comes ashore when it would have anyway. Whoever was after you stays behind. A place you leave is kept as you left it, so a crate you emptied is still empty when you come back. Everywhere you have been counts when you get home.
+
+With friends, everybody has to be at the path, and you all go together. Drag along whoever is down. The piano does not fit, and waits where you put it down.
+
 ## Reading the map
 <!-- also: where am i lost find my way arrow marker marked navigate direction which way north south compass turned tilted angle rotated style styles scanner radar painted painting company survey change map look rings scan percent percentage complete -->
 
-The Map control opens it, and the trip goes on while you look. The map is turned the way your view is: up the screen is up the map, and the small N shows north. The arrow is you, pointing the way you face. A door sign marks each way out [you have found](ways-out.md), a red skull is what you left when you died, a gold padlock is a door you have the key for, and a wheel is an [engine](places.md) you can start.
+The Map control opens it, and the trip goes on while you look. The map is turned the way your view is: up the screen is up the map, and the small N shows north. The arrow is you, pointing the way you face. A door sign marks each way out [you have found](ways-out.md), a red skull is what you left when you died, a gold padlock is a door you have the key for, a wheel is an [engine](places.md) you can start, and a blue arrow at the edge is a [path to the next place](#walking-to-the-next-place).
 
 The button above the map changes which map you hold. All three show the same things, and the game remembers your choice.
 
