@@ -368,11 +368,11 @@ priv fn middling(seed: u64, secs: u64) -> Sim {
             if d < best { best = d; who = i.to_i64() }
         }
         // Round the crusher, the way that leads away from them.
-        let a = yaw_of(s.me.x + 20.5, s.me.z + 2.0)
-        let r = dist(s.me.x, s.me.z, -20.5, -2.0)
-        if who >= 0 && n % 40 == 0 { let m = who.to_u64(); turn = if wrap_pi(yaw_of(s.mobs[m].x + 20.5, s.mobs[m].z + 2.0) - a) > 0.0 { -1.0 } else { 1.0 } }
+        let a = yaw_of(s.me.x + 21.5, s.me.z + 1.5)
+        let r = dist(s.me.x, s.me.z, -21.5, -1.5)
+        if who >= 0 && n % 40 == 0 { let m = who.to_u64(); turn = if wrap_pi(yaw_of(s.mobs[m].x + 21.5, s.mobs[m].z + 1.5) - a) > 0.0 { -1.0 } else { 1.0 } }
         let to = a + turn * 0.5
-        let go = yaw_of(-20.5 + to.sin() * 4.4 - s.me.x, -2.0 + to.cos() * 4.4 - s.me.z)
+        let go = yaw_of(-21.5 + to.sin() * 5.2 - s.me.x, -1.5 + to.cos() * 5.2 - s.me.z)
         let run = best < 7.0 || r > 8.0
         w.mx = if run { go.sin() } else { 0.0 }
         w.mz = if run { go.cos() } else { 0.0 }
@@ -892,8 +892,8 @@ test "now and then a temp that is shot down crawls on, slowly, and the shift sti
     assert tries > 2
     assert s.mobs[0].mood == .Combat && s.living() == 1 && s.tally.kills == kills && s.pro.cash == cash
     // It comes on, much slower than one on its feet, and it can still reach an ankle.
-    s.mobs[0].x = s.me.x
-    s.mobs[0].z = s.me.z - 3.0
+    s.mobs[0].x = s.me.x + 3.0
+    s.mobs[0].z = s.me.z
     let far = dist(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z)
     pass(mut s, 60 * 3)
     let now = dist(s.mobs[0].x, s.mobs[0].z, s.me.x, s.me.z)
@@ -1127,4 +1127,53 @@ test "holding the engine can be done, and is harder late in the night" {
         assert all / 8.0 < 64.0
     }
     assert jams[0] <= 1 && jams[1] > jams[0]
+}
+
+/// Everywhere a dodo can walk to from the start, half a metre at a time, with these gates open.
+priv fn reached(s: Sim) -> Vec<P2> {
+    let at = s.world.starts[0]
+    let seen: Vec<bool> = []
+    for _i in 0..200u64 * 200 { seen.push(false) }
+    let got: Vec<P2> = [at]
+    let i: u64 = 0
+    while i < got.len() {
+        let q = got[i]
+        i += 1
+        for d in [p2(0.5, 0.0), p2(-0.5, 0.0), p2(0.0, 0.5), p2(0.0, -0.5)] {
+            let (x, z) = (q.x + d.x, q.z + d.z)
+            let k = ((x - at.x) * 2.0 + 100.0).round().to_i32() * 200 + ((z - at.z) * 2.0 + 100.0).round().to_i32()
+            if k < 0 || k >= 40000 || seen[k.to_u64()] { continue }
+            seen[k.to_u64()] = true
+            if s.world.walkable(x, z) && !s.world.blocked(x, z, 0.36) { got.push(p2(x, z)) }
+        }
+    }
+    got
+}
+
+test "every room can be walked to, and nothing leads out of the mill" {
+    let s = Sim.night_shift(3, 0, 1)
+    for q in reached(s) { assert mill_room(q.x, q.z) == CRUSHING.to_i32() }
+    for i in 0..GATE_ALL { s.open_door(i) }
+    let been: Vec<bool> = [false, false, false, false, false, false, false, false]
+    for q in reached(s) {
+        let r = mill_room(q.x, q.z)
+        // In a doorway it is between two rooms.
+        if r < 0 { let near = false; for d in s.world.doors { if dist(d.x, d.z, q.x, q.z) < 2.0 { near = true } }; assert near; continue }
+        been[r.to_u64()] = true
+    }
+    for b in been { assert b }
+}
+
+test "a night kept from the mill of three rooms goes on in this one" {
+    let s = Sim.night_shift(3, 0, 1)
+    s.pro.cash = 777
+    s.horde[0].plan = .None
+    s.open_door(1)
+    if from_still(s.still_text()) is .Some(n) {
+        assert n.pro.cash == 777 && n.horde[0].plan is .Some(_)
+        assert n.is_open(GATE_BOILING) && !n.is_open(GATE_STORE) && !n.is_open(GATE_STRONG)
+        assert !n.world.blocked(n.me.x, n.me.z, 0.36) && mill_room(n.me.x, n.me.z) == CRUSHING.to_i32()
+        return
+    }
+    assert false
 }

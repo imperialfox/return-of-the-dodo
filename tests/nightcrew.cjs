@@ -47,7 +47,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  nightc
   for (; turn < 320 && !sat; turn++) {
     // Round and round the crusher, so that they all trail behind: running from the nearest one ends in a corner sooner or later.
     const m = await read(two);
-    const at = Math.atan2(m.x + 12, m.z + 3.4) + 0.42, go = Math.atan2(-3.4 + Math.cos(at) * 5.6 - m.z, -12 + Math.sin(at) * 5.6 - m.x);
+    const at = Math.atan2(m.x + 21.5, m.z + 1.5) + 0.42, go = Math.atan2(-1.5 + Math.cos(at) * 5.8 - m.z, -21.5 + Math.sin(at) * 5.8 - m.x);
     const k = ((Math.round((go + lean) * 4 / Math.PI) % 8) + 8) % 8;
     for (const q of held) if (!KEYS[k].includes(q)) await two.page.keyboard.up(q); for (const q of KEYS[k]) if (!held.includes(q)) await two.page.keyboard.down(q); held = KEYS[k];
     await pass(12); if (turn % 5 === 0) sat = await says(one, 'Out until the shift is over');

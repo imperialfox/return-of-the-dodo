@@ -54,12 +54,17 @@ A blow with a heavy melee weapon, or a roll into the front row, travels back: wh
 ## Sticky tins
 <!-- also: dip dipped sticky grenade grenades semtex molasses bomb throw stick -->
 
-The molasses barrel on the north wall of the crushing floor costs 400 rupees, once a night. Every powder tin you throw after that sticks to whatever it hits first, staff, wall or floor, and goes off about a second later. Somebody with a tin on them still walks towards you, so step away. It fills you up to three tins as well.
+The molasses barrel in the south bay of the boiling house costs 400 rupees, once a night. Every powder tin you throw after that sticks to whatever it hits first, staff, wall or floor, and goes off about a second later. Somebody with a tin on them still walks towards you, so step away. It fills you up to three tins as well.
 
-## Narrow rooms
-<!-- also: choke point chokepoint store room trap corridor narrow gap -->
+## The rooms
+<!-- also: map layout plan choke point chokepoint store room trap corridor narrow gap tunnel yard shed hall bay snag snagged train training kite loop ring -->
 
-Two corners of the mill are walled off: the store with the molasses, on the crushing floor, and the one with the Lapsang urn, in the engine room. Each has a doorway two metres wide near a drain, and a gap one metre wide on another side. A crowd can shut either. Look out of the low windows before you go in, and know which way you are leaving.
+You start on the crushing floor. From there the mill is a ring: the Store to the north, the engine room, the boiling house, the drying shed, the cane yard, and a tunnel back to where you began. The packing hall lies across the middle, and its three doors stay shut until the engine runs.
+
+- **Bays**: hardly a room is square. Most have a corner that leads nowhere, and many of the guns, teas and machines stand in one. A crowd can shut you in, so look behind you before you buy.
+- **Machinery**: belts, troughs, tanks and drying racks stand out from the walls. You stop dead against them. Know where they are before you run backwards.
+- **The tunnel**: the short way between the crushing floor and the yard, low and dark, with a drain of its own halfway. With the horde behind you it is safe enough. With part of it in front of you it is not. The long way is right round through all the other rooms.
+- **The cane yard**: the only open ground, under the moon. The best place to lead a crowd round in a circle until it is one long trail, and then turn on it.
 
 ## Lucky hits
 <!-- also: critical crit lucky chance -->
@@ -84,21 +89,31 @@ Most of the night shift are temps: rats in paper hats, with a ledger to hit you 
 Now and then one that you shoot down keeps coming on its front. It is very slow and gives up after 25 seconds, but it can still catch your ankles for a little over half a blow, so look before you back away. It is paid for once, when it is finished. That is rare, and from shift 15 a little less rare each time. A really heavy hit leaves nobody to crawl.
 
 ## Rupees and gates
-<!-- also: money cash points earn door doors open gate price -->
+<!-- also: money cash points earn door doors open gate price cost -->
 
-A temp pays 40 rupees, other staff 55 and a boss 300. There is never enough for everything, so choose. Stand in front of a thing and its sign says what you get and then the price: yellow when you can pay it, red when you can't. The way into the boiling house costs 500, and the way on to the engine room 800 from there, or 1000 straight from the crushing floor. With all three open you can run right round the mill, which is the best thing money can buy. The strong room, in a corner of the engine room, has a fourth gate for 700 and only the Overseer behind it.
+A temp pays 40 rupees, other staff 55 and a boss 300. There is never enough for everything, so choose. Stand in front of a thing and its sign says what you get and then the price: yellow when you can pay it, red when you can't.
+
+- **The Store**, from the crushing floor: 500.
+- **The engine room**, from the Store: 500 more.
+- **The boiling house**, from the engine room: 500 again.
+- **The drying shed**, from the boiling house: 500, and the yard after that another 500.
+- **The tunnel**, from the crushing floor: 750. It is the quick way to the yard.
+- **The strong room**, a corner of the engine room: a gate for 700, and only the Overseer behind it.
+- **The packing hall**: nothing. Its doors open when the engine starts.
+
+With every gate on the ring open you can run right round the mill, which is the best thing money can buy.
 
 ## Start the engine
 <!-- also: power turn on the power electricity lights generator engine parts lever dial gauge flywheel steam pressure fire -->
 
-The engine is in the last room. It turns on the lights, heats the tea urns and the Rum Still, and drives the tools at the workbench. It costs nothing, but it takes some doing:
+The engine stands in the engine room, beyond the Store. It turns on the lights, heats the tea urns and the Rum Still, and drives the tools at the workbench. It costs nothing, but it takes some doing:
 
 1. **Find its three parts**, one in each room: the starting lever on the crushing floor, the pressure dial in the boiling house and the flywheel in the engine room. Nothing points the way: they glow faintly, brighten slowly with a sign once you are within a few steps, and are picked up by walking right onto them. They lie somewhere else every night.
 2. **Fit them and light the fire**, with the action button at the engine.
 3. **Hold the engine** for 50 to 55 seconds while it raises steam. See below: they will come for it.
-4. **Throw the lever** at full steam. The lights flicker and come on a room at a time: the engine room, the boiling house, then the crushing floor.
+4. **Throw the lever** at full steam. The lights flicker and come on a few rooms at a time: the engine room and the packing hall, the boiling house and the Store, then the rest. The packing hall opens as well.
 
-The engine says how many you still lack. The parts mean opening all three rooms. The cheapest way is through the boiling house, 1300 rupees in all, so make a start early.
+The engine says how many you still lack. The parts mean opening three gates, through the Store and the engine room to the boiling house, 1500 rupees in all, so make a start early.
 
 ## Holding the engine and the boiler
 <!-- also: defend protect drill jam jammed restart attack attacked progress stops stopped red ring safe building build timer -->
@@ -140,7 +155,7 @@ It keeps the gun while it works, and you have to come back to collect it. By han
 ## The Rum Still
 <!-- also: pack a punch pack-a-punch upgrade second tier rum flavour flavor distil distill copper machine overproof spiced coconut white dark burning fire drunk damage strongest gun -->
 
-The copper still in the corner of the boiling house is cold until the engine runs. Then it takes the gun you hold and 4000 rupees, rattles for 4 seconds, and gives back something meaner for you to collect. Every gun that has been through it does 50% more damage, and each has a flavour of its own:
+The copper still is in the packing hall, which stays shut until the engine runs. Then it takes the gun you hold and 4000 rupees, rattles for 4 seconds, and gives back something meaner for you to collect. Every gun that has been through it does 50% more damage, and each has a flavour of its own:
 
 - **Coconut Ti-Kreol**: knocks them back.
 - **White Triplicate**: fires a third faster.
