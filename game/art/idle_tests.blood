@@ -3,23 +3,44 @@ namespace art
 
 test "left alone it does each of its habits, and never the same twice running" {
     for seat in 0..4u32 {
-        let seen: [u32; 4] = [0, 0, 0, 0]
+        let seen: [u32; 5] = [0, 0, 0, 0, 0]
         let last: u32 = 0
         let on = false
         for i in 0..3600u32 {
             let h = habit_at(i.to_f32() * sim.TICK, seat, true)
             if h.what != 0 && !on { assert h.what != last; seen[h.what.to_u64()] += 1; last = h.what }
             // With a gun in the other one, only the left wing is free.
-            if h.what > 1 { assert h.side == 1.0 }
+            if h.what > 1 && h.what < 4 { assert h.side == 1.0 }
             on = h.what != 0
         }
-        assert seen[1] > 0 && seen[2] > 0 && seen[3] > 0
+        assert seen[1] > 0 && seen[2] > 0 && seen[3] > 0 && seen[4] == 1
     }
 }
 
 test "nothing starts in the first seconds, nor while it shakes itself" {
     assert habit_at(3.0, 0, false).what == 0
-    for n in 0..6u32 { for i in 0..45u32 { assert habit_at(SETTLED + n.to_f32() * EVERY + i.to_f32() * sim.TICK, 0, false).what == 0 } }
+    for n in 0..5u32 { for i in 0..45u32 { assert habit_at(SETTLED + n.to_f32() * EVERY + i.to_f32() * sim.TICK, 0, false).what == 0 } }
+}
+
+test "after forty seconds it tries to fly, comes down, hangs its head and looks about, once in two minutes" {
+    let (top, low, left, right): (f32, f32, f32, f32) = (0.0, 0.0, 0.0, 0.0)
+    let (n, on) = (0u32, false)
+    let was = AT_EASE
+    for i in 0..12000u32 {
+        let idle = i.to_f32() * sim.TICK
+        let h = habit_at(idle, 0, true)
+        if h.what == 4 && !on { n += 1; assert ((idle - TRIES) % ONCE_MORE).abs() < 0.05 }
+        // The one before it has ended and the next has not begun, so nothing is cut off.
+        if h.what != 0 && h.what != 4 { assert (idle < TRIES - 0.5) || (idle - TRIES) % ONCE_MORE > TRYING }
+        on = h.what == 4
+        let q = if on { attempt(h.trying(), 1.0) } else { AT_EASE }
+        assert (q.hop - was.hop).abs() < 0.16 && (q.bow - was.bow).abs() < 0.05 && (q.chin - was.chin).abs() < 0.16
+        top = sim.maxf(top, q.hop)
+        if h.trying() > 4.0 && h.trying() < 4.8 { low = sim.maxf(low, q.bow) }
+        if h.trying() > 5.0 { left = sim.maxf(left, q.shake); right = sim.minf(right, q.shake) }
+        was = q
+    }
+    assert n == 2 && top > 0.25 && top < 0.5 && low > 0.2 && left > 0.8 && right < -0.8
 }
 
 test "a habit comes, goes and is broken off without a jump" {

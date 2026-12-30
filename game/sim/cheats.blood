@@ -120,7 +120,7 @@ pub fn Sim.spellbound(mut s: Sim, i: u64, dt: f32) -> bool {
 pub fn Sim.bend_tick(mut s: Sim, dt: f32) {
     if !s.god || s.cheat.on == 0 || s.phase != .Raid { return }
     if s.bent(C_REGEN) { s.me.hp = minf(s.me.hp + MENDS * dt, s.max_hp()); s.me.bleed = 0.0 }
-    if s.bent(C_WIND) { s.me.wind = 100.0 }
+    if s.bent(C_WIND) { s.me.wind = 100.0; s.toil = 0.0 }
     if s.bent(C_SILENT) { s.me.loud = 0.0 }
     // `hurt` is set to this by a hit and falls from the next tick on.
     if s.bent(C_THORNS) && s.me.hurt >= 0.5 { s.prick() }
@@ -193,10 +193,11 @@ pub fn Sim.mend_all(mut s: Sim) {
     s.me.wind = 100.0
     s.stun = 0.0
     s.daze = 0.0
+    s.toil = 0.0
     s.emit(.Healed, s.me.x, s.me.z, 0.0, 0.0)
 }
 
-pub fn Sim.fill_up(mut s: Sim) { if s.god { s.me.fed = FED; s.me.wind = 100.0; s.me.brisk = 60.0 } }
+pub fn Sim.fill_up(mut s: Sim) { if s.god { s.me.fed = FED; s.me.wind = 100.0; s.toil = 0.0; s.me.brisk = 60.0 } }
 pub fn Sim.open_wound(mut s: Sim) { if s.god { s.me.bleed = 14.0 } }
 
 /// Stand somewhere else. The nearest ground there is, unless the dodo is a ghost.
