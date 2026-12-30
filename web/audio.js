@@ -242,11 +242,15 @@ export class Sound {
     this.tone(o, 'triangle', (980 - 420 * a) * j, (760 - 340 * a) * j, 0.05 + 0.05 * a, 0.55, at, 0.001); this.tone(o, 'sine', (430 - 190 * a) * j, (330 - 150 * a) * j, 0.07 + 0.09 * a, 0.6, at, 0.002);
     if (b) { this.hiss(o, 'bandpass', 2500 * j, 1700, 5, 0.03, 1.1, at + 0.075, 0.0005); this.tone(o, 'triangle', 640 * j, 520, 0.09, 0.5, at + 0.075, 0.001); }
   }
-  /** One that only just missed: a thin crack and a whine that falls away, gone sooner than the rush of a perfect roll, which rises. `a` is how close, 0 to 1. */
+  /**
+   * One that only just missed: a thin crack and whine, and the air it dragged along, which swells after it, falls and goes out the other side.
+   * A perfect roll's rush climbs instead. `a` is how close, 0 to 1.
+   */
   whizz(v, p, a) {
-    const o = this.out(v * (1.5 + 0.9 * a), p * 0.9), j = rnd(0.88, 1.12);
+    const o = this.out(v * (1.5 + 0.9 * a), p * 0.9), air = this.out(v * (1.5 + 0.9 * a), p * 0.6), gone = this.out(v * (1.0 + 0.7 * a), -p * 0.7), j = rnd(0.88, 1.12);
     this.hiss(o, 'highpass', 5600, 7600, 0.8, 0.012, 0.9, 0, 0.0005);
     this.hiss(o, 'bandpass', 5200 * j, 1500 * j, 5, 0.12, 1.5, 0.002, 0.006); this.tone(o, 'sine', 3300 * j, 1250 * j, 0.11, 0.13, 0.002, 0.005);
+    this.hiss(air, 'bandpass', 1700 * j, 420 * j, 1.1, 0.2, 0.9, 0.012, 0.045); this.hiss(gone, 'bandpass', 900 * j, 260 * j, 0.9, 0.24, 0.85, 0.07, 0.05);
   }
   impact(v, p, a) { if (a) { this.thock(v, p, a - 1); return; } const o = this.out(v * 0.5, p, 0.1); this.hiss(o, 'bandpass', rnd(900, 2200), 500, 1.2, 0.08, 0.8); this.tone(o, 'triangle', rnd(300, 520), 120, 0.05, 0.4); }
   hit(v, p) { const o = this.out(v * 0.7, p); this.hiss(o, 'lowpass', 1400, 300, 0.8, 0.07, 0.8); this.tone(o, 'sine', 230, 80, 0.08, 0.8); }
