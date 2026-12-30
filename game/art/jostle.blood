@@ -13,9 +13,11 @@ pub struct Jostle {
     land: f32, pop: f32
     /// How firmly it has dug its heels in, 0 to 1, and seconds to the next scrape.
     dig: f32, scuff: f32
+    /// How hard it is working its way through the others, 0 to 1.
+    shove: f32
 }
 
-pub const UNSHOVED: Jostle = Jostle { due: false, up: false, since: 9.0, hard: 0.0, a: 0.0, land: 9.0, pop: 9.0, dig: 0.0, scuff: 0.0 }
+pub const UNSHOVED: Jostle = Jostle { due: false, up: false, since: 9.0, hard: 0.0, a: 0.0, land: 9.0, pop: 9.0, dig: 0.0, scuff: 0.0, shove: 0.0 }
 
 /// What the drawing needs: how high up, how far it leans and which way, how far it has turned, how far it nods and stoops, how flat it is
 /// from landing, how much of a stumbling step to add to the legs, and how much of the squeeze shows.
@@ -36,6 +38,11 @@ const TUFTS: u32 = 3
 const POPS_FOR: f32 = 0.6
 /// Squeezed at least this hard to come out at the top.
 const TIGHT: f32 = 0.6
+/// How far it turns to get one shoulder in front, and then the other, and how low it puts its head to push.
+const SHOULDER: f32 = 0.55
+const HEAD_DOWN: f32 = 0.17
+/// How often somebody in the thick of it trips over the feet in front.
+const TRIPS: f32 = 0.22
 
 /// How much of a squeeze shows: the angry are stiff, the lost and the drunk are soft.
 pub fn softness(mood: sim.Mood, drunk: bool) -> f32 {
@@ -86,6 +93,13 @@ fn Scene.jostle(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f3
             b.scuff = c.rng.range(0.7, 1.6)
             if d < CLOSER && c.loose < TUFTS { c.loose += 1; c.kick_up(s, x, z, 0.0 - s.mobs[i].yaw.sin() * 0.6, 0.0 - s.mobs[i].yaw.cos() * 0.6, 1.6, 0.12) }
         }
+        // On the move and packed in: shoulder first, and now and then over somebody's feet.
+        let through = if busy || big { 0.0 } else { sim.smooth(0.15, 0.55, q.k) * sim.sat(s.mobs[i].speed / 1.6) }
+        b.shove = sim.mix(b.shove, through, sim.ease(6.0, dt))
+        if b.shove > 0.5 && b.dig <= 0.5 && b.scuff <= 0.0 {
+            b.scuff = c.rng.range(0.7, 1.6)
+            if b.since > 1.5 && c.rng.chance(TRIPS) { b.since = 0.0; b.hard = 0.55; b.a = s.mobs[i].yaw; if d < CLOSER && c.loose < TUFTS { c.loose += 1; c.kick_up(s, x, z, 0.0, 0.0, 1.8, 0.2) } }
+        }
         // One at a time, and not often: it is only funny when it is rare.
         if c.pop_for <= 0.0 && q.k > TIGHT && !busy && !big && d < CLOSER + 2.0 && c.crowd > 6 { b.pop = 0.0; c.pop_for = c.rng.range(9.0, 18.0); c.squeal(x, z, kind, 0.8) }
     }
@@ -98,11 +112,13 @@ fn Scene.jostle(mut c: Scene, s: sim.Sim, i: u64, x: f32, y: f32, z: f32, dt: f3
     if busy { return out }
     // One whole step, so that the legs are back where they were.
     out.step = if b.hard > 0.2 { sim.smooth(0.0, 0.5, b.since) * sim.TAU } else { 0.0 }
-    out.nod += b.dig * 0.15
+    out.nod += b.dig * 0.15 + b.shove * HEAD_DOWN
+    // In step with its own feet, and no two alike.
+    out.turn = (s.mobs[i].walked * 2.6 + i.to_f32() * 1.7).sin() * SHOULDER * b.shove
     // About one in three takes it personally.
     if b.hard > 0.25 && b.since < 1.1 && sim.hash2(i.to_i32(), (s.ticks / 240).to_i32(), 7219) < 0.35 {
         let (on, peck) = cross_look(b.since)
-        out.turn = sim.clampf(sim.wrap_pi(b.a + sim.PI - s.mobs[i].yaw), -2.2, 2.2) * on
+        out.turn = sim.mix(out.turn, sim.clampf(sim.wrap_pi(b.a + sim.PI - s.mobs[i].yaw), -2.2, 2.2), on)
         out.nod += peck * 0.34
     }
     out

@@ -18,7 +18,7 @@ test "the light one gives way to the heavy one, and the push grows as they close
     s.elbow(TICK)
     assert (s.mobs[a].x + 12.0).abs() > (s.mobs[b].x + 11.5).abs() * 4.0
     let moved: Vec<f32> = []
-    for gap in [1.3f32, 1.15, 1.0] {
+    for gap in [0.92f32, 0.86, 0.8] {
         let s = hall()
         let _ = stood(mut s, TEMP, -12.0, 5.0)
         let _ = stood(mut s, TEMP, -12.0 + gap, 5.0)
@@ -30,11 +30,11 @@ test "the light one gives way to the heavy one, and the push grows as they close
 
 test "somebody in a press is squeezed, springs back past its shape and then rests" {
     let s = hall()
-    for i in 0..3u32 { for k in 0..3u32 { let _ = stood(mut s, TEMP, -12.0 + i.to_f32() * 0.95, 5.0 + k.to_f32() * 0.95) } }
+    for i in 0..3u32 { for k in 0..3u32 { let _ = stood(mut s, TEMP, -12.0 + i.to_f32() * 0.72, 5.0 + k.to_f32() * 0.72) } }
     let k = s.mobs[4].clone()
     for _i in 0..30u32 {
         // Held together.
-        for i in 0..9u64 { s.mobs[i].x = -12.0 + (i / 3).to_f32() * 0.95; s.mobs[i].z = 5.0 + (i % 3).to_f32() * 0.95 }
+        for i in 0..9u64 { s.mobs[i].x = -12.0 + (i / 3).to_f32() * 0.72; s.mobs[i].z = 5.0 + (i % 3).to_f32() * 0.72 }
         s.elbow(TICK)
     }
     assert s.mobs[4].crushed().k > 0.5 && s.mobs[4].kind == k.kind
@@ -142,4 +142,59 @@ test "those behind spill round both sides of those in front, and one with a free
     s.me.z = 11.0
     for _t in 0..60u32 { s.ticks += 1; s.nav.new_tick(); s.chase(0, 2.6, TICK) }
     assert (s.mobs[0].x + 6.0).abs() < 0.05 && s.mobs[0].z > 6.0
+}
+
+test "a crowd packs close, but nobody stands in anybody" {
+    let s = hall()
+    s.me.x = -12.0
+    s.me.z = 5.0
+    for i in 0..30u32 { let k = stood(mut s, TEMP, -16.0 + (i % 10).to_f32() * 0.8, 8.0 + (i / 10).to_f32() * 0.8); s.mobs[k].hr = 2.6 }
+    for _t in 0..300u32 { s.me.hp = 1000000.0; s.tick(idle_intent()) }
+    let sum: f32 = 0.0
+    for i in 0..30u64 {
+        let best: f32 = 9.0
+        for k in 0..30u64 { if k != i { best = minf(best, dist(s.mobs[i].x, s.mobs[i].z, s.mobs[k].x, s.mobs[k].z)) } }
+        assert best > 0.55
+        sum += best
+    }
+    assert sum / 30.0 < 0.85
+}
+
+test "however many are round it, no more than three have an arm up against one dodo" {
+    let s = hall()
+    s.me.x = -12.0
+    s.me.z = 5.0
+    for i in 0..30u32 { let k = stood(mut s, TEMP, -16.0 + (i % 10).to_f32() * 0.8, 8.0 + (i / 10).to_f32() * 0.8); s.mobs[k].hr = 2.6 }
+    let most: u32 = 0
+    let struck: Vec<u64> = []
+    for _t in 0..900u32 {
+        s.me.hp = 1000000.0
+        s.tick(idle_intent())
+        let up: u32 = 0
+        for i in 0..s.mobs.len() { if s.mobs[i].mood == .Windup { up += 1; if !struck.contains(i) { struck.push(i) } } }
+        if up > most { most = up }
+    }
+    assert most == 3
+    // And they take turns.
+    assert struck.len() > 5
+}
+
+test "those behind a dodo that runs fall in behind it, and those ahead still come round" {
+    let s = hall()
+    s.world.solids.clear()
+    s.world.doors.clear()
+    s.world.buildings.clear()
+    s.world.index()
+    s.me.x = -6.0
+    s.me.z = 9.0
+    for i in 0..2u32 { let _ = stood(mut s, TEMP, -6.36 + i.to_f32() * 0.72, 7.0) }
+    for i in 0..6u32 { let _ = stood(mut s, TEMP, -6.36 + (i % 2).to_f32() * 0.72, 5.8 - (i / 2).to_f32() * 0.8) }
+    // Held in place so that only the speed differs: away from them, and then towards them.
+    for (vz, round) in [(4.0f32, false), (-4.0f32, true)] {
+        s.me.vz = vz
+        for _t in 0..60u32 { s.ticks += 1; for i in 2..8u64 { let _ = s.spill_round(i, 0.0, TICK) } }
+        let some = false
+        for i in 2..8u64 { if s.mobs[i].crushed().round_by() != 0.0 { some = true } }
+        assert some == round
+    }
 }
