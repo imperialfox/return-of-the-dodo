@@ -44,7 +44,9 @@ jobs:
           case "$ALSO" in *[!a-z,]*) echo "Suite names are small letters and commas."; exit 1;; esac
           [ -z "$ALSO" ] || args="$args --also $ALSO"
           node scripts/test.mjs $args --plan | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "matrix=$(node scripts/test.mjs $args --matrix)" >> "$GITHUB_OUTPUT"
+          # In a step of its own, or a list that cannot be made would go unnoticed and no browser suite would start.
+          matrix=$(node scripts/test.mjs $args --matrix)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "looks=$(git diff --name-only origin/main...HEAD -- game/art web/gl.js web/shaders.js tests/cost.cjs | grep -v _tests | head -1)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         id: blood

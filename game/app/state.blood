@@ -305,6 +305,8 @@ pub struct App {
     pub photo: Photo
     /// Flying about and pinning things, for whoever builds the game. See dev.blood.
     pub dev: Dev
+    /// Where real trips went, for the same person. See heat.blood.
+    pub heat: Heat
     pub look: Look
     pub tuner: Tuner
     /// The recording being watched, if there is one.
@@ -319,7 +321,7 @@ pub fn App.new(seed: u64) -> App {
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], loot: new_loot(), grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, shut: 0.0, mid: 0.0, pings: [], heard: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, near_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), scraps: no_scraps(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
         log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), wheel: no_wheel(), pal: no_pal(), tug: no_tug(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, pass: no_pass(), lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), advice: no_advice(), summed: false, wiki: Wiki.new(),
-        cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, outing: 0, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), photo: new_photo(), dev: new_dev(), look: new_look(), tuner: new_tuner(), show: [], chat: new_chat(),
+        cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, outing: 0, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), photo: new_photo(), dev: new_dev(), heat: new_heat(), look: new_look(), tuner: new_tuner(), show: [], chat: new_chat(),
     }
 }
 
@@ -591,6 +593,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.scene.rims = a.set.rim == 1
     a.scene.trails.on = a.set.blur == 1 || a.set.blur == 0 && a.scene.detail >= BLUR_FROM
     // A boss's dark edges lie on top, so these leave most of the work to them.
+    a.scene.open = 1.0 - 0.6 * a.gloom
     a.scene.close = if a.set.focus == 1 { 1.0 - 0.6 * a.gloom } else { 0.0 }
     a.scene.patience = if a.ui.dev == .Touch { 0.6 } else { 0.1 }
     a.scene.halo = art.halo_of(a.set.halo)
@@ -660,6 +663,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if a.asks & 1 == 1 { a.save_t = 0.0; a.sim.dirty = false }
     a.keep_night(dt, hidden)
     if hidden { a.dev_rest() }
+    a.heat_tick(dt, hidden)
 }
 
 /// Keys and buttons that open and shut panels.
@@ -795,8 +799,8 @@ pub fn App.hear(mut a: App) {
             .HitMob => if mine { a.hit_t = 0.2; a.hit_kind = 0; landed = sim.maxf(landed, 1.0) }
             .Crit => if mine { a.hit_t = 0.28; a.hit_kind = 1; landed = 2.0 }
             .Kill => if mine { a.hit_t = 0.4; a.hit_kind = 2; a.buzz = 30; a.count(false) }
-            .Hurt => if mine { a.buzz = 40 }
-            .Shot => if mine && e.a < 10.0 { a.run_dry(); a.gun_t = 0.0; a.count(true); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * KNOCKS[gun_row(e.a)]).to_u32() }
+            .Hurt => if mine { a.buzz = 40; a.warm(2) }
+            .Shot => if mine && e.a < 10.0 { a.warm(1); a.run_dry(); a.gun_t = 0.0; a.count(true); a.buzz = sim.maxf(a.buzz.to_f32(), 8.0 + 22.0 * KNOCKS[gun_row(e.a)]).to_u32() }
             .Blast => if d < 14.0 { a.buzz = 90 }
             .Break => if d < 14.0 { a.buzz = sim.maxf(a.buzz.to_f32(), 15.0 + 20.0 * e.b).to_u32() }
             .Death => if mine { a.buzz = 200 }

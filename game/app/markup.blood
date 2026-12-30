@@ -1,0 +1,190 @@
+/// Dev mode's pencil: areas, arrows and distances, drawn over the world or over a frozen menu. Each becomes a pin with a shape.
+/// In the world a shape is made of spots on the ground, so it stays put whatever the camera does; on a menu, of shares of the screen.
+namespace app
+
+pub const TOOLS_OF_DEV: [str; 4] = ["Pin", "Area", "Arrow", "Measure"]
+/// What to do with each, for a mouse, a finger and a controller.
+pub const TOOL_HINTS: [(str, str, str); 4] = [("Click to pin", "Tap to pin", "Pin it"), ("Drag round an area", "Draw round an area, two fingers fly", "Hold and fly round it"), ("Drag an arrow", "Drag an arrow, two fingers fly", "Hold and fly to its tip"), ("Drag to measure", "Drag to measure, two fingers fly", "Hold and fly to measure")]
+priv const CORNERS: u64 = 40
+
+/// The spot under the pointer, in whatever a shape here is made of.
+priv fn App.nib(a: App) -> (f32, f32) {
+    if a.dev.flat { return (a.dev.cx / a.ui.w, a.dev.cy / a.ui.h) }
+    let q = a.ground_at(a.dev.cx, a.dev.cy)
+    (sim.clampf(q.x, 0.0 - sim.HALF, sim.HALF), sim.clampf(q.z, 0.0 - sim.HALF, sim.HALF))
+}
+
+/// Where a spot of a shape is on the picture.
+pub fn App.on_picture(a: App, flat: bool, u: f32, v: f32) -> (f32, f32, bool) {
+    if flat { return (u * a.ui.w, v * a.ui.h, true) }
+    let (x, y, w) = a.place(u, a.sim.world.y(u, v) + 0.08, v)
+    (x, y, w > 0.0 && x > -20.0 && y > -20.0 && x < a.ui.w + 20.0 && y < a.ui.h + 20.0)
+}
+
+/// Follow the pointer while it is held down.
+pub fn App.pencil(mut a: App) {
+    let two = a.ui.dev == .Touch && a.dev.fingers() > 1
+    let open = !a.shaded(a.dev.cx, a.dev.cy)
+    if a.dev.pen.len() == 0 {
+        let begin = match a.ui.dev { .Mouse => a.ui.press && a.ui.grab == 0 && open, .Touch => a.ui.press && a.ui.grab == 0 && open && !two, .Pad => a.pad.tap(0) && !a.dev.list }
+        if begin { let (u, v) = a.nib(); a.dev.pen.push(u); a.dev.pen.push(v); a.dev.pen_x = a.dev.cx; a.dev.pen_y = a.dev.cy; a.dev.pen_far = 0.0 }
+        return
+    }
+    // A second finger means flying after all.
+    if two { a.dev.pen.clear(); return }
+    let held = match a.ui.dev { .Pad => a.pad.btn(0), _ => a.ui.down }
+    let (u, v) = a.nib()
+    let n = a.dev.pen.len()
+    let (lu, lv) = (a.dev.pen[n - 2], a.dev.pen[n - 1])
+    let step = if a.dev.flat { sim.dist(lu * a.ui.w, lv * a.ui.h, u * a.ui.w, v * a.ui.h) } else { sim.dist(lu, lv, u, v) * a.scene.metre(a.ui.h) }
+    if held || a.ui.release {
+        if a.dev.tool == 1 { if step > 9.0 { a.dev.pen.push(u); a.dev.pen.push(v); a.dev.pen_far += step } }
+        else { while a.dev.pen.len() > 2 { let _ = a.dev.pen.try_remove(a.dev.pen.len() - 1) }; a.dev.pen.push(u); a.dev.pen.push(v); let (p, q) = (a.dev.pen[0], a.dev.pen[1]); a.dev.pen_far = if a.dev.flat { sim.dist(p * a.ui.w, q * a.ui.h, u * a.ui.w, v * a.ui.h) } else { sim.dist(p, q, u, v) * a.scene.metre(a.ui.h) } }
+    }
+    a.sketch(a.dev.flat, a.dev.tool, a.dev.pen.clone(), GOLD)
+    if held { return }
+    let pts = thinned(std.mem.replace(mut a.dev.pen, []))
+    // A click with the pencil in hand opens what is there, and otherwise was a slip.
+    if a.dev.pen_far < 24.0 || a.dev.tool == 1 && pts.len() < 6 {
+        let hit = a.pins_under(a.dev.cx, a.dev.cy)
+        if hit.len() == 1 { a.open_card(hit[0]) } else if hit.len() > 1 { a.dev_list(hit) } else { a.dev.said = "Hold and drag: ${TOOLS_OF_DEV[a.dev.tool.to_u64()]}" }
+        return
+    }
+    a.new_shape(move pts)
+}
+
+/// Every other corner is let go until few enough are left. The first and the last stay.
+priv fn thinned(move pts: Vec<f32>) -> Vec<f32> {
+    while pts.len() / 2 > CORNERS {
+        let less: Vec<f32> = []
+        let n = pts.len() / 2
+        for i in 0..n { if i % 2 == 0 || i + 1 == n { less.push(pts[i * 2]); less.push(pts[i * 2 + 1]) } }
+        pts = move less
+    }
+    pts
+}
+
+/// The middle of a shape: of an arrow or a distance half way, of an area the mean of its corners.
+priv fn middle(pts: Vec<f32>) -> (f32, f32) {
+    let (x, z): (f32, f32) = (0.0, 0.0)
+    let n = pts.len() / 2
+    for i in 0..n { x += pts[i * 2]; z += pts[i * 2 + 1] }
+    (x / n.to_f32(), z / n.to_f32())
+}
+
+pub fn acreage(pts: Vec<f32>) -> f32 {
+    let sum: f32 = 0.0
+    let n = pts.len() / 2
+    for i in 0..n { let j = (i + 1) % n; sum += pts[i * 2] * pts[j * 2 + 1] - pts[j * 2] * pts[i * 2 + 1] }
+    sum.abs() * 0.5
+}
+
+pub fn within(pts: Vec<f32>, x: f32, z: f32) -> bool {
+    let odd = false
+    let n = pts.len() / 2
+    for i in 0..n {
+        let j = (i + n - 1) % n
+        let (xi, zi, xj, zj) = (pts[i * 2], pts[i * 2 + 1], pts[j * 2], pts[j * 2 + 1])
+        if (zi > z) != (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi { odd = !odd }
+    }
+    odd
+}
+
+/// What stands in an area, the commonest first: `Sugar cane x14, Crate x2`.
+priv fn App.contents(a: App, pts: Vec<f32>) -> str {
+    let all: Vec<(str, u32)> = []
+    let names: Vec<str> = []
+    for q in a.sim.world.props { if within(pts, q.x, q.z) { let (_code, what, _r, _h) = prop_words(q.kind); names.push(move what) } }
+    for m in a.sim.mobs { if m.mood != .Dead && within(pts, m.x, m.z) { names.push(foe_name(m.kind)) } }
+    for c in a.sim.caches { if within(pts, c.x, c.z) { names.push(CACHE_NAMES[c.kind.to_u64()].clone()) } }
+    for s in names {
+        let known = false
+        for i in 0..all.len() { if all[i].0 == s { all[i].1 += 1; known = true } }
+        if !known { all.push((s.clone(), 1)) }
+    }
+    let out = ""
+    for _k in 0..8u32 {
+        let best: u32 = 0
+        let at: u64 = 0
+        for i in 0..all.len() { if all[i].1 > best { best = all[i].1; at = i } }
+        if best == 0 { break }
+        let one = if best == 1 { all[at].0.clone() } else { "${all[at].0} x$best" }
+        out = if out.len() == 0 { move one } else { "$out, $one" }
+        all[at].1 = 0
+    }
+    if out.len() == 0 { "nothing standing in it" } else { move out }
+}
+
+/// What is at one end of an arrow.
+priv fn App.end_of(a: App, flat: bool, u: f32, v: f32) -> str {
+    let (x, y, _on) = a.on_picture(flat, u, v)
+    if flat { let (what, _kind) = a.on_glass(x, y); return move what }
+    let all = a.things_at(x, y)
+    if all.len() == 0 { "the ground" } else { all[0].what.clone() }
+}
+
+/// How long a line is, in metres or, on a menu, in the browser's dots.
+pub fn App.length_of(a: App, flat: bool, pts: Vec<f32>) -> str {
+    let n = pts.len()
+    if n < 4 { return "" }
+    if flat { let (w, h) = ((pts[n - 2] - pts[0]).abs() * a.ui.w * a.ui.k, (pts[n - 1] - pts[1]).abs() * a.ui.h * a.ui.k); return "${(w + 0.5).to_u32()} across, ${(h + 0.5).to_u32()} down" }
+    "${short(sim.dist(pts[0], pts[1], pts[n - 2], pts[n - 1]))} m"
+}
+
+/// Make a pin of what was drawn, and open its card.
+pub fn App.new_shape(mut a: App, move pts: Vec<f32>) {
+    let (u, v) = middle(pts)
+    let flat = a.dev.flat
+    let tool = a.dev.tool
+    let (px, py, _on) = a.on_picture(flat, u, v)
+    let n = pts.len()
+    let what = if tool == 1 { if flat { "Area" } else { "Area of ${(acreage(pts) + 0.5).to_u32()} square metres" } } else { let (from, to) = (a.end_of(flat, pts[0], pts[1]), a.end_of(flat, pts[n - 2], pts[n - 1])); if tool == 2 { "Arrow from $from to $to" } else { "${a.length_of(flat, pts)}, $from to $to" } }
+    let kind = if tool == 1 { if flat { "area" } else { "area: ${a.contents(pts)}" } } else if tool == 2 { "arrow" } else { "distance" }
+    let was = a.dev.pins.len()
+    a.new_pin(px, py)
+    if a.dev.pins.len() == was { return }
+    a.dev.maybe.clear()
+    a.dev.pins[was].what = move what
+    a.dev.pins[was].kind = move kind
+    if !flat { a.dev.pins[was].x = u; a.dev.pins[was].z = v; a.dev.pins[was].y = a.sim.world.y(u, v); a.dev.pins[was].place = a.place_name(u, v) }
+    a.dev.pins[was].shape = tool
+    for i in 0..pts.len() { pts[i] = (pts[i] * (if flat { 10000.0 } else { 100.0 })).round() / (if flat { 10000.0 } else { 100.0 }) }
+    a.dev.pins[was].pts = move pts
+}
+
+/// A line of dots from one spot of a shape to another.
+priv fn App.dotted(mut a: App, flat: bool, u0: f32, v0: f32, u1: f32, v1: f32, hex: u32) {
+    let long = if flat { sim.dist(u0 * a.ui.w, v0 * a.ui.h, u1 * a.ui.w, v1 * a.ui.h) } else { sim.dist(u0, v0, u1, v1) * a.scene.metre(a.ui.h) }
+    let n = sim.clampf(long / 7.0, 1.0, 160.0).to_u32()
+    for i in 0..=n {
+        let t = i.to_f32() / n.to_f32()
+        let (x, y, on) = a.on_picture(flat, sim.mix(u0, u1, t), sim.mix(v0, v1, t))
+        if on { a.ui.fill(rect(x - 3.2, y - 3.2, 6.4, 6.4), INK, 0.55, 3.2); a.ui.fill(rect(x - 2.2, y - 2.2, 4.4, 4.4), hex, 1.0, 2.2) }
+    }
+}
+
+/// A shape over the picture: 1 an area, 2 an arrow, 3 a distance.
+pub fn App.sketch(mut a: App, flat: bool, shape: u32, pts: Vec<f32>, hex: u32) {
+    let n = pts.len() / 2
+    if n < 2 { return }
+    for i in 0..n - 1 { a.dotted(flat, pts[i * 2], pts[i * 2 + 1], pts[i * 2 + 2], pts[i * 2 + 3], hex) }
+    if shape == 1 { a.dotted(flat, pts[n * 2 - 2], pts[n * 2 - 1], pts[0], pts[1], hex); return }
+    let (x0, y0, _a0) = a.on_picture(flat, pts[0], pts[1])
+    let (x1, y1, on) = a.on_picture(flat, pts[n * 2 - 2], pts[n * 2 - 1])
+    if shape == 2 { if on { let t = sim.yaw_of(x1 - x0, y0 - y1); a.ui.dart(x1, y1, 17.0, t, INK, 0.85); a.ui.dart(x1, y1, 14.0, t, hex, 1.0) }; return }
+    let say = a.length_of(flat, pts)
+    let w = a.ui.width(HEAD, 16.0, say) + 18.0
+    let (mx, my) = ((x0 + x1) * 0.5, (y0 + y1) * 0.5 + 20.0)
+    a.ui.frame(rect(mx - w * 0.5, my - 13.0, w, 26.0), INK, 0.86, 8.0, hex, 0.8, 1.4)
+    a.ui.text(HEAD, 16.0, mx, my, say, CREAM, 1.0, .Mid)
+}
+
+/// The corners of a shape in words, for whoever acts on it.
+pub fn shape_words(p: Pin) -> str {
+    if p.shape == 0 || p.pts.len() < 4 { return "" }
+    let out = if p.flat { ", as shares of the screen" } else { "" }
+    let (a, n) = (if p.shape == 1 { ", corners" } else { ", from" }, p.pts.len() / 2)
+    let say = "$out$a"
+    for i in 0..n { say = "$say${if i == 0 { " " } else if p.shape == 1 { "; " } else { " to " }}${p.pts[i * 2]} ${p.pts[i * 2 + 1]}" }
+    say
+}
