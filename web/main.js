@@ -261,7 +261,7 @@ class Host {
       const n = g.floats('snd', 7, 256).n, m = g.floats('air', 8, 32).n;
       this.sound.tick(g.buf('snd', 1, Float32Array).view, n, g.buf('air', 1, Float32Array).view.slice(0, m));
     }
-    this.input.tabs = st[0] === LINE;
+    this.input.tabs = st[0] === LINE; this.input.edits = st[0] === DEV;
     if (asks) this.obey(asks);
     this.post?.tick(performance.now());
   }
@@ -269,10 +269,13 @@ class Host {
   /** The wiki draws its own search box, but only the browser can bring up a phone's keyboard, so a bare text field lies over it. */
   lend(dev) {
     const [x, y, w, h, size, on, rev, kind] = this.g.floats('ask', 11, 16).data, q = this.ask;
-    if (!!on !== !!this.asking) {
+    // The builder goes on beside its text boxes, so there a click on the map takes the keys back. Its lists follow one another without a gap.
+    this.input.loose = on && kind > 0;
+    if (!!on !== !!this.asking || on && kind !== this.asked) {
+      this.asked = kind;
       this.asking = !!on; q.maxLength = this.state[0] === DEV ? 600 : 80; q.classList.toggle('on', !!on);
       // A phone's keyboard hides half the screen, so there it waits to be tapped.
-      if (!on) { q.blur(); window.scrollTo(0, 0); } else if (dev === 0) q.focus({ preventScroll: true });
+      if (!on) { q.blur(); window.scrollTo(0, 0); } else if (kind === 2) q.blur(); else if (dev === 0) q.focus({ preventScroll: true });
     }
     if (!on) { this.at = ''; return; }
     if (rev !== this.rev) { this.rev = rev; q.value = this.take(2); const [hint, name] = BUILDS[kind] || ASKS[this.state[0]] || ASKS[WIKI]; q.placeholder = hint; q.setAttribute('aria-label', name); }

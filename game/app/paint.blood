@@ -61,7 +61,7 @@ pub struct Paint {
     /// Which leaf is open. An area in words: what was said, the last one that was drawn round, and how often it was laid out anew.
     pub leaf: u32, pub say: str, pub round: Vec<f32>, pub salt: u32, pub filled: u64
     /// Both sides of the check, by the numbers of their drafts, and what it found.
-    pub mine: u32, pub mixed: u32, pub found: Vec<(str, str)>, pub looked: bool
+    pub mine: u32, pub mixed: u32, pub found: Vec<(str, str)>, pub looked: bool, pub sending: bool
     /// Triangles in one of each kind, or below nothing if not counted yet; the heaviest spot of this place as it is; and how heavy it is here.
     cost: Vec<f32>, heaviest: f32, of_map: u32, pub load: f32, lx: f32, lz: f32, stale: bool
     /// Parts of the ground that are not as the map has them, a place and a tile in one number.
@@ -71,7 +71,7 @@ pub struct Paint {
 pub fn new_paint() -> Paint {
     Paint {
         what: 0, wide: 1, thick: 1, down: false, way: [], wet: [], off: [], tried: [], refused: 0, like: [], like_gap: 2.0, pick_up: false,
-        leaf: 0, say: "", round: [], salt: 0, filled: 0, mine: 0, mixed: 0, found: [], looked: false, cost: Vec.filled<f32>(sim.KINDS.len(), -1.0), heaviest: 0.0, of_map: 99, load: 0.0, lx: 999.0, lz: 0.0, stale: true, tiles: [], fresh: [],
+        leaf: 0, say: "", round: [], salt: 0, filled: 0, mine: 0, mixed: 0, found: [], looked: false, sending: false, cost: Vec.filled<f32>(sim.KINDS.len(), -1.0), heaviest: 0.0, of_map: 99, load: 0.0, lx: 999.0, lz: 0.0, stale: true, tiles: [], fresh: [],
     }
 }
 
@@ -534,6 +534,7 @@ pub fn App.blend(mut a: App) {
     a.make.paint.mine = d.no
     a.make.paint.mixed = 0
     a.make.paint.looked = true
+    a.make.paint.sending = false
     a.make.panel = 5
     if per.len() == 0 { a.dev.said = "Nothing new to look at yet"; return }
     if changed == 0 { a.dev.said = "It all fits. Nothing to change."; return }
@@ -606,6 +607,6 @@ pub fn App.blend_panel(mut a: App) -> Box {
         if a.ui.button(B_MIXED, rect(x + half + 6.0, y, half, 38.0), "Blended", if on_mixed { GOLD } else { INK2 }, true) { let no = a.make.paint.mixed; a.open_draft(no); a.make.panel = 5; return b }
         y += 44.0
     }
-    if a.ui.button(B_KEEP, rect(x, y, iw, 38.0), if both { "Go on with this one" } else { "All right" }, LEAF, true) { a.make.panel = 0; a.dev.said = if both { "The other one stays under Versions." } else { "" }; a.dev_fresh() }
+    if a.ui.button(B_KEEP, rect(x, y, iw, 38.0), if both && a.make.paint.sending { "Send this one" } else if both { "Go on with this one" } else { "All right" }, LEAF, true) { a.make.panel = 0; if both && a.make.paint.sending { a.make.paint.sending = false; a.dev.said = "Sending the draft..."; a.dev_ask("plan"); a.dev_fresh(); return b }; a.dev.said = if both { "The other one stays under Versions." } else { "" }; a.dev_fresh() }
     b
 }
