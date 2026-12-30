@@ -58,6 +58,11 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ears: 
   check(hurt[2][1] > hurt[0][1] * 0.7, 'but whoever is after the dodo stays clear', hurt);
   const breath = await page.evaluate(async () => { const o = []; for (const a of [0, 1, 4, 5]) o.push(await voice(74, 1, 0, a, 0.62)); return o; });
   check(breath[3].oct < breath[1].oct - 0.5 && breath[3].ms > breath[1].ms * 1.8 && breath[3].loud > breath[1].loud * 0.7 && breath[3].loud < breath[1].loud * 4, 'a hurt breath is deeper and longer than panting', breath);
+  // A round that just missed drags a whoosh after it: deeper and longer than its whine, and never the climbing rush of a perfect roll.
+  const [miss, graze, roll] = await page.evaluate(async () => { const o = []; for (const q of [[77, 1, 0, 1], [77, 0.6, 0, 0], [66, 1, 0]]) o.push(await voice(...q)); return o; });
+  if (process.env.SAY) console.log(JSON.stringify({ miss, graze, roll }));
+  check(miss.ms > 180 && miss.oct < roll.oct - 0.5, 'a near miss ends in a whoosh, deeper than the rush of a perfect roll', { miss, roll });
+  check(miss.loud > graze.loud * 1.3 && miss.loud < roll.loud * 2, 'louder the closer it came, and not too loud', { miss, graze, roll });
   // Every kind of the staff can be told from the others by its feet.
   const feet = []; for (const k of [0, 2, 3, 4, 6]) feet.push((await step(0, -0.5, 0, 0, 0, 11 + k * 10)));
   check(feet[2].hi < feet[0].hi && feet[4].hi > feet[0].hi && feet[2].all > feet[4].all, 'a boar treads low and heavy, a Tracker high and light', feet.map((f) => [f.all, f.hi]));

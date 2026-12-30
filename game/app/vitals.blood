@@ -113,10 +113,20 @@ priv fn App.figure(mut a: App, x: f32, y: f32, size: f32, low: bool) {
     a.ui.label(HEAD, a.ui.snug(HEAD, size, n, x - a.ui.l - 5.0) * beat, x, y, n, if low { WARN } else { CREAM }, 1.0, .Right)
 }
 
+/// What a full pack is taking from the wind while the dodo walks: the same blue, in the shade.
+priv const SPENT: u32 = 0x2b5f86
+
+/// Wind. Its far end goes dark by as much as the pack has taken, and that goes when the walk ends.
+priv fn App.wind_bar(mut a: App, b: Box) {
+    let owed = a.sim.toil > 0.0
+    a.ui.bar(b, a.sim.me.wind / 100.0, if owed { SPENT } else { SKY }, 0.0)
+    if owed { a.ui.fill(rect(b.x, b.y, sim.maxf(b.w * sim.sat(a.sim.wind_left() / 100.0), b.h), b.h), SKY, 1.0, b.h * 0.5) }
+}
+
 /// Wind, and one word about the stomach, only when there is something to say.
 priv fn App.breath(mut a: App, x: f32, y: f32, w: f32, q: f32) {
     a.ui.sym(15.0 * q, x + 7.0 * q, y + 3.5 * q, S_WIND, SKY, 1.0)
-    a.ui.bar(rect(x + 20.0 * q, y, w, 7.0 * q), a.sim.me.wind / 100.0, SKY, 0.0)
+    a.wind_bar(rect(x + 20.0 * q, y, w, 7.0 * q))
     a.stomach(x + 27.0 * q + w, y + 3.5 * q, q)
 }
 
@@ -286,7 +296,7 @@ priv fn App.quiet(mut a: App, x: f32, y: f32, q: f32, hp: f32, low: bool, more: 
     let most = a.sim.max_hp()
     let mark: f32 = 20.0
     while mark < most - 1.0 { a.ui.fill(rect(b.x + w * mark / most - 1.0, b.y, 2.0, b.h), INK, 0.8, 0.0); mark += 20.0 }
-    a.ui.bar(rect(b.x, y + 32.0 * q, w, 4.0 * q), a.sim.me.wind / 100.0, SKY, 0.0)
+    a.wind_bar(rect(b.x, y + 32.0 * q, w, 4.0 * q))
     a.stomach(x + 172.0 * q, y + 4.0 * q, q)
     a.burden_up(x + 40.0 * q, y + 53.0 * q, 74.0 * q, q)
     a.bleeding(x + 60.0 * q, y + 4.0 * q, q)

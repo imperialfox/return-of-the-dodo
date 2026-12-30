@@ -45,9 +45,9 @@ Roll in the last eighth of a second before a hit would land and you know it: it 
 Keep running as you come out of a dodge and you leave it with a burst of speed: two fifths faster at first, gone in 0.6 seconds. It only works going roughly the way you dodged. Walking, aiming or firing ends it.
 
 ## Close calls
-<!-- also: whizz past head near miss screen jerk jolt just missed -->
+<!-- also: whizz whoosh past head near miss screen jerk jolt just missed -->
 
-A round that passes within half a metre of you whizzes by on its own side, and the picture ducks away from it. It does no harm. The rush and the harder jolt of a roll at the last moment are something else: that one would have hit. Camera shake in Settings makes both smaller.
+A round that passes within half a metre of you whizzes by on its own side with a whoosh of air behind it, and the picture ducks away from it. It does no harm. The rush and the harder jolt of a roll at the last moment are something else: that one would have hit. Camera shake in Settings makes both smaller.
 
 ## Vaulting
 <!-- also: vault jump jumping hop climb over fence sandbags crate hurdle leap across obstacle space -->
@@ -120,7 +120,7 @@ When your health runs low the edges of the picture turn red and beat, and the co
 ## Wind
 <!-- also: stamina breath energy tired run sprint cant run stopped running exhausted pant panting out of breath walking uses stamina -->
 
-The blue bar is your wind. Running and dodging use it, and it comes back in a few seconds when you stop. Run until it is empty and you have to walk until a fifth of the bar is back, so stop a little before. When it runs low the dodo pants and hangs its head. That is only for show: nobody hears it, and it stops a few seconds after the wind is back. With a heavy pack even walking uses a very little, down to half the bar, and you have to stand still to get the rest back. A rum tonic fills it at once, and [tea or a coconut](items.md) makes it last.
+The blue bar is your wind. Running and dodging use it, and it comes back in a few seconds when you stop. Run until it is empty and you have to walk until a fifth of the bar is back, so stop a little before. When it runs low the dodo pants and hangs its head. That is only for show: nobody hears it, and it stops a few seconds after the wind is back. With a heavy pack even walking uses a very little. The wind still comes back as you walk, and the far end of the bar goes dark by what the pack has taken, never more than half of it. When you stop walking the dark part comes off, and then the bar fills up again. A rum tonic fills it at once, and [tea or a coconut](items.md) makes it last.
 
 ## Tough enemies
 <!-- also: armour penetrate pierce bullets do nothing -->

@@ -242,11 +242,15 @@ export class Sound {
     this.tone(o, 'triangle', (980 - 420 * a) * j, (760 - 340 * a) * j, 0.05 + 0.05 * a, 0.55, at, 0.001); this.tone(o, 'sine', (430 - 190 * a) * j, (330 - 150 * a) * j, 0.07 + 0.09 * a, 0.6, at, 0.002);
     if (b) { this.hiss(o, 'bandpass', 2500 * j, 1700, 5, 0.03, 1.1, at + 0.075, 0.0005); this.tone(o, 'triangle', 640 * j, 520, 0.09, 0.5, at + 0.075, 0.001); }
   }
-  /** One that only just missed: a thin crack and a whine that falls away, gone sooner than the rush of a perfect roll, which rises. `a` is how close, 0 to 1. */
+  /**
+   * One that only just missed: a thin crack and whine, and the air it dragged along, which swells after it, falls and goes out the other side.
+   * A perfect roll's rush climbs instead. `a` is how close, 0 to 1.
+   */
   whizz(v, p, a) {
-    const o = this.out(v * (1.5 + 0.9 * a), p * 0.9), j = rnd(0.88, 1.12);
+    const o = this.out(v * (1.5 + 0.9 * a), p * 0.9), air = this.out(v * (1.5 + 0.9 * a), p * 0.6), gone = this.out(v * (1.0 + 0.7 * a), -p * 0.7), j = rnd(0.88, 1.12);
     this.hiss(o, 'highpass', 5600, 7600, 0.8, 0.012, 0.9, 0, 0.0005);
     this.hiss(o, 'bandpass', 5200 * j, 1500 * j, 5, 0.12, 1.5, 0.002, 0.006); this.tone(o, 'sine', 3300 * j, 1250 * j, 0.11, 0.13, 0.002, 0.005);
+    this.hiss(air, 'bandpass', 1700 * j, 420 * j, 1.1, 0.2, 0.9, 0.012, 0.045); this.hiss(gone, 'bandpass', 900 * j, 260 * j, 0.9, 0.24, 0.85, 0.07, 0.05);
   }
   impact(v, p, a) { if (a) { this.thock(v, p, a - 1); return; } const o = this.out(v * 0.5, p, 0.1); this.hiss(o, 'bandpass', rnd(900, 2200), 500, 1.2, 0.08, 0.8); this.tone(o, 'triangle', rnd(300, 520), 120, 0.05, 0.4); }
   hit(v, p) { const o = this.out(v * 0.7, p); this.hiss(o, 'lowpass', 1400, 300, 0.8, 0.07, 0.8); this.tone(o, 'sine', 230, 80, 0.08, 0.8); }
@@ -277,7 +281,7 @@ export class Sound {
     const o = this.out(v * (0.16 + 0.34 * b), p), j = rnd(0.94, 1.06), wet = a === 5;
     if (!wet) { this.tone(o, 'sine', 118 * j, 46, 0.12, 1); this.hiss(o, 'lowpass', 640, 170, 0.7, 0.09, 0.8, 0, 0.004); }
     if (a === 3 || a === 6) this.tone(o, 'triangle', 205 * j, 120, 0.1, 0.5, 0.004); // boards answer
-    this.step(v, p, a, 1); if (wet) this.step(v * 0.7, p, a, 1);
+    this.step(v * 0.52, p, a, 1); if (wet) this.step(v * 0.36, p, a, 1);
   }
 
   /** The dodo's own breath, `b` how hard: 0 in, 1 out, 2 out under a load, 3 the push into a sprint, 4 in and 5 out when badly hurt. Close by and soft, as it comes round again and again. */
@@ -325,7 +329,7 @@ export class Sound {
   }
   /** `a` is the ground, plus 10 for the staff and 10 more for each kind after the first: the ground says where, and the tread says who. */
   step(v, p, a, b) {
-    const foe = a >= 10, s = Math.round(a) % 10, who = foe ? Math.floor(a / 10) - 1 : -1, o = this.out(v * (0.1 + b * 0.34) * (foe ? 1.35 : 0.8), p), j = rnd(0.88, 1.14);
+    const foe = a >= 10, s = Math.round(a) % 10, who = foe ? Math.floor(a / 10) - 1 : -1, o = this.out(v * (foe ? 0.135 + b * 0.459 : 0.196 + b * 0.476), p), j = rnd(0.88, 1.14);
     if (s === 0) this.hiss(o, 'bandpass', 1500 * j, 900, 0.8, 0.07, 0.6, 0, 0.012);
     else if (s === 1) { this.hiss(o, 'lowpass', 1000 * j, 300, 0.8, 0.08, 1.7, 0, 0.004); this.tone(o, 'sine', 150 * j, 80, 0.05, 0.3); }
     else if (s === 2) { this.hiss(o, 'bandpass', 2600 * j, 1400, 0.7, 0.17, 0.19, 0, 0.045); this.hiss(o, 'bandpass', 4200 * j, 3000, 1, 0.09, 0.08, 0.07, 0.03); } // sand gives, and runs back into the hole

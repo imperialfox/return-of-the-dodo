@@ -129,7 +129,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
             s.pro.pack = Vec.filled<Item>(pack_slots(s.defs, s.pro.worn), EMPTY)
             // One stack after another, until one more would be too much to run with.
             for i in 0..s.pro.pack.len() { if s.weight() + 6.0 < CARRY { s.pro.pack[i] = item(X_TIN, 9) } }
-            s.say("The pack is nearly as full as you can carry. Walking takes a very little stamina and standing gives it back.")
+            s.say("The pack is nearly as full as you can carry. Walk, and watch the dark end of the blue bar grow. Then stand still.")
         } else { s.say("Walk, then sprint. Keep going until you are out of breath.") }
         return .Some(move s)
     }
@@ -168,7 +168,9 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.mobs.clear()
         let j = s.world.jetty
         s.put_at((j.x0 + j.x1) * 0.5, (j.z0 + j.z1) * 0.5)
-        s.say(if name == "ground" { "Planks here, water on either side, sand and grass on the shore. Try each of them." } else if name == "idle" { "Nobody is about. Stand still for half a minute and watch." } else { "Nobody is about. Run, roll and turn on sand, planks, grass and in the shallows." })
+        // Bareheaded, so that its face can be seen.
+        if name == "idle" { s.pro.worn[3] = EMPTY }
+        s.say(if name == "ground" { "Planks here, water on either side, sand and grass on the shore. Try each of them." } else if name == "idle" { "Nobody is about. Stand still for about 50 seconds and watch." } else { "Nobody is about. Run, roll and turn on sand, planks, grass and in the shallows." })
         return .Some(move s)
     }
     if name == "steps" {

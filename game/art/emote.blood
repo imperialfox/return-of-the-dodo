@@ -359,6 +359,25 @@ priv fn shape_of(what: u32, k: f32, t: f32, beat: f32, mixed: bool) -> Showing {
     }
 }
 
+/// Left alone long enough it tries to fly, `t` seconds in and `k` of it showing: a look at the sky, a small hop to be sure, everything it has, and the ground again. Then it hangs its head, and then it wonders who saw that.
+pub fn attempt(t: f32, k: f32) -> Showing {
+    let hop = rise_fall(0.75, 0.88, 0.88, 1.05, t)
+    let up = shape_of(sim.FLAPPING, 1.0, t - BEATS, t, true)
+    let sad = rise_fall(BEATS + 2.1, BEATS + 2.6, 4.9, 5.2, t)
+    // Left, right, and left once more, in the quick turns of somebody who was not doing anything.
+    let look = rise_fall(5.1, 5.22, 5.75, 5.87, t) - rise_fall(5.75, 5.87, 6.5, 6.62, t) + rise_fall(6.5, 6.62, 7.2, 7.4, t) * 0.7
+    let shy = rise_fall(5.0, 5.3, 7.9, 8.5, t)
+    let on = t > BEATS && t < BEATS + 2.4
+    let q = if on { Showing { hop: up.hop * 0.55, chin: up.chin * 0.5, wave: (0.0, 0.0), ..up } } else { AT_EASE }
+    q.chin += rise_fall(0.05, 0.3, 0.9, 1.2, t) * 0.42 - sad * 0.30
+    q.crouch += rise_fall(0.55, 0.72, 0.74, 0.85, t) * 0.14 + sad * 0.05 + shy * 0.05
+    q.hop += hop * 0.10
+    q.beat = sim.maxf(q.beat, rise_fall(0.7, 0.8, 0.95, 1.1, t) * 0.7)
+    q.bow += sad * 0.30
+    q.shake += sad * (t * 4.2).sin() * 0.22 + look * 1.05
+    grown(AT_EASE, q, k)
+}
+
 /// Is it showing nobody anything?
 pub fn Act.quiet(a: Act) -> bool { a.what == 0 && a.t >= 0.2 }
 

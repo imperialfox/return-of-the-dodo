@@ -160,25 +160,34 @@ test "what a flask is brewed from sells for more than the flasks" {
 /// So long of doing this on one spot of the road.
 priv fn goes_on(mut s: Sim, want: Intent, t: f32) { for _i in 0..(t * 60.0).round().to_u32() { s.me.x = 2.0; s.me.z = 17.0; s.player_tick(want, TICK) } }
 
-test "walking with a full pack takes a very little wind, never more than half, and standing gives it back" {
+test "walking with a full pack gives wind back and takes a very little, which is paid when the walk ends" {
     let .Some(s) = Sim.trial("heavy", 5, 1) else { assert false; return }
     assert load_band(s.burden()) == 2
     let walk = Intent { mz: 1.0, ..idle_intent() }
     s.me.wind = 100.0
     goes_on(mut s, walk, 10.0)
-    assert (s.me.wind - 93.0).abs() < 0.3
-    goes_on(mut s, walk, 90.0)
-    assert s.me.wind == TRUDGE_LEAVES
-    // Out of breath, it gets half back on the way.
-    s.me.wind = 0.0
-    goes_on(mut s, walk, 5.0)
-    assert s.me.wind == TRUDGE_LEAVES
-    goes_on(mut s, idle_intent(), 5.0)
+    assert s.me.wind == 100.0 && (s.toil - 7.0).abs() < 0.3 && (s.wind_left() - 93.0).abs() < 0.3
+    // Standing, the two become one figure, and only then does it fill up again.
+    goes_on(mut s, idle_intent(), 0.2)
+    assert s.toil == 0.0 && s.me.wind < 95.0
+    goes_on(mut s, idle_intent(), 2.0)
     assert s.me.wind == 100.0
+    // However long the walk, half is left, and it is all there again a few seconds after it.
+    goes_on(mut s, walk, 100.0)
+    assert s.me.wind == 100.0 && s.wind_left() == TRUDGE_LEAVES
+    // Running off instead of standing is paid for as well.
+    goes_on(mut s, Intent { sprint: true, ..walk }, 1.5)
+    assert s.toil == 0.0 && s.me.wind < 40.0
+    // Out of breath, it gets its wind back on the way.
+    s.me.wind = 0.0
+    goes_on(mut s, walk, 8.0)
+    assert s.me.wind == 100.0 && s.toil > 0.0 && s.toil < 5.0
+    goes_on(mut s, idle_intent(), 5.0)
+    assert s.me.wind == 100.0 && s.toil == 0.0
     // A lighter one gets it all back walking.
     let .Some(l) = Sim.trial("sprint", 5, 1) else { assert false; return }
     assert load_band(l.burden()) < 2
     l.me.wind = 0.0
     goes_on(mut l, walk, 8.0)
-    assert l.me.wind == 100.0
+    assert l.me.wind == 100.0 && l.toil == 0.0
 }
