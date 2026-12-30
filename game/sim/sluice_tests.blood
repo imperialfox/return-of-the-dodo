@@ -113,3 +113,36 @@ test "the map, the water and what was dug up are kept with the trip" {
     s.deploy(6)
     assert s.world.sluice == FULL && !s.has_old_map()
 }
+
+test "what a dodo lost in a dry channel lies on the bank next time, when there is water in it again" {
+    for q in BURIED {
+        let s = Sim.new(1)
+        s.pro.place = SWAMP
+        s.pro.remains.push(Remains { map: SWAMP, x: q.0.x, z: q.0.z, items: [item(T_DUCAT, 2)] })
+        s.deploy(3)
+        let k = s.caches.len() - 1
+        for i in 0..s.caches.len() { if s.caches[i].kind == 6 { k = i } }
+        assert s.caches[k].kind == 6 && s.world.walkable(s.caches[k].x, s.caches[k].z)
+        assert dist(s.caches[k].x, s.caches[k].z, q.0.x, q.0.z) < 7.0
+    }
+}
+
+test "the water puts a piano ashore as well" {
+    let s = mired(3)
+    s.set_sluice(EAST_ARM)
+    let q = BURIED[0].0
+    s.house.piano = Piano { on: true, x: q.x, z: q.z, ..no_piano() }
+    s.turn_wheel(0)
+    assert s.world.walkable(s.house.piano.x, s.house.piano.z)
+}
+
+test "nobody is stuck in a piano that a friend's Nest turns out to have" {
+    let s = Sim.new(1)
+    s.me.x = PARLOUR.0 + 0.1
+    s.me.z = PARLOUR.1
+    s.world = nest_for(2, 1, true)
+    let go = idle_intent()
+    go.mz = 1.0
+    for _i in 0..60u32 { s.tick(go) }
+    assert dist(s.me.x, s.me.z, PARLOUR.0, PARLOUR.1) > 1.2
+}
