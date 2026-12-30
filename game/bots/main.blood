@@ -48,6 +48,8 @@ priv fn one_raid(mut s: sim.Sim, seed: u64, hands: u64, greed: f32, deep: bool, 
     let armour = if s.pro.worn[2].id == 0 { 0 } else { s.defs[s.pro.worn[2].id.to_u64()].a }
     let b = Brain.new(seed, HANDS[hands], greed, deep, s)
     let start = sim.p2(s.me.x, s.me.z)
+    let from = s.world.map
+    let here = from
     let i: u64 = 0
     let had: u32 = 0
     let broken = ""
@@ -62,6 +64,13 @@ priv fn one_raid(mut s: sim.Sim, seed: u64, hands: u64, greed: f32, deep: bool, 
         let w = b.play(mut s)
         had = carried(s)
         s.tick(w)
+        // Walked into another place: other animals. What is noted down is about the first place only.
+        if s.world.map != here {
+            here = s.world.map
+            was.clear()
+            since.clear()
+            if here == from { for m in s.mobs { was.push(sim.p2(m.x, m.z)); since.push(0) } }
+        }
         for k in 0..was.len() {
             let m = s.mobs[k]
             if m.mood == .Dead || !m.going || m.speed < 0.6 || sim.dist(m.x, m.z, was[k].x, was[k].z) > 0.4 {
@@ -100,7 +109,7 @@ priv fn one_raid(mut s: sim.Sim, seed: u64, hands: u64, greed: f32, deep: bool, 
     }
     let held = ""
     for q in b.held { held = "$held${if held.len() > 0 { "," } else { "" }}[${q.0},${q.1}]" }
-    "{\"trip\":$trip,\"map\":${s.world.map},\"seed\":$seed,\"hands\":\"${NAMES[hands]}\",\"greed\":${r1(greed)},\"deep\":$deep,\"sky\":$sky,\"hour\":${s.hour},\"end\":\"$end\",\"cause\":\"${s.tally.cause}\",\"why\":\"${b.why}\",\"exit\":$way,\"time\":${r1(s.t)},\"x\":${r1(s.me.x)},\"z\":${r1(s.me.z)},\"sx\":${r1(start.x)},\"sz\":${r1(start.z)},\"zone\":${s.world.zone(s.me.x, s.me.z)},\"kills\":${s.tally.kills},\"staff\":$left,\"found\":${b.found},\"opened\":${b.opened},\"bare\":${b.bare},\"hits\":${b.hurt},\"brought\":$brought,\"gain\":$out,\"cash\":${s.pro.cash},\"escapes\":${s.pro.escapes},\"begged\":$begged,\"guns\":$guns,\"armour\":$armour,\"broken\":\"$broken\",\"snags\":[$snags],\"pins\":$pins,\"pinned\":[$pinned],\"held\":[$held]}"
+    "{\"trip\":$trip,\"map\":$from,\"ended\":${s.world.map},\"seed\":$seed,\"hands\":\"${NAMES[hands]}\",\"greed\":${r1(greed)},\"deep\":$deep,\"sky\":$sky,\"hour\":${s.hour},\"end\":\"$end\",\"cause\":\"${s.tally.cause}\",\"why\":\"${b.why}\",\"exit\":$way,\"time\":${r1(s.t)},\"x\":${r1(s.me.x)},\"z\":${r1(s.me.z)},\"sx\":${r1(start.x)},\"sz\":${r1(start.z)},\"zone\":${s.world.zone(s.me.x, s.me.z)},\"kills\":${s.tally.kills},\"staff\":$left,\"found\":${b.found},\"opened\":${b.opened},\"bare\":${b.bare},\"hits\":${b.hurt},\"brought\":$brought,\"gain\":$out,\"cash\":${s.pro.cash},\"escapes\":${s.pro.escapes},\"begged\":$begged,\"guns\":$guns,\"armour\":$armour,\"broken\":\"$broken\",\"snags\":[$snags],\"pins\":$pins,\"pinned\":[$pinned],\"held\":[$held]}"
 }
 
 /// An animal that walked on the spot for this many ticks. `wet` when where it wanted to go is nowhere anyone can stand.

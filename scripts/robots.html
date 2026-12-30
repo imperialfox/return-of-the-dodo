@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Dodo READ · Robot playtest report</title>
-<meta name="claude:search" content="A report on a game's robot playtesters: maps of both islands with every death marked, how often robots of three skills get home, what kills them, where they and the enemies get stuck, and which places pay. Read it to judge balance and find faults. Also a bot simulation or balance dashboard.">
+<meta name="claude:search" content="A report on a game's robot playtesters: maps of all four places with every death marked, how often robots of three skills get home, what kills them, where they and the enemies get stuck, and which places pay. Read it to judge balance and find faults. Also a bot simulation or balance dashboard.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;800&display=swap">
 <style>
@@ -29,13 +29,13 @@ td,th{padding:7px 12px 7px 0;border-bottom:1px solid var(--line);vertical-align:
 <div class="band sea"><div class="in"><h1 id="title"></h1><p id="lead"></p><div class="two" id="maps"></div></div></div>
 <div class="band"><div class="in" id="body"></div></div>
 <script>{
-const D=/*DATA*/null,S=D.summary,P=['0','3'].map(k=>({k,m:D.maps[k],d:D.dots[k],...S.places[k]})),C=['var(--a)','var(--b)'];
+const D=/*DATA*/null,S=D.summary,P=Object.keys(D.maps).map(k=>({k,m:D.maps[k],d:D.dots[k],...S.places[k]})),C=P.map((_,i)=>i%2?'var(--b)':'var(--a)');
 const $=i=>document.getElementById(i),pc=x=>Math.round(x*100)+'%',esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const low=t=>t.replace(/^(The|Open)\b/,x=>x.toLowerCase());
 const SK={new:'New player',steady:'Steady player',sharp:'Sharp player'},avg=p=>['new','steady','sharp'].reduce((n,h)=>n+p.hands[h].home,0)/3;
-const gap=avg(P[1])-avg(P[0]),near=Math.abs(gap)<.05;
-$('title').textContent=near?'The highlands are no harder than the coast':gap<0?'The highlands are harder than the coast':'The highlands are easier than the coast';
-$('lead').textContent=`${S.raids.toLocaleString('en')} raids by robot dodos on ${D.day}. On Fair they got home from ${P.map(p=>`${p.name} ${pc(avg(p))} of the time`).join(' and from ')}. Those who came for the best loot managed ${P.map(p=>pc(p.style.deep.home)).join(' and ')}. Each dot is a death. Rings are the places where robots or the staff got stuck most.`;
+const by=[...P].sort((a,b)=>avg(a)-avg(b)),near=avg(by[P.length-1])-avg(by[0])<.05;
+$('title').textContent=near?'No place is much harder than another':`Hardest to get home from: ${by[0].name}`;
+$('lead').textContent=`${S.raids.toLocaleString('en')} raids by robot dodos on ${D.day}. On Fair they got home from ${P.map(p=>`${p.name} ${pc(avg(p))} of the time`).join(', from ')}. Those who came for the best loot managed ${P.map(p=>pc(p.style.deep.home)).join(', ')}, in the same order. Each dot is a death. Rings are the places where robots or the staff got stuck most.`;
 $('maps').innerHTML=P.map((p,i)=>`<figure><canvas id="c${i}" role="img" aria-label="Map of ${esc(p.name)} with deaths"></canvas><figcaption><b>${esc(p.name)}</b>: ${p.d.length} deaths, most often at ${esc(low(p.where[0][0]))} (${pc(p.where[0][1])}).</figcaption></figure>`).join('');
 const COL={w:'#2b7f8a',x:'#24383a','#':'#6b5b45',c:'#a9b05a',r:'#d8c08c','.':'#8fa468'};
 P.forEach((p,i)=>{const c=$('c'+i),n=1024,k=n/128;c.width=c.height=n;const g=c.getContext('2d'),at=v=>(v+64)*k;

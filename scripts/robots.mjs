@@ -77,10 +77,12 @@ const spots = (pts, reach, least) => {
   return res.sort((a, b) => b.raids - a.raids);
 };
 
-const BREEDS = ['clerk', 'auditor', 'macaque', 'bailiff', 'Factor', 'Chief Bailiff'];
+const BREEDS = ['clerk', 'auditor', 'macaque', 'bailiff', 'Factor', 'Chief Bailiff', 'Tracker', 'Cartographer', 'temp'];
 const summary = { seed, dodos, trips, raids: raids.length, crashes, broken: raids.filter((r) => r.broken || r.end === 'stalled').map((r) => ({ again: r.again, trip: r.trip, what: r.broken || 'still out after 25 minutes' })), places: {} };
 for (const p of PLACES) {
   const all = raids.filter((r) => r.map === p), fair = all.filter((r) => r.level === 1), lost = fair.filter((r) => !won(r));
+  // A raid may walk on and end in another place. It counts for the one it began in, but where it ended is not on this map.
+  const stayed = (r) => r.ended === r.map, fell = lost.filter(stayed);
   const id = (r) => `${r.again}#${r.trip}`;
   const pts = (key) => all.flatMap((r) => r[key].map((q) => ({ ...q, id: id(r), again: r.again, trip: r.trip })));
   const strip = ({ near, ...s }) => s;
@@ -93,16 +95,17 @@ for (const p of PLACES) {
     trip: Array.from({ length: trips }, (_, t) => round(share(fair.filter((r) => r.trip === t), won))),
     minutes: round(mean(fair.map((r) => r.time)) / 60, 1),
     causes: tally(lost, (r) => r.cause).map(([k, n]) => [k, round(n / lost.length)]),
-    where: tally(lost, (r) => zoneOf(p, r.x, r.z)).map(([k, n]) => [k, round(n / lost.length)]),
+    where: tally(fell, (r) => zoneOf(p, r.x, r.z)).map(([k, n]) => [k, round(n / fell.length)]),
     starts: tally(fair, (r) => `${r.sx},${r.sz}`).map(([k]) => { const a = fair.filter((r) => `${r.sx},${r.sz}` === k); return { at: k, near: zoneOf(p, a[0].sx, a[0].sz), ...rate(a) }; }),
     early: round(share(lost, (r) => r.time < 30)),
-    exits: maps[p].exits.map((e, i) => [e.name, round(share(fair.filter(won), (r) => r.exit === i))]),
+    exits: maps[p].exits.map((e, i) => [e.name, round(share(fair.filter((r) => won(r) && stayed(r)), (r) => r.exit === i))]),
     // Loot: what came home against what went out, and dodos with nothing left.
     gain: Object.fromEntries(HANDS.map((h) => { const a = fair.filter((r) => r.hands === h); return [h, { home: mid(a.filter(won).map((r) => r.gain)), all: Math.round(mean(a.map((r) => r.gain))) }]; })),
     poor: round(share(fair.filter(won), (r) => r.gain <= 0)),
     bare: round(fair.reduce((n, r) => n + r.bare, 0) / fair.reduce((n, r) => n + r.opened, 0)),
     begged: round(share(fair, (r) => r.begged)),
-    deaths: spots(lost.map((r) => ({ x: r.x, z: r.z, id: id(r), again: r.again, trip: r.trip, t: r.time })), 4, 4).slice(0, 8).map((q) => ({ ...strip(q), place: zoneOf(p, q.x, q.z) })),
+    moved: fair.filter((r) => !stayed(r)).length,
+    deaths: spots(fell.map((r) => ({ x: r.x, z: r.z, id: id(r), again: r.again, trip: r.trip, t: r.time })), 4, 4).slice(0, 8).map((q) => ({ ...strip(q), place: zoneOf(p, q.x, q.z) })),
     stuck: spots(pts('snags'), 2, 2).slice(0, 12).map((q) => ({ ...strip(q), what: tally(q.near, (n) => n.kind)[0][0], place: zoneOf(p, q.x, q.z) })),
     pinned: spots(pts('pinned'), 2, 3).slice(0, 12).map((q) => ({ ...strip(q), who: tally(q.near, (n) => BREEDS[n.breed]).map(([k]) => k), long: mid(q.near.map((n) => n.long)), wet: round(share(q.near, (n) => n.wet), 2), place: zoneOf(p, q.x, q.z) })),
     pins: round(share(all, (r) => r.pins > 0)),
@@ -112,7 +115,7 @@ for (const p of PLACES) {
   for (const r of fair) for (const [i, v] of r.held) loot[i].push(v);
   s.loot = maps[p].spots.map(([x, z, kind, tier], i) => ({ x, z, kind, tier, opened: loot[i].length, worth: Math.round(mean(loot[i])), place: zoneOf(p, x, z) }));
   const zones = Object.groupBy(s.loot.filter((q) => q.opened), (q) => q.place);
-  s.zones = Object.entries(zones).map(([name, q]) => ({ name, containers: q.length, each: Math.round(mean(q.map((c) => c.worth))), opened: q.reduce((n, c) => n + c.opened, 0), died: lost.filter((r) => zoneOf(p, r.x, r.z) === name).length })).sort((a, b) => b.each - a.each);
+  s.zones = Object.entries(zones).map(([name, q]) => ({ name, containers: q.length, each: Math.round(mean(q.map((c) => c.worth))), opened: q.reduce((n, c) => n + c.opened, 0), died: fell.filter((r) => zoneOf(p, r.x, r.z) === name).length })).sort((a, b) => b.each - a.each);
   s.never = s.loot.filter((q) => !q.opened).length;
 }
 
@@ -134,7 +137,7 @@ if (before && existsSync(before)) {
 writeFileSync(join(out, 'raids.jsonl'), raids.map((r) => JSON.stringify(r)).join('\n') + '\n');
 writeFileSync(join(out, 'summary.json'), JSON.stringify(summary, null, 1));
 const page = readFileSync(join(root, 'scripts/robots.html'), 'utf8');
-const dots = Object.fromEntries(PLACES.map((p) => [p, raids.filter((r) => r.map === p && r.level === 1 && !won(r)).map((r) => [r.x, r.z])]));
+const dots = Object.fromEntries(PLACES.map((p) => [p, raids.filter((r) => r.map === p && r.level === 1 && !won(r) && r.ended === p).map((r) => [r.x, r.z])]));
 const data = JSON.stringify({ day: new Date().toISOString().slice(0, 10), summary, maps, dots }).replace(/</g, '\\u003c');
 writeFileSync(join(out, 'index.html'), page.replace('/*DATA*/null', () => data));
 

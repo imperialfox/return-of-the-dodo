@@ -57,3 +57,25 @@ test "a robot that walks out and back again has not been stuck" {
     for _i in 0..150u64 { w.mx = 1.0; b.unstick(s, mut w) }
     assert b.snags.len() == 1
 }
+
+test "a robot that walks on to the next place forgets the numbers of the last one" {
+    let s = sim.Sim.new(1)
+    // The first trip has no paths out of it.
+    s.pro.escapes = 5
+    s.pro.raids = 5
+    s.deploy(7)
+    assert s.world.map == 0
+    let b = Brain.new(1, HANDS[2], 1.0, true, s)
+    for _i in 0..600u64 { if s.phase == .Raid { let w = b.play(mut s); s.tick(w) } }
+    assert s.phase == .Raid
+    b.goal = .Some(Goal { what: .Cache, i: s.caches.len() - 1, x: 0.0, z: 0.0 })
+    let notes = b.held.len()
+    s.cross(0)
+    assert s.world.map == sim.HIGH
+    let _w = b.play(mut s)
+    assert b.moved_on && b.place == sim.HIGH && b.prize == -1
+    assert b.goal is .None || b.done.len() == s.caches.len()
+    let n: u64 = 0
+    while s.phase == .Raid && n < 60 * 1500 { let w = b.play(mut s); s.tick(w); n += 1 }
+    assert s.phase != .Raid && b.held.len() == notes
+}
