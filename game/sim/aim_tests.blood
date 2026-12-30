@@ -74,6 +74,8 @@ test "that a stick aimed goes with the turn, to friends and into recordings" {
     let t = Turn { away: false, seen: 0, want: Intent { open: true, fire: true, ..idle_intent() }, orders: [] }
     let out: Vec<u32> = []
     t.pack(mut out)
+    // Whoever passes turns on tells where one ends by this alone.
+    assert out[0] >> 19 == 0
     let back = unpack(out)
     assert back is .Some(q) && q.len() == 1 && q[0].want.open && q[0].want.fire && q[0].orders.len() == 0
     let words: Vec<u32> = []

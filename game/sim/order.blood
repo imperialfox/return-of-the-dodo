@@ -130,12 +130,13 @@ pub fn order_of(o: u32) -> Option<Order> {
 }
 
 /// Three words, and one more for each order.
+/// The top 13 bits of the first say how many orders and nothing else: web/post.js, web/wire.js and relay/hall.js find the next turn by them.
 pub fn Turn.pack(t: Turn, mut out: Vec<u32>) {
     let w = t.want
     let n = if t.orders.len() < ORDERS { t.orders.len() } else { ORDERS }
     out.push(bit(w.aim, 0) | bit(w.fire, 1) | bit(w.sprint, 2) | bit(w.sneak, 3) | bit(w.dodge, 4) | bit(w.reload, 5) | bit(w.act, 6) | bit(w.peck, 7)
-        | bit(w.heal, 8) | bit(w.ammo, 9) | bit(w.pot, 10) | bit(w.toss, 11) | (w.slot + 1).to_u32() << 12 | whole(clampf(w.assist, 0.0, 1.0) * 30.0 - 15.0, 15.0) << 14 | n.to_u32() << 19 | bit(w.open, 31))
-    out.push(whole(w.mx * 1000.0, 1000.0) | (if t.seen < 32 { t.seen } else { 31 }) << 11 | whole(w.mz * 1000.0, 1000.0) << 16)
+        | bit(w.heal, 8) | bit(w.ammo, 9) | bit(w.pot, 10) | bit(w.toss, 11) | (w.slot + 1).to_u32() << 12 | whole(clampf(w.assist, 0.0, 1.0) * 30.0 - 15.0, 15.0) << 14 | n.to_u32() << 19)
+    out.push(whole(w.mx * 1000.0, 1000.0) | (if t.seen < 32 { t.seen } else { 31 }) << 11 | whole(w.mz * 1000.0, 1000.0) << 16 | bit(w.open, 31))
     out.push(whole(w.ax * 256.0, 32767.0) | whole(w.az * 256.0, 32767.0) << 16)
     for k in 0..n { out.push(t.orders[k].word()) }
 }
@@ -155,7 +156,7 @@ pub fn unpack(words: [u32]) -> Option<Vec<Turn>> {
 priv fn unpack_one(words: [u32], at: u64) -> Option<Turn> {
     if at + 3 > words.len() { return .None }
     let f = words[at]
-    let n = ((f >> 19) & 4095).to_u64()
+    let n = (f >> 19).to_u64()
     if n > ORDERS || at + 3 + n > words.len() { return .None }
     let w = idle_intent()
     w.aim = f & 1 != 0
@@ -172,9 +173,9 @@ priv fn unpack_one(words: [u32], at: u64) -> Option<Turn> {
     w.toss = f & 2048 != 0
     w.slot = ((f >> 12) & 3).to_i32() - 1
     w.assist = clampf(((f >> 14) & 31).to_f32() / 30.0, 0.0, 1.0)
-    w.open = f >> 31 != 0
+    w.open = words[at + 1] >> 31 != 0
     w.mx = clampf((words[at + 1] & 2047).to_f32() / 1000.0 - 1.0, -1.0, 1.0)
-    w.mz = clampf((words[at + 1] >> 16).to_f32() / 1000.0 - 1.0, -1.0, 1.0)
+    w.mz = clampf(((words[at + 1] >> 16) & 2047).to_f32() / 1000.0 - 1.0, -1.0, 1.0)
     // Walking slantwise is no faster.
     let l = (w.mx * w.mx + w.mz * w.mz).sqrt()
     if l > 1.0 { w.mx /= l; w.mz /= l }
