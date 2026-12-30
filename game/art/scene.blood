@@ -451,6 +451,8 @@ pub fn Scene.follow(mut c: Scene, px: f32, py: f32, pz: f32, lx: f32, lz: f32, a
 pub fn Scene.project(c: Scene, x: f32, y: f32, z: f32) -> (f32, f32, f32) {
     let f = c.frame
     let w = f[3] * x + f[7] * y + f[11] * z + f[15]
+    // Exactly level with the camera there is no such place, so it is taken to be a hair in front.
+    if w.abs() < 0.0001 { w = 0.0001 }
     ((f[0] * x + f[4] * y + f[8] * z + f[12]) / w, (f[1] * x + f[5] * y + f[9] * z + f[13]) / w, w)
 }
 
