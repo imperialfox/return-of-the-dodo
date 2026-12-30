@@ -1049,6 +1049,7 @@ pub fn island() -> World {
     w.round(.Barrel, 30.0, 0.0, 0.6, 1.0, 0.38, 0.95)
     w.round(.Barrel, -20.0, -40.0, 1.6, 1.0, 0.38, 0.95)
 
+    w.lay_hurdles()
     w.scatter()
     w.plant_canes(1598)
     w.index()
@@ -1063,6 +1064,7 @@ pub fn World.wild(w: World, x: f32, z: f32, gap: f32) -> bool {
     for d in w.doors { if dist(x, z, d.x, d.z + 1.0) < 2.6 { return false } }
     for e in w.exits { if dist(x, z, e.x, e.z) < 4.0 { return false } }
     for s in w.solids { if (x - s.x).abs() < s.hx + s.r + gap && (z - s.z).abs() < s.hz + s.r + gap { return false } }
+    if w.map == 0 && HURDLE_LANE.has(x, z) { return false }
     w.off_road(x, z) > gap * 0.5
 }
 

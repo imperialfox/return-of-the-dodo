@@ -101,6 +101,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Test room in a browser | `node tests/lab.cjs mouse`, `touch`, `pad` |
 | What each of the staff drops, its ribbon and its card | `blood test game/sim/trial_tests.blood`, `node tests/trial.cjs mouse` (the `drops` try) |
 | Opening straight into something to try out (`#try-rum-still`), without touching the player's own game; every new try needs its words in `ASKS` (`game/app/asks.blood`), pinned to the top left | `blood test game/sim/trial_tests.blood`, `node tests/trial.cjs mouse`, `touch` |
+| The row of hurdles in the wood | `blood test game/sim/hurdles_tests.blood`, `node tests/hurdles.cjs mouse`, `touch`, `pad` |
 | Vaulting over low things | `blood test game/sim/over_tests.blood`, `node tests/over.cjs mouse`, `touch`, `pad` |
 | Command line in a browser | `node tests/line.cjs mouse`, `touch`, `pad` |
 | Menu pointer | `node tests/pointer.cjs` |

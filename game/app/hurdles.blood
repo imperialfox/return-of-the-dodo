@@ -1,0 +1,36 @@
+/// The count over a dodo that goes over one hurdle after another. Nothing here says that there is such a thing, or how it is done.
+namespace app
+
+/// How long a lost count takes to drop out of sight.
+priv const FALLS: f32 = 1.1
+
+/// Over whoever is at it, friends too, so that they can take turns and watch.
+fn App.romps_up(mut a: App) {
+    if a.sim.phase != .Raid || a.sim.world.map != 0 || a.screen != .Play { return }
+    if a.sim.crew() < 2 { a.romp_over(a.sim.me.romp, a.sim.me.x, a.sim.me.z, true); return }
+    for i in 0..a.sim.crew() {
+        let own = i == a.sim.home
+        if !own && (!a.sim.live(i) || a.sim.sits_out(i)) { continue }
+        let p = a.sim.spot(i)
+        a.romp_over(if i == a.sim.at { a.sim.me.romp } else { a.sim.seats[i].me.romp }, p.x, p.z, own)
+    }
+}
+
+priv fn App.romp_over(mut a: App, romp: Option<sim.Romp>, x: f32, z: f32, own: bool) {
+    let .Some(r) = romp else { return }
+    let up = r.n >= sim.SHOWS
+    if !up && (r.fell == 0 || r.t > FALLS) { return }
+    // A friend has a name over its head already.
+    let (px, py, _w) = a.place(x, a.sim.world.y(x, z) + 1.9, z)
+    let y = py - (if own { 34.0 } else { 40.0 })
+    if px < 0.0 || px > a.ui.w || y < 0.0 || y > a.ui.h { return }
+    let size: f32 = if a.ui.small { 24.0 } else { 32.0 }
+    if up {
+        // The first time it is simply there, and after that it gives a start with every one.
+        let pop = 1.0 + 0.35 * (1.0 - sim.smooth(0.0, 0.16, r.t))
+        a.ui.label(HEAD, size * pop, px, y, "${r.n}", if r.n >= 20 { GOLD } else { CREAM }, 1.0, .Mid)
+    } else {
+        let k = r.t / FALLS
+        a.ui.label(HEAD, size, px, y + 46.0 * k * k, "${r.fell}", CREAM, 0.8 * (1.0 - k), .Mid)
+    }
+}
