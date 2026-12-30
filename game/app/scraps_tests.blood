@@ -93,3 +93,12 @@ test "a dodo left alone for forty seconds tries to fly, and one that moves off d
         assert flown == (if walks { 0u32 } else { 1 })
     }
 }
+
+test "a line that was muted leaves no empty slip behind" {
+    let a = App.new(11)
+    let n = a.ui.q.len()
+    a.slip(200.0, 200.0, "", 15.0, NOTEPAPER, 1.0, WRITING, 1.0)
+    assert a.ui.q.len() == n
+    a.slip(200.0, 200.0, "Gone fishing.", 15.0, NOTEPAPER, 1.0, WRITING, 1.0)
+    assert a.ui.q.len() > n
+}

@@ -24,15 +24,15 @@ const ROPE: f32 = 1.4
 const ROPE_LEAST: f32 = 0.9
 const TWANG_FUSE: f32 = 0.3
 
-/// Can whoever is sitting lay this pot now? Answers what is wrong, or nothing.
-pub fn Sim.lay_snag(s: Sim, id: u32) -> str {
-    if !is_pot(id) || bag_count(s.pro.pack, id) == 0 { return words.TRAP_NO_TIN }
-    if !is_snag(id) { return words.TRAP_STICKY }
-    if bag_count(s.pro.pack, X_ROPE) == 0 { return words.TRAP_NO_ROPE }
-    if s.traps_of(s.mark()) >= TRAPS { return words.TRAP_MANY }
+/// Can whoever is sitting lay this pot now? Answers what is wrong, or none. A line can be muted, so an empty one does not mean that all is well.
+pub fn Sim.lay_snag(s: Sim, id: u32) -> Option<str> {
+    if !is_pot(id) || bag_count(s.pro.pack, id) == 0 { return .Some(words.TRAP_NO_TIN) }
+    if !is_snag(id) { return .Some(words.TRAP_STICKY) }
+    if bag_count(s.pro.pack, X_ROPE) == 0 { return .Some(words.TRAP_NO_ROPE) }
+    if s.traps_of(s.mark()) >= TRAPS { return .Some(words.TRAP_MANY) }
     let (a, b) = s.rope_line()
-    if dist(a.x, a.z, b.x, b.z) < ROPE_LEAST { return words.TRAP_NO_SPACE }
-    ""
+    if dist(a.x, a.z, b.x, b.z) < ROPE_LEAST { return .Some(words.TRAP_NO_SPACE) }
+    .None
 }
 
 priv fn Sim.traps_of(s: Sim, owner: i32) -> u64 {
@@ -78,8 +78,7 @@ priv fn Sim.stretch(s: Sim, on: f32) -> (P2, P2) {
 /// Begin. It takes a moment, as a bandage does, and is broken off by the same things.
 pub fn Sim.lay_trap(mut s: Sim, id: u32) {
     if s.phase != .Raid || s.me.dodge > 0.0 || s.me.heal > 0.0 { return }
-    let why = s.lay_snag(id)
-    if why.len() > 0 { s.say(why); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
+    if s.lay_snag(id) is .Some(why) { s.say(why); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
     s.toss = 0.0
     s.me.heal_id = id
     s.me.heal = LAY_TIME
@@ -96,8 +95,7 @@ pub fn Player.laying(p: Player) -> bool { p.heal > 0.0 && is_pot(p.heal_id) }
 
 /// The knot is tied.
 pub fn Sim.laid(mut s: Sim, id: u32) {
-    let why = s.lay_snag(id)
-    if why.len() > 0 { s.say(why); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
+    if s.lay_snag(id) is .Some(why) { s.say(why); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
     let (a, b) = s.rope_line()
     let _ = bag_take(mut s.pro.pack, X_ROPE, 1)
     let _ = bag_take(mut s.pro.pack, id, 1)
