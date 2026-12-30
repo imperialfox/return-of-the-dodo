@@ -211,3 +211,24 @@ test "whatever stands level with the camera still has a place on the screen that
     let (u, _v, w) = c.project(3.0, -2.0, 6.0)
     assert u == 0.5 && w == 6.0
 }
+
+test "dark and red edges belong to the dodo's own view, not to a camera that has left it" {
+    let .Some(s) = sim.Sim.trial("tall-grass", 7, 1) else { assert false; return }
+    s.me.x = 15.0
+    s.me.z = 8.0
+    s.me.bleed = 14.0
+    let c = Scene.new()
+    for _i in 0..40u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
+    assert c.frame[102] > 0.5 && c.frame[100] > 0.5
+    // Photo mode and dev mode, then the test room's loose camera.
+    c.enter_studio(0)
+    c.build(mut s, 1.0, 0.05, 0.0, 0.0)
+    assert c.frame[100] == 0.0 && c.frame[101] == 0.0 && c.frame[102] == 0.0
+    c.leave_studio()
+    c.adrift = true
+    c.build(mut s, 1.0, 0.05, 0.0, 0.0)
+    assert c.frame[100] == 0.0 && c.frame[102] == 0.0
+    c.adrift = false
+    c.build(mut s, 1.0, 0.05, 0.0, 0.0)
+    assert c.frame[102] > 0.5 && c.frame[100] > 0.5
+}
