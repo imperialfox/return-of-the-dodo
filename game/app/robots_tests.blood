@@ -1,0 +1,88 @@
+/// Robots try a draft beside the map as it is, tell what they made of it, and leave the builder and the real game alone.
+namespace app
+
+priv fn App.robot_pictures(mut a: App, n: u64) {
+    for i in 0..n {
+        let f: Vec<f32> = [1280.0, 720.0]
+        while f.len() < 63 { f.push(0.0) }
+        let w: Vec<u32> = []
+        while w.len() < 12 { w.push(0) }
+        a.frame(1.0 / 60.0, f, w)
+        a.wrong.can = true
+    }
+}
+
+priv fn robot_builder() -> App {
+    let a = App.new(5)
+    a.has_save = true
+    a.wrong.can = true
+    a.screen = .Play
+    a.robot_pictures(5)
+    a.open_dev(false)
+    a.robot_pictures(3)
+    a.start_build(0)
+    a.robot_pictures(3)
+    a
+}
+
+test "robots go in pairs, come to an end, and are told apart from the map as it is" {
+    let a = robot_builder()
+    a.send_robots()
+    assert !a.robots_out()
+    // Four auditors stand where everybody goes to look.
+    for k in 0..5u64 { let c = blank_change(sim.S_FOE, sim.MIX_ONE + sim.AUDITOR); c.tier = 4; a.take_up_brush([c]); a.put_down(sim.p2(-12.0 + 6.0 * k.to_f32(), 30.0)); a.let_go() }
+    a.send_robots()
+    assert a.robots_out() && a.make.crew.want == 12
+    let n: u64 = 0
+    while a.robots_out() && n < 60000 { a.robots_on(0.016); n += 1 }
+    assert !a.robots_out() && a.make.crew.mine.len() == 12 && a.make.crew.plain.len() == 12 && a.make.crew.slips.len() == 24
+    // The same dodo goes twice, so whatever differs is the draft's doing.
+    let other: u64 = 0
+    for i in 0..12u64 { let (m, p) = (a.make.crew.mine[i].time, a.make.crew.plain[i].time); if m != p { other += 1 } }
+    assert other >= 6 && a.make.crew.verdict().len() > 0
+    assert a.make.crew.figures().len() == 4 && !a.robots_old()
+    // A dozen more join them, unless the draft has changed: then they start again.
+    a.send_robots()
+    assert a.make.crew.want == 24 && a.make.crew.mine.len() == 12
+    a.make.crew.want = 12
+    a.undo_build(false)
+    assert a.robots_old()
+    a.send_robots()
+    assert a.make.crew.mine.len() == 0 && a.robots_out()
+}
+
+test "robots wait while the draft is played, and the builder goes on under them" {
+    let a = robot_builder()
+    a.take_up_brush([blank_change(sim.S_PROP, sim.kind_no(.Crate))])
+    a.put_down(sim.p2(2.0, 30.0))
+    a.let_go()
+    a.send_robots()
+    a.make.panel = 6
+    a.robot_pictures(30)
+    assert a.make.crew.slips.len() + 1 >= 1 && a.robots_out() && a.building()
+    let n = a.make.crew.slips.len()
+    a.play_draft()
+    a.robot_pictures(20)
+    assert a.make.crew.slips.len() == n
+    a.build_on()
+    a.robot_pictures(3)
+    assert a.building()
+    a.put_back()
+    assert !a.testing()
+}
+
+priv fn crew_of(mine: u64, plain: u64, of: u64) -> str {
+    let one = pilot.Trip.new(0, [], 1, .None)
+    let c = new_crew()
+    for i in 0..of { let t = one.tale(); t.home = i < mine; c.mine.push(t); let u = one.tale(); u.home = i < plain; c.plain.push(u) }
+    c.verdict()
+}
+
+test "the verdict goes by more than luck" {
+    assert crew_of(0, 0, 0) == ""
+    assert crew_of(2, 10, 12) == "Harder than before" && crew_of(10, 2, 12) == "Easier than before"
+    assert crew_of(6, 7, 12) == "About as hard as before" && crew_of(12, 12, 12) == "About as hard as before"
+    assert crew_of(5, 8, 12).contains("More would tell")
+    // The same share of more of them says more.
+    assert crew_of(20, 32, 48) == "Harder than before"
+}

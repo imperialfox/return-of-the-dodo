@@ -124,18 +124,23 @@ priv fn ebbs(x: f32, z: f32) -> f32 {
 pub const SPLAT: u64 = 512
 
 /// RGBA over the 128 m square: dirt, sand, cane litter, and light left after nearby walls and trees shade the ground.
-pub fn splat(w: sim.World) -> Vec<u8> {
-    let out = Vec.with_capacity<u8>(SPLAT * SPLAT * 4)
-    let shade = Vec.filled<f32>(SPLAT * SPLAT, 1.0)
+pub fn splat(w: sim.World) -> Vec<u8> { splat_part(w, 0, 0, SPLAT) }
+
+/// A square of it, `n` dots a side from (i0, j0).
+pub fn splat_part(w: sim.World, i0: u64, j0: u64, n: u64) -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(n * n * 4)
+    let shade = Vec.filled<f32>(n * n, 1.0)
+    let (lo_x, hi_x, lo_z, hi_z) = (i0.to_f32(), (i0 + n - 1).to_f32(), j0.to_f32(), (j0 + n - 1).to_f32())
     let k = SPLAT.to_f32() / 128.0
     for s in w.solids {
         let soft: f32 = if s.h > 2.5 && s.hx > 0.0 { 0.9 } else { 0.55 }
         let ex = s.hx + s.r + soft
         let ez = s.hz + s.r + soft
-        let x0 = sim.clampf((s.x - ex + 64.0) * k, 0.0, 511.0).to_u64()
-        let x1 = sim.clampf((s.x + ex + 64.0) * k, 0.0, 511.0).to_u64()
-        let z0 = sim.clampf((s.z - ez + 64.0) * k, 0.0, 511.0).to_u64()
-        let z1 = sim.clampf((s.z + ez + 64.0) * k, 0.0, 511.0).to_u64()
+        let x0 = sim.clampf((s.x - ex + 64.0) * k, lo_x, hi_x).to_u64()
+        let x1 = sim.clampf((s.x + ex + 64.0) * k, lo_x, hi_x).to_u64()
+        let z0 = sim.clampf((s.z - ez + 64.0) * k, lo_z, hi_z).to_u64()
+        let z1 = sim.clampf((s.z + ez + 64.0) * k, lo_z, hi_z).to_u64()
+        if n < SPLAT && ((s.x + ex + 64.0) * k < lo_x || (s.x - ex + 64.0) * k > hi_x || (s.z + ez + 64.0) * k < lo_z || (s.z - ez + 64.0) * k > hi_z) { continue }
         for j in z0..=z1 {
             for i in x0..=x1 {
                 let x = (i.to_f32() + 0.5) / k - 64.0
@@ -144,13 +149,13 @@ pub fn splat(w: sim.World) -> Vec<u8> {
                 let dz = sim.maxf((z - s.z).abs() - s.hz, 0.0)
                 let d = sim.maxf((dx * dx + dz * dz).sqrt() - s.r, 0.0)
                 let v = sim.mix(0.42, 1.0, sim.smooth(0.0, soft, d))
-                let at = j * SPLAT + i
+                let at = (j - j0) * n + i - i0
                 if v < shade[at] { shade[at] = v }
             }
         }
     }
-    for j in 0..SPLAT {
-        for i in 0..SPLAT {
+    for j in j0..j0 + n {
+        for i in i0..i0 + n {
             let x = (i.to_f32() + 0.5) / k - 64.0
             let z = (j.to_f32() + 0.5) / k - 64.0
             let s = w.bank(x, z)
@@ -169,7 +174,7 @@ pub fn splat(w: sim.World) -> Vec<u8> {
             out.push((sim.maxf(dirt, yard * 0.85) * 255.0).to_u8())
             out.push((sand * 255.0).to_u8())
             out.push((litter * 255.0).to_u8())
-            out.push((shade[j * SPLAT + i] * 255.0).to_u8())
+            out.push((shade[(j - j0) * n + i - i0] * 255.0).to_u8())
         }
     }
     move out

@@ -1,0 +1,150 @@
+/// The builder changes a draft and never the real game, forgets nothing that was built, and gives back exactly what it borrowed.
+namespace app
+
+priv fn App.shown_build(mut a: App, n: u64) {
+    for i in 0..n {
+        let f: Vec<f32> = [1280.0, 720.0]
+        while f.len() < 63 { f.push(0.0) }
+        let w: Vec<u32> = []
+        while w.len() < 12 { w.push(0) }
+        a.frame(1.0 / 60.0, f, w)
+    }
+}
+
+priv fn builder() -> App {
+    let a = App.new(5)
+    a.has_save = true
+    a.wrong.can = true
+    a.screen = .Play
+    a.shown_build(5)
+    a.open_dev(false)
+    a.shown_build(3)
+    a.wrong.can = true
+    a.start_build(0)
+    a.shown_build(3)
+    a
+}
+
+priv fn App.lay_one(mut a: App, kind: sim.PropKind, x: f32, z: f32) {
+    a.take_up_brush([blank_change(sim.S_PROP, sim.kind_no(kind))])
+    a.put_down(sim.p2(x, z))
+    a.let_go()
+}
+
+priv fn App.laid_at(a: App, kind: sim.PropKind, x: f32, z: f32) -> bool {
+    for q in a.sim.world.props { if q.kind == kind && (q.x - x).abs() < 0.05 && (q.z - z).abs() < 0.05 { return true } }
+    false
+}
+
+test "building happens in a draft, and leaving gives back the very game that was there" {
+    let a = App.new(5)
+    a.has_save = true
+    a.wrong.can = true
+    a.screen = .Play
+    a.shown_build(40)
+    a.wrong.can = true
+    let (t, x, z, map, money) = (a.sim.t, a.sim.me.x, a.sim.me.z, a.sim.world.map, a.sim.pro.cash)
+    a.open_dev(false)
+    a.wrong.can = true
+    a.start_build(0)
+    assert a.building() && a.testing() && a.kept.len() == 1
+    a.lay_one(.Rock, 4.0, 4.0)
+    a.play_draft()
+    a.shown_build(30)
+    assert a.make.play && a.screen == .Play
+    a.build_on()
+    a.shown_build(5)
+    assert a.building() && a.screen == .Dev
+    a.shut_dev()
+    a.shown_build(1)
+    assert !a.make.on && a.kept.len() == 0 && a.screen == .Play
+    assert a.sim.world.map == map && a.sim.pro.cash == money && a.sim.me.x == x && a.sim.me.z == z && a.sim.t - t < 0.1
+}
+
+test "put down, moved, taken away, undone and done again" {
+    let a = builder()
+    a.lay_one(.Rock, 4.0, 4.0)
+    assert a.laid_at(.Rock, 4.0, 4.0)
+    let p = a.piece_of(sim.Change { x: 4.0, z: 4.0, ..blank_change(sim.S_PROP, sim.kind_no(.Rock)) })
+    assert p.at == 0
+    let c = p.c.clone()
+    c.x = 9.0
+    a.alter(p, c)
+    assert a.laid_at(.Rock, 9.0, 4.0) && !a.laid_at(.Rock, 4.0, 4.0)
+    assert a.make.shed.drafts[a.make.at].changes.len() == 1
+    a.drop_pick()
+    assert !a.laid_at(.Rock, 9.0, 4.0) && a.make.shed.drafts[a.make.at].changes.len() == 0
+    a.undo_build(false)
+    assert a.laid_at(.Rock, 9.0, 4.0)
+    a.undo_build(false)
+    assert a.laid_at(.Rock, 4.0, 4.0)
+    a.undo_build(true)
+    assert a.laid_at(.Rock, 9.0, 4.0)
+}
+
+test "a thing of the map's own can go, be swapped and be put right" {
+    let a = builder()
+    let own: Option<sim.Change> = .None
+    for q in a.sim.world.props { if q.kind == .Rock { own = .Some(change_of_prop(q)); break } }
+    let .Some(c) = own else { assert false; return }
+    let n = a.sim.world.props.len()
+    a.take_out(a.piece_of(c))
+    assert a.sim.world.props.len() == n - 1
+    a.undo_build(false)
+    assert a.sim.world.props.len() == n
+    a.make.pick = .Some(a.piece_of(c))
+    a.make.swap = true
+    a.take_kind(blank_change(sim.S_PROP, sim.kind_no(.Bush)))
+    assert a.sim.world.props.len() == n && a.laid_at(.Bush, c.x, c.z) && !a.laid_at(.Rock, c.x, c.z)
+    // For something of another sort: one step to undo, though two things changed.
+    if a.make.pick is .Some(p) { let q = Piece { c: p.c.clone(), at: p.at }; a.put_right(q) }
+    assert a.laid_at(.Rock, c.x, c.z)
+    a.make.pick = .Some(a.piece_of(c))
+    a.make.swap = true
+    let steps = a.make.before.len()
+    let spots = a.sim.world.spots.len()
+    a.take_kind(blank_change(sim.S_SPOT, 0))
+    assert a.make.before.len() == steps + 1 && a.sim.world.spots.len() == spots + 1 && !a.laid_at(.Rock, c.x, c.z)
+    a.undo_build(false)
+    assert a.laid_at(.Rock, c.x, c.z) && a.sim.world.spots.len() == spots
+}
+
+test "drafts and stamps come back in the next visit, and what is not sound does not" {
+    let a = builder()
+    a.lay_one(.Rock, 4.0, 4.0)
+    a.lay_one(.Barrel, 5.0, 5.0)
+    a.new_stamp([3.0, 3.0, 6.0, 3.0, 6.0, 6.0, 3.0, 6.0])
+    let had = a.make.shed.stamps[0].parts.len()
+    assert had >= 2
+    let text = std.json.encode(a.shed_out())
+    let b = App.new(5)
+    assert b.shed_in(text)
+    assert b.make.shed.drafts.len() == 1 && b.make.shed.drafts[0].changes.len() == 2 && b.make.shed.stamps[0].parts.len() == had
+    assert !b.shed_in("nonsense")
+    let bad = a.shed_out()
+    bad.drafts[0].changes[0].kind = 9999
+    bad.drafts[0].map = 0
+    assert b.shed_in(std.json.encode(bad)) && b.make.shed.drafts[0].changes.len() == 1
+}
+
+test "the first stamps hold what they say, and all of the list can be put down" {
+    let a = builder()
+    for k in 0..FIRST_STAMPS.len() { for c in ready_parts(k) { assert c.sound() } }
+    let all = a.for_adding()
+    assert all.len() > 60
+    for i in 0..all.len() { assert all[i].2.sound() && all[i].1.len() > 0 }
+    a.make.find = "SAND"
+    let few = a.for_adding()
+    assert few.len() >= 1 && few.len() < 5
+    a.make.find = "clerk"
+    assert a.for_adding().len() >= 1
+}
+
+test "a change in words says what, from where and to where" {
+    let c = sim.Change { x: 4.0, z: 4.0, ..blank_change(sim.S_PROP, sim.kind_no(.Rock)) }
+    assert change_words(c).starts_with("Add ")
+    c.was = .Some(sim.Origin { kind: c.kind, x: 1.0, z: 4.0 })
+    assert change_words(c).starts_with("Move ")
+    c.gone = true
+    assert change_words(c).starts_with("Take away ")
+}

@@ -18,7 +18,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
         if a.len() == 2 && a[0] == "map" { say(chart(std.num.parse_u64(a[1])?.to_u32()))?; return }
         if a.len() != 6 || a[0] != "play" { say("dodobots play SEED HANDS PLACE TRIPS LEVEL, or map PLACE")?; return }
         let seed = std.num.parse_u64(a[1])?
-        let hands = std.num.parse_u64(a[2])? % HANDS.len()
+        let hands = std.num.parse_u64(a[2])? % pilot.HANDS.len()
         let place = std.num.parse_u64(a[3])?.to_u32()
         let trips = std.num.parse_u64(a[4])?
         let level = std.num.parse_u64(a[5])?.to_u32()
@@ -42,46 +42,26 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
 priv fn one_raid(mut s: sim.Sim, seed: u64, hands: u64, greed: f32, deep: bool, trip: u64, begged: bool) -> str {
     s.deploy(seed)
     let sky = s.sky()
-    let brought = carried(s)
+    let brought = pilot.carried(s)
     let purse = s.pro.cash
     let guns = "[${s.pro.worn[0].id},${s.pro.worn[1].id}]"
     let armour = if s.pro.worn[2].id == 0 { 0 } else { s.defs[s.pro.worn[2].id.to_u64()].a }
-    let b = Brain.new(seed, HANDS[hands], greed, deep, s)
+    let b = pilot.Brain.new(seed, pilot.HANDS[hands], greed, deep, s)
     let start = sim.p2(s.me.x, s.me.z)
     let from = s.world.map
     let here = from
     let i: u64 = 0
     let had: u32 = 0
     let broken = ""
-    // Where each animal was at the last look, to catch the ones walking on the spot.
-    let was: Vec<sim.P2> = []
-    let since: Vec<u32> = []
-    for m in s.mobs { was.push(sim.p2(m.x, m.z)); since.push(0) }
-    let pinned = ""
-    let pins: u32 = 0
+    let watch = pilot.Watch.new(s)
     while s.phase == .Raid && i < TOO_LONG {
         i += 1
         let w = b.play(mut s)
-        had = carried(s)
+        had = pilot.carried(s)
         s.tick(w)
         // Walked into another place: other animals. What is noted down is about the first place only.
-        if s.world.map != here {
-            here = s.world.map
-            was.clear()
-            since.clear()
-            if here == from { for m in s.mobs { was.push(sim.p2(m.x, m.z)); since.push(0) } }
-        }
-        for k in 0..was.len() {
-            let m = s.mobs[k]
-            if m.mood == .Dead || !m.going || m.speed < 0.6 || sim.dist(m.x, m.z, was[k].x, was[k].z) > 0.4 {
-                if since[k] >= 240 {
-                    pins += 1
-                    if pins < 9 { pinned = "$pinned${pin(s, k, was[k], since[k], pins)}" }
-                }
-                was[k] = sim.p2(m.x, m.z)
-                since[k] = 0
-            } else { since[k] += 1 }
-        }
+        if s.world.map != here { here = s.world.map; watch.turn(s, here == from) }
+        watch.look(s)
         // Rules that must hold whatever happens.
         if !(s.me.x == s.me.x && s.me.z == s.me.z && s.me.hp == s.me.hp) { broken = "position or health is not a number"; break }
         if i % 30 == 0 {
@@ -90,11 +70,9 @@ priv fn one_raid(mut s: sim.Sim, seed: u64, hands: u64, greed: f32, deep: bool, 
         }
     }
     // And the ones still at it when the raid ended.
-    for k in 0..was.len() {
-        if since[k] < 240 { continue }
-        pins += 1
-        if pins < 9 { pinned = "$pinned${pin(s, k, was[k], since[k], pins)}" }
-    }
+    watch.close(s)
+    let pinned = ""
+    for k in 0..watch.pins.len() { if k < 8 { pinned = "$pinned${pin(watch.pins[k], k)}" } }
     let end = if s.phase == .Won { "won" } else if s.phase == .Lost { "lost" } else { "stalled" }
     // What was carried and what went into the purse, against what it set out with.
     let out: i64 = (if s.phase == .Won { had.to_i64() } else { 0 }) + s.pro.cash.to_i64() - purse.to_i64() - brought.to_i64()
@@ -109,13 +87,12 @@ priv fn one_raid(mut s: sim.Sim, seed: u64, hands: u64, greed: f32, deep: bool, 
     }
     let held = ""
     for q in b.held { held = "$held${if held.len() > 0 { "," } else { "" }}[${q.0},${q.1}]" }
-    "{\"trip\":$trip,\"map\":$from,\"ended\":${s.world.map},\"seed\":$seed,\"hands\":\"${NAMES[hands]}\",\"greed\":${r1(greed)},\"deep\":$deep,\"sky\":$sky,\"hour\":${s.hour},\"end\":\"$end\",\"cause\":\"${s.tally.cause}\",\"why\":\"${b.why}\",\"exit\":$way,\"time\":${r1(s.t)},\"x\":${r1(s.me.x)},\"z\":${r1(s.me.z)},\"sx\":${r1(start.x)},\"sz\":${r1(start.z)},\"zone\":${s.world.zone(s.me.x, s.me.z)},\"kills\":${s.tally.kills},\"staff\":$left,\"found\":${b.found},\"opened\":${b.opened},\"bare\":${b.bare},\"hits\":${b.hurt},\"brought\":$brought,\"gain\":$out,\"cash\":${s.pro.cash},\"escapes\":${s.pro.escapes},\"begged\":$begged,\"guns\":$guns,\"armour\":$armour,\"broken\":\"$broken\",\"snags\":[$snags],\"pins\":$pins,\"pinned\":[$pinned],\"held\":[$held]}"
+    "{\"trip\":$trip,\"map\":$from,\"ended\":${s.world.map},\"seed\":$seed,\"hands\":\"${pilot.NAMES[hands]}\",\"greed\":${r1(greed)},\"deep\":$deep,\"sky\":$sky,\"hour\":${s.hour},\"end\":\"$end\",\"cause\":\"${s.tally.cause}\",\"why\":\"${b.why}\",\"exit\":$way,\"time\":${r1(s.t)},\"x\":${r1(s.me.x)},\"z\":${r1(s.me.z)},\"sx\":${r1(start.x)},\"sz\":${r1(start.z)},\"zone\":${s.world.zone(s.me.x, s.me.z)},\"kills\":${s.tally.kills},\"staff\":$left,\"found\":${b.found},\"opened\":${b.opened},\"bare\":${b.bare},\"hits\":${b.hurt},\"brought\":$brought,\"gain\":$out,\"cash\":${s.pro.cash},\"escapes\":${s.pro.escapes},\"begged\":$begged,\"guns\":$guns,\"armour\":$armour,\"broken\":\"$broken\",\"snags\":[$snags],\"pins\":${watch.pins.len()},\"pinned\":[$pinned],\"held\":[$held]}"
 }
 
-/// An animal that walked on the spot for this many ticks. `wet` when where it wanted to go is nowhere anyone can stand.
-priv fn pin(s: sim.Sim, k: u64, at: sim.P2, ticks: u32, n: u32) -> str {
-    let m = s.mobs[k]
-    "${if n > 1 { "," } else { "" }}{\"breed\":${m.kind},\"x\":${r1(at.x)},\"z\":${r1(at.z)},\"gx\":${r1(m.gx)},\"gz\":${r1(m.gz)},\"t\":${r1(s.t)},\"long\":${ticks / 60},\"wet\":${!s.world.walkable(m.gx, m.gz)}}"
+/// An animal that walked on the spot. `wet` when where it wanted to go is nowhere anyone can stand.
+priv fn pin(p: pilot.Pin, k: u64) -> str {
+    "${if k > 0 { "," } else { "" }}{\"breed\":${p.kind},\"x\":${r1(p.x)},\"z\":${r1(p.z)},\"gx\":${r1(p.gx)},\"gz\":${r1(p.gz)},\"t\":${r1(p.t)},\"long\":${p.ticks / 60},\"wet\":${p.wet}}"
 }
 
 /// Ground, walls, places and ways out.

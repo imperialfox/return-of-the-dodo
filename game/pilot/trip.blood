@@ -1,0 +1,95 @@
+/// One robot's whole trip through a place, a few steps at a time, so that whoever sent it can draw a picture in between.
+/// The place may have a draft's changes in it. The same seed gives the same weather, staff, finds and robot with and without them,
+/// so what differs between the two is the draft.
+namespace pilot
+
+/// Nobody is still out by now unless something has gone wrong: the cyclone sees to that.
+priv const TOO_LONG: u64 = 60 * 1500
+/// An animal that has walked on the spot for this many ticks is stuck.
+priv const STUCK: u32 = 240
+
+/// An animal that walked on the spot. `wet` when where it wanted to go is nowhere anyone can stand.
+@derive(Copy)
+pub struct Pin { pub kind: u32, pub x: f32, pub z: f32, pub gx: f32, pub gz: f32, pub t: f32, pub ticks: u32, pub wet: bool }
+
+/// Where each animal was at the last look, to catch the ones walking on the spot.
+pub struct Watch { pub pins: Vec<Pin>, was: Vec<sim.P2>, since: Vec<u32> }
+
+pub fn Watch.new(s: sim.Sim) -> Watch {
+    let q = Watch { pins: [], was: [], since: [] }
+    q.turn(s, true)
+    move q
+}
+
+/// Other animals from here on, or none to be watched.
+pub fn Watch.turn(mut q: Watch, s: sim.Sim, on: bool) {
+    q.was.clear()
+    q.since.clear()
+    if on { for m in s.mobs { q.was.push(sim.p2(m.x, m.z)); q.since.push(0) } }
+}
+
+pub fn Watch.look(mut q: Watch, s: sim.Sim) {
+    for k in 0..q.was.len() {
+        let m = s.mobs[k]
+        if m.mood == .Dead || !m.going || m.speed < 0.6 || sim.dist(m.x, m.z, q.was[k].x, q.was[k].z) > 0.4 {
+            if q.since[k] >= STUCK { q.note(s, k) }
+            q.was[k] = sim.p2(m.x, m.z)
+            q.since[k] = 0
+        } else { q.since[k] += 1 }
+    }
+}
+
+/// The ones still at it at the end.
+pub fn Watch.close(mut q: Watch, s: sim.Sim) { for k in 0..q.was.len() { if q.since[k] >= STUCK { q.note(s, k) } } }
+
+priv fn Watch.note(mut q: Watch, s: sim.Sim, k: u64) {
+    let m = s.mobs[k]
+    q.pins.push(Pin { kind: m.kind, x: q.was[k].x, z: q.was[k].z, gx: m.gx, gz: m.gz, t: s.t, ticks: q.since[k], wet: !s.world.walkable(m.gx, m.gz) })
+}
+
+// ── a trip ──────────────────────────────────────────────────────────────────────
+
+/// How a trip went. Where it ended only counts when `here`: it was still in the place it set out in.
+pub struct Tale {
+    pub seed: u64, pub home: bool, pub here: bool, pub x: f32, pub z: f32, pub time: f32, pub cause: str, pub found: u32, pub kills: u32
+    /// Did it get to the spot it was sent to look at?
+    pub came: bool
+    pub snags: Vec<Snag>, pub pins: Vec<Pin>
+}
+
+pub struct Trip { pub s: sim.Sim, pub ticks: u64, pub over: bool, seed: u64, from: u32, here: u32, b: Brain, watch: Watch, call: Option<sim.P2>, came: bool }
+
+/// Somebody sets out into a place with these changes, and goes to look at `call` first.
+pub fn Trip.new(map: u32, list: [sim.Change], seed: u64, call: Option<sim.P2>) -> Trip {
+    let s = sim.Sim.draft_trip(map, list, seed)
+    let luck = sim.Rng.new(seed * 7919 + 13)
+    let greed = luck.f()
+    let b = Brain.new(seed, HANDS[seed % 3], greed, luck.chance(0.5), s)
+    // To the nearest place to stand, for it may be a wall or a rock that is new there.
+    if call is .Some(p) { b.call = .Some(s.standing_near(p.x, p.z)) }
+    let to = b.call
+    let watch = Watch.new(s)
+    Trip { s: move s, ticks: 0, over: false, seed, from: map, here: map, b: move b, watch: move watch, call: to, came: false }
+}
+
+/// Go on for so many ticks, or until it is over. Answers how many it took.
+pub fn Trip.go(mut t: Trip, most: u64) -> u64 {
+    let n: u64 = 0
+    while n < most && !t.over {
+        n += 1
+        t.ticks += 1
+        let w = t.b.play(mut t.s)
+        t.s.tick(w)
+        if t.s.world.map != t.here { t.here = t.s.world.map; t.watch.turn(t.s, t.here == t.from) }
+        t.watch.look(t.s)
+        if !t.came { if t.call is .Some(p) { t.came = t.here == t.from && sim.dist(p.x, p.z, t.s.me.x, t.s.me.z) < 6.0 } }
+        if t.s.phase != .Raid || t.ticks >= TOO_LONG { t.over = true; t.watch.close(t.s) }
+    }
+    n
+}
+
+pub fn Trip.tale(t: Trip) -> Tale {
+    let snags: Vec<Snag> = []
+    for q in t.b.snags { snags.push(Snag { kind: q.kind.clone(), x: q.x, z: q.z, gx: q.gx, gz: q.gz, t: q.t }) }
+    Tale { seed: t.seed, home: t.s.phase == .Won, here: t.here == t.from && !t.b.moved_on, x: t.s.me.x, z: t.s.me.z, time: t.s.t, cause: t.s.tally.cause.clone(), found: t.b.found, kills: t.s.tally.kills, came: t.came, snags: move snags, pins: t.watch.pins.clone() }
+}

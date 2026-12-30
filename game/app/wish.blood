@@ -1,0 +1,401 @@
+/// An area in words: "thick palms, two auditors, an old camp" becomes things that stand in the area somebody drew round.
+/// A small reader with a list of words, no more: what it made of them is shown before anything is laid, and so is any word it does not know.
+/// What is laid keeps off roads, walls, doors and water as the brushes do, stands clear of what is there, and thins towards the edge.
+namespace app
+
+priv const W_GROW: u32 = 0
+priv const W_MIX: u32 = 1
+priv const W_PROP: u32 = 2
+priv const W_SPOT: u32 = 3
+priv const W_KEG: u32 = 4
+priv const W_FOE: u32 = 5
+priv const W_GANG: u32 = 6
+priv const W_AIR: u32 = 7
+priv const W_WORN: u32 = 8
+priv const W_OPEN: u32 = 9
+priv const W_BARE: u32 = 10
+priv const W_SCENE: u32 = 11
+priv const W_WALK: u32 = 12
+
+/// Each word it knows, one of a thing: which of the above, and its number there.
+priv const NOUNS: [(str, u32, u32); 192] = [
+    ("palm", 0, 0), ("coconut", 0, 0), ("tree", 0, 1), ("takamaka", 0, 1), ("ebony", 0, 2), ("filao", 0, 3), ("pine", 0, 3), ("casuarina", 0, 3), ("bush", 0, 4),
+    ("shrub", 0, 4), ("hedge", 0, 4), ("fern", 0, 5), ("weed", 0, 5), ("bracken", 0, 5), ("grass", 0, 5), ("rock", 0, 6), ("stone", 0, 6), ("pebble", 0, 6),
+    ("boulder", 0, 7), ("basalt", 0, 7), ("cane", 0, 8), ("sugarcane", 0, 8), ("stump", 0, 36), ("log", 0, 48), ("driftwood", 0, 48), ("trunk", 0, 48), ("traveller", 0, 35),
+    ("undergrowth", 1, 0), ("scrub", 1, 0), ("overgrowth", 1, 0), ("thicket", 1, 0), ("plant", 1, 0), ("vegetation", 1, 0), ("greenery", 1, 0), ("wood", 1, 1), ("woodland", 1, 1),
+    ("forest", 1, 1), ("jungle", 1, 1), ("grove", 1, 1), ("mangrove", 1, 5), ("rockery", 1, 4), ("scree", 1, 4), ("junk", 1, 7), ("clutter", 1, 7), ("rubbish", 1, 7),
+    ("store", 1, 7), ("supplies", 1, 7), ("crate", 2, 9), ("box", 2, 9), ("stack", 2, 10), ("barrel", 2, 11), ("cask", 2, 11), ("sandbag", 2, 12), ("bag", 2, 12),
+    ("cover", 2, 12), ("fence", 2, 13), ("fencing", 2, 13), ("cartwreck", 2, 14), ("wreck", 2, 14), ("wreckage", 2, 14), ("cart", 2, 41), ("wagon", 2, 41), ("boat", 2, 15),
+    ("canoe", 2, 15), ("lamp", 2, 16), ("lantern", 2, 16), ("light", 2, 16), ("torch", 2, 16), ("sign", 2, 17), ("signpost", 2, 17), ("table", 2, 18), ("bed", 2, 19),
+    ("bunk", 2, 19), ("shelf", 2, 20), ("shelves", 2, 20), ("vat", 2, 22), ("workbench", 2, 27), ("bench", 2, 27), ("chest", 2, 28), ("bell", 2, 29), ("stove", 2, 34),
+    ("barrier", 2, 37), ("roadblock", 2, 37), ("tent", 2, 38), ("flag", 2, 39), ("counter", 2, 42), ("board", 2, 43), ("noticeboard", 2, 43), ("remains", 2, 46), ("bone", 2, 46),
+    ("skeleton", 2, 46), ("cannon", 2, 55), ("sheaf", 2, 60), ("sheaves", 2, 60), ("loot", 3, 0), ("searchable", 3, 0), ("goods", 3, 0), ("locker", 3, 1), ("drawer", 3, 2),
+    ("strongbox", 3, 3), ("safe", 3, 3), ("treasure", 3, 3), ("cabinet", 3, 4), ("keg", 4, 0), ("powder", 4, 0), ("explosive", 4, 0), ("gunpowder", 4, 0), ("clerk", 5, 0),
+    ("rat", 5, 0), ("auditor", 5, 1), ("sniper", 5, 1), ("macaque", 5, 2), ("monkey", 5, 2), ("ape", 5, 2), ("bailiff", 5, 3), ("boar", 5, 3), ("pig", 5, 3),
+    ("tracker", 5, 6), ("mongoose", 5, 6), ("guard", 6, 0), ("enemy", 6, 0), ("staff", 6, 0), ("soldier", 6, 0), ("foe", 6, 0), ("people", 6, 0), ("post", 6, 7),
+    ("squad", 6, 7), ("patrol", 6, 8), ("gang", 6, 9), ("warm", 7, 0), ("dusty", 7, 0), ("golden", 7, 0), ("hot", 7, 0), ("sunny", 7, 0), ("cool", 7, 1),
+    ("misty", 7, 1), ("foggy", 7, 1), ("cold", 7, 1), ("hazy", 7, 1), ("mist", 7, 1), ("fog", 7, 1), ("haze", 7, 1), ("dark", 7, 2), ("gloomy", 7, 2),
+    ("dim", 7, 2), ("eerie", 7, 2), ("spooky", 7, 2), ("creepy", 7, 2), ("shady", 7, 2), ("gloom", 7, 2), ("clear", 7, 3), ("worn", 8, 0), ("abandoned", 8, 0),
+    ("ruined", 8, 0), ("overgrown", 8, 0), ("old", 8, 0), ("derelict", 8, 0), ("wild", 8, 0), ("broken", 8, 0), ("decayed", 8, 0), ("forgotten", 8, 0), ("neglected", 8, 0),
+    ("clearing", 9, 0), ("opening", 9, 0), ("bare", 10, 0), ("empty", 10, 0), ("patrolling", 12, 0), ("walking", 12, 0), ("checkpoint", 11, 0), ("camp", 11, 1), ("campsite", 11, 1),
+    ("ambush", 11, 10), ("shrine", 11, 11), ("altar", 11, 11), ("lookout", 11, 12), ("survey", 11, 12), ("hospital", 11, 9), ("infirmary", 11, 9), ("hoard", 11, 8), ("still", 11, 7),
+    ("distillery", 11, 7), ("lunch", 11, 6), ("picnic", 11, 6), ("shipwreck", 11, 5), ("castaway", 11, 5), ("ashore", 11, 5), ("magazine", 11, 13), ("kitchen", 11, 14), ("raft", 11, 15),
+    ("laststand", 11, 4), ("battle", 11, 4), ("skirmish", 11, 4),
+]
+
+/// Said in more than one word, and what that is in one.
+priv const PHRASES: [(str, str); 31] = [
+    ("palm trees", "palms"), ("palm tree", "palm"), ("ebony trees", "ebony"), ("ebony tree", "ebony"), ("filao trees", "filaos"), ("filao tree", "filao"), ("pine trees", "pines"), ("sugar cane", "cane"),
+    ("powder barrels", "kegs"), ("powder barrel", "keg"), ("powder store", "magazine"), ("stacks of crates", "stacks"), ("stack of crates", "stack"), ("broken carts", "wrecks"), ("broken cart", "wreck"), ("broken-down", "broken"),
+    ("lots of", "many"), ("a lot of", "many"), ("plenty of", "many"), ("full of", "many"), ("loads of", "many"), ("a few", "few"), ("a couple of", "two"), ("a dozen", "twelve"), ("a pair of", "two"),
+    ("last stand", "laststand"), ("washed ashore", "ashore"), ("notice board", "noticeboard"), ("field hospital", "hospital"), ("on patrol", "patrolling"), ("dug in", "sandbags"),
+]
+priv const COUNTS: [str; 13] = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
+priv const PLENTY: [str; 10] = ["many", "thick", "dense", "heavy", "packed", "lush", "deep", "crowded", "loads", "tons"]
+priv const SPARSE: [str; 9] = ["few", "thin", "sparse", "scattered", "light", "some", "bit", "little", "odd"]
+priv const WORTHY: [(str, u32); 8] = [("poor", 0), ("cheap", 0), ("good", 2), ("rich", 2), ("valuable", 2), ("best", 3), ("rare", 3), ("precious", 3)]
+/// Words that change nothing.
+priv const FILLERS: [str; 58] = [
+    "a", "an", "the", "and", "with", "of", "in", "on", "at", "to", "by", "it", "is", "are", "be", "that", "this", "there", "here", "like", "very", "really", "quite", "area", "place", "spot", "bit", "make", "put", "add", "want", "i",
+    "should", "please", "lots", "all", "around", "round", "between", "under", "over", "among", "beside", "near", "through", "for", "from", "looks", "look", "feel", "feels", "just", "also", "more", "other", "where", "its", "surrounded",
+]
+/// To begin from, and for whoever has no keyboard at hand.
+priv const SAYINGS: [str; 8] = [
+    "Thick palms with ferns and rocks", "An overgrown camp with two clerks", "Dark woodland, one auditor", "Abandoned stores, a good crate", "Misty mangroves", "A clearing in the woods with a shrine", "Sandbags, barrels and four guards", "A few rocks and scattered bushes",
+]
+priv const B_SAYING: u32 = 4174
+priv const B_AGAIN: u32 = 4205
+
+/// Things that are counted rather than sown.
+@derive(Copy)
+pub struct Count { pub sort: u32, pub kind: u32, pub n: u32, pub tier: u32 }
+
+/// What was asked for, as it was understood.
+pub struct Wish {
+    /// What grows, how much of each, how far apart and how thick.
+    pub grow: Vec<(u32, f32)>, pub gap: f32, pub thick: f32
+    pub put: Vec<Count>, pub scenes: Vec<u64>
+    /// Air of its own, or below nothing. Is it cleared first, worn, open in the middle, and do its staff walk about?
+    pub air: i32, pub bare: bool, pub worn: bool, pub open: bool, pub walk: bool
+    /// In words what it heard, and the words it does not know.
+    pub heard: Vec<str>, pub missed: Vec<str>
+}
+
+pub fn Wish.empty(w: Wish) -> bool { w.heard.len() == 0 }
+
+priv fn less_end(s: str, k: u64) -> str { let q: str = s[0..s.len() - k]; q.clone() }
+
+/// One of a thing, whatever its ending.
+priv fn single(word: str) -> str {
+    let n = word.len()
+    if n > 4 && word.ends_with("ies") { return "${less_end(word, 3)}y" }
+    if n > 4 && (word.ends_with("shes") || word.ends_with("ches") || word.ends_with("xes")) { return less_end(word, 2) }
+    if n > 3 && word.ends_with("s") && !word.ends_with("ss") { return less_end(word, 1) }
+    word.clone()
+}
+
+/// All of `from` in a text for `to`, only where whole words are meant.
+priv fn swapped(text: str, from: str, to: str) -> str {
+    let (n, m) = (text.len(), from.len())
+    let out: Vec<u8> = []
+    let i: u64 = 0
+    while i < n {
+        let hit = i + m <= n && (i == 0 || text.byte(i - 1) == ' ') && (i + m == n || text.byte(i + m) == ' ')
+        if hit { for k in 0..m { if text.byte(i + k) != from.byte(k) { hit = false; break } } }
+        if hit { for k in 0..to.len() { out.push(to.byte(k)) }; i += m } else { out.push(text.byte(i)); i += 1 }
+    }
+    std.text.from_utf8_lossy(out)
+}
+
+priv fn tally_of(n: u32, what: str) -> str { if n == 1 { what.clone() } else { "$n x $what" } }
+
+pub fn read_wish(say: str) -> Wish {
+    let w = Wish { grow: [], gap: 1.7, thick: 1.0, put: [], scenes: [], air: -1, bare: false, worn: false, open: false, walk: false, heard: [], missed: [] }
+    // A comma or a full stop stands as a word of its own.
+    let raw: Vec<u8> = []
+    let low = plain(say)
+    for i in 0..low.len() { let c = low.byte(i); if c == ',' || c == '.' { raw.push(' '); raw.push(','); raw.push(' ') } else { raw.push(c) } }
+    let text: str = std.text.from_utf8_lossy(raw)
+    for p in PHRASES { text = swapped(text, p.0, p.1) }
+    let words: Vec<str> = []
+    for q in text.split(" ") { if q.len() > 0 { words.push(q.clone()) } }
+    // What was said on the way to the next thing: how many, how much, how good, and whether not at all.
+    let (n, much, tier, not): (i32, f32, i32, bool) = (-1, -1.0, -1, false)
+    let barred: Vec<(u32, u32)> = []
+    for word in words {
+        if word == "," { n = -1; much = -1.0; tier = -1; not = false; continue }
+        if word == "no" || word == "without" || word == "not" { not = true; continue }
+        let known = false
+        for k in 1..13u64 { if COUNTS[k] == word { n = k.to_i32(); known = true } }
+        if word.len() < 3 && word.byte(0) >= '0' && word.byte(0) <= '9' { let v = 0i32; for k in 0..word.len() { if word.byte(k) >= '0' && word.byte(k) <= '9' { v = v * 10 + (word.byte(k) - '0').to_i32() } }; n = if v > 12 { 12 } else { v }; known = true }
+        for q in PLENTY { if q == word { much = 6.0; known = true } }
+        for q in SPARSE { if q == word { much = 1.2; known = true } }
+        for q in WORTHY { if q.0 == word { tier = q.1.to_i32(); known = true } }
+        if known { continue }
+        let one = single(word)
+        let at: i64 = -1
+        for k in 0..NOUNS.len() { if NOUNS[k].0 == word || NOUNS[k].0 == one { at = k.to_i64(); break } }
+        if at < 0 { if !listed_in(FILLERS, word) && !w.missed.contains(word) { w.missed.push(word.clone()) }; continue }
+        let (_name, what, num) = NOUNS[at.to_u64()]
+        if not {
+            barred.push((what, num))
+            if what == W_GROW || what == W_MIX { w.bare = true }
+            continue
+        }
+        // Two is two; more than one without a number is three, and a few or many are what they are.
+        let many = one != word
+        let count: u32 = if n >= 0 { n.to_u32() } else if much > 3.0 { 7 } else if many || much > 0.0 { 3 } else { 1 }
+        let share: f32 = if much > 0.0 { much } else { 3.0 }
+        if (what == W_GROW || what == W_MIX) && much > 0.0 { w.thick = if much > 3.0 { 1.7 } else if w.grow.len() == 0 { 0.5 } else { w.thick } }
+        match what {
+            W_GROW => {
+                w.grow.push((num, share))
+                // A tree alone on bare ground looks set down a minute ago.
+                if tall_plant(num) { w.grow.push((5, share * 0.7)); w.grow.push((4, share * 0.35)) }
+                w.heard.push(piece_name(blank_change(sim.S_PROP, num)))
+            }
+            W_MIX => { let (name, _g, of) = mixture_of(num); for q in of { w.grow.push((q.0, q.1 * share / 6.0)) }; w.heard.push(name) }
+            W_PROP => if num == 9 && tier >= 0 || num == 28 && tier >= 0 { w.put.push(Count { sort: sim.S_SPOT, kind: 0, n: std.num.min(count, 6), tier: tier.to_u32() }); w.heard.push("${tally_of(std.num.min(count, 6), piece_name(blank_change(sim.S_SPOT, 0)))}, ${if tier > 2 { "the best" } else if tier > 1 { "good" } else { "poor" }}") } else { w.put.push(Count { sort: sim.S_PROP, kind: num, n: count, tier: 1 }); w.heard.push(tally_of(count, piece_name(blank_change(sim.S_PROP, num)))) }
+            W_SPOT => { let c = Count { sort: sim.S_SPOT, kind: num, n: std.num.min(count, 6), tier: if tier >= 0 { tier.to_u32() } else if num == 3 { 3 } else { 1 } }; w.put.push(c); w.heard.push(tally_of(c.n, piece_name(blank_change(sim.S_SPOT, num)))) }
+            W_KEG => { w.put.push(Count { sort: sim.S_KEG, kind: 0, n: std.num.min(count, 6), tier: 1 }); w.heard.push(tally_of(std.num.min(count, 6), "Powder barrel")) }
+            W_FOE => { w.put.push(Count { sort: sim.S_FOE, kind: sim.MIX_ONE + num, n: count, tier: 1 }); w.heard.push(tally_of(count, foe_name(num))) }
+            W_GANG => { let k = if n > 0 || much > 0.0 { count } else { 3 }; w.put.push(Count { sort: sim.S_FOE, kind: num, n: k, tier: 1 }); if num == sim.MIX_ROUND { w.walk = true }; w.heard.push(tally_of(k, "staff")) }
+            W_AIR => { w.air = num.to_i32(); w.heard.push("${AIRS[num.to_u64()]} air") }
+            W_WORN => { if !w.worn { w.worn = true; w.heard.push("Worn, with weeds") } }
+            W_OPEN => { if !w.open { w.open = true; w.heard.push("Open in the middle") } }
+            W_BARE => { if !w.bare { w.bare = true; w.heard.push("Cleared first") } }
+            W_SCENE => { w.scenes.push(num.to_u64()); w.heard.push("Scene: ${FIRST_STAMPS[num.to_u64()].0}") }
+            _ => { if !w.walk { w.walk = true; w.heard.push("Walking about") } }
+        }
+        n = -1
+        much = -1.0
+        tier = -1
+    }
+    if barred.len() > 0 { w.heard.push(if w.bare { "No plants" } else { "Not what you ruled out" }) }
+    let (sum, gaps): (f32, f32) = (0.0, 0.0)
+    for q in w.grow { sum += q.1; gaps += q.1 * room_for(q.0) }
+    if sum > 0.0 { w.gap = gaps / sum }
+    w
+}
+
+priv fn listed_in(list: [str], word: str) -> bool { for q in list { if q == word { return true } }; false }
+priv fn room_for(kind: u32) -> f32 { if kind == 8 { 0.95 } else if tall_plant(kind) { 2.7 } else if kind == 7 || kind == 48 { 2.4 } else { 1.5 } }
+
+// ── laying it ───────────────────────────────────────────────────────────────────
+
+/// Round the area once: what was said is laid in it.
+pub fn App.lay_words(mut a: App) {
+    let way = halved(a.make.paint.way, 40)
+    a.wipe_brush()
+    if way.len() < 6 || spread(way) < 12.0 { a.dev.said = "Hold and draw all the way round the area"; return }
+    if spread(way) > 2600.0 { a.dev.said = "That is too much at once. Fifty by fifty metres is the most."; return }
+    a.make.paint.round = way
+    a.make.paint.salt = 0
+    a.fill_round()
+}
+
+/// The same words in the same area, laid out differently.
+pub fn App.another_way(mut a: App) {
+    if !a.may_vary() { return }
+    a.undo_build(false)
+    a.make.paint.salt += 1
+    a.fill_round()
+}
+/// Is the last thing that was done to this draft the filling of an area?
+pub fn App.may_vary(a: App) -> bool { a.make.paint.round.len() > 0 && a.make.before.len() > 0 && a.make.paint.filled == list_no(a.make.shed.drafts[a.make.at].changes) }
+
+/// Square metres inside an outline.
+pub fn spread(pts: Vec<f32>) -> f32 {
+    let n = pts.len() / 2
+    let sum: f32 = 0.0
+    for i in 0..n { let j = (i + 1) % n; sum += pts[i * 2] * pts[j * 2 + 1] - pts[j * 2] * pts[i * 2 + 1] }
+    sum.abs() * 0.5
+}
+
+/// How far inside an outline: metres to the nearest side of it.
+priv fn depth(pts: Vec<f32>, x: f32, z: f32) -> f32 {
+    let n = pts.len() / 2
+    let d: f32 = 99.0
+    for i in 0..n {
+        let j = (i + 1) % n
+        let (ax, az) = (pts[i * 2], pts[i * 2 + 1])
+        let (dx, dz) = (pts[j * 2] - ax, pts[j * 2 + 1] - az)
+        let l = dx * dx + dz * dz
+        let t = if l < 0.0001 { 0.0 } else { sim.sat(((x - ax) * dx + (z - az) * dz) / l) }
+        d = sim.minf(d, sim.dist(x, z, ax + dx * t, az + dz * t))
+    }
+    d
+}
+
+/// May it stand here? A way may be stood on by what bars it.
+priv fn fits_here(w: sim.World, c: sim.Change) -> bool {
+    let kind = if c.sort == sim.S_PROP { c.kind } else if c.sort == sim.S_FOE { 5 } else { 9 }
+    let why = no_room(w, kind, c.x, c.z)
+    why == 0 || why == 1 && (c.sort == sim.S_FOE || c.sort == sim.S_PROP && (c.kind == 37 || c.kind == 14 || c.kind == 48))
+}
+
+/// Something that is new, as far as the next one has to mind it.
+priv fn mind(mut w: sim.World, c: sim.Change) { if c.sort == sim.S_PROP { stand_down(mut w, c) } else if c.sort != sim.S_FOE { w.solids.push(sim.Solid { x: c.x, z: c.z, hx: 0.0, hz: 0.0, r: 0.6, h: 1.0 }) } }
+
+priv fn App.fill_round(mut a: App) {
+    let wish = read_wish(a.make.paint.say)
+    if wish.empty() { a.dev.said = "Say first what it should be like"; return }
+    let pts = a.make.paint.round.clone()
+    let i = a.make.at
+    let salt = 4000 + a.make.paint.salt * 16
+    let n = pts.len() / 2
+    let (x0, x1, z0, z1): (f32, f32, f32, f32) = (99.0, -99.0, 99.0, -99.0)
+    for k in 0..n { x0 = sim.minf(x0, pts[k * 2]); x1 = sim.maxf(x1, pts[k * 2]); z0 = sim.minf(z0, pts[k * 2 + 1]); z1 = sim.maxf(z1, pts[k * 2 + 1]) }
+    let (mx, mz) = ((x0 + x1) * 0.5, (z0 + z1) * 0.5)
+    let reach = (spread(pts) / sim.PI).sqrt()
+    let off: Vec<sim.Change> = []
+    let new: Vec<sim.Change> = []
+    if wish.bare || wish.open {
+        for c in a.pieces_near(mx, mz, sim.maxf(x1 - x0, z1 - z0) * 0.5 + 0.5) {
+            if c.sort == sim.S_PROP && is_plant(c.kind) && within(pts, c.x, c.z) && (wish.bare || depth(pts, c.x, c.z) > reach * 0.35) { off.push(c.clone()) }
+        }
+    }
+    if wish.worn && !wish.bare {
+        a.wipe_brush()
+        let was = a.make.paint.what
+        a.make.paint.what = 9
+        a.dab_on(mx, mz, sim.dist(x0, z0, x1, z1) * 0.5)
+        a.make.paint.what = was
+        for c in a.make.paint.off { if within(pts, c.x, c.z) { let known = false; for q in off { if q.x == c.x && q.z == c.z { known = true } }; if !known { off.push(c.clone()) } } }
+        for c in a.make.paint.wet { if within(pts, c.x, c.z) { new.push(c.clone()) } }
+        a.wipe_brush()
+    }
+    if a.make.shed.drafts[i].changes.len() + off.len() + new.len() >= DRAFT_FULL { a.dev.said = "That is as much as one draft holds."; return }
+    a.step()
+    a.strike(off)
+    let w = sim.world_of(a.make.shed.drafts[i].map)
+    let _ = w.redo(a.make.shed.drafts[i].changes)
+    for c in new { mind(mut w, c) }
+    let refused: u32 = 0
+    // Scenes first, for they need the most room: where and which way round most of it fits.
+    for k in 0..wish.scenes.len() {
+        let parts = ready_parts(wish.scenes[k])
+        let (best, bx, bz, bt): (u64, f32, f32, f32) = (0, mx, mz, 0.0)
+        for j in 0..40i32 {
+            let far = if j < 4 && k == 0 { 0.0 } else { 1.0 }
+            let x = sim.mix(mx, x0 + sim.hash2(j, k.to_i32(), salt) * (x1 - x0), far)
+            let z = sim.mix(mz, z0 + sim.hash2(j, k.to_i32(), salt + 1) * (z1 - z0), far)
+            if !within(pts, x, z) { continue }
+            let turn = ((j.to_u32() + salt / 16) % 4).to_f32() * sim.PI * 0.5
+            let good: u64 = 0
+            for p in parts { let c = set_round(p, x, z, turn); if within(pts, c.x, c.z) && fits_here(w, c) { good += 1 } }
+            if good > best { best = good; bx = x; bz = z; bt = turn }
+        }
+        if best == 0 { refused += parts.len().to_u32(); continue }
+        let set: Vec<sim.Change> = []
+        for p in parts { let c = set_round(p, bx, bz, bt); if fits_here(w, c) { set.push(c) } else { refused += 1 } }
+        for c in set { mind(mut w, c); new.push(c.clone()) }
+    }
+    // Then what was counted, each as far from the others as chance allows.
+    for q in 0..wish.put.len() {
+        let c = wish.put[q]
+        let left = c.n
+        let k: i32 = 0
+        while left > 0 {
+            k += 1
+            let set = sim.Change { tier: c.tier, ..blank_change(c.sort, c.kind) }
+            let some: u32 = 1
+            if c.sort == sim.S_FOE { some = std.num.min(left, if c.kind >= sim.MIX_ONE { 2 } else { 4 }); set.tier = some; set.s = 0.7 }
+            let far: f32 = -1.0
+            let (bx, bz): (f32, f32) = (0.0, 0.0)
+            for j in 0..24i32 {
+                let (u, v) = (sim.hash2(j + k * 40, q.to_i32(), salt + 2), sim.hash2(j + k * 40, q.to_i32(), salt + 3))
+                set.x = sim.mix(x0, x1, u)
+                set.z = sim.mix(z0, z1, v)
+                if !within(pts, set.x, set.z) || !fits_here(w, set) { continue }
+                let d: f32 = 8.0
+                for o in new { if !(o.sort == sim.S_PROP && is_plant(o.kind)) { d = sim.minf(d, sim.dist(o.x, o.z, set.x, set.z)) } }
+                if d > far { far = d; bx = set.x; bz = set.z }
+            }
+            left -= some
+            if far < 0.0 { refused += some; continue }
+            set.x = bx
+            set.z = bz
+            set.yaw = if sim.keeps_square(c.sort, c.kind) { (sim.hash2(k, q.to_i32(), salt + 4) * 4.0).floor() * sim.PI * 0.5 } else { sim.hash2(k, q.to_i32(), salt + 4) * sim.TAU - sim.PI }
+            if c.sort == sim.S_FOE && (wish.walk || c.kind == sim.MIX_ROUND) {
+                // A round of the area, a little inside its edge.
+                for e in 1..5u64 { let at = e * n / 5; set.beat.push(sim.mix(pts[at * 2], mx, 0.3)); set.beat.push(sim.mix(pts[at * 2 + 1], mz, 0.3)) }
+            }
+            mind(mut w, set)
+            new.push(set)
+        }
+    }
+    // And last what grows, between it all.
+    let grown: u32 = 0
+    if wish.grow.len() > 0 {
+        let g = wish.gap / wish.thick.sqrt()
+        let all: f32 = 0.0
+        for q in wish.grow { all += q.1 }
+        for j in (z0 / g).floor().to_i32()..=(z1 / g).ceil().to_i32() {
+            for k in (x0 / g).floor().to_i32()..=(x1 / g).ceil().to_i32() {
+                // Where the first place will not do, a few more round it are tried, so that a crowded spot still gets what was asked for.
+                for t in 0..6u32 {
+                    let more = salt + t * 1009
+                    let loose = if t == 0 { 0.8f32 } else { 1.3 }
+                    let px = (k.to_f32() + (sim.hash2(k, j, more + 5) - 0.5) * loose) * g
+                    let pz = (j.to_f32() + (sim.hash2(k, j, more + 6) - 0.5) * loose) * g
+                    if !within(pts, px, pz) { continue }
+                    let deep = depth(pts, px, pz)
+                    if wish.open && deep > reach * 0.35 { continue }
+                    if sim.hash2(k, j, salt + 7) > 0.35 * wish.thick + 0.6 * sim.smooth(0.0, 3.0, deep) { break }
+                    let roll = (sim.hash2(k, j, salt + 8) * 0.6 + sim.fbm(px * 0.21, pz * 0.21, salt) * 0.8).fract() * all
+                    let kind = wish.grow[wish.grow.len() - 1].0
+                    for q in wish.grow { if roll < q.1 { kind = q.0; break }; roll -= q.1 }
+                    let c = sim.Change { x: px, z: pz, s: 0.8 + sim.hash2(k, j, salt + 9) * 0.5, yaw: sim.hash2(k, j, salt + 10) * sim.TAU - sim.PI, v: sim.hash2(k, j, salt + 11), ..blank_change(sim.S_PROP, kind) }
+                    if !is_plant(kind) { c.s = 1.0; if sim.keeps_square(sim.S_PROP, kind) { c.yaw = (sim.hash2(k, j, salt + 10) * 4.0).floor() * sim.PI * 0.5 } }
+                    if no_room(w, kind, px, pz) != 0 { continue }
+                    let near = false
+                    // A palm may stand among bushes; only what is as big as it needs the whole gap.
+                    for q in new { let d = if is_plant(q.kind) && q.sort == sim.S_PROP { g * 0.5 } else { sim.minf(g * 0.5, 1.2) }; if sim.dist(q.x, q.z, px, pz) < d { near = true; break } }
+                    if !near {
+                        let low = if tall_plant(kind) { 0.5f32 } else { sim.minf(g * 0.5, 0.9) }
+                        for q in w.props { let o = sim.kind_no(q.kind); let d = if tall_plant(o) { g * 0.5 } else { low }; if (q.x - px).abs() < d && (q.z - pz).abs() < d { near = true; break } }
+                    }
+                    if near { continue }
+                    mind(mut w, c)
+                    new.push(c)
+                    grown += 1
+                    break
+                }
+            }
+        }
+    }
+    if wish.air >= 0 { new.push(sim.Change { x: mx, z: mz, s: 0.9, tier: sim.clampf(reach * 1.15, 3.0, 24.0).to_u32(), ..blank_change(sim.S_MOOD, wish.air.to_u32()) }) }
+    let laid: u64 = 0
+    for c in new { if a.make.shed.drafts[i].changes.len() < DRAFT_FULL { a.make.shed.drafts[i].changes.push(c.clone()); laid += 1 } }
+    a.make.paint.filled = list_no(a.make.shed.drafts[i].changes)
+    a.dev.said = if laid < new.len() { "Only $laid of ${new.len()} fitted: one draft holds $DRAFT_FULL changes." } else { "$laid laid out${if off.len() > 0 { ", ${off.len()} cleared" } else { "" }}${if refused > 0 { ", $refused had no room" } else { "" }}${if wish.grow.len() > 0 && grown == 0 { ", no room to grow anything" } else { "" }}." }
+    a.again()
+    a.ui.clicks.push(2)
+}
+
+// ── its leaf of the brushes ─────────────────────────────────────────────────────
+
+pub fn App.words_leaf(mut a: App, x: f32, top: f32, iw: f32, foot: f32) {
+    let small = a.ui.small
+    let y = top
+    if a.ui.dev != .Pad { a.text_box(rect(x, y, iw, 38.0)); y += 46.0 }
+    let floor = foot - 38.0
+    if a.ui.button(B_AGAIN, rect(x, floor, iw, 38.0), "Another way", LEAF, a.may_vary()) { a.another_way(); return }
+    let size: f32 = if small { 14.0 } else { 15.0 }
+    let wish = read_wish(a.make.paint.say)
+    if !wish.empty() || wish.missed.len() > 0 {
+        let heard = ""
+        for q in wish.heard { heard = if heard.len() == 0 { q.clone() } else { "$heard, $q" } }
+        if heard.len() > 0 { y += a.ui.para(BODY, size, x + 2.0, y + 8.0, iw - 4.0, "Read as: $heard", CREAM, 1.0) + 6.0 }
+        let missed = ""
+        for q in wish.missed { missed = if missed.len() == 0 { q.clone() } else { "$missed, $q" } }
+        if missed.len() > 0 { y += a.ui.para(BODY, size, x + 2.0, y + 8.0, iw - 4.0, "Not known: $missed", GOLD, 1.0) + 10.0 }
+        if !wish.empty() { a.ui.text(BODY, size, x + 2.0, y + 9.0, "Now draw round the area.", LEAF, 1.0, .Left); y += 24.0 }
+    } else { a.ui.text(BODY, size, x + 2.0, y + 9.0, a.ui.fit(BODY, size, "Say what it should be like, or take one:", iw), DIM, 1.0, .Left); y += 24.0 }
+    for k in 0..SAYINGS.len() {
+        if y + 36.0 > floor - 6.0 { break }
+        if a.build_row(B_SAYING + k.to_u32(), rect(x, y, iw, 34.0), SAYINGS[k], "", a.make.paint.say == SAYINGS[k]) { a.make.paint.say = SAYINGS[k].clone(); a.wiki.rev += 1; a.make.paint.what = DO_WORDS; a.dev.tool = BRUSH; if a.ui.dev == .Pad { a.make.panel = 0; a.dev_fresh() }; return }
+        y += 38.0
+    }
+}

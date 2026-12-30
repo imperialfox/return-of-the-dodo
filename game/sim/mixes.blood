@@ -11,10 +11,13 @@ pub const MIX_ROUND: u32 = 8
 pub const MIX_GANG: u32 = 9
 /// A Tracker, with a clerk behind it.
 pub const MIX_TRAIL: u32 = 10
+/// From here on, only the one kind: this and its number.
+pub const MIX_ONE: u32 = 100
 
 /// The `k`th of the staff at a post with this mix.
 pub fn staff_of(mix: u32, k: u64) -> u32 {
-    if mix == 1 { if k == 1 { AUDITOR } else { CLERK } }
+    if mix >= MIX_ONE { mix - MIX_ONE }
+    else if mix == 1 { if k == 1 { AUDITOR } else { CLERK } }
     else if mix == 2 { MACAQUE }
     else if mix == 3 { BOAR }
     else if mix == 4 { if k == 0 { FACTOR } else { CLERK } }
