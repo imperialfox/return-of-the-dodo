@@ -160,6 +160,9 @@ pub struct Scene {
     /// Seconds of aiming, or below 0 since; and how far the edges have closed in.
     aimed: f32
     pub focus: f32
+    /// How far they have closed in because it is in tall cane, and how much of that a boss's own dark edges leave.
+    pub grass: f32
+    pub open: f32
     pub rim: f32
     /// From the command line, for the test room: how big the dodo is drawn, and whether it sees in the dark.
     pub dodo_size: f32
@@ -244,13 +247,14 @@ pub struct Scene {
 
 /// The most light the edges lose while the dodo aims.
 const AIM_EDGE: f32 = 0.34
+const CANE_EDGE: f32 = 0.72
 pub const FRAME: u64 = 104
 pub const RAYS: u64 = 256
 
 pub fn Scene.new() -> Scene {
     Scene {
         stills: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, mood: NO_MOOD, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
-        hues: [0, 1, 2, 3], locked: false, antics: SOBER, swell: 1.0, rounds: [1.0; 4], nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, peer: (0.0, 0.0), face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, falls: [], gasps: [], drift_x: (0.0, 0.0), drift_z: (0.0, 0.0), plump: 0.0, kin: [sim.USUAL, sim.USUAL, sim.USUAL, sim.USUAL], own: sim.USUAL, push: 0.0, push_yaw: 0.0, dip: (0.0, 0.0), heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], grand: NO_GRAND, cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, woke: ALL_LIT, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, drops: 3, ribbons: true, warm: [], rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
+        hues: [0, 1, 2, 3], locked: false, antics: SOBER, swell: 1.0, rounds: [1.0; 4], nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, peer: (0.0, 0.0), face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, falls: [], gasps: [], drift_x: (0.0, 0.0), drift_z: (0.0, 0.0), plump: 0.0, kin: [sim.USUAL, sim.USUAL, sim.USUAL, sim.USUAL], own: sim.USUAL, push: 0.0, push_yaw: 0.0, dip: (0.0, 0.0), heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], grand: NO_GRAND, cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, woke: ALL_LIT, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, drops: 3, ribbons: true, warm: [], rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, grass: 0.0, open: 1.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], dropped: [], cast_i: 0, rocks: [], stop: 0.0, stop_rest: 0.0, jostles: [], squeaks: [], loose: 0, pop_for: 6.0, squeak_for: 0.0, roosts: [], flushed: 0.0, knocks: [], fun: no_fun(), struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, blow: 0.0, blow_at: 0, blow_x: 0.0, blow_z: 0.0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], trails: no_trails(), dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
     }
@@ -595,6 +599,10 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     for i in 0..4u64 { c.frame[96 + i] = room[i] }
     c.frame[101] = sim.smooth(0.0, 1.0, c.focus)
     c.frame[102] = c.frame[101] * c.close * AIM_EDGE
+    // In tall cane they close in further and darker, whether it aims or not.
+    let deep = sim.smooth(0.0, 1.0, c.grass)
+    c.frame[101] = sim.maxf(c.frame[101], deep)
+    c.frame[102] = sim.maxf(c.frame[102], deep * c.open * CANE_EDGE)
     c.frame[100] = c.rim * (if c.calm { 0.7 } else { 0.8 + 0.2 * (c.time * 2.0).sin() })
 }
 
@@ -794,6 +802,9 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     let aims = s.phase == .Raid && s.me.ads > 0.6 && !s.me.dead
     c.aimed = if aims { sim.maxf(c.aimed, 0.0) + dt } else if c.aimed > 0.0 { 0.0 } else { c.aimed - dt }
     if aims && (c.aimed > c.patience || c.focus > 0.05) { c.focus = sim.minf(c.focus + dt * 2.2, 1.0) } else if !aims && c.aimed < -0.3 || s.phase != .Raid { c.focus = sim.maxf(c.focus - dt * 1.8, 0.0) }
+    // Slowly enough that a step in and out again hardly shows.
+    let deep = s.phase == .Raid && !s.me.dead && s.world.in_cane(s.me.x, s.me.z)
+    c.grass = if deep { sim.minf(c.grass + dt * 1.1, 1.0) } else if s.phase != .Raid { 0.0 } else { sim.maxf(c.grass - dt * 1.6, 0.0) }
     // Creeps in, and is gone as soon as the bleeding is.
     let bleeds = c.rims && s.phase == .Raid && s.me.bleed > 0.0 && !s.me.dead
     c.rim = if bleeds { sim.mix(c.rim, 1.0, sim.ease(3.0, dt)) } else { sim.maxf(c.rim - dt * 3.0, 0.0) }
