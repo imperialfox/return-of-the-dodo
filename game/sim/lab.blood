@@ -112,14 +112,16 @@ pub fn Sim.living(s: Sim) -> u32 {
     n
 }
 
-pub const CROWD: u32 = 40
+/// The most that live in the test room at once, and the most with the bodies counted in. Above some 120 a picture may soften or come late.
+pub const CROWD: u32 = 500
+pub const BODIES: u64 = 620
 
 /// One more enemy, somewhere open and not on top of the dodo.
 pub fn Sim.summon(mut s: Sim, kind: u32) -> bool {
     if !s.god || kind >= BREEDS.len().to_u32() { return false }
     // Bodies stay to be searched, so they count towards what the room will hold too.
     let out = s.world.outdoors()
-    if !out && s.living() >= CROWD || s.mobs.len() >= 160 { s.say(words.TEST_ROOM_FULL); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if !out && s.living() >= CROWD || s.mobs.len() >= BODIES { s.say(words.TEST_ROOM_FULL); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     for _try in 0..200u64 {
         // Out of doors, near enough to be met.
         let x = s.rng.range(-13.0, 13.0) + (if out { s.me.x } else { 0.0 })
