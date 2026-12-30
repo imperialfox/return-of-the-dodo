@@ -1,0 +1,39 @@
+/// The ring of a shot: how it grows with the distance, and that turning it stays where it belongs.
+namespace sim
+
+priv fn ring(d: f32) -> f32 { d * AIM.far(d) }
+
+test "a ring grows in step up close and ever less further off" {
+    assert AIM.far(2.0) == 1.0 && AIM.far(AIM.near) == 1.0
+    for i in 6..30u32 { let d = i.to_f32(); assert ring(d + 1.0) > ring(d) && ring(d + 1.0) - ring(d) < 1.0 }
+    assert ring(16.0) < 16.0 * 0.72
+    // The ends of the slider: straight on, and no growth at all.
+    assert (Aim { curve: 1.0, ..AIM }.far(20.0) - 1.0).abs() < 0.001
+    assert (Aim { curve: 0.0, ..AIM }.far(12.0) * 12.0 - AIM.near).abs() < 0.001
+}
+
+test "every round lands inside the ring that was drawn" {
+    let s = Sim.test_room(5)
+    s.pro.worn[0] = loaded(G_CARB, 1.0)
+    s.me.slot = 0
+    s.endless = true
+    for d in [4.0f32, 10.0, 18.0] {
+        s.me.aim_x = s.me.x + s.me.yaw.sin() * d
+        s.me.aim_z = s.me.z + s.me.yaw.cos() * d
+        let most = s.spread()
+        assert (most - s.spread_at(d)).abs() < 0.0001
+        for _i in 0..40u32 {
+            s.shots.clear()
+            s.fire(0, fitted(s.held()))
+            for b in s.shots { assert wrap_pi(yaw_of(b.dx, b.dz) - s.me.yaw).abs() <= most + 0.0001 }
+        }
+    }
+}
+
+test "what is turned in the tuning area is kept in a recording, and nowhere else is it turned" {
+    let s = Sim.test_room(5)
+    assert s.aim == AIM && !s.still_text().contains("\"aim\":{")
+    s.aim = Aim { hip: 1.5, ..AIM }
+    let t = from_still(s.still_text())
+    assert t is .Some(q) && q.aim.hip == 1.5
+}

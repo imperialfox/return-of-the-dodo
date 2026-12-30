@@ -12,6 +12,7 @@ pub fn App.panels(mut a: App) {
     // Nothing dims a picture that is being composed.
     if a.screen == .Photo { a.photo_panel(); return }
     if a.screen == .Colour { a.colour_panel(); return }
+    if a.screen == .Tune { a.tune_panel(); return }
     // Behind these the raid goes on and the dodo walks, so nothing dims it.
     a.peek.turn(a.ui.dt)
     // Nor behind a counter in the Nest, which is in pieces round whoever keeps it.
@@ -749,7 +750,10 @@ priv fn App.pause_panel(mut a: App) {
     if a.ui.button(603, rect(b.x + fw + 8.0, b.y + (bh + 8.0) * 3.0, fw, bh), "Full screen", INK2, true) { a.asks |= 16 }
     if a.wrong.can { if a.ui.button(609, rect(b.x + (tw + 8.0) * 2.0, b.y + (bh + 8.0) * 3.0, tw, bh), "That felt wrong", INK2, true) { a.open_wrong(); return } }
     if a.testing() && a.trying() {
-        if a.ui.button(607, rect(b.x, b.y + (bh + 8.0) * 4.0, b.w, bh), "Stop trying", INK2, true) { a.leave_lab() }
+        let tune = a.tuning()
+        // With a mouse they stand beside the game already.
+        if tune { if a.ui.button(SLIDERS_DOOR, rect(b.x, b.y + (bh + 8.0) * 4.0, hw, bh), "Sliders", GOLD, true) { a.tuner.hidden = false; a.open(if a.ui.dev == .Mouse { .Play } else { .Tune }); return } }
+        if a.ui.button(607, rect(if tune { b.x + hw + 8.0 } else { b.x }, b.y + (bh + 8.0) * 4.0, if tune { hw } else { b.w }, bh), "Stop trying", INK2, true) { a.leave_lab() }
         return
     }
     if a.testing() {

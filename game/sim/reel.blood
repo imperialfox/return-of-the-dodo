@@ -23,6 +23,7 @@ pub struct Still {
     pub daze: Option<f32>,
     pub toil: Option<f32>,
     pub cheat: Option<Cheat>,
+    pub aim: Option<Aim>,
     pub puts: Option<Vec<Put>>,
     pub bare: Option<bool>,
 }
@@ -42,6 +43,7 @@ pub fn Sim.still_text(s: Sim) -> str {
         daze: if s.daze > 0.0 { .Some(s.daze) } else { .None },
         toil: if s.toil > 0.0 { .Some(s.toil) } else { .None },
         cheat: if s.god { .Some(s.cheat) } else { .None },
+        aim: if s.aim != AIM { .Some(s.aim) } else { .None },
         puts: if s.puts.len() > 0 { .Some(s.puts.clone()) } else { .None },
         bare: if s.world.bare { .Some(true) } else { .None },
     })
@@ -118,6 +120,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     if got.rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam; s.snuffed = g.out(); s.barred = g.shut(); s.world.set_dents(g.dents) }
     s.horde = move shifts
     if got.cheat is .Some(c) { if got.god { s.cheat = c.sound() } }
+    if got.aim is .Some(q) { s.aim = q.sound() }
     if got.daze is .Some(q) { s.daze = clampf(q, 0.0, DAZE) }
     if got.toil is .Some(q) { s.toil = clampf(q, 0.0, 100.0 - TRUDGE_LEAVES) }
     if got.stun is .Some(q) { s.stun = clampf(q, 0.0, STUN_REST + STUN) }

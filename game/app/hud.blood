@@ -438,6 +438,7 @@ priv fn App.hud(mut a: App) {
         a.throws(my)
         a.watchers()
         a.spy_draw()
+        if a.tuning() { a.far_off() }
         a.vitals()
         if a.sim.host() >= 0 { a.guest_card() }
         if a.loose_pot() { a.pot_card() }
@@ -446,7 +447,8 @@ priv fn App.hud(mut a: App) {
         a.trial_sign()
         a.ask_up()
         a.pal_up()
-        if a.sim.toss <= 0.0 && !a.sim.sits_out(a.sim.home) && !a.lab.laying { a.reticle(my); a.streak_up(my) }
+        if a.sim.toss <= 0.0 && !a.sim.sits_out(a.sim.home) && !a.lab.laying && !a.at_sliders() { a.reticle(my); a.streak_up(my) }
+        a.sliders_up()
     } else {
         // At home the purse matters more than the pulse.
         let x = a.ui.l + 22.0
@@ -691,27 +693,13 @@ priv fn App.reticle(mut a: App, my: f32) {
     let d = sim.dist(at.x, at.z, a.sim.me.x, a.sim.me.z)
     let (gx, gz) = art.world_way(a.scene.turn, 1.0, 0.0)
     let (ex, _ey, _v) = a.place(at.x + gx, my + 0.72, at.z + gz)
-    let r = sim.clampf(a.sim.spread() * d * (ex - x), 5.0, 120.0) + a.sim.me.climb * 14.0
     let hex: u32 = if a.sim.me.reload > 0.0 { DIM } else { CREAM }
-    a.ui.fill(rect(x - 2.5, y - 2.5, 5.0, 5.0), 0x07100f, 0.7 * SHEER, 2.5)
-    a.ui.fill(rect(x - 1.5, y - 1.5, 3.0, 3.0), hex, SHEER, 1.5)
-    if armed {
-        for k in 0..4u32 {
-            let (sx, sy): (f32, f32) = if k == 0 { (1.0, 0.0) } else if k == 1 { (-1.0, 0.0) } else if k == 2 { (0.0, 1.0) } else { (0.0, -1.0) }
-            let l: f32 = 9.0
-            let bx = x + sx * (r + l * 0.5)
-            let by = y + sy * (r + l * 0.5)
-            let bw = if sx != 0.0 { l } else { 2.4 }
-            let bh = if sx != 0.0 { 2.4 } else { l }
-            a.ui.fill(rect(bx - bw * 0.5 - 1.0, by - bh * 0.5 - 1.0, bw + 2.0, bh + 2.0), 0x07100f, 0.55 * SHEER, 2.0)
-            a.ui.fill(rect(bx - bw * 0.5, by - bh * 0.5, bw, bh), hex, SHEER, 1.0)
-        }
-    } else { a.ui.arc(x, y, 13.0, 2.4, 0.0, 1.0, CREAM, 0.8 * SHEER) }
-    if a.sim.me.reload > 0.0 && armed {
-        let t = 1.0 - a.sim.me.reload / a.sim.reload_time(a.sim.held())
-        a.ui.arc(x, y, 24.0, 5.0, 0.0, 1.0, INK, 0.6)
-        a.ui.arc(x, y, 24.0, 5.0, 0.0, t, GOLD, 1.0)
+    if armed { a.cross_up(x, y, a.gap_of(a.sim.spread_at(d) * d * (ex - x)), a.sim.me.reload > 0.0) } else {
+        a.ui.fill(rect(x - 2.5, y - 2.5, 5.0, 5.0), 0x07100f, 0.7 * SHEER, 2.5)
+        a.ui.fill(rect(x - 1.5, y - 1.5, 3.0, 3.0), hex, SHEER, 1.5)
+        a.ui.arc(x, y, 13.0, 2.4, 0.0, 1.0, CREAM, 0.8 * SHEER)
     }
+    if a.sim.me.reload > 0.0 && armed { a.reload_ring(x, y, 1.0 - a.sim.me.reload / a.sim.reload_time(a.sim.held())) }
     if a.hit_t > 0.0 {
         let c: u32 = if a.hit_kind == 2 { RED } else if a.hit_kind == 1 { GOLD } else { 0xffffff }
         let s = 9.0 + a.hit_t * 30.0
