@@ -1,0 +1,93 @@
+/// Dev mode looks at everything and changes nothing, and it loses no pin.
+namespace app
+
+priv fn App.shown_dev(mut a: App) {
+    let f: Vec<f32> = [1280.0, 720.0]
+    while f.len() < 63 { f.push(0.0) }
+    let w: Vec<u32> = []
+    while w.len() < 12 { w.push(0) }
+    a.frame(1.0 / 60.0, f, w)
+}
+
+priv fn owned() -> App {
+    let a = App.new(5)
+    a.has_save = true
+    a.wrong.can = true
+    a.screen = .Play
+    for i in 0..5 { a.shown_dev() }
+    a
+}
+
+test "the world waits while the camera is out, and finds everything as it was" {
+    let a = owned()
+    let (cx, cz, hour, t) = (a.scene.cx, a.scene.cz, a.sim.hour, a.sim.t)
+    let hidden: Vec<f32> = []
+    for m in a.sim.mobs { hidden.push(m.shown) }
+    a.open_dev(false)
+    assert a.screen == .Dev && a.paused()
+    a.dev.x = 30.0
+    a.dev.z = -20.0
+    for i in 0..40 { a.shown_dev() }
+    assert a.sim.t == t && a.sim.hour == hour
+    assert (a.scene.cx - cx).abs() + (a.scene.cz - cz).abs() > 5.0
+    for i in 0..hidden.len() { assert a.sim.mobs[i].shown == hidden[i] }
+    a.close()
+    assert a.screen == .Play && !a.scene.studio.on && !a.scene.adrift
+}
+
+test "only the owner gets in" {
+    let a = owned()
+    a.wrong.can = false
+    assert a.no_dev().len() > 0
+    a.wrong.can = true
+    assert a.no_dev().len() == 0
+}
+
+test "a pin without a word goes, one with a tag or a comment stays, half written or not" {
+    let a = owned()
+    a.open_dev(false)
+    a.shown_dev()
+    a.new_pin(640.0, 300.0)
+    assert a.dev.pins.len() == 1 && a.dev.pins[0].what.len() > 0
+    a.shut_card()
+    assert a.dev.pins.len() == 0
+    a.new_pin(640.0, 300.0)
+    a.dev_typed("this rock flo")
+    a.close()
+    assert a.dev.pins.len() == 1 && a.dev.pins[0].no == 2
+    assert a.asks & 4194304 != 0
+    let told = a.dev_deed()
+    assert told.contains("this rock flo")
+}
+
+test "pins come back from the device, and sent ones are marked" {
+    let a = owned()
+    a.open_dev(false)
+    a.new_pin(640.0, 300.0)
+    a.dev_typed("move this")
+    a.shut_card()
+    assert a.pins_open() == 1 && a.dev_send()
+    let pin = std.json.encode(a.dev.pins[0])
+    let b = owned()
+    assert b.dev_book("{\"build\":\"abc\",\"book\":{\"next\":2,\"rounds\":0,\"pins\":[$pin]}}")
+    assert b.pins_open() == 1 && b.dev.pins[0].note == "move this"
+    assert b.dev_told("{\"ok\":true,\"say\":\"\",\"line\":\"1 pin\",\"round\":\"r1-aa\",\"sent\":[1],\"fixed\":[]}")
+    assert b.pins_open() == 0 && b.dev.pins[0].round == "r1-aa"
+    assert b.dev_told("{\"ok\":true,\"say\":\"\",\"line\":\"\",\"round\":\"\",\"sent\":[],\"fixed\":[1]}")
+    assert b.dev.pins[0].state == 2
+}
+
+test "a menu under dev mode is seen and not touched" {
+    let a = owned()
+    a.open(.Pause)
+    for i in 0..3 { a.shown_dev() }
+    a.open_dev(true)
+    for i in 0..3 { a.shown_dev() }
+    assert a.dev.glass.len() > 3 && a.ui.words.len() > 3
+    let b = rect(0.0, 0.0, 0.0, 0.0)
+    for (id, q) in a.dev.glass { if id == 3851 { b = q } }
+    let (what, kind) = a.on_glass(b.x + b.w * 0.5, b.y + b.h * 0.5)
+    assert kind.starts_with("control ") && what.contains("button")
+    a.close()
+    assert a.screen == .Pause
+}

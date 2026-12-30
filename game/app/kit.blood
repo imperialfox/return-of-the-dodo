@@ -34,6 +34,14 @@ pub fn Box.shrink(b: Box, d: f32) -> Box { Box { x: b.x + d, y: b.y + d, w: b.w 
 @derive(Copy)
 priv struct Spot { id: u32, b: Box }
 
+/// How the picture of an item is noted: this and its number.
+pub const ITEM: str = "item no. "
+/// Something written on the glass, and where: for dev mode, which has to say which button somebody pointed at.
+pub struct Word { pub s: str, pub b: Box }
+
+/// What a frozen menu must not feel, put aside while it is drawn.
+pub struct Held { px: f32, py: f32, down: bool, press: bool, release: bool, right: bool, wheel: f32, roll: f32, nav_x: i32, nav_y: i32, ok: bool, alt: bool, back: bool, extra: bool, firm: bool, mark: bool, ask: bool, page: i32, grab: u32, focus: u32, over: bool, dt: f32, fingers: Vec<Finger>, clicks: u64 }
+
 /// What happened to a control this frame.
 @derive(Copy)
 pub struct Hit { pub hot: bool, pub click: bool, pub alt: bool, pub held: bool }
@@ -85,13 +93,15 @@ pub struct Ui {
     pub eyes: u32, pub big: bool
     /// Played on a Steam Deck's own screen? Its buttons have names of their own.
     pub deck: bool
+    /// Is what is written being noted, and what was.
+    noting: bool, pub words: Vec<Word>
 }
 
 pub fn Ui.new() -> Ui {
     Ui {
         q: [], font: [], w: 1280.0, h: 720.0, k: 1.0, l: 0.0, t: 0.0, r: 0.0, b: 0.0, small: false, dev: .Mouse, time: 0.0, dt: 0.0,
         px: -99.0, py: -99.0, down: false, press: false, release: false, right: false, wheel: 0.0, roll: 0.0, shift: false, gx: 0.0, gy: 0.0,
-        grab: 0, focus: 0, over: false, nav_x: 0, nav_y: 0, ok: false, alt: false, back: false, extra: false, firm: false, mark: false, ask: false, page: 0, spots: [], seen: [], fingers: [], clicks: [], last_focus: 0, clip0: 0.0, clip1: 0.0, clipped: false, eyes: 0, big: false, deck: false,
+        grab: 0, focus: 0, over: false, nav_x: 0, nav_y: 0, ok: false, alt: false, back: false, extra: false, firm: false, mark: false, ask: false, page: 0, spots: [], seen: [], fingers: [], clicks: [], last_focus: 0, clip0: 0.0, clip1: 0.0, clipped: false, eyes: 0, big: false, deck: false, noting: false, words: [],
     }
 }
 
@@ -116,6 +126,69 @@ pub fn Ui.begin(mut u: Ui, w: f32, h: f32, it: f32, ir: f32, ib: f32, il: f32, s
 /// Draw only between two heights, until `unclip`.
 pub fn Ui.clip(mut u: Ui, from: f32, to: f32) { u.clip0 = from; u.clip1 = to; u.clipped = true }
 pub fn Ui.unclip(mut u: Ui) { u.clipped = false }
+
+/// Let a menu be drawn that nobody can press, with `focus` still marked as it was. What it says is noted down until `thaw`.
+pub fn Ui.freeze(mut u: Ui, focus: u32) -> Held {
+    let h = Held { px: u.px, py: u.py, down: u.down, press: u.press, release: u.release, right: u.right, wheel: u.wheel, roll: u.roll, nav_x: u.nav_x, nav_y: u.nav_y, ok: u.ok, alt: u.alt, back: u.back, extra: u.extra, firm: u.firm, mark: u.mark, ask: u.ask, page: u.page, grab: u.grab, focus: u.focus, over: u.over, dt: u.dt, fingers: std.mem.replace(mut u.fingers, []), clicks: u.clicks.len() }
+    u.px = -9999.0
+    u.py = -9999.0
+    u.down = false
+    u.press = false
+    u.release = false
+    u.right = false
+    u.wheel = 0.0
+    u.roll = 0.0
+    u.nav_x = 0
+    u.nav_y = 0
+    u.ok = false
+    u.alt = false
+    u.back = false
+    u.extra = false
+    u.firm = false
+    u.mark = false
+    u.ask = false
+    u.page = 0
+    u.grab = 0
+    u.focus = focus
+    u.dt = 0.0
+    u.noting = true
+    u.words.clear()
+    h
+}
+
+/// Everything as it was, and the boxes of the controls the menu had, with their numbers. They are no longer there to be pressed.
+pub fn Ui.thaw(mut u: Ui, move h: Held) -> Vec<(u32, Box)> {
+    u.px = h.px
+    u.py = h.py
+    u.down = h.down
+    u.press = h.press
+    u.release = h.release
+    u.right = h.right
+    u.wheel = h.wheel
+    u.roll = h.roll
+    u.nav_x = h.nav_x
+    u.nav_y = h.nav_y
+    u.ok = h.ok
+    u.alt = h.alt
+    u.back = h.back
+    u.extra = h.extra
+    u.firm = h.firm
+    u.mark = h.mark
+    u.ask = h.ask
+    u.page = h.page
+    u.grab = h.grab
+    u.focus = h.focus
+    u.over = h.over
+    u.dt = h.dt
+    u.fingers = move h.fingers
+    while u.clicks.len() > h.clicks { let _ = u.clicks.try_remove(u.clicks.len() - 1) }
+    u.noting = false
+    u.clipped = false
+    let out: Vec<(u32, Box)> = []
+    for s in u.spots { out.push((s.id, s.b)) }
+    u.spots.clear()
+    out
+}
 
 /// Finish a frame: let the stick or arrow keys walk between whatever was on screen.
 pub fn Ui.end(mut u: Ui) {
@@ -232,6 +305,7 @@ pub const CAL_WASH: [u32; 4] = [0, 0xf2d45c, 0xff5468, 0x5b9cf5]
 
 /// An item in a menu.
 pub fn Ui.item(mut u: Ui, b: Box, id: u32, a: f32) {
+    if u.noting && a > 0.05 { u.words.push(Word { s: "$ITEM$id", b }) }
     let c = caliber(id)
     if c != 0 { u.fill(b, CAL_WASH[c.to_u64()], 0.17 * a, 7.0) }
     u.picture(b, id, a)
@@ -282,6 +356,8 @@ pub fn Ui.text(mut u: Ui, font: u32, asked: f32, x: f32, cy: f32, s: str, hex: u
     let at = x
     if align != .Left { let w = u.width(font, asked, s); at -= if align == .Mid { w * 0.5 } else { w } }
     let y = cy + size * 0.35
+    // A label is written twice, once as its own shadow.
+    if u.noting && a > 0.05 && !(u.clipped && (cy < u.clip0 || cy > u.clip1)) && !(u.words.len() > 0 && u.words[u.words.len() - 1].s == s) { let w = u.width(font, asked, s); u.words.push(Word { s: "$s", b: rect(at, cy - size * 0.6, w, size * 1.2) }) }
     for i in 0..s.len() { let c = code_at(s, i); if c != 0 { at += u.put(font, size, at, y, c, hex, a) } }
 }
 
