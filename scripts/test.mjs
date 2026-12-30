@@ -67,7 +67,7 @@ const RULES = [
   [/^tests\/driver\.cjs$/, 'rule', 'raid saves design'], [/^tests\/data\//, 'rule', 'saves parts'], [/^scripts\/(build\.sh|serve\.mjs|test\.mjs)$|^\.github\//, 'rule', 'raid'],
 ];
 /** Nothing on the page comes from these, or the rule tests cover them. */
-const IDLE = /\.md$|^research\/|^game\/bots\/|_tests\.blood$|^scripts\/(robots|cut-music|wiki)|^tests\/(spots|look|cost)|^\.gitignore$|^wiki\/(facts\.json|words\.txt)$|^(web|game)\/[^/]*\.(png|webmanifest)$|^web\/(icons\/|manifest)|^workspace\.blood$/;
+const IDLE = /\.md$|^research\/|^game\/bots\/|_tests\.blood$|^scripts\/(robots|cut-music|wiki)|^tests\/(spots|look|cost|site)|^\.gitignore$|^wiki\/(facts\.json|words\.txt)$|^(web|game)\/[^/]*\.(png|webmanifest)$|^web\/(icons\/|manifest)|^site\/|^wrangler\.jsonc$|^workspace\.blood$/;
 
 /** What to run: { 'raid mouse': why }. */
 const choose = (files) => {
@@ -90,7 +90,7 @@ const choose = (files) => {
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).split('\n').filter(Boolean);
 const changed = (since) => { const base = git('merge-base', since, 'HEAD')[0]; return [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])]; };
 
-const lost = Object.keys(S).filter((n) => !fs.existsSync(`tests/${n}.${S[n].ext || 'cjs'}`)), stray = fs.readdirSync('tests').filter((f) => /\.[cm]js$/.test(f) && !['driver.cjs', 'spots.cjs', 'cost.cjs'].includes(f) && !S[f.split('.')[0]]);
+const lost = Object.keys(S).filter((n) => !fs.existsSync(`tests/${n}.${S[n].ext || 'cjs'}`)), stray = fs.readdirSync('tests').filter((f) => /\.[cm]js$/.test(f) && !['driver.cjs', 'spots.cjs', 'cost.cjs', 'site.cjs'].includes(f) && !S[f.split('.')[0]]);
 if (lost.length || stray.length) { console.error(`The list of suites in scripts/test.mjs is out of step with tests/: ${[...lost.map((n) => `${n} is gone`), ...stray.map((f) => `${f} is not listed`)].join(', ')}`); process.exit(2); }
 
 const memo = 'tests/out/failed.txt'; let picked;

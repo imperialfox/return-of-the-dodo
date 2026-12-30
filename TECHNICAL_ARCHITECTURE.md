@@ -66,7 +66,7 @@ The rules handle up to four, and copies of the game can share one raid.
 - In company the spread of a shot hangs on the tick and the dodo (`Sim.shot_luck`), not on the raid's one line of random numbers, which the shooter's copy cannot know yet.
 - Two ways to carry it, with the same face to `web/main.js`. Without either, the game never mentions other players.
   - `web/post.js` uses the page's live room, for two people signed in and invited to a private page. Each player keeps one note there and rewrites it 30 times a second, with every turn the others have not confirmed, so a lost note costs nothing.
-  - `web/wire.js` uses the relay in `relay/`, for up to four, at the address in the page's `relay` meta tag (empty: not used). People meet by a link that ends in a code.
+  - `web/wire.js` uses the relay in `relay/`, for up to four, at the address in the page's `relay` meta tag (empty: not used; `here`: the page's own address, as on the public copy in `site/`). People meet by a link that ends in a code.
 - The relay (`relay/hall.js`, run by `relay/worker.js` on Cloudflare) knows nothing of the game. It puts every message in one order and keeps them until everybody has left. That order is what settles where somebody who dropped out stopped, and on which tick they are back.
 - Coming back, after a reload or a phone's nap, is a fresh copy told the whole raid from the start (`Party.hold`, `back`, `release`). Over the live room there is no coming back.
 - After six seconds of silence a player counts as gone. Their dodo stands there, staff ignore it, and it is no hope to a friend on the ground. Nobody waits for a player whose own trip is over.
