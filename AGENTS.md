@@ -7,7 +7,7 @@
 - Original assets only. Nothing from Escape from Duckov or any other game: no models, names, maps, sounds or text.
 - Recordings are the one exception, for gunfire and music only. `recordings/` is ignored by git, and the game must build and run without it.
   - Gunfire (`recordings/guns/`) is bought: licensed for playing, not for passing on. Never commit it while this repository is public.
-  - Music (`recordings/music/`, cut by `scripts/cut-music.sh`) is from www.classicals.de under CC BY-NC 4.0: free to pass on with credit, never for money. The credit in the game (`App.credits_panel`, and the line on the title) is a condition of the licence. It stays out of git because it is 23 MB.
+  - Music (`recordings/music/`, cut by `scripts/cut-music.sh`) is from www.classicals.de under CC BY-NC 4.0: free to pass on with credit, never for money. The credit in the game (`App.credits_panel`, and the line on the title) is a condition of the licence. `recordings/music/` is ignored by git; the same pieces are in `site/music/` for the public copy.
 - Saves already in players' browsers must keep loading. See `SAVE_SYSTEM.md` before changing anything stored.
 - Say why in every pull request: the reason, what was ruled out, who decided. `DEVELOPMENT_LOG.md` is built from that by one thread; do not edit it alongside code.
 
@@ -118,6 +118,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The Tracker in a browser | `node tests/tracker.cjs mouse`, `touch`, `pad` |
 | Two players in one raid | `node tests/together.cjs` (and `highlands`; `crossing` walks both to another area), `node tests/lobby.cjs`, `node tests/smooth.cjs`, `node tests/nest.cjs` |
 | Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` and, for commands between friends, `node tests/friends.cjs` |
+| The public copy, game and relay at one address | `HERE=1 sh site/build.sh`, `npm install` in `relay/`, then `node tests/site.cjs`, or `node tests/site.cjs https://its.address` |
 | Nowhere can you see past the end of the land | `node tests/edge.cjs` (or only `coast`, `highlands`, and after it `wide` or `phone`) |
 | Before and after pictures | `node tests/spots.cjs <published commit> --expect "what you meant to change"` (no server needed, about 3 minutes) |
 | How mouse, keyboard and controller feel | `node tests/feel.cjs`, `node tests/stick.cjs` |

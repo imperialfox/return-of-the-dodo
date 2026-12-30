@@ -101,7 +101,8 @@ class Host {
   /** Can other players be reached from this page? Only then does the game offer it. */
   async reach() {
     const room = await window.claude?.use?.('room').catch(() => null);
-    const relay = window.dodoRelay ?? document.querySelector('meta[name=relay]')?.content;
+    // "here": the relay is at the page's own address, as on the public copy (site/).
+    const said = window.dodoRelay ?? document.querySelector('meta[name=relay]')?.content, relay = said === 'here' ? location.origin.replace(/^http/, 'ws') : said;
     if (!room && !relay) return;
     const build = await this.g.build;
     const host = { g: this.g, name: () => this.take(5), profile: () => this.g.profile(), rules: () => (JSON.parse(this.take(1)).pvp ? 1 : 0) | Number(this.take(17)) << 1, here: () => JSON.parse(this.take(11)), tag: () => this.take(16), show: (l) => this.give(3, JSON.stringify(l)), begin: (...a) => this.g.setOut(...a) };
