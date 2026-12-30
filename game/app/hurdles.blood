@@ -24,13 +24,15 @@ priv fn App.romp_over(mut a: App, romp: Option<sim.Romp>, x: f32, z: f32, own: b
     let (px, py, _w) = a.place(x, a.sim.world.y(x, z) + 1.9, z)
     let y = py - (if own { 34.0 } else { 40.0 })
     if px < 0.0 || px > a.ui.w || y < 0.0 || y > a.ui.h { return }
-    let size: f32 = if a.ui.small { 24.0 } else { 32.0 }
+    // Small and faint: it is noticed, not announced.
+    let size: f32 = if a.ui.small { 18.0 } else { 22.0 }
     if up {
-        // The first time it is simply there, and after that it gives a start with every one.
-        let pop = 1.0 + 0.35 * (1.0 - sim.smooth(0.0, 0.16, r.t))
-        a.ui.label(HEAD, size * pop, px, y, "${r.n}", if r.n >= 20 { GOLD } else { CREAM }, 1.0, .Mid)
+        // The first time it comes up out of nothing, and after that it only gives a little start.
+        let k = if r.n == sim.SHOWS { sim.smooth(0.0, 0.9, r.t) } else { 1.0 }
+        let pop = if r.n == sim.SHOWS { 1.0 } else { 1.0 + 0.12 * (1.0 - sim.smooth(0.0, 0.16, r.t)) }
+        a.ui.label(HEAD, size * pop, px, y, "${r.n}", CREAM, 0.7 * k, .Mid)
     } else {
         let k = r.t / FALLS
-        a.ui.label(HEAD, size, px, y + 46.0 * k * k, "${r.fell}", CREAM, 0.8 * (1.0 - k), .Mid)
+        a.ui.label(HEAD, size, px, y + 46.0 * k * k, "${r.fell}", CREAM, 0.6 * (1.0 - k), .Mid)
     }
 }

@@ -46,10 +46,9 @@ const ROW = [.../HURDLES: \[.*?\] = \[(.*)\]/.exec(src)[1].matchAll(/\((-?[\d.]+
   // Onto the line, then up it.
   for (let t = 0; t < 300; t++) { const m = await me(), off = 7 + (-17 - m.z) * 0.1875 - m.x; if (Math.abs(off) < 0.25) break; if (touch || pad) { const [x, y] = await g.way(Math.sign(off), 0); if (pad) { axes = [x * 0.6, y * 0.6, 0, 0]; await con([], 3); } else { await finger('touchStart', 1, [150, 260]); await finger('touchMove', 1, [150 + x * 38, 260 + y * 38], 3); await finger('touchEnd', 1, null); } } else await g.stride(Math.sign(off), 0, 4); }
   axes = [0, 0, 0, 0]; if (pad) await con([]);
-  await walk(1); let n = await run(1, ROW.slice(0, 4)); check(n.every((q) => q === 0) && (await heard()).length === 0, 'four in a row, and still no word', n);
-  n = await run(1, ROW.slice(4)); await g.shot(`${out}/hurdles_${how}.jpg`); let h = await heard();
-  check(JSON.stringify(n) === '[5,6,7]' && JSON.stringify(h) === '[5,6,7]', 'at the fifth the count is there', { n, h });
-  await step(20); await stop(); await walk(-1); n = await run(-1, ROW.slice(4).reverse()); check(JSON.stringify(n) === '[8,9,10]', 'and it goes on, back down the row', n);
+  await walk(1); let n = await run(1, ROW); check(n.every((q) => q === 0) && (await heard()).length === 0, 'the whole row, and still no word', n);
+  await step(20); await stop(); await walk(-1); n = await run(-1, ROW.slice(3).reverse()); await g.shot(`${out}/hurdles_${how}.jpg`); let h = await heard();
+  check(JSON.stringify(n) === '[0,0,10,11]' && JSON.stringify(h) === '[10,11]', 'on the way back, at the tenth, the count is there', { n, h });
   // Into the next one without the button.
   await heard(); await step(70); h = await heard(); check(h.length === 1 && h[0] === 0, 'running into one breaks it', h); await stop();
 

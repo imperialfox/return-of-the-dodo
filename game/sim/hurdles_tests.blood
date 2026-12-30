@@ -55,7 +55,7 @@ test "one after another they count, up the row and back down it" {
 test "wind runs out before long at a run, and easy legs carry it on" {
     let s = at_row(-15.0, true)
     let tired = shuttle(mut s, 25.0, true, false)
-    assert tired >= SHOWS && tired < 10
+    assert tired > 4 && tired < 10
     let q = at_row(-15.0, true)
     q.tick(idle_intent())
     if q.me.romp is .Some(r) { let k = r; k.zest = ZEST; q.me.romp = .Some(k) }
@@ -63,19 +63,16 @@ test "wind runs out before long at a run, and easy legs carry it on" {
     assert light > tired * 2
 }
 
-test "nothing is said before the fifth, and a break says what was lost" {
+test "nothing is said before the tenth, and a break says what was lost" {
     let s = at_row(-15.0, true)
+    let best = shuttle(mut s, 13.0, false, true)
+    assert best >= SHOWS
+    for _i in 0..400u32 { s.tick(idle_intent()) }
     let heard: Vec<(f32, f32)> = []
-    for _i in 0..900u32 {
-        let w = going(s, -1.0, false)
-        w.dodge = s.over_what(w) is .Some(_)
-        s.tick(w)
-        for e in s.events { if e.kind == .Romp { heard.push((e.a, e.b)) } }
-        s.events.clear()
-    }
-    assert heard.len() == 4
-    assert heard[0].0 == 5.0 && heard[1].0 == 6.0 && heard[2].0 == 7.0
-    assert heard[3].0 == 0.0 && heard[3].1 == 7.0
+    for e in s.events { if e.kind == .Romp { heard.push((e.a, e.b)) } }
+    assert heard[0].0 == 10.0
+    let last = heard[heard.len() - 1]
+    assert last.0 == 0.0 && last.1 == heard[heard.len() - 2].0 && last.1 >= best.to_f32()
 }
 
 priv fn three() -> Sim {

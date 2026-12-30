@@ -129,7 +129,7 @@ Three small buildings with no windows and one door each: the vanilla shed east o
 
 ## The hurdles in the wood
 
-Beside the road north on the coast the Company left a row of seven barriers and sandbags. No sign, errand, map or wiki page mentions it: it is there to be found. The gaps differ, so vaulting along it takes timing. From the fifth clean vault in a row a number stands over the dodo, and it goes on up and down the row until it bumps into one, rolls, is hit, skips one or dawdles. Friends see each other's numbers. Running takes more wind than it gives back, so a long row needs pacing, or the silly thing a board beside it hints at every other trip: a turn, two bobs and another turn give a minute of easy legs, there and nowhere else. It earns nothing but the number. Staff never keep their posts there.
+Beside the road north on the coast the Company left a row of seven barriers and sandbags. No sign, errand, map or wiki page mentions it: it is there to be found. The gaps differ, so vaulting along it takes timing. From the tenth clean vault in a row, so only on the way back, a small faint number comes up over the dodo, and it goes on up and down the row until it bumps into one, rolls, is hit, skips one or dawdles. Friends see each other's numbers. Running takes more wind than it gives back, so a long row needs pacing, or the silly thing a board beside it half gives away every other trip: a turn, two bobs and another turn give a minute of easy legs, there and nowhere else. It earns nothing but the number. Staff never keep their posts there.
 
 ## Weather
 Every raid has one kind of weather, told truthfully at the hatch and shown beside the clock. It works on the staff and the dodo alike and gives way as the cyclone comes in.
