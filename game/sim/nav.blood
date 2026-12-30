@@ -110,6 +110,28 @@ pub fn World.clear_walk(w: World, ax: f32, az: f32, bx: f32, bz: f32, r: f32) ->
     w.dry(ax, az, bx, bz, 0.1)
 }
 
+/// The most cells a nook has: see `Nav.route_for`.
+priv const NOOK: u32 = 6
+
+/// Go on from every cell round `start` that was not looked at and that `from` can walk to in a straight line.
+priv fn Nav.step_out(mut n: Nav, w: World, from: P2, start: u32) {
+    let sx = (start % 128).to_i32()
+    let sz = (start / 128).to_i32()
+    for cz in sz - 3..=sz + 3 {
+        for cx in sx - 3..=sx + 3 {
+            if cx < 0 || cz < 0 || cx > 127 || cz > 127 { continue }
+            let id = (cz * 128 + cx).to_u64()
+            let c = centre(id.to_u32())
+            if w.nav[id] & 1 != 0 || n.mark[id] == n.turn || !w.clear_walk(from.x, from.z, c.x, c.z, 0.3) { continue }
+            let far = dist(from.x, from.z, c.x, c.z)
+            n.mark[id] = n.turn
+            n.cost[id] = far
+            n.from[id] = start
+            heap_push(mut n.heap, far, id.to_u32())
+        }
+    }
+}
+
 /// A* with octile steps. Answers waypoints ending at the goal, or none when it cannot be reached.
 pub fn Nav.route(mut n: Nav, w: World, from: P2, to: P2) -> Vec<P2> { n.route_for(w, from, to, PLAIN) }
 
@@ -136,7 +158,15 @@ pub fn Nav.route_for(mut n: Nav, w: World, from: P2, to: P2, taste: Taste) -> Ve
     let best: f32 = 1.7
     let nearest = goal
     let touch = false
-    while n.heap.len() > 0 && spent < 16384 {
+    let nook = false
+    while spent < 16384 {
+        if n.heap.len() == 0 {
+            // A few cells and no way on: a nook the grid shuts though a body fits through. Try the cells round it that can be walked to straight.
+            if nook || touch || spent > NOOK { break }
+            nook = true
+            n.step_out(w, from, start)
+            continue
+        }
         let at = heap_pop(mut n.heap)
         spent += 1
         if at == goal && !shut { found = true; break }
