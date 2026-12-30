@@ -327,7 +327,7 @@ pub fn App.look_after(mut a: App, want: sim.Intent) -> sim.Intent {
     let i = a.chat.eye.to_u64()
     let mine = a.sim.phase == .Raid && !out
     if out && a.sim.sits_out(i) { a.chat.eye = a.next_eye(i); return want }
-    if !a.peeping() || !a.sim.live(i) { a.chat.eye = if a.peeping() && !mine { a.next_eye(i) } else { -1 }; return want }
+    if !a.peeping() || !(if mine { a.sim.live(i) } else { a.sim.present(i) }) { a.chat.eye = if a.peeping() && !mine { a.next_eye(i) } else { -1 }; return want }
     if mine && (want.mx * want.mx + want.mz * want.mz > 0.05 || a.sim.me.hurt > 0.4) { a.chat.eye = -1; return want }
     let p = a.then_was(i)
     a.scene.adrift = true
@@ -342,10 +342,10 @@ pub fn App.look_after(mut a: App, want: sim.Intent) -> sim.Intent {
     want
 }
 
-/// The next friend still in it, or -1.
+/// The next friend still in it, or -1. A dodo whose player has gone only stands there: whoever watched it would wait for nothing.
 pub fn App.next_eye(a: App, from: u64) -> i32 {
     let n = a.sim.seats.len()
-    for k in 1..=n { let i = (from + k) % n; if i != a.sim.home && a.sim.live(i) && !a.sim.sits_out(i) { return i.to_i32() } }
+    for k in 1..=n { let i = (from + k) % n; if i != a.sim.home && a.sim.present(i) && !a.sim.sits_out(i) { return i.to_i32() } }
     -1
 }
 

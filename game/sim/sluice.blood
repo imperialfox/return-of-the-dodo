@@ -126,7 +126,7 @@ pub fn Sim.turn_wheel(mut s: Sim, i: u64) {
     s.dirty = true
 }
 
-/// Whoever stood in the bed when the water came back is washed up beside it.
+/// Whoever stood in the bed when the water came back is washed up beside it, and so is a piano.
 priv fn Sim.off_the_bed(mut s: Sim) {
     for i in 0..s.mobs.len() {
         if s.mobs[i].mood == .Dead || s.world.walkable(s.mobs[i].x, s.mobs[i].z) { continue }
@@ -134,6 +134,8 @@ priv fn Sim.off_the_bed(mut s: Sim) {
         s.mobs[i].x = q.x
         s.mobs[i].z = q.z
     }
+    let p = s.house.piano
+    if p.on && !s.world.walkable(p.x, p.z) { let q = s.world.ashore(p2(p.x, p.z)); s.house.piano.x = q.x; s.house.piano.z = q.z }
     let me = s.at
     for i in 0..s.crew() {
         s.sit(i)

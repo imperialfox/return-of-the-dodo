@@ -11,6 +11,8 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| Whoever fell on a shared trip and watched the others could be left watching a dodo that only stood there, because its player had gone home | A dodo whose player has left counts as still on the trip, for when they come back. Only those with somebody there are watched now, and with none left the last page comes back by itself |
+| What a dodo lost when it fell in a drained channel of the swamp lay under deep water on its next trip, and a piano left in one stayed there when the water came back | Lost things that would lie in water are put on the bank. The returning water puts a piano ashore, as it does people and staff |
 | In photo mode, dev mode and with the loose camera, the edges of the picture stayed dark while the dodo stood in tall cane or aimed, and red while it bled | The edges go by the dodo, wherever the camera is. A camera that has left it now has none; they are back as they were with the dodo's own view |
 | An enemy (or a robot player) that ended up in certain nooks, such as beside the Signal Station, behind the goat track or in the Treasure Hold, found no way out of it | Routes are found over squares of a metre. In a tight spot one square can be open with all its sides shut, though a body fits through at a slant. A search that ends within eight squares now goes on, up to three times, from the squares near by that can be walked to in a straight line. Every other route stays as it was |
 | A body with nothing left on it, lying in front of a chest, was offered again instead of the chest | Whichever is nearest was offered, empty or not. What has been searched to the last and is empty now comes after any other container in reach, and can still be opened when it is alone |

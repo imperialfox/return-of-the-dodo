@@ -209,6 +209,27 @@ test "a death is counted once, also after watching the others" {
     assert q.a.screen == .Over && q.a.over_t > 2.0 && !q.a.advice.open && q.a.set.hints >> 16 & 0xFF == 1
 }
 
+test "nobody watches a dodo whose player has gone" {
+    let q = two()
+    look(mut q.a)
+    q.a.sim.phase = .Lost
+    look(mut q.a)
+    assert q.a.next_eye(q.a.sim.home) == 1
+    q.a.chat.eye = 1
+    q.a.open(.Play)
+    look(mut q.a)
+    assert q.a.screen == .Play && q.a.chat.eye == 1
+    // Its player went to sleep, and home. The dodo stands where it stood, for as long as this trip lasts.
+    q.a.sim.away = [false, true]
+    look(mut q.a)
+    look(mut q.a)
+    assert q.a.chat.eye == -1 && q.a.screen == .Over && q.a.over_t > 2.0
+    assert q.a.next_eye(q.a.sim.home) == -1
+    // Back again, and there is something to watch.
+    q.a.sim.away = [false, false]
+    assert q.a.next_eye(q.a.sim.home) == 1
+}
+
 test "both copies agree about who is dragged where" {
     let q = two()
     for side in 0..2u32 {

@@ -103,9 +103,9 @@ pub fn Sim.leave_remains(mut s: Sim) {
         for it in s.pro.remains[0].items { b.push(it) }
         let n = b.len().to_u32()
         s.let_out(s.pro.remains[0].x, s.pro.remains[0].z)
-        // Something may lie there today that did not when the dodo fell.
+        // Something may lie there today that did not when the dodo fell, or a drained channel has its water back.
         let fell = p2(s.pro.remains[0].x, s.pro.remains[0].z)
-        let at = if s.world.moved != 0 { s.world.dry_near(s.world.push_out(fell, 0.4)) } else { fell }
+        let at = if s.world.moved != 0 || !s.world.walkable(fell.x, fell.z) { s.world.dry_near(s.world.push_out(fell, 0.4)) } else { fell }
         s.caches.push(Cache { kind: 6, x: at.x, z: at.z, yaw: 0.4, items: move b, known: n, search: 0.0, breed: 0 })
         // One chance: whatever is not carried home this time stays lost.
         s.pro.remains.clear()
