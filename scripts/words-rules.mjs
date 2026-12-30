@@ -11,7 +11,12 @@ export const ROOMS = {
   mutter: { what: 'a slip over somebody\'s head', size: 14, wide: 250, rows: 3 }, note: { what: 'a slip of paper', size: 15, wide: 250, rows: 3 },
   toast: { what: 'a message at the top', size: 15, wide: 560, rows: 1 }, test: { what: 'a message at the top', size: 15, wide: 730, rows: 1 },
   page: { what: 'a page of the story', size: 18, wide: 720, rows: 5 }, bell: { what: 'beside the bell of the ship', size: 14.5, wide: 340, rows: 4 }, part: { what: 'the card of a part of the ship', size: 13, wide: 340, rows: 3 },
+  // Names and what is said about things: as long as the longest that has been seen to fit.
+  name: { what: 'a name', size: 15, wide: 160, rows: 1 }, about: { what: 'the line under a name', size: 14.5, wide: 415, rows: 1 }, job: { what: 'a paper on the board', size: 15, wide: 345, rows: 3 },
+  medal: { what: 'the line under a name', size: 15, wide: 365, rows: 1 }, tip: { what: 'the advice after a death', size: 15, wide: 375, rows: 3 },
 };
+/** Kinds that the game always needs words for, so that they can be rewritten and not muted. */
+export const NEEDED = ['item', 'job', 'medal'];
 export const width = (s, size) => [...s].reduce((w, c) => w + (ADVANCE[c] ?? 500), 0) * size / 1000;
 /** The rows a text falls into, broken at spaces as Ui.para breaks it. */
 export const wrap = (s, size, wide) => { const out = []; let row = ''; for (const w of s.split(' ')) { const next = row ? `${row} ${w}` : w; if (row && width(next, size) > wide) { out.push(row); row = w; } else row = next; } return [...out, row]; };
@@ -23,7 +28,8 @@ export const example = (g, s) => s.replace(/\{(\w+)\}/g, (all, id) => g.fills.fi
     `own`: Ivan wrote it so on purpose, so it may shout, and run on for two rows more. */
 export const faults = (g, l) => {
   const out = [], t = l.text, room = ROOMS[roomOf(g)];
-  if (!t.trim()) return ['it is empty. Mute it instead'];
+  if (!t.trim()) return [NEEDED.includes(g.kind) ? 'it is empty' : 'it is empty. Mute it instead'];
+  if (NEEDED.includes(g.kind) && l.off) out.push('it cannot be muted: the game needs something here');
   if (t !== t.trim() || t.includes('  ')) out.push('it has a space too many');
   const odd = [...new Set([...t].filter((c) => !(c in ADVANCE)))]; if (odd.length) out.push(`the game's letters have no ${odd.join(' ')}`);
   if (/[$\\]/.test(t)) out.push('it cannot have a $ or a \\');

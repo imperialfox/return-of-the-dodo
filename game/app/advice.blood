@@ -63,34 +63,34 @@ fn App.wanted_now(a: App) -> (u32, str) {
     let touch = a.ui.dev == .Touch
     let fight = false
     for m in a.sim.mobs { if m.mood == .Combat && m.sees { fight = true } }
-    if a.set.hints & N_DODGE == 0 && a.sim.me.hurt > 0.0 && fight { return (N_DODGE, if touch { "The double arrow dodges" } else { "${a.hint(T_DODGE)} dodges" }) }
+    if a.set.hints & N_DODGE == 0 && a.sim.me.hurt > 0.0 && fight { return (N_DODGE, if touch { words.HINT_HIT_TOUCH } else { words.HINT_HIT(a.hint(T_DODGE)) }) }
     let gun = a.sim.held()
-    if a.set.hints & N_RELOAD == 0 && !fight && sim.is_gun(gun.id) && gun.load * 3 <= sim.fitted(gun).mag && a.sim.me.reload <= 0.0 && a.sim.going_in(gun) > 0 { return (N_RELOAD, if touch { "The round arrow reloads" } else { "${a.hint(T_RELOAD)} reloads" }) }
-    if a.set.hints & N_TOSS == 0 && fight && a.sim.ready_throw() != 0 { return (N_TOSS, if touch { "Drag the throwing button and let go to throw" } else { "Hold ${a.hint(T_TOSS)}, aim and let go to throw" }) }
-    if a.set.hints & N_MEND == 0 && !fight && a.sore() { return (N_MEND, if touch { "The cross puts on a bandage" } else { "${a.hint(T_HEAL)} puts on a bandage" }) }
-    if a.set.hints & N_BAG == 0 && a.sim.burden() > 0.75 { return (N_BAG, if touch { "Heavy pockets. The bag, top right, is where to drop things" } else { "Heavy pockets. ${a.hint(T_BAG)} opens them" }) }
-    if a.set.hints & N_MAP == 0 && !fight && (a.sim.tally.time > 100.0 || a.sim.burden() > 0.5) { return (N_MAP, if touch { "The map is top right" } else { "${a.hint(T_MAP)} opens the map" }) }
+    if a.set.hints & N_RELOAD == 0 && !fight && sim.is_gun(gun.id) && gun.load * 3 <= sim.fitted(gun).mag && a.sim.me.reload <= 0.0 && a.sim.going_in(gun) > 0 { return (N_RELOAD, if touch { words.HINT_RELOAD_TOUCH } else { words.HINT_RELOAD(a.hint(T_RELOAD)) }) }
+    if a.set.hints & N_TOSS == 0 && fight && a.sim.ready_throw() != 0 { return (N_TOSS, if touch { words.HINT_THROW_TOUCH } else { words.HINT_THROW(a.hint(T_TOSS)) }) }
+    if a.set.hints & N_MEND == 0 && !fight && a.sore() { return (N_MEND, if touch { words.HINT_MEND_TOUCH } else { words.HINT_MEND(a.hint(T_HEAL)) }) }
+    if a.set.hints & N_BAG == 0 && a.sim.burden() > 0.75 { return (N_BAG, if touch { words.HINT_HEAVY_TOUCH } else { words.HINT_HEAVY(a.hint(T_BAG)) }) }
+    if a.set.hints & N_MAP == 0 && !fight && (a.sim.tally.time > 100.0 || a.sim.burden() > 0.5) { return (N_MAP, if touch { words.HINT_MAP_TOUCH } else { words.HINT_MAP(a.hint(T_MAP)) }) }
     (0, "")
 }
 
 /// What to do about each way of dying, by a word in its name. The place in the list is written down, so new ones go at the end.
 const TIPS: [(str, str); 16] = [
-    ("clerk", "Right behind something low, no shot from the other side reaches you. Creep up on a clerk and there is no shot at all."),
-    ("auditor", "The red line comes a second before the shot. Step behind something, or dodge late."),
-    ("macaque", "Macaques come round the side. Put your back to a wall and let them come to you."),
-    ("Factor", "Step out of the red wedge before he fires. Shoot while his gun is open or his purse is out: his armour does not count then."),
-    ("Chief Bailiff", "When he rears up, get out of the red ring. When he charges, stand in front of a wall and step aside."),
-    ("bailiff", "A bailiff charges in a straight line. Dodge to the side, and let it find a wall: it is dazed then, and its armour does not count."),
-    ("Blood loss", "Bleeding stops by itself, but not always in time. Get out of sight and put on a bandage first."),
-    ("cyclone", "A roof keeps the cyclone off, but does not take you home. Start for a way out when the wind turns."),
-    ("Your own tin", "A wall between you and a tin of powder stops all of it. Throw, then go the other way."),
-    ("rockets", "He never sends rockets to anyone under a roof. Outdoors, turn round: the first comes down where you were heading."),
-    ("powder barrel", "A powder barrel takes everybody near it. Fight somewhere else, or let them stand beside it."),
-    ("Company powder", "A tin takes a moment to go off. Get away from it, or put a wall between you."),
-    ("urning rum", "Burning rum stays where it falls. Leave the way you came, not across it."),
-    ("Tracker", "It follows where you have walked, and water keeps no trail. When it crouches, the leap is next: dodge then."),
-    ("Cartographer", "He calls for rockets as soon as he sees you, so keep moving. While he waves his flags, one hard hit stops him."),
-    ("The Battery's gun", "A ring shows where each ball lands. Change your pace, wait behind the crates, or see to the Battery's powder first."),
+    ("clerk", words.ADVICE_CLERK),
+    ("auditor", words.ADVICE_AUDITOR),
+    ("macaque", words.ADVICE_MACAQUE),
+    ("Factor", words.ADVICE_FACTOR),
+    ("Chief Bailiff", words.ADVICE_CHIEF_BAILIFF),
+    ("bailiff", words.ADVICE_BAILIFF),
+    ("Blood loss", words.ADVICE_BLEEDING),
+    ("cyclone", words.ADVICE_CYCLONE),
+    ("Your own tin", words.ADVICE_YOUR_OWN_TIN),
+    ("rockets", words.ADVICE_ROCKETS),
+    ("powder barrel", words.ADVICE_POWDER_BARREL),
+    ("Company powder", words.ADVICE_COMPANYS_POWDER),
+    ("urning rum", words.ADVICE_BURNING_RUM),
+    ("Tracker", words.ADVICE_TRACKER),
+    ("Cartographer", words.ADVICE_CARTOGRAPHER),
+    ("The Battery's gun", words.ADVICE_BATTERYS_GUN),
 ]
 
 /// Which of them this was, from 1, or 0 where there is nothing useful to say.

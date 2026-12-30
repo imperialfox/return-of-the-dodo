@@ -155,7 +155,9 @@ Everything the game says is in `game/words/lines.txt`: speech, notes, signs, the
 - Tests never quote a line. In Blood compare with `words.NAME`, or `words.like(said, words.NAME("*"))` where it has gaps; in a browser suite use `line('who.when')` from `tests/driver.cjs`.
 - Nothing said is ever saved or read by a rule.
 - Surprises put in for the player to find get no plain label: say `clue:`, so that the tab hides them.
-- Still in the code, until they move too: names and descriptions of items, menus, tips.
+- A thing with a name and a text (items, errands, small jobs, medals, clothes) has two groups, `[item.rope]` and `[item-text.rope]`, which the hub shows as one. In a browser suite `word('item.rope')` is the name as it stands.
+- Before a name changes, look for it in the other lines, in `wiki/` and in `game/app/wiki_tests.blood`: they do not follow by themselves.
+- Still in the code, until they move too: menus, buttons, settings.
 
 ## The Ship's Log
 The page in the game that says what is new, on the title screen and in the pause menu. Its entries are the text in `game/app/news.blood`, newest first.

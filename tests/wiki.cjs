@@ -1,6 +1,6 @@
 // The wiki: opened, asked, read and closed, by real browser events. Answers are read back from the game.
 // node tests/wiki.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open } = require('./driver.cjs');
+const { open, word } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', pad = how === 'pad', touch = how === 'touch';
 const WIKI = 16, PAUSE = 9, BAG = 2, T_WIKI = 2000 + 8192;
 let bad = 0;
@@ -75,8 +75,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  wiki $
   // The canvas alone leaves the text box out.
   await page.evaluate(() => { dodo.draw = dodo.realDraw; dodo.frame(1 / 60, false); }); await page.screenshot({ path: `${out}/wiki_page_${how}.png` }); await page.evaluate(() => { dodo.draw = () => {}; });
   await ask('quiet gun'); got = await shown();
-  check(got[0] === 'Corn cob', 'quiet gun finds the corn cob first', got);
-  await ask('grenad'); got = await shown(); check(got.slice(0, 3).includes('Short answer'), 'half a word is enough', got);
+  check(got[0] === word('item.corn-cob'), 'quiet gun finds the corn cob first', got);
+  await ask('grenad'); got = await shown(); check(got.slice(0, 3).includes(word('item.short-answer')), 'half a word is enough', got);
   await ask('qqzzxx'); got = await shown(); check(got.join('') === '', 'nonsense finds nothing', got);
   await g.shot(`${out}/wiki_none_${how}.jpg`);
   await ask(pad ? 'ciclone' : 'where is the ciclone?'); got = await shown(); check(got.includes('The cyclone'), 'a slip of the finger is forgiven', got);
@@ -103,7 +103,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  wiki $
   const foot = await controls(); check(foot.c[1400], 'the foot of the page has buttons to others', Object.keys(foot.c));
   await g.shot(`${out}/wiki_foot_${how}.jpg`);
   if (foot.c[1400]) { await hit(1400); check((await shown())[0] !== 'Guns' && await screen() === WIKI, 'which open them', await shown()); }
-  await back(); check((await shown()).includes('Corn cob'), 'back shows the answers again', await shown());
+  await back(); check((await shown()).includes(word('item.corn-cob')), 'back shows the answers again', await shown());
   if (pad) await press(1);
   await shut(); check(await screen() === 0, 'closes back to play', await screen());
 

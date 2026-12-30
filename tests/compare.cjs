@@ -1,6 +1,6 @@
 // What a thing is when the mouse rests on it, what a find is worth beside what you have, which rounds go with a gun, the load turning amber, and the last steps to a way out.
 // node tests/compare.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, hands, words } = require('./driver.cjs'), fs = require('fs'), path = require('path');
+const { open, hands, words, word, has } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
 const PISTOL = 1, SMG = 2, CARB = 4, LIGHT = 6, HEAVY = 9, BAND = 11, PACK = 1000, AMBER = 'ffa733';
 let bad = 0;
@@ -42,18 +42,18 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   await bag(); check((await page.evaluate(() => dodo.state[0])) === 2, 'the pockets open');
   if (!pad) check(!await lit(PACK + 1), 'nothing is lit before anything is pointed at');
   await point(PACK); let t = await text(); await shot('gun');
-  check(/Better than/.test(t) && /your Ti-Kreol/.test(t), 'a carbine is set against the pistol in hand', t);
+  check(/Better than/.test(t) && t.includes(`your ${word('item.ti-kreol')}`), 'a carbine is set against the pistol in hand', t);
   if (!touch && !pad) check(/Damage a second/.test(t) && /Heard at/.test(t), 'with the figures', t); else check(/damage/.test(t) && /\+\d/.test(t), 'with the differences', t);
   const which = async (list) => { const r = []; for (const i of list) if (await lit(PACK + i)) r.push(i); return r; };
   let on = await which([1, 2, 3, 4]); check(on.join() === '1', 'its rounds light up, the others do not', on);
   await point(PACK + 1); on = await which([0, 2, 3, 4]); check(on.join() === '0', 'and rounds light up their gun', on); await shot('rounds');
-  t = await text(); check(!/your Ti-Kreol/.test(t), 'rounds are compared with nothing', t);
+  t = await text(); check(!t.includes(`your ${word('item.ti-kreol')}`), 'rounds are compared with nothing', t);
 
   // What a mouse is told about anything it rests on.
   if (!touch && !pad) {
     await raid([[CARB, 1, 0.9], [HEAVY, 30], [BAND, 2], [24, 4], [45], [28, 50]], -20, 30); await bag();
-    for (const [i, name, want] of [[1, 'rounds', [/Heavy rounds x30/, /Goes through/, /Fits: Overseer, Long Sunday/, /Sells for/]], [2, 'a bandage', [/Medicine/, /Smells of sugar sacks/, /Heals/, /Stops bleeding/]], [3, 'black powder', [/Material for the workbench/, /Makes: Light rounds/]], [4, 'a key', [/Opens the .* once/]], [5, 'money', [/Money/]]]) {
-      await point(PACK + i); t = await text(); check(want.every((w) => w.test(t)), `resting on ${name} says what it is`, t); if (i === 3) await shot('card');
+    for (const [i, name, want] of [[1, 'rounds', [`${word('item.heavy-rounds')} x30`, /Goes through/, `Fits: ${word('item.overseer')}, ${word('item.long-sunday')}`, /Sells for/]], [2, 'a bandage', [/Medicine/, word('item-text.bandage'), /Heals/, /Stops bleeding/]], [3, 'black powder', [/Material for the workbench/, `Makes: ${word('item.light-rounds')}`]], [4, 'a key', [/Opens the .* once/]], [5, 'money', [/Money/]]]) {
+      await point(PACK + i); t = await text(); check(want.every((w) => has(t, w)), `resting on ${name} says what it is`, t); if (i === 3) await shot('card');
     }
     await point(1200); t = await text(); check(/Loaded/.test(t) && /Damage a shot/.test(t) && !/than/.test(t), 'the gun in the belt has its figures and nothing to be set against', t);
     const q = (await h.controls()).c[PACK + 2]; await page.mouse.move(q[0] + 9, q[1] + 9); await step(1); await page.mouse.move(700, 400); await step(30); t = await text(); check(!/Sells for/.test(t), 'and it goes when the mouse does', t);
@@ -85,7 +85,7 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   const { c } = await h.controls(), wares = Object.keys(c).map(Number).filter((i) => i >= 100 && i < 130); let seen = '';
   for (const id of wares.slice(0, 12)) { if (!touch) await point(id); else { const q = c[id]; await page.evaluate(([x, y]) => { const k = document.querySelector('canvas'), f = new Touch({ identifier: 7, target: k, clientX: x, clientY: y }); k.dispatchEvent(new TouchEvent('touchstart', { changedTouches: [f], touches: [f], bubbles: true, cancelable: true })); }, [q[0] + q[2] / 2, q[1] + q[3] / 2]); await step(3); }
     const s = await text(); if (touch) { await page.evaluate(() => { const k = document.querySelector('canvas'), f = new Touch({ identifier: 7, target: k, clientX: 5, clientY: 5 }); k.dispatchEvent(new TouchEvent('touchcancel', { changedTouches: [f], touches: [], bubbles: true, cancelable: true })); }); await step(2); }
-    if (/Worse than/.test(s) && /your Overseer/.test(s)) { seen = s; if (touch) break; await shot('shop'); break; } }
+    if (/Worse than/.test(s) && s.includes(`your ${word('item.overseer')}`)) { seen = s; if (touch) break; await shot('shop'); break; } }
   check(seen !== '', 'a pistol on sale is set against the carbine in the belt', await text());
   check(g.errors.length === 0, 'no errors on the page', g.errors);
   await g.browser.close(); console.log(bad ? `compare ${how}: ${bad} FAILED` : `compare ${how}: all passed`); process.exit(bad ? 1 : 0);

@@ -1,6 +1,6 @@
 // The command line: opened, typed into, chosen from and shut again with each device.
 // node tests/line.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, hands, words } = require('./driver.cjs');
+const { open, hands, words, word } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
 const S = { Play: 0, Title: 1, Pause: 9, Lab: 13, Line: 29 }, W = touch ? 874 : 1280, H = touch ? 402 : 720;
 let bad = 0;
@@ -28,15 +28,15 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  line $
   if (pad) {
     // Down the list with the stick's cross, along the groups with the shoulders.
     await press(5); check(/\/give /.test(await said()), 'RB goes to the next group', await said());
-    await press(0); check(/Ti-Kreol/.test(await said()), 'A on a command that needs more goes on to what may follow it', await said()); await shot('items');
-    await press(13); await press(0); await g.step(3); check(await state() === S.Play && /Triplicate/.test(await said()), 'A gives the item and shuts the box', [await state(), await said()]);
+    await press(0); check((await said()).includes(word('item.ti-kreol')), 'A on a command that needs more goes on to what may follow it', await said()); await shot('items');
+    await press(13); await press(0); await g.step(3); check(await state() === S.Play && (await said()).includes(word('item.triplicate')), 'A gives the item and shuts the box', [await state(), await said()]);
     await bring(); await press(5); await press(5); await press(0); await press(13); await press(13); const was = (await probe()).mobs; await press(0); await g.step(3);
     check((await probe()).mobs === was + 1, 'an enemy is let in', [was, (await probe()).mobs]);
     await bring(); await press(5); await press(0); await press(1); check(await state() === S.Line, 'B goes back one step first'); await press(1); check(await state() === S.Pause, 'and then out', await state());
     await press(1); check(await state() === S.Play, 'and on');
   } else {
     const focused = () => g.page.evaluate(() => document.activeElement?.id === 'ask');
-    if (touch) { check(!await focused(), 'the keyboard waits to be asked for'); await hit(3523); check(/\/give /.test(await said()), 'a group is a tap away', await said()); await hit(3540); check(/Ti-Kreol/.test(await said()), 'a command that needs more offers what may follow it', await said()); await shot('items'); await hit(3541); await g.step(3); check(await state() === S.Play && /Triplicate/.test(await said()), 'and a tap on it is enough', [await state(), await said()]); await bring(); }
+    if (touch) { check(!await focused(), 'the keyboard waits to be asked for'); await hit(3523); check(/\/give /.test(await said()), 'a group is a tap away', await said()); await hit(3540); check((await said()).includes(word('item.ti-kreol')), 'a command that needs more offers what may follow it', await said()); await shot('items'); await hit(3541); await g.step(3); check(await state() === S.Play && (await said()).includes(word('item.triplicate')), 'and a tap on it is enough', [await state(), await said()]); await bring(); }
     else check(await focused(), 'the box is ready to be typed in');
     await type('spawn mon', false); check(/Macaque/.test(await said()), 'suggests while you type', await said()); await shot('suggest');
     const was = (await probe()).mobs; await type('key 3'); await g.step(2);
@@ -50,7 +50,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  line $
       await g.key('ArrowUp'); await g.key('ArrowUp'); check(await g.page.inputValue('#ask') === 'rupees 5000', 'and the ones before', await g.page.inputValue('#ask'));
       for (let i = 0; i < 3; i++) await g.key('ArrowDown'); check(await g.page.inputValue('#ask') === '', 'down comes back to nothing');
       await type('giv', false); await g.key('Tab'); check(await g.page.inputValue('#ask') === 'give ', 'Tab fills it in', await g.page.inputValue('#ask'));
-      await type('sni', false); await g.key('ArrowDown'); await g.key('Enter'); await g.step(3); check(await state() === S.Play && /Long Sunday/.test(await said()), 'the arrows choose from the list', [await state(), await said()]);
+      await type('sni', false); await g.key('ArrowDown'); await g.key('Enter'); await g.step(3); check(await state() === S.Play && (await said()).includes(word('item.long-sunday')), 'the arrows choose from the list', [await state(), await said()]);
       await bring(); await type('tp boss'); await g.step(10); check(/The Factor/.test(await said()) && await state() === S.Play, 'and off to see the Factor', await said()); await shot('boss');
     } else await hit(3521);
   }
