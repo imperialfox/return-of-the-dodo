@@ -102,8 +102,8 @@ test "going down costs the syrup and not the boiler, and a friend helps up" {
     s.horde[0].teas = 1u32 << TEA_HEALTH | 1u32 << TEA_PACE
     s.me.hp = 160.0
     s.sit(0)
-    put(mut s, 0, -12.0, 2.0)
-    put(mut s, 1, -11.0, 2.0)
+    put(mut s, 0, -21.0, 2.0)
+    put(mut s, 1, -20.0, 2.0)
     floor(mut s, 1)
     assert s.fallen(1) && s.boils()
     let w = idle_intent()
@@ -183,11 +183,11 @@ test "the last shift ends the night for everybody" {
 
 test "whoever takes full pockets, everybody's are filled" {
     let s = crew_of(2, 0, 0)
-    put(mut s, 0, -12.0, 2.0)
-    put(mut s, 1, -16.0, 10.0)
+    put(mut s, 0, -21.0, 2.0)
+    put(mut s, 1, -16.5, 3.0)
     for i in 0..2u64 { s.sit(i); s.pro.worn[0].load = 1; s.me.hp = 20.0 }
     s.sit(0)
-    s.lay(E_FULL, -16.0, 10.0)
+    s.lay(E_FULL, -16.5, 3.0)
     s.tick_all([])
     for i in 0..2u64 { s.sit(i); assert s.pro.worn[0].load == gun_of(G_PISTOL).mag && s.me.hp == 80.0 }
 }
@@ -230,8 +230,8 @@ priv fn one_out() -> Sim {
 
 test "whoever is out of a shift uses nothing, puts nothing down and hands nothing over" {
     let s = one_out()
-    put(mut s, 0, -12.0, 2.0)
-    put(mut s, 1, -11.0, 2.0)
+    put(mut s, 0, -21.0, 2.0)
+    put(mut s, 1, -20.0, 2.0)
     s.sit(1)
     s.pro.pack[0] = item(M_BAND, 2)
     s.pro.pack[1] = item(B_POWDER, 2)

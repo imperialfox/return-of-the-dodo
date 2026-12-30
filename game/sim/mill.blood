@@ -1,4 +1,5 @@
-/// The old sugar mill at night, where horde mode is played: three rooms that make a loop once their gates are open.
+/// The old sugar mill at night, where horde mode is played: eight rooms that make a ring and a short way across it, once their gates are open.
+/// The shape of the rooms is in plan.blood; what stands in them is here.
 namespace sim
 
 pub const MILL: u32 = 4
@@ -15,111 +16,229 @@ pub const S_DIP: u32 = 50
 /// The Rum Still, where a gun gets a second improvement: see rum.blood.
 pub const S_STILL: u32 = 51
 
-pub const MILL_ROOMS: [str; 3] = ["Crushing floor", "Boiling house", "Engine room"]
+/// The gates in the order they are built: their number is their bit in `Sim.doors`. The last three have no price and open by themselves with the engine.
+pub const GATE_STORE: u64 = 0
+pub const GATE_ENGINE: u64 = 1
+pub const GATE_BOILING: u64 = 2
+pub const GATE_STRONG: u64 = 3
+pub const GATE_TUNNEL: u64 = 4
+pub const GATE_SHED: u64 = 5
+pub const GATE_YARD: u64 = 6
+pub const GATE_HALL: u64 = 7
+pub const GATE_ALL: u64 = 10
+/// Which two rooms lie either side of each gate. The strong room is a bay of the engine room and lets nobody through.
+const JOINS: [(u32, u32); 10] = [(CRUSHING, STORE), (STORE, ENGINE_ROOM), (ENGINE_ROOM, BOILING), (ENGINE_ROOM, ENGINE_ROOM), (CRUSHING, TUNNEL), (BOILING, SHED), (SHED, YARD), (HALL, ENGINE_ROOM), (HALL, YARD), (HALL, CRUSHING)]
 
-/// A gate two metres wide in a doorway of the last building, bought and not unlocked. `along_x` is the way its wall runs.
+/// A gate three metres wide in a doorway, bought and not unlocked. `along_x` is the way its wall runs.
 priv fn World.gate(mut w: World, x: f32, z: f32, along_x: bool, price: u32) {
-    let b = w.buildings.len() - 1
     // Nobody is let out of the mill by a room, so it has none worth the name.
-    let room = Rect { x0: w.buildings[b].x0 - 9.0, z0: w.buildings[b].z0 - 9.0, x1: w.buildings[b].x0 - 8.0, z1: w.buildings[b].z0 - 8.0 }
-    w.doors.push(Door { x, z, key: 0, solid: w.solids.len(), room, along_x, price })
-    w.solids.push(if along_x { Solid { x, z, hx: 1.0, hz: 0.1, r: 0.0, h: 2.4 } } else { Solid { x, z, hx: 0.1, hz: 1.0, r: 0.0, h: 2.4 } })
+    w.doors.push(Door { x, z, key: 0, solid: w.solids.len(), room: Rect { x0: -60.0, z0: -60.0, x1: -59.0, z1: -59.0 }, along_x, price })
+    w.solids.push(if along_x { Solid { x, z, hx: 1.5, hz: 0.1, r: 0.0, h: 2.4 } } else { Solid { x, z, hx: 0.1, hz: 1.5, r: 0.0, h: 2.4 } })
 }
 
-/// A way up for the staff. `mix` is the room it is in.
-priv fn World.drain(mut w: World, room: u32, x: f32, z: f32) {
-    w.posts.push(Post { x, z, r: 0.5, mix: room, n: 1, chance: 1.0 })
+/// A way up for the staff.
+priv fn World.drain(mut w: World, x: f32, z: f32) {
+    w.posts.push(Post { x, z, r: 0.5, mix: maxf(mill_room(x, z).to_f32(), 0.0).to_u32(), n: 1, chance: 1.0 })
     w.put(.Hatch, x, z, 0.0, 0.8)
 }
 
+/// The walls of plan.blood, each room a building of its own so that only the near ones are drawn.
+priv fn World.raise_walls(mut w: World) {
+    for r in 0..MILL_ROOMS.len() {
+        let q = room_rect(r)
+        w.buildings.push(Building { x0: q.x0, z0: q.z0, x1: q.x1, z1: q.z1, h: 3.4, style: 1, spans: [] })
+        w.zone_add(MILL_ROOMS[r], q.x0, q.z0, q.x1, q.z1)
+    }
+    for (room, x0, z0, x1, z1, kind) in MILL_WALLS {
+        let q = Span { x0, z0, x1, z1, kind }
+        w.buildings[room.to_u64()].spans.push(q)
+        if kind == 2 { continue }
+        let (mx, mz) = ((x0 + x1) * 0.5, (z0 + z1) * 0.5)
+        if z0 == z1 { w.box(mx, mz, (x1 - x0) * 0.5, 0.15, 2.8) } else if x0 == x1 { w.box(mx, mz, 0.15, (z1 - z0) * 0.5, 2.8) } else {
+            let n = (dist(x0, z0, x1, z1) / SLANT_R).ceil()
+            let i: f32 = 0.0
+            while i <= n { w.solids.push(Solid { x: mix(x0, x1, i / n), z: mix(z0, z1, i / n), hx: 0.0, hz: 0.0, r: SLANT_R, h: 2.8 }); i += 1.0 }
+        }
+    }
+}
+
+/// Machinery that art/fittings.blood draws, by the name of the thing: its middle, half its size, and how tall. Round where the second half is 0.
+@derive(Copy)
+pub struct Fitting { pub what: u32, pub x: f32, pub z: f32, pub hx: f32, pub hz: f32, pub h: f32 }
+pub const F_BELT: u32 = 0
+pub const F_COAL: u32 = 1
+pub const F_TANK: u32 = 2
+pub const F_TROUGH: u32 = 3
+pub const F_MOLDS: u32 = 4
+pub const F_PIER: u32 = 5
+pub const F_TABLE: u32 = 6
+pub const F_HEAP: u32 = 7
+pub const FITTINGS: [Fitting; 10] = [
+    Fitting { what: F_BELT, x: -14.3, z: -1.8, hx: 0.6, hz: 0.9, h: 1.4 },
+    Fitting { what: F_COAL, x: 13.6, z: -16.2, hx: 0.9, hz: 0.9, h: 1.0 },
+    Fitting { what: F_TANK, x: -5.2, z: -25.4, hx: 0.9, hz: 0.0, h: 2.0 },
+    Fitting { what: F_TROUGH, x: 21.6, z: -1.8, hx: 2.6, hz: 0.6, h: 1.0 },
+    Fitting { what: F_MOLDS, x: 26.4, z: 5.4, hx: 0.6, hz: 1.0, h: 1.4 },
+    Fitting { what: F_PIER, x: -27.6, z: 15.6, hx: 0.9, hz: 0.0, h: 2.4 },
+    Fitting { what: F_TABLE, x: -1.0, z: -5.0, hx: 2.2, hz: 0.8, h: 1.0 },
+    Fitting { what: F_HEAP, x: 8.3, z: 29.6, hx: 1.1, hz: 0.0, h: 1.2 },
+    Fitting { what: F_HEAP, x: -16.4, z: 29.8, hx: 0.9, hz: 0.0, h: 1.2 },
+    Fitting { what: F_HEAP, x: 1.6, z: 32.9, hx: 0.8, hz: 0.0, h: 1.2 },
+]
+/// The two drying racks of the shed, end to end, which stand at a slant. How deep they are, half, and how tall.
+pub const RACKED: [(f32, f32, f32, f32); 2] = [(15.5, 20.2, 20.5, 16.4), (19.5, 24.6, 26.0, 19.8)]
+pub const RACK_DEEP: f32 = 0.55
+/// Where the engine stands, and how much larger than life.
+pub const ENGINE_AT: P2 = P2 { x: 0.5, z: -21.6 }
+pub const ENGINE_BIG: f32 = 1.5
+pub const STILL_AT: P2 = P2 { x: -6.95, z: -7.95 }
+pub const BENCH_AT: P2 = P2 { x: 14.8, z: -0.5 }
+
 pub fn mill() -> World {
     let w = blank(MILL)
-    let long = "############################################"
-    let deep = "##############################"
-    w.house(-22.0, -15.0, 3.4, 1, long, long, deep, deep)
-    w.wall(-2.0, -15.0, false, "######DD#############DD#######")
-    w.wall(-2.0, 0.0, true, "#############DD#########")
-    w.gate(-2.0, 7.0, false, 500)
-    w.gate(12.0, 0.0, true, 800)
-    w.gate(-2.0, -8.0, false, 1000)
-    // The strong room, a corner of the engine room with one door and one thing in it. No drain, so nobody comes up inside.
-    w.wall(-2.0, -10.0, true, "###DD#")
-    w.wall(4.0, -15.0, false, "#WW##")
-    w.gate(2.0, -10.0, true, 700)
+    w.raise_walls()
+    w.gate(-24.5, -10.0, true, 500)
+    w.gate(-8.0, -21.5, false, 500)
+    w.gate(11.5, -14.0, true, 500)
+    // The strong room, a bay with one gate and one thing in it. No drain, so nobody comes up inside.
+    w.gate(7.0, -27.0, true, 700)
+    // The tunnel is the long way round, and dearer: it opens the yard as well, with no gate between them.
+    w.gate(-25.5, 6.0, true, 750)
+    w.gate(23.5, 8.0, true, 500)
+    w.gate(10.0, 18.5, false, 500)
+    w.gate(0.0, -16.0, true, 0)
+    w.gate(-0.5, 9.0, true, 0)
+    w.gate(-12.0, -3.0, false, 0)
 
-    // Two rooms worth going into and easy to be caught in: a doorway two metres wide by a drain, and a gap one metre wide on another side.
-    // The windows are for seeing who is coming, and shooting them.
-    w.wall(-12.0, -10.0, true, "##WW##DD##")
-    w.wall(-12.0, -15.0, false, "##D##")
-    w.wall(13.0, -9.0, true, "##DD#WW##")
-    w.wall(13.0, -15.0, false, "###D##")
-
+    for q in FITTINGS { if q.hz == 0.0 { w.solids.push(Solid { x: q.x, z: q.z, hx: 0.0, hz: 0.0, r: q.hx, h: q.h }) } else { w.box(q.x, q.z, q.hx, q.hz, q.h) } }
+    for q in RACKED {
+        let n = (dist(q.0, q.1, q.2, q.3) / 0.4).ceil()
+        let i: f32 = 0.0
+        while i <= n { w.solids.push(Solid { x: mix(q.0, q.2, i / n), z: mix(q.1, q.3, i / n), hx: 0.0, hz: 0.0, r: RACK_DEEP, h: 1.6 }); i += 1.0 }
+    }
     // The crushing floor. The crusher stands clear of every wall, so there is always a way round it.
-    w.square(.Crusher, -12.0, -3.4, 0, 2.2, 1.1, 1.9)
-    w.square(.CrateStack, -17.6, 5.2, 0, 0.6, 0.6, 1.6)
-    w.square(.CrateStack, -16.3, 5.2, 0, 0.6, 0.6, 1.6)
-    w.square(.Sandbag, -7.4, 4.2, 0, 1.2, 0.4, 0.9)
-    w.round(.Barrel, -6.5, -14.4, 0.0, 1.0, 0.38, 0.95)
-    w.round(.Barrel, -5.7, -14.5, 0.7, 1.0, 0.38, 0.95)
-    w.round(.Lamp, -17.4, -8.4, 0.0, 1.0, 0.12, 3.0)
-    w.round(.Lamp, -10.0, 8.6, 0.0, 1.0, 0.12, 3.0)
+    w.square(.Crusher, -20.5, -2.0, 0, 2.2, 1.1, 1.9)
+    w.square(.CrateStack, -26.0, 3.4, 0, 0.6, 0.6, 1.6)
+    w.square(.CrateStack, -24.7, 3.4, 0, 0.6, 0.6, 1.6)
+    w.square(.CrateStack, -18.6, -8.2, 0, 0.6, 0.6, 1.6)
+    w.round(.Lamp, -17.4, -5.6, 0.0, 1.0, 0.12, 3.0)
+    // The Store.
+    w.square(.Shelf, -25.4, -22.4, 0, 0.9, 0.4, 1.8)
+    w.round(.Barrel, -14.9, -20.6, 0.0, 1.0, 0.38, 0.95)
+    w.round(.Barrel, -14.1, -20.5, 0.7, 1.0, 0.38, 0.95)
+    w.round(.Lamp, -21.4, -21.0, 0.0, 1.0, 0.12, 3.0)
+    // The engine room: the engine in the middle of it, and the foot of the chimney behind the strong room.
+    w.box(ENGINE_AT.x, ENGINE_AT.z, 1.7 * ENGINE_BIG, 0.8 * ENGINE_BIG, 1.8)
+    w.round(.Chimney, 9.4, -21.0, 0.0, 1.0, 1.4, 8.7)
+    w.round(.Lamp, -2.8, -17.0, 0.0, 1.0, 0.12, 3.0)
     // The boiling house: three vats in a row, as sugar likes it.
-    w.round(.Vat, 3.6, 7.4, 0.0, 1.0, 1.15, 1.5)
-    w.round(.Vat, 9.2, 8.2, 0.6, 1.0, 1.15, 1.5)
-    w.round(.Vat, 14.8, 7.4, 1.4, 1.0, 1.15, 1.5)
-    w.square(.CrateStack, 19.4, 9.6, 0, 0.6, 0.6, 1.6)
-    // The engine room.
-    w.square(.Sandbag, 4.4, -6.2, 0, 1.2, 0.4, 0.9)
-    w.square(.CrateStack, 16.4, -6.8, 0, 0.6, 0.6, 1.6)
-    w.square(.CrateStack, 16.4, -5.5, 0, 0.6, 0.6, 1.6)
-    w.round(.Barrel, 21.4, -9.8, 0.4, 1.0, 0.38, 0.95)
-    w.round(.Lamp, 5.0, -9.4, 0.0, 1.0, 0.12, 3.0)
+    w.round(.Vat, 13.2, -9.0, 0.0, 1.0, 1.15, 1.5)
+    w.round(.Vat, 18.0, -9.6, 0.6, 1.0, 1.15, 1.5)
+    w.round(.Vat, 22.8, -9.0, 1.4, 1.0, 1.15, 1.5)
+    w.round(.Lamp, 27.4, -4.4, 0.0, 1.0, 0.12, 3.0)
+    // The shed, and the yard with a cart left in the middle of it to lead them round.
+    w.round(.Lamp, 17.6, 9.0, 0.0, 1.0, 0.12, 3.0)
+    w.put(.Cart, -4.3, 24.0, 0.0, 1.35)
+    w.box(-4.0, 24.0, 1.7, 0.9, 1.3)
+    w.round(.Lamp, -13.4, 13.2, 0.0, 1.0, 0.12, 3.0)
+    w.round(.Lamp, 5.6, 33.8, 0.0, 1.0, 0.12, 3.0)
+    // The packing hall.
+    w.square(.Sandbag, 4.2, -4.6, 1, 1.2, 0.4, 0.9)
+    w.round(.Lamp, 1.6, 5.4, 0.0, 1.0, 0.12, 3.0)
 
     // Everything for sale stands along a north or a west wall, which the camera looks at.
-    w.stations.push(Station { kind: S_RACK, x: -14.0, z: -13.9 })
-    w.stations.push(Station { kind: S_RACK + 1, x: -20.9, z: 1.6 })
-    w.urn(0, -20.9, -6.6)
-    w.stations.push(Station { kind: S_DIP, x: -9.0, z: -13.7 })
-    w.solids.push(Solid { x: -9.0, z: -14.55, hx: 0.0, hz: 0.0, r: 0.42, h: 0.9 })
-    w.stations.push(Station { kind: S_RACK + 3, x: 5.4, z: 1.1 })
-    w.urn(1, 17.4, 1.1)
-    // The Rum Still fills the corner.
-    w.solids.push(Solid { x: -0.95, z: 1.05, hx: 0.0, hz: 0.0, r: 0.85, h: 2.4 })
-    w.stations.push(Station { kind: S_STILL, x: 0.45, z: 1.9 })
-    w.square(.Workbench, -1.2, 12.0, 1, 1.1, 0.5, 1.0)
-    w.stations.push(Station { kind: S_BENCH, x: -0.2, z: 12.0 })
-    w.stations.push(Station { kind: S_RACK + 2, x: 0.6, z: -13.9 })
-    w.urn(2, 17.2, -13.9)
-    w.urn(3, 5.9, -13.9)
-    w.box(9.4, -13.7, 1.7, 0.8, 1.7)
-    w.stations.push(Station { kind: S_ENGINE, x: 9.4, z: -12.2 })
+    w.stations.push(Station { kind: S_RACK, x: -21.2, z: -8.9 })
+    w.stations.push(Station { kind: S_RACK + 1, x: -27.9, z: -24.4 })
+    w.urn(0, -29.9, -1.5)
+    w.stations.push(Station { kind: S_DIP, x: 19.4, z: 5.5 })
+    w.solids.push(Solid { x: 18.55, z: 5.5, hx: 0.0, hz: 0.0, r: 0.42, h: 0.9 })
+    w.stations.push(Station { kind: S_RACK + 3, x: 16.5, z: -12.9 })
+    w.urn(1, 22.5, -15.9)
+    // The Rum Still fills a corner of the packing hall, so it has to wait for the engine twice over.
+    w.solids.push(Solid { x: STILL_AT.x, z: STILL_AT.z, hx: 0.0, hz: 0.0, r: 0.85, h: 2.4 })
+    w.stations.push(Station { kind: S_STILL, x: STILL_AT.x + 1.4, z: STILL_AT.z + 0.85 })
+    w.square(.Workbench, BENCH_AT.x, BENCH_AT.z, 1, 1.1, 0.5, 1.0)
+    w.stations.push(Station { kind: S_BENCH, x: BENCH_AT.x + 1.0, z: BENCH_AT.z })
+    w.stations.push(Station { kind: S_RACK + 2, x: 7.0, z: -28.9 })
+    w.urn(2, -2.9, 10.5)
+    w.urn(3, 15.1, 24.6)
+    w.stations.push(Station { kind: S_ENGINE, x: ENGINE_AT.x, z: ENGINE_AT.z + 0.8 * ENGINE_BIG + 0.7 })
 
-    w.drain(0, -20.4, -13.2)
-    w.drain(0, -4.0, -13.2)
-    w.drain(0, -20.4, 13.2)
-    w.drain(0, -4.0, 12.8)
-    w.drain(1, 20.4, 13.4)
-    w.drain(1, 5.6, 13.4)
-    w.drain(1, 20.4, 3.4)
-    w.drain(2, 20.4, -12.6)
-    w.drain(2, 20.4, -2.0)
-    w.drain(2, 6.4, -2.0)
-    w.zone_add(MILL_ROOMS[0], -22.0, -15.0, -2.0, 15.0)
-    w.zone_add(MILL_ROOMS[1], -2.0, 0.0, 22.0, 15.0)
-    w.zone_add(MILL_ROOMS[2], -2.0, -15.0, 22.0, 0.0)
-    w.starts.push(p2(-12.0, 2.0))
+    for (x, z) in DRAINS { w.drain(x, z) }
+    w.starts.push(p2(-21.0, 2.0))
     w.index()
     move w
 }
 
+const DRAINS: [(f32, f32); 19] = [
+    (-26.6, -8.6), (-13.4, -4.8), (-26.8, 4.8), (-27.8, -21.2), (-6.6, -20.6), (14.6, -22.4), (14.8, -18.6), (26.6, -12.6), (9.6, -5.4), (29.6, 1.0),
+    (29.6, 12.6), (24.6, 26.6), (11.4, 20.8), (-12.8, 14.6), (-7.6, 33.6), (4.6, 33.4), (-25.4, 17.8), (-6.6, 0.6), (4.8, -8.0),
+]
+
+/// Does this face east, with its back to a west wall? Everything else faces south.
+pub fn faces_east(kind: u32) -> bool { kind == S_TEA || kind == S_TEA + 2 || kind == S_TEA + 3 || kind == S_RACK + 1 || kind == S_DIP || kind == S_BENCH }
+
 /// A tea urn on its stand, with room to stand in front of it.
 priv fn World.urn(mut w: World, tea: u32, x: f32, z: f32) {
     w.stations.push(Station { kind: S_TEA + tea, x, z })
-    w.solids.push(Solid { x: if x < -20.0 { x - 0.74 } else { x }, z: if x < -20.0 { z } else { z - 0.74 }, hx: 0.0, hz: 0.0, r: 0.34, h: 1.5 })
+    let east = faces_east(S_TEA + tea)
+    w.solids.push(Solid { x: if east { x - 0.74 } else { x }, z: if east { z } else { z - 0.74 }, hx: 0.0, hz: 0.0, r: 0.34, h: 1.5 })
 }
 
 /// Can the staff come up in this room yet? Only where the player could go too.
 pub fn Sim.mill_open(s: Sim, room: u32) -> bool {
-    let (ab, bc, ac) = (s.is_open(0), s.is_open(1), s.is_open(2))
-    if room == 0 { true } else if room == 1 { ab || ac && bc } else { ac || ab && bc }
+    let got: u32 = 1u32 << CRUSHING
+    // Each round goes one gate further, and nothing is further off than all of them.
+    for _k in 0..GATE_ALL {
+        let was = got
+        for i in 0..GATE_ALL {
+            let (a, b) = JOINS[i]
+            if s.is_open(i) && (got >> a | got >> b) & 1 == 1 { got |= 1u32 << a | 1u32 << b }
+        }
+        if (got >> TUNNEL | got >> YARD) & 1 == 1 { got |= 1u32 << TUNNEL | 1u32 << YARD }
+        if got == was { break }
+    }
+    (got >> room) & 1 == 1
+}
+
+/// The packing hall belongs to the engine: its three doors are worked by a belt, and stand open from the moment there is power.
+pub fn Sim.open_hall(mut s: Sim) {
+    for i in GATE_HALL..GATE_ALL { if !s.is_open(i) { s.open_door(i); s.emit(.Open, s.world.doors[i].x, s.world.doors[i].z, 1.0, 0.0) } }
+}
+
+/// What a kept night says of the mill it was played in. The mill of three rooms said nothing.
+pub const PLAN: u32 = 2
+
+/// A night kept from the mill of three rooms goes on in this one: at the start, with everything that was bought, and the gates that lead as far.
+pub fn Sim.moved_house(mut s: Sim, had: u32) {
+    // One was crushing floor to boiling house, two boiling house to engine room, three crushing floor to engine room, four the strong room.
+    if had & 5 != 0 { s.open_door(GATE_STORE); s.open_door(GATE_ENGINE) }
+    if had & 3 != 0 { s.open_door(GATE_BOILING) }
+    if had & 8 != 0 { s.open_door(GATE_STRONG) }
+    let at = s.world.starts[0]
+    s.me.x = at.x
+    s.me.z = at.z
+    s.me.px = at.x
+    s.me.pz = at.z
+    let open: Vec<P2> = []
+    for q in s.world.posts { if s.mill_open(q.mix) && dist(q.x, q.z, at.x, at.z) > 5.0 { open.push(p2(q.x, q.z)) } }
+    for i in 0..s.mobs.len() {
+        let q = open[i % open.len()]
+        s.mobs[i].x = q.x
+        s.mobs[i].z = q.z
+        s.mobs[i].px = q.x
+        s.mobs[i].pz = q.z
+        s.mobs[i].gx = q.x
+        s.mobs[i].gz = q.z
+        s.mobs[i].going = false
+        s.mobs[i].repath = 0.0
+    }
+    // Whatever was in the air or on a floor stayed behind.
+    s.shots.clear()
+    s.pots.clear()
+    s.patches.clear()
+    s.horde[0].eggs.clear()
+    s.horde[0].under = .None
+    s.focus = .None
+    s.open = -1
 }

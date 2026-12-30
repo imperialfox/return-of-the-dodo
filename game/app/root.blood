@@ -320,7 +320,7 @@ pub fn dodo_debug_night(h: u64, shift: u32, cash: u32, on: u32, egg: u32) -> u32
         a.sim.pro.cash = cash
         if shift > 0 { a.sim.horde[0].round = shift - 1; a.sim.horde[0].left = 0; a.sim.horde[0].rest = 0.05 }
         if on == 1 { a.sim.horde[0].power = true; a.sim.put_together() }
-        if on > 0 { for i in 0..(if on == 1 { 4u64 } else { 3 }) { a.sim.open_door(i) } }
+        if on > 0 { for i in 0..sim.GATE_HALL { if on == 1 || i != sim.GATE_STRONG { a.sim.open_door(i) } } }
         if egg < 3 { a.sim.lay(egg, a.sim.me.x, a.sim.me.z) } else if egg > 9 && egg < 13 { a.sim.lay(egg - 10, a.sim.me.x + 3.5, a.sim.me.z - 1.0) }
         if egg == 20 { for i in 0..a.sim.mobs.len() { if a.sim.mobs[i].kind == sim.TEMP && a.sim.mobs[i].mood != .Dead && !a.sim.is_down(i) { a.sim.lay_low(i); break } } }
         if egg == 21 { a.sim.fill_bar() }

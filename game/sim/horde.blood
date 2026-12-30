@@ -56,6 +56,8 @@ pub struct Horde {
     /// In company: how many dodos this shift was made for, and one bit for each that is out of it until it is over. See nightcrew.blood.
     pub heads: Option<u32>
     pub out: Option<u32>
+    /// Which mill it is played in: `PLAN`, or none for the first, of three rooms. See `Sim.moved_house`.
+    pub plan: Option<u32>
 }
 
 /// Three parts lie about the first room. Put together they boil syrup, and syrup is padding: dodos fattened up for the lean season.
@@ -72,9 +74,9 @@ pub struct Boiler {
 pub const PARTS: [str; 3] = ["copper pan", "pipe", "brass tap"]
 /// Everywhere a part can lie: all on the crushing floor, which is open from the start, and never two in one corner.
 pub const PART_SPOTS: [(f32, f32); 9] = [
-    (-18.0, 11.6), (-12.4, 12.4), (-7.4, 9.2),
-    (-7.6, -11.4), (-4.4, -6.2), (-5.2, -1.6),
-    (-17.6, -11.0), (-15.6, -7.4), (-18.2, 7.4),
+    (-22.4, 5.0), (-17.2, 3.0), (-14.0, 1.4),
+    (-15.6, -4.6), (-20.0, -4.6), (-23.2, -8.2),
+    (-27.2, 1.4), (-26.4, -4.2), (-28.0, -1.4),
 ]
 /// Near enough to stoop for it, so nobody has one by running past.
 const PART_REACH: f32 = 0.7
@@ -83,10 +85,10 @@ const PART_REACH: f32 = 0.7
 /// and never a second while the last still lies there.
 pub const LINT_FIRST: u32 = 2
 /// Where one can lie: the room, and the place in it.
-pub const DRESSINGS: [(u32, f32, f32); 10] = [
-    (0, -20.2, 10.4), (0, -8.6, 13.4), (0, -10.4, -12.2), (0, -19.6, -2.6),
-    (1, 11.8, 12.6), (1, 20.2, 6.4), (1, 0.4, 3.0),
-    (2, 19.6, -10.8), (2, 11.0, -6.4), (2, 0.8, -4.2),
+pub const DRESSINGS: [(u32, f32, f32); 11] = [
+    (CRUSHING, -19.6, 4.9), (CRUSHING, -27.0, -6.4), (CRUSHING, -22.8, -6.1), (STORE, -24.6, -15.0), (STORE, -10.2, -21.5),
+    (ENGINE_ROOM, -3.0, -24.6), (ENGINE_ROOM, 9.0, -15.4), (BOILING, 26.6, -6.4), (SHED, 21.6, 12.6),
+    (YARD, 4.4, 26.4), (TUNNEL, -29.4, 20.8),
 ]
 /// None is laid nearer the dodo than this: it has to be gone and got.
 const LINT_FAR: f32 = 8.0
@@ -187,7 +189,7 @@ pub fn Sim.night_shift(seed: u64, goal: u32, level: u32) -> Sim {
     s.me = new_player(s.world.starts[0])
     s.me.yaw = PI
     s.pro.level = level
-    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, lint: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }), motor: .Some(new_motor(seed)), drills: .None, shops: .None, heads: .None, out: .None })
+    s.horde.push(Horde { goal, round: 0, left: 0, due: 0.0, rest: 6.0, power: false, teas: 0, cups: 0, eggs: [], laid: 0, dry: 0, sure: 0.0, stamp: 0.0, calm: 0.0, idle: 0.0, sweep: false, earned: 0, under: .None, brim: .None, run: .None, lint: .None, boiler: .Some(Boiler { pan: (seed % 3).to_u32(), pipe: (seed / 3 % 3).to_u32(), tap: (seed / 9 % 3).to_u32(), got: 0, built: false }), motor: .Some(new_motor(seed)), drills: .None, shops: .None, heads: .None, out: .None, plan: .Some(PLAN) })
     s.clock_on()
     move s
 }
@@ -430,6 +432,7 @@ priv fn Sim.spent(s: Sim, i: u64) -> bool {
 }
 
 pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
+    if s.horde[0].power { s.open_hall() }
     s.horde[0].sure = maxf(s.horde[0].sure - dt, 0.0)
     if s.brimming() > 0.0 { s.horde[0].brim = .Some(maxf(s.brimming() - dt, 0.0)) }
     s.horde[0].stamp = maxf(s.horde[0].stamp - dt, 0.0)
@@ -780,7 +783,7 @@ pub struct Ask { pub say: str, pub price: u32, pub can: bool }
 
 fn remark(say: str) -> Ask { Ask { say: say.clone(), price: 0, can: false } }
 
-pub fn Sim.gate_ask(s: Sim, i: u64) -> Ask { Ask { say: "Clear the way", price: s.world.doors[i].price, can: true } }
+pub fn Sim.gate_ask(s: Sim, i: u64) -> Ask { if i >= GATE_HALL { return remark("Opens when the engine runs") }; Ask { say: "Clear the way", price: s.world.doors[i].price, can: true } }
 
 /// Which hand holds this gun, or -1.
 priv fn Sim.hand_with(s: Sim, id: u32) -> i32 { if s.pro.worn[0].id == id { 0 } else if s.pro.worn[1].id == id { 1 } else { -1 } }
@@ -853,7 +856,7 @@ pub fn Sim.buy_here(mut s: Sim, i: u64) {
         let room = 3 - minof(bag_count(s.pro.pack, B_POWDER), 3)
         if room > 0 { let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, room)) }
         s.say(words.HORDE_STICKY)
-        s.emit(.Smash, s.world.stations[i].x, s.world.stations[i].z - 0.8, 0.0, 0.0)
+        s.emit(.Smash, s.world.stations[i].x - 0.8, s.world.stations[i].z, 0.0, 0.0)
     } else if k == S_ENGINE {
         s.work_motor()
     } else if k < S_RACK {
@@ -905,6 +908,7 @@ pub fn Horde.sound(h: Horde) -> bool {
     for e in h.eggs { if e.kind > E_EXTINCT { return false } }
     if h.heads is .Some(n) { if n == 0 || n.to_u64() > CREW { return false } }
     if h.out is .Some(b) { if b > 15 { return false } }
+    if h.plan is .Some(k) { if k != PLAN { return false } }
     if h.lint is .Some(k) { if k.to_u64() >= DRESSINGS.len() { return false } }
     if h.run is .Some(q) { if !q.sound() { return false } }
     if h.drills is .Some(l) { if l.len() > 2 { return false }; for d in l { if !d.sound() { return false } } }
