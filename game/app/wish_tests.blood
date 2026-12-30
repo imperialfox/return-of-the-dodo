@@ -1,0 +1,96 @@
+/// The words for an area are read as they are meant, what is laid fits where it stands, and the same words can be laid another way.
+namespace app
+
+priv fn worded(say: str, round: [f32]) -> App {
+    let a = App.new(5)
+    a.has_save = true
+    a.wrong.can = true
+    a.screen = .Play
+    a.open_dev(false)
+    a.start_build(0)
+    a.make.paint.say = say.clone()
+    a.make.paint.what = DO_WORDS
+    for v in round { a.make.paint.way.push(v) }
+    a.end_stroke()
+    a
+}
+priv const FIELD: [f32; 8] = [-26.0, 18.0, -8.0, 18.0, -8.0, 34.0, -26.0, 34.0]
+priv fn outline() -> Vec<f32> { let v: Vec<f32> = []; for q in FIELD { v.push(q) }; v }
+
+priv fn how_many(a: App, sort: u32, kind: u32) -> u32 { let n: u32 = 0; for c in a.make.shed.drafts[a.make.at].changes { if c.sort == sort && c.kind == kind && !c.gone { n += if sort == sim.S_FOE { c.tier } else { 1 } } }; n }
+
+test "numbers, amounts, plurals and what is ruled out" {
+    let w = read_wish("Thick palm trees, 2 auditors and a few barrels. No rocks, a good crate, unicorns")
+    assert w.thick > 1.2 && w.grow[0].0 == 0
+    assert w.put[0].kind == sim.MIX_ONE + 1 && w.put[0].n == 2
+    assert w.put[1].kind == 11 && w.put[1].n == 3
+    assert w.put[2].sort == sim.S_SPOT && w.put[2].n == 1 && w.put[2].tier == 2
+    assert w.missed.len() == 1 && w.missed[0] == "unicorns"
+    let q = read_wish("an abandoned field hospital in misty air, four guards on patrol")
+    assert q.worn && q.scenes.len() == 1 && FIRST_STAMPS[q.scenes[0]].0 == "Field hospital" && q.air == 1 && q.walk && q.put[0].n == 4 && q.missed.len() <= 1
+    assert read_wish("").empty() && read_wish("the and with").empty()
+}
+
+test "every ready saying is understood in full" { for q in SAYINGS { let w = read_wish(q); assert !w.empty() && w.missed.len() == 0 } }
+
+test "every word it knows leads somewhere" {
+    for q in NOUNS { let w = read_wish(q.0); assert w.missed.len() == 0 }
+    for q in NOUNS { if q.1 == 11 { assert q.2.to_u64() < FIRST_STAMPS.len() } }
+}
+
+test "what was said is laid inside the outline, fits, and is one step" {
+    let a = worded("Woodland, two clerks, three barrels, dark air", FIELD)
+    let list = a.make.shed.drafts[a.make.at].changes.clone()
+    assert list.len() > 12 && how_many(a, sim.S_FOE, sim.MIX_ONE) == 2 && how_many(a, sim.S_PROP, 11) == 3 && how_many(a, sim.S_MOOD, 2) == 1
+    let home = sim.world_of(0)
+    for c in list {
+        assert c.sound() && within(outline(), c.x, c.z)
+        if c.sort == sim.S_PROP { assert no_room(home, c.kind, c.x, c.z) == 0 }
+    }
+    assert a.sim.world.airs.len() == 1 && art.mood_at(a.sim.world, -17.0, 26.0).wood > 0.6 && art.mood_at(home, -17.0, 26.0).wood < 0.1
+    a.undo_build(false)
+    assert a.make.shed.drafts[a.make.at].changes.len() == 0 && !a.may_vary()
+}
+
+test "another way is another way, and takes the place of the last" {
+    let a = worded("palms and rocks, a crate", FIELD)
+    let one = a.make.shed.drafts[a.make.at].changes.clone()
+    assert a.may_vary()
+    a.another_way()
+    let two = a.make.shed.drafts[a.make.at].changes.clone()
+    assert two.len() > 4 && list_no(one) != list_no(two) && a.may_vary()
+    a.undo_build(false)
+    assert a.make.shed.drafts[a.make.at].changes.len() == 0
+}
+
+test "cleared and open areas lose their plants, and every saying lays something on every map" {
+    let a = worded("bare, a tent", FIELD)
+    for q in a.sim.world.props { if within(outline(), q.x, q.z) { assert !is_plant(sim.kind_no(q.kind)) } }
+    for map in sim.REGIONS {
+        a.put_back()
+        a.start_build(map)
+        for q in SAYINGS {
+            a.make.paint.say = q.clone()
+            a.make.paint.what = DO_WORDS
+            a.make.paint.way = [-12.0, -12.0, 12.0, -12.0, 12.0, 12.0, -12.0, 12.0]
+            a.end_stroke()
+        }
+        for c in a.make.shed.drafts[a.make.at].changes { assert c.sound() }
+        assert a.make.shed.drafts[a.make.at].changes.len() > 10
+    }
+}
+
+test "painted air follows its stroke, goes over older air, and clear air takes a mood away" {
+    let a = worded("palms", FIELD)
+    a.undo_build(false)
+    a.make.paint.what = 13
+    a.make.paint.wide = 1
+    a.make.paint.thick = 2
+    a.make.paint.way = [-20.0, 24.0, -10.0, 26.0]
+    a.end_stroke()
+    assert art.mood_at(a.sim.world, -15.0, 25.0).shore > 0.95 && art.mood_at(a.sim.world, 20.0, -20.0).shore == art.mood_at(sim.world_of(0), 20.0, -20.0).shore
+    a.make.paint.what = 15
+    a.make.paint.way = [-15.0, 25.0]
+    a.end_stroke()
+    assert art.mood_at(a.sim.world, -15.0, 25.0).shore < 0.05
+}

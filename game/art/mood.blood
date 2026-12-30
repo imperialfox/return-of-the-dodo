@@ -21,8 +21,20 @@ priv fn reaches(r: sim.Rect, x: f32, z: f32, soft: f32) -> f32 {
     1.0 - sim.smooth(0.0, soft, sim.dist(x, z, sim.clampf(x, r.x0, r.x1), sim.clampf(z, r.z0, r.z1)))
 }
 
-/// The mood of a spot.
+/// The mood of a spot: what the place has by itself, and whatever was painted over it.
 pub fn mood_at(w: sim.World, x: f32, z: f32) -> Mood {
+    let m = own_mood(w, x, z)
+    for q in w.airs {
+        let k = q.at(x, z)
+        if k <= 0.0 { continue }
+        let on = [0.0f32, 0.0, 0.0]
+        if q.kind < 3 { on[q.kind.to_u64()] = 1.0 }
+        m = Mood { mill: sim.mix(m.mill, on[0], k), shore: sim.mix(m.shore, on[1], k), wood: sim.mix(m.wood, on[2], k) }
+    }
+    m
+}
+
+priv fn own_mood(w: sim.World, x: f32, z: f32) -> Mood {
     if w.map == 0 {
         // Named as the map names it.
         let mill: f32 = 0.0

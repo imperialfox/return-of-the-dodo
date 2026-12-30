@@ -16,6 +16,7 @@ priv const B_KEEP: u32 = 4195
 
 priv const WIDES: [str; 3] = ["Narrow", "Middling", "Broad"]
 priv const THICKS: [str; 3] = ["Thin", "Middling", "Thick"]
+priv const STRONGS: [str; 3] = ["Faint", "Middling", "Strong"]
 priv const BRUSH_R: [f32; 3] = [2.0, 4.0, 7.0]
 priv const PATH_WIDE: [f32; 3] = [1.5, 2.4, 3.8]
 priv const WEARY: [f32; 3] = [0.7, 1.0, 1.5]
@@ -35,10 +36,20 @@ priv const MIXTURES: [Mixture; 8] = [
 ]
 /// After the mixtures: what else a stroke can do, and last the look that was picked up.
 priv const EXTRAS: [str; 4] = ["Path", "Wear and tear", "Clear plants", "Like that spot"]
+/// Air with a mood of its own, `sim.S_MOOD` in turn.
+pub const AIRS: [str; 4] = ["Warm and dusty", "Cool and misty", "Green and dim", "Clear air"]
+/// The brushes are kept on four leaves: what grows, what is done to the ground and what stands on it, the air, and an area in words.
+priv const LEAVES: [str; 4] = ["Grow", "Shape", "Air", "Words"]
+priv const B_LEAF: u32 = 4201
+/// How far painted air reaches, and how strong it is.
+priv const AIR_R: [u32; 3] = [6, 10, 16]
+priv const AIR_K: [f32; 3] = [0.5, 0.8, 1.0]
 priv const DO_PATH: u32 = 8
 priv const DO_WEAR: u32 = 9
 priv const DO_CLEAR: u32 = 10
 priv const DO_LIKE: u32 = 11
+priv const DO_AIR: u32 = 12
+pub const DO_WORDS: u32 = 16
 
 pub struct Paint {
     /// Which of the mixtures and extras, how broad and how thick.
@@ -47,6 +58,8 @@ pub struct Paint {
     pub down: bool, pub way: Vec<f32>, pub wet: Vec<sim.Change>, pub off: Vec<sim.Change>, tried: Vec<i32>, refused: u32
     /// The look of a spot: how much of what, and how far apart. Is one about to be picked up?
     pub like: Vec<(u32, f32)>, like_gap: f32, pub pick_up: bool
+    /// Which leaf is open. An area in words: what was said, the last one that was drawn round, and how often it was laid out anew.
+    pub leaf: u32, pub say: str, pub round: Vec<f32>, pub salt: u32, pub filled: u64
     /// Both sides of the check, by the numbers of their drafts, and what it found.
     pub mine: u32, pub mixed: u32, pub found: Vec<(str, str)>, pub looked: bool
     /// Triangles in one of each kind, or below nothing if not counted yet; the heaviest spot of this place as it is; and how heavy it is here.
@@ -58,9 +71,12 @@ pub struct Paint {
 pub fn new_paint() -> Paint {
     Paint {
         what: 0, wide: 1, thick: 1, down: false, way: [], wet: [], off: [], tried: [], refused: 0, like: [], like_gap: 2.0, pick_up: false,
-        mine: 0, mixed: 0, found: [], looked: false, cost: Vec.filled<f32>(sim.KINDS.len(), -1.0), heaviest: 0.0, of_map: 99, load: 0.0, lx: 999.0, lz: 0.0, stale: true, tiles: [], fresh: [],
+        leaf: 0, say: "", round: [], salt: 0, filled: 0, mine: 0, mixed: 0, found: [], looked: false, cost: Vec.filled<f32>(sim.KINDS.len(), -1.0), heaviest: 0.0, of_map: 99, load: 0.0, lx: 999.0, lz: 0.0, stale: true, tiles: [], fresh: [],
     }
 }
+
+/// A mixture by its number: its name, how far apart, and what is in it.
+pub fn mixture_of(k: u32) -> (str, f32, Vec<(u32, f32)>) { let q = MIXTURES[k.to_u64()]; let of: Vec<(u32, f32)> = []; for p in q.of { if p.1 > 0.0 { of.push(p) } }; (q.name.clone(), q.gap, move of) }
 
 // ── is there room? ──────────────────────────────────────────────────────────────
 
@@ -83,7 +99,7 @@ pub fn no_room(w: sim.World, kind: u32, x: f32, z: f32) -> u32 {
 }
 
 pub fn is_plant(kind: u32) -> bool { kind < sim.KINDS.len().to_u32() && group_of(sim.KINDS[kind.to_u64()]) == 1 && sim.KINDS[kind.to_u64()] != .Logs }
-priv fn is_high(kind: u32) -> bool { let k = sim.KINDS[kind.to_u64()]; k == .Palm || k == .Tree || k == .Ebony || k == .Filao || k == .Traveller || k == .Mangrove }
+pub fn tall_plant(kind: u32) -> bool { let k = sim.KINDS[kind.to_u64()]; k == .Palm || k == .Tree || k == .Ebony || k == .Filao || k == .Traveller || k == .Mangrove }
 
 // ── a stroke ────────────────────────────────────────────────────────────────────
 
@@ -91,7 +107,7 @@ pub fn App.brushing(mut a: App) {
     let two = a.ui.dev == .Touch && a.dev.fingers() > 1
     let open = !a.shaded(a.dev.cx, a.dev.cy)
     let g = a.ground_at(a.dev.cx, a.dev.cy)
-    let r = if a.make.paint.what == DO_PATH { PATH_WIDE[a.make.paint.wide.to_u64()] * 0.5 } else if a.make.paint.pick_up { 5.0 } else { BRUSH_R[a.make.paint.wide.to_u64()] }
+    let r = if a.make.paint.what == DO_PATH { PATH_WIDE[a.make.paint.wide.to_u64()] * 0.5 } else if a.make.paint.pick_up { 5.0 } else if a.make.paint.what == DO_WORDS { 0.4 } else if a.make.paint.what >= DO_AIR { AIR_R[a.make.paint.wide.to_u64()].to_f32() } else { BRUSH_R[a.make.paint.wide.to_u64()] }
     if open || a.make.paint.down { a.girdle(g.x, a.sim.world.y(g.x, g.z), g.z, r, if a.make.paint.pick_up { SKY } else { GOLD }) }
     if !a.make.paint.down {
         let begin = match a.ui.dev { .Mouse => a.ui.press && a.ui.grab == 0 && open, .Touch => a.ui.press && a.ui.grab == 0 && open && !two, .Pad => a.pad.tap(0) && a.make.panel == 0 }
@@ -104,17 +120,17 @@ pub fn App.brushing(mut a: App) {
     if two { a.wipe_brush(); return }
     let held = match a.ui.dev { .Pad => a.pad.btn(0), _ => a.ui.down }
     let n = a.make.paint.way.len()
-    if n == 0 || sim.dist(a.make.paint.way[n - 2], a.make.paint.way[n - 1], g.x, g.z) > (if a.make.paint.what == DO_PATH { 1.5 } else { r * 0.25 }) {
+    if n == 0 || sim.dist(a.make.paint.way[n - 2], a.make.paint.way[n - 1], g.x, g.z) > (if a.make.paint.what == DO_PATH { 1.5 } else if a.make.paint.what == DO_WORDS { 1.0 } else { r * 0.25 }) {
         a.make.paint.way.push(sim.clampf(g.x, -62.0, 62.0))
         a.make.paint.way.push(sim.clampf(g.z, -62.0, 62.0))
-        if a.make.paint.what < DO_PATH || a.make.paint.what == DO_LIKE { a.dab(g.x, g.z, r) } else if a.make.paint.what != DO_PATH { a.dab_on(g.x, g.z, r) }
+        if a.make.paint.what < DO_PATH || a.make.paint.what == DO_LIKE { a.dab(g.x, g.z, r) } else if a.make.paint.what == DO_WEAR || a.make.paint.what == DO_CLEAR { a.dab_on(g.x, g.z, r) }
     }
-    if a.make.paint.what == DO_PATH { a.sketch(false, 1, a.make.paint.way.clone(), GOLD) }
+    if a.make.paint.what == DO_PATH || a.make.paint.what >= DO_AIR { a.brush_way(a.make.paint.what == DO_WORDS) }
     for c in a.make.paint.off.clone() { let (x, y, w) = a.place(c.x, a.sim.world.y(c.x, c.z), c.z); if w > 0.0 { a.ui.sym(16.0, x, y, S_CROSS, RED, 0.9) } }
     if !held { a.end_stroke() }
 }
 
-priv fn App.wipe_brush(mut a: App) {
+pub fn App.wipe_brush(mut a: App) {
     a.make.paint.down = false
     a.make.paint.way.clear()
     a.make.paint.wet.clear()
@@ -217,6 +233,8 @@ pub fn App.dab_on(mut a: App, x: f32, z: f32, r: f32) {
 pub fn App.end_stroke(mut a: App) {
     let i = a.make.at
     if a.make.paint.what == DO_PATH { a.lay_path(); return }
+    if a.make.paint.what == DO_WORDS { a.lay_words(); return }
+    if a.make.paint.what >= DO_AIR { a.lay_air(); return }
     let wet = std.mem.replace(mut a.make.paint.wet, [])
     let off = std.mem.replace(mut a.make.paint.off, [])
     let (no, wear) = (a.make.paint.refused, a.make.paint.what == DO_WEAR)
@@ -234,7 +252,7 @@ pub fn App.end_stroke(mut a: App) {
 }
 
 /// All of these go: what was added is not added after all, and the map's own is taken away.
-priv fn App.strike(mut a: App, list: Vec<sim.Change>) {
+pub fn App.strike(mut a: App, list: Vec<sim.Change>) {
     let i = a.make.at
     let drop: Vec<u64> = []
     let more: Vec<sim.Change> = []
@@ -250,11 +268,42 @@ priv fn App.strike(mut a: App, list: Vec<sim.Change>) {
     a.make.shed.drafts[i].changes = move kept
 }
 
+/// The stroke so far, and back to where it began when it goes round something.
+priv fn App.brush_way(mut a: App, whole: bool) {
+    let q = a.make.paint.way.clone()
+    let n = q.len() / 2
+    for i in 1..n { a.dotted(false, q[i * 2 - 2], q[i * 2 - 1], q[i * 2], q[i * 2 + 1], GOLD) }
+    if whole && n > 2 { a.dotted(false, q[n * 2 - 2], q[n * 2 - 1], q[0], q[1], CREAM) }
+}
+
+/// A line of no more than so many corners.
+pub fn halved(line: Vec<f32>, most: u64) -> Vec<f32> {
+    let way = line.clone()
+    while way.len() / 2 > most { let less: Vec<f32> = []; let n = way.len() / 2; for k in 0..n { if k % 2 == 0 || k + 1 == n { less.push(way[k * 2]); less.push(way[k * 2 + 1]) } }; way = move less }
+    way
+}
+
+/// Air along the stroke. A new one goes over whatever was painted there before.
+priv fn App.lay_air(mut a: App) {
+    let way = halved(a.make.paint.way, 36)
+    let kind = a.make.paint.what - DO_AIR
+    a.wipe_brush()
+    if way.len() < 2 { return }
+    let i = a.make.at
+    if a.make.shed.drafts[i].changes.len() >= DRAFT_FULL { a.dev.said = "That is as much as one draft holds."; return }
+    a.step()
+    let c = sim.Change { x: way[0], z: way[1], s: AIR_K[a.make.paint.thick.to_u64()], tier: AIR_R[a.make.paint.wide.to_u64()], ..blank_change(sim.S_MOOD, kind) }
+    for k in 2..way.len() { c.beat.push(way[k]) }
+    a.make.shed.drafts[i].changes.push(c)
+    a.dev.said = "${AIRS[kind.to_u64()]}. The light changes as you fly in."
+    a.again()
+    a.ui.clicks.push(2)
+}
+
 /// A path along the stroke. What grows in its way goes.
 priv fn App.lay_path(mut a: App) {
-    let way = std.mem.replace(mut a.make.paint.way, [])
+    let way = halved(a.make.paint.way, 36)
     a.wipe_brush()
-    while way.len() / 2 > 36 { let less: Vec<f32> = []; let n = way.len() / 2; for k in 0..n { if k % 2 == 0 || k + 1 == n { less.push(way[k * 2]); less.push(way[k * 2 + 1]) } }; way = move less }
     if way.len() < 4 { a.dev.said = "Hold and drag along the way it should go"; return }
     let wide = PATH_WIDE[a.make.paint.wide.to_u64()]
     let c = sim.Change { x: way[0], z: way[1], s: wide, ..blank_change(sim.S_PATH, 0) }
@@ -305,27 +354,48 @@ pub fn App.wet_ghosts(a: App) -> Vec<sim.Change> { a.make.paint.wet.clone() }
 
 pub fn App.paint_panel(mut a: App) -> Box {
     let small = a.ui.small
-    let b = a.right_side(if small { 250.0 } else { 280.0 }, 0.0)
-    let rh: f32 = if small { 34.0 } else { 38.0 }
-    let rows: u64 = 6
-    let need = 10.0 + (rh + 5.0) * 3.0 + (rh + 4.0) * rows.to_f32() + (if small { 6.0 } else { 34.0 })
-    if need < b.h { b.h = need }
+    let b = a.right_side(if small { 270.0 } else { 300.0 }, 0.0)
+    let rh: f32 = if small { 36.0 } else { 38.0 }
+    let leaf = a.make.paint.leaf
+    let rows: f32 = if leaf == 0 { 4.0 } else if leaf == 1 { 3.0 } else { 2.0 }
+    let need = 15.0 + (rh + 5.0) * 3.0 + (rh + 4.0) * rows + (if small { 24.0 } else { 34.0 })
+    if leaf < 3 && need < b.h { b.h = need }
     a.ui.pane(b, MAIN)
     let (x, y, iw) = (b.x + 10.0, b.y + 10.0, b.w - 20.0)
+    let tab = (iw - 12.0) * 0.25
+    for i in 0..4u32 {
+        if !a.ui.button(B_LEAF + i, rect(x + i.to_f32() * (tab + 4.0), y, tab, rh), LEAVES[i.to_u64()], if leaf == i { GOLD } else { INK2 }, true) || leaf == i { continue }
+        a.make.paint.leaf = i
+        a.make.paint.pick_up = false
+        // Something of the new leaf is in the hand at once, and nothing of the old one.
+        a.make.paint.what = if i == 0 { 0 } else if i == 1 { DO_PATH } else if i == 2 { DO_AIR } else { DO_WORDS }
+        a.dev.tool = BRUSH
+        a.dev.said = ""
+        a.wiki.rev += 1
+        a.dev_fresh()
+        return b
+    }
+    y += rh + 7.0
+    if leaf == 3 { a.words_leaf(x, y, iw, b.y + b.h - 10.0); return b }
     a.make.paint.wide = a.ui.choice(B_WIDE, rect(x, y, iw, rh), "Brush", WIDES, a.make.paint.wide)
     y += rh + 5.0
-    a.make.paint.thick = a.ui.choice(B_THICK, rect(x, y, iw, rh), "How thick", THICKS, a.make.paint.thick)
+    a.make.paint.thick = a.ui.choice(B_THICK, rect(x, y, iw, rh), if leaf == 2 { "How strong" } else { "How thick" }, if leaf == 2 { STRONGS } else { THICKS }, a.make.paint.thick)
     y += rh + 5.0
     let half = (iw - 6.0) * 0.5
-    for i in 0..12u32 {
-        let r = rect(x + (i % 2).to_f32() * (half + 6.0), y + (i / 2).to_f32() * (rh + 4.0), half, rh)
-        let say = if i < 8 { MIXTURES[i.to_u64()].name.clone() } else { EXTRAS[(i - 8).to_u64()].clone() }
+    let (from, n) = if leaf == 0 { (0u32, 8u32) } else if leaf == 1 { (DO_PATH, 4u32) } else { (DO_AIR, 4u32) }
+    for j in 0..n {
+        let i = from + j
+        let r = rect(x + (j % 2).to_f32() * (half + 6.0), y + (j / 2).to_f32() * (rh + 4.0), half, rh)
+        let say = if leaf == 0 { MIXTURES[j.to_u64()].name.clone() } else if leaf == 1 { EXTRAS[j.to_u64()].clone() } else { AIRS[j.to_u64()].clone() }
         let on = i != DO_LIKE || a.make.paint.like.len() > 0
         if a.ui.button(B_STROKE + i, r, say, if a.make.paint.what == i && !a.make.paint.pick_up { GOLD } else { INK2 }, on) { a.make.paint.what = i; a.make.paint.pick_up = false; a.dev.tool = BRUSH; a.dev.said = ""; if a.ui.dev == .Pad { a.make.panel = 0 }; a.dev_fresh(); return b }
     }
-    y += (rh + 4.0) * rows.to_f32() + 1.0
-    if a.ui.button(B_PICK_UP, rect(x, y, iw, rh), "Copy the look of a spot", if a.make.paint.pick_up { GOLD } else { LEAF }, true) { a.make.paint.pick_up = !a.make.paint.pick_up; a.dev.tool = BRUSH; a.dev.said = if a.make.paint.pick_up { "Now press on the spot that looks right" } else { "" }; if a.ui.dev == .Pad { a.make.panel = 0 }; a.dev_fresh(); return b }
-    if !small { a.ui.text(BODY, 15.0, x + 2.0, y + rh + 16.0, a.speed_words(), if a.make.paint.load > 1.3 { RED } else if a.make.paint.load > 1.0 { GOLD } else { DIM }, 1.0, .Left) }
+    y += (rh + 4.0) * ((n + 1) / 2).to_f32() + 1.0
+    if leaf == 1 {
+        if a.ui.button(B_PICK_UP, rect(x, y, iw, rh), "Copy the look of a spot", if a.make.paint.pick_up { GOLD } else { LEAF }, true) { a.make.paint.pick_up = !a.make.paint.pick_up; a.dev.tool = BRUSH; a.dev.said = if a.make.paint.pick_up { "Now press on the spot that looks right" } else { "" }; if a.ui.dev == .Pad { a.make.panel = 0 }; a.dev_fresh(); return b }
+        y += rh + 4.0
+    }
+    a.ui.text(BODY, 15.0, x + 2.0, y + 10.0, a.ui.fit(BODY, 15.0, if leaf == 2 { "Only looks. Nothing gets heavier." } else { a.speed_words() }, iw), if leaf == 2 { DIM } else if a.make.paint.load > 1.3 { RED } else if a.make.paint.load > 1.0 { GOLD } else { DIM }, 1.0, .Left)
     b
 }
 
@@ -425,7 +495,7 @@ pub fn App.blend(mut a: App) {
         per[at].1 += 1
         // Not one of its kind grows here: something that does takes its place.
         if is_plant(c.kind) && count[c.kind.to_u64()] == 0 {
-            let to = if is_high(c.kind) { tall } else { low }
+            let to = if tall_plant(c.kind) { tall } else { low }
             if to != c.kind && count[to.to_u64()] > 0 { c.kind = to; per[at].2 += 1 }
         }
         let spot = settle_spot(w, c)
@@ -436,9 +506,9 @@ pub fn App.blend(mut a: App) {
         stand_down(mut w, c)
         out.push(c.clone())
         // Something at its foot, or it looks set down a minute ago.
-        if (is_high(c.kind) || !is_plant(c.kind) && sim.foot_of(sim.KINDS[c.kind.to_u64()]).shape != 0) && out.len() + 2 < DRAFT_FULL {
+        if (tall_plant(c.kind) || !is_plant(c.kind) && sim.foot_of(sim.KINDS[c.kind.to_u64()]).shape != 0) && out.len() + 2 < DRAFT_FULL {
             let bare = true
-            for q in w.props { if is_plant(sim.kind_no(q.kind)) && !is_high(sim.kind_no(q.kind)) && sim.dist(q.x, q.z, c.x, c.z) < 1.9 { bare = false } }
+            for q in w.props { if is_plant(sim.kind_no(q.kind)) && !tall_plant(sim.kind_no(q.kind)) && sim.dist(q.x, q.z, c.x, c.z) < 1.9 { bare = false } }
             if bare {
                 let far = sim.foot_of(sim.KINDS[c.kind.to_u64()]).a * c.s + 0.75
                 for j in 0..2i32 {
@@ -457,7 +527,7 @@ pub fn App.blend(mut a: App) {
     for q in per {
         changed += q.2 + q.3 + q.4
         let name = piece_name(blank_change(sim.S_PROP, q.0))
-        let say = if q.2 > 0 { "do not grow here, so ${piece_name(blank_change(sim.S_PROP, if is_high(q.0) { tall } else { low }))}" } else if q.4 > 0 && q.3 > 0 { "${q.3} moved, ${q.4} left out: in the way" } else if q.4 > 0 { "${q.4} left out: in the way" } else if q.3 > 0 { "${q.3} moved out of the way" } else { "fits" }
+        let say = if q.2 > 0 { "do not grow here, so ${piece_name(blank_change(sim.S_PROP, if tall_plant(q.0) { tall } else { low }))}" } else if q.4 > 0 && q.3 > 0 { "${q.3} moved, ${q.4} left out: in the way" } else if q.4 > 0 { "${q.4} left out: in the way" } else if q.3 > 0 { "${q.3} moved out of the way" } else { "fits" }
         a.make.paint.found.push((if q.1 > 1 { "$name x${q.1}" } else { move name }, say))
     }
     if extra > 0 { a.make.paint.found.push(("$extra more", "weeds at the foot of things")) }
@@ -480,7 +550,7 @@ pub fn App.blend(mut a: App) {
 /// The commonest plant of the place, high or low.
 priv fn most(count: Vec<u32>, high: bool) -> u32 {
     let best = sim.kind_no(if high { .Tree } else { .Fern })
-    for i in 0..count.len() { let k = i.to_u32(); if is_plant(k) && is_high(k) == high && sim.KINDS[i] != .Cane && sim.KINDS[i] != .Rock && sim.KINDS[i] != .Basalt && count[i] > count[best.to_u64()] { best = k } }
+    for i in 0..count.len() { let k = i.to_u32(); if is_plant(k) && tall_plant(k) == high && sim.KINDS[i] != .Cane && sim.KINDS[i] != .Rock && sim.KINDS[i] != .Basalt && count[i] > count[best.to_u64()] { best = k } }
     best
 }
 
@@ -490,7 +560,7 @@ priv fn settle_spot(w: sim.World, c: sim.Change) -> Option<sim.P2> {
     for r in [0.6f32, 1.2, 2.0] { for k in 0..10 { let t = k.to_f32() * 0.6283; let (x, z) = (c.x + t.cos() * r, c.z + t.sin() * r); if no_room(w, c.kind, x, z) == 0 { return .Some(sim.p2(x, z)) } } }
     .None
 }
-priv fn stand_down(mut w: sim.World, c: sim.Change) {
+pub fn stand_down(mut w: sim.World, c: sim.Change) {
     w.put(sim.KINDS[c.kind.to_u64()], c.x, c.z, c.yaw, c.s)
     let f = sim.foot_of(sim.KINDS[c.kind.to_u64()])
     if f.shape != 0 { w.solids.push(sim.Solid { x: c.x, z: c.z, hx: 0.0, hz: 0.0, r: f.a * c.s, h: 1.0 }) }
