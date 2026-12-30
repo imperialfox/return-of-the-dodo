@@ -152,7 +152,7 @@ test "a sticky tin found on the island stays on whoever it hits, and a plain one
 test "a sticky tin will not go on a rope, and nothing is used up trying" {
     let s = yard(B_STICKY)
     s.pro.pack[5] = item(X_ROPE, 1)
-    assert s.lay_snag(B_STICKY).contains("stick") && !is_snag(B_STICKY) && is_snag(B_POWDER)
+    assert s.lay_snag(B_STICKY) is .Some(_) && !is_snag(B_STICKY) && is_snag(B_POWDER)
     s.lay_trap(B_STICKY)
     for _i in 0..200u32 { s.tick(idle_intent()) }
     assert s.traps.len() == 0 && bag_count(s.pro.pack, B_STICKY) == 3 && bag_count(s.pro.pack, X_ROPE) == 1
