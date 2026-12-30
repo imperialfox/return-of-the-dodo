@@ -52,7 +52,7 @@ pub fn Sim.get_in(mut s: Sim, i: u64) {
     s.toss = 0.0
     s.emit(.Rustle, s.me.x, s.me.z, 1.0, 0.0)
     s.noise(s.me.x, s.me.z, 2.0, true)
-    if known { s.say("Somebody saw you get in.") }
+    if known { s.say(words.HIDING_SEEN) }
 }
 
 pub fn Sim.get_out(mut s: Sim) {
@@ -102,7 +102,7 @@ pub fn Sim.peers_in(mut s: Sim, i: u64) -> bool {
     s.mobs[i].lx = s.me.x
     s.mobs[i].lz = s.me.z
     s.mobs[i].sees = true
-    s.say(if h.kind == IN_NEST { "It has met ordinary birds. You are not one." } else { "It looked inside." })
+    s.say(if h.kind == IN_NEST { words.HIDING_NEST } else { words.HIDING_FOUND })
     s.alarm(i)
     true
 }
@@ -160,13 +160,13 @@ pub fn Sim.coat_here(s: Sim) -> Option<u64> {
 pub fn Sim.borrow_coat(mut s: Sim) -> bool {
     let .Some(i) = s.coat_here() else { return false }
     for k in 0..s.mobs.len() {
-        if s.mobs[k].mood != .Dead && s.mobs[k].sees && s.minds(k) { s.say("Not while somebody is watching."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+        if s.mobs[k].mood != .Dead && s.mobs[k].sees && s.minds(k) { s.say(words.DISGUISE_WATCHED); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     }
     s.mobs[i].coatless = .Some(true)
     s.me.guise = .Some(Guise { hot: 0.0 })
     s.open = -1
     s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
-    s.say("You are now a clerk. Walk like one.")
+    s.say(words.DISGUISE_ON)
     true
 }
 
@@ -218,7 +218,7 @@ fn Sim.doubt(s: Sim, i: u64) -> f32 {
 fn Sim.see_through(mut s: Sim, i: u64) {
     if s.me.guise is .None || !s.mobs[i].sees || !s.minds(i) { return }
     s.me.guise = .None
-    s.say("They have seen through the coat.")
+    s.say(words.DISGUISE_OFF)
     s.emit(.Rustle, s.me.x, s.me.z, 1.0, 0.0)
 }
 

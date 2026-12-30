@@ -1,6 +1,6 @@
 // The piano in the Nest, with Griff at the low end: every press of the button is the next note of Swan Lake.
 // node tests/encore.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, words } = require('./driver.cjs');
+const { open, words, line, has } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  encore ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 300)}`); if (!ok) bad++; };
@@ -10,7 +10,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  encore
   await page.goto('about:blank'); await page.goto(`http://localhost:${process.env.PORT || 8099}/dist/index.html?still&unrehearsed&brief&seed=5#try-home-piano`);
   await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 90000 });
   await page.evaluate(() => { const d = window.dodo; d.realDraw = d.draw; d.draw = () => {}; document.querySelector('#load').remove(); window.heard = []; d.sound.tick = (v, n) => { for (let i = 0; i + 8 < n; i += 9) heard.push([v[i], v[i + 3], v[i + 4]]); }; });
-  const says = async (s) => (await words(page)).map((w) => w.s).join(' | ').includes(s), all = async () => (await words(page)).map((w) => w.s);
+  const says = async (s) => has((await words(page)).map((w) => w.s).join(' | '), s), all = async () => (await words(page)).map((w) => w.s);
   const heard = async () => (await page.evaluate(() => { const h = window.heard; window.heard = []; return h; })).filter((q) => q[0] === 78 || q[0] === 0);
   const cdp = touch ? await page.context().newCDPSession(page) : null, fingers = new Map();
   const put = async (id, p) => { const fresh = !fingers.has(id); if (p) fingers.set(id, p); else fingers.delete(id); await cdp.send('Input.dispatchTouchEvent', { type: p ? (fresh ? 'touchStart' : 'touchMove') : fingers.size ? 'touchMove' : 'touchEnd', touchPoints: [...fingers].map(([id, [x, y]]) => ({ id, x, y })) }); await step(1); };
@@ -26,7 +26,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  encore
   const two = await notes(); check([78, 71, 73].every((n) => two.includes(n)) && two.filter((n) => n < 60).length === 3, 'each press is the next note, with Griff under it', two);
   await act(true); await step(3); await act(false); await step(4); await g.shot(`${out}/encore_${how}.jpg`); await step(13);
   for (let i = 4; i < 21; i++) await press();
-  check(await says('That was Swan Lake'), 'and the last of them is noticed', await all());
+  check(await says(line('piano.swan-lake')), 'and the last of them is noticed', await all());
   await step(60 * 7); await notes(); await press(); check((await notes())[0] === 78, 'after a rest it begins again');
   if (g.errors.length) check(false, 'no errors on the page', g.errors);
   await g.browser.close(); process.exit(bad ? 1 : 0);

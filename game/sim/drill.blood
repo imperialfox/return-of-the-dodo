@@ -59,7 +59,7 @@ priv fn Sim.call_more(mut s: Sim) {
     s.horde[0].left += half - have
     s.horde[0].due = minf(s.horde[0].due, CLIMB)
     s.horde[0].idle = 0.0
-    s.say_all("They have heard the engine. More of them are coming up.")
+    s.say_all(words.ENGINE_HEARD)
     s.emit(.Bell, s.me.x, s.me.z, 1.0, 0.0)
 }
 /// This many blows stop it.
@@ -115,7 +115,7 @@ pub fn Sim.restart(mut s: Sim, kind: u32) {
     d.blows = 0
     d.next = MIND * 0.5
     s.keep_drill(d)
-    s.say_all("Going again.")
+    s.say_all(words.ENGINE_AGAIN)
     s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
 }
 
@@ -176,7 +176,7 @@ pub fn Sim.dent(mut s: Sim, i: u64) -> bool {
     if s.events.len() < 200 { s.events.push(Event { kind: .Whack, x: mix(s.mobs[i].x, at.x, 0.4), z: mix(s.mobs[i].z, at.z, 0.4), a: C_BAT.to_f32(), b: s.mobs[i].yaw, who: NOBODY }) }
     if d.jam {
         s.emit(.Crash, at.x, at.z, 0.0, 0.0)
-        s.say_all(if p.0 == S_ENGINE { "They have jammed the engine. Get back to it." } else { "They have put the boiler's fire out. Get back to it." })
+        s.say_all(if p.0 == S_ENGINE { words.ENGINE_JAMMED } else { words.BOILER_OUT })
     }
     s.keep_drill(d)
     true
@@ -200,7 +200,7 @@ pub fn Sim.drill_tick(mut s: Sim, dt: f32) {
             s.end_drill(kind)
             if kind == S_ENGINE { s.full_steam() } else {
                 s.put_together()
-                s.say_all("It boils. A dodo fattens up for the lean season, and this is it.")
+                s.say_all(words.BOILER_DONE)
                 s.emit(.Build, at.x, at.z, 0.0, 0.0)
             }
             continue

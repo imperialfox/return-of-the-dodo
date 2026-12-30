@@ -38,7 +38,7 @@ priv fn Sim.search_party(mut s: Sim, k: u64) {
     let at = s.rumour()
     let who = s.party(k > 0)
     if s.turn_up(at.x, at.z, who, SEARCHERS) == 0 { return }
-    s.say_all(if k == 0 { "A whistle. The Company has sent a search party." } else { "More whistles. They have brought a tracker." })
+    s.say_all(if k == 0 { words.SEARCH_PARTY_FIRST } else { words.SEARCH_PARTY_SECOND })
     s.emit(.Bell, at.x, at.z, 1.0, 0.0)
 }
 
@@ -89,5 +89,5 @@ priv fn Sim.lay_bare(mut s: Sim) {
         put.push(q)
     }
     if names.len() == 0 { return }
-    s.say_all(if names.len() == 1 { "The wind has laid something bare: ${names[0]}." } else { "The wind has laid something bare: ${names[0]}, and ${names[1]}." })
+    s.say_all(if names.len() == 1 { words.STORM_BARES(names[0]) } else { words.STORM_BARES_TWO(names[0], names[1]) })
 }

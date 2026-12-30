@@ -104,7 +104,7 @@ pub fn Sim.rattle(mut s: Sim) {
         let id = s.pro.pack[k].id
         if !brittle(id) { continue }
         s.pro.pack[k] = EMPTY
-        s.say(if id == T_FLOAT { "The glass float is now several smaller ones." } else { "The teapot has finished cracking." })
+        s.say(if id == T_FLOAT { words.BREAKS_FLOAT } else { words.BREAKS_TEAPOT })
         s.emit(.Shatter, s.me.x, s.me.z, 0.0, 0.0)
     }
 }
@@ -118,6 +118,6 @@ pub fn Sim.damp(mut s: Sim, dt: f32) {
         if wet < 0.05 || s.world.roofed(s.me.x, s.me.z) { return }
         let was = s.pro.pack[k].cond
         s.pro.pack[k].cond = maxf(was - MELT * wet * dt, STUMP)
-        if was >= 0.97 && s.pro.pack[k].cond < 0.97 { s.say("The sugar loaf is melting. Find a roof.") }
+        if was >= 0.97 && s.pro.pack[k].cond < 0.97 { s.say(words.BREAKS_SUGAR) }
     }
 }

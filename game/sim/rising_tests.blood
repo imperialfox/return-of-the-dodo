@@ -22,7 +22,7 @@ test "two search parties come, the second with a tracker" {
         hold_on(mut s, 1)
         assert party(s) == 0
         hold_on(mut s, 2)
-        assert party(s) == 2 && s.notes.any({ n => n.contains("whistle") })
+        assert party(s) == 2 && s.notes.any({ n => n == words.SEARCH_PARTY_FIRST })
         s.t = 299.0
         let had = s.mobs.len()
         hold_on(mut s, 2)
@@ -73,7 +73,7 @@ test "the wind uncovers two finds that can be walked to" {
         let s = at_time(seed, map, 1, BARED_AT - 0.5)
         let had = s.caches.len()
         hold_on(mut s, 1)
-        assert s.caches.len() == had + BARED && s.notes.any({ n => n.contains("laid something bare") })
+        assert s.caches.len() == had + BARED && s.notes.any({ n => words.like(n, words.STORM_BARES("*")) || words.like(n, words.STORM_BARES_TWO("*", "*")) })
         let (a, b) = (s.caches[had].x, s.caches[had].z)
         assert dist(a, b, s.caches[had + 1].x, s.caches[had + 1].z) >= APART
         for k in had..s.caches.len() {

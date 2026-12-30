@@ -1,6 +1,6 @@
 // Keeping things and holding a button before something dear goes, on every device.
 // node tests/keep.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, hands, words } = require('./driver.cjs'), fs = require('fs'), path = require('path');
+const { open, hands, words, line } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
 const CARB = 4, BAND = 11, CANE = 14, DUCAT = 31, PACK = 1000, STASH = 1600, KEEP = 3370, SELL = 131, DROP = 32;
 let bad = 0;
@@ -59,7 +59,7 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   check((await pack())[1] === CANE, 'what is kept cannot be sold', await pack());
   await choose(PACK + 2); await shot('dear');
   const sell = pad ? PACK + 2 : SELL, had = await cash();
-  await hold(sell, 4); check((await pack())[2] === CARB && await cash() === had, 'a quick press does not sell a carbine', await pack()); check(/Hold it down/.test(await text()), 'and says why', await text());
+  await hold(sell, 4); check((await pack())[2] === CARB && await cash() === had, 'a quick press does not sell a carbine', await pack()); check(line('keeping.hold', 'keeping.hold-sell').test(await text()), 'and says why', await text());
   if (!pad && !touch) { const q = (await h.controls()).c[PACK + 2]; await g.click(q[0] + 20, q[1] + 20, 'right'); check((await pack())[2] === CARB, 'nor does a right-click', await pack()); }
   await hold(sell, 60); check((await pack())[2] === 0 && await cash() > had, 'holding it does', [await pack(), had, await cash()]);
   await choose(PACK + 3); if (pad) await h.press(0); else await h.hit(SELL); check((await pack())[3] === 0, 'treasure is sold at once', await pack());

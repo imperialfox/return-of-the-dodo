@@ -70,7 +70,7 @@ pub fn Sim.factor(mut s: Sim, i: u64, dt: f32) {
         if s.mobs[i].sees { v.left = 0; v.news = true }
         q.siege = .Some(v)
     }
-    if !q.met { q.met = true; s.say_all("The Factor looks up. \"You are extinct. It is in the books.\"") }
+    if !q.met { q.met = true; s.say_all(words.FACTOR_MEETS) }
     s.mobs[i].desk = .Some(q)
     let m = s.mobs[i].clone()
     let idle = m.burst == 0 && m.aim < COMMIT && m.reload <= 0.0 && m.flinch <= 0.0 && !m.going
@@ -163,7 +163,7 @@ priv fn Sim.smoke_out(mut s: Sim, i: u64, dt: f32) -> bool {
     let .Some((den, from)) = s.den(i) else { return false }
     q.siege = .Some(Siege { x: den.x, z: den.z, lx: m.lx, lz: m.lz, left: if s.level() == 0 { SMOKES - 1 } else { SMOKES }, t: 0.0, news: false })
     s.mobs[i].desk = .Some(q)
-    s.say_all("The Factor knows which room you are in. \"Smoke it out.\"")
+    s.say_all(words.FACTOR_SMOKE)
     s.emit(.Alert, m.x, m.z, FACTOR.to_f32(), 0.0)
     s.head_for(i, from.x, from.z)
     true
@@ -314,7 +314,7 @@ pub fn Sim.pay(mut s: Sim, i: u64) {
         s.emit(.Alert, s.mobs[k].x, s.mobs[k].z, CLERK.to_f32(), 0.0)
         if s.mobs[k].mood != .Combat { s.mobs[k].lx = s.mobs[i].lx; s.mobs[k].lz = s.mobs[i].lz; s.mobs[k].notice = 1.0; s.turn_mood(k, .Combat) }
     }
-    s.say_all("The Factor pays overtime.")
+    s.say_all(words.FACTOR_OVERTIME)
 }
 
 /// Hit with the purse in his hand: it is anybody's now.
@@ -324,7 +324,7 @@ pub fn Sim.drop_purse(mut s: Sim, i: u64) {
     let b = bag(8)
     b[0] = item(CASH, WAGES)
     s.caches.push(Cache { kind: 7, x: s.mobs[i].x, z: s.mobs[i].z, yaw: s.mobs[i].yaw, items: move b, known: 8, search: 0.0, breed: 0 })
-    s.say_all("The Factor drops the wages.")
+    s.say_all(words.FACTOR_DROPS)
 }
 
 priv fn Sim.close_purse(mut s: Sim, i: u64) {
@@ -345,7 +345,7 @@ pub fn Sim.empty_drawer(mut s: Sim, i: u64) {
     q.drawer = true
     q.shy = 0.0
     s.mobs[i].desk = .Some(q)
-    s.say_all("The Factor empties his drawer.")
+    s.say_all(words.FACTOR_DRAWER)
     let (x, z) = (s.mobs[i].x, s.mobs[i].z)
     let (dx, dz) = (s.me.x - x, s.me.z - z)
     let d = maxf((dx * dx + dz * dz).sqrt(), 0.05)

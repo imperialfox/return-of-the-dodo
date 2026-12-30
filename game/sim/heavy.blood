@@ -31,10 +31,10 @@ pub const BASS: [u32; 21] = [47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 47,
 
 /// Where it stands on each island, and what is said about it as the trip begins.
 const PARLOURS: [(u32, f32, f32, f32, str); 4] = [
-    (0, 45.0, 13.0, 1.2, "There is a grand piano outside the Overseer's House."),
-    (HIGH, 47.0, 13.0, 0.5, "There is a grand piano outside the Tea House."),
-    (REEF, 19.0, -9.0, 1.2, "A grand piano has washed up by the Great Cabin."),
-    (SWAMP, 2.0, 8.0, 0.7, "There is a grand piano in the Stilt Village."),
+    (0, 45.0, 13.0, 1.2, words.PIANO_AT_OVERSEER),
+    (HIGH, 47.0, 13.0, 0.5, words.PIANO_AT_TEA_HOUSE),
+    (REEF, 19.0, -9.0, 1.2, words.PIANO_AT_CABIN),
+    (SWAMP, 2.0, 8.0, 0.7, words.PIANO_AT_VILLAGE),
 ]
 
 @derive(Copy)
@@ -87,7 +87,7 @@ fn Sim.bring_piano(mut s: Sim) {
         let me = s.at
         for i in 0..s.seats.len() {
             s.sit(i)
-            s.say("${q.4} ${if s.pro.has_piano() { "Madame Rale would like one as well." } else { "There is room for it in the Nest." }} It takes two.")
+            s.say("${q.4} ${if s.pro.has_piano() { words.PIANO_FOR_RALE } else { words.PIANO_FOR_NEST }} ${words.PIANO_TWO}")
         }
         s.sit(me)
     }
@@ -239,7 +239,7 @@ priv fn Sim.play_on(mut s: Sim, both: bool) {
     }
     if p.told { return }
     for e in s.world.exits { if e.kind == 1 && dist(e.x, e.z, p.x, p.z) < e.r + 2.0 { s.house.piano.told = true } }
-    if s.house.piano.told { s.say_all("The piano does not fit through there. Somebody had to try.") }
+    if s.house.piano.told { s.say_all(words.PIANO_STUCK) }
 }
 
 /// Whoever is sitting is leaving. If it stands in the same way out it goes along, and everybody still on the trip has it or is paid for it.
@@ -256,11 +256,11 @@ fn Sim.load_piano(mut s: Sim) {
         if s.pro.has_piano() {
             s.pro.cash += PIANO_PAY
             s.house.piano.paid[i] = true
-            s.say("The piano is away. You have one, so Madame Rale paid ${PIANO_PAY} rupees for this one.")
+            s.say(words.PIANO_SOLD("${PIANO_PAY}"))
         } else {
             s.pro.grand = .Some(1)
             s.house.piano.kept[i] = true
-            s.say("The piano is away. It will be in your Nest, and somebody will have to play it.")
+            s.say(words.PIANO_HOME)
         }
         s.dirty = true
         s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)

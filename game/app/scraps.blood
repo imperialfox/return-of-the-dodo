@@ -1,82 +1,9 @@
 /// Short writing met on the way: notes on walls, the Company's notices, boards beside the roads, and what the staff mumble when they think nobody hears.
 ///
-/// All of the words are here and none of them are saved, so any line can be changed, added or thrown out. Rules for a new one: a line or two, read in one
-/// breath. It says something about the island or whoever is on it, never which button to press or where to go. The Company is the joke, never the people
-/// who were here first. Nothing in it may run ahead of the story. Where they hang is in game/art/scraps.blood.
+/// The words are in game/words/lines.txt and none of them are saved, so any line can be changed, added or muted. Rules for a new one: a line or two, read in
+/// one breath. It says something about the island or whoever is on it, never which button to press or where to go. The Company is the joke, never the people
+/// who were here first. Nothing in it may run ahead of the story. Where they hang, and which is which, is in game/art/scraps.blood.
 namespace app
-
-/// What each of `art.SCRAPS` says, in the same order. One of them on each trip, taking turns.
-priv const WRITTEN: [[str; 2]; 45] = [
-    // Trou Rouille.
-    ["Gone to my sister's until the Company has finished counting us.", "The tide goes out twice a day. The Company has begun charging for the beach."],
-    ["Fish soup. One fish, one pot, whoever knocks.", "Do not feed the clerks. They come back with a form."],
-    ["Grandmother said they used to walk right up to you. So I carve them walking.", "Sold: none. Given away: forty. People hide them, and keep them dusted."],
-    ["The Company's first ship broke up in the bay. We are still living in it.", "All tin here is ship's tin. If your roof hums at night, that was the kettle."],
-    // The checkpoint, the depot, the mill.
-    ["Anything to declare? Sugar, rum, birds. There are no birds, so leave that line empty.", "Nobody passes without a pass. Passes are given out on the other side."],
-    ["This island was found empty. It took us three visits.", "Blue feathers, forty sacks. Origin: unknown. Do not ask again."],
-    ["Days without an accident: 0. This number is painted on.", "First the ship, then the mill, then the road to the mill. The forest was in the way."],
-    ["Certificate No. 1: the dodo, extinct. Signed before the search, to save time.", "Nobody has seen one, so there are none. Whoever has seen one, see me."],
-    ["Dear Mother, it is terribly green here. We are seeing to that.", "Dear Mother, they say there was a bird here. I told them to put it in writing."],
-    // The three locked rooms.
-    ["Vanilla. Nine months to cure, one night to go missing.", "Counted: 212 pods. Counted again: 209. I should stop counting them near my mouth."],
-    ["Wages are paid on the last day of the month. This month will not have one.", "Fines collected: all. Wages paid: see fines."],
-    ["The Late Dodo. The stand is original. The bird is on its way.", "Visitors' book: \"Very moving. Where is it?\""],
-    // Beside the roads.
-    ["Private beach. The sea may stay for now.", "Welcome. Everything from here to the far side has been ours since we got here."],
-    ["Here stood a forest. Here stands sugar. Trees may apply in writing.", "This cane was planted in straight lines. Kindly get lost in an orderly way."],
-    ["Wanted: large grey bird, armed. Not a dodo.", "The Company thanks the dodo for its cooperation. - Office of Extinctions"],
-    ["To the mill. Built in one summer. Nobody asked whose summer.", "Danger: sugar."],
-    ["No fishing. No swimming. No nesting.", "This stream has been told to run straighter."],
-    ["Boats leave when full. Birds travel as luggage.", "In: rats, 400. Out: rats, 0. They call it settling."],
-    // The highlands: the sawmill, the bunkhouse, the signal station and the room behind it, the tea house and its shed.
-    ["Today: forty trees. Tomorrow: find forty trees.", "The last ebony is for the director's desk. He will sign the forest permits on it."],
-    ["To whoever has my other sock: I am not angry. I am cold.", "I dreamed the trees came back. They wanted their desks."],
-    ["08:00 all well. 09:00 all well. 10:00 is anybody there. 11:00 all well.", "Sent: \"Large bird seen.\" Received, a year later: \"No.\""],
-    ["The island is three paces shorter than last year. Measure again, with the tall one.", "Nests, empty: 41. Nests, warm: do not write this down."],
-    ["The guests ran out and left a tip. It was a boot.", "Black, with sugar. The sugar is from below. We do not talk about below."],
-    ["Dry for two days. Three if a clerk has been leaning on it.", "My mother picked here when it was all forest. You could not see the sky for leaves."],
-    // The hermit's hut, the nests, the map room.
-    ["Day 2,190. Something big and slow sat by the door until dark. I told nobody.", "If you come back, the mangoes are for you. I have only gone for salt."],
-    ["Nest 14. One egg. Taken away to be kept safe. Mislaid.", "Nest 15. Empty for years. Somebody has put in fresh grass."],
-    ["Every map here has the same blank patch. I leave it blank. It seemed polite.", "On the oldest map somebody drew small round birds all along the shore. No names, just birds."],
-    // The lake, the sawmill's road, the ford.
-    ["Deep. We dropped a clerk's inkwell in to check. The clerk went after it.", "This lake used to be a volcano. It has been asked not to do that again."],
-    ["This road was a wood. Mind the memory.", "Beware of falling trees. Trees, beware of us."],
-    ["Cross here. The bridge is in the budget. The budget fell in.", "The river has not signed anything."],
-    // The Wrecked Ship: the hold, the great cabin, the battery, the beach.
-    ["Item 412: half of something orange. It came from above. File under weather.", "Item 9: gold, one chest. Item 10: the other chest, which we have not mentioned."],
-    ["Captain's log. Land ahead, nobody on it. Something round is waving.", "Captain's log. We have hit the reef. The reef was here first, and says so."],
-    ["Fired on: one whale, one cloud, our own supply boat. All of them left.", "Three years of watching the sea. I think it is watching back."],
-    ["The gun has one barrel of powder, and it stands beside the gun. Do not tell the birds.", "Lost off the causeway: one strongbox, all our wages. Lost by the gun: nothing, while its powder lasts."],
-    // The swamp: the village, and the headman's.
-    ["We built on stilts so that the water could come in. It is the Company that does not wipe its feet.", "The boards are loud on purpose. We hear them long before they find us."],
-    ["Gone upstream with the others. We left the lamp and took the names.", "They came to count the houses, so we moved one. They are still counting."],
-    ["The little one asks if the big birds are real. I said ask quietly.", "Do not mend the third board. It has a job."],
-    ["The headman is away. He has been away since we asked him for the island.", "Offered for the swamp: one hat. Refused. Offered: two hats."],
-    // The fisher's, the net house, the old stone house, the eel smoker's.
-    ["Caught: four eels, one boot, one Company surveyor. Kept the eels.", "My father's boat, and his father's. The Company says it was always parked here illegally."],
-    ["Nets hold fish, crabs and, on Tuesdays, clerks.", "Every knot in this was tied by somebody's aunt. Pull at your own risk."],
-    ["I set out to draw this swamp. It moved. I drew it again. It moved back.", "The fisher lives to the west of me. On my map he lives to the east. One of us has moved."],
-    ["Smoke for two days. Tell the eels nothing.", "The clerks followed the smell and bought the lot. It was Monday's."],
-    // The landing, and the boards north of the village.
-    ["Swamp. Not yet Company property. It keeps swallowing the sign.", "This is the ninth sign. The other eight are below it."],
-    ["Quicksand to the left. Sugar to the right. Both take everything you have.", "Mosquitoes may be claimed as company."],
-    // The road works in the wood. The second is a clue: see hurdles.blood.
-    ["Road works suspended. The clerks would not stop jumping over them.", "Pym spins and bobs like a fool before he runs, and is never out of breath. We do not discuss it."],
-]
-
-/// Mumbled by staff who stand about, and then by those who are looking for something. In character: they were promised something else.
-priv const IDLE_CLERK: [str; 14] = [
-    "I came for the sea air. They gave me a ledger.", "Is it Tuesday? It felt like Tuesday yesterday.", "My cousin says there are rats on this island.",
-    "They told us it was empty. They told us very loudly.", "The boat home is next month. It is always next month.", "If they are extinct, who eats the mangoes?",
-    "Forty sacks, forty sacks, thirty-nine. Forty sacks.", "Who needs this much sugar?", "I heard something in the cane. I have decided it was cane.",
-    "My mother thinks I am a captain.", "We cut down the shade, and now it is hot.", "One day I shall have a chair.",
-    "They put the mill up before they put up a roof for us.", "It is a nice island. It must have been nicer.",
-]
-priv const IDLE_APE: [str; 6] = ["Mine. That one is mine. That one too.", "I had a hat. The lake has a hat.", "Wake me if it is lunch.", "He counts sugar. I count him.", "The trees here used to be further up.", "Not on duty. Just standing in uniform."]
-priv const IDLE_HOG: [str; 6] = ["I had a wood once. Well, a bush.", "Stand here, they said. So I stand here.", "Something smells of feathers.", "My knees say rain.", "I bent another chair.", "They never tell me what it is I guard."]
-priv const SEEKING: [str; 9] = ["It had a beak. I am nearly sure it had a beak.", "If I find it, do I fill in the form?", "Large, round, armed. That cannot be right.", "They are extinct. I have seen the certificate.", "I looked. Let it be noted that I looked.", "Come out. It is nearly my break.", "Perhaps it was a goose.", "It was here. It was round.", "I do not get paid extra for finding it."]
 
 /// Metres from which a scrap is read, and from which mumbling is made out.
 const READS_AT: f32 = 2.6
@@ -102,7 +29,7 @@ pub struct Scraps {
 pub fn no_scraps() -> Scraps { Scraps { at: -1, up: 0.0, said: "", who: -1, t: 0.0, rest: 6.0, heard: 0 } }
 
 /// The words at a place on this trip.
-pub fn written(i: u64, trip: u32) -> str { WRITTEN[i][((trip + i.to_u32()) % 2).to_u64()] }
+pub fn written(i: u64, trip: u32) -> str { words.note(art.SCRAPS[i].says, trip.to_u64() + i) }
 
 /// Nobody reads, or listens to small talk, with somebody after them.
 priv fn App.at_leisure(a: App) -> bool {
@@ -144,9 +71,10 @@ priv fn App.mumbles(a: App, i: u64, reach: f32) -> bool {
     sim.dist(m.x, m.z, a.sim.me.x, a.sim.me.z) < reach
 }
 
+/// Mumbled by staff who stand about, and by those who are looking for something. In character: they were promised something else.
 priv fn mumbling(kind: u32, seeks: bool, n: u32) -> str {
     let k = n.to_u64()
-    if seeks { SEEKING[k * 4 % SEEKING.len()] } else if kind == sim.MACAQUE { IDLE_APE[k * 5 % IDLE_APE.len()] } else if kind == sim.BOAR { IDLE_HOG[k * 5 % IDLE_HOG.len()] } else { IDLE_CLERK[k * 5 % IDLE_CLERK.len()] }
+    if seeks { words.turn(words.STAFF_SEARCH, k) } else if kind == sim.MACAQUE { words.turn(words.MACAQUE_IDLE, k) } else if kind == sim.BOAR { words.turn(words.BAILIFF_IDLE, k) } else { words.turn(words.CLERK_IDLE, k) }
 }
 
 /// Once a picture while the world runs.

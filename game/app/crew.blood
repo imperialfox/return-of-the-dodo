@@ -36,7 +36,7 @@ pub fn told_apart(names: [str]) -> Vec<str> {
 }
 
 pub fn App.find_crew(mut a: App, back: Screen) {
-    if a.sim.phase != .Base || a.kept.len() > 0 { a.toasts.push(Toast { text: "Finish the trip you are on first.", t: 0.0 }); return }
+    if a.sim.phase != .Base || a.kept.len() > 0 { a.toasts.push(Toast { text: words.FRIENDS_FINISH_FIRST, t: 0.0 }); return }
     a.from = back
     // What was said about the others is there to be seen.
     a.toasts.clear()
@@ -63,7 +63,7 @@ pub fn App.meet(mut a: App, got: Lobby) -> bool {
     if a.sim.phase != .Base || a.kept.len() > 0 || a.together() || got.seats.len() > sim.CREW || a.screen != .Crew && !(a.screen == .Line && a.cli.from == .Crew) && !a.company { return false }
     // Said once, when it changes, to somebody who is not looking at the panel.
     if a.screen != .Crew && got.me < 9 && got.seats.len() == a.lobby.seats.len() {
-        for i in 0..got.seats.len() { if i.to_u32() != got.me && got.seats[i].state == 1 && a.lobby.seats[i].state == 0 { a.toasts.push(Toast { text: "${a.name_of(i)} is ready to go. Up the hatch, then \"Go together\".", t: 0.0 }) } }
+        for i in 0..got.seats.len() { if i.to_u32() != got.me && got.seats[i].state == 1 && a.lobby.seats[i].state == 0 { a.toasts.push(Toast { text: words.FRIENDS_READY(a.name_of(i)), t: 0.0 }) } }
     }
     let was = std.mem.replace(mut a.lobby, got.clone())
     let picked: Vec<str> = []
@@ -167,7 +167,7 @@ pub fn App.crew_panel(mut a: App) {
     let by = b.y + b.h - bh
     let by_link = a.lobby.code.len() > 0
     let hw = if by_link { (b.w - 16.0) / 3.0 } else { (b.w - 8.0) * 0.5 }
-    if by_link && a.ui.button(1202, rect(b.x + hw + 8.0, by, hw, bh), "Copy the link", INK2, a.lobby.state == 1) { a.asks |= 4096; a.toasts.push(Toast { text: "Send it to whoever is coming.", t: 0.0 }) }
+    if by_link && a.ui.button(1202, rect(b.x + hw + 8.0, by, hw, bh), "Copy the link", INK2, a.lobby.state == 1) { a.asks |= 4096; a.toasts.push(Toast { text: words.FRIENDS_LINK, t: 0.0 }) }
     if a.ui.button(1201, rect(b.x, by, hw, bh), "Another name", INK2, true) { let _ = a.store_line("me", "name", ""); a.handle = (a.handle + 1) % HANDLES.len(); a.asks |= 64 }
     if a.ui.button(1200, rect(b.x + b.w - hw, by, hw, bh), if n > 1 && slow < n && slow.to_u32() != a.lobby.me { "Waiting for ${names[slow]}" } else if a.lobby.me == 0 || n < 2 { "Set out" } else { "Waiting for ${names[0]}" }, GOLD, a.lobby.me == 0 && n > 1 && slow == n && a.lobby.state == 1) { a.asks |= 128 }
 }

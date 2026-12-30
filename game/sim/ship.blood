@@ -84,14 +84,14 @@ pub fn Sim.hop(mut s: Sim) -> bool {
 
 priv fn Sim.count_ship(mut s: Sim, errand: u64, n: u32) {
     s.pro.errands[errand].n = n
-    if s.pro.errands[errand].open && n >= errand_table()[errand].n { s.say("Errand ready: ${errand_table()[errand].name}") }
+    if s.pro.errands[errand].open && n >= errand_table()[errand].n { s.say(words.ERRAND_READY(errand_table()[errand].name)) }
     s.dirty = true
 }
 
 /// The last thing before going up the hatch: whoever lives here sees you off.
 pub fn Sim.see_off(mut s: Sim) {
     if !s.pro.hopped() { return }
-    if bag_add(s.defs, mut s.pro.pack, item(HEN_PACKS, HEN_PACKS_N)).id == 0 { s.say("The hen has put a bandage in your pocket, and breakfast in you.") }
+    if bag_add(s.defs, mut s.pro.pack, item(HEN_PACKS, HEN_PACKS_N)).id == 0 { s.say(words.FAMILY_HEN) }
 }
 
 // ── the Pendulum ────────────────────────────────────────────────────────────────────────────────
@@ -132,6 +132,6 @@ pub fn Sim.forage(mut s: Sim) {
         let left = if rest.id == 0 { n } else { n - rest.n }
         got = "$got${if got.len() > 0 { " and " } else { "" }}$left ${s.defs[id.to_u64()].name.lower()}"
     }
-    s.say(if got.len() > 0 { "The family has been foraging: $got, in your stash." } else { "The family has been foraging, but your stash is full." })
+    s.say(if got.len() > 0 { words.FAMILY_FOUND(got) } else { words.FAMILY_FULL })
     s.dirty = true
 }

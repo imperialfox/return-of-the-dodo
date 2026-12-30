@@ -2,7 +2,7 @@
 // another begun, one won, and the player's own game untouched by any of it.
 // node tests/horde.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const SHIFT_TEN = 27; // its place in PROOFS
-const { open, hands, words } = require('./driver.cjs');
+const { open, hands, words, line, has } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
 const S = { Play: 0, Title: 1, Pause: 9, Over: 12, Shift: 27 }, W = touch ? 874 : 1280, H = touch ? 402 : 720;
 let bad = 0;
@@ -23,7 +23,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
     await g.page.evaluate(() => { const d = window.dodo; d.realDraw = d.draw; d.draw = () => {}; document.querySelector('#load').remove(); });
     await g.step(20); if (pad) await press(0); if (touch) await g.tap(5, 5);
   };
-  const says = async (s) => (await words(g.page)).some((w) => w.s.includes(s));
+  const says = async (s) => (await words(g.page)).some((w) => has(w.s, s));
   const inked = async (s, ink) => (await words(g.page)).some((w) => w.s.trim() === s && w.ink === ink);
   const shot = (n) => g.shot(`${out}/horde_${how}_${n}.jpg`);
   const body = (t) => t.slice(t.indexOf('{')).replace(/"latch":\w+/, '');
@@ -46,7 +46,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   // The bar holds what the mill has and nothing pale besides: the pistol, a bandage and the tins, side by side.
   const bar = async () => { const { c } = await controls(); return Object.keys(c).map(Number).filter((i) => i >= 3340 && i < 3349).sort((a, b) => a - b).map((i) => [i - 3339, ...c[i]]); };
   { const b = await bar(); check(b.map((q) => q[0]).join() === '1,3,7', 'only what the mill has is on the hotbar', b); if (!touch) check(b.every((q, i) => !i || Math.abs(q[1] - b[i - 1][1] - b[i - 1][3]) < 8), 'with no gaps', b); await shot('hotbar'); }
-  await night(0, 0, 0, 22); await stand(-17, 8.6); await shot('bandage'); await stand(-20.2, 10.4); check(await says('Nearly clean'), 'a bandage is found by walking over it');
+  await night(0, 0, 0, 22); await stand(-17, 8.6); await shot('bandage'); await stand(-20.2, 10.4); check(await says(line('horde.bandage')), 'a bandage is found by walking over it');
 
   // Shopping, by standing in front of things.
   await night(0, 499, 0, 9); await stand(-3.2, 7); check(await inked('500', 'ff7a62'), 'a price out of reach is red', (await words(g.page)).slice(-6)); await shot('dear');

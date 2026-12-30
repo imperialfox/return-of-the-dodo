@@ -109,7 +109,7 @@ pub fn Sim.leave_remains(mut s: Sim) {
         s.caches.push(Cache { kind: 6, x: at.x, z: at.z, yaw: 0.4, items: move b, known: n, search: 0.0, breed: 0 })
         // One chance: whatever is not carried home this time stays lost.
         s.pro.remains.clear()
-        s.say("Your remains are marked on the map. You get one try.")
+        s.say(words.REMAINS_MARKED)
     }
 }
 
@@ -345,8 +345,8 @@ pub fn Sim.raid_tick(mut s: Sim, dt: f32) {
     }
     s.anyone()
     let before = if s.bent(C_CLOCK) || s.house.game.stage != NO_PLAY { s.t } else { s.t - dt }
-    if before < STORM_AT && s.t >= STORM_AT { s.say_all("The wind has turned. A cyclone is coming ashore."); s.emit(.Thunder, s.me.x + 20.0, s.me.z, 0.5, 0.0) }
-    if before < STORM_FULL && s.t >= STORM_FULL { s.say_all("The cyclone is here. Get out."); s.emit(.Thunder, s.me.x, s.me.z, 1.0, 0.0) }
+    if before < STORM_AT && s.t >= STORM_AT { s.say_all(words.STORM_TURNS); s.emit(.Thunder, s.me.x + 20.0, s.me.z, 0.5, 0.0) }
+    if before < STORM_FULL && s.t >= STORM_FULL { s.say_all(words.STORM_HERE); s.emit(.Thunder, s.me.x, s.me.z, 1.0, 0.0) }
     s.rising(before)
     s.salvo(before)
     if s.storm() > 0.35 && s.rng.chance(0.0022) { s.emit(.Thunder, s.me.x + s.rng.range(-30.0, 30.0), s.me.z - 20.0, s.rng.range(0.4, 1.0), 0.0) }
@@ -404,7 +404,7 @@ pub const FARE: u32 = 150
 pub fn Sim.escape(mut s: Sim) {
     s.load_piano()
     // From the test room there is no home to go to.
-    if s.god { s.exit_t = 0.0; s.say("That would have got you home."); return }
+    if s.god { s.exit_t = 0.0; s.say(words.TEST_ROOM_HOME); return }
     s.phase = .Won
     s.open = -1
     s.count_first()
@@ -559,7 +559,7 @@ pub fn Sim.act(mut s: Sim) {
                 s.noise(s.me.x, s.me.z, 26.0, true)
                 s.draw_staff(s.me.x, s.me.z, false)
             } else {
-                s.say("\"${FARE} rupees. Extinct is not a discount.\"")
+                s.say(words.FARE_SHORT("${FARE}"))
                 s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
             }
         }

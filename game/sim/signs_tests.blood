@@ -27,7 +27,7 @@ test "a way out is on the map once it has been seen, and stays there" {
     s.me.z = e.z
     s.tick(idle_intent())
     assert s.pro.charted(0, 1) && !s.pro.charted(0, 0) && !s.pro.charted(0, 2) && !s.pro.charted(3, 1)
-    assert s.notes.any({ n => n.contains("on your map") })
+    assert s.notes.any({ n => words.like(n, words.SIGNPOST_EXIT("*")) })
     let q = Sim.new(1)
     q.load_text(s.save_text()) catch { _ => { assert false } }
     assert q.pro.ways == s.pro.ways

@@ -1,0 +1,69 @@
+/// Lines that take turns. Any of them can be added, muted or taken out in lines.txt, so nothing here counts on how many there are, or that there are any.
+namespace words
+
+/// The next of several, told how many came before. All are heard before one comes back, and neighbours in the list do not follow each other.
+pub fn turn(pool: [str], n: u64) -> str {
+    let all = pool.len()
+    if all == 0 { return "" }
+    let step: u64 = 1
+    for p in [5u64, 7, 11, 13] { if all % p != 0 && step == 1 { step = p } }
+    pool[n * step % all].clone()
+}
+
+/// What a note, notice or board says on a trip: its lines in turn, or nothing.
+pub fn note(which: u64, trip: u64) -> str {
+    let (from, many) = NOTES_AT[which]
+    if many == 0 { "" } else { NOTES[from + trip % many] }
+}
+
+/// Letter by letter, as an accent takes two places.
+priv fn stands(said: str, at: u64, part: str) -> bool {
+    for i in 0..part.len() { if said.byte(at + i) != part.byte(i) { return false } }
+    true
+}
+
+/// Is this that line, whatever stood in its gaps? Make the line with a * in each. For tests, so that they hold when the words change.
+pub fn like(said: str, line: str) -> bool {
+    let at: u64 = 0
+    let from: u64 = 0
+    for i in 0..line.len() + 1 {
+        if i < line.len() && line.byte(i) != '*' { continue }
+        let part: str = line[from..i]
+        let last = i == line.len()
+        // The first piece stands at the front and the last one at the end. What is between only has to come in order.
+        if from == 0 && !said.starts_with(part) || last && !said.ends_with(part) { return false }
+        while at + part.len() <= said.len() && !stands(said, at, part) { at += 1 }
+        if at + part.len() > said.len() { return false }
+        at += part.len()
+        from = i + 1
+    }
+    line.len() > 0
+}
+
+test "a line is known by what is around its gaps" {
+    assert like("Gone.", "Gone.") && !like("Gone. ", "Gone.") && !like("", "")
+    assert like("3 of 12 left", "* of * left") && !like("3 of 12", "* of * left") && !like("3 left", "* of * left") && like("The Rivière Rouge, bare", "*, bare")
+    assert like("Shift 4 is over", "Shift * is over") && !like("The shift 4 is over", "Shift * is over")
+}
+
+test "lines take turns until all have been heard, and none at all is no trouble" {
+    let none: [str] = []
+    assert turn(none, 3) == ""
+    for size in 1..80u64 {
+        let pool: Vec<str> = []
+        for i in 0..size { pool.push("$i") }
+        let heard: Vec<str> = []
+        for n in 0..size { let q = turn(pool, n + 9); for h in heard { assert h != q }; heard.push(q) }
+    }
+}
+
+test "every note has its own lines" {
+    let next: u64 = 0
+    for i in 0..NOTES_AT.len() {
+        let (from, many) = NOTES_AT[i]
+        assert from == next
+        next += many
+        assert note(i, 4) == note(i, 4 + many)
+    }
+    assert next == NOTES.len()
+}

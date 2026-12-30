@@ -16,7 +16,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.horde[0].power = true
         s.pro.cash = RUM_PRICE + 500
         s.put_at(1.7, 3.0)
-        s.say("The Rum Still is beside you and you can pay for it. Shift 7 comes up in ${s.horde[0].rest.to_u32()} seconds.")
+        s.say(words.TRY_RUM_STILL("${s.horde[0].rest.to_u32()}"))
         return .Some(move s)
     }
     if name == "engine" {
@@ -25,7 +25,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         if s.horde[0].motor is .Some(m) { let n = m; n.got = 7; s.horde[0].motor = .Some(n) }
         s.pro.cash = 600
         s.put_at(9.4, -10.6)
-        s.say("You have every part. Light the engine and hold it for ${STEAM_LEAST.to_u32()} to ${RAISE_STEAM.to_u32()} seconds.")
+        s.say(words.TRY_ENGINE("${STEAM_LEAST.to_u32()}", "${RAISE_STEAM.to_u32()}"))
         return .Some(move s)
     }
     if name == "lights" {
@@ -34,7 +34,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         if s.horde[0].motor is .Some(m) { let n = m; n.got = 7; n.ready = true; s.horde[0].motor = .Some(n) }
         s.pro.cash = 600
         s.put_at(9.4, -10.6)
-        s.say("Full steam. Throw the lever and watch the lights.")
+        s.say(words.TRY_LIGHTS)
         return .Some(move s)
     }
     if name == "motion-blur" {
@@ -43,7 +43,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.horde[0].power = true
         s.pro.cash = 2000
         s.put_at(-12.0, 2.0)
-        s.say("Roll, turn quickly and fire. Shift 10 is on its way.")
+        s.say(words.TRY_MOTION_BLUR)
         return .Some(move s)
     }
     if name == "horde-night" {
@@ -56,7 +56,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock_for_boss(G_CARB)
         s.stock_for_boss(G_SHOT)
         let _ = s.bend(C_MORTAL, true)
-        s.say("The Cartographer is just ahead. You can be hurt here.")
+        s.say(words.TRY_CARTOGRAPHER)
         return .Some(move s)
     }
     if name == "new-island" {
@@ -72,7 +72,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_CARB)
         s.stock(G_SHOT)
         let _ = s.bend(C_MORTAL, true)
-        s.say("Walk about. Cane, camps, carts and a closed road: every new try is different.")
+        s.say(words.TRY_NEW_ISLAND)
         return .Some(move s)
     }
     if name == "crossing" {
@@ -90,7 +90,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_SHOT)
         let _ = s.bend(C_MORTAL, true)
         s.put_at(17.0, -53.5)
-        s.say("Follow the blue arrow to the signpost and stand there for a moment.")
+        s.say(words.TRY_SIGNPOST)
         return .Some(move s)
     }
     if name == "wreck" {
@@ -99,7 +99,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.visit(REEF, 4, 0)
         s.stock(G_CARB)
         s.stock(G_SHOT)
-        s.say("The wreck is at the far end of the planks. Nothing hurts you here, so look round.")
+        s.say(words.TRY_WRECK)
         return .Some(move s)
     }
     if name == "hurt" {
@@ -110,7 +110,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.put_at(2.0, 17.0)
         s.on_duty(CLERK, 2.0, 6.0, 3.0, 0.0)
         s.on_duty(MACAQUE, 6.0, 8.0, 3.0, 0.0)
-        s.say("Nothing here can kill you. Let the clerk and the macaque hit you, then shoot back.")
+        s.say(words.TRY_DRAWN_HITS)
         return .Some(move s)
     }
     if name == "wreck-walk" {
@@ -120,7 +120,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_CARB)
         s.stock(G_SHOT)
         let _ = s.bend(C_MORTAL, true)
-        s.say("Cross the planks to the wreck. The Battery fires at you on the way, unless you silence it. You can be hurt here.")
+        s.say(words.TRY_CAUSEWAY)
         return .Some(move s)
     }
     if name == "low-health" {
@@ -131,7 +131,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.put_at(2.0, 17.0)
         s.on_duty(CLERK, 2.0, -2.0, 3.0, 0.0)
         s.me.hp = s.max_hp() * 0.12
-        s.say("You are badly hurt, and nothing can finish you off. Walk about and listen, then use a bandage.")
+        s.say(words.TRY_LOW_HEALTH)
         return .Some(move s)
     }
     if name == "sprint" || name == "heavy" {
@@ -147,8 +147,8 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
             s.pro.pack = Vec.filled<Item>(pack_slots(s.defs, s.pro.worn), EMPTY)
             // One stack after another, until one more would be too much to run with.
             for i in 0..s.pro.pack.len() { if s.weight() + 6.0 < CARRY { s.pro.pack[i] = item(X_TIN, 9) } }
-            s.say("The pack is nearly as full as you can carry. Walk, and watch the dark end of the blue bar grow. Then stand still.")
-        } else { s.say("Walk, then sprint. Keep going until you are out of breath.") }
+            s.say(words.TRY_HEAVY)
+        } else { s.say(words.TRY_SPRINT) }
         return .Some(move s)
     }
     if name == "swamp" {
@@ -156,7 +156,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.visit(SWAMP, 6, 0)
         s.stock(G_CARB)
         s.stock(G_SHOT)
-        s.say("The village is along the boards. Nothing hurts you here, so look round.")
+        s.say(words.TRY_SWAMP)
         return .Some(move s)
     }
     if name == "swamp-puzzle" {
@@ -165,7 +165,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.visit(SWAMP, 6, 0)
         s.mobs.clear()
         s.put_at(-27.0, -37.6)
-        s.say("The Old Stone House is behind you. Somebody left a map in it. Nobody is about.")
+        s.say(words.TRY_SLUICE)
         return .Some(move s)
     }
     if name.starts_with("clerks-") {
@@ -186,7 +186,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.on_duty(CLERK, at.x - 1.2, at.z - 1.2, 1.0, PI * 1.25)
         s.on_duty(CLERK, at.x + 1.2, at.z + 1.2, 1.0, PI * 1.25)
         let _ = s.bend(C_MORTAL, true)
-        s.say(if map == 0 { "Two clerks of the coast, with pistols. You can be hurt here." } else if map == HIGH { "Two clerks of the highlands, with carbines. You can be hurt here." } else { "Two clerks of the wreck, with shotguns. You can be hurt here." })
+        s.say(if map == 0 { words.TRY_CLERKS_COAST } else if map == HIGH { words.TRY_CLERKS_HIGHLANDS } else { words.TRY_CLERKS_WRECK })
         return .Some(move s)
     }
     if name == "moving" || name == "ground" || name == "idle" {
@@ -197,7 +197,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.put_at((j.x0 + j.x1) * 0.5, (j.z0 + j.z1) * 0.5)
         // Bareheaded, so that its face can be seen.
         if name == "idle" { s.pro.worn[3] = EMPTY }
-        s.say(if name == "ground" { "Planks here, water on either side, sand and grass on the shore. Try each of them." } else if name == "idle" { "Nobody is about. Stand still for about 50 seconds and watch." } else { "Nobody is about. Run, roll and turn on sand, planks, grass and in the shallows." })
+        s.say(if name == "ground" { words.TRY_GROUND } else if name == "idle" { words.TRY_IDLE } else { words.TRY_MOVING })
         return .Some(move s)
     }
     if name == "steps" {
@@ -207,7 +207,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.pro.raids = 2
         s.t = 40.0
         s.put_at(31.0, -27.0)
-        s.say("The rain has made this road mud. The big mill ahead has a stone floor, and there is grass beside you.")
+        s.say(words.TRY_MUD)
         return .Some(move s)
     }
     if name == "factor" {
@@ -222,7 +222,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock_for_boss(G_CARB)
         s.stock_for_boss(G_SHOT)
         let _ = s.bend(C_MORTAL, true)
-        s.say("The Factor is in his office, just ahead. You can be hurt here.")
+        s.say(words.TRY_FACTOR)
         return .Some(move s)
     }
     if name == "sticky-tins" {
@@ -235,7 +235,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         for _i in 0..2u32 { let _ = s.conjure(B_STICKY) }
         s.pot = B_STICKY
         s.put_at(1.5, 15.0)
-        s.say("Hold Throw and aim. A sticky tin stays on whoever it hits, so do not let them near.")
+        s.say(words.TRY_STICKY)
         return .Some(move s)
     }
     if name == "vaulting" {
@@ -245,7 +245,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.on_duty(CLERK, 1.5, -9.0, 1.5, PI)
         s.on_duty(CLERK, -2.5, -12.0, 1.5, PI)
         s.put_at(4.6, 8.0)
-        s.say("Run at the sandbags and dodge: you vault over. Anywhere else you roll. Two clerks are up the road.")
+        s.say(words.TRY_VAULT)
         return .Some(move s)
     }
     if name == "hurdles" {
@@ -253,7 +253,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         let s = Sim.on_the_quiet(seed, 0)
         s.mobs.clear()
         s.put_at(6.3, -13.2)
-        s.say("Go over the barriers one after another, and turn round at the end. Do not touch one.")
+        s.say(words.TRY_HURDLES)
         return .Some(move s)
     }
     if name == "friends" {
@@ -263,7 +263,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.pro.worn[2] = item(0, 0)
         s.pro.worn[3] = item(0, 0)
         s.put_at(1.5, 15.0)
-        s.say("Your friend walks into you now and then. Walk into them as well. Pick two emotes quickly and they mix. A roll stops them.")
+        s.say(words.TRY_FRIENDS)
         return .Some(move s)
     }
     if name == "drops" {
@@ -279,7 +279,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
             if n > 0 { s.caches[n - 1].items = [item(best, 1), item(M_BAND, 1), item(CASH, 9)] }
         }
         s.put_at(1.5, 15.0)
-        s.say("Six of them are down. Walk up to each drop to see its best item, then search it.")
+        s.say(words.TRY_DROPS)
         return .Some(move s)
     }
     if name == "drag" {
@@ -290,7 +290,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.on_duty(CLERK, -2.5, -3.0, 1.0, 0.0)
         s.put_at(1.5, 11.0)
         s.with_friend_down(1.5, 9.4)
-        s.say("Griff is down. Drag them out of the way, and shoot back as you go.")
+        s.say(words.TRY_DRAG)
         return .Some(move s)
     }
     if name == "piano" {
@@ -306,7 +306,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.house.gods[1] = true
         s.house.piano = Piano { on: true, x: -33.0, z: -14.0, yaw: PI * 0.5, px: -33.0, pz: -14.0, pyaw: PI * 0.5, ..no_piano() }
         s.boat = 0.02
-        s.say("Carry the piano to the boat with Griff. Shooting drops it.")
+        s.say(words.TRY_PIANO)
         return .Some(move s)
     }
     if name == "home-piano" {
@@ -317,7 +317,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.world = nest_for(1, 0, true)
         s.world.stations.retain({ q => q.kind == S_TUNE || q.kind == S_LOW })
         s.put_at(PARLOUR.0 - 1.35, PARLOUR.1 + 0.42)
-        s.say("One press, one note. Griff has the low end.")
+        s.say(words.TRY_HOME_PIANO)
         return .Some(move s)
     }
     if name == "gun-feel" {
@@ -337,7 +337,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         for g in [G_SHOT, G_CARB, G_BOLT] { s.stock(g) }
         let _ = s.bend(C_MORTAL, false)
         s.put_at(1.5, 15.0)
-        s.say("A light gun and a heavy one. Fire each until it is empty, and turn right round with each. Nothing hurts you.")
+        s.say(words.TRY_WEIGHT)
         return .Some(move s)
     }
     if name == "gun-tuning" {
@@ -350,7 +350,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.pro.worn[1] = loaded(G_SMG, 1.0)
         for g in [G_SMG, G_SHOT, G_CARB, G_BOLT] { s.stock(g) }
         s.stand([put_of(P_KEG, -1.0, 2.0, false), put_of(P_KEG, -2.2, 1.4, false)])
-        s.say("Turn a slider, then shoot. Aim short with the mouse and the shot comes down too soon.")
+        s.say(words.TRY_GUN_TUNING)
         return .Some(move s)
     }
     if name == "close-calls" {
@@ -362,7 +362,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.on_duty(CLERK, 1.0, -3.0, 1.0, 0.0)
         let _ = s.bend(C_MORTAL, false)
         s.put_at(1.5, 15.0)
-        s.say("Let them see you, then move about without shooting back. Nothing hurts you.")
+        s.say(words.TRY_CLOSE_CALLS)
         return .Some(move s)
     }
     if name == "limelight" {
@@ -375,7 +375,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.pro.worn[0] = loaded(G_CARB, 1.0).with_part(FIT_SIGHT, K_LIME)
         s.stock(G_CARB)
         s.put_at(1.5, 15.0)
-        s.say("Nobody feels the green line on their back. Whoever faces it, or sees it on a colleague, comes for you.")
+        s.say(words.TRY_LIMELIGHT)
         return .Some(move s)
     }
     if name == "looting" {
@@ -399,7 +399,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
             s.caches.push(Cache { kind: 0, x: p.x, z: p.z, yaw: 0.0, items: move b, known: 0, search: 0.0, breed: 0 })
         }
         s.put_at(1.5, 13.4)
-        s.say("Three crates up the road. Hold Search on one: the valuables come first, then the rest. Let go early to leave the rest.")
+        s.say(words.TRY_LOOT)
         return .Some(move s)
     }
     if name == "breakables" {
@@ -418,7 +418,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.pro.worn[1] = loaded(G_SHOT, 1.0)
         s.set_endless(true)
         s.put_at(-22.0, 42.0)
-        s.say("Shoot the crates, the barrel and the fence to pieces. Nothing hurts you here, and you never run out.")
+        s.say(words.TRY_BREAKABLES)
         return .Some(move s)
     }
     if name == "reloading" {
@@ -432,7 +432,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_CARB)
         s.stock(G_REVOLVER)
         s.put_at(1.5, 15.0)
-        s.say("Both guns are empty: reload each. Then fire a few and reload again: it is quicker, and the magazine drops all the same.")
+        s.say(words.TRY_RELOAD)
         return .Some(move s)
     }
     if name == "writing" {
@@ -444,13 +444,13 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.on_duty(BOAR, 6.5, 35.5, 0.5, 0.0)
         s.on_duty(CLERK, 11.0, 37.0, 0.5, 0.0)
         s.put_at(10.8, 26.8)
-        s.say("Read the note on the wall. Then stand by the two outside, who will not notice you, and listen.")
+        s.say(words.TRY_WRITING)
         return .Some(move s)
     }
     if name == "sneaking" {
         let s = Sim.on_the_quiet(seed, 2)
         s.put_at(17.5, 1.5)
-        s.say("The Checkpoint at dusk. Get past them without being seen.")
+        s.say(words.TRY_SNEAKING)
         return .Some(move s)
     }
     // The rest of sneaking a part at a time, all at the Checkpoint, each with only the staff its question needs.
@@ -466,7 +466,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
         s.stock(G_PISTOL)
         s.put_at(1.5, 15.0)
-        s.say("You are in a clerk's coat. Walk up the road and past them all. Do not run.")
+        s.say(words.TRY_COAT)
         return .Some(move s)
     }
     if name == "sneak-lantern" {
@@ -477,7 +477,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.pot = STONE
         s.put_at(16.0, -2.2)
         s.me.sneak = true
-        s.say("Put out the lantern, by hand or with a pebble, then creep past. The gold ring is its light.")
+        s.say(words.TRY_LANTERN)
         return .Some(move s)
     }
     if name == "sneak-barrel" {
@@ -490,7 +490,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.start_search(i)
         s.put_at(12.4, -4.9)
         s.me.sneak = true
-        s.say("A clerk is looking for you. Get into the barrel until the search ends.")
+        s.say(words.TRY_BARREL)
         return .Some(move s)
     }
     if name == "sneak-pebble" {
@@ -502,7 +502,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         let _ = s.conjure(F_COCO)
         s.put_at(4.1, -5.2)
         s.me.sneak = true
-        s.say("A clerk is round the corner. Throw a pebble onto the road, then creep past behind.")
+        s.say(words.TRY_PEBBLE)
         return .Some(move s)
     }
     if name == "tall-grass" {
@@ -519,7 +519,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
             s.turn_mood(i, .Combat)
             s.mobs[i].cool = 1.5
         }
-        s.say("They have seen you. Run into the tall cane, turn off to one side, then stop or creep.")
+        s.say(words.TRY_TALL_GRASS)
         return .Some(move s)
     }
     .None

@@ -190,7 +190,7 @@ pub fn Sim.shift(mut s: Sim, fa: Area, fi: u64, ta: Area, ti: u64) -> bool {
         if stow && used >= slots || !s.refit(slots) {
             s.set(fa, fi, a)
             s.set(ta, ti, b)
-            s.say("Empty some pockets first.")
+            s.say(words.POCKETS_EMPTY_FIRST)
             s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
             return false
         }
@@ -278,7 +278,7 @@ pub fn Sim.quick(mut s: Sim, fa: Area, fi: u64) -> bool {
     for i in 0..n {
         if !s.hidden(to, i) && s.at(to, i).id == 0 && s.fits(to, i, it) { return s.shift(fa, fi, to, i) }
     }
-    if !moved { s.say(if to == .Pack { "Your pockets are full." } else { "No room there." }); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0) }
+    if !moved { s.say(if to == .Pack { words.POCKETS_FULL } else { words.STASH_NO_ROOM }); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0) }
     moved
 }
 
@@ -306,7 +306,7 @@ pub fn Sim.drop(mut s: Sim, a: Area, i: u64) -> bool {
     let it = s.at(a, i)
     if it.id == 0 || s.phase != .Raid || a == .Cache || a == .Stash { return false }
     if a == .Worn && i == 4 {
-        s.say("Take the bag off first.")
+        s.say(words.POCKETS_BAG_FIRST)
         return false
     }
     s.set(a, i, EMPTY)
@@ -348,7 +348,7 @@ pub fn Sim.store_all(mut s: Sim, keep: [u32]) {
 
 /// By kind, or by what things fetch. The kinds in `keep` stay where they are.
 pub fn Sim.sort_stash(mut s: Sim, keep: [u32], dear: bool) {
-    if !stash_sort(s.defs, mut s.pro.stash, keep, dear) { s.say("Too much to sort without the case it was piled in."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
+    if !stash_sort(s.defs, mut s.pro.stash, keep, dear) { s.say(words.STASH_NO_SORT); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
     s.dirty = true
 }
 
@@ -400,7 +400,7 @@ pub fn Sim.buy(mut s: Sim, i: u64) -> bool {
     let w = WARES[i]
     let cost = s.price(w)
     if s.phase != .Base || s.pro.escapes < w.after || s.pro.cash < cost { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
-    if free_slots(s.pro.stash) + free_slots(s.pro.pack) == 0 { s.say("Nowhere to put it."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if free_slots(s.pro.stash) + free_slots(s.pro.pack) == 0 { s.say(words.STASH_NOWHERE); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     let it = if is_gun(w.id) { loaded(w.id, 0.9) } else { item(w.id, w.n) }
     if !s.gift(it) { return false }
     s.pro.cash -= cost
@@ -412,10 +412,10 @@ pub fn Sim.buy(mut s: Sim, i: u64) -> bool {
 pub fn Sim.sell(mut s: Sim, a: Area, i: u64) -> bool {
     let it = s.at(a, i)
     if s.phase != .Base || it.id == 0 || a == .Cache { return false }
-    if s.defs[it.id.to_u64()].kind == .Quest { s.say("Nobody will buy that. It is evidence."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
-    if a == .Worn && i == 4 { s.say("Take the bag off first."); return false }
+    if s.defs[it.id.to_u64()].kind == .Quest { s.say(words.TRADER_EVIDENCE); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if a == .Worn && i == 4 { s.say(words.POCKETS_BAG_FIRST); return false }
     // Otherwise his own charity could be sold back to him all day.
-    if is_gun(it.id) && s.pro.cash < 180 && s.guns() == 1 { s.say("\"Your last gun? No. I would only have to give you another.\""); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if is_gun(it.id) && s.pro.cash < 180 && s.guns() == 1 { s.say(words.TRADER_LAST_GUN); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     let paid = s.bid(it)
     s.pro.cash += paid
     s.set(a, i, EMPTY)
@@ -448,7 +448,7 @@ pub fn Sim.charity(mut s: Sim) -> bool {
     let _ = s.gift(loaded(G_PISTOL, 0.6))
     let _ = s.gift(item(A_LIGHT, 27))
     let _ = s.gift(item(M_BAND, 1))
-    s.say("\"On the house. Try not to be extinct about it.\"")
+    s.say(words.TRADER_GIFT)
     s.emit(.Take, s.me.x, s.me.z, 0.0, 0.0)
     s.dirty = true
     true
@@ -639,7 +639,7 @@ pub fn Sim.errand_tick(mut s: Sim, task: Task, what: u32) {
             if hit && s.pro.errands[i].n < t[i].n {
                 s.pro.errands[i].n += 1
                 if s.pro.errands[i].n == t[i].n {
-                    s.say("Errand ready: ${t[i].name}")
+                    s.say(words.ERRAND_READY(t[i].name))
                     s.emit(.Quest, s.me.x, s.me.z, 0.0, 0.0)
                 }
             }
@@ -657,7 +657,7 @@ pub fn Sim.any_claim(s: Sim) -> bool {
 pub fn Sim.claim(mut s: Sim, i: u64) -> bool {
     let t = errand_table()
     if s.phase != .Base || !s.pro.errands[i].open || s.pro.errands[i].done || s.errand_have(t[i], i) < t[i].n { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
-    if free_slots(s.pro.stash) + free_slots(s.pro.pack) == 0 { s.say("Make some room for the reward first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if free_slots(s.pro.stash) + free_slots(s.pro.pack) == 0 { s.say(words.REWARD_ROOM); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     if t[i].task == .Bring {
         let loose = s.owned(t[i].what)
         s.spend(t[i].what, t[i].n)

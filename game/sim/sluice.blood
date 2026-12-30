@@ -120,7 +120,7 @@ pub fn Sim.turn_wheel(mut s: Sim, i: u64) {
     s.set_sluice(s.doors & MAP_TAKEN | arm)
     let (x, z) = WHEELS[i]
     s.emit(.Sluice, x, z, i.to_f32(), 0.0)
-    s.say_all(if arm == FULL { "The gate comes up. The water is back in both channels." } else if was == FULL { "The gate goes down. The water runs out of this channel, and leaves the mud." } else { "This channel runs dry, and the water comes back into the other one." })
+    s.say_all(if arm == FULL { words.SLUICE_UP } else if was == FULL { words.SLUICE_DOWN } else { words.SLUICE_OTHER })
     s.noise(x, z, WHEEL_LOUD, true)
     s.off_the_bed()
     s.dirty = true
@@ -143,7 +143,7 @@ priv fn Sim.off_the_bed(mut s: Sim) {
         let q = s.world.ashore(p2(s.me.x, s.me.z))
         s.me.x = q.x
         s.me.z = q.z
-        s.say("The water comes back, and puts you ashore.")
+        s.say(words.SLUICE_ASHORE)
     }
     s.sit(me)
 }
@@ -164,7 +164,7 @@ pub fn Sim.take_old_map(mut s: Sim) {
     if s.world.map != SWAMP || s.doors & MAP_TAKEN != 0 { return }
     s.doors |= MAP_TAKEN
     s.emit(.Take, OLD_MAP.0, OLD_MAP.1, 0.0, 0.0)
-    s.say_all("An old map of the swamp. Three lines cross on it. Something about it is not right.")
+    s.say_all(words.SWAMP_MAP_FOUND)
     s.dirty = true
 }
 
@@ -177,7 +177,7 @@ pub fn Sim.dig(mut s: Sim, i: u64) {
     s.emit(.Scratch, q.x, q.z, 0.0, 0.0)
     s.noise(q.x, q.z, DIG_LOUD, true)
     s.dirty = true
-    if q != real && q != seems { s.say_all("Stones, mud, a crab. Nothing is buried here."); return }
+    if q != real && q != seems { s.say_all(words.SWAMP_MAP_NOTHING); return }
     let b = bag(if q == real { 6 } else { 8 })
     if q == real {
         b[0] = item(T_DUCAT, 4)
@@ -185,5 +185,5 @@ pub fn Sim.dig(mut s: Sim, i: u64) {
         for k in 2..5u64 { b[k] = s.roll_loot(3) }
     } else { b[0] = item(M_RUM, 1); b[1] = s.roll_loot(1) }
     s.caches.push(Cache { kind: if q == real { 3 } else { 0 }, x: q.x, z: q.z, yaw: 0.0, items: move b, known: 0, search: 0.0, breed: 0 })
-    s.say_all(if q == real { "Your claw hits iron. The strongbox was here all along." } else { "An old crate. On its lid: \"I drew the map through the back of the paper. Sorry.\"" })
+    s.say_all(if q == real { words.SWAMP_MAP_STRONGBOX } else { words.SWAMP_MAP_CRATE })
 }

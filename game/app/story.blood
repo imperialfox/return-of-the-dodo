@@ -1,5 +1,5 @@
-/// The story, all of its words in one place, and the two screens that tell it: the ship in the Nest, and a tale page by page.
-/// None of these words are saved, so any of them can change. What the ship needs is in game/sim/ship.blood.
+/// The two screens that tell the story: the ship in the Nest, and a tale page by page. Its words are in game/words/lines.txt.
+/// None of them are saved, so any can change. What the ship needs is in game/sim/ship.blood.
 namespace app
 
 /// Told to a new dodo, and again whenever somebody asks at the ship.
@@ -13,41 +13,23 @@ pub const TALE_NAMES: [str; 3] = ["How you got here", "A few years back", "Furth
 priv const TALE_ENDS: [str; 3] = ["Get on with it", "Welcome home", "Move up a bit"]
 
 priv fn tale_of(n: u64) -> Vec<str> {
-    if n == OPENING {
-        return [
-            "A long way in the future, the Dutch feel bad about the dodo. It has been hundreds of years, and there have been meetings. They find a bone in a museum drawer, grow an egg from it, and hatch the egg. That is you. They have put a bench in front of your window.",
-            "One dodo is not much of an apology, so they build a time machine as well. It is called the Second Clutch, it is orange, and it has a bicycle bell. The plan is simple: go back to the morning the first ship arrived, and fetch everybody. They ask if you would mind. You get in.",
-            "The wormhole minds. It takes the ship apart on the way and drops the pieces all over one island, years too late. The Company is already here, with its rats, its boars and its stationery. The nests are empty.",
-            "The biggest piece goes through the roof of an old cellar, with you inside it. A tortoise, a rail and a solitaire were hiding there, and have agreed not to mention the roof. Mend the ship, and you can go back for the others.",
-        ]
-    }
-    if n == FAR {
-        return [
-            "You ring the bell. The Pendulum swings, the ship stops rattling and starts counting, and for once the wormhole holds still. This time it is not a few years. It is most of a lifetime.",
-            "A beach on the west coast, before the cane. A family of three is looking at a crab. The father has a straw hat, and nobody asks where he got it. You point at the ship, and then at the Company boat coming round the point.",
-            "There is room for three if nobody breathes out. You land in the cellar, and the gearbox lands in the stove. The chick would like to go again.",
-            "They take the nest by the hatch. A family that size does not sit still, so when you go out, they go out, and what they find will be in your stash.",
-        ]
-    }
-    [
-        "You ring the bell. Little else on the ship does as it is told, but she goes: only a few years back, to a nest that is about to be found.",
-        "A hen looks at you, then at the ship, then at the lanterns coming up the path. She gets in. You carry the egg. She does not ask what the tin is for.",
-        "You land where you left, more or less. The gearbox nearly lands with you. The hen looks round the cellar, takes the spare nest, and starts rolling bandages. There will be one in your pocket before every trip.",
-    ]
+    let out: Vec<str> = []
+    if n == OPENING { for q in words.STORY_OPENING { out.push(q.clone()) } }
+    else if n == FAR { for q in words.STORY_FAR { out.push(q.clone()) } }
+    else { for q in words.STORY_HOP { out.push(q.clone()) } }
+    move out
 }
 
-pub const SHIP_HINT: str = "What is left of your ship is in the trader's room. She could be mended."
-
-pub const REPAIR_SAYS: [str; 4] = ["The back of her is mostly holes. Tin over the ribs, and rope over the tin.", "Hers is somewhere on the island. The mill has gears, and will hardly miss three.", "The real one, and the only one. The Chief Bailiff wears it on a chain, and has never been late.", "Like the last one, with more of it. The mill has started counting its gears."]
+pub const REPAIR_SAYS: [str; 4] = [words.SHIP_HULL, words.SHIP_GEARBOX, words.SHIP_PENDULUM, words.SHIP_GEARBOX_AGAIN]
 /// What became of the ones that are no longer on her.
 pub const REPAIR_ENDS: [str; 4] = ["", "In the sea", "", "In the stove"]
 
 pub fn App.ship_says(a: App) -> str {
-    if a.sim.pro.been_far() { "A hen, an egg and a family of three, home and safe. She will go further still, but not on anything you have found so far." }
-    else if a.sim.pro.hopped() && a.sim.pro.ready_to_hop() { "She ticks. She has never ticked before. This time she might manage a good deal more than a few years. Ring the bell." }
-    else if a.sim.pro.hopped() { "One hen and one egg, home and safe. The gearbox came down in the sea. To go further back she needs another, and her own Pendulum, to know when she is." }
-    else if a.sim.pro.ready_to_hop() { "She will not get you all the way back, but she might manage a few years. Ring the bell." }
-    else { "With sincere apologies, says the brass plate. She will not reach the first ship like this. Two makeshift parts might get her a few years." }
+    if a.sim.pro.been_far() { words.SHIP_DONE }
+    else if a.sim.pro.hopped() && a.sim.pro.ready_to_hop() { words.SHIP_READY_FAR }
+    else if a.sim.pro.hopped() { words.SHIP_HOPPED }
+    else if a.sim.pro.ready_to_hop() { words.SHIP_READY }
+    else { words.SHIP_BROKEN }
 }
 
 pub fn App.tell_tale(mut a: App, tale: u64, to: Screen) {

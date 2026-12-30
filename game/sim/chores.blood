@@ -114,7 +114,7 @@ priv fn Sim.chore_on(mut s: Sim, k: u64, d: ChoreDef, n: u32) {
     if s.pro.chores[k].n >= d.n { return }
     s.pro.chores[k].n = if s.pro.chores[k].n + n > d.n { d.n } else { s.pro.chores[k].n + n }
     if s.pro.chores[k].n < d.n { return }
-    s.say("Small job done: ${d.name}")
+    s.say(words.JOB_DONE(d.name))
     s.emit(.Quest, s.me.x, s.me.z, 0.0, 0.0)
 }
 
@@ -187,7 +187,7 @@ pub fn Sim.claim_chore(mut s: Sim, k: u64) -> bool {
     let t = chore_table()
     if s.phase != .Base || !s.chore_ready(t, k) { s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     let d = t[s.pro.pinned(k).to_u64()]
-    if d.gift != 0 && free_slots(s.pro.stash) + free_slots(s.pro.pack) == 0 { s.say("Make some room for the reward first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if d.gift != 0 && free_slots(s.pro.stash) + free_slots(s.pro.pack) == 0 { s.say(words.REWARD_ROOM); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     if d.duty == .Bring {
         let loose = s.owned(d.what)
         s.spend(d.what, d.n)

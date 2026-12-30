@@ -34,7 +34,8 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Build the page | `scripts/build.sh` |
 | Serve | `node scripts/serve.mjs 8099` |
 | Trips in a browser | `node tests/raid.cjs mouse`, `touch`, `pad` (needs the server on 8099) |
-| Notes, notices and stakes read in passing, and staff talking to themselves (a new place needs its rows in `SCRAPS` and `WRITTEN`) | `blood test game/art/scraps_tests.blood game/app/scraps_tests.blood`, `node tests/scraps.cjs mouse`, `touch`, `pad` |
+| Notes, notices and stakes read in passing, and staff talking to themselves (a new place needs its row in `SCRAPS` and its lines in `game/words/lines.txt`) | `blood test game/art/scraps_tests.blood game/app/scraps_tests.blood`, `node tests/scraps.cjs mouse`, `touch`, `pad` |
+| Everything the game says: check it, and write the game's copy of it | `node scripts/words.mjs` (the build does this too; `--check` changes nothing), `blood test game/words` |
 | Hiding, lanterns, pebbles, the eye | `blood test game/sim -k sneak`, `node tests/sneak.cjs mouse`, `touch`, `pad` |
 | Throwing in a browser | `node tests/throw.cjs mouse`, `touch`, `pad` |
 | Which side a sound comes from, walls, distance and echoes, measured in each ear; with a folder, a sample to listen to | `blood test game/app/hear_tests.blood`, `node tests/ears.cjs` |
@@ -144,6 +145,17 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 - Prose is by hand. `wiki/facts.json` ties a sentence to the line of code it depends on, and the script complains when that line changes.
 - New things need a line of prose where they belong, other words for them in `wiki/words.txt` or an `also:` comment, and a question in `game/app/wiki_tests.blood`.
 - A row ending in the comment `wiki: skip` is left out.
+
+## The words
+Everything the game says is in `game/words/lines.txt`: speech, notes, signs, the story, messages. `scripts/words.mjs` turns it into `game/words/lines.blood`, so never edit that file. Ivan reads and rewrites these lines in the Words tab of the hub, without the code, so the file has to be all there is.
+- A new line goes there under a name, never in the code: `[who.when]`, who says it and when, then `k7: The words.` The game says `words.WHO_WHEN`. The script refuses words written into `say`, `say_all`, `no`, `remark` or a `Toast` (`// words: skip` lets one through; say why).
+- A name never changes, whatever the words become, and the code of a line that is gone is never used again: Ivan's edits, tags and undo hang on it.
+- A label says who, when and where in words Ivan can follow. A line that gives away a puzzle gets `clue:`, one that belongs to a story gets `(ship)` or `(certificate)`.
+- Ivan may add, mute or take out any line that takes turns, and mute the others. Never count on how many there are: `words.turn` and `words.note` choose, and a muted line is an empty one, which `say` and the messages pass over.
+- Tests never quote a line. In Blood compare with `words.NAME`, or `words.like(said, words.NAME("*"))` where it has gaps; in a browser suite use `line('who.when')` from `tests/driver.cjs`.
+- Nothing said is ever saved or read by a rule.
+- Surprises put in for the player to find get no plain label: say `clue:`, so that the tab hides them.
+- Still in the code, until they move too: names and descriptions of items, menus, tips.
 
 ## The Ship's Log
 The page in the game that says what is new, on the title screen and in the pause menu. Its entries are the text in `game/app/news.blood`, newest first.
