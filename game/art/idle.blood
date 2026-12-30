@@ -1,7 +1,7 @@
-/// What a dodo does with itself when nobody asks anything of it: looks round, sees to its feathers, stretches a wing and a leg. Only for show.
+/// What a dodo does with itself when nobody asks anything of it: looks round, sees to its feathers, stretches a wing and a leg, and in the end tries to fly. Only for show.
 namespace art
 
-/// 0 nothing, 1 a look round, 2 preening, 3 a stretch. The shake, which gets the rain off, is in poses.blood and comes between them.
+/// 0 nothing, 1 a look round, 2 preening, 3 a stretch, 4 an attempt to fly. The shake, which gets the rain off, is in poses.blood and comes between them.
 @derive(Copy)
 pub struct Habit {
     pub what: u32
@@ -17,6 +17,13 @@ pub const NO_HABIT: Habit = Habit { what: 0, q: 0.0, side: 1.0, much: 0.0 }
 pub const SETTLED: f32 = 3.5
 pub const EVERY: f32 = 8.0
 priv const BETWEEN: f32 = 2.6
+/// When it tries to fly, Ivan's idea: seconds of standing about before the first attempt, how long one takes with what follows it, and from one to the next.
+pub const TRIES: f32 = 40.0
+pub const TRYING: f32 = 8.6
+pub const ONCE_MORE: f32 = 120.0
+/// In an attempt: when the wings start, and when it has something to say about it.
+pub const BEATS: f32 = 1.3
+pub const EXCUSE: f32 = 6.2
 priv const LASTS: [f32; 4] = [1.0, 3.0, 3.6, 2.2]
 
 /// What it is up to after `idle` seconds. Never the same twice running. With a wing on a gun only the left side is free.
@@ -24,6 +31,10 @@ pub fn habit_at(idle: f32, seat: u32, armed: bool) -> Habit {
     let t = idle - SETTLED
     if t < 0.0 { return NO_HABIT }
     let n = (t / EVERY).floor().to_i32()
+    let go = (idle - TRIES) % ONCE_MORE
+    if idle >= TRIES && go < TRYING { return Habit { what: 4, q: go / TRYING, side: 1.0, much: 1.0 } }
+    // What would run into that waits for its next turn.
+    if in_attempt((n.to_f32() + 1.0) * EVERY + SETTLED) || in_attempt(n.to_f32() * EVERY + SETTLED + BETWEEN) { return NO_HABIT }
     let what = ((n + seat.to_i32()) % 3 + 1).to_u32()
     // The second time round looking and preening change places.
     if ((n + seat.to_i32()) / 3) % 2 == 1 && what < 3 { what = 3 - what }
@@ -32,6 +43,12 @@ pub fn habit_at(idle: f32, seat: u32, armed: bool) -> Habit {
     let side: f32 = if armed && what != 1 || sim.hash2(n, seat.to_i32(), 307) < 0.5 { 1.0 } else { -1.0 }
     Habit { what, q, side, much: 1.0 }
 }
+
+/// Is it at that, or about to be, after so long?
+priv fn in_attempt(idle: f32) -> bool { idle >= TRIES - 1.0 && (idle - TRIES + 1.0) % ONCE_MORE < TRYING + 1.5 }
+
+/// Seconds into an attempt to fly, or -1 when it is not at one.
+pub fn Habit.trying(h: Habit) -> f32 { if h.what == 4 { h.q * TRYING } else { -1.0 } }
 
 pub fn Habit.live(mut h: Habit, idle: f32, seat: u32, armed: bool, free: bool, dt: f32) {
     let goal = if free { habit_at(idle, seat, armed) } else { NO_HABIT }

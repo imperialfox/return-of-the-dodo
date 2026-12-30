@@ -29,15 +29,26 @@ pub const WINDED: f32 = 20.0
 pub fn Player.wind_cost(p: Player) -> f32 { if p.brisk > 0.0 { 8.5 } else { 13.0 } }
 pub fn Player.wind_gain(p: Player) -> f32 { if p.brisk > 0.0 { 22.0 } else if p.peckish() { 14.0 } else { 17.0 } }
 
-/// What a walk under a heavy pack takes, a second, and the wind it leaves: enough to run away or roll, and too much to pant.
+/// What a walk under a heavy pack takes, a second, and the wind it leaves: enough to run away or roll, and too much to pant. It is only written down on the way, as `Sim.toil`, and paid when the walk ends, this much a second.
 pub const TRUDGE: f32 = 0.7
 pub const TRUDGE_LEAVES: f32 = 50.0
+pub const PAYS_OFF: f32 = 45.0
 
-/// The wind after `dt` of not running. It comes back, except to a dodo that walks about with a full pack: that one gets back half and slowly walks off the rest.
-pub fn Player.rested(p: Player, trudging: bool, dt: f32) -> f32 {
-    let more = minf(p.wind + p.wind_gain() * dt, 100.0)
-    if !trudging { more } else if p.wind > TRUDGE_LEAVES { maxf(p.wind - TRUDGE * dt, TRUDGE_LEAVES) } else { minf(more, TRUDGE_LEAVES) }
+/// Wind comes back to whoever is not running, a full pack or not. What a walk under that pack takes grows beside it, and when the walk ends the one comes off the other before any more comes back.
+pub fn Sim.breathes(mut s: Sim, resting: bool, trudging: bool, dt: f32) {
+    if trudging || s.toil <= 0.0 { if resting { s.me.wind = minf(s.me.wind + s.me.wind_gain() * dt, 100.0) } }
+    if trudging {
+        let most = s.me.wind - TRUDGE_LEAVES
+        if s.toil < most { s.toil = minf(s.toil + TRUDGE * dt, most) }
+    } else if s.toil > 0.0 {
+        let k = minf(PAYS_OFF * dt, s.toil)
+        s.toil -= k
+        s.me.wind = maxf(s.me.wind - k, 0.0)
+    }
 }
+
+/// Wind that is really there: without what the pack has taken and not yet been paid.
+pub fn Sim.wind_left(s: Sim) -> f32 { maxf(s.me.wind - s.toil, 0.0) }
 
 /// Still busy with the last one? Then another would be wasted.
 pub fn Sim.full_up(s: Sim, id: u32) -> bool {

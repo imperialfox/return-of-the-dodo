@@ -38,6 +38,7 @@ pub struct Seat {
     pub lift: f32
     pub stun: f32
     pub daze: f32
+    pub toil: f32
     pub lift_who: u64
     /// What is its own of a night in the mill: see nightcrew.blood.
     pub night: Own
@@ -48,7 +49,7 @@ fn new_seat(at: P2, move pro: Profile) -> Seat {
         me: new_player(at), pro: move pro, phase: .Raid, focus: .None, focus_i: 0, open: -1, paid: false, exit: -1, exit_t: 0.0,
         tally: blank_tally(), visited: Vec.filled<bool>(16, false), last_zone: -1, notes: [], dirty: true,
         pot: 0, toss: 0.0, toss_was: false, toss_x: 0.0, toss_z: 0.0, swing: 0, swings: 0, span: 0.0, land: 0.0,
-        down: 0.0, lift: 0.0, stun: 0.0, daze: 0.0, lift_who: 0, night: new_own(),
+        down: 0.0, lift: 0.0, stun: 0.0, daze: 0.0, toil: 0.0, lift_who: 0, night: new_own(),
     }
 }
 
@@ -85,6 +86,7 @@ pub fn Sim.sit(mut s: Sim, i: u64) {
     std.mem.swap(mut s.lift, mut s.seats[i].lift)
     std.mem.swap(mut s.stun, mut s.seats[i].stun)
     std.mem.swap(mut s.daze, mut s.seats[i].daze)
+    std.mem.swap(mut s.toil, mut s.seats[i].toil)
     std.mem.swap(mut s.lift_who, mut s.seats[i].lift_who)
     if s.horde.len() > 0 { s.own_night(i) }
     // The seat just emptied is the new one's; whoever was sitting goes back to their own.
