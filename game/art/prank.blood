@@ -26,11 +26,9 @@ pub struct Fun {
     at: Vec<(f32, f32)>
     /// Where each seat last gave off dust while it was pulled along.
     scraped: Vec<(f32, f32)>
-    /// How often the player's own dodo has had to explain that it cannot fly.
-    pub excuses: u32
 }
 
-pub fn no_fun() -> Fun { Fun { pranks: [], pairs: [], hush: 0.0, lately: 0.0, seen: [], told: [], at: [], scraped: [], excuses: 0 } }
+pub fn no_fun() -> Fun { Fun { pranks: [], pairs: [], hush: 0.0, lately: 0.0, seen: [], told: [], at: [], scraped: [] } }
 
 /// Where that seat is, or right here if nobody has seen it.
 fn Fun.where_is(f: Fun, seat: u64, x: f32, z: f32) -> (f32, f32) { if seat < f.at.len() { f.at[seat] } else { (x, z) } }
@@ -174,7 +172,7 @@ fn Scene.prank(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, calm
     if q == TOCK || q == POP { let f = c.sways[seat].face.0; c.kick_up(s, x + f.sin() * 0.62, z + f.cos() * 0.62, 0.0, 0.0, 3.0, 0.2); c.squash = 0.5 }
 }
 
-/// What comes off an attempt to fly nobody asked for: the wings, the landing, and then the excuse. `was` is how far it had got a picture ago.
+/// What comes off an attempt to fly nobody asked for: the wings and the landing. `was` is how far it had got a picture ago.
 fn Scene.attempted(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, was: f32, h: Habit) {
     let t = h.trying()
     if t < 0.0 || was < 0.0 || h.much < 0.5 { return }
@@ -184,7 +182,6 @@ fn Scene.attempted(mut c: Scene, s: sim.Sim, seat: u64, x: f32, y: f32, z: f32, 
         for i in 0..5u32 { c.moult(s.pro.look, i, x, y + 0.5, z, 1.4) }
         if c.fun.pranks.len() < 8 { c.fun.pranks.push(Prank { what: FELL, seat, x, z, hard: 0.4 }) }
     }
-    if was < EXCUSE && t >= EXCUSE && seat == c.seat { c.fun.excuses += 1 }
 }
 
 /// A beak going into the ground, and out of it. Air going out of a dodo. And the noise of coming down again.
