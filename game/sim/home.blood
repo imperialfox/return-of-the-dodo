@@ -1,0 +1,386 @@
+/// How the Nest is arranged: where everything stands, which way it is turned, and what shape the room is.
+/// `nest()` in world.blood is the Nest as it always was; this builds it as its owner wants it. The hatch and the ship stay where they are.
+/// The edit mode is game/app/arrange.blood, and what is drawn is game/art/nest.blood.
+namespace sim
+
+/// One thing's place. Turned by nothing, its front is towards +z.
+@derive(Copy)
+pub struct Place { pub x: f32, pub z: f32, pub yaw: f32 }
+
+/// What can be moved, by its number in `Home.puts`.
+pub const H_BED: u64 = 0
+pub const H_HEN: u64 = 1
+pub const H_FAMILY: u64 = 2
+pub const H_CHEST: u64 = 3
+pub const H_BENCH: u64 = 4
+pub const H_BOARD: u64 = 5
+pub const H_COUNTER: u64 = 6
+pub const H_SHELF: u64 = 7
+pub const H_RACK: u64 = 8
+pub const H_STOVE: u64 = 9
+pub const H_GLASS: u64 = 10
+pub const H_TABLE: u64 = 11
+pub const H_LAMP: u64 = 12
+pub const H_BARREL: u64 = 13
+pub const H_PIANO: u64 = 14
+/// The first of the four lanterns on sticks.
+pub const H_LANTERN: u64 = 15
+pub const MOVABLE: u64 = 19
+
+pub const HOME_NAMES: [str; 19] = ["Your nest", "The spare nest", "The third nest", "The stash", "The workbench", "The errand board", "The trader's counter", "The trader's shelf", "The long shelf", "The stove", "The looking-glass", "The table", "The lamp post", "The barrel", "The piano", "A lantern", "A lantern", "A lantern", "A lantern"]
+
+/// How much room a thing takes: half its size along x and z, or `r` if it is round. `ex, ez, er` is a round piece of floor that goes with it, for whoever keeps
+/// it or for its seats. `kind` is the station somebody uses it by, below nothing if none, and `sx, sz` is where they stand, which is also where its path leads.
+@derive(Copy)
+pub struct Fixture { pub hx: f32, pub hz: f32, pub r: f32, pub h: f32, pub ex: f32, pub ez: f32, pub er: f32, pub kind: i32, pub sx: f32, pub sz: f32 }
+
+priv const NO_FIXTURE: Fixture = Fixture { hx: 0.0, hz: 0.0, r: 0.0, h: 0.0, ex: 0.0, ez: 0.0, er: 0.0, kind: -1, sx: 0.0, sz: 0.0 }
+pub const FIXTURES: [Fixture; 19] = [
+    Fixture { r: 0.9, h: 0.4, kind: 5, sx: 1.6, sz: -0.2, ..NO_FIXTURE },
+    Fixture { r: 0.68, h: 0.35, ..NO_FIXTURE },
+    Fixture { r: 0.78, h: 0.35, ..NO_FIXTURE },
+    Fixture { hx: 0.8, hz: 0.45, h: 0.9, kind: 0, sz: 1.0, ..NO_FIXTURE },
+    Fixture { hx: 1.1, hz: 0.5, h: 1.0, ex: -1.75, ez: 0.5, er: 0.42, kind: 2, sz: 1.0, ..NO_FIXTURE },
+    Fixture { hx: 0.7, hz: 0.12, h: 1.6, ex: 0.95, ez: 0.9, er: 0.18, kind: 3, sx: -0.2, sz: 1.4, ..NO_FIXTURE },
+    Fixture { hx: 1.4, hz: 0.4, h: 1.0, ez: -1.05, er: 0.5, kind: 1, sz: 0.9, ..NO_FIXTURE },
+    Fixture { hx: 1.6, hz: 0.4, h: 1.9, ..NO_FIXTURE },
+    Fixture { hx: 1.6, hz: 0.4, h: 1.9, ..NO_FIXTURE },
+    Fixture { r: 0.45, h: 1.3, sz: 1.2, ..NO_FIXTURE },
+    Fixture { hx: 0.42, hz: 0.16, h: 1.7, kind: 7, sz: 0.95, ..NO_FIXTURE },
+    Fixture { hx: 0.7, hz: 0.45, h: 0.75, er: 1.3, ..NO_FIXTURE },
+    Fixture { r: 0.12, h: 3.0, ..NO_FIXTURE },
+    Fixture { r: 0.38, h: 0.95, ..NO_FIXTURE },
+    Fixture { hx: 0.68, hz: 0.80, h: 1.0, kind: 8, sx: -0.42, sz: -1.28, ..NO_FIXTURE },
+    Fixture { r: 0.12, h: 1.8, ..NO_FIXTURE },
+    Fixture { r: 0.12, h: 1.8, ..NO_FIXTURE },
+    Fixture { r: 0.12, h: 1.8, ..NO_FIXTURE },
+    Fixture { r: 0.12, h: 1.8, ..NO_FIXTURE },
+]
+
+/// What never moves: the way out, with room to climb from it, and the ship, which fell where she fell.
+pub const HATCH: P2 = P2 { x: -0.6, z: 4.6 }
+pub const SHIP_AT: P2 = P2 { x: 6.2, z: 3.7 }
+priv const SHIP_ROOM: Fixture = Fixture { hx: 1.75, hz: 0.85, h: 1.4, kind: 6, sz: -1.5, ..NO_FIXTURE }
+
+// ── the shape of the room ─────────────────────────────────────────────────────────
+
+/// 0 is the box it always was. The others are rounds that ran together, as if somebody dug until it was enough.
+pub const HOME_ROOMS: u32 = 4
+pub const HOME_ROOM_NAMES: [str; 4] = ["Box", "Burrow", "Hollows", "Horseshoe"]
+priv const BURROW: [(f32, f32); 36] = [(-8.89f32, -1.81f32), (-8.49, -3.43), (-7.49, -4.78), (-6.06, -5.64), (-4.60, -5.90), (-2.72, -5.51), (-0.34, -5.67), (0.81, -5.03), (1.77, -3.53), (2.32, -3.29), (4.59, -5.57), (5.77, -5.96), (7.01, -5.93), (8.72, -5.06), (9.75, -3.43), (9.79, -1.54), (8.87, 0.39), (9.69, 2.16), (9.73, 3.67), (8.69, 5.51), (6.89, 6.36), (5.59, 6.30), (4.52, 5.83), (3.67, 5.02), (3.02, 3.79), (2.55, 3.55), (1.94, 3.81), (1.02, 5.40), (-0.13, 6.02), (-1.34, 6.05), (-2.78, 5.45), (-5.42, 5.72), (-7.10, 4.98), (-8.30, 3.59), (-8.78, 2.01), (-8.63, -0.11)]
+priv const HOLLOWS: [(f32, f32); 43] = [(-8.83f32, -1.54f32), (-9.30, -3.10), (-8.83, -4.66), (-7.57, -5.69), (-5.68, -5.78), (-3.76, -4.49), (-2.21, -6.41), (-0.17, -6.87), (1.45, -6.05), (2.33, -4.25), (2.74, -4.02), (4.63, -6.13), (5.79, -6.48), (6.99, -6.37), (8.39, -5.48), (9.14, -4.01), (9.17, -2.94), (8.76, -1.81), (6.81, -0.03), (9.06, 1.81), (9.47, 2.95), (9.37, 4.29), (8.12, 5.98), (6.09, 6.48), (4.55, 5.89), (3.75, 5.00), (3.24, 3.82), (2.16, 3.50), (1.09, 5.70), (0.21, 6.26), (-0.83, 6.39), (-2.38, 5.61), (-2.89, 4.70), (-3.03, 3.60), (-3.48, 3.32), (-5.16, 5.40), (-6.20, 5.77), (-7.40, 5.68), (-8.85, 4.67), (-9.40, 3.01), (-8.85, 1.33), (-7.27, 0.13), (-7.51, -0.49)]
+priv const HORSESHOE: [(f32, f32); 42] = [(-8.67f32, -1.52f32), (-9.24, -2.97), (-9.20, -4.41), (-8.33, -5.94), (-6.79, -6.80), (-4.60, -6.59), (-3.10, -5.17), (-2.72, -3.28), (-3.49, -0.63), (-3.01, -0.01), (-0.80, -0.30), (0.79, 0.05), (3.27, -0.01), (3.56, -1.21), (3.04, -2.72), (3.15, -4.17), (3.96, -5.53), (5.33, -6.35), (6.63, -6.48), (7.99, -6.04), (8.95, -5.17), (9.50, -3.99), (9.54, -2.57), (8.77, -0.92), (8.65, 0.59), (9.33, 2.32), (9.29, 3.86), (8.37, 5.48), (6.74, 6.40), (4.89, 6.35), (3.03, 5.32), (1.68, 5.30), (0.47, 6.05), (-0.65, 6.30), (-2.05, 6.05), (-3.46, 5.20), (-5.87, 5.88), (-7.45, 5.65), (-8.65, 4.81), (-9.40, 3.39), (-9.43, 1.95), (-8.73, 0.28)]
+
+pub fn ring_of(shape: u32) -> Vec<P2> {
+    let out: Vec<P2> = []
+    if shape == 1 { for q in BURROW { out.push(p2(q.0, q.1)) } } else if shape == 2 { for q in HOLLOWS { out.push(p2(q.0, q.1)) } } else if shape == 3 { for q in HORSESHOE { out.push(p2(q.0, q.1)) } }
+    move out
+}
+
+pub struct Home {
+    /// Counts up with every change, so that whoever draws it knows. 0 is the Nest nobody has touched.
+    pub rev: u32
+    /// Something that is in somebody's hands and so stands nowhere, or -1.
+    pub held: i32
+    pub shape: u32
+    /// The walls, corner by corner. Empty for the box.
+    pub ring: Vec<P2>
+    pub puts: Vec<Place>
+    pub piano: bool
+    /// The ways everybody walks, from the hatch to each thing there is to use: worked out by `Home.tread`.
+    pub ways: Vec<Vec<P2>>
+}
+
+priv const Q: f32 = 1.5707964
+priv const PLACES: [[(f32, f32, f32); 19]; 4] = [
+    [(-6.6, 2.4, 0.0), (-3.9, 3.8, 0.8), (1.75, 3.9, 0.3), (-6.6, -4.9, 0.0), (-1.6, -5.0, 0.0), (1.6, -5.6, 0.0), (6.0, -2.6, 0.0), (6.0, -5.4, 0.0), (-8.4, 4.25, Q), (-8.0, -1.2, 0.0), (-8.6, -2.6, Q), (-2.6, 0.4, 0.0), (2.2, 1.8, 0.0), (8.5, 0.6, 0.0), (0.6, -1.7, Q), (-8.62, 1.7, Q), (-4.45, -5.62, 0.0), (3.75, -5.62, 0.0), (-2.2, 5.62, PI)],
+    [(-6.6, 2.2, 0.0), (-4.2, 4.2, 0.8), (1.0, 1.6, 0.3), (-6.0, -4.4, 0.35), (-1.7, -4.7, 0.0), (0.9, -4.0, -0.7), (6.6, -2.4, 0.0), (6.4, -4.9, 0.0), (-7.7, -1.0, Q), (-3.2, -1.7, 0.4), (-7.3, -3.3, 1.0), (-3.4, 1.0, 0.0), (2.7, 1.9, 0.0), (8.9, -2.6, 0.0), (1.0, -1.4, Q), (-8.3, 1.0, Q), (-4.0, -5.2, 0.0), (3.4, -3.3, 0.9), (-3.0, 5.2, PI)],
+    [(-7.4, 2.6, 0.0), (-5.4, 4.0, 0.8), (3.4, 2.0, 0.3), (-6.1, -4.9, 0.0), (-0.4, -5.7, 0.0), (1.9, -3.8, -1.1), (6.2, -2.8, 0.0), (6.3, -5.2, 0.0), (-8.0, -3.0, Q), (-3.9, 1.5, 1.2), (-6.8, -0.05, Q), (-1.4, 0.6, 0.0), (1.5, 3.4, 0.0), (8.5, -2.6, 0.0), (1.9, -0.9, -1.57), (-8.8, 2.0, Q), (-3.3, -4.2, 0.4), (3.7, -4.0, 0.7), (-1.5, 5.75, PI)],
+    [(-7.2, 3.2, 0.0), (-4.9, 4.2, 0.8), (3.4, 4.1, 0.3), (-5.5, -6.0, 0.0), (-7.9, -3.6, Q), (-4.1, -2.0, -1.5), (6.4, -3.0, 0.0), (6.4, -5.35, 0.0), (-8.0, 0.2, Q), (-3.0, 0.9, 0.0), (-3.6, -4.3, -1.5), (-1.4, 2.1, 0.0), (4.0, 0.6, 0.0), (8.6, -2.6, 0.0), (1.4, 1.2, PI), (-9.0, 2.0, Q), (-7.8, -5.7, 0.6), (3.7, -3.6, 1.2), (-2.5, 5.3, 2.8)],
+]
+
+/// The Nest as it comes, in a room of this shape.
+pub fn home(shape: u32) -> Home {
+    let puts: Vec<Place> = []
+    for q in PLACES[shape.to_u64()] { puts.push(Place { x: q.0, z: q.1, yaw: q.2 }) }
+    let h = Home { rev: 0, held: -1, shape, ring: ring_of(shape), puts: move puts, piano: false, ways: [] }
+    h.tread()
+    move h
+}
+
+/// How far inside the walls a point is. Below nothing it is in the wall.
+pub fn Home.depth(h: Home, x: f32, z: f32) -> f32 { if h.shape == 0 { minf(minf(x + 9.0, 9.0 - x), minf(z + 6.0, 6.0 - z)) } else { ring_depth(h.ring, x, z) } }
+
+/// And how far from the bank that divides the box.
+pub fn Home.from_ridge(h: Home, x: f32, z: f32) -> f32 {
+    if h.shape != 0 { return 9.0 }
+    let dz = if z < -2.3 || z > 1.35 { 0.0 } else { minf(z + 2.3, 1.35 - z) }
+    ((x - 3.0) * (x - 3.0) + dz * dz).sqrt()
+}
+priv fn Home.clear_of_walls(h: Home, x: f32, z: f32) -> f32 { minf(h.depth(x, z), h.from_ridge(x, z) - 0.3) }
+
+fn ring_depth(ring: [P2], x: f32, z: f32) -> f32 {
+    let best: f32 = 1.0e9
+    let within = false
+    let b = ring[ring.len() - 1]
+    for a in ring {
+        let (dx, dz) = (b.x - a.x, b.z - a.z)
+        let t = sat(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz))
+        let (ex, ez) = (a.x + dx * t - x, a.z + dz * t - z)
+        best = minf(best, ex * ex + ez * ez)
+        if (a.z > z) != (b.z > z) && x < dx * (z - a.z) / dz + a.x { within = !within }
+        b = a
+    }
+    if within { best.sqrt() } else { 0.0 - best.sqrt() }
+}
+
+// ── who fits where ─────────────────────────────────────────────────────────────────
+
+/// A spot that belongs to something, in the room.
+pub fn Place.at(q: Place, x: f32, z: f32) -> P2 { let (s, c) = (q.yaw.sin(), q.yaw.cos()); p2(q.x + x * c + z * s, q.z - x * s + z * c) }
+
+/// How far a point is from a thing's edge, below nothing on it.
+fn gap_to(f: Fixture, q: Place, x: f32, z: f32) -> f32 {
+    if f.r > 0.0 { return dist(x, z, q.x, q.z) - f.r }
+    let (s, c) = (q.yaw.sin(), q.yaw.cos())
+    let (dx, dz) = (x - q.x, z - q.z)
+    let (u, v) = ((dx * c - dz * s).abs() - f.hx, (dx * s + dz * c).abs() - f.hz)
+    if u < 0.0 && v < 0.0 { maxf(u, v) } else { let (a, b) = (maxf(u, 0.0), maxf(v, 0.0)); (a * a + b * b).sqrt() }
+}
+
+/// Points round the edge of a thing, a hand apart, and across its middle.
+priv fn rim(f: Fixture, q: Place) -> Vec<P2> {
+    let out: Vec<P2> = []
+    if f.r > 0.0 { for i in 0..16u32 { let a = i.to_f32() * TAU / 16.0; out.push(p2(q.x + a.sin() * f.r, q.z + a.cos() * f.r)) }; return move out }
+    for i in 0..=12u32 {
+        let t = i.to_f32() / 6.0 - 1.0
+        for e in [-1.0f32, 0.0, 1.0] { out.push(q.at(t * f.hx, e * f.hz)); out.push(q.at(e * f.hx, t * f.hz)) }
+    }
+    move out
+}
+
+pub const FITS: u32 = 0
+pub const IN_WALL: u32 = 1
+pub const IN_WAY: u32 = 2
+pub const ON_HATCH: u32 = 3
+
+/// Is this thing here at all? The piano comes later.
+pub fn Home.has(h: Home, i: u64) -> bool { i != H_PIANO || h.piano }
+
+/// Could it stand there, whatever it stands on now?
+pub fn Home.fits(h: Home, i: u64, q: Place) -> u32 {
+    let f = FIXTURES[i]
+    let mine = rim(f, q)
+    for p in mine { if h.clear_of_walls(p.x, p.z) < 0.10 { return IN_WALL } }
+    let own = q.at(f.ex, f.ez)
+    if f.er > 0.0 && h.clear_of_walls(own.x, own.z) < f.er * 0.8 { return IN_WALL }
+    for p in mine { if dist(p.x, p.z, HATCH.x, HATCH.z) < 0.95 { return ON_HATCH } }
+    let ship = Place { x: SHIP_AT.x, z: SHIP_AT.z, yaw: 0.0 }
+    if meet(f, q, mine, SHIP_ROOM, ship) { return IN_WAY }
+    for j in 0..MOVABLE {
+        if j == i || !h.has(j) || j.to_i32() == h.held { continue }
+        let (g, o) = (FIXTURES[j], h.puts[j])
+        if meet(f, q, mine, g, o) { return IN_WAY }
+        if g.er > 0.0 && j != H_TABLE { let p = o.at(g.ex, g.ez); if gap_to(f, q, p.x, p.z) < g.er { return IN_WAY } }
+        if f.er > 0.0 && gap_to(g, o, own.x, own.z) < f.er * (if i == H_TABLE { 0.85 } else { 1.0 }) { return IN_WAY }
+        if g.er > 0.0 && j == H_TABLE { if gap_to(f, q, o.x, o.z) < g.er * 0.85 { return IN_WAY } }
+    }
+    FITS
+}
+priv fn meet(f: Fixture, q: Place, mine: [P2], g: Fixture, o: Place) -> bool {
+    if dist(q.x, q.z, o.x, o.z) > f.hx + f.hz + f.r + g.hx + g.hz + g.r + 0.1 { return false }
+    for p in mine { if gap_to(g, o, p.x, p.z) < 0.02 { return true } }
+    for p in rim(g, o) { if gap_to(f, q, p.x, p.z) < 0.02 { return true } }
+    false
+}
+
+// ── who can get where ──────────────────────────────────────────────────────────────
+
+/// Squares a quarter of a metre wide, for finding the way about.
+priv const GRID_STEP: f32 = 0.25
+priv const GRID_W: u64 = 88
+priv const GRID_D: u64 = 64
+priv fn cell_x(i: u64) -> f32 { (i % GRID_W).to_f32() * GRID_STEP - 10.875 }
+priv fn cell_z(i: u64) -> f32 { (i / GRID_W).to_f32() * GRID_STEP - 7.875 }
+
+/// Can a dodo stand here? As near to the furniture as the rules let it.
+fn Home.open_at(h: Home, x: f32, z: f32) -> bool {
+    if h.clear_of_walls(x, z) < 0.40 || gap_to(SHIP_ROOM, Place { x: SHIP_AT.x, z: SHIP_AT.z, yaw: 0.0 }, x, z) < 0.38 { return false }
+    for i in 0..MOVABLE { if h.has(i) && i.to_i32() != h.held && gap_to(FIXTURES[i], h.puts[i], x, z) < 0.38 { return false } }
+    true
+}
+
+/// Everywhere there is to go: the thing it belongs to, the ship last, and the spot.
+priv fn Home.calls(h: Home) -> Vec<(u64, P2)> {
+    let out: Vec<(u64, P2)> = []
+    for i in 0..MOVABLE { let f = FIXTURES[i]; if h.has(i) && (f.kind >= 0 || i == H_STOVE) { out.push((i, h.puts[i].at(f.sx, f.sz))) } }
+    out.push((MOVABLE, p2(SHIP_AT.x, SHIP_AT.z - 1.5)))
+    move out
+}
+
+/// Wear the ways in, from the hatch to everything. Answers the first thing nobody could get to, or -1.
+pub fn Home.tread(mut h: Home) -> i32 {
+    h.ways.clear()
+    let open = Vec.filled<bool>(GRID_W * GRID_D, false)
+    for i in 0..open.len() { open[i] = h.open_at(cell_x(i), cell_z(i)) }
+    let far = Vec.filled<f32>(GRID_W * GRID_D, 1.0e6)
+    let from = p2(HATCH.x, HATCH.z - 0.7)
+    let near = nearest_open(open, from, 1.2)
+    if near < 0 { return MOVABLE.to_i32() }
+    let line: Vec<u64> = [near.to_u64()]
+    far[near.to_u64()] = 0.0
+    let k: u64 = 0
+    while k < line.len() {
+        let i = line[k]
+        k += 1
+        for e in round_about(i) { let d = far[i] + e.1; if open[e.0] && d < far[e.0] - 0.001 { far[e.0] = d; line.push(e.0) } }
+    }
+    let lost: i32 = -1
+    for c in h.calls() {
+        let (what, spot) = c
+        let to = nearest_open(open, spot, if what == H_STOVE { 1.5 } else { 0.55 })
+        if to < 0 || far[to.to_u64()] > 1.0e5 { if lost < 0 && what != H_STOVE { lost = what.to_i32() }; continue }
+        // Back down to the hatch, then the corners cut off it.
+        let i = to.to_u64()
+        let back: Vec<P2> = [spot]
+        while far[i] > 0.0 {
+            let best = i
+            for e in round_about(i) { if far[e.0] < far[best] { best = e.0 } }
+            if best == i { break }
+            i = best
+            back.push(p2(cell_x(i), cell_z(i)))
+        }
+        back.push(from)
+        h.ways.push(h.straight(back))
+    }
+    lost
+}
+
+priv fn nearest_open(open: [bool], p: P2, most: f32) -> i64 {
+    let best = most
+    let who: i64 = -1
+    for i in 0..open.len() { if open[i] { let d = dist(cell_x(i), cell_z(i), p.x, p.z); if d < best { best = d; who = i.to_i64() } } }
+    who
+}
+priv fn round_about(i: u64) -> Vec<(u64, f32)> {
+    let out: Vec<(u64, f32)> = []
+    let (x, z) = ((i % GRID_W).to_i32(), (i / GRID_W).to_i32())
+    for dz in -1..=1i32 { for dx in -1..=1i32 {
+        if dx == 0 && dz == 0 || x + dx < 0 || z + dz < 0 || x + dx >= GRID_W.to_i32() || z + dz >= GRID_D.to_i32() { continue }
+        out.push(((z + dz).to_u64() * GRID_W + (x + dx).to_u64(), if dx == 0 || dz == 0 { 1.0 } else { 1.4142 }))
+    } }
+    move out
+}
+
+/// The same way from the hatch, without the steps of the squares, and rounded as feet round it.
+priv fn Home.straight(h: Home, back: [P2]) -> Vec<P2> {
+    let out: Vec<P2> = [back[back.len() - 1]]
+    let i = back.len() - 1
+    while i > 0 {
+        let j: u64 = 0
+        while j + 1 < i && !h.see(back[i], back[j]) { j += 1 }
+        out.push(back[j])
+        i = j
+    }
+    for _k in 0..2u32 {
+        let soft: Vec<P2> = [out[0]]
+        for n in 1..out.len() {
+            let (a, b) = (out[n - 1], out[n])
+            soft.push(p2(mix(a.x, b.x, 0.25), mix(a.z, b.z, 0.25)))
+            soft.push(p2(mix(a.x, b.x, 0.75), mix(a.z, b.z, 0.75)))
+        }
+        soft.push(out[out.len() - 1])
+        out = move soft
+    }
+    move out
+}
+priv fn Home.see(h: Home, a: P2, b: P2) -> bool {
+    let n = (dist(a.x, a.z, b.x, b.z) / 0.2).to_u32() + 1
+    for i in 1..n { let t = i.to_f32() / n.to_f32(); if !h.open_at(mix(a.x, b.x, t), mix(a.z, b.z, t)) { return false } }
+    true
+}
+
+// ── the place itself ──────────────────────────────────────────────────────────────
+
+/// Something solid, turned any way. The rules know only straight boxes and rounds, so a thing that stands askew is a row of rounds.
+priv fn World.stand(mut w: World, f: Fixture, q: Place) {
+    if f.r > 0.0 { w.solids.push(Solid { x: q.x, z: q.z, hx: 0.0, hz: 0.0, r: f.r, h: f.h }); return }
+    let turns = (q.yaw / Q).round()
+    if (q.yaw - turns * Q).abs() < 0.03 { if turns.to_i32() % 2 == 0 { w.box(q.x, q.z, f.hx, f.hz, f.h) } else { w.box(q.x, q.z, f.hz, f.hx, f.h) }; return }
+    let (r, long) = (minf(f.hx, f.hz), maxf(f.hx, f.hz))
+    let n = ((long - r) * 2.0 / (r * 0.9)).ceil().to_u32()
+    for i in 0..=n {
+        let t = (long - r) * (i.to_f32() * 2.0 / n.to_f32() - 1.0)
+        let p = if f.hx > f.hz { q.at(t, 0.0) } else { q.at(0.0, t) }
+        w.solids.push(Solid { x: p.x, z: p.z, hx: 0.0, hz: 0.0, r, h: f.h })
+    }
+}
+
+priv const KINDS_AT_HOME: [(u64, PropKind, f32); 13] = [(H_CHEST, .Chest, 1.0), (H_COUNTER, .Counter, 1.0), (H_SHELF, .Shelf, 1.0), (H_BENCH, .Workbench, 1.0), (H_BOARD, .Board, 1.0), (H_BED, .NestBed, 1.0), (H_STOVE, .Stove, 1.0), (H_HEN, .NestBed, 0.82), (H_FAMILY, .NestBed, 0.95), (H_BARREL, .Barrel, 1.0), (H_TABLE, .Table, 1.0), (H_LAMP, .Lamp, 1.0), (H_RACK, .Shelf, 1.0)]
+
+/// What stands for one of the things on the map, its size, and the number that says which of its looks it has. None for what is drawn by itself.
+pub fn home_kind(i: u64) -> Option<(PropKind, f32, f32)> {
+    let p = PLACES[0][i]
+    for e in KINDS_AT_HOME { if e.0 == i { return .Some((e.1, e.2, if i == H_RACK { hash2(-84, 46, 3) } else { hash2((p.0 * 10.0).to_i32(), (p.1 * 10.0).to_i32(), 3) })) } }
+    .None
+}
+
+/// How far a point of the floor is from one of the things.
+pub fn Home.near(h: Home, i: u64, x: f32, z: f32) -> f32 { gap_to(FIXTURES[i], h.puts[i], x, z) }
+
+/// The Nest arranged like this, for one dodo.
+pub fn nest_as(h: Home) -> World {
+    let held = h.held
+    let w = blank(1)
+    if h.shape == 0 {
+        w.house(-9.0, -6.0, 3.0, 4, "##################", "##################", "############", "############")
+        w.wall(3.0, -6.0, false, "####")
+        w.wall(3.0, 1.0, false, "#####")
+    } else {
+        let (x0, z0, x1, z1): (f32, f32, f32, f32) = (99.0, 99.0, -99.0, -99.0)
+        let n = h.ring.len()
+        for i in 0..n {
+            let (a, b) = (h.ring[i], h.ring[(i + 1) % n])
+            x0 = minf(x0, a.x); z0 = minf(z0, a.z); x1 = maxf(x1, a.x); z1 = maxf(z1, a.z)
+            let d = dist(a.x, a.z, b.x, b.z)
+            // The room is on the left of each wall, so the earth is on the right.
+            let (nx, nz) = ((b.z - a.z) / d, (a.x - b.x) / d)
+            let out: f32 = if h.depth((a.x + b.x) * 0.5 + nx * 0.1, (a.z + b.z) * 0.5 + nz * 0.1) < 0.0 { 0.35 } else { -0.35 }
+            let m = (d / 0.35).ceil().to_u32()
+            for k in 0..m { let t = k.to_f32() / m.to_f32(); w.solids.push(Solid { x: mix(a.x, b.x, t) + nx * out, z: mix(a.z, b.z, t) + nz * out, hx: 0.0, hz: 0.0, r: 0.35, h: 2.8 }) }
+        }
+        w.buildings.push(Building { x0, z0, x1, z1, h: 3.0, style: 4, spans: [] })
+    }
+    for e in KINDS_AT_HOME {
+        let (i, kind, s) = e
+        if i.to_i32() == held { continue }
+        let q = h.puts[i]
+        w.put(kind, q.x, q.z, q.yaw, s)
+        // What it is made of stays the same wherever it goes.
+        let k = w.props.len() - 1
+        if home_kind(i) is .Some(e) { w.props[k].v = e.2 }
+        w.stand(FIXTURES[i], q)
+    }
+    for i in H_LANTERN..MOVABLE { if i.to_i32() != held { w.stand(FIXTURES[i], h.puts[i]) } }
+    if held != H_GLASS.to_i32() { w.stand(FIXTURES[H_GLASS], h.puts[H_GLASS]) }
+    if h.piano && held != H_PIANO.to_i32() { w.stand(FIXTURES[H_PIANO], h.puts[H_PIANO]) }
+    w.put(.Hatch, HATCH.x, HATCH.z, 0.0, 1.0)
+    w.square(.Wreck, SHIP_AT.x, SHIP_AT.z, 0, 1.75, 0.85, 1.4)
+    for kind in 0..8i32 {
+        if kind == 4 { w.stations.push(Station { kind: 4, x: HATCH.x, z: 4.2 }); continue }
+        if kind == 6 { w.stations.push(Station { kind: 6, x: SHIP_AT.x, z: 2.2 }); continue }
+        for i in 0..MOVABLE { if FIXTURES[i].kind == kind { let p = h.puts[i].at(FIXTURES[i].sx, FIXTURES[i].sz); w.stations.push(Station { kind: kind.to_u32(), x: p.x, z: p.z }) } }
+    }
+    if h.piano {
+        let (f, q) = (FIXTURES[H_PIANO], h.puts[H_PIANO])
+        let (a, b) = (q.at(f.sx, f.sz), q.at(0.0 - f.sx, f.sz))
+        w.stations.push(Station { kind: S_TUNE, x: a.x, z: a.z })
+        w.stations.push(Station { kind: S_LOW, x: b.x, z: b.z })
+    }
+    let b = w.buildings[0]
+    w.zone_add("The Nest", b.x0, b.z0, b.x1, b.z1)
+    w.starts.push(p2(HATCH.x - 0.4, HATCH.z - 1.4))
+    w.home = h.clone()
+    w.index()
+    move w
+}

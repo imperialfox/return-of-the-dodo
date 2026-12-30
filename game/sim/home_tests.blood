@@ -1,0 +1,35 @@
+namespace sim
+
+test "in every room each thing fits where it comes, and can be got to" {
+    let bad = ""
+    for shape in 0..HOME_ROOMS {
+        for grand in [false, true] {
+            let h = home(shape)
+            h.piano = grand
+            for i in 0..MOVABLE { if h.has(i) { let k = h.fits(i, h.puts[i]); if k != FITS { bad = "$bad${HOME_ROOM_NAMES[shape.to_u64()]}: ${HOME_NAMES[i]} $i $k; " } } }
+            let lost = h.tread()
+            if lost >= 0 { bad = "$bad${HOME_ROOM_NAMES[shape.to_u64()]}: no way to $lost; " }
+            let w = nest_as(h)
+            for q in w.stations { let p = w.push_out(p2(q.x, q.z), 0.36); if dist(p.x, p.z, q.x, q.z) > 0.45 { bad = "$bad${HOME_ROOM_NAMES[shape.to_u64()]}: nowhere to stand at ${q.kind}; " } }
+        }
+    }
+    assert bad == ""
+}
+
+test "the box rebuilt is the Nest as it always was" {
+    let (a, b) = (nest(), nest_as(home(0)))
+    assert a.stations.len() == b.stations.len()
+    for i in 0..a.stations.len() { assert a.stations[i].kind == b.stations[i].kind && dist(a.stations[i].x, a.stations[i].z, b.stations[i].x, b.stations[i].z) < 0.02 }
+    for q in a.props { let found = q.kind == .Rug; for p in b.props { if p.kind == q.kind && dist(p.x, p.z, q.x, q.z) < 0.4 && p.v == q.v { found = true } }; assert found }
+}
+
+test "nothing can be put in a wall, on the hatch, or on something else" {
+    let h = home(0)
+    assert h.fits(H_BARREL, Place { x: -8.9, z: 0.0, yaw: 0.0 }) == IN_WALL
+    assert h.fits(H_BARREL, Place { x: -0.6, z: 4.4, yaw: 0.0 }) == ON_HATCH
+    assert h.fits(H_BARREL, Place { x: -6.6, z: -4.9, yaw: 0.0 }) == IN_WAY
+    assert h.fits(H_BARREL, Place { x: 5.0, z: 0.6, yaw: 0.0 }) == FITS
+    // A shelf across the only way to the trader shuts them in.
+    h.puts[H_SHELF] = Place { x: 3.0, z: -0.5, yaw: 1.5707964 }
+    assert h.tread() >= 0
+}

@@ -47,6 +47,8 @@ pub struct Scene {
     pub stills: Vec<Still>
     /// What the builder has in hand, where it would go.
     pub ghosts: Vec<Still>
+    /// Where the thing is that somebody is moving about the Nest: see `Home.held`.
+    pub carried: sim.Place
     /// How each of them leans, and who is pushing: see part.blood.
     pub leans: Vec<Lean>
     /// Which of them stand together.
@@ -259,7 +261,7 @@ pub const RAYS: u64 = 256
 
 pub fn Scene.new() -> Scene {
     Scene {
-        stills: [], ghosts: [], leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, ebb: (0.0, 0.0), cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, mood: NO_MOOD, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
+        stills: [], ghosts: [], carried: sim.Place { x: 0.0, z: 0.0, yaw: 0.0 }, leans: [], plots: [], wading: [], lamps: [], map: 9, time: 0.0, ebb: (0.0, 0.0), cx: 0.0, cz: 0.0, cy: 0.0, lead_x: 0.0, lead_z: 0.0, turn: TURN, pitch: PITCH, st: TURN.sin(), ct: TURN.cos(), cp: PITCH.cos(), indoors: 0.0, mood: NO_MOOD, room: OPEN, zoom: 1.0, wide: 1.0, shake: 0.0, strength: 1.0,
         hues: [0, 1, 2, 3], lean: [], tight: false, locked: false, antics: SOBER, swell: 1.0, rounds: [1.0; 4], nape: (0.0, 0.0, 0.0), downpour: [], flipped: false, floor_lit: false, aspect: 1.7, halo: halo_of(HALO), shade: 1.0, detail: 3, growth: 1.0, snap: true, peer: (0.0, 0.0), face: 0.0, face_from: 0.0, face_to: 0.0, face_tick: 0, late: 0.0, jolt_x: 0.0, jolt_z: 0.0, recoil: 0.0, squash: 0.0, falls: [], gasps: [], drift_x: (0.0, 0.0), drift_z: (0.0, 0.0), plump: 0.0, kin: [sim.USUAL, sim.USUAL, sim.USUAL, sim.USUAL], own: sim.USUAL, push: 0.0, push_yaw: 0.0, dip: (0.0, 0.0), heat: 0.0, hot: 0, rest: 9.0, blink: 0.0, stride: 0.0, mates: [], guests: [], seat: 0, ship: -1, stage: 0, mirror: 0.0, posing: false, trying: 0, bare: true, twirl: 0.0, scruff: -1.0, soaked: -1.0, damp: [], plain_foes: false, hats: [], crowd: 0, sways: [], grand: NO_GRAND, cloth: [], roofs: [], doors: [], light_flash: 0.0, bright: 0.0, woke: ALL_LIT, dead: 0.0, turned: 0.0, pace: 0.0, calm: false, drops: 3, ribbons: true, warm: [], rims: true, close: 1.0, patience: 0.1, aimed: -1.0, focus: 0.0, grass: 0.0, open: 1.0, rim: 0.0, dodo_size: 1.0, owl: false, unlit: false, snuffed: 0, adrift: false, fly_x: 0.0, fly_z: 0.0, studio: NO_STUDIO,
         rng: sim.Rng.new(77), bits: [], coins: [], cases: [], dropped: [], cast_i: 0, rocks: [], stop: 0.0, stop_rest: 0.0, jostles: [], squeaks: [], loose: 0, pop_for: 6.0, squeak_for: 0.0, roosts: [], flushed: 0.0, knocks: [], fun: no_fun(), struck: 0, stains: [], trod: [], critters: [], whim: sim.Rng.new(4177), rustling: [], hush_for: 5.0, leap: 3.0, muddy: 0.0, stained: 0, blow: 0.0, blow_at: 0, blow_x: 0.0, blow_z: 0.0, flashes: [],
         inst: [], runs: [], spare_inst: [], spare_runs: [], trails: no_trails(), dust: [], rain: [], marks: [], lights: [], frame: Vec.filled<f32>(FRAME, 0.0), rays: Vec.filled<f32>(RAYS * 4, 99.0),
@@ -290,7 +292,7 @@ pub fn Scene.undress(mut c: Scene) { c.map = 9 }
 
 /// Lay out a map's scenery, sorted by model so each kind is one draw.
 pub fn Scene.dress(mut c: Scene, w: sim.World) {
-    let map = w.map + (if w.bare { 100 } else { 0 }) + w.moved * 1000
+    let map = w.map + (if w.bare { 100 } else { 0 }) + w.moved * 1000 + w.home.rev % 4000 * 1000000
     if c.map == map { return }
     c.map = map
     c.woke = ALL_LIT
@@ -350,10 +352,10 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     }
     if w.map == 1 {
         // The Nest is lit low and warm.
-        for i in 0..c.lamps.len() { c.lamps[i].g *= 0.88; c.lamps[i].b *= 0.80 }
-        for q in LANTERNS { c.lamps.push(Lamp { x: q.0 + q.3 * 0.34, y: q.2 + 0.12, z: q.1 + q.4 * 0.34, r: 1.0, g: 0.55, b: 0.21, reach: 7.0, life: 0.0 }) }
+        for i in 0..c.lamps.len() { let red = c.lamps[i].g < 0.5; if !red { c.lamps[i].g = 0.64; c.lamps[i].b = 0.32; c.lamps[i].reach *= 0.85 } }
+        for i in sim.H_LANTERN..sim.MOVABLE { if i.to_i32() == w.home.held { continue }; let q = w.home.puts[i].at(0.0, 0.34); c.lamps.push(Lamp { x: q.x, y: if i == sim.H_LANTERN + 3 { 1.17 } else { 1.54 }, z: q.z, r: 1.0, g: 0.64, b: 0.32, reach: 6.0, life: 0.0 }) }
         // Daylight, through the hole the ship made.
-        c.lamps.push(Lamp { x: 6.3, y: 3.2, z: 3.9, r: 0.50, g: 0.66, b: 0.90, reach: 6.5, life: 0.0 })
+        c.lamps.push(Lamp { x: 6.3, y: 3.2, z: 3.9, r: 0.70, g: 2.30, b: 2.90, reach: 6.0, life: 0.0 })
     }
     if w.map == sim.LAB {
         for q in [sim.p2(-10.0, -6.5), sim.p2(-10.0, 3.0), sim.p2(-1.5, -7.0), sim.p2(-1.5, 0.6), sim.p2(-2.0, 7.4), sim.p2(6.0, 6.0), sim.p2(10.0, -6.0), sim.p2(11.0, 2.0)] { c.lamps.push(Lamp { x: q.x, y: 2.6, z: q.z, r: 1.0, g: 0.80, b: 0.54, reach: 9.0, life: 0.0 }) }
@@ -531,13 +533,13 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     lx /= ll
     ly /= ll
     lz /= ll
-    let (sr, sg, sb): (f32, f32, f32) = if nest { (0.50, 0.36, 0.23) } else if s.world.map == sim.MILL { (0.42, 0.52, 0.78) } else if home { (0.10, 0.09, 0.08) } else if s.hour == 0 { (3.55, 2.90 + late * 0.15, 2.00 + late * 0.35) } else if s.hour == 1 { (3.95, 2.70 - late * 0.15, 1.45 - late * 0.20) } else { (3.1, 1.45 - late * 0.12, 0.74) }
-    let (ar, ag, ab): (f32, f32, f32) = if s.world.map == sim.MILL { let k = (1.0 + c.bright * mill_lit(c.woke) * 0.75) * (1.0 - c.dead * 0.6) * (1.0 - 0.4 * unlit_way(px, pz)); (0.20 * k, 0.21 * k, 0.28 * k) } else if nest { (0.17, 0.19, 0.29) } else if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.44, 0.62, 0.90) } else if s.hour == 1 { (0.44, 0.53, 0.84) } else { (0.31, 0.37, 0.72) }
+    let (sr, sg, sb): (f32, f32, f32) = if nest { (0.42, 0.38, 0.30) } else if s.world.map == sim.MILL { (0.42, 0.52, 0.78) } else if home { (0.10, 0.09, 0.08) } else if s.hour == 0 { (3.55, 2.90 + late * 0.15, 2.00 + late * 0.35) } else if s.hour == 1 { (3.95, 2.70 - late * 0.15, 1.45 - late * 0.20) } else { (3.1, 1.45 - late * 0.12, 0.74) }
+    let (ar, ag, ab): (f32, f32, f32) = if s.world.map == sim.MILL { let k = (1.0 + c.bright * mill_lit(c.woke) * 0.75) * (1.0 - c.dead * 0.6) * (1.0 - 0.4 * unlit_way(px, pz)); (0.20 * k, 0.21 * k, 0.28 * k) } else if nest { (0.17, 0.215, 0.28) } else if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.44, 0.62, 0.90) } else if s.hour == 1 { (0.44, 0.53, 0.84) } else { (0.31, 0.37, 0.72) }
     if c.unlit && s.god && !s.world.outdoors() { ar *= 0.4; ag *= 0.4; ab *= 0.5 }
     let club: f32 = if c.antics.disco && s.god { 0.34 } else { 1.0 }
     ar *= club; ag *= club; ab *= club
     if c.owl && s.god { ar = sim.maxf(ar, 0.95); ag = sim.maxf(ag, 1.05); ab = sim.maxf(ab, 1.0) }
-    let (gr, gg, gb): (f32, f32, f32) = if nest { (0.17, 0.10, 0.06) } else if home { (0.13, 0.09, 0.06) } else if s.hour == 2 { (0.30, 0.18, 0.13) } else { (0.36, 0.29, 0.18) }
+    let (gr, gg, gb): (f32, f32, f32) = if nest { (0.13, 0.10, 0.07) } else if home { (0.13, 0.09, 0.06) } else if s.hour == 2 { (0.30, 0.18, 0.13) } else { (0.36, 0.29, 0.18) }
     let sun = (1.0 - storm * 0.80) * club
     let gloom = 1.0 - storm * 0.42
     let bolt = if c.calm { c.light_flash * 0.12 } else { c.light_flash }
@@ -969,7 +971,8 @@ priv fn Scene.shine(mut c: Scene, w: sim.World, px: f32, pz: f32, home: bool, po
     if c.mirror > 0.0 && left > 0 && w.map == 1 {
         left -= 1
         let on = 1.2 * c.mirror
-        c.lamp(sim.GLASS.0 + 0.55, 1.5, sim.GLASS.1 + 0.6, 4.5, on, on, on, 0.0, OPEN)
+        let q = w.home.puts[sim.H_GLASS].at(-0.6, 0.55)
+        c.lamp(q.x, 1.5, q.z, 4.5, on, on, on, 0.0, OPEN)
     }
     let near: f32 = 0.0
     for _i in 0..left {

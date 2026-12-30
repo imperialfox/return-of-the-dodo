@@ -9,9 +9,12 @@ pub fn dodo_new(lo: u32, hi: u32) -> u64 { std.hot.box_new<App>(App.new((hi.to_u
 pub fn dodo_mesh(h: u64, id: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
     if id >= art.M_KIN { a.mesh = art.model_as(id % 1000, art.bird_of(a.scene.kin[((id - art.M_KIN) / 1000 % 4).to_u64()])) } else if id >= art.M_OWN { a.mesh = art.model_as(id - art.M_OWN, art.bird_of(a.sim.pro.look)) } else if id < art.M_WORLD || id >= art.M_LOCAL { a.mesh = art.model(id) } else {
-        let w = a.sheet_of((id - art.M_WORLD) / 50)
-        a.mesh = art.world_mesh(w, (id - art.M_WORLD) % 50)
-        a.atlas.push(move w)
+        let own: Option<sim.World> = if (id - art.M_WORLD) / 50 == 1 { a.arranged() } else { .None }
+        if own is .Some(w) { a.mesh = art.world_mesh(w, (id - art.M_WORLD) % 50) } else {
+            let w = a.sheet_of((id - art.M_WORLD) / 50)
+            a.mesh = art.world_mesh(w, (id - art.M_WORLD) % 50)
+            a.atlas.push(move w)
+        }
     }
     let n = a.mesh.v.len().to_u32()
     std.hot.box_put<App>(h, move a)
@@ -413,7 +416,7 @@ pub fn dodo_words(h: u64, what: u32, mut out: [u32]) -> u32 {
     if what == 2 {
         let dev: u32 = match a.ui.dev { .Mouse => 0u32, .Pad => 1, .Touch => 2 }
         let phase: u32 = match a.sim.phase { .Base => 0u32, .Raid => 1, .Won => 2, .Lost => 3 }
-        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32(), a.pointer(), a.charted() + a.set.chart * 16, if a.watching() { 4u32 } else { a.taping() }, a.rough, if a.watching() { a.show[0].strays } else { 0u32 }, a.rumble.levels, a.rumble.hold, if a.spy.wire && a.testing() { 1u32 } else { 0 }, a.set.cap, a.sim.pro.look, sim.USUAL, a.scene.kin[0], a.scene.kin[1], a.scene.kin[2], a.scene.kin[3], if a.trying() { 1u32 } else { 0 }] { state.push(v) }
+        for v in [screen_no(a.screen), a.asks, a.buzz, dev, a.set.quality, if a.paused() { 1u32 } else { 0 }, phase, a.ticks.to_u32(), a.pointer(), a.charted() + a.set.chart * 16, if a.watching() { 4u32 } else { a.taping() }, a.rough, if a.watching() { a.show[0].strays } else { 0u32 }, a.rumble.levels, a.rumble.hold, if a.spy.wire && a.testing() { 1u32 } else { 0 }, a.set.cap, a.sim.pro.look, sim.USUAL, a.scene.kin[0], a.scene.kin[1], a.scene.kin[2], a.scene.kin[3], if a.trying() { 1u32 } else { 0 }, if a.may_arrange() { a.arr.earth } else { 0u32 }] { state.push(v) }
     }
     if what == 3 && a.news.len() > 0 { state.push(a.news_from.to_u32()); for v in a.news { state.push(v) } }
     if what == 4 && a.together() {
@@ -441,7 +444,7 @@ priv fn App.pointer(a: App) -> u32 {
 }
 
 priv fn screen_no(s: Screen) -> u32 {
-    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19, .Ship => 20, .Story => 21, .Proofs => 22, .Sight => 24, .About => 25, .Shift => 27, .Glass => 28, .Line => 29, .Graphics => 30, .Ferry => 31, .Ropes => 32, .Log => 33, .Photo => 34, .Colour => 35, .Dev => 36, .Tune => 37 }
+    match s { .Play => 0u32, .Title => 1, .Bag => 2, .Trade => 3, .Bench => 4, .Board => 5, .Hatch => 6, .Nest => 7, .Map => 8, .Pause => 9, .Settings => 10, .Help => 11, .Over => 12, .Lab => 13, .Keys => 14, .Credits => 15, .Wiki => 16, .Crew => 17, .Wrong => 18, .Shelf => 19, .Ship => 20, .Story => 21, .Proofs => 22, .Sight => 24, .About => 25, .Shift => 27, .Glass => 28, .Line => 29, .Graphics => 30, .Ferry => 31, .Ropes => 32, .Log => 33, .Photo => 34, .Colour => 35, .Dev => 36, .Tune => 37, .Place => 38 }
 }
 
 @export("dodo_bytes")

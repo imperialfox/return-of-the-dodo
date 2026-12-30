@@ -4,7 +4,7 @@ test "everything that can be tried makes a sound game" {
     for name in TRIALS {
         for seed in 1..6u64 {
             let .Some(s) = Sim.trial(name, seed * 77, 1) else { assert false; return }
-            let phase: Phase = if name == "home-piano" { .Base } else { .Raid }
+            let phase: Phase = if name == "home-piano" || name == "home-edit" { .Base } else { .Raid }
             assert s.phase == phase && s.me.hp > 0.0
             // The next few seconds go by without ending it.
             for _i in 0..120 { s.tick(idle_intent()) }

@@ -17,6 +17,7 @@ pub const S_LOW: u32 = 9
 /// The Nest with a chest for each of `n` players, of whom this is number `me`, and with the piano if there is one.
 pub fn nest_for(n: u64, me: u64, grand: bool) -> World {
     let w = nest()
+    w.home.piano = grand
     if grand {
         w.box(PARLOUR.0, PARLOUR.1, 0.80, 0.68, 1.0)
         w.stations.push(Station { kind: S_TUNE, x: PARLOUR.0 - 1.28, z: PARLOUR.1 + 0.42 })
@@ -36,6 +37,8 @@ pub fn nest_for(n: u64, me: u64, grand: bool) -> World {
 
 /// Is the Nest laid out for this many, with this one's chest in its place, and with the piano or without?
 pub fn World.seats_all(w: World, n: u64, me: u64, grand: bool) -> bool {
+    // Somebody arranged it: then it is theirs alone, and laid out by the app.
+    if n == 1 && w.home.rev != 0 { return w.home.piano == grand }
     let others: u64 = 0
     let keys = false
     for q in w.stations { if q.kind >= THEIRS { others += 1 }; if q.kind == S_TUNE { keys = true } }

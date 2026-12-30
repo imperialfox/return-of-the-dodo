@@ -1,0 +1,419 @@
+/// The Nest's edit mode: the camera hangs over the room and everything in it can be picked up, turned and put down somewhere else.
+/// Two ways of placing are in it to choose between: on squares of half a metre with quarter turns, or anywhere with finer ones.
+/// For now it is only in the try `#try-home-edit`, and nothing of it is saved.
+namespace app
+
+pub const ARRANGING: str = "home-edit"
+
+priv const DONE_HERE: u32 = 4210
+priv const WAY: u32 = 4211
+priv const ROUND: u32 = 4212
+priv const UNDO: u32 = 4213
+priv const AFRESH: u32 = 4214
+priv const ROOM: u32 = 4215
+priv const WALLS: u32 = 4216
+priv const OPEN_IT: u32 = 4217
+
+/// Half a metre: a dodo is about two squares wide.
+priv const SQUARE: f32 = 0.5
+
+pub struct Arrange {
+    pub home: sim.Home
+    /// Counts up when the floor and the walls have to be drawn again: once something is put down, not while it is carried. web/main.js watches it.
+    pub earth: u32
+    /// Is the camera up?
+    up: bool
+    /// Anywhere rather than on squares.
+    pub free: bool
+    /// What is chosen, or -1, whether it is off the ground, and where it was before.
+    pub pick: i32
+    pub held: bool
+    was: sim.Place
+    /// Pressed but not yet pulled: where from, in units of the screen, and how far the pointer is from the middle of it, in metres.
+    grip: bool, px: f32, py: f32, ox: f32, oz: f32
+    /// Does it fit where it is now?
+    why: u32
+    past: Vec<sim.Home>
+    said: str
+    said_t: f32
+    /// A controller's pointer.
+    cx: f32, cy: f32
+    shade: Vec<Box>
+}
+
+pub fn new_arrange() -> Arrange {
+    Arrange { home: sim.home(0), earth: 0, up: false, free: false, pick: -1, held: false, was: sim.Place { x: 0.0, z: 0.0, yaw: 0.0 }, grip: false, px: 0.0, py: 0.0, ox: 0.0, oz: 0.0, why: 0, past: [], said: "", said_t: 9.0, cx: -1.0, cy: 0.0, shade: [] }
+}
+
+pub fn App.may_arrange(a: App) -> bool { a.trying() && a.trial == ARRANGING && a.sim.world.map == 1 }
+
+/// A try begins with the Nest as it comes.
+pub fn App.arrange_afresh(mut a: App) { let n = a.arr.earth + 1; a.arr = new_arrange(); a.arr.earth = n }
+
+/// The room as it is being arranged, for whoever builds its floor and walls.
+pub fn App.arranged(a: App) -> Option<sim.World> { if a.may_arrange() && a.arr.home.rev > 0 { let h = a.arr.home.clone(); h.held = -1; .Some(sim.nest_as(h)) } else { .None } }
+
+priv fn App.lay_home(mut a: App, floor: bool) {
+    a.arr.home.rev += 1
+    if floor { a.arr.earth += 1 }
+    a.sim.world = sim.nest_as(a.arr.home)
+    a.sim.focus = .None
+    // Whoever stood there steps aside.
+    let p = a.sim.world.push_out(sim.p2(a.sim.me.x, a.sim.me.z), 0.36)
+    if a.arr.home.depth(p.x, p.z) < 0.4 || a.sim.world.blocked(p.x, p.z, 0.3) { p = a.sim.world.starts[0] }
+    a.sim.me.x = p.x; a.sim.me.z = p.z; a.sim.me.px = p.x; a.sim.me.pz = p.z
+}
+
+priv fn App.arr_say(mut a: App, s: str) { a.arr.said = s.clone(); a.arr.said_t = 0.0 }
+
+/// Once a picture, before it is built: the camera, and what is being carried.
+pub fn App.aim_home(mut a: App, dt: f32) {
+    if a.screen != .Place {
+        if a.arr.up { if a.arr.held { a.put_back_home() }; a.arr.pick = -1; a.scene.leave_studio(); a.scene.adrift = false; a.scene.ghosts.clear(); a.arr.up = false }
+        return
+    }
+    if !a.arr.up { a.scene.enter_studio(a.scene.seat); a.arr.up = true }
+    // Straight on, so that the squares lie square to the screen, and as near as shows the whole room.
+    a.scene.turn = 0.0
+    a.scene.studio.x = 0.35
+    a.scene.studio.y = 0.0
+    a.scene.studio.z = if a.ui.small { 1.1 } else { 0.7 }
+    a.scene.studio.tilt = 1.12
+    a.scene.stand(sim.maxf(26.5, 11.0 * 3.7 / (a.ui.w / a.ui.h)))
+    a.scene.scout(a.sim.world, dt)
+    a.scene.ghosts.clear()
+    if a.arr.held {
+        let i = a.arr.pick.to_u64()
+        let q = a.scene.carried
+        if sim.home_kind(i) is .Some(k) { let (kind, size, v) = k; a.scene.ghosts.push(art.ghost(.Some(kind), 0, v, q.x, 0.06, q.z, q.yaw, size)) }
+    }
+}
+
+/// The nearest place on the squares: things as wide as a whole number of them fill them, turned square.
+priv fn App.squared(a: App, i: u64, q: sim.Place) -> sim.Place {
+    if a.arr.free { return q }
+    let f = sim.FIXTURES[i]
+    let quarter = (q.yaw / (sim.PI * 0.5)).round()
+    let odd = quarter.to_i32() % 2 != 0
+    let (hx, hz) = if f.r > 0.0 { (f.r, f.r) } else if odd { (f.hz, f.hx) } else { (f.hx, f.hz) }
+    sim.Place { x: on_square(q.x, hx), z: on_square(q.z, hz), yaw: quarter * sim.PI * 0.5 }
+}
+priv fn on_square(x: f32, half: f32) -> f32 {
+    let n = (half * 2.0 / SQUARE - 0.15).ceil().to_i32()
+    if n % 2 == 0 { (x / SQUARE).round() * SQUARE } else { ((x / SQUARE - 0.5).round() + 0.5) * SQUARE }
+}
+
+/// The nearest place it fits, no further off than `most`. Pushed against a wall or a neighbour, a thing slides up to it.
+fn App.settle_near(a: App, i: u64, q: sim.Place, most: f32) -> Option<sim.Place> {
+    let first = a.squared(i, q)
+    if a.arr.home.fits(i, first) == sim.FITS { return .Some(first) }
+    let step: f32 = if a.arr.free { 0.08 } else { SQUARE }
+    let ring: u32 = 1
+    while ring.to_f32() * step <= most + 0.01 {
+        let r = ring.to_f32() * step
+        let best = most * 2.0
+        let to = first
+        let n = ring * 8
+        for k in 0..n {
+            let t = k.to_f32() * sim.TAU / n.to_f32()
+            // Round for free placing, square for squares.
+            let big = if a.arr.free { 1.0 } else { 1.0 / sim.maxf(t.sin().abs(), t.cos().abs()) }
+            let p = a.squared(i, sim.Place { x: first.x + t.sin() * r * big, z: first.z + t.cos() * r * big, yaw: first.yaw })
+            let d = sim.dist(p.x, p.z, q.x, q.z)
+            if d < best && a.arr.home.fits(i, p) == sim.FITS { best = d; to = p }
+        }
+        if best < most * 2.0 { return .Some(to) }
+        ring += 1
+    }
+    .None
+}
+
+priv fn App.put_back_home(mut a: App) {
+    let i = a.arr.pick.to_u64()
+    a.arr.home.puts[i] = a.arr.was
+    a.arr.home.held = -1
+    a.arr.held = false
+    a.arr.grip = false
+    a.lay_home(false)
+}
+
+priv fn reason(k: u32) -> str { if k == sim.IN_WALL { "It does not fit there: the wall is in the way" } else if k == sim.ON_HATCH { "Not over the hatch, or nobody gets out" } else { "Something else is standing there" } }
+
+/// Put it there for good, if everything can still be reached. False if not.
+priv fn App.set_at(mut a: App, i: u64, q: sim.Place, was: sim.Place) -> bool {
+    let old = a.arr.home.clone()
+    old.puts[i] = was
+    old.held = -1
+    a.arr.home.held = -1
+    a.arr.home.puts[i] = q
+    let lost = a.arr.home.tread()
+    if lost >= 0 {
+        a.arr.home.puts[i] = was
+        let _ = a.arr.home.tread()
+        let what = if lost.to_u64() < sim.MOVABLE { sim.HOME_NAMES[lost.to_u64()].lower() } else { "the ship" }
+        a.arr_say("Then nobody could get to $what")
+        return false
+    }
+    a.arr.past.push(old)
+    if a.arr.past.len() > 60 { let _ = a.arr.past.try_remove(0) }
+    true
+}
+
+priv fn App.lift(mut a: App) {
+    let i = a.arr.pick.to_u64()
+    a.arr.held = true
+    a.arr.grip = false
+    a.arr.was = a.arr.home.puts[i]
+    a.scene.carried = a.arr.was
+    a.arr.home.held = a.arr.pick
+    a.lay_home(false)
+    a.ui.clicks.push(3)
+}
+
+priv fn App.drop_it(mut a: App) {
+    let i = a.arr.pick.to_u64()
+    let q = a.scene.carried
+    let was = a.arr.was
+    let to = a.settle_near(i, q, 0.75)
+    let done = false
+    if to is .Some(p) { if a.set_at(i, p, was) { done = true } } else { a.arr_say(reason(a.arr.home.fits(i, q))) }
+    if !done { a.put_back_home(); a.ui.clicks.push(4); return }
+    a.arr.held = false
+    a.lay_home(true)
+    a.ui.clicks.push(2)
+}
+
+/// A quarter turn on squares, a twelfth of a half turn otherwise. What stands turns where it stands, or as near to that as there is room.
+priv fn App.turn_it_home(mut a: App) {
+    if a.arr.pick < 0 { a.arr_say("Choose something first"); return }
+    let i = a.arr.pick.to_u64()
+    let by = if a.arr.free { sim.PI / 12.0 } else { sim.PI * 0.5 }
+    if a.arr.held { a.scene.carried.yaw = sim.wrap_pi((a.scene.carried.yaw / by).round() * by + by); a.ui.clicks.push(1); return }
+    let was = a.arr.home.puts[i]
+    a.arr.home.held = a.arr.pick
+    let to = a.settle_near(i, sim.Place { x: was.x, z: was.z, yaw: sim.wrap_pi((was.yaw / by).round() * by + by) }, 1.5)
+    a.arr.home.held = -1
+    let .Some(p) = to else { a.arr_say("There is no room to turn it there"); return }
+    if a.set_at(i, p, was) { a.lay_home(true); a.ui.clicks.push(1) }
+}
+
+priv fn App.undo_home(mut a: App) {
+    let n = a.arr.past.len()
+    if n == 0 { return }
+    let rev = a.arr.home.rev
+    let .Some(old) = a.arr.past.try_remove(n - 1) else { return }
+    a.arr.home = move old
+    a.arr.home.rev = rev
+    a.arr.pick = -1
+    a.lay_home(true)
+}
+
+/// Another room, or the same one as it comes.
+pub fn App.room_as(mut a: App, shape: u32) {
+    let (rev, piano) = (a.arr.home.rev, a.arr.home.piano)
+    a.arr.past.push(a.arr.home.clone())
+    a.arr.home = sim.home(shape)
+    a.arr.home.piano = piano
+    let _ = a.arr.home.tread()
+    a.arr.home.rev = rev
+    a.arr.pick = -1
+    a.lay_home(true)
+}
+
+/// What lies under a spot of the screen, or -1. Looked for at the foot, the middle and the top of each thing, since a shelf is mostly seen above the floor.
+fn App.thing_under(a: App, px: f32, py: f32) -> i32 {
+    let (sx, sy) = (px / a.ui.w * 2.0 - 1.0, 1.0 - py / a.ui.h * 2.0)
+    let best: f32 = if a.ui.dev == .Touch { 0.45 } else { 0.18 }
+    let who: i32 = -1
+    for i in 0..sim.MOVABLE {
+        if !a.arr.home.has(i) { continue }
+        for k in 0..4u32 {
+            let y = sim.FIXTURES[i].h * k.to_f32() / 3.0
+            let p = a.scene.pick(sx, sy, y)
+            // The nearer to the camera, the more it hides what is behind it.
+            let d = a.arr.home.near(i, p.x, p.z) - y * 0.05
+            if d < best { best = sim.maxf(d, -0.1 - y * 0.05); who = i.to_i32() }
+        }
+    }
+    who
+}
+
+fn App.arrange_hands(mut a: App, dt: f32) {
+    let pad = a.ui.dev == .Pad
+    let (x, y) = if pad { (a.arr.cx, a.arr.cy) } else { (a.ui.px, a.ui.py) }
+    let over = false
+    for b in a.arr.shade { if b.has(x, y) { over = true } }
+    if a.arr.pick >= 0 && !a.arr.held && (a.arr.grip && a.ui.down && sim.dist(x, y, a.arr.px, a.arr.py) > (if a.ui.dev == .Touch { 9.0 } else { 5.0 })) { a.lift() }
+    if a.arr.held {
+        let g = a.ground_at(x, y)
+        let i = a.arr.pick.to_u64()
+        let yaw = a.scene.carried.yaw
+        let q = sim.Place { x: g.x + a.arr.ox, z: g.z + a.arr.oz, yaw }
+        // Shown where it would go, if there is room near by.
+        let to = a.settle_near(i, q, 0.75)
+        let shown = if to is .Some(p) { p } else { a.squared(i, q) }
+        a.arr.why = if to is .Some(_) { sim.FITS } else { a.arr.home.fits(i, shown) }
+        a.scene.carried = shown
+        let end = if pad { a.pad.tap(0) } else { !a.ui.down }
+        if end { a.drop_it() }
+        return
+    }
+    if !a.ui.down { a.arr.grip = false }
+    let press = if pad { a.pad.tap(0) } else { a.ui.press && a.ui.grab == 0 }
+    if !press || over { return }
+    let i = a.thing_under(x, y)
+    if i >= 0 && i != a.arr.pick { a.ui.clicks.push(1) }
+    a.arr.pick = i
+    if i < 0 { return }
+    let g = a.ground_at(x, y)
+    let q = a.arr.home.puts[i.to_u64()]
+    a.arr.ox = q.x - g.x
+    a.arr.oz = q.z - g.z
+    a.arr.px = x
+    a.arr.py = y
+    a.arr.grip = true
+    if pad { a.lift() }
+}
+
+/// The edge of a thing on the floor, in dots.
+priv fn App.outline_home(mut a: App, i: u64, q: sim.Place, hex: u32) {
+    let f = sim.FIXTURES[i]
+    if f.r > 0.0 { a.girdle(q.x, 0.0, q.z, f.r + 0.06, hex); return }
+    let (hx, hz) = (f.hx + 0.06, f.hz + 0.06)
+    let c = [q.at(0.0 - hx, 0.0 - hz), q.at(hx, 0.0 - hz), q.at(hx, hz), q.at(0.0 - hx, hz)]
+    for k in 0..4u64 {
+        let (p, o) = (c[k], c[(k + 1) % 4])
+        let n = (sim.dist(p.x, p.z, o.x, o.z) / 0.16).ceil().to_u32()
+        for j in 0..n { let t = j.to_f32() / n.to_f32(); let (x, y, w) = a.place(sim.mix(p.x, o.x, t), 0.04, sim.mix(p.z, o.z, t)); if w > 0.0 { a.ui.fill(rect(x - 2.0, y - 2.0, 4.0, 4.0), hex, 1.0, 2.0) } }
+    }
+    // Which side is the front.
+    let (x, y, _w) = a.place(q.at(0.0, hz + 0.28).x, 0.04, q.at(0.0, hz + 0.28).z)
+    a.ui.fill(rect(x - 4.0, y - 4.0, 8.0, 8.0), hex, 1.0, 4.0)
+}
+
+/// The squares, while something is chosen.
+priv fn App.squares_up(mut a: App) {
+    let x: f32 = -10.0
+    while x <= 10.0 {
+        let z: f32 = -7.0
+        while z <= 7.0 {
+            if a.arr.home.depth(x, z) > 0.05 {
+                let (sx, sy, _w) = a.place(x, 0.03, z)
+                let near = if a.arr.held { sim.smooth(4.5, 1.0, sim.dist(x, z, a.scene.carried.x, a.scene.carried.z)) } else { 0.0 }
+                let r = 1.1 + near * 0.8
+                a.ui.fill(rect(sx - r, sy - r, r * 2.0, r * 2.0), CREAM, 0.26 + 0.5 * near, r)
+            }
+            z += SQUARE
+        }
+        x += SQUARE
+    }
+}
+
+/// In place of the pulse and the pockets, while walking about in the try: the way back into it.
+pub fn App.arrange_nub(mut a: App) {
+    if !a.may_arrange() || a.screen != .Play { return }
+    let small = a.ui.small || a.ui.dev == .Touch
+    let w: f32 = if small { 128.0 } else { 190.0 }
+    let h: f32 = if small { 38.0 } else { 44.0 }
+    let b = rect(a.ui.w * 0.5 - w * 0.5, a.ui.t + 14.0, w, h)
+    let key = (a.pad.raw_hits >> letter('B')) & 1 == 1 || a.ui.dev == .Pad && a.pad.tap(3)
+    if a.ui.button(OPEN_IT, b, if a.ui.dev == .Mouse { "Move things (B)" } else if a.ui.dev == .Pad { "Move things (Y)" } else { "Move things" }, GOLD, true) || key { a.open(.Place) }
+}
+
+pub fn App.arrange_panel(mut a: App) {
+    let dt = a.ui.dt
+    let pad = a.ui.dev == .Pad
+    let small = a.ui.small || a.ui.dev == .Touch
+    if !a.may_arrange() { a.open(.Play); return }
+    let (dn, wy, rd, un, rm, wl): (bool, bool, bool, bool, bool, bool) = (false, false, false, false, false, false)
+    if pad {
+        if a.arr.cx < 0.0 { a.arr.cx = a.ui.w * 0.5; a.arr.cy = a.ui.h * 0.5 }
+        a.arr.cx = sim.clampf(a.arr.cx + a.pad.lx * a.ui.h * 0.85 * dt, 8.0, a.ui.w - 8.0)
+        a.arr.cy = sim.clampf(a.arr.cy + a.pad.ly * a.ui.h * 0.85 * dt, 8.0, a.ui.h - 8.0)
+        // The buttons have a button each, so nothing is stepped through.
+        a.ui.ok = false; a.ui.nav_x = 0; a.ui.nav_y = 0
+        rd = a.pad.tap(2) || a.pad.tap(5) || a.pad.tap(4)
+        wy = a.pad.tap(3)
+        un = a.pad.tap(14)
+        rm = a.pad.tap(12)
+        wl = a.pad.tap(13)
+    } else {
+        rd = (a.pad.raw_hits >> letter('R')) & 1 == 1
+        un = (a.pad.raw_hits >> letter('Z')) & 1 == 1
+        wy = (a.pad.raw_hits >> letter('G')) & 1 == 1
+    }
+    if !a.arr.free && (a.arr.pick >= 0) { a.squares_up() }
+    if a.arr.pick >= 0 {
+        let i = a.arr.pick.to_u64()
+        let q = if a.arr.held { a.scene.carried } else { a.arr.home.puts[i] }
+        a.outline_home(i, q, if !a.arr.held { GOLD } else if a.arr.why == sim.FITS { LEAF } else { RED })
+        let (x, y, _w) = a.place(q.x, sim.FIXTURES[i].h + 0.5, q.z)
+        a.pill(x, sim.maxf(y - 16.0, a.ui.t + 20.0), sim.HOME_NAMES[i], if a.arr.held && a.arr.why != sim.FITS { RED } else { CREAM })
+    } else if a.ui.dev != .Touch {
+        let (px, py) = if pad { (a.arr.cx, a.arr.cy) } else { (a.ui.px, a.ui.py) }
+        let i = a.thing_under(px, py)
+        if i >= 0 { let k = i.to_u64(); a.outline_home(k, a.arr.home.puts[k], CREAM); let (x, y, _w) = a.place(a.arr.home.puts[k].x, sim.FIXTURES[k].h + 0.5, a.arr.home.puts[k].z); a.pill(x, sim.maxf(y - 16.0, a.ui.t + 20.0), sim.HOME_NAMES[k], CREAM) }
+    }
+
+    // What it is, top left.
+    let size: f32 = if small { 17.0 } else { 24.0 }
+    let line: f32 = if small { 12.5 } else { 15.0 }
+    let hint = if a.arr.held { if pad { "A puts it down, X turns it" } else if a.ui.dev == .Mouse { "Let go to put it down. R turns it" } else { "Let go to put it down" } } else if pad { "A picks up, X turns, Y changes how things are placed" } else if a.ui.dev == .Mouse { "Drag anything. R turns what is chosen, Z takes a step back" } else { "Drag anything. Tap it, then Turn" }
+    let tw = sim.maxf(a.ui.width(HEAD, size, "Arrange the Nest"), a.ui.width(BODY, line, hint)) + 28.0
+    let head = rect(a.ui.l + (if small { 10.0 } else { 20.0 }), a.ui.t + (if small { 6.0 } else { 14.0 }), tw, size + line + 24.0)
+    a.ui.pane(head, MAIN)
+    a.ui.text(HEAD, size, head.x + 14.0, head.y + 9.0 + size * 0.5, "Arrange the Nest", CREAM, 1.0, .Left)
+    a.ui.text(BODY, line, head.x + 14.0, head.y + 15.0 + size + line * 0.5, hint, DIM, 1.0, .Left)
+
+    // The buttons, along the bottom.
+    let bh: f32 = if small { 38.0 } else { 44.0 }
+    let gap: f32 = if small { 6.0 } else { 9.0 }
+    let hut = a.sim.pro.levels[3] > 0
+    let names: [(u32, str, u32, bool); 7] = [
+        (WAY, if a.arr.free { "Placing: free" } else { "Placing: squares" }, LEAF, true),
+        (ROUND, if a.arr.free { "Turn a little" } else { "Quarter turn" }, INK2, a.arr.pick >= 0),
+        (UNDO, "Undo", INK2, a.arr.past.len() > 0 && !a.arr.held),
+        (AFRESH, "Start over", INK2, a.arr.past.len() > 0 && !a.arr.held),
+        (ROOM, "Room: ${sim.HOME_ROOM_NAMES[a.arr.home.shape.to_u64()]}", LEAF, !a.arr.held),
+        (WALLS, if hut { "Walls: hut" } else { "Walls: earth" }, LEAF, !a.arr.held),
+        (DONE_HERE, "Done", GOLD, !a.arr.held),
+    ]
+    let wide = sim.minf((a.ui.w - a.ui.l - a.ui.r - 24.0 - gap * 8.0) / 7.0, 146.0)
+    let bar = rect((a.ui.w - (wide + gap) * 7.0 - gap) * 0.5, a.ui.h - a.ui.b - bh - gap * 2.0 - (if small { 4.0 } else { 14.0 }), (wide + gap) * 7.0 + gap, bh + gap * 2.0)
+    a.ui.pane(bar, MAIN)
+    let hit: u32 = 0
+    for k in 0..names.len() {
+        let q = names[k]
+        if a.ui.button(q.0, rect(bar.x + gap + (wide + gap) * k.to_f32(), bar.y + gap, wide, bh), q.1, q.2, q.3) { hit = q.0 }
+    }
+    a.arr.shade = [head, bar]
+    if hit == DONE_HERE { dn = true } else if hit == WAY { wy = true } else if hit == ROUND { rd = true } else if hit == UNDO { un = true } else if hit == ROOM { rm = true } else if hit == WALLS { wl = true }
+
+    a.arr.said_t += dt
+    if a.arr.said_t < 3.2 && a.arr.said.len() > 0 { let s = a.arr.said.clone(); a.pill(a.ui.w * 0.5, bar.y - 24.0, s, GOLD) }
+
+    if dn { a.open(.Play); return }
+    if wy { a.arr.free = !a.arr.free; a.arr_say(if a.arr.free { "Anywhere you like, turned as you like" } else { "On squares of half a metre, with quarter turns" }) }
+    if rd { a.turn_it_home() }
+    if !a.arr.held {
+        if un { a.undo_home() }
+        if hit == AFRESH { let n = a.arr.home.shape; a.room_as(n) }
+        if rm { let n = (a.arr.home.shape + 1) % sim.HOME_ROOMS; a.room_as(n) }
+        if wl { a.sim.pro.levels[3] = if hut { 0 } else { 1 } }
+    }
+    a.arrange_hands(dt)
+    if pad {
+        let (x, y) = (a.arr.cx, a.arr.cy)
+        a.ui.arc(x, y, 13.0, 4.5, 0.0, 1.0, INK, 0.8)
+        a.ui.arc(x, y, 12.0, 2.5, 0.0, 1.0, CREAM, 1.0)
+    }
+}
+
+/// A word or two on a dark ground.
+priv fn App.pill(mut a: App, x: f32, y: f32, s: str, hex: u32) {
+    let size: f32 = if a.ui.small { 14.0 } else { 17.0 }
+    let w = a.ui.width(BODY, size, s) + 22.0
+    let b = rect(sim.clampf(x - w * 0.5, 4.0, a.ui.w - w - 4.0), y - size * 0.5 - 6.0, w, size + 12.0)
+    a.ui.frame(b, INK, 0.84, 9.0, hex, 0.5, 1.2)
+    a.ui.text(BODY, size, b.x + w * 0.5, y, s, hex, 1.0, .Mid)
+}

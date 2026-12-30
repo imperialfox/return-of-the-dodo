@@ -246,7 +246,7 @@ class Host {
     f.view.set(this.input.f); k.view.set(this.input.w);
     const detail = this.level(this.state?.[4])[0]; if (detail !== this.detail) { this.detail = detail; g.guard(() => g.x.dodo_detail(g.h, detail)); }
     g.guard(() => g.x.dodo_frame(g.h, dt * (this.post?.pace ?? 1), f.ptr, FLOATS, k.ptr, WORDS));
-    const st = g.words('state', 2, 32).data; this.state = Array.from(st.subarray(0, 24)); this.r.wire = st[15] === 1;
+    const st = g.words('state', 2, 32).data; this.state = Array.from(st.subarray(0, 25)); this.r.wire = st[15] === 1;
     this.r.map = sheet(g, this.r, st[9]);
     if (this.post) this.post.rough.kind = st[11];
     const [, asks, buzz, dev, quality] = this.state;
@@ -308,7 +308,7 @@ class Host {
     // A colour slider moved. Making the cube may move the game's memory, so the picture is asked for again.
     if (f.tint[0] && f.tint[0] !== r.cubeRev) { const rev = f.tint[0]; r.recolour(this.g.paint(9), rev); f = this.g.picture(); }
     // Models that had to be made may have moved it too.
-    this.look ??= this.state[18]; this.made = false; if (this.look !== this.state[17]) this.refit(f); this.kin(f); if (this.made) f = this.g.picture();
+    this.look ??= this.state[18]; this.made = false; if (this.look !== this.state[17]) this.refit(f); this.kin(f); this.room(f); if (this.made) f = this.g.picture();
     r.draw(f, cw, ch);
     if (timed) this.note(() => this.gauge.stop(r.gl));
     const ui = this.g.floats('ui', 6, 16384);
@@ -336,6 +336,14 @@ class Host {
       this.kins.set(id, look); const m = make(this.g, id); this.made = true; if (m) this.r.addMesh(id, m);
       return;
     }
+  }
+
+  /** The Nest has been arranged another way: build its floor and walls again when they are next in the picture. */
+  room(seen) {
+    const now = this.state[24]; if (this.laid === undefined) this.laid = 0;
+    if (this.laid !== now) { this.laid = now; this.bare = new Set([1060, 1061, 1062]); }
+    if (!this.bare?.size) return;
+    for (let i = 0; i < seen.runCount; i += 4) if (this.bare.has(seen.runs[i])) { const id = seen.runs[i], m = make(this.g, id); this.bare.delete(id); this.made = true; if (m) this.r.addMesh(id, m); return; }
   }
 
   /** Judge the screen and the card from the beginning: a chosen level at its best picture, Automatic from what this machine is known to manage. */

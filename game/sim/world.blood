@@ -142,6 +142,8 @@ pub struct World {
     pub nav: Vec<u8>
     /// What sort of ground each cell is, for those who care where they walk: see `ground_cell`.
     pub ground: Vec<u8>
+    /// How the Nest is arranged: see home.blood. Means nothing anywhere else.
+    pub home: Home
     priv head: Vec<u32>
     priv refs: Vec<u32>
 }
@@ -150,7 +152,7 @@ pub fn blank(map: u32) -> World {
     World {
         map, bare: false, moved: 0, closed: ALL_OPEN, today: 0, sluice: 0, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [], beats: [], airs: [],
         exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], hides: [], lamps: [], lush: [], frail: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
-        nav: [], ground: [], head: [], refs: [],
+        nav: [], ground: [], home: Home { rev: 0, held: -1, shape: 0, ring: [], puts: [], piano: false, ways: [] }, head: [], refs: [],
     }
 }
 
@@ -1211,6 +1213,7 @@ pub fn nest() -> World {
     w.square(.Shelf, -8.4, 4.6, 1, 1.6, 0.4, 1.9)
     w.zone_add("The Nest", -9.0, -6.0, 9.0, 6.0)
     w.starts.push(p2(-1.6, 2.4))
+    w.home = home(0)
     w.index()
     move w
 }
