@@ -122,7 +122,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The Ship's Log, what is new | `blood test game/app/log_tests.blood`, `node tests/log.cjs mouse`, `touch`, `pad` |
 | Moving a save to another device | `blood test game/app`, `node tests/ferry.cjs mouse`, `touch`, `pad` |
 | Whole trips, kept moments and what they add up to | `node tests/shelf.cjs mouse`, `touch`, `pad` |
-| Robot playtesters | `blood test game/bots`, then `node scripts/robots.mjs` (3,840 raids in about a minute; the report is `dist/robots/index.html`) |
+| Robot playtesters | `blood test game/bots`, then `node scripts/robots.mjs` (7,680 raids in about four minutes; the report is `dist/robots/index.html`) |
 | Reports, play-back and the live readout | `node tests/tape.cjs mouse`, `touch`, `pad` |
 
 ## Robot playtesters
@@ -130,6 +130,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 - Run them after changing loot, staff, weapons or the ground. `--before older/summary.json` lists what changed by more than luck.
 - Any raid can be played again: the summary gives the command, such as `dist/dodobots play 5 1 3 8 0`, and `trip` says which line of its output.
 - Their skill is a guess. Trust one place, start or difficulty against another, not the percentages.
+- A trip may walk on to another place. It counts for the place it began in, and what the robot notes down stops there.
 - `game/app` must never depend on them. A new item, weapon or way out may need a line in `brain.blood` or `keeper.blood` before they use it.
 
 ## The wiki
