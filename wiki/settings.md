@@ -141,7 +141,7 @@ Choose Photograph in the pause menu, or type `/photo`. The world holds still for
 A shared trip has no photo mode, because the others would not hold still.
 
 ## Dev mode
-<!-- also: dev devmode inspector inspectormode fly flying around map pin pins pinning comment comments tag tags point send to claude feedback draw area arrow measure distance how far metres vision cones heat map heatmap where i walk where i died change move this remove look around -->
+<!-- also: dev devmode inspector inspectormode fly flying around map pin pins pinning comment comments tag tags point send to claude feedback draw area arrow measure distance how far metres vision cones builder editor map maker patrol stamp stamps draft drafts undo heat map heatmap where i walk where i died change move this remove look around -->
 
 For whoever builds the game, so only the owner of the page gets in. Type `/dev` and everything holds still while you fly anywhere, seeing the whole island and everybody on it. Type it again, or press Done, and you are back with the dodo.
 
@@ -153,6 +153,17 @@ For whoever builds the game, so only the owner of the page gets in. Type `/dev` 
 - **Trips** (6) goes through where you walked, fired, were hurt and fell on real trips, over the ground and small for the whole area. Click the small one to fly there. Falls go back as far as "Trips and saves" does. The rest is counted from when this was added.
 - **The list:** L or Pins shows them all, by place and by what has become of them. Pins close together share one bubble. If a thing is no longer where you pinned it, the pin says so. Open a pin again to set it aside or call it fixed, and it leaves the picture but not the list.
 - **Send:** hands over every open pin and copies one line to paste to Claude. "Copy in words" gives you all of them as text instead. `/dev send` does it from the command line.
+- **Build:** press B, or Build down the left side, or type /dev build with a place after it. Your real game is set aside whole and a draft of the area takes its place: nothing you do there can touch your trip or your save. Done brings the real game back just as it was.
+- **Change things:** click a thing to choose it and drag it to move it. R turns it, F and G make it smaller and bigger, C copies it, Backspace takes it away, Z undoes and Y does again. Hold Shift to keep things in line. On a phone tap it first, then drag it. On a controller A chooses and the D-pad goes through what can be done. Houses, bridges and doors stay where they are, so pin those.
+- **Add things:** 1 opens a list of every plant, piece of cover, furniture, container and enemy, with a search. An enemy can be given a beat to walk: press "Give it a beat" and click each corner.
+- **Stamps:** 2 has sixteen small scenes to put down in one go, such as a checkpoint, a last stand or clerks at lunch. Make your own by drawing round things.
+- **Paint:** 6 opens the brushes, such as undergrowth, woodland or rocks. Drag, and a mixture appears that thins out at the edges and keeps clear of lanes, walls and water. The same place has a path that clears its own way, wear and tear, a brush that clears plants, and "Copy the look of a spot", which learns what stands somewhere and paints the same elsewhere. A line there says how heavy the spot is for the device.
+- **Air:** the third page of the brushes changes only the light of a spot: warm and dusty, cool and misty, green and dim, or clear.
+- **Words:** the fourth page takes a sentence, typed or dictated, such as "dense palms, two clerks, a crate". It says what it understood and what it did not. Draw round an area and it is laid out there. "Another way" does the same words differently.
+- **Blend:** 7 looks over what you added. It says what belongs, what stands in the way and what does not grow in that area, and makes a blended version beside yours. Look at both and go on with either.
+- **Robots:** 8 sends a dozen robot dodos through your draft, and the same dozen through the map as it is. It says how many came home from each, whether the draft is harder or easier, and marks where they got stuck or fell near your changes.
+- **Versions:** 3 keeps as many drafts of an area as you like, to copy, name and compare. 5 shows the map as it is now.
+- **Play:** P lets you walk and fight in the draft from where you are looking. The ] key, or the pause menu, goes back to building. Send hands the draft over so that it can become part of the map.
 
 Pins stay on this device, through reloads and updates, and half a comment is kept too. Nothing leaves it until you press Send. There is no dev mode on a shared trip, because the others would not hold still.
 

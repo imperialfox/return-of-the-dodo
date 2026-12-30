@@ -18,6 +18,17 @@ pub const M_FLIMSY: u32 = 132
 priv const PINE: u32 = 0xc69b6c
 priv const STUFFING: u32 = 0xa07a3c
 
+/// Something of the builder's that does not stand anywhere yet: a prop, or a container by its number, 9 for a powder barrel.
+pub fn ghost(prop: Option<sim.PropKind>, box: u32, v: f32, x: f32, y: f32, z: f32, yaw: f32, s: f32) -> Still {
+    let k = PLAIN
+    k.seed = if v < 0.0 { sim.hash2((x * 10.0).to_i32(), (z * 10.0).to_i32(), 3) } else { v }
+    k.glow = 1.25
+    k.fade = 0.8
+    let mesh: u32 = if prop is .Some(p) { if p == .Crate { M_FLIMSY } else { stand_in(p, k.seed) } } else if box == 9 { M_KEG } else { [9u32, 24, 26, 25, 45][box.to_u64()] }
+    let big = if prop is .None && box == 0 { s * 0.86 } else { s }
+    Still { mesh, x, z, reach: 6.0, m: M.at(x, y, z).yaw(yaw).size(big), look: k }
+}
+
 pub fn broken_id(kind: sim.PropKind, stage: u32) -> u32 {
     let row: u32 = match kind { .Fence => 0, .Barrel => 1, .Crate => 2, _ => 3 }
     M_BROKEN + row * 3 + stage - 1

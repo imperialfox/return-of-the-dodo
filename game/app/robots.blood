@@ -1,0 +1,251 @@
+/// Robots try a draft out. A dozen of the robot dodos (game/pilot) go into the place as the map has it, and the same dozen into the draft: the same weather,
+/// staff, finds and skill, and each goes to look at one of the changes before anything else. What differs is the draft.
+/// They play a little between two pictures, so building stays smooth, and the panel shows how far they are and what each of them came to.
+namespace app
+
+/// Shares its controls with the other panels: only one is ever open.
+priv const R_SEND: u32 = 4192
+priv const R_ROW: u32 = 4174
+
+/// How many go at a time, and at most.
+priv const DOZEN: u64 = 12
+priv const MOST_ROBOTS: u64 = 96
+
+/// Something worth flying over to.
+pub struct Find { pub say: str, pub x: f32, pub z: f32, pub n: u32, pub bad: bool }
+
+pub struct Crew {
+    /// How many pairs are wanted, and who is out there now: nobody or one.
+    pub want: u64, out: Vec<pilot.Trip>
+    /// The draft they were sent into, and a number that changes with it.
+    no: u32, sum: u64, map: u32, list: Vec<sim.Change>
+    pub plain: Vec<pilot.Tale>, pub mine: Vec<pilot.Tale>
+    /// What each came to, in words, and what it all adds up to.
+    pub slips: Vec<str>, pub finds: Vec<Find>
+    /// Ticks they may play in one picture. It follows what this device can do.
+    pace: f32
+}
+
+pub fn new_crew() -> Crew { Crew { want: 0, out: [], no: 0, sum: 0, map: 0, list: [], plain: [], mine: [], slips: [], finds: [], pace: 120.0 } }
+
+/// A number for a list of changes: two lists that differ have different ones, near enough always.
+pub fn list_no(list: [sim.Change]) -> u64 {
+    let n: u64 = 17 + list.len()
+    for c in list {
+        for v in [c.x, c.z, c.yaw, c.s] { n = (n * 31 + ((v + 200.0) * 1000.0).to_u64()) % 1000000007 }
+        n = (n * 31 + (c.sort * 4096 + c.kind * 16 + c.tier).to_u64() + (if c.gone { 7 } else { 0 })) % 1000000007
+        for v in c.beat { n = (n * 31 + ((v + 200.0) * 1000.0).to_u64()) % 1000000007 }
+    }
+    n
+}
+
+pub fn App.robots_out(a: App) -> bool { a.make.crew.want > a.make.crew.mine.len() }
+/// Has the draft been changed since they went?
+pub fn App.robots_old(a: App) -> bool { let d = a.make.shed.drafts[a.make.at]; a.make.crew.no != d.no || a.make.crew.sum != list_no(d.changes) }
+
+/// Send a dozen more into the draft that is open, or the first dozen when it is not the one they know.
+pub fn App.send_robots(mut a: App) {
+    if a.robots_out() { return }
+    if a.robots_old() || a.make.crew.mine.len() == 0 {
+        let d = a.make.shed.drafts[a.make.at]
+        if d.changes.len() == 0 { return }
+        let pace = a.make.crew.pace
+        a.make.crew = Crew { no: d.no, sum: list_no(d.changes), map: d.map, list: d.changes.clone(), pace, ..new_crew() }
+    }
+    a.make.crew.want = std.num.min(a.make.crew.mine.len() + DOZEN, MOST_ROBOTS)
+}
+
+/// Where robot `seed` looks first: at one of the changes.
+priv fn Crew.call_for(q: Crew, seed: u64) -> Option<sim.P2> {
+    if q.list.len() == 0 { return .None }
+    let c = q.list[(seed * 7919) % q.list.len()]
+    if c.gone { if c.was is .Some(o) { return .Some(sim.p2(o.x, o.z)) } }
+    .Some(sim.p2(c.x, c.z))
+}
+
+/// A little further, between two pictures.
+pub fn App.robots_on(mut a: App, dt: f32) {
+    if !a.building() || !a.robots_out() { return }
+    a.make.crew.pace = sim.clampf(a.make.crew.pace * (if dt < 0.021 { 1.06 } else if dt > 0.03 { 0.8 } else { 1.0 }), 150.0, 6000.0)
+    let left = a.make.crew.pace.to_u64()
+    if a.make.crew.out.len() == 0 {
+        // First the map as it is, then the draft, so that the two can be compared at any moment. Laying one out is work enough for one picture.
+        let mine = a.make.crew.plain.len() > a.make.crew.mine.len()
+        let seed = (if mine { a.make.crew.mine.len() } else { a.make.crew.plain.len() }) + 1
+        let list = a.make.crew.list.clone()
+        if !mine { list.clear() }
+        let t = pilot.Trip.new(a.make.crew.map, list, seed, a.make.crew.call_for(seed))
+        a.make.crew.out.push(move t)
+        return
+    }
+    let _ = a.make.crew.out[0].go(left)
+    if !a.make.crew.out[0].over { return }
+    let t = a.make.crew.out[0].tale()
+    a.make.crew.out.clear()
+    let mine = a.make.crew.plain.len() > a.make.crew.mine.len()
+    a.make.crew.slips.push(slip_for(t, mine))
+    if mine { a.make.crew.mine.push(move t); a.make.crew.sum_up() } else { a.make.crew.plain.push(move t) }
+    if !a.robots_out() { a.ui.clicks.push(2) }
+}
+
+priv fn mins(t: f32) -> str { let n = t.to_u32(); "${n / 60}:${if n % 60 < 10 { "0" } else { "" }}${n % 60}" }
+
+/// What one robot came to, in a line.
+priv fn slip_for(t: pilot.Tale, mine: bool) -> str {
+    let end = if t.home { "home after ${mins(t.time)} with ${t.found} rupees" } else if t.cause.len() > 0 { "fell after ${mins(t.time)}: ${t.cause}" } else { "still out when the time was up" }
+    "Robot ${t.seed}, ${if mine { "your draft" } else { "map as it is" }}: $end"
+}
+
+pub fn homes(q: [pilot.Tale]) -> u64 { let n: u64 = 0; for t in q { if t.home { n += 1 } }; n }
+
+/// How the draft compares, in a few words: only what so few robots can really tell.
+pub fn Crew.verdict(q: Crew) -> str {
+    let n = q.mine.len()
+    if n == 0 { return "" }
+    let (a, b) = (homes(q.plain).to_f32(), homes(q.mine).to_f32())
+    let p = (a + b) / (2.0 * n.to_f32())
+    // Twice as far apart as luck alone usually puts them.
+    let luck = sim.maxf(2.0 * (2.0 * n.to_f32() * p * (1.0 - p)).sqrt(), 2.0)
+    let d = (b - a).abs()
+    if d >= luck { if b < a { "Harder than before" } else { "Easier than before" } } else if d >= luck * 0.6 && n < 48 { if b < a { "Perhaps harder. More would tell" } else { "Perhaps easier. More would tell" } } else { "About as hard as before" }
+}
+
+priv fn near_one(list: [pilot.Tale], pins: bool, kind: str, x: f32, z: f32, r: f32) -> bool {
+    for t in list { if pins { for p in t.pins { if sim.dist(p.x, p.z, x, z) < r { return true } } } else { for s in t.snags { if s.kind == kind { let (sx, sz) = spot_of(s); if sim.dist(sx, sz, x, z) < r { return true } } } } }
+    false
+}
+
+/// Where the trouble is: the place that could not be reached, or the one where it was caught.
+priv fn spot_of(s: pilot.Snag) -> (f32, f32) { if s.kind == "snagged" { (s.x, s.z) } else { (s.gx, s.gz) } }
+
+priv fn Crew.find(mut q: Crew, say: str, x: f32, z: f32, r: f32) {
+    for i in 0..q.finds.len() { if q.finds[i].say == say && sim.dist(q.finds[i].x, q.finds[i].z, x, z) < r { q.finds[i].n += 1; return } }
+    q.finds.push(Find { say: say.clone(), x, z, n: 1, bad: true })
+}
+
+priv fn by_change(list: [sim.Change], x: f32, z: f32) -> bool { for c in list { if sim.dist(c.x, c.z, x, z) < 7.0 { return true } }; false }
+
+/// What the draft did that the map as it is does not do.
+fn Crew.sum_up(mut q: Crew) {
+    q.finds.clear()
+    let mine = std.mem.replace(mut q.mine, [])
+    let plain = std.mem.replace(mut q.plain, [])
+    for t in mine {
+        for s in t.snags {
+            let (x, z) = spot_of(s)
+            let say = if s.kind == "snagged" { "Robots catch on something" } else if s.kind == "no way" { "No way to get here" } else if s.kind == "out of reach" || s.kind == "hidden by another" { "Cannot be searched" } else { continue }
+            if !near_one(plain, false, s.kind, x, z, 3.0) { q.find(say, x, z, 3.0) }
+        }
+        for p in t.pins { if !near_one(plain, true, "", p.x, p.z, 4.0) { q.find("${foe_name(p.kind)} walks on the spot", p.x, p.z, 4.0) } }
+    }
+    // One robot's clumsiness far from anything that was changed is no news.
+    let list = q.list.clone()
+    q.finds.retain({ f => f.n > 1 || by_change(list, f.x, f.z) })
+    // Where more fall than used to, though that is a matter of taste.
+    let falls: Vec<Find> = []
+    for t in mine {
+        if t.home || !t.here { continue }
+        let known = false
+        for f in falls { if sim.dist(f.x, f.z, t.x, t.z) < 9.0 { known = true } }
+        if known { continue }
+        let (n, was): (u32, u32) = (0, 0)
+        for o in mine { if !o.home && o.here && sim.dist(o.x, o.z, t.x, t.z) < 9.0 { n += 1 } }
+        for o in plain { if !o.home && o.here && sim.dist(o.x, o.z, t.x, t.z) < 9.0 { was += 1 } }
+        if n >= was + 2 { falls.push(Find { say: "$n fell round here, $was before", x: t.x, z: t.z, n: 1, bad: false }) }
+    }
+    q.mine = move mine
+    q.plain = move plain
+    for f in falls { q.finds.push(Find { say: f.say.clone(), x: f.x, z: f.z, n: 1, bad: false }) }
+}
+
+/// Everything that is said about them, a line each.
+pub fn Crew.figures(q: Crew) -> Vec<str> {
+    let n = q.mine.len()
+    if n == 0 { return [] }
+    let k = n.to_f32()
+    let (t0, t1, f0, f1, c0, c1): (f32, f32, f32, f32, u64, u64) = (0.0, 0.0, 0.0, 0.0, 0, 0)
+    for i in 0..n {
+        t0 += q.plain[i].time
+        t1 += q.mine[i].time
+        f0 += q.plain[i].found.to_f32()
+        f1 += q.mine[i].found.to_f32()
+        if q.plain[i].came { c0 += 1 }
+        if q.mine[i].came { c1 += 1 }
+    }
+    let out: Vec<str> = ["${homes(q.mine)} of $n came home, ${homes(q.plain[0..n])} on the map as it is", "Out for ${mins(t1 / k)} each, ${mins(t0 / k)} as it is", "Found ${(f1 / k).round().to_u32()} rupees' worth each, ${(f0 / k).round().to_u32()} as it is", "$c1 of $n got to your changes, $c0 as it is"]
+    out
+}
+
+// ── the panel ───────────────────────────────────────────────────────────────────
+
+pub fn App.robots_panel(mut a: App) -> Box {
+    let small = a.ui.small
+    let b = a.right_side(if small { 300.0 } else { 350.0 }, 0.0)
+    a.ui.pane(b, MAIN)
+    let (x, y, iw) = (b.x + 12.0, b.y + 10.0, b.w - 24.0)
+    let out = a.robots_out()
+    let old = a.robots_old()
+    let done = a.make.crew.mine.len()
+    let known = done > 0 && (!old || out)
+    a.ui.text(HEAD, 18.0, x, y + 12.0, a.ui.fit(HEAD, 18.0, if known && !out { a.make.crew.verdict() } else { "Robots try it out" }, iw), CREAM, 1.0, .Left)
+    y += 32.0
+    let foot = b.y + b.h - 10.0
+    let some = a.make.shed.drafts[a.make.at].changes.len() > 0
+    let more = known && !out && done < MOST_ROBOTS
+    if out {
+        if a.ui.button(R_SEND, rect(x, foot - 38.0, iw, 38.0), "That is enough", INK2, true) { a.make.crew.want = done; a.make.crew.out.clear(); a.make.crew.plain.truncate(done); return b }
+    } else if a.ui.button(R_SEND, rect(x, foot - 38.0, iw, 38.0), if more { "Send 12 more" } else if done > 0 { "Send them again" } else { "Send 12 robots" }, LEAF, some && (more || !known)) { a.send_robots(); return b }
+    foot -= 46.0
+    let size: f32 = if small { 14.0 } else { 15.0 }
+    if !known && !out {
+        let say = if !some { "Change something first, then send robots to see what it does." } else if done > 0 { "The draft has changed since they went." } else { "Twelve robot dodos play your draft, and the same twelve play the map as it is. Each goes to look at something you changed first. Then you see what your draft did." }
+        let _ = a.ui.para(BODY, 16.0, x, y + 8.0, iw, say, CREAM, 1.0)
+        return b
+    }
+    if out {
+        // How far they are, half a robot's trip at a time.
+        let part = if a.make.crew.out.len() > 0 { sim.minf(a.make.crew.out[0].s.t / 420.0, 0.95) } else { 0.0 }
+        let goal = a.make.crew.want
+        let k = sim.clampf(((a.make.crew.plain.len() + done).to_f32() + part) / (goal * 2).to_f32(), 0.0, 1.0)
+        a.ui.frame(rect(x, y, iw, 14.0), 0x07100f, 0.75, 7.0, CREAM, 0.35, 1.2)
+        if k > 0.03 { a.ui.frame(rect(x + 2.0, y + 2.0, (iw - 4.0) * k, 10.0), LEAF, 1.0, 5.0, LEAF, 0.0, 0.0) }
+        y += 20.0
+        let mine = a.make.crew.plain.len() > done
+        a.ui.text(BODY, size, x, y + 9.0, a.ui.fit(BODY, size, "Robot ${if mine { done + 1 } else { a.make.crew.plain.len() + 1 }} of $goal is out ${if mine { "in your draft" } else { "on the map as it is" }}", iw), GOLD, 1.0, .Left)
+        y += 24.0
+    }
+    for q in a.make.crew.figures() { a.ui.text(BODY, size, x, y + 9.0, a.ui.fit(BODY, size, q, iw), CREAM, 1.0, .Left); y += 21.0 }
+    y += 4.0
+    let n = a.make.crew.finds.len()
+    if done > 0 && !out && n == 0 { a.ui.text(BODY, size, x, y + 9.0, "Nothing got stuck, and nothing is out of reach.", LEAF, 1.0, .Left); y += 24.0 }
+    let rows = std.num.min(n, sim.maxf(((foot - y) / 42.0).floor(), 0.0).to_u64())
+    if out { rows = std.num.min(rows, 2) }
+    for i in 0..rows {
+        let f = a.make.crew.finds[i]
+        let (fx, fz, bad) = (f.x, f.z, f.bad)
+        let (say, times) = (f.say.clone(), if f.n > 1 { "x${f.n}" } else { "" })
+        if a.build_row(R_ROW + i.to_u32(), rect(x, y, iw, 38.0), say, times, bad) { a.dev.x = fx; a.dev.z = fz; a.dev.goal = 16.0; a.ui.clicks.push(2) }
+        y += 42.0
+    }
+    // The receipts, the newest on top, as far as there is room.
+    let slips = a.make.crew.slips.len()
+    y += 4.0
+    for i in 0..slips {
+        if y + 18.0 > foot { break }
+        let s = a.make.crew.slips[slips - 1 - i].clone()
+        a.ui.text(BODY, 13.0, x, y + 8.0, a.ui.fit(BODY, 13.0, s, iw), DIM, 1.0, .Left)
+        y += 18.0
+    }
+    b
+}
+
+/// Where they fell in the draft, and what they found wrong with it, on the ground itself.
+pub fn App.robot_marks(mut a: App) {
+    if a.make.panel != 6 || a.make.plain || a.robots_old() { return }
+    let falls: Vec<sim.P2> = []
+    for t in a.make.crew.mine { if !t.home && t.here { falls.push(sim.p2(t.x, t.z)) } }
+    for p in falls { let (x, y, w) = a.place(p.x, a.sim.world.y(p.x, p.z), p.z); if w > 0.0 { a.ui.sym(26.0, x, y, S_CROSS, RED, 1.0) } }
+    let marks: Vec<sim.P2> = []
+    for f in a.make.crew.finds { if f.bad { marks.push(sim.p2(f.x, f.z)) } }
+    for p in marks { a.girdle(p.x, a.sim.world.y(p.x, p.z), p.z, 1.3, GOLD); a.girdle(p.x, a.sim.world.y(p.x, p.z), p.z, 1.5, GOLD) }
+}

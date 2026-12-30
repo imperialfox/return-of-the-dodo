@@ -12,7 +12,7 @@ const argv = process.argv.slice(2), has = (n) => argv.includes(`--${n}`), opt = 
 const ALL = ['mouse', 'touch', 'pad'], S = {};
 /** A suite: seconds for one run on GitHub's machines, four at a time (a thread's own machine takes about a third), the ways it can be run, and what it needs. `looks`: it measures its pictures, so all are drawn; `alone`: it keeps real time, so a busy machine makes it fail falsely. */
 const suite = (names, s, ways = ALL, more = {}) => { for (const n of names.split(' ')) S[n] = { s, ways, ...more }; };
-suite('about again chores compare find jobs keep loan loot marks roam sight vitals graphics ferry log', 15); suite('deck', 30, ['']); suite('hatch', 20); suite('paths', 60); suite('photo colour tune dev markup', 25); suite('line', 35); suite('home', 40); suite('zoom', 32);
+suite('about again chores compare find jobs keep loan loot marks roam sight vitals graphics ferry log', 15); suite('deck', 30, ['']); suite('hatch', 20); suite('paths', 60); suite('photo colour tune dev markup', 25); suite('build paint tryout', 60); suite('line', 35); suite('home', 40); suite('zoom', 32);
 suite('doors food glass fidget over parts tracker', 60); suite('bar blood bosses cartographer chief factor highlands proofs reef swamp throw wiki', 82);
 suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
 suite('ropes sneak', 60); suite('scraps', 20); suite('breakables', 40); suite('hurdles', 35); suite('trial', 110, ['mouse', 'touch']); suite('wear', 25); suite('walls footing effort', 25, ['']); suite('emotes', 60); suite('drag piano encore', 20); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch'], { looks: true }); suite('coast', 42, ['boat', 'cyclone', 'boss']);
@@ -58,7 +58,8 @@ const RULES = [
   [/^game\/art\/(scene|package)\.blood$|^web\/(gl|shaders|pace)\.js$/, 'rule', 'graphics raid shots weather sight pace edge highlands reef swamp blood speed'],
   [/^game\/app\/dread\.blood$/, 'rule', 'music weather'],
   [/^web\/(audio|tunes)\.js$/, 'rule', 'guns music shots ears'], [/^web\/(store|sw|bridge|crew|main)\.js$|^web\/index\.html$/, 'rule', 'raid saves faults tape pace keys guns find deck'],
-  [/^game\/art\/studio\.blood$/, 'screen', 'photo dev'], [/^game\/app\/things\.blood$|^web\/pins\.js$/, 'screen', 'dev markup'], [/^game\/app\/(dev|heat)(_tests)?\.blood$/, 'screen', 'markup'], [/^game\/art\/tint\.blood$/, 'screen', 'colour'],
+  [/^game\/(app\/build|sim\/draft)(_tests)?\.blood$/, 'screen', 'build paint'], [/^game\/app\/(paint|wish)(_tests)?\.blood$/, 'screen', 'paint'], [/^game\/app\/robots(_tests)?\.blood$/, 'screen', 'tryout'], [/^game\/pilot\//, 'rule', 'tryout'], [/^game\/sim\/mixes\.blood$/, 'rule', 'build raid'],
+  [/^game\/art\/studio\.blood$/, 'screen', 'photo dev'], [/^game\/app\/things\.blood$|^web\/pins\.js$/, 'screen', 'dev markup build'], [/^game\/app\/(dev|heat)(_tests)?\.blood$/, 'screen', 'markup'], [/^game\/art\/tint\.blood$/, 'screen', 'colour'],
   [/^game\/app\/news\.blood$/, 'rule', 'log'],
   [/^game\/app\/deck\.blood$/, 'rule', 'deck graphics'],
   [/^game\/app\/qr\.blood$|^web\/ferry\.js$/, 'screen', 'ferry'], [/^web\/gauge\.js$/, 'rule', 'gauge'], [/^web\/(tape|shelf)\.js$/, 'screen', 'tape shelf'], [/^web\/font\.js$|^web\/fonts\//, 'rule', 'design wiki marks vitals'],

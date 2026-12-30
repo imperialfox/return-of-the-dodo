@@ -2,6 +2,7 @@
 // Sent pins go to the page's own database, which only its owner can read or write:
 //   pins/<round>-<number>   one pin with its picture, a JPEG as a data address
 //   rounds/<round>          how many went, and all of them in words
+//   drafts/<round>         a place changed by hand in the builder: the list of changes, and the same in words
 //   mended/<round>-<number> written by whoever has seen to a pin: { at, state: 'fixed' }. It then stays out of the picture.
 import { COMMIT } from './tape.js';
 
@@ -9,14 +10,19 @@ const WIDE = 960, LIMIT = 230000; // how wide a kept picture is at most, and how
 const BLANK = { no: 0, tag: 9, note: '', flat: false, what: '', kind: '', place: '', map: 0, x: 0, y: 0, z: 0, sx: 0, sy: 0, wide: 0, tall: 0, hands: '', seed: '', moved: 0, today: 0, hour: 0, build: '', shape: 0, pts: [], state: 0, round: '' };
 const picture = (no) => `pin-${no}`, count = (n) => (n === 1 ? '1 pin' : `${n} pins`);
 
+/** A list of changes, small enough for one document however much was painted: [sort, kind, x, z, turn, size, tier, look, gone, [kind, x, z] of what it was or 0, corners]. */
+const pack = (all) => { const r = (v) => Math.round(v * 100) / 100; return JSON.stringify(all.map((c) => [c.sort, c.kind, r(c.x), r(c.z), r(c.yaw), r(c.s), c.tier, r(c.v), +c.gone, c.was ? [c.was.kind, r(c.was.x), r(c.was.z)] : 0, c.beat.map(r)])); };
+
 export class Pins {
   constructor(host) { this.host = host; this.db = null; this.last = Promise.resolve(); }
 
   /** What was kept in earlier visits. Pins from an older version get whatever they lack. */
   async load() {
-    const [kept, heat] = await Promise.all(['pins', 'heat'].map((k) => this.host.store.get(k).catch(() => null))), good = Array.isArray(kept?.pins);
+    const [kept, heat, shed] = await Promise.all(['pins', 'heat', 'drafts'].map((k) => this.host.store.get(k).catch(() => null))), good = Array.isArray(kept?.pins);
     this.book = good ? { next: kept.next || 1, rounds: kept.rounds || 0, pins: kept.pins.map((p) => ({ ...BLANK, ...p })) } : null;
     if (!this.host.give(23, JSON.stringify({ build: COMMIT, book: this.book, heat: Array.isArray(heat?.grounds) ? heat : null }))) console.warn('the pins could not be read');
+    // Drafts go by themselves, so that a bad one cannot take the pins with it.
+    if (Array.isArray(shed?.drafts) && !this.host.give(26, JSON.stringify(shed))) console.warn('the drafts could not be read');
   }
 
   /** The page turned out to be its owner's: see what has been fixed since. */
@@ -33,7 +39,7 @@ export class Pins {
   /** Writes follow each other, so that an older list can never land on a newer one. */
   write(key, value) { this.last = this.last.then(() => this.host.store.put(key, value)).catch((e) => { console.warn('pins', e); if (!this.told) { this.told = true; this.tell({ ok: false, say: 'This browser will not keep the pins. Copy them in words before you leave.' }); } }); return this.last; }
 
-  obey({ acts, shot, dropped, book, says, heat }) {
+  obey({ acts, shot, dropped, book, says, heat, shed, plan, ground }) {
     this.book = book;
     // First of all, while the picture on the glass is still the one that was meant.
     if (acts.includes('shot') && shot) this.shoot(shot);
@@ -44,6 +50,10 @@ export class Pins {
     if (acts.includes('falls')) this.host.give(25, JSON.stringify({ falls: (this.host.shelf?.trips || []).filter((t) => t.tale && !t.tale.won && Number.isFinite(t.tale.x) && Number.isFinite(t.tale.z)).slice(0, 300).map(({ tale }) => ({ map: tale.map || 0, x: tale.x, z: tale.z, cause: String(tale.cause || '') })) }));
     if (acts.includes('copy')) this.copy(says.join('\n')).then((ok) => this.tell({ ok, say: ok ? `${count(says.length)} copied, in words.` : 'This browser will not let the game copy.' }));
     if (acts.includes('send')) this.send(book, says);
+    if (ground?.length) this.reground(ground);
+    if (shed) this.write('drafts', shed);
+    if (plan && acts.includes('words')) this.copy(`${plan.place}, ${plan.name}\n${plan.words.join('\n')}`).then((ok) => this.tell({ ok, say: ok ? 'Copied, in words.' : 'This browser will not let the game copy.' }));
+    if (plan && acts.includes('plan')) this.hand(plan);
   }
 
   copy(text) { return (navigator.clipboard?.writeText(text) ?? Promise.reject()).then(() => true, () => false); }
@@ -59,6 +69,28 @@ export class Pins {
       let data = ''; for (const q of [0.8, 0.6, 0.4, 0.2]) { data = c.toDataURL('image/jpeg', q); if (data.length < LIMIT) break; }
       this.write(picture(no), { at: new Date().toISOString(), data: data.length < LIMIT ? data : '' });
     } catch (e) { console.warn('no picture of the pin', e); }
+  }
+
+  /** Paths of a draft are painted on the ground a part at a time, 32 dots a side, and painted over when the draft is left. */
+  reground(parts) {
+    const { r, g } = this.host, gl = r.gl, maps = new Set();
+    for (const t of parts) {
+      const map = t >> 8, land = r.lands[map]; if (!land) continue;
+      const px = g.paint(8192 + t); gl.bindTexture(gl.TEXTURE_2D, land); gl.texSubImage2D(gl.TEXTURE_2D, 0, (t & 15) * 32, (t >> 4 & 15) * 32, 32, 32, gl.RGBA, gl.UNSIGNED_BYTE, px); maps.add(land);
+    }
+    for (const land of maps) { gl.bindTexture(gl.TEXTURE_2D, land); gl.generateMipmap(gl.TEXTURE_2D); }
+  }
+
+  /** A draft of the builder goes whole, in one document. */
+  async hand(plan) {
+    if (!this.db) { this.tell({ ok: false, say: 'It cannot be sent from here. "Copy in words" under Versions works.' }); return; }
+    if (this.busy) return;
+    this.busy = true;
+    const round = `d${plan.no}-${Date.now().toString(36).slice(-4)}`, n = plan.changes.length, line = `Draft of the ${plan.place}, ${n === 1 ? '1 change' : `${n} changes`} (${round})`, copied = this.copy(line);
+    try {
+      await this.db.doc(`drafts/${round}`).set({ v: 1, at: new Date().toISOString(), round, commit: COMMIT, map: plan.map, place: plan.place, name: plan.name, count: n, changes: pack(plan.changes), words: plan.words.join('\n').slice(0, 60000) });
+      this.tell({ say: `Sent. ${await copied ? 'Paste the line I copied to Claude.' : `Tell Claude: ${line}`}`, line, round });
+    } catch (e) { console.warn('draft', e); this.tell({ ok: false, say: 'That did not go through. Your draft is safe, so try again.' }); } finally { this.busy = false; }
   }
 
   async send(book, says) {

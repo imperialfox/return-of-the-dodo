@@ -1,0 +1,302 @@
+/// A place changed by hand: things moved, turned, taken away or added to what the map's own code builds. The builder of dev mode makes such a list
+/// (game/app/build.blood), and laying it over the map gives the draft that is walked about in. The map itself, and every save, never hears of it.
+namespace sim
+
+/// What sort of thing a change is about.
+pub const S_PROP: u32 = 0
+pub const S_SPOT: u32 = 1
+pub const S_KEG: u32 = 2
+pub const S_FOE: u32 = 3
+/// A way trodden or laid through a list of points: the first is where it is, the rest are its `beat`, and `s` is how many metres wide.
+pub const S_PATH: u32 = 4
+/// Air of a kind of its own, as a stroke: 0 warm and dusty, 1 cool and misty, 2 green and dim, 3 clear. `tier` is how many metres it reaches to either side and
+/// `s` how strong it is. Only looks: the rules never ask for it.
+pub const S_MOOD: u32 = 5
+
+/// Every kind of prop by the number it has in a list of changes. Lists are kept, so new ones only at the end.
+pub const KINDS: [PropKind; 61] = [
+    .Palm, .Tree, .Ebony, .Filao, .Bush, .Fern, .Rock, .Basalt, .Cane, .Crate, .CrateStack, .Barrel, .Sandbag, .Fence,
+    .CartWreck, .Boat, .Lamp, .Sign, .Table, .Bed, .Shelf, .Crusher, .Vat, .Chimney, .Locker, .Strongbox, .Drawer,
+    .Workbench, .Chest, .Bell, .Jetty, .Pirogue, .Culvert, .Rug, .Stove, .Traveller, .Stump, .Barrier, .Tent, .Flag,
+    .NestBed, .Cart, .Counter, .Board, .Hatch, .Cabinet, .Remains, .Bridge, .Logs, .Mast, .Wreck, .Flume,
+    .Bow, .Half, .Spar, .Cannon, .Boardwalk, .Mangrove, .Knees, .Stubble, .Sheaf,
+]
+pub fn kind_no(k: PropKind) -> u32 { for i in 0..KINDS.len() { if KINDS[i] == k { return i.to_u32() } }; 0 }
+
+/// Where the map's own code put something, which is how it is found again.
+@derive(Copy, std.Json)
+pub struct Origin { pub kind: u32, pub x: f32, pub z: f32 }
+
+/// One thing, as it is to be. `was` is none for something new. A post of staff has its mix for a kind, and in `tier` how many stand there;
+/// `beat` is the way it walks, x and z of each corner in turn. `v` is what makes two trees of a kind differ, or below nothing to go by the place.
+@derive(std.Json)
+pub struct Change { pub sort: u32, pub kind: u32, pub x: f32, pub z: f32, pub yaw: f32, pub s: f32, pub tier: u32, pub v: f32, pub gone: bool, pub was: Option<Origin>, pub beat: Vec<f32> }
+
+/// The way the staff of a post walk, when they do not just stroll about it.
+pub struct Beat { pub post: u32, pub pts: Vec<P2> }
+
+/// Air that somebody painted. What it does to the light is in game/art/mood.blood.
+pub struct Air { pub kind: u32, pub r: f32, pub much: f32, pub pts: Vec<P2> }
+
+/// How much of it there is here, 0 to 1. It thins out over its edge, so that nobody sees where it begins.
+pub fn Air.at(q: Air, x: f32, z: f32) -> f32 {
+    let d: f32 = 999.0
+    for i in 0..q.pts.len() {
+        let a = q.pts[if i == 0 { 0 } else { i - 1 }]
+        let b = q.pts[i]
+        let (dx, dz) = (b.x - a.x, b.z - a.z)
+        let l = dx * dx + dz * dz
+        let t = if l < 0.0001 { 0.0 } else { sat(((x - a.x) * dx + (z - a.z) * dz) / l) }
+        d = minf(d, dist(x, z, a.x + dx * t, a.z + dz * t))
+    }
+    q.much * (1.0 - smooth(q.r * 0.5, q.r * 1.15, d))
+}
+
+/// How much ground something takes up and stops: nothing, a circle of `a`, or a box of `a` by `b` along its own sides. For its usual size.
+@derive(Copy)
+pub struct Foot { pub shape: u32, pub a: f32, pub b: f32, pub h: f32 }
+priv const NO_FOOT: Foot = Foot { shape: 0, a: 0.0, b: 0.0, h: 0.0 }
+priv fn disc(a: f32, h: f32) -> Foot { Foot { shape: 1, a, b: a, h } }
+priv fn slab(a: f32, b: f32, h: f32) -> Foot { Foot { shape: 2, a, b, h } }
+
+/// The same numbers as the maps use.
+pub fn foot_of(k: PropKind) -> Foot {
+    match k {
+        .Palm => disc(0.24, 5.0), .Tree => disc(0.36, 6.0), .Ebony => disc(0.34, 6.0), .Filao => disc(0.26, 6.0), .Rock => disc(0.55, 0.8), .Basalt => disc(0.95, 2.0), .Barrel => disc(0.38, 0.95),
+        .Lamp => disc(0.12, 3.0), .Sign => disc(0.12, 1.6), .Vat => disc(1.15, 1.5), .Chimney => disc(1.5, 9.0), .Bell => disc(0.16, 1.8), .Stove => disc(0.45, 1.3), .Traveller => disc(0.32, 5.0),
+        .Stump => disc(0.34, 0.5), .Flag => disc(0.14, 3.0), .NestBed => disc(0.9, 0.4), .Cannon => disc(0.62, 0.95), .Mangrove => disc(0.4, 4.0),
+        .Crate => slab(0.5, 0.5, 0.95), .CrateStack => slab(0.6, 0.6, 1.6), .Sandbag => slab(1.2, 0.4, 0.9), .Fence => slab(1.0, 0.08, 0.9), .CartWreck => slab(1.3, 0.7, 1.0), .Cart => slab(1.3, 0.7, 1.0),
+        .Boat => slab(1.9, 0.8, 0.9), .Table => slab(0.7, 0.45, 0.75), .Bed => slab(0.9, 0.6, 0.5), .Shelf => slab(1.6, 0.4, 1.9), .Crusher => slab(2.2, 1.1, 1.9), .Workbench => slab(1.1, 0.5, 1.0),
+        .Chest => slab(0.8, 0.45, 0.9), .Barrier => slab(1.5, 0.12, 1.0), .Tent => slab(1.2, 1.0, 1.6), .Counter => slab(1.4, 0.4, 1.0), .Board => slab(0.7, 0.12, 1.6), .Mast => slab(0.9, 0.9, 9.0), .Wreck => slab(1.75, 0.85, 1.4),
+        _ => NO_FOOT,
+    }
+}
+
+/// Part of the land or of the story, with ground to stand on that belongs to it: not for moving about.
+pub fn is_fixed(k: PropKind) -> bool {
+    k == .Jetty || k == .Bridge || k == .Boardwalk || k == .Culvert || k == .Flume || k == .Hatch || k == .Bow || k == .Half || k == .Locker || k == .Strongbox || k == .Drawer || k == .Cabinet
+}
+/// Is it only ever turned a quarter at a time? What stops a dodo there is a box that lies along the map.
+pub fn keeps_square(sort: u32, kind: u32) -> bool { sort == S_SPOT || sort == S_PROP && kind < KINDS.len().to_u32() && foot_of(KINDS[kind.to_u64()]).shape == 2 }
+
+priv const HAIR: f32 = 0.02
+priv fn at_it(x: f32, z: f32, q: Origin) -> bool { (x - q.x).abs() < HAIR && (z - q.z).abs() < HAIR }
+
+/// Something taken off the map, to be put down again.
+priv struct Lifted { foot: Foot, v: f32 }
+
+/// Whatever is solid just here, taken out of the way, with the size it had before it was scaled and turned.
+priv fn World.unfoot(mut w: World, x: f32, z: f32, yaw: f32, s: f32) -> Foot {
+    for i in 0..w.solids.len() {
+        let q = w.solids[i]
+        if (q.x - x).abs() > 0.001 || (q.z - z).abs() > 0.001 { continue }
+        w.solids[i].x = 999.0
+        w.solids[i].z = 999.0
+        let k = maxf(s, 0.1)
+        if q.hx == 0.0 { return disc(q.r / k, q.h / k) }
+        return if quarters(yaw) % 2 == 0 { slab(q.hx / k, q.hz / k, q.h / k) } else { slab(q.hz / k, q.hx / k, q.h / k) }
+    }
+    NO_FOOT
+}
+
+/// How many quarter turns this is, 0 to 3.
+pub fn quarters(yaw: f32) -> u32 { ((yaw / (PI * 0.5) + 400.5).floor().to_u32()) % 4 }
+
+/// Take one of the map's own things away. None if it is not where it was said to be, because the map has changed since.
+priv fn World.lift(mut w: World, sort: u32, q: Origin) -> Option<Lifted> {
+    if sort == S_PROP {
+        for i in 0..w.props.len() {
+            let p = w.props[i]
+            if !at_it(p.x, p.z, q) || kind_no(p.kind) != q.kind { continue }
+            let _ = w.props.try_remove(i)
+            for j in 0..w.hides.len() { if w.hides[j].x == p.x && w.hides[j].z == p.z { w.hides[j].x = 999.0; w.hides[j].z = 999.0 } }
+            for j in 0..w.lamps.len() { if w.lamps[j].x == p.x && w.lamps[j].z == p.z { w.lamps[j].x = 999.0; w.lamps[j].z = 999.0 } }
+            w.frail.retain({ f => f.x != p.x || f.z != p.z })
+            return .Some(Lifted { foot: w.unfoot(p.x, p.z, p.yaw, p.s), v: p.v })
+        }
+    } else if sort == S_SPOT {
+        for i in 0..w.spots.len() {
+            let p = w.spots[i]
+            if !at_it(p.x, p.z, q) || p.kind != q.kind { continue }
+            let _ = w.spots.try_remove(i)
+            return .Some(Lifted { foot: w.unfoot(p.x, p.z, p.yaw, 1.0), v: 0.0 })
+        }
+    } else if sort == S_KEG {
+        for i in 0..w.kegs.len() {
+            let p = w.kegs[i]
+            if !at_it(p.x, p.z, q) { continue }
+            // Each has a bit of its own, so nobody moves up.
+            w.kegs[i].x = 999.0
+            w.kegs[i].z = 999.0
+            return .Some(Lifted { foot: w.unfoot(p.x, p.z, 0.0, 1.0), v: 0.0 })
+        }
+    } else {
+        for i in 0..w.posts.len() { if at_it(w.posts[i].x, w.posts[i].z, q) && w.posts[i].mix == q.kind { let odds = w.posts[i].chance; let _ = w.posts.try_remove(i); return .Some(Lifted { foot: NO_FOOT, v: odds }) } }
+    }
+    .None
+}
+
+/// Put something down as `World.round` and `World.square` would, but at any size.
+priv fn World.stand_it(mut w: World, c: Change, f: Foot, v: f32) {
+    let k = KINDS[c.kind.to_u64()]
+    let hide = w.hides.len()
+    w.put(k, c.x, c.z, c.yaw, c.s)
+    if v >= 0.0 { let i = w.props.len() - 1; w.props[i].v = v }
+    if w.map != MILL {
+        if k == .Barrel { w.hides.push(Hide { x: c.x, z: c.z, r: f.a * c.s, kind: IN_BARREL }) } else if k == .NestBed { w.hides.push(Hide { x: c.x, z: c.z, r: f.a * c.s, kind: IN_NEST }) } else if k == .CrateStack { w.hides.push(Hide { x: c.x, z: c.z, r: f.a * c.s, kind: IN_CRATES }) }
+        if k == .Lamp && w.lamps.len() < 32 { w.lamps.push(p2(c.x, c.z)) }
+    }
+    if f.shape == 0 { return }
+    w.may_break(k, f.h * c.s, if w.hides.len() > hide && k != .NestBed { hide.to_i32() } else { -1 })
+    let (a, b) = if quarters(c.yaw) % 2 == 0 { (f.a * c.s, f.b * c.s) } else { (f.b * c.s, f.a * c.s) }
+    if f.shape == 1 { w.solids.push(Solid { x: c.x, z: c.z, hx: 0.0, hz: 0.0, r: a, h: f.h * c.s }) } else { w.box(c.x, c.z, a, b, f.h * c.s) }
+}
+
+/// Lay a list of changes over the map. Answers which of them found nothing where they said it would be.
+pub fn World.redo(mut w: World, list: [Change]) -> Vec<u64> {
+    let lost: Vec<u64> = []
+    let feet: Vec<(Foot, f32, bool)> = []
+    // Everything is taken up before anything is put down: one may stand where another stood.
+    for i in 0..list.len() {
+        let c = list[i]
+        let plain = if c.sort == S_PROP && c.kind < KINDS.len().to_u32() { foot_of(KINDS[c.kind.to_u64()]) } else { NO_FOOT }
+        let .Some(q) = c.was else { feet.push((plain, c.v, true)); continue }
+        if w.lift(c.sort, q) is .Some(l) { feet.push(if c.kind == q.kind { (l.foot, l.v, true) } else { (plain, c.v, true) }) } else { lost.push(i); feet.push((plain, c.v, false)) }
+    }
+    for i in 0..list.len() {
+        let c = list[i]
+        if c.gone || !feet[i].2 { continue }
+        if c.sort == S_PROP { if c.kind < KINDS.len().to_u32() { w.stand_it(c, feet[i].0, feet[i].1) } }
+        else if c.sort == S_SPOT { w.spot(c.kind, c.x, c.z, quarters(c.yaw), c.tier) }
+        else if c.sort == S_PATH { w.lay_way(c) }
+        else if c.sort == S_MOOD {
+            let pts: Vec<P2> = [p2(c.x, c.z)]
+            for j in 0..c.beat.len() / 2 { pts.push(p2(c.beat[j * 2], c.beat[j * 2 + 1])) }
+            w.airs.push(Air { kind: c.kind, r: c.tier.to_f32(), much: minf(c.s, 1.0), pts })
+        }
+        else if c.sort == S_KEG { if w.kegs.len() < 32 { w.keg(c.x, c.z) } }
+        else {
+            // One that walks a beat has no need of ground to stroll about on.
+            w.post(c.x, c.z, if c.beat.len() > 2 { 1.0 } else { 4.0 * c.s }, c.kind, c.tier, if c.was is .Some(_) && feet[i].1 > 0.0 { feet[i].1 } else { 1.0 })
+            if c.beat.len() > 2 {
+                let pts: Vec<P2> = [p2(c.x, c.z)]
+                for j in 0..c.beat.len() / 2 { pts.push(p2(c.beat[j * 2], c.beat[j * 2 + 1])) }
+                w.beats.push(Beat { post: w.posts.len().to_u32() - 1, pts })
+            }
+        }
+    }
+    w.index()
+    lost
+}
+
+/// Lay a path as roads are laid. Nothing grows on it, and the staff like to walk there.
+pub fn World.lay_way(mut w: World, c: Change) {
+    let (x, z) = (c.x, c.z)
+    for i in 0..c.beat.len() / 2 { w.road(x, z, c.beat[i * 2], c.beat[i * 2 + 1], c.s); x = c.beat[i * 2]; z = c.beat[i * 2 + 1] }
+}
+
+/// Is this list fit to be used at all? It comes from storage.
+pub fn Change.sound(c: Change) -> bool {
+    let fine = c.x.abs() < 70.0 && c.z.abs() < 70.0 && c.yaw.abs() < 100.0 && c.s >= 0.2 && c.s <= 4.0 && c.beat.len() < (if c.sort == S_PATH || c.sort == S_MOOD { 80 } else { 40 }) && c.beat.len() % 2 == 0
+    if !fine { return false }
+    for q in c.beat { if !(q.abs() < 70.0) { return false } }
+    match c.sort { 0 => c.kind < KINDS.len().to_u32(), 1 => c.kind < 5 && c.tier < 4, 2 => true, 3 => c.kind < MIX_ONE + BREEDS.len().to_u32() && c.tier > 0 && c.tier < 9, 4 => c.beat.len() > 0 && c.was is .None, 5 => c.kind < 4 && c.tier > 1 && c.tier < 25 && c.was is .None, _ => false }
+}
+
+// ── who walks where ─────────────────────────────────────────────────────────────
+
+/// The corner of its beat that somebody of this post goes to next: the one after the nearest.
+pub fn World.next_corner(w: World, post: u32, x: f32, z: f32) -> Option<P2> {
+    for b in w.beats {
+        if b.post != post || b.pts.len() == 0 { continue }
+        let best: u64 = 0
+        for i in 1..b.pts.len() { if dist(b.pts[i].x, b.pts[i].z, x, z) < dist(b.pts[best].x, b.pts[best].z, x, z) { best = i } }
+        // Whoever was drawn away from it walks back to it first.
+        if dist(b.pts[best].x, b.pts[best].z, x, z) > 3.0 { return .Some(b.pts[best]) }
+        return .Some(b.pts[(best + 1) % b.pts.len()])
+    }
+    .None
+}
+
+// ── a game in it ────────────────────────────────────────────────────────────────
+
+/// A game of its own in a place with these changes. To build in, everybody the map might have stands at their post, in the same order every time.
+/// To play, it is stocked and manned as a trip is, the dodo comes up at `play`, can be hurt, and gets up again.
+pub fn Sim.draft(map: u32, list: [Change], seed: u64, hour: u32, play: Option<P2>) -> Sim {
+    let s = Sim.test_room(seed)
+    s.dismiss()
+    s.caches.clear()
+    s.world = world_of(map)
+    let _ = s.world.redo(list)
+    s.pro.place = map
+    s.hour = hour
+    s.visited = Vec.filled<bool>(16, false)
+    s.tally = blank_tally()
+    s.last_zone = -1
+    s.scents.clear()
+    s.new_kegs()
+    let at = if play is .Some(p) { p } else { s.world.starts[0] }
+    let p = s.clear_spot(at.x, at.z)
+    s.me = new_player(p)
+    s.me.yaw = PI
+    s.fill_caches()
+    let real = play is .Some(_)
+    if real && is_region(map) {
+        s.scatter_finds()
+        s.fill_vaults()
+        s.lay_table()
+        s.lay_arms()
+    }
+    if is_region(map) { s.man_posts(!real) }
+    if real {
+        if map == 0 { s.post_chief() } else if map == HIGH { s.post_cartographer() }
+        s.stock(G_CARB)
+        s.stock(G_SHOT)
+        let _ = s.bend(C_MORTAL, true)
+    }
+    s.events.clear()
+    s.notes.clear()
+    move s
+}
+
+/// A real trip into a place with these changes: the dodo can fall, and the ways out work. For the robots that try a draft out, so it is nobody's game:
+/// a dodo with a few trips behind it, in the clothes and with the guns most have by then.
+pub fn Sim.draft_trip(map: u32, list: [Change], seed: u64) -> Sim {
+    let s = Sim.new(seed)
+    s.pro.place = map
+    s.pro.raids = 6
+    s.pro.escapes = 4
+    s.pro.worn[0] = loaded(G_CARB, 0.9)
+    s.pro.worn[1] = loaded(G_SHOT, 0.9)
+    s.pro.worn[2] = item(V_TIN, 1)
+    s.pro.worn[3] = item(H_POT, 1)
+    s.pro.worn[4] = item(P_SATCH, 1)
+    s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
+    for it in [item(A_HEAVY, 60), item(A_SHELL, 24), item(M_BAND, 4), item(M_POULT, 1), item(B_POWDER, 2)] { let _ = bag_add(s.defs, mut s.pro.pack, it) }
+    let w = world_of(map)
+    let _ = w.redo(list)
+    s.set_out_in(move w, seed, s.pro.raids + 1)
+    s.ease_in()
+    s.shut_nearest()
+    s.notes.clear()
+    s.events.clear()
+    move s
+}
+
+/// The nearest place to stand to here.
+pub fn Sim.standing_near(s: Sim, x: f32, z: f32) -> P2 { if s.world.walkable(x, z) && !s.world.blocked(x, z, 0.45) { p2(x, z) } else { s.clear_spot(x, z) } }
+
+priv fn Sim.man_posts(mut s: Sim, all: bool) {
+    for i in 0..s.world.posts.len() {
+        let p = s.world.posts[i]
+        if !all && !s.rng.chance(p.chance) { continue }
+        for k in 0..p.n.to_u64() {
+            let r: f32 = if k == 0 { 0.0 } else { 1.5 }
+            let a = k.to_f32() * 2.4
+            let at = p2(p.x + a.sin() * r, p.z + a.cos() * r)
+            if s.world.blocked(at.x, at.z, 0.5) || !s.world.walkable(at.x, at.z) { at = s.clear_spot(at.x, at.z) }
+            s.add_mob(staff_of(p.mix, k), at.x, at.z, p.x, p.z, p.r, i.to_u32())
+            if all { let j = s.mobs.len() - 1; s.mobs[j].yaw = 0.4; s.mobs[j].t = 0.0 }
+        }
+    }
+}
