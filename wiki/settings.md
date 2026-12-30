@@ -66,7 +66,7 @@ Sounds, music, and wind and sea each have their own level in Settings. If your c
 - High: the whole island as it was drawn, sunbeams and all.
 - Ultra: a sharper picture and finer shadows.
 - Max: everything, up to twice as sharp as the screen needs. Expect a warm computer.
-- Steam Deck: Balanced, drawn dot for dot on the Deck's own screen. Choosing it also turns on bigger small print, and a limit of 45 pictures a second if you had none.
+- Steam Deck: High, drawn dot for dot on the Deck's own screen. Choosing it also turns on bigger small print, and a limit of 45 pictures a second if you had none.
 
 "Scenery amount" on the same page thins the grass, flowers and litter further. It is only for looks: anything that hides you, or an enemy, is always drawn.
 

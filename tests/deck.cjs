@@ -13,7 +13,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  deck: 
   await step(3); let s = await settings();
   check(s.quality === 7 && s.print === 1 && [45, 60].includes(s.cap) && s.decked, 'it starts with the settings that suit it', [s.quality, s.print, s.cap, s.decked]);
   const drawn = await page.evaluate(() => { const d = dodo, r = d.r, was = r.draw; let got; r.draw = (p, w, h) => { got = [r.quality, r.scale, w, h]; }; d.realDraw(innerWidth, innerHeight, d.state[4]); r.draw = was; return got; });
-  check(drawn[0] === 2 && drawn[1] === 1 && drawn[2] === 1280, 'the world is drawn dot for dot at Balanced', drawn);
+  check(drawn[0] === 3 && drawn[1] === 1 && drawn[2] === 1280, 'the world is drawn dot for dot at High', drawn);
   // How high the capitals stand of everything written: seven tenths of the letters' size.
   const small = () => page.evaluate(() => { const v = dodo.g.floats('ui', 6, 65536), d = v.data, n = Math.min(v.n, d.length), T = dodo.g.buf('font', 1, Float32Array).view, key = (u, w) => `${Math.round(u * 4096)},${Math.round(w * 4096)}`, at = new Map(); for (let i = 0; i < 448; i++) if (T[i * 9 + 3] > T[i * 9 + 1]) at.set(key(T[i * 9 + 5], T[i * 9 + 6]), i * 9); let low = 99; for (let q = 0; q + 15 < n; q += 16) if (d[q + 12] === 1) { const t = at.get(key(d[q + 8], d[q + 9])); if (t !== undefined) low = Math.min(low, d[q + 2] / (T[t + 3] - T[t + 1]) * 0.7); } return Math.round(low * 10) / 10; });
   const look = async (name) => {
