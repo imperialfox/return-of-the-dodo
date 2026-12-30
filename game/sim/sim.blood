@@ -482,16 +482,26 @@ pub fn Sim.search_tick(mut s: Sim, dt: f32) {
     }
 }
 
+/// How far a dodo reaches for something to open, in metres.
+priv const NEAR_HAND: f32 = 1.75
+
+/// Searched to the last place, with nothing in any of them?
+priv fn Cache.stripped(c: Cache) -> bool { c.known.to_u64() >= c.items.len() && c.items.all({ it => it.id == 0 }) }
+
 pub fn Sim.find_focus(mut s: Sim) {
     s.focus = .None
     if s.phase == .Won || s.phase == .Lost || s.me.airborne() { return }
-    let best: f32 = 1.75
+    let best = NEAR_HAND
+    let first: f32 = 99.0
     let look = p2(s.me.yaw.sin(), s.me.yaw.cos())
     for i in 0..s.caches.len() {
         let dx = s.caches[i].x - s.me.x
         let dz = s.caches[i].z - s.me.z
         let d = (dx * dx + dz * dz).sqrt() - (if d_front(look, dx, dz) { 0.25 } else { 0.0 })
-        if d < best && s.world.reaches(s.me.x, s.me.z, s.caches[i].x, s.caches[i].z) { best = d; s.focus = .Cache; s.focus_i = i }
+        if d >= NEAR_HAND { continue }
+        // What was gone through to the last and is empty gives way to any other in reach.
+        let turn = d + (if s.caches[i].stripped() { NEAR_HAND } else { 0.0 })
+        if turn < first && s.world.reaches(s.me.x, s.me.z, s.caches[i].x, s.caches[i].z) { first = turn; best = d; s.focus = .Cache; s.focus_i = i }
     }
     for i in 0..s.world.stations.len() {
         let d = dist(s.me.x, s.me.z, s.world.stations[i].x, s.world.stations[i].z)

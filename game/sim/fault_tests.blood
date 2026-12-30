@@ -1073,3 +1073,40 @@ test "a reload knows how many rounds it will put in" {
     s.pro.pack[0] = EMPTY
     assert s.going_in(g) == 0
 }
+
+test "whoever stands in a nook that the grid cannot leave still finds the way out of it" {
+    // Beside the Signal Station, behind the goat track, and in the Treasure Hold: one open cell with no open side, though a body gets through.
+    for (map, x, z, tx, tz) in [(HIGH, 57.6f32, -20.6f32, 14.0f32, -53.6f32), (HIGH, 57.0, 1.5, 55.4, 6.0), (HIGH, 58.0, 2.3, 55.4, 6.0), (HIGH, 58.5, 2.4, 55.4, 6.0), (REEF, -13.5, 7.9, -45.4, -42.0)] {
+        let w = world_of(map)
+        let n = Nav.new()
+        let way = n.route(w, p2(x, z), p2(tx, tz))
+        assert way.len() > 0
+        // And its first step is one that can be walked.
+        assert w.clear_walk(x, z, way[0].x, way[0].z, 0.3)
+    }
+}
+
+test "a body with nothing left on it does not hide the strongbox behind it" {
+    let s = Sim.new(7)
+    s.pro.place = SWAMP
+    s.deploy(7)
+    s.mobs.clear()
+    let box: i64 = -1
+    for i in 0..s.caches.len() { if dist(s.caches[i].x, s.caches[i].z, 13.6, 5.8) < 0.1 { box = i.to_i64() } }
+    assert box >= 0
+    s.caches.push(Cache { kind: 7, x: 13.5, z: 5.0, yaw: 0.0, items: bag(8), known: 8, search: 0.0, breed: PUT_DOWN })
+    let last = s.caches.len() - 1
+    s.me.x = 13.6
+    s.me.z = 5.0
+    s.find_focus()
+    assert s.focus == .Cache && s.focus_i.to_i64() == box
+    // With something still on it, whichever is nearer comes first, as ever.
+    s.caches[last].items[0] = item(A_HEAVY, 3)
+    s.find_focus()
+    assert s.focus == .Cache && s.focus_i == last
+    // And alone it can still be opened, to put things in.
+    s.caches[last].items[0] = EMPTY
+    s.caches[box.to_u64()].x = 90.0
+    s.find_focus()
+    assert s.focus == .Cache && s.focus_i == last
+}

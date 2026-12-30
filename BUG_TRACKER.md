@@ -11,6 +11,8 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| An enemy (or a robot player) that ended up in certain nooks, such as beside the Signal Station, behind the goat track or in the Treasure Hold, found no way out of it | Routes are found over squares of a metre. In a tight spot one square can be open with all its sides shut, though a body fits through at a slant. A search that ends within eight squares now goes on, up to three times, from the squares near by that can be walked to in a straight line. Every other route stays as it was |
+| A body with nothing left on it, lying in front of a chest, was offered again instead of the chest | Whichever is nearest was offered, empty or not. What has been searched to the last and is empty now comes after any other container in reach, and can still be opened when it is alone |
 | Dev mode over the command line, and then the slash: shutting either only ever opened the other | Each remembers what it was opened over, and the two could remember each other. Asked for a second time, the one that is already underneath now comes back instead |
 | Anybody who stood exactly level with the camera, far behind the dodo, had a place on the screen that was not a number | Finding that place divides by the depth, which is nothing there. A depth of next to nothing now counts as a hair in front. Found by random play on a controller at 120 pictures a second (seed 10813, `SEED=239`) |
 | A bandage chosen from the pockets or the hotbar could be put on with both wings under the piano | Whatever needs a wing drops the piano, but only the buttons were looked at, and a choice from the pockets comes another way. Mending itself now drops it, and nobody takes hold while mending |
