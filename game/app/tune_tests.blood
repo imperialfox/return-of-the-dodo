@@ -1,0 +1,37 @@
+namespace app
+
+test "the sliders begin at the game as it is, and are told apart by their numbers" {
+    let seen: Vec<u32> = []
+    for page in 0..TUNE_PAGES.len() { for (at, d) in sliders(page) {
+        assert d.lo < d.hi && d.home >= d.lo && d.home <= d.hi
+        for k in seen { assert k != at }
+        seen.push(at)
+    } }
+    assert default_settings().aim_of() == sim.AIM
+}
+
+test "only what was changed is kept, and only what a slider can say" {
+    let s = default_settings()
+    s.set_feel(F_RING, 40.0, 24.0)
+    s.set_feel(F_CURVE, 100.0, 60.0)
+    s.set_feel(F_RING, 50.0, 24.0)
+    assert s.feel.len() == 4 && s.feel_of(F_RING, 24.0) == 50.0 && s.feel_of(F_GAP, 5.0) == 5.0
+    assert s.aim_of() == (sim.Aim { curve: 1.0, ..sim.AIM })
+    s.set_feel(F_RING, 24.0, 24.0)
+    assert s.feel.len() == 2
+    assert mend_feel([F_GAP.to_f32(), 7.0, 900.0, 1.0, F_RING.to_f32(), 0.0 / 0.0, F_BAND.to_f32(), 99.0, 3.0]).len() == 2
+}
+
+test "how wide shots go is turned in the tuning area and nowhere else" {
+    let a = App.new(5)
+    a.set.set_feel(F_HIP, 200.0, 100.0)
+    a.set.set_feel(F_WIDE, 300.0, 100.0)
+    a.feel_it()
+    assert a.sim.aim == sim.AIM && a.scene.rounds[0] == 3.0
+    a.screen = .Title
+    assert a.try_out(TUNING)
+    a.feel_it()
+    assert a.sim.aim.hip == sim.AIM.hip * 2.0
+    a.leave_lab()
+    assert a.sim.aim == sim.AIM
+}

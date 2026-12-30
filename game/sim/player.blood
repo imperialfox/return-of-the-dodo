@@ -131,7 +131,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
         yaw = to
         reach = far
     }
-    let settle = if armed { fitted(gun).settle } else { 9.0 }
+    let settle = (if armed { fitted(gun).settle } else { 9.0 }) * s.aim.settle
     s.me.kick = mix(s.me.kick, 0.0, ease(settle, dt))
     s.me.climb = mix(s.me.climb, 0.0, ease(settle, dt))
     s.me.yaw = if s.me.dodge > 0.0 { turn_to(s.me.yaw, yaw_of(s.me.ddx, s.me.ddz), dt * 22.0) } else { turn_to(s.me.yaw, wrap_pi(yaw + s.me.kick), dt * (if running { 12.0 } else { s.turning() })) }
@@ -248,17 +248,20 @@ pub fn Sim.weapon_tick(mut s: Sim, want: Intent, dt: f32) {
 
 priv fn minu(a: u32, b: u32) -> u32 { if a < b { a } else { b } }
 
-/// Spread for the next shot, radians. Standing still and aiming is worth a great deal.
-pub fn Sim.spread(s: Sim) -> f32 {
+/// Spread for the next shot, radians, at whatever is being aimed at. Standing still and aiming is worth a great deal.
+pub fn Sim.spread(s: Sim) -> f32 { s.spread_at(dist(s.me.x, s.me.z, s.me.aim_x, s.me.aim_z)) }
+
+/// The same for something `d` metres off.
+pub fn Sim.spread_at(s: Sim, d: f32) -> f32 {
     let it = s.held()
     if !is_gun(it.id) { return 0.05 }
     if s.bent(C_AIM) { return 0.0 }
     let g = fitted(it)
     let speed = (s.me.vx * s.me.vx + s.me.vz * s.me.vz).sqrt()
-    let base = mix(g.hip, g.ads, s.me.ads)
-    let move_pen = 1.0 + speed * 0.14 * (1.0 - s.me.ads * 0.4)
+    let base = if g.pellets > 1 { mix(g.hip, g.ads, s.me.ads) } else { mix(g.hip * s.aim.hip, g.ads * s.aim.ads, s.me.ads) }
+    let move_pen = 1.0 + speed * 0.14 * (1.0 - s.me.ads * 0.4) * s.aim.walk
     let worn = 1.0 + maxf(0.6 - it.cond, 0.0) * 1.5
-    base * move_pen * worn * (if s.me.sneak { 0.8 } else { 1.0 })
+    base * move_pen * worn * (if s.me.sneak { 0.8 } else { 1.0 }) * s.aim.far(d)
 }
 
 /// Reticle kick follows a fixed pattern per shot, so it can be learned and countered.
@@ -289,9 +292,9 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
         s.shots.push(one)
     }
     let ease_k = (if s.me.ads > 0.5 { 0.75 } else { 1.0 }) * (if s.me.on(M_GUNNER) { GUNNER_KICK } else { 1.0 })
-    s.me.kick += g.drift * pattern(s.me.shots) * ease_k + (luck.f() - 0.5) * g.drift * 0.25
+    s.me.kick += (g.drift * pattern(s.me.shots) * ease_k + (luck.f() - 0.5) * g.drift * 0.25) * s.aim.drift
     if s.seats.len() == 0 { s.rng = luck }
-    s.me.climb = minf(s.me.climb + g.kick * ease_k, 0.6)
+    s.me.climb = minf(s.me.climb + g.kick * ease_k * s.aim.jump, 0.6)
     if s.bent(C_AIM) { s.me.kick = 0.0; s.me.climb = 0.0 }
     // A powerful gun moves the dodo as well: a few centimetres, along the ground and no further than a wall lets it.
     s.me.vx -= s.me.yaw.sin() * g.shove

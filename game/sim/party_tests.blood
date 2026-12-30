@@ -248,7 +248,8 @@ test "somebody who dropped out comes back to the same raid" {
 /// Two dodos in the open, one shooting at the other, who darts about and rolls. Answers how many hits the shooter was
 /// shown at once, and how many of those there really were. With `then` it aims at where the other was last heard to be,
 /// as the screen draws it. Without, at where the other is guessed to be now, as it once did.
-priv fn shoot_out(slow: u64, then: bool, gun: u32) -> (u64, u64, u64) {
+priv fn shoot_out(slow: u64, then: bool, gun: u32) -> (u64, u64, u64) { shoot_on(slow, then, gun, 77) }
+priv fn shoot_on(slow: u64, then: bool, gun: u32, seed: u64) -> (u64, u64, u64) {
     let d = desks(2)
     for i in 0..2u64 {
         d[i].p.truth.mobs.clear()
@@ -267,7 +268,7 @@ priv fn shoot_out(slow: u64, then: bool, gun: u32) -> (u64, u64, u64) {
         d[i].p.truth.ticks = 0
         d[i].guess = d[i].p.truth.clone()
     }
-    let r = Rng.new(77)
+    let r = Rng.new(seed)
     let way: f32 = 0.0
     let shown: u64 = 0
     let real: u64 = 0
@@ -319,8 +320,10 @@ priv fn shoot_out(slow: u64, then: bool, gun: u32) -> (u64, u64, u64) {
 test "a hit that is seen is a hit" {
     // The rest are rolls the shooter had not heard of yet: a roll in time beats a shot.
     for slow in [4u64, 12, 18] {
-        let (shown, _r, both) = shoot_out(slow, true, G_PISTOL)
-        assert shown > 20 && both * 100 >= shown * 90
+        // One go shows about 30 hits, so one roll more or less is worth 3 in 100. Four goes together say what is usual.
+        let (shown, both): (u64, u64) = (0, 0)
+        for k in 0..4u64 { let (n, _r, m) = shoot_on(slow, true, G_PISTOL, 77 + k); shown += n; both += m }
+        assert shown > 80 && both * 100 >= shown * 90
     }
 }
 

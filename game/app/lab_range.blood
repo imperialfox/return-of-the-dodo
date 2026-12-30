@@ -157,15 +157,20 @@ pub fn App.open_range(mut a: App, moving: bool) {
     a.report(if moving { "Moving targets at 5, 10, 15 and 20 metres" } else { "Targets at 5, 10, 15 and 20 metres" })
 }
 
-/// The live readings, and how far off each target is.
-pub fn App.gauge_up(mut a: App) {
-    if !a.lab.gauge.on || !a.testing() { return }
+/// How far off each target is, at its feet.
+pub fn App.far_off(mut a: App) {
     for i in 0..a.sim.mobs.len() {
         if !sim.is_target(a.sim.mobs[i].post) || !a.sim.shows(a.sim.mobs[i].x, a.sim.mobs[i].z) { continue }
         let (mx, mz) = (a.sim.mobs[i].x, a.sim.mobs[i].z)
         let (x, y, w) = a.place(mx, a.sim.world.y(mx, mz), mz)
-        if w > 0.0 { a.ui.label(HEAD, 14.0, x, y + 16.0, "${(sim.dist(a.sim.me.x, a.sim.me.z, mx, mz) + 0.5).to_u32()} m", CREAM, 0.9, .Mid) }
+        if w > 0.0 && !a.ask_box().has(x, y + 16.0) { a.ui.label(HEAD, 14.0, x, y + 16.0, "${(sim.dist(a.sim.me.x, a.sim.me.z, mx, mz) + 0.5).to_u32()} m", CREAM, 0.9, .Mid) }
     }
+}
+
+/// The live readings, and how far off each target is.
+pub fn App.gauge_up(mut a: App) {
+    if !a.lab.gauge.on || !a.testing() { return }
+    a.far_off()
     let small = a.ui.small || a.ui.dev == .Touch
     let c = a.lab.gauge.now
     let have = a.lab.gauge.log.len()
