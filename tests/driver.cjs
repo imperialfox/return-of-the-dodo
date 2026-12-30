@@ -63,6 +63,8 @@ exports.line = (...names) => {
 };
 
 /** Whether some text has a word in it, or a line as `line` describes it. */
+/** The words themselves, of something with one line and no gaps: a name, mostly. */
+exports.word = (group) => { const text = require('fs').readFileSync(`${__dirname}/../game/words/lines.txt`, 'utf8'), at = text.indexOf(`\n[${group}]\n`); if (at < 0) throw new Error(`no [${group}] in game/words/lines.txt`); return /^[a-z][2-9](?: \([^)]*\))?: (.*)$/m.exec(text.slice(at))[1]; };
 exports.has = (text, what) => typeof what === 'string' ? text.includes(what) : what.test(text);
 
 /** The words on the glass, read back from the letters drawn last: [{ s, x, y, ink }], y at the foot of the line, ink as 'rrggbb'. */

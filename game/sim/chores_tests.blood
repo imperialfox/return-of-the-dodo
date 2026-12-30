@@ -58,31 +58,31 @@ test "the board is empty until the first escape, and then holds three different 
 }
 
 test "what is begun stays up, what is untouched is swapped, and a short trip changes nothing" {
-    let s = hired("Pest control", "Sawdust", "Travel light")
+    let s = hired(words.CHORE_PEST_CONTROL, words.CHORE_SAWDUST, words.CHORE_TRAVEL_LIGHT)
     s.deploy(5)
     s.chore_kill(CLERK)
     s.chore_kill(MACAQUE)
     s.t = 10.0
     s.die("Something")
-    assert s.pro.chores[0].n == 1 && up(s, "Sawdust") && up(s, "Travel light")
+    assert s.pro.chores[0].n == 1 && up(s, words.CHORE_SAWDUST) && up(s, words.CHORE_TRAVEL_LIGHT)
     s.go_home()
     s.deploy(6)
     s.t = SHIFT + 1.0
     s.die("Something")
-    assert s.pro.chores[0] == Chore { row: paper("Pest control"), n: 1 }
-    assert !up(s, "Sawdust") && !up(s, "Travel light")
+    assert s.pro.chores[0] == Chore { row: paper(words.CHORE_PEST_CONTROL), n: 1 }
+    assert !up(s, words.CHORE_SAWDUST) && !up(s, words.CHORE_TRAVEL_LIGHT)
     for c in s.pro.chores { assert c.row != 0 }
 }
 
 test "auditors and the Factor are rats, and nothing is counted twice over" {
-    let s = hired("Pest control", "Staff turnover", "Never there")
+    let s = hired(words.CHORE_PEST_CONTROL, words.CHORE_STAFF_TURNOVER, words.CHORE_NEVER_THERE)
     s.deploy(5)
     for kind in [CLERK, AUDITOR, FACTOR, CLERK] { s.chore_kill(kind) }
     assert s.pro.chores[0].n == 3 && s.pro.chores[1].n == 4 && s.chores_ready() == 1
 }
 
 test "being paid takes the goods, gives the reward once, and leaves a bare nail" {
-    let s = hired("Another leak", "Baking day", "Pest control")
+    let s = hired(words.CHORE_ANOTHER_LEAK, words.CHORE_BAKING_DAY, words.CHORE_PEST_CONTROL)
     assert !s.claim_chore(0)
     s.pro.stash[0] = item(X_TIN, 4)
     s.pro.gizzard[0] = item(X_TIN, 2)
@@ -103,23 +103,23 @@ test "being paid takes the goods, gives the reward once, and leaves a bare nail"
 }
 
 test "the way home, a visit, a quiet trip and full pockets are judged at the door" {
-    let s = hired("Travel light", "Never there", "Magpie")
+    let s = hired(words.CHORE_TRAVEL_LIGHT, words.CHORE_NEVER_THERE, words.CHORE_MAGPIE)
     s.deploy(5)
     for i in 0..s.world.exits.len() { if s.world.exits[i].kind == 1 { s.exit = i.to_i32() } }
     s.t = SHIFT + 5.0
     s.tally.found = 11
     s.escape()
-    assert s.chores_ready() == 2 && !up(s, "Magpie")
-    let q = hired("Rubber stamp", "Never there", "Magpie")
+    assert s.chores_ready() == 2 && !up(s, words.CHORE_MAGPIE)
+    let q = hired(words.CHORE_RUBBER_STAMP, words.CHORE_NEVER_THERE, words.CHORE_MAGPIE)
     q.deploy(5)
     q.visited[1] = true
     q.tally.found = 12
     q.tally.kills = 1
     q.t = SHIFT + 5.0
     q.escape()
-    assert q.chores_ready() == 2 && !up(q, "Never there")
+    assert q.chores_ready() == 2 && !up(q, words.CHORE_NEVER_THERE)
     // The same zone number is another place in the highlands.
-    let h = hired("Rubber stamp", "Never there", "Magpie")
+    let h = hired(words.CHORE_RUBBER_STAMP, words.CHORE_NEVER_THERE, words.CHORE_MAGPIE)
     h.pro.place = HIGH
     h.deploy(5)
     h.visited[1] = true
@@ -128,7 +128,7 @@ test "the way home, a visit, a quiet trip and full pockets are judged at the doo
 }
 
 test "a trip in lost property counts for no small job and changes none" {
-    let s = hired("Pest control", "Never there", "Magpie")
+    let s = hired(words.CHORE_PEST_CONTROL, words.CHORE_NEVER_THERE, words.CHORE_MAGPIE)
     let was = s.pro.chores.clone()
     let _ = s.deploy_lent(5)
     s.chore_kill(CLERK)
@@ -156,7 +156,7 @@ test "a save from before there were small jobs opens on three, and an impossible
 }
 
 test "papers keep coming, whatever is done with them" {
-    let s = hired("Another leak", "Baking day", "Pest control")
+    let s = hired(words.CHORE_ANOTHER_LEAK, words.CHORE_BAKING_DAY, words.CHORE_PEST_CONTROL)
     for i in 0..200u64 {
         if i % 3 == 0 { let _ = s.drop_chore(i % NAILS) }
         s.deploy(i)

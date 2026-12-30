@@ -1,6 +1,6 @@
 // Work left at the bench: started, taken back, finished by a trip and collected, on every device.
 // node tests/jobs.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, hands, words } = require('./driver.cjs'), fs = require('fs'), path = require('path');
+const { open, hands, words, word } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
 const LIGHT = 6, SCRAP = 22, POWDER = 24, BRASS = 25, TAB = 12, PLACE = 3430, JOB = 3440;
 let bad = 0;
@@ -31,7 +31,7 @@ const thing = ([id, n = 1] = [0, 0]) => ({ id, n, cond: 1, load: 0, round: 0, fi
   // A trip, long enough and no longer: a save out on the island with the bench as it was.
   await page.evaluate((t) => dodo.give(0, t), fs.readFileSync(path.join(__dirname, 'data', 'save_v5_raid.txt'), 'utf8').trim()); await step(3); const r = await save(); r.pro = s.pro; r.raid[0].t = 200; r.raid[0].mobs = []; await give(r); await enter();
   if (touch) await h.hit(2512); else if (pad) await h.press(9); else await g.key('Escape'); await step(4); await h.hit(604); await step(2); await h.hit(604); await step(240);
-  check(await state() === 12, 'the trip ends', [await state(), Object.keys((await h.controls()).c)]); check(/At the workbench: Light rounds x90/.test(await text()), 'and says what is waiting', await text()); await shot('over');
+  check(await state() === 12, 'the trip ends', [await state(), Object.keys((await h.controls()).c)]); check((await text()).includes(`At the workbench: ${word('item.light-rounds')} x90`), 'and says what is waiting', await text()); await shot('over');
   await h.hit(950); await step(10); await bench(); check(/Ready/.test(await text()), 'it is ready', await text()); await shot('ready');
   await h.hit(PLACE); await step(3); s = await save(); check(count(s, LIGHT) === 90 && s.pro.jobs === 0, 'and collected', [count(s, LIGHT), s.pro.jobs]);
   check(g.errors.length === 0, 'no errors', g.errors);

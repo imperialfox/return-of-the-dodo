@@ -2,7 +2,7 @@
 // another begun, one won, and the player's own game untouched by any of it.
 // node tests/horde.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const SHIFT_TEN = 27; // its place in PROOFS
-const { open, hands, words, line, has } = require('./driver.cjs');
+const { open, hands, words, line, has, word } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
 const S = { Play: 0, Title: 1, Pause: 9, Over: 12, Shift: 27 }, W = touch ? 874 : 1280, H = touch ? 402 : 720;
 let bad = 0;
@@ -65,7 +65,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   await stand(-12, -8); check(!(await says('/3')), 'and no sign says where to take them'); await shot('all');
   await stand(-20.4, -6.6); check(await says('Build the syrup boiler'), 'then it can be built'); await act(); await g.step(30); check(await says('Heating,'), 'and has to be held, briefly'); await alone(4); await stand(-20.4, -6.6); await night(0, 4000, 0, 9); s = await read(); check(s.cash === 4000 && s.hp <= 80, 'for nothing, and no health comes of it yet', [s.cash, s.hp]);
   await g.step(30); check(await says('+80 health') && await says('600'), 'it sells syrup, engine or no engine'); await shot('built'); check(await inked('+80 health', '9ccc5a') && await inked('600', 'f0b13e'), 'health in green and its price in yellow', (await words(g.page)).slice(-6)); await act(); s = await read(); check(s.cash === 3400 && s.hp === 160, 'and syrup is padding', [s.cash, s.hp]); await g.step(90); await shot('plump');
-  await stand(0, 12); check(await says('Limelight, 10 seconds'), 'the bench works by hand without the engine'); await shot('bench'); await stand(0.7, 2.2); check(await says('Still is cold'), 'and the Rum Still does not');
+  await stand(0, 12); check(await says(`${word('item.limelight')}, 10 seconds`), 'the bench works by hand without the engine'); await shot('bench'); await stand(0.7, 2.2); check(await says('Still is cold'), 'and the Rum Still does not');
   await night(0, 4000, 0, 9);
   await stand(-9, -13.4); check(await says('Sticky tins'), 'the molasses offers itself'); await shot('dip');
   await stand(17.2, -13.7); check(await says('The urn is cold'), 'no tea before the engine runs'); await act(); check((await read()).cash === 4000, 'and none is charged for');
@@ -90,10 +90,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  horde 
   await stand(-9, -13.4); await act(); s = await read(); check(s.cash === 2600 && await says('sticky already'), 'and tins are dipped once', s.cash);
 
   // The Overseer has a gate of its own.
-  await night(0, 4000, 0, 9); await stand(2, -9.2); check(await says('Clear the way') && await says('700'), 'the strong room has a gate'); await shot('strong'); await act(); await stand(0.6, -13.7); check(await says('Overseer') && await says('2800'), 'and one thing in it'); await shot('overseer'); await act(); s = await read(); check(s.cash === 500, 'which takes some saving', s.cash);
+  await night(0, 4000, 0, 9); await stand(2, -9.2); check(await says('Clear the way') && await says('700'), 'the strong room has a gate'); await shot('strong'); await act(); await stand(0.6, -13.7); check(await says(word('item.overseer')) && await says('2800'), 'and one thing in it'); await shot('overseer'); await act(); s = await read(); check(s.cash === 500, 'which takes some saving', s.cash);
 
   // The bench and the Rum Still each keep the gun until it is fetched.
-  await alone(1); await night(0, 9000, 1, 9); await stand(0, 12); check(await says('Limelight, 2 seconds'), 'with power the bench is quick'); await act(); s = await read(); check(s.cash === 8100 && await says('Overseer: '), 'and keeps the gun'); await shot('vice');
+  await alone(1); await night(0, 9000, 1, 9); await stand(0, 12); check(await says(`${word('item.limelight')}, 2 seconds`), 'with power the bench is quick'); await act(); s = await read(); check(s.cash === 8100 && await says(`${word('item.overseer')}: `), 'and keeps the gun'); await shot('vice');
   await g.step(150); check(await says('Take your'), 'until it is taken'); await act(); await stand(3.4, 11); await shot('lamp');
   await stand(0.7, 2.2); check(await says('+50% damage') && await says('4000'), 'the still offers a flavour'); await shot('still'); await act(); s = await read(); check(s.cash === 4100, 'for a price', s.cash); await g.step(280); await shot('distilled');
   check(await says('Take your'), 'and that waits as well'); await act(); await g.step(3); check(await says('had enough'), 'once a gun'); await night(1, 4000, 0, 2); await g.step(30); await night(0, 4000, 0, 9);
