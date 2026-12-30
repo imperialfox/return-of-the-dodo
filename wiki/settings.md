@@ -141,7 +141,7 @@ Choose Photograph in the pause menu, or type `/photo`. The world holds still for
 A shared trip has no photo mode, because the others would not hold still.
 
 ## Dev mode
-<!-- also: dev devmode inspector inspectormode fly flying around map pin pins pinning comment comments tag tags point send to claude feedback draw area arrow measure distance how far metres vision cones build builder building editor level map maker move place put add object objects enemies patrol stamp stamps version versions draft drafts undo heat map heatmap where i walk where i died change move this remove look around -->
+<!-- also: dev devmode inspector inspectormode fly flying around map pin pins pinning comment comments tag tags point send to claude feedback draw area arrow measure distance how far metres vision cones builder editor map maker patrol stamp stamps draft drafts undo heat map heatmap where i walk where i died change move this remove look around -->
 
 For whoever builds the game, so only the owner of the page gets in. Type `/dev` and everything holds still while you fly anywhere, seeing the whole island and everybody on it. Type it again, or press Done, and you are back with the dodo.
 

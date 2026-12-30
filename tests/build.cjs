@@ -57,7 +57,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  build 
     if (touch) await h.hit(TOOL); else await g.key('Digit1'); await step(4); await page.evaluate(() => { const q = document.getElementById('ask'); q.value = 'auditor'; q.dispatchEvent(new Event('input')); }); await step(4); await h.hit(ROW); await step(4); await tap(W * 0.32, H * 0.85);
     if (touch) { await h.hit(TOOL); await h.hit(TOOL); } else await g.key('Escape'); await step(4); await tap(W * 0.32, H * 0.85); await shot('staff'); await h.hit(DO + 7); await step(3); await tap(W * 0.5, H * 0.85); await tap(W * 0.5, H * 0.7); await h.hit(DO + 7); await step(3); await shot('beat');
     s = await shed(); const who = s.drafts[1].changes[9]; check(who?.sort === 3 && who.beat.length === 4, 'somebody walks a beat', who);
-    if (!touch) await g.key('Escape'); await step(3); if (!touch) await g.key('Escape'); await step(3);
+    if (!touch) await g.key('Escape'); await step(3);
   }
   if (pad) { await h.press(9); await step(1); }
   if (pad) { check(await state() !== DEV, 'the start button leaves', await state()); await h.press(9); await step(3); await g.key('/'); await step(3); await page.evaluate(() => { const q = document.getElementById('ask'); q.value = '/dev build coast'; q.dispatchEvent(new Event('input')); }); await step(2); await g.key('Enter'); await step(20); await set([0, 0, 0, 0], -1); await step(2); }
